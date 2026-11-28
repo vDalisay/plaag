@@ -56,7 +56,10 @@ var knock_t := PackedFloat32Array()
 var knock_vx := PackedFloat32Array()
 var knock_vz := PackedFloat32Array()
 var lunge_t := PackedFloat32Array()
+var spawn_pop := PackedFloat32Array()    # >0 = birth hop arc, <0 = maturation pop
 var phase := PackedFloat32Array()
+var active_feeders := 0
+var max_corpse_eaten := 0.0
 var is_pup := PackedByteArray()          # 0 = Adult, 1 = Pup
 var state := PackedByteArray()           # State enum
 var raiding := PackedByteArray()         # 0 / 1
@@ -149,6 +152,7 @@ func _grow(new_cap: int) -> void:
 	knock_vx.resize(cap)
 	knock_vz.resize(cap)
 	lunge_t.resize(cap)
+	spawn_pop.resize(cap)
 	phase.resize(cap)
 	is_pup.resize(cap)
 	state.resize(cap)
@@ -184,8 +188,9 @@ func _build_multimeshes() -> void:
 	_colony.add_child(_adult_mmi)
 
 	var pup_mat := StandardMaterial3D.new()
-	pup_mat.albedo_color = Color(0.11, 0.09, 0.08)
-	pup_mat.roughness = 1.0
+	# Distinct warm ash-sepia tint so Pups read clearly inside the ink-black Adult swarm.
+	pup_mat.albedo_color = Color(0.46, 0.38, 0.30)
+	pup_mat.roughness = 0.95
 	_pup_mm = MultiMesh.new()
 	_pup_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_pup_mm.mesh = mesh
@@ -249,6 +254,7 @@ func add_rat(pup: bool, pos: Vector3) -> int:
 	knock_vx[i] = 0.0
 	knock_vz[i] = 0.0
 	lunge_t[i] = INF
+	spawn_pop[i] = 0.34 if pup else 0.24
 	phase[i] = _rng.randf() * TAU
 	is_pup[i] = 1 if pup else 0
 	state[i] = State.FOLLOW
@@ -309,6 +315,7 @@ func _copy(from: int, to: int) -> void:
 	knock_vx[to] = knock_vx[from]
 	knock_vz[to] = knock_vz[from]
 	lunge_t[to] = lunge_t[from]
+	spawn_pop[to] = spawn_pop[from]
 	phase[to] = phase[from]
 	is_pup[to] = is_pup[from]
 	state[to] = state[from]
@@ -505,7 +512,8 @@ func step(delta: float) -> void:
 	var gather_x := 1.0 + 0.2 * gather
 	var gather_b := 1.0 - 0.5 * gather
 	var lead_speed: float = float(_colony.lead.get("max_speed")) if _colony.lead else 6.0
-	var top_speed := lead_speed * _colony.speed_factor
+	var f_mult := _colony.frenzy_mult()
+	var top_speed := lead_speed * _colony.speed_factor * f_mult
 	var has_zones := _colony.has_zones()
 	var swarm_t: Node3D = _colony.swarm_target
 	var swarm_ok := swarm_t != null and is_instance_valid(swarm_t)
@@ -523,9 +531,17 @@ func step(delta: float) -> void:
 	_rebuild_spatial_hash()
 
 	var bite_r2 := _colony.bite_range * _colony.bite_range
-	var bite_cd_base := _colony.bite_cooldown
-	var bite_chunk := _colony.bite_chunk
-	var bite_rate := _colony.bite_rate_bonus
+	var bite_cd_base := _colony.bite_cooldown / f_mult
+	var crown_mult := 1.0
+	var run := _colony.get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_sum"):
+		var sscale := float(run.call("mutation_sum", "swarm_bite_scale"))
+		if sscale > 0.0:
+			crown_mult = 1.0 + float(count + 1) * sscale
+	var bite_chunk := _colony.bite_chunk * crown_mult
+	var bite_rate := _colony.bite_rate_bonus * crown_mult
+	active_feeders = 0
+	max_corpse_eaten = 0.0
 	var tree := _colony.get_tree()
 	var slice := _slice
 	_slice = (_slice + 1) % SLICE_COUNT
@@ -630,6 +646,9 @@ func step(delta: float) -> void:
 				pup_count = maxi(0, pup_count - 1)
 				adult_count += 1
 				_colony.maturings += 1
+				spawn_pop[i] = -0.28
+				if _colony.maturings % 3 == 1 or count < 80:
+					Vfx.play(tree, &"pup_mature", Vector3(pos_x[i], 0.0, pos_z[i]))
 				_dirty_counts = true
 				_dirty_layout = true
 
@@ -769,6 +788,13 @@ func step(delta: float) -> void:
 						gz = goal_z[i]
 						if (gx - px) * (gx - px) + (gz - pz) * (gz - pz) < 0.25:
 							eating = true
+							active_feeders += 1
+							var ml := Colony.meals_left(c)
+							var mm_v: Variant = c.get("max_meals")
+							var mm := maxi(1, int(mm_v) if mm_v is int else 3)
+							var eaten_f := clampf(1.0 - float(ml) / float(mm), 0.0, 1.0)
+							if eaten_f > max_corpse_eaten:
+								max_corpse_eaten = eaten_f
 							feed_left[i] -= step_dt
 							if feed_left[i] <= 0.0:
 								state[i] = State.FOLLOW
@@ -908,6 +934,18 @@ func step(delta: float) -> void:
 		var sa := sin(a)
 		var scl := PUP_SCALE if is_pup[i] != 0 else ADULT_SCALE
 		var bob := absf(sin(t_now * 18.0 + phase[i])) * 0.05 * minf((vx * vx + vz * vz) * 0.08, 1.0)
+		var spop := spawn_pop[i]
+		if spop > 0.0:
+			var pt := clampf(1.0 - spop / 0.34, 0.0, 1.0)
+			bob += sin(pt * PI) * 0.68
+			scl *= lerpf(0.35, 1.18, sin(pt * PI * 0.85))
+			spawn_pop[i] = maxf(0.0, spop - step_dt)
+		elif spop < 0.0:
+			var mt := clampf(1.0 + spop / 0.28, 0.0, 1.0)
+			var bump := sin(mt * PI)
+			bob += bump * 0.28
+			scl *= 1.0 + 0.48 * bump
+			spawn_pop[i] = minf(0.0, spop + step_dt)
 		var lz_off := 0.0
 		var stretch := 1.0
 		var lt := lunge_t[i]

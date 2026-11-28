@@ -7,8 +7,8 @@ script = ExtResource("1_jr0xf")
 id = "contagion"
 title = "Contagion"
 description = "The sick cough on the healthy. Infection spreads from person to person."
-cost_pestilence = 30
-cost_bones = 22
+cost_pestilence = 42
+cost_bones = 28
 requires = Array[String](["fleas"])
 effects = {
 "unlock_contagion": 1.0

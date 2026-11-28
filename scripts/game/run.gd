@@ -20,6 +20,7 @@ extends Node
 
 signal wallet_changed
 signal upgrades_changed
+signal mutations_changed
 
 const SAVE_PATH := "user://plaag_run.cfg"
 const START_YEAR := 1347
@@ -49,7 +50,9 @@ const BASE_STATS := {
 	"plague_burst_radius": 0.0, "lead_cleave": 1.0,
 	"lethality": 1.0,          # multiplies every townsperson's Infection base_rate
 	"carry_over": 0.0,         # 0..1 share of last Round's final Colony size
-	"round_length": 90.0,
+	"round_length": 75.0,
+	"house_time_bonus": 0.0,
+	"mutation_locks": 0.0,
 	"unlock_hide": 0.0, "unlock_raid": 0.0, "unlock_fleas": 0.0, "unlock_contagion": 0.0,
 	"hide_duration": 6.0,      # s the Colony stays hidden in a house (half if nobody is inside)
 	"hide_cooldown": 3.0,      # s after leaving before Hide works again
@@ -70,6 +73,12 @@ var bones := 0                  # wallet
 var levels := {}                # upgrade id (String) -> bought level (int)
 var last_colony_size := 0       # Adults + Pups alive when the last Round ended
 var rounds_played := 0
+## Evolve / Strain Mutation shop state (Outbreak-scoped; reset on finish_round).
+var active_mutations: Array[String] = []
+var mutation_offers: Array[String] = []
+var locked_mutation := ""
+var rerolls_used := 0
+var _mut_rng := RandomNumberGenerator.new()
 ## District id being played (see district_defs()).
 var current_district := START_DISTRICT
 ## District id -> true once its Exterminator has been beaten.
@@ -230,8 +239,18 @@ func finish_round(result: Dictionary) -> void:
 		_beat(current_district)
 	last_colony_size = maxi(0, int(result.get("colony_size", 0)))
 	rounds_played += 1
+	# Clear Outbreak-scoped Mutations unless locked via Chronic Strain Keystone.
+	var keep: Array[String] = []
+	if not locked_mutation.is_empty() and stat("mutation_locks") >= 1.0 and active_mutations.has(locked_mutation):
+		keep.append(locked_mutation)
+	else:
+		locked_mutation = ""
+	active_mutations = keep
+	rerolls_used = 0
+	_roll_fresh_offers()
 	save_run()
 	wallet_changed.emit()
+	mutations_changed.emit()
 
 
 func start_round() -> void:
@@ -527,6 +546,91 @@ static func _load_nodes(dir_path: String) -> Array[UpgradeNodeDef]:
 	return out
 
 
+# ---------------------------------------------------------------------- mutations (Evolve shop)
+func ensure_mutation_offers() -> void:
+	if mutation_offers.is_empty():
+		_roll_fresh_offers()
+
+
+func _roll_fresh_offers() -> void:
+	_mut_rng.randomize()
+	var exclude: Array[String] = active_mutations.duplicate()
+	mutation_offers = Mutations.roll_offers(Mutations.OFFER_COUNT, exclude, rounds_played, _mut_rng)
+
+
+func has_mutation(id: String) -> bool:
+	return active_mutations.has(id)
+
+
+func mutation_sum(key: String, default_val := 0.0) -> float:
+	var sum := default_val
+	for id in active_mutations:
+		var d := Mutations.get_def(id)
+		var eff: Dictionary = d.get("effects", {})
+		if eff.has(key):
+			sum += float(eff[key])
+	return sum
+
+
+func mutation_mult(key: String) -> float:
+	var m := 1.0
+	for id in active_mutations:
+		var d := Mutations.get_def(id)
+		var eff: Dictionary = d.get("effects", {})
+		if eff.has(key):
+			m *= float(eff[key])
+	return m
+
+
+func reroll_cost() -> int:
+	return Mutations.BASE_REROLL_P + rerolls_used * Mutations.REROLL_STEP_P
+
+
+func can_buy_mutation(id: String) -> bool:
+	if active_mutations.size() >= Mutations.MAX_ACTIVE or active_mutations.has(id):
+		return false
+	var d := Mutations.get_def(id)
+	if d.is_empty():
+		return false
+	return pestilence >= int(d["cost_p"]) and bones >= int(d["cost_b"])
+
+
+func buy_mutation(id: String) -> bool:
+	if not can_buy_mutation(id):
+		return false
+	var d := Mutations.get_def(id)
+	pestilence -= int(d["cost_p"])
+	bones -= int(d["cost_b"])
+	active_mutations.append(id)
+	mutation_offers.erase(id)
+	save_run()
+	wallet_changed.emit()
+	mutations_changed.emit()
+	return true
+
+
+func reroll_mutations() -> bool:
+	var cost := reroll_cost()
+	if pestilence < cost:
+		return false
+	pestilence -= cost
+	rerolls_used += 1
+	_roll_fresh_offers()
+	save_run()
+	wallet_changed.emit()
+	mutations_changed.emit()
+	return true
+
+
+func toggle_lock_mutation(id: String) -> bool:
+	if stat("mutation_locks") < 1.0 or not active_mutations.has(id):
+		return false
+	locked_mutation = "" if locked_mutation == id else id
+	save_run()
+	mutations_changed.emit()
+	return true
+
+
 # ---------------------------------------------------------------------- save
 func save_run() -> void:
 	var cfg := ConfigFile.new()
@@ -536,6 +640,10 @@ func save_run() -> void:
 	cfg.set_value("run", "last_colony_size", last_colony_size)
 	cfg.set_value("run", "rounds_played", rounds_played)
 	cfg.set_value("run", "district", _saved_district if not _saved_district.is_empty() else current_district)
+	cfg.set_value("mutations", "active", active_mutations)
+	cfg.set_value("mutations", "offers", mutation_offers)
+	cfg.set_value("mutations", "locked", locked_mutation)
+	cfg.set_value("mutations", "rerolls", rerolls_used)
 	for id: String in levels:
 		cfg.set_value("levels", id, int(levels[id]))
 	for id: String in beaten:
@@ -589,8 +697,23 @@ func load_run() -> void:
 				var lv := int(cfg.get_value("levels", id, 0))
 				if lv > 0:
 					levels[id] = lv
+		if cfg.has_section("mutations"):
+			var am: Variant = cfg.get_value("mutations", "active", [])
+			if am is Array:
+				for s in am:
+					if not Mutations.get_def(str(s)).is_empty():
+						active_mutations.append(str(s))
+			var om: Variant = cfg.get_value("mutations", "offers", [])
+			if om is Array:
+				for s in om:
+					if not Mutations.get_def(str(s)).is_empty():
+						mutation_offers.append(str(s))
+			locked_mutation = str(cfg.get_value("mutations", "locked", ""))
+			rerolls_used = maxi(0, int(cfg.get_value("mutations", "rerolls", 0)))
+	ensure_mutation_offers()
 	wallet_changed.emit()
 	upgrades_changed.emit()
+	mutations_changed.emit()
 
 
 ## Wipes the save and starts a new Run (--fresh).
@@ -614,3 +737,7 @@ func _set_defaults() -> void:
 	best_dead_houses = {}
 	layouts = {}
 	best_stats = {}
+	active_mutations = []
+	mutation_offers = []
+	locked_mutation = ""
+	rerolls_used = 0

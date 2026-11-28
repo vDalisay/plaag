@@ -50,8 +50,13 @@ func _physics_process(delta: float) -> void:
 func bite(chunk: float, rate_bonus: float) -> void:
 	if _dead:
 		return
+	var eff_bonus := rate_bonus
+	if cleanse_rate > 0.0 and is_inside_tree():
+		var run := get_node_or_null("/root/Run")
+		if run != null and run.has_method("mutation_mult"):
+			eff_bonus *= float(run.call("mutation_mult", "cleanse_pressure_mult"))
 	var was_over := is_overwhelmed()
-	bonus_rate += rate_bonus * gain_multiplier
+	bonus_rate += eff_bonus * gain_multiplier
 	_set_value(value + chunk * gain_multiplier)
 	if cleanse_rate > 0.0 and not was_over and is_overwhelmed() and not _was_overwhelmed:
 		_was_overwhelmed = true

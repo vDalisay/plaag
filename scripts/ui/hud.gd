@@ -185,6 +185,8 @@ func _find_director() -> void:
 	_director.round_ended.connect(_on_round_ended)
 	_director.payout.connect(_overlay.add_payout)
 	_director.bite_landed.connect(_overlay.add_bite)
+	if _director.has_signal("time_added"):
+		_director.connect("time_added", _on_time_added)
 	_director.house_fallen.connect(func(_h: Node3D) -> void: toast("house"))
 	_director.vigilance_tier_changed.connect(_on_tier_changed)
 	_shown_p = _director.pestilence
@@ -290,6 +292,14 @@ func _refresh_top(d: RoundDirector) -> void:
 		return
 	var secs := int(ceilf(d.time_left))
 	_timer.text = "%d:%02d" % [secs / 60, secs % 60]
+	var frozen := float(d.get("timer_freeze_left")) > 0.0 if d.get("timer_freeze_left") != null else false
+	var slowed := bool(d.get("timer_slowed")) if d.get("timer_slowed") != null else false
+	if frozen:
+		_timer.label_settings.font_color = UiKit.AMBER
+	elif slowed:
+		_timer.label_settings.font_color = UiKit.RED
+	else:
+		_timer.label_settings.font_color = UiKit.INK
 	if secs != _last_sec:
 		if secs <= 10 and secs > 0 and _last_sec > secs and not d.has_ended():
 			UiKit.punch(_timer, 0.22, 0.25)
@@ -357,17 +367,9 @@ func _num(v: Variant, fallback := 0.0) -> float:
 	return float(v) if (v is float or v is int) else fallback
 
 
-## One-time hint: Hide unlocked and the Lead Rat standing near a door.
-func _refresh_hint(hide_on: bool, hidden: bool) -> void:
-	var delta := get_process_delta_time()
-	if _hint_left > 0.0:
-		_hint_left -= delta
-		if _hint_left <= 0.0 or hidden or _round_over():
-			_hint_left = 0.0
-	elif not _hint_done and hide_on and not hidden and _lead_near_door():
-		_hint_done = true
-		_hint_left = HINT_TIME
-	_hint_panel.visible = _hint_left > 0.0
+## Show-don't-tell: doorway prompt already appears diegetically on the house.
+func _refresh_hint(_hide_on: bool, _hidden: bool) -> void:
+	_hint_panel.visible = false
 
 
 func _lead_near_door() -> bool:
@@ -390,7 +392,7 @@ func _refresh_boss() -> void:
 		if not _bosses_seen.has(id) and n is Node3D:
 			_bosses_seen[id] = true
 			_boss = n as Node3D
-			show_banner("%s has come" % boss_title(_boss), "Swarm with your Colony to overwhelm their Cleanse!")
+			show_banner(boss_title(_boss))
 	if not _bosses_seen.is_empty() and not _tick_faded:
 		_tick_faded = true
 		var tw := create_tween()
@@ -406,19 +408,21 @@ func _refresh_boss() -> void:
 	var net := float(inf.call("net_rate")) if inf.has_method("net_rate") else (0.0 - cleanse)
 	var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 	var overwhelmed := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
-	_boss_title.text = "%s  ·  %d%%" % [boss_title(b), roundi(val)]
+	_boss_bar.title = boss_title(b)
 	_boss_bar.value = val
 	_boss_bar.cleanse = cleanse
 	_boss_bar.net_rate = net
 	_boss_bar.pressure = pressure
+	if overwhelmed and not _boss_bar.overwhelmed:
+		_boss_bar.trigger_break()
 	_boss_bar.overwhelmed = overwhelmed
 	_boss_bar.queue_redraw()
-	if overwhelmed:
-		_boss_hint.text = "▲ +%.1f%%/s  —  Cleanse Broken! Keep swarming!" % maxf(net, 0.1)
-		_boss_hint.label_settings.font_color = UiKit.RED_DARK
-	else:
-		_boss_hint.text = "▼ Cleansing (-%.1f%%/s)  ·  Swarm Pressure %d%% — bring more rats!" % [cleanse, roundi(pressure * 100.0)]
-		_boss_hint.label_settings.font_color = Color(0.12, 0.28, 0.15)
+
+
+func _on_time_added(seconds: float, world_pos: Vector3) -> void:
+	UiKit.punch(_timer, 0.25, 0.25)
+	if _overlay != null and _overlay.has_method("add_time_pop"):
+		_overlay.call("add_time_pop", seconds, world_pos)
 
 
 ## An Exterminator's `title`, or "The Exterminator".
@@ -778,35 +782,21 @@ func _build_top() -> void:
 	_vigilance.custom_minimum_size = Vector2(VIGILANCE_WIDTH, 32)
 	_vigilance.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	top.add_child(_vigilance)
+	# Dedicated bottom-center heraldic Boss Plate (decoupled from Top bar; pure iconography!)
 	_boss_box = VBoxContainer.new()
-	_boss_box.name = "Boss"
-	_boss_box.add_theme_constant_override("separation", 0)
+	_boss_box.name = "BossPlate"
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(_boss_box)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
-	_boss_box.add_child(gap)
-	_boss_title = UiKit.label("", UiKit.SIZE_LARGE, UiKit.INK, 5, true)
-	_boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_box.add_child(_boss_title)
+	_root.add_child(_boss_box)
+	_boss_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	_boss_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_boss_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_boss_box.offset_top -= 118.0
+	_boss_box.offset_bottom -= 118.0
 	_boss_bar = _BossBar.new()
 	_boss_bar.name = "BossBar"
-	_boss_bar.custom_minimum_size = Vector2(BOSS_BAR_WIDTH, 28)
+	_boss_bar.custom_minimum_size = Vector2(450, 56)
 	_boss_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_boss_box.add_child(_boss_bar)
-	var hint_pill := PanelContainer.new()
-	hint_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var hpb := UiKit.panel_box(Color(UiKit.PANEL_FILL, 0.88), 1, 4, 2)
-	hpb.content_margin_left = 10
-	hpb.content_margin_right = 10
-	hpb.content_margin_top = 2
-	hpb.content_margin_bottom = 3
-	hint_pill.add_theme_stylebox_override("panel", hpb)
-	_boss_hint = UiKit.label("", UiKit.SIZE_SMALL, Color(0.12, 0.28, 0.15), 0)
-	_boss_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_pill.add_child(_boss_hint)
-	_boss_box.add_child(hint_pill)
 	_boss_box.visible = false
 
 
@@ -980,32 +970,104 @@ class _VigilanceStrip extends Control:
 		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), UiKit.OUTLINE, 1.0, true)
 
 
-## The Exterminator's Infection bar + Cleanse Overwhelm pressure gauge beneath.
+## Dedicated icon-driven heraldic Boss Plate (zero prose!):
+## Left crest + name | Center crimson Infection bar with animated flow chevrons |
+## Right Cleanse Shield emblem wrapped in circular Swarm Pressure meter that shatters on break.
 class _BossBar extends Control:
+	var title := "The Exterminator"
 	var value := 0.0        # 0..100
 	var cleanse := 0.0      # %/s
-	var net_rate := 0.0     # %/s (positive = winning, negative = Cleansing)
-	var pressure := 0.0     # 0..1 (Swarm Bite rate / Cleanse rate)
+	var net_rate := 0.0     # %/s
+	var pressure := 0.0     # 0..1
 	var overwhelmed := false
+	var _t := 0.0
+	var _break_flash := 0.0
+
+	func trigger_break() -> void:
+		_break_flash = 0.55
+		UiKit.punch(self, 0.10, 0.28)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _break_flash > 0.0:
+			_break_flash = maxf(0.0, _break_flash - delta)
+		if visible:
+			queue_redraw()
 
 	func _draw() -> void:
-		var main_h := size.y * 0.66
-		var r := Rect2(0, 0, size.x, main_h)
-		draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, 0.88))
-		var w := r.size.x * clampf(value / 100.0, 0.0, 1.0)
-		draw_rect(Rect2(r.position, Vector2(w, r.size.y)), UiKit.RED)
+		var f := UiKit.body_font()
+		var bg := Rect2(Vector2.ZERO, size)
+		# Parchment heraldic plate backing
+		draw_rect(bg.grow(2.0), Color(UiKit.INK, 0.85))
+		draw_rect(bg, Color(UiKit.PANEL_FILL, 0.94))
+		draw_rect(bg, UiKit.RED if overwhelmed else UiKit.INK, false, 2.5)
+
+		# Left crest icon + concise boss name on top strip
+		UiIcons.draw(self, "skull", Vector2(22, 16), 18, UiKit.RED if overwhelmed else UiKit.INK)
+		draw_string(f, Vector2(36, 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SIZE_BODY, UiKit.INK)
+		var pct := "%d%%" % roundi(value)
+		var pw_t := f.get_string_size(pct, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SIZE_BODY).x
+		draw_string(f, Vector2(size.x - 68.0 - pw_t, 21), pct, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SIZE_BODY, UiKit.RED if overwhelmed else UiKit.INK)
+
+		# Main Infection bar
+		var bar := Rect2(14, 28, size.x - 82.0, 18.0)
+		draw_rect(bar, Color(UiKit.PARCHMENT_DARK, 0.85))
+		var fill_w := bar.size.x * clampf(value / 100.0, 0.0, 1.0)
+		draw_rect(Rect2(bar.position, Vector2(fill_w, bar.size.y)), UiKit.RED)
+		# Cleanse drain preview strip when Cleansing
 		if cleanse > 0.0 and value > 0.0 and not overwhelmed:
 			var lo := clampf(value - cleanse * CLEANSE_SHOWN, 0.0, 100.0)
-			var x0 := r.size.x * lo / 100.0
-			draw_rect(Rect2(x0, 0, maxf(3.0, w - x0), r.size.y), Color(UiKit.SAGE, 0.55))
-		draw_rect(r, UiKit.RED if overwhelmed else UiKit.INK, false, 2.5 if overwhelmed else 2.0)
-		# Lower strip: Cleanse Pressure tug-of-war meter (fills sage -> amber -> crimson when broken).
-		var pr := Rect2(0, main_h + 2.0, size.x, size.y - main_h - 2.0)
-		draw_rect(pr, Color(UiKit.PARCHMENT_DARK, 0.8))
-		var pw := pr.size.x * clampf(pressure, 0.0, 1.0)
-		var pcol := UiKit.RED if overwhelmed else UiKit.SAGE.lerp(UiKit.AMBER, clampf(pressure, 0.0, 1.0))
-		draw_rect(Rect2(pr.position, Vector2(pw, pr.size.y)), pcol)
-		draw_rect(pr, UiKit.INK, false, 1.2)
+			var x0 := bar.position.x + bar.size.x * lo / 100.0
+			draw_rect(Rect2(x0, bar.position.y, maxf(3.0, bar.position.x + fill_w - x0), bar.size.y), Color(UiKit.SAGE, 0.65))
+		# 25/50/75% notch ticks
+		for frac: float in [0.25, 0.5, 0.75]:
+			var tx := bar.position.x + bar.size.x * frac
+			draw_line(Vector2(tx, bar.position.y), Vector2(tx, bar.end.y), Color(UiKit.INK, 0.45), 1.2)
+		# Animated directional flow chevrons (show net direction without words!)
+		var cy := bar.get_center().y
+		var dir := 1.0 if overwhelmed else -1.0
+		var chev_col := Color(UiKit.PARCHMENT_LIGHT, 0.85) if overwhelmed else Color(0.14, 0.34, 0.18, 0.9)
+		var phase := fmod(_t * (2.6 if overwhelmed else 1.5), 1.0)
+		for k in 3:
+			var cx := bar.position.x + 20.0 + float(k) * 14.0 + dir * phase * 10.0
+			if not overwhelmed:
+				cx = bar.end.x - 20.0 - float(k) * 14.0 + dir * phase * 10.0
+			var pts := PackedVector2Array([
+				Vector2(cx - dir * 4.0, cy - 4.5),
+				Vector2(cx + dir * 2.5, cy),
+				Vector2(cx - dir * 4.0, cy + 4.5),
+			])
+			draw_polyline(pts, chev_col, 2.0, true)
+		draw_rect(bar, UiKit.RED if overwhelmed else UiKit.INK, false, 2.0)
+
+		# Right Cap: Circular Swarm-Pressure Gauge + Cleanse Shield Emblem (cracks when overwhelmed!)
+		var sc := Vector2(size.x - 32.0, size.y * 0.5)
+		var sr := 21.0
+		draw_circle(sc, sr, Color(UiKit.PARCHMENT_DARK, 0.9))
+		draw_arc(sc, sr, 0.0, TAU, 32, Color(UiKit.INK, 0.45), 3.0, true)
+		# Swarm Pressure arc filling clockwise around the Shield
+		var p_col := UiKit.RED if overwhelmed else UiKit.SAGE.lerp(UiKit.AMBER, clampf(pressure, 0.0, 1.0))
+		if pressure > 0.01:
+			draw_arc(sc, sr, -PI * 0.5, -PI * 0.5 + TAU * clampf(pressure, 0.0, 1.0), 32, p_col, 4.0, true)
+		# Draw Shield icon (intact sage shield vs shattered pulsing crimson shield)
+		var sh := PackedVector2Array([
+			sc + Vector2(-8, -9), sc + Vector2(8, -9),
+			sc + Vector2(8, 1), sc + Vector2(0, 10), sc + Vector2(-8, 1)
+		])
+		if overwhelmed:
+			var pulse := 0.7 + 0.3 * sin(_t * 10.0)
+			draw_colored_polygon(sh, Color(UiKit.RED, 0.85 * pulse))
+			draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.6, true)
+			# Jagged fracture line across the broken shield
+			draw_polyline(PackedVector2Array([
+				sc + Vector2(-5, -8), sc + Vector2(1, -2), sc + Vector2(-2, 2), sc + Vector2(4, 8)
+			]), UiKit.PARCHMENT_LIGHT, 2.2, true)
+		else:
+			draw_colored_polygon(sh, Color(0.24, 0.46, 0.26, 0.92))
+			draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.8, true)
+		if _break_flash > 0.0:
+			var k := _break_flash / 0.55
+			draw_arc(sc, sr + (1.0 - k) * 18.0, 0.0, TAU, 28, Color(UiKit.RED, k), 3.0 * k + 1.0, true)
 
 
 ## The Lead Rat's hits left as ink pips.

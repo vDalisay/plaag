@@ -28,7 +28,7 @@ const ROAM_MIN_DIST := 10.0
 const ROAM_MAX_DIST := 16.0
 const CORPSE_DECAY := 20.0
 
-enum Mode { HUNT, WINDUP, LUNGE, PAUSE, SNIFF, ROAM, DEAD }
+enum Mode { HUNT, WINDUP, LUNGE, PAUSE, SNIFF, ROAM, CHARGE_WINDUP, CHARGE, DEAD }
 
 @export var run_speed := 6.5
 @export var lunge_range := 1.8
@@ -53,6 +53,9 @@ var _tail: Node3D
 var _body_mat: StandardMaterial3D
 var _mode_left := 0.0
 var _lunge_to := Vector3.ZERO
+var _charge_dir := Vector3.FORWARD
+var _charge_origin := Vector3.ZERO
+var _charge_dist := 8.0
 var _roam_goal := Vector3.ZERO
 var _roam_origin := Vector3.ZERO
 var _telegraph: DangerZone
@@ -62,6 +65,53 @@ var _dissolving := false
 
 @onready var infection: InfectionComponent = $Infection
 @onready var _shape: CollisionShape3D = $CollisionShape3D
+
+
+## Called by The Rat-catcher's Whistle attack: telegraphs a crimson lane and
+## rockets straight down it, bowling through rats along the corridor.
+func command_charge(target_pos: Vector3, dist := 8.5) -> bool:
+	if mode == Mode.DEAD or mode == Mode.CHARGE_WINDUP or mode == Mode.CHARGE:
+		return false
+	_free_telegraph()
+	_charge_origin = Vector3(global_position.x, 0.0, global_position.z)
+	var d := Vector3(target_pos.x - global_position.x, 0.0, target_pos.z - global_position.z)
+	_charge_dir = d.normalized() if d.length_squared() > 0.001 else global_basis.z
+	_charge_dist = dist
+	mode = Mode.CHARGE_WINDUP
+	_mode_left = 0.65
+	var zone := DangerZone.new()
+	zone.name = "TerrierChargeLane"
+	var world: Node = get_parent() if get_parent() != null else get_tree().root
+	world.add_child(zone)
+	zone.global_transform = Transform3D(Basis(Vector3.UP, atan2(_charge_dir.x, _charge_dir.z)), _charge_origin)
+	zone.set_circle(_charge_origin + _charge_dir * (dist * 0.5), dist * 0.5, _mode_left)
+	zone.activate()
+	var hw := 0.55
+	var y := Vector3(0, 0.13, 0)
+	_props.strip(zone, Vector3(-hw, 0, 0.3) + y, Vector3(-hw, 0, dist) + y, 0.09, Props.RED)
+	_props.strip(zone, Vector3(hw, 0, 0.3) + y, Vector3(hw, 0, dist) + y, 0.09, Props.RED)
+	_props.strip(zone, Vector3(-hw, 0, dist) + y, Vector3(hw, 0, dist) + y, 0.09, Props.RED)
+	_telegraph = zone
+	return true
+
+
+func _do_charge(delta: float, slow: float) -> void:
+	velocity = _charge_dir * 14.5 * slow
+	move_and_slide()
+	_face(_charge_dir, delta * 18.0)
+	var col := get_tree().get_first_node_in_group("colony") as Colony
+	if col != null and col.has_method("hit_rats_in_circle"):
+		col.hit_rats_in_circle(global_position, 0.95, false)
+	var lead := _lead()
+	if lead != null and Vector2(lead.global_position.x - global_position.x, lead.global_position.z - global_position.z).length() <= 0.95:
+		if lead.has_method("hit"):
+			lead.call("hit")
+			catches += 1
+	if _mode_left <= 0.0 or is_on_wall():
+		_free_telegraph()
+		velocity = Vector3.ZERO
+		mode = Mode.PAUSE
+		_mode_left = 1.4
 
 
 func _ready() -> void:
@@ -160,6 +210,14 @@ func _physics_process(delta: float) -> void:
 				_hunt(lead, delta, slow)
 			else:
 				_roam(delta, slow)
+		Mode.CHARGE_WINDUP:
+			velocity = Vector3.ZERO
+			_face(_charge_dir, delta * 18.0)
+			if _mode_left <= 0.0:
+				mode = Mode.CHARGE
+				_mode_left = _charge_dist / 14.5
+		Mode.CHARGE:
+			_do_charge(delta, slow)
 		_:
 			_hunt(lead, delta, slow)
 	_dust_left -= delta

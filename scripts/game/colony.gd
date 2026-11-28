@@ -68,6 +68,9 @@ var pup_count: int
 var births := 0
 var maturings := 0
 var deaths := 0
+## Corpse Gorging frenzy intensity (0..1) driving vignette, camera zoom-in & escalating shake.
+var gorge_intensity := 0.0
+var frenzy_left := 0.0
 
 var props := Props.new(41)
 var lead: Node3D
@@ -139,6 +142,70 @@ func _physics_process(delta: float) -> void:
 		heading = heading.slerp(lv / speed, 1.0 - exp(-3.5 * delta)).normalized()
 	gather = move_toward(gather, 1.0 if speed < 0.8 else 0.0, delta * (1.2 if speed < 0.8 else 3.0))
 	sim.step(delta)
+	_update_gorging(delta)
+
+
+func frenzy_mult() -> float:
+	if frenzy_left <= 0.0:
+		return 1.0
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_mult"):
+		return maxf(1.0, float(run.call("mutation_mult", "frenzy_mult")))
+	return 1.4
+
+
+func _update_gorging(delta: float) -> void:
+	if frenzy_left > 0.0:
+		frenzy_left = maxf(0.0, frenzy_left - delta)
+	var lead_feed: bool = bool(lead.get("is_feeding")) if lead != null else false
+	var feeders := sim.active_feeders + (1 if lead_feed else 0)
+	var eaten := sim.max_corpse_eaten
+	if lead_feed:
+		var lc: Variant = lead.get("feeding_corpse")
+		if lc is Node3D and is_instance_valid(lc as Node3D):
+			var ml := Colony.meals_left(lc as Node3D)
+			var mm_v: Variant = (lc as Node3D).get("max_meals")
+			var mm := maxi(1, int(mm_v) if mm_v is int else 3)
+			eaten = maxf(eaten, clampf(1.0 - float(ml) / float(mm), 0.0, 1.0))
+	var want := 0.0
+	if feeders > 0:
+		want = clampf(0.28 + eaten * 0.50 + minf(float(feeders) * 0.045, 0.26), 0.25, 1.0)
+	var rate := 3.6 if want > gorge_intensity else 6.5
+	gorge_intensity = lerpf(gorge_intensity, want, 1.0 - exp(-rate * delta))
+	if gorge_intensity < 0.005:
+		gorge_intensity = 0.0
+	# Push live blood-ink vignette intensity into the parchment shader!
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null:
+		var overlay := cam.get_node_or_null("ParchmentOverlay") as MeshInstance3D
+		if overlay != null and overlay.material_override is ShaderMaterial:
+			(overlay.material_override as ShaderMaterial).set_shader_parameter("gorge_vignette", gorge_intensity)
+		# Escalating visceral rumble shake as the swarm goes wild on the corpse!
+		if gorge_intensity > 0.08 and cam.has_method("shake"):
+			cam.call("shake", lerpf(0.025, 0.20, gorge_intensity * gorge_intensity))
+
+
+## Called by Townsperson when a corpse's last meal is devoured: climax crunch + Ravenous Frenzy.
+func on_corpse_consumed(pos: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	if gorge_intensity > 0.15:
+		GameFeel.hitstop(get_tree(), 0.035, 0.15, 1)
+		GameFeel.shake_camera(get_tree(), 0.26)
+	Vfx.play(get_tree(), &"pup_born", pos)
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_sum"):
+		var fdur := float(run.call("mutation_sum", "frenzy_duration"))
+		if fdur > 0.0:
+			frenzy_left = maxf(frenzy_left, fdur)
+
+
+func spawn_adult_at(pos: Vector3) -> int:
+	var idx := sim.add_rat(false, pos + _jitter(0.5))
+	if idx >= 0:
+		Vfx.play(get_tree(), &"pup_mature", pos)
+		_emit_counts_changed()
+	return idx
 
 
 # ---------------------------------------------------------------------- spawning

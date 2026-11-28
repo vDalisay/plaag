@@ -101,6 +101,15 @@ var _bot_dodge_goal := Vector3.INF
 var _bot_skirt := Vector3.ZERO
 var _ring: Node3D
 var _ring_tween: Tween
+var _eye_mat: StandardMaterial3D
+var _eye_nodes: Array[Node3D] = []
+var _eye_gleam: Node3D
+var _eye_flare := 0.0
+var _eye_t := 0.0
+var _prev_bite_prog := 1.0
+var _miasma_left := 0.0
+var is_feeding := false
+var feeding_corpse: Node3D
 ## Dodges taken by the bot this Round (debug output).
 var bot_dodges := 0
 
@@ -122,7 +131,7 @@ func _ready() -> void:
 	_props.rat(_body, Vector3.ZERO, 0.0, visual_scale)
 	# One mesh per colour instead of nine parts (performance).
 	MeshBatcher.merge(_body)
-	_build_ring()
+	_build_eyes()
 	_bite.is_lead = true
 	_bite.bit.connect(_on_bit)
 	_bot_stuck_from = global_position
@@ -133,6 +142,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_eyes(delta)
 	if _lunge_t == INF:
 		return
 	_lunge_t += delta
@@ -153,6 +163,114 @@ func _process(delta: float) -> void:
 		_lunge_t = INF
 	_body.position = Vector3(0, y, z)
 	_body.scale = scl
+
+
+## Dedicated twin glowing crimson eyes + animated ready-flare on the Lead Rat's
+## brow (replaces the old ground circle; readable straight from overhead).
+func _build_eyes() -> void:
+	_eye_mat = StandardMaterial3D.new()
+	_eye_mat.albedo_color = Color(0.95, 0.08, 0.06)
+	_eye_mat.emission_enabled = true
+	_eye_mat.emission = Color(1.0, 0.10, 0.06)
+	_eye_mat.emission_energy_multiplier = 2.8
+	_eye_mat.roughness = 0.3
+	var s := visual_scale
+	var eye_mesh := _props.sphere(0.072 * s, 10)
+	for side: float in [-1.0, 1.0]:
+		var mi := MeshInstance3D.new()
+		mi.name = "EyeL" if side < 0.0 else "EyeR"
+		mi.mesh = eye_mesh
+		mi.material_override = _eye_mat
+		mi.position = Vector3(side * 0.115 * s, 0.255 * s, 0.43 * s)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_body.add_child(mi)
+		_eye_nodes.append(mi)
+	# Twin crisp crimson cross-gleams that flare dramatically when Bite comes off cooldown!
+	_eye_gleam = Node3D.new()
+	_eye_gleam.name = "EyeGleam"
+	_eye_gleam.position = Vector3(0.0, 0.29 * s, 0.46 * s)
+	_eye_gleam.visible = false
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(1.0, 0.18, 0.12)
+	gmat.emission_enabled = true
+	gmat.emission = Color(1.0, 0.22, 0.12)
+	gmat.emission_energy_multiplier = 4.5
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for rot_y: float in [0.0, 90.0]:
+		var bar := MeshInstance3D.new()
+		bar.mesh = _props.box(Vector3(0.75 * s, 0.045 * s, 0.06 * s))
+		bar.material_override = gmat
+		bar.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_eye_gleam.add_child(bar)
+	_body.add_child(_eye_gleam)
+
+
+func _update_eyes(delta: float) -> void:
+	if _eye_mat == null:
+		return
+	_eye_t += delta
+	var prog := bite_cooldown_progress()
+	if _prev_bite_prog < 0.999 and prog >= 0.999 and not is_dead and not is_hidden:
+		_eye_flare = 0.28
+	_prev_bite_prog = prog
+	if _eye_flare > 0.0:
+		_eye_flare = maxf(0.0, _eye_flare - delta)
+	if is_dead:
+		_eye_mat.albedo_color = Props.INK
+		_eye_mat.emission_energy_multiplier = 0.0
+		if _eye_gleam:
+			_eye_gleam.visible = false
+		return
+	var ready := prog >= 0.999
+	var has_t := ready and has_bite_target()
+	var energy := 0.0
+	var es := 1.0
+	if ready:
+		var pulse := 0.5 + 0.5 * sin(_eye_t * (10.0 if has_t else 5.5))
+		energy = (3.4 if has_t else 2.4) + 0.7 * pulse
+		es = 1.08 + 0.10 * pulse
+		_eye_mat.albedo_color = Color(0.98, 0.10, 0.07)
+	else:
+		# Dimmed during cooldown; smolders back up as cooldown refills
+		var smolder := prog * prog
+		energy = lerpf(0.0, 0.75, smolder)
+		es = lerpf(0.72, 0.95, prog)
+		_eye_mat.albedo_color = Color(0.14, 0.08, 0.08).lerp(Color(0.65, 0.10, 0.08), smolder)
+	if _eye_flare > 0.0:
+		var k := _eye_flare / 0.28
+		energy += 3.2 * k
+		es += 0.45 * k
+		if _eye_gleam:
+			_eye_gleam.visible = true
+			var gs := lerpf(1.45, 0.35, 1.0 - k)
+			_eye_gleam.scale = Vector3(gs, 1.0, gs)
+			_eye_gleam.rotation.y = (1.0 - k) * 0.9
+	elif _eye_gleam:
+		_eye_gleam.visible = false
+	_eye_mat.emission_energy_multiplier = energy
+	for e in _eye_nodes:
+		e.scale = Vector3.ONE * es
+
+
+func eye_glow_energy() -> float:
+	return _eye_mat.emission_energy_multiplier if _eye_mat != null else 0.0
+
+
+func eye_glow_state() -> String:
+	if is_dead:
+		return "dead"
+	if _eye_flare > 0.0:
+		return "flare"
+	return "ready" if bite_cooldown_progress() >= 0.999 else "cooldown"
+
+
+## Restores hits (used by Toll Breaker & Vampiric Gnaw mutations).
+func heal(amount := 1) -> void:
+	if is_dead or amount <= 0:
+		return
+	hits_left = mini(max_hits, hits_left + amount)
+	GameFeel.flash(get_tree(), _visual, Color(0.95, 0.28, 0.22), 0.12)
 
 
 ## Bite cooldown progress (0 = just bit, 1 = ready) for the diegetic HUD ring.
@@ -197,6 +315,31 @@ func _physics_process(delta: float) -> void:
 		var yaw := atan2(flat.x, flat.z)
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, 1.0 - exp(-turn_rate * delta))
 	_update_feeding(flat.length(), delta)
+	_update_miasma_trail(delta)
+
+
+func _update_miasma_trail(delta: float) -> void:
+	var run := get_node_or_null("/root/Run")
+	if run == null or not run.has_method("mutation_sum"):
+		return
+	var r := float(run.call("mutation_sum", "miasma_radius"))
+	if r <= 0.1:
+		return
+	_miasma_left -= delta
+	if _miasma_left > 0.0:
+		return
+	_miasma_left = 0.85
+	Vfx.play(get_tree(), &"fever_wisp", global_position, Vector3.ZERO, 1.1)
+	var r2 := r * r
+	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
+		var t := n as Node3D
+		if t == null or t.is_in_group("exterminator"):
+			continue
+		var d := t.global_position - global_position
+		if d.x * d.x + d.z * d.z <= r2:
+			var inf := t.get_node_or_null("Infection") as InfectionComponent
+			if inf != null and not inf.is_dead():
+				inf.bite(4.0, 0.4)
 
 
 ## The ground ring: one thin near-black torus, flattened, under the rat.
@@ -419,11 +562,15 @@ func _update_feeding(speed: float, delta: float) -> void:
 	if c and speed < feed_max_speed and _breed_left <= 0.0:
 		corpse = c.find_corpse(global_position, 1.0)
 	if corpse == null:
+		is_feeding = false
+		feeding_corpse = null
 		_feed_left = c.feed_time if c else 1.5
 		if _nibble_time > 0.0:
 			_nibble_time = 0.0
 			_body.rotation.x = 0.0
 		return
+	is_feeding = true
+	feeding_corpse = corpse
 	_nibble_time += delta
 	_body.rotation.x = 0.22 + 0.1 * sin(_nibble_time * 22.0)
 	_feed_left -= delta

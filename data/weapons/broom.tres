@@ -6,9 +6,9 @@
 script = ExtResource("1_def")
 id = &"broom"
 kind = &"broom"
-windup = 0.5
-radius = 2.0
-cooldown = 1.8
-reach = 1.8
-arc_deg = 100.0
-knockback = 3.0
+windup = 0.45
+radius = 2.2
+cooldown = 1.5
+reach = 2.1
+arc_deg = 110.0
+knockback = 3.6

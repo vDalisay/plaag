@@ -22,6 +22,11 @@ func _run_all() -> void:
 	await _test_corpse_cleanup_and_flies_size()
 	_test_upgrades_high_impact_and_keystones()
 	_test_medieval_assets_loaded()
+	await _test_mutations_shop_and_timer_mechanics()
+	_test_early_game_friction_and_aggression()
+	await _test_boss_four_attacks_each()
+	await _test_lead_rat_glowing_red_eyes()
+	await _test_spawn_pops_and_gorge_frenzy()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -253,3 +258,157 @@ func _test_upgrades_high_impact_and_keystones() -> void:
 func _test_medieval_assets_loaded() -> void:
 	for k in [&"wall_plaster", &"wall_door_plaster", &"roof_4x6", &"barrel", &"crate", &"wagon", &"stall", &"lantern_wall"]:
 		_check(MedievalAssets.has_asset(k), "MedievalAssets resolves MegaKit glTF '%s'" % k)
+
+
+# ---------------------------------------------------------------------- 10. Evolve Mutation Shop & Timer Skills
+func _test_mutations_shop_and_timer_mechanics() -> void:
+	_check(Mutations.CATALOG.size() >= 16, "Mutations catalog has 16 thematic mutations (actual=%d)" % Mutations.CATALOG.size())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var offers := Mutations.roll_offers(3, [], 2, rng)
+	_check(offers.size() == 3 and offers[0] != offers[1] and offers[1] != offers[2] and offers[0] != offers[2],
+		"Mutations.roll_offers produces 3 unique offers")
+	var run := root.get_node_or_null("Run")
+	_check(run != null, "Run autoload present for mutation tests")
+	if run == null:
+		return
+	# Snapshot user save path & state so automated tests never overwrite user progress!
+	var prev_save: String = str(run.get("save_path"))
+	run.set("save_path", "user://plaag_test_run_tmp.cfg")
+	run.call("reset")
+	run.set("pestilence", 100)
+	run.set("bones", 60)
+	_check(run.call("find_node_def", "long_night") != null, "Timer upgrade 'long_night' loaded cleanly")
+	_check(run.call("find_node_def", "chronic_strain") != null, "Mutation lock Keystone 'chronic_strain' loaded cleanly")
+	_check(bool(run.call("buy_mutation", "blood_clock")), "Can buy 'blood_clock' mutation")
+	_check(bool(run.call("buy_mutation", "dread_silence")), "Can buy 'dread_silence' mutation")
+	_check(bool(run.call("buy_mutation", "st_vitus")), "Can buy 3rd mutation 'st_vitus'")
+	_check(not bool(run.call("buy_mutation", "iron_pelt")), "Mutation cap enforces max 3 active per Round")
+	var pre_p := int(run.get("pestilence"))
+	_check(bool(run.call("reroll_mutations")), "Reroll succeeds and deducts Pestilence")
+	_check(int(run.get("pestilence")) < pre_p, "Reroll spent Pestilence")
+	# Verify Blood Clock adds time on death in RoundDirector
+	var host := Node3D.new()
+	root.add_child(host)
+	var rd := RoundDirector.new()
+	rd.round_length = 75.0
+	host.add_child(rd)
+	await process_frame
+	var t_before := rd.time_left
+	var person := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
+	host.add_child(person)
+	await process_frame
+	(person.get_node("Infection") as InfectionComponent).bite(100.0, 0.0)
+	_check(rd.time_left > t_before, "Blood Clock adds time to Bell timer on death (%.1f -> %.1f)" % [t_before, rd.time_left])
+	# Verify Outbreak-scoped mutations clear on finish_round
+	run.call("finish_round", {"pestilence": 5, "bones": 2, "reason": "timer", "colony_size": 10, "dead_houses": []})
+	_check((run.get("active_mutations") as Array).is_empty(), "Outbreak-scoped mutations clear after finish_round")
+	host.queue_free()
+	run.call("reset")
+	run.set("save_path", prev_save)
+	run.call("load_run")
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 11. Early-Game Friction & Aggression
+func _test_early_game_friction_and_aggression() -> void:
+	_check(Spawner.RESIDENT_TYPE_CHANCE >= 0.5, "Early resident hostile type share >= 50%% (actual=%.2f)" % Spawner.RESIDENT_TYPE_CHANCE)
+	var table := load("res://data/year_table.tres") as YearTable
+	var y1347 := table.entry_for(1347, "slums")
+	_check(y1347 != null and y1347.types.size() >= 2, "Year 1347 includes aggressive broom-wielders alongside peasants")
+	var fear := FearComponent.new()
+	_check(fear.uneasy_at >= 8 and fear.flee_at >= 18, "Higher Fear thresholds keep early townsfolk fighting small Colonies")
+	fear.free()
+
+
+# ---------------------------------------------------------------------- 12. Bosses Have 4 Distinct Telegraphed Attacks
+func _test_boss_four_attacks_each() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var rc := (load("res://scenes/game/rat_catcher.tscn") as PackedScene).instantiate() as RatCatcher
+	host.add_child(rc)
+	await process_frame
+	rc._on_arrived()
+	await process_frame
+	rc.begin_sweep(Vector3(2, 0, 0))
+	_check(rc.is_sweeping(), "Rat-catcher Attack 1 (Pole Sweep) telegraphs cleanly")
+	rc.drop_trap(Vector3(3, 0, 0))
+	_check(rc.traps.size() >= 1, "Rat-catcher Attack 2 (Iron Snap-Trap) deploys cleanly")
+	rc.begin_cage_slam()
+	_check(rc._slam_left > 0.0, "Rat-catcher Attack 3 (Iron Cage Slam) telegraphs cleanly")
+	var wh := rc.begin_whistle(Vector3(6, 0, 0))
+	_check(wh and rc.terrier != null and rc.terrier.get("mode") == Terrier.Mode.CHARGE_WINDUP,
+		"Rat-catcher Attack 4 (Whistle) triggers Terrier directional charge")
+
+	var pd := (load("res://scenes/game/plague_doctor.tscn") as PackedScene).instantiate() as PlagueDoctor
+	host.add_child(pd)
+	await process_frame
+	pd.begin_incense(Vector3(1, 0, 0))
+	_check(pd.is_swinging(), "Plague Doctor Attack 1 (Incense Burst) telegraphs cleanly")
+	pd.begin_flask(Vector3(4, 0, 0))
+	_check(pd._flask_left > 0.0, "Plague Doctor Attack 2 (Alchemical Fire Flask) telegraphs cleanly")
+	pd.begin_lunge(Vector3(5, 0, 0))
+	_check(pd._lunge_left > 0.0, "Plague Doctor Attack 3 (Beak-Cane Lunge) telegraphs cleanly")
+	pd.begin_ritual()
+	_check(pd._ritual_left > 0.0, "Plague Doctor Attack 4 (Sanctified Cleanse Ritual) telegraphs cleanly")
+	host.queue_free()
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 13. Lead Rat Glowing Red Eyes (No Ground Ring)
+func _test_lead_rat_glowing_red_eyes() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as LeadRat
+	host.add_child(lead)
+	await process_frame
+	_check(lead._ring == null, "Lead Rat ground circle marker removed")
+	_check(lead._eye_nodes.size() == 2, "Lead Rat has twin glowing eye meshes")
+	lead._update_eyes(0.016)
+	_check(lead.eye_glow_state() == "ready" and lead.eye_glow_energy() >= 2.0,
+		"Lead Rat eyes stay bright glowing red while Bite is loaded (energy=%.2f)" % lead.eye_glow_energy())
+	# Put Bite on cooldown -> eyes dim
+	var bite := lead.get_node("BiteComponent") as BiteComponent
+	bite._cooldown_left = bite.cooldown
+	lead._update_eyes(0.016)
+	_check(lead.eye_glow_state() == "cooldown" and lead.eye_glow_energy() < 0.2,
+		"Lead Rat eyes dim on Bite cooldown (energy=%.2f)" % lead.eye_glow_energy())
+	# Finish cooldown -> animated crimson flare triggers!
+	bite._cooldown_left = 0.0
+	lead._update_eyes(0.016)
+	_check(lead.eye_glow_state() == "flare" and lead._eye_gleam.visible,
+		"Lead Rat eyes animate crimson flare when Bite comes back up")
+	host.queue_free()
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 14. Spawn Pops & Corpse Gorging Frenzy
+func _test_spawn_pops_and_gorge_frenzy() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as LeadRat
+	host.add_child(lead)
+	var col := Colony.new()
+	col.start_adults = 2
+	host.add_child(col)
+	col.setup_nav(Rect2(-34, -34, 68, 68), [])
+	await process_frame
+	await physics_frame
+	var pup_i := col.spawn_pup(Vector3(1, 0, 0))
+	_check(pup_i >= 0 and col.sim.spawn_pop[pup_i] > 0.2, "Newly spawned Pup gets positive birth hop arc animation")
+	# Force Pup maturation and verify negative growth pop
+	col.sim.maturity[pup_i] = 0.001
+	col.sim.step(0.05)
+	_check(col.sim.is_pup[pup_i] == 0 and col.sim.spawn_pop[pup_i] < 0.0,
+		"Maturing Pup triggers distinct growth pop animation")
+	# Simulate active corpse feeding -> gorge_intensity ramps up
+	lead.is_feeding = true
+	for _k in 20:
+		col._update_gorging(0.05)
+	_check(col.gorge_intensity > 0.2, "Corpse gorging ramps Colony.gorge_intensity (%.2f)" % col.gorge_intensity)
+	lead.is_feeding = false
+	for _k in 40:
+		col._update_gorging(0.05)
+	_check(col.gorge_intensity < 0.05, "Colony.gorge_intensity releases cleanly after feeding (%.2f)" % col.gorge_intensity)
+	host.queue_free()
+	await process_frame

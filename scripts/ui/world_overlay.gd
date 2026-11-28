@@ -175,7 +175,9 @@ func _spawn_number(world: Vector3, amount: float, resisted := false) -> void:
 	var text := ""
 	var col := UiKit.RED
 	if resisted:
-		text = "Cleansed!" if amount < 0.8 else "+%.1f%%" % amount
+		if amount < 0.8:
+			return  # world-space Shield emblem already shows Cleanse resisting without text spam
+		text = "+%.1f%%" % amount
 		col = UiKit.SAGE
 	elif amount < 1.0:
 		text = "+%.1f%%" % amount
@@ -183,6 +185,14 @@ func _spawn_number(world: Vector3, amount: float, resisted := false) -> void:
 	else:
 		text = "+%d%%" % roundi(amount)
 	_numbers.append([world, text, 0.0, col])
+
+
+## Floating "+Ns" timer bonus popup when a timer skill or mutation triggers.
+func add_time_pop(seconds: float, world_pos: Vector3) -> void:
+	if _numbers.size() >= NUMBER_MAX:
+		_numbers.remove_at(0)
+	var txt := "+%.1fs" % seconds if absf(seconds - roundf(seconds)) > 0.05 else "+%ds" % roundi(seconds)
+	_numbers.append([world_pos + Vector3.UP * NUMBER_HEIGHT, txt, 0.0, UiKit.AMBER])
 
 
 func _target(kind: String) -> Vector2:
@@ -196,9 +206,9 @@ func _target(kind: String) -> Vector2:
 func _draw() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
-		_draw_lead_bite_ring(cam)
 		_draw_hide_prompt(cam)
 		_draw_bars(cam)
+		_draw_boss_emblem(cam)
 		_draw_numbers(cam)
 		_draw_boss_arrow(cam)
 	_draw_flights()
@@ -206,47 +216,40 @@ func _draw() -> void:
 		_draw_vignette(_vignette / VIGNETTE_TIME)
 
 
-## Diegetic Bite cooldown arc + subtle range preview projected around the Lead Rat.
-func _draw_lead_bite_ring(cam: Camera3D) -> void:
-	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
-	if lead == null or not is_instance_valid(lead) or lead.get("is_dead") == true or lead.get("is_hidden") == true:
-		return
-	var pos := lead.global_position + Vector3(0.0, 0.08, 0.0)
-	if cam.is_position_behind(pos):
-		return
-	var center := cam.unproject_position(pos)
-	var prog := float(lead.call("bite_cooldown_progress")) if lead.has_method("bite_cooldown_progress") else 1.0
-	if _prev_bite_prog < 1.0 and prog >= 1.0:
-		_bite_flash = 0.28
-	_prev_bite_prog = prog
-	var br := float(lead.call("bite_range_val")) if lead.has_method("bite_range_val") else 1.6
-	var edge_world := pos + cam.global_basis.x * br
-	var range_px := clampf(center.distance_to(cam.unproject_position(edge_world)), 22.0, 110.0)
-	var ring_px := clampf(range_px * 0.48, 16.0, 34.0)
-	var has_target := bool(lead.call("has_bite_target")) if lead.has_method("has_bite_target") else false
-
-	# Subtle dashed Bite range circle when approaching/in range of a target or recharging.
-	if has_target or prog < 1.0:
-		var segs := 18
-		var range_col := Color(UiKit.RED, 0.42 if has_target else 0.18)
-		for k in segs:
-			var a0 := TAU * float(k) / float(segs)
-			var a1 := a0 + TAU / float(segs) * 0.55
-			draw_arc(center, range_px, a0, a1, 4, range_col, 1.5, true)
-
-	# Cooldown ring track + active radial sweep.
-	if prog < 0.999:
-		draw_arc(center, ring_px, 0.0, TAU, 32, Color(UiKit.INK, 0.35), 3.0, true)
-		var sweep := -PI * 0.5 + TAU * prog
-		draw_arc(center, ring_px, -PI * 0.5, sweep, 28, Color(UiKit.RED, 0.9), 3.2, true)
-	elif has_target or _bite_flash > 0.0:
-		var k := _bite_flash / 0.28 if _bite_flash > 0.0 else 0.0
-		var r := ring_px + k * 8.0
-		var col := Color(UiKit.AMBER, 0.85 * k) if _bite_flash > 0.0 else Color(UiKit.RED, 0.55 + 0.25 * sin(_time * 8.0))
-		draw_arc(center, r, 0.0, TAU, 32, col, 2.5 + k * 2.0, true)
+## Diegetic world-space Cleanse Shield & Swarm Pressure ring over living Exterminators.
+func _draw_boss_emblem(cam: Camera3D) -> void:
+	for n: Node in get_tree().get_nodes_in_group("exterminator"):
+		var b := n as Node3D
+		if b == null or not is_instance_valid(b) or b.get("is_beaten") == true:
+			continue
+		var inf := b.get_node_or_null("Infection")
+		if inf == null:
+			continue
+		var head := b.global_position + Vector3(0.0, 3.3, 0.0)
+		if cam.is_position_behind(head):
+			continue
+		var c := cam.unproject_position(head)
+		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
+		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
+		var r := 13.0
+		draw_circle(c, r, Color(UiKit.PANEL_FILL, 0.85))
+		draw_arc(c, r, 0.0, TAU, 24, Color(UiKit.INK, 0.5), 2.0, true)
+		if pressure > 0.02:
+			var pcol := UiKit.RED if over else UiKit.SAGE.lerp(UiKit.AMBER, pressure)
+			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(pressure, 0.0, 1.0), 24, pcol, 3.0, true)
+		var sh := PackedVector2Array([
+			c + Vector2(-5, -6), c + Vector2(5, -6),
+			c + Vector2(5, 1), c + Vector2(0, 7), c + Vector2(-5, 1)
+		])
+		if over:
+			draw_colored_polygon(sh, Color(UiKit.RED, 0.9))
+			draw_polyline(PackedVector2Array([c + Vector2(-3, -5), c + Vector2(1, 0), c + Vector2(3, 5)]), UiKit.PARCHMENT_LIGHT, 1.8, true)
+		else:
+			draw_colored_polygon(sh, Color(0.24, 0.48, 0.26, 0.92))
+		draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.2, true)
 
 
-## Floating world-space "[E] Hide" doorway prompt with occupant status pips.
+## Floating icon-driven "[E] [Door] • •" doorway prompt (Show, don't tell!).
 func _draw_hide_prompt(cam: Camera3D) -> void:
 	var col := get_tree().get_first_node_in_group("colony")
 	if col == null or not col.has_method("hide_candidate"):
@@ -258,25 +261,27 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 	if cam.is_position_behind(door_pos):
 		return
 	var p := cam.unproject_position(door_pos)
-	var bob := sin(_time * 4.5) * 3.0
-	p.y += bob
+	p.y += sin(_time * 4.5) * 3.0
 	var key := UiKit.prompt("hide")
-	var label := "[%s] Hide" % key
 	var fs := UiKit.SIZE_SMALL + 1
-	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var kw := _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var living := house.living_occupants().size()
 	var healthy := house.healthy_occupants().size()
 	var pip_w := float(living) * 10.0 + (6.0 if living > 0 else 0.0)
-	var box_w := tw + 20.0 + pip_w
+	var box_w := kw + 40.0 + pip_w
 	var box_h := 28.0
 	var rect := Rect2(p - Vector2(box_w * 0.5, box_h), Vector2(box_w, box_h))
 	draw_rect(rect.grow(1.0), Color(UiKit.INK, 0.85))
-	draw_rect(rect, Color(UiKit.PARCHMENT_LIGHT, 0.94))
+	draw_rect(rect, Color(UiKit.PARCHMENT_LIGHT, 0.95))
 	draw_rect(rect, UiKit.AMBER, false, 2.0)
-	var text_pos := Vector2(rect.position.x + 10.0, rect.position.y + box_h * 0.5 + fs * 0.35)
-	draw_string(_font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
-	# Occupant pips: solid parchment-bordered dots (amber/white = healthy prey, crimson = already infected).
-	var px := text_pos.x + tw + 10.0
+	# Keycap box
+	var cap := Rect2(rect.position + Vector2(5, 4), Vector2(kw + 10.0, box_h - 8.0))
+	draw_rect(cap, UiKit.INK)
+	draw_string(_font, Vector2(cap.position.x + 5.0, cap.get_center().y + fs * 0.34), key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.PARCHMENT_LIGHT)
+	# Crisp Door icon (no prose word!)
+	UiIcons.draw(self, "door", Vector2(cap.end.x + 12.0, rect.get_center().y), 16.0, UiKit.INK)
+	# Occupant pips
+	var px := cap.end.x + 26.0
 	var py := rect.get_center().y
 	for i in living:
 		var is_healthy := i < healthy

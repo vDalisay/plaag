@@ -10,10 +10,10 @@ enum Band { FIGHT, UNEASY, FLEE }
 
 signal band_changed(band: int)
 
-@export var radius := 6.0
-@export var uneasy_at := 4                # rats nearby (Pups count)
-@export var flee_at := 12
-@export var hysteresis := 1
+@export var radius := 7.5
+@export var uneasy_at := 8                # rats nearby (Pups count)
+@export var flee_at := 18
+@export var hysteresis := 2
 ## Seconds between counts.
 @export var interval := 0.2
 

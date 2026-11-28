@@ -32,6 +32,7 @@ signal vigilance_tier_changed(tier: int)
 signal payout(kind: String, amount: int, world_pos: Vector3)
 signal bite_landed(target: Node3D, chunk: float)
 signal house_fallen(house: Node3D)
+signal time_added(seconds: float, world_pos: Vector3)
 
 const YEAR_TABLE := "res://data/year_table.tres"
 const START_YEAR := 1347
@@ -59,12 +60,19 @@ var peak_colony := 0    # most Adults + Pups at once
 var pups_born := 0      # Pups born this Round (the Colony's births)
 var houses_fallen := 0  # houses whose residents all died this Round
 var bounty := 0         # Bones paid for beating the Exterminator
+var timer_freeze_left := 0.0  # Dread Silence: freezes Bell countdown
+var timer_slowed := false     # Feast of St. Vitus: true while slowed by gorging
 
 var _registered := {}   # instance id -> true
 var _ended := false
 var _vigilance_sent := -1.0
 var _births_at_start := -1
 var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound signals connected once)
+var _death_time_earned := 0.0
+var _deaths_for_heal := 0
+var _bites_for_spawn := 0
+var _bonus_p_acc := 0.0
+var _bonus_b_acc := 0.0
 
 
 func _ready() -> void:
@@ -81,9 +89,21 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _ended or get_tree().paused:
 		return
-	time_left = maxf(0.0, time_left - delta)
+	var run := get_node_or_null("/root/Run")
+	timer_slowed = false
+	if timer_freeze_left > 0.0:
+		timer_freeze_left = maxf(0.0, timer_freeze_left - delta)
+	else:
+		var t_scale := 1.0
+		if run != null and run.has_method("has_mutation") and bool(run.call("has_mutation", "st_vitus")):
+			var col := get_tree().get_first_node_in_group("colony")
+			if col != null and float(col.get("gorge_intensity")) > 0.05:
+				t_scale = float(run.call("mutation_mult", "gorge_timer_scale"))
+				timer_slowed = true
+		time_left = maxf(0.0, time_left - delta * t_scale)
 	elapsed += delta
-	vigilance = vigilance_at(elapsed)
+	var vig_mult := float(run.call("mutation_mult", "vigilance_mult")) if (run != null and run.has_method("mutation_mult")) else 1.0
+	vigilance = vigilance_at(elapsed * vig_mult)
 	if absf(vigilance - _vigilance_sent) >= 0.005:
 		_vigilance_sent = vigilance
 		vigilance_changed.emit(vigilance)
@@ -94,6 +114,14 @@ func _process(delta: float) -> void:
 	_track_colony()
 	if time_left <= 0.0:
 		end_round("timer")
+
+
+## Adds `seconds` to the Bell timer and emits time_added for HUD "+Ns" hourglass FX.
+func add_time(seconds: float, world_pos := Vector3.ZERO) -> void:
+	if _ended or seconds <= 0.0:
+		return
+	time_left += seconds
+	time_added.emit(seconds, world_pos)
 
 
 ## Vigilance after `t` seconds of this Round in the current Year.
@@ -278,6 +306,16 @@ func _on_house_died(h: Node) -> void:
 	if _ended:
 		return
 	houses_fallen += 1
+	var run := get_node_or_null("/root/Run")
+	if run != null:
+		var bonus := float(run.call("stat", "house_time_bonus")) + (float(run.call("mutation_sum", "house_time_bonus")) if run.has_method("mutation_sum") else 0.0)
+		var pos := (h.get("door_position") as Vector3) if (h != null and h.get("door_position") is Vector3) else _where(h as Node3D)
+		if bonus > 0.0:
+			add_time(bonus, pos)
+		if run.has_method("mutation_sum") and float(run.call("mutation_sum", "house_heal")) >= 1.0:
+			var lead := get_tree().get_first_node_in_group("lead_rat")
+			if lead != null and lead.has_method("heal"):
+				lead.call("heal", 1)
 	stats_changed.emit()
 	house_fallen.emit(h as Node3D)
 
@@ -295,6 +333,20 @@ func _watch_exterminator(n: Node) -> void:
 	if inf != null and inf.has_signal("bitten") and n is Node3D and not _watched.has(Vector2i(id, 1)):
 		_watched[Vector2i(id, 1)] = true
 		inf.connect("bitten", _on_bitten.bind(n))
+	if inf != null and inf.has_signal("cleanse_broken") and n is Node3D and not _watched.has(Vector2i(id, 3)):
+		_watched[Vector2i(id, 3)] = true
+		inf.connect("cleanse_broken", _on_boss_cleanse_broken.bind(n))
+
+
+func _on_boss_cleanse_broken(n: Node3D) -> void:
+	if _ended:
+		return
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_sum"):
+		var freeze := float(run.call("mutation_sum", "cleanse_break_freeze"))
+		if freeze > 0.0:
+			timer_freeze_left = maxf(timer_freeze_left, freeze)
+			time_added.emit(freeze, _where(n))
 
 
 func _on_exterminator_beaten(n: Node = null) -> void:
@@ -346,24 +398,67 @@ func _watch_lead_rat_id(id: int) -> void:
 
 
 func _on_infected(t: Node3D) -> void:
-	pestilence += 1
+	var gain := 1
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_mult"):
+		var mult := float(run.call("mutation_mult", "payout_mult"))
+		if mult > 1.0:
+			_bonus_p_acc += mult - 1.0
+			while _bonus_p_acc >= 1.0:
+				_bonus_p_acc -= 1.0
+				gain += 1
+	pestilence += gain
 	infected_count += 1
 	stats_changed.emit()
-	payout.emit("pestilence", 1, _where(t))
+	payout.emit("pestilence", gain, _where(t))
 
 
 func _on_died(t: Node3D) -> void:
-	bones += 1
+	var gain := 1
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_mult"):
+		var mult := float(run.call("mutation_mult", "payout_mult"))
+		if mult > 1.0:
+			_bonus_b_acc += mult - 1.0
+			while _bonus_b_acc >= 1.0:
+				_bonus_b_acc -= 1.0
+				gain += 1
+	bones += gain
 	dead_count += 1
 	infected_count = maxi(0, infected_count - 1)
+	if run != null and run.has_method("mutation_sum"):
+		var t_add := float(run.call("mutation_sum", "death_time_bonus"))
+		var t_cap := float(run.call("mutation_sum", "death_time_cap"))
+		if t_add > 0.0 and _death_time_earned < t_cap:
+			var clamped := minf(t_add, t_cap - _death_time_earned)
+			_death_time_earned += clamped
+			add_time(clamped, _where(t))
+		var heal_every := int(run.call("mutation_sum", "deaths_per_heal"))
+		if heal_every > 0:
+			_deaths_for_heal += 1
+			if _deaths_for_heal >= heal_every:
+				_deaths_for_heal = 0
+				var lead := get_tree().get_first_node_in_group("lead_rat")
+				if lead != null and lead.has_method("heal"):
+					lead.call("heal", 1)
 	stats_changed.emit()
-	payout.emit("bones", 1, _where(t))
+	payout.emit("bones", gain, _where(t))
 
 
 func _on_bitten(chunk: float, t: Node3D) -> void:
 	if _ended:
 		return
 	bites += 1
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("mutation_sum"):
+		var per := int(run.call("mutation_sum", "bites_per_spawn"))
+		if per > 0:
+			_bites_for_spawn += 1
+			if _bites_for_spawn >= per:
+				_bites_for_spawn = 0
+				var col := get_tree().get_first_node_in_group("colony")
+				if col != null and col.has_method("spawn_adult_at"):
+					col.call("spawn_adult_at", _where(t))
 	if t != null and is_instance_valid(t):
 		bite_landed.emit(t, chunk)
 

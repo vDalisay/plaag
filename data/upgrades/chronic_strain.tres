@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeNodeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_node_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "chronic_strain"
+title = "Chronic Strain"
+description = "Keystone: lock 1 Evolve Mutation so it persists across Rounds."
+max_level = 1
+cost_pestilence = 35
+cost_bones = 22
+cost_growth = 1.8
+requires = Array[String](["old_blood"])
+effects = {
+"mutation_locks": 1.0
+}
+tree_position = Vector2(2.1, -4.9)

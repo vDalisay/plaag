@@ -28,6 +28,13 @@ const REST_POLE := Vector3(-24.0, 32.0, 0.0)
 @export var trap_life := 20.0
 @export var trap_max := 4
 @export var trap_radius := 0.5
+## Attack 3 — Iron Cage Slam (anti-swarm point-blank shockwave).
+@export var slam_radius := 3.2
+@export var slam_windup := 1.05
+@export var slam_cooldown := 8.5
+## Attack 4 — Whistle & Terrier Sick-'em (directional charge).
+@export var whistle_windup := 0.55
+@export var whistle_cooldown := 9.0
 ## Rats this close to him are swept whatever the angle.
 const SWEEP_FEET := 0.5
 
@@ -38,10 +45,15 @@ var terrier: Node3D
 var traps: Array[Node3D] = []
 
 var _pole: Node3D
+var _cage: Node3D
 var _sweep_left := 0.0       # wind-up left (0 = not sweeping)
 var _sweep_cd := 1.0
 var _sweep_dir := Vector3.BACK
 var _sweep_origin := Vector3.ZERO
+var _slam_left := 0.0        # cage slam windup
+var _slam_cd := 4.5
+var _whistle_left := 0.0     # whistle windup
+var _whistle_cd := 5.5
 var _telegraph: DangerZone
 var _fill: Node3D
 var _swing_left := 0.0       # follow-through animation after the strike
@@ -90,6 +102,7 @@ func _build() -> void:
 func _build_cage(fig: Node3D) -> void:
 	var cage := _props.node(fig, Vector3(0, 1.45, -0.6))
 	cage.name = "Cage"
+	_cage = cage
 	var w := 0.62
 	var h := 0.6
 	var d := 0.42
@@ -124,6 +137,8 @@ func _on_arrived() -> void:
 
 func _think(delta: float) -> void:
 	_sweep_cd = maxf(0.0, _sweep_cd - delta)
+	_slam_cd = maxf(0.0, _slam_cd - delta)
+	_whistle_cd = maxf(0.0, _whistle_cd - delta)
 	_swing_left = maxf(0.0, _swing_left - delta)
 	_update_traps(delta)
 	if _sweep_left > 0.0:
@@ -136,10 +151,37 @@ func _think(delta: float) -> void:
 		if _sweep_left <= 0.0:
 			_strike()
 		return
+	if _slam_left > 0.0:
+		_slam_left -= delta
+		velocity = Vector3.ZERO
+		set_fill(_fill, 1.0 - _slam_left / maxf(slam_windup, 0.01))
+		if _telegraph != null:
+			_telegraph.danger_time_left = maxf(0.0, _slam_left)
+		if _slam_left <= 0.0:
+			_finish_cage_slam()
+		return
+	if _whistle_left > 0.0:
+		_whistle_left -= delta
+		velocity = Vector3.ZERO
+		var l := lead_rat()
+		if l != null:
+			face(l.global_position - global_position, delta * 10.0)
+		if _whistle_left <= 0.0:
+			_whistle_cd = whistle_cooldown
+		return
 	var lead := lead_rat()
+	# Attack 3: Cage Slam when heavily swarmed or point-blank
+	if _slam_cd <= 0.0 and _should_cage_slam():
+		begin_cage_slam()
+		return
+	# Attack 1: Pole Sweep when Lead Rat is in close arc
 	var target := _sweep_target()
 	if target != null and _sweep_cd <= 0.0:
 		begin_sweep(target.global_position)
+		return
+	# Attack 4: Whistle & Terrier Charge when Terrier is alive and Lead Rat is at mid-range
+	if lead != null and _whistle_cd <= 0.0 and _can_whistle(lead):
+		begin_whistle(lead.global_position)
 		return
 	if lead == null:
 		# Lead Rat is hidden: patrol away from the doorstep rather than camping it.
@@ -276,13 +318,85 @@ func drop_trap(at: Vector3) -> Node3D:
 	return trap
 
 
+## Attack 3: Iron Cage Slam — hoists the back cage and slams a radial shockwave.
+func _should_cage_slam() -> bool:
+	var col := get_tree().get_first_node_in_group("colony") as Colony
+	if col != null and col.has_method("query_crowd"):
+		var q: Dictionary = col.query_crowd(global_position, slam_radius * 0.9)
+		if int(q["count"]) >= 6:
+			return true
+	var lead := lead_rat()
+	return lead != null and flat_dist(lead.global_position, global_position) <= 2.2 and _sweep_cd > 1.5
+
+
+func begin_cage_slam() -> void:
+	_slam_left = slam_windup
+	_free_telegraph()
+	var pos := flat(global_position)
+	_telegraph = world_zone("CageSlam", pos)
+	_telegraph.set_circle(pos, slam_radius, _slam_left)
+	ink_ring(_telegraph, slam_radius, 0.13)
+	ink_dashes(_telegraph, slam_radius * 0.65, 14, 0.08)
+	_fill = fill_disc(_telegraph, slam_radius)
+	set_fill(_fill, 0.0)
+
+
+func _finish_cage_slam() -> int:
+	_slam_left = 0.0
+	_slam_cd = slam_cooldown
+	_free_telegraph()
+	var pos := flat(global_position)
+	var hits := 0
+	var col := get_tree().get_first_node_in_group("colony") as Colony
+	if col != null and col.has_method("hit_rats_in_circle"):
+		hits = col.hit_rats_in_circle(pos, slam_radius, false)
+	else:
+		for r in live_rats():
+			if flat_dist(r.global_position, pos) <= slam_radius and r.has_method("hit"):
+				r.call("hit")
+				hits += 1
+	Vfx.play(get_tree(), &"club", pos, Vector3.ZERO, slam_radius)
+	Vfx.disturb_at(get_tree(), pos, slam_radius * 1.4)
+	GameFeel.hitstop(get_tree(), 0.045, 0.12, 1)
+	GameFeel.shake_camera(get_tree(), 0.30)
+	return hits
+
+
+## Attack 4: Whistle & Terrier Sick-'em — commands the Terrier into a telegraphed dash.
+func _can_whistle(lead: Node3D) -> bool:
+	if terrier == null or not is_instance_valid(terrier) or terrier.get("mode") == Terrier.Mode.DEAD:
+		return false
+	var d := flat_dist(lead.global_position, global_position)
+	return d >= 3.8 and d <= 14.0
+
+
+func begin_whistle(target_pos: Vector3) -> bool:
+	if terrier == null or not is_instance_valid(terrier) or not terrier.has_method("command_charge"):
+		return false
+	if not bool(terrier.call("command_charge", target_pos, 8.5)):
+		return false
+	_whistle_left = whistle_windup
+	Vfx.play(get_tree(), &"cleanse_deflect", global_position + Vector3(0, 2.2, 0))
+	return true
+
+
 func _on_beaten() -> void:
 	_free_telegraph()
 	_sweep_left = 0.0
+	_slam_left = 0.0
+	_whistle_left = 0.0
 
 
 func _animate(delta: float) -> void:
 	super._animate(delta)
+	if _cage != null:
+		if _slam_left > 0.0:
+			var t := 1.0 - _slam_left / maxf(slam_windup, 0.01)
+			_cage.position = Vector3(0, lerpf(1.45, 2.85, t), lerpf(-0.6, 0.25, t))
+			_cage.rotation_degrees = Vector3(lerpf(0.0, -35.0, t), 0, 0)
+		else:
+			_cage.position = _cage.position.lerp(Vector3(0, 1.45, -0.6), minf(1.0, delta * 10.0))
+			_cage.rotation_degrees = _cage.rotation_degrees.lerp(Vector3.ZERO, minf(1.0, delta * 10.0))
 	if _pole == null:
 		return
 	# Over the shoulder while walking; levelled and drawn back over the wind-up;

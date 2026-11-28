@@ -40,9 +40,9 @@ const BODY_MID := Vector3(-0.75, 0.0, 0.0)
 ## so corpses stay distinct from the solid-ink rats Feeding on them.
 const CORPSE_INK := Color(0.28, 0.24, 0.20)
 const SCALE := 1.1
-const FIGHT_SPEED := 2.2
-const UNEASY_SPEED := 1.8
-const FLEE_SPEED := 3.2
+const FIGHT_SPEED := 2.75
+const UNEASY_SPEED := 1.85
+const FLEE_SPEED := 3.25
 ## Seconds a person keeps running once they break.
 const FLEE_MIN := 2.0
 ## Distance an UNEASY person tries to keep from the nearest rat.
@@ -94,6 +94,7 @@ var is_indoors := false
 var current_house: House
 ## Meals the Colony can still take from this corpse (only meaningful once dead).
 var meals_left := MEALS
+var max_meals := MEALS
 
 var _rng := RandomNumberGenerator.new()
 var _props: Props
@@ -218,6 +219,9 @@ func _apply_setup() -> void:
 		return
 	if def.weapon != null:
 		_weapon.weapon = def.weapon
+		if not always_fight:
+			_fear.uneasy_at = 12
+			_fear.flee_at = 26
 	var hygiene := _year.hygiene if _year != null else 0.0
 	_infection.gain_multiplier = def.gain_multiplier * (1.0 - hygiene)
 
@@ -662,6 +666,7 @@ func _on_died() -> void:
 	if run != null and run.has_method("stat"):
 		bonus_meals = int(round(float(run.call("stat", "corpse_meals"))))
 	meals_left = MEALS + maxi(0, bonus_meals)
+	max_meals = meals_left
 	# Indoors the body stays hidden inside the house: no corpse to Feed on.
 	if not is_indoors:
 		add_to_group("corpses")
@@ -699,11 +704,13 @@ func _on_died() -> void:
 		v.call("attach", &"corpse_flies", self, mid - global_position)
 
 
-## Keystone hooks on outdoor death: Bubo Rupture (splash Infection) & Carrion Tide (instant Pups).
+## Keystone & Mutation hooks on outdoor death: Bubo Rupture / Black Boils & Carrion Tide.
 func _trigger_death_upgrades(run: Node) -> void:
 	if run == null or not run.has_method("stat"):
 		return
-	var burst_r := float(run.call("stat", "plague_burst_radius"))
+	var burst_r := maxf(float(run.call("stat", "plague_burst_radius")),
+		float(run.call("mutation_sum", "boil_burst_radius")) if run.has_method("mutation_sum") else 0.0)
+	var burst_amt := 12.0 + (float(run.call("mutation_sum", "boil_burst_amount")) if run.has_method("mutation_sum") else 0.0)
 	if burst_r > 0.1:
 		var r2 := burst_r * burst_r
 		Vfx.play(get_tree(), &"bubo_burst", global_position, Vector3.ZERO, burst_r)
@@ -715,7 +722,7 @@ func _trigger_death_upgrades(run: Node) -> void:
 			if d.x * d.x + d.z * d.z <= r2:
 				var inf := other.get_node_or_null("Infection") as InfectionComponent
 				if inf != null and not inf.is_dead():
-					inf.bite(12.0, 1.5)
+					inf.bite(burst_amt, 1.5)
 	var death_pups := int(round(float(run.call("stat", "death_pups"))))
 	if death_pups > 0:
 		var col := get_tree().get_first_node_in_group("colony")
@@ -768,14 +775,18 @@ func take_meal() -> bool:
 	if _death_tween and _death_tween.is_valid():
 		_death_tween.custom_step(10.0)   # finish the topple at once
 		_death_tween.kill()
-	var total_meals := maxi(1, MEALS)
+	var total_meals := maxi(1, max_meals)
 	var eaten := clampf(1.0 - float(meals_left) / float(total_meals), 0.0, 1.0)
 	var s := lerpf(0.66, 0.25, eaten)
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_visual, "scale", Vector3(s * 0.85, s, s), 0.2)
 	tw.tween_property(_visual, "position:y", 0.28 * (s / 0.66), 0.2)
 	if meals_left == 0:
+		var mid := body_middle()
 		_smear()
+		var col := get_tree().get_first_node_in_group("colony")
+		if col != null and col.has_method("on_corpse_consumed"):
+			col.call("on_corpse_consumed", mid)
 		_dissolve()
 	return true
 

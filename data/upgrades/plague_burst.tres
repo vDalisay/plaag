@@ -8,9 +8,9 @@ id = "plague_burst"
 title = "Bubo Rupture"
 description = "Keystone: dying townsfolk rupture in a crimson miasma, infecting everyone nearby."
 max_level = 2
-cost_pestilence = 14
-cost_bones = 8
-cost_growth = 1.8
+cost_pestilence = 24
+cost_bones = 14
+cost_growth = 1.95
 requires = Array[String](["black_bile"])
 effects = {
 "plague_burst_radius": 3.5

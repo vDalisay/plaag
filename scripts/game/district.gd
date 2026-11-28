@@ -262,28 +262,28 @@ func _setup_light() -> void:
 ## so massive rat swarms and boss fights have room to breathe.
 func _slum_house_specs() -> Array[Dictionary]:
 	return [
-		# North row (facing south into north avenue, z=-28.5)
-		{"pos": Vector3(-25.0, 0, -28.5), "rot": 0.0, "bays": 4, "depth": 2, "stories": 2},
-		{"pos": Vector3(-15.5, 0, -28.2), "rot": 2.0, "bays": 3, "depth": 2, "stories": 2},
-		{"pos": Vector3(-1.5, 0, -28.5), "rot": -2.0, "bays": 4, "depth": 2, "stories": 2},
-		{"pos": Vector3(11.5, 0, -28.3), "rot": 1.5, "bays": 3, "depth": 2, "stories": 2},
-		{"pos": Vector3(23.5, 0, -28.5), "rot": -1.5, "bays": 4, "depth": 2, "stories": 2},
-		# Mid-north clusters (flanking the central well courtyard, wide 6u+ alleys)
-		{"pos": Vector3(-23.5, 0, -10.5), "rot": 0.0, "bays": 4, "depth": 2, "stories": 2},
-		{"pos": Vector3(-13.5, 0, -10.2), "rot": 2.5, "bays": 3, "depth": 2, "stories": 1},
-		{"pos": Vector3(14.5, 0, -10.4), "rot": -2.0, "bays": 3, "depth": 2, "stories": 1},
-		{"pos": Vector3(24.5, 0, -10.5), "rot": 1.0, "bays": 4, "depth": 2, "stories": 2},
-		# Mid-south clusters (low 1-storey south-facing sides so camera sightlines stay open)
-		{"pos": Vector3(-24.0, 0, 10.5), "rot": 180.0, "bays": 4, "depth": 2, "stories": 1},
-		{"pos": Vector3(-13.5, 0, 10.8), "rot": 178.0, "bays": 3, "depth": 2, "stories": 1},
-		{"pos": Vector3(14.0, 0, 10.5), "rot": 182.0, "bays": 3, "depth": 2, "stories": 1},
-		{"pos": Vector3(24.5, 0, 10.6), "rot": 179.0, "bays": 4, "depth": 2, "stories": 1},
-		# South row (facing north into south avenue, z=28.5)
-		{"pos": Vector3(-25.0, 0, 28.5), "rot": 180.0, "bays": 4, "depth": 2, "stories": 1},
-		{"pos": Vector3(-14.5, 0, 28.2), "rot": 182.0, "bays": 3, "depth": 2, "stories": 1},
-		{"pos": Vector3(0.5, 0, 28.5), "rot": 179.0, "bays": 4, "depth": 2, "stories": 1},
-		{"pos": Vector3(13.5, 0, 28.4), "rot": 181.5, "bays": 3, "depth": 2, "stories": 1},
-		{"pos": Vector3(24.5, 0, 28.5), "rot": 178.5, "bays": 4, "depth": 2, "stories": 1},
+		# North row: mostly cramped crooked 1-storey shanties with two narrow sagging tenements
+		{"pos": Vector3(-25.0, 0, -28.5), "rot": 3.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(-15.5, 0, -28.0), "rot": -4.0, "bays": 3, "depth": 2, "stories": 2},
+		{"pos": Vector3(-1.5, 0, -28.6), "rot": 2.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(11.5, 0, -28.2), "rot": -3.5, "bays": 3, "depth": 2, "stories": 2},
+		{"pos": Vector3(23.5, 0, -28.5), "rot": 4.0, "bays": 3, "depth": 2, "stories": 1},
+		# Mid-north shacks (flanking the central well courtyard)
+		{"pos": Vector3(-23.5, 0, -10.5), "rot": -3.0, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(-13.5, 0, -10.0), "rot": 4.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(14.5, 0, -10.4), "rot": -4.0, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(24.5, 0, -10.6), "rot": 2.5, "bays": 3, "depth": 2, "stories": 1},
+		# Mid-south hovels (crooked low shanties keeping sightlines wide open)
+		{"pos": Vector3(-24.0, 0, 10.5), "rot": 176.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(-13.5, 0, 10.9), "rot": 183.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(14.0, 0, 10.4), "rot": 177.0, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(24.5, 0, 10.8), "rot": 184.0, "bays": 3, "depth": 2, "stories": 1},
+		# South row hovels
+		{"pos": Vector3(-25.0, 0, 28.5), "rot": 182.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(-14.5, 0, 28.1), "rot": 176.0, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(0.5, 0, 28.6), "rot": 183.0, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(13.5, 0, 28.3), "rot": 177.5, "bays": 3, "depth": 2, "stories": 1},
+		{"pos": Vector3(24.5, 0, 28.5), "rot": 182.0, "bays": 3, "depth": 2, "stories": 1},
 	]
 
 
@@ -299,37 +299,38 @@ func _build_slums() -> void:
 	var k := _k
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(220, 220)
-	k.part(self, ground, Color(0.58, 0.52, 0.44), Vector3.ZERO)
+	# Darker churned mud & squalid dirt floor for the Slums
+	k.part(self, ground, Color(0.45, 0.39, 0.32), Vector3.ZERO)
 	for r in slum_paving(visual_stage):
 		_cobble_kit.cobbles(self, r.position.x, r.end.x, r.position.y, r.end.y, 0.58, -100.0, 0.0)
 
 	for spec in _slum_house_specs():
 		_place_megakit_house(spec, "slums")
 
-	# Central well courtyard — generous open space for kiting & swarming
+	# Central muddy well courtyard with broken carts, rubble & filth heaps
 	_well(Vector3(0.0, 0, 0.0))
-	_wagon(Vector3(-7.0, 0, -5.0), 22.0)
-	_stall_cart(Vector3(7.4, 0, -4.5), -18.0)
-	_bench(Vector3(-4.2, 0, 4.6), 12.0)
-	_bench(Vector3(4.5, 0, 4.4), -10.0)
+	_wagon(Vector3(-7.4, 0, -5.2), 26.0)
+	_stall_cart(Vector3(7.6, 0, -4.6), -22.0)
 	_barrel(Vector3(-7.8, 0, 6.2))
 	_barrel(Vector3(-7.0, 0, 6.7))
-	_crate(Vector3(7.8, 0, 6.0), Vector3(1.0, 0.9, 1.0), 14.0)
+	_crate(Vector3(7.8, 0, 6.0), Vector3(1.0, 0.9, 1.0), 19.0)
 	_rubble(Vector3(-3.0, 0, -7.2))
 	_rubble(Vector3(5.6, 0, 7.2))
-	# North & south avenue dressing (kept tucked near building edges so avenues stay wide)
-	_wagon(Vector3(16.0, 0, -21.5), 86.0)
-	_barrel(Vector3(-19.5, 0, -23.5))
-	_barrel(Vector3(-18.6, 0, -23.6))
+	_rubble(Vector3(-11.5, 0, -16.5))
+	_rubble(Vector3(10.5, 0, 16.0))
+	_rubble(Vector3(-20.0, 0, 1.5))
+	_rubble(Vector3(19.5, 0, -1.8))
+	# Squalid alley clutter & refuse bags tucked near walls
+	for bp: Vector3 in [Vector3(-19.5, 0, -23.5), Vector3(-18.6, 0, -23.6), Vector3(-28.0, 0, 2.5),
+			Vector3(27.5, 0, -2.5), Vector3(-6.0, 0, 23.0), Vector3(11.0, 0, -15.5)]:
+		_barrel(bp)
+	_wagon(Vector3(16.0, 0, -21.5), 82.0)
 	_crate(Vector3(5.5, 0, -23.8), Vector3(1.0, 0.9, 1.0), 18.0)
-	_barrel(Vector3(-28.0, 0, 2.5))
 	_crate(Vector3(-27.0, 0, 3.0), Vector3(1.0, 0.9, 1.0), -12.0)
-	_barrel(Vector3(27.5, 0, -2.5))
 	_crate(Vector3(26.8, 0, -3.2), Vector3(1.0, 0.9, 1.0), 24.0)
-	_barrel(Vector3(-6.0, 0, 23.0))
 	_crate(Vector3(19.5, 0, 23.2), Vector3(1.0, 0.9, 1.0), -14.0)
-	_stall_cart(Vector3(-17.5, 0, 22.8), 10.0)
-	# Perimeter medieval wooden fences closing the street ends
+	_stall_cart(Vector3(-17.5, 0, 22.8), 16.0)
+	# Perimeter crooked wooden fences closing the street ends
 	for x in [bounds.position.x + 0.5, bounds.end.x - 0.5]:
 		_fence(x, -24.5, -14.0)
 		_fence(x, -6.0, 6.0)
@@ -472,10 +473,11 @@ static func slum_paving(stage: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	match stage:
 		0:
-			out = [Rect2(-9.0, -7.0, 18.0, 14.0), Rect2(10.0, -22.0, 14.0, 6.0), Rect2(-22.0, 16.0, 14.0, 6.0)]
+			# Sparse broken cobble patches only around the well in early Slums — mostly mud & dirt!
+			out = [Rect2(-5.5, -5.0, 11.0, 10.0), Rect2(14.0, -20.5, 9.0, 4.5)]
 		1:
-			out = [Rect2(-34.0, -5.5, 68.0, 11.0), Rect2(-9.0, -10.0, 18.0, 20.0),
-				Rect2(-12.0, -22.0, 32.0, 7.0), Rect2(-22.0, 15.0, 32.0, 7.0)]
+			out = [Rect2(-7.5, -6.5, 15.0, 13.0), Rect2(-22.0, -3.5, 13.0, 7.0),
+				Rect2(9.0, -3.5, 13.0, 7.0), Rect2(-14.0, 16.0, 16.0, 5.0)]
 		_:
 			for band in SLUM_STREETS:
 				out.append(Rect2(-34.0, band.x, 68.0, band.y - band.x))
@@ -1317,17 +1319,27 @@ func _debug_tick(delta: float) -> void:
 ## Reads the Upgrade Tree stats from the Run before anything else spawns.
 ## Debug flags parsed afterwards (--start-colony, --pups, --god) win.
 func _apply_run_stats() -> void:
-	_rat.set("max_speed", Run.stat("rat_speed"))
+	var spd_mult := Run.mutation_mult("speed_mult")
+	var mat_mult := Run.mutation_mult("pup_maturity_mult")
+	_rat.set("max_speed", Run.stat("rat_speed") * spd_mult)
+	var bonus_hits := int(round(Run.mutation_sum("bonus_hits")))
+	if bonus_hits > 0:
+		var mh := int(_rat.get("max_hits")) + bonus_hits
+		_rat.set("max_hits", mh)
+		_rat.set("hits_left", mh)
+	var bonus_inv := Run.mutation_sum("bonus_invuln")
+	if bonus_inv > 0.0:
+		_rat.set("invulnerable_time", float(_rat.get("invulnerable_time")) + bonus_inv)
 	_colony.feed_time = maxf(0.25, Run.stat("feed_time"))
-	_colony.pup_maturity = maxf(2.0, Run.stat("pup_maturity"))
-	_colony.extra_pups_per_feed = maxi(0, int(round(Run.stat("extra_pups_per_feed"))))
+	_colony.pup_maturity = maxf(1.5, Run.stat("pup_maturity") * mat_mult)
+	_colony.extra_pups_per_feed = maxi(0, int(round(Run.stat("extra_pups_per_feed") + Run.mutation_sum("extra_pups_per_feed"))))
 	# Followers spawn deferred, so this lands before the Colony's start spawn.
 	_colony.start_adults = Run.start_colony_size()
 	_colony.set_bite_stats(Run.stat("bite_range"), maxf(0.3, Run.stat("bite_cooldown")),
 		Run.stat("bite_chunk"), Run.stat("bite_rate_bonus"))
 	var lb := _rat.get_node_or_null("BiteComponent") as BiteComponent
 	if lb != null:
-		lb.cleave_targets = maxi(1, int(round(Run.stat("lead_cleave"))))
+		lb.cleave_targets = maxi(1, int(round(Run.stat("lead_cleave") + Run.mutation_sum("lead_cleave"))))
 	_lethality = Run.stat("lethality")
 	_colony.hide_unlocked = Run.is_unlocked("unlock_hide")
 	_colony.raid_unlocked = Run.is_unlocked("unlock_raid")
@@ -1336,11 +1348,11 @@ func _apply_run_stats() -> void:
 	_colony.raid_size = int(round(Run.stat("raid_size")))
 	_colony.raid_duration = Run.stat("raid_duration")
 	_colony.raid_cooldown = Run.stat("raid_cooldown")
-	if Run.is_unlocked("unlock_fleas"):
+	if Run.is_unlocked("unlock_fleas") or Run.has_mutation("cursed_fleas"):
 		_fleas = FleasScript.new()
 		_fleas.set("colony", _colony)
-		_fleas.set("radius", Run.stat("flea_radius"))
-		_fleas.set("chance", Run.stat("flea_chance"))
+		_fleas.set("radius", Run.stat("flea_radius") + Run.mutation_sum("flea_radius_bonus"))
+		_fleas.set("chance", minf(1.0, Run.stat("flea_chance") * Run.mutation_mult("flea_mult")))
 		_fleas.set("interval", Run.stat("flea_interval"))
 		if OS.get_cmdline_user_args().has("--flea-test"):
 			_fleas.set("chance", 1.0)   # every roll hits, 4x a second: specks for screenshots

@@ -12,20 +12,21 @@
 
 [sub_resource type="Resource" id="Resource_q1mc6"]
 script = ExtResource("1_yi2pg")
-types = Array[ExtResource("2_r1j23")]([ExtResource("3_t4tao")])
+types = Array[ExtResource("2_r1j23")]([ExtResource("3_t4tao"), ExtResource("4_7xhcx")])
 
 [sub_resource type="Resource" id="Resource_1ct5d"]
 script = ExtResource("1_yi2pg")
 from_year = 1348
-types = Array[ExtResource("2_r1j23")]([ExtResource("3_t4tao"), ExtResource("4_7xhcx")])
+types = Array[ExtResource("2_r1j23")]([ExtResource("3_t4tao"), ExtResource("4_7xhcx"), ExtResource("5_epjog")])
+start_vigilance = 0.08
 
 [sub_resource type="Resource" id="Resource_umhmv"]
 script = ExtResource("1_yi2pg")
 from_year = 1349
-types = Array[ExtResource("2_r1j23")]([ExtResource("3_t4tao"), ExtResource("4_7xhcx"), ExtResource("5_epjog")])
+types = Array[ExtResource("2_r1j23")]([ExtResource("3_t4tao"), ExtResource("4_7xhcx"), ExtResource("5_epjog"), ExtResource("6_ufgkh")])
 hygiene = 0.05
 speed_mult = 1.05
-start_vigilance = 0.1
+start_vigilance = 0.15
 
 [sub_resource type="Resource" id="Resource_rs6md"]
 script = ExtResource("1_yi2pg")

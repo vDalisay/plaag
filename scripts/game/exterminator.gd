@@ -371,6 +371,30 @@ static func set_fill(fill: Node3D, t: float) -> void:
 	fill.scale = Vector3(s, 1.0, s)
 
 
+## Rectangular ink corridor telegraph along local +Z (length x width).
+func ink_lane(parent: Node3D, length: float, width: float, thick := 0.10, col := Props.INK) -> void:
+	var hw := width * 0.5
+	var y := Vector3(0, 0.13, 0)
+	_props.strip(parent, Vector3(-hw, 0, 0.3) + y, Vector3(-hw, 0, length) + y, thick, col)
+	_props.strip(parent, Vector3(hw, 0, 0.3) + y, Vector3(hw, 0, length) + y, thick, col)
+	_props.strip(parent, Vector3(-hw, 0, length) + y, Vector3(hw, 0, length) + y, thick, col)
+	# Chevron arrow tip showing dash direction
+	_props.strip(parent, Vector3(-hw * 0.65, 0, length - 0.55) + y, Vector3(0, 0, length + 0.25) + y, thick, col)
+	_props.strip(parent, Vector3(hw * 0.65, 0, length - 0.55) + y, Vector3(0, 0, length + 0.25) + y, thick, col)
+
+
+func fill_lane(parent: Node3D, length: float, width: float, col := Props.TIMBER) -> Node3D:
+	var f := _props.node(parent, Vector3(0, 0.11, 0.3))
+	_props.part(f, _props.box(Vector3(width, 0.02, length - 0.3)), col, Vector3(0, 0, (length - 0.3) * 0.5))
+	return f
+
+
+static func set_lane_fill(fill: Node3D, t: float) -> void:
+	if fill == null or not is_instance_valid(fill):
+		return
+	fill.scale = Vector3(1.0, 1.0, lerpf(0.05, 1.0, t * t))
+
+
 ## An alpha INK material for fading flashes.
 func fade_mat(color := Props.INK) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

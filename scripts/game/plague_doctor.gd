@@ -25,25 +25,45 @@ const HERB_RATE := 9.0
 const TRAIL_RATE := 24.0
 
 @export var keep_distance := 3.0
-@export var pulse_interval := 3.0
+@export var pulse_interval := 6.5
 @export var pulse_radius := 6.0
 @export var pulse_amount := 15.0
 ## Seconds the pulse ring takes to reach its full radius.
 @export var pulse_expand := 0.5
+@export var ritual_windup := 1.25
 @export var incense_trigger := 3.2
 @export var incense_radius := 2.5
 @export var incense_windup := 0.9
-@export var incense_cooldown := 4.0
+@export var incense_cooldown := 4.5
 @export var incense_knockback := 3.5
 ## The cloud lands this far from him at most, towards the rats.
 @export var incense_reach := 1.5
+## Attack 2 — Alchemical Fire Flask lob.
+@export var flask_radius := 2.1
+@export var flask_windup := 0.70
+@export var flask_cooldown := 6.5
+@export var flask_burn_time := 4.0
+## Attack 3 — Beak-Cane Piercing Lunge (linear dash telegraph).
+@export var lunge_length := 6.5
+@export var lunge_width := 1.35
+@export var lunge_windup := 0.85
+@export var lunge_cooldown := 7.5
 
 var pulses := 0
 
-var _pulse_left := 1.5
+var _pulse_left := 4.0
+var _ritual_left := 0.0
 var _incense_left := 0.0      # wind-up left (0 = not swinging)
 var _incense_cd := 1.0
 var _incense_at := Vector3.ZERO
+var _flask_left := 0.0
+var _flask_cd := 3.5
+var _flask_at := Vector3.ZERO
+var _lunge_left := 0.0
+var _lunge_dash := 0.0
+var _lunge_cd := 5.0
+var _lunge_dir := Vector3.FORWARD
+var _lunge_origin := Vector3.ZERO
 var _telegraph: DangerZone
 var _fill: Node3D
 var _censer: Node3D
@@ -83,10 +103,51 @@ func _build() -> void:
 
 func _think(delta: float) -> void:
 	_incense_cd = maxf(0.0, _incense_cd - delta)
+	_flask_cd = maxf(0.0, _flask_cd - delta)
+	_lunge_cd = maxf(0.0, _lunge_cd - delta)
 	_pulse_left -= delta
-	if _pulse_left <= 0.0:
-		_pulse_left = pulse_interval
-		pulse()
+	# Active telegraphed attacks take priority until resolved.
+	if _lunge_dash > 0.0:
+		_lunge_dash -= delta
+		walk(_lunge_dir, lunge_length / 0.34, delta)
+		var col := get_tree().get_first_node_in_group("colony") as Colony
+		if col != null and col.has_method("hit_rats_in_circle"):
+			col.hit_rats_in_circle(global_position, lunge_width * 0.65, false)
+		if _lunge_dash <= 0.0:
+			velocity = Vector3.ZERO
+			_lunge_cd = lunge_cooldown
+		return
+	if _lunge_left > 0.0:
+		_lunge_left -= delta
+		velocity = Vector3.ZERO
+		face(_lunge_dir, delta * 14.0)
+		set_lane_fill(_fill, 1.0 - _lunge_left / maxf(lunge_windup, 0.01))
+		if _telegraph != null:
+			_telegraph.danger_time_left = maxf(0.0, _lunge_left)
+		if _lunge_left <= 0.0:
+			_free_telegraph()
+			_lunge_dash = 0.34
+			GameFeel.punch_camera(get_tree(), _lunge_dir, 0.16)
+			Vfx.play(get_tree(), &"broom", global_position, _lunge_dir, lunge_length * 0.6, 35.0)
+		return
+	if _flask_left > 0.0:
+		_flask_left -= delta
+		velocity = Vector3.ZERO
+		face(_flask_at - global_position, delta * 10.0)
+		set_fill(_fill, 1.0 - _flask_left / maxf(flask_windup, 0.01))
+		if _telegraph != null:
+			_telegraph.danger_time_left = maxf(0.0, _flask_left)
+		if _flask_left <= 0.0:
+			_finish_flask()
+		return
+	if _ritual_left > 0.0:
+		_ritual_left -= delta
+		velocity = Vector3.ZERO
+		set_fill(_fill, 1.0 - _ritual_left / maxf(ritual_windup, 0.01))
+		if _ritual_left <= 0.0:
+			_free_telegraph()
+			pulse()
+		return
 	if _incense_left > 0.0:
 		_incense_left -= delta
 		velocity = Vector3.ZERO
@@ -97,10 +158,27 @@ func _think(delta: float) -> void:
 		if _incense_left <= 0.0:
 			_burst()
 		return
+	# Attack 4: Sanctified Cleanse Ritual (telegraphed area cleanse)
+	if _pulse_left <= 0.0:
+		_pulse_left = pulse_interval
+		begin_ritual()
+		return
+	# Attack 1: Censer Incense Burst (close anti-swarm)
 	var centre := _rats_centre(incense_trigger)
 	if centre != Vector3.INF and _incense_cd <= 0.0:
 		begin_incense(centre)
 		return
+	var lead := lead_rat()
+	if lead != null:
+		var dist := flat_dist(lead.global_position, global_position)
+		# Attack 3: Beak-Cane Piercing Lunge (mid-range line dash)
+		if dist >= 2.6 and dist <= 7.2 and _lunge_cd <= 0.0:
+			begin_lunge(lead.global_position)
+			return
+		# Attack 2: Alchemical Fire Flask (ranged zoning patch)
+		if dist >= 3.5 and dist <= 11.0 and _flask_cd <= 0.0:
+			begin_flask(lead.global_position)
+			return
 	var goal := _goal()
 	if goal == Vector3.INF:
 		velocity = Vector3.ZERO
@@ -248,9 +326,67 @@ func _free_telegraph() -> void:
 	_fill = null
 
 
+## Attack 4: Sanctified Cleanse Ritual — telegraphed wide sage ring.
+func begin_ritual() -> void:
+	_ritual_left = ritual_windup
+	_free_telegraph()
+	var pos := flat(global_position)
+	_telegraph = world_zone("CleanseRitual", pos)
+	_telegraph.set_circle(pos, pulse_radius, _ritual_left)
+	ink_dashes(_telegraph, pulse_radius, 24, 0.09)
+	_fill = fill_disc(_telegraph, pulse_radius)
+	set_fill(_fill, 0.0)
+
+
+## Attack 2: Alchemical Fire Flask — telegraphed landing ring -> burning fire patch.
+func begin_flask(at: Vector3) -> void:
+	_flask_at = flat(at)
+	_flask_left = flask_windup
+	_free_telegraph()
+	_telegraph = world_zone("FlaskTarget", _flask_at)
+	_telegraph.set_circle(_flask_at, flask_radius, _flask_left)
+	ink_ring(_telegraph, flask_radius, 0.11)
+	_fill = fill_disc(_telegraph, flask_radius)
+	set_fill(_fill, 0.0)
+
+
+func _finish_flask() -> void:
+	_flask_left = 0.0
+	_flask_cd = flask_cooldown
+	_free_telegraph()
+	var patch := WeaponComponent.FirePatch.new()
+	patch.name = "AlchemyFire"
+	patch.radius = flask_radius
+	patch.duration = flask_burn_time
+	patch.delay = 0.15
+	patch.position = _flask_at
+	var world: Node = get_parent() if get_parent() != null else get_tree().root
+	world.add_child(patch)
+	Vfx.play(get_tree(), &"torch_impact", _flask_at, Vector3.ZERO, flask_radius)
+	GameFeel.shake_camera(get_tree(), 0.16)
+
+
+## Attack 3: Beak-Cane Piercing Lunge — telegraphed corridor dash.
+func begin_lunge(at: Vector3) -> void:
+	_lunge_origin = flat(global_position)
+	var d := flat(at) - _lunge_origin
+	_lunge_dir = d.normalized() if d.length_squared() > 0.001 else global_basis.z
+	_lunge_left = lunge_windup
+	_free_telegraph()
+	_telegraph = world_zone("CaneLunge", _lunge_origin, atan2(_lunge_dir.x, _lunge_dir.z))
+	_telegraph.set_circle(_lunge_origin + _lunge_dir * (lunge_length * 0.5), lunge_length * 0.5, _lunge_left)
+	ink_lane(_telegraph, lunge_length, lunge_width, 0.11, Props.RED)
+	_fill = fill_lane(_telegraph, lunge_length, lunge_width, Props.TIMBER)
+	set_lane_fill(_fill, 0.0)
+
+
 func _on_beaten() -> void:
 	_free_telegraph()
 	_incense_left = 0.0
+	_flask_left = 0.0
+	_lunge_left = 0.0
+	_lunge_dash = 0.0
+	_ritual_left = 0.0
 
 
 func _animate(delta: float) -> void:

@@ -26,12 +26,12 @@ const CAP := 85
 ## Cats are not townsfolk; keep their number small on their own.
 const MAX_CATS := 4
 const LEAD_CLEARANCE := 7.0
-const INTERVAL_CALM := 6.5
+const INTERVAL_CALM := 5.2
 const INTERVAL_HUNTING := 1.0
 ## Vigilance at which the interval bottoms out.
 const INTERVAL_FULL_AT := 2.0
 ## Share of the starting population that gets a Year type (the rest plain).
-const RESIDENT_TYPE_CHANCE := 0.3
+const RESIDENT_TYPE_CHANCE := 0.55
 ## Chance a spawn comes in at a gate rather than out of a house door.
 const GATE_CHANCE := 0.5
 ## District Infection (0..1) at which the Exterminator arrives.

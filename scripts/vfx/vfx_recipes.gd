@@ -80,12 +80,15 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"lead_death": _lead_death(pos)
 		&"nibble": _nibble(pos)
 		&"pup_born": _pup_born(pos)
-		&"pup_mature": _ink_ring(pos, 0.25, 0.75, _n(10), 0.3, 0.3)
+		&"pup_mature": _pup_mature(pos)
 		&"run_dust": _run_dust(pos, flat, scale)
 		&"stomp": _stomp(pos, scale)
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
 		&"flame": _flame(pos, scale)
+		&"torch_impact":
+			_flame(pos, scale)
+			_ink_ring(pos, 0.3, scale * 0.9, _n(12), 0.35, 0.32)
 		&"smoke": _smoke(pos, scale)
 		&"fire_test": _fire_test(pos)
 		&"cat_pounce": _dust_ring(pos, _n(5), 0.2, 1.6, Vector2(0.12, 0.18), 0.5)
@@ -304,17 +307,29 @@ func _nibble(pos: Vector3) -> void:
 			0.045, 0.35, INK if i == 0 else REMAINS)
 
 
-## A Pup is born: a pale puff and three ink sparkle ticks.
+## A Pup is born: crisp crimson-ink birth pop + bright dust burst so spawns read unmistakably.
 func _pup_born(pos: Vector3) -> void:
-	var c := Vector3(pos.x, 0.15, pos.z)
-	for i in _n(3):
-		_puff(c + _rand_flat() * 0.15, _rand_flat() * 0.5 + Vector3.UP * 0.3, randf_range(0.12, 0.16), 0.5, PALE, 0.0, 2.0)
-	var r: Vector3 = v.get("cam_right")
-	var u: Vector3 = v.get("cam_up")
-	for i in 3:
-		var a := PI * 0.5 + TAU * float(i) / 3.0
-		var axis := r * cos(a) + u * sin(a)
-		_se(c + Vector3(0, 0.25, 0) + axis * 0.28, axis * 0.6, Vector3(0.03, 0.03, 0.15), 0.32, C.TICK, INK, 0.0, 2.0, axis)
+	var c := Vector3(pos.x, 0.22, pos.z)
+	for i in _n(5):
+		var o := _rand_flat()
+		_pe(c, o * randf_range(0.8, 1.8) + Vector3.UP * randf_range(0.9, 1.6),
+			Vector3.ONE * randf_range(0.09, 0.15), 0.34, C.PUFF, RED_SOFT if i % 2 == 0 else PALE, -0.4, 3.2)
+	for i in _n(6):
+		var a := TAU * float(i) / 6.0 + randf_range(-0.2, 0.2)
+		var o := Vector3(sin(a), 0.0, cos(a))
+		_se(c, o * randf_range(1.4, 2.5) + Vector3.UP * randf_range(1.2, 2.0),
+			Vector3(0.04, 0.04, 0.26), 0.32, C.TICK, RED if i % 2 == 0 else INK, 7.5, 1.5)
+	_ink_ring(pos, 0.16, 0.65, _n(8), 0.24, 0.25)
+
+
+## A Pup matures into a full Adult: bold snapping ink ring + upward growth sparks.
+func _pup_mature(pos: Vector3) -> void:
+	var c := Vector3(pos.x, 0.24, pos.z)
+	_ink_ring(pos, 0.25, 0.95, _n(12), 0.32, 0.32)
+	for i in _n(5):
+		var o := _rand_flat()
+		_se(c, o * randf_range(0.9, 1.8) + Vector3.UP * randf_range(1.4, 2.2),
+			Vector3(0.04, 0.04, 0.28), 0.30, C.TICK, INK, 6.0, 1.8)
 
 
 # ---------------------------------------------------------------------- weapons
