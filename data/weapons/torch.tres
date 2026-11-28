@@ -12,3 +12,4 @@ cooldown = 4.0
 reach = 6.0
 burn_time = 3.0
 burn_delay = 0.25
+damage = 2.5

@@ -13,4 +13,4 @@ requires = Array[String](["fleas"])
 effects = {
 "unlock_contagion": 1.0
 }
-tree_position = Vector2(-4.4, 1.1)
+tree_position = Vector2(-4.6, 1.2)

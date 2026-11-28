@@ -6,13 +6,12 @@
 script = ExtResource("1_kftci")
 id = "gorge"
 title = "Gorge"
-description = "Bolt carrion down fast and strip extra meals from every body."
+description = "Bolt carrion down faster: Feeding takes less time."
 max_level = 3
 cost_pestilence = 4
 cost_bones = 1
 requires = Array[String](["brood"])
 effects = {
-"corpse_meals": 1.0,
 "feed_time": -0.38
 }
-tree_position = Vector2(-1.9, -2.5)
+tree_position = Vector2(-1.7, -2.5)

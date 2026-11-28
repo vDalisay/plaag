@@ -48,9 +48,11 @@ enum State { HIDDEN, TEASER, LOCKED, OPEN, MAXED }
 const UPGRADES_DIR := "res://data/upgrades/"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 ## Stats that are the plague itself: their nodes are inked in red.
-const PLAGUE_STATS := ["lethality", "unlock_fleas", "unlock_contagion", "plague_burst_radius"]
+const PLAGUE_STATS := ["unlock_fleas", "unlock_contagion", "plague_burst_radius", "unlock_miasma",
+	"miasma_radius", "miasma_strength", "miasma_interval"]
 ## High-impact Keystone nodes get an ornate double wax-seal ring and heavier buy impact.
-const KEYSTONE_IDS := ["litters", "frenzy_birth", "plague_burst", "ravenous_cleave", "fleas", "contagion", "old_blood", "chronic_strain"]
+const KEYSTONE_IDS := ["litters", "frenzy_birth", "plague_burst", "fleas", "contagion", "old_blood",
+	"bursting_womb", "tide_of_teeth", "rat_kings_crown", "ravenous_frenzy", "cleanse_breaker"]
 ## Pixels per tree unit, node circle radius, node hit box size.
 const UNIT := 86.0
 const RADIUS := 38.0
@@ -81,19 +83,30 @@ const STAT_INFO := {
 	"feed_time": ["Feeding time", "%.2f s"],
 	"pup_maturity": ["Pup maturity", "%.1f s"],
 	"extra_pups_per_feed": ["Extra Pups / Feed", "+%.0f"],
-	"corpse_meals": ["Extra Corpse Meals", "+%.0f"],
 	"death_pups": ["Pups on Death", "%.0f"],
 	"plague_burst_radius": ["Rupture Radius", "%.1f u"],
-	"lead_cleave": ["Lead Bite Targets", "%.0f"],
-	"lethality": ["Lethality", "x%.2f"],
+	"plague_burst_amount": ["Rupture Infection", "%.0f"],
+	"rat_health": ["Rat health", "%.0f"],
+	"pup_health": ["Pup health", "%.0f"],
+	"lead_health": ["Lead Rat health", "%.0f"],
+	"miasma_radius": ["Miasma reach", "%.1f u"],
+	"miasma_strength": ["Miasma strength", "%.0f"],
+	"miasma_interval": ["Miasma every", "%.2f s"],
+	"surge_radius": ["Surge reach", "%.1f u"],
+	"scrap_radius": ["Scrap scent", "%.1f u"],
+	"bites_per_spawn": ["Bites per new Adult", "%.0f"],
+	"swarm_bite_scale": ["Bite power per 100 rats", "per100"],
+	"frenzy_duration": ["Frenzy", "%.0f s"],
+	"cleanse_pressure_mult": ["Pressure on Cleansing", "×%.0f"],
 	"carry_over": ["Carry-over", "%"],
-	"round_length": ["Round length", "%.0f s"],
-	"house_time_bonus": ["Time / Fallen House", "+%.0f s"],
-	"mutation_locks": ["Locked Mutations", "%.0f"],
+	"round_length": ["Candle", "%.0f s"],
 	"unlock_hide": ["Hide", ""],
 	"unlock_raid": ["Raid", ""],
 	"unlock_fleas": ["Fleas", ""],
 	"unlock_contagion": ["Contagion", ""],
+	"unlock_miasma": ["Miasma", ""],
+	"unlock_feed_touch": ["Feed on Touch", ""],
+	"unlock_colony_feed": ["Colony Feeding", ""],
 	"hide_duration": ["Hide time", "%.0f s"],
 	"raid_size": ["Raiders", "%.0f"],
 	"raid_duration": ["Raid time", "%.0f s"],
@@ -170,12 +183,6 @@ var _reach_label: Label
 var _year_label: Label
 var _begin: Button
 var _begin_style: StyleBoxFlat
-var _evolve_btn: Button
-var _evolve_overlay: ColorRect
-var _evolve_cards_box: HBoxContainer
-var _evolve_active_box: HBoxContainer
-var _evolve_reroll_btn: Button
-var _evolve_slots_label: Label
 var _tip: PanelContainer
 var _tip_box: VBoxContainer
 
@@ -195,10 +202,6 @@ func _ready() -> void:
 	if _run != null:
 		_run.connect("wallet_changed", _refresh)
 		_run.connect("upgrades_changed", _refresh)
-		if _run.has_signal("mutations_changed"):
-			_run.connect("mutations_changed", _refresh_evolve)
-		if _run.has_method("ensure_mutation_offers"):
-			_run.call("ensure_mutation_offers")
 	_apply_debug_args()
 	_refresh()
 	_ready_done = true
@@ -895,7 +898,6 @@ func _refresh() -> void:
 		_remember_affordable()
 	_reach_label.text = ("%d upgrade within reach" if _reach == 1 else "%d upgrades within reach") % _reach \
 		if _run != null else "—"
-	_refresh_evolve()
 	_update_tip()
 
 
@@ -1079,6 +1081,8 @@ func _fmt(key: String, v: float) -> String:
 	var f := str(STAT_INFO[key][1]) if STAT_INFO.has(key) else "%.2f"
 	if f == "%":
 		return "%d%%" % roundi(v * 100.0)
+	if f == "per100":
+		return "+%d%%" % roundi(v * 100.0 * 100.0)
 	return f % v
 
 
@@ -1376,7 +1380,6 @@ func _build() -> void:
 
 	_build_header()
 	_build_hints()
-	_build_evolve_drawer()
 
 	_tip = PanelContainer.new()
 	_tip.name = "Tooltip"
@@ -1439,22 +1442,6 @@ func _build_header() -> void:
 	_year_label = UiKit.label("—", UiKit.SIZE_BODY)
 	_year_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	right.add_child(_year_label)
-	_evolve_btn = Button.new()
-	_evolve_btn.text = "Evolve (0/3)"
-	_evolve_btn.add_theme_font_size_override("font_size", 19)
-	_evolve_btn.focus_mode = Control.FOCUS_ALL
-	_evolve_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_evolve_btn.pressed.connect(_toggle_evolve)
-	var ev_st := UiKit.panel_box(UiKit.PARCHMENT_LIGHT, 2, 0, 3)
-	ev_st.border_color = UiKit.RED_DARK
-	ev_st.shadow_size = 0
-	ev_st.content_margin_left = 14
-	ev_st.content_margin_right = 14
-	ev_st.content_margin_top = 6
-	ev_st.content_margin_bottom = 6
-	_evolve_btn.add_theme_stylebox_override("normal", ev_st)
-	_evolve_btn.add_theme_color_override("font_color", UiKit.RED_DARK)
-	right.add_child(_evolve_btn)
 	_begin = Button.new()
 	_begin.text = "To the Map"
 	_begin.add_theme_font_size_override("font_size", 20)
@@ -1548,208 +1535,8 @@ func _apply_debug_args() -> void:
 				var n := _find(id)
 				if n == null or not bool(_run.call("buy", n)):
 					push_warning("UpgradeTree: --dev-buy could not buy '%s'" % id)
-		elif arg == "--dev-evolve":
-			_toggle_evolve.call_deferred(true)
 	if not shot.is_empty():
 		_screenshot(shot, delay)
-
-
-# ---------------------------------------------------------------------- Evolve / Mutation shop drawer
-func _build_evolve_drawer() -> void:
-	_evolve_overlay = ColorRect.new()
-	_evolve_overlay.name = "EvolveOverlay"
-	_evolve_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_evolve_overlay.color = Color(0.05, 0.04, 0.03, 0.72)
-	_evolve_overlay.visible = false
-	add_child(_evolve_overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_evolve_overlay.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(920, 520)
-	var ps := UiKit.panel_box(UiKit.PARCHMENT, 3, 24, 6)
-	ps.border_color = UiKit.INK
-	panel.add_theme_stylebox_override("panel", ps)
-	center.add_child(panel)
-
-	var root_col := VBoxContainer.new()
-	root_col.add_theme_constant_override("separation", 16)
-	panel.add_child(root_col)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	root_col.add_child(top)
-	var title := UiKit.label("Evolve the Strain", UiKit.SIZE_TITLE, UiKit.RED_DARK, 0, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	_evolve_slots_label = UiKit.label("Active for Next Outbreak: 0 / 3", UiKit.SIZE_BODY, UiKit.INK)
-	_evolve_slots_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(_evolve_slots_label)
-
-	_evolve_active_box = HBoxContainer.new()
-	_evolve_active_box.add_theme_constant_override("separation", 10)
-	_evolve_active_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	root_col.add_child(_evolve_active_box)
-
-	var sep := HSeparator.new()
-	root_col.add_child(sep)
-
-	_evolve_cards_box = HBoxContainer.new()
-	_evolve_cards_box.add_theme_constant_override("separation", 18)
-	_evolve_cards_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_evolve_cards_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_col.add_child(_evolve_cards_box)
-
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 16)
-	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
-	root_col.add_child(bottom)
-	_evolve_reroll_btn = Button.new()
-	_evolve_reroll_btn.add_theme_font_size_override("font_size", 18)
-	_evolve_reroll_btn.pressed.connect(_on_reroll_mutations)
-	bottom.add_child(_evolve_reroll_btn)
-	var back := Button.new()
-	back.text = "Back to Tree"
-	back.add_theme_font_size_override("font_size", 18)
-	back.pressed.connect(func() -> void: _toggle_evolve(false))
-	bottom.add_child(back)
-	var map_btn := Button.new()
-	map_btn.text = "To the Map"
-	map_btn.add_theme_font_size_override("font_size", 18)
-	map_btn.pressed.connect(_begin_round)
-	bottom.add_child(map_btn)
-
-
-func _toggle_evolve(force_open: Variant = null) -> void:
-	if _evolve_overlay == null:
-		return
-	var want: bool = not _evolve_overlay.visible if force_open == null else bool(force_open)
-	_evolve_overlay.visible = want
-	if want:
-		_hide_tip()
-		_refresh_evolve()
-
-
-func _refresh_evolve() -> void:
-	if _evolve_btn == null or _run == null or not _run.has_method("ensure_mutation_offers"):
-		return
-	_run.call("ensure_mutation_offers")
-	var active: Array = _run.get("active_mutations") if _run.get("active_mutations") is Array else []
-	var offers: Array = _run.get("mutation_offers") if _run.get("mutation_offers") is Array else []
-	var locked: String = str(_run.get("locked_mutation"))
-	var can_lock := _stat("mutation_locks") >= 1.0
-	_evolve_btn.text = "Evolve (%d/%d)" % [active.size(), Mutations.MAX_ACTIVE]
-	if _evolve_slots_label != null:
-		_evolve_slots_label.text = "Outbreak Strains: %d / %d" % [active.size(), Mutations.MAX_ACTIVE]
-	if _evolve_reroll_btn != null:
-		var rcost := int(_run.call("reroll_cost"))
-		_evolve_reroll_btn.text = "Reroll (%d Pestilence)" % rcost
-		_evolve_reroll_btn.disabled = int(_run.get("pestilence")) < rcost
-	if _evolve_active_box != null:
-		for c in _evolve_active_box.get_children():
-			c.queue_free()
-		if active.is_empty():
-			_evolve_active_box.add_child(UiKit.label("No active mutations yet — draft up to 3 for your next Round.", UiKit.SIZE_SMALL, UiKit.SEPIA))
-		else:
-			for id_v in active:
-				var id := str(id_v)
-				var d := Mutations.get_def(id)
-				if d.is_empty():
-					continue
-				var pill := PanelContainer.new()
-				var tier_col: Color = Mutations.TIER_COLORS.get(str(d["tier"]), UiKit.INK)
-				var pbox := UiKit.panel_box(UiKit.PARCHMENT_LIGHT, 2, 8, 4)
-				pbox.border_color = tier_col
-				pbox.shadow_size = 0
-				pill.add_theme_stylebox_override("panel", pbox)
-				var h := HBoxContainer.new()
-				h.add_theme_constant_override("separation", 6)
-				pill.add_child(h)
-				h.add_child(IconRect.make(str(d["icon"]), 18, tier_col))
-				h.add_child(UiKit.label(str(d["title"]), UiKit.SIZE_SMALL, tier_col, 0, true))
-				if can_lock:
-					var lk := Button.new()
-					lk.text = "Locked" if locked == id else "Lock"
-					lk.add_theme_font_size_override("font_size", 13)
-					lk.pressed.connect(func() -> void: _run.call("toggle_lock_mutation", id))
-					h.add_child(lk)
-				_evolve_active_box.add_child(pill)
-	if _evolve_cards_box != null:
-		for c in _evolve_cards_box.get_children():
-			c.queue_free()
-		for id_v in offers:
-			var id := str(id_v)
-			var d := Mutations.get_def(id)
-			if d.is_empty():
-				continue
-			_evolve_cards_box.add_child(_make_mutation_card(d))
-		if offers.is_empty():
-			_evolve_cards_box.add_child(UiKit.label("All offers claimed — Reroll for fresh strains!", UiKit.SIZE_BODY, UiKit.SEPIA))
-
-
-func _make_mutation_card(d: Dictionary) -> Control:
-	var id := str(d["id"])
-	var tier := str(d["tier"])
-	var tier_col: Color = Mutations.TIER_COLORS.get(tier, UiKit.INK)
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(265, 290)
-	var cs := UiKit.panel_box(UiKit.PARCHMENT_LIGHT, 3, 16, 4)
-	cs.border_color = tier_col
-	card.add_theme_stylebox_override("panel", cs)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	card.add_child(col)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
-	col.add_child(top)
-	top.add_child(IconRect.make(str(d["icon"]), 26, tier_col))
-	var tag := UiKit.label(tier.to_upper(), UiKit.SIZE_SMALL, tier_col, 0, true)
-	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(tag)
-
-	var title := UiKit.label(str(d["title"]), UiKit.SIZE_LARGE, UiKit.INK, 0, true)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(title)
-
-	var desc := UiKit.label(str(d["short"]), UiKit.SIZE_BODY, UiKit.INK)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(desc)
-
-	var cost_row := HBoxContainer.new()
-	cost_row.add_theme_constant_override("separation", 8)
-	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(cost_row)
-	var cp := int(d["cost_p"])
-	var cb := int(d["cost_b"])
-	if cp > 0:
-		cost_row.add_child(UiKit.label(str(cp), UiKit.SIZE_BODY, UiKit.INK, 0, true))
-		cost_row.add_child(IconRect.make("pestilence", 20))
-	if cb > 0:
-		cost_row.add_child(UiKit.label(str(cb), UiKit.SIZE_BODY, UiKit.INK, 0, true))
-		cost_row.add_child(IconRect.make("bones", 20))
-
-	var btn := Button.new()
-	var can := bool(_run.call("can_buy_mutation", id))
-	btn.text = "Mutate"
-	btn.disabled = not can
-	btn.add_theme_font_size_override("font_size", 18)
-	btn.pressed.connect(func() -> void:
-		if bool(_run.call("buy_mutation", id)):
-			_shake_amp = 6.0
-			_refresh_evolve())
-	col.add_child(btn)
-	return card
-
-
-func _on_reroll_mutations() -> void:
-	if _run != null and bool(_run.call("reroll_mutations")):
-		_shake_amp = 4.0
-		_refresh_evolve()
 
 
 ## The view / focus flags, once the tree is laid out.

@@ -5,15 +5,14 @@
 [resource]
 script = ExtResource("1_def")
 id = "long_night"
-title = "Long Night"
-description = "Delay the bell: +15s Round length and +2s whenever a House falls."
+title = "Long Candle"
+description = "A thicker Candle: +15s to every Round."
 max_level = 3
 cost_pestilence = 8
 cost_bones = 4
 cost_growth = 1.85
 requires = Array[String](["hide"])
 effects = {
-"house_time_bonus": 2.0,
 "round_length": 15.0
 }
-tree_position = Vector2(-2.2, 3.6)
+tree_position = Vector2(-0.9, 3.4)

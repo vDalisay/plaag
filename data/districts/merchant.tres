@@ -13,3 +13,4 @@ exterminator_title = "The Plague Doctor"
 wanderers = 16
 residents_per_house = Vector2i(1, 2)
 map_position = Vector2(0.2, -0.1)
+outcry_deaths = 10

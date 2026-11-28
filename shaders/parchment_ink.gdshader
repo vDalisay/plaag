@@ -74,10 +74,10 @@ uniform float paper_grain : hint_range(0.0, 1.0) = 0.36;
 uniform float surface_grain : hint_range(0.0, 1.0) = 0.14;
 uniform float paper_mottle : hint_range(0.0, 1.0) = 0.08;
 uniform float paper_mottle_scale : hint_range(1.0, 60.0) = 24.0;
-uniform float paper_stains : hint_range(0.0, 1.0) = 0.40;
+uniform float paper_stains : hint_range(0.0, 1.0) = 0.0;
 uniform float ink_speckle : hint_range(0.0, 1.0) = 0.18;
 uniform float paper_scale : hint_range(0.5, 10.0) = 3.2;
-uniform float vignette_strength : hint_range(0.0, 1.0) = 0.58;
+uniform float vignette_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float effect_mix : hint_range(0.0, 1.0) = 1.0;
 
 group_uniforms Plague;

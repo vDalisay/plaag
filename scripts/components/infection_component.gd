@@ -1,7 +1,12 @@
-## Infection meter of a townsperson (0..100 %).
-## A Bite adds a chunk and raises the rate; once infected the meter keeps
-## climbing on its own at base_rate + bonus_rate - cleanse_rate per second,
-## and the host dies when it reaches 100.
+## Infection meter of a townsperson (0..100 %); the host dies at 100.
+## Two stages (2026-11-28 design):
+## 1. Bites kill fast. For ordinary townsfolk a Bite only adds its chunk; the
+##    meter never climbs on its own (base_rate 0, bites_raise_rate false).
+## 2. Contagion is the slow plague: catch_plague(rate) sets slow_rate, and from
+##    then on the meter climbs by itself.
+## Exterminators keep the old rate model: bites_raise_rate is true in their
+## scenes, so each Bite raises bonus_rate (which fades by bonus_decay) against
+## their self-Cleanse, and chunk_multiplier keeps raw chunks small.
 ## Every Bite emits `bitten(chunk)` (floating Bite numbers, the Round's Bite count).
 ## Exterminators (M6) also set `bonus_decay`: their Bite rate bonus fades
 ## (exponentially, per second), so only Bites kept up together can beat them.
@@ -17,13 +22,16 @@ signal bitten(chunk: float)
 ## (base_rate + bonus_rate > cleanse_rate) after previously resisting.
 signal cleanse_broken
 
-@export var base_rate := 5.0         # %/s once infected  (about 20 s to death)
+@export var base_rate := 0.0         # %/s once infected (0: ordinary townsfolk never climb on their own)
 @export var gain_multiplier := 1.0   # scales Bite chunk + rate bonus (Exterminators < 1)
+@export var bites_raise_rate := false  # Exterminators: each Bite also raises bonus_rate
+@export var chunk_multiplier := 1.0  # extra scale on Bite chunks only (Exterminators < 1)
 @export var cleanse_rate := 0.0      # %/s self-Cleanse (Exterminators > 0)
 @export var bonus_decay := 0.0       # 1/s fade of bonus_rate (0 = permanent; Exterminators > 0)
 
 var value := 0.0                     # 0..100
-var bonus_rate := 0.0                # accumulated from Bites
+var bonus_rate := 0.0                # accumulated from Bites (only when bites_raise_rate)
+var slow_rate := 0.0                 # %/s of Contagion's slow plague, once caught
 
 var _was_infected := false
 var _dead := false
@@ -41,39 +49,50 @@ func _physics_process(delta: float) -> void:
 		_was_overwhelmed = false
 	if value <= 0.0:
 		return
-	var rate := base_rate + bonus_rate - cleanse_rate
+	var rate := base_rate + slow_rate + bonus_rate - cleanse_rate
 	if rate != 0.0:
 		_set_value(value + rate * delta)
 
 
-## Adds a Bite: an instant chunk of Infection and a permanent rate bonus.
+## Adds a Bite: an instant chunk of Infection (and, for Exterminators, a rate bonus).
 func bite(chunk: float, rate_bonus: float) -> void:
 	if _dead:
 		return
 	var eff_bonus := rate_bonus
 	if cleanse_rate > 0.0 and is_inside_tree():
 		var run := get_node_or_null("/root/Run")
-		if run != null and run.has_method("mutation_mult"):
-			eff_bonus *= float(run.call("mutation_mult", "cleanse_pressure_mult"))
+		if run != null and run.has_method("stat"):
+			eff_bonus *= maxf(1.0, float(run.call("stat", "cleanse_pressure_mult")))
 	var was_over := is_overwhelmed()
-	bonus_rate += eff_bonus * gain_multiplier
-	_set_value(value + chunk * gain_multiplier)
+	if bites_raise_rate:
+		bonus_rate += eff_bonus * gain_multiplier
+	var gained := chunk * gain_multiplier * chunk_multiplier
+	_set_value(value + gained)
 	if cleanse_rate > 0.0 and not was_over and is_overwhelmed() and not _was_overwhelmed:
 		_was_overwhelmed = true
 		cleanse_broken.emit()
-	bitten.emit(chunk * gain_multiplier)
+	bitten.emit(gained)
+
+
+## Catches Contagion's slow plague: from now on the meter climbs by at least
+## `rate` %/s on its own. `chunk` is the instant Infection that marks the catch.
+func catch_plague(rate: float, chunk := 1.0) -> void:
+	if _dead:
+		return
+	slow_rate = maxf(slow_rate, rate * gain_multiplier)
+	_set_value(value + chunk * gain_multiplier)
 
 
 ## Net Infection change per second right now (positive = climbing, negative = Cleansing).
 func net_rate() -> float:
 	if _dead:
 		return 0.0
-	return base_rate + bonus_rate - cleanse_rate
+	return base_rate + slow_rate + bonus_rate - cleanse_rate
 
 
 ## True when incoming Infection rate exceeds self-Cleanse (always true for ordinary townsfolk).
 func is_overwhelmed() -> bool:
-	return cleanse_rate <= 0.0 or (base_rate + bonus_rate) > cleanse_rate
+	return cleanse_rate <= 0.0 or (base_rate + slow_rate + bonus_rate) > cleanse_rate
 
 
 ## 0..1 ratio of current Bite pressure against Cleanse resistance (1 = Cleanse broken).

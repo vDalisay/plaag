@@ -14,6 +14,8 @@ const RUN_DUST_SPEED := 3.0
 const WORLD_MASK := 1
 ## Deliberate Hide: distance from a door at which the "[E] Hide" prompt appears.
 const HIDE_REACH := 2.2
+## The door button Raids an occupied house this close to the Lead Rat while Surging.
+const RAID_REACH := 8.0
 ## Minimum time inside before pressing Hide again exits early.
 const HIDE_EXIT_GRACE := 0.45
 ## Hidden at least this long before "everyone inside is infected" auto-ends it.
@@ -23,9 +25,13 @@ const DANGER_SCAN := 0.1
 const ESCAPE_DIRS := 12
 const ESCAPE_STEP := 0.35
 const ESCAPE_MARGIN := 0.6
+## Surge reaches an Exterminator from this far (bigger than surge_radius: he's the big prize).
 const SWARM_ENTER := 7.5
-const SWARM_LEAVE := 9.5
-const SWARM_BITE_HOLD := 2.0
+## Surge: seconds between target refreshes, the most targets at once, and how
+## far past surge_radius a target is kept once taken.
+const SURGE_REFRESH := 0.2
+const SURGE_MAX_TARGETS := 12
+const SURGE_KEEP := 1.5
 const SWARM_RING0 := 0.85
 const SWARM_RING_GAP := 0.38
 const SWARM_SPACING := 0.52
@@ -35,10 +41,13 @@ const DANGER_TEST_EVERY := 3.0
 @export var start_pups := 0
 @export var pup_maturity := 15.0
 @export var feed_time := 1.5
-@export var breed_cooldown := 4.0
+@export var breed_cooldown := 1.0
 @export var pup_feed_bonus := 5.0
 @export var extra_pups_per_feed := 0
 @export var feed_seek_radius := 3.0
+## Followers only seek corpses to Feed on once the Upgrade Tree unlocks it
+## ("unlock_colony_feed"); until then only the Lead Rat Feeds.
+@export var colony_feed := false
 @export var feed_lead_radius := 7.0
 @export var speed_factor := 1.15
 @export var bite_range := 1.6
@@ -50,6 +59,17 @@ const DANGER_TEST_EVERY := 3.0
 @export var raid_size := 3
 @export var raid_duration := 4.0
 @export var raid_cooldown := 10.0
+
+## Health pools: Adults take `rat_health` damage to kill, Pups their smaller
+## `pup_health` (a matured Pup grows into the rest). No healing.
+@export var rat_health := 3.0
+@export var pup_health := 1.0
+
+## Surge (hold the surge button): adults break off and hunt townsfolk within
+## this radius of the Lead Rat; released, they huddle in close behind.
+@export var surge_radius := 6.0
+## Hunting rats run this much faster than the follow pace (they outrun fleeing folk).
+@export var surge_speed_mult := 1.25
 
 ## State read by the HUD & WorldOverlay.
 var hide_unlocked: bool
@@ -88,12 +108,14 @@ var _zone_center := PackedVector3Array()
 var _zone_radius := PackedFloat32Array()
 var _zone_time := PackedFloat32Array()
 var _scan_left := 0.0
-var swarm_target: Node3D
-var swarm_exterminator: Node3D
-var _swarm_dirty := true
-var _swarm_reassign_left := 0.0
-var _lead_bite_target: Node3D
-var _lead_bite_age := INF
+## True while the Lead Rat holds Surge (and is out, alive).
+var surging := false
+## Surge targets in stable slots (null = free); SwarmSim indexes rats into it.
+var surge_targets: Array[Node3D] = []
+var _surge_refresh_left := 0.0
+## Debug: seconds spent Surging and Surges begun this Round.
+var surge_time := 0.0
+var surges := 0
 var _dust_left := 0.0
 
 
@@ -123,17 +145,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_hide(delta)
 	_update_raid(delta)
-	_lead_bite_age += delta
 	_scan_left -= delta
 	if _scan_left <= 0.0:
 		_scan_left = DANGER_SCAN
 		_refresh_zones()
-		_update_swarm()
-	_swarm_reassign_left -= delta
-	if swarm_target and (_swarm_dirty or _swarm_reassign_left <= 0.0):
-		_swarm_dirty = false
-		_swarm_reassign_left = 1.0
-		sim.assign_swarm(swarm_target)
+	_update_surge(delta)
 	_update_run_dust(delta)
 	var lv: Vector3 = lead.get("velocity")
 	lv.y = 0.0
@@ -149,8 +165,8 @@ func frenzy_mult() -> float:
 	if frenzy_left <= 0.0:
 		return 1.0
 	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_mult"):
-		return maxf(1.0, float(run.call("mutation_mult", "frenzy_mult")))
+	if run != null and run.has_method("stat"):
+		return maxf(1.0, float(run.call("stat", "frenzy_mult")))
 	return 1.4
 
 
@@ -194,8 +210,8 @@ func on_corpse_consumed(pos: Vector3) -> void:
 		GameFeel.shake_camera(get_tree(), 0.26)
 	Vfx.play(get_tree(), &"pup_born", pos)
 	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_sum"):
-		var fdur := float(run.call("mutation_sum", "frenzy_duration"))
+	if run != null and run.has_method("stat"):
+		var fdur := float(run.call("stat", "frenzy_duration"))
 		if fdur > 0.0:
 			frenzy_left = maxf(frenzy_left, fdur)
 
@@ -301,16 +317,7 @@ func total_outdoor_rats() -> int:
 func _lead_ok() -> bool:
 	if lead == null or not is_instance_valid(lead):
 		lead = get_tree().get_first_node_in_group("lead_rat") as Node3D
-		if lead:
-			var b := lead.get_node_or_null("BiteComponent") as BiteComponent
-			if b and not b.bit.is_connected(_on_lead_bit):
-				b.bit.connect(_on_lead_bit)
 	return lead != null
-
-
-func _on_lead_bit(target: Node3D) -> void:
-	_lead_bite_target = target
-	_lead_bite_age = 0.0
 
 
 func lead_position() -> Vector3:
@@ -336,26 +343,26 @@ func query_crowd(center: Vector3, radius: float) -> Dictionary:
 	return res
 
 
-func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false) -> int:
-	var hits := sim.hit_circle(center, radius, pups_only) if sim else 0
+func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
+	var hits := sim.hit_circle(center, radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.circle_contains(center, radius, lead.global_position):
-			lead.call("hit")
+			lead.call("hit", damage)
 			hits += 1
 	return hits
 
 
-func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false) -> int:
-	var hits := sim.hit_arc(origin, dir, radius, half_angle, feet_radius, pups_only) if sim else 0
+func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false, damage := 1.0) -> int:
+	var hits := sim.hit_arc(origin, dir, radius, half_angle, feet_radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, lead.global_position):
-			lead.call("hit")
+			lead.call("hit", damage)
 			hits += 1
 	return hits
 
 
-func sweep_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, strength: float) -> int:
-	var hits := sim.sweep_arc(origin, dir, radius, half_angle, feet_radius, strength) if sim else 0
+func sweep_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, strength: float, pup_damage := 1.0) -> int:
+	var hits := sim.sweep_arc(origin, dir, radius, half_angle, feet_radius, strength, pup_damage) if sim else 0
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, lead.global_position):
 			lead.call("knockback", origin, strength)
@@ -363,8 +370,8 @@ func sweep_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle:
 	return hits
 
 
-func knockback_rats_in_circle(from: Vector3, radius: float, strength: float, kill_pups := true) -> int:
-	var hits := sim.knockback_circle(from, radius, strength, kill_pups) if sim else 0
+func knockback_rats_in_circle(from: Vector3, radius: float, strength: float, kill_pups := true, pup_damage := 1.0) -> int:
+	var hits := sim.knockback_circle(from, radius, strength, kill_pups, pup_damage) if sim else 0
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.circle_contains(from, radius, lead.global_position):
 			lead.call("knockback", from, strength)
@@ -372,8 +379,8 @@ func knockback_rats_in_circle(from: Vector3, radius: float, strength: float, kil
 	return hits
 
 
-## Kills the nearest single rat (Lead Rat or follower) within `radius` (Cat / SpringTrap).
-func hit_one_rat_near(at: Vector3, radius: float) -> bool:
+## Strikes the nearest single rat (Lead Rat or follower) within `radius` (Cat / SpringTrap).
+func hit_one_rat_near(at: Vector3, radius: float, damage := 1.0) -> bool:
 	var lead_d2 := INF
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		var lp := _flat(lead.global_position)
@@ -381,9 +388,9 @@ func hit_one_rat_near(at: Vector3, radius: float) -> bool:
 	if lead_d2 <= radius * radius:
 		var q := sim.query_crowd(at, radius) if sim else {"nearest_d2": INF}
 		if lead_d2 <= float(q["nearest_d2"]):
-			lead.call("hit")
+			lead.call("hit", damage)
 			return true
-	return sim.hit_one_near(at, radius) if sim else false
+	return sim.hit_one_near(at, radius, damage) if sim else false
 
 
 # ---------------------------------------------------------------------- danger
@@ -461,34 +468,72 @@ func escape_point(here: Vector3, max_time := INF) -> Vector3:
 	return Vector3.INF
 
 
-# ---------------------------------------------------------------------- swarm
-func _update_swarm() -> void:
-	if not _lead_ok() or lead.get("is_dead") or is_hidden:
-		swarm_exterminator = null
-		_set_swarm(null)
+# ---------------------------------------------------------------------- Surge
+func _update_surge(delta: float) -> void:
+	var want: bool = bool(lead.get("surging")) and not is_hidden and not lead.get("is_dead") and not lead.get("is_hidden")
+	if want != surging:
+		surging = want
+		_surge_refresh_left = 0.0
+		if surging:
+			surges += 1
+		if not surging:
+			surge_targets.clear()
+			sim.clear_targets()
+	if not surging:
 		return
+	surge_time += delta
+	_surge_refresh_left -= delta
+	if _surge_refresh_left > 0.0:
+		return
+	_surge_refresh_left = SURGE_REFRESH
+	_refresh_surge_targets()
+
+
+## Drops targets that died or fell out of reach, then fills free slots with
+## the nearest townsfolk in reach (an Exterminator from SWARM_ENTER).
+func _refresh_surge_targets() -> void:
 	var p := lead_position()
-	if swarm_exterminator and (not _swarm_alive(swarm_exterminator) \
-			or p.distance_to(_flat(swarm_exterminator.global_position)) > SWARM_LEAVE):
-		swarm_exterminator = null
-	if swarm_exterminator == null:
-		swarm_exterminator = _near_exterminator(p, SWARM_ENTER)
-	if swarm_exterminator:
-		_set_swarm(swarm_exterminator)
-		return
-	if _lead_bite_target and _lead_bite_age <= SWARM_BITE_HOLD and _swarm_alive(_lead_bite_target) \
-			and p.distance_to(_flat(_lead_bite_target.global_position)) <= SWARM_LEAVE:
-		_set_swarm(_lead_bite_target)
-		return
-	_set_swarm(null)
+	for k in surge_targets.size():
+		var t := surge_targets[k]
+		if t == null:
+			continue
+		if not _swarm_alive(t) or p.distance_to(_flat(t.global_position)) > _surge_reach(t) * SURGE_KEEP:
+			surge_targets[k] = null
+	var cands: Array = []
+	for n in get_tree().get_nodes_in_group("townsfolk"):
+		var t := n as Node3D
+		if t == null or surge_targets.has(t) or not _swarm_alive(t):
+			continue
+		var d := p.distance_to(_flat(t.global_position))
+		if d <= _surge_reach(t):
+			cands.append([d, t])
+	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for c: Array in cands:
+		var slot := surge_targets.find(null)
+		if slot >= 0:
+			surge_targets[slot] = c[1]
+		elif surge_targets.size() < SURGE_MAX_TARGETS:
+			surge_targets.append(c[1])
+		else:
+			break
+	sim.refresh_targets(surge_targets)
 
 
-func _near_exterminator(p: Vector3, within: float) -> Node3D:
-	for n in get_tree().get_nodes_in_group("exterminator"):
-		var e := n as Node3D
-		if e and _swarm_alive(e) and p.distance_to(_flat(e.global_position)) <= within:
-			return e
-	return null
+func _surge_reach(t: Node3D) -> float:
+	return maxf(surge_radius, SWARM_ENTER) if t.is_in_group("exterminator") else surge_radius
+
+
+## True when a Surge right now would find at least `n` targets (bot, HUD hint).
+func surge_prey_near(n := 1) -> int:
+	var p := lead_position()
+	var found := 0
+	for node in get_tree().get_nodes_in_group("townsfolk"):
+		var t := node as Node3D
+		if t and _swarm_alive(t) and p.distance_to(_flat(t.global_position)) <= _surge_reach(t):
+			found += 1
+			if found >= n:
+				return found
+	return found
 
 
 static func _swarm_alive(t: Node3D) -> bool:
@@ -496,15 +541,6 @@ static func _swarm_alive(t: Node3D) -> bool:
 		return false
 	var inf := t.get_node_or_null("Infection") as InfectionComponent
 	return inf != null and not inf.is_dead()
-
-
-func _set_swarm(t: Node3D) -> void:
-	if t == swarm_target:
-		return
-	swarm_target = t
-	_swarm_dirty = true
-	if t == null:
-		sim.clear_swarm()
 
 
 # ---------------------------------------------------------------------- houses (deliberate Hide & Raid)
@@ -527,7 +563,7 @@ func nearest_house(p: Vector3, max_dist: float, occupied := false) -> House:
 
 
 func can_hide() -> bool:
-	return hide_unlocked and not is_hidden and hide_cooldown_left <= 0.0 \
+	return hide_unlocked and not surging and not is_hidden and hide_cooldown_left <= 0.0 \
 		and _lead_ok() and not lead.get("is_dead")
 
 
@@ -605,6 +641,24 @@ func raid_followers_available() -> int:
 func can_raid() -> bool:
 	return raid_unlocked and raid_cooldown_left <= 0.0 and not is_hidden \
 		and raid_followers_available() > 0
+
+
+## The one door button: while Surging, Raid the nearest occupied house in
+## RAID_REACH; otherwise Hide at (or leave) the nearest door.
+func door() -> bool:
+	if surging:
+		if not can_raid():
+			return false
+		return raid(nearest_house(lead_position(), RAID_REACH, true))
+	return hide_unlocked and try_hide()
+
+
+## The house a door press would Raid right now (Surging, Raid ready), or null.
+func raid_candidate() -> House:
+	if not surging or not can_raid():
+		return null
+	var h := nearest_house(lead_position(), RAID_REACH, true)
+	return h if h != null and not h.living_occupants().is_empty() else null
 
 
 func raid(h: House) -> bool:

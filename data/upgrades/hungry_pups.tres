@@ -14,4 +14,4 @@ requires = Array[String](["brood"])
 effects = {
 "pup_maturity": -3.8
 }
-tree_position = Vector2(1.9, -2.5)
+tree_position = Vector2(1.7, -2.5)

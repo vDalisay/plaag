@@ -16,4 +16,4 @@ effects = {
 "raid_cooldown": -2.2,
 "raid_size": 4.0
 }
-tree_position = Vector2(0.0, 3.6)
+tree_position = Vector2(0.8, 4.3)

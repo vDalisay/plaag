@@ -8,7 +8,8 @@
 ## `sources` when set (tests).
 extends Node3D
 
-const BITE_CHUNK := 1.0
+## Infection no longer climbs on its own, so a flea Bite carries a real chunk.
+const BITE_CHUNK := 6.0
 const BITE_RATE := 0.2
 const MAX_SPECKS := 120
 const SPECK_SIZE := 0.15

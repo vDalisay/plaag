@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeNodeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_node_def.gd" id="1_hrag5"]
+
+[resource]
+script = ExtResource("1_hrag5")
+id = "keen_nose"
+title = "Keen Nose"
+description = "The Lead Rat smells Scraps from further away."
+max_level = 3
+cost_pestilence = 3
+cost_bones = 1
+cost_growth = 1.6
+requires = Array[String](["deep_burrow"])
+effects = {
+"scrap_radius": 1.0
+}
+tree_position = Vector2(-3.7, 2.9)

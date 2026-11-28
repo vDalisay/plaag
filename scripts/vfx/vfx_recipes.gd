@@ -43,7 +43,7 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_hurt", &"lead_death", &"nibble", &"pup_born", &"pup_mature", &"run_dust",
 	&"stomp", &"broom", &"club", &"fire_test", &"cat_pounce", &"trap_snap", &"herb", &"heal",
 	&"cleanse_pulse", &"incense_trail", &"incense", &"ext_arrive", &"ext_beaten", &"contagion",
-	&"door_dust", &"plaster", &"house_miasma",
+	&"door_dust", &"plaster", &"house_miasma", &"miasma_pulse",
 ]
 
 var v: Node3D
@@ -96,6 +96,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"herb": _herb(pos, scale)
 		&"heal": _heal(pos)
 		&"cleanse_pulse": _cleanse_pulse(pos, scale, extra if extra > 0.0 else 0.5)
+		&"miasma_pulse": _miasma_pulse(pos, scale, extra if extra > 0.0 else 0.4)
 		&"incense_trail": _incense_trail(pos)
 		&"incense": _incense(pos, scale)
 		&"ext_arrive": _ext_arrive(pos)
@@ -413,6 +414,23 @@ func _cleanse_pulse(pos: Vector3, radius: float, t: float) -> void:
 		var o := Vector3(cos(a), 0.0, sin(a))
 		_pe(Vector3(pos.x, 0.25, pos.z) + o * start, o * (radius - start) / t, Vector3.ONE * randf_range(0.22, 0.3),
 			t + 0.2, C.DROP, GREEN_SOFT if i % 2 == 0 else GREEN)
+
+
+## The Lead Rat's Miasma: a ring of sickly red-sepia drops rushing out to
+## `radius` over `t` s, with a few fever wisps and an ink rim at the edge.
+func _miasma_pulse(pos: Vector3, radius: float, t: float) -> void:
+	var n := _n(clampi(roundi(radius * 7.0), 14, 44))
+	var start := 0.4
+	for i in n:
+		var a := TAU * float(i) / float(n) + randf() * 0.12
+		var o := Vector3(cos(a), 0.0, sin(a))
+		_pe(Vector3(pos.x, 0.2, pos.z) + o * start, o * (radius - start) / t, Vector3.ONE * randf_range(0.2, 0.3),
+			t + 0.15, C.DROP, RED_SOFT if i % 3 == 0 else SEPIA)
+	for i in _n(5):
+		var o := _rand_flat()
+		_puff(Vector3(pos.x, 0.3, pos.z) + o * radius * 0.4, o * radius * 0.8 + Vector3.UP * 0.4, randf_range(0.3, 0.42),
+			0.7, RED_SOFT if i % 2 == 0 else SEPIA, 0.0, 1.0)
+	_ink_ring(pos, radius * 0.9, radius * 1.05, _n(22), t + 0.1, 0.3)
 
 
 ## Censer trail: a small pale-green wisp where the censer swings.

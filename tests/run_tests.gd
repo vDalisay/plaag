@@ -22,11 +22,16 @@ func _run_all() -> void:
 	await _test_corpse_cleanup_and_flies_size()
 	_test_upgrades_high_impact_and_keystones()
 	_test_medieval_assets_loaded()
-	await _test_mutations_shop_and_timer_mechanics()
+	await _test_candle_timer()
 	_test_early_game_friction_and_aggression()
 	await _test_boss_four_attacks_each()
 	await _test_lead_rat_glowing_red_eyes()
 	await _test_spawn_pops_and_gorge_frenzy()
+	await _test_surge_targets_and_perf()
+	await _test_health_pools_and_miasma()
+	await _test_outcry_and_best_round()
+	await _test_round_seed_and_scraps()
+	_test_new_upgrade_tree()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -54,8 +59,23 @@ func _test_infection_tiers_and_cleanse() -> void:
 	inf.gain_multiplier = 0.12
 	inf.cleanse_rate = 1.6
 	inf.bonus_decay = 0.08
+	inf.bites_raise_rate = true
 	var broken := [false]
 	inf.cleanse_broken.connect(func() -> void: broken[0] = true)
+
+	# Two-stage model: an ordinary townsperson's Infection rises only per Bite...
+	var plain := InfectionComponent.new()
+	plain.bite(15.0, 0.5)
+	var after_bite := plain.value
+	plain._physics_process(1.0)
+	_check(after_bite >= 15.0 and is_equal_approx(plain.value, after_bite),
+		"Ordinary Bite adds a chunk with no passive climb (%.1f -> %.1f)" % [after_bite, plain.value])
+	# ...until Contagion's slow plague sets in.
+	plain.catch_plague(4.0, 1.0)
+	var before_plague := plain.value
+	plain._physics_process(1.0)
+	_check(plain.value > before_plague, "catch_plague starts a slow passive climb")
+	plain.free()
 
 	# Single bite should NOT overwhelm Cleanse
 	inf.bite(3.0, 0.5)
@@ -211,7 +231,7 @@ func _test_swarm_sim_2500_rats_and_combat() -> void:
 	# Verify O(1) spatial crowd query & circle hit
 	var q := col.query_crowd(Vector3.ZERO, 6.0)
 	_check(int(q["count"]) > 100, "Colony.query_crowd finds dense swarm (%d rats)" % int(q["count"]))
-	var killed := col.hit_rats_in_circle(Vector3.ZERO, 1.2, false)
+	var killed := col.hit_rats_in_circle(Vector3.ZERO, 1.2, false, col.rat_health)
 	_check(killed > 0 and col.sim.count == 2500 - (killed - 1 if killed > 0 else 0) or col.sim.count < 2500,
 		"Colony.hit_rats_in_circle cleanly swap-removes killed rats (killed=%d)" % killed)
 	host.queue_free()
@@ -248,7 +268,7 @@ func _test_upgrades_high_impact_and_keystones() -> void:
 	var ids := {}
 	for n in nodes:
 		ids[n.id] = n
-	for key_id in ["litters", "frenzy_birth", "plague_burst", "ravenous_cleave", "brood", "gnaw", "rend"]:
+	for key_id in ["litters", "frenzy_birth", "plague_burst", "brood", "gnaw", "rend"]:
 		_check(ids.has(key_id), "Upgrade node '%s' loaded cleanly" % key_id)
 	_check(float(ids["gnaw"].effects.get("bite_cooldown", 0.0)) <= -0.2, "Gnaw upgraded to high-impact cooldown reduction")
 	_check(ids["brood"].level_values.size() >= 4 and float(ids["brood"].level_values[3]) >= 50.0, "Brood scales up to large starting pack")
@@ -260,49 +280,37 @@ func _test_medieval_assets_loaded() -> void:
 		_check(MedievalAssets.has_asset(k), "MedievalAssets resolves MegaKit glTF '%s'" % k)
 
 
-# ---------------------------------------------------------------------- 10. Evolve Mutation Shop & Timer Skills
-func _test_mutations_shop_and_timer_mechanics() -> void:
-	_check(Mutations.CATALOG.size() >= 16, "Mutations catalog has 16 thematic mutations (actual=%d)" % Mutations.CATALOG.size())
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	var offers := Mutations.roll_offers(3, [], 2, rng)
-	_check(offers.size() == 3 and offers[0] != offers[1] and offers[1] != offers[2] and offers[0] != offers[2],
-		"Mutations.roll_offers produces 3 unique offers")
+# ---------------------------------------------------------------------- 10. The Candle (fixed Round timer)
+func _test_candle_timer() -> void:
 	var run := root.get_node_or_null("Run")
-	_check(run != null, "Run autoload present for mutation tests")
+	_check(run != null, "Run autoload present for Candle tests")
 	if run == null:
 		return
 	# Snapshot user save path & state so automated tests never overwrite user progress!
 	var prev_save: String = str(run.get("save_path"))
 	run.set("save_path", "user://plaag_test_run_tmp.cfg")
 	run.call("reset")
-	run.set("pestilence", 100)
-	run.set("bones", 60)
-	_check(run.call("find_node_def", "long_night") != null, "Timer upgrade 'long_night' loaded cleanly")
-	_check(run.call("find_node_def", "chronic_strain") != null, "Mutation lock Keystone 'chronic_strain' loaded cleanly")
-	_check(bool(run.call("buy_mutation", "blood_clock")), "Can buy 'blood_clock' mutation")
-	_check(bool(run.call("buy_mutation", "dread_silence")), "Can buy 'dread_silence' mutation")
-	_check(bool(run.call("buy_mutation", "st_vitus")), "Can buy 3rd mutation 'st_vitus'")
-	_check(not bool(run.call("buy_mutation", "iron_pelt")), "Mutation cap enforces max 3 active per Round")
-	var pre_p := int(run.get("pestilence"))
-	_check(bool(run.call("reroll_mutations")), "Reroll succeeds and deducts Pestilence")
-	_check(int(run.get("pestilence")) < pre_p, "Reroll spent Pestilence")
-	# Verify Blood Clock adds time on death in RoundDirector
+	_check(run.call("find_node_def", "long_night") != null, "Candle upgrade 'long_night' (Long Candle) loaded cleanly")
+	_check(run.call("find_node_def", "chronic_strain") == null, "Retired Keystone 'chronic_strain' is gone")
+	_check(not run.has_method("buy_mutation") and not run.has_method("mutation_sum"), "The Evolve mutation shop is gone")
+	# Deaths never add time to the Candle
 	var host := Node3D.new()
 	root.add_child(host)
 	var rd := RoundDirector.new()
 	rd.round_length = 75.0
 	host.add_child(rd)
 	await process_frame
-	var t_before := rd.time_left
 	var person := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
 	host.add_child(person)
 	await process_frame
+	var t_before := rd.time_left
 	(person.get_node("Infection") as InfectionComponent).bite(100.0, 0.0)
-	_check(rd.time_left > t_before, "Blood Clock adds time to Bell timer on death (%.1f -> %.1f)" % [t_before, rd.time_left])
-	# Verify Outbreak-scoped mutations clear on finish_round
-	run.call("finish_round", {"pestilence": 5, "bones": 2, "reason": "timer", "colony_size": 10, "dead_houses": []})
-	_check((run.get("active_mutations") as Array).is_empty(), "Outbreak-scoped mutations clear after finish_round")
+	await process_frame
+	_check(rd.time_left <= t_before, "A death adds no time to the Candle (%.2f -> %.2f)" % [t_before, rd.time_left])
+	# The Year turns only on a District's first Exterminator win
+	_check(bool(run.call("year_turns_on", "exterminator_beaten", "slums")), "First Exterminator win turns the Year")
+	_check(not bool(run.call("year_turns_on", "timer", "slums")), "A burnt-out Candle does not turn the Year")
+	_check(not bool(run.call("year_turns_on", "died", "slums")), "Lead death does not turn the Year")
 	host.queue_free()
 	run.call("reset")
 	run.set("save_path", prev_save)
@@ -366,18 +374,11 @@ func _test_lead_rat_glowing_red_eyes() -> void:
 	_check(lead._eye_nodes.size() == 2, "Lead Rat has twin glowing eye meshes")
 	lead._update_eyes(0.016)
 	_check(lead.eye_glow_state() == "ready" and lead.eye_glow_energy() >= 2.0,
-		"Lead Rat eyes stay bright glowing red while Bite is loaded (energy=%.2f)" % lead.eye_glow_energy())
-	# Put Bite on cooldown -> eyes dim
-	var bite := lead.get_node("BiteComponent") as BiteComponent
-	bite._cooldown_left = bite.cooldown
-	lead._update_eyes(0.016)
-	_check(lead.eye_glow_state() == "cooldown" and lead.eye_glow_energy() < 0.2,
-		"Lead Rat eyes dim on Bite cooldown (energy=%.2f)" % lead.eye_glow_energy())
-	# Finish cooldown -> animated crimson flare triggers!
-	bite._cooldown_left = 0.0
-	lead._update_eyes(0.016)
-	_check(lead.eye_glow_state() == "flare" and lead._eye_gleam.visible,
-		"Lead Rat eyes animate crimson flare when Bite comes back up")
+		"Lead Rat eyes glow bright red (energy=%.2f)" % lead.eye_glow_energy())
+	_check(lead.get_node_or_null("BiteComponent") == null, "Lead Rat has no Bite of its own (the swarm Bites)")
+	for _k in 10:
+		lead._update_eyes(0.05)
+	_check(lead.eye_glow_state() == "ready", "Lead Rat eyes stay steadily lit with no Bite cooldown")
 	host.queue_free()
 	await process_frame
 
@@ -402,6 +403,7 @@ func _test_spawn_pops_and_gorge_frenzy() -> void:
 	_check(col.sim.is_pup[pup_i] == 0 and col.sim.spawn_pop[pup_i] < 0.0,
 		"Maturing Pup triggers distinct growth pop animation")
 	# Simulate active corpse feeding -> gorge_intensity ramps up
+	col.lead = lead
 	lead.is_feeding = true
 	for _k in 20:
 		col._update_gorging(0.05)
@@ -412,3 +414,341 @@ func _test_spawn_pops_and_gorge_frenzy() -> void:
 	_check(col.gorge_intensity < 0.05, "Colony.gorge_intensity releases cleanly after feeding (%.2f)" % col.gorge_intensity)
 	host.queue_free()
 	await process_frame
+
+
+# ---------------------------------------------------------------------- 15. Surge: per-rat targets at 3,500 rats
+func _test_surge_targets_and_perf() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as LeadRat
+	host.add_child(lead)
+	var col := Colony.new()
+	col.start_adults = 3500
+	host.add_child(col)
+	col.setup_nav(Rect2(-34, -34, 68, 68), [])
+	var folk: Array[Townsperson] = []
+	for k in 8:
+		var t := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
+		var a := TAU * float(k) / 8.0
+		t.position = Vector3(sin(a), 0.0, cos(a)) * 4.5
+		host.add_child(t)
+		folk.append(t)
+	var far := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
+	far.position = Vector3(25, 0, 25)
+	host.add_child(far)
+	await process_frame
+	await physics_frame
+	# Drive the Colony by hand so input / physics don't fight the test.
+	col.set_physics_process(false)
+	lead.set_physics_process(false)
+	for t in folk:
+		t.set_physics_process(false)
+	far.set_physics_process(false)
+	_check(col.sim.count == 3500, "Surge test holds 3,500 rats (actual=%d)" % col.sim.count)
+	_check(col.surge_prey_near(3) >= 3, "surge_prey_near sees the townsfolk in reach")
+	_check(not col.can_hide() or not col.hide_unlocked, "Hide is off while not unlocked")
+	col.surging = true
+	col._refresh_surge_targets()
+	_check(col.surge_targets.size() == 8 and not col.surge_targets.has(far),
+		"Surge takes the 8 townsfolk in reach and skips the far one (targets=%d)" % col.surge_targets.size())
+	col.hide_unlocked = true
+	_check(not col.can_hide(), "No Hide while Surging")
+	col.sim.step(0.016)
+	col.sim.step(0.016)
+	var times_ms: Array[float] = []
+	for _k in 10:
+		var t0 := Time.get_ticks_usec()
+		col.sim.step(0.016)
+		times_ms.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+	times_ms.sort()
+	var med_ms := times_ms[times_ms.size() / 2]
+	print("  [PERF] Surging SwarmSim 3,500 rats median step = %.2f ms" % med_ms)
+	_check(med_ms < 16.6, "Surging 3,500 rats stays under the 16.6 ms budget (median=%.2fms)" % med_ms)
+	var per := {}
+	var hunting := 0
+	for i in col.sim.count:
+		var k := col.sim.tgt[i]
+		if k >= 0:
+			hunting += 1
+			per[k] = int(per.get(k, 0)) + 1
+	_check(hunting > 3000, "Almost every adult takes a Surge target (%d)" % hunting)
+	_check(per.size() == 8, "Surging rats spread over every target (%d targets used)" % per.size())
+	for _k in 90:
+		col.sim.step(0.016)
+	var bitten := 0
+	for t in folk:
+		if (t.get_node("Infection") as InfectionComponent).value > 0.0:
+			bitten += 1
+	_check(bitten >= 6, "Surging rats reach and Bite the townsfolk (%d of 8 bitten)" % bitten)
+	_check(is_zero_approx((far.get_node("Infection") as InfectionComponent).value), "Townsfolk out of reach are left alone")
+	col.surging = false
+	col.surge_targets.clear()
+	col.sim.clear_targets()
+	var any_left := false
+	for i in col.sim.count:
+		if col.sim.tgt[i] >= 0:
+			any_left = true
+			break
+	_check(not any_left, "Releasing Surge drops every target")
+	host.queue_free()
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 16. Health pools & Miasma
+func _test_health_pools_and_miasma() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as LeadRat
+	host.add_child(lead)
+	var col := Colony.new()
+	col.start_adults = 0
+	host.add_child(col)
+	col.setup_nav(Rect2(-34, -34, 68, 68), [])
+	await process_frame
+	await physics_frame
+	col.set_physics_process(false)
+	lead.set_physics_process(false)
+	var a := col.sim.add_rat(false, Vector3(10, 0, 10))
+	_check(is_equal_approx(col.sim.hp[a], col.rat_health), "An Adult starts with the full rat_health pool")
+	col.hit_rats_in_circle(Vector3(10, 0, 10), 0.5)
+	_check(col.sim.count == 1 and col.sim.hurt_t[0] > 0.0, "One hit wounds an Adult (it flashes) but doesn't kill it")
+	col.hit_rats_in_circle(Vector3(10, 0, 10), 0.5)
+	col.hit_rats_in_circle(Vector3(10, 0, 10), 0.5)
+	_check(col.sim.count == 0, "The third hit kills a 3-health Adult")
+	var p := col.sim.add_rat(true, Vector3(-10, 0, -10))
+	_check(is_equal_approx(col.sim.hp[p], col.pup_health), "A Pup starts with the smaller pup_health pool")
+	col.sweep_rats_in_arc(Vector3(-10, 0, -11), Vector3(0, 0, 1), 2.0, PI, 0.3, 2.0)
+	_check(col.sim.count == 0, "A broom sweep kills a Pup outright")
+	var q := col.sim.add_rat(true, Vector3(-10, 0, -10))
+	col.sim.hp[q] = col.pup_health * 0.5
+	col.sim.maturity[q] = 0.001
+	col.sim.step(0.05)
+	_check(col.sim.is_pup[0] == 0 and is_equal_approx(col.sim.hp[0], col.pup_health * 0.5 + col.rat_health - col.pup_health),
+		"A maturing Pup grows into an Adult's pool but keeps its wound (hp=%.2f)" % col.sim.hp[0])
+	# The Lead Rat's own pool
+	var h0 := lead.health
+	lead.hit(2.0)
+	_check(is_equal_approx(lead.health, h0 - 2.0), "Lead Rat takes damage from its health pool (%.1f -> %.1f)" % [h0, lead.health])
+	lead.hit(2.0)
+	_check(is_equal_approx(lead.health, h0 - 2.0), "Lead Rat is briefly invulnerable after a hit")
+	_check(not lead.has_method("heal"), "No healing: the Lead Rat has no heal()")
+	# Miasma pulse: reaches people in radius once per pulse, scaled for Exterminators
+	lead.global_position = Vector3.ZERO
+	lead.miasma_unlocked = true
+	lead.miasma_radius = 3.0
+	lead.miasma_strength = 12.0
+	lead.miasma_interval = 2.0
+	var near := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
+	near.position = Vector3(2, 0, 0)
+	host.add_child(near)
+	var far := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
+	far.position = Vector3(6, 0, 0)
+	host.add_child(far)
+	var boss := (load("res://scenes/game/rat_catcher.tscn") as PackedScene).instantiate() as Node3D
+	boss.position = Vector3(0, 0, 2.5)
+	host.add_child(boss)
+	await process_frame
+	near.set_physics_process(false)
+	far.set_physics_process(false)
+	boss.set_physics_process(false)
+	boss.set_process(false)
+	_check(lead.eye_glow_state() == "ready" or lead.miasma_progress() <= 1.0, "Eyes track Miasma charge")
+	for _k in 30:
+		lead._update_miasma(0.02)
+	var n_inf := (near.get_node("Infection") as InfectionComponent).value
+	var f_inf := (far.get_node("Infection") as InfectionComponent).value
+	var b_inf := (boss.get_node("Infection") as InfectionComponent).value
+	_check(is_equal_approx(n_inf, 12.0), "One Miasma pulse gives a person in reach its strength once (%.1f)" % n_inf)
+	_check(is_zero_approx(f_inf), "Miasma doesn't reach past its radius")
+	_check(b_inf > 0.0 and b_inf < 12.0, "Miasma hits an Exterminator at reduced strength (%.2f)" % b_inf)
+	_check(lead.miasma_progress() < 0.9, "The eyes dim while the next pulse charges (%.2f)" % lead.miasma_progress())
+	host.queue_free()
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 17. Outcry, best Round & the Year
+func _test_outcry_and_best_round() -> void:
+	var def := load("res://data/districts/slums.tres") as DistrictDef
+	_check(def.outcry_deaths_in(1347) == def.outcry_deaths, "Outcry needs the District's deaths in the first Year")
+	_check(def.outcry_deaths_in(1349) > def.outcry_deaths_in(1348) and def.outcry_deaths_in(1348) > def.outcry_deaths,
+		"Outcry needs more deaths as the Year rises (%d, %d, %d)" % [def.outcry_deaths, def.outcry_deaths_in(1348), def.outcry_deaths_in(1349)])
+	var host := Node3D.new()
+	root.add_child(host)
+	var rd := RoundDirector.new()
+	rd.outcry_deaths = 3
+	host.add_child(rd)
+	await process_frame
+	var full := [0]
+	rd.outcry_full.connect(func() -> void: full[0] += 1)
+	var folk: Array[Townsperson] = []
+	for k in 4:
+		var t := (load("res://scenes/game/townsperson.tscn") as PackedScene).instantiate() as Townsperson
+		t.position = Vector3(float(k) * 3.0, 0, 20)
+		host.add_child(t)
+		folk.append(t)
+	await process_frame
+	await process_frame
+	(folk[0].get_node("Infection") as InfectionComponent).bite(100.0, 0.0)
+	_check(is_equal_approx(rd.outcry, 1.0 / 3.0) and full[0] == 0, "A death fills a third of a 3-death Outcry (%.2f)" % rd.outcry)
+	(folk[1].get_node("Infection") as InfectionComponent).bite(100.0, 0.0)
+	(folk[2].get_node("Infection") as InfectionComponent).bite(100.0, 0.0)
+	(folk[3].get_node("Infection") as InfectionComponent).bite(100.0, 0.0)
+	_check(is_equal_approx(rd.outcry, 1.0) and full[0] == 1, "The Outcry fills and summons once (full emitted %d)" % full[0])
+	rd.end_round("timer")
+	_check(is_equal_approx(float((rd.result["stats"] as Dictionary).get("outcry", 0.0)), 1.0), "The Round's stats carry its Outcry")
+	root.get_tree().paused = false
+	host.queue_free()
+	var run := root.get_node_or_null("Run")
+	if run == null:
+		return
+	var prev_save: String = str(run.get("save_path"))
+	run.set("save_path", "user://plaag_test_run_tmp.cfg")
+	run.call("reset")
+	_check(bool(run.call("is_best_round", "slums", {"outcry": 0.4})), "Any Outcry is the first best Round")
+	run.call("_record_best", "slums", {"outcry": 0.4})
+	_check(not bool(run.call("is_best_round", "slums", {"outcry": 0.3})), "A smaller Outcry isn't a best Round")
+	_check(bool(run.call("is_best_round", "slums", {"outcry": 0.5})), "A fuller Outcry is a best Round")
+	run.call("_record_best", "slums", {"outcry": 1.0})
+	_check(bool(run.call("is_best_round", "slums", {"outcry": 1.0, "exterminator_beaten": true})),
+		"At a full Outcry, beating the Exterminator makes a best Round")
+	var y0 := int(run.get("year"))
+	run.call("finish_round", {"reason": "exterminator_beaten", "stats": {"outcry": 1.0, "exterminator_beaten": true}})
+	_check(int(run.get("year")) == y0 + 1 and int(run.get("year_turned_from")) == y0, "A first win turns the Year (and the cutscene knows from what)")
+	run.set("current_district", "slums")
+	run.call("finish_round", {"reason": "exterminator_beaten"})
+	_check(int(run.get("year")) == y0 + 1 and int(run.get("year_turned_from")) == 0, "A second win in the same District holds the Year")
+	run.call("reset")
+	run.set("save_path", prev_save)
+	run.call("load_run")
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 18. Re-rolled Rounds & Scraps
+func _test_round_seed_and_scraps() -> void:
+	var run := root.get_node_or_null("Run")
+	if run == null:
+		return
+	var prev_rounds := int(run.get("rounds_played"))
+	run.set("rounds_played", 4)
+	var s4 := int(run.call("round_seed"))
+	_check(s4 == int(run.call("round_seed")), "round_seed is stable within a Round")
+	run.set("rounds_played", 5)
+	_check(int(run.call("round_seed")) != s4, "round_seed changes from one Round to the next")
+	run.set("rounds_played", prev_rounds)
+	var host := Node3D.new()
+	root.add_child(host)
+	var rd := RoundDirector.new()
+	host.add_child(rd)
+	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as LeadRat
+	host.add_child(lead)
+	lead.set_physics_process(false)
+	var crumb := Scrap.new()
+	crumb.kind = &"crumb"
+	crumb.position = Vector3(1.2, 0, 0)
+	host.add_child(crumb)
+	var bone := Scrap.new()
+	bone.kind = &"bone"
+	bone.position = Vector3(10, 0, 0)
+	host.add_child(bone)
+	var paid: Array = []
+	rd.payout.connect(func(kind: String, n: int, _p: Vector3) -> void: paid.append([kind, n]))
+	for _k in 40:
+		await process_frame
+	_check(not is_instance_valid(crumb) and rd.scrap_pestilence == 1 and rd.pestilence == 1,
+		"A Scrap in reach drifts to the Lead Rat and pays 1 Pestilence")
+	_check(paid.size() == 1 and str(paid[0][0]) == "pestilence", "Scraps pay through the payout signal (flying icons)")
+	_check(is_instance_valid(bone) and rd.scrap_bones == 0, "A Scrap out of reach stays put")
+	rd.end_round("timer")
+	_check(int((rd.result["stats"] as Dictionary).get("infected", -1)) == 0, "Scrap Pestilence isn't counted as townsfolk infected")
+	root.get_tree().paused = false
+	host.queue_free()
+	await process_frame
+
+
+# ---------------------------------------------------------------------- 19. The new Upgrade Tree (M13)
+func _test_new_upgrade_tree() -> void:
+	var run := root.get_node_or_null("Run")
+	_check(run != null, "Run autoload present for Upgrade Tree tests")
+	if run == null:
+		return
+	var prev_save: String = str(run.get("save_path"))
+	run.set("save_path", "user://plaag_test_run_tmp.cfg")
+	run.call("reset")
+	var nodes: Array = run.call("all_nodes")
+	var ids := {}
+	for n: UpgradeNodeDef in nodes:
+		ids[n.id] = n
+	var wanted := ["miasma", "foul_air", "choking_vapour", "ceaseless_breath", "surge_reach", "hardy_pelt",
+		"thick_hide", "sturdy_pups", "keen_nose", "bursting_womb", "tide_of_teeth", "rat_kings_crown",
+		"ravenous_frenzy", "cleanse_breaker", "feed_on_touch", "colony_feeding", "long_night"]
+	var missing: Array[String] = []
+	for id: String in wanted:
+		if not ids.has(id):
+			missing.append(id)
+	_check(missing.is_empty(), "Every M13 node is on the tree (missing: %s)" % ", ".join(missing))
+	# Shape: every link exists, every node is reachable from the root, no two nodes overlap.
+	var bad_links: Array[String] = []
+	for n: UpgradeNodeDef in nodes:
+		for r in n.requires:
+			if not ids.has(r):
+				bad_links.append("%s -> %s" % [n.id, r])
+	_check(bad_links.is_empty(), "Every requires link points at a real node (%s)" % ", ".join(bad_links))
+	var reached := {}
+	var grew := true
+	while grew:
+		grew = false
+		for n: UpgradeNodeDef in nodes:
+			if reached.has(n.id):
+				continue
+			var ok := true
+			for r in n.requires:
+				ok = ok and reached.has(r)
+			if ok:
+				reached[n.id] = true
+				grew = true
+	_check(reached.size() == nodes.size(), "Every node can be reached from the root (%d / %d)" % [reached.size(), nodes.size()])
+	var overlaps: Array[String] = []
+	for i in nodes.size():
+		for j in range(i + 1, nodes.size()):
+			var a := nodes[i] as UpgradeNodeDef
+			var b := nodes[j] as UpgradeNodeDef
+			var d := (a.tree_position - b.tree_position).abs()
+			if d.x < 1.25 and d.y < 1.5:
+				overlaps.append("%s/%s" % [a.id, b.id])
+	_check(overlaps.is_empty(), "No two Upgrade Tree nodes overlap (%s)" % ", ".join(overlaps))
+	# Keystones from the old shop now come from the tree.
+	_check(is_zero_approx(float(run.call("stat", "bites_per_spawn"))) and is_equal_approx(float(run.call("stat", "cleanse_pressure_mult")), 1.0),
+		"Keystone stats are neutral before they're bought")
+	run.set("levels", {"tide_of_teeth": 2, "rat_kings_crown": 1, "cleanse_breaker": 1, "plague_burst": 1,
+		"ravenous_frenzy": 1, "bursting_womb": 1, "litters": 1, "miasma": 1, "surge_reach": 2, "hardy_pelt": 1})
+	_check(is_equal_approx(float(run.call("stat", "bites_per_spawn")), 7.0), "Tide of Teeth II: an Adult every 7 Bites")
+	_check(is_equal_approx(float(run.call("stat", "swarm_bite_scale")), 0.001), "Rat King's Crown scales Bites with the Colony")
+	_check(is_equal_approx(float(run.call("stat", "cleanse_pressure_mult")), 2.0), "Cleanse Breaker doubles the push on Cleansing")
+	_check(float(run.call("stat", "plague_burst_amount")) > 12.0 and float(run.call("stat", "plague_burst_radius")) > 0.0,
+		"Bubo Rupture carries the old Black Boils' extra Infection")
+	_check(is_equal_approx(float(run.call("stat", "frenzy_duration")), 4.0), "Ravenous Frenzy lasts 4 s")
+	_check(is_equal_approx(float(run.call("stat", "extra_pups_per_feed")), 3.0), "Bursting Womb adds 2 Pups on top of Plague Litters")
+	_check(bool(run.call("is_unlocked", "unlock_miasma")) or bool(run.get("dev_mode")), "Miasma is bought on the tree")
+	_check(is_equal_approx(float(run.call("stat", "surge_radius")), 9.0) and is_equal_approx(float(run.call("stat", "rat_health")), 4.0),
+		"Surge Reach and Hardy Pelt raise their stats")
+	# Saves: an old layout is wiped; levels of removed nodes are dropped.
+	var cfg := ConfigFile.new()
+	cfg.set_value("run", "pestilence", 99)
+	cfg.set_value("mutations", "active", ["blood_clock"])
+	cfg.save("user://plaag_test_run_tmp.cfg")
+	run.call("load_run")
+	_check(int(run.get("pestilence")) == 0 and not FileAccess.file_exists("user://plaag_test_run_tmp.cfg"),
+		"A save without a version is wiped (a new Run starts)")
+	cfg = ConfigFile.new()
+	cfg.set_value("run", "version", int((run.get_script() as Script).get_script_constant_map().get("SAVE_VERSION", -1)))
+	cfg.set_value("run", "pestilence", 7)
+	cfg.set_value("levels", "gnaw", 1)
+	cfg.set_value("levels", "ravenous_cleave", 2)
+	cfg.save("user://plaag_test_run_tmp.cfg")
+	run.call("load_run")
+	var lv: Dictionary = run.get("levels")
+	_check(int(run.get("pestilence")) == 7 and lv.has("gnaw") and not lv.has("ravenous_cleave"),
+		"A current save loads, minus levels of nodes that no longer exist")
+	run.call("reset")
+	run.set("save_path", prev_save)
+	run.call("load_run")

@@ -1,17 +1,21 @@
 ## The Lead Rat: the one rat the player steers. Scurries over the ground plane
-## (move_* actions), turns to face where it runs and Bites automatically via
-## its BiteComponent child. Each Bite shows a short lunge (the BiteComponent
-## sprays the Vfx "bite" burst at the victim).
+## (move_* actions) and turns to face where it runs. It does not Bite: the
+## Colony does the killing, and the Lead Rat's own attack (Miasma) comes from
+## the Upgrade Tree. If a BiteComponent child is ever added back, it is used.
 ## With `bot_mode` it steers itself to the nearest healthy townsperson (--bot);
 ## once an Exterminator is in the District it goes for it and circles it so
 ## the Colony crowds round and Bites (M6 boss tests). It dodges danger zones
 ## about to strike (M6b), standing in for a human who dodges.
 ## It Feeds when it stands (nearly) still on a corpse, breeding a Pup per meal.
-## It survives `max_hits` hits, flickering while briefly invulnerable after
-## each; at 0 it squashes flat and emits `died` (the RoundDirector ends the Round).
+## It has a `max_health` pool (no healing): each hit takes its damage and
+## leaves it briefly invulnerable; at 0 it squashes flat and emits `died`
+## (the RoundDirector ends the Round).
+## Surge: while the surge action is held (left mouse / right trigger) the
+## Colony's adults break off and hunt everyone near; released, they huddle.
+## The bot Surges when two or more townsfolk (or an Exterminator) are in reach.
 ## Hide: the Colony calls hide_in() when it walks into a door; it funnels in,
 ## is hidden (out of group "rats", in "hidden_rats", ignores hits) and Bites
-## the occupants until pour_out(). The bot runs for a door when hit down to 1.
+## the occupants until pour_out(). The bot runs for a door when down to a third of its health.
 ## knockback() shoves it away from a broom; it costs no hit.
 ## UX pass: a thin near-black ground ring (the shader inks it as a circle)
 ## always marks the Lead Rat in the swarm; it flashes wide when hit and is
@@ -21,7 +25,7 @@
 class_name LeadRat
 extends CharacterBody3D
 
-signal hurt(hits_left: int)
+signal hurt(health: float)
 signal died
 
 const Props := preload("res://scripts/town_props.gd")
@@ -50,6 +54,8 @@ const RING_RADIUS := 0.8
 const RING_STROKE := 0.07
 const RING_FLASH_SCALE := 1.6
 const RING_FLASH_TIME := 0.35
+## Seconds a Miasma ring takes to rush out to its radius.
+const MIASMA_SWEEP := 0.4
 
 @export var max_speed := 6.0
 ## Units/s^2 towards the stick direction, and when letting go.
@@ -59,19 +65,29 @@ const RING_FLASH_TIME := 0.35
 @export var turn_rate := 16.0
 @export var visual_scale := 1.4
 @export var bot_mode := false
-@export var max_hits := 3
+## Health pool (Upgrade Tree "lead_health"); hits take their damage from it.
+@export var max_health := 6.0
 ## Seconds of invulnerability after a hit.
 @export var invulnerable_time := 0.8
 ## Ignore hits altogether (--god).
 @export var god_mode := false
 ## Below this speed (u/s) the Lead Rat counts as standing still for Feeding.
 @export var feed_max_speed := 0.6
+## Upgrade Tree "Feed on Touch": Feed instantly on touching a corpse, without stopping.
+var feed_on_touch := false
+## Miasma, the Lead Rat's own attack (Upgrade Tree; set by the District).
+var miasma_unlocked := false
+var miasma_radius := 3.0
+var miasma_strength := 12.0
+var miasma_interval := 2.0
 
 var is_pup := false
-var hits_left: int
+var health: float
 var is_dead := false
 ## True while inside a house (Hide).
 var is_hidden := false
+## True while Surge is held (input, or the bot's choice).
+var surging := false
 ## The steering direction this frame (stick or bot), unit or zero.
 var wish := Vector3.ZERO
 
@@ -102,24 +118,32 @@ var _bot_skirt := Vector3.ZERO
 var _ring: Node3D
 var _ring_tween: Tween
 var _eye_mat: StandardMaterial3D
+var _surge_ring: MeshInstance3D
+var _surge_ring_t := 0.0
 var _eye_nodes: Array[Node3D] = []
 var _eye_gleam: Node3D
 var _eye_flare := 0.0
 var _eye_t := 0.0
 var _prev_bite_prog := 1.0
 var _miasma_left := 0.0
+var _pulse_t := -1.0
+var _pulse_from := Vector3.ZERO
+var _pulse_hit := {}
+## Debug: Miasma pulses fired and people struck this Round.
+var miasma_pulses := 0
+var miasma_hits := 0
 var is_feeding := false
 var feeding_corpse: Node3D
 ## Dodges taken by the bot this Round (debug output).
 var bot_dodges := 0
 
-@onready var _bite: BiteComponent = $BiteComponent
+@onready var _bite: BiteComponent = get_node_or_null("BiteComponent") as BiteComponent
 
 
 func _ready() -> void:
 	add_to_group("lead_rat")
 	add_to_group("rats")
-	hits_left = max_hits
+	health = max_health
 	_rng.seed = 7
 	_visual = Node3D.new()
 	_visual.name = "Visual"
@@ -132,8 +156,9 @@ func _ready() -> void:
 	# One mesh per colour instead of nine parts (performance).
 	MeshBatcher.merge(_body)
 	_build_eyes()
-	_bite.is_lead = true
-	_bite.bit.connect(_on_bit)
+	if _bite:
+		_bite.is_lead = true
+		_bite.bit.connect(_on_bit)
 	_bot_stuck_from = global_position
 	_layer = collision_layer
 	_mask = collision_mask
@@ -210,7 +235,7 @@ func _update_eyes(delta: float) -> void:
 	if _eye_mat == null:
 		return
 	_eye_t += delta
-	var prog := bite_cooldown_progress()
+	var prog := eye_charge()
 	if _prev_bite_prog < 0.999 and prog >= 0.999 and not is_dead and not is_hidden:
 		_eye_flare = 0.28
 	_prev_bite_prog = prog
@@ -262,15 +287,13 @@ func eye_glow_state() -> String:
 		return "dead"
 	if _eye_flare > 0.0:
 		return "flare"
-	return "ready" if bite_cooldown_progress() >= 0.999 else "cooldown"
+	return "ready" if eye_charge() >= 0.999 else "cooldown"
 
 
-## Restores hits (used by Toll Breaker & Vampiric Gnaw mutations).
-func heal(amount := 1) -> void:
-	if is_dead or amount <= 0:
-		return
-	hits_left = mini(max_hits, hits_left + amount)
-	GameFeel.flash(get_tree(), _visual, Color(0.95, 0.28, 0.22), 0.12)
+## What the eyes show: the Miasma pulse charging (or a Bite cooldown if a
+## BiteComponent is ever added back). 1 = ready.
+func eye_charge() -> float:
+	return miasma_progress() if _bite == null else bite_cooldown_progress()
 
 
 ## Bite cooldown progress (0 = just bit, 1 = ready) for the diegetic HUD ring.
@@ -288,8 +311,16 @@ func has_bite_target() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
+		surging = false
 		return
+	surging = _bot_wants_surge() if bot_mode else Input.is_action_pressed("surge")
+	if bot_mode and surging:
+		var bc := _get_colony()
+		if bc != null and bc.raid_candidate() != null:
+			bc.door()
+	_update_surge_ring(delta)
 	if is_hidden:
+		surging = false
 		wish = Vector3.ZERO
 		velocity = Vector3.ZERO
 		return
@@ -315,31 +346,88 @@ func _physics_process(delta: float) -> void:
 		var yaw := atan2(flat.x, flat.z)
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, 1.0 - exp(-turn_rate * delta))
 	_update_feeding(flat.length(), delta)
-	_update_miasma_trail(delta)
+	_update_miasma(delta)
 
 
-func _update_miasma_trail(delta: float) -> void:
-	var run := get_node_or_null("/root/Run")
-	if run == null or not run.has_method("mutation_sum"):
+## Miasma (Upgrade Tree): every `miasma_interval` s a ring rushes out from the
+## Lead Rat to `miasma_radius` over MIASMA_SWEEP s. Each person it passes takes
+## `miasma_strength` Infection once per pulse; Exterminators take it at their
+## reduced gain (InfectionComponent.gain_multiplier, chunk_multiplier).
+func _update_miasma(delta: float) -> void:
+	if not miasma_unlocked:
 		return
-	var r := float(run.call("mutation_sum", "miasma_radius"))
-	if r <= 0.1:
-		return
-	_miasma_left -= delta
-	if _miasma_left > 0.0:
-		return
-	_miasma_left = 0.85
-	Vfx.play(get_tree(), &"fever_wisp", global_position, Vector3.ZERO, 1.1)
-	var r2 := r * r
-	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-		var t := n as Node3D
-		if t == null or t.is_in_group("exterminator"):
-			continue
-		var d := t.global_position - global_position
-		if d.x * d.x + d.z * d.z <= r2:
+	if _pulse_t >= 0.0:
+		_pulse_t += delta
+		var r := miasma_radius * minf(1.0, _pulse_t / MIASMA_SWEEP)
+		var r2 := r * r
+		for n: Node in get_tree().get_nodes_in_group("townsfolk"):
+			var t := n as Node3D
+			if t == null or _pulse_hit.has(t.get_instance_id()):
+				continue
+			var d := t.global_position - _pulse_from
+			if d.x * d.x + d.z * d.z > r2:
+				continue
+			_pulse_hit[t.get_instance_id()] = true
 			var inf := t.get_node_or_null("Infection") as InfectionComponent
 			if inf != null and not inf.is_dead():
-				inf.bite(4.0, 0.4)
+				inf.bite(miasma_strength, 0.0)
+				miasma_hits += 1
+		if _pulse_t >= MIASMA_SWEEP:
+			_pulse_t = -1.0
+			_pulse_hit.clear()
+	_miasma_left -= delta
+	if _miasma_left > 0.0 or is_hidden:
+		return
+	_miasma_left = maxf(0.3, miasma_interval)
+	_pulse_t = 0.0
+	_pulse_from = global_position
+	_pulse_hit.clear()
+	miasma_pulses += 1
+	_eye_flare = 0.28
+	Vfx.play(get_tree(), &"miasma_pulse", global_position, Vector3.ZERO, miasma_radius, MIASMA_SWEEP)
+
+
+## 0..1: how far the next Miasma pulse has charged (1 when none is unlocked).
+func miasma_progress() -> float:
+	if not miasma_unlocked:
+		return 1.0
+	return clampf(1.0 - _miasma_left / maxf(0.3, miasma_interval), 0.0, 1.0)
+
+
+## Surge reach: a thin red ring at the Colony's surge_radius, shown while held,
+## snapping open on the press and breathing gently after.
+func _update_surge_ring(delta: float) -> void:
+	var c := _get_colony()
+	var show := surging and not is_hidden and c != null
+	if _surge_ring == null:
+		if not show:
+			return
+		_surge_ring = MeshInstance3D.new()
+		_surge_ring.name = "SurgeRing"
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.97
+		tm.outer_radius = 1.0
+		tm.rings = 48
+		tm.ring_segments = 4
+		_surge_ring.mesh = tm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(Props.RED, 0.55)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_surge_ring.material_override = m
+		_surge_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_surge_ring)
+		_surge_ring.position = Vector3(0, 0.05, 0)
+		_surge_ring.visible = false
+	if not show:
+		_surge_ring.visible = false
+		_surge_ring_t = 0.0
+		return
+	_surge_ring_t += delta
+	_surge_ring.visible = true
+	var open := minf(1.0, _surge_ring_t / 0.12)
+	var r := c.surge_radius * (0.6 + 0.4 * open) * (1.0 + 0.02 * sin(_surge_ring_t * 6.0))
+	_surge_ring.scale = Vector3(r, 0.05, r)
 
 
 ## The ground ring: one thin near-black torus, flattened, under the rat.
@@ -412,7 +500,19 @@ func _bot_direction(delta: float) -> Vector3:
 	return d.normalized()
 
 
-## Hit down to 1: run for the nearest door and deliberately trigger Hide.
+## Surge when at least two townsfolk, or an Exterminator, are in reach; let go
+## to run for a door when hurt (Hide needs the swarm released).
+func _bot_wants_surge() -> bool:
+	var c := _get_colony()
+	if c == null or _bot_want_hide:
+		return false
+	var ext := _bot_exterminator()
+	if ext != null and ext.global_position.distance_to(global_position) <= Colony.SWARM_ENTER:
+		return true
+	return c.surge_prey_near(2) >= 2
+
+
+## Low on health: run for the nearest door and deliberately trigger Hide.
 func _bot_hide_direction() -> Vector3:
 	var c := _get_colony()
 	if not _bot_want_hide or c == null or not c.can_hide():
@@ -559,7 +659,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	_breed_left = maxf(_breed_left - delta, 0.0)
 	var c := _get_colony()
 	var corpse: Node3D = null
-	if c and speed < feed_max_speed and _breed_left <= 0.0:
+	if c and (feed_on_touch or speed < feed_max_speed) and _breed_left <= 0.0:
 		corpse = c.find_corpse(global_position, 1.0)
 	if corpse == null:
 		is_feeding = false
@@ -574,7 +674,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	_nibble_time += delta
 	_body.rotation.x = 0.22 + 0.1 * sin(_nibble_time * 22.0)
 	_feed_left -= delta
-	if _feed_left <= 0.0:
+	if feed_on_touch or _feed_left <= 0.0:
 		_feed_left = c.feed_time
 		if Colony.take_meal(corpse):
 			_breed_left = c.breed_cooldown
@@ -598,7 +698,8 @@ func hide_in(h: House) -> void:
 	_invulnerable_left = 0.0
 	_visual.visible = true
 	_body.rotation.x = 0.0
-	_bite.house = h
+	if _bite:
+		_bite.house = h
 	if _ring:
 		_ring.visible = false
 	var inside := h.door_position - h.door_normal * 0.45
@@ -626,7 +727,8 @@ func pour_out(h: House, to: Vector3) -> void:
 func _finish_out() -> void:
 	_visual.scale = Vector3.ONE
 	is_hidden = false
-	_bite.house = null
+	if _bite:
+		_bite.house = null
 	if _ring:
 		_ring.visible = not is_dead
 	remove_from_group("hidden_rats")
@@ -643,21 +745,21 @@ func _kill_move_tween() -> void:
 
 
 # ---------------------------------------------------------------------- hits
-## A townsperson's attack landed on the Lead Rat.
-func hit() -> void:
+## Takes `damage` from the health pool (then a short invulnerability).
+func hit(damage := 1.0) -> void:
 	if god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
 		return
-	hits_left = maxi(hits_left - 1, 0)
+	health = maxf(health - damage, 0.0)
 	_flash_ring()
 	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.35, 0.26), 0.12)
-	if hits_left > 0:
+	if health > 0.0:
 		Vfx.play(get_tree(), &"lead_hurt", global_position)
 	Vfx.disturb_at(get_tree(), global_position, 5.0)
-	hurt.emit(hits_left)
-	if hits_left == 1:
+	hurt.emit(health)
+	if health > 0.0 and health <= max_health / 3.0:
 		_bot_want_hide = true
 		_bot_hide_house = null
-	if hits_left <= 0:
+	if health <= 0.0:
 		_die()
 		return
 	_invulnerable_left = invulnerable_time
@@ -693,7 +795,8 @@ func _die() -> void:
 	_invulnerable_left = 0.0
 	_visual.visible = true
 	velocity = Vector3.ZERO
-	_bite.enabled = false
+	if _bite:
+		_bite.enabled = false
 	_body.rotation.x = 0.0
 	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

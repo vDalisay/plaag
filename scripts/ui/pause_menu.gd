@@ -23,10 +23,15 @@ const STAT_ROWS := [
 	["bite_range", "Bite range", "%.1f u"],
 	["bite_cooldown", "Bite cooldown", "%.2f s"],
 	["bite_chunk", "Bite strength", "%.1f"],
-	["lethality", "Lethality", "×%.2f"],
+	["rat_health", "Rat health", "%.1f"],
+	["lead_health", "Lead Rat health", "%.1f"],
+	["surge_radius", "Surge reach", "%.1f u"],
+	["round_length", "Candle", "%.0f s"],
 	["carry_over", "Carry-over", "pct"],
 ]
-const UNLOCKS := [["unlock_hide", "Hide"], ["unlock_raid", "Raid"], ["unlock_fleas", "Fleas"], ["unlock_contagion", "Contagion"]]
+const UNLOCKS := [["unlock_miasma", "Miasma"], ["unlock_hide", "Hide"], ["unlock_raid", "Raid"],
+	["unlock_feed_touch", "Feed on Touch"], ["unlock_colony_feed", "Colony Feeding"],
+	["unlock_fleas", "Fleas"], ["unlock_contagion", "Contagion"]]
 
 var director: Node
 

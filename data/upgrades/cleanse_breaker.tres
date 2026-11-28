@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeNodeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_node_def.gd" id="1_hrag5"]
+
+[resource]
+script = ExtResource("1_hrag5")
+id = "cleanse_breaker"
+title = "Cleanse Breaker"
+description = "Keystone: Bites push the Exterminators' Infection twice as hard against their Cleansing."
+max_level = 1
+cost_pestilence = 30
+cost_bones = 20
+cost_growth = 1.6
+requires = Array[String](["rend"])
+effects = {
+"cleanse_pressure_mult": 1.0
+}
+tree_position = Vector2(4.9, 3.1)

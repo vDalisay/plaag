@@ -197,13 +197,13 @@ func _live_rats() -> Array[Node3D]:
 func _stomp() -> int:
 	var c := _colony()
 	if c != null and c.has_method("hit_rats_in_circle"):
-		return c.hit_rats_in_circle(_point, weapon.radius, weapon.kills_pups_only)
+		return c.hit_rats_in_circle(_point, weapon.radius, weapon.kills_pups_only, weapon.damage)
 	var hits := 0
 	for r in _live_rats():
 		if not is_instance_valid(r) or not r.has_method("hit"):
 			continue
 		if DangerZone.circle_contains(_point, weapon.radius, r.global_position):
-			r.call("hit")
+			r.call("hit", weapon.damage)
 			hits += 1
 	return hits
 
@@ -213,7 +213,7 @@ func _sweep() -> int:
 	var half := deg_to_rad(weapon.arc_deg) * 0.5
 	var c := _colony()
 	if c != null and c.has_method("sweep_rats_in_arc"):
-		return c.sweep_rats_in_arc(_origin, _dir, weapon.radius, half, BROOM_FEET, weapon.knockback)
+		return c.sweep_rats_in_arc(_origin, _dir, weapon.radius, half, BROOM_FEET, weapon.knockback, weapon.damage)
 	var hits := 0
 	for r in _live_rats():
 		if not is_instance_valid(r):
@@ -221,7 +221,7 @@ func _sweep() -> int:
 		if not DangerZone.arc_contains(_origin, _dir, weapon.radius, half, BROOM_FEET, r.global_position):
 			continue
 		if r.get("is_pup") == true and r.has_method("hit"):
-			r.call("hit")
+			r.call("hit", weapon.damage)
 			hits += 1
 		elif r.has_method("knockback"):
 			r.call("knockback", _origin, weapon.knockback)
@@ -232,7 +232,7 @@ func _sweep() -> int:
 func _throw_fire() -> void:
 	var patch := FirePatch.new()
 	patch.name = "FirePatch"
-	patch.setup(_props, weapon.radius, weapon.burn_time, weapon.burn_delay)
+	patch.setup(_props, weapon.radius, weapon.burn_time, weapon.burn_delay, weapon.damage)
 	# The patch outlives a wielder who goes indoors or dies: park it in the world.
 	var world: Node = _host.get_parent() if _host != null and _host.get_parent() != null else get_tree().current_scene
 	if world == null:
@@ -347,6 +347,8 @@ class FirePatch extends DangerZone:
 	var radius := 0.75
 	var burn_time := 3.0
 	var burn_delay := 0.25
+	## Health per second taken by a rat standing in the fire.
+	var dps := 2.5
 	var _props: Props
 	var _age := 0.0
 	var _inside := {}       # rat instance id -> seconds inside without leaving
@@ -356,11 +358,12 @@ class FirePatch extends DangerZone:
 	const FLAME_RATE := 22.0
 	const SMOKE_RATE := 4.0
 
-	func setup(props: Props, r: float, time: float, delay: float) -> void:
+	func setup(props: Props, r: float, time: float, delay: float, damage_per_s := 2.5) -> void:
 		_props = props
 		radius = r
 		burn_time = time
 		burn_delay = delay
+		dps = damage_per_s
 
 	func _ready() -> void:
 		add_to_group("fire_patches")
@@ -385,7 +388,7 @@ class FirePatch extends DangerZone:
 		var col := get_tree().get_first_node_in_group("colony") as Colony
 		if col != null and col.sim != null and _age >= burn_delay:
 			# SwarmSim rats standing in fire die cleanly via spatial query.
-			col.sim.hit_circle(danger_center, radius, false)
+			col.sim.hit_circle(danger_center, radius, false, dps * delta)
 		var seen := {}
 		for n: Node in get_tree().get_nodes_in_group("rats").duplicate():
 			var r := n as Node3D
@@ -398,7 +401,7 @@ class FirePatch extends DangerZone:
 			_inside[id] = float(_inside.get(id, 0.0)) + delta
 			if _inside[id] > burn_delay and not _burned.has(id) and r.has_method("hit"):
 				_burned[id] = true
-				r.call("hit")
+				r.call("hit", 1.0)
 		# Leaving the fire resets the count: running through is safe.
 		for id: int in _inside.keys():
 			if not seen.has(id):

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeNodeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_node_def.gd" id="1_hrag5"]
+
+[resource]
+script = ExtResource("1_hrag5")
+id = "ceaseless_breath"
+title = "Ceaseless Breath"
+description = "The Lead Rat breathes Miasma more often."
+max_level = 3
+cost_pestilence = 10
+cost_bones = 5
+cost_growth = 1.7
+requires = Array[String](["foul_air"])
+effects = {
+"miasma_interval": -0.35
+}
+tree_position = Vector2(6.3, -0.9)

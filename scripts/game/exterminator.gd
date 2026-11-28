@@ -62,8 +62,8 @@ func _ready() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 	_build()
-	# Lethality multiplies every base_rate as it enters the tree; a boss never
-	# sickens on its own (its scene says 0), only Bites push it up.
+	# A boss never sickens on its own (its scene says base_rate 0): only Bites
+	# (bites_raise_rate) push it up against its self-Cleanse.
 	infection.value_changed.connect(_on_infection_changed)
 	infection.bitten.connect(_on_bitten)
 	infection.cleanse_broken.connect(_on_cleanse_broken)

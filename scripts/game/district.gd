@@ -42,8 +42,7 @@
 ##
 ## At Round start the Upgrade Tree stats (Run.stat) set the Lead Rat's speed,
 ## every Adult's Bite, the Colony's Feeding, Pup maturity and start size
-## (start_adults + carry-over), every townsperson's Infection base_rate
-## (x lethality, later spawns included) and the Round length.
+## (start_adults + carry-over) and the Candle (Round length).
 ##
 ## M6: the District played is Run.current_district_def() (a DistrictDef from
 ## data/districts/; --district=<id> picks one for the session). Its
@@ -69,11 +68,15 @@ const GroundScatter := preload("res://scripts/world/ground_scatter.gd")
 const AmbientScript := preload("res://scripts/world/ambient.gd")
 const YEAR_TABLE := "res://data/year_table.tres"
 const TOWNSPERSON_SCENE := "res://scenes/game/townsperson.tscn"
+## Scraps per Round: crumbs (1 Pestilence), bone scraps (1 Bones), and the
+## chance of one trinket.
+const SCRAP_CRUMBS := 14
+const SCRAP_BONES := 7
+const SCRAP_TRINKET_CHANCE := 0.5
 const ROUND_DIRECTOR_SCRIPT := "res://scripts/game/round_director.gd"
 const HUD_SCENE := "res://scenes/ui/hud.tscn"
 const WORLD_LAYER := 1
 ## Gamepad Raid: the nearest house within this distance of the Lead Rat.
-const RAID_PAD_RANGE := 12.0
 ## Cutaway: squashed height, tween times, how long a house must be clear
 ## before it stands up again, and the check rate.
 const CUT_SCALE := 0.12
@@ -129,8 +132,6 @@ var _houses: Array[Dictionary] = []
 var _house_by_body := {}     # StaticBody3D -> visual root
 var _cutaway := true
 var _cut_left := 0.0
-## Run "lethality": multiplies every townsperson's Infection base_rate.
-var _lethality := 1.0
 var _print_stats := false
 var _residents := true
 var _test := ""                 # --raid-test / --hide-test / --kill-house
@@ -194,6 +195,7 @@ func _ready() -> void:
 	build_ms += (Time.get_ticks_usec() - t1) / 1000.0
 	_setup_spawner()
 	_spawn_townsfolk()
+	_spawn_scraps()
 	if _print_stats or _perf:
 		print("district: built %s stage %d in %.0f ms" % [layout_style, visual_stage, build_ms])
 	if _print_stats:
@@ -1137,6 +1139,9 @@ func _add_round_director() -> void:
 	director.name = "RoundDirector"
 	# Before add_child: the director reads round_length in its _ready.
 	director.set("round_length", Run.stat("round_length"))
+	var ddef := Run.current_district_def()
+	if ddef != null:
+		director.set("outcry_deaths", ddef.outcry_deaths_in(Run.year))
 	add_child(director)
 
 
@@ -1160,7 +1165,8 @@ func _spawn_townsfolk() -> void:
 	_spawner.person_scene = scene
 	_spawner.container = container
 	var rng := RandomNumberGenerator.new()
-	rng.seed = spawn_seed
+	var rs := Run.round_seed()
+	rng.seed = spawn_seed + rs
 	var placed: Array[Vector3] = []
 	var tries := 0
 	while placed.size() < townsfolk_count and tries < 4000:
@@ -1180,7 +1186,7 @@ func _spawn_townsfolk() -> void:
 		var person := scene.instantiate() as Node3D
 		var half := wander_size * 0.5
 		person.set("wander_bounds", Rect2(p.x - half, p.z - half, wander_size, wander_size).intersection(bounds.grow(-1.0)))
-		person.set("rng_seed", 1000 + placed.size())
+		person.set("rng_seed", rs * 7 + 1000 + placed.size())
 		person.position = p
 		var home := _nearest_house(p)
 		person.set("home", home)
@@ -1195,7 +1201,7 @@ func _spawn_townsfolk() -> void:
 			var house: House = h["house"]
 			var n := rng.randi_range(residents_min, residents_max)
 			for i in n:
-				_spawn_resident(scene, container, house, 2000 + indoors)
+				_spawn_resident(scene, container, house, rs * 7 + 2000 + indoors)
 				indoors += 1
 	if _print_stats:
 		var homes := 0
@@ -1204,6 +1210,45 @@ func _spawn_townsfolk() -> void:
 				homes += 1
 		print("district: houses=%d with_residents=%d residents_indoors=%d outdoor=%d population=%d" % [
 			_houses.size(), homes, indoors, outdoors, indoors + outdoors])
+
+
+## Scraps for this Round, placed with the Round seed on free ground away from
+## the Lead Rat's start: crumbs, bone scraps and (sometimes) one trinket.
+func _spawn_scraps() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Run.round_seed() * 13 + 5
+	var holder := Node3D.new()
+	holder.name = "Scraps"
+	add_child(holder)
+	var kinds: Array[StringName] = []
+	for i in SCRAP_CRUMBS:
+		kinds.append(&"crumb")
+	for i in SCRAP_BONES:
+		kinds.append(&"bone")
+	if rng.randf() < SCRAP_TRINKET_CHANCE:
+		kinds.append(&"trinket")
+	var radius := Run.stat("scrap_radius")
+	var placed: Array[Vector3] = []
+	var tries := 0
+	while placed.size() < kinds.size() and tries < 3000:
+		tries += 1
+		var p := Vector3(rng.randf_range(bounds.position.x + 1.5, bounds.end.x - 1.5), 0,
+			rng.randf_range(bounds.position.y + 1.5, bounds.end.y - 1.5))
+		if not is_free(p, 0.5) or p.distance_to(_rat.global_position) < 3.0:
+			continue
+		var near := false
+		for q in placed:
+			if p.distance_to(q) < 3.0:
+				near = true
+				break
+		if near:
+			continue
+		var sc := Scrap.new()
+		sc.kind = kinds[placed.size()]
+		sc.pickup_radius = radius
+		sc.position = p
+		holder.add_child(sc)
+		placed.append(p)
 
 
 ## A resident of `house`, spawned already inside it.
@@ -1241,7 +1286,7 @@ func _nearest_house(p: Vector3) -> House:
 
 # ---------------------------------------------------------------------- spawner
 func _setup_spawner() -> void:
-	_def_rng.seed = spawn_seed + 31 * Run.year
+	_def_rng.seed = spawn_seed + 31 * Run.year + Run.round_seed()
 	_spawner.district = self
 	_spawner.set_gates(gate_points())
 
@@ -1319,28 +1364,25 @@ func _debug_tick(delta: float) -> void:
 ## Reads the Upgrade Tree stats from the Run before anything else spawns.
 ## Debug flags parsed afterwards (--start-colony, --pups, --god) win.
 func _apply_run_stats() -> void:
-	var spd_mult := Run.mutation_mult("speed_mult")
-	var mat_mult := Run.mutation_mult("pup_maturity_mult")
-	_rat.set("max_speed", Run.stat("rat_speed") * spd_mult)
-	var bonus_hits := int(round(Run.mutation_sum("bonus_hits")))
-	if bonus_hits > 0:
-		var mh := int(_rat.get("max_hits")) + bonus_hits
-		_rat.set("max_hits", mh)
-		_rat.set("hits_left", mh)
-	var bonus_inv := Run.mutation_sum("bonus_invuln")
-	if bonus_inv > 0.0:
-		_rat.set("invulnerable_time", float(_rat.get("invulnerable_time")) + bonus_inv)
+	_rat.set("max_speed", Run.stat("rat_speed"))
+	_rat.set("max_health", Run.stat("lead_health"))
+	_rat.set("health", Run.stat("lead_health"))
+	_colony.rat_health = Run.stat("rat_health")
+	_colony.pup_health = Run.stat("pup_health")
 	_colony.feed_time = maxf(0.25, Run.stat("feed_time"))
-	_colony.pup_maturity = maxf(1.5, Run.stat("pup_maturity") * mat_mult)
-	_colony.extra_pups_per_feed = maxi(0, int(round(Run.stat("extra_pups_per_feed") + Run.mutation_sum("extra_pups_per_feed"))))
+	_colony.colony_feed = Run.is_unlocked("unlock_colony_feed")
+	_rat.set("miasma_unlocked", Run.is_unlocked("unlock_miasma"))
+	_rat.set("miasma_radius", Run.stat("miasma_radius"))
+	_rat.set("miasma_strength", Run.stat("miasma_strength"))
+	_rat.set("miasma_interval", Run.stat("miasma_interval"))
+	_rat.set("feed_on_touch", Run.is_unlocked("unlock_feed_touch"))
+	_colony.pup_maturity = maxf(1.5, Run.stat("pup_maturity"))
+	_colony.extra_pups_per_feed = maxi(0, int(round(Run.stat("extra_pups_per_feed"))))
+	_colony.surge_radius = maxf(1.0, Run.stat("surge_radius"))
 	# Followers spawn deferred, so this lands before the Colony's start spawn.
 	_colony.start_adults = Run.start_colony_size()
 	_colony.set_bite_stats(Run.stat("bite_range"), maxf(0.3, Run.stat("bite_cooldown")),
 		Run.stat("bite_chunk"), Run.stat("bite_rate_bonus"))
-	var lb := _rat.get_node_or_null("BiteComponent") as BiteComponent
-	if lb != null:
-		lb.cleave_targets = maxi(1, int(round(Run.stat("lead_cleave") + Run.mutation_sum("lead_cleave"))))
-	_lethality = Run.stat("lethality")
 	_colony.hide_unlocked = Run.is_unlocked("unlock_hide")
 	_colony.raid_unlocked = Run.is_unlocked("unlock_raid")
 	_colony.hide_duration = Run.stat("hide_duration")
@@ -1348,41 +1390,25 @@ func _apply_run_stats() -> void:
 	_colony.raid_size = int(round(Run.stat("raid_size")))
 	_colony.raid_duration = Run.stat("raid_duration")
 	_colony.raid_cooldown = Run.stat("raid_cooldown")
-	if Run.is_unlocked("unlock_fleas") or Run.has_mutation("cursed_fleas"):
+	if Run.is_unlocked("unlock_fleas"):
 		_fleas = FleasScript.new()
 		_fleas.set("colony", _colony)
-		_fleas.set("radius", Run.stat("flea_radius") + Run.mutation_sum("flea_radius_bonus"))
-		_fleas.set("chance", minf(1.0, Run.stat("flea_chance") * Run.mutation_mult("flea_mult")))
+		_fleas.set("radius", Run.stat("flea_radius"))
+		_fleas.set("chance", minf(1.0, Run.stat("flea_chance")))
 		_fleas.set("interval", Run.stat("flea_interval"))
 		if OS.get_cmdline_user_args().has("--flea-test"):
 			_fleas.set("chance", 1.0)   # every roll hits, 4x a second: specks for screenshots
 			_fleas.set("interval", 0.25)
 		add_child(_fleas)
-	# Every Infection that enters the tree from now on, the later spawns too.
-	get_tree().node_added.connect(_on_node_added)
-
-
-func _on_node_added(n: Node) -> void:
-	var inf := n as InfectionComponent
-	if inf == null or inf.has_meta("run_lethality"):
-		return
-	inf.set_meta("run_lethality", _lethality)
-	inf.base_rate *= _lethality
-
-
-func _exit_tree() -> void:
-	if get_tree().node_added.is_connected(_on_node_added):
-		get_tree().node_added.disconnect(_on_node_added)
 
 
 func _print_run_stats() -> void:
 	print("run: year=%d pestilence=%d bones=%d rounds=%d last_colony=%d levels=%s" % [
 		Run.year, Run.pestilence, Run.bones, Run.rounds_played, Run.last_colony_size, Run.levels])
-	var bite := _rat.get_node("BiteComponent") as BiteComponent
 	var director := get_tree().get_first_node_in_group("round_director")
-	print("run stats applied: rat_speed=%.2f bite range=%.2f cooldown=%.2f chunk=%.2f rate_bonus=%.2f feed_time=%.2f pup_maturity=%.2f start_adults=%d lethality=%.2f round_length=%s" % [
-		_rat.get("max_speed"), bite.bite_range, bite.cooldown, bite.chunk, bite.rate_bonus,
-		_colony.feed_time, _colony.pup_maturity, _colony.start_adults, _lethality,
+	print("run stats applied: rat_speed=%.2f bite range=%.2f cooldown=%.2f chunk=%.2f rate_bonus=%.2f feed_time=%.2f pup_maturity=%.2f start_adults=%d round_length=%s" % [
+		_rat.get("max_speed"), _colony.bite_range, _colony.bite_cooldown, _colony.bite_chunk, _colony.bite_rate_bonus,
+		_colony.feed_time, _colony.pup_maturity, _colony.start_adults,
 		director.get("round_length") if director else "-"])
 	print("run stats applied: fleas=%s visual_stage=%d decor=%s" % [_fleas != null, visual_stage, _decor_placed])
 	print("run stats applied: hide=%s raid=%s hide_duration=%.1f hide_cooldown=%.1f raid_size=%d raid_duration=%.1f raid_cooldown=%.1f" % [
@@ -1390,48 +1416,11 @@ func _print_run_stats() -> void:
 		_colony.raid_size, _colony.raid_duration, _colony.raid_cooldown])
 
 
-# ---------------------------------------------------------------------- raid & deliberate hide
+# ---------------------------------------------------------------------- the door button
+## One door button: Raid the nearest occupied house while Surging, else Hide.
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("hide") and not event.is_echo() and _colony.hide_unlocked:
-		if _colony.try_hide():
-			get_viewport().set_input_as_handled()
-			return
-	if not event.is_action_pressed("raid") or not _colony.raid_unlocked:
-		return
-	var h: House = null
-	var mouse := event as InputEventMouseButton
-	if mouse:
-		h = house_at_screen(mouse.position)
-	elif is_instance_valid(_rat):
-		h = _colony.nearest_house(_rat.global_position, RAID_PAD_RANGE)
-	if h and _colony.raid(h):
+	if event.is_action_pressed("door") and not event.is_echo() and _colony.door():
 		get_viewport().set_input_as_handled()
-
-
-## The house under a screen point: a ray against layer 1 for its body, or,
-## for a click on a roof (no collision up there), its occluder boxes.
-func house_at_screen(screen: Vector2) -> House:
-	var from := _camera.project_ray_origin(screen)
-	var to := from + _camera.project_ray_normal(screen) * 200.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, WORLD_LAYER)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty() and hit["collider"] is House:
-		return hit["collider"] as House
-	var best: House = null
-	var best_d := INF
-	for h in _houses:
-		var inv: Transform3D = h["inv"]
-		var a := inv * from
-		var b := inv * to
-		for box: Array in h["boxes"]:
-			if _segment_hits_box(a, b, box[0], box[1]):
-				var house: House = h["house"]
-				var d := from.distance_squared_to(house.global_position)
-				if d < best_d:
-					best_d = d
-					best = house
-				break
-	return best
 
 
 # ---------------------------------------------------------------------- debug
@@ -1456,8 +1445,8 @@ func _run_test() -> void:
 					r.call("knockback", p + Vector3(1.0, 0.0, 0.0), 3.0)
 					n += 1
 			await get_tree().create_timer(0.5, false).timeout
-			print("test: knockback on %d rats, lead moved %.2f u, hits_left=%s, adults=%d pups=%d deaths=%d" % [
-				n, _rat.global_position.distance_to(lead_before), _rat.get("hits_left"),
+			print("test: knockback on %d rats, lead moved %.2f u, health=%s, adults=%d pups=%d deaths=%d" % [
+				n, _rat.global_position.distance_to(lead_before), _rat.get("health"),
 				_colony.adult_count, _colony.pup_count, _colony.deaths])
 		"kill":
 			var h := _nearest_house(p)
@@ -1530,9 +1519,9 @@ func _screenshot(path: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("screenshot saved to ", path)
-	print("colony: adults=%d (incl. Lead Rat) pups=%d births=%d matured=%d deaths=%d lead_hits_left=%s" % [
+	print("colony: adults=%d (incl. Lead Rat) pups=%d births=%d matured=%d deaths=%d lead_health=%s surge_time=%.1f surges=%d miasma_pulses=%s miasma_hits=%s" % [
 		_colony.adult_count, _colony.pup_count, _colony.births, _colony.maturings, _colony.deaths,
-		_rat.get("hits_left")])
+		_rat.get("health"), _colony.surge_time, _colony.surges, _rat.get("miasma_pulses"), _rat.get("miasma_hits")])
 	_print_house_state()
 	print(_spawner.counts_text())
 	get_tree().quit()

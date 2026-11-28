@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeNodeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_node_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "colony_feeding"
+title = "Colony Feeding"
+description = "The whole Colony Feeds on the dead, and every Adult that eats breeds a Pup."
+cost_pestilence = 24
+cost_bones = 10
+requires = Array[String](["feed_on_touch"])
+effects = {
+"unlock_colony_feed": 1.0
+}
+tree_position = Vector2(-4.5, -4.4)

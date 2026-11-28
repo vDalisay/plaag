@@ -12,9 +12,9 @@
 ## (resident_def(): a Year type for RESIDENT_TYPE_CHANCE of them).
 ## The YearEntry is looked up for Run.current_district (M6).
 ##
-## Exterminator (M6): the first time the RoundDirector's district_infection()
-## reaches EXTERMINATOR_AT, the District's Exterminator (DistrictDef) is
-## instanced at the gate farthest from the Lead Rat, once per Round.
+## Exterminator (M6, Outcry since M11): once the RoundDirector's Outcry fills
+## (enough deaths), the District's Exterminator (DistrictDef) is instanced at
+## the gate farthest from the Lead Rat, once per Round.
 ## --force-exterminator brings it in after FORCE_EXTERMINATOR_AFTER s instead.
 class_name Spawner
 extends Node3D
@@ -34,8 +34,6 @@ const INTERVAL_FULL_AT := 2.0
 const RESIDENT_TYPE_CHANCE := 0.55
 ## Chance a spawn comes in at a gate rather than out of a house door.
 const GATE_CHANCE := 0.5
-## District Infection (0..1) at which the Exterminator arrives.
-const EXTERMINATOR_AT := 0.5
 const FORCE_EXTERMINATOR_AFTER := 3.0
 
 signal exterminator_arrived(exterminator: Node3D)
@@ -70,7 +68,7 @@ var _cats: Array[Node3D] = []
 
 
 func _ready() -> void:
-	_rng.seed = 77 + Run.year
+	_rng.seed = 77 + Run.year + Run.round_seed()
 	load_year()
 	_left = interval()
 	if OS.get_cmdline_user_args().has("--force-exterminator"):
@@ -193,6 +191,16 @@ func district_infection() -> float:
 	return 0.0
 
 
+## The RoundDirector's Outcry, 0..1 (0 without one).
+func outcry() -> float:
+	vigilance()  # finds the director
+	if _director != null:
+		var o: Variant = _director.get("outcry")
+		if o is float:
+			return o
+	return 0.0
+
+
 func _check_exterminator(delta: float) -> void:
 	if _exterminator_done:
 		return
@@ -201,7 +209,7 @@ func _check_exterminator(delta: float) -> void:
 		if _force_exterminator < 0.0:
 			spawn_exterminator()
 		return
-	if district_infection() >= EXTERMINATOR_AT:
+	if outcry() >= 1.0:
 		spawn_exterminator()
 
 

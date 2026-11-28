@@ -349,7 +349,7 @@ func _finish_cage_slam() -> int:
 	var hits := 0
 	var col := get_tree().get_first_node_in_group("colony") as Colony
 	if col != null and col.has_method("hit_rats_in_circle"):
-		hits = col.hit_rats_in_circle(pos, slam_radius, false)
+		hits = col.hit_rats_in_circle(pos, slam_radius, false, 2.0)
 	else:
 		for r in live_rats():
 			if flat_dist(r.global_position, pos) <= slam_radius and r.has_method("hit"):

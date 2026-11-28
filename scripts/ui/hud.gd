@@ -14,8 +14,8 @@
 ##   ring when it becomes ready; while Hidden, Hide's slot counts down.
 ## * Right edge: toasts (at most TOAST_MAX; repeats of a kind merge):
 ##   Vigilance tier, houses fallen, Pups matured (low priority), Raid ready.
-## * Centre: the Round title card (District, Year, an objective line for the
-##   first Rounds of a Run), the Exterminator's arrival banner, the one-time
+## * Top: the Outcry bar (deaths toward the Exterminator, his skull at the end).
+## * Centre: the Round title card (District, Year), the Exterminator's arrival banner, the one-time
 ##   door hint, and on Round end the ResultsPanel. The `pause` action opens the
 ##   PauseMenu (never after the Round has ended).
 ## The WorldOverlay (bars over heads, Bite numbers, flying payouts, the boss
@@ -41,8 +41,6 @@ const TIER_NEWS := ["The town is calm", "The town grows wary", "The town is alar
 const BANNER_TIMES := Vector3(0.6, 2.4, 0.9)
 ## Round title card: in, hold, out.
 const CARD_TIMES := Vector3(0.4, 1.8, 0.6)
-## The objective line shows for this many Rounds of a Run.
-const OBJECTIVE_ROUNDS := 3
 ## The boss bar's cleanse band shows this many seconds of self-Cleanse.
 const CLEANSE_SHOWN := 3.0
 const INFECTION_BAR_WIDTH := 560.0
@@ -101,6 +99,8 @@ var _pips: _Pips
 var _year: Label
 # Abilities
 var _ability_bar: HBoxContainer
+var _surge_slot: _AbilitySlot
+var _surge_box: VBoxContainer
 var _raid_slot: _AbilitySlot
 var _raid_box: VBoxContainer
 var _hide_slot: _AbilitySlot
@@ -185,8 +185,6 @@ func _find_director() -> void:
 	_director.round_ended.connect(_on_round_ended)
 	_director.payout.connect(_overlay.add_payout)
 	_director.bite_landed.connect(_overlay.add_bite)
-	if _director.has_signal("time_added"):
-		_director.connect("time_added", _on_time_added)
 	_director.house_fallen.connect(func(_h: Node3D) -> void: toast("house"))
 	_director.vigilance_tier_changed.connect(_on_tier_changed)
 	_shown_p = _director.pestilence
@@ -272,11 +270,11 @@ func _refresh_colony() -> void:
 				toast("pup")
 		_maturings_seen = matured
 	var rat := _lead if _lead != null and is_instance_valid(_lead) else null
-	var left: Variant = rat.get("hits_left") if rat != null else null
-	var most: Variant = rat.get("max_hits") if rat != null else null
-	_pips.known = left is int
-	_pips.left = left if left is int else 0
-	_pips.total = most if most is int and most > 0 else 3
+	var left: Variant = rat.get("health") if rat != null else null
+	var most: Variant = rat.get("max_health") if rat != null else null
+	_pips.known = left is float
+	_pips.left = float(left) if left is float else 0.0
+	_pips.total = float(most) if most is float and most > 0.0 else 6.0
 	_pips.queue_redraw()
 
 
@@ -292,20 +290,15 @@ func _refresh_top(d: RoundDirector) -> void:
 		return
 	var secs := int(ceilf(d.time_left))
 	_timer.text = "%d:%02d" % [secs / 60, secs % 60]
-	var frozen := float(d.get("timer_freeze_left")) > 0.0 if d.get("timer_freeze_left") != null else false
-	var slowed := bool(d.get("timer_slowed")) if d.get("timer_slowed") != null else false
-	if frozen:
-		_timer.label_settings.font_color = UiKit.AMBER
-	elif slowed:
-		_timer.label_settings.font_color = UiKit.RED
-	else:
-		_timer.label_settings.font_color = UiKit.INK
+	_timer.label_settings.font_color = UiKit.INK
 	if secs != _last_sec:
 		if secs <= 10 and secs > 0 and _last_sec > secs and not d.has_ended():
 			UiKit.punch(_timer, 0.22, 0.25)
 		_last_sec = secs
 	_infection.known = true
-	_infection.value = d.district_infection()
+	_infection.value = d.outcry
+	_infection.count = d.outcry_count
+	_infection.needed = d.outcry_deaths
 	_infection.queue_redraw()
 	var v: Variant = d.get("vigilance")
 	_vigilance.known = v is float or v is int
@@ -314,17 +307,26 @@ func _refresh_top(d: RoundDirector) -> void:
 	_vigilance.queue_redraw()
 
 
-## Raid and Hide slots from the Colony (group "colony"), by property name.
+## Surge, Raid and Hide slots from the Colony (group "colony"), by property name.
 func _refresh_abilities(_delta: float) -> void:
 	var colony := get_tree().get_first_node_in_group("colony")
 	var raid_on: Variant = colony.get("raid_unlocked") if colony != null else null
 	var hide_on: Variant = colony.get("hide_unlocked") if colony != null else null
 	var hidden_v: Variant = colony.get("is_hidden") if colony != null else null
 	var hidden: bool = hidden_v is bool and hidden_v
+	var surging_v: Variant = colony.get("surging") if colony != null else null
+	var surging: bool = surging_v is bool and surging_v
 	var over := _round_over()
+	_surge_box.visible = colony != null
 	_raid_box.visible = raid_on is bool and raid_on
 	_hide_box.visible = hide_on is bool and hide_on
-	_ability_bar.visible = (_raid_box.visible or _hide_box.visible) and not over
+	_ability_bar.visible = (_surge_box.visible or _raid_box.visible or _hide_box.visible) and not over
+	if _surge_box.visible:
+		if surging and not _surge_slot.active:
+			_surge_slot.pulse()
+		_surge_slot.active = surging
+		_surge_slot.dim = hidden
+		_surge_slot.queue_redraw()
 	if _raid_box.visible:
 		var cd := _num(colony.get("raid_cooldown_left"))
 		var total := maxf(0.01, _num(colony.get("raid_cooldown"), 10.0))
@@ -334,7 +336,7 @@ func _refresh_abilities(_delta: float) -> void:
 			followers = int(colony.call("raid_followers_available"))
 		_raid_slot.frac = clampf(cd / total, 0.0, 1.0)
 		_raid_slot.count = str(ceili(cd)) if cd > 0.0 else ""
-		_raid_slot.dim = hidden or (cd <= 0.0 and followers <= 0)
+		_raid_slot.dim = hidden or not surging or (cd <= 0.0 and followers <= 0)
 		_raid_slot.badge = str(inside) if inside is int and inside > 0 else ""
 		if _raid_cd_prev > 0.0 and cd <= 0.0 and not over:
 			_raid_slot.pulse()
@@ -355,7 +357,7 @@ func _refresh_abilities(_delta: float) -> void:
 			_hide_slot.frac = clampf(cd / total, 0.0, 1.0)
 			_hide_slot.count = str(ceili(cd)) if cd > 0.0 else ""
 			_hide_slot.active = false
-			_hide_slot.dim = false
+			_hide_slot.dim = surging
 			if _hide_cd_prev > 0.0 and cd <= 0.0 and not over:
 				_hide_slot.pulse()
 		_hide_cd_prev = cd if not hidden else 1.0
@@ -419,12 +421,6 @@ func _refresh_boss() -> void:
 	_boss_bar.queue_redraw()
 
 
-func _on_time_added(seconds: float, world_pos: Vector3) -> void:
-	UiKit.punch(_timer, 0.25, 0.25)
-	if _overlay != null and _overlay.has_method("add_time_pop"):
-		_overlay.call("add_time_pop", seconds, world_pos)
-
-
 ## An Exterminator's `title`, or "The Exterminator".
 static func boss_title(b: Node) -> String:
 	var t: Variant = b.get("title") if b != null and is_instance_valid(b) else null
@@ -448,7 +444,7 @@ func _on_tier_changed(tier: int) -> void:
 	toast("vigilance", TIER_NEWS[clampi(tier, 0, TIER_NEWS.size() - 1)])
 
 
-func _on_lead_hurt(_hits_left: int) -> void:
+func _on_lead_hurt(_health: float) -> void:
 	_overlay.flash_hit()
 	UiKit.punch(_pips, 0.4, 0.3)
 	GameFeel.shake_camera(get_tree(), HIT_SHAKE)
@@ -482,6 +478,7 @@ func _on_round_ended(reason: String) -> void:
 		"district_id": did,
 		"district_title": _district_text("title", NONE),
 		"year": y if y is int else null,
+		"year_turns": run != null and run.has_method("year_turns_on") and bool(run.call("year_turns_on", reason, did)),
 		"next_note": ResultsPanel.next_district_note(run, did) if reason == "exterminator_beaten" else "",
 	}
 	_results.open(d.result, info)
@@ -580,19 +577,15 @@ func show_banner(text: String, subtitle := "") -> void:
 	_banner_tween.tween_callback(_banner.hide)
 
 
-## The Risk of Rain stage card: District, Year and (early on) the objective.
+## The Risk of Rain stage card: District and Year (the Outcry bar says the rest).
 func _show_title_card() -> void:
 	var run := _run()
 	var y: Variant = run.get("year") if run != null else null
-	var rounds: Variant = run.get("rounds_played") if run != null else null
-	var warden := _district_text("exterminator_title", "the Exterminator")
-	if warden.begins_with("The "):
-		warden = "the " + warden.substr(4)
 	(_card_box.get_child(0) as Label).text = _district_text("title", "The District")
 	(_card_box.get_child(1) as Label).text = "Year of Our Lord %s" % (str(y) if y is int else NONE)
 	var obj := _card_box.get_child(2) as Label
-	obj.text = "Spread the plague. Reach %d%% to draw out %s." % [roundi(Spawner.EXTERMINATOR_AT * 100.0), warden]
-	obj.visible = not (rounds is int) or rounds < OBJECTIVE_ROUNDS
+	obj.text = ""
+	obj.visible = false
 	_card.visible = true
 	_card.modulate.a = 0.0
 	var tw := create_tween()
@@ -681,7 +674,7 @@ func _build() -> void:
 	hrow.add_theme_constant_override("separation", 8)
 	_hint_panel.add_child(hrow)
 	hrow.add_child(IconRect.make("door", 22))
-	hrow.add_child(UiKit.label("Press [%s] at a door to Hide" % UiKit.prompt("hide"), UiKit.SIZE_BODY))
+	hrow.add_child(UiKit.label("Press [%s] at a door to Hide" % UiKit.prompt("door"), UiKit.SIZE_BODY))
 	_root.add_child(_hint_panel)
 	_hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
 	_hint_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -839,7 +832,7 @@ func _build_wallet() -> void:
 	var r4 := _row(box, 8)
 	r4.add_child(UiKit.label("Lead Rat", UiKit.SIZE_SMALL, UiKit.INK, 4))
 	_pips = _Pips.new()
-	_pips.custom_minimum_size = Vector2(60, 20)
+	_pips.custom_minimum_size = Vector2(110, 20)
 	r4.add_child(_pips)
 	var r5 := _row(box, 6)
 	r5.add_child(IconRect.make("hourglass", 16))
@@ -864,12 +857,16 @@ func _build_abilities() -> void:
 	_ability_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(MARGIN))
 	_ability_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_ability_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# Surge (hold), then the door button's two uses: Raid while Surging, else Hide.
+	_surge_box = _slot_box("rat")
+	_surge_slot = _surge_box.get_child(0) as _AbilitySlot
+	_surge_box.add_child(PromptHint.make("surge", "Hold: Surge", UiKit.SIZE_SMALL, 4))
 	_raid_box = _slot_box("raid")
 	_raid_slot = _raid_box.get_child(0) as _AbilitySlot
-	_raid_box.add_child(PromptHint.make("raid", "Raid", UiKit.SIZE_SMALL, 4))
+	_raid_box.add_child(PromptHint.make("door", "Raid (Surging)", UiKit.SIZE_SMALL, 4))
 	_hide_box = _slot_box("door")
 	_hide_slot = _hide_box.get_child(0) as _AbilitySlot
-	_hide_box.add_child(PromptHint.make("hide", "Hide", UiKit.SIZE_SMALL, 4))
+	_hide_box.add_child(PromptHint.make("door", "Hide", UiKit.SIZE_SMALL, 4))
 	_ability_bar.visible = false
 
 
@@ -889,13 +886,16 @@ func _slot_box(icon: String) -> VBoxContainer:
 
 
 # ---------------------------------------------------------------------- widgets
-## The wide District Infection bar with the Exterminator tick.
+## The wide Outcry bar: deaths fill it, and the Exterminator's skull waits at
+## the full end (it fades once he arrives).
 class _InfectionBar extends Control:
 	var value := 0.0          # 0..1
+	var count := 0
+	var needed := 0
 	var known := false
 	var district := ""
 	var warden := ""
-	var tick_at := Spawner.EXTERMINATOR_AT
+	var tick_at := 1.0
 	var tick_alpha := 1.0:
 		set(v):
 			tick_alpha = v
@@ -911,13 +911,13 @@ class _InfectionBar extends Control:
 		if tick_alpha > 0.01:
 			var x := r.position.x + r.size.x * tick_at
 			var ink := Color(UiKit.INK, tick_alpha)
-			draw_line(Vector2(x, r.position.y - 4), Vector2(x, r.end.y + 4), ink, 2.0)
-			UiIcons.draw(self, "skull", Vector2(x, 8), 14, ink)
+			UiIcons.draw(self, "skull", Vector2(x - 8, 8), 14, ink)
 			var fs := UiKit.SIZE_SMALL
-			var at := Vector2(x + 10, 13)
+			var ww := f.get_string_size(warden, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := Vector2(x - 20 - ww, 13)
 			draw_string_outline(f, at, warden, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(UiKit.OUTLINE, UiKit.OUTLINE.a * tick_alpha))
 			draw_string(f, at, warden, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
-		var text := "%s  ·  %s" % [district, ("%d%%" % roundi(value * 100.0)) if known else "—"]
+		var text := "%s  ·  Outcry %s" % [district, ("%d / %d" % [mini(count, needed), needed]) if known else "—"]
 		var fs2 := UiKit.SIZE_BODY
 		var base := Vector2(r.position.x + 10, r.position.y + r.size.y * 0.5 + fs2 * 0.36)
 		draw_string_outline(f, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, 5, UiKit.OUTLINE)
@@ -1071,20 +1071,34 @@ class _BossBar extends Control:
 
 
 ## The Lead Rat's hits left as ink pips.
+## The Lead Rat's health bar: an ink-framed red fill with a notch per point.
 class _Pips extends Control:
-	var left := 0
-	var total := 3
+	var left := 0.0
+	var total := 6.0
 	var known := false
+	var _shown := -1.0
+
+	func _process(delta: float) -> void:
+		if _shown < 0.0:
+			_shown = left
+		if not is_equal_approx(_shown, left):
+			_shown = move_toward(_shown, left, delta * maxf(2.0, total))
+			queue_redraw()
 
 	func _draw() -> void:
-		var r := 7.0
-		for i in total:
-			var c := Vector2(r + 2 + i * (r * 2 + 6), size.y * 0.5)
-			draw_circle(c, r + 1.5, Color(UiKit.OUTLINE, 0.9))
-			if known and i < left:
-				draw_circle(c, r, UiKit.INK)
-			else:
-				draw_arc(c, r - 1, 0, TAU, 20, UiKit.INK_FADED if not known else UiKit.INK, 2.0, true)
+		var r := Rect2(Vector2(1, size.y * 0.5 - 6.0), Vector2(size.x - 2.0, 12.0))
+		draw_rect(r.grow(1.5), Color(UiKit.OUTLINE, 0.9))
+		draw_rect(r, UiKit.PARCHMENT_LIGHT)
+		if known and total > 0.0:
+			# Lagging pale chunk shows what the last hit took.
+			draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(_shown / total, 0.0, 1.0), r.size.y)), Color(UiKit.RED, 0.35))
+			draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(left / total, 0.0, 1.0), r.size.y)), UiKit.RED)
+			var n := int(round(total))
+			if n > 1 and n <= 30:
+				for i in range(1, n):
+					var x := r.position.x + r.size.x * float(i) / float(n)
+					draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(UiKit.INK, 0.45), 1.0)
+		draw_rect(r, UiKit.INK, false, 2.0)
 
 
 ## One ability slot: parchment square, icon, radial ink cooldown sweep,

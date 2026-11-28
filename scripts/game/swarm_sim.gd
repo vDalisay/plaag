@@ -24,7 +24,13 @@ const LUNGE_TIME := 0.20
 const RAID_GIVE_UP := 6.0
 const RAID_MIN_INSIDE := 0.5
 const BITE_VFX_CAP := 14
+## MultiMesh floats per rat: a 3x4 transform, then an RGBA colour (the hurt tint).
+const STRIDE := 16
+## Seconds a struck rat flashes red.
+const HURT_FLASH := 0.25
 const DEATH_VFX_CAP := 12
+## Surge: each rat already on a target counts as this many units of distance.
+const SURGE_CROWD_COST := 0.12
 
 enum State { FOLLOW = 0, FEED = 1, RAID_GO = 2, FUNNEL_IN = 3, INSIDE = 4, POUR_OUT = 5 }
 
@@ -43,8 +49,9 @@ var yaw := PackedFloat32Array()
 var slot_x := PackedFloat32Array()
 var slot_z := PackedFloat32Array()
 var slot_back := PackedFloat32Array()
-var swarm_x := PackedFloat32Array()      # INF = not swarming
+var swarm_x := PackedFloat32Array()      # ring offset round the Surge target
 var swarm_z := PackedFloat32Array()
+var tgt := PackedInt32Array()            # Surge target slot (Colony.surge_targets), -1 = none
 var goal_x := PackedFloat32Array()
 var goal_z := PackedFloat32Array()
 var bite_cd := PackedFloat32Array()
@@ -58,6 +65,8 @@ var knock_vz := PackedFloat32Array()
 var lunge_t := PackedFloat32Array()
 var spawn_pop := PackedFloat32Array()    # >0 = birth hop arc, <0 = maturation pop
 var phase := PackedFloat32Array()
+var hp := PackedFloat32Array()           # health left (Colony.rat_health / pup_health)
+var hurt_t := PackedFloat32Array()       # >0 = flashing red after a hit
 var active_feeders := 0
 var max_corpse_eaten := 0.0
 var is_pup := PackedByteArray()          # 0 = Adult, 1 = Pup
@@ -100,6 +109,10 @@ var _dirty_counts := false
 var _dirty_layout := false
 var _flow_left := 0.0
 var _rng := RandomNumberGenerator.new()
+## Surge targets this frame: positions (INF = slot empty) and rats assigned.
+var _tg_x := PackedFloat32Array()
+var _tg_z := PackedFloat32Array()
+var _tg_count := PackedInt32Array()
 
 
 func _init(colony: Colony, nav: NavField) -> void:
@@ -141,6 +154,7 @@ func _grow(new_cap: int) -> void:
 	slot_back.resize(cap)
 	swarm_x.resize(cap)
 	swarm_z.resize(cap)
+	tgt.resize(cap)
 	goal_x.resize(cap)
 	goal_z.resize(cap)
 	bite_cd.resize(cap)
@@ -154,6 +168,8 @@ func _grow(new_cap: int) -> void:
 	lunge_t.resize(cap)
 	spawn_pop.resize(cap)
 	phase.resize(cap)
+	hp.resize(cap)
+	hurt_t.resize(cap)
 	is_pup.resize(cap)
 	state.resize(cap)
 	raiding.resize(cap)
@@ -161,8 +177,12 @@ func _grow(new_cap: int) -> void:
 	house_idx.resize(cap)
 	_next_rat.resize(cap)
 	corpse_ref.resize(cap)
-	_adult_buf.resize(cap * 12)
-	_pup_buf.resize(cap * 12)
+	_adult_buf.resize(cap * STRIDE)
+	_pup_buf.resize(cap * STRIDE)
+	# Colour alpha is always 1: set once here, never per frame.
+	for k in cap:
+		_adult_buf[k * STRIDE + 15] = 1.0
+		_pup_buf[k * STRIDE + 15] = 1.0
 	if _adult_mm != null:
 		_adult_mm.instance_count = cap
 		_pup_mm.instance_count = cap
@@ -170,12 +190,15 @@ func _grow(new_cap: int) -> void:
 
 func _build_multimeshes() -> void:
 	var mesh := _build_rat_mesh()
+	# Albedo comes from the per-instance colour: ink, bleeding to red when hurt.
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Props.INK
+	mat.albedo_color = Color.WHITE
+	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.95
 
 	_adult_mm = MultiMesh.new()
 	_adult_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_adult_mm.use_colors = true
 	_adult_mm.mesh = mesh
 	_adult_mm.instance_count = cap
 	_adult_mm.visible_instance_count = 0
@@ -189,10 +212,13 @@ func _build_multimeshes() -> void:
 
 	var pup_mat := StandardMaterial3D.new()
 	# Distinct warm ash-sepia tint so Pups read clearly inside the ink-black Adult swarm.
-	pup_mat.albedo_color = Color(0.46, 0.38, 0.30)
+	# (the instance colour, see _pack tint; base 0.46, 0.38, 0.30)
+	pup_mat.albedo_color = Color.WHITE
+	pup_mat.vertex_color_use_as_albedo = true
 	pup_mat.roughness = 0.95
 	_pup_mm = MultiMesh.new()
 	_pup_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_pup_mm.use_colors = true
 	_pup_mm.mesh = mesh
 	_pup_mm.instance_count = cap
 	_pup_mm.visible_instance_count = 0
@@ -243,6 +269,7 @@ func add_rat(pup: bool, pos: Vector3) -> int:
 	slot_back[i] = 1.5
 	swarm_x[i] = INF
 	swarm_z[i] = INF
+	tgt[i] = -1
 	goal_x[i] = p.x
 	goal_z[i] = p.y
 	bite_cd[i] = _rng.randf() * _colony.bite_cooldown
@@ -256,6 +283,8 @@ func add_rat(pup: bool, pos: Vector3) -> int:
 	lunge_t[i] = INF
 	spawn_pop[i] = 0.34 if pup else 0.24
 	phase[i] = _rng.randf() * TAU
+	hp[i] = _colony.pup_health if pup else _colony.rat_health
+	hurt_t[i] = 0.0
 	is_pup[i] = 1 if pup else 0
 	state[i] = State.FOLLOW
 	raiding[i] = 0
@@ -304,6 +333,7 @@ func _copy(from: int, to: int) -> void:
 	slot_back[to] = slot_back[from]
 	swarm_x[to] = swarm_x[from]
 	swarm_z[to] = swarm_z[from]
+	tgt[to] = tgt[from]
 	goal_x[to] = goal_x[from]
 	goal_z[to] = goal_z[from]
 	bite_cd[to] = bite_cd[from]
@@ -317,6 +347,8 @@ func _copy(from: int, to: int) -> void:
 	lunge_t[to] = lunge_t[from]
 	spawn_pop[to] = spawn_pop[from]
 	phase[to] = phase[from]
+	hp[to] = hp[from]
+	hurt_t[to] = hurt_t[from]
 	is_pup[to] = is_pup[from]
 	state[to] = state[from]
 	raiding[to] = raiding[from]
@@ -362,36 +394,62 @@ func relayout() -> void:
 			ai += 1
 
 
-func assign_swarm(target: Node3D) -> void:
-	if target == null or not is_instance_valid(target):
-		for i in count:
-			swarm_x[i] = INF
-			swarm_z[i] = INF
-		return
-	var ring := 0
-	var in_ring := 0
-	var ring_cap := 8
-	var rad := Colony.SWARM_RING0
+## Surge: the Colony refreshed its target list (stable slots, null = free).
+## Rats whose target left drop it and are re-assigned on their next slice;
+## counts are recounted so later rats spread to the emptier targets.
+func refresh_targets(targets: Array[Node3D]) -> void:
+	var n := targets.size()
+	_tg_count.resize(n)
+	_tg_count.fill(0)
 	for i in count:
-		if is_pup[i] != 0 or raiding[i] != 0 or state[i] >= State.FUNNEL_IN:
-			swarm_x[i] = INF
-			swarm_z[i] = INF
+		var k := tgt[i]
+		if k < 0:
 			continue
-		var a := TAU * (float(in_ring) + 0.5 * float(ring % 2)) / float(ring_cap)
-		swarm_x[i] = sin(a) * rad
-		swarm_z[i] = cos(a) * rad
-		in_ring += 1
-		if in_ring >= ring_cap:
-			ring += 1
-			in_ring = 0
-			rad = Colony.SWARM_RING0 + Colony.SWARM_RING_GAP * float(ring)
-			ring_cap = maxi(6, floori(TAU * rad / Colony.SWARM_SPACING))
+		if k >= n or targets[k] == null:
+			tgt[i] = -1
+		else:
+			_tg_count[k] += 1
 
 
-func clear_swarm() -> void:
+## Release: every rat drops its Surge target and falls back in behind the Lead.
+func clear_targets() -> void:
 	for i in count:
-		swarm_x[i] = INF
-		swarm_z[i] = INF
+		tgt[i] = -1
+	_tg_count.clear()
+	_tg_x.clear()
+	_tg_z.clear()
+
+
+## The n-th place round a Surge target: rings of SWARM_RING0 + k*GAP, filled in turn.
+static func ring_offset(n: int) -> Vector2:
+	var rad := Colony.SWARM_RING0
+	var ring_cap := 8
+	var ring := 0
+	while n >= ring_cap:
+		n -= ring_cap
+		ring += 1
+		rad = Colony.SWARM_RING0 + Colony.SWARM_RING_GAP * float(ring)
+		ring_cap = maxi(6, floori(TAU * rad / Colony.SWARM_SPACING))
+	var a := TAU * (float(n) + 0.5 * float(ring % 2)) / float(ring_cap)
+	return Vector2(sin(a) * rad, cos(a) * rad)
+
+
+## The best Surge target for a rat at (px, pz): the nearest, with a cost per
+## rat already on it so a big Colony spreads over every target in reach.
+func _pick_target(px: float, pz: float) -> int:
+	var best := -1
+	var best_s := INF
+	for k in _tg_x.size():
+		var tx := _tg_x[k]
+		if tx == INF:
+			continue
+		var dx := tx - px
+		var dz := _tg_z[k] - pz
+		var sc := sqrt(dx * dx + dz * dz) + float(_tg_count[k]) * SURGE_CROWD_COST
+		if sc < best_s:
+			best_s = sc
+			best = k
+	return best
 
 
 # ---------------------------------------------------------------------- houses (Hide & Raid)
@@ -515,16 +573,33 @@ func step(delta: float) -> void:
 	var f_mult := _colony.frenzy_mult()
 	var top_speed := lead_speed * _colony.speed_factor * f_mult
 	var has_zones := _colony.has_zones()
-	var swarm_t: Node3D = _colony.swarm_target
-	var swarm_ok := swarm_t != null and is_instance_valid(swarm_t)
-	var sw_cx := swarm_t.global_position.x if swarm_ok else 0.0
-	var sw_cz := swarm_t.global_position.z if swarm_ok else 0.0
+	# Surge: this frame's target positions (a dozen reads, not one per rat).
+	var surging := _colony.surging
+	var targets := _colony.surge_targets
+	var tn := targets.size() if surging else 0
+	_tg_x.resize(tn)
+	_tg_z.resize(tn)
+	if _tg_count.size() != tn:
+		_tg_count.resize(tn)
+	for k in tn:
+		var t := targets[k]
+		if t != null and is_instance_valid(t) and t.is_inside_tree():
+			var tp := t.global_position
+			_tg_x[k] = tp.x
+			_tg_z[k] = tp.z
+		else:
+			_tg_x[k] = INF
+			_tg_z[k] = INF
+	var surge_speed := top_speed * _colony.surge_speed_mult
+	var surge_r2 := _colony.surge_radius * _colony.surge_radius
+	# Released: a tighter huddle behind the Lead.
+	var huddle := 1.0 if surging else 0.8
 
-	# Refresh flow field at ~10 Hz toward Lead Rat (or swarm target).
+	# Refresh flow field at ~10 Hz toward the Lead Rat.
 	_flow_left -= delta
 	if _nav != null and _flow_left <= 0.0:
 		_flow_left = 0.1
-		_nav.update_flow(Vector2(sw_cx, sw_cz) if swarm_ok else Vector2(lpx, lpz))
+		_nav.update_flow(Vector2(lpx, lpz))
 
 	# Cache living outdoor townsfolk & rebuild O(N) spatial hash + density grid.
 	_cache_townsfolk()
@@ -534,8 +609,8 @@ func step(delta: float) -> void:
 	var bite_cd_base := _colony.bite_cooldown / f_mult
 	var crown_mult := 1.0
 	var run := _colony.get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_sum"):
-		var sscale := float(run.call("mutation_sum", "swarm_bite_scale"))
+	if run != null and run.has_method("stat"):
+		var sscale := float(run.call("stat", "swarm_bite_scale"))
 		if sscale > 0.0:
 			crown_mult = 1.0 + float(count + 1) * sscale
 	var bite_chunk := _colony.bite_chunk * crown_mult
@@ -583,6 +658,8 @@ func step(delta: float) -> void:
 	var g_rows_m1 := g_rows - 1
 	var has_t := not _t_nodes.is_empty()
 	var feed_lead_r2 := _colony.feed_lead_radius * _colony.feed_lead_radius
+	var rh_full := _colony.rat_health
+	var ph_full := _colony.pup_health
 	var t_now := _time
 
 	var a_vis := 0
@@ -609,7 +686,7 @@ func step(delta: float) -> void:
 			var ca0 := cos(a0)
 			var sa0 := sin(a0)
 			var scl0 := PUP_SCALE if is_pup[i] != 0 else ADULT_SCALE
-			var off0 := (p_vis if is_pup[i] != 0 else a_vis) * 12
+			var off0 := (p_vis if is_pup[i] != 0 else a_vis) * STRIDE
 			var buf0 := _pup_buf if is_pup[i] != 0 else _adult_buf
 			buf0[off0] = ca0 * scl0
 			buf0[off0 + 1] = 0.0
@@ -623,6 +700,18 @@ func step(delta: float) -> void:
 			buf0[off0 + 9] = 0.0
 			buf0[off0 + 10] = ca0 * scl0
 			buf0[off0 + 11] = fpz
+			if hurt_t[i] <= 0.0 and hp[i] >= (ph_full if is_pup[i] != 0 else rh_full):
+				# Unhurt (nearly every rat): the plain ink / Pup sepia, no tint maths.
+				if is_pup[i] != 0:
+					buf0[off0 + 12] = 0.46
+					buf0[off0 + 13] = 0.38
+					buf0[off0 + 14] = 0.30
+				else:
+					buf0[off0 + 12] = 0.06
+					buf0[off0 + 13] = 0.05
+					buf0[off0 + 14] = 0.04
+			else:
+				_tint(i, buf0, off0, rh_full, ph_full)
 			if is_pup[i] != 0:
 				p_vis += 1
 			else:
@@ -635,6 +724,8 @@ func step(delta: float) -> void:
 			breed_cd[i] = maxf(0.0, breed_cd[i] - step_dt)
 		if bite_cd[i] > 0.0:
 			bite_cd[i] = maxf(0.0, bite_cd[i] - step_dt)
+		if hurt_t[i] > 0.0:
+			hurt_t[i] = maxf(0.0, hurt_t[i] - step_dt)
 		if lunge_t[i] != INF:
 			lunge_t[i] += step_dt
 			if lunge_t[i] >= LUNGE_TIME:
@@ -643,6 +734,7 @@ func step(delta: float) -> void:
 			maturity[i] -= step_dt
 			if maturity[i] <= 0.0:
 				is_pup[i] = 0
+				hp[i] += maxf(0.0, _colony.rat_health - _colony.pup_health)
 				pup_count = maxi(0, pup_count - 1)
 				adult_count += 1
 				_colony.maturings += 1
@@ -746,6 +838,7 @@ func step(delta: float) -> void:
 		var gx := px
 		var gz := pz
 		var eating := false
+		var hunting := false
 		if st == State.RAID_GO:
 			state_t[i] -= step_dt
 			var h := _houses[house_idx[i]] if house_idx[i] >= 0 and house_idx[i] < _houses.size() else null
@@ -766,7 +859,16 @@ func step(delta: float) -> void:
 					i += 1
 					continue
 		else:
-			var use_swarm := swarm_ok and is_pup[i] == 0 and swarm_x[i] != INF
+			var k_t := tgt[i]
+			if surging and is_pup[i] == 0 and is_slice and (k_t < 0 or k_t >= tn or _tg_x[k_t] == INF):
+				k_t = _pick_target(px, pz)
+				tgt[i] = k_t
+				if k_t >= 0:
+					var ro := ring_offset(_tg_count[k_t])
+					swarm_x[i] = ro.x
+					swarm_z[i] = ro.y
+					_tg_count[k_t] += 1
+			var use_swarm := surging and is_pup[i] == 0 and k_t >= 0 and k_t < tn and _tg_x[k_t] != INF
 			if use_swarm and st == State.FEED:
 				state[i] = State.FOLLOW
 				st = State.FOLLOW
@@ -809,10 +911,11 @@ func step(delta: float) -> void:
 								corpse_ref[i] = null
 			if st == State.FOLLOW:
 				if use_swarm:
-					gx = sw_cx + swarm_x[i]
-					gz = sw_cz + swarm_z[i]
+					gx = _tg_x[k_t] + swarm_x[i]
+					gz = _tg_z[k_t] + swarm_z[i]
+					hunting = true
 				else:
-					if is_slice and (is_pup[i] != 0 or breed_cd[i] <= 0.0):
+					if is_slice and _colony.colony_feed and (is_pup[i] != 0 or breed_cd[i] <= 0.0):
 						var dl2 := (px - lpx) * (px - lpx) + (pz - lpz) * (pz - lpz)
 						if dl2 < feed_lead_r2:
 							var c := _colony.find_corpse(Vector3(px, 0.0, pz), _colony.feed_seek_radius)
@@ -823,8 +926,8 @@ func step(delta: float) -> void:
 								goal_z[i] = c.global_position.z + cos(ang) * 0.35
 								feed_left[i] = _colony.feed_time
 								state[i] = State.FEED
-					var lx := slot_x[i] * gather_x
-					var lz := slot_z[i] - slot_back[i] * gather_b
+					var lx := slot_x[i] * gather_x * huddle
+					var lz := slot_z[i] * huddle - slot_back[i] * gather_b * huddle
 					var wob_t := t_now * 1.6 + phase[i]
 					gx = lpx + (lx * cos_h + lz * sin_h) + sin(wob_t) * 0.28
 					gz = lpz + (-lx * sin_h + lz * cos_h) + cos(wob_t * 1.17) * 0.28
@@ -869,7 +972,8 @@ func step(delta: float) -> void:
 				var dir_x := dx / d
 				var dir_z := dz / d
 				# Far rats use the O(1) BFS flow grid to stream effortlessly around houses!
-				if has_nav and d > 5.0 and st != State.RAID_GO:
+				var direct := hunting and (px - lpx) * (px - lpx) + (pz - lpz) * (pz - lpz) <= surge_r2
+				if has_nav and d > 5.0 and st != State.RAID_GO and not direct:
 					var fc := clampi(int(px - nav_bx), 0, nav_fc - 1)
 					var fr := clampi(int(pz - nav_bz), 0, nav_fr - 1)
 					var fidx := fr * nav_fc + fc
@@ -878,7 +982,7 @@ func step(delta: float) -> void:
 					if fx != 0.0 or fz != 0.0:
 						dir_x = fx
 						dir_z = fz
-				var sp := minf(d * 3.4, top_speed * (1.15 if d > 4.5 else 1.0))
+				var sp := minf(d * 3.4, surge_speed if hunting else top_speed * (1.15 if d > 4.5 else 1.0))
 				want_x = dir_x * sp
 				want_z = dir_z * sp
 
@@ -957,7 +1061,7 @@ func step(delta: float) -> void:
 		var sz := scl * stretch
 		var ox := nx + sa * lz_off
 		var oz := nz + ca * lz_off
-		var off := (p_vis if is_pup[i] != 0 else a_vis) * 12
+		var off := (p_vis if is_pup[i] != 0 else a_vis) * STRIDE
 		var buf := _pup_buf if is_pup[i] != 0 else _adult_buf
 		buf[off] = ca * sx
 		buf[off + 1] = 0.0
@@ -971,6 +1075,18 @@ func step(delta: float) -> void:
 		buf[off + 9] = 0.0
 		buf[off + 10] = ca * sz
 		buf[off + 11] = oz
+		if hurt_t[i] <= 0.0 and hp[i] >= (ph_full if is_pup[i] != 0 else rh_full):
+			# Unhurt (nearly every rat): the plain ink / Pup sepia, no tint maths.
+			if is_pup[i] != 0:
+				buf[off + 12] = 0.46
+				buf[off + 13] = 0.38
+				buf[off + 14] = 0.30
+			else:
+				buf[off + 12] = 0.06
+				buf[off + 13] = 0.05
+				buf[off + 14] = 0.04
+		else:
+			_tint(i, buf, off, rh_full, ph_full)
 		if is_pup[i] != 0:
 			p_vis += 1
 		else:
@@ -995,7 +1111,7 @@ func _pack_buf(buf: PackedFloat32Array, slot: int, i: int, scl: float) -> void:
 	var a := yaw[i]
 	var ca := cos(a)
 	var sa := sin(a)
-	var off := slot * 12
+	var off := slot * STRIDE
 	buf[off] = ca * scl
 	buf[off + 1] = 0.0
 	buf[off + 2] = sa * scl
@@ -1008,6 +1124,20 @@ func _pack_buf(buf: PackedFloat32Array, slot: int, i: int, scl: float) -> void:
 	buf[off + 9] = 0.0
 	buf[off + 10] = ca * scl
 	buf[off + 11] = pos_z[i]
+	var rh_full := _colony.rat_health
+	var ph_full := _colony.pup_health
+	if hurt_t[i] <= 0.0 and hp[i] >= (ph_full if is_pup[i] != 0 else rh_full):
+		# Unhurt (nearly every rat): the plain ink / Pup sepia, no tint maths.
+		if is_pup[i] != 0:
+			buf[off + 12] = 0.46
+			buf[off + 13] = 0.38
+			buf[off + 14] = 0.30
+		else:
+			buf[off + 12] = 0.06
+			buf[off + 13] = 0.05
+			buf[off + 14] = 0.04
+	else:
+		_tint(i, buf, off, rh_full, ph_full)
 
 
 # ---------------------------------------------------------------------- spatial hash & separation
@@ -1152,7 +1282,31 @@ func query_crowd(center: Vector3, radius: float) -> Dictionary:
 
 
 ## Kills outdoor followers inside circle (`pups_only`: only Pups). Returns kills.
-func hit_circle(center: Vector3, radius: float, pups_only := false) -> int:
+## Writes a hurt rat's tint into `buf` at `off`: wounds bleed the ink toward
+## red (by health lost), and a fresh hit flashes it red for HURT_FLASH s.
+func _tint(i: int, buf: PackedFloat32Array, off: int, rh_full: float, ph_full: float) -> void:
+	var pup := is_pup[i] != 0
+	var mh := ph_full if pup else rh_full
+	var tk := (1.0 - hp[i] / mh) * 0.55 if hp[i] < mh else 0.0
+	if hurt_t[i] > 0.0:
+		tk = minf(1.0, tk + hurt_t[i] * 4.0)
+	buf[off + 12] = lerpf(0.46 if pup else 0.06, 0.72, tk)
+	buf[off + 13] = lerpf(0.38 if pup else 0.05, 0.12, tk)
+	buf[off + 14] = lerpf(0.30 if pup else 0.04, 0.10, tk)
+
+
+## Deals `damage` to rat `i`: kills it at 0 health (swap-remove), else flashes
+## it red. No healing: a wound stays. Returns true when it died.
+func damage_at(i: int, damage: float) -> bool:
+	hp[i] -= damage
+	if hp[i] <= 0.0:
+		kill_at(i)
+		return true
+	hurt_t[i] = HURT_FLASH
+	return false
+
+
+func hit_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
 	var r2 := radius * radius
 	var hits := 0
 	var i := count - 1
@@ -1162,7 +1316,7 @@ func hit_circle(center: Vector3, radius: float, pups_only := false) -> int:
 				var dx := pos_x[i] - center.x
 				var dz := pos_z[i] - center.z
 				if dx * dx + dz * dz <= r2:
-					kill_at(i)
+					damage_at(i, damage)
 					hits += 1
 		i -= 1
 	if hits > 0:
@@ -1171,14 +1325,14 @@ func hit_circle(center: Vector3, radius: float, pups_only := false) -> int:
 
 
 ## Kills outdoor followers inside an arc (Rat-catcher sweep). Returns kills.
-func hit_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false) -> int:
+func hit_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false, damage := 1.0) -> int:
 	var hits := 0
 	var i := count - 1
 	while i >= 0:
 		if state[i] < State.FUNNEL_IN:
 			if not pups_only or is_pup[i] != 0:
 				if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, Vector3(pos_x[i], 0.0, pos_z[i])):
-					kill_at(i)
+					damage_at(i, damage)
 					hits += 1
 		i -= 1
 	if hits > 0:
@@ -1186,8 +1340,8 @@ func hit_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, fe
 	return hits
 
 
-## Shoves Adults away from `from` (kills Pups) inside circle (Incense / knockback).
-func knockback_circle(from: Vector3, radius: float, strength: float, kill_pups := true) -> int:
+## Shoves Adults away from `from` (and wounds Pups by `pup_damage`) inside circle (Incense / knockback).
+func knockback_circle(from: Vector3, radius: float, strength: float, kill_pups := true, pup_damage := 1.0) -> int:
 	var r2 := radius * radius
 	var affected := 0
 	var i := count - 1
@@ -1198,7 +1352,7 @@ func knockback_circle(from: Vector3, radius: float, strength: float, kill_pups :
 			var d2 := dx * dx + dz * dz
 			if d2 <= r2:
 				if kill_pups and is_pup[i] != 0:
-					kill_at(i)
+					damage_at(i, pup_damage)
 				else:
 					var dl := sqrt(d2)
 					var nx := dx / dl if dl > 0.01 else sin(phase[i])
@@ -1217,8 +1371,8 @@ func knockback_circle(from: Vector3, radius: float, strength: float, kill_pups :
 	return affected
 
 
-## Shoves Adults and kills Pups inside a broom arc. Returns affected count.
-func sweep_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, strength: float) -> int:
+## Shoves Adults and strikes Pups (`pup_damage`, deadly to their small pool) inside a broom arc.
+func sweep_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, strength: float, pup_damage := 1.0) -> int:
 	var affected := 0
 	var i := count - 1
 	while i >= 0:
@@ -1226,7 +1380,7 @@ func sweep_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, 
 			var p := Vector3(pos_x[i], 0.0, pos_z[i])
 			if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, p):
 				if is_pup[i] != 0:
-					kill_at(i)
+					damage_at(i, pup_damage)
 				else:
 					var dx := pos_x[i] - origin.x
 					var dz := pos_z[i] - origin.z
@@ -1244,8 +1398,8 @@ func sweep_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, 
 	return affected
 
 
-## Kills a single outdoor rat closest to `at` within `radius` (Cat pounce / SpringTrap).
-func hit_one_near(at: Vector3, radius: float) -> bool:
+## Strikes the single outdoor rat closest to `at` within `radius` (Cat pounce / SpringTrap).
+func hit_one_near(at: Vector3, radius: float, damage := 1.0) -> bool:
 	var r2 := radius * radius
 	var best := -1
 	var best_d2 := r2
@@ -1259,7 +1413,7 @@ func hit_one_near(at: Vector3, radius: float) -> bool:
 			best_d2 = d2
 			best = i
 	if best >= 0:
-		kill_at(best)
+		damage_at(best, damage)
 		_colony._emit_counts_changed()
 		return true
 	return false

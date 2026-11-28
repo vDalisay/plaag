@@ -3,19 +3,21 @@
 ## result and tallies it Vampire Survivors style:
 ## * the title by reason ("The bells toll" / "The Lead Rat is dead" /
 ##   "<Warden> has fallen");
-## * "The Round": time survived, townsfolk infected and dead, houses fallen,
+## * "The Round": the Outcry (deaths / needed) with the District's best Round
+##   under it, then time survived, townsfolk infected and dead, houses fallen,
 ##   peak Colony, Bites and Pups born, counting up one row at a time (ROW_TIME
 ##   s each);
 ## * "Earnings": Pestilence +N and Bones +N (the Exterminator bounty on its
 ##   own line), then the wallet before -> after;
-## * a "Best Round" seal when the houses fallen beat the District's best
-##   (Run.is_best_round(), checked before Run.finish_round() records it);
+## * a "Best Round" seal when the Outcry beats the District's best (then a
+##   win where the best had none; Run.is_best_round(), checked before
+##   Run.finish_round() records it);
 ## * the Year block: "The Year turns: 1349 -> 1350" with Run.year_preview()
-##   when the Lead Rat died, else "The Year holds at 1349"; and the
+##   on a District's first win (info.year_turns), else "The Year holds at 1349"; and the
 ##   next-District note after a beaten Exterminator.
 ## Continue (a PromptHint for ui_accept in a focusable button) first skips the
-## tally, then hands the result to Run.finish_round() and opens the Upgrade
-## Tree (once). Values the Run can't give show "—".
+## tally, then hands the result to Run.finish_round() and opens the Year
+## cutscene when the Year turned, else the Upgrade Tree (once). Values the Run can't give show "—".
 class_name ResultsPanel
 extends Control
 
@@ -58,7 +60,7 @@ func _process(delta: float) -> void:
 
 
 ## Fills and shows the screen. info: {title: String (the screen title),
-## district_id, district_title, year: int, next_note: String}.
+## district_id, district_title, year: int, year_turns: bool, next_note: String}.
 func open(result: Dictionary, info: Dictionary) -> void:
 	_result = result
 	for c in get_children():
@@ -112,7 +114,11 @@ func _on_continue_pressed() -> void:
 		get_tree().reload_current_scene()
 		return
 	run.call("finish_round", _result)
-	run.call("open_tree")
+	# The Year turned on this District's first win: show it full screen first.
+	if int(run.get("year_turned_from")) > 0:
+		run.call("open_year_cutscene")
+	else:
+		run.call("open_tree")
 
 
 # ---------------------------------------------------------------------- building
@@ -160,9 +166,10 @@ func _build(info: Dictionary) -> void:
 	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(_right)
 
-	# Left: the Round.
+	# Left: the Round, led by the Outcry and how it stands against the best.
 	_left.add_child(_header("The Round"))
 	var st: Dictionary = _result.get("stats", {}) if _result.get("stats") is Dictionary else {}
+	_outcry_rows(st, info)
 	_count_row(_left, "", "Time survived", st.get("elapsed"), true)
 	_count_row(_left, "pestilence", "Townsfolk infected", st.get("infected", _result.get("pestilence")))
 	_count_row(_left, "skull", "Townsfolk dead", st.get("dead"))
@@ -176,8 +183,14 @@ func _build(info: Dictionary) -> void:
 	var bounty := int(_result.get("bounty", 0))
 	var p := int(_result.get("pestilence", 0))
 	var b := int(_result.get("bones", 0))
-	_count_row(_right, "pestilence", "Pestilence", p, false, "+")
-	_count_row(_right, "bones", "Bones", b - bounty, false, "+")
+	var sp := int(st.get("scrap_pestilence", 0))
+	var sb := int(st.get("scrap_bones", 0))
+	_count_row(_right, "pestilence", "Pestilence", p - sp, false, "+")
+	_count_row(_right, "bones", "Bones", b - bounty - sb, false, "+")
+	if sp > 0:
+		_count_row(_right, "pestilence", "Scraps", sp, false, "+")
+	if sb > 0:
+		_count_row(_right, "bones", "Scraps", sb, false, "+")
 	if bounty > 0:
 		_count_row(_right, "bones", "Bounty", bounty, false, "+")
 	_wallet_row(p, b)
@@ -212,6 +225,36 @@ func _build(info: Dictionary) -> void:
 	var did: Variant = info.get("district_id")
 	_best = run != null and run.has_method("is_best_round") and did is String \
 		and bool(run.call("is_best_round", did, st))
+
+
+## "Outcry 9 / 12" (a small bar), then "Your best: 12 / 12, Exterminator beaten".
+func _outcry_rows(st: Dictionary, info: Dictionary) -> void:
+	var count := int(st.get("outcry_count", 0))
+	var need := maxi(1, int(st.get("outcry_deaths", 1)))
+	var o := float(st.get("outcry", float(count) / float(need)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_left.add_child(row)
+	row.add_child(UiKit.label("Outcry", UiKit.SIZE_BODY))
+	var bar := _OutcryBar.new()
+	bar.value = o
+	bar.custom_minimum_size = Vector2(150, 18)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bar)
+	row.add_child(UiKit.label("%d / %d" % [mini(count, need), need], UiKit.SIZE_BODY))
+	var run := get_node_or_null("/root/Run")
+	var did: Variant = info.get("district_id")
+	if run == null or not run.has_method("best_round") or not did is String:
+		return
+	var best: Dictionary = run.call("best_round", did)
+	if best.is_empty():
+		_left.add_child(UiKit.label("Your best: none yet", UiKit.SIZE_SMALL, UiKit.SEPIA))
+		return
+	var bo := float(best.get("outcry", 0.0))
+	var text := "Your best: %d%% Outcry" % roundi(bo * 100.0)
+	if bool(best.get("exterminator_beaten", false)):
+		text += ", Exterminator beaten"
+	_left.add_child(UiKit.label(text, UiKit.SIZE_SMALL, UiKit.SEPIA))
 
 
 func _header(text: String) -> Label:
@@ -279,14 +322,14 @@ func _wallet_row(p: int, b: int) -> void:
 func _year_block(info: Dictionary) -> void:
 	var run := get_node_or_null("/root/Run")
 	var y: Variant = info.get("year")
-	var died := str(_result.get("reason", "")) == "lead_rat_died"
+	var turns := bool(info.get("year_turns", false))
 	var block := VBoxContainer.new()
 	block.add_theme_constant_override("separation", 2)
 	_right.add_child(block)
 	block.add_child(_header("The Year"))
 	if not (y is int):
 		block.add_child(UiKit.label(NONE, UiKit.SIZE_BODY))
-	elif died:
+	elif turns:
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 6)
 		head.add_child(IconRect.make("hourglass", 18))
@@ -383,3 +426,14 @@ class _Seal extends Control:
 			var fs := 20
 			var w := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(f, Vector2(-w * 0.5, -3.0 + 20.0 * i), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
+
+
+## The Round's Outcry as a small red bar.
+class _OutcryBar extends Control:
+	var value := 0.0
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, UiKit.PARCHMENT_LIGHT)
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(value, 0.0, 1.0), r.size.y)), UiKit.RED)
+		draw_rect(r, UiKit.INK, false, 2.0)

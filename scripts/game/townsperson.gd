@@ -49,7 +49,8 @@ const FLEE_MIN := 2.0
 const UNEASY_KEEP := 5.0
 const INFECTED_SPEED := 0.55
 const INFECTED_WINDUP := 1.5
-const MEALS := 3
+## One meal per corpse: each body makes one Pup (2026-11-28 design).
+const MEALS := 1
 ## Routine: seconds outdoors between trips home, and how long a trip home lasts.
 const ROUTINE_GAP := Vector2(20.0, 40.0)
 const ROUTINE_STAY := Vector2(10.0, 25.0)
@@ -661,11 +662,7 @@ func _on_died() -> void:
 	_cancel_going()
 	remove_from_group("townsfolk")
 	remove_from_group("indoors")
-	var bonus_meals := 0
-	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("stat"):
-		bonus_meals = int(round(float(run.call("stat", "corpse_meals"))))
-	meals_left = MEALS + maxi(0, bonus_meals)
+	meals_left = MEALS
 	max_meals = meals_left
 	# Indoors the body stays hidden inside the house: no corpse to Feed on.
 	if not is_indoors:
@@ -695,7 +692,7 @@ func _on_died() -> void:
 		return
 	# Satisfying plague rupture burst on death + compact ground mark.
 	Vfx.play(get_tree(), &"plague_death", global_position)
-	_trigger_death_upgrades(run)
+	_trigger_death_upgrades(get_node_or_null("/root/Run"))
 	_death_tween.tween_callback(_on_toppled).set_delay(0.32)
 	var mid := body_middle()
 	var v := Vfx.get_vfx(get_tree())
@@ -704,13 +701,12 @@ func _on_died() -> void:
 		v.call("attach", &"corpse_flies", self, mid - global_position)
 
 
-## Keystone & Mutation hooks on outdoor death: Bubo Rupture / Black Boils & Carrion Tide.
+## Keystone hooks on outdoor death: Bubo Rupture and Carrion Tide.
 func _trigger_death_upgrades(run: Node) -> void:
 	if run == null or not run.has_method("stat"):
 		return
-	var burst_r := maxf(float(run.call("stat", "plague_burst_radius")),
-		float(run.call("mutation_sum", "boil_burst_radius")) if run.has_method("mutation_sum") else 0.0)
-	var burst_amt := 12.0 + (float(run.call("mutation_sum", "boil_burst_amount")) if run.has_method("mutation_sum") else 0.0)
+	var burst_r := float(run.call("stat", "plague_burst_radius"))
+	var burst_amt := float(run.call("stat", "plague_burst_amount"))
 	if burst_r > 0.1:
 		var r2 := burst_r * burst_r
 		Vfx.play(get_tree(), &"bubo_burst", global_position, Vector3.ZERO, burst_r)

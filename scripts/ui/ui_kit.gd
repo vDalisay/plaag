@@ -40,8 +40,8 @@ const DISPLAY_FONTS: Array[String] = ["Old English Text MT", "UnifrakturMaguntia
 const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 5: "Guide", 6: "Start",
 	7: "LS", 8: "RS", 9: "LB", 10: "RB", 11: "Up", 12: "Down", 13: "Left", 14: "Right"}
 ## Fallbacks when an action has no event of a kind (or doesn't exist).
-const KEY_FALLBACK := {"ui_accept": "Enter", "ui_cancel": "Esc", "pause": "Esc", "raid": "Click", "hide": "E"}
-const PAD_FALLBACK := {"ui_accept": "A", "ui_cancel": "B", "pause": "Start", "raid": "A", "hide": "X"}
+const KEY_FALLBACK := {"ui_accept": "Enter", "ui_cancel": "Esc", "pause": "Esc", "surge": "Click", "door": "E"}
+const PAD_FALLBACK := {"ui_accept": "A", "ui_cancel": "B", "pause": "Start", "surge": "RT", "door": "A"}
 
 static var _body: Font
 static var _display: Font
@@ -196,6 +196,8 @@ static func prompt(action: String) -> String:
 		for e: InputEvent in InputMap.action_get_events(action):
 			if pad and e is InputEventJoypadButton:
 				return PAD_NAMES.get(int(e.button_index), "Pad %d" % int(e.button_index))
+			if pad and e is InputEventJoypadMotion:
+				return {JOY_AXIS_TRIGGER_RIGHT: "RT", JOY_AXIS_TRIGGER_LEFT: "LT"}.get(int(e.axis), "Stick")
 			if not pad and e is InputEventKey:
 				var code: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
 				if e.physical_keycode != 0:

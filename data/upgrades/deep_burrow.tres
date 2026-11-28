@@ -15,4 +15,4 @@ requires = Array[String](["hide"])
 effects = {
 "hide_duration": 2.0
 }
-tree_position = Vector2(-2.1, 2.3)
+tree_position = Vector2(-2.3, 2.4)

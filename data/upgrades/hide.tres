@@ -13,4 +13,4 @@ requires = Array[String](["gnaw"])
 effects = {
 "unlock_hide": 1.0
 }
-tree_position = Vector2(-0.8, 1.6)
+tree_position = Vector2(-0.5, 1.7)

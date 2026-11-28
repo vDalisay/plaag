@@ -11,7 +11,7 @@ The single rat the player steers directly. The rest of the Colony follows it.
 _Avoid_: Player rat, hero, avatar
 
 **Colony**:
-All of the player's rats, the Lead Rat included. It starts as the Lead Rat alone and grows from there.
+All of the player's rats, the Lead Rat included. Each Round it starts as a small pack and grows from kills.
 _Avoid_: Swarm, horde, pack
 
 **Adult**:
@@ -23,16 +23,24 @@ A young rat born when an Adult Feeds. It travels with the Colony but doesn't fig
 _Avoid_: Baby rat, small rat, spawn
 
 **Feed**:
-A rat eating a corpse. When an Adult Feeds, it produces a Pup; when a Pup Feeds, it Matures sooner.
-_Avoid_: Eat, consume
+A rat eating a corpse to produce a **Pup**. At first only the **Lead Rat** Feeds, and only by standing still on the corpse; the **Upgrade Tree** lets it Feed just by touching one, and later lets the rest of the **Colony** Feed too.
+_Avoid_: Eat, consume, raise
 
 **Mature**:
 A Pup becoming an Adult once its maturity time runs out.
 _Avoid_: Grow up, level up
 
 **Bite**:
-The Colony's automatic attack: a rat bites the nearest person in range, on a cooldown, adding a small chunk of Infection and making it climb faster.
+An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite.
 _Avoid_: Attack, hit
+
+**Surge**:
+The **Colony** breaking formation to hunt and swarm the townsfolk around the **Lead Rat**, for as long as the player holds the Surge input. When it is released, the Colony falls back into a tight follow.
+_Avoid_: Charge, attack mode, offensive stance
+
+**Miasma**:
+The **Lead Rat**'s own attack, unlocked on the **Upgrade Tree**: a ring of **Infection** that pulses outward from the Lead Rat and hits everyone it reaches.
+_Avoid_: Aura, plague aura, Lead attack
 
 ### Plague
 
@@ -41,11 +49,11 @@ An infected person passing the plague to people near them. Unlocked as an upgrad
 _Avoid_: Chain spread, NPC spread
 
 **Hide**:
-The whole Colony slipping into a house with the Lead Rat. Pursuers lose track of it while it Bites the people inside.
+The whole Colony slipping into a house with the Lead Rat, done at a door while not **Surging**. Pursuers lose track of it while it Bites the people inside.
 _Avoid_: Duck, take cover
 
 **Raid**:
-Sending a few Adults into a nearby house, on a cooldown, to infect the people inside while the Lead Rat keeps moving.
+Sending a few Adults into a nearby house, on a cooldown, to infect the people inside while the Lead Rat keeps moving. It is done at a door while **Surging**.
 _Avoid_: Send rats, infiltrate
 
 ### Townsfolk
@@ -59,11 +67,15 @@ How alert and organised the town is during a Round. It rises with time in the Ro
 _Avoid_: Alarm, difficulty, threat
 
 **Exterminator**:
-A boss who appears once enough of a District is infected and tries to wipe out the plague. Its Infection must reach 100% to unlock the next District.
+A boss who appears when the **Outcry** fills and tries to wipe out the plague. Its Infection must reach 100% to end the Round and unlock the next District.
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
 
+**Outcry**:
+The town's alarm during a Round, shown as a bar that fills as people die. When it is full, the **Exterminator** arrives. How far you fill it is the main sign of how much stronger you have become.
+_Avoid_: Boss bar, alarm, Tocsin, Vigilance
+
 **Infection**:
-A person's plague meter, from 0 to 100%. Anyone above 0% is infected; the meter keeps rising on its own over time, and the person dies at 100%. Bites raise the rate at which it climbs.
+A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
 _Avoid_: Health, HP, Resistance, damage
 
 **Cleanse**:
@@ -84,6 +96,10 @@ _Avoid_: Soldier, watchman
 The common currency, paid once when a person first becomes infected.
 _Avoid_: Points, infection currency
 
+**Scraps**:
+Small items lying in a District's streets that the **Lead Rat** picks up for a little **Pestilence** or **Bones**. They are worth the most early on, before kills pay well.
+_Avoid_: Pickups, loot, drops, Gleanings
+
 **Bones**:
 The rarer currency, paid when an infected person dies.
 _Avoid_: Souls, death currency
@@ -99,7 +115,7 @@ The parchment map of the city shown between Rounds. Here you pick a District; be
 _Avoid_: World map, level select
 
 **Year**:
-The city's point in time, shared by every District, which advances by one each time the Lead Rat dies. The Year decides which kinds of townsfolk exist. Each Year, townsfolk are better equipped and cleaner, and the city looks more developed. There is no deadline.
+The city's point in time, shared by every District, which advances by one the first time each District's **Exterminator** is beaten; beating it again later does not move the Year. The Year decides which kinds of townsfolk exist. Each Year, townsfolk are better equipped and cleaner, and the city looks more developed. There is no deadline.
 _Avoid_: Era, age, turn
 
 **Carry-over**:
@@ -111,5 +127,9 @@ The branching set of permanent upgrades, drawn on parchment, that you buy betwee
 _Avoid_: Skill tree, shop
 
 **Round**:
-A 60–120 second stretch of play that ends when the timer runs out or the Lead Rat dies.
+One stretch of play in a District. It ends when the **Candle** burns out, the Lead Rat dies, or the **Exterminator** is beaten. The District's layout stays the same every Round, but who and what is in it changes each time.
 _Avoid_: Run, wave, level
+
+**Candle**:
+The Round's timer, which burns down at a fixed rate. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
+_Avoid_: Timer, clock, bell, wax

@@ -19,6 +19,11 @@ extends Resource
 @export var wanderers := 25
 ## Residents per house: a random count in [x, y], spawned indoors.
 @export var residents_per_house := Vector2i(0, 3)
+## Outcry: deaths that fill the District's Outcry and summon its Exterminator
+## in Year START_YEAR; each later Year needs `outcry_year_growth` more of them
+## (a share: 0.2 = +20% per Year).
+@export var outcry_deaths := 12
+@export var outcry_year_growth := 0.2
 ## For the M7 Scroll Map.
 @export var map_position := Vector2.ZERO
 
@@ -30,3 +35,8 @@ func exterminator_packed() -> PackedScene:
 	if not exterminator_scene_path.is_empty() and ResourceLoader.exists(exterminator_scene_path):
 		return load(exterminator_scene_path) as PackedScene
 	return null
+
+
+## Deaths that fill the Outcry in `year` (at least 1).
+func outcry_deaths_in(year: int, start_year := 1347) -> int:
+	return maxi(1, roundi(float(outcry_deaths) * (1.0 + outcry_year_growth * float(maxi(0, year - start_year)))))

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeNodeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_node_def.gd" id="1_hrag5"]
+
+[resource]
+script = ExtResource("1_hrag5")
+id = "sturdy_pups"
+title = "Sturdy Pups"
+description = "Pups take more hits before they fall."
+max_level = 2
+cost_pestilence = 6
+cost_bones = 3
+cost_growth = 1.6
+requires = Array[String](["hardy_pelt"])
+effects = {
+"pup_health": 1.0
+}
+tree_position = Vector2(3.5, 3.7)

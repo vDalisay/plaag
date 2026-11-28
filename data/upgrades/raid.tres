@@ -13,4 +13,4 @@ requires = Array[String](["hide"])
 effects = {
 "unlock_raid": 1.0
 }
-tree_position = Vector2(0.6, 2.4)
+tree_position = Vector2(0.8, 2.7)

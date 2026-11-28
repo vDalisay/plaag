@@ -20,9 +20,11 @@ extends Node
 
 signal wallet_changed
 signal upgrades_changed
-signal mutations_changed
 
 const SAVE_PATH := "user://plaag_run.cfg"
+## Bumped when the save layout changes; a save without this version is wiped
+## on load (the game was never shipped, so nothing is migrated).
+const SAVE_VERSION := 2
 const START_YEAR := 1347
 const UPGRADES_DIR := "res://data/upgrades/"
 const DISTRICTS_DIR := "res://data/districts/"
@@ -30,6 +32,7 @@ const START_DISTRICT := "slums"
 const DISTRICT_SCENE := "res://scenes/game/district.tscn"
 const TREE_SCENE := "res://scenes/ui/upgrade_tree.tscn"
 const MAP_SCENE := "res://scenes/ui/scroll_map.tscn"
+const YEAR_SCENE := "res://scenes/ui/year_cutscene.tscn"
 const YEAR_TABLE := "res://data/year_table.tres"
 ## What a new townsfolk type looks like in the results screen's Year block.
 const TYPE_NEWS := {
@@ -44,16 +47,28 @@ const STAGE_NEWS := ["", "Cobbles are being laid", "Walls are lime-washed and th
 ## year_preview() lists at most this many changes.
 const PREVIEW_LINES := 4
 const BASE_STATS := {
-	"rat_speed": 6.0, "bite_range": 1.6, "bite_cooldown": 1.2, "bite_chunk": 3.0,
-	"bite_rate_bonus": 0.5, "start_adults": 0.0, "feed_time": 1.5, "pup_maturity": 15.0,
-	"extra_pups_per_feed": 0.0, "corpse_meals": 0.0, "death_pups": 0.0,
+	"rat_speed": 6.0, "bite_range": 1.6, "bite_cooldown": 1.2, "bite_chunk": 15.0,
+	"bite_rate_bonus": 0.5, "start_adults": 3.0, "feed_time": 1.5, "pup_maturity": 15.0,
+	"extra_pups_per_feed": 0.0, "death_pups": 0.0,
 	"plague_burst_radius": 0.0, "lead_cleave": 1.0,
-	"lethality": 1.0,          # multiplies every townsperson's Infection base_rate
 	"carry_over": 0.0,         # 0..1 share of last Round's final Colony size
 	"round_length": 75.0,
-	"house_time_bonus": 0.0,
-	"mutation_locks": 0.0,
 	"unlock_hide": 0.0, "unlock_raid": 0.0, "unlock_fleas": 0.0, "unlock_contagion": 0.0,
+	"unlock_feed_touch": 0.0, "unlock_colony_feed": 0.0, "unlock_miasma": 0.0,
+	"rat_health": 3.0,         # an Adult's health pool (hits of 1 damage)
+	"pup_health": 1.0,         # a Pup's smaller pool
+	"lead_health": 6.0,        # the Lead Rat's pool
+	"miasma_radius": 3.0,      # u the Lead Rat's Miasma ring reaches
+	"miasma_strength": 12.0,   # Infection per person per pulse
+	"miasma_interval": 2.0,    # s between pulses
+	"scrap_radius": 1.6,       # u: Scraps drift to the Lead Rat from this far
+	"surge_radius": 6.0,       # u: Surging rats take prey this close to the Lead Rat
+	"plague_burst_amount": 12.0, # Infection a Bubo Rupture gives each person in reach
+	"bites_per_spawn": 0.0,    # Tide of Teeth: every n Colony Bites spawns an Adult (0 = off)
+	"swarm_bite_scale": 0.0,   # Rat King's Crown: Bites grow by this share per rat in the Colony
+	"frenzy_duration": 0.0,    # Ravenous Frenzy: s of faster Bites after a corpse is eaten (0 = off)
+	"frenzy_mult": 1.4,        # Bite speed during a Frenzy
+	"cleanse_pressure_mult": 1.0, # Cleanse Breaker: Bites push Exterminators' Infection rate this much harder
 	"hide_duration": 6.0,      # s the Colony stays hidden in a house (half if nobody is inside)
 	"hide_cooldown": 3.0,      # s after leaving before Hide works again
 	"raid_size": 3.0,          # follower Adults sent on a Raid
@@ -73,12 +88,6 @@ var bones := 0                  # wallet
 var levels := {}                # upgrade id (String) -> bought level (int)
 var last_colony_size := 0       # Adults + Pups alive when the last Round ended
 var rounds_played := 0
-## Evolve / Strain Mutation shop state (Outbreak-scoped; reset on finish_round).
-var active_mutations: Array[String] = []
-var mutation_offers: Array[String] = []
-var locked_mutation := ""
-var rerolls_used := 0
-var _mut_rng := RandomNumberGenerator.new()
 ## District id being played (see district_defs()).
 var current_district := START_DISTRICT
 ## District id -> true once its Exterminator has been beaten.
@@ -92,6 +101,10 @@ var layouts := {}
 ## District id -> {houses_fallen: int, infection: float (0..1), peak_colony: int}:
 ## the Round there with the most houses fallen (see record_best()).
 var best_stats := {}
+## Set by finish_round() when the Year turned: the Year it turned from and the
+## District whose first win turned it (0 / "" otherwise). The Year cutscene reads them.
+var year_turned_from := 0
+var year_turned_district := ""
 ## Where the Run is saved; tests point this somewhere else.
 var save_path := SAVE_PATH
 ## True with --dev (developer shortcuts such as R to restart a Round).
@@ -154,7 +167,7 @@ func level(id: String) -> int:
 ## Unlock stats read as on/off (M4 Hide/Raid, M7 Fleas/Contagion).
 ## --dev unlocks Hide, Raid, Fleas and Contagion.
 func is_unlocked(key: String) -> bool:
-	if dev_mode and key in ["unlock_hide", "unlock_raid", "unlock_fleas", "unlock_contagion"]:
+	if dev_mode and key in ["unlock_hide", "unlock_raid", "unlock_fleas", "unlock_contagion", "unlock_feed_touch", "unlock_colony_feed", "unlock_miasma"]:
 		return true
 	return stat(key) >= 1.0
 
@@ -217,14 +230,18 @@ func buy(node: UpgradeNodeDef) -> bool:
 # ---------------------------------------------------------------------- rounds
 ## result: {pestilence: int, bones: int, reason: "timer" | "lead_rat_died" |
 ## "exterminator_beaten", colony_size: int, dead_houses: Array[int]}. Adds the
-## earnings and records the dead houses; the Year advances only when the Lead
-## Rat died. "exterminator_beaten" beats the current District (and moves on
-## to the next open one, see beat_district()).
+## earnings and records the dead houses. "exterminator_beaten" beats the
+## current District (and moves on to the next open one, see beat_district());
+## the first time a District is beaten the Year advances by one. Dying never
+## advances it.
 func finish_round(result: Dictionary) -> void:
 	pestilence += int(result.get("pestilence", 0))
 	bones += int(result.get("bones", 0))
 	var reason := str(result.get("reason", ""))
-	if reason == "lead_rat_died":
+	year_turned_from = 0
+	if year_turns_on(reason, current_district):
+		year_turned_from = year
+		year_turned_district = current_district
 		year += 1
 	var dead: Variant = result.get("dead_houses")
 	if dead is Array:
@@ -239,18 +256,24 @@ func finish_round(result: Dictionary) -> void:
 		_beat(current_district)
 	last_colony_size = maxi(0, int(result.get("colony_size", 0)))
 	rounds_played += 1
-	# Clear Outbreak-scoped Mutations unless locked via Chronic Strain Keystone.
-	var keep: Array[String] = []
-	if not locked_mutation.is_empty() and stat("mutation_locks") >= 1.0 and active_mutations.has(locked_mutation):
-		keep.append(locked_mutation)
-	else:
-		locked_mutation = ""
-	active_mutations = keep
-	rerolls_used = 0
-	_roll_fresh_offers()
 	save_run()
 	wallet_changed.emit()
-	mutations_changed.emit()
+
+
+## The seed for what a Round re-rolls (who stands where, their types, the
+## Scraps); the layout keeps its own fixed seeds. It changes every Round
+## (rounds_played) and per District; `--seed=<n>` (after `--`) pins it.
+func round_seed() -> int:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			return int(arg.trim_prefix("--seed="))
+	return absi(hash([rounds_played, current_district, year])) % 1000003
+
+
+## True when a Round ending with `reason` in District `district_id` advances
+## the Year: only the first time that District's Exterminator is beaten.
+func year_turns_on(reason: String, district_id: String) -> bool:
+	return reason == "exterminator_beaten" and not beaten.has(district_id)
 
 
 func start_round() -> void:
@@ -279,6 +302,15 @@ func open_map() -> void:
 	go(MAP_SCENE)
 
 
+## The Year cutscene (after a District's first win), which then opens the tree.
+func open_year_cutscene() -> void:
+	get_tree().paused = false
+	if not ResourceLoader.exists(YEAR_SCENE):
+		open_tree()
+		return
+	go(YEAR_SCENE)
+
+
 func open_tree() -> void:
 	get_tree().paused = false
 	if not ResourceLoader.exists(TREE_SCENE):
@@ -290,19 +322,32 @@ func open_tree() -> void:
 
 # ---------------------------------------------------------------------- results
 ## True when `stats` (RoundDirector result["stats"]) beats the District's best
-## Round: more houses fallen than before (the first Round counts with any).
+## Round: a fuller Outcry, then (at equal Outcry) beating the Exterminator
+## where the best didn't. The first Round counts with any Outcry.
 func is_best_round(district_id: String, stats: Dictionary) -> bool:
-	var houses := int(stats.get("houses_fallen", 0))
+	var o := float(stats.get("outcry", 0.0))
+	var won := bool(stats.get("exterminator_beaten", false))
 	if not best_stats.has(district_id):
-		return houses > 0
-	return houses > int((best_stats[district_id] as Dictionary).get("houses_fallen", 0))
+		return o > 0.0 or won
+	var b := best_stats[district_id] as Dictionary
+	var bo := float(b.get("outcry", 0.0))
+	if not is_equal_approx(o, bo):
+		return o > bo
+	return won and not bool(b.get("exterminator_beaten", false))
 
 
-## Keeps the Round with the most houses fallen in this District (saved by the caller).
+## The District's best Round so far ({} when none): outcry, exterminator_beaten, ...
+func best_round(district_id: String) -> Dictionary:
+	return best_stats.get(district_id, {}) as Dictionary
+
+
+## Keeps the District's best Round (see is_best_round; saved by the caller).
 func _record_best(district_id: String, stats: Dictionary) -> void:
 	if best_stats.has(district_id) and not is_best_round(district_id, stats):
 		return
 	best_stats[district_id] = {
+		"outcry": float(stats.get("outcry", 0.0)),
+		"exterminator_beaten": bool(stats.get("exterminator_beaten", false)),
 		"houses_fallen": int(stats.get("houses_fallen", 0)),
 		"infection": float(stats.get("infection", 0.0)),
 		"peak_colony": int(stats.get("peak_colony", 0)),
@@ -546,104 +591,16 @@ static func _load_nodes(dir_path: String) -> Array[UpgradeNodeDef]:
 	return out
 
 
-# ---------------------------------------------------------------------- mutations (Evolve shop)
-func ensure_mutation_offers() -> void:
-	if mutation_offers.is_empty():
-		_roll_fresh_offers()
-
-
-func _roll_fresh_offers() -> void:
-	_mut_rng.randomize()
-	var exclude: Array[String] = active_mutations.duplicate()
-	mutation_offers = Mutations.roll_offers(Mutations.OFFER_COUNT, exclude, rounds_played, _mut_rng)
-
-
-func has_mutation(id: String) -> bool:
-	return active_mutations.has(id)
-
-
-func mutation_sum(key: String, default_val := 0.0) -> float:
-	var sum := default_val
-	for id in active_mutations:
-		var d := Mutations.get_def(id)
-		var eff: Dictionary = d.get("effects", {})
-		if eff.has(key):
-			sum += float(eff[key])
-	return sum
-
-
-func mutation_mult(key: String) -> float:
-	var m := 1.0
-	for id in active_mutations:
-		var d := Mutations.get_def(id)
-		var eff: Dictionary = d.get("effects", {})
-		if eff.has(key):
-			m *= float(eff[key])
-	return m
-
-
-func reroll_cost() -> int:
-	return Mutations.BASE_REROLL_P + rerolls_used * Mutations.REROLL_STEP_P
-
-
-func can_buy_mutation(id: String) -> bool:
-	if active_mutations.size() >= Mutations.MAX_ACTIVE or active_mutations.has(id):
-		return false
-	var d := Mutations.get_def(id)
-	if d.is_empty():
-		return false
-	return pestilence >= int(d["cost_p"]) and bones >= int(d["cost_b"])
-
-
-func buy_mutation(id: String) -> bool:
-	if not can_buy_mutation(id):
-		return false
-	var d := Mutations.get_def(id)
-	pestilence -= int(d["cost_p"])
-	bones -= int(d["cost_b"])
-	active_mutations.append(id)
-	mutation_offers.erase(id)
-	save_run()
-	wallet_changed.emit()
-	mutations_changed.emit()
-	return true
-
-
-func reroll_mutations() -> bool:
-	var cost := reroll_cost()
-	if pestilence < cost:
-		return false
-	pestilence -= cost
-	rerolls_used += 1
-	_roll_fresh_offers()
-	save_run()
-	wallet_changed.emit()
-	mutations_changed.emit()
-	return true
-
-
-func toggle_lock_mutation(id: String) -> bool:
-	if stat("mutation_locks") < 1.0 or not active_mutations.has(id):
-		return false
-	locked_mutation = "" if locked_mutation == id else id
-	save_run()
-	mutations_changed.emit()
-	return true
-
-
 # ---------------------------------------------------------------------- save
 func save_run() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("run", "version", SAVE_VERSION)
 	cfg.set_value("run", "year", _saved_year if _saved_year >= 0 else year)
 	cfg.set_value("run", "pestilence", pestilence)
 	cfg.set_value("run", "bones", bones)
 	cfg.set_value("run", "last_colony_size", last_colony_size)
 	cfg.set_value("run", "rounds_played", rounds_played)
 	cfg.set_value("run", "district", _saved_district if not _saved_district.is_empty() else current_district)
-	cfg.set_value("mutations", "active", active_mutations)
-	cfg.set_value("mutations", "offers", mutation_offers)
-	cfg.set_value("mutations", "locked", locked_mutation)
-	cfg.set_value("mutations", "rerolls", rerolls_used)
 	for id: String in levels:
 		cfg.set_value("levels", id, int(levels[id]))
 	for id: String in beaten:
@@ -659,11 +616,16 @@ func save_run() -> void:
 		push_warning("Run: could not save %s (error %d)" % [save_path, err])
 
 
-## Loads the save; missing keys (or no save at all) keep their defaults.
+## Loads the save; missing keys (or no save at all) keep their defaults. A save
+## from before SAVE_VERSION is wiped instead. Levels of nodes that no longer
+## exist are dropped.
 func load_run() -> void:
 	_set_defaults()
 	var cfg := ConfigFile.new()
-	if cfg.load(save_path) == OK:
+	if cfg.load(save_path) == OK and int(cfg.get_value("run", "version", 0)) != SAVE_VERSION:
+		push_warning("Run: old save layout, starting a new Run")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	elif cfg.load(save_path) == OK:
 		year = int(cfg.get_value("run", "year", START_YEAR))
 		pestilence = maxi(0, int(cfg.get_value("run", "pestilence", 0)))
 		bones = maxi(0, int(cfg.get_value("run", "bones", 0)))
@@ -695,25 +657,11 @@ func load_run() -> void:
 		if cfg.has_section("levels"):
 			for id in cfg.get_section_keys("levels"):
 				var lv := int(cfg.get_value("levels", id, 0))
-				if lv > 0:
-					levels[id] = lv
-		if cfg.has_section("mutations"):
-			var am: Variant = cfg.get_value("mutations", "active", [])
-			if am is Array:
-				for s in am:
-					if not Mutations.get_def(str(s)).is_empty():
-						active_mutations.append(str(s))
-			var om: Variant = cfg.get_value("mutations", "offers", [])
-			if om is Array:
-				for s in om:
-					if not Mutations.get_def(str(s)).is_empty():
-						mutation_offers.append(str(s))
-			locked_mutation = str(cfg.get_value("mutations", "locked", ""))
-			rerolls_used = maxi(0, int(cfg.get_value("mutations", "rerolls", 0)))
-	ensure_mutation_offers()
+				var node := find_node_def(id)
+				if lv > 0 and node != null:
+					levels[id] = mini(lv, node.max_level)
 	wallet_changed.emit()
 	upgrades_changed.emit()
-	mutations_changed.emit()
 
 
 ## Wipes the save and starts a new Run (--fresh).
@@ -737,7 +685,3 @@ func _set_defaults() -> void:
 	best_dead_houses = {}
 	layouts = {}
 	best_stats = {}
-	active_mutations = []
-	mutation_offers = []
-	locked_mutation = ""
-	rerolls_used = 0

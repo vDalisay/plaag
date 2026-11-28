@@ -1,9 +1,9 @@
 ## Contagion (M7, behind the "unlock_contagion" upgrade): townsfolk pass the
 ## plague to each other. Every `interval` s each infected, living, outdoor
 ## townsperson rolls `chance` for each living, uninfected, outdoor townsperson
-## within `radius` (ground plane); a success calls Infection.bite(BITE_CHUNK,
-## BITE_RATE) on them. Exterminators (and their terrier) never catch or spread
-## it. Neighbours are found through a coarse grid (cell = radius) rebuilt on
+## within `radius` (ground plane); a success gives them the slow plague
+## (Infection.catch_plague(SLOW_RATE, BITE_CHUNK)), which kills over time.
+## Exterminators (and their terrier) never catch or spread it. Neighbours are found through a coarse grid (cell = radius) rebuilt on
 ## each roll, so a roll costs about O(people). Each success shows a red cough
 ## cloud drifting from the sick person's mouth to the one who caught it (the
 ## pooled Vfx "contagion" burst, scripts/vfx/vfx.gd).
@@ -16,7 +16,8 @@ extends Node3D
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 
 const BITE_CHUNK := 1.0
-const BITE_RATE := 0.1
+## %/s the slow plague climbs once caught (about 25 s to death).
+const SLOW_RATE := 4.0
 const DEFAULT_RADIUS := 1.8
 const DEFAULT_CHANCE := 0.10
 const DEFAULT_INTERVAL := 1.5
@@ -145,7 +146,7 @@ func tick() -> int:
 					if ddx * ddx + ddz * ddz > r2 or infs[j].is_infected() or infs[j].is_dead():
 						continue
 					if rng.randf() < chance:
-						infs[j].bite(BITE_CHUNK, BITE_RATE)
+						infs[j].catch_plague(SLOW_RATE, BITE_CHUNK)
 						n_hit += 1
 						if _clouds < MAX_LINES:
 							_clouds += 1

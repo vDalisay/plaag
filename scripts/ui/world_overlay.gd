@@ -187,14 +187,6 @@ func _spawn_number(world: Vector3, amount: float, resisted := false) -> void:
 	_numbers.append([world, text, 0.0, col])
 
 
-## Floating "+Ns" timer bonus popup when a timer skill or mutation triggers.
-func add_time_pop(seconds: float, world_pos: Vector3) -> void:
-	if _numbers.size() >= NUMBER_MAX:
-		_numbers.remove_at(0)
-	var txt := "+%.1fs" % seconds if absf(seconds - roundf(seconds)) > 0.05 else "+%ds" % roundi(seconds)
-	_numbers.append([world_pos + Vector3.UP * NUMBER_HEIGHT, txt, 0.0, UiKit.AMBER])
-
-
 func _target(kind: String) -> Vector2:
 	if not target_for.is_valid():
 		return Vector2.INF
@@ -250,11 +242,14 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 
 
 ## Floating icon-driven "[E] [Door] • •" doorway prompt (Show, don't tell!).
+## While Surging it marks the house the door button would Raid instead.
 func _draw_hide_prompt(cam: Camera3D) -> void:
 	var col := get_tree().get_first_node_in_group("colony")
 	if col == null or not col.has_method("hide_candidate"):
 		return
-	var house: House = col.call("hide_candidate") as House
+	# While Surging the door button Raids instead: point at that house.
+	var raid_mode := bool(col.get("surging"))
+	var house: House = (col.call("raid_candidate") if raid_mode else col.call("hide_candidate")) as House
 	if house == null or not is_instance_valid(house):
 		return
 	var door_pos := house.door_position + Vector3(0.0, 1.85, 0.0)
@@ -262,7 +257,7 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 		return
 	var p := cam.unproject_position(door_pos)
 	p.y += sin(_time * 4.5) * 3.0
-	var key := UiKit.prompt("hide")
+	var key := UiKit.prompt("door")
 	var fs := UiKit.SIZE_SMALL + 1
 	var kw := _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var living := house.living_occupants().size()
@@ -273,13 +268,13 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 	var rect := Rect2(p - Vector2(box_w * 0.5, box_h), Vector2(box_w, box_h))
 	draw_rect(rect.grow(1.0), Color(UiKit.INK, 0.85))
 	draw_rect(rect, Color(UiKit.PARCHMENT_LIGHT, 0.95))
-	draw_rect(rect, UiKit.AMBER, false, 2.0)
+	draw_rect(rect, UiKit.RED if raid_mode else UiKit.AMBER, false, 2.0)
 	# Keycap box
 	var cap := Rect2(rect.position + Vector2(5, 4), Vector2(kw + 10.0, box_h - 8.0))
 	draw_rect(cap, UiKit.INK)
 	draw_string(_font, Vector2(cap.position.x + 5.0, cap.get_center().y + fs * 0.34), key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.PARCHMENT_LIGHT)
 	# Crisp Door icon (no prose word!)
-	UiIcons.draw(self, "door", Vector2(cap.end.x + 12.0, rect.get_center().y), 16.0, UiKit.INK)
+	UiIcons.draw(self, "raid" if raid_mode else "door", Vector2(cap.end.x + 12.0, rect.get_center().y), 16.0, UiKit.INK)
 	# Occupant pips
 	var px := cap.end.x + 26.0
 	var py := rect.get_center().y

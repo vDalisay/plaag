@@ -9,6 +9,9 @@
 ## are never counted in population, Pestilence or Bones. When an Exterminator
 ## emits `beaten`, the director pays EXTERMINATOR_BONES and ends the Round
 ## with "exterminator_beaten".
+## Outcry: every counted death fills it by 1 / outcry_deaths (set by the
+## District from DistrictDef.outcry_deaths_in(Year)). Full, it emits
+## `outcry_full` once and the Spawner summons the Exterminator. It never drains.
 ## Vigilance (M5): the in-Round difficulty the Spawner reads. It starts at the
 ## Year's start_vigilance and rises by (1 + 0.1 * (Year - 1347)) per minute.
 ## It reads as four named tiers (VIGILANCE_TIERS: Calm, Wary, Alarmed, Hunting);
@@ -32,7 +35,8 @@ signal vigilance_tier_changed(tier: int)
 signal payout(kind: String, amount: int, world_pos: Vector3)
 signal bite_landed(target: Node3D, chunk: float)
 signal house_fallen(house: Node3D)
-signal time_added(seconds: float, world_pos: Vector3)
+## The Outcry filled: the Spawner summons the District's Exterminator.
+signal outcry_full
 
 const YEAR_TABLE := "res://data/year_table.tres"
 const START_YEAR := 1347
@@ -41,7 +45,11 @@ const EXTERMINATOR_BONES := 10
 ## Vigilance tiers: the upper bound of each and its name (the last has none).
 const VIGILANCE_TIERS := [[0.5, "Calm"], [1.0, "Wary"], [2.0, "Alarmed"], [INF, "Hunting"]]
 
-@export var round_length := 90.0
+## The Candle: a fixed length that only the Upgrade Tree extends (via
+## Run.stat("round_length")). Nothing during a Round adds time to it.
+@export var round_length := 75.0
+## Deaths that fill the Outcry this Round (the District sets it before _ready).
+@export var outcry_deaths := 12
 
 var time_left: float
 var pestilence := 0     # +1 per townsperson on first infection
@@ -60,19 +68,19 @@ var peak_colony := 0    # most Adults + Pups at once
 var pups_born := 0      # Pups born this Round (the Colony's births)
 var houses_fallen := 0  # houses whose residents all died this Round
 var bounty := 0         # Bones paid for beating the Exterminator
-var timer_freeze_left := 0.0  # Dread Silence: freezes Bell countdown
-var timer_slowed := false     # Feast of St. Vitus: true while slowed by gorging
+var scraps := 0         # Scraps the Lead Rat picked up
+var scrap_pestilence := 0  # of `pestilence`, what Scraps paid
+var scrap_bones := 0       # of `bones`, what Scraps paid
+var outcry := 0.0       # 0..1: deaths / outcry_deaths; 1 summons the Exterminator
+var outcry_count := 0   # counted deaths toward the Outcry
+var _outcry_sent := false
 
 var _registered := {}   # instance id -> true
 var _ended := false
 var _vigilance_sent := -1.0
 var _births_at_start := -1
 var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound signals connected once)
-var _death_time_earned := 0.0
-var _deaths_for_heal := 0
 var _bites_for_spawn := 0
-var _bonus_p_acc := 0.0
-var _bonus_b_acc := 0.0
 
 
 func _ready() -> void:
@@ -89,21 +97,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _ended or get_tree().paused:
 		return
-	var run := get_node_or_null("/root/Run")
-	timer_slowed = false
-	if timer_freeze_left > 0.0:
-		timer_freeze_left = maxf(0.0, timer_freeze_left - delta)
-	else:
-		var t_scale := 1.0
-		if run != null and run.has_method("has_mutation") and bool(run.call("has_mutation", "st_vitus")):
-			var col := get_tree().get_first_node_in_group("colony")
-			if col != null and float(col.get("gorge_intensity")) > 0.05:
-				t_scale = float(run.call("mutation_mult", "gorge_timer_scale"))
-				timer_slowed = true
-		time_left = maxf(0.0, time_left - delta * t_scale)
+	time_left = maxf(0.0, time_left - delta)
 	elapsed += delta
-	var vig_mult := float(run.call("mutation_mult", "vigilance_mult")) if (run != null and run.has_method("mutation_mult")) else 1.0
-	vigilance = vigilance_at(elapsed * vig_mult)
+	vigilance = vigilance_at(elapsed)
 	if absf(vigilance - _vigilance_sent) >= 0.005:
 		_vigilance_sent = vigilance
 		vigilance_changed.emit(vigilance)
@@ -114,14 +110,6 @@ func _process(delta: float) -> void:
 	_track_colony()
 	if time_left <= 0.0:
 		end_round("timer")
-
-
-## Adds `seconds` to the Bell timer and emits time_added for HUD "+Ns" hourglass FX.
-func add_time(seconds: float, world_pos := Vector3.ZERO) -> void:
-	if _ended or seconds <= 0.0:
-		return
-	time_left += seconds
-	time_added.emit(seconds, world_pos)
 
 
 ## Vigilance after `t` seconds of this Round in the current Year.
@@ -205,7 +193,7 @@ func end_round(reason: String) -> void:
 		"bounty": bounty,
 		"stats": {
 			"elapsed": elapsed,
-			"infected": pestilence,
+			"infected": pestilence - scrap_pestilence,
 			"dead": dead_count,
 			"population": population,
 			"houses_fallen": houses_fallen,
@@ -213,6 +201,13 @@ func end_round(reason: String) -> void:
 			"bites": bites,
 			"pups_born": pups_born,
 			"infection": district_infection(),
+			"outcry": outcry,
+			"scraps": scraps,
+			"scrap_pestilence": scrap_pestilence,
+			"scrap_bones": scrap_bones,
+			"outcry_count": outcry_count,
+			"outcry_deaths": outcry_deaths,
+			"exterminator_beaten": reason == "exterminator_beaten",
 		},
 	}
 	round_ended.emit(reason)
@@ -306,16 +301,6 @@ func _on_house_died(h: Node) -> void:
 	if _ended:
 		return
 	houses_fallen += 1
-	var run := get_node_or_null("/root/Run")
-	if run != null:
-		var bonus := float(run.call("stat", "house_time_bonus")) + (float(run.call("mutation_sum", "house_time_bonus")) if run.has_method("mutation_sum") else 0.0)
-		var pos := (h.get("door_position") as Vector3) if (h != null and h.get("door_position") is Vector3) else _where(h as Node3D)
-		if bonus > 0.0:
-			add_time(bonus, pos)
-		if run.has_method("mutation_sum") and float(run.call("mutation_sum", "house_heal")) >= 1.0:
-			var lead := get_tree().get_first_node_in_group("lead_rat")
-			if lead != null and lead.has_method("heal"):
-				lead.call("heal", 1)
 	stats_changed.emit()
 	house_fallen.emit(h as Node3D)
 
@@ -333,20 +318,6 @@ func _watch_exterminator(n: Node) -> void:
 	if inf != null and inf.has_signal("bitten") and n is Node3D and not _watched.has(Vector2i(id, 1)):
 		_watched[Vector2i(id, 1)] = true
 		inf.connect("bitten", _on_bitten.bind(n))
-	if inf != null and inf.has_signal("cleanse_broken") and n is Node3D and not _watched.has(Vector2i(id, 3)):
-		_watched[Vector2i(id, 3)] = true
-		inf.connect("cleanse_broken", _on_boss_cleanse_broken.bind(n))
-
-
-func _on_boss_cleanse_broken(n: Node3D) -> void:
-	if _ended:
-		return
-	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_sum"):
-		var freeze := float(run.call("mutation_sum", "cleanse_break_freeze"))
-		if freeze > 0.0:
-			timer_freeze_left = maxf(timer_freeze_left, freeze)
-			time_added.emit(freeze, _where(n))
 
 
 func _on_exterminator_beaten(n: Node = null) -> void:
@@ -399,14 +370,6 @@ func _watch_lead_rat_id(id: int) -> void:
 
 func _on_infected(t: Node3D) -> void:
 	var gain := 1
-	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_mult"):
-		var mult := float(run.call("mutation_mult", "payout_mult"))
-		if mult > 1.0:
-			_bonus_p_acc += mult - 1.0
-			while _bonus_p_acc >= 1.0:
-				_bonus_p_acc -= 1.0
-				gain += 1
 	pestilence += gain
 	infected_count += 1
 	stats_changed.emit()
@@ -415,34 +378,39 @@ func _on_infected(t: Node3D) -> void:
 
 func _on_died(t: Node3D) -> void:
 	var gain := 1
-	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_mult"):
-		var mult := float(run.call("mutation_mult", "payout_mult"))
-		if mult > 1.0:
-			_bonus_b_acc += mult - 1.0
-			while _bonus_b_acc >= 1.0:
-				_bonus_b_acc -= 1.0
-				gain += 1
 	bones += gain
 	dead_count += 1
 	infected_count = maxi(0, infected_count - 1)
-	if run != null and run.has_method("mutation_sum"):
-		var t_add := float(run.call("mutation_sum", "death_time_bonus"))
-		var t_cap := float(run.call("mutation_sum", "death_time_cap"))
-		if t_add > 0.0 and _death_time_earned < t_cap:
-			var clamped := minf(t_add, t_cap - _death_time_earned)
-			_death_time_earned += clamped
-			add_time(clamped, _where(t))
-		var heal_every := int(run.call("mutation_sum", "deaths_per_heal"))
-		if heal_every > 0:
-			_deaths_for_heal += 1
-			if _deaths_for_heal >= heal_every:
-				_deaths_for_heal = 0
-				var lead := get_tree().get_first_node_in_group("lead_rat")
-				if lead != null and lead.has_method("heal"):
-					lead.call("heal", 1)
+	add_outcry(1)
 	stats_changed.emit()
 	payout.emit("bones", gain, _where(t))
+
+
+## A Scrap picked up at `pos`: pays its fixed Pestilence / Bones (as payouts).
+func add_scrap(p: int, b: int, pos: Vector3) -> void:
+	if _ended:
+		return
+	scraps += 1
+	scrap_pestilence += p
+	scrap_bones += b
+	if p > 0:
+		pestilence += p
+		payout.emit("pestilence", p, pos)
+	if b > 0:
+		bones += b
+		payout.emit("bones", b, pos)
+	stats_changed.emit()
+
+
+## Adds `n` deaths to the Outcry; emits outcry_full the first time it fills.
+func add_outcry(n: int) -> void:
+	if _ended:
+		return
+	outcry_count += n
+	outcry = clampf(float(outcry_count) / float(maxi(1, outcry_deaths)), 0.0, 1.0)
+	if outcry >= 1.0 and not _outcry_sent:
+		_outcry_sent = true
+		outcry_full.emit()
 
 
 func _on_bitten(chunk: float, t: Node3D) -> void:
@@ -450,8 +418,8 @@ func _on_bitten(chunk: float, t: Node3D) -> void:
 		return
 	bites += 1
 	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("mutation_sum"):
-		var per := int(run.call("mutation_sum", "bites_per_spawn"))
+	if run != null and run.has_method("stat"):
+		var per := int(run.call("stat", "bites_per_spawn"))
 		if per > 0:
 			_bites_for_spawn += 1
 			if _bites_for_spawn >= per:
