@@ -2,6 +2,8 @@
 ## smoke, the crows, the laundry and shop signs, the water ripples, the
 ## lantern flicker, the plague stain on the page and what happens to a house
 ## when it falls (its windows go dark, its chimney goes cold, crows gather).
+## Its Decay child (decay.gd) rots the scene as the Outcry fills; the lanterns
+## gutter with it.
 ## The District builds it after its meshes are merged and hands it what it
 ## knows (setup()). Reads Settings.effects_level duck-typed (1 Full, 0
 ## Reduced) and Settings.reduce_motion, and follows Settings.changed.
@@ -16,6 +18,7 @@ const Smoke := preload("res://scripts/world/chimney_smoke.gd")
 const Crows := preload("res://scripts/world/crows.gd")
 const Sway := preload("res://scripts/world/sway.gd")
 const Ripples := preload("res://scripts/world/ripples.gd")
+const DecayScript := preload("res://scripts/world/decay.gd")
 
 const SMOKE_CAP := 72
 ## Plague stain: District Infection (0..1) where it starts and where it is full,
@@ -31,6 +34,7 @@ var smoke: Node3D
 var crows: Node3D
 var sway: Node3D
 var ripples: Node3D
+var decay: Node
 var effects_level := 1
 
 var _kit: Props
@@ -109,6 +113,11 @@ func setup(kit: Props, info: Dictionary) -> void:
 
 	if _overlay:
 		_overlay.set_shader_parameter("glow_lift", GLOW_LIFT)
+	decay = DecayScript.new()
+	decay.name = "Decay"
+	add_child(decay)
+	decay.call("setup", {"overlay": _overlay, "sun": info.get("sun"), "fill": info.get("fill"),
+		"environment": info.get("environment"), "crows": crows})
 	_parse_args()
 	_apply_settings()
 	var settings := get_node_or_null("/root/Settings")
@@ -225,10 +234,14 @@ func _update_stain(delta: float) -> void:
 ## A slow, smooth wobble of each lantern's glow (never a flash).
 func _update_lanterns() -> void:
 	var amp := 0.1 if _reduce_motion else 0.2
+	# Decay: the lanterns burn lower and gutter more.
+	var rot := float(decay.get("value")) if decay else 0.0
+	var dim := 1.0 - 0.5 * rot
+	amp *= 1.0 + 1.5 * rot
 	for k in _lanterns.size():
 		var ph := k * 2.3
 		var w := 0.55 * sin(_time * 2.1 + ph) + 0.3 * sin(_time * 3.4 + ph * 1.7) + 0.15 * sin(_time * 0.9 + ph * 0.6)
-		_lanterns[k].emission_energy_multiplier = _lantern_base[k] * (1.0 + w * amp)
+		_lanterns[k].emission_energy_multiplier = _lantern_base[k] * dim * maxf(0.0, 1.0 + w * amp)
 
 
 # ---------------------------------------------------------------------- houses

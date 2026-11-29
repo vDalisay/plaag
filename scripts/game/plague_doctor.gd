@@ -67,38 +67,13 @@ var _lunge_origin := Vector3.ZERO
 var _telegraph: DangerZone
 var _fill: Node3D
 var _censer: Node3D
-var _cane_arm: Node3D
 var _herb_left := 0.0
 var _trail_left := 0.0
 
 
 func _build() -> void:
-	var fig := _props.figure(_visual, Vector3.ZERO, 0.0, "doctor", 1.2)
-	# The beak mask: a long pale cone over the face, ink-rimmed lenses.
-	var beak := _props.node(fig, Vector3(0, 2.02, 0.2))
-	beak.name = "Beak"
-	_props.part(beak, _props.cyl(0.0, 0.14, 0.85, 10), Props.STONE, Vector3(0, -0.08, 0.4), Vector3(98, 0, 0))
-	_props.strip(beak, Vector3(0, 0.07, 0.02), Vector3(0, -0.13, 0.8), 0.03, Props.TIMBER)
-	for s: float in [-1.0, 1.0]:
-		_props.part(beak, _props.torus(0.065, 0.03), Props.INK, Vector3(s * 0.1, 0.1, 0.03), Vector3(90, 0, 0))
-		_props.part(beak, _props.sphere(0.05, 8), Props.INK, Vector3(s * 0.1, 0.1, 0.03), Vector3.ZERO, Vector3(1, 1, 0.4))
-	# A wider brim on the red hat.
-	for c: Node in fig.get_children():
-		var n3 := c as Node3D
-		if n3 != null and not (n3 is MeshInstance3D) and n3.position.y > 2.2:
-			_props.part(n3, _props.cyl(0.46, 0.48, 0.03, 20), Props.RED, Vector3(0, -0.01, 0))
-	# The cane in the right hand, down to the ground, with a pale knob.
-	_cane_arm = _props.node(fig, Vector3(0.5, 0.78, 0.18))
-	_cane_arm.name = "Cane"
-	_props.strip(_cane_arm, Vector3(0, 0.25, 0), Vector3(0.08, -0.78, 0.22), 0.06, Props.TIMBER)
-	_props.part(_cane_arm, _props.sphere(0.07, 8), Props.STONE, Vector3(0, 0.28, 0))
-	# The censer on a chain from the left hand.
-	_censer = _props.node(fig, Vector3(-0.48, 0.74, 0.1))
-	_censer.name = "Censer"
-	_props.strip(_censer, Vector3.ZERO, Vector3(0, -0.32, 0), 0.025, Props.INK)
-	_props.part(_censer, _props.sphere(0.11, 8), Props.TIMBER, Vector3(0, -0.4, 0))
-	_props.part(_censer, _props.cyl(0.0, 0.07, 0.1, 6), Props.TIMBER, Vector3(0, -0.27, 0))
-	tint_color(fig, Props.RED, Props.TAIL)
+	load_model(preload("res://Assets/characters/plague_doctor/plague_doctor.glb"))
+	_censer = _model.socket(&"ChainTip")
 
 
 func _think(delta: float) -> void:
@@ -257,11 +232,6 @@ func pulse() -> int:
 ## The pulse: green puffs racing out to the radius, and the cane raised.
 func _pulse_ring() -> void:
 	Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, pulse_radius, pulse_expand)
-	# The cane is raised for the pulse.
-	if _cane_arm != null:
-		var ct := _cane_arm.create_tween()
-		ct.tween_property(_cane_arm, "rotation_degrees", Vector3(-35, 0, 0), 0.12)
-		ct.tween_property(_cane_arm, "rotation_degrees", Vector3.ZERO, 0.3)
 
 
 # ---------------------------------------------------------------------- incense
@@ -275,6 +245,7 @@ func incense_progress() -> float:
 
 ## Starts the telegraphed censer swing towards `towards` (the rats' centre).
 func begin_incense(towards: Vector3) -> void:
+	_model.action(&"incense", incense_windup / 0.61)
 	var off := flat(towards - global_position)
 	if off.length() > incense_reach:
 		off = off.normalized() * incense_reach
@@ -328,6 +299,7 @@ func _free_telegraph() -> void:
 
 ## Attack 4: Sanctified Cleanse Ritual — telegraphed wide sage ring.
 func begin_ritual() -> void:
+	_model.action(&"ritual", ritual_windup / 0.61)
 	_ritual_left = ritual_windup
 	_free_telegraph()
 	var pos := flat(global_position)
@@ -340,6 +312,7 @@ func begin_ritual() -> void:
 
 ## Attack 2: Alchemical Fire Flask — telegraphed landing ring -> burning fire patch.
 func begin_flask(at: Vector3) -> void:
+	_model.action(&"flask", flask_windup / 0.61)
 	_flask_at = flat(at)
 	_flask_left = flask_windup
 	_free_telegraph()
@@ -368,6 +341,7 @@ func _finish_flask() -> void:
 
 ## Attack 3: Beak-Cane Piercing Lunge — telegraphed corridor dash.
 func begin_lunge(at: Vector3) -> void:
+	_model.action(&"lunge", lunge_windup / 0.61)
 	_lunge_origin = flat(global_position)
 	var d := flat(at) - _lunge_origin
 	_lunge_dir = d.normalized() if d.length_squared() > 0.001 else global_basis.z
@@ -399,11 +373,7 @@ func _animate(delta: float) -> void:
 	if _censer == null:
 		return
 	if _incense_left > 0.0:
-		var t := incense_progress()
-		_censer.rotation.x = sin(t * TAU * 2.0) * 1.2 * t
 		_trail_left -= delta
 		if _trail_left <= 0.0:
 			_trail_left += 1.0 / TRAIL_RATE
 			Vfx.play(get_tree(), &"incense_trail", _censer.global_transform * Vector3(0, -0.4, 0))
-	else:
-		_censer.rotation.x = sin(_gait * 3.0) * 0.25

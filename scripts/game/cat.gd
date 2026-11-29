@@ -8,9 +8,7 @@
 class_name Cat
 extends CharacterBody3D
 
-const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
-const SCALE := 1.3
 const SPRINT := 7.0
 const FLEE_SPEED := 7.0
 const HUNT_RANGE := 10.0
@@ -39,9 +37,9 @@ var kills := 0
 var def: TownsfolkDef
 
 var _rng := RandomNumberGenerator.new()
-var _props: Props
 var _visual: Node3D
-var _tail: Node3D
+const CharacterModel := preload("res://scripts/game/character_model.gd")
+var _model: CharacterModel
 var _target_pos := Vector3.INF
 var _target: Node3D
 var _goal := Vector3.ZERO
@@ -68,7 +66,7 @@ func _ready() -> void:
 		_rng.randomize()
 	else:
 		_rng.seed = rng_seed
-	_props = Props.new(_rng.randi())
+	_rng.randi()  # Preserve the seeded wander sequence after the visual swap.
 	if wander_bounds.has_area() == false:
 		var p := global_position
 		wander_bounds = Rect2(p.x - WANDER_HALF, p.z - WANDER_HALF, WANDER_HALF * 2.0, WANDER_HALF * 2.0)
@@ -83,26 +81,16 @@ func _build() -> void:
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	var root := _props.node(_visual, Vector3.ZERO)
-	root.scale = Vector3.ONE * SCALE
-	var ink := Props.INK
-	_props.part(root, _props.sphere(0.3, 12), ink, Vector3(0, 0.42, -0.02), Vector3.ZERO, Vector3(0.8, 0.72, 1.6))
-	_props.part(root, _props.sphere(0.24, 10), ink, Vector3(0, 0.5, 0.3), Vector3.ZERO, Vector3(0.95, 0.9, 1.0))
-	for sx: float in [-1.0, 1.0]:
-		for z: float in [0.32, -0.34]:
-			_props.part(root, _props.cyl(0.045, 0.055, 0.34, 6), ink, Vector3(sx * 0.13, 0.17, z))
-	# Head and ears: tall pointed cones, splayed a little.
-	_props.part(root, _props.sphere(0.19, 10), ink, Vector3(0, 0.72, 0.56), Vector3.ZERO, Vector3(1.05, 0.9, 0.95))
-	_props.part(root, _props.cyl(0.03, 0.08, 0.1, 6), ink, Vector3(0, 0.67, 0.73), Vector3(70, 0, 0))
-	for sx: float in [-1.0, 1.0]:
-		_props.part(root, _props.cyl(0.0, 0.085, 0.26, 4), ink, Vector3(sx * 0.11, 0.95, 0.53), Vector3(-8, 45, sx * -16.0))
-		_props.part(root, _props.sphere(0.03, 6), Props.STONE, Vector3(sx * 0.075, 0.76, 0.72))
-	# Tail: up from the rump, curling forward at the top.
-	_tail = _props.node(root, Vector3(0, 0.5, -0.46))
-	var pts: Array[Vector3] = [Vector3.ZERO, Vector3(0, 0.3, -0.1), Vector3(0, 0.6, -0.08), Vector3(0, 0.8, 0.04),
-		Vector3(0, 0.86, 0.17)]
-	for i in pts.size() - 1:
-		_props.strip(_tail, pts[i], pts[i + 1], 0.075 - i * 0.008, ink)
+	_model = CharacterModel.new(_visual, preload("res://Assets/characters/cat/cat.glb"))
+
+
+## Cats currently have no infection or damage source. Scripted deaths can
+## play the terminal pose without introducing them to the townsfolk population.
+func die() -> void:
+	set_physics_process(false)
+	remove_from_group("cats")
+	velocity = Vector3.ZERO
+	_model.die(0.79)
 
 
 func _physics_process(delta: float) -> void:
@@ -195,6 +183,7 @@ func _hunt(delta: float) -> void:
 			_target.call("hit")
 			hit_ok = true
 		if hit_ok:
+			_model.action(&"bite")
 			Vfx.play(get_tree(), &"cat_pounce", _target_pos)
 			kills += 1
 			_pause_left = PAUSE
@@ -252,5 +241,4 @@ func _animate(delta: float) -> void:
 	var sit := 1.0 if mode == Mode.PAUSE else 0.0
 	_visual.position.y = bob - sit * 0.06
 	_visual.rotation.x = -0.18 * sit + (0.06 * sin(_gait * 2.0) if speed > 3.0 else 0.0)
-	_tail.rotation.z = sin(_gait * 0.6) * 0.25
-	_tail.rotation.x = -0.6 if mode == Mode.FLEE else 0.0   # streams out behind on the run
+	_model.gait(&"run" if speed > 3.0 else &"walk" if speed > 0.1 else &"idle")

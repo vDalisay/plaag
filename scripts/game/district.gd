@@ -688,6 +688,9 @@ func _add_ambient() -> void:
 		"signs": _signs,
 		"water": water,
 		"overlay": overlay.material_override as ShaderMaterial if overlay else null,
+		"sun": _sun,
+		"fill": get_node_or_null("Fill"),
+		"environment": ($WorldEnvironment as WorldEnvironment).environment if has_node("WorldEnvironment") else null,
 	})
 	_ambient.call("collect_lanterns", self)
 

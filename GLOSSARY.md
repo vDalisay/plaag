@@ -74,6 +74,10 @@ _Avoid_: Boss, hunter, rat-catcher (as the generic term)
 The town's alarm during a Round, shown as a bar that fills as people die. When it is full, the **Exterminator** arrives. How far you fill it is the main sign of how much stronger you have become.
 _Avoid_: Boss bar, alarm, Tocsin, Vigilance
 
+**Decay**:
+How far the District has rotted during a Round. It follows the **Outcry**: the light dims and cools, mist rises, lanterns gutter and crows gather. Every Round starts without it.
+_Avoid_: Corruption, gloom, plague stain
+
 **Infection**:
 A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
 _Avoid_: Health, HP, Resistance, damage

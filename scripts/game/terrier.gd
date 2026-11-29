@@ -1,5 +1,5 @@
-## The Rat-catcher's terrier (M6): a wiry, hatched sepia dog with an ink saddle,
-## folded ink ears, a pale beard, a short upright tail and an ink collar. Never
+## The Rat-catcher's terrier (M6): a wiry, hatched sepia dog with folded ears,
+## a pale beard, a back-tilted tail and an ink collar. Never
 ## solid ink, so it doesn't read as a cat or rat. It hunts only the Lead Rat at
 ## `run_speed`; within `lunge_range` it crouches for `windup` s over an INK ring
 ## at the spot it will spring at, then lunges there. If the Lead Rat is still
@@ -17,10 +17,6 @@ const Vfx := preload("res://scripts/vfx/vfx.gd")
 ## Run dust: a puff behind it this often while it hunts or lunges.
 const DUST_GAP := 0.08
 const CORPSE_INK := Color(0.34, 0.29, 0.24)
-const SCALE := 1.8
-## Coat: a mid sepia the shader hatches, so it reads apart from the solid-ink
-## cat and rats and from the bare parchment.
-const COAT := Color(0.42, 0.35, 0.27)
 const MEALS := 2
 ## Seconds sniffing a lost trail before giving up and trotting away from the house.
 const SNIFF_TIME := 1.2
@@ -49,7 +45,9 @@ var _dust_left := 0.0
 var _rng := RandomNumberGenerator.new()
 var _props: Props
 var _visual: Node3D
-var _tail: Node3D
+const CharacterModel := preload("res://scripts/game/character_model.gd")
+var _model: CharacterModel
+var _fur_color: Color
 var _body_mat: StandardMaterial3D
 var _mode_left := 0.0
 var _lunge_to := Vector3.ZERO
@@ -135,37 +133,9 @@ func _build() -> void:
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	var root := _props.node(_visual, Vector3.ZERO)
-	root.scale = Vector3.ONE * SCALE
-	var pale := COAT
-	_props.part(root, _props.box(Vector3(0.34, 0.3, 0.72)), pale, Vector3(0, 0.4, 0))
-	# A flat ink saddle marking across the back.
-	_props.part(root, _props.box(Vector3(0.36, 0.04, 0.26)), Props.INK, Vector3(0, 0.56, -0.14))
-	for sx: float in [-1.0, 1.0]:
-		for z: float in [0.26, -0.26]:
-			_props.part(root, _props.box(Vector3(0.09, 0.28, 0.09)), pale, Vector3(sx * 0.12, 0.14, z))
-			_props.part(root, _props.box(Vector3(0.1, 0.05, 0.13)), Props.INK, Vector3(sx * 0.12, 0.025, z + 0.02))
-	# Head: a square skull and muzzle, an ink nose, a pale beard, ink eyes.
-	var head := _props.node(root, Vector3(0, 0.62, 0.42))
-	_props.part(head, _props.box(Vector3(0.28, 0.26, 0.26)), pale, Vector3.ZERO)
-	_props.part(head, _props.box(Vector3(0.2, 0.16, 0.2)), pale, Vector3(0, -0.05, 0.2))
-	_props.part(head, _props.sphere(0.05, 6), Props.INK, Vector3(0, -0.01, 0.31))
-	_props.part(head, _props.box(Vector3(0.18, 0.1, 0.06)), Props.STONE, Vector3(0, -0.15, 0.25))
-	for sx: float in [-1.0, 1.0]:
-		_props.part(head, _props.sphere(0.03, 6), Props.INK, Vector3(sx * 0.08, 0.06, 0.13))
-		_props.part(head, _props.box(Vector3(0.05, 0.14, 0.12)), Props.INK, Vector3(sx * 0.16, 0.08, -0.02), Vector3(0, 0, sx * -35.0))
-	# Collar with a pale tag.
-	_props.part(root, _props.torus(0.15, 0.05), Props.INK, Vector3(0, 0.55, 0.3), Vector3(70, 0, 0))
-	_props.part(root, _props.cyl(0.04, 0.04, 0.02, 8), Props.STONE, Vector3(0, 0.44, 0.38), Vector3(70, 0, 0))
-	# Short tail straight up.
-	_tail = _props.node(root, Vector3(0, 0.52, -0.36))
-	_props.strip(_tail, Vector3.ZERO, Vector3(0, 0.26, -0.04), 0.06, Props.INK)
-	var shared := _props.mat(pale)
-	_body_mat = shared.duplicate() as StandardMaterial3D
-	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi.material_override == shared:
-			mi.material_override = _body_mat
+	_model = CharacterModel.new(_visual, preload("res://Assets/characters/terrier/terrier.glb"))
+	_body_mat = _model.private_material(&"Fur")
+	_fur_color = _body_mat.albedo_color
 
 
 func _physics_process(delta: float) -> void:
@@ -193,6 +163,7 @@ func _physics_process(delta: float) -> void:
 				_face(_lunge_to - global_position, delta * 14.0)
 				if _mode_left <= 0.0:
 					mode = Mode.LUNGE
+					_model.action(&"bite")
 					_mode_left = lunge_range * 1.4 / lunge_speed
 		Mode.LUNGE:
 			_lunge(lead, delta, slow)
@@ -215,6 +186,7 @@ func _physics_process(delta: float) -> void:
 			_face(_charge_dir, delta * 18.0)
 			if _mode_left <= 0.0:
 				mode = Mode.CHARGE
+				_model.action(&"bite")
 				_mode_left = _charge_dist / 14.5
 		Mode.CHARGE:
 			_do_charge(delta, slow)
@@ -391,7 +363,7 @@ func _animate() -> void:
 	_visual.position.y = absf(sin(_gait * 22.0)) * 0.015 * minf(speed, 7.0) - crouch * 0.08
 	_visual.rotation.x = 0.15 * crouch + 0.24 * sniff - (0.1 if mode == Mode.LUNGE else 0.0)
 	_visual.rotation.y = sin(_gait * 9.0) * 0.35 * sniff
-	_tail.rotation.z = sin(_gait * (20.0 if mode == Mode.PAUSE else 8.0)) * 0.4
+	_model.gait(&"walk" if mode == Mode.ROAM and speed > 0.1 else &"run" if speed > 2.0 else &"walk" if speed > 0.1 else &"idle")
 
 
 func _on_bitten(_chunk: float) -> void:
@@ -403,7 +375,7 @@ func _on_bitten(_chunk: float) -> void:
 func _on_infection_changed(value: float) -> void:
 	if mode == Mode.DEAD:
 		return
-	_body_mat.albedo_color = COAT.lerp(Props.RED, smoothstep(0.0, 65.0, value))
+	_body_mat.albedo_color = _fur_color.lerp(Props.RED, smoothstep(0.0, 65.0, value))
 
 
 func _on_died() -> void:
@@ -418,8 +390,9 @@ func _on_died() -> void:
 	_body_mat.albedo_color = CORPSE_INK
 	Vfx.play(get_tree(), &"plague_death", global_position)
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(_visual, "rotation", Vector3(0.0, 0.0, PI * 0.5), 0.32)
-	tw.tween_property(_visual, "position", Vector3(0.0, 0.22, 0.0), 0.32)
+	_visual.rotation = Vector3.ZERO
+	_visual.position = Vector3.ZERO
+	_model.die(0.32)
 	tw.tween_property(_visual, "scale", Vector3.ONE * 0.78, 0.32)
 
 

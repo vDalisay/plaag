@@ -596,6 +596,9 @@ func _test_outcry_and_best_round() -> void:
 	_check(is_equal_approx(rd.outcry, 1.0) and full[0] == 1, "The Outcry fills and summons once (full emitted %d)" % full[0])
 	rd.end_round("timer")
 	_check(is_equal_approx(float((rd.result["stats"] as Dictionary).get("outcry", 0.0)), 1.0), "The Round's stats carry its Outcry")
+	var decay := load("res://scripts/world/decay.gd")
+	_check(is_zero_approx(float(decay.call("from_outcry", 0.0))) and is_equal_approx(float(decay.call("from_outcry", 1.0)), 1.0)
+		and float(decay.call("from_outcry", 0.25)) > 0.25, "Decay follows the Outcry, and the first deaths already show")
 	root.get_tree().paused = false
 	host.queue_free()
 	var run := root.get_node_or_null("Run")

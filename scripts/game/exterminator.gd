@@ -36,6 +36,8 @@ var is_beaten := false
 
 var _rng := RandomNumberGenerator.new()
 var _props: Props
+const CharacterModel := preload("res://scripts/game/character_model.gd")
+var _model: CharacterModel
 var _visual: Node3D            # pivot at the feet; tilted for gait, toppled on death
 var _tint: Array[StandardMaterial3D] = []   # cloth that reddens with Infection
 var _tint_base: Array[Color] = []
@@ -116,8 +118,8 @@ var _last_deflect_ms := -10000
 
 func _animate(_delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var bob := absf(sin(_gait * 7.0)) * 0.05 * minf(speed, 2.0)
-	_visual.position.y = bob
+	if _model:
+		_model.gait(&"run" if speed > walk_speed * 1.2 else &"walk" if speed > 0.1 else &"idle")
 	if _recoil_left > 0.0:
 		_recoil_left = maxf(_recoil_left - _delta, 0.0)
 		var f := _recoil_left / 0.14
@@ -197,23 +199,18 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 
 # ---------------------------------------------------------------------- infection
-## Registers cloth materials (by colour) that redden as the Infection climbs:
-## every mesh under `root` using the Props material of `color` gets a copy.
-func tint_color(root: Node3D, color: Color, sick := Props.RED) -> void:
-	var shared := _props.mat(color)
-	var own := shared.duplicate() as StandardMaterial3D
-	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi.material_override == shared:
-			mi.material_override = own
-	_tint.append(own)
-	_tint_base.append(color)
-	_sick = sick
+func load_model(scene: PackedScene) -> void:
+	_model = CharacterModel.new(_visual, scene)
+	var cloth := _model.private_material(&"Cloth")
+	_tint.append(cloth)
+	_tint_base.append(cloth.albedo_color)
 
 
 func _on_bitten(_chunk: float) -> void:
 	if is_beaten:
 		return
+	if _model:
+		_model.action(&"hurt")
 	if infection.is_overwhelmed():
 		_recoil_left = 0.14
 		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.45, 0.35), 0.08)
@@ -265,12 +262,8 @@ func _on_died() -> void:
 		m.emission_enabled = false
 	GameFeel.hitstop(get_tree(), 0.13, 0.05, 3)
 	GameFeel.shake_camera(get_tree(), 0.55)
-	# Topples over; the tween keeps playing through the Round-end pause.
-	var side := 1.0 if _rng.randf() < 0.5 else -1.0
-	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
-	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(_visual, "rotation", Vector3(0.0, 0.0, side * PI * 0.5), 0.6)
-	tw.tween_property(_visual, "position", Vector3(0.0, 0.5, 0.0), 0.6)
+	if _model:
+		_model.die(0.6, true)
 	# A big red miasma bloom (the Round ends on this frame; it shows frozen).
 	Vfx.play(get_tree(), &"ext_beaten", global_position)
 	beaten.emit()

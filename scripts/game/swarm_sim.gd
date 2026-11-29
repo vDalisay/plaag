@@ -9,7 +9,6 @@
 class_name SwarmSim
 extends RefCounted
 
-const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 
 const MAX_RATS := 3500
@@ -190,11 +189,9 @@ func _grow(new_cap: int) -> void:
 
 func _build_multimeshes() -> void:
 	var mesh := _build_rat_mesh()
-	# Albedo comes from the per-instance colour: ink, bleeding to red when hurt.
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.WHITE
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/swarm_rat_vat.gdshader")
+	mat.set_shader_parameter("run_offsets", preload("res://Assets/characters/swarm_rat/swarm_rat_vat.png"))
 
 	_adult_mm = MultiMesh.new()
 	_adult_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -210,12 +207,6 @@ func _build_multimeshes() -> void:
 	_adult_mmi.custom_aabb = AABB(Vector3(-120, -4, -120), Vector3(240, 12, 240))
 	_colony.add_child(_adult_mmi)
 
-	var pup_mat := StandardMaterial3D.new()
-	# Distinct warm ash-sepia tint so Pups read clearly inside the ink-black Adult swarm.
-	# (the instance colour, see _pack tint; base 0.46, 0.38, 0.30)
-	pup_mat.albedo_color = Color.WHITE
-	pup_mat.vertex_color_use_as_albedo = true
-	pup_mat.roughness = 0.95
 	_pup_mm = MultiMesh.new()
 	_pup_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_pup_mm.use_colors = true
@@ -225,29 +216,18 @@ func _build_multimeshes() -> void:
 	_pup_mmi = MultiMeshInstance3D.new()
 	_pup_mmi.name = "SwarmPups"
 	_pup_mmi.multimesh = _pup_mm
-	_pup_mmi.material_override = pup_mat
+	_pup_mmi.material_override = mat
 	_pup_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pup_mmi.custom_aabb = AABB(Vector3(-120, -4, -120), Vector3(240, 12, 240))
 	_colony.add_child(_pup_mmi)
 
 
-## Builds one compact merged rat ArrayMesh matching Props.rat() silhouette.
 func _build_rat_mesh() -> ArrayMesh:
-	var tmp := Node3D.new()
-	var kit := Props.new(41)
-	kit.rat(tmp, Vector3.ZERO, 0.0, 1.0)
-	var items: Array = []
-	for n: Node in tmp.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var xf := MeshBatcher._relative(mi, tmp)
-		for s in mi.mesh.get_surface_count():
-			var pa := MeshBatcher.part_arrays(mi.mesh, s)
-			items.append([pa[0], xf * (pa[1] as Transform3D)])
-	var merged := MeshBatcher._build(items)
-	tmp.free()
-	return merged
+	var source := preload("res://Assets/characters/swarm_rat/swarm_rat.glb").instantiate()
+	var mi := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mesh := mi.mesh as ArrayMesh
+	source.free()
+	return mesh
 
 
 # ---------------------------------------------------------------------- spawning / removal
@@ -688,17 +668,17 @@ func step(delta: float) -> void:
 			var scl0 := PUP_SCALE if is_pup[i] != 0 else ADULT_SCALE
 			var off0 := (p_vis if is_pup[i] != 0 else a_vis) * STRIDE
 			var buf0 := _pup_buf if is_pup[i] != 0 else _adult_buf
-			buf0[off0] = ca0 * scl0
+			buf0[off0] = -ca0 * scl0
 			buf0[off0 + 1] = 0.0
-			buf0[off0 + 2] = sa0 * scl0
+			buf0[off0 + 2] = -sa0 * scl0
 			buf0[off0 + 3] = fpx
 			buf0[off0 + 4] = 0.0
 			buf0[off0 + 5] = scl0
 			buf0[off0 + 6] = 0.0
 			buf0[off0 + 7] = 0.02
-			buf0[off0 + 8] = -sa0 * scl0
+			buf0[off0 + 8] = sa0 * scl0
 			buf0[off0 + 9] = 0.0
-			buf0[off0 + 10] = ca0 * scl0
+			buf0[off0 + 10] = -ca0 * scl0
 			buf0[off0 + 11] = fpz
 			if hurt_t[i] <= 0.0 and hp[i] >= (ph_full if is_pup[i] != 0 else rh_full):
 				# Unhurt (nearly every rat): the plain ink / Pup sepia, no tint maths.
@@ -1063,17 +1043,18 @@ func step(delta: float) -> void:
 		var oz := nz + ca * lz_off
 		var off := (p_vis if is_pup[i] != 0 else a_vis) * STRIDE
 		var buf := _pup_buf if is_pup[i] != 0 else _adult_buf
-		buf[off] = ca * sx
+		# Local half-turn for the -Z-facing mesh; lunge offsets still use movement yaw.
+		buf[off] = -ca * sx
 		buf[off + 1] = 0.0
-		buf[off + 2] = sa * sz
+		buf[off + 2] = -sa * sz
 		buf[off + 3] = ox
 		buf[off + 4] = 0.0
 		buf[off + 5] = scl
 		buf[off + 6] = 0.0
 		buf[off + 7] = bob
-		buf[off + 8] = -sa * sx
+		buf[off + 8] = sa * sx
 		buf[off + 9] = 0.0
-		buf[off + 10] = ca * sz
+		buf[off + 10] = -ca * sz
 		buf[off + 11] = oz
 		if hurt_t[i] <= 0.0 and hp[i] >= (ph_full if is_pup[i] != 0 else rh_full):
 			# Unhurt (nearly every rat): the plain ink / Pup sepia, no tint maths.
@@ -1112,17 +1093,17 @@ func _pack_buf(buf: PackedFloat32Array, slot: int, i: int, scl: float) -> void:
 	var ca := cos(a)
 	var sa := sin(a)
 	var off := slot * STRIDE
-	buf[off] = ca * scl
+	buf[off] = -ca * scl
 	buf[off + 1] = 0.0
-	buf[off + 2] = sa * scl
+	buf[off + 2] = -sa * scl
 	buf[off + 3] = pos_x[i]
 	buf[off + 4] = 0.0
 	buf[off + 5] = scl
 	buf[off + 6] = 0.0
 	buf[off + 7] = 0.02
-	buf[off + 8] = -sa * scl
+	buf[off + 8] = sa * scl
 	buf[off + 9] = 0.0
-	buf[off + 10] = ca * scl
+	buf[off + 10] = -ca * scl
 	buf[off + 11] = pos_z[i]
 	var rh_full := _colony.rat_health
 	var ph_full := _colony.pup_health

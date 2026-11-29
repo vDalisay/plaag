@@ -56,6 +56,8 @@ const RING_FLASH_SCALE := 1.6
 const RING_FLASH_TIME := 0.35
 ## Seconds a Miasma ring takes to rush out to its radius.
 const MIASMA_SWEEP := 0.4
+## Baked Blender scale, also used by the procedural eye details on the Head bone.
+const MODEL_SCALE := 1.54
 
 @export var max_speed := 6.0
 ## Units/s^2 towards the stick direction, and when letting go.
@@ -63,7 +65,7 @@ const MIASMA_SWEEP := 0.4
 @export var deceleration := 55.0
 ## How fast the body turns to face its motion (1/s; higher = snappier).
 @export var turn_rate := 16.0
-@export var visual_scale := 1.4
+@export var visual_scale := MODEL_SCALE
 @export var bot_mode := false
 ## Health pool (Upgrade Tree "lead_health"); hits take their damage from it.
 @export var max_health := 6.0
@@ -92,6 +94,8 @@ var surging := false
 var wish := Vector3.ZERO
 
 var _visual: Node3D          # yaw pivot, faces the movement direction
+const CharacterModel := preload("res://scripts/game/character_model.gd")
+var _model: CharacterModel
 var _body: Node3D            # child of the pivot, lunges forward on a Bite
 var _lunge_t := INF          # seconds since the last Bite lunge began
 var _bot_detour := Vector3.ZERO
@@ -117,10 +121,10 @@ var _bot_dodge_goal := Vector3.INF
 var _bot_skirt := Vector3.ZERO
 var _ring: Node3D
 var _ring_tween: Tween
+var _eye_nodes: Array[MeshInstance3D] = []
 var _eye_mat: StandardMaterial3D
 var _surge_ring: MeshInstance3D
 var _surge_ring_t := 0.0
-var _eye_nodes: Array[Node3D] = []
 var _eye_gleam: Node3D
 var _eye_flare := 0.0
 var _eye_t := 0.0
@@ -152,9 +156,8 @@ func _ready() -> void:
 	_body.name = "Body"
 	_visual.add_child(_body)
 	_props = Props.new(3)
-	_props.rat(_body, Vector3.ZERO, 0.0, visual_scale)
-	# One mesh per colour instead of nine parts (performance).
-	MeshBatcher.merge(_body)
+	_model = CharacterModel.new(_body, preload("res://Assets/characters/lead_rat/lead_rat.glb"))
+	_model.root.scale = Vector3.ONE * (visual_scale / MODEL_SCALE)
 	_build_eyes()
 	if _bite:
 		_bite.is_lead = true
@@ -193,27 +196,27 @@ func _process(delta: float) -> void:
 ## Dedicated twin glowing crimson eyes + animated ready-flare on the Lead Rat's
 ## brow (replaces the old ground circle; readable straight from overhead).
 func _build_eyes() -> void:
-	_eye_mat = StandardMaterial3D.new()
+	_eye_mat = _model.private_material(&"Accent")
 	_eye_mat.albedo_color = Color(0.95, 0.08, 0.06)
 	_eye_mat.emission_enabled = true
 	_eye_mat.emission = Color(1.0, 0.10, 0.06)
 	_eye_mat.emission_energy_multiplier = 2.8
 	_eye_mat.roughness = 0.3
-	var s := visual_scale
-	var eye_mesh := _props.sphere(0.072 * s, 10)
+	var s := MODEL_SCALE
+	var head := _model.socket(&"Head")
+	var iris := _props.sphere(0.033 * s, 10)
 	for side: float in [-1.0, 1.0]:
-		var mi := MeshInstance3D.new()
-		mi.name = "EyeL" if side < 0.0 else "EyeR"
-		mi.mesh = eye_mesh
-		mi.material_override = _eye_mat
-		mi.position = Vector3(side * 0.115 * s, 0.255 * s, 0.43 * s)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_body.add_child(mi)
-		_eye_nodes.append(mi)
+		var eye := MeshInstance3D.new()
+		eye.mesh = iris
+		eye.position = Vector3(side * 0.118, 0.024, -0.208) * s
+		eye.material_override = _eye_mat
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		head.add_child(eye)
+		_eye_nodes.append(eye)
 	# Twin crisp crimson cross-gleams that flare dramatically when Bite comes off cooldown!
 	_eye_gleam = Node3D.new()
 	_eye_gleam.name = "EyeGleam"
-	_eye_gleam.position = Vector3(0.0, 0.29 * s, 0.46 * s)
+	_eye_gleam.position = Vector3(0.0, 0.055, -0.21) * s
 	_eye_gleam.visible = false
 	var gmat := StandardMaterial3D.new()
 	gmat.albedo_color = Color(1.0, 0.18, 0.12)
@@ -228,7 +231,7 @@ func _build_eyes() -> void:
 		bar.rotation_degrees = Vector3(0.0, rot_y, 0.0)
 		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_eye_gleam.add_child(bar)
-	_body.add_child(_eye_gleam)
+	head.add_child(_eye_gleam)
 
 
 func _update_eyes(delta: float) -> void:
@@ -250,22 +253,18 @@ func _update_eyes(delta: float) -> void:
 	var ready := prog >= 0.999
 	var has_t := ready and has_bite_target()
 	var energy := 0.0
-	var es := 1.0
 	if ready:
 		var pulse := 0.5 + 0.5 * sin(_eye_t * (10.0 if has_t else 5.5))
 		energy = (3.4 if has_t else 2.4) + 0.7 * pulse
-		es = 1.08 + 0.10 * pulse
 		_eye_mat.albedo_color = Color(0.98, 0.10, 0.07)
 	else:
 		# Dimmed during cooldown; smolders back up as cooldown refills
 		var smolder := prog * prog
 		energy = lerpf(0.0, 0.75, smolder)
-		es = lerpf(0.72, 0.95, prog)
 		_eye_mat.albedo_color = Color(0.14, 0.08, 0.08).lerp(Color(0.65, 0.10, 0.08), smolder)
 	if _eye_flare > 0.0:
 		var k := _eye_flare / 0.28
 		energy += 3.2 * k
-		es += 0.45 * k
 		if _eye_gleam:
 			_eye_gleam.visible = true
 			var gs := lerpf(1.45, 0.35, 1.0 - k)
@@ -274,8 +273,8 @@ func _update_eyes(delta: float) -> void:
 	elif _eye_gleam:
 		_eye_gleam.visible = false
 	_eye_mat.emission_energy_multiplier = energy
-	for e in _eye_nodes:
-		e.scale = Vector3.ONE * es
+	for eye in _eye_nodes:
+		eye.scale = Vector3.ONE * (0.72 + 0.40 * prog + 0.45 * _eye_flare / 0.28)
 
 
 func eye_glow_energy() -> float:
@@ -346,6 +345,7 @@ func _physics_process(delta: float) -> void:
 		var yaw := atan2(flat.x, flat.z)
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, 1.0 - exp(-turn_rate * delta))
 	_update_feeding(flat.length(), delta)
+	_model.gait(&"feed" if is_feeding else &"run" if flat.length_squared() > 0.04 else &"idle")
 	_update_miasma(delta)
 
 
@@ -753,6 +753,7 @@ func hit(damage := 1.0) -> void:
 	_flash_ring()
 	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.35, 0.26), 0.12)
 	if health > 0.0:
+		_model.action(&"hurt")
 		Vfx.play(get_tree(), &"lead_hurt", global_position)
 	Vfx.disturb_at(get_tree(), global_position, 5.0)
 	hurt.emit(health)
@@ -798,10 +799,10 @@ func _die() -> void:
 	if _bite:
 		_bite.enabled = false
 	_body.rotation.x = 0.0
-	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_visual, "scale", Vector3(1.25, 1.3, 0.85), 0.07)
-	tw.tween_property(_visual, "scale", Vector3(1.45, 0.12, 1.3), 0.12)
+	_lunge_t = INF
+	_body.position = Vector3.ZERO
+	_body.scale = Vector3.ONE
+	_model.die(0.45, true)
 	Vfx.play(get_tree(), &"lead_death", global_position)
 	var c := _get_colony()
 	if c:

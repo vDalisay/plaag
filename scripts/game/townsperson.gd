@@ -39,7 +39,7 @@ const BODY_MID := Vector3(-0.75, 0.0, 0.0)
 ## Cloak colour of a corpse: a dark sepia that the shader draws as heavy hatching,
 ## so corpses stay distinct from the solid-ink rats Feeding on them.
 const CORPSE_INK := Color(0.28, 0.24, 0.20)
-const SCALE := 1.1
+const RED_CLOAK_DYE := Color(0.16, 0.12, 0.11)
 const FIGHT_SPEED := 2.75
 const UNEASY_SPEED := 1.85
 const FLEE_SPEED := 3.25
@@ -98,11 +98,23 @@ var meals_left := MEALS
 var max_meals := MEALS
 
 var _rng := RandomNumberGenerator.new()
-var _props: Props
+const CharacterModel := preload("res://scripts/game/character_model.gd")
+const MAN := preload("res://Assets/characters/peasant_man/peasant_man.glb")
+const WOMAN := preload("res://Assets/characters/peasant_woman/peasant_woman.glb")
+const GUARD := preload("res://Assets/characters/guard/guard.glb")
+const ITEMS := {
+	"broom": preload("res://Assets/characters/broom/broom.glb"),
+	"club": preload("res://Assets/characters/club/club.glb"),
+	"torch": preload("res://Assets/characters/torch/torch.glb"),
+}
+var _flee_pose: FleePose
+var _model: CharacterModel
+var _attack_clip := &"club_overhead"
+var _trim_mat: StandardMaterial3D
+var _trim_color: Color
 var _visual: Node3D          # pivot at the feet, tilted for gait / toppled on death
 var _cloak_mat: StandardMaterial3D
 var _cloak_color := Props.COAT
-var _sick_color := Props.RED
 var _target := Vector3.ZERO
 var _idle_left := 0.0
 var _stuck_check := 0.0
@@ -122,8 +134,6 @@ var _flee_left := 0.0
 var _flee_dir := Vector3.ZERO
 var _side := 1.0             # UNEASY sidestep direction
 var _side_left := 0.0
-var _arm_pivots: Array[Node3D] = []
-var _arms_up := 0.0          # 0 hanging .. 1 thrown up (FLEE)
 var _slam_left := 0.0        # forward slam after a stomp lands
 var _death_tween: Tween
 var _start_house: House      # start_indoors() before _ready
@@ -144,7 +154,6 @@ var _probe := SphereShape3D.new()   # body-sized probe for the door steering
 var _year: YearEntry         # from setup(); null without one
 var _speed_mult := 1.0       # Year speed factor for every gait
 var _windup_base := 1.0      # Year wind-up factor
-var _held: Node3D            # broom / torch / club in the right hand
 
 @onready var _infection: InfectionComponent = $Infection
 @onready var _fear: FearComponent = $Fear
@@ -157,7 +166,7 @@ func _ready() -> void:
 		_rng.randomize()
 	else:
 		_rng.seed = rng_seed
-	_props = Props.new(_rng.randi())
+	var woman := (_rng.randi() & 1) == 1
 	kind = "red" if _rng.randf() < red_chance else "plain"
 	# Typed townsfolk never wear red (red means plague) unless their look is
 	# "red"; a typed "plain" keeps the usual chance of the red cloak.
@@ -168,10 +177,22 @@ func _ready() -> void:
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	var fig := _props.figure(_visual, Vector3.ZERO, 0.0, kind, SCALE)
-	_split_cloak_material()
-	_rig_arms(fig)
-	_dress(fig)
+	_model = CharacterModel.new(_visual, GUARD if look == "guard" else WOMAN if woman else MAN)
+	_flee_pose = FleePose.new()
+	_flee_pose.active = false
+	_flee_pose.influence = 0.0
+	_model.skeleton.add_child(_flee_pose)
+	_flee_pose.arms = [_model.skeleton.find_bone("Arm-1"), _model.skeleton.find_bone("Arm1")]
+	_cloak_mat = _model.private_material(&"Cloth")
+	_trim_mat = _model.private_material(&"Accent")
+	_trim_color = _trim_mat.albedo_color
+	_cloak_color = RED_CLOAK_DYE if kind == "red" else _cloak_mat.albedo_color
+	_cloak_mat.albedo_color = _cloak_color
+	var item := String(def.weapon.kind) if def != null and def.weapon != null else look
+	if ITEMS.has(item):
+		_model.socket(&"Grip1").add_child((ITEMS[item] as PackedScene).instantiate())
+		_attack_clip = {"broom": &"broom_sweep", "club": &"club_overhead", "torch": &"torch_thrust"}[item]
+	_weapon.windup_started.connect(_on_windup)
 	_apply_setup()
 	rotation.y = _rng.randf_range(-PI, PI)
 	_gait_time = _rng.randf_range(0.0, 10.0)
@@ -232,118 +253,6 @@ func speed_multiplier() -> float:
 	return _speed_mult
 
 
-## Adds the look's extras to the figure: a broom, torch or club in the right
-## hand, or a Guard's helmet and tabard (holding whatever their weapon is).
-func _dress(fig: Node3D) -> void:
-	var item := look
-	if look == "guard":
-		_guard_kit(fig)
-		var w := def.weapon if def != null else null
-		item = String(w.kind) if w != null else ""
-	if _arm_pivots.size() < 2 or not item in ["broom", "torch", "club"]:
-		return
-	# The right hand, in the right arm pivot's space.
-	_held = _props.node(_arm_pivots[1], Vector3(0.06, -0.92, 0.02))
-	_held.name = item.capitalize()
-	match item:
-		"broom":
-			# Shaft down and forward; a wide, flat straw head on the ground.
-			var top := Vector3(-0.05, 0.55, -0.25)
-			var foot := Vector3(0.25, -0.6, 0.95)
-			_props.strip(_held, top, foot, 0.07, Props.TIMBER)
-			var fwd := Vector3(foot.x - top.x, 0.0, foot.z - top.z).normalized()
-			var head := Node3D.new()
-			_held.add_child(head)
-			head.transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), foot + fwd * 0.25 + Vector3(0, -0.04, 0))
-			_props.part(head, _props.cyl(0.36, 0.1, 0.55, 8), Props.WOOD, Vector3.ZERO, Vector3(-90, 0, 0),
-				Vector3(1.0, 1.0, 0.3))
-			_props.part(head, _props.box(Vector3(0.26, 0.14, 0.09)), Props.TIMBER, Vector3(0, 0.02, 0.24))
-			for z: float in [0.02, -0.16]:
-				var w := lerpf(0.42, 0.62, (0.24 - z) / 0.55)
-				_props.strip(head, Vector3(-w * 0.5, 0.06, z), Vector3(w * 0.5, 0.06, z), 0.05, Props.TIMBER)
-		"torch":
-			# Held out and up at the side, the flame clear of the hat.
-			var tip := Vector3(0.38, 1.2, 0.3)
-			_props.strip(_held, Vector3(0, -0.12, 0), tip, 0.08, Props.TIMBER)
-			_props.part(_held, _props.cyl(0.12, 0.08, 0.16, 8), Props.TIMBER, tip)
-			_props.part(_held, _props.sphere(0.22, 10), Props.AMBER, tip + Vector3(0, 0.18, 0), Vector3.ZERO,
-				Vector3(1, 1.1, 1), 3.0)
-			_props.part(_held, _props.cyl(0.0, 0.17, 0.5, 6), Props.AMBER, tip + Vector3(0, 0.48, 0), Vector3.ZERO,
-				Vector3.ONE, 3.0)
-		"club":
-			# A thick, short cudgel held out to the side, its knob clear of the cloak.
-			var grip := Vector3(0, 0.1, -0.06)
-			var end := Vector3(0.48, -0.3, 0.55)
-			var c := Node3D.new()
-			_held.add_child(c)
-			c.transform = Transform3D(Basis.looking_at(end - grip, Vector3.UP), (grip + end) * 0.5)
-			var length := grip.distance_to(end)
-			_props.part(c, _props.cyl(0.08, 0.2, length, 8), Props.INK, Vector3.ZERO, Vector3(90, 0, 0))
-			_props.part(c, _props.sphere(0.23, 10), Props.INK, Vector3(0, 0, -length * 0.5))
-			for i in 3:
-				var a := TAU * i / 3.0
-				_props.part(c, _props.cyl(0.0, 0.06, 0.14, 4), Props.INK,
-					Vector3(cos(a) * 0.2, sin(a) * 0.2, -length * 0.5), Vector3(0, 0, rad_to_deg(a) - 90.0))
-
-
-## Guard: the hat swapped for a TIMBER kettle helmet with a pale crest, and a
-## pale tabard with an ink cross over the shoulders, front and back.
-func _guard_kit(fig: Node3D) -> void:
-	for c: Node in fig.get_children():
-		var n := c as Node3D
-		if n != null and not (n is MeshInstance3D) and n.position.y > 2.2:
-			n.free()   # the hat
-	var helm := _props.node(fig, Vector3(0, 2.2, 0.0))
-	helm.name = "Helmet"
-	_props.part(helm, _props.cyl(0.42, 0.44, 0.05, 18), Props.TIMBER, Vector3.ZERO)
-	_props.part(helm, _props.sphere(0.25, 12), Props.TIMBER, Vector3(0, 0.04, 0), Vector3.ZERO, Vector3(1, 0.85, 1))
-	_props.strip(helm, Vector3(0, 0.27, -0.24), Vector3(0, 0.27, 0.24), 0.06, Props.STONE)
-	var tab := _props.node(fig, Vector3.ZERO)
-	tab.name = "Tabard"
-	_props.part(tab, _props.box(Vector3(0.78, 0.07, 0.62)), Props.WALL, Vector3(0, 1.86, 0))
-	_props.strip(tab, Vector3(-0.39, 1.91, 0), Vector3(0.39, 1.91, 0), 0.07, Props.TIMBER)
-	_props.strip(tab, Vector3(0, 1.91, -0.31), Vector3(0, 1.91, 0.31), 0.07, Props.TIMBER)
-	for z: float in [-1.0, 1.0]:
-		var zz := z * 0.4
-		_props.part(tab, _props.box(Vector3(0.5, 1.0, 0.04)), Props.WALL, Vector3(0, 1.32, zz), Vector3(-z * 9.0, 0, 0))
-		_props.strip(tab, Vector3(0, 1.75, zz + z * 0.03), Vector3(0, 0.95, zz + z * 0.15), 0.06, Props.TIMBER)
-		_props.strip(tab, Vector3(-0.22, 1.5, zz + z * 0.06), Vector3(0.22, 1.5, zz + z * 0.06), 0.06, Props.TIMBER)
-
-
-## Props caches one material per colour, so give this figure's cloak parts a
-## private copy that can be tinted without reddening everybody else.
-func _split_cloak_material() -> void:
-	if kind == "red":
-		_cloak_color = Props.RED
-		_sick_color = Props.TAIL   # already red: deepen to dried-blood instead
-	var shared := _props.mat(_cloak_color)
-	_cloak_mat = shared.duplicate() as StandardMaterial3D
-	for n: Node in _visual.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi.material_override == shared:
-			mi.material_override = _cloak_mat
-
-
-## Moves the arm, cuff and hand meshes of the figure under a pivot at each
-## shoulder so FLEE can throw the arms up. Props builds them as the only direct
-## children of the figure root that far out to the side and below the shoulder.
-func _rig_arms(fig: Node3D) -> void:
-	for s: float in [-1.0, 1.0]:
-		var pivot := Node3D.new()
-		pivot.name = "ArmL" if s < 0.0 else "ArmR"
-		pivot.position = Vector3(s * 0.4, 1.66, 0.04)
-		fig.add_child(pivot)
-		_arm_pivots.append(pivot)
-	for c: Node in fig.get_children():
-		var mi := c as MeshInstance3D
-		if mi == null or absf(mi.position.x) < 0.38 or mi.position.y > 1.5:
-			continue
-		var pivot := _arm_pivots[0] if mi.position.x < 0.0 else _arm_pivots[1]
-		fig.remove_child(mi)
-		pivot.add_child(mi)
-		mi.position -= pivot.position
-
-
 func _physics_process(delta: float) -> void:
 	if _dead:
 		if not is_indoors and not _dissolving:
@@ -377,6 +286,7 @@ func _physics_process(delta: float) -> void:
 	_weapon.enabled = _mode == Mode.FIGHT
 	if _mode != Mode.FIGHT and _weapon.is_winding_up():
 		_weapon.cancel()
+		_model.cancel_action(_attack_clip)
 	if prev != Mode.WANDER and _mode == Mode.WANDER:
 		_pick_target()
 		_idle_left = 0.0
@@ -405,7 +315,7 @@ func _update_sickness_fx(delta: float, val: float) -> void:
 		var crit := clampf((val - 66.0) / 34.0, 0.0, 1.0)
 		var pulse := 0.5 + 0.5 * sin(_gait_time * 4.5)
 		_cloak_mat.emission_enabled = true
-		_cloak_mat.emission = _sick_color
+		_cloak_mat.emission = Props.RED
 		_cloak_mat.emission_energy_multiplier = lerpf(0.32, 0.95, crit) * (0.7 + 0.45 * pulse)
 	if val >= 31.0:
 		_wisp_left -= delta
@@ -563,9 +473,8 @@ func _face(dir: Vector3, weight: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, weight))
 
 
-## A light bob while walking; a slow side-to-side sway once infected. FLEE runs
-## with a quicker gait and the arms thrown up; FIGHT leans forward with a heavy
-## step, rears back over a wind-up and slams forward when the stomp lands.
+## The rig supplies the gait. Sickness, impact recoil and fleeing shoulders
+## are local offsets, independent of weapon and movement timing.
 func _animate(delta: float, sick: bool, walking: bool) -> void:
 	var lean := 0.0
 	var sway := 0.0
@@ -575,21 +484,8 @@ func _animate(delta: float, sick: bool, walking: bool) -> void:
 		sway = sin(_gait_time * (2.0 + sev * 1.4)) * (0.09 + 0.16 * sev)
 		lean = 0.08 + 0.24 * sev
 		lift = absf(sin(_gait_time * 2.0)) * 0.04 if walking else 0.0
-	else:
-		lift = absf(sin(_gait_time * 9.0)) * 0.05 if walking else 0.0
-	if _mode == Mode.FLEE:
-		lean += 0.1
-		lift *= 1.6
-	elif _mode == Mode.FIGHT:
-		lean += 0.16
-		lift *= 1.4
-	if _weapon.is_winding_up():
-		var t := _weapon.windup_progress()
-		lean = -0.14 * t
-		lift = 0.2 * t
-	elif _slam_left > 0.0:
-		lean = 0.35 * _slam_left / 0.25
-		lift = 0.0
+	if _slam_left > 0.0 and _weapon.weapon.kind == &"stomp":
+		lean += 0.35 * _slam_left / 0.25
 	_visual.rotation = Vector3(lean, 0.0, sway)
 	_visual.position.y = lift
 	if _shiver_left > 0.0:
@@ -602,11 +498,16 @@ func _animate(delta: float, sick: bool, walking: bool) -> void:
 			_visual.position.x = 0.0
 		if _visual.scale != Vector3.ONE:
 			_visual.scale = Vector3.ONE
-	_arms_up = move_toward(_arms_up, 1.0 if _mode == Mode.FLEE else 0.0, delta * 6.0)
-	for i in _arm_pivots.size():
-		var s := -1.0 if i == 0 else 1.0
-		var flail := sin(_gait_time * 14.0 + i * PI) * 0.3 * _arms_up
-		_arm_pivots[i].rotation.z = s * (_arms_up * 2.5 + flail)
+	var moving := walking and velocity.length_squared() > 0.01
+	var fleeing := moving and (_mode == Mode.FLEE or _going_flee)
+	_model.gait(&"run" if fleeing else &"walk" if moving else &"idle")
+	_flee_pose.influence = move_toward(_flee_pose.influence, 1.0 if fleeing and _model.player.current_animation == &"run" else 0.0, delta * 6.0)
+	_flee_pose.active = _flee_pose.influence > 0.0
+	_flee_pose.phase = _gait_time * 14.0
+
+
+func _on_windup(_point: Vector3) -> void:
+	_model.action(_attack_clip, _weapon.weapon.windup * _weapon.windup_multiplier / 0.61)
 
 
 func _pick_target() -> void:
@@ -622,10 +523,11 @@ func _on_infection_changed(value: float) -> void:
 		return
 	# Escalating progression across 0..100%: soft crimson tint -> deep scarlet -> glowing plague red.
 	var t := smoothstep(0.0, 75.0, value)
-	_cloak_mat.albedo_color = _cloak_color.lerp(_sick_color, t)
+	_trim_mat.albedo_color = _trim_color.lerp(Props.RED, t)
+	_cloak_mat.albedo_color = _cloak_color.lerp(Props.RED, t)
 	if value >= 31.0 and value < 66.0:
 		_cloak_mat.emission_enabled = true
-		_cloak_mat.emission = _sick_color
+		_cloak_mat.emission = Props.RED
 		_cloak_mat.emission_energy_multiplier = smoothstep(31.0, 66.0, value) * 0.32
 	elif value < 31.0:
 		_cloak_mat.emission_enabled = false
@@ -643,6 +545,7 @@ func _on_infected() -> void:
 
 func _on_bitten(_chunk: float) -> void:
 	if not _dead and not is_indoors:
+		_model.action(&"hurt")
 		_shiver_left = SHIVER_TIME
 		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.84, 0.78), 0.085)
 
@@ -658,6 +561,7 @@ func _on_struck(_point: Vector3, _hits: int) -> void:
 
 func _on_died() -> void:
 	_dead = true
+	_flee_pose.active = false
 	_corpse_age = 0.0
 	_cancel_going()
 	remove_from_group("townsfolk")
@@ -672,12 +576,11 @@ func _on_died() -> void:
 	_weapon.enabled = false
 	_weapon.set_physics_process(false)
 	_fear.set_physics_process(false)
-	for p in _arm_pivots:
-		p.rotation = Vector3.ZERO
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
+	_trim_mat.albedo_color = CORPSE_INK
 	_cloak_mat.albedo_color = CORPSE_INK
 	_cloak_mat.emission_enabled = false
 	# Compact slumped fall (smaller horizontal footprint so streets stay clean).
@@ -685,8 +588,10 @@ func _on_died() -> void:
 	_fall_side = side
 	_visual.scale = Vector3.ONE
 	_death_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_death_tween.tween_property(_visual, "rotation", Vector3(0.0, 0.0, side * PI * 0.5), 0.36)
-	_death_tween.tween_property(_visual, "position", Vector3(0.0, 0.28, 0.0), 0.36)
+	_visual.rotation = Vector3.ZERO
+	_visual.position = Vector3.ZERO
+	_model.root.scale.x = 1.0 if side * BODY_MID.x >= 0 else -1.0
+	_model.die(0.36)
 	_death_tween.tween_property(_visual, "scale", Vector3(0.62, 0.68, 0.72), 0.36)
 	if is_indoors:
 		return
@@ -769,6 +674,7 @@ func take_meal() -> bool:
 		return false
 	meals_left -= 1
 	if _death_tween and _death_tween.is_valid():
+		_model.player.seek(_model.player.get_animation(&"death").length, true)
 		_death_tween.custom_step(10.0)   # finish the topple at once
 		_death_tween.kill()
 	var total_meals := maxi(1, max_meals)
@@ -776,7 +682,7 @@ func take_meal() -> bool:
 	var s := lerpf(0.66, 0.25, eaten)
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_visual, "scale", Vector3(s * 0.85, s, s), 0.2)
-	tw.tween_property(_visual, "position:y", 0.28 * (s / 0.66), 0.2)
+	tw.tween_property(_visual, "position:y", 0.0, 0.2)
 	if meals_left == 0:
 		var mid := body_middle()
 		_smear()
@@ -1024,3 +930,15 @@ func _door_normal(house: House) -> Vector3:
 	var n := house.door_normal
 	n.y = 0.0
 	return n.normalized() if n.length_squared() > 0.0001 else Vector3.BACK
+
+## Add fear to the running pose after AnimationPlayer samples the shoulders.
+class FleePose extends SkeletonModifier3D:
+	var arms: Array[int] = []
+	var phase := 0.0
+
+	func _process_modification() -> void:
+		var rig := get_skeleton()
+		for i in arms.size():
+			var side := -1.0 if i == 0 else 1.0
+			var lift := side * (1.85 + 0.22 * sin(phase + i * PI))
+			rig.set_bone_pose_rotation(arms[i], Quaternion(Vector3.BACK, lift) * rig.get_bone_pose_rotation(arms[i]))

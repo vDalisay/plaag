@@ -11,11 +11,6 @@
 class_name RatCatcher
 extends Exterminator
 
-## Dark sepia of his coat: hatched heavily, so he reads darker than townsfolk.
-const COAT := Color(0.30, 0.25, 0.20)
-## The pole at rest: over the right shoulder, raised and angled out.
-const REST_POLE := Vector3(-24.0, 32.0, 0.0)
-
 @export var terrier_scene: PackedScene
 @export var sweep_radius := 3.0
 @export var sweep_deg := 120.0
@@ -44,8 +39,6 @@ const SWEEP_FEET := 0.5
 var terrier: Node3D
 var traps: Array[Node3D] = []
 
-var _pole: Node3D
-var _cage: Node3D
 var _sweep_left := 0.0       # wind-up left (0 = not sweeping)
 var _sweep_cd := 1.0
 var _sweep_dir := Vector3.BACK
@@ -56,72 +49,13 @@ var _whistle_left := 0.0     # whistle windup
 var _whistle_cd := 5.5
 var _telegraph: DangerZone
 var _fill: Node3D
-var _swing_left := 0.0       # follow-through animation after the strike
 var _trap_left := 3.0
 var _patrol_goal := Vector3.INF
 var _patrol_left := 0.0
 
 
 func _build() -> void:
-	var fig := _props.figure(_visual, Vector3.ZERO, 0.0, "plain", 1.25)
-	# Recolour the cloak a dark sepia, and swap the hat for a wide one.
-	var old := _props.mat(Props.COAT)
-	var coat := _props.mat(COAT)
-	for n: Node in fig.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi.material_override == old:
-			mi.material_override = coat
-	for c: Node in fig.get_children():
-		var n3 := c as Node3D
-		if n3 != null and not (n3 is MeshInstance3D) and n3.position.y > 2.2:
-			n3.free()
-	var hat := _props.node(fig, Vector3(0, 2.25, -0.05))
-	hat.name = "WideHat"
-	hat.rotation_degrees = Vector3(-14, 0, 0)
-	_props.part(hat, _props.cyl(0.66, 0.7, 0.05, 20), Props.INK, Vector3.ZERO)
-	_props.part(hat, _props.cyl(0.22, 0.26, 0.3, 14), Props.INK, Vector3(0, 0.16, 0))
-	_props.part(hat, _props.cyl(0.27, 0.27, 0.06, 14), Props.STONE, Vector3(0, 0.06, 0))
-	# A long apron flap down the front: pale, with a ink strap at the neck.
-	_props.part(fig, _props.box(Vector3(0.5, 0.95, 0.04)), Props.STONE, Vector3(0, 0.75, 0.47), Vector3(-17, 0, 0))
-	# Straps of the cage across the chest.
-	for s: float in [-1.0, 1.0]:
-		_props.strip(fig, Vector3(s * 0.22, 1.82, 0.22), Vector3(s * 0.2, 1.25, 0.38), 0.07, Props.TIMBER)
-	_build_cage(fig)
-	# The pole: over the right shoulder, the hook end high in front.
-	_pole = _props.node(fig, Vector3(0.36, 1.85, 0.0))
-	_pole.name = "Pole"
-	_pole.rotation_degrees = REST_POLE
-	_props.strip(_pole, Vector3(0, 0, -1.1), Vector3(0, 0, 2.3), 0.12, Props.TIMBER)
-	# The noose at the tip.
-	_props.part(_pole, _props.torus(0.2, 0.06), Props.INK, Vector3(0, -0.05, 2.45), Vector3(90, 0, 0))
-	_props.part(_pole, _props.cyl(0.05, 0.05, 0.12, 6), Props.STONE, Vector3(0, 0, 2.28), Vector3(90, 0, 0))
-	tint_color(fig, COAT)
-
-
-## A wooden cage on his back with three dead rats slumped inside.
-func _build_cage(fig: Node3D) -> void:
-	var cage := _props.node(fig, Vector3(0, 1.45, -0.6))
-	cage.name = "Cage"
-	_cage = cage
-	var w := 0.62
-	var h := 0.6
-	var d := 0.42
-	_props.part(cage, _props.box(Vector3(w + 0.06, 0.06, d + 0.06)), Props.WOOD, Vector3(0, h * 0.5, 0))
-	_props.part(cage, _props.box(Vector3(w + 0.06, 0.06, d + 0.06)), Props.WOOD, Vector3(0, -h * 0.5, 0))
-	for i in 5:
-		var x := lerpf(-w * 0.5, w * 0.5, float(i) / 4.0)
-		for z: float in [-d * 0.5, d * 0.5]:
-			_props.strip(cage, Vector3(x, -h * 0.5, z), Vector3(x, h * 0.5, z), 0.04, Props.TIMBER)
-	for z: float in [-d * 0.5, 0.0, d * 0.5]:
-		for x: float in [-w * 0.5, w * 0.5]:
-			_props.strip(cage, Vector3(x, -h * 0.5, z), Vector3(x, h * 0.5, z), 0.04, Props.TIMBER)
-	for i in 3:
-		var r := _props.node(cage, Vector3(-0.17 + i * 0.17, -h * 0.5 + 0.12 + (i % 2) * 0.13, 0.0))
-		r.rotation_degrees = Vector3(0, 60.0 * i, 90.0 + 20.0 * i)
-		_props.part(r, _props.sphere(0.1, 8), Props.INK, Vector3.ZERO, Vector3.ZERO, Vector3(0.9, 0.7, 1.5))
-		_props.strip(r, Vector3(0, 0, -0.14), Vector3(0.05, -0.08, -0.4), 0.025, Props.TAIL)
-	# A handle on top.
-	_props.part(cage, _props.torus(0.12, 0.04), Props.TIMBER, Vector3(0, h * 0.5 + 0.1, 0), Vector3(90, 0, 0))
+	load_model(preload("res://Assets/characters/rat_catcher/rat_catcher.glb"))
 
 
 func _on_arrived() -> void:
@@ -139,7 +73,6 @@ func _think(delta: float) -> void:
 	_sweep_cd = maxf(0.0, _sweep_cd - delta)
 	_slam_cd = maxf(0.0, _slam_cd - delta)
 	_whistle_cd = maxf(0.0, _whistle_cd - delta)
-	_swing_left = maxf(0.0, _swing_left - delta)
 	_update_traps(delta)
 	if _sweep_left > 0.0:
 		_sweep_left -= delta
@@ -232,6 +165,7 @@ func sweep_progress() -> float:
 ## Starts the telegraphed sweep towards `at`: an INK sector outline with a fill
 ## that grows until the pole lands.
 func begin_sweep(at: Vector3) -> void:
+	_model.action(&"pole_sweep", sweep_windup / 0.61)
 	_sweep_origin = flat(global_position)
 	_sweep_dir = flat(at) - _sweep_origin
 	_sweep_dir = _sweep_dir.normalized() if _sweep_dir.length_squared() > 0.0001 else global_basis.z
@@ -248,7 +182,6 @@ func begin_sweep(at: Vector3) -> void:
 func _strike() -> int:
 	_sweep_left = 0.0
 	_sweep_cd = sweep_cooldown
-	_swing_left = 0.35
 	_free_telegraph()
 	var half := deg_to_rad(sweep_deg) * 0.5
 	var hits := 0
@@ -302,6 +235,7 @@ func _update_traps(delta: float) -> void:
 
 ## Tosses a trap to `at` (the oldest goes when there are `trap_max`).
 func drop_trap(at: Vector3) -> Node3D:
+	_model.action(&"drop_trap", 0.0)
 	while traps.size() >= trap_max:
 		var old: Node3D = traps.pop_front()
 		if is_instance_valid(old):
@@ -330,6 +264,7 @@ func _should_cage_slam() -> bool:
 
 
 func begin_cage_slam() -> void:
+	_model.action(&"cage_slam", slam_windup / 0.61)
 	_slam_left = slam_windup
 	_free_telegraph()
 	var pos := flat(global_position)
@@ -375,6 +310,7 @@ func begin_whistle(target_pos: Vector3) -> bool:
 		return false
 	if not bool(terrier.call("command_charge", target_pos, 8.5)):
 		return false
+	_model.action(&"whistle", whistle_windup)
 	_whistle_left = whistle_windup
 	Vfx.play(get_tree(), &"cleanse_deflect", global_position + Vector3(0, 2.2, 0))
 	return true
@@ -385,30 +321,6 @@ func _on_beaten() -> void:
 	_sweep_left = 0.0
 	_slam_left = 0.0
 	_whistle_left = 0.0
-
-
-func _animate(delta: float) -> void:
-	super._animate(delta)
-	if _cage != null:
-		if _slam_left > 0.0:
-			var t := 1.0 - _slam_left / maxf(slam_windup, 0.01)
-			_cage.position = Vector3(0, lerpf(1.45, 2.85, t), lerpf(-0.6, 0.25, t))
-			_cage.rotation_degrees = Vector3(lerpf(0.0, -35.0, t), 0, 0)
-		else:
-			_cage.position = _cage.position.lerp(Vector3(0, 1.45, -0.6), minf(1.0, delta * 10.0))
-			_cage.rotation_degrees = _cage.rotation_degrees.lerp(Vector3.ZERO, minf(1.0, delta * 10.0))
-	if _pole == null:
-		return
-	# Over the shoulder while walking; levelled and drawn back over the wind-up;
-	# flung across the sector on the strike.
-	if _sweep_left > 0.0:
-		var t := sweep_progress()
-		_pole.rotation_degrees = Vector3(lerpf(REST_POLE.x, 4.0, t), lerpf(REST_POLE.y, 70.0, t), 0.0)
-	elif _swing_left > 0.0:
-		var t := 1.0 - _swing_left / 0.35
-		_pole.rotation_degrees = Vector3(4.0, lerpf(70.0, -70.0, minf(1.0, t * 2.5)), 0.0)
-	else:
-		_pole.rotation_degrees = _pole.rotation_degrees.lerp(REST_POLE, minf(1.0, delta * 6.0))
 
 
 ## A spring trap: a small INK jaw-ring with teeth pointing in. The first rat
