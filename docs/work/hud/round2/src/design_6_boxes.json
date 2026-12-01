@@ -1,0 +1,821 @@
+[
+ {
+  "name": "Border division 1",
+  "rect": [
+   320,
+   2,
+   343,
+   25
+  ],
+  "pigment": "#141310",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 2",
+  "rect": [
+   956,
+   2,
+   979,
+   25
+  ],
+  "pigment": "#141310",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 3",
+  "rect": [
+   1590,
+   2,
+   1613,
+   25
+  ],
+  "pigment": "#141310",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 4",
+  "rect": [
+   1896,
+   189,
+   1919,
+   212
+  ],
+  "pigment": "#171612",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 5",
+  "rect": [
+   1896,
+   536,
+   1919,
+   559
+  ],
+  "pigment": "#171612",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 6",
+  "rect": [
+   1896,
+   893,
+   1919,
+   916
+  ],
+  "pigment": "#171612",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 7",
+  "rect": [
+   1595,
+   1056,
+   1618,
+   1079
+  ],
+  "pigment": "#1d1a14",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 8",
+  "rect": [
+   950,
+   1056,
+   973,
+   1079
+  ],
+  "pigment": "#1d1a14",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 9",
+  "rect": [
+   304,
+   1056,
+   327,
+   1079
+  ],
+  "pigment": "#1d1a14",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 10",
+  "rect": [
+   2,
+   877,
+   25,
+   900
+  ],
+  "pigment": "#2a2017",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 11",
+  "rect": [
+   2,
+   518,
+   25,
+   541
+  ],
+  "pigment": "#2a2017",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Border division 12",
+  "rect": [
+   2,
+   187,
+   25,
+   210
+  ],
+  "pigment": "#2a2017",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Bitten M",
+  "rect": [
+   102,
+   50,
+   140,
+   92
+  ],
+  "pigment": "#ffe9ba",
+  "target": 3,
+  "live": false,
+  "cap": 32.4
+ },
+ {
+  "name": "The",
+  "rect": [
+   47,
+   67,
+   88,
+   94
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Market Square lettering",
+  "rect": [
+   149,
+   58,
+   355,
+   102
+  ],
+  "pigment": "#433328",
+  "target": 4.5,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Outcry",
+  "rect": [
+   47,
+   107,
+   122,
+   138
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "9 / 12",
+  "rect": [
+   129,
+   106,
+   195,
+   137
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 17
+ },
+ {
+  "name": "Year 1347",
+  "rect": [
+   299,
+   108,
+   435,
+   133
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 15
+ },
+ {
+  "name": "Vigilance",
+  "rect": [
+   47,
+   149,
+   139,
+   180
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Calm",
+  "rect": [
+   147,
+   149,
+   208,
+   176
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Wary",
+  "rect": [
+   215,
+   151,
+   277,
+   179
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 15
+ },
+ {
+  "name": "Alarmed",
+  "rect": [
+   287,
+   149,
+   384,
+   176
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Hunting",
+  "rect": [
+   391,
+   150,
+   484,
+   180
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Wary underline",
+  "rect": [
+   214,
+   173,
+   278,
+   182
+  ],
+  "pigment": "#2a2017",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Candle",
+  "rect": [
+   1623,
+   45,
+   1694,
+   72
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "0:53",
+  "rect": [
+   1716,
+   47,
+   1803,
+   85
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 28
+ },
+ {
+  "name": "/ 2:00",
+  "rect": [
+   1816,
+   46,
+   1877,
+   73
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Lead Rat",
+  "rect": [
+   1533,
+   90,
+   1622,
+   117
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "6 / 8",
+  "rect": [
+   1821,
+   89,
+   1877,
+   120
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 16
+ },
+ {
+  "name": "Health point 1",
+  "rect": [
+   1642,
+   93,
+   1662,
+   114
+  ],
+  "pigment": "#15110d",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 2",
+  "rect": [
+   1662,
+   93,
+   1682,
+   114
+  ],
+  "pigment": "#15110d",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 3",
+  "rect": [
+   1682,
+   93,
+   1702,
+   114
+  ],
+  "pigment": "#15110d",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 4",
+  "rect": [
+   1702,
+   93,
+   1722,
+   114
+  ],
+  "pigment": "#15110d",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 5",
+  "rect": [
+   1722,
+   93,
+   1742,
+   114
+  ],
+  "pigment": "#15110d",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 6",
+  "rect": [
+   1742,
+   93,
+   1762,
+   114
+  ],
+  "pigment": "#15110d",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 7 (lost)",
+  "rect": [
+   1762,
+   93,
+   1782,
+   114
+  ],
+  "pigment": "#3a2d21",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Health point 8 (lost)",
+  "rect": [
+   1782,
+   93,
+   1802,
+   114
+  ],
+  "pigment": "#3a2d21",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Colony",
+  "rect": [
+   1533,
+   126,
+   1605,
+   157
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "511",
+  "rect": [
+   1625,
+   131,
+   1663,
+   156
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 16
+ },
+ {
+  "name": "Adults",
+  "rect": [
+   1663,
+   126,
+   1740,
+   152
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "+4",
+  "rect": [
+   1783,
+   130,
+   1819,
+   156
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 16
+ },
+ {
+  "name": "Pups",
+  "rect": [
+   1819,
+   127,
+   1877,
+   157
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Pestilence",
+  "rect": [
+   1533,
+   158,
+   1631,
+   185
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "11",
+  "rect": [
+   1639,
+   163,
+   1665,
+   183
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 16
+ },
+ {
+  "name": "Bones",
+  "rect": [
+   1749,
+   159,
+   1810,
+   185
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "13",
+  "rect": [
+   1848,
+   163,
+   1877,
+   188
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 16
+ },
+ {
+  "name": "Surge",
+  "rect": [
+   109,
+   968,
+   184,
+   1003
+  ],
+  "pigment": "#433328",
+  "target": 4.5,
+  "live": false,
+  "cap": 19
+ },
+ {
+  "name": "Surge prompt",
+  "rect": [
+   73,
+   999,
+   236,
+   1030
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "Surge state",
+  "rect": [
+   73,
+   1025,
+   142,
+   1055
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 15
+ },
+ {
+  "name": "Raid",
+  "rect": [
+   295,
+   968,
+   358,
+   996
+  ],
+  "pigment": "#433328",
+  "target": 4.5,
+  "live": false,
+  "cap": 19
+ },
+ {
+  "name": "Raid prompt",
+  "rect": [
+   264,
+   1000,
+   283,
+   1026
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 15
+ },
+ {
+  "name": "Raid state",
+  "rect": [
+   259,
+   1025,
+   315,
+   1055
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 15
+ },
+ {
+  "name": "Raid fill",
+  "rect": [
+   320,
+   1030,
+   335,
+   1043
+  ],
+  "pigment": "#30251c",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Raid track",
+  "rect": [
+   337,
+   1030,
+   364,
+   1043
+  ],
+  "pigment": "#30251c",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Hide",
+  "rect": [
+   415,
+   968,
+   481,
+   996
+  ],
+  "pigment": "#433328",
+  "target": 4.5,
+  "live": false,
+  "cap": 19
+ },
+ {
+  "name": "Hide prompt",
+  "rect": [
+   384,
+   1000,
+   403,
+   1026
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 15
+ },
+ {
+  "name": "Hide state",
+  "rect": [
+   379,
+   1025,
+   448,
+   1055
+  ],
+  "pigment": "#15110d",
+  "target": 4.5,
+  "live": true,
+  "cap": 15
+ },
+ {
+  "name": "Exterminator",
+  "rect": [
+   1482,
+   980,
+   1614,
+   1007
+  ],
+  "pigment": "#4c3a2b",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "The Rat-catcher",
+  "rect": [
+   1482,
+   1006,
+   1678,
+   1034
+  ],
+  "pigment": "#433328",
+  "target": 4.5,
+  "live": false,
+  "cap": 19
+ },
+ {
+  "name": "Infection",
+  "rect": [
+   1684,
+   988,
+   1772,
+   1019
+  ],
+  "pigment": "#5a0f0c",
+  "target": 4.5,
+  "live": false,
+  "cap": 16
+ },
+ {
+  "name": "23%",
+  "rect": [
+   1798,
+   987,
+   1854,
+   1018
+  ],
+  "pigment": "#5a0f0c",
+  "target": 4.5,
+  "live": true,
+  "cap": 17
+ },
+ {
+  "name": "Infection fill",
+  "rect": [
+   1699,
+   1015,
+   1731,
+   1028
+  ],
+  "pigment": "#5a0f0c",
+  "target": 3,
+  "live": false,
+  "cap": null
+ },
+ {
+  "name": "Infection track",
+  "rect": [
+   1737,
+   1015,
+   1853,
+   1028
+  ],
+  "pigment": "#30251c",
+  "target": 3,
+  "live": false,
+  "cap": null
+ }
+]
