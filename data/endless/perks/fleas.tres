@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fleas"
+title = "Fleas"
+text = "Adults spread Infection through Fleas."
+rare = false
+max_stacks = 1
+effects = {"fleas": 1}
+prerequisite = ""

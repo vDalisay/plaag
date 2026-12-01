@@ -12,20 +12,21 @@
 class_name UiKit
 extends RefCounted
 
-const PARCHMENT := Color(0.84, 0.78, 0.65)
-const PARCHMENT_LIGHT := Color(0.90, 0.85, 0.74)
-const PARCHMENT_DARK := Color(0.71, 0.64, 0.50)
-## Translucent panel fill for HUD boxes over the darker gothic world.
-const PANEL_FILL := Color(0.84, 0.78, 0.65, 0.90)
-const INK := Color(0.09, 0.07, 0.06)
-const SEPIA := Color(0.32, 0.22, 0.14)
-const INK_FADED := Color(0.09, 0.07, 0.06, 0.48)
-const RED := Color(0.76, 0.12, 0.10)
-const RED_DARK := Color(0.46, 0.06, 0.06)
-const AMBER := Color(0.88, 0.56, 0.14)
-const SAGE := Color(0.28, 0.48, 0.25)
-## Text outline: a weathered parchment halo so ink text reads over dark hatching.
-const OUTLINE := Color(0.89, 0.84, 0.72, 0.92)
+## The concept-sheet palette (docs/adr/0002, scripts/style/ink.gd).
+const PARCHMENT := Color(0.937, 0.890, 0.784)
+const PARCHMENT_LIGHT := Color(0.965, 0.933, 0.858)
+const PARCHMENT_DARK := Color(0.847, 0.776, 0.635)
+## Panel fill for HUD boxes over the page.
+const PANEL_FILL := Color(0.965, 0.933, 0.858, 0.94)
+const INK := Color(0.165, 0.129, 0.106)
+const SEPIA := Color(0.369, 0.290, 0.227)
+const INK_FADED := Color(0.165, 0.129, 0.106, 0.48)
+const RED := Color(0.71, 0.32, 0.23)
+const RED_DARK := Color(0.557, 0.231, 0.169)
+const AMBER := Color(0.79, 0.59, 0.25)
+const SAGE := Color(0.43, 0.50, 0.29)
+## Text outline: a parchment halo so ink text reads over hatching.
+const OUTLINE := Color(0.937, 0.890, 0.784, 0.92)
 
 const SIZE_SMALL := 14
 const SIZE_BODY := 18
@@ -95,9 +96,9 @@ static func panel_box(fill: Color = PANEL_FILL, border: int = 2, margin: int = 1
 	b.set_border_width_all(border)
 	b.set_corner_radius_all(radius)
 	b.set_content_margin_all(margin)
-	b.shadow_color = Color(0.13, 0.10, 0.08, 0.18)
-	b.shadow_size = 4
-	b.shadow_offset = Vector2(2, 3)
+	b.shadow_color = Color(0.165, 0.129, 0.106, 0.12)
+	b.shadow_size = 3
+	b.shadow_offset = Vector2(2, 2)
 	return b
 
 
@@ -200,7 +201,7 @@ static func prompt(action: String) -> String:
 				return {JOY_AXIS_TRIGGER_RIGHT: "RT", JOY_AXIS_TRIGGER_LEFT: "LT"}.get(int(e.axis), "Stick")
 			if not pad and e is InputEventKey:
 				var code: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
-				if e.physical_keycode != 0:
+				if e.physical_keycode != 0 and DisplayServer.get_name() != "headless":
 					code = DisplayServer.keyboard_get_keycode_from_physical(e.physical_keycode)
 				var k := OS.get_keycode_string(code)
 				return {"Escape": "Esc", "Space": "Space", "BackSpace": "Bksp"}.get(k, k)

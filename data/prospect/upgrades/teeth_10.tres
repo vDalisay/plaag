@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "teeth_10"
+title = "Hard Pelt"
+branch = "Teeth"
+description = "Adults can take more hits."
+effects = {"rat_health": 3}
+requires = Array[String](["teeth_08"])
+tree_position = Vector2(-1.312, -12.481)
+cost_pestilence = 54
+cost_bones = 11
+max_level = 1
+capstone = false

@@ -1,0 +1,16 @@
+--- a/Assets/characters/README.md
++++ b/Assets/characters/README.md
+@@ -13,11 +13,11 @@
+ | peasant_man | 1.10 | 1.36 × 2.68 × 0.81 | 2,684 | Skin, Cloth, Accent, Leather, Ink, Brass | Grip1, Grip-1, Head |
+ | peasant_woman | 1.10 | 1.24 × 2.73 × 0.89 | 2,480 | Skin, Cloth, Accent, Leather, Ink, Brass | Grip1, Grip-1, Head |
+ | guard | 1.10 | 1.26 × 2.83 × 0.99 | 2,990 | Skin, Cloth, Accent, Leather, Ink, Iron, Brass | Grip1, Grip-1, Head |
+-| rat_catcher | 1.25 | 2.50 x 3.75 x 1.58 | 2,792 | Cloth_RED, Cloth_BROWN_DARK, Cloth_CREAM_SHADE, Skin_SKIN, Ink_INK, Wood_BROWN_LIGHT | Staff follows Grip1 during actions and releases to the street on death. Cage moves independently during the slam. |
++| rat_catcher | 1.25 | 2.50 x 3.07 x 2.62 | 2,796 | Cloth_BLUE, Cloth_RED, Cloth_CREAM_SHADE, Cloth_BROWN_DARK, Skin_SKIN, Wood_BROWN_LIGHT, Ink_INK, Leather_BROWN_DARK | Closed linen hood, red shoulder mantle, blue tunic and leather shoulder straps. Staff follows Grip1 and releases on death. Cage moves independently during the slam. |
+ | plague_doctor | 1.20 | 1.41 × 2.96 × 1.93 | 2,776 | Skin, Cloth, Accent, Leather, Ink, Brass | Grip1 holds the cane. Censer and ChainTip articulate the two chain segments below Grip-1. Head carries the mask. |
+ | terrier | 1.80 | 0.76 x 1.42 x 2.46 | 1,590 | Fur_CREAM, Fur_BROWN, Ink_INK | Head, Jaw, Tail0 |
+ | cat | 1.30 | 0.58 x 1.57 x 2.11 | 1,370 | Fur_BROWN_DARK, Skin_BROWN_LIGHT, Ink_INK | Head, Jaw, Tail0 |
+-| lead_rat | 1.54 | 0.73 x 0.90 x 3.18 | 1,384 | Fur_BROWN, Fur_RED, Skin_BROWN_LIGHT, Glow_RED | Head, Jaw, Tail0, Haunch |
++| lead_rat | 1.54 | 1.03 x 0.91 x 3.17 | 1,514 | Fur_BROWN, Fur_RED, Skin_BROWN_LIGHT, Ink_INK, Glow_RED | Ten swept tufts per flank, a central oval blaze and a ringed tail. Head, Jaw, Tail0 and Haunch retain their attachment names. |
+ | swarm_rat | 1.00 | 0.46 x 0.45 x 2.03 | 244 | Fur_BROWN | Static single-surface mesh with UV2-addressed VAT |
+ | skeleton | 1.10 | 1.16 x 2.63 x 0.50 | 2,984 | Stone_CREAM, Ink_INK | Peasant man rest skeleton, Grip1, Grip-1, Head |
+ 

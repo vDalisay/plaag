@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_02"
+title = "Wisp Trail"
+branch = "Cunning"
+description = "Wisps arrive more often."
+effects = {"wisp_freq": 0.8}
+requires = Array[String](["cunning_00"])
+tree_position = Vector2(0.880, 4.668)
+cost_pestilence = 15
+cost_bones = 3
+max_level = 1
+capstone = false

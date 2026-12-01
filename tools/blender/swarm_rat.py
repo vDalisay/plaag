@@ -7,7 +7,8 @@ import math
 import struct
 import zlib
 from math import pi, sin, cos
-from character import Character, ink_palette, preview
+from character import Character, ink_palette
+from ink_beast import decorate, export, review
 
 
 def swarm(c):
@@ -44,8 +45,8 @@ def swarm(c):
         c.faces.append(rim)
         c.indices.append(0)
     for s in [-1,1]:
-        c.rings([(s*.10,.33,.33,.04,.024),(s*.14,.32,.415,.061,.031),
-                 (s*.15,.31,.46,.028,.013)],'Fur','head',4)
+        c.rings([(s*.12,.35,.33,.043,.036),(s*.155,.318,.41,.069,.053),
+                 (s*.164,.287,.46,.035,.026)],'Fur','head',4)
     for i in range(4):
         def tail(k):
             return (.14*sin(k*.86),-.32-.25*k,.055+.09*math.exp(-k))
@@ -89,5 +90,10 @@ def swarm(c):
 
 c=Character('swarm_rat',1,ink_palette(Fur=(.06,.05,.04)))
 swarm(c)
-c.export()
-preview(c)
+def region(mat,bone,p):
+    island={'head':'ear','tail':'rings','leg':'plain'}.get(bone,'face' if p.y>.34 else 'coat')
+    return 'Fur_BROWN',island
+
+decorate(c,{},region)
+export(c)
+review(c)

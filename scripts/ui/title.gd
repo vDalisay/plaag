@@ -70,11 +70,12 @@ var _focus_before: Control
 func _ready() -> void:
 	if _should_forward():
 		set_process(false)
-		(func() -> void: get_tree().change_scene_to_file(DISTRICT_SCENE)).call_deferred()
+		(func() -> void: get_tree().change_scene_to_file(Run.config.round_scene)).call_deferred()
 		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
 	_run = get_node_or_null("/root/Run")
+	Run.select_mode("candle")
 	_add_backdrop()
 	_build()
 	_buttons[0].grab_focus()
@@ -143,6 +144,11 @@ func _start_new() -> void:
 		_run.call("start_round")
 	else:
 		_go(DISTRICT_SCENE)
+
+
+func _start_mode(id: String) -> void:
+	Run.select_mode(id)
+	Run.start_round()
 
 
 func _on_settings() -> void:
@@ -261,8 +267,11 @@ func _build() -> void:
 		pad.add_child(details)
 		_menu.add_child(pad)
 	_menu_button("New Plague", _on_new)
+	_menu_button("Prospect", _start_mode.bind("prospect"))
+	_menu_button("Endless", _start_mode.bind("endless"))
 	_menu_button("Settings", _on_settings)
-	_quit = _menu_button("Quit", get_tree().quit)
+	if not OS.has_feature("web"):
+		_quit = _menu_button("Quit", get_tree().quit)
 	for i in _buttons.size():
 		var b := _buttons[i]
 		b.focus_neighbor_top = b.get_path_to(_buttons[posmod(i - 1, _buttons.size())])

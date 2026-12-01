@@ -13,6 +13,16 @@ extends Camera3D
 ## Extra zoom-out added smoothly as the Colony scales into hundreds/thousands.
 @export var max_swarm_zoom := 15.0
 @export var fov_deg := 45.0
+## Orthographic (the ink look, docs/adr/0002): the view height is the height a
+## perspective camera at `distance` with `fov_deg` would see, so zoom keeps working.
+@export var orthographic := true
+## How far back an orthographic camera sits along its view axis (depth range only).
+const ORTHO_BACKOFF := 70.0
+## Orthographic only: renders from whole screen pixels along the view's right/up
+## axes (the follow itself stays smooth). A sub-pixel step re-samples every hard
+## ink edge and hatch, so the town shimmers as it scrolls; a whole-pixel step
+## just moves the picture.
+@export var pixel_snap := true
 ## Follow stiffness (1/s): higher = tighter follow.
 @export var damping := 5.5
 ## District rectangle on the ground (x -> X, y -> Z).
@@ -33,7 +43,10 @@ var _cur_distance := 30.0
 
 
 func _ready() -> void:
-	projection = PROJECTION_PERSPECTIVE
+	if orthographic:
+		projection = PROJECTION_ORTHOGONAL
+	else:
+		projection = PROJECTION_PERSPECTIVE
 	fov = fov_deg
 	_cur_distance = distance
 	rotation_degrees = Vector3(-pitch_deg, 0.0, 0.0)
@@ -117,11 +130,30 @@ func _find_target() -> void:
 
 
 func _place() -> void:
-	global_position = _focus + global_transform.basis.z * _cur_distance + _punch
+	if orthographic:
+		size = 2.0 * _cur_distance * tan(deg_to_rad(fov_deg) * 0.5)
+		global_position = _focus + global_transform.basis.z * ORTHO_BACKOFF + _punch
+	else:
+		global_position = _focus + global_transform.basis.z * _cur_distance + _punch
 	if _shake > 0.0:
 		var t := _shake_t * SHAKE_FREQ
 		var b := global_transform.basis
 		global_position += (b.x * sin(t * 1.0 + 0.3) * cos(t * 0.53) + b.y * sin(t * 1.31 + 1.7)) * _shake
+	if orthographic and pixel_snap and DisplayServer.get_name() != "headless":
+		global_position = _snap_to_pixels(global_position)
+
+
+## Rounds `p` to the screen-pixel grid along the view's right and up axes.
+func _snap_to_pixels(p: Vector3) -> Vector3:
+	var vp := get_viewport()
+	var rows := float(vp.size.y) if vp is SubViewport else float((vp as Window).size.y)
+	if rows * vp.scaling_3d_scale < 1.0:
+		return p
+	var px := size / (rows * vp.scaling_3d_scale)
+	var b := global_transform.basis
+	var x := p.dot(b.x)
+	var y := p.dot(b.y)
+	return p + b.x * (roundf(x / px) * px - x) + b.y * (roundf(y / px) * px - y)
 
 
 func _flat(p: Vector3) -> Vector3:

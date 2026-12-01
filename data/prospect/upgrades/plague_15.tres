@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "plague_15"
+title = "Pestilent Air"
+branch = "Plague"
+description = "Miasma reaches farther into the street."
+effects = {"miasma_radius": 2}
+requires = Array[String](["plague_13"])
+tree_position = Vector2(14.886, 10.815)
+cost_pestilence = 79
+cost_bones = 16
+max_level = 1
+capstone = false

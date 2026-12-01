@@ -306,15 +306,15 @@ static func build_house(parent: Node3D, kit: Props, pos: Vector3, rot_y: float,
 		spawn(structure, &"vine1" if rng.randf() < 0.5 else &"vine2",
 			Vector3(vx, minf(top, 2.5), depth * 0.5 + 0.14), Vector3.ZERO, Vector3.ONE, &"vine")
 
-	# Wall lanterns: abundant in Merchant Quarter, rare & dim in the Slums!
-	if is_merchant or rng.randf() < 0.16:
+	# Wall torches in iron brackets: one by most Merchant doors, some in the Slums.
+	# A hash of the position, not `rng`: the layout RNG must not shift.
+	var torch_roll := fposmod(sin(pos.x * 12.9898 + pos.z * 78.233) * 43758.5453, 1.0)
+	if torch_roll < (0.85 if is_merchant else 0.4):
 		var bw := length / float(bays_x)
 		var door_x := -length * 0.5 + (float(door_bay) + 0.5) * bw
 		var side := 1.0 if door_bay < bays_x - 1 else -1.0
 		var lx := clampf(door_x + side * 0.95, -length * 0.5 + 0.45, length * 0.5 - 0.45)
-		spawn(structure, &"lantern_wall", Vector3(lx, 2.15, depth * 0.5 + 0.12), Vector3.ZERO, Vector3.ONE * 0.65, &"lantern")
-		kit.part(structure, kit.sphere(0.14, 8), Props.AMBER, Vector3(lx, 2.38, depth * 0.5 + 0.52),
-			Vector3.ZERO, Vector3.ONE, 3.0 if is_merchant else 1.8)
+		FireProps.wall_torch(kit, structure, Vector3(lx, 1.95, depth * 0.5 + 0.06))
 
 	return {
 		"root": root,

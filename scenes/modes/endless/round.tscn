@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/game/district.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/modes/endless/round.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/modes/endless/colony.gd" id="3"]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/lead_rat.gd" id="4"]
+
+[node name="Endless" instance=ExtResource("1")]
+script = ExtResource("2")
+round_title = "Endless"
+
+[node name="LeadRat" parent="." index="3"]
+script = ExtResource("4")
+
+[node name="Colony" parent="." index="4"]
+script = ExtResource("3")

@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/game/plague_doctor.tscn" id="1"]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/doctor.gd" id="2"]
+
+[node name="Inquisitor" instance=ExtResource("1")]
+title = "The Inquisitor"
+walk_speed = 2.15
+flask_cooldown = 3.3
+flask_burn_time = 6.5
+pulse_amount = 21.0
+
+script = ExtResource("2")
+
+[node name="Infection" parent="." index="1"]
+chunk_multiplier = 0.12

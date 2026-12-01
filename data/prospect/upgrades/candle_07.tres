@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "candle_07"
+title = "Long Taper"
+branch = "Candle"
+description = "The Candle burns for 3 more seconds."
+effects = {"round_length": 3}
+requires = Array[String](["candle_05"])
+tree_position = Vector2(-9.684, 4.311)
+cost_pestilence = 40
+cost_bones = 8
+max_level = 1
+capstone = false
+task_key = "rounds"
+threshold = 4
+task_text = "Finish 4 Rounds"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood"
+title = "Endless Brood"
+text = "Birth a Pup every two seconds per stack."
+rare = true
+max_stacks = 3
+effects = {"brood": 1}
+prerequisite = ""

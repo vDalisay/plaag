@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "breath"
+title = "Ceaseless Breath"
+text = "Miasma pulses more often."
+rare = false
+max_stacks = 6
+effects = {"miasma_interval": -0.22}
+prerequisite = "miasma"

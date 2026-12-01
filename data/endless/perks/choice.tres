@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "choice"
+title = "Fourth Choice"
+text = "Blight offers one extra card."
+rare = false
+max_stacks = 1
+effects = {"choice": 1}
+prerequisite = ""

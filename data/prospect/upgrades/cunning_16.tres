@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_16"
+title = "Call the Mist"
+branch = "Cunning"
+description = "Wisps drift to the Lead Rat from farther away."
+effects = {"magnet": 5}
+requires = Array[String](["cunning_14", "cunning_15"])
+tree_position = Vector2(0.000, 18.400)
+cost_pestilence = 83
+cost_bones = 17
+max_level = 1
+capstone = true

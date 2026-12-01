@@ -21,5 +21,29 @@ mono_crash.*.json
 
 # Export outputs
 *.exe
+build/
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck
+
+# C++ GDExtension (native/): godot-cpp is cloned and built locally; only the
+# sources, the build script and the two DLLs in bin/ are kept.
+native/godot-cpp/
+native/*.log
+native/src/*.obj
+native/src/*.o
+native/gen/
+.sconsign*.dblite
+bin/*.exp
+bin/*.lib
+bin/*.pdb
+bin/*.ilk
+
+# Quaternius MegaKits (CC0): the game uses only the glTF exports, which carry
+# their own textures; the FBX/OBJ exports and loose texture folders are duplicates.
+Assets/Fantasy Props MegaKit[[]Standard]/Exports/FBX/
+Assets/Fantasy Props MegaKit[[]Standard]/Exports/OBJ/
+Assets/Fantasy Props MegaKit[[]Standard]/Textures/
+Assets/Medieval Village MegaKit[[]Standard]/FBX/
+Assets/Medieval Village MegaKit[[]Standard]/OBJ/
+Assets/Medieval Village MegaKit[[]Standard]/Textures/
+__pycache__/

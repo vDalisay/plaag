@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "heart"
+title = "Lead Rat Heart"
+text = "Gain two health and heal two."
+rare = false
+max_stacks = 0
+effects = {"lead_health": 2}
+prerequisite = ""

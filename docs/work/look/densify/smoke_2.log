@@ -1,0 +1,58 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3070
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _place_kit_house (res://scripts/game/district.gd:463)
+       [1] _build_market_square (res://scripts/game/district.gd:387)
+       [2] _build_slums (res://scripts/game/district.gd:342)
+       [3] _build_district (res://scripts/game/district.gd:330)
+       [4] _ready (res://scripts/game/district.gd:209)
+district: houses=18 with_residents=17 residents_indoors=36 outdoor=25 population=61
+district: built slums stage 2 in 1560 ms
+run: year=1347 pestilence=0 bones=0 rounds=0 last_colony=0 levels={  }
+run stats applied: rat_speed=6.00 bite range=1.60 cooldown=1.20 chunk=15.00 rate_bonus=0.50 feed_time=1.50 pup_maturity=15.00 start_adults=250 round_length=75.0
+run stats applied: fleas=false visual_stage=2 decor={ "puddles": 0, "refuse": 0, "drain": 0, "ground": { "tuft": 154, "stone": 14, "leaf": 22 }, "ambient": { "chimneys": 18, "laundry": 5, "signs": 0, "perches": 26, "water": 2 } }
+run stats applied: hide=false raid=false hide_duration=6.0 hide_cooldown=3.0 raid_size=3 raid_duration=4.0 raid_cooldown=10.0
+spawner: year=1347 vigilance=0.00 interval=5.20s gates=8 spawned=0 alive_outdoors=25 []
+probe door.clear=18/18 flow_connected=16
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+probe time=10.0000000000001 lead=(19.47956, 0.0, -2.756488) sampled_m=29.0229853987694 mobile_townsfolk=29 swarm_sample_moving=252/252
+spawner: year=1347 vigilance=0.25 interval=4.68s gates=8 spawned=2 alive_outdoors=32 [broom=2]
+probe time=20.0000000000001 lead=(10.68482, 0.0, -13.47775) sampled_m=63.1386211514473 mobile_townsfolk=46 swarm_sample_moving=254/254
+spawner: year=1347 vigilance=0.50 interval=4.15s gates=8 spawned=6 alive_outdoors=52 [broom=5 plain=1]
+probe time=30.0166666666662 lead=(0.889418, 0.0, -9.643085) sampled_m=96.9022687673569 mobile_townsfolk=62 swarm_sample_moving=256/256
+spawner: exterminator RatCatcher arrived at (32.2, 20.0) after 39.3 s, district_infection=0.22
+probe time=40.0166666666657 lead=(-19.06692, 0.0, -1.597927) sampled_m=129.522039309144 mobile_townsfolk=67 swarm_sample_moving=258/258
+spawner: year=1347 vigilance=0.75 interval=3.63s gates=8 spawned=10 alive_outdoors=37 [broom=7 plain=3] exterminator=0% lead_dist=14.9 rats_in_reach=0/259
+probe time=50.0166666666651 lead=(11.55452, 0.0, 14.92167) sampled_m=175.56513620913 mobile_townsfolk=71 swarm_sample_moving=258/258
+spawner: exterminator beaten 15.1 s after it arrived; colony adults=259 pups=0 (rats out 1)
+spawner: year=1347 vigilance=0.91 interval=3.29s gates=8 spawned=14 alive_outdoors=38 [broom=8 plain=6] exterminator=100% (dead) lead_dist=17.9 rats_in_reach=0/260
+probe time=60.0166666666645 lead=(29.4529, 0.0, 24.7292) sampled_m=221.652915015817 mobile_townsfolk=75 swarm_sample_moving=259/259
+probe time=70.016666666664 lead=(23.41246, 0.0, 18.6099) sampled_m=246.88627269119 mobile_townsfolk=78 swarm_sample_moving=262/262
+spawner: year=1347 vigilance=0.91 interval=3.29s gates=8 spawned=19 alive_outdoors=46 [broom=13 plain=6] exterminator=100% (dead) lead_dist=10.9 rats_in_reach=0/264
+probe time=80.0166666666634 lead=(29.4473, 0.0, 6.923117) sampled_m=272.122748680413 mobile_townsfolk=81 swarm_sample_moving=264/264
+spawner: year=1347 vigilance=0.91 interval=3.29s gates=8 spawned=23 alive_outdoors=35 [broom=15 plain=8] exterminator=100% (dead) lead_dist=39.1 rats_in_reach=0/267
+probe time=90.0166666666628 lead=(24.40914, 0.0, -22.02263) sampled_m=308.022917456925 mobile_townsfolk=84 swarm_sample_moving=263/266
+screenshot saved to C:\Users\Home\Documents\plaag\docs\work\look\densify\smoke.png
+colony: adults=265 (incl. Lead Rat) pups=4 births=18 matured=14 deaths=0 lead_health=6.0 surge_time=9.2 surges=12 miasma_pulses=0 miasma_hits=0
+houses: dead=3 occupants_total=21 | colony hidden=false time_left=0.0 hides=0 raids=0 raiders_inside=0 raid_cooldown=0.0 hidden_rats=0 rats=1
+spawner: year=1347 vigilance=0.91 interval=3.29s gates=8 spawned=24 alive_outdoors=34 [broom=16 plain=8] exterminator=100% (dead) lead_dist=41.5 rats_in_reach=0/269

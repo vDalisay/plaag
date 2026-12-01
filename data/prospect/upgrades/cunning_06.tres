@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_06"
+title = "Gathering Mist"
+branch = "Cunning"
+description = "Each Wisp gives a larger Bite and loot bonus."
+effects = {"wisp_stack": 0.06}
+requires = Array[String](["cunning_04"])
+tree_position = Vector2(0.904, 8.603)
+cost_pestilence = 35
+cost_bones = 7
+max_level = 1
+capstone = false

@@ -10,14 +10,17 @@
 //   * darker soot-aged vellum ground so glowing crimson plague and warm amber
 //     lanterns pop dramatically out of the gloom
 //
-// Requires the Forward+ renderer (normal-roughness buffer).
+// Supports both Forward+ (normal-roughness buffer, reversed-Z) and
+// GL Compatibility / WebGL 2.0 (depth-reconstructed normals, standard Z).
 
 shader_type spatial;
 render_mode unshaded, fog_disabled, depth_draw_never, depth_test_disabled, cull_disabled;
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D normal_roughness_texture : hint_normal_roughness_texture, repeat_disable, filter_nearest;
+#endif
 
 group_uniforms Palette;
 uniform vec3 parchment_light : source_color = vec3(0.68, 0.61, 0.50);
@@ -141,20 +144,57 @@ vec2 voronoi(vec2 p) {
 }
 
 // ---------------------------------------------------------------- buffer helpers
-float linear_depth(vec2 suv, mat4 inv_proj) {
+vec3 view_pos(vec2 suv, mat4 inv_proj) {
 	float d = texture(depth_texture, suv).x;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(suv * 2.0 - 1.0, d * 2.0 - 1.0);
+#else
 	vec3 ndc = vec3(suv * 2.0 - 1.0, d);
+#endif
 	vec4 view = inv_proj * vec4(ndc, 1.0);
-	view.xyz /= view.w;
-	return -view.z;
+	return view.xyz / view.w;
 }
 
-vec3 view_normal(vec2 suv) {
+float linear_depth(vec2 suv, mat4 inv_proj) {
+	return -view_pos(suv, inv_proj).z;
+}
+
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 view_normal(vec2 suv, vec2 px, mat4 inv_proj) {
+	vec3 pc = view_pos(suv, inv_proj);
+	vec3 pr = view_pos(suv + vec2(px.x, 0.0), inv_proj);
+	vec3 pl = view_pos(suv - vec2(px.x, 0.0), inv_proj);
+	vec3 pu = view_pos(suv + vec2(0.0, px.y), inv_proj);
+	vec3 pd = view_pos(suv - vec2(0.0, px.y), inv_proj);
+	vec3 dx = (abs(pr.z - pc.z) < abs(pl.z - pc.z)) ? (pr - pc) : (pc - pl);
+	vec3 dy = (abs(pu.z - pc.z) < abs(pd.z - pc.z)) ? (pu - pc) : (pc - pd);
+	vec3 n = cross(dx, dy);
+	float len = length(n);
+	n = len > 0.00001 ? n / len : vec3(0.0, 0.0, 1.0);
+	return n.z < 0.0 ? -n : n;
+}
+
+vec3 view_normal_fast(vec2 suv, vec2 px, mat4 inv_proj) {
+	vec3 pc = view_pos(suv, inv_proj);
+	vec3 pr = view_pos(suv + vec2(px.x, 0.0), inv_proj);
+	vec3 pu = view_pos(suv + vec2(0.0, px.y), inv_proj);
+	vec3 n = cross(pr - pc, pu - pc);
+	float len = length(n);
+	n = len > 0.00001 ? n / len : vec3(0.0, 0.0, 1.0);
+	return n.z < 0.0 ? -n : n;
+}
+#else
+vec3 view_normal(vec2 suv, vec2 px, mat4 inv_proj) {
 	return normalize(texture(normal_roughness_texture, suv).xyz * 2.0 - 1.0);
 }
 
+vec3 view_normal_fast(vec2 suv, vec2 px, mat4 inv_proj) {
+	return normalize(texture(normal_roughness_texture, suv).xyz * 2.0 - 1.0);
+}
+#endif
+
 // Returns (silhouette, crease, crevice_ao).
-vec3 edges_and_ao(vec2 suv, vec2 o, mat4 inv_proj) {
+vec3 edges_and_ao(vec2 suv, vec2 o, vec2 px, mat4 inv_proj, bool want_normal) {
 	float dc = linear_depth(suv, inv_proj);
 	float dl = linear_depth(suv - vec2(o.x, 0.0), inv_proj);
 	float dr = linear_depth(suv + vec2(o.x, 0.0), inv_proj);
@@ -170,12 +210,15 @@ vec3 edges_and_ao(vec2 suv, vec2 o, mat4 inv_proj) {
 	float concavity = clamp((dc - avg_d) / max(dc * 0.055, 0.02), 0.0, 1.0);
 	float crevice = smoothstep(0.08, 0.9, concavity);
 
-	vec3 nl = view_normal(suv - vec2(o.x, 0.0));
-	vec3 nr = view_normal(suv + vec2(o.x, 0.0));
-	vec3 nu = view_normal(suv - vec2(0.0, o.y));
-	vec3 nd = view_normal(suv + vec2(0.0, o.y));
-	float normal_edge = (1.0 - dot(nl, nr)) + (1.0 - dot(nu, nd));
-	normal_edge = smoothstep(0.1, 0.6, normal_edge * normal_edge_sensitivity * 0.5);
+	float normal_edge = 0.0;
+	if (want_normal) {
+		vec3 nl = view_normal_fast(suv - vec2(o.x, 0.0), px, inv_proj);
+		vec3 nr = view_normal_fast(suv + vec2(o.x, 0.0), px, inv_proj);
+		vec3 nu = view_normal_fast(suv - vec2(0.0, o.y), px, inv_proj);
+		vec3 nd = view_normal_fast(suv + vec2(0.0, o.y), px, inv_proj);
+		normal_edge = (1.0 - dot(nl, nr)) + (1.0 - dot(nu, nd));
+		normal_edge = smoothstep(0.1, 0.6, normal_edge * normal_edge_sensitivity * 0.5);
+	}
 	return vec3(depth_edge, normal_edge, crevice);
 }
 
@@ -186,7 +229,11 @@ float hatch_line(vec2 pix, float angle, float spacing, float width) {
 }
 
 void vertex() {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
+#else
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+#endif
 }
 
 void fragment() {
@@ -206,24 +253,37 @@ void fragment() {
 	// ---- scene buffers
 	vec3 scene = texture(screen_texture, uv).rgb;
 	float raw_depth = texture(depth_texture, wuv).x;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	bool is_sky = raw_depth > 0.999999;
+#else
 	bool is_sky = raw_depth < 0.000001;
+#endif
 	float z_lin = is_sky ? 120.0 : linear_depth(uv, INV_PROJECTION_MATRIX);
-	vec3 nc = view_normal(wuv);
+	vec3 nc = view_normal(wuv, px, INV_PROJECTION_MATRIX);
 
 	// ---- ink outlines & screen-space crevice darkening
-	vec3 e_sil = edges_and_ao(wuv, px * silhouette_width, INV_PROJECTION_MATRIX);
-	vec3 e_crease = edges_and_ao(wuv, px * line_width, INV_PROJECTION_MATRIX);
+	vec3 e_sil = edges_and_ao(wuv, px * silhouette_width, px, INV_PROJECTION_MATRIX, false);
+	vec3 e_crease = edges_and_ao(wuv, px * line_width, px, INV_PROJECTION_MATRIX, true);
 	float edge = max(e_sil.x, e_crease.y * 0.85);
 	float line_grain = 0.72 + 0.28 * vnoise(pix * 0.35);
 	float ink = clamp(edge * line_grain, 0.0, 1.0) * line_strength;
 
-	vec3 e_halo = edges_and_ao(wuv, px * silhouette_width * line_halo_radius, INV_PROJECTION_MATRIX);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 e_halo = edges_and_ao(wuv, px * silhouette_width * line_halo_radius, px, INV_PROJECTION_MATRIX, false);
+#else
+	vec3 e_halo = edges_and_ao(wuv, px * silhouette_width * line_halo_radius, px, INV_PROJECTION_MATRIX, true);
+#endif
 	float halo = clamp(max(e_halo.x, e_halo.y * 0.6) - edge, 0.0, 1.0) * line_halo;
 	halo *= 0.4 + 0.6 * vnoise(pix * 0.5);
 	float crevice_ao = is_sky ? 0.0 : max(e_sil.z * 0.75, e_halo.z) * crevice_ao_strength;
 
 	// ---- colour analysis in gamma space
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// GL Compatibility's screen_texture is already sRGB-encoded; avoid double-gamma lift.
+	vec3 s = max(scene / scene_exposure, vec3(0.0));
+#else
 	vec3 s = pow(max(scene / scene_exposure, vec3(0.0)), vec3(1.0 / 2.2));
+#endif
 	float v = max(s.r, max(s.g, s.b));
 	float mn = min(s.r, min(s.g, s.b));
 	float sat = v > 0.0001 ? (v - mn) / v : 0.0;
@@ -271,9 +331,16 @@ void fragment() {
 	float h2 = hatch_line(pix, hatch_angle + 1.35, hatch_spacing, hatch_width);
 	float hatch = max(h1 * mid * 0.85, h2 * dark) * hatch_strength;
 	// Glowing amber (lamps, windows, fire), glowing crimson (Lead Rat eyes!), and hit-flashes are never hatched.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// GL Compatibility renders to an LDR buffer clamped to [0, 1], so detect bright accents below 1.0.
+	float glow = amber_w * accent_w * smoothstep(0.76, 0.96, v);
+	float red_glow = red_w * accent_w * smoothstep(0.74, 0.95, v);
+	float flash_hi = smoothstep(0.92, 0.99, v) * (1.0 - sat * 0.6);
+#else
 	float glow = amber_w * accent_w * smoothstep(0.92, 1.25, v);
 	float red_glow = red_w * accent_w * smoothstep(1.05, 1.45, v);
 	float flash_hi = smoothstep(1.25, 1.55, v) * (1.0 - sat * 0.6);
+#endif
 	float unhatched = clamp(glow + red_glow + flash_hi, 0.0, 1.0);
 	hatch *= 1.0 - unhatched;
 
@@ -308,7 +375,11 @@ void fragment() {
 
 	// Warm luminous lift on lanterns, torches, lit windows; crimson lift on Lead Rat glowing eyes; white hit-flashes.
 	if (glow_lift > 0.0) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		float lift = glow * clamp((v - 0.78) * 4.5, 0.0, 1.0) * glow_lift;
+#else
 		float lift = glow * clamp((v - 1.15) * 1.8, 0.0, 1.0) * glow_lift;
+#endif
 		base = mix(base, vec3(1.0, 0.84, 0.46), lift);
 		base = mix(base, vec3(1.0, 0.16, 0.10), red_glow * glow_lift);
 	}

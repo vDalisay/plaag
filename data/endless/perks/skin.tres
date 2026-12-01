@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "skin"
+title = "Iron Pelt"
+text = "Gain six Lead Rat health and heal six."
+rare = true
+max_stacks = 3
+effects = {"lead_health": 6}
+prerequisite = ""

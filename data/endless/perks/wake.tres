@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wake"
+title = "Plague Tide"
+text = "Surge leaves a spreading Infection wake."
+rare = true
+max_stacks = 8
+effects = {"wake": 1}
+prerequisite = ""

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cloud"
+title = "House Clouds"
+text = "Fallen houses release lingering plague."
+rare = false
+max_stacks = 4
+effects = {"cloud": 1}
+prerequisite = ""

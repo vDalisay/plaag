@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "teeth_12"
+title = "Long Hunt"
+branch = "Teeth"
+description = "A Surge reaches prey farther down the street."
+effects = {"surge_radius": 3}
+requires = Array[String](["teeth_10"])
+tree_position = Vector2(-1.516, -14.421)
+cost_pestilence = 64
+cost_bones = 13
+max_level = 1
+capstone = false

@@ -20,7 +20,7 @@ const Sway := preload("res://scripts/world/sway.gd")
 const Ripples := preload("res://scripts/world/ripples.gd")
 const DecayScript := preload("res://scripts/world/decay.gd")
 
-const SMOKE_CAP := 72
+const SMOKE_CAP := 150
 ## Plague stain: District Infection (0..1) where it starts and where it is full,
 ## and how fast (per s) the stain follows it.
 const STAIN_FROM := 0.08
@@ -46,7 +46,7 @@ var _stain := 0.0
 var _stain_target := 0.0
 var _stain_fixed := -1.0
 var _time := 0.0
-var _lanterns: Array[StandardMaterial3D] = []
+var _lanterns: Array[ShaderMaterial] = []
 var _lantern_base := PackedFloat32Array()
 var _window_lit: Material
 var _window_dark: Material
@@ -106,6 +106,9 @@ func setup(kit: Props, info: Dictionary) -> void:
 	sway.name = "Sway"
 	add_child(sway)
 	sway.call("setup", kit, info.get("laundry", []), info.get("signs", []), seed_value + 3)
+	if info.get("market", false):
+		var debris := preload("res://scripts/world/wind_debris.gd").new()
+		add_child(debris)
 	ripples = Ripples.new()
 	ripples.name = "Ripples"
 	add_child(ripples)
@@ -128,17 +131,21 @@ func setup(kit: Props, info: Dictionary) -> void:
 
 ## Gives each lantern part (prop-kit lantern material, after merging) one of
 ## a few flicker materials of its own, picked by position.
+## The variants are ink materials (InkStyle would convert a plain one and lose
+## the flicker), driven through their `glow`.
 func collect_lanterns(root: Node) -> void:
 	var src := _kit.mat(Props.AMBER, 3.0)
-	var variants: Array[StandardMaterial3D] = []
+	var inked := Ink.convert_material(src)
+	var base := float(inked.get_shader_parameter("glow")) if inked is ShaderMaterial else 1.6
+	var variants: Array[ShaderMaterial] = []
 	for k in LANTERN_VARIANTS:
-		var m := src.duplicate() as StandardMaterial3D
+		var m := (inked as ShaderMaterial).duplicate() as ShaderMaterial
 		variants.append(m)
 		_lanterns.append(m)
-		_lantern_base.append(src.emission_energy_multiplier)
+		_lantern_base.append(base)
 	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.material_override == src:
+		if mi.material_override == src or mi.material_override == inked:
 			var p := mi.global_position + mi.get_aabb().get_center()
 			var k := absi(int(floor(p.x * 0.37) * 7 + floor(p.z * 0.41) * 13)) % LANTERN_VARIANTS
 			mi.material_override = variants[k]
@@ -175,7 +182,6 @@ func _apply_settings() -> void:
 	smoke.call("set_cap", SMOKE_CAP if full else SMOKE_CAP / 2)
 	crows.set("max_count", Crows.CAP if full else Crows.CAP / 2)
 	_reduce_motion = _read_reduce_motion()
-	sway.set("amplitude", 0.5 if _reduce_motion else 1.0)
 
 
 # ---------------------------------------------------------------------- update
@@ -186,6 +192,7 @@ func _process(delta: float) -> void:
 		_lookup_left = 1.0
 		_lookup()
 	_update_stain(delta)
+	ripples.call("set_ageing", decay.get("value"), _stain)
 	_update_lanterns()
 	if _test_left > 0.0:
 		_test_left -= delta
@@ -241,7 +248,7 @@ func _update_lanterns() -> void:
 	for k in _lanterns.size():
 		var ph := k * 2.3
 		var w := 0.55 * sin(_time * 2.1 + ph) + 0.3 * sin(_time * 3.4 + ph * 1.7) + 0.15 * sin(_time * 0.9 + ph * 0.6)
-		_lanterns[k].emission_energy_multiplier = _lantern_base[k] * dim * maxf(0.0, 1.0 + w * amp)
+		_lanterns[k].set_shader_parameter("glow", _lantern_base[k] * dim * maxf(0.0, 1.0 + w * amp))
 
 
 # ---------------------------------------------------------------------- houses

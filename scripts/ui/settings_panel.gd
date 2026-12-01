@@ -89,7 +89,8 @@ func _build() -> void:
 	_slider_row(box, "HUD size", "hud_scale", 0.8, 1.4, 0.05)
 	_toggle_row(box, "Effects", "effects_level")
 	_choices["effects_level"] = ["Reduced", "Full"]
-	_toggle_row(box, "Fullscreen", "fullscreen")
+	if not OS.has_feature("web"):
+		_toggle_row(box, "Fullscreen", "fullscreen")
 
 	box.add_child(_rule())
 	var bottom := HBoxContainer.new()

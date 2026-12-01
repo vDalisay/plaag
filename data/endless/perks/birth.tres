@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "birth"
+title = "Blight Litter"
+text = "Each Blight level births Pups."
+rare = false
+max_stacks = 5
+effects = {"birth": 2}
+prerequisite = ""

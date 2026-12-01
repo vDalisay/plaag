@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_04"
+title = "Raid Party"
+branch = "Cunning"
+description = "Send more Adults on each Raid."
+effects = {"raid_size": 3}
+requires = Array[String](["cunning_02", "cunning_01"])
+tree_position = Vector2(0.880, 6.642)
+cost_pestilence = 25
+cost_bones = 5
+max_level = 1
+capstone = false

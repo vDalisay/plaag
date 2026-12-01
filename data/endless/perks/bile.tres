@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bile"
+title = "Black Bile"
+text = "Miasma adds more Infection."
+rare = false
+max_stacks = 0
+effects = {"miasma_strength": 5}
+prerequisite = "miasma"

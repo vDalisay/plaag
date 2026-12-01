@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/game/rat_catcher.tscn" id="1"]
+
+[node name="RatCatcher" instance=ExtResource("1")]
+
+[node name="Infection" parent="." index="1"]
+chunk_multiplier = 0.26
+gain_multiplier = 0.15

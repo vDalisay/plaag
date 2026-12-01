@@ -96,9 +96,8 @@ func _adult_positions() -> PackedVector3Array:
 	var lead := colony.get("lead") as Node3D
 	if lead and lead.is_in_group("rats"):
 		out.append(lead.global_position)
-	var sim: Variant = colony.get("sim")
-	if sim != null and sim.has_method("sample_adult_positions"):
-		out.append_array(sim.call("sample_adult_positions", 72))
+	if colony.has_method("sample_adult_positions"):
+		out.append_array(colony.call("sample_adult_positions", 72))
 	return out
 
 

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_10"
+title = "Early Teeth"
+branch = "Brood"
+description = "Pups grow into Adults sooner."
+effects = {"pup_maturity": -4}
+requires = Array[String](["brood_08"])
+tree_position = Vector2(10.153, -7.377)
+cost_pestilence = 54
+cost_bones = 11
+max_level = 1
+capstone = false

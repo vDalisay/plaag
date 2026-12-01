@@ -16,7 +16,6 @@ const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 ## Run dust: a puff behind it this often while it hunts or lunges.
 const DUST_GAP := 0.08
-const CORPSE_INK := Color(0.34, 0.29, 0.24)
 const MEALS := 2
 ## Seconds sniffing a lost trail before giving up and trotting away from the house.
 const SNIFF_TIME := 1.2
@@ -47,8 +46,6 @@ var _props: Props
 var _visual: Node3D
 const CharacterModel := preload("res://scripts/game/character_model.gd")
 var _model: CharacterModel
-var _fur_color: Color
-var _body_mat: StandardMaterial3D
 var _mode_left := 0.0
 var _lunge_to := Vector3.ZERO
 var _charge_dir := Vector3.FORWARD
@@ -134,8 +131,6 @@ func _build() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 	_model = CharacterModel.new(_visual, preload("res://Assets/characters/terrier/terrier.glb"))
-	_body_mat = _model.private_material(&"Fur")
-	_fur_color = _body_mat.albedo_color
 
 
 func _physics_process(delta: float) -> void:
@@ -375,7 +370,7 @@ func _on_bitten(_chunk: float) -> void:
 func _on_infection_changed(value: float) -> void:
 	if mode == Mode.DEAD:
 		return
-	_body_mat.albedo_color = _fur_color.lerp(Props.RED, smoothstep(0.0, 65.0, value))
+	_model.set_plague(lerpf(0.15, 0.85, smoothstep(0.0, 100.0, value)) if value > 0.0 else 0.0)
 
 
 func _on_died() -> void:
@@ -387,7 +382,7 @@ func _on_died() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
-	_body_mat.albedo_color = CORPSE_INK
+	_model.set_plague(0.9)
 	Vfx.play(get_tree(), &"plague_death", global_position)
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_visual.rotation = Vector3.ZERO

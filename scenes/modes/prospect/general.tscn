@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/game/rat_catcher.tscn" id="1"]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/general.gd" id="2"]
+
+[node name="General" instance=ExtResource("1")]
+title = "The Ratcatcher General"
+walk_speed = 2.15
+whistle_cooldown = 4.5
+trap_interval = 3.5
+sweep_radius = 3.8
+
+script = ExtResource("2")
+
+[node name="Infection" parent="." index="1"]
+chunk_multiplier = 0.15

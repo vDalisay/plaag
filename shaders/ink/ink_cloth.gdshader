@@ -1,0 +1,55 @@
+shader_type spatial;
+render_mode cull_disabled, ambient_light_disabled, diffuse_lambert, specular_schlick_ggx;
+
+#define WIND_SURFACE
+#include "res://shaders/ink/wind.gdshaderinc"
+uniform int wind_kind = 0;
+uniform bool free_hanging = false;
+// Deform in the rest frame so stripes, their ink and the shadow agree.
+void wind_deform(inout vec3 point, inout vec3 normal, mat4 model, vec2 uv, vec2 pins) {
+    vec2 anchor = model[3].xz;
+    float t = wind_pose(anchor);
+    float power = wind_field(anchor,t) * wind_motion;
+    vec3 local_dir = transpose(mat3(normalize(model[0].xyz),normalize(model[1].xyz),normalize(model[2].xyz))) * vec3(wind_direction.x,0.,wind_direction.y);
+    float phase = dot(anchor,vec2(.72,.41));
+    if (wind_kind == 1) {
+        float weight = max(0., point.y);
+        float flutter = sin(6.5*t + 2.7*point.x + 2.3*point.z + phase);
+        point += local_dir * power * weight * (.045 + .025*sin(t*2.+phase) + .026*min(length(point.xz),1.5)*flutter);
+    } else if (wind_kind == 2) {
+        float arm = free_hanging ? max(0.,-point.y) : pins.x;
+        float angle = local_dir.z * power * (.17 + .11*sin(2.7*t+phase));
+        point.yz += arm * vec2(1.-cos(angle),sin(angle));
+    } else if (wind_kind == 3) {
+        // A single broad travelling fold between the two fixed rails.
+        float wave = PI*pins.y + .9*point.x - 3.1*t + phase;
+        float height = power*(.13 + .10*sin(wave) + .04*sin(1.6*t + phase));
+        vec3 direction = vec3(0.,1.,0.) + .35*local_dir;
+        if (point.y > 1.85 && point.z <= .431) {
+            // Gradient of the exported canopy pin envelope in the local XZ plane.
+            float x = point.x/1.3;
+            float side = max(0., 1.-x*x*x*x);
+            vec2 grad_pin = vec2(-4.*x*x*x/1.3*sin(PI*pins.y), side*PI*cos(PI*pins.y)/1.23);
+            vec2 slope = height*grad_pin + pins.x*power*.10*cos(wave)*vec2(.9, PI/1.23);
+            vec3 gradient = vec3(slope.x,0.,slope.y);
+            normal = normalize(normal - gradient*dot(direction,normal)/(1.+dot(direction,gradient)));
+        }
+        point += direction * (pins.x*height);
+    } else {
+        float travel = free_hanging ? uv.y : pins.y;
+        float weight = free_hanging ? travel : pins.x;
+        float ripple = sin(travel*8. - t*4.4 + point.x*1.7 + phase);
+        float hem = smoothstep(.65,1.,travel)*sin(travel*12. + point.x*4. - t*8.2 + phase);
+        float fold = weight*power*(.14 + .085*sin(1.6*t+phase) + .072*ripple + .048*hem);
+        if (free_hanging) {
+            float fullness = sin(PI*uv.x)*sin(PI*travel);
+            float crosswind = local_dir.z >= 0. ? 1. : -1.;
+            point += local_dir*fold;
+            point.z += crosswind * power * fullness * (.075 + .04*ripple);
+            point.y += weight*abs(fold)*.28;
+        } else {
+            point += vec3(0.,fold-.06*weight*wind_motion,0.) + local_dir*fold*.35;
+        }
+    }
+}
+#include "res://shaders/ink/ink_surface_shared.gdshaderinc"

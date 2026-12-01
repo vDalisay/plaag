@@ -1,7 +1,13 @@
 ## The Colony: every rat of the player, the Lead Rat included. Owns the
-## high-performance SwarmSim (MultiMesh + SoA simulation scaling cleanly to
-## 3,000+ rats at 60 FPS), the NavField obstacle/flow grid, Hide (deliberate
-## button press at a doorway), Raid, danger-zone cache, and swarm targeting.
+## ColonySim (the C++ GDExtension in native/ that simulates up to 6,000
+## follower rats and packs their two MultiMeshes), the NavField obstacle grid,
+## Hide (deliberate button press at a doorway), Raid, danger-zone cache, and
+## Surge targeting.
+##
+## The seam with the sim is data in, events out: each physics frame step_sim()
+## hands the sim the Lead Rat, townsfolk, corpses, houses, danger zones and
+## Surge targets, steps it, then applies its events (Bites, deaths, births,
+## maturings, meals). Rats are looked up by stable id (sim.rat_ids()).
 class_name Colony
 extends Node3D
 
@@ -36,6 +42,13 @@ const SWARM_RING0 := 0.85
 const SWARM_RING_GAP := 0.38
 const SWARM_SPACING := 0.52
 const DANGER_TEST_EVERY := 3.0
+## Per physics frame at most this many Bite / death VFX from the sim's events.
+const BITE_VFX_CAP := 14
+const DEATH_VFX_CAP := 12
+const RAT_SHADER := preload("res://shaders/swarm_rat_vat.gdshader")
+const RAT_VAT := preload("res://Assets/characters/swarm_rat/swarm_rat_vat.png")
+const RAT_GLB := preload("res://Assets/characters/swarm_rat/swarm_rat.glb")
+const RAT_FUR := "res://Assets/characters/swarm_rat/swarm_rat_fur.png"
 
 @export var start_adults := 0
 @export var start_pups := 0
@@ -71,6 +84,13 @@ const DANGER_TEST_EVERY := 3.0
 ## Hunting rats run this much faster than the follow pace (they outrun fleeing folk).
 @export var surge_speed_mult := 1.25
 
+## The Follow's feel (stream, pool, momentum, crowding). Defaults live in
+## data/colony/follow_tuning.tres; F7 in a dev build tunes them live.
+@export var follow_tuning: FollowTuning = preload("res://data/colony/follow_tuning.tres")
+## Sheltered Brood (Run stat pup_shelter): Pups travel inside the stream,
+## ringed by Adults, and pool in the middle, instead of trailing at the tail.
+var pup_shelter := false
+
 ## State read by the HUD & WorldOverlay.
 var hide_unlocked: bool
 var raid_unlocked: bool
@@ -97,7 +117,7 @@ var lead: Node3D
 var heading := Vector3(1, 0, 0)
 var gather := 1.0
 var nav: NavField
-var sim: SwarmSim
+var sim: ColonySim
 var debug_print := false
 
 var _hide_time := 0.0
@@ -110,22 +130,35 @@ var _zone_time := PackedFloat32Array()
 var _scan_left := 0.0
 ## True while the Lead Rat holds Surge (and is out, alive).
 var surging := false
-## Surge targets in stable slots (null = free); SwarmSim indexes rats into it.
+## Surge targets in stable slots (null = free); ColonySim indexes rats into it.
 var surge_targets: Array[Node3D] = []
 var _surge_refresh_left := 0.0
 ## Debug: seconds spent Surging and Surges begun this Round.
 var surge_time := 0.0
 var surges := 0
 var _dust_left := 0.0
+var _adult_mmi: MultiMeshInstance3D
+var _pup_mmi: MultiMeshInstance3D
+var _bite_vfx_used := 0
+var _death_vfx_used := 0
+## This frame's townsfolk snapshot for the sim: handle -> InfectionComponent.
+var _folk_infs := {}
+var _folk_handles := PackedInt64Array()
+var _folk_positions := PackedVector3Array()
+## Houses the sim knows (Hidden in or Raided), sent to it each frame.
+var _sim_houses: Array[House] = []
+var _zones_sent := false
 
 
 func _ready() -> void:
 	add_to_group("colony")
 	if nav == null:
 		nav = NavField.new()
-	if sim == null:
-		sim = SwarmSim.new(self, nav)
+	_ensure_sim()
 	_spawn_start.call_deferred()
+	# The F7 Follow tuner, in dev builds only (never in an exported release).
+	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
+		add_child(FollowTuner.new(self))
 
 
 ## Called by District right after static geometry is built so thousands of rats
@@ -134,10 +167,261 @@ func setup_nav(rect: Rect2, blockers: Array[Dictionary]) -> void:
 	if nav == null:
 		nav = NavField.new()
 	nav.bake(rect, blockers)
-	if sim == null:
-		sim = SwarmSim.new(self, nav)
-	else:
-		sim.set_bounds(rect)
+	install_nav(nav)
+
+
+func install_nav(field: NavField) -> void:
+	nav = field
+	_ensure_sim()
+	sim.set_nav_grid(field.grid())
+	var rect := field.bounds
+	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
+	_adult_mmi.custom_aabb = area
+	_pup_mmi.custom_aabb = area
+
+
+# ---------------------------------------------------------------------- the sim
+## Creates the ColonySim and its two rat MultiMeshes (Adults, Pups) once.
+func _ensure_sim() -> void:
+	if sim != null:
+		return
+	sim = ColonySim.new()
+	_sync_params()
+	sim.configure({
+		"swarm_ring0": SWARM_RING0, "swarm_ring_gap": SWARM_RING_GAP, "swarm_spacing": SWARM_SPACING,
+		"coat_light": Ink.BROWN_LIGHT, "coat_cream": Ink.CREAM, "coat_brown": Ink.BROWN,
+		"coat_dark": Ink.BROWN_DARK, "hurt_red": Color(0.72, 0.16, 0.11),
+	})
+	var mesh := _rat_mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = RAT_SHADER
+	mat.set_shader_parameter("run_offsets", RAT_VAT)
+	if ResourceLoader.exists(RAT_FUR):
+		mat.set_shader_parameter("albedo_texture", load(RAT_FUR))
+	_adult_mmi = _rat_multimesh("SwarmAdults", mesh, mat)
+	_pup_mmi = _rat_multimesh("SwarmPups", mesh, mat)
+	sim.set_multimeshes(_adult_mmi.multimesh, _pup_mmi.multimesh)
+	if nav != null:
+		sim.set_nav_grid(nav.grid())
+
+
+func _rat_multimesh(node_name: String, mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.custom_aabb = AABB(Vector3(-120, -4, -120), Vector3(240, 12, 240))
+	add_child(mmi)
+	return mmi
+
+
+static func _rat_mesh() -> ArrayMesh:
+	var source := RAT_GLB.instantiate()
+	var mi := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mesh := mi.mesh as ArrayMesh
+	source.free()
+	return mesh
+
+
+## Hands the sim the Colony's current tuning (cheap; called each frame and
+## before single spawns so a changed health pool applies at once).
+func _sync_params() -> void:
+	var run := get_node_or_null("/root/Run") if is_inside_tree() else null
+	var bite_scale := 0.0
+	if run != null and run.has_method("stat"):
+		bite_scale = float(run.call("stat", "swarm_bite_scale"))
+	sim.configure({
+		"pup_maturity": pup_maturity, "feed_time": feed_time, "breed_cooldown": breed_cooldown,
+		"pup_feed_bonus": pup_feed_bonus, "extra_pups_per_feed": extra_pups_per_feed,
+		"feed_seek_radius": feed_seek_radius, "colony_feed": colony_feed, "feed_lead_radius": feed_lead_radius,
+		"speed_factor": speed_factor, "bite_range": bite_range, "bite_cooldown": bite_cooldown,
+		"bite_chunk": bite_chunk, "bite_rate_bonus": bite_rate_bonus,
+		"rat_health": rat_health, "pup_health": pup_health,
+		"surge_radius": surge_radius, "surge_speed_mult": surge_speed_mult,
+		"swarm_bite_scale": bite_scale, "pup_shelter": pup_shelter,
+	})
+	if follow_tuning != null:
+		sim.configure(follow_tuning.to_params())
+
+
+## One sim frame: inputs in, step, events out. The Colony's _physics_process
+## calls it; tests may call it directly.
+func step_sim(delta: float) -> void:
+	_bite_vfx_used = 0
+	_death_vfx_used = 0
+	_sync_params()
+	var max_speed := 6.0
+	var lead_velocity := Vector3.ZERO
+	if _lead_ok():
+		max_speed = float(lead.get("max_speed"))
+		var v: Variant = lead.get("velocity")
+		if v is Vector3:
+			lead_velocity = Vector3(v.x, 0.0, v.z)
+	sim.set_lead(lead_position(), lead_velocity, max_speed, frenzy_mult())
+	_send_surge()
+	if sim.rat_count() > 0:
+		_send_townsfolk()
+		_send_corpses()
+		_send_houses()
+		_send_zones()
+	sim.step(delta)
+	if _apply_sim_events():
+		_emit_counts_changed()
+
+
+func _send_surge() -> void:
+	var targets := PackedVector3Array()
+	if surging:
+		targets.resize(surge_targets.size())
+		for k in surge_targets.size():
+			var t := surge_targets[k]
+			var ok := t != null and is_instance_valid(t) and t.is_inside_tree()
+			targets[k] = t.global_position if ok else Vector3.INF
+	sim.set_surge(surging, targets)
+
+
+## Living townsfolk (the only ones a rat can Bite).
+func _send_townsfolk() -> void:
+	_folk_infs.clear()
+	_folk_handles.clear()
+	_folk_positions.clear()
+	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
+		var t := n as Node3D
+		if t == null:
+			continue
+		var inf := t.get_node_or_null("Infection") as InfectionComponent
+		if inf == null or inf.is_dead():
+			continue
+		var id := t.get_instance_id()
+		_folk_infs[id] = inf
+		_folk_handles.append(id)
+		_folk_positions.append(t.global_position)
+	sim.set_townsfolk(_folk_handles, _folk_positions)
+
+
+func _send_corpses() -> void:
+	var handles := PackedInt64Array()
+	var positions := PackedVector3Array()
+	var meals := PackedInt32Array()
+	var max_meals := PackedInt32Array()
+	for n: Node in get_tree().get_nodes_in_group("corpses"):
+		var c := n as Node3D
+		if c == null:
+			continue
+		var mm_v: Variant = c.get("max_meals")
+		handles.append(c.get_instance_id())
+		positions.append(c.global_position)
+		meals.append(meals_left(c))
+		max_meals.append(maxi(1, int(mm_v) if mm_v is int else 3))
+	sim.set_corpses(handles, positions, meals, max_meals)
+
+
+func _send_houses() -> void:
+	var handles := PackedInt64Array()
+	var doors := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var living := PackedInt32Array()
+	for k in range(_sim_houses.size() - 1, -1, -1):
+		if not is_instance_valid(_sim_houses[k]):
+			_sim_houses.remove_at(k)
+	for h in _sim_houses:
+		handles.append(h.get_instance_id())
+		doors.append(h.door_position)
+		normals.append(h.door_normal)
+		living.append(h.living_occupants().size())
+	sim.set_houses(handles, doors, normals, living)
+
+
+## Danger zones: the 10 Hz cull cache plus each zone's live shape, 12 floats each.
+func _send_zones() -> void:
+	if _zones.is_empty():
+		if _zones_sent:
+			sim.set_danger_zones(PackedFloat32Array())
+			_zones_sent = false
+		return
+	var data := PackedFloat32Array()
+	for i in _zones.size():
+		var z := _zones[i]
+		var active := is_instance_valid(z) and z.is_in_group("danger_zones")
+		var c := _zone_center[i]
+		var r := _zone_radius[i]
+		var live_c := c
+		var live_r := r
+		var half := 0.0
+		var dir := Vector3.FORWARD
+		var feet := 0.0
+		var dz := z as DangerZone if active else null
+		if dz != null:
+			live_c = dz.danger_center
+			live_r = dz.danger_radius
+			half = dz.arc_half
+			dir = dz.arc_dir
+			feet = dz.arc_feet
+		data.append_array([c.x, c.z, r, 1.0 if active else 0.0, live_c.x, live_c.z, live_r, half, dir.x, dir.y, dir.z, feet])
+	sim.set_danger_zones(data)
+	_zones_sent = true
+
+
+func _track_house(h: House) -> void:
+	if not _sim_houses.has(h):
+		_sim_houses.append(h)
+
+
+## Applies the sim's queued events; true when the rat counts changed.
+func _apply_sim_events() -> bool:
+	if not sim.has_events():
+		return false
+	var ev := sim.flush_events()
+	var tree := get_tree()
+	var chunk: float = ev["bite_chunk"]
+	var rate: float = ev["bite_rate"]
+	var folk: PackedInt64Array = ev["bite_folk"]
+	if not folk.is_empty():
+		var at: PackedVector3Array = ev["bite_at"]
+		var dirs: PackedVector3Array = ev["bite_dir"]
+		for k in folk.size():
+			var inf: Variant = _folk_infs.get(folk[k])
+			if not is_instance_valid(inf) or (inf as InfectionComponent).is_dead():
+				continue
+			(inf as InfectionComponent).bite(chunk, rate)
+			if _bite_vfx_used < BITE_VFX_CAP:
+				_bite_vfx_used += 1
+				Vfx.play(tree, &"bite", at[k], dirs[k], chunk / 3.0)
+	for handle: int in ev["house_bites"]:
+		var h := instance_from_id(handle) as House
+		if h == null:
+			continue
+		var living := h.living_occupants()
+		if living.is_empty():
+			continue
+		var target := living[randi() % living.size()]
+		var inf := target.get_node_or_null("Infection") as InfectionComponent
+		if inf != null and not inf.is_dead():
+			inf.bite(chunk, rate)
+			h.show_bite()
+	for handle: int in ev["meals"]:
+		var corpse := instance_from_id(handle) as Node3D
+		if corpse != null:
+			Colony.take_meal(corpse)
+	for p: Vector3 in ev["maturings"]:
+		maturings += 1
+		if maturings % 3 == 1 or sim.rat_count() < 80:
+			Vfx.play(tree, &"pup_mature", p)
+	var dead: PackedVector3Array = ev["deaths"]
+	var dead_pup: PackedByteArray = ev["death_was_pup"]
+	for k in dead.size():
+		deaths += 1
+		if _death_vfx_used < DEATH_VFX_CAP:
+			_death_vfx_used += 1
+			Vfx.play(tree, &"rat_splat", dead[k], Vector3.ZERO, 0.65 if dead_pup[k] != 0 else 0.95)
+	for p: Vector3 in ev["births"]:
+		spawn_pup(p)
+	return bool(ev["counts_changed"]) or not dead.is_empty()
 
 
 func _physics_process(delta: float) -> void:
@@ -155,9 +439,13 @@ func _physics_process(delta: float) -> void:
 	lv.y = 0.0
 	var speed := lv.length()
 	if speed > 0.6:
-		heading = heading.slerp(lv / speed, 1.0 - exp(-3.5 * delta)).normalized()
+		var want := lv / speed
+		if heading.dot(want) < -0.999:
+			# slerp has no axis for opposite vectors: turn a hair off-line first.
+			want = (want + heading.cross(Vector3.UP) * 0.01).normalized()
+		heading = heading.slerp(want, 1.0 - exp(-3.5 * delta)).normalized()
 	gather = move_toward(gather, 1.0 if speed < 0.8 else 0.0, delta * (1.2 if speed < 0.8 else 3.0))
-	sim.step(delta)
+	step_sim(delta)
 	_update_gorging(delta)
 
 
@@ -174,8 +462,8 @@ func _update_gorging(delta: float) -> void:
 	if frenzy_left > 0.0:
 		frenzy_left = maxf(0.0, frenzy_left - delta)
 	var lead_feed: bool = bool(lead.get("is_feeding")) if lead != null else false
-	var feeders := sim.active_feeders + (1 if lead_feed else 0)
-	var eaten := sim.max_corpse_eaten
+	var feeders := sim.active_feeders() + (1 if lead_feed else 0)
+	var eaten := sim.max_corpse_eaten()
 	if lead_feed:
 		var lc: Variant = lead.get("feeding_corpse")
 		if lc is Node3D and is_instance_valid(lc as Node3D):
@@ -216,18 +504,21 @@ func on_corpse_consumed(pos: Vector3) -> void:
 			frenzy_left = maxf(frenzy_left, fdur)
 
 
+## Adds an Adult near `pos` with a pop; returns its rat id (-1 at MAX_RATS).
 func spawn_adult_at(pos: Vector3) -> int:
-	var idx := sim.add_rat(false, pos + _jitter(0.5))
-	if idx >= 0:
+	_sync_params()
+	var id := sim.add_rat(false, pos + _jitter(0.5))
+	if id >= 0:
 		Vfx.play(get_tree(), &"pup_mature", pos)
 		_emit_counts_changed()
-	return idx
+	return id
 
 
 # ---------------------------------------------------------------------- spawning
 func _spawn_start() -> void:
 	_lead_ok()
 	var origin := _flat(lead.global_position) if lead else global_position
+	_sync_params()
 	for i in start_adults:
 		var q := origin + _jitter(minf(3.0, 0.5 * sqrt(float(maxi(1, start_adults)))))
 		sim.add_rat(false, q)
@@ -239,7 +530,7 @@ func _spawn_start() -> void:
 
 func _update_run_dust(delta: float) -> void:
 	_dust_left -= delta
-	if _dust_left > 0.0 or sim.count == 0:
+	if _dust_left > 0.0 or sim.rat_count() == 0:
 		return
 	_dust_left = RUN_DUST_GAP
 	var sample := sim.random_runner()
@@ -251,22 +542,26 @@ func _update_run_dust(delta: float) -> void:
 	Vfx.run_dust_at(get_tree(), sample[0] as Vector3, vel, 0.7 if bool(sample[2]) else 1.0)
 
 
+## Adds an Adult near `pos`; returns its rat id (-1 at MAX_RATS).
 func spawn_adult(pos: Vector3) -> int:
-	var idx := sim.add_rat(false, pos + _jitter(0.45))
-	if idx >= 0:
+	_sync_params()
+	var id := sim.add_rat(false, pos + _jitter(0.45))
+	if id >= 0:
 		_emit_counts_changed()
-	return idx
+	return id
 
 
+## A Pup is born near `pos`; returns its rat id (-1 at MAX_RATS).
 func spawn_pup(pos: Vector3) -> int:
+	_sync_params()
 	var p := pos + _jitter(0.45)
-	var idx := sim.add_rat(true, p)
-	if idx >= 0:
+	var id := sim.add_rat(true, p)
+	if id >= 0:
 		births += 1
-		if births % 3 == 1 or sim.count < 60:
+		if births % 3 == 1 or sim.rat_count() < 60:
 			Vfx.play(get_tree(), &"pup_born", p)
 		_emit_counts_changed()
-	return idx
+	return id
 
 
 func configure_bite(bite: BiteComponent) -> void:
@@ -298,8 +593,8 @@ func on_lead_died() -> void:
 
 func _emit_counts_changed() -> void:
 	var lead_alive := 1 if (_lead_ok() and not lead.get("is_dead")) else 0
-	adult_count = sim.adult_count + lead_alive
-	pup_count = sim.pup_count
+	adult_count = sim.adult_count() + lead_alive
+	pup_count = sim.pup_count()
 	changed.emit()
 
 
@@ -308,10 +603,7 @@ func total_outdoor_rats() -> int:
 	var n := 0
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		n += 1
-	for i in sim.count:
-		if sim.state[i] < SwarmSim.State.FUNNEL_IN:
-			n += 1
-	return n
+	return n + sim.outdoor_count()
 
 
 func _lead_ok() -> bool:
@@ -325,7 +617,7 @@ func lead_position() -> Vector3:
 
 
 # ---------------------------------------------------------------------- unified enemy query API
-## Crowd query combining Lead Rat + SwarmSim spatial hash (used by Fear, Cat, PlagueDoctor).
+## Crowd query combining Lead Rat + the sim's spatial hash (used by Fear, Cat, PlagueDoctor).
 func query_crowd(center: Vector3, radius: float) -> Dictionary:
 	var res := sim.query_crowd(center, radius) if sim else {"count": 0, "centre": center, "nearest": Vector3.INF, "nearest_d2": INF}
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
@@ -343,8 +635,18 @@ func query_crowd(center: Vector3, radius: float) -> Dictionary:
 	return res
 
 
+## Strikes the follower rats only (not the Lead Rat) inside a circle, e.g. a
+## fire patch. Returns how many were hit.
+func hit_followers_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
+	var hits := sim.hit_circle(center, radius, pups_only, damage)
+	var changed := _apply_sim_events()
+	if hits > 0 or changed:
+		_emit_counts_changed()
+	return hits
+
+
 func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
-	var hits := sim.hit_circle(center, radius, pups_only, damage) if sim else 0
+	var hits := hit_followers_in_circle(center, radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.circle_contains(center, radius, lead.global_position):
 			lead.call("hit", damage)
@@ -354,6 +656,8 @@ func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, dama
 
 func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false, damage := 1.0) -> int:
 	var hits := sim.hit_arc(origin, dir, radius, half_angle, feet_radius, pups_only, damage) if sim else 0
+	if _apply_sim_events() or hits > 0:
+		_emit_counts_changed()
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, lead.global_position):
 			lead.call("hit", damage)
@@ -363,6 +667,8 @@ func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: f
 
 func sweep_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, strength: float, pup_damage := 1.0) -> int:
 	var hits := sim.sweep_arc(origin, dir, radius, half_angle, feet_radius, strength, pup_damage) if sim else 0
+	if _apply_sim_events():
+		_emit_counts_changed()
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, lead.global_position):
 			lead.call("knockback", origin, strength)
@@ -372,6 +678,8 @@ func sweep_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle:
 
 func knockback_rats_in_circle(from: Vector3, radius: float, strength: float, kill_pups := true, pup_damage := 1.0) -> int:
 	var hits := sim.knockback_circle(from, radius, strength, kill_pups, pup_damage) if sim else 0
+	if _apply_sim_events():
+		_emit_counts_changed()
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.circle_contains(from, radius, lead.global_position):
 			lead.call("knockback", from, strength)
@@ -390,7 +698,16 @@ func hit_one_rat_near(at: Vector3, radius: float, damage := 1.0) -> bool:
 		if lead_d2 <= float(q["nearest_d2"]):
 			lead.call("hit", damage)
 			return true
-	return sim.hit_one_near(at, radius, damage) if sim else false
+	if sim == null or not sim.hit_one_near(at, radius, damage):
+		return false
+	_apply_sim_events()
+	_emit_counts_changed()
+	return true
+
+
+## Up to `max_out` outdoor Adult positions spread over the Colony (Fleas, trails).
+func sample_adult_positions(max_out := 64) -> PackedVector3Array:
+	return sim.sample_adult_positions(max_out) if sim else PackedVector3Array()
 
 
 # ---------------------------------------------------------------------- danger
@@ -478,7 +795,7 @@ func _update_surge(delta: float) -> void:
 			surges += 1
 		if not surging:
 			surge_targets.clear()
-			sim.clear_targets()
+			sim.clear_surge_targets()
 	if not surging:
 		return
 	surge_time += delta
@@ -516,7 +833,10 @@ func _refresh_surge_targets() -> void:
 			surge_targets.append(c[1])
 		else:
 			break
-	sim.refresh_targets(surge_targets)
+	var slots := PackedInt64Array()
+	for t in surge_targets:
+		slots.append(0 if t == null else t.get_instance_id())
+	sim.refresh_surge_targets(slots)
 
 
 func _surge_reach(t: Node3D) -> float:
@@ -611,7 +931,8 @@ func hide_in(h: House) -> void:
 	hidden_time_left = hide_duration * (1.0 if _hide_full else 0.5)
 	Vfx.play(get_tree(), &"door_dust", h.door_position, h.door_normal)
 	lead.call("hide_in", h)
-	sim.hide_all_in(h)
+	_track_house(h)
+	sim.hide_all_in(h.get_instance_id(), h.door_position, h.door_normal)
 	print_debug_state("hide: entered house %s (occupants %d, living %d, healthy %d) for %.1fs" % [
 		h.name, h.occupants.size(), h.living_occupants().size(), h.healthy_occupants().size(), hidden_time_left])
 
@@ -630,7 +951,7 @@ func leave_house() -> void:
 	Vfx.play(get_tree(), &"door_dust", h.door_position, h.door_normal)
 	if lead.get("is_hidden"):
 		lead.call("pour_out", h, out)
-	sim.pour_all_out(h)
+	sim.pour_all_out(h.get_instance_id(), h.door_position, h.door_normal)
 	print_debug_state("hide: left house %s after %.1fs" % [h.name, _hide_time])
 
 
@@ -664,7 +985,8 @@ func raid_candidate() -> House:
 func raid(h: House) -> bool:
 	if h == null or not can_raid():
 		return false
-	var sent := sim.start_raid(h, raid_size, raid_duration)
+	_track_house(h)
+	var sent := sim.start_raid(h.get_instance_id(), h.door_position, h.door_normal, raid_size, raid_duration)
 	if sent <= 0:
 		return false
 	raid_cooldown_left = raid_cooldown
@@ -676,8 +998,12 @@ func raid(h: House) -> bool:
 
 func _update_raid(delta: float) -> void:
 	raid_cooldown_left = maxf(raid_cooldown_left - delta, 0.0)
-	var targeted := sim.active_raid_houses()
-	raiders_inside = sim.raiders_inside
+	var targeted := {}
+	for handle: int in sim.raid_house_handles():
+		var raided := instance_from_id(handle) as House
+		if raided != null:
+			targeted[raided] = true
+	raiders_inside = sim.raiders_inside()
 	for h: Variant in _rings.keys():
 		if not targeted.has(h):
 			_hide_ring(h)

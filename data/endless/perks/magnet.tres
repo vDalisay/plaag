@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "magnet"
+title = "Bone Magnet"
+text = "Draw distant Scraps and Bones."
+rare = false
+max_stacks = 5
+effects = {"scrap_radius": 4}
+prerequisite = ""

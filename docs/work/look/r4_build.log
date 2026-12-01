@@ -1,0 +1,26 @@
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a13212', falling back to 'C:\Windows\TEMP\'
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a13212', falling back to 'C:\Windows\TEMP\'
+INFO Draco mesh compression is available, use library at C:\Program Files\Blender Foundation\Blender 4.4\4.4\scripts\addons_core\io_scene_gltf2\extern_draco.dll
+20:25:37 | INFO: Starting glTF 2.0 export
+20:25:37 | INFO: Extracting primitive: Roof_Y0
+20:25:37 | INFO: Primitives created: 6
+20:25:37 | INFO: Extracting primitive: Roof_Y1
+20:25:37 | INFO: Primitives created: 5
+20:25:37 | INFO: Extracting primitive: Roof_Y2
+20:25:37 | INFO: Primitives created: 4
+20:25:37 | INFO: Extracting primitive: Timberwork
+20:25:37 | INFO: Primitives created: 9
+20:25:37 | INFO: Finished glTF 2.0 export in 0.0655827522277832 s
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a13212', falling back to 'C:\Windows\TEMP\'
+
+20:25:37 | INFO: Starting glTF 2.0 export
+20:25:37 | INFO: Extracting primitive: Body
+20:25:37 | INFO: Primitives created: 10
+20:25:37 | INFO: Finished glTF 2.0 export in 0.030534982681274414 s
+
+Blender 4.4.3 (hash 802179c51ccc built 2025-04-29 15:39:58)
+Unable to remove directory
+Unable to remove directory
+Unable to remove directory
+
+Blender quit

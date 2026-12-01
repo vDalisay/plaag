@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bell"
+title = "Funeral Bell"
+text = "Deaths spread a wider Infection burst."
+rare = true
+max_stacks = 0
+effects = {"burst": 3}
+prerequisite = ""

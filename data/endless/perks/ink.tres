@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ink"
+title = "Deep Blight"
+text = "Gain more Blight per first Infection."
+rare = false
+max_stacks = 5
+effects = {"ink": 0.2}
+prerequisite = ""

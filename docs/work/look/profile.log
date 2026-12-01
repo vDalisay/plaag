@@ -1,0 +1,120 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3070
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _place_kit_house (res://scripts/game/district.gd:459)
+       [1] _build_market_square (res://scripts/game/district.gd:386)
+       [2] _build_slums (res://scripts/game/district.gd:341)
+       [3] _build_district (res://scripts/game/district.gd:329)
+       [4] _ready (res://scripts/game/district.gd:208)
+district: built slums stage 0 in 3472 ms
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+GPU PROFILE (total 9.272ms): 
+	-Render Depth Pre-Pass: 0.16728887557983ms
+	-Render OmniLight Shadows: 0.01994445191489ms
+	-Render Shadows: 0.05714447233412ms
+	-Render Opaque Pass: 3.78844536675347ms
+	-Copy Screen Texture: 1.372888607449ms
+	-Copy Depth Texture: 0.18810003068712ms
+	-Render 3D Transparent Pass: 1.25077701144748ms
+	-Tonemap: 0.79343338012695ms
+	-Render CanvasItems: 0.19221110873752ms
+perf: meshes Camera3D=1 LeadRat=3 Colony=2 Kit_cottage_0=13 Kit_gabled_house_2_1=12 Kit_warehouse_2=12 Kit_gabled_house_2_3=12 Kit_cottage_4=13 Kit_gabled_house_1_5=12 Kit_inn_6=13 Kit_gabled_house_1_7=15 Kit_cottage_8=13 Kit_cottage_9=13 Kit_workshop_10=13 Kit_gabled_house_1_11=12 Kit_cottage_12=13 Kit_gabled_house_1_13=12 Kit_cottage_14=13 Kit_gabled_house_1_15=12 Kit_gabled_house_1_16=12 Kit_cottage_17=13 Ambient=6 Townsfolk=55 Scraps=63 Vfx=8
+perf: fps=92 frame=10.9ms process_avg=46.5ms physics_avg=2.0ms physics_max=90.8ms rats=2 townsfolk=25 indoors=36 corpses=0 draw_calls=1721 objects=2602
+GPU PROFILE (total 13.221ms): 
+	-Render Depth Pre-Pass: 0.10185915987257ms
+	-Render OmniLight Shadows: 0.02019718667151ms
+	-Render Shadows: 0.05881690307402ms
+	-Render Opaque Pass: 4.4635078537632ms
+	-Copy Screen Texture: 1.40673237115564ms
+	-Copy Depth Texture: 0.75304246284592ms
+	-Render 3D Transparent Pass: 1.64840848680953ms
+	-Tonemap: 1.46959148997992ms
+	-Render CanvasItems: 0.29477482110682ms
+GPU PROFILE (total 26.102ms): 
+	-Render Depth Pre-Pass: 0.1006046339523ms
+	-Render OmniLight Shadows: 0.01993023240289ms
+	-Render Shadows: 0.0592790758887ms
+	-Render Opaque Pass: 9.78660335097202ms
+	-Copy Screen Texture: 2.65618630342705ms
+	-Copy Depth Texture: 1.86888388700263ms
+	-Render 3D Transparent Pass: 1.08704642362373ms
+	-Tonemap: 2.12237229458121ms
+	-Render CanvasItems: 0.14039520884669ms
+perf: fps=44 frame=22.7ms process_avg=52.6ms physics_avg=1.9ms physics_max=2.0ms rats=2 townsfolk=25 indoors=36 corpses=0 draw_calls=1738 objects=2559
+GPU PROFILE (total 47.575ms): 
+	-Render Depth Pre-Pass: 0.10155815301939ms
+	-Render OmniLight Shadows: 0.02011628067771ms
+	-Render Shadows: 0.06030231852864ms
+	-Render Opaque Pass: 9.5417664993641ms
+	-Copy Screen Texture: 1.197255955186ms
+	-Copy Depth Texture: 2.63088403746139ms
+	-Render 3D Transparent Pass: 0.75904642149459ms
+	-Tonemap: 2.84172075848247ms
+	-Render CanvasItems: 0.23900014300679ms
+GPU PROFILE (total 14.608ms): 
+	-Render Depth Pre-Pass: 0.1031836782183ms
+	-Render OmniLight Shadows: 0.02018367392676ms
+	-Render Shadows: 0.06238774864041ms
+	-Render Opaque Pass: 8.61104038783482ms
+	-Copy Screen Texture: 1.89502030975965ms
+	-Copy Depth Texture: 1.04002061182139ms
+	-Render 3D Transparent Pass: 0.60140816046267ms
+	-Tonemap: 2.88771399673151ms
+	-Render CanvasItems: 0.12653051103864ms
+perf: fps=45 frame=22.2ms process_avg=48.4ms physics_avg=6.8ms physics_max=17.9ms rats=2 townsfolk=28 indoors=34 corpses=0 draw_calls=1792 objects=2613
+GPU PROFILE (total 32.817ms): 
+	-Cull DirectionalLight3D, Split 3: 0.01356603626935ms
+	-Render Depth Pre-Pass: 0.09973585380698ms
+	-Render OmniLight Shadows: 0.0200943429515ms
+	-Render Shadows: 0.06967924226005ms
+	-Render Opaque Pass: 7.92947157373968ms
+	-Copy Screen Texture: 1.33903820109817ms
+	-Copy Depth Texture: 1.7318115234375ms
+	-Render 3D Transparent Pass: 0.60679230600033ms
+	-Tonemap: 2.71524537284419ms
+	-Render CanvasItems: 0.11990552578332ms
+GPU PROFILE (total 21.628ms): 
+	-Render Depth Pre-Pass: 0.10273018337431ms
+	-Render OmniLight Shadows: 0.01996825611781ms
+	-Render Shadows: 0.07449207608662ms
+	-Render Opaque Pass: 5.87152341812376ms
+	-Copy Screen Texture: 0.81038066319057ms
+	-Copy Depth Texture: 1.43820662725539ms
+	-Render 3D Transparent Pass: 1.00984131343781ms
+	-Tonemap: 0.86779367356073ms
+	-Render CanvasItems: 1.17445991152809ms
+perf: fps=65 frame=15.4ms process_avg=43.6ms physics_avg=16.3ms physics_max=17.9ms rats=2 townsfolk=28 indoors=34 corpses=0 draw_calls=1737 objects=2565
+screenshot saved to docs/work/look/profile.png
+colony: adults=2 (incl. Lead Rat) pups=0 births=0 matured=0 deaths=0 lead_health=6.0 surge_time=0.0 surges=0 miasma_pulses=0 miasma_hits=0
+houses: dead=0 occupants_total=34 | colony hidden=false time_left=0.0 hides=0 raids=0 raiders_inside=0 raid_cooldown=0.0 hidden_rats=0 rats=1
+spawner: year=1347 vigilance=0.13 interval=4.92s gates=8 spawned=1 alive_outdoors=28 [broom=1]
+GPU PROFILE (total 2.464ms): 
+	-Render Depth Pre-Pass: 0.09748484149124ms
+	-Render OmniLight Shadows: 0.02006060246265ms
+	-Render Shadows: 0.0600605950211ms
+	-Render Opaque Pass: 7.52388000488281ms
+	-Copy Screen Texture: 0.57699995329886ms
+	-Copy Depth Texture: 1.4719396648985ms
+	-Render 3D Transparent Pass: 1.27821188262015ms
+	-Tonemap: 1.8964545510032ms
+	-Render CanvasItems: 0.28563638166948ms

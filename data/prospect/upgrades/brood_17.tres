@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_17"
+title = "Sheltered Brood"
+branch = "Brood"
+description = "Pups travel inside the stream, ringed by Adults, instead of at its tail."
+effects = {"pup_shelter": 1}
+requires = Array[String](["brood_04"])
+tree_position = Vector2(4.4, -5.6)
+cost_pestilence = 30
+cost_bones = 6
+max_level = 1
+capstone = false

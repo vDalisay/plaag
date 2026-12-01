@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "corpse"
+title = "Last Meal"
+text = "Eaten Corpses burst with Infection."
+rare = false
+max_stacks = 5
+effects = {"corpse": 1}
+prerequisite = ""

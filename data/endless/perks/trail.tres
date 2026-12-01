@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "trail"
+title = "Plague Trail"
+text = "Rats leave short trails of Infection."
+rare = false
+max_stacks = 4
+effects = {"trail": 1}
+prerequisite = ""

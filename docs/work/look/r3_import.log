@@ -1,0 +1,170 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: Cannot create file 'C:/Users/Home/AppData/Local/Godot/editor_doc_cache-4.6.res'.
+   at: save (core/io/resource_format_binary.cpp:2181)
+ERROR: Cannot save editor help cache (C:/Users/Home/AppData/Local/Godot/editor_doc_cache-4.6.res).
+   at: _gen_doc_thread (editor/doc/editor_help.cpp:3082)
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (11 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | cottage.glb[39m[0m
+[   8% ] [90m[1m_update_scan_actions[22m | gabled_house_1.glb[39m[0m
+[  16% ] [90m[1m_update_scan_actions[22m | gabled_house_1_shingle.png[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | gabled_house_2.glb[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | gabled_house_2_shingle.png[39m[0m
+[  41% ] [90m[1m_update_scan_actions[22m | inn.glb[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | inn_shingle.png[39m[0m
+[  58% ] [90m[1m_update_scan_actions[22m | warehouse.glb[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | warehouse_shingle.png[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | workshop.glb[39m[0m
+[  83% ] [90m[1m_update_scan_actions[22m | workshop_shingle.png[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (40 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   2% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   4% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   7% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   9% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  12% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  14% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  17% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  19% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  21% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  24% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  26% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  29% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  31% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  34% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  36% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  39% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  41% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  43% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  46% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  48% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  51% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  53% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  56% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  58% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  60% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  63% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  65% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  68% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  70% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  73% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  75% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  78% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  80% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  82% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  85% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  87% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  90% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  92% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  95% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mpreload_reimporting_scene[22m | Started Preparing scenes for reload (1 steps)[39m[0m
+[   0% ] [90m[1mpreload_reimporting_scene[22m | Analyzing scene [empty][39m[0m
+[  50% ] [90m[1mpreload_reimporting_scene[22m | Preparation done.[39m[0m
+[92m[ DONE ][39m [1mpreload_reimporting_scene[22m
+[0m
+[   0% ] [90m[1mreimport[22m | gabled_house_2_plaster.png[39m[0m
+[   2% ] [90m[1mreimport[22m | gabled_house_2_leaf.png[39m[0m
+[   4% ] [90m[1mreimport[22m | inn_shingle.png[39m[0m
+[   7% ] [90m[1mreimport[22m | inn_planks.png[39m[0m
+[   9% ] [90m[1mreimport[22m | inn_tile.png[39m[0m
+[  12% ] [90m[1mreimport[22m | inn_stone_blocks.png[39m[0m
+[  14% ] [90m[1mreimport[22m | inn_plaster.png[39m[0m
+[  17% ] [90m[1mreimport[22m | inn_leaf.png[39m[0m
+[  19% ] [90m[1mreimport[22m | warehouse_shingle.png[39m[0m
+[  21% ] [90m[1mreimport[22m | warehouse_planks.png[39m[0m
+[  24% ] [90m[1mreimport[22m | warehouse_stone_blocks.png[39m[0m
+[  26% ] [90m[1mreimport[22m | warehouse_plaster.png[39m[0m
+[  29% ] [90m[1mreimport[22m | warehouse_leaf.png[39m[0m
+[  31% ] [90m[1mreimport[22m | workshop_shingle.png[39m[0m
+[  34% ] [90m[1mreimport[22m | workshop_planks.png[39m[0m
+[  36% ] [90m[1mreimport[22m | workshop_stone_blocks.png[39m[0m
+[  39% ] [90m[1mreimport[22m | workshop_plaster.png[39m[0m
+[  41% ] [90m[1mreimport[22m | workshop_leaf.png[39m[0m
+[  43% ] [90m[1mreimport[22m | cottage_thatch.png[39m[0m
+[  46% ] [90m[1mreimport[22m | cottage_planks.png[39m[0m
+[  48% ] [90m[1mreimport[22m | cottage_cloth.png[39m[0m
+[  51% ] [90m[1mreimport[22m | cottage_stone_blocks.png[39m[0m
+[  53% ] [90m[1mreimport[22m | cottage_plaster.png[39m[0m
+[  56% ] [90m[1mreimport[22m | cottage_leaf.png[39m[0m
+[  58% ] [90m[1mreimport[22m | gabled_house_1_shingle.png[39m[0m
+[  60% ] [90m[1mreimport[22m | gabled_house_1_planks.png[39m[0m
+[  63% ] [90m[1mreimport[22m | gabled_house_1_tile.png[39m[0m
+[  65% ] [90m[1mreimport[22m | gabled_house_1_stone_blocks.png[39m[0m
+[  68% ] [90m[1mreimport[22m | gabled_house_1_plaster.png[39m[0m
+[  70% ] [90m[1mreimport[22m | gabled_house_1_leaf.png[39m[0m
+[  73% ] [90m[1mreimport[22m | gabled_house_2_shingle.png[39m[0m
+[  75% ] [90m[1mreimport[22m | gabled_house_2_planks.png[39m[0m
+[  78% ] [90m[1mreimport[22m | gabled_house_2_tile.png[39m[0m
+[  80% ] [90m[1mreimport[22m | gabled_house_2_stone_blocks.png[39m[0m
+[  82% ] [90m[1mreimport[22m | warehouse.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  85% ] [90m[1mreimport[22m | gabled_house_1.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  87% ] [90m[1mreimport[22m | gabled_house_2.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  90% ] [90m[1mreimport[22m | workshop.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  92% ] [90m[1mreimport[22m | inn.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  95% ] [90m[1mreimport[22m | cottage.glb[39m[0m
+[   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
+[   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
+[   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
+[  99% ] [90m[1mimport[22m | Saving...[39m[0m
+[92m[ DONE ][39m [1mimport[22m
+[0m
+[  97% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (40 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+ERROR: Cannot save file 'C:/Users/Home/AppData/Roaming/Godot/editor_settings-4.6.tres'.
+   at: save (scene/resources/resource_format_text.cpp:1756)
+ERROR: Error saving editor settings to C:/Users/Home/AppData/Roaming/Godot/editor_settings-4.6.tres
+   at: save (editor/settings/editor_settings.cpp:1404)

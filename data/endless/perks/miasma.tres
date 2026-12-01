@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "miasma"
+title = "Miasma"
+text = "Unlock Miasma, then strengthen its pulses."
+rare = false
+max_stacks = 4
+custom_hook = "deepen_miasma"
+effects = {"miasma_unlocked": 1}
+prerequisite = ""

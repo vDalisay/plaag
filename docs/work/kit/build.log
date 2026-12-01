@@ -1,0 +1,176 @@
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+INFO Draco mesh compression is available, use library at C:\Program Files\Blender Foundation\Blender 4.4\4.4\scripts\addons_core\io_scene_gltf2\extern_draco.dll
+17:37:36 | INFO: Starting glTF 2.0 export
+17:37:36 | INFO: Extracting primitive: Roof_Y0
+17:37:36 | INFO: Primitives created: 4
+17:37:36 | INFO: Extracting primitive: Roof_Y1
+17:37:36 | INFO: Primitives created: 3
+17:37:36 | INFO: Extracting primitive: Roof_Y2
+17:37:36 | INFO: Primitives created: 1
+17:37:36 | INFO: Extracting primitive: Timberwork
+17:37:36 | INFO: Primitives created: 9
+17:37:36 | INFO: Finished glTF 2.0 export in 0.21762919425964355 s
+Blender 4.4.3 (hash 802179c51ccc built 2025-04-29 15:39:58)
+Unable to remove directory
+Fra:1 Mem:55.04M (Peak 55.91M) | Time:01:38.32 | Rendering 1 / 12 samples
+Fra:1 Mem:55.04M (Peak 55.91M) | Time:01:39.60 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\gabled_house_1_Y0.png'
+Time: 01:39.76 (Saving: 00:00.02)
+
+Fra:1 Mem:54.98M (Peak 54.98M) | Time:00:01.18 | Rendering 1 / 12 samples
+Fra:1 Mem:54.98M (Peak 54.98M) | Time:00:01.23 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\gabled_house_1_Y1.png'
+Time: 00:01.31 (Saving: 00:00.02)
+
+Fra:1 Mem:54.92M (Peak 54.92M) | Time:00:00.45 | Rendering 1 / 12 samples
+Fra:1 Mem:54.92M (Peak 54.92M) | Time:00:00.56 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\gabled_house_1_Y2.png'
+Time: 00:00.74 (Saving: 00:00.04)
+
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+
+17:39:19 | INFO: Starting glTF 2.0 export
+17:39:19 | INFO: Extracting primitive: Roof_Y0
+17:39:19 | INFO: Primitives created: 4
+17:39:19 | INFO: Extracting primitive: Roof_Y1
+17:39:19 | INFO: Primitives created: 3
+17:39:19 | INFO: Extracting primitive: Roof_Y2
+17:39:19 | INFO: Primitives created: 1
+17:39:19 | INFO: Extracting primitive: Timberwork
+17:39:19 | INFO: Primitives created: 9
+17:39:19 | INFO: Finished glTF 2.0 export in 0.17293119430541992 s
+Unable to remove directory
+Fra:1 Mem:55.01M (Peak 55.01M) | Time:00:00.15 | Rendering 1 / 12 samples
+Fra:1 Mem:55.01M (Peak 55.01M) | Time:00:00.18 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\gabled_house_2_Y0.png'
+Time: 00:00.23 (Saving: 00:00.03)
+
+Fra:1 Mem:54.95M (Peak 54.95M) | Time:00:00.55 | Rendering 1 / 12 samples
+Fra:1 Mem:54.95M (Peak 54.95M) | Time:00:00.63 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\gabled_house_2_Y1.png'
+Time: 00:00.84 (Saving: 00:00.03)
+
+Fra:1 Mem:54.89M (Peak 54.89M) | Time:00:02.03 | Rendering 1 / 12 samples
+Fra:1 Mem:54.89M (Peak 54.89M) | Time:00:02.14 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\gabled_house_2_Y2.png'
+Time: 00:02.34 (Saving: 00:00.03)
+
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+
+17:39:23 | INFO: Starting glTF 2.0 export
+17:39:23 | INFO: Extracting primitive: Roof_Y0
+17:39:23 | INFO: Primitives created: 5
+17:39:23 | INFO: Extracting primitive: Roof_Y1
+17:39:23 | INFO: Primitives created: 3
+17:39:23 | INFO: Extracting primitive: Roof_Y2
+17:39:23 | INFO: Primitives created: 3
+17:39:23 | INFO: Extracting primitive: Timberwork
+17:39:23 | INFO: Primitives created: 9
+17:39:23 | INFO: Finished glTF 2.0 export in 0.20127248764038086 s
+Unable to remove directory
+Fra:1 Mem:56.27M (Peak 56.27M) | Time:00:01.37 | Rendering 1 / 12 samples
+Fra:1 Mem:56.27M (Peak 56.27M) | Time:00:01.44 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\cottage_Y0.png'
+Time: 00:01.58 (Saving: 00:00.02)
+
+Fra:1 Mem:56.14M (Peak 56.14M) | Time:00:03.37 | Rendering 1 / 12 samples
+Fra:1 Mem:56.14M (Peak 56.14M) | Time:00:03.68 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\cottage_Y1.png'
+Time: 00:03.99 (Saving: 00:00.09)
+
+Fra:1 Mem:56.15M (Peak 56.15M) | Time:00:01.32 | Rendering 1 / 12 samples
+Fra:1 Mem:56.15M (Peak 56.15M) | Time:00:01.35 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\cottage_Y2.png'
+Time: 00:01.63 (Saving: 00:00.02)
+
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+
+17:39:31 | INFO: Starting glTF 2.0 export
+17:39:31 | INFO: Extracting primitive: Roof_Y0
+17:39:31 | INFO: Primitives created: 3
+17:39:31 | INFO: Extracting primitive: Roof_Y1
+17:39:31 | INFO: Primitives created: 2
+17:39:31 | INFO: Extracting primitive: Roof_Y2
+17:39:31 | INFO: Primitives created: 1
+17:39:31 | INFO: Extracting primitive: Sign
+17:39:31 | INFO: Primitives created: 3
+17:39:31 | INFO: Extracting primitive: Timberwork
+17:39:31 | INFO: Primitives created: 9
+17:39:31 | INFO: Finished glTF 2.0 export in 0.17518234252929688 s
+Unable to remove directory
+Fra:1 Mem:55.40M (Peak 55.40M) | Time:00:01.89 | Rendering 1 / 12 samples
+Fra:1 Mem:55.40M (Peak 55.40M) | Time:00:01.92 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\inn_Y0.png'
+Time: 00:01.97 (Saving: 00:00.02)
+
+Fra:1 Mem:55.40M (Peak 55.40M) | Time:00:00.12 | Rendering 1 / 12 samples
+Fra:1 Mem:55.40M (Peak 55.40M) | Time:00:00.29 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\inn_Y1.png'
+Time: 00:00.35 (Saving: 00:00.02)
+
+Fra:1 Mem:55.34M (Peak 55.34M) | Time:00:01.05 | Rendering 1 / 12 samples
+Fra:1 Mem:55.34M (Peak 55.34M) | Time:00:01.08 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\inn_Y2.png'
+Time: 00:01.12 (Saving: 00:00.02)
+
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+
+17:39:35 | INFO: Starting glTF 2.0 export
+17:39:35 | INFO: Extracting primitive: Roof_Y0
+17:39:35 | INFO: Primitives created: 5
+17:39:35 | INFO: Extracting primitive: Roof_Y1
+17:39:35 | INFO: Primitives created: 3
+17:39:35 | INFO: Extracting primitive: Roof_Y2
+17:39:35 | INFO: Primitives created: 4
+17:39:35 | INFO: Extracting primitive: Timberwork
+17:39:35 | INFO: Primitives created: 9
+17:39:35 | INFO: Finished glTF 2.0 export in 0.22472190856933594 s
+Unable to remove directory
+Fra:1 Mem:53.95M (Peak 53.95M) | Time:00:00.94 | Rendering 1 / 12 samples
+Fra:1 Mem:53.95M (Peak 53.95M) | Time:00:00.96 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\warehouse_Y0.png'
+Time: 00:01.01 (Saving: 00:00.02)
+
+Fra:1 Mem:53.84M (Peak 53.84M) | Time:00:01.51 | Rendering 1 / 12 samples
+Fra:1 Mem:53.84M (Peak 53.84M) | Time:00:01.65 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\warehouse_Y1.png'
+Time: 00:01.79 (Saving: 00:00.02)
+
+Fra:1 Mem:53.84M (Peak 53.84M) | Time:00:00.93 | Rendering 1 / 12 samples
+Fra:1 Mem:53.84M (Peak 53.84M) | Time:00:01.16 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\warehouse_Y2.png'
+Time: 00:01.37 (Saving: 00:00.02)
+
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07376', falling back to 'C:\Windows\TEMP\'
+
+17:39:39 | INFO: Starting glTF 2.0 export
+17:39:39 | INFO: Extracting primitive: Roof_Y0
+17:39:39 | INFO: Primitives created: 4
+17:39:39 | INFO: Extracting primitive: Roof_Y1
+17:39:39 | INFO: Primitives created: 2
+17:39:39 | INFO: Extracting primitive: Roof_Y2
+17:39:39 | INFO: Primitives created: 2
+17:39:39 | INFO: Extracting primitive: Timberwork
+17:39:40 | INFO: Primitives created: 10
+17:39:40 | INFO: Finished glTF 2.0 export in 0.14607667922973633 s
+Unable to remove directory
+Fra:1 Mem:54.10M (Peak 54.10M) | Time:00:03.31 | Rendering 1 / 12 samples
+Fra:1 Mem:54.10M (Peak 54.10M) | Time:00:03.45 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\workshop_Y0.png'
+Time: 00:03.95 (Saving: 00:00.05)
+
+Fra:1 Mem:53.98M (Peak 53.98M) | Time:00:03.55 | Rendering 1 / 12 samples
+Fra:1 Mem:53.98M (Peak 53.98M) | Time:00:03.85 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\workshop_Y1.png'
+Time: 00:03.95 (Saving: 00:00.03)
+
+Fra:1 Mem:53.98M (Peak 53.98M) | Time:00:01.37 | Rendering 1 / 12 samples
+Fra:1 Mem:53.98M (Peak 53.98M) | Time:00:01.56 | Rendering 12 / 12 samples
+Saved: 'C:\Users\Home\Documents\plaag\docs\work\kit\buildings\workshop_Y2.png'
+Time: 00:01.80 (Saving: 00:00.04)
+
+
+Unable to remove directory
+
+Blender quit

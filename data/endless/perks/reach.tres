@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "reach"
+title = "Surge Reach"
+text = "Surge finds prey farther away."
+rare = false
+max_stacks = 5
+effects = {"surge_radius": 1.5}
+prerequisite = ""

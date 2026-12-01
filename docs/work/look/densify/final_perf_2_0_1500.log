@@ -1,0 +1,43 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3070
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _place_kit_house (res://scripts/game/district.gd:463)
+       [1] _build_market_square (res://scripts/game/district.gd:387)
+       [2] _build_slums (res://scripts/game/district.gd:342)
+       [3] _build_district (res://scripts/game/district.gd:330)
+       [4] _ready (res://scripts/game/district.gd:209)
+district: built slums stage 0 in 1230 ms
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+perf: gpu_median_ms=2.166 frames=267
+perf: meshes Camera3D=1 LeadRat=3 Colony=2 Kit_cottage_0=26 Kit_gabled_house_2_1=24 Kit_warehouse_2=26 Kit_gabled_house_2_3=22 Kit_cottage_4=28 Kit_gabled_house_1_5=21 Kit_inn_6=26 Kit_gabled_house_1_7=24 Kit_cottage_8=25 Kit_cottage_9=21 Kit_workshop_10=30 Kit_gabled_house_1_11=21 Kit_cottage_12=26 Kit_gabled_house_1_13=24 Kit_cottage_14=25 Kit_gabled_house_1_15=22 Kit_gabled_house_1_16=29 Kit_cottage_17=20 Ambient=6 Townsfolk=55 Scraps=63 Vfx=8
+perf: fps=92 frame=10.9ms process_avg=16.2ms physics_avg=7.9ms physics_max=59.0ms rats=1501 townsfolk=24 indoors=36 corpses=1 draw_calls=2753 objects=3646
+perf: gpu_median_ms=2.174 frames=369
+perf: fps=185 frame=5.4ms process_avg=5.1ms physics_avg=8.0ms physics_max=8.2ms rats=1501 townsfolk=23 indoors=37 corpses=1 draw_calls=2792 objects=3619
+perf: gpu_median_ms=2.172 frames=363
+perf: fps=189 frame=5.3ms process_avg=4.4ms physics_avg=8.0ms physics_max=8.2ms rats=1501 townsfolk=26 indoors=35 corpses=1 draw_calls=2889 objects=3716
+perf: gpu_median_ms=2.189 frames=333
+perf: fps=175 frame=5.7ms process_avg=4.6ms physics_avg=9.9ms physics_max=11.7ms rats=1501 townsfolk=25 indoors=35 corpses=2 draw_calls=2891 objects=3765
+screenshot saved to docs\work\look\densify/tmp_perf.png
+colony: adults=1501 (incl. Lead Rat) pups=0 births=0 matured=0 deaths=0 lead_health=6.0 surge_time=0.0 surges=0 miasma_pulses=0 miasma_hits=0
+houses: dead=0 occupants_total=36 | colony hidden=false time_left=0.0 hides=0 raids=0 raiders_inside=0 raid_cooldown=0.0 hidden_rats=0 rats=1
+spawner: year=1347 vigilance=0.15 interval=4.88s gates=8 spawned=1 alive_outdoors=24 [broom=1]

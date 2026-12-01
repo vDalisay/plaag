@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "touch"
+title = "Feed on Touch"
+text = "Feed while moving over a Corpse."
+rare = false
+max_stacks = 1
+effects = {"feed_on_touch": 1}
+prerequisite = ""

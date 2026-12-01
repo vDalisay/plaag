@@ -169,7 +169,8 @@ func _build(info: Dictionary) -> void:
 	# Left: the Round, led by the Outcry and how it stands against the best.
 	_left.add_child(_header("The Round"))
 	var st: Dictionary = _result.get("stats", {}) if _result.get("stats") is Dictionary else {}
-	_outcry_rows(st, info)
+	if info.get("show_outcry", true):
+		_outcry_rows(st, info)
 	_count_row(_left, "", "Time survived", st.get("elapsed"), true)
 	_count_row(_left, "pestilence", "Townsfolk infected", st.get("infected", _result.get("pestilence")))
 	_count_row(_left, "skull", "Townsfolk dead", st.get("dead"))
@@ -177,6 +178,9 @@ func _build(info: Dictionary) -> void:
 	_count_row(_left, "rat", "Peak Colony", st.get("peak_colony"))
 	_count_row(_left, "", "Bites", st.get("bites"))
 	_count_row(_left, "pup", "Pups born", st.get("pups_born"))
+
+	for row: Dictionary in info.get("rows", []):
+		_count_row(_left, row.get("icon", ""), row.label, row.value)
 
 	# Right: earnings, wallet, the Year.
 	_right.add_child(_header("Earnings"))
@@ -285,7 +289,9 @@ func _count_row(parent: Control, icon: String, text: String, value: Variant, as_
 	var target := float(value) if known else 0.0
 	_steps.append(func(k: float) -> void:
 		row.modulate.a = minf(1.0, k * 3.0)
-		if not known:
+		if value is String:
+			val_l.text = value
+		elif not known:
 			val_l.text = NONE
 		elif as_time:
 			var s := int(target * k)

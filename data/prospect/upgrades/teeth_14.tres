@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "teeth_14"
+title = "Gnawing Pack"
+branch = "Teeth"
+description = "Every twelve Bites bring another Adult into the street."
+effects = {"bites_per_spawn": 12}
+requires = Array[String](["teeth_12"])
+tree_position = Vector2(-1.719, -16.360)
+cost_pestilence = 74
+cost_bones = 15
+max_level = 1
+capstone = false
+task_key = "peak"
+threshold = 20
+task_text = "Reach 20 rats"

@@ -25,23 +25,15 @@ var _flow_x := PackedFloat32Array()
 var _flow_z := PackedFloat32Array()
 var _dist := PackedInt32Array()
 var _queue := PackedInt32Array()
+var _flow_stamp := PackedInt32Array()
+var _generation := 0
 var _last_goal_cell := Vector2i(-9999, -9999)
 
 
 ## Bakes the static obstacle grid from District bounds and blockers
 ## ([{"xf": Transform3D, "half": Vector2}, ...]).
 func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
-	bounds = rect
-	w_cols = maxi(4, ceili(bounds.size.x / WALL_CELL))
-	w_rows = maxi(4, ceili(bounds.size.y / WALL_CELL))
-	var wn := w_cols * w_rows
-	_solid.resize(wn)
-	_solid.fill(0)
-	_push_x.resize(wn)
-	_push_z.resize(wn)
-	_push_x.fill(0.0)
-	_push_z.fill(0.0)
-
+	_allocate(rect)
 	# Rasterize every blocker into the 0.5u grid and precompute outward escape normals.
 	for b in blockers:
 		var xf: Transform3D = b["xf"]
@@ -75,17 +67,6 @@ func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 					_push_z[idx] = world_out.z
 
 	# Build coarser 1.0u flow grid from the obstacle grid.
-	f_cols = maxi(4, ceili(bounds.size.x / FLOW_CELL))
-	f_rows = maxi(4, ceili(bounds.size.y / FLOW_CELL))
-	var fn := f_cols * f_rows
-	_f_solid.resize(fn)
-	_f_solid.fill(0)
-	_flow_x.resize(fn)
-	_flow_z.resize(fn)
-	_flow_x.fill(0.0)
-	_flow_z.fill(0.0)
-	_dist.resize(fn)
-	_queue.resize(fn)
 	for r in f_rows:
 		var wz := bounds.position.y + (float(r) + 0.5) * FLOW_CELL
 		for c in f_cols:
@@ -93,6 +74,16 @@ func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 			if is_blocked_xy(wx, wz):
 				_f_solid[r * f_cols + c] = 1
 	_last_goal_cell = Vector2i(-9999, -9999)
+
+
+## The baked wall and flow grids as plain data for the Colony sim
+## (ColonySim.set_nav_grid), which runs its own flow-field BFS toward the Lead Rat.
+func grid() -> Dictionary:
+	return {
+		"bounds": bounds, "wall_cell": WALL_CELL, "flow_cell": FLOW_CELL,
+		"w_cols": w_cols, "w_rows": w_rows, "solid": _solid, "push_x": _push_x, "push_z": _push_z,
+		"f_cols": f_cols, "f_rows": f_rows, "f_solid": _f_solid,
+	}
 
 
 ## True if world XZ lies inside an obstacle or outside District bounds.
@@ -138,7 +129,6 @@ func update_flow(goal: Vector2) -> void:
 	if gcell == _last_goal_cell:
 		return
 	_last_goal_cell = gcell
-	var fn := f_cols * f_rows
 	_dist.fill(-1)
 	var head := 0
 	var tail := 0
@@ -196,42 +186,46 @@ func update_flow(goal: Vector2) -> void:
 				_queue[tail] = ni
 				tail += 1
 
-	# Compute smooth downhill flow vector per open cell (including diagonals).
-	for r in f_rows:
-		for c in f_cols:
-			var idx := r * f_cols + c
-			var best_d := _dist[idx]
-			if best_d <= 0:
-				_flow_x[idx] = 0.0
-				_flow_z[idx] = 0.0
+	_generation += 1
+
+
+## Cache downhill directions only for cells actually visited this tick.
+func solve_cell(idx: int, r: int, c: int) -> void:
+	if _flow_stamp[idx] == _generation:
+		return
+	_flow_stamp[idx] = _generation
+	var best_d := _dist[idx]
+	if best_d <= 0:
+		_flow_x[idx] = 0.0
+		_flow_z[idx] = 0.0
+		return
+	var bx := 0.0
+	var bz := 0.0
+	for dr in range(-1, 2):
+		var nr := r + dr
+		if nr < 0 or nr >= f_rows:
+			continue
+		for dc in range(-1, 2):
+			if dr == 0 and dc == 0:
 				continue
-			var bx := 0.0
-			var bz := 0.0
-			for dr in range(-1, 2):
-				var nr := r + dr
-				if nr < 0 or nr >= f_rows:
-					continue
-				for dc in range(-1, 2):
-					if dr == 0 and dc == 0:
-						continue
-					var nc := c + dc
-					if nc < 0 or nc >= f_cols:
-						continue
-					# Don't cut diagonally across a wall corner.
-					if dr != 0 and dc != 0 and (_f_solid[r * f_cols + nc] != 0 or _f_solid[nr * f_cols + c] != 0):
-						continue
-					var nd := _dist[nr * f_cols + nc]
-					if nd >= 0 and nd < best_d:
-						best_d = nd
-						bx = float(dc)
-						bz = float(dr)
-			var l := sqrt(bx * bx + bz * bz)
-			if l > 0.001:
-				_flow_x[idx] = bx / l
-				_flow_z[idx] = bz / l
-			else:
-				_flow_x[idx] = 0.0
-				_flow_z[idx] = 0.0
+			var nc := c + dc
+			if nc < 0 or nc >= f_cols:
+				continue
+			# Don't cut diagonally across a wall corner.
+			if dr != 0 and dc != 0 and (_f_solid[r * f_cols + nc] != 0 or _f_solid[nr * f_cols + c] != 0):
+				continue
+			var nd := _dist[nr * f_cols + nc]
+			if nd >= 0 and nd < best_d:
+				best_d = nd
+				bx = float(dc)
+				bz = float(dr)
+	var l := sqrt(bx * bx + bz * bz)
+	if l > 0.001:
+		_flow_x[idx] = bx / l
+		_flow_z[idx] = bz / l
+	else:
+		_flow_x[idx] = 0.0
+		_flow_z[idx] = 0.0
 
 
 ## Unit flow direction from world XZ toward the current BFS goal (or ZERO).
@@ -241,6 +235,7 @@ func flow_at(p: Vector2) -> Vector2:
 	var c := clampi(floori((p.x - bounds.position.x) / FLOW_CELL), 0, f_cols - 1)
 	var r := clampi(floori((p.y - bounds.position.y) / FLOW_CELL), 0, f_rows - 1)
 	var idx := r * f_cols + c
+	solve_cell(idx, r, c)
 	return Vector2(_flow_x[idx], _flow_z[idx])
 
 
@@ -260,3 +255,57 @@ func clear_line_xy(a: Vector2, b: Vector2) -> bool:
 		if is_blocked_xy(p.x, p.y):
 			return false
 	return true
+
+
+func _allocate(rect: Rect2) -> void:
+	bounds = rect
+	w_cols = maxi(4, ceili(bounds.size.x / WALL_CELL))
+	w_rows = maxi(4, ceili(bounds.size.y / WALL_CELL))
+	var wn := w_cols * w_rows
+	_solid.resize(wn)
+	_solid.fill(0)
+	_push_x.resize(wn)
+	_push_z.resize(wn)
+	_push_x.fill(0.0)
+	_push_z.fill(0.0)
+
+	f_cols = maxi(4, ceili(bounds.size.x / FLOW_CELL))
+	f_rows = maxi(4, ceili(bounds.size.y / FLOW_CELL))
+	var fn := f_cols * f_rows
+	_f_solid.resize(fn)
+	_f_solid.fill(0)
+	_flow_x.resize(fn)
+	_flow_z.resize(fn)
+	_flow_x.fill(0.0)
+	_flow_z.fill(0.0)
+	_dist.resize(fn)
+	_dist.fill(-1)
+	_queue.resize(fn)
+	_flow_stamp.resize(fn)
+	_flow_stamp.fill(-1)
+
+
+## Assemble aligned regions without rasterizing their buildings again.
+func join_regions(rect: Rect2, regions: Array[NavField]) -> void:
+	_allocate(rect)
+	_solid.fill(1)
+	_f_solid.fill(1)
+	for region in regions:
+		if not rect.encloses(region.bounds):
+			continue
+		var offset := region.bounds.position - rect.position
+		var start := Vector2i(offset / WALL_CELL)
+		for r in region.w_rows:
+			var target := (start.y + r) * w_cols + start.x
+			var source := r * region.w_cols
+			for c in region.w_cols:
+				_solid[target + c] = region._solid[source + c]
+				_push_x[target + c] = region._push_x[source + c]
+				_push_z[target + c] = region._push_z[source + c]
+		start = Vector2i(offset / FLOW_CELL)
+		for r in region.f_rows:
+			var target := (start.y + r) * f_cols + start.x
+			var source := r * region.f_cols
+			for c in region.f_cols:
+				_f_solid[target + c] = region._f_solid[source + c]
+	_last_goal_cell = Vector2i(-9999, -9999)

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_12"
+title = "Nursery"
+branch = "Brood"
+description = "Each Feed leaves a larger litter."
+effects = {"extra_pups_per_feed": 2}
+requires = Array[String](["brood_10"])
+tree_position = Vector2(11.731, -8.523)
+cost_pestilence = 64
+cost_bones = 13
+max_level = 1
+capstone = false

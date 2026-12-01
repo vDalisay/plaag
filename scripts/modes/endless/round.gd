@@ -1,0 +1,359 @@
+extends "res://scripts/town/chunk_round.gd"
+
+const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", "square"]
+const LANDMARKS := ["well", "chapel", "granary"]
+const Meta := preload("res://scripts/modes/endless/meta.gd")
+const Effects := preload("res://scripts/modes/endless/effects.gd")
+var effects := Effects.new()
+var picker := preload("res://scripts/modes/endless/picker.gd").new()
+var meter := preload("res://scripts/modes/endless/meter.gd").new()
+var director: RoundDirector
+var dice := RandomNumberGenerator.new()
+var perks := {}
+var stacks := {}
+var requests: Array[String] = []
+var current_offer := ""
+var level := 0
+var blight := 0.0
+var infections := 0
+var level_times := []
+var rerolls := 2
+var distance := 0.0
+var last_position := Vector3.ZERO
+var next_marker := 95.0
+var explored := {}
+var reservations := {}
+var unvisited := {}
+var fallen := {}
+var target := Vector3.INF
+var hunts := 0
+var beaten := 0
+var reinforcement_queue: Array[Vector2i] = []
+var first_boss: PackedScene
+
+## Endless draws the town in four inks only: black, cream, red and FOURTH_INK.
+const FOURTH_INK := Color("6b6157")
+
+func _enter_tree() -> void:
+	Run.select_mode("endless")
+	_use_four_inks()
+	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
+		var slot := "res://docs/work/modes/endless/probe_%d.cfg" % OS.get_process_id()
+		if Run.save_path != slot:
+			Run.save_path = slot
+			Run.reset()
+
+func rank_of(id: String) -> int:
+	return int(Run.mode_progress.get(id, 0))
+
+func configure_town() -> void:
+	district_def = district_def.duplicate()
+	first_boss = district_def.exterminator_packed()
+	chunk_loaded.connect(_loaded)
+	var town_seed := randi()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			town_seed = int(arg.trim_prefix("--seed="))
+	dice.seed = town_seed
+	streaming_build(town_seed, STREETS)
+
+func _ready() -> void:
+	super()
+	_tint_swarm()
+	if DisplayServer.get_name() != "headless":
+		_warm_furnishings()
+	director = $RoundDirector
+	last_position = _rat.position
+	for file in ResourceLoader.list_directory("res://data/endless/perks"):
+		if file.ends_with(".tres"):
+			var perk = load("res://data/endless/perks/" + file)
+			perks[perk.id] = perk
+	rerolls += rank_of("reroll")
+	_rat.max_health += 2
+	_rat.health = _rat.max_health
+	_rat.invulnerable_time = 1.25
+	_colony.start_adults += rank_of("start")
+	_colony.hide_unlocked = false
+	_colony.raid_unlocked = false
+	add_child(effects)
+	effects.setup(self, _colony, _rat, director)
+	$HUD.add_mode_control(meter)
+	$HUD.add_child(picker)
+	picker.chosen.connect(_chosen)
+	picker.rerolled.connect(_reroll)
+	_spawner.exterminator_arrived.connect(_hunt)
+	if "--endless-probe" in OS.get_cmdline_user_args():
+		add_child(preload("res://scripts/modes/endless/probe.gd").new())
+	elif "--endless-check" in OS.get_cmdline_user_args() and not get_tree().get_first_node_in_group("endless_flow_check"):
+		add_child(preload("res://scripts/modes/endless/check_flow.gd").new())
+
+func _warm_furnishings() -> void:
+	# The starting nine chunks need not use every material. Prime the missing
+	# furniture batches here, before the first moving frame triggers them.
+	var present := {}
+	for chunk: Chunk in chunks.values():
+		present[chunk.kind] = true
+	for kind in STREETS + LANDMARKS:
+		if present.has(kind):
+			continue
+		var sample := Chunk.new()
+		sample.visible = false
+		add_child(sample)
+		sample.begin(Vector2i.ZERO, world_seed, [kind])
+		sample.furnish()
+		sample.free()
+
+func themes_at(at: Vector2i) -> Array:
+	return [reservations[at]] if reservations.has(at) else STREETS
+
+func _process(delta: float) -> void:
+	super(delta)
+	if not director or director.has_ended() or get_tree().paused:
+		return
+	if not reinforcement_queue.is_empty():
+		var cell: Vector2i = reinforcement_queue.pop_front()
+		if chunks.has(cell) and not fallen.has(cell):
+			_add_reinforcement(chunks[cell])
+	var motion := _rat.position - last_position
+	distance += motion.length()
+	last_position = _rat.position
+	if distance >= next_marker and motion.length_squared() > 0.00001:
+		_reserve(motion.normalized())
+	target = Vector3.INF
+	for at: Vector2i in unvisited:
+		var point := Vector3(at.x, 0, at.y) * Chunk.SIZE
+		if point.distance_squared_to(_rat.position) < target.distance_squared_to(_rat.position):
+			target = point
+	if target.is_finite() and target.distance_to(_rat.position) < 4.0:
+		var cell := coordinate_at(target)
+		if chunks.has(cell):
+			fallen[cell] = true
+			unvisited.erase(cell)
+			_stain(chunks[cell], true)
+			next_marker = distance + dice.randf_range(76, 140)
+			rerolls += 1
+			requests.append("Landmark")
+	var total := director.pestilence - director.scrap_pestilence
+	blight += (total - infections) * (1.0 + 0.15 * rank_of("blight") + effects.amount("ink"))
+	infections = total
+	while blight >= threshold():
+		blight -= threshold()
+		level += 1
+		level_times.append(snappedf(director.elapsed, 0.1))
+		effects.birth(int(effects.amount("birth")))
+		requests.append("Blight %d" % level)
+	meter.level = level
+	meter.fill = blight / threshold()
+	meter.has_target = target.is_finite()
+	if meter.has_target:
+		var offset := target - _rat.position
+		meter.direction = Vector2(offset.dot(_camera.global_basis.x), -offset.dot(_camera.global_basis.y)).normalized()
+		meter.metres = roundi(offset.length())
+	meter.queue_redraw()
+	if requests.size() and not picker.visible:
+		current_offer = requests.pop_front()
+		_offer()
+
+func threshold() -> float:
+	return 5.0 + level * 0.75 + 0.04 * level * level
+
+func _reserve(heading: Vector3) -> void:
+	for attempt in 16:
+		var aim := heading.rotated(Vector3.UP, dice.randf_range(-0.58, 0.58))
+		var cell := coordinate_at(_rat.position + aim * (84 + attempt * 3))
+		if reservations.has(cell) or explored.has(cell) or (active and active.coordinate == cell):
+			continue
+		reservations[cell] = LANDMARKS[dice.randi_range(0, 2)]
+		unvisited[cell] = true
+		next_marker = distance + dice.randf_range(154, 234)
+		return
+	# Keep known streets stable when the player circles a familiar neighbourhood.
+	next_marker = distance + 12.0
+
+func _offer() -> void:
+	var options := []
+	var rare := not current_offer.begins_with("Blight")
+	for perk in perks.values():
+		var n := int(stacks.get(perk.id, 0))
+		var lock := Meta.LOCKS.find(perk.id)
+		if perk.rare != rare or (perk.max_stacks > 0 and n >= perk.max_stacks) or lock >= rank_of("unlock") * 2:
+			continue
+		if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
+			continue
+		var weight := 1.0 + (0.6 * rank_of("luck") if n == 0 else 0.0)
+		options.append([pow(dice.randf(), 1.0 / weight), perk])
+	options.sort_custom(func(a, b): return a[0] > b[0])
+	var hand := []
+	for i in mini(options.size(), 3 + (int(effects.amount("choice")) if not rare else 0)):
+		hand.append(options[i][1])
+	picker.present(hand, stacks, current_offer, rerolls)
+
+func _reroll() -> void:
+	if rerolls > 0:
+		rerolls -= 1
+		_offer()
+
+func _chosen(id: String) -> void:
+	if id.is_empty():
+		director.bones += 2
+	else:
+		stacks[id] = int(stacks.get(id, 0)) + 1
+		var perk = perks[id]
+		effects.apply(perk.effects)
+		if perk.custom_hook != "":
+			effects.call(perk.custom_hook, int(stacks[id]))
+
+func _hunt(boss: Node3D) -> void:
+	hunts += 1
+	boss.wander_bounds = Rect2()
+	boss.walk_speed *= 1.7 + 0.25 * hunts
+	# A concentrated Colony can overwhelm Cleanse. Later hunts withstand the
+	# first volley long enough for the Lead Rat to see and dodge their attacks.
+	var resistance := 1.0 + 0.55 * pow(hunts - 1, 1.5)
+	if hunts >= 2:
+		resistance *= maxf(1.0, sqrt(director.peak_colony / 32.0))
+	boss.get_node("Infection").gain_multiplier /= resistance
+	if boss is RatCatcher:
+		boss.trap_lead = 5.0
+		boss.trap_radius = 1.1
+		boss.trap_interval = maxf(3.2, 9.0 - hunts)
+	if boss is PlagueDoctor:
+		boss.flask_radius = 2.6
+		boss.flask_cooldown = maxf(2.8, 5.5 - 0.4 * hunts)
+	boss.beaten.connect(_victory, CONNECT_ONE_SHOT)
+	district_def.exterminator_scene = preload("res://scenes/modes/endless/doctor.tscn") if hunts % 2 else first_boss
+
+func _victory() -> void:
+	beaten += 1
+	var bonus := rank_of("drop") * 5
+	director.bones += bonus
+	director.bounty += bonus
+	requests.append("Exterminator")
+
+func _loaded(cell: Vector2i, chunk: Chunk) -> void:
+	explored[cell] = true
+	if fallen.has(cell):
+		_stain(chunk, false)
+	elif director:
+		for i in mini(4, int(director.elapsed / 90)):
+			reinforcement_queue.append(cell)
+	if rank_of("reach") == 0 and effects.amount("scrap_radius") == 0:
+		return
+	for item in chunk.get_children():
+		if item is Scrap:
+			item.pickup_radius = 1.6 + rank_of("reach") + effects.amount("scrap_radius")
+
+func _add_reinforcement(chunk: Chunk) -> void:
+	var person := _spawner.person_scene.instantiate() as Townsperson
+	person.position = chunk.origin + Vector3(0, 0, dice.randf_range(1.5, 5.5))
+	person.wander_bounds = chunk.bounds
+	person.rng_seed = dice.randi()
+	_spawner.apply_def(person, _spawner.pick_def(director.vigilance, true))
+	chunk.add_child(person)
+
+func _add_wanderer() -> void:
+	if not fallen.has(active.coordinate):
+		super()
+
+func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_value: int, region := Rect2()) -> void:
+	if active and fallen.has(active.coordinate):
+		return
+	super(scene, container, house, seed_value, region)
+
+func _stain(chunk: Chunk, first: bool) -> void:
+	if DisplayServer.get_name() != "headless":
+		_ink(chunk)
+	if first:
+		for group in ["townsfolk", "indoors"]:
+			for person in get_tree().get_nodes_in_group(group):
+				if coordinate_at(person.global_position) == chunk.coordinate and person is Townsperson:
+					person.get_node("Infection").bite(100, 0)
+	if DisplayServer.get_name() == "headless":
+		return
+	_gather_crows(chunk)
+
+func _ink(chunk: Chunk) -> void:
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = Color(0.20, 0.15, 0.13, 0.54)
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for lot in chunk._houses:
+		for part in lot.root.find_children("*", "MeshInstance3D", true, false):
+			part.material_overlay = ink
+	for mesh in chunk.scenery.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_overlay = ink
+
+func _gather_crows(chunk: Chunk) -> void:
+	var crows := preload("res://scripts/world/crows.gd").new()
+	chunk.add_child(crows)
+	crows.base_count = 5
+	crows.setup(_k, chunk.bounds, chunk.chunk_seed)
+	for i in 8:
+		var a := TAU * i / 8
+		crows.add_perch(null, chunk.origin + Vector3(cos(a) * 8, 0.15, sin(a) * 8), a)
+	crows.populate()
+
+func configure_results(result: Dictionary, info: Dictionary) -> void:
+	info.show_outcry = false
+	info.district_title = "Endless"
+	result.stats.merge({"distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten})
+	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
+	info.rows.append({"label": "Bones earned", "value": result.bones})
+	info.rows.append({"label": "Perks", "value": ""})
+	_fill_perk_summary.call_deferred()
+
+func _fill_perk_summary() -> void:
+	# Keep the shared tally and Continue button visible even after a long run.
+	for label in $HUD.find_children("*", "Label", true, false):
+		if label.text != "Perks" or not label.is_visible_in_tree():
+			continue
+		var row: Control = label.get_parent()
+		row.get_child(-1).hide()
+		var list := RichTextLabel.new()
+		list.custom_minimum_size = Vector2(280, 68)
+		list.add_theme_font_override("normal_font", UiKit.body_font())
+		list.add_theme_color_override("default_color", UiKit.INK)
+		list.add_theme_font_size_override("normal_font_size", 16)
+		list.focus_mode = Control.FOCUS_ALL
+		var names := PackedStringArray()
+		for id in stacks:
+			names.append("%s ×%d" % [perks[id].title, stacks[id]])
+		list.text = " · ".join(names) if names.size() else "—"
+		row.add_child(list)
+		break
+
+
+## Gives Endless its own copy of the page material (so Candle and Prospect keep
+## theirs) and turns on the four-ink pass. Runs before the District grabs the
+## material in _ready, so Decay and ambient write to this copy.
+## Dev flag (after `--`): --fourth-ink=RRGGBB tries another fourth ink.
+func _use_four_inks() -> void:
+	var overlay := get_node_or_null("Camera3D/ParchmentOverlay") as MeshInstance3D
+	if overlay == null or not overlay.material_override is ShaderMaterial:
+		return
+	var page := (overlay.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+	overlay.material_override = page
+	var fourth := FOURTH_INK
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--fourth-ink="):
+			fourth = Color(arg.trim_prefix("--fourth-ink="))
+	page.set_shader_parameter("palette_mix", 1.0)
+	page.set_shader_parameter("pal_fourth", fourth)
+	# A weak vignette in the tone: a strong one kept a cream pool fixed on the
+	# Lead Rat with tier edges sliding through the town as it moved.
+	var edge := 0.06
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--pal-edge="):
+			edge = float(arg.trim_prefix("--pal-edge="))
+	page.set_shader_parameter("pal_edge", edge)
+
+
+## Darkens the swarm's fur so the Colony prints in black ink in the four-ink pass.
+const SWARM_TINT := Color(0.22, 0.2, 0.19)
+
+func _tint_swarm() -> void:
+	for mmi in _colony.find_children("Swarm*", "MultiMeshInstance3D", true, false):
+		var fur := (mmi as MultiMeshInstance3D).material_override as ShaderMaterial
+		if fur != null:
+			fur = fur.duplicate() as ShaderMaterial
+			fur.set_shader_parameter("tint", SWARM_TINT)
+			(mmi as MultiMeshInstance3D).material_override = fur

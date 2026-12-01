@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_04"
+title = "Warm Bedding"
+branch = "Brood"
+description = "Pups can take more hits."
+effects = {"pup_health": 2}
+requires = Array[String](["brood_02"])
+tree_position = Vector2(5.312, -4.083)
+cost_pestilence = 25
+cost_bones = 5
+max_level = 1
+capstone = false

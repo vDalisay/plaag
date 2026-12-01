@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/mode_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+round_scene = "res://scenes/modes/prospect/round.tscn"
+candle_seconds = 45.0
+tree_scene = "res://scenes/modes/prospect/tree.tscn"
+upgrades_dir = "res://data/prospect/upgrades/"

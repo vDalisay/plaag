@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_09"
+title = "Shared Meal"
+branch = "Brood"
+description = "Followers can Feed on corpses."
+effects = {"unlock_colony_feed": 1}
+requires = Array[String](["brood_07"])
+tree_position = Vector2(11.465, -5.105)
+cost_pestilence = 49
+cost_bones = 10
+max_level = 1
+capstone = false

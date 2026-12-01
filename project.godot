@@ -15,6 +15,7 @@ config/features=PackedStringArray("4.6", "Forward Plus")
 Settings="*res://scripts/ui/settings.gd"
 Run="*res://scripts/game/run.gd"
 Transition="*res://scripts/ui/transition.gd"
+InkStyle="*res://scripts/style/ink_style.gd"
 
 [display]
 
@@ -83,4 +84,5 @@ pause={
 [rendering]
 
 renderer/rendering_method="forward_plus"
+renderer/rendering_method.web="gl_compatibility"
 anti_aliasing/quality/msaa_3d=0

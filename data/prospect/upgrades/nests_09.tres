@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nests_09"
+title = "Scrap Cart"
+branch = "Nests"
+description = "Scouts bring home more Scrap every six seconds."
+effects = {"scouts": 2}
+requires = Array[String](["nests_07"])
+tree_position = Vector2(-10.153, -7.377)
+cost_pestilence = 49
+cost_bones = 10
+max_level = 2
+capstone = false

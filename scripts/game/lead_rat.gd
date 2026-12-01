@@ -196,7 +196,10 @@ func _process(delta: float) -> void:
 ## Dedicated twin glowing crimson eyes + animated ready-flare on the Lead Rat's
 ## brow (replaces the old ground circle; readable straight from overhead).
 func _build_eyes() -> void:
-	_eye_mat = _model.private_material(&"Accent")
+	# Its own glowing material (kept out of the ink conversion) so the eyes can
+	# smoulder and flare with the Bite cooldown.
+	_eye_mat = StandardMaterial3D.new()
+	_eye_mat.set_meta(&"no_ink", true)
 	_eye_mat.albedo_color = Color(0.95, 0.08, 0.06)
 	_eye_mat.emission_enabled = true
 	_eye_mat.emission = Color(1.0, 0.10, 0.06)
@@ -312,7 +315,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		surging = false
 		return
-	surging = _bot_wants_surge() if bot_mode else Input.is_action_pressed("surge")
+	surging = _bot_wants_surge() if bot_mode else (Input.is_action_pressed("surge") and not _pointer_on_tuner())
 	if bot_mode and surging:
 		var bc := _get_colony()
 		if bc != null and bc.raid_candidate() != null:
@@ -502,6 +505,15 @@ func _bot_direction(delta: float) -> Vector3:
 
 ## Surge when at least two townsfolk, or an Exterminator, are in reach; let go
 ## to run for a door when hurt (Hide needs the swarm released).
+## Dev builds: the mouse is over the open F7 Follow tuner (a click there is
+## for a slider, not a Surge).
+func _pointer_on_tuner() -> bool:
+	if not OS.is_debug_build():
+		return false
+	var tuner := get_tree().get_first_node_in_group("follow_tuner")
+	return tuner != null and tuner.call("has_pointer")
+
+
 func _bot_wants_surge() -> bool:
 	var c := _get_colony()
 	if c == null or _bot_want_hide:

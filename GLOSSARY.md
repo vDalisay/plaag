@@ -34,8 +34,12 @@ _Avoid_: Grow up, level up
 An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite.
 _Avoid_: Attack, hit
 
+**Follow**:
+How the **Colony** moves when it is not **Surging**. While the **Lead Rat** moves, the Colony streams along the path it took, with **Pups** at the tail; when the Lead Rat stops, the Colony pools around it.
+_Avoid_: Formation, flocking, swarming
+
 **Surge**:
-The **Colony** breaking formation to hunt and swarm the townsfolk around the **Lead Rat**, for as long as the player holds the Surge input. When it is released, the Colony falls back into a tight follow.
+The **Colony** leaving its **Follow** to hunt and swarm the townsfolk around the **Lead Rat**, for as long as the player holds the Surge input. When it is released, the Colony flows back into its Follow.
 _Avoid_: Charge, attack mode, offensive stance
 
 **Miasma**:
@@ -75,16 +79,24 @@ The town's alarm during a Round, shown as a bar that fills as people die. When i
 _Avoid_: Boss bar, alarm, Tocsin, Vigilance
 
 **Decay**:
-How far the District has rotted during a Round. It follows the **Outcry**: the light dims and cools, mist rises, lanterns gutter and crows gather. Every Round starts without it.
+How far the District has rotted during a Round. It follows the **Outcry**: the page itself ages, as the parchment browns and stains, the ink bleeds, the colours fade, mist rises and crows gather. Every Round starts without it.
 _Avoid_: Corruption, gloom, plague stain
 
 **Infection**:
-A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
+A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it shows as dark ink blotches spreading over them; the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
 _Avoid_: Health, HP, Resistance, damage
 
 **Cleanse**:
 Lowering a person's Infection. Only Exterminators (the Plague Doctor among them) can Cleanse; ordinary townsfolk never recover.
 _Avoid_: Cure, heal
+
+**Corpse**:
+The body a person leaves in the street when their Infection reaches 100%. It holds one meal for the Colony (see **Feed**) and becomes a **Skeleton** once it has been eaten or left to rot.
+_Avoid_: Body, dead townsperson
+
+**Skeleton**:
+What a **Corpse** becomes after it has been eaten or left to rot: the person's bones lying where they fell, with the tool of their trade beside them. It is only set dressing and slowly fades away.
+_Avoid_: Bones (that is a currency), remains, carcass
 
 **Hygiene**:
 A District-wide trait that makes people there harder to infect.
@@ -133,6 +145,34 @@ _Avoid_: Skill tree, shop
 **Round**:
 One stretch of play in a District. It ends when the **Candle** burns out, the Lead Rat dies, or the **Exterminator** is beaten. The District's layout stays the same every Round, but who and what is in it changes each time.
 _Avoid_: Run, wave, level
+
+**Prospect**:
+A prototype mode built around many very short Rounds that feed a large, steadily growing **Upgrade Tree**. It is played beside the standard game for comparison.
+_Avoid_: Harvest, incremental mode
+
+**Endless**:
+A prototype mode in which the **Lead Rat** wanders a town that never ends, and the **Colony** grows a build from random upgrades until the Lead Rat dies. It is played beside the standard game for comparison.
+_Avoid_: Survivors mode, infinite mode, Wander
+
+**Zone**:
+One of the escalating stretches of town that **Prospect** Rounds are played in. Each is gated by its own **Exterminator**.
+_Avoid_: Level, stage, District (in Prospect)
+
+**Wisp**:
+A drifting puff of plague that appears during a **Prospect** Round. The **Lead Rat** collects it by running through it, and each Wisp adds to a bonus that lasts for the rest of the Round.
+_Avoid_: Ring, orb, power-up
+
+**Blight**:
+The meter in **Endless** that fills with Pestilence. Each time it fills, the run pauses and the player chooses a **Perk**.
+_Avoid_: XP, experience, level bar
+
+**Perk**:
+A random upgrade chosen during an **Endless** run, one of three offered. Perks stack, and they last until the run ends.
+_Avoid_: Mutation, power-up, card
+
+**Landmark**:
+A notable place in the **Endless** town, such as a well, a chapel or a granary. When the **Lead Rat** reaches one, the player chooses from rare **Perks** and gets a reroll back, and the Landmark falls to the plague.
+_Avoid_: Checkpoint, shrine, waypoint
 
 **Candle**:
 The Round's timer, which burns down at a fixed rate. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.

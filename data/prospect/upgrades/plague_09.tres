@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "plague_09"
+title = "Ripe Buboes"
+branch = "Plague"
+description = "Each burst carries more Infection."
+effects = {"plague_burst_amount": 12}
+requires = Array[String](["plague_07", "plague_08"])
+tree_position = Vector2(10.153, 7.377)
+cost_pestilence = 49
+cost_bones = 10
+max_level = 1
+capstone = false

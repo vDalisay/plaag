@@ -1,0 +1,238 @@
+// Page pass for the concept-sheet look (docs/adr/0002). It runs on a full-screen quad under the
+// camera and adds what materials cannot draw:
+//   * a bold ink contour inside every silhouette (depth Laplacian, which suits the orthographic
+//     camera because flat ground and walls give exactly zero) plus thinner crease lines from
+//     normals, both with a slight hand-drawn wobble and pressure
+//   * the paper: grain, fibres and faint mottling over everything, and burnt page edges
+//   * Decay, the page ageing: browning, foxing and stains, ink bleed, colours fading toward sepia
+//   * the gorge frenzy (an inked tunnel vignette)
+// Flat colour, hatching and cast shadows come from shaders/ink/ink_surface.gdshader.
+
+shader_type spatial;
+render_mode unshaded, fog_disabled, depth_draw_never, depth_test_disabled, cull_disabled;
+
+#include "res://shaders/ink/ink_lib.gdshaderinc"
+
+uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D normal_roughness_texture : hint_normal_roughness_texture, repeat_disable, filter_nearest;
+
+group_uniforms Ink;
+uniform vec4 ink_color : source_color = vec4(0.165, 0.129, 0.106, 1.0);
+// Widths in pixels at 1080p; scaled with the viewport height.
+uniform float contour_width : hint_range(0.5, 6.0) = 2.5;
+uniform float crease_width : hint_range(0.3, 4.0) = 1.3;
+// Depth jump (metres, second difference) that reads as a contour.
+uniform float contour_threshold = 0.06;
+uniform float crease_sensitivity : hint_range(0.0, 4.0) = 1.0;
+uniform float line_strength : hint_range(0.0, 1.0) = 1.0;
+uniform float wobble_amount : hint_range(0.0, 4.0) = 0.9;
+uniform float wobble_scale = 38.0;
+// Animated line boil in steps per second (0 = still).
+uniform float boil_rate = 0.0;
+
+group_uniforms Paper;
+uniform sampler2D paper_texture : repeat_enable, filter_linear_mipmap;
+uniform float paper_grain : hint_range(0.0, 1.0) = 0.65;
+uniform float paper_mottle : hint_range(0.0, 1.0) = 0.5;
+uniform float paper_scale = 2.4;
+uniform float edge_burn : hint_range(0.0, 1.0) = 0.56;
+uniform float effect_mix : hint_range(0.0, 1.0) = 1.0;
+
+group_uniforms Decay;
+// How far the page has aged during the Round (0 = fresh, 1 = fully rotted).
+uniform float decay : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 decay_brown : source_color = vec4(0.62, 0.47, 0.30, 1.0);
+// Outcry stain creeping in from the page edges (set by ambient.gd).
+uniform float plague_stain : hint_range(0.0, 1.0) = 0.0;
+
+group_uniforms Palette;
+// Four-ink mode (Endless): every pixel becomes black, cream, red or one fourth ink.
+// 0 = off (the default, so other modes are untouched).
+uniform float palette_mix : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 pal_black : source_color = vec4(0.071, 0.055, 0.051, 1.0);
+uniform vec4 pal_cream : source_color = vec4(0.851, 0.796, 0.678, 1.0);
+uniform vec4 pal_red : source_color = vec4(0.561, 0.106, 0.082, 1.0);
+uniform vec4 pal_fourth : source_color = vec4(0.282, 0.251, 0.224, 1.0);
+// Tone thresholds on a darkened value: black | fourth | cream, with hatched seams.
+// The page works in linear light; 1/2.2 puts the thresholds on display brightness.
+uniform float pal_gamma = 0.4545;
+uniform float pal_dark = 0.24;
+uniform float pal_light = 0.70;
+uniform float pal_seam = 0.20;
+uniform float pal_red_cut = 0.30;
+uniform float pal_edge = 0.22;
+
+group_uniforms Frenzy;
+uniform float gorge_vignette : hint_range(0.0, 1.0) = 0.0;
+// Camera travel along its right/up axes in view heights, summed frame by frame by
+// scripts/parchment_overlay.gd, so zooming never slides the page patterns.
+uniform vec2 page_scroll = vec2(0.0);
+// Kept for scripts that still set them; unused by this pass.
+uniform vec3 light_dir_view = vec3(0.3, 0.8, 0.5);
+uniform float glow_lift = 0.0;
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+float lin_depth(vec2 suv, mat4 inv_proj) {
+	float d = texture(depth_texture, suv).x;
+	vec4 v = inv_proj * vec4(suv * 2.0 - 1.0, d, 1.0);
+	return -v.z / v.w;
+}
+
+vec3 nrm(vec2 suv) {
+	return normalize(texture(normal_roughness_texture, suv).xyz * 2.0 - 1.0);
+}
+
+// Contour (x) and crease (y) at offset `o` (uv units).
+vec3 ink_edges(vec2 uv, vec2 oc, vec2 on, mat4 inv_proj) {
+	float dc = lin_depth(uv, inv_proj);
+	float dl = lin_depth(uv - vec2(oc.x, 0.0), inv_proj);
+	float dr = lin_depth(uv + vec2(oc.x, 0.0), inv_proj);
+	float du = lin_depth(uv - vec2(0.0, oc.y), inv_proj);
+	float dd = lin_depth(uv + vec2(0.0, oc.y), inv_proj);
+	// Positive second difference: this pixel is in front of its neighbours' average,
+	// so the line lands inside the nearer silhouette, as a pen would draw it.
+	float lap = max(dl + dr - 2.0 * dc, 0.0) + max(du + dd - 2.0 * dc, 0.0);
+	float threshold = max(0.018, contour_threshold * dc / 105.0);
+	float contour = smoothstep(threshold, threshold * 2.2, lap) * mix(0.48, 1.0, smoothstep(0.12, 0.45, lap));
+
+	vec3 nl = nrm(uv - vec2(on.x, 0.0));
+	vec3 nr = nrm(uv + vec2(on.x, 0.0));
+	vec3 nu = nrm(uv - vec2(0.0, on.y));
+	vec3 nd = nrm(uv + vec2(0.0, on.y));
+	float nd_sum = (1.0 - dot(nl, nr)) + (1.0 - dot(nu, nd));
+	float crease = smoothstep(0.12, 0.52, nd_sum * crease_sensitivity);
+	return vec3(contour, crease, max(max(dl,dr),max(du,dd)) - dc);
+}
+
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	vec2 px = 1.0 / VIEWPORT_SIZE;
+	float res = VIEWPORT_SIZE.y / 1080.0;
+	float aspect = VIEWPORT_SIZE.x / VIEWPORT_SIZE.y;
+	vec2 auv = uv * vec2(aspect, 1.0);
+	float t = boil_rate > 0.0 ? floor(TIME * boil_rate) * 1.37 : 0.0;
+	float raw = texture(depth_texture, uv).x;
+	bool is_sky = raw < 0.000001;
+	vec4 view = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, raw, 1.0);
+
+	// Page noise is pinned to the world, not the screen: the camera's travel along its own
+	// right/up axes (page_scroll) scrolls every procedural pattern with the town.
+	// A screen-fixed pattern that the town slides under reads as motion sickness.
+	// Summed travel, not the camera's absolute position: that anchored the patterns at the
+	// world origin, so every swarm zoom slid them across the street, hundreds of pixels
+	// once Endless has walked far from the origin.
+	vec2 scroll = page_scroll / vec2(aspect, 1.0);
+	vec2 suv = uv + scroll;
+	vec2 asuv = suv * vec2(aspect, 1.0);
+
+	// Hand-drawn wobble on the line lookup, and pen pressure varying along strokes.
+	vec2 pen = vec2(texture(paper_texture, asuv * 0.18 + t).r,
+	                texture(paper_texture, asuv * 0.18 + t + 0.37).r);
+	vec2 wuv = uv + (pen - 0.55) * wobble_amount * px * res;
+	float pressure = 0.82 + 0.33 * pen.x;
+	float bleed = 1.0 + decay * 0.6;
+
+	vec3 scene = texture(screen_texture, uv).rgb;
+
+	vec3 e = ink_edges(wuv, px * contour_width * res * pressure * bleed,
+			px * 0.52 * crease_width * res * bleed, INV_PROJECTION_MATRIX);
+	float breaks = ink_noise((wuv + scroll) * VIEWPORT_SIZE * 0.15 / res);
+	float grain_line = mix(0.24, 1.0, smoothstep(0.15, 0.28, breaks));
+	float ink = clamp(max(e.x, e.y * 0.90) * grain_line, 0.0, 1.0) * line_strength;
+	if (is_sky) {
+		ink = 0.0;
+	}
+
+	float pool = smoothstep(0.13, 0.42, e.z);
+	vec3 color = scene * (1.0 - pool * (0.17 + 0.10 * pressure));
+
+	// ---- paper over everything
+	vec2 pp = asuv * paper_scale;
+	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz / view.w, 1.0)).xyz;
+	vec2 paper_uv = is_sky ? auv : world.xz / 4.9;
+	float tooth = texture(paper_texture, paper_uv).r - 0.55;
+	float stain = texture(paper_texture, paper_uv * 0.24 + 0.37).r - 0.55;
+	float v = max(scene.r, max(scene.g, scene.b));
+	float chroma = v - min(scene.r, min(scene.g, scene.b));
+	float pigment = (1.0 - v + chroma) * min(tooth, 0.0);
+	// The paper tooth is subordinate to the metre-scale wash.
+	color *= exp2(tooth * 0.32 * paper_grain + pigment * 0.05 + stain * paper_mottle * 0.24);
+	// Warm high-value, low-chroma stone and plaster with a thin ochre wash.
+	float limestone = smoothstep(0.65, 0.90, v) * (1.0 - smoothstep(0.20, 0.43, chroma));
+	color *= mix(vec3(1.0), vec3(0.95, 0.78, 0.61), limestone);
+	color = mix(ink_color.rgb, color * vec3(1.01, 1.012, 1.005), smoothstep(0.0, 0.095, v));
+
+	vec3 pre_decay = color;
+	// ---- Decay: the page ages
+	if (decay > 0.001) {
+		float l = dot(color, vec3(0.299, 0.587, 0.114));
+		vec3 sepia = decay_brown.rgb * (l * 1.6);
+		color = mix(color, sepia, decay * 0.38);
+		color *= mix(vec3(1.0), decay_brown.rgb * 1.35, decay * 0.28);
+		float fox = smoothstep(0.66 - decay * 0.12, 0.72 - decay * 0.12, ink_fbm(pp * 3.1 + vec2(17.0, 2.0)));
+		float stain = smoothstep(0.55 - decay * 0.15, 0.75, ink_fbm(pp * 0.9 + vec2(3.0, 7.0)));
+		color *= 1.0 - fox * decay * 0.25;
+		color = mix(color, color * decay_brown.rgb * 1.2, stain * decay * 0.3);
+	}
+	if (plague_stain > 0.001) {
+		vec2 c = abs(uv - 0.5) * 2.0;
+		float edge = max(c.x, c.y) + (ink_fbm(asuv * 2.3 + vec2(31.0, 17.0)) - 0.5) * 0.3;
+		float wash = smoothstep(1.0 - plague_stain * 0.35, 1.08 - plague_stain * 0.35, edge);
+		color = mix(color, color * decay_brown.rgb * 1.1, wash * 0.6);
+	}
+
+	// ---- ink
+	// Preserve fine brown strokes in shaded fills, reserve dense ink for a drop to ground.
+	float density = max(color.r, max(color.g, color.b));
+	color += vec3(0.075, 0.050, 0.034) * (1.0 - smoothstep(0.0, 0.24, density));
+	vec3 nib = mix(vec3(0.089, 0.056, 0.035), ink_color.rgb, smoothstep(2.0, 4.0, e.z) * smoothstep(1.09, 1.18, pressure));
+
+
+	// Burnt, darker page edges like the concept sheets.
+	vec2 cuv = (uv - 0.5) * vec2(1.0, 1.0);
+	float edge_d = max(abs(cuv.x), abs(cuv.y)) * 2.0;
+	float burn = smoothstep(0.44, 0.97, edge_d + (stain) * 0.12);
+	color = mix(color, color * decay_brown.rgb, burn * (edge_burn + decay * 0.4));
+
+	// Keep nib pressure independent of the tinted page margins.
+	// Dry pigment remains warm even where the paper margin is scorched.
+	color = max(color, vec3(0.079, 0.043, 0.025) * (1.0 - decay));
+	color = mix(color, nib, ink);
+	color = mix(ink_color.rgb, color, smoothstep(0.006, 0.014, v));
+	// Gorge frenzy: an inked tunnel closing in.
+	if (gorge_vignette > 0.005) {
+		float dist_c = length((uv - 0.5) * vec2(1.15, 1.0)) * 1.45;
+		float gn = (ink_fbm(auv * 3.8 + vec2(TIME * 0.35, -TIME * 0.25)) - 0.5) * 0.22;
+		float gm = smoothstep(0.56 - gorge_vignette * 0.30, 0.98 - gorge_vignette * 0.16, dist_c + gn);
+		color = mix(color, ink_color.rgb, gm * clamp(gorge_vignette * 0.8, 0.0, 0.8));
+	}
+
+	// ---- four inks: tone tiers joined by world-pinned diagonal hatching
+	if (palette_mix > 0.001) {
+		// Tone from the page before Decay and its burnt margin (a screen-fixed edge cutting the
+		// paper's mottling into tiers would crawl), then a smooth vignette and the ink.
+		// Decay's browning would sink every tier at once, so it only deepens the shade a little.
+		float lum = dot(pre_decay, vec3(0.299, 0.587, 0.114));
+		float tone = pow(clamp(lum, 0.0, 1.0), pal_gamma);
+		tone = tone * (1.0 - ink) - burn * pal_edge - decay * 0.10;
+		// The hatch steps in whole pixels: a hard 1-px stroke at a fractional offset blinks
+		// on and off across whole fields as the camera moves by sub-pixel amounts. The
+		// quarter pixel keeps samples off the stroke edge, so the dither holds its tone.
+		vec2 hp = (FRAGCOORD.xy + 0.25 + round(scroll * VIEWPORT_SIZE)) / res;
+		float hatch = fract((hp.x + hp.y) / 5.0);
+		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
+		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
+		vec3 inked = mix(pal_black.rgb, pal_fourth.rgb, to_fourth);
+		inked = mix(inked, pal_cream.rgb, to_cream);
+		float redness = color.r - max(color.g, color.b);
+		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);
+		inked = mix(inked, pal_red.rgb, is_red);
+		color = mix(color, inked, palette_mix);
+	}
+
+	ALBEDO = mix(scene, color, effect_mix);
+}

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_07"
+title = "Milk Kin"
+branch = "Brood"
+description = "Each Feed leaves a larger litter."
+effects = {"extra_pups_per_feed": 1}
+requires = Array[String](["brood_05"])
+tree_position = Vector2(9.684, -4.311)
+cost_pestilence = 40
+cost_bones = 8
+max_level = 1
+capstone = false
+task_key = "pups_born"
+threshold = 15
+task_text = "Raise 15 Pups"

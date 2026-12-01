@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FollowTuning" format=3]
+
+[ext_resource type="Script" path="res://scripts/game/follow_tuning.gd" id="1_follow"]
+
+[resource]
+script = ExtResource("1_follow")
+spacing = 0.6
+separation = 60.0
+alignment = 0.35
+cohesion = 2.5
+stream_width = 12.0
+stream_length = 8.0
+packing = 3.0
+acceleration = 24.0
+turn_rate = 8.0
+ripple = 0.45
+lookahead = 0.3
+pool_spacing = 1.4
+pool_churn = 0.3
+drain_speed = 7.0

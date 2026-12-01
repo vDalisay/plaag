@@ -48,6 +48,7 @@ var _paved: Array[Rect2] = []
 var _doors: Array[Vector3] = []
 ## What was placed (debug output): puddles, refuse heaps, drain segments.
 var placed := {"puddles": 0, "refuse": 0, "drain": 0}
+var _kit_mode := false
 
 
 func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value: int) -> void:
@@ -57,6 +58,16 @@ func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value
 	style = style_ if LOOK.has(style_) else "slums"
 	_look = LOOK[style][stage]
 	_rng.seed = seed_value
+
+
+## The Market Square kit (docs/adr/0002): its houses and props carry their
+## own detail, so no puddles, refuse heaps, open drains, wall tints, boards,
+## shutters or window boxes. Call before build().
+func market_square() -> void:
+	_look = _look.duplicate()
+	for key in ["puddles", "refuse", "drains", "board", "shutter", "box", "lantern"]:
+		_look[key] = 0
+	_kit_mode = true
 
 
 ## Builds every stage decoration. `facades`: one per visible house front,
@@ -69,7 +80,8 @@ func build(facades: Array[Dictionary], well_pos: Vector3, streets: Array[Rect2],
 		paved: Array[Rect2], drains: Array[Vector3], doors: Array[Vector3]) -> void:
 	_paved = paved
 	_doors = doors
-	_tint_walls()
+	if not _kit_mode:
+		_tint_walls()
 	if well_pos.is_finite():
 		_well(well_pos)
 	for f in facades:

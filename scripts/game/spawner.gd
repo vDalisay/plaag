@@ -19,6 +19,7 @@
 class_name Spawner
 extends Node3D
 
+const RunState := preload("res://scripts/game/run.gd")
 const YEAR_TABLE := "res://data/year_table.tres"
 const CAT_SCENE := "res://scenes/game/cat.tscn"
 ## Alive outdoor townsfolk above which nobody new spawns (scaled for expanded 68x68 maps & huge swarms).
@@ -26,10 +27,6 @@ const CAP := 85
 ## Cats are not townsfolk; keep their number small on their own.
 const MAX_CATS := 4
 const LEAD_CLEARANCE := 7.0
-const INTERVAL_CALM := 5.2
-const INTERVAL_HUNTING := 1.0
-## Vigilance at which the interval bottoms out.
-const INTERVAL_FULL_AT := 2.0
 ## Share of the starting population that gets a Year type (the rest plain).
 const RESIDENT_TYPE_CHANCE := 0.55
 ## Chance a spawn comes in at a gate rather than out of a house door.
@@ -50,6 +47,8 @@ var spawned := 0
 ## The Exterminator once it has arrived (stays set after it is beaten).
 var exterminator: Node3D
 
+var _next_hunt := 0.0
+var _minute_defs: Array[Resource] = []
 var _exterminator_done := false
 var _force_exterminator := -1.0  # s left with --force-exterminator, else < 0
 var _arrived_at := 0.0           # _elapsed when the Exterminator arrived
@@ -67,8 +66,14 @@ var _lead: Node3D
 var _cats: Array[Node3D] = []
 
 
+@onready var _run: RunState = get_node("/root/Run")
+
+
 func _ready() -> void:
-	_rng.seed = 77 + Run.year + Run.round_seed()
+	_rng.seed = 77 + _run.year + _run.round_seed()
+	_next_hunt = _run.config.exterminator_period
+	for id in _run.config.minute_types:
+		_minute_defs.append(load("res://data/townsfolk/%s.tres" % id))
 	load_year()
 	_left = interval()
 	if OS.get_cmdline_user_args().has("--force-exterminator"):
@@ -84,9 +89,9 @@ func load_year() -> void:
 		if _table and _table.has_method("entry_for"):
 			# entry_for(year, district_id) from M6 on; older tables take the Year only.
 			if _table.get_method_argument_count("entry_for") >= 2:
-				_entry = _table.call("entry_for", Run.year, Run.current_district) as Resource
+				_entry = _table.call("entry_for", _run.year, _run.current_district) as Resource
 			else:
-				_entry = _table.call("entry_for", Run.year) as Resource
+				_entry = _table.call("entry_for", _run.year) as Resource
 	if ResourceLoader.exists(CAT_SCENE):
 		_cat_scene = load(CAT_SCENE) as PackedScene
 
@@ -136,12 +141,15 @@ func vigilance() -> float:
 		if v is float:
 			return v
 	var start := float(_entry.get("start_vigilance")) if _entry else 0.0
-	return start + _elapsed / 60.0 * (1.0 + 0.1 * (Run.year - Run.START_YEAR))
+	return start + _elapsed / 60.0 * (1.0 + 0.1 * (_run.year - _run.START_YEAR))
 
 
 ## Seconds until the next spawn at the current Vigilance.
 func interval() -> float:
-	return lerpf(INTERVAL_CALM, INTERVAL_HUNTING, clampf(vigilance() / INTERVAL_FULL_AT, 0.0, 1.0))
+	var curve := _run.config.minute_intervals
+	if not curve.is_empty():
+		return curve[mini(int(_elapsed / 60.0), curve.size() - 1)]
+	return lerpf(_run.config.calm_interval, _run.config.hunting_interval, clampf(vigilance() / _run.config.full_vigilance, 0.0, 1.0))
 
 
 ## A type picked from the Year's types: weight base_weight * (1 + v * tier).
@@ -150,6 +158,8 @@ func pick_def(v: float, no_cats := false) -> Resource:
 	if _entry == null:
 		return null
 	var types: Array = _entry.get("types")
+	if not _minute_defs.is_empty():
+		types = _minute_defs.slice(0, int(_elapsed / 60.0) + 1)
 	var total := 0.0
 	var weights: Array[float] = []
 	for t: Resource in types:
@@ -209,7 +219,11 @@ func _check_exterminator(delta: float) -> void:
 		if _force_exterminator < 0.0:
 			spawn_exterminator()
 		return
-	if outcry() >= 1.0:
+	if _run.config.exterminator_period > 0.0:
+		if _elapsed >= _next_hunt:
+			_next_hunt += _run.config.exterminator_period
+			spawn_exterminator()
+	elif outcry() >= 1.0:
 		spawn_exterminator()
 
 
@@ -218,7 +232,7 @@ func _check_exterminator(delta: float) -> void:
 func spawn_exterminator() -> Node3D:
 	if _exterminator_done:
 		return exterminator
-	_exterminator_done = true
+	_exterminator_done = _run.config.exterminator_period <= 0.0
 	var def: DistrictDef = district.get("district_def") as DistrictDef if district else null
 	var scene := def.exterminator_packed() if def else null
 	if scene == null:
@@ -243,8 +257,15 @@ func spawn_exterminator() -> Node3D:
 		ext.name, gate.x, gate.z, _elapsed, district_infection()])
 	if ext.has_signal("beaten"):
 		ext.connect("beaten", _on_exterminator_beaten)
+		if _run.config.exterminator_period > 0:
+			ext.connect("beaten", _retire_exterminator.bind(ext), CONNECT_ONE_SHOT)
 	exterminator_arrived.emit(ext)
 	return ext
+
+
+func _retire_exterminator(ext: Node3D) -> void:
+	var timer := get_tree().create_timer(1.0, false)
+	timer.timeout.connect(ext.queue_free)
 
 
 func _on_exterminator_beaten() -> void:
@@ -299,7 +320,10 @@ func spawn_one() -> Node3D:
 	var home: House = house if house else (district.call("nearest_house", p) as House if district else null)
 	person.set("home", home)
 	apply_def(person, def)
-	container.add_child(person)
+	var holder := container
+	if district and district.has_method("chunk_at"):
+		holder = district.call("chunk_at", home.door_position if home else p)
+	holder.add_child(person)
 	if home and not home.is_dead_house():
 		home.add_resident(person)
 	if house:
@@ -316,7 +340,10 @@ func _spawn_cat(def: Resource) -> Node3D:
 	var cat := _cat_scene.instantiate() as Node3D
 	cat.position = spot["pos"]
 	apply_def(cat, def)
-	container.add_child(cat)
+	var holder := container
+	if district and district.has_method("chunk_at"):
+		holder = district.call("chunk_at", cat.position)
+	holder.add_child(cat)
 	_cats.append(cat)
 	_count(def)
 	return cat
@@ -387,7 +414,7 @@ func counts_text() -> String:
 	for k: Variant in keys:
 		parts.append("%s=%d" % [k, counts[k]])
 	return "spawner: year=%d vigilance=%.2f interval=%.2fs gates=%d spawned=%d alive_outdoors=%d [%s]%s" % [
-		Run.year, vigilance(), interval(), _gates.size(), spawned, alive_outdoors(), " ".join(parts),
+		_run.year, vigilance(), interval(), _gates.size(), spawned, alive_outdoors(), " ".join(parts),
 		exterminator_text()]
 
 

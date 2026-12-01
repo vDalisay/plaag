@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_00"
+title = "Hide"
+branch = "Cunning"
+description = "Hide the Colony inside a House."
+effects = {"unlock_hide": 1}
+requires = Array[String](["colony"])
+tree_position = Vector2(0.000, 2.800)
+cost_pestilence = 9
+cost_bones = 2
+max_level = 1
+capstone = false

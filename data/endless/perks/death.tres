@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "death"
+title = "Black Death"
+text = "A huge Miasma pulse every ten seconds."
+rare = true
+max_stacks = 0
+effects = {"black": 1}
+prerequisite = ""

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "crown"
+title = "Rat King's Crown"
+text = "Each Adult strengthens Bites."
+rare = false
+max_stacks = 5
+effects = {"crown": 1}
+prerequisite = ""

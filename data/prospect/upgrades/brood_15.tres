@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brood_15"
+title = "Carrion Litter"
+branch = "Brood"
+description = "Two Pups crawl out of each fallen townsperson."
+effects = {"death_pups": 2}
+requires = Array[String](["brood_13"])
+tree_position = Vector2(16.809, -7.484)
+cost_pestilence = 79
+cost_bones = 16
+max_level = 1
+capstone = false

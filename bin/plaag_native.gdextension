@@ -1,0 +1,12 @@
+; The Colony sim (ColonySim), a C++ GDExtension: see native/ and
+; docs/adr/0003-colony-sim-in-cpp-gdextension.md. Rebuild with native/build.ps1.
+[configuration]
+
+entry_symbol = "plaag_native_init"
+compatibility_minimum = "4.5"
+reloadable = true
+
+[libraries]
+
+windows.debug.x86_64 = "res://bin/plaag_native.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://bin/plaag_native.windows.template_release.x86_64.dll"

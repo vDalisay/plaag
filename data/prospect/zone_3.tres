@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/zone.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "zone_3"
+title = "The Churchyard"
+town_seed = 5385
+themes = Array[String](["churchyard", "chapel"])
+types = Array[String](["plain", "broom", "club"])
+hygiene = 0.12
+interval = 3.44
+premium = 0.90
+outcry_deaths = 7
+exterminator_scene_path = "res://scenes/modes/prospect/doctor.tscn"
+exterminator_title = "The Plague Doctor"

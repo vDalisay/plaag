@@ -21,12 +21,12 @@ extends Node
 signal wallet_changed
 signal upgrades_changed
 
+const ModeConfig := preload("res://scripts/data/mode_config.gd")
 const SAVE_PATH := "user://plaag_run.cfg"
 ## Bumped when the save layout changes; a save without this version is wiped
 ## on load (the game was never shipped, so nothing is migrated).
 const SAVE_VERSION := 2
 const START_YEAR := 1347
-const UPGRADES_DIR := "res://data/upgrades/"
 const DISTRICTS_DIR := "res://data/districts/"
 const START_DISTRICT := "slums"
 const DISTRICT_SCENE := "res://scenes/game/district.tscn"
@@ -80,7 +80,13 @@ const BASE_STATS := {
 	"contagion_radius": 1.8,   # u: an infected townsperson spreads it this far (M7)
 	"contagion_chance": 0.10,  # per infected, per healthy neighbour, per roll
 	"contagion_interval": 1.5, # s between Contagion rolls
+	"pup_shelter": 0.0,        # Sheltered Brood: 1 = Pups travel inside the Follow, not at its tail
 }
+
+var mode_progress := {}
+var mode := "candle"
+var config: ModeConfig = preload("res://data/candle/config.tres")
+
 
 var year := START_YEAR
 var pestilence := 0             # wallet
@@ -120,8 +126,30 @@ var _districts: Array[DistrictDef] = []
 var _districts_loaded := false
 
 
+func select_mode(id: String, reload_slot := true) -> void:
+	if id == mode or id not in ["candle", "prospect", "endless"]:
+		return
+	mode = id
+	config = load("res://data/%s/config.tres" % mode)
+	save_path = SAVE_PATH if mode == "candle" else "user://plaag_%s.cfg" % mode
+	_nodes_loaded = false
+	_saved_year = -1
+	_saved_district = ""
+	year_turned_from = 0
+	year_turned_district = ""
+	if reload_slot:
+		load_run()
+
+
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	for arg in OS.get_cmdline_args():
+		for id: String in ["prospect", "endless"]:
+			if arg.ends_with("scenes/modes/%s/round.tscn" % id):
+				select_mode(id, false)
+	for arg in args:
+		if arg.begins_with("--mode="):
+			select_mode(arg.trim_prefix("--mode="), false)
 	dev_mode = args.has("--dev")
 	if args.has("--fresh"):
 		reset()
@@ -145,6 +173,8 @@ func _ready() -> void:
 ## with `level_stat == key` replaces the base with level_values[level - 1].
 func stat(key: String) -> float:
 	var value: float = BASE_STATS.get(key, 0.0)
+	if key == "round_length":
+		value = config.candle_seconds
 	var absolute := -INF
 	var delta := 0.0
 	for node in all_nodes():
@@ -252,7 +282,7 @@ func finish_round(result: Dictionary) -> void:
 	var stats: Variant = result.get("stats")
 	if stats is Dictionary:
 		_record_best(current_district, stats)
-	if reason == "exterminator_beaten":
+	if mode == "candle" and reason == "exterminator_beaten":
 		_beat(current_district)
 	last_colony_size = maxi(0, int(result.get("colony_size", 0)))
 	rounds_played += 1
@@ -273,11 +303,11 @@ func round_seed() -> int:
 ## True when a Round ending with `reason` in District `district_id` advances
 ## the Year: only the first time that District's Exterminator is beaten.
 func year_turns_on(reason: String, district_id: String) -> bool:
-	return reason == "exterminator_beaten" and not beaten.has(district_id)
+	return mode == "candle" and reason == "exterminator_beaten" and not beaten.has(district_id)
 
 
 func start_round() -> void:
-	go(DISTRICT_SCENE)
+	go(config.round_scene)
 
 
 ## Changes scene through the Transition autoload when it exists (an ink blot),
@@ -294,6 +324,9 @@ func go(path: String) -> void:
 ## The Scroll Map, where the player picks the next District (falls back to
 ## start_round() while the map scene does not exist).
 func open_map() -> void:
+	if mode != "candle":
+		start_round()
+		return
 	get_tree().paused = false
 	if not ResourceLoader.exists(MAP_SCENE):
 		push_warning("Run: %s missing, starting the next Round instead" % MAP_SCENE)
@@ -313,11 +346,11 @@ func open_year_cutscene() -> void:
 
 func open_tree() -> void:
 	get_tree().paused = false
-	if not ResourceLoader.exists(TREE_SCENE):
+	if not ResourceLoader.exists(config.tree_scene):
 		push_warning("Run: %s missing, starting the next Round instead" % TREE_SCENE)
 		start_round()
 		return
-	go(TREE_SCENE)
+	go(config.tree_scene)
 
 
 # ---------------------------------------------------------------------- results
@@ -546,7 +579,7 @@ static func _load_districts(dir_path: String) -> Array[DistrictDef]:
 func all_nodes() -> Array[UpgradeNodeDef]:
 	if not _nodes_loaded:
 		_nodes_loaded = true
-		_nodes = _load_nodes(UPGRADES_DIR)
+		_nodes = _load_nodes(config.upgrades_dir)
 	return _nodes
 
 
@@ -611,6 +644,8 @@ func save_run() -> void:
 		cfg.set_value("layouts", id, layouts[id])
 	for id: String in best_stats:
 		cfg.set_value("best_stats", id, best_stats[id])
+	if mode != "candle":
+		cfg.set_value("mode", "progress", mode_progress)
 	var err := cfg.save(save_path)
 	if err != OK:
 		push_warning("Run: could not save %s (error %d)" % [save_path, err])
@@ -626,6 +661,10 @@ func load_run() -> void:
 		push_warning("Run: old save layout, starting a new Run")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	elif cfg.load(save_path) == OK:
+		if mode != "candle":
+			var progress: Variant = cfg.get_value("mode", "progress", {})
+			if progress is Dictionary:
+				mode_progress = progress
 		year = int(cfg.get_value("run", "year", START_YEAR))
 		pestilence = maxi(0, int(cfg.get_value("run", "pestilence", 0)))
 		bones = maxi(0, int(cfg.get_value("run", "bones", 0)))
@@ -674,6 +713,7 @@ func reset() -> void:
 
 
 func _set_defaults() -> void:
+	mode_progress = {}
 	year = START_YEAR
 	pestilence = 0
 	bones = 0

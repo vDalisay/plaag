@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "foul"
+title = "Foul Air"
+text = "Fleas jump farther."
+rare = false
+max_stacks = 5
+effects = {"flea_radius": 0.75}
+prerequisite = "fleas"

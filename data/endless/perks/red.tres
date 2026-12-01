@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "red"
+title = "Red Litter"
+text = "Birth three more Pups with every Feed."
+rare = true
+max_stacks = 3
+effects = {"extra_pups_per_feed": 3}
+prerequisite = ""

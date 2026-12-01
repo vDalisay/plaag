@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_15"
+title = "Four Wisps"
+branch = "Cunning"
+description = "Every fourth Wisp starts a Frenzy."
+effects = {"fourth": 1}
+requires = Array[String](["cunning_13"])
+tree_position = Vector2(-1.923, 18.299)
+cost_pestilence = 79
+cost_bones = 16
+max_level = 1
+capstone = false

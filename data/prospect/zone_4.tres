@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/zone.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "zone_4"
+title = "The Riverside"
+town_seed = 6218
+themes = Array[String](["riverside"])
+types = Array[String](["plain", "broom", "club", "club_guard"])
+hygiene = 0.18
+interval = 2.96
+premium = 1.35
+outcry_deaths = 9
+exterminator_scene_path = "res://scenes/modes/prospect/doctor.tscn"
+exterminator_title = "The Plague Doctor"

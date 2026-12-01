@@ -1,28 +1,62 @@
+// Colony rat: vertex-animated (VAT) run cycle drawn in the ink look (shaders/ink/ink_surface.gdshader).
+// Poses step at `pose_rate` per second like the six-drawing sheets (docs/adr/0002).
 shader_type spatial;
-render_mode specular_disabled;
+render_mode ambient_light_disabled, diffuse_lambert, specular_schlick_ggx;
+
+#include "res://shaders/ink/ink_lib.gdshaderinc"
 
 uniform sampler2D run_offsets : filter_nearest, repeat_disable;
 uniform float cycles_per_second = 2.25;
+// Pose steps per second (0 = smooth playback).
+uniform float pose_rate = 12.0;
+uniform sampler2D albedo_texture : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 ink_color : source_color = vec4(0.165, 0.129, 0.106, 1.0);
+// Multiplies the fur (white = unchanged); Endless darkens it for its four inks.
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float shade_tone : hint_range(0.3, 1.0) = 0.92;
+uniform float hatch_strength : hint_range(0.0, 1.0) = 0.8;
+uniform float hatch_spacing = 0.09;
+
+uniform float hatch_angle = 0.785;
+
+varying vec3 v_local;
+varying float v_hatch;
 
 void vertex() {
-    // The packed MultiMesh buffer carries display-space ink, sepia and wound colours.
-    // Forward+ shades in linear space. Decode once per vertex before interpolation.
-    if (!OUTPUT_IS_SRGB) {
-        COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)),
-                        greaterThan(COLOR.rgb, vec3(0.04045)));
-    }
-    float phase = fract(float(INSTANCE_ID) * 0.618033989);
-    float frame = fract(TIME * cycles_per_second + phase) * 16.0;
-    vec2 lookup = vec2(UV2.x, (floor(frame) + 0.5) / 16.0);
-    vec2 next = vec2(UV2.x, (mod(floor(frame) + 1.0, 16.0) + 0.5) / 16.0);
-    vec3 encoded = mix(textureLod(run_offsets, lookup, 0.0).rgb,
-                       textureLod(run_offsets, next, 0.0).rgb, fract(frame));
-    VERTEX += (encoded - 0.5) * 0.56;
+	// The packed MultiMesh buffer carries display-space colours.
+	if (!OUTPUT_IS_SRGB) {
+		COLOR.rgb = ink_srgb_to_linear(COLOR.rgb);
+	}
+	float phase = fract(float(INSTANCE_ID) * 0.618033989);
+	float tq = pose_rate > 0.0 ? floor(TIME * pose_rate + phase * 7.0) / pose_rate : TIME;
+	float frame = fract(tq * cycles_per_second + phase) * 16.0;
+	vec2 lookup = vec2(UV2.x, (floor(frame) + 0.5) / 16.0);
+	vec2 next = vec2(UV2.x, (mod(floor(frame) + 1.0, 16.0) + 0.5) / 16.0);
+	float blend = pose_rate > 0.0 ? 0.0 : fract(frame);
+	vec3 encoded = mix(textureLod(run_offsets, lookup, 0.0).rgb,
+			textureLod(run_offsets, next, 0.0).rgb, blend);
+	VERTEX += (encoded - 0.5) * 0.56;
+	v_local = VERTEX;
 }
 
 void fragment() {
-    ALBEDO = COLOR.rgb;
-    ROUGHNESS = 1.0;
-    SPECULAR = 0.0;
+	ALBEDO = COLOR.rgb * texture(albedo_texture, UV).rgb * tint.rgb;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	vec2 dir = vec2(cos(hatch_angle), sin(hatch_angle));
+	float d = dot(v_local.xz, dir) + v_local.y * 0.62;
+	v_hatch = ink_lines(d, hatch_spacing, length(vec2(dFdx(d), dFdy(d))) * VIEWPORT_SIZE.y / 1080.0);
 }
 
+void light() {
+	vec3 lc = LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) {
+		float ndl = dot(NORMAL, LIGHT);
+		float lit = smoothstep(-0.03, 0.10, ndl) * smoothstep(0.35, 0.65, ATTENUATION);
+		float lines = v_hatch * max(1.0 - lit, 0.32 * (1.0 - smoothstep(0.16, 0.38, ndl))) * hatch_strength;
+		DIFFUSE_LIGHT += lc * mix(shade_tone, 1.0, lit) * (1.0 - lines);
+		SPECULAR_LIGHT += lc * ink_color.rgb * lines;
+	} else {
+		DIFFUSE_LIGHT += lc * clamp(dot(NORMAL, LIGHT) * 0.6 + 0.4, 0.0, 1.0) * ATTENUATION;
+	}
+}

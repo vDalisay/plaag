@@ -214,6 +214,8 @@ func _district() -> Object:
 
 
 func _district_text(key: String, fallback: String) -> String:
+	if key == "title" and get_parent().has_method("get_round_title"):
+		return get_parent().call("get_round_title")
 	var d := _district()
 	var v: Variant = d.get(key) if d != null else null
 	return v if v is String and v != "" else fallback
@@ -288,7 +290,7 @@ func _refresh_top(d: RoundDirector) -> void:
 		_infection.queue_redraw()
 		_vigilance.queue_redraw()
 		return
-	var secs := int(ceilf(d.time_left))
+	var secs := int(ceilf(d.time_left)) if Run.config.candle_seconds > 0 else int(d.elapsed)
 	_timer.text = "%d:%02d" % [secs / 60, secs % 60]
 	_timer.label_settings.font_color = UiKit.INK
 	if secs != _last_sec:
@@ -296,7 +298,12 @@ func _refresh_top(d: RoundDirector) -> void:
 			UiKit.punch(_timer, 0.22, 0.25)
 		_last_sec = secs
 	_infection.known = true
+	_infection.hunt_in = -1
 	_infection.value = d.outcry
+	if d.config.exterminator_period > 0.0:
+		var progress := fmod(d.elapsed, d.config.exterminator_period)
+		_infection.hunt_in = ceili(d.config.exterminator_period - progress)
+		_infection.value = progress / d.config.exterminator_period
 	_infection.count = d.outcry_count
 	_infection.needed = d.outcry_deaths
 	_infection.queue_redraw()
@@ -481,10 +488,17 @@ func _on_round_ended(reason: String) -> void:
 		"year_turns": run != null and run.has_method("year_turns_on") and bool(run.call("year_turns_on", reason, did)),
 		"next_note": ResultsPanel.next_district_note(run, did) if reason == "exterminator_beaten" else "",
 	}
+	var scene := get_tree().current_scene
+	if scene and scene.has_method("configure_results"):
+		scene.call("configure_results", d.result, info)
 	_results.open(d.result, info)
 
 
 ## Shows a toast on the right edge; a repeat of a visible `kind` merges into it.
+func add_mode_control(control: Control) -> void:
+	_root.add_child(control)
+
+
 func toast(kind: String, text := "") -> void:
 	var spec: Array = TOASTS.get(kind, ["skull", kind, kind])
 	for t in _toasts:
@@ -654,6 +668,10 @@ func _build() -> void:
 	_root.name = "Root"
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	# The concept sheets' thin page frame, under every HUD box.
+	var frame := VineBorder.new()
+	frame.name = "VineBorder"
+	_root.add_child(frame)
 
 	_build_top()
 	_build_wallet()
@@ -892,6 +910,7 @@ class _InfectionBar extends Control:
 	var value := 0.0          # 0..1
 	var count := 0
 	var needed := 0
+	var hunt_in := -1
 	var known := false
 	var district := ""
 	var warden := ""
@@ -918,6 +937,8 @@ class _InfectionBar extends Control:
 			draw_string_outline(f, at, warden, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(UiKit.OUTLINE, UiKit.OUTLINE.a * tick_alpha))
 			draw_string(f, at, warden, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 		var text := "%s  ·  Outcry %s" % [district, ("%d / %d" % [mini(count, needed), needed]) if known else "—"]
+		if hunt_in >= 0:
+			text = "%s  ·  Exterminator in %d:%02d" % [district, hunt_in / 60, hunt_in % 60]
 		var fs2 := UiKit.SIZE_BODY
 		var base := Vector2(r.position.x + 10, r.position.y + r.size.y * 0.5 + fs2 * 0.36)
 		draw_string_outline(f, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, 5, UiKit.OUTLINE)

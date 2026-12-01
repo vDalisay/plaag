@@ -58,15 +58,23 @@
 ## stores its house layout in the Run (Run.store_layout, for the Scroll Map).
 ## With "unlock_fleas" (or --dev) a Fleas node (scripts/game/fleas.gd) gives
 ## every Adult its flea aura (--flea-test: every Flea roll hits).
-extends Node3D
+extends "res://scripts/town/kit_builder.gd"
 
-const Props := preload("res://scripts/town_props.gd")
 const MedievalAssets := preload("res://scripts/world/medieval_assets.gd")
 const Decor := preload("res://scripts/game/district_decor.gd")
 const FleasScript := preload("res://scripts/game/fleas.gd")
 const GroundScatter := preload("res://scripts/world/ground_scatter.gd")
 const AmbientScript := preload("res://scripts/world/ambient.gd")
 const YEAR_TABLE := "res://data/year_table.tres"
+## The Market Square kit (docs/adr/0002, docs/concept/E07_market_square_plan.png).
+## One kit building per _slum_house_specs() slot, as on the plan.
+const MARKET_HOUSES: Array[String] = ["cottage", "gabled_house_2", "warehouse", "gabled_house_2",
+	"cottage", "gabled_house_1", "inn", "gabled_house_1", "cottage", "cottage", "workshop",
+	"gabled_house_1", "cottage", "gabled_house_1", "cottage", "gabled_house_1", "gabled_house_1",
+	"cottage"]
+## The baker's slot (index into MARKET_HOUSES): a bread sign over its door.
+const MARKET_BAKER := 7
+const WELL_SCALE := 1.5
 const TOWNSPERSON_SCENE := "res://scenes/game/townsperson.tscn"
 ## Scraps per Round: crumbs (1 Pestilence), bone scraps (1 Bones), and the
 ## chance of one trinket.
@@ -75,7 +83,6 @@ const SCRAP_BONES := 7
 const SCRAP_TRINKET_CHANCE := 0.5
 const ROUND_DIRECTOR_SCRIPT := "res://scripts/game/round_director.gd"
 const HUD_SCENE := "res://scenes/ui/hud.tscn"
-const WORLD_LAYER := 1
 ## Gamepad Raid: the nearest house within this distance of the Lead Rat.
 ## Cutaway: squashed height, tween times, how long a house must be clear
 ## before it stands up again, and the check rate.
@@ -86,15 +93,13 @@ const CUT_RESTORE_DELAY := 0.5
 const CUT_INTERVAL := 0.1
 ## Ground cell size (u) the static scenery is merged in (see _batch_meshes).
 const BATCH_CELL := 14.0
-## Expanded 68x68 street bands (north, middle, south avenues — 10-12u wide!).
+## Expanded 68x68 street bands (north, middle, south avenues â€” 10-12u wide!).
 const MERCHANT_GATE_Z: Array[float] = [-20.0, 0.0, 20.0]
 const SQUARE_HALF := 12.0
 const SLUM_STREETS: Array[Vector2] = [Vector2(-24.0, -14.0), Vector2(-5.5, 5.5), Vector2(14.0, 24.0)]
 ## Fence post tilt (x the base random tilt) per visual stage: sagging to straight.
 const FENCE_SAG: Array[float] = [3.0, 1.0, 0.35]
 
-## District rectangle on the ground (x -> X, y -> Z): spacious 68 x 68 u arena.
-@export var bounds := Rect2(-34.0, -34.0, 68.0, 68.0)
 @export var townsfolk_count := 38
 @export var layout_seed := 23
 @export var spawn_seed := 5
@@ -109,8 +114,6 @@ const FENCE_SAG: Array[float] = [3.0, 1.0, 0.35]
 var district_def: DistrictDef
 ## "slums" or "merchant" (DistrictDef.layout_style).
 var layout_style := "slums"
-## Year visual stage 0..2 (see _read_stage()).
-var visual_stage := 0
 ## Tests: >= 0 forces the visual stage (before the District enters the tree).
 var stage_override := -1
 @onready var _sun: DirectionalLight3D = $Sun
@@ -119,17 +122,8 @@ var stage_override := -1
 @onready var _colony: Colony = $Colony
 @onready var _spawner: Spawner = $Spawner
 
-var _k: Props
 var _rng := RandomNumberGenerator.new()
 var _screenshot_delay := 3.0
-var _collision: StaticBody3D
-# Ground footprints of everything solid: {"xf": Transform3D (centre + yaw), "half": Vector2 (x, z)}.
-var _blockers: Array[Dictionary] = []
-## One per house: {"root": Node3D visual, "inv": Transform3D world -> house
-## local, "boxes": Array of [centre, half] local occluder boxes (walls, roof),
-## "cut": bool, "clear": float s since it last occluded, "tween": Tween}.
-var _houses: Array[Dictionary] = []
-var _house_by_body := {}     # StaticBody3D -> visual root
 var _cutaway := true
 var _cut_left := 0.0
 var _print_stats := false
@@ -151,6 +145,8 @@ var _cobble_kit: Props
 ## Visible house fronts for the stage decoration (see Decor.build()).
 var _facades: Array[Dictionary] = []
 var _well_pos := Vector3.INF
+## True when the Slums are built from the Market Square kit.
+var _market := false
 var _fleas: Node3D
 var _decor_placed := {}
 ## Graphics pass: its own RNG for the roof dressing, roof colours and signs
@@ -246,8 +242,11 @@ func district_id() -> String:
 
 
 func _setup_light() -> void:
-	# Dramatic gothic key light + subdued cool fill so shadows carve real depth.
-	_sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	# One sun from the lower left of the screen: the ink material hatches the
+	# shade side and casts hatched shadows up and to the right, as on the sheets.
+	_sun.rotation_degrees = Vector3(-50.0, -45.0, 0.0)
+	_sun.light_color = Color.WHITE
+	_sun.light_energy = 1.0
 	_sun.directional_shadow_max_distance = 110.0
 	var fill := DirectionalLight3D.new()
 	fill.name = "Fill"
@@ -255,6 +254,8 @@ func _setup_light() -> void:
 	fill.light_color = Color(0.68, 0.74, 0.86)
 	fill.light_energy = 0.28
 	fill.shadow_enabled = false
+	# The ink look uses the sun alone; the fill stays for scripts that tween it.
+	fill.visible = false
 	add_child(fill)
 
 
@@ -301,10 +302,14 @@ func _build_slums() -> void:
 	var k := _k
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(220, 220)
-	# Darker churned mud & squalid dirt floor for the Slums
-	k.part(self, ground, Color(0.45, 0.39, 0.32), Vector3.ZERO)
+	k.part(self, ground, Ink.PAGE, Vector3.ZERO).material_override = Ink.material(Ink.PAGE, &"Ground")
 	for r in slum_paving(visual_stage):
 		_cobble_kit.cobbles(self, r.position.x, r.end.x, r.position.y, r.end.y, 0.58, -100.0, 0.0)
+	_market = ResourceLoader.exists(KIT + "buildings/cottage.glb")
+	if _market:
+		_build_market_square()
+		_add_bounds()
+		return
 
 	for spec in _slum_house_specs():
 		_place_megakit_house(spec, "slums")
@@ -338,6 +343,121 @@ func _build_slums() -> void:
 		_fence(x, -6.0, 6.0)
 		_fence(x, 14.0, 24.5)
 	_add_bounds()
+
+
+## The Market Square (docs/concept/E07_market_square_plan.png): the kit's
+## houses on the Slums slots, the well and its trough in the middle, market
+## stalls, sacks and baskets of grain, trees in the corners and fences closing
+## the street ends (wattle while poor, palisade once the town recovers).
+func _build_market_square() -> void:
+	var specs := _slum_house_specs()
+	for i in specs.size():
+		_place_kit_house(specs[i], MARKET_HOUSES[i % MARKET_HOUSES.size()], i == MARKET_BAKER)
+
+	_dress_market_edges()
+	_market_back_roofs()
+
+	# The square: the well, its trough and the notice post.
+	_kit_prop("well", Vector3.ZERO, 0.0, WELL_SCALE, false)
+	_well(Vector3.ZERO)
+	_kit_prop("trough", Vector3(2.75, 0, 0), 90.0)
+	_kit_prop("bucket", Vector3(-1.9, 0, 1.2), 0.0)
+	_kit_prop("notice_post", Vector3(-3.2, 0, 2.6), 15.0)
+	# Market stalls and their goods.
+	_kit_prop("stall_striped", Vector3(-7.4, 0, -5.2), 8.0)
+	_kit_prop("stall_plain", Vector3(7.6, 0, -4.6), -6.0)
+	_kit_prop("stall_striped", Vector3(-17.5, 0, 22.8), 180.0 + 6.0)
+	_kit_prop("basket_grain", Vector3(-5.6, 0, -3.6), 0.0)
+	_kit_prop("crate_slatted", Vector3(9.6, 0, -3.8), 12.0)
+	_kit_prop("bench", Vector3(4.2, 0, 3.4), -8.0)
+	# Fire: a brazier (a burning barrel while the town is poor) and a fire
+	# barrel by the well, pole torches at the corners of the cobbles.
+	_fire(Vector3(4.6, 0, -2.6), &"brazier" if visual_stage > 0 else &"barrel")
+	_fire(Vector3(-4.4, 0, 4.4), &"barrel")
+	for p: Vector3 in [Vector3(-4.6, 0, -5.4), Vector3(5.8, 0, -5.6), Vector3(6.2, 0, 5.6), Vector3(-6.0, 0, 6.0)]:
+		_fire(p, &"pole")
+	# Grain where the plague will find it (the old rubble spots).
+	_kit_prop("grain_sack", Vector3(-3.0, 0, -7.2), 20.0)
+	_kit_prop("grain_spill", Vector3(6.4, 0, 7.6), -15.0, PROP_SCALE, false)
+	_kit_prop("basket_grain", Vector3(5.4, 0, 6.9), 0.0)
+	_kit_prop("grain_sack", Vector3(-11.5, 0, -16.5), -12.0)
+	_kit_prop("grain_sack", Vector3(10.5, 0, 16.0), 35.0)
+	_kit_prop("basket_grain", Vector3(-20.0, 0, 1.5), 0.0)
+	_kit_prop("grain_sack", Vector3(19.5, 0, -1.8), -30.0)
+	# Barrels and crates by the walls.
+	_kit_prop("barrel", Vector3(-7.8, 0, 6.2))
+	_kit_prop("barrel", Vector3(-6.9, 0, 6.8))
+	_kit_prop("crate", Vector3(7.8, 0, 6.0), 19.0)
+	for bp: Vector3 in [Vector3(-19.5, 0, -23.5), Vector3(-18.6, 0, -23.6), Vector3(-28.0, 0, 2.5),
+			Vector3(27.5, 0, -2.5), Vector3(-6.0, 0, 23.0), Vector3(11.0, 0, -15.5)]:
+		_kit_prop("barrel", bp, _rng.randf() * 360.0)
+	_kit_prop("handcart", Vector3(16.0, 0, -21.5), 82.0)
+	_kit_prop("crate", Vector3(5.5, 0, -23.8), 18.0)
+	_kit_prop("crate_slatted", Vector3(-27.0, 0, 3.0), -12.0)
+	_kit_prop("crate", Vector3(26.8, 0, -3.2), 24.0)
+	_kit_prop("crate", Vector3(19.5, 0, 23.2), -14.0)
+	_kit_prop("log_pile", Vector3(-8.6, 0, -15.6), 90.0)
+	# Street drains, as on the plan.
+	for dp: Vector3 in [Vector3(-18.6, 0, -14.6), Vector3(8.8, 0, -14.6), Vector3(-9.4, 0, 13.8),
+			Vector3(18.8, 0, 13.8)]:
+		_kit_prop("drain_grate", dp, 0.0, PROP_SCALE, false)
+	# A tree in each corner.
+	for c in 4:
+		var sx := -1.0 if c % 2 == 0 else 1.0
+		var sz := -1.0 if c < 2 else 1.0
+		_kit_prop("tree_a" if c % 3 == 0 else "tree_b", Vector3(31.5 * sx, 0, 31.5 * sz), c * 77.0)
+	# Fences closing the street ends, with a gate in the middle span.
+	var fence := "fence_wattle" if visual_stage == 0 else "fence_palisade"
+	for x in [bounds.position.x + 0.5, bounds.end.x - 0.5]:
+		for span: Vector2 in [Vector2(-24.5, -14.0), Vector2(-6.0, 6.0), Vector2(14.0, 24.5)]:
+			var z := span.x + 1.25
+			while z < span.y:
+				var gate := span.x < 0.0 and span.y > 0.0 and absf(z) < 1.3
+				_kit_prop("gate" if gate else fence, Vector3(x, 0, z), 90.0, PROP_SCALE, false)
+				_perch_lines.append([Vector3(x, 1.1, z), Vector3(x, 1.1, z)])
+				z += 2.5
+
+
+func _dress_market_edges() -> void:
+	# Short fence returns and timber stacks beside gables, clear of the avenues.
+	for point: Vector2 in [Vector2(-20.4, -28.8), Vector2(18, -29), Vector2(-18.6, -10.8),
+			Vector2(19.5, -10.8), Vector2(19.2, 10.9), Vector2(-19.7, 28.9), Vector2(19.1, 28.4)]:
+		_market_detail("fence_wattle", Vector3(point.x, 0, point.y), 4.0, PROP_SCALE)
+	for point: Vector2 in [Vector2(-10.8, -28.2), Vector2(6.3, -28.4), Vector2(-19.7, 10.7),
+			Vector2(-9.7, 28.6), Vector2(8.8, 28.4)]:
+		_market_detail("log_pile", Vector3(point.x, 0, point.y), -8.0, PROP_SCALE)
+	for point: Vector2 in [Vector2(-7.1, -28.7), Vector2(4.5, -29.1), Vector2(-4.5, 28.8),
+			Vector2(5.3, 28.4), Vector2(-30.1, -30.6), Vector2(30, -31.6),
+			Vector2(-30.6, 31), Vector2(30.1, 30.7)]:
+		_market_detail("shrub", Vector3(point.x, 0, point.y), point.x * 3, 1.4)
+	for point: Vector2 in [Vector2(-34.4, -29.3), Vector2(33.8, 28.1)]:
+		_market_detail("tree_b", Vector3(point.x, 0, point.y), 38.0, 1.12)
+	_market_detail("handcart", Vector3(-28.5, 0, -10.4), 90.0, 1.18)
+	_market_detail("grain_sack", Vector3(-28.8, 0.62, -10.4), 85.0, 0.85)
+	_market_detail("notice_post", Vector3(32.3, 0, 16.4), -35.0, PROP_SCALE)
+	for side in [-1, 1]:
+		_market_detail("crate", Vector3(32.2 * side, 0, 21 * side), side * 12, 1.1)
+		_market_detail("barrel", Vector3(31.5 * side, 0, 22 * side), 0.0, 1.15)
+
+
+func _market_back_roofs() -> void:
+	var kinds := ["warehouse", "cottage", "gabled_house_1", "gabled_house_2"]
+	for side: int in [-1, 1]:
+		var edge := bounds.position.y if side < 0 else bounds.end.y
+		var x := bounds.position.x - 3.0
+		for i in 10:
+			var kind: String = kinds[(i + side + 1) % kinds.size()]
+			var shell := (load(KIT + "buildings/%s.glb" % kind) as PackedScene).instantiate() as Node3D
+			var roof := shell.get_child(0).get_node("Roof_Y%d" % visual_stage) as MeshInstance3D
+			roof.get_parent().remove_child(roof)
+			shell.free()
+			add_child(roof)
+			var a := roof.get_aabb()
+			# Low eaves at the edge of the sheet. Only the slope enters the view.
+			roof.position = Vector3(x + a.size.x * 0.5, -a.position.y + 0.1,
+				edge + side * (0.08 + (i * 3 % 5) * (0.42 if side > 0 else 0.04)) - (a.end.z if side < 0 else a.position.z))
+			roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			x += a.size.x + 0.3
 
 
 ## Builds one modular medieval house from MedievalAssets (falling back cleanly to
@@ -429,38 +549,6 @@ func _fence(x: float, z0: float, z1: float) -> void:
 
 ## The House body of a built house visual: collider, door, cutaway occluders
 ## and its `index` (the build order). `top` is the wall height, `j` the jetty.
-func _add_house_body(root: Node3D, pos: Vector3, rot: float, length: float, depth: float,
-		top: float, j: float, opts: Dictionary, n_bays: int) -> void:
-	var basis := Basis(Vector3.UP, deg_to_rad(rot))
-	var centre := pos + basis * Vector3(0, 0, j * 0.5)
-	var body := House.new()
-	body.name = "HouseBody%d" % _houses.size()
-	body.index = _houses.size()
-	body.collision_layer = WORLD_LAYER
-	body.collision_mask = 0
-	add_child(body)
-	var size := Vector3(length + 0.2, top, depth + 0.12 + j)
-	_add_box(Transform3D(basis, centre), size, body)
-	body.setup(root, length, depth, top, j, opts["pitch"], opts["door_bay"], n_bays,
-		j * 0.5 + size.z * 0.5, _k)
-	_house_by_body[body] = root
-	var rise := (depth + j + 0.7) * 0.5 * tan(deg_to_rad(opts["pitch"]))
-	var roof_h := rise + (0.6 if opts["chimney"] else 0.0)
-	_houses.append({
-		"house": body,
-		"root": root,
-		"center": Vector2(centre.x, centre.z),
-		"size": Vector2(size.x, size.z),
-		"yaw": rot,
-		"inv": root.global_transform.affine_inverse(),
-		"boxes": [
-			[Vector3(0, top * 0.5, j * 0.5), Vector3(length + 0.2, top, depth + 0.12 + j) * 0.5],
-			[Vector3(0, top + roof_h * 0.5, j * 0.5), Vector3(length + 0.7, roof_h, depth + j + 0.7) * 0.5],
-		],
-		"cut": false,
-		"clear": 0.0,
-		"tween": null,
-	})
 
 
 func _well(pos: Vector3) -> void:
@@ -475,7 +563,7 @@ static func slum_paving(stage: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	match stage:
 		0:
-			# Sparse broken cobble patches only around the well in early Slums — mostly mud & dirt!
+			# Sparse broken cobble patches only around the well in early Slums â€” mostly mud & dirt!
 			out = [Rect2(-5.5, -5.0, 11.0, 10.0), Rect2(14.0, -20.5, 9.0, 4.5)]
 		1:
 			out = [Rect2(-7.5, -6.5, 15.0, 13.0), Rect2(-22.0, -3.5, 13.0, 7.0),
@@ -509,10 +597,19 @@ func _decorate() -> void:
 	for h in _houses:
 		doors.append((h["house"] as House).door_position)
 	var decor := Decor.new(self, _k, visual_stage, layout_style, layout_seed * 7 + 3)
-	decor.build(_facades, _well_pos, streets, paved, drains, doors)
+	if _market:
+		# The kit carries its own detail: no puddles, refuse, open drains or
+		# procedural well (docs/adr/0002).
+		decor.market_square()
+		decor.build(_facades, Vector3.INF, streets, paved, [], doors)
+	else:
+		decor.build(_facades, _well_pos, streets, paved, drains, doors)
 	_decor_placed = decor.placed
 	var scatter := GroundScatter.new(self, _k, visual_stage, layout_style, layout_seed * 11 + 5)
 	scatter.build(_scatter_info(streets, paved, doors))
+	var tufts := get_node_or_null("Ground_tuft") as MultiMeshInstance3D
+	if tufts:
+		tufts.material_override = Ink.wind_material(tufts.material_override, 1)
 	_decor_placed["ground"] = scatter.placed
 
 
@@ -658,16 +755,14 @@ func _scatter_info(streets: Array[Rect2], paved: Array[Rect2], doors: Array[Vect
 ## Ambient life (scripts/world/ambient.gd): smoke, crows, laundry, signs,
 ## ripples, lantern flicker, the plague stain and fallen houses.
 func _add_ambient() -> void:
-	var houses: Array = []
-	for h in _houses:
-		if not h.has("roof_root"):
-			continue
-		houses.append({"house": h["house"], "root": h["root"], "roof_root": h["roof_root"],
-			"chimney": h["chimney"], "ridge": h["ridge"]})
+	var houses := ambient_houses()
 	var water: Array = []
 	if _well_pos.is_finite():
-		if layout_style != "merchant" and visual_stage == 2:
-			water.append([_well_pos + Vector3(0, 0.69, 0), 1.6])   # the fountain basin and bowl
+		if _market:
+			water.append(kit_water_surface(_well_pos, "well", WELL_SCALE))
+			water.append(kit_water_surface(_well_pos + Vector3(2.75, 0, 0), "trough", PROP_SCALE))
+		elif layout_style != "merchant" and visual_stage == 2:
+			water.append([_well_pos + Vector3(0, 0.69, 0), 1.6])
 			water.append([_well_pos + Vector3(0, 2.37, 0), 0.62])
 		else:
 			water.append([_well_pos + Vector3(0, 1.38, 0), 1.6])   # the dark well shaft
@@ -685,6 +780,7 @@ func _add_ambient() -> void:
 		"houses": houses,
 		"perches": _perch_lines,
 		"laundry": laundry,
+		"market": _market,
 		"signs": _signs,
 		"water": water,
 		"overlay": overlay.material_override as ShaderMaterial if overlay else null,
@@ -693,12 +789,14 @@ func _add_ambient() -> void:
 		"environment": ($WorldEnvironment as WorldEnvironment).environment if has_node("WorldEnvironment") else null,
 	})
 	_ambient.call("collect_lanterns", self)
+	(_ambient.get("smoke") as Node).call("add_vents", self)
 
 
 ## Laundry lines across the alleys between neighbouring slum houses of a row
-## (a gap of 1.5-4.8 u), near the fronts, under the eaves.
+## Near the fronts, under the eaves. The market also spans three wider gaps.
 func _laundry_lines() -> Array:
 	var out: Array = []
+	var wider: Array = []
 	for a in _houses:
 		var ca: Vector2 = a["center"]
 		var sa: Vector2 = a["size"]
@@ -714,13 +812,20 @@ func _laundry_lines() -> Array:
 			if gap > 0.0 and gap < best_gap:
 				best_gap = gap
 				best = b
-		if best.is_empty() or best_gap < 1.5 or best_gap > 4.8 or _look_rng.randf() > 0.85:
+		if best.is_empty() or best_gap < 1.5:
+			continue
+		if best_gap > 4.8:
+			if not _market or best_gap > 7.0 or wider.size() == 3:
+				continue
+		elif _look_rng.randf() > 0.85:
 			continue
 		var cb2: Vector2 = best["center"]
 		var sb2: Vector2 = best["size"]
 		var facing := 1.0 if absf(angle_difference(deg_to_rad(float(a["yaw"])), 0.0)) < 0.5 else -1.0
 		var z := (ca.y + cb2.y) * 0.5 + facing * (minf(sa.y, sb2.y) * 0.5 - 0.8)
-		out.append([Vector3(right - 0.1, 2.45, z), Vector3(cb2.x - sb2.x * 0.5 + 0.1, 2.45, z)])
+		var lines := wider if best_gap > 4.8 else out
+		lines.append([Vector3(right - 0.1, 2.45, z), Vector3(cb2.x - sb2.x * 0.5 + 0.1, 2.45, z)])
+	out.append_array(wider)
 	return out
 
 
@@ -756,7 +861,7 @@ func _build_merchant() -> void:
 	var k := _k
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(220, 220)
-	k.part(self, ground, Color(0.56, 0.52, 0.46), Vector3.ZERO)
+	k.part(self, ground, Ink.PAGE, Vector3.ZERO).material_override = Ink.material(Ink.PAGE, &"Ground")
 	var x0 := bounds.position.x
 	var x1 := bounds.end.x
 	var sq := SQUARE_HALF + 0.5
@@ -785,6 +890,9 @@ func _build_merchant() -> void:
 	_barrel(Vector3(10.8, 0, 8.8))
 	_sacks(Vector3(-2.4, 0, 9.5))
 	_sacks(Vector3(2.4, 0, -9.2))
+	# Fire: two braziers on the plaza (its pole torches are the lamps below).
+	for p: Vector3 in [Vector3(-4.4, 0, -2.9), Vector3(4.5, 0, 3.1)]:
+		_fire(p, &"brazier")
 	for p: Vector3 in [Vector3(-11.0, 0, -11.5), Vector3(11.0, 0, -11.5), Vector3(-11.0, 0, 11.5),
 			Vector3(11.0, 0, 11.5), Vector3(-22.0, 0, -15.5), Vector3(22.0, 0, -15.5),
 			Vector3(-22.0, 0, 4.5), Vector3(22.0, 0, 4.5), Vector3(-18.0, 0, 23.0),
@@ -953,6 +1061,20 @@ func _sacks(pos: Vector3) -> void:
 		_k.part(self, _k.sphere(0.32, 8), Props.CLOTH, p + Vector3(0, 0.26, 0), Vector3(0, _rng.randf() * 90.0, 0), Vector3(1.0, 0.8, 0.8))
 
 
+## A fire standing in the street: &"brazier", &"barrel" or &"pole" (torch).
+func _fire(pos: Vector3, kind: StringName) -> void:
+	match kind:
+		&"brazier":
+			FireProps.brazier(_k, self, pos)
+		&"barrel":
+			FireProps.fire_barrel(_k, self, pos)
+		_:
+			FireProps.standing_torch(_k, self, pos)
+	var r := 0.15 if kind == &"pole" else 0.45
+	_add_cylinder(pos, r, 1.2)
+	_blockers.append({"xf": Transform3D(Basis(), pos), "half": Vector2(r + 0.1, r + 0.1)})
+
+
 func _lamp(pos: Vector3) -> void:
 	_k.lamp_post(self, pos)
 	_add_cylinder(pos, 0.15, 3.0)
@@ -989,16 +1111,6 @@ func _batch_meshes(keep: Array[Node]) -> void:
 
 
 # ---------------------------------------------------------------------- collision
-## Box collider standing on the ground; `xf` is its ground centre and yaw.
-## It goes on `body`, or on the shared world collision body.
-func _add_box(xf: Transform3D, size: Vector3, body: StaticBody3D = null) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	cs.transform = Transform3D(xf.basis, xf.origin + Vector3(0, size.y * 0.5, 0))
-	(body if body else _collision).add_child(cs)
-	_blockers.append({"xf": xf, "half": Vector2(size.x, size.z) * 0.5})
 
 
 func _add_cylinder(pos: Vector3, radius: float, height: float) -> void:
@@ -1030,19 +1142,6 @@ func _add_bounds() -> void:
 		cs.shape = shape
 		cs.position = w[0] + Vector3(0, h * 0.5, 0)
 		_collision.add_child(cs)
-
-
-## True if a circle of `radius` at p overlaps no footprint and lies inside the bounds.
-func is_free(p: Vector3, radius: float) -> bool:
-	if not bounds.grow(-radius - 0.3).has_point(Vector2(p.x, p.z)):
-		return false
-	for b in _blockers:
-		var xf: Transform3D = b["xf"]
-		var half: Vector2 = b["half"]
-		var l := xf.affine_inverse() * p
-		if absf(l.x) < half.x + radius and absf(l.z) < half.y + radius:
-			return false
-	return true
 
 
 ## The visual root of the house a StaticBody3D belongs to, or null.
@@ -1255,11 +1354,13 @@ func _spawn_scraps() -> void:
 
 
 ## A resident of `house`, spawned already inside it.
-func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_value: int) -> void:
+func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_value: int, region := Rect2()) -> void:
+	if region.size == Vector2.ZERO:
+		region = bounds
 	var person := scene.instantiate() as Node3D
 	var p := house.door_position + house.door_normal * 0.8
 	var half := wander_size * 0.5
-	person.set("wander_bounds", Rect2(p.x - half, p.z - half, wander_size, wander_size).intersection(bounds.grow(-1.0)))
+	person.set("wander_bounds", Rect2(p.x - half, p.z - half, wander_size, wander_size).intersection(region.grow(-1.0)))
 	person.set("rng_seed", seed_value)
 	person.set("home", house)
 	person.position = p
@@ -1382,6 +1483,7 @@ func _apply_run_stats() -> void:
 	_colony.pup_maturity = maxf(1.5, Run.stat("pup_maturity"))
 	_colony.extra_pups_per_feed = maxi(0, int(round(Run.stat("extra_pups_per_feed"))))
 	_colony.surge_radius = maxf(1.0, Run.stat("surge_radius"))
+	_colony.pup_shelter = Run.stat("pup_shelter") >= 1.0
 	# Followers spawn deferred, so this lands before the Colony's start spawn.
 	_colony.start_adults = Run.start_colony_size()
 	_colony.set_bite_stats(Run.stat("bite_range"), maxf(0.3, Run.stat("bite_cooldown")),
@@ -1459,7 +1561,6 @@ func _run_test() -> void:
 					if inf:
 						inf.bite(100.0, 0.0)
 				print("test: killed %d residents of %s, dead house=%s" % [h.residents.size(), h.name, h.is_dead_house()])
-
 
 
 func _parse_debug_args() -> void:

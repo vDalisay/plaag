@@ -1,0 +1,85 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+Display 0 pieces 4 max wall distance 2.17433929443359
+Display 1 pieces 4 max wall distance 2.16882658004761
+Display 2 pieces 4 max wall distance 2.05751180648804
+Display 3 pieces 4 max wall distance 2.19799637794495
+Display 4 pieces 4 max wall distance 2.17433929443359
+Display 5 pieces 4 max wall distance 2.16882705688477
+Display 6 pieces 4 max wall distance 2.05751085281372
+Display 7 pieces 4 max wall distance 2.15650463104248
+Display 8 pieces 4 max wall distance 2.17433834075928
+Display 9 pieces 4 max wall distance 2.16882705688477
+Display 10 pieces 4 max wall distance 2.05751132965088
+Display 11 pieces 4 max wall distance 2.19799709320068
+Display 12 pieces 4 max wall distance 2.17433834075928
+Display 13 pieces 4 max wall distance 2.16882753372192
+Display 14 pieces 4 max wall distance 2.0575098991394
+Display 15 pieces 4 max wall distance 2.19799709320068
+Display 16 pieces 4 max wall distance 2.17433929443359
+Display 17 pieces 4 max wall distance 2.16882753372192
+Counter Kit_cottage_0 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.30999970436096
+Counter Kit_warehouse_2 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.69500005245209
+Counter Kit_cottage_4 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.30999970436096
+Counter Kit_inn_6 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.30999970436096
+Counter Kit_cottage_8 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.30999970436096
+Counter Kit_workshop_10 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.30999970436096
+Counter Kit_cottage_12 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.30999970436096
+Counter Kit_cottage_14 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.31000065803528
+Counter Kit_gabled_house_1_16 width 1.67999982833862 depth 0.79400014877319 wall 0.02300000190735 to 0.81700015068054 door gap (1m opening) 1.31000065803528
+Tables 9
+ERROR: Not supported by this display server.
+   at: keyboard_get_keycode_from_physical (servers/display/display_server.cpp:1211)
+   GDScript backtrace (most recent call first):
+       [0] prompt (res://scripts/ui/ui_kit.gd:205)
+       [1] refresh (res://scripts/ui/prompt_hint.gd:68)
+       [2] _ready (res://scripts/ui/prompt_hint.gd:50)
+       [3] _build_abilities (res://scripts/ui/hud.gd:870)
+       [4] _build (res://scripts/ui/hud.gd:664)
+       [5] _ready (res://scripts/ui/hud.gd:132)
+       [6] _add_hud (res://scripts/game/district.gd:1459)
+       [7] _ready (res://scripts/game/district.gd:219)
+       [8] _ready (res://docs/work/look/tmp_probe.gd:35)
+ERROR: Not supported by this display server.
+   at: keyboard_get_keycode_from_physical (servers/display/display_server.cpp:1211)
+   GDScript backtrace (most recent call first):
+       [0] prompt (res://scripts/ui/ui_kit.gd:205)
+       [1] refresh (res://scripts/ui/prompt_hint.gd:68)
+       [2] _ready (res://scripts/ui/prompt_hint.gd:50)
+       [3] _build_abilities (res://scripts/ui/hud.gd:873)
+       [4] _build (res://scripts/ui/hud.gd:664)
+       [5] _ready (res://scripts/ui/hud.gd:132)
+       [6] _add_hud (res://scripts/game/district.gd:1459)
+       [7] _ready (res://scripts/game/district.gd:219)
+       [8] _ready (res://docs/work/look/tmp_probe.gd:35)
+ERROR: Not supported by this display server.
+   at: keyboard_get_keycode_from_physical (servers/display/display_server.cpp:1211)
+   GDScript backtrace (most recent call first):
+       [0] prompt (res://scripts/ui/ui_kit.gd:205)
+       [1] _build (res://scripts/ui/hud.gd:681)
+       [2] _ready (res://scripts/ui/hud.gd:132)
+       [3] _add_hud (res://scripts/game/district.gd:1459)
+       [4] _ready (res://scripts/game/district.gd:219)
+       [5] _ready (res://docs/work/look/tmp_probe.gd:35)
+Blockers + fine + flow SHA256 e74e76f25b12af8fc2456337d91d27ffff4f62ed8e6597e8203b26570edc006b
+Door (-25.57, 0.0, -25.89) clear true path cells 223
+Door (-16.07, 0.0, -25.39) clear true path cells 183
+Door (-1.455, 0.0, -25.99) clear true path cells 149
+Door (10.93, 0.0, -25.59) clear true path cells 163
+Door (22.93, 0.0, -25.89) clear true path cells 213
+Door (-24.07, 0.0, -7.89) clear true path cells 145
+Door (-14.07, 0.0, -7.39) clear true path cells 103
+Door (13.93, 0.0, -7.79) clear true path cells 104
+Door (23.93, 0.0, -7.990001) clear true path cells 145
+Door (-23.43, 0.0, 7.89) clear true path cells 111
+Door (-12.93, 0.0, 8.29) clear true path cells 70
+Door (14.57, 0.0, 7.79) clear true path cells 74
+Door (25.07, 0.0, 8.190001) clear true path cells 118
+Door (-24.43, 0.0, 25.89) clear true path cells 187
+Door (-13.93, 0.0, 25.49) clear true path cells 143
+Door (1.07, 0.0, 25.99) clear true path cells 93
+Door (14.07, 0.0, 25.69) clear true path cells 144
+Door (25.07, 0.0, 25.89) clear true path cells 189
+Connected doors 18/18

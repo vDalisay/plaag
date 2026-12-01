@@ -380,13 +380,12 @@ func door(parent: Node3D, c: Vector3, height: float) -> void:
 	part(parent, box(Vector3(w + 0.4, 0.12, 0.4)), STONE, Vector3(c.x, 0.06, fz + 0.2))
 
 
-## A lantern hanging from a wall bracket (wall plane at local z = c.z).
+## A torch in an iron wall bracket (wall plane at local z = c.z), lit.
 func wall_lantern(parent: Node3D, c: Vector3) -> void:
-	part(parent, box(Vector3(0.08, 0.08, 0.7)), INK, c + Vector3(0, 0.3, 0.35))
-	part(parent, box(Vector3(0.06, 0.4, 0.06)), INK, c + Vector3(0, 0.12, 0.68))
-	lantern(parent, c + Vector3(0, -0.3, 0.68))
+	FireProps.wall_torch(self, parent, c + Vector3(0, -0.3, 0))
 
 
+## An unlit hanging lantern (a prop; the town's fire is torches and braziers).
 func lantern(parent: Node3D, c: Vector3) -> void:
 	part(parent, box(Vector3(0.36, 0.48, 0.36)), AMBER, c, Vector3.ZERO, Vector3.ONE, 3.0)
 	for sx in [-1.0, 1.0]:
@@ -396,10 +395,9 @@ func lantern(parent: Node3D, c: Vector3) -> void:
 	part(parent, box(Vector3(0.42, 0.06, 0.42)), INK, c + Vector3(0, -0.26, 0))
 
 
+## A pole torch standing in the street (was a lamp post).
 func lamp_post(parent: Node3D, pos: Vector3) -> void:
-	part(parent, cyl(0.07, 0.09, 3.0, 8), INK, pos + Vector3(0, 1.5, 0))
-	part(parent, box(Vector3(0.08, 0.08, 0.5)), INK, pos + Vector3(0, 2.95, 0.2))
-	lantern(parent, pos + Vector3(0, 2.6, 0.42))
+	FireProps.standing_torch(self, parent, pos)
 
 
 # ---------------------------------------------------------------------- well

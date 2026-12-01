@@ -38,8 +38,8 @@ const MAX_CORPSES := 20
 const BODY_MID := Vector3(-0.75, 0.0, 0.0)
 ## Cloak colour of a corpse: a dark sepia that the shader draws as heavy hatching,
 ## so corpses stay distinct from the solid-ink rats Feeding on them.
-const CORPSE_INK := Color(0.28, 0.24, 0.20)
-const RED_CLOAK_DYE := Color(0.16, 0.12, 0.11)
+## Ink blotch coverage of a Corpse: dead of the plague.
+const CORPSE_PLAGUE := 0.9
 const FIGHT_SPEED := 2.75
 const UNEASY_SPEED := 1.85
 const FLEE_SPEED := 3.25
@@ -102,6 +102,21 @@ const CharacterModel := preload("res://scripts/game/character_model.gd")
 const MAN := preload("res://Assets/characters/peasant_man/peasant_man.glb")
 const WOMAN := preload("res://Assets/characters/peasant_woman/peasant_woman.glb")
 const GUARD := preload("res://Assets/characters/guard/guard.glb")
+## Concept-sheet role models (docs/adr/0002), by what the person carries.
+## Each carries its own tool and has an "attack" clip; missing files fall
+## back to the old peasant models.
+const ROLE_MODELS := {
+	"plain": ["baker", "water_carrier", "washerwoman", "market_seller"],
+	"broom": ["sweeper"],
+	"club": ["carpenter"],
+	"torch": ["lantern_watchman"],
+	"guard_club": ["town_guard"],
+	"guard_torch": ["lantern_watchman"],
+}
+const SKELETON_PATH := "res://Assets/characters/skeleton/skeleton.glb"
+## How long a Skeleton lies in the street before it fades, and how many may.
+const SKELETON_TIME := 30.0
+const MAX_SKELETONS := 24
 const ITEMS := {
 	"broom": preload("res://Assets/characters/broom/broom.glb"),
 	"club": preload("res://Assets/characters/club/club.glb"),
@@ -110,11 +125,11 @@ const ITEMS := {
 var _flee_pose: FleePose
 var _model: CharacterModel
 var _attack_clip := &"club_overhead"
-var _trim_mat: StandardMaterial3D
-var _trim_color: Color
+var _torch_light: FireLight  # the lit torch's glow, put out on death
+var _torch_flame: Node3D
+static var _HIDDEN_MAT: ShaderMaterial = _hidden_mat()
 var _visual: Node3D          # pivot at the feet, tilted for gait / toppled on death
-var _cloak_mat: StandardMaterial3D
-var _cloak_color := Props.COAT
+var _skeleton_left := 0.0
 var _target := Vector3.ZERO
 var _idle_left := 0.0
 var _stuck_check := 0.0
@@ -167,30 +182,29 @@ func _ready() -> void:
 	else:
 		_rng.seed = rng_seed
 	var woman := (_rng.randi() & 1) == 1
-	kind = "red" if _rng.randf() < red_chance else "plain"
-	# Typed townsfolk never wear red (red means plague) unless their look is
-	# "red"; a typed "plain" keeps the usual chance of the red cloak.
-	if def != null and look != "plain":
-		kind = "red" if look == "red" else "plain"
-	else:
-		look = kind
+	# Red is an ordinary palette colour now (docs/adr/0002); Infection shows
+	# as ink blotches instead, so there is no red-cloak variant any more.
+	kind = "plain"
+	if def == null or look == "red":
+		look = "plain"
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	_model = CharacterModel.new(_visual, GUARD if look == "guard" else WOMAN if woman else MAN)
+	var item := String(def.weapon.kind) if def != null and def.weapon != null else look
+	var role_scene := _role_scene(item)
+	_model = CharacterModel.new(_visual, role_scene if role_scene else GUARD if look == "guard" else WOMAN if woman else MAN)
 	_flee_pose = FleePose.new()
 	_flee_pose.active = false
 	_flee_pose.influence = 0.0
 	_model.skeleton.add_child(_flee_pose)
 	_flee_pose.arms = [_model.skeleton.find_bone("Arm-1"), _model.skeleton.find_bone("Arm1")]
-	_cloak_mat = _model.private_material(&"Cloth")
-	_trim_mat = _model.private_material(&"Accent")
-	_trim_color = _trim_mat.albedo_color
-	_cloak_color = RED_CLOAK_DYE if kind == "red" else _cloak_mat.albedo_color
-	_cloak_mat.albedo_color = _cloak_color
-	var item := String(def.weapon.kind) if def != null and def.weapon != null else look
-	if ITEMS.has(item):
-		_model.socket(&"Grip1").add_child((ITEMS[item] as PackedScene).instantiate())
+	if _model.player.has_animation(&"attack"):
+		_attack_clip = &"attack"
+	elif ITEMS.has(item):
+		var held := (ITEMS[item] as PackedScene).instantiate() as Node3D
+		_model.socket(&"Grip1").add_child(held)
+		if item == "torch":
+			_light_torch(held)
 		_attack_clip = {"broom": &"broom_sweep", "club": &"club_overhead", "torch": &"torch_thrust"}[item]
 	_weapon.windup_started.connect(_on_windup)
 	_apply_setup()
@@ -255,10 +269,16 @@ func speed_multiplier() -> float:
 
 func _physics_process(delta: float) -> void:
 	if _dead:
-		if not is_indoors and not _dissolving:
-			_corpse_age += delta
-			if _corpse_age >= CORPSE_DECAY:
+		if is_indoors or _dissolving:
+			return
+		if _skeleton_left > 0.0:
+			_skeleton_left -= delta
+			if _skeleton_left <= 0.0:
 				_dissolve()
+			return
+		_corpse_age += delta
+		if _corpse_age >= CORPSE_DECAY:
+			_to_skeleton()
 		return
 	if is_indoors:
 		_inside_left -= delta
@@ -311,12 +331,6 @@ func _physics_process(delta: float) -> void:
 ## Escalating visual sickness cues across Tiers 2-3 (31..99%): pulsing crimson
 ## plague glow, rising fever wisps, heavier coughs and crimson ground drips.
 func _update_sickness_fx(delta: float, val: float) -> void:
-	if val >= 66.0 and _cloak_mat != null:
-		var crit := clampf((val - 66.0) / 34.0, 0.0, 1.0)
-		var pulse := 0.5 + 0.5 * sin(_gait_time * 4.5)
-		_cloak_mat.emission_enabled = true
-		_cloak_mat.emission = Props.RED
-		_cloak_mat.emission_energy_multiplier = lerpf(0.32, 0.95, crit) * (0.7 + 0.45 * pulse)
 	if val >= 31.0:
 		_wisp_left -= delta
 		if _wisp_left <= 0.0:
@@ -521,16 +535,8 @@ func _pick_target() -> void:
 func _on_infection_changed(value: float) -> void:
 	if _dead:
 		return
-	# Escalating progression across 0..100%: soft crimson tint -> deep scarlet -> glowing plague red.
-	var t := smoothstep(0.0, 75.0, value)
-	_trim_mat.albedo_color = _trim_color.lerp(Props.RED, t)
-	_cloak_mat.albedo_color = _cloak_color.lerp(Props.RED, t)
-	if value >= 31.0 and value < 66.0:
-		_cloak_mat.emission_enabled = true
-		_cloak_mat.emission = Props.RED
-		_cloak_mat.emission_energy_multiplier = smoothstep(31.0, 66.0, value) * 0.32
-	elif value < 31.0:
-		_cloak_mat.emission_enabled = false
+	# Infection spreads over the person as ink blotches (docs/adr/0002).
+	_model.set_plague(plague_amount(value))
 	if value >= FLIES_AT and not _flies and is_inside_tree():
 		_flies = true
 		Vfx.attach_to(get_tree(), &"flies", self)
@@ -559,8 +565,35 @@ func _on_struck(_point: Vector3, _hits: int) -> void:
 	_slam_left = 0.25
 
 
+## Swaps the torch model's modelled flame (surface 1) for a flickering ink
+## flame with its light.
+func _light_torch(held: Node3D) -> void:
+	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh and mi.mesh.get_surface_count() > 2:
+			mi.set_surface_override_material(1, _HIDDEN_MAT)
+	_torch_flame = FireProps.flame(held, Vector3(0, 0.9, -0.13), Vector2(0.42, 0.7))
+	_torch_light = FireLight.torch()
+	_torch_light.position = Vector3(0, 1.3, -0.13)
+	held.add_child(_torch_light)
+
+
+static func _hidden_mat() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;
+render_mode unshaded;
+void fragment() { discard; }
+"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
 func _on_died() -> void:
 	_dead = true
+	if is_instance_valid(_torch_light):
+		_torch_light.queue_free()
+	if is_instance_valid(_torch_flame):
+		_torch_flame.queue_free()
 	_flee_pose.active = false
 	_corpse_age = 0.0
 	_cancel_going()
@@ -580,9 +613,7 @@ func _on_died() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
-	_trim_mat.albedo_color = CORPSE_INK
-	_cloak_mat.albedo_color = CORPSE_INK
-	_cloak_mat.emission_enabled = false
+	_model.set_plague(CORPSE_PLAGUE)
 	# Compact slumped fall (smaller horizontal footprint so streets stay clean).
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0
 	_fall_side = side
@@ -689,8 +720,57 @@ func take_meal() -> bool:
 		var col := get_tree().get_first_node_in_group("colony")
 		if col != null and col.has_method("on_corpse_consumed"):
 			col.call("on_corpse_consumed", mid)
-		_dissolve()
+		_to_skeleton()
 	return true
+
+
+## Infection (0..100) to blotch coverage: a first speck at once, then spreading.
+static func plague_amount(value: float) -> float:
+	if value <= 0.0:
+		return 0.0
+	return lerpf(0.18, 0.85, smoothstep(0.0, 100.0, value))
+
+
+## Eaten or rotted: the Corpse becomes a Skeleton lying where it fell, with the
+## tools of its trade beside it, and fades after SKELETON_TIME (docs/adr/0002).
+func _to_skeleton() -> void:
+	remove_from_group("corpses")
+	meals_left = 0
+	Vfx.detach_from(get_tree(), &"corpse_flies", self)
+	if not ResourceLoader.exists(SKELETON_PATH):
+		_dissolve()
+		return
+	if _death_tween and _death_tween.is_valid():
+		_death_tween.custom_step(10.0)
+		_death_tween.kill()
+	_visual.scale = Vector3(0.62, 0.68, 0.72)
+	_model.become_skeleton(load(SKELETON_PATH) as PackedScene)
+	_skeleton_left = SKELETON_TIME
+	add_to_group("skeletons")
+	var all := get_tree().get_nodes_in_group("skeletons")
+	if all.size() > MAX_SKELETONS:
+		var oldest: Node = null
+		var least := INF
+		for n in all:
+			var left: Variant = n.get("_skeleton_left")
+			if n != self and (left is float) and float(left) < least:
+				least = float(left)
+				oldest = n
+		if oldest != null and oldest.has_method("_dissolve"):
+			oldest.call("_dissolve")
+
+
+## The concept-sheet model for what this person carries, or null.
+func _role_scene(item: String) -> PackedScene:
+	var key := item
+	if look == "guard":
+		key = "guard_torch" if item == "torch" else "guard_club"
+	if not ROLE_MODELS.has(key):
+		return null
+	var names: Array = ROLE_MODELS[key]
+	var pick := String(names[_rng.randi() % names.size()])
+	var path := "res://Assets/characters/%s/%s.glb" % [pick, pick]
+	return load(path) as PackedScene if ResourceLoader.exists(path) else null
 
 
 func _dissolve() -> void:

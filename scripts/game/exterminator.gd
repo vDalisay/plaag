@@ -16,7 +16,6 @@ const Props := preload("res://scripts/town_props.gd")
 ## Pooled event effects (subclasses use it too).
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 ## Dark sepia of the corpse (drawn as heavy hatching, like a townsperson's).
-const CORPSE_INK := Color(0.34, 0.29, 0.24)
 const WORLD_MASK := 1
 const ARC_SEGMENTS := 14
 
@@ -39,9 +38,6 @@ var _props: Props
 const CharacterModel := preload("res://scripts/game/character_model.gd")
 var _model: CharacterModel
 var _visual: Node3D            # pivot at the feet; tilted for gait, toppled on death
-var _tint: Array[StandardMaterial3D] = []   # cloth that reddens with Infection
-var _tint_base: Array[Color] = []
-var _sick := Props.RED
 var _arrive_left := 0.0
 var _gait := 0.0
 var _probe := SphereShape3D.new()
@@ -201,9 +197,6 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 # ---------------------------------------------------------------------- infection
 func load_model(scene: PackedScene) -> void:
 	_model = CharacterModel.new(_visual, scene)
-	var cloth := _model.private_material(&"Cloth")
-	_tint.append(cloth)
-	_tint_base.append(cloth.albedo_color)
 
 
 func _on_bitten(_chunk: float) -> void:
@@ -236,15 +229,9 @@ func _on_cleanse_broken() -> void:
 func _on_infection_changed(value: float) -> void:
 	if is_beaten:
 		return
-	var t := smoothstep(0.0, 100.0, value) * 0.9
-	for i in _tint.size():
-		_tint[i].albedo_color = _tint_base[i].lerp(_sick, t)
-		if value >= 40.0:
-			_tint[i].emission_enabled = true
-			_tint[i].emission = _sick
-			_tint[i].emission_energy_multiplier = smoothstep(40.0, 100.0, value) * 0.55
-		else:
-			_tint[i].emission_enabled = false
+	# Infection spreads as ink blotches (docs/adr/0002).
+	if _model:
+		_model.set_plague(lerpf(0.0, 0.8, smoothstep(0.0, 100.0, value)))
 
 
 func _on_died() -> void:
@@ -257,9 +244,8 @@ func _on_died() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
-	for m in _tint:
-		m.albedo_color = CORPSE_INK
-		m.emission_enabled = false
+	if _model:
+		_model.set_plague(0.9)
 	GameFeel.hitstop(get_tree(), 0.13, 0.05, 3)
 	GameFeel.shake_camera(get_tree(), 0.55)
 	if _model:

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "plague_06"
+title = "Black Fleas"
+branch = "Plague"
+description = "Fleas spread Infection more readily."
+effects = {"flea_chance": 0.22}
+requires = Array[String](["plague_04"])
+tree_position = Vector2(7.902, 3.518)
+cost_pestilence = 35
+cost_bones = 7
+max_level = 1
+capstone = false

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "candle_02"
+title = "Dipped Wick"
+branch = "Candle"
+description = "The Candle burns for 3 more seconds."
+effects = {"round_length": 3}
+requires = Array[String](["candle_00"])
+tree_position = Vector2(-3.602, 3.096)
+cost_pestilence = 15
+cost_bones = 3
+max_level = 1
+capstone = false

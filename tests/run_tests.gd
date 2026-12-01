@@ -18,7 +18,7 @@ func _run_all() -> void:
 	_test_nav_field_obstacles_and_flow()
 	await _test_deliberate_hide_not_auto()
 	await _test_terrier_leaves_house_after_sniff()
-	await _test_swarm_sim_2500_rats_and_combat()
+	await _test_colony_sim_2500_rats_and_combat()
 	await _test_corpse_cleanup_and_flies_size()
 	_test_upgrades_high_impact_and_keystones()
 	_test_medieval_assets_loaded()
@@ -32,6 +32,7 @@ func _run_all() -> void:
 	await _test_outcry_and_best_round()
 	await _test_round_seed_and_scraps()
 	_test_new_upgrade_tree()
+	await _test_follow_stream_and_pool()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -192,8 +193,8 @@ func _test_terrier_leaves_house_after_sniff() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------------- 6. SwarmSim 2,500 Rats & O(1) Combat
-func _test_swarm_sim_2500_rats_and_combat() -> void:
+# ---------------------------------------------------------------------- 6. ColonySim 2,500 Rats & O(1) Combat
+func _test_colony_sim_2500_rats_and_combat() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
 	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as Node3D
@@ -206,7 +207,7 @@ func _test_swarm_sim_2500_rats_and_combat() -> void:
 	await process_frame
 	await physics_frame
 
-	_check(col.sim.count == 2500, "SwarmSim holds 2,500 simultaneous follower rats (actual=%d)" % col.sim.count)
+	_check(col.sim.rat_count() == 2500, "ColonySim holds 2,500 simultaneous follower rats (actual=%d)" % col.sim.rat_count())
 	_check(col.adult_count == 2501, "Colony.adult_count == 2,501 including Lead Rat")
 	# Ensure zero ColonyRat scene nodes were created (pure MultiMesh rendering!)
 	var child_bodies := 0
@@ -216,23 +217,23 @@ func _test_swarm_sim_2500_rats_and_combat() -> void:
 	_check(child_bodies == 0, "Zero CharacterBody3D follower nodes exist for 2,500 rats")
 
 	# Warm up 2 frames, then time 10 individual steps and check median (immune to single OS preemption spikes)
-	col.sim.step(0.016)
-	col.sim.step(0.016)
+	col.step_sim(0.016)
+	col.step_sim(0.016)
 	var times_ms: Array[float] = []
 	for _k in 10:
 		var t0 := Time.get_ticks_usec()
-		col.sim.step(0.016)
+		col.step_sim(0.016)
 		times_ms.append(float(Time.get_ticks_usec() - t0) / 1000.0)
 	times_ms.sort()
 	var med_ms := times_ms[times_ms.size() / 2]
-	print("  [PERF] SwarmSim 2,500 rats median step = %.2f ms (min=%.2f ms)" % [med_ms, times_ms[0]])
-	_check(med_ms < 16.6, "SwarmSim 2,500 rats runs under 16.6ms frame budget (median=%.2fms)" % med_ms)
+	print("  [PERF] ColonySim 2,500 rats median step = %.2f ms (min=%.2f ms)" % [med_ms, times_ms[0]])
+	_check(med_ms < 16.6, "ColonySim 2,500 rats runs under 16.6ms frame budget (median=%.2fms)" % med_ms)
 
 	# Verify O(1) spatial crowd query & circle hit
 	var q := col.query_crowd(Vector3.ZERO, 6.0)
 	_check(int(q["count"]) > 100, "Colony.query_crowd finds dense swarm (%d rats)" % int(q["count"]))
 	var killed := col.hit_rats_in_circle(Vector3.ZERO, 1.2, false, col.rat_health)
-	_check(killed > 0 and col.sim.count == 2500 - (killed - 1 if killed > 0 else 0) or col.sim.count < 2500,
+	_check(killed > 0 and col.sim.rat_count() == 2500 - (killed - 1 if killed > 0 else 0) or col.sim.rat_count() < 2500,
 		"Colony.hit_rats_in_circle cleanly swap-removes killed rats (killed=%d)" % killed)
 	host.queue_free()
 	await process_frame
@@ -396,11 +397,11 @@ func _test_spawn_pops_and_gorge_frenzy() -> void:
 	await process_frame
 	await physics_frame
 	var pup_i := col.spawn_pup(Vector3(1, 0, 0))
-	_check(pup_i >= 0 and col.sim.spawn_pop[pup_i] > 0.2, "Newly spawned Pup gets positive birth hop arc animation")
+	_check(pup_i >= 0 and float(col.sim.rat_info(pup_i)["spawn_pop"]) > 0.2, "Newly spawned Pup gets positive birth hop arc animation")
 	# Force Pup maturation and verify negative growth pop
-	col.sim.maturity[pup_i] = 0.001
-	col.sim.step(0.05)
-	_check(col.sim.is_pup[pup_i] == 0 and col.sim.spawn_pop[pup_i] < 0.0,
+	col.sim.set_rat_maturity(pup_i, 0.001)
+	col.step_sim(0.05)
+	_check(not col.sim.rat_is_pup(pup_i) and float(col.sim.rat_info(pup_i)["spawn_pop"]) < 0.0,
 		"Maturing Pup triggers distinct growth pop animation")
 	# Simulate active corpse feeding -> gorge_intensity ramps up
 	col.lead = lead
@@ -444,7 +445,7 @@ func _test_surge_targets_and_perf() -> void:
 	for t in folk:
 		t.set_physics_process(false)
 	far.set_physics_process(false)
-	_check(col.sim.count == 3500, "Surge test holds 3,500 rats (actual=%d)" % col.sim.count)
+	_check(col.sim.rat_count() == 3500, "Surge test holds 3,500 rats (actual=%d)" % col.sim.rat_count())
 	_check(col.surge_prey_near(3) >= 3, "surge_prey_near sees the townsfolk in reach")
 	_check(not col.can_hide() or not col.hide_unlocked, "Hide is off while not unlocked")
 	col.surging = true
@@ -453,28 +454,28 @@ func _test_surge_targets_and_perf() -> void:
 		"Surge takes the 8 townsfolk in reach and skips the far one (targets=%d)" % col.surge_targets.size())
 	col.hide_unlocked = true
 	_check(not col.can_hide(), "No Hide while Surging")
-	col.sim.step(0.016)
-	col.sim.step(0.016)
+	col.step_sim(0.016)
+	col.step_sim(0.016)
 	var times_ms: Array[float] = []
 	for _k in 10:
 		var t0 := Time.get_ticks_usec()
-		col.sim.step(0.016)
+		col.step_sim(0.016)
 		times_ms.append(float(Time.get_ticks_usec() - t0) / 1000.0)
 	times_ms.sort()
 	var med_ms := times_ms[times_ms.size() / 2]
-	print("  [PERF] Surging SwarmSim 3,500 rats median step = %.2f ms" % med_ms)
+	print("  [PERF] Surging ColonySim 3,500 rats median step = %.2f ms" % med_ms)
 	_check(med_ms < 16.6, "Surging 3,500 rats stays under the 16.6 ms budget (median=%.2fms)" % med_ms)
 	var per := {}
 	var hunting := 0
-	for i in col.sim.count:
-		var k := col.sim.tgt[i]
+	for id in col.sim.rat_ids():
+		var k: int = col.sim.rat_info(id)["surge_slot"]
 		if k >= 0:
 			hunting += 1
 			per[k] = int(per.get(k, 0)) + 1
 	_check(hunting > 3000, "Almost every adult takes a Surge target (%d)" % hunting)
 	_check(per.size() == 8, "Surging rats spread over every target (%d targets used)" % per.size())
 	for _k in 90:
-		col.sim.step(0.016)
+		col.step_sim(0.016)
 	var bitten := 0
 	for t in folk:
 		if (t.get_node("Infection") as InfectionComponent).value > 0.0:
@@ -483,10 +484,10 @@ func _test_surge_targets_and_perf() -> void:
 	_check(is_zero_approx((far.get_node("Infection") as InfectionComponent).value), "Townsfolk out of reach are left alone")
 	col.surging = false
 	col.surge_targets.clear()
-	col.sim.clear_targets()
+	col.sim.clear_surge_targets()
 	var any_left := false
-	for i in col.sim.count:
-		if col.sim.tgt[i] >= 0:
+	for id in col.sim.rat_ids():
+		if int(col.sim.rat_info(id)["surge_slot"]) >= 0:
 			any_left = true
 			break
 	_check(not any_left, "Releasing Surge drops every target")
@@ -509,22 +510,23 @@ func _test_health_pools_and_miasma() -> void:
 	col.set_physics_process(false)
 	lead.set_physics_process(false)
 	var a := col.sim.add_rat(false, Vector3(10, 0, 10))
-	_check(is_equal_approx(col.sim.hp[a], col.rat_health), "An Adult starts with the full rat_health pool")
+	_check(is_equal_approx(col.sim.rat_hp(a), col.rat_health), "An Adult starts with the full rat_health pool")
 	col.hit_rats_in_circle(Vector3(10, 0, 10), 0.5)
-	_check(col.sim.count == 1 and col.sim.hurt_t[0] > 0.0, "One hit wounds an Adult (it flashes) but doesn't kill it")
+	_check(col.sim.rat_count() == 1 and float(col.sim.rat_info(a)["hurt"]) > 0.0, "One hit wounds an Adult (it flashes) but doesn't kill it")
 	col.hit_rats_in_circle(Vector3(10, 0, 10), 0.5)
 	col.hit_rats_in_circle(Vector3(10, 0, 10), 0.5)
-	_check(col.sim.count == 0, "The third hit kills a 3-health Adult")
+	_check(col.sim.rat_count() == 0 and not col.sim.has_rat(a), "The third hit kills a 3-health Adult")
 	var p := col.sim.add_rat(true, Vector3(-10, 0, -10))
-	_check(is_equal_approx(col.sim.hp[p], col.pup_health), "A Pup starts with the smaller pup_health pool")
+	_check(p != a, "Rat ids are never reused within a Round")
+	_check(is_equal_approx(col.sim.rat_hp(p), col.pup_health), "A Pup starts with the smaller pup_health pool")
 	col.sweep_rats_in_arc(Vector3(-10, 0, -11), Vector3(0, 0, 1), 2.0, PI, 0.3, 2.0)
-	_check(col.sim.count == 0, "A broom sweep kills a Pup outright")
+	_check(col.sim.rat_count() == 0, "A broom sweep kills a Pup outright")
 	var q := col.sim.add_rat(true, Vector3(-10, 0, -10))
-	col.sim.hp[q] = col.pup_health * 0.5
-	col.sim.maturity[q] = 0.001
-	col.sim.step(0.05)
-	_check(col.sim.is_pup[0] == 0 and is_equal_approx(col.sim.hp[0], col.pup_health * 0.5 + col.rat_health - col.pup_health),
-		"A maturing Pup grows into an Adult's pool but keeps its wound (hp=%.2f)" % col.sim.hp[0])
+	col.sim.set_rat_hp(q, col.pup_health * 0.5)
+	col.sim.set_rat_maturity(q, 0.001)
+	col.step_sim(0.05)
+	_check(not col.sim.rat_is_pup(q) and is_equal_approx(col.sim.rat_hp(q), col.pup_health * 0.5 + col.rat_health - col.pup_health),
+		"A maturing Pup grows into an Adult's pool but keeps its wound (hp=%.2f)" % col.sim.rat_hp(q))
 	# The Lead Rat's own pool
 	var h0 := lead.health
 	lead.hit(2.0)
@@ -755,3 +757,166 @@ func _test_new_upgrade_tree() -> void:
 	run.call("reset")
 	run.set("save_path", prev_save)
 	run.call("load_run")
+
+# ---------------------------------------------------------------------- the Follow: stream and pool
+## Drives a Lead Rat along a scripted path (a run, a 90-degree turn into an
+## alley, out past a well, a stop) and checks the Colony streams behind it
+## without heavy overlap, never ends up inside a wall, keeps up at the front,
+## pools on the stop, and keeps stable rat ids.
+func _test_follow_stream_and_pool() -> void:
+	const DT := 1.0 / 60.0
+	var host := Node3D.new()
+	root.add_child(host)
+	var lead := (load("res://scenes/game/lead_rat.tscn") as PackedScene).instantiate() as Node3D
+	lead.position = Vector3(-14, 0, -10)
+	host.add_child(lead)
+	lead.set_physics_process(false)
+	var col := Colony.new()
+	col.start_adults = 300
+	col.start_pups = 50
+	col.pup_maturity = 999.0
+	col.lead = lead
+	host.add_child(col)
+	col.set_physics_process(false)
+	# An alley 2.5 u wide at x = -4 (z -4..8) and a well at (5, 14.2).
+	var rects: Array[Rect2] = [Rect2(-11.75, -4, 6.5, 12), Rect2(-2.75, -4, 6.5, 12), Rect2(4.4, 13.6, 1.2, 1.2)]
+	var blockers: Array[Dictionary] = []
+	for rc in rects:
+		blockers.append({"xf": Transform3D(Basis(), Vector3(rc.get_center().x, 0, rc.get_center().y)), "half": rc.size * 0.5})
+	col.setup_nav(Rect2(-34, -34, 68, 68), blockers)
+	await process_frame
+	var legs := [[Vector3(-14, 0, -10), 1.5], [Vector3(-4, 0, -10), 0.0], [Vector3(-4, 0, 13), 0.0],
+		[Vector3(9, 0, 13), 0.0], [Vector3(9, 0, 13), 7.0]]
+	var pos := lead.position
+	var in_walls := 0
+	var running_overlap: Array[float] = []
+	var front_gaps: Array[float] = []
+	var tick := 0
+	for leg: Array in legs:
+		var target: Vector3 = leg[0]
+		var wait: float = leg[1]
+		var waited := 0.0
+		while true:
+			var vel := Vector3.ZERO
+			if pos.distance_to(target) > 0.01:
+				vel = (target - pos).normalized() * 6.0
+				if pos.distance_to(target) <= 6.0 * DT:
+					vel = (target - pos) / DT
+				pos += vel * DT
+			elif waited >= wait:
+				break
+			else:
+				waited += DT
+			lead.global_position = pos
+			lead.set("velocity", vel)
+			col.step_sim(DT)
+			tick += 1
+			if tick % 20 == 0:
+				var pts := _follow_points(col)
+				for p: Vector2 in pts[0] + pts[1]:
+					for rc in rects:
+						if rc.grow(-0.1).has_point(p):
+							in_walls += 1
+				if vel.length() > 1.0 and tick > 150:
+					# Crowding in the alley itself is fine: judge the open ground.
+					var alley := Rect2(-5.25, -6, 2.5, 16).grow(1.5)
+					var open_a: Array[Vector2] = []
+					var open_p: Array[Vector2] = []
+					for p: Vector2 in pts[0]:
+						if not alley.has_point(p):
+							open_a.append(p)
+					for p: Vector2 in pts[1]:
+						if not alley.has_point(p):
+							open_p.append(p)
+					running_overlap.append(_overlap_fraction(open_a, open_p))
+					front_gaps.append(_nearest_to(pts[0] + pts[1], Vector2(pos.x, pos.z)))
+	_check(in_walls == 0, "Follow: no rat ends up inside a wall on the scripted path (%d found)" % in_walls)
+	var run_ov := _mean(running_overlap)
+	_check(run_ov < 0.3, "Follow: running stream has little heavy overlap out of the alley (%.2f of rats)" % run_ov)
+	front_gaps.sort()
+	var front := front_gaps[front_gaps.size() / 2] if not front_gaps.is_empty() else INF
+	_check(front < 2.0, "Follow: the front of the stream keeps up with the Lead Rat (median gap %.2f u)" % front)
+	var pts := _follow_points(col)
+	var pool_ov := _overlap_fraction(pts[0], pts[1])
+	_check(pool_ov < 0.3, "Follow: the pool after a stop has little heavy overlap (%.2f of rats)" % pool_ov)
+	var far := 0
+	for p: Vector2 in pts[0] + pts[1]:
+		if p.distance_to(Vector2(pos.x, pos.z)) > 16.0:
+			far += 1
+	_check(far < 10, "Follow: the Colony has pooled round the stopped Lead Rat (%d rats still far)" % far)
+	var near := 0
+	for p: Vector2 in pts[0] + pts[1]:
+		if p.distance_to(Vector2(pos.x, pos.z)) < 2.5:
+			near += 1
+	_check(near >= 8, "Follow: the pool fills its middle, with no hole round the Lead Rat (%d rats within 2.5 u)" % near)
+	_check(bool(col.sim.follow_state()["pooled"]), "Follow: the stream has drained into a pool")
+
+	# Rat ids are stable: removing one rat leaves every other id on its rat.
+	var sim: ColonySim = col.sim
+	var ids := sim.rat_ids()
+	var before := {}
+	for id in ids:
+		before[id] = sim.rat_position(id)
+	var gone: int = ids[ids.size() / 2]
+	sim.kill_rat(gone)
+	sim.flush_events()
+	var same := true
+	for id in sim.rat_ids():
+		if not before.has(id) or not (sim.rat_position(id) as Vector3).is_equal_approx(before[id]):
+			same = false
+	_check(same and not sim.has_rat(gone) and sim.rat_count() == ids.size() - 1,
+		"Follow: rat ids stay on their rats when another rat dies")
+	for k in 30:
+		col.step_sim(DT)
+	var ranks := {}
+	var ranks_ok := true
+	for id in sim.rat_ids():
+		var r := int(sim.rat_info(id).get("rank", -1))
+		if r < 0 or ranks.has(r):
+			ranks_ok = false
+		ranks[r] = true
+	_check(ranks_ok and ranks.size() == sim.rat_count(), "Follow: every rat holds its own Follow rank after a death")
+	host.queue_free()
+	await process_frame
+
+
+## [Adults, Pups] as top-down points.
+func _follow_points(col: Colony) -> Array:
+	var out := []
+	for pups in [false, true]:
+		var pts: Array[Vector2] = []
+		for p: Vector3 in col.sim.rat_positions(pups):
+			pts.append(Vector2(p.x, p.z))
+		out.append(pts)
+	return out
+
+
+## Share of rats whose nearest neighbour sits closer than 0.6 of a rat's
+## width (0.6 u for Adults, a Pup's smaller).
+func _overlap_fraction(adults: Array[Vector2], pups: Array[Vector2]) -> float:
+	var all := adults + pups
+	if all.size() < 2:
+		return 0.0
+	var close := 0
+	for i in all.size():
+		var limit := 0.36 if i < adults.size() else 0.26
+		var a := all[i]
+		for j in all.size():
+			if j != i and absf(all[j].x - a.x) < limit and a.distance_to(all[j]) < limit:
+				close += 1
+				break
+	return float(close) / float(all.size())
+
+
+func _nearest_to(pts: Array[Vector2], at: Vector2) -> float:
+	var best := INF
+	for p in pts:
+		best = minf(best, p.distance_to(at))
+	return best
+
+
+func _mean(xs: Array[float]) -> float:
+	var t := 0.0
+	for x in xs:
+		t += x
+	return t / maxf(1.0, float(xs.size()))

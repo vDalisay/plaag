@@ -1,0 +1,65 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3070
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _build_rat_mesh (res://scripts/game/swarm_sim.gd:238)
+       [1] _build_multimeshes (res://scripts/game/swarm_sim.gd:197)
+       [2] _init (res://scripts/game/swarm_sim.gd:128)
+       [3] _ready (res://scripts/game/colony.gd:127)
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+   GDScript backtrace (most recent call first):
+       [0] _place_kit_house (res://scripts/game/district.gd:459)
+       [1] _build_market_square (res://scripts/game/district.gd:386)
+       [2] _build_slums (res://scripts/game/district.gd:341)
+       [3] _build_district (res://scripts/game/district.gd:329)
+       [4] _ready (res://scripts/game/district.gd:208)
+district: built slums stage 1 in 656 ms
+ERROR: Condition "f.is_null()" is true.
+   at: _save_to_cache (servers/rendering/renderer_rd/shader_rd.cpp:516)
+perf: gpu_median_ms=2.013 frames=174
+perf: meshes Camera3D=1 LeadRat=3 Colony=2 Kit_cottage_0=11 Kit_gabled_house_2_1=12 Kit_warehouse_2=12 Kit_gabled_house_2_3=12 Kit_cottage_4=11 Kit_gabled_house_1_5=12 Kit_inn_6=14 Kit_gabled_house_1_7=15 Kit_cottage_8=11 Kit_cottage_9=11 Kit_workshop_10=13 Kit_gabled_house_1_11=12 Kit_cottage_12=11 Kit_gabled_house_1_13=12 Kit_cottage_14=11 Kit_gabled_house_1_15=12 Kit_gabled_house_1_16=12 Kit_cottage_17=11 Ambient=6 Townsfolk=55 Scraps=63 Vfx=8
+perf: fps=107 frame=9.3ms process_avg=42.2ms physics_avg=10.3ms physics_max=59.2ms rats=1501 townsfolk=25 indoors=36 corpses=0 draw_calls=2605 objects=3500
+perf: gpu_median_ms=1.880 frames=250
+perf: fps=125 frame=8.0ms process_avg=9.0ms physics_avg=11.8ms physics_max=12.5ms rats=1501 townsfolk=25 indoors=36 corpses=0 draw_calls=2642 objects=3471
+perf: gpu_median_ms=1.877 frames=251
+perf: fps=131 frame=7.6ms process_avg=6.6ms physics_avg=11.7ms physics_max=12.3ms rats=1501 townsfolk=27 indoors=35 corpses=0 draw_calls=2737 objects=3565
+perf: gpu_median_ms=1.887 frames=249
+perf: fps=130 frame=7.7ms process_avg=7.1ms physics_avg=11.6ms physics_max=12.3ms rats=1501 townsfolk=27 indoors=35 corpses=0 draw_calls=2729 objects=3557
+perf: gpu_median_ms=1.890 frames=264
+perf: fps=132 frame=7.6ms process_avg=6.6ms physics_avg=10.3ms physics_max=10.9ms rats=1501 townsfolk=29 indoors=33 corpses=0 draw_calls=2767 objects=3596
+perf: gpu_median_ms=1.887 frames=204
+perf: fps=104 frame=9.6ms process_avg=7.6ms physics_avg=12.4ms physics_max=13.8ms rats=1501 townsfolk=33 indoors=30 corpses=0 draw_calls=2837 objects=3665
+perf: gpu_median_ms=1.981 frames=226
+perf: fps=119 frame=8.4ms process_avg=8.6ms physics_avg=12.9ms physics_max=13.0ms rats=1501 townsfolk=33 indoors=30 corpses=0 draw_calls=2861 objects=3689
+perf: gpu_median_ms=1.963 frames=200
+perf: fps=108 frame=9.3ms process_avg=8.0ms physics_avg=12.2ms physics_max=13.4ms rats=1501 townsfolk=34 indoors=30 corpses=0 draw_calls=2968 objects=3797
+perf: gpu_median_ms=2.233 frames=193
+perf: fps=98 frame=10.2ms process_avg=10.1ms physics_avg=13.1ms physics_max=13.4ms rats=1501 townsfolk=38 indoors=26 corpses=0 draw_calls=2975 objects=3804
+perf: gpu_median_ms=2.509 frames=157
+perf: fps=75 frame=13.3ms process_avg=8.1ms physics_avg=13.3ms physics_max=13.6ms rats=1501 townsfolk=43 indoors=22 corpses=0 draw_calls=3110 objects=3939
+perf: gpu_median_ms=3.273 frames=105
+perf: fps=45 frame=22.2ms process_avg=8.5ms physics_avg=15.2ms physics_max=16.5ms rats=1501 townsfolk=49 indoors=16 corpses=0 draw_calls=3276 objects=4105
+perf: gpu_median_ms=3.791 frames=103
+perf: fps=48 frame=20.8ms process_avg=10.6ms physics_avg=16.5ms physics_max=16.8ms rats=1501 townsfolk=55 indoors=10 corpses=0 draw_calls=3390 objects=4220
+perf: gpu_median_ms=4.481 frames=81
+perf: fps=43 frame=23.3ms process_avg=10.0ms physics_avg=17.3ms physics_max=18.2ms rats=1501 townsfolk=61 indoors=5 corpses=0 draw_calls=3504 objects=4334
+perf: gpu_median_ms=5.440 frames=63
+perf: fps=32 frame=31.3ms process_avg=10.0ms physics_avg=17.9ms physics_max=18.5ms rats=1501 townsfolk=60 indoors=6 corpses=0 draw_calls=3588 objects=4418
+perf: gpu_median_ms=5.754 frames=75
+perf: fps=36 frame=27.8ms process_avg=10.7ms physics_avg=18.6ms physics_max=19.4ms rats=1501 townsfolk=63 indoors=4 corpses=0 draw_calls=3736 objects=4566
+screenshot saved to docs/work/look/r5_sustained_tmp.png
+colony: adults=1501 (incl. Lead Rat) pups=0 births=0 matured=0 deaths=0 lead_health=6.0 surge_time=0.0 surges=0 miasma_pulses=0 miasma_hits=0
+houses: dead=0 occupants_total=4 | colony hidden=false time_left=0.0 hides=0 raids=0 raiders_inside=0 raid_cooldown=0.0 hidden_rats=0 rats=1
+spawner: year=1347 vigilance=0.50 interval=4.15s gates=8 spawned=6 alive_outdoors=63 [broom=5 plain=1]

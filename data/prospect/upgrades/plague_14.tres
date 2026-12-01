@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "plague_14"
+title = "Burst Veins"
+branch = "Plague"
+description = "Dying townsfolk spread Infection in a wider burst."
+effects = {"plague_burst_radius": 2}
+requires = Array[String](["plague_12"])
+tree_position = Vector2(15.028, 6.691)
+cost_pestilence = 74
+cost_bones = 15
+max_level = 1
+capstone = false
+task_key = "cleared"
+threshold = 3
+task_text = "Beat The Churchyard"

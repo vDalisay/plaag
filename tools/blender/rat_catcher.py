@@ -1,62 +1,152 @@
-"""Build the rat catcher asset and studio previews."""
+"""Build the F02 Cage Bearer with a folded linen hood and framed timber cage."""
 from pathlib import Path
+import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from character import human, generate
-from math import sin, cos, pi
+import bpy
+from mathutils import Vector, Quaternion
+from character import human
+from ink_beast import finish
 
 
 def build():
     c=human('rat_catcher')
-    body='Spine'
-    # Three uneven dents in soft leather; only the crown is blocked off-axis.
+    # Replace the whole inherited head, including features inside the cowl.
+    kept=[i for i,b in enumerate(c.weights) if b!='Head']
+    lookup={old:new for new,old in enumerate(kept)}
+    faces=[(tuple(lookup[i] for i in f),m) for f,m in zip(c.faces,c.indices) if f[0] in lookup]
+    c.faces,c.indices=map(list,zip(*faces))
+    c.verts=[c.verts[i] for i in kept]
+    c.weights=[c.weights[i] for i in kept]
+    # Each section runs around the hood opening. The brow slopes down to
+    # a projecting centre pleat, with longer linen falls on the sides.
+    # Crown, shaped brow and recessed linen veil. The last two sections
+    # double back under the brim so its edge casts a real crease.
+    sections=[(-.245,2.13,.105,.125),(-.145,2.145,.246,.223),
+              (.048,2.143,.283,.264),(.209,2.102,.269,.229),
+              (.297,2.070,.242,.183),(.243,2.055,.204,.137),
+              (.26,2.035,.145,.094),(.272,2.022,.065,.043)]
     start=len(c.verts)
-    c.rings([(0,-.026,2.19,.48,.405),(0,-.026,2.216,.477,.403),
-             (0,-.024,2.278,.251,.228),(0,-.025,2.39,.226,.192),
-             (0,-.04,2.48,.159,.135)],'Leather','Head',18)
-    for i in range(start,len(c.verts)):
-        x,y,z=[v/c.scale for v in c.verts[i]]
-        ring,sector=divmod(i-start,16)
-        t=2*pi*sector/16
-        if ring<2:
-            z+=.045*sin(2*t+.4)-.052*(.5+.5*cos(t-.6))**5+.015*sin(3*t)
-        else:
-            dent=.12*max(0,cos(3*t+.7))**6
-            x*=1-dent
-            tilt=pi/18
-            x,z=x*cos(tilt)+(z-2.25)*sin(tilt),2.25-x*sin(tilt)+(z-2.25)*cos(tilt)
-            y*=1-.62*dent
-            z-=.022*max(0,cos(3*t+.7))
-        c.verts[i]=(x*c.scale,y*c.scale,z*c.scale)
-    cage=c.joint('Cage',(0,-.6,1.45),body)
-    for side in [-1,1]:
-        c.rod((side*.24,.208,1.77),(side*.19,.275,1.29),.032,'Leather',body,n=4)
-    for z in [1.19,1.80]:
-        for y in [-.39,-.80]:
-            c.rod((-.34,y,z),(.34,y,z),.043,'Leather',cage)
-        for x in [-.34,.34]:
-            c.rod((x,-.39,z),(x,-.8,z),.04,'Leather',cage)
-    for x in [-.32,-.16,0,.16,.32]:
-        for y in [-.4,-.79]:
-            c.rod((x,y,1.19),(x,y,1.8),.021,'Brass',cage,n=4)
-    for x in [-.18,0,.18]:
-        c.oval((x,-.58,1.32),(.09,.16,.10),'Ink',cage,6)
-        c.rod((x,-.49,1.32),(x+.026,-.405,1.30),.055,'Ink',cage,.014,n=4)
-        c.rod((x,-.69,1.29),(x+.064,-.762,1.22),.013,'Leather',cage,.007,n=3)
-    # Short counterweight below the grip; staff leans 25 degrees away from the coat.
-    grip=(.47,.17,1.055)
+    c.rings([(0,y,z,w,h) for y,z,w,h in sections],'Accent','Head',14,axis='y')
+    for row,(y,z,w,h) in enumerate(sections):
+        for j in range(12):
+            i=start+12*row+j
+            x,_,height=(v/c.scale for v in c.verts[i])
+            crown=max(0,(height-z)/h)
+            centre=max(0,1-abs(x)/w)
+            projection=(.125 if row==4 else .094 if row==3 else .015)*crown
+            peak=.063*centre*crown
+            if row==4: projection+=.065*centre*crown
+            c.verts[i]=(x*c.scale,(y+projection)*c.scale,
+                        (height+peak-projection*.79)*c.scale)
+    # Shoulder mantle broadens over the sleeve heads and falls lower behind.
+    start=len(c.verts)
+    c.rings([(0,-.018,1.46,.526,.345),(0,-.018,1.64,.52,.35),
+             (0,0,1.77,.423,.298),(0,0,1.90,.207,.188)],
+            'Leather','Spine',20,.043,warp=.027)
+    for i in range(start,start+18):
+        x,y,z=c.verts[i]
+        c.verts[i]=(x,y,z+(.22*y-.05*c.scale))
+    cage=c.joint('Cage',(0,-.6,1.45),'Spine')
+    def plank(a,b,w,n=4):
+        c.rod(a,b,w,'Brass',cage,n=n)
+    # Heavy square edge rails surround recessed, thinner lattice bars.
+    front,back=-.245,-1.015
+    low,high=1.48,2.23
+    r=.39
+    for z in (low,high):
+        for y in (front,back):
+            plank((-r,y,z),(r,y,z),.055)
+        for x in (-r,r):
+            plank((x,front,z),(x,back,z),.055)
+    for x in (-r,r):
+        for y in (front,back):
+            plank((x,y,low),(x,y,high),.064)
+    for j in range(1,5):
+        f=j/5
+        x=r*(2*f-1)
+        y=front+(back-front)*f
+        plank((x,front,high-.006),(x,back,high-.006),.025)
+        plank((-r,y,high-.031),(r,y,high-.031),.025)
+        for edge in (front,back):
+            plank((x,edge,low),(x,edge,high),.025)
+        for edge in (-r,r):
+            plank((edge,y,low),(edge,y,high),.025)
+    # A close-boarded floor gives the open lid a readable interior.
+    for j in range(5):
+        y=back+.085+j*.15
+        first=len(c.verts)
+        c.rings([(0,y,low-.018,.388,.073),(0,y,low+.014,.388,.073)],'Brass',cage,4)
+        for k,(dx,dy) in enumerate(((r,.073),(-r,.073),(-r,-.073),(r,-.073))*2):
+            idx=first+k
+            c.verts[idx]=(dx*c.scale,(y+dy)*c.scale,c.verts[idx][2])
+    for x in (-.16,.13):
+        c.oval((x,-.63,1.59),(.12,.18,.10),'Ink',cage,6)
+    for s in (-1,1):
+        # Broad continuous leather bands over the mantle and down the chest.
+        stations=[(.29,-.32,1.88),(.30,-.16,1.854),(.265,.005,1.867),
+                  (.268,.217,1.801),(.273,.31,1.682),(.24,.329,1.53),
+                  (.128,.268,1.34),(.073,.291,1.255)]
+        for (ax,ay,az),(bx,by,bz) in zip(stations,stations[1:]):
+            start=len(c.verts)
+            c.rod((s*ax,ay,az),(s*bx,by,bz),.046,'Iron','Spine',n=4)
+            # Keep ribbon edges at a consistent width over curved shoulders.
+            for j,(cx,cy,cz) in enumerate(((ax,ay,az),(bx,by,bz))):
+                for k,(dx,dy,dz) in enumerate(((-.045,0,0),(0,.01,.015),(.045,0,0),(0,-.01,-.015))):
+                    c.verts[start+4*j+k]=((s*cx+dx)*c.scale,(cy+dy)*c.scale,(cz+dz)*c.scale)
+    grip=Vector((.47,.17,1.055))
     staff=c.joint('Staff',grip,'Grip1')
+    along=Vector((-.76,.59,-.20)).normalized()
+    across=Vector((-.59,-.76,0)).normalized()
     def shaft(h):
-        return (grip[0]+.423*h,grip[1]+.05*h,grip[2]+.905*h)
-    c.rod(shaft(-.22),shaft(1.83),.044,'Leather',staff,.032)
-    x,y,z=shaft(1.83)
-    def cord(i):
-        t=2*pi*i/14
-        return (x+.085*(1-cos(t)),y+.151*sin(t),z+.33*(1-cos(t))/2-.043*sin(t)**2)
-    for i in range(14):
-        c.rod(cord(i),cord(i+1),.014,'Accent',staff,n=5)
+        return grip+h*along
+    c.rod(shaft(-.83),shaft(1.34),.042,'Brass',staff,.033,n=8)
+    def hook(i):
+        a=math.pi*i/8
+        return shaft(1.34)+.164*((1-math.cos(a))*across+math.sin(a)*along)
+    for i in range(9):
+        c.rod(hook(i),hook(i+1),.033,'Brass',staff,n=6)
     return c
 
 
-generate(build())
+def region(mat,bone,p):
+    if bone in ('Staff','Cage') and mat!='Ink':
+        return 'Wood_BROWN_LIGHT','grain'
+    if bone=='Head':
+        return 'Cloth_CREAM_SHADE','hood'
+    if bone=='Spine':
+        if mat=='Iron':
+            return 'Leather_BROWN_DARK','fold'
+        if mat=='Leather' and p.z>1.30 and (p.z>1.44 or abs(p.x)>.34 or p.y<0):
+            return 'Cloth_RED','fold'
+        if mat in ('Cloth','Accent') and p.z<1.8:
+            return ('Cloth_RED' if p.y<-.035 else 'Cloth_BLUE'),'fold'
+    return mat,('fold' if mat in ('Cloth','Accent','Leather') else 'plain')
+
+
+def release_staff(c):
+    action=c.actions['death']
+    c.arm.animation_data.action=action
+    staff=c.arm.pose.bones['Staff']
+    # The carried shaft is nearly horizontal. Lay its hook plane flat on release.
+    level=Quaternion(Vector((-.59,-.76,0)).normalized(),-math.atan2(.20,math.hypot(.59,.76))).to_matrix()
+    target=level @ staff.bone.matrix_local.to_3x3()
+    for frame in range(11,20):
+        bpy.context.scene.frame_set(frame)
+        release=min(1,(frame-10)/6)
+        local=staff.parent.matrix.to_3x3().inverted() @ target
+        staff.rotation_euler=Quaternion().slerp(local.to_quaternion(),release).to_euler()
+        staff.location=(0,0,0)
+        bpy.context.view_layer.update()
+        mesh=c.obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        lowest=min(v.co.z for v,b in zip(mesh.vertices,c.weights) if b=='Staff')
+        staff.location=staff.parent.matrix.to_3x3().inverted() @ Vector((0,0,(.012-lowest)*release))
+        for prop in ('location','rotation_euler'):
+            staff.keyframe_insert(data_path=prop,frame=frame)
+    c.arm.animation_data.action=c.actions['idle']
+    bpy.context.scene.frame_set(0)
+
+
+finish(build(),dict(Skin='Skin_SKIN',Cloth='Cloth_CREAM_SHADE',Accent='Cloth_CREAM_SHADE',
+                    Leather='Cloth_BROWN_DARK',Ink='Ink_INK'),region,release_staff)

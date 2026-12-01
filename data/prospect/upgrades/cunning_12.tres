@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cunning_12"
+title = "Short Return"
+branch = "Cunning"
+description = "The Colony can Raid again sooner."
+effects = {"raid_cooldown": -3}
+requires = Array[String](["cunning_10", "cunning_01"])
+tree_position = Vector2(1.516, 14.421)
+cost_pestilence = 64
+cost_bones = 13
+max_level = 1
+capstone = false

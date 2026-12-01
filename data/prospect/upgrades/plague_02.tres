@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "plague_02"
+title = "Sour Breath"
+branch = "Plague"
+description = "Each pulse of Miasma gives more Infection."
+effects = {"miasma_strength": 6}
+requires = Array[String](["plague_00"])
+tree_position = Vector2(4.482, 1.572)
+cost_pestilence = 15
+cost_bones = 3
+max_level = 2
+capstone = false

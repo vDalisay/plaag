@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "teeth_16"
+title = "Crown of Teeth"
+branch = "Teeth"
+description = "Each rat in the Colony makes Bites stronger."
+effects = {"swarm_bite_scale": 0.025}
+requires = Array[String](["teeth_14", "teeth_15"])
+tree_position = Vector2(0.000, -18.400)
+cost_pestilence = 83
+cost_bones = 17
+max_level = 1
+capstone = true

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "teeth"
+title = "Tide of Teeth"
+text = "Repeated Bites add an Adult."
+rare = false
+max_stacks = 4
+effects = {"tide": 1}
+prerequisite = ""

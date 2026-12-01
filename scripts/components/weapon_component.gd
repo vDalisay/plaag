@@ -355,6 +355,7 @@ class FirePatch extends DangerZone:
 	var _burned := {}       # rat instance id -> true once hit
 	var _flame_left := 0.0
 	var _smoke_left := 0.1
+	var _light: FireLight
 	const FLAME_RATE := 22.0
 	const SMOKE_RATE := 4.0
 
@@ -374,21 +375,27 @@ class FirePatch extends DangerZone:
 		_props.part(self, _props.cyl(radius, radius, 0.05, 20), Props.AMBER, Vector3(0, 0.08, 0), Vector3.ZERO,
 			Vector3.ONE, 2.5)
 		_props.part(self, _props.torus(radius, 0.07), Props.INK, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1, 0.3, 1))
+		_light = FireLight.fire(radius)
+		_light.position = Vector3(0, 0.5, 0)
+		add_child(_light)
 		var tw := create_tween()
 		scale = Vector3(0.3, 1.0, 0.3)
 		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	func _physics_process(delta: float) -> void:
 		_age += delta
+		if _light != null:
+			# The glow dies down with the flames over the last 0.6 s.
+			_light.base_energy = 0.7 * clampf((burn_time - _age) / 0.6, 0.0, 1.0)
 		if _age >= burn_time:
 			Vfx.mark(get_tree(), &"scorch", global_position, randf() * TAU, radius * 1.1, 14.0)
 			retire()
 			return
 		danger_center = Vector3(global_position.x, 0.0, global_position.z)
 		var col := get_tree().get_first_node_in_group("colony") as Colony
-		if col != null and col.sim != null and _age >= burn_delay:
-			# SwarmSim rats standing in fire die cleanly via spatial query.
-			col.sim.hit_circle(danger_center, radius, false, dps * delta)
+		if col != null and _age >= burn_delay:
+			# Follower rats standing in the fire burn (the Lead Rat is handled below).
+			col.hit_followers_in_circle(danger_center, radius, false, dps * delta)
 		var seen := {}
 		for n: Node in get_tree().get_nodes_in_group("rats").duplicate():
 			var r := n as Node3D

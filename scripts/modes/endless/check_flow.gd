@@ -1,0 +1,179 @@
+## Short end-to-end check with a disposable save. Use --endless-check.
+extends Node
+
+var scene: Node
+var checks := 0
+var failures := 0
+var folder := "res://docs/work/modes/endless/"
+var capture := false
+
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func wait_seconds(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+
+func capture_frame(id: String) -> void:
+	if capture:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(folder + id + ".png")
+
+func key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	event.pressed = false
+	Input.parse_input_event(event)
+
+func _ready() -> void:
+	add_to_group("endless_flow_check")
+	scene = get_parent()
+	process_mode = PROCESS_MODE_ALWAYS
+	capture = "--captures" in OS.get_cmdline_user_args()
+	exercise.call_deferred()
+
+func revisit() -> void:
+	scene._rat.god_mode = true
+	scene.next_marker = INF
+	scene._reserve(Vector3.RIGHT)
+	scene.next_marker = INF
+	var cell: Vector2i = scene.unvisited.keys()[0]
+	var center := Vector3(cell.x, 0, cell.y) * 28.0
+	var kind: String = scene.reservations[cell]
+	check((center - scene._rat.position).dot(Vector3.RIGHT) > 0, "Forward reservation")
+	scene._rat.position = center + Vector3(0, 0, 7)
+	await wait_seconds(7)
+	check(scene.chunks.has(cell) and scene.chunks[cell].kind == kind, "Reserved chunk loaded")
+	var rerolls: int = scene.rerolls
+	scene._rat.position = center
+	await wait_seconds(0.4)
+	check(scene.fallen.has(cell) and not scene.unvisited.has(cell), "Landmark fell")
+	check(scene.rerolls == rerolls + 1 and scene.current_offer == "Landmark", "Landmark choice and reroll")
+	for i in 6:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	scene._rat.position = center + Vector3(168, 0, 0)
+	await wait_seconds(7)
+	check(not scene.chunks.has(cell), "Original chunk retired")
+	scene._rat.position = center
+	await wait_seconds(7)
+	check(scene.chunks.has(cell) and scene.chunks[cell].kind == kind and scene.fallen.has(cell), "Fallen Landmark restored")
+	check(scene.rerolls == rerolls + 1, "Revisit paid no reroll")
+	for child in scene.chunks[cell].get_children():
+		check(not child is Townsperson, "Fallen chunk repopulated")
+	print("ENDLESS_REVISIT checks=", checks, " failed=", failures)
+	get_tree().quit(int(failures > 0))
+
+func exercise() -> void:
+	reparent(get_tree().root)
+	await wait_seconds(1)
+	if "--landmark-check" in OS.get_cmdline_user_args():
+		await revisit()
+		return
+	var d: RoundDirector = scene.director
+	var picker: Control = scene.picker
+	d.add_scrap(10, 2, Vector3.ZERO)
+	await wait_seconds(0.2)
+	check(scene.blight == 0 and scene.level == 0, "Scraps advanced Blight")
+	scene.requests.append("Blight 1")
+	await wait_seconds(0.4)
+	check(get_tree().paused and picker.offers.size() == 3, "First choice")
+	await key(KEY_R)
+	await wait_seconds(0.1)
+	check(scene.rerolls == 1, "Keyboard reroll")
+	await capture_frame("picker_normal")
+	var picked: String = picker.offers[0].id
+	await key(KEY_1)
+	await wait_seconds(0.4)
+	check(scene.stacks.has(picked) and not get_tree().paused, "Keyboard choice")
+	scene.requests.append("Blight 2")
+	await wait_seconds(0.4)
+	var right := InputEventJoypadButton.new()
+	right.button_index = JOY_BUTTON_DPAD_RIGHT
+	right.pressed = true
+	get_viewport().push_input(right, true)
+	check(picker.buttons[1].has_focus(), "Gamepad card navigation")
+	var next_id: String = picker.offers[1].id
+	var prior := int(scene.stacks.get(next_id, 0))
+	var accept := InputEventJoypadButton.new()
+	accept.button_index = JOY_BUTTON_A
+	for pressed in [true, false]:
+		accept.pressed = pressed
+		get_viewport().push_input(accept, true)
+	await wait_seconds(0.4)
+	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
+	var boss: Node = scene._spawner.spawn_exterminator()
+	await wait_seconds(0.3)
+	boss.get_node("Infection").bite(100000, 1000)
+	await wait_seconds(0.7)
+	check(scene.beaten == 1 and d.bounty == 10 and not d.has_ended(), "Rare Exterminator drop")
+	check(picker.visible and picker.offers.all(func(p): return p.rare), "Rare pool")
+	await capture_frame("picker_rare")
+	var bones := d.bones
+	var skip: Button = picker.actions.get_child(-1)
+	var click := InputEventMouseButton.new()
+	click.position = skip.get_global_rect().get_center()
+	click.button_index = MOUSE_BUTTON_LEFT
+	for pressed in [true, false]:
+		click.pressed = pressed
+		get_viewport().push_input(click, true)
+	await wait_seconds(0.4)
+	check(d.bones == bones + 2, "Mouse Skip reward")
+	scene._chosen("choice")
+	scene.current_offer = "Blight"
+	scene._offer()
+	check(picker.offers.size() == 4 and picker.offers.all(func(p): return not p.rare), "Fourth ordinary choice")
+	check(picker.offers.all(func(p): return p.id != "choice"), "Capped Perk excluded")
+	picker.select("")
+	await wait_seconds(0.4)
+	var doctor: Node = scene._spawner.spawn_exterminator()
+	check(doctor is PlagueDoctor, "Alternating hunt")
+	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)
+	doctor._finish_flask()
+	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
+	for id in scene.perks:
+		if id != "fleas" and not scene.stacks.has(id):
+			if id == "itch" or id == "foul":
+				continue
+			scene._chosen(id)
+	if not scene.stacks.has("fleas"):
+		scene._chosen("fleas")
+	scene._chosen("itch")
+	scene._chosen("foul")
+	await wait_seconds(2.2)
+	scene._rat.hit(10000)
+	await wait_seconds(0.5)
+	var panel: ResultsPanel
+	for child in scene.get_node("HUD").get_children():
+		if child is ResultsPanel:
+			panel = child
+	check(panel and panel.visible and d.has_ended(), "Results")
+	panel.skip()
+	await wait_seconds(0.3)
+	await capture_frame("results")
+	panel._on_continue_pressed()
+	await wait_seconds(1.6)
+	var meta := get_tree().current_scene
+	check(meta.scene_file_path.ends_with("endless/meta.tscn"), "Continue to Bones")
+	await capture_frame("meta")
+	var balance := Run.bones
+	meta.buy("start")
+	check(Run.bones == balance - 8 and Run.mode_progress.get("start") == 1, "Buy rank")
+	Run.load_run()
+	check(Run.bones == balance - 8 and Run.mode_progress.get("start") == 1, "Reload rank")
+	for button in meta.find_children("*", "Button", true, false):
+		if button.text == "Play":
+			button.pressed.emit()
+			break
+	await wait_seconds(1.6)
+	var next := get_tree().current_scene
+	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 4 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
+	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
+	get_tree().quit(int(failures > 0))

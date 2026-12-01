@@ -13,7 +13,7 @@ extends RefCounted
 const Props := preload("res://scripts/town_props.gd")
 const WorldMesh := preload("res://scripts/world/world_mesh.gd")
 
-const RUT := Color(0.44, 0.40, 0.35)
+const RUT := Color("#bd9874")
 const STRAW := Color(0.86, 0.80, 0.62)
 const SCRAP := Color(0.55, 0.50, 0.43)
 const GUTTER := Color(0.22, 0.17, 0.11)
@@ -24,9 +24,9 @@ const PAVED_Y := 0.045
 ## density along wall bases (chance per 0.6 u), kerbs + gutters, planters, leaves.
 const LOOK := {
 	"slums": [
-		{"stones": 70, "straw": 18, "scraps": 12, "ruts": true, "tufts": 0.55, "kerbs": false, "planters": 0, "leaves": 0},
-		{"stones": 35, "straw": 6, "scraps": 4, "ruts": true, "tufts": 0.35, "kerbs": false, "planters": 0, "leaves": 0},
-		{"stones": 18, "straw": 0, "scraps": 0, "ruts": false, "tufts": 0.16, "kerbs": false, "planters": 0, "leaves": 10},
+		{"stones": 105, "straw": 18, "scraps": 12, "ruts": true, "tufts": 0.55, "kerbs": false, "planters": 0, "leaves": 0},
+		{"stones": 53, "straw": 6, "scraps": 4, "ruts": true, "tufts": 0.35, "kerbs": false, "planters": 0, "leaves": 0},
+		{"stones": 28, "straw": 0, "scraps": 0, "ruts": false, "tufts": 0.16, "kerbs": false, "planters": 0, "leaves": 10},
 	],
 	"merchant": [
 		{"stones": 30, "straw": 6, "scraps": 10, "ruts": false, "tufts": 0.2, "kerbs": true, "planters": 4, "leaves": 30},
@@ -65,6 +65,8 @@ func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value
 ## "square" (Rect2, merchant planters go round it).
 func build(info: Dictionary) -> void:
 	_paved.assign(info.get("paved", []))
+	if style == "slums":
+		_weather_paving(stage == 2 and info.has("streets"))
 	for p: Vector3 in info.get("doors", []):
 		_avoid.append(Vector3(p.x, 1.3, p.z))
 	for p: Vector3 in info.get("gates", []):
@@ -83,10 +85,21 @@ func build(info: Dictionary) -> void:
 			_kerb(k[0], k[1])
 		for g: Vector3 in info.get("gutters", []):
 			_gutter(g)
-	for i in int(_look["stones"]):
+	for i in ceili(float(_look["stones"]) * 0.5):
 		var p := _spot(streets, 0.15, style == "slums")
 		if p.is_finite():
-			_stone_cluster(p)
+			var lines: Array = info.get("ruts", [])
+			if _look["ruts"] and not lines.is_empty():
+				var track: Vector3 = lines[_rng.randi() % lines.size()]
+				p.x = clampf(p.x, track.y, track.z)
+				p.z = track.x + _rng.randf_range(-0.9, 0.9)
+			elif not _paved.is_empty():
+				var rect := _paved[_rng.randi() % _paved.size()]
+				p.x = clampf(p.x, rect.position.x, rect.end.x)
+				p.z = rect.end.y + _rng.randf_range(-0.2, 0.6)
+			if not _near_avoid(p, 0.2) and _d.call("is_free", p, 0.2):
+				p.y = _ground_y(p)
+				_stone_cluster(p)
 	for i in int(_look["straw"]):
 		var p := _spot(streets, 0.3, true)
 		if p.is_finite():
@@ -157,6 +170,99 @@ func _add(kind: String, p: Vector3, yaw: float, s: float, tilt := Vector3.ZERO, 
 
 
 # ---------------------------------------------------------------------- slums
+## Fan UVs measure distance to the rounded outline. The material uses the
+## screen derivative to keep the nib narrow on full stones and small fragments.
+static func _paving_block(size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_size := Vector2(size.x, size.z) * 0.5
+	var rim: Array[Vector3] = []
+	for corner in 4:
+		var angle := (corner + 0.5) * PI * 0.5
+		var centre := Vector2(signf(cos(angle)), signf(sin(angle))) * (half_size - Vector2.ONE * 0.041)
+		for step in 3:
+			var dir := Vector2.from_angle((corner + step * 0.5) * PI * 0.5)
+			var outer := centre + dir * 0.041
+			rim.append(Vector3(outer.x, size.y, outer.y))
+	st.set_normal(Vector3.UP)
+	st.set_color(Color.WHITE)
+	for i in rim.size():
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(Vector3.UP * size.y)
+		st.set_uv(Vector2(0.0, 0.5))
+		st.add_vertex(rim[i])
+		st.add_vertex(rim[(i + 1) % rim.size()])
+	st.index()
+	return st.commit()
+
+
+func _square_paving_density(p: Vector3) -> float:
+	# A worn apron at the well, a winding route through each street,
+	# and intermittent patches outside the street-front shops.
+	var band := roundf(p.z / 19.0) * 19.0
+	var route := absf(p.z - band - 1.7 * sin(p.x * 0.21 + band))
+	var well := Vector2(p.x * 0.82, p.z).length() - 4.5
+	var apron := Vector2(sin(p.x * 0.24 + band) * 5.0, absf(p.z - band) - 4.0).length() - 1.6
+	var cross_route := absf(p.x - 2.5 * sin(p.z * 0.28) + 1.6) - 3.55
+	var road_width := 1.5 + 0.85 * sin(p.x * 0.37 + band) + 0.6 * cos(p.x * 0.17)
+	var edge := minf(minf(well, cross_route), minf(route - road_width, apron))
+	return 1.0 - smoothstep(-0.45, 0.85, edge + 0.35 * sin(p.z * 1.7 + p.x * 0.8))
+
+
+## Shift the outermost cobbles into islands. The three slab batches per patch
+## are visual only. Use a dedicated seed to keep dressing positions stable.
+func _weather_paving(draw_square_paths: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1183
+	for child in _d.get_children():
+		if not child is MultiMeshInstance3D:
+			continue
+		var mm: MultiMesh = child.multimesh
+		if not mm or not mm.mesh or not is_equal_approx(mm.mesh.get_aabb().size.y, PAVED_Y):
+			continue
+		var extents := mm.mesh.get_aabb().size
+		var stone := Ink.material(Color("#f9d9a8"), &"Stone").duplicate() as ShaderMaterial
+		stone.set_shader_parameter("use_vertex_color", true)
+		stone.set_shader_parameter("street_dust", false)
+		stone.set_shader_parameter("uv_edge_ink", true)
+		var columns := maxi(2, roundi(extents.x / (0.34 if draw_square_paths else 0.29)))
+		var width := extents.x / columns
+		var depth := extents.z * 0.5
+		mm.mesh = _paving_block(Vector3(width, extents.y, depth))
+		child.material_override = stone
+		var positions: Array[Transform3D] = []
+		var colors := PackedColorArray()
+		for i in mm.instance_count:
+			var slab := mm.get_instance_transform(i)
+			for row in 2:
+				var x := -extents.x * 0.5
+				for column in columns + row:
+					var span := width
+					if row == 1 and (column == 0 or column == columns):
+						span *= 0.5
+					var xf := slab.translated_local(Vector3(x + span * 0.5, 0, (row - 0.5) * depth))
+					x += span
+					var interior := _on_paving(xf.origin, -0.82)
+					var chance := 0.96 if interior else (0.56 if _on_paving(xf.origin, -0.4) else 0.14)
+					if draw_square_paths:
+						chance *= _square_paving_density(xf.origin)
+					if rng.randf() > chance:
+						continue
+					if not interior:
+						xf.origin += Vector3(rng.randf_range(-0.16,0.16),0,rng.randf_range(-0.18,0.18))
+					var shrink := rng.randf_range(0.58, 0.79) if rng.randf() < 0.06 else 1.0
+					xf.basis = xf.basis.rotated(Vector3.UP, rng.randf_range(-0.06,0.06))
+					xf.basis = xf.basis * Basis.from_scale(Vector3(span / width * shrink,1,rng.randf_range(0.9,1.0)))
+					positions.append(xf)
+					colors.append(Color.WHITE.darkened(rng.randf_range(0.0, 0.075)))
+		mm.instance_count = 0
+		mm.use_colors = true
+		mm.instance_count = positions.size()
+		for i in positions.size():
+			mm.set_instance_transform(i, positions[i])
+			mm.set_instance_color(i, colors[i])
+
+
 ## A pair of wheel ruts along a street: shallow strips in short wobbly
 ## segments, broken where the street is paved, blocked or at a door.
 func _ruts(line: Vector3) -> void:
@@ -214,7 +320,7 @@ func _line_tufts(a: Vector3, b: Vector3, chance: float) -> void:
 		p.y = PAVED_Y if paved else MUD_Y
 		for k in _rng.randi_range(1, 3):
 			var q := p + Vector3(_rng.randf_range(-0.2, 0.2), 0, _rng.randf_range(-0.12, 0.12))
-			_add("tuft", q, _rng.randf() * TAU, _rng.randf_range(0.7, 1.25))
+			_add("tuft", q, _rng.randf() * TAU, _rng.randf_range(0.65, 1.15))
 		if not paved and _rng.randf() < 0.2:
 			_stone_cluster(p + Vector3(_rng.randf_range(-0.3, 0.3), 0, 0.25))
 
@@ -222,7 +328,7 @@ func _line_tufts(a: Vector3, b: Vector3, chance: float) -> void:
 func _stone_cluster(p: Vector3) -> void:
 	for k in _rng.randi_range(1, 3):
 		var q := p + Vector3(_rng.randf_range(-0.3, 0.3), 0, _rng.randf_range(-0.3, 0.3))
-		_add("stone", q, _rng.randf() * TAU, _rng.randf_range(0.55, 1.35),
+		_add("stone", q, _rng.randf() * TAU, 0.22 + 1.15 * pow(_rng.randf(), 2.4),
 			Vector3(_rng.randf_range(-0.15, 0.15), 0, _rng.randf_range(-0.15, 0.15)))
 
 
@@ -307,7 +413,7 @@ func _flush() -> void:
 		"stone": [_pebble_mesh(), Props.STONE],
 		"scrap": [_k.box(Vector3(0.22, 0.04, 0.12)), SCRAP],
 		"straw": [_k.box(Vector3(0.55, 0.018, 0.03)), STRAW],
-		"rut": [_k.box(Vector3(1.0, 0.02, 0.17)), RUT],
+		"rut": [_rut_mesh(), RUT],
 		"tuft": [WorldMesh.tuft_mesh(), Props.GREEN],
 		"kerb": [Props.slab_mesh(0.95, 0.3, 0.12, 0.03), Props.STONE],
 		"gutter": [_k.box(Vector3(1.0, 0.012, 0.22)), GUTTER],
@@ -318,6 +424,23 @@ func _flush() -> void:
 		var m: Array = meshes[kind]
 		WorldMesh.scatter(_d, m[0], _xf[kind], _k.mat(m[1]), "Ground_" + kind)
 	_xf.clear()
+
+
+## Two tapered strokes share a warm wash along the shallow rut.
+func _rut_mesh() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for band in 2:
+		var z := band * 0.043
+		var width := 0.019 if band == 0 else 0.011
+		var a := Vector3(-0.5, 0.009, z)
+		var b := Vector3(-0.06, 0.009, z - width)
+		var c := Vector3(0.5, 0.009, z + 0.014)
+		var d := Vector3(0.09, 0.009, z + width)
+		for v in [a,b,c,a,c,d]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	return st.commit()
 
 
 ## A low, rounded pebble (flat-shaded enough to get an ink rim).

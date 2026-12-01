@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "plague_07"
+title = "Contagion"
+branch = "Plague"
+description = "Infected townsfolk spread Infection to their neighbours."
+effects = {"unlock_contagion": 1}
+requires = Array[String](["plague_05"])
+tree_position = Vector2(8.576, 6.231)
+cost_pestilence = 40
+cost_bones = 8
+max_level = 1
+capstone = false
+task_key = "dead"
+threshold = 30
+task_text = "Kill 30 townsfolk"

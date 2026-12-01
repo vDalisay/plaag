@@ -1,0 +1,86 @@
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+INFO Draco mesh compression is available, use library at C:\Program Files\Blender Foundation\Blender 4.4\4.4\scripts\addons_core\io_scene_gltf2\extern_draco.dll
+20:20:41 | INFO: Starting glTF 2.0 export
+20:20:41 | INFO: Extracting primitive: Roof_Y0
+20:20:41 | INFO: Primitives created: 6
+20:20:41 | INFO: Extracting primitive: Roof_Y1
+20:20:41 | INFO: Primitives created: 5
+20:20:41 | INFO: Extracting primitive: Roof_Y2
+20:20:41 | INFO: Primitives created: 4
+20:20:41 | INFO: Extracting primitive: Timberwork
+20:20:41 | INFO: Primitives created: 9
+20:20:41 | INFO: Finished glTF 2.0 export in 0.0721430778503418 s
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+
+20:20:41 | INFO: Starting glTF 2.0 export
+20:20:41 | INFO: Extracting primitive: Roof_Y0
+20:20:41 | INFO: Primitives created: 6
+20:20:41 | INFO: Extracting primitive: Roof_Y1
+20:20:41 | INFO: Primitives created: 5
+20:20:41 | INFO: Extracting primitive: Roof_Y2
+20:20:41 | INFO: Primitives created: 4
+20:20:41 | INFO: Extracting primitive: Timberwork
+20:20:41 | INFO: Primitives created: 9
+20:20:41 | INFO: Finished glTF 2.0 export in 0.06823182106018066 s
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+
+20:20:41 | INFO: Starting glTF 2.0 export
+20:20:41 | INFO: Extracting primitive: Roof_Y0
+20:20:42 | INFO: Primitives created: 6
+20:20:42 | INFO: Extracting primitive: Roof_Y1
+20:20:42 | INFO: Primitives created: 5
+20:20:42 | INFO: Extracting primitive: Roof_Y2
+20:20:42 | INFO: Primitives created: 4
+20:20:42 | INFO: Extracting primitive: Timberwork
+20:20:42 | INFO: Primitives created: 9
+20:20:42 | INFO: Finished glTF 2.0 export in 0.08074665069580078 s
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+
+20:20:42 | INFO: Starting glTF 2.0 export
+20:20:42 | INFO: Extracting primitive: Roof_Y0
+20:20:42 | INFO: Primitives created: 6
+20:20:42 | INFO: Extracting primitive: Roof_Y1
+20:20:42 | INFO: Primitives created: 5
+20:20:42 | INFO: Extracting primitive: Roof_Y2
+20:20:42 | INFO: Primitives created: 4
+20:20:42 | INFO: Extracting primitive: Sign
+20:20:42 | INFO: Primitives created: 3
+20:20:42 | INFO: Extracting primitive: Timberwork
+20:20:42 | INFO: Primitives created: 9
+20:20:42 | INFO: Finished glTF 2.0 export in 0.06358027458190918 s
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+
+20:20:42 | INFO: Starting glTF 2.0 export
+20:20:42 | INFO: Extracting primitive: Roof_Y0
+20:20:42 | INFO: Primitives created: 7
+20:20:42 | INFO: Extracting primitive: Roof_Y1
+20:20:42 | INFO: Primitives created: 6
+20:20:42 | INFO: Extracting primitive: Roof_Y2
+20:20:42 | INFO: Primitives created: 7
+20:20:42 | INFO: Extracting primitive: Timberwork
+20:20:42 | INFO: Primitives created: 9
+20:20:42 | INFO: Finished glTF 2.0 export in 0.058130502700805664 s
+WARN (bke.appdir): C:\Users\blender\git\blender-v440\blender.git\source\blender\blenkernel\intern\appdir.cc:1189 tempdir_session_create: Could not generate a temp file name for 'C:\Windows\TEMP\blender_a07948', falling back to 'C:\Windows\TEMP\'
+
+20:20:42 | INFO: Starting glTF 2.0 export
+20:20:42 | INFO: Extracting primitive: Roof_Y0
+20:20:42 | INFO: Primitives created: 6
+20:20:42 | INFO: Extracting primitive: Roof_Y1
+20:20:42 | INFO: Primitives created: 5
+20:20:42 | INFO: Extracting primitive: Roof_Y2
+20:20:42 | INFO: Primitives created: 5
+20:20:42 | INFO: Extracting primitive: Timberwork
+20:20:42 | INFO: Primitives created: 10
+20:20:42 | INFO: Finished glTF 2.0 export in 0.06130838394165039 s
+
+Blender 4.4.3 (hash 802179c51ccc built 2025-04-29 15:39:58)
+Unable to remove directory
+Unable to remove directory
+Unable to remove directory
+Unable to remove directory
+Unable to remove directory
+Unable to remove directory
+Unable to remove directory
+
+Blender quit

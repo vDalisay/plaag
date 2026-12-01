@@ -1,7 +1,7 @@
 [gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/district.gd" id="1_district"]
-[ext_resource type="Shader" path="res://shaders/parchment_ink.gdshader" id="2_shader"]
+[ext_resource type="Shader" path="res://shaders/ink/page.gdshader" id="2_shader"]
 [ext_resource type="Script" path="res://scripts/parchment_overlay.gd" id="3_overlay"]
 [ext_resource type="Script" path="res://scripts/game/follow_camera.gd" id="4_camera"]
 [ext_resource type="PackedScene" path="res://scenes/game/lead_rat.tscn" id="5_rat"]
@@ -10,7 +10,7 @@
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
-background_color = Color(0.24, 0.22, 0.20, 1)
+background_color = Color(0.89412, 0.76863, 0.61176, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.62, 0.68, 0.78, 1)
 ambient_light_energy = 0.26
@@ -39,7 +39,7 @@ fov = 45.0
 far = 220.0
 script = ExtResource("4_camera")
 target_path = NodePath("../LeadRat")
-pitch_deg = 62.0
+pitch_deg = 65.0
 distance = 30.0
 bounds = Rect2(-34, -34, 68, 68)
 

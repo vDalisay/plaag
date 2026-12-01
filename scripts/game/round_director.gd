@@ -27,6 +27,8 @@
 class_name RoundDirector
 extends Node
 
+const ModeConfig := preload("res://scripts/data/mode_config.gd")
+
 signal stats_changed
 signal round_ended(reason: String)       # "timer", "lead_rat_died" or "exterminator_beaten"
 signal vigilance_changed(v: float)
@@ -83,7 +85,17 @@ var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound sign
 var _bites_for_spawn := 0
 
 
+var config: ModeConfig = preload("res://data/candle/config.tres")
+var _streaming_round := false
+
+
 func _ready() -> void:
+	var run := get_node_or_null("/root/Run")
+	if run:
+		config = run.config
+		_streaming_round = run.mode == "endless"
+	if config.outcry_deaths > 0:
+		outcry_deaths = config.outcry_deaths
 	add_to_group("round_director")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	time_left = round_length
@@ -97,7 +109,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _ended or get_tree().paused:
 		return
-	time_left = maxf(0.0, time_left - delta)
+	if config.candle_seconds > 0:
+		time_left = maxf(0.0, time_left - delta)
 	elapsed += delta
 	vigilance = vigilance_at(elapsed)
 	if absf(vigilance - _vigilance_sent) >= 0.005:
@@ -108,12 +121,14 @@ func _process(delta: float) -> void:
 			vigilance_tier = tier
 			vigilance_tier_changed.emit(tier)
 	_track_colony()
-	if time_left <= 0.0:
+	if config.candle_seconds > 0 and time_left <= 0.0:
 		end_round("timer")
 
 
 ## Vigilance after `t` seconds of this Round in the current Year.
 func vigilance_at(t: float) -> float:
+	if not config.minute_intervals.is_empty():
+		return floorf(t / 60.0)
 	return start_vigilance + t / 60.0 * (1.0 + 0.1 * float(year() - START_YEAR))
 
 
@@ -179,6 +194,8 @@ func has_ended() -> bool:
 
 ## Ends the Round once: emits round_ended and pauses the world.
 func end_round(reason: String) -> void:
+	if reason not in config.end_reasons:
+		return
 	if _ended:
 		return
 	_ended = true
@@ -255,6 +272,8 @@ func register_townsperson(t: Node3D) -> void:
 	if inf == null:
 		return
 	_registered[id] = true
+	if _streaming_round:
+		t.tree_exiting.connect(_forget_person.bind(id), CONNECT_ONE_SHOT)
 	population += 1
 	# Someone registered late may already be sick or dead.
 	if inf.is_dead():
@@ -294,6 +313,8 @@ func _watch_house(h: Node) -> void:
 	var key := Vector2i(h.get_instance_id(), 2)
 	if not _watched.has(key):
 		_watched[key] = true
+		if _streaming_round:
+			h.tree_exiting.connect(_forget_watched.bind(key), CONNECT_ONE_SHOT)
 		h.connect("house_died", _on_house_died.bind(h))
 
 
@@ -312,6 +333,8 @@ func _watch_exterminator(n: Node) -> void:
 	var id := n.get_instance_id()
 	if not _watched.has(Vector2i(id, 0)):
 		_watched[Vector2i(id, 0)] = true
+		if _streaming_round:
+			n.tree_exiting.connect(_forget_exterminator.bind(id), CONNECT_ONE_SHOT)
 		n.connect("beaten", _on_exterminator_beaten.bind(n))
 	# Bites on the boss count too (it is never registered as a townsperson).
 	var inf := n.get_node_or_null("Infection")
@@ -324,7 +347,7 @@ func _on_exterminator_beaten(n: Node = null) -> void:
 	if _ended:
 		return
 	bones += EXTERMINATOR_BONES
-	bounty = EXTERMINATOR_BONES
+	bounty += EXTERMINATOR_BONES
 	stats_changed.emit()
 	payout.emit("bones", EXTERMINATOR_BONES, _where(n as Node3D))
 	end_round("exterminator_beaten")
@@ -360,7 +383,9 @@ func _on_node_added(n: Node) -> void:
 		register_townsperson.call_deferred(n)
 	# The Lead Rat joins its group in its own _ready, after node_added: check
 	# later, by id in case the node is gone by then.
-	if n is Node3D:
+	if n is House:
+		_watch_house(n)
+	if n is CharacterBody3D:
 		_watch_lead_rat_id.call_deferred(n.get_instance_id())
 
 
@@ -404,7 +429,7 @@ func add_scrap(p: int, b: int, pos: Vector3) -> void:
 
 ## Adds `n` deaths to the Outcry; emits outcry_full the first time it fills.
 func add_outcry(n: int) -> void:
-	if _ended:
+	if _ended or config.exterminator_period > 0.0:
 		return
 	outcry_count += n
 	outcry = clampf(float(outcry_count) / float(maxi(1, outcry_deaths)), 0.0, 1.0)
@@ -433,3 +458,16 @@ func _on_bitten(chunk: float, t: Node3D) -> void:
 
 func _where(t: Node3D) -> Vector3:
 	return t.global_position if t != null and is_instance_valid(t) and t.is_inside_tree() else Vector3.ZERO
+
+
+func _forget_person(id: int) -> void:
+	_registered.erase(id)
+
+
+func _forget_watched(key: Vector2i) -> void:
+	_watched.erase(key)
+
+
+func _forget_exterminator(id: int) -> void:
+	_watched.erase(Vector2i(id, 0))
+	_watched.erase(Vector2i(id, 1))

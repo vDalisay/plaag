@@ -329,9 +329,7 @@ func _finish_flask() -> void:
 	_free_telegraph()
 	var patch := WeaponComponent.FirePatch.new()
 	patch.name = "AlchemyFire"
-	patch.radius = flask_radius
-	patch.duration = flask_burn_time
-	patch.delay = 0.15
+	patch.setup(_props, flask_radius, flask_burn_time, 0.15)
 	patch.position = _flask_at
 	var world: Node = get_parent() if get_parent() != null else get_tree().root
 	world.add_child(patch)

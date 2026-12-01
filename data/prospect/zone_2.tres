@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/prospect/zone.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "zone_2"
+title = "The Market Square"
+town_seed = 4552
+themes = Array[String](["market", "square"])
+types = Array[String](["plain", "broom"])
+hygiene = 0.06
+interval = 3.92
+premium = 0.45
+outcry_deaths = 5
+exterminator_scene_path = "res://scenes/game/rat_catcher.tscn"
+exterminator_title = "The Rat-catcher"
