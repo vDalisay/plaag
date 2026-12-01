@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Plaag â€” Danse Macabre</title>
+<style>
+*{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;overflow:hidden;background:url(../frame_nohud.png) no-repeat 0 0}
+svg{display:block;--ink:#201910;--bone:#e0c49a;fill:var(--ink)}text{font-family:"Sitka Banner",Georgia,serif;font-weight:400}
+.caps,.head,.ability{font-weight:700}.caps{font-size:16px;letter-spacing:1px}.head{font-size:33px}.number{font-size:46px}.small{font-size:19px}.ability{font-size:23px}
+.on-page{paint-order:stroke;stroke:#c8a47a;stroke-width:1.8px;stroke-linejoin:round}.light text{fill:var(--bone);stroke:none}.cut{fill:var(--bone)}.line{fill:none;stroke:var(--bone);stroke-width:1.5;stroke-linecap:round}.rough{filter:url(#edge)}
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" aria-label="Danse Macabre in-Round HUD">
+<defs>
+<filter id="edge" x="-4%" y="-4%" width="108%" height="108%"><feTurbulence baseFrequency=".17" numOctaves="2" seed="41" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.1"/></filter>
+<!-- Bone left in relief, with hollows gouged down to ink. -->
+<g id="skull">
+<path d="M1 22Q-3 9 7 3Q19 -4 30 3Q38 7 36 18L32 23L34 29L29 32L27 40L14 38L11 30L4 29Z"/>
+<path class="cut" d="M4 20Q0 9 11 5Q24 0 30 7L33 13L30 19L25 20L27 25L31 26L26 29L24 35L21 34L22 30L19 30L18 35L15 34L15 28L9 25L6 24Z"/>
+<path d="M7 16Q12 11 17 16L15 22L10 22ZM23 14L30 12L29 18L24 20ZM18 21L21 18L23 25L18 26ZM5 13Q9 5 18 5L10 9ZM9 26L17 27L16 29Z"/>
+<path class="cut" d="M11 33L17 37L24 38L28 34L26 40L16 40Z"/>
+</g>
+<g id="ribs">
+<path d="M3 2Q17 -4 35 4L32 22L25 34L20 43L12 42L12 31Q-2 23 0 8Z"/>
+<path class="cut" d="M4 4L15 7L28 5L30 7L17 12L5 8ZM3 10L14 14L14 17L4 14ZM20 14L32 9L29 14L20 18ZM4 17L14 20L14 23L6 21ZM19 21L30 16L28 21L18 25ZM7 24L15 27L14 29L9 28ZM18 28L27 23L25 28L17 32ZM15 33L21 32L19 35L15 36ZM14 38L19 37L18 40L14 41Z"/>
+</g>
+<g id="keeper" class="rough">
+<!-- A winding sheet wraps around the stooped candle bearer. -->
+<path d="M6 140Q17 111 18 91Q15 69 22 47Q26 20 46 12L62 11Q75 13 80 27L74 40L70 48L78 62L69 82L58 89L56 101L73 130L82 140L63 137L70 146L47 143L30 146L31 140L12 145L17 136Z"/>
+<path class="cut" d="M22 124Q34 99 27 80Q22 60 39 38Q30 58 31 69L38 53L32 80Q40 108 22 124ZM30 44Q31 24 55 17Q39 25 30 44ZM36 44Q41 25 58 20L63 20Q48 25 36 44ZM16 138Q36 128 40 95Q37 126 27 136ZM41 139L47 103L46 134L57 139ZM62 131L53 106L65 128Z"/>
+<path class="cut" d="M22 64Q23 50 30 43L24 60ZM25 67L27 57L26 69ZM17 131L23 115L20 127ZM36 131L40 119L38 131ZM43 126L45 114L44 127ZM52 137L49 122L53 134ZM58 135L54 122L60 134ZM34 32L40 24L38 29ZM39 30L49 21L44 27Z"/>
+<use href="#skull" transform="translate(43 20) rotate(13 17 18) scale(.93)"/>
+<use href="#ribs" transform="translate(36 58) rotate(7)"/>
+<!-- Draped elbow and ulna reach under the saucer. -->
+<path d="M40 56L50 57L52 64L57 83L82 72L84 66L89 65L87 72L95 68L100 67L96 73L86 80L55 94L49 91L37 67Z"/>
+<path class="cut" d="M40 61L46 61L53 87L50 85ZM55 87L81 75L83 76L57 90ZM86 73L92 70L88 75Z"/>
+<path d="M63 74Q80 78 88 69L111 64L107 69L96 75L93 80L76 81ZM89 65L87 34L102 32L103 64L108 65L107 68L85 72L81 69Z"/>
+<path class="cut" d="M91 36L99 35L99 61L96 64L95 43L94 51L92 48ZM84 69L104 65L100 68ZM91 30Q83 24 94 13L97 5Q104 21 97 29L94 34Z" stroke="#201910" stroke-width="2.3"/>
+<path d="M93 29Q92 22 97 16L96 28Z"/>
+<path class="cut" d="M17 100l5 -12l-3 17ZM21 91l2 -6l1 2ZM28 113l5 -14l-2 12ZM30 142l8 -9l-5 10ZM65 135l7 2l3 4ZM24 48l5 -9l-3 8ZM61 15l9 1l2 3ZM35 75l2 6l-1 4ZM47 64l4 7l-2 -1ZM64 84l7 -4l-2 3Z"/>
+<path fill="#efdcc0" d="M23 77l2 -6l-.6 6ZM20 87l1.5 -4l.2 2ZM28 48l1.8 -4l-.6 4ZM40 30l3 -4l-1 3ZM35 120l2 -5l-.5 4ZM37 115l1 -3l.4 2ZM57 129l2 3l-1.6 -.8ZM69 138l4 2l-2 .4Z"/>
+</g>
+<g id="bell" class="rough">
+<path d="M-1 -15L4 -16L3 5L12 7L10 13L-8 12L-9 7L-2 4Z"/>
+<path d="M-5 14Q-21 17 -21 38Q-23 51 -33 57L-32 64Q0 76 33 63L32 57Q20 47 20 32Q18 17 7 14L6 9L-4 9Z"/>
+<path class="cut" d="M-14 40Q-15 21 -3 19Q-10 23 -11 40L-19 54ZM-7 21L-4 20L-8 33ZM-26 57Q1 65 26 56L29 59Q2 68 -28 60ZM-26 63Q0 70 27 62Q3 73 -26 63Z"/><path d="M-6 69Q0 83 7 68Z"/>
+<path class="cut" d="M-19 31l4 -8l-1 6ZM11 24l4 4l1 5ZM11 38l4 9l-3 -3ZM-30 62l7 2l-5 1Z"/>
+</g>
+<g id="dance" class="rough">
+<!-- Death reels forward, head turned back toward the captive. -->
+<path d="M4 106L13 85L19 67L17 49L20 33L34 21L52 22L58 33L49 47L44 62L45 80L51 94L43 91L47 104L34 98L27 108L25 99L15 108L17 98Z"/>
+<use href="#skull" transform="translate(28 2) rotate(12 17 20) scale(.72)"/>
+<use href="#ribs" transform="translate(21 34) scale(.72) rotate(-8)"/>
+<path class="cut" d="M20 88L28 60L24 83L15 101ZM31 91L35 64L34 88L39 96ZM19 55L20 42L27 33L23 43Z"/>
+<path d="M22 98L28 102L16 117L18 129L13 132L10 115ZM32 98L40 99L43 111L30 118L26 127L19 126L24 115L35 108ZM11 128L18 126L25 132L24 135L12 134ZM19 125L26 123L34 127L37 131L21 130Z"/>
+<path class="cut" d="M15 115L23 105L16 118ZM28 116L39 109L32 115Z"/>
+<path d="M37 33L44 30L52 35L59 48L75 41L84 38L89 40L85 44L78 45L57 56L52 53L42 39Z"/>
+<path class="cut" d="M46 35L50 37L56 49L54 49ZM58 51L77 43L62 51ZM80 42L86 40L84 42Z"/>
+<!-- Stooped catcher, broad felt hat, hooked nose, belted coat and rat pole. -->
+<path d="M89 22L98 19L101 8L112 5L124 12L127 21L138 29L138 32L125 31L123 40L119 46L127 48L137 65L136 74L128 80L133 102L118 108L110 103L99 107L92 103L99 85L102 62L89 55L80 46L78 44L80 40L86 41L93 46L103 49L106 44L99 42L98 38L93 37L99 29L89 26Z"/>
+<path class="cut" d="M94 23L108 21L122 24L131 28L116 26ZM102 18L106 9L112 8L107 14ZM101 30L109 30L105 33L101 33L98 36L104 36L102 39L108 39L111 35L110 41L106 44L115 41L118 33L121 32L117 43L110 48L106 46L104 43L100 42ZM84 43L93 50L103 54L99 55L90 51ZM106 52L112 47L108 66L103 70ZM102 72L124 66L125 70L102 76ZM101 99L109 76L106 94ZM111 101L115 76L117 98ZM129 60L133 66L127 73L124 70Z"/>
+<path d="M101 31L106 30L105 32L102 33ZM103 37L108 35L106 38Z"/><path class="cut" d="M108 18L111 10L110 18ZM114 19L115 12L116 19ZM119 20L118 14L121 21ZM112 51L116 46L113 58ZM116 57L121 47L118 59ZM120 60L124 50L122 61ZM119 95L121 79L122 94ZM124 96L125 80L127 97ZM95 51L98 51L101 53ZM34 85L37 73L36 85ZM22 94L27 80L24 94Z"/>
+<path d="M99 104L108 105L104 118L96 126L99 130L95 133L81 133L82 129L89 125L96 115ZM115 105L126 104L124 116L131 128L137 130L140 134L125 134L122 129L115 118Z"/>
+<path class="cut" d="M96 119L102 109L99 118ZM118 111L121 109L120 118L125 126Z"/>
+<path d="M125 86L149 5L152 5L128 88Z"/><path d="M150 10Q132 5 138 -9Q147 -17 155 -7Q161 5 150 10ZM149 7Q158 3 152 -7Q145 -14 140 -6Q137 2 149 7Z" fill-rule="evenodd"/>
+<path class="cut" d="M17 69l4 -11l-2 12ZM10 99l5 -7l-2 8ZM37 96l4 -4l2 7ZM53 45l3 4l-1 1ZM94 25l9 -2l-4 3ZM121 16l5 4l-2 1ZM126 52l5 4l1 4ZM100 91l4 -10l-2 9ZM112 99l1 -9l2 6ZM122 106l3 -5l2 3ZM88 128l4 -3l-1 3Z"/>
+<path fill="#efdcc0" d="M20 74l2 -5l-.7 4ZM29 85l1.6 -4l.2 2ZM28 90l1 -2l.3 2ZM112 22l6 .1l-4 .9ZM128 59l2 2l-1 .6ZM122 80l.6 4l-1 1ZM119 90l.8 3l-1 .6Z"/>
+</g>
+</defs>
+<g transform="translate(35 24)">
+<use href="#keeper" transform="translate(-7 -6) scale(1.25)"/>
+<text x="143" y="37" class="on-page caps">CANDLE</text><text x="141" y="77" class="on-page number">0:53</text><text x="242" y="74" class="on-page small">/ 2:00</text>
+<text x="143" y="108" class="on-page caps">LEAD RAT</text><text x="298" y="108" class="on-page small" text-anchor="end">6 / 8</text>
+<g transform="translate(143 119) scale(.93 1)">
+<defs><path id="cranium" d="M1 5L4 1L11 0L16 3L17 9L14 12L13 16L10 15L9 17L6 15L4 15L4 12L1 10Z"/>
+<g id="life"><use href="#cranium"/><path class="cut" d="M3 6L8 7L7 10L4 10ZM10 7L15 5L14 9L11 10ZM8 12L10 10L11 13L8 14Z"/></g></defs>
+<use href="#life" x="0"/><use href="#life" x="22"/><use href="#life" x="44"/><use href="#life" x="66"/><use href="#life" x="88"/><use href="#life" x="110"/><g stroke="#201910" stroke-width="1.6" fill="none"><use href="#cranium" x="132"/><use href="#cranium" x="154"/></g><path fill="none" stroke="#201910" stroke-width="1" d="M136 7l3 1m3 -1l3 -1m13 1l3 1m3 -1l3 -1"/></g>
+<g class="light" transform="translate(1 179)">
+<path class="rough" d="M-5 3L66 0L64 3L147 1L149 -2L308 0L304 5L311 4L308 49L313 54L171 56L168 54L40 57L43 54L-6 55L-2 49Z"/>
+<text x="8" y="23" class="caps">COLONY</text><text x="108" y="23" class="small">511 Adults</text><text x="294" y="23" class="small" text-anchor="end">+4 Pups</text>
+<text x="8" y="47" class="caps">PESTILENCE</text><text x="143" y="47" class="on-page small" text-anchor="end">11</text><text x="184" y="47" class="caps">BONES</text><text x="294" y="47" class="small" text-anchor="end">13</text></g>
+</g>
+<g transform="translate(1877 30)" text-anchor="end">
+<g class="rough"><path d="M-86 94L-80 -16L-85 -20L-18 -17L-20 -9L-35 -10L-74 25L-76 90ZM-74 14L-47 -10L-73 -11Z" fill-rule="evenodd"/>
+<path class="cut" d="M-78 -17L-42 -15L-70 -14ZM-80 65L-77 32L-78 62Z"/>
+<path d="M-40 -13L-34 -12L-34 2L-39 4Z"/></g><use href="#bell" transform="translate(-36 9) rotate(-13) scale(.87)"/>
+<text x="-97" y="21" class="on-page caps">ANNO 1347</text><text x="-97" y="57" class="on-page head">The Market Square</text>
+<g class="light"><path class="rough" d="M-373 77L-246 76L-250 73L-74 73L-76 84L-77 134L-70 139L-183 142L-191 139L-373 142L-368 134L-370 123L-367 118L-371 89L-365 84Z"/>
+<text x="-357" y="103" class="caps" text-anchor="start">OUTCRY</text>
+<g transform="translate(-269 86)"><path d="M0 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M8 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M16 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M24 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M37 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M45 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M53 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M61 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M74 15l3 -14l3 -1l-3 15Z" class="cut"/><path d="M82 15l3 -14l3 -1l-3 15Z" fill="none" stroke="#b09a78" stroke-width=".9"/><path d="M90 15l3 -14l3 -1l-3 15Z" fill="none" stroke="#b09a78" stroke-width=".9"/><path d="M98 15l3 -14l3 -1l-3 15Z" fill="none" stroke="#b09a78" stroke-width=".9"/></g>
+<text x="-92" y="104" class="small">9 / 12</text>
+<text x="-357" y="132" class="caps" text-anchor="start">VIGILANCE</text><text x="-92" y="132" class="small">Wary &#183; II/IV</text></g>
+</g>
+<g transform="translate(36 963)" class="light">
+<path class="rough" d="M-9 16L3 13L-3 9L119 6L122 1L240 3L238 7L380 4L374 10L388 11L381 17L384 72L390 76L273 79L246 77L236 82L120 78L115 81L-5 79L1 74L-8 73Z"/>
+<path class="line" d="M147 19L146 67M256 17L255 65" opacity=".6"/>
+<text x="11" y="41" class="ability">SURGE</text><text x="12" y="65" font-size="16">Hold Left Mouse</text>
+<text x="162" y="41" class="ability">RAID</text><text x="163" y="64" font-size="16">E &#183; 40%</text>
+<text x="272" y="41" class="ability">HIDE</text><text x="273" y="64" font-size="16">E &#183; Ready</text>
+<path class="cut" d="M94 32L98 35L107 24L99 41ZM163 70L195 69L194 72L163 73Z"/><path class="line" d="M195 71L239 70" opacity=".55"/>
+</g>
+<g transform="translate(1457 883)">
+<g transform="translate(-35 -28) scale(1.32)">
+<use href="#dance" stroke="#d1af84" stroke-width="2.6" stroke-linejoin="round"/>
+<use href="#dance"/></g>
+<g class="light">
+<path class="rough" d="M-1 155L21 149L69 151L54 147L109 149L131 147L181 150L164 145L178 139L174 82L170 76L272 74L298 77L425 73L420 78L432 78L427 84L429 147L438 151L416 153L429 155L111 156L63 155L12 158Z"/>
+<text x="187" y="99" class="caps">EXTERMINATOR</text><text x="186" y="130" class="head" style="font-size:30px">The Rat-catcher</text>
+<text x="188" y="151" font-size="17"><tspan class="caps">INFECTION</tspan> 23%</text>
+<path d="M342 145L412 144" stroke="#cdb28a"/><path d="M342 142L358 141L358 147L342 148Z" fill="#c17d62"/>
+</g></g>
+</svg></html>
