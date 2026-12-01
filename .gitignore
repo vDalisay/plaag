@@ -47,3 +47,9 @@ Assets/Medieval Village MegaKit[[]Standard]/FBX/
 Assets/Medieval Village MegaKit[[]Standard]/OBJ/
 Assets/Medieval Village MegaKit[[]Standard]/Textures/
 __pycache__/
+
+# Local builds and isolated test runs (tests/run_tests.ps1 writes below builds/test-runs).
+/builds/
+
+# Local Claude Code state: worktrees and scratch files.
+/.claude/
