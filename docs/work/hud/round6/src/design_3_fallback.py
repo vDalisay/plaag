@@ -1,0 +1,60 @@
+"""Render with librsvg when the local Chrome process cannot start."""
+import ctypes as C
+import os
+import sys
+import re
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from PIL import Image
+import numpy as np
+from runpy import run_path
+
+ROOT = Path(__file__).resolve().parents[1]
+bin_path = Path('C:/Program Files/GIMP 3/bin')
+dll_path = os.add_dll_directory(str(bin_path))
+rsvg = C.CDLL(str(bin_path/'librsvg-2-2.dll'))
+cairo = C.CDLL(str(bin_path/'libcairo-2.dll'))
+ptr, string, integer = C.c_void_p, C.c_char_p, C.c_int
+def api(lib,name,result,*args):
+    fn=getattr(lib,name)
+    fn.restype=result
+    fn.argtypes=args
+    return fn
+class Rect(C.Structure):
+    _fields_=[(s,C.c_double) for s in ('x','y','w','h')]
+new=api(rsvg,'rsvg_handle_new_from_data',ptr,string,C.c_size_t,ptr)
+geometry=api(rsvg,'rsvg_handle_get_geometry_for_layer',integer,ptr,string,ptr,ptr,ptr,ptr)
+render=api(rsvg,'rsvg_handle_render_document',integer,ptr,ptr,ptr,ptr)
+surface=api(cairo,'cairo_image_surface_create',ptr,integer,integer,integer)(0,1920,1080)
+context=api(cairo,'cairo_create',ptr,ptr)(surface)
+html=(ROOT/'design_3.html').read_text('utf-8')
+svg=ET.fromstring(re.search(r'<svg.*?</svg>',html,re.S).group())
+ET.register_namespace('','http://www.w3.org/2000/svg')
+items=svg.findall('.//*[@data-box]')
+for i,g in enumerate(items):
+    g.set('id',f'check{i}')
+data=ET.tostring(svg)
+handle=new(data,len(data),None)
+viewport=Rect(0,0,1920,1080)
+assert render(handle,context,C.byref(viewport),None)
+api(cairo,'cairo_surface_flush',None,ptr)(surface)
+buffer=api(cairo,'cairo_image_surface_get_data',ptr,ptr)(surface)
+pixels=np.frombuffer(C.string_at(buffer,1920*1080*4),np.uint8).reshape((1080,1920,4))
+alpha=pixels[:,:,3:4]/255.
+base=Image.open(ROOT.parent/'frame_nohud.png').convert('RGB')
+frames=[]
+for suffix,frame in [('',base),('_stress',base.transpose(Image.Transpose.FLIP_TOP_BOTTOM))]:
+    rgb=np.round(np.array(frame)*(1-alpha)+pixels[:,:,2::-1]).clip(0,255).astype('uint8')
+    frames.append(rgb)
+    Image.fromarray(rgb).save(ROOT/f'design_3{suffix}.png')
+if '--contrast' in sys.argv:
+    check=run_path(str(ROOT/'tools/contrast.py'))
+    for g in items:
+        ink,logical=Rect(),Rect()
+        assert geometry(handle,('#'+g.get('id')).encode(),C.byref(viewport),C.byref(ink),C.byref(logical),None)
+        box=[round(i) for i in [logical.x,logical.y,logical.x+logical.w,logical.y+logical.h]]
+        kind=g.get('data-group')
+        l,t,r,b=box
+        values=[check['measure'](f[t-4:b+4,l-4:r+4].astype(float),[4,4,r-l+4,b-t+4],kind.startswith('red')) for f in frames]
+        print(g.get('data-box'),kind,g.get('data-cap','-'),*(round(i,2) for i in values),'FAIL' if min(values)<check['TARGET'][kind] else '')
+
