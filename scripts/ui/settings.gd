@@ -114,6 +114,10 @@ func load_settings() -> void:
 func _apply_window() -> void:
 	if DisplayServer.get_name() == "headless" or OS.has_feature("web"):
 		return
+	# Launched with `-- --windowed` (tests, probes, screenshots): leave the
+	# window as the command line made it, whatever the saved setting.
+	if "--windowed" in OS.get_cmdline_user_args():
+		return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want and (fullscreen or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 		DisplayServer.window_set_mode(want)

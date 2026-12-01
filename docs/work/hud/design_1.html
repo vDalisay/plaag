@@ -1,0 +1,290 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Plaag HUD - Ashen Vigil</title>
+<style>
+  :root {
+    --plate: rgba(15, 11, 9, 0.80);
+    --plate-soft: rgba(15, 11, 9, 0.70);
+    --edge: rgba(226, 214, 190, 0.20);
+    --bone: #e4dac4;
+    --bone-dim: #a79c86;
+    --bone-faint: rgba(228, 218, 196, 0.20);
+    --crimson: #8e2c25;
+    --crimson-lit: #a6463a;
+    --crimson-empty: rgba(142, 44, 37, 0.16);
+    --ochre: #b58c3e;
+    --ochre-dim: rgba(181, 140, 62, 0.20);
+    --pest: #8d8c5e;
+  }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1920px; height: 1080px; overflow: hidden; position: relative;
+    background: #b89a72 url(frame_nohud.png) no-repeat 0 0;
+    font-family: "Palatino Linotype", "Sitka Banner", Georgia, serif;
+    color: var(--bone);
+    -webkit-font-smoothing: antialiased;
+  }
+  .abs { position: absolute; }
+  .plate {
+    background: var(--plate);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45), inset 0 0 0 1px var(--edge);
+  }
+  .caps {
+    font-family: "Palatino Linotype", serif;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.22em;
+  }
+  .sc {
+    font-family: "Palatino Linotype", serif;
+    font-variant-caps: small-caps;
+    letter-spacing: 0.16em;
+  }
+  .num {
+    font-family: "Palatino Linotype", serif;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  /* ---------- top-left : the Lead Rat and the Colony ---------- */
+  #rat { left: 40px; top: 36px; }
+  .hpbar {
+    width: 330px; height: 13px; padding: 3px;
+    background: rgba(12, 8, 7, 0.86);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(226,214,190,0.34);
+    display: flex; gap: 3px;
+  }
+  .hpbar i { flex: 1; display: block; background: var(--crimson);
+    box-shadow: inset 0 1px 0 rgba(255,220,200,0.10), inset 0 -1px 0 rgba(0,0,0,0.25); }
+  .hpbar i.gone { background: var(--crimson-empty); box-shadow: inset 0 0 0 1px rgba(142,44,37,0.30); }
+  .colony {
+    margin-top: 8px; display: inline-flex; align-items: baseline; gap: 10px;
+    padding: 5px 14px 6px 12px;
+  }
+  .colony .n { font-size: 25px; line-height: 1; color: var(--bone); }
+  .colony .l { font-size: 17px; color: var(--bone-dim); }
+  .colony .p { font-size: 17px; color: var(--bone-dim); }
+  .colony .p b { font-weight: normal; color: var(--bone); font-size: 18px; letter-spacing: 0.04em; }
+  .colony svg { align-self: center; }
+
+  /* ---------- top centre : the town ---------- */
+  #town { left: 50%; top: 28px; transform: translateX(-50%); width: 540px; }
+  #town .plate { padding: 8px 22px 11px; }
+  .district { text-align: center; font-size: 16px; color: var(--bone-dim); letter-spacing: 0.30em; }
+  .district span { color: var(--bone-faint); padding: 0 6px; letter-spacing: 0; }
+  .rule { height: 1px; background: rgba(226,214,190,0.12); margin: 7px 0 8px; }
+  .row3 { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .lab { font-size: 15px; color: var(--bone-dim); }
+  .lab b, .inf b, .p b { font-variant-caps: normal; }
+  .outcry { justify-self: start; }
+  .tally { display: flex; gap: 5px; margin-top: 6px; align-items: flex-end; }
+  .tally i { display: block; width: 2px; height: 14px; background: var(--bone); }
+  .tally i.o { background: var(--bone-faint); }
+  .tally i.g { margin-right: 4px; }
+  .outcry .lab b, .vig .lab b { font-weight: normal; color: var(--bone); letter-spacing: 0.06em; font-size: 15px; }
+  .vig .lab b { font-variant-caps: all-small-caps; letter-spacing: 0.22em; font-size: 16px; }
+  .candle { display: flex; flex-direction: column; align-items: center; padding: 0 26px; }
+  .candle .t { display: flex; align-items: center; gap: 9px; }
+  .candle .t .num { font-size: 31px; line-height: 1; color: var(--bone); letter-spacing: 0.02em; }
+  .wick { width: 128px; height: 3px; margin-top: 7px; background: var(--ochre-dim); position: relative; }
+  .wick::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 44.2%; background: var(--ochre); }
+  .vig { justify-self: end; text-align: right; white-space: nowrap; }
+  .outcry { white-space: nowrap; }
+  .lozenges { display: flex; gap: 11px; margin-top: 8px; padding-right: 2px; justify-content: flex-end; }
+  .lozenges i { display: block; width: 9px; height: 9px; transform: rotate(45deg);
+    box-shadow: inset 0 0 0 1px rgba(226,214,190,0.40); }
+  .lozenges i.past { background: rgba(226,214,190,0.40); box-shadow: none; }
+  .lozenges i.on { background: var(--bone); box-shadow: none; }
+
+  /* ---------- bottom centre : the Exterminator ---------- */
+  #boss { left: 50%; bottom: 38px; transform: translateX(-50%); width: 980px; }
+  #boss .back {
+    position: absolute; left: -60px; right: -60px; top: -12px; bottom: -14px;
+    background: rgba(13, 9, 8, 0.74);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 70px, #000 calc(100% - 70px), transparent 100%);
+  }
+  #boss .head { position: relative; display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px 7px; }
+  #boss .name { font-size: 24px; color: var(--bone); letter-spacing: 0.20em; }
+  #boss .inf { font-size: 16px; color: var(--bone-dim); }
+  #boss .inf b { font-weight: normal; color: var(--bone); font-size: 17px; letter-spacing: 0.04em; }
+  .bossbar {
+    position: relative; height: 9px; padding: 2px;
+    background: rgba(10, 7, 6, 0.92);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(226,214,190,0.32);
+  }
+  .bossbar .in { position: relative; height: 100%; background: rgba(142,44,37,0.10); }
+  .bossbar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 19.4%; background: var(--crimson); }
+  .bossbar .fresh { position: absolute; left: 19.4%; top: 0; bottom: 0; width: 3.6%; background: var(--crimson-lit); }
+
+  /* ---------- bottom left : abilities ---------- */
+  #abil { left: 40px; bottom: 38px; padding: 12px 14px 10px; box-shadow: 0 0 0 1px rgba(0,0,0,0.45); display: flex; gap: 12px; align-items: flex-end; }
+  .slot { display: flex; flex-direction: column; align-items: center; }
+  .box {
+    position: relative; width: 54px; height: 54px;
+    background: rgba(8, 6, 5, 0.70);
+    box-shadow: inset 0 0 0 1px rgba(226,214,190,0.30);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .slot.big .box { width: 66px; height: 66px; box-shadow: inset 0 0 0 1px rgba(226,214,190,0.42); }
+  .box .cool { position: absolute; left: 1px; right: 1px; top: 1px; height: 60%;
+    background: rgba(6, 4, 3, 0.72); border-bottom: 1px solid rgba(226,214,190,0.55); }
+  .box.dim svg { opacity: 0.85; }
+  .key { margin-top: 8px; display: flex; align-items: center; gap: 7px; height: 18px; }
+  .key .k {
+    min-width: 16px; height: 17px; padding: 0 3px; box-sizing: border-box;
+    border: 1px solid rgba(226,214,190,0.45); color: var(--bone);
+    font-size: 12px; line-height: 15px; text-align: center; font-family: "Palatino Linotype", serif;
+  }
+  .key .lab { font-size: 15px; color: var(--bone-dim); letter-spacing: 0.18em; }
+  .slot.cd .key .lab { color: rgba(167,156,134,0.6); }
+
+  /* ---------- bottom right : currencies ---------- */
+  #purse { right: 40px; bottom: 38px; padding: 9px 18px 10px 14px; min-width: 196px; }
+  .cur { display: flex; align-items: center; gap: 10px; }
+  .cur + .cur { margin-top: 5px; padding-top: 6px; border-top: 1px solid rgba(226,214,190,0.10); }
+  .cur .lab { flex: 1; font-size: 15px; }
+  .cur .num { font-size: 25px; line-height: 1; color: var(--bone); text-align: right; min-width: 34px; }
+
+  /* ---------- notice ---------- */
+  #notice { right: 40px; bottom: 136px; padding: 8px 18px 9px 64px;
+    background: rgba(13, 9, 8, 0.72);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 56px);
+    font-size: 17px; color: var(--bone); letter-spacing: 0.22em; }
+</style>
+</head>
+<body>
+
+<!-- Lead Rat health + Colony -->
+<div id="rat" class="abs">
+  <div class="hpbar" title="Lead Rat 6 / 8">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i class="gone"></i><i class="gone"></i>
+  </div>
+  <div class="colony plate">
+    <svg width="26" height="14" viewBox="0 0 26 14">
+      <path d="M2.5 9.6c1.6-3.4 5-5.3 9.2-5.3 3 0 5.2 1 6.8 2.3l3.5.4c1 .1 1.6.6 1.6 1.2 0 .7-.7 1.1-1.7 1.3l-3.3.6c-1.8 1.4-4.2 2.1-7 2.1-3.6 0-6.1-.8-7.6-2 M2.5 9.6C1.6 9 1 8 1.3 6.8" fill="#e4dac4" stroke="#e4dac4" stroke-width=".6" stroke-linejoin="round"/>
+      <path d="M2.6 9.8C.9 10.4.4 11.8 1.4 13" fill="none" stroke="#e4dac4" stroke-width="1" stroke-linecap="round"/>
+      <circle cx="15.6" cy="4.6" r="1.3" fill="#e4dac4"/>
+    </svg>
+    <span class="n num">511</span>
+    <span class="l caps">Colony</span>
+    <span class="p caps"><b class="num">+4</b> Pups</span>
+  </div>
+</div>
+
+<!-- The town: district, Outcry, Candle, Vigilance -->
+<div id="town" class="abs">
+  <div class="plate">
+    <div class="district caps">The Market Square<span>·</span>1347</div>
+    <div class="rule"></div>
+    <div class="row3">
+      <div class="outcry">
+        <div class="lab caps">Outcry&nbsp; <b class="num">9 / 12</b></div>
+        <div class="tally">
+          <i></i><i></i><i></i><i class="g"></i>
+          <i></i><i></i><i></i><i class="g"></i>
+          <i></i><i class="o"></i><i class="o"></i><i class="o"></i>
+        </div>
+      </div>
+      <div class="candle">
+        <div class="t">
+          <svg width="12" height="28" viewBox="0 0 12 28">
+            <path d="M6 1.2C7.6 3.6 8.6 5.4 8.6 7c0 1.6-1.1 2.8-2.6 2.8S3.4 8.6 3.4 7C3.4 5.4 4.6 3.5 6 1.2Z" fill="#b58c3e"/>
+            <path d="M6 10v2.2" stroke="#2a211a" stroke-width="1"/>
+            <path d="M3 12.6h6v12.6H3z" fill="#e4dac4"/>
+            <path d="M8.2 12.6v4.2c0 .8.8.8.8 0v-4.2" fill="#c9bea8"/>
+            <path d="M1 25.6h10v1.6H1z" fill="#a79c86"/>
+          </svg>
+          <span class="num">0:53</span>
+        </div>
+        <div class="wick"></div>
+      </div>
+      <div class="vig">
+        <div class="lab caps">Vigilance&nbsp; <b>Wary</b></div>
+        <div class="lozenges"><i class="past"></i><i class="on"></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Transient notice -->
+<div id="notice" class="abs caps">A house has fallen</div>
+
+<!-- Exterminator -->
+<div id="boss" class="abs">
+  <div class="back"></div>
+  <div class="head">
+    <span class="name sc">The Rat-catcher</span>
+    <span class="inf caps">Infection&nbsp; <b class="num">23%</b></span>
+  </div>
+  <div class="bossbar"><div class="in"><div class="fill"></div><div class="fresh"></div></div></div>
+</div>
+
+<!-- Abilities -->
+<div id="abil" class="abs plate">
+  <div class="slot big">
+    <div class="box">
+      <!-- Surge: the Colony lunging forward -->
+      <svg width="44" height="30" viewBox="0 0 44 30">
+        <path d="M12 19.5c2.4-5.1 7.4-8 13.6-8 4.5 0 7.8 1.5 10.2 3.4l5.2.6c1.4.2 2.4.9 2.4 1.8 0 1-1 1.7-2.5 2l-5 .8c-2.7 2.1-6.3 3.1-10.4 3.1-5.4 0-9.1-1.2-11.4-3" fill="#e4dac4"/>
+        <path d="M12.3 19.7c-2.3 1-3.2 3-2.4 4.9" fill="none" stroke="#e4dac4" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="31.2" cy="11.6" r="2" fill="#e4dac4"/>
+        <path d="M2 12.5h8M4.5 17h5M1 21.5h6" stroke="#e4dac4" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>
+      </svg>
+    </div>
+    <div class="key">
+      <svg width="12" height="17" viewBox="0 0 12 17"><rect x=".7" y=".7" width="10.6" height="15.6" rx="5.3" fill="none" stroke="#e4dac4" stroke-opacity=".7" stroke-width="1.1"/><path d="M6 .8v6.4M.8 7.2h10.4" stroke="#e4dac4" stroke-opacity=".7" stroke-width="1"/><path d="M1.3 6.6V5.6A4.7 4.7 0 0 1 5.4 1.3V6.6Z" fill="#e4dac4"/></svg>
+      <span class="lab caps">Surge</span>
+    </div>
+  </div>
+  <div class="slot cd">
+    <div class="box dim">
+      <!-- Raid: a house, clawed -->
+      <svg width="36" height="34" viewBox="0 0 36 34">
+        <path d="M5 15 18 4l13 11M8 13.2V30h20V13.2" fill="none" stroke="#e4dac4" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M13 30v-7h6v7" fill="none" stroke="#e4dac4" stroke-width="1.3"/>
+        <path d="M14.5 12.5l6 7.5M18.5 11l6 7.5M22.5 10.5l4.5 5.6" stroke="#8e2c25" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      <div class="cool"></div>
+    </div>
+    <div class="key"><span class="k">E</span><span class="lab caps">Raid</span></div>
+  </div>
+  <div class="slot">
+    <div class="box">
+      <!-- Hide: a shut eye -->
+      <svg width="34" height="24" viewBox="0 0 34 24">
+        <path d="M3 9c4 5.6 9 8.4 14 8.4S27 14.6 31 9" fill="none" stroke="#e4dac4" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M8 14.4l-2.4 3.4M13 16.7l-1.2 3.8M17 17.4v4M21 16.7l1.2 3.8M26 14.4l2.4 3.4" stroke="#e4dac4" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="key"><span class="k">E</span><span class="lab caps">Hide</span></div>
+  </div>
+</div>
+
+<!-- Currencies -->
+<div id="purse" class="abs plate">
+  <div class="cur">
+    <svg width="16" height="20" viewBox="0 0 16 20">
+      <path d="M8 1.2C10.8 5.6 14 8.8 14 12.6A6 6 0 0 1 2 12.6C2 8.8 5.2 5.6 8 1.2Z" fill="#8d8c5e"/>
+      <path d="M5.4 13.2c.2 1.7 1.3 2.8 2.9 3" fill="none" stroke="#1a140f" stroke-opacity=".45" stroke-width="1.1" stroke-linecap="round"/>
+    </svg>
+    <span class="lab caps" style="color:var(--bone-dim)">Pestilence</span>
+    <span class="num">11</span>
+  </div>
+  <div class="cur">
+    <svg width="16" height="20" viewBox="0 0 20 20">
+      <g fill="#e4dac4">
+        <path d="M4.3 5.6 14.4 15.7" stroke="#e4dac4" stroke-width="2.6"/>
+        <path d="M15.7 5.6 5.6 15.7" stroke="#e4dac4" stroke-width="2.6"/>
+        <circle cx="3" cy="5.2" r="1.9"/><circle cx="5.2" cy="3" r="1.9"/>
+        <circle cx="17" cy="5.2" r="1.9"/><circle cx="14.8" cy="3" r="1.9"/>
+        <circle cx="3" cy="14.8" r="1.9"/><circle cx="5.2" cy="17" r="1.9"/>
+        <circle cx="17" cy="14.8" r="1.9"/><circle cx="14.8" cy="17" r="1.9"/>
+      </g>
+    </svg>
+    <span class="lab caps" style="color:var(--bone-dim)">Bones</span>
+    <span class="num">13</span>
+  </div>
+</div>
+
+</body>
+</html>

@@ -32,7 +32,7 @@
 ## HUD flags (read by scripts/ui/hud.gd): --results-test=<reason> ends the
 ## Round after 6 s with that reason, --pause-test opens the pause menu after
 ## 2 s, --toast-test fires one of each toast. Settings flags (autoload):
-## --reduce-motion, --no-numbers, --pad.
+## --reduce-motion, --no-numbers, --pad. --no-hud hides the HUD (clean frames).
 ## Run flags (read by the Run autoload): --fresh wipes the save, --year=<n>
 ## plays this session in Year n without saving it.
 ##
@@ -1254,6 +1254,8 @@ func _add_hud() -> void:
 	var hud := (load(HUD_SCENE) as PackedScene).instantiate()
 	hud.name = "HUD"
 	add_child(hud)
+	if "--no-hud" in OS.get_cmdline_user_args():
+		hud.visible = false
 
 
 func _spawn_townsfolk() -> void:
