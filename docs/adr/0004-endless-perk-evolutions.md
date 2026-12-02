@@ -20,4 +20,14 @@ A weapon-slot limit would impose a second inventory on the Colony. A chest-only 
 
 Four street abilities use three stacks and a partner for their Evolution. The first compatible pair of Evolutions from different Archetypes awakens one Abomination immediately. Later Evolutions still grant their normal abilities. Both tiers derive their progress from the same Perk definitions the picker receives. The Round owns the choice and emits one awakening signal for each completed tier.
 
-A secondary Bite enters the same Infection and death signals as a Colony Bite. Its descendants, including delayed death bursts, inherit a generation. Four generations, a bounded queue and a per-frame consumer let crowded streets produce volleys without recursively resolving a whole street on one frame. Beyond the Endless follower limit, a successful request for more bodies feeds one giant. Scaling the impact of its Bite preserves the value of births at saturation.
+A secondary Bite enters the same Infection and death signals as a Colony Bite. Its descendants, including delayed death bursts, inherit a generation. Four generations, a bounded queue and a per-frame consumer let crowded streets produce volleys without recursively resolving a whole street on one frame. Past 320 followers every birth also feeds the Giants, and past the follower limit of 1,400 it feeds them alone. Fed enough, they become one Rat King that the Lead Rat steers.
+
+## A town worth breaking
+
+A build that outgrows the street has nothing left to say. The Crowd therefore answers strength: the number of people wanted alive grows with time and with the kill rate, up to a hard cap. Its people are light, pooled nodes that carry the ordinary Infection, so every Perk, Bite and death signal treats them as townsfolk. They are drawn in batches from poses baked out of the same character models, and their bodies and stains stay in rings that forget the oldest. The hostile Bands strike with the same telegraphs the Exterminators use, at most six at a time, and stamp on followers at a bounded rate. The Crowd is thus the thing a strong build feeds on and the thing that ends a weak one.
+
+The Chain is the escalation the player can see. It multiplies the street weapons tier by tier, pays births, and must be fed faster and faster to hold. Reaching a tier leaves a small lasting gain, so a broken Chain still moved the run on.
+
+Hands are banked instead of dealt on every level. The gap between them grows from a few seconds to twenty-four, and one hand can grant three Perks. A run keeps its choices and loses its interruptions.
+
+A full build kills every Band before it can strike, so the Crowd alone cannot end a strong run. Volleys can: the garrison shoots marked patches of the street from 3:20 on, faster and harder the longer the run lasts, and no kill stops them. The gaps stay wider than the Lead Rat, so a player who reads the ground outlives one who does not.

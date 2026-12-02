@@ -30,6 +30,19 @@ var portrait := false
 var portrait_taken := false
 var plan: Array = []
 var spent_rerolls := 0
+## Dev: --film=<s,s,...> and --film-awake=<s,s,...> (after the awakening) save
+## frames to PLAAG_TEST_ROOT; --start-at=<s> begins the Round that far in.
+var film: Array = []
+var film_awake: Array = []
+var slow: Array = []            # [second, ms, stream, reinforcement, weapons, crowd (us), process, physics (ms)]
+var plate_shots: Array = [0.09, 0.4, 0.8, 1.6]
+var kill_log := PackedInt32Array()
+var kill_sample := 0.0
+var peak_second := 0
+var peak_five := 0
+var fps_by_minute := []
+var minute_frames := 0
+var minute_ms := 0.0
 const PRIORITIES := {
 	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
 	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
@@ -61,6 +74,13 @@ func _ready() -> void:
 		if a.begins_with("--preview-build="):
 			build = a.trim_prefix("--preview-build=").to_lower()
 			preview = true
+		if a.begins_with("--film="):
+			film = Array(a.trim_prefix("--film=").split_floats(","))
+		if a.begins_with("--film-awake="):
+			film_awake = Array(a.trim_prefix("--film-awake=").split_floats(","))
+		if a.begins_with("--start-at="):
+			game.director.elapsed = float(a.trim_prefix("--start-at="))
+			game._spawner._elapsed = game.director.elapsed
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
 	preview = preview or args.has("--preview-build")
@@ -123,6 +143,7 @@ func _process(delta: float) -> void:
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
+	_film(d.elapsed)
 	if d.has_ended():
 		if capture_mode and choice_wait > 8.0:
 			shot("results")
@@ -136,8 +157,10 @@ func _process(delta: float) -> void:
 	if game.picker.visible:
 		previous = 0
 		choice_wait += delta
-		if choice_wait < 0.32 or game.picker.closing:
+		if choice_wait < (3.0 if capture_mode and game.hand_picks > 1 else 0.32) or game.picker.closing:
 			return
+		if game.hand_picks > 1:
+			shot("picker_hand_%d" % game.picker.picks)
 		shot("picker_normal" if game.current_offer.begins_with("Blight") else "picker_rare")
 		var hand: Array = game.picker.offers
 		var pick := ""
@@ -162,8 +185,13 @@ func _process(delta: float) -> void:
 		var frame_ms := (now - previous) / 1000.0
 		frames.append(frame_ms)
 		total_ms += frame_ms
+		minute_frames += 1
+		minute_ms += frame_ms
 		if straight_walk and frame_ms > 33:
 			print("Walk frame %.2f ms at %.2f s, %d m, Colony %d" % [frame_ms, d.elapsed, roundi(game.distance), game._colony.adult_count + game._colony.pup_count])
+		if frame_ms > 60.0:
+			slow.append([snappedf(d.elapsed, 0.1), roundi(frame_ms), game.stream_us, game.reinforcement_us, game.effects.arms.last_us, game.crowd.last_us,
+				roundi(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), roundi(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)])
 		if frame_ms > worst_ms:
 			worst_ms = frame_ms
 			worst_second = d.elapsed
@@ -171,10 +199,21 @@ func _process(delta: float) -> void:
 				"weapons_us": game.effects.arms.last_us, "tests": game.effects.arms.tests,
 				"hits": game.effects.arms.hits, "flights": game.effects.arms.flights.size()}
 	previous = now
+	if d.elapsed >= kill_sample:
+		kill_sample = d.elapsed + 0.5
+		kill_log.append(d.dead_count)
+		var n := kill_log.size()
+		if n > 2:
+			peak_second = maxi(peak_second, kill_log[-1] - kill_log[-3])
+		if n > 10:
+			peak_five = maxi(peak_five, kill_log[-1] - kill_log[-11])
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)
 		sample_kills.append(d.dead_count)
+		fps_by_minute.append(snappedf(minute_frames * 1000.0 / maxf(1.0, minute_ms), 0.1))
+		minute_frames = 0
+		minute_ms = 0.0
 		print("minute ", sample_colony.size(), " distance ", roundi(game.distance), " health ", game._rat.health, " levels ", game.level_times)
 		if sample_colony.size() in [1, 5, 10]:
 			shot("minute_%d" % sample_colony.size())
@@ -256,7 +295,7 @@ func _portrait_pose(elapsed: float) -> bool:
 		return true
 	var arms: Node = game.effects.arms
 	if game.abomination == "clock":
-		return (arms.hour < arms.HOURS or elapsed >= 9.0) and absf(cos(3.0 * arms.phase)) < 0.6
+		return arms.titan.hour < arms.titan.DIAL or elapsed >= 9.0
 	if game.abomination not in ["caffa", "foundry"]:
 		return true
 	var camera := get_viewport().get_camera_3d()
@@ -271,6 +310,23 @@ func _portrait_pose(elapsed: float) -> bool:
 			if Rect2(0.16, 0.25, 0.68, 0.50).has_point(screen):
 				return true
 	return false
+
+func _film(elapsed: float) -> void:
+	if game.awakening.playing() and (film.size() or film_awake.size()):
+		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
+			_expose("p%05.2f" % plate_shots.pop_front())
+	while film.size() and elapsed >= film[0]:
+		_expose("t%05.1f" % film.pop_front())
+	if game.awakened_at >= 0.0:
+		while film_awake.size() and elapsed >= game.awakened_at + film_awake[0]:
+			_expose("a%05.1f" % film_awake.pop_front())
+
+func _expose(id: String) -> void:
+	await RenderingServer.frame_post_draw
+	var picture := get_viewport().get_texture().get_image()
+	previous = 0
+	var path := OS.get_environment("PLAAG_TEST_ROOT").path_join(id + ".jpg")
+	picture.save_jpg(path, 0.88)
 
 func _take_portrait() -> void:
 	await RenderingServer.frame_post_draw
@@ -296,8 +352,14 @@ func finish() -> void:
 		"peak_hits": game.effects.arms.peak_hits, "peak_tests": game.effects.arms.peak_tests,
 		"peak_us": game.effects.arms.peak_us, "peak_depth": game.effects.arms.peak_depth,
 		"proc_hits": game.effects.arms.proc_hits, "dropped": game.effects.arms.dropped,
-		"giant_mass": game.effects.arms.giant_mass, "midnights": game.effects.arms.midnight_count,
+		"giant_mass": game.effects.arms.giants.mass, "rat_king": game.effects.arms.giants.king,
+		"midnights": game.effects.arms.titan.midnight_count, "stage": game.effects.arms.titan.stage,
+		"longest_chain": game.chain.longest, "chain_tier": game.chain.best_tier, "fury": game.effects.arms.fury,
 		"cumulative_kills_by_minute": sample_kills,
+		"peak_kills_second": peak_second, "peak_kills_5s": peak_five / 5.0,
+		"crowd_peak": game.crowd.peak, "bodies": game.crowd.figures.total_bodies if game.crowd.figures else 0, "flung": game.crowd._flung.size(), "crowd_bands": game.crowd.arrivals, "crowd_us": game.crowd.peak_us, "crowd_mean_us": game.crowd.total_us / maxi(1, game.crowd.ticks),
+		"weapons_mean_us": game.effects.arms.total_us / maxi(1, game.effects.arms.ticks),
+		"fps_by_minute": fps_by_minute,
 		"build": build,
 		"rerolls_used": spent_rerolls,
 		"lead_bot": game._rat.bot_mode,
@@ -311,7 +373,7 @@ func finish() -> void:
 		"seconds": game.director.elapsed,
 		"walk_seconds": game.director.elapsed - 1.0 if straight_walk else 0.0,
 		"distance": game.distance,
-		"levels": game.level_times,
+		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(),
 		"met": game.hunts,

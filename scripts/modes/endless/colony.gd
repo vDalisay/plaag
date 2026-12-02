@@ -1,10 +1,17 @@
 extends Colony
 
-## Above this many followers, births feed one giant instead of another sim slot.
-const FOLLOWER_LIMIT := 384
+## Followers the Colony can hold. Births past it feed the giants alone.
+const FOLLOWER_LIMIT := 1400
+## From this many followers on, every birth feeds the giants as well.
+const GIANTS_FROM := 320
+## Births the street sees in a second. A broken build still grows minute by minute.
+const BIRTHS_PER_SECOND := 7.0
+const LITTER := 30.0
 signal overflow_birth(count: int)
 signal corpse_finished(at: Vector3)
 signal fourth_pup_born(at: Vector3)
+
+var _litter := LITTER
 
 func _spawn_start() -> void:
 	var requested := start_adults + start_pups
@@ -12,14 +19,14 @@ func _spawn_start() -> void:
 	start_adults = clampi(start_adults, 0, room)
 	start_pups = clampi(start_pups, 0, room - start_adults)
 	super()
-	if requested > room:
-		overflow_birth.emit(requested - room)
+	if requested > GIANTS_FROM:
+		overflow_birth.emit(requested - GIANTS_FROM)
 
 func _overflow() -> bool:
-	if sim.rat_count() < FOLLOWER_LIMIT:
-		return false
-	overflow_birth.emit(1)
-	return true
+	var followers := sim.rat_count()
+	if followers >= GIANTS_FROM:
+		overflow_birth.emit(1)
+	return followers >= FOLLOWER_LIMIT
 
 func spawn_adult_at(pos: Vector3) -> int:
 	return -1 if _overflow() else super(pos)
@@ -28,8 +35,9 @@ func spawn_adult(pos: Vector3) -> int:
 	return -1 if _overflow() else super(pos)
 
 func spawn_pup(pos: Vector3) -> int:
-	if _overflow():
+	if _overflow() or _litter < 1.0:
 		return -1
+	_litter -= 1.0
 	var id := super(pos)
 	if id >= 0 and births % 4 == 0:
 		fourth_pup_born.emit(pos)
@@ -37,6 +45,7 @@ func spawn_pup(pos: Vector3) -> int:
 
 # Avoid the shared 3D slerp's degenerate axis on nearly parallel street turns.
 func _physics_process(delta: float) -> void:
+	_litter = minf(LITTER, _litter + BIRTHS_PER_SECOND * delta)
 	if is_instance_valid(lead):
 		var velocity: Vector3 = lead.velocity
 		velocity.y = 0

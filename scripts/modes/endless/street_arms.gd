@@ -1,29 +1,44 @@
 extends Node
+## The street weapons: what they hit, what that sets off, and the budgets that
+## bound both. The Abomination they become has its own body (titan.gd), and the
+## births past the Colony's limit run as giants (giants.gd).
 
 const Figures := preload("res://scripts/modes/endless/street_figures.gd")
+const Titan := preload("res://scripts/modes/endless/titan.gd")
+const Giants := preload("res://scripts/modes/endless/giants.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const DEPTH := 4
-const QUEUE_CAP := 32
-const FLIGHT_CAP := 16
-const TARGET_CAP := 64
-const TEST_BUDGET := 1024
-const HIT_BUDGET := 16
-const LAUNCH_BUDGET := 6
-const STEP_BUDGET := 6
-const TRAIL_CAP := 24
+const QUEUE_CAP := 64
+const FLIGHT_CAP := 56
+const ROLLING_CAP := 5
+const TARGET_CAP := 520
+const TEST_BUDGET := 5000
+const HIT_BUDGET := 26
+const LAUNCH_BUDGET := 14
+const STEP_BUDGET := 10
+const TRAIL_CAP := 90
+const REACH := 46.0
+const CELL := 4.0
+const THUD_GAP := 0.07          # between two impacts that make their own marks
 
 var effects: Node
 var scene: Node
 var lead: Node3D
 var figures: Figures
+var titan := Titan.new()
+var giants := Giants.new()
 var form := ""
 var active := false
 var depth := 0
 var cause := ""
+## Where the blow being dealt came from, and how far it throws a body.
+var blast_at := Vector3.ZERO
+var blast_force := 0.0
 var jobs: Array[Dictionary] = []
 var flights: Array[Dictionary] = []
 var stitches: Array[Dictionary] = []
 var prey: Array[Node] = []
+var cells := {}
 var trail: Array[Vector3] = []
 var clock := 0.0
 var phase := 0.0
@@ -31,18 +46,12 @@ var index_left := 0.0
 var beat_left := 0.0
 var mortar_left := 0.0
 var runner_left := 0.0
+var thud_left := 0.0
 var bites := 0
 var winding := 0.0
-var toll := 0
-const HOURS := 12
-var hour := HOURS
-var hour_left := 0.0
-var dial_origin := Vector3.ZERO
-var dial_angle := 0.0
-var toll_radius := 4.5
-var midnight_count := 0
-var dancers := 3
-var giant_mass := 0
+var fallen := 0.0
+## Every tier the Chain has reached in this Round adds to the weapons for good.
+var fury := 0
 var intake := 0
 var tests := 0
 var hits := 0
@@ -54,6 +63,8 @@ var peak_tests := 0
 var peak_hits := 0
 var last_us := 0
 var peak_us := 0
+var total_us := 0
+var ticks := 0
 var proc_hits := 0
 var dropped := 0
 
@@ -65,6 +76,10 @@ func setup(owner_effects: Node) -> void:
 	if DisplayServer.get_name() != "headless":
 		figures = Figures.new()
 		add_child(figures)
+	add_child(titan)
+	add_child(giants)
+	titan.setup(self)
+	giants.setup(self)
 
 func gain(key: String) -> void:
 	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse"]:
@@ -72,21 +87,30 @@ func gain(key: String) -> void:
 
 func overflow(count := 1) -> void:
 	active = true
-	giant_mass = mini(100000, giant_mass + count)
+	giants.feed(count * (2 if effects.amount("knot") else 1))
 
 func transform_into(key: String) -> void:
 	form = key
 	mortar_left = 0.0
 	runner_left = 0.0
 	beat_left = 0.0
-	if key == "danse":
-		dancers = 5
+	titan.awaken(key)
+
+func tier() -> int:
+	return scene.chain.tier
+
+func reach() -> float:
+	return 1.0 + 0.06 * tier()
+
+func haste() -> float:
+	return pow(0.93, tier())
 
 func scale_damage() -> float:
 	var wealth: float = 1.0 + effects.amount("tithe") * scene.director.bones * 0.01
 	var pilgrim: float = 1.0 + effects.amount("relic") * scene.fallen.size() * 0.4
 	var wounded: float = 1.0 + effects.amount("runt") * (lead.max_health - lead.health) * 0.12
-	return wealth * pilgrim * wounded * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0)
+	return wealth * pilgrim * wounded * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0) \
+			* scene.chain.power() * (1.0 + 0.04 * fury)
 
 ## All descendants carry the depth of the impact that caused them, including
 ## synchronous death payouts inside Infection.bite(). A fresh native Bite is 0.
@@ -114,35 +138,58 @@ func on_bite(target: Node3D, chunk: float) -> void:
 		enqueue("repeat", target.global_position, chunk * pow(2.0, effects.amount("overbite") - 1), depth + 1, target.get_instance_id())
 
 func on_death(pos: Vector3) -> void:
-	if form == "danse":
-		dancers = mini(10, dancers + 1)
-		if cause == "dancer":
-			effects.birth(2, pos)
+	titan.on_death(pos)
+	if form == "danse" and cause == "dancer":
+		effects.birth(2, pos)
 	if depth >= DEPTH:
 		return
-	if form == "caffa":
+	if form == "caffa" and (depth == 0 or flights.size() < FLIGHT_CAP / 2):
 		enqueue("shell", pos, 100.0 * scale_damage(), depth + 1)
 	if cause == "pup" and effects.amount("runner_evolved"):
 		for i in 2:
 			enqueue("pup", pos, 96.0 * scale_damage(), depth + 1)
 
 func _index() -> void:
-	prey.clear()
+	var near: Array[Node] = []
 	var origin := lead.position
-	var people := get_tree().get_nodes_in_group("townsfolk")
-	if form != "":
-		people.append_array(get_tree().get_nodes_in_group("indoors"))
-	for i in mini(192, people.size()):
-		var person: Node3D = people[i]
-		if origin.distance_squared_to(person.global_position) <= 38.0 * 38.0:
-			prey.append(person)
-			if prey.size() == TARGET_CAP:
+	for person: Node3D in get_tree().get_nodes_in_group("townsfolk"):
+		if origin.distance_squared_to(person.global_position) <= REACH * REACH:
+			near.append(person)
+			if near.size() == TARGET_CAP:
 				break
+	if form != "":
+		for person: Node3D in get_tree().get_nodes_in_group("indoors"):
+			if near.size() >= TARGET_CAP:
+				break
+			if origin.distance_squared_to(person.global_position) <= REACH * REACH:
+				near.append(person)
+	place(near)
 
-func _nearest(pos: Vector3, reach: float, exclude := 0) -> Node3D:
+## Everyone a weapon could reach, by street cell.
+func place(near: Array) -> void:
+	prey.assign(near)
+	cells.clear()
+	for person: Node3D in prey:
+		var at := person.global_position
+		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+		if cells.has(cell):
+			cells[cell].append(person)
+		else:
+			cells[cell] = [person]
+
+func around(pos: Vector3, radius: float) -> Array:
+	var out := []
+	for x in range(floori((pos.x - radius) / CELL), floori((pos.x + radius) / CELL) + 1):
+		for z in range(floori((pos.z - radius) / CELL), floori((pos.z + radius) / CELL) + 1):
+			var found: Variant = cells.get(Vector2i(x, z))
+			if found != null:
+				out.append_array(found)
+	return out
+
+func _nearest(pos: Vector3, span: float, exclude := 0) -> Node3D:
 	var best: Node3D
-	var dist := reach * reach
-	for p in prey:
+	var dist := span * span
+	for p in around(pos, span):
 		if tests >= TEST_BUDGET:
 			break
 		tests += 1
@@ -154,6 +201,16 @@ func _nearest(pos: Vector3, reach: float, exclude := 0) -> Node3D:
 			best = p
 	return best
 
+## Anyone in reach: where the street is thickest, the likeliest.
+func any(pos: Vector3, span: float) -> Node3D:
+	for attempt in 5:
+		if prey.is_empty():
+			return null
+		var p: Variant = prey[randi() % prey.size()]
+		if is_instance_valid(p) and pos.distance_squared_to(p.global_position) <= span * span and not p.get_node("Infection").is_dead():
+			return p
+	return _nearest(pos, span)
+
 func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	if hits >= HIT_BUDGET or not is_instance_valid(target):
 		return
@@ -162,20 +219,7 @@ func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 		return
 	hits += 1
 	if kind == "dancer" and form == "clock":
-		phase += 0.12
-		toll += 1
-		if toll == HOURS:
-			toll = 0
-			power *= 16
-			if hour == HOURS:
-				hour = 0
-				hour_left = 0.0
-				dial_origin = lead.position
-				dial_angle = phase
-				toll_radius = 4.5
-				midnight_count += 1
-			if figures:
-				InkEffects.play(get_tree(), &"endless_wave", target.global_position, Vector3.ZERO, 4)
+		power *= titan.twelfth(target.global_position)
 	depth = generation
 	peak_depth = maxi(peak_depth, depth)
 	proc_hits += int(depth > 0)
@@ -184,24 +228,45 @@ func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	depth = 0
 	cause = ""
 
-func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0) -> void:
-	for p in prey:
+func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, force := 5.0) -> int:
+	var struck := 0
+	var flat := radius * radius
+	blast_at = pos
+	blast_force = force
+	for p in around(pos, radius):
 		if hits >= HIT_BUDGET or tests >= TEST_BUDGET:
-			return
+			break
 		tests += 1
-		if is_instance_valid(p) and pos.distance_squared_to(p.global_position) <= radius * radius:
-			_hit(p, power, kind, gen)
+		if is_instance_valid(p):
+			var at: Vector3 = p.global_position
+			if (at.x - pos.x) * (at.x - pos.x) + (at.z - pos.z) * (at.z - pos.z) <= flat:
+				struck += 1
+				_hit(p, power, kind, gen)
+	blast_force = 0.0
+	return struck
 
 func _launch(kind: String, start: Vector3, power: float, gen: int, exclude := 0) -> void:
 	if flights.size() >= FLIGHT_CAP or launches >= LAUNCH_BUDGET:
 		dropped += 1
 		return
-	var target := _nearest(start, 22.0 if form != "" else 14.0, exclude)
-	var dest: Vector3 = target.global_position if target else start + scene._colony.heading * 8.0
+	var span := 24.0 if form != "" else 14.0
+	var target := any(start, span) if form != "" else _nearest(start, span, exclude)
+	var dest: Vector3 = target.global_position if target else start + scene._colony.heading.rotated(Vector3.UP, randf_range(-0.8, 0.8)) * 9.0
+	dest.y = 0.0
 	launches += 1
 	flights.append({"kind": kind, "start": start, "end": dest, "power": power, "depth": gen, "t": 0.0,
-		"id": target.get_instance_id() if target else 0})
+		"spin": randf_range(0.7, 1.2), "id": target.get_instance_id() if target else 0})
 	peak_flights = maxi(peak_flights, flights.size())
+
+## A wheel that breaks loose and rolls on down the street by itself.
+func roll(start: Vector3, dir: Vector3, length: float, size: float, power: float) -> void:
+	var rolling := 0
+	for f in flights:
+		rolling += int(f.kind == "wheel")
+	if rolling >= ROLLING_CAP:
+		return
+	flights.append({"kind": "wheel", "start": start, "end": start + dir * length, "power": power, "depth": 1, "t": 0.0,
+		"size": size, "id": 0, "time": length / 13.0, "bite": 0.0})
 
 func _drain() -> void:
 	# Snapshot length. A Bite cannot drain its own descendants in this pass.
@@ -222,117 +287,107 @@ func _drain() -> void:
 func _flight_tick(delta: float) -> void:
 	for i in range(flights.size() - 1, -1, -1):
 		var f := flights[i]
+		if f.kind == "wheel":
+			if _roll_tick(f, delta):
+				flights.remove_at(i)
+			continue
 		var shell: bool = f.kind == "shell"
-		f.t = minf(1, f.t + delta / (0.8 if shell else 0.52))
+		var girth: float = titan.girth() if shell and form in ["caffa", "foundry"] else 1.0
+		f.t = minf(1, f.t + delta / (0.85 if shell else 0.52))
 		if figures:
 			var pos: Vector3 = f.start.lerp(f.end, f.t)
 			var heading: Vector3 = f.end - f.start
 			var yaw := atan2(-heading.x, -heading.z)
 			var arc := sin(PI * float(f.t))
-			var pose := floori(clock * 12) % 4
 			if shell:
-				var size := 1.75 if form == "caffa" else 1.15
-				var pitch := floorf(float(f.t) * 10) * 0.37 + 0.4
-				var roll := 0.58
-				var center := pos + Vector3.UP * (1.3 + arc * (5.6 if form == "caffa" else 4.0))
-				var foot := center - Basis.from_euler(Vector3(pitch, yaw, roll)).y * size * 1.2
-				figures.draw_body("bones", foot, yaw, roll, size, pitch)
-				if form == "caffa":
-					figures.draw_body("bier", foot, yaw, roll, size, pitch)
+				var size := (1.25 if form == "caffa" else 1.1) * pow(girth, 0.3)
+				var pitch: float = floorf(float(f.t) * 10) * 0.5 * f.spin + 0.4
+				var center := pos + Vector3.UP * (1.3 + arc * (5.0 + girth))
+				var foot := center - Basis.from_euler(Vector3(pitch, yaw, 0.58)).y * size * 1.2
+				figures.draw_body("bones", foot, yaw, 0.58, size, pitch)
+				if form == "caffa" and f.depth == 0:
+					figures.draw_body("bier", foot, yaw, 0.58, size, pitch)
 			else:
-				figures.draw_body("rat", pos + Vector3.UP * pose * 0.13, yaw, 0, 1.7, -arc * 0.25)
+				var pose := floori(clock * 12) % 4
+				figures.draw_body("rat", pos + Vector3.UP * (pose * 0.13 + arc * 0.6), yaw, 0, 1.9, -arc * 0.25)
 		if f.t < 1:
 			continue
 		flights.remove_at(i)
-		_sweep(f.end, (5.5 if form == "caffa" else 3.8) if shell else 2.8, f.power, f.kind, f.depth)
+		var radius := ((4.6 + 0.6 * girth if form == "caffa" else 3.4 + 0.4 * girth) if shell else 2.8) * reach()
+		var struck := _sweep(f.end, radius, f.power, f.kind, f.depth, 8.0 + girth if shell else 5.0)
 		if shell:
 			if form == "foundry":
-				winding = minf(6, winding + 1)
+				winding = minf(8, winding + 1)
 			if f.depth == 0 and effects.amount("mortar_evolved"):
 				enqueue("shell", f.end, f.power * 0.8, 1, f.id)
-			if figures:
-				InkEffects.mark(get_tree(), &"crack", f.end, phase, 1.4, 1.2)
+			thud(f.end, radius, struck, 0.16 + 0.03 * girth)
 
-func _hand(angle: float, radius: float) -> Vector3:
+## An impact's mark and jolt. Budgeted: a barrage is one continuous rumble.
+func thud(at: Vector3, radius: float, struck: int, shake: float) -> void:
+	if not figures or thud_left > 0.0:
+		return
+	thud_left = THUD_GAP
+	InkEffects.mark(get_tree(), &"crack", at, phase, radius * 0.42, 2.4)
+	InkEffects.play(get_tree(), &"endless_crater", at, Vector3.ZERO, radius)
+	if struck:
+		GameFeel.shake_camera(get_tree(), minf(0.45, shake + struck * 0.012))
+
+func _roll_tick(f: Dictionary, delta: float) -> bool:
+	f.t = minf(1.0, f.t + delta / f.time)
+	f.bite -= delta
+	var pos: Vector3 = f.start.lerp(f.end, f.t)
+	var dir: Vector3 = (f.end - f.start).normalized()
+	if figures:
+		titan.draw_wheel(pos, dir, f.size, float(f.t) * f.time * 13.0 / f.size)
+	if f.bite <= 0.0:
+		f.bite = 0.08
+		_sweep(pos, f.size + 0.5, f.power, "lash", f.depth, 9.0)
+	return f.t >= 1.0
+
+func hand(angle: float, radius: float) -> Vector3:
 	return lead.position + Vector3(cos(angle), 0, sin(angle)) * radius
 
 func _flail_radius() -> float:
 	var radius := 6.0 if effects.amount("lash_evolved") else 4.0
-	return radius + 2.0 if lead.surging and effects.amount("sinew") else radius
+	return (radius + 2.0 if lead.surging and effects.amount("sinew") else radius) * reach()
 
+## Links of running rats, knotted into a head at the end of the lash.
 func _flails(strike: bool) -> void:
-	var size := 1.0 + minf(1.3, sqrt(scene._colony.adult_count) * 0.055) if form == "rat_wheel" else 1.0
 	var radius := _flail_radius()
+	var stacks: float = effects.amount("lash")
 	for arm in (2 if effects.amount("lash_evolved") else 1):
 		var a := phase + PI * arm
-		var tip := _hand(a, radius)
+		var tip := hand(a, radius)
 		if figures:
-			for link in 3:
-				figures.draw_body("rat", _hand(a, radius * (link + 1) / 3), -a - PI / 2, 0, 0.85)
-			if form == "rat_wheel":
-				for spoke in 8:
-					var spin := TAU * (spoke % 4) / 4 + floorf(clock * 12) * 0.35
-					var axle := a + (1.18 if spoke >= 4 else 0.0)
-					if spoke >= 4:
-						spin += PI / 4
-					var out := Vector3(-sin(axle), 0, cos(axle))
-					var rim := tip + size * (out * cos(spin) + Vector3.UP * (1.2 + sin(spin)))
-					figures.draw_body("rat", rim, -axle, 0.18 * cos(spin), size * 1.45, PI / 2 + spin)
-			elif form == "foundry":
-				figures.draw_body("bell", tip + Vector3.UP * 1.35, -a, sin(a) * 0.38, 2.2, 1.10 + sin(a) * 0.45)
+			var links := 4 + int(radius * 0.4)
+			for link in links:
+				var along := (link + 1.0) / links
+				figures.draw_body("rat", hand(a - 0.14 * (1.0 - along), radius * along) + Vector3.UP * 0.35 * sin(along * PI), -a - PI / 2, 0, 1.0 + 0.35 * along)
+			for k in 5:
+				var turn := TAU * k / 5 + floorf(clock * 12) * 0.5
+				figures.draw_body("rat", tip + Vector3(cos(turn), 0.5 + 0.5 * sin(turn * 2.0), sin(turn)) * (0.45 + 0.12 * stacks), turn, 0.4, 1.35 + 0.12 * stacks, 0.5)
 		if strike:
-			var power: float = 22 * effects.amount("lash") * scale_damage()
-			if form == "rat_wheel":
-				power *= 2.0 + scene._colony.adult_count * 0.18
-			_sweep(tip, 2.4 * size, power, "lash")
+			_sweep(tip, 2.4 * reach(), 22 * stacks * scale_damage(), "lash", 0, 6.0)
 
 func _procession(strike: bool) -> void:
 	var count := 3 if effects.amount("march_evolved") else 1
-	if form == "danse":
-		count = dancers
-	elif form == "clock":
-		count = 8
-		if figures:
-			var hub := lead.position + Vector3.UP * 0.18
-			figures.draw_body("hand", hub, PI / 2 - phase, 0, 1.0)
-			figures.draw_body("hand", hub, PI / 2 + phase * 2, 0, 0.65)
 	for i in count:
-		var pos := trail[mini(i + 1, trail.size() - 1)]
-		var angle := phase + (PI if i % 2 else 0.0)
-		if form == "clock":
-			angle = phase if i < 5 else -phase * 2.0
-			pos = _hand(angle, 2.0 + (i if i < 5 else i - 5) * 1.5)
-		elif i + 1 >= trail.size():
-			# The line already has a silhouette on a stationary awakening.
-			pos -= scene._colony.heading * (i + 2 - trail.size()) * 1.35
+		var pos := along_trail(2.6 + i * 1.7)
 		var pose := sin((floorf(clock * 12.0) + i * 2.0) * 0.52)
-		pos += Vector3(cos(angle), 0, sin(angle)) * 0.32 * pose
+		var angle := phase + (PI if i % 2 else 0.0)
 		if figures:
-			figures.draw_body("dance_left" if pose >= 0 else "dance_right", pos + Vector3.UP * absf(pose) * 0.35, -angle, pose * 0.42, 0.85 + 0.08 * (i % 3))
+			figures.draw_dancer(pos, sin(angle * 2.0) * 0.7, pose, 1.0 + 0.08 * (i % 3))
 		if strike:
-			var power: float = 24 * effects.amount("march") * scale_damage()
-			_sweep(pos, 3.2 if form != "" else 2.2, power, "dancer")
+			_sweep(pos, 2.4 * reach(), 24 * effects.amount("march") * scale_damage(), "dancer")
 
-## Midnight leaves the dial in the street. Its twelve figures strike in order
-## while the Lead Rat can already be leading the two hands around the corner.
-## One hour per frame at most. Only the living hands can start another clock.
-func _midnight(delta: float) -> void:
-	if hour == HOURS:
-		return
-	hour_left -= delta
-	if hour_left <= 0.0:
-		var angle := dial_angle + TAU * hour / HOURS
-		var point := dial_origin + Vector3(cos(angle), 0, sin(angle)) * 8.0
-		var dead: int = scene.director.dead_count
-		_sweep(point, toll_radius, 2 * 24 * effects.amount("march") * scale_damage(), "hour", 1)
-		toll_radius = minf(7.5, toll_radius + 0.5 * (scene.director.dead_count - dead))
-		hour += 1
-		hour_left = 0.10
-	if figures:
-		for i in range(maxi(0, hour - 3), hour):
-			var angle := dial_angle + TAU * i / HOURS
-			var point := dial_origin + Vector3(cos(angle), 0, sin(angle)) * 8.0
-			figures.draw_body("dance_left" if i % 2 else "dance_right", point, -angle, 0.55, 1.6 - 0.25 * (hour - 1 - i))
+## A point `back` metres behind the Lead Rat on the way it came.
+func along_trail(back: float) -> Vector3:
+	var i := back / 1.35
+	var k := int(i)
+	if k + 1 < trail.size():
+		return trail[k].lerp(trail[k + 1], i - k)
+	# The line already has a silhouette on a stationary awakening.
+	return trail[-1] - scene._colony.heading * (i - trail.size() + 1.0) * 1.35
 
 func _draw_stitches() -> void:
 	for i in range(stitches.size() - 1, -1, -1):
@@ -348,7 +403,17 @@ func _draw_stitches() -> void:
 
 
 func _process(delta: float) -> void:
-	if not active or scene.director.has_ended():
+	if scene.director.has_ended():
+		# Whatever it had become falls in on itself, in eight drawings.
+		if figures and fallen < 1.0:
+			fallen = minf(1.0, fallen + delta / 0.7)
+			figures.scale.y = 1.0 - 0.97 * floorf(fallen * 8.0) / 8.0
+		return
+	index_left -= delta
+	if index_left <= 0:
+		_index()
+		index_left = 0.12
+	if not active:
 		return
 	var started := Time.get_ticks_usec()
 	tests = 0
@@ -356,11 +421,8 @@ func _process(delta: float) -> void:
 	launches = 0
 	intake = 0
 	clock += delta
-	phase = fmod(phase + delta * (2.4 + winding * 0.4), TAU)
-	index_left -= delta
-	if index_left <= 0:
-		_index()
-		index_left = 0.22
+	thud_left -= delta
+	phase = fmod(phase + delta * (2.4 + winding * 0.3) / lerpf(1.0, haste(), 0.6), TAU)
 	if trail[0].distance_squared_to(lead.position) >= 1.35 * 1.35:
 		trail.push_front(lead.position)
 		if trail.size() > TRAIL_CAP:
@@ -368,37 +430,36 @@ func _process(delta: float) -> void:
 	beat_left -= delta
 	var strike := beat_left <= 0
 	if strike:
-		beat_left = 0.24
+		beat_left = maxf(0.09, 0.24 * haste())
 	if figures:
-		figures.begin()
+		figures.begin(lead.position)
 	_drain()
 	_flight_tick(delta)
+	if form != "":
+		titan.tick(delta, strike)
 	if strike or figures:
-		if effects.amount("lash"):
+		if effects.amount("lash") and not form in ["rat_wheel", "foundry", "clock"]:
 			_flails(strike)
-		if effects.amount("march"):
+		if effects.amount("march") and not form in ["danse", "clock"]:
 			_procession(strike)
-	if form == "clock":
-		_midnight(delta)
-	if giant_mass:
-		var giant_pos: Vector3 = lead.position + scene._colony.heading * 3.8
-		if figures:
-			figures.draw_body("rat", giant_pos, atan2(-scene._colony.heading.x, -scene._colony.heading.z), 0, 3 + minf(2, giant_mass / 80.0))
-		if strike:
-			_sweep(giant_pos, 3.4, 30 + giant_mass, "giant")
+	giants.tick(delta, strike)
 	mortar_left -= delta
-	if effects.amount("mortar") and mortar_left <= 0:
-		mortar_left = (0.95 / (1 + winding * 0.12)) if form == "foundry" else 2.4
-		var start := _hand(phase, _flail_radius()) + Vector3.UP * 1.5 if form == "foundry" else lead.position
-		_launch("shell", start, effects.amount("mortar") * 32 * scale_damage(), 0)
+	if effects.amount("mortar") and mortar_left <= 0 and not form in ["caffa", "foundry"]:
+		mortar_left = 2.4 * haste()
+		for i in 1 + tier() / 2:
+			_launch("shell", lead.position, effects.amount("mortar") * 32 * scale_damage(), 0)
 	runner_left -= delta
 	if effects.amount("runner") and runner_left <= 0:
-		runner_left = 2.0
-		_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
+		runner_left = 2.0 * haste()
+		for i in 1 + tier() / 2:
+			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
 	if figures:
 		_draw_stitches()
+		scene.crowd.volleys.draw(figures)
 		figures.finish()
 	peak_tests = maxi(peak_tests, tests)
 	peak_hits = maxi(peak_hits, hits)
 	last_us = Time.get_ticks_usec() - started
 	peak_us = maxi(peak_us, last_us)
+	total_us += last_us
+	ticks += 1

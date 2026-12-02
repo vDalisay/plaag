@@ -163,7 +163,7 @@ A drifting puff of plague that appears during a **Prospect** Round. The **Lead R
 _Avoid_: Ring, orb, power-up
 
 **Blight**:
-The meter in **Endless** that fills with Pestilence. Each time it fills, the run pauses and the player chooses a **Perk**.
+The meter in **Endless** that fills with Pestilence. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
 _Avoid_: XP, experience, level bar
 
 **Perk**:
@@ -179,7 +179,30 @@ A named ability awakened for the rest of an **Endless** run by fully stacking on
 _Avoid_: Fusion, recipe upgrade
 
 **Abomination**:
-The first compatible pair of **Evolutions** from different **Archetypes** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination.
+The first compatible pair of **Evolutions** from different **Archetypes** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination. It grows with every death after it wakes, takes a further form at set counts, and brings down the houses it empties.
+
+**Crowd**:
+The town coming out in numbers during an **Endless** run: more people with every minute, and more again the faster the **Colony** kills. They come in Bands.
+_Avoid_: Wave, spawn, mob (a Torch Mob is one kind of Band)
+
+**Band**:
+People of the **Crowd** who come together: a Market Day stands in a street and runs when the **Colony** reaches it, a Procession of pilgrims or flagellants walks straight through, and a Torch Mob or the Watch hunts the **Lead Rat** and strikes at it. About once a minute three Bands of one kind come at once.
+_Avoid_: Squad, pack, group
+
+**Chain**:
+Deaths in **Endless** that follow one another without a gap. Each tier of the Chain makes the **Colony**'s street weapons stronger, wider and faster and births **Pups**, and the gap it allows grows shorter. When too few die in time it breaks and loses three tiers.
+_Avoid_: Combo, streak, multiplier
+
+**Volley**:
+Bolts the garrison shoots into an **Endless** street from its fourth minute on, in patches marked on the ground first. They come closer together and bite harder the longer the run lasts.
+_Avoid_: Barrage, arrow rain
+
+**Giant**:
+A great rat in **Endless** fed by births once the **Colony** holds 320 followers. There can be six of growing size.
+
+**Rat King**:
+The **Giants** of an **Endless** run knotted together by their tails. It goes where the **Lead Rat** is heading and charges with the **Surge**.
+_Avoid_: Boss rat, final form
 
 **Cursed Perk**:
 An **Endless** **Perk** whose benefit comes with a lasting drawback during that run.

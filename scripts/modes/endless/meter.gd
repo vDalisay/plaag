@@ -6,6 +6,8 @@ extends Control
 const UNIT := 2.0 / 3.0
 
 var fill := 0.0
+## Levels waiting for the next hand: a drop each above the line.
+var banked := 0
 var level := 0:
 	set(v):
 		if v > level:
@@ -39,6 +41,9 @@ func _draw() -> void:
 		var lead := minf(40.0, run * 0.5)
 		draw_colored_polygon(PackedVector2Array([Vector2(x0, y + 2.0), Vector2(x0 + lead, y - 0.6), Vector2(x0 + run, y - 0.6),
 			Vector2(x0 + run - 3.0, y + 4.6), Vector2(x0 + lead, y + 4.6)]), red)
+	for i in mini(banked, 12):
+		var s := UNIT * 1.5
+		Woodcut.draw(self, "drop", Vector2(size.x * 0.5 + (i - mini(banked, 12) * 0.5) * 12.0, y - 22.0), s)
 	if has_target and direction.length_squared() > 0.001:
 		var half := size * 0.5 - Vector2(64, 60)
 		var anchor := size * 0.5 + direction * minf(half.x / maxf(0.001, absf(direction.x)), half.y / maxf(0.001, absf(direction.y)))

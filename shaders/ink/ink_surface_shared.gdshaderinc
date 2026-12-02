@@ -64,10 +64,21 @@ varying float pigment_value;
 varying float sparse;
 varying float v_hatch1;
 varying float v_hatch2;
+#ifdef CROWD_SURFACE
+varying float crowd_plague;
+varying float crowd_seed;
+varying float crowd_textured;
+#endif
 
 void vertex() {
 #ifdef WIND_SURFACE
     wind_deform(VERTEX, NORMAL, MODEL_MATRIX, UV, UV2);
+#endif
+#ifdef CROWD_SURFACE
+	crowd_pose(VERTEX, NORMAL, VERTEX_ID, INSTANCE_CUSTOM);
+	crowd_plague = INSTANCE_CUSTOM.y;
+	crowd_seed = INSTANCE_CUSTOM.z;
+	crowd_textured = COLOR.a;
 #endif
 	local_normal = NORMAL;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -97,6 +108,9 @@ void fragment() {
     }
 #endif
 	vec3 tex = texture(albedo_texture, UV, drawing_bias).rgb;
+#ifdef CROWD_SURFACE
+	tex = mix(vec3(1.0), tex, crowd_textured);
+#endif
 	// Lift the pigment before drawing texture strokes. Holes retain ink.
 	vec3 fill = albedo_color.rgb;
 	float value = max(fill.r, max(fill.g, fill.b));
@@ -137,10 +151,17 @@ void fragment() {
 	col *= 1.0 + ((m - 0.47) * 4.5 + object_wash + face - 0.47) * mottle;
 
 	// Infection: ink blotches growing out of noise peaks as `plague` rises.
-	if (plague > 0.001) {
-		float n = ink_fbm(p.xz * plague_scale + vec2(p.y * plague_scale * 0.8, plague_seed * 17.0));
+#ifdef CROWD_SURFACE
+	float sick = crowd_plague;
+	float sick_seed = crowd_seed;
+#else
+	float sick = plague;
+	float sick_seed = plague_seed;
+#endif
+	if (sick > 0.001) {
+		float n = ink_fbm(p.xz * plague_scale + vec2(p.y * plague_scale * 0.8, sick_seed * 17.0));
 		float speck = ink_noise(p.xz * plague_scale * 6.0 + p.y * 9.0);
-		float front = 1.0 - plague * 0.72;
+		float front = 1.0 - sick * 0.72;
 		float blot = smoothstep(front, front + 0.05, n + speck * 0.08);
 		float rim = smoothstep(front - 0.07, front, n) - blot;
 		vec3 inkc = ink_color.rgb;

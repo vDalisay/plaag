@@ -63,6 +63,10 @@ var _shown_p := -1
 var _shown_b := -1
 var _pups_seen := -1
 # Toasts
+## Payouts in flight, their counts and house falls. A mode where they never stop
+## turns them off; the results still say what was earned.
+var news := true
+var _mode_controls: Array[Control] = []
 var _toast_layer: Control
 var _toasts: Array[Dictionary] = []
 var _maturings_seen := -1
@@ -138,9 +142,11 @@ func _find_director() -> void:
 	if _director == null:
 		return
 	_director.round_ended.connect(_on_round_ended)
-	_director.payout.connect(_overlay.add_payout)
+	_director.payout.connect(func(kind: String, n: int, at: Vector3) -> void:
+		if news: _overlay.add_payout(kind, n, at))
 	_director.bite_landed.connect(_overlay.add_bite)
-	_director.house_fallen.connect(func(_h: Node3D) -> void: toast("house"))
+	_director.house_fallen.connect(func(_h: Node3D) -> void:
+		if news: toast("house"))
 	_director.vigilance_tier_changed.connect(_on_tier_changed)
 	_shown_p = _director.pestilence
 	_shown_b = _director.bones
@@ -190,7 +196,7 @@ func _refresh(delta: float) -> void:
 
 ## Pestilence and Bones show for a moment when a flying payout lands.
 func _refresh_wallet(d: RoundDirector) -> void:
-	if d == null:
+	if d == null or not news:
 		return
 	var p := maxi(0, d.pestilence - _overlay.pending("pestilence"))
 	var b := maxi(0, d.bones - _overlay.pending("bones"))
@@ -352,6 +358,8 @@ func _on_round_ended(reason: String) -> void:
 	_hint_panel.visible = false
 	_marks.hide()
 	_candle.hide()
+	for control in _mode_controls:
+		control.hide()
 	var d := _director
 	var run := _run()
 	var y: Variant = run.get("year") if run != null else null
@@ -377,11 +385,13 @@ func _on_round_ended(reason: String) -> void:
 	_results.open(d.result, info)
 
 
-## Shows a toast on the right edge; a repeat of a visible `kind` merges into it.
+## A mark only this mode draws; it leaves with the rest when the Round ends.
 func add_mode_control(control: Control) -> void:
 	_root.add_child(control)
+	_mode_controls.append(control)
 
 
+## Shows a toast on the right edge; a repeat of a visible `kind` merges into it.
 func toast(kind: String, text := "") -> void:
 	var spec: Array = TOASTS.get(kind, ["skull", kind, kind])
 	for t in _toasts:

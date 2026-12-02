@@ -1,0 +1,22 @@
+extends InfectionComponent
+## The Infection of one of the Crowd. It only ticks while a slow plague burns in
+## it, and the same meter serves the next person who comes in.
+
+
+func _ready() -> void:
+	set_physics_process(false)
+
+
+func catch_plague(rate: float, chunk := 1.0) -> void:
+	super(rate, chunk)
+	if slow_rate > 0.0 and not _dead:
+		set_physics_process(true)
+
+
+func renew(gain: float) -> void:
+	value = 0.0
+	slow_rate = 0.0
+	gain_multiplier = gain
+	_was_infected = false
+	_dead = false
+	set_physics_process(false)

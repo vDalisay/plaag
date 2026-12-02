@@ -71,6 +71,24 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				_puff(pos + Vector3.UP * 0.16, outward * 2.4, 0.15, 0.38, RED_SOFT, 0.0, 1.0)
 		&"endless_litter":
 			_ink_ring(pos, 0.3, 4.0, _n(10), 0.32, 0.25)
+		&"endless_crater":
+			_ink_ring(pos, scale * 0.35, scale, _n(12), 0.24, 0.2)
+			_dust_ring(pos, _n(7), scale * 0.3, scale * 1.1, Vector2(0.22, 0.34), 0.42)
+			for i in _n(6):
+				var outward := _rand_flat()
+				_puff(pos + Vector3.UP * 0.2 + outward * scale * 0.4, outward * 3.0 + Vector3.UP * 1.6, 0.2, 0.40, RED if i % 2 else RED_SOFT, 5.0, 1.5)
+		&"endless_toll":
+			_ink_ring(pos, scale * 0.25, scale, _n(26), 0.34, 0.3)
+			_ink_ring(pos, scale * 0.10, scale * 0.72, _n(18), 0.34, 0.3)
+			_dust_ring(pos, _n(10), scale * 0.5, scale * 1.2, Vector2(0.16, 0.26), 0.4)
+		&"endless_collapse":
+			for i in _n(9):
+				var outward := _rand_flat()
+				_puff(pos + outward * scale * randf_range(0.5, 1.0) + Vector3.UP * randf_range(0.2, 1.2), outward * randf_range(1.5, 3.2) + Vector3.UP * 0.8,
+					randf_range(0.28, 0.5), randf_range(0.45, 0.7), PLASTER if i % 3 else PALE2, 0.0, 2.2)
+			for i in _n(4):
+				var out := _rand_flat()
+				_se(pos + out * scale * 0.5 + Vector3.UP, out * 5.0 + Vector3.UP * 3.0, Vector3(0.08, 0.08, 0.5), 0.5, C.DROP, INK, 9.0, 0.5, out)
 		&"endless_wave":
 			_ink_ring(pos, 0.45, scale, _n(16), 0.35, 0.25)
 			for i in _n(5):

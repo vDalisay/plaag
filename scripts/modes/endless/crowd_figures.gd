@@ -1,0 +1,245 @@
+extends Node3D
+## Draws the Crowd: each role's poses are baked once from its rig into two
+## textures, so a whole market day costs one batch per role and never evaluates
+## a live skeleton. The dead stay in a second batch: a ring that forgets the
+## oldest body first. Poses step at the sheets' rate.
+
+const SHADER := preload("res://shaders/ink/ink_crowd.gdshader")
+const WASH := preload("res://Assets/ink/textures/wash.png")
+const ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "sweeper", "carpenter", "lantern_watchman", "town_guard"]
+## Roles in one sackcloth, for a Procession: [model, cloth]. Their hands are
+## free for a cross or a scourge.
+const ROBED := {"pilgrim": ["water_carrier", Color("5e4a3a")], "flagellant": ["washerwoman", Color("efe3c8")]}
+## [clip, frames, first share, last share]: consecutive poses.
+const CLIPS := [["walk", 6, 0.0, 0.8334], ["run", 6, 0.0, 0.8334], ["attack", 4, 0.0, 0.75], ["death", 4, 0.25, 1.0], ["idle", 1, 0.0, 0.0]]
+const WALK := 0
+const RUN := 6
+const ATTACK := 12
+const DEATH := 16
+const LYING := 19
+const IDLE := 20
+const POSES := 21
+const WIDTH := 512
+const LIVE := 112               # drawn at once, per role
+const BODIES := 112             # remembered, per role
+const PROPS := 64
+
+var total_bodies := 0
+var _live := {}                 # role -> MultiMesh
+var _bodies := {}               # role -> MultiMesh
+var _count := {}
+var _next := {}
+
+
+func _ready() -> void:
+	for role: String in ROLES:
+		_bake(role, role, Color.TRANSPARENT)
+	for role: String in ROBED:
+		_bake(role, ROBED[role][0], ROBED[role][1])
+	_live["cross"] = _batch(_cross(), PROPS, true, false)
+	_live["torch"] = _batch(_torch(), PROPS, true, false)
+	_count["cross"] = 0
+	_count["torch"] = 0
+
+
+func _bake(role: String, model: String, cloth: Color) -> void:
+	var rig := (load("res://Assets/characters/%s/%s.glb" % [model, model]) as PackedScene).instantiate() as Node3D
+	rig.rotation.y = PI         # the rigs face -Z
+	add_child(rig)
+	var player := rig.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var parts: Array[MeshInstance3D] = []
+	for node: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if cloth.a == 0.0 or not node.name.begins_with("Tool"):
+			parts.append(node)
+	var flat := []
+	flat.resize(Mesh.ARRAY_MAX)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var drawing: Texture2D
+	for part in parts:
+		for surface in part.mesh.get_surface_count():
+			var arrays := part.mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var base := vertices.size()
+			var source := part.mesh.surface_get_material(surface) as BaseMaterial3D
+			var ink := source.albedo_color
+			var slot := source.resource_name
+			if cloth.a > 0.0 and slot.begins_with("Cloth"):
+				ink = cloth
+			elif cloth.a > 0.0 and not (slot.begins_with("Skin") or slot.begins_with("Ink")):
+				ink = cloth.darkened(0.2)
+			# Alpha says whether the line drawing lies over this part.
+			ink.a = 1.0 if source.albedo_texture != null else 0.0
+			if source.albedo_texture != null:
+				drawing = source.albedo_texture
+			vertices.append_array(points)
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+			if arrays[Mesh.ARRAY_TEX_UV] != null:
+				uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+			uvs.resize(vertices.size())
+			var tone := PackedColorArray()
+			tone.resize(points.size())
+			tone.fill(ink)
+			colors.append_array(tone)
+			for index: int in arrays[Mesh.ARRAY_INDEX]:
+				indices.append(base + index)
+	flat[Mesh.ARRAY_VERTEX] = vertices
+	flat[Mesh.ARRAY_NORMAL] = normals
+	flat[Mesh.ARRAY_TEX_UV] = uvs
+	flat[Mesh.ARRAY_COLOR] = colors
+	flat[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, flat)
+	mesh.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6))
+	var rows := ceili(vertices.size() / float(WIDTH))
+	var at := PackedVector3Array()
+	var facing := PackedVector3Array()
+	for clip: Array in CLIPS:
+		var length := player.get_animation(clip[0]).length
+		for frame: int in clip[1]:
+			player.play(clip[0])
+			player.seek(minf(length * lerpf(clip[2], clip[3], frame / maxf(1.0, clip[1] - 1.0)), length - 0.001), true)
+			# The skin follows the skeleton one notification late; bring it along now.
+			skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+			var posed := PackedVector3Array()
+			var turned := PackedVector3Array()
+			for part in parts:
+				var shape: Mesh = part.mesh
+				if part.skin != null:
+					shape = part.bake_mesh_from_current_skeleton_pose()
+				var xf := _place(part, skeleton, rig)
+				var turn := Transform3D(xf.basis.orthonormalized())
+				for surface in shape.get_surface_count():
+					var arrays := shape.surface_get_arrays(surface)
+					posed.append_array(xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+					turned.append_array(turn * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+			posed.resize(rows * WIDTH)
+			turned.resize(rows * WIDTH)
+			at.append_array(posed)
+			facing.append_array(turned)
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	for setting: Array in [["pose_points", _texture(at, rows)], ["pose_normals", _texture(facing, rows)], ["pose_rows", rows],
+			["use_vertex_color", true], ["albedo_color", Color.WHITE], ["hatch_local", true], ["shade_tone", 0.92],
+			["street_dust", false], ["wash_texture", WASH]]:
+		material.set_shader_parameter(setting[0], setting[1])
+	if drawing:
+		material.set_shader_parameter("albedo_texture", drawing)
+		material.set_shader_parameter("line_ink", Ink.LINE_INK)
+	mesh.surface_set_material(0, material)
+	rig.free()
+	_live[role] = _batch(mesh, LIVE, true, true)
+	_bodies[role] = _batch(mesh, BODIES, false, true)
+	_count[role] = 0
+	_next[role] = 0
+
+
+## A part's place in the role's own frame, +Z forward. Tools hang on a bone.
+func _place(part: Node3D, skeleton: Skeleton3D, rig: Node3D) -> Transform3D:
+	var local := Transform3D.IDENTITY
+	var node: Node = part
+	while node != rig:
+		if node is BoneAttachment3D:
+			return _place(skeleton, skeleton, rig) * skeleton.get_bone_global_pose((node as BoneAttachment3D).bone_idx) * local
+		local = (node as Node3D).transform * local
+		node = node.get_parent()
+	return Transform3D(rig.basis) * local
+
+
+func _texture(points: PackedVector3Array, rows: int) -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_from_data(WIDTH, rows * POSES, false, Image.FORMAT_RGBF, points.to_byte_array()))
+
+
+func _batch(mesh: Mesh, slots: int, shadow: bool, posed: bool) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = posed
+	mm.mesh = mesh
+	mm.instance_count = slots
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return mm
+
+
+func _cross() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bar: Array in [[Vector3(0.14, 3.3, 0.14), 1.9], [Vector3(1.1, 0.15, 0.15), 3.0]]:
+		var box := BoxMesh.new()
+		box.size = bar[0]
+		st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, bar[1], 0.42)))
+	st.set_material(Ink.material(Ink.BROWN_DARK, &"Wood"))
+	return st.commit()
+
+
+func _torch() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pole := BoxMesh.new()
+	pole.size = Vector3(0.09, 1.5, 0.09)
+	var lean := Transform3D(Basis.from_euler(Vector3(0.3, 0, 0)), Vector3(0.36, 1.75, 0.45))
+	st.append_from(pole, 0, lean)
+	st.set_material(Ink.material(Ink.BROWN_DARK, &"Wood"))
+	st.commit(mesh)
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flame := CylinderMesh.new()
+	flame.top_radius = 0.0
+	flame.bottom_radius = 0.2
+	flame.height = 0.62
+	flame.radial_segments = 5
+	flame.rings = 1
+	st.append_from(flame, 0, lean * Transform3D(Basis.IDENTITY, Vector3(0, 0.98, 0)))
+	var fire := StandardMaterial3D.new()
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.albedo_color = Woodcut.BONE_COLOR
+	st.set_material(fire)
+	st.commit(mesh)
+	return mesh
+
+
+func begin() -> void:
+	for role: String in _count:
+		_count[role] = 0
+
+
+func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float) -> void:
+	var n: int = _count[role]
+	if n >= LIVE:
+		return
+	var mm: MultiMesh = _live[role]
+	mm.set_instance_transform(n, xf)
+	mm.set_instance_custom_data(n, Color(pose, plague, seed_value, 0.0))
+	_count[role] = n + 1
+
+
+func draw_prop(kind: String, xf: Transform3D) -> void:
+	var n: int = _count[kind]
+	if n < PROPS:
+		(_live[kind] as MultiMesh).set_instance_transform(n, xf)
+		_count[kind] = n + 1
+
+
+func finish() -> void:
+	for role: String in _count:
+		(_live[role] as MultiMesh).visible_instance_count = _count[role]
+
+
+## Leaves a body in the street until BODIES more of the same trade have fallen.
+func lay(role: String, xf: Transform3D, seed_value: float) -> void:
+	var mm: MultiMesh = _bodies[role]
+	var n: int = _next[role]
+	mm.set_instance_transform(n, xf)
+	mm.set_instance_custom_data(n, Color(LYING, 0.4, seed_value, 0.0))
+	mm.visible_instance_count = maxi(mm.visible_instance_count, n + 1)
+	_next[role] = (n + 1) % BODIES
+	total_bodies += 1

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tally"
+title = "The Reckoning"
+text = "Every Chain tier also looses your street weapons at once, larger each tier."
+archetype = "Frenzy"
+rare = true
+max_stacks = 1
+effects = {"tally": 1}
+needs_street_arm = true

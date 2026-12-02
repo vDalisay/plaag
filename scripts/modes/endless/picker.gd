@@ -62,9 +62,13 @@ var _shake := 0.0
 var _heavy := false
 var _focused := -1
 var _reason := ""
+var _title := ""
 var _heading: Array = []
 var _notes: Array = []          # per offer: lines of [text, red]
 var _remaining := 0
+## How many more leaves this hand grants, and those already taken from it.
+var picks := 1
+var taken: Array[String] = []
 var _skips := 0
 var _chips: Array[Dictionary] = []
 var _runners: Array[Dictionary] = []
@@ -164,10 +168,14 @@ func _plain_button(box: Vector2) -> Button:
 
 
 # ------------------------------------------------------------------ the hand
-func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, skips: int, recipes: Dictionary, perks: Dictionary) -> void:
+func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, skips: int, recipes: Dictionary, perks: Dictionary, grants := 1) -> void:
 	var again := visible
 	offers = pool
-	_reason = reason
+	if not again:
+		taken.clear()
+		picks = grants
+	_title = reason
+	_reason = _heading_line()
 	_remaining = remaining
 	_skips = skips
 	_heavy = not reason.begins_with("Blight")
@@ -202,6 +210,11 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 		buttons[0].grab_focus()
 	elif not skip.disabled:
 		skip.grab_focus()
+
+
+## What the hand is for, and how many leaves of it.
+func _heading_line() -> String:
+	return _title if picks < 2 or offers.size() < 2 else "%s, take %s" % [_title, ["", "one", "two", "three", "four"][mini(4, picks)]]
 
 
 func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks: Dictionary) -> void:
@@ -240,7 +253,7 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 	b.accessibility_name = " ".join([perk.title + ".", spoken + ".", perk.text, hint]).strip_edges()
 	cards.add_child(b)
 	b.pressed.connect(select.bind(perk.id))
-	b.focus_entered.connect(_focus.bind(i))
+	b.focus_entered.connect(func() -> void: _focus(buttons.find(b)))
 	buttons.append(b)
 	if not _art:
 		return
@@ -367,6 +380,9 @@ func _ask_reroll() -> void:
 func select(id: String) -> void:
 	if closing or not visible:
 		return
+	if id != "" and picks > 1 and offers.size() > 1:
+		_take(id)
+		return
 	closing = true
 	_hold()
 	_settle()
@@ -385,12 +401,47 @@ func select(id: String) -> void:
 		_spray(_picked.home, 22 if _picked.info.awakens != "" else 10, 1.2)
 
 
+## One leaf of a hand that grants more: eaten, while the others wait.
+func _take(id: String) -> void:
+	_hold()
+	_settle()
+	picks -= 1
+	taken.append(id)
+	for i in offers.size():
+		if offers[i].id != id:
+			continue
+		offers.remove_at(i)
+		_notes.remove_at(i)
+		var b: Button = buttons.pop_at(i)
+		cards.remove_child(b)
+		b.queue_free()
+		if i < _hand.size():
+			var leaf: Node2D = _hand.pop_at(i)
+			leaf.left_at = _live
+			leaf.how = "eaten"
+			_leaves.move_child(leaf, -1)
+			_gone.append(leaf)
+			_shake = maxf(_shake, 5.0)
+			_spray(leaf.home, 12, 1.2)
+		break
+	_focused = -1
+	_reason = _heading_line()
+	if _art:
+		_cut_lines()
+	buttons[0].grab_focus()
+
+
 func _commit() -> void:
 	_committed = true
 	hide()
 	closing = false
 	_resume()
-	chosen.emit(_picked_id)
+	var all := taken.duplicate()
+	taken.clear()
+	if _picked_id != "" or all.is_empty():
+		all.append(_picked_id)
+	for id: String in all:
+		chosen.emit(id)
 
 
 ## The street moves again, slowly at first.
@@ -502,7 +553,13 @@ func _animate(dt: float) -> void:
 		if calm:
 			_hand[i].param("fade", _root.modulate.a * (0.4 if _hand[i].how == "drop" else 1.0))
 	for leaf: Node2D in _gone.duplicate():
-		_pose_torn(leaf)
+		if leaf.how == "eaten":
+			_pose_leaving(leaf, calm)
+			if calm or _live - leaf.left_at > 0.4:
+				_gone.erase(leaf)
+				leaf.queue_free()
+		else:
+			_pose_torn(leaf)
 	_shake = move_toward(_shake, 0.0, dt * 34.0)
 	if not calm and _shake > 0.0:
 		var f := int(_live * FPS * 2.0)
@@ -758,6 +815,8 @@ func _take_lines(wait: bool) -> void:
 	WorkerThreadPool.wait_for_task_completion(_lines_task)
 	_lines_task = -1
 	for key: String in _lines_cut:
+		if _line_cache.has(key):
+			continue  # cut on the main thread meanwhile, and maybe drawn already this frame
 		_line_cache[key] = [ImageTexture.create_from_image(_lines_cut[key][0]), _lines_cut[key][1]]
 	_lines_cut.clear()
 

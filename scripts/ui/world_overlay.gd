@@ -289,7 +289,7 @@ func _draw_bars(cam: Camera3D) -> void:
 	var view := Rect2(Vector2.ZERO, size).grow(-4.0)
 	var seen := {}
 	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-		if n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier"):
+		if n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd"):
 			continue
 		var body := n as Node3D
 		if body == null:
@@ -364,6 +364,8 @@ func _draw_flights() -> void:
 			s = lerpf(1.3, 0.8, k)
 		var big: int = f[1]
 		var px := FLY_ICON * s * (1.0 + minf(0.6, 0.08 * float(big - 1)))
+		if px < 1.0:
+			continue
 		draw_circle(pos, px * 0.62, Color(UiKit.PARCHMENT_LIGHT, 0.85))
 		UiIcons.draw(self, f[0], pos, px)
 

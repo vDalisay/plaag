@@ -78,6 +78,7 @@ func exercise() -> void:
 		return
 	var d: RoundDirector = scene.director
 	var picker: Control = scene.picker
+	scene.next_hand = INF  # only the hands asked for below
 	d.add_scrap(10, 2, Vector3.ZERO)
 	await wait_seconds(0.2)
 	check(scene.blight == 0 and scene.level == 0, "Scraps advanced Blight")
@@ -120,6 +121,9 @@ func exercise() -> void:
 	check(picker.visible and picker.offers.all(func(p): return p.rare), "Rare pool")
 	await capture_frame("picker_rare")
 	var bones := d.bones
+	# Read as the Skip lands: the street goes on and pays Bones of its own.
+	var paid := [-1]
+	picker.chosen.connect(func(_id: String) -> void: paid[0] = d.bones, CONNECT_ONE_SHOT)
 	var skip: Button = picker.actions.get_child(-1)
 	var click := InputEventMouseButton.new()
 	click.position = skip.get_global_rect().get_center()
@@ -128,7 +132,7 @@ func exercise() -> void:
 		click.pressed = pressed
 		get_viewport().push_input(click, true)
 	await wait_seconds(0.4)
-	check(d.bones == bones + 2, "Mouse Skip reward")
+	check(paid[0] == bones + 2, "Mouse Skip reward")
 	# Install the missing stacks through the same transaction used by the picker.
 	while int(scene.stacks.get("wave", 0)) < scene.perks.wave.max_stacks:
 		scene._chosen("wave")
@@ -168,7 +172,7 @@ func exercise() -> void:
 	if living.size() >= 2:
 		var old_position: Vector3 = living[1].position
 		living[1].position = living[0].position + Vector3.RIGHT
-		arms.prey.assign(living.slice(0, 2))
+		arms.place(living.slice(0, 2))
 		scene._chosen("chain")
 		arms.hits = 0
 		arms.tests = 0
@@ -191,6 +195,20 @@ func exercise() -> void:
 	check(picker.offers.all(func(p): return p.id != "choice"), "Capped Perk excluded")
 	picker.select("")
 	await wait_seconds(0.4)
+	scene.hand_picks = 3
+	scene.current_offer = "Blight 9"
+	scene._offer()
+	check(picker.offers.size() == 5 and picker.picks == 3, "A banked hand grants three of five")
+	var before := {}
+	var took: Array[String] = []
+	for perk in picker.offers:
+		before[perk.id] = int(scene.stacks.get(perk.id, 0))
+	for i in 3:
+		took.append(picker.offers[0].id)
+		picker.select(took[-1])
+	await wait_seconds(0.4)
+	check(not picker.visible and took.all(func(id): return int(scene.stacks[id]) == before[id] + 1), "Three Perks taken from one hand")
+	scene.hand_picks = 1
 	var doctor: Node = scene._spawner.spawn_exterminator()
 	check(doctor is PlagueDoctor, "Alternating hunt")
 	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)

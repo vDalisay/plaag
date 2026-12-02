@@ -18,7 +18,11 @@ var areas: Array[Dictionary] = []
 var bite_counter := 0
 var arms := preload("res://scripts/modes/endless/street_arms.gd").new()
 var wave_cooldown := 0.0
-const AREA_CAP := 48
+var clock := 0.0
+var flung_left := 0.0
+const AREA_CAP := 64
+## Areas that take effect in one physics frame; the rest wait for the next.
+const AREA_STEP := 6
 
 func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	round_node = scene
@@ -94,6 +98,7 @@ func apply(changes: Dictionary) -> void:
 				add_child(fleas)
 			"flea_radius": fleas.radius += n
 			"flea_chance": fleas.chance += n
+			"piper": round_node.crowd.thickness += n
 			"scrap_radius":
 				for item in get_tree().get_nodes_in_group("scraps"):
 					item.pickup_radius += n
@@ -123,12 +128,14 @@ func _queue_area(area: Dictionary) -> void:
 	var generation := int(arms.depth) + 1
 	if areas.size() < AREA_CAP and generation <= arms.DEPTH:
 		area.depth = generation
+		area.due = clock + randf_range(0.05, 0.35)
 		areas.append(area)
 
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 	if director.dead_count == last_dead:
 		return
 	last_dead = director.dead_count
+	round_node.chain.add()
 	arms.on_death(pos)
 	birth(int(amount("death_pups")), pos)
 	if amount("carrion_tide"):
@@ -142,7 +149,27 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 		_queue_area({"pos": pos, "radius": 2.0 + amount("burst"), "power": amount("burst_power"),
 			"burst": true, "life": 3 if orchard else 1, "spread": 1 if orchard else 0, "cloud": orchard})
 
+## A Chain of deaths reached a tier: births, and the weapons keep a little of it.
+func chain_tier(tier: int, first: bool) -> void:
+	birth(3 * tier)
+	arms.fury += 2 if first else 0
+	if amount("tally"):
+		for i in 2 + tier:
+			arms._launch(["shell", "pup"][i % 2], lead.position, 60 * tier * arms.scale_damage(), 1)
+		pulse(lead.position, 6 + tier, 12 * tier)
+		InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 6 + tier)
+
+## A body thrown by a blow lands on somebody.
+func flung(pos: Vector3) -> void:
+	if flung_left > 0.0:
+		return
+	flung_left = 0.02
+	arms.depth = 2
+	arms._sweep(pos, 1.8 + 0.4 * amount("flung"), 55 * amount("flung") * arms.scale_damage(), "flung", 2, 4.0)
+	arms.depth = 0
+
 func _house(house: Node3D) -> void:
+	arms.titan.break_house(house)
 	if amount("cloud"):
 		_queue_area({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})
 
@@ -168,8 +195,8 @@ func _meal(pos: Vector3) -> void:
 
 func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
 	var reached := false
-	for p in get_tree().get_nodes_in_group("townsfolk"):
-		if p.position.distance_squared_to(pos) <= radius * radius:
+	for p in arms.around(pos, radius):
+		if is_instance_valid(p) and p.is_in_group("townsfolk") and p.position.distance_squared_to(pos) <= radius * radius:
 			var infection := p.get_node_or_null("Infection") as InfectionComponent
 			if infection and not infection.is_dead():
 				reached = true
@@ -203,6 +230,9 @@ func _pup_bites() -> void:
 
 func _physics_process(delta: float) -> void:
 	wave_cooldown = maxf(0.0, wave_cooldown - delta)
+	flung_left -= delta
+	clock += delta
+	_tick_areas()
 	if lead.surging and amount("wave") and wave_cooldown <= 0.0:
 		if not surge or amount("drum"):
 			wave_cooldown = 1.5 if amount("drum") else 3.0
@@ -244,8 +274,17 @@ func _physics_process(delta: float) -> void:
 	if surge and amount("wake"):
 		InkEffects.mark(get_tree(), &"blot", lead.position, 0, 1.2, 4)
 		_queue_area({"pos": lead.position, "radius": 2.0, "power": 10 * amount("wake"), "life": 4, "spread": 1.5})
+
+func _tick_areas() -> void:
+	var budget := AREA_STEP
 	for i in range(areas.size() - 1, -1, -1):
 		var area := areas[i]
+		if area.due > clock:
+			continue
+		budget -= 1
+		if budget < 0:
+			return
+		area.due = clock + 1.0
 		if area.erase("burst"):
 			InkEffects.play(get_tree(), &"endless_rupture", area.pos)
 		if area.get("litter", false):

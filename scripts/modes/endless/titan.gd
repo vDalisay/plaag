@@ -1,0 +1,461 @@
+extends Node
+## The body of the Abomination. It grows with every death since it awoke and
+## never stops: kills widen it, and at each STAGE it takes a further form. Its
+## weapons bite through walls, and a house whose people it kills comes down.
+
+const STAGES := [35, 140, 400, 900, 1800]
+const GIRTH_MAX := 7.5
+const COLLAPSES := 2            # houses coming down in the same instant
+const DIAL := 12
+
+var arms: Node
+var scene: Node
+var lead: Node3D
+var form := ""
+var kills := 0
+var stage := 0
+var angle := 0.0
+var roll := 0.0
+var since := 0.0                # since it awoke
+var volley := 0.0
+var throw := 1.0                # 0..1 through a trebuchet's swing
+var tolling := 0.0
+var toll := 0
+var hour := DIAL
+var hour_left := 0.0
+var dial_origin := Vector3.ZERO
+var dial_angle := 0.0
+var toll_radius := 4.5
+var midnight_count := 0
+var loose := 0
+var _death := Vector3.INF
+var ring_left := 6.0
+var ring_time := 0.0
+var _girth := 1.0
+var _collapses := 0.0
+var _houses: Array[Node3D] = []
+
+
+func setup(owner_arms: Node) -> void:
+	arms = owner_arms
+	scene = arms.scene
+	lead = arms.lead
+
+
+func awaken(key: String) -> void:
+	form = key
+	kills = 0
+	stage = 0
+	since = 0.0
+	angle = arms.phase
+
+
+func on_death(pos: Vector3) -> void:
+	if form == "":
+		return
+	kills += 1
+	if stage < STAGES.size() and kills >= STAGES[stage]:
+		stage += 1
+		scene.evolve_abomination(stage)
+	if form == "rat_wheel" and kills % maxi(8, 24 - stage * 3) == 0:
+		# A wheel that has eaten its fill breaks loose.
+		var hub := _wheel_hub(loose % _wheels())
+		loose += 1
+		var dir: Vector3 = scene._colony.heading.rotated(Vector3.UP, [0.0, 0.55, -0.55, 1.2, -1.2][loose % 5])
+		arms.roll(hub, dir, 30.0, _wheel_size() * 0.8, _wheel_power())
+	if form == "caffa" and stage >= 3 and kills % 12 == 0:
+		arms.effects._queue_area({"pos": pos, "radius": 6, "power": 40, "life": 3, "cloud": true})
+
+
+## How big it has become: 1 as it wakes, about 2 at a hundred deaths, 4 at a
+## thousand. It swells into its first size rather than appearing at it.
+func girth() -> float:
+	return _girth
+
+
+func tick(delta: float, strike: bool) -> void:
+	since += delta
+	var want := minf(GIRTH_MAX, 1.15 + 0.095 * sqrt(float(kills)) + 0.12 * stage)
+	_girth = move_toward(_girth, want, delta * (0.4 + absf(want - _girth)))
+	_collapses = maxf(0.0, _collapses - delta * 3.0)
+	if _houses.size() and _collapses < COLLAPSES:
+		_collapses += 1.0
+		_collapse(_houses.pop_front())
+	match form:
+		"rat_wheel": _rat_wheel(delta, strike)
+		"caffa": _caffa(delta)
+		"danse": _danse(delta, strike)
+		"foundry": _foundry(delta, strike)
+		"clock": _clock(delta, strike)
+
+
+# ------------------------------------------------------------------ The Rat Wheel
+func _wheels() -> int:
+	return [2, 2, 3, 3, 4, 5][stage]
+
+
+func _wheel_size() -> float:
+	return 1.25 * pow(_girth, 0.85) * (1.0 + 0.02 * arms.tier())
+
+
+func _wheel_power() -> float:
+	return 22.0 * arms.effects.amount("lash") * arms.scale_damage() * (2.0 + scene._colony.adult_count * 0.18)
+
+
+func _wheel_hub(i: int) -> Vector3:
+	var size := _wheel_size()
+	return arms.hand(angle + TAU * i / _wheels(), (3.1 + size * 1.15) * arms.reach())
+
+
+func _rat_wheel(delta: float, strike: bool) -> void:
+	var size := _wheel_size()
+	var orbit: float = (3.1 + size * 1.15) * arms.reach()
+	var pace := 9.5 + size * 1.6
+	angle = fmod(angle + delta * pace / orbit, TAU)
+	roll += delta * pace / size
+	for i in _wheels():
+		var a := angle + TAU * i / _wheels()
+		var hub := _wheel_hub(i)
+		if arms.figures:
+			draw_wheel(hub, Vector3(-sin(a), 0, cos(a)), size, roll)
+		if strike:
+			arms._sweep(hub, size + 0.7, _wheel_power(), "lash", 0, 7.0 + size)
+
+
+## A wheel of rats, rolling along `dir`, leaned back so its face shows.
+func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
+	var north := Vector3.FORWARD - dir * Vector3.FORWARD.dot(dir)
+	if north.length_squared() < 0.2:
+		north = Vector3(-dir.z, 0, dir.x)
+	var up := (Vector3.UP * 0.8 + north.normalized() * 0.6).normalized()
+	var hub := at + up * size
+	var step := floorf(turned * 4.0) / 4.0
+	var rim := clampi(int(5.0 + size * 4.2), 9, 26)
+	var rat := 1.2 + size * 0.2
+	for k in rim:
+		var t := TAU * k / rim + step
+		var out := dir * cos(t) + up * sin(t)
+		var along := dir * sin(t) - up * cos(t)
+		arms.figures.place("rat", Transform3D(Basis(out.cross(along).normalized(), out, along).scaled(Vector3.ONE * rat), hub + out * size))
+	# Bone shows through the rats: the felloe and eight spokes.
+	for k in 4:
+		var t := step * 0.5 + PI * k / 4
+		var out := dir * cos(t) + up * sin(t)
+		arms.figures.draw_bar("bone_bar", hub - out * size * 0.8, hub + out * size * 0.8, 0.9 + size * 0.32)
+	for k in 14:
+		var t := step * 0.5 + TAU * k / 14
+		var u := t + TAU / 14
+		arms.figures.draw_bar("bone_bar", hub + (dir * cos(t) + up * sin(t)) * size * 0.8, hub + (dir * cos(u) + up * sin(u)) * size * 0.8, 0.8 + size * 0.3)
+
+
+# ------------------------------------------------------------------ Caffa
+func _engines() -> int:
+	return [1, 1, 2, 3, 4, 5][stage]
+
+
+func _engine_size() -> float:
+	return minf(2.5, 1.35 * pow(_girth, 0.42))
+
+
+## The siege travels with the Colony: engines on its back, the dead for shot.
+func _engine_at(i: int) -> Vector3:
+	var size := _engine_size()
+	var h: Vector3 = scene._colony.heading
+	var side: float = [0.0, 1.0, -1.0, 2.0, -2.0][i]
+	# Never between the camera and the Lead Rat.
+	var back := -h if h.z > -0.35 else Vector3(signf(h.x + 0.01), 0, -0.4).normalized()
+	return lead.position + back * (3.6 + size * 1.6) + Vector3(-back.z, 0, back.x) * side * (1.2 + size * 2.4) + back * absf(side) * size * 0.7
+
+
+var _engine_pos: Array[Vector3] = []
+
+func _caffa(delta: float) -> void:
+	var size := _engine_size()
+	throw = minf(1.0, throw + delta / 0.5)
+	volley -= delta
+	if volley <= 0.0:
+		volley = maxf(0.45, (1.9 - 0.2 * stage) * arms.haste())
+		throw = 0.0
+		for shot in 2 + stage + arms.tier() / 2:
+			var engine: int = shot % _engines()
+			var from: Vector3 = _engine_pos[engine] if engine < _engine_pos.size() else lead.position
+			arms._launch("shell", from + Vector3.UP * size * 5.0, arms.effects.amount("mortar") * 48 * arms.scale_damage(), 0)
+		if arms.figures and stage >= 1:
+			GameFeel.shake_camera(get_tree(), 0.06 + 0.03 * stage)
+	for i in _engines():
+		var goal := _engine_at(i)
+		if i >= _engine_pos.size():
+			_engine_pos.append(goal)
+		_engine_pos[i] = _engine_pos[i].lerp(goal, 1.0 - exp(-3.2 * delta))
+		if _engine_pos[i].distance_to(goal) > 30.0:
+			_engine_pos[i] = goal
+		if not arms.figures:
+			continue
+		var at := _engine_pos[i]
+		var face: Vector3 = scene._colony.heading
+		var yaw := atan2(face.x, face.z)
+		var bob := 0.12 * size * float(floori(arms.clock * 8.0 + i) % 2)
+		# Leaned back toward the top of the page, so the trestle shows its face.
+		var stand := Basis(Vector3.RIGHT, -0.42) * Basis(Vector3.UP, yaw)
+		arms.figures.place("frame", Transform3D(stand.scaled(Vector3.ONE * size), at + Vector3.UP * bob))
+		# Cocked back along the ground, then over the top in six drawings.
+		var t := floorf(throw * 8.0) / 8.0
+		var swing := lerpf(-0.5, 2.35, sin(minf(1.0, t * 1.6) * PI * 0.5)) if t < 0.62 else lerpf(2.35, -0.5, (t - 0.62) / 0.38)
+		var pivot := at + Vector3.UP * bob + stand.y * 3.0 * size
+		arms.figures.place("arm", Transform3D((stand * Basis(Vector3.RIGHT, -PI - swing) * Basis(Vector3.UP, 0.0)).scaled(Vector3.ONE * size), pivot))
+		if t > 0.75 or throw >= 1.0:
+			var tip := pivot + (stand * Basis(Vector3.RIGHT, -PI - swing)).z * 4.7 * size
+			arms.figures.draw_body("bones", tip - Vector3.UP * size, yaw, 0.6, size * 0.8, 1.2)
+		for k in 8:
+			var turn := TAU * k / 8
+			var foot := at + Vector3(cos(turn) * 1.5, 0.1, sin(turn) * 1.9) * size
+			arms.figures.draw_body("rat", foot, yaw + PI, 0.0, 1.1 + 0.35 * size)
+	_engine_pos.resize(_engines())
+
+
+# ------------------------------------------------------------------ Danse Macabre
+func dancers() -> int:
+	return mini(84, 5 + kills / 3)
+
+
+## The line winds back along the way the Lead Rat came, three abreast once it is
+## long, with Death himself walking at its end. Every few seconds it closes into
+## a ring and stamps the street flat.
+func _danse(delta: float, strike: bool) -> void:
+	ring_left -= delta
+	ring_time = maxf(0.0, ring_time - delta)
+	if ring_left <= 0.0:
+		ring_left = maxf(5.0, 10.0 - stage)
+		ring_time = 2.6
+		if arms.figures:
+			arms.InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 7.0 + _girth)
+	var ringing := smoothstep(0.0, 0.5, ring_time) * smoothstep(2.6, 2.1, ring_time)
+	var count := dancers()
+	var files := 1 + int(count > 14) + int(count > 36)
+	var size := 1.1 * pow(_girth, 0.34)
+	var gap := 1.35 * size
+	angle = fmod(angle + delta * (1.9 + 0.2 * stage), TAU)
+	var drawing := floorf(arms.clock * 12.0)
+	var power: float = 24 * arms.effects.amount("march") * arms.scale_damage() * (1.0 + 0.1 * stage)
+	for i in count:
+		var row := i / files
+		var back := 2.8 + row * gap
+		var pos: Vector3 = arms.along_trail(back)
+		if files > 1:
+			var along: Vector3 = arms.along_trail(back + 0.8) - pos
+			var side := Vector3(-along.z, 0, along.x).normalized()
+			pos += side * (i % files - (files - 1) * 0.5) * 1.5 * size
+		var a := angle * (1.0 if row % 2 == 0 else -1.0) + TAU * i / count
+		if ringing > 0.0:
+			var band := i % maxi(1, count / 20 + 1)
+			var place: Vector3 = arms.hand(angle * (1.0 if band % 2 == 0 else -0.8) + TAU * i / count, (6.0 + band * 2.6) * arms.reach())
+			pos = pos.lerp(place, ringing)
+		var pose := sin((drawing + i * 2.0) * 0.52)
+		if arms.figures:
+			arms.figures.draw_dancer(pos, sin(a * 2.0 + i) * 0.8, pose, size * (1.0 + 0.10 * (i % 3)))
+		if strike and (i + int(drawing)) % (1 + count / 24) == 0:
+			arms._sweep(pos, 2.6 * size * arms.reach(), power, "dancer", 0, 6.0)
+	# Death walks beside the line with his scythe, always in sight.
+	var tall := 1.9 * pow(_girth, 0.7)
+	var flank := 3.5 + tall * 1.5
+	var goal: Vector3 = lead.position - scene._colony.heading * flank * 0.7 + Vector3(-signf(scene._colony.heading.x + 0.01), 0, -0.35) * flank * 0.7
+	if not _death.is_finite() or _death.distance_to(goal) > 30.0:
+		_death = goal
+	_death = _death.lerp(goal, 1.0 - exp(-2.2 * delta))
+	var keep := _death - lead.position
+	keep.y = 0.0
+	if keep.length() < 4.0 + tall * 0.6:
+		_death = lead.position + keep.normalized() * (4.0 + tall * 0.6)
+	var at := _death
+	var reap := fmod(arms.clock * 0.8, 1.0)
+	var lean := 0.55 * sin(floorf(reap * 10.0) / 10.0 * TAU)
+	if arms.figures:
+		var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, lean * 0.25)
+		arms.figures.place("bones", Transform3D((stand * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * tall), at + Vector3.UP * 0.15 * absf(lean)))
+		var grip := at + stand * Vector3(0.75, 1.5, 0.3) * tall
+		arms.figures.place("scythe", Transform3D((stand * Basis(Vector3.BACK, lean - 0.2)).scaled(Vector3.ONE * tall * 1.05), grip))
+	if strike:
+		arms._sweep(at, 3.4 * tall, power * 3.0, "dancer", 0, 8.0 + tall)
+
+
+# ------------------------------------------------------------------ The Bell Foundry
+func _bells() -> int:
+	return [1, 1, 2, 2, 3, 3][stage]
+
+
+## Bells swung round on a chain of rats. Each toll is a wave that can be seen,
+## and throws Skeletons from the lip.
+func _foundry(delta: float, strike: bool) -> void:
+	var size := 1.9 * pow(_girth, 0.68)
+	var orbit: float = (3.0 + size * 1.05) * arms.reach()
+	angle = fmod(angle + delta * (1.7 + arms.winding * 0.14) * minf(1.0, 7.0 / orbit), TAU)
+	tolling -= delta
+	var ring := tolling <= 0.0
+	if ring:
+		tolling = maxf(0.35, (1.25 - 0.1 * stage) * arms.haste() / (1.0 + 0.06 * arms.winding))
+		toll += 1
+	for i in _bells():
+		var a := angle + TAU * i / _bells()
+		var swing := sin(arms.clock * 4.2 + i * 2.1)
+		var at: Vector3 = arms.hand(a, orbit)
+		if arms.figures:
+			var links := 6 + int(size)
+			for link in links:
+				var along := (link + 1.0) / links
+				arms.figures.draw_body("rat", arms.hand(a - 0.12 * (1.0 - along), orbit * along) + Vector3.UP * (0.3 + along * size * 0.5), -a - PI / 2, 0, 1.2 + 0.2 * size * along)
+			var tilt := Basis(Vector3.RIGHT, 0.75) * Basis(Vector3.BACK, floorf(swing * 6.0) / 6.0 * 0.75)
+			arms.figures.place("bell", Transform3D(tilt.scaled(Vector3.ONE * size), at + Vector3.UP * size * 0.55 - tilt.y * size * 0.35))
+		if strike:
+			arms._sweep(at, size * 1.05, 22 * arms.effects.amount("lash") * arms.scale_damage() * 2.0, "lash", 0, 9.0)
+		if ring and (toll + i) % _bells() == 0:
+			var wide: float = (4.5 + size * 1.25) * arms.reach()
+			arms._sweep(at, wide, 60.0 * arms.effects.amount("lash") * arms.scale_damage(), "bell", 0, 10.0)
+			if arms.figures:
+				arms.InkEffects.play(get_tree(), &"endless_toll", at, Vector3.ZERO, wide)
+				GameFeel.shake_camera(get_tree(), 0.10 + 0.02 * size)
+			for shot in 1 + stage + arms.tier() / 2:
+				arms._launch("shell", at + Vector3.UP * size, arms.effects.amount("mortar") * 40 * arms.scale_damage(), 0)
+
+
+# ------------------------------------------------------------------ The Ossuary Clock
+func _hands() -> Array:
+	# [share of the length, speed] of every hand
+	return [[1.0, 1.0], [0.68, -2.0], [0.86, 0.5], [0.55, -3.2]].slice(0, [2, 2, 3, 3, 4, 4][stage])
+
+
+## Hands of bone over the roofs. Twelve dead stand round the dial, and at
+## midnight they come down on it one after another.
+func _clock(delta: float, strike: bool) -> void:
+	var length: float = 8.5 * pow(_girth, 0.62) * arms.reach()
+	angle = fmod(angle + delta * (1.7 + 0.12 * stage) / lerpf(1.0, arms.haste(), 0.5), TAU * 10.0)
+	var power: float = 36 * arms.effects.amount("march") * arms.scale_damage()
+	var hands := _hands()
+	for h in hands.size():
+		var reach: float = length * hands[h][0]
+		var a: float = floorf(angle * 8.0) / 8.0 * hands[h][1] if h == 1 else angle * hands[h][1]
+		a += h * 1.3
+		var out := Vector3(cos(a), 0, sin(a))
+		if arms.figures:
+			var width: float = 1.3 + _girth * 0.32
+			var basis := Basis(Vector3(out.z, 0, -out.x) * width, Vector3.UP * width, out * reach / 9.6)
+			arms.figures.place("hand", Transform3D(basis, lead.position + Vector3.UP * (0.5 + 0.35 * h + 0.2 * _girth)))
+		if strike:
+			var steps := ceili(reach / 2.4)
+			for s in range(1, steps + 1):
+				arms._sweep(lead.position + out * reach * s / steps, 1.9 + 0.12 * _girth, power, "dancer", 0, 7.0)
+	var tall := 1.15 * pow(_girth, 0.45)
+	var face := length * 0.92 + 1.0
+	if arms.figures:
+		# The dial: a ring of running rats, and a rib for every hour.
+		var rats := mini(130, int(TAU * face / 1.15))
+		var run: float = arms.clock * 5.0 / face
+		for k in rats:
+			var a := TAU * k / rats + run
+			arms.figures.draw_body("rat", lead.position + Vector3(cos(a), 0, sin(a)) * face, -a - PI, 0.0, 1.25 + 0.12 * _girth)
+		for k in DIAL * 2:
+			var a := PI * k / DIAL + angle * 0.12
+			var out := Vector3(cos(a), 0.06, sin(a))
+			arms.figures.draw_bar("link", lead.position + out * (face - (2.6 if k % 2 else 1.2)), lead.position + out * (face - 0.8), 1.6 if k % 2 else 0.9)
+		for k in DIAL:
+			var a := TAU * k / DIAL + angle * 0.12
+			var pose := sin((floorf(arms.clock * 12.0) + k * 3.0) * 0.52)
+			var at: Vector3 = lead.position + Vector3(cos(a), 0, sin(a)) * face
+			var lit := k <= toll
+			arms.figures.draw_dancer(at, sin(a * 2.0) * 0.6, pose * (1.5 if lit else 0.6), tall * (1.35 if lit else 0.95))
+	if strike:
+		for k in DIAL:
+			if (k + toll) % 3 == 0:
+				var a := TAU * k / DIAL + angle * 0.12
+				arms._sweep(lead.position + Vector3(cos(a), 0, sin(a)) * (length * 0.92 + 1.0), 2.4 * tall, power, "dancer", 0, 6.0)
+	_midnight(delta)
+
+
+## Every twelfth strike of the hands falls sixteenfold and starts midnight.
+func twelfth(at: Vector3) -> float:
+	toll += 1
+	if toll < DIAL:
+		return 1.0
+	toll = 0
+	if hour == DIAL:
+		hour = 0
+		hour_left = 0.0
+		dial_origin = lead.position
+		dial_angle = angle
+		toll_radius = 4.0 + _girth * 0.5
+		midnight_count += 1
+	if arms.figures and arms.thud_left <= 0.0:
+		arms.thud_left = arms.THUD_GAP
+		arms.InkEffects.play(get_tree(), &"endless_wave", at, Vector3.ZERO, 4)
+	return 16.0
+
+
+## Midnight leaves its dial in the street. Its twelve figures strike in order
+## while the Lead Rat can already be leading the hands around the corner.
+func _midnight(delta: float) -> void:
+	if hour == DIAL:
+		return
+	hour_left -= delta
+	var radius := 8.0 + _girth * 0.9
+	if hour_left <= 0.0:
+		var a := dial_angle + TAU * hour / DIAL
+		var point := dial_origin + Vector3(cos(a), 0, sin(a)) * radius
+		var dead: int = scene.director.dead_count
+		arms._sweep(point, toll_radius, 2 * 24 * arms.effects.amount("march") * arms.scale_damage(), "hour", 1, 11.0)
+		toll_radius = minf(9.0, toll_radius + 0.5 * (scene.director.dead_count - dead))
+		hour += 1
+		hour_left = 0.09
+		if arms.figures:
+			arms.InkEffects.mark(get_tree(), &"crack", point, a, toll_radius * 0.4, 3.0)
+			arms.InkEffects.play(get_tree(), &"endless_crater", point, Vector3.ZERO, toll_radius)
+			GameFeel.shake_camera(get_tree(), 0.14 + 0.02 * _girth)
+	if arms.figures:
+		var tall := 1.5 * pow(_girth, 0.55)
+		for i in range(maxi(0, hour - 4), hour):
+			var a := dial_angle + TAU * i / DIAL
+			var point := dial_origin + Vector3(cos(a), 0, sin(a)) * radius
+			arms.figures.draw_dancer(point, 0.0, 1.2 if i % 2 else -1.2, tall * (1.0 - 0.15 * (hour - 1 - i)))
+
+
+# ------------------------------------------------------------------ houses
+## A house whose people have all died inside its reach comes down.
+func break_house(house: Node3D, always := false) -> void:
+	if (always or form != "") and arms.figures and _houses.size() < 12 and not house.has_meta("broken"):
+		house.set_meta("broken", true)
+		_houses.append(house)
+
+
+func _collapse(house: Node3D) -> void:
+	if not is_instance_valid(house) or house.visual == null:
+		return
+	if house.visual.get_node_or_null("FallenShell") == null:
+		house._settle_house()
+	var shell := house.visual.get_node_or_null("FallenShell") as Node3D
+	var fall := signf(shell.rotation.z) if absf(shell.rotation.z) > 0.001 else 1.0
+	var tw := shell.create_tween()
+	tw.tween_interval(0.24)
+	# Four drawings down: it holds, buckles, folds and lies.
+	for step: Array in [[0.93, 0.13], [0.70, 0.19], [0.42, 0.25], [0.30, 0.21]]:
+		tw.tween_callback(_buckle.bind(shell, step[0], step[1] * fall, house))
+		tw.tween_interval(1.0 / 12.0)
+	tw.tween_callback(_settle.bind(house))
+
+
+func _buckle(shell: Node3D, height: float, lean: float, house: Node3D) -> void:
+	if not is_instance_valid(house):
+		return
+	# Seen from over the roofs: it loses its height and slews off its footing.
+	shell.scale = Vector3(lerpf(0.82, 1.0, height), height * 0.6, lerpf(0.72, 1.0, height))
+	shell.rotation.z = lean
+	shell.rotation.y += lean * 0.35
+	var middle: Vector3 = house.visual.global_position
+	arms.InkEffects.play(get_tree(), &"endless_collapse", middle, Vector3.ZERO, 3.4)
+
+
+func _settle(house: Node3D) -> void:
+	if not is_instance_valid(house):
+		return
+	var middle: Vector3 = house.visual.global_position
+	arms.figures.rubble(middle, house.visual.global_rotation.y, Vector2(3.6, 2.8))
+	for k in 3:
+		arms.InkEffects.mark(get_tree(), &"crack", middle + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)), randf() * TAU, 1.6, 6.0)
+	GameFeel.shake_camera(get_tree(), 0.22)

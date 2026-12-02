@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "knot"
+title = "Knotted Tails"
+text = "Every birth past 320 followers feeds the giants twice."
+archetype = "Brood"
+rare = true
+max_stacks = 1
+effects = {"knot": 1}

@@ -20,6 +20,8 @@ const LANDMARKS := ["well", "chapel", "granary"]
 const Meta := preload("res://scripts/modes/endless/meta.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
+var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
+var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
 var meter := preload("res://scripts/modes/endless/meter.gd").new()
 var director: RoundDirector
@@ -29,7 +31,20 @@ var perks := {}
 var recipes := {}
 var stacks := {}
 var requests: Array[String] = []
+## Blight levels not yet chosen for. They wait for the next hand, so the street
+## is left alone for longer and longer between hands, and each hand grants more.
+var banked := 0
+var hands := 0
+var next_hand := 0.0
+const PICKS := 3                # at most in one hand
+const CARDS := 5
+const GAP_FIRST := 3.0
+const GAP_STEP := 1.7
+const GAP_MOST := 24.0
 var current_offer := ""
+var hand_picks := 1
+var quiet_until := 0.0
+var awakening := preload("res://scripts/modes/endless/awakening.gd").new()
 var level := 0
 var blight := 0.0
 var infections := 0
@@ -98,10 +113,20 @@ func _ready() -> void:
 	_colony.start_adults += rank_of("start")
 	_colony.hide_unlocked = false
 	_colony.raid_unlocked = false
+	add_child(chain)
+	chain.setup(self)
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
+	add_child(crowd)
+	crowd.setup(self)
+	$HUD.news = false
 	$HUD.add_mode_control(meter)
+	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
+	marks.chain = chain
+	$HUD.add_mode_control(marks)
 	$HUD.add_child(picker)
+	$HUD.add_child(awakening)
+	awakening.done.connect(_woke)
 	picker.chosen.connect(_chosen)
 	picker.rerolled.connect(_reroll)
 	_spawner.exterminator_arrived.connect(_hunt)
@@ -182,7 +207,8 @@ func _process(delta: float) -> void:
 		if effects.amount("firstborn"):
 			for i in 4:
 				_colony.spawn_adult_at(_rat.position)
-		requests.append("Blight %d" % level)
+		banked += 1
+	meter.banked = banked
 	meter.level = level
 	meter.fill = blight / threshold()
 	meter.has_target = target.is_finite()
@@ -191,12 +217,23 @@ func _process(delta: float) -> void:
 		meter.direction = Vector2(offset.dot(_camera.global_basis.x), -offset.dot(_camera.global_basis.y)).normalized()
 		meter.metres = roundi(offset.length())
 	meter.queue_redraw()
-	if requests.size() and not picker.visible:
+	if picker.visible or awakening.playing():
+		return
+	if requests.size() and director.elapsed >= quiet_until:
 		current_offer = requests.pop_front()
+		hand_picks = 1
+		_offer()
+	elif banked and director.elapsed >= next_hand:
+		hand_picks = mini(banked, PICKS) if hands else 1
+		banked -= hand_picks
+		meter.banked = banked
+		current_offer = "Blight %d" % (level - banked)
+		hands += 1
+		next_hand = director.elapsed + minf(GAP_MOST, GAP_FIRST + GAP_STEP * hands)
 		_offer()
 
 func threshold() -> float:
-	return 5.0 + level * 0.75 + 0.04 * level * level
+	return 6.0 + level * 1.1 + 0.08 * level * level + 0.01 * level * level * level
 
 func _reserve(heading: Vector3) -> void:
 	for attempt in 16:
@@ -231,6 +268,13 @@ func offer_weight(perk: PerkDef) -> float:
 ## At the crossroads the next ordinary hand offers one eligible ingredient per
 ## compatible Evolution. Choosing a branch reserves just one slot on subsequent
 ## ordinary hands. Any other pick, Rare hand or reroll still uses the normal pool.
+func _would_awaken(perk: PerkDef) -> bool:
+	if abomination != "" or not recipes.has(perk.id):
+		return false
+	var then := stacks.duplicate()
+	then[perk.id] = int(then.get(perk.id, 0)) + 1
+	return Abominations.PAIRS.values().any(func(pair: Array) -> bool: return perks[pair[0]].awake(then) and perks[pair[1]].awake(then))
+
 func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	crossroads.clear()
 	var slots := []
@@ -266,6 +310,9 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 			break
 	return slots
 
+## No Abomination is dealt before this second. The street has to matter first.
+const EARLIEST := 150.0
+
 func _offer() -> void:
 	var options := []
 	var has_weapon := Abominations.WEAPONS.any(func(id): return stacks.has(id))
@@ -274,6 +321,8 @@ func _offer() -> void:
 	for perk in perks.values():
 		var n := int(stacks.get(perk.id, 0))
 		var lock := Meta.LOCKS.find(perk.id)
+		if picker.visible and picker.taken.has(perk.id):
+			continue
 		if perk.rare != rare or (perk.max_stacks > 0 and n >= perk.max_stacks) or lock >= rank_of("unlock") * 2:
 			continue
 		if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
@@ -281,6 +330,8 @@ func _offer() -> void:
 		if perk.needs_street_arm and not has_weapon:
 			continue
 		if opening and perk.partner == "":
+			continue
+		if director.elapsed < EARLIEST and _would_awaken(perk):
 			continue
 		var weight := offer_weight(perk)
 		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
@@ -292,14 +343,14 @@ func _offer() -> void:
 	var has_curse := false
 	for option in options:
 		var perk: PerkDef = option[1]
-		if hand.size() >= 3 + (int(effects.amount("choice")) if not rare else 0):
+		if hand.size() >= mini(CARDS, 3 + (int(effects.amount("choice")) if not rare else 0) + hand_picks - 1):
 			break
 		if hand.has(perk) or (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
 			continue
 		seen[perk.archetype] = true
 		has_curse = has_curse or perk.cursed
 		hand.append(perk)
-	picker.present(hand, stacks, current_offer, rerolls, skips, recipes, perks)
+	picker.present(hand, stacks, current_offer, rerolls, skips, recipes, perks, hand_picks)
 
 func _reroll() -> void:
 	if rerolls > 0:
@@ -340,6 +391,26 @@ func _chosen(id: String) -> void:
 				var entry: Array = Abominations.PAIRS[abomination]
 				awakened.emit("Abomination", entry[2], entry[3])
 			_arrival(arrived)
+			if arrived:
+				_awaken_plate(abomination, Abominations.PAIRS[abomination][2])
+
+## The block that comes down over the street. A check or a headless run has no page.
+func _awaken_plate(key: String, title: String) -> void:
+	if DisplayServer.get_name() == "headless" or get_tree().get_first_node_in_group("endless_flow_check"):
+		return
+	# The Rat King can knot while a hand is already coming up: the hand goes first.
+	while picker.visible:
+		await get_tree().process_frame
+	awakening.play.call_deferred(key, title)
+
+## The street is there again, and something stands in it.
+func _woke() -> void:
+	quiet_until = director.elapsed + 8.0
+	next_hand = maxf(next_hand, director.elapsed + 12.0)
+	_rat._invulnerable_left = maxf(_rat._invulnerable_left, 1.0)
+	GameFeel.shake_camera(get_tree(), 0.5)
+	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 13.0)
+	effects.pulse(_rat.position, 13.0, 60.0 * effects.arms.scale_damage())
 
 ## Read-only snapshot for an offered or owned Perk, including both tiers.
 func perk_progress(id: String) -> Dictionary:
@@ -367,6 +438,20 @@ func _play_arrival() -> void:
 		for i in 6:
 			var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6)
 			effects.InkEffects.play(get_tree(), &"pup_mature", _rat.position + dir * 2.6, dir)
+
+## The Abomination took a further form.
+func evolve_abomination(stage: int) -> void:
+	GameFeel.hitstop(get_tree(), 0.06, 0.15, 2)
+	GameFeel.shake_camera(get_tree(), 0.35)
+	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 8.0 + stage * 2.0)
+
+## The giants knotted their tails.
+func crown_rat_king() -> void:
+	awakened.emit("Rat King", "The Rat King", "")
+	_awaken_plate("rat_king", "The Rat King")
+	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
+	GameFeel.shake_camera(get_tree(), 0.45)
+	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 12.0)
 
 func _hunt(boss: Node3D) -> void:
 	hunts += 1
@@ -398,13 +483,19 @@ func _victory() -> void:
 	director.bones += bonus
 	director.bounty += bonus
 	requests.append("Exterminator")
+	# The street saw it fall: a wave of plague goes out over the Crowd.
+	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2)
+	GameFeel.shake_camera(get_tree(), 0.5)
+	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 14.0)
+	effects.pulse(_rat.position, 14.0, 80.0)
+	crowd.rout(16.0)
 
 func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	explored[cell] = true
 	if fallen.has(cell):
 		_stain(chunk, false)
 	elif director:
-		for i in mini(16 - reinforcement_queue.size(), mini(5, int(director.elapsed / 90) + int(abomination != ""))):
+		for i in mini(8 - reinforcement_queue.size(), mini(2, int(director.elapsed / 90))):
 			reinforcement_queue.append(cell)
 	if rank_of("reach") == 0 and effects.amount("scrap_radius") == 0:
 		return
@@ -442,11 +533,23 @@ func _stain(chunk: Chunk, first: bool) -> void:
 	if first:
 		for group in ["townsfolk", "indoors"]:
 			for person in get_tree().get_nodes_in_group(group):
-				if coordinate_at(person.global_position) == chunk.coordinate and person is Townsperson:
-					person.get_node("Infection").bite(100, 0)
+				if coordinate_at(person.global_position) == chunk.coordinate and (person is Townsperson or person.is_in_group("crowd")):
+					person.get_node("Infection").bite(1000 if person.is_in_group("crowd") else 100, 0)
+		_bring_down(chunk)
 	if DisplayServer.get_name() == "headless":
 		return
 	_gather_crows(chunk)
+
+## The street round a Landmark goes with it.
+func _bring_down(chunk: Chunk) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for lot in chunk._houses:
+		if lot.house and is_instance_valid(lot.house):
+			effects.arms.titan.break_house(lot.house, true)
+	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
+	GameFeel.shake_camera(get_tree(), 0.5)
+	effects.InkEffects.play(get_tree(), &"endless_wave", chunk.origin, Vector3.ZERO, 15.0)
 
 func _ink(chunk: Chunk) -> void:
 	var ink := StandardMaterial3D.new()
@@ -471,8 +574,10 @@ func _gather_crows(chunk: Chunk) -> void:
 func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.show_outcry = false
 	info.district_title = "Endless"
-	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten})
+	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
+	info.rows.append({"label": "Longest Chain", "value": chain.longest})
+	info.rows.append({"label": "Most deaths in a second", "value": crowd.best_second})
 	info.rows.append({"label": "Bones earned", "value": result.bones})
 	info.rows.append({"label": "Perks", "value": ""})
 	_fill_perk_summary.call_deferred()

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rosary"
+title = "Rosary of Teeth"
+text = "The Chain holds 0.6 s longer."
+archetype = "General"
+max_stacks = 3
+effects = {"rosary": 0.6}

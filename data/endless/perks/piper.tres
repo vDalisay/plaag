@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "piper"
+title = "Pied Piper"
+text = "Half again as many people come out, mobs and the Watch among them."
+archetype = "General"
+rare = true
+cursed = true
+max_stacks = 2
+effects = {"piper": 0.5}
