@@ -1,0 +1,223 @@
+extends CanvasLayer
+## The F9 dev menu of Endless (dev builds only): Blight, a hand now, any Perk or
+## Abomination, rats, and a Lead Rat that cannot be hurt. The Round holds its
+## breath while it is open. Dealing from it lifts the 2:30 wait on Abominations.
+
+const FILL := Color(0.03, 0.03, 0.03, 0.98)
+const EDGE := Color(1, 1, 1, 0.1)
+const TEXT := Color(0.86, 0.86, 0.86)
+const DIM := Color(0.5, 0.5, 0.5)
+
+var scene: Node
+var _panel: PanelContainer
+var _state: Label
+var _god: Button
+var _perks := {}                # id -> Button
+var _wakes: Array[Button] = []
+
+
+func _init(owner_scene: Node = null) -> void:
+	scene = owner_scene
+	layer = 120
+	name = "DevMenu"
+	process_mode = PROCESS_MODE_ALWAYS
+
+
+func _ready() -> void:
+	_build()
+	_panel.hide()
+
+
+func is_open() -> bool:
+	return _panel.visible
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_F9 or (is_open() and key.keycode == KEY_ESCAPE):
+		toggle()
+		get_viewport().set_input_as_handled()
+
+
+func toggle() -> void:
+	if is_open():
+		close()
+	elif not get_tree().paused and not scene.picker.visible and not scene.director.has_ended():
+		get_tree().paused = true
+		Engine.time_scale = 1.0
+		_panel.show()
+		_refresh()
+
+
+func close() -> void:
+	_panel.hide()
+	get_tree().paused = false
+
+
+# ---------------------------------------------------------------------- what it does
+func give_blight(levels: int) -> void:
+	scene.earliest = 0.0
+	for i in levels:
+		scene.level_up()
+	_refresh()
+
+
+## Deals the next hand as soon as the menu is gone; owes a level if none is owed.
+func deal(rare := false) -> void:
+	scene.earliest = 0.0
+	scene.quiet_until = 0.0
+	if rare:
+		scene.requests.append("Landmark")
+	else:
+		if scene.banked == 0:
+			scene.level_up()
+		scene.next_hand = 0.0
+	close()
+
+
+func grant(id: String) -> void:
+	var asleep: bool = scene.abomination == ""
+	scene._chosen(id)
+	if asleep and scene.abomination != "":
+		close()
+	else:
+		_refresh()
+
+
+func wake(key: String) -> void:
+	var pair: Array = scene.Abominations.PAIRS[key]
+	close()
+	for id: String in pair.slice(0, 2):
+		var perk: PerkDef = scene.perks[id]
+		while int(scene.stacks.get(id, 0)) < perk.max_stacks:
+			scene._chosen(id)
+		if not scene.stacks.has(perk.partner):
+			scene._chosen(perk.partner)
+
+
+func add_rats(count: int) -> void:
+	for i in count:
+		scene._colony.spawn_adult_at(scene._rat.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
+	_refresh()
+
+
+func _flip_god() -> void:
+	scene._rat.god_mode = not scene._rat.god_mode
+	_refresh()
+
+
+func _heal() -> void:
+	scene._rat.health = scene._rat.max_health
+
+
+func _hunt() -> void:
+	close()
+	scene._spawner.spawn_exterminator()
+
+
+func _refresh() -> void:
+	_state.text = "Blight %d     picks owed %d     rats %d     F9 closes" % [scene.level, scene.banked, scene._colony.sim.rat_count()]
+	_god.text = "Cannot be hurt: %s" % ("on" if scene._rat.god_mode else "off")
+	for id: String in _perks:
+		var perk: PerkDef = scene.perks[id]
+		var n := int(scene.stacks.get(id, 0))
+		var b: Button = _perks[id]
+		b.text = perk.title if n == 0 else "%s  %d" % [perk.title, n]
+		b.disabled = (perk.max_stacks > 0 and n >= perk.max_stacks) or (perk.prerequisite != "" and not scene.stacks.has(perk.prerequisite))
+	for b in _wakes:
+		b.disabled = scene.abomination != ""
+
+
+# ---------------------------------------------------------------------- the panel
+func _build() -> void:
+	_panel = PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = FILL
+	box.border_color = EDGE
+	box.set_border_width_all(1)
+	box.set_content_margin_all(14)
+	_panel.add_theme_stylebox_override("panel", box)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(_panel)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 6)
+	_panel.add_child(rows)
+	_state = _text("", TEXT)
+	rows.add_child(_state)
+	var hand := _row(rows, "Picker")
+	_button(hand, "Open now", deal)
+	_button(hand, "Open rare", deal.bind(true))
+	_button(hand, "+1 Blight", give_blight.bind(1))
+	_button(hand, "+5 Blight", give_blight.bind(5))
+	_button(hand, "+20 Blight", give_blight.bind(20))
+	var rat := _row(rows, "Colony")
+	_button(rat, "+20 rats", add_rats.bind(20))
+	_button(rat, "+200 rats", add_rats.bind(200))
+	_button(rat, "Heal", _heal)
+	_god = _button(rat, "", _flip_god)
+	_button(rat, "Exterminator", _hunt)
+	var wakes := _row(rows, "Abomination")
+	for key: String in scene.Abominations.PAIRS:
+		_wakes.append(_button(wakes, scene.Abominations.PAIRS[key][2], wake.bind(key)))
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 14)
+	rows.add_child(columns)
+	var groups := {}
+	for perk: PerkDef in scene.perks.values():
+		groups.get_or_add(perk.archetype, []).append(perk)
+	for archetype: String in groups:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 0)
+		column.add_child(_text(archetype, DIM))
+		columns.add_child(column)
+		var members: Array = groups[archetype]
+		members.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return a.title < b.title)
+		for perk: PerkDef in members:
+			var b := _button(column, perk.title, grant.bind(perk.id))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.tooltip_text = perk.text
+			_perks[perk.id] = b
+
+
+func _row(rows: Container, title: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var l := _text(title, DIM)
+	l.custom_minimum_size.x = 96
+	row.add_child(l)
+	rows.add_child(row)
+	return row
+
+
+func _text(text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	var s := LabelSettings.new()
+	s.font_size = 13
+	s.font_color = color
+	l.label_settings = s
+	return l
+
+
+func _button(into: Container, text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	b.add_theme_color_override("font_color", TEXT)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.25))
+	b.add_theme_font_size_override("font_size", 13)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var pad := StyleBoxEmpty.new()
+		pad.set_content_margin_all(2)
+		pad.content_margin_left = 6
+		pad.content_margin_right = 6
+		b.add_theme_stylebox_override(state, pad)
+	b.pressed.connect(on_press)
+	into.add_child(b)
+	return b

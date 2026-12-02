@@ -130,6 +130,9 @@ func _ready() -> void:
 	picker.chosen.connect(_chosen)
 	picker.rerolled.connect(_reroll)
 	_spawner.exterminator_arrived.connect(_hunt)
+	# The F9 dev menu, never in an exported release.
+	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
+		add_child(preload("res://scripts/modes/endless/dev_menu.gd").new(self))
 	if "--endless-probe" in OS.get_cmdline_user_args():
 		add_child(preload("res://scripts/modes/endless/probe.gd").new())
 	elif "--endless-check" in OS.get_cmdline_user_args() and not get_tree().get_first_node_in_group("endless_flow_check"):
@@ -201,13 +204,7 @@ func _process(delta: float) -> void:
 	infections = total
 	while blight >= threshold():
 		blight -= threshold()
-		level += 1
-		level_times.append(snappedf(director.elapsed, 0.1))
-		effects.birth(int(effects.amount("birth")))
-		if effects.amount("firstborn"):
-			for i in 4:
-				_colony.spawn_adult_at(_rat.position)
-		banked += 1
+		level_up()
 	meter.banked = banked
 	meter.level = level
 	meter.fill = blight / threshold()
@@ -231,6 +228,16 @@ func _process(delta: float) -> void:
 		hands += 1
 		next_hand = director.elapsed + minf(GAP_MOST, GAP_FIRST + GAP_STEP * hands)
 		_offer()
+
+## One Blight level: what it births, and a Perk owed.
+func level_up() -> void:
+	level += 1
+	level_times.append(snappedf(director.elapsed, 0.1))
+	effects.birth(int(effects.amount("birth")))
+	if effects.amount("firstborn"):
+		for i in 4:
+			_colony.spawn_adult_at(_rat.position)
+	banked += 1
 
 func threshold() -> float:
 	return 6.0 + level * 1.1 + 0.08 * level * level + 0.01 * level * level * level
@@ -311,7 +318,7 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	return slots
 
 ## No Abomination is dealt before this second. The street has to matter first.
-const EARLIEST := 150.0
+var earliest := 150.0
 
 func _offer() -> void:
 	var options := []
@@ -331,7 +338,7 @@ func _offer() -> void:
 			continue
 		if opening and perk.partner == "":
 			continue
-		if director.elapsed < EARLIEST and _would_awaken(perk):
+		if director.elapsed < earliest and _would_awaken(perk):
 			continue
 		var weight := offer_weight(perk)
 		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
