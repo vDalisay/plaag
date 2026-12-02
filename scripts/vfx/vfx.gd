@@ -21,6 +21,9 @@
 ## grid round the Lead Rat (8 a row, 3 u apart, in TEST_KINDS order) every
 ## GRID_INTERVAL s, for screenshots (--vfx-grid-at=<s>: once, <s> after the
 ## Round starts; --vfx-kinds=a,b,c plays only those, in one row along X);
+## --vfx-film=<s>: from <s> on, plays every kind in turn on a street packed with
+## people (Endless) and saves three frames of each to PLAAG_TEST_ROOT/vfx: the
+## proof that nothing is hidden under a crowd. Two telegraphs stay up.
 ## --effects=reduced (read by Settings); --vfx-perf prints the live counts and
 ## the CPU time of the update every 2 s; --no-vfx turns every effect off (A/B
 ## performance checks).
@@ -31,6 +34,8 @@ const Decals := preload("res://scripts/vfx/vfx_decals.gd")
 const Flies := preload("res://scripts/vfx/vfx_flies.gd")
 const Meshes := preload("res://scripts/vfx/vfx_meshes.gd")
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
+const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const SOLID := preload("res://shaders/vfx_solid.gdshader")
 const SCRIPT_PATH := "res://scripts/vfx/vfx.gd"
 
 ## Pool sizes at Full (Reduced halves them).
@@ -51,6 +56,7 @@ var strokes: Particles
 var flames: Particles
 var decals: Decals
 var flies: Flies
+var areas: Areas
 var recipes: Recipes
 var full := true
 ## Camera right / up (ticks and stars face the camera).
@@ -65,6 +71,7 @@ var _grid_kinds: Array[StringName] = []
 var _test_left := 1.0
 var _test_i := 0
 var _built := false
+var _film := -1.0
 var _perf := false
 var _perf_us := 0
 var _perf_frames := 0
@@ -129,17 +136,11 @@ func _build(scene: Node) -> void:
 		return
 	_built = true
 	add_to_group("vfx")
-	var vc := StandardMaterial3D.new()
-	vc.vertex_color_use_as_albedo = true
-	vc.vertex_color_is_srgb = true
-	vc.albedo_color = Color.WHITE
-	vc.roughness = 1.0
-	var fire := StandardMaterial3D.new()
-	fire.albedo_color = Recipes.AMBER
-	fire.roughness = 1.0
-	fire.emission_enabled = true
-	fire.emission = Recipes.AMBER
-	fire.emission_energy_multiplier = 2.6
+	var vc := ShaderMaterial.new()
+	vc.shader = SOLID
+	var fire := ShaderMaterial.new()
+	fire.shader = SOLID
+	fire.set_shader_parameter("glow", 2.6)
 	var ink := StandardMaterial3D.new()
 	ink.albedo_color = Recipes.INK
 	ink.roughness = 1.0
@@ -148,6 +149,7 @@ func _build(scene: Node) -> void:
 	flames = Particles.new(self, "Flames", Meshes.flame(), fire, FLAME_CAP, false)
 	decals = Decals.new(self)
 	flies = Flies.new(self, ink, Meshes.puff())
+	areas = Areas.new(self)
 	recipes = Recipes.new(self)
 	_read_ground(scene)
 
@@ -161,6 +163,9 @@ func _ready() -> void:
 		if a.begins_with("--vfx-kinds="):
 			for k in a.trim_prefix("--vfx-kinds=").split(",", false):
 				_grid_kinds.append(StringName(k))
+		if a.begins_with("--vfx-film="):
+			_film = float(a.trim_prefix("--vfx-film="))
+			_play_film.call_deferred()
 		if a.begins_with("--vfx-grid-at="):
 			get_tree().create_timer(float(a.trim_prefix("--vfx-grid-at=")), true).timeout.connect(_play_grid)
 	var s := get_node_or_null("/root/Settings")
@@ -182,6 +187,7 @@ func _apply_settings() -> void:
 	strokes.set_full(full)
 	flames.set_full(full)
 	decals.set_full(full)
+	areas.set_full(full)
 	flies.enabled = full
 
 
@@ -259,6 +265,11 @@ func disturb(point: Vector3, radius: float) -> void:
 	disturbance.emit(point, radius)
 
 
+## True where the page prints in four inks (Endless): no sage there.
+func is_four_inks() -> bool:
+	return get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.get("crowd") != null
+
+
 ## Half the count at Reduced (at least 1).
 func count(n: int) -> int:
 	return n if full else maxi(1, (n + 1) / 2)
@@ -276,6 +287,8 @@ func _process(delta: float) -> void:
 	flames.update(delta)
 	decals.update(delta)
 	flies.update(delta)
+	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
+	areas.update(delta, get_tree(), lead.global_position if lead != null else Vector3.ZERO)
 	if _perf:
 		_perf_us += Time.get_ticks_usec() - t0
 		_perf_frames += 1
@@ -327,6 +340,42 @@ func _play_grid() -> void:
 		_test_play(kinds[i], cell, Vector3(1, 0, 0.3))
 
 
+func _play_film() -> void:
+	await get_tree().create_timer(_film, false).timeout
+	var root := OS.get_environment("PLAAG_TEST_ROOT").path_join("vfx")
+	DirAccess.make_dir_recursive_absolute(root)
+	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
+	var at := 0
+	for kind: StringName in (_grid_kinds if not _grid_kinds.is_empty() else Recipes.TEST_KINDS):
+		var p := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
+		var zones: Array[DangerZone] = []
+		for side in [-1.0, 1.0]:
+			var zone := DangerZone.new()
+			add_child(zone)
+			if side < 0.0:
+				zone.set_circle(p + Vector3(-6.0, 0.0, 3.0), 1.6, 0.6)
+			else:
+				zone.set_arc(p + Vector3(5.0, 0.0, 1.0), Vector3(1, 0, 1), 3.0, deg_to_rad(50.0), 0.5, 0.6)
+			zone.activate()
+			zones.append(zone)
+		_test_play(kind, p + Vector3(0.6, 0.0, 0.4), Vector3(1, 0, 0.3))
+		for shot in 3:
+			var wait := [0.06, 0.12, 0.14][shot] as float
+			await get_tree().create_timer(wait, false).timeout
+			for z in zones:
+				z.danger_time_left = maxf(0.02, z.danger_time_left - wait)
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			var c := img.get_size() / 2
+			img.get_region(Rect2i(c.x - 340, c.y - 250, 680, 500)).save_jpg(root.path_join("%02d_%s_%d.jpg" % [at, kind, shot]), 0.86)
+		for z in zones:
+			z.retire()
+		at += 1
+		await get_tree().create_timer(0.35, false).timeout
+	print("VFX film done")
+	get_tree().quit()
+
+
 func _test_play(kind: StringName, p: Vector3, out: Vector3) -> void:
 	if kind == &"flies":
 		var dummy := Node3D.new()
@@ -336,4 +385,4 @@ func _test_play(kind: StringName, p: Vector3, out: Vector3) -> void:
 		attach(&"flies", dummy)
 		get_tree().create_timer(3.0, false).timeout.connect(dummy.queue_free)
 		return
-	burst(kind, p, out, 1.0, 0.0)
+	burst(kind, p, out, float(Recipes.TEST_SCALE.get(kind, 1.0)), 0.0)
