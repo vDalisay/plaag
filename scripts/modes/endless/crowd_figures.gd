@@ -23,6 +23,7 @@ const WIDTH := 512
 const LIVE := 112               # drawn at once, per role
 const BODIES := 112             # remembered, per role
 const PROPS := 64
+const BLOOD := Color(0.72, 0.10, 0.08)
 
 var total_bodies := 0
 var _live := {}                 # role -> MultiMesh
@@ -36,10 +37,9 @@ func _ready() -> void:
 		_bake(role, role, Color.TRANSPARENT)
 	for role: String in ROBED:
 		_bake(role, ROBED[role][0], ROBED[role][1])
-	_live["cross"] = _batch(_cross(), PROPS, true, false)
-	_live["torch"] = _batch(_torch(), PROPS, true, false)
-	_count["cross"] = 0
-	_count["torch"] = 0
+	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(2.5, 0.62, 0.5)], ["standard", _pole(3.9, 1.15, 1.7)], ["shout", _shout()]]:
+		_live[prop[0]] = _batch(prop[1], PROPS, true, false)
+		_count[prop[0]] = 0
 
 
 func _bake(role: String, model: String, cloth: Color) -> void:
@@ -205,6 +205,66 @@ func _torch() -> ArrayMesh:
 	st.set_material(fire)
 	st.commit(mesh)
 	return mesh
+
+
+## A pitchfork held out in front, three tines of bone.
+func _fork() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var lean := Transform3D(Basis.from_euler(Vector3(0.95, 0, 0)), Vector3(0.34, 1.25, 0.55))
+	_boxes(mesh, [[Vector3(0.1, 2.0, 0.1), lean]], Ink.material(Ink.BROWN_DARK, &"Wood"))
+	var tines := [[Vector3(0.56, 0.11, 0.1), lean * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, 0))]]
+	for x: float in [-0.23, 0.0, 0.23]:
+		tines.append([Vector3(0.1, 0.62, 0.09), lean * Transform3D(Basis.IDENTITY, Vector3(x, 1.3, 0))])
+	_boxes(mesh, tines, _flat(Woodcut.BONE_COLOR))
+	return mesh
+
+
+## A pole with a cut red cloth on it: the small one on those who hunt the Lead
+## Rat, the great one round an Exterminator.
+func _pole(tall: float, wide: float, drop: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	_boxes(mesh, [[Vector3(0.12, tall, 0.12), Transform3D(Basis.IDENTITY, Vector3(0.38, 0.4 + tall * 0.5, 0.3))]], Ink.material(Ink.BROWN_DARK, &"Wood"))
+	var top := 0.4 + tall
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Seen from over the roofs, so the cloth hangs back off the pole and lies half flat.
+	var rim: Array[Vector2] = [Vector2(0, 0), Vector2(wide, 0.06), Vector2(wide * 0.86, drop * 0.55), Vector2(wide, drop), Vector2(wide * 0.5, drop * 0.72), Vector2(0, drop)]
+	st.set_normal(Vector3.UP)
+	for i in range(1, rim.size() - 1):
+		for k: int in [0, i, i + 1]:
+			st.add_vertex(Vector3(0.38 + rim[k].x, top - rim[k].y * 0.72, 0.3 + rim[k].y * 0.7))
+	st.set_material(_flat(BLOOD))
+	st.commit(mesh)
+	return mesh
+
+
+## Three cut strokes over a head: they have seen it.
+func _shout() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var strokes := []
+	for k: int in [-1, 0, 1]:
+		strokes.append([Vector3(0.13, 0.62, 0.13), Transform3D(Basis.from_euler(Vector3(-0.5, 0, -0.55 * k)), Vector3(0.36 * k, 2.95 - 0.1 * absi(k), -0.1))])
+	_boxes(mesh, strokes, _flat(Woodcut.BONE_COLOR))
+	return mesh
+
+
+func _boxes(mesh: ArrayMesh, parts: Array, material: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in parts:
+		var box := BoxMesh.new()
+		box.size = part[0]
+		st.append_from(box, 0, part[1])
+	st.set_material(material)
+	st.commit(mesh)
+
+
+func _flat(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = color
+	return m
 
 
 func begin() -> void:

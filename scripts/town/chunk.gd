@@ -280,8 +280,67 @@ func furnish() -> void:
 	_dress_yards()
 	_k.lamp_post(scenery, _spot(2.1, -2.8))
 	if _batch:
-		MeshBatcher.merge(scenery)
+		_gather_scenery()
+
+
+# The street furniture joined into one mesh per material. Its arrays are put
+# together on a worker thread while the next frames go on.
+var _groups := {}
+var _gathered: Array[MeshInstance3D] = []
+var _joined := {}
+var _task := -1
+
+
+func _gather_scenery() -> void:
+	var parts: Array[MeshInstance3D] = []
+	MeshBatcher._collect(scenery, [], parts)
+	for mi in parts:
+		if MeshBatcher._add(mi, MeshBatcher._relative(mi, scenery), 0.0, _groups):
+			_gathered.append(mi)
+	if _groups.size():
+		_task = WorkerThreadPool.add_task(_join_scenery)
+
+
+func _join_scenery() -> void:
+	for key: String in _groups:
+		_joined[key] = MeshBatcher.build_arrays(_groups[key]["items"])
+
+
+## False while the worker is still joining (unless `wait` finishes it here).
+func scenery_joined(wait: bool) -> bool:
+	return _task < 0 or wait or WorkerThreadPool.is_task_completed(_task)
+
+
+func place_scenery() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	for key: String in _joined:
+		var out := MeshInstance3D.new()
+		out.name = "Batch"
+		out.mesh = ArrayMesh.new()
+		(out.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _joined[key])
+		out.material_override = _groups[key]["mat"]
+		out.cast_shadow = _groups[key]["shadow"]
+		scenery.add_child(out)
+	for mi in _gathered:
+		mi.material_override = null
+		mi.mesh = null
+		mi.free()
+	_groups.clear()
+	_joined.clear()
+	_gathered.clear()
+	if _batch:
 		_place_yard_mesh()
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func stock() -> void:
 	var scrap := Scrap.new()
 	scrap.kind = &"bone" if chunk_seed % 3 == 0 else &"crumb"
 	scrap.position = _spot(2.4, -1.4)

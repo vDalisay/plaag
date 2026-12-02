@@ -157,6 +157,8 @@ func _warm_furnishings() -> void:
 		sample.dress_ground()
 		sample.pave()
 		sample.furnish()
+		sample.place_scenery()
+		sample.stock()
 		sample.free()
 
 func themes_at(at: Vector2i) -> Array:
@@ -518,6 +520,15 @@ func _add_reinforcement(chunk: Chunk) -> void:
 	person.rng_seed = dice.randi()
 	_spawner.apply_def(person, _spawner.pick_def(director.vigilance, true))
 	chunk.add_child(person)
+	if in_view(person.position, 2.0):
+		# On stage nobody appears: they come out of a door.
+		var houses: Array[House] = []
+		for node: Node in get_tree().get_nodes_in_group("houses"):
+			if chunk.bounds.has_point(Vector2(node.door_position.x, node.door_position.z)) and not node.is_dead_house():
+				houses.append(node)
+		if houses.size():
+			person.start_indoors(houses[dice.randi() % houses.size()])
+			person._inside_left = dice.randf_range(0.3, 2.5)
 	if abomination != "":
 		person.get_node("Visual").scale *= 1.25
 		person.walk_speed *= 1.22

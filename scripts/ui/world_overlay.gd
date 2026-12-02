@@ -28,6 +28,13 @@ const BAR_SIZE := Vector2(30, 4)
 ## Bar height above a townsperson's feet (u).
 const HEAD_HEIGHT := 2.75
 const BAR_FADE := 0.3
+## The Crowd: a bar each for the bitten round the Lead Rat, one for a whole Band
+## further off.
+const CROWD_BAR := Vector2(24, 3)
+const CROWD_BARS := 40
+const CROWD_NEAR := 10.0
+const BAND_BAR := Vector2(74, 7)
+const BAND_BARS := 10
 const PULSE_AT := 80.0
 const NUMBER_WINDOW := 0.35
 const NUMBER_RISE := 20.0
@@ -200,6 +207,7 @@ func _draw() -> void:
 	if cam != null:
 		_draw_hide_prompt(cam)
 		_draw_bars(cam)
+		_draw_crowd(cam)
 		_draw_boss_emblem(cam)
 		_draw_numbers(cam)
 		_draw_boss_arrow(cam)
@@ -217,7 +225,7 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		var inf := b.get_node_or_null("Infection")
 		if inf == null:
 			continue
-		var head := b.global_position + Vector3(0.0, 3.3, 0.0)
+		var head := b.global_position + Vector3(0.0, float(b.get("crown")) if b.get("crown") is float else 3.3, 0.0)
 		if cam.is_position_behind(head):
 			continue
 		var c := cam.unproject_position(head)
@@ -323,6 +331,53 @@ func _draw_bars(cam: Camera3D) -> void:
 			draw_rect(r.grow(2.5 + pulse * 2.0), Color(UiKit.RED, a * (0.35 + 0.55 * pulse)), false, 1.4)
 			UiIcons.draw(self, "skull", Vector2(r.end.x + 8.0, r.get_center().y), 11.0, Color(UiKit.RED, a))
 	_bar_age = seen
+
+
+## Endless. Everyone bitten near the Lead Rat carries a bar, also through the
+## moment they seize up; the rest of a Band shares one over its middle.
+func _draw_crowd(cam: Camera3D) -> void:
+	var host := get_tree().get_first_node_in_group("crowd_host")
+	if host == null:
+		return
+	var lead: Node3D = host.get("lead")
+	if lead == null or not is_instance_valid(lead):
+		return
+	var shown := Rect2(Vector2.ZERO, size).grow(-6.0)
+	var drawn := 0
+	for entry: Array in host.call("bitten_near", CROWD_NEAR, CROWD_BARS):
+		var head: Vector3 = entry[0] + Vector3.UP * 2.6
+		if cam.is_position_behind(head):
+			continue
+		var p := cam.unproject_position(head)
+		if not shown.has_point(p):
+			continue
+		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12))
+		drawn += 1
+	drawn = 0
+	for band: RefCounted in host.get("bands"):
+		if drawn >= BAND_BARS:
+			break
+		if int(band.get("bitten")) < 1 and int(band.get("dead")) < 1 or int(band.get("total")) < 5 or int(band.get("living")) < 1:
+			continue
+		var middle: Vector3 = band.get("middle")
+		# The people beside the Lead Rat have their own.
+		if middle.distance_squared_to(lead.global_position) < 30.0:
+			continue
+		var p := cam.unproject_position(middle + Vector3.UP * 4.2)
+		if not shown.has_point(p):
+			continue
+		drawn += 1
+		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0)
+		for k in range(1, 5):
+			draw_rect(Rect2(p.x - BAND_BAR.x * (0.5 - 0.2 * k) - 1.0, p.y - BAND_BAR.y * 0.5, 2.0, BAND_BAR.y), UiKit.INK)
+		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 11.0, 0.0), 15.0, UiKit.RED)
+
+
+func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float) -> void:
+	var r := Rect2((at - bar * 0.5).round(), bar)
+	draw_rect(r.grow(2.0), Color(UiKit.INK, alpha))
+	draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, alpha))
+	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(UiKit.RED, alpha))
 
 
 func _draw_numbers(cam: Camera3D) -> void:

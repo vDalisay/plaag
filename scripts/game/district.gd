@@ -1149,6 +1149,22 @@ func house_visual(body: Node) -> Node3D:
 	return _house_by_body.get(body) as Node3D
 
 
+# ---------------------------------------------------------------------- the picture
+## The ground the camera shows or is about to show (it zooms out slowly), grown
+## by `margin`. Roofs lean up the page, so the near edge reaches further.
+func view_rect(margin := 0.0) -> Rect2:
+	var shown := maxf(_camera.size, 2.0 * float(_camera.call("_target_distance")) * tan(deg_to_rad(_camera.get("fov_deg")) * 0.5))
+	var seen := get_viewport().get_visible_rect().size
+	var width := shown * maxf(16.0 / 9.0, seen.x / maxf(seen.y, 1.0))
+	var depth := shown / sin(deg_to_rad(_camera.get("pitch_deg")))
+	var middle: Vector3 = _camera.get("_focus")
+	return Rect2(middle.x - width * 0.5, middle.z - depth * 0.5, width, depth + 3.0).grow(margin)
+
+
+func in_view(p: Vector3, margin := 0.0) -> bool:
+	return view_rect(margin).has_point(Vector2(p.x, p.z))
+
+
 # ---------------------------------------------------------------------- cutaway
 func _process(delta: float) -> void:
 	_debug_tick(delta)
@@ -1173,6 +1189,8 @@ func _update_cutaway(step: float) -> void:
 	var points: Array[Vector3] = [r + Vector3(0, 0.3, 0), r + Vector3(0.3, 0.15, 0),
 		r + Vector3(-0.3, 0.15, 0)]
 	for h in _houses:
+		if not h["cut"] and (h["center"] as Vector2).distance_squared_to(Vector2(r.x, r.z)) > 900.0:
+			continue
 		var inv: Transform3D = h["inv"]
 		var a := inv * eye
 		var hides := false

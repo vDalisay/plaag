@@ -76,6 +76,10 @@ func _build() -> void:
 	_censer = _model.socket(&"ChainTip")
 
 
+func dress_kind() -> String:
+	return "doctor"
+
+
 func _think(delta: float) -> void:
 	_incense_cd = maxf(0.0, _incense_cd - delta)
 	_flask_cd = maxf(0.0, _flask_cd - delta)

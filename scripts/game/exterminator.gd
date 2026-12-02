@@ -15,9 +15,20 @@ extends CharacterBody3D
 const Props := preload("res://scripts/town_props.gd")
 ## Pooled event effects (subclasses use it too).
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Contact := preload("res://scripts/components/contact.gd")
+const Dress := preload("res://scripts/game/boss_dress.gd")
 ## Dark sepia of the corpse (drawn as heavy hatching, like a townsperson's).
 const WORLD_MASK := 1
 const ARC_SEGMENTS := 14
+
+## Endless: he towers over the Crowd, and he stalks, stops and lunges instead of
+## walking. Bites beyond GAIN_CAP %/s are lost on him and he wards himself twice.
+const TOWER := 1.85
+const GAIN_CAP := 4.4
+const WARDS: Array[float] = [34.0, 67.0]
+const WARD_TIME := 3.0
+const RHYTHM := [[1.6, 0.8], [0.45, 0.0], [0.42, 2.5]]
+const ROAR_RADIUS := 6.0
 
 signal arrived
 signal beaten
@@ -42,6 +53,12 @@ var _arrive_left := 0.0
 var _gait := 0.0
 var _probe := SphereShape3D.new()
 var _side := 1.0
+var crown := 3.3               # how high over his feet things hang
+var _dress: Dress              # Endless only
+var _contact: Contact
+var _beat := 0
+var _beat_left := 1.6
+var _jab_left := 0.0
 
 @onready var infection: InfectionComponent = $Infection
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -66,6 +83,8 @@ func _ready() -> void:
 	infection.bitten.connect(_on_bitten)
 	infection.cleanse_broken.connect(_on_cleanse_broken)
 	infection.died.connect(_on_died)
+	if Contact.applies(self):
+		_tower()
 	_arrive_left = arrive_time
 	_gait = _rng.randf_range(0.0, 10.0)
 
@@ -73,6 +92,49 @@ func _ready() -> void:
 ## Builds the look under `_visual` (subclasses).
 func _build() -> void:
 	pass
+
+
+func dress_kind() -> String:
+	return "catcher"
+
+
+func _tower() -> void:
+	_model.root.scale *= TOWER
+	crown = 3.3 * TOWER
+	_dress = Dress.new()
+	_visual.add_child(_dress)
+	_dress.setup(dress_kind(), TOWER)
+	_dress.hat(_model.socket(&"Head"), 1.0)
+	_contact = Contact.new(self, 2.3, 1.5)
+	infection.gain_cap = GAIN_CAP
+	infection.ward_at = WARDS
+	infection.ward_time = WARD_TIME
+	infection.warded.connect(_on_warded)
+	infection.ward_broken.connect(_on_ward_broken)
+
+
+## A third gone: he throws off everything that hangs on him, and for a moment
+## nothing gets in.
+func _on_warded(_phase: int) -> void:
+	_dress.warded = true
+	walk_speed *= 1.1
+	var here := flat(global_position)
+	var colony := get_tree().get_first_node_in_group("colony") as Colony
+	if colony != null:
+		colony.knockback_rats_in_circle(here, ROAR_RADIUS, 4.5, false)
+	var lead := lead_rat()
+	if lead != null and flat_dist(lead.global_position, here) < ROAR_RADIUS:
+		lead.call("knockback", here, 3.0)
+	GameFeel.hitstop(get_tree(), 0.06, 0.10, 2)
+	GameFeel.shake_camera(get_tree(), 0.4)
+	Vfx.play(get_tree(), &"boss_break", global_position)
+	Vfx.disturb_at(get_tree(), here, ROAR_RADIUS)
+
+
+func _on_ward_broken() -> void:
+	_dress.warded = false
+	GameFeel.shake_camera(get_tree(), 0.25)
+	Vfx.play(get_tree(), &"cleanse_deflect", global_position)
 
 
 ## The boss's behaviour once it has arrived (subclasses).
@@ -104,6 +166,12 @@ func _physics_process(delta: float) -> void:
 			arrived.emit()
 		_animate(delta)
 		return
+	_beat_left -= delta
+	if _beat_left <= 0.0:
+		_beat = (_beat + 1) % RHYTHM.size()
+		_beat_left = RHYTHM[_beat][0]
+	if _contact != null and _contact.step(delta, true):
+		_jab_left = Contact.WINDUP + 0.16
 	_think(delta)
 	_animate(delta)
 
@@ -125,6 +193,11 @@ func _animate(_delta: float) -> void:
 			brace = smoothstep(0.1, 0.43, t) - 1.65 * smoothstep(0.51, 0.63, t) + 0.65 * smoothstep(0.70, 0.96, t)
 		_visual.rotation.x = -0.15 * brace
 		_visual.rotation.z = 0.12 * brace if clip == &"pole_sweep" else 0.0
+	if _dress:
+		_dress.pace = clampf(speed / maxf(walk_speed, 0.1), 0.0, 2.0)
+		if _jab_left > 0.0:
+			_jab_left -= _delta
+			_visual.rotation.x = -0.28 if _jab_left > 0.16 else 0.34
 	if _recoil_left > 0.0:
 		_recoil_left = maxf(_recoil_left - _delta, 0.0)
 		var f := _recoil_left / 0.14
@@ -164,6 +237,8 @@ static func flat_dist(a: Vector3, b: Vector3) -> float:
 ## Walks along `dir`, sliding around walls, and turns to face it.
 func walk(dir: Vector3, speed: float, delta: float) -> void:
 	var d := dir
+	if _dress and speed <= walk_speed * 1.2:
+		speed *= RHYTHM[_beat][1]
 	if is_inside_tree() and not _clear(global_position, global_position + d * 1.3):
 		d = _slide_dir(d)
 	velocity = d * speed
@@ -213,7 +288,9 @@ func _on_bitten(_chunk: float) -> void:
 		return
 	if _model:
 		_model.action(&"hurt")
-	if infection.is_overwhelmed():
+	if infection.ward_left > 0.0:
+		_recoil_left = 0.0
+	elif infection.is_overwhelmed():
 		_recoil_left = 0.14
 		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.45, 0.35), 0.08)
 	else:
@@ -249,6 +326,9 @@ func _on_died() -> void:
 	is_beaten = true
 	remove_from_group("townsfolk")
 	_on_beaten()
+	if _dress:
+		_dress.warded = false
+		_dress.fall()
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	collision_mask = 0

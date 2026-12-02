@@ -26,6 +26,7 @@ extends CharacterBody3D
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Contact := preload("res://scripts/components/contact.gd")
 ## Infection (%) above which flies circle the head, and the coughing starts.
 const FLIES_AT := 75.0
 const COUGH_AT := 65.0
@@ -67,6 +68,14 @@ const DOOR_REACH := 0.6
 const DOOR_STEP_OUT := 0.8
 ## Seconds after coming out before FLEE may send them back in.
 const REENTER_COOLDOWN := 4.0
+## Through the door: walking in, the look round it, and walking out.
+const STEP_IN := 0.45
+const PEEK := 0.55
+const STEP_OUT := 0.5
+## Rats this close to the door send whoever looks out straight back in.
+const PEEK_RATS := 4.0
+## How often someone running or fighting looks where they are going.
+const LOOK_AHEAD := 0.15
 ## Physics layer of houses and bounds, used by the door steering.
 const WORLD_MASK := 1
 
@@ -168,6 +177,12 @@ var _has_waypoint := false
 var _replan_left := 0.0
 var _layer := 0              # collision while outdoors (restored on coming out)
 var _mask := 0
+var _door_left := 0.0        # seconds of the doorway left (in or out)
+var _door_in := false
+var _door_from := Vector3.ZERO
+var _look_left := 0.0
+var _turned := Vector3.ZERO  # the way round what stood before them
+var _contact: Contact        # Endless only
 var _probe := SphereShape3D.new()   # body-sized probe for the door steering
 var _year: YearEntry         # from setup(); null without one
 var _speed_mult := 1.0       # Year speed factor for every gait
@@ -230,6 +245,8 @@ func _ready() -> void:
 		var h := _start_house
 		_start_house = null
 		_enter(h, _rng.randf_range(START_STAY.x, START_STAY.y))
+	if Contact.applies(self) and (always_fight or def != null and def.weapon != null and def.weapon.kind != &"stomp"):
+		_contact = Contact.new(self, 1.2, 0.85 if always_fight else 0.0)
 	# M7: townsfolk pass the plague on once Contagion is unlocked.
 	Contagion.ensure_for(self)
 
@@ -289,6 +306,9 @@ func _physics_process(delta: float) -> void:
 		if _inside_left <= 0.0:
 			come_outside()
 		return
+	if _door_left > 0.0:
+		_cross_door(delta)
+		return
 	var sick := _infection.is_infected()
 	var inf_val := _infection.value
 	var slow := lerpf(0.82, INFECTED_SPEED, clampf(inf_val / 75.0, 0.0, 1.0)) if sick else 1.0
@@ -311,6 +331,8 @@ func _physics_process(delta: float) -> void:
 	if _mode != Mode.FIGHT and _weapon.is_winding_up():
 		_weapon.cancel()
 		_model.cancel_action(_attack_clip)
+	if _contact != null and _contact.step(delta, _mode == Mode.FIGHT and not _weapon.is_winding_up()):
+		_model.action(_attack_clip, Contact.WINDUP / 0.61)
 	if prev != Mode.WANDER and _mode == Mode.WANDER:
 		_pick_target()
 		_idle_left = 0.0
@@ -372,7 +394,7 @@ func _plan_house(delta: float) -> void:
 	_flee_scan = 0.0
 	if _mode == Mode.WANDER and home != null and is_instance_valid(home):
 		_routine_left -= delta
-		if _routine_left <= 0.0:
+		if _routine_left <= 0.0 and not home.is_barred():
 			go_inside(home, _rng.randf_range(ROUTINE_STAY.x, ROUTINE_STAY.y))
 
 
@@ -409,8 +431,9 @@ func _wander(delta: float, sick: bool) -> void:
 	# Stuck against a wall or another person: give up on this point.
 	_stuck_check -= delta
 	if _stuck_check <= 0.0:
-		if global_position.distance_to(_stuck_from) < speed * 0.6 * 0.25:
+		if global_position.distance_to(_stuck_from) < speed * 0.6 * 0.4:
 			_pick_target()
+			_idle_left = _rng.randf_range(0.2, 0.8)
 		_stuck_from = global_position
 		_stuck_check = 0.6
 
@@ -418,6 +441,13 @@ func _wander(delta: float, sick: bool) -> void:
 ## Walk at the nearest rat (a torch stops at throwing range); stand planted
 ## while an attack winds up.
 func _fight(delta: float, slow: float, sick: bool) -> void:
+	if _contact != null and _contact.winding():
+		velocity = Vector3.ZERO
+		var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
+		if lead:
+			_face(lead.global_position - global_position, delta * 14.0)
+		_animate(delta, sick, false)
+		return
 	if _weapon.is_winding_up():
 		velocity = Vector3.ZERO
 		_face(_weapon.strike_point() - global_position, delta * 10.0)
@@ -435,7 +465,7 @@ func _fight(delta: float, slow: float, sick: bool) -> void:
 		_face(to, delta * 10.0)
 		_animate(delta, sick, false)
 		return
-	_walk(to.normalized(), FIGHT_SPEED * slow * _speed_mult, delta)
+	_walk(_way_round(to.normalized(), delta), FIGHT_SPEED * slow * _speed_mult, delta)
 	_animate(delta, sick, true)
 
 
@@ -475,8 +505,20 @@ func _flee(delta: float, slow: float, sick: bool) -> void:
 		_flee_dir = away
 	elif _flee_dir == Vector3.ZERO:
 		_flee_dir = global_basis.z
-	_walk(_flee_dir, FLEE_SPEED * slow * _speed_mult, delta)
+	_walk(_way_round(_flee_dir, delta), FLEE_SPEED * slow * _speed_mult, delta)
 	_animate(delta, sick, true)
+
+
+## `dir`, turned along the wall when one stands before them. Looked at a few
+## times a second and kept between.
+func _way_round(dir: Vector3, delta: float) -> Vector3:
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = LOOK_AHEAD
+		_turned = Vector3.ZERO
+		if not _clear(global_position, global_position + dir * 1.3):
+			_turned = _slide_dir(dir)
+	return _turned if _turned != Vector3.ZERO else dir
 
 
 func _walk(dir: Vector3, speed: float, delta: float) -> void:
@@ -535,8 +577,14 @@ func _on_windup(_point: Vector3) -> void:
 
 func _pick_target() -> void:
 	var b := wander_bounds.abs()
-	_target = Vector3(_rng.randf_range(b.position.x, b.end.x), global_position.y if is_inside_tree() else 0.0,
-			_rng.randf_range(b.position.y, b.end.y))
+	for attempt in 5:
+		_target = Vector3(_rng.randf_range(b.position.x, b.end.x), global_position.y if is_inside_tree() else 0.0,
+				_rng.randf_range(b.position.y, b.end.y))
+		# Somewhere they can walk to: not in a house, nor beyond one.
+		if not is_inside_tree() or not is_physics_processing() or _clear(global_position, _target):
+			break
+		if attempt == 4:
+			_target = global_position
 	_stuck_from = global_position if is_inside_tree() else position
 	_stuck_check = 0.6
 
@@ -843,7 +891,7 @@ func start_indoors(house: House) -> void:
 ## Stays `stay` seconds (a routine trip home when negative); `flee` runs.
 ## Gives up after DOOR_TIMEOUT if the door can't be reached.
 func go_inside(house: House, stay := -1.0, flee := false) -> void:
-	if house == null or _dead or is_indoors:
+	if house == null or _dead or is_indoors or _door_left > 0.0:
 		return
 	_going = house
 	_going_flee = flee
@@ -855,27 +903,115 @@ func go_inside(house: House, stay := -1.0, flee := false) -> void:
 	_stuck_check = 0.6
 
 
-## Steps out of the house, just outside its door. The dead stay inside.
+## Comes to the door, looks round it, and steps out. The dead stay inside.
 func come_outside() -> void:
 	if not is_indoors or _dead:
 		return
 	var house := current_house
 	is_indoors = false
-	current_house = null
-	if house != null and is_instance_valid(house):
-		var n := _door_normal(house)
-		global_position = _door_of(house) + n * DOOR_STEP_OUT
-		rotation.y = atan2(n.x, n.z)
-		house.leave(self)
+	remove_from_group("indoors")
+	add_to_group("townsfolk")
 	visible = true
+	if house != null and is_instance_valid(house):
+		house.leave(self)
+		var n := _door_normal(house)
+		rotation.y = atan2(n.x, n.z)
+		if house.visual != null:
+			_door_in = false
+			_door_left = PEEK + STEP_OUT
+			_door_from = house.inside_position()
+			global_position = _door_from
+			house.open_door(_door_left + 0.1)
+			return
+		global_position = _door_of(house) + n * DOOR_STEP_OUT
+	_outside()
+
+
+## Into the doorway: the door swings, they walk through the front of the house.
+func _step_in(house: House) -> void:
+	if house.visual == null:
+		_enter(house, _going_stay)
+		return
+	current_house = house
+	_door_in = true
+	_door_left = STEP_IN
+	_door_from = global_position
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	_weapon.cancel()
+	_weapon.enabled = false
+	house.open_door(STEP_IN + 0.15)
+
+
+func _cross_door(delta: float) -> void:
+	_door_left -= delta
+	var house := current_house
+	if house == null or not is_instance_valid(house):
+		_door_left = 0.0
+		current_house = null
+		_outside()
+		return
+	var n := _door_normal(house)
+	var within := house.inside_position()
+	var out := _door_of(house) + n * DOOR_STEP_OUT
+	_gait_time += delta
+	if _door_in:
+		var t := clampf(1.0 - _door_left / STEP_IN, 0.0, 1.0)
+		global_position = _door_from.lerp(within, t)
+		velocity = -n * (FLEE_SPEED if _going_flee else walk_speed)
+		_face(-n, delta * 12.0)
+		_animate(delta, false, true)
+		velocity = Vector3.ZERO
+		if _door_left > 0.0:
+			return
+		_door_left = 0.0
+		var flee := _going_flee
+		_enter(house, _going_stay)
+		house.shut_door(flee)
+		if flee and _contact_mode() and _rats_at(_door_of(house)) > 0:
+			house.bar_door(10.0)
+			_inside_left = maxf(_inside_left, 10.0)
+		return
+	if _door_left > STEP_OUT:
+		# Half out, looking one way and the other.
+		global_position = within.lerp(out, 0.42)
+		rotation.y = atan2(n.x, n.z) + (0.65 if int(_door_left * 5.0) % 2 else -0.65)
+		_animate(delta, false, false)
+		if not always_fight and _rats_at(_door_of(house)) >= 3:
+			_door_left = 0.0
+			_enter(house, _rng.randf_range(4.0, 8.0))
+			house.shut_door(true)
+		return
+	global_position = within.lerp(out, lerpf(1.0, 0.42, clampf(_door_left / STEP_OUT, 0.0, 1.0)))
+	velocity = n * walk_speed
+	_face(n, delta * 12.0)
+	_animate(delta, false, true)
+	velocity = Vector3.ZERO
+	if _door_left <= 0.0:
+		_door_left = 0.0
+		current_house = null
+		house.shut_door()
+		_outside()
+
+
+func _contact_mode() -> bool:
+	return Contact.applies(self)
+
+
+func _rats_at(at: Vector3) -> int:
+	var colony := get_tree().get_first_node_in_group("colony")
+	return int(colony.call("query_crowd", at, PEEK_RATS).count) if colony != null and colony.has_method("query_crowd") else 0
+
+
+func _outside() -> void:
+	current_house = null
 	collision_layer = _layer
 	collision_mask = _mask
 	_shape.set_deferred("disabled", false)
 	_fear.set_physics_process(true)
 	_fear.update_now()
 	_weapon.set_physics_process(true)
-	remove_from_group("indoors")
-	add_to_group("townsfolk")
 	_mode = Mode.WANDER
 	_flee_left = 0.0
 	_reenter_left = REENTER_COOLDOWN
@@ -888,6 +1024,7 @@ func _enter(house: House, stay: float) -> void:
 	_cancel_going()
 	is_indoors = true
 	current_house = house
+	_door_left = 0.0
 	_inside_left = stay
 	visible = false
 	velocity = Vector3.ZERO
@@ -933,8 +1070,15 @@ func _walk_to_door(delta: float, speed: float, sick: bool) -> void:
 	var door := _door_of(_going)
 	var to_door := door - global_position
 	to_door.y = 0.0
+	if _going.is_barred():
+		# Too late. They beat on the planks and run on.
+		if to_door.length() < 1.6:
+			_going.rattle_door()
+		_cancel_going()
+		_reenter_left = REENTER_COOLDOWN
+		return
 	if to_door.length() <= DOOR_REACH:
-		_enter(_going, _going_stay)
+		_step_in(_going)
 		return
 	_replan_left -= delta
 	if _replan_left <= 0.0:
@@ -1018,7 +1162,7 @@ func _flee_house() -> House:
 	var best_d := r2
 	for n: Node in get_tree().get_nodes_in_group("houses"):
 		var h := n as House
-		if h == null:
+		if h == null or h.is_barred():
 			continue
 		var d := _flat_d2(_door_of(h), here)
 		if d <= best_d:
