@@ -85,4 +85,5 @@ pause={
 
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.web="gl_compatibility"
+anti_aliasing/quality/msaa_2d=2
 anti_aliasing/quality/msaa_3d=0

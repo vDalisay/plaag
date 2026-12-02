@@ -34,6 +34,7 @@ var _wound := 0.0
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hide()
 	if _cut.is_empty():
 		_task = WorkerThreadPool.add_task(_print_rats)
@@ -41,7 +42,7 @@ func _ready() -> void:
 
 func _print_rats() -> void:
 	for motif: String in ["rat_head", "snout"]:
-		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 2.6)
+		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 5.2)
 
 
 func _exit_tree() -> void:

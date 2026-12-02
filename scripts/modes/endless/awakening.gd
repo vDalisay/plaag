@@ -12,7 +12,7 @@ const RED := 0.62               # the red block
 const BEAT := 1.75              # red again, slowly, over the finished print
 const TEAR := 3.42              # the tear across the middle
 const END := 3.78
-const BOX := Rect2(-20, -20, 140, 140)
+const BOX := Rect2(-32, -32, 164, 164)
 
 ## Abomination -> its plate, in the picker's motifs.
 const PLATES := {
@@ -46,6 +46,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	z_index = 60
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for k in 2:
 		var half := Control.new()
 		half.clip_contents = true
@@ -155,7 +156,7 @@ func _draw_page(page: Control) -> void:
 		if _t >= STRIKE + 0.17 or UiKit.reduce_motion():
 			var at := Vector2(view.x * 0.5 - (_words_box.size.x - 12.0) * 0.5 * k, view.y * 0.5 + 292.0 * k)
 			# The rays stop short of the words.
-			page.draw_rect(Rect2(at + (_words_box.position - Vector2(26, 2)) * k, (_words_box.size + Vector2(52, 14)) * k), Woodcut.INK_COLOR)
+			_clear_words(page, Rect2(at + (_words_box.position - Vector2(26, 0)) * k, (_words_box.size + Vector2(52, 14)) * k), k)
 			page.draw_texture_rect(_words, Rect2(at + _words_box.position * k, _words_box.size * k), false)
 	if _t >= BEAT and not UiKit.reduce_motion():
 		_bleed(page, view, k)
@@ -167,6 +168,16 @@ func _draw_page(page: Control) -> void:
 				var x := view.x * i / 72.0
 				points.append(Vector2(x, view.y * edge + side * (4.0 + 13.0 * fposmod(sin(i * 12.9898 + edge * 7.0 + side) * 43758.5, 1.0)) * k))
 			page.draw_polyline(points, Woodcut.BONE_COLOR, 2.4 * k)
+
+
+## The ground under the words, cut away in uneven notches so no ray ends on a ruled line.
+func _clear_words(page: Control, box: Rect2, k: float) -> void:
+	var points := PackedVector2Array([Vector2(box.position.x, box.end.y + 60.0 * k)])
+	for i in 23:
+		var deep := fposmod(sin(i * 12.9898 + 4.0) * 43758.5453, 1.0) * (26.0 if i % 2 else 8.0)
+		points.append(Vector2(box.position.x + box.size.x * i / 22.0, box.position.y + (6.0 - deep) * k))
+	points.append(box.end + Vector2(0, 60.0 * k))
+	page.draw_colored_polygon(points, Woodcut.INK_COLOR)
 
 
 ## Red runs down from the upper edge in cut tongues, a pose at a time.

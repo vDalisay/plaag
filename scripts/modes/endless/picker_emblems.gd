@@ -537,7 +537,7 @@ static func glory(frame: int) -> Texture2D:
 
 static func _glory_image(frame: int) -> Image:
 	return image(svg(Rect2(-4, -4, 108, 108), '<path d="%s" fill="%s" stroke="%s" stroke-width="0.7" stroke-linejoin="round"/><path d="%s" fill="%s"/>' % [
-		PickerCuts.GLORY[frame], BONE, BONE, PickerCuts.GLORY[frame], RED]), 8.0)
+		PickerCuts.GLORY[frame], BONE, BONE, PickerCuts.GLORY[frame], RED]), 16.0)
 
 
 ## A line of lettering: [image, box]. Safe off the main thread once primed.

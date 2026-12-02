@@ -45,6 +45,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	z_index = 40
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if DisplayServer.get_name() != "headless":
 		_task = WorkerThreadPool.add_task(_print_all)
 
@@ -61,7 +62,7 @@ func setup(owner_node: Node) -> void:
 
 func _print_all() -> void:
 	for motif: String in MOTIFS:
-		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 2.4)
+		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 4.8)
 	for head: String in HEADS:
 		# The HUD's little head, printed in reverse for a black block.
 		var spec: Array = Woodcut.STAMPS[head]
@@ -71,7 +72,7 @@ func _print_all() -> void:
 			if layer[2] > 0.0:
 				body.append('<path d="%s" fill="%s" stroke="%s" stroke-width="3.4" stroke-linejoin="round" fill-rule="evenodd"/>' % [layer[0], Emblems.BONE, Emblems.BONE])
 			body.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [layer[0], layer[1]])
-		_prints[head] = Emblems.image(Emblems.svg(box, "".join(body)), 11.0)
+		_prints[head] = Emblems.image(Emblems.svg(box, "".join(body)), 18.0)
 
 
 func _exit_tree() -> void:
@@ -90,7 +91,7 @@ func exterminator(head: String, title: String) -> void:
 	if _word_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 	Emblems.prime(title)
-	_word_task = WorkerThreadPool.add_task(func() -> void: _word = Emblems.line(title, 40.0, 2.0))
+	_word_task = WorkerThreadPool.add_task(func() -> void: _word = Emblems.line(title, 40.0, 4.0))
 
 
 func landmark(kind: String) -> void:

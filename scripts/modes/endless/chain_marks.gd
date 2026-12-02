@@ -22,20 +22,31 @@ var chain: Node
 var _crown: Texture2D
 var _crowned := 0.0
 var _cuts := {}
+var _printed := 0.0
 var _punch := 0.0
 
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if DisplayServer.get_name() != "headless":
-		for fill: String in FILLS:
-			for ch: String in "0123456789":
-				_print(ch + fill, Vector2(Woodcut.GLYPHS[ch][0], 30), Woodcut.GLYPHS[ch][1], fill, 2.3)
-			_print(STROKE + fill, Vector2(5, 12), STROKE, fill, 1.75)
-			_print(CROSS + fill, Vector2(26, 12), CROSS, fill, 1.75)
-		_crown = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 2.6], [CROWN_FACE, Woodcut.BONE, 0.0]], PRINT * UNIT * Woodcut.pixel_scale(self))
+		_print_all()
+		get_viewport().size_changed.connect(_print_all, CONNECT_DEFERRED)
 	chain.tier_reached.connect(func(_tier: int) -> void: _punch = 1.0)
+
+
+func _print_all() -> void:
+	var px := PRINT * UNIT * Woodcut.pixel_scale(self)
+	if is_equal_approx(px, _printed):
+		return
+	_printed = px
+	for fill: String in FILLS:
+		for ch: String in "0123456789":
+			_print(ch + fill, Vector2(Woodcut.GLYPHS[ch][0], 30), Woodcut.GLYPHS[ch][1], fill, 2.3)
+		_print(STROKE + fill, Vector2(5, 12), STROKE, fill, 1.75)
+		_print(CROSS + fill, Vector2(26, 12), CROSS, fill, 1.75)
+	_crown = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 2.6], [CROWN_FACE, Woodcut.BONE, 0.0]], px)
 
 
 func _process(delta: float) -> void:
@@ -117,7 +128,7 @@ func _wedge(x: float, y: float, run: float, half: float, ink: Color) -> void:
 
 
 func _print(key: String, box: Vector2, path: String, fill: String, rim: float) -> void:
-	_cuts[key] = [Woodcut.raster(box, [[path, fill, rim]], PRINT * UNIT * Woodcut.pixel_scale(self)), box]
+	_cuts[key] = [Woodcut.raster(box, [[path, fill, rim]], _printed), box]
 
 
 func _mark(key: String, at: Vector2, s: float, fill: String) -> void:

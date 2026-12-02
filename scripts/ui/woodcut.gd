@@ -143,17 +143,20 @@ static func raster(box: Vector2, layers: Array, px: float) -> ImageTexture:
 	if img.load_svg_from_string("".join(svg), px) != OK:
 		return null
 	img.fix_alpha_edges()
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
 ## Screen pixels per unit of `ci`'s own drawing space.
 static func pixel_scale(ci: CanvasItem) -> float:
-	return maxf(0.01, ci.get_screen_transform().get_scale().x)
+	# get_screen_transform() leaves the window's stretch out, which is 2 at 1440p.
+	return maxf(0.01, (ci.get_viewport_transform() * ci.get_global_transform()).get_scale().x)
 
 
 static func _blit(ci: CanvasItem, key: String, box: Vector2, layers: Array, at: Vector2, s: float, modulate: Color) -> void:
 	# Quantised, so a scale tween reuses a few rasters instead of one per frame.
-	var px := snappedf(maxf(0.25, pixel_scale(ci) * s), 0.25)
+	# Rounded up, so a stamp is never stretched.
+	var px := ceilf(maxf(0.25, pixel_scale(ci) * s) * 4.0 - 0.02) / 4.0
 	var id := "%s@%.2f" % [key, px]
 	var tex: Texture2D = _cache.get(id)
 	if tex == null:
