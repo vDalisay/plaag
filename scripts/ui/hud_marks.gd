@@ -1,0 +1,261 @@
+## Every HUD mark but the Candle, drawn in one pass from woodcut stamps: the
+## Exterminator's head and Infection gauge (top centre, while one lives), the
+## Lead Rat's ribs (under it, while it matters), the Colony (bottom left), and
+## above and below that the counts and alarm that come and go.
+## The HUD writes the fields; nothing here reads the game except the camera.
+class_name HudMarks
+extends Control
+
+const UNIT := 2.0 / 3.0
+const ROW_SHOW := 2.6
+const BIRTH_SHOW := 1.8
+const BELL_SHOW := 6.0
+const RIBS_SHOW := 3.5
+const FADE := 0.45
+const MAX_TALLY := 24
+const HEAD := 1.95 * UNIT
+
+# The Colony
+var adults := -1:
+	set(v):
+		if v > adults and adults >= 0:
+			_adult_pop = 1.0
+		adults = v
+var born := 0              # Pups in the current birth pulse
+var _born_left := 0.0
+var _adult_pop := 0.0
+# Contextual counts: kind -> [value, seconds left, pop]
+var rows := {}
+# Alarm
+var tier := 0
+var outcry_count := 0
+var outcry_needed := 0     # 0: no Outcry to show
+var alarm_pinned := false
+var _bell_left := 0.0
+var _bell_pop := 0.0
+# The Lead Rat
+var health := 0.0
+var max_health := 0.0
+var rat: Node3D
+var _ribs_left := RIBS_SHOW
+var _ribs_pop := 0.0
+# The Exterminator
+var boss_kind := ""        # "", "catcher" or "doctor"
+var boss_value := 0.0      # 0..100
+var boss_pressure := 0.0   # 0..1
+var boss_open := false     # overwhelmed: the Infection sticks
+var boss_net := 0.0
+var _boss_alpha := 0.0
+var _boss_drawn := "catcher"
+var _boss_pop := 0.0
+var _t := 0.0
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func show_count(kind: String, value: int) -> void:
+	rows[kind] = [value, ROW_SHOW, 1.0]
+
+
+func birth(n: int) -> void:
+	born = (born if _born_left > 0.0 else 0) + n
+	_born_left = BIRTH_SHOW
+
+
+func ring(pop := true) -> void:
+	_bell_left = BELL_SHOW
+	if pop:
+		_bell_pop = 1.0
+
+
+func hurt() -> void:
+	_ribs_left = RIBS_SHOW
+	_ribs_pop = 1.0
+
+
+func boss_break() -> void:
+	_boss_pop = 1.0
+
+
+## Where a flying payout of `kind` lands, in this control's space.
+func count_target(kind: String) -> Vector2:
+	return _row_at(kind) + Vector2(14, 16) * UNIT
+
+
+func bottom_of_top() -> float:
+	return (112.0 if _boss_alpha > 0.0 else 24.0) * UNIT
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_born_left = maxf(0.0, _born_left - delta)
+	_bell_left = maxf(0.0, _bell_left - delta)
+	_adult_pop = maxf(0.0, _adult_pop - delta * 5.0)
+	_bell_pop = maxf(0.0, _bell_pop - delta * 3.0)
+	_ribs_pop = maxf(0.0, _ribs_pop - delta * 3.5)
+	_boss_pop = maxf(0.0, _boss_pop - delta * 2.5)
+	for k: String in rows:
+		rows[k][1] = maxf(0.0, rows[k][1] - delta)
+		rows[k][2] = maxf(0.0, rows[k][2] - delta * 5.0)
+	if health < max_health - 0.01:
+		_ribs_left = RIBS_SHOW
+	else:
+		_ribs_left = maxf(0.0, _ribs_left - delta)
+	if boss_kind != "":
+		_boss_drawn = boss_kind
+	_boss_alpha = move_toward(_boss_alpha, 1.0 if boss_kind != "" else 0.0, delta / FADE)
+	queue_redraw()
+
+
+func _draw() -> void:
+	_draw_boss()
+	_draw_ribs()
+	_draw_colony()
+	_draw_rows()
+	_draw_bell()
+
+
+func _pop(v: float, amount: float) -> float:
+	return 1.0 if UiKit.reduce_motion() else 1.0 + amount * v * v
+
+
+func _fade(left: float) -> Color:
+	return Color(1, 1, 1, clampf(left / FADE, 0.0, 1.0))
+
+
+# ------------------------------------------------------------------ top centre
+func _draw_boss() -> void:
+	if _boss_alpha <= 0.0:
+		return
+	var tint := Color(1, 1, 1, _boss_alpha)
+	var head := HEAD * _pop(_boss_pop, 0.22)
+	var w := 31.0 * HEAD
+	var track := 190.0 * UNIT
+	var gap := 18.0 * UNIT
+	var at := Vector2((size.x - w - gap - track) * 0.5, 34.0 * UNIT)
+	var face := at - Vector2(31, 35) * (head - HEAD) * 0.5
+	if boss_open and not UiKit.reduce_motion() and fmod(_t, 0.5) < 0.25:
+		face.x += 1.5
+	Woodcut.draw(self, _boss_drawn, face, head, tint)
+	# The bubo swells as the swarm presses on him, and stands open when he breaks.
+	var b := HEAD * (0.8 + 1.0 * (1.0 if boss_open else clampf(boss_pressure, 0.0, 1.0)))
+	var neck := face + Vector2(17.0 if _boss_drawn == "catcher" else 22.0, 24.0) * head
+	Woodcut.draw(self, "bubo", neck - Vector2(3, 3) * b, b, tint)
+	# The Infection gauge: a cut slot that fills red.
+	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
+	var th := 10.0 * UNIT
+	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha)
+	if boss_net < -0.05 and not boss_open and boss_value > 0.5:
+		# Cleanse: bone nicks crawl back along the fill.
+		var fill := track * clampf(boss_value / 100.0, 0.0, 1.0)
+		for i in 3:
+			var x := fill - fmod(floorf(_t * 12.0) * 1.5 + i * 9.0, 27.0) * UNIT * 1.4
+			if x > 4.0 * UNIT:
+				draw_line(g0 + Vector2(x, 2.0 * UNIT), g0 + Vector2(x - 3.0 * UNIT, th - 2.0 * UNIT), Color(Woodcut.BONE_COLOR, _boss_alpha), 1.6, true)
+
+
+## A hand-cut gauge: bone rim, ink frame, bone slot, red fill.
+func _bar(at: Vector2, w: float, h: float, share: float, alpha: float) -> void:
+	var rim := 2.3
+	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(Woodcut.BONE_COLOR, alpha))
+	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
+	var inset := 1.6
+	if share < 1.0:
+		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(Woodcut.BONE_COLOR, alpha))
+	if share > 0.0:
+		_quad(at + Vector2.ONE * inset, maxf(3.0, (w - inset * 2.0) * share), h - inset * 2.0, Color(Woodcut.RED_COLOR, alpha))
+
+
+## A strip with a bowed edge and a slanted end, so it never looks ruled.
+func _quad(at: Vector2, w: float, h: float, c: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(1.0, 0.0), at + Vector2(w * 0.5, 0.0), at + Vector2(w, 0.0),
+		at + Vector2(w - 2.0, h), at + Vector2(w * 0.45, h), at + Vector2(0.0, h)]), c)
+
+
+# ------------------------------------------------------------------ the Lead Rat
+func _draw_ribs() -> void:
+	if _ribs_left <= 0.0 or max_health <= 0.0 or rat == null or not is_instance_valid(rat):
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(rat.global_position):
+		return
+	var feet := get_global_transform().affine_inverse() * cam.unproject_position(rat.global_position)
+	var total := ceili(max_health)
+	var sound := ceili(health - 0.001)
+	var s := 2.05 * UNIT * _pop(_ribs_pop, 0.25)
+	var gap := 6.8 * s
+	if sound <= maxi(1, total / 4) and not UiKit.reduce_motion() and fmod(_t, 0.7) < 0.17:
+		s *= 1.06
+	var per := mini(total, 12)
+	var tint := _fade(_ribs_left)
+	for i in total:
+		var row := i / per
+		var n := mini(per, total - row * per)
+		var off := (i % per) - (n - 1) * 0.5
+		var at := feet + Vector2((off - 0.5) * gap, 14.0 + (24.0 + row * 34.0) * UNIT + absf(off) * 0.5 * UNIT)
+		if i < sound:
+			Woodcut.draw(self, "rib", at, s, tint)
+		else:
+			Woodcut.draw(self, "rib_lost", at + Vector2(0, 1.5 * s), s, tint)
+
+
+# ------------------------------------------------------------------ bottom left
+func _corner() -> Vector2:
+	return Vector2(40.0 * UNIT, size.y - 160.0 * UNIT)
+
+
+func _draw_colony() -> void:
+	if adults < 0:
+		return
+	var at := _corner()
+	Woodcut.draw(self, "rat", at, 1.65 * UNIT)
+	var s := 1.28 * UNIT * _pop(_adult_pop, 0.12)
+	var w := Woodcut.number(self, str(adults), at + Vector2(95, 0) * UNIT - Vector2(0, 15.0 * (s - 1.28 * UNIT)), s)
+	if _born_left > 0.0:
+		var k := 1.0 - _born_left / BIRTH_SHOW
+		var lift := 0.0 if UiKit.reduce_motion() else -10.0 * k
+		Woodcut.number(self, "+%d" % born, at + Vector2(95, -9.0 + lift) * UNIT + Vector2(w + 10.0 * UNIT, 0), 0.96 * UNIT, _fade(_born_left))
+
+
+func _row_at(kind: String) -> Vector2:
+	var x: float = {"pestilence": 46.0, "bones": 186.0, "wisp": 326.0}.get(kind, 46.0)
+	return Vector2(x * UNIT, size.y - 232.0 * UNIT)
+
+
+func _draw_rows() -> void:
+	for kind: String in rows:
+		var r: Array = rows[kind]
+		if r[1] <= 0.0:
+			continue
+		var tint := _fade(r[1])
+		var at := _row_at(kind)
+		var s := 1.35 * UNIT * _pop(r[2], 0.18)
+		Woodcut.draw(self, kind, at, s, tint)
+		Woodcut.number(self, str(r[0]), at + Vector2(Woodcut.size(kind).x * 1.35 + 12.0, 3.0) * UNIT, 0.96 * UNIT, tint)
+
+
+func _draw_bell() -> void:
+	var alpha := 1.0 if alarm_pinned else clampf(_bell_left / FADE, 0.0, 1.0)
+	if alpha <= 0.0:
+		return
+	var tint := Color(1, 1, 1, alpha)
+	var at := _corner() + Vector2(18, 52) * UNIT
+	if _bell_pop > 0.0 and not UiKit.reduce_motion():
+		at.x += sin(floorf(_t * 12.0) * 2.1) * 2.0 * _bell_pop
+	Woodcut.draw(self, "bell_%d" % clampi(tier, 0, 3), at, 1.40 * UNIT * _pop(_bell_pop, 0.25), tint)
+	if outcry_needed <= 0:
+		return
+	var each := maxi(1, ceili(float(outcry_needed) / MAX_TALLY))
+	var total := ceili(float(outcry_needed) / each)
+	var done := outcry_count / each
+	var ts := 1.62 * UNIT
+	var base := _corner() + Vector2(95, 66) * UNIT
+	for i in total:
+		var x := ((i % 4) * 4.8 + (i / 4) * 24.0) * ts
+		Woodcut.draw(self, "tally" if i < done else "tally_left", base + Vector2(x, 0), ts, tint)

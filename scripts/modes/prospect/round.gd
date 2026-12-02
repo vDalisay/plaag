@@ -14,7 +14,6 @@ var wisp_clock := 5.0
 var scout_clock := 6.0
 var scout_value := 0
 var rest_bones := 0
-var count_label: Label
 var auto_radius := 0.0
 var auto_clock := 0.0
 var auto_active := false
@@ -62,17 +61,6 @@ func _ready() -> void:
 	var now := Time.get_unix_time_from_system()
 	var rest := clampf(now - float(Run.mode_progress.get("rest_start", now)), 0, 300 + Run.stat("idle_cap"))
 	rest_bones = floori(rest * Run.stat("idle") / 10.0)
-	var plate := PanelContainer.new()
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_theme_stylebox_override("panel", UiKit.panel_box(Color(UiKit.PARCHMENT, 0.88), 1, 5, 2))
-	count_label = UiKit.label("", UiKit.SIZE_SMALL, UiKit.INK)
-	plate.add_child(count_label)
-	$HUD.add_mode_control(plate)
-	plate.position = Vector2(18, 190)
-	_refresh_counter()
-
-func _refresh_counter() -> void:
-	count_label.text = "Wisps  %d    +%d%% Bite rate and loot" % [stacks, roundi(bonus * 100)]
 
 func _process(delta: float) -> void:
 	super(delta)
@@ -120,7 +108,7 @@ func _take_wisp() -> void:
 	_colony.set_bite_stats(_colony.bite_range, Run.stat("bite_cooldown") / (1.0 + bonus), _colony.bite_chunk, _colony.bite_rate_bonus)
 	if stacks % (4 if Run.stat("fourth") > 0 else 5) == 0:
 		_colony.frenzy_left = maxf(_colony.frenzy_left, 3.0)
-	_refresh_counter()
+	$HUD.show_count("wisp", stacks)
 
 func _on_payout(kind: String, amount: int, _pos: Vector3) -> void:
 	premium[kind] += amount * ((1.0 + zone.premium) * (1.0 + bonus) - 1.0)

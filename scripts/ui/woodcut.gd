@@ -1,0 +1,165 @@
+## The HUD's woodcut stamps: bold ink shapes with a pale cut-out rim, rubric red
+## as the second printed block. Each stamp is a small SVG, rasterised once per
+## on-screen scale, so it stays crisp at any window size.
+##
+## A layer is [path data, colour, rim]. A rim above 0 first prints the same path
+## in bone with a stroke of that width on each side. Stamp units are the mockup's
+## 1080p pixels (docs/work/hud/round6); draw() takes a scale into Control units.
+class_name Woodcut
+extends RefCounted
+
+const INK := "#191512"
+const BONE := "#fff1cf"
+const RED := "#98291f"
+const INK_COLOR := Color(INK)
+const BONE_COLOR := Color(BONE)
+const RED_COLOR := Color(RED)
+
+## Padding round every stamp's box, so rims are never clipped (stamp units).
+const PAD := 9.0
+
+## name -> [size, layers]
+const STAMPS := {
+	"rat": [Vector2(54, 26), [
+		["M-1 19 L3 17 7 13 10 11 Q9 5 12 4 Q16 2 17 8 L18 9 Q23 3 29 5 Q35 5 36 13 Q42 18 46 12 Q49 9 47 5 Q53 13 46 17 Q41 20 35 17 L32 20 36 22 35 24 29 23 25 21 18 21 14 24 9 24 12 20 6 21 2 21 Z", INK, 2.2],
+		["M15 17 L20 13 17 17Z M3 19 L9 17 6 19Z M6.5 14 L10.5 11.8 10.1 15 7.3 15.9Z M12 10 Q10.8 6.7 13 6 Q15 5 15 8.5 L13.5 10.5Z M20 12 Q23 6 29 7 L24 9Z M24 18 Q27 13 31 14 L29 16Z", BONE, 0.0]]],
+	"catcher": [Vector2(31, 35), [
+		["M0 12 4 9 6 8 7 4 Q10 0 16 -1 L21 0 25 3 26 8 29 10 28 12 25 13 25 18 21 24 24 27 31 31 29 34 6 33 10 28 14 25 13 22 9 23 7 21 8 18 4 17 7 13Z", INK, 1.9],
+		["M2 11 Q14 5 25 8 L26 10 Q16 8 2 12Z M9 13 L19 11 15 13 12 13 10 15 8 16Z M9 18 L14 17 11 19 9 19Z M11 21 L19 16 17 20 14 22Z M13 30 L21 25 23 26 16 30Z", BONE, 0.0],
+		["M8 7 Q10 2 14 2 L12 3 10 6Z M19 2 L22 4 23 7 21 6Z M24 28 L27 31 23 30Z", BONE, 0.0]]],
+	"doctor": [Vector2(34, 35), [
+		["M1 10 4 8 8 8 9 2 Q12 -1 18 -1 L23 0 26 8 31 10 32 12 27 13 27 19 24 25 33 31 32 34 9 34 14 28 16 25 13 22 Q4 23 -5 31 Q-4 21 4 16 L9 13 3 12Z", INK, 1.9],
+		["M4 10 Q16 6 29 10 L28 11.4 Q16 8.2 4 11.2Z M13 15 Q17 12.4 18.6 16 Q17 19.4 13.6 17.8Z M-2 26 Q3 19.4 11 19 L11.4 20 Q4 21.4 -2 26Z M2 20 L8 17 5 19.4Z", BONE, 0.0],
+		["M14.8 15.6 L16.6 15.4 16.4 17 15 16.8Z", INK, 0.0],
+		["M11 6 Q12 2 15 1 L13 3Z M22 2 L23.4 6 22 5Z M17 32 L23 26 25 27.6 19 32Z", BONE, 0.0]]],
+	"bubo": [Vector2(6, 6), [["M0 3 1 0 4 0 6 2 5 5 2 6 0 5Z", RED, 1.5]]],
+	"bell_0": [Vector2(30, 32), [
+		["M0 22 3 18 Q4 8 11 7 L11 4 14 2 17 3 18 6 Q25 7 26 18 L30 21 30 23 1 25Z M11 26 L20 25 Q19 31 13 29Z", INK, 2.2],
+		["M5 14 Q14 22.5 23 14 Q14 17.5 5 14Z M8 18.4 L6.6 20.8 9.6 19.4Z M13.2 20 L13.6 23 14.8 20Z M19 18.8 L21.4 20.6 20.2 18Z", BONE, 0.0]]],
+	"bell_1": [Vector2(30, 32), [
+		["M0 22 3 18 Q4 8 11 7 L11 4 14 2 17 3 18 6 Q25 7 26 18 L30 21 30 23 1 25Z M11 26 L20 25 Q19 31 13 29Z", INK, 2.2],
+		["M6 16 Q15 9 22 14 Q15 21 6 16Z", BONE, 0.0],
+		["M13 13 L17 12 17 15 15 17 13 16Z", INK, 0.0]]],
+	"bell_2": [Vector2(30, 32), [
+		["M0 22 3 18 Q4 8 11 7 L11 4 14 2 17 3 18 6 Q25 7 26 18 L30 21 30 23 1 25Z M11 26 L20 25 Q19 31 13 29Z", INK, 2.2],
+		["M5 15.5 Q14 7 23 14.5 Q15 23.4 5 15.5Z", BONE, 0.0],
+		["M12 12.4 L16.4 11.6 17.6 15 16 18 12.6 17.6Z", INK, 0.0]]],
+	"bell_3": [Vector2(30, 32), [
+		["M0 22 3 18 Q4 8 11 7 L11 4 14 2 17 3 18 6 Q25 7 26 18 L30 21 30 23 1 25Z M11 26 L20 25 Q19 31 13 29Z", INK, 2.2],
+		["M4.6 15.4 Q14 5 23.4 14.6 Q15 24.4 4.6 15.4Z", BONE, 0.0],
+		["M11.4 12.2 L16.4 10.6 18 15 16 19 12 18.2Z", RED, 0.0]]],
+	"pestilence": [Vector2(20, 26), [
+		["M11 -1 Q12 6 17 11 Q21 16 19 21 Q16 26 9 26 Q1 25 1 18 Q1 13 6 8 Q10 4 11 -1Z", RED, 2.2],
+		["M6 14 Q4 19 8 22 L7 18Z", BONE, 0.0]]],
+	"bones": [Vector2(26, 24), [
+		["M2 5 Q0 1 4 0 Q8 0 8 4 L19 15 Q24 14 25 18 Q25 22 21 21 Q21 25 17 24 Q14 22 15 18 L5 8 Q2 8 2 5Z", INK, 2.2],
+		["M6 5 L9 8 8 8.6Z M16 16 L20 19 17 18Z", BONE, 0.0]]],
+	"wisp": [Vector2(18, 26), [
+		["M3 22 Q-2 16 4 10 L10 3 9 -1 Q18 8 15 15 L9 21 8 26 3 26Z", INK, 2.2],
+		["M5.4 18 Q5 14 10 10 L8.6 15Z", BONE, 0.0]]],
+	"rib": [Vector2(9, 13), [
+		["M0 0 q4.6 .8 4.9 4.5 q-.1 4.4 -4.8 8.1 l-1.6 .6 q3.1 -6 2.5 -8.8Z", INK, 1.5]]],
+	"rib_left": [Vector2(9, 13), [
+		["M5 0 q-4.6 .8 -4.9 4.5 q.1 4.4 4.8 8.1 l1.6 .6 q-3.1 -6 -2.5 -8.8Z", INK, 1.5]]],
+	"rib_lost": [Vector2(7, 9), [
+		["M0 1 q3.5 .4 4.3 3.5 l-1.1 3.4 -1.7 -.8 -1.6 1 .8 -3.1Z", RED, 1.6]]],
+	"tally": [Vector2(5, 12), [["M0 11 l1 -10 3 -1 -1 10Z", INK, 1.75]]],
+	"tally_left": [Vector2(5, 12), [["M0 11 l.6 -3 3 -1 -.6 3Z", INK, 1.75]]],
+	"arrow": [Vector2(26, 22), [
+		["M0 8 L12 7 11 0 Q19 6 26 11 Q18 15 11 22 L12 15 1 14 4 11Z", INK, 2.2],
+		["M6 10 L15 10.4 14 6 20 11 6 11.6Z", BONE, 0.0]]],
+	"flame_0": [Vector2(15, 24), [["M3 20 Q-1 16 3 10 L9 3 10 0 Q15 8 12 14 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 14 9 10 L8 14Z", BONE, 0.0]]],
+	"flame_1": [Vector2(15, 24), [["M3 20 Q-1 15 4 9 L8 4 11 -2 Q14 8 12 14 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 13 8.6 8 L8 14Z", BONE, 0.0]]],
+	"flame_2": [Vector2(15, 24), [["M3 20 Q0 16 3 11 L6 6 6 1 Q14 8 12 15 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 14 8 11 L8 14Z", BONE, 0.0]]],
+	"flame_3": [Vector2(15, 24), [["M3 20 Q-1 17 2 11 L5 7 4 0 Q13 7 12 14 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q4.6 14 7 10 L8 14Z", BONE, 0.0]]],
+	"flame_4": [Vector2(15, 24), [["M3 20 Q-1 16 4 11 L10 6 13 2 Q15 9 12 14 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 14 10 11 L8 14Z", BONE, 0.0]]],
+	"flame_low_0": [Vector2(15, 24), [["M3 21 Q0 17 4 13 L8 10 Q12 14 11 17 L7 21 6 24 3 24Z", RED, 1.45], ["M5 19 Q5 17 8 14 L8 17Z", BONE, 0.0]]],
+	"flame_low_1": [Vector2(15, 24), [["M3 21 Q1 18 3 15 L5 11 Q12 13 10 18 L7 21 6 24 3 24Z", RED, 1.45], ["M5 19 Q5 17 7 15 L7 17Z", BONE, 0.0]]],
+	"smoke_0": [Vector2(14, 34), [["M4 34 Q1 28 5 24 Q10 19 6 13 Q3 8 8 0 Q7 9 9 13 Q12 20 8 25 Q4 29 6 34Z", INK, 1.6]]],
+	"smoke_1": [Vector2(14, 34), [["M4 34 Q3 28 7 23 Q11 17 8 12 Q5 6 4 0 Q8 6 10 12 Q13 18 9 24 Q5 30 6 34Z", INK, 1.6]]],
+	"drop": [Vector2(6, 10), [["M3 0 Q7 6 5 9 Q2 11 0 8 Q0 5 3 0Z", INK, 1.8], ["M1.8 7 L2.6 4 3 7Z", BONE, 0.0]]],
+}
+
+## The cut alphabet in a 30-unit em: char -> [advance, path].
+const GLYPHS := {
+	"0": [21.0, "M0 17 Q0 6 6 2 L13 0 19 3 Q23 10 20 21 L15 28 8 30 2 27 Z M6 18 Q6 25 9 26 L12 25 Q17 19 15 9 L13 5 10 5 Q6 10 6 18 Z"],
+	"1": [13.0, "M0 6 L8 1 11 0 10 24 11 26 14 27 13 29 0 30 0 28 5 25 5 7 1 9 Z"],
+	"2": [19.0, "M0 6 Q4 -1 12 0 L17 2 19 7 Q19 12 15 16 L6 24 13 24 18 21 17 29 0 30 0 26 10 14 Q15 8 12 5 L8 4 2 10Z"],
+	"3": [19.0, "M0 6 Q4 -1 13 0 L18 3 18 8 11 14 Q18 13 19 19 Q20 25 12 29 L5 30 0 28 0 24 3 22 7 26 Q13 26 13 20 Q12 16 6 17 L5 15 12 8 12 5 8 4 2 9 Z"],
+	"4": [20.0, "M12 1 L18 0 16 17 20 16 19 21 16 21 16 26 19 27 18 29 6 30 6 28 10 26 11 22 0 23 0 19 Z M5 17 L11 17 13 7 Z"],
+	"5": [20.0, "M4 1 L20 0 17 6 7 6 6 12 Q14 8 19 14 Q23 21 16 27 L8 30 2 29 0 23 3 21 6 25 Q10 28 14 22 Q17 15 11 15 L3 18 1 16 Z"],
+	"6": [20.0, "M15 0 L18 3 Q8 8 6 15 Q11 10 16 13 Q21 17 18 25 Q14 31 7 30 Q0 28 0 19 Q1 7 15 0Z M6 20 Q6 26 10 26 Q14 25 14 20 Q12 16 8 17Z"],
+	"7": [19.0, "M1 1 L19 0 19 4 Q12 13 10 29 L4 30 Q6 16 13 6 L5 7 2 11 0 10Z"],
+	"8": [20.0, "M9 0 Q17 -1 18 6 Q18 11 14 14 Q20 17 20 23 Q18 30 10 30 Q1 30 0 23 Q0 18 5 15 Q1 12 2 6 Q4 0 9 0Z M9 4 Q6 5 7 9 L11 12 Q14 9 13 6 Q12 3 9 4Z M8 18 Q5 21 6 24 Q9 27 13 25 Q15 22 8 18Z"],
+	"9": [20.0, "M5 30 L2 27 Q12 22 14 15 Q9 20 4 17 Q-1 13 2 5 Q6 -1 13 0 Q20 2 20 11 Q19 23 5 30Z M14 10 Q14 4 10 4 Q6 5 6 10 Q8 14 12 13Z"],
+	"+": [18.0, "M7 6 L11 5 11 13 18 12 17 16 11 17 10 24 6 25 7 17 0 18 0 14 7 13 Z"],
+}
+const TRACKING := 4.1
+
+static var _cache := {}
+
+
+## Draws a stamp with its box's top left at `at`; `s` is Control units per stamp unit.
+static func draw(ci: CanvasItem, name: String, at: Vector2, s := 1.0, modulate := Color.WHITE) -> void:
+	var spec: Array = STAMPS[name]
+	_blit(ci, name, spec[0], spec[1], at, s, modulate)
+
+
+static func size(name: String) -> Vector2:
+	return STAMPS[name][0]
+
+
+## Draws `text` (digits and +) with its cap top at `at`; returns the width drawn.
+static func number(ci: CanvasItem, text: String, at: Vector2, s := 1.0, modulate := Color.WHITE, fill := INK) -> float:
+	var x := 0.0
+	for ch in text:
+		if not GLYPHS.has(ch):
+			x += 10.0 * s
+			continue
+		var g: Array = GLYPHS[ch]
+		_blit(ci, "#%s%s" % [ch, fill], Vector2(g[0], 30), [[g[1], fill, 2.3]], at + Vector2(x, 0), s, modulate)
+		x += (g[0] + TRACKING) * s
+	return maxf(0.0, x - TRACKING * s)
+
+
+static func number_width(text: String, s := 1.0) -> float:
+	var x := 0.0
+	for ch in text:
+		x += (float(GLYPHS[ch][0]) if GLYPHS.has(ch) else 6.0) + TRACKING
+	return maxf(0.0, x - TRACKING) * s
+
+
+## A one-off stamp (not cached): the caller keeps the texture.
+static func raster(box: Vector2, layers: Array, px: float) -> ImageTexture:
+	var svg := PackedStringArray()
+	svg.append('<svg xmlns="http://www.w3.org/2000/svg" width="%.3f" height="%.3f" viewBox="%.3f %.3f %.3f %.3f">' % [
+		box.x + PAD * 2, box.y + PAD * 2, -PAD, -PAD, box.x + PAD * 2, box.y + PAD * 2])
+	for l: Array in layers:
+		if float(l[2]) > 0.0:
+			svg.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%.3f" stroke-linejoin="round" fill-rule="evenodd"/>' % [l[0], BONE, BONE, float(l[2]) * 2.0])
+		svg.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [l[0], l[1]])
+	svg.append("</svg>")
+	var img := Image.new()
+	if img.load_svg_from_string("".join(svg), px) != OK:
+		return null
+	img.fix_alpha_edges()
+	return ImageTexture.create_from_image(img)
+
+
+## Screen pixels per unit of `ci`'s own drawing space.
+static func pixel_scale(ci: CanvasItem) -> float:
+	return maxf(0.01, ci.get_screen_transform().get_scale().x)
+
+
+static func _blit(ci: CanvasItem, key: String, box: Vector2, layers: Array, at: Vector2, s: float, modulate: Color) -> void:
+	# Quantised, so a scale tween reuses a few rasters instead of one per frame.
+	var px := snappedf(maxf(0.25, pixel_scale(ci) * s), 0.25)
+	var id := "%s@%.2f" % [key, px]
+	var tex: Texture2D = _cache.get(id)
+	if tex == null:
+		if _cache.size() > 400:
+			_cache.clear()
+		tex = raster(box, layers, px)
+		_cache[id] = tex
+	if tex != null:
+		ci.draw_texture_rect(tex, Rect2(at - Vector2.ONE * PAD * s, (box + Vector2.ONE * PAD * 2) * s), false, modulate)

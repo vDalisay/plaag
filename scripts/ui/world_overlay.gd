@@ -392,16 +392,14 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	var half := edge.size * 0.5
 	var t := minf(half.x / maxf(absf(dir.x), 0.0001), half.y / maxf(absf(dir.y), 0.0001))
 	var tip := c + dir * t
-	var n := dir.orthogonal()
-	var bob := 3.0 * sin(_time * 6.0)
-	tip += dir * bob
-	var tri := PackedVector2Array([tip + dir * 20.0, tip - dir * 8.0 + n * 15.0, tip - dir * 8.0 - n * 15.0])
-	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), UiKit.OUTLINE, 5.0, true)
-	draw_colored_polygon(tri, UiKit.INK)
-	var skull_at := tip - dir * 30.0
-	draw_circle(skull_at, 13.0, Color(UiKit.PARCHMENT_LIGHT, 0.9))
-	draw_arc(skull_at, 13.0, 0.0, TAU, 24, UiKit.INK, 1.5, true)
-	UiIcons.draw(self, "skull", skull_at, 18.0)
+	if not UiKit.reduce_motion():
+		tip += dir * 3.0 * sin(floorf(_time * 12.0) * 0.5)
+	# The cut arrow, with his head riding behind it.
+	draw_set_transform(tip, dir.angle())
+	Woodcut.draw(self, "arrow", Vector2(-13, -11) * 1.1, 1.1)
+	draw_set_transform(Vector2.ZERO)
+	var head := "doctor" if boss is PlagueDoctor else "catcher"
+	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
 
 
 func _living_boss() -> Node3D:
