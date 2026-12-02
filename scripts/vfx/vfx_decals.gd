@@ -9,8 +9,8 @@ extends RefCounted
 const Meshes := preload("res://scripts/vfx/vfx_meshes.gd")
 const SHRINK_TIME := 0.8
 
-## Shape name -> cap at Full (about 160 in total).
-const CAPS := {&"blob": 56, &"drop": 64, &"crack": 20, &"scorch": 20}
+## Shape name -> cap at Full (about 420 in total).
+const CAPS := {&"blob": 56, &"drop": 64, &"crack": 20, &"scorch": 20, &"blood": 120, &"blood_drop": 140}
 
 var _layers := {}   # StringName -> Layer
 
@@ -52,6 +52,8 @@ func _init(parent: Node3D) -> void:
 		&"drop": Meshes.drop(),
 		&"crack": Meshes.crack(9),
 		&"scorch": Meshes.blob(21, 22, 0.18),
+		&"blood": Meshes.blob(34, 20, 0.34),
+		&"blood_drop": Meshes.drop(),
 	}
 	for k: StringName in CAPS:
 		var l := Layer.new(int(CAPS[k]))

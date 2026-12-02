@@ -25,17 +25,21 @@ void wind_deform(inout vec3 point, inout vec3 normal, mat4 model, vec2 uv, vec2 
     vec3 local_dir = transpose(mat3(normalize(model[0].xyz),normalize(model[1].xyz),normalize(model[2].xyz))) * vec3(wind_direction.x,0.,wind_direction.y);
     float phase = dot(anchor,vec2(.72,.41));
     if (wind_kind == 1) {
+        // A slow lean of the whole crown, and single leaves turning over.
         float weight = max(0., point.y);
-        float flutter = sin(6.5*t + 2.7*point.x + 2.3*point.z + phase);
-        point += local_dir * power * weight * (.045 + .025*sin(t*2.+phase) + .026*min(length(point.xz),1.5)*flutter);
+        float lean = weight*weight/(weight + 2.4) * (.016 + .010*sin(.62*t + phase));
+        point += local_dir * power * lean;
+        float leaf = fract(dot(floor(point*2.6), vec3(.371,.577,.219)));
+        float shimmer = sin((1.5 + 1.3*leaf)*t + leaf*40.);
+        point += normal * shimmer * .020 * (.35 + power) * smoothstep(.2,.9,weight) * step(.45,leaf);
     } else if (wind_kind == 2) {
         float arm = free_hanging ? max(0.,-point.y) : pins.x;
-        float angle = local_dir.z * power * (.17 + .11*sin(2.7*t+phase));
+        float angle = local_dir.z * power * (.10 + .07*sin(1.3*t+phase));
         point.yz += arm * vec2(1.-cos(angle),sin(angle));
     } else if (wind_kind == 3) {
         // A single broad travelling fold between the two fixed rails.
-        float wave = PI*pins.y + .9*point.x - 3.1*t + phase;
-        float height = power*(.13 + .10*sin(wave) + .04*sin(1.6*t + phase));
+        float wave = PI*pins.y + .9*point.x - 1.5*t + phase;
+        float height = power*(.12 + .07*sin(wave) + .03*sin(.8*t + phase));
         vec3 direction = vec3(0.,1.,0.) + .35*local_dir;
         if (point.y > 1.85 && point.z <= .431) {
             // Gradient of the exported canopy pin envelope in the local XZ plane.
@@ -50,9 +54,9 @@ void wind_deform(inout vec3 point, inout vec3 normal, mat4 model, vec2 uv, vec2 
     } else {
         float travel = free_hanging ? uv.y : pins.y;
         float weight = free_hanging ? travel : pins.x;
-        float ripple = sin(travel*8. - t*4.4 + point.x*1.7 + phase);
-        float hem = smoothstep(.65,1.,travel)*sin(travel*12. + point.x*4. - t*8.2 + phase);
-        float fold = weight*power*(.14 + .085*sin(1.6*t+phase) + .072*ripple + .048*hem);
+        float ripple = sin(travel*8. - t*2.2 + point.x*1.7 + phase);
+        float hem = smoothstep(.65,1.,travel)*sin(travel*12. + point.x*4. - t*3.6 + phase);
+        float fold = weight*power*(.13 + .07*sin(.8*t+phase) + .058*ripple + .03*hem);
         if (free_hanging) {
             float fullness = sin(PI*uv.x)*sin(PI*travel);
             float crosswind = local_dir.z >= 0. ? 1. : -1.;

@@ -36,6 +36,7 @@ func setup(_kit: Props, surfaces: Array, seed_value: int) -> void:
 		_left.append(_rng.randf_range(0.0, 1.0))
 	var n := surfaces.size() * RINGS
 	_ink.shader = preload("res://shaders/ink/ink_ripple.gdshader")
+	_ink.render_priority = 1  # drawn after the page pass, which would swallow it
 	_mm = WorldMesh.multimesh(self, PlaneMesh.new(), n, _ink, true, "Ripples").multimesh
 	_pos.resize(n)
 	_age.resize(n)

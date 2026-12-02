@@ -45,6 +45,7 @@ var current_offer := ""
 var hand_picks := 1
 var quiet_until := 0.0
 var awakening := preload("res://scripts/modes/endless/awakening.gd").new()
+var plates := preload("res://scripts/modes/endless/plates.gd").new()
 var level := 0
 var blight := 0.0
 var infections := 0
@@ -125,6 +126,8 @@ func _ready() -> void:
 	marks.chain = chain
 	$HUD.add_mode_control(marks)
 	$HUD.add_child(picker)
+	$HUD.add_child(plates)
+	plates.setup(self)
 	$HUD.add_child(awakening)
 	awakening.done.connect(_woke)
 	picker.chosen.connect(_chosen)
@@ -554,6 +557,7 @@ func _bring_down(chunk: Chunk) -> void:
 	for lot in chunk._houses:
 		if lot.house and is_instance_valid(lot.house):
 			effects.arms.titan.break_house(lot.house, true)
+	plates.landmark(chunk.kind)
 	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", chunk.origin, Vector3.ZERO, 15.0)

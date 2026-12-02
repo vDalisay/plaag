@@ -9,6 +9,9 @@
 extends RefCounted
 
 const Particles := preload("res://scripts/vfx/vfx_particles.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
+const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const A := Areas.Kind
 const C := Particles.Life
 
 const INK := Color(0.06, 0.05, 0.04)
@@ -27,6 +30,8 @@ const AMBER := Color(1.0, 0.55, 0.10)
 const SEPIA := Color(0.42, 0.36, 0.29)
 const REMAINS := Color(0.35, 0.29, 0.24)
 const SCORCH := Color(0.36, 0.30, 0.24)
+## Blood left on the street (a red wash in Candle Rounds, red ink in Endless).
+const BLOOD := Color(0.52, 0.085, 0.07)
 
 ## Size factors for the far game camera (see _pe).
 const PUFF_K := 2.0
@@ -35,7 +40,26 @@ const STROKE_LEN_K := 1.5
 const FLAME_K := 1.5
 
 ## Height of each mark kind over the base (later kinds lie on top).
-const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 0.004, &"remains": 0.008, &"splat": 0.008, &"drop": 0.011}
+const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 0.004, &"remains": 0.008, &"splat": 0.008, &"drop": 0.011, &"blood": 0.010}
+
+## How far each kind is brought towards the camera (vfx_layers.gd); everything
+## else lies over the dead and the rats.
+const LIFT := {
+	&"endless_rupture": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS,
+	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
+	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
+	&"incense": Layers.OVER_ROOFS, &"house_miasma": Layers.OVER_CROWD, &"ext_beaten": Layers.OVER_ROOFS,
+	&"boss_break": Layers.OVER_ROOFS, &"lead_hurt": Layers.OVER_ROOFS, &"lead_death": Layers.OVER_ROOFS,
+	&"lead_bite": Layers.OVER_CROWD, &"bite": Layers.OVER_CROWD, &"infect": Layers.OVER_CROWD,
+	&"plague_death": Layers.OVER_CROWD, &"pup_born": Layers.OVER_CROWD, &"pup_mature": Layers.OVER_CROWD,
+	&"cleanse_deflect": Layers.OVER_CROWD, &"contagion": Layers.OVER_CROWD, &"cough": Layers.OVER_CROWD,
+	&"fever_wisp": Layers.OVER_CROWD, &"heal": Layers.OVER_CROWD, &"herb": Layers.OVER_CROWD,
+	&"incense_trail": Layers.OVER_CROWD, &"stomp": Layers.OVER_CROWD, &"club": Layers.OVER_CROWD,
+	&"broom": Layers.OVER_CROWD, &"torch_impact": Layers.OVER_CROWD, &"rat_splat": Layers.OVER_CROWD,
+	&"trap_snap": Layers.OVER_CROWD, &"cat_pounce": Layers.OVER_CROWD, &"surge": Layers.OVER_CROWD,
+	&"pickup": Layers.OVER_CROWD, &"gore": Layers.OVER_CROWD, &"gnawed": Layers.OVER_BODIES,
+	&"door_dust": Layers.GROUND, &"plaster": Layers.GROUND,
+}
 
 ## Every kind, in the order --vfx-test plays them.
 const TEST_KINDS: Array[StringName] = [
@@ -45,13 +69,24 @@ const TEST_KINDS: Array[StringName] = [
 	&"cleanse_pulse", &"incense_trail", &"incense", &"ext_arrive", &"ext_beaten", &"contagion",
 	&"door_dust", &"plaster", &"house_miasma", &"miasma_pulse",
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
-	&"surge", &"pickup", &"feed_stain",
+	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
+	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
+	&"endless_crater", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell",
 ]
+## The true size each kind is played at by --vfx-test and the proof sheet.
+const TEST_SCALE := {
+	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
+	&"endless_crater": 3.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
+	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0,
+}
 
 var v: Node3D
 var puffs: Particles
 var strokes: Particles
 var flames: Particles
+var areas: Areas
+var _lift := Layers.OVER_BODIES
 
 
 func _init(vfx: Node3D) -> void:
@@ -59,27 +94,33 @@ func _init(vfx: Node3D) -> void:
 	puffs = vfx.get("puffs")
 	strokes = vfx.get("strokes")
 	flames = vfx.get("flames")
+	areas = vfx.get("areas")
 
 
 func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: float) -> void:
+	_lift = float(LIFT.get(kind, Layers.OVER_BODIES))
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length_squared() > 0.0001 else _rand_flat()
 	match kind:
 		&"endless_rupture":
+			areas.add(A.RUPTURE, pos, scale if scale > 1.2 else 2.6, 0.55)
 			for i in _n(5):
 				var outward := _rand_flat()
 				_puff(pos + Vector3.UP * 0.16, outward * 2.4, 0.15, 0.38, RED_SOFT, 0.0, 1.0)
 		&"endless_litter":
+			areas.add(A.TICKS, pos, scale if scale > 1.2 else 3.0, 0.45)
 			_ink_ring(pos, 0.3, 4.0, _n(10), 0.32, 0.25)
+		&"endless_cloud": areas.renew(A.CLOUD, pos, scale, 1.3)
+		&"endless_seep": areas.add(A.SEEP, pos, scale, 3.0 if extra <= 0.0 else extra)
 		&"endless_crater":
-			_ink_ring(pos, scale * 0.35, scale, _n(12), 0.24, 0.2)
+			areas.add(A.CRATER, pos, scale, 0.8)
+			areas.add(A.STAR, pos, scale * 0.62, 0.22)
 			_dust_ring(pos, _n(7), scale * 0.3, scale * 1.1, Vector2(0.22, 0.34), 0.42)
 			for i in _n(6):
 				var outward := _rand_flat()
 				_puff(pos + Vector3.UP * 0.2 + outward * scale * 0.4, outward * 3.0 + Vector3.UP * 1.6, 0.2, 0.40, RED if i % 2 else RED_SOFT, 5.0, 1.5)
 		&"endless_toll":
-			_ink_ring(pos, scale * 0.25, scale, _n(26), 0.34, 0.3)
-			_ink_ring(pos, scale * 0.10, scale * 0.72, _n(18), 0.34, 0.3)
+			areas.add(A.TOLL, pos, scale, 0.75)
 			_dust_ring(pos, _n(10), scale * 0.5, scale * 1.2, Vector2(0.16, 0.26), 0.4)
 		&"endless_collapse":
 			for i in _n(9):
@@ -90,11 +131,13 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				var out := _rand_flat()
 				_se(pos + out * scale * 0.5 + Vector3.UP, out * 5.0 + Vector3.UP * 3.0, Vector3(0.08, 0.08, 0.5), 0.5, C.DROP, INK, 9.0, 0.5, out)
 		&"endless_wave":
-			_ink_ring(pos, 0.45, scale, _n(16), 0.35, 0.25)
-			for i in _n(5):
-				var outward := _rand_flat()
-				_puff(pos + Vector3.UP * 0.18 + outward * scale * 0.66, outward * 1.8, 0.18, 0.35, RED_SOFT, 0, 3)
+			areas.add(A.WAVE, pos, scale, clampf(0.32 + scale * 0.03, 0.42, 0.75))
 			_dust_ring(pos, _n(6), 0.18, 1.4, Vector2(0.10, 0.16), 0.32)
+		&"swipe": areas.add(A.SWIPE, pos, scale, 0.34 if extra <= 0.0 else extra, RED, flat, deg_to_rad(72.0))
+		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
+		&"gore": _gore(pos, flat, scale)
+		&"gnawed": _gnawed(pos, scale)
+		&"fell": areas.add(A.STAR, pos, 0.9, 0.2)
 		&"bite": _bite(pos, flat, scale, false)
 		&"lead_bite": _bite(pos, flat, scale, true)
 		&"infect": _infect(pos)
@@ -112,7 +155,9 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"lead_death": _lead_death(pos)
 		&"nibble": _nibble(pos, flat)
 		&"pickup": _star(pos + Vector3.UP * 0.22, _n(3), 0.22, 0.19)
-		&"surge": _dust_ring(pos, _n(6), 0.62, 3.0, Vector2(0.07, 0.12), 0.27)
+		&"surge":
+			areas.add(A.TICKS, pos, 2.2 if scale <= 1.2 else scale, 0.35)
+			_dust_ring(pos, _n(6), 0.62, 3.0, Vector2(0.07, 0.12), 0.27)
 		&"feed_stain": mark(&"feed_stain", pos, randf() * TAU, 0.64, 13.0, 1.25)
 		&"pup_born": _pup_born(pos)
 		&"pup_mature": _pup_mature(pos)
@@ -123,11 +168,13 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"flame": _flame(pos, scale)
 		&"torch_impact":
 			_flame(pos, scale)
-			_ink_ring(pos, 0.3, scale * 0.9, _n(12), 0.35, 0.32)
+			areas.add(A.RUPTURE, pos, scale, 0.5)
 		&"smoke": _smoke(pos, scale)
 		&"fire_test": _fire_test(pos)
 		&"cat_pounce": _dust_ring(pos, _n(5), 0.2, 1.6, Vector2(0.12, 0.18), 0.5)
-		&"trap_snap": _star(pos + Vector3(0, 0.35, 0), _n(7), 0.4, 0.3)
+		&"trap_snap":
+			areas.add(A.STAR, pos, 1.1, 0.26)
+			_star(pos + Vector3(0, 0.35, 0), _n(7), 0.4, 0.3)
 		&"herb": _herb(pos, scale)
 		&"heal": _heal(pos)
 		&"cleanse_pulse": _cleanse_pulse(pos, scale, extra if extra > 0.0 else 0.5)
@@ -139,7 +186,10 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"contagion": _contagion(pos, dir if dir.length_squared() > 0.01 else flat * 1.8)
 		&"door_dust": _door_dust(pos, flat)
 		&"plaster": _plaster(pos, flat)
-		&"house_miasma": _house_miasma(pos)
+		&"house_miasma":
+			if scale > 1.2:
+				areas.renew(A.CLOUD, pos, scale, 1.3)
+			_house_miasma(pos)
 		_:
 			push_warning("Vfx: unknown burst kind %s" % kind)
 
@@ -163,6 +213,11 @@ func mark(kind: StringName, pos: Vector3, rot: float, size: float, life: float, 
 			d.call("add", &"drop", at, rot, size, life, spread, INK)
 		&"crack":
 			d.call("add", &"crack", at, rot, size, life, spread, INK)
+		&"blood":
+			d.call("add", &"blood", at, randf() * TAU, size, life, spread, BLOOD, randf_range(0.75, 1.0))
+			for i in _n(4):
+				var o := _rand_flat() * size * randf_range(1.2, 2.0)
+				d.call("add", &"blood_drop", at + o + Vector3(0, 0.003, 0), 0.0, size * randf_range(0.12, 0.24), life, spread, BLOOD)
 		&"scorch":
 			d.call("add", &"scorch", at, rot, size, life, 0.3, SCORCH)
 		_:
@@ -210,7 +265,8 @@ func _plague_death(pos: Vector3) -> void:
 ## Bubo Rupture keystone: wide crimson contagion explosion on death.
 func _bubo_burst(pos: Vector3, radius: float) -> void:
 	var c := Vector3(pos.x, 0.65, pos.z)
-	var n := _n(clampi(roundi(radius * 5.0), 12, 24))
+	areas.add(A.RUPTURE, pos, radius, 0.6)
+	var n := _n(clampi(roundi(radius * 4.0), 8, 16))
 	for i in n:
 		var a := TAU * float(i) / float(n)
 		var o := Vector3(cos(a), 0.0, sin(a))
@@ -229,7 +285,8 @@ func _cleanse_deflect(pos: Vector3) -> void:
 ## Dramatic crimson break when the Colony overwhelms an Exterminator's Cleanse.
 func _boss_break(pos: Vector3) -> void:
 	var c := Vector3(pos.x, 0.62, pos.z)
-	_star(c, _n(7), 0.58, 0.22)
+	areas.add(A.RUPTURE, pos, 3.4, 0.6)
+	areas.add(A.STAR, pos, 2.2, 0.3)
 	var count := _n(9)
 	for i in count:
 		var a := TAU * float(i) / float(count)
@@ -314,9 +371,12 @@ func _lead_hurt(pos: Vector3) -> void:
 	for i in _n(10):
 		var o := _rand_flat()
 		_drop(c, o * randf_range(1.8, 3.0) + Vector3.UP * randf_range(1.4, 2.4), randf_range(0.07, 0.11), 0.5, INK)
-	_star(c, _n(5), 0.42, 0.16)
-	_ink_ring(pos, 0.46, 1.05, _n(9), 0.24, 0.24)
-	mark(&"splat", pos, 0.0, 0.32, 5.0, 0.08)
+	areas.add(A.STAR, pos, 1.5, 0.26)
+	areas.add(A.TICKS, pos, 1.9, 0.34)
+	for i in _n(5):
+		var o := _rand_flat()
+		_se(c, o * randf_range(2.2, 3.6) + Vector3.UP * 1.6, Vector3(0.07, 0.055, 0.3), 0.36, C.DROP, RED, 8.0, 0.6, o)
+	mark(&"blood", pos, 0.0, 0.4, 40.0, 0.08)
 
 
 ## The Lead Rat dies: a large splat (shown at once: the Round ends with it).
@@ -337,6 +397,33 @@ func _nibble(pos: Vector3, pull: Vector3) -> void:
 	for i in _n(3):
 		_drop(jaw, pull.rotated(Vector3.UP, randf_range(-0.65, 0.65)) * randf_range(1.0, 2.2)
 			+ Vector3.UP * randf_range(0.9, 1.7), 0.075, 0.38, INK if i == 0 else SEPIA)
+
+
+## Feeding bites down: red strips torn along the pull, drops and a fleck of bone.
+func _gore(pos: Vector3, pull: Vector3, scale: float) -> void:
+	var jaw := Vector3(pos.x, 0.34, pos.z)
+	areas.add(A.SPLASH, pos, 0.95 * scale, 0.34, RED, pull)
+	for i in _n(clampi(roundi(3.0 * scale), 2, 7)):
+		var out := pull.rotated(Vector3.UP, randf_range(-1.0, 1.0))
+		_se(jaw, out * randf_range(1.8, 4.2) * sqrt(scale) + Vector3.UP * randf_range(1.2, 2.8),
+			Vector3(0.10, 0.07, randf_range(0.22, 0.42)) * sqrt(scale), randf_range(0.34, 0.5), C.DROP, RED, 9.0, 0.6, out, _ground(pos) + 0.03)
+	for i in _n(clampi(roundi(4.0 * scale), 2, 9)):
+		var out := pull.rotated(Vector3.UP, randf_range(-1.5, 1.5))
+		_drop(jaw, out * randf_range(1.2, 3.4) * sqrt(scale) + Vector3.UP * randf_range(1.2, 2.6),
+			randf_range(0.06, 0.13), randf_range(0.32, 0.52), BLOOD if i % 3 else INK)
+	_pe(jaw, pull * 1.6 + Vector3.UP * 2.4, Vector3(0.10, 0.05, 0.05), 0.5, C.DROP, PALE, 9.0, 0.4, Vector3.ZERO, _ground(pos) + 0.03)
+
+
+## The last of a body is eaten: a burst of scraps where it lay.
+func _gnawed(pos: Vector3, scale: float) -> void:
+	for i in _n(6):
+		var o := _rand_flat()
+		_se(Vector3(pos.x, 0.25, pos.z), o * randf_range(1.4, 2.8) * scale + Vector3.UP * randf_range(1.0, 2.2),
+			Vector3(0.09, 0.06, 0.26), randf_range(0.36, 0.5), C.DROP, RED if i % 3 else INK, 9.0, 0.6, o, _ground(pos) + 0.03)
+	for i in _n(2):
+		_se(Vector3(pos.x, 0.3, pos.z), _rand_flat() * 1.4 + Vector3.UP * 1.9, Vector3(0.05, 0.05, 0.24), 0.5, C.DROP, PALE, 9.0, 0.4,
+			Vector3.ZERO, _ground(pos) + 0.03)
+	mark(&"blood", pos, 0.0, 0.42 * scale, 90.0, 0.2)
 
 
 ## A Pup is born: crisp crimson-ink birth pop + bright dust burst so spawns read unmistakably.
@@ -366,13 +453,15 @@ func _pup_mature(pos: Vector3) -> void:
 
 # ---------------------------------------------------------------------- weapons
 func _stomp(pos: Vector3, radius: float) -> void:
+	areas.add(A.CRATER, pos, radius, 0.5)
 	_dust_ring(pos, _n(9), radius * 0.45, radius * 2.6, Vector2(0.18, 0.26), 0.55)
 	mark(&"crack", pos, randf() * TAU, radius * 0.85, 6.0, 0.06)
 
 
 ## Club: an ink impact star of spikes, dust, and a wider crack.
 func _club(pos: Vector3, radius: float) -> void:
-	_star(pos + Vector3(0, 0.45, 0), _n(9), 0.55, 0.28)
+	areas.add(A.CRATER, pos, radius, 0.55)
+	areas.add(A.STAR, pos, radius * 0.8, 0.22)
 	_dust_ring(pos, _n(7), radius * 0.4, radius * 2.2, Vector2(0.2, 0.28), 0.55)
 	mark(&"crack", pos, randf() * TAU, radius * 1.0, 7.0, 0.05)
 
@@ -382,6 +471,7 @@ func _club(pos: Vector3, radius: float) -> void:
 func _broom(origin: Vector3, fwd: Vector3, radius: float, arc_deg: float) -> void:
 	var half := deg_to_rad(arc_deg) * 0.5
 	var base := atan2(fwd.x, fwd.z)
+	areas.add(A.SWIPE, origin, radius, 0.3, Areas.BONE, fwd, half)
 	var n := _n(9)
 	for i in n:
 		var a := base + lerpf(-half, half, float(i) / float(maxi(n - 1, 1)))
@@ -438,7 +528,8 @@ func _heal(pos: Vector3) -> void:
 
 ## The cleanse pulse: a ring of green puffs racing out to `radius` in `t` s.
 func _cleanse_pulse(pos: Vector3, radius: float, t: float) -> void:
-	var n := _n(clampi(roundi(radius * 6.0), 12, 40))
+	areas.add(A.CROSSES, pos, radius, t + 0.25, Areas.SAGE if not v.call("is_four_inks") else Areas.BONE)
+	var n := _n(clampi(roundi(radius * 4.0), 8, 24))
 	var start := 0.6
 	for i in n:
 		var a := TAU * float(i) / float(n) + randf() * 0.12
@@ -450,7 +541,8 @@ func _cleanse_pulse(pos: Vector3, radius: float, t: float) -> void:
 ## The Lead Rat's Miasma: a ring of sickly red-sepia drops rushing out to
 ## `radius` over `t` s, with a few fever wisps and an ink rim at the edge.
 func _miasma_pulse(pos: Vector3, radius: float, t: float) -> void:
-	var n := _n(clampi(roundi(radius * 7.0), 14, 44))
+	areas.add(A.WAVE, pos, radius, t + 0.2)
+	var n := _n(clampi(roundi(radius * 4.0), 10, 24))
 	var start := 0.4
 	for i in n:
 		var a := TAU * float(i) / float(n) + randf() * 0.12
@@ -461,7 +553,6 @@ func _miasma_pulse(pos: Vector3, radius: float, t: float) -> void:
 		var o := _rand_flat()
 		_puff(Vector3(pos.x, 0.3, pos.z) + o * radius * 0.4, o * radius * 0.8 + Vector3.UP * 0.4, randf_range(0.3, 0.42),
 			0.7, RED_SOFT if i % 2 == 0 else SEPIA, 0.0, 1.0)
-	_ink_ring(pos, radius * 0.9, radius * 1.05, _n(22), t + 0.1, 0.3)
 
 
 ## Censer trail: a small pale-green wisp where the censer swings.
@@ -476,11 +567,12 @@ func _incense(pos: Vector3, radius: float) -> void:
 		var r := radius * randf_range(0.1, 0.75)
 		_puff(Vector3(pos.x, 0.3, pos.z) + o * r, o * 0.8 + Vector3.UP * randf_range(0.4, 0.8), randf_range(0.36, 0.5),
 			randf_range(0.8, 1.0), PALE if i % 3 != 0 else GREEN_SOFT, 0.0, 1.0)
-	_ink_ring(pos, radius * 0.85, radius * 1.2, _n(20), 0.35, 0.36)
+	areas.add(A.CLOUD, pos, radius, 0.9, Areas.SAGE if not v.call("is_four_inks") else Areas.BONE)
 
 
 # ---------------------------------------------------------------------- arrivals, houses
 func _ext_arrive(pos: Vector3) -> void:
+	areas.add(A.TOLL, pos, 4.5, 0.8)
 	_dust_ring(pos, _n(12), 0.5, 3.0, Vector2(0.26, 0.36), 0.8)
 	v.call("disturb", pos, 8.0)
 
@@ -564,17 +656,22 @@ func _puff(pos: Vector3, vel: Vector3, size: float, life: float, color: Color, g
 ## sized" and the K factors make them read on screen.
 func _pe(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0,
 		axis := Vector3.ZERO, floor_y := -INF, pre := 0.0) -> void:
-	puffs.emit(pos, vel, shape * PUFF_K, life, curve, color, grav, drag, axis, floor_y, pre)
+	puffs.emit(pos, vel, shape * PUFF_K, life, curve, _lifted(color), grav, drag, axis, floor_y, pre)
 
 
 func _se(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0,
 		axis := Vector3.ZERO, floor_y := -INF) -> void:
-	strokes.emit(pos, vel, Vector3(shape.x * STROKE_K, shape.y * STROKE_K, shape.z * STROKE_LEN_K), life, curve, color,
+	strokes.emit(pos, vel, Vector3(shape.x * STROKE_K, shape.y * STROKE_K, shape.z * STROKE_LEN_K), life, curve, _lifted(color),
 		grav, drag, axis, floor_y)
 
 
 func _fe(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0) -> void:
-	flames.emit(pos, vel, shape * FLAME_K, life, curve, color, grav, drag)
+	flames.emit(pos, vel, shape * FLAME_K, life, curve, _lifted(color), grav, drag)
+
+
+## The colour with its layer in the alpha (shaders/vfx_solid.gdshader).
+func _lifted(color: Color) -> Color:
+	return Color(color.r, color.g, color.b, _lift / Layers.LIFT_MOST)
 
 
 ## A falling droplet that comes to rest on the ground and shrinks away.

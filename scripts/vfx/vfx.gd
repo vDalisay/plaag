@@ -21,6 +21,10 @@
 ## grid round the Lead Rat (8 a row, 3 u apart, in TEST_KINDS order) every
 ## GRID_INTERVAL s, for screenshots (--vfx-grid-at=<s>: once, <s> after the
 ## Round starts; --vfx-kinds=a,b,c plays only those, in one row along X);
+## --vfx-film=<s>: from <s> on, plays every kind in turn on a street packed with
+## people (Endless) and saves three frames of each to PLAAG_TEST_ROOT/vfx: the
+## proof that nothing is hidden under a crowd (vfx_film.gd; --vfx-scenes=
+## films single moments instead).
 ## --effects=reduced (read by Settings); --vfx-perf prints the live counts and
 ## the CPU time of the update every 2 s; --no-vfx turns every effect off (A/B
 ## performance checks).
@@ -31,6 +35,8 @@ const Decals := preload("res://scripts/vfx/vfx_decals.gd")
 const Flies := preload("res://scripts/vfx/vfx_flies.gd")
 const Meshes := preload("res://scripts/vfx/vfx_meshes.gd")
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
+const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const SOLID := preload("res://shaders/vfx_solid.gdshader")
 const SCRIPT_PATH := "res://scripts/vfx/vfx.gd"
 
 ## Pool sizes at Full (Reduced halves them).
@@ -51,6 +57,7 @@ var strokes: Particles
 var flames: Particles
 var decals: Decals
 var flies: Flies
+var areas: Areas
 var recipes: Recipes
 var full := true
 ## Camera right / up (ticks and stars face the camera).
@@ -65,6 +72,8 @@ var _grid_kinds: Array[StringName] = []
 var _test_left := 1.0
 var _test_i := 0
 var _built := false
+var _film := -1.0
+var _stir_tick := 0
 var _perf := false
 var _perf_us := 0
 var _perf_frames := 0
@@ -129,17 +138,11 @@ func _build(scene: Node) -> void:
 		return
 	_built = true
 	add_to_group("vfx")
-	var vc := StandardMaterial3D.new()
-	vc.vertex_color_use_as_albedo = true
-	vc.vertex_color_is_srgb = true
-	vc.albedo_color = Color.WHITE
-	vc.roughness = 1.0
-	var fire := StandardMaterial3D.new()
-	fire.albedo_color = Recipes.AMBER
-	fire.roughness = 1.0
-	fire.emission_enabled = true
-	fire.emission = Recipes.AMBER
-	fire.emission_energy_multiplier = 2.6
+	var vc := ShaderMaterial.new()
+	vc.shader = SOLID
+	var fire := ShaderMaterial.new()
+	fire.shader = SOLID
+	fire.set_shader_parameter("glow", 2.6)
 	var ink := StandardMaterial3D.new()
 	ink.albedo_color = Recipes.INK
 	ink.roughness = 1.0
@@ -148,6 +151,7 @@ func _build(scene: Node) -> void:
 	flames = Particles.new(self, "Flames", Meshes.flame(), fire, FLAME_CAP, false)
 	decals = Decals.new(self)
 	flies = Flies.new(self, ink, Meshes.puff())
+	areas = Areas.new(self)
 	recipes = Recipes.new(self)
 	_read_ground(scene)
 
@@ -161,6 +165,9 @@ func _ready() -> void:
 		if a.begins_with("--vfx-kinds="):
 			for k in a.trim_prefix("--vfx-kinds=").split(",", false):
 				_grid_kinds.append(StringName(k))
+		if a.begins_with("--vfx-film="):
+			_film = float(a.trim_prefix("--vfx-film="))
+			_play_film.call_deferred()
 		if a.begins_with("--vfx-grid-at="):
 			get_tree().create_timer(float(a.trim_prefix("--vfx-grid-at=")), true).timeout.connect(_play_grid)
 	var s := get_node_or_null("/root/Settings")
@@ -182,6 +189,7 @@ func _apply_settings() -> void:
 	strokes.set_full(full)
 	flames.set_full(full)
 	decals.set_full(full)
+	areas.set_full(full)
 	flies.enabled = full
 
 
@@ -259,6 +267,11 @@ func disturb(point: Vector3, radius: float) -> void:
 	disturbance.emit(point, radius)
 
 
+## True where the page prints in four inks (Endless): no sage there.
+func is_four_inks() -> bool:
+	return get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.get("crowd") != null
+
+
 ## Half the count at Reduced (at least 1).
 func count(n: int) -> int:
 	return n if full else maxi(1, (n + 1) / 2)
@@ -276,6 +289,9 @@ func _process(delta: float) -> void:
 	flames.update(delta)
 	decals.update(delta)
 	flies.update(delta)
+	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
+	_stir_water(lead)
+	areas.update(delta, get_tree(), lead.global_position if lead != null else Vector3.ZERO)
 	if _perf:
 		_perf_us += Time.get_ticks_usec() - t0
 		_perf_frames += 1
@@ -288,6 +304,31 @@ func _process(delta: float) -> void:
 			_perf_frames = 0
 	if _test or _grid:
 		_update_test(delta)
+
+
+## Who stands at the water makes rings in it (shaders/ink/ink_water.gdshader).
+func _stir_water(lead: Node3D) -> void:
+	_stir_tick += 1
+	if _stir_tick % 5 != 0 or lead == null or DisplayServer.get_name() == "headless":
+		return
+	var life := PackedVector4Array()
+	var add := func(at: Vector3, how: float) -> void:
+		if life.size() < 16:
+			life.append(Vector4(at.x, at.z, how, 0.0))
+	add.call(lead.global_position, 1.0)
+	var colony := get_tree().get_first_node_in_group("colony")
+	if colony != null and colony.get("sim") != null:
+		for at: Vector3 in colony.call("sample_adult_positions", 9):
+			add.call(at, 0.7)
+	var folk := get_tree().get_nodes_in_group("townsfolk")
+	for person: Node3D in folk:
+		if person.global_position.distance_squared_to(lead.global_position) < 400.0:
+			add.call(person.global_position, 0.9)
+	for deep: bool in [false, true]:
+		var water := Ink.water_material(deep)
+		water.set_shader_parameter("life", life)
+		water.set_shader_parameter("four", is_four_inks())
+		water.set_shader_parameter("life_count", life.size())
 
 
 func _update_test(delta: float) -> void:
@@ -327,6 +368,17 @@ func _play_grid() -> void:
 		_test_play(kinds[i], cell, Vector3(1, 0, 0.3))
 
 
+func _play_film() -> void:
+	var film := preload("res://scripts/vfx/vfx_film.gd").new()
+	film.vfx = self
+	film.kinds = _grid_kinds
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vfx-scenes="):
+			film.scenes = a.trim_prefix("--vfx-scenes=").split(",", false)
+	add_child(film)
+	film.start(_film)
+
+
 func _test_play(kind: StringName, p: Vector3, out: Vector3) -> void:
 	if kind == &"flies":
 		var dummy := Node3D.new()
@@ -336,4 +388,4 @@ func _test_play(kind: StringName, p: Vector3, out: Vector3) -> void:
 		attach(&"flies", dummy)
 		get_tree().create_timer(3.0, false).timeout.connect(dummy.queue_free)
 		return
-	burst(kind, p, out, 1.0, 0.0)
+	burst(kind, p, out, float(Recipes.TEST_SCALE.get(kind, 1.0)), 0.0)

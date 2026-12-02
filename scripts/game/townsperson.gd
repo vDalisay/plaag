@@ -32,6 +32,10 @@ const COUGH_AT := 65.0
 ## Seconds a Bite's shiver/recoil lasts.
 const SHIVER_TIME := 0.20
 ## Uneaten corpse decays cleanly after this many seconds; max active corpses in street.
+## Flat on the street, so a rat on top is always in front of it.
+const CORPSE_SCALE := Vector3(0.78, 0.46, 0.84)
+const SINK_TIME := 1.6
+const BLOOD_LIFE := 150.0
 const CORPSE_DECAY := 22.0
 const MAX_CORPSES := 20
 ## The fallen body's middle, in the person's own frame (x flipped by the side it fell to).
@@ -151,6 +155,7 @@ var _side := 1.0             # UNEASY sidestep direction
 var _side_left := 0.0
 var _slam_left := 0.0        # forward slam after a stomp lands
 var _landed := false
+var _stamped := false
 var _feeding_colony: Colony
 var _wear := 0.0
 var _tear_left := 0.0
@@ -640,7 +645,7 @@ func _on_died() -> void:
 	var mid := body_middle()
 	var v := Vfx.get_vfx(get_tree())
 	if v != null:
-		v.call("decal", &"blot", mid, rotation.y, 0.58, 14.0)
+		v.call("decal", &"blood", mid, rotation.y, 0.62, BLOOD_LIFE)
 		v.call("attach", &"corpse_flies", self, mid - global_position)
 
 
@@ -702,7 +707,7 @@ func _pose_corpse(delta: float) -> void:
 	if not _landed:
 		var fall := smoothstep(0.10, 0.42, pose)
 		_visual.rotation.z = _fall_side * (1.0 - fall) * 0.16
-		_visual.scale = Vector3.ONE.lerp(Vector3(0.76, 0.76, 0.82), fall)
+		_visual.scale = Vector3.ONE.lerp(CORPSE_SCALE, fall)
 		if pose < 0.42:
 			return
 		_land()
@@ -716,21 +721,36 @@ func _pose_corpse(delta: float) -> void:
 		_visual.position.x = 0.0
 		return
 	if _wear == 0.0:
-		Vfx.play(get_tree(), &"feed_stain", body_middle())
+		Vfx.mark(get_tree(), &"blood", body_middle(), 0.0, 0.78, BLOOD_LIFE)
 	_wear = maxf(_wear, progress)
-	_visual.scale = Vector3(0.76, 0.76, 0.82).lerp(Vector3(0.48, 0.38, 0.57), _wear)
+	_visual.scale = CORPSE_SCALE.lerp(Vector3(0.46, 0.22, 0.55), _wear)
 	_visual.position.x = _fall_side * 0.085 * sin(pose * 16.0)
 	_tear_left -= delta
 	if _tear_left <= 0.0:
 		_tear_left = 0.36
-		Vfx.play(get_tree(), &"nibble", body_middle())
+		Vfx.play(get_tree(), &"gore", body_middle(), Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU), 0.8)
 
 
 func _land() -> void:
 	_landed = true
 	_visual.rotation.z = 0.0
+	_stamp_body(1.0)
 	Vfx.play(get_tree(), &"topple", body_middle())
 	Vfx.play(get_tree(), &"nibble", body_middle(), global_basis.x * _fall_side)
+
+
+func _exit_tree() -> void:
+	_stamp_body(-1.0)
+
+
+## Stands the body in, or takes it out of, the field the rats climb over.
+func _stamp_body(amount: float) -> void:
+	var lying := amount > 0.0
+	if lying == _stamped or not is_instance_valid(_feeding_colony) or _feeding_colony.body_field == null:
+		return
+	_stamped = lying
+	for half: float in [0.45, 1.35]:
+		_feeding_colony.body_field.stamp(global_transform * Vector3(BODY_MID.x * _fall_side * half, 0.0, 0.0), amount)
 
 
 func is_dead() -> bool:
@@ -768,6 +788,7 @@ static func plague_amount(value: float) -> float:
 ## tools of its trade beside it, and fades after SKELETON_TIME (docs/adr/0002).
 func _to_skeleton() -> void:
 	remove_from_group("corpses")
+	_stamp_body(-1.0)
 	meals_left = 0
 	Vfx.detach_from(get_tree(), &"corpse_flies", self)
 	if not ResourceLoader.exists(SKELETON_PATH):
@@ -810,16 +831,23 @@ func _dissolve() -> void:
 		return
 	_dissolving = true
 	remove_from_group("corpses")
+	_stamp_body(-1.0)
 	Vfx.detach_from(get_tree(), &"corpse_flies", self)
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(_visual, "scale", Vector3(0.04, 0.04, 0.04), 0.26)
-	tw.tween_property(_visual, "position:y", 0.0, 0.26)
-	tw.chain().tween_callback(queue_free)
+	if is_inside_tree() and not is_indoors:
+		Vfx.mark(get_tree(), &"blood", body_middle(), rotation.y, 0.55, BLOOD_LIFE)
+	# It goes under in cut steps and leaves its blood.
+	var whole := _visual.scale
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var k := floorf(t * SINK_TIME * InkStyle.POSE_RATE) / (SINK_TIME * InkStyle.POSE_RATE)
+		_visual.scale = whole * Vector3(1.0 - 0.45 * k, maxf(0.02, 1.0 - k), 1.0 - 0.45 * k)
+		_visual.position.y = -0.1 * k, 0.0, 1.0, SINK_TIME)
+	tw.tween_callback(queue_free)
 
 
 ## Eaten clean: a splat of remains (irregular blob and satellite drops).
 func _smear() -> void:
-	Vfx.play(get_tree(), &"corpse_splat", body_middle())
+	Vfx.play(get_tree(), &"gnawed", body_middle(), Vector3.ZERO, 1.4)
 
 
 ## A cough cloud from the mouth: a pale puff with a red fleck, drifting forward.

@@ -15,6 +15,20 @@ signal changed                           # rat added/removed, Pup matured
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const BodyField := preload("res://scripts/vfx/body_field.gd")
+const GorgeVignette := preload("res://scripts/vfx/gorge_vignette.gd")
+## While the Lead Rat Feeds the followers round it go for every other body in
+## reach (seen in every mode; only a Colony that has learnt to Feed breeds by it).
+const FEAST_SEEK := 7.0
+const FEAST_LEAD := 10.0
+const FAR_OFF := Vector3(1e5, 0.0, 0.0)
+## Only feasting, a follower takes its time over a body.
+const FEAST_SLOW := 2.4
+## An Adult killed this near the Lead Rat stops the world for a blink, at most
+## every FELL_GAP s (the longer gap for a big Colony).
+const FELL_NEAR := 3.5
+const FELL_GAP := Vector2(0.6, 3.0)
+const GORE_GAP := 0.16
 const RUN_DUST_GAP := 0.09
 const RUN_DUST_SPEED := 3.0
 const WORLD_MASK := 1
@@ -44,6 +58,7 @@ const SWARM_SPACING := 0.52
 const DANGER_TEST_EVERY := 3.0
 ## Per physics frame at most this many Bite / death VFX from the sim's events.
 const BITE_VFX_CAP := 14
+const BITE_MARKS := 4
 const DEATH_VFX_CAP := 12
 const RAT_SHADER := preload("res://shaders/swarm_rat_vat.gdshader")
 const RAT_VAT := preload("res://Assets/characters/swarm_rat/swarm_rat_vat.png")
@@ -148,6 +163,12 @@ var _folk_positions := PackedVector3Array()
 ## Houses the sim knows (Hidden in or Raided), sent to it each frame.
 var _sim_houses: Array[House] = []
 var _zones_sent := false
+## Where the dead lie, for rats to climb over (null without a screen).
+var body_field: BodyField
+var _mouth: GorgeVignette
+var _fell_left := 0.0
+var _gore_left := 0.0
+var _devour_left := 0.0
 
 
 func _ready() -> void:
@@ -186,6 +207,8 @@ func _ensure_sim() -> void:
 	if sim != null:
 		return
 	sim = ColonySim.new()
+	if DisplayServer.get_name() != "headless":
+		body_field = BodyField.new()
 	_sync_params()
 	sim.configure({
 		"swarm_ring0": SWARM_RING0, "swarm_ring_gap": SWARM_RING_GAP, "swarm_spacing": SWARM_SPACING,
@@ -196,6 +219,10 @@ func _ensure_sim() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = RAT_SHADER
 	mat.set_shader_parameter("run_offsets", RAT_VAT)
+	if body_field != null:
+		mat.set_shader_parameter("body_field", body_field.texture)
+		mat.set_shader_parameter("body_span", BodyField.SPAN)
+		mat.set_shader_parameter("body_most", BodyField.MOST)
 	if ResourceLoader.exists(RAT_FUR):
 		mat.set_shader_parameter("albedo_texture", load(RAT_FUR))
 	_adult_mmi = _rat_multimesh("SwarmAdults", mesh, mat)
@@ -235,10 +262,12 @@ func _sync_params() -> void:
 	var bite_scale := 0.0
 	if run != null and run.has_method("stat"):
 		bite_scale = float(run.call("stat", "swarm_bite_scale"))
+	var feast := is_feasting()
 	sim.configure({
-		"pup_maturity": pup_maturity, "feed_time": feed_time, "breed_cooldown": breed_cooldown,
-		"pup_feed_bonus": pup_feed_bonus, "extra_pups_per_feed": extra_pups_per_feed,
-		"feed_seek_radius": feed_seek_radius, "colony_feed": colony_feed, "feed_lead_radius": feed_lead_radius,
+		"pup_maturity": pup_maturity, "feed_time": feed_time * (FEAST_SLOW if feast and not colony_feed else 1.0), "breed_cooldown": breed_cooldown,
+		"pup_feed_bonus": pup_feed_bonus if colony_feed else 0.0, "extra_pups_per_feed": extra_pups_per_feed,
+		"feed_seek_radius": maxf(feed_seek_radius, FEAST_SEEK) if feast else feed_seek_radius, "colony_feed": colony_feed or feast,
+		"feed_lead_radius": maxf(feed_lead_radius, FEAST_LEAD) if feast else feed_lead_radius,
 		"speed_factor": speed_factor, "bite_range": bite_range, "bite_cooldown": bite_cooldown,
 		"bite_chunk": bite_chunk, "bite_rate_bonus": bite_rate_bonus,
 		"rat_health": rat_health, "pup_health": pup_health,
@@ -249,9 +278,16 @@ func _sync_params() -> void:
 		sim.configure(follow_tuning.to_params())
 
 
+## The Lead Rat is at a body (or has only just swallowed one).
+func is_feasting() -> bool:
+	return lead != null and is_instance_valid(lead) and lead.has_method("gorging") and bool(lead.call("gorging"))
+
+
 ## One sim frame: inputs in, step, events out. The Colony's _physics_process
 ## calls it; tests may call it directly.
 func step_sim(delta: float) -> void:
+	if body_field != null:
+		body_field.update(delta)
 	_bite_vfx_used = 0
 	_death_vfx_used = 0
 	_sync_params()
@@ -309,7 +345,11 @@ func _send_corpses() -> void:
 	var positions := PackedVector3Array()
 	var meals := PackedInt32Array()
 	var max_meals := PackedInt32Array()
+	# What the Lead Rat is eating is the Lead Rat's.
+	var taken: Variant = lead.get("feeding_corpse") if _lead_ok() else null
 	for n: Node in get_tree().get_nodes_in_group("corpses"):
+		if n == taken:
+			continue
 		var c := n as Node3D
 		if c == null:
 			continue
@@ -318,6 +358,14 @@ func _send_corpses() -> void:
 		positions.append(c.global_position)
 		meals.append(meals_left(c))
 		max_meals.append(maxi(1, int(mm_v) if mm_v is int else 3))
+	# Feasting, the followers spread over everything that lies there: a follower
+	# looks for the nearest of every third body, another third each tick. (The sim
+	# reads a body's place only to look for it.)
+	if handles.size() > 4 and is_feasting():
+		var turn := Engine.get_physics_frames() % 3
+		for i in positions.size():
+			if i % 3 != turn:
+				positions[i] += FAR_OFF
 	sim.set_corpses(handles, positions, meals, max_meals)
 
 
@@ -392,6 +440,8 @@ func _apply_sim_events() -> bool:
 			if _bite_vfx_used < BITE_VFX_CAP:
 				_bite_vfx_used += 1
 				Vfx.play(tree, &"bite", at[k], dirs[k], chunk / 3.0)
+				if _bite_vfx_used < BITE_MARKS:
+					Vfx.play(tree, &"bitten", at[k] + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.0)
 	for handle: int in ev["house_bites"]:
 		var h := instance_from_id(handle) as House
 		if h == null:
@@ -406,7 +456,8 @@ func _apply_sim_events() -> bool:
 			h.show_bite()
 	for handle: int in ev["meals"]:
 		var corpse := instance_from_id(handle) as Node3D
-		if corpse != null:
+		# An unlearnt Colony only worries at the bodies; the Crowd's are gnawed away.
+		if corpse != null and (colony_feed or corpse.get("eaten") != null):
 			Colony.take_meal(corpse)
 	for p: Vector3 in ev["maturings"]:
 		maturings += 1
@@ -419,8 +470,13 @@ func _apply_sim_events() -> bool:
 		if _death_vfx_used < DEATH_VFX_CAP:
 			_death_vfx_used += 1
 			Vfx.play(tree, &"rat_splat", dead[k], Vector3.ZERO, 0.65 if dead_pup[k] != 0 else 0.95)
-	for p: Vector3 in ev["births"]:
-		spawn_pup(p)
+		if dead_pup[k] == 0 and _fell_left <= 0.0 and _lead_ok() and dead[k].distance_squared_to(lead_position()) < FELL_NEAR * FELL_NEAR:
+			_fell_left = lerpf(FELL_GAP.x, FELL_GAP.y, clampf(adult_count / 150.0, 0.0, 1.0))
+			GameFeel.hitstop(tree, 0.035, 0.12, 0)
+			Vfx.play(tree, &"fell", dead[k])
+	if colony_feed:
+		for p: Vector3 in ev["births"]:
+			spawn_pup(p)
 	return bool(ev["counts_changed"]) or not dead.is_empty()
 
 
@@ -461,38 +517,92 @@ func frenzy_mult() -> float:
 func _update_gorging(delta: float) -> void:
 	if frenzy_left > 0.0:
 		frenzy_left = maxf(0.0, frenzy_left - delta)
-	var lead_feed: bool = bool(lead.get("is_feeding")) if lead != null else false
+	_fell_left -= delta
+	_gore_left -= delta
+	_devour_left -= delta
+	var lead_feed := is_feasting()
 	var feeders := sim.active_feeders() + (1 if lead_feed else 0)
 	var eaten := sim.max_corpse_eaten()
 	if lead_feed:
 		var lc: Variant = lead.get("feeding_corpse")
-		if lc is Node3D and is_instance_valid(lc as Node3D):
+		if is_instance_valid(lc) and lc is Node3D:
 			var ml := Colony.meals_left(lc as Node3D)
 			var mm_v: Variant = (lc as Node3D).get("max_meals")
 			var mm := maxi(1, int(mm_v) if mm_v is int else 3)
 			eaten = maxf(eaten, clampf(1.0 - float(ml) / float(mm), 0.0, 1.0))
+	# Followers at a body are a hum; the Lead Rat at one is a frenzy.
 	var want := 0.0
-	if feeders > 0:
-		want = clampf(0.28 + eaten * 0.50 + minf(float(feeders) * 0.045, 0.26), 0.25, 1.0)
-	var rate := 3.6 if want > gorge_intensity else 6.5
+	if lead_feed:
+		want = clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
+	elif feeders > 0:
+		want = minf(0.22, 0.08 + feeders * 0.008)
+	var rate := 6.5 if want > gorge_intensity else 7.0
 	gorge_intensity = lerpf(gorge_intensity, want, 1.0 - exp(-rate * delta))
 	if gorge_intensity < 0.005:
 		gorge_intensity = 0.0
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam != null:
-		var overlay := cam.get_node_or_null("ParchmentOverlay") as MeshInstance3D
-		if overlay != null and overlay.material_override is ShaderMaterial:
-			(overlay.material_override as ShaderMaterial).set_shader_parameter("gorge_vignette", gorge_intensity * 0.45)
+	if feeders > 1 and lead_feed and _gore_left <= 0.0:
+		_gore_left = GORE_GAP
+		_spray_feeder()
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		_show_mouth(delta)
+
+
+## Blood off one of the bodies being eaten near the Lead Rat.
+func _spray_feeder() -> void:
+	var at := lead_position()
+	var near: Array[Node3D] = []
+	for n in get_tree().get_nodes_in_group("corpses"):
+		var c := n as Node3D
+		if c != null and c != lead.get("feeding_corpse") and c.global_position.distance_squared_to(at) < FEAST_LEAD * FEAST_LEAD \
+				and sim.feed_progress(c.get_instance_id()) > 0.0:
+			near.append(c)
+	if not near.is_empty():
+		var body: Node3D = near.pick_random()
+		Vfx.play(get_tree(), &"gore", body.global_position, Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU), 0.8)
+
+
+func _show_mouth(delta: float) -> void:
+	if _mouth == null:
+		if gorge_intensity < 0.02 and not _lead_ok():
+			return
+		var sheet := CanvasLayer.new()
+		sheet.name = "GorgeMouth"
+		sheet.layer = 0
+		add_child(sheet)
+		_mouth = GorgeVignette.new()
+		sheet.add_child(_mouth)
+	_mouth.follow(gorge_intensity, delta)
+
+
+## One bite of the Lead Rat's meal: the mouth snaps, the view jolts, the body bleeds.
+func on_lead_tore(at: Vector3, pull: Vector3) -> void:
+	Vfx.play(get_tree(), &"gore", at, pull, 1.5)
+	GameFeel.shake_camera(get_tree(), lerpf(0.10, 0.22, gorge_intensity))
+	GameFeel.punch_camera(get_tree(), pull, 0.20)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.has_method("lunge"):
+		cam.call("lunge", 1.1)
+	if _mouth != null:
+		_mouth.bite()
+
+
+## The Lead Rat is hit: red cuts across the edges of the page.
+func on_lead_wounded() -> void:
+	if _mouth != null:
+		_mouth.wound()
 
 
 ## Called by Townsperson when a corpse's last meal is devoured: climax crunch + Ravenous Frenzy.
 func on_corpse_consumed(pos: Vector3) -> void:
 	if not is_inside_tree():
 		return
-	if gorge_intensity > 0.15:
-		GameFeel.hitstop(get_tree(), 0.035, 0.15, 1)
-		GameFeel.shake_camera(get_tree(), 0.16)
-	Vfx.play(get_tree(), &"nibble", pos)
+	if gorge_intensity > 0.3 and _devour_left <= 0.0 and _lead_ok() and pos.distance_squared_to(lead_position()) < 6.0:
+		_devour_left = 0.6
+		GameFeel.hitstop(get_tree(), 0.05, 0.10, 1)
+		GameFeel.shake_camera(get_tree(), 0.30)
+		if _mouth != null:
+			_mouth.bite()
+	Vfx.play(get_tree(), &"gnawed", pos, Vector3.ZERO, 1.0)
 	var run := get_node_or_null("/root/Run")
 	if run != null and run.has_method("stat"):
 		var fdur := float(run.call("stat", "frenzy_duration"))

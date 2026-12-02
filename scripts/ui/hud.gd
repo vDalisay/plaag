@@ -28,7 +28,7 @@ const HINT_TIME := 8.0
 const VIGILANCE_TIERS := RoundDirector.VIGILANCE_TIERS
 const TIER_NEWS := ["The town is calm", "The town grows wary", "The town is alarmed", "The town is hunting you"]
 ## Banner: seconds to fade in, hold and fade out.
-const BANNER_TIMES := Vector3(0.6, 2.4, 0.9)
+const BANNER_TIMES := Vector3(0.6, 4.4, 0.9)
 ## Round title card: in, hold, out.
 const CARD_TIMES := Vector3(0.4, 1.8, 0.6)
 const TOAST_MAX := 3
@@ -290,7 +290,8 @@ func _refresh_boss() -> void:
 		if not _bosses_seen.has(id):
 			_bosses_seen[id] = true
 			_boss = n as Node3D
-			show_banner(boss_title(_boss))
+			if get_tree().current_scene.get("plates") == null:  # Endless prints it on a plate
+				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
 	var inf: Node = _boss.get_node_or_null("Infection") if _living(_boss) else null
@@ -381,6 +382,9 @@ func _on_round_ended(reason: String) -> void:
 	}
 	var scene := get_tree().current_scene
 	if scene and scene.has_method("configure_results"):
+		# Endless prints the Lead Rat's death over the street first.
+		if scene.get("plates") != null:
+			await scene.plates.done()
 		scene.call("configure_results", d.result, info)
 	_results.open(d.result, info)
 

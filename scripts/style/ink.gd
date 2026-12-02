@@ -94,8 +94,6 @@ static func water_material(deep: bool) -> ShaderMaterial:
 		var water := ShaderMaterial.new()
 		water.shader = WATER_SHADER
 		water.set_shader_parameter("deep", deep)
-		if not deep:
-			water.set_shader_parameter("pale", Color("#a3acb8"))
 		_waters[deep] = water
 	return _waters[deep]
 

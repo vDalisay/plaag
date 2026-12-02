@@ -189,7 +189,7 @@ func _meal(pos: Vector3) -> void:
 		for i in 3:
 			colony.spawn_adult_at(pos)
 	if amount("corpse"):
-		InkEffects.play(get_tree(), &"bubo_burst", pos, Vector3.ZERO, 3.0)
+		InkEffects.play(get_tree(), &"bubo_burst", pos, Vector3.ZERO, 4 + amount("corpse"))
 		pulse(pos, 4 + amount("corpse"), 32 * amount("corpse"))
 	colony.frenzy_left = maxf(colony.frenzy_left, 3 * amount("frenzy"))
 
@@ -263,16 +263,16 @@ func _physics_process(delta: float) -> void:
 		InkEffects.play(get_tree(), &"miasma_pulse", lead.position, Vector3.ZERO, 15, 0.65)
 		pulse(lead.position, 15, 40 * amount("black"))
 	if amount("wisp"):
-		InkEffects.play(get_tree(), &"house_miasma", lead.position + Vector3.UP * 0.4)
+		InkEffects.play(get_tree(), &"house_miasma", lead.position, Vector3.ZERO, 3.5)
 		pulse(lead.position, 3.5, 2, amount("wisp"))
 	if amount("milk") and colony.pup_count:
 		_pup_bites()
 	if amount("trail"):
 		for pos in colony.sample_adult_positions(4):
-			InkEffects.mark(get_tree(), &"blot", pos, 0, 0.7, 3)
+			InkEffects.play(get_tree(), &"endless_seep", pos, Vector3.ZERO, 1.8, 3)
 			_queue_area({"pos": pos, "radius": 1.8, "power": 3 * amount("trail"), "life": 3})
 	if surge and amount("wake"):
-		InkEffects.mark(get_tree(), &"blot", lead.position, 0, 1.2, 4)
+		InkEffects.play(get_tree(), &"endless_seep", lead.position, Vector3.ZERO, 2.0, 4)
 		_queue_area({"pos": lead.position, "radius": 2.0, "power": 10 * amount("wake"), "life": 4, "spread": 1.5})
 
 func _tick_areas() -> void:
@@ -286,13 +286,13 @@ func _tick_areas() -> void:
 			return
 		area.due = clock + 1.0
 		if area.erase("burst"):
-			InkEffects.play(get_tree(), &"endless_rupture", area.pos)
+			InkEffects.play(get_tree(), &"endless_rupture", area.pos, Vector3.ZERO, area.radius)
 		if area.get("litter", false):
-			InkEffects.play(get_tree(), &"endless_litter", area.pos)
+			InkEffects.play(get_tree(), &"endless_litter", area.pos, Vector3.ZERO, area.radius)
 		if area.get("ring", false):
 			InkEffects.play(get_tree(), &"endless_wave", area.pos, Vector3.ZERO, area.radius)
 		if area.get("cloud", false):
-			InkEffects.play(get_tree(), &"house_miasma", area.pos)
+			InkEffects.play(get_tree(), &"house_miasma", area.pos, Vector3.ZERO, area.radius)
 		arms.depth = area.depth
 		var reached := pulse(area.pos, area.radius, area.power)
 		arms.depth = 0

@@ -123,8 +123,10 @@ var _ring: Node3D
 var _ring_tween: Tween
 var _eye_nodes: Array[MeshInstance3D] = []
 var _eye_mat: StandardMaterial3D
-var _surge_ring: MeshInstance3D
 var _surge_ring_t := 0.0
+var _gorged_left := 0.0
+var _torn := -1
+var _recoil := INF
 var _eye_gleam: Node3D
 var _eye_flare := 0.0
 var _eye_t := 0.0
@@ -295,7 +297,7 @@ func eye_glow_state() -> String:
 ## What the eyes show: the Miasma pulse charging (or a Bite cooldown if a
 ## BiteComponent is ever added back). 1 = ready.
 func eye_charge() -> float:
-	return miasma_progress() if _bite == null else bite_cooldown_progress()
+	return miasma_progress() if _bite == null or miasma_unlocked else bite_cooldown_progress()
 
 
 ## Bite cooldown progress (0 = just bit, 1 = ready) for the diegetic HUD ring.
@@ -321,6 +323,8 @@ func _physics_process(delta: float) -> void:
 		if bc != null and bc.raid_candidate() != null:
 			bc.door()
 	_update_surge_ring(delta)
+	_climb(delta)
+	_flinch(delta)
 	if is_hidden:
 		surging = false
 		wish = Vector3.ZERO
@@ -397,42 +401,48 @@ func miasma_progress() -> float:
 	return clampf(1.0 - _miasma_left / maxf(0.3, miasma_interval), 0.0, 1.0)
 
 
-## Surge reach: a thin red ring at the Colony's surge_radius, shown while held,
-## snapping open on the press and breathing gently after.
+## Thrown back on the haunches by a blow, in four poses.
+func _flinch(delta: float) -> void:
+	if _recoil == INF:
+		return
+	_recoil += delta
+	var pose := int(_recoil * 12.0)
+	if pose >= 4 or is_dead:
+		_recoil = INF
+		_body.position = Vector3.ZERO
+		_body.scale = Vector3.ONE
+		_body.rotation = Vector3.ZERO
+		return
+	var k := [1.0, 0.8, 0.45, 0.15][pose] as float
+	_body.position = Vector3(0.0, 0.10 * k, -0.34 * k)
+	_body.rotation = Vector3(-0.62 * k, 0.0, 0.30 * k)
+	_body.scale = Vector3(1.0 + 0.18 * k, 1.0 - 0.20 * k, 1.0 - 0.14 * k)
+
+
+## Over the dead, never in them.
+func _climb(delta: float) -> void:
+	var c := _get_colony()
+	if c == null or c.body_field == null:
+		return
+	var up := c.body_field.height(global_position)
+	_visual.position.y = lerpf(_visual.position.y, up, 1.0 - exp(-14.0 * delta))
+
+
+## Surge reach: a cut red ring at the Colony's surge_radius, shown while held
+## over whatever stands in it, snapping open on the press.
 func _update_surge_ring(delta: float) -> void:
 	var c := _get_colony()
 	var show := surging and not is_hidden and c != null
-	if _surge_ring == null:
-		if not show:
-			return
-		_surge_ring = MeshInstance3D.new()
-		_surge_ring.name = "SurgeRing"
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.97
-		tm.outer_radius = 1.0
-		tm.rings = 48
-		tm.ring_segments = 4
-		_surge_ring.mesh = tm
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(Props.RED, 0.55)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_surge_ring.material_override = m
-		_surge_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_surge_ring)
-		_surge_ring.position = Vector3(0, 0.05, 0)
-		_surge_ring.visible = false
 	if not show:
-		_surge_ring.visible = false
 		_surge_ring_t = 0.0
 		return
 	if _surge_ring_t == 0.0:
-		Vfx.play(get_tree(), &"surge", global_position)
+		Vfx.play(get_tree(), &"surge", global_position, Vector3.ZERO, c.surge_radius)
 	_surge_ring_t += delta
-	_surge_ring.visible = true
-	var open := minf(1.0, _surge_ring_t / 0.12)
-	var r := c.surge_radius * (0.6 + 0.4 * open) * (1.0 + 0.02 * sin(_surge_ring_t * 6.0))
-	_surge_ring.scale = Vector3(r, 0.05, r)
+	var open := minf(1.0, floorf(_surge_ring_t * 12.0 + 1.0) / 12.0 / 0.17)
+	var v := Vfx.get_vfx(get_tree())
+	if v != null:
+		v.areas.hold(v.Areas.Kind.SURGE, global_position, c.surge_radius * (0.6 + 0.4 * open))
 
 
 ## The ground ring: one thin near-black torus, flattened, under the rat.
@@ -673,15 +683,16 @@ func _update_feeding(speed: float, delta: float) -> void:
 	_breed_left = maxf(_breed_left - delta, 0.0)
 	var c := _get_colony()
 	var corpse: Node3D = null
-	if c and (feed_on_touch or speed < feed_max_speed) and _breed_left <= 0.0:
+	if c and (speed < feed_max_speed or (feed_on_touch and _breed_left <= 0.0)):
 		corpse = c.find_corpse(global_position, 1.0)
+	_gorged_left = maxf(0.0, _gorged_left - delta)
 	if corpse == null:
 		is_feeding = false
 		feeding_corpse = null
 		_feed_left = c.feed_time if c else 1.5
 		if _nibble_time > 0.0:
 			_nibble_time = 0.0
-			_body.rotation.x = 0.0
+			_body.rotation = Vector3.ZERO
 		return
 	is_feeding = true
 	feeding_corpse = corpse
@@ -690,15 +701,34 @@ func _update_feeding(speed: float, delta: float) -> void:
 	if mouth.length_squared() > 0.01:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(mouth.x, mouth.z), 1.0 - exp(-10.0 * delta))
 	var pose := floorf(_nibble_time * InkStyle.POSE_RATE) / InkStyle.POSE_RATE
-	_body.rotation.x = 0.27 - 0.23 * smoothstep(0.42, 0.78, fmod(pose * 2.0, 1.0))
+	# Teeth in, hold, then the head wrenches back and to one side, the other next time.
+	var pull := smoothstep(0.42, 0.78, fmod(pose * 2.0, 1.0))
+	var beat := int(pose * 2.0)
+	var side := 1.0 if beat % 2 == 0 else -1.0
+	_body.rotation = Vector3(0.40 - 0.46 * pull, side * 0.34 * pull, side * 0.30 * pull)
+	if pull > 0.5 and beat != _torn:
+		_torn = beat
+		var away := -mouth.normalized() if mouth.length_squared() > 0.01 else -_visual.global_basis.z
+		c.on_lead_tore(corpse.global_position, away.rotated(Vector3.UP, side * 0.5))
+	# Between two meals it goes on tearing, but breeds nothing.
+	if _breed_left > 0.0:
+		return
 	_feed_left -= delta
 	if feed_on_touch or _feed_left <= 0.0:
 		_feed_left = c.feed_time
 		if Colony.take_meal(corpse):
 			_breed_left = c.breed_cooldown
+			_gorged_left = 0.7
+			if feed_on_touch:
+				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
 			var litter := 1 + c.extra_pups_per_feed
 			for _k in litter:
 				c.spawn_pup(global_position)
+
+
+## Feeding, or with the last mouthful still going down.
+func gorging() -> bool:
+	return not is_dead and (is_feeding or _gorged_left > 0.0)
 
 
 func meal_progress() -> float:
@@ -773,7 +803,12 @@ func hit(damage := 1.0) -> void:
 		return
 	health = maxf(health - damage, 0.0)
 	_flash_ring()
-	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.35, 0.26), 0.12)
+	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.94, 0.84), 0.20)
+	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3)
+	var c := _get_colony()
+	if c:
+		c.on_lead_wounded()
+	_recoil = 0.0
 	if health > 0.0:
 		_model.action(&"hurt")
 		Vfx.play(get_tree(), &"lead_hurt", global_position)
