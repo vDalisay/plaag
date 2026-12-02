@@ -409,11 +409,11 @@ func _enter(band: Band) -> bool:
 			if band.rank % 7 == 0:
 				p.prop = "cross"
 		"mob":
-			# Most beat at the rats; every fifth is after the Lead Rat itself.
-			p.task = Person.LEAD if band.rank % 5 == 2 else Person.RATS
+			# Most beat at the rats; every seventh is after the Lead Rat itself.
+			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
 			p.prop = "hunter" if p.task == Person.LEAD else "torch" if dice.randf() < 0.4 else "fork" if dice.randf() < 0.75 else ""
 		"guards":
-			p.task = Person.LEAD if band.rank % 7 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
+			p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
 			p.prop = "hunter" if p.task == Person.LEAD else ""
 		"retinue":
 			p.task = Person.RATS

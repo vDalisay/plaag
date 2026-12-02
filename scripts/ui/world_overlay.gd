@@ -34,7 +34,7 @@ const CROWD_BAR := Vector2(20, 3)
 const CROWD_BARS := 30
 const CROWD_NEAR := 9.0
 const BAND_BAR := Vector2(74, 7)
-const BAND_BARS := 10
+const BAND_BARS := 6
 const PULSE_AT := 80.0
 const NUMBER_WINDOW := 0.35
 const NUMBER_RISE := 20.0
@@ -177,6 +177,11 @@ func _numbers_on() -> bool:
 
 
 func _spawn_number(world: Vector3, amount: float, resisted := false) -> void:
+	# In a press one number speaks for its neighbours.
+	if get_tree().get_first_node_in_group("crowd_host") != null:
+		for num: Array in _numbers:
+			if num[2] < 0.3 and (num[0] as Vector3).distance_squared_to(world) < 1.7:
+				return
 	if _numbers.size() >= NUMBER_MAX:
 		_numbers.remove_at(0)
 	var text := ""
@@ -348,6 +353,7 @@ func _draw_crowd(cam: Camera3D) -> void:
 		return
 	var shown := Rect2(Vector2.ZERO, size).grow(-6.0)
 	var drawn := 0
+	var set_down := {}          # a bar may not cover the next one
 	for entry: Array in host.call("bitten_near", CROWD_NEAR, CROWD_BARS):
 		var head: Vector3 = entry[0] + Vector3.UP * 2.6
 		if cam.is_position_behind(head):
@@ -355,6 +361,10 @@ func _draw_crowd(cam: Camera3D) -> void:
 		var p := cam.unproject_position(head)
 		if not shown.has_point(p):
 			continue
+		var slot := Vector2i(floori(p.x / 24.0), floori(p.y / 8.0))
+		if set_down.has(slot):
+			continue
+		set_down[slot] = true
 		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12))
 		drawn += 1
 	drawn = 0
@@ -371,10 +381,14 @@ func _draw_crowd(cam: Camera3D) -> void:
 		var p := cam.unproject_position(middle + Vector3.UP * 4.2)
 		if not shown.has_point(p):
 			continue
-		# Columns that met: one bar above the next.
+		# Columns that met: two bars at most, one above the other, never a wall.
+		var over := 0
 		for other in taken:
 			if absf(p.x - other.x) < BAND_BAR.x + 22.0 and absf(p.y - other.y) < 13.0:
 				p.y = other.y - 14.0
+				over += 1
+		if over > 1 or taken.any(func(o: Vector2) -> bool: return absf(p.x - o.x) < BAND_BAR.x and absf(p.y - o.y) < 12.0):
+			continue
 		taken.append(p)
 		drawn += 1
 		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0)
