@@ -15,3 +15,9 @@ The native Colony continues to own movement and individual Bites. Endless applie
 ## Considered options
 
 A weapon-slot limit would impose a second inventory on the Colony. A chest-only Evolution would let a player finish both ingredients and still spend several streets waiting for the payoff. The two-stack requirement gives both ingredients an opportunity cost within the existing Blight cadence.
+
+## Abominations and secondary Bites
+
+Four street abilities use three stacks and a partner for their Evolution. The first compatible pair of Evolutions from different Archetypes awakens one Abomination immediately. Later Evolutions still grant their normal abilities. Both tiers derive their progress from the same Perk definitions the picker receives. The Round owns the choice and emits one awakening signal for each completed tier.
+
+A secondary Bite enters the same Infection and death signals as a Colony Bite. Its descendants, including delayed death bursts, inherit a generation. Four generations, a bounded queue and a per-frame consumer let crowded streets produce volleys without recursively resolving a whole street on one frame. Beyond the Endless follower limit, a successful request for more bodies feeds one giant. Scaling the impact of its Bite preserves the value of births at saturation.

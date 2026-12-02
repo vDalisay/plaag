@@ -178,6 +178,9 @@ _Avoid_: Class, specialization
 A named ability awakened for the rest of an **Endless** run by fully stacking one **Perk** and holding its partner.
 _Avoid_: Fusion, recipe upgrade
 
+**Abomination**:
+The first compatible pair of **Evolutions** from different **Archetypes** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination.
+
 **Cursed Perk**:
 An **Endless** **Perk** whose benefit comes with a lasting drawback during that run.
 _Avoid_: Lunar item

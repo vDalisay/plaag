@@ -5,6 +5,7 @@ var previous := 0
 var frames := PackedFloat32Array()
 var worst_ms := 0.0
 var worst_second := 0.0
+var worst_work := {}
 var total_ms := 0.0
 var detour := 0.0
 var sample_at := 5.0
@@ -25,6 +26,9 @@ var destination := Vector3.INF
 var death_trace := []
 var build := ""
 var preview := false
+var portrait := false
+var portrait_taken := false
+var plan: Array = []
 var spent_rerolls := 0
 const PRIORITIES := {
 	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
@@ -54,18 +58,33 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--build="):
 			build = a.trim_prefix("--build=").to_lower()
+		if a.begins_with("--preview-build="):
+			build = a.trim_prefix("--preview-build=").to_lower()
+			preview = true
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
-	preview = args.has("--preview-build")
-	if build != "" and not PRIORITIES.has(build) and build != "scattered":
+	preview = preview or args.has("--preview-build")
+	portrait = args.has("--portrait")
+	if game.Abominations.PAIRS.has(build):
+		var pair: Array = game.Abominations.PAIRS[build]
+		for base in pair.slice(0, 2):
+			plan.append(base)
+			plan.append(game.perks[base].partner)
+		if preview:
+			for id in plan:
+				var count: int = game.perks[id].max_stacks if game.perks[id].partner != "" else 1
+				for i in count:
+					game._chosen(id)
+
+	if build != "" and not PRIORITIES.has(build) and build != "scattered" and plan.is_empty():
 		push_error("Unknown Endless probe build: " + build)
 		get_tree().quit(2)
 		return
 	if preview and PRIORITIES.has(build):
-		var plan: Array = PRIORITIES[build]
-		game._chosen(plan[0])
-		game._chosen(plan[0])
-		game._chosen(plan[1])
+		var legacy: Array = PRIORITIES[build]
+		game._chosen(legacy[0])
+		game._chosen(legacy[0])
+		game._chosen(legacy[1])
 	if straight_walk:
 		limit += 1.0  # one stationary second, then the full measured walk
 
@@ -77,6 +96,16 @@ func shot(id: String) -> void:
 	get_viewport().get_texture().get_image().save_png("res://docs/work/modes/endless/" + id + ".png")
 
 func _pick_score(card: PerkDef) -> int:
+	if not plan.is_empty():
+		var index := plan.find(card.id)
+		if index >= 0:
+			return 100 - index
+		if card.cursed:
+			return -30
+		var other: PerkDef = game.recipes.get(card.id)
+		if other and other.id in game.Abominations.WEAPONS:
+			return -10
+		return 4 if card.id in ["heart", "skin", "regen", "tithe", "heel"] else 0
 	if build == "scattered":
 		var invested := 0
 		for held in game.stacks:
@@ -91,6 +120,9 @@ func _pick_score(card: PerkDef) -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
+		portrait_taken = true
+		_take_portrait()
 	if d.has_ended():
 		if capture_mode and choice_wait > 8.0:
 			shot("results")
@@ -115,7 +147,7 @@ func _process(delta: float) -> void:
 			if score > best:
 				best = score
 				pick = card.id
-		var wants_redraw := best < 5 if PRIORITIES.has(build) else false
+		var wants_redraw: bool = best < 5 and (PRIORITIES.has(build) or (not plan.is_empty() and game.current_offer.begins_with("Blight")))
 		if build == "scattered":
 			wants_redraw = not hand.is_empty() and hand.all(func(card): return game.stacks.has(card.id))
 		if wants_redraw and game.rerolls > 0:
@@ -123,7 +155,7 @@ func _process(delta: float) -> void:
 			spent_rerolls += 1
 			choice_wait = 0.0
 			return
-		game.picker.select(pick)
+		game.picker.select("" if best < 0 and not plan.is_empty() and game.skips > 0 else pick)
 		return
 	choice_wait = 0
 	if previous and d.elapsed > 1:
@@ -135,6 +167,9 @@ func _process(delta: float) -> void:
 		if frame_ms > worst_ms:
 			worst_ms = frame_ms
 			worst_second = d.elapsed
+			worst_work = {"stream_us": game.stream_us, "reinforce_us": game.reinforcement_us,
+				"weapons_us": game.effects.arms.last_us, "tests": game.effects.arms.tests,
+				"hits": game.effects.arms.hits, "flights": game.effects.arms.flights.size()}
 	previous = now
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
@@ -216,6 +251,32 @@ func _process(delta: float) -> void:
 		else:
 			Input.action_release(pair[0])
 
+func _portrait_pose(elapsed: float) -> bool:
+	if elapsed >= 12:
+		return true
+	var arms: Node = game.effects.arms
+	if game.abomination == "clock":
+		return (arms.hour < arms.HOURS or elapsed >= 9.0) and absf(cos(3.0 * arms.phase)) < 0.6
+	if game.abomination not in ["caffa", "foundry"]:
+		return true
+	var camera := get_viewport().get_camera_3d()
+	var size := get_viewport().get_visible_rect().size
+	for flight: Dictionary in arms.flights:
+		if flight.kind != "shell" or flight.t <= 0.2 or flight.t >= 0.8:
+			continue
+		var point: Vector3 = flight.start.lerp(flight.end, flight.t)
+		point.y += 1.3 + sin(PI * flight.t) * 5.6
+		if camera and camera.is_position_in_frustum(point):
+			var screen := camera.unproject_position(point) / size
+			if Rect2(0.16, 0.25, 0.68, 0.50).has_point(screen):
+				return true
+	return false
+
+func _take_portrait() -> void:
+	await RenderingServer.frame_post_draw
+	var filename := OS.get_environment("PLAAG_TEST_ROOT").path_join("street.png")
+	get_viewport().get_texture().get_image().save_png(filename)
+
 func finish() -> void:
 	set_process(false)
 	frames.sort()
@@ -230,6 +291,12 @@ func finish() -> void:
 			evolutions.append(perk.evolution)
 	var sample := {
 		"evolutions": evolutions,
+		"abomination": game.abomination, "awakened_at": game.awakened_at,
+		"peak_jobs": game.effects.arms.peak_jobs, "peak_flights": game.effects.arms.peak_flights,
+		"peak_hits": game.effects.arms.peak_hits, "peak_tests": game.effects.arms.peak_tests,
+		"peak_us": game.effects.arms.peak_us, "peak_depth": game.effects.arms.peak_depth,
+		"proc_hits": game.effects.arms.proc_hits, "dropped": game.effects.arms.dropped,
+		"giant_mass": game.effects.arms.giant_mass, "midnights": game.effects.arms.midnight_count,
 		"cumulative_kills_by_minute": sample_kills,
 		"build": build,
 		"rerolls_used": spent_rerolls,
@@ -256,9 +323,12 @@ func finish() -> void:
 		"frames": frames.size(),
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
+		"worst_work": worst_work,
 		"median_ms": frames[frames.size() / 2] if frames.size() else 0,
 		"max_ms": frames[-1] if frames.size() else 0,
 		"over_33": over,
+		"p95_ms": frames[floori((frames.size() - 1) * 0.95)] if frames.size() else 0,
+		"p99_ms": frames[floori((frames.size() - 1) * 0.99)] if frames.size() else 0,
 	}
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
 	get_tree().quit()

@@ -16,10 +16,11 @@ extends Resource
 @export var max_stacks := 1
 @export var effects := {}
 @export var prerequisite := ""
+@export var needs_street_arm := false
 @export var custom_hook := ""
 
 func awake(stacks: Dictionary) -> bool:
-	return partner != "" and int(stacks.get(id, 0)) >= max_stacks and stacks.has(partner)
+	return partner != "" and int(stacks.get(id, 0)) >= max_stacks and int(stacks.get(partner, 0)) > 0
 
 func rarity_name() -> String:
 	return "Cursed" if cursed else ("Rare" if rare else "Common")

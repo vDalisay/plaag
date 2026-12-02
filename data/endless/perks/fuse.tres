@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fuse"
+title = "Short Fuse"
+text = "Gain three Pups. Pups mature 3 s sooner. Every fourth birth fires a charging Pup."
+archetype = "Brood"
+max_stacks = 1
+effects = {"fuse":1,"pups_now":3,"pup_maturity":-3}

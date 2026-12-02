@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "runt"
+title = "Last of the Litter"
+text = "Each missing Lead Rat health adds 12% to flail, sling, dancer and charging Pup damage."
+archetype = "Brood"
+max_stacks = 1
+effects = {"runt":1}
+needs_street_arm = true

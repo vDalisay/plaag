@@ -16,9 +16,7 @@ var carrion_deaths := 0
 var surge := false
 var areas: Array[Dictionary] = []
 var bite_counter := 0
-var chain_cells := {}
-var chain_refresh := 0.0
-const CHAIN_REACH := 4.0
+var arms := preload("res://scripts/modes/endless/street_arms.gd").new()
 var wave_cooldown := 0.0
 const AREA_CAP := 48
 
@@ -27,6 +25,9 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	colony = c
 	lead = rat
 	director = d
+	add_child(arms)
+	arms.setup(self)
+	colony.connect("overflow_birth", arms.overflow)
 	d.bite_landed.connect(_bite)
 	d.payout.connect(_payout)
 	d.house_fallen.connect(_house)
@@ -45,7 +46,11 @@ func apply(changes: Dictionary) -> void:
 	for key in changes:
 		var n := float(changes[key])
 		totals[key] = amount(key) + n
+		arms.gain(key)
 		match key:
+			"glass":
+				lead.health = minf(1, lead.health)
+				lead.max_health = 1
 			"pups_now": birth(int(n))
 			"adults_now":
 				for i in int(n):
@@ -53,8 +58,9 @@ func apply(changes: Dictionary) -> void:
 			"fragile": lead.incoming_damage_scale = 1.0 + amount(key)
 			"rat_speed": lead.max_speed += n
 			"lead_health":
-				lead.max_health += n
-				lead.health += n
+				if not amount("glass"):
+					lead.max_health += n
+					lead.health += n
 			"rat_health", "pup_health":
 				colony.set(key, colony.get(key) + n)
 				var sim: ColonySim = colony.sim
@@ -104,8 +110,7 @@ func _bite(target: Node3D, chunk: float) -> void:
 		bonus += 1
 	if bonus:
 		infection.catch_plague(0, chunk * bonus / maxf(0.01, infection.gain_multiplier))
-	if amount("chain"):
-		_chain_bite(target, chunk * 0.35 * amount("chain"))
+	arms.on_bite(target, chunk)
 	if amount("tide"):
 		bite_counter += 1
 		if bite_counter >= 18 / amount("tide"):
@@ -113,35 +118,18 @@ func _bite(target: Node3D, chunk: float) -> void:
 			if colony.spawn_adult_at(target.position) >= 0 and amount("jaw"):
 				_queue_area({"pos": target.position, "radius": 7, "power": 80, "life": 1, "ring": true})
 
-# Streamed chunks can retire between grid updates. Recheck life and distance on use.
-func _chain_bite(target: Node3D, power: float) -> void:
-	var cell := Vector2i((Vector2(target.position.x, target.position.z) / CHAIN_REACH).floor())
-	for x in range(cell.x - 1, cell.x + 2):
-		for z in range(cell.y - 1, cell.y + 2):
-			for other in chain_cells.get(Vector2i(x, z), []):
-				if not is_instance_valid(other) or other == target or target.position.distance_squared_to(other.position) > CHAIN_REACH * CHAIN_REACH:
-					continue
-				var infection := other.get_node_or_null("Infection") as InfectionComponent
-				if infection and not infection.is_dead():
-					infection.catch_plague(0, power)
-					return
-
-func _index_chain_targets() -> void:
-	chain_cells.clear()
-	for person: Node3D in get_tree().get_nodes_in_group("townsfolk"):
-		var cell := Vector2i((Vector2(person.position.x, person.position.z) / CHAIN_REACH).floor())
-		if not chain_cells.has(cell):
-			chain_cells[cell] = []
-		chain_cells[cell].append(person)
-
 func _queue_area(area: Dictionary) -> void:
-	if areas.size() < AREA_CAP:
+	# Delayed death bursts inherit their source, even across a one-second tick.
+	var generation := int(arms.depth) + 1
+	if areas.size() < AREA_CAP and generation <= arms.DEPTH:
+		area.depth = generation
 		areas.append(area)
 
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 	if director.dead_count == last_dead:
 		return
 	last_dead = director.dead_count
+	arms.on_death(pos)
 	birth(int(amount("death_pups")), pos)
 	if amount("carrion_tide"):
 		carrion_deaths += 1
@@ -159,6 +147,8 @@ func _house(house: Node3D) -> void:
 		_queue_area({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})
 
 func _litter(pos: Vector3) -> void:
+	if amount("fuse"):
+		arms.enqueue("pup", pos, 36 * arms.scale_damage(), arms.depth + 1)
 	if amount("firstborn"):
 		colony.spawn_adult_at(pos)
 	if amount("litter_pulse") > 0:
@@ -212,11 +202,6 @@ func _pup_bites() -> void:
 					break
 
 func _physics_process(delta: float) -> void:
-	if amount("chain"):
-		chain_refresh -= delta
-		if chain_refresh <= 0.0:
-			_index_chain_targets()
-			chain_refresh = 0.25
 	wave_cooldown = maxf(0.0, wave_cooldown - delta)
 	if lead.surging and amount("wave") and wave_cooldown <= 0.0:
 		if not surge or amount("drum"):
@@ -269,7 +254,9 @@ func _physics_process(delta: float) -> void:
 			InkEffects.play(get_tree(), &"endless_wave", area.pos, Vector3.ZERO, area.radius)
 		if area.get("cloud", false):
 			InkEffects.play(get_tree(), &"house_miasma", area.pos)
+		arms.depth = area.depth
 		var reached := pulse(area.pos, area.radius, area.power)
+		arms.depth = 0
 		if reached and area.erase("mend") and not lead.is_dead:
 			lead.health = minf(lead.max_health, lead.health + 1.0)
 		area.radius += float(area.get("spread", 0))

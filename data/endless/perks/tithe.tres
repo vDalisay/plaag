@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tithe"
+title = "Bone Tithe"
+text = "Every Bone earned this Round adds 1% to flail, sling, dancer and charging Pup damage."
+archetype = "Carrion"
+rare = true
+max_stacks = 1
+effects = {"tithe":1}
+needs_street_arm = true
