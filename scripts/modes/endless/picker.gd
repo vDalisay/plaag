@@ -1,126 +1,945 @@
-extends ColorRect
+## The Endless Perk picker. The Colony surges up out of the dark as a black heap of
+## rats and holds up the offers: woodcut leaves, each with its Perk's emblem. The
+## chosen leaf is eaten and its scraps run to the Lead Rat; the others go under.
+##
+## This control keeps the input, the buttons and the pause. Everything drawn sits
+## on a canvas layer of its own, so the exit can play on over the street after
+## `chosen` is out and this control is hidden again.
+extends Control
 
 signal chosen(id: String)
 signal rerolled
-var cards: HBoxContainer
+
+const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const Leaf := preload("res://scripts/modes/endless/picker_leaf.gd")
+const Heap := preload("res://scripts/modes/endless/picker_heap.gd")
+
+const FPS := 12.0
+## The street slows, then stands still.
+const EASE_IN := 0.14
+const EASE_OUT := 0.42
+const SURGE := 0.26             # the heap's way up
+const STAGGER := 0.065
+const RISE := 0.30              # one leaf's way up
+const STRIKE := 0.42            # the red block on a weighty hand
+const COMMIT := 0.26            # from the pick to the street moving again
+const LEAVE := 0.78             # the whole exit
+const TEAR := 0.30
+const SCRIM := 0.80
+const NOTE_RED := "#e0664f"
+const BONES_AT := Vector2(186, 232) * 2.0 / 3.0
+
+var cards: Control
 var actions: HBoxContainer
-var heading: Label
 var buttons: Array[Button] = []
 var reroll: Button
 var skip: Button
 var closing := false
 var offers: Array = []
-var transition: Tween
+
+var _art := true
+var _stage: CanvasLayer
+var _root: Node2D
+var _scrim: Node2D
+var _back: Node2D
+var _glory: Node2D
+var _leaves: Node2D
+var _front: Node2D
+var _words: Node2D
+var _fx: Node2D
+var _hand: Array[Node2D] = []
+var _gone: Array[Node2D] = []
+var _t := 0.0                   # since the hand was dealt
+var _live := 0.0                # since this stage opened
+var _out := -1.0                # since the pick; below 0 while choosing
+var _picked: Node2D
+var _picked_id := ""
+var _committed := true
+var _paused := false
+var _slow := -1.0               # since the street began to slow
+var _quick := -1.0              # since the street moved again
+var _shake := 0.0
+var _heavy := false
+var _focused := -1
+var _reason := ""
+var _heading: Array = []
+var _notes: Array = []          # per offer: lines of [text, red]
+var _remaining := 0
+var _skips := 0
+var _chips: Array[Dictionary] = []
+var _runners: Array[Dictionary] = []
+var _rings: Array[Dictionary] = []
+var _surge_from := 0.0
+var _line_cache := {}
+var _lines_cut := {}
+var _lines_task := -1
+
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	color = Color(0.075, 0.055, 0.04, 0.66)
-	theme = UiKit.theme()
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	center.add_child(column)
-	column.add_theme_constant_override("separation", 20)
-	heading = UiKit.label("", 34, UiKit.PARCHMENT)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(heading)
-	cards = HBoxContainer.new()
-	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("separation", 12)
-	column.add_child(cards)
+	mouse_filter = MOUSE_FILTER_STOP
+	_art = DisplayServer.get_name() != "headless"
+	cards = Control.new()
+	cards.mouse_filter = MOUSE_FILTER_IGNORE
+	cards.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(cards)
 	actions = HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_child(actions)
-	reroll = Button.new()
+	actions.add_theme_constant_override("separation", 46)
+	add_child(actions)
+	reroll = _plain_button(Vector2(190, 44))
 	actions.add_child(reroll)
-	reroll.pressed.connect(func(): if not closing: rerolled.emit())
-	skip = Button.new()
-	skip.text = "Skip  ·  +2 Bones"
+	reroll.pressed.connect(_ask_reroll)
+	skip = _plain_button(Vector2(190, 44))
 	actions.add_child(skip)
 	skip.pressed.connect(select.bind(""))
+	resized.connect(_layout)
+	if _art:
+		_build_stage()
+		_warm.call_deferred()
 	hide()
 
+
+func _build_stage() -> void:
+	_stage = CanvasLayer.new()
+	var hud := get_parent() as CanvasLayer
+	_stage.layer = hud.layer + 1 if hud else 2
+	_stage.process_mode = PROCESS_MODE_ALWAYS
+	add_child(_stage)
+	_root = Node2D.new()
+	_stage.add_child(_root)
+	_scrim = _painter(_draw_scrim)
+	_back = Heap.new()
+	_root.add_child(_back)
+	_glory = _painter(_draw_glory)
+	_leaves = Node2D.new()
+	_root.add_child(_leaves)
+	_front = Heap.new()
+	_front.front = true
+	_root.add_child(_front)
+	_words = _painter(_draw_words)
+	_fx = _painter(_draw_fx)
+	for node: Node2D in [_back, _front, _fx, _words, _glory]:
+		node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_stage.hide()
+
+
+## Cuts what a hand of three will need before the first one is dealt.
+func _warm() -> void:
+	if not is_inside_tree():
+		return
+	var view := get_viewport_rect().size
+	var u := view.y / 720.0
+	var top := view.y - 246.0 * u
+	var spots := PackedFloat32Array([view.x * 0.5 - 310.0 * u, view.x * 0.5, view.x * 0.5 + 310.0 * u])
+	_back.lay(view, top, u, spots, 5)
+	_front.lay(view, top, u, spots, 9)
+	var px := Woodcut.pixel_scale(_root)
+	var wanted: Array = _back.wanted() + _front.wanted()
+	for motif: String in ["rat_head", "rat_hold", "rat_run"]:
+		wanted.append([motif, px * 0.92 * u, 0])
+	for s: float in [0.4, 0.6, 0.8]:
+		wanted.append(["rat_top", px * s, 0])
+	wanted.append(["drop", px * 0.432 * u, 0])
+	wanted.append(["bone", px * 0.4 * u, 0])
+	Emblems.warm(wanted)
+
+
+func _painter(draw_it: Callable) -> Node2D:
+	var n := Node2D.new()
+	n.draw.connect(draw_it)
+	_root.add_child(n)
+	return n
+
+
+func _plain_button(box: Vector2) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = box
+	b.focus_mode = FOCUS_ALL
+	for state in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.focus_entered.connect(_refocus)
+	return b
+
+
+# ------------------------------------------------------------------ the hand
 func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, skips: int, recipes: Dictionary, perks: Dictionary) -> void:
+	var again := visible
 	offers = pool
-	for button in buttons:
-		cards.remove_child(button)
-		button.queue_free()
+	_reason = reason
+	_remaining = remaining
+	_skips = skips
+	_heavy = not reason.begins_with("Blight")
+	for b in buttons:
+		cards.remove_child(b)
+		b.queue_free()
 	buttons.clear()
-	heading.text = reason
-	reroll.text = "Reroll  [R]  ·  %d" % remaining
+	_notes.clear()
 	reroll.disabled = remaining == 0
-	skip.text = "Skip (+2 Bones) · %d" % skips if skips > 0 else ("Continue" if pool.is_empty() else "Skip · 0")
+	reroll.accessibility_name = "Reroll, %d left" % remaining
 	skip.disabled = skips == 0 and not pool.is_empty()
-	for perk in pool:
-		var b := Button.new()
-		var n := int(stacks.get(perk.id, 0))
-		var before := stack_text(n)
-		var after := stack_text(n + 1)
-		var details := "%s · %s · %s → %s" % [perk.archetype, perk.rarity_name(), before, after]
-		var hint := ""
-		var recipe: PerkDef = recipes.get(perk.id)
-		if recipe and not recipe.awake(stacks):
-			var next := stacks.duplicate()
-			next[perk.id] = n + 1
-			if recipe.awake(next):
-				hint = "Awakens %s! %s" % [recipe.evolution, recipe.evolved_text]
-			else:
-				hint = "%s needs %s %d/%d + %s %d/1." % [recipe.evolution, recipe.title, int(next.get(recipe.id, 0)), recipe.max_stacks, perks[recipe.partner].title, mini(1, int(next.get(recipe.partner, 0)))]
-		b.accessibility_name = " ".join([perk.title, details, perk.text, hint])
-		var width := minf(330, (get_viewport_rect().size.x - 60) / maxi(1, pool.size()))
-		b.custom_minimum_size = Vector2(width, 250)
-		var content := VBoxContainer.new()
-		b.add_child(content)
-		content.mouse_filter = MOUSE_FILTER_IGNORE
-		content.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		content.offset_left = 8
-		content.offset_right = -8
-		content.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_theme_constant_override("separation", 8)
-		for line in [UiKit.label(perk.title, 23), UiKit.label(details, 15), UiKit.label(perk.text, 15, UiKit.SEPIA), UiKit.label(hint, 14, UiKit.RED_DARK)]:
-			if line.text.is_empty():
-				line.free()
-				continue
-			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			content.add_child(line)
-		for state in ["normal", "hover", "pressed"]:
-			var box := UiKit.panel_box(UiKit.PARCHMENT_LIGHT if state == "hover" else UiKit.PARCHMENT, 2, 12)
-			if perk.rare:
-				box.border_color = UiKit.RED_DARK
-			b.add_theme_stylebox_override(state, box)
-		cards.add_child(b)
-		b.pressed.connect(select.bind(perk.id))
-		buttons.append(b)
-	if not visible:
-		show()
-		get_tree().paused = true
-		modulate.a = 0
-		transition = create_tween()
-		transition.tween_property(self, "modulate:a", 1, 0.25)
+	skip.accessibility_name = "Skip for 2 Bones, %d left" % skips if skips > 0 else "Continue"
+	_retire(again)
+	_focused = -1
+	for i in pool.size():
+		_deal(i, pool[i], stacks, recipes, perks)
+	_t = 0.0
+	_out = -1.0
+	_picked = null
+	_committed = false
+	closing = false
+	if not again:
+		_open()
+	_layout()
+	if _art:
+		for leaf in _hand:
+			leaf.pull(Woodcut.pixel_scale(_root) * leaf.unit, leaf.strike >= 0.0)
+		_cut_lines()
+		if UiKit.reduce_motion():
+			_settle()
 	if buttons.size():
 		buttons[0].grab_focus()
+	elif not skip.disabled:
+		skip.grab_focus()
 
-static func stack_text(n: int) -> String:
-	var numerals := ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
-	return numerals[n] if n < numerals.size() else str(n)
+
+func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks: Dictionary) -> void:
+	var n := int(stacks.get(perk.id, 0))
+	var info := {"perk": perk, "have": n, "need": perk.max_stacks, "partner": null, "partner_have": 0, "partner_need": 0, "awakens": ""}
+	var lines := [[perk.text, false]]
+	var spoken := "%s, %s, %s" % [perk.archetype, perk.rarity_name(), "stack %d" % (n + 1) if perk.max_stacks != 1 else "one stack"]
+	if perk.max_stacks > 1:
+		spoken += " of %d" % perk.max_stacks
+	var hint := ""
+	var recipe: PerkDef = recipes.get(perk.id)
+	if recipe and not recipe.awake(stacks):
+		var base := recipe.id == perk.id
+		var other: PerkDef = perks[recipe.partner if base else recipe.id]
+		info.need = recipe.max_stacks if base else 1
+		info.have = mini(n, info.need)
+		info.partner = other
+		info.partner_need = 1 if base else recipe.max_stacks
+		info.partner_have = mini(int(stacks.get(other.id, 0)), info.partner_need)
+		var next := stacks.duplicate()
+		next[perk.id] = n + 1
+		if recipe.awake(next):
+			info.awakens = recipe.evolution
+			lines = [[perk.text, false], ["%s: %s" % [recipe.evolution, recipe.evolved_text], true]]
+			hint = "Awakens %s! %s" % [recipe.evolution, recipe.evolved_text]
+			var greater := _greater(perk.id)
+			if not greater.is_empty():
+				info.awakens = greater.title
+				lines[1] = ["%s: %s" % [greater.title, greater.text], true]
+				hint += " Becomes %s. %s" % [greater.title, greater.text]
+		else:
+			lines.append(["With %s: %s" % [other.title, recipe.evolution], false])
+			hint = "%s needs %s %d/%d + %s %d/1." % [recipe.evolution, recipe.title, mini(recipe.max_stacks, int(next.get(recipe.id, 0))), recipe.max_stacks, perks[recipe.partner].title, mini(1, int(next.get(recipe.partner, 0)))]
+	_notes.append(lines)
+	var b := _plain_button(Vector2.ZERO)
+	b.accessibility_name = " ".join([perk.title + ".", spoken + ".", perk.text, hint]).strip_edges()
+	cards.add_child(b)
+	b.pressed.connect(select.bind(perk.id))
+	b.focus_entered.connect(_focus.bind(i))
+	buttons.append(b)
+	if not _art:
+		return
+	var leaf: Node2D = Leaf.new()
+	leaf.info = info
+	leaf.lean = deg_to_rad([-1.7, 1.1, -0.8, 1.9][i % 4])
+	leaf.delay = 0.08 + i * STAGGER
+	leaf.spin = -1.0 if i % 2 else 1.0
+	if perk.rare:
+		leaf.strike = maxf(STRIKE, leaf.delay + RISE) + 0.04 + (0.05 if perk.cursed else 0.0)
+		leaf.struck = false
+	leaf.hide()
+	_leaves.add_child(leaf)
+	_hand.append(leaf)
+
+
+## The Abomination this pick would complete, when the Round knows of such a thing.
+func _greater(id: String) -> Dictionary:
+	var game := _round()
+	if game == null or not game.has_method("perk_progress"):
+		return {}
+	var progress: Dictionary = game.perk_progress(id)
+	for path: Dictionary in progress.get("abominations", []):
+		if not path.get("locked", false) and int(path.have) + 1 >= int(path.need):
+			return path
+	return {}
+
+
+func _round() -> Node:
+	var hud := get_parent()
+	return hud.get_parent() if hud else null
+
+
+## The old hand: torn off for a Reroll, else simply cleared.
+func _retire(tear: bool) -> void:
+	for leaf in _hand:
+		if tear and leaf.landed and not UiKit.reduce_motion():
+			for side: float in [-1.0, 1.0]:
+				var h: Node2D = leaf.half(side)
+				h.how = "tear"
+				h.left_at = _live
+				h.spin = side
+				_leaves.add_child(h)
+				_gone.append(h)
+			_spray(leaf.home, 10, 1.0)
+		leaf.queue_free()
+	_hand.clear()
+	_picked = null
+	if not tear:
+		for leaf in _gone:
+			leaf.queue_free()
+		_gone.clear()
+
+
+func _open() -> void:
+	show()
+	_paused = false
+	_slow = 0.0
+	_quick = -1.0
+	_live = 0.0
+	_surge_from = _back.rise if _art and _stage.visible else 0.0
+	_runners.clear()
+	_rings.clear()
+	if _art:
+		_stage.show()
+	if UiKit.reduce_motion():
+		_hold()
+
+
+## Stops the street.
+func _hold() -> void:
+	if _slow >= 0.0:
+		_slow = -1.0
+		Engine.time_scale = 1.0
+	if not _paused:
+		_paused = true
+		get_tree().paused = true
+
+
+# ------------------------------------------------------------------ layout
+func _layout() -> void:
+	if not is_inside_tree():
+		return
+	var view := get_viewport_rect().size
+	var n := maxi(1, offers.size())
+	var u := minf(view.y / 720.0, (view.x - 40.0) / (n * 264.0 + (n - 1) * 40.0 + 50.0))
+	u = clampf(u, 0.5, 2.0)
+	var top := view.y - 246.0 * (view.y / 720.0)
+	var step := (264.0 + (46.0 if n < 4 else 34.0)) * u
+	var spots := PackedFloat32Array()
+	for i in offers.size():
+		var x := view.x * 0.5 + (i - (n - 1) * 0.5) * step
+		spots.append(x)
+		var home := Vector2(x, top + (40.0 - 215.0) * u)
+		if i < buttons.size():
+			buttons[i].position = home - Emblems.BLOCK * 0.5 * u
+			buttons[i].size = Vector2(264, 400) * u
+		if i < _hand.size():
+			_hand[i].home = home
+			_hand[i].unit = u
+	var k := view.y / 720.0
+	actions.reset_size()
+	actions.position = Vector2((view.x - actions.size.x) * 0.5, view.y - 62.0 * k)
+	if _art:
+		_back.lay(view, top, u, spots, 5)
+		_front.lay(view, top, u, spots, 9)
+
+
+func _refocus() -> void:
+	if not get_viewport().gui_get_focus_owner() in buttons:
+		_focused = -1
+
+
+func _focus(i: int) -> void:
+	_focused = i
+
+
+# ------------------------------------------------------------------ the pick
+func _ask_reroll() -> void:
+	if not closing and visible and not reroll.disabled:
+		rerolled.emit()
+
 
 func select(id: String) -> void:
 	if closing or not visible:
 		return
 	closing = true
-	if transition:
-		transition.kill()
-	transition = create_tween()
-	transition.tween_property(self, "modulate:a", 0, 0.25)
-	await transition.finished
+	_hold()
+	_settle()
+	_out = 0.0
+	_picked = null
+	_picked_id = id
+	for leaf in _hand:
+		leaf.left_at = _live
+		leaf.how = "drop" if id != "" else "sink"
+		if id != "" and leaf.info.perk.id == id:
+			leaf.how = "eaten"
+			_picked = leaf
+	if _picked:
+		_leaves.move_child(_picked, -1)
+		_shake = maxf(_shake, 9.0 if _picked.info.awakens != "" else 4.0)
+		_spray(_picked.home, 22 if _picked.info.awakens != "" else 10, 1.2)
+
+
+func _commit() -> void:
+	_committed = true
 	hide()
 	closing = false
-	get_tree().paused = false
-	chosen.emit(id)
+	_resume()
+	chosen.emit(_picked_id)
 
+
+## The street moves again, slowly at first.
+func _resume() -> void:
+	_paused = false
+	get_tree().paused = false
+	if not UiKit.reduce_motion():
+		_quick = 0.0
+		Engine.time_scale = 0.2
+
+
+## Every leaf printed and in its place.
+func _settle() -> void:
+	_t = maxf(_t, 5.0)
+	for leaf in _hand:
+		leaf.collect()
+		leaf.landed = true
+		if not leaf.struck:
+			leaf.stamp_red()
+		leaf.show()
+
+
+# ------------------------------------------------------------------ time
+func _process(delta: float) -> void:
+	var real := delta / maxf(0.01, Engine.time_scale)
+	_run_clock(real)
+	if _art:
+		Emblems.take_warm(visible)
+	if visible and closing and not _committed:
+		_out += minf(real, 0.05)
+		if _out >= (0.12 if UiKit.reduce_motion() else COMMIT):
+			_commit()
+	elif _out >= 0.0:
+		_out += minf(real, 0.05)
+	if not _art or not _stage.visible:
+		return
+	if not visible and get_tree().paused:
+		_out = LEAVE
+	_animate(minf(real, 0.05))
+
+
+func _run_clock(real: float) -> void:
+	if _slow >= 0.0 and visible and not _paused:
+		_slow += real
+		var director: Node = get_tree().get_first_node_in_group("round_director")
+		if director and director.has_method("has_ended") and director.has_ended():
+			_abandon()
+		elif _slow >= EASE_IN:
+			_hold()
+		else:
+			Engine.time_scale = lerpf(1.0, 0.12, _slow / EASE_IN)
+	elif _quick >= 0.0:
+		_quick += real
+		if _quick >= EASE_OUT or get_tree().paused:
+			_quick = -1.0
+			Engine.time_scale = 1.0
+		else:
+			Engine.time_scale = lerpf(0.2, 1.0, pow(_quick / EASE_OUT, 1.6))
+
+
+## The Round ended while the street was slowing: there is nothing left to choose.
+func _abandon() -> void:
+	_slow = -1.0
+	Engine.time_scale = 1.0
+	closing = false
+	_committed = true
+	hide()
+	_retire(false)
+	if _art:
+		_stage.hide()
+
+
+func _exit_tree() -> void:
+	Emblems.take_warm(true)
+	_take_lines(true)
+	if _slow >= 0.0 or _quick >= 0.0:
+		Engine.time_scale = 1.0
+
+
+# ------------------------------------------------------------------ animation
+static func _posed(x: float) -> float:
+	return floorf(x * FPS) / FPS
+
+
+func _animate(dt: float) -> void:
+	_t += dt
+	_live += dt
+	var calm := UiKit.reduce_motion()
+	var rise := 1.0
+	if _out < 0.0:
+		rise = _surge(_live)
+		if _surge_from > 0.0:
+			rise = maxf(rise, _surge_from)
+	elif _out >= COMMIT * 0.6:
+		rise = 1.0 - clampf((_posed(_out) - COMMIT * 0.6) / (LEAVE - 0.16 - COMMIT * 0.6), 0.0, 1.0)
+		rise = 1.0 - pow(1.0 - rise, 1.7)
+	if calm:
+		rise = 1.0
+		_root.modulate.a = clampf(_live / 0.15, 0.0, 1.0) if _out < 0.0 else clampf(1.0 - _out / 0.24, 0.0, 1.0)
+	for heap: Node2D in [_back, _front]:
+		heap.rise = rise
+		heap.t = _live
+		heap.focus = move_toward(heap.focus, 1.0 if _focused >= 0 and _out < 0.0 else 0.0, dt * 8.0)
+		if _focused >= 0 and _focused < _hand.size():
+			heap.focus_x = _hand[_focused].home.x
+		heap.queue_redraw()
+	for i in _hand.size():
+		_pose(_hand[i], i, dt, calm)
+		if calm:
+			_hand[i].param("fade", _root.modulate.a * (0.4 if _hand[i].how == "drop" else 1.0))
+	for leaf: Node2D in _gone.duplicate():
+		_pose_torn(leaf)
+	_shake = move_toward(_shake, 0.0, dt * 34.0)
+	if not calm and _shake > 0.0:
+		var f := int(_live * FPS * 2.0)
+		_root.position = Vector2(sin(f * 12.9), cos(f * 7.3)) * _shake * UiKit.shake_scale()
+	else:
+		_root.position = Vector2.ZERO
+	_step_fx(dt)
+	for node: Node2D in [_scrim, _glory, _words, _fx]:
+		node.queue_redraw()
+	if _out >= LEAVE and _committed:
+		_stage.hide()
+		_retire(false)
+		_out = -1.0
+
+
+func _surge(x: float) -> float:
+	var k := clampf(_posed(x) / SURGE, 0.0, 1.0)
+	if k >= 1.0:
+		return 1.0 + (0.05 if x < SURGE + 0.09 else 0.0) * (1.6 if _heavy else 1.0)
+	return 1.0 - pow(1.0 - k, 2.0)
+
+
+## A leaf shoved up out of the heap: under, half out, past its place, down, home.
+func _pose(leaf: Node2D, i: int, dt: float, calm: bool) -> void:
+	var at: Vector2 = leaf.home
+	var rot: float = leaf.lean
+	var s := 1.0
+	if leaf.how == "":
+		var age: float = _t - leaf.delay - (TEAR * 0.5 if not _gone.is_empty() else 0.0)
+		if not leaf.landed:
+			if age < 0.0 or not leaf.ready_to_show():
+				leaf.delay += dt if age >= 0.0 else 0.0
+				leaf.hide()
+				return
+			leaf.collect()
+			leaf.show()
+			var k := _posed(age) / RISE
+			if k < 1.0:
+				var keys := [430.0, 220.0, 40.0, -34.0, -12.0]
+				at.y += keys[mini(4, int(k * 4.01))] * leaf.unit
+				rot += leaf.spin * deg_to_rad([16.0, -9.0, 5.0, -4.0, 1.0][mini(4, int(k * 4.01))])
+			else:
+				leaf.landed = true
+				_shake = maxf(_shake, 3.0)
+				_spray(leaf.home + Vector2(0, 170) * leaf.unit, 6, 0.8)
+		if not leaf.struck and leaf.landed and _t >= leaf.strike:
+			leaf.stamp_red()
+			_shake = maxf(_shake, 13.0 if leaf.info.perk.cursed else 8.0)
+			_spray(leaf.home - Vector2(0, 60) * leaf.unit, 14, 1.2, true)
+		if leaf.strike >= 0.0 and not calm:
+			# The press coming down: it swells, then is driven home.
+			var x: float = _t - leaf.strike
+			if x > -0.10 and x < 0.0:
+				s *= 1.0 + 0.10 * (x + 0.10) / 0.10
+			elif x >= 0.0 and x < 0.085:
+				s *= 0.955
+		var want := 1.0 if i == _focused and leaf.landed else 0.0
+		leaf.lift = move_toward(leaf.lift, want, dt * 9.0)
+		var e: float = leaf.lift
+		if not calm:
+			at.y -= 8.0 * e * leaf.unit
+			rot = lerpf(rot, 0.0, e)
+			s *= 1.0 + 0.035 * e
+		leaf.z_index = 1 if e > 0.5 else 0
+		leaf.param("boil", 0.8 * e if not calm else 0.0)
+		leaf.param("pose", float(int(_live * 5.0) % 4) if not calm else 0.0)
+		leaf.param("shade", lerpf(0.88 if _focused >= 0 else 0.9, 1.0, e))
+	else:
+		_pose_leaving(leaf, calm)
+		return
+	leaf.position = at
+	leaf.rotation = rot
+	leaf.scale = Vector2.ONE * s * leaf.unit
+
+
+func _pose_leaving(leaf: Node2D, calm: bool) -> void:
+	var x := _posed(_live - leaf.left_at + 0.02)
+	if calm:
+		return
+	var at: Vector2 = leaf.home
+	if leaf.how == "eaten":
+		# One struck frame, then bitten away from its edges inward.
+		var s := 1.0
+		if x < 0.15:
+			s = 1.09
+			leaf.param("invert", 1.0)
+		else:
+			leaf.param("invert", 0.0)
+			s = 1.07
+		leaf.param("shade", 1.0)
+		leaf.param("boil", 2.5)
+		leaf.param("pose", floorf(x * FPS))
+		leaf.bite(_bites(clampf((x - 0.08) / 0.26, 0.0, 1.0)))
+		leaf.position = at + Vector2(sin(x * 70.0) * 5.0, -14.0 + 60.0 * x * x) * leaf.unit
+		leaf.rotation = sin(x * 60.0) * 0.03
+		leaf.scale = Vector2.ONE * leaf.unit * s
+		leaf.z_index = 2
+		leaf.visible = x < 0.33
+		return
+	if leaf.how == "drop":
+		# Let go: it tips and goes under.
+		leaf.position = at + Vector2(leaf.spin * 70.0 * x, -20.0 * x + 4300.0 * x * x) * leaf.unit
+		leaf.rotation = leaf.lean + leaf.spin * 2.1 * x
+	else:
+		leaf.position = at + Vector2(0, 4300.0 * x * x) * leaf.unit
+		leaf.rotation = leaf.lean + leaf.spin * 0.5 * x
+	leaf.z_index = 0
+	leaf.param("shade", 0.74)
+	leaf.visible = x < 0.5
+
+
+func _pose_torn(leaf: Node2D) -> void:
+	var x := _posed(_live - leaf.left_at)
+	leaf.position = leaf.home + Vector2(leaf.spin * (26.0 + 360.0 * x), -20.0 + 1500.0 * x * x) * leaf.unit
+	leaf.rotation = leaf.lean + leaf.spin * (0.06 + 2.3 * x)
+	leaf.scale = Vector2.ONE * leaf.unit
+	leaf.param("shade", 0.85)
+	if x > TEAR + 0.12:
+		_gone.erase(leaf)
+		leaf.queue_free()
+
+
+## Bites over the whole block, from its lower edges inward.
+func _bites(k: float) -> PackedVector3Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var all: Array[Vector4] = []
+	for row in 7:
+		for col in 4:
+			var c := Vector2(43.0 + 66.0 * col, 40.0 + 64.0 * row) + Vector2(rng.randf_range(-8, 8), rng.randf_range(-8, 8))
+			all.append(Vector4(c.x, c.y, rng.randf_range(56, 66), -absf(c.x - 142.0) - c.y * 0.32 + rng.randf() * 70.0))
+	all.sort_custom(func(x, y): return x.w < y.w)
+	var out := PackedVector3Array()
+	for i in ceili(k * 28.0):
+		out.append(Vector3(all[i].x, all[i].y, all[i].z))
+	return out
+
+
+# ------------------------------------------------------------------ scraps
+func _spray(at: Vector2, n: int, force: float, red := false) -> void:
+	if not _art or UiKit.reduce_motion():
+		return
+	for i in n:
+		var a := randf() * TAU
+		_chips.append({"p": at + Vector2(cos(a) * 110.0, sin(a) * 60.0), "v": Vector2(cos(a) * randf_range(120, 420), sin(a) * 220.0 - randf_range(80, 300)) * force,
+			"r": randf() * TAU, "w": randf_range(-9, 9), "s": randf_range(3.0, 9.0), "c": Woodcut.RED_COLOR if red or randf() < 0.18 else (Woodcut.BONE_COLOR if randf() < 0.4 else Woodcut.INK_COLOR), "age": 0.0})
+
+
+func _lead_at() -> Vector2:
+	var cam := get_viewport().get_camera_3d()
+	var rat := get_tree().get_first_node_in_group("lead_rat") as Node3D
+	if cam and rat and not cam.is_position_behind(rat.global_position):
+		return cam.unproject_position(rat.global_position)
+	return get_viewport_rect().size * 0.5
+
+
+func _step_fx(dt: float) -> void:
+	for c: Dictionary in _chips.duplicate():
+		c.age += dt
+		c.v.y += 1500.0 * dt
+		c.p += c.v * dt
+		c.r += c.w * dt
+		if c.age > 0.7:
+			_chips.erase(c)
+	if UiKit.reduce_motion():
+		return
+	if _picked and _out >= COMMIT + 0.02 and _runners.is_empty() and _rings.is_empty() and _out < COMMIT + 0.12:
+		for i in 12:
+			_runners.append({"a": _climber(i, 1.0), "bow": randf_range(40, 130) * (-1.0 if i % 2 else 1.0), "at": _out + 0.008 * i, "time": randf_range(0.27, 0.35), "scrap": i % 4 != 3, "red": i % 3 == 0})
+	if _out < 0.0:
+		return
+	if _picked == null and _picked_id == "" and _skips > 0 and _runners.is_empty() and _rings.is_empty() and _out > 0.05 and _out < 0.2:
+		for i in 2:
+			_runners.append({"a": Vector2(get_viewport_rect().size.x * 0.5 + (i * 2 - 1) * 40.0, get_viewport_rect().size.y - 150.0), "bow": -140.0 - 50.0 * i, "at": _out + i * 0.06, "time": 0.42, "bone": true})
+	if _picked and _rings.is_empty() and _out > LEAVE - 0.16:
+		_rings.append({"at": _out})
+
+
+# ------------------------------------------------------------------ drawing
+func _draw_scrim() -> void:
+	var k := clampf(_posed(_live) / 0.2 + 0.25, 0.0, 1.0) if _out < 0.0 else 1.0 - clampf((_posed(_out) - 0.12) / 0.42, 0.0, 1.0)
+	if _surge_from > 0.5 and _out < 0.0:
+		k = 1.0
+	var view := get_viewport_rect().size
+	_scrim.draw_rect(Rect2(-Vector2.ONE * 40.0, view + Vector2.ONE * 80.0), Color(0.055, 0.045, 0.038, SCRIM * k))
+
+
+func _draw_glory() -> void:
+	for leaf in _hand:
+		if leaf.info.awakens == "" or not leaf.visible or leaf.how in ["drop", "sink"]:
+			continue
+		if leaf.how == "" and not leaf.landed:
+			continue
+		var s := 1.0
+		var alpha := 1.0
+		if leaf.how == "eaten":
+			var x := _posed(_live - leaf.left_at)
+			s = 1.0 + 1.4 * x
+		else:
+			var age: float = _t - leaf.delay - RISE
+			s = 0.55 + 0.45 * clampf(_posed(age) / 0.17, 0.0, 1.0) if age < 0.2 else 1.0 + 0.03 * leaf.lift
+		var f := int(_live * 4.0) % 2 if not UiKit.reduce_motion() else 0
+		var r: float = 305.0 * s * leaf.unit
+		var tex := Emblems.glory(f)
+		_glory.draw_texture_rect(tex, Rect2(leaf.position - Vector2(r, r * 1.12), Vector2(r, r * 1.12) * 2.0), false, Color(1, 1, 1, alpha))
+
+
+func _line(text: String, size_: float, fill := Woodcut.BONE, cut := true) -> Array:
+	var px := snappedf(Woodcut.pixel_scale(_root), 0.05)
+	var key := _line_key(text, size_, fill, cut, px)
+	_take_lines(false)
+	if not _line_cache.has(key):
+		var l := Emblems.line(text, size_, px, fill, cut)
+		_line_cache[key] = [ImageTexture.create_from_image(l[0]), l[1]]
+	return _line_cache[key]
+
+
+func _line_key(text: String, size_: float, fill: String, cut: bool, px: float) -> String:
+	return "%s|%.1f|%s|%s|%.2f" % [text, size_, fill, cut, px]
+
+
+## Cuts the words of this hand off the main thread; they show a moment later.
+func _cut_lines() -> void:
+	_take_lines(true)
+	if _line_cache.size() > 80:
+		_line_cache.clear()
+	var k := get_viewport_rect().size.y / 720.0
+	var px := snappedf(Woodcut.pixel_scale(_root), 0.05)
+	var wanted := [[_reason, 34.0 * k, Woodcut.BONE, true], ["Reroll", 23.0 * k, Woodcut.BONE, true], ["Skip", 23.0 * k, Woodcut.BONE, true], ["R", 15.0 * k, "#a8977a", false]]
+	for notes: Array in _notes:
+		for note: Array in notes:
+			for part in _broken(note[0], 18.0, 760.0):
+				wanted.append([part, 18.0 * k, NOTE_RED if note[1] else Woodcut.BONE, false])
+	var jobs := {}
+	for w: Array in wanted:
+		var key := _line_key(w[0], w[1], w[2], w[3], px)
+		if not _line_cache.has(key):
+			Emblems.prime(w[0])
+			jobs[key] = w
+	if not jobs.is_empty():
+		_lines_task = WorkerThreadPool.add_task(_cut_line_images.bind(jobs, px))
+
+
+func _cut_line_images(jobs: Dictionary, px: float) -> void:
+	for key: String in jobs:
+		var w: Array = jobs[key]
+		_lines_cut[key] = Emblems.line(w[0], w[1], px, w[2], w[3])
+
+
+func _take_lines(wait: bool) -> void:
+	if _lines_task < 0 or not (wait or WorkerThreadPool.is_task_completed(_lines_task)):
+		return
+	WorkerThreadPool.wait_for_task_completion(_lines_task)
+	_lines_task = -1
+	for key: String in _lines_cut:
+		_line_cache[key] = [ImageTexture.create_from_image(_lines_cut[key][0]), _lines_cut[key][1]]
+	_lines_cut.clear()
+
+
+## Draws a line with its baseline's middle at `at`; returns its width.
+func _letter(ci: CanvasItem, text: String, at: Vector2, size_: float, fill := Woodcut.BONE, cut := true, tint := Color.WHITE, from_left := false) -> float:
+	var l := _line(text, size_, fill, cut)
+	var box: Rect2 = l[1]
+	var w := box.size.x - 12.0
+	var x := at.x if from_left else at.x - w * 0.5
+	ci.draw_texture_rect(l[0], Rect2(Vector2(x, at.y) + box.position, box.size), false, tint)
+	return w
+
+
+func _draw_words() -> void:
+	if _out >= 0.0 and not UiKit.reduce_motion():
+		return
+	var view := get_viewport_rect().size
+	var k := view.y / 720.0
+	if _live < 0.16 and not UiKit.reduce_motion() and _surge_from <= 0.0:
+		return
+	var lead := Vector2(view.x * 0.5, 50.0 * k)
+	var w := _letter(_words, _reason, lead + Vector2(22.0 * k, 0), 34.0 * k)
+	var mark := {"Landmark": "house", "Exterminator": "skull"}.get(_reason.get_slice(" ", 0), "drop") as String
+	var s := 0.36 * k
+	_words.draw_texture_rect(Emblems.stamp(mark, Woodcut.pixel_scale(_words) * s * 1.2), Rect2(lead + Vector2(22.0 * k - w * 0.5 - 52.0 * k, -33.0 * k), Vector2(130, 130) * s), false)
+	if _t > 0.2 or _live > 0.5:
+		_draw_action(reroll, "Reroll", _remaining, false, k)
+		_draw_action(skip, "Skip" if _skips > 0 or not offers.is_empty() else "Continue", _skips, _skips > 0, k)
+	var y := view.y - 112.0 * k
+	if offers.is_empty():
+		_letter(_words, "No Perk remains.", Vector2(view.x * 0.5, y), 19.0 * k, Woodcut.BONE, false)
+	if _focused < 0 or _focused >= _notes.size() or _t < 0.2:
+		return
+	var rows: Array = []
+	for note: Array in _notes[_focused]:
+		for part in _broken(note[0], 18.0, 760.0):
+			rows.append([part, note[1]])
+	y -= (rows.size() - 2) * 12.0 * k
+	for row: Array in rows:
+		_letter(_words, row[0], Vector2(view.x * 0.5, y), 18.0 * k, NOTE_RED if row[1] else Woodcut.BONE, false)
+		y += 25.0 * k
+
+
+## Breaks a note into as few rows as it needs, as even as they come.
+func _broken(text: String, size_: float, width: float) -> PackedStringArray:
+	var font := UiKit.body_font()
+	var words := text.split(" ")
+	var widths := PackedFloat32Array()
+	for word in words:
+		widths.append(Emblems.text_width(font, word, size_, 0.1))
+	var gap := Emblems.text_width(font, " ", size_, 0.1) + 0.2
+	var best := _filled(words, widths, gap, width)
+	var w := width
+	while best.size() > 1 and w > 200.0:
+		w -= 20.0
+		var next := _filled(words, widths, gap, w)
+		if next.size() > best.size():
+			break
+		best = next
+	return best
+
+
+func _filled(words: PackedStringArray, widths: PackedFloat32Array, gap: float, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var row := words[0]
+	var x := widths[0]
+	for i in range(1, words.size()):
+		if x + gap + widths[i] > width:
+			out.append(row)
+			row = words[i]
+			x = widths[i]
+		else:
+			row += " " + words[i]
+			x += gap + widths[i]
+	out.append(row)
+	return out
+
+
+func _draw_fx() -> void:
+	var px := Woodcut.pixel_scale(_fx)
+	if _picked and _out >= 0.0 and not UiKit.reduce_motion():
+		_draw_mob(px)
+	var lead := _lead_at() - _root.position
+	for r: Dictionary in _runners:
+		var k := clampf((_posed(_out + 0.04) - r.at) / r.time, 0.0, 1.0)
+		if _out < r.at or k >= 1.0:
+			continue
+		var goal: Vector2 = lead
+		if r.has("bone"):
+			goal = Vector2(BONES_AT.x, get_viewport_rect().size.y - BONES_AT.y)
+		var a: Vector2 = r.a
+		var mid := (a + goal) * 0.5 + (goal - a).orthogonal().normalized() * float(r.bow)
+		var e := k * k * (3.0 - 2.0 * k)
+		var p := a.lerp(mid, e).lerp(mid.lerp(goal, e), e)
+		var d := (mid.lerp(goal, e) - a.lerp(mid, e)).angle()
+		if r.has("bone"):
+			_blit(_fx, "bone", p, 0.42, k * 9.0, px)
+			continue
+		var s := lerpf(0.8, 0.26, e)
+		_blit(_fx, "rat_top", p, s, d + PI * 0.5 + sin(_out * 60.0 + r.bow) * 0.18, px)
+		if r.scrap:
+			var tip := p + Vector2.from_angle(d) * 46.0 * s
+			var n := Vector2.from_angle(d + 0.4) * 22.0 * s
+			var o := n.orthogonal()
+			var tri := PackedVector2Array([tip - n - o * 0.6, tip + n * 0.9 - o, tip + n * 0.6 + o * 1.1, tip - n * 0.8 + o * 0.7])
+			_fx.draw_colored_polygon(tri, Woodcut.RED_COLOR if r.red else Woodcut.INK_COLOR)
+			tri.append(tri[0])
+			_fx.draw_polyline(tri, Woodcut.BONE_COLOR, 1.6, true)
+	for r: Dictionary in _rings:
+		var k := clampf(_posed(_out - r.at) / 0.18, 0.0, 1.0)
+		if k < 1.0:
+			_blit(_fx, "ring", lead, 0.5 + 1.1 * k, k, px)
+	for c: Dictionary in _chips:
+		var q: Vector2 = c.p
+		var n := Vector2.from_angle(c.r) * float(c.s)
+		var o := n.orthogonal() * 0.6
+		_fx.draw_colored_polygon(PackedVector2Array([q - n, q + o, q + n * 0.8, q - o]), c.c)
+
+
+## The rats that climb the chosen leaf and eat it.
+func _draw_mob(px: float) -> void:
+	if not _runners.is_empty():
+		return
+	var x := _posed(_out + 0.02)
+	var u: float = _picked.unit
+	for i in 12:
+		var start := 0.02 + 0.014 * i
+		if x < start:
+			continue
+		var k := clampf((x - start) / 0.17, 0.0, 1.0)
+		var side := -1.0 if i % 2 else 1.0
+		var p := _climber(i, k) + Vector2(sin(x * 50.0 + i) * 5.0, 0.0) * u
+		var motif: String = ["rat_head", "rat_hold", "rat_head", "rat_run"][i % 4]
+		var rot := (-0.5 if motif == "rat_hold" else -0.35) * (1.0 if side < 0.0 else -1.0)
+		_blit(_fx, motif, p, 0.92 * u, rot + sin(x * 40.0 + i * 2.0) * 0.12, px, side > 0.0)
+
+
+## Where the i-th rat of the mob has climbed to on the chosen leaf.
+func _climber(i: int, k: float) -> Vector2:
+	var side := -1.0 if i % 2 else 1.0
+	var row := float(i / 2)
+	var from := Vector2(side * (150.0 + 12.0 * row), 240.0)
+	var to := Vector2(side * (112.0 - 34.0 * float(i / 2 % 2)), 176.0 - row * 64.0)
+	return _picked.home + from.lerp(to, k) * float(_picked.unit)
+
+
+func _blit(ci: CanvasItem, motif: String, at: Vector2, s: float, rot: float, px: float, flip := false) -> void:
+	ci.draw_set_transform(at, rot, Vector2(-s if flip else s, s))
+	ci.draw_texture_rect(Emblems.stamp(motif, px * maxf(0.4, s)), Rect2(-65, -65, 130, 130), false)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## An action: a cut word on the heap, its count as cut marks.
+func _draw_action(b: Button, word: String, count: int, paid: bool, k: float) -> void:
+	var on := b.has_focus()
+	var tint := Color(1, 1, 1, 0.3 if b.disabled else (1.0 if on else 0.78))
+	var box := b.get_global_rect()
+	var size_ := 23.0 * k
+	var w := Emblems.text_width(Emblems.title_font(), word, size_, 0.8)
+	var shown := mini(count, 6)
+	var key := "R" if b == reroll and not UiKit.is_gamepad() and count > 0 else ""
+	var total := w + (14.0 + shown * 9.0 if shown > 0 else 0.0) * k + (46.0 * k if paid else 0.0) + (24.0 * k if key != "" else 0.0)
+	var x := box.get_center().x - total * 0.5
+	var y := box.get_center().y + 8.0 * k
+	if key != "":
+		_letter(_words, key, Vector2(x, y), 15.0 * k, "#a8977a", false, tint, true)
+		x += 24.0 * k
+	_letter(_words, word, Vector2(x, y), size_, Woodcut.BONE, true, tint, true)
+	if on:
+		_words.draw_colored_polygon(PackedVector2Array([Vector2(x - 4 * k, y + 9 * k), Vector2(x + w * 0.4, y + 6.5 * k), Vector2(x + w + 6 * k, y + 8.5 * k), Vector2(x + w * 0.6, y + 11 * k)]), Color(Emblems.RED_LIT))
+	x += w + 14.0 * k
+	if paid:
+		for i in 2:
+			_words.draw_texture_rect(Emblems.stamp("bone", Woodcut.pixel_scale(_words) * 0.4 * k), Rect2(Vector2(x + (i * 13.0 - 8.0) * k, y - 27.0 * k), Vector2(38, 38) * k), false, tint)
+		x += 46.0 * k
+	for i in shown:
+		var p := Vector2(x + i * 9.0 * k, y + 1.0 * k)
+		_words.draw_colored_polygon(PackedVector2Array([p, p + Vector2(1.6, -17) * k, p + Vector2(5.4, -18.4) * k, p + Vector2(4.2, -1.2) * k]), Color(Woodcut.BONE_COLOR, tint.a))
+
+
+# ------------------------------------------------------------------ input
 func _move_pad_focus(key: JoyButton) -> void:
 	var focused := get_viewport().gui_get_focus_owner()
 	var lower: Array[Button] = []
@@ -141,11 +960,20 @@ func _move_pad_focus(key: JoyButton) -> void:
 		var step := 1 if key == JOY_BUTTON_DPAD_RIGHT else -1
 		row[posmod(row.find(focused) + step, row.size())].grab_focus()
 
+
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if closing:
 		get_viewport().set_input_as_handled()
+		return
+	# Hovering follows a moved mouse only: a hand dealt under a resting pointer keeps
+	# the focus where keys and pad expect it.
+	if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
+		var at: Vector2 = get_global_transform() * make_input_local(event).position
+		for b: Button in buttons + [reroll, skip] as Array[Button]:
+			if not b.disabled and not b.has_focus() and b.get_global_rect().has_point(at):
+				b.grab_focus()
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
@@ -168,7 +996,7 @@ func _input(event: InputEvent) -> void:
 		if index >= 0 and index < offers.size():
 			select(offers[index].id)
 		elif event.keycode == KEY_R and not reroll.disabled:
-			rerolled.emit()
+			_ask_reroll()
 		elif event.keycode != KEY_ESCAPE:
 			return
 		get_viewport().set_input_as_handled()
