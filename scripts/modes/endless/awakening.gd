@@ -1,15 +1,17 @@
 extends Control
 ## The moment an Abomination wakes. The street stops behind one black block, the
-## emblem is struck on it, then the title, then the red; the block is torn across
-## and the street is there again with the thing standing in it. Any key skips it.
+## emblem is struck on it, then the title, then the red. The print is held, red
+## drops crawl down from the top of it, the block is torn across and the street is
+## there again with the thing standing in it. Any key skips it.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const FPS := 12.0
 const DROP := 0.17              # the block coming down
 const STRIKE := 0.30            # the emblem
 const RED := 0.62               # the red block
-const TEAR := 1.42              # the tear across the middle
-const END := 1.78
+const BEAT := 1.75              # red again, slowly, over the finished print
+const TEAR := 3.42              # the tear across the middle
+const END := 3.78
 const BOX := Rect2(-20, -20, 140, 140)
 
 ## Abomination -> its plate, in the picker's motifs.
@@ -106,9 +108,8 @@ func _process(delta: float) -> void:
 	elif UiKit.reduce_motion():
 		_t = maxf(_t, RED)
 	var calm := UiKit.reduce_motion()
-	for at: float in [STRIKE, RED]:
-		var n := 1 if at == STRIKE else 2
-		if _t >= at and _struck < n and _plate != null:
+	for n in [1, 2, 3]:
+		if _t >= [STRIKE, RED, BEAT][n - 1] and _struck < n and _plate != null:
 			_struck = n
 	var open := 0.0
 	if not calm and _t > TEAR:
@@ -118,10 +119,10 @@ func _process(delta: float) -> void:
 		drop = -1.0 + floorf(_t * FPS) / FPS / DROP
 	modulate.a = clampf(_t / 0.15, 0.0, 1.0) * clampf((END - _t) / 0.2, 0.0, 1.0) if calm else 1.0
 	var jolt := Vector2.ZERO
-	var since := _t - (RED if _t >= RED else STRIKE)
+	var since := _t - (BEAT if _t >= BEAT else RED if _t >= RED else STRIKE)
 	if not calm and _struck > 0 and since >= 0.0 and since < 0.2:
 		var f := int(since * 30.0)
-		jolt = Vector2(sin(f * 12.9), cos(f * 7.3)) * 14.0 * (1.0 - since / 0.2) * UiKit.shake_scale()
+		jolt = Vector2(sin(f * 12.9), cos(f * 7.3)) * (9.0 if _t >= BEAT else 14.0) * (1.0 - since / 0.2) * UiKit.shake_scale()
 	var middle := size.y * 0.5
 	for k in 2:
 		var away := (-1.0 if k == 0 else 1.0) * middle * 1.15 * open * open
@@ -144,12 +145,17 @@ func _draw_page(page: Control) -> void:
 	if _plate != null and _t >= STRIKE:
 		if _t >= RED:
 			var r := 372.0 * k
+			if _t >= BEAT and not UiKit.reduce_motion():
+				# The glory opens a step at a time.
+				r += [16.0, 34.0, 48.0, 58.0, 64.0][clampi(int((_t - BEAT) * 6.0), 0, 4)] * k
 			page.draw_texture_rect(Emblems.glory(int(_t * 4.0) % 2 if not UiKit.reduce_motion() else 0), Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), false)
 		var s := 3.4 * k * (1.16 if _t < STRIKE + 0.09 and not UiKit.reduce_motion() else 1.0) * (1.06 if _t >= RED and _t < RED + 0.09 and not UiKit.reduce_motion() else 1.0)
 		page.draw_texture_rect(_plate, Rect2(centre + (BOX.position - Vector2(50, 50)) * s, BOX.size * s), false)
 		if _t >= STRIKE + 0.17 or UiKit.reduce_motion():
 			var at := Vector2(view.x * 0.5 - (_words_box.size.x - 12.0) * 0.5 * k, view.y * 0.5 + 292.0 * k)
 			page.draw_texture_rect(_words, Rect2(at + _words_box.position * k, _words_box.size * k), false)
+	if _t >= BEAT and not UiKit.reduce_motion():
+		_bleed(page, view, k)
 	# The torn edges of the block.
 	for edge: float in ([0.0, 0.5, 1.0] if _t > TEAR else [0.0, 1.0]):
 		for side: float in ([-1.0, 1.0] if edge == 0.5 else [1.0 - 2.0 * edge]):
@@ -158,6 +164,22 @@ func _draw_page(page: Control) -> void:
 				var x := view.x * i / 72.0
 				points.append(Vector2(x, view.y * edge + side * (4.0 + 13.0 * fposmod(sin(i * 12.9898 + edge * 7.0 + side) * 43758.5, 1.0)) * k))
 			page.draw_polyline(points, Woodcut.BONE_COLOR, 2.4 * k)
+
+
+## Red runs down from the upper edge in cut tongues, a pose at a time.
+func _bleed(page: Control, view: Vector2, k: float) -> void:
+	var t := floorf((_t - BEAT) * FPS) / FPS
+	for i in 26:
+		var r1 := fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
+		var r2 := fposmod(sin(i * 78.233 + 2.0) * 24634.6345, 1.0)
+		var late := r2 * 0.5
+		var long := (36.0 + 230.0 * r1 * r1) * (1.0 - pow(1.0 - clampf((t - late) / 1.1, 0.0, 1.0), 2.0)) * k
+		if long < 4.0:
+			continue
+		var x := view.x * (i + 0.2 + 0.6 * r2) / 26.0
+		var w := (7.0 + 12.0 * r2) * k
+		page.draw_colored_polygon(PackedVector2Array([Vector2(x - w * 1.5, -40), Vector2(x + w * 1.5, -40), Vector2(x + w * 0.45, long * 0.55),
+			Vector2(x + w * 0.62, long * 0.86), Vector2(x, long + w * 0.4), Vector2(x - w * 0.6, long * 0.84), Vector2(x - w * 0.4, long * 0.5)]), Woodcut.RED_COLOR)
 
 
 func _input(event: InputEvent) -> void:

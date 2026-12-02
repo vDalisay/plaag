@@ -683,7 +683,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	_breed_left = maxf(_breed_left - delta, 0.0)
 	var c := _get_colony()
 	var corpse: Node3D = null
-	if c and (feed_on_touch or speed < feed_max_speed) and _breed_left <= 0.0:
+	if c and (speed < feed_max_speed or (feed_on_touch and _breed_left <= 0.0)):
 		corpse = c.find_corpse(global_position, 1.0)
 	_gorged_left = maxf(0.0, _gorged_left - delta)
 	if corpse == null:
@@ -710,12 +710,17 @@ func _update_feeding(speed: float, delta: float) -> void:
 		_torn = beat
 		var away := -mouth.normalized() if mouth.length_squared() > 0.01 else -_visual.global_basis.z
 		c.on_lead_tore(corpse.global_position, away.rotated(Vector3.UP, side * 0.5))
+	# Between two meals it goes on tearing, but breeds nothing.
+	if _breed_left > 0.0:
+		return
 	_feed_left -= delta
 	if feed_on_touch or _feed_left <= 0.0:
 		_feed_left = c.feed_time
 		if Colony.take_meal(corpse):
 			_breed_left = c.breed_cooldown
 			_gorged_left = 0.7
+			if feed_on_touch:
+				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
 			var litter := 1 + c.extra_pups_per_feed
 			for _k in litter:
 				c.spawn_pup(global_position)

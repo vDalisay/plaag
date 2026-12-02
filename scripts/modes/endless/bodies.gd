@@ -13,7 +13,9 @@ const GNAW := 0.5                   # the last of an eaten one
 const AHEAD := 18                   # bodies sent under early when a trade's batch is full
 const FLAT := 0.50
 const STEP := 1.0 / 12.0
-const BLED := 0.74
+const BLED := 0.82
+const CROWDED := 2.4               # this deep already: the next body on top goes under soon
+const STACK := 0.16
 const PALE := Color(0.90, 0.85, 0.74)
 const GORE_PER_SECOND := 14.0
 
@@ -23,6 +25,7 @@ class Body:
 	var until := 0.0
 	var going := 0.0                # how fast it goes under once its time is up
 	var gone := 0.0
+	var lift := 0.0
 	var wear := 0.0
 	var seed := 0.0
 	var lies := false
@@ -59,6 +62,12 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	body.age = 0.0
 	body.until = lerpf(KEEP.x, KEEP.y, fposmod(seed_value * 7.31, 1.0))
 	body.going = SINK
+	# One body lies over another, not through it; a heap never gets deeper than a few.
+	var deep: float = colony.body_field.depth(xf * (_middle[role][0] as Vector3)) if colony.body_field else 0.0
+	body.lift = minf(deep, CROWDED) * STACK
+	if deep > CROWDED:
+		body.until = 2.5 + 2.0 * fposmod(seed_value * 3.1, 1.0)
+		body.going = 1.4
 	body.gone = 0.0
 	body.wear = 0.0
 	body.seed = seed_value
@@ -165,7 +174,7 @@ func _write(mm: MultiMesh, n: int, body: Body) -> void:
 	var mid := _mid(body)
 	var basis := Basis(body.xf.basis.x * wide, body.xf.basis.y * maxf(high, 0.02), body.xf.basis.z * wide)
 	var at := mid + (body.xf.origin - mid) * wide
-	at.y = body.xf.origin.y - 0.10 * body.gone
+	at.y = body.xf.origin.y + body.lift * (1.0 - body.gone) - 0.10 * body.gone
 	if body.wear > 0.0 and body.gone == 0.0:
 		var shake := floorf(body.age * 12.0) * 2.4 + body.seed * 9.0
 		at += Vector3(sin(shake), 0.0, cos(shake * 1.7)) * 0.07
@@ -187,7 +196,10 @@ func _prepare(role: String) -> void:
 	var pale := ArrayMesh.new()
 	pale.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	pale.custom_aabb = mesh.custom_aabb
-	var material := mesh.surface_get_material(0) as ShaderMaterial
+	# Bled dry: fewer lines than the living, so a heap is a pale mass and not a knot of ink.
+	var material := (mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial
+	for setting: Array in [["line_ink", 0.30], ["hatch_strength", 0.30], ["mid_hatch", 0.0], ["shade_tone", 1.0], ["mottle", 0.02]]:
+		material.set_shader_parameter(setting[0], setting[1])
 	pale.surface_set_material(0, material)
 	mm.mesh = pale
 	var count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()

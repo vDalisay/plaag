@@ -23,7 +23,8 @@
 ## Round starts; --vfx-kinds=a,b,c plays only those, in one row along X);
 ## --vfx-film=<s>: from <s> on, plays every kind in turn on a street packed with
 ## people (Endless) and saves three frames of each to PLAAG_TEST_ROOT/vfx: the
-## proof that nothing is hidden under a crowd. Two telegraphs stay up.
+## proof that nothing is hidden under a crowd (vfx_film.gd; --vfx-scenes=
+## films single moments instead).
 ## --effects=reduced (read by Settings); --vfx-perf prints the live counts and
 ## the CPU time of the update every 2 s; --no-vfx turns every effect off (A/B
 ## performance checks).
@@ -366,39 +367,14 @@ func _play_grid() -> void:
 
 
 func _play_film() -> void:
-	await get_tree().create_timer(_film, false).timeout
-	var root := OS.get_environment("PLAAG_TEST_ROOT").path_join("vfx")
-	DirAccess.make_dir_recursive_absolute(root)
-	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
-	var at := 0
-	for kind: StringName in (_grid_kinds if not _grid_kinds.is_empty() else Recipes.TEST_KINDS):
-		var p := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
-		var zones: Array[DangerZone] = []
-		for side in [-1.0, 1.0]:
-			var zone := DangerZone.new()
-			add_child(zone)
-			if side < 0.0:
-				zone.set_circle(p + Vector3(-6.0, 0.0, 3.0), 1.6, 0.6)
-			else:
-				zone.set_arc(p + Vector3(5.0, 0.0, 1.0), Vector3(1, 0, 1), 3.0, deg_to_rad(50.0), 0.5, 0.6)
-			zone.activate()
-			zones.append(zone)
-		_test_play(kind, p + Vector3(0.6, 0.0, 0.4), Vector3(1, 0, 0.3))
-		for shot in 3:
-			var wait := [0.06, 0.12, 0.14][shot] as float
-			await get_tree().create_timer(wait, false).timeout
-			for z in zones:
-				z.danger_time_left = maxf(0.02, z.danger_time_left - wait)
-			await RenderingServer.frame_post_draw
-			var img := get_viewport().get_texture().get_image()
-			var c := img.get_size() / 2
-			img.get_region(Rect2i(c.x - 340, c.y - 250, 680, 500)).save_jpg(root.path_join("%02d_%s_%d.jpg" % [at, kind, shot]), 0.86)
-		for z in zones:
-			z.retire()
-		at += 1
-		await get_tree().create_timer(0.35, false).timeout
-	print("VFX film done")
-	get_tree().quit()
+	var film := preload("res://scripts/vfx/vfx_film.gd").new()
+	film.vfx = self
+	film.kinds = _grid_kinds
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vfx-scenes="):
+			film.scenes = a.trim_prefix("--vfx-scenes=").split(",", false)
+	add_child(film)
+	film.start(_film)
 
 
 func _test_play(kind: StringName, p: Vector3, out: Vector3) -> void:

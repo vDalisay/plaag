@@ -9,7 +9,7 @@ const CELLS := 256
 const CELL := 0.5
 const SPAN := CELLS * CELL
 ## Top of a heap, however many bodies lie in it.
-const MOST := 0.52
+const MOST := 0.95
 const STAMP := 0.95
 const RATE := 1.0 / 12.0
 
@@ -40,7 +40,7 @@ func stamp(at: Vector3, amount: float) -> void:
 				continue
 			var i := posmod(cz + dz, CELLS) * CELLS + posmod(cx + dx, CELLS)
 			_sum[i] = maxf(0.0, _sum[i] + amount * (1.0 - off / STAMP) * 1.5)
-			_bytes[i] = int(minf(1.0, _sum[i]) * 255.0)
+			_bytes[i] = int(minf(1.0, 0.38 * minf(_sum[i], 1.0) + 0.15 * maxf(0.0, _sum[i] - 1.0)) * 255.0)
 	_dirty = true
 
 
@@ -52,6 +52,11 @@ func update(delta: float) -> void:
 	_dirty = false
 	_image.set_data(CELLS, CELLS, false, Image.FORMAT_R8, _bytes)
 	texture.update(_image)
+
+
+## About how many bodies lie over each other here.
+func depth(at: Vector3) -> float:
+	return _sum[posmod(floori(at.z / CELL), CELLS) * CELLS + posmod(floori(at.x / CELL), CELLS)] * 0.8
 
 
 func height(at: Vector3) -> float:

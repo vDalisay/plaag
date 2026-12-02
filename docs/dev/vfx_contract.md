@@ -60,6 +60,34 @@ Never use red for weapon hits, dust or scenery. Roofs are never red (rule from M
    - Effects find the Vfx node lazily and do nothing when there is no District.
 7. **Static typing, composition, data where it is tuning.** The usual project rules. Keep each new file under ~500 lines.
 
+## Draw layers
+
+Where an effect is drawn is decided in one file, `scripts/vfx/vfx_layers.gd`. An effect never sets a render priority, a y offset or a depth flag of its own. From the bottom up:
+
+| Layer | What | How |
+| --- | --- | --- |
+| Ground | decals, stains, cracks, scorch, blood | flat opaque meshes at the ground |
+| Bodies | corpses (Candle), lying bodies (`bodies.gd`, Endless) | solid, flattened, stamped in the body field |
+| Rats | Colony and Lead Rat | solid; climb over bodies by the body field, and 0.35 u towards the camera |
+| `OVER_BODIES` 1.6 | run dust, crumbs, blood drops, what a feeding rat throws up | solid, depth lifted towards the camera |
+| `OVER_CROWD` 4.2 | what a blow or a death throws up | solid, depth lifted |
+| `OVER_ROOFS` 15 | what an area throws up | solid, depth lifted |
+| the page | `parchment_ink` / ink page | full-screen quad, priority 0 |
+| `MARK` 2 | printed areas of the Colony: waves, clouds, ruptures, craters, tolls | `vfx_areas.gd`, depth test off |
+| `CUT` 4 | the Lead Rat's swipe, bite marks | `vfx_areas.gd` |
+| `TELEGRAPH` 6 | DangerZones | `vfx_areas.gd`, read from group `danger_zones` |
+| canvas 0 | the gorge mouth, the Lead Rat's crown, world overlay | `CanvasLayer` / `WorldOverlay` |
+| canvas 1+ | HUD, plates, picker | |
+
+Rules:
+
+- **Solid effects** use `vfx_solid.gdshader`. The lift (`COLOR.a * 16` metres) only changes depth. The camera is orthographic, so the shape does not move on screen.
+- **Printed marks** are quads in the four inks, drawn after the page with depth test off. A see-through material at priority 0 or below is under the page and never seen.
+- A printed mark reads the depth texture and turns to hatch where a roof stands under it, so it reads as lying over the town and not as a sticker.
+- Marks have hard caps (72 marks, 48 cuts, 56 telegraphs). The oldest is replaced.
+- A telegraph's own 3D ring is hidden while its printed one is up.
+- **Proof:** `--endless-probe --god --start-at=420 --vfx-film=14` films every recipe three times on a packed street with two telegraphs standing. Run it after adding a recipe.
+
 ## File ownership (two agents work at the same time — never edit the other's files)
 
 | Agent A — event VFX | Agent B — world look and ambient life |

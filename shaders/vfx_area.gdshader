@@ -126,7 +126,7 @@ void crater(inout vec4 page, float r, float a, float aa, float t) {
 	float off = abs(fract(u) - 0.5 - wander) * TAU / n * r;
 	float far = open * (0.5 + 0.48 * h);
 	float w = max(0.0, 0.22 * (1.0 - r / max(far, 0.01)) + 0.02) * m * (1.0 - 0.8 * worn) * sqrt(radius);
-	float on = inside(r - far, aa) * step(0.10, r);
+	float on = inside(r - far, aa) * step(0.10 + 0.34 * smoothstep(0.15, 0.4, t), r);
 	lay(page, bone_ink.rgb, inside(off - w - 0.075 * m, aa) * on);
 	lay(page, black_ink.rgb, inside(off - w, aa) * on);
 	float ring = 0.40 + 0.58 * open;
@@ -222,27 +222,32 @@ void seep(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
 	lay(page, accent, step(0.68, bubbles) * inside(r - edge + 0.14 * m, aa));
 }
 
-// One cut crescent across -h..h, its head at `head`, its tail at `tail`.
-void crescent(inout vec4 page, float r, float ang, float aa, float at, float thick, float h, float head, float tail, vec3 ink) {
+// One cut crescent across -h..h, its head at `head`, its tail at `tail`: fat in
+// the middle, a black rim, bone, a red belly and cuts through it.
+void crescent(inout vec4 page, float r, float ang, float aa, float at, float thick, float h, float head, float tail, vec3 ink, float s) {
 	float u = (ang + h) / (2.0 * h);
 	float body = clamp((u - tail) / max(head - tail, 1e-3), 0.0, 1.0);
 	float on = step(tail, u) * step(u, head);
-	float taper = pow(body, 0.65) * (1.0 - smoothstep(0.86, 1.0, body));
-	float d = r - at + 0.10 * (1.0 - cos((u - 0.5) * PI));
-	float w = thick * taper;
-	float rim = 0.10 / radius * smoothstep(0.02, 0.2, taper);
+	float taper = pow(sin(PI * pow(body, 0.75)), 0.8);
+	float d = r - at + 0.16 * (1.0 - cos((u - 0.5) * PI));
+	float ragged = 0.35 * (ink_noise(vec2(u * 19.0, s * 31.0)) - 0.5);
+	float w = thick * taper * (1.0 + ragged);
+	float rim = 0.11 / radius * smoothstep(0.0, 0.25, taper);
 	lay(page, black_ink.rgb, line(d, w + rim, aa) * on);
 	lay(page, bone_ink.rgb, line(d, w, aa) * on);
-	lay(page, ink, inside(d + w * 0.3, aa) * line(d, w, aa) * on);
+	lay(page, ink, inside(d + w * 0.10, aa) * line(d, w, aa) * on);
+	// Gouges raked along it.
+	float rake = abs(fract(d / max(w, 1e-3) * 0.9 + u * 1.3 + s) - 0.5);
+	lay(page, black_ink.rgb, step(rake, 0.07) * step(0.45, ink_noise(vec2(u * 11.0, s * 7.0 + 3.0))) * line(d, w, aa) * on);
 }
 
 void swipe(inout vec4 page, vec2 p, float r, float aa, float t) {
 	float ang = atan(p.x, p.y) * (seed > 0.5 ? 1.0 : -1.0);
 	for (int k = 0; k < 3; k++) {
-		float f = clamp((t - float(k) * 0.13) / 0.6, 0.0, 1.0);
+		float f = clamp((t - float(k) * 0.10) / 0.7, 0.0, 1.0);
 		if (f > 0.0) {
-			crescent(page, r, ang + (float(k) - 1.0) * 0.16, aa, 0.96 - 0.22 * float(k), 0.10 - 0.016 * float(k),
-					half_arc * (1.0 - 0.12 * float(k)), min(1.0, f * 1.9), max(0.0, f * 1.5 - 0.5), accent);
+			crescent(page, r, ang + (float(k) - 1.0) * 0.20, aa, 1.0 - 0.27 * float(k), 0.135 - 0.022 * float(k),
+					half_arc * (1.0 - 0.14 * float(k)), min(1.0, f * 2.4), max(0.0, f * 1.7 - 0.7), accent, seed + float(k) * 0.37);
 		}
 	}
 }

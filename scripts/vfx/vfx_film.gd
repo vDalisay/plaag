@@ -1,0 +1,301 @@
+extends Node
+## Dev: films one moment after another into PLAAG_TEST_ROOT/vfx and quits. Run in
+## Endless (a crowd is sent in for what needs one).
+##   --vfx-film=<s>          from <s> on: every effect kind, three frames each,
+##                           on a packed street with two telegraphs standing
+##   --vfx-scenes=a,b,c      instead: feast, hit, gnaw, canal, well, trees, fall,
+##                           arrival, landmark, death, tiers (after --vfx-film's <s>)
+
+const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
+
+var vfx: Node
+var kinds: Array[StringName] = []
+var scenes: PackedStringArray = []
+var lead: Node3D
+var root := ""
+
+
+func start(after: float) -> void:
+	root = OS.get_environment("PLAAG_TEST_ROOT").path_join("vfx")
+	DirAccess.make_dir_recursive_absolute(root)
+	await get_tree().create_timer(after, false).timeout
+	lead = get_tree().get_first_node_in_group("lead_rat") as Node3D
+	if scenes.is_empty():
+		await _every_kind()
+	for scene in scenes:
+		print("VFX scene ", scene)
+		await call("_" + scene)
+	print("VFX film done")
+	get_tree().quit()
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+	while get_tree().paused:
+		await get_tree().process_frame
+
+
+## The barest ground near, so roofs hide nothing.
+func _to_open() -> void:
+	var best := lead.global_position
+	var most := 0.0
+	var houses := get_tree().get_nodes_in_group("houses")
+	for i in 240:
+		var at := lead.global_position + Vector3(fmod(i * 7.31, 44.0) - 22.0, 0.0, fmod(i * 3.17, 30.0) - 15.0)
+		var room := 30.0
+		for h: Node3D in houses:
+			room = minf(room, h.global_position.distance_to(at))
+		if room > most:
+			most = room
+			best = at
+	_go_to(best)
+	await _wait(0.3)
+
+
+## `n` of the Crowd round the Lead Rat, at `from`..`to` metres.
+func _gather(n: int, from: float, to: float) -> Array:
+	var crowd: Variant = get_tree().current_scene.get("crowd")
+	if crowd == null:
+		return []
+	crowd.send("market", n)
+	for i in 60:
+		if crowd.people.size() >= n:
+			break
+		await _wait(0.1)
+	var got := []
+	for p: Variant in crowd.people:
+		if got.size() >= n:
+			break
+		p.position = lead.global_position + Vector3.RIGHT.rotated(Vector3.UP, got.size() * 2.4) * lerpf(from, to, sqrt(got.size() / float(n)))
+		got.append(p)
+	return got
+
+
+func _slay(people: Array) -> void:
+	for p: Variant in people:
+		p.infection.bite(999.0, 0.0)
+
+
+## `share` of the screen round its middle.
+func _shot(title: String, share := 1.0, wide := 1120) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var part := Vector2i(img.get_size() * share)
+	img = img.get_region(Rect2i((img.get_size() - part) / 2, part))
+	if img.get_width() > wide:
+		img.resize(wide, img.get_height() * wide / img.get_width(), Image.INTERPOLATE_LANCZOS)
+	img.save_jpg(root.path_join(title + ".jpg"), 0.88)
+
+
+func _roll(title: String, count: int, gap: float, share := 1.0, wide := 1120) -> void:
+	for i in count:
+		await _wait(gap)
+		await _shot("%s_%02d" % [title, i], share, wide)
+
+
+func _every_kind() -> void:
+	var at := 0
+	for kind: StringName in (kinds if not kinds.is_empty() else Recipes.TEST_KINDS):
+		var p := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
+		var zones: Array[DangerZone] = []
+		for side in [-1.0, 1.0]:
+			var zone := DangerZone.new()
+			vfx.add_child(zone)
+			if side < 0.0:
+				zone.set_circle(p + Vector3(-6.0, 0.0, 3.0), 1.6, 0.6)
+			else:
+				zone.set_arc(p + Vector3(5.0, 0.0, 1.0), Vector3(1, 0, 1), 3.0, deg_to_rad(50.0), 0.5, 0.6)
+			zone.activate()
+			zones.append(zone)
+		vfx.call("_test_play", kind, p + Vector3(0.6, 0.0, 0.4), Vector3(1, 0, 0.3))
+		for shot in 3:
+			var wait := [0.06, 0.12, 0.14][shot] as float
+			await get_tree().create_timer(wait, false).timeout
+			for z in zones:
+				z.danger_time_left = maxf(0.02, z.danger_time_left - wait)
+			await _shot("%02d_%s_%d" % [at, kind, shot], 0.42, 680)
+		for z in zones:
+			z.retire()
+		at += 1
+		await get_tree().create_timer(0.35, false).timeout
+
+
+# ------------------------------------------------------------------------ scenes
+func _kill_near(reach: float, most: int) -> void:
+	var n := 0
+	for p: Node3D in get_tree().get_nodes_in_group("townsfolk"):
+		if n >= most or p.global_position.distance_to(lead.global_position) > reach:
+			continue
+		var inf := p.get_node_or_null("Infection")
+		if inf != null and not inf.is_dead() and not p.is_in_group("exterminator"):
+			inf.call("bite", 999.0, 0.0)
+			n += 1
+
+
+func _hold_still(still: bool) -> void:
+	if still and not has_meta("speed"):
+		set_meta("speed", lead.get("max_speed"))
+	lead.set("max_speed", 0.0 if still else float(get_meta("speed", 6.0)))
+
+
+func _crowd(kind := "market", size := 90) -> void:
+	var crowd: Variant = get_tree().current_scene.get("crowd")
+	if crowd != null:
+		crowd.send(kind, size)
+
+
+func _pack(n: int) -> void:
+	var colony := get_tree().get_first_node_in_group("colony")
+	for i in n:
+		colony.call("spawn_adult_at", lead.global_position)
+
+
+func _feast() -> void:
+	_hold_still(true)
+	await _to_open()
+	_pack(50)
+	var people: Array = await _gather(26, 0.8, 7.0)
+	if people.is_empty():
+		_kill_near(13.0, 10)
+	_slay(people)
+	await _wait(0.9)
+	var best: Node3D
+	for c: Node3D in get_tree().get_nodes_in_group("corpses"):
+		if best == null or _room(c) > _room(best):
+			best = c
+	if best != null:
+		lead.global_position = Vector3(best.global_position.x + 0.5, 0.0, best.global_position.z)
+	var colony := get_tree().get_first_node_in_group("colony")
+	for i in 30:
+		await _roll("feast%02d" % i, 1, 0.1)
+		print("feast %d gorge %.2f view %.1f" % [i, float(colony.get("gorge_intensity")), get_viewport().get_camera_3d().size])
+	for c in get_tree().get_nodes_in_group("corpses"):
+		c.remove_from_group("corpses")
+	await _roll("feast_out", 6, 0.09)
+	_hold_still(false)
+
+
+func _room(c: Node3D) -> float:
+	var room := 8.0
+	for h: Node3D in get_tree().get_nodes_in_group("houses"):
+		room = minf(room, h.global_position.distance_to(c.global_position))
+	return room - 0.2 * c.global_position.distance_to(lead.global_position)
+
+
+func _hit() -> void:
+	_hold_still(true)
+	lead.set("god_mode", false)
+	lead.set("max_health", 9.0)
+	lead.set("health", 9.0)
+	await _wait(0.2)
+	lead.call("hit", 1.0)
+	await _roll("hit", 8, 0.04, 0.6)
+	lead.set("god_mode", true)
+	_hold_still(false)
+
+
+func _gnaw() -> void:
+	_hold_still(true)
+	await _to_open()
+	await _gather(46, 1.2, 6.0)
+	for i in 24:
+		await _wait(0.07)
+		await _shot("gnaw_%02d" % i, 0.45, 760)
+	_hold_still(false)
+
+
+func _go_to(at: Vector3) -> void:
+	lead.global_position = at
+	var cam := get_viewport().get_camera_3d()
+	if cam.has_method("snap"):
+		cam.call("snap")
+
+
+func _canal() -> void:
+	_hold_still(true)
+	for water in get_tree().current_scene.find_children("Water_Quay*", "MeshInstance3D", true, false):
+		_go_to((water as Node3D).global_position + Vector3(4.0, 0.0, 3.0))
+		break
+	await _wait(1.2)
+	await _roll("canal", 8, 0.17)
+	_hold_still(false)
+
+
+func _well() -> void:
+	_hold_still(true)
+	for at in _of_kind("well") + _of_kind("ountain"):
+		_go_to(at + Vector3(0.0, 0.0, 2.2))
+		break
+	await _wait(1.0)
+	await _roll("well", 4, 0.25, 0.5)
+	_hold_still(false)
+
+
+func _trees() -> void:
+	_hold_still(true)
+	for at in _of_kind("tree"):
+		_go_to(at + Vector3(0.0, 0.0, 3.0))
+		break
+	await _wait(1.0)
+	await _roll("trees", 12, 0.25, 0.5)
+	_hold_still(false)
+
+
+func _of_kind(word: String) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for node in get_tree().current_scene.find_children("*%s*" % word, "Node3D", true, false):
+		out.append((node as Node3D).global_position)
+	return out
+
+
+func _fall() -> void:
+	_hold_still(true)
+	await _to_open()
+	_pack(40)
+	for wave in 3:
+		_slay(await _gather(40, 2.0, 8.0))
+		for i in 3:
+			await _wait(0.25)
+			await _shot("fall_%d_%d" % [wave, i], 0.7)
+	for i in 12:
+		await _wait(2.5)
+		await _shot("lie_%02d" % i, 0.7)
+	_hold_still(false)
+
+
+func _arrival() -> void:
+	var scene := get_tree().current_scene
+	scene.get("_spawner").call("spawn_exterminator") if scene.get("_spawner").has_method("spawn_exterminator") else null
+	await _roll("arrival", 16, 0.08)
+
+
+func _plate(kind: String, args: Array, count: int, gap: float) -> void:
+	var plates: Variant = get_tree().current_scene.get("plates")
+	if plates != null:
+		plates.callv(kind, args)
+	await _roll(kind, count, gap)
+	await _wait(1.0)
+
+
+func _landmark() -> void:
+	await _plate("landmark", ["granary"], 14, 0.08)
+
+
+func _boss() -> void:
+	await _plate("exterminator", ["catcher", "The Rat Catcher"], 18, 0.1)
+
+
+func _tiers() -> void:
+	for tier in [4, 6, 8, 10]:
+		await _plate("chain", [tier], 10, 0.08)
+
+
+func _death() -> void:
+	# The probe leaves at a death.
+	for node in get_tree().current_scene.get_children():
+		if node.get_script() != null and str(node.get_script().resource_path).ends_with("probe.gd"):
+			node.queue_free()
+	lead.set("god_mode", false)
+	lead.set("health", 0.1)
+	lead.call("hit", 5.0)
+	await _roll("death", 26, 0.1)

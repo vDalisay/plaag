@@ -28,7 +28,7 @@ const HINT_TIME := 8.0
 const VIGILANCE_TIERS := RoundDirector.VIGILANCE_TIERS
 const TIER_NEWS := ["The town is calm", "The town grows wary", "The town is alarmed", "The town is hunting you"]
 ## Banner: seconds to fade in, hold and fade out.
-const BANNER_TIMES := Vector3(0.6, 2.4, 0.9)
+const BANNER_TIMES := Vector3(0.6, 4.4, 0.9)
 ## Round title card: in, hold, out.
 const CARD_TIMES := Vector3(0.4, 1.8, 0.6)
 const TOAST_MAX := 3

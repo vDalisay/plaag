@@ -21,6 +21,8 @@ const GorgeVignette := preload("res://scripts/vfx/gorge_vignette.gd")
 ## reach (seen in every mode; only a Colony that has learnt to Feed breeds by it).
 const FEAST_SEEK := 5.0
 const FEAST_LEAD := 10.0
+## Only feasting, a follower takes its time over a body.
+const FEAST_SLOW := 2.4
 ## An Adult killed this near the Lead Rat stops the world for a blink, at most
 ## every FELL_GAP s (the longer gap for a big Colony).
 const FELL_NEAR := 3.5
@@ -261,7 +263,7 @@ func _sync_params() -> void:
 		bite_scale = float(run.call("stat", "swarm_bite_scale"))
 	var feast := is_feasting()
 	sim.configure({
-		"pup_maturity": pup_maturity, "feed_time": feed_time, "breed_cooldown": breed_cooldown,
+		"pup_maturity": pup_maturity, "feed_time": feed_time * (FEAST_SLOW if feast and not colony_feed else 1.0), "breed_cooldown": breed_cooldown,
 		"pup_feed_bonus": pup_feed_bonus if colony_feed else 0.0, "extra_pups_per_feed": extra_pups_per_feed,
 		"feed_seek_radius": maxf(feed_seek_radius, FEAST_SEEK) if feast else feed_seek_radius, "colony_feed": colony_feed or feast,
 		"feed_lead_radius": maxf(feed_lead_radius, FEAST_LEAD) if feast else feed_lead_radius,
@@ -342,7 +344,11 @@ func _send_corpses() -> void:
 	var positions := PackedVector3Array()
 	var meals := PackedInt32Array()
 	var max_meals := PackedInt32Array()
+	# What the Lead Rat is eating is the Lead Rat's.
+	var taken: Variant = lead.get("feeding_corpse") if _lead_ok() else null
 	for n: Node in get_tree().get_nodes_in_group("corpses"):
+		if n == taken:
+			continue
 		var c := n as Node3D
 		if c == null:
 			continue
@@ -518,10 +524,10 @@ func _update_gorging(delta: float) -> void:
 	# Followers at a body are a hum; the Lead Rat at one is a frenzy.
 	var want := 0.0
 	if lead_feed:
-		want = clampf(0.58 + eaten * 0.24 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
+		want = clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
 	elif feeders > 0:
 		want = minf(0.22, 0.08 + feeders * 0.008)
-	var rate := 4.5 if want > gorge_intensity else 7.0
+	var rate := 6.5 if want > gorge_intensity else 7.0
 	gorge_intensity = lerpf(gorge_intensity, want, 1.0 - exp(-rate * delta))
 	if gorge_intensity < 0.005:
 		gorge_intensity = 0.0
@@ -564,6 +570,9 @@ func on_lead_tore(at: Vector3, pull: Vector3) -> void:
 	Vfx.play(get_tree(), &"gore", at, pull, 1.5)
 	GameFeel.shake_camera(get_tree(), lerpf(0.10, 0.22, gorge_intensity))
 	GameFeel.punch_camera(get_tree(), pull, 0.20)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.has_method("lunge"):
+		cam.call("lunge", 1.1)
 	if _mouth != null:
 		_mouth.bite()
 

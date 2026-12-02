@@ -100,60 +100,69 @@ func _draw() -> void:
 		return
 	if Settings.effects_level >= 1:
 		_rats(k, grown, snap, calm)
-	var deep := (lerpf(0.0, 62.0, grown) + snap * 34.0 * grown) * k
+	var deep := (lerpf(0.0, 88.0, grown) + snap * 46.0 * grown) * k
 	_jaw(k, deep, false, grown)
 	_jaw(k, deep * 0.86, true, grown)
 
 
-## A gum of black with teeth cut out of it, bone with a black shadow side.
+## A gum of black with teeth cut out of it, bone with a black shadow side: long
+## fangs at the corners, a pair of incisors in the middle, all of them uneven.
 func _jaw(k: float, deep: float, lower: bool, grown: float) -> void:
 	if deep < 2.0:
 		return
 	var w := size.x
-	var teeth := 30
+	var teeth := 19
 	var flip := -1.0 if lower else 1.0
 	var base := size.y if lower else 0.0
+	var salt := 40.0 if lower else 3.0
 	var gum := PackedVector2Array([Vector2(-20, base - flip * 20.0)])
 	var tops: Array[float] = []
 	for i in teeth + 1:
 		var across := absf(i / float(teeth) - 0.5) * 2.0
 		# The mouth is a mouth: the corners close first.
-		var line := deep * lerpf(0.52, 1.5, across * across) * (0.86 + 0.28 * _rand(i, 3.0 + float(lower)))
+		var line := deep * lerpf(0.55, 1.35, across * across) * (0.80 + 0.40 * _rand(i, salt))
 		tops.append(line)
-		gum.append(Vector2(w * i / teeth, base + flip * line * 0.62))
+		gum.append(Vector2(w * i / teeth - 8.0 * k, base + flip * line * 0.50))
+		gum.append(Vector2(w * (i + 0.5) / teeth, base + flip * line * 0.74))
 	gum.append(Vector2(w + 20, base - flip * 20.0))
 	draw_colored_polygon(gum, Woodcut.INK_COLOR)
 	for i in teeth:
-		var pair := i == teeth / 2 or i == teeth / 2 - 1
-		var x0 := w * (i + 0.07) / teeth
-		var x1 := w * (i + 0.93) / teeth
-		var root0 := base + flip * tops[i] * 0.48
-		var root1 := base + flip * tops[i + 1] * 0.48
-		var lean := (_rand(i, 5.0 + float(lower)) - 0.5) * 20.0 * k
-		var long := (tops[i] + tops[i + 1]) * 0.5 * (0.55 + 0.55 * _rand(i, 7.0 + float(lower))) * (1.9 if pair else 1.0)
-		var tip_x := (x0 + x1) * 0.5 + lean
-		var tip_y := (root0 + root1) * 0.5 + flip * long
-		var bulge := (x1 - x0) * 0.10
-		var tooth := PackedVector2Array([Vector2(x0, root0), Vector2(x0 - bulge, lerpf(root0, tip_y, 0.42)),
-			Vector2(tip_x - (x1 - x0) * (0.26 if pair else 0.07), tip_y), Vector2(tip_x + (x1 - x0) * (0.22 if pair else 0.05), tip_y + flip * 2.0 * k),
-			Vector2(x1 + bulge, lerpf(root1, tip_y, 0.40)), Vector2(x1, root1)])
+		if _rand(i, salt + 17.0) < 0.07:
+			continue  # a gap
+		var pair := i == teeth / 2 or (i == teeth / 2 - 1 and lower)
+		var gap := 0.04 + 0.13 * _rand(i, salt + 2.0)
+		var x0 := w * (i + gap) / teeth
+		var x1 := w * (i + 1.0 - gap * 0.8) / teeth
+		var wide := x1 - x0
+		var root := base + flip * tops[i] * 0.34
+		var lean := (_rand(i, salt + 5.0) - 0.5) * 34.0 * k
+		var long := (tops[i] + tops[i + 1]) * 0.5 * (0.75 + 0.95 * _rand(i, salt + 7.0)) * (1.55 if pair else 1.0)
+		var tip := Vector2((x0 + x1) * 0.5 + lean, root + flip * long)
+		var blunt := 0.30 if pair else 0.05
+		var tooth := PackedVector2Array([Vector2(x0, root), Vector2(x0 - wide * 0.05, lerpf(root, tip.y, 0.30)), Vector2(lerpf(x0, tip.x, 0.50), lerpf(root, tip.y, 0.72)),
+			tip + Vector2(-wide * blunt, -flip * long * 0.04), tip + Vector2(wide * blunt, 0.0),
+			Vector2(lerpf(x1, tip.x, 0.42), lerpf(root, tip.y, 0.70)), Vector2(x1 + wide * 0.06, lerpf(root, tip.y, 0.28)), Vector2(x1, root)])
 		var rim := PackedVector2Array()
-		var mid := Vector2((x0 + x1) * 0.5, (root0 + tip_y) * 0.5)
+		var mid := Vector2((x0 + x1) * 0.5, lerpf(root, tip.y, 0.42))
 		for p in tooth:
-			rim.append(p + (p - mid).normalized() * 3.6 * k)
+			rim.append(p + (p - mid).normalized() * 5.5 * k)
 		draw_colored_polygon(rim, Woodcut.INK_COLOR)
 		draw_colored_polygon(tooth, Woodcut.BONE_COLOR)
-		# The shadow side and a cut or two down the tooth.
-		draw_colored_polygon(PackedVector2Array([Vector2(x1, root1), Vector2(x1 + bulge, lerpf(root1, tip_y, 0.40)),
-			Vector2(tip_x + 1.0, tip_y), Vector2(lerpf(x0, x1, 0.70), lerpf(root1, tip_y, 0.34))]), Woodcut.INK_COLOR)
-		var cut_x := lerpf(x0, x1, 0.30 + 0.2 * _rand(i, 9.0))
-		draw_colored_polygon(PackedVector2Array([Vector2(cut_x - 1.6 * k, root0), Vector2(cut_x + 1.6 * k, root0),
-			Vector2(lerpf(cut_x, tip_x, 0.6), lerpf(root0, tip_y, 0.5))]), Woodcut.INK_COLOR)
-		# Blood runs off every other tooth.
-		if _rand(i, 11.0 + float(lower)) < grown * 0.7:
-			var run := long * (0.35 + 0.5 * _rand(i, _beat % 7))
-			draw_colored_polygon(PackedVector2Array([Vector2(tip_x - 5.0 * k, tip_y - flip * long * 0.25), Vector2(tip_x + 5.0 * k, tip_y - flip * long * 0.25),
-				Vector2(tip_x + 2.4 * k, tip_y + flip * run * 0.5), Vector2(tip_x, tip_y + flip * run), Vector2(tip_x - 2.4 * k, tip_y + flip * run * 0.5)]), Woodcut.RED_COLOR)
+		# The shadow side, sawn by the knife, and cuts down the tooth.
+		draw_colored_polygon(PackedVector2Array([Vector2(x1, root), Vector2(x1 + wide * 0.06, lerpf(root, tip.y, 0.28)), Vector2(lerpf(x1, tip.x, 0.42), lerpf(root, tip.y, 0.70)),
+			tip + Vector2(wide * blunt, 0.0), Vector2(lerpf(x0, x1, 0.70), lerpf(root, tip.y, 0.62)), Vector2(lerpf(x0, x1, 0.82), lerpf(root, tip.y, 0.46)),
+			Vector2(lerpf(x0, x1, 0.64), lerpf(root, tip.y, 0.30)), Vector2(lerpf(x0, x1, 0.80), lerpf(root, tip.y, 0.14))]), Woodcut.INK_COLOR)
+		for n in 2:
+			var cut_x := lerpf(x0, x1, 0.18 + 0.24 * n + 0.08 * _rand(i, salt + 9.0 + n))
+			draw_colored_polygon(PackedVector2Array([Vector2(cut_x - 2.0 * k, root), Vector2(cut_x + 2.2 * k, root),
+				Vector2(lerpf(cut_x, tip.x, 0.5), lerpf(root, tip.y, 0.34 + 0.24 * _rand(i, salt + 11.0 + n)))]), Woodcut.INK_COLOR)
+		# Blood runs off some of them, more with every bite.
+		if _rand(i, salt + 11.0) < grown * 0.75:
+			var run := long * (0.25 + 0.55 * _rand(i, float(_beat % 7)))
+			var r := wide * 0.13
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-wide * 0.18, -flip * long * 0.38), tip + Vector2(wide * 0.14, -flip * long * 0.30),
+				tip + Vector2(r, flip * run * 0.5), tip + Vector2(r * 1.4, flip * run * 0.86), tip + Vector2(0.0, flip * run),
+				tip + Vector2(-r * 1.3, flip * run * 0.84), tip + Vector2(-r * 0.8, flip * run * 0.4)]), Woodcut.RED_COLOR)
 
 
 ## Rats push their heads in at the sides, worrying at what is in front of them.
@@ -176,7 +185,7 @@ func _rats(k: float, grown: float, snap: float, calm: bool) -> void:
 
 ## Red cuts and claw rakes in from the edges, struck anew with every pose.
 func _strokes(k: float, grown: float, calm: bool) -> void:
-	var n := int(26.0 * grown)
+	var n := int(34.0 * grown)
 	var pose := 0 if calm else _frame / 2
 	var middle := size * 0.5
 	for i in n:
@@ -184,10 +193,10 @@ func _strokes(k: float, grown: float, calm: bool) -> void:
 		var dir := Vector2(cos(turn), sin(turn))
 		# From the screen's edge inwards.
 		var reach := minf(middle.x / maxf(absf(dir.x), 0.001), middle.y / maxf(absf(dir.y), 0.001))
-		var long := lerpf(60.0, 170.0, _rand(i, 41.0 + pose)) * k * (0.5 + 0.6 * grown)
+		var long := lerpf(70.0, 230.0, _rand(i, 41.0 + pose)) * k * (0.5 + 0.6 * grown)
 		var out := middle + dir * (reach + 12.0)
 		var tip := middle + dir * (reach - long) + dir.orthogonal() * (_rand(i, 51.0 + pose) - 0.5) * 50.0 * k
-		var wide := lerpf(4.0, 13.0, _rand(i, 61.0)) * k
+		var wide := lerpf(5.0, 17.0, _rand(i, 61.0)) * k
 		var bone := i % 5 == 0
 		var side := dir.orthogonal() * wide
 		draw_colored_polygon(PackedVector2Array([out + side * 1.8, tip - dir * 8.0 * k, out - side * 1.8]), Woodcut.INK_COLOR)
