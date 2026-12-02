@@ -22,9 +22,10 @@ var look_left := 0.0
 var _index_wait := false
 ## Metres past the picture that must stand already, further along the Lead
 ## Rat's way, and that a street may stay once it has been built.
-const LOAD_MARGIN := 16.0
+const LOAD_MARGIN := 10.0
 const LOAD_AHEAD := 20.0
-const KEEP_MARGIN := 34.0
+const KEEP_MARGIN := 18.0
+const REST_MARGIN := 12.0      # further from the picture than this, people rest
 
 
 func _ready() -> void:
@@ -113,13 +114,25 @@ func _schedule(cell: Vector2i) -> void:
 	var here := Vector2(_rat.position.x, _rat.position.z) + ahead * 0.6
 	pending.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return here.distance_squared_to(Vector2(a * Chunk.SIZE)) < here.distance_squared_to(Vector2(b * Chunk.SIZE)))
-	var keep := view_rect(KEEP_MARGIN).grow(Chunk.SIZE * 0.5)
+	var keep := view_rect(KEEP_MARGIN).merge(want).grow(Chunk.SIZE * 0.5)
 	for at: Vector2i in chunks.keys():
 		if not keep.has_point(Vector2(at * Chunk.SIZE)) and maxi(absi(at.x - cell.x), absi(at.y - cell.y)) > 1:
 			chunk_unloading.emit(at, chunks[at])
 			retired.append(chunks[at])
 			chunks.erase(at)
 			dirty = true
+
+
+## Whoever is well out of the picture and has no quarrel stands still until the
+## camera comes their way: they cost nothing meanwhile.
+func _rest_far() -> void:
+	var awake := view_rect(REST_MARGIN)
+	for node: Node in get_tree().get_nodes_in_group("townsfolk"):
+		var p := node as Townsperson
+		if p == null or p.is_dead():
+			continue
+		var rests := not awake.has_point(Vector2(p.position.x, p.position.z)) and p._mode == Townsperson.Mode.WANDER and not p.always_fight and not p._infection.is_infected()
+		p.process_mode = Node.PROCESS_MODE_DISABLED if rests else Node.PROCESS_MODE_INHERIT
 
 
 func _begin_chunk(at: Vector2i) -> void:
@@ -221,6 +234,7 @@ func _process(delta: float) -> void:
 		if cell != centre or look_left <= 0.0:
 			look_left = 0.25
 			_schedule(cell)
+			_rest_far()
 		if active == null:
 			if not pending.is_empty():
 				_begin_chunk(pending.pop_front())

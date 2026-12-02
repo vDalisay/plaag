@@ -195,6 +195,7 @@ func _physics_process(delta: float) -> void:
 			if p.is_in_group("crowd") and p.get("door") != null:
 				continue
 			_popped += 1
+			print("TOWN_POP ", label(p), " at ", p.global_position, " t ", scene.director.elapsed, " view ", rect)
 			var l := label(p)
 			_pops[l] = int(_pops.get(l, 0)) + 1
 	_seen = seen_now
@@ -206,7 +207,7 @@ func _physics_process(delta: float) -> void:
 	for p: Node3D in get_tree().get_nodes_in_group("townsfolk"):
 		var id := p.get_instance_id()
 		_people += 1
-		if not wants(p):
+		if p.process_mode == PROCESS_MODE_DISABLED or not wants(p):
 			continue
 		var was: Array = _track.get(id, [[], false])
 		var path: Array = was[0]

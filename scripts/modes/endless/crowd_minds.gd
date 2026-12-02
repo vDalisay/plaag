@@ -424,7 +424,8 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	match p.task:
 		Person.RATS:
 			if nearest.is_finite() and gap > 2.0:
-				p.velocity = steer(p, nearest, pace)
+				# Between blows they brace instead of leaning on their neighbours.
+				p.velocity = steer(p, nearest, pace) if nearest.distance_squared_to(p.position) > 1.7 else Vector3.ZERO
 			else:
 				p.velocity = _approach(p, crowd.lead.position, gap, pace)
 			if gap < 2.6 and p.cooldown <= 0.0:
