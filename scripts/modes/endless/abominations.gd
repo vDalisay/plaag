@@ -7,8 +7,9 @@ const PAIRS := {
 	"rat_wheel": ["lash", "runner", "The Rat Wheel", "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."],
 	"caffa": ["mortar", "runner", "Caffa", "Every death loads the sling. Its victims launch the next volley."],
 	"danse": ["march", "runner", "Danse Macabre", "The fallen join the line. A dancer's kill births two Pups."],
-	"foundry": ["lash", "mortar", "The Bell Foundry", "A swinging bell hurls Skeletons from its lip. Every landing winds it faster."],
-	"clock": ["lash", "march", "The Ossuary Clock", "Two hands of bone sweep the street. Every twelfth strike deals sixteenfold Infection. Twelve dancers then strike around the dial. Their kills widen the remaining blows."],
+	"foundry": ["lash", "mortar", "The Bell Foundry", "A swinging bell hurls Shrouds from its lip. Every landing winds it faster."],
+	"clock": ["lash", "march", "The Ossuary Clock", "Two hands of bone sweep the street. Every twelfth strike deals sixteenfold Infection. Twelve Shrouds then strike around the dial. Their kills widen the remaining blows."],
+	"ship": ["mortar", "march", "The Plague Ship", "A galley sails the streets on a tide of rats, and the Lead Rat has the helm. It rams houses down. Surge is full ahead, and letting go drops the anchor."],
 }
 
 ## Pure picker/HUD query. The per-ingredient counts are clamped to the recipe.

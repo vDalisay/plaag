@@ -91,12 +91,12 @@ Lowering a person's Infection. Only Exterminators (the Plague Doctor among them)
 _Avoid_: Cure, heal
 
 **Corpse**:
-The body a person leaves in the street when their Infection reaches 100%. It holds one meal for the Colony (see **Feed**) and becomes a **Skeleton** once it has been eaten or left to rot.
+The body a person leaves in the street when their Infection reaches 100%. It holds one meal for the Colony (see **Feed**) and is gone once it has been eaten or left to rot.
 _Avoid_: Body, dead townsperson
 
-**Skeleton**:
-What a **Corpse** becomes after it has been eaten or left to rot: the person's bones lying where they fell, with the tool of their trade beside them. It is only set dressing and slowly fades away.
-_Avoid_: Bones (that is a currency), remains, carcass
+**Shroud**:
+A winding sheet sewn shut round a body, knotted over the head and stuffed with rats, whose tails and red eyes come out at the seams. Shrouds dance, ring and are hurled for the Colony in Endless; a Shroud that is struck or lands bursts, and its rats run out of the sheet. Death himself is the great Shroud with the scythe. Nothing in Plaag is drawn as a bare skeleton.
+_Avoid_: Skeleton, zombie, ghost, mummy
 
 **Hygiene**:
 A District-wide trait that makes people there harder to infect.
@@ -180,6 +180,18 @@ _Avoid_: Fusion, recipe upgrade
 
 **Abomination**:
 The first compatible pair of **Evolutions** from different **Archetypes** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination. It grows with every death after it wakes, takes a further form at set counts, and brings down the houses it empties.
+
+**Plague Ship**:
+The **Abomination** of the Grave Sling and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the black wave under its bow carries the **Crowd** along and heaps it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
+_Avoid_: Boat, ghost ship, pirate ship
+
+**Prey**:
+The animals an **Endless** run begins on, before its **Colony** is worth fearing: pigeons, hens, a pig, a stray dog and rival rats. Adults Bite them and the **Lead Rat** pounces on what it touches. They give **Blight** and births, and a beaten rival joins the **Colony**. None of them counts as a death, and they thin out after two and a half minutes.
+_Avoid_: Animals, critters, mobs, wildlife
+
+**Siege Cow**:
+A dead cow flung into the street from beyond the walls, by the **Perk** of that name. Nobody aims it, so it can land on the **Lead Rat** as well.
+_Avoid_: Meteor, cow bomb
 
 **Crowd**:
 The town coming out in numbers during an **Endless** run: more people with every minute, and more again the faster the **Colony** kills. They come in Bands.

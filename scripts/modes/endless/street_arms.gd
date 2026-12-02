@@ -19,6 +19,8 @@ const STEP_BUDGET := 10
 const TRAIL_CAP := 90
 const REACH := 46.0
 const CELL := 4.0
+const SPILLS := 26             # Shrouds bursting at once, as drawn
+const SPILL_TIME := 0.62
 const THUD_GAP := 0.07          # between two impacts that make their own marks
 
 var effects: Node
@@ -28,6 +30,7 @@ var figures: Figures
 var titan := Titan.new()
 var giants := Giants.new()
 var form := ""
+var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
 var active := false
 var depth := 0
 var cause := ""
@@ -37,6 +40,7 @@ var blast_force := 0.0
 var jobs: Array[Dictionary] = []
 var flights: Array[Dictionary] = []
 var stitches: Array[Dictionary] = []
+var spills: Array[Dictionary] = []
 var prey: Array[Node] = []
 var cells := {}
 var trail: Array[Vector3] = []
@@ -82,7 +86,7 @@ func setup(owner_effects: Node) -> void:
 	giants.setup(self)
 
 func gain(key: String) -> void:
-	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse"]:
+	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow"]:
 		active = true
 
 func overflow(count := 1) -> void:
@@ -110,7 +114,7 @@ func scale_damage() -> float:
 	var pilgrim: float = 1.0 + effects.amount("relic") * scene.fallen.size() * 0.4
 	var wounded: float = 1.0 + effects.amount("runt") * (lead.max_health - lead.health) * 0.12
 	return wealth * pilgrim * wounded * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0) \
-			* scene.chain.power() * (1.0 + 0.04 * fury)
+			* scene.chain.power() * (1.0 + 0.04 * fury) * lerpf(0.4, 1.0, scene.ripeness())
 
 ## All descendants carry the depth of the impact that caused them, including
 ## synchronous death payouts inside Infection.bite(). A fresh native Bite is 0.
@@ -141,6 +145,7 @@ func on_death(pos: Vector3) -> void:
 	titan.on_death(pos)
 	if form == "danse" and cause == "dancer":
 		effects.birth(2, pos)
+		burst(pos, 0.8, 3, false)
 	if depth >= DEPTH:
 		return
 	if form == "caffa" and (depth == 0 or flights.size() < FLIGHT_CAP / 2):
@@ -304,9 +309,7 @@ func _flight_tick(delta: float) -> void:
 				var pitch: float = floorf(float(f.t) * 10) * 0.5 * f.spin + 0.4
 				var center := pos + Vector3.UP * (1.3 + arc * (5.0 + girth))
 				var foot := center - Basis.from_euler(Vector3(pitch, yaw, 0.58)).y * size * 1.2
-				figures.draw_body("bones", foot, yaw, 0.58, size, pitch)
-				if form == "caffa" and f.depth == 0:
-					figures.draw_body("bier", foot, yaw, 0.58, size, pitch)
+				figures.draw_body("bundle", foot, yaw, 0.58, size, pitch)
 			else:
 				var pose := floori(clock * 12) % 4
 				figures.draw_body("rat", pos + Vector3.UP * (pose * 0.13 + arc * 0.6), yaw, 0, 1.9, -arc * 0.25)
@@ -316,11 +319,34 @@ func _flight_tick(delta: float) -> void:
 		var radius := ((4.6 + 0.6 * girth if form == "caffa" else 3.4 + 0.4 * girth) if shell else 2.8) * reach()
 		var struck := _sweep(f.end, radius, f.power, f.kind, f.depth, 8.0 + girth if shell else 5.0)
 		if shell:
+			burst(f.end, 1.0 + 0.12 * girth, 5 if f.depth == 0 else 3, f.depth < 2)
 			if form == "foundry":
 				winding = minf(8, winding + 1)
 			if f.depth == 0 and effects.amount("mortar_evolved"):
 				enqueue("shell", f.end, f.power * 0.8, 1, f.id)
 			thud(f.end, radius, struck, 0.16 + 0.03 * girth)
+
+## A Shroud splits along its seam: the rats in it run out, the sheet stays.
+func burst(at: Vector3, size: float, count: int, rag := true) -> void:
+	if not figures or spills.size() >= SPILLS:
+		return
+	spills.append({"pos": Vector3(at.x, 0.0, at.z), "t": 0.0, "n": count, "turn": randf() * TAU, "size": size})
+	if rag:
+		figures.drop_rag(at, size * 0.9)
+
+func _draw_spills(delta: float) -> void:
+	for i in range(spills.size() - 1, -1, -1):
+		var s := spills[i]
+		s.t += delta / SPILL_TIME
+		if s.t >= 1.0:
+			spills.remove_at(i)
+			continue
+		var t := floorf(float(s.t) * SPILL_TIME * 12.0) / (SPILL_TIME * 12.0)
+		for k: int in s.n:
+			var a: float = s.turn + TAU * k / s.n + 0.5 * t
+			var out := Vector3(cos(a), 0, sin(a))
+			var far := (0.3 + 3.4 * t * (1.2 - 0.4 * t)) * float(s.size)
+			figures.draw_body("rat", s.pos + out * far + Vector3.UP * maxf(0.0, sin(PI * minf(1.0, t * 2.2))) * 0.9, atan2(-out.x, -out.z), 0.0, 1.25 * float(s.size) * minf(1.0, (1.0 - t) * 4.0))
 
 ## An impact's mark and jolt. Budgeted: a barrage is one continuous rumble.
 func thud(at: Vector3, radius: float, struck: int, shake: float) -> void:
@@ -373,10 +399,9 @@ func _procession(strike: bool) -> void:
 	var count := 3 if effects.amount("march_evolved") else 1
 	for i in count:
 		var pos := along_trail(2.6 + i * 1.7)
-		var pose := sin((floorf(clock * 12.0) + i * 2.0) * 0.52)
 		var angle := phase + (PI if i % 2 else 0.0)
 		if figures:
-			figures.draw_dancer(pos, sin(angle * 2.0) * 0.7, pose, 1.0 + 0.08 * (i % 3))
+			figures.draw_dancer(pos, sin(angle * 2.0) * 0.7, floorf(clock * 12.0) + i * 4.0, 0.9 + 0.07 * (i % 3))
 		if strike:
 			_sweep(pos, 2.4 * reach(), 24 * effects.amount("march") * scale_damage(), "dancer")
 
@@ -432,7 +457,7 @@ func _process(delta: float) -> void:
 	if strike:
 		beat_left = maxf(0.09, 0.24 * haste())
 	if figures:
-		figures.begin(lead.position)
+		figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
 	_drain()
 	_flight_tick(delta)
 	if form != "":
@@ -443,6 +468,7 @@ func _process(delta: float) -> void:
 		if effects.amount("march") and not form in ["danse", "clock"]:
 			_procession(strike)
 	giants.tick(delta, strike)
+	cows.tick(delta)
 	mortar_left -= delta
 	if effects.amount("mortar") and mortar_left <= 0 and not form in ["caffa", "foundry"]:
 		mortar_left = 2.4 * haste()
@@ -455,6 +481,7 @@ func _process(delta: float) -> void:
 			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
 	if figures:
 		_draw_stitches()
+		_draw_spills(delta)
 		scene.crowd.volleys.draw(figures)
 		figures.finish()
 	peak_tests = maxi(peak_tests, tests)

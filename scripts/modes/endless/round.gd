@@ -21,6 +21,7 @@ const Meta := preload("res://scripts/modes/endless/meta.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
+var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
 var meter := preload("res://scripts/modes/endless/meter.gd").new()
@@ -36,6 +37,11 @@ var requests: Array[String] = []
 var banked := 0
 var hands := 0
 var next_hand := 0.0
+const START_ADULTS := 1
+const START_HEALTH := 4.0
+const START_CHUNK := 5.0
+const RIPE_SECONDS := 130.0
+const RIPE := 10               # Blight levels until it is fully grown
 const PICKS := 3                # at most in one hand
 const CARDS := 5
 const GAP_FIRST := 3.0
@@ -94,6 +100,7 @@ func configure_town() -> void:
 func _ready() -> void:
 	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
 	super()
+	_rat.grow(0.0)
 	_tint_swarm()
 	if DisplayServer.get_name() != "headless":
 		_warm_furnishings()
@@ -107,10 +114,11 @@ func _ready() -> void:
 				recipes[perk.id] = perk
 				recipes[perk.partner] = perk
 	rerolls += rank_of("reroll")
-	_rat.max_health += 2
+	# It wakes almost alone: one Adult, four hits, and a Bite that tickles.
+	_rat.max_health = START_HEALTH
 	_rat.health = _rat.max_health
 	_rat.invulnerable_time = 1.25
-	_colony.start_adults += rank_of("start")
+	_colony.start_adults = START_ADULTS + rank_of("start")
 	_colony.hide_unlocked = false
 	_colony.raid_unlocked = false
 	add_child(chain)
@@ -119,6 +127,8 @@ func _ready() -> void:
 	effects.setup(self, _colony, _rat, director)
 	add_child(crowd)
 	crowd.setup(self)
+	add_child(prey)
+	prey.setup(self)
 	$HUD.news = false
 	$HUD.add_mode_control(meter)
 	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
@@ -232,12 +242,32 @@ func _process(delta: float) -> void:
 ## One Blight level: what it births, and a Perk owed.
 func level_up() -> void:
 	level += 1
+	_ripen()
 	level_times.append(snappedf(director.elapsed, 0.1))
 	effects.birth(int(effects.amount("birth")))
 	if effects.amount("firstborn"):
 		for i in 4:
 			_colony.spawn_adult_at(_rat.position)
 	banked += 1
+
+## The first Blight levels make a Lead Rat of it: every second one a hit more,
+## every one a deeper Bite and a little more rat.
+func _ripen() -> void:
+	if level > RIPE:
+		return
+	if level % 2 == 0 and level <= 8 and not effects.amount("glass"):
+		_rat.max_health += 1
+		_rat.health += 1
+	effects.apply({})
+	_rat.grow(level / float(RIPE))
+
+## What one Bite adds before any Perk.
+func bite_chunk() -> float:
+	return lerpf(START_CHUNK, 15.0, ripeness())
+
+## 0..1: neither levels nor minutes alone make a grown Lead Rat.
+func ripeness() -> float:
+	return minf(1.0, minf(level / float(RIPE), director.elapsed / RIPE_SECONDS))
 
 func threshold() -> float:
 	return 6.0 + level * 1.1 + 0.08 * level * level + 0.01 * level * level * level

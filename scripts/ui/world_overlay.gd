@@ -289,7 +289,7 @@ func _draw_bars(cam: Camera3D) -> void:
 	var view := Rect2(Vector2.ZERO, size).grow(-4.0)
 	var seen := {}
 	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-		if n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd"):
+		if n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
 			continue
 		var body := n as Node3D
 		if body == null:

@@ -4,7 +4,9 @@ extends Node3D
 ## rimmed in ink. Shared meshes, one batch each. Poses step at twelve drawings a
 ## second, and whatever would hide the Lead Rat opens along the hatch.
 const RAT := preload("res://Assets/characters/swarm_rat/swarm_rat.glb")
-const BONES := preload("res://Assets/characters/skeleton/skeleton.glb")
+const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
+const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
+const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
@@ -12,24 +14,35 @@ const OLD_BONE := Color("d9c69c")
 const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
-const POOLS := {"rat": 640, "bones": 72, "dance_left": 96, "dance_right": 96, "bell": 12, "bier": 64, "hand": 8,
-	"stitch": 24, "frame": 6, "arm": 6, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320, "bolt": 340}
+const POOLS := {"rat": 720, "shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "great": 3, "rag": 48, "bell": 12, "hand": 8,
+	"stitch": 24, "frame": 6, "arm": 6, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320, "bolt": 340,
+	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
 var _beams := 0
+var _rags := 0
 var _inks: Array[ShaderMaterial] = []
 
 func _ready() -> void:
-	var skeleton := _stout(_mesh_of(BONES))
 	for key: String in POOLS:
 		var mesh: Mesh
 		match key:
 			"rat": mesh = _coat(_mesh_of(RAT), FUR, BONE, 0.15, true)
-			"bones": mesh = _bones(skeleton)
-			"dance_left": mesh = _bones(_dancer(skeleton, 1.0))
-			"dance_right": mesh = _bones(_dancer(skeleton, -1.0))
+			"shroud0", "shroud1", "shroud2", "shroud3": mesh = Shrouds.dancer(self, Shrouds.poses()[int(key)], BONE, INK, INK, INK, 0.045)
+			"ringer0", "ringer1": mesh = Shrouds.dancer(self, Shrouds.ringers()[int(key)], BONE, INK, INK, INK, 0.045)
+			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
+			"great": mesh = Shrouds.great(self, INK, BONE, BONE, BONE, 0.06)
+			"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
+			"hull": mesh = Ships.hull(self)
+			"mast": mesh = Ships.mast(self)
+			"main": mesh = Ships.mast(self, true)
+			"cow": mesh = Preys.cow(self)
+			"castle": mesh = Ships.castle(self)
+			"oar": mesh = Ships.oar(self)
+			"anchor": mesh = Ships.anchor(self)
+			"wave0", "wave1", "wave2": mesh = Ships.wave(self, int(key))
+			"swell0", "swell1", "swell2": mesh = Ships.swell(self, int(key))
 			"bell": mesh = _bell()
-			"bier": mesh = _bier()
 			"hand": mesh = _clock_hand()
 			"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
 			"frame": mesh = _frame()
@@ -51,7 +64,7 @@ func _ready() -> void:
 		if key == "rat":
 			for i in mm.instance_count:
 				mm.set_instance_color(i, [FUR, Color("2a231f"), Color("6a594a")][i % 3])
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key in ["rat", "bell", "frame", "arm"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key in ["rat", "bell", "frame", "arm", "hull", "mast", "cow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		pools[key] = mm
 		counts[key] = 0
@@ -69,98 +82,26 @@ func ink(tint: Color, rim: Color, width: float, tones := true, running := false)
 	body.set_shader_parameter("vertex_tones", tones)
 	_inks.append(body)
 	if width > 0.0:
-		var edge := ShaderMaterial.new()
-		edge.shader = RIM
-		edge.set_shader_parameter("tint", rim)
-		edge.set_shader_parameter("rim_width", width)
-		body.next_pass = edge
-		_inks.append(edge)
+		body.next_pass = self.rim(rim, width)
 	if running:
 		for m: ShaderMaterial in [body, body.next_pass]:
 			m.set_shader_parameter("running", true)
 			m.set_shader_parameter("run_offsets", Colony.RAT_VAT)
 	return body
 
+func rim(tint: Color, width: float) -> ShaderMaterial:
+	var edge := ShaderMaterial.new()
+	edge.shader = RIM
+	edge.set_shader_parameter("tint", tint)
+	edge.set_shader_parameter("rim_width", width)
+	_inks.append(edge)
+	return edge
+
 func _coat(source: Mesh, tint: Color, rim: Color, width: float, running := false) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for surface in source.get_surface_count():
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(surface))
 		result.surface_set_material(surface, ink(Color.WHITE if running else tint, rim, width, running, running))
-	return result
-
-## Bone with ink in the sockets: only the bone carries the rim.
-func _bones(source: Mesh) -> ArrayMesh:
-	var result := ArrayMesh.new()
-	for surface in source.get_surface_count():
-		var arrays := source.surface_get_arrays(surface)
-		arrays[Mesh.ARRAY_BONES] = null
-		arrays[Mesh.ARRAY_WEIGHTS] = null
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var dark := source.surface_get_material(surface).resource_name.begins_with("Ink")
-		result.surface_set_material(surface, ink(INK if dark else BONE, INK, 0.0 if dark else 0.04, false))
-	return result
-
-## One normal for every corner that stands in the same place, so a rim stays whole.
-func _smooth(points: PackedVector3Array, normals: PackedVector3Array) -> void:
-	var sums := {}
-	for i in points.size():
-		var key := (points[i] * 500.0).round()
-		sums[key] = sums.get(key, Vector3.ZERO) + normals[i]
-	for i in points.size():
-		var sum: Vector3 = sums[(points[i] * 500.0).round()]
-		if sum.length_squared() > 0.001:
-			normals[i] = sum.normalized()
-
-## The authored Skeleton cut for the block: thick bones under a great skull, so
-## it still reads as a Skeleton from over the roofs.
-func _stout(source: Mesh) -> ArrayMesh:
-	var result := ArrayMesh.new()
-	for surface in source.get_surface_count():
-		var arrays := source.surface_get_arrays(surface)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var dark := source.surface_get_material(surface).resource_name.begins_with("Ink")
-		_smooth(points, normals)
-		for i in points.size():
-			var p := points[i] + (Vector3.ZERO if dark else normals[i] * 0.028)
-			if p.y > 2.02:
-				p = Vector3(p.x * 1.3, 2.02 + (p.y - 2.02) * 1.25, p.z * 1.3 - (0.06 if dark else 0.0))
-			points[i] = p
-		arrays[Mesh.ARRAY_VERTEX] = points
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		result.surface_set_material(surface, source.surface_get_material(surface))
-	return result
-
-## Bake two kicks from the authored Skeleton at Round load. The lower legs
-## cross the silhouette and the forearms rise out of the rib cage.
-func _dancer(source: Mesh, step: float) -> ArrayMesh:
-	var result := ArrayMesh.new()
-	for surface in source.get_surface_count():
-		var arrays := source.surface_get_arrays(surface)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		for i in points.size():
-			var p := points[i]
-			var side := signf(p.x)
-			var pivot: Vector3
-			var turn: Basis
-			if absf(p.x) > 0.37 and p.y < 1.95:
-				pivot = Vector3(side * 0.39, 1.88, 0)
-				turn = Basis(Vector3.BACK, side * (0.95 + 0.45 * step * side))
-			elif p.y < 1.17:
-				pivot = Vector3(side * 0.18, 1.17, 0)
-				turn = Basis(Vector3.RIGHT, 0.85 * step * side) * Basis(Vector3.BACK, side * 0.2)
-			else:
-				continue
-			points[i] = pivot + turn * (p - pivot)
-			normals[i] = turn * normals[i]
-		arrays[Mesh.ARRAY_VERTEX] = points
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_BONES] = null
-		arrays[Mesh.ARRAY_WEIGHTS] = null
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		result.surface_set_material(surface, source.surface_get_material(surface))
 	return result
 
 func _box(size: Vector3, tint: Color, rim: Color, width: float) -> ArrayMesh:
@@ -199,8 +140,8 @@ func _frame() -> ArrayMesh:
 	st.set_material(ink(FUR, BONE, 0.13, false))
 	return st.commit()
 
-## Its throwing arm, pivoting at the origin: long end along +Z, a cage of skulls
-## for a counterweight on the short one.
+## Its throwing arm, pivoting at the origin: long end along +Z, a cage of
+## knotted heads for a counterweight on the short one.
 func _arm() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var st := SurfaceTool.new()
@@ -282,17 +223,6 @@ func _clock_hand() -> ArrayMesh:
 	st.commit(mesh)
 	return mesh
 
-## A stretcher taller than the passenger. Empty spaces between the timber
-## rails keep the skull and rib cage silhouetted when the bier turns over.
-func _bier() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for plank in [Vector4(-0.49, 1.15, 0.15, 3.3), Vector4(0.49, 1.15, 0.15, 3.3),
-			Vector4(0, 0.22, 1.2, 0.22), Vector4(0, 1.1, 1.25, 0.24), Vector4(0, 1.85, 1.15, 0.24)]:
-		_beam(st, Vector3(plank.z, plank.w, 0.17), Transform3D(Basis.IDENTITY, Vector3(plank.x, plank.y, -0.16)))
-	st.set_material(ink(FUR, BONE, 0.10, false))
-	return st.commit()
-
 func _cast(st: SurfaceTool, profile: Array, colours: Array) -> void:
 	for row in profile.size() - 1:
 		for side in 18:
@@ -353,10 +283,22 @@ func place(key: String, xf: Transform3D) -> void:
 func draw_body(key: String, pos: Vector3, yaw: float, lean: float, size: float, pitch := 0.0) -> void:
 	place(key, Transform3D(Basis.from_euler(Vector3(pitch, yaw, lean)).scaled(Vector3.ONE * size), pos))
 
-## A Skeleton on its feet, thrown back so that its face looks up at the page.
-func draw_dancer(pos: Vector3, turn: float, pose: float, size: float) -> void:
-	var stand := Basis(Vector3.RIGHT, -0.55) * Basis(Vector3.UP, PI + turn) * Basis(Vector3.BACK, pose * 0.4)
-	place("dance_left" if pose >= 0.0 else "dance_right", Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(pose) * 0.42))
+## A Shroud on its feet, thrown back so that what looks out of its hood looks up
+## at the page. `beat` counts drawings: four poses a measure, swung like a puppet.
+func draw_dancer(pos: Vector3, turn: float, beat: float, size: float, kind := "shroud", swing := 1.0) -> void:
+	var t := beat * PI / 6.0
+	var stand := Basis(Vector3.RIGHT, -0.52) * Basis(Vector3.BACK, sin(t) * 0.22 * swing) * Basis(Vector3.UP, turn * 0.5 + sin(t * 0.5) * 0.35)
+	var pose := posmod(floori(beat / 3.0), 4)
+	if kind == "ringer":
+		pose = posmod(floori(beat / 4.0), 2)
+	place(kind + str(pose), Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(sin(t)) * 0.34 * size * swing))
+
+## The sheet a burst Shroud leaves lying, until enough more have burst.
+func drop_rag(at: Vector3, size: float) -> void:
+	var mm: MultiMesh = pools["rag"]
+	mm.set_instance_transform(_rags % POOLS["rag"], Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * size), Vector3(at.x, 0.06, at.z)))
+	_rags += 1
+	mm.visible_instance_count = mini(_rags, POOLS["rag"])
 
 ## A bar from one point to another.
 func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
@@ -368,5 +310,5 @@ func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 
 func finish() -> void:
 	for key in pools:
-		if key != "beam":
+		if key != "beam" and key != "rag":
 			(pools[key] as MultiMesh).visible_instance_count = counts[key]

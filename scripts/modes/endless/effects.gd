@@ -102,7 +102,7 @@ func apply(changes: Dictionary) -> void:
 			"scrap_radius":
 				for item in get_tree().get_nodes_in_group("scraps"):
 					item.pickup_radius += n
-	colony.set_bite_stats(1.6 + amount("bite_range"), maxf(0.25, 1.2 + amount("bite_cooldown")), 15 + amount("bite_chunk"), 0.5 + amount("breaker") * 0.6)
+	colony.set_bite_stats(1.6 + amount("bite_range"), maxf(0.25, 1.2 + amount("bite_cooldown")), round_node.bite_chunk() + amount("bite_chunk"), 0.5 + amount("breaker") * 0.6)
 
 func birth(count: int, pos := Vector3.INF) -> void:
 	for i in count:
@@ -254,6 +254,8 @@ func _physics_process(delta: float) -> void:
 					entry = gate
 			hunter.position = entry
 	ticks += 1
+	if director.elapsed < round_node.RIPE_SECONDS + 1.0:
+		apply({})
 	if amount("echo") and ticks % 2 == 0:
 		_queue_area({"pos": lead.position, "radius": 5, "power": 28, "life": 3, "cloud": true, "mend": true})
 	lead.health = minf(lead.max_health, lead.health + 0.14 * amount("regen"))

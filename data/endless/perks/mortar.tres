@@ -6,11 +6,11 @@
 script = ExtResource("1")
 id = "mortar"
 title = "Grave Sling"
-text = "Hurl a Skeleton in a high arc every 2.4 s. It Bites for 32 Infection per stack on landing."
+text = "Hurl a Shroud in a high arc every 2.4 s. It Bites for 32 Infection per stack on landing."
 archetype = "Contagion"
 partner = "shard"
 evolution = "Flying Wake"
-evolved_text = "A landing throws a second Skeleton at the next living target."
+evolved_text = "A landing throws a second Shroud at the next living target."
 evolved_hook = "mortar_evolved"
 max_stacks = 3
 effects = {"mortar":1}

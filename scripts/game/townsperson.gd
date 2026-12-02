@@ -764,32 +764,13 @@ static func plague_amount(value: float) -> float:
 	return lerpf(0.18, 0.85, smoothstep(0.0, 100.0, value))
 
 
-## Eaten or rotted: the Corpse becomes a Skeleton lying where it fell, with the
-## tools of its trade beside it, and fades after SKELETON_TIME (docs/adr/0002).
+## Eaten or rotted: the Corpse is gone. No bones are drawn any more
+## (docs/adr/0004): what the town buries, it buries sewn in a Shroud.
 func _to_skeleton() -> void:
 	remove_from_group("corpses")
 	meals_left = 0
 	Vfx.detach_from(get_tree(), &"corpse_flies", self)
-	if not ResourceLoader.exists(SKELETON_PATH):
-		_dissolve()
-		return
-	_visual.position = Vector3.ZERO
-	_visual.rotation = Vector3.ZERO
-	_visual.scale = Vector3(0.62, 0.68, 0.72)
-	_model.become_skeleton(load(SKELETON_PATH) as PackedScene)
-	_skeleton_left = SKELETON_TIME
-	add_to_group("skeletons")
-	var all := get_tree().get_nodes_in_group("skeletons")
-	if all.size() > MAX_SKELETONS:
-		var oldest: Node = null
-		var least := INF
-		for n in all:
-			var left: Variant = n.get("_skeleton_left")
-			if n != self and (left is float) and float(left) < least:
-				least = float(left)
-				oldest = n
-		if oldest != null and oldest.has_method("_dissolve"):
-			oldest.call("_dissolve")
+	_dissolve()
 
 
 ## The concept-sheet model for what this person carries, or null.

@@ -9,6 +9,7 @@ const COLLAPSES := 2            # houses coming down in the same instant
 const DIAL := 12
 
 var arms: Node
+var ship: RefCounted
 var scene: Node
 var lead: Node3D
 var form := ""
@@ -48,6 +49,8 @@ func awaken(key: String) -> void:
 	stage = 0
 	since = 0.0
 	angle = arms.phase
+	if key == "ship":
+		ship = preload("res://scripts/modes/endless/plague_ship.gd").new(self)
 
 
 func on_death(pos: Vector3) -> void:
@@ -87,6 +90,7 @@ func tick(delta: float, strike: bool) -> void:
 		"danse": _danse(delta, strike)
 		"foundry": _foundry(delta, strike)
 		"clock": _clock(delta, strike)
+		"ship": ship.tick(delta, strike)
 
 
 # ------------------------------------------------------------------ The Rat Wheel
@@ -205,7 +209,7 @@ func _caffa(delta: float) -> void:
 		arms.figures.place("arm", Transform3D((stand * Basis(Vector3.RIGHT, -PI - swing) * Basis(Vector3.UP, 0.0)).scaled(Vector3.ONE * size), pivot))
 		if t > 0.75 or throw >= 1.0:
 			var tip := pivot + (stand * Basis(Vector3.RIGHT, -PI - swing)).z * 4.7 * size
-			arms.figures.draw_body("bones", tip - Vector3.UP * size, yaw, 0.6, size * 0.8, 1.2)
+			arms.figures.draw_body("bundle", tip - Vector3.UP * size, yaw, 0.6, size * 0.8, 1.2)
 		for k in 8:
 			var turn := TAU * k / 8
 			var foot := at + Vector3(cos(turn) * 1.5, 0.1, sin(turn) * 1.9) * size
@@ -250,9 +254,8 @@ func _danse(delta: float, strike: bool) -> void:
 			var band := i % maxi(1, count / 20 + 1)
 			var place: Vector3 = arms.hand(angle * (1.0 if band % 2 == 0 else -0.8) + TAU * i / count, (6.0 + band * 2.6) * arms.reach())
 			pos = pos.lerp(place, ringing)
-		var pose := sin((drawing + i * 2.0) * 0.52)
 		if arms.figures:
-			arms.figures.draw_dancer(pos, sin(a * 2.0 + i) * 0.8, pose, size * (1.0 + 0.10 * (i % 3)))
+			arms.figures.draw_dancer(pos, sin(a * 2.0 + i) * 0.8, drawing + i * 2.0, size * 0.9 * (1.0 + 0.10 * (i % 3)))
 		if strike and (i + int(drawing)) % (1 + count / 24) == 0:
 			arms._sweep(pos, 2.6 * size * arms.reach(), power, "dancer", 0, 6.0)
 	# Death walks beside the line with his scythe, always in sight.
@@ -271,8 +274,8 @@ func _danse(delta: float, strike: bool) -> void:
 	var lean := 0.55 * sin(floorf(reap * 10.0) / 10.0 * TAU)
 	if arms.figures:
 		var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, lean * 0.25)
-		arms.figures.place("bones", Transform3D((stand * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * tall), at + Vector3.UP * 0.15 * absf(lean)))
-		var grip := at + stand * Vector3(0.75, 1.5, 0.3) * tall
+		arms.figures.place("great", Transform3D((stand * Basis(Vector3.UP, lean * 0.3)).scaled(Vector3.ONE * tall), at + Vector3.UP * 0.15 * absf(lean)))
+		var grip := at + stand * Vector3(0.84, 1.66, 0.52) * tall
 		arms.figures.place("scythe", Transform3D((stand * Basis(Vector3.BACK, lean - 0.2)).scaled(Vector3.ONE * tall * 1.05), grip))
 	if strike:
 		arms._sweep(at, 3.4 * tall, power * 3.0, "dancer", 0, 8.0 + tall)
@@ -284,7 +287,7 @@ func _bells() -> int:
 
 
 ## Bells swung round on a chain of rats. Each toll is a wave that can be seen,
-## and throws Skeletons from the lip.
+## and throws Shrouds from the lip.
 func _foundry(delta: float, strike: bool) -> void:
 	var size := 1.9 * pow(_girth, 0.68)
 	var orbit: float = (3.0 + size * 1.05) * arms.reach()
@@ -323,8 +326,8 @@ func _hands() -> Array:
 	return [[1.0, 1.0], [0.68, -2.0], [0.86, 0.5], [0.55, -3.2]].slice(0, [2, 2, 3, 3, 4, 4][stage])
 
 
-## Hands of bone over the roofs. Twelve dead stand round the dial, and at
-## midnight they come down on it one after another.
+## Hands of bone over the roofs. Twelve Shrouds ring the hours round the dial,
+## and at midnight they come down on it one after another.
 func _clock(delta: float, strike: bool) -> void:
 	var length: float = 8.5 * pow(_girth, 0.62) * arms.reach()
 	angle = fmod(angle + delta * (1.7 + 0.12 * stage) / lerpf(1.0, arms.haste(), 0.5), TAU * 10.0)
@@ -358,10 +361,9 @@ func _clock(delta: float, strike: bool) -> void:
 			arms.figures.draw_bar("link", lead.position + out * (face - (2.6 if k % 2 else 1.2)), lead.position + out * (face - 0.8), 1.6 if k % 2 else 0.9)
 		for k in DIAL:
 			var a := TAU * k / DIAL + angle * 0.12
-			var pose := sin((floorf(arms.clock * 12.0) + k * 3.0) * 0.52)
 			var at: Vector3 = lead.position + Vector3(cos(a), 0, sin(a)) * face
 			var lit := k <= toll
-			arms.figures.draw_dancer(at, sin(a * 2.0) * 0.6, pose * (1.5 if lit else 0.6), tall * (1.35 if lit else 0.95))
+			arms.figures.draw_dancer(at, sin(a * 2.0) * 0.4, floorf(arms.clock * 12.0) + k * 3.0, tall * (1.25 if lit else 0.9), "ringer", 1.3 if lit else 0.5)
 	if strike:
 		for k in DIAL:
 			if (k + toll) % 3 == 0:
@@ -413,7 +415,7 @@ func _midnight(delta: float) -> void:
 		for i in range(maxi(0, hour - 4), hour):
 			var a := dial_angle + TAU * i / DIAL
 			var point := dial_origin + Vector3(cos(a), 0, sin(a)) * radius
-			arms.figures.draw_dancer(point, 0.0, 1.2 if i % 2 else -1.2, tall * (1.0 - 0.15 * (hour - 1 - i)))
+			arms.figures.draw_dancer(point, 0.0, 4.0 if i == hour - 1 else 0.0, tall * (1.0 - 0.15 * (hour - 1 - i)), "ringer", 0.0)
 
 
 # ------------------------------------------------------------------ houses

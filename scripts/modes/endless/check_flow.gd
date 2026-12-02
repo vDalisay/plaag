@@ -250,7 +250,7 @@ func exercise() -> void:
 			break
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
-	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 4 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 2 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
