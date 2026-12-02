@@ -9,7 +9,7 @@ const BLACK := Color("1a1410")
 const BONE := Color("f4e6c3")
 const FRAME := 1.0 / 12.0
 const SEAL := 3.3
-const STAKES := 14
+const STAKES := 16
 
 static var _mats := {}
 
@@ -43,8 +43,15 @@ func setup(of: String, size: float) -> void:
 		var stake := Node3D.new()
 		stake.rotation.y = TAU * i / STAKES
 		_stakes.add_child(stake)
-		_mesh(stake, _spike(0.24, 1.9), BONE, Vector3(0, 0, 2.5), Vector3(0.28, 0, 0))
-		_mesh(stake, _spike(0.36, 1.75), BLACK, Vector3(0, -0.05, 2.42), Vector3(0.28, 0, 0))
+		# Outside the cloak, leaning out, cut both ways so that none is edge on.
+		for turn: float in [0.0, PI * 0.5]:
+			var blade := Node3D.new()
+			blade.position = Vector3(0, 0.1, 3.75)
+			blade.rotation = Vector3(0.5, turn, 0)
+			stake.add_child(blade)
+			_mesh(blade, _spike(0.66, 2.7), BLACK, Vector3(0, -0.1, 0))
+			for face: float in [-0.05, 0.05]:
+				_mesh(blade, _spike(0.46, 2.4), BONE, Vector3(0, 0, face))
 	_stakes.visible = false
 	_pose()
 

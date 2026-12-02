@@ -57,6 +57,10 @@ func _arguments() -> void:
 		var from: float = scene.director.elapsed
 		boss.beaten.connect(func() -> void:
 			print("TOWN_BOSS ", boss.name, " beaten after ", snappedf(scene.director.elapsed - from, 0.1), " s of which fought ", snappedf(scene.director.elapsed - float(boss.get_meta("bitten", from)), 0.1), " hunt ", scene.hunts, " colony ", scene._colony.adult_count + scene._colony.pup_count))
+		boss.get_node("Infection").warded.connect(func(_phase: int) -> void:
+			for k in 4:
+				_shots.append(scene.director.elapsed + 0.3 + k * 0.7)
+			_shots.sort())
 		boss.get_node("Infection").bitten.connect(func(_c: float) -> void:
 			if not boss.has_meta("bitten"):
 				boss.set_meta("bitten", scene.director.elapsed)))
