@@ -117,16 +117,18 @@ static func part_arrays(mesh: Mesh, surface: int) -> Array:
 		var k := "cyl|%s|%s|%s|%d|%d|%s|%s" % [cyl.top_radius, cyl.bottom_radius, cyl.height, cyl.radial_segments,
 			cyl.rings, cyl.cap_top, cyl.cap_bottom]
 		return [_shape(k, func() -> PrimitiveMesh: return cyl.duplicate() as PrimitiveMesh), Transform3D()]
-	if mesh.resource_path == "":
-		return [mesh.surface_get_arrays(surface), Transform3D()]
-	# A kit piece stands in every street: read its buffers back only once.
-	return [_shape("%d|%d" % [mesh.get_instance_id(), surface], func() -> Array: return mesh.surface_get_arrays(surface)), Transform3D()]
+	# A kit piece stands in every street: read its buffers back only once, and
+	# keep them with it.
+	var kept := StringName("arrays_%d" % surface)
+	if not mesh.has_meta(kept):
+		mesh.set_meta(kept, mesh.surface_get_arrays(surface))
+	return [mesh.get_meta(kept), Transform3D()]
 
 
 static func _shape(key: String, make: Callable) -> Array:
 	if not _shapes.has(key):
-		var made: Variant = make.call()
-		_shapes[key] = (made as PrimitiveMesh).get_mesh_arrays() if made is PrimitiveMesh else made
+		var m: PrimitiveMesh = make.call()
+		_shapes[key] = m.get_mesh_arrays()
 	return _shapes[key]
 
 
