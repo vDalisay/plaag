@@ -10,12 +10,13 @@ float wind_pose(vec2 anchor) {
 
 // Advect a smooth one-dimensional value-noise field through the square.
 float wind_field(vec2 anchor, float t) {
-    float x = dot(anchor,wind_direction)/12. - t*.55;
+    // Slow air: a gust takes several seconds to cross a street.
+    float x = dot(anchor,wind_direction)/16. - t*.24;
     float i = floor(x);
     float u = smoothstep(0.,1.,fract(x));
     float k = mod(i,251.);
     float j = mod(i+1.,251.);
     float a = mod(k*k*17.+k*73.+219.,251.)/250.;
     float b = mod(j*j*17.+j*73.+219.,251.)/250.;
-    return wind_base + 1.35*smoothstep(.18,.78,mix(a,b,u));
+    return wind_base + .82*smoothstep(.18,.86,mix(a,b,u));
 }

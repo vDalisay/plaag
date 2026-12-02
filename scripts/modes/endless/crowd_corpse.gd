@@ -4,12 +4,14 @@ extends Node3D
 var max_meals := 1
 var meals_left := 0
 var age := 0.0
+var eaten := false
 
 
 func take_meal() -> bool:
 	if meals_left <= 0:
 		return false
 	meals_left = 0
+	eaten = true
 	remove_from_group("corpses")
 	var colony := get_tree().get_first_node_in_group("colony")
 	if colony:

@@ -71,7 +71,7 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed",
+	&"endless_crater", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
@@ -137,6 +137,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
 		&"gore": _gore(pos, flat, scale)
 		&"gnawed": _gnawed(pos, scale)
+		&"fell": areas.add(A.STAR, pos, 0.9, 0.2)
 		&"bite": _bite(pos, flat, scale, false)
 		&"lead_bite": _bite(pos, flat, scale, true)
 		&"infect": _infect(pos)

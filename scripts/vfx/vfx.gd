@@ -72,6 +72,7 @@ var _test_left := 1.0
 var _test_i := 0
 var _built := false
 var _film := -1.0
+var _stir_tick := 0
 var _perf := false
 var _perf_us := 0
 var _perf_frames := 0
@@ -288,6 +289,7 @@ func _process(delta: float) -> void:
 	decals.update(delta)
 	flies.update(delta)
 	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
+	_stir_water(lead)
 	areas.update(delta, get_tree(), lead.global_position if lead != null else Vector3.ZERO)
 	if _perf:
 		_perf_us += Time.get_ticks_usec() - t0
@@ -301,6 +303,29 @@ func _process(delta: float) -> void:
 			_perf_frames = 0
 	if _test or _grid:
 		_update_test(delta)
+
+
+## Who stands at the water makes rings in it (shaders/ink/ink_water.gdshader).
+func _stir_water(lead: Node3D) -> void:
+	_stir_tick += 1
+	if _stir_tick % 5 != 0 or lead == null or DisplayServer.get_name() == "headless":
+		return
+	var life := PackedVector4Array()
+	var add := func(at: Vector3, how: float) -> void:
+		if life.size() < 16:
+			life.append(Vector4(at.x, at.z, how, 0.0))
+	add.call(lead.global_position, 1.0)
+	var colony := get_tree().get_first_node_in_group("colony")
+	if colony != null and colony.get("sim") != null:
+		for at: Vector3 in colony.call("sample_adult_positions", 9):
+			add.call(at, 0.7)
+	var folk := get_tree().get_nodes_in_group("townsfolk")
+	for i in mini(6, folk.size()):
+		add.call((folk[(i * 7 + _stir_tick) % folk.size()] as Node3D).global_position, 0.9)
+	for deep: bool in [false, true]:
+		var water := Ink.water_material(deep)
+		water.set_shader_parameter("life", life)
+		water.set_shader_parameter("life_count", life.size())
 
 
 func _update_test(delta: float) -> void:

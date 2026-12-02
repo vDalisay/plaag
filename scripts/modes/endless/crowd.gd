@@ -11,6 +11,7 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const Stains := preload("res://scripts/modes/endless/stains.gd")
+const Bodies := preload("res://scripts/modes/endless/bodies.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 
 const CAP := 440                # alive at once
@@ -71,6 +72,7 @@ var lead: Node3D
 var colony: Colony
 var figures: Figures
 var stains: Stains
+var bodies: Bodies
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
@@ -117,6 +119,9 @@ func setup(owner_scene: Node) -> void:
 		add_child(figures)
 		stains = Stains.new()
 		add_child(stains)
+		bodies = Bodies.new()
+		add_child(bodies)
+		bodies.setup(figures, stains, colony)
 	for i in MEALS:
 		var corpse := Corpse.new()
 		add_child(corpse)
@@ -619,9 +624,12 @@ func _fall(p: Person) -> void:
 		toss = out * arms.blast_force * dice.randf_range(0.6, 1.25) + Vector3.UP * arms.blast_force * dice.randf_range(0.7, 1.15)
 	var at := p.position
 	_send_off(p)
+	var meal: Corpse = null
 	for corpse in _meals:
 		if corpse.meals_left == 0:
+			meal = corpse
 			corpse.meals_left = 1
+			corpse.eaten = false
 			corpse.age = 0.0
 			corpse.position = at
 			corpse.add_to_group("corpses")
@@ -629,10 +637,10 @@ func _fall(p: Person) -> void:
 	if not figures:
 		return
 	if _flung.size() >= FLUNG:
-		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value)
+		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal})
 
 
 func _step_flung(delta: float) -> void:
@@ -664,12 +672,11 @@ func _step_flung(delta: float) -> void:
 				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed)
 		else:
 			_flung.remove_at(i)
-			_rest(f.role, xf, f.seed)
+			_rest(f.role, xf, f.seed, f.meal)
 
 
-func _rest(role: String, xf: Transform3D, seed_value: float) -> void:
-	figures.lay(role, xf, seed_value)
-	stains.add(xf.origin, seed_value)
+func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null) -> void:
+	bodies.lay(role, xf, seed_value, meal)
 
 
 func _draw_person(p: Person, pose_clock: int) -> void:

@@ -18,6 +18,12 @@ uniform float shade_tone : hint_range(0.3, 1.0) = 0.92;
 uniform float hatch_strength : hint_range(0.0, 1.0) = 0.8;
 uniform float hatch_spacing = 0.09;
 
+// Where the dead lie (scripts/vfx/body_field.gd): rats climb over them, and are
+// drawn a hand's breadth in front of them.
+uniform sampler2D body_field : filter_linear, repeat_enable, hint_default_black;
+uniform float body_span = 128.0;
+uniform float body_most = 0.5;
+
 uniform float hatch_angle = 0.785;
 
 varying vec3 v_local;
@@ -46,6 +52,12 @@ void vertex() {
 		VERTEX.z += shoulder * (-0.13 + 0.24 * pull);
 	}
 	v_local = VERTEX;
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float heap = textureLod(body_field, at.xz / body_span, 0.0).r;
+	VERTEX.y += heap * body_most / max(length(MODEL_MATRIX[1].xyz), 0.05);
+	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	view.z += 0.35 * heap;
+	POSITION = PROJECTION_MATRIX * view;
 }
 
 void fragment() {

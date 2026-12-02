@@ -32,6 +32,8 @@ const ORTHO_BACKOFF := 70.0
 ## Shake falls off at this rate (1/s) and wobbles at SHAKE_FREQ Hz.
 @export var shake_decay := 9.0
 const SHAKE_FREQ := 24.0
+## How far the view closes in on a gorging Lead Rat.
+const GORGE_ZOOM := 9.0
 
 var _target: Node3D
 var _colony: Node
@@ -62,7 +64,7 @@ func _process(delta: float) -> void:
 		if _target == null:
 			return
 	var want_dist := _target_distance()
-	_cur_distance = lerpf(_cur_distance, want_dist, 1.0 - exp(-2.2 * delta))
+	_cur_distance = lerpf(_cur_distance, want_dist, 1.0 - exp(-(6.0 if want_dist < _cur_distance else 3.4) * delta))
 	var goal := _clamp_focus(_flat(_target.global_position))
 	_focus = _focus.lerp(goal, 1.0 - exp(-damping * delta))
 	if _shake > 0.001:
@@ -120,7 +122,7 @@ func _target_distance() -> float:
 		return distance + max_swarm_zoom * t
 	var gorge_v: Variant = _colony.get("gorge_intensity")
 	var gorge := float(gorge_v) if (gorge_v is float or gorge_v is int) else 0.0
-	return distance + max_swarm_zoom * t - gorge * 1.55
+	return distance + max_swarm_zoom * t - smoothstep(0.24, 1.0, gorge) * GORGE_ZOOM
 
 
 func _find_target() -> void:
