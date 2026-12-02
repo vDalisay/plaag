@@ -15,6 +15,7 @@ const EMBER := Color(0.62, 0.12, 0.06)
 
 static var _flame_mat: ShaderMaterial
 static var _flame_quad: QuadMesh
+static var _wall_bracket: ArrayMesh
 
 
 ## An ink flame `size` (width, height in m) standing on `base` in parent's
@@ -58,9 +59,18 @@ static func _light(parent: Node3D, at: Vector3, light: FireLight) -> void:
 ## A torch in an iron wall bracket. `c` is on the wall plane, which faces
 ## +Z in parent's frame.
 static func wall_torch(k, parent: Node3D, c: Vector3) -> void:
-	k.part(parent, k.box(Vector3(0.16, 0.3, 0.05)), IRON, c + Vector3(0, 0, 0.025))
-	k.part(parent, k.box(Vector3(0.05, 0.05, 0.3)), IRON, c + Vector3(0, -0.06, 0.17))
-	k.part(parent, k.torus(0.07, 0.022), IRON, c + Vector3(0, -0.06, 0.33))
+	# All wall mounts share one iron mesh. The 14 cm ring occupies about
+	# six pixels at gameplay zoom, including its outer ink contour.
+	if not _wall_bracket:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.append_from(k.box(Vector3(0.16, 0.3, 0.05)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.025)))
+		st.append_from(k.box(Vector3(0.05, 0.05, 0.3)), 0, Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0.17)))
+		var ring: TorusMesh = k.torus(0.07, 0.022)
+		ring.rings = 12
+		st.append_from(ring, 0, Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0.33)))
+		_wall_bracket = st.commit()
+	k.part(parent, _wall_bracket, IRON, c)
 	# The torch leans out of its ring.
 	k.part(parent, k.cyl(0.035, 0.026, 0.62, 6), WOOD, c + Vector3(0, 0.08, 0.36), Vector3(18, 0, 0))
 	k.part(parent, k.cyl(0.062, 0.05, 0.16, 6), PITCH, c + Vector3(0, 0.36, 0.45), Vector3(18, 0, 0))

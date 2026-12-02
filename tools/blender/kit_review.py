@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[2]
 QA=ROOT/'docs/work/kit'
 ART=ROOT/'Assets/kit'
 ORDER={'buildings':'gabled_house_1 gabled_house_2 cottage inn warehouse workshop',
-       'props':'well trough stall_striped stall_plain handcart barrel crate crate_slatted grain_sack basket_grain grain_spill notice_post tree_a tree_b fence_wattle fence_palisade gate drain_grate sign_bread sign_tankard bench log_pile bucket awning_linen awning_madder awning_indigo sign_fish shrub flowering_weeds wares_counter'}
+       'props':'well trough stall_striped stall_plain handcart barrel crate crate_slatted grain_sack basket_grain grain_spill notice_post tree_a tree_b fence_wattle fence_palisade gate drain_grate sign_bread sign_tankard bench log_pile bucket awning_linen awning_madder awning_indigo sign_fish shrub flowering_weeds wares_counter smith_anvil wash_tub plank_trestle hay_sheaf hen pig herb_bed votive_shrine stocks cloth_bolts cooper_frame river_punt shrouds market_pennon fish_board bee_skeps forge_hearth plague_door fish_rack pot_shelf dovecote'}
 
 def inventory(audit_only=False):
     rows=[]

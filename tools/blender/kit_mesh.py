@@ -8,12 +8,12 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[2]
 ART=ROOT/'Assets/kit'
 QA=ROOT/'docs/work/kit'
-COLORS=dict(LINEN='E6D6B4',CREAM='EFE3C8',CREAM_SHADE='D8C6A2',STONE='CBBE9F',INK='2A211B',
+COLORS=dict(LINEN='E6D6B4',CREAM='EFE3C8',CREAM_SHADE='D8C6A2',STONE='CBBE9F',SKIN='E2C29A',INK='2A211B',
             BROWN_DARK='5E4A3A',BROWN='8B6B4E',BROWN_LIGHT='B8946A',RED='B5523B',
             RED_DARK='8E3B2B',OCHRE='C9973F',OCHRE_LIGHT='DDB46A',BLUE='4F6A92',
             BLUE_DARK='3B5072',SAGE='6E7F4A',SAGE_DARK='55633A',METAL='A9A699')
 TEXTURES=dict(Wood='planks',Stone='stone_blocks',Cloth='cloth',Leaf='leaf',Shingle='shingle',
-              Thatch='thatch',Tile='tile',Rope='rope',Wicker='wicker',Plaster='plaster')
+              Thatch='thatch',Tile='tile',Rope='rope',Wicker='wicker',Plaster='plaster',Fur='fur')
 W='Wood_BROWN'
 D='Wood_BROWN_DARK'
 L='Wood_BROWN_LIGHT'

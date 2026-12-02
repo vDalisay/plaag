@@ -1,5 +1,6 @@
 extends "res://scripts/town/kit_builder.gd"
 
+const StreetGround := preload("res://scripts/town/street_ground.gd")
 const SIZE := 28
 # Keys are the public theme IDs. Values select the dominant frontage.
 const KINDS := {
@@ -15,6 +16,10 @@ var origin: Vector3
 var facing: int
 var chunk_seed: int
 var region := NavField.new()
+static var _yard_meshes := {}
+var _yard_parts: Node3D
+var _front_stock: Array = []
+var _batch := not OS.get_cmdline_user_args().has("--no-batch")
 
 
 func begin(at: Vector2i, world_seed: int, themes: Array) -> void:
@@ -29,9 +34,6 @@ func begin(at: Vector2i, world_seed: int, themes: Array) -> void:
 	_k = Props.new(chunk_seed)
 	_collision = StaticBody3D.new()
 	add_child(_collision)
-	var ground := PlaneMesh.new()
-	ground.size = bounds.size
-	_k.part(self, ground, Ink.PAGE, origin).material_override = Ink.material(Ink.PAGE, &"Ground")
 
 	add_child(scenery)
 	var setback := 4.9 if kind == "alley" else (6.0 if kind == "merchant_row" else 10.1)
@@ -158,35 +160,65 @@ func _spot(x: float, z: float) -> Vector3:
 	return origin + Vector3(x, 0, z) * facing
 
 
-func _prop(model: String, x: float, z: float, yaw := 0.0, size := PROP_SCALE) -> Node3D:
-	var piece := _kit_prop(model, _spot(x, z), yaw + (180 if facing < 0 else 0), size)
+## Keep detached shop goods in the same static batch as the yards. Fittings
+## that follow a house cutaway are reparented to its root by _dress_shopfront.
+func _market_detail(model: String, pos: Vector3, yaw: float, size: float) -> Node3D:
+	var piece := super._market_detail(model, pos, yaw, size)
 	piece.reparent(scenery, false)
 	return piece
 
 
-func _pave(x0: float, x1: float, z0: float, z1: float) -> void:
-	_k.cobbles(self, origin.x + x0, origin.x + x1, origin.z + z0, origin.z + z1, 0.56, 0, 0)
+func _shop_goods(model: String, pos: Vector3, yaw: float) -> void:
+	if not _batch:
+		super._shop_goods(model, pos, yaw)
+	elif not _yard_meshes.has(kind):
+		var local := (pos - origin) * facing
+		_front_stock.append([model, local.x, local.z, yaw - (180 if facing < 0 else 0)])
+
+
+func _prop(model: String, x: float, z: float, yaw := 0.0, size := PROP_SCALE) -> Node3D:
+	var piece := _kit_prop(model, _spot(x, z), yaw + (180 if facing < 0 else 0), size)
+	_share_kit_drawings(piece, false)
+	piece.reparent(scenery, false)
+	return piece
+
+
+func _paved_width() -> float:
+	match kind:
+		"market": return 3.9
+		"square": return 3.1
+		"merchant_row": return 1.95
+	return 0.0
 
 
 func dress_ground() -> void:
-	var scatter := preload("res://scripts/world/ground_scatter.gd").new(self, _k, visual_stage, "slums", chunk_seed)
 	var doors: Array = []
 	for h: Dictionary in _houses:
 		doors.append(h.house.door_position)
-	scatter.build({"streets": [bounds], "houses": _houses, "doors": doors,
-			"ruts": [Vector3(origin.z + 2.8, origin.x - 14, origin.x + 14)]})
+	StreetGround.lay(self, kind, origin, facing, doors, SIZE)
+	var width := _paved_width()
+	var info := {"streets": [bounds], "houses": _houses, "doors": doors, "chunk": true}
+	if width > 0.0:
+		info.paved = [Rect2(origin.x - 14, origin.z - width, SIZE, width * 2.0)]
+		info.kerbs = []
+		for side: int in [-1, 1]:
+			info.kerbs.append([_spot(-10.8 * side, width * side), _spot(-5.4 * side, width * side)])
+	else:
+		info.ruts = [Vector3(origin.z, origin.x - 14, origin.x + 14)]
+	if kind == "alley":
+		info.byre = _spot(8.0, -9.8)
+	elif kind == "granary":
+		info.byre = _spot(-7.3, -2.9)
+	var style := "merchant" if width > 0.0 else "slums"
+	var scatter := preload("res://scripts/world/ground_scatter.gd").new(self, _k, visual_stage, style, chunk_seed)
+	scatter.build(info)
 
 
 func pave() -> void:
-	var width := 2.0 if kind == "alley" else (3.0 if kind in ["merchant_row", "riverside"] else 7.2)
-	_pave(-14, 14, -width, width)
-	_pave(-1.8, 1.8, -14, -width)
-	_pave(-1.8, 1.8, width, 14)
-	if kind == "alley":
-		# Shared back lanes between the washing yards of adjoining blocks.
-		for z: float in [-12.5, 12.5]:
-			_pave(-14, -1.8, z - 1.25, z + 1.25)
-			_pave(1.8, 14, z - 1.25, z + 1.25)
+	var width := _paved_width()
+	if width > 0.0:
+		StreetGround.pave(self, origin, chunk_seed, width, SIZE)
+		_market_detail("drain_grate", _spot(-6.3, width - 0.3), 0.0, 1.0)
 
 
 func furnish() -> void:
@@ -201,6 +233,7 @@ func furnish() -> void:
 			var lines: Array = []
 			for x: float in [-9, 8]:
 				lines.append([_spot(x, -3.1) + Vector3.UP * 2.8, _spot(x, 3.1) + Vector3.UP * 2.55])
+			lines.append([_spot(-6.2, 4.3) + Vector3.UP * 2.1, _spot(1.7, 5.2) + Vector3.UP * 2.4])
 			sway.setup(_k, lines, [], chunk_seed)
 			_prop("log_pile", -5.2, -5.9, 4, 0.95)
 			_prop("fence_wattle", -4.2, -7.2)
@@ -239,9 +272,16 @@ func furnish() -> void:
 		"merchant_row":
 			_prop("handcart", 3.4, 4.1, 82)
 			_prop("notice_post", 11, -3)
+	if _batch and not _yard_meshes.has(kind):
+		_yard_parts = Node3D.new()
+		for item: Array in _front_stock:
+			_yard(item[0], item[1], item[2], item[3], 1.14)
+	_front_stock.clear()
+	_dress_yards()
 	_k.lamp_post(scenery, _spot(2.1, -2.8))
-	if not OS.get_cmdline_user_args().has("--no-batch"):
+	if _batch:
 		MeshBatcher.merge(scenery)
+		_place_yard_mesh()
 	var scrap := Scrap.new()
 	scrap.kind = &"bone" if chunk_seed % 3 == 0 else &"crumb"
 	scrap.position = _spot(2.4, -1.4)
@@ -257,6 +297,199 @@ func furnish() -> void:
 			h.house.house_died.connect(smoke.stop.bind(h.house))
 	smoke.add_vents(self)
 	region.bake(bounds, _blockers)
+
+
+## All additions in these yards are visual. The existing kit obstacles above
+## still own the collision and the navigation footprints.
+func _yard(model: String, x: float, z: float, yaw := 0.0, size := 1.0, height := 0.0) -> void:
+	# Wind-bound pieces need their own anchor. All other yard goods share
+	# the same local layout on every visit to a theme, in either facing.
+	if not _batch or model in ["hen", "market_pennon", "shrub", "stall_plain"]:
+		_market_detail(model, _spot(x, z) + Vector3.UP * height,
+				yaw + (180 if facing < 0 else 0), size)
+	elif _yard_parts:
+		var piece := _market_detail(model, Vector3(x, height, z), yaw, size)
+		piece.reparent(_yard_parts, false)
+
+
+func _place_yard_mesh() -> void:
+	if _yard_parts:
+		MeshBatcher.merge(_yard_parts)
+		var mesh := ArrayMesh.new()
+		for part: Node in _yard_parts.get_children():
+			if part is MeshInstance3D:
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.mesh.surface_get_arrays(0))
+				mesh.surface_set_material(mesh.get_surface_count() - 1, Ink.convert_material(part.material_override))
+		_yard_meshes[kind] = mesh
+		_yard_parts.free()
+		_yard_parts = null
+	var yard := MeshInstance3D.new()
+	yard.mesh = _yard_meshes[kind]
+	yard.position = origin
+	yard.rotation.y = PI if facing < 0 else 0.0
+	yard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scenery.add_child(yard)
+
+
+func _dress_yards() -> void:
+	# Stage household stores along the blank rear walls. The two back rows
+	# on the waterfront meet the chunk boundary, so use the wharf there.
+	for i in frontage.size():
+		var lot := frontage[i]
+		var side := signf(lot.y)
+		# The shop counter uses the right-hand window bay. A supplier's
+		# delivery sits at the opposite jamb, leaving the threshold clear.
+		if kind != "merchant_row":
+			var front := lot.y - side * 2.72
+			var bay := lot.x + side * 2.22
+			_yard("barrel" if i % 2 == 0 else "grain_sack", bay, front, lot.z + 12, 1.05)
+			var corner := bay + side * 0.92
+			if absf(corner) < 13.55:
+				_yard("grain_sack" if i % 2 == 0 else "crate_slatted", corner, front - side * 0.15, lot.z - 7)
+		var back := lot.y + side * 2.7
+		if absf(back) > 13.25 or (kind == "market" and i == 0):
+			continue
+		if i % 2 == 0:
+			_yard("log_pile", lot.x + 0.6, back, lot.z + 4, 1.15)
+			_yard("barrel", lot.x - 1.25, back, 7)
+		else:
+			_yard("grain_sack", lot.x + 0.7, back, -11)
+			_yard("crate_slatted", lot.x - 0.55, back, lot.z + 8)
+	match kind:
+		"alley":
+			# Washing bay under the line, kitchen garden and a wattle pig run
+			# against the cottage's rear wall. Keep the cross lane open.
+			_yard("wash_tub", -5.3, -3.4, -26, 1.22)
+			_yard("bucket", -4.4, -3.2, 15, 1.05)
+			_yard("herb_bed", -4.8, 6.1, 84)
+			_yard("herb_bed", -8.0, 8.5, 3)
+			_yard("fence_wattle", 7.5, -10.8, 0, 1.05)
+			_yard("fence_wattle", 9.6, -10.8, -4, 1.05)
+			_yard("fence_wattle", 10.65, -9.75, 90)
+			_yard("pig", 8.7, -9.25, 30, 1.28)
+			_yard("hay_sheaf", 10.0, -9.8, 8)
+			_yard("hen", -4.2, 3.8, 65, 1.3)
+			_yard("hen", -3.3, 4.3, -35, 1.20)
+			_yard("bee_skeps", -4.7, 8.6, -8, 1.18)
+			_yard("hay_sheaf", 4.2, -6.1, 70, 0.96, 0.68)
+			_yard("herb_bed", -2.95, -6.6, 82)
+			_yard("fence_wattle", -3.85, -8.0, -6)
+			_yard("bench", -3.6, -3.7, 6)
+			_yard("cloth_bolts", -3.6, -3.7, 92, 0.82, 0.51)
+			_yard("dovecote", -5.35, 10.1, 12, 1.16)
+			_yard("hay_sheaf", 6.0, -9.45, -15, 1.2)
+			_yard("grain_sack", 5.85, -8.45, -7)
+			_yard("barrel", -4.7, -4.3, 10)
+		"riverside":
+			_yard("river_punt", -7.8, 5.52, -4, 1.14, 0.035)
+			_yard("fish_board", -9.3, 2.45, 6)
+			_yard("crate_slatted", -10.6, 2.55, -15)
+			_yard("smith_anvil", -4.6, -6.3, 14, 1.16)
+			_yard("wash_tub", -3.25, -6.4, -8)
+			_yard("plank_trestle", 3.5, -6.4, -10)
+			_yard("log_pile", 3.1, -8.1, -8)
+			_yard("forge_hearth", -3.1, -8.1, 25, 1.28)
+			_yard("log_pile", -2.57, -10.0, 78)
+			_yard("handcart", 6.8, -4.8, 69, 1.25)
+			_yard("crate", 6.8, -4.8, 69, 0.88, 0.68)
+			_yard("barrel", 8.65, -4.7, 0)
+			_yard("basket_grain", -11.7, 2.6, 31)
+			_yard("crate_slatted", -10.6, 2.55, 6, 0.86, 0.82)
+			_yard("fish_board", 6.7, 2.65, -12, 1.15)
+			_yard("bucket", 8.15, 2.8)
+			_yard("cooper_frame", 3.0, -4.7, 17)
+			_yard("fish_rack", -6.9, 2.85, -6, 1.17)
+			_yard("fish_rack", -4.0, 10.1, 65)
+			_yard("wash_tub", -3.25, 9.0, -22)
+			_yard("basket_grain", -3.0, 10.8, 15)
+			_yard("pot_shelf", 3.05, 10.05, -11, 1.17)
+		"market":
+			_yard("fish_board", -6.35, -4.4, -5)
+			_yard("cloth_bolts", 6.65, 4.15, 68, 1.15)
+			_yard("market_pennon", 7.0, -4.85)
+			_yard("grain_spill", -7.6, 3.4, -18)
+			_yard("well", 7.5, 9.7, 0, 1.25)
+			_yard("bucket", 9.0, 9.3)
+			_yard("wares_counter", -5.6, 4.7, -7, 1.13)
+			_yard("basket_grain", -4.0, 4.85, 24)
+			_yard("grain_sack", -3.4, 5.53, -11)
+			_yard("handcart", 4.7, -5.0, 79, 1.25)
+			_yard("cloth_bolts", 4.7, -5.0, 79, 1.05, 0.69)
+			_yard("crate_slatted", 6.1, -5.8, 15)
+			_yard("bench", 5.85, 9.0, 79)
+			_yard("wash_tub", 5.6, 10.35, -8)
+			_yard("pot_shelf", 4.65, 6.85, 60, 1.25)
+			_yard("crate", 3.9, 8.15, -12)
+			_yard("fish_rack", -4.95, -6.8, -9, 1.13)
+			_yard("barrel", -3.4, -7.3, 10)
+			_yard("bucket", -4.1, -5.95, -6)
+		"square":
+			_yard("stocks", -5.0, 4.5, 12, 1.15)
+			_yard("notice_post", -6.8, 4.8, -8)
+			_yard("stall_plain", 7.3, -4.35, 2, 1.05)
+			_yard("market_pennon", 9.2, -4.6)
+			_yard("well", -4.5, -4.4, 12, 1.33)
+			_yard("bucket", -3.15, -3.9)
+			_yard("trough", -6.7, -4.5, 68)
+			_yard("fish_board", 4.85, -4.25, -6)
+			_yard("basket_grain", 5.35, -5.5)
+			_yard("bench", -6.5, 6.0, 8)
+			_yard("pot_shelf", 4.9, -5.85, 8, 1.12)
+		"merchant_row":
+			_yard("plank_trestle", -2.35, 6.35, 78)
+			_yard("cooper_frame", -2.05, 4.35, 15)
+			_yard("cloth_bolts", 3.45, 4.12, 82, 0.90, 0.66)
+			_yard("market_pennon", 3.25, -3.6)
+			_yard("barrel", -3.2, 3.6, -9)
+			_yard("barrel", -3.35, 4.65, 20)
+			_yard("wares_counter", -3.4, -4.6, -12)
+			_yard("crate_slatted", -1.95, -5.2, 13)
+			_yard("basket_grain", -2.48, -3.55)
+		"churchyard":
+			_yard("votive_shrine", 3.1, 4.35, 12, 1.30)
+			_yard("handcart", -3.9, 5.4, -25, 1.25)
+			_yard("shrouds", -4.02, 5.17, -25, 1.18, 0.69)
+			_yard("shrub", 11.6, 8.8, -5)
+			_yard("plague_door", -4.31, 10.55, 90)
+			_yard("plank_trestle", -3.15, 8.5, 76)
+			_yard("shrouds", -3.16, 8.5, -14, 1.08, 1.0)
+			_yard("bucket", -2.8, 6.8, 9)
+			_yard("bench", 5.1, 3.05, 2)
+			_yard("votive_shrine", 10.6, 4.95, -12)
+			_yard("herb_bed", -4.7, -8.4, 86)
+			_yard("dovecote", -4.4, -10.4, -7)
+			_yard("fence_wattle", -3.25, -9.3, 84)
+			_yard("bench", 7.7, 3.0, -4)
+		"chapel":
+			_yard("votive_shrine", -2.4, -3.2, 14, 1.35)
+			_yard("herb_bed", -11.2, -8.3, 10)
+			_yard("bench", -2.7, -5.5, 88)
+			_yard("bee_skeps", -2.1, -7.8, 77, 1.18)
+			_yard("herb_bed", -2.6, -10.0, 5)
+			_yard("fence_wattle", -4.4, -10.1, 85)
+			_yard("bucket", -1.78, -6.15)
+		"well":
+			_yard("wash_tub", 5.4, 2.3, -23, 1.18)
+			_yard("bucket", 6.4, 2.2)
+			_yard("bench", 7.5, 5.25)
+			_yard("cloth_bolts", 7.65, 5.25, 90, 0.81, 0.50)
+			var decor := preload("res://scripts/game/district_decor.gd").new(scenery, _k, visual_stage, "slums", chunk_seed)
+			decor._puddle(_spot(4.9, 4.95))
+			_yard("handcart", -4.6, -5.85, -22)
+			_yard("barrel", -4.6, -5.85, 0, 0.83, 0.55)
+			_yard("wash_tub", -5.8, -5.7, 10)
+			_yard("bee_skeps", -3.5, 7.8, 8)
+		"granary":
+			_yard("hay_sheaf", -10, -2.6, 83, 0.95, 0.66)
+			_yard("hay_sheaf", -9.1, -4.05, -17)
+			_yard("hen", -7.2, -2.2, -70, 1.3)
+			_yard("hen", -8.1, -1.6, 40, 1.2)
+			_yard("pig", 5.8, 5.4, 72, 1.30)
+			_yard("fence_wattle", 5.35, 4.1, 6)
+			_yard("fence_wattle", 7.3, 4.23, -10)
+			_yard("fence_wattle", 8.3, 5.35, 93)
+			_yard("trough", 6.5, 6.6, 8)
+			_yard("hay_sheaf", 4.65, 5.1)
 
 
 func _quay() -> void:

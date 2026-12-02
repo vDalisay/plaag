@@ -132,16 +132,25 @@ func _dress_shopfront(root: Node3D, kind: String, slot: int, baker: bool) -> voi
 		if baker and i == 3:
 			offset = Vector2(2.05, 0.58)  # Behind the counter, beside the offset doorway.
 		var goods := Vector3(side * offset.x, 0.0, front + offset.y)
-		_market_detail(stock[(slot + i) % stock.size()], root.to_global(goods),
-				root.rotation_degrees.y + (i - 1) * 9.0, 1.14)
+		_shop_goods(stock[(slot + i) % stock.size()], root.to_global(goods),
+				root.rotation_degrees.y + (i - 1) * 9.0)
 	var weeds := Vector3(2.6 if slot % 2 == 0 else -2.7, 0, front + 0.23)
 	_market_detail("flowering_weeds", root.to_global(weeds), root.rotation_degrees.y, 1.0)
+
+func _shop_goods(model: String, pos: Vector3, yaw: float) -> void:
+	_market_detail(model, pos, yaw, 1.14)
 
 ## Small edge pieces use the shared kit materials for cell batching.
 func _market_detail(prop: String, pos: Vector3, yaw: float, scl: float) -> Node3D:
 	var piece := _kit_prop(prop, pos, yaw, scl, false)
+	_share_kit_drawings(piece, true)
+	return piece
+
+
+func _share_kit_drawings(piece: Node3D, shadowless: bool) -> void:
 	for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shadowless:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for surface in mi.mesh.get_surface_count():
 			if mi.get_surface_override_material(surface) is ShaderMaterial:
 				continue
@@ -150,7 +159,6 @@ func _market_detail(prop: String, pos: Vector3, yaw: float, scl: float) -> Node3
 			if not _market_materials.has(mat.resource_name):
 				_market_materials[mat.resource_name] = mat
 			mi.set_surface_override_material(surface, _market_materials[mat.resource_name])
-	return piece
 
 func _bind_wind(root: Node3D, kind: int) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -179,8 +187,10 @@ func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, soli
 			Vector3(a.size.x, a.size.y, a.size.z) * scl)
 	if prop.begins_with("stall_"):
 		_bind_wind(n, 3)
-	elif prop.begins_with("awning_"):
+	elif prop.begins_with("awning_") or prop == "market_pennon":
 		_bind_wind(n, 0)
+	elif prop == "hen":
+		_bind_wind(n, 4)
 	elif prop.begins_with("tree_") or prop in ["shrub", "flowering_weeds"]:
 		_bind_wind(n, 1)
 	elif prop.begins_with("sign_"):

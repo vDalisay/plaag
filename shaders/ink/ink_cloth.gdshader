@@ -9,6 +9,18 @@ uniform bool free_hanging = false;
 void wind_deform(inout vec3 point, inout vec3 normal, mat4 model, vec2 uv, vec2 pins) {
     vec2 anchor = model[3].xz;
     float t = wind_pose(anchor);
+    if (wind_kind == 4) {
+        // A hen dips twice and holds to look up. Only neck vertices have
+        // weight; rotate them about the breast, towards the bill (+Z).
+        float cycle = fract(t*.38 + dot(anchor,vec2(.17,.31)));
+        float dip = max(0., 1.-abs(cycle-.18)*8.) + max(0.,1.-abs(cycle-.44)*10.);
+        float angle = pins.x * smoothstep(0.,1.,dip) * 1.24 * wind_motion;
+        mat2 turn = mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)));
+        vec2 shoulder = vec2(.37,.12);
+        point.yz = shoulder + turn*(point.yz-shoulder);
+        normal.yz = turn*normal.yz;
+        return;
+    }
     float power = wind_field(anchor,t) * wind_motion;
     vec3 local_dir = transpose(mat3(normalize(model[0].xyz),normalize(model[1].xyz),normalize(model[2].xyz))) * vec3(wind_direction.x,0.,wind_direction.y);
     float phase = dot(anchor,vec2(.72,.41));

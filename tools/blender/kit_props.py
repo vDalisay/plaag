@@ -1,6 +1,7 @@
 from kit_mesh import *
+from kit_yard import NAMES as YARD_NAMES, yard_prop
 
-NAMES='well trough stall_striped stall_plain handcart barrel crate crate_slatted grain_sack basket_grain grain_spill notice_post tree_a tree_b fence_wattle fence_palisade gate drain_grate sign_bread sign_tankard bench log_pile bucket awning_linen awning_madder awning_indigo sign_fish shrub flowering_weeds wares_counter'.split()
+NAMES='well trough stall_striped stall_plain handcart barrel crate crate_slatted grain_sack basket_grain grain_spill notice_post tree_a tree_b fence_wattle fence_palisade gate drain_grate sign_bread sign_tankard bench log_pile bucket awning_linen awning_madder awning_indigo sign_fish shrub flowering_weeds wares_counter'.split() + YARD_NAMES
 
 def vessel(b,p,r,h,mat,n=10,bulge=1.06):
     x,y,z=p
@@ -124,6 +125,8 @@ def prop(name):
     b=Batch()
     box,rod,oval=b.box,b.rod,b.oval
     rng=random.Random(name)
+    if name in YARD_NAMES:
+        return yard_prop(b, name)
     if name.startswith('awning_'):
         shop_awning(b, name)
     elif name=='wares_counter':

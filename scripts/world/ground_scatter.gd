@@ -46,6 +46,7 @@ var _look: Dictionary
 var _paved: Array[Rect2] = []
 var _avoid: Array[Vector3] = []      # door points and gates: (x, z, radius) as Vector3(x, r, z)
 var _xf := {}                         # kind -> Array[Transform3D]
+var _chunk := false
 
 
 func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value: int) -> void:
@@ -64,8 +65,9 @@ func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value
 ## (Array of [Vector3, Vector3]), "gutters" (Array[Vector3] (z, x0, x1)),
 ## "square" (Rect2, merchant planters go round it).
 func build(info: Dictionary) -> void:
+	_chunk = info.has("chunk")
 	_paved.assign(info.get("paved", []))
-	if style == "slums":
+	if style == "slums" and not _chunk:
 		_weather_paving(stage == 2 and info.has("streets"))
 	for p: Vector3 in info.get("doors", []):
 		_avoid.append(Vector3(p.x, 1.3, p.z))
@@ -73,19 +75,32 @@ func build(info: Dictionary) -> void:
 		_avoid.append(Vector3(p.x, 2.2, p.z))
 	var streets: Array[Rect2] = []
 	streets.assign(info.get("streets", []))
-	if _look["ruts"]:
+	if _look["ruts"] or _chunk:
 		for line: Vector3 in info.get("ruts", []):
 			_ruts(line)
 	for h: Dictionary in info.get("houses", []):
 		_wall_tufts(h)
 	for f: Array in info.get("fences", []):
 		_line_tufts(f[0], f[1], float(_look["tufts"]) * 1.4)
+	if _chunk:
+		# Grass and gravel collect in small pockets off the wheel tracks.
+		# Reuse the wall and stone batches across the three Year looks.
+		for i in range(19 - stage * 3):
+			var p := _spot(streets, 0.45, true)
+			var offset := p - (_d.get("origin") as Vector3)
+			if not p.is_finite() or absf(offset.z) < 2.1 or absf(offset.x) < 1.3:
+				continue
+			_stone_cluster(p)
+			for j in _rng.randi_range(2, 5):
+				var q := p + Vector3(_rng.randf_range(-0.45, 0.45), 0, _rng.randf_range(-0.24, 0.24))
+				_add("tuft", q, _rng.randf() * TAU, _rng.randf_range(0.85, 1.4))
 	if _look["kerbs"]:
 		for k: Array in info.get("kerbs", []):
 			_kerb(k[0], k[1])
 		for g: Vector3 in info.get("gutters", []):
 			_gutter(g)
-	for i in ceili(float(_look["stones"]) * 0.5):
+	var density := 0.24 if _chunk else 1.0
+	for i in ceili(float(_look["stones"]) * density * 0.5):
 		var p := _spot(streets, 0.15, style == "slums")
 		if p.is_finite():
 			var lines: Array = info.get("ruts", [])
@@ -100,11 +115,18 @@ func build(info: Dictionary) -> void:
 			if not _near_avoid(p, 0.2) and _d.call("is_free", p, 0.2):
 				p.y = _ground_y(p)
 				_stone_cluster(p)
-	for i in int(_look["straw"]):
+	for i in ceili(float(_look["straw"]) * density):
 		var p := _spot(streets, 0.3, true)
 		if p.is_finite():
 			_straw(p)
-	for i in int(_look["scraps"]):
+	if info.has("byre"):
+		var centre: Vector3 = info.byre
+		for i in 12:
+			var p := centre + Vector3(_rng.randf_range(-1.3, 1.3), 0, _rng.randf_range(-0.7, 0.7))
+			_straw(p)
+			if i % 3 == 0:
+				_add("dung", p, _rng.randf() * TAU, _rng.randf_range(0.9, 1.4))
+	for i in ceili(float(_look["scraps"]) * density):
 		var p := _spot(streets, 0.2, true)
 		if p.is_finite():
 			_add("scrap", p + Vector3(0, 0.02, 0), _rng.randf() * TAU, _rng.randf_range(0.7, 1.4),
@@ -112,7 +134,7 @@ func build(info: Dictionary) -> void:
 	var square: Rect2 = info.get("square", Rect2())
 	if int(_look["planters"]) > 0 and square.has_area():
 		_planters(square, int(_look["planters"]))
-	for i in int(_look["leaves"]):
+	for i in ceili(float(_look["leaves"]) * density):
 		var p := _spot(streets, 0.1, false)
 		if p.is_finite():
 			_leaves(p, _rng.randi_range(1, 3))
@@ -280,7 +302,7 @@ func _ruts(line: Vector3) -> void:
 			var yaw := atan2(-d.z, d.x)
 			for side: float in [-0.55, 0.55]:
 				var w := _rng.randf_range(0.85, 1.15)
-				_add("rut", mid + Vector3(_rng.randf_range(-0.05, 0.05), 0.0, side), yaw, 1.0, Vector3.ZERO,
+				_add("cart_rut" if _chunk else "rut", mid + Vector3(_rng.randf_range(-0.05, 0.05), 0.0, side), yaw, 1.0, Vector3.ZERO,
 					Vector3(d.length() + 0.05, 1.0, w))
 		x += l
 		z = nz
@@ -408,31 +430,42 @@ func _leaves(p: Vector3, n: int) -> void:
 
 
 # ---------------------------------------------------------------------- build
-func _flush() -> void:
-	var meshes := {
-		"stone": [_pebble_mesh(), Props.STONE],
+static var _shapes := {}
+
+
+func _make_shapes() -> Dictionary:
+	var pebble := _pebble_mesh()
+	return {
+		"stone": [pebble, Props.STONE],
+		"dung": [pebble, Ink.BROWN_DARK],
 		"scrap": [_k.box(Vector3(0.22, 0.04, 0.12)), SCRAP],
 		"straw": [_k.box(Vector3(0.55, 0.018, 0.03)), STRAW],
-		"rut": [_rut_mesh(), RUT],
+		"rut": [_rut_mesh(1.0), RUT],
+		"cart_rut": [_rut_mesh(3.2), Ink.BROWN_LIGHT],
 		"tuft": [WorldMesh.tuft_mesh(), Props.GREEN],
 		"kerb": [Props.slab_mesh(0.95, 0.3, 0.12, 0.03), Props.STONE],
 		"gutter": [_k.box(Vector3(1.0, 0.012, 0.22)), GUTTER],
 		"lip": [_k.box(Vector3(1.0, 0.05, 0.08)), Props.STONE],
 		"leaf": [_leaf_mesh(), Props.GREEN],
 	}
+
+
+func _flush() -> void:
+	if _shapes.is_empty():
+		_shapes = _make_shapes()
 	for kind: String in _xf:
-		var m: Array = meshes[kind]
+		var m: Array = _shapes[kind]
 		WorldMesh.scatter(_d, m[0], _xf[kind], _k.mat(m[1]), "Ground_" + kind)
 	_xf.clear()
 
 
 ## Two tapered strokes share a warm wash along the shallow rut.
-func _rut_mesh() -> Mesh:
+func _rut_mesh(spread: float) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for band in 2:
-		var z := band * 0.043
-		var width := 0.019 if band == 0 else 0.011
+		var z := band * 0.043 * spread
+		var width := (0.019 if band == 0 else 0.011) * spread
 		var a := Vector3(-0.5, 0.009, z)
 		var b := Vector3(-0.06, 0.009, z - width)
 		var c := Vector3(0.5, 0.009, z + 0.014)

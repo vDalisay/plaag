@@ -99,7 +99,12 @@ func _warm_furnishings() -> void:
 		var sample := Chunk.new()
 		sample.visible = false
 		add_child(sample)
+		sample.visual_stage = visual_stage
 		sample.begin(Vector2i.ZERO, world_seed, [kind])
+		for slot in sample.house_count():
+			sample.build_house(slot)
+		sample.dress_ground()
+		sample.pave()
 		sample.furnish()
 		sample.free()
 
