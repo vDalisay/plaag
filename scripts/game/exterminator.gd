@@ -116,6 +116,15 @@ func _animate(_delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if _model:
 		_model.gait(&"run" if speed > walk_speed * 1.2 else &"walk" if speed > 0.1 else &"idle")
+		var clip := _model.player.current_animation
+		var brace := 0.0
+		if clip in [&"pole_sweep", &"cage_slam", &"lunge", &"incense"]:
+			# The authored strike key is at 61% of these clips. Shift back onto
+			# the heels, hold, then carry the shoulders through that drawing.
+			var t := _model.player.current_animation_position / maxf(0.01, _model.player.current_animation_length)
+			brace = smoothstep(0.1, 0.43, t) - 1.65 * smoothstep(0.51, 0.63, t) + 0.65 * smoothstep(0.70, 0.96, t)
+		_visual.rotation.x = -0.15 * brace
+		_visual.rotation.z = 0.12 * brace if clip == &"pole_sweep" else 0.0
 	if _recoil_left > 0.0:
 		_recoil_left = maxf(_recoil_left - _delta, 0.0)
 		var f := _recoil_left / 0.14
@@ -220,8 +229,8 @@ func _on_cleanse_broken() -> void:
 	if is_beaten:
 		return
 	_recoil_left = 0.22
-	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.22, 0.18), 0.16)
-	GameFeel.hitstop(get_tree(), 0.08, 0.08, 2)
+	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.64, 0.43), 0.10)
+	GameFeel.hitstop(get_tree(), 0.055, 0.10, 2)
 	GameFeel.shake_camera(get_tree(), 0.36)
 	Vfx.play(get_tree(), &"boss_break", global_position)
 
@@ -246,7 +255,7 @@ func _on_died() -> void:
 	_shape.set_deferred("disabled", true)
 	if _model:
 		_model.set_plague(0.9)
-	GameFeel.hitstop(get_tree(), 0.13, 0.05, 3)
+	GameFeel.hitstop(get_tree(), 0.075, 0.08, 3)
 	GameFeel.shake_camera(get_tree(), 0.55)
 	if _model:
 		_model.die(0.6, true)

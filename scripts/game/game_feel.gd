@@ -59,7 +59,7 @@ static func punch_camera(tree: SceneTree, dir: Vector3, strength := 0.16) -> voi
 ## Briefly applies a bright unshaded material_overlay onto every MeshInstance3D
 ## under `target` so the hit-flash cuts crisply through the parchment shader.
 static func flash(tree: SceneTree, target: Node3D, color := Color(1.0, 0.94, 0.84), duration := 0.09) -> void:
-	if target == null or not is_instance_valid(target):
+	if not is_instance_valid(target) or UiKit.reduce_motion():
 		return
 	var f := get_feel(tree)
 	if f == null:

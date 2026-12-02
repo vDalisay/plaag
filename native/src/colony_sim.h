@@ -82,6 +82,10 @@ public:
 	int adult_count() const { return core.rats.adult_count; }
 	int pup_count() const { return core.rats.pup_count; }
 	int outdoor_count() const;
+	float feed_progress(int64_t handle) const {
+		const int i = core.corpse_at(handle);
+		return i >= 0 && core.rats.count > 0 ? core.corpse_feed_progress[i] : 0.0f;
+	}
 	int active_feeders() const { return core.active_feeders; }
 	float max_corpse_eaten() const { return core.max_corpse_eaten; }
 	PackedInt32Array rat_ids() const;

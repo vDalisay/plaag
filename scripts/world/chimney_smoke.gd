@@ -23,7 +23,6 @@ func setup(_kit: Props, cap_full: int, seed_value: int) -> void:
 	quad.size = Vector2(3.4, 4.1)
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/ink/smoke_wisp.gdshader")
-	material.set_shader_parameter("atlas", preload("res://Assets/ink/textures/smoke_wisps.png"))
 	material.render_priority = 2
 	var mmi := WorldMesh.multimesh(self, quad, cap_full, material, false, "Wisps")
 	_mm = mmi.multimesh
@@ -35,7 +34,13 @@ func setup(_kit: Props, cap_full: int, seed_value: int) -> void:
 	_src.fill(-1)
 	for i in cap_full:
 		_mm.set_instance_transform(i, _hidden)
-	cap = cap_full
+	_apply_density()
+	Settings.changed.connect(_apply_density)
+
+
+func _apply_density() -> void:
+	if not _src.is_empty():
+		set_cap(_src.size() if Settings.effects_level > 0 else maxi(1, _src.size() / 2))
 
 
 ## A chimney: `local` is its cap top in `root`'s frame. `interval` s between puffs.

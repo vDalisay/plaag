@@ -5,6 +5,7 @@ render_mode ambient_light_disabled, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
+global uniform float wind_time; // Scaled, paused scene clock.
 uniform sampler2D run_offsets : filter_nearest, repeat_disable;
 uniform float cycles_per_second = 2.25;
 // Pose steps per second (0 = smooth playback).
@@ -28,14 +29,22 @@ void vertex() {
 		COLOR.rgb = ink_srgb_to_linear(COLOR.rgb);
 	}
 	float phase = fract(float(INSTANCE_ID) * 0.618033989);
-	float tq = pose_rate > 0.0 ? floor(TIME * pose_rate + phase * 7.0) / pose_rate : TIME;
+	float tq = pose_rate > 0.0 ? floor(wind_time * pose_rate + phase * 7.0) / pose_rate : wind_time;
 	float frame = fract(tq * cycles_per_second + phase) * 16.0;
 	vec2 lookup = vec2(UV2.x, (floor(frame) + 0.5) / 16.0);
 	vec2 next = vec2(UV2.x, (mod(floor(frame) + 1.0, 16.0) + 0.5) / 16.0);
 	float blend = pose_rate > 0.0 ? 0.0 : fract(frame);
 	vec3 encoded = mix(textureLod(run_offsets, lookup, 0.0).rgb,
 			textureLod(run_offsets, next, 0.0).rgb, blend);
-	VERTEX += (encoded - 0.5) * 0.56;
+	float stride = clamp((COLOR.a - 0.25) / 0.75, 0.0, 1.0);
+	VERTEX += (encoded - 0.5) * 0.56 * stride;
+	if (COLOR.a < 0.12) {
+		// Feet plant while the shoulders dip, hold and wrench back (-Z is the nose).
+		float pull = smoothstep(0.42, 0.78, fract(tq * 2.0 + phase));
+		float shoulder = smoothstep(-0.15, 0.75, -VERTEX.z);
+		VERTEX.y = VERTEX.y * mix(0.78, 0.94, pull) - shoulder * (0.09 - 0.07 * pull);
+		VERTEX.z += shoulder * (-0.13 + 0.24 * pull);
+	}
 	v_local = VERTEX;
 }
 

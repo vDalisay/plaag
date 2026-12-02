@@ -15,11 +15,19 @@ static func puff() -> SphereMesh:
 	return s
 
 
-## A unit box along local Z (strokes, ticks, straw, plaster chips).
-static func stroke() -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = Vector3.ONE
-	return b
+## A quill stroke along local Z, broad at its heel and fine at the tip.
+static func stroke() -> ArrayMesh:
+	var box := BoxMesh.new()
+	var arrays := box.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in verts.size():
+		if verts[i].z > 0.0:
+			verts[i].x = verts[i].x * 0.16 + 0.12
+			verts[i].y *= 0.18
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## A flame tongue: a unit-tall 6-sided cone, pivot at its base.

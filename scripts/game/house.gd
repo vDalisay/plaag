@@ -22,7 +22,7 @@ const CROSS_Y := 1.05
 const CROSS_HALF := Vector2(0.36, 0.5)
 const CROSS_W := 0.13
 ## At most one plaster fall per house this often (many rats Bite inside).
-const PLASTER_GAP_MS := 220
+const PLASTER_GAP := 0.22
 ## How far in front of the facade (past the collider) the door point sits.
 const DOOR_OUT := 0.55
 
@@ -43,13 +43,13 @@ var _roof_base := Vector3.ZERO
 var _roof_length := 0.0
 var _roof_depth := 0.0
 var _roof_rise := 0.0
-var _plaster_ms := -100000
+var _shiver_age := PLASTER_GAP
 var _door_local := Vector3.ZERO              # door face centre at the ground, visual-local
-var _shiver: Tween
 
 
 func _ready() -> void:
 	add_to_group("houses")
+	set_process(false)
 
 
 ## Same numbers as passed to Props.house(): the door is in bay `door_bay` of
@@ -140,28 +140,61 @@ func _check_dead() -> void:
 	_draw_roof_x()
 	_paint_cross()
 	if visual != null:
-		Vfx.play(get_tree(), &"house_miasma", visual.global_transform * (_roof_base + Vector3(0, _roof_rise, 0)))
+		_settle_house()
 	house_died.emit()
+
+
+## The kit is batched per material. Settle the visual foundation at one end,
+## leaving the door point, collision body and cutaway scale in their own frames.
+func _settle_house() -> void:
+	var side := 1.0 if index % 2 == 0 else -1.0
+	var tilt := 0.095 * side
+	var sink := _roof_length * 0.048
+	# Keep the settlement below the cutaway pivot, so its vertical drop is
+	# compressed with the walls when the camera needs to see through the roof.
+	var parts := visual.get_children()
+	var shell := Node3D.new()
+	shell.name = "FallenShell"
+	visual.add_child(shell)
+	for part in parts:
+		if part is Node3D:
+			part.reparent(shell, false)
+	var tw := shell.create_tween()
+	tw.tween_property(shell, "rotation:z", tilt, 0.23).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(shell, "position:y", -sink, 0.23).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_fall_dust.bind(side))
+	tw.tween_property(shell, "rotation:z", tilt * 0.84, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _fall_dust(side: float) -> void:
+	var eave := _roof_base + Vector3(-side * _roof_length * 0.36, 0, _roof_depth * 0.47)
+	Vfx.play(get_tree(), &"plaster", visual.to_global(eave), door_normal)
+	var foot := visual.to_global(Vector3(eave.x, 0, eave.z))
+	Vfx.play(get_tree(), &"door_dust", foot, door_normal)
+	Vfx.play(get_tree(), &"house_miasma", visual.to_global(_roof_base + Vector3.UP * _roof_rise))
+	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
+	if lead != null and lead.global_position.distance_squared_to(door_position) < 100.0:
+		GameFeel.punch_camera(get_tree(), door_normal, 0.18)
 
 
 # ---------------------------------------------------------------------- feedback
 ## A Bite landed inside: plaster dust falls from the front eaves and the
 ## house shivers.
 func show_bite() -> void:
-	if visual == null or _props == null:
+	if visual == null or _props == null or _dead or _shiver_age < PLASTER_GAP:
 		return
-	var now := Time.get_ticks_msec()
-	if now - _plaster_ms < PLASTER_GAP_MS:
-		return
-	_plaster_ms = now
+	_shiver_age = 0.0
+	set_process(true)
 	var eave := _roof_base + Vector3(randf_range(-0.4, 0.4) * _roof_length, -0.1, _roof_depth * 0.5)
 	Vfx.play(get_tree(), &"plaster", visual.global_transform * eave, door_normal)
-	if _shiver and _shiver.is_valid():
-		return
-	_shiver = visual.create_tween()
-	_shiver.tween_property(visual, "scale:x", 1.025, 0.05)
-	_shiver.tween_property(visual, "scale:x", 0.99, 0.06)
-	_shiver.tween_property(visual, "scale:x", 1.0, 0.06)
+
+
+func _process(delta: float) -> void:
+	_shiver_age += delta
+	var t := minf(1.0, _shiver_age / PLASTER_GAP)
+	visual.scale.x = 1.0 + 0.018 * sin(t * TAU) * (1.0 - t)
+	if t >= 1.0:
+		set_process(false)
 
 
 ## Two hand-drawn ink strokes corner to corner across each roof slope, each

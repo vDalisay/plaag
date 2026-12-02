@@ -62,9 +62,10 @@ inline void pack_plain(SimCore &c, int i, float scl) {
 	b[10] = -ca * scl;
 	b[11] = r.pos_z[i];
 	write_colour(c, b, i);
+	b[15] = 0.25f;
 }
 
 // A running outdoor rat: run bob, the birth hop or maturing pop, and the Bite lunge.
-void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt);
+void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt, bool eating);
 
 } // namespace plaag

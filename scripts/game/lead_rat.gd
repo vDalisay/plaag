@@ -257,7 +257,7 @@ func _update_eyes(delta: float) -> void:
 	var has_t := ready and has_bite_target()
 	var energy := 0.0
 	if ready:
-		var pulse := 0.5 + 0.5 * sin(_eye_t * (10.0 if has_t else 5.5))
+		var pulse := 0.5 if Settings.reduce_motion else 0.5 + 0.5 * sin(_eye_t * (10.0 if has_t else 5.5))
 		energy = (3.4 if has_t else 2.4) + 0.7 * pulse
 		_eye_mat.albedo_color = Color(0.98, 0.10, 0.07)
 	else:
@@ -265,7 +265,7 @@ func _update_eyes(delta: float) -> void:
 		var smolder := prog * prog
 		energy = lerpf(0.0, 0.75, smolder)
 		_eye_mat.albedo_color = Color(0.14, 0.08, 0.08).lerp(Color(0.65, 0.10, 0.08), smolder)
-	if _eye_flare > 0.0:
+	if _eye_flare > 0.0 and not Settings.reduce_motion:
 		var k := _eye_flare / 0.28
 		energy += 3.2 * k
 		if _eye_gleam:
@@ -426,6 +426,8 @@ func _update_surge_ring(delta: float) -> void:
 		_surge_ring.visible = false
 		_surge_ring_t = 0.0
 		return
+	if _surge_ring_t == 0.0:
+		Vfx.play(get_tree(), &"surge", global_position)
 	_surge_ring_t += delta
 	_surge_ring.visible = true
 	var open := minf(1.0, _surge_ring_t / 0.12)
@@ -443,7 +445,7 @@ func _build_ring() -> void:
 
 ## Widens the ring and eases it back (on a hit).
 func _flash_ring() -> void:
-	if _ring == null:
+	if _ring == null or UiKit.reduce_motion():
 		return
 	if _ring_tween and _ring_tween.is_valid():
 		_ring_tween.kill()
@@ -684,7 +686,11 @@ func _update_feeding(speed: float, delta: float) -> void:
 	is_feeding = true
 	feeding_corpse = corpse
 	_nibble_time += delta
-	_body.rotation.x = 0.22 + 0.1 * sin(_nibble_time * 22.0)
+	var mouth := corpse.global_position - global_position
+	if mouth.length_squared() > 0.01:
+		_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(mouth.x, mouth.z), 1.0 - exp(-10.0 * delta))
+	var pose := floorf(_nibble_time * InkStyle.POSE_RATE) / InkStyle.POSE_RATE
+	_body.rotation.x = 0.27 - 0.23 * smoothstep(0.42, 0.78, fmod(pose * 2.0, 1.0))
 	_feed_left -= delta
 	if feed_on_touch or _feed_left <= 0.0:
 		_feed_left = c.feed_time
@@ -693,6 +699,10 @@ func _update_feeding(speed: float, delta: float) -> void:
 			var litter := 1 + c.extra_pups_per_feed
 			for _k in litter:
 				c.spawn_pup(global_position)
+
+
+func meal_progress() -> float:
+	return clampf(1.0 - _feed_left / maxf(_colony.feed_time, 0.001), 0.0, 1.0) if is_feeding else 0.0
 
 
 # ---------------------------------------------------------------------- houses
@@ -795,7 +805,7 @@ func _update_invulnerable(delta: float) -> void:
 	if _invulnerable_left <= 0.0:
 		return
 	_invulnerable_left = maxf(_invulnerable_left - delta, 0.0)
-	_visual.visible = _invulnerable_left <= 0.0 or fmod(_invulnerable_left, 0.12) > 0.05
+	_visual.visible = UiKit.reduce_motion() or _invulnerable_left <= 0.0 or fmod(_invulnerable_left, 0.12) > 0.05
 
 
 ## Squashes flat on the spot. The tween keeps running while the Round-end

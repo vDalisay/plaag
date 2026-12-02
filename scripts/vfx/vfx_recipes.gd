@@ -35,7 +35,7 @@ const STROKE_LEN_K := 1.5
 const FLAME_K := 1.5
 
 ## Height of each mark kind over the base (later kinds lie on top).
-const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"crack": 0.004, &"remains": 0.008, &"splat": 0.008, &"drop": 0.011}
+const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 0.004, &"remains": 0.008, &"splat": 0.008, &"drop": 0.011}
 
 ## Every kind, in the order --vfx-test plays them.
 const TEST_KINDS: Array[StringName] = [
@@ -44,6 +44,8 @@ const TEST_KINDS: Array[StringName] = [
 	&"stomp", &"broom", &"club", &"fire_test", &"cat_pounce", &"trap_snap", &"herb", &"heal",
 	&"cleanse_pulse", &"incense_trail", &"incense", &"ext_arrive", &"ext_beaten", &"contagion",
 	&"door_dust", &"plaster", &"house_miasma", &"miasma_pulse",
+	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
+	&"surge", &"pickup", &"feed_stain",
 ]
 
 var v: Node3D
@@ -78,7 +80,10 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"rat_splat": _rat_splat(pos, scale)
 		&"lead_hurt": _lead_hurt(pos)
 		&"lead_death": _lead_death(pos)
-		&"nibble": _nibble(pos)
+		&"nibble": _nibble(pos, flat)
+		&"pickup": _star(pos + Vector3.UP * 0.22, _n(3), 0.22, 0.19)
+		&"surge": _dust_ring(pos, _n(6), 0.62, 3.0, Vector2(0.07, 0.12), 0.27)
+		&"feed_stain": mark(&"feed_stain", pos, randf() * TAU, 0.64, 13.0, 1.25)
 		&"pup_born": _pup_born(pos)
 		&"pup_mature": _pup_mature(pos)
 		&"run_dust": _run_dust(pos, flat, scale)
@@ -118,6 +123,8 @@ func mark(kind: StringName, pos: Vector3, rot: float, size: float, life: float, 
 	match kind:
 		&"blot":
 			d.call("add", &"blob", at, rot, size, life, 0.6, SEPIA, 0.7)
+		&"feed_stain":
+			d.call("add", &"blob", at, rot, size, life, spread, REMAINS.darkened(0.32), 0.66)
 		&"splat":
 			_splat_mark(at, size, life, INK, spread)
 		&"remains":
@@ -133,33 +140,25 @@ func mark(kind: StringName, pos: Vector3, rot: float, size: float, life: float, 
 
 
 # ---------------------------------------------------------------------- plague
-## Bite impact: vivid crimson spray + camera-readable fang slash ticks.
-## Lead Rat bites (`is_lead`) get a wider crimson-and-bone snap arc so attacks
-## feel crisp and unmistakable from the top-down camera.
+## A directional ink cut and a narrow jet. The Lead Rat leaves a second pale tooth mark.
 func _bite(pos: Vector3, away: Vector3, scale: float, is_lead := false) -> void:
-	var k := 1.45 if is_lead else 1.0
-	var o := Vector3(pos.x, 0.72, pos.z) - away * 0.25
-	var n := _n(clampi((6 if is_lead else 3) + roundi(scale * 1.4), 3, 9))
+	var k := 1.20 if is_lead else 0.90
 	var side := away.cross(Vector3.UP)
+	var contact := Vector3(pos.x, 0.52, pos.z) - away * 0.14
+	var n := _n(clampi(roundi(scale) + (4 if is_lead else 2), 3, 6))
 	for i in n:
-		var vel := away * randf_range(1.4, 3.0) * k + Vector3.UP * randf_range(1.4, 2.8) + side * randf_range(-1.2, 1.2)
-		_drop(o, vel, randf_range(0.08, 0.13) * clampf(0.85 + scale * 0.2, 0.85, 1.4) * (1.15 if is_lead else 1.0),
-			randf_range(0.38, 0.55), RED if i % 4 != 0 else RED_SOFT)
-	var tick := o + Vector3(0, 0.2, 0) - away * 0.08
-	# Crisp fang X-slash facing camera + forward bite crescent.
-	var r_vec: Vector3 = v.get("cam_right")
-	var u_vec: Vector3 = v.get("cam_up")
-	for s: float in [1.0, -1.0]:
-		var axis := (r_vec * 0.7071 + u_vec * (0.7071 * s)).normalized()
-		_se(tick, away * 0.6, Vector3(0.055, 0.055, 0.55) * k, 0.19, C.TICK, RED if is_lead else INK, 0.0, 2.0, axis)
+		var jet := away.rotated(Vector3.UP, randf_range(-0.48, 0.48))
+		var vel := jet * randf_range(1.7, 3.8) + Vector3.UP * randf_range(0.7, 1.8)
+		if i == 0:
+			_se(contact, vel, Vector3(0.085, 0.065, 0.31) * k, 0.32, C.DROP, RED, 8.0, 0.7, jet)
+		else:
+			_drop(contact + side * randf_range(-0.10, 0.10), vel, randf_range(0.065, 0.12) * k,
+				randf_range(0.27, 0.46), RED if i % 3 else SEPIA)
+	var up: Vector3 = v.get("cam_up")
+	var slash := (away + up * 0.65).normalized()
+	_se(contact, away * 1.4, Vector3(0.082, 0.05, 0.77) * k, 0.16, C.TICK, INK, 0.0, 3.0, slash)
 	if is_lead:
-		# Bone-white impact pop + crimson arc ticks so the Lead Rat's hit punches through dark streets.
-		_pe(tick, away * 0.35, Vector3.ONE * 0.26, 0.14, C.TICK, PALE, 0.0, 4.0)
-		for i in 3:
-			var ang := lerpf(-0.55, 0.55, float(i) / 2.0)
-			var dir := away.rotated(Vector3.UP, ang)
-			var tang := Vector3(-dir.z, 0.0, dir.x)
-			_se(o + dir * 0.35 + Vector3(0, 0.1, 0), dir * 2.2, Vector3(0.06, 0.04, 0.36), 0.18, C.DROP, RED, 0.0, 4.0, tang)
+		_se(contact + side * 0.15, away, Vector3(0.06, 0.045, 0.50), 0.13, C.TICK, PALE, 0.0, 3.0, slash)
 
 
 ## Rising dark-crimson miasma wisp on feverish/critical townsfolk.
@@ -172,14 +171,10 @@ func _fever_wisp(pos: Vector3, scale: float) -> void:
 ## Plague rupture climax when an infected person hits 100%.
 func _plague_death(pos: Vector3) -> void:
 	var c := Vector3(pos.x, 0.85, pos.z)
-	for i in _n(9):
+	for i in _n(6):
 		var o := _rand_flat()
 		_drop(c, o * randf_range(1.4, 2.8) + Vector3.UP * randf_range(1.4, 2.6), randf_range(0.075, 0.12), 0.5,
 			RED if i % 3 != 0 else INK)
-	for i in _n(6):
-		var a := TAU * float(i) / 6.0 + randf() * 0.3
-		var o := Vector3(cos(a), 0.0, sin(a))
-		_puff(c + o * 0.2, o * randf_range(0.8, 1.4) + Vector3.UP * 0.4, randf_range(0.16, 0.24), 0.6, RED_SOFT, 0.0, 2.2)
 
 
 ## Bubo Rupture keystone: wide crimson contagion explosion on death.
@@ -203,12 +198,13 @@ func _cleanse_deflect(pos: Vector3) -> void:
 
 ## Dramatic crimson break when the Colony overwhelms an Exterminator's Cleanse.
 func _boss_break(pos: Vector3) -> void:
-	var c := Vector3(pos.x, 1.1, pos.z)
-	_star(c, _n(10), 0.75, 0.32)
-	for i in _n(14):
-		var a := TAU * float(i) / 14.0
+	var c := Vector3(pos.x, 0.62, pos.z)
+	_star(c, _n(7), 0.58, 0.22)
+	var count := _n(9)
+	for i in count:
+		var a := TAU * float(i) / float(count)
 		var o := Vector3(cos(a), 0.0, sin(a))
-		_puff(c + o * 0.35, o * 2.4 + Vector3.UP * randf_range(0.3, 1.0), randf_range(0.24, 0.36), 0.7,
+		_puff(c + o * 0.35, o * 2.4 + Vector3.UP * randf_range(0.3, 1.0), randf_range(0.10, 0.19), 0.48,
 			RED if i % 2 == 0 else RED_SOFT, 0.0, 2.2)
 
 
@@ -246,7 +242,7 @@ func _contagion(mouth: Vector3, span: Vector3) -> void:
 func _house_miasma(pos: Vector3) -> void:
 	for i in _n(8):
 		var o := _rand_flat() * randf_range(0.0, 0.9)
-		_puff(pos + o, Vector3.UP * randf_range(0.6, 1.1) + o * 0.3, randf_range(0.26, 0.38), randf_range(0.8, 1.0),
+		_puff(pos + o, Vector3.UP * randf_range(0.6, 1.1) + o * 0.3, randf_range(0.14, 0.24), randf_range(0.50, 0.76),
 			RED_SOFT if i % 3 != 0 else RED, 0.0, 0.6)
 
 
@@ -254,12 +250,13 @@ func _house_miasma(pos: Vector3) -> void:
 ## world pauses) on the same frame, so it is shown already half bloomed.
 func _ext_beaten(pos: Vector3) -> void:
 	var c := Vector3(pos.x, 0.4, pos.z)
-	for i in _n(18):
-		var a := TAU * float(i) / 18.0 + randf() * 0.3
+	var count := _n(14)
+	for i in count:
+		var a := TAU * float(i) / float(count) + randf() * 0.3
 		var o := Vector3(cos(a), 0.0, sin(a))
 		var r := randf_range(0.2, 0.9)
 		_pe(c + o * r + Vector3(0, randf_range(0.0, 0.6), 0), o * randf_range(1.2, 2.0) + Vector3.UP * randf_range(0.5, 1.3),
-			Vector3.ONE * randf_range(0.4, 0.62), 1.0, C.PUFF, RED_SOFT if i % 4 != 0 else RED, 0.0, 1.4, Vector3.ZERO, -INF, 0.3)
+			Vector3(1.0, 0.52, 0.85) * randf_range(0.26, 0.48), 1.0, C.PUFF, RED_SOFT if i % 4 != 0 else RED, 0.0, 1.4, Vector3.ZERO, -INF, 0.3)
 	_splat_mark(Vector3(pos.x, _ground(pos) + 0.024, pos.z), 1.0, 30.0, Color(0.55, 0.12, 0.09), 0.0)
 
 
@@ -287,7 +284,8 @@ func _lead_hurt(pos: Vector3) -> void:
 	for i in _n(10):
 		var o := _rand_flat()
 		_drop(c, o * randf_range(1.8, 3.0) + Vector3.UP * randf_range(1.4, 2.4), randf_range(0.07, 0.11), 0.5, INK)
-	_ink_ring(pos, 0.35, 1.5, _n(16), 0.35, 0.36)
+	_star(c, _n(5), 0.42, 0.16)
+	_ink_ring(pos, 0.46, 1.05, _n(9), 0.24, 0.24)
 	mark(&"splat", pos, 0.0, 0.32, 5.0, 0.08)
 
 
@@ -301,11 +299,14 @@ func _lead_death(pos: Vector3) -> void:
 	_splat_mark(Vector3(pos.x, _ground(pos) + 0.026, pos.z), 0.85, 60.0, INK, 0.0)
 
 
-## Feeding: two tiny dark flecks nibbled off.
-func _nibble(pos: Vector3) -> void:
-	for i in _n(2):
-		_drop(Vector3(pos.x, 0.25, pos.z), _rand_flat() * randf_range(0.4, 0.9) + Vector3.UP * randf_range(1.0, 1.6),
-			0.045, 0.35, INK if i == 0 else REMAINS)
+## A strip tears loose first, followed by short spatters along the pull.
+func _nibble(pos: Vector3, pull: Vector3) -> void:
+	var jaw := Vector3(pos.x, 0.22, pos.z) + pull * 0.20
+	_se(jaw, pull * 2.7 + Vector3.UP * 1.6, Vector3(0.10, 0.065, 0.26),
+		0.42, C.DROP, REMAINS, 8.0, 0.6, pull, _ground(pos) + 0.03)
+	for i in _n(3):
+		_drop(jaw, pull.rotated(Vector3.UP, randf_range(-0.65, 0.65)) * randf_range(1.0, 2.2)
+			+ Vector3.UP * randf_range(0.9, 1.7), 0.075, 0.38, INK if i == 0 else SEPIA)
 
 
 ## A Pup is born: crisp crimson-ink birth pop + bright dust burst so spawns read unmistakably.
@@ -457,7 +458,10 @@ func _ext_arrive(pos: Vector3) -> void:
 ## Rats pouring in or out of a door (`out` points out of the house).
 func _door_dust(door: Vector3, out: Vector3) -> void:
 	var side := out.cross(Vector3.UP)
-	for i in _n(5):
+	for i in _n(3):
+		var at := door + side * randf_range(-0.34, 0.34) + Vector3.UP * 0.09
+		_se(at, out * 2.3, Vector3(0.045, 0.035, 0.26), 0.26, C.TICK, SEPIA, 0.0, 2.0, out)
+	for i in _n(3):
 		var p := Vector3(door.x, 0.15, door.z) + side * randf_range(-0.5, 0.5)
 		_puff(p, out * randf_range(0.6, 1.1) + side * randf_range(-0.4, 0.4) + Vector3.UP * 0.2, randf_range(0.13, 0.18),
 			randf_range(0.4, 0.55), PALE, 0.0, 2.5)
@@ -522,7 +526,7 @@ func _splat_mark(at: Vector3, size: float, life: float, color: Color, spread: fl
 
 
 func _puff(pos: Vector3, vel: Vector3, size: float, life: float, color: Color, grav := 0.0, drag := 0.0) -> void:
-	_pe(pos, vel, Vector3.ONE * size, life, C.PUFF, color, grav, drag)
+	_pe(pos, vel, Vector3(1.0, 0.64, 0.84) * size, life, C.PUFF, color, grav, drag)
 
 
 ## Every particle goes through these, scaled up for the far game camera (a

@@ -150,7 +150,10 @@ var _flee_dir := Vector3.ZERO
 var _side := 1.0             # UNEASY sidestep direction
 var _side_left := 0.0
 var _slam_left := 0.0        # forward slam after a stomp lands
-var _death_tween: Tween
+var _landed := false
+var _feeding_colony: Colony
+var _wear := 0.0
+var _tear_left := 0.0
 var _start_house: House      # start_indoors() before _ready
 var _inside_left := 0.0      # seconds until coming back out
 var _routine_left := 0.0     # seconds until the next trip home
@@ -277,6 +280,7 @@ func _physics_process(delta: float) -> void:
 				_dissolve()
 			return
 		_corpse_age += delta
+		_pose_corpse(delta)
 		if _corpse_age >= CORPSE_DECAY:
 			_to_skeleton()
 		return
@@ -500,12 +504,14 @@ func _animate(delta: float, sick: bool, walking: bool) -> void:
 		lift = absf(sin(_gait_time * 2.0)) * 0.04 if walking else 0.0
 	if _slam_left > 0.0 and _weapon.weapon.kind == &"stomp":
 		lean += 0.35 * _slam_left / 0.25
+	if walking and (_mode == Mode.FLEE or _going_flee):
+		lean += 0.12
 	_visual.rotation = Vector3(lean, 0.0, sway)
 	_visual.position.y = lift
 	if _shiver_left > 0.0:
 		_shiver_left = maxf(_shiver_left - delta, 0.0)
-		var f := _shiver_left / SHIVER_TIME
-		_visual.position.x = sin(_shiver_left * 95.0) * 0.07 * f
+		var f := ceilf(_shiver_left * InkStyle.POSE_RATE) / (InkStyle.POSE_RATE * SHIVER_TIME)
+		_visual.position.x = 0.11 * f
 		_visual.scale = Vector3(1.0 + 0.14 * f, 1.0 - 0.12 * f, 1.0 + 0.14 * f)
 	else:
 		if _visual.position.x != 0.0:
@@ -514,10 +520,13 @@ func _animate(delta: float, sick: bool, walking: bool) -> void:
 			_visual.scale = Vector3.ONE
 	var moving := walking and velocity.length_squared() > 0.01
 	var fleeing := moving and (_mode == Mode.FLEE or _going_flee)
-	_model.gait(&"run" if fleeing else &"walk" if moving else &"idle")
+	var pace := clampf(velocity.length() / (FLEE_SPEED if fleeing else 1.6), 0.58, 1.48) if moving else 1.0
+	_model.gait(&"run" if fleeing else &"walk" if moving else &"idle", pace)
+	if not fleeing and not _flee_pose.active:
+		return
 	_flee_pose.influence = move_toward(_flee_pose.influence, 1.0 if fleeing and _model.player.current_animation == &"run" else 0.0, delta * 6.0)
 	_flee_pose.active = _flee_pose.influence > 0.0
-	_flee_pose.phase = _gait_time * 14.0
+	_flee_pose.phase = floorf(_gait_time * 7.0) * 1.45
 
 
 func _on_windup(_point: Vector3) -> void:
@@ -618,18 +627,16 @@ func _on_died() -> void:
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0
 	_fall_side = side
 	_visual.scale = Vector3.ONE
-	_death_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_visual.rotation = Vector3.ZERO
 	_visual.position = Vector3.ZERO
 	_model.root.scale.x = 1.0 if side * BODY_MID.x >= 0 else -1.0
-	_model.die(0.36)
-	_death_tween.tween_property(_visual, "scale", Vector3(0.62, 0.68, 0.72), 0.36)
+	_model.die(0.50)
 	if is_indoors:
 		return
 	# Satisfying plague rupture burst on death + compact ground mark.
 	Vfx.play(get_tree(), &"plague_death", global_position)
 	_trigger_death_upgrades(get_node_or_null("/root/Run"))
-	_death_tween.tween_callback(_on_toppled).set_delay(0.32)
+	_feeding_colony = get_tree().get_first_node_in_group("colony") as Colony
 	var mid := body_middle()
 	var v := Vfx.get_vfx(get_tree())
 	if v != null:
@@ -690,8 +697,40 @@ func body_middle() -> Vector3:
 	return Vector3(m.x, 0.0, m.z)
 
 
-func _on_toppled() -> void:
+func _pose_corpse(delta: float) -> void:
+	var pose := floorf(_corpse_age * InkStyle.POSE_RATE) / InkStyle.POSE_RATE
+	if not _landed:
+		var fall := smoothstep(0.10, 0.42, pose)
+		_visual.rotation.z = _fall_side * (1.0 - fall) * 0.16
+		_visual.scale = Vector3.ONE.lerp(Vector3(0.76, 0.76, 0.82), fall)
+		if pose < 0.42:
+			return
+		_land()
+	if not is_instance_valid(_feeding_colony) or _feeding_colony.sim == null:
+		return
+	var progress := _feeding_colony.sim.feed_progress(get_instance_id())
+	var lead := _feeding_colony.lead
+	if is_instance_valid(lead) and lead.get("feeding_corpse") == self:
+		progress = maxf(progress, float(lead.call("meal_progress")))
+	if progress <= 0.0:
+		_visual.position.x = 0.0
+		return
+	if _wear == 0.0:
+		Vfx.play(get_tree(), &"feed_stain", body_middle())
+	_wear = maxf(_wear, progress)
+	_visual.scale = Vector3(0.76, 0.76, 0.82).lerp(Vector3(0.48, 0.38, 0.57), _wear)
+	_visual.position.x = _fall_side * 0.085 * sin(pose * 16.0)
+	_tear_left -= delta
+	if _tear_left <= 0.0:
+		_tear_left = 0.36
+		Vfx.play(get_tree(), &"nibble", body_middle())
+
+
+func _land() -> void:
+	_landed = true
+	_visual.rotation.z = 0.0
 	Vfx.play(get_tree(), &"topple", body_middle())
+	Vfx.play(get_tree(), &"nibble", body_middle(), global_basis.x * _fall_side)
 
 
 func is_dead() -> bool:
@@ -704,16 +743,10 @@ func take_meal() -> bool:
 	if not _dead or meals_left <= 0:
 		return false
 	meals_left -= 1
-	if _death_tween and _death_tween.is_valid():
+	if not _landed:
 		_model.player.seek(_model.player.get_animation(&"death").length, true)
-		_death_tween.custom_step(10.0)   # finish the topple at once
-		_death_tween.kill()
-	var total_meals := maxi(1, max_meals)
-	var eaten := clampf(1.0 - float(meals_left) / float(total_meals), 0.0, 1.0)
-	var s := lerpf(0.66, 0.25, eaten)
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_visual, "scale", Vector3(s * 0.85, s, s), 0.2)
-	tw.tween_property(_visual, "position:y", 0.0, 0.2)
+		_land()
+	_wear = maxf(_wear, 1.0 - float(meals_left) / float(maxi(1, max_meals)))
 	if meals_left == 0:
 		var mid := body_middle()
 		_smear()
@@ -740,9 +773,8 @@ func _to_skeleton() -> void:
 	if not ResourceLoader.exists(SKELETON_PATH):
 		_dissolve()
 		return
-	if _death_tween and _death_tween.is_valid():
-		_death_tween.custom_step(10.0)
-		_death_tween.kill()
+	_visual.position = Vector3.ZERO
+	_visual.rotation = Vector3.ZERO
 	_visual.scale = Vector3(0.62, 0.68, 0.72)
 	_model.become_skeleton(load(SKELETON_PATH) as PackedScene)
 	_skeleton_left = SKELETON_TIME
@@ -779,8 +811,6 @@ func _dissolve() -> void:
 	_dissolving = true
 	remove_from_group("corpses")
 	Vfx.detach_from(get_tree(), &"corpse_flies", self)
-	if _death_tween and _death_tween.is_valid():
-		_death_tween.kill()
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(_visual, "scale", Vector3(0.04, 0.04, 0.04), 0.26)
 	tw.tween_property(_visual, "position:y", 0.0, 0.26)
@@ -1020,5 +1050,5 @@ class FleePose extends SkeletonModifier3D:
 		var rig := get_skeleton()
 		for i in arms.size():
 			var side := -1.0 if i == 0 else 1.0
-			var lift := side * (1.85 + 0.22 * sin(phase + i * PI))
+			var lift := side * (1.47 + 0.35 * sin(phase + i * PI))
 			rig.set_bone_pose_rotation(arms[i], Quaternion(Vector3.BACK, lift) * rig.get_bone_pose_rotation(arms[i]))

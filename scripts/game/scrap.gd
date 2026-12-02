@@ -3,7 +3,7 @@
 ## scaled by the Upgrade Tree, so they matter most in the first Rounds.
 ## Once the Lead Rat comes within `pickup_radius` it drifts to it, faster as it
 ## nears, and is taken on contact: the RoundDirector pays it (add_scrap, which
-## emits `payout`, so the HUD's flying wallet icons work) and a nibble puff plays.
+## emits `payout`, so the HUD's flying wallet icons work) and a brief ink glint plays.
 ## The District places them with the Round seed (Run.round_seed()).
 class_name Scrap
 extends Node3D
@@ -78,7 +78,7 @@ func _take() -> void:
 	var director := get_tree().get_first_node_in_group("round_director")
 	if director != null and director.has_method("add_scrap"):
 		director.call("add_scrap", int(v["pestilence"]), int(v["bones"]), global_position)
-	Vfx.play(get_tree(), &"nibble", global_position)
+	Vfx.play(get_tree(), &"pickup", global_position)
 	queue_free()
 
 

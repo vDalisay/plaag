@@ -357,6 +357,7 @@ struct SimCore {
 	// Corpse snapshot.
 	std::vector<int64_t> corpse_handle;
 	std::vector<float> corpse_x, corpse_z;
+	std::vector<float> corpse_feed_progress; // Longest active meal at each corpse, presentation only.
 	std::vector<int32_t> corpse_meals, corpse_max_meals;
 	std::unordered_map<int64_t, int> corpse_index;
 

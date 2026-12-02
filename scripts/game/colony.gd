@@ -108,7 +108,7 @@ var pup_count: int
 var births := 0
 var maturings := 0
 var deaths := 0
-## Corpse Gorging frenzy intensity (0..1) driving vignette, camera zoom-in & escalating shake.
+## Corpse Gorging frenzy intensity (0..1) driving the page vignette and camera easing.
 var gorge_intensity := 0.0
 var frenzy_left := 0.0
 
@@ -478,15 +478,11 @@ func _update_gorging(delta: float) -> void:
 	gorge_intensity = lerpf(gorge_intensity, want, 1.0 - exp(-rate * delta))
 	if gorge_intensity < 0.005:
 		gorge_intensity = 0.0
-	# Push live blood-ink vignette intensity into the parchment shader!
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:
 		var overlay := cam.get_node_or_null("ParchmentOverlay") as MeshInstance3D
 		if overlay != null and overlay.material_override is ShaderMaterial:
-			(overlay.material_override as ShaderMaterial).set_shader_parameter("gorge_vignette", gorge_intensity)
-		# Escalating visceral rumble shake as the swarm goes wild on the corpse!
-		if gorge_intensity > 0.08 and cam.has_method("shake"):
-			cam.call("shake", lerpf(0.025, 0.20, gorge_intensity * gorge_intensity))
+			(overlay.material_override as ShaderMaterial).set_shader_parameter("gorge_vignette", gorge_intensity * 0.45)
 
 
 ## Called by Townsperson when a corpse's last meal is devoured: climax crunch + Ravenous Frenzy.
@@ -495,8 +491,8 @@ func on_corpse_consumed(pos: Vector3) -> void:
 		return
 	if gorge_intensity > 0.15:
 		GameFeel.hitstop(get_tree(), 0.035, 0.15, 1)
-		GameFeel.shake_camera(get_tree(), 0.26)
-	Vfx.play(get_tree(), &"pup_born", pos)
+		GameFeel.shake_camera(get_tree(), 0.16)
+	Vfx.play(get_tree(), &"nibble", pos)
 	var run := get_node_or_null("/root/Run")
 	if run != null and run.has_method("stat"):
 		var fdur := float(run.call("stat", "frenzy_duration"))
@@ -929,7 +925,7 @@ func hide_in(h: House) -> void:
 	_hide_time = 0.0
 	_hide_full = not h.healthy_occupants().is_empty()
 	hidden_time_left = hide_duration * (1.0 if _hide_full else 0.5)
-	Vfx.play(get_tree(), &"door_dust", h.door_position, h.door_normal)
+	Vfx.play(get_tree(), &"door_dust", h.door_position + h.door_normal * 0.42, -h.door_normal)
 	lead.call("hide_in", h)
 	_track_house(h)
 	sim.hide_all_in(h.get_instance_id(), h.door_position, h.door_normal)
@@ -991,6 +987,7 @@ func raid(h: House) -> bool:
 		return false
 	raid_cooldown_left = raid_cooldown
 	raids += 1
+	Vfx.play(get_tree(), &"door_dust", h.door_position + h.door_normal * 0.42, -h.door_normal)
 	_show_ring(h)
 	print_debug_state("raid: %d raiders sent to house %s" % [sent, h.name])
 	return true

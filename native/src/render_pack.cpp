@@ -9,7 +9,7 @@ Rgb coat_of(const SimCore &c, int i) {
 	return c.rats.is_pup[i] != 0 ? lerp_rgb(col, p.coat_cream, 0.25f) : col;
 }
 
-void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt) {
+void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt, bool eating) {
 	Rats &r = c.rats;
 	const float a = r.yaw[i];
 	const float ca = std::cos(a);
@@ -54,6 +54,8 @@ void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt) {
 	b[10] = -ca * sz;
 	b[11] = r.pos_z[i] + ca * lz_off;
 	write_colour(c, b, i);
+	// The opaque fur shader reads alpha as pose weight. Zero means feeding.
+	b[15] = eating ? 0.0f : 0.25f + 0.75f * clampf((vx * vx + vz * vz) * 0.15f, 0.0f, 1.0f);
 }
 
 } // namespace plaag

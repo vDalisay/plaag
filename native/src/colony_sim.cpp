@@ -232,6 +232,7 @@ void ColonySim::set_corpses(const PackedInt64Array &handles, const PackedVector3
 		const PackedInt32Array &meals_left, const PackedInt32Array &max_meals) {
 	const int n = (int)std::min(std::min(handles.size(), positions.size()), std::min(meals_left.size(), max_meals.size()));
 	core.corpse_handle.resize(n);
+	core.corpse_feed_progress.assign(n, 0.0f);
 	core.corpse_x.resize(n);
 	core.corpse_z.resize(n);
 	core.corpse_meals.resize(n);
@@ -668,6 +669,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("adult_count"), &ColonySim::adult_count);
 	ClassDB::bind_method(D_METHOD("pup_count"), &ColonySim::pup_count);
 	ClassDB::bind_method(D_METHOD("outdoor_count"), &ColonySim::outdoor_count);
+	ClassDB::bind_method(D_METHOD("feed_progress", "corpse"), &ColonySim::feed_progress);
 	ClassDB::bind_method(D_METHOD("active_feeders"), &ColonySim::active_feeders);
 	ClassDB::bind_method(D_METHOD("max_corpse_eaten"), &ColonySim::max_corpse_eaten);
 	ClassDB::bind_method(D_METHOD("rat_ids"), &ColonySim::rat_ids);

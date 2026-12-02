@@ -80,9 +80,15 @@ class PoseStepper:
 	var rate := 12.0
 	var _acc := 0.0
 	var _player: AnimationPlayer
+	var _screen: VisibleOnScreenNotifier3D
 
 	func _ready() -> void:
 		_player = get_parent() as AnimationPlayer
+		var model := _player.get_parent() as Node3D
+		if model != null and DisplayServer.get_name() != "headless":
+			_screen = VisibleOnScreenNotifier3D.new()
+			_screen.aabb = AABB(Vector3(-5, -2, -5), Vector3(10, 9, 10))
+			model.add_child(_screen)
 		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		# Show the first pose at once instead of the rest pose.
 		_player.advance(0.0)
@@ -92,9 +98,15 @@ class PoseStepper:
 		if _player == null:
 			return
 		_acc += delta
-		if _acc >= 1.0 / rate:
-			_player.advance(_acc)
-			_acc = 0.0
+		if _acc < 1.0 / rate:
+			return
+		var step := floorf(_acc * rate) / rate
+		_acc -= step
+		# Only looping locomotion can rest off camera. Actions keep their
+		# authored beats, including the instant a strike lands.
+		if _screen != null and not _screen.is_on_screen() and _player.current_animation in [&"walk", &"run", &"idle"]:
+			return
+		_player.advance(step)
 
 ## Diagnostic sampling uses the same main viewport as the District FPS counter.
 class ViewportTimer:

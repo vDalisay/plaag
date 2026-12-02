@@ -116,10 +116,11 @@ func _target_distance() -> float:
 	var total := (int(adults) if adults is int else 1) + (int(pups) if pups is int else 0)
 	# Smooth logarithmic zoom-out: 1..10 = base, 100 = +5.5u, 1000 = +11.5u, 2500+ = +max_swarm_zoom.
 	var t := clampf(log(maxf(float(total), 1.0) / 8.0) / log(300.0), 0.0, 1.0)
-	# Corpse Gorging frenzy pulls the camera in dramatically as rats go wild!
+	if Settings.reduce_motion:
+		return distance + max_swarm_zoom * t
 	var gorge_v: Variant = _colony.get("gorge_intensity")
 	var gorge := float(gorge_v) if (gorge_v is float or gorge_v is int) else 0.0
-	return distance + max_swarm_zoom * t - gorge * 4.8
+	return distance + max_swarm_zoom * t - gorge * 1.55
 
 
 func _find_target() -> void:

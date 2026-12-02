@@ -97,9 +97,11 @@ func has_tools() -> bool:
 	return not tools().is_empty()
 
 
-func gait(clip: StringName) -> void:
+func gait(clip: StringName, pace := 1.0) -> void:
 	if _fallen or (player.is_playing() and player.current_animation == _action):
 		return
+	if not is_equal_approx(player.speed_scale, pace):
+		player.speed_scale = pace
 	if player.current_animation != clip and player.has_animation(clip):
 		player.play(clip, 0.08)
 
@@ -110,6 +112,7 @@ func action(clip: StringName, duration := 0.0) -> void:
 	if clip == &"hurt" and player.is_playing() and player.current_animation == _action:
 		return
 	_action = clip
+	player.speed_scale = 1.0
 	var rate := player.get_animation(clip).length / duration if duration > 0.0 else 1.0
 	player.stop(true)
 	player.play(clip, 0.04, rate)

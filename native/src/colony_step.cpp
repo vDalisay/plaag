@@ -240,6 +240,8 @@ void step_colony(SimCore &c, float delta) {
 								c.max_corpse_eaten = eaten_f;
 							}
 							r.feed_left[i] -= step_dt;
+							const float progress = clampf(1.0f - r.feed_left[i] / std::fmax(p.feed_time, 0.001f), 0.0f, 1.0f);
+							c.corpse_feed_progress[ci] = std::fmax(c.corpse_feed_progress[ci], progress);
 							if (r.feed_left[i] <= 0.0f) {
 								r.state[i] = FOLLOW;
 								if (take_meal(c, i, ci)) {
@@ -417,7 +419,7 @@ void step_colony(SimCore &c, float delta) {
 			try_bite_street(c, i, r.pos_x[i], r.pos_z[i], bite_r2, bite_cd_base);
 		}
 
-		pack_outdoor(c, i, vx, vz, step_dt);
+		pack_outdoor(c, i, vx, vz, step_dt, eating && !r.escaping[i]);
 	}
 }
 
