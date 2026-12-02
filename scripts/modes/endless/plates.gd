@@ -34,6 +34,7 @@ var _mark := ""
 var _chain_t := -1.0
 var _tier := 0
 var _death_t := -1.0
+var _shown := false
 var _death_at := Vector2.ZERO
 var _frame := -1
 var _hits := 0
@@ -51,7 +52,7 @@ func _ready() -> void:
 func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
-		exterminator("catcher" if boss is RatCatcher else "doctor", "The Rat Catcher" if boss is RatCatcher else "The Plague Doctor"))
+		exterminator("catcher" if boss is RatCatcher else "doctor", round_node.get_node("HUD").boss_title(boss)))
 	owner_node.chain.tier_reached.connect(chain)
 	owner_node.director.round_ended.connect(func(reason: String) -> void:
 		if reason == "lead_rat_died":
@@ -149,7 +150,6 @@ func _process(delta: float) -> void:
 		_death_t += real
 		if _death_t >= DEATH_END:
 			_death_t = -1.0
-			queue_redraw()
 	if get_tree().paused and _death_t < 0.0:
 		return
 	if _boss_t >= 0.0 and _word_task < 0:
@@ -168,7 +168,9 @@ func _process(delta: float) -> void:
 		if _chain_t >= CHAIN_END:
 			_chain_t = -1.0
 	var frame := floori(Time.get_ticks_msec() * 0.001 * FPS)
-	if live and frame != _frame:
+	# The frame after the last one is drawn too: it wipes the plate off.
+	if (live and frame != _frame) or live != _shown:
+		_shown = live
 		_frame = frame
 		queue_redraw()
 

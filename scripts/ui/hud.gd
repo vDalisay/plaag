@@ -290,7 +290,8 @@ func _refresh_boss() -> void:
 		if not _bosses_seen.has(id):
 			_bosses_seen[id] = true
 			_boss = n as Node3D
-			show_banner(boss_title(_boss))
+			if get_tree().current_scene.get("plates") == null:  # Endless prints it on a plate
+				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
 	var inf: Node = _boss.get_node_or_null("Infection") if _living(_boss) else null

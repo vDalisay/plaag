@@ -321,11 +321,13 @@ func _stir_water(lead: Node3D) -> void:
 		for at: Vector3 in colony.call("sample_adult_positions", 9):
 			add.call(at, 0.7)
 	var folk := get_tree().get_nodes_in_group("townsfolk")
-	for i in mini(6, folk.size()):
-		add.call((folk[(i * 7 + _stir_tick) % folk.size()] as Node3D).global_position, 0.9)
+	for person: Node3D in folk:
+		if person.global_position.distance_squared_to(lead.global_position) < 400.0:
+			add.call(person.global_position, 0.9)
 	for deep: bool in [false, true]:
 		var water := Ink.water_material(deep)
 		water.set_shader_parameter("life", life)
+		water.set_shader_parameter("four", is_four_inks())
 		water.set_shader_parameter("life_count", life.size())
 
 

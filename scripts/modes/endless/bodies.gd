@@ -11,11 +11,11 @@ const KEEP := Vector2(22.0, 38.0)   # how long a body lies
 const SINK := 2.6                   # how long it takes to go under
 const GNAW := 0.5                   # the last of an eaten one
 const AHEAD := 18                   # bodies sent under early when a trade's batch is full
-const FLAT := 0.50
+const FLAT := 0.40
 const STEP := 1.0 / 12.0
-const BLED := 0.82
+const BLED := 0.88
 const CROWDED := 2.4               # this deep already: the next body on top goes under soon
-const STACK := 0.16
+const STACK := 0.11
 const PALE := Color(0.90, 0.85, 0.74)
 const GORE_PER_SECOND := 14.0
 
@@ -198,7 +198,7 @@ func _prepare(role: String) -> void:
 	pale.custom_aabb = mesh.custom_aabb
 	# Bled dry: fewer lines than the living, so a heap is a pale mass and not a knot of ink.
 	var material := (mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial
-	for setting: Array in [["line_ink", 0.30], ["hatch_strength", 0.30], ["mid_hatch", 0.0], ["shade_tone", 1.0], ["mottle", 0.02]]:
+	for setting: Array in [["line_ink", 0.16], ["hatch_strength", 0.14], ["mid_hatch", 0.0], ["shade_tone", 1.0], ["mottle", 0.02]]:
 		material.set_shader_parameter(setting[0], setting[1])
 	pale.surface_set_material(0, material)
 	mm.mesh = pale

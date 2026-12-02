@@ -19,6 +19,8 @@ uniform vec4 silt : source_color = vec4(.24,.245,.15,1.);
 // Who stands near water: xz, and how strongly they stir it.
 uniform vec4 life[16];
 uniform int life_count = 0;
+// Endless: the page keeps four inks only.
+uniform bool four = false;
 
 varying vec3 world;
 
@@ -55,6 +57,7 @@ void fragment() {
 	vec3 col;
 	float light = 0.;
 	float dark = 0.;
+	float second = 0.;
 	if (deep) {
 		// A shaft: black, with two rings of light going round it.
 		float a = t*.22;
@@ -72,7 +75,7 @@ void fragment() {
 		// The bottom shows near the banks; the middle is cut darker.
 		float depth = smoothstep(.10, .5, edge / max(wide, .2));
 		col = mix(blue.rgb, silt.rgb*.94, decay);
-		col *= mix(1.05, .80, depth);
+		col *= mix(1.05, .92, depth);
 		// Ripple lines along the current, bending round each other.
 		float bend = .55*ink_noise(q*vec2(.55,.9)) + .16*sin(q.x*1.9 + m.y*1.3);
 		float scale = canal ? 2.5 : 5.2;
@@ -85,6 +88,13 @@ void fragment() {
 		float nib = mix(.05, .17, swell);
 		float stroke = pen(fract(row)-.5, nib);
 		light = stroke * step(.50, breaks);
+		// The deep middle is cut black, its edge torn along the ripples: no plank
+		// or roof in the street has that.
+		float torn = .42*ink_noise(vec2(q.x*.9, floor(row)*3.1)) + .10*sin(q.x*2.3 + id*1.7);
+		float middle = step(wide*.19 + torn*wide*.22, edge) * step(.5, wide);
+		col = mix(col, four ? ink.rgb : col*.60, middle);
+		// Over the dark every other stroke is the water's own tone.
+		second = stroke * step(breaks, .50) * step(.34, breaks) * middle;
 		// A cut shadow under every crest.
 		float under = pen(fract(row)-.5-.22, nib*.9);
 		dark = under * step(.56, breaks);
@@ -130,6 +140,7 @@ void fragment() {
 	}
 	vec3 crest = mix(pale.rgb, silt.rgb*1.6, decay*.85);
 	col = mix(col, ink.rgb, dark);
+	col = mix(col, blue.rgb, second);
 	col = mix(col, crest, light);
 	float scum = smoothstep(.86-plague*.37,.93-plague*.37,ink_fbm((UV - vec2(t*.032,0.))*12.));
 	ALBEDO = mix(col, silt.rgb*.33, scum*plague*.8);

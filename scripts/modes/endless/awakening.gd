@@ -153,6 +153,8 @@ func _draw_page(page: Control) -> void:
 		page.draw_texture_rect(_plate, Rect2(centre + (BOX.position - Vector2(50, 50)) * s, BOX.size * s), false)
 		if _t >= STRIKE + 0.17 or UiKit.reduce_motion():
 			var at := Vector2(view.x * 0.5 - (_words_box.size.x - 12.0) * 0.5 * k, view.y * 0.5 + 292.0 * k)
+			# The rays stop short of the words.
+			page.draw_rect(Rect2(at + (_words_box.position - Vector2(26, 2)) * k, (_words_box.size + Vector2(52, 14)) * k), Woodcut.INK_COLOR)
 			page.draw_texture_rect(_words, Rect2(at + _words_box.position * k, _words_box.size * k), false)
 	if _t >= BEAT and not UiKit.reduce_motion():
 		_bleed(page, view, k)
