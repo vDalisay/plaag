@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "foul"
 title = "Foul Air"
-text = "Fleas jump farther."
+text = "Fleas jump 0.75 m farther."
+archetype = "Contagion"
 rare = false
 max_stacks = 5
 effects = {"flea_radius": 0.75}

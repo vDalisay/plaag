@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "crown"
 title = "Rat King's Crown"
-text = "Each Adult strengthens Bites."
+text = "Each Adult adds 1.2% Bite strength per stack, up to 200 Adults."
+archetype = "Brood"
 rare = false
 max_stacks = 5
 effects = {"crown": 1}

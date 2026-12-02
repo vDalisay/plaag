@@ -6,8 +6,13 @@
 script = ExtResource("1")
 id = "wave"
 title = "Surge Shockwave"
-text = "Surge sends out an Infection wave."
+text = "Starting Surge spreads 24 Infection per stack within 7 m, +1 m per extra stack. Recharges in 3 s."
+archetype = "Frenzy"
+partner = "gnaw"
+evolution = "Drumbeat"
+evolved_text = "Surge waves reach 3 m farther and repeat every 1.5 s while held."
+evolved_hook = "drum"
 rare = false
-max_stacks = 5
+max_stacks = 2
 effects = {"wave": 1}
 prerequisite = ""

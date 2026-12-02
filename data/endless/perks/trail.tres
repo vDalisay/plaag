@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "trail"
 title = "Plague Trail"
-text = "Rats leave short trails of Infection."
+text = "Four Adults leave 3 s trails. Each gives 3 Infection per stack each second within 1.8 m."
+archetype = "Contagion"
 rare = false
 max_stacks = 4
 effects = {"trail": 1}

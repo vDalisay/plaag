@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "skin"
 title = "Iron Pelt"
 text = "Gain six Lead Rat health and heal six."
+archetype = "General"
 rare = true
 max_stacks = 3
 effects = {"lead_health": 6}

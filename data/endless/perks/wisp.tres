@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "wisp"
 title = "Wisp Breath"
-text = "Slowly infect nearby townsfolk."
+text = "Each second, give nearby townsfolk 2 Infection and +1 Infection rate per stack within 3.5 m."
+archetype = "Contagion"
 rare = false
 max_stacks = 0
 effects = {"wisp": 1}

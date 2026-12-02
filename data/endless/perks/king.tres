@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "king"
 title = "Rat King"
-text = "Double nearby Colony Bite damage."
+text = "Within 5 m of the Lead Rat, Bites deal double Infection."
+archetype = "Frenzy"
 rare = true
 max_stacks = 1
 effects = {"king": 1}

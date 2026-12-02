@@ -11,6 +11,7 @@ var sample_at := 5.0
 var from := Vector3.ZERO
 var next_input := 0.0
 var sample_colony := []
+var sample_kills := []
 var captures := {}
 var capture_mode := false
 var choice_wait := 0.0
@@ -22,6 +23,15 @@ var steer := Vector3.RIGHT
 var waypoint := Vector3.INF
 var destination := Vector3.INF
 var death_trace := []
+var build := ""
+var preview := false
+var spent_rerolls := 0
+const PRIORITIES := {
+	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
+	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
+	"carrion": ["corpse", "touch", "feeding", "frenzy", "bell", "gorge", "rot"],
+	"frenzy": ["wave", "gnaw", "teeth", "rend", "king", "wake", "reach"],
+}
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -42,8 +52,20 @@ func _ready() -> void:
 	if args.has("--perf"):
 		limit = 8
 	for a in args:
+		if a.begins_with("--build="):
+			build = a.trim_prefix("--build=").to_lower()
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	preview = args.has("--preview-build")
+	if build != "" and not PRIORITIES.has(build) and build != "scattered":
+		push_error("Unknown Endless probe build: " + build)
+		get_tree().quit(2)
+		return
+	if preview and PRIORITIES.has(build):
+		var plan: Array = PRIORITIES[build]
+		game._chosen(plan[0])
+		game._chosen(plan[0])
+		game._chosen(plan[1])
 	if straight_walk:
 		limit += 1.0  # one stationary second, then the full measured walk
 
@@ -53,6 +75,19 @@ func shot(id: String) -> void:
 	captures[id] = true
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://docs/work/modes/endless/" + id + ".png")
+
+func _pick_score(card: PerkDef) -> int:
+	if build == "scattered":
+		var invested := 0
+		for held in game.stacks:
+			if game.perks[held].archetype == card.archetype:
+				invested += int(game.stacks[held])
+		return -10 * invested - int(game.stacks.get(card.id, 0))
+	var priority: Array = PRIORITIES.get(build, ["skin", "heart", "miasma", "regen", "carrion", "brood", "swift", "gnaw", "wisp"])
+	var index := priority.find(card.id)
+	if index >= 0:
+		return 30 - index
+	return 5 if card.archetype.to_lower() == build else 0
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
@@ -74,11 +109,21 @@ func _process(delta: float) -> void:
 		shot("picker_normal" if game.current_offer.begins_with("Blight") else "picker_rare")
 		var hand: Array = game.picker.offers
 		var pick := ""
-		for id in ["skin", "heart", "miasma", "regen", "carrion", "brood", "swift", "gnaw", "wisp"]:
-			for card in hand:
-				if card.id == id and pick == "":
-					pick = id
-		game.picker.select(pick if pick != "" or hand.is_empty() else hand[0].id)
+		var best := -2147483648
+		for card in hand:
+			var score := _pick_score(card)
+			if score > best:
+				best = score
+				pick = card.id
+		var wants_redraw := best < 5 if PRIORITIES.has(build) else false
+		if build == "scattered":
+			wants_redraw = not hand.is_empty() and hand.all(func(card): return game.stacks.has(card.id))
+		if wants_redraw and game.rerolls > 0:
+			game._reroll()
+			spent_rerolls += 1
+			choice_wait = 0.0
+			return
+		game.picker.select(pick)
 		return
 	choice_wait = 0
 	if previous and d.elapsed > 1:
@@ -94,6 +139,7 @@ func _process(delta: float) -> void:
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)
+		sample_kills.append(d.dead_count)
 		print("minute ", sample_colony.size(), " distance ", roundi(game.distance), " health ", game._rat.health, " levels ", game.level_times)
 		if sample_colony.size() in [1, 5, 10]:
 			shot("minute_%d" % sample_colony.size())
@@ -103,6 +149,8 @@ func _process(delta: float) -> void:
 			game._rat.hit(10000)
 		else:
 			finish()
+		return
+	if game._rat.bot_mode:
 		return
 	if d.elapsed >= sample_at:
 		if from.distance_to(game._rat.position) < 2:
@@ -175,7 +223,22 @@ func finish() -> void:
 	for ms in frames:
 		if ms > 33:
 			over += 1
+	var evolutions := PackedStringArray()
+	for held in game.stacks:
+		var perk: PerkDef = game.perks[held]
+		if perk.awake(game.stacks):
+			evolutions.append(perk.evolution)
 	var sample := {
+		"evolutions": evolutions,
+		"cumulative_kills_by_minute": sample_kills,
+		"build": build,
+		"rerolls_used": spent_rerolls,
+		"lead_bot": game._rat.bot_mode,
+		"preview": preview,
+		"censored": not game.director.has_ended(),
+		"kills": game.director.dead_count,
+		"kills_per_minute": 60.0 * game.director.dead_count / maxf(0.01, game.director.elapsed),
+		"colony": game._colony.adult_count + game._colony.pup_count,
 		"viewport": str(get_window().size),
 		"seed": game.world_seed,
 		"seconds": game.director.elapsed,

@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "fang"
 title = "Grave Teeth"
 text = "Each Bite adds twenty Infection."
+archetype = "Frenzy"
 rare = true
 max_stacks = 0
 effects = {"bite_chunk": 20}

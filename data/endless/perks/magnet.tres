@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "magnet"
 title = "Bone Magnet"
-text = "Draw distant Scraps and Bones."
+text = "Scraps drift from 4 m farther away."
+archetype = "General"
 rare = false
 max_stacks = 5
 effects = {"scrap_radius": 4}

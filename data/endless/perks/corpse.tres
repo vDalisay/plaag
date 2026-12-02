@@ -6,8 +6,13 @@
 script = ExtResource("1")
 id = "corpse"
 title = "Last Meal"
-text = "Eaten Corpses burst with Infection."
+text = "Raise 2 Adults now. Finishing a Corpse spreads 32 Infection per stack within 5 m, +1 m per extra stack."
+archetype = "Carrion"
+partner = "touch"
+evolution = "Marrow Nest"
+evolved_text = "Finishing a Corpse heals the Lead Rat by 2 and births four Pups at the burst."
+evolved_hook = "marrow"
 rare = false
-max_stacks = 5
-effects = {"corpse": 1}
+max_stacks = 2
+effects = {"adults_now": 2, "corpse": 1}
 prerequisite = ""

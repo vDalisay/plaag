@@ -63,6 +63,18 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length_squared() > 0.0001 else _rand_flat()
 	match kind:
+		&"endless_rupture":
+			for i in _n(5):
+				var outward := _rand_flat()
+				_puff(pos + Vector3.UP * 0.16, outward * 2.4, 0.15, 0.38, RED_SOFT, 0.0, 1.0)
+		&"endless_litter":
+			_ink_ring(pos, 0.3, 4.0, _n(10), 0.32, 0.25)
+		&"endless_wave":
+			_ink_ring(pos, 0.45, scale, _n(16), 0.35, 0.25)
+			for i in _n(5):
+				var outward := _rand_flat()
+				_puff(pos + Vector3.UP * 0.18 + outward * scale * 0.66, outward * 1.8, 0.18, 0.35, RED_SOFT, 0, 3)
+			_dust_ring(pos, _n(6), 0.18, 1.4, Vector2(0.10, 0.16), 0.32)
 		&"bite": _bite(pos, flat, scale, false)
 		&"lead_bite": _bite(pos, flat, scale, true)
 		&"infect": _infect(pos)

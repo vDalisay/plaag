@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "breath"
 title = "Ceaseless Breath"
-text = "Miasma pulses more often."
+text = "Miasma pulses 0.22 s sooner."
+archetype = "Contagion"
 rare = false
 max_stacks = 6
 effects = {"miasma_interval": -0.22}

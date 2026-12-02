@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "death"
 title = "Black Death"
-text = "A huge Miasma pulse every ten seconds."
+text = "Every 10 s, spread 40 Infection per stack within 15 m."
+archetype = "Contagion"
 rare = true
 max_stacks = 0
 effects = {"black": 1}

@@ -6,8 +6,13 @@
 script = ExtResource("1")
 id = "bubo"
 title = "Bubo Rupture"
-text = "Deaths spread Infection nearby."
+text = "Deaths burst for 18 Infection per stack within 3 m, +1 m per extra stack."
+archetype = "Contagion"
+partner = "contagion"
+evolution = "Black Orchard"
+evolved_text = "Death bursts linger for three ticks and spread another metre per tick."
+evolved_hook = "orchard"
 rare = false
-max_stacks = 5
-effects = {"burst": 1}
+max_stacks = 2
+effects = {"burst": 1, "burst_power": 18}
 prerequisite = ""

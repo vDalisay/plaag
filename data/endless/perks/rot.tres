@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rot"
+title = "Rotten Milk"
+archetype = "Carrion"
+text = "Deaths birth 2 Pups. All Pups take 8 s longer to Mature."
+effects = {"death_pups":2,"pup_maturity":8}
+max_stacks = 1
+rare = true
+cursed = true
+prerequisite = ""

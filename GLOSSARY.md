@@ -167,11 +167,23 @@ The meter in **Endless** that fills with Pestilence. Each time it fills, the run
 _Avoid_: XP, experience, level bar
 
 **Perk**:
-A random upgrade chosen during an **Endless** run, one of three offered. Perks stack, and they last until the run ends.
+A random upgrade chosen during an **Endless** run, usually one of three offered. Perks stack, and they last until the run ends.
 _Avoid_: Mutation, power-up, card
 
+**Archetype**:
+A family of **Perks** in **Endless** that rewards a particular way of playing the **Colony**.
+_Avoid_: Class, specialization
+
+**Evolution**:
+A named ability awakened for the rest of an **Endless** run by fully stacking one **Perk** and holding its partner.
+_Avoid_: Fusion, recipe upgrade
+
+**Cursed Perk**:
+An **Endless** **Perk** whose benefit comes with a lasting drawback during that run.
+_Avoid_: Lunar item
+
 **Landmark**:
-A notable place in the **Endless** town, such as a well, a chapel or a granary. When the **Lead Rat** reaches one, the player chooses from rare **Perks** and gets a reroll back, and the Landmark falls to the plague.
+A notable place in the **Endless** town, such as a well, a chapel or a granary. When the **Lead Rat** reaches one, the player chooses from rare and **Cursed Perks** and gets a reroll back, and the Landmark falls to the plague.
 _Avoid_: Checkpoint, shrine, waypoint
 
 **Candle**:

@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = "gnaw"
 title = "Gnaw"
-text = "Bites land faster."
+text = "Bites land 0.18 s sooner."
+archetype = "Frenzy"
 rare = false
 max_stacks = 6
-effects = {"bite_cooldown": -0.13}
+effects = {"bite_cooldown": -0.18}
 prerequisite = ""
