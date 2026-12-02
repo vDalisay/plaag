@@ -31,7 +31,7 @@ A Pup becoming an Adult once its maturity time runs out.
 _Avoid_: Grow up, level up
 
 **Bite**:
-An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite.
+An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite, except in **Endless**, where its own teeth cut a swipe in front of it.
 _Avoid_: Attack, hit
 
 **Follow**:

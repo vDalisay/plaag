@@ -33,19 +33,55 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Picker, in | `scripts/modes/endless/picker*.gd` | Street slows 0.14 s, the heap of rats surges with overshoot by 0.26 s, leaves land staggered by 0.51 s, a Rare leaf gets a second red strike. |
 | Picker, pick | same | Struck (one frame inverted), bite holes grow over it (`shaders/ui/picker_print.gdshader`), rats climb it, scraps run to the Lead Rat; 0.26 s to the effect, 0.78 s in all. Others sink or drop. Reroll rips the leaf along a noisy line. |
 | Emblem | `picker_emblems.gd` | A list of motifs `[name, x, y, scale, rotation, flipped]` in a 100-unit window. One distinctive motif per Perk. |
-| Awakening plate | `scripts/modes/endless/awakening.gd` | Black block drops in 2 frames, emblem struck with a jolt and one oversized frame, title, then red rays struck with a second jolt, held, then the block tears across the middle. Any key skips. |
+| Awakening plate | `scripts/modes/endless/awakening.gd` | Black block drops (0.17 s), emblem struck (0.30) with a jolt and one oversized frame, title, red rays struck (0.62) with a second jolt, a beat (1.75), held, then the block tears across the middle (3.42) and is gone at 3.78 s. Any key skips. |
+| Exterminator arrives | `scripts/modes/endless/plates.gd` | Block slides in from the edge through offsets 1, .45, -.07, .03, 0; head .25 s, rays .42, name .5; out in .42; 3.6 s in all. |
+| Landmark falls | same | Slides in at 1, .4, -.06, 0; the stamped building cracks at .55 s; out in .34; 2.6 s in all. |
+| Chain tier | same | One skull per pose, rays from tier four, 1.5 s. |
+| Lead Rat dies | same | Three black frames with a burst, red cuts at .25 s and every .12 after, the crown hops off (.62), 1.7 s, and only then the results. |
+| Gorging mouth | `scripts/vfx/gorge_vignette.gd` | 19 uneven teeth per jaw plus rat heads at the sides, stepped through 1, .55, .2, 0; each bite jolts it; .45 s out. CanvasLayer 0, under the HUD. |
+| Biting and being hit | `scripts/game/lead_rat.gd` | Tear pose twice a second, sides alternating, a lunge per bite. A hit freezes the street 0.10 s, flashes 0.20 s, cuts red at the screen edge, flinches 1, .8, .45, .15. |
+| Gnaw swipe | `scripts/vfx/vfx_areas.gd` (`swipe`, `bitten`) | Three staggered crescents as wide as the Bite reaches (0.30-0.46 s), alternating sides, then toothed bite marks (0.30 s). |
 | Chain | `chain_marks.gd` | Digits printed once per fill; size, red and gates of five grow by tier; a tier punches in four steps; a break tips and drops off the page in eight poses. |
 | Lead Rat's crown | `chain_marks.gd` | Steps in once 60 followers could hide it. |
 | Crowds | `crowd_figures.gd`, `shaders/ink/ink_crowd.gdshader` | Each role's walk, run, attack and death poses are baked from its rig into two textures; one MultiMesh per role; `INSTANCE_CUSTOM` carries the pose. Bodies are a ring that forgets the oldest. |
 | Abominations | `street_figures.gd`, `titan.gd`, `shaders/ink/ink_titan*` | Batched figures with a separate bone-rim shell; five growth stages; houses buckle into rubble timbers. |
 | Street effects | `scripts/vfx/vfx_recipes.gd` | A recipe per event, pooled, following the VFX contract. |
+| Area marks, telegraphs | `scripts/vfx/vfx_areas.gd`, `shaders/vfx_area.gdshader` | Flat quads with cut shapes from polar distance fields: bone rim, black, red. Crater .5-.8 s, toll .75, wave .42-.75, rupture .5-.6, a cloud renews every 1.3 s. A telegraph is red hatching that grows with time inside a hand-cut rim. |
+| Bodies and blood | `scripts/modes/endless/bodies.gd`, `stains.gd`, `scripts/vfx/body_field.gd` | Bodies print flat and pale and write a height field the swarm shader climbs. They lie 22-38 s, sink over 2.6 s (0.5 s once gnawed), and the blood stays. Blood splash: 0.34 s, longest tongues along the pull, one flying drop. |
+| Water | `shaders/ink/ink_water.gdshader` | Torn black middle, bone ripple cuts, a sky band at the bank, ripples round whatever wades. |
+| Shrouds | `shroud_meshes.gd`, `street_figures.gd` | Sewn sheets stuffed with rats. Dance: 4 poses over a 12-drawing measure; ringers: 2 poses; burst into rats 0.62 s. |
+| Prey | `prey.gd`, `prey_figures.gd` | Birds 4 wing poses, pig 3, dog 4. Leaning 0.38 rad back to the page and enlarged 1.2-1.45 so they read from above. |
+| Plague Ship | `ship_meshes.gd`, `plague_ship.gd` | Hull from `_section(z)` rings; oars are tails, 62% drive and 38% recovery, the phase running down the hull like a centipede; the wave cycles 3 drawings; anchor 0.36 s out, 1.0 held, 0.4 hauled. |
+| Siege Cow | `cows.gd` | Falls 1.15 s from height 34, turning; the telegraph fills with t squared; 0.42 s bounce; ends on its back. |
+
+## Making a figure for the street
+
+- Build it with `Block` in `shroud_meshes.gd` (`tri`, `quad`, `tube`, `box`, `gem`): profiles of a few points joined into tubes, flat facets, vertex colours in the four inks, no textures, no bones.
+- Each pose is its own baked mesh; a figure changes pose by moving to another MultiMesh pool.
+- Rim it with hulls pushed along normals averaged by *position* (faceted hulls split otherwise): ink first, then bone at twice the width. A bone rim vanishes on cream, so a pale figure needs the ink rim, and black on black needs a bone body.
+- The camera looks down at about 62 degrees. Lean upright figures back to the page (0.38-0.52 rad), and enlarge small ones.
+- Batch everything. No full skeletons: the owner rejected them. The dead are shrouds.
 
 ## Order on the screen
 
 Bottom to top: page grain and scenery, the swarm and figures, ground marks that must read, enemy telegraphs, the Lead Rat's crown, HUD marks, picker stage, plates. Two plates or a plate and a hand never share the screen: the second one waits (`round.gd`, `_awaken_plate`).
 
+A transparent surface at render priority 0 or below vanishes under the page pass, so area marks sit above it. The layers are listed under "Draw layers" in the VFX contract.
+
+## Traps
+
+- The first pose starts half a frame in, so it is never skipped. Use real time: hitstop scales `delta`.
+- The picker pauses the tree; death and film code must run through it.
+- A canvas drawing stays until redrawn: redraw once after a plate ends.
+- Shaders must be told about four inks explicitly (`four`); the page only quantises.
+- `ink_titan.gdshader` cuts a hatched window near the Lead Rat. A raised Lead Rat must pass its lifted position to `figures.begin()`.
+- Red eyes merge into one blot if the gems are large or close.
+- Plate motifs clip outside their box: keep centres between 1 and 98.
+- Filming: release input rather than zeroing `lead.max_speed`, which freezes the followers.
+- Regular patterns (checkers, even rays, equal teeth) read as machine-made. Vary spacing and length.
+
 ## Checking one
 
 - Film it: save every 12th-second frame to a contact sheet and look at each pose. A still that isn't beautiful won't be saved by motion.
 - Check at 1280x720, 1920x1080 and ultrawide, over a pale street *and* a black crowd, and with reduced motion.
-- Measure the frame it starts on; under 20 ms.
+- Measure the frame it starts on; under 20 ms. Repeat a frame-rate run before quoting it: the same code varies by about 20 fps.
