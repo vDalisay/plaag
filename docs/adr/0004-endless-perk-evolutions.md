@@ -31,3 +31,15 @@ The Chain is the escalation the player can see. It multiplies the street weapons
 Hands are banked instead of dealt on every level. The gap between them grows from a few seconds to twenty-four, and one hand can grant three Perks. A run keeps its choices and loses its interruptions.
 
 A full build kills every Band before it can strike, so the Crowd alone cannot end a strong run. Volleys can: the garrison shoots marked patches of the street from 3:20 on, faster and harder the longer the run lasts, and no kill stops them. The gaps stay wider than the Lead Rat, so a player who reads the ground outlives one who does not.
+
+## Shrouds instead of skeletons
+
+A whole skeleton at game scale is a thin, jolly figure. The dead that fight for the Colony are Shrouds: winding sheets sewn shut and stuffed with rats, cut in code as blocks of flat tone, one mesh for each pose and one batch for each mesh. The same cut serves dancers, bell-ringers, sling shot and Death. A Shroud that lands or is struck bursts into rats. Corpses leave no bones in any mode.
+
+## A beginning worth outgrowing
+
+Endless starts almost alone: one Adult, four hits, a Bite a third as deep as a grown one. The first ten Blight levels give the rest back, so a level changes the body as well as the build. The first food is Prey. Prey enter the same Infection and Bite paths as people but are kept out of the Round director, so they are never deaths, Bones, Chain or Outcry. Their Blight is granted directly. They are strongest for two and a half minutes, the time in which the Crowd used to be too thin to matter.
+
+## The sixth Abomination
+
+The Plague Ship is the last pair of the four street weapons. It is the only Abomination that stands between the Lead Rat and the ground, and the only one that changes where it can go: a rammed house loses its collision, so the fleet sails through. Its wave moves people instead of hurting them, and stays inside the same walls as their own steps. That makes it the Abomination that chooses where the town is when the anchor comes down.

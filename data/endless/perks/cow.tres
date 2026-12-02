@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cow"
+title = "The Siege Cow"
+text = "Someone beyond the walls has a trebuchet, and cows that died of it. They fall on the street. Nobody aims them."
+archetype = "General"
+rare = true
+cursed = true
+max_stacks = 3
+effects = {"cow": 1}

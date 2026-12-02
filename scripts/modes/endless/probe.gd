@@ -105,6 +105,11 @@ func _ready() -> void:
 		game._chosen(legacy[0])
 		game._chosen(legacy[0])
 		game._chosen(legacy[1])
+	# Dev: --grant=<Perk,Perk> holds these from the start.
+	for a in args:
+		if a.begins_with("--grant="):
+			for id in a.trim_prefix("--grant=").split(","):
+				game._chosen(id)
 	if straight_walk:
 		limit += 1.0  # one stationary second, then the full measured walk
 
@@ -273,6 +278,16 @@ func _process(delta: float) -> void:
 			dir = Vector3.ZERO
 		elif nearby:
 			dir = (prey - p).normalized() if prey.distance_to(p) > 2.0 else Vector3.ZERO
+	# A player goes hunting first: whatever animal is nearest, at a run.
+	if not god and d.elapsed < game.prey.EARLY and detour <= d.elapsed:
+		var quarry := Vector3.INF
+		for c: Node3D in game.prey.creatures:
+			if c.is_in_group("townsfolk") and p.distance_squared_to(c.position) < p.distance_squared_to(quarry) and p.distance_to(c.position) < 20.0:
+				quarry = c.position
+		if quarry.is_finite():
+			nearby = true
+			if not game._colony.find_corpse(p, 1.2):
+				dir = (quarry - p).normalized()
 	if read_telegraphs:
 		for zone: DangerZone in get_tree().get_nodes_in_group(DangerZone.GROUP):
 			var horizon := clampf(zone.danger_time_left, 0.2, 0.85)
@@ -376,7 +391,7 @@ func finish() -> void:
 		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(),
-		"met": game.hunts,
+		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,
 		"beaten": game.beaten,
 		"peak": game.director.peak_colony,
 		"death_trace": death_trace,

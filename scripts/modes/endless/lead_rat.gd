@@ -34,6 +34,11 @@ func _on_bit(target: Node3D) -> void:
 
 var _swiped := false
 
+
+## How much of a Lead Rat it is yet, 0..1.
+func grow(share: float) -> void:
+	_model.root.scale = Vector3.ONE * (visual_scale / MODEL_SCALE) * lerpf(0.74, 1.0, share)
+
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 func hit(damage := 1.0) -> void:
 	var director := get_tree().get_first_node_in_group("round_director") as RoundDirector
