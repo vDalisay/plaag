@@ -282,7 +282,7 @@ static func _face(b: Block, pose: Dictionary, profile: Array, h: float, thread: 
 	for k in 12:
 		b.tri(heart, rim[(k + 1) % 12], rim[k], INK, middle)
 	for s: float in [-1.0, 1.0]:
-		b.gem(middle + turn * Vector3(s * 0.11 * size, 0.07 * size, r + 0.07), (turn.z + Vector3.UP * 0.5).normalized(), 0.13 * size, RED)
+		b.gem(middle + turn * Vector3(s * 0.135 * size, 0.07 * size, r + 0.07), (turn.z + Vector3.UP * 0.5).normalized(), 0.105 * size, RED)
 	for k in 3:
 		b.box(middle + turn * Vector3(0.0, (-0.13 - 0.085 * k) * size, r + 0.07 - 0.02 * k), Vector3(0.40 - 0.07 * k, 0.035, 0.03) * size, turn * Basis(Vector3.BACK, 0.4 if k % 2 else -0.4), thread)
 
