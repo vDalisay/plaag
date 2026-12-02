@@ -13,6 +13,8 @@ const LINE_FAR := 8.5           # the Watch first stands this far from the Lead 
 const LINE_NEAR := 4.6
 const LINE_TIME := 5.0          # and closes in over so long
 const EXPOSED := 7              # followers near the Lead Rat that still cover it
+const ELBOW := 0.86             # nobody stands nearer than this to the next
+const CLEAR_ZONE := 3.1         # kept clear round an Exterminator
 const BRAVE := 0.14             # of a market, the share that turns on the rats
 
 var crowd: Node
@@ -23,6 +25,8 @@ var exposed_for := 0.0
 var threat := Vector3.ZERO      # where the Lead Rat is about to be
 var unstuck := 0
 var helped_off := 0
+var _cells := {}                # metre cell -> who stands there
+var _cells_left := 0.0
 var _look_left := 0.0
 var _alarms := 0
 
@@ -38,6 +42,16 @@ func tick(delta: float) -> void:
 	threat = lead.position + (lead.velocity as Vector3) * 0.7
 	paths.refresh(crowd.colony.nav, lead.position, delta)
 	doors.tick(delta)
+	_cells_left -= delta
+	if _cells_left <= 0.0:
+		_cells_left = 0.1
+		_cells.clear()
+		for p: Person in crowd.people:
+			var cell := Vector2i(floori(p.position.x), floori(p.position.z))
+			if _cells.has(cell):
+				_cells[cell].append(p)
+			else:
+				_cells[cell] = [p]
 	_look_left -= delta
 	if _look_left > 0.0:
 		return
@@ -112,6 +126,7 @@ func think(p: Person, delta: float) -> void:
 			if p.wait <= 0.0:
 				p.state = Person.CHARGE
 	_give_way(p)
+	_elbow(p)
 	_headway(p, delta, gap)
 
 
@@ -208,6 +223,46 @@ func _headway(p: Person, delta: float, gap: float) -> void:
 	p.velocity = p.detour * maxf(2.0, p.velocity.length())
 
 
+## Room between people, so that a crowd is people and not a heap. Those in a
+## fight make more of it; nobody is pushed into a wall.
+func _elbow(p: Person) -> void:
+	if p.state in [Person.STEP, Person.SHELTER, Person.REEL]:
+		return
+	var at := p.position
+	var push := Vector3.ZERO
+	var cx := floori(at.x)
+	var cz := floori(at.z)
+	var met := 0
+	for x in range(cx - 1, cx + 2):
+		for z in range(cz - 1, cz + 2):
+			var near: Array = _cells.get(Vector2i(x, z), [])
+			for other: Person in near:
+				if other == p:
+					continue
+				var off := at - other.position
+				var d2 := off.x * off.x + off.z * off.z
+				if d2 > ELBOW * ELBOW:
+					continue
+				met += 1
+				if d2 < 0.0004:
+					push += Vector3(0.5, 0, 0).rotated(Vector3.UP, p.order * 2.4)
+				else:
+					var d := sqrt(d2)
+					push += off * ((ELBOW - d) / d)
+			if met > 5:
+				break
+	if met == 0:
+		return
+	push.y = 0.0
+	push = push.limit_length(0.5) * 5.0
+	var nav: NavField = crowd.colony.nav
+	var after := at + push * 0.1
+	if nav.is_blocked_xy(after.x, after.z):
+		return
+	# A blow stands, but a shove still moves whoever strikes it a little.
+	p.velocity += push * (0.5 if p.state in [Person.STRIKE, Person.SWING, Person.JAB] else 1.0)
+
+
 ## Nobody stands in an Exterminator's way, and nobody crowds him.
 func _give_way(p: Person) -> void:
 	if p.state in [Person.STRIKE, Person.SWING, Person.JAB, Person.STEP, Person.ESCORT]:
@@ -220,6 +275,27 @@ func _give_way(p: Person) -> void:
 		var d := off.length()
 		if d < 5.2:
 			p.velocity += off / maxf(d, 0.2) * (5.2 - d) * 1.6
+
+
+## However thick the press, nobody but his own stands on an Exterminator's cloak.
+func make_room(p: Person, delta: float) -> void:
+	if p.state == Person.STEP or p.state == Person.ESCORT:
+		return
+	for boss: Node3D in crowd.bosses:
+		if not is_instance_valid(boss) or boss.get("is_beaten") == true:
+			continue
+		var off := p.position - boss.position
+		off.y = 0.0
+		var d := off.length()
+		if d > CLEAR_ZONE:
+			continue
+		var out := off / d if d > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, p.order * 2.4)
+		var nav: NavField = crowd.colony.nav
+		for turn: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
+			var step := out.rotated(Vector3.UP, turn) * minf(9.0 * delta, CLEAR_ZONE - d + 0.05)
+			if not nav.is_blocked_xy(p.position.x + step.x, p.position.z + step.z):
+				p.position += step
+				break
 
 
 # ------------------------------------------------------------------ the column

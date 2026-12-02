@@ -24,7 +24,7 @@ const LIVE := 112               # drawn at once, per role
 const BODIES := 112             # remembered, per role
 const PROPS := 64
 const SICK := 160               # people who show their buboes at once
-const BLOOD := Color(0.72, 0.10, 0.08)
+const BLOOD := Color(0.95, 0.05, 0.04)
 
 var total_bodies := 0
 var _live := {}                 # role -> MultiMesh
@@ -38,7 +38,7 @@ func _ready() -> void:
 		_bake(role, role, Color.TRANSPARENT)
 	for role: String in ROBED:
 		_bake(role, ROBED[role][0], ROBED[role][1])
-	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(2.5, 0.62, 0.5)], ["standard", _pole(3.9, 1.15, 1.7)], ["shout", _shout()], ["buboes", _buboes()]]:
+	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(3.3, 1.05, 0.85)], ["standard", _pole(4.4, 1.5, 2.2)], ["shout", _shout()], ["buboes", _buboes()]]:
 		_live[prop[0]] = _batch(prop[1], SICK if prop[0] == "buboes" else PROPS, prop[0] != "buboes", false)
 		_count[prop[0]] = 0
 

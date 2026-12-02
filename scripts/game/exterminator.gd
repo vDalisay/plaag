@@ -24,6 +24,7 @@ const ARC_SEGMENTS := 14
 ## Endless: he towers over the Crowd, and he stalks, stops and lunges instead of
 ## walking. Bites beyond GAIN_CAP %/s are lost on him and he wards himself twice.
 const TOWER := 1.85
+const APART := 5.6              # between two who tower
 const GAIN_CAP := 4.4
 const WARDS: Array[float] = [34.0, 67.0]
 const WARD_TIME := 3.0
@@ -173,6 +174,10 @@ func _physics_process(delta: float) -> void:
 	if _contact != null and _contact.step(delta, true):
 		_jab_left = Contact.WINDUP + 0.16
 	_think(delta)
+	if _dress:
+		var apart := _apart() * delta
+		if apart != Vector3.ZERO:
+			move_and_collide(apart)
 	_animate(delta)
 
 
@@ -249,6 +254,20 @@ func walk(dir: Vector3, speed: float, delta: float) -> void:
 		global_position.x = clampf(global_position.x, b.position.x, b.end.x)
 		global_position.z = clampf(global_position.z, b.position.y, b.end.y)
 	face(d, delta * 6.0)
+
+
+## Two who tower keep a cloak's width between them, so that each is seen.
+func _apart() -> Vector3:
+	var push := Vector3.ZERO
+	for other: Node in get_tree().get_nodes_in_group("exterminator"):
+		if other == self or other.get("is_beaten") == true:
+			continue
+		var off := global_position - (other as Node3D).global_position
+		off.y = 0.0
+		var near := APART - off.length()
+		if near > 0.0:
+			push += (off.normalized() if off.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, float(get_instance_id() % 7))) * near
+	return (push * 2.0).limit_length(5.0)
 
 
 func face(dir: Vector3, weight: float) -> void:
@@ -390,8 +409,31 @@ func ink_dashes(parent: Node3D, radius: float, dashes := 16, thick := 0.09) -> v
 ## A flat TIMBER disc under `parent` that the wind-up grows (see set_fill).
 func fill_disc(parent: Node3D, radius: float) -> Node3D:
 	var f := _props.node(parent, Vector3(0, 0.11, 0))
+	if _dress:
+		_rays(f, radius, TAU, maxi(16, int(radius * 9.0)))
+		return f
 	_props.part(f, _props.cyl(radius, radius, 0.02, 28), Props.TIMBER, Vector3.ZERO)
 	return f
+
+
+## The same fill cut as rays, so that the ground and whoever stands on it stay
+## in sight and the cloak is the only solid red.
+func _rays(parent: Node3D, radius: float, span: float, count: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in count:
+		var a := span * ((i + 0.5) / count - 0.5)
+		var half := span / count * 0.21
+		var within := radius * (0.22 if i % 2 == 0 else 0.5)
+		st.add_vertex(Vector3(sin(a), 0, cos(a)) * within)
+		st.add_vertex(Vector3(sin(a - half), 0, cos(a - half)) * radius)
+		st.add_vertex(Vector3(sin(a + half), 0, cos(a + half)) * radius)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = Dress._plain(Dress.RED)
+	parent.add_child(mi)
 
 
 ## The outline of a sector (local +Z forward) of `radius` and `deg` degrees.
@@ -412,6 +454,9 @@ func ink_arc(parent: Node3D, radius: float, deg: float, thick := 0.11) -> void:
 ## A flat TIMBER fan of the sector that the wind-up grows (see set_fill).
 func fill_fan(parent: Node3D, radius: float, deg: float) -> Node3D:
 	var f := _props.node(parent, Vector3(0, 0.11, 0))
+	if _dress:
+		_rays(f, radius, deg_to_rad(deg), maxi(6, int(radius * deg_to_rad(deg) * 1.6)))
+		return f
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)

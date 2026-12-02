@@ -560,6 +560,8 @@ func _physics_process(delta: float) -> void:
 				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
 					far.append(p)
 		p.position += p.velocity * delta
+		if bosses.size() > 0:
+			minds.make_room(p, delta)
 		if figures:
 			_draw_person(p, pose_clock)
 	_stand_in_the_way(delta)

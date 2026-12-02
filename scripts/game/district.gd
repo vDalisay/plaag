@@ -1192,7 +1192,8 @@ func _update_cutaway(step: float) -> void:
 	var towers: Array[Vector3] = []
 	for node: Node in get_tree().get_nodes_in_group("exterminator"):
 		if node.get("is_beaten") == false and node.get("crown") is float and node.crown > 4.0:
-			towers.append((node as Node3D).global_position + Vector3(0, 2.2, 0))
+			for side: float in [-1.8, 0.0, 1.8]:
+				towers.append((node as Node3D).global_position + Vector3(side, 1.2, 0.6))
 	for h in _houses:
 		var middle: Vector2 = h["center"]
 		var by_tower := false

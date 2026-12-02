@@ -4,7 +4,7 @@ extends Node3D
 ## own hat over it, his mark cut on the ground under him and, while his ward
 ## holds, a ring of bone stakes. All of it steps at the sheets' rate.
 
-const RED := Color(0.72, 0.10, 0.08)
+const RED := Color(0.95, 0.05, 0.04)  # bright enough to stay red where the page darkens
 const BLACK := Color("1a1410")
 const BONE := Color("f4e6c3")
 const FRAME := 1.0 / 12.0

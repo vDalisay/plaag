@@ -30,9 +30,9 @@ const HEAD_HEIGHT := 2.75
 const BAR_FADE := 0.3
 ## The Crowd: a bar each for the bitten round the Lead Rat, one for a whole Band
 ## further off.
-const CROWD_BAR := Vector2(24, 3)
-const CROWD_BARS := 40
-const CROWD_NEAR := 10.0
+const CROWD_BAR := Vector2(20, 3)
+const CROWD_BARS := 30
+const CROWD_NEAR := 9.0
 const BAND_BAR := Vector2(74, 7)
 const BAND_BARS := 10
 const PULSE_AT := 80.0
@@ -358,6 +358,7 @@ func _draw_crowd(cam: Camera3D) -> void:
 		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12))
 		drawn += 1
 	drawn = 0
+	var taken: Array[Vector2] = []
 	for band: RefCounted in host.get("bands"):
 		if drawn >= BAND_BARS:
 			break
@@ -370,6 +371,11 @@ func _draw_crowd(cam: Camera3D) -> void:
 		var p := cam.unproject_position(middle + Vector3.UP * 4.2)
 		if not shown.has_point(p):
 			continue
+		# Columns that met: one bar above the next.
+		for other in taken:
+			if absf(p.x - other.x) < BAND_BAR.x + 22.0 and absf(p.y - other.y) < 13.0:
+				p.y = other.y - 14.0
+		taken.append(p)
 		drawn += 1
 		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0)
 		for k in range(1, 5):
@@ -379,8 +385,8 @@ func _draw_crowd(cam: Camera3D) -> void:
 
 func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float) -> void:
 	var r := Rect2((at - bar * 0.5).round(), bar)
-	draw_rect(r.grow(2.0), Color(UiKit.INK, alpha))
-	draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, alpha))
+	draw_rect(r.grow(1.5), Color(UiKit.INK, alpha))
+	draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, alpha) if bar.y > 4.0 else Color(UiKit.INK, alpha))
 	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(UiKit.RED, alpha))
 
 

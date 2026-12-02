@@ -52,6 +52,8 @@ func _arguments() -> void:
 			_sends.append([float(bits[1]), bits[0].get_slice(":", 0), int(bits[0].get_slice(":", 1))])
 	_shots.sort()
 	scene._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
+		if "--town-nocap" in OS.get_cmdline_user_args():
+			boss.get_node("Infection").gain_cap = 0.0
 		var from: float = scene.director.elapsed
 		boss.beaten.connect(func() -> void:
 			print("TOWN_BOSS ", boss.name, " beaten after ", snappedf(scene.director.elapsed - from, 0.1), " s of which fought ", snappedf(scene.director.elapsed - float(boss.get_meta("bitten", from)), 0.1), " hunt ", scene.hunts, " colony ", scene._colony.adult_count + scene._colony.pup_count))
@@ -69,6 +71,16 @@ func _stage() -> void:
 		if now >= send[0] and scene.crowd.send(send[1], send[2]):
 			_sends.erase(send)
 	_watch_doors()
+	if "--town-fight" in OS.get_cmdline_user_args():
+		var bosses := get_tree().get_nodes_in_group("exterminator")
+		bosses.reverse()
+		for boss: Node3D in bosses:
+			if boss.get("is_beaten") != true:
+				var off: Vector3 = scene._rat.position - boss.position
+				off.y = 0.0
+				scene._rat.bot_mode = false
+				scene._rat.position = scene._rat.position.lerp(boss.position + off.normalized() * 3.4, 0.08)
+				break
 	if _shots.size() and now >= _shots[0]:
 		var at: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
