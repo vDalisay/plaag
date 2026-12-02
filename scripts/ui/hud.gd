@@ -381,6 +381,9 @@ func _on_round_ended(reason: String) -> void:
 	}
 	var scene := get_tree().current_scene
 	if scene and scene.has_method("configure_results"):
+		# Endless prints the Lead Rat's death over the street first.
+		if scene.get("plates") != null:
+			await scene.plates.done()
 		scene.call("configure_results", d.result, info)
 	_results.open(d.result, info)
 

@@ -115,6 +115,21 @@ func death() -> void:
 	_death_t = 0.0
 
 
+## Returns once the Lead Rat's death has been printed (any key skips the rest).
+func done() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await get_tree().process_frame
+	while _death_t >= 0.0 and is_inside_tree():
+		await get_tree().process_frame
+
+
+func _input(event: InputEvent) -> void:
+	if _death_t > 0.35 and event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
+		_death_t = DEATH_END
+		get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
@@ -134,6 +149,7 @@ func _process(delta: float) -> void:
 		_death_t += real
 		if _death_t >= DEATH_END:
 			_death_t = -1.0
+			queue_redraw()
 	if get_tree().paused and _death_t < 0.0:
 		return
 	if _boss_t >= 0.0 and _word_task < 0:
@@ -362,7 +378,22 @@ func _draw_death(k: float) -> void:
 		if calm:
 			fall = 1.0
 		var hop := sin(fall * PI) * 92.0 * k
-		_stamp("crown", at + Vector2(64.0 * k * fall, 26.0 * k * fall - hop), 74.0 * k, floorf(fall * 8.0) * 0.82 if fall < 1.0 else 0.42)
+		_crown(at + Vector2(84.0 * k * fall, 34.0 * k * fall - hop), 46.0 * k, floorf(fall * 8.0) * 0.82 if fall < 1.0 else 0.42)
+
+
+## The crown the Lead Rat wears on the page, cut in bone on a black rim.
+func _crown(at: Vector2, r: float, turn: float) -> void:
+	var shape := [Vector2(-1.0, 0.62), Vector2(-1.12, -0.52), Vector2(-0.56, 0.02), Vector2(0.0, -0.80), Vector2(0.56, 0.02), Vector2(1.12, -0.52), Vector2(1.0, 0.62)]
+	draw_set_transform(at, turn, Vector2.ONE)
+	var rim := PackedVector2Array()
+	var body := PackedVector2Array()
+	for p: Vector2 in shape:
+		body.append(p * r)
+		rim.append(p * r + p.normalized() * r * 0.22)
+	draw_colored_polygon(rim, Woodcut.INK_COLOR)
+	draw_colored_polygon(body, Woodcut.BONE_COLOR)
+	draw_colored_polygon(PackedVector2Array([Vector2(-0.96, 0.30) * r, Vector2(0.97, 0.26) * r, Vector2(0.98, 0.40) * r, Vector2(-0.97, 0.43) * r]), Woodcut.RED_COLOR)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _slash(from: Vector2, to: Vector2, wide: float, ink: Color) -> void:

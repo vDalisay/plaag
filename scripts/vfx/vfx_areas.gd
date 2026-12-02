@@ -14,7 +14,7 @@ extends RefCounted
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const SHADER := preload("res://shaders/vfx_area.gdshader")
 
-enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE }
+enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH }
 
 const CAP_MARKS := 72
 const CAP_CUTS := 48
@@ -110,7 +110,7 @@ func count() -> int:
 ## Prints a mark of `kind` with its true `radius` for `life` s. `dir` and
 ## `half` (rad) shape an arc.
 func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir := Vector3.ZERO, half := 0.0) -> void:
-	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR else _marks
+	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR or kind == Kind.SPLASH else _marks
 	if radius <= 0.0 or life <= 0.0:
 		return
 	var i := s.n

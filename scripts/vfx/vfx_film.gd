@@ -13,9 +13,12 @@ var kinds: Array[StringName] = []
 var scenes: PackedStringArray = []
 var lead: Node3D
 var root := ""
+var through_pause := false
+var held := false
 
 
 func start(after: float) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = OS.get_environment("PLAAG_TEST_ROOT").path_join("vfx")
 	DirAccess.make_dir_recursive_absolute(root)
 	await get_tree().create_timer(after, false).timeout
@@ -31,7 +34,7 @@ func start(after: float) -> void:
 
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s, true, false, true).timeout
-	while get_tree().paused:
+	while get_tree().paused and not through_pause:
 		await get_tree().process_frame
 
 
@@ -94,22 +97,34 @@ func _roll(title: String, count: int, gap: float, share := 1.0, wide := 1120) ->
 
 
 func _every_kind() -> void:
+	_hold_still(true)
+	await _to_open()
+	_pack(60)
+	var crowd: Variant = get_tree().current_scene.get("crowd")
+	await _gather(110, 2.0, 7.0)
 	var at := 0
 	for kind: StringName in (kinds if not kinds.is_empty() else Recipes.TEST_KINDS):
+		# The crowd stands packed and strikes no blow: only the two telegraphs and the kind are printed.
+		if crowd != null:
+			crowd.set("_strike_gap", 99.0)
+			var people: Array = crowd.people.slice(0, 110)
+			for i in people.size():
+				people[i].infection.renew(1.0)
+				people[i].position = lead.global_position + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * lerpf(2.2, 7.0, sqrt(i / 110.0))
 		var p := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
 		var zones: Array[DangerZone] = []
 		for side in [-1.0, 1.0]:
 			var zone := DangerZone.new()
 			vfx.add_child(zone)
 			if side < 0.0:
-				zone.set_circle(p + Vector3(-6.0, 0.0, 3.0), 1.6, 0.6)
+				zone.set_circle(p + Vector3(-5.0, 0.0, 2.5), 1.6, 0.6)
 			else:
-				zone.set_arc(p + Vector3(5.0, 0.0, 1.0), Vector3(1, 0, 1), 3.0, deg_to_rad(50.0), 0.5, 0.6)
+				zone.set_arc(p + Vector3(4.5, 0.0, 1.0), Vector3(1, 0, 1), 3.0, deg_to_rad(50.0), 0.5, 0.6)
 			zone.activate()
 			zones.append(zone)
 		vfx.call("_test_play", kind, p + Vector3(0.6, 0.0, 0.4), Vector3(1, 0, 0.3))
 		for shot in 3:
-			var wait := [0.06, 0.12, 0.14][shot] as float
+			var wait := [0.05, 0.10, 0.12][shot] as float
 			await get_tree().create_timer(wait, false).timeout
 			for z in zones:
 				z.danger_time_left = maxf(0.02, z.danger_time_left - wait)
@@ -132,10 +147,19 @@ func _kill_near(reach: float, most: int) -> void:
 			n += 1
 
 
+## Held, the Lead Rat gets no input (a probe may still take Perks).
 func _hold_still(still: bool) -> void:
-	if still and not has_meta("speed"):
-		set_meta("speed", lead.get("max_speed"))
-	lead.set("max_speed", 0.0 if still else float(get_meta("speed", 6.0)))
+	held = still
+
+
+func _process(_delta: float) -> void:
+	for node in get_tree().current_scene.get_children():
+		if node.get_script() != null and str(node.get_script().resource_path).ends_with("endless/probe.gd"):
+			node.set_process(not held or get_tree().paused)
+	if held:
+		for action in ["move_left", "move_right", "move_up", "move_down", "surge"]:
+			if Input.is_action_pressed(action):
+				Input.action_release(action)
 
 
 func _crowd(kind := "market", size := 90) -> void:
@@ -168,11 +192,20 @@ func _feast() -> void:
 	var colony := get_tree().get_first_node_in_group("colony")
 	for i in 30:
 		await _roll("feast%02d" % i, 1, 0.1)
-		print("feast %d gorge %.2f view %.1f" % [i, float(colony.get("gorge_intensity")), get_viewport().get_camera_3d().size])
+		print("feast %d gorge %.2f view %.1f bodies %d feeders %d states %s feast %s learnt %s surge %s" % [i, float(colony.get("gorge_intensity")), get_viewport().get_camera_3d().size,
+			get_tree().get_nodes_in_group("corpses").size(), int(colony.sim.active_feeders()), _states(colony), colony.is_feasting(), colony.colony_feed, colony.surging])
 	for c in get_tree().get_nodes_in_group("corpses"):
 		c.remove_from_group("corpses")
 	await _roll("feast_out", 6, 0.09)
 	_hold_still(false)
+
+
+func _states(colony: Node) -> Dictionary:
+	var out := {}
+	for id in colony.sim.rat_ids():
+		var s: int = colony.sim.rat_state(id)
+		out[s] = int(out.get(s, 0)) + 1
+	return out
 
 
 func _room(c: Node3D) -> float:
@@ -291,6 +324,7 @@ func _tiers() -> void:
 
 
 func _death() -> void:
+	through_pause = true
 	# The probe leaves at a death.
 	for node in get_tree().current_scene.get_children():
 		if node.get_script() != null and str(node.get_script().resource_path).ends_with("probe.gd"):

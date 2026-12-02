@@ -402,6 +402,7 @@ func _nibble(pos: Vector3, pull: Vector3) -> void:
 ## Feeding bites down: red strips torn along the pull, drops and a fleck of bone.
 func _gore(pos: Vector3, pull: Vector3, scale: float) -> void:
 	var jaw := Vector3(pos.x, 0.34, pos.z)
+	areas.add(A.SPLASH, pos, 0.95 * scale, 0.34, RED, pull)
 	for i in _n(clampi(roundi(3.0 * scale), 2, 7)):
 		var out := pull.rotated(Vector3.UP, randf_range(-1.0, 1.0))
 		_se(jaw, out * randf_range(1.8, 4.2) * sqrt(scale) + Vector3.UP * randf_range(1.2, 2.8),

@@ -19,8 +19,9 @@ const BodyField := preload("res://scripts/vfx/body_field.gd")
 const GorgeVignette := preload("res://scripts/vfx/gorge_vignette.gd")
 ## While the Lead Rat Feeds the followers round it go for every other body in
 ## reach (seen in every mode; only a Colony that has learnt to Feed breeds by it).
-const FEAST_SEEK := 5.0
+const FEAST_SEEK := 7.0
 const FEAST_LEAD := 10.0
+const FAR_OFF := Vector3(1e5, 0.0, 0.0)
 ## Only feasting, a follower takes its time over a body.
 const FEAST_SLOW := 2.4
 ## An Adult killed this near the Lead Rat stops the world for a blink, at most
@@ -357,6 +358,14 @@ func _send_corpses() -> void:
 		positions.append(c.global_position)
 		meals.append(meals_left(c))
 		max_meals.append(maxi(1, int(mm_v) if mm_v is int else 3))
+	# Feasting, the followers spread over everything that lies there: a follower
+	# looks for the nearest of every third body, another third each tick. (The sim
+	# reads a body's place only to look for it.)
+	if handles.size() > 4 and is_feasting():
+		var turn := Engine.get_physics_frames() % 3
+		for i in positions.size():
+			if i % 3 != turn:
+				positions[i] += FAR_OFF
 	sim.set_corpses(handles, positions, meals, max_meals)
 
 

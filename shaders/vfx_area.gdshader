@@ -295,6 +295,30 @@ void crosses(inout vec4 page, float r, float a, float aa, float t) {
 	lay(page, black_ink.rgb, line(r - front + 0.6 * m, 0.05 * m, aa) * step(0.25, around(a, 8.0, seed)));
 }
 
+// Blood thrown off a bite: tongues out of the wound, longest the way it is torn,
+// each with a blob at its head and a drop flying on before it.
+void splash(inout vec4 page, vec2 p, float r, float aa, float t) {
+	float ang = atan(p.x, p.y);
+	float n = 11.0;
+	float u = (ang / TAU + 0.5) * n + seed;
+	float id = mod(floor(u), n);
+	float h = ink_hash21(vec2(id, seed * 17.0));
+	float mid = ((floor(u) + 0.5 - seed) / n - 0.5) * TAU;
+	float ahead = 0.34 + 0.66 * pow(0.5 + 0.5 * cos(mid), 1.6);
+	float far = mix(0.45, 0.86, h) * ahead * mix(0.45, 1.0, smoothstep(0.0, 0.30, t));
+	float near = smoothstep(0.30, 1.0, t) * far;
+	float off = abs(fract(u) - 0.5) * TAU / n * r;
+	float go = clamp((r - near) / max(far - near, 0.02), 0.0, 1.0);
+	float worn = 1.0 - 0.75 * smoothstep(0.45, 1.0, t);
+	float d = max(off - (0.035 + 0.055 * go * go) * worn, max(r - far, near - r));
+	d = min(d, length(vec2(off, r - far)) - (0.055 + 0.06 * h) * worn);
+	float flown = far * mix(1.0, 1.36, smoothstep(0.1, 0.7, t));
+	d = min(d, length(vec2(off, r - flown)) - 0.052 * worn * step(0.35, h));
+	d = min(d, r - 0.20 * (1.0 - smoothstep(0.2, 0.6, t)));
+	lay(page, black_ink.rgb, inside(d - 0.045 / radius, aa));
+	lay(page, accent, inside(d, aa));
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * MARGIN;
 	float r = length(p);
@@ -315,6 +339,7 @@ void fragment() {
 	else if (k == 10) { bitten(page, p, aa, along); }
 	else if (k == 11) { star(page, r, a, aa, along); }
 	else if (k == 13) { lane(page, p, aa, along, FRAGCOORD.xy); }
+	else if (k == 14) { splash(page, p, r, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Over a roof or a Giant the mark goes on as open hatching.
 	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;
