@@ -145,6 +145,39 @@ func exercise() -> void:
 	scene._chosen("hollow")
 	scene._rat.hit(1)
 	check(is_equal_approx(scene._rat.health, hp - 1.5) and is_equal_approx(scene._colony.bite_chunk, bite + 35), "Hollow Fangs: health %.2f -> %.2f, Bite %.2f -> %.2f" % [hp, scene._rat.health, bite, scene._colony.bite_chunk])
+	var seen := []
+	scene.awakened.connect(func(kind, title, _text): seen.append([kind, title]))
+	for id in ["lash", "runner", "march"]:
+		for stack in range(int(scene.stacks.get(id, 0)), scene.perks[id].max_stacks):
+			scene._chosen(id)
+		if not scene.stacks.has(scene.perks[id].partner):
+			scene._chosen(scene.perks[id].partner)
+	check(scene.abomination == "rat_wheel" and seen.count(["Abomination", "The Rat Wheel"]) == 1, "First cross-archetype pair claims the Round once")
+	var arms: Node = scene.effects.arms
+	for i in arms.QUEUE_CAP + 8:
+		arms.enqueue("repeat", Vector3.ZERO, 1, arms.DEPTH, 0)
+	check(arms.jobs.size() == arms.QUEUE_CAP, "Proc queue admits bounded work")
+	for i in 8:
+		arms._drain()
+	arms.enqueue("jump", Vector3.ZERO, 1, arms.DEPTH + 1)
+	check(arms.jobs.is_empty(), "Queue drains and descendants past final depth cannot enter")
+	# Two ordinary residents at a door. A real Bite can bounce back and forth;
+	# without the generation bound these two would keep queuing each other.
+	var living := get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson and not n.get_node("Infection").is_dead())
+	check(living.size() >= 2, "Two living residents for the Bite relay")
+	if living.size() >= 2:
+		var old_position: Vector3 = living[1].position
+		living[1].position = living[0].position + Vector3.RIGHT
+		arms.prey.assign(living.slice(0, 2))
+		scene._chosen("chain")
+		arms.hits = 0
+		arms.tests = 0
+		arms.intake = 0
+		arms._hit(living[0], 0.5, "test", 0)
+		for i in arms.DEPTH + 2:
+			arms._drain()
+		check(arms.peak_depth == arms.DEPTH and arms.jobs.is_empty(), "Two real Bites relay to depth four and stop")
+		living[1].position = old_position
 	var speed: float = scene._rat.max_speed
 	scene._chosen("heavy")
 	check(is_equal_approx(scene._rat.max_speed, speed - 1.2) and scene.effects.amount("brood") >= 3, "Cradle of Lead slows the Lead Rat and adds births")

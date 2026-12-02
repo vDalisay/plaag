@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "shard"
+title = "Splinter Tooth"
+text = "Every fourth Bite jumps to another target at half strength. Each jump can jump again."
+archetype = "Contagion"
+max_stacks = 1
+effects = {"shard":1}

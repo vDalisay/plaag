@@ -1,5 +1,20 @@
 extends "res://scripts/town/chunk_round.gd"
 
+signal awakened(kind: String, title: String, text: String)
+
+const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+var abomination := ""
+var pursuing := ""
+var crossroads := {}
+var awakened_at := -1.0
+var next_feel := 0
+var arrival_pending := false
+var arrival_large := false
+var escort_at := INF
+var sending_escort := false
+var profile_frames := false
+var stream_us := 0
+var reinforcement_us := 0
 const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", "square"]
 const LANDMARKS := ["well", "chapel", "granary"]
 const Meta := preload("res://scripts/modes/endless/meta.gd")
@@ -62,6 +77,7 @@ func configure_town() -> void:
 	streaming_build(town_seed, STREETS)
 
 func _ready() -> void:
+	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
 	super()
 	_tint_swarm()
 	if DisplayServer.get_name() != "headless":
@@ -119,9 +135,19 @@ func themes_at(at: Vector2i) -> Array:
 	return [reservations[at]] if reservations.has(at) else STREETS
 
 func _process(delta: float) -> void:
+	var started := Time.get_ticks_usec() if profile_frames else 0
 	super(delta)
+	if profile_frames:
+		stream_us = Time.get_ticks_usec() - started
+		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
+	if director.elapsed >= escort_at:
+		escort_at = INF
+		if get_tree().get_node_count_in_group("exterminator") < 2:
+			sending_escort = true
+			_spawner.spawn_exterminator()
+			sending_escort = false
 	if not reinforcement_queue.is_empty():
 		var cell: Vector2i = reinforcement_queue.pop_front()
 		if chunks.has(cell) and not fallen.has(cell):
@@ -198,10 +224,51 @@ func offer_weight(perk: PerkDef) -> float:
 		var other := recipe.partner if recipe.id == perk.id else recipe.id
 		if stacks.has(other):
 			weight *= 4.0
+		if stacks.has(recipe.id) or stacks.has(recipe.partner):
+			weight *= 3.5
 	return weight * (0.5 if perk.cursed else 1.0)
+
+## At the crossroads the next ordinary hand offers one eligible ingredient per
+## compatible Evolution. Choosing a branch reserves just one slot on subsequent
+## ordinary hands. Any other pick, Rare hand or reroll still uses the normal pool.
+func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
+	crossroads.clear()
+	var slots := []
+	if rare or abomination != "":
+		return slots
+	if opening:
+		for option in options:
+			var card: PerkDef = option[1]
+			if card.id in Abominations.WEAPONS:
+				slots.append(card)
+				if slots.size() == 2:
+					break
+		return slots
+	if director.elapsed < 135.0:
+		return slots
+	var branches := {}
+	for pair: Array in Abominations.PAIRS.values():
+		var a: PerkDef = perks[pair[0]]
+		var b: PerkDef = perks[pair[1]]
+		if a.awake(stacks) != b.awake(stacks):
+			branches[b.id if a.awake(stacks) else a.id] = true
+	for option in options:
+		var card: PerkDef = option[1]
+		var recipe: PerkDef = recipes.get(card.id)
+		if not recipe or not branches.has(recipe.id):
+			continue
+		if pursuing != "" and recipe.id != pursuing:
+			continue
+		slots.append(card)
+		branches.erase(recipe.id)
+		crossroads[card.id] = recipe.id
+		if slots.size() == 3:
+			break
+	return slots
 
 func _offer() -> void:
 	var options := []
+	var has_weapon := Abominations.WEAPONS.any(func(id): return stacks.has(id))
 	var rare := not current_offer.begins_with("Blight")
 	var opening := current_offer == "Blight 1"
 	for perk in perks.values():
@@ -211,28 +278,35 @@ func _offer() -> void:
 			continue
 		if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
 			continue
+		if perk.needs_street_arm and not has_weapon:
+			continue
 		if opening and perk.partner == "":
 			continue
 		var weight := offer_weight(perk)
 		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
 	options.sort_custom(func(a, b): return a[0] > b[0])
-	var hand := []
+	var hand := _recipe_slots(options, opening, rare)
 	var seen := {}
+	for card: PerkDef in hand:
+		seen[card.archetype] = true
 	var has_curse := false
 	for option in options:
 		var perk: PerkDef = option[1]
-		if (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
+		if hand.size() >= 3 + (int(effects.amount("choice")) if not rare else 0):
+			break
+		if hand.has(perk) or (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
 			continue
 		seen[perk.archetype] = true
 		has_curse = has_curse or perk.cursed
 		hand.append(perk)
-		if hand.size() >= 3 + (int(effects.amount("choice")) if not rare else 0):
-			break
 	picker.present(hand, stacks, current_offer, rerolls, skips, recipes, perks)
 
 func _reroll() -> void:
 	if rerolls > 0:
 		rerolls -= 1
+		if effects.amount("rib"):
+			_rat.max_health = maxf(1, _rat.max_health - 1)
+			_rat.health = minf(_rat.health, _rat.max_health)
 		_offer()
 
 func _chosen(id: String) -> void:
@@ -241,6 +315,8 @@ func _chosen(id: String) -> void:
 			skips -= 1
 			director.bones += 2
 	else:
+		if crossroads.has(id):
+			pursuing = crossroads[id]
 		stacks[id] = int(stacks.get(id, 0)) + 1
 		var perk = perks[id]
 		effects.apply(perk.effects)
@@ -249,9 +325,53 @@ func _chosen(id: String) -> void:
 		var recipe: PerkDef = recipes.get(id)
 		if recipe and recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
 			effects.apply({recipe.evolved_hook: 1})
+			var progress := perk_progress(id)
+			var arrived := false
+			if abomination == "":
+				for path: Dictionary in progress.abominations:
+					if path.have == path.need:
+						abomination = path.id
+						awakened_at = director.elapsed
+						effects.arms.transform_into(abomination)
+						arrived = true
+						break
+			awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
+			if arrived:
+				var entry: Array = Abominations.PAIRS[abomination]
+				awakened.emit("Abomination", entry[2], entry[3])
+			_arrival(arrived)
+
+## Read-only snapshot for an offered or owned Perk, including both tiers.
+func perk_progress(id: String) -> Dictionary:
+	return Abominations.progress(id, perks, recipes, stacks, abomination)
+
+func _arrival(transformed: bool) -> void:
+	arrival_large = arrival_large or transformed
+	if not arrival_pending:
+		arrival_pending = true
+		_play_arrival.call_deferred()
+
+func _play_arrival() -> void:
+	var transformed := arrival_large
+	arrival_pending = false
+	arrival_large = false
+	var now := Time.get_ticks_msec()
+	if now < next_feel:
+		return
+	next_feel = now + 1000
+	GameFeel.hitstop(get_tree(), 0.10 if transformed else 0.065, 0.12, 2)
+	GameFeel.punch_camera(get_tree(), _colony.heading, 0.35 if transformed else 0.18)
+	GameFeel.shake_camera(get_tree(), 0.4 if transformed else 0.2)
+	effects.InkEffects.play(get_tree(), &"endless_litter", _rat.position)
+	if transformed:
+		for i in 6:
+			var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6)
+			effects.InkEffects.play(get_tree(), &"pup_mature", _rat.position + dir * 2.6, dir)
 
 func _hunt(boss: Node3D) -> void:
 	hunts += 1
+	if abomination != "" and not sending_escort:
+		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
 	boss.walk_speed *= 1.7 + 0.25 * hunts
 	# A concentrated Colony can overwhelm Cleanse. Later hunts withstand the
@@ -284,7 +404,7 @@ func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	if fallen.has(cell):
 		_stain(chunk, false)
 	elif director:
-		for i in mini(4, int(director.elapsed / 90)):
+		for i in mini(16 - reinforcement_queue.size(), mini(5, int(director.elapsed / 90) + int(abomination != ""))):
 			reinforcement_queue.append(cell)
 	if rank_of("reach") == 0 and effects.amount("scrap_radius") == 0:
 		return
@@ -293,12 +413,19 @@ func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 			item.pickup_radius = 1.6 + rank_of("reach") + effects.amount("scrap_radius")
 
 func _add_reinforcement(chunk: Chunk) -> void:
+	var started := Time.get_ticks_usec() if profile_frames else 0
 	var person := _spawner.person_scene.instantiate() as Townsperson
 	person.position = chunk.origin + Vector3(0, 0, dice.randf_range(1.5, 5.5))
 	person.wander_bounds = chunk.bounds
 	person.rng_seed = dice.randi()
 	_spawner.apply_def(person, _spawner.pick_def(director.vigilance, true))
 	chunk.add_child(person)
+	if abomination != "":
+		person.get_node("Visual").scale *= 1.25
+		person.walk_speed *= 1.22
+		person.get_node("Infection").gain_multiplier *= 0.60
+	if profile_frames:
+		reinforcement_us = Time.get_ticks_usec() - started
 
 func _add_wanderer() -> void:
 	if not fallen.has(active.coordinate):
@@ -344,7 +471,7 @@ func _gather_crows(chunk: Chunk) -> void:
 func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.show_outcry = false
 	info.district_title = "Endless"
-	result.stats.merge({"distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten})
+	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
 	info.rows.append({"label": "Bones earned", "value": result.bones})
 	info.rows.append({"label": "Perks", "value": ""})
@@ -364,6 +491,8 @@ func _fill_perk_summary() -> void:
 		list.add_theme_font_size_override("normal_font_size", 16)
 		list.focus_mode = Control.FOCUS_ALL
 		var names := PackedStringArray()
+		if abomination != "":
+			names.append(Abominations.PAIRS[abomination][2])
 		for id in stacks:
 			var perk: PerkDef = perks[id]
 			if perk.awake(stacks):

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "runner"
+title = "Powder Pups"
+text = "Send a Pup charging through the street every 2 s. Impact Bites for 36 Infection per stack."
+archetype = "Brood"
+partner = "fuse"
+evolution = "Split Litter"
+evolved_text = "A lethal charge sends two more Pups running from its victim."
+evolved_hook = "runner_evolved"
+max_stacks = 3
+effects = {"runner":1}

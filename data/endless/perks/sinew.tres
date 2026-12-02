@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "sinew"
+title = "Drawn Sinew"
+text = "Bites reach 0.6 m farther. During Surge the Tail Flail swings 2 m wider."
+archetype = "Frenzy"
+max_stacks = 1
+effects = {"bite_range":0.6,"sinew":1}

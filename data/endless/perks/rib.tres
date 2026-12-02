@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rib"
+title = "Rib Cage"
+text = "Double flail, sling, dancer and charging Pup damage. Each reroll takes one maximum health, down to one."
+archetype = "Carrion"
+rare = true
+cursed = true
+max_stacks = 1
+effects = {"rib":1}
+needs_street_arm = true

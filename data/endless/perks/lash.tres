@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "lash"
+title = "Tail Flail"
+text = "A braid of rats revolves 4 m from the Lead Rat and Bites for 22 Infection per stack."
+archetype = "Frenzy"
+partner = "sinew"
+evolution = "Millwheel"
+evolved_text = "A second flail sweeps the opposite side. Both reach 6 m."
+evolved_hook = "lash_evolved"
+max_stacks = 3
+effects = {"lash":1}
