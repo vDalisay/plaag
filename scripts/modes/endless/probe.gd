@@ -34,6 +34,10 @@ var spent_rerolls := 0
 ## frames to PLAAG_TEST_ROOT; --start-at=<s> begins the Round that far in.
 var film: Array = []
 var film_awake: Array = []
+## Dev: --course=<deg,deg,...> sails three seconds on each heading (0 is up the
+## page, clockwise); --hold-stage=<n> keeps the Abomination at that stage.
+var course: Array = []
+var hold_stage := -1
 var slow: Array = []            # [second, ms, stream, reinforcement, weapons, crowd (us), process, physics (ms)]
 var plate_shots: Array = [0.09, 0.4, 0.8, 1.6]
 var kill_log := PackedInt32Array()
@@ -81,6 +85,10 @@ func _ready() -> void:
 		if a.begins_with("--start-at="):
 			game.director.elapsed = float(a.trim_prefix("--start-at="))
 			game._spawner._elapsed = game.director.elapsed
+		if a.begins_with("--course="):
+			course = Array(a.trim_prefix("--course=").split_floats(","))
+		if a.begins_with("--hold-stage="):
+			hold_stage = int(a.trim_prefix("--hold-stage="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
 	preview = preview or args.has("--preview-build")
@@ -149,6 +157,10 @@ func _process(delta: float) -> void:
 		portrait_taken = true
 		_take_portrait()
 	_film(d.elapsed)
+	if hold_stage >= 0 and game.abomination != "":
+		var titan: Node = game.effects.arms.titan
+		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
+		titan.stage = hold_stage
 	if d.has_ended():
 		if capture_mode and choice_wait > 8.0:
 			shot("results")
@@ -288,6 +300,9 @@ func _process(delta: float) -> void:
 			nearby = true
 			if not game._colony.find_corpse(p, 1.2):
 				dir = (quarry - p).normalized()
+	if course.size() and game.abomination != "":
+		dir = Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(course[int((d.elapsed - game.awakened_at) / 3.0) % course.size()]))
+		nearby = false
 	if read_telegraphs:
 		for zone: DangerZone in get_tree().get_nodes_in_group(DangerZone.GROUP):
 			var horizon := clampf(zone.danger_time_left, 0.2, 0.85)

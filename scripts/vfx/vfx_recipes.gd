@@ -45,7 +45,7 @@ const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 
 ## How far each kind is brought towards the camera (vfx_layers.gd); everything
 ## else lies over the dead and the rats.
 const LIFT := {
-	&"endless_rupture": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS,
+	&"endless_rupture": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS,
 	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
 	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
 	&"incense": Layers.OVER_ROOFS, &"house_miasma": Layers.OVER_CROWD, &"ext_beaten": Layers.OVER_ROOFS,
@@ -71,12 +71,12 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell",
+	&"endless_crater", &"endless_cow", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
-	&"endless_crater": 3.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
+	&"endless_crater": 3.0, &"endless_cow": 4.6, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
 	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0,
 }
@@ -119,6 +119,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 			for i in _n(6):
 				var outward := _rand_flat()
 				_puff(pos + Vector3.UP * 0.2 + outward * scale * 0.4, outward * 3.0 + Vector3.UP * 1.6, 0.2, 0.40, RED if i % 2 else RED_SOFT, 5.0, 1.5)
+		&"endless_cow": _cow_lands(pos, scale)
 		&"endless_toll":
 			areas.add(A.TOLL, pos, scale, 0.75)
 			_dust_ring(pos, _n(10), scale * 0.5, scale * 1.2, Vector2(0.16, 0.26), 0.4)
@@ -412,6 +413,25 @@ func _gore(pos: Vector3, pull: Vector3, scale: float) -> void:
 		_drop(jaw, out * randf_range(1.2, 3.4) * sqrt(scale) + Vector3.UP * randf_range(1.2, 2.6),
 			randf_range(0.06, 0.13), randf_range(0.32, 0.52), BLOOD if i % 3 else INK)
 	_pe(jaw, pull * 1.6 + Vector3.UP * 2.4, Vector3(0.10, 0.05, 0.05), 0.5, C.DROP, PALE, 9.0, 0.4, Vector3.ZERO, _ground(pos) + 0.03)
+
+
+## Half a ton of cow: the street goes out in a black sheet with a red one over it, and
+## clods, dust and scraps are thrown over the roofs.
+func _cow_lands(pos: Vector3, scale: float) -> void:
+	areas.add(A.CRATER, pos, scale, 0.95)
+	areas.add(A.STAR, pos, scale * 0.8, 0.25)
+	var first := _rand_flat()
+	areas.add(A.SPLASH, pos, scale * 1.15, 0.6, INK, first)
+	areas.add(A.SPLASH, pos, scale * 0.72, 0.4, RED, -first.rotated(Vector3.UP, 0.4))
+	areas.add(A.TICKS, pos, scale * 1.25, 0.4, BLOOD)
+	_dust_ring(pos, _n(14), scale * 0.3, scale * 1.9, Vector2(0.26, 0.46), 0.55)
+	for i in _n(11):
+		var out := _rand_flat()
+		_se(pos + out * scale * 0.2 + Vector3.UP * 0.4, out * randf_range(4.0, 9.0) + Vector3.UP * randf_range(4.0, 9.0),
+			Vector3(0.16, 0.13, randf_range(0.35, 0.7)), randf_range(0.55, 0.8), C.DROP, INK if i % 3 else RED, 16.0, 0.4, out, _ground(pos) + 0.03)
+	for i in _n(12):
+		var out := _rand_flat()
+		_drop(pos + Vector3.UP * 0.5 + out * scale * 0.2, out * randf_range(2.5, 7.0) + Vector3.UP * randf_range(3.0, 6.5), randf_range(0.12, 0.24), randf_range(0.5, 0.75), BLOOD if i % 3 else PALE)
 
 
 ## The last of a body is eaten: a burst of scraps where it lay.

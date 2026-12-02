@@ -7,6 +7,8 @@ const STAGES := [35, 140, 400, 900, 1800]
 const GIRTH_MAX := 7.5
 const COLLAPSES := 2            # houses coming down in the same instant
 const DIAL := 12
+const DANCERS := 46             # Shrouds in the line at once
+const ROOM := 6.5               # street kept open round the Lead Rat
 
 var arms: Node
 var ship: RefCounted
@@ -219,11 +221,13 @@ func _caffa(delta: float) -> void:
 
 # ------------------------------------------------------------------ Danse Macabre
 func dancers() -> int:
-	return mini(84, 5 + kills / 3)
+	return mini(DANCERS, 5 + kills / 4)
 
 
-## The line winds back along the way the Lead Rat came, three abreast once it is
-## long, with Death himself walking at its end. Every few seconds it closes into
+## The line winds back along the way the Lead Rat came, two abreast once it is
+## long, with Death himself walking at its end. They keep an arm's length from one
+## another and out of a wide ring round the Lead Rat, so the street shows between
+## them. Every few seconds it closes into
 ## a ring and stamps the street flat.
 func _danse(delta: float, strike: bool) -> void:
 	ring_left -= delta
@@ -235,25 +239,36 @@ func _danse(delta: float, strike: bool) -> void:
 			arms.InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 7.0 + _girth)
 	var ringing := smoothstep(0.0, 0.5, ring_time) * smoothstep(2.6, 2.1, ring_time)
 	var count := dancers()
-	var files := 1 + int(count > 14) + int(count > 36)
+	var files := 1 + int(count > 14)
 	var size := 1.1 * pow(_girth, 0.34)
-	var gap := 1.35 * size
+	var gap := 1.9 * size
 	angle = fmod(angle + delta * (1.9 + 0.2 * stage), TAU)
 	var drawing := floorf(arms.clock * 12.0)
 	var power: float = 24 * arms.effects.amount("march") * arms.scale_damage() * (1.0 + 0.1 * stage)
+	while _dancers.size() < count:
+		_dancers.append(lead.position)
 	for i in count:
 		var row := i / files
-		var back := 2.8 + row * gap
-		var pos: Vector3 = arms.along_trail(back)
+		var back := ROOM * 0.8 + row * gap
+		var goal: Vector3 = arms.along_trail(back)
 		if files > 1:
-			var along: Vector3 = arms.along_trail(back + 0.8) - pos
+			var along: Vector3 = arms.along_trail(back + 0.8) - goal
 			var side := Vector3(-along.z, 0, along.x).normalized()
-			pos += side * (i % files - (files - 1) * 0.5) * 1.5 * size
-		var a := angle * (1.0 if row % 2 == 0 else -1.0) + TAU * i / count
+			goal += side * (i % files - (files - 1) * 0.5) * 2.3 * size
 		if ringing > 0.0:
-			var band := i % maxi(1, count / 20 + 1)
-			var place: Vector3 = arms.hand(angle * (1.0 if band % 2 == 0 else -0.8) + TAU * i / count, (6.0 + band * 2.6) * arms.reach())
-			pos = pos.lerp(place, ringing)
+			var band := i % maxi(1, count / 18 + 1)
+			var place: Vector3 = arms.hand(angle * (1.0 if band % 2 == 0 else -0.8) + TAU * i / count, (ROOM + 1.0 + band * 3.0 * size) * arms.reach())
+			goal = goal.lerp(place, ringing)
+		var pos: Vector3 = _dancers[i].lerp(goal, 1.0 - exp(-5.0 * delta))
+		if pos.distance_to(goal) > 30.0:
+			pos = goal
+		_dancers[i] = pos
+	if drawing != _spread_at:
+		_spread_at = drawing
+		_spread(count, 1.75 * size)
+	for i in count:
+		var pos := _dancers[i]
+		var a := angle * (1.0 if (i / files) % 2 == 0 else -1.0) + TAU * i / count
 		if arms.figures:
 			arms.figures.draw_dancer(pos, sin(a * 2.0 + i) * 0.8, drawing + i * 2.0, size * 0.9 * (1.0 + 0.10 * (i % 3)))
 		if strike and (i + int(drawing)) % (1 + count / 24) == 0:
@@ -279,6 +294,30 @@ func _danse(delta: float, strike: bool) -> void:
 		arms.figures.place("scythe", Transform3D((stand * Basis(Vector3.BACK, lean - 0.2)).scaled(Vector3.ONE * tall * 1.05), grip))
 	if strike:
 		arms._sweep(at, 3.4 * tall, power * 3.0, "dancer", 0, 8.0 + tall)
+
+
+var _dancers: Array[Vector3] = []
+var _spread_at := -1.0
+
+## Once a drawing: apart from one another, and out of the ring.
+func _spread(count: int, apart: float) -> void:
+	for i in count:
+		var pos := _dancers[i]
+		for k in range(i + 1, count):
+			var gap := pos - _dancers[k]
+			if absf(gap.x) >= apart or absf(gap.z) >= apart:
+				continue
+			gap.y = 0.0
+			var far := gap.length()
+			if far < apart:
+				var push := (gap / far if far > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)) * (apart - far) * 0.35
+				pos += push
+				_dancers[k] -= push
+		var off := pos - lead.position
+		off.y = 0.0
+		if off.length() < ROOM:
+			pos = lead.position + (off.normalized() if off.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)) * lerpf(off.length(), ROOM, 0.5)
+		_dancers[i] = pos
 
 
 # ------------------------------------------------------------------ The Bell Foundry
