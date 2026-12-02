@@ -15,6 +15,7 @@ static var _mats := {}
 
 var kind := "catcher"
 var warded := false
+var lean := 0.0
 var pace := 0.0                 # how fast he walks, 0 to 1
 
 var _hems: Array[MeshInstance3D] = []
@@ -51,7 +52,7 @@ func setup(of: String, size: float) -> void:
 ## The hat on his head: a wide ragged brim, or a tall mitre behind the beak.
 func hat(socket: Node3D, size: float) -> void:
 	var on := Node3D.new()
-	on.scale = Vector3.ONE * size
+	on.scale = Vector3.ONE * size * 0.8
 	socket.add_child(on)
 	if kind == "catcher":
 		_mesh(on, _star(0.98, 0.86, 13, 0.0), BONE, Vector3(0, 0.30, 0))
@@ -93,7 +94,7 @@ func _pose() -> void:
 	var flap := (_beat / (2 if moving else 5)) % 2
 	_hems[0].visible = flap == 0
 	_hems[1].visible = flap == 1
-	rotation.x = -0.10 * pace
+	rotation.x = lean - 0.10 * pace
 	rotation.z = (0.05 if flap else -0.05) * minf(pace, 1.0)
 	if _beat % 3 == 0:
 		_turn += 0.05
@@ -119,7 +120,7 @@ func _cloak(variant: int) -> MeshInstance3D:
 		var rag := (0.0 if i % 2 == 0 else -0.16) - 0.12 * float((i * 7 + variant * 3) % 3)
 		var sway := 0.12 * sin(i * 1.3 + variant * PI)
 		top.append(out * 0.36 + Vector3(0, 2.02, 0))
-		hem.append(out * (1.34 + rag + sway) + Vector3(0, 0.14 + 0.16 * float(i % 2) + 0.05 * variant, 0))
+		hem.append(out * (1.62 + rag + sway + 0.3 * maxf(0.0, -out.z)) + Vector3(0, 0.14 + 0.16 * float(i % 2) + 0.05 * variant, 0))
 	var red := PackedVector3Array()
 	var rim := PackedVector3Array()
 	var cut := PackedVector3Array()

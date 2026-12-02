@@ -8,7 +8,7 @@ const AT_DOORS := 14            # on their way in at once
 const INSIDE := 60              # hidden at once
 const SEEK_REACH := 11.0
 const IN_TIME := 0.42
-const PEEK_TIME := 0.55
+const PEEK_TIME := 0.75
 const OUT_TIME := 0.5
 const BAR_TIME := 12.0
 const RATS_CLOSE := 6.5
@@ -159,7 +159,7 @@ func _cross(p: Person, i: int) -> void:
 		return
 	# A look round the door first; then out, or back in.
 	if p.wait > OUT_TIME:
-		p.position = within.lerp(out, 0.46)
+		p.position = within.lerp(out, 0.46 * smoothstep(0.2, 0.36, PEEK_TIME + OUT_TIME - p.wait))
 		p.yaw = atan2(house.door_normal.x, house.door_normal.z) + (0.7 if int(p.wait * 5.0) % 2 else -0.7)
 		if int(crowd.colony.query_crowd(out, 4.0).count) > 0 and p.prop == "":
 			_crossing.remove_at(i)

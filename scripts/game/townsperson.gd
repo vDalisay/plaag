@@ -70,7 +70,7 @@ const DOOR_STEP_OUT := 0.8
 const REENTER_COOLDOWN := 4.0
 ## Through the door: walking in, the look round it, and walking out.
 const STEP_IN := 0.45
-const PEEK := 0.55
+const PEEK := 0.75
 const STEP_OUT := 0.5
 ## Rats this close to the door send whoever looks out straight back in.
 const PEEK_RATS := 4.0
@@ -975,7 +975,7 @@ func _cross_door(delta: float) -> void:
 		return
 	if _door_left > STEP_OUT:
 		# Half out, looking one way and the other.
-		global_position = within.lerp(out, 0.42)
+		global_position = within.lerp(out, 0.42 * smoothstep(0.2, 0.36, PEEK + STEP_OUT - _door_left))
 		rotation.y = atan2(n.x, n.z) + (0.65 if int(_door_left * 5.0) % 2 else -0.65)
 		_animate(delta, false, false)
 		if not always_fight and _rats_at(_door_of(house)) >= 3:

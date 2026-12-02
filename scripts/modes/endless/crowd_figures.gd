@@ -23,6 +23,7 @@ const WIDTH := 512
 const LIVE := 112               # drawn at once, per role
 const BODIES := 112             # remembered, per role
 const PROPS := 64
+const SICK := 160               # people who show their buboes at once
 const BLOOD := Color(0.72, 0.10, 0.08)
 
 var total_bodies := 0
@@ -37,8 +38,8 @@ func _ready() -> void:
 		_bake(role, role, Color.TRANSPARENT)
 	for role: String in ROBED:
 		_bake(role, ROBED[role][0], ROBED[role][1])
-	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(2.5, 0.62, 0.5)], ["standard", _pole(3.9, 1.15, 1.7)], ["shout", _shout()]]:
-		_live[prop[0]] = _batch(prop[1], PROPS, true, false)
+	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(2.5, 0.62, 0.5)], ["standard", _pole(3.9, 1.15, 1.7)], ["shout", _shout()], ["buboes", _buboes()]]:
+		_live[prop[0]] = _batch(prop[1], SICK if prop[0] == "buboes" else PROPS, prop[0] != "buboes", false)
 		_count[prop[0]] = 0
 
 
@@ -238,6 +239,29 @@ func _pole(tall: float, wide: float, drop: float) -> ArrayMesh:
 	return mesh
 
 
+## The bitten, seen from over the roofs: ragged red on the crown of the head and
+## the shoulders, with a black core.
+func _buboes() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for ink: Array in [[1.0, BLOOD, 0.0], [0.45, Color("1a1410"), 0.03]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_normal(Vector3.UP)
+		for blot: Array in [[Vector3(0.05, 2.16, 0.02), 0.27], [Vector3(-0.36, 1.66, 0.12), 0.24], [Vector3(0.38, 1.62, -0.06), 0.21], [Vector3(-0.05, 1.45, 0.40), 0.26]]:
+			var middle: Vector3 = blot[0] + Vector3(0, ink[2], ink[2] * 0.6)
+			for k in 9:
+				var rim := []
+				for j: int in [k, k + 1]:
+					var wide: float = blot[1] * ink[0] * (1.0 if j % 9 % 2 == 0 else 0.62)
+					rim.append(middle + Vector3(cos(j * TAU / 9.0) * wide, -absf(sin(j * TAU / 9.0)) * wide * 0.25, sin(j * TAU / 9.0) * wide))
+				st.add_vertex(middle)
+				st.add_vertex(rim[0])
+				st.add_vertex(rim[1])
+		st.set_material(_flat(ink[1]))
+		st.commit(mesh)
+	return mesh
+
+
 ## Three cut strokes over a head: they have seen it.
 func _shout() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
@@ -284,7 +308,7 @@ func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: f
 
 func draw_prop(kind: String, xf: Transform3D) -> void:
 	var n: int = _count[kind]
-	if n < PROPS:
+	if n < (_live[kind] as MultiMesh).instance_count:
 		(_live[kind] as MultiMesh).set_instance_transform(n, xf)
 		_count[kind] = n + 1
 

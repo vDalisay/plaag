@@ -102,7 +102,7 @@ func _tower() -> void:
 	_model.root.scale *= TOWER
 	crown = 3.3 * TOWER
 	_dress = Dress.new()
-	_visual.add_child(_dress)
+	add_child(_dress)           # not under _visual: a flash must not wash out the red
 	_dress.setup(dress_kind(), TOWER)
 	_dress.hat(_model.socket(&"Head"), 1.0)
 	_contact = Contact.new(self, 2.3, 1.5)
@@ -198,6 +198,7 @@ func _animate(_delta: float) -> void:
 		if _jab_left > 0.0:
 			_jab_left -= _delta
 			_visual.rotation.x = -0.28 if _jab_left > 0.16 else 0.34
+		_dress.lean = _visual.rotation.x
 	if _recoil_left > 0.0:
 		_recoil_left = maxf(_recoil_left - _delta, 0.0)
 		var f := _recoil_left / 0.14

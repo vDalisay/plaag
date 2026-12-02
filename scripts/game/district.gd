@@ -1188,13 +1188,28 @@ func _update_cutaway(step: float) -> void:
 	var r := _rat.global_position
 	var points: Array[Vector3] = [r + Vector3(0, 0.3, 0), r + Vector3(0.3, 0.15, 0),
 		r + Vector3(-0.3, 0.15, 0)]
+	# Nor may a roof hide an Exterminator who towers over the Crowd.
+	var towers: Array[Vector3] = []
+	for node: Node in get_tree().get_nodes_in_group("exterminator"):
+		if node.get("is_beaten") == false and node.get("crown") is float and node.crown > 4.0:
+			towers.append((node as Node3D).global_position + Vector3(0, 2.2, 0))
 	for h in _houses:
-		if not h["cut"] and (h["center"] as Vector2).distance_squared_to(Vector2(r.x, r.z)) > 900.0:
+		var middle: Vector2 = h["center"]
+		var by_tower := false
+		for t in towers:
+			by_tower = by_tower or middle.distance_squared_to(Vector2(t.x, t.z)) < 196.0
+		if not h["cut"] and not by_tower and middle.distance_squared_to(Vector2(r.x, r.z)) > 900.0:
 			continue
 		var inv: Transform3D = h["inv"]
 		var a := inv * eye
 		var hides := false
+		if by_tower:
+			for t in towers:
+				for box: Array in h["boxes"]:
+					hides = hides or _segment_hits_box(inv * (t + _camera.global_basis.z * 50.0), inv * t, box[0], box[1])
 		for p in points:
+			if hides:
+				break
 			var lp := inv * p
 			for box: Array in h["boxes"]:
 				if _segment_hits_box(a, lp, box[0], box[1]):

@@ -432,7 +432,10 @@ func _escort(p: Person, slow: float) -> void:
 	var facing := boss.rotation.y
 	var out := Vector3(sin(facing + angle), 0, cos(facing + angle))
 	var goal := boss.position + out * (4.1 + 0.6 * sin(p.seed_value * 5.0))
-	p.velocity = steer(p, goal, 3.6 * slow)
+	if crowd.colony.nav.is_blocked_xy(goal.x, goal.z):
+		goal = boss.position + out * 1.9
+	var far := goal.distance_to(p.position)
+	p.velocity = steer(p, goal, (3.6 if far < 4.0 else 6.5) * slow)
 	if p.velocity.length_squared() < 0.6:
 		p.yaw = lerp_angle(p.yaw, atan2(out.x, out.z), 0.3)
 	if p.cooldown > 0.0:

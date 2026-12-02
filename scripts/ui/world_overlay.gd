@@ -229,13 +229,17 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		if cam.is_position_behind(head):
 			continue
 		var c := cam.unproject_position(head)
+		# Over the hat of one who towers, in the inks of the street.
+		var towering: bool = b.get("crown") is float and float(b.get("crown")) > 4.0
+		if towering:
+			c.y -= 52.0
 		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
 		var r := 13.0
 		draw_circle(c, r, Color(UiKit.PANEL_FILL, 0.85))
 		draw_arc(c, r, 0.0, TAU, 24, Color(UiKit.INK, 0.5), 2.0, true)
 		if pressure > 0.02:
-			var pcol := UiKit.RED if over else UiKit.SAGE.lerp(UiKit.AMBER, pressure)
+			var pcol := UiKit.RED if over else UiKit.INK if towering else UiKit.SAGE.lerp(UiKit.AMBER, pressure)
 			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(pressure, 0.0, 1.0), 24, pcol, 3.0, true)
 		var sh := PackedVector2Array([
 			c + Vector2(-5, -6), c + Vector2(5, -6),
@@ -245,7 +249,7 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 			draw_colored_polygon(sh, Color(UiKit.RED, 0.9))
 			draw_polyline(PackedVector2Array([c + Vector2(-3, -5), c + Vector2(1, 0), c + Vector2(3, 5)]), UiKit.PARCHMENT_LIGHT, 1.8, true)
 		else:
-			draw_colored_polygon(sh, Color(0.24, 0.48, 0.26, 0.92))
+			draw_colored_polygon(sh, UiKit.INK if towering else Color(0.24, 0.48, 0.26, 0.92))
 		draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.2, true)
 
 

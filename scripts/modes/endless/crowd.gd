@@ -27,8 +27,8 @@ const STRIKE_TIME := 0.78
 const STRIKE_RADIUS := 1.15
 const STRIKE_GAP := 0.20
 const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on followers
-const SWING_REACH := 0.8
-const BLOWS := Vector2(0.4, 8.0)  # swings that may land each second, small Colony and large
+const SWING_REACH := 0.6
+const BLOWS := Vector2(0.3, 7.0)  # swings that may land each second, small Colony and large
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
 const TOUCH := 0.5              # health
 const JAB_REACH := 1.45
@@ -54,7 +54,7 @@ const KINDS := {
 	"guards": [3.0, 0.9, 10, 5, 2.8, 0.6, ["town_guard"], ""],
 }
 ## Comes with an Exterminator, never by itself.
-const RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.5, ["town_guard"], ""]
+const RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["town_guard"], ""]
 ## What the HUD says the first time one comes, and when the whole town does.
 const ARRIVALS := {"market": "Market day", "pilgrims": "Pilgrims on the road", "flagellants": "The flagellants walk", "mob": "A mob with torches", "guards": "The Watch turns out"}
 const FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "flagellants": "The flagellants, hundreds of them", "mob": "The whole parish, with torches", "guards": "The garrison marches"}
@@ -534,7 +534,7 @@ func _physics_process(delta: float) -> void:
 	_fill(delta)
 	for band in bands:
 		_march(band, delta)
-	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.02 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
+	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.014 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
 	_strike_gap = maxf(0.0, _strike_gap - delta)
 	_touch_gap = maxf(0.0, _touch_gap - delta)
 	_step_strikes(delta)
@@ -555,7 +555,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			_resolve(p)
 			var flat := Vector2(p.position.x, p.position.z)
-			if not behind.has_point(flat) and p.state != Person.STEP:
+			if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT:
 				var away := p.position - lead.position
 				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
 					far.append(p)
@@ -884,6 +884,7 @@ func _step_flung(delta: float) -> void:
 				var beat := int(f.throe * 12.0) % 2
 				var seized := Basis.from_euler(Vector3(-0.16 + 0.3 * beat, f.yaw, 0.14 - 0.28 * beat)).scaled(Vector3(1.06, 0.95, 1.06) * f.size)
 				figures.draw(f.role, Transform3D(seized, f.pos), Figures.DEATH, 1.0, f.seed)
+				figures.draw_prop("buboes", Transform3D(seized.scaled_local(Vector3.ONE * 1.3), f.pos))
 			continue
 		f.t += delta
 		var airborne: bool = f.vel != Vector3.ZERO
@@ -968,6 +969,9 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 		basis = basis * Basis(Vector3.RIGHT, lean)
 	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position)
 	figures.draw(p.role, xf, pose, plague, p.seed_value)
+	if sick > 0.0:
+		# Cut a little larger with every Bite, in steps.
+		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
 	if p.prop != "":
 		figures.draw_prop(p.prop, xf)
 	if p.warned > 0.0:

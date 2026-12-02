@@ -25,8 +25,104 @@ var _streets_popped := 0
 var _streets := 0
 
 
+var _shots: Array = []
+var _tag := "t"
+var _boss_at: Array = []
+var _sends: Array = []          # [second, kind, size]
+
+
+## Pictures at --town-shots=<s,s> or --town-burst=<from,count,step>; an
+## Exterminator at --town-boss=<s,s>; a Band with --town-send=<kind:size@s>.
+func _arguments() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--town-shots="):
+			_shots.append_array(Array(arg.trim_prefix("--town-shots=").split_floats(",")))
+		elif arg.begins_with("--town-burst="):
+			var b := arg.trim_prefix("--town-burst=").split_floats(",")
+			for k in int(b[1]):
+				_shots.append(b[0] + k * b[2])
+		elif arg.begins_with("--town-doors="):
+			_doors_left = int(arg.trim_prefix("--town-doors="))
+		elif arg.begins_with("--town-tag="):
+			_tag = arg.trim_prefix("--town-tag=")
+		elif arg.begins_with("--town-boss="):
+			_boss_at = Array(arg.trim_prefix("--town-boss=").split_floats(","))
+		elif arg.begins_with("--town-send="):
+			var bits := arg.trim_prefix("--town-send=").split("@")
+			_sends.append([float(bits[1]), bits[0].get_slice(":", 0), int(bits[0].get_slice(":", 1))])
+	_shots.sort()
+	scene._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
+		var from: float = scene.director.elapsed
+		boss.beaten.connect(func() -> void:
+			print("TOWN_BOSS ", boss.name, " beaten after ", snappedf(scene.director.elapsed - from, 0.1), " s of which fought ", snappedf(scene.director.elapsed - float(boss.get_meta("bitten", from)), 0.1), " hunt ", scene.hunts, " colony ", scene._colony.adult_count + scene._colony.pup_count))
+		boss.get_node("Infection").bitten.connect(func(_c: float) -> void:
+			if not boss.has_meta("bitten"):
+				boss.set_meta("bitten", scene.director.elapsed)))
+
+
+func _stage() -> void:
+	var now: float = scene.director.elapsed
+	while _boss_at.size() and now >= _boss_at[0]:
+		_boss_at.pop_front()
+		scene._spawner.spawn_exterminator()
+	for send: Array in _sends.duplicate():
+		if now >= send[0] and scene.crowd.send(send[1], send[2]):
+			_sends.erase(send)
+	_watch_doors()
+	if _shots.size() and now >= _shots[0]:
+		var at: float = _shots.pop_front()
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute("res://builds/shots")
+		get_viewport().get_texture().get_image().save_jpg("res://builds/shots/%s_%06.2f.jpg" % [_tag, at], 0.9)
+
+
+var _doors_left := 0            # --town-doors=<n>: pictures of people in doorways
+var _door_shots := 0
+var _door_gap := 0.0
+var _door_spot := Vector3.INF
+var _door_seq := 0
+
+
+func _watch_doors() -> void:
+	if _doors_left <= 0:
+		return
+	_door_gap -= get_physics_process_delta_time()
+	if _door_seq <= 0:
+		_door_spot = Vector3.INF
+		var rect := view().grow(-4.0)
+		for p: Node3D in get_tree().get_nodes_in_group("townsfolk"):
+			var crossing: bool = p is Townsperson and p._door_left > 0.0 or p.is_in_group("crowd") and p.state == 12
+			if crossing and rect.has_point(Vector2(p.global_position.x, p.global_position.z)) and not _seen_doors.has(p.get_instance_id()):
+				var house: House = p.current_house if p is Townsperson else p.door
+				if house == null or house.door_normal.z < 0.5:
+					continue
+				_seen_doors[p.get_instance_id()] = true
+				_door_spot = p.global_position
+				_door_seq = 12
+				_doors_left -= 1
+				break
+		return
+	if _door_gap > 0.0:
+		return
+	_door_gap = 0.12
+	_door_seq -= 1
+	_door_shots += 1
+	var n := _door_shots
+	await RenderingServer.frame_post_draw
+	var c := get_viewport().get_camera_3d().unproject_position(_door_spot + Vector3.UP)
+	var img := get_viewport().get_texture().get_image()
+	c *= img.get_size().x / get_viewport().get_visible_rect().size.x
+	var cut := Rect2i(int(c.x) - 160, int(c.y) - 120, 320, 240).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	if cut.has_area():
+		img.get_region(cut).save_png("res://builds/shots/door_%03d.png" % n)
+
+
+var _seen_doors := {}
+
+
 func setup(owner_scene: Node) -> void:
 	scene = owner_scene
+	_arguments.call_deferred()
 	scene.chunk_loaded.connect(func(_at: Vector2i, chunk: Node3D) -> void:
 		if scene.director and scene.director.elapsed > 0.5:
 			_streets += 1
@@ -70,6 +166,7 @@ func view() -> Rect2:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
+	_stage()
 	_left -= delta
 	var seen_now := {}
 	var rect := view()
@@ -121,5 +218,7 @@ func report() -> void:
 	var out := {"t": roundi(scene.director.elapsed), "people_mean": snappedf(float(_people) / maxi(1, _samples), 0.1),
 		"stuck_mean": snappedf(float(_stuck_sum) / maxi(1, _samples), 0.01), "stuck_max": _stuck_max,
 		"stuck_share_pct": snappedf(100.0 * _stuck_sum / maxi(1, _people), 0.01),
-		"stuck_samples_on_screen": _on_screen, "episodes": _episodes, "streets": _streets, "streets_popped": _streets_popped, "popped": _popped, "pops": _pops, "kills": scene.director.dead_count}
+		"stuck_samples_on_screen": _on_screen, "episodes": _episodes, "streets": _streets, "streets_popped": _streets_popped, "popped": _popped, "pops": _pops, "kills": scene.director.dead_count,
+		"unstuck": scene.crowd.minds.unstuck, "sent_off": scene.crowd.minds.helped_off, "doors_in": scene.crowd.minds.doors.entered, "doors_out": scene.crowd.minds.doors.came_out, "barred": scene.crowd.minds.doors.barred,
+		"swings": scene.crowd.swings, "touches": scene.crowd.touches, "blocked": scene.crowd.blocked, "broken": scene.crowd.broken_ranks, "hostiles": scene.crowd.hostiles}
 	print("TOWN_STUCK ", JSON.stringify(out))
