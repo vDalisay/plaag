@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "breaker"
 title = "Cleanse Breaker"
-text = "Bites build more Cleanse pressure."
+text = "Each Bite adds +0.6 Infection rate against Cleanse."
+archetype = "Frenzy"
 rare = false
 max_stacks = 6
 effects = {"breaker": 1}

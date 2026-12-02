@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "long_teeth"
 title = "Long Teeth"
-text = "Bites reach farther."
+text = "Bites reach 0.35 m farther."
+archetype = "Frenzy"
 rare = false
 max_stacks = 6
 effects = {"bite_range": 0.35}

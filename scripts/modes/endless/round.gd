@@ -9,7 +9,9 @@ var picker := preload("res://scripts/modes/endless/picker.gd").new()
 var meter := preload("res://scripts/modes/endless/meter.gd").new()
 var director: RoundDirector
 var dice := RandomNumberGenerator.new()
+var draft_dice := RandomNumberGenerator.new()
 var perks := {}
+var recipes := {}
 var stacks := {}
 var requests: Array[String] = []
 var current_offer := ""
@@ -18,6 +20,7 @@ var blight := 0.0
 var infections := 0
 var level_times := []
 var rerolls := 2
+var skips := 2
 var distance := 0.0
 var last_position := Vector3.ZERO
 var next_marker := 95.0
@@ -38,7 +41,7 @@ func _enter_tree() -> void:
 	Run.select_mode("endless")
 	_use_four_inks()
 	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
-		var slot := "res://docs/work/modes/endless/probe_%d.cfg" % OS.get_process_id()
+		var slot := "user://endless_probe_%d.cfg" % OS.get_process_id()
 		if Run.save_path != slot:
 			Run.save_path = slot
 			Run.reset()
@@ -55,6 +58,7 @@ func configure_town() -> void:
 		if arg.begins_with("--seed="):
 			town_seed = int(arg.trim_prefix("--seed="))
 	dice.seed = town_seed
+	draft_dice.seed = town_seed
 	streaming_build(town_seed, STREETS)
 
 func _ready() -> void:
@@ -68,6 +72,9 @@ func _ready() -> void:
 		if file.ends_with(".tres"):
 			var perk = load("res://data/endless/perks/" + file)
 			perks[perk.id] = perk
+			if perk.partner != "":
+				recipes[perk.id] = perk
+				recipes[perk.partner] = perk
 	rerolls += rank_of("reroll")
 	_rat.max_health += 2
 	_rat.health = _rat.max_health
@@ -146,6 +153,9 @@ func _process(delta: float) -> void:
 		level += 1
 		level_times.append(snappedf(director.elapsed, 0.1))
 		effects.birth(int(effects.amount("birth")))
+		if effects.amount("firstborn"):
+			for i in 4:
+				_colony.spawn_adult_at(_rat.position)
 		requests.append("Blight %d" % level)
 	meter.level = level
 	meter.fill = blight / threshold()
@@ -175,9 +185,25 @@ func _reserve(heading: Vector3) -> void:
 	# Keep known streets stable when the player circles a familiar neighbourhood.
 	next_marker = distance + 12.0
 
+func offer_weight(perk: PerkDef) -> float:
+	var weight := 1.0 if stacks.has(perk.id) else 1.0 + 0.6 * rank_of("luck")
+	if stacks.has(perk.id):
+		weight *= 2.0
+	for held in stacks:
+		if perk.archetype != "General" and perks[held].archetype == perk.archetype:
+			weight *= 3.0
+			break
+	var recipe: PerkDef = recipes.get(perk.id)
+	if recipe and not recipe.awake(stacks):
+		var other := recipe.partner if recipe.id == perk.id else recipe.id
+		if stacks.has(other):
+			weight *= 4.0
+	return weight * (0.5 if perk.cursed else 1.0)
+
 func _offer() -> void:
 	var options := []
 	var rare := not current_offer.begins_with("Blight")
+	var opening := current_offer == "Blight 1"
 	for perk in perks.values():
 		var n := int(stacks.get(perk.id, 0))
 		var lock := Meta.LOCKS.find(perk.id)
@@ -185,13 +211,24 @@ func _offer() -> void:
 			continue
 		if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
 			continue
-		var weight := 1.0 + (0.6 * rank_of("luck") if n == 0 else 0.0)
-		options.append([pow(dice.randf(), 1.0 / weight), perk])
+		if opening and perk.partner == "":
+			continue
+		var weight := offer_weight(perk)
+		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
 	options.sort_custom(func(a, b): return a[0] > b[0])
 	var hand := []
-	for i in mini(options.size(), 3 + (int(effects.amount("choice")) if not rare else 0)):
-		hand.append(options[i][1])
-	picker.present(hand, stacks, current_offer, rerolls)
+	var seen := {}
+	var has_curse := false
+	for option in options:
+		var perk: PerkDef = option[1]
+		if (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
+			continue
+		seen[perk.archetype] = true
+		has_curse = has_curse or perk.cursed
+		hand.append(perk)
+		if hand.size() >= 3 + (int(effects.amount("choice")) if not rare else 0):
+			break
+	picker.present(hand, stacks, current_offer, rerolls, skips, recipes, perks)
 
 func _reroll() -> void:
 	if rerolls > 0:
@@ -200,13 +237,18 @@ func _reroll() -> void:
 
 func _chosen(id: String) -> void:
 	if id.is_empty():
-		director.bones += 2
+		if skips > 0:
+			skips -= 1
+			director.bones += 2
 	else:
 		stacks[id] = int(stacks.get(id, 0)) + 1
 		var perk = perks[id]
 		effects.apply(perk.effects)
 		if perk.custom_hook != "":
 			effects.call(perk.custom_hook, int(stacks[id]))
+		var recipe: PerkDef = recipes.get(id)
+		if recipe and recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
+			effects.apply({recipe.evolved_hook: 1})
 
 func _hunt(boss: Node3D) -> void:
 	hunts += 1
@@ -216,7 +258,9 @@ func _hunt(boss: Node3D) -> void:
 	# first volley long enough for the Lead Rat to see and dodge their attacks.
 	var resistance := 1.0 + 0.55 * pow(hunts - 1, 1.5)
 	if hunts >= 2:
-		resistance *= maxf(1.0, sqrt(director.peak_colony / 32.0))
+		# Preserve a readable opening volley without pricing the whole fight
+		# against a peak the Colony may never reach again.
+		resistance *= clampf(sqrt(director.peak_colony / 32.0), 1.0, 2.0)
 	boss.get_node("Infection").gain_multiplier /= resistance
 	if boss is RatCatcher:
 		boss.trap_lead = 5.0
@@ -321,7 +365,11 @@ func _fill_perk_summary() -> void:
 		list.focus_mode = Control.FOCUS_ALL
 		var names := PackedStringArray()
 		for id in stacks:
-			names.append("%s ×%d" % [perks[id].title, stacks[id]])
+			var perk: PerkDef = perks[id]
+			if perk.awake(stacks):
+				names.append("%s (%s)" % [perk.evolution, perk.title])
+			else:
+				names.append("%s ×%d" % [perks[id].title, stacks[id]])
 		list.text = " · ".join(names) if names.size() else "—"
 		row.add_child(list)
 		break

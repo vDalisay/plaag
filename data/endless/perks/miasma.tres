@@ -6,9 +6,14 @@
 script = ExtResource("1")
 id = "miasma"
 title = "Miasma"
-text = "Unlock Miasma, then strengthen its pulses."
+text = "Pulse for 12 Infection within 3 m every 2 s. Each extra stack adds 2 Infection and 0.5 m, and pulses 0.1 s sooner."
+archetype = "Contagion"
+partner = "wisp"
+evolution = "Second Breath"
+evolved_text = "Every 2 s leave a 5 m cloud. It gives 28 Infection for 3 ticks. Its first hit heals 1."
+evolved_hook = "echo"
 rare = false
-max_stacks = 4
+max_stacks = 2
 custom_hook = "deepen_miasma"
 effects = {"miasma_unlocked": 1}
 prerequisite = ""

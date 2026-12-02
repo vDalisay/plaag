@@ -6,8 +6,13 @@
 script = ExtResource("1")
 id = "litters"
 title = "Plague Litters"
-text = "Feed births another Pup."
+text = "Birth 2 Pups now. Each Feed births an extra Pup."
+archetype = "Brood"
+partner = "feeding"
+evolution = "Burrow Feast"
+evolved_text = "Finishing a Corpse raises three Adults at the meal."
+evolved_hook = "burrow"
 rare = false
-max_stacks = 4
-effects = {"extra_pups_per_feed": 1}
+max_stacks = 2
+effects = {"pups_now": 2, "extra_pups_per_feed": 1}
 prerequisite = ""

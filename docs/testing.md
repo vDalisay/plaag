@@ -12,6 +12,8 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 ./tests/run_tests.ps1                    # quick suite
 ./tests/run_tests.ps1 -Check run_checks  # one named check
 ./tests/run_tests.ps1 -Check run_checks -Rendered  # same check with a window
+./tests/run_tests.ps1 -Check endless -Arguments @('--endless-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 340 -Arguments @('--endless-probe', '--bot', '--build=carrion', '--seed=43', '--limit=315')
 ./tests/run_tests.ps1 -List
 ```
 
@@ -20,6 +22,8 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 | `quick` (default) | Small real-state contracts and a boot of the main scene | Normal edit feedback |
 | A named `-Check` | One affected component or diagnostic route | Changes with a specific risk; use `-List` for names |
 | `-Rendered` | The same check in a window at `-Resolution` (default 1920x1080) | Presentation checks; takes the machine alone |
+
+The opt-in `endless` route runs the actual Endless Round. Its headless probes use fixed 30 FPS and take both runner slots.
 
 Each invocation writes logs and private user data beneath a unique `builds/test-runs/` directory (`-OutputRoot` changes it). The runner keeps a `.gdignore` in `builds/` and the output root so the editor never imports run output. It sets `APPDATA`, `LOCALAPPDATA` and the XDG folders before Godot starts, so a check cannot overwrite the player's settings or saves, and passes `--audio-driver Dummy` unless `-Audible` is given.
 

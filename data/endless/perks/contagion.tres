@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "contagion"
 title = "Contagion"
-text = "Infected townsfolk spread Infection nearby."
+text = "Each second, infected townsfolk have +18% chance to spread plague within 2.5 m."
+archetype = "Contagion"
 rare = false
 max_stacks = 5
 effects = {"contagion": 1}

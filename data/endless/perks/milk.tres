@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "milk"
 title = "Milk Teeth"
-text = "Pups Bite for a little Infection."
+text = "Each Pup can Bite for 3 Infection per stack every second within 1.5 m."
+archetype = "Brood"
 rare = false
 max_stacks = 5
 effects = {"milk": 1}

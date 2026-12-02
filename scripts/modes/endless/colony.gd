@@ -1,6 +1,13 @@
 extends Colony
 
 signal corpse_finished(at: Vector3)
+signal fourth_pup_born(at: Vector3)
+
+func spawn_pup(pos: Vector3) -> int:
+	var id := super(pos)
+	if id >= 0 and births % 4 == 0:
+		fourth_pup_born.emit(pos)
+	return id
 
 # Avoid the shared 3D slerp's degenerate axis on nearly parallel street turns.
 func _physics_process(delta: float) -> void:

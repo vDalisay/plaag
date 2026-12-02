@@ -12,9 +12,15 @@ var fleas: Node
 var second := 0.0
 var ticks := 0
 var last_dead := 0
+var carrion_deaths := 0
 var surge := false
 var areas: Array[Dictionary] = []
 var bite_counter := 0
+var chain_cells := {}
+var chain_refresh := 0.0
+const CHAIN_REACH := 4.0
+var wave_cooldown := 0.0
+const AREA_CAP := 48
 
 func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	round_node = scene
@@ -25,6 +31,7 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	d.payout.connect(_payout)
 	d.house_fallen.connect(_house)
 	colony.connect("corpse_finished", _meal)
+	colony.connect("fourth_pup_born", _litter)
 	apply({"lead_health": 2 * scene.rank_of("health"), "bite_cooldown":-0.08 * scene.rank_of("bite"), "rat_speed": 0.25 * scene.rank_of("speed")})
 
 func deepen_miasma(stack: int) -> void:
@@ -39,6 +46,11 @@ func apply(changes: Dictionary) -> void:
 		var n := float(changes[key])
 		totals[key] = amount(key) + n
 		match key:
+			"pups_now": birth(int(n))
+			"adults_now":
+				for i in int(n):
+					colony.spawn_adult_at(lead.position)
+			"fragile": lead.incoming_damage_scale = 1.0 + amount(key)
 			"rat_speed": lead.max_speed += n
 			"lead_health":
 				lead.max_health += n
@@ -93,41 +105,86 @@ func _bite(target: Node3D, chunk: float) -> void:
 	if bonus:
 		infection.catch_plague(0, chunk * bonus / maxf(0.01, infection.gain_multiplier))
 	if amount("chain"):
-		for other in get_tree().get_nodes_in_group("townsfolk"):
-			if other != target and target.position.distance_to(other.position) < 4:
-				other.get_node("Infection").catch_plague(0, chunk * 0.35 * amount("chain"))
-				break
+		_chain_bite(target, chunk * 0.35 * amount("chain"))
 	if amount("tide"):
 		bite_counter += 1
-		if bite_counter >= 30 / amount("tide"):
+		if bite_counter >= 18 / amount("tide"):
 			bite_counter = 0
-			colony.spawn_adult_at(target.position)
+			if colony.spawn_adult_at(target.position) >= 0 and amount("jaw"):
+				_queue_area({"pos": target.position, "radius": 7, "power": 80, "life": 1, "ring": true})
+
+# Streamed chunks can retire between grid updates. Recheck life and distance on use.
+func _chain_bite(target: Node3D, power: float) -> void:
+	var cell := Vector2i((Vector2(target.position.x, target.position.z) / CHAIN_REACH).floor())
+	for x in range(cell.x - 1, cell.x + 2):
+		for z in range(cell.y - 1, cell.y + 2):
+			for other in chain_cells.get(Vector2i(x, z), []):
+				if not is_instance_valid(other) or other == target or target.position.distance_squared_to(other.position) > CHAIN_REACH * CHAIN_REACH:
+					continue
+				var infection := other.get_node_or_null("Infection") as InfectionComponent
+				if infection and not infection.is_dead():
+					infection.catch_plague(0, power)
+					return
+
+func _index_chain_targets() -> void:
+	chain_cells.clear()
+	for person: Node3D in get_tree().get_nodes_in_group("townsfolk"):
+		var cell := Vector2i((Vector2(person.position.x, person.position.z) / CHAIN_REACH).floor())
+		if not chain_cells.has(cell):
+			chain_cells[cell] = []
+		chain_cells[cell].append(person)
+
+func _queue_area(area: Dictionary) -> void:
+	if areas.size() < AREA_CAP:
+		areas.append(area)
 
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 	if director.dead_count == last_dead:
 		return
 	last_dead = director.dead_count
 	birth(int(amount("death_pups")), pos)
+	if amount("carrion_tide"):
+		carrion_deaths += 1
+		if carrion_deaths >= 4 - int(amount("carrion_tide")):
+			carrion_deaths = 0
+			birth(1, pos)
 	if amount("burst"):
 		# Queue bursts so neighbouring deaths cannot recurse inside a Bite.
-		areas.append({"pos": pos, "radius": 2.0 + amount("burst"), "power": 10 * amount("burst"), "life": 1})
+		var orchard := amount("orchard") > 0
+		_queue_area({"pos": pos, "radius": 2.0 + amount("burst"), "power": amount("burst_power"),
+			"burst": true, "life": 3 if orchard else 1, "spread": 1 if orchard else 0, "cloud": orchard})
 
 func _house(house: Node3D) -> void:
 	if amount("cloud"):
-		areas.append({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})
+		_queue_area({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})
+
+func _litter(pos: Vector3) -> void:
+	if amount("firstborn"):
+		colony.spawn_adult_at(pos)
+	if amount("litter_pulse") > 0:
+		_queue_area({"pos": pos, "radius": 4.0, "power": 18 * amount("litter_pulse"), "life": 1, "litter": true})
 
 func _meal(pos: Vector3) -> void:
+	if amount("marrow"):
+		lead.health = minf(lead.max_health, lead.health + 2.0)
+		birth(4, pos)
+	if amount("burrow"):
+		for i in 3:
+			colony.spawn_adult_at(pos)
 	if amount("corpse"):
 		InkEffects.play(get_tree(), &"bubo_burst", pos, Vector3.ZERO, 3.0)
-		pulse(pos, 4 + amount("corpse"), 16 * amount("corpse"))
+		pulse(pos, 4 + amount("corpse"), 32 * amount("corpse"))
 	colony.frenzy_left = maxf(colony.frenzy_left, 3 * amount("frenzy"))
 
-func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> void:
+func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
+	var reached := false
 	for p in get_tree().get_nodes_in_group("townsfolk"):
 		if p.position.distance_squared_to(pos) <= radius * radius:
 			var infection := p.get_node_or_null("Infection") as InfectionComponent
-			if infection:
+			if infection and not infection.is_dead():
+				reached = true
 				infection.catch_plague(rate, power)
+	return reached
 
 # Index each person into the cells from which a Pup could reach them.
 # An individual Pup only needs one lookup even when the Colony fills the street.
@@ -155,8 +212,18 @@ func _pup_bites() -> void:
 					break
 
 func _physics_process(delta: float) -> void:
-	if lead.surging and not surge and amount("wave"):
-		pulse(lead.position, 6 + amount("wave"), 12 * amount("wave"))
+	if amount("chain"):
+		chain_refresh -= delta
+		if chain_refresh <= 0.0:
+			_index_chain_targets()
+			chain_refresh = 0.25
+	wave_cooldown = maxf(0.0, wave_cooldown - delta)
+	if lead.surging and amount("wave") and wave_cooldown <= 0.0:
+		if not surge or amount("drum"):
+			wave_cooldown = 1.5 if amount("drum") else 3.0
+			var radius := 6 + amount("wave") + 3 * amount("drum")
+			InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, radius)
+			pulse(lead.position, radius, 24 * amount("wave"))
 	surge = lead.surging
 	second += delta
 	if second < 1.0:
@@ -172,6 +239,8 @@ func _physics_process(delta: float) -> void:
 					entry = gate
 			hunter.position = entry
 	ticks += 1
+	if amount("echo") and ticks % 2 == 0:
+		_queue_area({"pos": lead.position, "radius": 5, "power": 28, "life": 3, "cloud": true, "mend": true})
 	lead.health = minf(lead.max_health, lead.health + 0.14 * amount("regen"))
 	if amount("brood") and ticks % 2 == 0:
 		birth(int(amount("brood")))
@@ -186,15 +255,23 @@ func _physics_process(delta: float) -> void:
 	if amount("trail"):
 		for pos in colony.sample_adult_positions(4):
 			InkEffects.mark(get_tree(), &"blot", pos, 0, 0.7, 3)
-			areas.append({"pos": pos, "radius": 1.8, "power": 3 * amount("trail"), "life": 3})
+			_queue_area({"pos": pos, "radius": 1.8, "power": 3 * amount("trail"), "life": 3})
 	if surge and amount("wake"):
 		InkEffects.mark(get_tree(), &"blot", lead.position, 0, 1.2, 4)
-		areas.append({"pos": lead.position, "radius": 2.0, "power": 10 * amount("wake"), "life": 4, "spread": 1.5})
+		_queue_area({"pos": lead.position, "radius": 2.0, "power": 10 * amount("wake"), "life": 4, "spread": 1.5})
 	for i in range(areas.size() - 1, -1, -1):
 		var area := areas[i]
+		if area.erase("burst"):
+			InkEffects.play(get_tree(), &"endless_rupture", area.pos)
+		if area.get("litter", false):
+			InkEffects.play(get_tree(), &"endless_litter", area.pos)
+		if area.get("ring", false):
+			InkEffects.play(get_tree(), &"endless_wave", area.pos, Vector3.ZERO, area.radius)
 		if area.get("cloud", false):
 			InkEffects.play(get_tree(), &"house_miasma", area.pos)
-		pulse(area.pos, area.radius, area.power)
+		var reached := pulse(area.pos, area.radius, area.power)
+		if reached and area.erase("mend") and not lead.is_dead:
+			lead.health = minf(lead.max_health, lead.health + 1.0)
 		area.radius += float(area.get("spread", 0))
 		area.life -= 1
 		if area.life <= 0:

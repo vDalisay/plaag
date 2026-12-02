@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "itch"
 title = "Flea Swarm"
-text = "Fleas spread more often."
+text = "Add 10 percentage points to the chance of a Flea Bite."
+archetype = "Contagion"
 rare = false
 max_stacks = 5
 effects = {"flea_chance": 0.1}

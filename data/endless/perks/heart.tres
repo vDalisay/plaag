@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "heart"
 title = "Lead Rat Heart"
 text = "Gain two health and heal two."
+archetype = "General"
 rare = false
 max_stacks = 0
 effects = {"lead_health": 2}

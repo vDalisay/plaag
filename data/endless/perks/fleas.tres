@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "fleas"
 title = "Fleas"
-text = "Adults spread Infection through Fleas."
+text = "Each second, Fleas can Bite within 2 m for 6 Infection (15% chance)."
+archetype = "Contagion"
 rare = false
 max_stacks = 1
 effects = {"fleas": 1}

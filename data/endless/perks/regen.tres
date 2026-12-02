@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "regen"
 title = "Second Wind"
-text = "Slowly recover Lead Rat health."
+text = "Recover 0.14 Lead Rat health each second."
+archetype = "Carrion"
 rare = false
 max_stacks = 5
 effects = {"regen": 1}

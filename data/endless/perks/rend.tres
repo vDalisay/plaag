@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "rend"
 title = "Rend"
-text = "Each Bite adds more Infection."
+text = "Each Bite gives +5 Infection."
+archetype = "Frenzy"
 rare = false
 max_stacks = 0
 effects = {"bite_chunk": 5}

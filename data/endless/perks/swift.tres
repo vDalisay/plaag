@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "swift"
 title = "Swift Paws"
-text = "Move faster."
+text = "The Lead Rat moves 0.45 m/s faster."
+archetype = "General"
 rare = false
 max_stacks = 5
 effects = {"rat_speed": 0.45}

@@ -84,6 +84,10 @@ func exercise() -> void:
 	scene.requests.append("Blight 1")
 	await wait_seconds(0.4)
 	check(get_tree().paused and picker.offers.size() == 3, "First choice")
+	var paths := {}
+	for perk in picker.offers:
+		paths[perk.archetype] = true
+	check(paths.size() == 3, "Opening hand has three different archetypes")
 	await key(KEY_R)
 	await wait_seconds(0.1)
 	check(scene.rerolls == 1, "Keyboard reroll")
@@ -125,6 +129,28 @@ func exercise() -> void:
 		get_viewport().push_input(click, true)
 	await wait_seconds(0.4)
 	check(d.bones == bones + 2, "Mouse Skip reward")
+	# Install the missing stacks through the same transaction used by the picker.
+	while int(scene.stacks.get("wave", 0)) < scene.perks.wave.max_stacks:
+		scene._chosen("wave")
+	check(scene.offer_weight(scene.perks.gnaw) > scene.offer_weight(scene.perks.reach), "Drumbeat partner favoured")
+	if not scene.stacks.has("gnaw"):
+		check(not scene.effects.amount("drum"), "Capped Surge Shockwave still needs Gnaw")
+		scene._chosen("gnaw")
+	check(scene.effects.amount("drum") == 1, "Drumbeat awakened once")
+	# Previous street and Exterminator hits can leave protection active in this live scene.
+	scene._rat._invulnerable_left = 0.0
+	scene._rat.health = scene._rat.max_health
+	var hp: float = scene._rat.health
+	var bite: float = scene._colony.bite_chunk
+	scene._chosen("hollow")
+	scene._rat.hit(1)
+	check(is_equal_approx(scene._rat.health, hp - 1.5) and is_equal_approx(scene._colony.bite_chunk, bite + 35), "Hollow Fangs: health %.2f -> %.2f, Bite %.2f -> %.2f" % [hp, scene._rat.health, bite, scene._colony.bite_chunk])
+	var speed: float = scene._rat.max_speed
+	scene._chosen("heavy")
+	check(is_equal_approx(scene._rat.max_speed, speed - 1.2) and scene.effects.amount("brood") >= 3, "Cradle of Lead slows the Lead Rat and adds births")
+	var maturity: float = scene._colony.pup_maturity
+	scene._chosen("rot")
+	check(is_equal_approx(scene._colony.pup_maturity, maturity + 8) and scene.effects.amount("death_pups") >= 2, "Rotten Milk delays maturity and births Pups on deaths")
 	scene._chosen("choice")
 	scene.current_offer = "Blight"
 	scene._offer()

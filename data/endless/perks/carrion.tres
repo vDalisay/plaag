@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = "carrion"
 title = "Carrion Tide"
-text = "Deaths birth Pups."
+text = "Deaths birth a Pup at the Corpse. Every third death at I, every second at II, every death at III."
+archetype = "Brood"
 rare = false
 max_stacks = 3
-effects = {"death_pups": 1}
+effects = {"carrion_tide": 1}
 prerequisite = ""

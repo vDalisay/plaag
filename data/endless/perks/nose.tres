@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "nose"
 title = "Keen Nose"
-text = "Scraps drift from farther away."
+text = "Scraps drift from 1 m farther away."
+archetype = "General"
 rare = false
 max_stacks = 0
 effects = {"scrap_radius": 1}

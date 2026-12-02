@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "shelter"
 title = "Sheltered Brood"
 text = "Pups travel inside the stream, ringed by Adults."
+archetype = "Brood"
 rare = false
 max_stacks = 1
 effects = {"pup_shelter": 1}

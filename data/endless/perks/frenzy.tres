@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "frenzy"
 title = "Ravenous Frenzy"
-text = "Eating a Corpse speeds up Bites."
+text = "Finishing a Corpse speeds Bites for 3 s per stack."
+archetype = "Carrion"
 rare = false
 max_stacks = 5
 effects = {"frenzy": 1}

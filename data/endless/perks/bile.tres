@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "bile"
 title = "Black Bile"
-text = "Miasma adds more Infection."
+text = "Miasma gives +5 Infection per pulse."
+archetype = "Contagion"
 rare = false
 max_stacks = 0
 effects = {"miasma_strength": 5}

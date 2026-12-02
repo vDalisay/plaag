@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "vapour"
 title = "Choking Vapour"
-text = "Miasma reaches farther."
+text = "Miasma reaches 1 m farther."
+archetype = "Contagion"
 rare = false
 max_stacks = 6
 effects = {"miasma_radius": 1}

@@ -6,8 +6,13 @@
 script = ExtResource("1")
 id = "teeth"
 title = "Tide of Teeth"
-text = "Repeated Bites add an Adult."
+text = "Raise an Adult every 18 Bites at one stack, every 9 at two."
+archetype = "Frenzy"
+partner = "rend"
+evolution = "Jawbreaker"
+evolved_text = "Each Adult raised by Tide of Teeth strikes everything within 7 m for 80 Infection."
+evolved_hook = "jaw"
 rare = false
-max_stacks = 4
+max_stacks = 2
 effects = {"tide": 1}
 prerequisite = ""

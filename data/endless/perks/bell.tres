@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = "bell"
 title = "Funeral Bell"
-text = "Deaths spread a wider Infection burst."
+text = "Deaths burst for +30 Infection and +3 m."
+archetype = "Carrion"
 rare = true
 max_stacks = 0
-effects = {"burst": 3}
+effects = {"burst": 3, "burst_power": 30}
 prerequisite = ""

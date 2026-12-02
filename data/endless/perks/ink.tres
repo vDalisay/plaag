@@ -6,7 +6,8 @@
 script = ExtResource("1")
 id = "ink"
 title = "Deep Blight"
-text = "Gain more Blight per first Infection."
+text = "Gain 20% more Blight per first Infection."
+archetype = "General"
 rare = false
 max_stacks = 5
 effects = {"ink": 0.2}

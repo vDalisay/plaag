@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = "thick"
 title = "Thick Hide"
-text = "Pups withstand another hit."
+text = "Pups gain 1 health. Every fourth Pup born spreads 18 Infection per stack within 4 m."
+archetype = "Brood"
 rare = false
 max_stacks = 4
-effects = {"pup_health": 1}
+effects = {"pup_health": 1, "litter_pulse": 1}
 prerequisite = ""
