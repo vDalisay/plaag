@@ -268,6 +268,10 @@ func _ready() -> void:
 		if a.begins_with("--king-mass=") and game.effects.arms.glutton:
 			game._rat.swallowed = maxf(0.0, float(a.trim_prefix("--king-mass=")))
 			game.effects.arms.glutton._grow()
+		if a.begins_with("--art-film="):
+			var art := preload("res://scripts/modes/endless/art_film.gd").new()
+			add_child(art)
+			art.setup(game, a.trim_prefix("--art-film="))
 		if a.begins_with("--king-film="):
 			var stage := preload("res://scripts/modes/endless/king_film.gd").new()
 			add_child(stage)
