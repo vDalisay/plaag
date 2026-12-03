@@ -104,7 +104,7 @@ func _strike(g: Dictionary, radius: float, girth: float) -> void:
 	if arms.form == "foundry":
 		arms.winding = minf(8, arms.winding + 1)
 	arms.burst(g.at, 1.0, 5 if int(g.depth) == 0 else 3, false)
-	arms.thud(g.at, radius, struck, 0.14 + 0.03 * girth)
+	arms.thud(g.at, radius * 0.5, struck, 0.14 + 0.03 * girth)
 	# A row of them: the next opens beside this one.
 	if arms.effects.amount("mortar_evolved") and int(g.depth) < 3:
 		var side := Vector3(cos(g.turn), 0, -sin(g.turn))

@@ -86,11 +86,11 @@ func _fire(delta: float) -> void:
 	var strike := _burn_left <= 0.0
 	if strike:
 		_burn_left = 0.25
-		for attempt in 24:
+		for attempt in 48:
 			if arms.prey.is_empty() or burning.size() >= BURNING:
 				break
 			_light(arms.prey[randi() % arms.prey.size()], 6.0)
-	var power: float = 9.0 * arms.scale_damage() * arms.effects.amount("fire")
+	var power: float = 5.0 * arms.scale_damage() * arms.effects.amount("fire")
 	for id: int in burning.keys():
 		var p: Variant = instance_from_id(id) if is_instance_id_valid(id) else null
 		var inf: InfectionComponent = p.get_node("Infection") if p != null else null
@@ -120,7 +120,7 @@ func _fire(delta: float) -> void:
 			if is_instance_id_valid(id):
 				var p: Node3D = instance_from_id(id)
 				var grow := clampf(float(burning[id]) * 4.0, 0.3, 1.0)
-				arms.figures.place("fire%d" % posmod(int(t / 2.0) + id, 3), Transform3D((Basis(Vector3.RIGHT, -0.45) * Basis(Vector3.BACK, 0.2 * sin(t * 1.1 + id))).scaled(Vector3(0.9, 1.0, 0.9) * grow), p.global_position + Vector3(0, 0.25, -0.1)))
+				arms.figures.place("fire%d" % posmod(int(t / 2.0) + id, 3), Transform3D((Basis(Vector3.RIGHT, -0.45) * Basis(Vector3.BACK, 0.2 * sin(t * 1.1 + id))).scaled(Vector3(1.25, 1.35, 1.25) * grow), p.global_position + Vector3(0, 0.25, -0.1)))
 
 
 func _light(p: Variant, least: float) -> void:
