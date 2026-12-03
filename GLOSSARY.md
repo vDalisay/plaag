@@ -179,7 +179,7 @@ A named ability awakened for the rest of an **Endless** run by fully stacking on
 _Avoid_: Fusion, recipe upgrade
 
 **Abomination**:
-The first compatible pair of **Evolutions** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination. It grows with every death after it wakes, takes a further form at set counts, and brings down the houses it empties.
+The first compatible pair of **Evolutions** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination. It grows with every death after it wakes and takes a further form at set counts.
 
 **Plague Ship**:
 The **Abomination** of the Open Grave and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
@@ -257,8 +257,72 @@ An **Endless** **Perk** whose benefit comes with a lasting drawback during that 
 _Avoid_: Lunar item
 
 **Landmark**:
-A notable place in the **Endless** town, such as a well, a chapel or a granary. When the **Lead Rat** reaches one, the player chooses from rare and **Cursed Perks** and gets a reroll back, and the Landmark falls to the plague.
+A notable place in the **Endless** town that belongs to one **Archetype** and shows it from afar, such as a charnel pit or a pest house. Once the **Colony** has killed the people who keep it, the player chooses from rare and **Cursed Perks** that favour its Archetype and gets a reroll back, and the Landmark falls to the plague.
 _Avoid_: Checkpoint, shrine, waypoint
+
+**Death Toll**:
+Everyone killed since the start of an **Endless** run. It never falls.
+_Avoid_: Kill count, score, kills
+
+**Lean**:
+What an **Endless** run secretly favours: two **Archetypes** come more often and one less often, differently each run. It is never shown.
+_Avoid_: Seed, bias, strain
+
+**Rat Altar**:
+A place in an **Endless** street where the player gives up Adults and one held **Perk** for a Perk of the altar's **Archetype**.
+_Avoid_: Trade shrine, printer, shop
+
+**Plague Bonfire**:
+A heap in an **Endless** street that is lit by killing people beside it. Once it burns, the player throws one **Perk** into it, and that Perk is not offered again during the run.
+_Avoid_: Banish, purge
+
+**Trophy**:
+A **Perk** worn by an elite or an **Exterminator** in an **Endless** run and dropped when it dies.
+_Avoid_: Drop, loot
+
+**The Press**:
+A street ability in **Endless**: a rank of the **Colony**'s own Adults rushes ahead of the **Lead Rat**, Bites and returns, wider for every rat there is.
+_Avoid_: Wave, charge
+
+**The Living Tide**:
+The **Abomination** of The Press and any other street ability. The whole **Colony** rears into one breaking wave of rats as wide as the street, which carries the **Crowd** along. How large it is comes from how many rats there are, and **Surge** throws it.
+_Avoid_: Tsunami, rat wave
+
+**Glutton**:
+The **Archetype** that feeds the **Colony** to the **Lead Rat**: he devours Pups and then Adults and grows, and the Colony shrinks.
+_Avoid_: Solo build, king build
+
+**The Maw King**:
+The **Abomination** of both **Glutton** street abilities: the **Lead Rat** as one monstrous rat who fights for himself.
+_Avoid_: Giant (those are the fed great rats), Rat King
+
+**Gnawed Foundations**:
+The only **Perk** with which the **Colony** brings houses down in **Endless**. A fallen house is ground anyone can walk over.
+_Avoid_: Demolition
+
+**The Church**:
+The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch and the Archangel. Where its light falls the page is bare.
+_Avoid_: Holy faction, paladins, crusaders
+
+**Reliquary**:
+A shrine of **The Church** carried through the street by bearers. Inside its light **Infection** is washed away and rats burn. It falls when its bearers do.
+_Avoid_: Ark, shield
+
+**Inquisitor**:
+A man of **The Church** who lays burning crosses over the street and chains the **Lead Rat**.
+
+**Bell of Saint Roch**:
+A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
+
+**Archangel**:
+The last enemy of **The Church** and the goal of an **Endless** run. The player who beats it may end the run as won or walk on.
+_Avoid_: Final boss, angel
+
+**Executioner**:
+An **Exterminator** in **Endless**: slow, hooded, with an axe whose arcs cut through the swarm.
+
+**Piper**:
+An **Exterminator** in **Endless** who lures the **Colony**'s own Adults to dance behind him. Striking him frees them.
 
 **Candle**:
 The Round's timer, which burns down at a fixed rate. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
