@@ -75,9 +75,9 @@ func _measure() -> void:
 	var n := maxf(8.0, mass())
 	var swell: float = (1.0 + 0.05 * titan.stage) * lerpf(1.0, arms.reach(), 0.5)
 	var great: bool = titan.stage >= 2 and tides % (4 if titan.stage < 4 else 3) == 0
-	width = 0.90 * sqrt(n) * swell * (1.12 if great else 1.0)
-	height = 0.58 * pow(n, 0.335) * swell * (GREAT if great else 1.0)
-	reach = (5.0 + 0.46 * sqrt(n)) * swell * (1.25 if thrown else 0.85)
+	width = (2.4 + 0.84 * sqrt(n)) * swell * (1.12 if great else 1.0)
+	height = (0.72 + 0.52 * pow(n, 0.335)) * swell * (GREAT if great else 1.0)
+	reach = (8.0 + 0.46 * sqrt(n)) * swell * (1.25 if thrown else 0.85)
 	speed = 10.5 + 0.22 * reach + (5.0 if thrown else 0.0)
 
 
@@ -118,7 +118,7 @@ func _rear(by_surge: bool) -> void:
 	_share = SHARES[sizes.size() - 1]
 	crests.clear()
 	for k in sizes.size():
-		crests.append({"size": sizes[k], "wait": FOLLOWS * k, "front": 0.0, "phase": "gather", "t": 0.0, "up": 0.0, "curl": 0.0, "flat": 0.0, "m": 0.0, "hit": {}, "home": -1})
+		crests.append({"size": sizes[k], "wait": FOLLOWS * k, "front": 0.0, "phase": "gather", "t": 0.0, "up": 0.0, "curl": 0.0, "flat": 0.0, "m": 0.0, "hit": {}, "home": -1, "wash": 0.0})
 	wait = maxf(1.6, 4.6 * arms.haste() - 0.25 * titan.stage)
 	_homing.clear()
 
@@ -206,7 +206,10 @@ func _roll_on(delta: float, strike: bool) -> void:
 				c.front += speed * delta
 				c.up = 1.0
 				c.curl = lerpf(0.42, 0.84, smoothstep(0.0, reach, float(c.front) - start))
-				_wash(c, delta)
+				c.wash += delta
+				if c.wash >= 1.0 / 24.0:
+					_wash(c, c.wash)
+					c.wash = 0.0
 				if strike:
 					_leap(c)
 				if float(c.front) - start >= reach:
@@ -214,6 +217,8 @@ func _roll_on(delta: float, strike: bool) -> void:
 					c.t = 0.0
 			"break":
 				var q := minf(1.0, float(c.t) / BREAK)
+				if strike and q < 0.6:
+					_leap(c)
 				c.front += speed * delta * (1.0 - q) * 0.8
 				c.curl = lerpf(0.84, 1.0, minf(1.0, q * 3.0))
 				var was: float = c.flat
@@ -233,6 +238,8 @@ func _roll_on(delta: float, strike: bool) -> void:
 				if strike:
 					var home := lead.position.lerp(at + heading * float(c.front), float(c.m))
 					arms._sweep(home, 2.5 + _wide(c) * 0.48, power(), "tide", 0)
+		if strike and k == 0 and c.phase in ["gather", "back"]:
+			_bite_on_foot()
 		over = over and c.phase == "back" and float(c.m) <= 0.0 and c.home < 0
 	if over:
 		_put_away()
@@ -244,10 +251,26 @@ func _put_away() -> void:
 		if is_instance_id_valid(id):
 			instance_from_id(id).position.y = 0.0
 	_carried.clear()
-	if page:
+	if page and page.visible:
 		page.hide()
-		scene._colony._adult_mmi.show()
-		scene._colony._pup_mmi.show()
+		var colony: Colony = scene._colony
+		colony.sim.set_multimeshes(colony._adult_mmi.multimesh, colony._pup_mmi.multimesh)
+		colony._adult_mmi.show()
+		colony._pup_mmi.show()
+
+
+## Files still on the ground bite where the Colony actually runs. A new
+## sample each beat keeps the cost the same in a Colony of a thousand.
+func _bite_on_foot() -> void:
+	var rats: PackedVector3Array = scene._colony.sim.rat_positions(false)
+	if rats.is_empty():
+		return
+	var count := mini(8, rats.size())
+	var first := posmod(floori(arms.clock * 11.0) * 17, rats.size())
+	var p0 := power()
+	for file in count:
+		var foot := rats[(first + file * rats.size() / count) % rats.size()]
+		arms._sweep(foot, 2.4, p0, "tide", 0)
 
 
 ## Where somebody stands to crest `c`: across it, and ahead of its front there.
@@ -280,12 +303,13 @@ func _wash(c: Dictionary, delta: float) -> void:
 		if absf(s.x) > wide * 0.5 or s.y < -1.8 or s.y > 0.8 + 1.1 * tall:
 			continue
 		var fresh: bool = not c.hit.has(p.get_instance_id())
+		var rides: bool = (p.is_in_group("crowd") or p.is_in_group("prey")) and not p.get("held")
 		if fresh and arms.hits < arms.HIT_BUDGET:
 			c.hit[p.get_instance_id()] = true
-			arms._hit(p, p0 * 0.9, "tide", 0)
+			arms._hit(p, minf(32.0, p0 * 0.3) if rides else p0, "tide", 0)
 			if not is_instance_valid(p):
 				continue
-		if not (p.is_in_group("crowd") or p.is_in_group("prey")) or p.get("held"):
+		if not rides or p.get_node("Infection").is_dead():
 			continue
 		var id: int = p.get_instance_id()
 		if not _carried.has(id) and _carried.size() >= CARRIED:
@@ -384,10 +408,10 @@ func _leap(c: Dictionary) -> void:
 	var wide := _wide(c)
 	var tall := _tall(c)
 	var front := at + heading * float(c.front)
-	var files := clampi(2 + floori(wide / 8.0), 2, 6)
+	var files := clampi(3 + floori(wide / 8.0), 3, 6)
 	for i in mini(files, LEAPS - _leaps.size()):
 		var foot := front + side() * ((i + 0.5) / files - 0.5) * wide
-		var target: Node3D = arms.any(foot, 8.0 + tall * 1.15)
+		var target: Node3D = arms.any(foot, 12.0 + tall * 1.3)
 		if target == null:
 			continue
 		var land := target.global_position
@@ -466,6 +490,9 @@ func _draw() -> void:
 		page.show()
 		colony._adult_mmi.hide()
 		colony._pup_mmi.hide()
+		# The native sim keeps moving and biting. Only the Tide needs its
+		# positions while it is printed; skip the two hidden GPU uploads.
+		colony.sim.set_multimeshes(null, null)
 	if fresh or crests.any(func(c: Dictionary): return c.m < 1.0):
 		page.rats(colony.sim.rat_positions(false), colony.sim.rat_positions(true))
 	_drawn = drawing

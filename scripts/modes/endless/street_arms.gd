@@ -116,6 +116,8 @@ func setup(owner_effects: Node) -> void:
 	giants.setup(self)
 
 func gain(key: String) -> void:
+	if key == "press":
+		press.prepare()
 	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "pox", "lancet", "fire", "carts", "quarantine",
 			"deep", "press", "star", "locusts", "vitus", "hunt"]:
 		active = true

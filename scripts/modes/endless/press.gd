@@ -9,12 +9,15 @@ const FORM := 0.16
 const RUSH := 0.42
 const BITE := 0.16
 const MOST := 96                # distinct Adults in all ranks together
+const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 
 var arms: Node
 var scene: Node
 var left := 0.8
 var ranks: Array[Dictionary] = []
 var _carried := {}
+var _drawings := PackedStringArray()
 
 
 func _init(owner: Node) -> void:
@@ -27,6 +30,16 @@ func release() -> void:
 		if is_instance_id_valid(id):
 			instance_from_id(id).position.y = 0.0
 	_carried.clear()
+
+
+func prepare() -> void:
+	if not arms.figures or not _drawings.is_empty():
+		return
+	for pose in 3:
+		var key := "press_rat%d" % pose
+		var mesh := Rats.rat(arms.figures, Rats.RUN[pose], Rats.COATS[2 if pose == 1 else 0], false, true, 0.075, Layers.OVER_CROWD)
+		arms.figures.add_pool(key, mesh, MOST)
+		_drawings.append(key)
 
 
 func power() -> float:
@@ -147,7 +160,8 @@ func _run(r: Dictionary, delta: float) -> bool:
 		if arms.figures:
 			var hop := 0.22 * absf(sin(floorf(arms.clock * 12.0) / 12.0 * 16.0 + n * 1.3))
 			var snap := 0.45 * sin(PI * clampf((t - FORM - RUSH) / BITE, 0.0, 1.0)) if biting else 0.0
-			arms.figures.draw_body("rat", p + dir * snap * 1.6 + Vector3.UP * (hop + snap), yaw + 0.12 * sin(n * 1.7), 0.0, (1.35 + 0.35 * minf(1.0, t / FORM)) * (1.0 + 0.1 * sin(n * 3.1)), snap * 0.5)
+			var pose := 1 if f % 3 == 1 else (0 if (floori(arms.clock * 12.0) + f) % 4 < 2 else 2)
+			arms.figures.draw_body(_drawings[pose], p + dir * snap * 1.6 + Vector3.UP * (hop + snap), yaw + 0.12 * sin(n * 1.7), 0.0, (1.2 + 0.26 * minf(1.0, t / FORM)) * (1.0 + 0.1 * sin(n * 3.1)), snap * 0.5)
 	if living == 0:
 		return true
 	if rush > 0.0 and rush < 1.0 or biting and r.done <= 0.0:

@@ -138,7 +138,7 @@ const SHORT := {
 	"overbite": "Bites repeat.", "reach": "Surge reaches farther.", "red": "Feed births a litter.",
 	"regen": "You heal, slowly.", "relic": "Landmarks strengthen blows.", "rend": "Harder Bites.",
 	"press": "A rank of your rats rushes ahead.", "muster": "Pups now, and more each Blight.", "numbers": "More rats, stronger blows.", "shoulder": "More rats, quicker blows.",
-	"foundations": "Houses come down before you.",
+	"foundations": "Dead houses fall. Walk across.",
 	"rib": "Double blows. Rerolls cost flesh.", "rot": "Deaths bear Pups, slow to grow.", "runner": "Pups charge down the street.",
 	"runt": "Wounds strengthen blows.", "shard": "Bites jump onward.", "shelter": "Adults shield the Pups.",
 	"sinew": "Bites reach far.", "skin": "A great deal of health.", "swift": "You run faster.",

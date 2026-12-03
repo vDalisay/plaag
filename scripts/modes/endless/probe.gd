@@ -6,6 +6,10 @@ var frames := PackedFloat32Array()
 var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
+var profile_from := INF
+var profile_frames := PackedFloat32Array()
+var cpu_frames := PackedFloat32Array()
+var gpu_frames := PackedFloat32Array()
 var total_ms := 0.0
 var detour := 0.0
 var sample_at := 5.0
@@ -42,6 +46,10 @@ var hold_stage := -1
 ## from the awakening on.
 var rats: Array = []
 var film_tide := false
+var film_press := false
+var film_house := false
+var film_hands: Array = []
+var grants_at := {}
 var surge_at := -1.0
 var slow: Array = []            # [second, ms, stream, reinforcement, weapons, crowd (us), process, physics (ms)]
 var plate_shots: Array = [0.09, 0.4, 0.8, 1.6]
@@ -66,12 +74,18 @@ func _ready() -> void:
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
 	var args := OS.get_cmdline_user_args()
+	if args.has("--repeatable"):
+		seed(game.world_seed)
 	film_tide = args.has("--film-tide")
+	film_press = args.has("--film-press")
+	film_house = args.has("--film-house")
+	if film_press:
+		game.next_hand = INF
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
-	if straight_walk:
+	if straight_walk or args.has("--uncapped"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
 	if god:
@@ -86,11 +100,19 @@ func _ready() -> void:
 			preview = true
 		if a.begins_with("--film="):
 			film = Array(a.trim_prefix("--film=").split_floats(","))
+		if a.begins_with("--film-hand="):
+			film_hands.append(a.trim_prefix("--film-hand=").split(","))
+		if a.begins_with("--grant-at="):
+			var grant := a.trim_prefix("--grant-at=").split(":")
+			grants_at[float(grant[0])] = grant[1].split(",")
 		if a.begins_with("--film-awake="):
 			film_awake = Array(a.trim_prefix("--film-awake=").split_floats(","))
 		if a.begins_with("--start-at="):
 			game.director.elapsed = float(a.trim_prefix("--start-at="))
 			game._spawner._elapsed = game.director.elapsed
+		if a.begins_with("--profile-from="):
+			profile_from = float(a.trim_prefix("--profile-from="))
+			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 		if a.begins_with("--course="):
 			course = Array(a.trim_prefix("--course=").split_floats(","))
 		if a.begins_with("--hold-stage="):
@@ -139,6 +161,8 @@ func shot(id: String) -> void:
 	get_viewport().get_texture().get_image().save_png("res://docs/work/modes/endless/" + id + ".png")
 
 func _pick_score(card: PerkDef) -> int:
+	if film_house and card.id == "foundations":
+		return -1000
 	if not plan.is_empty():
 		var index := plan.find(card.id)
 		if index >= 0:
@@ -163,6 +187,11 @@ func _pick_score(card: PerkDef) -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	for at: float in grants_at.keys():
+		if d.elapsed >= at:
+			for id in grants_at[at]:
+				game._chosen(id)
+			grants_at.erase(at)
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
@@ -193,6 +222,15 @@ func _process(delta: float) -> void:
 	if game.picker.visible:
 		previous = 0
 		choice_wait += delta
+		if captures.has("hand_pending") and not game.picker.closing:
+			if choice_wait > 1.4:
+				if not captures.has("exposing"):
+					captures["exposing"] = true
+					await _expose("hand_" + game.picker.offers[0].id)
+					captures.erase("exposing")
+					captures.erase("hand_pending")
+					game.picker.select(game.picker.offers[0].id)
+			return
 		if choice_wait < (3.0 if capture_mode and game.hand_picks > 1 else 0.32) or game.picker.closing:
 			return
 		if game.hand_picks > 1:
@@ -220,6 +258,11 @@ func _process(delta: float) -> void:
 	if previous and d.elapsed > 1:
 		var frame_ms := (now - previous) / 1000.0
 		frames.append(frame_ms)
+		if d.elapsed >= profile_from:
+			var rid := get_viewport().get_viewport_rid()
+			profile_frames.append(frame_ms)
+			cpu_frames.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
+			gpu_frames.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
 		total_ms += frame_ms
 		minute_frames += 1
 		minute_ms += frame_ms
@@ -319,8 +362,8 @@ func _process(delta: float) -> void:
 			nearby = true
 			if not game._colony.find_corpse(p, 1.2):
 				dir = (quarry - p).normalized()
-	if course.size() and game.abomination != "":
-		dir = Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(course[int((d.elapsed - game.awakened_at) / 3.0) % course.size()]))
+	if course.size():
+		dir = Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(course[int((d.elapsed - maxf(0.0, game.awakened_at)) / 3.0) % course.size()]))
 		nearby = false
 	if read_telegraphs:
 		for zone: DangerZone in get_tree().get_nodes_in_group(DangerZone.GROUP):
@@ -348,6 +391,25 @@ func _portrait_pose(elapsed: float) -> bool:
 	return true
 
 func _film(elapsed: float) -> void:
+	if not film_hands.is_empty() and elapsed > 7 and not game.picker.visible and not game.awakening.playing():
+		var hand := []
+		for id in film_hands.pop_front():
+			hand.append(game.perks[id])
+		captures["hand_pending"] = true
+		choice_wait = 0.0
+		game.picker.present(hand, game.stacks, "Blight", game.rerolls, game.skips, game.recipes, game.perks)
+	if film_press and elapsed > 2.0 and not game.picker.visible:
+		for r: Dictionary in game.effects.arms.press.ranks:
+			if r.t <= 0.02 or r.wait > 0.0:
+				continue
+			var pose := "bite" if r.t > 0.6 else ("rush" if r.t > 0.40 else "form")
+			var id := "%s_%s" % ["crush" if r.shoves else "press", pose]
+			if not captures.has(id):
+				captures[id] = true
+				_expose(id)
+	if film_house and not captures.has("battered") and game.effects.arms.titan.battered > 0:
+		captures["battered"] = true
+		_expose("battered_" + game.abomination)
 	if film_tide and game.abomination == "tide":
 		var tide = game.effects.arms.titan.god
 		if tide and tide.rearing() and tide.page and tide.page.visible:
@@ -355,6 +417,18 @@ func _film(elapsed: float) -> void:
 			var slot := clampi(int((elapsed - game.awakened_at) / 8.0), 0, maxi(0, rats.size() - 1))
 			var age: float = elapsed - game.awakened_at - 8.0 * slot
 			var phase: String = c.phase
+			var action := ""
+			if tide.thrown and phase == "roll" and c.t > 0.22:
+				action = "surge_throw"
+			elif tide.thrown and phase == "break" and c.flat > 0.7:
+				action = "surge_landing"
+			elif tide.crests.size() == 3 and tide.crests[2].up > 0.7 and c.m > 0.7:
+				action = "following_crests"
+			elif phase == "back" and c.m < 0.4 and c.m > 0.2:
+				action = "run_home"
+			if action != "" and not captures.has(action):
+				captures[action] = true
+				_expose(action)
 			if age > 1.8 and ((phase == "roll" and c.t > 0.15) or (phase == "break" and c.flat > 0.5)):
 				var id := "n%04d_%s" % [int(rats[slot]) if rats.size() else 0, phase]
 				if not captures.has(id):
@@ -384,6 +458,15 @@ func _take_portrait() -> void:
 
 func finish() -> void:
 	set_process(false)
+	if not profile_frames.is_empty():
+		profile_frames.sort()
+		cpu_frames.sort()
+		gpu_frames.sort()
+		var p := floori((profile_frames.size() - 1) * 0.95)
+		var total := 0.0
+		for ms in profile_frames:
+			total += ms
+		print("STREET_PROFILE from=%.1f frames=%d fps=%.2f p95_ms=%.2f render_cpu_p95_ms=%.2f gpu_p95_ms=%.2f" % [profile_from, profile_frames.size(), profile_frames.size() * 1000.0 / total, profile_frames[p], cpu_frames[p], gpu_frames[p]])
 	frames.sort()
 	var over := 0
 	for ms in frames:
@@ -397,6 +480,7 @@ func finish() -> void:
 	var sample := {
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
+		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,
 		"peak_jobs": game.effects.arms.peak_jobs, "peak_flights": game.effects.arms.peak_flights,
 		"peak_hits": game.effects.arms.peak_hits, "peak_tests": game.effects.arms.peak_tests,
 		"peak_us": game.effects.arms.peak_us, "peak_depth": game.effects.arms.peak_depth,
