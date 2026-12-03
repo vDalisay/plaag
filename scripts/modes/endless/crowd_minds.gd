@@ -77,8 +77,8 @@ func think(p: Person, delta: float) -> void:
 			crowd.leave(p)
 			return
 		var at := p.position
-		var flat := nav.resolve_xy(Vector2(at.x, at.z))
-		if flat.x != at.x or flat.y != at.z:
+		if nav.is_blocked_xy(at.x, at.z):
+			var flat := nav.resolve_xy(Vector2(at.x, at.z))
 			p.position = Vector3(flat.x, at.y, flat.y)
 	p.cooldown -= delta
 	p.touch_left -= delta
@@ -423,12 +423,13 @@ func _run(p: Person) -> void:
 	var best := -INF
 	var way := -(lead - p.position).normalized()
 	var turn: float = crowd.dice.randf() * 0.6
+	var distance_from_threat := p.position.distance_to(from)
 	for k in 10:
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, turn + k * TAU / 10.0)
 		if nav.is_blocked_xy(p.position.x + dir.x * 0.9, p.position.z + dir.z * 0.9):
 			continue
 		var there := p.position + dir * 2.6
-		var score := there.distance_to(from) - p.position.distance_to(from)
+		var score := there.distance_to(from) - distance_from_threat
 		score += in_path * lateral * dir.dot(lane) * 1.6
 		if nav.is_blocked_xy(there.x, there.z):
 			score -= 2.2
