@@ -64,6 +64,8 @@ With 999 starting followers, the Executioner caught the Lead Rat beyond the Squa
 
 The 40-second smoke check passed 38/38 on seed 57. The Church flow passed 9/9, including immunity under repeated bites, both choirs, Walk on, the next Pilgrimage, End here and reloading the saved victories. Seed 43 also served as the combat seed. Its existing smoke failures reproduce on the pre-RAIDS baseline for the drawn shaft wounding the Lead Rat and the health cost of Hollow Fangs.
 
+At 1,004 followers, the Living Tide spanned 36.2 m. The King stood 17.7 m from the Lead Rat during the roll and 18.2 m during the break. Both frames show the entire King beside the crest. This capture wrote the final game report and then exited with a native access violation. [The King giving the Living Tide room](king-and-tide.jpg)
+
 ## Integration points
 
 - `scripts/game/spawner.gd` asks an Endless district for its reserved arrival position. `scripts/game/colony.gd` counts follower deaths when native events settle.
