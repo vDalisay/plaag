@@ -28,7 +28,7 @@ const POSES := {
 	"candle0": {"f": 0}, "candle1": {"f": 1}, "candle2": {"f": 2}, "candle_out": {"f": -1},
 	"fire0": {"f": 0}, "fire1": {"f": 1}, "fire2": {"f": 2}, "fire3": {"f": 3}, "fire4": {"f": 4},
 	"smoke0": {"f": 0}, "smoke1": {"f": 1}, "smoke2": {"f": 2}, "smoke3": {"f": 3},
-	"veil": {},
+	"veil": {}, "bed0": {"f": 0}, "bed1": {"f": 1},
 }
 
 
@@ -87,7 +87,19 @@ static func cut(name: String) -> Knife:
 		_smoke(k, int(p.f))
 	elif name == "veil":
 		_veil(k)
+	elif name.begins_with("bed"):
+		_bed(k, int(p.f))
 	return k
+
+
+## The bed a prize was pulled out of: cuts on the ground all round it.
+static func _bed(k: Knife, f: int) -> void:
+	for i in 15:
+		var a := TAU * (i + 0.5 * f) / 15.0 + 0.16 * sin(i * 3.3)
+		var near := 1.05 + 0.12 * sin(i * 2.1 + f)
+		var far := near + 0.42 + 0.40 * absf(sin(i * 1.7 + f * 1.4))
+		var d := Vector3(sin(a), 0, cos(a))
+		k.strap(k.dark, [d * near + Vector3.UP * 0.07, d * lerpf(near, far, 0.35) + Vector3.UP * 0.07, d * far + Vector3.UP * 0.06], [0.04, 0.12, 0.0], 0.05, Vector3.UP, INK)
 
 
 # ------------------------------------------------------------------- small things
@@ -197,7 +209,7 @@ static func _brood(k: Knife, hurt: bool) -> void:
 		var p := [near * Vector3(a.x, a.y, 0), near * Vector3(b.x, b.y, 0), far * Vector3(b.x, b.y, 0), far * Vector3(a.x, a.y, 0)]
 		k.dark.quad(p[0], p[1], p[2], p[3], INK, xf * Vector3(-1.5, 3.0, 0))
 		if i < 3:
-			var n := (p[0] + p[1] + p[2] + p[3]) * 0.25
+			var n: Vector3 = (p[0] + p[1] + p[2] + p[3]) * 0.25
 			k.sliver(p[0].lerp(p[3], 0.10).lerp(p[1].lerp(p[2], 0.10), 0.5), p[0].lerp(p[3], 0.75 - 0.15 * i).lerp(p[1].lerp(p[2], 0.75), 0.5), 0.09, (n - xf * Vector3(-1.5, 3.2, 0)).normalized())
 	k.dark.quad(near * Vector3(-2.25, 1.35, 0), near * Vector3(-2.75, 3.3, 0), far * Vector3(-2.75, 3.3, 0), far * Vector3(-2.25, 1.35, 0), INK, xf * Vector3(0, 2, 0))
 	k.dark.box(xf * Vector3(2.62, 2.35, 0), Vector3(0.24, 2.0, 2.8), yaw * Basis(Vector3.BACK, -0.20), INK)

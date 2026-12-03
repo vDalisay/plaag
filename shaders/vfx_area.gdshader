@@ -418,6 +418,68 @@ void fissure(inout vec4 page, float r, float a, float aa, float t) {
 	lay(page, black_ink.rgb, inside(min(split,fork)+wear, aa));
 }
 
+// The fence of a quest yard, one stake at a time, so no line closes round it. What
+// is done of it is printed in the accent, clockwise from the far side; a lost yard
+// (t < 0) is trampled. `half_arc` picks the stakes: palings, teeth, flames, rope.
+void yard(inout vec4 page, float r, float a, float aa, float t) {
+	float m = 1.0 / radius;
+	int style = int(half_arc / PI * 8.0 + 0.5);
+	float step_ = style == 0 ? 1.45 : style == 1 ? 1.60 : style == 2 ? 1.75 : 1.30;
+	float n = floor(radius * TAU / step_);
+	// Clockwise on the page from straight up it.
+	float way = fract((a - PI * 0.5) / TAU);
+	float x = way * n;
+	float id = floor(x);
+	float h = ink_hash21(vec2(id, 5.0 + float(style)));
+	float g = ink_hash21(vec2(id, 11.0));
+	float done = step((id + 0.5) / n, t);
+	if (t < 0.0 ? h < 0.48 : g < 0.07) {
+		return;
+	}
+	// Metres along the fence and outwards from it.
+	float u = (fract(x) - 0.5) * TAU / n * r * radius;
+	float v = (r - 1.0) * radius + 0.16 * (h - 0.5);
+	float lean = (t < 0.0 ? 1.5 : 0.30) * (g - 0.5);
+	float d = 1e3;
+	float core = 1e3;
+	if (style == 0) {
+		float y = v + 0.62;
+		float long = 1.05 + 0.35 * h;
+		d = max(max(abs(u - lean * y) - 0.19 * (1.0 - 0.15 * y), y - long - 0.7 * (0.19 - abs(u - lean * y))), -y);
+		core = max(max(abs(u - lean * y + 0.02) - 0.055, y - long + 0.28), 0.22 - y);
+		// The rail, off at one end.
+		d = min(d, max(abs(v + 0.18 + 0.24 * (h - 0.5) * u) - 0.062, abs(u) - (t < 0.0 ? 0.3 : 0.78)));
+	} else if (style == 1) {
+		// Two teeth, pointing in.
+		float s = u < 0.0 ? -1.0 : 1.0;
+		float y = 0.48 - v;
+		float long = (s < 0.0 ? 1.15 : 0.85) + 0.3 * h;
+		float w = 0.30 * sqrt(clamp(1.0 - y / long, 0.0, 1.0));
+		float off = u - s * 0.33 - lean * 0.5 * y * y;
+		d = max(abs(off) - w, max(-y, y - long));
+		core = max(abs(off + 0.05) - w * 0.30, max(0.16 - y, y - long * 0.72));
+	} else if (style == 2) {
+		// A tongue: two bows meeting in a hooked tip.
+		float beat = t < 0.0 ? 0.0 : floor(TIME * 6.0 + h * 8.0);
+		float long = 1.15 + 0.5 * ink_hash21(vec2(id, mod(beat, 4.0)));
+		float y = clamp((v + 0.50) / long, 0.0, 1.0);
+		float bend = 0.34 * sin(y * 4.4 + h * 3.0) * y;
+		float w = 0.40 * sqrt(y) * (1.0 - y) * 1.9 + 0.10 * (1.0 - y);
+		d = max(abs(u - bend) - w, max(-(v + 0.50), v + 0.50 - long));
+		core = max(abs(u - bend * 0.8) - w * 0.42, max(0.12 - v - 0.50, v + 0.50 - long * 0.72));
+	} else {
+		// A strand of rope, laid aslant.
+		float c = u * 0.80 + v * 0.60;
+		float e = v * 0.80 - u * 0.60 + lean * 0.4 * u;
+		d = length(vec2(max(abs(c) - 0.36, 0.0), e)) - 0.25;
+		core = max(abs(e + 0.03) - 0.07, abs(c) - 0.30);
+	}
+	lay(page, bone_ink.rgb, inside(d - 0.13, aa * radius));
+	lay(page, black_ink.rgb, inside(d, aa * radius));
+	lay(page, done > 0.5 ? accent : bone_ink.rgb, inside(done > 0.5 ? d + 0.085 : core + 0.02, aa * radius) * (t < 0.0 ? 0.0 : 1.0));
+	lay(page, black_ink.rgb, inside(core + 0.02, aa * radius) * done);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * MARGIN;
 	float r = length(p);
@@ -440,6 +502,7 @@ void fragment() {
 	else if (k == 13) { lane(page, p, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
 	else if (k == 14) { splash(page, p, r, aa, along); }
 	else if (k == 15) { fissure(page, r, a, aa, along); }
+	else if (k == 17) { yard(page, r, a, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Over a roof or a Giant the mark goes on as open hatching.
 	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;

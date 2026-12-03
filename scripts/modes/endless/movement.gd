@@ -10,7 +10,8 @@ const MOVES := {
 	"leap": ["Pack Leap", "Leap forward with the front rank.", 0.58, 6.0],
 }
 const Vfx := preload("res://scripts/vfx/vfx.gd")
-const PRINT := {"scurry": "swift", "burrow": "brood", "rooftop": "cloud", "swing": "lash", "swap": "knot", "leap": "pounce"}
+const PRINT := {"scurry": "move_scurry", "burrow": "move_burrow", "rooftop": "move_rooftop", "swing": "move_swing", "swap": "move_swap", "leap": "move_leap"}
+const Art := preload("res://scripts/modes/endless/movement_art.gd")
 const MASTERY := {
 	"scurry": ["Raking Teeth", "Scurry Bites reach 0.6 m farther."],
 	"burrow": ["Broken Street", "Burrow bursts 1.25 m wider."],
@@ -38,6 +39,7 @@ var _bite_in := 0.0
 var _could_bite := true
 var _collider: CollisionShape3D
 var _query := PhysicsShapeQueryParameters3D.new()
+var art := Art.new()
 
 func setup(scene: Node) -> void:
 	game = scene
@@ -265,20 +267,9 @@ func _finish() -> void:
 		_move_pack(lead.position, true)
 		pack.clear()
 
-## Use the same pooled timbers and running Adults as the sites.
+## Twelve drawings a second (movement_art.gd).
 func show_travel(figures: Node3D) -> void:
-	if left <= 0.0:
-		return
-	if held == "swing":
-		figures.bar("pole", lead.position + Vector3.UP, hook + Vector3.UP * 4.0, 0.13)
-	elif held == "leap":
-		var u := clampf(1.0 - left / float(MOVES.leap[2]), 0.0, 1.0)
-		var beat := floori(u * 7.0)
-		var lift := sin(beat * PI / 7.0) * 2.4
-		var facing := Basis.looking_at(direction)
-		for id: int in pack:
-			if sim.has_rat(id):
-				figures.place("offering%d" % ((beat + id) % 4), Transform3D(facing, sim.rat_position(id) + Vector3.UP * lift))
+	art.draw(self, figures)
 
 
 func draw_mark(hud: Control, at: Vector2) -> void:
@@ -287,5 +278,5 @@ func draw_mark(hud: Control, at: Vector2) -> void:
 	if cooldown > 0:
 		Woodcut.number(hud, str(ceili(cooldown)), at, 0.54)
 	else:
-		Woodcut.draw(hud, "arrow", at, 0.58)
+		Woodcut.draw(hud, PRINT[held], at - Vector2(0, 6), 0.8)
 

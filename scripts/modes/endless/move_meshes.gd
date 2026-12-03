@@ -23,6 +23,12 @@ const LEAD_POSES := [
 ]
 ## Where the crown sits in each.
 const HEADS := [Vector3(0, 0.40, -0.40), Vector3(0, 0.38, -0.74), Vector3(0.12, 0.50, -0.52), Vector3(0, 0.86, -0.52), Vector3(0, 0.62, -0.62), Vector3(0, 0.22, -0.66), Vector3(0, 0.36, -0.62), Vector3(0, 1.12, -0.20)]
+## And of the rank that leaps with it: gathered, stretched, coming down.
+const PACK_POSES := [
+	{"bend": [50, 18, -52, -18, -10], "fore": [[0.14, 0.0], [0.10, 0.0]], "hind": [[-0.24, 0.0], [-0.18, 0.0]], "lift": 0.04, "tail": [0.2, 0.24]},
+	{"bend": [0, -4, -6, 2, 6], "fore": [[-0.46, 0.14], [-0.38, 0.22]], "hind": [[0.50, 0.14], [0.56, 0.06]], "lift": 0.16, "jaw": 40, "tail": [0.04, 0.10]},
+	{"bend": [-18, -26, -28, -16, -4], "fore": [[-0.40, 0.06], [-0.34, 0.02]], "hind": [[0.36, 0.40], [0.42, 0.34]], "lift": 0.30, "jaw": 52, "tail": [-0.08, 0.46]},
+]
 const GATHER := 0
 const DASH := 1
 const SKID := 2
@@ -114,7 +120,7 @@ static func _kick(k: Knife, f: int, thick: float) -> void:
 		var a := -1.05 + 0.35 * i + 0.12 * sin(i * 3.1)
 		var far: float = [0.7, 1.6, 2.3][f] * (0.75 + 0.3 * absf(sin(i * 2.3)))
 		var up: float = [0.35, 1.0, 0.25][f] * (0.7 + 0.5 * absf(sin(i * 1.7)))
-		var size := (0.24 + 0.16 * absf(sin(i * 4.7))) * [1.0, 1.0, 0.75][f]
+		var size: float = (0.24 + 0.16 * absf(sin(i * 4.7))) * [1.0, 1.0, 0.75][f]
 		var at := Vector3(sin(a) * far, up, cos(a) * far)
 		k.dark.box(at, Vector3(size * 1.5, thick, size * 1.2), Basis.from_euler(Vector3(0.6 * sin(i * 2.0 + f), a + f, 0.7 * cos(i * 3.0 + f))), INK)
 		if i % 2 == 0 and f < 2:
@@ -135,7 +141,7 @@ static func _hole(k: Knife, f: int) -> void:
 		k.marks.tri(Vector3(0, 0.06, 0), Vector3(cos(a) * ra, 0.06, sin(a) * ra * 0.9), Vector3(cos(b) * rb, 0.06, sin(b) * rb * 0.9), INK, Vector3(0, -1, 0))
 	for i in 10:
 		var a := TAU * i / 10.0 + 0.25 * sin(i * 3.3)
-		var out := r * [1.05, 1.25, 1.15][f]
+		var out: float = r * [1.05, 1.25, 1.15][f]
 		var at := Vector3(sin(a) * out, [0.42, 0.22, 0.12][f], cos(a) * out * 0.9)
 		var turn := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, [-1.15, -0.7, -0.3][f] + 0.2 * sin(i * 2.1))
 		k.dark.box(at, Vector3(0.52 + 0.14 * sin(i * 1.9), 0.22, 0.52), turn, INK)

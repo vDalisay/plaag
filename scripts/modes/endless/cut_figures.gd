@@ -61,6 +61,10 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	_drawn[key] = poses
 
 
+func holds(key: String) -> bool:
+	return _pools.has(key)
+
+
 func begin() -> void:
 	for key: String in _counts:
 		_counts[key] = 0

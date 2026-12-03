@@ -205,6 +205,10 @@ func exercise() -> void:
 		print("RITES_FLOW checks=", checks, " failed=", failures)
 		get_tree().quit(int(failures > 0))
 		return
+	if "--site-film" in OS.get_cmdline_user_args():
+		await preload("res://tests/rites_art_film.gd").new().exercise(self)
+		get_tree().quit()
+		return
 	if "--foundations-check" in OS.get_cmdline_user_args():
 		await foundations()
 		return
