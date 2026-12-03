@@ -35,12 +35,46 @@ var passed_edge := false
 ## The previous round's minute-20 reference walk. Restock twice a second
 ## and use ten-second laps so continuous travel can be measured separately.
 static func street_lap(probe: Node, now: float) -> void:
+	if not probe.game.wide_street:
+		push_error("The street lap needs the rendered Endless Round.")
+		probe.set_process(false)
+		probe.get_tree().quit(2)
+		return
 	if now >= probe.next_input:
 		probe.next_input = now + 0.5
 		probe._stock(1000, 3.0) # The HUD count includes the Lead Rat.
 		probe._fill_street(384)
+	if not probe.has_meta("lap_warmup"):
+		probe.set_meta("lap_warmup", now + 2.0)
+		probe.limit = INF
+		probe.profile_from = INF
+		probe.game._camera.snap()
+	if not probe.has_meta("lap_start"):
+		if now < float(probe.get_meta("lap_warmup")) or probe.game.crowd.count() < 384 or not probe.game.pending.is_empty() or probe.game.active:
+			if now > float(probe.get_meta("lap_warmup")) + 60.0:
+				push_error("Street lap could not fill the starting district. Crowd %d, pending streets %d." % [probe.game.crowd.count(), probe.game.pending.size()])
+				probe.set_process(false)
+				probe.get_tree().quit(1)
+			return
+		probe._stock(1000, 3.0)
+		probe.set_meta("lap_start", now)
+		probe.profile_from = now
+		probe.limit = now + 20.0
+		print("STREET_LAP_START cells=", probe.game.chunks.size(), " followers=", probe.game._colony.sim.rat_count(), " crowd=", probe.game.crowd.count(), " camera=", probe.game._camera.size)
+	var second := floori(now - float(probe.get_meta("lap_start")))
+	if second % 5 == 0 and second != int(probe.get_meta("lap_second", -1)):
+		probe.set_meta("lap_second", second)
+		print("STREET_LAP_SAMPLE ", JSON.stringify({
+			"age": second, "crowd": probe.game.crowd.count(),
+			"camera": probe.game._camera.size, "wide": probe.game.wide_street._wide,
+			"residents": probe.game.wide_street._residents.size(), "cells": probe.game.chunks.size(),
+			"stream_us": probe.game.stream_us, "street_us": probe.game.wide_street.draw_us,
+			"crowd_us": probe.game.crowd.last_us, "draws": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000,
+			"frame_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000,
+		}))
 	var keys := [&"move_right", &"move_down", &"move_left", &"move_up"]
-	var leg := floori(now / 2.5) % 4
+	var leg := floori((now - float(probe.get_meta("lap_start"))) / 2.5) % 4
 	for i in 4:
 		if i == leg:
 			Input.action_press(keys[i])
