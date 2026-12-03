@@ -56,6 +56,8 @@ The hidden Forward+ film repeated the six moves in live physics at a 70 m view a
 
 The Landmark revisit check unloaded the fallen yard and returned to it. Its 28 checks passed, including a closed picker before collection, exactly one reroll, and a fallen yard on return. The bot held ordinary Blight hands for this check so they could not interrupt its pickup. Run `--endless-check --landmark-check --seed=43`. The final 40 s smoke check and revisit both exited 0, with runner times of 146.93 s and 352.26 s including their successful slot waits.
 
+In the first film the sacrificial line merged into the black mass of followers. The two files now approach separate corners of the slab. The existing rat-count stamp tracks the foremost live Adult in each file. In the revised 1920 × 1080 film both stamps remain legible across the swarm as the Adults move from the ring edge to the slab. Reduced motion and reduced effects were enabled. The bot enrolled all 40 Adults, finished in 7.3 s including the idle check, then collected Tail Flail. All 10 checks passed in 252.46 s including the queue. Use `--endless-check --rites-check --quest-tour --site=altar --film-check --effects=reduced --reduce-motion --seed=43` with `-Rendered`.
+
 [Six movement sequences](movement.jpg) · [Site quests and movement hand](sites.jpg)
 
 ## Merge hooks
