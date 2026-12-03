@@ -229,10 +229,10 @@ static func _hood(dark: Block, pale: Block, body: Dictionary, lean: float) -> vo
 		var low2 := neck + Vector3(cos(b) * 0.46, -0.30 + (0.0 if k % 2 else 0.16), sin(b) * 0.42)
 		var up := neck + Vector3(cos(a) * 0.17, 0.10, sin(a) * 0.17)
 		var up2 := neck + Vector3(cos(b) * 0.17, 0.10, sin(b) * 0.17)
-		dark.quad(low, low2, up2, up, GREY if k % 4 < 2 else INK, neck - Vector3(0, 0.6, 0))
+		dark.quad(low, low2, up2, up, LINEN if k % 4 < 2 else INK, neck - Vector3(0, 0.6, 0))
 	# The hood comes to a point that hangs down the back.
 	dark.tube([neck + Vector3(0, 0.02, 0), head + Vector3(0, 0.0, -0.01), head + Vector3(0, 0.20, -0.05), head + Vector3(0, 0.36, -0.20), head + Vector3(0, 0.30, -0.48), head + Vector3(0.04, 0.04, -0.66)],
-			[0.17, 0.27, 0.23, 0.13, 0.07, 0.02], INK, 9)
+			[0.17, 0.27, 0.23, 0.13, 0.07, 0.02], GREY, 9)
 	_face(pale, dark, head + Vector3(0, -0.01, 0.20), 1.0)
 
 

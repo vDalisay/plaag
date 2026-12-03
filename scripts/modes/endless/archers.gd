@@ -10,7 +10,7 @@ const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const STREET := 11              # in a company: two ranks of five and the captain
 const ROOF := 6
 const COLUMNS := 5
-const FILE := 1.22              # between neighbours
+const FILE := 1.62              # between neighbours
 const REACH := 40.0             # they shoot this far
 const STAND := Vector2(11.0, 17.0)  # and like to stand so far off
 const LOST := 62.0              # a company left so far behind is gone
@@ -222,6 +222,8 @@ func enlist(p: Person) -> void:
 	elif c.house == null:
 		p.slot = Vector2(n % COLUMNS - (COLUMNS - 1) * 0.5, n / COLUMNS)
 	c.members.append(p)
+	if c.phase == SET:
+		p.spot = _slot(c, p)    # he comes to his place in the rank
 
 
 func _dismiss(c: Company) -> void:
@@ -295,10 +297,10 @@ func _slot(c: Company, p: Person) -> Vector3:
 	if c.house != null:
 		return p.position
 	var across := Vector3(-c.front.z, 0, c.front.x)
-	var at := c.anchor - c.front * p.slot.y * 1.35 + across * p.slot.x * FILE
+	var at := c.anchor - c.front * p.slot.y * 2.15 + across * p.slot.x * FILE
 	if p.slot.y < 0.0:
 		# The captain stands at the end of the first rank.
-		at = c.anchor + across * (COLUMNS * 0.5 + 0.35) * FILE - c.front * 0.4
+		at = c.anchor + across * (COLUMNS * 0.5 + 0.3) * FILE + c.front * 0.3
 	var nav: NavField = crowd.colony.nav
 	if nav.is_blocked_xy(at.x, at.z):
 		at = at.lerp(c.anchor, 0.55)

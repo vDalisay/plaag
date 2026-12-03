@@ -85,11 +85,31 @@ func _stage() -> void:
 				scene._rat.bot_mode = false
 				scene._rat.position = scene._rat.position.lerp(boss.position + off.normalized() * 3.4, 0.08)
 				break
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--town-watch="):
+			_watch(arg.trim_prefix("--town-watch="))
 	if _shots.size() and now >= _shots[0]:
 		var at: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
 		DirAccess.make_dir_recursive_absolute("res://builds/shots")
 		get_viewport().get_texture().get_image().save_jpg("res://builds/shots/%s_%06.2f.jpg" % [_tag, at], 0.9)
+
+
+## --town-watch=street|roof|engine: the Lead Rat stands a little way off from it.
+func _watch(what: String) -> void:
+	var spot := Vector3.INF
+	if what == "engine":
+		for e: RefCounted in scene.crowd.siege.engines:
+			spot = e.at + Vector3(13.0 * (-1.0 if e.flip else 1.0), 0, 3.0)
+			break
+	else:
+		for c: RefCounted in scene.crowd.volleys.archers.companies:
+			if (c.house != null) == (what == "roof") and c.phase != 2 and c.members.size() > 2 and (c.house != null or c.anchor.distance_to(scene._rat.position) < 34.0):
+				spot = c.anchor + c.front * 8.0
+				break
+	if spot.is_finite():
+		scene._rat.bot_mode = false
+		scene._rat.position = scene._rat.position.lerp(Vector3(spot.x, scene._rat.position.y, spot.z), 0.05)
 
 
 ## --town-siege: what every company and engine is at, every two seconds.
