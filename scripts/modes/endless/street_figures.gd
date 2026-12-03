@@ -19,6 +19,7 @@ const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "rin
 	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
+var _batches := {}
 var _running := PackedStringArray()
 var _runs := 0
 var _drawing := 0
@@ -66,7 +67,11 @@ func pool(key: String, mesh: Mesh, slots: int, shadow: bool) -> void:
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Persistent marks manage their own counts. Keep unused weapon poses out
+	# of the renderer's street-wide visibility and shadow lists.
+	node.visible = key in ["beam", "rag"]
 	add_child(node)
+	_batches[key] = node
 	pools[key] = mm
 	counts[key] = 0
 
@@ -257,3 +262,4 @@ func finish() -> void:
 			var mm: MultiMesh = pools[key]
 			if mm.visible_instance_count != counts[key]:
 				mm.visible_instance_count = counts[key]
+				_batches[key].visible = counts[key] > 0
