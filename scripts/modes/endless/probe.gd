@@ -131,10 +131,6 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
-	if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
-		# A decorated 1080p window loses rows to the Windows title bar.
-		get_window().borderless = true
-		get_window().size = Vector2i(1920, 1080)
 	if args.has("--repeatable"):
 		seed(game.world_seed)
 	film_tide = args.has("--film-tide")
@@ -144,7 +140,7 @@ func _ready() -> void:
 		game.next_hand = INF
 	full_crowd = args.has("--full-crowd") and DisplayServer.get_name() != "headless"
 	crowd_gates = args.has("--crowd-gates")
-	if full_crowd:
+	if full_crowd or (args.has("--profile-1080") and DisplayServer.get_name() != "headless"):
 		# Keep a 1080p render target even when Windows reserves the title bar.
 		var window := get_window()
 		window.content_scale_size = Vector2i(1920, 1080)
@@ -287,6 +283,12 @@ func _ready() -> void:
 		game.next_hand = INF
 		game.quiet_until = INF
 		game.awakening.done.connect(func(): game.quiet_until = INF)
+	for arg in args:
+		if arg.begins_with("--street-study="):
+			set_process(false)
+			var study := preload("res://scripts/modes/endless/street_study.gd").new()
+			add_child(study)
+			study.run.call_deferred(self, arg.trim_prefix("--street-study="))
 	if straight_walk:
 		limit += 1.0  # one stationary second, then the full measured walk
 
@@ -598,6 +600,8 @@ func _process(delta: float) -> void:
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)
+		if OS.get_cmdline_user_args().has("--policy=follow") and sample_colony.size() in [1, 3, 6, 10]:
+			print("STREET_BUILD ", JSON.stringify([sample_colony.size(), game._colony.adult_count, game._colony.pup_count, game.level, game.stacks, game._rat.swallowed, game._rat.bulk]))
 		sample_kills.append(d.dead_count)
 		fps_by_minute.append(snappedf(minute_frames * 1000.0 / maxf(1.0, minute_ms), 0.1))
 		minute_frames = 0
@@ -886,7 +890,7 @@ func _fill_street() -> void:
 	if missing <= 0 or crowd.bands.is_empty():
 		return
 	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]
-	if band.kind == "retinue":
+	if band.kind in ["retinue", "elite"]:
 		return
 	if crowd_gates:
 		if not crowd.in_sight(band.home, crowd.KEEP_AHEAD):
