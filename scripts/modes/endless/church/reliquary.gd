@@ -276,6 +276,8 @@ func draw() -> void:
 		key = "shrine2"
 	elif state == SHUT:
 		key = "shrine1"
+	if bearing() != "":
+		key = "shrine_" + bearing()
 	var base := Vector3(0, POLE, 0)
 	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
 	if over:
@@ -302,6 +304,9 @@ func draw() -> void:
 					church.bits.spear(position + Vector3(0, 2.6, -1.0), a, dice.randf_range(2.0, 3.6), 0.2)
 	for s in souls:
 		var n := frame(clock + s.post.x * 0.13, 6.0)
+		if bearing() == "exhausted" and s.role != "pike" and s.role != "bearer":
+			put(s, "tired_" + s.hood)
+			continue
 		match s.role:
 			"bearer":
 				put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1) if not (state == BLAZING or state == OPENING) else "heave%d" % (frame(clock, 2.0, 2) * 2 + 1))
