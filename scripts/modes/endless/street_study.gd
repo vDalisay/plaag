@@ -125,6 +125,8 @@ func _elites() -> void:
 
 func _times(spec: PackedStringArray) -> void:
 	var minute := int(spec[1])
+	var weight: float = lead.swallowed
+	var bulk: float = lead.bulk
 	game.level = int(spec[4])
 	crowd.set_physics_process(false) # Stationary, single-target contact trial.
 	game.rites.set_physics_process(false)
@@ -133,12 +135,16 @@ func _times(spec: PackedStringArray) -> void:
 	for n in get_tree().get_nodes_in_group("townsfolk"):
 		n.remove_from_group("townsfolk")
 	for kind: String in ["baker", "torch", "Watchman", "Elite"]:
+		for body in get_tree().get_nodes_in_group("corpses"):
+			body.remove_from_group("corpses") # A previous trial cannot supply this trial with a litter.
 		game.director.elapsed = minute * 60.0
 		game.effects.apply({})
 		Input.action_release("surge")
 		_stock(int(spec[2]), int(spec[3]), maxf(1.0, 0.53 * sqrt(float(int(spec[2]) + int(spec[3])))))
 		# Let the native Colony find its ordinary standing positions before contact.
 		await get_tree().create_timer(2.0, false).timeout
+		lead.swallowed = weight
+		lead.set_bulk(bulk)
 		Input.action_press("surge")
 		var at := lead.position + Vector3.RIGHT * 0.85
 		var foe: Person
