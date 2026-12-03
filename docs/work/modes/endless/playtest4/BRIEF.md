@@ -59,6 +59,8 @@ What the user likes: "It gets absurd in terms of abilities I love the direction"
 - Exterminators: "look better, but they can have a bit more green detail to make them sand out just a bit more" (bosses lane).
 - Reaper: "remodel the reaper a bit. i find it looks goofy with the eyes" and "the bird flying animation should be improved" (new Opus lane, `playtest4-art-reaper`, plaag-p3-ink).
 - Elites: Opus, `playtest4-art-elites`, plaag-deep. Sites and movement abilities: Opus, `playtest4-art-sites`, plaag-town.
+- Church: "I actually liked the white and green in the abilities from these bosses, it gave a lot more clarity to the game. but I do like opus's "form" a bit more. maybe iterate on it once more to improve it but use the white and green colors." Archangel: "supposed to be a more semi-demonic looking but still angel (albeit a traditional looking creature. Lean more into the traditional angel with eyes looking angel. now its too black." "The bell announcement card still needs another pass IMO."
+- Announcements: "I think it would be cool if the bosses have a full screen announcement screen over the top as well, just like our final upgrades. Players can tick a check box to skip these next time and within settings as well. Then it just shows the cards from then on." (Opus, `playtest4-announce`, plaag-poison.)
 
 ## Added the same evening: menus, one game, colour
 
