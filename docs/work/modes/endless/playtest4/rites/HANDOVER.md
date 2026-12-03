@@ -67,6 +67,8 @@ The hidden Forward+ film repeated the six moves in live physics at a 70 m view a
 
 The site state, reward collection and quest UI live in `rites.gd` and `rite_marks.gd`. The moves and their two matching Perks live in `movement.gd`.
 
+The measurements use this lane's own Endless Round. When combining lanes, preserve FEEL's hand spacing on the shared offer queue and its crown sizing around the movement mark. STREET's speed modifiers apply to ordinary running. The movement abilities own their travel speeds and hand control back to ordinary movement on landing. The control checks inject RMB and RB events through Godot's input map. Physical controller feel stays with the playtest.
+
 ## Art needed
 
 All visible elements in this branch use existing art. The following sizes are targets for Opus.
