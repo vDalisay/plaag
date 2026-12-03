@@ -6,6 +6,7 @@ var bulk := 1.0
 ## How much wider the page has to be for it; the camera reads this.
 var girth := 1.0
 var swallowed := 0.0
+var movement: RefCounted
 var glutton: RefCounted
 var leap_velocity := Vector3.ZERO
 var leap_left := 0.0
@@ -63,6 +64,8 @@ func set_bulk(value: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if movement and movement.step(delta):
+		return
 	max_speed *= pace
 	super(delta)
 	max_speed /= pace
@@ -90,6 +93,8 @@ func _update_feeding(speed: float, delta: float) -> void:
 
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 func hit(damage := 1.0) -> void:
+	if movement and movement.untouchable():
+		return
 	if leap_left > 0.0 or god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
 		return
 	if glutton and glutton.padded():
@@ -101,3 +106,8 @@ func hit(damage := 1.0) -> void:
 	# Endless has no Hide. The shared bot otherwise suppresses Surge after a low-health hit.
 	if bot_mode:
 		_bot_want_hide = false
+
+
+func knockback(from: Vector3, strength: float) -> void:
+	if movement == null or not movement.untouchable():
+		super(from, strength)

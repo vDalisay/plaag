@@ -87,6 +87,7 @@ class Trophy extends RefCounted:
 	var tall := 3.0
 	var sign_: MeshInstance3D
 
+var movement := preload("res://scripts/modes/endless/movement.gd").new()
 var scene: Node
 var crowd: Node
 var lead: Node3D
@@ -119,6 +120,8 @@ func setup(owner_scene: Node) -> void:
 	crowd = scene.crowd
 	lead = scene._rat
 	colony = scene._colony
+	movement.setup(scene)
+	lead.movement = movement
 	dice.seed = hash([scene.world_seed, "rites"])
 	marks.rites = self
 	scene.director.payout.connect(_died)
@@ -679,10 +682,14 @@ func _died(_kind: String, _n: int, pos: Vector3) -> void:
 
 # ------------------------------------------------------------------ the hands
 func owns(offer_: String) -> bool:
-	return offer_ == "Rat Altar" or offer_ == "Plague Bonfire"
+	return offer_ == "Movement" or offer_ == "Rat Altar" or offer_ == "Plague Bonfire"
 
 
 func offer(reason: String, about: String) -> void:
+	if reason == "Movement":
+		asking = "movement"
+		movement.offer()
+		return
 	var s := _asked
 	if s == null:
 		return
@@ -732,6 +739,9 @@ func answer(id: String) -> bool:
 	var s := _asked
 	asking = ""
 	match what:
+		"movement":
+			movement.choose(id)
+			return true
 		"burn":
 			_asked = null
 			if id == "":

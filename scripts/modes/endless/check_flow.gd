@@ -191,6 +191,11 @@ func exercise() -> void:
 	reparent(get_tree().root)
 	scene.rites.paused = true
 	await wait_seconds(1)
+	if "--rites-check" in OS.get_cmdline_user_args():
+		await preload("res://tests/rites_flow.gd").new().exercise(self)
+		print("RITES_FLOW checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--foundations-check" in OS.get_cmdline_user_args():
 		await foundations()
 		return
