@@ -429,12 +429,8 @@ func _batter(at: Vector3, radius: float) -> void:
 		var local := house.visual.global_transform.affine_inverse() * at
 		if absf(local.x) > house._roof_length * 0.5 + radius * 0.5 or absf(local.z) > house._roof_depth * 0.5 + radius * 0.5:
 			continue
-		house.set_meta("broken", true)
 		houses += 1
-		for person in house.living_occupants():
-			person.get_node("Infection").bite(1000.0, 0.0)
-		if figures:
-			crowd.effects.arms.titan._collapse(house)
+		crowd.effects.arms.titan.fell(house)
 		return
 
 

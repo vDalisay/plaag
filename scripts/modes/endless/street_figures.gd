@@ -193,16 +193,16 @@ func _bell() -> ArrayMesh:
 	st.commit(mesh)
 	return mesh
 
-## A fallen house leaves its timbers in the street, until enough more have fallen.
+## A wreck leaves a few timbers lying flat, until enough more have fallen.
 func rubble(at: Vector3, yaw: float, span: Vector2) -> void:
 	var mm: MultiMesh = pools["beam"]
 	var turn := Basis(Vector3.UP, yaw)
-	for k in 12:
+	for k in 5:
 		var out := Vector3(randf_range(-1.0, 1.0) * span.x, 0, randf_range(-1.0, 1.0) * span.y)
-		var long := randf_range(1.4, 3.6)
-		var width := randf_range(0.22, 0.42)
-		var lie := turn * Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, 0))
-		mm.set_instance_transform(_beams % POOLS["beam"], Transform3D(lie * Basis.from_scale(Vector3(width, width, long)), at + turn * out + Vector3.UP * randf_range(0.3, 1.5)))
+		var long := randf_range(1.2, 2.6)
+		var width := randf_range(0.16, 0.26)
+		var lie := turn * Basis.from_euler(Vector3(0, randf_range(-0.6, 0.6) + PI * 0.5 * (k % 2), 0))
+		mm.set_instance_transform(_beams % POOLS["beam"], Transform3D(lie * Basis.from_scale(Vector3(width, 0.06, long)), Vector3(at.x, 0.04 + 0.03 * k, at.z) + turn * out))
 		_beams += 1
 	mm.visible_instance_count = mini(_beams, POOLS["beam"])
 

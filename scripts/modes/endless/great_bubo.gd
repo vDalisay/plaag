@@ -256,11 +256,9 @@ func _roof() -> void:
 func _split_house(s: RefCounted) -> void:
 	var house: Node3D = s.house
 	house.visual.scale = Vector3.ONE
-	house.set_meta("rammed", true)
-	(house as CollisionObject3D).set_deferred("collision_layer", 0)
-	for person in house.living_occupants():
-		person.get_node("Infection").bite(1000.0, 0.0)
-	titan.break_house(house, true)
+	# A roof that only splits is left its hole, and may swell again.
+	if not titan.break_house(house, true):
+		house.remove_meta("bubo")
 	for i in 3:
 		var a := randf() * TAU
 		pox.sow(s.at + Vector3(cos(a), 0, sin(a)) * randf_range(4.5, 7.0), _girth())

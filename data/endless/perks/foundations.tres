@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "foundations"
+title = "Gnawed Foundations"
+text = "Street weapons and Abominations bring houses down. A house also falls when the last who lives there dies. Whoever walks, walks over it."
+archetype = "Frenzy"
+rare = true
+max_stacks = 1
+effects = {"foundations": 1}

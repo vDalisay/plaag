@@ -172,7 +172,8 @@ func flung(pos: Vector3) -> void:
 	arms.depth = 0
 
 func _house(house: Node3D) -> void:
-	arms.titan.break_house(house)
+	if arms.titan.fells():
+		arms.titan.fell(house)
 	if amount("cloud"):
 		_queue_area({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})
 

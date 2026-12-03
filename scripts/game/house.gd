@@ -37,6 +37,9 @@ var visual: Node3D
 ## seed is built; Run.best_dead_houses stores these.
 var index: int
 
+## It lies flat: a floor and some timbers that everybody walks over (Endless).
+var fallen := false
+
 var _dead := false
 var _props: Props
 ## Roof in the visual's local frame: eave line centre, length, depth, rise.
@@ -182,8 +185,38 @@ func _door_node() -> bool:
 
 
 func is_dead_house() -> bool:
-	return _dead
+	return _dead or fallen
 
+
+## For good: nothing is stopped by it, nobody lives in it or looks for its door.
+## Whoever was on the way in goes somewhere else.
+func come_down() -> void:
+	if fallen:
+		return
+	fallen = true
+	remove_from_group("houses")
+	set_deferred("collision_layer", 0)
+	for p in residents:
+		if is_instance_valid(p) and p.get("home") == self:
+			p.set("home", null)
+	for node: Node in get_tree().get_nodes_in_group("townsfolk"):
+		var p := node as Townsperson
+		if p != null and p._going == self:
+			p._cancel_going()
+
+
+## A blow against it that leaves it standing: it lurches, plaster falls, the door flies open.
+func shudder(hard := 1.0) -> void:
+	if visual == null or fallen:
+		return
+	open_door(0.7)
+	for side: float in [-0.3, 0.3]:
+		var eave := _roof_base + Vector3(side * _roof_length, -0.1, _roof_depth * 0.5)
+		Vfx.play(get_tree(), &"plaster", visual.global_transform * eave, door_normal)
+	var tw := visual.create_tween()
+	for lean: float in [0.05, -0.035, 0.02, -0.01, 0.0]:
+		tw.tween_callback(func() -> void: visual.rotation.z = lean * hard)
+		tw.tween_interval(1.0 / 12.0)
 
 func _check_dead() -> void:
 	if _dead or residents.is_empty():

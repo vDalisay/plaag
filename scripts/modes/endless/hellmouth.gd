@@ -262,13 +262,10 @@ func _houses_in(at: Vector3, half: Vector2, most: int) -> void:
 				var wide: float = maxf(lot.size.x, lot.size.y) * 0.42
 				if absf(off.x) > half.x + wide or absf(off.z) > half.y + wide:
 					continue
-				house.set_meta("rammed", true)
+				if scene.director.elapsed - float(house.get_meta("battered", -100.0)) < titan.BATTERED:
+					continue
 				chewed += 1
-				fed += 2
-				(house as CollisionObject3D).set_deferred("collision_layer", 0)
-				for person in house.living_occupants():
-					person.get_node("Infection").bite(1000.0, 0.0)
-				titan.break_house(house, true)
+				fed += 2 if titan.break_house(house, true) else 1
 				if arms.figures:
 					arms.InkEffects.play(arms.get_tree(), &"endless_rupture", root.global_position, Vector3.ZERO, 4.5)
 					GameFeel.shake_camera(arms.get_tree(), 0.2)

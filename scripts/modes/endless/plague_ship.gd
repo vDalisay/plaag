@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Plague Ship. The Lead Rat stands at the helm of a galley that sails the
-## streets on a tide of rats: the ram breaks houses, tails for oars sweep both
+## streets on a tide of rats: the ram batters houses, and with Gnawed Foundations
+## goes through them. Without, she keeps to the fairway between them. Tails for oars sweep both
 ## sides, the crow's nest rains rats and Shrouds, and the tide under the
 ## bow carries the Crowd along and piles it up against the walls. It grows from a
 ## cog to a galley, and then a fleet follows in its wake. Surge is full ahead;
@@ -12,6 +13,7 @@ const AHEAD := 3.2              # speed Surge adds
 const ANCHOR_GAP := 2.2
 const ANCHOR_FLIGHT := 0.36
 const ANCHOR_HOLD := 1.0
+const VEER := [0.0, 0.25, 0.5, 0.8, 1.1, 1.5]
 const CARRIED := 90             # people on the wave at once
 
 var titan: Node
@@ -30,6 +32,9 @@ var shots := 0
 var ram_left := 0.0
 var rammed := 0
 var speed := 0.0
+var trim := 1.0                # less of her where the street is short
+var _room := 1.0
+var _veer := 0.0
 var rowed := 0.0
 var _last := Vector3.ZERO
 var _bonus := 0.0
@@ -54,7 +59,7 @@ static func _yaw_of(h: Vector3) -> float:
 
 
 func size() -> float:
-	return clampf(0.82 * pow(titan.girth(), 0.40), 0.8, 1.45)
+	return clampf(0.82 * pow(titan.girth(), 0.40), 0.8, 1.45) * trim
 
 
 func consorts() -> int:
@@ -80,6 +85,9 @@ func tick(delta: float, strike: bool) -> void:
 	speed = lerpf(speed, minf(14.0, moved.length() / maxf(delta, 0.0001)), 1.0 - exp(-6.0 * delta))
 	rowed += delta * (0.5 + speed * 0.16 + full * 0.8)
 	var want := _yaw_of(scene._colony.heading)
+	if not titan.fells():
+		want += _veer
+	trim = move_toward(trim, _room, delta * 0.5)
 	var turn := clampf(angle_difference(yaw, want), -TURN * delta, TURN * delta)
 	yaw = wrapf(yaw + turn, -PI, PI)
 	lean = lerpf(lean, clampf(turn / maxf(delta, 0.0001) * 0.09, -0.2, 0.2), 1.0 - exp(-5.0 * delta))
@@ -88,6 +96,7 @@ func tick(delta: float, strike: bool) -> void:
 	ram_left -= delta
 	if ram_left <= 0.0:
 		ram_left = 0.1
+		_fairway(s)
 		_ram(s)
 	_sail_fleet(delta, s)
 	if strike:
@@ -152,7 +161,37 @@ func _surge(delta: float, s: float) -> void:
 
 
 # ------------------------------------------------------------------ the ram
-## A house before the bow comes down with everyone in it, and is sailed over.
+## Where houses stand she bears away from them, to the side that has the more
+## water, and where no side has enough of it she draws in her bow.
+func _fairway(s: float) -> void:
+	_room = 1.0
+	if titan.fells():
+		_veer = 0.0
+		return
+	var base := _yaw_of(scene._colony.heading)
+	var need := 8.6 * s / trim
+	var best := -INF
+	var most := 0.0
+	var veer := 0.0
+	for off: float in VEER:
+		for way: float in ([1.0] if off == 0.0 else [signf(_veer + 0.001), -signf(_veer + 0.001)]):
+			var turned := base + off * way
+			var f := Vector3(-sin(turned), 0, -cos(turned))
+			var far := 1.5
+			while far < need:
+				var at := lead.position + f * far
+				if scene._colony.nav.is_blocked_xy(at.x, at.z):
+					break
+				far += 0.8
+			var score := minf(far, need) - off * 2.6
+			if score > best + 0.2:
+				best = score
+				most = minf(far, need)
+				veer = off * way
+	_veer = veer
+	_room = clampf(most / need, 0.58, 1.0)
+
+## A house before the bow is battered, or comes down with everyone in it and is sailed over.
 func _ram(s: float) -> void:
 	if speed < 0.8 and full <= 0.0:
 		return
@@ -184,11 +223,9 @@ func _ram_house(lot: Dictionary, tip: Vector3, s: float) -> void:
 	var half: Vector2 = lot.size * 0.5
 	if absf(local.x) > half.x + 0.7 * s or absf(local.z) > half.y + 0.7 * s:
 		return
-	(house as Node).set_meta("rammed", true)
+	if scene.director.elapsed - float(house.get_meta("battered", -100.0)) < titan.BATTERED:
+		return
 	rammed += 1
-	(house as CollisionObject3D).set_deferred("collision_layer", 0)
-	for person in house.living_occupants():
-		person.get_node("Infection").bite(1000.0, 0.0)
 	titan.break_house(house, true)
 	arms._sweep(root.global_position, 5.0, power() * 1.6, "ram", 0, 13.0)
 	if arms.figures:
@@ -251,11 +288,12 @@ func _sail_fleet(delta: float, s: float) -> void:
 	var side := Vector3(-f.z, 0, f.x)
 	var goals: Array[Vector3] = []
 	for i in count:
-		goals.append(lead.position + (side * STATIONS[i].x - f * STATIONS[i].y) * s)
+		# Between houses they keep line astern, in water that she has already sailed.
+		goals.append(lead.position + (side * STATIONS[i].x - f * STATIONS[i].y) * s if titan.fells() else arms.along_trail((9.5 + 7.0 * i) * s))
 	while _fleet.size() < count:
 		_fleet.append({"pos": goals[_fleet.size()], "f": f, "size": 0.12})
 	for i: int in [0, 2]:
-		if i + 1 < count:
+		if i + 1 < count and titan.fells():
 			var a: Vector3 = _fleet[i].pos
 			var b: Vector3 = _fleet[i + 1].pos
 			if a.distance_to(goals[i + 1]) + b.distance_to(goals[i]) + 3.0 * s < a.distance_to(goals[i]) + b.distance_to(goals[i + 1]):
@@ -267,7 +305,8 @@ func _sail_fleet(delta: float, s: float) -> void:
 		var pos: Vector3 = (boat.pos as Vector3).lerp(goals[i], 1.0 - exp(-1.9 * delta))
 		if pos.distance_to(goals[i]) > 40.0:
 			pos = goals[i]
-		pos = _clear(pos, s, i)
+		if titan.fells():
+			pos = _clear(pos, s, i)
 		pos.y = 0.0
 		var way: Vector3 = (pos - (boat.pos as Vector3)) / maxf(delta, 0.0001)
 		boat.pos = pos

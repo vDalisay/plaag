@@ -477,7 +477,8 @@ func _take_house(great: Great) -> bool:
 				continue
 			for lot: Dictionary in chunk._houses:
 				var house: Variant = lot.get("house")
-				if house == null or not is_instance_valid(house) or house.visual == null or house.has_meta("broken") or house.has_meta("wrapped") or not house.visual.visible:
+				if house == null or not is_instance_valid(house) or house.visual == null or house.has_meta("broken") or house.has_meta("wrapped") or not house.visual.visible \
+						or scene.director.elapsed - float(house.get_meta("wrung", -100.0)) < 30.0:
 					continue
 				var gap: float = (lot.root as Node3D).global_position.distance_to(lead.position)
 				if gap < best_gap:
@@ -486,7 +487,6 @@ func _take_house(great: Great) -> bool:
 	if best.is_empty():
 		return false
 	best.house.set_meta("wrapped", true)
-	best.house.set_meta("broken", true)
 	_wrapping += 1
 	# The one that hangs here goes under, and comes up at the house.
 	if deep:
@@ -568,13 +568,18 @@ func gripped(great: Great) -> void:
 func pulled(great: Great) -> void:
 	if great.side < 0.0:
 		return
-	houses += 1
 	var house: Node3D = great.house
 	var middle: Vector3 = house.visual.global_position
-	house.set_meta("rammed", true)
-	(house as CollisionObject3D).set_deferred("collision_layer", 0)
-	for person in house.living_occupants():
-		person.get_node("Infection").bite(1000.0, 0.0)
+	if not titan.fells():
+		# Wrung: whoever is in it is squeezed sick, and it is let go.
+		titan.batter(house)
+		arms._sweep(Vector3(house.door_position.x, 0, house.door_position.z), 4.5, power() * 2.0, "deep", 0, 10.0)
+		if arms.figures:
+			arms.InkEffects.play(scene.get_tree(), &"endless_collapse", middle + Vector3.UP * 2.0, Vector3.ZERO, 3.0)
+			GameFeel.shake_camera(scene.get_tree(), 0.25)
+		return
+	houses += 1
+	titan.drown(house)
 	arms._sweep(Vector3(middle.x, 0, middle.z), 6.0, power() * 2.4, "deep", 0, 12.0)
 	_pools.insert(0, {"at": Vector3(middle.x, 0, middle.z), "r": 1.0, "want": 4.2, "pace": 9.0, "house": true})
 	if arms.figures:
@@ -590,8 +595,12 @@ func pulled(great: Great) -> void:
 func swallowed(great: Great) -> void:
 	_wrapping = maxi(0, _wrapping - 1)
 	var middle: Vector3 = great.lot.root.global_position
+	if is_instance_valid(great.house) and not great.house.has_meta("broken"):
+		great.house.remove_meta("wrapped")
+		great.house.set_meta("wrung", scene.director.elapsed)
 	if arms.figures:
-		arms.figures.rubble(middle, great.lot.root.global_rotation.y, Vector2(2.6, 2.0))
+		if titan.fells():
+			titan._lie(great.house)
 		deep.splash(middle, 2.2, 3.4, 0.7)
 
 
