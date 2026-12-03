@@ -128,8 +128,8 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	elif kind == "reliquary":
 		pace = 1.55
 	elif kind == "archangel":
-		pace = 3.05
-		resistance *= 0.62
+		pace = 2.18
+		resistance *= 0.25
 	tune()
 
 
@@ -329,6 +329,7 @@ func tick(delta: float) -> bool:
 			if steps < STEPS[kind]:
 				_next_cast()
 			elif kind == "archangel":
+				game.crowd.rout(12.0)
 				for i in 3:
 					_target(i, 3)
 			else:
