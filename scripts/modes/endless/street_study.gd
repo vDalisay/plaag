@@ -159,12 +159,24 @@ func _times(spec: PackedStringArray) -> void:
 				foe = _person(band, at)
 		lead._bite._cooldown_left = 0.0
 		lead._bite._scan_left = 0.0
+		# A kill may refill the pooled Crowd node before the next physics frame.
+		var death := [false]
+		var record_death := func(): death[0] = true
+		foe.infection.died.connect(record_death, CONNECT_ONE_SHOT)
 		var time := 0.0
-		while not foe.infection.is_dead() and time < 150.0:
+		while not death[0] and time < 150.0:
+			# Some Perks push directly, even with Crowd movement paused.
+			# Keep the measured contact distance constant through the cast.
+			if not foe.held and foe.state != Person.AWAY:
+				foe.position = lead.position + Vector3.RIGHT * 0.85
+				foe.velocity = Vector3.ZERO
 			await get_tree().physics_frame
 			time += get_physics_process_delta_time()
-		print("STREET_TTK ", minute, " ", kind, " ", snappedf(time, 0.01), " dead=", foe.infection.is_dead(), " bite=", colony.bite_chunk)
-		if not foe.infection.is_dead():
+		print("STREET_TTK ", minute, " ", kind, " ", snappedf(time, 0.01), " dead=", death[0], " bite=", colony.bite_chunk)
+		if not death[0]:
+			foe.infection.died.disconnect(record_death)
+			print("STREET_CONTACT_MISSED state=", foe.state, " held=", foe.held, " position=", foe.position, " lead=", lead.position,
+				" infection=", foe.infection.value, " grouped=", foe.is_in_group("townsfolk"), " ticking=", foe.infection.is_physics_processing(), " band=", foe.band.kind)
 			errors += 1
 			crowd.leave(foe)
 	Input.action_release("surge")
