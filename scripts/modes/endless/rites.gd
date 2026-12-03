@@ -817,7 +817,7 @@ func _wear(t: Trophy, delta: float) -> void:
 					t.state = "falls"
 				return
 			if t.band.dead > 0:
-				t.fight.clear()
+				t.fight.clear(true)
 				t.state = "falls"
 				taken.elite += 1
 				_burst(t)
@@ -874,7 +874,7 @@ func _take(t: Trophy) -> void:
 
 func _unwear(t: Trophy) -> void:
 	if t.fight:
-		t.fight.clear()
+		t.fight.clear(true)
 	t.band = null
 	trophies.erase(t)
 	if t.sign_:
