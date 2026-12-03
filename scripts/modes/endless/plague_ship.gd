@@ -1,7 +1,7 @@
 extends RefCounted
 ## The Plague Ship. The Lead Rat stands at the helm of a galley that sails the
 ## streets on a tide of rats: the ram breaks houses, tails for oars sweep both
-## sides, the crow's nest rains rats and Shrouds, and the black wave under the
+## sides, the crow's nest rains rats and Shrouds, and the tide under the
 ## bow carries the Crowd along and piles it up against the walls. It grows from a
 ## cog to a galley, and then a fleet follows in its wake. Surge is full ahead;
 ## letting go of it drops the anchor.
@@ -34,6 +34,7 @@ var rowed := 0.0
 var _last := Vector3.ZERO
 var _bonus := 0.0
 var _carried := {}
+var formation := 0.0
 var _fleet: Array[Dictionary] = []
 
 
@@ -44,6 +45,7 @@ func _init(owner: Node) -> void:
 	lead = titan.lead
 	_last = lead.position
 	yaw = _yaw_of(scene._colony.heading)
+	formation = yaw
 	lead.connect("died", func() -> void: lead._visual.position.y = 0.0)
 
 
@@ -52,7 +54,7 @@ static func _yaw_of(h: Vector3) -> float:
 
 
 func size() -> float:
-	return clampf(0.82 * pow(titan.girth(), 0.40), 0.8, 1.75)
+	return clampf(0.82 * pow(titan.girth(), 0.40), 0.8, 1.45)
 
 
 func consorts() -> int:
@@ -93,7 +95,7 @@ func tick(delta: float, strike: bool) -> void:
 	nest_left -= delta
 	if nest_left <= 0.0:
 		nest_left = maxf(0.4, (1.5 - 0.15 * titan.stage) * arms.haste())
-		var nest: Vector3 = lead.position + forward() * 2.7 * s + Vector3.UP * 7.0 * s
+		var nest: Vector3 = lead.position + forward() * 3.4 * s + Vector3.UP * 5.6 * s
 		for k in 2 + titan.stage + arms.tier() / 2:
 			shots += 1
 			arms._launch("shell" if shots % 3 == 0 else "pup", nest, power() * (1.1 if shots % 3 == 0 else 0.8), 0)
@@ -105,14 +107,14 @@ func _strike(s: float) -> void:
 	var f := forward()
 	var side := Vector3(-f.z, 0, f.x)
 	var p := power()
-	arms._sweep(bow() + f * 1.6 * s, (2.5 + 0.6 * full) * s * arms.reach(), p * (3.0 + 3.0 * full), "ram", 0, 10.0 + 5.0 * full)
+	arms._sweep(bow() + f * 1.6 * s, (2.5 + 0.6 * full) * s * arms.reach(), p * (2.6 + 2.6 * full), "ram", 0, 10.0 + 5.0 * full)
 	for k in 2:
-		arms._sweep(lead.position + f * (1.0 + 3.0 * k) * s, 2.2 * s, p, "ram", 0, 7.0)
+		arms._sweep(lead.position + f * (1.0 + 3.0 * k) * s, 2.2 * s, p * 0.9, "ram", 0, 7.0)
 	for k in 2:
 		for flank: float in [-1.0, 1.0]:
-			arms._sweep(lead.position + f * (0.6 + 3.2 * k) * s + side * flank * 3.5 * s * arms.reach(), 1.9 * s * arms.reach(), p * 0.8, "oar", 0, 6.0)
+			arms._sweep(lead.position + f * (0.6 + 3.2 * k) * s + side * flank * 3.5 * s * arms.reach(), 1.9 * s * arms.reach(), p * 0.72, "oar", 0, 6.0)
 	for boat in _fleet:
-		arms._sweep(boat.pos + (boat.f as Vector3) * 2.0 * boat.size, 3.2 * boat.size, p * 1.4, "ram", 0, 8.0)
+		arms._sweep(boat.pos + (boat.f as Vector3) * 2.0 * boat.size, 3.2 * boat.size, p * 1.1, "ram", 0, 8.0)
 
 
 ## Full ahead while Surge is held. When it is let go the anchor flies out over
@@ -155,8 +157,12 @@ func _ram(s: float) -> void:
 	if speed < 0.8 and full <= 0.0:
 		return
 	var f := forward()
+	var tips: Array[Vector3] = []
 	for ahead: float in [2.0, 5.2, 8.6]:
-		var tip: Vector3 = lead.position + f * ahead * s
+		tips.append(lead.position + f * ahead * s)
+	for boat in _fleet:
+		tips.append(boat.pos + (boat.f as Vector3) * 5.0 * boat.size)
+	for tip in tips:
 		var cell: Vector2i = scene.coordinate_at(tip)
 		for x in range(-1, 2):
 			for z in range(-1, 2):
@@ -184,7 +190,7 @@ func _ram_house(lot: Dictionary, tip: Vector3, s: float) -> void:
 	for person in house.living_occupants():
 		person.get_node("Infection").bite(1000.0, 0.0)
 	titan.break_house(house, true)
-	arms._sweep(root.global_position, 5.0, power() * 2.0, "ram", 0, 13.0)
+	arms._sweep(root.global_position, 5.0, power() * 1.6, "ram", 0, 13.0)
 	if arms.figures:
 		arms.InkEffects.play(scene.get_tree(), &"endless_crater", tip, Vector3.ZERO, 4.5)
 		GameFeel.shake_camera(scene.get_tree(), 0.25)
@@ -220,7 +226,7 @@ func _wash(delta: float, s: float) -> void:
 			p.position.y = move_toward(p.position.y, top * minf(1.3, s), delta * 7.0)
 			_carried[p.get_instance_id()] = arms.clock
 			if pinned and arms.beat_left > 0.2:
-				arms._hit(p, power() * 0.6, "ram", 0)
+				arms._hit(p, power() * 0.48, "ram", 0)
 	for id: int in _carried.keys():
 		if arms.clock - float(_carried[id]) < 0.08:
 			continue
@@ -234,27 +240,60 @@ func _wash(delta: float, s: float) -> void:
 
 
 # ------------------------------------------------------------------ the fleet
+## The fleet keeps station on both flanks and astern, clear of the flagship's oars
+## and of one another. When she comes about they change sides by the shorter way.
+const STATIONS := [Vector2(7.8, 2.8), Vector2(-7.8, 2.8), Vector2(4.8, 12.6), Vector2(-4.8, 12.6), Vector2(0.0, 19.0)]   # across, astern
+
 func _sail_fleet(delta: float, s: float) -> void:
 	var count := consorts()
+	formation = lerp_angle(formation, yaw, 1.0 - exp(-1.3 * delta))
+	var f := Vector3.FORWARD.rotated(Vector3.UP, formation)
+	var side := Vector3(-f.z, 0, f.x)
+	var goals: Array[Vector3] = []
+	for i in count:
+		goals.append(lead.position + (side * STATIONS[i].x - f * STATIONS[i].y) * s)
 	while _fleet.size() < count:
-		_fleet.append({"pos": lead.position, "f": forward(), "size": 0.2})
+		_fleet.append({"pos": goals[_fleet.size()], "f": f, "size": 0.12})
+	for i: int in [0, 2]:
+		if i + 1 < count:
+			var a: Vector3 = _fleet[i].pos
+			var b: Vector3 = _fleet[i + 1].pos
+			if a.distance_to(goals[i + 1]) + b.distance_to(goals[i]) + 3.0 * s < a.distance_to(goals[i]) + b.distance_to(goals[i + 1]):
+				var other := _fleet[i]
+				_fleet[i] = _fleet[i + 1]
+				_fleet[i + 1] = other
 	for i in count:
 		var boat := _fleet[i]
-		var small := s * (0.62 if i % 2 == 0 else 0.5)
-		var row := (i + 1) / 2
-		var back := (6.5 + 6.0 * row) * s
-		var goal: Vector3 = arms.along_trail(back)
-		var on: Vector3 = arms.along_trail(maxf(0.0, back - 1.5)) - goal
-		on.y = 0.0
-		if on.length_squared() > 0.01:
-			boat.f = Vector3.FORWARD.rotated(Vector3.UP, lerp_angle(_yaw_of(boat.f), _yaw_of(on), 1.0 - exp(-3.0 * delta)))
-		var f: Vector3 = boat.f
-		if row:
-			goal += Vector3(-f.z, 0, f.x) * (4.0 * s if i % 2 else -4.0 * s)
-		boat.pos = (boat.pos as Vector3).lerp(goal, 1.0 - exp(-2.6 * delta))
-		if (boat.pos as Vector3).distance_to(goal) > 34.0:
-			boat.pos = goal
-		boat.size = move_toward(boat.size, small, delta * 0.5)
+		var pos: Vector3 = (boat.pos as Vector3).lerp(goals[i], 1.0 - exp(-1.9 * delta))
+		if pos.distance_to(goals[i]) > 40.0:
+			pos = goals[i]
+		pos = _clear(pos, s, i)
+		pos.y = 0.0
+		var way: Vector3 = (pos - (boat.pos as Vector3)) / maxf(delta, 0.0001)
+		boat.pos = pos
+		# Along its own way while it is making any, else as she lies.
+		var along := f * 5.0 + Vector3(way.x, 0, way.z)
+		boat.f = Vector3.FORWARD.rotated(Vector3.UP, lerp_angle(_yaw_of(boat.f), _yaw_of(along), 1.0 - exp(-3.0 * delta)))
+		boat.size = move_toward(boat.size, s * (0.46 if i % 2 == 0 else 0.40), delta * 0.4)
+
+
+## Out of the flagship's water, and out of the other boats'.
+func _clear(pos: Vector3, s: float, me: int) -> Vector3:
+	var f := forward()
+	var near := lead.position + f * clampf((pos - lead.position).dot(f), -3.4 * s, 9.5 * s)
+	var off := pos - near
+	off.y = 0.0
+	if off.length() < 7.2 * s:
+		pos = near + (off.normalized() if off.length() > 0.1 else Vector3(-f.z, 0, f.x)) * 7.2 * s
+	for k in mini(_fleet.size(), consorts()):
+		if k == me:
+			continue
+		var gap: Vector3 = pos - (_fleet[k].pos as Vector3)
+		gap.y = 0.0
+		var want := 5.2 * s
+		if gap.length() < want:
+			pos += (gap.normalized() if gap.length() > 0.1 else f) * (want - gap.length()) * (0.5 if k > me else 1.0)
+	return pos
 
 
 # ------------------------------------------------------------------ as drawn
@@ -269,7 +308,7 @@ func _draw(_delta: float, s: float) -> void:
 	# The wave under the bow, one of three drawings, and the swells it leaves.
 	var drawing := posmod(floori(arms.clock * 12.0 / 2.0), 3)
 	var swollen := s * (0.80 + 0.03 * minf(speed, 8.0) + 0.22 * full)
-	arms.figures.place("wave%d" % drawing, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(swollen, swollen * (0.7 + 0.05 * minf(speed, 8.0) + 0.4 * full), swollen)), lead.position + f * 1.3 * s))
+	arms.figures.place("wave%d" % drawing, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(swollen, swollen * (0.7 + 0.05 * minf(speed, 8.0) + 0.4 * full), swollen)), lead.position + f * 1.0 * s))
 	_wake(lead.position, f, s, 5, drawing, 1.0)
 	for i in mini(consorts(), _fleet.size()):
 		var boat := _fleet[i]
@@ -278,7 +317,7 @@ func _draw(_delta: float, s: float) -> void:
 		var rock := t + i * 1.7
 		var basis := Basis(Vector3.UP, _yaw_of(bf)) * Basis(Vector3.RIGHT, 0.06 * sin(rock * 3.3)) * Basis(Vector3.BACK, 0.08 * sin(rock * 2.3))
 		_hull(boat.pos + Vector3.UP * 0.15 * bs * sin(rock * 4.1), basis, bs, 0, rock)
-		arms.figures.place("wave%d" % posmod(drawing + i, 3), Transform3D(Basis(Vector3.UP, _yaw_of(bf)).scaled(Vector3.ONE * bs * 0.95), boat.pos + bf * 1.3 * bs))
+		arms.figures.place("wave%d" % posmod(drawing + i, 3), Transform3D(Basis(Vector3.UP, _yaw_of(bf)).scaled(Vector3.ONE * bs * 1.05), boat.pos + bf * 1.0 * bs))
 	if anchor >= 0.0:
 		_draw_anchor(s)
 
@@ -290,65 +329,56 @@ func _hull(at: Vector3, body: Basis, s: float, form: int, t: float) -> void:
 	var scaled := body.scaled(Vector3.ONE * s)
 	figures.place("hull", Transform3D(scaled, at))
 	if form >= 1:
-		figures.place("castle", Transform3D(scaled, at + scaled * Vector3(0, 0.7, Meshes.BOW + 2.1)))
-	# Masts are leaned to the page, so that the sail's face is seen over the bow.
+		figures.place("castle", Transform3D(scaled, at + scaled * Vector3(0, Meshes.DECK - 0.1, Meshes.STERN - 0.95)))
+	# The mast is leaned to the page, so that the sail's face is seen over the bow.
+	# The small sail is set over the stern, its back to the helm.
 	var page := Basis(Vector3.RIGHT, -0.12)
-	var masts := [[-2.7, 1.0]] if form < 2 else [[-1.5, 1.0], [-4.9, 0.86]]
-	for m: Array in masts:
-		figures.place("main" if masts.size() > 1 and m == masts[0] else "mast", Transform3D((page * body).scaled(Vector3.ONE * s * m[1]), at + scaled * Vector3(0, 0.2, m[0])))
+	var up := (page * body).scaled(Vector3.ONE * s)
+	var step := at + scaled * Vector3(0, 0.2, -3.3)
+	figures.place("mast", Transform3D(up, step))
+	if form >= 2:
+		figures.place("main", Transform3D((page * body * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * s * 0.44), at + scaled * Vector3(0, 0.9, Meshes.STERN + 0.1)))
 	# Tails for oars: a long stroke back through the crowd, a quick one forward.
-	var oars := (3 if not flagship else [4, 5, 6, 7, 8, 8][form]) as int
+	var oars := (3 if not flagship else [3, 4, 5, 5, 6, 6][form]) as int
 	var beat := fmod(rowed * 0.9 + t * 0.2, 1.0)
 	beat = floorf(beat * 10.0) / 10.0
 	var pull := smoothstep(0.0, 0.62, beat) if beat < 0.62 else 1.0 - smoothstep(0.62, 1.0, beat)
 	var lift := 0.0 if beat < 0.62 else sin((beat - 0.62) / 0.38 * PI)
 	for flank: float in [-1.0, 1.0]:
 		for k in oars:
-			var z := lerpf(1.2, -4.9, (k + 0.5) / oars)
+			var z := lerpf(1.9, -3.4, (k + 0.5) / oars)
 			var sec: Vector3 = Meshes._section(z)
 			var swing := lerpf(-0.55, 0.55, pull) + 0.08 * sin(k * 2.0)
 			var out := (Vector3(flank * cos(swing), -0.20 + 0.42 * lift, sin(swing)) * 1.0).normalized()
-			var long := 4.0 * s * (0.75 if not flagship else 1.0)
+			var long := 3.4 * s * (0.75 if not flagship else 1.0)
 			var dir := (body * out).normalized()
 			var turned := Basis.looking_at(dir, Vector3.UP)
-			figures.place("oar", Transform3D(turned * Basis.from_scale(Vector3(long * 0.62, long * 0.62, long)), at + scaled * Vector3(flank * sec.x * 0.96, sec.y - 0.25, z)))
+			figures.place("oar", Transform3D(turned * Basis.from_scale(Vector3(long * 0.62, long * 0.62, long)), at + scaled * Vector3(flank * (sec.x + 0.22), sec.y - 0.3, z)))
 	if not flagship:
-		for k in 5:
-			figures.draw_body("rat", at + scaled * Vector3(0.5 * float(k % 2 * 2 - 1), Meshes.DECK, 0.6 - k * 1.1), atan2(body.z.x, body.z.z), 0.0, 1.1)
-		_tide(at, body, s, 18, t)
+		_tide(at, body, s, 5, t)
 		return
-	# The crew: along the rails, up in the nest, one in the bows.
-	var crew: int = 6 + 2 * form
-	for k in crew:
+	# A small crew on the helm's two sides, and a lookout or three in the nest.
+	for k in 2 + form / 2:
 		var flank := float(k % 2 * 2 - 1)
-		var z := lerpf(0.4, -5.2, (k / 2 + 0.5) / (crew / 2.0))
-		var sec: Vector3 = Meshes._section(z)
+		var z := -0.4 - 0.9 * k
 		var hop := absf(sin(t * 6.0 + k * 1.3)) * 0.22
-		figures.draw_body("rat", at + scaled * Vector3(flank * sec.x * 0.62, Meshes.DECK + 0.1 + hop, z), atan2(body.z.x, body.z.z) + flank * 0.5, 0.0, 1.15 + 0.12 * s)
-	var mast: Array = masts[0]
-	var up := (page * body).scaled(Vector3.ONE * s * float(mast[1]))
-	var nest := at + scaled * Vector3(0, 0.2, mast[0]) + up * Vector3(0, 7.2, 0.12)
-	for k in 4:
-		var a := TAU * k / 4 + floorf(t * 4.0) * 0.4
-		figures.draw_body("rat", nest + Vector3(cos(a) * 0.5, 0.25 * absf(sin(t * 7.0 + k)), sin(a) * 0.5) * s, -a - PI / 2, 0.0, 1.0 + 0.2 * s)
-	if form >= 1:
-		for k in 2:
-			figures.draw_body("rat", at + scaled * Vector3(k * 1.2 - 0.6, 3.5, Meshes.BOW + 2.0), atan2(body.z.x, body.z.z) + (k - 0.5) * 0.8, 0.0, 1.2 + 0.15 * s)
-	_tide(at, body, s, 46 + 10 * form, t)
+		figures.draw_body("rat", at + scaled * Vector3(flank * Meshes._section(z).x * 0.6, Meshes.DECK + 0.1 + hop, z), atan2(body.z.x, body.z.z) + flank * 0.5, 0.0, 1.15 + 0.12 * s)
+	var nest := step + up * Vector3(0, 5.95, 0.12)
+	for k in 3:
+		var a := TAU * k / 3 + floorf(t * 4.0) * 0.4
+		figures.draw_body("rat", nest + Vector3(cos(a) * 0.45, 0.25 * absf(sin(t * 7.0 + k)), sin(a) * 0.45) * s, -a - PI / 2, 0.0, 1.0 + 0.2 * s)
+	_tide(at, body, s, 12 + 3 * form, t)
 
 
-## What carries it: rats running under the keel and out on both sides.
+## The rats that follow in its water.
 func _tide(at: Vector3, body: Basis, s: float, count: int, t: float) -> void:
 	var face := atan2(body.z.x, body.z.z)
 	for k in count:
 		var u := fmod(k * 0.618034 + arms.clock * 0.22, 1.0)
-		var flank := float(k % 2 * 2 - 1)
-		var z := lerpf(Meshes.BOW - 0.6, Meshes.STERN + 2.4, u)
-		var sec: Vector3 = Meshes._section(clampf(z, Meshes.BOW + 0.4, Meshes.STERN))
-		var x := flank * (sec.x * 0.8 + 0.15 + 1.1 * fmod(k * 0.381, 1.0))
-		var spot := at + Basis(Vector3.UP, face) * Vector3(x, 0, z) * s
+		var x := (fmod(k * 0.381, 1.0) - 0.5) * 2.0 * lerpf(1.1, 2.2, u)
+		var spot := at + Basis(Vector3.UP, face) * Vector3(x, 0, lerpf(Meshes.STERN + 0.6, Meshes.STERN + 5.6, u)) * s
 		spot.y = 0.14 * absf(sin(t * 8.0 + k))
-		arms.figures.draw_body("rat", spot, face + flank * -0.12, 0.0, 1.15 + 0.25 * s)
+		arms.figures.draw_body("rat", spot, face - 0.1 * x, 0.0, 1.15 + 0.25 * s)
 
 
 func _wake(at: Vector3, f: Vector3, s: float, count: int, drawing: int, strength: float) -> void:

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Siege Cow: dead cows that fall on the street from beyond the page. Nobody
-## aims them. Each has a shadow to run from, a crater, one bounce, and is dinner.
+## aims them, but they fall where the street is fullest more often than not. Each has a shadow to run from, a crater, one bounce, and is dinner.
 
 const FALL := 1.15
 const EVERY := 9.0
@@ -38,9 +38,7 @@ func tick(delta: float) -> void:
 		if before < FALL and cow.t >= FALL:
 			_land(cow)
 		if cow.t < FALL and cow.zone:
-			var t := clampf(float(cow.t) / FALL, 0.0, 1.0)
 			cow.zone.danger_time_left = FALL - float(cow.t)
-			cow.zone.get_child(1).scale = Vector3(lerpf(0.08, 1.0, t * t), 1.0, lerpf(0.08, 1.0, t * t))
 		if cow.t > FALL + LYING:
 			cows.remove_at(i)
 			continue
@@ -51,9 +49,16 @@ func tick(delta: float) -> void:
 func _drop(later: float) -> void:
 	if cows.size() >= CAP:
 		return
-	var dir := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
-	var at: Vector3 = arms.lead.position + dir * randf_range(0.0, 11.0) + (arms.lead.velocity as Vector3) * 0.5
-	at.y = 0.0
+	var at := Vector3.ZERO
+	var most := -1
+	for k in 3:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var spot: Vector3 = arms.lead.position + dir * randf_range(2.0, 12.0) + (arms.lead.velocity as Vector3) * 0.5
+		spot.y = 0.0
+		var there: int = arms.around(spot, RADIUS).size()
+		if there > most:
+			most = there
+			at = spot
 	var zone: DangerZone = arms.scene.crowd.new_zone(RADIUS * 0.5)
 	zone.set_circle(at, RADIUS * 0.5, FALL + later)
 	zone.position = at
@@ -68,11 +73,25 @@ func _land(cow: Dictionary) -> void:
 	cow.zone.retire()
 	cow.zone = null
 	var wide: float = RADIUS * arms.reach()
-	var struck: int = arms._sweep(at, wide, 220.0 * arms.scale_damage(), "cow", 0, 17.0)
+	# Nobody lives under half a ton of cow; those round it are thrown clear.
+	var struck: int = arms._sweep(at, wide * 0.6, 4000.0, "cow", 0, 13.0)
+	struck += arms._sweep(at, wide, 320.0 * arms.scale_damage(), "cow", 0, 18.0)
+	for p in arms.around(at, wide * 1.25):
+		if not is_instance_valid(p) or not p.is_in_group("crowd"):
+			continue
+		var off: Vector3 = p.position - at
+		off.y = 0.0
+		if off.length() < wide * 1.25 and off.length() > 0.1:
+			var goal: Vector3 = p.position + off.normalized() * (wide * 1.5 - off.length()) * 0.6
+			var flat: Vector2 = arms.scene._colony.nav.resolve_xy(Vector2(goal.x, goal.z))
+			p.position.x = flat.x
+			p.position.z = flat.y
 	if arms.figures:
 		arms.InkEffects.mark(arms.get_tree(), &"crack", at, float(cow.yaw), wide * 0.5, 6.0)
-		arms.InkEffects.play(arms.get_tree(), &"endless_crater", at, Vector3.ZERO, wide)
-		arms.InkEffects.play(arms.get_tree(), &"rat_splat", at, Vector3.ZERO, 2.4)
+		arms.InkEffects.play(arms.get_tree(), &"endless_cow", at, Vector3.ZERO, wide)
+		for k in 5:
+			var out := Vector3.RIGHT.rotated(Vector3.UP, float(cow.yaw) + k * 1.3) * wide * (0.35 + 0.1 * (k % 3))
+			arms.InkEffects.mark(arms.get_tree(), &"blood", at + out, k * 2.1, 0.5 + 0.13 * (k % 3), 16.0)
 		GameFeel.shake_camera(arms.get_tree(), 0.34 + 0.004 * struck)
 		GameFeel.hitstop(arms.get_tree(), 0.05, 0.2, 1)
 	var meal: Node3D
