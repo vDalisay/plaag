@@ -67,6 +67,9 @@ static func seize(p: Person) -> void:
 	p.held_pose = Figures.IDLE
 	p.held_xf = Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), p.position)
 	p.velocity = Vector3.ZERO
+	# Nor on their way anywhere, or through a door.
+	p.state = Person.MILL
+	p.set("door", null)
 	p.remove_from_group("townsfolk")
 	p.set_meta("gain", p.infection.gain_multiplier)
 	p.infection.gain_multiplier = 0.0

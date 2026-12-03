@@ -619,11 +619,6 @@ func new_zone(radius: float) -> DangerZone:
 
 # ------------------------------------------------------------------ how they fall
 func _fall(p: Person) -> void:
-	if p.held:
-		# Whatever has them keeps the body.
-		p.held = false
-		_send_off(p)
-		return
 	var arms: Node = effects.arms
 	var toss := Vector3.ZERO
 	if arms.blast_force > 0.0:
@@ -633,6 +628,10 @@ func _fall(p: Person) -> void:
 		toss = out * arms.blast_force * dice.randf_range(0.6, 1.25) + Vector3.UP * arms.blast_force * dice.randf_range(0.7, 1.15)
 	var at := p.position
 	_send_off(p)
+	if p.held:
+		# Whatever has them keeps the body.
+		p.held = false
+		return
 	var meal: Corpse = null
 	for corpse in _meals:
 		if corpse.meals_left == 0:
