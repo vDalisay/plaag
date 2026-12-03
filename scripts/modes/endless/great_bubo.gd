@@ -3,19 +3,27 @@ extends RefCounted
 ## heaves up the cobbles and beats: every beat runs out through the veins and
 ## splits whatever is ripe, and each burst seeds two more. Boils grow on roofs until
 ## the house splits like fruit, and the sick swell like bladders, stagger and burst
-## over the next ones. Slow at first. Then it is the street.
+## over the next ones. It grows in force and pace, not in ink: one great bubo, three
+## half as big and eight small are all that stand, the rest withers, and round the
+## Lead Rat there is paper.
 
 const Meshes := preload("res://scripts/modes/endless/pox_meshes.gd")
-const CAP := [16, 34, 64, 100, 136, 168]
+const CAP := [6, 8, 9, 10, 11, 11]
+const LARGE := [0, 1, 1, 2, 2, 3]           # of them half the mother's size
+const WIDE := 1.8               # what a burst of it reaches and does over a Weeping Sore's
+const STRONG := 3.2
+const CATCH := 8.5              # and how far it sickens
 const RIPEN := [4.6, 3.9, 3.1, 2.4, 1.9, 1.5]
 const BEAT := [3.9, 3.2, 2.6, 2.1, 1.65, 1.25]
 const SICK := [8, 16, 30, 48, 66, 84]       # bladders at once
-const ROOFS := [0, 1, 3, 5, 8, 12]
+const SHOWN := [3, 4, 5, 6, 7, 8]           # of them drawn as bladders
+const ROOFS := [0, 1, 1, 1, 2, 2]           # of the large ones
 const FAST := 27.0              # metres a second a beat runs at
 const SWELL := 2.3              # from sick to burst
-const LEASH := 21.0             # the mother dives and comes up nearer past this
+const RINGS := [7.0, 12.0, 17.0, 22.0]      # how far out a beat strikes, as it gets there
+const LEASH := 18.0             # the mother dives and comes up nearer past this
 const DIVE := 0.5
-const STREAM := 46              # rats on the beat
+const STREAM := 22              # rats on the beat
 
 var titan: Node
 var arms: Node
@@ -65,7 +73,21 @@ func power() -> float:
 
 
 func size() -> float:
-	return [0.80, 1.0, 1.2, 1.4, 1.65, 1.95][titan.stage] * (1.0 + 0.03 * titan.girth())
+	return [0.80, 0.94, 1.08, 1.22, 1.36, 1.50][titan.stage] * minf(1.15, 1.0 + 0.02 * titan.girth())
+
+
+## How far from the mother's middle its roots end.
+func wide() -> float:
+	return 3.5 * size()
+
+
+## Whether a sore may come up at `at`: not under the mother, nor near the Lead Rat.
+func has_room(at: Vector3, room: float) -> bool:
+	return not pox.in_pool(at, 1.0 + room * 1.5) and at.distance_to(heart_at) > wide() + room and not out_of_view(at)
+
+
+func out_of_view(at: Vector3) -> bool:
+	return absf(at.x - lead.position.x) > 30.0 or absf(at.z - lead.position.z) > 20.0
 
 
 ## Lub, dub: 1 as the beat leaves it, less at the second, nothing between.
@@ -80,7 +102,7 @@ func _plant() -> void:
 	var side := Vector3(-h.z, 0, h.x) * (1.0 if randf() < 0.5 else -1.0)
 	if side.z > 0.2:
 		side = -side                # to the page's far side of the Lead Rat
-	var spot: Vector3 = lead.position + h * 4.0 + side * (4.5 + 2.2 * size())
+	var spot: Vector3 = lead.position + h * 3.0 + side * (pox.POOL + 2.5 + wide())
 	var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(spot.x, spot.z))
 	heart_at = Vector3(flat.x, 0, flat.y)
 	up = 0.0
@@ -98,7 +120,7 @@ func _plant() -> void:
 
 
 func _root() -> void:
-	var want: int = 4 + 2 * titan.stage
+	var want: int = 3 + int(titan.stage) / 2
 	if heart.links.size() >= want:
 		return
 	var near: Array = pox.sores.filter(func(s: RefCounted) -> bool:
@@ -112,7 +134,8 @@ func tick(delta: float, _strike: bool) -> void:
 	since_beat += delta
 	wave += FAST * delta
 	up = move_toward(up, 0.0 if diving else 1.0, delta / DIVE)
-	if not diving and heart_at.distance_to(lead.position) > LEASH + 5.0 * size():
+	var gap: float = heart_at.distance_to(lead.position)
+	if not diving and (gap > LEASH or up >= 1.0 and gap < pox.POOL + wide() * 0.85):
 		diving = true
 		heart.split = 0.0           # the veins let go of it
 	elif diving and up <= 0.0:
@@ -125,16 +148,20 @@ func tick(delta: float, _strike: bool) -> void:
 		_seed_round()
 	_roof_left -= delta
 	if _roof_left <= 0.0:
-		_roof_left = maxf(0.4, 2.0 - 0.3 * titan.stage)
+		_roof_left = 2.0
 		_roof()
 	beat_left -= delta
 	if beat_left <= 0.0 and not diving:
 		beat_left = BEAT[titan.stage] * arms.haste()
 		since_beat = 0.0
 		wave = 0.0
-		arms._sweep(heart_at, 3.4 * size() * arms.reach(), power() * 2.0, "pox", 0, 9.0)
+		arms._sweep(heart_at, 5.0 * size() * arms.reach(), power() * 2.0, "pox", 0, 9.0)
 		if arms.figures:
 			GameFeel.shake_camera(arms.get_tree(), 0.05 + 0.03 * titan.stage)
+	# The beat strikes everybody it passes under, further out as it grows.
+	for k in mini(4, 2 + int(titan.stage) / 2):
+		if wave >= RINGS[k] and wave < RINGS[k] + FAST * delta and not diving:
+			arms._sweep(heart_at, RINGS[k], power() * 2.2, "pox", 1, 3.0)
 	# Whatever is ripe goes as the beat passes under it.
 	for s in pox.sores:
 		if s.age >= s.ripe and s.due == INF:
@@ -148,21 +175,40 @@ func tick(delta: float, _strike: bool) -> void:
 
 ## It never quite dies out round the mother.
 func _seed_round() -> void:
-	if pox.sores.size() < mini(5 + 5 * titan.stage, cap()):
+	for attempt in 4:
+		if pox.living() >= cap():
+			return
 		var a := randf() * TAU
-		pox.sow(heart_at + Vector3(cos(a), 0, sin(a)) * (3.0 * size() + randf() * 5.0), _girth())
+		var at := heart_at + Vector3(cos(a), 0, sin(a)) * (wide() + 1.5 + randf() * 9.0)
+		var near: Node3D = arms.any(lead.position, 24.0) if attempt % 4 else null
+		pox.sow(near.global_position if near else at, _girth())
 
 
 func _girth() -> float:
-	var s: float = randf_range(0.6, 0.95) * pow(titan.girth(), 0.30)
-	return s * (2.0 if randf() < 0.05 + 0.02 * titan.stage else 1.0)
+	if _large() < LARGE[titan.stage] and randf() < 0.4:
+		return randf_range(1.45, 1.70)
+	return randf_range(0.66, 0.92)
+
+
+func _large() -> int:
+	var n := 0
+	for s in pox.sores:
+		n += int(s.split < 0.0 and s.size > 1.3)
+	return n
 
 
 ## Every burst seeds two: towards people if there are any.
 func on_burst(s: RefCounted) -> void:
+	arms.depth = 1
+	arms.cause = "pox"
+	for q in arms.around(s.at, CATCH):
+		if is_instance_valid(q) and q.global_position.distance_squared_to(s.at) < CATCH * CATCH:
+			q.get_node("Infection").catch_plague(4.0 + titan.stage, 10.0 + 5.0 * titan.stage)
+	arms.depth = 0
+	arms.cause = ""
 	for i in 2:
 		var at: Vector3 = s.at + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(2.6, 6.5)
-		var near: Node3D = arms.any(s.at, 11.0) if randf() < 0.5 else null
+		var near: Node3D = arms.any(s.at, 11.0) if randf() < 0.8 else null
 		if near:
 			at = near.global_position
 		pox.sow(at, _girth(), s)
@@ -173,7 +219,7 @@ func on_burst(s: RefCounted) -> void:
 # ------------------------------------------------------------------ roofs
 func _roof() -> void:
 	roofs = roofs.filter(func(s: RefCounted) -> bool: return s.split < 0.0 and is_instance_valid(s.house))
-	if roofs.size() >= ROOFS[titan.stage] or pox.sores.size() >= pox.SORES:
+	if roofs.size() >= ROOFS[titan.stage] or _large() >= LARGE[titan.stage]:
 		return
 	var best: Node3D
 	var best_at := Vector3.ZERO
@@ -189,7 +235,7 @@ func _roof() -> void:
 				if house == null or not is_instance_valid(house) or house.has_meta("rammed") or house.has_meta("broken") or house.has_meta("bubo") or house.visual == null:
 					continue
 				var gap: float = lot.root.global_position.distance_squared_to(lead.position) * randf_range(0.5, 1.5)
-				if gap < best_gap:
+				if gap < best_gap and not out_of_view(lot.root.global_position) and not pox.in_pool(lot.root.global_position, 4.0):
 					best_gap = gap
 					best = house
 					best_at = lot.root.global_position
@@ -198,9 +244,9 @@ func _roof() -> void:
 	best.set_meta("bubo", true)
 	var s: RefCounted = pox.Sore.new()
 	s.at = Vector3(best_at.x, 0, best_at.z)
-	s.size = randf_range(1.7, 2.1) + 0.12 * titan.stage
-	s.ripe = ripening() * 1.5
-	s.turn = randf() * TAU
+	s.size = randf_range(1.6, 1.8)
+	s.ripe = maxf(3.2, ripening() * 1.6)
+	s.turn = randf_range(-0.7, 0.7)
 	s.house = best
 	pox._tie(s, null)
 	pox.sores.append(s)
@@ -219,7 +265,8 @@ func _split_house(s: RefCounted) -> void:
 		var a := randf() * TAU
 		pox.sow(s.at + Vector3(cos(a), 0, sin(a)) * randf_range(4.5, 7.0), _girth())
 	if arms.figures:
-		arms.InkEffects.play(arms.get_tree(), &"endless_rupture", s.at, Vector3.ZERO, 5.0)
+		if not pox.in_pool(s.at, 3.2):
+			arms.InkEffects.play(arms.get_tree(), &"endless_rupture", s.at, Vector3.ZERO, 3.8)
 		GameFeel.shake_camera(arms.get_tree(), 0.22)
 
 
@@ -262,17 +309,17 @@ func _swell(delta: float) -> void:
 
 func _pop(at: Vector3) -> void:
 	popped += 1
-	arms._sweep(at, 2.4 * arms.reach(), power() * 0.55, "pox", 2, 6.0)
+	arms._sweep(at, 3.2 * arms.reach(), power() * 0.9, "pox", 2, 6.0)
 	arms.depth = 2
 	arms.cause = "pox"
-	for q in arms.around(at, 3.4):
-		if is_instance_valid(q) and q.global_position.distance_squared_to(at) < 3.4 * 3.4:
+	for q in arms.around(at, 4.2):
+		if is_instance_valid(q) and q.global_position.distance_squared_to(at) < 4.2 * 4.2:
 			q.get_node("Infection").catch_plague(3.0 + titan.stage, 8.0 + 4.0 * titan.stage)
 	arms.depth = 0
 	arms.cause = ""
 	if randf() < 0.4:
 		pox.sow(at, _girth())
-	pox.spurt(at, 0.85)
+	pox.spurt(at, 0.6)
 
 
 # ------------------------------------------------------------------ as drawn
@@ -289,7 +336,7 @@ func _draw() -> void:
 		var swell := s * (1.0 + 0.06 * beat)
 		f.place("mother%d" % pose, Transform3D(Basis.from_scale(Vector3(swell, swell * (0.15 + 0.85 * rise), swell)), heart_at - Vector3.UP * (1.0 - rise) * 1.6 * s))
 		# The heart of rats in it, and what runs out of the splits.
-		var rats: int = [8, 12, 18, 26, 38, 56][titan.stage]
+		var rats: int = [8, 10, 12, 15, 18, 22][titan.stage]
 		for k in rats:
 			var ring := fmod(k * 0.618034, 1.0)
 			var turn := TAU * fmod(k * 0.381966, 1.0) + t * (1.6 - ring) * (1.0 if k % 3 else -1.0)
@@ -318,11 +365,19 @@ func _draw() -> void:
 			var grown := clampf(s2.age / s2.ripe, 0.0, 1.0)
 			var throb := grown * (0.035 * sin(floorf(arms.clock * 12.0) * (0.9 + grown) + s2.turn) + 0.07 * beat)
 			s2.house.visual.scale = Vector3(1.0 + throb + 0.05 * grown, 1.0 - 0.6 * throb, 1.0 + throb + 0.05 * grown)
-	# The sick.
-	for id: int in sick:
+	# The sick: those that are nearest to it, the others only stagger.
+	var ripe := sick.keys()
+	ripe.sort_custom(func(a: int, b: int) -> bool: return float(sick[a]) > float(sick[b]))
+	var shown := 0
+	for id: int in ripe:
+		if shown >= SHOWN[titan.stage]:
+			break
 		if not is_instance_id_valid(id):
 			continue
 		var p: Node3D = instance_from_id(id)
+		if pox.in_pool(p.global_position, 1.0) or out_of_view(p.global_position):
+			continue
+		shown += 1
 		var grown := clampf(float(sick[id]) / SWELL, 0.0, 1.0)
 		grown = floorf(grown * 8.0) / 8.0
 		if grown <= 0.0:

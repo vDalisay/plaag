@@ -7,9 +7,13 @@ extends RefCounted
 
 const Meshes := preload("res://scripts/modes/endless/pox_meshes.gd")
 const VEIN := preload("res://shaders/ink/ink_vein.gdshader")
-const SORES := 176              # alive at once, whatever grows them
-const VEINS := 288
-const HUSK := 4.5               # how long a split one lies
+const SORES := 32               # alive at once, whatever grows them
+const VEINS := 10               # in view, and none of them crosses another
+const HUSK := 2.2               # how long a split one lies
+const OPEN := 0.5               # of that as a red hole; then only its outline
+const STAINS := 8
+const DRY := 3.5                # and how long one lasts
+const POOL := 4.0               # paper round the Lead Rat that the Great Bubo leaves
 const CRAWL := 5.0              # metres a second a vein sets out at
 const RUN := 17.0               # metres a second a burst runs down one
 const MARK_GAP := 0.14          # between two bursts that print a mark of their own
@@ -54,6 +58,8 @@ var _tread_left := 0.0
 var _vein_turn := 0
 var _mark_left := 0.0
 var _split_now := 0
+var _stains: Array[Vector4] = []   # where, how big, and since when
+var _stain_left := 0.0
 
 
 func _init(owner: Node) -> void:
@@ -64,13 +70,14 @@ func _init(owner: Node) -> void:
 	if f == null:
 		return
 	for i in Meshes.SORES:
-		f.add_pool("sore%d" % i, Meshes.sore(f, i), [120, 120, SORES, 90][i])
+		f.add_pool("sore%d" % i, Meshes.sore(f, i), SORES)
 	for i in 3:
-		f.add_pool("spurt%d" % i, Meshes.spurt(f, i), 40)
+		f.add_pool("spurt%d" % i, Meshes.spurt(f, i), 16)
+	f.add_pool("pox_stain", Meshes.stain(f), STAINS)
 	for i in Meshes.MOTHERS:
 		f.add_pool("mother%d" % i, Meshes.mother(f, i), 1)
 	for i in 2:
-		f.add_pool("bladder%d" % i, Meshes.bladder(f, i), 48)
+		f.add_pool("bladder%d" % i, Meshes.bladder(f, i), 8)
 	_ink = ShaderMaterial.new()
 	_ink.shader = VEIN
 	_mm = MultiMesh.new()
@@ -94,11 +101,11 @@ func stacks() -> float:
 
 
 func cap() -> int:
-	return bubo.cap() if bubo else int(8 + 6 * stacks())
+	return bubo.cap() if bubo else int(8 + 7 * stacks())
 
 
 func power() -> float:
-	return 26.0 * maxf(1.0, stacks()) * arms.scale_damage()
+	return 32.0 * maxf(1.0, stacks()) * arms.scale_damage()
 
 
 func ripening() -> float:
@@ -108,23 +115,32 @@ func ripening() -> float:
 # ------------------------------------------------------------------ growing
 ## A sore at `at`, if the street has room for it there.
 func sow(at: Vector3, size := 0.0, parent: Sore = null) -> Sore:
-	if sores.size() >= mini(SORES, cap()):
+	if living() >= mini(SORES, cap()):
 		return null
 	if size <= 0.0:
 		size = randf_range(0.48, 0.80) * (1.0 + 0.10 * stacks())
 	at.y = 0.0
+	if bubo and not bubo.has_room(at, size):
+		return null
 	for other in sores:
-		var need := (size + other.size) * 0.85 + 0.35
+		var need := (size + other.size) * (1.2 if bubo else 0.85) + (1.4 if bubo else 0.35)
 		if other.house == null and other.at.distance_squared_to(at) < need * need:
 			return null
 	var s := Sore.new()
 	s.at = at
 	s.size = size
 	s.ripe = ripening() * randf_range(0.8, 1.35) * (0.75 + 0.25 * size)
-	s.turn = randf() * TAU
+	s.turn = randf_range(-0.7, 0.7)
 	_tie(s, parent)
 	sores.append(s)
 	return s
+
+
+func living() -> int:
+	var n := 0
+	for s in sores:
+		n += int(s.split < 0.0)
+	return n
 
 
 ## A vein to the sore it came from, and to the nearest other one.
@@ -146,6 +162,8 @@ func _tie(s: Sore, parent: Sore) -> void:
 
 
 func _link(a: Sore, b: Sore) -> void:
+	if veins.size() >= VEINS or not _clear(a, b):
+		return
 	a.links.append(b)
 	b.links.append(a)
 	var v := Vein.new()
@@ -162,6 +180,24 @@ func _link(a: Sore, b: Sore) -> void:
 		var width := clampf(1.7 + 0.5 * (a.size + b.size), 1.6, 4.6)
 		_mm.set_instance_transform(v.slot, Transform3D(Basis(Vector3(z.z, 0, -z.x) * width, Vector3.UP, z * length), Vector3(a.at.x, 0.09, a.at.z)))
 		_write(v)
+
+
+## A vein runs where no other does, round every sore it is not tied to.
+func _clear(a: Sore, b: Sore) -> bool:
+	var from := Vector2(a.at.x, a.at.z)
+	var to := Vector2(b.at.x, b.at.z)
+	for v in veins:
+		var p := Vector2(v.a.at.x, v.a.at.z)
+		var q := Vector2(v.b.at.x, v.b.at.z)
+		if v.a != a and v.a != b and v.b != a and v.b != b and Geometry2D.segment_intersects_segment(from, to, p, q) != null:
+			return false
+	for s in sores:
+		if s == a or s == b or s.house:
+			continue
+		var at := Vector2(s.at.x, s.at.z)
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, to)) < s.size + 0.5:
+			return false
+	return true
 
 
 func _write(v: Vein) -> void:
@@ -206,17 +242,20 @@ func on_death(pos: Vector3) -> void:
 
 
 # ------------------------------------------------------------------ bursting
-func burst(s: Sore) -> void:
+func burst(s: Sore, quiet := false) -> void:
 	if s.split >= 0.0:
 		return
-	s.split = 0.0
+	s.split = OPEN if quiet else 0.0
 	bursts += 1
 	_split_now += 1
-	var radius: float = (1.7 + 0.9 * s.size) * arms.reach()
+	var radius: float = (1.9 + 1.0 * s.size) * arms.reach()
 	var strength := power() * (1.0 + 0.8 * s.size)
 	if s.house:
 		radius = (3.4 + s.size) * arms.reach()
 		strength *= 2.5
+	if bubo:
+		radius *= bubo.WIDE
+		strength *= bubo.STRONG
 	arms._sweep(s.at, radius, strength, "pox", 1, 4.0 + 2.5 * s.size)
 	if bubo:
 		bubo.on_burst(s)
@@ -224,22 +263,36 @@ func burst(s: Sore) -> void:
 		for other: Sore in s.links:
 			if other.split < 0.0 and other.age > other.ripe * 0.6 and other.due == INF:
 				other.due = clock + other.at.distance_to(s.at) / RUN
-	spurt(s.at, 0.55 + 0.45 * s.size)
-	if arms.figures:
-		if _mark_left <= 0.0 and s.size > 0.62:
+	if arms.figures and not quiet:
+		spurt(s.at, 0.5 + 0.25 * s.size)
+		if _mark_left <= 0.0 and s.size > 0.62 and not in_pool(s.at, 1.2 + 0.6 * s.size):
 			_mark_left = MARK_GAP
-			arms.InkEffects.play(arms.get_tree(), &"bubo_burst", s.at, Vector3.ZERO, radius * 0.8)
+			arms.InkEffects.play(arms.get_tree(), &"bubo_burst", s.at, Vector3.ZERO, (2.0 + 0.9 * s.size) * 0.8)
 			GameFeel.shake_camera(arms.get_tree(), 0.05 + 0.05 * minf(2.0, s.size))
-		arms.burst(s.at, 0.8 + 0.3 * s.size, 3 + int(s.size * 2.0), false)
-		if scene.crowd.stains:
-			scene.crowd.stains.add(s.at, randf() * 10.0, 1.0 + s.size)
+		arms.burst(s.at, 0.8 + 0.3 * s.size, 2 + int(s.size), false)
+		stain(s.at, 0.40 + 0.30 * s.size)
 	if s.house == null:
 		husks.append(s)
 
 
+## What a burst leaves in the street: little, few of them, and soon dry.
+func stain(at: Vector3, size: float) -> void:
+	if _stain_left > 0.0 or not arms.figures:
+		return
+	_stain_left = 0.45
+	if _stains.size() >= STAINS:
+		_stains.pop_front()
+	_stains.append(Vector4(at.x, size, at.z, clock))
+
+
+## Near the Lead Rat the street is left to the Lead Rat.
+func in_pool(at: Vector3, room := 0.0) -> bool:
+	return bubo != null and Vector2(at.x - lead.position.x, at.z - lead.position.z).length() < POOL + room
+
+
 ## A splash, in three drawings.
 func spurt(at: Vector3, size: float) -> void:
-	if arms.figures and spurts.size() < 40:
+	if arms.figures and spurts.size() < (6 if bubo else 16) and not in_pool(at, 2.0 * size):
 		spurts.append(Vector4(at.x, size, at.z, clock))
 
 
@@ -257,7 +310,7 @@ func _tread() -> void:
 func _sicken() -> void:
 	if veins.is_empty():
 		return
-	var rate := 2.5 + 1.5 * stacks() + (3.0 * titan_stage() if bubo else 0.0)
+	var rate := 4.0 + 2.0 * stacks() + (3.0 * titan_stage() if bubo else 0.0)
 	var dose := (3.0 + 1.5 * stacks()) * minf(6.0, arms.scale_damage())
 	var each := maxi(1, veins.size() / 4)
 	for k in each:
@@ -296,6 +349,7 @@ func tick(delta: float) -> void:
 		return
 	clock += delta
 	_mark_left -= delta
+	_stain_left -= delta
 	_split_now = 0
 	_seed_left -= delta
 	if _seed_left <= 0.0 and stacks() > 0.0:
@@ -318,9 +372,17 @@ func tick(delta: float) -> void:
 			continue
 		if s.split < 0.0 and (s.due <= clock or s.age > s.ripe * (2.2 if bubo else 1.45)):
 			burst(s)
+		if s.split < 0.0 and in_pool(s.at, s.size * 1.35):
+			# What the Lead Rat comes up to goes off at once; what is green dries up.
+			if s.age > s.ripe * 0.5:
+				burst(s, true)
+			else:
+				s.split = OPEN
+				if s.house == null:
+					husks.append(s)
 		if s.split >= 0.0:
 			sores.remove_at(i)
-		elif s.at.distance_squared_to(lead.position) > 50.0 * 50.0:
+		elif s.at.distance_squared_to(lead.position) > 50.0 * 50.0 or bubo and bubo.out_of_view(s.at):
 			s.split = HUSK
 			sores.remove_at(i)
 	for i in range(husks.size() - 1, -1, -1):
@@ -336,7 +398,7 @@ func _prune() -> void:
 	for i in range(veins.size() - 1, -1, -1):
 		var v := veins[i]
 		if v.until == INF and (v.a.split >= 0.0 or v.b.split >= 0.0):
-			v.until = clock + (1.6 if bubo else 2.4)
+			v.until = clock + (0.5 if bubo else 1.4)
 		if v.until <= clock:
 			v.a.links.erase(v.b)
 			v.b.links.erase(v.a)
@@ -351,6 +413,8 @@ func _draw() -> void:
 	var t := floorf(clock * 12.0) / 12.0
 	_ink.set_shader_parameter("clock", t)
 	_ink.set_shader_parameter("wave", bubo.wave if bubo else -100.0)
+	_ink.set_shader_parameter("lead", lead.position)
+	_ink.set_shader_parameter("pool", POOL if bubo else 1.6)
 	var pulse: float = bubo.pulse() if bubo else 0.0
 	for s in sores:
 		var grown := clampf(floorf(s.age * 12.0) / 12.0 / s.ripe, 0.0, 1.0)
@@ -377,10 +441,21 @@ func _draw() -> void:
 			spurts.remove_at(i)
 			continue
 		arms.figures.place("spurt%d" % pose, Transform3D(Basis(Vector3.UP, fposmod(sp.x * 3.1, TAU)).scaled(Vector3.ONE * sp.y), Vector3(sp.x, 0.1, sp.z)))
-	for s in husks:
-		var open := 1.0 + 0.25 * maxf(0.0, 1.0 - s.split * 5.0)
-		var sink := clampf((HUSK - s.split) * 1.2, 0.05, 1.0)
-		arms.figures.place("sore3", Transform3D(Basis(Vector3.UP, s.turn) * Basis.from_scale(Vector3(s.size * open, s.size * sink, s.size * open)), s.at))
+	for i in mini(husks.size(), 12):
+		var s := husks[husks.size() - 1 - i]
+		if in_pool(s.at, s.size):
+			continue
+		# A red hole for an instant, then only where it was, crumbling in three drawings.
+		var dry := clampf((s.split - OPEN) / (HUSK - OPEN), 0.0, 1.0)
+		var wide := s.size * (1.0 + 0.25 * maxf(0.0, 1.0 - s.split * 5.0) if s.split < OPEN else 1.0 - 0.14 * floorf(dry * 3.0))
+		arms.figures.place("sore3" if s.split < OPEN else "sore4", Transform3D(Basis(Vector3.UP, s.turn + 0.5 * floorf(dry * 3.0)).scaled(Vector3.ONE * wide), s.at))
+	for i in range(_stains.size() - 1, -1, -1):
+		var st := _stains[i]
+		var left := DRY - (clock - st.w)
+		if left <= 0.0:
+			_stains.remove_at(i)
+		elif not in_pool(Vector3(st.x, 0, st.z), st.y):
+			arms.figures.place("pox_stain", Transform3D(Basis(Vector3.UP, st.x * 2.3).scaled(Vector3.ONE * st.y * minf(1.0, ceilf(left * 3.0) / 3.0)), Vector3(st.x, 0.06, st.z)))
 
 
 ## Sores hold each other by their veins; a street that is left lets go of them all.

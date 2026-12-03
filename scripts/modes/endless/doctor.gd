@@ -25,6 +25,8 @@ func _finish_flask() -> void:
 	fire.name = "AlchemyFire"
 	fire.position = _flask_at
 	get_parent().add_child(fire)
+	# Its ring, flames and warning mark say it: a solid plate of red hides the street.
+	(fire.get_child(0) as Node3D).hide()
 	var colony := get_tree().get_first_node_in_group("colony") as Colony
 	if colony:
 		colony.hit_rats_in_circle(_flask_at, flask_radius, false, 2.0)

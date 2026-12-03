@@ -11,7 +11,7 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 
-const SORES := 4                # blister, swollen, ripe, split
+const SORES := 5                # blister, swollen, ripe, split, withered
 const MOTHERS := 3              # drawn in, at rest, swollen
 const SIDES := 28
 
@@ -26,9 +26,38 @@ static func _swell(a: float, t: float, high: float, seed_value: float, fat := 0.
 	return Vector3(cos(a) * r - lean, high * sin(t * PI * 0.5), sin(a) * r - lean * 0.6)
 
 
-## One swelling: black at the foot, inflamed above, a bone head on it, the light
-## of the page on its shoulder and the skin stretched round its foot.
-static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, red_from: float, head: float, stretch := 12) -> void:
+## The way `d` from the middle of a swelling, on its skin.
+static func _skin(d: Vector3, high: float, seed_value: float) -> Vector3:
+	return _swell(atan2(d.z, d.x), clampf(atan2(d.y / high, Vector2(d.x, d.z).length()) / (PI * 0.5), 0.0, 1.0), high, seed_value)
+
+
+## The heart that shows through: a torn red patch, a ring of ink and one pale head
+## in it, off the middle and turned to the page.
+static func _heart(trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, wide: float, head := true) -> void:
+	var c := Vector3(-0.16 + 0.10 * sin(seed_value * 2.0), 0.80, 0.50).normalized()
+	var x := c.cross(Vector3.FORWARD).normalized()
+	var y := c.cross(x)
+	var sides := 25
+	for layer in (3 if head else 1):
+		var r: float = [0.62, 0.36, 0.25][layer] * wide
+		var ink: Color = [RED, INK, BONE][layer]
+		for k in sides:
+			var last: Array[Vector3] = []
+			for i in 4:
+				var row: Array[Vector3] = []
+				for e: int in [0, 1]:
+					var a := TAU * ((k + e) % sides) / sides
+					var torn: float = 1.0 + [0.24, 0.10, 0.13][layer] * sin(a * [5.0, 4.0, 3.0][layer] + seed_value * 1.9) + 0.08 * sin(a * 8.0 + seed_value)
+					var d: Vector3 = c + (x * cos(a) + y * sin(a)) * r * torn * i / 3.0
+					row.append(at + _skin(d, high, seed_value) * size * (1.025 + 0.018 * layer))
+				if i:
+					trim.quad(last[0], row[0], row[1], last[1], ink, at - Vector3.UP * size)
+				last = row
+
+
+## One swelling: black, with a red heart in it, the light of the page on its
+## shoulder and the skin stretched round its foot.
+static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, heart: float, head := true, stretch := 12) -> void:
 	var rows := 15
 	for k in SIDES:
 		var a0 := TAU * k / SIDES
@@ -36,40 +65,11 @@ static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, hig
 		for i in rows:
 			var t0 := i / float(rows)
 			var t1 := (i + 1) / float(rows)
-			var mid := (t0 + t1) * 0.5
-			# The inflammation climbs down the sides in tongues.
-			var tongue := red_from + 0.11 * sin(a0 * 4.0 + seed_value) + 0.09 * sin(a0 * 7.0 + seed_value * 1.7)
-			var top := head + 0.020 * sin(a0 * 2.0 + seed_value * 2.0)
-			var ink := INK
-			if mid > top:
-				ink = BONE
-			elif mid > top - 0.075:
-				ink = INK
-			elif mid > tongue:
-				ink = RED
-			b.quad(at + _swell(a0, t0, high, seed_value) * size, at + _swell(a1, t0, high, seed_value) * size, at + _swell(a1, t1, high, seed_value) * size, at + _swell(a0, t1, high, seed_value) * size, ink, at + Vector3.UP * high * size * 0.3)
-	# The skin cracks from its head, and small ones stand round the great one.
-	if head < 1.0:
-		for k in 7:
-			var a := TAU * (k + 0.35 * sin(k * 2.3 + seed_value)) / 7.0
-			var last: Array[Vector3] = []
-			for i in 5:
-				var u := i / 4.0
-				var t := lerpf(head - 0.15, red_from + 0.12 + 0.10 * sin(k * 1.9 + seed_value), u)
-				var w := 0.095 * sin(PI * (0.12 + 0.86 * u)) * (1.0 - 0.6 * u) + 0.006
-				var bend := a + 0.14 * sin(u * 5.0 + k)
-				var row: Array[Vector3] = [at + _swell(bend - w, t, high, seed_value) * size * 1.015, at + _swell(bend + w, t, high, seed_value) * size * 1.015]
-				if i:
-					trim.quad(last[0], row[0], row[1], last[1], INK, at - Vector3.UP * size)
-				last = row
-		for k in 6:
-			var a := seed_value * 1.3 + k * 2.4
-			var p := _swell(a, 0.42 + 0.22 * sin(k * 2.9 + seed_value), high, seed_value)
-			var out := (p - Vector3(0, high * 0.25, 0)).normalized()
-			trim.gem(at + p * size, out, (0.11 + 0.04 * sin(k * 1.7)) * size * 1.55, INK)
-			trim.gem(at + p * size * 1.03, out, (0.11 + 0.04 * sin(k * 1.7)) * size, BONE)
+			b.quad(at + _swell(a0, t0, high, seed_value) * size, at + _swell(a1, t0, high, seed_value) * size, at + _swell(a1, t1, high, seed_value) * size, at + _swell(a0, t1, high, seed_value) * size, INK, at + Vector3.UP * high * size * 0.3)
+	if heart > 0.0:
+		_heart(trim, at, size, high, seed_value, heart, head)
 	# A cut of light on the shoulder turned to the page, and two short ones beside it.
-	for cut: Array in [[3.5, 0.95, 0.34, 0.085], [3.9, 0.45, 0.48, 0.06], [2.7, 0.35, 0.30, 0.055]]:
+	for cut: Array in [[3.35, 1.25, 0.36, 0.10], [3.9, 0.55, 0.52, 0.06], [2.5, 0.40, 0.30, 0.06], [0.2, 0.55, 0.24, 0.05]]:
 		var last: Array[Vector3] = []
 		for i in 6:
 			var t := i / 5.0
@@ -94,17 +94,19 @@ static func sore(figures: Node, stage: int) -> ArrayMesh:
 	var trim := Shrouds.Block.new()
 	match stage:
 		0:
-			_boil(b, trim, Vector3.ZERO, 0.72, 0.42, 0.4, 0.62, 2.0, 9)
+			_boil(b, trim, Vector3.ZERO, 0.72, 0.42, 0.4, 0.55, false, 9)
 		1:
-			_boil(b, trim, Vector3.ZERO, 0.92, 0.80, 1.3, 0.40, 0.93)
-			_boil(b, trim, Vector3(0.85, 0, 0.42), 0.36, 0.62, 2.0, 0.50, 2.0, 0)
+			_boil(b, trim, Vector3.ZERO, 0.92, 0.80, 1.3, 0.80)
+			_boil(b, trim, Vector3(0.85, 0, 0.42), 0.36, 0.62, 2.0, 0.0, false, 0)
 		2:
-			_boil(b, trim, Vector3.ZERO, 1.0, 1.06, 2.2, 0.28, 0.87)
-			_boil(b, trim, Vector3(0.92, 0, 0.46), 0.52, 0.85, 0.8, 0.36, 0.89, 0)
-			_boil(b, trim, Vector3(-0.72, 0, 0.78), 0.40, 0.80, 3.1, 0.40, 0.90, 0)
-			_boil(b, trim, Vector3(0.28, 0, -1.02), 0.34, 0.75, 1.9, 0.5, 2.0, 0)
+			_boil(b, trim, Vector3.ZERO, 1.0, 1.06, 2.2, 1.0)
+			_boil(b, trim, Vector3(0.92, 0, 0.46), 0.52, 0.85, 0.8, 0.0, false, 0)
+			_boil(b, trim, Vector3(-0.72, 0, 0.78), 0.40, 0.80, 3.1, 0.7, false, 0)
+			_boil(b, trim, Vector3(0.28, 0, -1.02), 0.34, 0.75, 1.9, 0.0, false, 0)
 		3:
 			_husk(b, trim)
+		4:
+			return _withered(figures)
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, figures.ink(Color.WHITE, BONE, 0.075))
 	trim.commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
@@ -126,8 +128,10 @@ static func _husk(b: RefCounted, trim: RefCounted) -> void:
 		var tip := m * long + Vector3.UP * 0.05
 		b.quad(top[0], top[1], bend[1], bend[0], INK, Vector3(0, -2, 0))
 		b.tri(bend[0], bend[1], tip, INK, Vector3(0, -2, 0))
-		trim.tri(top[0].lerp(bend[0], 0.4) * 1.01 + Vector3.UP * 0.03, top[1].lerp(bend[1], 0.4) * 1.01 + Vector3.UP * 0.03, m * (long - 0.28) + Vector3.UP * 0.27, RED, Vector3(0, -2, 0))
 		b.tri(top[0], top[1], m * 0.5, INK, Vector3(0, -2, 0))
+		if k % 2:
+			continue
+		trim.tri(top[0].lerp(bend[0], 0.4) * 1.01 + Vector3.UP * 0.03, top[1].lerp(bend[1], 0.4) * 1.01 + Vector3.UP * 0.03, m * (long - 0.28) + Vector3.UP * 0.27, RED, Vector3(0, -2, 0))
 	for k in SIDES:
 		var a0 := TAU * k / SIDES
 		var a1 := TAU * (k + 1) / SIDES
@@ -135,6 +139,42 @@ static func _husk(b: RefCounted, trim: RefCounted) -> void:
 		var p1 := Vector3(cos(a1), 0, sin(a1))
 		trim.quad(p0 * 0.64 + Vector3.UP * 0.36, p1 * 0.64 + Vector3.UP * 0.36, p1 * 0.40 + Vector3.UP * 0.14, p0 * 0.40 + Vector3.UP * 0.14, RED if k % 4 else INK, Vector3(0, -2, 0))
 		trim.tri(p0 * 0.40 + Vector3.UP * 0.14, p1 * 0.40 + Vector3.UP * 0.14, Vector3.UP * 0.05, INK, Vector3(0, -2, 0))
+
+
+## What is left of one: its outline, torn, in bone with a hair of ink round it.
+static func _withered(figures: Node) -> ArrayMesh:
+	var b := Shrouds.Block.new()
+	for part in 5:
+		var last: Array[Vector3] = []
+		for i in 7:
+			var a := TAU * (part + 0.10 + 0.70 * i / 6.0) / 5.0
+			var r := 1.04 + 0.14 * sin(a * 5.0 + 1.0) + 0.07 * sin(a * 9.0)
+			var w := 0.075 * sin(PI * (0.08 + 0.84 * i / 6.0))
+			var out := Vector3(cos(a), 0, sin(a))
+			var row: Array[Vector3] = [out * (r - w) + Vector3.UP * 0.10, out * (r + w) + Vector3.UP * 0.10]
+			if i:
+				b.quad(last[0], row[0], row[1], last[1], BONE, Vector3(0, -3, 0))
+			last = row
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, figures.ink(Color.WHITE, INK, 0.03))
+	return mesh
+
+
+## A small torn blot with two drops off it, flat in the street.
+static func stain(figures: Node) -> ArrayMesh:
+	var b := Shrouds.Block.new()
+	for k in 14:
+		var rim: Array[Vector3] = []
+		for e: int in [0, 1]:
+			var a := TAU * (k + e) / 14.0
+			rim.append(Vector3(cos(a), 0, sin(a) * 0.8) * (0.72 + 0.22 * sin(a * 5.0) + 0.14 * sin(a * 3.0 + 1.0)))
+		b.tri(Vector3.ZERO, rim[0], rim[1], RED, Vector3(0, -3, 0))
+	for c: Vector3 in [Vector3(1.15, 0, 0.3), Vector3(-0.75, 0, 0.95)]:
+		for k in 6:
+			b.tri(c, c + Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0)) * 0.13, c + Vector3(cos(TAU * (k + 1) / 6.0), 0, sin(TAU * (k + 1) / 6.0)) * 0.13, RED, Vector3(0, -3, 0))
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
+	return mesh
 
 
 ## What comes out of one as it splits, in three drawings: up, over, and down again.
@@ -182,14 +222,7 @@ static func bladder(figures: Node, pose: int) -> ArrayMesh:
 			var corner := []
 			for c: Array in [[0, 0], [1, 0], [1, 1], [0, 1]]:
 				corner.append(_ball(TAU * (k + c[0]) / sides, PI * (i + c[1]) / rows, seed_value))
-			var a := TAU * (k + 0.5) / sides
-			var down := PI * (i + 0.5) / rows
-			var ink := INK
-			if down < 1.25 + 0.35 * sin(a * 3.0 + seed_value) and down > 0.22:
-				ink = RED
-			if sin(a * 2.0 + down * 2.6 + seed_value) > 0.86:
-				ink = INK
-			b.quad(corner[0], corner[1], corner[2], corner[3], ink, Vector3.ZERO)
+			b.quad(corner[0], corner[1], corner[2], corner[3], INK, Vector3.ZERO)
 	for cut: Array in [[2.3, 0.9, 0.75, 0.10], [2.9, 0.4, 1.0, 0.07], [0.6, 0.35, 0.7, 0.05]]:
 		var last: Array[Vector3] = []
 		for i in 6:
@@ -200,11 +233,16 @@ static func bladder(figures: Node, pose: int) -> ArrayMesh:
 			if i:
 				trim.quad(last[0], row[0], row[1], last[1], BONE, Vector3.ZERO)
 			last = row
-	# Sores on it.
-	for s: Array in [[0.9, 0.9, 0.20], [-0.4, 1.25, 0.16], [2.2, 1.35, 0.17], [4.2, 0.8, 0.14]]:
-		var p := _ball(s[0], s[1], seed_value)
-		trim.gem(p * 0.98, p.normalized(), s[2] * 1.35, INK)
-		trim.gem(p * 1.04, p.normalized(), s[2], BONE)
+	# The same heart in it as in every sore.
+	for layer in 3:
+		var r: float = [0.62, 0.34, 0.22][layer]
+		for k in 16:
+			var rim: Array[Vector3] = []
+			for e: int in [0, 1]:
+				var a := TAU * (k + e) / 16.0
+				var d: Vector3 = Vector3(-0.1, 0.85, 0.5).normalized() + (Vector3.RIGHT * cos(a) + Vector3(0, -0.5, 0.86) * sin(a)) * r * (1.0 + 0.16 * sin(a * 5.0 + seed_value))
+				rim.append(d.normalized() * Vector3(1, 0.9, 1) * (1.08 + 0.03 * layer))
+			trim.tri(Vector3(-0.1, 0.78, 0.5) * (1.10 + 0.03 * layer), rim[0], rim[1], [RED, INK, BONE][layer], Vector3.ZERO)
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, figures.ink(Color.WHITE, BONE, 0.07))
 	trim.commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
@@ -225,10 +263,10 @@ static func mother(figures: Node, pose: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	var full: float = [0.90, 1.0, 1.13][pose]
-	_boil(b, trim, Vector3(0, 0.5, -0.1), 1.12 * full, 1.0 * full, 2.2, 0.26, 0.88, 0)
+	_boil(b, trim, Vector3(0, 0.5, -0.1), 1.55 * full, 1.05 * full, 2.2, 1.0, true, 0)
 	for lobe: Array in [[0.35, 1.42, 1.02, 1.4], [1.55, 1.32, 0.94, 0.6], [2.75, 1.46, 1.08, 2.6], [3.95, 1.30, 0.86, 3.3], [5.2, 1.44, 0.98, 1.0], [0.95, 2.05, 0.46, 0.2], [2.15, 2.1, 0.52, 1.9], [4.6, 2.0, 0.44, 2.4]]:
 		var at: Vector3 = Vector3(cos(lobe[0]), 0, sin(lobe[0])) * lobe[1]
-		_boil(b, trim, at, lobe[2] * full, 0.92 * full, lobe[3], 0.34, 0.89, 0)
+		_boil(b, trim, at, lobe[2] * full, 0.80 * full, lobe[3], 0.62 if lobe[1] > 2.0 else 0.0, false, 0)
 	# Splits between the lobes, and what is in there.
 	for k in 5:
 		var a := 0.95 + TAU * k / 5.0
@@ -238,6 +276,10 @@ static func mother(figures: Node, pose: int) -> ArrayMesh:
 		var foot := out * 1.95 + Vector3.UP * 0.30
 		var top := out * 0.95 + Vector3.UP * 1.25 * full
 		trim.tri(foot - across * gap * 2.2, foot + across * gap * 2.2, top, INK, Vector3(0, -2, 0))
+		# The seams between the lobes hold a little light.
+		for side: float in [-1.0, 1.0]:
+			var edge := across * side * (0.34 + 0.06 * pose)
+			trim.tri(foot + edge + out * 0.12, foot + edge * 1.35 + out * 0.10, top + out * 0.42 + across * side * 0.10 + Vector3.UP * 0.06, BONE, Vector3(0, -2, 0))
 		for side: float in [-1.0, 1.0]:
 			trim.gem(foot.lerp(top, 0.18) + across * side * 0.13 + out * 0.10, (out + Vector3.UP * 1.2).normalized(), 0.10, RED)
 	# Roots.
@@ -245,17 +287,19 @@ static func mother(figures: Node, pose: int) -> ArrayMesh:
 		var a := TAU * (k + rng.randf_range(0.1, 0.9)) / 9.0
 		var out := Vector3(cos(a), 0, sin(a))
 		var across := Vector3(-out.z, 0, out.x)
-		var long := rng.randf_range(3.4, 4.8)
+		var long := rng.randf_range(2.7, 3.5)
 		var bend := rng.randf_range(-0.8, 0.8)
 		var path := []
 		for i in 6:
 			var t := i / 5.0
 			path.append(out * lerpf(1.6, long, t) + across * (bend * t * t + 0.22 * sin(t * 7.0 + k)) + Vector3.UP * (0.36 * (1.0 - t) + 0.10))
-		b.tube(path, [0.46 * full, 0.40 * full, 0.31, 0.23, 0.14, 0.02], INK, 6)
+		b.tube(path, [0.40 * full, 0.34 * full, 0.24, 0.16, 0.09, 0.02], INK, 6)
 		for i in 4:
 			var p: Vector3 = path[i + 1]
+			if (i + k) % 2:
+				continue
 			var size := 0.30 - 0.05 * i
-			trim.tri(p + Vector3.UP * size + across * 0.05 - out * 0.2, p + Vector3.UP * size - across * 0.05 - out * 0.2, p + Vector3.UP * size * 0.9 + out * 0.25, RED if (i + k) % 2 else BONE, p - Vector3.UP * 3.0)
+			trim.tri(p + Vector3.UP * size + across * 0.05 - out * 0.2, p + Vector3.UP * size - across * 0.05 - out * 0.2, p + Vector3.UP * size * 0.9 + out * 0.25, BONE, p - Vector3.UP * 3.0)
 	# The street it came up through.
 	for k in 34:
 		var a := TAU * (k + rng.randf_range(0.0, 0.7)) / 34.0
