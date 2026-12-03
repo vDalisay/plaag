@@ -9,18 +9,21 @@ var foe: Node
 var queue := PackedStringArray()
 var which := ""
 var rats := -1
+var build := "typical"
 var ward := 0
 var film := false
 var seen := {}
-var began := 0.0
+var endurance := false
+var staged_ward_only := false
 var lost := 0
 var ending := false
 var sample := 10.0
 var elapsed := 0.0
 var lead_wounds := 0
-var born := 0
 var empty_corners := 0
 var samples := 0
+var staging := false
+var ready_at := 0.0
 
 
 func setup(probe: Node, args: PackedStringArray) -> void:
@@ -31,8 +34,12 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 			queue = a.trim_prefix("--raid=").split(",", false)
 		elif a.begins_with("--raid-rats="):
 			rats = maxi(0, int(a.get_slice("=", 1)))
+		elif a.begins_with("--raid-build="):
+			build = a.get_slice("=", 1)
 		elif a.begins_with("--ward="):
 			ward = {"60": 1, "25": 2}.get(a.get_slice("=", 1), 0)
+	endurance = args.has("--raid-endurance")
+	staged_ward_only = ward != 0 and args.has("--ward-only")
 	film = args.has("--raid-film") and DisplayServer.get_name() != "headless"
 	if args.has("--raid-gentle"):
 		Settings.effects_level = 0
@@ -40,12 +47,21 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 	if root.has_meta("raid_queue"):
 		queue = root.get_meta("raid_queue")
 		root.remove_meta("raid_queue")
-	which = queue[0]
+	if queue.is_empty():
+		probe.get_tree().quit(2)
+		return
+	var case := queue[0].split(":")
+	which = case[0]
+	if case.size() > 1:
+		build = case[1]
+	if case.size() > 2:
+		rats = int(case[2])
 	queue.remove_at(0)
-	if not COUNT.has(which):
+	if not COUNT.has(which) or build not in ["weak", "typical", "strong"]:
 		push_error("Unknown raid " + which)
 		probe.get_tree().quit(2)
 		return
+	seed(game.world_seed)
 	game.church.next = 4
 	game._spawner._next_hunt = INF
 	game.next_hand = INF
@@ -53,7 +69,13 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 	game._rat.bot_mode = false
 	probe.add_child(self)
 	process_mode = PROCESS_MODE_PAUSABLE
-	game._rat.hurt.connect(func(_hp): lead_wounds += 1)
+	game._rat.hurt.connect(_wounded)
+
+
+func _wounded(_hp: float) -> void:
+	lead_wounds += 1
+	if endurance:
+		game._rat.health = game._rat.max_health
 
 
 func _start() -> void:
@@ -62,8 +84,9 @@ func _start() -> void:
 	game.hunts = maxi(0, floori(hour / 240.0) - 1)
 	game.level = 8
 	game.effects.apply({})
-	var at: Vector3 = game.squares.prepare(game)
-	game._rat.position = at + Vector3(3.0, 0, 0)
+	var kit := {"weak": [], "typical": ["gnaw", "rend", "teeth"], "strong": ["gnaw", "gnaw", "gnaw", "rend", "rend", "hollow", "reach", "teeth"]}
+	for id: String in kit[build]:
+		game._chosen(id)
 	var count: int = COUNT[which] if rats < 0 else rats
 	var sim: ColonySim = game._colony.sim
 	for i in maxi(0, count - sim.rat_count()):
@@ -73,14 +96,23 @@ func _start() -> void:
 	sim.relayout()
 	game._colony.settle()
 	game._camera.snap()
-	if game.hunters.SCENES.has(which):
+	var menu := game.get_node_or_null("DevMenu") if film and ward else null
+	if menu:
+		menu.toggle()
+		menu._ward.select(ward)
+		var title: String = game.hunters.NAMES[which] if game.hunters.SCENES.has(which) else game.church.TITLES[game.church.ORDER.find(which)]
+		for button: Button in menu.find_children("*", "Button", true, false):
+			if button.text == title:
+				button.pressed.emit()
+				break
+		foe = game._spawner.exterminator if game.hunters.SCENES.has(which) else game.church.active[which]
+	elif game.hunters.SCENES.has(which):
 		foe = game.call_hunter(which)
 	else:
 		game.church.spawn(which)
 		foe = game.church.active[which]
-	if ward:
+	if ward and not menu:
 		foe.raid.start_at(ward)
-	began = game.director.elapsed
 	lost = game._colony.losses
 	foe.raid.meter.died.connect(_finish.bind(true))
 	print("RAID_OPEN ", which, " rats=", sim.rat_count(), " hour=", hour, " half=", foe.raid.resistance, " bite=", game._colony.bite_chunk)
@@ -90,7 +122,17 @@ func _physics_process(delta: float) -> void:
 	if ending:
 		return
 	if not foe:
-		if game.director.elapsed >= 1.0:
+		if not staging and game.director.elapsed >= 1.0:
+			var at: Vector3 = game.squares.prepare(game)
+			game._rat.position = at + Vector3(3.0, 0, 0)
+			game._camera.snap()
+			staging = true
+			ready_at = game.director.elapsed + 4.0
+		elif staging and game.director.elapsed >= ready_at:
+			var lead: Vector3 = game._rat.position
+			if game._colony.nav.is_blocked_xy(lead.x, lead.z):
+				var free: Vector2 = game._colony.nav.resolve_xy(Vector2(lead.x, lead.z))
+				game._rat.position = Vector3(free.x, 0, free.y)
 			_start()
 		return
 	if game.director.has_ended() or elapsed > 180.0:
@@ -123,34 +165,46 @@ func _physics_process(delta: float) -> void:
 			else:
 				action = "objectives"
 		var key := "%s-%d-%s" % [which, raid.phase, action]
-		if action != "" and not seen.has(key):
+		if action != "" and elapsed > 0.35 and not seen.has(key):
 			seen[key] = true
 			driver._expose(key)
+	if staged_ward_only and raid.cleared > 0 and raid.exhausted < 2.5:
+		_finish(true)
+		return
 	sample -= delta
 	if sample <= 0.0:
 		sample = 10.0
-		print("RAID_SAMPLE ", which, " age=", snappedf(elapsed, 0.1), " infection=", snappedf(raid.meter.value, 0.1), " ward=", raid.phase, " progress=", raid.steps, " raw=", snappedf(raid.meter._raw, 1.0), " distance=", snappedf(off.length(), 0.1))
+		print("RAID_SAMPLE ", which, " age=", snappedf(elapsed, 0.1), " infection=", snappedf(raid.meter.value, 0.1), " ward=", raid.phase, " progress=", raid.steps, " raw=", snappedf(raid.meter._raw, 1.0), " distance=", snappedf(off.length(), 0.1), " rats=", game._colony.sim.rat_count(), " lead_bite=", game._rat._bite.chunk)
 		if DisplayServer.get_name() != "headless":
-			var cam: Camera3D = game._camera
-			var rect := get_viewport().get_visible_rect()
-			for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
-				var pixel := rect.size * uv
-				var p: Variant = Plane(Vector3.UP, 0).intersects_ray(cam.project_ray_origin(pixel), cam.project_ray_normal(pixel))
-				if p != null:
-					samples += 1
-					empty_corners += int(not game.chunks.has(game.coordinate_at(p)))
+			_sample_corners()
+
+
+func _sample_corners() -> void:
+	var cam: Camera3D = game._camera
+	var rect := get_viewport().get_visible_rect()
+	for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+		var pixel := rect.size * uv
+		var p: Variant = Plane(Vector3.UP, 0).intersects_ray(cam.project_ray_origin(pixel), cam.project_ray_normal(pixel))
+		if p != null:
+			samples += 1
+			empty_corners += int(not game.chunks.has(game.coordinate_at(p)))
 
 
 func _finish(won: bool) -> void:
 	if ending:
 		return
 	ending = true
+	if DisplayServer.get_name() != "headless":
+		_sample_corners()
 	var raid: Node = foe.raid
-	print("RAID_RESULT ", JSON.stringify({"kind": which, "won": won, "rats": COUNT[which] if rats < 0 else rats, "seconds": snappedf(elapsed, 0.1), "losses": game._colony.losses - lost, "ward_seconds": snappedf(raid.ward_seconds, 0.1), "ward_percent": snappedf(100.0 * raid.ward_seconds / maxf(elapsed, 0.01), 0.1), "safe": [raid.reachable_checks, raid.checks], "max_walk": snappedf(raid.max_walk, 0.1), "wards_cleared": raid.cleared, "unloaded_corners": [empty_corners, samples], "viewport": str(game.get_window().size)}))
+	print("RAID_RESULT ", JSON.stringify({"kind": which, "build": build, "won": won, "rats": COUNT[which] if rats < 0 else rats, "seconds": snappedf(elapsed, 0.1), "losses": game._colony.losses - lost, "lead_wounds": lead_wounds, "felled": game.effects.arms.titan.felled, "ward_seconds": snappedf(raid.ward_seconds, 0.1), "ward_percent": snappedf(100.0 * raid.ward_seconds / maxf(elapsed, 0.01), 0.1), "safe": [raid.reachable_checks, raid.checks], "evaded": [raid.evaded, raid.blows], "max_walk": snappedf(raid.max_walk, 0.1), "wards_cleared": raid.cleared, "unloaded_corners": [empty_corners, samples], "viewport": str(game.get_window().size)}))
 	for key in ["move_right","move_left","move_up","move_down","surge"]:
 		Input.action_release(key)
+	var root := get_tree().root
+	if not won:
+		root.set_meta("raid_failed", true)
 	if queue.is_empty():
-		get_tree().quit(int(not won))
+		get_tree().quit(int(root.has_meta("raid_failed")))
 	else:
 		get_tree().root.set_meta("raid_queue", queue)
 		get_tree().reload_current_scene.call_deferred()

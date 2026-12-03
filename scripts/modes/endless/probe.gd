@@ -695,7 +695,7 @@ func _process(delta: float) -> void:
 		nearby = false
 	if church_bot and not game.church.active.is_empty():
 		var foe: Node = game.church.active.values()[0]
-		var to: Vector3 = foe.bait() - p
+		var to: Vector3 = (foe.raid.bait() if foe.raid.active else foe.bait()) - p
 		to.y = 0.0
 		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
 		nearby = to.length() < 7.0
@@ -921,6 +921,9 @@ func _film(elapsed: float) -> void:
 		_expose("battered_" + game.abomination)
 	if film_tide and game.abomination == "tide":
 		var tide = game.effects.arms.titan.god
+		var giants = game.effects.arms.giants
+		if OS.get_cmdline_user_args().has("--film-king") and not giants.king:
+			giants.feed(giants.KNOT)
 		if tide and tide.rearing() and tide.page and tide.page.visible:
 			var c: Dictionary = tide.crests[0]
 			var slot := clampi(int((elapsed - game.awakened_at) / 8.0), 0, maxi(0, rats.size() - 1))
@@ -942,7 +945,7 @@ func _film(elapsed: float) -> void:
 				var id := "n%04d_%s" % [int(rats[slot]) if rats.size() else 0, phase]
 				if not captures.has(id):
 					captures[id] = true
-					print("TIDE_FILM ", id, " count=", game._colony.sim.rat_count(), " width=", tide.width, " height=", tide.height, " reach=", tide.reach, " thrown=", tide.thrown)
+					print("TIDE_FILM ", id, " count=", game._colony.sim.rat_count(), " width=", tide.width, " height=", tide.height, " reach=", tide.reach, " thrown=", tide.thrown, " king=", giants.king, " king_offset=", giants.king_at.distance_to(game._rat.position))
 					_expose(id)
 	if not film_house and game.awakening.playing() and (film.size() or film_awake.size()):
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
