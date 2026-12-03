@@ -1,11 +1,9 @@
 extends RefCounted
-## One wing, laid out feather by feather along an arm of three bones, flat to the
-## page. Angles are degrees for the right wing, 0 to the right and 90 up the page;
-## the left one is the same thing mirrored.
+## One wing, laid out along an arm of three bones, flat to the page: seven great
+## scythes of feathers of unequal length with gaps between them, three short ones
+## over their roots, and only three of the ten are cut. Angles are degrees for the
+## right wing, 0 to the right and 90 up the page; the left one is mirrored.
 
-const FLIGHT := 16
-const COVERTS := 11
-const SMALL := 7
 ## bones of the arm, the way of the feathers at the shoulder and at the tip
 const WIDE := {
 	"fold": [82.0, -50.0, -84.0, -104.0, -92.0],
@@ -17,8 +15,8 @@ const WIDE := {
 	"slack": [-12.0, -40.0, -30.0, -112.0, -50.0],
 }
 const UPPER := {
-	"veil": [58.0, 88.0, 112.0, 123.0, 125.0],
-	"open": [70.0, 60.0, 64.0, 14.0, 64.0],
+	"veil": [62.0, 112.0, 170.0, -66.0, -98.0],
+	"open": [46.0, 30.0, 22.0, -24.0, 22.0],
 	"slack": [40.0, 10.0, -20.0, -80.0, -34.0],
 }
 const LOWER := {
@@ -26,6 +24,11 @@ const LOWER := {
 	"open": [-24.0, -42.0, -58.0, -92.0, -58.0],
 	"slack": [-40.0, -70.0, -70.0, -100.0, -78.0],
 }
+## Where a great feather roots, how long it is, whether it has the cut.
+const GREAT := [[0.10, 0.50, false], [0.25, 0.74, true], [0.40, 0.62, false], [0.55, 0.92, false], [0.70, 0.78, true], [0.85, 1.12, false], [0.985, 0.95, true]]
+const SHORT := [[0.18, 0.42], [0.46, 0.50], [0.74, 0.40]]
+## The small wings: three blades.
+const SMALL := [[0.30, 0.62, false], [0.66, 0.86, true], [0.98, 1.0, false]]
 
 
 ## Eases a pose on towards another, for one drawing.
@@ -53,8 +56,7 @@ static func along(pose: Array, long: float, u: float) -> Vector2:
 
 ## `shed` 0..1 of its feathers are gone. `feathers` scales how long they are.
 static func lay(cast: Node, shoulder: Vector2, side: float, long: float, pose: Array, z: float, feathers: float, tick: int, shed := 0.0, seed_value := 0) -> void:
-	# The broad leading edge carries the flight feathers through the elbow.
-	# Its three overlapping pieces follow the same joints as the quills.
+	var small := feathers > 0.8
 	for k in 3:
 		if shed > 0.96 - k * 0.20:
 			continue
@@ -62,27 +64,38 @@ static func lay(cast: Node, shoulder: Vector2, side: float, long: float, pose: A
 		var end := along(pose, long, [0.26, 0.60, 1.0][k])
 		var d := end - start
 		var angle := atan2(d.y, side * d.x)
-		var basis := Basis(Vector3.BACK, angle) * Basis.from_scale(Vector3(d.length() * 1.13, long * [0.078, 0.080, 0.053][k], 1))
-		cast.place("pinion", Transform3D(basis, Vector3(side * (shoulder.x + start.x), shoulder.y + start.y, z - 0.25)))
-	for row in 3:
-		var n: int = [FLIGHT, COVERTS, SMALL][row]
-		var key: String = ["feather0", "feather1", "feather2"][row]
-		for i in n:
-			var u := (i + 0.5) / n
-			if shed > 0.0:
-				var nick := fposmod(sin(i * 37.0 + row * 91.0 + seed_value * 13.0) * 431.7, 1.0)
-				if 0.74 * (1.0 - u) + 0.26 * nick < shed:
-					continue
-			var at := along(pose, long, u * (0.985 if row == 0 else 0.93 if row == 1 else 0.96))
-			var way := lerpf(pose[3], pose[4], pow(u, 1.25 if row == 0 else 1.1))
-			# The wind of it: never two drawings alike.
-			way += 1.1 * sin(float(i) * 1.7 + float(tick) * 1.9 + seed_value) + (3.0 if row == 2 else 0.0)
-			var size := long * feathers * lerpf(0.23, 0.43, pow(sin(PI * clampf(0.18 + u * 0.62, 0.0, 1.0)), 1.2))
-			size *= [1.0, 0.52, 0.27][row]
-			size *= 0.93 + 0.07 * sin(i * 2.3)
-			var a := deg_to_rad(way)
-			if side < 0.0:
-				a = PI - a
-				at.x = -at.x
-			var thick: float = size * [1.48, 1.62, 1.65][row]
-			cast.place(key, Transform3D(Basis(Vector3.BACK, a - PI * 0.5) * Basis.from_scale(Vector3(thick, size, 1.0)), Vector3(shoulder.x * side + at.x, shoulder.y + at.y, z + row * 0.30 + u * 0.22)))
+		var basis := Basis(Vector3.BACK, angle) * Basis.from_scale(Vector3(d.length() * 1.04, long * ([0.052, 0.046, 0.030][k] if not small else 0.07), 1))
+		cast.place("pinion" if side > 0.0 else "pinionm", Transform3D(basis, Vector3(side * (shoulder.x + start.x), shoulder.y + start.y, z + 0.10)))
+	var suffix := "" if side > 0.0 else "m"
+	var rows: Array = SMALL if small else GREAT
+	for i in rows.size():
+		var u: float = rows[i][0]
+		if _gone(u, i, shed, seed_value):
+			continue
+		var size: float = long * feathers * float(rows[i][1]) * (0.43 if not small else 0.72)
+		_feather(cast, "feather3" if rows[i][2] else "feather0", suffix, shoulder, side, along(pose, long, u * 0.985), _way(pose, u, i, tick, seed_value), size, 1.05, z - 0.5 + 0.06 * i)
+	if small:
+		return
+	for i in SHORT.size():
+		var u: float = SHORT[i][0]
+		if _gone(u, i + 9, shed, seed_value):
+			continue
+		_feather(cast, "feather2", suffix, shoulder, side, along(pose, long, u), _way(pose, u, i + 5, tick, seed_value) + 5.0, long * feathers * float(SHORT[i][1]) * 0.43, 1.2, z - 0.1)
+
+
+static func _gone(u: float, i: int, shed: float, seed_value: int) -> bool:
+	var nick := fposmod(sin(i * 37.0 + seed_value * 13.0) * 431.7, 1.0)
+	return shed > 0.0 and 0.74 * (1.0 - u) + 0.26 * nick < shed
+
+
+## The wind of it: never two drawings alike.
+static func _way(pose: Array, u: float, i: int, tick: int, seed_value: int) -> float:
+	return lerpf(pose[3], pose[4], pow(u, 1.2)) + 1.2 * sin(i * 1.7 + float(tick) * 1.9 + seed_value) + 4.0 * sin(i * 2.9)
+
+
+static func _feather(cast: Node, key: String, suffix: String, shoulder: Vector2, side: float, at: Vector2, way: float, size: float, thick: float, z: float) -> void:
+	var a := deg_to_rad(way)
+	if side < 0.0:
+		a = PI - a
+		at.x = -at.x
+	cast.place(key + suffix, Transform3D(Basis(Vector3.BACK, a - PI * 0.5) * Basis.from_scale(Vector3(size * thick, size, 1.0)), Vector3(shoulder.x * side + at.x, shoulder.y + at.y, z)))

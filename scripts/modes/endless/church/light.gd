@@ -37,7 +37,7 @@ class Patch extends RefCounted:
 			middle += Vector3(axis.x, 0, axis.y) * size.x * 0.5
 			extent = axis.abs() * size.x * 0.5 + axis.orthogonal().abs() * size.y
 		# Only shade the lane's projected bounds, including the roof displacement.
-		extent += Vector2.ONE * 1.6
+		extent += Vector2.ONE * 2.6
 		node.transform = Transform3D(Basis.from_scale(Vector3(extent.x * 2.0, 1, extent.y * 2.0 + 10.0)), middle + Vector3(0, 0.05, -4.0))
 
 
@@ -88,6 +88,17 @@ var _free: Array[MeshInstance3D] = []
 var _clock := 0.0
 
 
+## What stands over the street at `plane` hides the light behind it.
+func behind(plane: Node3D, reach: float) -> void:
+	var n := plane.global_basis.z.normalized()
+	var at := plane.global_position
+	for p in patches:
+		if p.ink:
+			p.ink.set_shader_parameter("slab", Vector4(n.x, n.y, n.z, n.dot(at)))
+			p.ink.set_shader_parameter("slab_at", Vector2(at.x, at.z))
+			p.ink.set_shader_parameter("slab_reach", reach)
+
+
 func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, over := 0) -> Patch:
 	var p := Patch.new()
 	p.kind = kind
@@ -102,6 +113,7 @@ func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, over := 0) -> Pat
 		p.ink.set_shader_parameter("count", 1)
 		p.ink.set_shader_parameter("seed", 0.0)
 		p.ink.set_shader_parameter("hole", 1.2)
+		p.ink.set_shader_parameter("slab_reach", 0.0)
 		node.show()
 	p.put(at, dir, size)
 	p.warn(0.0)

@@ -35,4 +35,8 @@ Break along the block's own cuts: timbers, boards, strips, with bone end-grain. 
 
 ## Light, fire, smoke
 
-Fire: red tongues, black rim, bone heart, five drawings. Holy light is cut too: rays with torn edges in bone and enemy ink over a black torn ground. Never pure white, never a flood that hides the street. Smoke: black curls with one bone cut, `smoke_0/1`, never a ball of alpha.
+Fire: red tongues, black rim, bone heart, five drawings. Holy light is cut too: rays with torn edges in bone and enemy ink over a black torn ground. Never pure white, never a flood that hides the street.
+
+Light is drawn by the dark round it. `shaders/church/light.gdshader` is the pattern: bare bone paper inside an edge of torn strokes, black strokes running away from that edge and dying (as long as the opening is wide, no more), a few black gouges running in, and everything that was black on the page stays black so that what dies in it is seen. Walls and roofs are only cut by it, never filled. A light that floods the page is wedges from one point with the town left between them. Its warning is the same torn edge as a rim with strokes driven in from it; the ink colour lies in the strokes, never as a fill.
+
+ Smoke: black curls with one bone cut, `smoke_0/1`, never a ball of alpha.

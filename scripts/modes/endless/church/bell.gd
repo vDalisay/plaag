@@ -413,6 +413,8 @@ func draw() -> void:
 		match s.role:
 			"ringer":
 				_draw_ringer(s, frame_xf, shown)
+			"pull" when bearing() != "" and not over:
+				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "tired_" + s.hood)
 			"pull":
 				put(s, "pull%d" % (frame(rolled + s.post.x * 0.2, 1.6) if state == ROLL else 1) if not over else "pull0")
 			"censer":
@@ -450,6 +452,10 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
 			pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
 		HANGING:
 			pose = "ring2" if left > HANGS * 0.75 else "ring3" if frame(clock, 2.0, 2) else "ring2"
+	if bearing() == "ward":
+		pose = "ring0" if frame(clock, 2.0, 2) else "ring1"
+	elif bearing() == "exhausted":
+		pose = "ring3" if frame(clock, 1.5, 2) else "ring2"
 	if over:
 		return
 	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), 0, 0) if state == HANGING else Vector3.ZERO

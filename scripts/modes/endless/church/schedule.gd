@@ -81,12 +81,12 @@ func _print(all_now := true) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	for key: String in _blocks.keys():
-		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12))
+		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12), _blocks[key].throws)
 		_blocks.erase(key)
 		if not all_now:
 			return
 	for key: String in _angel.keys():
-		var flat: bool = key == "pinion" or key.begins_with("feather") or key.begins_with("eye") or key.begins_with("halo") or key.begins_with("sword")
+		var flat: bool = key == "pinion" or key.begins_with("feather") or key.begins_with("eye") or key.begins_with("halo") or key.begins_with("sword") or key.begins_with("mask")
 		seraph.pool(key, _angel[key].mesh(seraph, 0.10 if flat else 0.12, 16.0, 1, flat), Seraph.SLOTS.get(key, 1))
 		_angel.erase(key)
 		if not all_now:
@@ -204,7 +204,7 @@ func unseen() -> Array:
 	var marks := []
 	for kind: String in active:
 		var actor: Encounter = active[kind]
-		marks.append([actor.position + Vector3.UP, "bell_1" if kind == "bell" else kind, actor.burns(game._rat.position)])
+		marks.append([actor.position + Vector3.UP, "bell_roch" if kind == "bell" else kind, actor.burns(game._rat.position)])
 	return marks
 
 

@@ -435,6 +435,8 @@ func draw() -> void:
 			pose = "inq_strike" if left > 1.2 else "inq_stagger1" if left > 0.35 else "inq_stand"
 		PRAY:
 			pose = "inq_pray%d" % frame(clock, 2.0, 2)
+	if bearing() != "":
+		pose = "inq_%s%d" % [bearing(), frame(clock, 2.0, 2)]
 	if over:
 		if _fell < 1.25:
 			cast.place("inq_stagger1" if beat % 4 < 2 else "inq_stagger2", stand(position, him.yaw, BIG))
@@ -447,7 +449,7 @@ func draw() -> void:
 	else:
 		var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0, 0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
 		cast.place(pose, stand(position + jolt, him.yaw, BIG))
-		if state in [OPEN, REEL, HAUL] and pose not in ["inq_strike"]:
+		if state in [OPEN, REEL, HAUL] and pose != "inq_strike" and bearing() == "":
 			# The cross stands where he dropped it.
 			cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3.ONE * BIG * 0.9), position + Basis(Vector3.UP, him.yaw) * Vector3(1.7, 0, 0.5)))
 		_draw_chain()

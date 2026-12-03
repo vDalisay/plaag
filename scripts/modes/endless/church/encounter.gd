@@ -265,6 +265,18 @@ func put(s: Soul, pose: String) -> void:
 		cast.place("fall_" + s.hood, Transform3D(Basis(Vector3.UP, s.yaw + s.spin) * Basis(Vector3.RIGHT, -1.45) * Basis.from_scale(Vector3.ONE * s.size), s.global_position + Vector3.UP * 0.32))
 
 
+## How a Ward has it stand: "ward" while nothing gets in, "exhausted" while it is
+## spent, "" otherwise (and wherever there are no Wards).
+func bearing() -> String:
+	var held: Variant = get("raid")
+	if over or held == null:
+		return ""
+	if held.get("active") == true:
+		return "ward"
+	var spent: Variant = held.get("exhausted")
+	return "exhausted" if spent != null and float(spent) > 0.0 else ""
+
+
 # ------------------------------------------------------------------ the streets
 func along(from: Vector3) -> Vector3:
 	var dir: Vector3 = crowd.minds.paths.toward(from)
