@@ -1,0 +1,90 @@
+extends Control
+## Where the places of a run lie that are not in the picture: at the edge, a cut
+## arrow and the place's own board behind it. Two or three, never more than four.
+
+## At 720 lines.
+const INSET := Vector2(54, 52)
+const APART := 74.0
+
+var rites: Node3D
+
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func _draw() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or rites == null or rites.scene.director.has_ended():
+		return
+	var local := get_global_transform_with_canvas().affine_inverse()
+	var taken: Array[Vector2] = []
+	var u := size.y / 720.0
+	var beat := floorf(Time.get_ticks_msec() * 0.012)
+	for mark: Dictionary in rites.beyond():
+		var p := local * cam.unproject_position(mark.at)
+		var board: MeshInstance3D = mark.board
+		if board.visible:
+			var extent := (board.global_basis.x + board.global_basis.y) * 0.45
+			var corner := local * cam.unproject_position(board.global_position + extent)
+			p = local * cam.unproject_position(board.global_position)
+			var radius := (corner - p).abs()
+			if Rect2(p - radius, radius * 2.0).intersects(Rect2(Vector2.ZERO, size)):
+				continue
+		elif Rect2(Vector2.ZERO, size).has_point(p):
+			continue
+		var middle := size * 0.5
+		var dir := (p - middle).normalized()
+		var half := middle - INSET * u
+		var tip := middle + dir * minf(half.x / maxf(0.001, absf(dir.x)), half.y / maxf(0.001, absf(dir.y)))
+		tip = _clear(tip, taken, u)
+		if not tip.is_finite():
+			continue
+		taken.append(tip)
+		var metres: float = mark.metres
+		var tall := (68.0 if metres < 45.0 else 58.0 if metres < 80.0 else 50.0) * u
+		var hop := 4.0 * u if mark.get("stirs", false) and not UiKit.reduce_motion() and int(beat) % 6 < 3 else 0.0
+		var box := Vector2(tall * 120.0 / 136.0, tall)
+		var at := tip - dir * (tall * 0.30) + dir * hop
+		draw_set_transform(at + dir * (tall * 0.5 + 10.0 * u), dir.angle())
+		Woodcut.draw(self, "arrow", Vector2(-13, -11) * 0.95 * u, 0.95 * u)
+		draw_set_transform(Vector2.ZERO)
+		draw_texture_rect(mark.texture, Rect2(at - box * 0.5, box), false)
+
+
+## Beside the counts in the corners, and under what stands at the top.
+func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
+	var rim := Rect2(INSET * u, size - 2.0 * INSET * u)
+	var height := size.y
+	var zones := [
+		Rect2(0, 0, 0.24 * height, 0.34 * height),
+		Rect2(0, height * 0.80, 0.27 * height, 0.2 * height),
+		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),
+		Rect2(size.x * 0.5 - height * 0.22, 0, height * 0.44, height * 0.12),
+	]
+	if not zones.any(func(r: Rect2): return r.grow(34.0 * u).has_point(tip)) and not taken.any(func(other: Vector2): return tip.distance_to(other) < APART * u):
+		return tip
+	var best := Vector2.INF
+	var least := INF
+	# Try the original bearing first, then the closest free space on any edge.
+	for edge in 4:
+		var horizontal := edge < 2
+		for i in range(-8, 9):
+			var at := tip + (Vector2.RIGHT if horizontal else Vector2.DOWN) * i * (APART * 0.5 * u)
+			at = at.clamp(rim.position, rim.end)
+			if horizontal:
+				at.y = rim.position.y if edge == 0 else rim.end.y
+			else:
+				at.x = rim.position.x if edge == 2 else rim.end.x
+			var distance := tip.distance_squared_to(at)
+			if distance >= least or zones.any(func(r: Rect2): return r.grow(34.0 * u).has_point(at)):
+				continue
+			if taken.any(func(other: Vector2): return at.distance_to(other) < APART * u):
+				continue
+			if distance < 0.01:
+				return at
+			least = distance
+			best = at
+	return best

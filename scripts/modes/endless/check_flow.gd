@@ -42,9 +42,7 @@ func _ready() -> void:
 
 func revisit() -> void:
 	scene._rat.god_mode = true
-	scene.next_marker = INF
 	scene._reserve(Vector3.RIGHT)
-	scene.next_marker = INF
 	var cell: Vector2i = scene.unvisited.keys()[0]
 	var center := Vector3(cell.x, 0, cell.y) * 28.0
 	var kind: String = scene.reservations[cell]
@@ -53,8 +51,15 @@ func revisit() -> void:
 	await wait_seconds(7)
 	check(scene.chunks.has(cell) and scene.chunks[cell].kind == kind, "Reserved chunk loaded")
 	var rerolls: int = scene.rerolls
-	scene._rat.position = center
-	await wait_seconds(0.4)
+	var keepers := []
+	for p in scene.crowd.people:
+		if p.band.kind == "keepers":
+			keepers.append(p)
+	check(keepers.size() >= 5, "Landmark has keepers")
+	check(not scene.fallen.has(cell), "Landmark stands with its keepers")
+	for p in keepers:
+		p.infection.catch_plague(0.0, 100000.0)
+	await wait_seconds(0.6)
 	check(scene.fallen.has(cell) and not scene.unvisited.has(cell), "Landmark fell")
 	check(scene.rerolls == rerolls + 1 and scene.current_offer == "Landmark", "Landmark choice and reroll")
 	for i in 6:
@@ -185,6 +190,7 @@ func foundations() -> void:
 
 func exercise() -> void:
 	reparent(get_tree().root)
+	scene.rites.paused = true
 	await wait_seconds(1)
 	if "--foundations-check" in OS.get_cmdline_user_args():
 		await foundations()
@@ -369,6 +375,22 @@ func exercise() -> void:
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
 	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 2 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	# Seed 6 woke both weapons out of one early hand. Leave precisely the
+	# two individually legal final stacks, one of them the reserved lean leaf.
+	next.director.elapsed = 140.0
+	next.current_offer = "Blight 9"
+	next.hands = 9
+	next.hand_picks = 3
+	next.lean.liked.assign([next.perks.deep.archetype])
+	for id in ["deep", "mortar"]:
+		next.stacks[id] = next.perks[id].max_stacks - 1
+		next.stacks[next.perks[id].partner] = 1
+	for id in next.perks:
+		if id not in ["deep", "mortar"]:
+			next.burnt[id] = true
+	check(next.deal().size() == 1, "The lean leaf counts towards the early Abomination floor")
+	next.director.elapsed = next.earliest
+	check(next.deal().size() == 2, "Both invested weapons open at the floor")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))

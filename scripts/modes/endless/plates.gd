@@ -18,8 +18,8 @@ const CHAIN_END := 1.5
 const CHAIN_FROM := 4
 const DEATH_END := 1.7
 ## Landmark kind -> the motif of the building that fell
-const RUINS := {"chapel": "cross", "granary": "house", "well": "ring"}
-const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top"]
+const RUINS := {"Carrion": "grave", "Brood": "burrow", "Contagion": "cloud", "Frenzy": "incisors", "Glutton": "maw"}
+const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top", "grave", "burrow", "cloud", "incisors", "maw"]
 const HEADS := ["catcher", "doctor"]
 
 var round_node: Node

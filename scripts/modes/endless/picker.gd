@@ -70,6 +70,9 @@ var _remaining := 0
 var picks := 1
 var taken: Array[String] = []
 var _skips := 0
+## What sets this hand apart: {title, mark, free, must}. `free` may be left for
+## nothing, `must` may not be left; neither can be rerolled.
+var _terms := {}
 var _chips: Array[Dictionary] = []
 var _runners: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
@@ -168,13 +171,14 @@ func _plain_button(box: Vector2) -> Button:
 
 
 # ------------------------------------------------------------------ the hand
-func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, skips: int, recipes: Dictionary, perks: Dictionary, grants := 1) -> void:
+func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, skips: int, recipes: Dictionary, perks: Dictionary, grants := 1, terms := {}) -> void:
 	var again := visible
+	_terms = terms
 	offers = pool
 	if not again:
 		taken.clear()
 		picks = grants
-	_title = reason
+	_title = terms.get("title", reason)
 	_reason = _heading_line()
 	_remaining = remaining
 	_skips = skips
@@ -184,10 +188,13 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 		b.queue_free()
 	buttons.clear()
 	_notes.clear()
-	reroll.disabled = remaining == 0
+	var fixed: bool = terms.get("free", false) or terms.get("must", false)
+	reroll.visible = not fixed
+	reroll.disabled = remaining == 0 or fixed
 	reroll.accessibility_name = "Reroll, %d left" % remaining
-	skip.disabled = skips == 0 and not pool.is_empty()
-	skip.accessibility_name = "Skip for 2 Bones, %d left" % skips if skips > 0 else "Continue"
+	skip.disabled = (skips == 0 or terms.get("must", false)) and not terms.get("free", false) and not pool.is_empty()
+	skip.visible = not terms.get("must", false) or pool.is_empty()
+	skip.accessibility_name = "Leave" if terms.get("free", false) else "Skip for 2 Bones, %d left" % skips if skips > 0 else "Continue"
 	_retire(again)
 	_focused = -1
 	for i in pool.size():
@@ -393,7 +400,9 @@ func select(id: String) -> void:
 		leaf.left_at = _live
 		leaf.how = "drop" if id != "" else "sink"
 		if id != "" and leaf.info.perk.id == id:
-			leaf.how = "eaten"
+			leaf.how = _terms.get("action", "eaten")
+			if leaf.how == "take":
+				leaf.how = "eaten"
 			_picked = leaf
 	if _picked:
 		_leaves.move_child(_picked, -1)
@@ -640,6 +649,21 @@ func _pose_leaving(leaf: Node2D, calm: bool) -> void:
 	if calm:
 		return
 	var at: Vector2 = leaf.home
+	if leaf.how == "burn":
+		leaf.param("burn", clampf((x + 0.045) / 0.46, 0.0, 1.0))
+		leaf.position = at + Vector2(0, x * x * 68.0) * leaf.unit
+		leaf.rotation = leaf.lean - 0.28 * x
+		leaf.visible = x < 0.49
+		return
+	if leaf.how == "give":
+		var cam := get_viewport().get_camera_3d()
+		var altar := cam.unproject_position(_terms.place) if cam else _lead_at()
+		var paid := clampf(x / 0.50, 0.0, 1.0)
+		leaf.position = at.lerp(altar, paid * paid)
+		leaf.rotation = leaf.lean + 0.4 * paid
+		leaf.scale = Vector2.ONE * leaf.unit * (1.0 - 0.93 * paid)
+		leaf.visible = paid < 1.0
+		return
 	if leaf.how == "eaten":
 		# One struck frame, then bitten away from its edges inward.
 		var s := 1.0
@@ -726,15 +750,15 @@ func _step_fx(dt: float) -> void:
 			_chips.erase(c)
 	if UiKit.reduce_motion():
 		return
-	if _picked and _out >= COMMIT + 0.02 and _runners.is_empty() and _rings.is_empty() and _out < COMMIT + 0.12:
+	if _picked and _picked.how == "eaten" and _out >= COMMIT + 0.02 and _runners.is_empty() and _rings.is_empty() and _out < COMMIT + 0.12:
 		for i in 12:
 			_runners.append({"a": _climber(i, 1.0), "bow": randf_range(40, 130) * (-1.0 if i % 2 else 1.0), "at": _out + 0.008 * i, "time": randf_range(0.27, 0.35), "scrap": i % 4 != 3, "red": i % 3 == 0})
 	if _out < 0.0:
 		return
-	if _picked == null and _picked_id == "" and _skips > 0 and _runners.is_empty() and _rings.is_empty() and _out > 0.05 and _out < 0.2:
+	if _picked == null and _picked_id == "" and _skips > 0 and _terms.get("free", false) == false and _runners.is_empty() and _rings.is_empty() and _out > 0.05 and _out < 0.2:
 		for i in 2:
 			_runners.append({"a": Vector2(get_viewport_rect().size.x * 0.5 + (i * 2 - 1) * 40.0, get_viewport_rect().size.y - 150.0), "bow": -140.0 - 50.0 * i, "at": _out + i * 0.06, "time": 0.42, "bone": true})
-	if _picked and _rings.is_empty() and _out > LEAVE - 0.16:
+	if _picked and _picked.how == "eaten" and _rings.is_empty() and _out > LEAVE - 0.16:
 		_rings.append({"at": _out})
 
 
@@ -788,7 +812,7 @@ func _cut_lines() -> void:
 		_line_cache.clear()
 	var k := get_viewport_rect().size.y / 720.0
 	var px := snappedf(Woodcut.pixel_scale(_root), 0.05)
-	var wanted := [[_reason, 34.0 * k, Woodcut.BONE, true], ["Reroll", 23.0 * k, Woodcut.BONE, true], ["Skip", 23.0 * k, Woodcut.BONE, true], ["R", 15.0 * k, "#a8977a", false]]
+	var wanted := [[_reason, 34.0 * k, Woodcut.BONE, true], ["Leave", 23.0 * k, Woodcut.BONE, true], ["Reroll", 23.0 * k, Woodcut.BONE, true], ["Skip", 23.0 * k, Woodcut.BONE, true], ["R", 15.0 * k, "#a8977a", false]]
 	for notes: Array in _notes:
 		for note: Array in notes:
 			for part in _broken(note[0], 18.0, 760.0):
@@ -840,12 +864,19 @@ func _draw_words() -> void:
 		return
 	var lead := Vector2(view.x * 0.5, 50.0 * k)
 	var w := _letter(_words, _reason, lead + Vector2(22.0 * k, 0), 34.0 * k)
-	var mark := {"Landmark": "house", "Exterminator": "skull"}.get(_reason.get_slice(" ", 0), "drop") as String
+	var mark: String = _terms.get("mark", {"Landmark": "house", "Exterminator": "skull"}.get(_reason.get_slice(" ", 0), "drop"))
 	var s := 0.36 * k
-	_words.draw_texture_rect(Emblems.stamp(mark, Woodcut.pixel_scale(_words) * s * 1.2), Rect2(lead + Vector2(22.0 * k - w * 0.5 - 52.0 * k, -33.0 * k), Vector2(130, 130) * s), false)
+	var board: Texture2D = _terms.get("board")
+	var print_ := board if board else Emblems.stamp(mark, Woodcut.pixel_scale(_words) * s * 1.2)
+	var mark_size := Vector2(120, 136) * s if board else Vector2(130, 130) * s
+	_words.draw_texture_rect(print_, Rect2(lead + Vector2(22.0 * k - w * 0.5 - 52.0 * k, -33.0 * k), mark_size), false)
 	if _t > 0.2 or _live > 0.5:
-		_draw_action(reroll, "Reroll", _remaining, false, k)
-		_draw_action(skip, "Skip" if _skips > 0 or not offers.is_empty() else "Continue", _skips, _skips > 0, k)
+		if reroll.visible:
+			_draw_action(reroll, "Reroll", _remaining, false, k)
+		if _terms.get("free", false):
+			_draw_action(skip, "Leave", 0, false, k)
+		elif skip.visible:
+			_draw_action(skip, "Skip" if _skips > 0 or not offers.is_empty() else "Continue", _skips, _skips > 0, k)
 	var y := view.y - 112.0 * k
 	if offers.is_empty():
 		_letter(_words, "No Perk remains.", Vector2(view.x * 0.5, y), 19.0 * k, Woodcut.BONE, false)
@@ -898,7 +929,7 @@ func _filled(words: PackedStringArray, widths: PackedFloat32Array, gap: float, w
 
 func _draw_fx() -> void:
 	var px := Woodcut.pixel_scale(_fx)
-	if _picked and _out >= 0.0 and not UiKit.reduce_motion():
+	if _picked and _picked.how == "eaten" and _out >= 0.0 and not UiKit.reduce_motion():
 		_draw_mob(px)
 	var lead := _lead_at() - _root.position
 	for r: Dictionary in _runners:

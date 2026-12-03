@@ -1,0 +1,80 @@
+extends RefCounted
+## What this run favours, and never says. Two families come more often and one
+## less, rolled from the seed; the General ones belong to every run alike and are
+## neither. What the player takes in the street (a Landmark, an Altar, a Trophy)
+## pulls its family a little further for the rest of the run.
+
+const LIKED := Vector2(1.5, 1.8)
+const SPARED := Vector2(0.4, 0.7)
+const LEAST := 0.4
+const MOST := 2.6
+const GENERAL := "General"
+## A family's people come out more often where the run leans its way.
+const BANDS := {"market": "Brood", "pilgrims": "Contagion", "flagellants": "Carrion", "mob": "Frenzy", "guards": "Glutton"}
+## And its streets stand more often.
+const STREETS := {"Brood": "alley", "Carrion": "churchyard", "Contagion": "riverside", "Frenzy": "market", "Glutton": "granary"}
+
+var families: Array[String] = []
+var liked: Array[String] = []
+var spared := ""
+var rolled := {}
+var pulled := {}
+
+
+func roll(catalog: Dictionary, town_seed: int) -> void:
+	families.clear()
+	rolled.clear()
+	pulled.clear()
+	for perk: PerkDef in catalog.values():
+		if perk.archetype != GENERAL and not families.has(perk.archetype):
+			families.append(perk.archetype)
+	families.sort()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([town_seed, "lean"])
+	var order := families.duplicate()
+	for i in range(order.size() - 1, 0, -1):
+		var j := dice.randi_range(0, i)
+		var other: String = order[i]
+		order[i] = order[j]
+		order[j] = other
+	liked.assign(order.slice(0, 2))
+	spared = order[-1] if order.size() > 2 else ""
+	for family in liked:
+		rolled[family] = dice.randf_range(LIKED.x, LIKED.y)
+	if spared != "":
+		rolled[spared] = dice.randf_range(SPARED.x, SPARED.y)
+
+
+func of(family: String) -> float:
+	return clampf(float(rolled.get(family, 1.0)) * float(pulled.get(family, 1.0)), LEAST, MOST)
+
+
+func pull(family: String, by: float) -> void:
+	if family != GENERAL and family != "":
+		pulled[family] = float(pulled.get(family, 1.0)) * by
+
+
+func band(kind: String) -> float:
+	return sqrt(of(BANDS.get(kind, GENERAL)))
+
+
+## The streets this run is built of: a liked family's own twice over.
+func streets(all: Array) -> Array:
+	var out := all.duplicate()
+	for family in liked:
+		if STREETS.has(family):
+			out.append(STREETS[family])
+	return out
+
+
+## One of `among`, where the lean is felt but never decides.
+func draw(dice: RandomNumberGenerator, among: Array) -> String:
+	var total := 0.0
+	for family: String in among:
+		total += sqrt(of(family))
+	var at := dice.randf() * total
+	for family: String in among:
+		at -= sqrt(of(family))
+		if at <= 0.0:
+			return family
+	return among[-1] if among.size() else ""

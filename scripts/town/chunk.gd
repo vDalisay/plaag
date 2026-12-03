@@ -7,6 +7,7 @@ const KINDS := {
 	"alley": "cottage", "market": "inn", "churchyard": "gabled_house_1",
 	"riverside": "workshop", "merchant_row": "gabled_house_2", "square": "gabled_house_1",
 	"well": "cottage", "chapel": "gabled_house_2", "granary": "warehouse",
+	"rite": "gabled_house_1",
 }
 var frontage: Array[Vector3] = [] # Local x, z and door yaw, before facing.
 var scenery := Node3D.new()
@@ -338,6 +339,10 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	# A restart can interrupt furnish() before the detached yard is batched.
+	if is_instance_valid(_yard_parts):
+		_yard_parts.free()
+		_yard_parts = null
 
 
 func stock() -> void:

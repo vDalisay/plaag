@@ -291,6 +291,7 @@ func _pick_kind(minute: float) -> String:
 			continue
 		# The first of a kind comes as soon as it can.
 		var weight: float = KINDS[kind][1] * (1.0 if seen.has(kind) else 6.0)
+		weight *= scene.lean.band(kind)
 		if kind in HOSTILE:
 			weight *= 0.75 + minute * 0.22
 		total += weight
