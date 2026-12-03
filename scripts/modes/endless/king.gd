@@ -277,8 +277,7 @@ func _stand(pose: Dictionary, feet: Dictionary, now: int, f: float) -> void:
 ## A gallop while he is a rat; a waddle, weight thrown from one side to the other,
 ## when he is more. The gut is a drawing behind.
 func _walk(pose: Dictionary, feet: Dictionary, f: float) -> void:
-	var stride: float = logic.stride()
-	var u := floorf(fposmod(logic.walked / stride, 1.0) * 8.0) / 8.0
+	var u := floorf(fposmod(logic.strides, 1.0) * 8.0) / 8.0
 	var amp := lerpf(0.26, 0.20, f)
 	var offs := {"paw_l": 0.0, "paw_r": lerpf(0.10, 0.5, f), "foot_l": lerpf(0.5, 0.45, f), "foot_r": lerpf(0.6, 0.95, f)}
 	for key: String in offs:

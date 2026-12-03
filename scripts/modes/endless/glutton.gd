@@ -35,7 +35,7 @@ var face := Vector3.ZERO
 var snap := -1
 var gape := 0
 var calling := false
-var walked := 0.0
+var strides := 0.0
 
 var meals: Array[Dictionary] = []
 var spits: Array[Dictionary] = []
@@ -97,7 +97,8 @@ func tick(delta: float) -> void:
 		_grow()
 	var went := _last.distance_to(lead.position)
 	_last = lead.position
-	walked += went if went < 4.0 else 0.0
+	if went < 4.0 and lead.leap_left <= 0.0:
+		strides += went / stride()
 	_fat_left -= delta
 	_beat += delta
 	while _beat >= FRAME:
@@ -146,7 +147,7 @@ func stride() -> float:
 
 
 func _footfalls() -> void:
-	var foot := floori(walked / stride() * 2.0)
+	var foot := floori(strides * 2.0)
 	if foot == _foot:
 		return
 	_foot = foot
@@ -156,7 +157,18 @@ func _footfalls() -> void:
 	var flank := 1.0 if foot % 2 else -1.0
 	var ahead := _look()
 	var at: Vector3 = lead.position + ahead.cross(Vector3.UP) * 0.42 * lead.bulk * flank + ahead * 0.2 * lead.bulk
-	var struck: int = arms._sweep(at, 0.50 * lead.bulk, _power(0.45), "trample", 0, 6.0)
+	# The awakened king's weight breaks paving outwards from his planted foot.
+	var reach: float = 0.50 * lead.bulk
+	var share := 0.45
+	if awake():
+		reach = (2.1 + 1.65 * lead.bulk + 0.70 * _stage) * arms.reach()
+		share = 1.45
+	var struck: int = arms._sweep(at, reach, _power(share), "trample", 0, 6.0)
+	if awake() and struck:
+		_echo.append({"left": FRAME, "at": at, "wide": reach, "power": _power(share), "kind": "trample", "force": 6.0})
+		if king and foot % 2 == 0:
+			arms.InkEffects.play(arms.get_tree(), &"endless_wave", at, ahead, reach)
+
 	if king:
 		arms.InkEffects.play(arms.get_tree(), &"giant_land", at, ahead, lead.bulk * 0.55)
 		if struck:
@@ -165,7 +177,13 @@ func _footfalls() -> void:
 
 
 func _power(share := 1.0) -> float:
-	return (30.0 + 15.0 * lead.bulk) * share * arms.scale_damage()
+	var force := 1.8 + 0.22 * _stage if awake() else 1.0
+	return (30.0 + 15.0 * lead.bulk) * share * force * arms.scale_damage()
+
+
+## The same Chain widens his blows as it does the other street weapons.
+func _reach() -> float:
+	return arms.reach() * (1.45 + 0.12 * _stage if awake() else 1.0)
 
 
 # ------------------------------------------------------------------- eating
@@ -177,23 +195,27 @@ func _call(delta: float) -> void:
 	_stood = _stood + delta if lead.wish == Vector3.ZERO and not lead.is_feeding else 0.0
 	calling = lead.surging and _stood >= CALL_AFTER and move == "" and sim.rat_count() + meals.size() > LAST
 	_feed_left -= delta
-	var mouths := (8 if arms.effects.amount("cannibal_evolved") else 4) if calling else (3 if arms.effects.amount("cannibal_evolved") else 1)
+	var evolved: bool = arms.effects.amount("cannibal_evolved") > 0.0
+	var mouths := (8 if evolved else 4) if calling else (3 if evolved else 1)
 	if _feed_left > 0.0 or meals.size() >= mouths:
 		return
 	_feed_left = (CALL_GAP if calling else SNAP_GAP) / sqrt(stacks)
 	var spare := sim.rat_count() - (LAST if calling else SPARED)
 	var pups := colony.pup_count - (0 if calling else SPARED_PUPS)
-	if spare <= 0 or (pups <= 0 and not (calling and stacks >= 2)):
-		return
-	var id := _pick(sim, pups > 0, calling and stacks >= 2)
-	if id < 0:
-		return
-	var pup := sim.rat_is_pup(id)
-	var at := sim.rat_position(id)
-	# Out of the Colony at once; what dies there, dies where nobody sees.
-	sim.set_rat_position(id, Vector3(1e5, 0, 1e5))
-	sim.kill_rat(id)
-	meals.append({"at": at, "pup": pup, "hop": -1.0, "from": at, "lost": 0.0, "side": 1.0 if randf() < 0.5 else -1.0})
+	var adults := calling and stacks >= 2
+	for k in mini(spare, mini(3 if evolved else 1, mouths - meals.size())):
+		if pups <= 0 and not adults:
+			break
+		var id := _pick(sim, pups > 0, adults)
+		if id < 0:
+			break
+		var pup := sim.rat_is_pup(id)
+		var at := sim.rat_position(id)
+		# Out of the Colony at once; what dies there, dies where nobody sees.
+		sim.set_rat_position(id, Vector3(1e5, 0, 1e5))
+		sim.kill_rat(id)
+		pups -= int(pup)
+		meals.append({"at": at, "pup": pup, "hop": -1.0, "from": at, "lost": 0.0, "side": 1.0 if randf() < 0.5 else -1.0})
 
 
 ## The nearest of a handful: Pups before Adults.
@@ -378,7 +400,7 @@ func _choose() -> void:
 		if not awake() and not arms.effects.amount(which):
 			continue
 		var span: float = {"pounce": 6.0 + 1.2 * lead.bulk, "haunch": 1.5 + 1.2 * lead.bulk, "bellow": 2.5 + 1.8 * lead.bulk, "retch": 9.0 + lead.bulk}[which]
-		var target: Node3D = arms._nearest(lead.position, span)
+		var target: Node3D = arms._nearest(lead.position, span * _reach())
 		if not target:
 			continue
 		var dir: Vector3 = target.global_position - lead.position
@@ -405,12 +427,12 @@ func _strike() -> void:
 	match move:
 		"pounce":
 			var far: bool = arms.effects.amount("pounce_evolved") > 0.0
-			var wide: float = 1.6 + 1.15 * lead.bulk + (1.6 if far else 0.0)
+			var wide: float = (1.6 + 1.15 * lead.bulk + (1.6 if far else 0.0)) * _reach()
 			_blow(at, wide, _power(1.3 + 0.35 * stacks), "pounce", 12.0, 3)
 			_stun(at, wide * 1.5, 1.0, 6.0)
 			if king:
 				# Split the paving beyond the planted hands. Leave the body clear on the impact drawing.
-				var landing := at + _aim * lead.bulk * 0.8
+				var landing: Vector3 = at + _aim * lead.bulk * 0.8
 				arms.InkEffects.play(tree, &"endless_wave", landing, _aim, wide)
 				arms.InkEffects.mark(tree, &"crack", landing, atan2(_aim.x, _aim.z), wide * 0.54, 2.4)
 				arms.InkEffects.play(tree, &"giant_land", landing, _aim, lead.bulk * 0.75)
@@ -425,7 +447,7 @@ func _strike() -> void:
 				for k in 3:
 					_echo.append({"left": 0.10 + 0.10 * k, "at": at, "wide": wide * (1.25 + 0.3 * k), "power": _power(0.7), "kind": "pounce"})
 		"haunch":
-			var wide: float = 1.2 + 1.45 * lead.bulk
+			var wide: float = (1.2 + 1.45 * lead.bulk) * _reach()
 			_blow(at, wide, _power(0.95 + 0.25 * stacks), "haunch", 14.0, 2)
 			_shove(at, wide * 1.15, 2.2)
 			if king:
@@ -433,7 +455,7 @@ func _strike() -> void:
 				arms.InkEffects.play(tree, &"swipe", at, _look(), wide, 0.36)
 				GameFeel.shake_camera(tree, 0.05 + 0.02 * lead.bulk)
 		"bellow":
-			var wide: float = 3.0 + 1.9 * lead.bulk
+			var wide: float = (3.0 + 1.9 * lead.bulk) * _reach()
 			_blow(at, wide, _power(0.55 + 0.25 * stacks), "bellow", 12.0, 2)
 			_stun(at, wide * 1.25, 1.6, 9.0)
 			if king:
@@ -546,11 +568,11 @@ func _spit(stacks: float) -> void:
 		if spits.size() >= SPITS:
 			break
 		var dir := _aim.rotated(Vector3.UP, [0.0, -0.42, 0.42, -0.8, 0.8][k])
-		var end: Vector3 = lead.position + dir * (6.0 + 1.2 * lead.bulk)
+		var end: Vector3 = lead.position + dir * (6.0 + 1.2 * lead.bulk) * _reach()
 		var aim: Node3D = arms._nearest(end, 4.5)
 		if aim:
 			end = aim.global_position
-		spits.append({"start": mouth(), "end": Vector3(end.x, 0.0, end.z), "t": -0.06 * k, "power": _power(1.1), "wide": 1.8 + 0.55 * lead.bulk})
+		spits.append({"start": mouth(), "end": Vector3(end.x, 0.0, end.z), "t": -0.06 * k, "power": _power(1.1), "wide": (1.8 + 0.55 * lead.bulk) * _reach()})
 	if king:
 		arms.InkEffects.play(arms.get_tree(), &"gore", mouth() + _aim * lead.bulk * 0.6, _aim, 0.9 + 0.35 * lead.bulk)
 		GameFeel.punch_camera(arms.get_tree(), -_aim, 0.2)
