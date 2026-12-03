@@ -10,7 +10,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const RIM := 0.105
+const RIM := 0.085
 const SHOWN := ["hold0", "loose", "walk0", "bare0"]
 const BUILD := {"hip": 1.62, "lens": [0.62, 0.66, 0.52, 0.34], "skirt": 0.85, "clear": 0.4, "sides": 16, "folds": 1.0,
 	"sizes": [Vector2(0.62, 0.56), Vector2(0.48, 0.44), Vector2(0.56, 0.46), Vector2(0.78, 0.56), Vector2(0.64, 0.48), Vector2(0.26, 0.26)],
@@ -67,11 +67,11 @@ static func cut(name: String) -> Knife:
 			var collar := hound(k, d[0], float(d[1]), float(d[2]), int(d[3]), float(d[4]))
 			if not p.get("flung", false):
 				var from: Vector3 = p.right if i == 0 or p.get("both", false) else left
-				k.whip(k.pale, [from, from.lerp(collar, 0.5) + Vector3(0, -0.04, 0), collar], 0.075, 0.07, LINEN, 4)
+				k.whip(k.dark, [from, from.lerp(collar, 0.5) + Vector3(0, -0.04, 0), collar], 0.06, 0.06, INK, 4)
 			else:
 				# The leads go out after them like thrown ropes.
 				var from: Vector3 = p.right if i == 0 else left
-				k.whip(k.pale, [from, from + Vector3(0.1, 0.5, 0.6), from.lerp(collar, 0.6) + Vector3(0.3, 0.7, 0), collar + Vector3(0, 0.1, -0.3)], 0.08, 0.04, LINEN, 4)
+				k.whip(k.pale, [from, from + Vector3(0.1, 0.5, 0.6), from.lerp(collar, 0.6) + Vector3(0.3, 0.7, 0), collar + Vector3(0, 0.1, -0.3)], 0.07, 0.04, INK, 4)
 			i += 1
 	if p.has("lash"):
 		# Empty leads, swinging from his right fist.
@@ -80,7 +80,7 @@ static func cut(name: String) -> Knife:
 		for c: Array in [[-0.35, 1.3, 0.12], [0.15, 1.05, -0.14]]:
 			var end := from + Vector3(float(c[0]) * (1.0 + 2.0 * l), -float(c[1]) * (1.0 - 0.8 * l), 0.5 * l + 0.2)
 			end.y = maxf(end.y, 0.08)
-			k.whip(k.pale, [from, from.lerp(end, 0.4) + Vector3(float(c[2]) * 0.5, 0.2 * l, 0.1), end, end + Vector3(float(c[2]) * 0.5, 0.12, 0.2)], 0.075, 0.03, LINEN, 4)
+			k.whip(k.dark, [from, from.lerp(end, 0.4) + Vector3(float(c[2]) * 0.5, 0.2 * l, 0.1), end, end + Vector3(float(c[2]) * 0.5, 0.12, 0.2)], 0.07, 0.03, INK, 4)
 	if p.has("pipe"):
 		_horn(k, body, p)
 	else:
@@ -141,57 +141,53 @@ static func _bent(k: Knife, a: Vector3, b: Vector3, c: Vector3) -> void:
 	k.marks.tube([c - d * 0.14, c + d * 0.02], [0.275, 0.33], TRIM, 8)
 
 
-## A hound, by its nose: long black back, bone teeth, ribs. Gait 0-3 runs, 4-5
-## stands up in the lead, 6-7 is in the air. Gives back where its collar is.
+## A hound, by its nose: long black back, bone teeth, one cut along the spine.
+## Gait 0-3 runs, 4-5 stands up in the lead, 6-7 is in the air. Gives back where
+## its collar is.
 static func hound(k: Knife, nose: Vector3, heading: float, pitch: float, gait: int, jaw: float) -> Vector3:
 	var b := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -pitch)
-	var f := b.z
-	var up := b.y
-	var left := b.x
+	var f := b.z * 1.22
+	var up := b.y * 1.22
+	var left := b.x * 1.22
 	var head := nose - f * 0.52
-	var neck := head - f * 0.44 + up * 0.02
-	var chest := neck - f * 0.42 - up * 0.26
+	var neck := head - f * 0.46 + up * 0.02
+	var chest := neck - f * 0.40 - up * 0.26
 	var loin := chest - f * 0.85 + up * 0.10
 	var rump := loin - f * 0.48 - up * 0.04
 	if gait >= 6:
 		loin = chest - f * 1.0 + up * 0.06
 		rump = loin - f * 0.6 + up * 0.04
 	# On its hind legs the rump stays by the street.
-	if rump.y < 0.62:
-		rump.y = 0.62
-	var h := Knife.Hide.new([rump - f * 0.16, rump, loin, chest, neck, head - f * 0.04], [Vector2(0.16, 0.18), Vector2(0.30, 0.34), Vector2(0.27, 0.30), Vector2(0.40, 0.46), Vector2(0.28, 0.32), Vector2(0.30, 0.28)], 0.0, 3, Callable(), up)
+	if rump.y < 0.72:
+		rump.y = 0.72
+	var h := Knife.Hide.new([rump - f * 0.16, rump, loin, chest, neck, head - f * 0.04], [Vector2(0.20, 0.22), Vector2(0.37, 0.42), Vector2(0.28, 0.30), Vector2(0.50, 0.56), Vector2(0.28, 0.32), Vector2(0.37, 0.34)], 0.0, 2, Callable(), up.normalized())
 	k.skin(k.dark, h, 9, INK)
 	# Jaws: the upper, the lower let down by `jaw`.
-	k.dark.tube([head - f * 0.1 + up * 0.10, head + f * 0.18 + up * 0.10, nose - f * 0.06 + up * 0.06, nose + up * 0.02], [0.28, 0.24, 0.15, 0.06], INK, 8)
-	var drop := up * (-0.16 - 0.34 * jaw)
-	k.dark.tube([head - up * 0.12, head + f * 0.22 + drop * 0.7, nose - f * 0.18 + drop], [0.20, 0.14, 0.05], INK, 7)
+	k.dark.tube([head - f * 0.1 + up * 0.10, head + f * 0.18 + up * 0.10, nose - f * 0.06 + up * 0.06, nose + up * 0.02], [0.34, 0.29, 0.18, 0.07], INK, 7)
+	var drop := up * (-0.16 - 0.36 * jaw)
+	k.dark.tube([head - up * 0.12, head + f * 0.22 + drop * 0.7, nose - f * 0.16 + drop], [0.24, 0.17, 0.05], INK, 6)
 	for s: float in [-1.0, 1.0]:
-		for t: float in [0.12, 0.30]:
-			k.pale.tube([nose - f * (t + 0.06) + left * s * 0.11 + up * 0.0, nose - f * t + left * s * 0.10 - up * 0.20], [0.055, 0.01], BONE, 4)
+		k.pale.tube([nose - f * 0.22 + left * s * 0.11, nose - f * 0.16 + left * s * 0.10 - up * 0.26], [0.085, 0.01], BONE, 4)
 		var ear := head - f * 0.12 + left * s * 0.20 + up * 0.22
-		k.strap(k.dark, [ear, ear - f * 0.22 + up * 0.20 + left * s * 0.08, ear - f * 0.52 + up * 0.06 + left * s * 0.16], [0.15, 0.15, 0.02], 0.07, up, INK)
-		k.sliver(head + f * 0.02 + left * s * 0.16 + up * 0.28, head + f * 0.24 + left * s * 0.12 + up * 0.22, 0.05, (up + left * s * 0.4).normalized())
+		k.strap(k.dark, [ear, ear - f * 0.22 + up * 0.24 + left * s * 0.10, ear - f * 0.56 + up * 0.10 + left * s * 0.20], [0.19, 0.18, 0.02], 0.08, b.y, INK)
+		k.sliver(head + f * 0.02 + left * s * 0.17 + up * 0.27, head + f * 0.26 + left * s * 0.12 + up * 0.21, 0.07, (b.y + b.x * s * 0.4).normalized())
 	# The collar, and the thing it is there for.
 	var ring := neck + f * 0.02
-	k.marks.tube([ring - f * 0.09, ring + f * 0.09], [0.345, 0.335], TRIM, 10)
-	# Ribs and the long cut of the spine.
-	for c: Array in [[3.0, 0.75, 2.2, 0.95, 0.065], [2.75, 1.15, 2.15, 1.35, 0.05], [3.0, -0.85, 2.2, -1.0, 0.06], [1.3, 0.8, 0.5, 1.1, 0.065], [1.3, -0.9, 0.6, -1.1, 0.06], [3.8, 0.12, 1.5, 0.05, 0.05]]:
+	k.marks.tube([ring - f * 0.09, ring + f * 0.09], [0.37, 0.36], TRIM, 9)
+	for c: Array in [[3.0, 0.85, 2.3, 1.05, 0.08], [2.9, -0.9, 2.3, -1.1, 0.07], [3.7, 0.12, 1.3, 0.05, 0.075], [1.2, 0.85, 0.5, 1.2, 0.08]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.04)
 	# Legs: [fore left, fore right, hind left, hind right] swing, ahead of square.
 	var swing: Array = [[0.5, -0.3, -0.5, 0.35], [0.15, -0.1, 0.4, -0.4], [-0.4, 0.5, 0.4, -0.45], [-0.1, 0.2, -0.35, 0.45], [0.9, 0.6, 0.15, -0.1], [0.6, 1.0, -0.1, 0.15], [1.2, 1.0, -1.1, -0.9], [0.9, 1.2, -0.8, -1.15]][gait]
 	for q in 4:
 		var s := -1.0 if q % 2 else 1.0
 		var hind := q >= 2
-		var top := (rump if hind else chest) + left * s * 0.22 - up * 0.12
-		var dir := (Vector3.DOWN + f * float(swing[q])).normalized()
+		var top := (rump if hind else chest) + left * s * 0.24 - up * 0.12
+		var dir := (Vector3.DOWN + b.z * float(swing[q])).normalized()
 		if gait >= 4 and not hind or gait >= 6:
-			dir = (Vector3.DOWN * 0.35 + f * float(swing[q])).normalized()
-		var foot := top + dir * 0.95
-		foot.y = 0.07 if hind and gait < 6 else maxf(foot.y, 0.07)
-		var knee := Knife.joint(top, foot, 0.50, 0.50, f * (1.0 if hind else -0.6) + Vector3.UP * 0.1)
-		if hind:
-			knee = Knife.joint(top, foot, 0.50, 0.52, -f)
-		k.dark.tube([top, knee, foot], [0.21, 0.12, 0.085], INK, 5)
-		k.dark.tube([foot - f * 0.08, foot + f * 0.16], [0.10, 0.08], INK, 5)
-	k.dark.tube([rump - f * 0.08, rump - f * 0.42 + up * 0.16, rump - f * 0.72 + up * 0.46], [0.13, 0.08, 0.02], INK, 5)
+			dir = (Vector3.DOWN * 0.35 + b.z * float(swing[q])).normalized()
+		var foot := top + dir * 1.12
+		foot.y = 0.09 if hind and gait < 6 else maxf(foot.y, 0.09)
+		var knee := Knife.joint(top, foot, 0.60, 0.62, -b.z if hind else b.z * -0.6 + Vector3.UP * 0.1)
+		k.dark.tube([top, knee, foot, foot + b.z * 0.22], [0.28, 0.16, 0.11, 0.09], INK, 5)
+	k.dark.tube([rump - f * 0.08, rump - f * 0.42 + up * 0.16, rump - f * 0.72 + up * 0.46], [0.17, 0.11, 0.02], INK, 5)
 	return ring

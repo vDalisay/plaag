@@ -55,6 +55,8 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var parts: Array[MeshInstance3D] = []
 	for node: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if model == "town_guard" and node.name == "Tool2":
+			continue # his shield is the Plate's (elites/street_meshes.gd) and goes with it
 		if cloth.a == 0.0 or not node.name.begins_with("Tool") or role == "unplated" and node.name == "Tool":
 			parts.append(node)
 	var flat := []

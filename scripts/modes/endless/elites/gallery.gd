@@ -274,7 +274,7 @@ func _people(home: Vector3) -> void:
 		band.waiting = 1
 		band.roused = at % 2 == 0
 		crowd.bands.append(band)
-		var a := at * 2.4 + crowd.count()
+		var a: float = at * 2.4 + crowd.count()
 		crowd.recruit(band, crowd.free_spot(home + Vector3(cos(a) * 14.0, 0, sin(a) * 10.0)), Vector2.ZERO)
 		at += 1
 

@@ -9,7 +9,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const RIM := 0.105
+const RIM := 0.085
 const SHOWN := ["hold0", "sweep", "run0", "walk0"]
 const BUILD := {"hip": 1.42, "lens": [0.60, 0.62, 0.50, 0.36], "skirt": 1.36, "sides": 18, "folds": 1.5,
 	"sizes": [Vector2(1.04, 0.96), Vector2(0.64, 0.58), Vector2(0.62, 0.52), Vector2(0.80, 0.62), Vector2(0.66, 0.52), Vector2(0.28, 0.28)],
@@ -17,12 +17,12 @@ const BUILD := {"hip": 1.42, "lens": [0.60, 0.62, 0.50, 0.36], "skirt": 1.36, "s
 
 ## axis: from his right hand to the fire. fire: [size, drawing 0-2].
 const POSES := {
-	"idle0": {"bend": [10, 20, 34, 44], "right": Vector3(-1.15, 1.85, 0.85), "axis": Vector3(-0.22, 0.97, 0.0), "left": Vector3(0.95, 1.5, 0.9), "fire": [1.0, 0]},
-	"idle1": {"bend": [12, 24, 38, 48], "right": Vector3(-1.15, 1.80, 0.85), "axis": Vector3(-0.18, 0.97, 0.0), "left": Vector3(0.95, 1.42, 0.95), "fire": [1.05, 1]},
-	"walk0": {"bend": [20, 32, 44, 34], "sway": [-8, -5, 0, 0], "hemz": -0.3, "right": Vector3(-1.15, 1.75, 1.0), "axis": Vector3(-0.40, 0.88, 0.15), "left": Vector3(0.9, 1.4, 1.0), "fire": [1.0, 0], "step": 0.5},
-	"walk1": {"bend": [14, 26, 38, 36], "bob": 0.12, "right": Vector3(-1.15, 1.9, 0.9), "axis": Vector3(-0.30, 0.94, 0.05), "left": Vector3(0.9, 1.5, 0.8), "fire": [1.05, 1], "step": 0.1},
-	"walk2": {"bend": [20, 32, 44, 34], "sway": [8, 5, 0, 0], "hemz": 0.15, "right": Vector3(-1.1, 1.75, 1.0), "axis": Vector3(-0.22, 0.96, 0.15), "left": Vector3(0.95, 1.4, 0.5), "fire": [0.95, 2], "step": -0.5},
-	"walk3": {"bend": [14, 26, 38, 36], "bob": 0.12, "right": Vector3(-1.15, 1.9, 0.9), "axis": Vector3(-0.30, 0.94, 0.05), "left": Vector3(0.9, 1.5, 0.8), "fire": [1.05, 1], "step": -0.1},
+	"idle0": {"bend": [10, 20, 34, 44], "right": Vector3(-1.25, 2.45, 0.7), "axis": Vector3(-0.34, 0.94, 0.0), "left": Vector3(0.95, 1.5, 0.9), "fire": [1.0, 0]},
+	"idle1": {"bend": [12, 24, 38, 48], "right": Vector3(-1.25, 2.38, 0.7), "axis": Vector3(-0.30, 0.95, 0.0), "left": Vector3(0.95, 1.42, 0.95), "fire": [1.05, 1]},
+	"walk0": {"bend": [20, 32, 44, 34], "sway": [-8, -5, 0, 0], "hemz": -0.3, "right": Vector3(-1.25, 2.55, 0.75), "axis": Vector3(-0.42, 0.90, 0.0), "left": Vector3(0.9, 1.4, 1.0), "fire": [1.0, 0], "step": 0.5},
+	"walk1": {"bend": [14, 26, 38, 36], "bob": 0.12, "right": Vector3(-1.25, 2.75, 0.6), "axis": Vector3(-0.32, 0.94, 0.0), "left": Vector3(0.9, 1.5, 0.8), "fire": [1.05, 1], "step": 0.1},
+	"walk2": {"bend": [20, 32, 44, 34], "sway": [8, 5, 0, 0], "hemz": 0.15, "right": Vector3(-1.2, 2.55, 0.75), "axis": Vector3(-0.24, 0.96, 0.0), "left": Vector3(0.95, 1.4, 0.5), "fire": [0.95, 2], "step": -0.5},
+	"walk3": {"bend": [14, 26, 38, 36], "bob": 0.12, "right": Vector3(-1.25, 2.75, 0.6), "axis": Vector3(-0.32, 0.94, 0.0), "left": Vector3(0.9, 1.5, 0.8), "fire": [1.05, 1], "step": -0.1},
 	# The fire goes down behind him until he is bent double over nothing.
 	"gather": {"bend": [10, 12, 18, 30], "twist": -30, "step": 0.3, "right": Vector3(-1.45, 2.1, 0.1), "axis": Vector3(-0.85, 0.45, -0.3), "off": 0.7, "left": Vector3(-0.85, 1.8, 0.35), "fire": [1.0, 2]},
 	"hold0": {"bend": [30, 48, 62, 30], "twist": -58, "sink": 0.30, "step": 0.7, "fore": 0.1, "right": Vector3(-1.75, 1.15, -0.2), "axis": Vector3(-0.95, -0.20, -0.22), "off": -0.8, "left": Vector3(-0.95, 1.3, 0.1), "fire": [1.15, 0]},
@@ -55,7 +55,7 @@ static func cut(name: String) -> Knife:
 		for s: float in [-1.0, 1.0]:
 			var foot := Vector3(s * 0.36, 0.13, step * s * 0.85 + float(p.get("fore", 0.0)) * 0.5 + 0.25)
 			k.dark.tube([foot + Vector3(0, 0.1, -0.3), foot, foot + Vector3(s * 0.08, -0.02, 0.42), foot + Vector3(s * 0.12, -0.06, 0.6)], [0.16, 0.19, 0.16, 0.06], INK, 7)
-	for c: Array in [[0.05, 1.05, 1.5, 0.9, 0.12], [0.1, 5.35, 1.7, 5.6, 0.11], [0.1, 1.9, 1.0, 1.85, 0.10], [0.05, 4.35, 1.2, 4.45, 0.10], [0.1, 0.2, 0.9, 0.15, 0.07], [3.4, 0.8, 2.3, 0.5, 0.08], [3.4, -0.85, 2.5, -0.5, 0.07]]:
+	for c: Array in [[0.05, 1.05, 1.5, 0.9, 0.09], [0.1, 5.35, 1.7, 5.6, 0.085], [0.1, 1.9, 0.8, 1.85, 0.07], [0.05, 4.35, 0.9, 4.45, 0.07], [0.1, 0.2, 0.9, 0.15, 0.06], [3.4, 0.8, 2.3, 0.5, 0.08], [3.4, -0.85, 2.5, -0.5, 0.07]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	_faggot(k, body, p)
 	_hood(k, body)
@@ -79,7 +79,7 @@ static func _faggot(k: Knife, body: Dictionary, p: Dictionary) -> void:
 	var f := h.turn(2.8)
 	var mid := h.at(2.8, PI, 0.0) - f.z * 0.40 + f.y * 0.20
 	var b := f * Basis(Vector3.BACK, 0.22)
-	for c: Array in [[-0.50, 0.02, 1.50, 1.0, -0.42], [-0.30, 0.22, 1.85, 0.8, -0.22], [-0.10, -0.1, 1.45, 1.15, -0.06], [0.12, 0.2, 2.05, 0.9, 0.10], [0.32, -0.05, 1.55, 1.1, 0.28], [0.52, 0.12, 1.80, 0.75, 0.46], [-0.20, -0.28, 1.65, 0.95, -0.14], [0.22, -0.30, 1.40, 1.2, 0.18], [0.02, 0.34, 1.62, 0.7, 0.34]]:
+	for c: Array in [[-0.50, 0.02, 1.50, 1.0, -0.42], [-0.30, 0.22, 1.85, 0.8, -0.22], [-0.10, -0.1, 1.45, 1.15, -0.06], [0.12, 0.2, 2.05, 0.9, 0.10], [0.32, -0.05, 1.55, 1.1, 0.28], [0.52, 0.12, 1.80, 0.75, 0.46], [0.22, -0.30, 1.40, 1.2, 0.18]]:
 		var at := mid + b * Vector3(c[0], 0.0, c[1])
 		var way := (b * Vector3(float(c[4]), 1.0, float(c[1]) * 0.5)).normalized()
 		k.dark.tube([at - way * float(c[3]), at, at + way * float(c[2])], [0.12, 0.15, 0.085], INK, 5)
@@ -141,8 +141,8 @@ static func flame(k: Knife, at: Vector3, way: Vector3, size: float, beat: int) -
 		var bend := side * (float(c[3]) + flick) * 0.6 * size
 		var w := float(c[2]) * size
 		k.dark.tube([root - way * 0.1, root + way * tall * 0.28, root + way * tall * 0.60 + bend * 0.7, root + way * tall + bend * 0.2], [w * 0.8, w, w * 0.55, 0.02], INK, 7)
-		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * 0.36, eye, TRIM, bend * 0.35)
-	k.sliver(at + eye * 0.46 * size - way * 0.14, at + way * 0.85 * size + eye * 0.46 * size + side * 0.05, 0.17 * size, eye, BONE, side * 0.08 * size)
+		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * 0.30, eye, TRIM, bend * 0.35)
+	k.sliver(at + eye * 0.46 * size - way * 0.14, at + way * 0.85 * size + eye * 0.46 * size + side * 0.05, 0.13 * size, eye, BONE, side * 0.08 * size)
 
 
 ## Sparks and a torn black line on the stones behind the basket.

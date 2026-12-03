@@ -40,17 +40,17 @@ static func cut(name: String) -> Knife:
 	return blaze(n) if name.begins_with("blaze") else breath(n)
 
 
-## Worn over the Watch's own figure (crown 2.2, shoulders 1.6): black iron, cut
+## Worn over the Watch's own figure (its hat 2.4 to 2.8, shoulders 2.0): black iron, cut
 ## twice, and a shield with the enemy's chevron on it. Bitten, it is another print.
 static func plate(state: int) -> Knife:
 	var k := Knife.new()
 	var torn := state == 1
-	_hat(k, Vector3(0.0, 2.04, 0.02) if not torn else Vector3(0.10, 2.0, 0.04), Basis(Vector3.BACK, -0.26 if torn else 0.0), torn)
+	_hat(k, Vector3(0.0, 2.48, 0.02) if not torn else Vector3(0.10, 2.46, 0.04), Basis(Vector3.BACK, -0.26 if torn else 0.0), torn)
 	for s: float in [-1.0, 1.0]:
 		if torn and s < 0.0:
 			continue
-		_pot(k, Vector3(s * 0.44, 1.60, 0.02), s)
-	var h := Knife.Hide.new([Vector3(0, 1.00, 0.06), Vector3(0, 1.22, 0.08), Vector3(0, 1.48, 0.06), Vector3(0, 1.66, 0.02)], [Vector2(0.34, 0.30), Vector2(0.40, 0.36), Vector2(0.43, 0.36), Vector2(0.30, 0.26)], 0.0, 2)
+		_pot(k, Vector3(s * 0.56, 1.92, 0.04), s)
+	var h := Knife.Hide.new([Vector3(0, 0.98, 0.06), Vector3(0, 1.28, 0.09), Vector3(0, 1.70, 0.08), Vector3(0, 2.02, 0.02)], [Vector2(0.46, 0.42), Vector2(0.52, 0.48), Vector2(0.56, 0.48), Vector2(0.36, 0.32)], 0.0, 2)
 	k.skin(k.dark, h, 10, INK)
 	k.gouge(h, Vector2(2.8, 0.45), Vector2(0.6, 0.15), 0.08, BONE, 0.0, 0.03)
 	k.gouge(h, Vector2(2.4, -0.7), Vector2(1.1, -0.55), 0.06, BONE, 0.0, 0.03)
@@ -62,7 +62,7 @@ static func plate(state: int) -> Knife:
 
 
 static func _shield_at() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, 0.25) * Basis(Vector3.RIGHT, -0.30), Vector3(0.34, 1.08, 0.60))
+	return Transform3D((Basis(Vector3.UP, 0.25) * Basis(Vector3.RIGHT, -0.45)).scaled(Vector3.ONE * 1.22), Vector3(0.42, 1.22, 0.72))
 
 
 static func _shield(k: Knife, rim: Array, xf: Transform3D, torn: bool) -> void:
@@ -87,21 +87,21 @@ static func _hat(k: Knife, at: Vector3, turn: Basis, torn: bool) -> void:
 	var rim: Array[Vector3] = []
 	for i in 12:
 		var a := TAU * i / 12.0
-		var r: float = 0.50 + 0.03 * (i % 3)
+		var r: float = 0.60 + 0.03 * (i % 3)
 		if torn and i in [1, 2]:
-			r = 0.30
+			r = 0.36
 		rim.append(at + turn * Vector3(cos(a) * r, -0.06, sin(a) * r))
 	for i in 12:
 		k.dark.tri(at + turn * Vector3(0, 0.10, 0), rim[i], rim[(i + 1) % 12], INK, at + turn * Vector3(0, -1, 0))
 		k.dark.tri(at + turn * Vector3(0, -0.02, 0), rim[i], rim[(i + 1) % 12], INK, at + turn * Vector3(0, 1, 0))
-	k.dark.tube([at + turn * Vector3(0, 0.0, 0), at + turn * Vector3(0, 0.22, 0), at + turn * Vector3(0, 0.36, 0)], [0.31, 0.27, 0.09], INK, 9)
-	k.sliver(at + turn * Vector3(-0.16, 0.34, 0.16), at + turn * Vector3(-0.28, 0.06, 0.30), 0.07, Vector3(0, 0.5, 0.85))
+	k.dark.tube([at + turn * Vector3(0, 0.0, 0), at + turn * Vector3(0, 0.24, 0), at + turn * Vector3(0, 0.40, 0)], [0.48, 0.44, 0.16], INK, 9)
+	k.sliver(at + turn * Vector3(-0.16, 0.42, 0.26), at + turn * Vector3(-0.34, 0.14, 0.44), 0.10, Vector3(0, 0.5, 0.85))
 	if torn:
-		k.sliver(at + turn * Vector3(0.14, 0.36, 0.14), at + turn * Vector3(0.02, 0.10, 0.32), 0.08, Vector3(0, 0.5, 0.85))
+		k.sliver(at + turn * Vector3(0.16, 0.44, 0.20), at + turn * Vector3(0.00, 0.12, 0.50), 0.12, Vector3(0, 0.5, 0.85))
 
 
 static func _pot(k: Knife, at: Vector3, s: float) -> void:
-	k.dark.tube([at + Vector3(-s * 0.16, 0.08, 0), at + Vector3(s * 0.02, 0.05, 0), at + Vector3(s * 0.14, -0.08, 0), at + Vector3(s * 0.18, -0.24, 0)], [0.16, 0.25, 0.25, 0.16], INK, 8)
+	k.dark.tube([at + Vector3(-s * 0.16, 0.08, 0), at + Vector3(s * 0.02, 0.05, 0), at + Vector3(s * 0.14, -0.08, 0), at + Vector3(s * 0.18, -0.24, 0)], [0.18, 0.28, 0.28, 0.18], INK, 8)
 	k.sliver(at + Vector3(-s * 0.02, 0.26, 0.10), at + Vector3(s * 0.18, 0.0, 0.26), 0.06, Vector3(s * 0.3, 0.6, 0.75))
 
 
@@ -155,5 +155,5 @@ static func breath(beat: int) -> Knife:
 		for q: Array in [[0.0, 0.0], [0.50, 0.22], [0.98, 0.72], [0.72, 1.28], [0.22, 1.14], [0.32, 0.72], [0.58, 0.80]]:
 			line.append(root + b * (Vector3(float(q[0]) * o * s, float(q[1]) * s, 0.0).rotated(Vector3.BACK, turn)))
 		k.dark.tube(Knife.curve(line, 2), [0.03, 0.13 * s, 0.22 * s, 0.29 * s, 0.32 * s, 0.30 * s, 0.27 * s, 0.22 * s, 0.17 * s, 0.12 * s, 0.09 * s, 0.06 * s, 0.02], INK, 7)
-		k.sliver(line[2] + b * Vector3(o * s * 0.16, -0.10 * s, 0.24 * s), line[3] + b * Vector3(o * s * 0.06, 0.16 * s, 0.22 * s), 0.10 * s, b.z, BONE, b * Vector3(o * s * 0.14, 0.05, 0))
+		k.sliver(line[2] + b * Vector3(o * s * 0.16, -0.10 * s, 0.24 * s), line[3] + b * Vector3(o * s * 0.06, 0.16 * s, 0.22 * s), 0.17 * s, b.z, BONE, b * Vector3(o * s * 0.16, 0.05, 0))
 	return k
