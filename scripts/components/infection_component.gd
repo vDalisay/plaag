@@ -21,6 +21,9 @@ signal bitten(chunk: float)
 ## Emitted when an entity with cleanse_rate > 0 has its Cleanse overwhelmed
 ## (base_rate + bonus_rate > cleanse_rate) after previously resisting.
 signal cleanse_broken
+## The ward closed at one of `ward_at` (Endless): nothing gets in while it holds.
+signal warded(phase: int)
+signal ward_broken
 
 @export var base_rate := 0.0         # %/s once infected (0: ordinary townsfolk never climb on their own)
 @export var gain_multiplier := 1.0   # scales Bite chunk + rate bonus (Exterminators < 1)
@@ -29,6 +32,17 @@ signal cleanse_broken
 @export var cleanse_rate := 0.0      # %/s self-Cleanse (Exterminators > 0)
 @export var bonus_decay := 0.0       # 1/s fade of bonus_rate (0 = permanent; Exterminators > 0)
 
+## Endless: however many Bite, the meter climbs by less than this in a second
+## (0 = no limit). Half of it is reached at `gain_half` %/s over the Cleanse.
+@export var gain_cap := 0.0
+@export var gain_half := 2.5
+@export var ward_at: Array[float] = []
+@export var ward_time := 3.0
+
+var ward_left := 0.0
+var _phase := 0
+var _pending := 0.0
+var _raw := 0.0
 var value := 0.0                     # 0..100
 var bonus_rate := 0.0                # accumulated from Bites (only when bites_raise_rate)
 var slow_rate := 0.0                 # %/s of Contagion's slow plague, once caught
@@ -47,11 +61,35 @@ func _physics_process(delta: float) -> void:
 			bonus_rate = 0.0
 	if cleanse_rate > 0.0 and not is_overwhelmed() and value <= 0.05:
 		_was_overwhelmed = false
+	if gain_cap > 0.0:
+		_step_capped(delta)
+		return
 	if value <= 0.0:
 		return
 	var rate := base_rate + slow_rate + bonus_rate - cleanse_rate
 	if rate != 0.0:
 		_set_value(value + rate * delta)
+
+
+func _step_capped(delta: float) -> void:
+	_raw = lerpf(_raw, _pending / delta + base_rate + slow_rate + bonus_rate, 1.0 - exp(-delta / 0.5))
+	_pending = 0.0
+	if ward_left > 0.0:
+		ward_left -= delta
+		if ward_left <= 0.0:
+			ward_broken.emit()
+		return
+	var over := _raw - cleanse_rate
+	var step := gain_cap * over / (over + gain_half) if over > 0.0 else over
+	if value <= 0.0 and step <= 0.0:
+		return
+	if _phase < ward_at.size() and value + step * delta >= ward_at[_phase]:
+		_set_value(ward_at[_phase])
+		_phase += 1
+		ward_left = ward_time
+		warded.emit(_phase)
+		return
+	_set_value(value + step * delta)
 
 
 ## Adds a Bite: an instant chunk of Infection (and, for Exterminators, a rate bonus).
@@ -67,7 +105,10 @@ func bite(chunk: float, rate_bonus: float) -> void:
 	if bites_raise_rate:
 		bonus_rate += eff_bonus * gain_multiplier
 	var gained := chunk * gain_multiplier * chunk_multiplier
-	_set_value(value + gained)
+	if gain_cap > 0.0:
+		_pending += gained
+	else:
+		_set_value(value + gained)
 	if cleanse_rate > 0.0 and not was_over and is_overwhelmed() and not _was_overwhelmed:
 		_was_overwhelmed = true
 		cleanse_broken.emit()

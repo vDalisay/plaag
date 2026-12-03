@@ -18,6 +18,14 @@ var worker := Thread.new()
 var retired: Array[Node3D] = []
 var dirty := false
 var needs_field := false
+var look_left := 0.0
+var _index_wait := false
+## Metres past the picture that must stand already, further along the Lead
+## Rat's way, and that a street may stay once it has been built.
+const LOAD_MARGIN := 10.0
+const LOAD_AHEAD := 20.0
+const KEEP_MARGIN := 18.0
+const REST_MARGIN := 12.0      # further from the picture than this, people rest
 
 
 func _ready() -> void:
@@ -35,10 +43,12 @@ func _ready() -> void:
 	_spawner.district = self
 	_spawner.person_scene = load(TOWNSPERSON_SCENE)
 	_spawner.container = self
+	_index_wait = true
 	while not pending.is_empty():
 		_begin_chunk(pending.pop_front())
 		while active:
 			_advance_chunk()
+	_index_wait = false
 	_index_chunks()
 	_colony.install_nav(_bake(bounds, _regions()))
 
@@ -69,7 +79,6 @@ func streaming_build(town_seed: int, theme_list: Array) -> void:
 			var path := "res://Assets/characters/%s/%s.glb" % [trade, trade]
 			if ResourceLoader.exists(path):
 				warm_scenes.append(load(path))
-	warm_scenes.append(load(Townsperson.SKELETON_PATH))
 	for folder: String in ["buildings", "props"]:
 		var directory := KIT + folder + "/"
 		for file in ResourceLoader.list_directory(directory):
@@ -78,23 +87,51 @@ func streaming_build(town_seed: int, theme_list: Array) -> void:
 	world_seed = town_seed
 	themes = theme_list
 	bounds = Rect2(Vector2.ONE * -1.5 * Chunk.SIZE, Vector2.ONE * 3 * Chunk.SIZE)
+	_camera.set("bounds", Rect2(Vector2.ONE * -1e6, Vector2.ONE * 2e6))
+	_camera.call("snap")
 	_schedule(Vector2i.ZERO)
 
 
+## The cells wanted round the ground the camera can show, with the Lead Rat's
+## heading well ahead of it, nearest first. Streets are kept until they are far
+## behind, so a walk back and forth over one corner builds nothing twice.
 func _schedule(cell: Vector2i) -> void:
 	centre = cell
+	var want := view_rect(LOAD_MARGIN)
+	var velocity: Vector3 = _rat.velocity
+	var ahead := Vector2(velocity.x, velocity.z).limit_length(1.0) * LOAD_AHEAD
+	want = want.merge(Rect2(want.position + ahead, want.size))
+	want = want.merge(Rect2(Vector2(cell * Chunk.SIZE), Vector2.ZERO).grow(Chunk.SIZE))
 	pending.clear()
-	for z in range(-1, 2):
-		for x in range(-1, 2):
-			var at := cell + Vector2i(x, z)
+	var first := coordinate_at(Vector3(want.position.x, 0, want.position.y))
+	var last := coordinate_at(Vector3(want.end.x, 0, want.end.y))
+	for z in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var at := Vector2i(x, z)
 			if not chunks.has(at) and (not active or active.coordinate != at):
 				pending.append(at)
+	var here := Vector2(_rat.position.x, _rat.position.z) + ahead * 0.6
+	pending.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return here.distance_squared_to(Vector2(a * Chunk.SIZE)) < here.distance_squared_to(Vector2(b * Chunk.SIZE)))
+	var keep := view_rect(KEEP_MARGIN).merge(want).grow(Chunk.SIZE * 0.5)
 	for at: Vector2i in chunks.keys():
-		if maxi(absi(at.x - cell.x), absi(at.y - cell.y)) > 2:
+		if not keep.has_point(Vector2(at * Chunk.SIZE)) and maxi(absi(at.x - cell.x), absi(at.y - cell.y)) > 1:
 			chunk_unloading.emit(at, chunks[at])
 			retired.append(chunks[at])
 			chunks.erase(at)
 			dirty = true
+
+
+## Whoever is well out of the picture and has no quarrel stands still until the
+## camera comes their way: they cost nothing meanwhile.
+func _rest_far() -> void:
+	var awake := view_rect(REST_MARGIN)
+	for node: Node in get_tree().get_nodes_in_group("townsfolk"):
+		var p := node as Townsperson
+		if p == null or p.is_dead():
+			continue
+		var rests := not awake.has_point(Vector2(p.position.x, p.position.z)) and p._mode == Townsperson.Mode.WANDER and not p.always_fight and not p._infection.is_infected()
+		p.process_mode = Node.PROCESS_MODE_DISABLED if rests else Node.PROCESS_MODE_INHERIT
 
 
 func _begin_chunk(at: Vector2i) -> void:
@@ -123,9 +160,16 @@ func _advance_chunk() -> void:
 	elif build_stage == houses + 2:
 		active.furnish()
 	elif build_stage == houses + 3:
+		# The first streets stand before the Round starts; later ones wait their turn.
+		if not active.scenery_joined(not streaming or _index_wait):
+			return
+		active.place_scenery()
+	elif build_stage == houses + 4:
+		active.stock()
+	elif build_stage == houses + 5:
 		_add_wanderer()
 	else:
-		var slot := build_stage - houses - 4
+		var slot := build_stage - houses - 6
 		var h: House = active._houses[slot]["house"]
 		h.index = hash([active.coordinate, slot])
 		_spawn_resident(_spawner.person_scene, active, h, active.chunk_seed + slot + 1, active.bounds)
@@ -165,8 +209,15 @@ func _index_chunks() -> void:
 		_house_by_body.merge(chunk._house_by_body)
 		gates.append(chunk.origin)
 	if streaming:
-		bounds = Rect2(Vector2((centre - Vector2i.ONE) * Chunk.SIZE) - Vector2.ONE * Chunk.SIZE / 2, Vector2.ONE * 3 * Chunk.SIZE)
-	_camera.set("bounds", bounds)
+		# Everything that stands. The camera never stops at an edge of it.
+		var low := centre
+		var high := centre
+		for at: Vector2i in chunks:
+			low = Vector2i(mini(low.x, at.x), mini(low.y, at.y))
+			high = Vector2i(maxi(high.x, at.x), maxi(high.y, at.y))
+		bounds = Rect2(Vector2(low * Chunk.SIZE) - Vector2.ONE * Chunk.SIZE / 2, Vector2((high - low + Vector2i.ONE) * Chunk.SIZE))
+	else:
+		_camera.set("bounds", bounds)
 	_spawner.set_gates(gates)
 	dirty = false
 
@@ -178,13 +229,19 @@ func _process(delta: float) -> void:
 		if not retired.is_empty():
 			var old: Node3D = retired.pop_back()
 			old.queue_free()
-		if cell != centre:
+		look_left -= delta
+		if cell != centre or look_left <= 0.0:
+			look_left = 0.25
 			_schedule(cell)
+			_rest_far()
 		if active == null:
 			if not pending.is_empty():
 				_begin_chunk(pending.pop_front())
 		else:
 			_advance_chunk()
+			# A street that could come into the picture is not waited for.
+			if active and view_rect(6.0).intersects(active.bounds):
+				_advance_chunk()
 		if worker.is_started() and not worker.is_alive():
 			var field: NavField = worker.wait_to_finish()
 			_colony.install_nav(field)

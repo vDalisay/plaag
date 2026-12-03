@@ -285,6 +285,18 @@ func farthest_gate() -> Vector3:
 		return _gates[0]
 	var best := _gates[0]
 	var best_d := -1.0
+	if _run.config.exterminator_period > 0.0 and district.has_method("view_rect"):
+		# A town without an edge: the nearest street end out of the picture.
+		var shown: Rect2 = district.call("view_rect", 5.0)
+		best_d = INF
+		for g in _gates:
+			var off := _flat_dist(g, _lead.global_position)
+			if not shown.has_point(Vector2(g.x, g.z)) and off < best_d and off < 60.0:
+				best_d = off
+				best = g
+		if best_d < INF:
+			return best
+		best_d = -1.0
 	for g in _gates:
 		var d := _flat_dist(g, _lead.global_position)
 		if d > best_d:
@@ -378,8 +390,11 @@ func _pick_spot() -> Dictionary:
 		_lead = get_tree().get_first_node_in_group("lead_rat") as Node3D
 	var lead_p := _lead.global_position if _lead else Vector3(INF, 0, INF)
 	var gate_ok: Array[Vector3] = []
+	# Nobody appears in the picture. A door does it on stage: they step out of it.
+	var watched := district != null and district.has_method("view_rect")
+	var shown: Rect2 = district.call("view_rect", 2.0) if watched else Rect2()
 	for g in _gates:
-		if _flat_dist(g, lead_p) >= LEAD_CLEARANCE:
+		if _flat_dist(g, lead_p) >= LEAD_CLEARANCE and not (watched and shown.has_point(Vector2(g.x, g.z))):
 			gate_ok.append(g)
 	var doors: Array[House] = []
 	for n: Node in get_tree().get_nodes_in_group("houses"):

@@ -15,6 +15,7 @@ signal occupants_changed
 signal house_died                            # every resident is dead (fires once)
 
 const Props := preload("res://scripts/town_props.gd")
+const Door := preload("res://scripts/game/house_door.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 ## The plague cross: centre height on the door, half width / half height of
 ## its arms, stroke width.
@@ -44,6 +45,7 @@ var _roof_length := 0.0
 var _roof_depth := 0.0
 var _roof_rise := 0.0
 var _shiver_age := PLASTER_GAP
+var _door: Door                              # built when somebody first uses it
 var _door_local := Vector3.ZERO              # door face centre at the ground, visual-local
 
 
@@ -121,6 +123,62 @@ func healthy_occupants() -> Array[Node3D]:
 		if not inf.is_infected():
 			out.append(p)
 	return out
+
+
+# ---------------------------------------------------------------------- the door
+## Just inside the door, behind the front of the house.
+func inside_position() -> Vector3:
+	return _front_point(-0.75)
+
+
+func _front_point(out: float) -> Vector3:
+	if visual == null:
+		return door_position + door_normal * (out - DOOR_OUT)
+	var p := visual.global_transform * Vector3(_door_local.x, 0.0, _door_local.z + out)
+	return Vector3(p.x, 0.0, p.z)
+
+
+## Swings the door open for `hold` seconds.
+func open_door(hold := 0.8) -> void:
+	if _door_node():
+		_door.open(hold)
+
+
+func shut_door(slam := false) -> void:
+	if _door == null:
+		return
+	if not slam:
+		_door.shut()
+		return
+	_door.slam()
+	if door_normal.z > -0.2:
+		Vfx.play(get_tree(), &"door_dust", _front_point(0.1), door_normal)
+
+
+## Planks across it: nobody else gets in for `time` seconds.
+func bar_door(time: float) -> void:
+	if _door_node():
+		_door.bar(time)
+
+
+func rattle_door() -> void:
+	if _door_node():
+		_door.rattle()
+
+
+func is_barred() -> bool:
+	return _door != null and _door.barred()
+
+
+func _door_node() -> bool:
+	if visual == null:
+		return false
+	if _door == null:
+		_door = Door.new()
+		_door.name = "WorkingDoor"
+		_door.position = _door_local + Vector3(0, 0, 0.08)
+		visual.add_child(_door)
+	return true
 
 
 func is_dead_house() -> bool:

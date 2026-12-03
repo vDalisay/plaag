@@ -344,6 +344,8 @@ func _sector_mesh(rad: float, deg: float) -> ArrayMesh:
 ## `burn_time` s and calls `hit()` once on every rat that has stood in it for
 ## more than `burn_delay` s without leaving.
 class FirePatch extends DangerZone:
+	const Contact := preload("res://scripts/components/contact.gd")
+	const Dress := preload("res://scripts/game/boss_dress.gd")
 	var radius := 0.75
 	var burn_time := 3.0
 	var burn_delay := 0.25
@@ -372,8 +374,11 @@ class FirePatch extends DangerZone:
 		activate()
 		if _props == null:
 			_props = Props.new(23)
-		_props.part(self, _props.cyl(radius, radius, 0.05, 20), Props.AMBER, Vector3(0, 0.08, 0), Vector3.ZERO,
-			Vector3.ONE, 2.5)
+		if Contact.applies(self):
+			_tongues()
+		else:
+			_props.part(self, _props.cyl(radius, radius, 0.05, 20), Props.AMBER, Vector3(0, 0.08, 0), Vector3.ZERO,
+				Vector3.ONE, 2.5)
 		_props.part(self, _props.torus(radius, 0.07), Props.INK, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1, 0.3, 1))
 		_light = FireLight.fire(radius)
 		_light.position = Vector3(0, 0.5, 0)
@@ -381,6 +386,33 @@ class FirePatch extends DangerZone:
 		var tw := create_tween()
 		scale = Vector3(0.3, 1.0, 0.3)
 		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	## Endless: fire cut as tongues in red and black, the ground showing between
+	## them, so that a burning patch is not another red cloak.
+	func _tongues() -> void:
+		for ink: Array in [[Dress.RED, 1.0, 0.07], [Dress.BLACK, 0.42, 0.09]]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_normal(Vector3.UP)
+			var count := maxi(7, int(radius * 11.0))
+			for i in count:
+				var far := sqrt((i + 0.5) / count) * radius * 0.9
+				var a := i * 2.39996
+				var at := Vector3(sin(a) * far, ink[2], cos(a) * far)
+				var wide: float = 0.17 * ink[1]
+				var tall: float = (0.62 if i % 3 else 0.86) * ink[1]
+				var bend := 0.12 if i % 2 else -0.12
+				st.add_vertex(at + Vector3(-wide, 0, 0.1))
+				st.add_vertex(at + Vector3(wide, 0, 0.1))
+				st.add_vertex(at + Vector3(bend, 0, -tall))
+				st.add_vertex(at + Vector3(-wide, 0, 0.1))
+				st.add_vertex(at + Vector3(wide, 0, 0.1))
+				st.add_vertex(at + Vector3(0, 0, 0.1 + wide))
+			var mi := MeshInstance3D.new()
+			mi.mesh = st.commit()
+			mi.material_override = Dress._plain(ink[0])
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
 
 	func _physics_process(delta: float) -> void:
 		_age += delta
