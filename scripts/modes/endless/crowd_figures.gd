@@ -33,6 +33,7 @@ var _live := {}                 # role -> MultiMesh
 var _bodies := {}               # role -> MultiMesh
 var _count := {}
 var _next := {}
+var pose_lods := {}             # role -> index buffers, shared with the bled bodies
 
 
 func _ready() -> void:
@@ -97,9 +98,6 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	flat[Mesh.ARRAY_TEX_UV] = uvs
 	flat[Mesh.ARRAY_COLOR] = colors
 	flat[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, flat)
-	mesh.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6))
 	var rows := ceili(vertices.size() / float(WIDTH))
 	var at := PackedVector3Array()
 	var facing := PackedVector3Array()
@@ -126,6 +124,19 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 			turned.resize(rows * WIDTH)
 			at.append_array(posed)
 			facing.append_array(turned)
+	# All parts now occupy their places on the same standing figure. Simplify
+	# its indices only: the shader still finds every limb by its original vertex ID.
+	flat[Mesh.ARRAY_VERTEX] = at.slice(0, vertices.size())
+	flat[Mesh.ARRAY_NORMAL] = facing.slice(0, vertices.size())
+	var drawing_mesh := ImporterMesh.new()
+	drawing_mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, flat)
+	drawing_mesh.generate_lods(45.0, 0.0, [])
+	var lods := {}
+	for level in drawing_mesh.get_surface_lod_count(0):
+		lods[drawing_mesh.get_surface_lod_size(0, level)] = drawing_mesh.get_surface_lod_indices(0, level)
+	pose_lods[role] = lods
+	var mesh := drawing_mesh.get_mesh()
+	mesh.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6))
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	for setting: Array in [["pose_points", _texture(at, rows)], ["pose_normals", _texture(facing, rows)], ["pose_rows", rows],

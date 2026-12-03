@@ -198,7 +198,7 @@ func _prepare(role: String) -> void:
 		colors[i] = Color(bled.r, bled.g, bled.b, c.a)
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var pale := ArrayMesh.new()
-	pale.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	pale.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], figures.pose_lods[role])
 	pale.custom_aabb = mesh.custom_aabb
 	# Bled dry: fewer lines than the living, so a heap is a pale mass and not a knot of ink.
 	var material := (mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial
