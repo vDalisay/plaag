@@ -60,6 +60,10 @@ In the first film the sacrificial line merged into the black mass of followers. 
 
 [Six movement sequences](movement.jpg) · [Site quests and movement hand](sites.jpg)
 
+### Late street at 1080p
+
+The first minute-20 stress run jumped past every Church arrival and both Exterminator hunts. With all four Church bosses still fighting, 998 rats on the HUD at the finish and a Crowd peak of 446, the 24 s sample measured 18.76 fps and 105.18 ms frame p95. The runner exited 0 in 167.71 s including the queue. The street-only course holds those scheduled bosses, matching the prior street benchmark's setup.
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.

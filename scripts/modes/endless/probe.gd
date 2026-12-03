@@ -121,6 +121,10 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
+	if args.has("--street-only"):
+		game.church.next = game.church.ORDER.size()
+		game._spawner.set_physics_process(false)
+		game._spawner.set_process(false)
 	if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
 		# A decorated 1080p window loses rows to the Windows title bar.
 		get_window().borderless = true
