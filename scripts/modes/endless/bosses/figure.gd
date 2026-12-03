@@ -43,7 +43,8 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		_action = action
 		_since = clock
 	var tick := floori(clock * 12.0)
-	global_position = Vector3(at.x, at.y, at.z)
+	# All of it: a top-level child takes its parent's turn when it enters the tree.
+	global_transform = Transform3D(Basis.IDENTITY, at)
 	if tick == _frame:
 		return
 	_frame = tick

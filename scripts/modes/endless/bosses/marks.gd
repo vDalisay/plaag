@@ -79,6 +79,7 @@ static func token(parent: Node3D, key: String, size: float) -> Token:
 	art.add_child(art.block)
 	parent.add_child(art)
 	art.top_level = true
+	art.global_basis = Basis.IDENTITY
 	return art
 
 
