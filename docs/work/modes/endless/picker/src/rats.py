@@ -160,3 +160,29 @@ def pup():
     ink = U(sh.difference(sh.buffer(-2.8)), dark.difference(lit), skin.intersection(sh), ell(90.5, 51, 2.9, 2.4))
     ink = U(ink, G((83, 53, 98, 49, .9), (83, 55, 98, 57, .9)))
     return [('b', sh), ('k', ink), ('k', ear), ('b', ear.buffer(-2.1)), ('k', G((62, 34, 64, 40, 1.4, .8)))]
+
+
+
+@motif
+def sovereign():
+    """Seated in profile, with one greedy hand on the sagging belly."""
+    reseed(61)
+    body = S((16, 68), (15, 54), (20, 39), (32, 29), (47, 28),
+             (59, 33), (66, 45), (73, 58), (76, 70), (68, 80),
+             (53, 84), (37, 83), (26, 78))
+    tail = taper([(26, 73), (16, 80), (7, 77), (4, 67), (9, 60), (7, 54)], 6, .6)
+    gut = S((32, 66), (38, 55), (48, 48), (59, 47), (70, 56),
+            (73, 67), (68, 76), (56, 80), (42, 78))
+    feet = U(paw(29, 82, 1.1, 8), paw(62, 82, 1.2, 7))
+    cuts = G((22, 56, 34, 36, 2.8, -3), (23, 48, 31, 37, 1.5, -1.6),
+             (28, 50, 37, 38, 2, -2), (19, 63, 24, 55, 1.5, -1))
+    stretch = G((40, 67, 48, 76, 1.4, 1.8), (44, 64, 54, 75, 2, 2.5),
+                (49, 64, 57, 72, 1.1, 1.5), (62, 65, 66, 63, 2.5, 1.2))
+    arm = U(taper([(47, 43), (39, 53), (43, 61), (51, 60)], 9, 4), paw(52, 60, .95, -14))
+    layers = [('k', U(body, tail, feet)), ('b', cuts), ('b', gut), ('k', stretch),
+              ('k', arm), ('b', G((43, 51, 42, 58, 1.8, -1.1), (45, 59, 54, 58, 1.2)))]
+    # The long nose sits clear of the belly. A black keyline holds the ear against the back.
+    head = ML(rat_head(), sx=.48, sy=.51, rot=-10, dx=21, dy=-13)
+    layers.append(('k', rim(head, 1.1)))
+    layers.extend(head)
+    return layers
