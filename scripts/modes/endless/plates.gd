@@ -2,12 +2,13 @@ extends Control
 ## Small woodcut plates that never stop play (the Awakening does that alone):
 ##   exterminator  its cut head and name, slammed against the right edge
 ##   landmark      the fallen building, cracked across and dropped, on the left edge
-##   chain         a skull per tier knocked in over the Chain at the big tiers
+##   chain         a skull per tier knocked in above the Chain's number at the big tiers
 ##   death         the Lead Rat's death: the page cut three times, the crown falls
 ## Cut off the main thread, posed at 12 fps, drawn under the picker. Reduced motion
 ## shows them standing still; FX Reduced leaves out the splinters.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const FPS := 12.0
 const BOX := Rect2(-20, -20, 140, 140)
 const BOSS_END := 3.6
@@ -333,12 +334,12 @@ func _draw_chain(k: float) -> void:
 	var t := _chain_t
 	var count := _tier - CHAIN_FROM + 1
 	var step := 50.0 * k
-	var base := Vector2(size.x - 64.0 * k, size.y - 214.0 * k - _tier * 12.0 * k)
+	var base := Vector2(size.x - 64.0 * k, size.y - ChainMarks.height(_tier) - 38.0 * k)
 	for i in count:
 		var since := t - i / FPS
 		if since < 0.0 and not calm:
 			continue
-		var at := base - Vector2(step * (i % 5), step * 1.02 * (i / 5))
+		var at := base - Vector2(step * i, 0.0)
 		var wide := 62.0 * k
 		if since < 0.09 and not calm:
 			wide *= 1.7

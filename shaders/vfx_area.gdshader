@@ -222,33 +222,47 @@ void seep(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
 	lay(page, accent, step(0.68, bubbles) * inside(r - edge + 0.14 * m, aa));
 }
 
-// One cut crescent across -h..h, its head at `head`, its tail at `tail`: fat in
-// the middle, a black rim, bone, a red belly and cuts through it.
-void crescent(inout vec4 page, float r, float ang, float aa, float at, float thick, float h, float head, float tail, vec3 ink, float s) {
-	float u = (ang + h) / (2.0 * h);
+// One claw's cut, `u` along it and `d` across: in as a hair, deepest late, hooked
+// inward and gone. A gouge in black, its lips torn up in bone, red where it landed.
+void claw(inout vec4 page, float u, float d, float aa, float thick, float head, float tail, float fresh, vec3 ink, float s) {
+	if (u < tail || u > head) {
+		return;
+	}
 	float body = clamp((u - tail) / max(head - tail, 1e-3), 0.0, 1.0);
-	float on = step(tail, u) * step(u, head);
-	float taper = pow(sin(PI * pow(body, 0.75)), 0.8);
-	float d = r - at + 0.16 * (1.0 - cos((u - 0.5) * PI));
-	float ragged = 0.35 * (ink_noise(vec2(u * 19.0, s * 31.0)) - 0.5);
-	float w = thick * taper * (1.0 + ragged);
-	float rim = 0.11 / radius * smoothstep(0.0, 0.25, taper);
-	lay(page, black_ink.rgb, line(d, w + rim, aa) * on);
-	lay(page, bone_ink.rgb, line(d, w, aa) * on);
-	lay(page, ink, inside(d + w * 0.10, aa) * line(d, w, aa) * on);
-	// Gouges raked along it.
-	float rake = abs(fract(d / max(w, 1e-3) * 0.9 + u * 1.3 + s) - 0.5);
-	lay(page, black_ink.rgb, step(rake, 0.07) * step(0.45, ink_noise(vec2(u * 11.0, s * 7.0 + 3.0))) * line(d, w, aa) * on);
+	float taper = 1.50 * pow(body, 1.25) * pow(1.0 - body, 0.30);
+	float flake = ink_noise(vec2(u * 26.0, s * 31.0));
+	float torn = d > 0.0 ? 0.75 + 0.95 * step(0.50, flake) * flake : 0.80 + 0.35 * step(0.66, flake);
+	float w = thick * taper;
+	float rim = min(0.06 / radius, thick) * smoothstep(0.0, 0.3, taper);
+	lay(page, black_ink.rgb, inside(abs(d) - w * torn - rim, aa));
+	lay(page, bone_ink.rgb, inside(abs(d) - w * torn, aa));
+	float core = abs(d + 0.14 * w) - w * 0.64;
+	lay(page, black_ink.rgb, inside(core, aa));
+	lay(page, ink, inside(core, aa) * fresh * step(abs(u - 0.52), 0.20));
+	// A splinter torn loose beside it.
+	lay(page, black_ink.rgb, inside(abs(d - thick * 2.1) - thick * 0.30 * taper, aa) * step(0.62, ink_noise(vec2(u * 9.0, s * 7.0 + 3.0))) * step(0.2, body));
 }
 
+// Four claws of one paw raked aslant across the front, side by side and not round
+// a centre, the middle two longest; all gone in a third of a second.
 void swipe(inout vec4 page, vec2 p, float r, float aa, float t) {
-	float ang = atan(p.x, p.y) * (seed > 0.5 ? 1.0 : -1.0);
-	for (int k = 0; k < 3; k++) {
-		float f = clamp((t - float(k) * 0.10) / 0.7, 0.0, 1.0);
-		if (f > 0.0) {
-			crescent(page, r, ang + (float(k) - 1.0) * 0.20, aa, 1.0 - 0.27 * float(k), 0.135 - 0.022 * float(k),
-					half_arc * (1.0 - 0.14 * float(k)), min(1.0, f * 2.4), max(0.0, f * 1.7 - 0.7), accent, seed + float(k) * 0.37);
-		}
+	vec2 q = vec2(p.x * (seed > 0.5 ? 1.0 : -1.0), p.y);
+	q = mat2(vec2(0.92, 0.39), vec2(-0.39, 0.92)) * q;
+	float thick = clamp(0.12 / radius + 0.022, 0.030, 0.10);
+	const float BOW = 1.30;
+	for (int k = 0; k < 4; k++) {
+		float n = float(k);
+		float own = ink_hash21(vec2(n, seed * 9.0));
+		float f = clamp((t - own * 0.10) / 0.88, 0.0, 1.0);
+		bool inner = k == 1 || k == 2;
+		float reach = half_arc * (inner ? 0.50 : 0.36) * (0.92 + 0.16 * ink_hash21(vec2(seed * 5.0, n)));
+		vec2 c = q - vec2(0.0, 0.84 - 0.215 * n - 0.03 * own - BOW);
+		float a = atan(c.x, c.y) + 0.10 * (n - 1.5);
+		float u = (a + reach) / (2.0 * reach);
+		float hook = clamp((u - 0.62) / 0.38, 0.0, 1.0);
+		float d = length(c) - BOW + 0.22 * hook * hook;
+		claw(page, u, d, aa, thick * (inner ? 1.0 : 0.72), min(1.0, 0.30 + f * 1.9), max(0.0, f * 2.0 - 1.02),
+				step(0.30, t) * float(inner), accent, seed + n * 0.37);
 	}
 }
 

@@ -13,6 +13,11 @@ const BEAT := 1.75              # red again, slowly, over the finished print
 const TEAR := 3.42              # the tear across the middle
 const END := 3.78
 const BOX := Rect2(-32, -32, 164, 164)
+## On a page 720 high: where the emblem stands, and how far the rays may go up, down
+## and to the sides. The words begin at 604; the torn edge ends at 20.
+const CENTRE_Y := 312.0
+const REACH := Vector3(268.0, 276.0, 560.0)
+const RAYS := 34
 
 ## Abomination -> its plate, in the picker's motifs.
 const PLATES := {
@@ -34,7 +39,7 @@ var _title := ""
 var _task := -1
 var _cut := {}
 var _plate: Texture2D
-var _red: Texture2D
+var _glory: Array[Texture2D] = []
 var _words: Texture2D
 var _words_box := Rect2()
 var _halves: Array[Control] = []
@@ -71,7 +76,7 @@ func play(key: String, title: String) -> void:
 	_t = 0.0
 	_struck = 0
 	_plate = null
-	_red = null
+	_glory.clear()
 	_words = null
 	_halves[0].position = Vector2.ZERO
 	_halves[1].position = Vector2.ZERO
@@ -86,6 +91,44 @@ func play(key: String, title: String) -> void:
 func _cut_plate(items: Array, title: String, px: float) -> void:
 	_cut.plate = Emblems.image(Emblems.svg(BOX, Emblems.figure(items, Vector2(50, 50), 1.0)), px * 3.5)
 	_cut.words = Emblems.line(title, 64.0, px)
+	_cut.glory = [_rays(0, px), _rays(1, px)]
+
+
+## The glory, cut for this block: every ray as long as it can be without meeting
+## the edge above, the words below or its neighbours' business at the sides.
+static func _rays(frame: int, px: float) -> Image:
+	var body := PackedStringArray()
+	for i in RAYS:
+		var r1 := fposmod(sin(i * 12.9898 + 3.0) * 43758.5453, 1.0)
+		var r2 := fposmod(sin(i * 78.233 + 1.0) * 24634.6345, 1.0)
+		var a := TAU * (i + 0.5 + (r1 - 0.5) * 0.35 + frame * 0.28) / RAYS
+		var dir := Vector2(cos(a), sin(a))
+		var limit := minf((REACH.x if dir.y < 0.0 else REACH.y) / maxf(0.01, absf(dir.y)), REACH.z / maxf(0.01, absf(dir.x)))
+		# No ray is more than twice as long as the shortest way out.
+		limit = minf(limit, 330.0 + 190.0 * absf(dir.x))
+		var broad := i % 2 == 0
+		var tip := limit * (lerpf(0.90, 1.0, r2) if broad else lerpf(0.60, 0.74, r2))
+		var side := dir.orthogonal()
+		var base := 96.0
+		var w := 17.0 if broad else 8.0
+		var mid := lerpf(base, tip, 0.46)
+		var points := PackedVector2Array([dir * base - side * w * 0.5, dir * mid - side * w, dir * tip, dir * mid + side * w * 0.92, dir * base + side * w * 0.5])
+		var path := _path(points)
+		body.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%.1f" stroke-linejoin="miter" stroke-miterlimit="20"/>' % [path, Emblems.BONE, Emblems.BONE, 3.4 if broad else 1.2])
+		if broad:
+			body.append('<path d="%s" fill="%s"/>' % [path, Emblems.RED])
+			# The knife's own line down the middle of it.
+			var from := lerpf(base, tip, 0.34)
+			var to := lerpf(base, tip, lerpf(0.72, 0.84, r1))
+			body.append('<path d="%s" fill="%s"/>' % [_path(PackedVector2Array([dir * from, dir * lerpf(from, to, 0.3) + side * 2.6, dir * to, dir * lerpf(from, to, 0.3) - side * 1.6])), Emblems.INK])
+	return Emblems.image(Emblems.svg(Rect2(-REACH.z - 8.0, -REACH.y - 12.0, REACH.z * 2.0 + 16.0, REACH.y * 2.0 + 24.0), "".join(body)), px)
+
+
+static func _path(points: PackedVector2Array) -> String:
+	var out := PackedStringArray()
+	for p in points:
+		out.append("%.1f %.1f" % [p.x, p.y])
+	return "M" + "L".join(out) + "Z"
 
 
 func _collect() -> void:
@@ -94,6 +137,8 @@ func _collect() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	_plate = ImageTexture.create_from_image(_cut.plate)
+	for cut: Image in _cut.glory:
+		_glory.append(ImageTexture.create_from_image(cut))
 	_words = ImageTexture.create_from_image(_cut.words[0])
 	_words_box = _cut.words[1]
 
@@ -143,20 +188,19 @@ func _draw_page(page: Control) -> void:
 	page.draw_rect(Rect2(-40, -40, view.x + 80, view.y + 80), Woodcut.INK_COLOR)
 	var k := view.y / 720.0
 	# Cut rays left standing in the black, turning once every quarter second.
-	var centre := view * Vector2(0.5, 0.44)
+	var centre := Vector2(view.x * 0.5, CENTRE_Y * k)
 	if _plate != null and _t >= STRIKE:
 		if _t >= RED:
-			var r := 372.0 * k
-			if _t >= BEAT and not UiKit.reduce_motion():
-				# The glory opens a step at a time.
-				r += [16.0, 34.0, 48.0, 58.0, 64.0][clampi(int((_t - BEAT) * 6.0), 0, 4)] * k
-			page.draw_texture_rect(Emblems.glory(int(_t * 4.0) % 2 if not UiKit.reduce_motion() else 0), Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), false)
-		var s := 3.4 * k * (1.16 if _t < STRIKE + 0.09 and not UiKit.reduce_motion() else 1.0) * (1.06 if _t >= RED and _t < RED + 0.09 and not UiKit.reduce_motion() else 1.0)
+			var grown := 1.0
+			if not UiKit.reduce_motion():
+				# The glory opens a step at a time, to its full length and no further.
+				grown = 0.78 if _t < BEAT else [0.84, 0.90, 0.95, 0.98, 1.0][clampi(int((_t - BEAT) * 6.0), 0, 4)] as float
+			var half := Vector2(REACH.z + 8.0, REACH.y + 12.0) * k * grown
+			page.draw_texture_rect(_glory[int(_t * 4.0) % 2 if not UiKit.reduce_motion() else 0], Rect2(centre - half, half * 2.0), false)
+		var s := 3.1 * k * (1.16 if _t < STRIKE + 0.09 and not UiKit.reduce_motion() else 1.0) * (1.06 if _t >= RED and _t < RED + 0.09 and not UiKit.reduce_motion() else 1.0)
 		page.draw_texture_rect(_plate, Rect2(centre + (BOX.position - Vector2(50, 50)) * s, BOX.size * s), false)
 		if _t >= STRIKE + 0.17 or UiKit.reduce_motion():
 			var at := Vector2(view.x * 0.5 - (_words_box.size.x - 12.0) * 0.5 * k, view.y * 0.5 + 292.0 * k)
-			# The rays stop short of the words.
-			_clear_words(page, Rect2(at + (_words_box.position - Vector2(26, 0)) * k, (_words_box.size + Vector2(52, 14)) * k), k)
 			page.draw_texture_rect(_words, Rect2(at + _words_box.position * k, _words_box.size * k), false)
 	if _t >= BEAT and not UiKit.reduce_motion():
 		_bleed(page, view, k)
@@ -170,17 +214,8 @@ func _draw_page(page: Control) -> void:
 			page.draw_polyline(points, Woodcut.BONE_COLOR, 2.4 * k)
 
 
-## The ground under the words, cut away in uneven notches so no ray ends on a ruled line.
-func _clear_words(page: Control, box: Rect2, k: float) -> void:
-	var points := PackedVector2Array([Vector2(box.position.x, box.end.y + 60.0 * k)])
-	for i in 23:
-		var deep := fposmod(sin(i * 12.9898 + 4.0) * 43758.5453, 1.0) * (26.0 if i % 2 else 8.0)
-		points.append(Vector2(box.position.x + box.size.x * i / 22.0, box.position.y + (6.0 - deep) * k))
-	points.append(box.end + Vector2(0, 60.0 * k))
-	page.draw_colored_polygon(points, Woodcut.INK_COLOR)
-
-
-## Red runs down from the upper edge in cut tongues, a pose at a time.
+## Red runs down from the upper edge in cut tongues, a pose at a time: long ones at
+## the sides, and over the glory no further than its rays.
 func _bleed(page: Control, view: Vector2, k: float) -> void:
 	var t := floorf((_t - BEAT) * FPS) / FPS
 	for i in 26:
@@ -188,9 +223,10 @@ func _bleed(page: Control, view: Vector2, k: float) -> void:
 		var r2 := fposmod(sin(i * 78.233 + 2.0) * 24634.6345, 1.0)
 		var late := r2 * 0.5
 		var long := (36.0 + 230.0 * r1 * r1) * (1.0 - pow(1.0 - clampf((t - late) / 1.1, 0.0, 1.0), 2.0)) * k
+		var x := view.x * (i + 0.2 + 0.6 * r2) / 26.0
+		long *= clampf((absf(x - view.x * 0.5) / k - 300.0) / 260.0, 0.14, 1.0)
 		if long < 4.0:
 			continue
-		var x := view.x * (i + 0.2 + 0.6 * r2) / 26.0
 		var w := (7.0 + 12.0 * r2) * k
 		page.draw_colored_polygon(PackedVector2Array([Vector2(x - w * 1.5, -40), Vector2(x + w * 1.5, -40), Vector2(x + w * 0.45, long * 0.55),
 			Vector2(x + w * 0.62, long * 0.86), Vector2(x, long + w * 0.4), Vector2(x - w * 0.6, long * 0.84), Vector2(x - w * 0.4, long * 0.5)]), Woodcut.RED_COLOR)

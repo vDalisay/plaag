@@ -16,6 +16,7 @@ const KIT_HOUSES := {
 ## Kit props are drawn at true size; the game's people are 2.7 m, so props are
 ## scaled up to sit with them (the well a little more, as the square's centre).
 const PROP_SCALE := 1.25
+const Trees := preload("res://scripts/town/tree_meshes.gd")
 const WORLD_LAYER := 1
 
 ## District rectangle on the ground (x -> X, y -> Z): spacious 68 x 68 u arena.
@@ -191,7 +192,11 @@ func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, soli
 		_bind_wind(n, 0)
 	elif prop == "hen":
 		_bind_wind(n, 4)
-	elif prop.begins_with("tree_") or prop in ["shrub", "flowering_weeds"]:
+	elif Trees.has(prop):
+		# The footprint stays the kit's; only the drawing is cut anew.
+		Trees.plant(n, prop)
+		_bind_wind(n, 5)
+	elif prop == "flowering_weeds":
 		_bind_wind(n, 1)
 	elif prop.begins_with("sign_"):
 		_bind_wind(n, 2)

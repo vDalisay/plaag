@@ -103,7 +103,8 @@ void fragment() {
 #ifdef WIND_SURFACE
     vec3 face_normal = cross(dFdx(v_world), dFdy(v_world));
     vec3 folded = mat3(VIEW_MATRIX)*face_normal;
-    if (wind_kind != 3 && dot(folded,folded)>1e-12) {
+    // Cut foliage (5) keeps the light of its clump: no crease round every leaf.
+    if (wind_kind != 3 && wind_kind != 5 && dot(folded,folded)>1e-12) {
         NORMAL = normalize(folded)*sign(dot(folded,NORMAL));
     }
 #endif

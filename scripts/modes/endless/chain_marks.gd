@@ -49,6 +49,12 @@ func _print_all() -> void:
 	_crown = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 2.6], [CROWN_FACE, Woodcut.BONE, 0.0]], px)
 
 
+## How far over the page's lower edge the number and its name ever reach at a tier.
+static func height(tier: int) -> float:
+	var rows := ceili((tier + 1) / float(PER_ROW))
+	return 34.0 + 17.0 * UNIT * (1.15 + 0.1 * tier) * rows + 33.0 * UNIT * (1.5 + 0.36 * mini(tier, 8)) * 1.22 + 9.0 + 18.0 + tier * 2.0
+
+
 func _process(delta: float) -> void:
 	_punch = maxf(0.0, _punch - delta * 4.5)
 	queue_redraw()

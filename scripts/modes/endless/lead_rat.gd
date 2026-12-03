@@ -16,7 +16,7 @@ func _ready() -> void:
 	super()
 
 
-## A cut in front of the rat as wide as the Bite reaches, as long as it takes; the
+## Four claws in front of the rat as wide as the Bite reaches, as long as it takes; the
 ## next one comes from the other side. Perks that widen or hasten the Bite show here.
 func _on_bit(target: Node3D) -> void:
 	var to := target.global_position - global_position
@@ -24,9 +24,9 @@ func _on_bit(target: Node3D) -> void:
 	if to.length_squared() < 0.0001:
 		to = _visual.global_basis.z
 	_swiped = not _swiped
-	Vfx.play(get_tree(), &"swipe", global_position, to, _bite.bite_range + 0.9, clampf(_bite.cooldown * 0.7, 0.30, 0.46))
+	Vfx.play(get_tree(), &"swipe", global_position, to, _bite.bite_range + 0.9, clampf(_bite.cooldown * 0.6, 0.26, 0.34))
 	if _bite.bite_range > 2.6:
-		Vfx.play(get_tree(), &"swipe", global_position, -to, _bite.bite_range + 0.4, 0.34)
+		Vfx.play(get_tree(), &"swipe", global_position, -to, _bite.bite_range + 0.4, 0.28)
 	for other in _bite.find_targets(_bite.cleave_targets):
 		Vfx.play(get_tree(), &"bitten", other.global_position + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.35)
 	if _bite.cooldown > 0.5 and _recoil == INF:

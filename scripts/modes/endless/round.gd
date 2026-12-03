@@ -485,6 +485,9 @@ func evolve_abomination(stage: int) -> void:
 	GameFeel.shake_camera(get_tree(), 0.35)
 	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 8.0 + stage * 2.0)
 
+func _kept_in_view() -> Array[Vector3]:
+	return effects.arms.giants.in_view()
+
 ## The giants knotted their tails.
 func crown_rat_king() -> void:
 	awakened.emit("Rat King", "The Rat King", "")

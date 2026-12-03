@@ -3,15 +3,16 @@
 // along the hatch, as houses open for it.
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
-global uniform float wind_time;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, hint_default_white, filter_linear_mipmap;
 uniform vec3 lead_at = vec3(1e6);
 uniform float window_radius = 2.4;
 uniform float rim_width = 0.07;
-uniform bool running = false;
 uniform bool vertex_tones = true;
-uniform sampler2D run_offsets : filter_nearest, repeat_disable;
+// Flat inks with no shaded side: a rat is black, bone and red whichever way it runs.
+uniform bool flat_tones = false;
+// Metres the drawing is brought towards the page, so that no roof or tree hides it.
+uniform float lift = 0.0;
 
 varying vec3 v_local;
 varying float v_hatch;
@@ -21,17 +22,14 @@ void vertex() {
 		COLOR.rgb = ink_srgb_to_linear(COLOR.rgb);
 	}
 	float size = length(MODEL_MATRIX[1].xyz);
-	if (running) {
-		float phase = fract(float(INSTANCE_ID) * 0.618033989);
-		float tq = floor(wind_time * 12.0 + phase * 7.0) / 12.0;
-		float frame = floor(fract(tq * 2.25 + phase) * 16.0);
-		VERTEX += (textureLod(run_offsets, vec2(UV2.x, (frame + 0.5) / 16.0), 0.0).rgb - 0.5) * 0.56;
-	}
 	v_local = VERTEX * size;
 #ifdef RIM
 	vec3 axes = vec3(length(MODEL_MATRIX[0].xyz), size, length(MODEL_MATRIX[2].xyz));
 	VERTEX += NORMAL * rim_width * (0.55 + 0.45 * min(size, axes.z)) / axes;
 #endif
+	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	at.z += lift;
+	POSITION = PROJECTION_MATRIX * at;
 }
 
 void fragment() {
@@ -56,7 +54,7 @@ void fragment() {
 #ifndef RIM
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		float lit = smoothstep(-0.05, 0.06, dot(NORMAL, LIGHT));
+		float lit = flat_tones ? 1.0 : smoothstep(-0.05, 0.06, dot(NORMAL, LIGHT));
 		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(0.62, 1.0, lit) * (1.0 - v_hatch * (1.0 - lit) * 0.9);
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR / PI * step(0.2, ATTENUATION) * 0.4;

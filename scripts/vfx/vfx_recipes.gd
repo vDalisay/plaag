@@ -57,7 +57,7 @@ const LIFT := {
 	&"incense_trail": Layers.OVER_CROWD, &"stomp": Layers.OVER_CROWD, &"club": Layers.OVER_CROWD,
 	&"broom": Layers.OVER_CROWD, &"torch_impact": Layers.OVER_CROWD, &"rat_splat": Layers.OVER_CROWD,
 	&"trap_snap": Layers.OVER_CROWD, &"cat_pounce": Layers.OVER_CROWD, &"surge": Layers.OVER_CROWD,
-	&"pickup": Layers.OVER_CROWD, &"gore": Layers.OVER_CROWD, &"gnawed": Layers.OVER_BODIES,
+	&"pickup": Layers.OVER_CROWD, &"gore": Layers.OVER_CROWD, &"giant_land": Layers.OVER_CROWD, &"gnawed": Layers.OVER_BODIES,
 	&"door_dust": Layers.GROUND, &"plaster": Layers.GROUND,
 }
 
@@ -71,7 +71,7 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell",
+	&"endless_crater", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
@@ -137,6 +137,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
 		&"gore": _gore(pos, flat, scale)
 		&"gnawed": _gnawed(pos, scale)
+		&"giant_land": _giant_land(pos, flat, scale)
 		&"fell": areas.add(A.STAR, pos, 0.9, 0.2)
 		&"bite": _bite(pos, flat, scale, false)
 		&"lead_bite": _bite(pos, flat, scale, true)
@@ -452,6 +453,21 @@ func _pup_mature(pos: Vector3) -> void:
 
 
 # ---------------------------------------------------------------------- weapons
+## Something of `size` comes down on four feet: dust kicked out to the sides and
+## behind, and grit over it.
+func _giant_land(pos: Vector3, fwd: Vector3, size: float) -> void:
+	var side := Vector3(-fwd.z, 0, fwd.x)
+	for i in _n(8):
+		var flank := -1.0 if i % 2 else 1.0
+		var out := (side * flank - fwd * randf_range(-0.4, 0.9)).normalized()
+		_puff(Vector3(pos.x, 0.12, pos.z) + out * size * 0.30 - fwd * size * randf_range(-0.3, 0.3), out * size * randf_range(0.8, 1.5) + Vector3.UP * randf_range(0.3, 0.9),
+			size * randf_range(0.055, 0.10), randf_range(0.34, 0.5), PALE if i % 3 else PALE2, 0.0, 4.0)
+	for i in _n(5):
+		var out := (side * randf_range(-1.0, 1.0) - fwd * 0.6).normalized()
+		_se(Vector3(pos.x, 0.1, pos.z) + out * size * 0.3, out * randf_range(2.0, 4.0) + Vector3.UP * randf_range(1.6, 3.2),
+			Vector3(0.05, 0.05, 0.16), randf_range(0.3, 0.45), C.DROP, INK, 11.0, 0.5, out, _ground(pos) + 0.03)
+
+
 func _stomp(pos: Vector3, radius: float) -> void:
 	areas.add(A.CRATER, pos, radius, 0.5)
 	_dust_ring(pos, _n(9), radius * 0.45, radius * 2.6, Vector2(0.18, 0.26), 0.55)

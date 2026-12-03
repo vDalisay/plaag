@@ -438,7 +438,8 @@ func _process(delta: float) -> void:
 	if index_left <= 0:
 		_index()
 		index_left = 0.12
-	if not active:
+	# Giants run from the first birth too many, weapons or none.
+	if not active and giants.mass <= 0:
 		return
 	var started := Time.get_ticks_usec()
 	tests = 0
