@@ -2,6 +2,7 @@ extends Node3D
 ## One cut block for the deep Colony, with running rats printed individually
 ## over its back. Opaque street geometry, including the paper visible in the curl.
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const Cut := preload("res://scripts/modes/endless/tide_cut.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const BODY := preload("res://shaders/ink/ink_tide_body.gdshader")
 const RAT := preload("res://shaders/ink/ink_tide_rat.gdshader")
@@ -12,11 +13,13 @@ const BOX := Rect2(-12, -19, 132, 126)
 var _body := ShaderMaterial.new()
 var _fur := ShaderMaterial.new()
 var _ground: ImageTexture
+var _count := 0
 var _runners: MultiMesh
 var _blocks: MultiMesh
 var _crests := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _fold := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
 var _cuts: Array[Image] = []
+var _prints: Array[ImageTexture] = []
 var _task := -1
 
 
@@ -34,13 +37,11 @@ func setup() -> void:
 ## Whips of bare tail make the foam. The white cut tapers to a point on both
 ## sides. A few rats clear of the block tell its material even in silhouette.
 func _carve() -> void:
-	var foam := PackedStringArray()
-	for tuft: Array in [[26, 22, -52, 0.62], [38, 15, -28, 0.8], [55, 14, -4, 0.72], [70, 19, 24, 0.83], [79, 28, 48, 0.65]]:
-		foam.append('<g transform="translate(%s %s) rotate(%s) scale(%s)"><path fill="%s" stroke="%s" stroke-width="1.1" d="M-10 4 Q-4 -1 0 -7 Q6 -17 14 -14 Q20 -12 18 -5 Q16 -13 11 -10 Q6 -7 4 0 Q1 5 -10 4Z M0 4 Q6 0 11 -4 Q17 -8 22 -2 Q17 -5 13 0 Q8 6 0 7Z"/></g>' % [tuft[0], tuft[1], tuft[2], tuft[3], Emblems.BONE, Emblems.INK])
-	var carving := "".join(foam) + Emblems.figure([["wave_tide", 50, 50, 1.0]], Vector2(50, 50), 1.0)
-	var running := Emblems.figure([["rat_run", 50, 50, 1.0]], Vector2(50, 50), 1.0)
-	running += '<path fill="%s" d="M82 51L85 48L90 51L86 55Z"/>' % Emblems.RED
-	_cuts = [Emblems.image(Emblems.svg(BOX, carving), 5), Emblems.image(Emblems.svg(Rect2(-12, 14, 122, 76), running), 1.5)]
+	var running := Cut.rat(2, Cut.INK, Cut.PALE)
+	for tier in 2:
+		for pose in 3:
+			_cuts.append(Emblems.image(Emblems.svg(BOX, Cut.breaker(pose, tier == 1)), 4.5 if tier else 3.0))
+	_cuts.append(Emblems.image(Emblems.svg(Rect2(-33, -14, 55, 27), running), 4.0))
 
 
 func _exit_tree() -> void:
@@ -55,8 +56,9 @@ func ready_to_print() -> bool:
 		return false
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
-	_body.set_shader_parameter("block", ImageTexture.create_from_image(_cuts[0]))
-	_fur.set_shader_parameter("block", ImageTexture.create_from_image(_cuts[1]))
+	for pose in 6:
+		_prints.append(ImageTexture.create_from_image(_cuts[pose]))
+	_fur.set_shader_parameter("block", ImageTexture.create_from_image(_cuts[6]))
 	_cuts.clear()
 	return true
 
@@ -89,7 +91,7 @@ func rats(adults: PackedVector3Array, pups: PackedVector3Array) -> void:
 	bytes.append_array(pups.to_byte_array())
 	bytes.resize(SLOTS * 12)
 	_ground.update(Image.create_from_data(64, SLOTS / 64, false, Image.FORMAT_RGBF, bytes))
-	_runners.visible_instance_count = mini(adults.size() + pups.size(), SLOTS)
+	_count = mini(adults.size() + pups.size(), SLOTS)
 	_fur.set_shader_parameter("adults", float(adults.size()))
 
 
@@ -97,9 +99,11 @@ func draw(at: Vector3, heading: Vector3, lead: Vector3, crests: Array[Dictionary
 	position = at
 	for k in crests.size():
 		var c := crests[k]
-		_crests[k] = Vector4(c.front, wide * lerpf(1.0, c.size, 0.6), c.m, tall * float(c.size))
+		_crests[k] = Vector4(c.front, wide * float(c.size), c.m, tall * float(c.size))
 		_fold[k] = Vector3(c.up, c.curl, c.flat)
 	_blocks.visible_instance_count = crests.size()
+	var pose := 1 if calm else roundi(clock * 12.0) % 3
+	_body.set_shader_parameter("block", _prints[pose + (3 if _count >= 240 else 0)])
 	for ink: ShaderMaterial in [_body, _fur]:
 		ink.set_shader_parameter("crest", _crests)
 		ink.set_shader_parameter("fold", _fold)
@@ -109,5 +113,7 @@ func draw(at: Vector3, heading: Vector3, lead: Vector3, crests: Array[Dictionary
 		ink.set_shader_parameter("beat", clock)
 		ink.set_shader_parameter("calm", calm)
 	_fur.set_shader_parameter("share", share)
-	_fur.set_shader_parameter("resolved", clampf(wide * 1.3, 10.0, 40.0) * (0.5 if Settings.effects_level == 0 else 1.0))
+	var resolved := ceili(clampf(wide * 0.8, 6.0, 24.0) * (0.5 if Settings.effects_level == 0 else 1.0))
+	_runners.visible_instance_count = _count if crests.any(func(c: Dictionary): return c.m < 1.0) else mini(resolved, _count)
+	_fur.set_shader_parameter("resolved", float(resolved))
 

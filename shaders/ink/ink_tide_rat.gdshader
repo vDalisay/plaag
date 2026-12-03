@@ -27,17 +27,28 @@ void vertex() {
 	vec3 from = (VIEW_MATRIX * vec4(street, 1.0)).xyz;
 	from.z += 1.6;
 	float v = fract(c.y + beat * (calm ? 0.24 : 0.58) * (0.9 + c.x * 0.18));
+	// A few larger rats spring from the lip. Give the jump a full silhouette
+	// against the street, then pull the hindquarters over on the descent.
+	bool leaper = i < 3 && !calm;
+	if (leaper) {
+		v = 0.73 + 0.27 * fract(beat * 1.14 + c.y);
+	}
 	vec2 xy = runner(v, c.x);
 	vec3 to = section(xy, k, VIEW_MATRIX);
 	vec3 along = section(runner(v + 0.004, c.x), k, VIEW_MATRIX) - to;
+	if (leaper) {
+		float flight = clamp((v - 0.74) / 0.26, 0.0, 1.0);
+		to.y += sin(flight * 3.14159) * (1.0 + crest[k].w * 0.48);
+		along.y *= 0.65;
+	}
 	float flip = heading.x < -0.02 ? -1.0 : 1.0;
 	vec2 tangent = normalize(along.xy + vec2(0.0001, 0.0));
 	vec2 dir = mix(vec2(flip, 0.0), tangent, m);
 	dir /= max(0.001, length(dir));
 	vec3 p = mix(from, to, m);
 	float bound = float(i) < resolved ? 1.0 : (1.0 - smoothstep(0.30, 0.86, m));
-	float size = mix(0.98, 0.66 + 0.11 * crest[k].w, m) * (0.78 + 0.55 * c.x) * (c.w < adults ? 1.0 : 0.7);
-	vec2 local = (UV - vec2(0.5)) * vec2(size, -size * 0.62) * bound;
+	float size = mix(0.98, (1.10 + 0.32 * crest[k].w) * (leaper ? 1.58 : 1.0), m) * (0.78 + 0.55 * c.x) * (c.w < adults ? 1.0 : 0.7);
+	vec2 local = (UV - vec2(0.5)) * vec2(size, -size * 0.49) * bound;
 	p.xy += dir * local.x + vec2(-dir.y, dir.x) * local.y * flip;
 	p.z += 0.28 + c.x * 0.09;
 	VERTEX = p;

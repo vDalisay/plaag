@@ -25,8 +25,8 @@ vec3 section(vec2 xy, int k, mat4 view) {
 	x += y * c.w * (fold_k.y - 0.50) * 0.72;
 	x += y * y * c.w * (calm ? 0.0 : 0.052 * sin(beat * 5.2 + xy.y * 5.0 + float(k)));
 	float bank = -heading.y * 0.22;
-	p.xy += vec2(flip * x, height * y + x * bank + 0.23 * c.w * sin(xy.x * 3.14159));
-	p.z += lift + y * 0.19;
+	p.xy += vec2(flip * x, height * (y - 0.24 * rise) + x * bank + 0.23 * c.w * sin(xy.x * 3.14159));
+	p.z += mix(4.2, lift, smoothstep(0.0, 0.6, y)) + y * 0.19;
 	return p;
 }
 
