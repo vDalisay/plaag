@@ -29,7 +29,10 @@ var king_turn := 0.0
 var _hunt_left := 0.0
 var _tossed: Array[Dictionary] = []
 var _uncut := PackedStringArray()
-var _cutting := false
+var _keys := PackedStringArray()
+var _cuts := {}
+var _lock := Mutex.new()
+var _work := -1
 var _pull := Vector3.ZERO
 var _bite_seen := -1
 
@@ -102,14 +105,42 @@ func _shoulder() -> void:
 				beasts[j].pos -= push
 
 
-## The Rat King's drawings, one a frame from the first giant on.
+## The Rat King's drawings: cut on other threads from the first giant on, and
+## inked here, at most one a frame.
 func _cut_ahead() -> void:
-	if not _cutting:
-		_cutting = true
-		_uncut = Rats.king_keys()
-	if not _uncut.is_empty():
-		Rats.cut_king(arms.figures, _uncut[0])
-		_uncut.remove_at(0)
+	if _keys.is_empty():
+		_keys = Rats.king_keys()
+		_uncut = _keys.duplicate()
+		_work = WorkerThreadPool.add_group_task(_cut, _keys.size(), 2, false, "Rat King")
+	if _uncut.is_empty():
+		return
+	_lock.lock()
+	var cut: Array = _cuts.get(_uncut[0], [])
+	_lock.unlock()
+	if cut.is_empty():
+		return
+	Rats.ink_king(arms.figures, _uncut[0], cut)
+	_uncut.remove_at(0)
+	if _uncut.is_empty():
+		_finish_cutting()
+
+
+func _cut(i: int) -> void:
+	var cut := Rats.cut_king(_keys[i])
+	_lock.lock()
+	_cuts[_keys[i]] = cut
+	_lock.unlock()
+
+
+func _finish_cutting() -> void:
+	if _work >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_work)
+	_work = -1
+	_cuts.clear()
+
+
+func _exit_tree() -> void:
+	_finish_cutting()
 
 
 # ------------------------------------------------------------------ giants
@@ -350,9 +381,9 @@ func _draw_king(size: float) -> void:
 	knot_at += tug * 0.16
 	var key := "knot%d" % (drawing / 2 % 3)
 	if figures.pools.has(key):
-		figures.place(key, Transform3D(Basis(Vector3.UP, -turn * 0.6).scaled(Vector3.ONE * size * 0.88), knot_at + Vector3.UP * size * 0.02))
+		figures.place(key, Transform3D(Basis(Vector3.UP, -turn * 0.6).scaled(Vector3.ONE * size * 0.80), knot_at + Vector3.UP * size * 0.02))
 	if figures.pools.has("fangs"):
 		var tip := tug / maxf(size, 0.1)
 		var nod: float = [0.0, 0.05, 0.02, -0.04, -0.06, -0.01][drawing / 2 % 6]
 		var stand := Basis(Vector3.RIGHT, -0.62 + nod) * Basis(Vector3.BACK, -tip.x * 0.8 + nod)
-		figures.place("fangs", Transform3D((stand * Basis(Vector3.UP, 0.2 * sin(turn * 2.0))).scaled(Vector3.ONE * size * 0.48), knot_at + Vector3(0, 0.32 + absf(nod), -0.14) * size))
+		figures.place("fangs", Transform3D((stand * Basis(Vector3.UP, 0.2 * sin(turn * 2.0))).scaled(Vector3.ONE * size * 0.44), knot_at + Vector3(0, 0.48 + absf(nod), 0.0) * size))

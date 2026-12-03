@@ -136,14 +136,14 @@ func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
 	var up := (Vector3.UP * 0.8 + north.normalized() * 0.6).normalized()
 	var hub := at + up * size
 	var step := floorf(turned * 4.0) / 4.0
-	var rat := 1.2 + size * 0.2
-	# Nose to rump, so that each of them can be told from the next.
-	var rim := clampi(roundi(TAU * size / rat), 7, 22)
+	var rat := 1.35 + size * 0.26
+	# Each one's head over the rump of the next, like shingles.
+	var rim := clampi(roundi(TAU * size / (rat * 0.98)), 6, 16)
 	for k in rim:
 		var t := TAU * k / rim + step
 		var out := dir * cos(t) + up * sin(t)
 		var along := dir * sin(t) - up * cos(t)
-		arms.figures.place("rat", Transform3D(Basis(out.cross(along).normalized(), out, along).scaled(Vector3.ONE * rat), hub + out * size))
+		arms.figures.place("rat", Transform3D((Basis(out.cross(along).normalized(), out, along) * Basis(Vector3.RIGHT, 0.42)).scaled(Vector3.ONE * rat), hub + out * size))
 	# Bone shows through the rats: the felloe and eight spokes.
 	for k in 4:
 		var t := step * 0.5 + PI * k / 4
@@ -342,10 +342,10 @@ func _foundry(delta: float, strike: bool) -> void:
 		var swing := sin(arms.clock * 4.2 + i * 2.1)
 		var at: Vector3 = arms.hand(a, orbit)
 		if arms.figures:
-			var links := clampi(roundi(orbit / 1.6), 3, 8)
+			var links := clampi(roundi(orbit / 2.1), 2, 6)
 			for link in links:
 				var along := (link + 1.0) / links
-				arms.figures.draw_body("rat", arms.hand(a - 0.12 * (1.0 - along), orbit * along) + Vector3.UP * (0.3 + along * size * 0.5), -a - PI / 2, 0, 1.2 + 0.2 * size * along)
+				arms.figures.draw_body("rat", arms.hand(a - 0.12 * (1.0 - along), orbit * along) + Vector3.UP * (0.3 + along * size * 0.5), -a - PI / 2, 0, 1.65 + 0.24 * size * along, 0.46)
 			var tilt := Basis(Vector3.RIGHT, 0.75) * Basis(Vector3.BACK, floorf(swing * 6.0) / 6.0 * 0.75)
 			arms.figures.place("bell", Transform3D(tilt.scaled(Vector3.ONE * size), at + Vector3.UP * size * 0.55 - tilt.y * size * 0.35))
 		if strike:
@@ -390,11 +390,11 @@ func _clock(delta: float, strike: bool) -> void:
 	var face := length * 0.92 + 1.0
 	if arms.figures:
 		# The dial: a ring of running rats, and a rib for every hour.
-		var rats := mini(110, int(TAU * face / (1.45 + 0.14 * _girth)))
+		var rats := mini(80, int(TAU * face / (1.85 + 0.18 * _girth)))
 		var run: float = arms.clock * 5.0 / face
 		for k in rats:
 			var a := TAU * k / rats + run
-			arms.figures.draw_body("rat", lead.position + Vector3(cos(a), 0, sin(a)) * face, -a - PI, 0.0, 1.25 + 0.12 * _girth)
+			arms.figures.draw_body("rat", lead.position + Vector3(cos(a), 0, sin(a)) * face, -a - PI, 0.0, 1.80 + 0.17 * _girth, 0.42)
 		for k in DIAL * 2:
 			var a := PI * k / DIAL + angle * 0.12
 			var out := Vector3(cos(a), 0.06, sin(a))

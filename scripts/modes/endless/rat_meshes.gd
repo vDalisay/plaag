@@ -111,6 +111,10 @@ class Spine extends RefCounted:
 ## A rat in one pose. `great` is the full cut; the other one keeps what reads
 ## from the roofs. Returns the mesh, bound to the figures' inks.
 static func rat(figures: Node, pose: Dictionary, coat: Dictionary, great: bool, tail: bool, rim: float, lift := 0.0) -> ArrayMesh:
+	return _ink_rat(figures, _cut_rat(pose, coat, great, tail), coat, rim, lift)
+
+
+static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool) -> Array:
 	var fur := Block.new()
 	var bone := Block.new()
 	var rng := RandomNumberGenerator.new()
@@ -126,6 +130,10 @@ static func rat(figures: Node, pose: Dictionary, coat: Dictionary, great: bool, 
 		_life(fur, sp, coat, rng)
 	if tail:
 		_tail(bone, sp, pose.get("tail", [0.2, 0.1]), great)
+	return [fur, bone]
+
+
+static func _ink_rat(figures: Node, cut: Array, coat: Dictionary, rim: float, lift: float) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var pale: bool = coat.get("pale", false)
 	var coat_ink: ShaderMaterial = figures.ink(Color.WHITE, INK if pale else BONE, rim * (0.7 if pale else 1.0))
@@ -140,8 +148,8 @@ static func rat(figures: Node, pose: Dictionary, coat: Dictionary, great: bool, 
 			while pass_ink:
 				pass_ink.set_shader_parameter("lift", lift)
 				pass_ink = pass_ink.next_pass as ShaderMaterial
-	fur.commit(mesh, coat_ink)
-	bone.commit(mesh, bone_ink)
+	cut[0].commit(mesh, coat_ink)
+	cut[1].commit(mesh, bone_ink)
 	return mesh
 
 
@@ -408,7 +416,81 @@ static func ringed(b: Block, path: Array[Vector3], thick: float, thin: float, gr
 		b.tube([cut, path[k + 1]], [w * 1.08, next * 0.96], BONE, 5 if great else 4)
 
 
+# -------------------------------------------------------------- the small cut
+const SMALL := {"fur": INK, "cut": BONE, "girth": 1.16, "long": 0.94}
+
+## What reads at forty pixels: one black shape inside one bone rim, one ear, one
+## red eye, three cuts in the back and a black tail. Only the body carries a rim,
+## so that rats laid over one another read like shingles.
+static func little(figures: Node, pose: Dictionary, flank: float) -> ArrayMesh:
+	var skin := Block.new()
+	var marks := Block.new()
+	var sp := Spine.new(pose, SMALL)
+	for i in JOINTS.size():
+		if i >= 7:
+			sp.size[i] *= 1.25 if i < 11 else 1.1
+	var sides := 8
+	var last: Array[Vector3] = []
+	for i in JOINTS.size():
+		var ring: Array[Vector3] = []
+		for k in sides:
+			ring.append(sp.at[i] + sp._round(i, TAU * k / sides, 0.0))
+		for k in (sides if i else 0):
+			var n := (k + 1) % sides
+			skin.quad(last[k], last[n], ring[n], ring[k], INK, (sp.at[i] + sp.at[i - 1]) * 0.5)
+		last = ring
+	for k in sides:
+		skin.tri(sp.at[0] + sp.frame[0].z * 0.04, sp.at[0] + sp._round(0, TAU * k / sides, 0.0), sp.at[0] + sp._round(0, TAU * (k + 1) / sides, 0.0), INK, sp.at[1])
+		skin.tri(sp.at[NOSE] - sp.frame[NOSE].z * 0.03, last[k], last[(k + 1) % sides], INK, sp.at[NOSE - 1])
+	# Legs, plain black.
+	for side: float in [-1.0, 1.0]:
+		var leg := 0 if side < 0.0 else 1
+		for fore in [true, false]:
+			var step: Array = (pose.fore if fore else pose.hind)[leg]
+			var s := 5.3 if fore else 2.1
+			var root := sp.middle(s) + sp.turn_at(s).x * side * 0.16
+			var paw := Vector3(root.x + side * 0.19, 0.04 + float(step[1]), root.z + float(step[0]))
+			marks.tube([root, root.lerp(paw, 0.55) + Vector3.UP * 0.04, paw, paw + Vector3(side * 0.04, 0, -0.14)], [0.13, 0.085, 0.06, 0.02], INK, 4)
+	# The ear: a black dish with one pale hollow.
+	var f := sp.frame[8]
+	var foot := sp.hide(8.0, PI * 0.5 - flank * 0.62, -0.02)
+	var face := (Vector3.UP - f.z * 0.35 + f.x * flank * 0.15).normalized()
+	var out := (f.x * flank * 0.75 + Vector3.UP * 0.3 + f.z * 0.65).normalized()
+	out = (out - face * out.dot(face)).normalized()
+	var across := face.cross(out)
+	for layer in 2:
+		var r := 0.115 if layer else 0.215
+		var mid := foot + out * 0.17 + face * (0.05 if layer else 0.02)
+		for k in 8:
+			var a := TAU * k / 8
+			var b := TAU * (k + 1) / 8
+			marks.tri(mid, mid + (out * cos(a) * 1.1 + across * sin(a) * 0.85) * r, mid + (out * cos(b) * 1.1 + across * sin(b) * 0.85) * r, BONE if layer else INK, mid - face)
+	# The eye, on the same side.
+	var up := PI * 0.5 - flank * 0.55
+	marks.gem(sp.hide(9.5, up, 0.012), (sp.out(9.5, up) + Vector3.UP * 0.4).normalized(), 0.082, RED)
+	for cut: Array in [[3.6, 0.50], [5.2, -0.30], [2.5, -0.55]]:
+		_leaf(marks, sp, cut[0], PI * 0.5 - flank * float(cut[1]), 0.24, 0.054, BONE, flank * 0.04)
+	# The tail, black and alone.
+	var path: Array[Vector3] = []
+	var widths: Array[float] = []
+	var sway: Array = pose.get("tail", [0.2, 0.1])
+	for k in 7:
+		var t := k / 6.0
+		path.append(Vector3(sin(t * 4.0) * float(sway[0]) * (0.3 + 0.7 * t), maxf(0.05, lerpf(sp.at[0].y, 0.05, smoothstep(0.0, 0.5, t)) + float(sway[1]) * sin(t * PI)), sp.at[0].z + 0.95 * t))
+		widths.append(lerpf(0.075, 0.022, t))
+	marks.tube(path, widths, INK, 4)
+	var mesh := ArrayMesh.new()
+	var hide: ShaderMaterial = figures.ink(Color.WHITE, BONE, SMALL_RIM)
+	var plain: ShaderMaterial = figures.ink(Color.WHITE, INK, 0.0)
+	hide.set_shader_parameter("flat_tones", true)
+	plain.set_shader_parameter("flat_tones", true)
+	skin.commit(mesh, hide)
+	marks.commit(mesh, plain)
+	return mesh
+
+
 # ------------------------------------------------------------------ the pools
+const SMALL_RIM := 0.095
 const LIGHT_SLOTS := 180       # of each of the four running poses
 const LIFT := 14.0             # over the roofs and the trees
 ## The first drawing of each: gallop 0-3, lunge 4-6, sit 7, climb 8.
@@ -423,7 +505,7 @@ static func beast_poses() -> Array:
 ## (cut_king), one drawing a frame.
 static func fill(figures: Node) -> void:
 	for k in RUN.size():
-		figures.pool("rat%d" % k, rat(figures, RUN[k], COATS[0], false, true, 0.11), LIGHT_SLOTS, true)
+		figures.pool("rat%d" % k, little(figures, RUN[k], 1.0 if k % 2 else -1.0), LIGHT_SLOTS, true)
 	var poses := beast_poses()
 	for k in poses.size():
 		figures.pool("beast%d" % k, rat(figures, poses[k], COATS[0], true, true, 0.085, LIFT), 8, true)
@@ -441,26 +523,37 @@ static func king_keys() -> PackedStringArray:
 	return keys
 
 
-static func cut_king(figures: Node, key: String) -> void:
+## One drawing's blocks. Any thread may cut them.
+static func cut_king(key: String) -> Array:
+	var cut: Array
+	if key.begins_with("knot"):
+		cut = knot(int(key))
+	elif key == "fangs":
+		cut = fangs()
+	elif key == "cord":
+		cut = cord()
+	else:
+		var pose: Dictionary = [HAUL[0], HAUL[1], LUNGE[1], LUNGE[2]][int(key[5])]
+		cut = _cut_rat(pose, COATS[int(key[4])], true, false)
+	for block: RefCounted in cut:
+		block.prepare()
+	return cut
+
+
+## The blocks inked and given their batch, on the main thread.
+static func ink_king(figures: Node, key: String, cut: Array) -> void:
 	if figures.pools.has(key):
 		return
-	if key.begins_with("knot"):
-		figures.pool(key, knot(figures, int(key)), 1, true)
-	elif key == "fangs":
-		figures.pool(key, fangs(figures), 1, false)
-	elif key == "cord":
-		figures.pool(key, cord(figures), 24, false)
+	if key.begins_with("king"):
+		figures.pool(key, _ink_rat(figures, cut, COATS[int(key[4])], 0.085, LIFT), 1, true)
 	else:
-		var coat := int(key[4])
-		var pose: Dictionary = [HAUL[0], HAUL[1], LUNGE[1], LUNGE[2]][int(key[5])]
-		figures.pool(key, rat(figures, pose, COATS[coat], true, false, 0.085, LIFT), 1, true)
+		figures.pool(key, _bind(figures, cut[0], cut[1], 0.075 if key == "fangs" else 0.085, LIFT), 24 if key == "cord" else 1, key.begins_with("knot"))
 
 
-static func _bind(figures: Node, fur: RefCounted, bone: RefCounted, rim: float, lift: float, around := true) -> ArrayMesh:
+static func _bind(figures: Node, fur: RefCounted, bone: RefCounted, rim: float, lift: float) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var inks: Array[ShaderMaterial] = [figures.ink(Color.WHITE, BONE, rim), figures.ink(Color.WHITE, INK, rim * 0.6)]
-	if around:
-		(inks[1].next_pass as ShaderMaterial).next_pass = figures.rim(BONE, rim * 1.3)
+	(inks[1].next_pass as ShaderMaterial).next_pass = figures.rim(BONE, rim * 1.3)
 	for ink in inks:
 		ink.set_shader_parameter("flat_tones", true)
 		var pass_ink := ink
@@ -472,69 +565,68 @@ static func _bind(figures: Node, fur: RefCounted, bone: RefCounted, rim: float, 
 	return mesh
 
 
-## Eight tails that nobody will ever untie, about one across: loops thrown over
-## loops round a wet black middle, and the ends that came out of it.
-static func knot(figures: Node, drawing: int) -> ArrayMesh:
+## Eight tails that nobody will ever untie, drawn as one: a thick band over and
+## under itself round a wet black middle.
+static func knot(drawing: int) -> Array:
 	var fur := Block.new()
 	var bone := Block.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
-	var turns := 6
-	for k in turns:
-		var tilt := Basis.from_euler(Vector3(rng.randf_range(-0.75, 0.75), rng.randf() * TAU, rng.randf_range(-0.75, 0.75)))
-		var wide := rng.randf_range(0.28, 0.42)
-		var thin := wide * rng.randf_range(0.55, 0.85)
-		var at := Vector3(rng.randf_range(-0.13, 0.13), rng.randf_range(0.0, 0.16), rng.randf_range(-0.13, 0.13))
-		var from := rng.randf() * TAU + drawing * 0.10 * (1.0 if k % 2 else -1.0)
-		var path: Array[Vector3] = []
-		for i in 12:
-			var a := from + i / 11.0 * TAU * 0.88
-			var p := tilt * Vector3(cos(a) * wide, sin(a * 2.0 + k) * 0.07, sin(a) * thin) + at
-			path.append(Vector3(p.x, p.y * 0.8 + 0.10, p.z))
-		ringed(bone, path, 0.088, 0.074, true)
-	# The free ends, whipping.
-	for k in 5:
-		var a := TAU * k / 5 + 0.4
-		var out := Vector3(cos(a), 0, sin(a))
-		var path: Array[Vector3] = []
-		for i in 9:
-			var t := i / 8.0
-			path.append(out * (0.16 + 0.42 * t) + Vector3.UP * (0.20 + 0.34 * sin(t * 2.4)) + out.cross(Vector3.UP) * sin(t * 4.0 + drawing * 1.6 + k) * 0.14)
-		ringed(bone, path, 0.058, 0.014, true)
-	fur.tube([Vector3(0, -0.12, 0), Vector3(0, 0.02, 0), Vector3(0, 0.18, 0), Vector3(0, 0.26, 0)], [0.18, 0.34, 0.30, 0.08], INK, 9)
-	for k in 8:
-		var a := TAU * k / 8 + rng.randf_range(-0.3, 0.3)
-		var out := Vector3(cos(a), 0.55, sin(a)).normalized()
-		fur.gem(Vector3(out.x * 0.30, 0.14, out.z * 0.30), out, rng.randf_range(0.05, 0.09), RED)
-	return _bind(figures, fur, bone, 0.085, LIFT)
+	var lean := Basis.from_euler(Vector3([0.05, -0.05, 0.0][drawing], drawing * 0.07, [-0.04, 0.02, 0.06][drawing]))
+	var path: Array[Vector3] = []
+	for k in 46:
+		var t := TAU * k / 45.0
+		var far := (2.0 + cos(3.0 * t)) / 3.0 * 0.52
+		path.append(lean * Vector3(far * cos(2.0 * t), 0.13 * sin(3.0 * t), far * sin(2.0 * t)) + Vector3.UP * 0.16)
+	banded(bone, path, 0.104, 0.104, 2, 8)
+	fur.tube([Vector3(0, -0.14, 0), Vector3(0, 0.0, 0), Vector3(0, 0.12, 0), Vector3(0, 0.17, 0)], [0.20, 0.42, 0.36, 0.08], INK, 9)
+	return [fur, bone]
 
 
-## The crown: their longest teeth, driven into a ring of hide.
-static func fangs(figures: Node) -> ArrayMesh:
+## A bone band through `path` with a black ring at every `every`th joint.
+static func banded(b: Block, path: Array[Vector3], thick: float, thin: float, every: int, sides: int) -> void:
+	var n := path.size() - 1
+	var run: Array[Vector3] = []
+	var widths: Array[float] = []
+	for k in n + 1:
+		var w := lerpf(thick, thin, k / float(n))
+		run.append(path[k])
+		widths.append(w)
+		if k % every == every - 1 and k < n:
+			b.tube(run, widths, BONE, sides)
+			var cut := path[k].lerp(path[k + 1], 0.34)
+			b.tube([path[k], cut], [w * 0.95, w * 0.95], INK, sides)
+			run = [cut]
+			widths = [w]
+	if run.size() > 1:
+		b.tube(run, widths, BONE, sides)
+
+
+## The crown: their longest teeth, driven into a ring of hide that stands on a
+## black pad, so that no tail shows between them.
+static func fangs() -> Array:
 	var fur := Block.new()
 	var bone := Block.new()
-	var n := 9
+	var n := 7
+	fur.tube([Vector3(0, -0.12, 0), Vector3(0, -0.06, 0), Vector3(0, 0.0, 0), Vector3(0, 0.05, 0)], [0.30, 0.62, 0.64, 0.10], INK, 12)
 	var band := []
+	var widths := []
 	for k in n * 2 + 1:
 		var a := TAU * k / (n * 2)
-		band.append(Vector3(cos(a) * 0.36, 0.02 * (k % 2), sin(a) * 0.36))
-	var widths := []
-	for p in band:
-		widths.append(0.075)
+		band.append(Vector3(cos(a) * 0.40, 0.02 * (k % 2), sin(a) * 0.40))
+		widths.append(0.085)
 	fur.tube(band, widths, INK, 6)
 	for k in n:
 		var a := TAU * (k + 0.25) / n + PI * 0.5
 		var out := Vector3(cos(a), 0, sin(a))
-		var high: float = [0.62, 0.36, 0.54, 0.40, 0.58, 0.34, 0.50, 0.38, 0.46][k]
-		var from := out * 0.36
-		bone.tube([from + Vector3.DOWN * 0.04, from + out * 0.07 + Vector3.UP * high * 0.45, from + out * 0.02 + Vector3.UP * high], [0.085, 0.075, 0.010], BONE, 5)
+		var high: float = [0.74, 0.46, 0.62, 0.48, 0.68, 0.44, 0.58][k]
+		var from := out * 0.40
+		bone.tube([from + Vector3.DOWN * 0.04, from + out * 0.08 + Vector3.UP * high * 0.45, from + out * 0.02 + Vector3.UP * high], [0.115, 0.100, 0.012], BONE, 6)
 		# Red at the gums.
-		fur.gem(from + out * 0.07, out, 0.045, RED)
-	return _bind(figures, fur, bone, 0.075, LIFT, false)
+		fur.gem(from + out * 0.08, out, 0.050, RED)
+	return [fur, bone]
 
 
 ## A taut length of tail, one long, along Z.
-static func cord(figures: Node) -> ArrayMesh:
+static func cord() -> Array:
 	var fur := Block.new()
 	var bone := Block.new()
 	var path: Array[Vector3] = []
@@ -542,7 +634,7 @@ static func cord(figures: Node) -> ArrayMesh:
 		var t := k / 7.0
 		path.append(Vector3(sin(t * TAU) * 0.03, sin(t * PI) * -0.05, t - 0.5))
 	ringed(bone, path, 0.085, 0.085, true)
-	return _bind(figures, fur, bone, 0.085, LIFT)
+	return [fur, bone]
 
 
 ## Somebody, held across the middle: head and arms hang on one side, legs on the
