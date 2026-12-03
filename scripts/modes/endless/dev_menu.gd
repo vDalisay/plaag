@@ -112,9 +112,9 @@ func _heal() -> void:
 	scene._rat.health = scene._rat.max_health
 
 
-func _hunt() -> void:
+func _hunt(kind: String) -> void:
 	close()
-	scene._spawner.spawn_exterminator()
+	scene.call_hunter(kind)
 
 
 func _refresh() -> void:
@@ -159,7 +159,9 @@ func _build() -> void:
 	_button(rat, "+200 rats", add_rats.bind(200))
 	_button(rat, "Heal", _heal)
 	_god = _button(rat, "", _flip_god)
-	_button(rat, "Exterminator", _hunt)
+	var hunts := _row(rows,"Exterminators")
+	for kind: String in scene.hunters.NAMES:
+		_button(hunts,scene.hunters.NAMES[kind],_hunt.bind(kind))
 	var wakes := _row(rows, "Abomination")
 	for key: String in scene.Abominations.forms():
 		_wakes.append(_button(wakes, scene.Abominations.PAIRS[key][2], wake.bind(key)))

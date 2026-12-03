@@ -20,7 +20,7 @@ const DEATH_END := 1.7
 ## Landmark kind -> the motif of the building that fell
 const RUINS := {"chapel": "cross", "granary": "house", "well": "ring"}
 const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top"]
-const HEADS := ["catcher", "doctor"]
+const HEADS := ["catcher", "doctor", "executioner", "piper"]
 
 var round_node: Node
 var _prints := {}
@@ -56,7 +56,7 @@ func _ready() -> void:
 func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
-		exterminator("catcher" if boss is RatCatcher else "doctor", round_node.get_node("HUD").boss_title(boss)))
+		exterminator(boss.dress_kind(), round_node.get_node("HUD").boss_title(boss)))
 	owner_node.chain.tier_reached.connect(chain)
 	owner_node.director.round_ended.connect(func(reason: String) -> void:
 		if reason == "lead_rat_died":
@@ -72,14 +72,18 @@ func _print_all() -> void:
 
 ## The HUD's little head, printed in reverse for a black block.
 func _head(head: String) -> Image:
-	var spec: Array = Woodcut.STAMPS[head]
-	var box := Rect2(-9, -9, spec[0].x + 18, spec[0].y + 18)
-	var body := PackedStringArray()
-	for layer: Array in spec[1]:
-		if layer[2] > 0.0:
-			body.append('<path d="%s" fill="%s" stroke="%s" stroke-width="3.4" stroke-linejoin="round" fill-rule="evenodd"/>' % [layer[0], Emblems.BONE, Emblems.BONE])
-		body.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [layer[0], Woodcut.hex(layer[1])])
-	return Emblems.image(Emblems.svg(box, "".join(body)), 18.0)
+	const Cuts := preload("res://scripts/modes/endless/bosses/cuts.gd")
+	var key := "hood_head" if head == "executioner" else head+"_head"
+	var cuts: Array = Cuts.BLOCKS[key]
+	var paths := '<path d="%s" fill="%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [cuts[0],Woodcut.INK,Woodcut.BONE]
+	var colours := ["#"+EnemyInk.bright().to_html(false),Woodcut.BONE,Woodcut.INK]
+	for i in 3:
+		if cuts[i+1] != "":
+			paths += '<path d="%s" fill="%s"/>' % [cuts[i+1],colours[i]]
+	if Cuts.HATCH.has(key):
+		paths += '<path d="%s" fill="%s"/>' % [Cuts.HATCH[key],Woodcut.BONE]
+	paths += Cuts.FEATURES.get(key,"")
+	return Emblems.image(Emblems.svg(Rect2(-39,-38,87,72),paths),6.0)
 
 
 func _exit_tree() -> void:

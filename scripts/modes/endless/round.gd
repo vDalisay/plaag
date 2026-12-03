@@ -73,7 +73,7 @@ var target := Vector3.INF
 var hunts := 0
 var beaten := 0
 var reinforcement_queue: Array[Vector2i] = []
-var first_boss: PackedScene
+var hunters := preload("res://scripts/modes/endless/bosses/roster.gd").new()
 
 ## Endless draws the town in four inks only: black, cream, red and FOURTH_INK.
 const FOURTH_INK := Color("6b6157")
@@ -93,13 +93,14 @@ func rank_of(id: String) -> int:
 
 func configure_town() -> void:
 	district_def = district_def.duplicate()
-	first_boss = district_def.exterminator_packed()
 	chunk_loaded.connect(_loaded)
 	var town_seed := randi()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
 			town_seed = int(arg.trim_prefix("--seed="))
 	dice.seed = town_seed
+	hunters.dice.seed = town_seed
+	district_def.exterminator_scene = hunters.next()
 	draft_dice.seed = town_seed
 	streaming_build(town_seed, STREETS)
 
@@ -508,24 +509,14 @@ func _hunt(boss: Node3D) -> void:
 	if abomination != "" and not sending_escort:
 		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
-	boss.walk_speed *= 1.7 + 0.25 * hunts
-	# A concentrated Colony can overwhelm Cleanse. Later hunts withstand the
-	# first volley long enough for the Lead Rat to see and dodge their attacks.
-	var resistance := 1.0 + 0.55 * pow(hunts - 1, 1.5)
-	if hunts >= 2:
-		# Preserve a readable opening volley without pricing the whole fight
-		# against a peak the Colony may never reach again.
-		resistance *= clampf(sqrt(director.peak_colony / 32.0), 1.0, 2.0)
-	boss.get_node("Infection").gain_multiplier /= resistance
-	if boss is RatCatcher:
-		boss.trap_lead = 5.0
-		boss.trap_radius = 1.1
-		boss.trap_interval = maxf(3.2, 9.0 - hunts)
-	if boss is PlagueDoctor:
-		boss.flask_radius = 2.6
-		boss.flask_cooldown = maxf(2.8, 5.5 - 0.4 * hunts)
 	boss.beaten.connect(_victory, CONNECT_ONE_SHOT)
-	district_def.exterminator_scene = preload("res://scenes/modes/endless/doctor.tscn") if hunts % 2 else first_boss
+	district_def.exterminator_scene = hunters.next(boss.dress_kind())
+
+func call_hunter(kind: String) -> Node3D:
+	if not hunters.SCENES.has(kind) or get_tree().get_node_count_in_group("exterminator") >= 2:
+		return null
+	district_def.exterminator_scene = hunters.SCENES[kind]
+	return _spawner.spawn_exterminator()
 
 func _victory() -> void:
 	beaten += 1

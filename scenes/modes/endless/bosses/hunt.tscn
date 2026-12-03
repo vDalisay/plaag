@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/components/infection_component.gd" id="1"]
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.62
+height = 2.4
+
+[node name="Exterminator" type="CharacterBody3D" groups=["exterminator","townsfolk"]]
+collision_layer = 4
+collision_mask = 1
+motion_mode = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0,1.2,0)
+shape = SubResource("shape")
+
+[node name="Infection" type="Node" parent="."]
+script = ExtResource("1")
+bites_raise_rate = true
+chunk_multiplier = 0.7
+bonus_decay = 1.8
+

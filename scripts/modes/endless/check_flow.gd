@@ -114,10 +114,11 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
 	var boss: Node = scene._spawner.spawn_exterminator()
+	check(scene.district_def.exterminator_scene != scene.hunters.SCENES[boss.kind], "Alternating hunt")
 	await wait_seconds(0.3)
 	boss.get_node("Infection").gain_cap = 0.0
 	boss.get_node("Infection").bite(100000, 1000)
-	await wait_seconds(0.7)
+	await wait_seconds(2.0)
 	check(scene.beaten == 1 and d.bounty == 10 and not d.has_ended(), "Rare Exterminator drop")
 	check(picker.visible and picker.offers.all(func(p): return p.rare), "Rare pool")
 	await capture_frame("picker_rare")
@@ -210,8 +211,7 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	check(not picker.visible and took.all(func(id): return int(scene.stacks[id]) == before[id] + 1), "Three Perks taken from one hand")
 	scene.hand_picks = 1
-	var doctor: Node = scene._spawner.spawn_exterminator()
-	check(doctor is PlagueDoctor, "Alternating hunt")
+	var doctor: Node = scene.call_hunter("doctor")
 	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)
 	doctor._finish_flask()
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")

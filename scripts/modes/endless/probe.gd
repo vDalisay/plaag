@@ -1,6 +1,7 @@
 extends Node
 
 var game: Node
+var hunt := preload("res://scripts/modes/endless/bosses/probe.gd").new()
 var previous := 0
 var frames := PackedFloat32Array()
 var worst_ms := 0.0
@@ -61,6 +62,7 @@ func _ready() -> void:
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
 	var args := OS.get_cmdline_user_args()
+	hunt.setup(game,args)
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	straight_walk = args.has("--walk")
@@ -153,6 +155,11 @@ func _pick_score(card: PerkDef) -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if not hunt.names.is_empty() and not game.picker.visible:
+		hunt.tick(self)
+		if hunt.done and d.elapsed >= hunt.next:
+			finish()
+			return
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
