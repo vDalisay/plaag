@@ -75,6 +75,7 @@ var _ticks := 0
 var _struck := 0.0
 var _announced := false
 var _stood := false
+var _sunk := 0.0
 
 
 func begin() -> void:
@@ -794,7 +795,8 @@ func draw() -> void:
 	var b := cam.global_basis
 	# Small on a small page and large on a large one, but never less than huge.
 	var size := clampf(cam.size / 31.0, 0.52, 1.52)
-	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * hover + b.z * 0.6)
+	_sink_to_page(cam, size, b)
+	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * (hover - _sunk) + b.z * 0.6)
 	plane.global_transform = flat
 	plane.lead_at(lead.global_position)
 	light.behind(plane, 0.0 if _stood else 200.0)
@@ -806,6 +808,17 @@ func draw() -> void:
 	_pose_wings(cam, size)
 	_pose_body(flat)
 	plane.finish()
+
+
+## Only the drawing: it hangs so low that the whole head stays on the page. What it
+## hits is on the ground and stays there.
+func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
+	var want := 0.0
+	if not (_stood or state == DESCEND and not _announced):
+		var key: String = body if bearing() == "" else bearing()
+		var top := (position - cam.global_position).dot(b.y) + hover + (Seraph.head_at(key).y + 3.2) * size
+		want = clampf(top - cam.size * 0.5, 0.0, 9.5 * size)
+	_sunk = lerpf(_sunk, want, 0.18) if absf(want - _sunk) > 0.05 else want
 
 
 func _pose_wings(cam: Camera3D, size: float) -> void:
@@ -826,7 +839,7 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 4.4, lower, 1.3 if want_lower == "veil" else -1.9, 0.92, _ticks, shed, 21 + int(f))
 	# One great eye at each wrist, the left one lower lidded than the right.
 	for f: float in [-1.0, 1.0]:
-		var at := Wings.along(wide, long, 0.27)
+		var at := Wings.along(Wings.sided(wide, f), Wings.reach(long, f), 0.27)
 		_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2), 1.25, 1 if f > 0.0 else 4)
 
 
@@ -918,7 +931,7 @@ func _draw_sword(flat: Transform3D) -> void:
 		var t := floorf((DYING - left) * 12.0) / 12.0
 		var drop := clampf((t - 1.75) / 1.40, 0.0, 1.0)
 		drop *= drop
-		var grip := Vector3(-2.2, 6.0, 1.5).lerp(Vector3(0, 3.6 - hover, 1.0), drop)
+		var grip := Vector3(-2.2, 6.0, 1.5).lerp(Vector3(0, 3.6 - hover + _sunk / plane.global_basis.y.length(), 1.0), drop)
 		var angle := lerp_angle(1.86, PI + 0.08, smoothstep(0.35, 2.75, t))
 		plane.place(key, Transform3D(Basis(Vector3.BACK, angle) * Basis.from_scale(Vector3(0.9, lerpf(0.82, 0.5, drop), 1)), grip))
 		return

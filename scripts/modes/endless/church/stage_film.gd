@@ -22,7 +22,7 @@ const ROWS := {
 	"angel2": [["great", -9.0, 6.0, 0, 1.75]],
 	"maw": [["maw", -6.0, 2.0, 0, 1.0], ["inq_stand", 0.0, 1.0, 0, 2.35], ["great", 4.0, 2.0, 0, 1.75], ["shrine0", 8.5, 2.0, 30, 1.72, 1.98]],
 }
-const VIEWS := [13.0, 34.0, 55.0]
+const VIEWS := [13.0, 34.0, 55.0, 70.0]
 var game: Node
 var _queue := PackedStringArray()
 var _row := ""
@@ -108,8 +108,16 @@ func _process(delta: float) -> void:
 		# One half and then the other.
 		game._rat.position.x += -5.5 if _t < 1.6 else 5.5
 	if _row.begins_with("angel"):
-		game._rat.position.z -= [4.0, 12.0, 14.0][_view]
+		game._rat.position.z -= [4.0, 12.0, 14.0, 14.0][_view]
 	game._rat.velocity = Vector3.ZERO
+	var rats := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--church-rats="):
+			rats = int(a.trim_prefix("--church-rats="))
+	if rats and not _row.begins_with("angel") and _row != "light":
+		# In the thick of the Colony.
+		game._rat.position = _street + Vector3(-5.5 if _view == 0 and _t < 1.6 else 5.5 if _view == 0 else 0.0, 0, 5.2)
+		get_parent()._stock(rats, 6.0)
 	_place(church, cam)
 	var due := 1.3 if _view == 0 else 2.2
 	if _t > due and _t - delta <= due:
@@ -162,13 +170,16 @@ func _place(church: Node, cam: Camera3D) -> void:
 		var p: RefCounted = _patches[k]
 		if _view == 0 and _t < 1.3:
 			p.warn(clampf(_t * 0.5 + 0.35, 0.0, 1.0))
-		elif _view > 0:
+		elif _view == 1:
+			p.warn(clampf(_t * 0.4, 0.0, 1.0))
+		elif _view > 1:
 			p.burn()
 
 
 func _lights(church: Node) -> void:
 	_patches.append(church.light.open(Light.ROUND, _street + Vector3(-9, 0, 2), Vector3.RIGHT, Vector2(3.1, 0)))
-	_patches.append(church.light.open(Light.CROSS, _street + Vector3(1, 0, 4), Vector3(0.9, 0, 0.43).normalized(), Vector2(8.0, 1.15)))
+	for c: Array in [[1.0, 4.0, 0.45], [4.5, 1.0, 1.1], [-2.0, 0.0, 0.1]]:
+		_patches.append(church.light.open(Light.CROSS, _street + Vector3(c[0], 0, c[1]), Vector3(cos(c[2]), 0, sin(c[2])), Vector2(8.0, 1.15)))
 	_patches.append(church.light.open(Light.LANE, _street + Vector3(8, 0, 0), Vector3(0.3, 0, 0.95).normalized(), Vector2(11, 0.75)))
 	_patches.append(church.light.open(Light.CONE, _street + Vector3(-6, 0, 8), Vector3(-0.2, 0, 0.98).normalized(), Vector2(9, 0.5)))
 
@@ -215,7 +226,7 @@ func _angel(church: Node, cam: Camera3D) -> void:
 		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -3.0, 0.62, 3, 0.0, 3 + int(f))
 		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 4.4, upper, -1.9, 0.92, 3, 0.0, 11 + int(f))
 		Wings.lay(plane, Vector2(0.45, shoulder.y - 2.0), f, 4.4, lower, -1.9, 0.92, 3, 0.0, 21 + int(f))
-		var at: Vector2 = Wings.along(wide, long, 0.27)
+		var at: Vector2 = Wings.along(Wings.sided(wide, f), Wings.reach(long, f), 0.27)
 		plane.place("eye0" if down else "eye1", Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1)), Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2)))
 	plane.place("angel_" + key, Transform3D.IDENTITY)
 	plane.place("mask2" if down else "mask1", Transform3D(Basis(Vector3.BACK, 0.14) * Basis.from_scale(Vector3.ONE * 1.5), Seraph.head_at(key)))

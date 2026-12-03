@@ -25,7 +25,7 @@ static func shrine(open: float, bound := false, spent := false) -> Cut:
 	_roof(s)
 	for side in 4:
 		_door(s, side, open, spent)
-	_arm(s, Vector3(0.0, 2.05, 0.05), spent)
+	_arm(s, Vector3(0.0, 2.05, 0.05), spent, 1.45)
 	if bound:
 		for f: float in [-1.0, 1.0]:
 			_chain(s, Vector3(-1.02 * f, 0.15, 1.2), Vector3(1.0 * f, 1.5, 1.28), Vector3(0, -0.12, 0.12))
@@ -50,16 +50,16 @@ static func _bier(s: Cut) -> void:
 			var wide: float = [0.34, 0.42, 0.28, 0.40, 0.36, 0.30, 0.34][k]
 			var long: float = [0.40, 0.62, 0.30, 0.72, 0.46, 0.34, 0.56][(k + (2 if f > 0.0 else 0)) % 7]
 			s.dark.tri(Vector3(f * 1.01, 0.16, z), Vector3(f * 1.01, 0.16, z + wide), Vector3(f * 1.12, -long, z + wide * 0.4), INK, Vector3.ZERO)
-			if k in [1, 3, 6]:
-				s.trim.tri(Vector3(f * 1.05, 0.0, z + wide * 0.25), Vector3(f * 1.05, 0.0, z + wide * 0.75), Vector3(f * 1.13, -long * 0.85, z + wide * 0.42), FOE, Vector3.ZERO)
+			if k != 2 and k != 5:
+				s.trim.tri(Vector3(f * 1.05, 0.12, z + wide * 0.06), Vector3(f * 1.05, 0.12, z + wide * 0.94), Vector3(f * 1.16, -long * 0.96, z + wide * 0.41), FOE, Vector3.ZERO)
 			z += wide
 		var x := -1.0
 		for k in 5:
 			var wide: float = [0.42, 0.34, 0.46, 0.36, 0.42][k]
 			var long: float = [0.36, 0.66, 0.42, 0.30, 0.54][k]
 			s.dark.tri(Vector3(x, 0.16, f * 1.26), Vector3(x + wide, 0.16, f * 1.26), Vector3(x + wide * 0.5, -long, f * 1.36), INK, Vector3.ZERO)
-			if k in [1, 4]:
-				s.trim.tri(Vector3(x + wide * 0.28, 0.0, f * 1.30), Vector3(x + wide * 0.72, 0.0, f * 1.30), Vector3(x + wide * 0.5, -long * 0.85, f * 1.37), FOE, Vector3.ZERO)
+			if k != 3:
+				s.trim.tri(Vector3(x + wide * 0.06, 0.12, f * 1.30), Vector3(x + wide * 0.94, 0.12, f * 1.30), Vector3(x + wide * 0.5, -long * 0.96, f * 1.40), FOE, Vector3.ZERO)
 			x += wide
 
 
@@ -74,9 +74,9 @@ static func _casket(s: Cut) -> void:
 		var out := Vector3(signf(low[k].x), 0, signf(low[k].z)) * 0.07
 		var foot: Vector3 = low[k] + out - Vector3(0, 0.02, 0)
 		var top: Vector3 = high[k].lerp(low[k], [0.06, 0.22, 0.0, 0.14][k]) + out
-		_bone(s, foot, top, 0.10)
+		_bone(s, foot, top, 0.17)
 		for t: float in [0.34, 0.66]:
-			s.dark.tube(Knife.ring(foot.lerp(top, t), 0.13, 6), Knife.same(0.035, 7), INK, 4)
+			s.dark.tube(Knife.ring(foot.lerp(top, t), 0.18, 6), Knife.same(0.05, 7), INK, 4)
 
 
 ## A long bone, knobbed at both ends.
@@ -113,18 +113,18 @@ static func _roof(s: Cut) -> void:
 		var f := -1.0 if k == 0 else 1.0
 		s.dark.tri(Vector3(-0.96, 1.42, f * 1.22), Vector3(0.96, 1.42, f * 1.22), spine[k] - Vector3(0, 0, f * 0.08), INK, Vector3.ZERO)
 		# Out of the gable looks a skull.
-		skull(s, Vector3(0.04 * f, 1.82, f * 1.24), Vector3(0, 0.25, f).normalized(), 0.27)
+		skull(s, Vector3(0.04 * f, 1.92, f * 1.26), Vector3(0, 0.45, f).normalized(), 0.54)
 	# The ridge is a backbone.
 	for k in 9:
-		if k in [4]:
+		if k in [3, 4, 5]:
 			continue
 		var t := (k + 0.5) / 9.0
 		var at := Vector3(0, 2.66 - 0.30 * sin(t * PI) + 0.10 * t, lerpf(-1.34, 1.34, t))
-		var big: float = [0.15, 0.19, 0.16, 0.20, 0.2, 0.19, 0.21, 0.15, 0.18][k]
+		var big: float = [0.24, 0.30, 0.25, 0.30, 0.3, 0.28, 0.32, 0.26, 0.28][k]
 		s.pale.box(at, Vector3(big * 1.2, big, 0.15), Basis(Vector3.UP, 0.2 * sin(k * 2.3)), LINEN)
 		for f: float in [-1.0, 1.0]:
-			s.pale.tube([at, at + Vector3(f * big * 1.9, 0.02 - big * 0.3, 0.02)], [0.07, 0.02], LINEN, 4)
-		s.pale.tube([at, at + Vector3(0, big * 1.7, -0.07)], [0.07, 0.015], LINEN, 4)
+			s.pale.tube([at, at + Vector3(f * big * 2.4, 0.02 - big * 1.6, 0.02)], [0.11, 0.02], LINEN, 4)
+		s.pale.tube([at, at + Vector3(0, big * 1.3, -0.07)], [0.10, 0.015], LINEN, 4)
 
 
 ## A skull that looks along `out`: great sockets, few teeth, the jaw gone.
@@ -172,8 +172,16 @@ static func _door(s: Cut, side: int, open: float, spent: bool) -> void:
 		if spent:
 			skull(s, turn * Vector3(-0.04, 0.50, deep + 0.02), turn * Vector3(0.3, -0.5, 1.0).normalized(), 0.30)
 		else:
-			for b: Array in [[-0.55, 0.30, 1.02, 0.07], [-0.05, 0.26, 1.18, 0.10], [0.5, 0.40, 0.95, 0.06]]:
+			for k in arch.size():
+				# The frame is of ink, with two bites out of it.
+				if k in [2, 8]:
+					continue
+				var n := (k + 1) % arch.size()
+				var away := turn * Vector3(0, 0, 0.03)
+				s.trim.quad(arch[k] + away, arch[n] + away, c + (arch[n] - c) * 1.34 + away, c + (arch[k] - c) * (1.26 if k % 3 else 1.40) + away, FOE, turn * Vector3(0, 0.7, 0))
+			for b: Array in [[-0.62, 0.30, 0.86, 0.10], [0.64, 0.34, 0.80, 0.08], [0.02, 0.24, 0.62, 0.07]]:
 				Knife.nick(s.trim, put.call(half * b[0], b[1], 0.07), put.call(half * b[0] + 0.03, b[2], 0.05), turn * Vector3.BACK, b[3], BONE)
+			skull(s, put.call(0.03, 0.98, 0.10), turn * Vector3(0, 0.35, 1.0).normalized(), 0.30)
 	if open > 0.0:
 		for f: float in [-1.0, 1.0]:
 			# A leaf, the one hanging lower than the other.
@@ -187,7 +195,8 @@ static func _door(s: Cut, side: int, open: float, spent: bool) -> void:
 
 
 ## The saint's arm: a black sleeve out of the roof, and the hand, two fingers up.
-static func _arm(s: Cut, root: Vector3, spent: bool) -> void:
+static func _arm(s: Cut, root: Vector3, spent: bool, size := 1.0) -> void:
+	var marks := [s.dark.points.size(), s.trim.points.size(), s.pale.points.size()]
 	var tilt := Vector3(-0.10, 1.0, 0.10) if not spent else Vector3(0.45, 0.9, 0.35)
 	var up := tilt.normalized()
 	var x := up.cross(Vector3.BACK).normalized() * -1.0
@@ -227,6 +236,11 @@ static func _arm(s: Cut, root: Vector3, spent: bool) -> void:
 	# The wound in the palm.
 	for f: float in [-1.0, 1.0]:
 		Knife.nick(s.trim, palm - up * 0.12 + z * 0.15 * f, palm + up * 0.10 + z * 0.165 * f, z * f, 0.13, INK)
+	# Larger than he was: it is what is seen over the heads.
+	for k in 3:
+		var b: Variant = [s.dark, s.trim, s.pale][k]
+		for i in range(marks[k], b.points.size()):
+			b.points[i] = root + (b.points[i] - root) * size
 
 
 static func _chain(s: Cut, from: Vector3, to: Vector3, sag: Vector3) -> void:
@@ -252,7 +266,7 @@ static func _warp(s: Cut, how: Callable) -> void:
 ## Hung from its crown at the origin.
 static func bell(split := false) -> Cut:
 	var s := Cut.new()
-	var profile := [[-0.16, 0.20], [-0.28, 0.56], [-0.52, 0.86], [-0.95, 1.02], [-1.45, 1.10], [-1.85, 1.24], [-2.14, 1.50], [-2.34, 1.78], [-2.56, 1.84], [-2.60, 1.62]]
+	var profile := [[-0.16, 0.20], [-0.28, 0.56], [-0.52, 0.86], [-0.95, 1.02], [-1.45, 1.10], [-1.85, 1.24], [-2.06, 1.42], [-2.34, 1.78], [-2.56, 1.84], [-2.60, 1.62]]
 	var sides := 22
 	var rings := []
 	for row: Array in profile:
@@ -266,14 +280,14 @@ static func bell(split := false) -> Cut:
 		for k in sides:
 			var n := (k + 1) % sides
 			# The struck lip: a band that is bitten through twice.
-			var struck: bool = i == 7 and not k in [2, 3, 9, 15, 16, 20]
+			var struck: bool = i in [6, 7, 8] and not k in [[3, 4, 10, 11, 17], [3, 17], [9, 16]][i - 6]
 			s.dark.quad(rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n], FOE if struck else INK, Vector3(0, profile[i][0] + (0.3 if i == 8 else 0.0), 0))
 	for k in sides:
 		s.dark.tri(Vector3(0, -1.9, 0), rings[9][k], rings[9][(k + 1) % sides], INK, Vector3(0, 0, 0))
 	# The light down its turns: one long cut on each quarter, and short ones that follow it.
 	for q in 3:
 		var base := TAU * q / 3 + 0.5
-		for c: Array in [[0.0, 0.40, 2.28, 0.30, 0.10], [0.28, 0.85, 1.75, 0.12, 0.06], [-0.22, 1.50, 2.24, 0.13, -0.05]]:
+		for c: Array in [[0.0, 0.34, 2.02, 0.46, 0.10], [0.34, 0.80, 1.65, 0.16, 0.06]]:
 			var path := []
 			var outs := []
 			for i in 9:
@@ -289,10 +303,10 @@ static func bell(split := false) -> Cut:
 		var at := func(a: float, h: float) -> Vector3:
 			return Vector3(cos(mid + a), 0, sin(mid + a)) * (_at(profile, -h) + 0.03) + Vector3(0, -h, 0)
 		var out := Vector3(cos(mid), 0.2, sin(mid)).normalized()
-		Knife.nick(s.trim, at.call(0.0, 1.80), at.call(0.02, 1.16), out, 0.22, BONE)
-		Knife.nick(s.trim, at.call(0.0, 0.66), at.call(0.0, 1.14), out, 0.20, BONE)
-		Knife.nick(s.trim, at.call(0.34, 1.12), at.call(0.03, 1.06), out, 0.17, BONE)
-		Knife.nick(s.trim, at.call(-0.36, 1.02), at.call(-0.03, 1.08), out, 0.19, BONE)
+		Knife.nick(s.trim, at.call(0.0, 1.80), at.call(0.02, 1.16), out, 0.36, BONE)
+		Knife.nick(s.trim, at.call(0.0, 0.50), at.call(0.0, 1.14), out, 0.32, BONE)
+		Knife.nick(s.trim, at.call(0.48, 1.12), at.call(0.03, 1.06), out, 0.28, BONE)
+		Knife.nick(s.trim, at.call(-0.50, 1.02), at.call(-0.03, 1.08), out, 0.31, BONE)
 	# What it hangs by.
 	for f: float in [-1.0, 1.0]:
 		s.dark.tube([Vector3(f * 0.10, 0.16, 0), Vector3(f * 0.34, 0.02, 0), Vector3(f * 0.32, -0.3, 0)], [0.10, 0.11, 0.12], INK, 6)
@@ -310,8 +324,9 @@ static func bell(split := false) -> Cut:
 			last = next
 	else:
 		# The tongue hangs out.
-		s.dark.tube([Vector3(0, -1.6, 0), Vector3(0.05, -2.45, 0), Vector3(0.06, -2.75, 0), Vector3(0.06, -3.0, 0)], [0.12, 0.20, 0.40, 0.10], INK, 8)
-		Knife.nick(s.trim, Vector3(0.20, -2.90, 0.32), Vector3(0.12, -2.45, 0.26), Vector3(0.4, 0, 1).normalized(), 0.16, BONE)
+		s.pale.tube([Vector3(0, -1.6, 0), Vector3(0.05, -2.55, 0), Vector3(0.06, -2.80, 0), Vector3(0.07, -3.05, 0), Vector3(0.07, -3.40, 0)], [0.14, 0.24, 0.52, 0.60, 0.16], BONE, 9)
+		Knife.nick(s.trim, Vector3(-0.36, -3.10, 0.48), Vector3(-0.22, -2.72, 0.44), Vector3(-0.4, 0, 1).normalized(), 0.14, INK)
+		Knife.nick(s.trim, Vector3(0.30, -3.20, 0.42), Vector3(0.40, -2.95, 0.40), Vector3(0.6, 0, 1).normalized(), 0.10, INK)
 	return s
 
 
