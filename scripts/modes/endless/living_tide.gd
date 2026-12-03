@@ -281,12 +281,10 @@ func _bite_on_foot() -> void:
 		arms._sweep(foot, 2.4, p0, "tide", 0)
 
 
-## Where somebody stands to crest `c`: across it, and ahead of its front there.
-func _stand(c: Dictionary, p: Vector3) -> Vector2:
-	var off := p - at
-	var across := off.dot(side())
-	var a := 2.0 * across / _wide(c)
-	return Vector2(across, off.dot(heading) - float(c.front) + a * a * 0.13 * _wide(c))
+## Distance across the crest and ahead of its bowed lip, in world units.
+func _stand(off: Vector3, crosswise: Vector3, bow: float) -> Vector2:
+	var across := off.dot(crosswise)
+	return Vector2(across, off.dot(heading) + across * across * bow)
 
 
 ## The falling lip still advances through people until it hits the paving.
@@ -302,6 +300,8 @@ func _wash(c: Dictionary, delta: float) -> void:
 	var tall := _tall(c)
 	var wide := _wide(c)
 	var front := at + heading * float(c.front)
+	var crosswise := side()
+	var bow := 0.52 / wide
 	var taken := 0
 	_bite_left -= delta
 	var bites := _bite_left <= 0.0
@@ -315,7 +315,7 @@ func _wash(c: Dictionary, delta: float) -> void:
 			break
 		if not is_instance_valid(p):
 			continue
-		var s := _stand(c, p.position)
+		var s := _stand(p.position - front, crosswise, bow)
 		if absf(s.x) > wide * 0.5 or s.y < -1.8 or s.y > 0.8 + 1.1 * tall:
 			continue
 		var fresh: bool = not c.hit.has(p.get_instance_id())
@@ -333,7 +333,7 @@ func _wash(c: Dictionary, delta: float) -> void:
 		taken += 1
 		var luck := fposmod(id * 0.618034, 1.0)
 		var goal: Vector3 = p.position + heading * speed * delta * (1.0 if s.y > 0.2 + luck * 1.1 * tall else 1.6)
-		goal += side() * sin(arms.clock * 5.0 + luck * TAU) * delta * 1.4
+		goal += crosswise * sin(arms.clock * 5.0 + luck * TAU) * delta * 1.4
 		var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(goal.x, goal.z))
 		var pinned := Vector2(goal.x, goal.z).distance_squared_to(flat) > 0.02
 		p.position.x = flat.x
@@ -359,6 +359,9 @@ func _wash(c: Dictionary, delta: float) -> void:
 
 func _houses(c: Dictionary) -> void:
 	var front := at + heading * float(c.front)
+	var wide := _wide(c)
+	var crosswise := side()
+	var bow := 0.52 / wide
 	var cell: Vector2i = scene.coordinate_at(front)
 	for x in range(-1, 2):
 		for z in range(-1, 2):
@@ -369,8 +372,8 @@ func _houses(c: Dictionary) -> void:
 				var house: Variant = lot.get("house")
 				if house == null or not is_instance_valid(house):
 					continue
-				var s := _stand(c, (lot.root as Node3D).global_position)
-				if absf(s.x) < _wide(c) * 0.5 - 1.0 and absf(s.y) < 2.0:
+				var s := _stand((lot.root as Node3D).global_position - front, crosswise, bow)
+				if absf(s.x) < wide * 0.5 - 1.0 and absf(s.y) < 2.0:
 					titan.break_house(house, true)
 
 
@@ -380,12 +383,14 @@ func _break_over(c: Dictionary, k: int) -> void:
 	var wide := _wide(c)
 	var front := at + heading * float(c.front)
 	var p0 := power() * 2.2 * (1.3 if thrown else 1.0)
+	var crosswise := side()
+	var bow := 0.52 / wide
 	arms.blast_at = front - heading * 2.0
 	for p in arms.around(front + heading * tall * 0.6, wide * 0.5 + tall):
 		if _crushed.size() >= BROKEN:
 			break
 		if is_instance_valid(p):
-			var s := _stand(c, p.position)
+			var s := _stand(p.position - front, crosswise, bow)
 			if absf(s.x) < wide * 0.52 and s.y > -1.2 * tall and s.y < 2.0 * tall + 0.8:
 				_crushed.append([p, p0])
 	for n in maxi(1, roundi(wide / 9.0)):
@@ -486,6 +491,11 @@ func _send_home() -> void:
 		if c.home < 0:
 			continue
 		var end := mini(_homing.size(), int(c.home) + budget)
+		var wide := _wide(c)
+		var tall := _tall(c)
+		var back := _back(c)
+		var crosswise := side() * wide
+		var front := at + heading * float(c.front)
 		for i in range(c.home, end):
 			var w := fposmod(0.5 + i * 0.5497004779, 1.0)
 			if (0 if w < _share.x else (1 if w < _share.y else 2)) != k or _off_lip.has(_homing[i]) or not sim.has_rat(_homing[i]):
@@ -493,7 +503,7 @@ func _send_home() -> void:
 			var u := fposmod(0.5 + i * 0.8191725134, 1.0)
 			var v := fposmod(0.5 + i * 0.6710436067, 1.0)
 			var a := absf(2.0 * u - 1.0)
-			var spot := at + heading * (float(c.front) - a * a * 0.13 * _wide(c) + lerpf(-_back(c), 1.6 * _tall(c), v)) + side() * (u - 0.5) * _wide(c)
+			var spot := front + heading * (lerpf(-back, 1.6 * tall, v) - a * a * 0.13 * wide) + crosswise * (u - 0.5)
 			var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(spot.x, spot.z))
 			sim.set_rat_position(_homing[i], Vector3(flat.x, 0.0, flat.y))
 		budget -= end - int(c.home)
