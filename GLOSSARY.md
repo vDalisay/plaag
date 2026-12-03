@@ -343,6 +343,10 @@ _Avoid_: Challenge, kill rush
 **Movement ability**:
 The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap.
 _Avoid_: Dash, skill, active
+**Nest**:
+The rats' warren under the city, where Bones buy lasting upgrades between **Endless** runs. Each upgrade is a chamber that fills as it is bought.
+_Avoid_: Shop, meta menu, hub
+
 **Candle**:
 The Round's timer, which burns down at a fixed rate. In **Endless** it is the wait for the next **Exterminator**. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
 _Avoid_: Timer, clock, bell, wax

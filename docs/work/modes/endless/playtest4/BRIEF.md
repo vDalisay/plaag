@@ -53,6 +53,21 @@ What the user likes: "It gets absurd in terms of abilities I love the direction"
 - **The well (18).** Stacks one and two: only from wells, canals and puddles, within 8 m of the Lead Rat. Third stack: also from the street within 6 m. Full stack and the Drowned God: 10 m. Elites and bosses are struck, never lifted. Damage 35 % down.
 - **Gorging (19).** Opus redraws the teeth and the blood.
 
+## Added the same evening: menus, one game, colour
+
+The user's words: "In addition to the implementation feedback i gave u I want you to make an over the top dark but cool main menu with animations as well as the ESC menu. Improve the in between menu where we buy "perks" that last between rounds as well. And you can remove the astro prospector gamemode/direction and make the endless one the main one. What I do want to try out tho is having more color at the beginning of the game and the stronger we get/bigger the swarm the more color gets devoid of the map. and it becomes just red/creme/black/green like we already have in endless right now"
+
+- **One game.** The title starts only Endless. Prospect and then Candle (Districts, Scroll Map, Upgrade Tree, Years) are deleted at the very end, when all else is merged and accepted; until then nothing of them is touched beyond the title.
+- **Title.** The picture is over the top, the type plain. Black page. A hill of thousands of carved rats heaves and climbs at 12 fps, red eyes opening in the dark, the crowned Lead Rat on top; behind it the city's silhouette under a great bone moon with a rat's skull in it, bells swinging. Moving through the menu makes the pile turn and look. Play: the pile rears into a wave and swallows the screen into the run. Entries: Play, The Nest, Settings, Quit.
+- **ESC.** Carved rats gnaw the frozen street away from one side until a black torn half remains, still chewing at its edge. Resume, Settings, End the run, Quit; beside them the run so far: Perks held as woodcut leaves, Chain, Death Toll, time. The hidden lean is never shown. Resume pushes the paper back.
+- **The Nest** (between runs). A cross-section woodcut of the rats' nest under the city. Each upgrade is a chamber that visibly fills and comes alive with its ranks. Bones lie on a heap really spent from. Keys, pad and mouse. About 24 upgrades in five chambers: Throne (Lead Rat: health, speed, Bite, choice of movement ability), Brood (starting Adults, litter, Pup growth), Larder (feeding speed, Pups feed, bodies last), Bone heap (Bones, rerolls, banish, luck), Ossuary (unlocks: Perks, weapons, Abominations, a starting gift). Small gains, a few big unlocks; a first purchase after one run, full after about 25. Ranks bought under the old ten carry over.
+- **Colour.** A run starts in the old full colour of the town and drains smoothly and evenly to the four inks by 50 deaths, people and Prey together. It never comes back during the run. The player's red, the crown and the enemy ink stay as they are throughout. `palette_mix` on the page already goes from one to the other.
+- **Menus are drawn by Opus.** Reduced motion and effects honoured, all sizes from 1280x720 to 3440x1440, readable at once, quick to pass: input is never held by an animation for more than half a second.
+
+| Lane | Who | What | Branch, worktree |
+|---|---|---|---|
+| MENUS | Opus | title and ESC | `playtest4-menus`, plaag-town |
+| NEST | Opus | the Nest and its upgrades | `playtest4-nest`, plaag-deep |
 ## Lanes
 
 Astra builds behaviour with what is already drawn (existing meshes, area marks, emblems) and lists what must be drawn in its handover under "Art needed", with pose names and sizes. Opus draws.
