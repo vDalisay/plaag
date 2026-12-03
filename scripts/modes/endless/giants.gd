@@ -331,7 +331,7 @@ func _king(delta: float, strike: bool) -> void:
 		_draw_king(size)
 	if strike:
 		var struck := 0
-		var rat := size * 0.65
+		var rat := size * 0.74
 		for k in HEADS:
 			struck += arms._sweep(_rim(k), rat * 0.62 + 0.6, 400.0 + mass, "giant", 0, 10.0 + size)
 		if arms.figures and arms.thud_left <= 0.0:
@@ -372,7 +372,7 @@ func _draw_king(size: float) -> void:
 		var out := Vector3(cos(a), 0, sin(a))
 		# The way the wheel goes round, and a little outward: hauling.
 		var round := Vector3(-out.z, 0, out.x)
-		var rat: float = size * 0.65 * BUILD[k]
+		var rat: float = size * 0.74 * BUILD[k]
 		var pose := posmod(drawing / (2 if _roll > ROLL * 1.3 or speed > 2.0 else 3) + k, 2)
 		var hop: float = 0.0
 		var beat := posmod(drawing + k * 5, 7 + k % 4)

@@ -47,7 +47,8 @@ const TOLL := 50.0
 const FUSE := 63.0
 const LINKS := 69.0
 const TOLL_SIZE := UNIT
-const LINK_SIZE := UNIT * 0.82
+const LINK_SIZE := UNIT * 1.12
+const GAP := 20.0               # the links, and the air over them
 
 var chain: Node
 var _crown: Texture2D
@@ -91,7 +92,7 @@ func _print_all() -> void:
 
 ## How far over the page's lower edge the number and its name ever reach at a tier.
 static func height(tier: int) -> float:
-	return LINKS + 24.0 + 33.0 * UNIT * (1.5 + 0.36 * mini(tier, 8)) * 1.22 + 9.0 + 18.0 + tier * 2.0
+	return LINKS + GAP + 2.0 + 31.0 * UNIT * (1.5 + 0.36 * mini(tier, 8)) * 1.22 + 9.0 + 18.0 + tier * 2.0
 
 
 func _process(delta: float) -> void:
@@ -158,7 +159,7 @@ func _cut(length: int, tier: int, fall: float) -> void:
 		floor_y = 0.0
 	var held: float = clampf(chain.left / chain.hold(), 0.0, 1.0) if fall <= 0.0 else 0.0
 	_draw_links(length, tier, fill, right, floor_y, held, fall)
-	var top := floor_y - LINKS - 22.0 - 33.0 * s
+	var top := floor_y - LINKS - GAP - 31.0 * s
 	var text := str(length)
 	var x := right - Woodcut.number_width(text, s)
 	for i in text.length():

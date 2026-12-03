@@ -18,7 +18,7 @@ const STRIDE := 1.5
 const WAYS := 8
 ## Line and edge in pixels at 1080p, at the closest view and at the widest.
 const RED_NEAR := 3.6
-const RED_FAR := 2.8
+const RED_FAR := 3.6
 const EDGE := 1.7
 ## Over the telegraphs (vfx_layers.gd).
 const ORDER := 7

@@ -426,7 +426,7 @@ func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 			c.state = GRAZE
 		GRAZE:
 			var near := _rat_near(c, to, gap, temper[0], delta)
-			if near.is_finite() and c.gap <= 0.0 and _strikes.size() < 4:
+			if near.is_finite() and c.gap <= 0.0 and _strikes.size() < 2:
 				c.state = STARTLE
 				c.wait = temper[1]
 				c.velocity = Vector3.ZERO
@@ -736,7 +736,7 @@ func _bitten(chunk: float, c: Creature) -> void:
 		return
 	c.nick = NICK_GAP
 	var middle := c.position + Vector3.UP * 0.5 * c.size
-	InkEffects.play(get_tree(), &"bitten", middle, Vector3.ZERO, 0.9 + 0.5 * float(BARS.has(c.kind)))
+	InkEffects.play(get_tree(), &"bitten", middle, Vector3.ZERO, 0.6 + 0.6 * float(BARS.has(c.kind)))
 	if figures:
 		if c.kind in ["pigeon", "hen", "chick", "rooster"]:
 			figures.puff(c.position, 3)
@@ -882,7 +882,7 @@ func _draw(delta: float) -> void:
 			"hen", "rooster" when c.state == STARTLE:
 				# Twice its size, and it means it.
 				pose = 4
-				squash = Vector3(1.12, 1.10, 1.12) if phase / 2 % 2 else Vector3(1.0, 1.0, 1.0)
+				squash = Vector3(1.34, 1.26, 1.34) if phase / 2 % 2 else Vector3(1.20, 1.16, 1.20)
 			"hen", "rooster" when c.state == SPRING:
 				pose = 4 if phase / 2 % 2 else 2
 				tilt.x = 0.22
