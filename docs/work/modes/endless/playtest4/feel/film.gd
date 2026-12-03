@@ -86,6 +86,31 @@ func _feel() -> void:
 	print("FEEL_LOSS before=", before, " after_0.2s=", cam.size)
 
 
+func _last_hits() -> void:
+	var game := get_tree().current_scene
+	_hold_still(true)
+	await _to_open()
+	lead.god_mode = true
+	game.choice_after = INF
+	var boss: Node3D = game.call_hunter("executioner")
+	boss.global_position = lead.global_position + Vector3(-3.5, 0, -2)
+	await _wait(3.8)
+	var townsfolk := get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson and not n.is_dead())
+	var person: Townsperson = townsfolk.front()
+	person.global_position = lead.global_position + Vector3(3.5, 0, 0)
+	var cat: Node3D = game.prey._put("cat", lead.global_position + Vector3(-1, 0, 3), 0)
+	var gauge: Control = game.get_node("HUD")._marks
+	boss.get_node("Infection").gain_cap = 0.0
+	for target: Node3D in [person, cat, boss]:
+		target.get_node("Infection").bite(10000.0, 0.0)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	print("FEEL_LAST_HITS resident=", person.is_in_group("bitten_townsfolk"), " prey=", game.prey._last_bars.size(), " boss=", gauge.boss_kind, " boss_flashing=", gauge.boss_struck_until > Time.get_ticks_msec())
+	await _shot("last_hits", 1.0, 1920)
+	await _wait(0.35)
+	print("FEEL_LAST_HITS_SETTLED resident=", person.is_in_group("bitten_townsfolk"), " prey=", game.prey._last_bars.size(), " boss=", gauge.boss_kind)
+
+
 func _set_followers(game: Node, n: int) -> void:
 	var sim: ColonySim = game._colony.sim
 	if sim.rat_count() >= n:

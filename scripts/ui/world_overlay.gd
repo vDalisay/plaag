@@ -344,7 +344,7 @@ func _draw_bars(cam: Camera3D) -> void:
 	var seen := {}
 	var group := &"bitten_townsfolk" if Run.mode == "endless" else &"townsfolk"
 	for n: Node in get_tree().get_nodes_in_group(group):
-		if not n.is_in_group("townsfolk") or n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
+		if n.is_in_group("indoors") or n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
 			continue
 		var body := n as Node3D
 		if body == null:
@@ -353,7 +353,8 @@ func _draw_bars(cam: Camera3D) -> void:
 		if inf == null:
 			continue
 		var v: Variant = inf.get("value")
-		if not (v is float) or float(v) <= 0.0 or (inf.has_method("is_dead") and inf.call("is_dead")):
+		var struck := int(inf.struck_until) > Time.get_ticks_msec()
+		if not (v is float) or float(v) <= 0.0 or (not struck and inf.has_method("is_dead") and inf.call("is_dead")):
 			continue
 		var head := body.global_position + Vector3.UP * HEAD_HEIGHT
 		if cam.is_position_behind(head):
@@ -365,7 +366,6 @@ func _draw_bars(cam: Camera3D) -> void:
 		var since: float = _bar_age.get(id, _time)
 		seen[id] = since
 		var a := clampf((_time - since) / BAR_FADE, 0.0, 1.0)
-		var struck := int(inf.struck_until) > Time.get_ticks_msec()
 		if struck:
 			a = 1.0
 		var val := float(v)

@@ -203,5 +203,10 @@ func _set_value(v: float) -> void:
 	if value >= 100.0 and not _dead:
 		_dead = true
 		if is_inside_tree() and get_parent().is_in_group("bitten_townsfolk"):
-			get_parent().remove_from_group("bitten_townsfolk")
+			var host := get_parent()
+			var remaining := struck_until - Time.get_ticks_msec()
+			if remaining > 0 and host.is_in_group("townsfolk"):
+				get_tree().create_timer(remaining * 0.001, true, false, true).timeout.connect(host.remove_from_group.bind(&"bitten_townsfolk"))
+			else:
+				host.remove_from_group("bitten_townsfolk")
 		died.emit()

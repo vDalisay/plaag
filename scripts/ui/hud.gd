@@ -294,8 +294,9 @@ func _refresh_boss() -> void:
 				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
-	var inf: Node = _boss.get_node_or_null("Infection") if _living(_boss) else null
-	if inf == null or _round_over():
+	var inf: Node = _boss.get_node_or_null("Infection") if is_instance_valid(_boss) else null
+	var final_blow := Run.mode == "endless" and inf != null and int(inf.struck_until) > Time.get_ticks_msec()
+	if inf == null or _round_over() or (not _living(_boss) and not final_blow):
 		_marks.boss_kind = ""
 		return
 	_marks.boss_kind = _boss.dress_kind() if _boss.has_method("dress_kind") else "catcher"
