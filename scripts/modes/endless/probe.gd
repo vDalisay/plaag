@@ -19,6 +19,8 @@ var choice_wait := 0.0
 var limit := 1800.0
 var draft_runs := 0
 var perf_crowd := 0                 # time only frames with this many live people
+var next_crowd_sample := 0.0
+var visible_crowd: Array[int] = []
 var run_count := 1
 var both := false
 var rite_spec := []
@@ -114,6 +116,8 @@ func _ready() -> void:
 			hold_stage = int(a.trim_prefix("--hold-stage="))
 		if a.begins_with("--perf-crowd="):
 			perf_crowd = int(a.trim_prefix("--perf-crowd="))
+		if a.begins_with("--perf-adults="):
+			game.effects.apply({"adults_now": maxi(0, int(a.trim_prefix("--perf-adults=")))})
 		if a.begins_with("--draft-sim=") and not Engine.has_meta("draft_sim_done"):
 			draft_runs = int(a.trim_prefix("--draft-sim="))
 		if a.begins_with("--rites="):
@@ -367,6 +371,12 @@ func _process(delta: float) -> void:
 	if previous and d.elapsed > 1 and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
 		var frame_ms := (now - previous) / 1000.0
 		frames.append(frame_ms)
+		if perf_crowd > 0 and d.elapsed >= next_crowd_sample:
+			next_crowd_sample = d.elapsed + 1.0
+			var on_screen := 0
+			for person: Node3D in game.crowd.people:
+				on_screen += int(game.crowd.in_sight(person.position))
+			visible_crowd.append(on_screen)
 		total_ms += frame_ms
 		minute_frames += 1
 		minute_ms += frame_ms
@@ -659,6 +669,7 @@ func _take_portrait() -> void:
 func finish() -> void:
 	set_process(false)
 	frames.sort()
+	visible_crowd.sort()
 	var over := 0
 	for ms in frames:
 		if ms > 33:
@@ -706,6 +717,8 @@ func finish() -> void:
 		"reason": game.director.end_reason,
 		"colony_by_minute": sample_colony,
 		"frames": frames.size(), "perf_crowd": perf_crowd,
+		"visible_crowd_median": visible_crowd[visible_crowd.size() / 2] if visible_crowd.size() else 0,
+		"visible_crowd_peak": visible_crowd[-1] if visible_crowd.size() else 0,
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
 		"worst_work": worst_work,
