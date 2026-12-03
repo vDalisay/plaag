@@ -277,7 +277,7 @@ A heap in an **Endless** street that is lit by killing people beside it. Once it
 _Avoid_: Banish, purge
 
 **Trophy**:
-A **Perk** worn by an elite or an **Exterminator** in an **Endless** run and dropped when it dies.
+A **Perk** worn by an **Elite** or an **Exterminator** in an **Endless** run and dropped when it dies.
 _Avoid_: Drop, loot
 
 **The Press**:
@@ -324,6 +324,25 @@ An **Exterminator** in **Endless**: slow, hooded, with an axe whose arcs cut thr
 **Piper**:
 An **Exterminator** in **Endless** who lures the **Colony**'s own Adults to dance behind him. Striking him frees them.
 
+**Elite**:
+A named person of the **Crowd** in **Endless** with one attack of their own and a **Trophy**: the Butcher, the Leper, the Sexton, the Midwife, the Miller, the Knight, the Houndmaster or the Torchbearer.
+_Avoid_: Miniboss, champion
+
+**Ward**:
+The stretch of a fight in **Endless** in which an **Exterminator** or a boss of **The Church** cannot be hurt and sets the player a task. When it ends the boss stands exhausted.
+_Avoid_: Invincibility phase, shield phase, immunity
+
+**Square**:
+The open ground a town in **Endless** makes ahead of the **Lead Rat** for an **Exterminator** to come to.
+_Avoid_: Arena, boss room
+
+**Gallows**:
+A place in an **Endless** street where the player has half a minute to kill as many as they can; the more die, the rarer the reward.
+_Avoid_: Challenge, kill rush
+
+**Movement ability**:
+The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap.
+_Avoid_: Dash, skill, active
 **Candle**:
-The Round's timer, which burns down at a fixed rate. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
+The Round's timer, which burns down at a fixed rate. In **Endless** it is the wait for the next **Exterminator**. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
 _Avoid_: Timer, clock, bell, wax
