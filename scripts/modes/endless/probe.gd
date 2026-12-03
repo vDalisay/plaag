@@ -421,6 +421,8 @@ func redraw_below() -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if first_follower < 0.0 and game._colony.sim.rat_count() > 0:
+		first_follower = d.elapsed
 	if game.hands > hand_times.size():
 		hand_times.append(snappedf(d.elapsed, 0.1))
 	for at: float in grants_at.keys():
@@ -589,8 +591,6 @@ func _process(delta: float) -> void:
 			peak_second = maxi(peak_second, kill_log[-1] - kill_log[-3])
 		if n > 10:
 			peak_five = maxi(peak_five, kill_log[-1] - kill_log[-11])
-	if first_follower < 0.0 and game._colony.sim.rat_count() > 0:
-		first_follower = d.elapsed
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)

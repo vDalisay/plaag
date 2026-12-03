@@ -631,7 +631,8 @@ func _hunt(boss: Node3D) -> void:
 	if abomination != "" and not sending_escort:
 		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
-	boss.beaten.connect(_victory.bind(rites.dress_boss(boss)), CONNECT_ONE_SHOT)
+	rites.dress_boss(boss)
+	boss.beaten.connect(_victory, CONNECT_ONE_SHOT)
 	district_def.exterminator_scene = hunters.next(boss.dress_kind())
 
 func call_hunter(kind: String) -> Node3D:
@@ -640,7 +641,7 @@ func call_hunter(kind: String) -> Node3D:
 	district_def.exterminator_scene = hunters.SCENES[kind]
 	return _spawner.spawn_exterminator()
 
-func _victory(_worn := "") -> void:
+func _victory() -> void:
 	beaten += 1
 	var bonus := rank_of("drop") * 5
 	director.bones += bonus
