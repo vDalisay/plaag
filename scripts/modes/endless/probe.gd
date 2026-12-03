@@ -41,6 +41,8 @@ var hold_stage := -1
 ## Dev: --rats=<n,n,...> keeps the Colony at so many Adults, eight seconds each
 ## from the awakening on.
 var rats: Array = []
+var film_tide := false
+var surge_at := -1.0
 var slow: Array = []            # [second, ms, stream, reinforcement, weapons, crowd (us), process, physics (ms)]
 var plate_shots: Array = [0.09, 0.4, 0.8, 1.6]
 var kill_log := PackedInt32Array()
@@ -64,6 +66,7 @@ func _ready() -> void:
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
 	var args := OS.get_cmdline_user_args()
+	film_tide = args.has("--film-tide")
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	straight_walk = args.has("--walk")
@@ -94,6 +97,8 @@ func _ready() -> void:
 			hold_stage = int(a.trim_prefix("--hold-stage="))
 		if a.begins_with("--rats="):
 			rats = Array(a.trim_prefix("--rats=").split_floats(","))
+		if a.begins_with("--surge-at="):
+			surge_at = float(a.trim_prefix("--surge-at="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
 	preview = preview or args.has("--preview-build")
@@ -167,8 +172,10 @@ func _process(delta: float) -> void:
 		var want := int(rats[clampi(int((d.elapsed - game.awakened_at) / 8.0), 0, rats.size() - 1)])
 		for i in mini(40, want - sim.rat_count()):
 			game._colony.spawn_adult_at(game._rat.position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)))
-		for id in sim.rat_ids().slice(0, maxi(0, sim.rat_count() - want - 4)):
-			sim.kill_rat(id)
+		var excess := sim.rat_count() - want - 4
+		if excess > 0:
+			for id in sim.rat_ids().slice(0, excess):
+				sim.kill_rat(id)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
@@ -322,7 +329,7 @@ func _process(delta: float) -> void:
 				var away := p - zone.danger_center
 				dir = away.normalized() if away.length_squared() > 0.04 else Vector3.FORWARD
 				break
-	if nearby:
+	if nearby or (surge_at >= 0.0 and d.elapsed >= surge_at and d.elapsed < surge_at + 0.5):
 		Input.action_press("surge")
 	else:
 		Input.action_release("surge")
@@ -341,6 +348,19 @@ func _portrait_pose(elapsed: float) -> bool:
 	return true
 
 func _film(elapsed: float) -> void:
+	if film_tide and game.abomination == "tide":
+		var tide = game.effects.arms.titan.god
+		if tide and tide.rearing() and tide.page and tide.page.visible:
+			var c: Dictionary = tide.crests[0]
+			var slot := clampi(int((elapsed - game.awakened_at) / 8.0), 0, maxi(0, rats.size() - 1))
+			var age: float = elapsed - game.awakened_at - 8.0 * slot
+			var phase: String = c.phase
+			if age > 1.8 and ((phase == "roll" and c.t > 0.15) or (phase == "break" and c.flat > 0.5)):
+				var id := "n%04d_%s" % [int(rats[slot]) if rats.size() else 0, phase]
+				if not captures.has(id):
+					captures[id] = true
+					print("TIDE_FILM ", id, " count=", game._colony.sim.rat_count(), " width=", tide.width, " height=", tide.height, " reach=", tide.reach, " thrown=", tide.thrown)
+					_expose(id)
 	if game.awakening.playing() and (film.size() or film_awake.size()):
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
 			_expose("p%05.2f" % plate_shots.pop_front())

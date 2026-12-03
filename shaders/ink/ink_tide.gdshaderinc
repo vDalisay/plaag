@@ -1,53 +1,37 @@
-// The Living Tide. Every rat of the Colony has a place on the wave; each is drawn
-// on its way from where it really is in the street to that place, or on it. The
-// wave's outline is a row of `prof`, cut anew twelve times a second.
-#include "res://shaders/ink/ink_lib.gdshaderinc"
-
-uniform sampler2D ground : filter_nearest, repeat_disable;     // 64 wide: where each rat is
-uniform sampler2D roofs : filter_linear, repeat_disable;       // metres the street stands up
-uniform sampler2D prof : filter_linear, repeat_disable;        // along it: forward, up, tangent
-uniform vec4 crest[3];          // how far ahead, how wide, how gathered (0..1), height
-uniform vec2 share = vec2(1.0); // of the rats, up to the first crest and the second
+// The same section is used by the block, the scurrying rats and the spray.
+// xy are the carver's coordinates (the bottom of the print is at y = 1).
+uniform vec4 crest[3]; // distance to the foot, breadth, gathered fraction, height
+uniform vec3 fold[3]; // rise, overhang, fall
 uniform vec3 origin;
-uniform vec2 heading = vec2(0.0, -1.0);
-uniform vec2 roof_at;
-uniform float roof_span = 96.0;
-uniform float beat;             // seconds, in twelfths
-uniform float flow;             // how far the rats have run along it
-uniform float way = 1.0;        // -1 while they go back
-uniform float adults = 1e6;
-uniform float rat_size = 1.3;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform vec3 lead_at = vec3(1e6);
-uniform float window_radius = 2.4;
+uniform vec2 heading;
+uniform vec3 lead_at;
+uniform float beat;
+uniform float lift;
+uniform bool calm;
+uniform sampler2D block : source_color, filter_linear_mipmap, repeat_disable;
 
-const float LANE = 1.25;        // the furrows the rats run in
-
-float tide_env(float u, int k) {
-	float a = abs(2.0 * u - 1.0);
-	return pow(max(0.0, 1.0 - a * a * a), 0.6) * (0.9 + 0.1 * sin(u * crest[k].y * 0.55 + float(k) * 2.1 + beat * 1.9));
+vec3 section(vec2 xy, int k, mat4 view) {
+	vec4 c = crest[k];
+	vec3 fold_k = fold[k];
+	vec3 foot = origin + vec3(heading.x, 0.0, heading.y) * c.x;
+	vec3 p = (view * vec4(foot, 1.0)).xyz;
+	float flip = heading.x < -0.02 ? -1.0 : 1.0;
+	float y = 1.0 - xy.y;
+	float rise = fold_k.x * (1.0 - fold_k.z);
+	float breadth = 1.4 + 0.72 * c.y + 0.48 * c.w;
+	float height = (1.45 * c.w + 0.18 * c.y) * (0.13 + 0.87 * rise);
+	float x = (xy.x - 0.52) * breadth;
+	// The foot bears the weight. The shoulder goes first and the lip folds last.
+	x += y * c.w * (fold_k.y - 0.50) * 0.72;
+	x += y * y * c.w * (calm ? 0.0 : 0.052 * sin(beat * 5.2 + xy.y * 5.0 + float(k)));
+	float bank = -heading.y * 0.22;
+	p.xy += vec2(flip * x, height * y + x * bank + 0.23 * c.w * sin(xy.x * 3.14159));
+	p.z += lift + y * 0.19;
+	return p;
 }
 
-float tide_roof(vec2 at) {
-	return textureLod(roofs, (at - roof_at) / roof_span + 0.5, 0.0).r;
+bool tide_window(vec3 p, mat4 view) {
+	vec2 gap = p.xy - (view * vec4(lead_at, 1.0)).xy;
+	return dot(gap, gap) < 1.5;
 }
 
-void tide_surface(vec2 uv, int k, out vec3 p, out vec3 t, out vec3 n) {
-	vec4 s = textureLod(prof, vec2((uv.y * 23.0 + 0.5) / 24.0, (float(k) + 0.5) / 3.0), 0.0);
-	float e = tide_env(uv.x, k);
-	float a = abs(2.0 * uv.x - 1.0);
-	vec3 f = vec3(heading.x, 0.0, heading.y);
-	vec3 side = vec3(-heading.y, 0.0, heading.x);
-	vec3 base = origin + side * (uv.x - 0.5) * crest[k].y + f * (crest[k].x - a * a * 0.13 * crest[k].y);
-	float k_x = 0.35 + 0.65 * e;
-	p = base + f * s.x * k_x;
-	// What hangs over stands as high as the crest it hangs from.
-	p.y = s.y * e + tide_roof(base.xz + f.xz * min(s.x, 0.4) * k_x);
-	t = normalize(f * s.z + vec3(0.0, s.w, 0.0));
-	n = normalize(vec3(0.0, s.z, 0.0) - f * s.w);
-}
-
-bool tide_window(vec3 at, vec4 frag, mat4 view) {
-	vec3 eye = (view * vec4(lead_at, 1.0)).xyz;
-	return at.z > eye.z + 0.35 && length(at.xy - eye.xy) < window_radius && mod(frag.x + frag.y, 9.0) > 1.6;
-}

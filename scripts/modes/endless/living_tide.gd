@@ -15,10 +15,9 @@ const BREAK := 0.46
 const LIES := 0.22
 const BACK := 0.95
 const CLEAR := 3.2              # paper kept before the Lead Rat
-const CARRIED := 90             # people on its face at once
+const CARRIED := 36             # people on its face at once
 const BROKEN := 320             # it can break over at once
-const CUT := 24                 # points of the outline (tide_figures.gd)
-const SLICE := 260              # rats sent where they broke, in one frame
+const SLICE := 96              # rats sent where they broke, in one frame
 const GREAT := 1.28
 
 var titan: Node
@@ -38,7 +37,6 @@ var height := 0.0
 var reach := 0.0
 var speed := 0.0
 var crests: Array[Dictionary] = []
-var flow := 0.0
 var _held := false
 var _drawn := -1
 var _carried := {}
@@ -46,9 +44,7 @@ var _crushed: Array = []        # [person, power]
 var _homing: Array = []         # rats still to be sent where they broke
 var _bite_left := 0.0
 var _house_left := 0.0
-var _spray: Array[Dictionary] = []
 var _rumble := 0.0
-var _leap := 0.0
 var _share := Vector2.ONE
 
 
@@ -60,8 +56,8 @@ func _init(owner: Node) -> void:
 	if arms.figures:
 		page = Figures.new()
 		arms.figures.add_child(page)
-		page.setup(arms.figures)
-	lead.connect("died", _put_away)
+		page.setup()
+	scene.director.round_ended.connect(func(_reason): _put_away())
 
 
 func mass() -> float:
@@ -94,7 +90,7 @@ func tick(delta: float, _strike: bool) -> void:
 	if t < 0.0:
 		if pressed or wait <= 0.0:
 			_rear(pressed)
-	elif pressed and not thrown and crests[0].phase != "back":
+	elif pressed and not thrown and crests[0].phase in ["roll", "gather"]:
 		_throw()
 	elif pressed and crests[0].phase == "back" and wait < 2.0:
 		_rear(true)
@@ -104,7 +100,7 @@ func tick(delta: float, _strike: bool) -> void:
 	_crush()
 	_send_home()
 	if page:
-		_draw(delta)
+		_draw()
 
 
 func _rear(by_surge: bool) -> void:
@@ -122,16 +118,17 @@ func _rear(by_surge: bool) -> void:
 		crests.append({"size": sizes[k], "wait": FOLLOWS * k, "front": 0.0, "phase": "gather", "t": 0.0, "up": 0.0, "curl": 0.0, "flat": 0.0, "m": 0.0, "hit": {}})
 	wait = maxf(1.6, 4.6 * arms.haste() - 0.25 * titan.stage)
 	_homing.clear()
-	if page:
-		page.street(at, _boxes())
 
 
 ## Surge takes over one that had set off by itself.
 func _throw() -> void:
 	thrown = true
 	var lead_crest := crests[0]
+	var front := at + heading * float(lead_crest.front)
+	heading = scene._colony.heading
+	if lead_crest.phase == "roll":
+		at = front - heading * float(lead_crest.front)
 	if lead_crest.phase == "gather":
-		heading = scene._colony.heading
 		gather = minf(gather, float(lead_crest.t) + 0.2)
 	_measure()
 
@@ -172,12 +169,11 @@ func _wide(c: Dictionary) -> float:
 
 ## The foot of its back: how far behind the crest it begins.
 func _back(c: Dictionary) -> float:
-	return 1.25 * _tall(c) + 0.6
+	return 0.48 * _tall(c) + 0.6
 
 
 func _roll_on(delta: float) -> void:
 	t += delta
-	flow += delta * 1.15
 	var over := true
 	for k in crests.size():
 		var c := crests[k]
@@ -233,6 +229,10 @@ func _roll_on(delta: float) -> void:
 
 func _put_away() -> void:
 	t = -1.0
+	for id: int in _carried:
+		if is_instance_id_valid(id):
+			instance_from_id(id).position.y = 0.0
+	_carried.clear()
 	if page:
 		page.hide()
 		scene._colony._adult_mmi.show()
@@ -261,7 +261,9 @@ func _wash(c: Dictionary, delta: float) -> void:
 	arms.blast_force = 6.0
 	var p0 := power()
 	for p in arms.around(front, wide * 0.5 + 1.5 + tall * 0.5):
-		if taken >= CARRIED or not is_instance_valid(p):
+		if taken >= CARRIED:
+			break
+		if not is_instance_valid(p):
 			continue
 		var s := _stand(c, p.position)
 		if absf(s.x) > wide * 0.5 or s.y < -1.8 or s.y > 0.8 + 1.1 * tall:
@@ -274,8 +276,10 @@ func _wash(c: Dictionary, delta: float) -> void:
 				continue
 		if not (p.is_in_group("crowd") or p.is_in_group("prey")) or p.get("held"):
 			continue
-		taken += 1
 		var id: int = p.get_instance_id()
+		if not _carried.has(id) and _carried.size() >= CARRIED:
+			continue
+		taken += 1
 		var luck := fposmod(id * 0.618034, 1.0)
 		var goal: Vector3 = p.position + heading * speed * delta * (1.0 if s.y > 0.2 + luck * 1.1 * tall else 1.6)
 		goal += side() * sin(arms.clock * 5.0 + luck * TAU) * delta * 1.4
@@ -293,13 +297,6 @@ func _wash(c: Dictionary, delta: float) -> void:
 	if _house_left <= 0.0:
 		_house_left = 0.12
 		_houses(c)
-	if page and _spray.size() < 40:
-		_leap -= delta
-		if _leap <= 0.0:
-			_leap = 0.9 / wide
-			var u := randf_range(0.06, 0.94)
-			var lip := front + side() * (u - 0.5) * wide + heading * tall * 0.9 + Vector3.UP * tall * _env(u, c, 0)
-			_spray.append({"from": lip, "go": heading * (speed + randf_range(2.0, 5.0)) + side() * randf_range(-2.0, 2.0), "t": 0.0, "fall": lip.y, "up": randf_range(0.2, 0.6) * tall, "size": randf_range(1.5, 2.2), "kind": "rat"})
 	_rumble -= delta
 	if page and _rumble <= 0.0:
 		_rumble = 0.14
@@ -357,10 +354,6 @@ func _break_over(c: Dictionary, k: int) -> void:
 		arms.InkEffects.play(scene.get_tree(), &"endless_crater", spot, Vector3.ZERO, 2.4 + tall * 0.5)
 		if n % 2 == 0:
 			arms.InkEffects.mark(scene.get_tree(), &"crack", spot, randf() * TAU, 1.2 + tall * 0.3, 2.6)
-	for n in clampi(roundi(wide * 1.1), 6, 34):
-		var off := randf_range(-0.5, 0.5) * wide
-		_spray.append({"from": front + heading * tall * 1.3 + side() * off, "go": (heading * randf_range(0.5, 1.4) + side() * randf_range(-0.6, 0.6)) * (2.0 + tall), "t": 0.0,
-			"up": randf_range(0.5, 1.2) * (0.8 + 0.45 * tall), "size": randf_range(1.5, 2.3), "kind": "claw" if n % 3 == 0 else "rat"})
 
 
 func _crush() -> void:
@@ -407,135 +400,21 @@ func _settle(delta: float) -> void:
 		p.position.y = maxf(0.0, p.position.y - delta * 8.0)
 
 
-## What stands in the street before it, as [into it, plan, height].
-func _boxes() -> Array:
-	var out := []
-	var cell: Vector2i = scene.coordinate_at(at)
-	for x in range(-2, 3):
-		for z in range(-2, 3):
-			var chunk: Variant = scene.chunks.get(cell + Vector2i(x, z))
-			if chunk == null:
-				continue
-			for lot: Dictionary in chunk._houses:
-				var house: Variant = lot.get("house")
-				if house == null or not is_instance_valid(house) or house.fallen:
-					continue
-				var tall: float = house._roof_base.y + house._roof_rise * 0.72
-				out.append([(lot.root as Node3D).global_transform.orthonormalized().affine_inverse(), lot.size, tall if tall > 1.0 else 5.0])
-	return out
-
-
-# ------------------------------------------------------------------ the drawing
-## Its outline: up its back, over the crest, and round to the lip.
-func _outline(c: Dictionary) -> PackedVector2Array:
-	var tall := _tall(c) * float(c.up)
-	var back := _back(c)
-	var pts := PackedVector2Array()
-	for i in 14:
-		var q := i / 13.0
-		pts.append(Vector2(-back * (1.0 - q), 0.15 + tall * pow(q, 1.6) + 0.05 * tall * sin(q * 10.0 - arms.clock * 9.0) * q * (1.0 - q) * 2.0))
-	var way := atan2(1.6 * tall, back)
-	# Out over the street, then down: what hangs over is what the page sees.
-	var step := 1.75 * _tall(c) * lerpf(0.35, 1.0, float(c.up)) / 10.0
-	for i in 10:
-		way -= float(c.curl) * 2.75 * (0.55 + 0.09 * i) / 10.0
-		pts.append(pts[-1] + Vector2(cos(way), sin(way)) * step)
-	var flat: float = c.flat
-	if flat > 0.0:
-		for i in CUT:
-			var v := i / float(CUT - 1)
-			var lie := Vector2(lerpf(-back, 2.0 * _tall(c), v), 0.22 + 0.16 * _tall(c) * float(c.up) * sin(PI * pow(v, 1.8)))
-			pts[i] = pts[i].lerp(lie, flat)
-	for i in CUT:
-		pts[i].y = maxf(0.12, pts[i].y)
-	return pts
-
-
-func _env(u: float, c: Dictionary, k: int) -> float:
-	var a := absf(2.0 * u - 1.0)
-	return pow(maxf(0.0, 1.0 - a * a * a), 0.6) * (0.9 + 0.1 * sin(u * _wide(c) * 0.55 + k * 2.1 + floorf(arms.clock * 12.0) / 12.0 * 1.9))
-
-
-## Where (u, v) of crest `k` is: the place, the way it runs there, and out of it.
-func _point(u: float, v: float, c: Dictionary, k: int, pts: PackedVector2Array) -> Array:
-	var f := v * (CUT - 1)
-	var i := mini(CUT - 2, int(f))
-	var s := pts[i].lerp(pts[i + 1], f - i)
-	var run := (pts[i + 1] - pts[i]).normalized()
-	var e := _env(u, c, k)
-	var a := absf(2.0 * u - 1.0)
-	var kx := 0.35 + 0.65 * e
-	var base := at + side() * (u - 0.5) * _wide(c) + heading * (float(c.front) - a * a * 0.13 * _wide(c))
-	var p := base + heading * s.x * kx
-	p.y = s.y * e + page.roof(base + heading * minf(s.x, 0.4) * kx)
-	return [p, (heading * run.x + Vector3.UP * run.y).normalized(), (Vector3.UP * run.x - heading * run.y).normalized()]
-
-
-func _draw(delta: float) -> void:
-	for i in range(_spray.size() - 1, -1, -1):
-		var s := _spray[i]
-		s.t += delta / 0.62
-		if s.t >= 1.0:
-			_spray.remove_at(i)
-			continue
-		var q := floorf(float(s.t) * 7.0) / 7.0
-		var go: Vector3 = s.go
-		var p: Vector3 = s.from + go * q * 0.62 + Vector3.UP * (float(s.up) * 4.0 * q * (1.0 - q) + 0.1 - float(s.get("fall", 0.0)) * q * q)
-		arms.figures.draw_body(s.kind, p, atan2(-go.x, -go.z), 0.0, s.size, 0.9 - 1.8 * q if s.kind == "rat" else 0.4 - q)
-	if t < 0.0:
+## The silhouette is carved at twelve poses a second. Only the return and the
+## gathering need fresh positions from the native Colony.
+func _draw() -> void:
+	if t < 0.0 or not page.ready_to_print():
+		return
+	var drawing := floori(arms.clock * 12.0)
+	var fresh := not page.visible
+	if not fresh and drawing == _drawn:
 		return
 	var colony: Node = scene._colony
-	var fresh := not page.visible
 	if fresh:
 		page.show()
 		colony._adult_mmi.hide()
 		colony._pup_mmi.hide()
-	var drawing := floori(arms.clock * 12.0)
-	var lines: Array[PackedVector2Array] = []
-	var moving := fresh
-	for k in crests.size():
-		var c := crests[k]
-		lines.append(_outline(c))
-		page.outline(k, lines[k])
-		page.crest(k, c.front, _wide(c), c.m, _tall(c))
-		moving = moving or (float(c.m) < 1.0)
-	for k in range(crests.size(), Figures.CRESTS):
-		page.crest(k, 0.0, 0.1, 0.0, 0.0)
-	if moving or drawing != _drawn:
+	if fresh or crests.any(func(c: Dictionary): return c.m < 1.0):
 		page.rats(colony.sim.rat_positions(false), colony.sim.rat_positions(true))
 	_drawn = drawing
-	var clock := drawing / 12.0
-	page.draw(at, heading, lead.position, clock, floorf(flow * 12.0) / 12.0, _share, -1.0 if crests[0].phase == "back" else 1.0, 1.5)
-	for k in crests.size():
-		_trim(crests[k], k, lines[k], drawing)
-
-
-## The great ones along the lip, and the tails for foam.
-func _trim(c: Dictionary, k: int, pts: PackedVector2Array, drawing: int) -> void:
-	if float(c.m) < 0.95 or float(c.up) < 0.5 or c.phase == "back":
-		return
-	var tall := _tall(c)
-	var wide := _wide(c)
-	var heads := clampi(roundi(wide / (2.0 + 0.62 * tall)), 1, 8)
-	for n in heads:
-		var u := (n + 0.5 + 0.22 * sin(n * 5.1 + k)) / heads
-		var e := _env(u, c, k)
-		var v := 0.74 + 0.05 * sin(n * 2.7 + drawing / 3) if c.phase != "break" else 0.84
-		var where := _point(u, v, c, k, pts)
-		var z: Vector3 = -(where[1] as Vector3).rotated(side(), 0.25)
-		var size := (1.7 + 0.50 * tall) * (0.65 + 0.4 * e) * (0.85 + 0.3 * fposmod(n * 0.618, 1.0))
-		var b := Basis(z.cross(where[2] as Vector3).normalized() * -1.0, (where[2] as Vector3).rotated(side(), 0.25), z).orthonormalized()
-		arms.figures.place("crest%d" % ((n + drawing / 2) % 3), Transform3D(b.scaled(Vector3.ONE * size), where[0]))
-	var claws := clampi(roundi(wide * 1.3), 5, 48)
-	for n in claws:
-		var u := (n + 0.5 + 0.3 * sin(n * 7.7)) / claws
-		var e := _env(u, c, k)
-		if e < 0.25:
-			continue
-		var tip := _point(u, 0.99 - 0.05 * (n % 3), c, k, pts)
-		var fan := sin(n * 3.3 + drawing * 1.7) * 0.35
-		var run := (tip[1] as Vector3).rotated(Vector3.UP, fan)
-		var y: Vector3 = tip[2]
-		var z := -run
-		var b := Basis(y.cross(z), y, z).orthonormalized()
-		arms.figures.place("claw", Transform3D(b.scaled(Vector3.ONE * (1.0 + 0.34 * tall) * (0.75 + 0.3 * sin(n * 1.9 + drawing * 0.9))), tip[0]))
+	page.draw(at, heading, lead.position, crests, width, height, _share, drawing / 12.0, UiKit.reduce_motion())
