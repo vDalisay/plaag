@@ -178,7 +178,10 @@ func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, soli
 	n.rotation_degrees.y = rot_y
 	n.scale = Vector3.ONE * scl
 	add_child(n)
-	if solid:
+	if solid and Run.mode == "endless" and Trees.has(prop) and prop != "shrub":
+		# Only the trunk stands in the way; everyone passes under the crown.
+		_add_box(Transform3D(Basis.IDENTITY, pos), Vector3(Trees.TRUNK, 2.0, Trees.TRUNK) * scl)
+	elif solid:
 		if not _prop_bounds.has(path):
 			_prop_bounds[path] = _local_aabb(n, Transform3D())
 		var a: AABB = _prop_bounds[path]

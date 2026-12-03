@@ -375,6 +375,9 @@ func _draw_crowd(cam: Camera3D) -> void:
 		set_down[slot] = true
 		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12))
 		drawn += 1
+	for bar: Array in host.get("scene").get("prey").call("bars"):
+		if not cam.is_position_behind(bar[0]):
+			_cut_bar(cam.unproject_position(bar[0]), bar[2], bar[1], 1.0)
 	for bar: Array in host.get("siege").call("bars"):
 		if not cam.is_position_behind(bar[0]):
 			_cut_bar(cam.unproject_position(bar[0]), BAND_BAR, 1.0 - float(bar[1]), 1.0)
@@ -516,7 +519,7 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 ## Beside the Candle and the two counts in the corners, not on them.
 func _clear_of_corners(tip: Vector2) -> Vector2:
 	var u := size.y
-	for zone: Rect2 in [Rect2(0, 0, 0.24 * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.22 * u, size.y - 0.24 * u, 0.22 * u, 0.24 * u)]:
+	for zone: Rect2 in [Rect2(0, 0, 0.24 * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
 		if zone.has_point(tip):
 			var left := zone.position.x <= 0.0
 			var high := zone.position.y <= 0.0

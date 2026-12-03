@@ -686,6 +686,9 @@ func _update_feeding(speed: float, delta: float) -> void:
 	if c and (speed < feed_max_speed or (feed_on_touch and _breed_left <= 0.0)):
 		corpse = c.find_corpse(global_position, 1.0)
 	_gorged_left = maxf(0.0, _gorged_left - delta)
+	if corpse != null and speed >= feed_max_speed:
+		_snatch(c, corpse)
+		corpse = null
 	if corpse == null:
 		is_feeding = false
 		feeding_corpse = null
@@ -721,10 +724,24 @@ func _update_feeding(speed: float, delta: float) -> void:
 			_gorged_left = 0.7
 			if feed_on_touch:
 				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
-			var litter := 1 + c.extra_pups_per_feed
-			for _k in litter:
-				c.spawn_pup(global_position)
+			_breed(c)
 
+
+## A mouthful torn off in passing: a bite, a little blood, and the litter. Only
+## a meal it stands still for is a feast.
+func _snatch(c: Colony, corpse: Node3D) -> void:
+	if not Colony.take_meal(corpse):
+		return
+	_breed_left = c.breed_cooldown
+	if _recoil == INF:
+		_lunge_t = 0.0
+	c.on_lead_snatched(corpse.global_position, Vector3(velocity.x, 0.0, velocity.z))
+	_breed(c)
+
+
+func _breed(c: Colony) -> void:
+	for _k in 1 + c.extra_pups_per_feed:
+		c.spawn_pup(global_position)
 
 ## Feeding, or with the last mouthful still going down.
 func gorging() -> bool:

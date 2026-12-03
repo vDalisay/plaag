@@ -586,6 +586,11 @@ func on_lead_tore(at: Vector3, pull: Vector3) -> void:
 		_mouth.bite()
 
 
+## A mouthful in passing: blood, and nothing the view feels.
+func on_lead_snatched(at: Vector3, way: Vector3) -> void:
+	Vfx.play(get_tree(), &"gore", at, way, 0.7)
+
+
 ## The Lead Rat is hit: red cuts across the edges of the page.
 func on_lead_wounded() -> void:
 	if _mouth != null:

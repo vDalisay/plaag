@@ -512,6 +512,10 @@ static func fill(figures: Node) -> void:
 	figures.pool("carried", limp(figures), 10, false)
 
 
+## Heavy enough to part the wheel from a thousand black backs.
+const KING_RIM := 0.15
+
+
 static func king_keys() -> PackedStringArray:
 	var keys := PackedStringArray()
 	for k in 3:
@@ -545,9 +549,9 @@ static func ink_king(figures: Node, key: String, cut: Array) -> void:
 	if figures.pools.has(key):
 		return
 	if key.begins_with("king"):
-		figures.pool(key, _ink_rat(figures, cut, COATS[int(key[4])], 0.085, LIFT), 1, true)
+		figures.pool(key, _ink_rat(figures, cut, COATS[int(key[4])], KING_RIM, LIFT), 1, true)
 	else:
-		figures.pool(key, _bind(figures, cut[0], cut[1], 0.075 if key == "fangs" else 0.085, LIFT), 24 if key == "cord" else 1, key.begins_with("knot"))
+		figures.pool(key, _bind(figures, cut[0], cut[1], 0.075 if key == "fangs" else KING_RIM * 0.8, LIFT), 24 if key == "cord" else (4 if key.begins_with("knot") else 1), key.begins_with("knot"))
 
 
 static func _bind(figures: Node, fur: RefCounted, bone: RefCounted, rim: float, lift: float) -> ArrayMesh:

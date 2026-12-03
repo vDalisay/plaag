@@ -61,6 +61,11 @@ func setup(type_def: TownsfolkDef, year_entry: YearEntry) -> void:
 
 
 func _ready() -> void:
+	# In Endless a cat is one of the Prey, so that it can be hurt and die.
+	if Run.mode == "endless" and get_tree().current_scene.get("prey") != null:
+		set_physics_process(false)
+		get_tree().current_scene.prey.adopt(self)
+		return
 	add_to_group("cats")
 	if rng_seed == 0:
 		_rng.randomize()

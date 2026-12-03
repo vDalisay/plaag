@@ -1,8 +1,8 @@
 extends Node
 ## Births past the Colony's limit are not lost. They feed giants, one after the
 ## other and each greater than the last, that hunt the street round the Lead Rat.
-## Fed enough, they knot their tails into a Rat King, which goes wherever the
-## Lead Rat is steering and charges with its Surge.
+## Fed enough, they knot their tails into a Rat King: one slow, heavy wheel that
+## revolves round the Lead Rat and is hauled faster while it Surges.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 ## Births fed before giant k appears, and before they knot together.
@@ -18,6 +18,13 @@ const TOSSED := 6
 const PLACE := [0.00, 0.06, -0.07, 0.04, -0.03, 0.08, -0.05, 0.02]
 const BUILD := [1.00, 0.86, 0.96, 1.10, 0.92, 1.02, 0.88, 1.14]
 const TURNS := [0, 5, 2, 7, 4, 1, 6, 3]      # whose bite it is
+## The wheel: the clear ground in the middle, how fast it goes round, and under
+## Surge (radians a second), and how long it takes to get there.
+const HUB := 2.3
+const ROLL := 0.50
+const ROLL_SURGE := 1.15
+const ROLL_EASE := 1.4
+const VIEW := 4.1               # the picture is never lower than this many of its spokes
 
 var arms: Node
 var lead: Node3D
@@ -34,6 +41,9 @@ var _cuts := {}
 var _lock := Mutex.new()
 var _work := -1
 var _pull := Vector3.ZERO
+var _roll := 0.0
+var _turn_shown := 0.0
+var _drawing := -1
 var _bite_seen := -1
 
 
@@ -50,7 +60,7 @@ func feed(count: int) -> void:
 			"lunge": 0.0, "rest": 0.6 * k, "carry": 0.0, "still": 0.0, "high": 0.0, "roof": 0.0, "look": 0.1 * k, "landed": false})
 	if not king and mass >= KNOT:
 		king = true
-		king_at = lead.position + arms.scene._colony.heading * 4.0
+		king_at = lead.position
 		_pull = arms.scene._colony.heading
 		arms.scene.crown_rat_king()
 
@@ -63,13 +73,21 @@ func king_size() -> float:
 	return 3.4 + minf(3.6, sqrt((mass - KNOT) / 300.0))
 
 
+## How far from the Lead Rat its rats run, and how far in their tails are tied.
+func wheel() -> float:
+	return hub() + king_size() * 0.98
+
+
+func hub() -> float:
+	return HUB + king_size() * 0.13
+
+
 ## What the cutaway must keep in sight besides the Lead Rat.
 func in_view() -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	if king:
-		var size := king_size()
 		for k in 4:
-			points.append(king_at + Vector3(cos(TAU * k / 4), 0.0, sin(TAU * k / 4)) * size * 0.9 + Vector3.UP * 0.4)
+			points.append(king_at + Vector3(cos(TAU * k / 4), 0.0, sin(TAU * k / 4)) * wheel() + Vector3.UP * 0.4)
 	return points
 
 
@@ -294,96 +312,106 @@ func _roof(at: Vector3) -> float:
 
 
 # ------------------------------------------------------------------ the Rat King
-## Eight great rats bound by the tail. Each pulls its own way, in its own time, and
-## they bite in turn; those in front win, and the rest are dragged.
+## Eight great rats bound by the tail round the Lead Rat. They haul the knot about
+## it, each in its own time, and bite in turn at whatever comes near the rim.
 func _king(delta: float, strike: bool) -> void:
 	var size := king_size()
-	var h: Vector3 = arms.scene._colony.heading
-	var ahead := (13.0 if lead.surging else 6.5) + size * 0.7
-	var goal: Vector3 = lead.position + h * ahead
+	arms.scene.get_node("Camera3D").least_view = minf(45.0, wheel() * VIEW)
 	var before := king_at
-	# It comes on in heaves.
-	var heave := 1.0 + 0.55 * sin(floorf(arms.clock * 12.0) / 12.0 * 9.0)
-	king_at = king_at.lerp(goal, 1.0 - exp(-(4.2 if lead.surging else 2.6) * heave * delta))
-	if king_at.distance_to(goal) > 34.0:
-		king_at = goal
-	var clear := king_at - lead.position
-	var least := size * 0.9 + 2.6
-	if clear.length() < least:
-		king_at = lead.position + (clear.normalized() if clear.length() > 0.1 else h) * least
+	# It lies heavy and is dragged after the Lead Rat, but never over it.
+	king_at = king_at.lerp(lead.position, 1.0 - exp(-7.0 * delta))
+	var off := king_at - lead.position
+	off.y = 0.0
+	king_at = lead.position + off.limit_length(hub() * 0.34)
 	var moved := (king_at - before) / maxf(delta, 0.001)
 	moved.y = 0.0
 	_pull = _pull.lerp(moved, 1.0 - exp(-6.0 * delta))
-	king_turn += delta * (0.16 + 0.03 * minf(12.0, _pull.length()))
+	# Round in heaves, all eight together.
+	_roll = move_toward(_roll, ROLL_SURGE if lead.surging else ROLL, delta * (ROLL_SURGE - ROLL) / ROLL_EASE)
+	king_turn += delta * _roll * (1.0 + 0.42 * sin(arms.clock * 5.2))
 	if arms.figures:
 		_draw_king(size)
 	if strike:
-		var struck: int = arms._sweep(king_at, size * 1.35, 400.0 + mass, "giant", 0, 10.0 + size)
-		if arms.figures and before.distance_to(king_at) > 0.02 and arms.thud_left <= 0.0:
-			arms.thud_left = 0.2
-			arms.InkEffects.mark(get_tree(), &"crack", king_at, king_turn, size * 0.35, 1.8)
+		var struck := 0
+		var rat := size * 0.74
+		for k in HEADS:
+			struck += arms._sweep(_rim(k), rat * 0.62 + 0.6, 400.0 + mass, "giant", 0, 10.0 + size)
+		if arms.figures and arms.thud_left <= 0.0:
+			arms.thud_left = 0.28
+			arms.InkEffects.mark(get_tree(), &"crack", _rim(floori(arms.clock * 3.6) % HEADS), king_turn, size * 0.22, 1.6)
 			if struck:
-				GameFeel.shake_camera(get_tree(), 0.10 + 0.02 * size)
+				GameFeel.shake_camera(get_tree(), 0.05 + 0.012 * size)
+
+
+## Where rat k of the wheel runs.
+func _rim(k: int) -> Vector3:
+	var a := king_turn + TAU * k / HEADS + float(PLACE[k])
+	return king_at + Vector3(cos(a), 0, sin(a)) * wheel()
 
 
 func _draw_king(size: float) -> void:
 	var figures: Node = arms.figures
 	var drawing := floori(arms.clock * 12.0)
-	var turn := floorf(king_turn * 12.0) / 12.0
+	if drawing != _drawing:
+		_drawing = drawing
+		_turn_shown = king_turn
+	var turn := _turn_shown
 	var speed := _pull.length()
 	var way := _pull.normalized() if speed > 0.4 else Vector3.ZERO
 	# Whose turn it is to bite, and how far into it: crouch, gape, gape, snap, snap, hold.
 	var bite := drawing / 6
 	var biter: int = TURNS[bite % HEADS]
 	var into := drawing % 6
-	var knot_at := king_at + Vector3.UP * size * 0.20
-	var tug := Vector3.ZERO
+	var inner := hub()
+	var heave := sin(arms.clock * 5.2)
+	var ties: Array[Vector3] = []
+	for k in HEADS:
+		var a: float = turn + TAU * k / HEADS + PLACE[k] * 0.5
+		ties.append(king_at + Vector3(cos(a), 0, sin(a)) * (inner + 0.10 * size * PLACE[k]) + Vector3.UP * size * 0.07)
 	for k in HEADS:
 		var own := sin(float(floori(drawing / (4.0 + k % 3))) * 2.4 + k * 1.9)
-		var a: float = turn + TAU * k / HEADS + PLACE[k] + own * 0.05
+		var a: float = turn + TAU * k / HEADS + PLACE[k] + own * 0.02
 		var out := Vector3(cos(a), 0, sin(a))
-		var rat: float = size * 0.65 * BUILD[k]
-		var strain := maxf(0.0, out.dot(way))
-		var drag := maxf(0.0, -out.dot(way))
-		var pose := posmod(drawing / (2 if strain > 0.3 else 4) + k, 2)
-		# Every one on its own beat.
+		# The way the wheel goes round, and a little outward: hauling.
+		var round := Vector3(-out.z, 0, out.x)
+		var rat: float = size * 0.74 * BUILD[k]
+		var pose := posmod(drawing / (2 if _roll > ROLL * 1.3 or speed > 2.0 else 3) + k, 2)
 		var hop: float = 0.0
 		var beat := posmod(drawing + k * 5, 7 + k % 4)
 		if beat < 3:
-			hop = [0.07, 0.13, 0.05][beat] * size * (1.0 - drag * 0.7)
-		var far := size * (0.85 + 0.10 * strain - 0.07 * drag + 0.03 * own)
-		var yaw := atan2(-out.x, -out.z) + own * 0.10
-		var pitch := 0.0
+			hop = [0.05, 0.10, 0.04][beat] * size
+		var far := wheel() + size * (0.03 * own + 0.04 * heave)
+		var face := (round + out * 0.62 + way * minf(0.8, speed * 0.14)).normalized()
+		var pitch := 0.10 * heave
 		if k == biter and into > 0:
 			pose = 2 if into < 3 else 3
-			far += size * [0.0, 0.10, 0.20, 0.24, 0.14, 0.05][into]
+			face = (round * 0.35 + out).normalized()
+			far += size * [0.0, 0.08, 0.16, 0.20, 0.12, 0.05][into]
 			hop = size * [0.0, 0.10, 0.06, 0.0, 0.0, 0.0][into]
-		elif drag > 0.4:
-			# Hauled along backwards, claws in the ground.
-			pose = 1
-			pitch = 0.10
-			yaw += 0.16 * float(posmod(drawing / 2 + k, 3) - 1)
+		var yaw := atan2(-face.x, -face.z) + own * 0.08
 		var key := "king%d%d" % [k, pose]
 		var at := king_at + out * far + Vector3.UP * hop
-		tug += out * (far - size * 0.85)
 		if figures.pools.has(key):
 			figures.place(key, Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)).scaled(Vector3.ONE * rat), at))
-		# Its tail, taut to the knot.
+		# Its tail, taut from the rump to its tie.
 		if figures.pools.has("cord"):
-			var root := at - out * rat * 0.50 + Vector3.UP * rat * 0.20
-			figures.draw_bar("cord", root + out * rat * 0.04, knot_at + out * size * 0.20 + Vector3.UP * size * 0.02, size * 0.80)
+			var root := at - face * rat * 0.50 + Vector3.UP * rat * 0.20
+			figures.draw_bar("cord", root + face * rat * 0.04, ties[k], size * 0.62)
 		if k == biter and into == 3 and bite != _bite_seen:
 			_bite_seen = bite
-			var mouth := at + out * rat * 0.8
-			arms.InkEffects.play(get_tree(), &"bitten", mouth, out, rat * 0.7)
-			arms.InkEffects.play(get_tree(), &"giant_land", mouth, out, rat * 0.7)
-	# The knot is pulled about between them, and wears the crown.
-	knot_at += tug * 0.16
-	var key := "knot%d" % (drawing / 2 % 3)
-	if figures.pools.has(key):
-		figures.place(key, Transform3D(Basis(Vector3.UP, -turn * 0.6).scaled(Vector3.ONE * size * 0.80), knot_at + Vector3.UP * size * 0.02))
+			var mouth := at + face * rat * 0.8
+			arms.InkEffects.play(get_tree(), &"bitten", mouth, face, rat * 0.7)
+			arms.InkEffects.play(get_tree(), &"giant_land", mouth, face, rat * 0.7)
+	# The tails run on into one rope about the Lead Rat, a knot at every second tie.
+	if figures.pools.has("cord"):
+		for k in HEADS:
+			figures.draw_bar("cord", ties[k], ties[(k + 1) % HEADS], size * 0.50)
+	for k in range(0, HEADS, 2):
+		var key := "knot%d" % ((drawing / 2 + k / 2) % 3)
+		if figures.pools.has(key):
+			figures.place(key, Transform3D(Basis(Vector3.UP, -turn - k * 1.3).scaled(Vector3.ONE * size * (0.30 if k else 0.40)), ties[k]))
 	if figures.pools.has("fangs"):
-		var tip := tug / maxf(size, 0.1)
+		# The crown rides round on the greatest knot.
 		var nod: float = [0.0, 0.05, 0.02, -0.04, -0.06, -0.01][drawing / 2 % 6]
-		var stand := Basis(Vector3.RIGHT, -0.62 + nod) * Basis(Vector3.BACK, -tip.x * 0.8 + nod)
-		figures.place("fangs", Transform3D((stand * Basis(Vector3.UP, 0.2 * sin(turn * 2.0))).scaled(Vector3.ONE * size * 0.44), knot_at + Vector3(0, 0.48 + absf(nod), 0.0) * size))
+		var stand := Basis(Vector3.RIGHT, -0.62 + nod) * Basis(Vector3.BACK, nod)
+		figures.place("fangs", Transform3D((stand * Basis(Vector3.UP, 0.2 * sin(turn * 2.0))).scaled(Vector3.ONE * size * 0.24), ties[0] + Vector3(0, 0.20 + absf(nod), 0.0) * size))
