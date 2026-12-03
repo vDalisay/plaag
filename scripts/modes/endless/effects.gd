@@ -83,6 +83,7 @@ func apply(changes: Dictionary) -> void:
 					if sim.rat_is_pup(id):
 						sim.set_rat_maturity(id, sim.rat_maturity(id) * colony.pup_maturity / old_duration)
 			"pups_feed": colony.set("pups_feed", amount(key) > 0)
+			"breed_cooldown": colony.breed_cooldown = 0.5 + amount(key)
 			"feed_time": colony.feed_time = maxf(0.15, 0.75 + amount(key))
 			"surge_radius", "extra_pups_per_feed": colony.set(key, colony.get(key) + n)
 			"colony_feed": colony.colony_feed = true

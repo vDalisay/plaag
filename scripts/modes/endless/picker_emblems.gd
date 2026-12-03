@@ -55,6 +55,7 @@ const EMBLEMS := {
 	"glass": [["cracked", 50, 50, 0.94]],
 	"gnaw": [["incisors", 50, 50, 0.86]],
 	"gorge": [["rat_head", 42, 46, 0.8], ["bone", 78, 74, 0.44, -30]],
+	"second_helping": [["rat_head", 42, 46, 0.8], ["bone", 78, 74, 0.44, -30]],
 	"hardy": [["pelt", 50, 50, 0.96]],
 	"heart": [["heart", 50, 50, 0.92]],
 	"heavy": [["cradle", 50, 30, 0.72], ["pup", 44, 26, 0.3], ["weight", 50, 76, 0.5]],

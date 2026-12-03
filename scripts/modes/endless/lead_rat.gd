@@ -106,8 +106,10 @@ func damage_point(origin: Vector3) -> Vector3:
 func _update_feeding(speed: float, delta: float) -> void:
 	var before := _breed_left
 	super(speed, delta)
-	if glutton and _breed_left > before:
-		glutton.fed_on_body()
+	if _breed_left > before:
+		fed_or_killed()
+		if glutton:
+			glutton.fed_on_body()
 
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 func hit(damage := 1.0) -> void:

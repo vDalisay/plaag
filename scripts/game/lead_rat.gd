@@ -717,7 +717,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	if _breed_left > 0.0:
 		return
 	_feed_left -= delta
-	if feed_on_touch or _feed_left <= 0.0:
+	if _feed_left <= 0.0 or (feed_on_touch and Run.mode != "endless"):
 		_feed_left = c.feed_time
 		if Colony.take_meal(corpse):
 			_breed_left = c.breed_cooldown
