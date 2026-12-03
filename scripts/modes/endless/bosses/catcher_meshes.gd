@@ -94,19 +94,19 @@ static func cut(name: String) -> Knife:
 	var down := Vector3.DOWN if not kneel else Vector3(0, -0.2, 0)
 	k.rags(k.dark, h, 0.06, [[0.35, 0.2, 0.28], [0.9, 0.18, 0.50], [1.45, 0.22, 0.20], [2.05, 0.2, 0.44], [2.65, 0.2, 0.62], [3.2, 0.2, 0.30], [3.85, 0.2, 0.52], [4.4, 0.22, 0.24], [5.0, 0.2, 0.46], [5.6, 0.2, 0.30]], INK, 0.3, down)
 	# Pelts of the catch, hung by the tail along the hem.
-	for c: Array in [[0.55, 1.0, 0.62], [1.9, 1.15, 0.5], [4.2, 1.05, 0.66], [5.5, 0.95, 0.45], [3.0, 1.2, 0.55]]:
+	for c: Array in [[0.72, 1.0, 0.86], [5.35, 0.95, 0.66], [3.4, 1.2, 0.8]]:
 		_pelt(k, h, c[0], c[1], c[2])
-	for c: Array in [[0.15, 1.2, 1.05, 1.28, 0.10], [0.2, 2.4, 1.3, 2.3, 0.075], [0.12, 4.8, 0.9, 4.9, 0.11], [0.2, 5.9, 1.5, 5.95, 0.06], [0.1, 3.6, 1.0, 3.5, 0.08], [1.5, 1.9, 2.5, 1.75, 0.07], [1.7, 4.2, 2.6, 4.35, 0.09], [2.7, 0.62, 1.4, 0.40, 0.09], [2.4, 5.75, 1.3, 5.95, 0.065], [1.9, 0.02, 1.25, 0.10, 0.05]]:
+	for c: Array in [[0.12, 1.25, 1.15, 1.32, 0.13], [0.2, 2.4, 1.3, 2.3, 0.10], [0.10, 4.75, 1.0, 4.85, 0.14], [0.05, 6.1, 0.85, 6.2, 0.09], [1.5, 1.9, 2.5, 1.75, 0.09], [1.7, 4.2, 2.6, 4.35, 0.10], [2.7, 0.55, 1.4, 0.36, 0.11], [2.1, 5.85, 1.3, 6.0, 0.08]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	k.rags(k.dark, h, 2.95, [[0.5, 0.26, 0.40], [1.1, 0.3, 0.62], [1.75, 0.32, 0.5], [2.4, 0.3, 0.7], [3.9, 0.3, 0.66], [4.5, 0.32, 0.5], [5.2, 0.3, 0.6], [5.8, 0.26, 0.42]], INK, 0.75)
-	for c: Array in [[2.9, 0.75, 2.35, 0.95, 0.08], [2.9, 5.5, 2.3, 5.3, 0.07], [2.95, 1.45, 2.4, 1.6, 0.06], [2.95, 4.85, 2.4, 4.7, 0.07]]:
+	for c: Array in [[2.95, 1.45, 2.3, 1.6, 0.09], [2.95, 4.85, 2.3, 4.7, 0.10]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.22)
 	# A rope for a belt, knotted; the iron he sets hung on it.
 	var rope := []
 	for i in 13:
 		rope.append(h.at(1.02 + 0.05 * sin(i * 1.7), -2.2 + 4.4 * i / 12.0, 0.06))
-	k.pale.tube(rope, Knife.taper(0.07, 0.07, 13, 0.02), LINEN, 5)
-	k.whip(k.pale, [h.at(1.0, 0.3, 0.12), h.at(0.6, 0.36, 0.22), h.at(0.2, 0.28, 0.26)], 0.07, 0.04, LINEN, 4)
+	k.pale.tube(rope, Knife.taper(0.10, 0.10, 13, 0.03), BONE, 5)
+	k.whip(k.pale, [h.at(1.0, 0.3, 0.12), h.at(0.6, 0.36, 0.22), h.at(0.2, 0.28, 0.26)], 0.10, 0.05, BONE, 4)
 	_legs(k, p, hip, kneel)
 	_cage(k, h, p)
 	_head(k, h, pts, p)
@@ -121,10 +121,10 @@ static func _pelt(k: Knife, h: Knife.Hide, a: float, u: float, long: float) -> v
 	var across := out.cross(Vector3.UP).normalized()
 	k.pale.tube([top, top + Vector3.DOWN * 0.22 + out * 0.08], [0.03, 0.03], LINEN, 4)
 	var at := top + Vector3.DOWN * 0.2 + out * 0.10
-	k.strap(k.dark, [at, at.lerp(low, 0.35), at.lerp(low, 0.75), low], [0.06, 0.18, 0.15, 0.03], 0.10, out, INK)
+	k.strap(k.dark, [at, at.lerp(low, 0.35), at.lerp(low, 0.75), low], [0.08, 0.27, 0.22, 0.04], 0.12, out, INK)
 	for s: float in [-1.0, 1.0]:
 		k.dark.tube([at.lerp(low, 0.3) + across * s * 0.14, at.lerp(low, 0.3) + across * s * 0.34 + Vector3.DOWN * 0.10], [0.05, 0.02], INK, 4)
-	k.sliver(at.lerp(low, 0.15) + out * 0.08 - across * 0.06, at.lerp(low, 0.85) + out * 0.08 - across * 0.02, 0.045, out)
+	k.sliver(at.lerp(low, 0.15) + out * 0.08 - across * 0.06, at.lerp(low, 0.85) + out * 0.08 - across * 0.02, 0.085, out)
 
 
 static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool) -> void:
@@ -197,7 +197,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	# The straps that bend him.
 	if not p.get("burst", false):
 		for s: float in [-1.0, 1.0]:
-			k.whip(k.pale, [mid + b * (Vector3(s * 0.6, 0.7, 1.0) * half), h.at(3.0, s * 0.75, 0.10), h.at(2.2, s * 0.62, 0.10), h.at(1.5, s * 0.95, 0.06)], 0.075, 0.06, LINEN, 4)
+			k.whip(k.pale, [mid + b * (Vector3(s * 0.6, 0.7, 1.0) * half), h.at(3.0, s * 0.75, 0.10), h.at(2.2, s * 0.62, 0.10), h.at(1.5, s * 0.95, 0.06)], 0.105, 0.08, BONE, 4)
 	if p.has("loose"):
 		# They are out.
 		var far: float = p.loose
@@ -227,7 +227,7 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	var mid := neck + up * 0.26 + face * 0.10
 	k.dark.tube([neck - up * 0.12, mid - up * 0.10, mid + up * 0.16, mid + up * 0.38, mid + up * 0.46], [0.26, 0.36, 0.40, 0.28, 0.08], INK, 10)
 	# A long nose, the one pale thing, and a jaw of stubs.
-	k.pale.tube([mid + face * 0.28 + up * 0.10, mid + face * 0.52 - up * 0.02, mid + face * 0.74 - up * 0.16], [0.10, 0.09, 0.03], LINEN, 6)
+	k.pale.tube([mid + face * 0.28 + up * 0.10, mid + face * 0.52 - up * 0.02, mid + face * 0.74 - up * 0.16], [0.13, 0.12, 0.03], BONE, 6)
 	k.slits(mid + face * 0.42 + up * 0.18, (face + up * 0.4).normalized(), left, 0.10, 0.36)
 	if p.get("jaw", false):
 		for i in 5:
@@ -290,7 +290,7 @@ static func _hat(k: Knife, at: Vector3, b: Basis, flare: float) -> void:
 		if at.y < 0.6:
 			fall.y = maxf(fall.y, 0.10)
 			end.y = maxf(end.y, 0.06)
-		k.whip(k.pale, [root, root.lerp(edge, 0.5) + b.y * 0.16, edge, fall, end], float(c[4]) * 1.3, 0.035, LINEN if i % 3 else BONE, 6)
+		k.whip(k.pale, [root, root.lerp(edge, 0.5) + b.y * 0.16, edge, fall, end], float(c[4]) * 1.3, 0.04, BONE, 6)
 		for j in 3:
 			var u := edge.lerp(fall, 0.05 + 0.42 * j)
 			var r: float = float(c[4]) * [0.90, 0.74, 0.56][j]

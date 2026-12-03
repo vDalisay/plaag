@@ -48,6 +48,7 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.
 
 - A cut printed with the body's shader goes grey and hatched on the shaded side. Cuts and enemy ink on a lit figure belong in a third, unshaded surface (`ink_titan_flat.gdshader`).
+- The page inks the edge of every cut, so one under 6 px wide where it is fattest (0.07 m at the 13 m view, 0.19 m at 34 m) prints grey. Fewer and fatter: `knife.BOLD` is 1.4 for that. Judge width in the engine; the previewer has no page pass.
 - A dark ring, hole or stripe lying on a pale limb belongs in the pale block, in `INK`. In the dark block its bone hull shows as a halo. A hole in a bell or a mouth goes in `marks`.
 - `Shrouds.Block.tube` is open at both ends; the knife's is shut.
 - A blade or a pipe aimed along the camera is a dot. On a figure leaned back 0.46 the eye comes from `(0, 0.59, 0.81)`: keep long things within 0.45 of square to it, and turn a blade's flat to the page with `edge = axis.cross(Vector3(0, 0.59, 0.81))`.
