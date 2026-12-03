@@ -130,6 +130,9 @@ struct Params {
 	int extra_pups_per_feed = 0;
 	float feed_seek_radius = 3.0f;
 	bool colony_feed = false;
+	bool pups_feed_alone = false;
+	bool pups_feed = true;
+	bool single_wounds = false;
 	float feed_lead_radius = 7.0f;
 	float speed_factor = 1.15f;
 	float bite_range = 1.6f;

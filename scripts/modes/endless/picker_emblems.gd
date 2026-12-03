@@ -69,6 +69,7 @@ const EMBLEMS := {
 	"magnet": [["lure", 48, 50, 0.96]],
 	"march": [["shroud", 44, 50, 0.9], ["fiddle", 82, 74, 0.4]],
 	"maturing": [["pup", 48, 40, 0.8], ["scrap", 54, 80, 0.42]],
+	"pup_table": [["pup", 48, 40, 0.8], ["scrap", 54, 80, 0.42]],
 	"miasma": [["cloud", 50, 58, 0.98], ["skull", 50, 40, 0.46]],
 	"milk": [["pup", 50, 34, 0.74], ["incisors", 50, 76, 0.42]],
 	"mortar": [["grave", 50, 52, 0.9]],

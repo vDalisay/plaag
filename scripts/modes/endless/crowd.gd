@@ -19,8 +19,8 @@ const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 const CAP := 440                # alive at once
 const BORN_PER_FRAME := 5
-const MEALS := 40               # bodies the Colony can Feed on at once
-const MEAL_TIME := 20.0
+const MEALS := 144               # bodies the Colony can Feed on at once
+const MEAL_TIME := 90.0
 const FLUNG := 72               # bodies in the air or still falling
 const THINK := 6                # physics frames between one person's decisions
 const STRIKES := 6              # telegraphed blows at once; one more each late minute

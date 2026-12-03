@@ -48,7 +48,7 @@ void kill_at(SimCore &c, int i) {
 
 bool damage_at(SimCore &c, int i, float damage) {
 	Rats &r = c.rats;
-	r.hp[i] -= damage;
+	r.hp[i] -= c.params.single_wounds ? std::min(1.0f, damage) : damage;
 	if (r.hp[i] <= 0.0f) {
 		kill_at(c, i);
 		return true;
@@ -278,8 +278,15 @@ std::vector<std::pair<float, float>> blast(SimCore &c, float ax, float az, float
 		if (i < 0) {
 			continue;
 		}
-		dead.push_back({ r.pos_x[i], r.pos_z[i] });
-		kill_at(c, i);
+		const auto at = std::make_pair(r.pos_x[i], r.pos_z[i]);
+		if (c.params.single_wounds) {
+			if (damage_at(c, i, 1.0f)) {
+				dead.push_back(at);
+			}
+		} else {
+			dead.push_back(at);
+			kill_at(c, i);
+		}
 	}
 	for (int i = 0; i < r.count; i++) {
 		if (r.state[i] >= FUNNEL_IN) {

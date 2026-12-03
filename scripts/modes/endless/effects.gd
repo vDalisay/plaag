@@ -76,12 +76,14 @@ func apply(changes: Dictionary) -> void:
 			"miasma_interval": lead.miasma_interval = maxf(0.35, lead.miasma_interval + n)
 			"pup_maturity":
 				var old_duration := colony.pup_maturity
-				colony.pup_maturity += n
+				colony.pup_maturity = maxf(1.0, 7.5 + amount(key))
 				var sim: ColonySim = colony.sim
 				for id in sim.rat_ids():
 					if sim.rat_is_pup(id):
 						sim.set_rat_maturity(id, sim.rat_maturity(id) * colony.pup_maturity / old_duration)
-			"surge_radius", "extra_pups_per_feed", "feed_time": colony.set(key, colony.get(key) + n)
+			"pups_feed": colony.set("pups_feed", amount(key) > 0)
+			"feed_time": colony.feed_time = maxf(0.15, 0.75 + amount(key))
+			"surge_radius", "extra_pups_per_feed": colony.set(key, colony.get(key) + n)
 			"colony_feed": colony.colony_feed = true
 			"pup_shelter": colony.pup_shelter = true
 			"contagion":

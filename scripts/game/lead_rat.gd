@@ -684,7 +684,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	var c := _get_colony()
 	var corpse: Node3D = null
 	if c and (speed < feed_max_speed or (feed_on_touch and _breed_left <= 0.0)):
-		corpse = c.find_corpse(global_position, 1.0)
+		corpse = c.find_corpse(global_position, 3.5 if Run.mode == "endless" and speed < feed_max_speed else 1.0)
 	_gorged_left = maxf(0.0, _gorged_left - delta)
 	if corpse != null and speed >= feed_max_speed and Run.mode == "endless":
 		_snatch(c, corpse)
@@ -725,6 +725,9 @@ func _update_feeding(speed: float, delta: float) -> void:
 			if feed_on_touch:
 				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
 			_breed(c)
+			if Run.mode == "endless":
+				for meal in c.call("gorge_near", global_position, corpse):
+					_breed(c)
 
 
 ## A mouthful torn off in passing: a bite, a little blood, and the litter. Only

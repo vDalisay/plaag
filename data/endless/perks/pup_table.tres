@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pup_table"
+title = "Milk Teeth"
+text = "Pups Feed on nearby Corpses to Mature sooner."
+archetype = "Brood"
+rare = false
+max_stacks = 1
+effects = {"pups_feed": 1}
+prerequisite = ""

@@ -7,7 +7,7 @@ extends Node3D
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 
-const KEEP := Vector2(22.0, 38.0)   # how long a body lies
+const KEEP := Vector2(90.0, 98.0)   # how long a body lies
 const SINK := 2.6                   # how long it takes to go under
 const GNAW := 0.5                   # the last of an eaten one
 const AHEAD := 18                   # bodies sent under early when a trade's batch is full

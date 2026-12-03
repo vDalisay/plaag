@@ -13,6 +13,31 @@ signal fourth_pup_born(at: Vector3)
 
 var _litter := LITTER
 
+var pups_feed := false
+var running_in_line := false
+
+func _init() -> void:
+	rat_health = 2.0
+	pup_maturity = 7.5
+	feed_time = 0.75
+	breed_cooldown = 0.5
+
+func _sync_params() -> void:
+	super()
+	var params := {"single_wounds": true, "pups_feed": false, "pups_feed_alone": pups_feed,
+		"colony_feed": colony_feed, "pup_feed_bonus": pup_feed_bonus, "feed_time": feed_time}
+	if running_in_line:
+		params.follow_stream_width = 1.8
+		params.follow_stream_length = 22.0
+	sim.configure(params)
+
+func gorge_near(at: Vector3, first: Node3D) -> int:
+	var eaten := 0
+	for body: Node3D in get_tree().get_nodes_in_group("corpses"):
+		if body != first and at.distance_squared_to(body.global_position) <= 3.5 * 3.5 and take_meal(body):
+			eaten += 1
+	return eaten
+
 func _spawn_start() -> void:
 	var requested := start_adults + start_pups
 	var room := maxi(0, FOLLOWER_LIMIT - sim.rat_count())

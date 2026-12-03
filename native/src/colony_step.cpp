@@ -283,7 +283,8 @@ void step_colony(SimCore &c, float delta) {
 					gz = c.tg_z[k_t] + r.swarm_z[i];
 					hunting = true;
 				} else {
-					if (is_slice && p.colony_feed && (r.is_pup[i] != 0 || r.breed_cd[i] <= 0.0f)) {
+					const bool may_feed = r.is_pup[i] ? (p.pups_feed_alone || (p.pups_feed && p.colony_feed)) : (p.colony_feed && r.breed_cd[i] <= 0.0f);
+					if (is_slice && may_feed) {
 						const float dl2 = (px - lpx) * (px - lpx) + (pz - lpz) * (pz - lpz);
 						if (dl2 < feed_lead_r2) {
 							const int ci = find_corpse(c, px, pz, p.feed_seek_radius);

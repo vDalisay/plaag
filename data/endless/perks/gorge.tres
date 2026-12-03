@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "gorge"
 title = "Gorge"
-text = "Feed takes 0.2 s less."
+text = "Feed takes 0.12 s less."
 archetype = "Carrion"
 rare = false
 max_stacks = 5
-effects = {"feed_time": -0.2}
+effects = {"feed_time": -0.12}
 prerequisite = ""

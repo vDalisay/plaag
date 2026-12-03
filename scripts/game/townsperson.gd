@@ -296,7 +296,7 @@ func _physics_process(delta: float) -> void:
 			return
 		_corpse_age += delta
 		_pose_corpse(delta)
-		if _corpse_age >= CORPSE_DECAY:
+		if _corpse_age >= (90.0 if Run.mode == "endless" else CORPSE_DECAY):
 			_remains_gone()
 		return
 	if is_indoors:
@@ -721,7 +721,7 @@ func _trigger_death_upgrades(run: Node) -> void:
 ## Keeps active outdoor corpses bounded so streets never turn into clutter.
 func _prune_old_corpses() -> void:
 	var all := get_tree().get_nodes_in_group("corpses")
-	if all.size() <= MAX_CORPSES:
+	if all.size() <= (144 if Run.mode == "endless" else MAX_CORPSES):
 		return
 	var oldest: Node = null
 	var max_age := -1.0

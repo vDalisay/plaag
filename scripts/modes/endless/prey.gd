@@ -345,7 +345,7 @@ func _physics_process(delta: float) -> void:
 	for meal in _meals:
 		if meal.meals_left > 0:
 			meal.age += delta
-			if meal.age > 25.0:
+			if meal.age > 90.0:
 				meal.meals_left = 0
 				meal.remove_from_group("corpses")
 	if figures:
@@ -803,7 +803,7 @@ func _fall(c: Creature) -> void:
 			var out: Vector3 = at - arms.blast_at
 			out.y = 0.0
 			toss = out.normalized() * arms.blast_force * 0.8 + Vector3.UP * arms.blast_force * 0.8
-		_carcasses.append({"kind": c.kind, "pos": at, "vel": toss, "yaw": c.yaw, "size": c.size, "t": 0.0, "spin": dice.randf_range(7.0, 13.0) * (-1.0 if dice.randf() < 0.5 else 1.0), "bounced": false, "life": 16.0 if int(spec[6]) else 7.0})
+		_carcasses.append({"kind": c.kind, "pos": at, "vel": toss, "yaw": c.yaw, "size": c.size, "t": 0.0, "spin": dice.randf_range(7.0, 13.0) * (-1.0 if dice.randf() < 0.5 else 1.0), "bounced": false, "life": 90.0 if int(spec[6]) else 7.0})
 	_leave(c)
 
 

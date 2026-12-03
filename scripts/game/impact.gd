@@ -32,10 +32,12 @@ static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength:
 ## An arrow, a trap, a single claw: the nearest rat within `reach` is nailed to
 ## the ground there and stays for `keep` seconds. The Lead Rat is not its business.
 static func pin(colony: Node, at: Vector3, reach: float, keep: float) -> bool:
-	if colony.sim == null or not colony.sim.hit_one_near(at, reach, 99.0):
+	var before: int = colony.sim.rat_count() if colony.sim else 0
+	if before == 0 or not colony.sim.hit_one_near(at, reach, 99.0):
 		return false
 	colony.settle()
-	_fallen(colony).pin(at, keep)
+	if colony.sim.rat_count() < before:
+		_fallen(colony).pin(at, keep)
 	return true
 
 

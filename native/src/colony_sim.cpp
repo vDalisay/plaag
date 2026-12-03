@@ -106,6 +106,15 @@ void ColonySim::configure(const Dictionary &d) {
 	if (d.has("colony_feed")) {
 		p.colony_feed = (bool)d["colony_feed"];
 	}
+	if (d.has("pups_feed_alone")) {
+		p.pups_feed_alone = (bool)d["pups_feed_alone"];
+	}
+	if (d.has("pups_feed")) {
+		p.pups_feed = (bool)d["pups_feed"];
+	}
+	if (d.has("single_wounds")) {
+		p.single_wounds = (bool)d["single_wounds"];
+	}
 	f("feed_lead_radius", p.feed_lead_radius);
 	f("speed_factor", p.speed_factor);
 	f("bite_range", p.bite_range);
