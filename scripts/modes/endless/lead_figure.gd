@@ -71,7 +71,7 @@ func _cut(mesh: ArrayMesh) -> void:
 
 func _ready() -> void:
 	rotation.y = PI
-	for colour: Color in [Woodcut.BONE_COLOR, Woodcut.RED_COLOR]:
+	for colour: Color in [Woodcut.BONE_COLOR, UiKit.RED, Woodcut.RED_COLOR]:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 func _flash_wound() -> void:
 	var pose := -1
 	if _wound_left > 0.0:
-		pose = 0 if _wound_left > 2.0 / 12.0 and not UiKit.reduce_motion() and Settings.effects_level > 0 else 1
+		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(_wound_left * 12.0), 0, 2)
 	if _flash_pose == pose:
 		return
 	_flash_pose = pose

@@ -63,6 +63,7 @@ var destination := Vector3.INF
 var death_trace := []
 var first_follower := -1.0
 var hand_times: Array[float] = []
+var choice_log: Array = []
 var build := ""
 var pair_runs := 0
 var preview := false
@@ -113,6 +114,9 @@ const PRIORITIES := {
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	game = get_parent()
+	game.picker.visibility_changed.connect(func() -> void:
+		if game.picker.visible:
+			choice_log.append([snappedf(game.director.elapsed, 0.1), game.current_offer, game.hand_picks]))
 	game._rat.died.connect(func():
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
@@ -1032,7 +1036,7 @@ func finish() -> void:
 		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,
 		"beaten": game.beaten,
 		"peak": game.director.peak_colony,
-		"death_trace": death_trace, "last_wound": game._rat.wound_cause, "first_follower": first_follower, "hand_times": hand_times,
+		"death_trace": death_trace, "last_wound": game._rat.wound_cause, "first_follower": first_follower, "hand_times": hand_times, "choices": choice_log,
 		"reason": game.director.end_reason,
 		"colony_by_minute": sample_colony,
 		"frames": frames.size(), "perf_crowd": perf_crowd,

@@ -41,7 +41,7 @@ const HURT := 0.25              # three drawings: struck, sprung back, reeling
 const NICK_GAP := 0.28
 const ROOSTER := 0.68           # of the hens' flocks have one
 const COWED := 60               # Adults from which nothing stands up to it
-const CATS := 3
+const CATS := 4
 const CAP := 48
 const EARLY := 150.0            # seconds the street is theirs
 const LATE := 330.0             # from here on a flock now and then, for the sight of it
@@ -319,9 +319,10 @@ func _cats() -> int:
 
 ## A cat the town sent: here it can be hurt like any other animal.
 func adopt(cat: Node3D) -> void:
-	if _cats() < CATS:
+	if _cats() <= CATS - 2 and creatures.size() <= CAP - 2:
 		_flocks += 1
 		_put("cat", cat.global_position, 0.0)
+		_put("cat", cat.global_position, 1.2)
 	cat.queue_free()
 
 

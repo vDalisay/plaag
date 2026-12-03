@@ -463,8 +463,6 @@ func deal() -> Array:
 		return perk.rare == rare and not (picker.visible and picker.taken.has(perk.id)) and not (opening and perk.partner == ""),
 		offer_about if rare else "", OWN)
 	var reserved := _recipe_slots(options, opening, rare)
-	if rare and perks.has(offer_about) and open_perk(perks[offer_about]):
-		reserved.append(perks[offer_about])     # what an Exterminator wore
 	# Priority changes the order, never the rules for the hand as a whole.
 	for i in range(reserved.size() - 1, -1, -1):
 		options.push_front([1.0, reserved[i]])
