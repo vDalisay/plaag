@@ -63,6 +63,7 @@ func _add(rat: Dictionary) -> void:
 		bleed(rat.to, 0.35)
 	if _rats.size() >= (CAP if Settings.effects_level else CAP / 2):
 		_rats.pop_front()
+	rat.settled_slot = -1
 	_rats.append(rat)
 
 
@@ -75,6 +76,11 @@ func _process(delta: float) -> void:
 		return
 	for i in _rats.size():
 		var r := _rats[i]
+		# A grounded body keeps its last drawing until it sinks or the ring
+		# moves it to another slot. Flying/struggling rats still move each frame.
+		var left := float(r.keep) - float(r.t)
+		if r.settled_slot == i and left >= 0.4:
+			continue
 		var fly: float = 0.0 if Settings.reduce_motion else r.fly
 		# The body is where it is; how it lies is drawn anew twelve times a second.
 		var u := clampf(float(r.t) / fly, 0.0, 1.0) if fly > 0.0 else 1.0
@@ -96,7 +102,8 @@ func _process(delta: float) -> void:
 			if u >= 1.0:
 				basis = Basis(Vector3.UP, r.yaw) * Basis(Vector3.BACK, PI)
 				at.y = 0.36
-		var left := float(r.keep) - float(r.t)
+		if float(r.t) >= maxf(float(r.fly), 0.9 if r.pin else 0.0):
+			r.settled_slot = i
 		var sink := clampf(left / 0.4, 0.05, 1.0)
 		_mm.set_instance_transform(i, Transform3D(basis.scaled(Vector3(1, sink, 1) * float(r.size)), at))
 		_mm.set_instance_color(i, Color(0.42, 0.10, 0.08, 0.25) if i % 3 == 0 else Color(0.30, 0.22, 0.17, 0.25))

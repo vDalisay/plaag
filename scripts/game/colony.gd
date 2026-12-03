@@ -156,7 +156,7 @@ var _adult_mmi: MultiMeshInstance3D
 var _pup_mmi: MultiMeshInstance3D
 var _bite_vfx_used := 0
 var _death_vfx_used := 0
-## This frame's townsfolk snapshot for the sim: handle -> InfectionComponent.
+## Infection handles persist across snapshots and leave with their component.
 var _folk_infs := {}
 var _folk_handles := PackedInt64Array()
 var _folk_positions := PackedVector3Array()
@@ -323,21 +323,34 @@ func _send_surge() -> void:
 
 ## Living townsfolk (the only ones a rat can Bite).
 func _send_townsfolk() -> void:
-	_folk_infs.clear()
-	_folk_handles.clear()
-	_folk_positions.clear()
-	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
+	var people := get_tree().get_nodes_in_group("townsfolk")
+	_folk_handles.resize(people.size())
+	_folk_positions.resize(people.size())
+	var count := 0
+	for n: Node in people:
 		var t := n as Node3D
 		if t == null:
 			continue
-		var inf := t.get_node_or_null("Infection") as InfectionComponent
-		if inf == null or inf.is_dead():
-			continue
 		var id := t.get_instance_id()
-		_folk_infs[id] = inf
-		_folk_handles.append(id)
-		_folk_positions.append(t.global_position)
+		var inf := _folk_infs.get(id) as InfectionComponent
+		if not is_instance_valid(inf):
+			inf = t.get_node_or_null("Infection") as InfectionComponent
+			if inf == null:
+				continue
+			_folk_infs[id] = inf
+			inf.tree_exiting.connect(_forget_infection.bind(id), CONNECT_ONE_SHOT)
+		if inf.is_dead():
+			continue
+		_folk_handles[count] = id
+		_folk_positions[count] = t.global_position
+		count += 1
+	_folk_handles.resize(count)
+	_folk_positions.resize(count)
 	sim.set_townsfolk(_folk_handles, _folk_positions)
+
+
+func _forget_infection(id: int) -> void:
+	_folk_infs.erase(id)
 
 
 func _send_corpses() -> void:

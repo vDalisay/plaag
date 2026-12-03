@@ -206,29 +206,25 @@ func _prepare(role: String) -> void:
 		material.set_shader_parameter(setting[0], setting[1])
 	pale.surface_set_material(0, material)
 	mm.mesh = pale
-	var count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var rows: int = material.get_shader_parameter("pose_rows")
-	var image := (material.get_shader_parameter("pose_points") as Texture2D).get_image()
-	var width := image.get_width()
-	var points := PackedVector3Array()
-	var middle := Vector3.ZERO
-	for id in range(0, count, 7):
-		var c := image.get_pixel(id % width, Figures.LYING * rows + id / width)
-		points.append(Vector3(c.r, 0.0, c.b))
-		middle += points[-1]
+	# The original baked vertices are already on the CPU. Sampling the pose
+	# texture back from the GPU would stall the first death of every trade.
+	var points: PackedVector2Array = figures.lying_points[role]
+	var middle := Vector2.ZERO
+	for point in points:
+		middle += point
 	middle /= maxf(1.0, points.size())
-	# The long axis of the pose, from its spread.
 	var xx := 0.0
 	var zz := 0.0
 	var xz := 0.0
-	for p in points:
-		var d := p - middle
+	for point in points:
+		var d := point - middle
 		xx += d.x * d.x
-		zz += d.z * d.z
-		xz += d.x * d.z
+		zz += d.y * d.y
+		xz += d.x * d.y
 	var turn := 0.5 * atan2(2.0 * xz, xx - zz)
 	var along := Vector3(cos(turn), 0.0, sin(turn)) * 0.45
-	_middle[role] = [middle - along, middle + along]
+	var centre := Vector3(middle.x, 0.0, middle.y)
+	_middle[role] = [centre - along, centre + along]
 	var list: Array[Body] = []
 	for i in mm.instance_count:
 		list.append(Body.new())

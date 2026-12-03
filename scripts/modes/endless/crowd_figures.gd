@@ -33,6 +33,7 @@ var _live := {}                 # role -> MultiMesh
 var _bodies := {}               # role -> MultiMesh
 var _count := {}
 var _next := {}
+var lying_points := {}          # samples for the two halves of each trade's fallen pose
 var pose_lods := {}             # role -> index buffers, shared with the bled bodies
 
 
@@ -126,6 +127,12 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 			facing.append_array(turned)
 	# All parts now occupy their places on the same standing figure. Simplify
 	# its indices only: the shader still finds every limb by its original vertex ID.
+	var fallen := PackedVector2Array()
+	var offset := LYING * rows * WIDTH
+	for id in range(0, vertices.size(), 7):
+		var point := at[offset + id]
+		fallen.append(Vector2(point.x, point.z))
+	lying_points[role] = fallen
 	flat[Mesh.ARRAY_VERTEX] = at.slice(0, vertices.size())
 	flat[Mesh.ARRAY_NORMAL] = facing.slice(0, vertices.size())
 	var drawing_mesh := ImporterMesh.new()
@@ -311,14 +318,15 @@ func begin() -> void:
 		_count[role] = 0
 
 
-func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float) -> void:
+func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float) -> bool:
 	var n: int = _count[role]
 	if n >= LIVE:
-		return
+		return false
 	var mm: MultiMesh = _live[role]
 	mm.set_instance_transform(n, xf)
 	mm.set_instance_custom_data(n, Color(pose, plague, seed_value, 0.0))
 	_count[role] = n + 1
+	return true
 
 
 func draw_prop(kind: String, xf: Transform3D) -> void:
