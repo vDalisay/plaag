@@ -5,6 +5,7 @@ signal awakened(kind: String, title: String, text: String)
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 var abomination := ""
 var pursuing := ""
+var evolved: Array[String] = []    # Evolutions as they awoke
 var crossroads := {}
 var awakened_at := -1.0
 var next_feel := 0
@@ -315,7 +316,7 @@ func _would_awaken(perk: PerkDef) -> bool:
 		return false
 	var then := stacks.duplicate()
 	then[perk.id] = int(then.get(perk.id, 0)) + 1
-	return Abominations.PAIRS.values().any(func(pair: Array) -> bool: return perks[pair[0]].awake(then) and perks[pair[1]].awake(then))
+	return Abominations.wakes(perks, then)
 
 func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	crossroads.clear()
@@ -332,12 +333,7 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 		return slots
 	if director.elapsed < 135.0:
 		return slots
-	var branches := {}
-	for pair: Array in Abominations.PAIRS.values():
-		var a: PerkDef = perks[pair[0]]
-		var b: PerkDef = perks[pair[1]]
-		if a.awake(stacks) != b.awake(stacks):
-			branches[b.id if a.awake(stacks) else a.id] = true
+	var branches := Abominations.branches(perks, stacks)
 	for option in options:
 		var card: PerkDef = option[1]
 		var recipe: PerkDef = recipes.get(card.id)
@@ -418,6 +414,7 @@ func _chosen(id: String) -> void:
 		var recipe: PerkDef = recipes.get(id)
 		if recipe and recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
 			effects.apply({recipe.evolved_hook: 1})
+			evolved.append(recipe.id)
 			var progress := perk_progress(id)
 			var arrived := false
 			if abomination == "":
@@ -456,7 +453,7 @@ func _woke() -> void:
 
 ## Read-only snapshot for an offered or owned Perk, including both tiers.
 func perk_progress(id: String) -> Dictionary:
-	return Abominations.progress(id, perks, recipes, stacks, abomination)
+	return Abominations.progress(id, perks, recipes, stacks, abomination, evolved)
 
 func _arrival(transformed: bool) -> void:
 	arrival_large = arrival_large or transformed

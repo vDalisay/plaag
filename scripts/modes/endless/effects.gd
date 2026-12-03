@@ -155,7 +155,10 @@ func chain_tier(tier: int, first: bool) -> void:
 	arms.fury += 2 if first else 0
 	if amount("tally"):
 		for i in 2 + tier:
-			arms._launch(["shell", "pup"][i % 2], lead.position, 60 * tier * arms.scale_damage(), 1)
+			if i % 2 == 0:
+				arms.graves.dig(lead.position, 16.0, 60 * tier * arms.scale_damage(), 1)
+			else:
+				arms._launch("pup", lead.position, 60 * tier * arms.scale_damage(), 1)
 		pulse(lead.position, 6 + tier, 12 * tier)
 		InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 6 + tier)
 

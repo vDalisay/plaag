@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "carts"
+title = "Dead Carts"
+text = "A cart comes for the dead. Mourners run after it, and at fourteen bodies it tips over and bursts. Each stack adds a cart."
+archetype = "Contagion"
+max_stacks = 3
+effects = {"carts": 1}

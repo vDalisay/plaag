@@ -333,7 +333,7 @@ static func _handbell(b: Block, at: Vector3, out: Vector3) -> void:
 	b.tube([at + out * 0.50, at + out * 0.66], [0.07, 0.09], INK, 5)
 
 
-## A body trussed for the sling: no arms, five ropes, both ends tied off.
+## A body trussed to be thrown: no arms, five ropes, both ends tied off.
 static func bundle(figures: Node, cloth: Color, cut: Color, rope: Color, rim: Color, rim_width: float) -> ArrayMesh:
 	var sheet := Block.new()
 	var holes := Block.new()

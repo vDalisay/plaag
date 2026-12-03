@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fire"
+title = "Saint Anthony's Fire"
+text = "The infected catch a burning dance. They take Infection each second and pass it to whoever is near."
+archetype = "Contagion"
+rare = true
+max_stacks = 2
+effects = {"fire": 1}

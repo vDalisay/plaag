@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pox"
+title = "Weeping Sores"
+text = "Sores come up where the infected walk and die. They swell, join by veins and burst for 26 Infection per stack. Whoever crosses a vein sickens."
+archetype = "Contagion"
+partner = "lancet"
+evolution = "Confluent Pox"
+evolved_text = "The sores run together. A burst sets off every swollen sore its veins reach."
+evolved_hook = "pox_evolved"
+max_stacks = 3
+effects = {"pox": 1}

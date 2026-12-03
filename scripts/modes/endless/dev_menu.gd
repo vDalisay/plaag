@@ -161,7 +161,7 @@ func _build() -> void:
 	_god = _button(rat, "", _flip_god)
 	_button(rat, "Exterminator", _hunt)
 	var wakes := _row(rows, "Abomination")
-	for key: String in scene.Abominations.PAIRS:
+	for key: String in scene.Abominations.forms():
 		_wakes.append(_button(wakes, scene.Abominations.PAIRS[key][2], wake.bind(key)))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)

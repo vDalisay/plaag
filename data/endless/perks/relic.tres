@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "relic"
 title = "Pilgrim Teeth"
-text = "Every fallen Landmark adds 40% to flail, sling, dancer and charging Pup damage."
+text = "Every fallen Landmark adds 40% to street weapon damage."
 archetype = "Contagion"
 max_stacks = 1
 effects = {"relic":1}
