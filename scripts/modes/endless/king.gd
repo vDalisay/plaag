@@ -485,4 +485,4 @@ func _wear(f: float, scl: float) -> void:
 
 ## His mouth, on the street.
 func mouth() -> Vector3:
-	return global_transform * (bones.get_bone_global_pose(_ids["jaw"]) * Vector3(0, 0.0, -0.35))
+	return global_transform * (bones.get_bone_global_pose(_ids["jaw"]) * Vector3(0, 0.035, -0.52))

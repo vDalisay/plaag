@@ -331,13 +331,18 @@ func _shake(delta: float) -> void:
 	gape = 1 if k < 6 else 2
 	if king:
 		# Crosswise in the teeth, then up on end and down.
-		var at: Vector3 = king.mouth()
-		var yaw := atan2(-_look().x, -_look().z)
-		var hang := Basis(Vector3.UP, yaw + (0.35 if k % 2 else -0.35)) * Basis(Vector3.BACK, 0.3 if k % 2 else -0.3)
+		var ahead := _look()
+		var at: Vector3 = king.mouth() + ahead * lead.bulk * 0.08
+		var yaw := atan2(-ahead.x, -ahead.z)
+		var twist := 0.35 if k in [2, 3, 5] else -0.35
+		var hang := Basis(Vector3.UP, yaw + twist) * Basis(Vector3.BACK, twist)
 		if k >= 6:
-			hang = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 1.2) * Basis(Vector3.BACK, PI * 0.5)
-			at += Vector3.UP * (0.8 - 0.35 * (k - 6))
-		arms.figures.place("carried", Transform3D(hang.scaled(Vector3.ONE * 1.3), at))
+			hang = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.24) * Basis(Vector3.BACK, -1.34)
+			at += Vector3.UP * (0.90 - 0.48 * (k - 6))
+		else:
+			# He grips the shirt at one shoulder. The boots and head clear the incisors.
+			at += ahead.cross(Vector3.UP) * 0.38 + Vector3.UP * 0.27
+		arms.figures.place("carried", Transform3D(hang.scaled(Vector3.ONE * 1.45), at))
 	if k < 9:
 		return
 	var p := _prey
