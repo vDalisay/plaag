@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "locusts"
+title = "Locusts"
+text = "Every 30 s a cloud of locusts eats along the Crowd for 14 s, 72 Infection a second. It strips roofs and Bites whoever is under them."
+archetype = "General"
+rare = true
+cursed = false
+max_stacks = 2
+effects = {"locusts": 1}

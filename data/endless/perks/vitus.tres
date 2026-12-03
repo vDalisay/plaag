@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "vitus"
+title = "Saint Vitus' Dance"
+text = "Every 21 s one of the Crowd begins to dance. Whoever they brush joins the line, 24 at most. After 9 s their hearts give out one by one, and each Infects whoever is near."
+archetype = "General"
+rare = true
+cursed = false
+max_stacks = 2
+effects = {"vitus": 1}

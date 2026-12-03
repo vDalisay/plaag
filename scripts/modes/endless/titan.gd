@@ -10,6 +10,7 @@ const DIAL := 12
 
 var arms: Node
 var ship: RefCounted
+var god: RefCounted
 var scene: Node
 var lead: Node3D
 var form := ""
@@ -51,6 +52,8 @@ func awaken(key: String) -> void:
 	angle = arms.phase
 	if key == "ship":
 		ship = preload("res://scripts/modes/endless/plague_ship.gd").new(self)
+	elif key == "drowned":
+		god = preload("res://scripts/modes/endless/drowned_god.gd").new(self)
 
 
 func on_death(pos: Vector3) -> void:
@@ -91,6 +94,7 @@ func tick(delta: float, strike: bool) -> void:
 		"foundry": _foundry(delta, strike)
 		"clock": _clock(delta, strike)
 		"ship": ship.tick(delta, strike)
+		"drowned": god.tick(delta, strike)
 
 
 # ------------------------------------------------------------------ The Rat Wheel

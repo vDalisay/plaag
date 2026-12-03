@@ -377,6 +377,10 @@ func _physics_process(delta: float) -> void:
 	for p: Person in people.duplicate():
 		if p.state == Person.AWAY:
 			continue
+		if p.held:
+			if figures and p.held_pose >= 0:
+				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
+			continue
 		if (_tick + p.order) % THINK == 0:
 			_think(p, delta * THINK)
 			var away := p.position - lead.position
@@ -615,6 +619,11 @@ func new_zone(radius: float) -> DangerZone:
 
 # ------------------------------------------------------------------ how they fall
 func _fall(p: Person) -> void:
+	if p.held:
+		# Whatever has them keeps the body.
+		p.held = false
+		_send_off(p)
+		return
 	var arms: Node = effects.arms
 	var toss := Vector3.ZERO
 	if arms.blast_force > 0.0:

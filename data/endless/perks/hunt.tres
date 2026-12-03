@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hunt"
+title = "The Wild Hunt"
+text = "Every 27 s hounds and riders tear down one street: 115 Infection a Bite, and its houses come down. A red lane shows it 1.7 s before. Stand out of it."
+archetype = "General"
+rare = true
+cursed = true
+max_stacks = 2
+effects = {"hunt": 1}

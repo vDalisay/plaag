@@ -185,6 +185,22 @@ The first compatible pair of **Evolutions** from different **Archetypes** transf
 The **Abomination** of the Grave Sling and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the black wave under its bow carries the **Crowd** along and heaps it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
 _Avoid_: Boat, ghost ship, pirate ship
 
+**The Drowned God**:
+The **Abomination** of What Is in the Well and any of Tail Flail, Grave Sling, Grave Dancer or Powder Pups. The street sinks into black water wherever the **Lead Rat** goes. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
+_Avoid_: Kraken, Cthulhu, sea monster
+
+**Limb**:
+One arm of what is in the well. A small one takes a person; a great one belongs to **The Drowned God**.
+_Avoid_: Tentacle (in text the player reads)
+
+**Cultist**:
+One of the **Crowd** whom the Drowned God's eye has rested on: robed, kneeling, then walking into the water. Each feeds it as three deaths would.
+_Avoid_: Minion, convert, zombie
+
+**Calamity**:
+A rare **Perk** that sends for something nobody aims and that comes back on its own clock: the Blazing Star, Locusts, Saint Vitus' Dance and the Wild Hunt. One that can hurt the **Lead Rat** is Cursed and shows itself first.
+_Avoid_: Disaster, event, ultimate
+
 **Prey**:
 The animals an **Endless** run begins on, before its **Colony** is worth fearing: pigeons, hens, a pig, a stray dog and rival rats. Adults Bite them and the **Lead Rat** pounces on what it touches. They give **Blight** and births, and a beaten rival joins the **Colony**. None of them counts as a death, and they thin out after two and a half minutes.
 _Avoid_: Animals, critters, mobs, wildlife

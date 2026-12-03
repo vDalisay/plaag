@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "deep"
+title = "What Is in the Well"
+text = "Every 2.3 s a limb comes up out of a well, a drain or the paving within 13 m, beats the street with somebody and drags them under. 30 Infection per stack to all it strikes."
+archetype = "Carrion"
+partner = "gorge"
+evolution = "The Open Well"
+evolved_text = "The hole stays open. Each one dragged under is followed by two more."
+evolved_hook = "deep_evolved"
+max_stacks = 3
+effects = {"deep":1}

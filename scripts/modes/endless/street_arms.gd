@@ -31,6 +31,11 @@ var titan := Titan.new()
 var giants := Giants.new()
 var form := ""
 var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
+var well := preload("res://scripts/modes/endless/well.gd").new(self)
+var grabs := preload("res://scripts/modes/endless/grabs.gd").new(self)
+var limbs := preload("res://scripts/modes/endless/tentacles.gd").new()
+var deep: Node3D               # deep_figures.gd, when there is a page
+var calamities := preload("res://scripts/modes/endless/calamities.gd").new(self)
 var active := false
 var depth := 0
 var cause := ""
@@ -80,14 +85,22 @@ func setup(owner_effects: Node) -> void:
 	if DisplayServer.get_name() != "headless":
 		figures = Figures.new()
 		add_child(figures)
+		deep = preload("res://scripts/modes/endless/deep_figures.gd").new()
+		figures.add_child(deep)
+		deep.setup(figures, limbs)
+		grabs.deep = deep
+		calamities.setup(figures)
+	else:
+		add_child(limbs)
 	add_child(titan)
 	add_child(giants)
 	titan.setup(self)
 	giants.setup(self)
 
 func gain(key: String) -> void:
-	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow"]:
+	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "deep", "star", "locusts", "vitus", "hunt"]:
 		active = true
+	calamities.gain(key)
 
 func overflow(count := 1) -> void:
 	active = true
@@ -458,6 +471,7 @@ func _process(delta: float) -> void:
 		beat_left = maxf(0.09, 0.24 * haste())
 	if figures:
 		figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
+		deep.start(lead.position, clock)
 	_drain()
 	_flight_tick(delta)
 	if form != "":
@@ -469,6 +483,11 @@ func _process(delta: float) -> void:
 			_procession(strike)
 	giants.tick(delta, strike)
 	cows.tick(delta)
+	if effects.amount("deep"):
+		if form != "drowned":
+			well.tick(delta)
+		grabs.tick(delta)
+	calamities.tick(delta)
 	mortar_left -= delta
 	if effects.amount("mortar") and mortar_left <= 0 and not form in ["caffa", "foundry"]:
 		mortar_left = 2.4 * haste()
@@ -483,6 +502,7 @@ func _process(delta: float) -> void:
 		_draw_stitches()
 		_draw_spills(delta)
 		scene.crowd.volleys.draw(figures)
+		deep.stop(delta)
 		figures.finish()
 	peak_tests = maxi(peak_tests, tests)
 	peak_hits = maxi(peak_hits, hits)
