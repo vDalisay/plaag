@@ -83,7 +83,7 @@ static func shrine(open: float) -> Cut:
 		for k in arch.size():
 			s.pale.tri(turn * c, turn * arch[k], turn * arch[(k + 1) % arch.size()], WHITE if open > 0.0 else BONE, Vector3.ZERO)
 		if open > 0.0:
-			_skull(s, turn * (c + Vector3(0, 0.12, 0.04)), turn * Vector3.BACK, 0.24)
+			_skull(s, turn * (c + Vector3(0, 0.12, 0.04)), turn * Vector3.BACK, 0.32)
 			for k in 10:
 				var a := TAU * k / 10
 				var d := Vector3(cos(a), sin(a) * 0.9, 0)
@@ -128,7 +128,7 @@ static func bell(split := false) -> Cut:
 	for i in rings.size() - 1:
 		for k in 20:
 			var n := (k + 1) % 20
-			s.dark.quad(rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n], BONE if k == 8 and i < 6 else INK, Vector3(0, profile[i][0], 0))
+			s.dark.quad(rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n], BONE if k == 8 and i < 6 else FOE if i == 6 or k in [6, 7] else INK, Vector3(0, profile[i][0], 0))
 	for h: Array in [[-0.80, 0.83], [-1.72, 1.09], [-2.12, 1.39]]:
 		s.pale.tube(People._ring(Vector3(0, h[0], 0), h[1], 20), People._same(0.05, 21), LIT if h[0] > -1.0 else BONE, 4)
 	for k in 20:
@@ -180,10 +180,10 @@ static func cart() -> Cut:
 	_timber(s, Vector3(-1.9, 4.75, 0.2), Vector3(1.9, 4.75, 0.2), 0.34)
 	# A little roof with a cross over the beam.
 	for f: float in [-1.0, 1.0]:
-		s.dark.quad(Vector3(-2.0, 4.9, 0.2 + f * 0.7), Vector3(2.0, 4.9, 0.2 + f * 0.7), Vector3(1.7, 5.5, 0.2), Vector3(-1.7, 5.5, 0.2), INK, Vector3(0, 4.4, 0.2))
+		s.dark.quad(Vector3(-2.0, 4.96, 0.2 + f * 0.42), Vector3(2.0, 4.96, 0.2 + f * 0.42), Vector3(1.7, 5.5, 0.2), Vector3(-1.7, 5.5, 0.2), INK, Vector3(0, 4.4, 0.2))
 		for k in 9:
 			var x := -1.7 + 0.425 * k
-			s.pale.tri(Vector3(x - 0.14, 5.03, 0.2 + f * 0.64), Vector3(x + 0.14, 5.03, 0.2 + f * 0.64), Vector3(x * 0.9, 5.42, 0.2 + f * 0.2), BONE if k % 2 else FOE, Vector3(0, 4.4, 0.2))
+			s.pale.tri(Vector3(x - 0.14, 5.03, 0.2 + f * 0.41), Vector3(x + 0.14, 5.03, 0.2 + f * 0.41), Vector3(x * 0.9, 5.42, 0.2 + f * 0.2), BONE if k % 2 else FOE, Vector3(0, 4.4, 0.2))
 	s.pale.box(Vector3(0, 5.95, 0.2), Vector3(0.14, 0.95, 0.14), Basis.IDENTITY, WHITE)
 	s.pale.box(Vector3(0, 6.10, 0.2), Vector3(0.68, 0.15, 0.14), Basis.IDENTITY, WHITE)
 	# The shafts they draw it by.

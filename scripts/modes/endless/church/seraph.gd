@@ -261,6 +261,16 @@ static func body(pose: Dictionary) -> Cut:
 			if last.size():
 				s.dark.quad(last[0], last[1], now[1], now[0], INK if k % 4 == 0 else FOE, c - out * 30.0)
 			last = now
+	# A long, inked orphrey hangs from the girdle. Its forked ends make the
+	# white robe read against a roof even when the wings have shut about it.
+	for i in 6:
+		var low: Vector3 = rows[i][0][7] + Vector3.BACK * 0.045
+		var high: Vector3 = rows[i + 1][0][7] + Vector3.BACK * 0.045
+		var width := lerpf(0.28, 0.18, i / 5.0)
+		var left := Vector3.RIGHT * width
+		s.dark.quad(low - left, low + left, high + left, high - left, FOE if i % 3 else INK, low + Vector3.FORWARD)
+		var mid := low.lerp(high, 0.42) + Vector3.BACK * 0.018
+		s.pale.tri(mid - left * 0.74, mid + left * 0.72, mid + Vector3.UP * 0.19, BONE, low + Vector3.FORWARD)
 	# The girdle, crossed on its breast.
 	var waist: Vector3 = rows[6][1]
 	var ring_path := []
@@ -281,7 +291,12 @@ static func body(pose: Dictionary) -> Cut:
 	s.dark.gem(heart_at, Vector3.BACK, 0.17, INK)
 	var neck: Vector3 = rows[11][1]
 	var head := neck + Vector3(lean * 0.5, 0.52 - bow * 0.35, 0.18 + bow * 0.45)
-	_head(s, neck, head, bool(pose.get("bare", true)))
+	var head_starts := [s.dark.points.size(), s.pale.points.size()]
+	_head(s, neck, head)
+	for k in 2:
+		var block: RefCounted = [s.dark, s.pale][k]
+		for i in range(head_starts[k], block.points.size()):
+			block.points[i] = neck + (block.points[i] - neck) * Vector3(1.40, 1.22, 1.20)
 	for f: float in [-1.0, 1.0]:
 		var to: Vector3 = pose.get("left" if f > 0.0 else "right", Vector3(f * 0.2, -1.3, 0.5))
 		var from := chest + Vector3(f * 0.78, 0.12, 0.05)
@@ -307,7 +322,7 @@ static func body(pose: Dictionary) -> Cut:
 
 
 ## A long white face with no mouth, and more eyes than two.
-static func _head(s: Cut, neck: Vector3, head: Vector3, _bare: bool) -> void:
+static func _head(s: Cut, neck: Vector3, head: Vector3) -> void:
 	s.pale.tube([neck - Vector3(0, 0.1, 0), head - Vector3(0, 0.36, 0)], [0.20, 0.17], WHITE, 8)
 	s.pale.tube([head + Vector3(0, 0.62, -0.05), head + Vector3(0, 0.48, 0), head + Vector3(0, 0.1, 0.02), head - Vector3(0, 0.28, -0.02), head - Vector3(0, 0.56, -0.06)], [0.10, 0.36, 0.40, 0.30, 0.05], WHITE, 12)
 	# Hair, as flames drawn back.

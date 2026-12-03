@@ -16,6 +16,7 @@ const WARN := 1.3
 const BLAZE := 5.0
 const REST := 3.6
 const BEARER_CAP := 17.0
+const PROCESSION_CAP := 24.0
 const TAKES := 0.15             # of the Colony, in one blaze
 const TURN := 0.46
 
@@ -35,6 +36,8 @@ var _stepped := 0.0
 var _fell := 0.0
 var _down := false
 var _lie := 1.0
+var _last_infection := {}
+var _ward_tick := 0.0
 
 
 func begin() -> void:
@@ -43,7 +46,7 @@ func begin() -> void:
 		s.post = BEARERS[k]
 		poles[k] = s
 	for k in 4:
-		var s := add_soul("censer" if k < 2 else "candle", 48.0, "cowl", _out(ESCORT[k]))
+		var s := add_soul("censer" if k < 2 else "candle", BEARER_CAP, "cowl", _out(ESCORT[k]))
 		s.post = ESCORT[k]
 	for k in mini(4, pilgrimage * 2):
 		var s := add_soul("pike", 40.0, "cone", _out(Vector3(3.0 if k % 2 else -3.0, 0, 1.6 - 3.0 * (k / 2))))
@@ -72,7 +75,7 @@ func carried() -> int:
 
 
 func _count() -> void:
-	if not over and poles.count(null) >= 3 and living("censer").size() + living("candle").size() == 0 or poles.count(null) == 4:
+	if not over and poles.count(null) >= 3 and living("censer").is_empty() and living("candle").is_empty():
 		fall()
 
 
@@ -81,6 +84,10 @@ func step(delta: float) -> void:
 		_come_down(delta)
 		return
 	keep_up()
+	_ward_tick -= delta
+	if _ward_tick <= 0.0:
+		_ward_tick = 0.25
+		_share_ward()
 	_beat += delta
 	var held := carried()
 	# An empty pole is taken up by whoever swings a censer or carries a candle.
@@ -94,7 +101,6 @@ func step(delta: float) -> void:
 				best.role = "bearer"
 				best.hood = "cowl"
 				best.post = BEARERS[k]
-				best.infection.gain_cap = BEARER_CAP / (1.0 + 0.12 * pilgrimage)
 				poles[k] = best
 	_count()
 	if over:
@@ -157,6 +163,20 @@ func step(delta: float) -> void:
 		_shut()
 	_follow(delta)
 	_sway(delta, held)
+
+
+## The relic wards its whole procession. An area attack can infect everyone,
+## but concentrating bites on a single bearer still breaks that pole quickly.
+func _share_ward() -> void:
+	var pressed := 0
+	var men := living()
+	for s in men:
+		var value := s.infection.value
+		pressed += int(value > float(_last_infection.get(s.get_instance_id(), 0.0)))
+		_last_infection[s.get_instance_id()] = value
+	var cap := minf(BEARER_CAP, PROCESSION_CAP / maxi(1, pressed)) / (1.0 + 0.12 * pilgrimage)
+	for s in men:
+		s.infection.gain_cap = cap
 
 
 func _shut() -> void:

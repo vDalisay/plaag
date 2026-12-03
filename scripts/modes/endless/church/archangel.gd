@@ -78,6 +78,7 @@ var _stood := false
 
 
 func begin() -> void:
+	add_to_group("archangel")
 	heart = add_soul("archangel", GUARD)
 	heart.infection.cleanse_rate = 0.4
 	heart.infection.ward_at = [33.0, 66.0]
@@ -85,7 +86,7 @@ func begin() -> void:
 	heart.infection.warded.connect(_shift)
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
-	var at: Vector3 = lead.global_position + Vector3(0, 0, -3.1)
+	var at: Vector3 = lead.global_position
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(at.x, at.z))
 	position = Vector3(free.x, 0, free.y)
 	base_at = position
@@ -209,7 +210,7 @@ func _descend(_delta: float) -> void:
 
 ## It keeps up the page from the Lead Rat, where all of it can be seen.
 func _drift(delta: float) -> void:
-	var to: Vector3 = lead.global_position + Vector3(2.5 * sin(clock * 0.5), 0, -2.8)
+	var to: Vector3 = lead.global_position + Vector3(2.5 * sin(clock * 0.5), 0, -1.0)
 	var off := to - position
 	off.y = 0.0
 	var far := off.length()

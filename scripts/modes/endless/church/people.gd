@@ -26,7 +26,7 @@ class Set extends RefCounted:
 	func mesh(cast: Node, width := 0.09, lift := 1.2, layer := 0, flat := false) -> ArrayMesh:
 		var m := ArrayMesh.new()
 		dark.commit(m, cast.cut(1, width, lift, layer, flat))
-		pale.commit(m, cast.cut(0, 0.0 if flat else width * 0.5, lift + 0.12, layer, flat))
+		pale.commit(m, cast.cut(0, 0.0 if flat else width * 0.5, lift + 0.006, layer, flat))
 		return m
 
 

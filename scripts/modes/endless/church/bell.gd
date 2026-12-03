@@ -6,7 +6,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 ## him, while there is a team.
 
 const Works := preload("res://scripts/modes/endless/church/works.gd")
-const BIG := 1.3
+const BIG := 1.48
 const PACE := 2.7
 const NEAR := 13.0
 const WIND := 1.7
@@ -14,6 +14,7 @@ const REACH := 25.0
 const SPEED := 10.5
 const THICK := 0.95
 const HANGS := 2.8
+const COUNTER_WAIT := 1.15
 const CLIMB := 1.5
 const TAKES := 0.13             # of the Colony, by one ring
 const RINGERS := 3              # that ever climb up, at most
@@ -66,7 +67,7 @@ var _second := -1.0
 
 
 func begin() -> void:
-	ringer = add_soul("ringer", 1.8, "cone")
+	ringer = add_soul("ringer", 0.9, "cone")
 	for p: Vector3 in TEAM:
 		var s := add_soul("pull", 30.0, "cone", _out(p))
 		s.post = p
@@ -108,24 +109,25 @@ func step(delta: float) -> void:
 				_wind()
 		WINDING:
 			var t := 1.0 - left / (WIND / haste())
-			swing = sin(t * TAU * 2.0) * (0.25 + 0.55 * t)
+			swing = -0.82 * smoothstep(0.0, 0.83, t)
 			preview.warn(t)
-			if preview2:
-				preview2.warn(t)
 			_preview_zones(maxf(0.05, left))
 			if left <= 0.0:
 				_toll(gaps)
 				if not counter.is_empty():
-					_second = 0.85
+					_second = COUNTER_WAIT
+					preview2 = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
+					preview2.gaps(counter.size(), counter)
 				state = HANGING
 				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
-				ringer.infection.gain_cap = 13.0 / (1.0 + 0.10 * pilgrimage)
+				ringer.infection.gain_cap = 7.8 / (1.0 + 0.10 * pilgrimage)
 		HANGING:
-			swing = sin(clock * 7.0) * 0.75 * clampf(left / HANGS, 0.15, 1.0)
+			var since := HANGS + (0.5 if tolls % 3 == 0 else 0.0) - left
+			swing = -cos(since * 5.0) * 0.94 * exp(-maxf(since, 0.0) * 0.82)
 			if left <= 0.0:
 				state = ROLL
 				left = 2.4 / haste()
-				ringer.infection.gain_cap = 1.8 / (1.0 + 0.12 * pilgrimage)
+				ringer.infection.gain_cap = 0.9 / (1.0 + 0.12 * pilgrimage)
 		CLIMBING:
 			swing = lerpf(swing, 0.0, 0.05)
 			if left <= 0.0:
@@ -133,7 +135,10 @@ func step(delta: float) -> void:
 				left = 1.2
 	if _second >= 0.0:
 		_second -= delta
+		preview2.warn(1.0 - _second / COUNTER_WAIT)
 		if _second < 0.0:
+			preview2.close()
+			preview2 = null
 			_toll(counter)
 			counter = []
 	for s in souls:
@@ -260,11 +265,15 @@ func lost(s: Soul) -> void:
 	s.global_position.y = 1.6
 	var next := nearest(position, "pull")
 	if next == null or climbed >= RINGERS:
+		if preview2:
+			preview2.close()
+			preview2 = null
+		_second = -1.0
 		fall()
 		return
 	climbed += 1
 	next.role = "ringer"
-	next.infection.gain_cap = 1.8 / (1.0 + 0.12 * pilgrimage)
+	next.infection.gain_cap = 0.9 / (1.0 + 0.12 * pilgrimage)
 	next.infection.value = minf(next.infection.value, 40.0)
 	ringer = next
 	state = CLIMBING
@@ -272,6 +281,10 @@ func lost(s: Soul) -> void:
 
 
 func hush() -> void:
+	if preview2:
+		preview2.close()
+		preview2 = null
+	_second = -1.0
 	if preview:
 		preview.close()
 		preview = null
@@ -338,7 +351,7 @@ func _clang() -> void:
 func draw() -> void:
 	var yaw := _yaw()
 	var at12 := floorf(clock * 12.0) / 12.0
-	var turn := Basis(Vector3.RIGHT, -0.28) * Basis(Vector3.UP, yaw)
+	var turn := Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, yaw)
 	var bob := Vector3(0, 0.05 if state == ROLL and frame(rolled, 2.0, 2) else 0.0, 0)
 	var scale_by := Basis.from_scale(Vector3.ONE * BIG)
 	var tip := 0.0

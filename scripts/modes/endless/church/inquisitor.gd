@@ -366,8 +366,9 @@ func _escort(delta: float, face: float) -> void:
 func bait() -> Vector3:
 	if state == HAUL:
 		return lead.global_position + to_lead().normalized() * 6.0
-	if state == CASTING:
-		return position + aim.rotated(Vector3.UP, PI * 0.5) * 3.2
+	if state == CASTING or state == STALK and turns % 3 == 2:
+		var out := to_lead().normalized()
+		return position + (out if out.length_squared() > 0.1 else heading) * 9.2
 	if not crosses.is_empty() and (burns(position) or burns(lead.global_position)):
 		var best := position
 		var distance := INF

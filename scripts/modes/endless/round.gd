@@ -188,7 +188,7 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
-	if director.elapsed >= escort_at:
+	if director.elapsed >= escort_at and not get_tree().has_group("archangel"):
 		escort_at = INF
 		if get_tree().get_node_count_in_group("exterminator") < 2:
 			sending_escort = true
