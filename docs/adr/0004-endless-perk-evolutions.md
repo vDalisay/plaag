@@ -55,3 +55,15 @@ Weeping Sores is the only street ability that does nothing without Infection: a 
 ## The Hellmouth instead of a trebuchet
 
 The siege of Caffa put engines on the Colony's back. An engine is a small shape of thin timbers from above and it belongs to the people outside the walls, who now have it. The Hellmouth is a face. It lies on its back with its jaws to the sky because the camera looks down, and it has no heading to turn to, so it is drawn once for each pose of its jaws. Its Grave Sling became an Open Grave for the same reason: what comes up out of the ground is seen whole, and an arc over the roofs was not.
+
+## The well and what is in it
+
+What Is in the Well is the fifth street weapon with an Evolution, and it pairs with any of the first four. One Abomination behind several pairs keeps the new weapon worth taking in any build without four more Abominations, so a pair's row names the form it wakes and may share it.
+
+The Drowned God is the Abomination that changes the ground. Its water lies where the Lead Rat has been and drains behind it, so a player who holds one street floods it and one who runs drags a narrow wake. People in the water are slow. It takes bodies out of play: the dead sink, houses go under whole and leave no shell, and Cultists walk in by themselves and count for three. Its limbs are rooted in the street rather than on the Lead Rat, so they have to be led to their work.
+
+Whoever a limb, the eye or the dance has hold of is still one of the Crowd. The holder moves and draws them and nothing else may. They leave the list of those who can be hurt, and they come back to it only to die.
+
+## Calamities
+
+A build aims itself; the town has nothing left to surprise it with. Calamities are rare Perks that come back on their own clock and go where the Crowd is thickest. They do not scale with the recipe a player is after, so they suit any build, and the two that can hit the Lead Rat are Cursed and warn with the same ground marks every other danger uses.

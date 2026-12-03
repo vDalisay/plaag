@@ -22,6 +22,10 @@ var slot := Vector2.ZERO
 var velocity := Vector3.ZERO
 var yaw := 0.0
 var size := 1.0
+## Something has hold of them: it moves them, and they are drawn where it says.
+var held := false
+var held_pose := -1             # below zero the holder draws them itself
+var held_xf := Transform3D.IDENTITY
 var seed_value := 0.0
 var wait := 0.0                 # left of what they are doing
 var cooldown := 0.0

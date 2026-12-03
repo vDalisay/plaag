@@ -554,6 +554,10 @@ func _physics_process(delta: float) -> void:
 	for p: Person in people.duplicate():
 		if p.state == Person.AWAY:
 			continue
+		if p.held:
+			if figures and p.held_pose >= 0:
+				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
+			continue
 		if (_tick + p.order) % THINK == 0:
 			minds.think(p, delta * THINK)
 			if p.state == Person.AWAY:
@@ -865,6 +869,10 @@ func _fall(p: Person) -> void:
 	minds.doors.inside.erase(p)
 	p.door = null
 	_send_off(p)
+	if p.held:
+		# Whatever has them keeps the body.
+		p.held = false
+		return
 	var meal: Corpse = null
 	for corpse in _meals:
 		if corpse.meals_left == 0:

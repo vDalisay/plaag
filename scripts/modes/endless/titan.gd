@@ -13,6 +13,7 @@ const ROOM := 6.5               # street kept open round the Lead Rat
 var arms: Node
 var ship: RefCounted
 var body: RefCounted               # the Hellmouth, or the Great Bubo
+var god: RefCounted
 var scene: Node
 var lead: Node3D
 var form := ""
@@ -52,10 +53,12 @@ func awaken(key: String) -> void:
 	angle = arms.phase
 	if key == "ship":
 		ship = preload("res://scripts/modes/endless/plague_ship.gd").new(self)
-	if key == "hellmouth":
+	elif key == "hellmouth":
 		body = preload("res://scripts/modes/endless/hellmouth.gd").new(self)
-	if key == "great_bubo":
+	elif key == "great_bubo":
 		body = preload("res://scripts/modes/endless/great_bubo.gd").new(self)
+	elif key == "drowned":
+		god = preload("res://scripts/modes/endless/drowned_god.gd").new(self)
 
 
 func on_death(pos: Vector3) -> void:
@@ -96,6 +99,7 @@ func tick(delta: float, strike: bool) -> void:
 		"foundry": _foundry(delta, strike)
 		"clock": _clock(delta, strike)
 		"ship": ship.tick(delta, strike)
+		"drowned": god.tick(delta, strike)
 
 
 # ------------------------------------------------------------------ The Rat Wheel
