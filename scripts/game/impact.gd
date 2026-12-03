@@ -8,7 +8,7 @@ const Fallen := preload("res://scripts/game/fallen_rats.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const LEAST := 0.05
 const MOST := 0.15
-const LEAD_THROW := 3.0         # metres, however hard
+const LEAD_THROW := 1.1         # metres, however hard
 const SEEN := 26.0              # from the Lead Rat
 
 
@@ -55,10 +55,13 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 			most = maxi(1, roundi(share(core) * colony.sim.rat_count()))
 		dead = colony.sim.blast(at, core, most, ring, strength, ahead, half)
 		colony.settle()
-	if within and away <= ring and not lead.get("is_dead") and not lead.get("is_hidden"):
-		if away <= core and lead_damage > 0.0:
-			lead.call("hit", lead_damage)
-		lead.call("knockback", at, minf(strength * (1.0 - 0.75 * away / ring), LEAD_THROW))
+	# The ring throws followers. Only a damaging hit inside the advertised
+	# core can take the controls away from the Lead Rat.
+	if within and away <= core and lead_damage > 0.0 and not lead.is_dead and not lead.is_hidden:
+		var health: float = lead.health
+		lead.call("hit", lead_damage)
+		if lead.health < health and not lead.is_dead:
+			lead.call("knockback", at, minf(strength * 0.25, LEAD_THROW))
 	if away > SEEN + ring or DisplayServer.get_name() == "headless":
 		return dead.size()
 	_fallen(colony).scatter(at, dead, strength)

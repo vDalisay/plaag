@@ -686,7 +686,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	if c and (speed < feed_max_speed or (feed_on_touch and _breed_left <= 0.0)):
 		corpse = c.find_corpse(global_position, 1.0)
 	_gorged_left = maxf(0.0, _gorged_left - delta)
-	if corpse != null and speed >= feed_max_speed:
+	if corpse != null and speed >= feed_max_speed and Run.mode == "endless":
 		_snatch(c, corpse)
 		corpse = null
 	if corpse == null:

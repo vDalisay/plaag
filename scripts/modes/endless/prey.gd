@@ -446,7 +446,10 @@ func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 					if at == lead.position:
 						at += (lead.velocity as Vector3) * 0.22
 					at = c.position + (at - c.position).limit_length(temper[2])
-					_telegraph(at, temper[4], temper[3], c, temper[5])
+					if not _telegraph(at, temper[4], temper[3], c, temper[5]):
+						c.gap = 0.45
+						c.state = GRAZE
+						return
 					c.state = SPRING
 					c.wait = temper[3]
 					var run := at - c.position
@@ -501,7 +504,9 @@ func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 				if gap < 4.4:
 					at = lead.position + (lead.velocity as Vector3) * 0.3
 				at = c.position + (at - c.position).limit_length(4.4)
-				_telegraph(at, 0.72, 0.66, c, 1.0)
+				if not _telegraph(at, 0.72, 0.66, c, 1.0):
+					c.gap = 0.45
+					return
 				c.state = STARTLE
 				c.wait = 0.48
 				c.spot = Vector3(at.x, 0, at.z)
@@ -693,7 +698,9 @@ func _dog(c: Creature, to: Vector3, gap: float) -> void:
 			if c.gap <= 0.0 and gap < 5.2 and _strikes.size() < 2:
 				var at: Vector3 = lead.position + (lead.velocity as Vector3) * LEAP_TIME * dice.randf_range(0.2, 0.7)
 				at = c.position + (at - c.position).limit_length(5.5)
-				_telegraph(at, LEAP_RADIUS, LEAP_TIME, c, 1.0)
+				if not _telegraph(at, LEAP_RADIUS, LEAP_TIME, c, 1.0):
+					c.gap = 0.45
+					return
 				c.state = STARTLE
 				c.wait = LEAP_TIME - 0.22
 				c.spot = Vector3(at.x, 0, at.z)
@@ -817,19 +824,28 @@ func _kick() -> void:
 	_kick_gap = 1.5
 	var at: Vector3 = lead.position + (lead.velocity as Vector3) * KICK_TIME * 0.35
 	at = best.global_position + (at - best.global_position).limit_length(2.4)
-	_telegraph(at, KICK_RADIUS, KICK_TIME, best, 1.0)
+	if not _telegraph(at, KICK_RADIUS, KICK_TIME, best, 1.0):
+		return
 	if best.is_in_group("crowd"):
 		best.state = best.STRIKE
 		best.wait = KICK_TIME + 0.2
 
 
-func _telegraph(at: Vector3, radius: float, time: float, who: Node3D, damage: float) -> void:
+## One readable attack per patch of street. Competing attackers recover before
+## trying again, so a kick cannot conceal a shorter peck at the same feet.
+func _telegraph(at: Vector3, radius: float, time: float, who: Node3D, damage: float) -> bool:
+	for strike in _strikes:
+		var other: DangerZone = strike.zone
+		if DangerZone.circle_contains(at, radius + other.danger_radius, other.danger_center):
+			return false
 	var zone: DangerZone = scene.crowd.new_zone(radius)
 	at.y = 0.0
 	zone.set_circle(at, radius, time)
 	zone.position = at
 	zone.activate()
 	_strikes.append({"zone": zone, "left": time, "time": time, "who": who, "radius": radius, "damage": damage})
+
+	return true
 
 
 func _step_strikes(delta: float) -> void:
@@ -932,7 +948,7 @@ func _draw(delta: float) -> void:
 		var struck := false
 		if c.hurt > 0.0:
 			var drawing := int((HURT - c.hurt) * 12.0)
-			struck = drawing == 0
+			struck = drawing == 0 and not UiKit.reduce_motion()
 			if not UiKit.reduce_motion():
 				squash = [Vector3(1.30, 0.62, 1.30), Vector3(0.86, 1.22, 0.86), Vector3(1.08, 0.94, 1.08)][mini(drawing, 2)]
 				tilt.z += [0.0, 0.30, -0.18][mini(drawing, 2)]

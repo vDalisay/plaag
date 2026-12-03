@@ -369,11 +369,12 @@ func _play_grid() -> void:
 
 
 func _play_film() -> void:
-	var film: Node = preload("res://scripts/vfx/vfx_film.gd").new()
+	var script: Script = preload("res://scripts/vfx/vfx_film.gd")
 	# --vfx-script=<path>: a film of one's own, extending vfx_film.gd.
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--vfx-script="):
-			film = load(a.trim_prefix("--vfx-script=")).new()
+			script = load(a.trim_prefix("--vfx-script="))
+	var film: Node = script.new()
 	film.vfx = self
 	film.kinds = _grid_kinds
 	for a in OS.get_cmdline_user_args():
