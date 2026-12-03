@@ -29,6 +29,9 @@ func cut(ink: Node) -> void:
 		them.figures.add("comet%d" % k, Meshes.comet(ink, k), 3)
 		them.figures.add("flame%d" % k, Meshes.flame(ink, k), 40)
 	them.figures.add("stone", Meshes.fallen_star(ink), 4)
+	for k in 4:
+		them.figures.add("rim%d" % k, Meshes.rim_cut(HURTS, k), 24)
+		them.figures.add("hatch%d" % k, Meshes.hatch(k), 60)
 	if not them.figures.pools.has("shade"):
 		them.figures.add("shade", Meshes.shade(ink), 6)
 
@@ -62,7 +65,9 @@ func _call() -> void:
 	if stars.size() >= 3:
 		return
 	var at: Vector3 = them.thick(15.0) + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
-	var zone: DangerZone = all.scene.crowd.new_zone(HURTS)
+	var zone := DangerZone.new()
+	zone.set_meta(&"own_mark", true)
+	all.scene.crowd.add_child(zone)
 	zone.set_circle(at, HURTS, WARN)
 	zone.position = at
 	zone.activate()
@@ -84,7 +89,7 @@ func _land(s: Dictionary) -> void:
 	if not them.figures:
 		return
 	var tree: SceneTree = all.get_tree()
-	all.InkEffects.play(tree, &"endless_crater", at, Vector3.ZERO, wide * 0.8)
+	all.InkEffects.play(tree, &"endless_litter", at, Vector3.ZERO, wide * 0.8)
 	all.InkEffects.play(tree, &"endless_wave", at, Vector3.ZERO, wide * 1.6)
 	all.InkEffects.play(tree, &"endless_collapse", at, Vector3.ZERO, 4.5)
 	all.InkEffects.play(tree, &"rat_splat", at, Vector3.ZERO, 3.2)
@@ -95,11 +100,41 @@ func _land(s: Dictionary) -> void:
 	GameFeel.hitstop(tree, 0.08, 0.15, 2)
 
 
+## Where it hurts the Lead Rat: a torn rim, cut anew, that no knife would call a
+## circle, and hatching that comes in over it row by row until it lands.
+func _warn(s: Dictionary) -> void:
+	var now := int(float(s.t) * 12.0)
+	var at: Vector3 = s.at + Vector3.UP * 0.2
+	var turn: float = s.turn
+	for k in 13:
+		if k > now * 3:
+			break
+		var a := turn + TAU * k / 13.0 + 0.07 * sin(k * 5.3)
+		var off := 1.0 + 0.045 * sin(k * 3.7 + turn * 9.0)
+		them.figures.place("rim%d" % posmod(k * 3 + now / 4, 4), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(off, 1, off)), at))
+	var lean := Basis(Vector3.UP, 0.62)
+	var rows := 11
+	var shown := clampf(float(now) / (WARN * 12.0), 0.0, 1.0) * rows
+	for k in rows:
+		# From the far side in, so that how full it is says how soon.
+		if k > shown:
+			break
+		var y := (k + 0.5) / rows * 2.0 - 1.0
+		var half := sqrt(maxf(0.0, 1.0 - y * y)) * HURTS * 0.86
+		var gap := 0.34 * sin(k * 2.9)
+		for part: Array in [[-1.0, gap - 0.12], [gap + 0.12, 1.0]]:
+			var long: float = (float(part[1]) - float(part[0])) * half
+			if long > 0.5:
+				var middle := Vector3((float(part[0]) + float(part[1])) * 0.5 * half, 0, y * HURTS * 0.86)
+				them.figures.place("hatch%d" % posmod(k + now / 6, 4), Transform3D(lean * Basis.from_scale(Vector3(long, 1, 1.15)), at + lean * middle))
+
+
 func _draw(s: Dictionary) -> void:
 	var t := floorf(float(s.t) * 12.0) / 12.0
 	var drawing := posmod(int(t * 12.0), 3)
 	var at: Vector3 = s.at
 	if t < WARN:
+		_warn(s)
 		# The shadow: in from the edge over the first second, then it waits and grows.
 		var u := clampf(t / (WARN - FLIGHT * 0.5), 0.0, 1.0)
 		var far := pow(1.0 - u, 1.6)

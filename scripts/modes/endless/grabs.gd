@@ -27,6 +27,7 @@ const WHIP_END := 17
 var arms: Node
 var deep: Node                      # deep_figures.gd, or null
 var taken := 0
+var most := MOST
 var _grabs: Array[Dictionary] = []
 
 
@@ -41,7 +42,7 @@ func count() -> int:
 ## Goes for somebody. `kind` is the cause of what it kills; `wet` limbs come out
 ## of water and break no paving.
 func reach_for(who: Node3D, root: Vector3, power: float, girth: float, kind: String, wet: bool) -> bool:
-	if _grabs.size() >= MOST or not is_instance_valid(who):
+	if _grabs.size() >= most or not is_instance_valid(who):
 		return false
 	var limb: Tentacles.Limb = null
 	if deep:
@@ -50,9 +51,11 @@ func reach_for(who: Node3D, root: Vector3, power: float, girth: float, kind: Str
 			return false
 		limb.root = Vector3(root.x, 0.0, root.z)
 		limb.girth = girth
-		limb.length = maxf(5.6 + girth * 3.0, root.distance_to(who.global_position) + 4.0)
+		limb.lifted = true
+		# Clear of the heads of whoever stands round it.
+		limb.length = maxf(7.4 + girth * 4.0, root.distance_to(who.global_position) + 5.0)
 	var g := {"limb": limb, "who": null, "root": Vector3(root.x, 0.0, root.z), "at": who.global_position, "t": 0.0, "drawing": -1, "power": power,
-		"size": 0.8 + girth * 0.8, "girth": girth, "kind": kind, "wet": wet, "side": 1.0 if randf() < 0.5 else -1.0, "held": false}
+		"size": 0.95 + girth * 0.9, "girth": girth, "kind": kind, "wet": wet, "side": 1.0 if randf() < 0.5 else -1.0, "held": false}
 	if who is Person and not (who as Person).held:
 		seize(who)
 		g.who = who
@@ -130,7 +133,7 @@ func _hold(g: Dictionary, first: int, now: int) -> bool:
 	for d in range(first, now + 1):
 		if d == 0:
 			if deep:
-				arms.thud(root, 1.6 * s, 0, 0.05)
+				_jolt(root, 1.6 * s, 0, 0.05)
 				if g.wet:
 					deep.splash(root, 0.9 * s, 1.6 * s)
 		elif d - swing_from in BLOWS:
@@ -138,7 +141,7 @@ func _hold(g: Dictionary, first: int, now: int) -> bool:
 			var hit := root + Vector3(side * 2.7 * s, 0, 0)
 			var struck: int = arms._sweep(hit, (1.5 + 0.5 * s) * arms.reach(), float(g.power), g.kind, 0, 7.0)
 			if deep:
-				arms.thud(hit, 1.5 + 0.5 * s, struck, 0.07)
+				_jolt(hit, 1.5 + 0.5 * s, struck, 0.07)
 				arms.InkEffects.play(arms.get_tree(), &"gore", hit, Vector3(side, 0, 0), 1.0)
 		elif d == down_from + 2:
 			arms._sweep(root, 1.6 * s * arms.reach(), float(g.power) * 0.6, g.kind, 0, 4.0)
@@ -184,6 +187,17 @@ func _hold(g: Dictionary, first: int, now: int) -> bool:
 	return false
 
 
+## What it breaks and throws up. No ring is printed over the limb itself.
+func _jolt(at: Vector3, radius: float, struck: int, shake: float) -> void:
+	if arms.thud_left > 0.0:
+		return
+	arms.thud_left = arms.THUD_GAP
+	arms.InkEffects.mark(arms.get_tree(), &"crack", at, randf() * TAU, radius * 0.5, 2.6)
+	arms.InkEffects.play(arms.get_tree(), &"endless_litter", at, Vector3.ZERO, radius)
+	if struck:
+		GameFeel.shake_camera(arms.get_tree(), minf(0.45, shake + struck * 0.012))
+
+
 ## The one in the coil: kicking, tilted the way they are thrown.
 func _carry(p: Person, at: Vector3, tilt: float, pose: int, now: int) -> void:
 	if not p.held:
@@ -200,12 +214,12 @@ func _flog(g: Dictionary, first: int, now: int) -> bool:
 	away.y = 0.0
 	for d in range(first, now + 1):
 		if d == 0 and deep:
-			arms.thud(root, 1.4 * float(g.size), 0, 0.05)
+			_jolt(root, 1.4 * float(g.size), 0, 0.05)
 		elif d == WHIP_HIT:
 			var hit: Vector3 = g.at
 			var struck: int = arms._sweep(hit, (1.5 + 0.5 * float(g.size)) * arms.reach(), float(g.power) * 2.0, g.kind, 0, 6.0)
 			if deep:
-				arms.thud(hit, 1.7, struck, 0.07)
+				_jolt(hit, 1.7, struck, 0.07)
 	if now >= WHIP_END:
 		return true
 	if deep == null:

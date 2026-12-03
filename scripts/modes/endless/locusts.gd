@@ -8,6 +8,7 @@ const STAYS := 11.0
 const SWARM := 190
 const ROOFS := 26
 const PACE := 6.5
+const CLEAR := 1.9              # round the Lead Rat
 
 var all: Node
 var them: RefCounted
@@ -146,6 +147,11 @@ func _draw(stacks: int) -> void:
 		# A few hang back along the way it came.
 		if k % 9 == 0:
 			p -= _heading * wide * (0.6 + 1.2 * v)
+		# They part round the Lead Rat, as the page sees it.
+		var off := Vector2(p.x - all.lead.position.x, p.z - all.lead.position.z - (p.y - 0.3) * 0.532)
+		if off.length() < CLEAR:
+			off = off.normalized() * CLEAR - off if off.length() > 0.05 else Vector2(CLEAR, 0)
+			p += Vector3(off.x, 0, off.y)
 		var along := Vector3(-sin(spin), 0.0, cos(spin) * 0.8) * (1.0 if k % 2 else -1.0)
 		# Mostly the way it flies, a little the way they all go.
 		along += _heading * 0.7

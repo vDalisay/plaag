@@ -37,6 +37,7 @@ class Limb extends RefCounted:
 	var length := 8.0
 	var girth := 0.6
 	var bulge := -1.0               # where along it something is being swallowed
+	var lifted := false             # small: cut over the crowd it works in
 	var points := PackedVector3Array()
 
 	func tip() -> Vector3:
@@ -107,6 +108,7 @@ func take() -> Limb:
 			limb.used = true
 			limb.shown = false
 			limb.bulge = -1.0
+			limb.lifted = false
 			return limb
 	return null
 
@@ -264,7 +266,7 @@ func flush() -> void:
 	var n := 0
 	for limb in _limbs:
 		if limb.used and limb.shown:
-			_mm.set_instance_custom_data(n, Color(limb.row, limb.seed_value, limb.length, 0))
+			_mm.set_instance_custom_data(n, Color(limb.row, limb.seed_value, limb.length, float(limb.lifted)))
 			n += 1
 	_mm.visible_instance_count = n
 	if n:
@@ -289,7 +291,9 @@ func _mesh() -> ArrayMesh:
 	for n in 26:
 		var s := 0.07 + 0.87 * pow(n / 25.0, 0.86)
 		for row: float in [-1.0, 1.0]:
-			_sucker(st, s + (0.012 if row > 0.0 else -0.004), row * (0.40 + 0.05 * sin(n * 2.3)))
+			_sucker(st, s + (0.012 if row > 0.0 else -0.004), row * (0.40 + 0.05 * sin(n * 2.3)), n)
+	# A third of the corners, where each is laid along the spine on its own.
+	st.index()
 	return st.commit()
 
 
@@ -310,7 +314,7 @@ func _skin(st: SurfaceTool, s: float, a: float) -> void:
 
 
 ## A cup standing off the skin: an ink wall, a bone lip, an ink mouth.
-func _sucker(st: SurfaceTool, s: float, a: float) -> void:
+func _sucker(st: SurfaceTool, s: float, a: float, n: int) -> void:
 	var r := taper(s)
 	var big := r * 0.27
 	var out := Vector3(cos(a), 0, sin(a))
@@ -327,6 +331,6 @@ func _sucker(st: SurfaceTool, s: float, a: float) -> void:
 			for c: Array in [[t, 0], [u, 0], [u, 1], [t, 0], [u, 1], [t, 1]]:
 				st.set_color(strip[4])
 				st.set_uv(Vector2(0, s))
-				st.set_uv2(Vector2.ZERO)
+				st.set_uv2(Vector2(0.0, 1.0 + n % 2))
 				st.set_normal((out + side * cos(c[0]) * 0.4).normalized())
 				st.add_vertex(place.call(c[0], strip[c[1] * 2], strip[c[1] * 2 + 1]))

@@ -7,7 +7,10 @@ const Tentacles := preload("res://scripts/modes/endless/tentacles.gd")
 const WATER := preload("res://shaders/ink/ink_deep_water.gdshader")
 const EYE := preload("res://shaders/ink/ink_deep_eye.gdshader")
 const POOLS := 28
-const DRY := 1.55                # the ground the Lead Rat keeps
+const DRY := 2.0                 # the ground the Lead Rat keeps
+const CROWD_RIM := preload("res://shaders/ink/ink_wet_crowd.gdshader")
+const RAT_RIM := preload("res://shaders/ink/ink_wet_rat.gdshader")
+const Crowd := preload("res://shaders/ink/ink_crowd.gdshader")
 const LIFE := 24
 const EYES := 14
 
@@ -16,6 +19,7 @@ var _water: MeshInstance3D
 var _sea: ShaderMaterial
 var _eye: ShaderMaterial
 var _gone: Array[Dictionary] = []
+var _rims: Array[ShaderMaterial] = []
 
 
 func setup(ink: Node, tentacles: Tentacles) -> void:
@@ -84,14 +88,43 @@ func eye(at: Vector3, size: float, open: float, look: Vector2, seed_value: float
 	place("eye", Transform3D(Basis(Vector3.UP, -tilt).scaled(Vector3(size, 1, size)), Vector3(at.x, 0.17, at.z)), Color(open, look.x, look.y, seed_value))
 
 
+## Black on black is lost: whoever stands in the water has a bone rim, the Crowd and
+## the Colony alike, and only there.
+func wet(scene: Node) -> void:
+	if not _rims.is_empty():
+		return
+	var rim: ShaderMaterial
+	for mm: MultiMesh in scene.crowd.figures._live.values():
+		var coat := mm.mesh.surface_get_material(0) as ShaderMaterial
+		if coat and coat.shader == Crowd:
+			rim = ShaderMaterial.new()
+			rim.shader = CROWD_RIM
+			for key: String in ["pose_points", "pose_normals", "pose_rows"]:
+				rim.set_shader_parameter(key, coat.get_shader_parameter(key))
+			coat.next_pass = rim
+			_rims.append(rim)
+	var fur := scene._colony._adult_mmi.material_override as ShaderMaterial
+	rim = ShaderMaterial.new()
+	rim.shader = RAT_RIM
+	for key: String in ["run_offsets", "body_field", "body_span", "body_most"]:
+		rim.set_shader_parameter(key, fur.get_shader_parameter(key))
+	fur.next_pass = rim
+	_rims.append(rim)
+
+
 func flood(lead: Vector3, pools_now: PackedVector4Array, eyes_now: PackedVector4Array, life_now: PackedVector4Array) -> void:
 	_water.visible = pools_now.size() > 0
 	if not _water.visible:
 		return
-	_sea.set_shader_parameter("dry", Vector3(lead.x, lead.z, DRY))
+	for m: ShaderMaterial in _rims + [_sea]:
+		m.set_shader_parameter("dry", Vector3(lead.x, lead.z, DRY))
 	_water.position = Vector3(snappedf(lead.x, 1.0), 0.12, snappedf(lead.z, 1.0))
 	for row: Array in [["pool", pools_now, POOLS], ["eye", eyes_now, EYES], ["life", life_now, LIFE]]:
 		var data: PackedVector4Array = row[1]
 		_sea.set_shader_parameter(row[0] + "_count", mini(data.size(), row[2]))
 		data.resize(row[2])
+		if row[0] == "pool":
+			for m in _rims:
+				m.set_shader_parameter("pool_count", mini(pools_now.size(), row[2]))
+				m.set_shader_parameter("pools", data)
 		_sea.set_shader_parameter("life" if row[0] == "life" else row[0] + "s", data)

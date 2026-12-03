@@ -10,13 +10,20 @@ extends RefCounted
 const Great := preload("res://scripts/modes/endless/great_limb.gd")
 const Grabs := preload("res://scripts/modes/endless/grabs.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const FRAME := 1.0 / 12.0
-const LIMBS := [3, 4, 5, 6, 7, 8]
+const LIMBS := [3, 3, 4, 5, 5, 6]
 const GIRTH := [0.58, 0.74, 0.92, 1.12, 1.32, 1.55]
-const FLOOD := [6.5, 8.5, 10.5, 13.0, 16.0, 20.0]
+const KING := 1.12              # one of them is the largest, and reads so
+const LESSER := 0.64
+## At its largest it takes half the page. The town stays the page.
+const FLOOD := [5.5, 6.6, 7.7, 8.8, 9.7, 10.5]
 const CULT := [0, 8, 12, 16, 20, 26]
-const EYE := [1.9, 2.3, 2.7, 3.1, 3.5, 4.0]
-const RING := 9                 # more eyes, at the last
+const EYE := [1.9, 2.2, 2.5, 2.8, 3.1, 3.4]
+const EYES := [1, 1, 1, 2, 2, 3]
+const DRY := 2.0                # the ground the Lead Rat keeps
+const SMALL := 4                # small limbs about at once, while it wakes
+const UNDER := 9                # drawings to go under
 const POOLS := 24
 const SURGE_GAP := 2.6
 const DEEP := 0.62              # how far people sink in it
@@ -46,6 +53,7 @@ var _rise_left := 0.0
 var _wrapping := 0
 var _slams := 0
 var _row := 0
+var _going: Array[Dictionary] = []
 
 
 func _init(owner: Node) -> void:
@@ -55,6 +63,9 @@ func _init(owner: Node) -> void:
 	lead = titan.lead
 	deep = arms.deep
 	arms.tree_exiting.connect(_let_go)
+	arms.grabs.most = SMALL
+	if deep:
+		deep.wet(scene)
 	_pools.append({"at": lead.position, "r": 0.6, "want": FLOOD[0], "pace": 6.0})
 
 
@@ -93,6 +104,7 @@ func tick(delta: float, _strike: bool) -> void:
 		for k in 1 + titan.stage / 3:
 			_drag_under()
 	_chant(delta)
+	_go_under(delta)
 	if deep:
 		_draw(delta)
 
@@ -109,15 +121,22 @@ func _flood(delta: float) -> void:
 	for i in range(_pools.size() - 1, -1, -1):
 		var pool := _pools[i]
 		var far: float = lead.position.distance_to(pool.at)
-		if i < _pools.size() - 1 and (far > want * 0.55 + 7.0 or i < _pools.size() - POOLS + 1):
-			pool.want = 0.0
-			pool.pace = 5.0
+		if pool.has("house"):
+			if far > 15.0:
+				pool.want = 0.0
+		elif i < _pools.size() - 1:
+			# What is behind the Lead Rat runs out into a tail.
+			pool.want = maxf(0.0, want - far * 1.15) if i > _pools.size() - POOLS else 0.0
+			pool.pace = 6.0
 		pool.r = move_toward(pool.r, pool.want, delta * float(pool.pace))
 		if pool.r <= 0.3 and pool.want <= 0.0:
 			_pools.remove_at(i)
 
 
 func in_water(pos: Vector3, margin := 0.4) -> bool:
+	var dry: Vector3 = pos - lead.position
+	if dry.x * dry.x + dry.z * dry.z < DRY * DRY:
+		return false
 	for pool in _pools:
 		var r: float = pool.r - margin
 		var off: Vector3 = pos - pool.at
@@ -164,7 +183,7 @@ func _bodies() -> void:
 
 # ------------------------------------------------------------------ the eyes
 func _eye_count() -> int:
-	return 1 + (RING if titan.stage >= 5 else 0)
+	return EYES[titan.stage]
 
 
 func _look(delta: float) -> void:
@@ -176,7 +195,7 @@ func _look(delta: float) -> void:
 		_call()
 	while eyes.size() < _eye_count():
 		var first := eyes.is_empty()
-		eyes.append({"at": _seat(eyes.size()), "size": EYE[0] if first else randf_range(1.5, 2.9), "open": 0.0, "want": 1.0, "blink": randf_range(1.0, 4.0), "look": Vector2.ZERO,
+		eyes.append({"at": _seat(eyes.size()), "size": EYE[0] if first else randf_range(1.5, 1.9), "open": 0.0, "want": 1.0, "blink": randf_range(1.0, 4.0), "look": Vector2.ZERO,
 			"seed": randf(), "tilt": 0.0 if first else randf_range(-0.35, 0.35), "late": 0.4 + (0.0 if first else 0.16 * eyes.size()), "great": first, "under": 0.0})
 	for i in eyes.size():
 		var e := eyes[i]
@@ -186,7 +205,7 @@ func _look(delta: float) -> void:
 		if e.great:
 			e.size = move_toward(e.size, EYE[titan.stage], delta * 0.8)
 		var off: Vector3 = e.at - lead.position
-		var lost := Vector2(off.x / 21.0, off.z / 14.5).length() > 1.0 or off.length() < 4.0 + float(e.size) * 0.6
+		var lost := Vector2(off.x / 16.0, off.z / 10.5).length() > 1.0 or Vector2(off.x / (2.4 + float(e.size)), off.z / (2.2 + 0.72 * float(e.size))).length() < 1.0
 		e.blink -= delta
 		if e.under > 0.0:
 			# Shut and sunk; it opens somewhere else.
@@ -219,10 +238,12 @@ func _seat(i: int) -> Vector3:
 		var at := lead.position
 		if i == 0:
 			var a := randf_range(-1.15, 1.15) + 0.5 * signf(scene._colony.heading.x)
-			at += Vector3(sin(a) * 1.25, 0, -cos(a)) * (5.2 + size * 1.05 + randf() * 1.5)
+			at += Vector3(sin(a) * 1.3, 0, -cos(a)) * (3.2 + size * 0.95 + randf() * 0.8)
 		else:
-			var a := TAU * (i + randf_range(-0.35, 0.35)) / RING
-			at += Vector3(cos(a) * randf_range(12.0, 18.5), 0, sin(a) * randf_range(8.0, 12.0)) + scene._colony.heading * 3.0
+			# One low on either side of the great one, in the water's own edge.
+			var a := (0.5 if i == 1 else PI - 0.5) + randf_range(-0.45, 0.45)
+			var wide: float = FLOOD[titan.stage]
+			at += Vector3(cos(a) * wide * randf_range(0.72, 0.9), 0, sin(a) * wide * randf_range(0.6, 0.8))
 		var cost := randf() * 0.5
 		for probe: Vector3 in [Vector3.ZERO, Vector3(size * 0.7, 0, 0), Vector3(-size * 0.7, 0, 0), Vector3(0, 0, size * 0.5), Vector3(0, 0, -size * 0.4)]:
 			cost += float(scene._colony.nav.is_blocked_xy(at.x + probe.x, at.z + probe.z))
@@ -318,7 +339,7 @@ func _will(delta: float) -> void:
 		if great.wait > 0.0:
 			continue
 		great.wait = randf_range(0.5, 1.3) * maxf(0.45, 1.0 - 0.09 * titan.stage) * arms.haste()
-		if titan.stage >= 1 and _wrapping < 2 + titan.stage / 3 and randf() < 0.30 and _take_house(great):
+		if titan.stage >= 1 and not great.king and _wrapping < 1 + titan.stage / 3 and limbs.size() <= LIMBS[titan.stage] and randf() < 0.30 and _take_house(great):
 			continue
 		var target: Node3D = arms.any(great.limb.root, great.reach())
 		if target == null:
@@ -332,7 +353,10 @@ func _will(delta: float) -> void:
 
 
 func _raise() -> void:
-	var g := girth()
+	var king := true
+	for other in limbs:
+		king = king and not other.king
+	var g := girth() * (KING if king else LESSER)
 	var length: float = 5.0 + g * 8.2
 	var best := Vector3.INF
 	var best_cost := INF
@@ -343,6 +367,8 @@ func _raise() -> void:
 		var cost := randf() * 1.5
 		if scene._colony.nav.is_blocked_xy(at.x, at.z):
 			cost += 4.0
+		if not in_water(at, -0.8):
+			cost += 2.0
 		# Never between the page and the Lead Rat, where its whole length would hang over it.
 		var off := at - lead.position
 		if off.z > 0.5 and absf(off.x) < 4.0 + g * 1.5:
@@ -355,7 +381,8 @@ func _raise() -> void:
 	var out := best - lead.position
 	var great := Great.new()
 	great.owner = self
-	if great.rise(arms.limbs, best, atan2(out.x, out.z), g * randf_range(0.82, 1.12), length * randf_range(0.88, 1.1)):
+	great.king = king
+	if great.rise(arms.limbs, best, atan2(out.x, out.z), g * (1.0 if king else randf_range(0.85, 1.1)), length * randf_range(0.9, 1.08)):
 		great.wait = randf_range(0.2, 0.9)
 		limbs.append(great)
 
@@ -402,7 +429,7 @@ func broke_out(great: Great) -> void:
 	arms._sweep(great.limb.root, 1.2 + great.limb.girth * 1.6, power(), "deep", 0, 10.0)
 	if arms.figures:
 		deep.splash(great.limb.root, great.limb.girth * 1.5, 2.6 + great.limb.girth, 0.6)
-		arms.InkEffects.play(scene.get_tree(), &"endless_crater", great.limb.root, Vector3.ZERO, 1.4 + great.limb.girth * 1.5)
+		arms.InkEffects.play(scene.get_tree(), &"endless_litter", great.limb.root, Vector3.ZERO, 1.4 + great.limb.girth * 1.5)
 		GameFeel.shake_camera(scene.get_tree(), 0.05 + 0.06 * great.limb.girth)
 
 
@@ -433,7 +460,7 @@ func _lane(great: Great, from: float, to: float, mark: bool) -> void:
 		arms._sweep(at, wide, power() * 2.2, "deep", 0, 9.0 + 4.0 * limb.girth)
 		if mark and arms.figures and k == 1:
 			arms.InkEffects.mark(scene.get_tree(), &"crack", at, limb.yaw, wide * 0.7, 3.0)
-			arms.InkEffects.play(scene.get_tree(), &"endless_crater", at, Vector3.ZERO, wide * 1.15)
+			arms.InkEffects.play(scene.get_tree(), &"endless_litter", at, Vector3.ZERO, wide * 1.15)
 			if in_water(at):
 				deep.splash(at + ahead.rotated(Vector3.UP, PI * 0.5) * wide * 0.6, 0.8 * wide, 1.5, 0.42)
 				deep.splash(at - ahead.rotated(Vector3.UP, PI * 0.5) * wide * 0.6, 0.7 * wide, 1.3, 0.42)
@@ -472,7 +499,7 @@ func pulled(great: Great) -> void:
 	for person in house.living_occupants():
 		person.get_node("Infection").bite(1000.0, 0.0)
 	arms._sweep(Vector3(middle.x, 0, middle.z), 6.0, power() * 2.4, "deep", 0, 12.0)
-	_pools.insert(0, {"at": Vector3(middle.x, 0, middle.z), "r": 1.0, "want": 5.6, "pace": 9.0})
+	_pools.insert(0, {"at": Vector3(middle.x, 0, middle.z), "r": 1.0, "want": 4.2, "pace": 9.0, "house": true})
 	if arms.figures:
 		arms.InkEffects.play(scene.get_tree(), &"endless_collapse", middle, Vector3.ZERO, 4.0)
 		arms.InkEffects.play(scene.get_tree(), &"endless_wave", Vector3(middle.x, 0, middle.z), Vector3.ZERO, 7.0)
@@ -502,7 +529,42 @@ func _drag_under() -> void:
 		return
 	var at := p.global_position
 	var wet := in_water(at)
-	arms.grabs.reach_for(p, at + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 1.2, power() * 0.5, 0.24 + 0.03 * titan.stage, "deep", wet)
+	if wet and p is Person and not (p as Person).held:
+		# What has them by the foot is not seen.
+		Grabs.seize(p)
+		(p as Person).held_pose = Figures.RUN
+		_going.append({"who": p, "t": 0.0, "at": at, "drawing": -1})
+		if deep:
+			deep.splash(at, 0.55, 1.0, 0.4)
+	else:
+		arms.grabs.reach_for(p, at + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 1.2, power() * 0.5, 0.40 + 0.03 * titan.stage, "deep", wet)
+
+
+## Straight down, arms up, over nine drawings. Twice they come up again a little.
+func _go_under(delta: float) -> void:
+	for i in range(_going.size() - 1, -1, -1):
+		var g := _going[i]
+		var p: Person = g.who
+		g.t += delta
+		var now := int(float(g.t) * 12.0)
+		if not p.held:
+			_going.remove_at(i)
+			continue
+		if now == int(g.drawing):
+			continue
+		g.drawing = now
+		if now >= UNDER:
+			if deep:
+				deep.splash(g.at, 0.45, 0.7, 0.35)
+			Grabs.drown(arms, p, "deep")
+			drowned += 1
+			_going.remove_at(i)
+			continue
+		var down: float = [-0.5, -0.9, -0.75, -1.05, -1.3, -1.15, -1.5, -1.9, -2.3][now]
+		p.position = Vector3(g.at.x, 0.0, g.at.z)
+		p.held_pose = Figures.RUN + now % 6
+		var turn := Basis(Vector3.RIGHT, -0.35) * Basis(Vector3.BACK, 0.16 * (1.0 if now % 2 else -1.0)) * Basis(Vector3.UP, p.yaw)
+		p.held_xf = Transform3D(turn.scaled(Vector3.ONE * p.size), Vector3(g.at.x, down, g.at.z))
 
 
 # ------------------------------------------------------------------ as drawn
@@ -529,12 +591,15 @@ func _draw(_delta: float) -> void:
 		pools.append(Vector4(pool.at.x, pool.at.z, pool.r, 0))
 	for e in eyes:
 		if pools.size() < 28 and e.late <= 0.0 and e.under <= 0.0:
-			pools.append(Vector4(e.at.x, e.at.z, float(e.size) * 1.75 * float(e.open) + 0.4, 0))
+			pools.append(Vector4(e.at.x, e.at.z, float(e.size) * 1.15 * float(e.open) + 0.4, 0))
 	var life := PackedVector4Array()
 	for great in limbs:
 		if great.limb:
 			life.append(Vector4(great.limb.root.x, great.limb.root.z, great.limb.girth * 3.4, 0))
-	life.append(Vector4(lead.position.x, lead.position.z, 2.2, 0))
+	# Whatever else is in it, and is not of the Crowd, stirs a wide pale wake.
+	for boss: Variant in scene.crowd.bosses:
+		if is_instance_valid(boss) and life.size() < 12 and in_water(boss.position):
+			life.append(Vector4(boss.position.x, boss.position.z, 3.0, 0))
 	for c in cult:
 		if life.size() < 18:
 			life.append(Vector4(c.at.x, c.at.z, 1.4, 0))

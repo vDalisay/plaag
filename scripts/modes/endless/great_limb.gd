@@ -31,6 +31,7 @@ var t := 0.0
 var drawing := -1
 var wait := 0.0
 var side := 1.0
+var king := false               # the largest of them
 var facing := 0.0                   # where it looked before
 var lot := {}
 var house: Node3D

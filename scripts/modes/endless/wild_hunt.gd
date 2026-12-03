@@ -1,6 +1,6 @@
 extends RefCounted
-## The Wild Hunt. One street goes quiet, and a red lane runs the length of it. Then
-## hounds, and riders after them, and the horned one, out of one wall and into
+## The Wild Hunt. One street goes quiet, and two torn red edges are cut down the
+## length of it, and hooves run between them with nothing on them. Then hounds, and riders after them, and the horned one, out of one wall and into
 ## the other, through whatever is there.
 
 const Meshes := preload("res://scripts/modes/endless/calamity_meshes.gd")
@@ -45,6 +45,12 @@ func cut(ink: Node) -> void:
 			them.figures.add("%s%d" % [key, k + 4], Meshes.mirrored(row[key][0]), row[key][1])
 
 
+	for k in 4:
+		them.figures.add("lane%d" % k, Meshes.lane_edge(k), 40)
+	for k in 2:
+		them.figures.add("hoof%d" % k, Meshes.hoof(k), 48)
+
+
 func tick(delta: float, stacks: int) -> void:
 	left -= delta
 	if left <= 0.0:
@@ -65,8 +71,11 @@ func tick(delta: float, stacks: int) -> void:
 		if float(h.t) > WARN + (REACH * 2.0 + LENGTH) / SPEED + 0.2:
 			hunts.remove_at(i)
 			continue
-		if them.figures and h.t >= WARN:
-			_draw(h)
+		if them.figures:
+			if h.t >= WARN:
+				_draw(h)
+			else:
+				_warn(h)
 
 
 func _call() -> void:
@@ -87,14 +96,9 @@ func _call() -> void:
 	var ahead := Vector3(way, 0, 0)
 	var zone := Lane.new()
 	zone.name = "HuntLane"
+	zone.set_meta(&"own_mark", true)
 	zone.half = HALF
 	zone.ahead = ahead
-	# What says how wide the lane is printed.
-	var strip := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(HALF * 2.0, 0.02, REACH * 2.0)
-	strip.mesh = box
-	zone.add_child(strip)
 	all.scene.crowd.add_child(zone)
 	zone.global_transform = Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)), middle)
 	zone.set_circle(middle, REACH, WARN)
@@ -126,13 +130,38 @@ func _ride(h: Dictionary, delta: float, stacks: int) -> void:
 			var at: Vector3 = h.at + Vector3(x * way, 0, 0)
 			# They are thrown on ahead of it, off both sides.
 			all._sweep(at, (HALF + 0.3) * all.reach(), power, "hunt", 0, 15.0)
-			if them.figures and back == 18.0:
-				all.InkEffects.play(all.get_tree(), &"stomp", at)
 	if absf(run - 2.0) < REACH:
 		for row: Array in them.houses(h.at + Vector3((run - 2.0) * way, 0, 0), 4.2):
 			var house: Node3D = row[1]
 			if absf((row[0].root as Node3D).global_position.z - float(h.at.z)) < HALF + 1.6:
 				them.crush(house)
+
+
+## Two edges run down the street from where they come, and are cut anew as they
+## wait. Between them go the hooves: two horses abreast, four and four.
+func _warn(h: Dictionary) -> void:
+	var now := int(float(h.t) * 12.0)
+	var way: float = h.way
+	var out := clampf((now + 1.0) / 5.0, 0.0, 1.0)
+	for k in 15:
+		var u := (k + 0.5) / 15.0
+		if u > out:
+			break
+		for side: float in [-1.0, 1.0]:
+			var cut := posmod(k * 7 + (2 if side > 0.0 else 0) + now / 3, 4)
+			var slip := 0.35 * sin(k * 2.4 + side)
+			var basis := Basis.from_scale(Vector3(way, 1, -side))
+			them.figures.place("lane%d" % cut, Transform3D(basis, h.at + Vector3((lerpf(-REACH, REACH, u) + slip) * way, 0.2, side * HALF)))
+	var front := REACH * 2.0 * float(now) / (WARN * 12.0)
+	for k in 46:
+		var far := k * 1.15
+		if far > front or far < front - 15.0:
+			continue
+		var pair := k % 4
+		var track := (-1.15 if k % 8 < 4 else 1.15) + (0.34 if pair % 2 else -0.34)
+		# The last of them are filling in again.
+		var size := clampf((15.0 - front + far) / 4.0, 0.25, 1.0) * 1.5
+		them.figures.place("hoof%d" % (k % 2), Transform3D(Basis(Vector3.UP, 0.25 * sin(k * 3.1)) * Basis.from_scale(Vector3(size * way, 1, size)), h.at + Vector3((far - REACH) * way, 0.2, track)))
 
 
 func _draw(h: Dictionary) -> void:

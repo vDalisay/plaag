@@ -1,7 +1,7 @@
 // One limb of the Drowned God. The mesh is a straight tentacle whose Y is the
 // share of its length; the spine texture lays it where the pose wants it, two
 // rows a limb: joints (xyz, girth) and the way its suckers look (xyz).
-// INSTANCE_CUSTOM: x its first row, y seed, z how long it is.
+// INSTANCE_CUSTOM: x its first row, y seed, z how long it is, w 1 when it is small.
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
@@ -40,6 +40,10 @@ void vertex() {
 		COLOR.rgb = ink_srgb_to_linear(COLOR.rgb);
 	}
 	int row = int(INSTANCE_CUSTOM.x + 0.5);
+	// A small one keeps every other sucker, and they are larger.
+	if (INSTANCE_CUSTOM.w > 0.5 && UV2.y > 1.5) {
+		VERTEX.xz = vec2(0.0);
+	}
 	float s = VERTEX.y;
 	vec4 at = along(row, s);
 	vec3 t = normalize(along(row, s + 0.012).xyz - along(row, s - 0.012).xyz + vec3(0.0, 1e-5, 0.0));
@@ -55,9 +59,9 @@ void vertex() {
 	VERTEX = at.xyz + (n * VERTEX.x + b * VERTEX.z) * at.w;
 	NORMAL = out_dir;
 	// A small limb is cut over the crowd it works in, as grabs.gd carries whom it has.
-	VERTEX += over * (1.0 - smoothstep(0.50, 0.58, joint(row, 0).w));
+	VERTEX += over * INSTANCE_CUSTOM.w;
 #ifdef RIM
-	VERTEX += out_dir * rim_width * (0.3 + 0.7 * smoothstep(0.05, 0.9, at.w * (1.0 - 0.8 * s)));
+	VERTEX += out_dir * rim_width * max(0.3 + 0.7 * smoothstep(0.05, 0.9, at.w * (1.0 - 0.8 * s)), 0.8 * INSTANCE_CUSTOM.w);
 #endif
 	v_out = out_dir;
 }

@@ -181,6 +181,9 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 		var zone := z as DangerZone
 		if zone == null or n >= _warnings.cap:
 			continue
+		# Whoever made it prints its warning itself (the calamities).
+		if zone.has_meta(&"own_mark"):
+			continue
 		var id := zone.get_instance_id()
 		var left := zone.danger_time_left
 		var t := -1.0

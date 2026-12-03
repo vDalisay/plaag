@@ -469,3 +469,97 @@ static func rider(figures: Node, drawing: int, horned: bool) -> ArrayMesh:
 		plate(man, PackedVector2Array([seat + Vector2(2.6, 0.86), seat + Vector2(3.6, 0.56), seat + Vector2(2.6, 0.44), seat + Vector2(2.8, 0.64)]), 0.14, BONE, 0.24)
 		_cut_out(man, [seat + Vector2(0.30, 1.10), seat + Vector2(0.50, 0.62), seat + Vector2(0.92, 0.80)], [0.34, 0.26, 0.16], 0.24, 0.26)
 	return _bind(figures, [[b, INK, 0.085], [man, INK, 0.0], [cuts, INK, 0.0]])
+
+
+# ------------------------------------------------------------------ warnings
+const PRINT := preload("res://shaders/ink/ink_print.gdshader")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
+## As the printed marks have them.
+const WARN_RED := Color(0.60, 0.16, 0.12)
+const WARN_BONE := Color(0.93, 0.87, 0.74)
+static var _print: ShaderMaterial
+
+
+## Shapes of the ground, X along and Y down the page, one over the other.
+static func laid(layers: Array) -> ArrayMesh:
+	if _print == null:
+		_print = ShaderMaterial.new()
+		_print.shader = PRINT
+		_print.render_priority = Layers.TELEGRAPH
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row: Array in layers:
+		var shape: PackedVector2Array = row[0]
+		for i in Geometry2D.triangulate_polygon(shape):
+			st.set_color(row[1])
+			st.add_vertex(Vector3(shape[i].x, 0, shape[i].y))
+	st.set_material(_print)
+	return st.commit()
+
+
+## A red cut with a bone edge to it.
+static func _warned(bones: Array, reds: Array, path: Array, widths: Array, edge := 0.085) -> void:
+	var shape := stroke(path, widths)
+	for ring in Geometry2D.offset_polygon(shape, edge, Geometry2D.JOIN_MITER):
+		if not Geometry2D.is_polygon_clockwise(ring):
+			bones.append([ring, WARN_BONE])
+	reds.append([shape, WARN_RED])
+
+
+## A length of the lane's edge, the lane below it: one long cut of the knife that
+## never runs quite straight, and a few short ones in from it.
+static func lane_edge(drawing: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 300 + drawing
+	var bones := []
+	var reds := []
+	var path := []
+	var widths := []
+	for k in 6:
+		var u := k / 5.0
+		path.append(Vector2(lerpf(-1.62, 1.62, u) + rng.randf_range(-0.1, 0.1), rng.randf_range(-0.13, 0.13)))
+		widths.append(0.02 if k in [0, 5] else rng.randf_range(0.16, 0.40))
+	_warned(bones, reds, path, widths)
+	for k in [2, 0, 3, 1][drawing]:
+		var x := -1.2 + 0.8 * k + rng.randf_range(-0.35, 0.35)
+		var long := rng.randf_range(0.4, 1.25)
+		_warned(bones, reds, [Vector2(x, 0.22), Vector2(x + long * 0.36, 0.22 + long * 0.55), Vector2(x + long * 0.62, 0.22 + long)], [0.15, 0.10, 0.01], 0.06)
+	return laid(bones + reds)
+
+
+## One hoof, going along X.
+static func hoof(drawing: int) -> ArrayMesh:
+	var bones := []
+	var reds := []
+	var w := 0.02 * drawing
+	_warned(bones, reds, [Vector2(-0.30, -0.17 - w), Vector2(-0.02, -0.25), Vector2(0.24, -0.15), Vector2(0.31, 0.01 + w), Vector2(0.23, 0.17), Vector2(-0.04, 0.25), Vector2(-0.27, 0.16 + w)], [0.07, 0.13, 0.16, 0.17, 0.16, 0.13, 0.07], 0.06)
+	return laid(bones + reds)
+
+
+## A length of a torn rim round `radius`, its middle at X = radius.
+static func rim_cut(radius: float, drawing: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 400 + drawing
+	var bones := []
+	var reds := []
+	var span := 1.15 / radius
+	var path := []
+	var widths := []
+	for k in 6:
+		var a := lerpf(-span, span, k / 5.0)
+		path.append(Vector2.from_angle(a) * (radius + rng.randf_range(-0.14, 0.14) + 0.16 * (k / 5.0 - 0.5) * (1.0 if drawing % 2 else -1.0)))
+		widths.append(0.02 if k in [0, 5] else rng.randf_range(0.14, 0.32))
+	_warned(bones, reds, path, widths)
+	for k in 1 + drawing % 2:
+		var a := rng.randf_range(-span, span) * 0.7
+		var long := rng.randf_range(0.5, 0.95)
+		var foot := Vector2.from_angle(a) * (radius - 0.26)
+		_warned(bones, reds, [foot, Vector2.from_angle(a + 0.04) * (radius - 0.26 - long * 0.5), Vector2.from_angle(a + 0.02) * (radius - 0.26 - long)], [0.15, 0.10, 0.01], 0.06)
+	return laid(bones + reds)
+
+
+## A single cut of hatching, one across.
+static func hatch(drawing: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 500 + drawing
+	return laid([[stroke([Vector2(-0.5, 0.0), Vector2(-0.15, rng.randf_range(-0.05, 0.05)), Vector2(0.2, rng.randf_range(-0.05, 0.05)), Vector2(0.5, 0.0)], [0.01, 0.10, 0.12, 0.01]), WARN_RED]])

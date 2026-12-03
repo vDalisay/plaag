@@ -52,12 +52,20 @@ void fragment() {
 	float lap = 0.12 * sin(t * 2.1 + ink_noise(p * 0.5) * 9.0);
 	float edge = shore + torn + lap;
 	// It draws back from the Lead Rat, which stands on pale ground and is never lost.
-	edge = min(edge, 1.3 * (distance(p, dry.xy) - dry.z - 0.6 * (ink_noise(p * 1.5 + floor(t * 4.0) * 0.3) - 0.5)));
+	// Bare paper, whatever lies under it: blood, a ditch or the canal.
+	float land = distance(p, dry.xy) - dry.z - 0.9 * (ink_noise(p * 1.1 + floor(t * 3.0) * 0.3) - 0.5) - 0.25 * (ink_noise(p * 4.0) - 0.5);
 	if (edge < 0.0) {
 		discard;
 	}
+	edge = min(edge, 1.2 * land);
 	vec3 col = ink.rgb;
 	float light = 0.0;
+	if (land < 0.0) {
+		// Short cuts run in from its torn edge.
+		float a = atan(p.y - dry.y, p.x - dry.x) * 7.0;
+		float cut = pen(fract(a) - 0.5, 0.16 * smoothstep(-0.55, -0.05, land)) * step(0.35, ink_hash21(vec2(floor(a), 2.0))) * smoothstep(-0.5, -0.45, land);
+		ALBEDO = mix(bone.rgb, ink.rgb, cut);
+	} else {
 
 	// Ripples: long, along the screen, bending round each other, breaking up.
 	float bend = 1.5 * ink_noise(p * vec2(0.16, 0.3) + vec2(t * 0.05, 0.0)) + 0.3 * sin(p.x * 0.5 + p.y * 0.35 + t * 0.6);
@@ -113,6 +121,7 @@ void fragment() {
 	light = max(light, max(foam, second));
 	col = mix(col, bone.rgb, light);
 	ALBEDO = col;
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

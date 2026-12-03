@@ -28,7 +28,7 @@ func power() -> float:
 
 
 func girth() -> float:
-	return 0.30 + 0.04 * arms.effects.amount("deep") + (0.06 if arms.effects.amount("deep_evolved") else 0.0) + 0.012 * arms.tier()
+	return 0.42 + 0.04 * arms.effects.amount("deep") + (0.06 if arms.effects.amount("deep_evolved") else 0.0) + 0.012 * arms.tier()
 
 
 func tick(delta: float) -> void:
