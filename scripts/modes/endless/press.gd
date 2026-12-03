@@ -8,7 +8,7 @@ const EVERY := 3.3
 const FORM := 0.16
 const RUSH := 0.42
 const BITE := 0.16
-const MOST := 150               # rats of ours it moves at once
+const MOST := 96                # distinct Adults in all ranks together
 
 var arms: Node
 var scene: Node
@@ -19,7 +19,14 @@ var _carried := {}
 
 func _init(owner: Node) -> void:
 	arms = owner
-	scene = arms.scene
+
+
+func release() -> void:
+	ranks.clear()
+	for id: int in _carried:
+		if is_instance_id_valid(id):
+			instance_from_id(id).position.y = 0.0
+	_carried.clear()
 
 
 func power() -> float:
@@ -55,18 +62,27 @@ func tick(delta: float) -> void:
 func _form(wait: float, shoves: bool) -> void:
 	var ids: PackedInt32Array = scene._colony.sim.rat_ids()
 	var wide := width()
-	var files := mini(clampi(roundi(wide / 0.92), 3, 40), ids.size())
-	var moved := 0
+	var busy := {}
 	for r in ranks:
-		moved += (r.ids as Array).size()
-	var deep := 2 if files * 2 <= mini(ids.size(), MOST - moved) else 1
-	if files == 0 or moved + files > MOST:
+		for id: int in r.ids:
+			busy[id] = true
+	var files := clampi(roundi(wide / 0.92), 3, 32)
+	var room := mini(files * (1 if shoves else 2), MOST - busy.size())
+	if room <= 0 or ids.is_empty():
 		return
 	var mine := []
 	var first := randi() % ids.size()
-	for n in files * deep:
-		mine.append(ids[(first + n * maxi(1, ids.size() / (files * deep))) % ids.size()])
-	ranks.append({"wait": wait, "t": 0.0, "ids": mine, "files": files, "shoves": shoves, "hit": {}, "at": Vector3.INF, "dir": Vector3.FORWARD,
+	for n in ids.size():
+		var id := ids[(first + n) % ids.size()]
+		if not busy.has(id) and not scene._colony.sim.rat_is_pup(id):
+			mine.append(id)
+			if mine.size() == room:
+				break
+	if mine.is_empty():
+		return
+	files = mini(files, mine.size())
+	var spacing := minf(1.6, wide / files)
+	ranks.append({"wait": wait, "t": 0.0, "ids": mine, "files": files, "spacing": spacing, "shoves": shoves, "hit": {}, "at": Vector3.INF, "dir": Vector3.FORWARD,
 		"far": (6.5 + 0.11 * wide + 1.2 * arms.effects.amount("press")) * arms.reach(), "ends": PackedFloat32Array(), "done": 0.0})
 
 
@@ -86,12 +102,16 @@ func _set_off(r: Dictionary) -> void:
 			far += 1.0
 		ends.append(minf(far, r.far))
 	r.ends = ends
+	var starts := PackedVector3Array()
+	for id: int in r.ids:
+		starts.append(scene._colony.sim.rat_position(id) if scene._colony.sim.has_rat(id) else r.at)
+	r.starts = starts
 
 
 func _place(r: Dictionary, file: int, along: float) -> Vector3:
 	var dir: Vector3 = r.dir
-	var off: float = (file - (r.files - 1) * 0.5) * 0.92
-	var bow: float = absf(off) / maxf(1.0, r.files * 0.46)
+	var off: float = (file - (r.files - 1) * 0.5) * r.spacing
+	var bow: float = absf(off) / maxf(1.0, r.files * r.spacing * 0.5)
 	return r.at + dir * (along - bow * bow * 0.06 * r.files) + Vector3(-dir.z, 0, dir.x) * off
 
 
@@ -110,17 +130,26 @@ func _run(r: Dictionary, delta: float) -> bool:
 	var yaw := atan2(-dir.x, -dir.z)
 	var ids: Array = r.ids
 	var biting := t > FORM + RUSH
+	var living := 0
 	for n in ids.size():
 		var f: int = n % int(r.files)
 		var row: int = n / int(r.files)
 		var along := lerpf(1.0, r.ends[f], rush) - row * 0.85 + 0.22 * sin(n * 2.4)
 		var p := _place(r, f, along)
-		if sim.has_rat(ids[n]):
-			sim.set_rat_position(ids[n], p)
+		if not sim.has_rat(ids[n]):
+			continue
+		living += 1
+		p = (r.starts[n] as Vector3).lerp(p, smoothstep(0.0, FORM, t))
+		if scene._colony.nav.is_blocked_xy(p.x, p.z):
+			var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(p.x, p.z))
+			p = Vector3(flat.x, 0, flat.y)
+		sim.set_rat_position(ids[n], p)
 		if arms.figures:
-			var hop := 0.22 * absf(sin(arms.clock * 16.0 + n * 1.3))
+			var hop := 0.22 * absf(sin(floorf(arms.clock * 12.0) / 12.0 * 16.0 + n * 1.3))
 			var snap := 0.45 * sin(PI * clampf((t - FORM - RUSH) / BITE, 0.0, 1.0)) if biting else 0.0
 			arms.figures.draw_body("rat", p + dir * snap * 1.6 + Vector3.UP * (hop + snap), yaw + 0.12 * sin(n * 1.7), 0.0, (1.35 + 0.35 * minf(1.0, t / FORM)) * (1.0 + 0.1 * sin(n * 3.1)), snap * 0.5)
+	if living == 0:
+		return true
 	if rush > 0.0 and rush < 1.0 or biting and r.done <= 0.0:
 		_bite_along(r, rush, delta)
 	if biting and r.done <= 0.0:
@@ -133,7 +162,7 @@ func _bite_along(r: Dictionary, rush: float, delta: float) -> void:
 	var dir: Vector3 = r.dir
 	var cross := Vector3(-dir.z, 0, dir.x)
 	var mid: Vector3 = _place(r, r.files / 2, lerpf(1.0, r.far, rush))
-	var half: float = r.files * 0.46 + 0.9
+	var half: float = r.files * r.spacing * 0.5 + 0.9
 	arms.blast_at = mid - dir * 2.0
 	arms.blast_force = 6.0
 	var p0 := power()
@@ -144,7 +173,7 @@ func _bite_along(r: Dictionary, rush: float, delta: float) -> void:
 		var across := off.dot(cross)
 		if absf(across) > half:
 			continue
-		var f := clampi(roundi(across / 0.92 + (r.files - 1) * 0.5), 0, r.files - 1)
+		var f := clampi(roundi(across / r.spacing + (r.files - 1) * 0.5), 0, r.files - 1)
 		var along: float = lerpf(1.0, r.ends[f], rush)
 		var gap: float = (p.position - _place(r, f, along)).dot(dir)
 		if gap < -1.6 or gap > 1.1:
@@ -163,7 +192,7 @@ func _bite_along(r: Dictionary, rush: float, delta: float) -> void:
 
 ## The whole line shuts at once.
 func _snap(r: Dictionary) -> void:
-	var spots := clampi(roundi(r.files * 0.92 / 4.5), 1, 5)
+	var spots := clampi(roundi(r.files * r.spacing / 4.5), 1, 5)
 	for n in spots:
 		var f := clampi(roundi((n + 0.5) / spots * r.files), 0, r.files - 1)
 		var p := _place(r, f, r.ends[f] + 0.8)

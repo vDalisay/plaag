@@ -111,6 +111,7 @@ func setup(owner_effects: Node) -> void:
 	add_child(titan)
 	add_child(giants)
 	press.scene = scene
+	scene.director.round_ended.connect(func(_reason): press.release())
 	titan.setup(self)
 	giants.setup(self)
 
@@ -125,6 +126,8 @@ func overflow(count := 1) -> void:
 	giants.feed(count * (2 if effects.amount("knot") else 1))
 
 func transform_into(key: String) -> void:
+	if key == "tide":
+		press.release()
 	form = key
 	mortar_left = 0.0
 	runner_left = 0.0
