@@ -111,7 +111,9 @@ func _process(delta: float) -> void:
 			landed.emit(f[0], f[1])
 		else:
 			i += 1
-	queue_redraw()
+	var cam := get_viewport().get_camera_3d()
+	if Run.mode != "endless" or cam == null or cam.size < 55.0 or floori(_time * 24.0) != floori((_time - delta) * 24.0):
+		queue_redraw()
 
 
 # ---------------------------------------------------------------------- API
@@ -185,6 +187,7 @@ func flash_hit(origin := Vector3.INF, feet := Vector3.ZERO) -> void:
 	_vignette = WOUND_TIME
 	_wound_until = Time.get_ticks_msec() + roundi(WOUND_TIME * 1000.0)
 	_wound_edge = Vector2.ZERO
+	queue_redraw()
 	var cam := get_viewport().get_camera_3d()
 	if cam and origin.is_finite():
 		var off := cam.unproject_position(origin) - cam.unproject_position(feet)
@@ -336,8 +339,9 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 func _draw_bars(cam: Camera3D) -> void:
 	var view := Rect2(Vector2.ZERO, size).grow(-4.0)
 	var seen := {}
-	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-		if n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
+	var group := &"bitten_townsfolk" if Run.mode == "endless" else &"townsfolk"
+	for n: Node in get_tree().get_nodes_in_group(group):
+		if not n.is_in_group("townsfolk") or n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
 			continue
 		var body := n as Node3D
 		if body == null:

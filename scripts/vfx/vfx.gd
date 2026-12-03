@@ -293,7 +293,7 @@ func _process(delta: float) -> void:
 	# authored pose. The hostile ground warnings below follow every frame.
 	var wide := cam != null and cam.size >= 36.0 and EnemyInk.on
 	var previous := _drawing_clock
-	_drawing_clock += delta * 24.0
+	_drawing_clock += delta * (12.0 if wide and cam.size >= 55.0 else 24.0)
 	_puff_elapsed += delta
 	_detail_elapsed += delta
 	if not wide or floori(previous) != floori(_drawing_clock):

@@ -76,9 +76,10 @@ func think(p: Person, delta: float) -> void:
 		if not nav.bounds.grow(-0.5).has_point(Vector2(p.position.x, p.position.z)):
 			crowd.leave(p)
 			return
-		var flat := nav.resolve_xy(Vector2(p.position.x, p.position.z))
-		p.position.x = flat.x
-		p.position.z = flat.y
+		var at := p.position
+		var flat := nav.resolve_xy(Vector2(at.x, at.z))
+		if flat.x != at.x or flat.y != at.z:
+			p.position = Vector3(flat.x, at.y, flat.y)
 	p.cooldown -= delta
 	p.touch_left -= delta
 	p.wait -= delta
@@ -137,7 +138,8 @@ func think(p: Person, delta: float) -> void:
 					_run(p)
 	if p.state == Person.POST and p.perch.y > 0.0:
 		return
-	_give_way(p)
+	if not _boss_cells.is_empty():
+		_give_way(p)
 	_elbow(p)
 	_headway(p, delta, gap)
 

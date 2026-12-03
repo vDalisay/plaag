@@ -53,7 +53,8 @@ func _process(delta: float) -> void:
 		if _drop_t < -0.8:
 			_drop_t = randf_range(2.2, 4.5)
 			_drop_side = -_drop_side
-	queue_redraw()
+	if Run.mode != "endless" or floori(_t * FPS) != floori((_t - delta) * FPS):
+		queue_redraw()
 
 
 func full_height() -> float:

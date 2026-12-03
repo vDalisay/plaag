@@ -123,6 +123,7 @@ var _idle: Array[Creature] = []
 var _meals: Array[Meal] = []
 var _carcasses: Array[Dictionary] = []
 var _clock := 0.0
+var _drawn_at := 0.0
 var _direct := 0.0
 var _flocks := 0
 var _births := 0.0
@@ -357,10 +358,12 @@ func _physics_process(delta: float) -> void:
 			if meal.age > 25.0:
 				meal.meals_left = 0
 				meal.remove_from_group("corpses")
-	if figures:
+	if figures and (scene._camera.size < 55.0 or floori(_clock * 12.0) != floori(_drawn_at * 12.0)):
+		var step := _clock - _drawn_at
+		_drawn_at = _clock
 		figures.begin()
-		_draw(delta)
-		figures.finish(delta)
+		_draw(step)
+		figures.finish(step)
 
 
 func _step(c: Creature, delta: float) -> void:

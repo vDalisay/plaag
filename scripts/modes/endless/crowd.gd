@@ -586,7 +586,7 @@ func _physics_process(delta: float) -> void:
 	minds.tick(delta)
 	# At ward scale keep the twelve authored poses and one travel position
 	# between poses. Steering, wounds, projectiles and the siege keep ticking.
-	var drawing := floori(_clock * 24.0)
+	var drawing := floori(_clock * (12.0 if scene._camera.size >= 55.0 else 24.0))
 	var redraw: bool = figures != null and (scene._camera.size < 36.0 or drawing != _last_drawing)
 	_last_drawing = drawing
 	if redraw:
