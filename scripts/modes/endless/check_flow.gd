@@ -70,6 +70,25 @@ func revisit() -> void:
 	print("ENDLESS_REVISIT checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
 
+## The Lead Rat can stand between shafts inside a warned patch. The next
+## identical patch is shifted until its first shaft lands at the very same feet.
+func check_arrow_patch() -> void:
+	var volleys: Node = scene.crowd.volleys
+	var lead: Node3D = scene._rat
+	var before: float = lead.health
+	var protection: float = lead._invulnerable_left
+	lead.health = 100.0
+	lead._invulnerable_left = 0.0
+	var patch := {"at": lead.position + Vector3.FORWARD * 1.17, "seed": 0}
+	volleys._strike(patch, patch.at)
+	check(lead.health == 100.0, "Volley gap inside its warning is safe")
+	patch.at += lead.position - volleys._foot(patch, 0)
+	volleys._strike(patch, patch.at)
+	check(lead.health < 100.0, "The drawn shaft wounds the Lead Rat")
+	lead.health = before
+	lead._invulnerable_left = protection
+
+
 func exercise() -> void:
 	reparent(get_tree().root)
 	await wait_seconds(1)
@@ -142,6 +161,7 @@ func exercise() -> void:
 		check(not scene.effects.amount("drum"), "Capped Surge Shockwave still needs Gnaw")
 		scene._chosen("gnaw")
 	check(scene.effects.amount("drum") == 1, "Drumbeat awakened once")
+	check_arrow_patch()
 	# Previous street and Exterminator hits can leave protection active in this live scene.
 	scene._rat._invulnerable_left = 0.0
 	scene._rat.health = scene._rat.max_health
