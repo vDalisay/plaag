@@ -21,7 +21,10 @@ uniform float rim_pixels = 3.4;
 #ifdef PRINTED
 // Printed again over the finished page from this far off (metres the page is high),
 // where the page's own lines would have filled every cut with black.
-uniform float print_from = 39.0;
+uniform float print_from = 30.0;
+// From here the tones turn over as well (knife.gd).
+uniform float turn_from = 44.0;
+varying flat float v_far;
 uniform vec4 pigment : source_color = vec4(0.04, 0.47, 0.43, 1.0);
 #endif
 
@@ -50,7 +53,9 @@ void vertex() {
 #endif
 	POSITION = PROJECTION_MATRIX * at;
 #ifdef PRINTED
-	if (2.0 / abs(PROJECTION_MATRIX[1][1]) < print_from) {
+	float page_height = 2.0 / abs(PROJECTION_MATRIX[1][1]);
+	v_far = step(turn_from, page_height);
+	if (page_height < print_from) {
 		POSITION = vec4(3.0, 3.0, 3.0, 1.0);
 	}
 #endif
@@ -74,8 +79,9 @@ void fragment() {
 #ifdef PRINTED
 #ifndef RIM
 	// What the knife marked in the tone's alpha turns over from far off (knife.gd).
-	ALBEDO = COLOR.a < 0.4 ? vec3(0.0069, 0.0052, 0.0044) : COLOR.a > 0.6 && COLOR.a < 0.9 ? vec3(0.85, 0.74, 0.52)
-			: COLOR.a < 0.6 || ALBEDO.r < ALBEDO.g * 0.2 ? pigment.rgb : ALBEDO;
+	float turns = mix(1.0, COLOR.a, v_far);
+	ALBEDO = turns < 0.4 ? vec3(0.0069, 0.0052, 0.0044) : turns > 0.6 && turns < 0.9 ? vec3(0.85, 0.74, 0.52)
+			: turns < 0.6 || ALBEDO.r < ALBEDO.g * 0.2 ? pigment.rgb : ALBEDO;
 #endif
 	ALPHA = 1.0;
 #endif

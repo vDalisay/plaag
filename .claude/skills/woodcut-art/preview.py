@@ -356,7 +356,7 @@ if __name__=="__main__":
     from PIL import Image,ImageDraw
     kind=sys.argv[1];poses=sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2]!="all" else None
     s=float(sys.argv[3]) if len(sys.argv)>3 else 40;yaw=float(sys.argv[4]) if len(sys.argv)>4 else 0
-    FAR=s<27;q=round(yaw/(PI/2))%4;g=load(kind);names=[n for n in g["POSES"] if not poses or any(n.startswith(p) for p in poses)]
+    FAR=s<24.5;q=round(yaw/(PI/2))%4;g=load(kind);names=[n for n in g["POSES"] if not poses or any(n.startswith(p) for p in poses)]
     cw,ch=int(11*s),int(9*s);across=min(len(names),max(1,int(1900//cw)));rows=-(-len(names)//across)
     img=np.zeros((rows*ch,across*cw,3),np.uint8);img[:]=hx("d9c9a3")
     tri=0
