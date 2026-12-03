@@ -120,7 +120,7 @@ static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7 + COATS.find(coat) * 31
 	var sp := Spine.new(pose, coat)
-	_body(fur, sp, coat, rng, great)
+	_body(fur, sp, coat, rng, great, not tail and great)
 	_head(fur, bone, sp, coat, pose, great)
 	for flank: float in [-1.0, 1.0]:
 		var k := 0 if flank < 0.0 else 1
@@ -153,7 +153,7 @@ static func _ink_rat(figures: Node, cut: Array, coat: Dictionary, rim: float, li
 	return mesh
 
 
-static func _body(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator, great: bool) -> void:
+static func _body(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator, great: bool, yoked: bool) -> void:
 	var sides := 12 if great else 8
 	var fur: Color = coat.fur
 	var rings := []
@@ -170,6 +170,10 @@ static func _body(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenera
 			# A saddle of white over the loins.
 			if coat.get("saddle", false) and i >= 2 and i <= 5 and k > 0 and k < sides / 2 - 1 + i % 2:
 				ink = BONE
+			# The wheel's rats wear through the fur where their shoulders haul.
+			# A broad patch ending in three teeth reads over the black Colony.
+			if yoked and k < sides / 2 and i >= 4 and i <= 5 + k % 2:
+				ink = coat.cut
 			b.quad(rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k], ink, heart)
 	for k in sides:
 		b.tri(sp.at[0] + sp.frame[0].z * 0.03, rings[0][k], rings[0][(k + 1) % sides], fur, sp.at[1])
@@ -637,7 +641,7 @@ static func cord() -> Array:
 	for k in 8:
 		var t := k / 7.0
 		path.append(Vector3(sin(t * TAU) * 0.03, sin(t * PI) * -0.05, t - 0.5))
-	ringed(bone, path, 0.085, 0.085, true)
+	banded(bone, path, 0.12, 0.09, 4, 7)
 	return [fur, bone]
 
 

@@ -20,7 +20,7 @@ const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const SHADER := preload("res://shaders/vfx_area.gdshader")
 
-enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH }
+enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE }
 
 const CAP_MARKS := 72
 const CAP_CUTS := 48
@@ -30,7 +30,7 @@ const MARGIN := 1.4
 const THIN_FROM := 0.07
 const MOST := 0.11
 ## What joins a fresh one of its kind.
-const JOINS := [Kind.WAVE, Kind.CLOUD, Kind.RUPTURE, Kind.CRATER, Kind.TOLL, Kind.TICKS, Kind.SEEP, Kind.STAR, Kind.CROSSES]
+const JOINS := [Kind.WAVE, Kind.CLOUD, Kind.RUPTURE, Kind.CRATER, Kind.TOLL, Kind.TICKS, Kind.SEEP, Kind.STAR, Kind.CROSSES, Kind.FISSURE]
 const LASTS := [Kind.CLOUD, Kind.SEEP]
 const THIN := 100
 const FPS := 12.0
@@ -224,6 +224,7 @@ func _look(tree: SceneTree) -> void:
 
 
 func _run(s: Sheet, dt: float) -> void:
+	var shown := 0
 	var i := 0
 	while i < s.n:
 		s.age[i] += dt
@@ -233,14 +234,18 @@ func _run(s: Sheet, dt: float) -> void:
 				_move(s, s.n, i)
 			continue
 		var t := floorf(s.age[i] * FPS + 0.5) / FPS / s.life[i]
+		var visible_mark := _view.grow(s.radius[i] * MARGIN).has_point(Vector2(s.at[i].x, s.at[i].z))
+		if EnemyInk.on and _view.has_area() and not visible_mark:
+			i += 1
+			continue
 		if _view.has_area() and _view.grow(s.radius[i] * 0.5).has_point(Vector2(s.at[i].x, s.at[i].z)):
 			var solid := _solid_ink(s.kind[i], s.radius[i], s.half[i])
 			if s.thin[i] == 0 and _spent + solid > MOST * _view.get_area():
 				s.thin[i] = 1
 			_spent += solid * (0.2 if s.thin[i] == 1 else 1.0)
-		_write(s.mm, i, s.kind[i] + (THIN if s.thin[i] == 1 else 0), s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
+		_write(s.mm, shown, s.kind[i] + (THIN if s.thin[i] == 1 else 0), s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
+		shown += 1
 		i += 1
-	var shown := s.n
 	if s == _marks:
 		for h in _held:
 			if shown < s.cap:

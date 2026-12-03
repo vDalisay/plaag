@@ -9,7 +9,6 @@ const FPS := 12.0
 
 var _mm := MultiMesh.new()
 var _rats: Array[Dictionary] = []
-var _beat := -1
 
 
 func setup(colony: Node) -> void:
@@ -25,7 +24,9 @@ func setup(colony: Node) -> void:
 	_mm.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _mm
-	node.material_override = like.material_override
+	# The dead have their own lying pose, including at Reduced motion.
+	node.material_override = like.material_override.duplicate()
+	(node.material_override as ShaderMaterial).set_shader_parameter("ground_throws", false)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 40, 2e5))
 	add_child(node)
@@ -33,7 +34,7 @@ func setup(colony: Node) -> void:
 
 ## Where they died, thrown out from `at`: at most 40 of them are drawn.
 func scatter(at: Vector3, dead: PackedVector3Array, strength: float) -> void:
-	var step := maxi(1, ceili(dead.size() / 40.0))
+	var step := maxi(1, ceili(dead.size() / (40.0 if Settings.effects_level else 20.0)))
 	for k in range(0, dead.size(), step):
 		bleed(dead[k], 0.9)
 		var out := dead[k] - at
@@ -60,7 +61,7 @@ func _add(rat: Dictionary) -> void:
 		return
 	if rat.pin:
 		bleed(rat.to, 0.35)
-	if _rats.size() >= CAP:
+	if _rats.size() >= (CAP if Settings.effects_level else CAP / 2):
 		_rats.pop_front()
 	_rats.append(rat)
 
@@ -74,7 +75,7 @@ func _process(delta: float) -> void:
 		return
 	for i in _rats.size():
 		var r := _rats[i]
-		var fly: float = r.fly
+		var fly: float = 0.0 if Settings.reduce_motion else r.fly
 		# The body is where it is; how it lies is drawn anew twelve times a second.
 		var u := clampf(float(r.t) / fly, 0.0, 1.0) if fly > 0.0 else 1.0
 		if u >= 1.0 and not r.down and not r.pin:
@@ -87,7 +88,7 @@ func _process(delta: float) -> void:
 		var basis: Basis
 		if r.pin:
 			# On its side under the shaft, and it kicks at first.
-			var kick := 0.25 * sin(floorf(float(r.t) * FPS) * 2.1) * clampf(1.0 - float(r.t) / 0.9, 0.0, 1.0)
+			var kick := 0.0 if Settings.reduce_motion else 0.25 * sin(floorf(float(r.t) * FPS) * 2.1) * clampf(1.0 - float(r.t) / 0.9, 0.0, 1.0)
 			basis = Basis(Vector3.UP, float(r.yaw) + kick) * Basis(Vector3.BACK, 1.35 + kick)
 			at.y = 0.2
 		else:

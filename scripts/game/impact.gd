@@ -62,13 +62,13 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 		lead.call("hit", lead_damage)
 		if lead.health < health and not lead.is_dead:
 			lead.call("knockback", at, minf(strength * 0.25, LEAD_THROW))
-	if away > SEEN + ring or DisplayServer.get_name() == "headless":
+	if core <= 0.0 or away > SEEN + ring or DisplayServer.get_name() == "headless":
 		return dead.size()
-	_fallen(colony).scatter(at, dead, strength)
+	if not dead.is_empty():
+		_fallen(colony).scatter(at, dead, strength)
 	# How heavy it was, from a swing (0) to an engine's stone (1).
 	var weight := clampf((ring - 1.6) / 4.2, 0.0, 1.0)
-	if core > 0.0:
-		InkEffects.play(tree, &"foe_blow", at, ahead, core, dead.size())
+	InkEffects.play(tree, &"foe_blow", at, ahead, core, dead.size())
 	if weight > 0.05:
 		GameFeel.shake_camera(tree, 0.10 + 0.42 * weight)
 	if weight > 0.3:

@@ -5,6 +5,7 @@ render_mode ambient_light_disabled, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
+global uniform float wind_motion;
 global uniform float wind_time; // Scaled, paused scene clock.
 uniform sampler2D run_offsets : filter_nearest, repeat_disable;
 uniform float cycles_per_second = 2.25;
@@ -23,6 +24,8 @@ uniform float hatch_spacing = 0.09;
 uniform sampler2D body_field : filter_linear, repeat_enable, hint_default_black;
 uniform float body_span = 128.0;
 uniform float body_most = 0.5;
+// Endless Reduced motion: keep the throw's ground trajectory, omit the flip.
+uniform bool ground_throws = false;
 
 uniform float hatch_angle = 0.785;
 
@@ -56,6 +59,14 @@ void vertex() {
 	float heap = textureLod(body_field, at.xz / body_span, 0.0).r;
 	VERTEX.y += heap * body_most / max(length(MODEL_MATRIX[1].xyz), 0.05);
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (ground_throws && wind_motion < 0.5 && COLOR.a > 0.99) {
+		float scale = length(MODEL_MATRIX[0].xyz);
+		vec2 side = normalize(MODEL_MATRIX[0].xz);
+		mat3 upright = mat3(vec3(side.x, 0.0, side.y), vec3(0.0, 1.0, 0.0), vec3(-side.y, 0.0, side.x));
+		vec3 ground = vec3(MODEL_MATRIX[3].x, 0.06, MODEL_MATRIX[3].z);
+		view = VIEW_MATRIX * vec4(ground + upright * VERTEX * scale, 1.0);
+		NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * upright * NORMAL);
+	}
 	view.z += 0.35 * heap;
 	POSITION = PROJECTION_MATRIX * view;
 }

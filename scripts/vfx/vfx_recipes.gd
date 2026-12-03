@@ -453,7 +453,7 @@ func _foe_blow(pos: Vector3, ahead: Vector3, core: float, dead: int) -> void:
 		areas.add(A.CRATER, pos, core, 0.55 + 0.12 * core, ink)
 		areas.add(A.STAR, pos, core * 0.75, 0.2, Areas.BONE)
 		_dust_ring(pos, _n(roundi(4.0 + 3.0 * core)), core * 0.4, core * 2.0, Vector2(0.18, 0.2 + 0.07 * core), 0.55)
-		mark(&"crack", pos, randf() * TAU, core * 0.8, 7.0, 0.06)
+		areas.add(A.FISSURE, pos, core * 1.18, 5.0, Areas.BONE, _rand_flat())
 		for i in _n(roundi(2.5 * core)):
 			var out := _rand_flat()
 			_se(pos + out * core * 0.2 + Vector3.UP * 0.3, out * randf_range(2.5, 3.0 + 1.6 * core) + Vector3.UP * randf_range(2.5, 3.5 + 1.4 * core),

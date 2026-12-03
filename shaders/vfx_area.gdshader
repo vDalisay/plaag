@@ -393,6 +393,20 @@ void splash(inout vec4 page, vec2 p, float r, float aa, float t) {
 	lay(page, accent, inside(d, aa));
 }
 
+// Five broken seams, each changing course twice. The raised lip takes the
+// light from one side. The stone and red smear can sit in the middle.
+void fissure(inout vec4 page, float r, float a, float aa, float t) {
+	float sector = a * 5.0 / TAU + seed;
+	float h = ink_hash21(vec2(mod(floor(sector), 5.0), seed * 23.0));
+	float reach = (0.66 + 0.52 * h) * smoothstep(0.0, 0.035, t);
+	float bend = abs(r - 0.54) * (h - 0.45) + 0.32 * abs(r - 0.77);
+	float across = (fract(sector) - 0.48 - bend) * r;
+	float width = (0.014 + 0.037 * max(0.0, 1.0 - r)) * (1.0 - smoothstep(0.77, 1.0, t));
+	float ends = max(r - reach, 0.12 - r);
+	lay(page, accent, inside(max(ends, abs(across + width * 0.8) - width * 1.3), aa));
+	lay(page, black_ink.rgb, inside(max(ends, abs(across) - width), aa));
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * MARGIN;
 	float r = length(p);
@@ -414,6 +428,7 @@ void fragment() {
 	else if (k == 11) { star(page, r, a, aa, along); }
 	else if (k == 13) { lane(page, p, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
 	else if (k == 14) { splash(page, p, r, aa, along); }
+	else if (k == 15) { fissure(page, r, a, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Over a roof or a Giant the mark goes on as open hatching.
 	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;

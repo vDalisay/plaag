@@ -702,4 +702,5 @@ func _tint_swarm() -> void:
 		if fur != null:
 			fur = fur.duplicate() as ShaderMaterial
 			fur.set_shader_parameter("tint", SWARM_TINT)
+			fur.set_shader_parameter("ground_throws", true)
 			(mmi as MultiMeshInstance3D).material_override = fur

@@ -363,7 +363,8 @@ func _draw_king(size: float) -> void:
 	var biter: int = TURNS[bite % HEADS]
 	var into := drawing % 6
 	var inner := hub()
-	var heave := sin(arms.clock * 5.2)
+	var motion := 0.0 if Settings.reduce_motion else 1.0
+	var heave := sin(drawing * (5.2 / 12.0)) * motion
 	var ties: Array[Vector3] = []
 	for k in HEADS:
 		var a: float = turn + TAU * k / HEADS + PLACE[k] * 0.5
@@ -390,7 +391,7 @@ func _draw_king(size: float) -> void:
 			hop = size * [0.0, 0.10, 0.06, 0.0, 0.0, 0.0][into]
 		var yaw := atan2(-face.x, -face.z) + own * 0.08
 		var key := "king%d%d" % [k, pose]
-		var at := king_at + out * far + Vector3.UP * hop
+		var at := king_at + out * far + Vector3.UP * hop * motion
 		if figures.pools.has(key):
 			figures.place(key, Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)).scaled(Vector3.ONE * rat), at))
 		# Its tail, taut from the rump to its tie.

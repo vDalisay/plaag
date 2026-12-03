@@ -390,7 +390,6 @@ func _land(f: Dictionary) -> void:
 		if e.phase != DOWN and e.at.distance_to(at) < radius + 1.5:
 			_wreck(e)
 	if figures:
-		InkEffects.mark(get_tree(), &"crack", at, float(f.yaw), radius * 0.5, 6.0)
 		if f.shot == "boulder":
 			InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, radius * 0.8)
 	match f.shot:
