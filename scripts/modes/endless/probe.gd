@@ -18,9 +18,12 @@ var capture_mode := false
 var choice_wait := 0.0
 var limit := 1800.0
 var draft_runs := 0
+var perf_crowd := 0                 # time only frames with this many live people
 var run_count := 1
 var both := false
 var rite_spec := []
+var tableau_wait := 0.0
+var tableau := false              # exercise a rite up close on its own street
 var rite_site: RefCounted
 var rite_who: RefCounted
 var rite_from := 0.0
@@ -76,14 +79,18 @@ func _ready() -> void:
 	game._rat.died.connect(func():
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
+	var requested := OS.get_environment("PLAAG_TEST_RESOLUTION").split("x")
+	if DisplayServer.get_name() != "headless" and requested.size() == 2:
+		var pixels := Vector2i(int(requested[0]), int(requested[1]))
+		if pixels.x > 0 and pixels.y > 0:
+			get_window().min_size = pixels
+			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
+	tableau = args.has("--rite-tableau")
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
-	if straight_walk:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		Engine.max_fps = 0
 	if god:
 		limit = 600.0
 	if args.has("--perf"):
@@ -105,7 +112,9 @@ func _ready() -> void:
 			course = Array(a.trim_prefix("--course=").split_floats(","))
 		if a.begins_with("--hold-stage="):
 			hold_stage = int(a.trim_prefix("--hold-stage="))
-		if a.begins_with("--draft-sim="):
+		if a.begins_with("--perf-crowd="):
+			perf_crowd = int(a.trim_prefix("--perf-crowd="))
+		if a.begins_with("--draft-sim=") and not Engine.has_meta("draft_sim_done"):
 			draft_runs = int(a.trim_prefix("--draft-sim="))
 		if a.begins_with("--rites="):
 			var specs := a.trim_prefix("--rites=").split("+")
@@ -120,11 +129,13 @@ func _ready() -> void:
 			run_count = int(a.trim_prefix("--runs="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	if straight_walk or perf_crowd > 0:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
 	until_awake = args.has("--until-awake")
 	game.awakened.connect(func(kind: String, title: String, _text: String) -> void: awoke.append([kind, title, snappedf(game.director.elapsed, 0.1)]))
 	if policy.begins_with("force"):
-		var forms: Array = game.Abominations.rows(game.perks)
-		build = policy.get_slice(":", 1) if ":" in policy else forms[posmod(hash([game.world_seed, 5]), forms.size())]
+		build = policy.trim_prefix("force:") if policy.begins_with("force:") else forced_row(game.world_seed)
 		policy = "force"
 	preview = preview or args.has("--preview-build")
 	portrait = args.has("--portrait")
@@ -163,11 +174,27 @@ func shot(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://docs/work/modes/endless/" + id + ".png")
 
+## Give each named form the same number of trials. One recipe row is assigned
+## before seeing a hand, independent of the run's family roll.
+func forced_row(town_seed: int) -> String:
+	var rows: Array = game.Abominations.rows(game.perks)
+	var forms: Array[String] = []
+	for row: String in rows:
+		var form: String = game.Abominations.form_of(row)
+		if not forms.has(form):
+			forms.append(form)
+	var wanted := forms[posmod(town_seed - 1, forms.size())]
+	var ways := rows.filter(func(row: String) -> bool: return game.Abominations.form_of(row) == wanted)
+	return ways[posmod(hash([town_seed, 5]), ways.size())]
+
+
 func _pick_score(card: PerkDef) -> int:
 	if policy == "follow":
 		return _follow_score(card)
 	if not plan.is_empty():
 		var index := plan.find(card.id)
+		if index >= 0 and index % 2 == 1 and game.stacks.has(card.id):
+			return 0  # one partner is enough
 		if index >= 0:
 			return 100 - index
 		if card.cursed:
@@ -209,7 +236,10 @@ func _follow_score(card: PerkDef) -> int:
 ## something near by, and to a place. One who forces a build passes others by.
 func _aim(p: Vector3) -> Vector3:
 	var rites: Node3D = game.rites
+	near_site = null
 	for t: RefCounted in rites.trophies:
+		if policy == "force" and _pick_score(game.perks[t.perk]) < 90:
+			continue
 		var gap: float = t.at.distance_to(p)
 		if not t.of_boss and gap < (40.0 if t.state == "lies" else 28.0) and (t.family != "Brood" or t.state == "lies" or gap < 12.0):
 			return t.at
@@ -276,7 +306,17 @@ func _process(delta: float) -> void:
 	if game.picker.visible:
 		previous = 0
 		choice_wait += delta
-		if choice_wait < (3.0 if capture_mode and game.hand_picks > 1 else 0.32) or game.picker.closing:
+		if tableau and (game.rites.asking != "" or game.current_offer == "Exterminator") and choice_wait >= 0.75 and not game.picker.closing:
+			var moment: String = "hand_" + (game.rites.asking if game.rites.asking != "" else game.current_offer)
+			if not captures.has(moment):
+				captures[moment] = true
+				_expose(moment)
+		if tableau and game.picker.closing and game.picker._out > 0.15 and game.rites.asking in ["give", "burn"]:
+			var moment: String = "commit_" + game.rites.asking
+			if not captures.has(moment):
+				captures[moment] = true
+				_expose(moment)
+		if choice_wait < (1.0 if tableau else 3.0 if capture_mode and game.hand_picks > 1 else 0.32) or game.picker.closing:
 			return
 		if game.hand_picks > 1:
 			shot("picker_hand_%d" % game.picker.picks)
@@ -303,7 +343,7 @@ func _process(delta: float) -> void:
 		game.picker.select("" if best < 0 and not plan.is_empty() and game.skips > 0 else pick)
 		return
 	choice_wait = 0
-	if previous and d.elapsed > 1:
+	if previous and d.elapsed > 1 and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
 		var frame_ms := (now - previous) / 1000.0
 		frames.append(frame_ms)
 		total_ms += frame_ms
@@ -342,7 +382,13 @@ func _process(delta: float) -> void:
 	if draft_runs and d.elapsed > 0.5:
 		get_tree().paused = true
 		preload("res://scripts/modes/endless/draft_sim.gd").new().play(game, self, draft_runs)
-		get_tree().quit()
+		if run_count > 1:
+			Engine.set_meta("draft_sim_done", true)
+			set_process(false)
+			get_tree().paused = false
+			get_tree().reload_current_scene.call_deferred()
+		else:
+			get_tree().quit()
 		return
 	if until_awake and game.abomination != "" and d.elapsed > game.awakened_at + 2.0:
 		finish()
@@ -353,6 +399,10 @@ func _process(delta: float) -> void:
 			game._rat.hit(10000)
 		else:
 			finish()
+		return
+	if tableau and rite_spec.size() and rite_spec[0] != "signs":
+		for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:
+			Input.action_release(action)
 		return
 	if game._rat.bot_mode:
 		return
@@ -452,15 +502,33 @@ func _stage_rite(d: RoundDirector) -> void:
 	if rite_spec.is_empty():
 		return
 	var rites: Node3D = game.rites
-	if rite_site == null and rite_who == null and d.elapsed > 1.0:
+	if tableau and tableau_wait < 4.0:
 		rites.paused = rite_spec[0] != "signs"
+		tableau_wait += get_process_delta_time()
+		return
+	if rite_site == null and rite_who == null and d.elapsed > 1.0:
+		if rite_spec[0] == "elite" and not game.crowd.people.any(func(p): return p.band.host == null and not p.held):
+			return
+		rites.paused = rite_spec[0] != "signs"
+		if tableau:
+			game.next_hand = INF
+			game.quiet_until = 0.0
 		game.effects.apply({"adults_now": 34})
 		for id in ["gnaw", "rend", "heart", "swift", "bubo"]:
 			game._chosen(id)
 		if rite_spec[0] == "elite":
 			for p in game.crowd.people:
 				if p.band.host == null and not p.held and game.perks.has(rite_spec[1]):
+					if tableau:
+						p.position = game._rat.position + Vector3(6, 0, -2)
 					rite_who = rites.wear(p, game.perks[rite_spec[1]])
+					break
+		elif rite_spec[0] == "boss":
+			var boss: Node3D = game._spawner.spawn_exterminator()
+			boss.position = game._rat.position + Vector3(7, 0, -2)
+			for t: RefCounted in rites.trophies:
+				if t.of_boss and t.boss == boss:
+					rite_who = t
 					break
 		elif rite_spec[0] != "signs":
 			rite_site = rites.reserve(rite_spec[0], Vector3.RIGHT)
@@ -472,15 +540,66 @@ func _stage_rite(d: RoundDirector) -> void:
 			game._rat.position = rite_site.at + Vector3(-26, 0, 4.6)
 			for id in game._colony.sim.rat_ids():
 				game._colony.sim.set_rat_position(id, game._rat.position + Vector3(randf() - 0.5, 0, randf() - 0.5) * 3.0)
-		rite_from = d.elapsed + (0.5 if rite_spec[0] in ["elite", "signs"] else 5.0)
+		rite_from = d.elapsed + (0.5 if rite_spec[0] in ["elite", "boss", "signs"] else 5.0)
 		rite_next = rite_from
 		if rite_site == null and rite_who == null:
 			rite_site = RefCounted.new()
+	if tableau and rite_next > 0.0:
+		_tableau(d.elapsed - rite_from)
 	if rite_next > 0.0 and d.elapsed >= rite_next:
 		rite_next += float(rite_spec[3]) if rite_spec.size() > 3 else 0.8
 		_expose("%s%05.1f" % ["_".join(PackedStringArray(rite_spec.slice(0, 2))), d.elapsed - rite_from])
 		if d.elapsed > rite_from + (float(rite_spec[2]) if rite_spec.size() > 2 else 16.0):
 			_next_run()
+
+## For the film, stand where the rite can be seen. Kills go through the same
+## Infection and payout as a Bite. No production timer or price is shortened.
+func _tableau(t: float) -> void:
+	var kind: String = rite_spec[0]
+	if kind == "boss":
+		if rite_who and t > 3.8 and rite_who.state == "worn":
+			rite_who.boss.get_node("Infection").catch_plague(0.0, 100000.0)
+		return
+	if kind == "elite":
+		if rite_who and t > 2.8 and rite_who.state == "worn":
+			rite_who.person.infection.catch_plague(0.0, 100000.0)
+		return
+	if kind == "signs" or not rite_site or not game.chunks.has(rite_site.cell):
+		return
+	if not captures.has("arrived"):
+		captures.arrived = true
+		rite_from = game.director.elapsed
+		rite_next = rite_from + 0.3
+		var place: Vector3 = rite_site.at + (Vector3(1.0, 0, 2.8) if kind == "altar" else Vector3(1.8, 0, 8.0) if kind == "bonfire" else Vector3(2.0, 0, 6.0))
+		game._rat.position = place
+		var i := 0
+		for id in game._colony.sim.rat_ids():
+			var off := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * (3.0 + 0.7 * sqrt(float(i)))
+			game._colony.sim.set_rat_position(id, place + off)
+			i += 1
+		get_viewport().get_camera_3d().snap()
+	if kind == "altar" and rite_site.state == "pays" and not captures.has("vault"):
+		for rat: Dictionary in game.rites._given:
+			if rat.has("walk") and rat.time - rat.walk > 0.2 and rat.time - rat.walk < 0.5:
+				captures.vault = true
+				_expose("altar_vault")
+				break
+	if kind == "altar" and rite_site.state == "pays" and rite_site.progress > 0.0:
+		var stage := "altar_payment_%d" % floori(rite_site.progress * 3.0)
+		if not captures.has(stage):
+			captures[stage] = true
+			_expose(stage)
+	if kind == "bonfire" and t > 0.0 and rite_site.state == "stands" and rite_site.thrown < floori(t * 4.0):
+		for p in game.crowd.people:
+			if p.band.host == null and not p.held and p.is_in_group("townsfolk"):
+				p.position = rite_site.at + Vector3.RIGHT.rotated(Vector3.UP, rite_site.thrown * 2.4) * 4.5
+				p.infection.catch_plague(0.0, 100000.0)
+				break
+	if kind == "landmark" and rite_site.sent and t > 2.0:
+		for p in game.crowd.people.duplicate():
+			if p.band == rite_site.band:
+				p.infection.catch_plague(0.0, 100000.0)
+
 
 func _film(elapsed: float) -> void:
 	if game.awakening.playing() and (film.size() or film_awake.size()):
@@ -553,7 +672,7 @@ func finish() -> void:
 		"death_trace": death_trace,
 		"reason": game.director.end_reason,
 		"colony_by_minute": sample_colony,
-		"frames": frames.size(),
+		"frames": frames.size(), "perf_crowd": perf_crowd,
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
 		"worst_work": worst_work,
@@ -577,4 +696,7 @@ func _next_run() -> void:
 	Engine.set_meta("probe_run", index)
 	Engine.set_meta("probe_seed", index / 2 if both else index)
 	get_tree().paused = false
+	Engine.time_scale = 1.0
+	for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:
+		Input.action_release(action)
 	get_tree().reload_current_scene.call_deferred()

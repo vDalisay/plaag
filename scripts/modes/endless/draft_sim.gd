@@ -17,7 +17,6 @@ var bot: Node
 func play(round_node: Node, probe: Node, runs: int) -> void:
 	game = round_node
 	bot = probe
-	var forms: Array = game.Abominations.rows(game.perks)
 	for policy: String in ["follow", "force"]:
 		var firsts := []
 		var wakes := []
@@ -28,7 +27,7 @@ func play(round_node: Node, probe: Node, runs: int) -> void:
 		var on_time := 0
 		var wrong := 0
 		for run in runs:
-			var form: String = forms[posmod(hash([run + 1, 5]), forms.size())]
+			var form: String = bot.forced_row(run + 1)
 			var out := _run(run + 1, policy, form)
 			if out.evolved > 0.0:
 				firsts.append(out.evolved)
@@ -129,15 +128,16 @@ func _pick(picks: int, out: Dictionary, t: int) -> void:
 		if hand.is_empty():
 			return
 		hand.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return bot._pick_score(a) > bot._pick_score(b))
-		_take(hand.pop_front(), out, t)
+		_take(hand.pop_front(), out, t, true)
 
 
-func _take(perk: PerkDef, out: Dictionary, t: int) -> void:
-	if not game.open_perk(perk):
+func _take(perk: PerkDef, out: Dictionary, t: int, from_hand := false) -> void:
+	if out.woke > 0.0 or not game.open_perk(perk):
 		return
 	var id := perk.id
-	if game.crossroads.has(id):
+	if from_hand and game.current_offer.begins_with("Blight") and game.crossroads.has(id):
 		game.pursuing = game.crossroads[id]
+		game.crossroads.clear()  # the first branch chosen in a banked hand
 	game.stacks[id] = int(game.stacks.get(id, 0)) + 1
 	var recipe: PerkDef = game.recipes.get(id)
 	if recipe == null or not recipe.awake(game.stacks) or game.evolved.has(recipe.id):

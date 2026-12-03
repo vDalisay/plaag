@@ -48,8 +48,8 @@ const RIPE_SECONDS := 130.0
 const RIPE := 10               # Blight levels until it is fully grown
 const PICKS := 3                # at most in one hand
 const CARDS := 5
-const GAP_FIRST := 3.0
-const GAP_STEP := 1.7
+const GAP_FIRST := 7.0
+const GAP_STEP := 1.9
 const GAP_MOST := 24.0
 var current_offer := ""
 ## What the hand belongs to besides its reason: a family, or a worn Perk.
@@ -151,7 +151,7 @@ func _ready() -> void:
 	plates.setup(self)
 	$HUD.add_child(awakening)
 	awakening.done.connect(_woke)
-	picker.chosen.connect(_chosen)
+	picker.chosen.connect(_chosen.bind(true))
 	picker.rerolled.connect(_reroll)
 	_spawner.exterminator_arrived.connect(_hunt)
 	# The F9 dev menu, never in an exported release.
@@ -227,9 +227,9 @@ func _process(delta: float) -> void:
 	meter.level = level
 	meter.fill = blight / threshold()
 	meter.queue_redraw()
-	if picker.visible or awakening.playing():
+	if picker.visible or awakening.playing() or rites.paying():
 		return
-	if requests.size() and director.elapsed >= quiet_until:
+	if requests.size() and (director.elapsed >= quiet_until or rites.reward_due()):
 		var about: PackedStringArray = (requests.pop_front() as String).split(":")
 		current_offer = about[0]
 		offer_about = about[1] if about.size() > 1 else ""
@@ -298,14 +298,15 @@ const LANDMARK_PULL := 1.30
 const RITE_PULL := 1.12
 ## How the odds of a Perk answer to what is held. The lean speaks first; these
 ## only keep a run together, so that a build is steered and not poured.
-const HELD := 1.5               # another stack of it
+const HELD := Vector2(0.65, 1.65)               # another stack of it
 const KIN := 0.10               # for each other Perk of its family held
 const KIN_MOST := 4
-const PARTNER := 1.5            # the other half of its recipe is held
-const NEARLY := 1.5             # and it is the last thing wanting
+const PARTNER := Vector2(0.9, 1.8)            # the other half of its recipe is held
+const NEARLY := 1.85             # and it is the last thing wanting
 func offer_weight(perk: PerkDef) -> float:
 	var weight: float = lean.of(perk.archetype)
-	weight *= HELD if stacks.has(perk.id) else 1.0 + 0.6 * rank_of("luck")
+	var maturity := smoothstep(85.0, 205.0, director.elapsed)
+	weight *= lerpf(HELD.x, HELD.y, maturity) if stacks.has(perk.id) else 1.0 + 0.6 * rank_of("luck")
 	if perk.archetype != lean.GENERAL:
 		var kin := 0
 		for held: String in stacks:
@@ -314,13 +315,13 @@ func offer_weight(perk: PerkDef) -> float:
 	var recipe: PerkDef = recipes.get(perk.id)
 	if recipe and not recipe.awake(stacks):
 		if stacks.has(recipe.partner if recipe.id == perk.id else recipe.id):
-			weight *= PARTNER
+			weight *= lerpf(PARTNER.x, PARTNER.y, maturity)
 			var then := stacks.duplicate()
 			then[perk.id] = int(then.get(perk.id, 0)) + 1
 			if recipe.awake(then):
 				weight *= NEARLY
 	return weight * (0.5 if perk.cursed else 1.0)
-## At the crossroads every CROSSROADS-th ordinary hand offers one eligible
+## At the crossroads every third ordinary hand (later every second) offers one
 ## ingredient per compatible Evolution. Choosing a branch keeps that one slot for
 ## it. Every other hand is the pool as it comes.
 const CROSSROADS := 3
@@ -345,13 +346,35 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 				if slots.size() == 2:
 					break
 		return slots
-	if director.elapsed < 135.0 or hands % CROSSROADS:
+	var interval := CROSSROADS if director.elapsed < 245.0 else 2
+	if director.elapsed < 150.0 or hands % interval:
 		return slots
 	var branches := Abominations.branches(perks, stacks)
+	# A player can spend several streets assembling two starved weapons and
+	# still have no Evolution to branch from. Let a late hand finish that work.
+	if branches.is_empty() and director.elapsed >= 265.0:
+		var closest: PerkDef
+		var most := 1
+		for option in options:
+			var card: PerkDef = option[1]
+			var recipe: PerkDef = recipes.get(card.id)
+			if not recipe or not recipe.id in Abominations.WEAPONS or recipe.awake(stacks):
+				continue
+			if card.id == recipe.partner and stacks.has(card.id):
+				continue
+			var have := int(stacks.get(recipe.id, 0)) + int(stacks.has(recipe.partner))
+			if have > most:
+				most = have
+				closest = card
+		if closest:
+			slots.append(closest)
+		return slots
 	for option in options:
 		var card: PerkDef = option[1]
 		var recipe: PerkDef = recipes.get(card.id)
 		if not recipe or not branches.has(recipe.id):
+			continue
+		if card.id == recipe.partner and stacks.has(card.id):
 			continue
 		if pursuing != "" and recipe.id != pursuing:
 			continue
@@ -402,6 +425,13 @@ func deal() -> Array:
 	var hand := _recipe_slots(options, opening, rare)
 	if rare and perks.has(offer_about) and open_perk(perks[offer_about]):
 		hand.append(perks[offer_about])     # what an Exterminator wore
+	# A banked hand is paid all at once, including cards kept through a reroll.
+	# Two individually legal halves must not bypass the opening protection.
+	var early_bundle := hand_picks > 1 and director.elapsed < earliest and abomination == ""
+	var together := stacks.duplicate() if early_bundle else {}
+	if early_bundle:
+		for id: String in picker.taken:
+			together[id] = int(together.get(id, 0)) + 1
 	var seen := {}
 	var has_curse := false
 	for card: PerkDef in hand:
@@ -413,6 +443,13 @@ func deal() -> Array:
 			break
 		if hand.has(perk) or (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
 			continue
+		if early_bundle and recipes.has(perk.id):
+			together[perk.id] = int(together.get(perk.id, 0)) + 1
+			if Abominations.wakes(perks, together):
+				together[perk.id] -= 1
+				if together[perk.id] == 0:
+					together.erase(perk.id)
+				continue
 		seen[perk.archetype] = true
 		has_curse = has_curse or perk.cursed
 		hand.append(perk)
@@ -434,7 +471,7 @@ func _reroll() -> void:
 			_rat.health = minf(_rat.health, _rat.max_health)
 		_offer()
 
-func _chosen(id: String) -> void:
+func _chosen(id: String, from_hand := false) -> void:
 	if rites.asking != "" and rites.answer(id):
 		return
 	if id.is_empty():
@@ -442,8 +479,9 @@ func _chosen(id: String) -> void:
 			skips -= 1
 			director.bones += 2
 	else:
-		if crossroads.has(id):
+		if from_hand and current_offer.begins_with("Blight") and crossroads.has(id):
 			pursuing = crossroads[id]
+			crossroads.clear()  # the first branch chosen in a banked hand
 		stacks[id] = int(stacks.get(id, 0)) + 1
 		var perk = perks[id]
 		effects.apply(perk.effects)
