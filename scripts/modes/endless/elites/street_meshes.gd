@@ -87,22 +87,22 @@ static func _hat(k: Knife, at: Vector3, turn: Basis, torn: bool) -> void:
 	var rim: Array[Vector3] = []
 	for i in 12:
 		var a := TAU * i / 12.0
-		var r: float = 0.60 + 0.03 * (i % 3)
+		var r: float = 0.53 + 0.03 * (i % 3)
 		if torn and i in [1, 2]:
 			r = 0.36
 		rim.append(at + turn * Vector3(cos(a) * r, -0.06, sin(a) * r))
 	for i in 12:
 		k.dark.tri(at + turn * Vector3(0, 0.10, 0), rim[i], rim[(i + 1) % 12], INK, at + turn * Vector3(0, -1, 0))
 		k.dark.tri(at + turn * Vector3(0, -0.02, 0), rim[i], rim[(i + 1) % 12], INK, at + turn * Vector3(0, 1, 0))
-	k.dark.tube([at + turn * Vector3(0, -0.02, 0), at + turn * Vector3(0, 0.22, 0), at + turn * Vector3(0, 0.40, 0)], [0.42, 0.38, 0.12], INK, 9)
+	k.dark.tube([at + turn * Vector3(0, -0.02, 0), at + turn * Vector3(0, 0.22, 0), at + turn * Vector3(0, 0.40, 0)], [0.40, 0.36, 0.12], INK, 9)
 	# Light along the front of the brim, and down the comb.
-	var last := Vector3.ZERO
-	for i in 7:
-		var a := lerpf(-1.15, 0.75, i / 6.0)
-		var on := at + turn * Vector3(sin(a) * 0.52, 0.035, cos(a) * 0.52)
-		if i > 0 and not (torn and i == 4):
-			k.sliver(last, on, 0.085, (turn.y + Vector3(0, 0.1, 0.4)).normalized())
-		last = last.lerp(on, 1.0)
+	for c: Array in [[-1.30, -0.35, 0.09], [-0.15, 0.55, 0.075], [0.75, 1.05, 0.06]]:
+		if torn and float(c[0]) == -0.15:
+			continue
+		var from := Vector3(sin(c[0]), 0, cos(c[0])) * 0.48
+		var to := Vector3(sin(c[1]), 0, cos(c[1])) * 0.48
+		var out := (from + to).normalized() * 0.07
+		k.sliver(at + turn * (from + Vector3.UP * 0.05), at + turn * (to + Vector3.UP * 0.05), c[2], turn.y, BONE, turn * out)
 	k.sliver(at + turn * Vector3(0.02, 0.44, 0.02), at + turn * Vector3(0.0, 0.16, 0.42), 0.10, Vector3(0, 0.6, 0.8))
 	if torn:
 		k.sliver(at + turn * Vector3(0.10, 0.42, 0.06), at + turn * Vector3(0.30, 0.10, 0.34), 0.13, Vector3(0.2, 0.6, 0.75))

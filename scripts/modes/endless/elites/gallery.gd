@@ -221,7 +221,7 @@ func _films() -> void:
 	view = films_view
 	game.effects.arms.figures.begin(home + Vector3(200, 0, 0))
 	game.effects.arms.figures.finish()
-	for i in 70 - colony.sim.rat_count():
+	for i in 34 - colony.sim.rat_count():
 		colony.sim.add_rat(false, home + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.4 * sqrt(i + 1.0))
 	colony.sim.relayout()
 	colony._emit_counts_changed()
@@ -242,6 +242,9 @@ func _films() -> void:
 				_people(home)
 			if t.fight.casts > 0:
 				after += 1.0 / 60.0
+			# The Lead Rat gets out of it, as a player would.
+			if killed < 0.0 and t.fight.casts == 0 and t.fight.phase == "warning" and t.fight.left < 0.55:
+				lead.position += Vector3(-7.0, 0, 2.5) / 60.0
 			_at = t.at.lerp(lead.position, 0.35) + Vector3(0, 1.0, 0) if killed < 0.0 else _at
 			var quiet: bool = t.fight.phase == "approach"
 			if killed < 0.0 and (t.fight.casts > 0 and quiet and after > 1.7 or total > 11.0):
@@ -256,6 +259,7 @@ func _films() -> void:
 				await _frame(kind, n, t)
 				n += 1
 		print("GALLERY_FILM ", kind, " frames=", n, " casts=", t.fight.casts)
+		game.rites._unwear(t)
 		for p: Node in crowd.people.duplicate():
 			crowd.leave(p)
 		for c: Node in game.prey.creatures.duplicate():
