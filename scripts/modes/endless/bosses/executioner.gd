@@ -6,7 +6,7 @@ var score: MeshInstance3D
 var scored := PackedVector3Array()
 var scored_at := Vector3.INF
 var leap_from := Vector3.ZERO
-var block_mark: Sprite3D
+var block_mark: Node3D
 var edge: MeshInstance3D
 var stroke_frame := -1
 

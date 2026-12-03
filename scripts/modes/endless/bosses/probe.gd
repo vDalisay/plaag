@@ -21,6 +21,7 @@ var packed_frames := PackedFloat32Array()
 var fresh := false
 var reload_pending := false
 var watch := 0.0
+var gallery := PackedStringArray()
 
 
 func setup(game: Node, args: PackedStringArray) -> void:
@@ -39,6 +40,9 @@ func setup(game: Node, args: PackedStringArray) -> void:
 			people = clampi(int(a.trim_prefix("--boss-crowd=")), 0, 400)
 		if a.begins_with("--boss-watch="):
 			watch = clampf(float(a.trim_prefix("--boss-watch=")), 0.0, 25.0)
+	for a in args:
+		if a.begins_with("--boss-gallery=") and DisplayServer.get_name() != "headless":
+			gallery = a.trim_prefix("--boss-gallery=").split(",", false)
 	film = args.has("--boss-poses") and DisplayServer.get_name() != "headless"
 	maintain = args.has("--boss-floor")
 	fresh = args.has("--boss-fresh")

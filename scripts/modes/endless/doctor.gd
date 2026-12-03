@@ -3,9 +3,9 @@ const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 var patient: Person
 var patient_seed := 0.0
-var bottle: Sprite3D
+var bottle: Node3D
 var vein: MeshInstance3D
-var fumes: Array[Sprite3D] = []
+var fumes: Array[Node3D] = []
 var plume_at := 0.0
 var bled := 0
 var interrupted := 0

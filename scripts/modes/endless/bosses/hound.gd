@@ -1,7 +1,23 @@
 extends Terrier
+## One of the Rat-catcher's terriers, cut for this street: his own drawings, twelve
+## a second, over the terrier that the town keeps.
+const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+const SIZE := 1.2
 var master: Node3D
 var heel := true
 var flank := 1.0
+var _block := MeshInstance3D.new()
+var _tick := -1
+
+
+func _build() -> void:
+	super()
+	_model.root.visible = false
+	_block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_block.mesh = Foundry.now("hound", "stand")
+	_block.scale = Vector3.ONE * SIZE
+	_visual.add_child(_block)
+	Foundry.each("hound", "lift", 0.4)
 
 
 func recall() -> void:
@@ -22,3 +38,24 @@ func _physics_process(delta: float) -> void:
 	_move(offset.normalized(), minf(run_speed, offset.length() * 4.0), delta)
 	_gait += delta
 	_animate()
+
+
+func _animate() -> void:
+	super()
+	var tick := floori(_gait * 12.0)
+	if tick == _tick or mode == Mode.DEAD:
+		return
+	_tick = tick
+	var key := "stand"
+	if mode == Mode.WINDUP or mode == Mode.CHARGE_WINDUP:
+		key = "crouch"
+	elif mode == Mode.LUNGE:
+		key = "lunge"
+	elif Vector2(velocity.x, velocity.z).length() > 0.4:
+		key = "run%d" % posmod(tick / 2, 2)
+	_block.mesh = Foundry.now("hound", key)
+
+
+func _on_died() -> void:
+	super()
+	_block.mesh = Foundry.now("hound", "dead")

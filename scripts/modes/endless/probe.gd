@@ -431,6 +431,10 @@ func _process(delta: float) -> void:
 			return
 		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
 		return
+	if not hunt.gallery.is_empty() and d.elapsed > 2.0:
+		preload("res://scripts/modes/endless/bosses/gallery.gd").new().start(game, hunt, hunt.gallery)
+		set_process(false)
+		return
 	if not hunt.names.is_empty() and not game.picker.visible:
 		hunt.tick(self)
 		if hunt.done and d.elapsed >= hunt.next:
