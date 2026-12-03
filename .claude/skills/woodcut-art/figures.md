@@ -52,7 +52,7 @@ Same rules, bigger idea. Two signs each: outline, and where the colour sits (bla
 ## Speed
 
 - One MultiMesh per pose; slots are the real maximum. One `ArrayMesh`, at most 3 surfaces, 3 materials shared by all poses.
-- Triangles: a late rat 250, a person 600-1500, elite 3000, boss 6000, a great single thing 12000.
+- Triangles to aim at (a budget, not a measurement): a late rat 250, a person 600-1500, elite 3000, boss 6000, a great single thing 12000.
 - Build on worker threads (`Block.prepare()`), commit one a frame; warm before the first is needed, never in the fight. First frame under 20 ms.
 - A mesh `LOD` is cut from one pose and eats brims and hands in the others. Give posed meshes a `lod_bias` of 3 or none.
 - `place()` skips unchanged transforms; keep that. Late street at 1080p stays at 90 fps or more.
