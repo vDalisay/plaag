@@ -70,7 +70,7 @@ func _ready() -> void:
 	for k in 2:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (_cut[k] as Meshes.Flesh).arrays())
 	_body = _skin(mesh)
-	_body.set_surface_override_material(0, _ink(Woodcut.BONE_COLOR, 0.030))
+	_body.set_surface_override_material(0, _ink(Figures.BONE, 0.048))
 	_body.set_surface_override_material(1, _ink(Figures.INK, 0.022))
 	var line := _outline()
 	if line:
@@ -120,8 +120,8 @@ func _ink(rim: Color, width: float) -> ShaderMaterial:
 	for pass_at in (1 if ResourceLoader.exists(LINE) else 2):
 		var edge := ShaderMaterial.new()
 		edge.shader = Figures.RIM
-		edge.set_shader_parameter("tint", rim if pass_at == 0 else Woodcut.RED_COLOR)
-		edge.set_meta(&"width", width if pass_at == 0 else 0.085)
+		edge.set_shader_parameter("tint", rim if pass_at == 0 else Meshes.RED)
+		edge.set_meta(&"width", width if pass_at == 0 else 0.105)
 		last.next_pass = edge
 		last = edge
 	last = body
@@ -159,7 +159,7 @@ func _make_crown() -> void:
 		return          # chain_marks.gd draws it at `head`
 	_crown = Sprite3D.new()
 	_crown.texture = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 1.6], [CROWN_FACE, GOLD, 0.0]], 5.0)
-	_crown.pixel_size = 0.0040
+	_crown.pixel_size = 0.0030
 	_crown.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_crown.no_depth_test = true
 	_crown.shaded = false
@@ -326,9 +326,9 @@ func _apply(pose: Dictionary, feet: Dictionary, f: float, move: String, k: int) 
 	_bone("chest", Vector3.INF, _turned(pose.get("cp", 0.0), pose.get("cw", 0.0), 0.0))
 	_bone("neck", Vector3.INF, _turned(pose.get("np", 0.0), pose.get("nw", 0.0), 0.0))
 	# He has not got his head's size yet, and then the head has not got his.
-	var skull := lerpf(0.84, 1.0, f) * lerpf(1.0, 0.86, smoothstep(3.2, 5.6, size))
+	var skull := lerpf(0.92, 1.18, f) * lerpf(1.0, 0.94, smoothstep(3.2, 5.6, size))
 	_bone("head", Meshes.place_of("head") - Meshes.place_of("neck") + Vector3(0, 0, 0.05 * (1.0 - f)), _turned(pose.get("dp", 0.0), pose.get("dw", 0.0), pose.get("dr", 0.0)), Vector3.ONE * skull)
-	_bone("jaw", Vector3.INF, _turned(-float(pose.get("j", 0.0)), 0.0, 0.0), Vector3.ONE * lerpf(0.84, 1.0, f))
+	_bone("jaw", Vector3.INF, _turned(-float(pose.get("j", 0.0)), 0.0, 0.0), Vector3.ONE * lerpf(0.76, 1.0, f))
 	var tongue: Array = pose.get("tongue", [0.0, 1.0])
 	_bone("tongue", Vector3.INF, _turned(-float(tongue[0]), 0.0, 0.0), Vector3(1, 1, tongue[1]))
 	var ear := float(pose.get("ears", 0.0))
@@ -458,7 +458,7 @@ func _wear(f: float, scl: float) -> void:
 	var seat := top * Vector3(0.05, 0.17, -0.06)
 	head.position = seat
 	if _crown:
-		_crown.position = top * Vector3(0.05, 0.30, -0.02) + Vector3.UP * 0.06
+		_crown.position = top * Vector3(0.06, 0.26, 0.06) + Vector3.UP * 0.04
 		_crown.visible = visible
 		# It was made for an ordinary Lead Rat.
 		_crown.scale = Vector3.ONE * lerpf(1.0, 0.50, smoothstep(1.0, 5.0, size))

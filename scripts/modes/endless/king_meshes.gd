@@ -220,25 +220,25 @@ static func _body(b: Flesh, rng: RandomNumberGenerator) -> void:
 			var z0 := lerpf(0.46, -0.24, k / float(steps))
 			var z1 := lerpf(0.46, -0.24, (k + 1.0) / steps)
 			var arch := sin(PI * (k + 0.5) / steps)
-			var top := -0.18 + 0.34 * arch + (0.16 if k % 3 == 1 else 0.0)
+			var top := -0.10 + 0.74 * arch + (0.15 if k % 3 == 1 else 0.0)
 			var low := -0.95
 			var mid := lerpf(top, low, 0.5)
 			var g := 0.012
 			for pair: Array in [[top, mid], [mid, low]]:
 				b.quad(_skin(z0, _side(pair[0], flank), g), _skin(z1, _side(pair[0] - 0.05, flank), g), _skin(z1, _side(pair[1], flank), g), _skin(z0, _side(pair[1], flank), g), GREY, Vector3(0, 0.4, z0))
 			if k % 2 == 0 and k > 1 and k < steps - 2:
-				_leaf(b, z0, _side(top - 0.10, flank), z0 + rng.randf_range(-0.03, 0.03), _side(top - rng.randf_range(0.50, 0.72), flank), rng.randf_range(0.013, 0.022), BONE, 0.024)
+				_leaf(b, z0, _side(top - 0.12, flank), z0 + rng.randf_range(-0.05, 0.05), _side(top - rng.randf_range(0.55, 0.85), flank), rng.randf_range(0.016, 0.026), BONE, 0.024)
 	_tufts(b, rng)
 	# The coat: rows of leaf cuts, longest over the hump, none on the ridge.
-	for row in 13:
-		var z := lerpf(0.58, -0.44, (row + rng.randf_range(0.2, 0.8)) / 13.0)
+	for row in 9:
+		var z := lerpf(0.52, -0.42, (row + rng.randf_range(0.2, 0.8)) / 9.0)
 		for flank: float in [-1.0, 1.0]:
-			for f in 5:
-				if rng.randf() > 0.60:
+			for f in 3:
+				if rng.randf() > 0.72:
 					continue
-				var t := (f + rng.randf_range(0.1, 0.9)) / 5.0
-				var a := _side(PI * 0.5 - lerpf(0.14, 1.36, t), flank)
-				_leaf(b, z, a, minf(0.66, z + rng.randf_range(0.09, 0.19)), a + flank * rng.randf_range(-0.02, 0.07), rng.randf_range(0.014, 0.027), BONE, 0.012)
+				var t := (f + rng.randf_range(0.1, 0.9)) / 3.0
+				var a := _side(PI * 0.5 - lerpf(0.12, 0.92, t), flank)
+				_leaf(b, z, a, minf(0.66, z + rng.randf_range(0.12, 0.22)), a - flank * rng.randf_range(0.0, 0.08), rng.randf_range(0.018, 0.030), BONE, 0.014)
 	# A bald scar over the loins.
 	for k in 3:
 		_leaf(b, 0.30 - 0.07 * k, 1.98, 0.34 - 0.07 * k, 1.60, 0.013, RED, 0.016)
@@ -262,10 +262,10 @@ static func _leaf(b: Flesh, z0: float, a0: float, z1: float, a1: float, wide: fl
 static func _tufts(b: Flesh, rng: RandomNumberGenerator) -> void:
 	for row in 15:
 		var z := lerpf(0.60, -0.46, (row + rng.randf_range(0.2, 0.8)) / 15.0)
-		for a: float in ([0.16, 0.62, 1.10, 2.04, 2.52, 2.98] if row % 2 else [0.36, 0.86, 1.42, 1.72, 2.28, 2.80]):
+		for a: float in ([0.02, PI - 0.02] if row % 2 else [0.30, PI - 0.30]):
 			a += rng.randf_range(-0.12, 0.12)
-			var long := rng.randf_range(0.08, 0.17)
-			var wide := rng.randf_range(0.032, 0.055)
+			var long := rng.randf_range(0.12, 0.20)
+			var wide := rng.randf_range(0.045, 0.065)
 			var from := _skin(z, a, -0.014)
 			var n := _out(a)
 			var back := Vector3(0, 0, 1)
@@ -304,31 +304,36 @@ static func _head(fur: Flesh, bone: Flesh, rng: RandomNumberGenerator) -> void:
 			fur.quad(_ring(SKULL[i], k, 14), _ring(SKULL[i], k + 1, 14), _ring(SKULL[i + 1], k + 1, 14), _ring(SKULL[i + 1], k, 14), INK, heart)
 	for k in 14:
 		fur.tri(Vector3(0, 0.39, -1.10), _ring(SKULL[-1], k, 14), _ring(SKULL[-1], k + 1, 14), INK, Vector3(0, 0.4, -0.9))
+	for i in range(2, SKULL.size() - 2):
+		for k in 5:
+			var a0 := lerpf(-PI + 0.5, -0.5, k / 5.0)
+			var a1 := lerpf(-PI + 0.5, -0.5, (k + 1) / 5.0)
+			fur.quad(_hide(SKULL[i], a0, 0.004), _hide(SKULL[i], a1, 0.004), _hide(SKULL[i + 1], a1, 0.004), _hide(SKULL[i + 1], a0, 0.004), RED, Vector3(0, SKULL[i][1], SKULL[i][0]))
 	# A drinker's nose.
-	fur.gem(Vector3(0, 0.425, -1.085), Vector3(0, 0.45, -1).normalized(), 0.070, RED)
+	fur.gem(Vector3(0, 0.425, -1.085), Vector3(0, 0.45, -1).normalized(), 0.085, RED)
 	for flank: float in [-1.0, 1.0]:
 		# Small greedy eyes under a black lid.
 		var up := _side(PI * 0.5 - 0.70, flank)
 		var eye := _skin(-0.80, up, 0.004, SKULL)
 		var look := (_out(up) + Vector3(0, 0.25, -0.35)).normalized()
-		bone.gem(eye, look, 0.082, BONE)
-		fur.gem(eye + look * 0.036 + Vector3(0, 0, -0.012), look, 0.052, RED)
-		var brow := eye + look * 0.085
+		bone.gem(eye, look, 0.112, BONE)
+		fur.gem(eye + look * 0.046 + Vector3(-flank * 0.02, 0, -0.026), look, 0.056, RED)
+		var brow := eye + look * 0.098 + Vector3(0, 0, 0.035)
 		fur.tri(brow + Vector3(flank * 0.10, 0.02, 0.05), brow + Vector3(-flank * 0.05, 0.0, 0.07), brow + Vector3(-flank * 0.055, 0.0, -0.055), INK, brow - look)
 		fur.tri(brow + Vector3(flank * 0.10, 0.02, 0.05), brow + Vector3(-flank * 0.055, 0.0, -0.055), brow + Vector3(flank * 0.02, 0.015, -0.012), INK, brow - look)
 		# Cuts down the snout and over the cheek.
 		for cut: Array in [[-0.70, 0.30, -0.60, 0.36, 0.016], [-0.90, 0.34, -0.76, 0.22, 0.016], [-0.98, 0.62, -0.87, 0.46, 0.013], [-0.72, 1.08, -0.60, 1.00, 0.020], [-0.66, 0.72, -0.56, 0.70, 0.018]]:
 			_leaf(fur, cut[0], _side(PI * 0.5 - float(cut[1]), flank), cut[2], _side(PI * 0.5 - float(cut[3]), flank), cut[4], BONE, 0.010, SKULL)
 		# Upper teeth, over the lip and out to the side.
-		for k in 4:
-			var z := lerpf(-0.74, -0.98, k / 3.0)
+		for k in 3:
+			var z := lerpf(-0.72, -0.96, k / 2.0)
 			var root := _skin(z, _side(-0.35, flank), -0.01, SKULL)
-			var long: float = [0.07, 0.11, 0.08, 0.10][k]
-			bone.tube([root, root + Vector3(flank * long * 0.55, -long * 0.5, -0.01), root + Vector3(flank * long * 0.62, -long * 1.15, -0.015)], [0.030, 0.024, 0.004], BONE, 5)
+			var long: float = [0.15, 0.10, 0.15][k]
+			bone.tube([root, root + Vector3(flank * long * 0.55, -long * 0.5, -0.01), root + Vector3(flank * long * 0.62, -long * 1.15, -0.015)], [0.046, 0.038, 0.005], BONE, 5)
 		# The two great ones in front.
-		var from := Vector3(flank * 0.046, 0.365, -1.03)
+		var from := Vector3(flank * 0.056, 0.365, -1.03)
 		var long := 0.24 if flank < 0.0 else 0.20
-		bone.tube([from, from + Vector3(flank * 0.008, -0.01, -0.11), from + Vector3(flank * 0.012, -long * 0.5, -0.17), from + Vector3(flank * 0.02, -long, -0.165)], [0.042, 0.045, 0.043, 0.020], BONE, 5)
+		bone.tube([from, from + Vector3(flank * 0.008, -0.01, -0.11), from + Vector3(flank * 0.012, -long * 0.5, -0.17), from + Vector3(flank * 0.02, -long, -0.165)], [0.052, 0.056, 0.054, 0.026], BONE, 5)
 		for k in 4:
 			var whisker := _skin(-0.99, _side(0.25 + 0.2 * k, flank), 0.004, SKULL)
 			bone.tri(whisker - Vector3(0, 0, 0.010), whisker + Vector3(0, 0, 0.010), whisker + Vector3(flank * (0.34 - 0.03 * k), 0.08 + 0.05 * k, -0.10 + 0.09 * k), BONE, whisker + Vector3.DOWN)
@@ -365,9 +370,9 @@ static func _jaw(fur: Flesh, bone: Flesh) -> void:
 		var wide := signf(cos(a)) * pow(absf(cos(a)), 0.72)
 		var far := pow(sin(a), 0.80)
 		var y := 0.315 + 0.075 * pow(absf(cos(a)), 2.0) - 0.02 * far
-		lip.append(Vector3(wide * 0.285, y, -0.60 - far * 0.60))
-		gum.append(Vector3(wide * 0.235, y - 0.005, -0.60 - far * 0.535))
-		keel.append(Vector3(wide * 0.20, 0.195, -0.60 - far * 0.46))
+		lip.append(Vector3(wide * 0.335, y, -0.58 - far * 0.66))
+		gum.append(Vector3(wide * 0.270, y - 0.005, -0.58 - far * 0.575))
+		keel.append(Vector3(wide * 0.23, 0.185, -0.58 - far * 0.50))
 	var heart := Vector3(0, 0.28, -0.80)
 	for k in n:
 		fur.quad(lip[k], lip[k + 1], keel[k + 1], keel[k], INK, heart)
@@ -377,16 +382,16 @@ static func _jaw(fur: Flesh, bone: Flesh) -> void:
 	fur.tri(lip[0], keel[0], Vector3(0, 0.22, -0.56), INK, heart)
 	fur.tri(lip[n], keel[n], Vector3(0, 0.22, -0.56), INK, heart)
 	# Teeth: leaning outward, so that from above they ring the snout.
-	var high := [0.06, 0.10, 0.13, 0.09, 0.15, 0.11, 0.19, 0.10, 0.13, 0.12, 0.20, 0.09, 0.14, 0.11, 0.12, 0.08]
+	var high := [0.12, 0.20, 0.15, 0.27, 0.17, 0.0, 0.0, 0.16, 0.25, 0.14, 0.22, 0.12]
 	for k in high.size():
 		var t := 1.2 + k * (n - 2.4) / (high.size() - 1.0)
 		var i := int(t)
 		var root := lip[i].lerp(lip[i + 1], t - i).lerp(gum[i].lerp(gum[i + 1], t - i), 0.4)
 		var out := Vector3(root.x * 1.25, 0.0, (root.z + 0.66) * 0.9).normalized()
 		var long: float = high[k]
-		if k in [7, 8]:
+		if long == 0.0:
 			continue                # the great teeth of the upper jaw stand here
-		bone.tube([root + Vector3.DOWN * 0.03, root + out * long * 0.50 + Vector3.UP * long * 0.40, root + out * long * 0.62 + Vector3.UP * long * 1.05], [0.044, 0.034, 0.005], BONE, 5)
+		bone.tube([root + Vector3.DOWN * 0.03, root + out * long * 0.50 + Vector3.UP * long * 0.40, root + out * long * 0.62 + Vector3.UP * long * 1.05], [0.060, 0.048, 0.006], BONE, 5)
 	for k in 3:
 		# The chin's three cuts.
 		var p := keel[6 + k * 3].lerp(lip[6 + k * 3], 0.45) + Vector3(0, 0, -0.012)

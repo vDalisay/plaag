@@ -29,6 +29,7 @@ func setup(of: Node, args: String) -> void:
 	if not game.effects.arms.glutton:
 		game._chosen("cannibal")
 	game._rat.god_mode = true
+	get_parent().next_input = INF
 	game.next_hand = INF
 	game.quiet_until = INF
 
