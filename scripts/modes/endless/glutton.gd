@@ -454,7 +454,7 @@ func _strike() -> void:
 			if far:
 				# The street goes on breaking outward.
 				for k in 3:
-					_echo.append({"left": 0.10 + 0.10 * k, "at": at, "wide": wide * (1.25 + 0.3 * k), "power": _power(0.7), "kind": "pounce"})
+					_echo.append({"left": 0.10 + 0.10 * k, "at": at, "wide": wide * (1.25 + 0.3 * k), "power": _power(0.7), "kind": "pounce", "print": k == 2})
 		"haunch":
 			var wide: float = (1.2 + 1.45 * lead.bulk) * _reach()
 			_blow(at, wide, _power(0.95 + 0.25 * stacks), "haunch", 14.0, 2)
@@ -501,7 +501,7 @@ func _echoes(delta: float) -> void:
 			arms._sweep(e.at, e.wide, e.power, e.kind, 0, e.force)
 			continue
 		var struck: int = arms._sweep(e.at, e.wide, e.power, e.kind, 0, 10.0)
-		if king:
+		if king and e.get("print", true):
 			arms.InkEffects.play(arms.get_tree(), &"endless_wave", e.at, Vector3.ZERO, e.wide)
 			if struck:
 				GameFeel.shake_camera(arms.get_tree(), 0.10)

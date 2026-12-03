@@ -13,8 +13,8 @@ const CUB := 0.88
 const CROWN := "M2 25 L-1 8 L7 12 L10 0 L17 10 L25 2 L23 12 L32 6 L28 22 Q16 27 2 25Z"
 const CROWN_FACE := "M4 22 L2 12 L9 16 L11 5 L17 14 L22 8 L20 16 L28 11 L26 20 Q16 24 4 22Z"
 const GOLD := "#e0a92c"
-const LINE := "res://shaders/ink/lead_outline.gdshader"
 const MASK := "res://shaders/ink/lead_mask.gdshader"
+const EDGE := preload("res://shaders/ink/king_edge.gdshader")
 const PUSH := [0.35, 1.0, 0.8, 1.05, 0.5, 0.0]
 static var _cut := []
 static var _task := -1
@@ -118,7 +118,7 @@ func _ink(rim: Color, width: float) -> ShaderMaterial:
 	body.shader = Figures.BODY
 	body.set_shader_parameter("flat_tones", true)
 	var last := body
-	for pass_at in (1 if rim == Figures.INK or ResourceLoader.exists(LINE) else 2):
+	for pass_at in (1 if rim == Figures.INK or ResourceLoader.exists(MASK) else 2):
 		var edge := ShaderMaterial.new()
 		edge.shader = Figures.RIM
 		edge.set_shader_parameter("tint", rim if pass_at == 0 else Meshes.RED)
@@ -135,23 +135,20 @@ func _ink(rim: Color, width: float) -> ShaderMaterial:
 
 ## The Lead Rat's red line (lead_figure.gd), where there is one.
 func _outline() -> ShaderMaterial:
-	if not ResourceLoader.exists(LINE):
+	if not ResourceLoader.exists(MASK):
 		return null
 	var mask := ShaderMaterial.new()
 	mask.shader = load(MASK)
 	mask.render_priority = 7
 	var last := mask
 	for ring in 2:
-		for k in 8:
-			var m := ShaderMaterial.new()
-			m.shader = load(LINE)
-			m.render_priority = 8 + ring
-			m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
-			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * (k + 0.5 * ring) / 8.0))
-			m.set_shader_parameter("seed", k * 3.0)
-			last.next_pass = m
-			last = m
-			_blade.append(m)
+		var m := ShaderMaterial.new()
+		m.shader = EDGE
+		m.render_priority = 8 + ring
+		m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
+		last.next_pass = m
+		last = m
+		_blade.append(m)
 	return mask
 
 
@@ -479,7 +476,7 @@ func _wear(f: float, scl: float) -> void:
 	if cam and _blade.size():
 		var red := lerpf(3.6, 2.8, clampf((cam.size - 13.0) / 32.0, 0.0, 1.0))
 		for i in _blade.size():
-			_blade[i].set_shader_parameter("width", red + 1.7 if i < 8 else red)
+			_blade[i].set_shader_parameter("width", red + 1.7 if i == 0 else red)
 			_blade[i].set_shader_parameter("boil", 0.0 if UiKit.reduce_motion() else 1.0)
 
 
