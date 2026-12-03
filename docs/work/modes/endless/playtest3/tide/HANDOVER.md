@@ -27,13 +27,21 @@ The wave uses two batched meshes. Three woodcut poses at two densities are carve
 
 ## Verification
 
-The balance comparison uses the live Endless bot with a seeded street and draft, 90 seconds from 180 to 270, both Evolutions granted at the start, ordinary kills and offers, and no forced stage or Colony count. The first natural awakening is unlocked after 150 seconds. On seed 43 the default Millwheel Tide killed **3,951 against Danse Macabre's 4,736 (83.4%)**. With both recipes forced at second zero the same builds scored 2,607 and 2,986 over two minutes (87.3%). That early awakening is outside the playable window.
+The balance comparison uses the live Endless bot with a seeded street and draft, 90 seconds from 180 to 270, both Evolutions granted at the start, ordinary kills and offers, and no forced stage or Colony count. The first natural awakening is unlocked after 150 seconds. On seed 43 the default Millwheel Tide killed **3,951 against Danse Macabre's 4,736 (83.4%)**. Keeping Powder Pups as the common partner and replacing March with The Press gave 5,534 Tide kills, or 116.8% of Danse. With both recipes forced at second zero the same builds scored 2,607 and 2,986 over two minutes (87.3%). That early awakening is outside the playable window.
 
 The bot uses invulnerability for the timed comparisons. They measure kill throughput after awakening. The four scale photographs hold stage zero and replace rat counts every eight seconds. They measure silhouette and dimensions only. Some long headless previews of both forms wrote an ObjectDB leak warning on engine exit.
 
-The late street was profiled on an RTX 3070 at native 1,920 × 1,080 in a hidden window, with the regular camera, simulated Crowd and bot. Seed 43 started at 420 seconds. The natural Colony reached 363, the Crowd peaked at 294, and the 470–490 s sample measured **59.98 fps and 19.54 ms p95**. The full 70-second run, including setup, measured 59.79 fps and 18.90 ms p95. The final window's p95 was 3.50 ms for CPU rendering, 3.56 ms for GPU rendering, 2.37 ms for streaming, 2.31 ms for Crowd logic and 1.07 ms for weapons. Those timings overlap. A separate decorated-window run with 377 people reached 19.09 ms p95.
+The late street was profiled on an RTX 3070 at native 1,920 × 1,080 in a hidden window, with the regular camera, simulated Crowd and bot. Seed 43 started at 420 seconds. The wall-clock sample excludes menus and the initial awakening. Crowd peaks are for the full run.
 
-For a deliberately large Colony, hold stage 5 and 1,400 rats from the same start and profile seconds 433–453. The first exact-size runs measured 58.91 fps at 20.35 ms p95 and 59.18 fps at 20.50 ms p95. The latter spent 1.05 ms p95 on weapons and 4.41 ms p95 in CPU rendering. Empty street weapon batches now stay out of the visibility and shadow lists. Prior to the CPU changes, the same decorated-window stress test measured 21.73 ms for Tide and 23.03 ms for Danse. Run `tests/run_tests.ps1` with `-Check endless -Rendered -Resolution 1920x1080`, adding `--profile-1080` to `--endless-probe --god --bot --repeatable --seed=43 --preview-build=tide --start-at=420`. Use `--profile-from=470 --limit=490` for the natural sample, or `--hold-stage=5 --rats=1400 --profile-from=433 --limit=453` for the stress sample.
+| Colony | Crowd peak | Sample in game seconds | Average fps | Frame p95 | Weapon p95 | GPU p95 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Natural, 363 at finish | 294 | 470–490 | 59.98 | 19.54 ms | 1.07 ms | 3.56 ms |
+| 1,000, stage five | 309 | 433–453 | 58.88 | 20.69 ms | 1.36 ms | 2.80 ms |
+| 1,400, stage five | 333 | 433–453 | 58.97 | 20.83 ms | 1.91 ms | 2.67 ms |
+
+The natural 70-second run, including setup, measured 59.79 fps and 18.90 ms p95. The large Colonies missed the 20 ms budget. At 1,400, CPU rendering took 3.70 ms p95, Crowd logic 3.68 ms and streaming 2.37 ms. Those timings overlap. A separate decorated-window run with 377 people reached 19.09 ms p95. Before the CPU changes, the same decorated-window stress test measured 21.73 ms for Tide and 23.03 ms for Danse at 1,400. Empty street weapon batches now stay out of the visibility and shadow lists. When the late Rat King shares the frame with three crests, the corner can be crowded.
+
+Run `tests/run_tests.ps1` with `-Check endless -Rendered -Resolution 1920x1080`, adding `--profile-1080` to `--endless-probe --god --bot --repeatable --seed=43 --preview-build=tide --start-at=420`. Use `--profile-from=470 --limit=490` for the natural sample, or `--hold-stage=5 --rats=1400 --profile-from=433 --limit=453` for the stress sample.
 
 Four contact sheets show the shipped art. The two older rounds remain alongside them as a record of the silhouette before the recut.
 
@@ -42,7 +50,7 @@ Four contact sheets show the shipped art. The two older rounds remain alongside 
 - [Ranks, emblems and awakening](press_and_awakening.jpg) shows both ranks at the bite, the five Perk emblems and the opening and final plate.
 - [Houses and open ground](houses.jpg) shows the struck house, its streamed return and four Abominations at occupied roofs.
 
-The rendered Foundations check passed 13/13. The expanded check also walks a market baker through the door and verifies that the stone kills him indoors. The Lead Rat crossed the fallen lot, the Crowd could path into it, a native rat stood on it and it stayed empty and open after streaming. The enemy stone felled an occupied house with no player weapon. Without Gnawed Foundations, the Plague Ship battered houses nine times, Hellmouth eight, the Great Bubo seven and the Drowned God eight. Zero houses fell in those four runs. The shared calamity impact was exercised against the test house. The Siege Cow, Wild Hunt, Blazing Star, sickness and Landmark were not individually filmed through a complete encounter.
+The rendered Foundations check passed 13/13. The expanded house check passed 15/15, including a market baker who walked through the door and died indoors when the stone struck. The Lead Rat crossed the fallen lot, the Crowd could path into it, a native rat stood on it and it stayed empty and open after streaming. The enemy stone felled an occupied house with no player weapon. Without Gnawed Foundations, the Plague Ship battered houses nine times, Hellmouth eight, the Great Bubo seven and the Drowned God eight. Zero houses fell in those four runs. The shared calamity impact was exercised against the test house. The Siege Cow, Wild Hunt, Blazing Star, sickness and Landmark were not individually filmed through a complete encounter.
 
 ## Integration points
 
