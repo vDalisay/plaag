@@ -89,6 +89,9 @@ public:
 	int active_feeders() const { return core.active_feeders; }
 	float max_corpse_eaten() const { return core.max_corpse_eaten; }
 	PackedInt32Array rat_ids() const;
+	PackedInt32Array lure_adults(const Vector3 &from, const Vector3 &to, float width, int limit);
+	void lure_goal(int id, const Vector3 &goal);
+	void release_lure(int id);
 	bool has_rat(int rat_id) const { return index_of(rat_id) >= 0; }
 	Vector3 rat_position(int rat_id) const;
 	void set_rat_position(int rat_id, const Vector3 &position);

@@ -1,6 +1,7 @@
 extends Node
 
 var game: Node
+var hunt := preload("res://scripts/modes/endless/bosses/probe.gd").new()
 var previous := 0
 var measure_from := 1.0
 var frames := PackedFloat32Array()
@@ -141,6 +142,7 @@ func _ready() -> void:
 		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 		window.borderless = true
 		window.size = Vector2i(1920, 1080)
+	hunt.setup(game,args)
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	tableau = args.has("--rite-tableau")
@@ -429,6 +431,11 @@ func _process(delta: float) -> void:
 			return
 		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
 		return
+	if not hunt.names.is_empty() and not game.picker.visible:
+		hunt.tick(self)
+		if hunt.done and d.elapsed >= hunt.next:
+			finish()
+			return
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
@@ -613,7 +620,7 @@ func _process(delta: float) -> void:
 		for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:
 			Input.action_release(action)
 		return
-	if game._rat.bot_mode:
+	if hunt.watching(game) or game._rat.bot_mode:
 		return
 	if d.elapsed >= sample_at:
 		if from.distance_to(game._rat.position) < 2:

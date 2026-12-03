@@ -531,11 +531,11 @@ func _clear_of_fire(p: Person, pace: float) -> bool:
 # ------------------------------------------------------------------ the retinue
 ## Round their Exterminator, facing out, and out of his way when he moves.
 func _escort(p: Person, slow: float) -> void:
-	var boss: Node3D = p.band.boss
-	if not is_instance_valid(boss) or boss.get("is_beaten") == true:
+	if not is_instance_valid(p.band.boss) or p.band.boss.get("is_beaten") == true:
 		p.task = Person.NOTHING
 		scare(p)
 		return
+	var boss: Node3D = p.band.boss
 	var angle := TAU * p.slot.x + 0.25 * sin(crowd.scene.director.elapsed * 0.5)
 	var facing := boss.rotation.y
 	var out := Vector3(sin(facing + angle), 0, cos(facing + angle))

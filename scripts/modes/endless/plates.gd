@@ -10,6 +10,7 @@ extends Control
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const Cuts := preload("res://scripts/modes/endless/bosses/cuts.gd")
 const FPS := 12.0
 const BOX := Rect2(-20, -20, 140, 140)
 const BOSS_END := 3.6
@@ -20,10 +21,12 @@ const DEATH_END := 1.7
 ## Landmark kind -> the motif of the building that fell
 const RUINS := {"Carrion": "grave", "Brood": "burrow", "Contagion": "cloud", "Frenzy": "incisors", "Glutton": "maw"}
 const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top", "grave", "burrow", "cloud", "incisors", "maw"]
-const HEADS := ["catcher", "doctor"]
+const HEADS := ["catcher", "doctor", "executioner", "piper"]
 
 var round_node: Node
 var _prints := {}
+var _costumes := {}
+var _cold: Array = []
 var _ink := EnemyInk.current
 var _cut := {}
 var _task := -1
@@ -50,13 +53,15 @@ func _ready() -> void:
 	z_index = 40
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if DisplayServer.get_name() != "headless":
+		_cold = Cuts.BLOCKS.keys().filter(func(key): return not Cuts.prints.has(key))
 		_task = WorkerThreadPool.add_task(_print_all)
 
 
 func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
-		exterminator("catcher" if boss is RatCatcher else "doctor", round_node.get_node("HUD").boss_title(boss)))
+		var title: String = round_node.get_node("HUD").boss_title(boss)
+		boss.presented.connect(exterminator.bind(boss.dress_kind(),title),CONNECT_ONE_SHOT))
 	owner_node.chain.tier_reached.connect(chain)
 	owner_node.director.round_ended.connect(func(reason: String) -> void:
 		if reason == "lead_rat_died":
@@ -68,18 +73,24 @@ func _print_all() -> void:
 		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 4.8)
 	for head: String in HEADS:
 		_prints[head] = _head(head)
+	for block: String in _cold:
+		_costumes[block] = Cuts.block_image(block)
 
 
 ## The HUD's little head, printed in reverse for a black block.
 func _head(head: String) -> Image:
-	var spec: Array = Woodcut.STAMPS[head]
-	var box := Rect2(-9, -9, spec[0].x + 18, spec[0].y + 18)
-	var body := PackedStringArray()
-	for layer: Array in spec[1]:
-		if layer[2] > 0.0:
-			body.append('<path d="%s" fill="%s" stroke="%s" stroke-width="3.4" stroke-linejoin="round" fill-rule="evenodd"/>' % [layer[0], Emblems.BONE, Emblems.BONE])
-		body.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [layer[0], Woodcut.hex(layer[1])])
-	return Emblems.image(Emblems.svg(box, "".join(body)), 18.0)
+	var key := "hood_head" if head == "executioner" else head+"_head"
+	var cuts: Array = Cuts.BLOCKS[key]
+	var paths := '<path d="%s" fill="%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [cuts[0],Woodcut.INK,Woodcut.BONE]
+	var colours := ["#"+EnemyInk.bright().to_html(false),Woodcut.BONE,Woodcut.INK]
+	for i in 3:
+		if cuts[i+1] != "":
+			paths += '<path d="%s" fill="%s"/>' % [cuts[i+1],colours[i]]
+	if Cuts.HATCH.has(key):
+		paths += '<path d="%s" fill="%s"/>' % [Cuts.HATCH[key],Woodcut.BONE]
+	paths += Cuts.gouges(key)
+	paths += Cuts.FEATURES.get(key,"")
+	return Emblems.image(Emblems.svg(Rect2(-39,-38,87,72),paths),6.0)
 
 
 func _exit_tree() -> void:
@@ -151,6 +162,11 @@ func _process(delta: float) -> void:
 		for key: String in _prints:
 			_cut[key] = ImageTexture.create_from_image(_prints[key])
 		_prints.clear()
+	if _task < 0 and not _cold.is_empty():
+		var block: String = _cold.pop_back()
+		if not Cuts.prints.has(block):
+			Cuts.upload(block,_costumes[block])
+		_costumes.erase(block)
 	if _word_task >= 0 and WorkerThreadPool.is_task_completed(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1

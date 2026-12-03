@@ -178,6 +178,17 @@ void step_colony(SimCore &c, float delta) {
 			continue;
 		}
 
+		if (!c.lures.empty()) {
+			const auto lure = c.lures.find(r.id[i]);
+			if (lure != c.lures.end()) {
+				float dx = lure->second.first - px, dz = lure->second.second - pz;
+				const float pull = std::min(5.0f, f.top_speed / std::max(0.01f, std::hypot(dx, dz)));
+				float vx, vz;
+				move_rat(c, f, i, dx * pull, dz * pull, 0.18f, 1.5f, step_dt, vx, vz);
+				pack_outdoor(c, i, vx, vz, step_dt, false);
+				continue; // neither Bite nor Feed while following the lure
+			}
+		}
 		float gx = px; // goal
 		float gz = pz;
 		bool eating = false; // standing on a corpse

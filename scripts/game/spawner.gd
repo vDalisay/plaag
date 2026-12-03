@@ -233,6 +233,8 @@ func _check_exterminator(delta: float) -> void:
 ## Brings in the District's Exterminator at the gate farthest from the Lead
 ## Rat (once per Round). Returns it, or null when there is no scene.
 func spawn_exterminator() -> Node3D:
+	if _run.config.exterminator_period > 0.0 and get_tree().get_node_count_in_group("exterminator") >= 2:
+		return null
 	if _exterminator_done:
 		return exterminator
 	_exterminator_done = _run.config.exterminator_period <= 0.0

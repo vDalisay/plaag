@@ -298,11 +298,13 @@ func _refresh_boss() -> void:
 	if inf == null or _round_over():
 		_marks.boss_kind = ""
 		return
-	_marks.boss_kind = "doctor" if _boss is PlagueDoctor else "catcher"
+	_marks.boss_kind = _boss.dress_kind() if _boss.has_method("dress_kind") else "catcher"
 	_marks.boss_value = float(inf.get("value"))
 	_marks.boss_net = float(inf.call("net_rate")) if inf.has_method("net_rate") else 0.0
 	_marks.boss_pressure = float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 	var open := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
+	if _boss.has_method("is_exposed"):
+		open = _boss.is_exposed()
 	if open and not _marks.boss_open:
 		_marks.boss_break()
 	_marks.boss_open = open

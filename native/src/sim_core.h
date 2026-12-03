@@ -327,6 +327,8 @@ struct Events {
 };
 
 struct SimCore {
+	// Bait and music temporarily own the steering of these living Adults.
+	std::unordered_map<int, std::pair<float, float>> lures;
 	Rats rats;
 	Params params;
 	LeadInput lead;

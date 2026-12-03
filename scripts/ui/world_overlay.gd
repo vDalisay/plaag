@@ -244,10 +244,15 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		var c := cam.unproject_position(head)
 		# Over the hat of one who towers, in the inks of the street.
 		var towering: bool = b.get("crown") is float and float(b.get("crown")) > 4.0
-		if towering:
+		if b.has_method("is_exposed"):
+			towering = true
+			c = cam.unproject_position(b.global_position + cam.global_basis.y * (float(b.crown)*1.25)) - Vector2(0,16)
+		elif towering:
 			c.y -= 52.0
 		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
+		if b.has_method("is_exposed"):
+			over = b.is_exposed()
 		var r := 13.0
 		draw_circle(c, r, Color(UiKit.PANEL_FILL, 0.85))
 		draw_arc(c, r, 0.0, TAU, 24, Color(UiKit.INK, 0.5), 2.0, true)
@@ -479,7 +484,7 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	draw_set_transform(tip, dir.angle())
 	Woodcut.draw(self, "enemy_arrow" if EnemyInk.on else "arrow", Vector2(-13, -11) * 1.1, 1.1)
 	draw_set_transform(Vector2.ZERO)
-	var head := "doctor" if boss is PlagueDoctor else "catcher"
+	var head: String = boss.dress_kind() if boss.has_method("dress_kind") else "catcher"
 	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
 
 
