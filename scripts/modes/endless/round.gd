@@ -332,6 +332,9 @@ func _would_awaken(perk: PerkDef) -> bool:
 	then[perk.id] = int(then.get(perk.id, 0)) + 1
 	return Abominations.wakes(perks, then)
 
+func _invested(road: String) -> int:
+	return int(stacks.get(road, 0)) + int(stacks.has(perks[road].partner))
+
 func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	crossroads.clear()
 	var slots := []
@@ -378,7 +381,7 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 			var closest := ""
 			var most := 1
 			for road: String in roads:
-				var have := int(stacks.get(road, 0)) + int(stacks.has(perks[road].partner))
+				var have := _invested(road)
 				if have > most:
 					most = have
 					closest = road
@@ -389,7 +392,12 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	if branches.has(pursuing) and roads.has(pursuing):
 		slots.append(roads[pursuing])
 		crossroads[roads[pursuing].id] = pursuing
-	for road: String in roads:
+	var alternatives := roads.keys()
+	if director.elapsed >= 350.0:
+		# An investment in a second weapon still counts when another road
+		# owns the first slot. Give the started alternatives first refusal.
+		alternatives.sort_custom(func(a: String, b: String) -> bool: return _invested(a) > _invested(b))
+	for road: String in alternatives:
 		if road == pursuing or not branches.has(road):
 			continue
 		slots.append(roads[road])
@@ -435,9 +443,13 @@ func deal() -> Array:
 	var options := shuffled(func(perk: PerkDef) -> bool:
 		return perk.rare == rare and not (picker.visible and picker.taken.has(perk.id)) and not (opening and perk.partner == ""),
 		offer_about if rare else "", OWN)
-	var hand := _recipe_slots(options, opening, rare)
+	var reserved := _recipe_slots(options, opening, rare)
 	if rare and perks.has(offer_about) and open_perk(perks[offer_about]):
-		hand.append(perks[offer_about])     # what an Exterminator wore
+		reserved.append(perks[offer_about])     # what an Exterminator wore
+	# Priority changes the order, never the rules for the hand as a whole.
+	for i in range(reserved.size() - 1, -1, -1):
+		options.push_front([1.0, reserved[i]])
+	var hand := []
 	# A banked hand is paid all at once, including cards kept through a reroll.
 	# Two individually legal halves must not bypass the opening protection.
 	var early_bundle := hand_picks > 1 and director.elapsed < earliest and abomination == ""
@@ -447,9 +459,6 @@ func deal() -> Array:
 			together[id] = int(together.get(id, 0)) + 1
 	var seen := {}
 	var has_curse := false
-	for card: PerkDef in hand:
-		seen[card.archetype] = true
-		has_curse = has_curse or card.cursed
 	for option in options:
 		var perk: PerkDef = option[1]
 		if hand.size() >= mini(CARDS, 3 + (int(effects.amount("choice")) if not rare else 0) + hand_picks - 1):

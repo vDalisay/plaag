@@ -258,6 +258,22 @@ func exercise() -> void:
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
 	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 2 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	# Seed 6 woke both weapons out of one early hand. Leave precisely the
+	# two individually legal final stacks, one of them the reserved lean leaf.
+	next.director.elapsed = 140.0
+	next.current_offer = "Blight 9"
+	next.hands = 9
+	next.hand_picks = 3
+	next.lean.liked.assign([next.perks.deep.archetype])
+	for id in ["deep", "mortar"]:
+		next.stacks[id] = next.perks[id].max_stacks - 1
+		next.stacks[next.perks[id].partner] = 1
+	for id in next.perks:
+		if id not in ["deep", "mortar"]:
+			next.burnt[id] = true
+	check(next.deal().size() == 1, "The lean leaf counts towards the early Abomination floor")
+	next.director.elapsed = next.earliest
+	check(next.deal().size() == 2, "Both invested weapons open at the floor")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
