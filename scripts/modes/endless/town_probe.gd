@@ -72,7 +72,7 @@ func _stage() -> void:
 		_boss_at.pop_front()
 		scene._spawner.spawn_exterminator()
 	for send: Array in _sends.duplicate():
-		if now >= send[0] and scene.crowd.send(send[1], send[2]):
+		if now >= send[0] and _bring(send[1], send[2]):
 			_sends.erase(send)
 	_watch_doors()
 	if "--town-fight" in OS.get_cmdline_user_args():
@@ -85,11 +85,54 @@ func _stage() -> void:
 				scene._rat.bot_mode = false
 				scene._rat.position = scene._rat.position.lerp(boss.position + off.normalized() * 3.4, 0.08)
 				break
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--town-watch="):
+			_watch(arg.trim_prefix("--town-watch="))
 	if _shots.size() and now >= _shots[0]:
 		var at: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
 		DirAccess.make_dir_recursive_absolute("res://builds/shots")
 		get_viewport().get_texture().get_image().save_jpg("res://builds/shots/%s_%06.2f.jpg" % [_tag, at], 0.9)
+
+
+## --town-watch=street|roof|engine: the Lead Rat stands a little way off from it.
+func _watch(what: String) -> void:
+	var spot := Vector3.INF
+	if what == "engine":
+		for e: RefCounted in scene.crowd.siege.engines:
+			spot = e.at + Vector3(13.0 * (-1.0 if e.flip else 1.0), 0, 3.0)
+			break
+	else:
+		for c: RefCounted in scene.crowd.volleys.archers.companies:
+			if (c.house != null) == (what == "roof") and c.phase != 2 and c.members.size() > 2 and (c.house != null or c.anchor.distance_to(scene._rat.position) < 34.0):
+				spot = c.anchor + c.front * 8.0
+				break
+	if spot.is_finite():
+		scene._rat.bot_mode = false
+		scene._rat.position = scene._rat.position.lerp(Vector3(spot.x, scene._rat.position.y, spot.z), 0.05)
+
+
+## --town-siege: what every company and engine is at, every two seconds.
+func _siege() -> void:
+	var v: Node3D = scene.crowd.volleys
+	var out := []
+	for c: RefCounted in v.archers.companies:
+		out.append("%s%s %dm %d men behind %.1f clock %.1f" % ["COME SET BROKEN".split(" ")[c.phase], " roof" if c.house else "", int(c.anchor.distance_to(scene._rat.position)), c.members.size(), v.archers._behind(c), c.clock])
+	for e: RefCounted in scene.crowd.siege.engines:
+		out.append("engine %s %dm %d men wound %.1f loaded %.1f gnawed %d" % ["ROLL SET DOWN".split(" ")[e.phase], int(e.at.distance_to(scene._rat.position)), e.members.size(), e.wound, e.loaded, int(e.gnawed)])
+	print("TOWN_SIEGE %.0f rats %d fired %d landed %d stopped %d mustered %d broken %d | thrown %d landed %d own %d houses %d wrecked %d | " % [scene.director.elapsed, scene._colony.adult_count, v.fired, v.landed, v.stopped, v.archers.mustered, v.archers.broken,
+			scene.crowd.siege.thrown, scene.crowd.siege.landed, scene.crowd.siege.own, scene.crowd.siege.houses, scene.crowd.siege.wrecked], " ; ".join(out))
+
+
+func _bring(kind: String, size: int) -> bool:
+	match kind:
+		"archers":
+			return scene.crowd.volleys.archers.muster()
+		"roof":
+			return scene.crowd.volleys.archers.muster_roof()
+		"trebuchet":
+			return scene.crowd.siege.muster()
+	return scene.crowd.send(kind, size)
 
 
 var _doors_left := 0            # --town-doors=<n>: pictures of people in doorways
@@ -202,6 +245,8 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left += STEP
+	if "--town-siege" in OS.get_cmdline_user_args() and int(scene.director.elapsed * 2.0) % 4 == 0:
+		_siege()
 	var now := {}
 	var stuck := 0
 	for p: Node3D in get_tree().get_nodes_in_group("townsfolk"):

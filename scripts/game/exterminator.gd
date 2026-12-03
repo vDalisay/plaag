@@ -25,9 +25,10 @@ const ARC_SEGMENTS := 14
 ## walking. Bites beyond GAIN_CAP %/s are lost on him and he wards himself twice.
 const TOWER := 1.85
 const APART := 5.6              # between two who tower
-const GAIN_CAP := 4.4
+const GAIN_CAP := 6.7
+const GAIN_HALF := 5.2
 const WARDS: Array[float] = [34.0, 67.0]
-const WARD_TIME := 3.0
+const WARD_TIME := 2.5
 const RHYTHM := [[1.6, 0.8], [0.45, 0.0], [0.42, 2.5]]
 const ROAR_RADIUS := 6.0
 
@@ -108,6 +109,7 @@ func _tower() -> void:
 	_dress.hat(_model.socket(&"Head"), 1.0)
 	_contact = Contact.new(self, 2.3, 1.5)
 	infection.gain_cap = GAIN_CAP
+	infection.gain_half = GAIN_HALF
 	infection.ward_at = WARDS
 	infection.ward_time = WARD_TIME
 	infection.warded.connect(_on_warded)

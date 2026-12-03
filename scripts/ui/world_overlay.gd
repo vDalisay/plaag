@@ -40,6 +40,8 @@ const NUMBER_WINDOW := 0.35
 const NUMBER_RISE := 20.0
 const NUMBER_TIME := 0.7
 const NUMBER_MAX := 24
+## Endless prints the Lead Rat's own Bites, and others from this size (%).
+const BURST := 40.0
 const NUMBER_HEIGHT := 3.1
 const FLY_TIME := 0.6
 const FLY_POP := 0.12
@@ -113,6 +115,9 @@ func add_bite(target: Node3D, chunk: float) -> void:
 		return
 	if not target.is_in_group("townsfolk"):
 		return  # indoors: the house shows the Bite
+	# In Endless the bars and buboes tell the rest.
+	if not BiteComponent.lead_biting and chunk < BURST and get_tree().get_first_node_in_group("crowd_host") != null:
+		return
 	var resisted := false
 	if target.is_in_group("exterminator"):
 		var inf := target.get_node_or_null("Infection")
@@ -216,6 +221,7 @@ func _draw() -> void:
 		_draw_boss_emblem(cam)
 		_draw_numbers(cam)
 		_draw_boss_arrow(cam)
+		_draw_edge_marks(cam)
 	_draw_flights()
 	if _vignette > 0.0:
 		_draw_vignette(_vignette / VIGNETTE_TIME)
@@ -367,6 +373,9 @@ func _draw_crowd(cam: Camera3D) -> void:
 		set_down[slot] = true
 		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12))
 		drawn += 1
+	for bar: Array in host.get("siege").call("bars"):
+		if not cam.is_position_behind(bar[0]):
+			_cut_bar(cam.unproject_position(bar[0]), BAND_BAR, 1.0 - float(bar[1]), 1.0)
 	drawn = 0
 	var taken: Array[Vector2] = []
 	for band: RefCounted in host.get("bands"):
@@ -454,12 +463,78 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	var boss := _living_boss()
 	if boss == null:
 		return
-	var at := boss.global_position + Vector3.UP * 1.0
+	var found := _edge(cam, boss.global_position + Vector3.UP * 1.0)
+	if found.is_empty():
+		return
+	var tip: Vector2 = _clear_of_corners(found[0])
+	var dir: Vector2 = found[1]
+	if not UiKit.reduce_motion():
+		tip += dir * 3.0 * sin(floorf(_time * 12.0) * 0.5)
+	# The cut arrow, with his head riding behind it.
+	draw_set_transform(tip, dir.angle())
+	Woodcut.draw(self, "arrow", Vector2(-13, -11) * 1.1, 1.1)
+	draw_set_transform(Vector2.ZERO)
+	var head := "doctor" if boss is PlagueDoctor else "catcher"
+	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
+
+
+## Endless. What shoots from beyond the picture: a smaller arrow and its stamp,
+## hopping while it is about to.
+func _draw_edge_marks(cam: Camera3D) -> void:
+	var host := get_tree().get_first_node_in_group("crowd_host")
+	if host == null:
+		return
+	var taken: Array[Vector2] = []
+	var boss := _living_boss()
+	if boss:
+		var own := _edge(cam, boss.global_position + Vector3.UP * 1.0)
+		if own.size():
+			taken.append(_clear_of_corners(own[0]))
+	for mark: Array in host.call("edge_marks"):
+		var found := _edge(cam, mark[0])
+		if found.is_empty():
+			continue
+		var tip: Vector2 = found[0]
+		var dir: Vector2 = found[1]
+		tip = _clear_of_corners(tip)
+		for other in taken:
+			if tip.distance_to(other) < 62.0:
+				tip += (dir.orthogonal() * 62.0) if (tip - other).dot(dir.orthogonal()) >= 0.0 else -dir.orthogonal() * 62.0
+		taken.append(tip)
+		var hop := 0.0
+		if mark[2] and not UiKit.reduce_motion():
+			hop = 6.0 if int(_time * 6.0) % 2 else 0.0
+		draw_set_transform(tip + dir * hop, dir.angle())
+		Woodcut.draw(self, "arrow", Vector2(-13, -11) * 0.8, 0.8)
+		draw_set_transform(Vector2.ZERO)
+		var kind: String = mark[1]
+		Woodcut.draw(self, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)
+
+
+## Beside the Candle and the two counts in the corners, not on them.
+func _clear_of_corners(tip: Vector2) -> Vector2:
+	var u := size.y
+	for zone: Rect2 in [Rect2(0, 0, 0.24 * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.22 * u, size.y - 0.24 * u, 0.22 * u, 0.24 * u)]:
+		if zone.has_point(tip):
+			var left := zone.position.x <= 0.0
+			var high := zone.position.y <= 0.0
+			var across := zone.end.x - tip.x if left else tip.x - zone.position.x
+			var along := zone.end.y - tip.y if high else tip.y - zone.position.y
+			if across < along:
+				tip.x = zone.end.x if left else zone.position.x
+			else:
+				tip.y = zone.end.y if high else zone.position.y
+	return tip
+
+
+## Where the edge of the picture lies towards `at`, and which way that is; empty
+## when it is in the picture.
+func _edge(cam: Camera3D, at: Vector3) -> Array:
 	var behind := cam.is_position_behind(at)
 	var p := cam.unproject_position(at)
 	var inner := Rect2(Vector2.ZERO, size).grow(-SAFE_MARGIN)
 	if not behind and inner.has_point(p):
-		return
+		return []
 	# The arrow runs round the screen inside the safe margin, below the top bar.
 	var edge := Rect2(Vector2.ZERO, size).grow(-(SAFE_MARGIN + ARROW_INSET))
 	var top := top_inset + ARROW_INSET
@@ -472,15 +547,7 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	dir = dir.normalized()
 	var half := edge.size * 0.5
 	var t := minf(half.x / maxf(absf(dir.x), 0.0001), half.y / maxf(absf(dir.y), 0.0001))
-	var tip := c + dir * t
-	if not UiKit.reduce_motion():
-		tip += dir * 3.0 * sin(floorf(_time * 12.0) * 0.5)
-	# The cut arrow, with his head riding behind it.
-	draw_set_transform(tip, dir.angle())
-	Woodcut.draw(self, "arrow", Vector2(-13, -11) * 1.1, 1.1)
-	draw_set_transform(Vector2.ZERO)
-	var head := "doctor" if boss is PlagueDoctor else "catcher"
-	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
+	return [c + dir * t, dir]
 
 
 func _living_boss() -> Node3D:

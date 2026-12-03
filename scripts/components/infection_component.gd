@@ -121,6 +121,9 @@ func catch_plague(rate: float, chunk := 1.0) -> void:
 	if _dead:
 		return
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
+	if gain_cap > 0.0:
+		_pending += chunk * gain_multiplier
+		return
 	_set_value(value + chunk * gain_multiplier)
 
 

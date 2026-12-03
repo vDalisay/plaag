@@ -87,6 +87,8 @@ class Band extends RefCounted:
 	var roused := false
 	var gap := 0.0
 	var home := Vector3.ZERO    # where a Market Day stands
+	var host: Node              # that gives its people their places
+	var company: RefCounted     # and what it calls them
 
 
 var scene: Node
@@ -98,6 +100,7 @@ var stains: Stains
 var bodies: Bodies
 var minds := preload("res://scripts/modes/endless/crowd_minds.gd").new()
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
+var siege := preload("res://scripts/modes/endless/siege_engine.gd").new()
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -150,6 +153,8 @@ func setup(owner_scene: Node) -> void:
 	dice.seed = scene.world_seed + 77
 	add_child(volleys)
 	volleys.setup(self)
+	add_child(siege)
+	siege.setup(self)
 	minds.setup(self)
 	scene._spawner.exterminator_arrived.connect(_guard)
 	if DisplayServer.get_name() != "headless":
@@ -193,6 +198,11 @@ func bitten_near(radius: float, most: int) -> Array:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
 		out.resize(most)
 	return out
+
+
+## [where, stamp, whether it is about to strike] of what shoots from beyond the picture.
+func edge_marks() -> Array:
+	return volleys.archers.unseen() + siege.unseen()
 
 
 ## Somewhere near `p` that a person can stand and walk away from.
@@ -399,6 +409,12 @@ func _enter(band: Band) -> bool:
 	place = Vector3(flat.x, 0, flat.y)
 	if in_sight(place, 1.2) or not colony.nav.bounds.grow(-1.0).has_point(flat) or colony.nav.is_blocked_xy(flat.x, flat.y):
 		return false
+	recruit(band, place, slot)
+	return true
+
+
+## Somebody new for a Band, standing at `place`.
+func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	var p: Person = _idle.pop_back() if _idle.size() else _new_person()
 	band.waiting -= 1
 	band.living += 1
@@ -449,7 +465,10 @@ func _enter(band: Band) -> bool:
 	p.add_to_group("townsfolk")
 	people.append(p)
 	peak = maxi(peak, people.size())
-	return true
+	p.perch = Vector3.ZERO
+	if band.host:
+		band.host.enlist(p)
+	return p
 
 
 ## An Exterminator brings a few of the Watch round him and two standards.
@@ -544,9 +563,13 @@ func _physics_process(delta: float) -> void:
 	_touch_gap = maxf(0.0, _touch_gap - delta)
 	_step_strikes(delta)
 	volleys.step(delta)
+	siege.step(delta)
 	minds.tick(delta)
 	if figures:
 		figures.begin()
+		var eye: Vector3 = lead.position + Vector3.UP * lead._visual.position.y
+		volleys.archers.figures.begin(eye)
+		siege.figures.begin(eye)
 	var far: Array[Person] = []
 	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
@@ -564,7 +587,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			_resolve(p)
 			var flat := Vector2(p.position.x, p.position.z)
-			if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT:
+			if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT and p.state != Person.POST:
 				var away := p.position - lead.position
 				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
 					far.append(p)
@@ -584,6 +607,11 @@ func _physics_process(delta: float) -> void:
 				corpse.meals_left = 0
 				corpse.remove_from_group("corpses")
 	if figures:
+		volleys.draw()
+		volleys.archers.draw(pose_clock)
+		volleys.archers.figures.finish()
+		siege.draw()
+		siege.figures.finish()
 		figures.finish()
 	last_us = Time.get_ticks_usec() - started
 	peak_us = maxi(peak_us, last_us)
@@ -959,6 +987,8 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 			pose = Figures.RUN + (pose_clock + p.order) % 6
 		Person.ARM:
 			pose = Figures.ATTACK
+		Person.POST when p.band.kind == "crew" and moving <= 0.06:
+			pose = siege.at_work(p, pose_clock)
 		Person.STEP:
 			pose = (Figures.RUN if p.inward else Figures.WALK) + (pose_clock + p.order) % 6
 			if not p.inward and p.wait > 0.5:
@@ -969,7 +999,9 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 				pose = Figures.RUN + (pose_clock + p.order) % 6
 			elif moving > 0.04:
 				pose = Figures.WALK + (pose_clock * 2 / 3 + p.order) % 6
-	if moving > 0.04 and p.state != Person.REEL:
+	if p.role == "archer":
+		volleys.archers.draw_person(p, pose_clock)
+	elif moving > 0.04 and p.state != Person.REEL:
 		p.yaw = lerp_angle(p.yaw, atan2(p.velocity.x, p.velocity.z), 0.2)
 	var basis := Basis(Vector3.UP, p.yaw)
 	if p.band.kind == "flagellants":
@@ -985,7 +1017,8 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	if lean != 0.0:
 		basis = basis * Basis(Vector3.RIGHT, lean)
 	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position)
-	figures.draw(p.role, xf, pose, plague, p.seed_value)
+	if p.role != "archer":
+		figures.draw(p.role, xf, pose, plague, p.seed_value)
 	if sick > 0.0:
 		# Cut a little larger with every Bite, in steps.
 		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
