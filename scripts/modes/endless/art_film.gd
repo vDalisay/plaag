@@ -107,7 +107,7 @@ func _steer(to: Vector3) -> void:
 
 func _begin() -> void:
 	_flock.clear()
-	var prey: Node = game.effects.prey if "prey" in game.effects else game.prey
+	var prey: Node = game.prey
 	if _scene in ["graze", "flush", "land", "sky", "hens"]:
 		prey._flocks += 1
 		var kind := "hen" if _scene == "hens" else "pigeon"
@@ -136,7 +136,6 @@ func _begin() -> void:
 		for child in best.get_children():
 			if child.has_method("test_near"):
 				child.test_near(game._rat.position + Vector3(0, 0, -3.0), 5)
-				child.scatter_test.call_deferred(game._rat.position) if false else null
 				_flock = [child]
 
 
