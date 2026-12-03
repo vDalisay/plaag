@@ -246,7 +246,7 @@ func _process(delta: float) -> void:
 	meter.queue_redraw()
 	if picker.visible or awakening.playing() or rites.paying() or church.holds_page():
 		return
-	if requests.size() and (director.elapsed >= quiet_until or rites.reward_due()):
+	if requests.size() and director.elapsed >= quiet_until:
 		var about: PackedStringArray = (requests.pop_front() as String).split(":")
 		current_offer = about[0]
 		offer_about = about[1] if about.size() > 1 else ""
@@ -702,8 +702,6 @@ func _bring_down(chunk: Chunk) -> void:
 			effects.arms.titan.break_house(lot.house, true)
 	if DisplayServer.get_name() == "headless":
 		return
-	plates.landmark(rites.family_at(chunk.coordinate))
-	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", chunk.origin, Vector3.ZERO, 15.0)
 

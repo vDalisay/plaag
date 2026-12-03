@@ -42,14 +42,15 @@ func cancel() -> void:
 ## True on the frame the wind-up begins.
 func step(delta: float, may_strike: bool) -> bool:
 	var lead := host.get_tree().get_first_node_in_group("lead_rat") as CharacterBody3D
-	if lead == null or lead.get("is_dead") or lead.get("is_hidden"):
+	var move: RefCounted = lead.get("movement") if lead else null
+	if lead == null or lead.get("is_dead") or lead.get("is_hidden") or (move and move.untouchable()):
 		_wind = 0.0
 		return false
 	_cool -= delta
 	var off := lead.global_position - host.global_position
 	off.y = 0.0
 	var gap := off.length()
-	if keep > 0.0 and gap < keep:
+	if keep > 0.0 and gap < keep and (not move or move.left <= 0.0):
 		_stand(lead, off, gap, delta)
 	if _wind > 0.0:
 		_wind -= delta

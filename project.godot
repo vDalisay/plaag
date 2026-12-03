@@ -62,7 +62,7 @@ surge={
 }
 endless_movement={
 "deadzone": 0.5,
-"events": [Object(InputEventMouseButton,"button_index":2), Object(InputEventJoypadButton,"button_index":10)]
+"events": [Object(InputEventMouseButton,"device":-1,"button_index":2), Object(InputEventJoypadButton,"device":-1,"button_index":10)]
 }
 door={
 "deadzone": 0.5,

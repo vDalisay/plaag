@@ -174,8 +174,9 @@ static var _title_font: Font
 
 
 static func recipe(perk: PerkDef) -> Array:
-	if EMBLEMS.has(perk.id):
-		return EMBLEMS[perk.id]
+	var block: String = perk.get_meta("existing_emblem", perk.id)
+	if EMBLEMS.has(block):
+		return EMBLEMS[block]
 	return BY_ARCHETYPE.get(perk.archetype, BY_ARCHETYPE["General"])
 
 

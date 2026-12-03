@@ -754,7 +754,7 @@ func _resolve(p: Person) -> void:
 
 
 func touch(from: Vector3) -> void:
-	if lead._invulnerable_left > 0.0 or lead.is_dead:
+	if lead._invulnerable_left > 0.0 or lead.is_dead or lead.movement.untouchable():
 		return
 	touches += 1
 	lead.hit(TOUCH)
@@ -764,7 +764,7 @@ func touch(from: Vector3) -> void:
 
 ## The Lead Rat cannot walk through a rank; a Surge with its rats behind it can.
 func _stand_in_the_way(delta: float) -> void:
-	if lead.is_dead or lead.is_hidden:
+	if lead.is_dead or lead.is_hidden or lead.movement.left > 0.0:
 		return
 	var at := lead.position
 	var push := Vector3.ZERO

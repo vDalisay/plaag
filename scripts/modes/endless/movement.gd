@@ -10,6 +10,15 @@ const MOVES := {
 	"leap": ["Pack Leap", "Leap forward with the front rank.", 0.58, 6.0],
 }
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const PRINT := {"scurry": "swift", "burrow": "brood", "rooftop": "cloud", "swing": "lash", "swap": "knot", "leap": "pounce"}
+const MASTERY := {
+	"scurry": ["Raking Teeth", "Scurry Bites reach 0.6 m farther."],
+	"burrow": ["Broken Street", "Burrow bursts 1.25 m wider."],
+	"rooftop": ["Ridge Runner", "Cross roofs 2 m/s faster."],
+	"swing": ["Long Tail", "Hook 4 m farther and fling 3 m farther."],
+	"swap": ["Parting Bite", "Bite at both ends of Swap. Each stack widens the Bite."],
+	"leap": ["Forward Rank", "Four more rats leap with you, 1.5 m farther."],
+}
 const ACTION := "endless_movement"
 var game: Node
 var lead: CharacterBody3D
@@ -24,14 +33,18 @@ var safe := Vector3.ZERO
 var hook := Vector3.ZERO
 var swing_angle := 0.0
 var pack := {}
+var _mastery := 0
 var _bite_in := 0.0
+var _could_bite := true
+var _collider: CollisionShape3D
 var _query := PhysicsShapeQueryParameters3D.new()
 
 func setup(scene: Node) -> void:
 	game = scene
 	lead = scene._rat
 	sim = scene._colony.sim
-	_query.shape = lead.get_node("CollisionShape3D").shape
+	_collider = lead.get_node("CollisionShape3D")
+	_query.shape = _collider.shape
 	_query.collision_mask = lead.collision_mask
 	_query.exclude = [lead.get_rid()]
 
@@ -42,6 +55,7 @@ func offer() -> void:
 		var id: String = bag.pop_at(game.draft_dice.randi_range(0, bag.size() - 1))
 		var card := PerkDef.new()
 		card.id = id
+		card.set_meta("existing_emblem", PRINT[id])
 		card.title = MOVES[id][0]
 		card.text = MOVES[id][1]
 		hand.append(card)
@@ -57,7 +71,15 @@ func choose(id: String) -> void:
 	practice.title = MOVES[id][0] + " Practice"
 	practice.text = "Recover %s 15%% sooner per stack." % MOVES[id][0]
 	practice.max_stacks = 3
+	practice.set_meta("existing_emblem", PRINT[id])
 	game.perks[practice.id] = practice
+	var mastery := PerkDef.new()
+	mastery.id = "mastery_" + id
+	mastery.title = MASTERY[id][0]
+	mastery.text = MASTERY[id][1]
+	mastery.max_stacks = 2
+	mastery.set_meta("existing_emblem", PRINT[id])
+	game.perks[mastery.id] = mastery
 
 func untouchable() -> bool:
 	return left > 0.0 and held in ["burrow", "rooftop"]
@@ -65,7 +87,7 @@ func untouchable() -> bool:
 func clear_at(at: Vector3) -> bool:
 	if not game.chunks.has(game.coordinate_at(at)) or game._colony.nav.is_blocked_xy(at.x, at.z):
 		return false
-	_query.transform = lead.get_node("CollisionShape3D").global_transform
+	_query.transform = _collider.global_transform
 	_query.transform.origin += at - lead.position
 	return lead.get_world_3d().direct_space_state.intersect_shape(_query, 1).is_empty()
 
@@ -73,9 +95,10 @@ func landing(at: Vector3, fallback: Vector3) -> Vector3:
 	if clear_at(at):
 		return at
 	# Search the far lip first. The last walkable stride covers deep blocks.
+	var outward := Vector3.RIGHT if direction.is_zero_approx() else direction
 	for ring in range(1, 7):
 		for k in 8:
-			var p := at + direction.rotated(Vector3.UP, k * TAU / 8.0) * (0.65 * ring)
+			var p := at + outward.rotated(Vector3.UP, k * TAU / 8.0) * (0.65 * ring)
 			if clear_at(p):
 				return p
 	return fallback
@@ -94,6 +117,7 @@ func step(delta: float) -> bool:
 	if left <= 0.0:
 		return false
 	var dt := minf(delta, left)
+	lead._update_invulnerable(dt)
 	var duration: float = MOVES[held][2]
 	var u := clampf(1.0 - (left - dt) / duration, 0.0, 1.0)
 	var next := lead.position
@@ -104,18 +128,20 @@ func step(delta: float) -> bool:
 			_bite_in -= dt
 			if _bite_in <= 0:
 				_bite_in = 0.11
-				game.effects.pulse(next, 2.0, game._colony.bite_chunk)
+				_bite_near(next, 2.0 + 0.6 * _mastery, lead._bite.chunk)
 		"burrow", "rooftop":
 			var steer: Vector3 = lead._input_direction()
 			if steer != Vector3.ZERO:
 				direction = steer
-			next += direction * (12.0 if held == "rooftop" else 10.0) * dt
+			next += direction * (12.0 + 2.0 * _mastery if held == "rooftop" else 10.0) * dt
 		"swing":
 			next = hook + (start - hook).rotated(Vector3.UP, swing_angle * minf(u / 0.70, 1.0))
 			var tangent := Vector3.UP.cross(next - hook).normalized() * signf(swing_angle)
-			next += tangent * (maxf(0.0, u - 0.70) * 18.0)
+			next += tangent * (maxf(0.0, u - 0.70) * (18.0 + 10.0 * _mastery))
+			if not next.is_equal_approx(lead.position):
+				direction = lead.position.direction_to(next)
 		"leap":
-			next = start + direction * 9.0 * u
+			next = start + direction * (9.0 + 1.5 * _mastery) * u
 	if game.chunks.has(game.coordinate_at(next)):
 		lead.position = next
 	if clear_at(lead.position):
@@ -126,7 +152,7 @@ func step(delta: float) -> bool:
 	var beat := floorf(u * duration * 12.0) / (duration * 12.0)
 	var lift := 0.0
 	if held == "rooftop":
-		lift = 5.8 * minf(1.0, minf(u, 1.0 - u) * 10.0)
+		lift = 5.8 * minf(1.0, minf(beat, 1.0 - beat) * 10.0)
 	elif held in ["leap", "swing"]:
 		lift = sin(PI * beat) * 2.4
 	if game.figure:
@@ -143,13 +169,14 @@ func activate(aim: Vector3) -> bool:
 	if held == "" or cooldown > 0.0 or left > 0.0 or lead.is_dead or lead.is_hidden:
 		return false
 	direction = aim.normalized() if aim.length_squared() > 0.01 else lead._visual.global_basis.z.slide(Vector3.UP).normalized()
+	_mastery = int(game.stacks.get("mastery_" + held, 0))
 	start = lead.position
 	safe = landing(start, Vector3.INF)
 	if not safe.is_finite():
 		return false
 	match held:
 		"swing":
-			var lots: Array = game.effects.arms.calamities.houses(start, 18.0)
+			var lots: Array = game.effects.arms.calamities.houses(start, 18.0 + 4.0 * _mastery)
 			var score := -INF
 			for lot: Array in lots:
 				var p: Vector3 = lot[0].root.global_position.slide(Vector3.UP)
@@ -172,13 +199,19 @@ func activate(aim: Vector3) -> bool:
 			for id in sim.rat_ids():
 				var p := sim.rat_position(id)
 				var d := p.distance_squared_to(start)
-				if d > gap and clear_at(p):
+				if d > gap:
 					farthest = id
 					gap = d
 			if farthest == -1:
 				return false
-			lead.position = sim.rat_position(farthest)
+			var destination := landing(sim.rat_position(farthest), Vector3.INF)
+			if not destination.is_finite():
+				return false
+			lead.position = destination
 			sim.set_rat_position(farthest, safe)
+			if _mastery > 0:
+				_bite_near(start, 1.5 + _mastery, lead._bite.chunk)
+				_bite_near(destination, 1.5 + _mastery, lead._bite.chunk)
 		"leap":
 			var rank := []
 			for id in sim.rat_ids():
@@ -186,9 +219,12 @@ func activate(aim: Vector3) -> bool:
 				if off.length_squared() <= 144.0:
 					rank.append([off.dot(direction), id, off])
 			rank.sort_custom(func(a, b): return a[0] > b[0])
-			for i in mini(8, rank.size()):
+			for i in mini(8 + 4 * _mastery, rank.size()):
 				pack[rank[i][1]] = rank[i][2]
 	left = MOVES[held][2]
+	if untouchable():
+		_could_bite = lead._bite.enabled
+		lead._bite.enabled = false
 	cooldown = MOVES[held][3] * (1.0 - 0.15 * int(game.stacks.get("practice_" + held, 0)))
 	_bite_in = 0
 	lead._knock_left = 0
@@ -197,6 +233,17 @@ func activate(aim: Vector3) -> bool:
 	lead.surging = false
 	return true
 
+func _bite_near(at: Vector3, reach: float, power: float) -> void:
+	for target in game.effects.arms.around(at, reach):
+		if not is_instance_valid(target) or not target.is_in_group("townsfolk"):
+			continue
+		if at.distance_squared_to(target.global_position) > reach * reach:
+			continue
+		var infection := target.get_node_or_null("Infection") as InfectionComponent
+		if infection and not infection.is_dead():
+			infection.bite(power, lead._bite.rate_bonus)
+
+
 func _move_pack(at: Vector3, landed: bool) -> void:
 	for id: int in pack:
 		if sim.has_rat(id):
@@ -204,17 +251,35 @@ func _move_pack(at: Vector3, landed: bool) -> void:
 			sim.set_rat_position(id, landing(p, at) if landed else p)
 
 func _finish() -> void:
+	if held in ["burrow", "rooftop"] and not lead.is_dead:
+		lead._bite.enabled = _could_bite
 	left = 0.0
 	lead.position = landing(lead.position, safe)
 	if game.figure:
 		game.figure.position.y = 0.0
 		game.figure.visible = true
 	if held == "burrow" and not lead.is_dead:
-		game.effects.pulse(lead.position, 4.0, game._colony.bite_chunk * 2.0)
+		_bite_near(lead.position, 4.0 + 1.25 * _mastery, lead._bite.chunk * 2.0)
 		Vfx.play(lead.get_tree(), &"endless_rupture", lead.position, Vector3.ZERO, 4.0)
 	if held == "leap":
 		_move_pack(lead.position, true)
 		pack.clear()
+
+## Use the same pooled timbers and running Adults as the sites.
+func show_travel(figures: Node3D) -> void:
+	if left <= 0.0:
+		return
+	if held == "swing":
+		figures.bar("pole", lead.position + Vector3.UP, hook + Vector3.UP * 4.0, 0.13)
+	elif held == "leap":
+		var u := clampf(1.0 - left / float(MOVES.leap[2]), 0.0, 1.0)
+		var beat := floori(u * 7.0)
+		var lift := sin(beat * PI / 7.0) * 2.4
+		var facing := Basis.looking_at(direction)
+		for id: int in pack:
+			if sim.has_rat(id):
+				figures.place("offering%d" % ((beat + id) % 4), Transform3D(facing, sim.rat_position(id) + Vector3.UP * lift))
+
 
 func draw_mark(hud: Control, at: Vector2) -> void:
 	if held == "":
