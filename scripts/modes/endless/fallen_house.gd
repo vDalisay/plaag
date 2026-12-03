@@ -48,6 +48,7 @@ static func open_ground(scene: Node, house: House) -> void:
 		else:
 			stay.append(b)
 	chunk._blockers.assign(stay)
+	chunk._house_by_body.erase(house)
 	# The old field may be in a worker's hands: the street gets a new one.
 	var region := NavField.new()
 	region.bake(chunk.bounds, stay)
@@ -100,17 +101,18 @@ static func _plan(size: Vector2, seed_value: int) -> ArrayMesh:
 		while at < long - 0.3:
 			var run := minf(long - at, dice.randf_range(0.5, 1.5))
 			# The doorway, and where the wall went over: gaps.
-			if dice.randf() < 0.72:
-				_stroke(st, a + dir * at, a + dir * (at + run), dice.randf_range(0.07, 0.13), 0.035, INK, dice)
+			var doorway := side == 2 and absf(at + run * 0.5 - long * 0.5) < 1.15
+			if not doorway and dice.randf() < 0.62:
+				_stroke(st, a + dir * at, a + dir * (at + run), dice.randf_range(0.06, 0.11), 0.035, GREY, dice)
 			at += run + dice.randf_range(0.12, 0.35)
-	for k in 5:
+	for k in 3:
 		# Floor boards, hair-thin and all one way.
 		var x := dice.randf_range(-half.x * 0.85, half.x * 0.6)
 		var y := dice.randf_range(-half.y * 0.8, half.y * 0.8)
 		_stroke(st, Vector2(x, y), Vector2(minf(half.x * 0.9, x + dice.randf_range(0.6, 1.6)), y + dice.randf_range(-0.03, 0.03)), 0.028, 0.03, INK, dice)
-	for k in 3:
-		var at := Vector2(dice.randf_range(-0.7, 0.7) * half.x, dice.randf_range(-0.6, 0.6) * half.y)
-		var dir := Vector2.RIGHT.rotated(dice.randf_range(-0.5, 0.5) + (PI * 0.5 if k == 2 else 0.0))
+	for k in 2:
+		var at := Vector2(dice.randf_range(-0.55, 0.55) * half.x, (-0.78 if k == 0 else 0.72) * half.y)
+		var dir := Vector2.RIGHT.rotated(dice.randf_range(-0.18, 0.18))
 		var long := dice.randf_range(0.5, 1.0)
 		_stroke(st, at - dir * long, at + dir * long, 0.15, 0.04, INK, dice)
 		_stroke(st, at - dir * (long - 0.07), at + dir * (long - 0.07), 0.10, 0.05, GREY, dice)

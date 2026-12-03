@@ -570,11 +570,11 @@ func _add_reinforcement(chunk: Chunk) -> void:
 		reinforcement_us = Time.get_ticks_usec() - started
 
 func _add_wanderer() -> void:
-	if not fallen.has(active.coordinate):
+	if not fallen.has(active.coordinate) and not effects.arms.titan.was_felled(active, active._houses[0].house):
 		super()
 
 func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_value: int, region := Rect2()) -> void:
-	if active and fallen.has(active.coordinate):
+	if active and (fallen.has(active.coordinate) or effects.arms.titan.was_felled(active, house)):
 		return
 	super(scene, container, house, seed_value, region)
 
@@ -593,11 +593,11 @@ func _stain(chunk: Chunk, first: bool) -> void:
 
 ## The street round a Landmark goes with it.
 func _bring_down(chunk: Chunk) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
 	for lot in chunk._houses:
 		if lot.house and is_instance_valid(lot.house):
 			effects.arms.titan.break_house(lot.house, true)
+	if DisplayServer.get_name() == "headless":
+		return
 	plates.landmark(chunk.kind)
 	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
 	GameFeel.shake_camera(get_tree(), 0.5)

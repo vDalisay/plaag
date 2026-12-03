@@ -570,7 +570,7 @@ func pulled(great: Great) -> void:
 		return
 	var house: Node3D = great.house
 	var middle: Vector3 = house.visual.global_position
-	if not titan.fells():
+	if not titan.can_fell(house):
 		# Wrung: whoever is in it is squeezed sick, and it is let go.
 		titan.batter(house)
 		arms._sweep(Vector3(house.door_position.x, 0, house.door_position.z), 4.5, power() * 2.0, "deep", 0, 10.0)
@@ -599,7 +599,7 @@ func swallowed(great: Great) -> void:
 		great.house.remove_meta("wrapped")
 		great.house.set_meta("wrung", scene.director.elapsed)
 	if arms.figures:
-		if titan.fells():
+		if great.house.fallen:
 			titan._lie(great.house)
 		deep.splash(middle, 2.2, 3.4, 0.7)
 

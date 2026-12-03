@@ -17,7 +17,10 @@ func wait_seconds(t: float) -> void:
 	await get_tree().create_timer(t, true, false, true).timeout
 
 func capture_frame(id: String) -> void:
-	if capture:
+	if "--film-check" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join(id + ".jpg"), 0.9)
+	elif capture:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(folder + id + ".png")
 
@@ -84,6 +87,8 @@ func walk_over(house: House, span: float) -> float:
 func foundations() -> void:
 	scene._rat.god_mode = true
 	scene.next_hand = INF
+	scene.next_marker = INF
+	scene.quiet_until = INF
 	await wait_seconds(2)
 	var titan: Node = scene.effects.arms.titan
 	var house: House
@@ -97,19 +102,30 @@ func foundations() -> void:
 				house = l.house
 				lot = l
 	var middle: Vector3 = house.get_meta("middle")
+	var cell: Vector2i = house.get_parent().coordinate
+	var slot: int = house.get_parent()._houses.find(lot)
+	scene._rat.position = middle + Vector3.BACK * (float(lot.size.y) * 0.5 + 2.0)
+	await wait_seconds(0.6)
 	var nav: NavField = scene._colony.nav
 	var crossing: float = lot.size.y + 1.5
 	check(nav.is_blocked_xy(middle.x, middle.z), "A standing house is in the way")
+	await capture_frame("house_1_standing")
 	titan.break_house(house, true)
 	check(titan.battered == 1 and not house.fallen and house.living_occupants().size() == house.occupants.size(), "Battered without the Perk")
 	check(await walk_over(house, lot.size.y) < crossing, "A battered house stops the Lead Rat")
-	titan.fell(house)
+	await capture_frame("house_2_battered")
+	scene.crowd.siege._land({"shot": "boulder", "to": middle, "yaw": 0.0, "zone": null})
+	await wait_seconds(0.45)
+	await capture_frame("house_3_stone")
 	await wait_seconds(1.5)
 	nav = scene._colony.nav
 	check(house.fallen and not house.is_in_group("houses"), "Felled")
 	check(not nav.is_blocked_xy(middle.x, middle.z), "The swarm's field is open")
+	await capture_frame("house_4_open")
 	check(scene.crowd.minds.paths.steps_at(middle) >= 0 or not scene.crowd.minds.paths.has_method("steps_at"), "The Crowd finds its way over it")
 	check(await walk_over(house, lot.size.y) > crossing, "The Lead Rat walks over it")
+	if scene._colony.sim.rat_count() == 0:
+		scene._colony.spawn_adult_at(middle)
 	var id: int = scene._colony.sim.rat_ids()[0]
 	scene._colony.sim.set_rat_position(id, middle)
 	await get_tree().physics_frame
@@ -117,6 +133,24 @@ func foundations() -> void:
 	check(scene._colony.sim.rat_position(id).distance_to(middle) < 1.0, "A rat stands where it stood")
 	scene._chosen("foundations")
 	check(titan.fells(), "Gnawed Foundations")
+	for other: House in get_tree().get_nodes_in_group("houses"):
+		if other.is_dead_house() or other.residents.is_empty():
+			continue
+		check(not titan.break_house(other, true), "Gnawed Foundations spares a house with a living resident")
+		for person in other.residents.duplicate():
+			if is_instance_valid(person):
+				person.get_node("Infection").bite(10000.0, 0.0)
+		await wait_seconds(1.5)
+		check(other.fallen, "Gnawed Foundations opens the dead resident's house")
+		break
+	scene._rat.position = middle + Vector3.RIGHT * 180
+	await wait_seconds(5)
+	check(not scene.chunks.has(cell), "Street holding the fallen house retired")
+	scene._rat.position = middle
+	await wait_seconds(6)
+	var restored: House = scene.chunks[cell]._houses[slot].house
+	check(restored.fallen and restored.residents.is_empty() and not scene._colony.nav.is_blocked_xy(middle.x, middle.z), "Fallen ground stays open on revisiting the street")
+	await capture_frame("house_5_revisited")
 	print("ENDLESS_FOUNDATIONS checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
 

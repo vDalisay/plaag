@@ -205,7 +205,9 @@ func _index_chunks() -> void:
 	var gates: Array[Vector3] = []
 	for chunk: Chunk in chunks.values():
 		_blockers.append_array(chunk._blockers)
-		_houses.append_array(chunk._houses)
+		for lot: Dictionary in chunk._houses:
+			if not lot.house.fallen:
+				_houses.append(lot)
 		_house_by_body.merge(chunk._house_by_body)
 		gates.append(chunk.origin)
 	if streaming:

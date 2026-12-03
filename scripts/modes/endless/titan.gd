@@ -44,6 +44,7 @@ func setup(owner_arms: Node) -> void:
 	scene = arms.scene
 	lead = arms.lead
 	scene.chunk_loaded.connect(_rebuilt)
+	set_process(false)
 
 
 func awaken(key: String) -> void:
@@ -91,12 +92,6 @@ func tick(delta: float, strike: bool) -> void:
 	since += delta
 	var want := minf(GIRTH_MAX, 1.15 + 0.095 * sqrt(float(kills)) + 0.12 * stage)
 	_girth = move_toward(_girth, want, delta * (0.4 + absf(want - _girth)))
-	_collapses = maxf(0.0, _collapses - delta * 3.0)
-	if _houses.size() and _collapses < COLLAPSES:
-		_collapses += 1.0
-		var next = _houses.pop_front()
-		if is_instance_valid(next):     # its street may have been put away
-			_collapse(next)
 	match form:
 		"rat_wheel": _rat_wheel(delta, strike)
 		"hellmouth", "great_bubo": body.tick(delta, strike)
@@ -421,12 +416,16 @@ func fells() -> bool:
 	return arms.effects.amount("foundations") > 0
 
 
-## A blow of ours against a house. With Gnawed Foundations it comes down with all
-## who are in it; without, it is battered. True when it comes down.
+func can_fell(house: House) -> bool:
+	return fells() and (house.is_dead_house() or house.residents.is_empty()) and house.living_occupants().is_empty()
+
+
+## The enemy's stone can fell an inhabited house. Our blows batter it until its
+## people are dead, even with Gnawed Foundations.
 func break_house(house: Node3D, always := false) -> bool:
 	if house.has_meta("broken") or not (always or form != ""):
 		return false
-	if fells():
+	if can_fell(house):
 		fell(house)
 		return true
 	batter(house)
@@ -462,12 +461,15 @@ func fell(house: Node3D) -> void:
 	_remember(house)
 	if arms.figures and house.visual != null and house.visual.visible and _houses.size() < FALLING:
 		_houses.append(house)
+		set_process(true)
 	else:
 		_lie(house)
 
 
 ## The Drowned God takes it down himself; what is left is drawn when it has gone under.
 func drown(house: Node3D) -> void:
+	if house.has_meta("broken"):
+		return
 	house.set_meta("broken", true)
 	house.set_meta("rammed", true)
 	felled += 1
@@ -494,10 +496,29 @@ func _rebuilt(cell: Vector2i, chunk: Node) -> void:
 		_lie(house)
 
 
+func was_felled(chunk: Node, house: House) -> bool:
+	for slot: int in _down.get(chunk.coordinate, {}):
+		if chunk._houses[slot].house == house:
+			return true
+	return false
+
+
 func _lie(house: Node3D) -> void:
 	Fallen.open_ground(scene, house)
 	if house.visual != null:
 		Fallen.lay(house)
+
+
+## Stones can land before the Colony owns any street weapon.
+func _process(delta: float) -> void:
+	_collapses = maxf(0.0, _collapses - delta * 3.0)
+	if not _houses.is_empty() and _collapses < COLLAPSES:
+		_collapses += 1.0
+		var next = _houses.pop_front()
+		if is_instance_valid(next):
+			_collapse(next)
+	if _houses.is_empty() and _collapses <= 0.0:
+		set_process(false)
 
 
 func _collapse(house: Node3D) -> void:

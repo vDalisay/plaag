@@ -172,7 +172,7 @@ func flung(pos: Vector3) -> void:
 	arms.depth = 0
 
 func _house(house: Node3D) -> void:
-	if arms.titan.fells():
+	if arms.titan.can_fell(house) and not house.has_meta("wrapped"):
 		arms.titan.fell(house)
 	if amount("cloud"):
 		_queue_area({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})

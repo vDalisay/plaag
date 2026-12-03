@@ -272,7 +272,7 @@ func _draw_wrap(first: int, now: int) -> void:
 			if d == GRIP + CRUSH:
 				owner.pulled(self)
 				# A house that stands is wrung and let go: only the limb goes under.
-				if side > 0.0 and not owner.titan.fells():
+				if side > 0.0 and not house.fallen:
 					house.visual.position = _rest
 					house.visual.rotation = _turn
 		var k := now - GRIP - CRUSH
@@ -282,12 +282,12 @@ func _draw_wrap(first: int, now: int) -> void:
 			path.append(p + Vector3.DOWN * drop)
 		figures.follow(limb, path, 1.0, Vector3.ZERO)
 		_face_house()
-		if side > 0.0 and owner.titan.fells():
+		if side > 0.0 and house.fallen:
 			house.visual.position = _rest + Vector3.DOWN * drop
 			house.visual.rotation = _turn + Vector3(0.015 * k, 0, 0.055 * k * (1.0 if house.index % 2 else -1.0))
 	else:
 		if side > 0.0:
-			if owner.titan.fells():
+			if house.fallen:
 				house.visual.position = _rest + Vector3.DOWN * 30.0
 				house.visual.hide()
 			owner.swallowed(self)
