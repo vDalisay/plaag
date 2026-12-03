@@ -1,28 +1,30 @@
-# BASE lane handover (notes 1, 2, 3, 4, 6, 7, 8, 9, 12)
+# BASE and INK integration
 
-## Done and looked at in frames
-- View: `scripts/game/follow_camera.gd` (`swarm_view`, `_swarm_height`, `_ease_steady`). Measured 13.0 / 17.1 / 24.9 / 32.1 / 45.0 at 2 / 10 / 100 / 300 / 1000 rats. Reads `girth` from the Lead Rat if it exists.
-- Gorge: `lead_rat.gd` `_snatch`, `colony.gd` `on_lead_snatched`. Moving gorge 0.20 (no zoom, no vignette), standing 0.96.
-- Lead Rat: `scripts/modes/endless/lead_figure.gd`, `shaders/ink/lead_mask.gdshader`, `lead_outline.gdshader`. Crown drawn in `chain_marks.gd` `_draw_crown`.
-- Rat King wheel: `giants.gd` `_king`, `_draw_king`, `wheel()`, `hub()`; rim `rat_meshes.gd` `KING_RIM`.
-- Animals, cat, hit feedback: `prey.gd` (`_guard`, `_chick`, `_cat`, `_bitten`, `_fall`, `bars`), `prey_figures.gd`, `cat.gd` hands itself to `prey.adopt`, bars in `world_overlay.gd`.
-- Chain and Death Toll: `chain_marks.gd`; seen at 1080p, 720p and 2.39:1.
-- Trees: `tree_meshes.gd` (`TRUNK`, `_calm_lobe`, `_blob`), `kit_builder.gd` trunk-only collider; Endless only.
+The INK and BASE merges are on `playtest3-all`, in that order. Both Windows DLLs and the native sources are identical to INK. The debug and release DLL Git blob IDs start with `5f029d11d318` and `e4ef87859369`. The real debug engine exercised the native `blast` binding.
 
-## Not verified
-- Last edits have no rendered frames: `follow_camera.least_view` set by `giants.gd` `_king` (view floor of `wheel() * VIEW`, about 28, so a Rat King never fills the picture); the wider hen puff in `prey.gd` `_draw`; `RED_FAR` 3.6 was seen only in the 2.39:1 run; `results_panel.gd` `dead_label`.
-- Performance. One late run measured 53 fps, p95 32 ms, but it is not the target case: 5 exterminators at once, 382 Crowd, a dead Colony, a 17-unit view and `--preview-build=frenzy`, vsync off. No base-commit comparison was made, so it is unknown whether this lane costs anything. No measurement exists at 45 units with a full late Crowd.
-- Real 3440x1440 (the window is clamped to the screen; only the aspect was seen).
-- Rendered probe runs end with "1 resources still in use at exit". Headless `--endless-check` does not. Not traced: could be film quitting or `lead_figure.gd`. It makes the runner report FAIL on rendered runs.
-- Reduced motion paths were written, not watched. No sounds exist, so the squeal is drawn.
+## What changed after the merges
 
-## Next steps
-1. Perf: `film_base.gd.txt` here holds `_perf` / `_measure` (1000 rats, exterminators removed; full, old view, and without prey and figure). Copy to `builds/film_base.gd`, run with `--vfx-scenes=perf --vfx-script=res://builds/film_base.gd --start-at=1200`, then compare against 2454247.
-2. Trace the leak with a short rendered probe without a film and `--verbose`; then with `lead_figure.gd` `attach` skipped.
-3. Film a Rat King over a small Colony at `least_view`; `KING_RIM` 0.15 was heavy at 17 units.
-4. Prey warnings use `DangerZone` with `vfx_areas` RED: the INK lane's verdigris must reach them through `prey.gd` `_telegraph`.
-5. `crowd_paths.gd` `REACH` 46 is inside the half width at 45 units on ultrawide (about 54): people past it path by fallback. Not changed (other lane).
-6. Two or more animals plus a person's kick still stack rings on the Lead Rat (`_strikes.size() < 2` guards, kick separate).
+- Animal warnings and a person's kick share a reservation for the patch of street they will hit. A hen with a chick provoked a real windup, and a competing kick at the same feet was rejected. The printed rim takes the selected enemy ink from its first drawing.
+- The eight Rat King rats have pale shoulder cuts and distinct bound tails. Both the shoulders and spokes remain visible over 1,000 rats. At game start the Lead Rat and its one Adult see 13.0 units, 100 rats see 24.9, and 1,000 see 45.0. With only two rats left and a fully grown King the camera held at 32.2 units.
+- A centered real trebuchet boulder killed 113 of 1,003 followers on the first film and 112 of 999 in the later films. The ring still throws followers. Only a damaging hit inside the warned core shoves the Lead Rat, once, at most 1.1 metres. The bees from a broken hive carry their danger circle with them.
+- Cracks are cut onto the finished page and last five seconds. Reduced motion keeps thrown followers upright and the dead on the ground, removes the King's hop and removes the spin from flung townspeople. Reduced effects halves the two fallen-rat budgets.
+- The leak was the default `vfx_film.gd` Node. Selecting a custom film replaced the reference before it entered the tree. Reproducing the old loader identified that exact orphan. The corrected loader creates the selected film once. The ultrawide film reported zero orphans and the hidden runner passed.
+- The shared touch-gorge path and ribs offset select the Endless behavior only in Endless. The Lead Rat's outline uses six offset cuts per ink with a single stencil. A two-pass normal expansion lost the nose and ears in the ultrawide capture and was discarded.
 
-## Hooks in other lanes' files
-`round.gd`: `swarm_view`, `figure`, `info.dead_label`. `rat_meshes.gd`: `KING_RIM`, knot pool 4. `vfx.gd`: `--vfx-script`. `results_panel.gd`: `dead_label`.
+
+## Visual review
+
+Six rounds used the playable Endless street. The opening normally has one Adult beside the Lead Rat. The size sheet also removes that Adult to show the Lead Rat alone. The six full views are native 1920 × 1080 and 3440 × 1440 images. The 100- and 1,000-rat frames use the real Colony, camera and HUD. The cap, feet and long tail remain legible at the close view. The crown and radial cords do most of the work at 45 units. [Colony size](views.jpg) · [Rat King](rat_king.jpg)
+
+Earlier cuts lost the Lead Rat’s ears, the crater curled like roots, and the wheel obscured the initial boulder impact. The last review followed a centered hit before and after the wheel formed. The broken pressure front now runs as far as the thrown followers. The second strike in open ground shows the forked split 2.3 seconds later. Inside a packed wheel the dead still overlap. [Blows](blows.jpg)
+
+Verdigris and Smalt were filmed during the same hen windup. A separate pass ran the full scene in Reduced motion and Reduced effects. The lower animal panels preserve the incoming BASE strike, recoil and death drawings. The other BASE plate shows the Chain and Death Toll and the Lead Rat passing under a tree canopy. [Animals](animals.jpg) · [Town](town.jpg)
+
+The same benchmark driver left Endless, loaded Candle, then loaded Prospect, on both revisions. Both other cameras measured 24.85 units. Their opening frames preserve the original palette and framing. This exercises the mode transition and opening scene. [Late street, Candle and Prospect](street.jpg)
+
+## Hooks for the other lanes
+
+- `round.gd` enables the swarm camera, Lead Rat figure, enemy pigment and wide street drawing. The results panel reads `dead_label`. The Rat King silhouette comes from `giants.gd` and `rat_meshes.gd`.
+- `colony.gd` settles native losses and distinguishes moving touch-gorge from standing feeding. The tree collider and crown choose the Endless version in the town kit. The BASE gorge measurements were 0.20 seconds moving and 0.96 standing.
+- `vfx.gd` selects the film once. `vfx_areas.gd` prints reserved prey strikes in the selected pigment. `siege_engine.gd` carries the live hive zone and boulder throw radius. `vfx_recipes.gd` draws the pressure front and the crater. The INK handover lists the existing boss, settings, HUD and weapon hooks.
+- The crowd path field reaches 46 units. At the outer edges of the widest ultrawide view, distant walkers can still use fallback pathing.
