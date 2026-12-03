@@ -30,6 +30,7 @@ class Body:
 	var seed := 0.0
 	var lies := false
 	var drawn_at := -1
+	var generation := 0
 	var meal: Node3D
 	var halves: Array[Vector3] = []
 
@@ -75,6 +76,7 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	body.lies = true
 	body.drawn_at = -1
 	body.meal = meal
+	body.generation = meal.generation if meal else 0
 	body.halves.clear()
 	for half: Vector3 in _middle[role]:
 		var at := xf * half
@@ -132,7 +134,7 @@ func _process(delta: float) -> void:
 
 ## Rats at a body: it shakes, wears down, bleeds, and is gone when they are done.
 func _gnaw(body: Body, eaten: Node) -> void:
-	if not is_instance_valid(body.meal):
+	if not is_instance_valid(body.meal) or body.meal.generation != body.generation:
 		body.meal = null
 		return
 	if body.meal.get("eaten"):

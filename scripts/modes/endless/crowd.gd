@@ -304,9 +304,20 @@ func _pick_kind(minute: float) -> String:
 	return "market"
 
 
+func new_band(kind: String) -> Band:
+	var spec: Array = KINDS[kind]
+	var band := Band.new()
+	band.kind = kind
+	band.columns = spec[3]
+	band.speed = spec[4]
+	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.roles = spec[6]
+	band.prop = spec[7]
+	return band
+
+
 ## Brings a Band of `size` in from a street out of the picture.
 func send(kind: String, size: int) -> bool:
-	var spec: Array = KINDS[kind]
 	var p := lead.position
 	var ahead: Vector3 = p + colony.heading * 30.0
 	var best := Vector3.INF
@@ -327,13 +338,7 @@ func send(kind: String, size: int) -> bool:
 			best = end
 	if not best.is_finite():
 		return false
-	var band := Band.new()
-	band.kind = kind
-	band.columns = spec[3]
-	band.speed = spec[4]
-	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
-	band.roles = spec[6]
-	band.prop = spec[7]
+	var band := new_band(kind)
 	band.waiting = size
 	band.anchor = best
 	band.home = best
@@ -521,7 +526,7 @@ func _wounded(value: float, p: Person) -> void:
 	if Armour.shed(value, p, p.infection):
 		p.role = "lantern_watchman"
 		if figures:
-			volleys.archers._shields.append({"at": p.position, "yaw": p.yaw, "down": true, "t": 0.0})
+			volleys.archers._shields.append({"company": null, "person": p, "at": p.position, "yaw": p.yaw, "down": true, "t": 0.0})
 
 
 func leave(p: Person) -> void:
@@ -962,23 +967,28 @@ func _fall(p: Person) -> void:
 		# Whatever has them keeps the body.
 		p.held = false
 		return
-	var meal: Corpse = null
+	# Reuse a finished meal first. In a full street the freshest dead still feed.
+	var meal: Corpse = _meals[0]
 	for corpse in _meals:
 		if corpse.meals_left == 0:
 			meal = corpse
-			corpse.meals_left = 1
-			corpse.eaten = false
-			corpse.age = 0.0
-			corpse.position = at
-			corpse.add_to_group("corpses")
 			break
+		if corpse.age > meal.age:
+			meal = corpse
+	meal.generation += 1
+	meal.meals_left = 1
+	meal.eaten = false
+	meal.age = 0.0
+	meal.position = at
+	if not meal.is_in_group("corpses"):
+		meal.add_to_group("corpses")
 	if not figures:
 		return
 	if _flung.size() >= FLUNG:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
@@ -1021,7 +1031,7 @@ func _step_flung(delta: float, redraw: bool) -> void:
 				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed)
 		else:
 			_flung.remove_at(i)
-			_rest(f.role, xf, f.seed, f.meal)
+			_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null)
 
 
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null) -> void:
@@ -1092,6 +1102,9 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	if sick > 0.0:
 		# Cut a little larger with every Bite, in steps.
 		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
+	if p.band.kind == "elite" and p.band.company.kind == "Knight" and p.band.company.fight.phase in ["warning", "wall"]:
+		for side: int in [-1, 1]:
+			volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55 + basis.x * side * 0.85))
 	if p.infection.has_meta("plated") or (p.band.kind == "elite" and p.band.company.kind == "Knight"):
 		volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55))
 	if p.prop != "":

@@ -5,6 +5,7 @@ var max_meals := 1
 var meals_left := 0
 var age := 0.0
 var eaten := false
+var generation := 0
 
 
 func take_meal() -> bool:

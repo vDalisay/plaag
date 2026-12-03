@@ -252,6 +252,8 @@ func _put(kind: String, at: Vector3, spread: float) -> Creature:
 		return null
 	var spec: Array = KINDS[kind]
 	var c: Creature = _idle.pop_back() if _idle.size() else _new()
+	if c.has_meta("kennel"):
+		c.remove_meta("kennel")
 	c.kind = kind
 	c.flock = _flocks
 	c.state = GRAZE
@@ -677,7 +679,7 @@ func _rival(c: Creature, to: Vector3, gap: float) -> void:
 
 ## A stray dog springs at where the Lead Rat is going. Against a Colony it runs.
 func _dog(c: Creature, to: Vector3, gap: float) -> void:
-	if bold():
+	if bold() and not c.has_meta("kennel"):
 		if gap < 9.0:
 			c.velocity = -to.normalized() * 5.2
 		else:

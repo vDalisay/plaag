@@ -37,16 +37,14 @@ const PYRE_BODIES := 14
 const BURNS := 26.0
 const ELITE_FIRST := 62.0
 const ELITE_GAP := Vector2(32.0, 48.0)
-const ELITES := 2
+const ELITES := 4
 const TAKE := 1.7
 const FAMILY_ROLES := {
 	"Brood": ["washerwoman", "baker"], "Carrion": ["sweeper", "carpenter"], "Contagion": ["pilgrim", "flagellant"],
 	"Frenzy": ["carpenter", "market_seller"], "Glutton": ["baker", "water_carrier"],
 }
-## Who wears a family's Trophy, and what the street calls them.
-const WEARERS := {
-	"Brood": "The Midwife", "Carrion": "The Sexton", "Contagion": "The Leper", "Frenzy": "The Butcher", "Glutton": "The Miller",
-}
+const Elite := preload("res://scripts/modes/endless/elites.gd")
+var roster := preload("res://scripts/modes/endless/elite_roster.gd").new(self)
 const BONFIRE := [["skull", 50, 50, 0.84]]
 
 class Site extends RefCounted:
@@ -73,6 +71,7 @@ class Site extends RefCounted:
 
 class Trophy extends RefCounted:
 	var kind := ""
+	var fight: Elite
 	var perk := ""
 	var family := ""
 	var band: RefCounted
@@ -83,7 +82,6 @@ class Trophy extends RefCounted:
 	var named := false
 	var state := "worn"          # then falls, lies, taken
 	var left := 0.0
-	var beat := 0.0
 	var drop := 0.0
 	var tall := 3.0
 	var sign_: MeshInstance3D
@@ -483,9 +481,9 @@ func enlist(p: Person) -> void:
 
 
 ## From the Crowd, for each of them every few frames.
-func post(p: Person, delta: float, slow: float) -> void:
+func post(p: Person, _delta: float, slow: float) -> void:
 	if p.band.company is Trophy:
-		_wander(p, p.band.company, delta, slow)
+		p.band.company.fight.walk(slow)
 		return
 	var s: Site = p.band.company
 	if s.awake:
@@ -793,68 +791,21 @@ func _elites(delta: float) -> void:
 	var living := 0
 	for i in range(trophies.size() - 1, -1, -1):
 		var t := trophies[i]
-		living += int(not t.of_boss)
+		living += int(not t.of_boss and t.state == "worn")
 		_wear(t, delta)
-	if paused or now < _next_elite or living >= (1 if now < 360.0 else ELITES):
+	if paused or now < _next_elite or living >= mini(ELITES, 1 + int(now / 180.0)):
 		return
 	_next_elite = now + 2.0
-	_promote()
+	roster.promote()
 
 
 ## One of those already in the street, out of the picture, wears something.
-func _promote() -> void:
-	var options: Array = scene.shuffled(func(perk: PerkDef) -> bool:
-		return not perk.cursed and (not perk.rare or scene.director.elapsed > 200.0) and perk.archetype != "General")
-	if options.is_empty():
-		return
-	var found: Person
-	var score := INF
-	for p: Person in crowd.people:
-		if p.band.host or p.held or p.infection.value > 0.0 or not p.state in [Person.MARCH, Person.MILL] or crowd.in_sight(p.position, 3.0):
-			continue
-		var d := absf(p.position.distance_to(lead.position) - 34.0)
-		if d < score:
-			score = d
-			found = p
-	if found == null:
-		return
-	var perk: PerkDef = options[0][1]
-	for option: Array in options:
-		if not _gone.has(option[1].archetype):
-			perk = option[1]
-			break
-	wear(found, perk)
-
-
-func wear(found: Person, perk: PerkDef) -> Trophy:
-	_next_elite = scene.director.elapsed + dice.randf_range(ELITE_GAP.x, ELITE_GAP.y)
-	var t := Trophy.new()
-	t.perk = perk.id
-	t.family = perk.archetype
-	t.at = found.position
-	t.person = found
-	t.band = _band("elite", t, [found.role], 1.0)
-	found.band.living -= 1
-	found.band = t.band
-	t.band.living = 1
-	t.band.total = 1
-	var soft: float = {"Glutton": 0.10, "Frenzy": 0.17, "Brood": 0.24}.get(t.family, 0.18)
-	found.infection.renew(soft / (1.0 + 0.30 * scene.director.elapsed / 60.0))
-	found.size = 1.75 if t.family == "Glutton" else 1.45
-	found.prop = {"Frenzy": "hunter", "Carrion": "fork", "Contagion": "cross"}.get(t.family, "")
-	found.state = Person.POST
-	found.task = Person.NOTHING
-	found.spot = found.position
-	found.cooldown = 0.5
-	t.tall = 2.1 * found.size + 1.5
-	_board(t, 2.25)
-	trophies.append(t)
-	return t
+func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> Trophy:
+	return roster.wear(found, perk, kind, at)
 
 
 func _wear(t: Trophy, delta: float) -> void:
 	t.left -= delta
-	t.beat -= delta
 	match t.state:
 		"worn":
 			if t.of_boss:
@@ -866,6 +817,7 @@ func _wear(t: Trophy, delta: float) -> void:
 					t.state = "falls"
 				return
 			if t.band.dead > 0:
+				t.fight.clear()
 				t.state = "falls"
 				taken.elite += 1
 				_burst(t)
@@ -874,6 +826,11 @@ func _wear(t: Trophy, delta: float) -> void:
 				_unwear(t)
 				return
 			t.at = t.person.position
+			if not t.named and crowd.in_sight(t.at) and t.at.distance_to(lead.position) < 18.0:
+				t.named = true
+				scene.get_node("HUD").toast("The " + t.kind)
+			if not t.person.held:
+				t.fight.tick(delta)
 			# A blow over, the host has them again.
 			if t.person.state == Person.CHARGE:
 				t.person.state = Person.POST
@@ -916,74 +873,12 @@ func _take(t: Trophy) -> void:
 
 
 func _unwear(t: Trophy) -> void:
+	if t.fight:
+		t.fight.clear()
 	t.band = null
 	trophies.erase(t)
 	if t.sign_:
 		t.sign_.queue_free()
-
-
-## What each family's wearer does. They keep to the streets round the Lead Rat
-## and can always be found again; only the Butcher comes looking.
-func _wander(p: Person, t: Trophy, _delta: float, slow: float) -> void:
-	var off := p.position - lead.position
-	off.y = 0.0
-	var gap := off.length()
-	if not t.named and gap < 18.0 and crowd.in_sight(p.position):
-		t.named = true
-		p.warned = 0.8
-		scene.get_node("HUD").toast(WEARERS.get(t.family, "A Trophy"))
-	match t.family:
-		"Frenzy":
-			p.velocity = crowd.minds._approach(p, lead.position, gap, 4.3 * slow)
-			if gap < 3.4 and p.cooldown <= 0.0:
-				crowd.begin_strike(p)
-				p.cooldown = minf(p.cooldown, 1.1)
-			return
-		"Brood":
-			# She runs, and is fast; a wall or the Colony has to stop her.
-			if gap < 13.0:
-				if t.beat <= 0.0:
-					crowd.minds._run(p)
-					p.state = Person.POST
-					t.beat = 0.4
-				p.velocity = p.velocity.normalized() * 4.7 * slow
-				return
-		"Contagion":
-			# The clapper clears the street before him.
-			if t.beat <= 0.0 and gap < 24.0:
-				t.beat = 1.6
-				p.warned = 0.6
-				for other: Person in crowd.people:
-					if other.band.host == null and other.state in [Person.MARCH, Person.MILL] and other.position.distance_squared_to(p.position) < 60.0:
-						crowd.minds.startle(other, false)
-		"Carrion":
-			# He buries what the Colony would eat.
-			if t.beat <= 0.0:
-				t.beat = 0.4
-				var corpse: Node = colony.find_corpse(p.position, 1.3)
-				if corpse:
-					t.beat = 0.8
-					corpse.meals_left = 0
-					corpse.remove_from_group("corpses")
-					InkEffects.play(get_tree(), &"topple", corpse.position)
-		"Glutton":
-			if gap < 4.6 and p.cooldown <= 0.0:
-				if crowd.begin_swing(p, p.position - off.normalized() * minf(gap, 1.6)):
-					p.cooldown = 1.3
-					return
-			if gap < 12.0:
-				p.velocity = crowd.minds._approach(p, lead.position, gap, 2.0 * slow) if gap > 1.6 else Vector3.ZERO
-				return
-	if p.position.distance_to(p.spot) < 1.2 or p.wait <= 0.0:
-		p.wait = dice.randf_range(3.0, 6.0)
-		# Round about, and never far from where the Lead Rat is going.
-		var about: Vector3 = lead.position + colony.heading * 12.0 if gap > 30.0 else p.position
-		for k in 6:
-			var at := about + Vector3(dice.randf_range(5.0, 11.0), 0, 0).rotated(Vector3.UP, dice.randf() * TAU)
-			if not colony.nav.is_blocked_xy(at.x, at.z) and crowd.minds.paths.steps_at(at) >= 0:
-				p.spot = at
-				break
-	p.velocity = crowd.minds._approach(p, p.spot, p.position.distance_to(p.spot), 2.1 * slow) if gap > 30.0 else crowd.minds.steer(p, p.spot, 2.1 * slow)
 
 
 ## What they leave when they die of it.
