@@ -48,8 +48,10 @@ func reach() -> float:
 
 ## Open holes keep their original root and obey the same limits if the Lead Rat runs on.
 func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF, was_wet := false) -> void:
-	var water := out_of if out_of.is_finite() else source(near)
+	var waters := PackedVector3Array([out_of]) if out_of.is_finite() else _sources(near)
 	var street: float = FULL_REACH if arms.form == "drowned" or arms.effects.amount("deep") >= 4 else 6.0 if arms.effects.amount("deep") >= 3 else 0.0
+	if waters.is_empty() and street == 0.0:
+		return
 	var lead: Vector3 = arms.lead.position
 	var options: Array = arms.around(near, span)
 	if options.is_empty():
@@ -63,7 +65,7 @@ func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF, was_wet
 		var gap := lead.distance_to(at)
 		if gap < arms.grabs.CLEAR or gap > reach() or near.distance_to(at) > span:
 			continue
-		var root := water
+		var root := _nearest(waters, at)
 		var wet := (not out_of.is_finite() or was_wet) and root.is_finite() and root.distance_to(at) <= WATER_REACH and root.distance_to(lead) <= reach()
 		if not wet:
 			if gap > street or (out_of.is_finite() and (was_wet or out_of.distance_to(lead) > street)):
@@ -79,7 +81,22 @@ func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF, was_wet
 
 
 func source(at: Vector3) -> Vector3:
+	return _nearest(_sources(at), at)
+
+
+static func _nearest(waters: PackedVector3Array, at: Vector3) -> Vector3:
 	var best := Vector3.INF
+	var least := INF
+	for water in waters:
+		var gap := water.distance_squared_to(at)
+		if gap < least:
+			best = water
+			least = gap
+	return best
+
+
+func _sources(at: Vector3) -> PackedVector3Array:
+	var waters := PackedVector3Array()
 	var cell: Vector2i = arms.scene.coordinate_at(at)
 	for x in range(-1, 2):
 		for z in range(-1, 2):
@@ -88,6 +105,6 @@ func source(at: Vector3) -> Vector3:
 				continue
 			for spot: Vector2 in WATERS.get(chunk.kind, []):
 				var place: Vector3 = chunk._spot(spot.x, spot.y)
-				if place.distance_to(arms.lead.position) <= reach() and place.distance_squared_to(at) < best.distance_squared_to(at):
-					best = place
-	return best
+				if place.distance_to(arms.lead.position) <= reach():
+					waters.append(place)
+	return waters
