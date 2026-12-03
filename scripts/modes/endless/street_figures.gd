@@ -19,6 +19,7 @@ const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "rin
 	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
+var _batches := {}
 var _running := PackedStringArray()
 var _runs := 0
 var _drawing := 0
@@ -66,7 +67,11 @@ func pool(key: String, mesh: Mesh, slots: int, shadow: bool) -> void:
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Persistent marks manage their own counts. Keep unused weapon poses out
+	# of the renderer's street-wide visibility and shadow lists.
+	node.visible = key in ["beam", "rag"]
 	add_child(node)
+	_batches[key] = node
 	pools[key] = mm
 	counts[key] = 0
 
@@ -190,16 +195,16 @@ func _bell() -> ArrayMesh:
 	st.commit(mesh)
 	return mesh
 
-## A fallen house leaves its timbers in the street, until enough more have fallen.
+## A wreck leaves a few timbers lying flat, until enough more have fallen.
 func rubble(at: Vector3, yaw: float, span: Vector2) -> void:
 	var mm: MultiMesh = pools["beam"]
 	var turn := Basis(Vector3.UP, yaw)
-	for k in 12:
+	for k in 5:
 		var out := Vector3(randf_range(-1.0, 1.0) * span.x, 0, randf_range(-1.0, 1.0) * span.y)
-		var long := randf_range(1.4, 3.6)
-		var width := randf_range(0.22, 0.42)
-		var lie := turn * Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, 0))
-		mm.set_instance_transform(_beams % POOLS["beam"], Transform3D(lie * Basis.from_scale(Vector3(width, width, long)), at + turn * out + Vector3.UP * randf_range(0.3, 1.5)))
+		var long := randf_range(1.2, 2.6)
+		var width := randf_range(0.16, 0.26)
+		var lie := turn * Basis.from_euler(Vector3(0, randf_range(-0.6, 0.6) + PI * 0.5 * (k % 2), 0))
+		mm.set_instance_transform(_beams % POOLS["beam"], Transform3D(lie * Basis.from_scale(Vector3(width, 0.06, long)), Vector3(at.x, 0.04 + 0.03 * k, at.z) + turn * out))
 		_beams += 1
 	mm.visible_instance_count = mini(_beams, POOLS["beam"])
 
@@ -252,4 +257,7 @@ func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 func finish() -> void:
 	for key in pools:
 		if key != "beam" and key != "rag":
-			(pools[key] as MultiMesh).visible_instance_count = counts[key]
+			var mm: MultiMesh = pools[key]
+			if mm.visible_instance_count != counts[key]:
+				mm.visible_instance_count = counts[key]
+				_batches[key].visible = counts[key] > 0

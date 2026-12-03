@@ -40,6 +40,7 @@ var pox: Pox
 var sickness: Sickness
 var well := preload("res://scripts/modes/endless/well.gd").new(self)
 var grabs := preload("res://scripts/modes/endless/grabs.gd").new(self)
+var press := preload("res://scripts/modes/endless/press.gd").new(self)
 var limbs := preload("res://scripts/modes/endless/tentacles.gd").new()
 var deep: Node3D               # deep_figures.gd, when there is a page
 var calamities := preload("res://scripts/modes/endless/calamities.gd").new(self)
@@ -109,12 +110,16 @@ func setup(owner_effects: Node) -> void:
 	sickness = Sickness.new(self)
 	add_child(titan)
 	add_child(giants)
+	press.scene = scene
+	scene.director.round_ended.connect(func(_reason): press.release())
 	titan.setup(self)
 	giants.setup(self)
 
 func gain(key: String) -> void:
+	if key == "press":
+		press.prepare()
 	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "pox", "lancet", "fire", "carts", "quarantine",
-			"deep", "star", "locusts", "vitus", "hunt"]:
+			"deep", "press", "star", "locusts", "vitus", "hunt"]:
 		active = true
 	calamities.gain(key)
 
@@ -123,6 +128,8 @@ func overflow(count := 1) -> void:
 	giants.feed(count * (2 if effects.amount("knot") else 1))
 
 func transform_into(key: String) -> void:
+	if key == "tide":
+		press.release()
 	form = key
 	mortar_left = 0.0
 	runner_left = 0.0
@@ -136,13 +143,14 @@ func reach() -> float:
 	return 1.0 + 0.06 * tier()
 
 func haste() -> float:
-	return pow(0.93, tier())
+	return pow(0.93, tier()) / (1.0 + 0.0002 * effects.amount("shoulder") * scene._colony.sim.rat_count())
 
 func scale_damage() -> float:
 	var wealth: float = 1.0 + effects.amount("tithe") * scene.director.bones * 0.01
 	var pilgrim: float = 1.0 + effects.amount("relic") * scene.fallen.size() * 0.4
 	var wounded: float = 1.0 + effects.amount("runt") * (lead.max_health - lead.health) * 0.12
-	return wealth * pilgrim * wounded * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0) \
+	var many: float = 1.0 + 0.0005 * effects.amount("numbers") * scene._colony.sim.rat_count()
+	return wealth * pilgrim * wounded * many * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0) \
 			* scene.chain.power() * (1.0 + 0.04 * fury) * lerpf(0.4, 1.0, scene.ripeness())
 
 ## All descendants carry the depth of the impact that caused them, including
@@ -178,6 +186,8 @@ func on_death(pos: Vector3) -> void:
 	if form == "danse" and cause == "dancer":
 		effects.birth(2, pos)
 		burst(pos, 0.8, 3, false)
+	elif form == "tide" and cause == "tide_break":
+		effects.birth(1, pos)
 	if depth >= DEPTH:
 		return
 	if cause == "pup" and effects.amount("runner_evolved"):
@@ -506,6 +516,8 @@ func _process(delta: float) -> void:
 		if form != "drowned":
 			well.tick(delta)
 		grabs.tick(delta)
+	if effects.amount("press") and form != "tide":
+		press.tick(delta)
 	calamities.tick(delta)
 	mortar_left -= delta
 	if effects.amount("mortar") and mortar_left <= 0 and not form in ["hellmouth", "foundry"]:

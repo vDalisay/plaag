@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "press"
+title = "The Press"
+text = "Every 3.3 s a rank of your own rats rushes ahead, Bites for 26 Infection per stack and runs home. It is wider for every rat you have."
+archetype = "Brood"
+rare = false
+partner = "muster"
+evolution = "The Crush"
+evolved_text = "Three ranks, one on the heels of another. They shove the Crowd along and pile it against the walls."
+evolved_hook = "press_evolved"
+max_stacks = 3
+effects = {"press": 1}

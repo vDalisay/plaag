@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "hunt"
 title = "The Wild Hunt"
-text = "Every 27 s hounds and riders tear down one street: 115 Infection a Bite, and its houses come down. A red lane shows it 1.7 s before. Stand out of it."
+text = "Every 27 s hounds and riders tear down one street: 115 Infection a Bite, and its houses are battered. A red lane shows it 1.7 s before. Stand out of it."
 archetype = "General"
 rare = true
 cursed = true

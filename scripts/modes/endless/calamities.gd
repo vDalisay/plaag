@@ -85,7 +85,6 @@ func houses(at: Vector3, span: float) -> Array:
 	return out
 
 
+## Down with Gnawed Foundations; battered without.
 func crush(house: Node3D) -> void:
-	for person in house.living_occupants():
-		person.get_node("Infection").bite(1000.0, 0.0)
 	arms.titan.break_house(house, true)

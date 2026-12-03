@@ -289,7 +289,8 @@ func _board() -> void:
 				continue
 			for lot: Dictionary in chunk._houses:
 				var house: Variant = lot.get("house")
-				if house == null or not is_instance_valid(house) or house.visual == null or house.has_meta("rammed") or house.has_meta("broken") or house.has_meta("bubo") or house.has_meta("boarded"):
+				if house == null or not is_instance_valid(house) or house.visual == null or house.has_meta("rammed") or house.has_meta("broken") or house.has_meta("bubo") or house.has_meta("boarded") \
+						or scene.director.elapsed - float(house.get_meta("freed", -100.0)) < 40.0:
 					continue
 				var gap: float = lot.root.global_position.distance_squared_to(lead.position)
 				if gap < best_gap and gap > 25.0:
@@ -305,14 +306,15 @@ func _board() -> void:
 
 func _break_out(house: Node3D) -> void:
 	house.visual.rotation.z = 0.0
-	house.set_meta("rammed", true)
+	house.remove_meta("boarded")
 	var door: Vector3 = house.door_position
-	(house as CollisionObject3D).set_deferred("collision_layer", 0)
 	var inside := 0
 	for person in house.living_occupants():
 		inside += 1
 		person.get_node("Infection").bite(1000.0, 0.0)
+	# The door goes, and the house with it if its foundations were gnawed.
 	arms.titan.break_house(house, true)
+	house.set_meta("freed", scene.director.elapsed)
 	arms.effects.birth(6 + 2 * inside, door)
 	var power: float = 40.0 * arms.scale_damage() * arms.effects.amount("quarantine")
 	arms._sweep(door, 6.0 * arms.reach(), power, "quarantine", 1, 10.0)

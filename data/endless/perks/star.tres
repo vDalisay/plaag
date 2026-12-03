@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "star"
 title = "The Blazing Star"
-text = "Every 34 s a comet falls where the Crowd is thickest: 520 Infection within 8.5 m, and the houses there come down. Its shadow comes 2.6 s before it. It does not go round you."
+text = "Every 34 s a comet falls where the Crowd is thickest: 520 Infection within 8.5 m, and the houses there are battered. Its shadow comes 2.6 s before it. It does not go round you."
 archetype = "General"
 rare = true
 cursed = true
