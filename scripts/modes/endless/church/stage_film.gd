@@ -1,0 +1,221 @@
+extends Node
+## Dev: --church-stage=<row>+<row>... prints the Church's drawings beside what the
+## user loves (the Reaper, a Hellmouth), in the street, at three heights of the
+## view. A row: people, escort, inq, reliquary, bell, angel, angel2, light.
+
+const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
+const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
+const Works := preload("res://scripts/modes/endless/church/works.gd")
+const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
+const Light := preload("res://scripts/modes/endless/church/light.gd")
+const INK := Color("191512")
+const BONE := Color("f4e6c3")
+## key, x, z, turn in degrees, size
+const ROWS := {
+	"people": [["bear0", -9.5, 1, 0, 1.35], ["heave1", -7.6, 1, 40, 1.35], ["tired_bald", -5.8, 1.2, 10, 1.35], ["kneel", -4.0, 1, 180, 1.35], ["censer0", -2.2, 1, 0, 1.35], ["whirl1", 0.4, 1, 20, 1.35], ["candle1", 2.8, 1, -20, 1.35], ["tired_cowl", 4.6, 1, 30, 1.35], ["candle0", 6.4, 1, 150, 1.35], ["fall_bald", 8.4, 1, 0, 1.35],
+		["pike1", -9.5, 4.6, 0, 1.35], ["pike_up", -7.4, 4.6, 20, 1.35], ["pike_cut", -5.0, 4.6, 60, 1.35], ["pull0", -2.4, 4.6, 0, 1.35], ["pull2", -0.6, 4.6, 90, 1.35], ["ring0", 1.4, 4.6, 0, 1.35], ["ring1", 3.0, 4.6, 0, 1.35], ["ring2", 4.6, 4.6, 0, 1.35], ["tired_cone", 6.4, 4.6, 0, 1.35], ["pike2", 8.2, 4.6, 200, 1.35], ["great", 10.6, 2.5, 0, 1.75]],
+	"inq": [["inq_walk0", -9.0, 1.0, 10, 2.35], ["inq_stand", -5.0, 1.0, -30, 2.35], ["inq_raise1", -0.6, 1.0, 0, 2.35], ["inq_strike", 4.0, 1.0, 30, 2.35], ["inq_cast1", 9.2, 1.0, 60, 2.35],
+		["inq_stagger1", -9.0, 7.2, 0, 2.35], ["inq_ward1", -5.0, 7.2, 0, 2.35], ["inq_exhausted0", -0.8, 7.2, 0, 2.35], ["inq_pray1", 3.4, 7.2, 150, 2.35], ["great", 6.6, 7.2, 0, 1.75], ["pike1", 8.4, 7.2, 0, 1.35], ["bear0", 10.0, 7.2, 0, 1.35]],
+	"reliquary": [["shrine0", -8.0, 2.0, 20, 1.72, 1.98], ["shrine2", -1.5, 2.0, -50, 1.72, 1.98], ["shrine_ward", 4.0, 2.0, 0, 1.72, 1.98], ["shrine_exhausted", 9.5, 2.0, 65, 1.72, 1.98], ["bear0", -9.5, 5.2, 20, 1.35], ["heave1", -6.4, 4.4, 20, 1.35], ["great", 0.6, 6.2, 0, 1.75], ["tired_bald", 9.0, 5.4, 0, 1.35]],
+	"bell": [["cart", -6.0, 3.0, 25, 1.0], ["cart", 4.5, 3.0, 100, 1.0], ["great", 10.5, 5.0, 0, 1.75], ["pull0", -3.4, 8.0, 25, 1.35], ["pull2", -5.4, 8.2, 25, 1.35]],
+	"angel": [["great", -9.0, 6.0, 0, 1.75]],
+	"angel2": [["great", -9.0, 6.0, 0, 1.75]],
+	"maw": [["maw", -6.0, 2.0, 0, 1.0], ["inq_stand", 0.0, 1.0, 0, 2.35], ["great", 4.0, 2.0, 0, 1.75], ["shrine0", 8.5, 2.0, 30, 1.72, 1.98]],
+}
+const VIEWS := [13.0, 34.0, 55.0]
+var game: Node
+var _queue := PackedStringArray()
+var _row := ""
+var _view := 0
+var _t := 0.0
+var _street := Vector3.ZERO
+var _made := false
+var _patches: Array = []
+var _lit := 0
+
+
+func setup(of: Node, args: String) -> void:
+	game = of
+	process_mode = PROCESS_MODE_ALWAYS
+	process_priority = 100
+	_queue = args.split("+", false)
+	game._rat.god_mode = true
+	get_parent().set_process(false)
+	game.next_hand = INF
+	game.quiet_until = INF
+	_next()
+
+
+func _next() -> void:
+	_row = _queue[0]
+	_queue.remove_at(0)
+	if _row == "plates":
+		_plates()
+		if _queue.is_empty():
+			_row = "none"
+			_queue.append("none")
+		return _next()
+	_view = 0
+	_t = 0.0
+	for p in _patches:
+		p.close()
+	_patches.clear()
+	_lit = 0
+
+
+## The widest bit of street near by.
+func _find() -> Vector3:
+	var best: Vector3 = game._rat.position
+	var most := -1.0
+	for x in range(-44, 45, 2):
+		for z in range(-44, 45, 2):
+			var at: Vector3 = game._rat.position + Vector3(x, 0, z)
+			var free := 0.0
+			for dx in range(-11, 12, 2):
+				for dz in range(-3, 11, 2):
+					if not game._colony.nav.is_blocked_xy(at.x + dx, at.z + dz):
+						free += 1.0
+			free -= Vector2(x, z).length() * 0.02
+			if free > most:
+				most = free
+				best = at
+	return best
+
+
+func _process(delta: float) -> void:
+	var church: Node = game.church
+	var cam: Camera3D = game._camera
+	cam.least_view = VIEWS[_view]
+	cam._steady = VIEWS[_view]
+	for crowd in ["townsfolk", "corpses"]:
+		for n in get_tree().get_nodes_in_group(crowd):
+			if n is Node3D:
+				n.visible = false
+	if game.director.elapsed < 2.0 or game.picker.visible:
+		return
+	if not _made:
+		_made = true
+		church._print()
+		var cast: Node = church.cast
+		cast.pool("great", Shrouds.great(cast, INK, BONE, BONE, BONE, 0.06), 4)
+		cast.pool("maw", Maws.maw(cast, 0.7), 2)
+		_street = _find()
+		game._rat.position = _street + Vector3(0, 0, 9.5)
+	_t += delta
+	# The view's middle, as far down the page as the lead will let it be.
+	game._rat.position = _street + (Vector3(0, 0, 5.0) if _view == 0 else Vector3(0, 0, 9.0))
+	if _view == 0:
+		# One half and then the other.
+		game._rat.position.x += -5.5 if _t < 1.6 else 5.5
+	game._rat.velocity = Vector3.ZERO
+	_place(church, cam)
+	var due := 1.3 if _view == 0 else 2.2
+	if _t > due and _t - delta <= due:
+		await RenderingServer.frame_post_draw
+		_save("%s_%d_a" % [_row, roundi(VIEWS[_view])])
+	if _view == 0 and _t < 2.9:
+		return
+	if _t > 2.4:
+		if _view == 0:
+			_save("%s_13_b" % _row)
+		_view += 1
+		_t = 0.0
+		if _view >= VIEWS.size():
+			if _queue.is_empty():
+				print("ENDLESS_SAMPLE {}")
+				set_process(false)
+				get_tree().quit()
+				_view = 0
+				return
+			_next()
+
+
+func _save(named: String) -> void:
+	get_viewport().get_texture().get_image().save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join("stage_%s.jpg" % named), 0.92)
+
+
+func _place(church: Node, cam: Camera3D) -> void:
+	var cast: Node = church.cast
+	cast.open(game._rat.global_position)
+	for r: Array in ROWS.get(_row, []):
+		var at := _street + Vector3(r[1], r[5] if r.size() > 5 else 0.0, r[2])
+		var lean := 0.42
+		if r[0] == "cart":
+			var xf := Transform3D(Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, deg_to_rad(r[3])) * Basis.from_scale(Vector3.ONE * 1.15), at)
+			cast.place("cart", xf)
+			for k in 4:
+				cast.place("wheel", xf * Transform3D(Basis.IDENTITY, Works.WHEELS[k]))
+			cast.place("bell", xf * Transform3D(Basis(Vector3.RIGHT, 0.2 if r[1] < 0.0 else -0.5), Works.BELL_AT))
+			cast.place("ring1", xf * Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, 1.3, -1.9)))
+			continue
+		cast.place(r[0], Encounter.stand(at, deg_to_rad(r[3]), r[4], 0.0 if r[0] == "maw" else lean))
+	cast.finish()
+	church.seraph.start()
+	if _row.begins_with("angel"):
+		_angel(church, cam)
+	church.seraph.finish()
+	if _row == "light" and _patches.is_empty():
+		_lights(church)
+	for k in _patches.size():
+		var p: RefCounted = _patches[k]
+		if _view == 0 and _t < 1.3:
+			p.warn(clampf(_t * 0.5 + 0.35, 0.0, 1.0))
+		elif _view > 0:
+			p.burn()
+
+
+func _lights(church: Node) -> void:
+	_patches.append(church.light.open(Light.ROUND, _street + Vector3(-9, 0, 2), Vector3.RIGHT, Vector2(3.1, 0)))
+	_patches.append(church.light.open(Light.CROSS, _street + Vector3(1, 0, 4), Vector3(0.9, 0, 0.43).normalized(), Vector2(8.0, 1.15)))
+	_patches.append(church.light.open(Light.LANE, _street + Vector3(8, 0, 0), Vector3(0.3, 0, 0.95).normalized(), Vector2(11, 0.75)))
+	_patches.append(church.light.open(Light.CONE, _street + Vector3(-6, 0, 8), Vector3(-0.2, 0, 0.98).normalized(), Vector2(9, 0.5)))
+
+
+## What is printed over the page: the plates, and the stamps at their size and large.
+func _plates() -> void:
+	var prints: Dictionary = preload("res://scripts/modes/endless/church/plate_art.gd").list()
+	for key: String in prints:
+		var print_of: Image = prints[key]
+		var ground := Image.create_empty(print_of.get_width(), print_of.get_height(), false, Image.FORMAT_RGBA8)
+		ground.fill(INK)
+		print_of.convert(Image.FORMAT_RGBA8)
+		ground.blend_rect(print_of, Rect2i(Vector2i.ZERO, print_of.get_size()), Vector2i.ZERO)
+		ground.save_png(OS.get_environment("PLAAG_TEST_ROOT").path_join("plate_%s.png" % key))
+	var sheet := Image.create_empty(1200, 420, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color("b9a98a"))
+	var x := 10
+	for key in ["reliquary", "inquisitor", "bell_roch", "archangel", "executioner"]:
+		for px: float in [1.0, 4.5]:
+			var stamp: Image = Woodcut.raster(Woodcut.STAMPS[key][0], Woodcut.STAMPS[key][1], px).get_image()
+			stamp.convert(Image.FORMAT_RGBA8)
+			sheet.blend_rect(stamp, Rect2i(Vector2i.ZERO, stamp.get_size()), Vector2i(x, 20 if px < 2.0 else 110))
+		x += 236
+	sheet.save_png(OS.get_environment("PLAAG_TEST_ROOT").path_join("plate_stamps.png"))
+
+
+## The Archangel as its own draw() puts it together, in two states.
+func _angel(church: Node, cam: Camera3D) -> void:
+	var Wings: GDScript = preload("res://scripts/modes/endless/church/wings.gd")
+	var Seraph: GDScript = preload("res://scripts/modes/endless/church/seraph.gd")
+	var plane: Node = church.seraph
+	var b := cam.global_basis
+	var size := clampf(cam.size / 31.0, 0.52, 1.52)
+	plane.global_transform = Transform3D(b.scaled_local(Vector3.ONE * size), _street + Vector3(0, 0, 4) + b.y * 2.0 + b.z * 0.6)
+	var shown := get_viewport().get_visible_rect().size
+	var long := cam.size * shown.x / shown.y / size * 0.53
+	var down := _row == "angel2"
+	var key := "kneel0" if down else "right"
+	var shoulder := Vector2(0.62, 3.4 if down else 5.4)
+	var wide: Array = Wings.WIDE["low" if down else "high"]
+	var upper: Array = Wings.UPPER["slack" if down else "open"]
+	var lower: Array = Wings.LOWER["slack" if down else "open"]
+	for f: float in [-1.0, 1.0]:
+		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -3.0, 0.62, 3, 0.0, 3 + int(f))
+		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 4.4, upper, -1.9, 0.92, 3, 0.0, 11 + int(f))
+		Wings.lay(plane, Vector2(0.45, shoulder.y - 2.0), f, 4.4, lower, -1.9, 0.92, 3, 0.0, 21 + int(f))
+		var at: Vector2 = Wings.along(wide, long, 0.27)
+		plane.place("eye0" if down else "eye1", Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1)), Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2)))
+	plane.place("angel_" + key, Transform3D.IDENTITY)
+	plane.place("mask2" if down else "mask1", Transform3D(Basis(Vector3.BACK, 0.14) * Basis.from_scale(Vector3.ONE * 1.5), Seraph.head_at(key)))
+	plane.place("halo_r" if down else "halo", Transform3D(Basis.from_scale(Vector3(2.7, 2.7, 1)), Seraph.head_at(key) + Vector3(0, 0.1, -2.0)))
+	plane.place("sword0", Transform3D(Basis(Vector3.BACK, 1.9 if not down else PI + 0.06) * Basis.from_scale(Vector3(1.15, 1.1 if not down else 0.42, 1)), Seraph.sword_hand(key) + Vector3(0, 0, 0.55)))

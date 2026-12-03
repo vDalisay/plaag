@@ -823,18 +823,10 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -3.0, 0.62, _ticks, shed, 3 + int(f))
 		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 4.4, upper, -1.9 if want_upper != "veil" else 1.2, 0.92, _ticks, shed, 11 + int(f))
 		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 4.4, lower, 1.3 if want_lower == "veil" else -1.9, 0.92, _ticks, shed, 21 + int(f))
-	# The eyes: along the arms of the wide wings, and in the hollow of the others.
-	var n := 0
+	# One great eye at each wrist, the left one lower lidded than the right.
 	for f: float in [-1.0, 1.0]:
-		for k in 6:
-			var u := 0.16 + k * 0.145
-			var at := Wings.along(wide, long, u)
-			_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + at.y - 0.5, -1.9), 0.62 + 0.10 * (k % 2), n)
-			n += 1
-		for k in 2:
-			var at := Wings.along(upper, 4.4, 0.45 + 0.3 * k)
-			_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + 0.4 + at.y, 2.2 if want_upper == "veil" else -1.0), 0.5, n)
-			n += 1
+		var at := Wings.along(wide, long, 0.27)
+		_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2), 1.25, 1 if f > 0.0 else 4)
 
 
 func _eye(at: Vector3, r: float, n: int) -> void:
@@ -858,7 +850,9 @@ func _pose_body(flat: Transform3D) -> void:
 		_draw_relics(flat)
 		return
 	var key := body
-	if state == OPEN:
+	if bearing() != "":
+		key = bearing()
+	elif state == OPEN:
 		key = "kneel0" if frame(clock, 1.5, 2) else "kneel1"
 		if _struck > 0.0 and _ticks % 5 < 2 and not UiKit.reduce_motion():
 			key = "kneel1"
@@ -868,13 +862,38 @@ func _pose_body(flat: Transform3D) -> void:
 			key = "call"
 	plane.set_blank(blank)
 	plane.place("angel_" + key, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)))
-	var head := Vector3(0, _shoulder() + 1.15, -1.2)
+	_draw_mask(key)
+	var head := Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
 	if halo_broken < 0.0:
-		plane.place("halo", Transform3D(Basis(Vector3.BACK, floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)) * Basis.from_scale(Vector3(2.1, 2.1, 1.0)), head))
+		plane.place("halo", Transform3D(Basis(Vector3.BACK, floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)) * Basis.from_scale(Vector3(2.7, 2.7, 1.0)), head))
 	else:
 		_draw_halves(head)
 	_draw_sword(flat)
 	_draw_quills(flat)
+
+
+## Lids down while it waits and judges; it looks while nothing gets in; and when it
+## is down among the rats the face has slipped.
+func _draw_mask(key: String) -> void:
+	var kind := 1 if eyes > 0.4 else 0
+	if key in ["kneel0", "kneel1", "exhausted", "struck0", "struck1", "die"]:
+		kind = 2
+	elif state in [DESCEND, JUDGE, JUDGE_WARN]:
+		kind = 0
+	var askew := 0.0
+	var at := Seraph.head_at(key)
+	if key == "exhausted":
+		askew = 0.42
+	elif kind == 2:
+		askew = 0.14 if _ticks % 4 < 2 else 0.22
+	elif key == "left" or key == "right":
+		askew = -0.14 if key == "left" else 0.14
+	if state == DIE:
+		# It comes off, and falls.
+		var t := floorf(clampf(DYING - left - 1.2, 0.0, 2.0) * 12.0) / 12.0
+		at += Vector3(0.5 * t, -2.6 * t * t, 0.6)
+		askew += 1.1 * t
+	plane.place("mask%d" % kind, Transform3D(Basis(Vector3.BACK, askew) * Basis.from_scale(Vector3.ONE * 1.5), at))
 
 
 func _draw_halves(head: Vector3) -> void:
@@ -883,10 +902,10 @@ func _draw_halves(head: Vector3) -> void:
 		if halo_broken > 3.0:
 			# One half stays, askew, behind its head.
 			if f > 0.0:
-				plane.place("halo_r", Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(2.1, 2.1, 1.0)), head + Vector3(0.3, -0.3, 0)))
+				plane.place("halo_r", Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(2.7, 2.7, 1.0)), head + Vector3(0.3, -0.3, 0)))
 			continue
 		var fall := 0.0 if f > 0.0 else t * t * 2.4
-		plane.place("halo_l" if f < 0.0 else "halo_r", Transform3D(Basis(Vector3.BACK, f * minf(0.5, t) + (t * 1.8 if f < 0.0 else 0.0)) * Basis.from_scale(Vector3(2.1, 2.1, 1.0)), head + Vector3(f * minf(0.3, t), -fall, 0)))
+		plane.place("halo_l" if f < 0.0 else "halo_r", Transform3D(Basis(Vector3.BACK, f * minf(0.5, t) + (t * 1.8 if f < 0.0 else 0.0)) * Basis.from_scale(Vector3(2.7, 2.7, 1.0)), head + Vector3(f * minf(0.3, t), -fall, 0)))
 
 
 func _draw_sword(flat: Transform3D) -> void:

@@ -41,6 +41,9 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 - The page pass inks depth steps. Trim floating 0.02-0.06 above the body is enough; more throws its own contour.
 - Normals of trim must be the body's own or a crease line appears through the cut (`flat_tones` for small bone areas).
 - Red needs `r - max(g,b) > 0.30`, else it prints grey; the enemy's ink must be exactly `EnemyInk.KEY`.
+- A figure that must stand beside the loved ones goes through the page: real inks and `CutFigures.ink` (`ink_titan`) materials, enemy ink as `EnemyInk.KEY`, printed by the page in the player's colour. A figure printed after the page, with its own quantised greys, looks like a sticker however well it is cut.
+- A hook, snout or crook must bend to the side or the back: from 62 degrees above anything that nods forward covers the face.
+- A hood that is a ball with a crescent on it is a glossy ball. Give it a point, pull the point back and to one side, put the light on the hole's upper hem only, and leave the crown black.
 - Enemy figures throw a shadow (`pool(..., true)`); the Colony's small ones do not.
 - `ink_titan` opens a hatched window over the Lead Rat; a lifted figure needs `lift`.
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.
