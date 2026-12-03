@@ -26,6 +26,8 @@ class Ward:
 	var scenery: Array[Node3D] = []
 	var detail: Array[Node3D] = []
 	var ambient: Array[Node3D] = []
+	var wide_applied := false
+	var seen := true
 
 var _round: Node
 var _batches := {}
@@ -70,11 +72,11 @@ func draw_residents(figures: Figures, beat: int) -> void:
 		var model := person._model
 		var role := _residents[person]
 		if person.is_dead() or model.player.current_animation not in [&"walk", &"run", &"idle"]:
-			model.root.show()
+			_show_rig(model.root, true)
 			continue
 		var at := person.global_position
 		if not person._visual.is_visible_in_tree() or not view.has_point(Vector2(at.x, at.z)):
-			model.root.hide()
+			_show_rig(model.root, false)
 			continue
 		var pose := Figures.IDLE
 		var phase := beat + floori(model._plague_seed * 6.0)
@@ -83,7 +85,15 @@ func draw_residents(figures: Figures, beat: int) -> void:
 			&"run": pose = Figures.RUN + phase % 6
 		var drawn := figures.draw(role, person._visual.global_transform, pose,
 			Townsperson.plague_amount(person._infection.value), model._plague_seed)
-		model.root.visible = not drawn
+		_show_rig(model.root, not drawn)
+
+## A batched walk already has its pose. The hidden skeleton and its attachments
+## need to advance again as soon as the resident takes an individual action.
+func _show_rig(rig: Node3D, shown: bool) -> void:
+	var mode := Node.PROCESS_MODE_INHERIT if shown else Node.PROCESS_MODE_DISABLED
+	if rig.process_mode != mode:
+		rig.process_mode = mode
+	rig.visible = shown
 
 func _collect(chunk: Node) -> void:
 	# Rigged and wind-driven props keep their own animation. A house still owns
@@ -182,6 +192,10 @@ func _process(delta: float) -> void:
 	if _stripe + steps >= STRIPES:
 		for ward: Ward in _wards.values():
 			var seen := view.intersects(ward.bounds.grow(6.0))
+			if ward.wide_applied and seen == ward.seen:
+				continue
+			ward.seen = seen
+			ward.wide_applied = true
 			for effect in ward.ambient:
 				if effect.visible != seen:
 					effect.visible = seen
@@ -208,8 +222,9 @@ func _switch(wide: bool) -> void:
 	_round._sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if wide else _shadows
 	if not wide:
 		for person: Townsperson in _residents:
-			person._model.root.show()
+			_show_rig(person._model.root, true)
 		for ward: Ward in _wards.values():
+			ward.wide_applied = false
 			for effect in ward.ambient:
 				effect.show()
 				effect.set_process(true)
