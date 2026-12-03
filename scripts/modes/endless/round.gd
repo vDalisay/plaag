@@ -631,7 +631,7 @@ func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.district_title = "Endless"
 	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
-	info.rows.append({"label": "Death Toll", "value": director.dead_count})
+	info.dead_label = "Death Toll"
 	info.rows.append({"label": "Longest Chain", "value": chain.longest})
 	info.rows.append({"label": "Most deaths in a second", "value": crowd.best_second})
 	info.rows.append({"label": "Bones earned", "value": result.bones})

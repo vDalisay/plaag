@@ -173,7 +173,7 @@ func _build(info: Dictionary) -> void:
 		_outcry_rows(st, info)
 	_count_row(_left, "", "Time survived", st.get("elapsed"), true)
 	_count_row(_left, "pestilence", "Townsfolk infected", st.get("infected", _result.get("pestilence")))
-	_count_row(_left, "skull", "Townsfolk dead", st.get("dead"))
+	_count_row(_left, "skull", info.get("dead_label", "Townsfolk dead"), st.get("dead"))
 	_count_row(_left, "house", "Houses fallen", st.get("houses_fallen"))
 	_count_row(_left, "rat", "Peak Colony", st.get("peak_colony"))
 	_count_row(_left, "", "Bites", st.get("bites"))

@@ -62,6 +62,8 @@ var _shake := 0.0
 var _shake_t := 0.0
 var _punch := Vector3.ZERO
 var _cur_distance := 30.0
+## The lowest the swarm's view goes, for whatever must stay in the picture.
+var least_view := 0.0
 var _steady := NAN           # swarm_view: the view height it has eased to
 
 
@@ -169,7 +171,7 @@ func _swarm_height() -> float:
 	if girth is float:
 		rats += GIRTH_RATS * (girth * girth - 1.0)
 	var share := clampf(rats / float(SWARM_FULL - 2), 0.0, 1.0)
-	return lerpf(SWARM_NEAR, SWARM_FAR, pow(share, SWARM_CURVE))
+	return maxf(least_view, lerpf(SWARM_NEAR, SWARM_FAR, pow(share, SWARM_CURVE)))
 
 
 func _ease_steady(delta: float) -> void:

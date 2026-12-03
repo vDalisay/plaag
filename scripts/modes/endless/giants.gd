@@ -24,6 +24,7 @@ const HUB := 2.3
 const ROLL := 0.50
 const ROLL_SURGE := 1.15
 const ROLL_EASE := 1.4
+const VIEW := 4.1               # the picture is never lower than this many of its spokes
 
 var arms: Node
 var lead: Node3D
@@ -315,6 +316,7 @@ func _roof(at: Vector3) -> float:
 ## it, each in its own time, and bite in turn at whatever comes near the rim.
 func _king(delta: float, strike: bool) -> void:
 	var size := king_size()
+	arms.scene.get_node("Camera3D").least_view = minf(45.0, wheel() * VIEW)
 	var before := king_at
 	# It lies heavy and is dragged after the Lead Rat, but never over it.
 	king_at = king_at.lerp(lead.position, 1.0 - exp(-7.0 * delta))

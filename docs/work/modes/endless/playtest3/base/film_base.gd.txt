@@ -1,0 +1,325 @@
+extends "res://scripts/vfx/vfx_film.gd"
+
+var round_node: Node
+var colony: Node
+
+func start(after: float) -> void:
+	super(after)
+
+func _ready() -> void:
+	round_node = get_tree().current_scene
+	colony = get_tree().get_first_node_in_group("colony")
+	var f := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--film-wide="):
+			f = a
+
+func _cam() -> Camera3D:
+	return get_viewport().get_camera_3d()
+
+func _quiet() -> void:
+	round_node.quiet_until = 1e9
+	round_node.next_hand = 1e9
+
+func _to_size(n: int) -> void:
+	var have: int = colony.sim.rat_count()
+	_pack(maxi(0, n - have - 1))
+	await _wait(0.2)
+	_cam().call("snap")
+
+## Alone, a hundred, a thousand.
+func _views() -> void:
+	_quiet()
+	_hold_still(true)
+	await _to_open()
+	var last := 0
+	for n in [2, 10, 100, 300, 1000]:
+		await _to_size(n)
+		await _wait(2.2)
+		_cam().call("snap")
+		await _wait(0.3)
+		print("VIEW n=%d size=%.2f fps=%d" % [n, _cam().size, Engine.get_frames_per_second()])
+		await _shot("view_%04d" % n, 1.0, 1920)
+		if n <= 10 or n == 1000:
+			await _shot("close_%04d" % n, 0.28, 1200)
+
+func _lead() -> void:
+	_quiet()
+	_hold_still(true)
+	await _to_open()
+	await _wait(0.5)
+	_cam().call("snap")
+	for i in 4:
+		await _shot("lead_%d" % i, 0.35, 1200)
+		Input.action_press(["move_left","move_down","move_right","move_up"][i])
+		held = false
+		await _wait(0.35)
+		await _shot("leadrun_%d" % i, 0.35, 1200)
+		Input.action_release(["move_left","move_down","move_right","move_up"][i])
+		await _wait(0.4)
+
+func _herd() -> void:
+	_quiet()
+	_hold_still(true)
+	await _to_open()
+	await _wait(0.4)
+	_cam().call("snap")
+	var prey: Node = round_node.prey
+	for c in prey.creatures.duplicate():
+		prey._leave(c)
+	var here: Vector3 = lead.global_position
+	var hen: Node3D
+	prey._flocks += 1
+	for k in 2:
+		hen = prey._put("hen", here + Vector3(-3.2 + k * 0.9, 0, -1.0 + 1.6 * k), 0.0)
+		for n in 3:
+			var ch: Node3D = prey._put("chick", hen.position, 0.6)
+			ch.mother = hen
+			hen.chicks += 1
+	prey._flocks += 1
+	prey._put("rooster", here + Vector3(-4.6, 0, 0.6), 0.0)
+	prey._put("pig", here + Vector3(4.2, 0, 1.6), 0.0)
+	prey._put("dog", here + Vector3(4.6, 0, -2.2), 0.0)
+	prey._put("cat", here + Vector3(0.8, 0, 3.6), 0.0)
+	prey._put("rat", here + Vector3(0.4, 0, -3.4), 0.0)
+	for k in 4:
+		prey._put("pigeon", here + Vector3(2.2, 0, -3.6), 0.9)
+	await _wait(0.08)
+	await _shot("herd_all", 1.0, 1920)
+	for i in 14:
+		await _wait(0.12)
+		await _shot("herd_%02d" % i, 0.9, 1400)
+	# Blows, one after another.
+	for kind in ["hen", "rooster", "pig", "dog", "cat", "pigeon", "rat"]:
+		var c: Node3D = null
+		for o in prey.creatures:
+			if o.kind == kind and o.state != prey.FLY:
+				c = o
+		if c == null:
+			c = prey._put(kind, here + Vector3(1.6, 0, 0), 0.0)
+		c.position = lead.global_position + Vector3(1.5, 0, 0.3)
+		c.state = prey.GRAZE
+		c.gap = 9.0
+		prey._bitten(5.0, c)
+		for i in 3:
+			await _shot("hit_%s_%d" % [kind, i], 0.36, 700)
+			await _wait(0.07)
+		c.infection.bite(9999.0, 0.0)
+		for i in 5:
+			await _shot("kill_%s_%d" % [kind, i], 0.36, 700)
+			await _wait(0.08)
+
+func _king() -> void:
+	_quiet()
+	_hold_still(true)
+	await _to_open()
+	await _to_size(400)
+	await _gather(90, 3.0, 14.0)
+	round_node.effects.arms.giants.feed(2300)
+	await _wait(0.2)
+	through_pause = true
+	await _wait(5.0)
+	through_pause = false
+	_cam().call("snap")
+	for i in 8:
+		await _wait(0.25)
+		await _shot("king_%d" % i, 0.8, 1300)
+	print("KING size ", round_node.effects.arms.giants.king_size(), " wheel ", round_node.effects.arms.giants.wheel())
+
+func _figures() -> void:
+	_quiet()
+	var chain: Node = round_node.chain
+	await _wait(0.3)
+	var steps := [[5, 0, 7], [40, 2, 136], [260, 5, 981], [1750, 7, 4207], [6200, 10, 18344]]
+	for s in steps:
+		chain.length = s[0]
+		chain.tier = s[1]
+		round_node.director.dead_count = s[2]
+		chain.left = chain.hold() * 0.8
+		await _wait(0.35)
+		chain.left = chain.hold() * 0.6
+		await _shot("hud_%05d" % s[0], 1.0, 4000)
+
+func _trees() -> void:
+	_quiet()
+	_hold_still(true)
+	var n := 0
+	for node in get_tree().get_nodes_in_group("houses"):
+		pass
+	for t in get_tree().current_scene.find_children("Tree*", "Node3D", true, false):
+		if n >= 3:
+			break
+		_go_to(t.global_position + Vector3(0.0, 0, 1.4))
+		await _wait(0.4)
+		_cam().call("snap")
+		await _wait(0.3)
+		await _shot("tree_%d_front" % n, 0.8, 1300)
+		_go_to(t.global_position + Vector3(0.2, 0, -1.5))
+		await _wait(0.4)
+		await _shot("tree_%d_back" % n, 0.8, 1300)
+		n += 1
+
+func _snatch() -> void:
+	_quiet()
+	_hold_still(true)
+	await _to_open()
+	_pack(30)
+	lead.set("feed_on_touch", true)
+	_slay(await _gather(24, 1.0, 6.0))
+	await _wait(1.0)
+	held = false
+	_cam().call("snap")
+	Input.action_press("move_right")
+	for i in 8:
+		await _wait(0.15)
+		print("SNATCH gorge %.2f feast %s" % [colony.gorge_intensity, colony.is_feasting()])
+		if i % 2 == 0:
+			await _shot("snatch_%d" % i, 1.0, 1300)
+	Input.action_release("move_right")
+	held = true
+	for c in get_tree().get_nodes_in_group("corpses"):
+		lead.global_position = Vector3(c.global_position.x + 0.4, 0, c.global_position.z)
+		break
+	for i in 4:
+		await _wait(0.3)
+		print("STAND gorge %.2f feast %s view %.1f" % [colony.gorge_intensity, colony.is_feasting(), _cam().size])
+	await _shot("stand", 1.0, 1300)
+
+## Nothing in the way for as many metres round as can be found.
+func _to_open() -> void:
+	var nav: Variant = colony.nav
+	var best := lead.global_position
+	var most := -1.0
+	for i in 400:
+		var at := lead.global_position + Vector3(fmod(i * 7.31, 50.0) - 25.0, 0.0, fmod(i * 3.17, 34.0) - 17.0)
+		var room := 0.0
+		while room < 9.0:
+			var clear := true
+			for k in 16:
+				var a := TAU * k / 16.0
+				if nav.is_blocked_xy(at.x + cos(a) * room, at.z + sin(a) * room):
+					clear = false
+					break
+			if not clear:
+				break
+			room += 0.6
+		if room > most:
+			most = room
+			best = at
+	print("OPEN room ", most)
+	_go_to(best)
+	await _wait(0.3)
+
+
+## One hen and her brood, then one blow at a time with nothing else about.
+func _temper() -> void:
+	_quiet()
+	_hold_still(true)
+	await _to_open()
+	await _wait(2.5)
+	_cam().call("snap")
+	var prey: Node = round_node.prey
+	prey.set("_next_band", 1e9)
+	prey.set("_kick_gap", 1e9)
+	var here: Vector3 = lead.global_position
+	for c in prey.creatures.duplicate():
+		prey._leave(c)
+	prey._direct = 1e9
+	prey._flocks += 1
+	var hen: Node3D = prey._put("hen", here + Vector3(-2.4, 0, -0.6), 0.0)
+	for n in 4:
+		var ch: Node3D = prey._put("chick", hen.position, 0.6)
+		ch.mother = hen
+		hen.chicks += 1
+	hen.gap = 0.3
+	for i in 12:
+		await _wait(0.14)
+		await _shot("hen_%02d" % i, 0.5, 900)
+	for c in prey.creatures.duplicate():
+		prey._leave(c)
+	await _wait(0.6)
+	for kind in ["hen", "rooster", "cat", "dog", "pig"]:
+		var c: Node3D = prey._put(kind, here + Vector3(2.2, 0, 0.2), 0.0)
+		c.position = here + Vector3(2.2, 0, 0.2)
+		c.gap = 9.0
+		c.state = prey.STALK if kind != "pig" else prey.GRAZE
+		c.velocity = Vector3.ZERO
+		c.infection.bite(14.0, 0.0)
+		for i in 4:
+			await _wait(0.06)
+			await _shot("blow_%s_%d" % [kind, i], 0.4, 700)
+		c.infection.bite(9999.0, 0.0)
+		for i in 5:
+			await _wait(0.07)
+			await _shot("blow_%s_%d" % [kind, i + 4], 0.4, 700)
+		for o in prey.creatures.duplicate():
+			prey._leave(o)
+		await _wait(0.8)
+
+## The end of it, as the page says it.
+func _ended() -> void:
+	_quiet()
+	round_node.director.dead_count = 1342
+	lead.set("is_invulnerable", false)
+	round_node.director.end_round("lead_rat_died")
+	through_pause = true
+	await _wait(6.0)
+	await _shot("ended", 1.0, 1920)
+
+
+## A thousand rats in a late street, walked through, vsync off.
+func _perf() -> void:
+	round_node.next_hand = 1e9
+	for e in get_tree().get_nodes_in_group("exterminator"):
+		e.queue_free()
+	await _to_size(1000)
+	await _wait(5.0)
+	held = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	await _measure("full")
+	_cam().set("swarm_view", false)
+	if _cam().get("swarm_view") != null:
+		_cam().call("snap")
+		await _measure("oldview")
+		_cam().set("swarm_view", true)
+		if round_node.get("figure"):
+			round_node.figure.visible = false
+		round_node.prey.process_mode = Node.PROCESS_MODE_DISABLED
+		round_node.prey.visible = false
+		await _measure("noprey_nofigure")
+	await _shot("perf", 1.0, 1920)
+
+func _measure(what: String) -> void:
+	var ms := PackedFloat32Array()
+	var was := Time.get_ticks_usec()
+	var begun := was
+	var turn := -1
+	var topped := 0
+	var proc := 0.0
+	var phys := 0.0
+	while Time.get_ticks_usec() - begun < 20000000:
+		for e in get_tree().get_nodes_in_group("exterminator"):
+			e.queue_free()
+		var t := int((Time.get_ticks_usec() - begun) / 1000000)
+		if t != topped:
+			topped = t
+			_pack(maxi(0, 999 - colony.sim.rat_count()))
+		var side: int = t / 3 % 4
+		if side != turn:
+			for d in ["move_right","move_down","move_left","move_up"]:
+				Input.action_release(d)
+			turn = side
+		Input.action_press(["move_right","move_down","move_left","move_up"][side])
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - was) * 0.001)
+		was = now
+		proc += Performance.get_monitor(Performance.TIME_PROCESS)
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	var sum := 0.0
+	for m in ms:
+		sum += m
+	ms.sort()
+	var v := get_viewport().get_viewport_rid()
+	print("PERF %s fps %.1f p50 %.1f p95 %.1f p99 %.1f max %.1f view %.1f rats %d crowd %d proc %.1f phys %.1f draws %d prims %d" % [what, 1000.0 * ms.size() / sum, ms[ms.size() / 2], ms[int(ms.size() * .95)], ms[int(ms.size() * .99)], ms[-1], _cam().size, colony.sim.rat_count(), get_tree().get_nodes_in_group("crowd").size(), 1000.0 * proc / ms.size(), 1000.0 * phys / ms.size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
