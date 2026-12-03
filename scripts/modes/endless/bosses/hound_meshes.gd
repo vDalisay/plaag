@@ -8,7 +8,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const RIM := 0.05
+const RIM := 0.06
 const SHOWN := ["run0", "lunge", "stand", "crouch"]
 
 ## back: rump, loin, withers. feet: fore then hind, how far ahead of their joints.

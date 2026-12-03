@@ -10,6 +10,9 @@ const SCALE := {"catcher": 0.050, "doctor": 0.060, "executioner": 0.058, "piper"
 ## The two that are small of build are drawn a little larger than they were cut.
 const SIZE := {"catcher": 1.12, "doctor": 1.0, "executioner": 1.0, "piper": 1.18}
 const LEAN := 0.46
+## How far round he is ever seen. The blade is turned to the page in the cutting.
+const TURNED := 0.7
+const FAR := {"catcher": 1.5, "doctor": 1.45, "executioner": 1.0, "piper": 1.5}
 const OVER_HOUSE := 11.0
 const OVER_RATS := 0.5
 
@@ -20,6 +23,7 @@ var _frame := -1
 var _action := ""
 var _since := 0.0
 var _yaw := NAN
+var _side := 1.0
 var _under := false
 var _flash := false
 var lift_always := false
@@ -61,7 +65,14 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	elif block.mesh == null:
 		block.mesh = Foundry.now(kind, key)
 	# He turns by drawings, and shows the page his face when he has no mark.
-	var want := atan2(dir.x, dir.z) * keeps
+	# Never his back: whoever he hunts up the page, he is cut from the side of it.
+	var want := atan2(dir.x, dir.z)
+	var away := absf(want)
+	if away < 2.5:
+		_side = signf(want) if want != 0.0 else _side
+	if away > TURNED:
+		want = _side * remap(away, TURNED, PI, TURNED, float(FAR[kind]))
+	want *= keeps
 	if is_nan(_yaw):
 		_yaw = want
 	_yaw = want if calm else wrapf(_yaw + clampf(wrapf(want - _yaw, -PI, PI), -0.62, 0.62), -PI, PI)

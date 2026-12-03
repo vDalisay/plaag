@@ -22,6 +22,8 @@ var fresh := false
 var reload_pending := false
 var watch := 0.0
 var gallery := PackedStringArray()
+var blink := false
+var blinked := [[], []]             # frame ms with the figure, and without
 
 
 func setup(game: Node, args: PackedStringArray) -> void:
@@ -43,6 +45,7 @@ func setup(game: Node, args: PackedStringArray) -> void:
 	for a in args:
 		if a.begins_with("--boss-gallery=") and DisplayServer.get_name() != "headless":
 			gallery = a.trim_prefix("--boss-gallery=").split(",", false)
+	blink = args.has("--boss-blink")
 	film = args.has("--boss-poses") and DisplayServer.get_name() != "headless"
 	maintain = args.has("--boss-floor")
 	fresh = args.has("--boss-fresh")
@@ -111,6 +114,11 @@ func tick(driver: Node) -> void:
 			and game._colony.sim.rat_count() >= 900
 		):
 			packed_frames.append((Time.get_ticks_usec() - driver.previous) / 1000.0)
+	if blink and driver.previous and not current.is_beaten:
+		var gone := fmod(current.age, 2.0) > 1.0
+		if current.figure.visible == not gone:
+			blinked[int(gone)].append((Time.get_ticks_usec() - driver.previous) / 1000.0)
+		current.figure.visible = not gone
 	var pose: String = current.action
 	if pose != last:
 		last = pose
@@ -215,6 +223,11 @@ func finish(game: Node) -> void:
 			snappedf(1000.0 * packed_frames.size() / total, 0.1)
 		)
 		packed_frames.clear()
+	for gone in 2:
+		if blink and blinked[gone].size() > 10:
+			blinked[gone].sort()
+			print("HUNT_BLINK ", current.kind, " without" if gone else " with", " frames ", blinked[gone].size(), " median_ms ", blinked[gone][blinked[gone].size() / 2])
+			blinked[gone].clear()
 	print("HUNT_BEATEN ", current.kind, " age ", snappedf(current.age, 0.1), " survivors ", game._colony.sim.rat_count())
 	if current.kind == "piper":
 		print("HUNT_DANCE peak ", current.peak_held, " released ", current.freed, " powering next note ", current.strongest)

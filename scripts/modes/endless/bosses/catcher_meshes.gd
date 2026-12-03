@@ -9,7 +9,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const RIM := 0.085
+const RIM := 0.12
 const SHOWN := ["taunt0", "walk0", "slam", "walk2", "spent0", "ward0", "whistle0", "bait"]
 
 ## bend: loin, chest, neck. right and left: his hands. pole: where it runs from

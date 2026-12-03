@@ -10,7 +10,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const RIM := 0.095
+const RIM := 0.13
 const SHOWN := ["wide", "walk0", "throw", "walk2", "spent0", "ward0", "bow1", "lancet"]
 
 ## bend: waist, chest, shoulder, neck. hem: how wide the cloak stands. wing: he

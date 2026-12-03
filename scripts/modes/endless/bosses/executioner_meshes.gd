@@ -10,7 +10,7 @@ const GREY := Knife.GREY
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const RIM := 0.10
+const RIM := 0.135
 ## The drawings a contact sheet stands beside the town.
 const SHOWN := ["hold", "walk0", "hit", "walk2", "spent0", "ward0", "plant", "chop"]
 
