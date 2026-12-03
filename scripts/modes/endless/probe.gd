@@ -38,6 +38,9 @@ var film_awake: Array = []
 ## page, clockwise); --hold-stage=<n> keeps the Abomination at that stage.
 var course: Array = []
 var hold_stage := -1
+## Dev: --rats=<n,n,...> keeps the Colony at so many Adults, eight seconds each
+## from the awakening on.
+var rats: Array = []
 var slow: Array = []            # [second, ms, stream, reinforcement, weapons, crowd (us), process, physics (ms)]
 var plate_shots: Array = [0.09, 0.4, 0.8, 1.6]
 var kill_log := PackedInt32Array()
@@ -89,6 +92,8 @@ func _ready() -> void:
 			course = Array(a.trim_prefix("--course=").split_floats(","))
 		if a.begins_with("--hold-stage="):
 			hold_stage = int(a.trim_prefix("--hold-stage="))
+		if a.begins_with("--rats="):
+			rats = Array(a.trim_prefix("--rats=").split_floats(","))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
 	preview = preview or args.has("--preview-build")
@@ -157,6 +162,13 @@ func _process(delta: float) -> void:
 		portrait_taken = true
 		_take_portrait()
 	_film(d.elapsed)
+	if rats.size():
+		var sim: ColonySim = game._colony.sim
+		var want := int(rats[clampi(int((d.elapsed - game.awakened_at) / 8.0), 0, rats.size() - 1)])
+		for i in mini(40, want - sim.rat_count()):
+			game._colony.spawn_adult_at(game._rat.position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)))
+		for id in sim.rat_ids().slice(0, maxi(0, sim.rat_count() - want - 4)):
+			sim.kill_rat(id)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1

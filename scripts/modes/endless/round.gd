@@ -250,7 +250,7 @@ func level_up() -> void:
 	level += 1
 	_ripen()
 	level_times.append(snappedf(director.elapsed, 0.1))
-	effects.birth(int(effects.amount("birth")))
+	effects.birth(int(effects.amount("birth") + effects.amount("muster") * (_colony.sim.rat_count() / 40)))
 	if effects.amount("firstborn"):
 		for i in 4:
 			_colony.spawn_adult_at(_rat.position)

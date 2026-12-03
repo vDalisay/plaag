@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "muster"
+title = "Muster"
+text = "12 Pups at once. Every Blight brings one Pup more for every 40 rats you have."
+archetype = "Brood"
+rare = false
+max_stacks = 3
+effects = {"muster": 1, "pups_now": 12}

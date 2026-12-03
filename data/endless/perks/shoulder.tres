@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "shoulder"
+title = "Shoulder to Shoulder"
+text = "Street weapons strike 2% sooner for every 100 rats you have."
+archetype = "Brood"
+rare = false
+needs_street_arm = true
+max_stacks = 3
+effects = {"shoulder": 1}

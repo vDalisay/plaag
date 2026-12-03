@@ -70,9 +70,62 @@ func revisit() -> void:
 	print("ENDLESS_REVISIT checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
 
+## Walks the Lead Rat over where a house stands: how far he got.
+func walk_over(house: House, span: float) -> float:
+	var middle: Vector3 = house.get_meta("middle")
+	var z: float = middle.z + span * 0.5 + 1.2
+	scene._rat.position = Vector3(middle.x, 0, z)
+	Input.action_press("move_up")
+	await wait_seconds(2.2)
+	Input.action_release("move_up")
+	return z - scene._rat.position.z
+
+## Gnawed Foundations: without it our blows batter; what lies can be walked over.
+func foundations() -> void:
+	scene._rat.god_mode = true
+	scene.next_hand = INF
+	await wait_seconds(2)
+	var titan: Node = scene.effects.arms.titan
+	var house: House
+	var lot := {}
+	for chunk: Node in scene.chunks.values():
+		for l: Dictionary in chunk._houses:
+			var root: Node3D = l.root
+			var turned := absf(root.global_transform.basis.orthonormalized().x.x)
+			if l.get("house") and turned > 0.95 and (house == null or root.global_position.distance_to(scene._rat.position) < house.get_meta("middle").distance_to(scene._rat.position)):
+				l.house.set_meta("middle", root.global_position)
+				house = l.house
+				lot = l
+	var middle: Vector3 = house.get_meta("middle")
+	var nav: NavField = scene._colony.nav
+	var crossing: float = lot.size.y + 1.5
+	check(nav.is_blocked_xy(middle.x, middle.z), "A standing house is in the way")
+	titan.break_house(house, true)
+	check(titan.battered == 1 and not house.fallen and house.living_occupants().size() == house.occupants.size(), "Battered without the Perk")
+	check(await walk_over(house, lot.size.y) < crossing, "A battered house stops the Lead Rat")
+	titan.fell(house)
+	await wait_seconds(1.5)
+	nav = scene._colony.nav
+	check(house.fallen and not house.is_in_group("houses"), "Felled")
+	check(not nav.is_blocked_xy(middle.x, middle.z), "The swarm's field is open")
+	check(scene.crowd.minds.paths.steps_at(middle) >= 0 or not scene.crowd.minds.paths.has_method("steps_at"), "The Crowd finds its way over it")
+	check(await walk_over(house, lot.size.y) > crossing, "The Lead Rat walks over it")
+	var id: int = scene._colony.sim.rat_ids()[0]
+	scene._colony.sim.set_rat_position(id, middle)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(scene._colony.sim.rat_position(id).distance_to(middle) < 1.0, "A rat stands where it stood")
+	scene._chosen("foundations")
+	check(titan.fells(), "Gnawed Foundations")
+	print("ENDLESS_FOUNDATIONS checks=", checks, " failed=", failures)
+	get_tree().quit(int(failures > 0))
+
 func exercise() -> void:
 	reparent(get_tree().root)
 	await wait_seconds(1)
+	if "--foundations-check" in OS.get_cmdline_user_args():
+		await foundations()
+		return
 	if "--landmark-check" in OS.get_cmdline_user_args():
 		await revisit()
 		return
