@@ -6,6 +6,7 @@ static func exercise(flow: Node) -> void:
 	var church: Node = game.church
 	game._rat.god_mode = true
 	game.next_hand = INF
+	var previous_wins := int(Run.mode_progress.get("archangels_beaten", 0))
 	for lap in 2:
 		church.spawn("archangel")
 		var angel: Node3D = church.active["archangel"]
@@ -42,6 +43,11 @@ static func exercise(flow: Node) -> void:
 			await flow.get_tree().process_frame
 			flow.check(church.active.has("reliquary"), "Returning Reliquary came earlier")
 	flow.check(game.director.end_reason == "archangel_beaten" and church.wins == 2, "End here recorded the victory")
+	await flow.wait_seconds(0.5)
+	var results: Control = game.get_node("HUD")._results
+	flow.check(results.is_visible_in_tree() and game.director.result.stats.get("run_name") == church.run_name, "Named results page opened")
+	Run.load_run()
+	flow.check(int(Run.mode_progress.get("archangels_beaten", 0)) == previous_wins + 2 and Run.mode_progress.get("last_won_run") == church.run_name, "Both victories survived a save reload")
 	print("ENDLESS_CHURCH checks=", flow.checks, " failed=", flow.failures)
 	flow.get_tree().quit(int(flow.failures > 0))
 

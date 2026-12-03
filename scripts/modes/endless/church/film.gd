@@ -1,0 +1,51 @@
+extends RefCounted
+## Opt-in probe film. Take the first readable exposure of each action, including
+## modal pages whose clock keeps running while the Round clock is stopped.
+const STATES := {
+	"reliquary": ["procession", "doors", "blaze", "shut"],
+	"inquisitor": ["stalk", "cross", "cast", "haul", "broken-chain", "prayer", "reel"],
+	"bell": ["cart", "warning", "toll", "replacement"],
+	"archangel": ["descent", "hover", "windup", "sweep", "raise", "strike", "rain", "recall", "wheel-warning", "wheel", "judgement-warning", "judgement", "opening", "choir", "death"],
+}
+var seen := {}
+var last := ""
+var since := 0.0
+
+func frame(probe: Node, game: Node) -> void:
+	var church: Node = game.church
+	var page: Control = church.page
+	if page.visible and page.age > (1.7 if page.modal else 0.7):
+		_take(probe, page.kind + "-plate")
+	if game.director.has_ended():
+		if probe.choice_wait > 1.8:
+			_take(probe, "end-page")
+		return
+	if game.picker.visible or game.awakening.playing() or page.modal:
+		return
+	if not church.going.is_empty():
+		var foe: Node = church.going[-1]
+		var kind: String = foe.get_script().resource_path.get_file().get_basename()
+		for t: float in ([0.35, 1.65, 3.65, 4.65] if kind == "archangel" else [0.5, 1.45, 2.7]):
+			if foe.clock >= t:
+				_take(probe, "%s-fall-%.2f" % [kind, t])
+	if church.active.is_empty():
+		return
+	var kind: String = church.active.keys()[0]
+	var foe: Node = church.active[kind]
+	var action: String = STATES[kind][foe.state]
+	var key := kind + "-" + action
+	if kind == "archangel" and action == "opening":
+		key += str(foe.phase + 1)
+	if last != key:
+		since = foe.clock
+		last = key
+	var wait := 1.85 if action == "rain" else 0.35
+	if action in ["procession", "cart", "stalk"] and foe.position.distance_to(game._rat.position) > 10:
+		return
+	if foe.clock - since >= wait:
+		_take(probe, key)
+
+func _take(probe: Node, key: String) -> void:
+	if not seen.has(key):
+		seen[key] = true
+		probe._expose(key)

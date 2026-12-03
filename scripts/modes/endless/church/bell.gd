@@ -66,7 +66,7 @@ var _second := -1.0
 
 
 func begin() -> void:
-	ringer = add_soul("ringer", 4.0, "cone")
+	ringer = add_soul("ringer", 1.8, "cone")
 	for p: Vector3 in TEAM:
 		var s := add_soul("pull", 30.0, "cone", _out(p))
 		s.post = p
@@ -119,13 +119,13 @@ func step(delta: float) -> void:
 					_second = 0.85
 				state = HANGING
 				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
-				ringer.infection.gain_cap = 46.0 / (1.0 + 0.10 * pilgrimage)
+				ringer.infection.gain_cap = 13.0 / (1.0 + 0.10 * pilgrimage)
 		HANGING:
 			swing = sin(clock * 7.0) * 0.75 * clampf(left / HANGS, 0.15, 1.0)
 			if left <= 0.0:
 				state = ROLL
 				left = 2.4 / haste()
-				ringer.infection.gain_cap = 4.0
+				ringer.infection.gain_cap = 1.8 / (1.0 + 0.12 * pilgrimage)
 		CLIMBING:
 			swing = lerpf(swing, 0.0, 0.05)
 			if left <= 0.0:
@@ -264,7 +264,7 @@ func lost(s: Soul) -> void:
 		return
 	climbed += 1
 	next.role = "ringer"
-	next.infection.gain_cap = 4.0
+	next.infection.gain_cap = 1.8 / (1.0 + 0.12 * pilgrimage)
 	next.infection.value = minf(next.infection.value, 40.0)
 	ringer = next
 	state = CLIMBING

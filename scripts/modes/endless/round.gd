@@ -232,7 +232,7 @@ func _process(delta: float) -> void:
 		meter.direction = Vector2(offset.dot(_camera.global_basis.x), -offset.dot(_camera.global_basis.y)).normalized()
 		meter.metres = roundi(offset.length())
 	meter.queue_redraw()
-	if picker.visible or awakening.playing():
+	if picker.visible or awakening.playing() or church.holds_page():
 		return
 	if requests.size() and director.elapsed >= quiet_until:
 		current_offer = requests.pop_front()
@@ -440,8 +440,10 @@ func _awaken_plate(key: String, title: String) -> void:
 	if DisplayServer.get_name() == "headless" or get_tree().get_first_node_in_group("endless_flow_check"):
 		return
 	# The Rat King can knot while a hand is already coming up: the hand goes first.
-	while picker.visible:
+	while picker.visible or church.holds_page():
 		await get_tree().process_frame
+		if director.has_ended():
+			return
 	awakening.play.call_deferred(key, title)
 
 ## The street is there again, and something stands in it.

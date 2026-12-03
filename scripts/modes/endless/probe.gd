@@ -22,6 +22,7 @@ var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
 var film_every := 0.0
 var film_next := 0.0
+var church_film: RefCounted
 var church_bot := false         # goes where somebody who knows the Church would
 var read_telegraphs := false
 var straight_walk := false
@@ -69,6 +70,8 @@ func _ready() -> void:
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	church_bot = args.has("--church-bot")
+	if args.has("--church-film"):
+		church_film = preload("res://scripts/modes/endless/church/film.gd").new()
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
 	if straight_walk:
@@ -166,14 +169,18 @@ func _pick_score(card: PerkDef) -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if church_film:
+		church_film.frame(self, game)
 	if game.church.page.won:
+		if church_film and game.church.page.age < 2.3:
+			return
 		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
 		return
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
 	_film(d.elapsed)
-	if church_queue.size() and game.church.active.is_empty() and not game.picker.visible and not game.church.page.visible:
+	if church_queue.size() and (game.church.going.is_empty() or game.church.going[-1].clock > 5.0) and game.church.active.is_empty() and not game.picker.visible and not game.church.page.visible:
 		game.church.spawn(church_queue.pop_front())
 	if film_every > 0.0 and d.elapsed >= film_next:
 		film_next = maxf(d.elapsed, film_next + film_every)
@@ -185,6 +192,9 @@ func _process(delta: float) -> void:
 	if d.has_ended():
 		if capture_mode and choice_wait > 8.0:
 			shot("results")
+		if church_film and choice_wait < 2.5:
+			choice_wait += delta
+			return
 		if not capture_mode or choice_wait > 8.5:
 			finish()
 		choice_wait += delta
@@ -339,6 +349,9 @@ func _process(delta: float) -> void:
 		to.y = 0.0
 		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
 		nearby = to.length() < 7.0
+	if church_bot and game.church.active.is_empty() and not game.church.going.is_empty() and game.church.going[-1].clock < 7.5:
+		dir = Vector3.ZERO
+		nearby = false
 	if nearby:
 		Input.action_press("surge")
 	else:

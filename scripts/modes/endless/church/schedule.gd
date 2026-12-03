@@ -92,6 +92,15 @@ func _exit_tree() -> void:
 		_task = -1
 
 
+func holds_page() -> bool:
+	if page.waiting() or page.won:
+		return true
+	for actor in going:
+		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 2.8):
+			return true
+	return false
+
+
 func _quiet() -> bool:
 	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or page.visible
 
@@ -196,6 +205,9 @@ func won() -> void:
 		run_name = "%s and the Broken Halo" % game.Abominations.PAIRS[game.abomination][2]
 	elif game.director.dead_count > 1000:
 		run_name = "The Thousand Graves"
+	Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1
+	Run.mode_progress["last_won_run"] = run_name
+	Run.save_run()
 	page.victory(run_name)
 
 

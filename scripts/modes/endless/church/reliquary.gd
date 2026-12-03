@@ -15,7 +15,8 @@ const HALF := 0.36
 const WARN := 1.3
 const BLAZE := 5.0
 const REST := 3.6
-const TAKES := 0.22             # of the Colony, in one blaze
+const BEARER_CAP := 17.0
+const TAKES := 0.15             # of the Colony, in one blaze
 const TURN := 0.46
 
 enum { WALK, OPENING, BLAZING, SHUT }
@@ -38,7 +39,7 @@ var _lie := 1.0
 
 func begin() -> void:
 	for k in 4:
-		var s := add_soul("bearer", 36.0, "bald", _out(BEARERS[k]))
+		var s := add_soul("bearer", BEARER_CAP, "bald", _out(BEARERS[k]))
 		s.post = BEARERS[k]
 		poles[k] = s
 	for k in 4:
@@ -93,7 +94,7 @@ func step(delta: float) -> void:
 				best.role = "bearer"
 				best.hood = "cowl"
 				best.post = BEARERS[k]
-				best.infection.gain_cap = 36.0
+				best.infection.gain_cap = BEARER_CAP / (1.0 + 0.12 * pilgrimage)
 				poles[k] = best
 	_count()
 	if over:

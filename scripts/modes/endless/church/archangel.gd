@@ -83,7 +83,7 @@ var _seen_size := 25.0
 func begin() -> void:
 	heart = add_soul("archangel", GUARD)
 	heart.infection.cleanse_rate = 0.4
-	heart.infection.ward_at = [66.0, 33.0]
+	heart.infection.ward_at = [33.0, 66.0]
 	heart.infection.ward_time = WARD
 	heart.infection.warded.connect(_shift)
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
@@ -700,6 +700,7 @@ func lost(s: Soul) -> void:
 	state = DIE
 	left = DYING
 	fall()
+	_tick = -1.0
 	body = "struck0"
 	eyes = 0.0
 	want_wide = "high"

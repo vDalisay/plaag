@@ -16,6 +16,7 @@ const K_LINEN := Color(0.6, 0, 0)
 const K_DARK := Color(0.7, 0, 0)
 const PRIORITY := 4
 var _pigment := ""
+var _cuts := {}
 
 
 ## The enemy ink where it must shine: cut on black, or in the light itself.
@@ -30,6 +31,9 @@ static func palette() -> PackedColorArray:
 
 ## `rim_key` is the number of the ink round it (0 ink, 1 bone, 2 white, 3 enemy).
 func cut(rim_key: int, width: float, lift := 1.2, layer := 0, flat_tones := false) -> ShaderMaterial:
+	var key := [rim_key, width, lift, layer, flat_tones]
+	if _cuts.has(key):
+		return _cuts[key]
 	var body := ShaderMaterial.new()
 	body.shader = FIGURE
 	body.render_priority = PRIORITY + layer
@@ -47,6 +51,7 @@ func cut(rim_key: int, width: float, lift := 1.2, layer := 0, flat_tones := fals
 		body.next_pass = edge
 	for m: ShaderMaterial in ([body, body.next_pass] if body.next_pass else [body]):
 		m.set_shader_parameter("inks", palette())
+	_cuts[key] = body
 	return body
 
 

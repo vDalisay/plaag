@@ -76,14 +76,6 @@ func begin() -> void:
 		var s := add_soul("pike", 34.0, "cone", position + Vector3(dice.randf_range(-2, 2), 0, dice.randf_range(-2, 2)))
 		var a := TAU * k / (3 + pilgrimage) + 0.5
 		s.post = Vector3(cos(a), 0, sin(a)) * 3.0
-	for k in LINKS:
-		var s := Soul.new("link", 42.0 / haste())
-		s.remove_from_group("townsfolk")
-		s.infection.cleanse_rate = 4.0
-		s.top_level = true
-		add_child(s)
-		s.infection.died.connect(func() -> void: snap())
-		links.append(s)
 
 
 func step(delta: float) -> void:
@@ -131,8 +123,8 @@ func step(delta: float) -> void:
 			_haul(delta, off)
 		OPEN, REEL:
 			if left <= 0.0:
-				state = STALK
 				left = (1.3 if state == REEL else 1.0) / haste()
+				state = STALK
 		PRAY:
 			if left <= 0.0 and him.infection.ward_left <= 0.0:
 				_reel(1.2)
@@ -249,9 +241,13 @@ func _throw() -> void:
 	lead.hit(0.5)
 	GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
 	pyre = light.open(Light.ROUND, _pyre_at(), Vector3.RIGHT, Vector2(PYRE, 0))
-	for s in links:
-		s.infection.value = 0.0
-		s.add_to_group("townsfolk")
+	for k in LINKS:
+		var s := Soul.new("link", 42.0 / haste())
+		s.infection.cleanse_rate = 4.0
+		s.top_level = true
+		add_child(s)
+		s.infection.died.connect(func() -> void: snap())
+		links.append(s)
 
 
 func _pyre_at() -> Vector3:
@@ -317,6 +313,8 @@ func _unhook() -> void:
 	thrown = 1.0
 	for s in links:
 		s.remove_from_group("townsfolk")
+		s.queue_free()
+	links.clear()
 
 
 func _drop_links(n: int) -> void:
@@ -367,7 +365,7 @@ func _escort(delta: float, face: float) -> void:
 
 func bait() -> Vector3:
 	if state == HAUL:
-		return lead.global_position - to_lead().normalized() * -6.0
+		return lead.global_position + to_lead().normalized() * 6.0
 	if state in [OPEN, REEL]:
 		return position
 	return position - to_lead().normalized() * 6.0 if to_lead().length() < 9.0 and state == CASTING else position

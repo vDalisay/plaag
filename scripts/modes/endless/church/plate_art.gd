@@ -11,7 +11,7 @@ const WHITE := "#fffdf6"
 const SMALL := Rect2(0, 0, 240, 260)
 const WHOLE := Rect2(0, 0, 320, 180)
 
-static var foe := "#3f9c82"
+static var foe := ""
 
 
 static func list() -> Dictionary:
@@ -62,8 +62,7 @@ static func _eye(at: Vector2, r: float, turn := 0.0, open := 1.0) -> String:
 
 
 static func _skull(c: Vector2, r: float) -> String:
-	var out := _p("M%.1f %.1fq%.1f %.1f %.1f %.1fq%.1f %.1f %.1f %.1fl%.1f 0l0 %.1fl%.1f 0l0 %.1fl%.1f 0q%.1f %.1f 0 %.1fZ" % [c.x - r, c.y, 0.0, -r * 1.15, r, -r * 1.15, r, 0.0, r, r * 1.15, -r * 0.3, r * 0.75, -r * 1.4, -r * 0.75, -r * 0.3, 0.0, 0.0], BONE)
-	out = '<g transform="translate(%.1f %.1f) scale(%.3f)">' % [c.x, c.y, r / 20.0]
+	var out := '<g transform="translate(%.1f %.1f) scale(%.3f)">' % [c.x, c.y, r / 20.0]
 	out += _p("M-20 -2C-20 -18 -11 -24 0 -24C11 -24 20 -18 20 -2C20 5 16 8 13 10L12 22L8 19L5 24L0 20L-5 24L-8 19L-12 22L-13 10C-16 8 -20 5 -20 -2Z", WHITE)
 	out += _p("M-14 -4C-13 -10 -5 -10 -4 -3C-4 3 -12 5 -14 -4ZM14 -4C13 -10 5 -10 4 -3C4 3 12 5 14 -4Z", INK)
 	out += _p("M0 4L-3 11L3 11Z", INK)
