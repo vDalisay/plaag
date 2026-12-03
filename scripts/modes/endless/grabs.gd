@@ -58,7 +58,8 @@ func reach_for(who: Node3D, root: Vector3, power: float, girth: float, kind: Str
 		limb.lifted = true
 		# Clear of the heads of whoever stands round it.
 		limb.length = maxf(7.4 + girth * 4.0, root.distance_to(who.global_position) + 5.0)
-	var g := {"limb": limb, "who": null, "root": Vector3(root.x, 0.0, root.z), "at": who.global_position, "t": 0.0, "drawing": -1, "power": power,
+	var reach_limit: float = 6.0 if not wet and arms.form != "drowned" and arms.effects.amount("deep") == 3 else arms.well.reach()
+	var g := {"limit": reach_limit, "limb": limb, "who": null, "root": Vector3(root.x, 0.0, root.z), "at": who.global_position, "t": 0.0, "drawing": -1, "power": power,
 		"size": 0.95 + girth * 0.9, "girth": girth, "kind": kind, "wet": wet, "side": 1.0 if randf() < 0.5 else -1.0, "held": false}
 	if who is Person and can_lift(who):
 		seize(who)
@@ -147,12 +148,12 @@ func _hold(g: Dictionary, first: int, now: int) -> bool:
 		elif d - swing_from in BLOWS:
 			var side := signf(SWING[d - swing_from][0]) * float(g.side)
 			var hit := root + Vector3(side * 2.7 * s, 0, 0)
-			var struck: int = arms._sweep(hit, (1.5 + 0.5 * s) * arms.reach(), float(g.power), g.kind, 0, 7.0)
+			var struck: int = arms._sweep(hit, (1.5 + 0.5 * s) * arms.reach(), float(g.power), g.kind, 0, 7.0, g.limit)
 			if deep:
 				_jolt(hit, 1.5 + 0.5 * s, struck, 0.07)
 				arms.InkEffects.play(arms.get_tree(), &"gore", hit, Vector3(side, 0, 0), 1.0)
 		elif d == down_from + 2:
-			arms._sweep(root, 1.6 * s * arms.reach(), float(g.power) * 0.6, g.kind, 0, 4.0)
+			arms._sweep(root, 1.6 * s * arms.reach(), float(g.power) * 0.6, g.kind, 0, 4.0, g.limit)
 			if deep:
 				if g.wet:
 					deep.splash(root, 1.0 * s, 1.5 * s)
@@ -224,7 +225,7 @@ func _flog(g: Dictionary, first: int, now: int) -> bool:
 			_jolt(root, 1.4 * float(g.size), 0, 0.05)
 		elif d == WHIP_HIT:
 			var hit: Vector3 = g.at
-			var struck: int = arms._sweep(hit, (1.5 + 0.5 * float(g.size)) * arms.reach(), float(g.power) * 2.0, g.kind, 0, 6.0)
+			var struck: int = arms._sweep(hit, (1.5 + 0.5 * float(g.size)) * arms.reach(), float(g.power) * 2.0, g.kind, 0, 6.0, g.limit)
 			if deep:
 				_jolt(hit, 1.7, struck, 0.07)
 	if now >= WHIP_END:

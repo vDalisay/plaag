@@ -39,7 +39,7 @@ func tick(delta: float) -> void:
 		hole.t -= delta
 		if hole.t <= 0.0:
 			after.remove_at(i)
-			_take(hole.at, 6.5, int(hole.more) - 1, hole.at)
+			_take(hole.at, 6.5, int(hole.more) - 1, hole.at, hole.wet)
 
 
 func reach() -> float:
@@ -47,9 +47,9 @@ func reach() -> float:
 
 
 ## Open holes keep their original root and obey the same limits if the Lead Rat runs on.
-func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF) -> void:
-	var water := source(near)
-	var street: float = FULL_REACH if arms.effects.amount("deep") >= 4 else 6.0 if arms.effects.amount("deep") >= 3 else 0.0
+func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF, was_wet := false) -> void:
+	var water := out_of if out_of.is_finite() else source(near)
+	var street: float = FULL_REACH if arms.form == "drowned" or arms.effects.amount("deep") >= 4 else 6.0 if arms.effects.amount("deep") >= 3 else 0.0
 	var lead: Vector3 = arms.lead.position
 	var options: Array = arms.around(near, span)
 	if options.is_empty():
@@ -63,15 +63,18 @@ func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF) -> void
 		var gap := lead.distance_to(at)
 		if gap < arms.grabs.CLEAR or gap > reach() or near.distance_to(at) > span:
 			continue
-		var root := out_of if out_of.is_finite() else water
-		var wet := root.is_finite() and root.distance_to(at) <= WATER_REACH and root.distance_to(lead) <= reach()
+		var root := water
+		var wet := (not out_of.is_finite() or was_wet) and root.is_finite() and root.distance_to(at) <= WATER_REACH and root.distance_to(lead) <= reach()
 		if not wet:
-			if gap > street or out_of.is_finite():
+			if gap > street or (out_of.is_finite() and (was_wet or out_of.distance_to(lead) > street)):
 				continue
-			root = at.move_toward(lead, 1.3)
+			if not out_of.is_finite():
+				root = at.move_toward(lead, 1.3)
+			if root.distance_to(at) > WATER_REACH:
+				continue
 		if arms.grabs.reach_for(who, root, power(), girth(), "deep", wet):
 			if more > 0 and after.size() < 8:
-				after.append({"t": 0.75, "at": root, "more": more})
+				after.append({"t": 0.75, "at": root, "more": more, "wet": wet})
 			return
 
 

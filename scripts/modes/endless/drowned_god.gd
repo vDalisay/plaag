@@ -553,7 +553,7 @@ func swept(great: Great, yaw: float, way: float) -> void:
 		# It carries them along in front of it.
 		arms._sweep(at, (1.6 + limb.girth) * arms.reach(), power() * 0.85, "deep", 0, 8.0 + 3.0 * limb.girth)
 		for p in arms.around(at + push * 0.8, 1.2 + limb.girth):
-			if is_instance_valid(p) and p.is_in_group("crowd") and not p.held:
+			if is_instance_valid(p) and p is Person and Grabs.can_lift(p) and p.position.distance_to(lead.position) <= MOUTH_REACH:
 				var on: Vector3 = p.position + push * 0.55
 				var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(on.x, on.z))
 				p.position.x = flat.x
@@ -639,9 +639,9 @@ func _pull(all: Array, at: Vector3, wide: float, most: int) -> void:
 	for p: Variant in all:
 		if k >= most or _going.size() >= 120:
 			return
-		if not is_instance_valid(p) or not p is Person or p.held or p.position.distance_to(lead.position) > MOUTH_REACH or p.get_node("Infection").is_dead() or p.position.distance_to(at) > wide:
+		if not is_instance_valid(p) or not p.is_in_group("townsfolk") or p.position.distance_to(lead.position) > MOUTH_REACH or p.get_node("Infection").is_dead() or p.position.distance_to(at) > wide:
 			continue
-		if not Grabs.can_lift(p):
+		if not p is Person or not Grabs.can_lift(p):
 			arms._hit(p, power(), "deep", 0)
 			k += 1
 			continue
