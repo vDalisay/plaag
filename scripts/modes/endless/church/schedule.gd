@@ -40,6 +40,7 @@ var bits := Bits.new()
 var log: Array = []             # [kind, seconds it took, rats it took], for the probe
 var last_us := 0
 var peak_us := 0
+var _draw_left := 0.0
 var _task := -1
 var _blocks := {}
 var _angel := {}
@@ -133,6 +134,8 @@ func _process(_delta: float) -> void:
 			due -= minf(CALLED_MOST, float(game.director.dead_count) * CALLED)
 		if pilgrimages:
 			due *= maxf(0.32, 0.7 - 0.08 * pilgrimages)
+		if game.director.elapsed - began >= due - 10.0:
+			game.squares.prepare(game)
 		if game.director.elapsed - began >= due:
 			var kind: String = ORDER[next]
 			next += 1
@@ -142,6 +145,12 @@ func _process(_delta: float) -> void:
 	var objectives := get_tree().get_nodes_in_group("raid_people")
 	if objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
 		return
+	# Crowded streets use two travel samples per authored pose. The attack
+	# clocks, lights and deaths still advance every physics tick.
+	_draw_left -= _delta
+	if _draw_left > 0.0 and game._colony.sim.rat_count() >= 200:
+		return
+	_draw_left = 1.0 / 24.0
 	var t := Time.get_ticks_usec()
 	cast.open(game._rat.global_position)
 	for e: Encounter in active.values():

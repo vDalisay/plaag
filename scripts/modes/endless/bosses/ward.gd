@@ -20,6 +20,8 @@ var max_walk := 0.0
 var steps := 0
 var bleed := 0.0
 var drained := 0
+var waiting_for_cast := false
+var retry_cast := 0.0
 var cast: Cast
 var ring: Light.Patch
 var targets: Array[Node3D] = []
@@ -87,13 +89,17 @@ static func show_bar(tree: SceneTree, marks: Control) -> bool:
 	marks.boss_kind = "bell_1" if closest.kind == "bell" else closest.kind
 	marks.boss_value = closest.meter.value
 	marks.boss_net = 0.0
-	marks.boss_pressure = 0.0
-	marks.boss_open = closest.exhausted > 0.0
+	var raw: float = maxf(0.0, closest.meter._raw)
+	marks.boss_pressure = raw / (raw + closest.resistance)
+	var open: bool = not closest.active and (closest.exhausted > 0.0 or (closest.foe.is_exposed() if closest.foe.has_method("is_exposed") else closest.foe.raid_open()))
+	if open and not marks.boss_open:
+		marks.boss_break()
+	marks.boss_open = open
 	if closest.active:
-		var words := {"catcher": "Gnaw bait", "doctor": "Strike patients", "executioner": "Axe", "piper": "Silent lanes", "bell": "Tolls", "inquisitor": "Crosses", "reliquary": "Bearers", "archangel": "Choir" if closest.cast == null else "Great casts"}
+		var words := {"catcher": "Gnaw bait", "doctor": "Strike patients", "executioner": "Axe", "piper": "Silent lanes", "bell": "Tolls", "inquisitor": "Crosses", "reliquary": "Bearers", "archangel": "Choir" if closest.steps == 2 else "Great casts"}
 		var progress: int = closest.steps
 		var goal: int = STEPS[closest.kind]
-		if closest.kind == "archangel" and closest.cast == null:
+		if closest.kind == "archangel" and closest.steps == 2:
 			goal = 3
 			progress = 3 - closest.targets.size()
 		marks.ward_caption = "%s  %d/%d" % [words[closest.kind], progress, goal]
@@ -118,7 +124,9 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	# damage to scale it away: two builds at the same hunt face the same boss.
 	resistance = (5.0 + 3.5 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages)
 	if kind in ["catcher", "doctor"]:
-		pace = 1.85
+		pace = 1.75 if kind == "doctor" else 1.85
+	elif kind == "reliquary":
+		pace = 1.55
 	elif kind == "archangel":
 		pace = 3.05
 		resistance *= 0.62
@@ -241,6 +249,14 @@ func _record_walk(from: Vector3, to: Vector3) -> void:
 
 
 func _next_cast() -> void:
+	# Two simultaneous hunts cannot print incompatible refuges. Finish the
+	# current tell before a second boss prints a new one around the Lead Rat.
+	for other: Node in get_tree().get_nodes_in_group("raid_boss"):
+		if other != self and other.cast:
+			waiting_for_cast = true
+			retry_cast = 0.15
+			return
+	waiting_for_cast = false
 	cast = Cast.new()
 	var rule := kind
 	if kind == "archangel":
@@ -291,7 +307,11 @@ func tick(delta: float) -> bool:
 	if not active:
 		return false
 	ward_seconds += delta
-	if cast:
+	if waiting_for_cast:
+		retry_cast -= delta
+		if retry_cast <= 0.0:
+			_next_cast()
+	elif cast:
 		if cast.tick(delta):
 			blows += 1
 			evaded += int(not cast.struck_lead)
@@ -342,6 +362,7 @@ func _pursue() -> void:
 		ring.put(next)
 	if cast:
 		cast.close()
+		cast = null
 		_next_cast()
 	for i in targets.size():
 		var target := targets[i]

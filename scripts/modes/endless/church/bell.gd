@@ -136,6 +136,7 @@ func step(delta: float) -> void:
 				if not counter.is_empty():
 					_second = COUNTER_WAIT
 					preview2 = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
+					_keep_gap_reachable(counter, COUNTER_WAIT)
 					preview2.gaps(counter.size(), counter)
 				state = HANGING
 				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
@@ -192,8 +193,21 @@ func _wind() -> void:
 	if tolls % 3 == 0 or pilgrimage > 0 and tolls % 2 == 0:
 		for g: Vector4 in gaps:
 			counter.append(Vector4(wrapf(g.x + PI / n, -PI, PI), half, 0, 0))
+	_keep_gap_reachable(gaps, left)
 	preview = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
 	preview.gaps(n, gaps)
+
+
+func _keep_gap_reachable(open: Array, warning: float) -> void:
+	var g: Vector4 = open[0]
+	var distance := to_lead().length()
+	var goal := position + Vector3(cos(g.x), 0, sin(g.x)) * distance
+	var travel := minf(4.5, maxf(0.0, warning - 0.25) * lead.max_speed)
+	if lead.global_position.distance_to(goal) <= travel and raid.Cast.clear_walk(game, lead.global_position, goal):
+		return
+	var refuge := raid.Cast.reachable(game, lead.global_position, g.x, travel) - position
+	g.x = atan2(refuge.z, refuge.x)
+	open[0] = g
 
 
 func _preview_zones(when: float) -> void:

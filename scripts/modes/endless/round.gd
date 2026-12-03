@@ -215,8 +215,14 @@ func themes_at(at: Vector2i) -> Array:
 
 ## The yard of a rite is dressed before its walls are baked.
 func _advance_chunk() -> void:
-	if build_stage == active.house_count() + 2 and reservations.has(active.coordinate):
-		rites.dress(active)
+	if build_stage == active.house_count() + 2:
+		if reservations.has(active.coordinate):
+			rites.dress(active)
+		var first := active._blockers.size()
+		super()
+		for i in range(first, active._blockers.size()):
+			active._blockers[i]["yard"] = true
+		return
 	super()
 
 func _process(delta: float) -> void:

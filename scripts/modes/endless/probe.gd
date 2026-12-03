@@ -125,6 +125,9 @@ func _ready() -> void:
 		set_process(false)
 		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
 		return
+	if args.has("--street-only"):
+		game.church.next = game.church.HOURS.size()
+		game._spawner._next_hunt = INF
 	if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
 		# A decorated 1080p window loses rows to the Windows title bar.
 		get_window().borderless = true

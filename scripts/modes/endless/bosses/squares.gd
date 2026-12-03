@@ -62,12 +62,15 @@ func _clear(game: Node, chunk: Node, rect: Rect2) -> void:
 		var yard := Node3D.new()
 		chunk.add_child(yard)
 		chunk.scenery.reparent(yard)
+		var quay := chunk.get_node_or_null("Water_Quay")
+		if quay:
+			quay.reparent(yard)
 		yard.hide()
 		chunk.set_meta("square_yard", true)
 	var keep: Array[Dictionary] = []
 	for b: Dictionary in chunk._blockers:
 		var p: Vector3 = b.xf.origin
-		if not rect.has_point(Vector2(p.x, p.z)):
+		if not b.get("yard", false) and not rect.has_point(Vector2(p.x, p.z)):
 			keep.append(b)
 		else:
 			for shape: Node3D in chunk._collision.get_children():

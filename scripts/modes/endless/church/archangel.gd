@@ -656,7 +656,6 @@ func raid_pose(warded: bool) -> void:
 	want_upper = "open"
 	want_lower = "open"
 	colony.knockback_rats_in_circle(position, 9.0, 12.0, false, 0.0)
-	GameFeel.hitstop(get_tree(), 0.2, 0.06, 2)
 	shake(1.0)
 	var ring := light.open(Light.RING, position, Vector3.RIGHT, Vector2(1, 0.7), 4)
 	ring.gaps(0, [])

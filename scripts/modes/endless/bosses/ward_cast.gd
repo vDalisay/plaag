@@ -46,7 +46,7 @@ static func clear_walk(game: Node, a: Vector3, b: Vector3) -> bool:
 
 static func reachable(game: Node, from: Vector3, angle: float, length: float) -> Vector3:
 	from.y = 0.0
-	for reach: float in [length, length * 0.5]:
+	for reach: float in [length, length * 0.5, 1.0]:
 		for i in 16:
 			var dir := Vector3.RIGHT.rotated(Vector3.UP, angle + i * TAU / 16.0)
 			var to := from + dir * reach
@@ -105,7 +105,7 @@ func contains(p: Vector3) -> bool:
 			var hole := 1.3 if kind == "executioner" else 1.0
 			return d.length() > hole and d.length() <= REACH and d.normalized().dot(axis) < cos(0.56 if kind == "executioner" else 0.58)
 		"judgement":
-			return d.length() < REACH and Vector2((p.x - safe.x) / 3.5, (p.z - safe.z) / 2.7).length_squared() >= 1.0
+			return Vector2((p.x - safe.x) / 3.5, (p.z - safe.z) / 2.7).length_squared() >= 1.0
 	var side := axis.cross(Vector3.UP)
 	for at in centres:
 		var v := p - at

@@ -283,9 +283,6 @@ func _refresh_hint(delta: float) -> void:
 
 ## Finds a new Exterminator (banner once each) and shows a living one.
 func _refresh_boss() -> void:
-	if not _round_over() and get_tree().has_group("raid_boss") and preload("res://scripts/modes/endless/bosses/ward.gd").show_bar(get_tree(), _marks):
-		return
-	_marks.ward_caption = ""
 	for n: Node in get_tree().get_nodes_in_group("exterminator"):
 		if not n is Node3D:
 			continue
@@ -297,6 +294,9 @@ func _refresh_boss() -> void:
 				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
+	if not _round_over() and get_tree().has_group("raid_boss") and preload("res://scripts/modes/endless/bosses/ward.gd").show_bar(get_tree(), _marks):
+		return
+	_marks.ward_caption = ""
 	var inf: Node = _boss.get_node_or_null("Infection") if _living(_boss) else null
 	if inf == null or _round_over():
 		_marks.boss_kind = ""

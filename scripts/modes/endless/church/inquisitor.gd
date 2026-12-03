@@ -134,18 +134,22 @@ func _raise() -> void:
 	state = RAISE
 	left = CROSS_WARN / haste()
 	var ahead: Vector3 = lead.global_position + (lead.velocity as Vector3).limit_length(6.0) * 0.5
+	var refuge := raid.Cast.reachable(game, lead.global_position, clock, minf(4.0, left * lead.max_speed * 0.75))
 	var many := 1 + int(him.infection.value >= 50.0 or pilgrimage > 0)
 	for k in many:
 		var at := ahead if k == 0 else position + (ahead - position).normalized() * 2.0 + (ahead - position).normalized().rotated(Vector3.UP, PI * 0.5) * 6.0 * (1.0 if dice.randf() < 0.5 else -1.0)
-		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k)
+		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k, refuge)
 
 
-func cross_at(at: Vector3, turn: float, when: float) -> void:
+func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3) -> void:
 	if crosses.size() >= 5:
 		return
 	var c := Cross.new()
 	c.at = Vector3(at.x, 0, at.z)
 	c.dir = Vector3(cos(turn), 0, sin(turn))
+	if c.inside(refuge):
+		var side := c.dir.cross(Vector3.UP)
+		c.at = refuge + (c.dir + side) * (HALF + 0.8)
 	c.wait = when
 	c.t = when
 	c.patch = light.open(Light.CROSS, c.at, c.dir, Vector2(ARM, HALF))
