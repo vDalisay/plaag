@@ -72,6 +72,7 @@ class Site extends RefCounted:
 	var sign_: MeshInstance3D
 
 class Trophy extends RefCounted:
+	var kind := ""
 	var perk := ""
 	var family := ""
 	var band: RefCounted

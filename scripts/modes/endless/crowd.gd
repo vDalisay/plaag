@@ -19,6 +19,7 @@ const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 const CAP := 440                # alive at once
 const BORN_PER_FRAME := 5
+const Armour := preload("res://scripts/modes/endless/street_armour.gd")
 const MEALS := 144               # bodies the Colony can Feed on at once
 const MEAL_TIME := 90.0
 const FLUNG := 72               # bodies in the air or still falling
@@ -466,6 +467,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.door = null
 	p.side = 1.0 if dice.randf() < 0.5 else -1.0
 	p.yaw = atan2(band.heading.x, band.heading.z)
+	if p.infection.has_meta("plated"):
+		p.infection.remove_meta("plated")
 	p.infection.renew(band.gain)
 	p.add_to_group("townsfolk")
 	people.append(p)
@@ -473,6 +476,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.perch = Vector3.ZERO
 	if band.host:
 		band.host.enlist(p)
+	if band.kind in ["guards", "retinue"]:
+		Armour.equip(p.infection, true)
+	elif p.prop in ["fork", "torch"] or band.kind == "mob":
+		Armour.equip(p.infection, false)
 	return p
 
 
@@ -504,7 +511,17 @@ func _new_person() -> Person:
 	p.add_to_group("townsfolk")  # the director registers whoever enters in this group
 	add_child(p)
 	p.infection.died.connect(_fall.bind(p))
+	p.infection.value_changed.connect(_wounded.bind(p))
 	return p
+
+
+func _wounded(value: float, p: Person) -> void:
+	if value > 0 and p.bitten_at < 0:
+		p.bitten_at = _clock
+	if Armour.shed(value, p, p.infection):
+		p.role = "lantern_watchman"
+		if figures:
+			volleys.archers._shields.append({"at": p.position, "yaw": p.yaw, "down": true, "t": 0.0})
 
 
 func leave(p: Person) -> void:
@@ -1075,6 +1092,8 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	if sick > 0.0:
 		# Cut a little larger with every Bite, in steps.
 		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
+	if p.infection.has_meta("plated") or (p.band.kind == "elite" and p.band.company.kind == "Knight"):
+		volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55))
 	if p.prop != "":
 		figures.draw_prop(p.prop, xf)
 	if p.warned > 0.0:

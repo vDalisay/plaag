@@ -387,6 +387,8 @@ func _brave(p: Person) -> bool:
 
 ## A fork off the nearest cart, and they turn round.
 func arm(p: Person) -> void:
+	if p.prop != "fork":
+		crowd.Armour.equip(p.infection, false)
 	p.prop = "fork"
 	p.task = Person.RATS
 	p.state = Person.CHARGE

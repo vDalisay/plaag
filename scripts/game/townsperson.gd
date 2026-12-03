@@ -283,6 +283,8 @@ func _apply_setup() -> void:
 			_fear.flee_at = 26
 	var hygiene := _year.hygiene if _year != null else 0.0
 	_infection.gain_multiplier = def.gain_multiplier * (1.0 - hygiene)
+	if Run.mode == "endless":
+		preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
 
 
 ## Speed factor of every gait (the Year's speed_mult; 1 without setup()).
@@ -592,6 +594,8 @@ func _on_infection_changed(value: float) -> void:
 		return
 	# Infection spreads over the person as ink blotches (docs/adr/0002).
 	_model.set_plague(plague_amount(value))
+	if _infection.has_meta("plated"):
+		preload("res://scripts/modes/endless/street_armour.gd").shed(value, self, _infection)
 	if value >= FLIES_AT and not _flies and is_inside_tree():
 		_flies = true
 		Vfx.attach_to(get_tree(), &"flies", self)
