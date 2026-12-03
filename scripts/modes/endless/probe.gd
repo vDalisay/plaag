@@ -7,6 +7,7 @@ var frames := PackedFloat32Array()
 var measured_people := 0
 var measured_peak := 0
 var full_crowd := false
+var crowd_gates := false
 var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
@@ -68,6 +69,7 @@ func _ready() -> void:
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
 	var args := OS.get_cmdline_user_args()
 	full_crowd = args.has("--full-crowd") and DisplayServer.get_name() != "headless"
+	crowd_gates = args.has("--crowd-gates")
 	if full_crowd:
 		# Keep a 1080p render target even when Windows reserves the title bar.
 		var window := get_window()
@@ -379,6 +381,15 @@ func _fill_street() -> void:
 		return
 	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]
 	if band.kind == "retinue":
+		return
+	if crowd_gates:
+		if not crowd.in_sight(band.home, crowd.KEEP_AHEAD):
+			return
+		for i in missing:
+			band.waiting += 1
+			if not crowd._enter(band):
+				band.waiting -= 1
+				break
 		return
 	for i in missing:
 		var at: Vector3 = game._rat.position + Vector3(crowd.dice.randf_range(-18, 18), 0, crowd.dice.randf_range(-10, 10))
