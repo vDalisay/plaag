@@ -43,6 +43,15 @@ On seed 43 the hand appeared at 90.1 s at a 70.0 m view. The bot chose Scurry, f
 
 The 40 s smoke check exited 0 with 38 checks. The movement audit exited 0 with 23 checks. Including the shared runner queue, they took 441.89 s and 423.11 s respectively. Reproduce with `tests/run_tests.ps1 -Check endless` and arguments `--endless-check --seed=43`, adding `--rites-check` for the movement audit.
 
+The quest bot reserved fresh yards, walked out of each ring using directional input, observed a failed attempt, retried and walked into the raised reward. It used the real Bite with increased reach, power and frequency for the successful fights. It staged 400 living followers for the payable Altar. All four walkaways left the picker closed and all four pickups paid exactly once. On seed 43 the quest run exited 0 with 40 checks in 35.59 s. Add `--quest-tour` to the movement audit arguments to reproduce.
+
+| Site | Failure observed | Successful attempt | Pickup |
+|---|---|---|---|
+| Gallows | Zero kills at the end of the timer | 47 kills in 30.0 s | The Siege Cow, Cursed |
+| Landmark | Keepers scattered on retreat | 18 keepers in 4.2 s including entry | Rat King and one reroll |
+| Plague Bonfire | Charge drained outside until the fire went out | 18.1 s in the ring | Burned Heel Bones |
+| Rat Altar | Insufficient Adults | 40 named Adults enrolled and removed, out of 401 on the HUD including the Lead Rat. 6.9 s including the idle hold check and procession. | What Is in the Well |
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.
