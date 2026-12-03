@@ -5,7 +5,9 @@ extends RefCounted
 
 const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
-const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
+const BODY := preload("res://shaders/ink/ink_exterminator.gdshader")
+const EDGE := preload("res://shaders/ink/ink_exterminator_rim.gdshader")
+const FLAT := preload("res://shaders/ink/ink_exterminator_flat.gdshader")
 const KINDS := {
 	"catcher": preload("res://scripts/modes/endless/bosses/catcher_meshes.gd"),
 	"doctor": preload("res://scripts/modes/endless/bosses/doctor_meshes.gd"),
@@ -46,6 +48,14 @@ static func _cut_all() -> void:
 					return
 				if pose.begins_with("walk") == first:
 					_make(kind, pose)
+			if not first:
+				for pose: String in KINDS[kind].AIMED:
+					if not KINDS[kind].AIMED[pose]:
+						continue
+					for q: int in [1, 2, 3]:
+						if _halt:
+							return
+						_make(kind, "%s@%d" % [pose, q])
 
 
 static func _make(kind: String, pose: String) -> void:
@@ -55,7 +65,8 @@ static func _make(kind: String, pose: String) -> void:
 	_lock.unlock()
 	if done:
 		return
-	var k: Knife = KINDS[kind].cut(pose)
+	# "hit@2" is the same stroke cut for a page that sees it from behind.
+	var k: Knife = KINDS[kind].cut(pose.get_slice("@", 0), int(pose.get_slice("@", 1)) if "@" in pose else 0)
 	k.prepare()
 	_lock.lock()
 	_cut[key] = k
@@ -101,6 +112,11 @@ static func ink(kind: String) -> Array:
 		marks.set_shader_parameter("tint", Color.WHITE)
 		inks[kind] = [figures.ink(Color.WHITE, Figures.BONE, rim), figures.ink(Color.WHITE, Figures.INK, rim * 0.5), marks]
 		figures.free()
+		for m: ShaderMaterial in inks[kind].slice(0, 2):
+			m.shader = BODY
+			(m.next_pass as ShaderMaterial).shader = EDGE
+		# The line round what is pale is half as wide.
+		(inks[kind][1].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
 	return inks[kind]
 
 

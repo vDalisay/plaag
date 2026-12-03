@@ -12,6 +12,8 @@ const RED := Knife.RED
 const TRIM := Knife.TRIM
 const RIM := 0.135
 ## The drawings a contact sheet stands beside the town.
+## Strokes that go where their mark is; the true are cut again for each quarter.
+const AIMED := {"hit": true, "past": true, "stuck0": true, "stuck1": true, "chop": true}
 const SHOWN := ["hold", "walk0", "hit", "walk2", "spent0", "ward0", "plant", "chop"]
 
 ## bend: loin, chest, hump, neck, in degrees ahead. grip: his right hand on the
@@ -27,25 +29,25 @@ const POSES := {
 	"plant2": {"bend": [-4, 4, 26, 84], "twist": 0, "step": 0.2, "wide": 0.25, "grip": Vector3(-0.16, 2.45, 1.75), "axis": Vector3(-0.04, 1, -0.05), "edge": Vector3(1, 0, 0.2), "off": -0.5, "butt": 1.9},
 	"hoist": {"bend": [4, 14, 36, 84], "twist": -20, "step": 0.4, "grip": Vector3(-1.5, 2.6, 0.2), "axis": Vector3(-0.45, 0.8, -0.75), "edge": Vector3(-0.7, 0.2, 0.7), "left": Vector3(1.6, 1.5, 0.8)},
 	# The arc: everything behind his heel, then everything past it.
-	"gather": {"bend": [18, 38, 68, 108], "twist": -44, "step": -0.6, "sink": 0.28, "grip": Vector3(-1.45, 1.6, -0.9), "axis": Vector3(-0.72, -0.12, -0.75), "edge": Vector3(-0.5, 0.2, 0.9), "off": 0.85},
+	"gather": {"bend": [12, 26, 48, 96], "twist": -44, "step": -0.6, "sink": 0.28, "wide": 0.25, "grip": Vector3(-2.15, 1.9, -0.7), "axis": Vector3(-0.80, 0.10, -0.60), "edge": Vector3(-0.5, 0.2, 0.9), "off": 0.85},
 	"raise": {"bend": [-14, -8, 12, 70], "twist": -52, "step": -0.55, "wide": 0.2, "grip": Vector3(-1.35, 3.1, -0.9), "axis": Vector3(-0.80, 0.50, -0.55), "edge": Vector3(-0.1, 0.7, 0.8), "off": 0.8},
 	"hold": {"bend": [-18, -12, 8, 64], "twist": -60, "step": -0.55, "wide": 0.2, "grip": Vector3(-1.30, 3.2, -1.15), "axis": Vector3(-0.78, 0.60, -0.62), "edge": Vector3(-0.1, 0.7, 0.8), "off": 0.8},
-	"hit": {"bend": [34, 62, 86, 110], "twist": 46, "step": 0.85, "sink": 0.42, "fore": 0.3, "grip": Vector3(0.75, 1.55, 2.2), "axis": Vector3(0.55, -0.24, 0.85), "edge": Vector3(0.95, 0.0, -0.4), "off": 0.85},
-	"past": {"bend": [26, 50, 78, 106], "twist": 62, "step": 0.8, "sink": 0.36, "fore": 0.2, "grip": Vector3(1.45, 1.45, 1.3), "axis": Vector3(0.95, -0.26, 0.15), "edge": Vector3(0.15, 0.1, -1), "off": 0.85},
-	"stuck0": {"bend": [30, 52, 76, 104], "twist": 14, "step": 0.75, "sink": 0.35, "fore": 0.1, "grip": Vector3(0.35, 1.5, 1.95), "axis": Vector3(0.16, -0.36, 0.9), "edge": Vector3(0.45, -0.9, -0.2), "off": 0.85, "lodged": true},
-	"stuck1": {"bend": [-6, -4, 14, 62], "twist": 6, "step": 0.85, "sink": 0.30, "fore": -0.35, "grip": Vector3(0.10, 1.85, 1.55), "axis": Vector3(0.16, -0.42, 0.9), "edge": Vector3(0.45, -0.9, -0.2), "off": 0.85, "lodged": true},
+	"hit": {"bend": [14, 26, 46, 96], "twist": 40, "step": 0.95, "sink": 0.42, "fore": 0.1, "wide": 0.45, "grip": Vector3(0.80, 1.30, 2.35), "axis": Vector3(0.42, -0.14, 0.90), "edge": Vector3(0.95, 0.0, -0.4), "off": -0.75, "lodged": true},
+	"past": {"bend": [10, 22, 46, 94], "twist": 64, "step": 0.9, "sink": 0.36, "wide": 0.40, "grip": Vector3(2.25, 1.45, 1.45), "axis": Vector3(0.95, -0.16, 0.30), "edge": Vector3(0.15, 0.1, -1), "off": -0.75},
+	"stuck0": {"bend": [-14, -14, 2, 60], "twist": 10, "step": 0.95, "sink": 0.30, "wide": 0.50, "fore": -0.45, "grip": Vector3(1.15, 1.55, 1.75), "axis": Vector3(0.62, -0.30, 0.72), "edge": Vector3(0.9, -0.3, -0.2), "off": -0.75, "lodged": true},
+	"stuck1": {"bend": [14, 26, 44, 92], "twist": 30, "step": 0.85, "sink": 0.35, "wide": 0.45, "fore": -0.1, "grip": Vector3(1.0, 1.55, 2.0), "axis": Vector3(0.62, -0.30, 0.72), "edge": Vector3(0.9, -0.3, -0.2), "left": Vector3(2.55, 3.35, -0.9), "open": 0.2, "lodged": true},
 	# The leap: down on his haunches, up with the axe over him, through the stone.
-	"crouch": {"bend": [34, 58, 84, 112], "twist": -8, "step": 0.2, "sink": 0.75, "wide": 0.3, "grip": Vector3(-0.35, 1.15, -0.3), "axis": Vector3(-0.35, -0.12, -0.95), "edge": Vector3(-0.9, 0.2, 0.2), "off": 0.8},
-	"leap": {"bend": [-22, -18, -4, 48], "twist": 0, "step": 0.5, "air": 1.0, "grip": Vector3(0.0, 4.35, -0.75), "axis": Vector3(0.12, 0.30, -0.95), "edge": Vector3(0.1, 0.95, 0.3), "off": 0.8},
-	"leap2": {"bend": [-10, 2, 24, 70], "twist": 0, "step": -0.4, "air": 1.0, "grip": Vector3(0.0, 4.6, 0.4), "axis": Vector3(0.08, 0.95, -0.35), "edge": Vector3(0.1, 0.3, 0.95), "off": 0.8},
-	"chop": {"bend": [40, 70, 92, 116], "twist": 0, "step": 0.75, "sink": 0.62, "fore": 0.3, "wide": 0.3, "grip": Vector3(0.0, 0.95, 2.5), "axis": Vector3(0.04, -0.14, 0.98), "edge": Vector3(0, -0.98, -0.14), "off": 0.8, "lodged": true},
+	"crouch": {"bend": [16, 30, 48, 92], "twist": -22, "step": 0.2, "sink": 0.72, "wide": 0.75, "grip": Vector3(-2.75, 1.75, -0.2), "axis": Vector3(-0.50, 0.80, -0.30), "edge": Vector3(-0.9, 0.2, 0.2), "left": Vector3(2.35, 0.30, 1.35), "open": 0.1},
+	"leap": {"bend": [-18, -16, -2, 50], "twist": -14, "step": 0.75, "air": 1.0, "wide": 0.55, "grip": Vector3(-2.05, 4.75, -0.4), "axis": Vector3(-0.42, 0.88, -0.25), "edge": Vector3(0.6, 0.5, 0.3), "left": Vector3(2.95, 3.25, 0.5), "open": 0.1},
+	"leap2": {"bend": [-6, 2, 18, 66], "twist": -10, "step": -0.6, "air": 1.0, "wide": 0.60, "grip": Vector3(-1.55, 5.1, 0.3), "axis": Vector3(0.10, 0.96, 0.15), "edge": Vector3(-0.9, 0.1, 0.4), "left": Vector3(2.85, 1.75, 0.8), "open": 0.1},
+	"chop": {"bend": [22, 40, 60, 98], "twist": 14, "step": 0.75, "sink": 0.55, "fore": 0.1, "wide": 0.70, "grip": Vector3(-1.75, 1.10, 2.0), "axis": Vector3(-0.26, -0.12, 0.92), "edge": Vector3(-0.9, -0.3, -0.14), "left": Vector3(2.75, 2.65, -0.8), "open": 0.1, "lodged": true},
 	# Wards: the axe is away round the square, and he turns with it, hands open.
 	"cast": {"bend": [30, 54, 78, 100], "twist": 52, "step": 0.9, "sink": 0.35, "right": Vector3(1.1, 1.7, 2.5), "left": Vector3(2.2, 2.3, -1.3), "open": 0.0, "axe": false},
 	"ward0": {"bend": [-4, 0, 16, 70], "twist": -24, "step": 0.2, "wide": 0.5, "sink": 0.15, "right": Vector3(-2.75, 2.75, 0.6), "left": Vector3(2.65, 3.15, 0.4), "open": 0.0, "axe": false},
 	"ward1": {"bend": [-8, -4, 12, 66], "twist": 18, "step": 0.2, "wide": 0.5, "sink": 0.15, "right": Vector3(-2.65, 3.25, 0.3), "left": Vector3(2.75, 2.65, 0.7), "open": 0.0, "axe": false},
 	# Spent: on his knees, hung on the haft like washing.
-	"spent0": {"bend": [24, 50, 78, 136], "kneel": true, "twist": 8, "grip": Vector3(-0.25, 1.95, 1.75), "axis": Vector3(0.10, -1, 0.12), "edge": Vector3(1, 0, 0.1), "off": -0.40, "butt": 1.1, "lodged": true, "low": 1.0},
-	"spent1": {"bend": [30, 58, 84, 142], "kneel": true, "twist": 4, "grip": Vector3(-0.25, 1.80, 1.75), "axis": Vector3(0.10, -1, 0.12), "edge": Vector3(1, 0, 0.1), "off": -0.40, "butt": 1.25, "lodged": true, "low": 1.0},
+	"spent0": {"bend": [16, 38, 66, 130], "kneel": true, "twist": -14, "grip": Vector3(-2.15, 2.55, 0.75), "axis": Vector3(-0.16, 1, 0.02), "edge": Vector3(-1, 0, 0.1), "left": Vector3(2.10, 0.22, 1.35), "open": 0.1, "butt": 2.6},
+	"spent1": {"bend": [24, 48, 76, 138], "kneel": true, "twist": -18, "grip": Vector3(-2.15, 2.25, 0.75), "axis": Vector3(-0.22, 1, 0.02), "edge": Vector3(-1, 0, 0.1), "left": Vector3(2.15, 0.22, 1.30), "open": 0.1, "butt": 2.3},
 	"flinch": {"bend": [-16, -20, -6, 30], "twist": 26, "step": -0.6, "fore": -0.2, "grip": Vector3(-1.9, 2.1, 0.3), "axis": Vector3(-0.5, 0.3, -0.8), "edge": Vector3(-0.8, -0.2, 0.4), "left": Vector3(2.0, 2.9, -0.2), "open": 0.2},
 	"roar": {"bend": [-16, -16, -2, 40], "twist": -10, "step": 0.3, "wide": 0.35, "grip": Vector3(-1.5, 4.0, -0.2), "axis": Vector3(-0.35, 0.92, -0.2), "edge": Vector3(0.9, 0.35, 0.3), "left": Vector3(2.2, 3.7, 0.3), "open": 0.3},
 	"point": {"bend": [4, 16, 40, 88], "twist": -30, "step": 0.4, "grip": Vector3(-1.5, 2.6, 0.2), "axis": Vector3(-0.45, 0.8, -0.75), "edge": Vector3(-0.7, 0.2, 0.7), "left": Vector3(0.7, 2.6, 2.5), "open": 0.6},
@@ -94,8 +96,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 	return ["walk1" if beat % 12 < 6 else "walk3", 0.0, 1.0]
 
 
-static func cut(name: String) -> Knife:
+static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
+	var eye := Vector3(0, 0.59, 0.81).rotated(Vector3.UP, -PI * 0.5 * quarter)
 	var k := Knife.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -117,11 +120,11 @@ static func cut(name: String) -> Knife:
 		k.rags(k.dark, h, 0.0, [[0.2, 0.22, 0.34], [0.75, 0.2, 0.52], [1.3, 0.24, 0.22], [1.95, 0.2, 0.48], [2.5, 0.22, 0.30], [3.1, 0.2, 0.60], [3.7, 0.22, 0.26], [4.3, 0.2, 0.50], [4.95, 0.24, 0.30], [5.6, 0.22, 0.44]], INK, 0.2)
 	_legs(k, p, hip, kneel, air, wide)
 	# The knife's light: down the ridges of the back, longest at the turn.
-	for c: Array in [[1.25, 2.72, 3.75, 2.66, 0.11, 0.10], [1.9, 2.30, 3.35, 2.18, 0.085, 0.14], [2.35, 1.96, 3.05, 1.80, 0.06, 0.10], [1.55, 3.50, 3.95, 3.60, 0.13, -0.10], [1.45, 3.92, 3.05, 4.10, 0.075, -0.12]]:
+	for c: Array in [[1.25, 2.72, 3.75, 2.66, 0.11, 0.10], [1.9, 2.30, 3.35, 2.18, 0.085, 0.14], [1.55, 3.50, 3.95, 3.60, 0.13, -0.10]]:
 		k.gouge(h, Vector2(c[2], c[3]), Vector2(c[0], c[1]), c[4], BONE, c[5])
-	for c: Array in [[0.05, 1.15, 0.95, 1.22, 0.10], [0.1, 2.35, 1.1, 2.30, 0.075], [0.05, 4.75, 0.75, 4.68, 0.11], [0.1, 5.35, 1.25, 5.3, 0.06], [0.1, 3.55, 0.85, 3.5, 0.085]]:
+	for c: Array in [[0.05, 1.15, 0.95, 1.22, 0.10], [0.05, 4.75, 0.75, 4.68, 0.11], [0.1, 3.55, 0.85, 3.5, 0.085]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
-	for c: Array in [[4.15, 1.05, 3.25, 0.80, 0.075], [4.0, 1.45, 3.0, 1.30, 0.05], [4.2, -0.95, 3.35, -0.78, 0.09], [3.9, -1.4, 3.1, -1.25, 0.045], [2.9, 0.95, 2.1, 0.75, 0.06], [2.8, -1.0, 2.2, -0.82, 0.05]]:
+	for c: Array in [[4.15, 1.05, 3.25, 0.80, 0.075], [4.2, -0.95, 3.35, -0.78, 0.09]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	_apron(k, h, hip, kneel, pts)
 	_hood(k, h, pts, p)
@@ -129,7 +132,7 @@ static func cut(name: String) -> Knife:
 	for i in 4:
 		var u := 2.30 + 0.30 * i
 		k.gouge(h, Vector2(u, 3.02 - 0.05 * (i % 2)), Vector2(u + [0.10, -0.06, 0.12, 0.02][i], 3.36 + [0.04, 0.10, 0.0, 0.06][i]), 0.045)
-	_arms(k, h, p)
+	_arms(k, h, p, eye)
 	return k
 
 
@@ -144,7 +147,7 @@ static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool, air: float
 			continue
 		var foot := Vector3(s * (0.55 + wide), 0.16, hip.z * 0.5 + step * s * 0.95)
 		if air > 0.0:
-			foot = Vector3(s * 0.7, hip.y - 1.15 + (0.35 if s > 0.0 else 0.0), hip.z - 0.45 + 0.75 * s * step)
+			foot = Vector3(s * (0.7 + wide), hip.y - 1.15 + (0.35 if s > 0.0 else 0.0), hip.z - 0.45 + 0.75 * s * step)
 		var knee := Knife.joint(top, foot, 0.84, 0.84, Vector3(s * 0.25, 0, 1))
 		k.dark.tube([top, top.lerp(knee, 0.5), knee, knee.lerp(foot, 0.4), foot], [0.48, 0.46, 0.34, 0.36, 0.25], INK, 8)
 		k.dark.tube([foot + Vector3(0, 0.02, -0.26), foot + Vector3(0, 0.03, 0.02), foot + Vector3(s * 0.06, 0.0, 0.40), foot + Vector3(s * 0.10, -0.06, 0.66)], [0.20, 0.27, 0.23, 0.10], INK, 8)
@@ -235,7 +238,7 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	k.sliver(mid + up * 1.0 - face * 0.14 + left * 0.10, mid + up * 0.50 + face * 0.34 - left * 0.10, 0.085, (up + face * 0.4).normalized(), BONE, left * 0.08)
 
 
-static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 	var frames := h.turn(3.0)
 	var shoulders := [h.at(3.15, -PI * 0.5, -0.36), h.at(3.15, PI * 0.5, -0.36)]
 	var lens := Vector2(1.42, 1.38)
@@ -247,8 +250,10 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	var edge: Vector3 = p.get("edge", Vector3.RIGHT)
 	if absf(edge.y) < 0.85:
 		# The flat of it is turned to the page: that is the picture of him.
-		var flat := axis.cross(Vector3(0, 0.59, 0.81)).normalized()
+		var flat := axis.cross(eye).normalized()
 		edge = flat * (1.0 if flat.dot(edge) >= 0.0 else -1.0)
+		if p.get("lodged", false):
+			edge += Vector3.DOWN * 0.5
 	var both := p.has("off")
 	if both:
 		left = right + axis * float(p.off)
@@ -273,11 +278,11 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		else:
 			k.hand(k.dark, to, way, up, 1.02, float(p.get("open", 0.75)), INK, 0.55, side)
 	if has_axe:
-		axe(k, right, axis, edge, float(p.get("butt", 0.75)), p.get("lodged", false), 1.28)
+		axe(k, right, axis, edge, float(p.get("butt", 0.75)), p.get("lodged", false), 1.42)
 	elif p.get("stood", false):
 		# Where he let go of it: on end in the stones, until it too falls.
 		var tip: float = p.get("tip", 0.0)
-		axe(k, Vector3(-2.2 - 1.1 * sin(tip), 1.8 * cos(tip) + 0.25, 0.9), Vector3(sin(tip) * 1.0, -cos(tip), 0.15), Vector3(0.9, 0.3, 0.1) if tip > 0.2 else Vector3(1, 0, 0), 1.2, false, 1.28)
+		axe(k, Vector3(-2.2 - 1.1 * sin(tip), 1.8 * cos(tip) + 0.25, 0.9), Vector3(sin(tip) * 1.0, -cos(tip), 0.15), Vector3(0.9, 0.3, 0.1) if tip > 0.2 else Vector3(1, 0, 0), 1.2, false, 1.42)
 
 
 ## The axe: a haft and one crescent as tall as a man, notched by use.
@@ -296,19 +301,14 @@ static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: flo
 		Vector2(1.46, -0.18), Vector2(1.40, -0.48), Vector2(1.20, -0.50), Vector2(1.36, -0.66), Vector2(1.18, -1.06), Vector2(0.86, -1.50), Vector2(0.72, -1.12), Vector2(0.48, -0.72), Vector2(0.06, -0.46)]
 	k.plate(k.dark, line, at, 0.15, INK)
 	k.plate(k.dark, [Vector2(-0.06, 0.30), Vector2(-0.34, 0.34), Vector2(-0.74, 0.20), Vector2(-0.46, 0.02), Vector2(-0.50, -0.22), Vector2(-0.06, -0.28)], at, 0.15, INK)
+	# The whole of its face is the enemy's ink, and three notches let the dark in.
+	k.plate(k.marks, [Vector2(0.16, 0.36), Vector2(0.42, 0.56), Vector2(0.70, 1.00), Vector2(0.78, 1.18), Vector2(0.98, 0.98), Vector2(1.20, 0.62), Vector2(1.26, 0.48), Vector2(0.98, 0.31), Vector2(1.32, 0.16),
+		Vector2(1.35, -0.18), Vector2(1.29, -0.38), Vector2(0.96, -0.50), Vector2(1.24, -0.66), Vector2(1.10, -0.98), Vector2(0.88, -1.24), Vector2(0.78, -1.04), Vector2(0.56, -0.66), Vector2(0.16, -0.38)], at, 0.20, TRIM, TRIM)
 	for side: float in [1.0, -1.0]:
-		var z := 0.095 * side
+		var z := 0.125 * side
 		var face := at.basis.z.normalized() * side
-		# The ground edge is the enemy's ink, broken where the notches are.
-		for run: Array in [[3, 7, 0.24], [8, 11, 0.22], [12, 14, 0.26]]:
-			for i in range(run[0], run[1]):
-				var a: Vector2 = line[i]
-				var b: Vector2 = line[i + 1]
-				var ina := a - Vector2(1.0, a.y * 0.10).normalized() * (0.06 if i == run[0] else float(run[2]))
-				var inb := b - Vector2(1.0, b.y * 0.10).normalized() * (0.06 if i + 1 == run[1] else float(run[2]))
-				k.marks.quad(at * Vector3(a.x, a.y, z), at * Vector3(b.x, b.y, z), at * Vector3(inb.x, inb.y, z), at * Vector3(ina.x, ina.y, z), TRIM, at.origin - face * 9.0)
-		for c: Array in [[0.30, 0.30, 0.92, 0.62, 0.075], [0.22, 0.06, 1.02, 0.10, 0.055], [0.30, -0.22, 0.86, -0.72, 0.085], [-0.18, 0.12, -0.52, 0.17, 0.05]]:
-			k.sliver(at * Vector3(c[0], c[1], z), at * Vector3(c[2], c[3], z), c[4], face)
+		for c: Array in [[0.10, 0.10, 0.98, 0.30, 0.085], [0.10, -0.10, 0.78, -0.48, 0.10]]:
+			k.sliver(at * Vector3(c[2], c[3], z), at * Vector3(c[0], c[1], z), c[4], face, INK)
 	if lodged:
 		# The stone it went into.
 		var foot := at.origin

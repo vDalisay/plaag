@@ -3,7 +3,7 @@ extends Node3D
 ## reopens it. All damage routes go through the same Infection component.
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
-const Lantern := preload("res://Assets/Fantasy Props MegaKit[Standard]/Exports/glTF/Lantern_Wall.gltf")
+const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const THRESHOLDS: Array[float] = [40.0, 75.0]
 const STEPS := {"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3, "bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2}
 var game: Node
@@ -211,10 +211,7 @@ func _target(i: int, count: int) -> void:
 	patch.warn(1.0)
 	glyphs[target] = patch
 	if kind == "catcher" and DisplayServer.get_name() != "headless":
-		var lamp := Lantern.instantiate() as Node3D
-		target.add_child(lamp)
-		lamp.scale = Vector3.ONE * 2.5
-		lamp.position.y = 1.2
+		Marks.token(target, "lantern", 1.0).global_position = target.global_position
 
 
 func draw_people() -> void:

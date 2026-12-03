@@ -9,6 +9,8 @@ const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
 const RIM := 0.06
+## Strokes that go where their mark is; the true are cut again for each quarter.
+const AIMED := {}
 const SHOWN := ["run0", "lunge", "stand", "crouch"]
 
 ## back: rump, loin, withers. feet: fore then hind, how far ahead of their joints.
@@ -26,7 +28,7 @@ static func drawing(_action: String, _t: float, _since: float, _clock: float, _s
 	return ["stand", 0.0, 1.0]
 
 
-static func cut(name: String) -> Knife:
+static func cut(name: String, _quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	var b: Array = p.back

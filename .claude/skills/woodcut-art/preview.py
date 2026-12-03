@@ -73,6 +73,7 @@ def gmap(l,f): return [f(x) for x in l]
 class D(dict):
     def __getattr__(s,k): return s[k]
     def has(s,k): return k in s
+    def merged(s,o,_w=False): return D({**s,**o})
 class RandomNumberGenerator: pass
 def Callable(): return None
 BONE="b";
@@ -257,8 +258,8 @@ def conv(src):
     src=src.replace("\r\n","\n")
     # drop drawing()
     src=re.sub(r'(?ms)^static func drawing\(.*?(?=^static func|^## |\Z)','',src)
-    src=re.sub(r'(?ms)^static func cut\(name: String\) -> Knife:\n\tvar k := Knife.new\(\)\n\tmatch name:.*?(?=^## )','',src)
-    L=[l for l in src.split("\n") if not l.lstrip().startswith("#") and not l.startswith(("extends","class_name","const Knife","const Token","const SHOWN","const ASKED","const LEANS"))]
+    src=re.sub(r'(?ms)^static func cut\(name: String, _quarter := 0\) -> Knife:\n\tvar k := Knife.new\(\)\n\tmatch name:.*?(?=^## )','',src)
+    L=[l for l in src.split("\n") if not l.lstrip().startswith("#") and not l.startswith(("extends","class_name","const Knife","const Token","const SHOWN","const AIMED","const ASKED","const LEANS"))]
     out=[];i=0;depth=0;start=0;n=0
     def types(a): return ", ".join(re.sub(r'\s*:\s*[A-Za-z_][\w\.\[\]]*(\s*=)?',lambda m:"=" if m.group(1) else "",x.replace(":=","=")).strip() for x in a.split(","))
     while i<len(L):
@@ -340,6 +341,7 @@ def figure(img,zb,k,rim,ox,oy,s,yaw=0,lean=.46,size=1.0):
     for blk,r,col in ((k.dark,rim,C["BONE"]),(k.pale,rim*.5,C["INK"])):
         P,Cc=arr(blk)
         if not len(P): continue
+        r=max(r,(4.0 if blk is k.dark else 1.6)/s)
         # godot front faces are clockwise: (c-a)x(b-a) outward
         draw(img,zb,M,hull(P,r),np.tile(np.array(col,np.uint8),(len(P),1)),ox,oy,s,cull=-1)
         draw(img,zb,M,P,Cc,ox,oy,s,cull=1)
@@ -348,14 +350,14 @@ if __name__=="__main__":
     from PIL import Image,ImageDraw
     kind=sys.argv[1];poses=sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2]!="all" else None
     s=float(sys.argv[3]) if len(sys.argv)>3 else 40;yaw=float(sys.argv[4]) if len(sys.argv)>4 else 0
-    g=load(kind);names=[n for n in g["POSES"] if not poses or any(n.startswith(p) for p in poses)]
-    cw,ch=int(8.2*s),int(6.6*s);across=min(len(names),max(1,int(1900//cw)));rows=-(-len(names)//across)
+    q=round(yaw/(PI/2))%4;g=load(kind);names=[n for n in g["POSES"] if not poses or any(n.startswith(p) for p in poses)]
+    cw,ch=int(11*s),int(9*s);across=min(len(names),max(1,int(1900//cw)));rows=-(-len(names)//across)
     img=np.zeros((rows*ch,across*cw,3),np.uint8);img[:]=hx("d9c9a3")
     tri=0
     for i,n in enumerate(names):
-        k=g["cut"](n);tri=max(tri,len(k.dark.p)+len(k.pale.p)+len(k.marks.p))
+        k=g["cut"](n,q) if q else g["cut"](n);tri=max(tri,len(k.dark.p)+len(k.pale.p)+len(k.marks.p))
         sub=img[(i//across)*ch:(i//across+1)*ch,(i%across)*cw:(i%across+1)*cw];zb=np.full(sub.shape[:2],-1e9)
-        figure(sub,zb,k,g["RIM"],cw/2,ch*.72,s,yaw)
+        figure(sub,zb,k,g["RIM"],cw/2,ch*.66,s,yaw)
     im=Image.fromarray(img);d=ImageDraw.Draw(im)
     for i,n in enumerate(names): d.text(((i%across)*cw+4,(i//across)*ch+4),n,fill=(120,20,20))
     im.save(sys.argv[5] if len(sys.argv)>5 else "pv_%s.png"%kind);print(len(names),"poses; max tris",tri,im.size)

@@ -113,8 +113,7 @@ func enter(pose: String, seconds: float, exposed := false) -> void:
 func raid_pose(warded: bool) -> void:
 	clear_zone()
 	velocity = Vector3.ZERO
-	var poses := {"catcher": ["whistle", "bait"], "doctor": ["vapour", "bow"], "executioner": ["arc", "stuck"], "piper": ["note", "curtsy"]}
-	action = poses[kind][0 if warded else 1]
+	action = "ward" if warded else "exhausted"
 	weak = not warded
 	duration = 4.0
 	remaining = 2.0

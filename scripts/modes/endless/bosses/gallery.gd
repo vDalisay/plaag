@@ -1,7 +1,7 @@
 extends Node
 ## Dev only (--boss-gallery=<kind,...>): the street is stopped and every drawing
 ## of the named Exterminators is stood on it, then one of each beside townsfolk
-## and the Colony's loved figures at 13, 34 and 55 m. Saves to builds/shots.
+## and the Colony's loved figures at 13, 34, 55 and 70 m. Saves to builds/shots.
 
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
@@ -105,7 +105,7 @@ func _beside(kind: String, home: Vector3) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	var figures: Node = game.effects.arms.figures
-	for view: float in [13.0, 34.0, 55.0]:
+	for view: float in [13.0, 34.0, 55.0, 70.0]:
 		for i in show.size():
 			if view < 20.0 and i > 1:
 				break

@@ -10,6 +10,8 @@ const RED := Knife.RED
 const TRIM := Knife.TRIM
 const RIM := 0.075
 const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "fume": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {}}
+## Strokes that go where their mark is; the true are cut again for each quarter.
+const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
 const ASKED := {"trap": 0.062, "bottle": 0.085, "fume": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062}
@@ -21,7 +23,7 @@ static func drawing(_action: String, _t: float, _since: float, _clock: float, _s
 	return ["trap", 0.0, 1.0]
 
 
-static func cut(name: String) -> Knife:
+static func cut(name: String, _quarter := 0) -> Knife:
 	var k := Knife.new()
 	match name:
 		"trap": _trap(k, 0.16)
@@ -66,23 +68,24 @@ static func _trap(k: Knife, shut: float) -> void:
 		k.dark.tube([Vector3(0.9 + 0.24 * i, 0.06, 0.16 * sin(a)), Vector3(1.06 + 0.24 * i, 0.06, 0.16 * sin(a + 1.0))], [0.07, 0.05], INK, 4)
 
 
-## A flask: a black belly with the enemy's ink standing in it, a bone throat.
+## A flask: a belly full of the enemy's ink, a bone throat.
 static func bottle(k: Knife, at: Vector3, up: Vector3, size: float) -> void:
 	up = up.normalized()
 	var side := up.cross(Vector3.BACK).normalized()
 	var out := side.cross(up)
-	k.dark.tube([at, at + up * 0.06 * size, at + up * 0.30 * size, at + up * 0.52 * size, at + up * 0.68 * size, at + up * 0.74 * size], [0.16 * size, 0.30 * size, 0.40 * size, 0.30 * size, 0.12 * size, 0.11 * size], INK, 10)
+	k.dark.tube([at, at + up * 0.06 * size, at + up * 0.30 * size, at + up * 0.52 * size, at + up * 0.68 * size, at + up * 0.74 * size], [0.16 * size, 0.30 * size, 0.42 * size, 0.32 * size, 0.12 * size, 0.11 * size], TRIM, 10)
 	k.pale.tube([at + up * 0.72 * size, at + up * 0.96 * size, at + up * 1.0 * size], [0.11 * size, 0.10 * size, 0.16 * size], BONE, 7)
 	k.dark.tube([at + up * 0.98 * size, at + up * 1.14 * size], [0.09 * size, 0.11 * size], INK, 6)
 	var face := at + out * 0.43 * size
-	var pts := [Vector2(-0.28, 0.24), Vector2(-0.12, 0.36), Vector2(0.06, 0.29), Vector2(0.29, 0.42), Vector2(0.26, 0.14), Vector2(0.08, 0.05), Vector2(-0.14, 0.07)]
+	# The air over what stands in it.
+	var pts := [Vector2(-0.27, 0.40), Vector2(-0.10, 0.31), Vector2(0.08, 0.40), Vector2(0.27, 0.34), Vector2(0.20, 0.54), Vector2(0.06, 0.64), Vector2(-0.16, 0.60)]
 	for i in pts.size() - 2:
 		var tri := [pts[0], pts[i + 1], pts[i + 2]]
 		var v: Array[Vector3] = []
 		for p: Vector2 in tri:
 			v.append(face + side * p.x * size + up * p.y * size - out * (p.length_squared() * 0.5) * size)
-		k.marks.tri(v[0], v[1], v[2], TRIM, at - out)
-	k.sliver(at + up * 0.62 * size - side * 0.16 * size + out * 0.30 * size, at + up * 0.32 * size - side * 0.34 * size + out * 0.30 * size, 0.06 * size, out - side * 0.4)
+		k.marks.tri(v[0], v[1], v[2], INK, at - out)
+	k.sliver(at + up * 0.34 * size - side * 0.30 * size + out * 0.34 * size, at + up * 0.10 * size - side * 0.16 * size + out * 0.34 * size, 0.075 * size, out - side * 0.4)
 
 
 static func _fume(k: Knife) -> void:

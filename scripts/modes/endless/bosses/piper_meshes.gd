@@ -10,6 +10,8 @@ const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
 const RIM := 0.10
+## Strokes that go where their mark is; the true are cut again for each quarter.
+const AIMED := {"note1": true, "note2": true, "note3": true}
 const SHOWN := ["walk0", "note0", "note3", "walk2", "spent0", "ward0", "curtsy1", "arch"]
 
 ## bend and sway: loin, waist, chest, neck. rf, lf: his feet. pipe: where it runs
@@ -86,8 +88,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 	return ["walk%d" % (posmod(beat / 5, 2) * 2), 0.0, 1.0]
 
 
-static func cut(name: String) -> Knife:
+static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
+	if quarter == 2:
+		# Up the page he blows over his own head.
+		p = p.merged({"bend": [-8, -10, 6, 20], "pipe": (p.pipe as Vector3) * Vector3(1, 0, 1) + Vector3.UP * 0.34}, true)
 	var k := Knife.new()
 	var pts: Array = Knife.spine(p.hip, [0.48, 0.56, 0.50, 0.30], p.bend, p.sway)
 	var h := Knife.Hide.new(pts, [Vector2(0.44, 0.38), Vector2(0.35, 0.31), Vector2(0.50, 0.40), Vector2(0.40, 0.32), Vector2(0.17, 0.17)], deg_to_rad(float(p.get("twist", 0.0))), 4)
@@ -111,15 +116,15 @@ static func cut(name: String) -> Knife:
 
 ## Half bone, half black: lozenges cut out of the dark side, uneven and torn.
 static func _pied(k: Knife, h: Knife.Hide) -> void:
-	for c: Array in [[0.35, 0.45, 0.30, 0.24], [0.95, 1.0, 0.34, 0.26], [1.0, 0.25, 0.24, 0.16], [1.6, 0.55, 0.36, 0.30], [2.2, 1.15, 0.34, 0.30], [2.3, 0.35, 0.28, 0.20], [2.9, 0.75, 0.30, 0.28], [0.45, 1.5, 0.28, 0.26], [1.6, 1.7, 0.30, 0.28],
-		[0.6, 4.4, 0.34, 0.24], [1.4, 3.8, 0.36, 0.26], [2.2, 4.3, 0.30, 0.28], [1.3, 5.0, 0.20, 0.16]]:
+	for c: Array in [[0.55, 0.62, 0.52, 0.46], [1.45, 0.30, 0.46, 0.34], [1.55, 1.25, 0.56, 0.48], [2.5, 0.75, 0.56, 0.46],
+		[0.9, 4.3, 0.54, 0.44], [2.1, 3.9, 0.54, 0.46]]:
 		var u: float = c[0]
 		var a: float = c[1]
 		var du: float = c[2]
 		var da: float = c[3]
 		var q := [h.at(u - du * 0.8, a + 0.03, 0.04), h.at(u + 0.04, a + da, 0.04), h.at(u + du, a - 0.02, 0.04), h.at(u - 0.03, a - da * 0.85, 0.04)]
 		k.marks.quad(q[0], q[1], q[2], q[3], BONE, h.middle(u))
-	for c: Array in [[2.6, 5.9, 1.4, 5.7, 0.05], [2.4, 5.2, 0.6, 5.35, 0.045], [1.0, 5.9, 0.1, 5.8, 0.05]]:
+	for c: Array in [[2.6, 5.8, 0.8, 5.6, 0.085]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.04)
 
 
@@ -130,11 +135,11 @@ static func _legs(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var top: Vector3 = h.middle(0.0) + f.x * s * 0.24 - f.y * 0.05
 		var pale := s > 0.0
 		var b = k.pale if pale else k.dark
-		var ink := LINEN if pale else INK
+		var ink := TRIM if pale else INK
 		var ankle := to + Vector3(0, 0.20, 0)
 		var knee := Knife.joint(top, ankle, 1.0, 1.02, Vector3(s * 0.55, 0.15, 1.0))
 		var path := [top, top.lerp(knee, 0.4), knee, knee.lerp(ankle, 0.35), ankle]
-		b.tube(path, [0.30, 0.25, 0.17, 0.20, 0.10], ink, 8)
+		b.tube(path, [0.34, 0.30, 0.21, 0.25, 0.13], ink, 8)
 		# Torn breeches at the knee.
 		for i in 4:
 			var a := TAU * i / 4.0 + 0.4
@@ -145,10 +150,10 @@ static func _legs(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			k.dark.tri(r - q, r + q, r + along * [0.36, 0.22, 0.44, 0.28][i] + o * 0.14, INK, knee)
 		# Lozenges down the dark leg, rings on the pale one.
 		if pale:
-			for c: Array in [[top, knee, 0.45], [knee, ankle, 0.35], [knee, ankle, 0.62]]:
+			for c: Array in [[knee, ankle, 0.55]]:
 				var at: Vector3 = (c[0] as Vector3).lerp(c[1], c[2])
 				var along: Vector3 = ((c[1] as Vector3) - c[0]).normalized()
-				k.pale.tube([at - along * 0.11, at + along * 0.11], [0.27 if c[0] == top else 0.20, 0.25 if c[0] == top else 0.17], INK, 8)
+				k.pale.tube([at - along * 0.11, at + along * 0.11], [0.25, 0.22], INK, 8)
 		else:
 			k.sliver(top.lerp(knee, 0.35) + Vector3(-0.05, 0.10, 0.24), knee + Vector3(-0.02, 0.04, 0.18), 0.075, (Vector3.BACK + Vector3.UP * 0.4).normalized())
 			k.sliver(knee.lerp(ankle, 0.15) + Vector3(0.03, 0.04, 0.20), knee.lerp(ankle, 0.75) + Vector3(0.02, 0, 0.15), 0.06, (Vector3.BACK + Vector3.UP * 0.3).normalized())
@@ -233,13 +238,11 @@ static func _feather(k: Knife, at: Vector3, b: Basis, fly: float) -> void:
 	var face := (Vector3.UP + back.cross(Vector3.UP) * 0.35).normalized()
 	var widths := [0.03, 0.09, 0.19, 0.26, 0.31, 0.32, 0.29, 0.24, 0.15, 0.02]
 	k.strap(k.pale, pts, widths, 0.07, face, BONE)
-	for i in range(0, 9):
-		k.sliver((pts[i] as Vector3) + face * 0.06, (pts[i + 1] as Vector3) + face * 0.06, 0.028, face, INK)
-	for c: Array in [[2, 1.0], [3, -1.0], [4, 1.0], [5, -1.0], [6, 1.0], [7, -1.0]]:
+	for c: Array in [[2, 1.0], [4, -1.0], [6, 1.0]]:
 		var i: int = c[0]
 		var along: Vector3 = (pts[i + 1] - pts[i]).normalized()
 		var across := along.cross(face).normalized() * float(c[1])
-		k.sliver((pts[i] as Vector3) + across * float(widths[i]) * 1.12 + face * 0.06 + along * 0.22, (pts[i] as Vector3) + across * 0.06 + face * 0.06, 0.055, face, INK)
+		k.sliver((pts[i] as Vector3) + across * float(widths[i]) * 1.12 + face * 0.06 + along * 0.22, (pts[i] as Vector3) + across * 0.06 + face * 0.06, 0.08, face, INK)
 
 
 static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, mouth: Vector3) -> void:
@@ -298,19 +301,21 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, mouth: Vector3) -> voi
 			k.hand(k.pale, to, way, up, 0.66, 0.15, BONE, 0.7, side)
 
 
-## Bone, as long as a man, with a bell at the end of it and the ink on its lip.
+## Bone, as long as a man, with a bell of the enemy's ink at the end of it.
 static func _pipe(k: Knife, at: Vector3, way: Vector3, fat: float) -> void:
 	var long := 2.35
 	var ts := [0.0, 0.08, 0.5, 0.74, 0.88, 1.0]
 	var pts := ts.map(func(t): return at + way * long * t)
-	k.pale.tube(pts, [0.06, 0.085, 0.10, 0.13, 0.22 + fat * 0.2, 0.42 + fat * 0.4], BONE, 9)
+	k.pale.tube(pts, [0.06, 0.085, 0.10, 0.14, 0.26 + fat * 0.2, 0.48 + fat * 0.4], BONE, 9)
+	# The bell is the enemy's ink from the throat of it out.
+	k.pale.tube([pts[3], pts[4], pts[5]], [0.17, 0.30 + fat * 0.2, 0.52 + fat * 0.4], TRIM, 9)
 	var up := Vector3.UP - way * way.y
 	up = up.normalized() if up.length_squared() > 0.02 else Vector3.BACK
-	for i in 5:
-		k.marks.gem(at + way * long * (0.28 + 0.09 * i + 0.02 * (i % 2)) + up * 0.095, up, 0.055, INK)
+	for i in 3:
+		k.marks.gem(at + way * long * (0.28 + 0.14 * i) + up * 0.095, up, 0.075, INK)
 	var lip := at + way * long
-	var r := 0.42 + fat * 0.4
-	k.pale.tube([lip - way * 0.09, lip + way * 0.05], [r * 0.98, r * 1.06], TRIM, 11)
+	var r := 0.48 + fat * 0.4
+	k.pale.tube([lip - way * 0.09, lip + way * 0.05], [r * 1.06, r * 1.14], TRIM, 11)
 	k.marks.tube([lip + way * 0.06, lip + way * 0.065], [r * 0.90, r * 0.90], INK, 11)
 
 

@@ -160,8 +160,6 @@ func during(delta: float, _lead: Node3D) -> void:
 
 func raid_pose(warded: bool) -> void:
 	super(warded)
-	if figure:
-		figure.head.visible = not warded
 	if bottle:
 		bottle.hide()
 		vein.hide()

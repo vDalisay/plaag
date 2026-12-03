@@ -14,6 +14,10 @@ uniform bool flat_tones = false;
 // Metres the drawing is brought towards the page, so that no roof or tree hides it.
 uniform float lift = 0.0;
 
+#ifdef RIM_PIXELS
+uniform float rim_pixels = 4.0;
+#endif
+
 varying vec3 v_local;
 varying float v_hatch;
 
@@ -25,7 +29,12 @@ void vertex() {
 	v_local = VERTEX * size;
 #ifdef RIM
 	vec3 axes = vec3(length(MODEL_MATRIX[0].xyz), size, length(MODEL_MATRIX[2].xyz));
-	VERTEX += NORMAL * rim_width * (0.55 + 0.45 * min(size, axes.z)) / axes;
+	float rim = rim_width;
+#ifdef RIM_PIXELS
+	// Never thinner on the page than this, however far off he stands.
+	rim = max(rim, rim_pixels * 2.0 / (PROJECTION_MATRIX[1][1] * 1080.0));
+#endif
+	VERTEX += NORMAL * rim * (0.55 + 0.45 * min(size, axes.z)) / axes;
 #endif
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	at.z += lift;

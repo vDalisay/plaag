@@ -18,7 +18,7 @@ var quota := 0
 var slice := -1
 var sweep_from := 0.0
 var sweep_to := 0.0
-var axe: Sprite3D
+var axe: Node3D
 var edge_angle := 0.0
 
 
@@ -148,7 +148,7 @@ func tick(delta: float) -> bool:
 			axe.show()
 			edge_angle = lerpf(0.56, TAU - 0.56, sweep_to)
 			axe.global_position = origin + axis.rotated(Vector3.UP, edge_angle) * minf(REACH, maxf(7, origin.distance_to(safe))) + Vector3.UP
-			axe.rotation.z = edge_angle * 2.0
+			axe.rotation.y = edge_angle * 2.0
 	return left <= -duration
 
 

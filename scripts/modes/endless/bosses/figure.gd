@@ -60,21 +60,27 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var hurt := clock - struck < 0.17
 	if hurt and not calm and action in ["walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy"]:
 		key = "flinch" if action != "exhausted" else key
+	# A stroke goes where its mark lies, though it show the page his back.
+	var want := atan2(dir.x, dir.z)
+	var aimed: bool = keeps >= 1.0 and Foundry.KINDS[kind].AIMED.has(key)
+	if aimed and Foundry.KINDS[kind].AIMED[key]:
+		var quarter := posmod(roundi(want / (PI * 0.5)), 4)
+		if quarter:
+			key += "@%d" % quarter
 	var mesh := Foundry.drawing(kind, key)
 	if mesh:
 		block.mesh = mesh
 	elif block.mesh == null:
 		block.mesh = Foundry.now(kind, key)
 	# He turns by drawings, and shows the page his face when he has no mark.
-	# Never his back: whoever he hunts up the page, he is cut from the side of it.
-	var want := atan2(dir.x, dir.z)
+	# Never his back but in a stroke: whoever he hunts up the page, he is cut from the side of it.
 	var away := absf(want)
 	if away < 2.5:
 		_side = signf(want) if want != 0.0 else _side
-	if away > TURNED:
+	if away > TURNED and not aimed:
 		want = _side * remap(away, TURNED, PI, TURNED, float(FAR[kind]))
 	want *= keeps
-	if is_nan(_yaw):
+	if is_nan(_yaw) or aimed:
 		_yaw = want
 	_yaw = want if calm else wrapf(_yaw + clampf(wrapf(want - _yaw, -PI, PI), -0.62, 0.62), -PI, PI)
 	var lean := LEAN + (float(now[3]) if now.size() > 3 else 0.0)
