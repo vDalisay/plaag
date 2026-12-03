@@ -108,9 +108,19 @@ const PRIORITIES := {
 	"frenzy": ["wave", "gnaw", "teeth", "rend", "king", "wake", "reach"],
 }
 
+var limb_deaths := 0
+var attributed_dead := 0
+
+func _record_kill(_kind: String, _n: int, _at: Vector3) -> void:
+	if game.director.dead_count > attributed_dead:
+		if game.effects.arms.cause == "deep":
+			limb_deaths += game.director.dead_count - attributed_dead
+		attributed_dead = game.director.dead_count
+
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	game = get_parent()
+	game.director.payout.connect(_record_kill)
 	game._rat.died.connect(func():
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
@@ -1011,7 +1021,7 @@ func finish() -> void:
 		"lead_bot": game._rat.bot_mode,
 		"preview": preview,
 		"censored": not game.director.has_ended(),
-		"kills": game.director.dead_count,
+		"kills": game.director.dead_count, "limb_kills": limb_deaths,
 		"kills_per_minute": 60.0 * game.director.dead_count / maxf(0.01, game.director.elapsed),
 		"colony": game._colony.adult_count + game._colony.pup_count,
 		"viewport": str(get_window().size),
