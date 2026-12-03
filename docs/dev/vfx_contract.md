@@ -85,6 +85,11 @@ Rules:
 - **Printed marks** are quads in the four inks, drawn after the page with depth test off. A see-through material at priority 0 or below is under the page and never seen.
 - A printed mark reads the depth texture and turns to hatch where a roof stands under it, so it reads as lying over the town and not as a sticker.
 - Marks have hard caps (72 marks, 48 cuts, 56 telegraphs). The oldest is replaced.
+- **Ink budget.** The Colony's own marks stay under about 15 % of the screen in solid red and black. `areas.add()` estimates the solid ink in view: a mark over a fresh one of its kind joins it, one that overlaps another prints as a thin outline, a third is not printed, and over `THIN_FROM` every new one is thin (over `MOST` the standing ones too). It returns true only when the mark is printed in full, so the recipe throws up its particles then and not otherwise. Pass `always` only for what must be seen (the Lead Rat hurt, an Exterminator breaking).
+- Solid parts are cut in metres, not in shares of the radius: a wide burst is open rays and a torn rim.
+- No compass lines. Rims go through `cut()` (uneven knife strokes) and swell along their length; flat meshes use `Meshes.cut_ring` and `Meshes.fire_bed`.
+- A telegraph's hatching is bone beside red, so it reads over ink, crowd and red alike.
+- **Proof of the budget:** `--vfx-film=20 --vfx-scenes=cover` in a late build holds the street every 1.5 s, shoots it with and without the effects and prints the share of solid ink.
 - A telegraph's own 3D ring is hidden while its printed one is up.
 - **Proof:** `--endless-probe --god --start-at=420 --vfx-film=14` films every recipe three times on a packed street with two telegraphs standing. Run it after adding a recipe.
 

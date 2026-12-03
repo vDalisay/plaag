@@ -26,8 +26,8 @@ const CAP_CUTS := 48
 const CAP_TELEGRAPHS := 56
 const MARGIN := 1.4
 ## Shares of the screen in solid ink (estimated, _solid_ink).
-const THIN_FROM := 0.05
-const MOST := 0.09
+const THIN_FROM := 0.07
+const MOST := 0.11
 ## What joins a fresh one of its kind.
 const JOINS := [Kind.WAVE, Kind.CLOUD, Kind.RUPTURE, Kind.CRATER, Kind.TOLL, Kind.TICKS, Kind.SEEP, Kind.STAR, Kind.CROSSES]
 const LASTS := [Kind.CLOUD, Kind.SEEP]

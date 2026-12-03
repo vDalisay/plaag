@@ -4,7 +4,7 @@ extends Node
 ##   --vfx-film=<s>          from <s> on: every effect kind, three frames each,
 ##                           on a packed street with two telegraphs standing
 ##   --vfx-scenes=a,b,c      instead: feast, hit, gnaw, canal, well, trees, fall,
-##                           arrival, landmark, death, tiers (after --vfx-film's <s>)
+##                           arrival, landmark, death, tiers, cover, fire (after --vfx-film's <s>)
 
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
 
@@ -392,3 +392,16 @@ func _solid(with: Image, without: Image) -> float:
 		if absi(a[i] - b[i]) + absi(a[i + 1] - b[i + 1]) + absi(a[i + 2] - b[i + 2]) > 90 and a[i + 1] < 75 and a[i + 2] < 75:
 			n += 1
 	return n / (a.size() / 3.0)
+
+
+## The Plague Doctor's burning flask, beside the Lead Rat.
+func _fire() -> void:
+	_hold_still(true)
+	await _to_open()
+	for k in 3:
+		var patch := WeaponComponent.FirePatch.new()
+		patch.setup(null, 2.1, 4.0, 9.0)
+		get_tree().current_scene.add_child(patch)
+		patch.global_position = Vector3(lead.global_position.x - 5.0 + 5.0 * k, 0.0, lead.global_position.z + 3.0)
+	await _roll("fire", 6, 0.5, 0.5, 960)
+	_hold_still(false)

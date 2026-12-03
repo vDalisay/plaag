@@ -43,11 +43,16 @@ float around(float a, float k, float s) {
 // The radius of a circle cut with a knife: `n` strokes, each nearly straight and
 // none as long as the next. `wob` is how far a corner may be off.
 float cut(float a, float n, float s, float wob) {
-	float w = a + 0.9 * (around(a, 1.1, s + 3.0) - 0.5);
-	float x = w / TAU * n;
+	float x = a / TAU * n;
 	float i = floor(x);
-	float d = TAU / n;
-	float g = (x - i) * d;
+	// Corner i stands somewhere in the first two thirds of its step.
+	if (x < i + 0.66 * ink_hash21(vec2(mod(i, n), s * 53.0 + 7.0))) {
+		i -= 1.0;
+	}
+	float from = i + 0.66 * ink_hash21(vec2(mod(i, n), s * 53.0 + 7.0));
+	float to = i + 1.0 + 0.66 * ink_hash21(vec2(mod(i + 1.0, n), s * 53.0 + 7.0));
+	float d = (to - from) * TAU / n;
+	float g = (x - from) * TAU / n;
 	float p = 1.0 + wob * (2.0 * ink_hash21(vec2(mod(i, n), s * 37.0 + 1.0)) - 1.0);
 	float q = 1.0 + wob * (2.0 * ink_hash21(vec2(mod(i + 1.0, n), s * 37.0 + 1.0)) - 1.0);
 	float mid = 0.5 + 0.5 / cos(d * 0.5);
@@ -70,9 +75,10 @@ float inside(float d, float aa) {
 }
 
 void wave(inout vec4 page, float r, float a, float aa, float t) {
+	r /= cut(a, 15.0, seed + 12.0, 0.035);
 	float m = 1.0 / radius;
 	float front = mix(0.16, 1.0, 1.0 - (1.0 - t) * (1.0 - t));
-	float thick = clamp(0.075 * radius, 0.30, 0.72) * m * mix(1.15, 0.6, t) * mix(1.0, 0.30, thin);
+	float thick = clamp(0.075 * radius, 0.30, 0.72) * m * mix(1.15, 0.6, t) * mix(1.0, 0.48, thin);
 	// The crest: hooked cuts leaning the way round, uneven.
 	float turns = floor(clamp(radius * 5.0, 14.0, 60.0));
 	float u = a / TAU * turns + seed * 7.0 + around(a, 2.0, seed) * 1.4;
@@ -125,15 +131,18 @@ void rupture(inout vec4 page, float r, float a, float aa, float t) {
 	float m = 1.0 / radius;
 	float open = mix(0.50, 1.0, 1.0 - pow(1.0 - t, 3.0));
 	float n = thin > 0.5 ? 7.0 : 10.0 + floor(seed * 4.0);
-	float x = (a + 1.2 * (around(a, 1.3, seed) - 0.5)) / TAU * n;
+	// Rays stand unevenly; `pull` undoes what the warp does to their width.
+	float warp = around(a, 1.3, seed);
+	float x = (a + 0.8 * (warp - 0.5)) / TAU * n;
+	float pull = clamp(1.0 + 0.8 * (around(a + 0.02, 1.3, seed) - warp) / 0.02, 0.45, 2.0);
 	float id = mod(floor(x), n);
 	float h = ink_hash21(vec2(id, seed * 29.0));
 	float lean = (ink_hash21(vec2(id, seed * 11.0 + 5.0)) - 0.5) * 0.5;
 	float far = open * mix(0.52, 0.99, h);
 	float near = mix(0.16, 0.86 * far, smoothstep(0.10, 1.0, t));
 	float go = clamp((r - near) / max(far - near, 0.02), 0.0, 1.0);
-	float off = abs(fract(x) - 0.5 - lean * go) * TAU / n * r;
-	float most = mix(0.30, 0.22, clamp((radius - 2.0) / 5.0, 0.0, 1.0)) * mix(0.7, 1.15, h) * mix(1.0, 0.5, thin);
+	float off = abs(fract(x) - 0.5 - lean * go) * TAU / n * r / pull;
+	float most = mix(0.34, 0.27, clamp((radius - 2.0) / 5.0, 0.0, 1.0)) * mix(0.7, 1.15, h) * mix(1.0, 0.5, thin);
 	float w = min(most * m, 0.34 * TAU / n * r) * sqrt(1.0 - go) * smoothstep(-0.02, 0.22, go);
 	float on = step(near, r) * step(r, far);
 	lay(page, bone_ink.rgb, inside(off - w - 0.065 * m * step(0.001, w), aa) * on);
@@ -145,7 +154,7 @@ void rupture(inout vec4 page, float r, float a, float aa, float t) {
 	float rim = (0.03 + 0.07 * around(a, 4.0, seed + 7.0)) * m;
 	lay(page, bone_ink.rgb, line(r - front, rim + 0.05 * m, aa) * gate);
 	lay(page, accent, line(r - front, rim, aa) * gate);
-	float core = min(0.30, 0.60 * m) * (1.0 - smoothstep(0.15, 0.55, t)) * cut(a, 9.0, seed + 8.0, 0.36) * (1.0 - thin);
+	float core = min(0.30, 0.60 * m) * (1.0 - smoothstep(0.15, 0.55, t)) * mix(1.35, 0.50, smoothstep(0.02, 0.5, abs(fract(x) - 0.5) * 2.0)) * (1.0 - thin);
 	lay(page, bone_ink.rgb, inside(r - core - 0.07 * m, aa) * step(0.02 * m, core));
 	lay(page, accent, inside(r - core, aa) * step(0.02 * m, core));
 }
@@ -209,7 +218,7 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 	}
 	bool lasting = t < 0.0;
 	// Cut by hand: strokes of uneven length and weight, not a compass line.
-	float strokes = floor(clamp(radius * 2.4 + 6.0, 8.0, 20.0));
+	float strokes = floor(clamp(radius * 2.6 + 7.0, 9.0, 22.0));
 	float q = r / cut(a, strokes, seed, min(0.11 * m, 0.10));
 	float weight = around(a, 3.0, seed + 6.0);
 	float edge_w = (lasting ? 0.02 : 0.035) + 0.10 * weight;
