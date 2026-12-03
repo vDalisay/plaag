@@ -67,6 +67,7 @@ var _bites := {}            # instance id -> [sum: float, left: float, node: Nod
 var _numbers: Array = []    # [world: Vector3, text: String, age: float, color: Color]
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
 var _vignette := 0.0
+var _wound_until := 0
 var _wound_edge := Vector2.ZERO
 const WOUND_TIME := 5.0 / 12.0
 var _font: Font
@@ -82,7 +83,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_vignette = maxf(0.0, _vignette - (delta / maxf(0.01, Engine.time_scale) if Run.mode == "endless" else delta))
+	if _vignette > 0.0:
+		_vignette = maxf(0.0, (_wound_until - Time.get_ticks_msec()) * 0.001 if Run.mode == "endless" else _vignette - delta)
 	_bite_flash = maxf(0.0, _bite_flash - delta)
 	# Close the Bite windows into floating numbers.
 	for id: int in _bites.keys():
@@ -181,6 +183,7 @@ func flash_hit(origin := Vector3.INF, feet := Vector3.ZERO) -> void:
 		_vignette = VIGNETTE_TIME
 		return
 	_vignette = WOUND_TIME
+	_wound_until = Time.get_ticks_msec() + roundi(WOUND_TIME * 1000.0)
 	_wound_edge = Vector2.ZERO
 	var cam := get_viewport().get_camera_3d()
 	if cam and origin.is_finite():

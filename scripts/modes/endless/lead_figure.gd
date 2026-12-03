@@ -32,7 +32,7 @@ var _step := 0.0
 var _still := 0.0
 var _clock := 0.0
 var _seen := Vector3.ZERO
-var _wound_left := 0.0
+var _wound_until := 0
 var _flash_pose := -1
 var _wound_materials: Array[StandardMaterial3D] = []
 
@@ -80,7 +80,7 @@ func _ready() -> void:
 		mat.albedo_color = colour
 		_wound_materials.append(mat)
 	lead.hurt.connect(func(_hp: float) -> void:
-		_wound_left = 3.0 / 12.0
+		_wound_until = Time.get_ticks_msec() + 250
 		_flash_wound())
 	for part: MeshInstance3D in lead._model.root.find_children("*", "MeshInstance3D", true, false):
 		part.visible = false
@@ -115,15 +115,15 @@ func _process(delta: float) -> void:
 	_clock += delta
 	scale = lead._model.root.scale * SCALE
 	_pose(delta)
-	if _wound_left > 0.0:
-		_wound_left = maxf(0.0, _wound_left - delta / maxf(Engine.time_scale, 0.01))
+	if _flash_pose >= 0:
 		_flash_wound()
 
 
 func _flash_wound() -> void:
 	var pose := -1
-	if _wound_left > 0.0:
-		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(_wound_left * 12.0), 0, 2)
+	var remaining := _wound_until - Time.get_ticks_msec()
+	if remaining > 0:
+		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(remaining * 0.012), 0, 2)
 	if _flash_pose == pose:
 		return
 	_flash_pose = pose
