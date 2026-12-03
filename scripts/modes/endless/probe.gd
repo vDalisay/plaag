@@ -19,8 +19,10 @@ var choice_wait := 0.0
 var limit := 1800.0
 var draft_runs := 0
 var perf_crowd := 0                 # time only frames with this many live people
+var compare_rites := false
 var next_crowd_sample := 0.0
 var visible_crowd: Array[int] = []
+var render_gpu: Array[float] = []
 var run_count := 1
 var both := false
 var rite_spec := []
@@ -91,6 +93,7 @@ func _ready() -> void:
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	tableau = args.has("--rite-tableau")
+	compare_rites = args.has("--perf-compare-rites")
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
 	if god:
@@ -136,6 +139,8 @@ func _ready() -> void:
 	if straight_walk or perf_crowd > 0:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
+	if perf_crowd > 0 and DisplayServer.get_name() != "headless":
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	until_awake = args.has("--until-awake")
 	game.awakened.connect(func(kind: String, title: String, _text: String) -> void: awoke.append([kind, title, snappedf(game.director.elapsed, 0.1)]))
 	if policy.begins_with("force"):
@@ -377,6 +382,7 @@ func _process(delta: float) -> void:
 			for person: Node3D in game.crowd.people:
 				on_screen += int(game.crowd.in_sight(person.position))
 			visible_crowd.append(on_screen)
+			render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
 		total_ms += frame_ms
 		minute_frames += 1
 		minute_ms += frame_ms
@@ -670,6 +676,7 @@ func finish() -> void:
 	set_process(false)
 	frames.sort()
 	visible_crowd.sort()
+	render_gpu.sort()
 	var over := 0
 	for ms in frames:
 		if ms > 33:
@@ -717,8 +724,10 @@ func finish() -> void:
 		"reason": game.director.end_reason,
 		"colony_by_minute": sample_colony,
 		"frames": frames.size(), "perf_crowd": perf_crowd,
+		"rite_art": game.rites.figures != null,
 		"visible_crowd_median": visible_crowd[visible_crowd.size() / 2] if visible_crowd.size() else 0,
 		"visible_crowd_peak": visible_crowd[-1] if visible_crowd.size() else 0,
+		"gpu_median_ms": render_gpu[render_gpu.size() / 2] if render_gpu.size() else 0,
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
 		"worst_work": worst_work,
@@ -740,7 +749,7 @@ func _next_run() -> void:
 		get_tree().quit()
 		return
 	Engine.set_meta("probe_run", index)
-	Engine.set_meta("probe_seed", index / 2 if both else index)
+	Engine.set_meta("probe_seed", index / 2 if both or compare_rites else index)
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:

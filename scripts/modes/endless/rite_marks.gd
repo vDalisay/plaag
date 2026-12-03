@@ -15,10 +15,6 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
-func _process(_delta: float) -> void:
-	queue_redraw()
-
-
 func _draw() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or rites == null or rites.scene.director.has_ended():

@@ -110,6 +110,8 @@ var _last_altar := 0.0
 var _last_fire := 0.0
 var _last_dead := 0
 var _clock := 0.0
+var _drawn_at := 0.0
+var _last_pose := -1
 
 
 func setup(owner_scene: Node) -> void:
@@ -120,7 +122,10 @@ func setup(owner_scene: Node) -> void:
 	dice.seed = hash([scene.world_seed, "rites"])
 	marks.rites = self
 	scene.director.payout.connect(_died)
-	if DisplayServer.get_name() == "headless":
+	# In the performance comparison the second run of each pair keeps the
+	# live sites and trades but draws none of their geometry.
+	var compare := "--perf-compare-rites" in OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless" or compare and int(Engine.get_meta("probe_run", 0)) % 2 == 1:
 		return
 	figures = Figures.new()
 	add_child(figures)
@@ -343,8 +348,12 @@ func _physics_process(delta: float) -> void:
 			_step(sites[i], delta)
 		_elites(delta)
 		_sacrifice(delta)
-	if figures:
-		_draw(delta)
+	var pose := floori(_clock * 12.0)
+	if figures and pose != _last_pose:
+		_draw(_clock - _drawn_at)
+		marks.queue_redraw()
+		_drawn_at = _clock
+		_last_pose = pose
 
 
 func _standing() -> int:

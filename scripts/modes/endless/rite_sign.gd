@@ -36,7 +36,7 @@ var fill := 0.0:
 			(material_override as ShaderMaterial).set_shader_parameter("fill", v)
 var texture: Texture2D
 var size := 2.5                 # metres wide at the usual height of the page
-var _shake := 0.0
+var _shake_until := 0
 
 
 static func emblem_of(family: String) -> Array:
@@ -115,14 +115,13 @@ func _init(print_: Texture2D = null) -> void:
 
 
 func rattle() -> void:
-	_shake = 0.5
+	_shake_until = Time.get_ticks_msec() + 500
 
 
 ## Stands at `at`, facing the page. `zoom` keeps it readable when the page widens.
 func stand(at: Vector3, camera: Camera3D, zoom := 1.0, swing := 0.0) -> void:
 	var t := floorf(Time.get_ticks_msec() * 0.012)
-	if _shake > 0.0:
-		_shake = maxf(0.0, _shake - get_process_delta_time())
+	if Time.get_ticks_msec() < _shake_until:
 		swing += (0.16 if int(t) % 2 else -0.16) * (0.0 if UiKit.reduce_motion() else 1.0)
 	var wide := size * zoom
 	global_transform = Transform3D(camera.global_basis.orthonormalized() * Basis(Vector3.BACK, swing) * Basis.from_scale(Vector3(wide, wide * BOX.size.y / BOX.size.x, 1.0)), at)
