@@ -210,7 +210,7 @@ func _draw() -> void:
 		_draw_boss(k)
 	if _mark_t >= 0.0:
 		_draw_landmark(k)
-	if _chain_t >= 0.0:
+	if _chain_t >= 0.0 and _boss_t < 0.0:
 		_draw_chain(k)
 	if _death_t >= 0.0:
 		_draw_death(k)

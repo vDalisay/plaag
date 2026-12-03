@@ -218,7 +218,7 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 	}
 	bool lasting = t < 0.0;
 	// Cut by hand: strokes of uneven length and weight, not a compass line.
-	float strokes = floor(clamp(radius * 2.0 + 17.0, 19.0, 28.0));
+	float strokes = floor(clamp(radius * 7.0 + 30.0, 36.0, 96.0));
 	float q = r / cut(a, strokes, seed, min(0.06 * m, 0.04));
 	float weight = around(a, 3.0, seed + 6.0);
 	float edge_w = (lasting ? 0.02 : 0.035) + 0.10 * weight;

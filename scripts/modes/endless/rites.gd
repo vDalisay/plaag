@@ -1020,7 +1020,8 @@ func _draw(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
+	figures.begin()
+	RenderingServer.global_shader_parameter_set(&"endless_lead_at", lead.position + Vector3.UP * lead._visual.position.y)
 	var beat := floori(_clock * 12.0)
 	var calm := UiKit.reduce_motion()
 	var zoom := clampf(scene.view_rect().size.x / 44.0, 1.0, 1.9)

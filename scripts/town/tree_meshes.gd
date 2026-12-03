@@ -3,7 +3,7 @@ extends RefCounted
 ## cut over it, pale where the sun comes from (-X), and the trunk in view because
 ## the crown leans back to the page. One leaf surface each, which the wind moves,
 ## and a trunk that batches with the street. Built once and shared.
-## Endless cuts them calmer (_calm_lobe): few large clumps and hardly a leaf.
+## Endless cuts them calmer (_calm_lobe): one solid mass and hardly a cut.
 
 const DARK := Color("191512")
 const SHADE := Color("55604a")
@@ -136,49 +136,45 @@ static func _lobe(b: Leaves, rng: RandomNumberGenerator, at: Vector3, r: float, 
 		_clump(b, rng, mid, r * rng.randf_range(0.30, 0.40), sunny, normal, low)
 
 
-## One round of the crown in few cuts: a black mass with a scalloped rim, a
-## handful of broad clumps in one tone, pale only where the sun lies on them.
+## One round of the crown in few cuts: a solid black mass with a leafy edge, a
+## little grey where the sun lies on it, and a few gouges in bone.
 static func _calm_lobe(b: Leaves, rng: RandomNumberGenerator, at: Vector3, r: float, low: bool) -> void:
 	var deep := 0.30 if low else 0.62
-	_blob(b, at + Vector3.DOWN * r * deep * 0.5, r * 1.06, 11 if not low else 8, rng.randf() * TAU, 0.13, r * deep, DARK, Vector3.UP)
-	# From the rim inward and up, so that each lies over the last.
-	var rim := 6 if not low else 4
-	for c in rim + (3 if not low else 1):
-		var inner := c >= rim
-		var a := TAU * (c + rng.randf_range(-0.12, 0.12)) / rim if not inner else TAU * (c - rim) / 3.0 + 0.5
-		var t := 0.56 if not inner else (0.20 if not low else 0.0)
-		var dir := Vector3(cos(a), 0, sin(a))
-		var mid := at + dir * r * t + Vector3.UP * r * (deep * (0.55 if not inner else 1.05) + 0.02 * c)
-		var wide := r * (rng.randf_range(0.36, 0.42) if not inner else 0.40)
-		var normal := (Vector3.UP * 1.3 + dir * t * 0.6).normalized()
-		var sunny := dir.dot(SUN) * t
-		var turn := rng.randf() * TAU
-		_blob(b, mid, wide * 1.10, 7, turn, 0.15, wide * 0.5, DARK, normal)
-		_blob(b, mid + Vector3.UP * 0.02 + SUN * wide * 0.05, wide * 0.94, 7, turn, 0.15, wide * 0.42, LEAF if sunny > -0.30 else SHADE, normal)
-		if sunny > 0.05:
-			_blob(b, mid + Vector3.UP * 0.05 + SUN * wide * 0.24, wide * 0.52, 5, turn + 0.4, 0.18, wide * 0.18, PALE, normal)
-		# Two cuts on the side away from the sun.
-		for cut in 2:
-			var away := (-SUN).rotated(Vector3.UP, (cut - 0.5) * 1.0)
-			b.nick(mid + Vector3.UP * 0.05 + away * wide * 0.20, away, wide * 0.55, wide * 0.22, DARK, normal)
+	_mass(b, rng, at + Vector3.DOWN * r * deep * 0.5, r, 25 if not low else 13, r * deep, DARK)
+	var grey := at + SUN * r * 0.22 + Vector3.UP * r * deep * 0.42
+	_mass(b, rng, grey, r * 0.50, 13 if not low else 8, r * deep * 0.35, SHADE)
+	if low:
+		return
+	# The gouges follow the rim that faces the sun, each shorter than the last.
+	for c in 4:
+		var turn := -0.62 + 0.42 * c
+		var out := SUN.normalized().rotated(Vector3.UP, turn)
+		var along := out.cross(Vector3.UP)
+		var long := r * (0.40 - 0.06 * c)
+		var from := at + out * r * (0.60 + 0.05 * (c % 2)) - along * long * 0.5 + Vector3.UP * r * deep * 0.66
+		b.leaf(from, (along + out * 0.15).normalized(), long, r * 0.042, 0.0, PALE, Vector3.UP)
 
 
-## A rounded clump with scalloped edges, domed by `droop`.
-static func _blob(b: Leaves, at: Vector3, r: float, scallops: int, turn: float, bite: float, droop: float, ink: Color, normal: Vector3) -> void:
-	var n := scallops * 4
+## A mass with leaves of uneven length for an edge, domed by `droop`.
+static func _mass(b: Leaves, rng: RandomNumberGenerator, at: Vector3, r: float, leaves: int, droop: float, ink: Color) -> void:
 	var rim: Array[Vector3] = []
-	for k in n:
-		var a := turn + TAU * k / n
-		var far := r * (1.0 - bite + bite * absf(sin(PI * k / 4.0)) * (0.85 + 0.15 * sin(k * 1.7)))
-		rim.append(at + Vector3(cos(a) * far, -droop, sin(a) * far))
-	var inner: Array[Vector3] = []
-	for k in n:
-		inner.append(at + (rim[k] - at) * Vector3(0.6, 0.22, 0.6))
+	var lean := rng.randf() * TAU
+	for k in leaves:
+		var a := TAU * (k + rng.randf_range(-0.22, 0.22)) / leaves
+		var body := r * (0.84 + 0.09 * sin(a * 2.0 + lean) + 0.05 * sin(a * 5.0 - lean))
+		var tip := body + r * rng.randf_range(0.05, 0.16)
+		var step := TAU / leaves
+		for part: Array in [[0.0, body * 0.97], [0.20, lerpf(body, tip, 0.62)], [0.46, tip], [0.66, lerpf(body, tip, 0.45)]]:
+			var turn: float = a + step * part[0]
+			rim.append(at + Vector3(cos(turn) * part[1], -droop, sin(turn) * part[1]))
+	var n := rim.size()
 	for k in n:
 		var l := (k + 1) % n
-		b.tri(at, inner[k], inner[l], ink, normal)
-		b.tri(inner[k], rim[k], rim[l], ink, normal)
-		b.tri(inner[k], rim[l], inner[l], ink, normal)
+		var near := at + (rim[k] - at) * Vector3(0.6, 0.22, 0.6)
+		var next := at + (rim[l] - at) * Vector3(0.6, 0.22, 0.6)
+		b.tri(at, near, next, ink, Vector3.UP)
+		b.tri(near, rim[k], rim[l], ink, Vector3.UP)
+		b.tri(near, rim[l], next, ink, Vector3.UP)
 
 
 static func _clump(b: Leaves, rng: RandomNumberGenerator, at: Vector3, r: float, sunny: float, normal: Vector3, low: bool) -> void:

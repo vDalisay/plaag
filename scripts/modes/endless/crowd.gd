@@ -872,7 +872,7 @@ func new_zone(radius: float) -> DangerZone:
 	var torus := TorusMesh.new()
 	torus.inner_radius = radius - 0.1
 	torus.outer_radius = radius + 0.1
-	torus.rings = 20
+	torus.rings = 48
 	torus.ring_segments = 5
 	ring.mesh = torus
 	ring.material_override = Ink.material(Ink.INK, &"Ink")
@@ -883,7 +883,7 @@ func new_zone(radius: float) -> DangerZone:
 	var rim := TorusMesh.new()
 	rim.inner_radius = radius - 0.22
 	rim.outer_radius = radius - 0.07
-	rim.rings = 20
+	rim.rings = 48
 	rim.ring_segments = 5
 	edge.mesh = rim
 	edge.material_override = Ink.material(Color("f4e6c3"), &"Ink")
@@ -896,7 +896,7 @@ func new_zone(radius: float) -> DangerZone:
 	plate.top_radius = radius
 	plate.bottom_radius = radius
 	plate.height = 0.02
-	plate.radial_segments = 20
+	plate.radial_segments = 48
 	disc.mesh = plate
 	disc.material_override = Ink.material(EnemyInk.solid(), &"Ink")
 	fill.add_child(disc)
