@@ -32,19 +32,26 @@ The four are cut blocks now, not coloured paper dolls. `before.jpg` is playtest 
 
 Red is under 0.004 everywhere. Measured in the previewer before the last round's fatter rim.
 
-@@PERF@@
+Cost, in one run at 1080p on the RTX 3070, the figure shown and hidden every other second (`--boss-blink`, 300 rats and 200 people at the start): median frame with / without, Executioner 5.89 / 6.22 ms, Rat-catcher 6.03 / 6.41, Piper 5.63 / 5.44, Doctor 5.97 / 6.11. No cost above the noise; the whole run averaged 152 fps. The drawings cost 27 meshes a kind, cut on a thread. With 1000 rats and 400 people held at that number (`--boss-floor`) two runs gave 9 and 33 fps on a machine other lanes were using; GPU time was 2-4 ms, so it is the Crowd and the probe's refilling, but this branch was not compared with its base there. `--endless-check` passes (38 checks) with seed 57; once, seed 43, under load, the arrow patch checks failed (the drawn shaft and Hollow Fangs), which nothing here touches.
 
 ## Rounds
 
 1. Cut, and measured offline. Thin cuts printed grey in the engine.
 2. Every cut 1.4 times as fat, torn apron, fatter tails and bars. They sit beside the Reaper.
 3. The Rat-catcher lost half of what hung on him. The Executioner's hood no longer grins when he dies.
-4. The film among the rats: seen from behind they were black on black. They are never turned more than 1.0-1.5 rad from the page now, and the rim is a third fatter.
+4. The film among the rats: they were black backs on black. They are never turned more than 1.0-1.5 rad from the page now, and the rim is a third fatter. `after_*` and `poses_*` are from round 3, before that rim; `film.jpg` is the last.
+5. Filmed again, still backs: the top-level figure had taken its hunter's turn on entering the tree. Fixed for figures and tokens, and filmed a third time.
 
 ## Weak
 
 - The Executioner's `block` and `spent` poses fold him into one black lump, and among many rats only his axe tells where he is.
 - The Rat-catcher is the busiest of the four and hides his face under the hat when he stoops. At 55 m he is cage and hat.
 - Turned from the page the Piper's and the Doctor's blows point to the side of their mark by up to a radian.
+- Among rats in the film the Executioner's blow and the Doctor's vapour are half under their own marks.
+- Reduced motion (no flinch, no squash, no hop) is in the code and was not filmed. `ward` and `exhausted` are filmed in the gallery only: no raid calls them on this branch.
 - The telegraph's hatching is drawn over the figure that makes it (not this lane's).
 - The death drawings are four a death, a fifth of a second apart and more; there is room for two more each.
+
+## For the record
+
+I overwrote a sibling lane's `run.ps1` in the shared scratchpad, restored it word for word from its transcript, and keep my files in `art_bosses\` there.
