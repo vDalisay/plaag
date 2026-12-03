@@ -2,7 +2,8 @@ extends RefCounted
 ## The Drowned God. The street sinks into black water wherever the Lead Rat goes.
 ## An eye opens in it and looks for people. Limbs as thick as houses rise all
 ## round, slam along lines, sweep the street, and take houses down whole; small
-## ones drag people under. Whoever the eye rests on puts on a robe, kneels, and
+## ones drag people under, and the paving opens under the thickest of the Crowd,
+## swallows them one after the other and closes. Whoever the eye rests on puts on a robe, kneels, and
 ## walks into the water of their own accord. At the last its brow comes up under
 ## half the street, and it has three eyes. Surge brings every limb down at once,
 ## the way the Lead Rat is heading.
