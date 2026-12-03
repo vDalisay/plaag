@@ -27,6 +27,10 @@ const SMALL := 4                # small limbs about at once, while it wakes
 const UNDER := 9                # drawings to go under
 const POOLS := 24
 const SURGE_GAP := 2.6
+const MOUTH := [3.3, 3.4, 3.5, 3.6, 3.7, 3.8]        # how wide the street opens under the Crowd
+const MOUTH_GAP := [0.52, 0.5, 0.5, 0.66, 0.62, 0.58]
+const MOUTH_REACH := 24.0
+const MOUTH_TAIL := 34.0         # and what follows at its heels, off the page
 const DEEP := 0.62              # how far people sink in it
 const SLOW := 0.45
 
@@ -46,6 +50,7 @@ var _last := -1
 var _beat := 0.0
 var _turn := 0
 var _drag := 0.4
+var _mouth_left := 1.5
 var _gaze_left := 2.0
 var _gaze := Vector3.INF
 var _surge := 0.0
@@ -82,7 +87,7 @@ func _let_go() -> void:
 
 func power() -> float:
 	var partner: float = maxf(maxf(arms.effects.amount("lash"), arms.effects.amount("mortar")), maxf(arms.effects.amount("march"), arms.effects.amount("runner")))
-	return 31.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
+	return 40.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
 
 
 func girth() -> float:
@@ -103,6 +108,11 @@ func tick(delta: float, _strike: bool) -> void:
 	for i in range(limbs.size() - 1, -1, -1):
 		if limbs[i].state == Great.GONE:
 			limbs.remove_at(i)
+	_mouth_left -= delta
+	if _mouth_left <= 0.0:
+		_mouth_left = float(MOUTH_GAP[titan.stage]) * arms.haste()
+		for k in 1 + titan.stage / 3:
+			_open_mouth()
 	_drag -= delta
 	if _drag <= 0.0:
 		_drag = maxf(0.30, (0.95 - 0.13 * titan.stage) * arms.haste())
@@ -159,8 +169,11 @@ func _flood(delta: float) -> void:
 		var pool := _pools[i]
 		var far: float = lead.position.distance_to(pool.at)
 		if pool.has("house"):
-			if far > 15.0:
+			if pool.has("till"):
+				pool.till -= delta
+			if far > 15.0 and not pool.has("till") or pool.get("till", 1.0) <= 0.0:
 				pool.want = 0.0
+				pool.pace = 4.0
 		elif i < _pools.size() - 1:
 			# What is behind the Lead Rat runs out into a tail.
 			pool.want = maxf(0.0, want - far * 1.15) if i > _pools.size() - POOLS else 0.0
@@ -194,7 +207,8 @@ func _wading(delta: float) -> void:
 			p.position.y = move_toward(p.position.y, -DEEP, delta * 3.0 * 3.0)
 			p.position -= p.velocity * delta * 3.0 * SLOW
 			_wade[p.get_instance_id()] = true
-		elif p.position.y < 0.0:
+			continue
+		if p.position.y < 0.0:
 			p.position.y = move_toward(p.position.y, 0.0, delta * 3.0 * 3.0)
 	for id: int in _wade.keys():
 		var p: Variant = instance_from_id(id) if is_instance_id_valid(id) else null
@@ -378,15 +392,26 @@ func _will(delta: float) -> void:
 			continue
 		if great.wait > 0.0:
 			continue
-		great.wait = randf_range(0.5, 1.3) * maxf(0.45, 1.0 - 0.09 * titan.stage) * arms.haste()
-		if titan.stage >= 1 and not great.king and _wrapping < 1 + titan.stage / 3 and limbs.size() <= LIMBS[titan.stage] and randf() < 0.30 and _take_house(great):
+		great.wait = randf_range(0.2, 0.7) * maxf(0.45, 1.0 - 0.09 * titan.stage) * arms.haste()
+		if titan.stage >= 1 and not great.king and _wrapping < 1 + titan.stage / 3 and limbs.size() <= LIMBS[titan.stage] and randf() < 0.18 and _take_house(great):
 			continue
-		var target: Node3D = arms.any(great.limb.root, great.reach())
+		# It goes where they stand thickest, of three it looks at.
+		var target: Node3D = null
+		var thickest := -1
+		for look in 3:
+			var one: Node3D = arms.any(great.limb.root, great.reach())
+			var about: int = arms.around(one.global_position, 3.0).size() if one else -1
+			if about > thickest:
+				thickest = about
+				target = one
 		if target == null:
+			# Nobody in its reach: it goes down, and comes up nearer to them.
+			if arms.any(lead.position, MOUTH_REACH):
+				great.sink()
 			continue
 		var to: Vector3 = target.global_position - great.limb.root
 		var yaw := atan2(to.x, to.z)
-		if titan.stage >= 1 and randf() < 0.38:
+		if titan.stage >= 1 and randf() < 0.5:
 			great.sweep(yaw, 1.0 if randf() < 0.5 else -1.0)
 		else:
 			great.slam(yaw)
@@ -403,12 +428,20 @@ func _raise() -> void:
 	for attempt in 12:
 		var a := randf() * TAU
 		var at: Vector3 = lead.position + Vector3(cos(a) * 1.25, 0, sin(a) * 0.95) * (3.8 + g * 1.4 + randf() * length * 0.22) + scene._colony.heading * 3.0
+		if attempt % 2:
+			# Its own length short of whoever it wants.
+			var one: Node3D = arms.any(lead.position, MOUTH_REACH)
+			if one and one.global_position.distance_to(lead.position) > 4.0:
+				at = one.global_position.move_toward(lead.position, length * 0.65)
 		at.y = 0.0
 		var cost := randf() * 1.5
+		if at.distance_to(lead.position) < 3.0 + g:
+			cost += 4.0
+		cost -= 0.12 * mini(40, arms.around(at.move_toward(at * 2.0 - lead.position, length * 0.6), 4.0).size())
 		if scene._colony.nav.is_blocked_xy(at.x, at.z):
 			cost += 4.0
 		if not in_water(at, 0.6):
-			cost += 3.0
+			cost += 1.5
 		# It does not stand in its own eyes.
 		for e in eyes:
 			cost += 2.5 if at.distance_to(e.at) < float(e.size) * 1.15 + g * 1.4 else 0.0
@@ -495,7 +528,7 @@ func shook(great: Great, k: int) -> void:
 
 func _lane(great: Great, from: float, to: float, mark: bool) -> void:
 	var limb := great.limb
-	var wide: float = (0.9 + limb.girth * 1.35) * arms.reach()
+	var wide: float = (1.6 + limb.girth * 1.6) * arms.reach()
 	var ahead := limb.towards()
 	for k in 3:
 		var s := lerpf(from, to, (k + 0.5) / 3.0)
@@ -513,10 +546,10 @@ func swept(great: Great, yaw: float, way: float) -> void:
 	var limb := great.limb
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
 	var push := ahead.rotated(Vector3.UP, PI * 0.5 * way)
-	for s: float in [0.45, 0.70, 0.95]:
+	for s: float in [0.35, 0.55, 0.75, 0.95, 1.12]:
 		var at := limb.root + ahead * great.reach() * s
 		# It carries them along in front of it.
-		arms._sweep(at, (0.7 + limb.girth) * arms.reach(), power() * 0.85, "deep", 0, 8.0 + 3.0 * limb.girth)
+		arms._sweep(at, (1.6 + limb.girth) * arms.reach(), power() * 0.85, "deep", 0, 8.0 + 3.0 * limb.girth)
 		for p in arms.around(at + push * 0.8, 1.2 + limb.girth):
 			if is_instance_valid(p) and p.is_in_group("crowd") and not p.held:
 				var on: Vector3 = p.position + push * 0.55
@@ -561,6 +594,49 @@ func swallowed(great: Great) -> void:
 		deep.splash(middle, 2.2, 3.4, 0.7)
 
 
+## The street opens where the Crowd stands thickest, as wide as a cart. Everyone on it
+## goes under, one after the other, and it closes.
+func _open_mouth() -> void:
+	var at := Vector3.INF
+	var thickest := 2
+	for look in 8:
+		var one: Node3D = arms.any(lead.position, MOUTH_REACH if look < 5 else MOUTH_TAIL)
+		if one == null or one.global_position.distance_to(lead.position) < 5.5:
+			continue
+		var about: int = arms.around(one.global_position, 2.0).size()
+		if about < 3:
+			continue
+		# Where it is seen, before where it is not.
+		about += 6 if one.global_position.distance_to(lead.position) < 17.0 else 0
+		if about > thickest:
+			thickest = about
+			at = one.global_position
+	if not at.is_finite():
+		return
+	at.y = 0.0
+	var wide: float = MOUTH[titan.stage]
+	if not in_water(at, 1.0):
+		_pools.insert(0, {"at": at, "r": 0.4, "want": wide, "pace": 9.0, "house": true, "till": 1.1})
+		if deep:
+			deep.splash(at, 1.3, 2.4, 0.6)
+			arms.InkEffects.play(scene.get_tree(), &"endless_litter", at, Vector3.ZERO, wide)
+	_pull(arms.around(at, wide), at, wide, 20 + 3 * titan.stage)
+
+
+func _pull(all: Array, at: Vector3, wide: float, most: int) -> void:
+	var k := 0
+	for p: Variant in all:
+		if k >= most or _going.size() >= 120:
+			return
+		if not is_instance_valid(p) or not p is Person or p.held or p.get_node("Infection").is_dead() or p.position.distance_to(at) > wide:
+			continue
+		Grabs.seize(p)
+		p.held_pose = Figures.RUN
+		# One after the other, as whatever it is goes along under them.
+		_going.append({"who": p, "t": -k / 18.0, "at": p.position, "drawing": -1})
+		k += 1
+
+
 func _drag_under() -> void:
 	var p: Node3D = null
 	for attempt in 4:
@@ -574,9 +650,7 @@ func _drag_under() -> void:
 	var wet := in_water(at)
 	if wet and p is Person and not (p as Person).held:
 		# What has them by the foot is not seen.
-		Grabs.seize(p)
-		(p as Person).held_pose = Figures.RUN
-		_going.append({"who": p, "t": 0.0, "at": at, "drawing": -1})
+		_pull(arms.around(at, 2.6), at, 2.6, 3 + titan.stage)
 		if deep:
 			deep.splash(at, 0.55, 1.0, 0.4)
 	else:
@@ -593,7 +667,7 @@ func _go_under(delta: float) -> void:
 		if not p.held:
 			_going.remove_at(i)
 			continue
-		if now == int(g.drawing):
+		if now == int(g.drawing) or g.t < 0.0:
 			continue
 		g.drawing = now
 		if now >= UNDER:
@@ -629,8 +703,10 @@ func _draw(_delta: float) -> void:
 		if open > 0.1:
 			seen.append(Vector4(e.at.x, e.at.z, float(e.size) * 0.62, e.tilt))
 	var pools := PackedVector4Array()
-	for i in range(maxi(0, _pools.size() - 18), _pools.size()):
+	for i in _pools.size():
 		var pool := _pools[i]
+		if i < _pools.size() - 14 and not pool.has("house") or pools.size() >= 24:
+			continue
 		pools.append(Vector4(pool.at.x, pool.at.z, pool.r, 0))
 	for e in eyes:
 		if pools.size() < 28 and e.late <= 0.0 and e.under <= 0.0:
