@@ -12,8 +12,8 @@ const Grabs := preload("res://scripts/modes/endless/grabs.gd")
 const FRAME := 1.0 / 12.0
 const MOVES := ["pounce", "haunch", "bellow", "retch"]
 ## What he leaves the Colony: Pups when he snaps for himself, followers when called.
-const SPARED_PUPS := 3
-const SPARED := 8
+const SPARED_PUPS := 1
+const SPARED := 6
 const LAST := 4
 const SNAP_GAP := 2.4
 const CALL_GAP := 0.17
@@ -104,12 +104,12 @@ func tick(delta: float) -> void:
 		_beat -= FRAME
 		if snap >= 0:
 			snap = snap + 1 if snap < Poses.SNAP.size() else -1
-	_footfalls()
 	if arms.effects.amount("cannibal"):
 		_call(delta)
-		if arms.effects.amount("cannibal_evolved"):
-			_swallow(delta)
 	_meals(delta)
+	if arms.effects.amount("cannibal_evolved"):
+		_swallow(delta)
+	_footfalls()
 	_spits(delta)
 	_echoes(delta)
 	_make_room(delta)
@@ -212,8 +212,8 @@ func _pick(sim: ColonySim, pups: bool, adults: bool) -> int:
 		if not (pups if pup else adults):
 			continue
 		var score := sim.rat_position(id).distance_squared_to(at)
-		if score < reach and score + (0.0 if pup else 40.0) < best_score:
-			best_score = score + (0.0 if pup else 40.0)
+		if score < reach and score + (0.0 if pup else reach) < best_score:
+			best_score = score + (0.0 if pup else reach)
 			best = id
 	_scan_from = (_scan_from + count) % maxi(1, ids.size())
 	return best
@@ -273,12 +273,12 @@ func _swallow(delta: float) -> void:
 	if _prey:
 		_shake(delta)
 		return
-	if _swallow_left > 0.0 or move != "" or lead.bulk < 1.6:
+	if _swallow_left > 0.0 or lead.bulk < 1.6 or move not in ["", "pounce"]:
 		return
-	_swallow_left = 0.4
+	_swallow_left = 0.12
 	var jaws := mouth()
 	var best: Person
-	var near: float = 1.6 + 0.6 * lead.bulk
+	var near: float = 1.75 + 0.85 * lead.bulk
 	for p in arms.around(jaws, near):
 		if _loose(p) and p.position.distance_to(jaws) < near:
 			near = p.position.distance_to(jaws)
@@ -345,7 +345,7 @@ func _moves(delta: float) -> void:
 		face = Vector3.ZERO
 		lead.pace = 1.0
 		_rest -= delta
-		if _rest <= 0.0 and not calling:
+		if _rest <= 0.0 and not calling and not _prey:
 			_choose()
 		return
 	var row: Dictionary = Poses.MOVES[move]

@@ -73,6 +73,11 @@ func revisit() -> void:
 func exercise() -> void:
 	reparent(get_tree().root)
 	await wait_seconds(1)
+	if "--glutton-check" in OS.get_cmdline_user_args():
+		await preload("res://tests/glutton_flow.gd").exercise(self)
+		print("ENDLESS_GLUTTON checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--landmark-check" in OS.get_cmdline_user_args():
 		await revisit()
 		return

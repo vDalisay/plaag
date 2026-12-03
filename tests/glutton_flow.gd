@@ -1,0 +1,82 @@
+extends RefCounted
+## Opt-in transactions through the playable Endless scene (--endless-check --glutton-check).
+const Crowd := preload("res://scripts/modes/endless/crowd.gd")
+
+
+static func exercise(flow: Node) -> void:
+	var game: Node = flow.scene
+	var rat: CharacterBody3D = game._rat
+	var colony: Colony = game._colony
+	var sim := colony.sim
+	game.next_hand = INF
+	game.quiet_until = INF
+	game._chosen("cannibal")
+	var g: RefCounted = rat.glutton
+	while sim.rat_count() < 10:
+		colony.spawn_pup(rat.position)
+	await flow.wait_seconds(3.4)
+	flow.check(g.eaten > 0 and rat.bulk > 1.0, "One Cannibal stack can grow from ten followers")
+	print("GLUTTON early eaten=", g.eaten, " bulk=", rat.bulk, " followers=", sim.rat_count())
+
+	# A town blow can still take every follower. Feed on a real Crowd corpse to recover.
+	for id in sim.rat_ids():
+		sim.kill_rat(id)
+	flow.check(sim.rat_count() == 0, "Zero followers reached")
+	var meal := Crowd.Corpse.new()
+	game.add_child(meal)
+	meal.position = rat.position
+	meal.meals_left = 1
+	meal.add_to_group("corpses")
+	game._chosen("table")
+	var before: float = rat.swallowed
+	await flow.wait_seconds(colony.feed_time + 1.2)
+	flow.check(meal.eaten and sim.rat_count() > 0 and rat.swallowed > before, "Lone Lead Rat Feeds, births and gains Royal Table weight")
+	print("GLUTTON empty recovery followers=", sim.rat_count(), " meal=", meal.eaten)
+
+	game._chosen("blubber")
+	var health: float = rat.health
+	rat.hit()
+	flow.check(rat.health == health and g._fat_left > 0.0, "Lard absorbs a real blow")
+	game._chosen("cannibal")
+	game._chosen("cannibal")
+	game._chosen("belly")
+	rat.set_bulk(5.6)
+	var band := Crowd.Band.new()
+	band.kind = "market"
+	band.roles = ["baker"]
+	var person: Node3D = game.crowd.recruit(band, g.mouth(), Vector2.ZERO)
+	var toll: int = game.director.dead_count
+	await flow.wait_seconds(1.7)
+	flow.check(g.people > 0 and not person.held and game.director.dead_count > toll, "Bottomless Gullet swallows a living person and pays a death")
+	print("GLUTTON people=", g.people, " toll delta=", game.director.dead_count - toll)
+
+	# Walk a street from its junction. Press into three actual house doors and steer back out.
+	rat.god_mode = true
+	rat.set_bulk(5.6)
+	rat.position = Vector3.ZERO
+	var was := rat.position
+	await _walk(flow, Vector3.RIGHT, 1.4)
+	var lane := was.distance_to(rat.position)
+	flow.check(lane > 3.0, "Full-size Lead Rat can walk the lane")
+	var doors := flow.get_tree().get_nodes_in_group("houses") as Array
+	doors.sort_custom(func(a: House, b: House) -> bool: return a.door_position.length_squared() < b.door_position.length_squared())
+	var escaped := []
+	for h: House in doors.slice(0, 3):
+		rat.position = h.door_position + h.door_normal * 0.85
+		rat.velocity = Vector3.ZERO
+		await _walk(flow, -h.door_normal, 0.6)
+		was = rat.position
+		await _walk(flow, h.door_normal, 0.85)
+		escaped.append(snappedf((rat.position - was).dot(h.door_normal), 0.01))
+	flow.check(escaped.size() == 3 and escaped.min() > 1.0, "Full-size Lead Rat can steer away from each door")
+	print("GLUTTON full bulk=", rat.bulk, " lane=", lane, " door exits=", escaped)
+
+
+static func _walk(flow: Node, dir: Vector3, seconds: float) -> void:
+	for pair in [["move_right", dir.x], ["move_left", -dir.x], ["move_down", dir.z], ["move_up", -dir.z]]:
+		if pair[1] > 0.05:
+			Input.action_press(pair[0], pair[1])
+	await flow.wait_seconds(seconds)
+	for action in ["move_right", "move_left", "move_up", "move_down"]:
+		Input.action_release(action)
+

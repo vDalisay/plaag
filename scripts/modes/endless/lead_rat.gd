@@ -85,11 +85,16 @@ func damage_point(origin: Vector3) -> Vector3:
 func _update_feeding(speed: float, delta: float) -> void:
 	var before := _breed_left
 	super(speed, delta)
-	if glutton and is_feeding and _breed_left > before:
+	if glutton and _breed_left > before:
 		glutton.fed_on_body()
 
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 func hit(damage := 1.0) -> void:
+	if leap_left > 0.0 or god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
+		return
+	if glutton and glutton.padded():
+		_invulnerable_left = invulnerable_time
+		return
 	var director := get_tree().get_first_node_in_group("round_director") as RoundDirector
 	var pressure := clampf(director.vigilance - 4, 0, 12) if director else 0.0
 	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale)

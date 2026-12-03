@@ -114,7 +114,7 @@ func setup(owner_effects: Node) -> void:
 	giants.setup(self)
 
 func gain(key: String) -> void:
-	if key in ["pounce", "cannibal", "haunch", "bellow", "retch"] and not glutton:
+	if key in ["pounce", "cannibal", "haunch", "bellow", "retch", "blubber", "table"] and not glutton:
 		glutton = preload("res://scripts/modes/endless/glutton.gd").new(self)
 		active = true
 	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "pox", "lancet", "fire", "carts", "quarantine",
