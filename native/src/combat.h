@@ -35,6 +35,7 @@ void try_bite_street(SimCore &c, int i, float px, float pz, float r2, float cd_b
 
 CrowdResult query_crowd(const SimCore &c, float cx, float cz, float radius);
 int hit_circle(SimCore &c, float cx, float cz, float radius, bool pups_only, float damage);
+int hit_circles(SimCore &c, const std::vector<std::pair<float, float>> &centres, float radius, float damage);
 int hit_arc(SimCore &c, float ox, float oz, float dx, float dy, float dz, float radius,
 		float half, float feet, bool pups_only, float damage);
 int knockback_circle(SimCore &c, float fx, float fz, float radius, float strength, bool kill_pups, float pup_damage);

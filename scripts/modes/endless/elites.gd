@@ -169,12 +169,10 @@ func _hurt() -> void:
 			colony.hit_rats_in_circle(zone.danger_center, zone.danger_radius)
 		Vfx.play(rites.get_tree(), &"stomp", zone.danger_center)
 		return
-	for id in colony.sim.rat_ids():
-		var at := colony.sim.rat_position(id)
-		for mark in marks:
-			if mark.danger_contains(at):
-				colony.sim.damage_rat(id, 1.0)
-				break
+	var centres := PackedVector3Array()
+	for mark in marks:
+		centres.append(mark.danger_center)
+	colony.sim.hit_circles(centres, marks[0].danger_radius, 1.0)
 	colony.settle()
 	for mark in marks:
 		if mark.danger_contains(rites.lead.damage_point(mark.danger_center)):
