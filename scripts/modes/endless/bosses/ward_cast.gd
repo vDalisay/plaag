@@ -130,7 +130,7 @@ func tick(delta: float) -> bool:
 		hit = true
 		for mark in marks:
 			if kind == "judgement" and (UiKit.reduce_motion() or Settings.effects_level == 0):
-				mark.warn(0.35)
+				mark.warn(1.0)
 			else:
 				mark.burn()
 	var moving := kind in ["executioner", "bell", "wheel"]

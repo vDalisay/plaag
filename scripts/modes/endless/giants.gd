@@ -323,7 +323,9 @@ func _king(delta: float, strike: bool) -> void:
 	var tide_active: bool = arms.titan.form == "tide" and arms.titan.god.rearing()
 	if tide_active:
 		var tide = arms.titan.god
-		rest += tide.heading.cross(Vector3.UP) * (wheel() + tide.width * 0.5 + 2.0)
+		# The crest starts in front of the Lead Rat. Its rear shoulder is
+		# clear even when the great wave spans the whole camera.
+		rest += tide.side() * (wheel() + tide.width * 0.18) - tide.heading * (wheel() + 2.0)
 	king_at = king_at.lerp(rest, 1.0 - exp(-7.0 * delta))
 	if not tide_active and before.distance_to(rest) < hub():
 		king_at = rest + (king_at - rest).limit_length(hub() * 0.34)

@@ -541,7 +541,7 @@ func _judge() -> void:
 	want_wide = "low"
 	_quota = float(share(0.22, 4))
 	if UiKit.reduce_motion() or Settings.effects_level == 0:
-		patch.warn(0.35)
+		patch.warn(1.0)
 	else:
 		patch.burn()
 		shake(1.0)
