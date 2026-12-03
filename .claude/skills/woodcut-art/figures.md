@@ -39,13 +39,15 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 
 - Rim hulls crack on faceted blocks unless normals are averaged by position. `Block` does it; do not use `SurfaceTool.generate_normals` with it.
 - The rim's hull scales with the figure by `0.55 + 0.45 * size`. Set it at the figure's real size and look.
-- A bone rim on paper is invisible; that is right. It shows where the figure stands on black, on roofs and on others. Never thicken it to "read" on paper: the black mass does that.
+- A bone rim on paper is invisible; that is right. It shows where the figure stands on black, on roofs and on others. Never thicken it to "read" on paper: the black mass does that. From far off it is another matter: the page inks 2.5 px on either side of every edge, so a rim under 7 px prints black. Past 39 m of view an Exterminator is printed once more over the finished page (`ink_exterminator_print`) with a rim of 3.4 px however small he is. Put those pixels in the shader (`rim_pixels`; take `abs(PROJECTION_MATRIX[1][1])`, it is negative), never in metres.
+- **Two zooms, one drawing.** The alpha of a tone says what it turns into in the far print (`knife.gd`): `INK_FAR`, `BONE_FAR` and `LINEN_FAR` become the enemy's ink (a whole axe face, a beak, a bell, cage bars, one leg of the hose), `DARK_TO_BONE` opens, bone cuts under 0.08 close. Near: black mass, cream cuts, green only as detail (an edge, a badge, rings, stitches). Far: one green area of 8 x 8 px or more, and the outline.
+- Marks go under the figure by stencil: his shaders write 2; `vfx_area` and `church/light` print where it is not 2.
 - The page pass inks depth steps. Trim floating 0.02-0.06 above the body is enough; more throws its own contour.
 - Normals of trim must be the body's own or a crease line appears through the cut (`flat_tones` for small bone areas).
 - Red needs `r - max(g,b) > 0.30`, else it prints grey; the enemy's ink must be exactly `EnemyInk.KEY`.
 - Enemy figures throw a shadow (`pool(..., true)`); the Colony's small ones do not.
 - `ink_titan` opens a hatched window over the Lead Rat; a lifted figure needs `lift`.
-- The Colony is black. A black boss in it needs a rim of 0.10-0.135 m, and a face: turned up the page he is a black back, so a great figure is never shown more than 1.0-1.5 rad round (`figure.gd` FAR); the mark on the ground says where the blow goes. Film him among 100 rats before believing a gallery on empty paper.
+- The Colony is black. A black boss in it needs a rim of 0.10-0.135 m, and a face: turned up the page he is a black back, so a great figure is never shown more than 1.0-1.5 rad round (`figure.gd` FAR), except in the stroke itself: a drawing named in `AIMED` goes where its mark lies, and those that are `true` are cut again for each quarter (the blade turned to the page, the pipe over his head). Film him among 100 rats before believing a gallery on empty paper.
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.
 
 - A cut printed with the body's shader goes grey and hatched on the shaded side. Cuts and enemy ink on a lit figure belong in a third, unshaded surface (`ink_titan_flat.gdshader`).
