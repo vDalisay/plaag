@@ -185,15 +185,13 @@ static func _out(a: float) -> Vector3:
 
 ## The fur and the bone of him, ready to be inked. Any thread may cut them.
 static func cut() -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
 	var fur := Flesh.new()
 	var bone := Flesh.new()
 	for b: Flesh in [fur, bone]:
 		b.names = names()
-	_body(fur, rng)
+	_body(fur)
 	_kicks(fur, bone)
-	_head(fur, bone, rng)
+	_head(fur, bone)
 	_jaw(fur, bone)
 	for flank: float in [-1.0, 1.0]:
 		_ear(fur, bone, flank)
@@ -204,44 +202,36 @@ static func cut() -> Array:
 	return [fur, bone]
 
 
-static func _body(b: Flesh, rng: RandomNumberGenerator) -> void:
+static func _body(b: Flesh) -> void:
 	b.bind = _trunk
 	for i in RINGS.size() - 1:
 		var heart := Vector3(0, (RINGS[i][1] + RINGS[i + 1][1]) * 0.5, (RINGS[i][0] + RINGS[i + 1][0]) * 0.5)
 		for k in SIDES:
-			b.quad(_ring(RINGS[i], k, SIDES), _ring(RINGS[i], k + 1, SIDES), _ring(RINGS[i + 1], k + 1, SIDES), _ring(RINGS[i + 1], k, SIDES), INK, heart)
+			var tone := Color("958578") if k >= 4 and k < SIDES - 4 else INK
+			b.quad(_coat(RINGS[i], k), _coat(RINGS[i], k + 1), _coat(RINGS[i + 1], k + 1), _coat(RINGS[i + 1], k), tone, heart)
 	for k in SIDES:
-		b.tri(Vector3(0, 0.35, 0.71), _ring(RINGS[0], k, SIDES), _ring(RINGS[0], k + 1, SIDES), INK, Vector3(0, 0.4, 0.3))
-	# The belly has outgrown its fur: bare grey skin low on both flanks, its upper
-	# edge torn into the coat, with pale marks where it stretched.
+		b.tri(Vector3(0, 0.35, 0.71), _coat(RINGS[0], k), _coat(RINGS[0], k + 1), INK, Vector3(0, 0.4, 0.3))
+	# A handful of sweeping cuts, following the coat down the shoulder and haunch.
 	for flank: float in [-1.0, 1.0]:
-		var steps := 13
-		for k in steps:
-			var z0 := lerpf(0.46, -0.24, k / float(steps))
-			var z1 := lerpf(0.46, -0.24, (k + 1.0) / steps)
-			var arch := sin(PI * (k + 0.5) / steps)
-			var top := -0.10 + 0.74 * arch + (0.15 if k % 3 == 1 else 0.0)
-			var low := -0.95
-			var mid := lerpf(top, low, 0.5)
-			var g := 0.012
-			for pair: Array in [[top, mid], [mid, low]]:
-				b.quad(_skin(z0, _side(pair[0], flank), g), _skin(z1, _side(pair[0] - 0.05, flank), g), _skin(z1, _side(pair[1], flank), g), _skin(z0, _side(pair[1], flank), g), GREY, Vector3(0, 0.4, z0))
-			if k % 2 == 0 and k > 1 and k < steps - 2:
-				_leaf(b, z0, _side(top - 0.12, flank), z0 + rng.randf_range(-0.05, 0.05), _side(top - rng.randf_range(0.55, 0.85), flank), rng.randf_range(0.016, 0.026), BONE, 0.024)
-	_tufts(b, rng)
-	# The coat: rows of leaf cuts, longest over the hump, none on the ridge.
-	for row in 9:
-		var z := lerpf(0.52, -0.42, (row + rng.randf_range(0.2, 0.8)) / 9.0)
-		for flank: float in [-1.0, 1.0]:
-			for f in 3:
-				if rng.randf() > 0.72:
-					continue
-				var t := (f + rng.randf_range(0.1, 0.9)) / 3.0
-				var a := _side(PI * 0.5 - lerpf(0.12, 0.92, t), flank)
-				_leaf(b, z, a, minf(0.66, z + rng.randf_range(0.12, 0.22)), a - flank * rng.randf_range(0.0, 0.08), rng.randf_range(0.018, 0.030), BONE, 0.014)
-	# A bald scar over the loins.
-	for k in 3:
-		_leaf(b, 0.30 - 0.07 * k, 1.98, 0.34 - 0.07 * k, 1.60, 0.013, RED, 0.016)
+		for cut: Array in [[-0.36, 1.21, -0.19, 0.87], [-0.31, 1.39, -0.11, 1.05],
+				[0.07, 1.31, 0.38, 0.87], [0.20, 1.37, 0.46, 0.94], [0.32, 1.33, 0.55, 0.77]]:
+			_leaf(b, cut[0], _side(cut[1], flank), cut[2], _side(cut[3], flank), 0.025, BONE, 0.022)
+		# Three stretching creases on the bare paunch.
+		for k in 3:
+			var z := 0.22 - 0.085 * k
+			_leaf(b, z, _side(0.61, flank), z + 0.075, _side(0.16 + 0.04 * k, flank), 0.018, INK, 0.021)
+	_leaf(b, 0.27, 1.95, 0.15, 1.57, 0.022, RED, 0.022)
+
+
+## A ring has a vertex on the edge of the bare belly on each side.
+## Both colours use that very same vertex, even when the gut rolls.
+static func _coat(row: Array, k: int) -> Vector3:
+	var z: float = row[0]
+	var t := clampf((z + 0.35) / 0.94, 0.0, 1.0)
+	var edge := -1.13 + 1.97 * sin(t * PI)
+	var step := mini(k, SIDES - k)
+	var angle := lerpf(PI * 0.5, edge, step / 4.0) if step <= 4 else lerpf(edge, -PI * 0.5, (step - 4.0) / (SIDES * 0.5 - 4.0))
+	return _hide(row, _side(angle, 1.0 if k <= SIDES / 2 else -1.0), 0.0)
 
 
 static func _side(a: float, flank: float) -> float:
@@ -256,25 +246,6 @@ static func _leaf(b: Flesh, z0: float, a0: float, z1: float, a1: float, wide: fl
 	var side := n.cross(tip - from).normalized() * wide
 	b.tri(from, mid + side, mid - side, ink, mid - n)
 	b.tri(tip, mid + side, mid - side, ink, mid - n)
-
-
-## Locks standing off the flanks, the rump and the hump: his edge.
-static func _tufts(b: Flesh, rng: RandomNumberGenerator) -> void:
-	for row in 15:
-		var z := lerpf(0.60, -0.46, (row + rng.randf_range(0.2, 0.8)) / 15.0)
-		for a: float in ([0.02, PI - 0.02] if row % 2 else [0.30, PI - 0.30]):
-			a += rng.randf_range(-0.12, 0.12)
-			var long := rng.randf_range(0.12, 0.20)
-			var wide := rng.randf_range(0.045, 0.065)
-			var from := _skin(z, a, -0.014)
-			var n := _out(a)
-			var back := Vector3(0, 0, 1)
-			var side := n.cross(back).normalized()
-			var tip := from + back * long + n * long * rng.randf_range(0.30, 0.60)
-			var foot := from + back * long * 0.2
-			b.tri(foot + side * wide, tip, from - back * wide * 1.4, INK, from - n)
-			b.tri(foot - side * wide, tip, from - back * wide * 1.4, INK, from - n)
-			b.tri(foot + side * wide, foot - side * wide, tip, INK, from + n * 0.2)
 
 
 ## What was swallowed is not done: a small hand against the skin from inside.
@@ -295,13 +266,13 @@ static func _kicks(fur: Flesh, bone: Flesh) -> void:
 		bone.gem(at + out * 0.185, out, 0.036, BONE)
 
 
-static func _head(fur: Flesh, bone: Flesh, rng: RandomNumberGenerator) -> void:
+static func _head(fur: Flesh, bone: Flesh) -> void:
 	fur.on("head")
 	bone.on("head")
 	for i in SKULL.size() - 1:
 		var heart := Vector3(0, SKULL[i][1], (SKULL[i][0] + SKULL[i + 1][0]) * 0.5)
 		for k in 14:
-			fur.quad(_ring(SKULL[i], k, 14), _ring(SKULL[i], k + 1, 14), _ring(SKULL[i + 1], k + 1, 14), _ring(SKULL[i + 1], k, 14), INK, heart)
+			fur.quad(_ring(SKULL[i], k, 14), _ring(SKULL[i], k + 1, 14), _ring(SKULL[i + 1], k + 1, 14), _ring(SKULL[i + 1], k, 14), Shrouds.LINEN if i >= 6 else INK, heart)
 	for k in 14:
 		fur.tri(Vector3(0, 0.39, -1.10), _ring(SKULL[-1], k, 14), _ring(SKULL[-1], k + 1, 14), INK, Vector3(0, 0.4, -0.9))
 	for i in range(2, SKULL.size() - 2):
@@ -310,7 +281,7 @@ static func _head(fur: Flesh, bone: Flesh, rng: RandomNumberGenerator) -> void:
 			var a1 := lerpf(-PI + 0.5, -0.5, (k + 1) / 5.0)
 			fur.quad(_hide(SKULL[i], a0, 0.004), _hide(SKULL[i], a1, 0.004), _hide(SKULL[i + 1], a1, 0.004), _hide(SKULL[i + 1], a0, 0.004), RED, Vector3(0, SKULL[i][1], SKULL[i][0]))
 	# A drinker's nose.
-	fur.gem(Vector3(0, 0.425, -1.085), Vector3(0, 0.45, -1).normalized(), 0.085, RED)
+	fur.gem(Vector3(0, 0.434, -1.10), Vector3(0, 0.55, -1).normalized(), 0.105, INK)
 	for flank: float in [-1.0, 1.0]:
 		# Small greedy eyes under a black lid.
 		var up := _side(PI * 0.5 - 0.70, flank)
@@ -324,19 +295,13 @@ static func _head(fur: Flesh, bone: Flesh, rng: RandomNumberGenerator) -> void:
 		# Cuts down the snout and over the cheek.
 		for cut: Array in [[-0.70, 0.30, -0.60, 0.36, 0.016], [-0.90, 0.34, -0.76, 0.22, 0.016], [-0.98, 0.62, -0.87, 0.46, 0.013], [-0.72, 1.08, -0.60, 1.00, 0.020], [-0.66, 0.72, -0.56, 0.70, 0.018]]:
 			_leaf(fur, cut[0], _side(PI * 0.5 - float(cut[1]), flank), cut[2], _side(PI * 0.5 - float(cut[3]), flank), cut[4], BONE, 0.010, SKULL)
-		# Upper teeth, over the lip and out to the side.
-		for k in 3:
-			var z := lerpf(-0.72, -0.96, k / 2.0)
-			var root := _skin(z, _side(-0.35, flank), -0.01, SKULL)
-			var long: float = [0.15, 0.10, 0.15][k]
-			bone.tube([root, root + Vector3(flank * long * 0.55, -long * 0.5, -0.01), root + Vector3(flank * long * 0.62, -long * 1.15, -0.015)], [0.046, 0.038, 0.005], BONE, 5)
 		# The two great ones in front.
 		var from := Vector3(flank * 0.056, 0.365, -1.03)
 		var long := 0.24 if flank < 0.0 else 0.20
 		bone.tube([from, from + Vector3(flank * 0.008, -0.01, -0.11), from + Vector3(flank * 0.012, -long * 0.5, -0.17), from + Vector3(flank * 0.02, -long, -0.165)], [0.052, 0.056, 0.054, 0.026], BONE, 5)
-		for k in 4:
+		for k in 3:
 			var whisker := _skin(-0.99, _side(0.25 + 0.2 * k, flank), 0.004, SKULL)
-			bone.tri(whisker - Vector3(0, 0, 0.010), whisker + Vector3(0, 0, 0.010), whisker + Vector3(flank * (0.34 - 0.03 * k), 0.08 + 0.05 * k, -0.10 + 0.09 * k), BONE, whisker + Vector3.DOWN)
+			bone.tri(whisker - Vector3(0, 0, 0.016), whisker + Vector3(0, 0, 0.016), whisker + Vector3(flank * (0.34 - 0.035 * k), 0.07 + 0.045 * k, -0.115 + 0.125 * k), BONE, whisker + Vector3.DOWN)
 		# Jowls.
 		var jowl := "jowl_l" if flank < 0.0 else "jowl_r"
 		fur.on(jowl)
@@ -346,14 +311,6 @@ static func _head(fur: Flesh, bone: Flesh, rng: RandomNumberGenerator) -> void:
 			var p := at + Vector3(flank * (0.150 - 0.012 * k), 0.06 - 0.035 * k, 0.05 - 0.055 * k)
 			fur.tri(p + Vector3(0, 0.012, 0.075), p + Vector3(flank * 0.012, 0.020, -0.01), p + Vector3(flank * 0.012, -0.018, -0.01), BONE, at)
 		fur.on("head")
-	for k in 7:
-		# A crest of locks between the ears.
-		var a := PI * 0.5 + rng.randf_range(-0.7, 0.7)
-		var from := _skin(-0.58 + 0.05 * (k % 3), a, -0.01, SKULL)
-		var n := _out(a)
-		var tip := from + Vector3(0, 0, 0.17) + n * 0.09
-		var side := n.cross(Vector3.BACK).normalized() * 0.045
-		fur.tri(from + side, from - side, tip, INK, from - n)
 
 
 ## A trough of teeth, wider and longer than the snout over it.
@@ -370,9 +327,9 @@ static func _jaw(fur: Flesh, bone: Flesh) -> void:
 		var wide := signf(cos(a)) * pow(absf(cos(a)), 0.72)
 		var far := pow(sin(a), 0.80)
 		var y := 0.315 + 0.075 * pow(absf(cos(a)), 2.0) - 0.02 * far
-		lip.append(Vector3(wide * 0.335, y, -0.58 - far * 0.66))
-		gum.append(Vector3(wide * 0.270, y - 0.005, -0.58 - far * 0.575))
-		keel.append(Vector3(wide * 0.23, 0.185, -0.58 - far * 0.50))
+		lip.append(Vector3(wide * 0.245, y, -0.58 - far * 0.66))
+		gum.append(Vector3(wide * 0.200, y - 0.005, -0.58 - far * 0.575))
+		keel.append(Vector3(wide * 0.16, 0.185, -0.58 - far * 0.50))
 	var heart := Vector3(0, 0.28, -0.80)
 	for k in n:
 		fur.quad(lip[k], lip[k + 1], keel[k + 1], keel[k], INK, heart)
@@ -382,7 +339,7 @@ static func _jaw(fur: Flesh, bone: Flesh) -> void:
 	fur.tri(lip[0], keel[0], Vector3(0, 0.22, -0.56), INK, heart)
 	fur.tri(lip[n], keel[n], Vector3(0, 0.22, -0.56), INK, heart)
 	# Teeth: leaning outward, so that from above they ring the snout.
-	var high := [0.12, 0.20, 0.15, 0.27, 0.17, 0.0, 0.0, 0.16, 0.25, 0.14, 0.22, 0.12]
+	var high := [0.10, 0.13, 0.0, 0.0, 0.15, 0.10]
 	for k in high.size():
 		var t := 1.2 + k * (n - 2.4) / (high.size() - 1.0)
 		var i := int(t)
@@ -422,7 +379,7 @@ static func _ear(fur: Flesh, bone: Flesh, flank: float) -> void:
 	var out := Vector3(flank * 0.88, 0.36, 0.40)
 	out = (out - face * out.dot(face)).normalized()
 	var across := face.cross(out)
-	var r := 0.165
+	var r := 0.193
 	var torn := flank > 0.0
 	var rim: Array[Vector3] = []
 	var mid := root + out * r * 0.86
@@ -436,16 +393,14 @@ static func _ear(fur: Flesh, bone: Flesh, flank: float) -> void:
 		fur.tri(mid - face * 0.06, rim[k], rim[m], INK, mid + face)
 		fur.tri(mid + face * 0.004, rim[k], rim[m], INK, mid - face)
 	fur.tube([root - out * 0.06 - face * 0.03, mid - out * r * 0.5 - face * 0.03], [0.07, 0.06], INK, 6)
-	var from := mid - out * r * 0.62 + face * 0.02
-	for k in 5:
-		var a := lerpf(-0.80, 0.80, k / 4.0)
-		var long := r * (1.40 - 0.50 * absf(a)) * (0.94 if k % 2 else 1.0)
-		var dir := out * cos(a) + across * sin(a)
-		var side := face.cross(dir) * 0.033
-		var tip := from + dir * long + face * 0.016
-		var belly := from + dir * long * 0.66 + face * 0.022
-		fur.tri(from + dir * r * 0.22, belly + side, belly - side, BONE, belly - face)
-		fur.tri(tip, belly + side, belly - side, BONE, belly - face)
+	# One cupped, bare ear. A single dark fold leaves a large clean inner shape.
+	for k in n:
+		var inset := mid.lerp(rim[k], 0.74) + face * 0.017
+		var next := mid.lerp(rim[(k + 1) % n], 0.74) + face * 0.017
+		bone.tri(mid + face * 0.019, inset, next, BONE, mid - face)
+	var fold := mid + face * 0.026
+	fur.tri(fold - out * 0.09 - across * 0.03, fold + across * 0.062,
+			fold + out * 0.095 + across * 0.045, INK, mid - face)
 
 
 static func _legs(fur: Flesh, bone: Flesh, flank: float) -> void:
@@ -460,7 +415,17 @@ static func _legs(fur: Flesh, bone: Flesh, flank: float) -> void:
 		fur.tri(p + Vector3(0, 0.02, -0.03), p + Vector3(0, 0.0, 0.03), p + Vector3(flank * 0.035, -0.075, 0.0), BONE, p - Vector3(flank, 0.5, 0))
 	fur.on(paw)
 	bone.on(paw)
-	Rats._foot(fur, bone, {"fur": INK}, hand, Vector3(flank * 0.34, 0, -1.0).normalized(), 0.20, true, 0.0)
+	var palm := hand + Vector3(flank * 0.035, 0.012, -0.065)
+	bone.tube([hand + Vector3.BACK * 0.04, hand, palm, palm + Vector3.FORWARD * 0.06], [0.041, 0.065, 0.09, 0.048], BONE, 8)
+	for digit in 4:
+		var spread := (digit - 1.5) / 1.5
+		var knuckle := palm + Vector3(flank * spread * 0.061, 0, -0.041)
+		var direction := Vector3(flank * (0.32 + 0.54 * spread), 0, -1.0).normalized()
+		var reach := 0.21 - 0.055 * absf(spread)
+		bone.tube([knuckle, knuckle + direction * reach * 0.63 + Vector3.UP * 0.017,
+				knuckle + direction * reach, knuckle + direction * (reach + 0.025) + Vector3.DOWN * 0.016],
+				[0.028, 0.025, 0.019, 0.005], BONE, 6)
+
 	var hip := Vector3(flank * 0.32, 0.34, 0.34)
 	var heel := place_of(foot)
 	fur.bind = _limb("hips", foot, hip, heel)
@@ -492,7 +457,16 @@ static func _tail(bone: Flesh) -> void:
 		var i := mini(k / 2, TAIL - 1)
 		path.append(tail_at(i).lerp(tail_at(i + 1), (k - i * 2) * 0.5))
 	path[0] -= Vector3(0, 0, 0.05)
-	Rats.ringed(bone, path, 0.098, 0.020, true)
+	var widths := []
+	for k in path.size():
+		widths.append(lerpf(0.090, 0.008, k / float(path.size() - 1)))
+	bone.tube(path, widths, Shrouds.LINEN, 10)
+	# Fine transverse creases on one side of the continuous, naked tail.
+	for k in range(2, path.size() - 2, 2):
+		var at := path[k]
+		var w: float = widths[k]
+		bone.tri(at + Vector3(-0.88 * w, 0.49 * w, 0), at + Vector3(0, 1.08 * w, 0.014),
+				at + Vector3(0.66 * w, 0.79 * w, -0.004), INK, at - Vector3.UP)
 
 
 # ------------------------------------------------------------------- what he brings up

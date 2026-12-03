@@ -218,6 +218,8 @@ func _heading_line() -> String:
 
 
 func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks: Dictionary) -> void:
+	if perk.archetype == "Glutton" and DisplayServer.get_name() != "headless":
+		preload("res://scripts/modes/endless/king.gd").prepare()
 	var n := int(stacks.get(perk.id, 0))
 	var info := {"perk": perk, "have": n, "need": perk.max_stacks, "partner": null, "partner_have": 0, "partner_need": 0, "awakens": ""}
 	var lines := [[perk.text, false]]

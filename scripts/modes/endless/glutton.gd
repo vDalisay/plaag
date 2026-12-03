@@ -133,7 +133,7 @@ func _fed(weight: float) -> void:
 
 
 func mouth() -> Vector3:
-	return lead.position + _look() * 0.85 * lead.bulk
+	return lead.position + _look() * 1.27 * lead.bulk
 
 
 func _look() -> Vector3:
@@ -242,7 +242,8 @@ func _meals(delta: float) -> void:
 				m.from = m.at
 		else:
 			m.hop += delta / 0.20
-			m.at = (m.from as Vector3).lerp(jaws, minf(1.0, m.hop))
+			var bite_at := king.mouth() as Vector3 if king else jaws
+			m.at = (m.from as Vector3).lerp(bite_at, minf(1.0, m.hop))
 			gape = maxi(gape, 2 if float(m.hop) > 0.4 else 1)
 			if float(m.hop) >= 1.0:
 				meals.remove_at(i)
@@ -250,7 +251,7 @@ func _meals(delta: float) -> void:
 				continue
 		if king:
 			var t := clampf(float(m.hop), 0.0, 1.0)
-			var y: float = sin(t * PI) * 0.8 + t * 0.35 * lead.bulk
+			var y: float = sin(t * PI) * 0.8
 			var grown := 0.62 if m.pup else 0.95
 			arms.figures.draw_body("rat", m.at + Vector3.UP * y, float(m.get("yaw", 0.0)), 0.0, grown, 0.5 * (1.0 - t) if t > 0.0 else 0.0)
 	if meals.size() and gape == 0 and (meals[0].at as Vector3).distance_squared_to(jaws) < 9.0 + lead.bulk * lead.bulk:
@@ -408,9 +409,12 @@ func _strike() -> void:
 			_blow(at, wide, _power(1.3 + 0.35 * stacks), "pounce", 12.0, 3)
 			_stun(at, wide * 1.5, 1.0, 6.0)
 			if king:
-				arms.thud_left = 0.0
-				arms.thud(at, wide * 1.15, 1, 0.12 + 0.05 * lead.bulk)
-				arms.InkEffects.play(tree, &"giant_land", at, _aim, lead.bulk * 1.15)
+				# Split the paving beyond the planted hands. Leave the body clear on the impact drawing.
+				var landing := at + _aim * lead.bulk * 0.8
+				arms.InkEffects.play(tree, &"endless_wave", landing, _aim, wide)
+				arms.InkEffects.mark(tree, &"crack", landing, atan2(_aim.x, _aim.z), wide * 0.54, 2.4)
+				arms.InkEffects.play(tree, &"giant_land", landing, _aim, lead.bulk * 0.75)
+				GameFeel.shake_camera(tree, 0.12 + 0.05 * lead.bulk)
 				if far:
 					for k in 5:
 						var a := TAU * k / 5.0 + 0.4

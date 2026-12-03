@@ -10,8 +10,8 @@ const Figures := preload("res://scripts/modes/endless/street_figures.gd")
 const FRAME := 1.0 / 12.0
 ## The smallest he is drawn, against the cut.
 const CUB := 0.88
-const CROWN := "M0 24 L-2.4 4.4 L7 11 L14 -1 L16 -1 L23 11 L32.4 4.4 L30 24 Q15 28.6 0 24Z"
-const CROWN_FACE := "M2.8 21.6 L1.4 9.4 L8 14.8 L15 4.2 L22 14.8 L28.6 9.4 L27.2 21.6 Q15 25.4 2.8 21.6Z"
+const CROWN := "M2 25 L-1 8 L7 12 L10 0 L17 10 L25 2 L23 12 L32 6 L28 22 Q16 27 2 25Z"
+const CROWN_FACE := "M4 22 L2 12 L9 16 L11 5 L17 14 L22 8 L20 16 L28 11 L26 20 Q16 24 4 22Z"
 const GOLD := "#e0a92c"
 const LINE := "res://shaders/ink/lead_outline.gdshader"
 const MASK := "res://shaders/ink/lead_mask.gdshader"
@@ -47,7 +47,7 @@ var _blade: Array[ShaderMaterial] = []
 
 ## Cut off the main thread as soon as the first Perk of his is on offer.
 static func prepare() -> void:
-	if _task < 0:
+	if _task < 0 and _cut.is_empty():
 		_task = WorkerThreadPool.add_task(func() -> void: _cut = Meshes.cut())
 
 
@@ -60,8 +60,9 @@ func _init(of: RefCounted) -> void:
 
 
 func _ready() -> void:
-	if _cut.is_empty():
+	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	bones = Meshes.skeleton()
 	for i in bones.get_bone_count():
 		_ids[bones.get_bone_name(i)] = i
@@ -71,7 +72,7 @@ func _ready() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (_cut[k] as Meshes.Flesh).arrays())
 	_body = _skin(mesh)
 	_body.set_surface_override_material(0, _ink(Figures.BONE, 0.048))
-	_body.set_surface_override_material(1, _ink(Figures.INK, 0.022))
+	_body.set_surface_override_material(1, _ink(Figures.INK, 0.014))
 	var line := _outline()
 	if line:
 		var edge := _skin(mesh)
@@ -117,11 +118,11 @@ func _ink(rim: Color, width: float) -> ShaderMaterial:
 	body.shader = Figures.BODY
 	body.set_shader_parameter("flat_tones", true)
 	var last := body
-	for pass_at in (1 if ResourceLoader.exists(LINE) else 2):
+	for pass_at in (1 if rim == Figures.INK or ResourceLoader.exists(LINE) else 2):
 		var edge := ShaderMaterial.new()
 		edge.shader = Figures.RIM
 		edge.set_shader_parameter("tint", rim if pass_at == 0 else Meshes.RED)
-		edge.set_meta(&"width", width if pass_at == 0 else 0.105)
+		edge.set_meta(&"width", width if pass_at == 0 else 0.062)
 		last.next_pass = edge
 		last = edge
 	last = body
@@ -159,7 +160,7 @@ func _make_crown() -> void:
 		return          # chain_marks.gd draws it at `head`
 	_crown = Sprite3D.new()
 	_crown.texture = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 1.6], [CROWN_FACE, GOLD, 0.0]], 5.0)
-	_crown.pixel_size = 0.0030
+	_crown.pixel_size = 0.00190
 	_crown.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_crown.no_depth_test = true
 	_crown.shaded = false
@@ -277,9 +278,9 @@ func _stand(pose: Dictionary, feet: Dictionary, now: int, f: float) -> void:
 ## when he is more. The gut is a drawing behind.
 func _walk(pose: Dictionary, feet: Dictionary, f: float) -> void:
 	var stride: float = logic.stride()
-	var u := floorf(fposmod(logic.walked / stride, 1.0) * 6.0) / 6.0
+	var u := floorf(fposmod(logic.walked / stride, 1.0) * 8.0) / 8.0
 	var amp := lerpf(0.26, 0.20, f)
-	var offs := {"paw_l": lerpf(0.0, 0.0, f), "paw_r": lerpf(0.10, 0.5, f), "foot_l": lerpf(0.5, 0.45, f), "foot_r": lerpf(0.6, 0.95, f)}
+	var offs := {"paw_l": 0.0, "paw_r": lerpf(0.10, 0.5, f), "foot_l": lerpf(0.5, 0.45, f), "foot_r": lerpf(0.6, 0.95, f)}
 	for key: String in offs:
 		var t := fposmod(u + offs[key], 1.0)
 		if t < 0.55:
@@ -289,14 +290,15 @@ func _walk(pose: Dictionary, feet: Dictionary, f: float) -> void:
 			feet[key] = Vector3(0, sin(q * PI) * lerpf(0.10, 0.17, f), lerpf(amp, -amp, q))
 	var side := sin(TAU * u)
 	var late := sin(TAU * (u - 0.17))
-	var dip := absf(cos(TAU * u))
+	# Two drawings under load, then the shoulder heaves off the planted hand.
+	var dip: float = [1.0, 0.92, 0.30, 0.04][int(u * 8.0) % 4]
 	var leap := sin(TAU * u)
 	pose.merge({
-		"y": lerpf(0.05 * leap, 0.055 - 0.085 * dip, f), "s": 1.0 + lerpf(0.05 * leap, 0.06 - 0.10 * dip, f),
-		"p": lerpf(7.0 * cos(TAU * u), -2.0, f), "r": 9.0 * side * f, "w": -7.0 * side * f,
+		"x": 0.080 * side * f, "y": lerpf(0.05 * leap, 0.065 - 0.135 * dip, f), "s": 1.0 + lerpf(0.05 * leap, 0.06 - 0.16 * dip, f),
+		"p": lerpf(7.0 * cos(TAU * u), -2.0, f), "r": 13.0 * side * f, "w": -7.0 * side * f,
 		"hp": lerpf(-10.0 * cos(TAU * u), 0.0, f), "hw": 9.0 * side * f, "cw": -5.0 * side * f, "cp": lerpf(8.0 * cos(TAU * u), 0.0, f),
 		"dw": 5.0 * side * f, "dr": -8.0 * late * f, "dp": 4.0 + 4.0 * dip * f, "j": 4.0 + 5.0 * dip * f,
-		"gut": 1.0 + 0.10 * f * (1.0 - 2.0 * absf(cos(TAU * (u - 0.17)))), "gx": -0.075 * late * f, "jowl": 1.0 + 0.16 * f * dip,
+		"gut": 1.0 + 0.10 * f * (1.0 - 2.0 * absf(cos(TAU * (u - 0.17)))), "gx": -0.11 * late * f, "jowl": 1.0 + 0.16 * f * dip,
 		"ears": 8.0 + 10.0 * dip, "tl": -lerpf(5.0, 11.0, f) * sin(TAU * (u - 0.22)), "tp": 6.0}, true)
 
 func _mouthful(pose: Dictionary, move: String) -> void:
@@ -314,11 +316,16 @@ func _mouthful(pose: Dictionary, move: String) -> void:
 
 
 func _apply(pose: Dictionary, feet: Dictionary, f: float, move: String, k: int) -> void:
-	var s: float = pose.get("s", 1.0)
+	var calm := UiKit.reduce_motion()
+	if calm:
+		# Hold the mouth and planted limbs as the tell. Take the roll, spin and bounce out.
+		pose["w"] = 0.0
+		pose["r"] = pose.get("r", 0.0) if move == "die" else 0.0
+		pose["gx"] = 0.0
+		pose["x"] = 0.0
+		pose["y"] = 0.0
+	var s: float = 1.0 if calm else pose.get("s", 1.0)
 	var wide := 1.0 + (1.0 - s) * 0.55
-	if UiKit.reduce_motion() and move == "":
-		s = 1.0
-		wide = 1.0
 	var root := _turned(pose.get("p", 0.0), pose.get("w", 0.0), pose.get("r", 0.0))
 	var at := Meshes.place_of("root") + Vector3(pose.get("x", 0.0), float(pose.get("y", 0.0)) - 0.36 * (1.0 - s) - 0.05 * (1.0 - f), pose.get("z", 0.0))
 	_bone("root", at, root, Vector3(wide, s, 1.0 + (1.0 - s) * 0.30))
@@ -327,7 +334,7 @@ func _apply(pose: Dictionary, feet: Dictionary, f: float, move: String, k: int) 
 	_bone("neck", Vector3.INF, _turned(pose.get("np", 0.0), pose.get("nw", 0.0), 0.0))
 	# He has not got his head's size yet, and then the head has not got his.
 	var skull := lerpf(0.92, 1.18, f) * lerpf(1.0, 0.94, smoothstep(3.2, 5.6, size))
-	_bone("head", Meshes.place_of("head") - Meshes.place_of("neck") + Vector3(0, 0, 0.05 * (1.0 - f)), _turned(pose.get("dp", 0.0), pose.get("dw", 0.0), pose.get("dr", 0.0)), Vector3.ONE * skull)
+	_bone("head", Meshes.place_of("head") - Meshes.place_of("neck") + Vector3(0, 0, 0.05 * (1.0 - f)), _turned(pose.get("dp", 0.0), pose.get("dw", 0.0), pose.get("dr", 0.0)), Vector3(1.0, 1.0, 1.52) * skull)
 	_bone("jaw", Vector3.INF, _turned(-float(pose.get("j", 0.0)), 0.0, 0.0), Vector3.ONE * lerpf(0.76, 1.0, f))
 	var tongue: Array = pose.get("tongue", [0.0, 1.0])
 	_bone("tongue", Vector3.INF, _turned(-float(tongue[0]), 0.0, 0.0), Vector3(1, 1, tongue[1]))
@@ -348,12 +355,12 @@ func _apply(pose: Dictionary, feet: Dictionary, f: float, move: String, k: int) 
 	_tail(pose, f, move)
 	_kick()
 	var hop := 0.0
-	if move != "" and _died < 0.0:
+	if move != "" and _died < 0.0 and not calm:
 		var air: Array = Poses.MOVES[move].air
 		if k >= int(air[0]) and k < int(air[1]):
 			var t := (k - int(air[0]) + 0.6) / (int(air[1]) - int(air[0]) + 0.2)
 			hop = sin(t * PI) * (0.55 + 0.35 * size)
-	position.y = 0.0 if UiKit.reduce_motion() else hop
+	position.y = hop
 	_spot.visible = hop > 0.0
 	if hop > 0.0:
 		_spot.global_transform = Transform3D(Basis(Vector3.UP, PI + _turn).scaled(Vector3.ONE * size * 0.75), lead.global_position + Vector3.UP * 0.07)
@@ -407,6 +414,8 @@ func _tail(pose: Dictionary, f: float, move: String) -> void:
 	var drag := rad_to_deg(_sag) * -0.12 if move == "" else 0.0
 	for k in Meshes.TAIL:
 		var curl := bend * (0.5 if k == 0 else 1.0) + drag
+		if move == "":
+			curl += lerpf(3.0, 8.0, k / float(Meshes.TAIL))
 		if move == "" and k > 0:
 			curl += 5.0 * sin(_drawn * 0.52 - k * 0.9)
 		var up := 0.0
@@ -461,7 +470,7 @@ func _wear(f: float, scl: float) -> void:
 		_crown.position = top * Vector3(0.06, 0.26, 0.06) + Vector3.UP * 0.04
 		_crown.visible = visible
 		# It was made for an ordinary Lead Rat.
-		_crown.scale = Vector3.ONE * lerpf(1.0, 0.50, smoothstep(1.0, 5.0, size))
+		_crown.scale = Vector3.ONE * lerpf(1.0, 0.44, smoothstep(1.0, 5.0, size))
 	_slurp.visible = logic.snap >= 0 and logic.snap < 4 and logic.move == ""
 	if _slurp.visible:
 		var jaw := bones.get_bone_global_pose(_ids["jaw"])
