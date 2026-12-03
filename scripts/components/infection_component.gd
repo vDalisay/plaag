@@ -18,6 +18,7 @@ signal died                # value reached 100
 signal value_changed(value: float)
 ## A Bite landed (UX pass): the Infection it added at once (after gain_multiplier).
 signal bitten(chunk: float)
+signal struck(until: int)
 ## Emitted when an entity with cleanse_rate > 0 has its Cleanse overwhelmed
 ## (base_rate + bonus_rate > cleanse_rate) after previously resisting.
 signal cleanse_broken
@@ -46,6 +47,7 @@ const HIT_MS := 167
 func _mark_hit(amount: float) -> void:
 	if amount > 0.0 and ward_left <= 0.0 and Run.mode == "endless":
 		struck_until = Time.get_ticks_msec() + HIT_MS
+		struck.emit(struck_until)
 
 var ward_left := 0.0
 var _phase := 0

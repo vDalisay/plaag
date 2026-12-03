@@ -606,7 +606,8 @@ func on_lead_snatched(at: Vector3, way: Vector3) -> void:
 
 ## The Lead Rat is hit: red cuts across the edges of the page.
 func on_lead_wounded() -> void:
-	if _mouth != null:
+	# Endless shows the edge facing the blow in WorldOverlay.
+	if _mouth != null and Run.mode != "endless":
 		_mouth.wound()
 
 

@@ -508,13 +508,15 @@ func _new_person() -> Person:
 	p.add_to_group("townsfolk")  # the director registers whoever enters in this group
 	add_child(p)
 	p.infection.died.connect(_fall.bind(p))
-	p.infection.bitten.connect(_band_struck.bind(p))
+	p.infection.struck.connect(_band_struck.bind(p))
 	return p
 
 
-func _band_struck(_amount: float, p: Person) -> void:
+func _band_struck(until: int, p: Person) -> void:
 	if p.band:
-		p.band.struck_until = p.infection.struck_until
+		p.band.struck_until = until
+		if p.bitten_at < 0.0:
+			p.bitten_at = _clock
 
 
 func leave(p: Person) -> void:

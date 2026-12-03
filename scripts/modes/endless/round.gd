@@ -527,6 +527,7 @@ func _chosen(id: String, from_hand := false) -> void:
 func grant_trophy(id: String) -> void:
 	if not perks.has(id) or not open_perk(perks[id]):
 		director.bones += 3
+		$HUD.toast("3 Bones")
 		return
 	grant_perk(id)
 	lean.pull(perks[id].archetype, RITE_PULL)
