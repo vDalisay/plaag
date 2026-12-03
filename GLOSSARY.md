@@ -206,8 +206,16 @@ Deaths in **Endless** that follow one another without a gap. Each tier of the Ch
 _Avoid_: Combo, streak, multiplier
 
 **Volley**:
-Bolts the garrison shoots into an **Endless** street from its fourth minute on, in patches marked on the ground first. They come closer together and bite harder the longer the run lasts.
-_Avoid_: Barrage, arrow rain
+Arrows a company of **Archers** shoots into an **Endless** street, in patches marked on the ground first. Volleys come closer together and bite harder the longer the run lasts, and a company that is dead or broken shoots none.
+_Avoid_: Barrage, arrow rain, bolts
+
+**Archers**:
+A company of hooded bowmen in **Endless** who stand off behind shields or on a roof and shoot **Volleys** on their captain's flag. They draw knives once the **Colony** is among them. More companies come, sooner, the longer the run lasts.
+_Avoid_: Garrison, crossbowmen, bowmen
+
+**Trebuchet**:
+An engine a crew wheels into an **Endless** street to throw stones, burning barrels and hives at marked ground. What lands breaks houses and kills the town's own people too. Its crew can be killed and the engine gnawed until it collapses.
+_Avoid_: Catapult, siege engine, mortar
 
 **Giant**:
 A great rat in **Endless** fed by births once the **Colony** holds 320 followers. There can be six of growing size.

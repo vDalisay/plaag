@@ -8,7 +8,7 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const CutFigures := preload("res://scripts/modes/endless/archer_figures.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const STREET := 11              # in a company: two ranks of five and the captain
-const ROOF := 7
+const ROOF := 6
 const COLUMNS := 5
 const FILE := 1.22              # between neighbours
 const REACH := 40.0             # they shoot this far
@@ -174,7 +174,7 @@ func muster_roof() -> bool:
 	c.anchor = best.door_position
 	c.front = best.door_normal
 	for k in ROOF:
-		var x := (k - (ROOF - 1) * 0.5) * minf(1.15, (best._roof_length - 1.6) / ROOF)
+		var x := (k - (ROOF - 1) * 0.5) * minf(1.75, (best._roof_length - 1.0) / ROOF)
 		var ground := best.visual.global_transform * Vector3(x, 0, best._roof_depth * 0.5 + 0.9)
 		ground.y = 0.0
 		var flat: Vector2 = crowd.colony.nav.resolve_xy(Vector2(ground.x, ground.z))
@@ -338,7 +338,8 @@ func _look(c: Company) -> bool:
 	if c.house != null:
 		if c.house.has_meta("broken") or c.house.is_dead_house():
 			touched = 99
-	if touched >= mini(3, maxi(1, c.members.size() / 3)) or far < 3.2 and c.house == null:
+	var few: bool = c.members.size() <= 2 and c.band.waiting <= 0
+	if few or touched >= mini(3, maxi(1, c.members.size() / 3)) or far < 3.2 and c.house == null:
 		_break(c)
 		return false
 	if c.phase != SET:
@@ -488,9 +489,9 @@ func _perch(c: Company, p: Person, t: float) -> Vector3:
 	var h := c.house
 	if not is_instance_valid(h) or h.visual == null:
 		return Vector3.ZERO
-	var x := (p.slot.x - (ROOF - 1) * 0.5) * minf(1.15, (h._roof_length - 1.6) / ROOF)
+	var x := (p.slot.x - (ROOF - 1) * 0.5) * minf(1.75, (h._roof_length - 1.0) / ROOF)
 	t = floorf(t * 8.0) / 8.0
-	var up := lerpf(1.0, 0.30 + 0.16 * p.slot.y, t)
+	var up := lerpf(1.0, 0.16 + 0.10 * p.slot.y, t)
 	var local := h._roof_base + Vector3(x, h._roof_rise * up + 0.05 - 1.7 * maxf(0.0, 1.0 - t * 3.0), h._roof_depth * 0.5 * (1.0 - up))
 	return h.visual.global_transform * local - p.position
 

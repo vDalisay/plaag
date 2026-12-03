@@ -30,7 +30,7 @@ The Chain is the escalation the player can see. It multiplies the street weapons
 
 Hands are banked instead of dealt on every level. The gap between them grows from a few seconds to twenty-four, and one hand can grant three Perks. A run keeps its choices and loses its interruptions.
 
-A full build kills every Band before it can strike, so the Crowd alone cannot end a strong run. Volleys can: the garrison shoots marked patches of the street from 3:20 on, faster and harder the longer the run lasts, and no kill stops them. The gaps stay wider than the Lead Rat, so a player who reads the ground outlives one who does not.
+A full build kills every Band before it can strike, so the Crowd alone cannot end a strong run. Volleys can: companies of Archers shoot marked patches of the street from 3:20 on, faster and harder the longer the run lasts. Killing a company stops its Volleys, but the pause before the next one shrinks from seventeen seconds to three while the number wanted grows from one to four, and they shoot from the edge of the picture, so a build can thin the Volleys and never end them. The gaps stay wider than the Lead Rat, so a player who reads the ground outlives one who does not.
 
 ## Shrouds instead of skeletons
 

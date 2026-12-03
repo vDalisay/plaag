@@ -130,7 +130,6 @@ func fire(company: RefCounted, shooters: Array) -> void:
 		zone.set_circle(at, RADIUS, warn)
 		zone.position = at
 		zone.get_child(1).scale = Vector3(0.08, 1.0, 0.08)
-		zone.show()
 		zone.activate()
 		_patches.append({"zone": zone, "left": warn, "warn": warn, "at": at, "company": company, "rank": company.rank, "first": i, "from": [], "loosed": false, "seed": _dice.randi()})
 
@@ -144,6 +143,13 @@ func _loose(patch: Dictionary) -> void:
 	for k in ARROWS:
 		var p: Node3D = bows[(int(patch.first) * 3 + k) % bows.size()]
 		patch.from.append(p.position + p.perch + Vector3(0, 2.3, 0))
+
+
+## A company has broken: what it has not loosed never comes.
+func forget(company: RefCounted) -> void:
+	for patch in _patches:
+		if patch.company == company and not patch.loosed:
+			patch.left = minf(patch.left, FLIGHT)
 
 
 ## In flight on a high arc over their shadows, then standing.

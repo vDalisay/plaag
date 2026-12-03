@@ -40,7 +40,7 @@ const SWARM_REACH := 1.5
 enum { ROLL, SET, DOWN }
 
 
-class Engine2 extends RefCounted:
+class Trebuchet extends RefCounted:
 	var band: RefCounted
 	var phase := ROLL
 	var at := Vector3.ZERO
@@ -67,7 +67,7 @@ class Engine2 extends RefCounted:
 
 var crowd: Node
 var figures: CutFigures
-var engines: Array[Engine2] = []
+var engines: Array[Trebuchet] = []
 var thrown := 0
 var landed := 0
 var wrecked := 0
@@ -157,7 +157,7 @@ func muster() -> bool:
 			best = end
 	if not best.is_finite():
 		return false
-	var e := Engine2.new()
+	var e := Trebuchet.new()
 	var band: RefCounted = crowd.Band.new()
 	band.kind = "crew"
 	band.host = self
@@ -183,14 +183,14 @@ func muster() -> bool:
 
 
 func enlist(p: Person) -> void:
-	var e: Engine2 = p.band.company
+	var e: Trebuchet = p.band.company
 	p.state = Person.POST
 	p.task = Person.NOTHING
 	p.slot = Vector2(e.members.size(), 0)
 	e.members.append(p)
 
 
-func _take_away(e: Engine2) -> void:
+func _take_away(e: Trebuchet) -> void:
 	if e.aim:
 		_give_back(e.aim)
 		e.aim = null
@@ -205,17 +205,17 @@ func _take_away(e: Engine2) -> void:
 
 
 ## Its own frame: X along the throw, Y up, leaned back for the page.
-func _stand(e: Engine2) -> Basis:
+func _stand(e: Trebuchet) -> Basis:
 	return Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, (PI if e.flip else 0.0) + e.yaw)
 
 
 ## Where somebody stands who belongs `x` along it and `z` beside it.
-func _beside(e: Engine2, x: float, z: float) -> Vector3:
+func _beside(e: Trebuchet, x: float, z: float) -> Vector3:
 	var turn := Basis(Vector3.UP, e.yaw)
 	return e.at + turn * Vector3(-x if e.flip else x, 0, z) * SIZE
 
 
-func _roll(e: Engine2, delta: float) -> void:
+func _roll(e: Trebuchet, delta: float) -> void:
 	var lead: Vector3 = crowd.lead.position
 	var off := lead - e.at
 	off.y = 0.0
@@ -250,7 +250,7 @@ func _roll(e: Engine2, delta: float) -> void:
 
 
 ## Open ground enough for the sills.
-func _room(e: Engine2) -> bool:
+func _room(e: Trebuchet) -> bool:
 	var nav: NavField = crowd.colony.nav
 	for corner: Vector2 in [Vector2(-3.0, -1.0), Vector2(3.0, -1.0), Vector2(-3.0, 1.0), Vector2(3.0, 1.0), Vector2.ZERO]:
 		var at := _beside(e, corner.x, corner.y)
@@ -259,7 +259,7 @@ func _room(e: Engine2) -> bool:
 	return true
 
 
-func _hands(e: Engine2) -> int:
+func _hands(e: Trebuchet) -> int:
 	var n := 0
 	for p: Person in e.members:
 		n += int(p.state == Person.POST and p.position.distance_to(e.at) < 7.0)
@@ -267,7 +267,7 @@ func _hands(e: Engine2) -> int:
 
 
 # ------------------------------------------------------------------ at work
-func _work(e: Engine2, delta: float) -> void:
+func _work(e: Trebuchet, delta: float) -> void:
 	e.stood += delta
 	if e.thrown >= 0.0:
 		var was := e.thrown
@@ -311,7 +311,7 @@ func _work(e: Engine2, delta: float) -> void:
 
 
 ## Where the Lead Rat will be, if it runs on as it does.
-func _mark(e: Engine2) -> void:
+func _mark(e: Trebuchet) -> void:
 	var lead: Node3D = crowd.lead
 	var radius: float = SHOTS[e.shot][0]
 	var aim: Vector3 = lead.position + ((lead.velocity as Vector3) * (AHEAD + FREE + FLIGHT) * _dice.randf_range(0.15, 0.75)).limit_length(9.0)
@@ -327,7 +327,7 @@ func _mark(e: Engine2) -> void:
 	e.t = 0.0
 
 
-func _let_fly(e: Engine2) -> void:
+func _let_fly(e: Trebuchet) -> void:
 	if e.aim == null:
 		return
 	thrown += 1
@@ -337,7 +337,7 @@ func _let_fly(e: Engine2) -> void:
 
 
 ## World place of the arm's tip with the arm at `angle`.
-func _tip(e: Engine2, angle: float) -> Vector3:
+func _tip(e: Trebuchet, angle: float) -> Vector3:
 	var turn := _stand(e).scaled(Vector3.ONE * SIZE)
 	return e.at + turn * (Vector3(0, Meshes.PIVOT, 0) + Basis(Vector3.BACK, deg_to_rad(angle)) * Vector3(-Meshes.LONG, 0, 0))
 
@@ -446,16 +446,14 @@ func _step_swarms(delta: float) -> void:
 		s.bite -= delta
 		if s.bite <= 0.0:
 			s.bite = 0.5
-			var hurt: int = crowd.colony.hit_followers_in_circle(s.at, SWARM_REACH, true, 1.0)
+			crowd.colony.hit_followers_in_circle(s.at, SWARM_REACH, true, 1.0)
 			if crowd.lead.position.distance_to(s.at) < SWARM_REACH * 0.75 and not crowd.lead.is_hidden:
 				crowd.lead.hit(0.5)
-			elif hurt == 0:
-				continue
 
 
 # ------------------------------------------------------------------ how it ends
 ## Five times a second: teeth in the timber, and whether anybody still sees it.
-func _look(e: Engine2) -> void:
+func _look(e: Trebuchet) -> void:
 	for i in range(e.members.size() - 1, -1, -1):
 		var p: Person = e.members[i]
 		if p.state == Person.AWAY or p.band != e.band:
@@ -483,7 +481,7 @@ func _look(e: Engine2) -> void:
 		e.stood = 0.0
 
 
-func worn(e: Engine2) -> float:
+func worn(e: Trebuchet) -> float:
 	return clampf(e.gnawed / (TOUGH * (1.0 + 0.12 * late())), 0.0, 1.0)
 
 
@@ -499,7 +497,7 @@ func struck(at: Vector3, radius: float, power: float) -> void:
 
 
 ## It comes down: the box drops, the arm breaks, the sling lashes round.
-func _wreck(e: Engine2) -> void:
+func _wreck(e: Trebuchet) -> void:
 	if e.phase == DOWN:
 		return
 	e.phase = DOWN
@@ -516,7 +514,7 @@ func _wreck(e: Engine2) -> void:
 			p.state = Person.CHARGE
 
 
-func _come_down(e: Engine2, delta: float) -> void:
+func _come_down(e: Trebuchet, delta: float) -> void:
 	e.fell += delta
 	# A heard blow for each thing that lands: the box, the arm, the trestle.
 	for blow: Array in [[0, 0.5, 2.6], [1, 1.05, 2.2], [2, 1.5, 3.4]]:
@@ -536,7 +534,7 @@ func _come_down(e: Engine2, delta: float) -> void:
 
 # ------------------------------------------------------------------ the crew
 func post(p: Person, _delta: float, slow: float) -> void:
-	var e: Engine2 = p.band.company
+	var e: Trebuchet = p.band.company
 	if e.phase == DOWN:
 		p.task = Person.RATS
 		p.state = Person.CHARGE
@@ -566,7 +564,7 @@ func post(p: Person, _delta: float, slow: float) -> void:
 
 ## How one of them is drawn at work: hauling at the winch, or watching it go.
 func at_work(p: Person, beat: int) -> int:
-	var e: Engine2 = p.band.company
+	var e: Trebuchet = p.band.company
 	var k := int(p.slot.x)
 	if e.phase == ROLL:
 		return 12 + (beat / 4 + k) % 2 if e.moving else 20
@@ -596,7 +594,7 @@ func draw() -> void:
 		figures.place(w.key, Transform3D((w.turn as Basis) * Basis.from_scale(Vector3(1, sink, 1)), (w.at as Vector3) - Vector3(0, (1.0 - sink) * 0.8, 0)))
 
 
-func _arm_angle(e: Engine2) -> float:
+func _arm_angle(e: Trebuchet) -> float:
 	if e.thrown >= 0.0:
 		var k := int(e.thrown / FRAME)
 		if k < ARC.size():
@@ -609,7 +607,7 @@ func _arm_angle(e: Engine2) -> float:
 	return lerpf(REST, COCKED, clampf(held / 9.0, 0.0, 1.0)) if e.wound < 1.0 else COCKED
 
 
-func _draw_engine(e: Engine2) -> void:
+func _draw_engine(e: Trebuchet) -> void:
 	var turn := _stand(e).scaled(Vector3.ONE * SIZE)
 	var at := e.at
 	if e.shaken > 0.0:
@@ -643,14 +641,14 @@ func _draw_engine(e: Engine2) -> void:
 	_draw_sling(e, sill, tip, angle)
 
 
-func _draw_wheels(e: Engine2, sill: Transform3D) -> void:
+func _draw_wheels(e: Trebuchet, sill: Transform3D) -> void:
 	var spin := Basis(Vector3.BACK, -floorf(e.turned * 5.0) / 5.0)
 	for x: float in [-2.5, 2.2]:
 		figures.place("wheel", sill * Transform3D(spin, Vector3(x, 0.78, 1.72)))
 		figures.place("wheel", sill * Transform3D(spin, Vector3(x, 0.78, -1.72)))
 
 
-func _draw_sling(e: Engine2, sill: Transform3D, tip: Vector3, _angle: float) -> void:
+func _draw_sling(e: Trebuchet, sill: Transform3D, tip: Vector3, _angle: float) -> void:
 	var way := Vector3.DOWN
 	var shot := ""
 	if e.phase == SET and e.thrown >= 0.0:
@@ -676,7 +674,7 @@ func _draw_sling(e: Engine2, sill: Transform3D, tip: Vector3, _angle: float) -> 
 
 ## Frame by frame: the box tears loose, the arm flies up and breaks in two, the
 ## sling lashes, the trestle folds flat and the wheels run off.
-func _draw_fall(e: Engine2, turn: Basis) -> void:
+func _draw_fall(e: Trebuchet, turn: Basis) -> void:
 	var f := floorf(e.fell * 12.0) / 12.0
 	var fold: float = [0.0, 0.04, -0.03, 0.06, 0.10, 0.08, 0.14, 0.2, 0.26, 0.22, 0.3, 0.42, 0.58, 0.78, 1.0, 1.18, 1.32, 1.27, 1.32][mini(18, int(e.fell * 12.0))]
 	var gone := clampf((e.fell - FALL + 0.35) / 0.35, 0.0, 1.0)
@@ -721,7 +719,7 @@ func _draw_fall(e: Engine2, turn: Basis) -> void:
 		figures.place("wheel", plain * Transform3D(Basis(Vector3.BACK, -away * 1.2) .rotated(Vector3.RIGHT, 1.1 * flat).scaled(Vector3.ONE * (1.0 - 0.95 * gone)), Vector3(away, lerpf(0.8, 0.35, flat), 1.7 if k < 2 else -1.7)))
 
 
-func _arm_angle_at_rest(e: Engine2) -> float:
+func _arm_angle_at_rest(e: Trebuchet) -> float:
 	return lerpf(REST, COCKED, e.wound)
 
 
