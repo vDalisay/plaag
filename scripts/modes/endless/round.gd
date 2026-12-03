@@ -326,7 +326,7 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	if opening:
 		for option in options:
 			var card: PerkDef = option[1]
-			if card.id in Abominations.WEAPONS:
+			if card.id in Abominations.WEAPONS and not slots.any(func(held: PerkDef): return held.archetype == card.archetype):
 				slots.append(card)
 				if slots.size() == 2:
 					break

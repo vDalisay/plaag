@@ -70,31 +70,6 @@ static func drop() -> ArrayMesh:
 	return prism(outline, 0.018)
 
 
-## A burning patch of unit radius: cut tongues licking outwards round bare ground,
-## no two alike, and a few slips inside. Flat, facing up.
-static func fire_bed(seed_value: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	var a := rng.randf() * TAU
-	var end := a + TAU - 0.2
-	while a < end:
-		var wide := rng.randf_range(0.14, 0.26)
-		var tip := rng.randf_range(0.76, 1.0)
-		var root := rng.randf_range(0.40, 0.56)
-		var lean := rng.randf_range(-0.05, 0.24)
-		_flat(st, [_at(root, a - wide * 0.4), _at(root - 0.05, a + wide * 0.5), _at(lerpf(root, tip, 0.45), a + wide), _at(tip, a + lean), _at(lerpf(root, tip, 0.5), a - wide * 0.7)])
-		a += wide * rng.randf_range(1.8, 2.5)
-	for i in 5:
-		var b := TAU * (i + rng.randf_range(-0.3, 0.3)) / 5.0
-		var c := rng.randf_range(0.14, 0.34)
-		var long := rng.randf_range(0.10, 0.20)
-		_flat(st, [_at(c - long * 0.4, b), _at(c, b + 0.28), _at(c + long, b + 0.1), _at(c, b - 0.2)])
-	return st.commit()
-
-
 ## A circle of about unit radius cut with a knife: uneven strokes, broken in
 ## places, up to `stroke` wide either way. Flat, facing up.
 static func cut_ring(seed_value: int, stroke: float, sides := 13) -> ArrayMesh:

@@ -338,7 +338,7 @@ func _sector_mesh(rad: float, deg: float) -> ArrayMesh:
 	return st.commit()
 
 
-## The torch's fire: cut AMBER emissive tongues in a broken ink rim. Flickering amber
+## The torch's fire: an AMBER emissive disc with an ink rim (Endless cuts its own). Flickering amber
 ## flame tongues and pale smoke rise off it from the Vfx pools (FLAME_RATE /
 ## SMOKE_RATE a second), and it leaves a scorch mark when it goes out. It burns
 ## `burn_time` s and calls `hit()` once on every rat that has stood in it for
@@ -375,13 +375,14 @@ class FirePatch extends DangerZone:
 		activate()
 		if _props == null:
 			_props = Props.new(23)
-		var cut := randi() % 4
-		var wide := Vector3(radius, 1.0, radius)
 		if Contact.applies(self):
 			_tongues()
+			_props.part(self, CutMeshes.cut_ring(70 + randi() % 4, 0.10 / radius, 15), Props.INK, Vector3(0, 0.12, 0), Vector3.ZERO,
+				Vector3(radius, 1.0, radius))
 		else:
-			_props.part(self, CutMeshes.fire_bed(60 + cut), Props.AMBER, Vector3(0, 0.1, 0), Vector3.ZERO, wide, 2.5)
-		_props.part(self, CutMeshes.cut_ring(70 + cut, 0.10 / radius, 15), Props.INK, Vector3(0, 0.12, 0), Vector3.ZERO, wide)
+			_props.part(self, _props.cyl(radius, radius, 0.05, 20), Props.AMBER, Vector3(0, 0.08, 0), Vector3.ZERO,
+				Vector3.ONE, 2.5)
+			_props.part(self, _props.torus(radius, 0.07), Props.INK, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1, 0.3, 1))
 		_light = FireLight.fire(radius)
 		_light.position = Vector3(0, 0.5, 0)
 		add_child(_light)

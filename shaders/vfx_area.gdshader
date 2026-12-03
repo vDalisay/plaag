@@ -218,8 +218,8 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 	}
 	bool lasting = t < 0.0;
 	// Cut by hand: strokes of uneven length and weight, not a compass line.
-	float strokes = floor(clamp(radius * 2.6 + 11.0, 14.0, 24.0));
-	float q = r / cut(a, strokes, seed, min(0.08 * m, 0.06));
+	float strokes = floor(clamp(radius * 2.0 + 17.0, 19.0, 28.0));
+	float q = r / cut(a, strokes, seed, min(0.06 * m, 0.04));
 	float weight = around(a, 3.0, seed + 6.0);
 	float edge_w = (lasting ? 0.02 : 0.035) + 0.10 * weight;
 	float rim_w = edge_w + 0.035 + 0.06 * around(a, 7.0, seed + 2.0);
@@ -229,7 +229,7 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 	// What is left of the time: red hatching eats the ground out to the edge. A bone
 	// stroke beside each red one keeps it readable over ink and over red.
 	if (!lasting) {
-		float gone = t * cut(a, strokes - 1.0, seed + 4.0, 0.07);
+		float gone = t * cut(a, strokes - 1.0, seed + 4.0, 0.05);
 		float fill = inside(r - gone, aa) * inside(q - 1.0, aa) * sector;
 		float hatch = fract((pix.x - pix.y + 3.0 * ink_noise(pix * 0.06)) / 11.0);
 		lay(page, bone_ink.rgb, step(hatch, 0.46) * fill);

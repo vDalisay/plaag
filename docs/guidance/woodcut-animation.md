@@ -46,7 +46,7 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Crowds | `crowd_figures.gd`, `shaders/ink/ink_crowd.gdshader` | Each role's walk, run, attack and death poses are baked from its rig into two textures; one MultiMesh per role; `INSTANCE_CUSTOM` carries the pose. Bodies are a ring that forgets the oldest. |
 | Abominations | `street_figures.gd`, `titan.gd`, `shaders/ink/ink_titan*` | Batched figures with a separate bone-rim shell; five growth stages; houses buckle into rubble timbers. |
 | Street effects | `scripts/vfx/vfx_recipes.gd` | A recipe per event, pooled, following the VFX contract. |
-| Area marks, telegraphs | `scripts/vfx/vfx_areas.gd`, `shaders/vfx_area.gdshader` | Flat quads with cut shapes from polar distance fields: bone rim, black, red. Crater .5-.8 s, toll .75, wave .42-.75, rupture .5-.6, a cloud renews every 1.3 s. A telegraph is red hatching that grows with time inside a hand-cut rim. |
+| Area marks, telegraphs | `scripts/vfx/vfx_areas.gd`, `shaders/vfx_area.gdshader` | Flat quads with cut shapes from polar distance fields: bone rim, black, red. Crater .5-.8 s, toll .75, wave .42-.75, rupture .5-.6, a cloud renews every 1.3 s. Open gouged rays and torn rims, widths in metres, under an ink budget (`areas.add()` joins, thins or drops). A telegraph is red hatching that grows with time inside a hand-cut rim. |
 | Bodies and blood | `scripts/modes/endless/bodies.gd`, `stains.gd`, `scripts/vfx/body_field.gd` | Bodies print flat and pale and write a height field the swarm shader climbs. They lie 22-38 s, sink over 2.6 s (0.5 s once gnawed), and the blood stays. Blood splash: 0.34 s, longest tongues along the pull, one flying drop. |
 | Water | `shaders/ink/ink_water.gdshader` | Torn black middle, bone ripple cuts, a sky band at the bank, ripples round whatever wades. |
 | Shrouds | `shroud_meshes.gd`, `street_figures.gd` | Sewn sheets stuffed with rats. Dance: 4 poses over a 12-drawing measure; ringers: 2 poses; burst into rats 0.62 s. |
@@ -58,6 +58,15 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Prey | `prey.gd`, `prey_figures.gd` | Birds 4 wing poses, pig 3, dog 4. Leaning 0.38 rad back to the page and enlarged 1.2-1.45 so they read from above. |
 | Plague Ship | `ship_meshes.gd`, `plague_ship.gd` | Hull from `_section(z)` rings; oars are tails, 62% drive and 38% recovery, the phase running down the hull like a centipede; the wave cycles 3 drawings; anchor 0.36 s out, 1.0 held, 0.4 hauled. |
 | Siege Cow | `cows.gd` | Falls 1.15 s from height 34, turning; the telegraph fills with t squared; 0.42 s bounce; ends on its back. |
+| Hellmouth | `hellmouth.gd`, `maw_meshes.gd` | A face on its back, jaws to the sky, so it needs no heading: four jaw poses snapped on phase. Lurches in 5 steps with a heave of the chin; eyes roll 3 times a second; fangs lie in over the street so their length shows. The street jaw rises in 4 steps, trembles, shuts in 2. |
+| Open Grave | `open_graves.gd` | Split, wrench, gape; shuts in two. Faces tilt 0.34 rad to the camera. |
+| Sores and the Great Bubo | `pox.gd`, `pox_meshes.gd`, `great_bubo.gd`, `ink_vein.gdshader` | A growth is black with one torn red heart and one pale head turned to the page, at most 0.7 rad. Overshoots into each new skin, shivers when ripe. The mother has three drawings: drawn in, at rest, swollen (lub-dub). Veins step 2.4 poses a second, taper away from the parent, never cross, and the beat runs down them as a thicker red core. A dead one is a hole for 0.5 s, then a torn bone outline crumbling in 3 drawings. |
+| The Drowned God | `drowned_god.gd`, `great_limb.gd`, `ink_tentacle*`, `ink_deep_*` | Limbs posed by a joint texture. Weight is lag up the limb: the foot leads, the tip is last; slow to rear, three drawings to fall, long on the ground, hauled home by its own foot. One king (1.12 girth) over clearly lesser limbs (0.64). Eyes read through wrinkles crowding to the lid. The drowned: arms up, nine drawings down, twice up a little, one after another. |
+| Calamities | `calamities.gd`, `blazing_star.gd`, `locusts.gd`, `vitus.gd`, `wild_hunt.gd` | Star: warning 2.6 s of torn rim cuts and hatching that fills in. Hunt: torn lane edges and hoof prints running its way, 1.7 s. Locusts are flat bodies with bone wings and part round the Lead Rat. |
+| Archers | `archers.gd`, `archer_meshes.gd` | Captain's flag up 0.34 s before the marks, string held 0.4 s, loosed on one drawing, each man 0-0.08 s off his neighbour so a rank ripples. Arrows fly larger than life over ground shadows and stand steep in the ground, red flights up. Roof men come over the ridge in 8 steps and fall out over the eaves. |
+| Trebuchet | `siege_engine.gd`, `trebuchet_meshes.gd` | 12 drawings a throw: mallet, slow start, whip past upright, overshoot, two small returns. Wound in nine notches, each slipping back a little; rolled in with a heave of 1.25 s and a rest of 0.25 s. Falls in three heard blows: box 0.5 s, arm 1.05, trestle 1.5 with a short hitstop, and the wheels roll off last. At most 0.5 rad off side-on or the arm stops reading. |
+| Bosses | `boss_dress.gd` | Two signs each: silhouette (tall cloak, broad sack) and where the red sits (thin lining, one big mass). Wind-up held, strike on one frame, then the hit. |
+| Doors | `crowd*.gd` | A person is inside, on the sill or out, never sliding through a wall. The sill pose is held long enough to read. |
 
 ## Making a figure for the street
 
@@ -66,6 +75,18 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 - Rim it with hulls pushed along normals averaged by *position* (faceted hulls split otherwise): ink first, then bone at twice the width. A bone rim vanishes on cream, so a pale figure needs the ink rim, and black on black needs a bone body.
 - The camera looks down at about 62 degrees. Lean upright figures back to the page (0.38-0.52 rad), and enlarge small ones.
 - Batch everything. No full skeletons: the owner rejected them. The dead are shrouds.
+
+## Late and crowded
+
+The end of a run is the hardest picture to read. What it took:
+
+- **Scale by hierarchy.** Let the number and reach of what happens grow, not the number of things drawn. One great thing, about three middling, about eight small; equal ones read as grass. The old ones leave.
+- **Keep paper round the Lead Rat:** 4 m, always. On a black ground change the ground and not the figure: a torn island of paper beats any rim.
+- Solid red and black from effects stays under about 15 % of the screen. `--vfx-film=20 --vfx-scenes=cover` measures it.
+- Warnings are cut strokes that fill in, with prints to show direction. Never a filled or see-through shape, and never under anything.
+- Crowded black figures become one lump. Give each a pale collar or hood, 1.6 m to his neighbour and 2.15 m between ranks.
+- Bars and buboes tell progress. Numbers are only for the Lead Rat's own bite and for great bursts.
+- A thrown thing needs its ground shadow from the first frame.
 
 ## Order on the screen
 
@@ -85,6 +106,9 @@ A transparent surface at render priority 0 or below vanishes under the page pass
 - Filming: release input rather than zeroing `lead.max_speed`, which freezes the followers.
 - Cuts lying flat on a black body keep clear of the page's crease lines only if their normals are the body's own; `flat_tones` keeps the hatch off small bone areas.
 - Two black figures that overlap become one. Keep them apart in the game, not only in the drawing.
+- The page pass eats thin hull rims and draws black at depth edges. An outline that must live is geometry, or is drawn after the page (`render_priority` above 0, depth test off, `ALPHA` set).
+- Per-instance flat patches drown in depth edges. Small limbs are lifted toward the camera so a crowd cannot cover them.
+- A circle cut in few strokes reads as a stop sign. Use fourteen or more, of uneven length.
 - Regular patterns (checkers, even rays, equal teeth) read as machine-made. Vary spacing and length.
 
 ## Checking one
