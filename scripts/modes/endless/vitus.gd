@@ -67,7 +67,7 @@ func tick(delta: float, stacks: int) -> void:
 
 func _begin(stacks: int) -> void:
 	var p: Node3D = all.any(all.lead.position, 12.0)
-	if p == null or not p.is_in_group("crowd") or (p as Person).held:
+	if p == null or not p.is_in_group("crowd") or not Grabs.can_lift(p as Person):
 		left = 0.5
 		return
 	left = EVERY / (0.6 + 0.4 * stacks)
@@ -136,7 +136,7 @@ func _join(stacks: int) -> void:
 		_turn = (_turn + 1) % line.size()
 		var at: Vector3 = line[_turn].who.position
 		for p in all.around(at, 1.7):
-			if not is_instance_valid(p) or not p.is_in_group("crowd") or p.held:
+			if not is_instance_valid(p) or not p.is_in_group("crowd") or not Grabs.can_lift(p as Person):
 				continue
 			if at.distance_squared_to(p.global_position) < 1.7 * 1.7:
 				_take(p as Person)
