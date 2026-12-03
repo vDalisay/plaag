@@ -33,14 +33,14 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Picker, in | `scripts/modes/endless/picker*.gd` | Street slows 0.14 s, the heap of rats surges with overshoot by 0.26 s, leaves land staggered by 0.51 s, a Rare leaf gets a second red strike. |
 | Picker, pick | same | Struck (one frame inverted), bite holes grow over it (`shaders/ui/picker_print.gdshader`), rats climb it, scraps run to the Lead Rat; 0.26 s to the effect, 0.78 s in all. Others sink or drop. Reroll rips the leaf along a noisy line. |
 | Emblem | `picker_emblems.gd` | A list of motifs `[name, x, y, scale, rotation, flipped]` in a 100-unit window. One distinctive motif per Perk. |
-| Awakening plate | `scripts/modes/endless/awakening.gd` | Black block drops (0.17 s), emblem struck (0.30) with a jolt and one oversized frame, title, red rays struck (0.62) with a second jolt, a beat (1.75), held, then the block tears across the middle (3.42) and is gone at 3.78 s. Any key skips. |
+| Awakening plate | `scripts/modes/endless/awakening.gd` | Black block drops (0.17 s), emblem struck (0.30) with a jolt and one oversized frame, title, red rays struck (0.62) at 0.78 of their length; the beat opens them in five steps to the block's edge and no further with a second jolt, a beat (1.75), held, then the block tears across the middle (3.42) and is gone at 3.78 s. Any key skips. |
 | Exterminator arrives | `scripts/modes/endless/plates.gd` | Block slides in from the edge through offsets 1, .45, -.07, .03, 0; head .25 s, rays .42, name .5; out in .42; 3.6 s in all. |
 | Landmark falls | same | Slides in at 1, .4, -.06, 0; the stamped building cracks at .55 s; out in .34; 2.6 s in all. |
-| Chain tier | same | One skull per pose, rays from tier four, 1.5 s. |
+| Chain tier | same | One skull per pose in a row above the number (`chain_marks.gd`, `height`), rays from tier four, 1.5 s. |
 | Lead Rat dies | same | Three black frames with a burst, red cuts at .25 s and every .12 after, the crown hops off (.62), 1.7 s, and only then the results. |
 | Gorging mouth | `scripts/vfx/gorge_vignette.gd` | 19 uneven teeth per jaw plus rat heads at the sides, stepped through 1, .55, .2, 0; each bite jolts it; .45 s out. CanvasLayer 0, under the HUD. |
 | Biting and being hit | `scripts/game/lead_rat.gd` | Tear pose twice a second, sides alternating, a lunge per bite. A hit freezes the street 0.10 s, flashes 0.20 s, cuts red at the screen edge, flinches 1, .8, .45, .15. |
-| Gnaw swipe | `scripts/vfx/vfx_areas.gd` (`swipe`, `bitten`) | Three staggered crescents as wide as the Bite reaches (0.30-0.46 s), alternating sides, then toothed bite marks (0.30 s). |
+| Gnaw swipe | `scripts/vfx/vfx_areas.gd` (`swipe`, `bitten`) | Four hooked claw cuts, thin and tapering, staggered and gone in 0.26-0.34 s, alternating sides; red only in the middle of two of them, late. Then toothed bite marks (0.30 s). |
 | Chain | `chain_marks.gd` | Digits printed once per fill; size, red and gates of five grow by tier; a tier punches in four steps; a break tips and drops off the page in eight poses. |
 | Lead Rat's crown | `chain_marks.gd` | Steps in once 60 followers could hide it. |
 | Crowds | `crowd_figures.gd`, `shaders/ink/ink_crowd.gdshader` | Each role's walk, run, attack and death poses are baked from its rig into two textures; one MultiMesh per role; `INSTANCE_CUSTOM` carries the pose. Bodies are a ring that forgets the oldest. |
@@ -50,6 +50,10 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Bodies and blood | `scripts/modes/endless/bodies.gd`, `stains.gd`, `scripts/vfx/body_field.gd` | Bodies print flat and pale and write a height field the swarm shader climbs. They lie 22-38 s, sink over 2.6 s (0.5 s once gnawed), and the blood stays. Blood splash: 0.34 s, longest tongues along the pull, one flying drop. |
 | Water | `shaders/ink/ink_water.gdshader` | Torn black middle, bone ripple cuts, a sky band at the bank, ripples round whatever wades. |
 | Shrouds | `shroud_meshes.gd`, `street_figures.gd` | Sewn sheets stuffed with rats. Dance: 4 poses over a 12-drawing measure; ringers: 2 poses; burst into rats 0.62 s. |
+| Great rats | `rat_meshes.gd` | A spine of 13 joints bent by five angles and four feet per pose: gallop 4, lunge 3, sit, climb. Two cuts of each. Place `"rat"` and the pool hands out the gallop, each rat a drawing apart. |
+| Giants | `giants.gd` | Gallop by distance (a cycle is 1.5 times the size), off the ground for half of it, a thud and dust on each landing. Lunge 0.5 s: crouch, jaws, snap. A body in the jaws 1.25 s, shaken, then thrown. Up the wall and over the roofs. |
+| Rat King | same | Eight coats, each on its own beat; the ones in front strain, the ones behind are dragged with their claws in. They bite in a shuffled order, six drawings each. The knot moves to whoever pulls hardest. Brought 14 m towards the page (`lift`), so nothing hides it, and the houses in front duck. |
+| Trees | `scripts/town/tree_meshes.gd` | A black ragged mass, clumps of leaves cut over it from dark to pale by the side the sun is on; the wind moves the leaf surface only (wind kind 5). |
 | Prey | `prey.gd`, `prey_figures.gd` | Birds 4 wing poses, pig 3, dog 4. Leaning 0.38 rad back to the page and enlarged 1.2-1.45 so they read from above. |
 | Plague Ship | `ship_meshes.gd`, `plague_ship.gd` | Hull from `_section(z)` rings; oars are tails, 62% drive and 38% recovery, the phase running down the hull like a centipede; the wave cycles 3 drawings; anchor 0.36 s out, 1.0 held, 0.4 hauled. |
 | Siege Cow | `cows.gd` | Falls 1.15 s from height 34, turning; the telegraph fills with t squared; 0.42 s bounce; ends on its back. |
@@ -78,6 +82,8 @@ A transparent surface at render priority 0 or below vanishes under the page pass
 - Red eyes merge into one blot if the gems are large or close.
 - Plate motifs clip outside their box: keep centres between 1 and 98.
 - Filming: release input rather than zeroing `lead.max_speed`, which freezes the followers.
+- Cuts lying flat on a black body keep clear of the page's crease lines only if their normals are the body's own; `flat_tones` keeps the hatch off small bone areas.
+- Two black figures that overlap become one. Keep them apart in the game, not only in the drawing.
 - Regular patterns (checkers, even rays, equal teeth) read as machine-made. Vary spacing and length.
 
 ## Checking one

@@ -5,7 +5,7 @@ extends Node3D
 ## forward.
 
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
-const RAT := preload("res://Assets/characters/swarm_rat/swarm_rat.glb")
+const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const BONE := Shrouds.BONE
 const LINEN := Shrouds.LINEN
 const GREY := Shrouds.GREY
@@ -33,14 +33,9 @@ func setup(ink: Node) -> void:
 				"pig": mesh = _pig(ink, pose)
 				"dog": mesh = _dog(ink, pose)
 			_batch(kind + str(pose), mesh, SLOTS[kind])
-	var model := RAT.instantiate()
-	var rat: ArrayMesh = ink._coat((model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh, GREY, INK, 0.10, true)
-	model.free()
-	for surface in rat.get_surface_count():
-		((rat.surface_get_material(surface) as ShaderMaterial).next_pass as ShaderMaterial).next_pass = ink.rim(BONE, 0.22)
-		(((rat.surface_get_material(surface) as ShaderMaterial).next_pass as ShaderMaterial).next_pass as ShaderMaterial).set_shader_parameter("running", true)
-		(((rat.surface_get_material(surface) as ShaderMaterial).next_pass as ShaderMaterial).next_pass as ShaderMaterial).set_shader_parameter("run_offsets", Colony.RAT_VAT)
-	_batch("rat", rat, RATS, true)
+	# The rivals are great rats too, pale ones.
+	for pose in Rats.RUN.size():
+		_batch("rat%d" % pose, Rats.rat(ink, Rats.RUN[pose], Rats.COATS[2], false, true, 0.07), RATS)
 	var b := Shrouds.Block.new()
 	b.quad(Vector3(-0.05, 0, -0.16), Vector3(0.09, 0.02, 0), Vector3(0, 0, 0.22), Vector3(-0.10, 0.02, 0.02), BONE, Vector3(0, -1, 0))
 	var feather := ArrayMesh.new()
@@ -56,15 +51,12 @@ func setup(ink: Node) -> void:
 				pass_material = pass_material.next_pass as ShaderMaterial
 
 
-func _batch(key: String, mesh: Mesh, slots: int, tinted := false) -> void:
+func _batch(key: String, mesh: Mesh, slots: int) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = tinted
 	mm.mesh = mesh
 	mm.instance_count = slots
 	mm.visible_instance_count = 0
-	for i in (slots if tinted else 0):
-		mm.set_instance_color(i, [Color("d9c69c"), Color("bfae87"), Color("f4e6c3")][i % 3])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
@@ -93,7 +85,7 @@ func draw(kind: String, pose: int, pos: Vector3, yaw: float, size: float, tilt :
 	var turn := Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
 	if kind == "rat":
 		# The model looks down -Z.
-		place("rat", Transform3D((turn * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * size), pos))
+		place("rat%d" % pose, Transform3D((turn * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * size), pos))
 	else:
 		place(kind + str(pose), Transform3D(turn.scaled(Vector3.ONE * size), pos))
 

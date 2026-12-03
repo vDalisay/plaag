@@ -24,7 +24,7 @@ void wind_deform(inout vec3 point, inout vec3 normal, mat4 model, vec2 uv, vec2 
     float power = wind_field(anchor,t) * wind_motion;
     vec3 local_dir = transpose(mat3(normalize(model[0].xyz),normalize(model[1].xyz),normalize(model[2].xyz))) * vec3(wind_direction.x,0.,wind_direction.y);
     float phase = dot(anchor,vec2(.72,.41));
-    if (wind_kind == 1) {
+    if (wind_kind == 1 || wind_kind == 5) {
         // A slow lean of the whole crown, and single leaves turning over.
         float weight = max(0., point.y);
         float lean = weight*weight/(weight + 2.4) * (.016 + .010*sin(.62*t + phase));

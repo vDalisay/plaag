@@ -1178,6 +1178,11 @@ func _process(delta: float) -> void:
 	_update_cutaway(step)
 
 
+## Whatever else the houses must not hide. Modes with more to show override it.
+func _kept_in_view() -> Array[Vector3]:
+	return []
+
+
 ## Squashes every house that hides the Lead Rat from the camera (tested on a
 ## few points of the rat against each house's occluder box), and stands a
 ## house back up once it has been clear for CUT_RESTORE_DELAY.
@@ -1194,10 +1199,12 @@ func _update_cutaway(step: float) -> void:
 		if node.get("is_beaten") == false and node.get("crown") is float and node.crown > 4.0:
 			for side: float in [-1.8, 0.0, 1.8]:
 				towers.append((node as Node3D).global_position + Vector3(side, 1.2, 0.6))
+	var kept := _kept_in_view()
+	points.append_array(kept)
 	for h in _houses:
 		var middle: Vector2 = h["center"]
 		var by_tower := false
-		for t in towers:
+		for t: Vector3 in towers + kept:
 			by_tower = by_tower or middle.distance_squared_to(Vector2(t.x, t.z)) < 196.0
 		if not h["cut"] and not by_tower and middle.distance_squared_to(Vector2(r.x, r.z)) > 900.0:
 			continue

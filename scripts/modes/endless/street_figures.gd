@@ -3,7 +3,7 @@ extends Node3D
 ## way the HUD's woodcut stamps are cut: black bodies rimmed in bone, bone bodies
 ## rimmed in ink. Shared meshes, one batch each. Poses step at twelve drawings a
 ## second, and whatever would hide the Lead Rat opens along the hatch.
-const RAT := preload("res://Assets/characters/swarm_rat/swarm_rat.glb")
+const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
 const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
@@ -14,11 +14,14 @@ const OLD_BONE := Color("d9c69c")
 const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
-const POOLS := {"rat": 720, "shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "great": 3, "rag": 48, "bell": 12, "hand": 8,
+const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "great": 3, "rag": 48, "bell": 12, "hand": 8,
 	"stitch": 24, "frame": 6, "arm": 6, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320, "bolt": 340,
 	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
+var _running := PackedStringArray()
+var _runs := 0
+var _drawing := 0
 var _beams := 0
 var _rags := 0
 var _inks: Array[ShaderMaterial] = []
@@ -27,7 +30,6 @@ func _ready() -> void:
 	for key: String in POOLS:
 		var mesh: Mesh
 		match key:
-			"rat": mesh = _coat(_mesh_of(RAT), FUR, BONE, 0.15, true)
 			"shroud0", "shroud1", "shroud2", "shroud3": mesh = Shrouds.dancer(self, Shrouds.poses()[int(key)], BONE, INK, INK, INK, 0.045)
 			"ringer0", "ringer1": mesh = Shrouds.dancer(self, Shrouds.ringers()[int(key)], BONE, INK, INK, INK, 0.045)
 			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
@@ -52,30 +54,27 @@ func _ready() -> void:
 			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
 			"bolt": mesh = _bolt()
 			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.use_colors = key == "rat"
-		mm.instance_count = POOLS[key]
-		mm.visible_instance_count = 0
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
-		if key == "rat":
-			for i in mm.instance_count:
-				mm.set_instance_color(i, [FUR, Color("2a231f"), Color("6a594a")][i % 3])
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key in ["rat", "bell", "frame", "arm", "hull", "mast", "cow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
-		pools[key] = mm
-		counts[key] = 0
+		pool(key, mesh, POOLS[key], key in ["bell", "frame", "arm", "hull", "mast", "cow"])
+	Rats.fill(self)
+	for pose in 4:
+		_running.append("rat%d" % pose)
 
-func _mesh_of(scene: PackedScene) -> Mesh:
-	var model := scene.instantiate()
-	var mesh: Mesh = (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	model.free()
-	return mesh
+## One batch of `slots` of a mesh, drawn by place() under `key` from then on.
+func pool(key: String, mesh: Mesh, slots: int, shadow: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = slots
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	pools[key] = mm
+	counts[key] = 0
 
-func ink(tint: Color, rim: Color, width: float, tones := true, running := false) -> ShaderMaterial:
+func ink(tint: Color, rim: Color, width: float, tones := true) -> ShaderMaterial:
 	var body := ShaderMaterial.new()
 	body.shader = BODY
 	body.set_shader_parameter("tint", tint)
@@ -83,10 +82,6 @@ func ink(tint: Color, rim: Color, width: float, tones := true, running := false)
 	_inks.append(body)
 	if width > 0.0:
 		body.next_pass = self.rim(rim, width)
-	if running:
-		for m: ShaderMaterial in [body, body.next_pass]:
-			m.set_shader_parameter("running", true)
-			m.set_shader_parameter("run_offsets", Colony.RAT_VAT)
 	return body
 
 func rim(tint: Color, width: float) -> ShaderMaterial:
@@ -96,13 +91,6 @@ func rim(tint: Color, width: float) -> ShaderMaterial:
 	edge.set_shader_parameter("rim_width", width)
 	_inks.append(edge)
 	return edge
-
-func _coat(source: Mesh, tint: Color, rim: Color, width: float, running := false) -> ArrayMesh:
-	var result := ArrayMesh.new()
-	for surface in source.get_surface_count():
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(surface))
-		result.surface_set_material(surface, ink(Color.WHITE if running else tint, rim, width, running, running))
-	return result
 
 func _box(size: Vector3, tint: Color, rim: Color, width: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -271,13 +259,20 @@ func rubble(at: Vector3, yaw: float, span: Vector2) -> void:
 func begin(lead: Vector3) -> void:
 	for key in counts:
 		counts[key] = 0
+	_runs = 0
+	_drawing = floori(Time.get_ticks_msec() * 0.012)
 	for m in _inks:
 		m.set_shader_parameter("lead_at", lead)
 
+## "rat" is whichever drawing of the gallop the next rat is at.
 func place(key: String, xf: Transform3D) -> void:
+	if key == "rat":
+		key = _running[(_runs * 3 + _runs / 4 + _drawing) & 3]
+		_runs += 1
 	var n: int = counts[key]
-	if n < POOLS[key]:
-		(pools[key] as MultiMesh).set_instance_transform(n, xf)
+	var mm: MultiMesh = pools[key]
+	if n < mm.instance_count:
+		mm.set_instance_transform(n, xf)
 		counts[key] = n + 1
 
 func draw_body(key: String, pos: Vector3, yaw: float, lean: float, size: float, pitch := 0.0) -> void:

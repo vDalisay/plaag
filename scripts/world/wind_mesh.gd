@@ -26,7 +26,7 @@ static func _partition(source: Mesh, kind: int) -> Array:
 	for surface in source.get_surface_count():
 		var mat := source.surface_get_material(surface)
 		var arrays := source.surface_get_arrays(surface)
-		var mobile := mat.resource_name.begins_with("Leaf_") if kind == 1 else _has_free_vertices(arrays)
+		var mobile := mat.resource_name.begins_with("Leaf_") if kind in [1, 5] else _has_free_vertices(arrays)
 		var target := moving if mobile else fixed
 		target.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		target.surface_set_material(target.get_surface_count() - 1, mat)

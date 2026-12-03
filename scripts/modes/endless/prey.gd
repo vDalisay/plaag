@@ -650,6 +650,8 @@ func _draw(delta: float) -> void:
 				elif c.state == SPRING or c.velocity != Vector3.ZERO:
 					pose = 1 + (phase / 2) % 2
 			"rat":
+				# A gallop, or gathered where it stands.
+				pose = phase & 3 if c.velocity != Vector3.ZERO else 0
 				if c.state == STARTLE:
 					tilt.x = 0.3
 					size *= 0.92
