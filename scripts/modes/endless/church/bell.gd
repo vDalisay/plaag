@@ -202,6 +202,9 @@ func _toll(open: Array) -> void:
 	ring.patch.gaps(open.size(), open)
 	ring.patch.burn()
 	rings.append(ring)
+	game.squares.fell(game, func(p: Vector3):
+		var off := p - position
+		return off.length() < REACH and not open.any(func(g: Vector4): return absf(angle_difference(atan2(off.z, off.x), g.x)) < g.y))
 	shake(0.6)
 	GameFeel.hitstop(get_tree(), 0.06, 0.15, 1)
 	for k in 12:

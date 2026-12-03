@@ -202,7 +202,7 @@ func spawn(kind: String) -> void:
 		return
 	_print()
 	var actor: Encounter = KINDS[kind].new()
-	var at := entry(20.0)
+	var at: Vector3 = game.squares.take(game)
 	if not at.is_finite():
 		at = game._rat.global_position + Vector3(0, 0, -18)
 	at.y = 0.0

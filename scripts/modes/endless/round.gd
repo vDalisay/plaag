@@ -77,6 +77,7 @@ var reservations := {}
 var unvisited := {}
 var fallen := {}
 var target := Vector3.INF
+var squares := preload("res://scripts/modes/endless/bosses/squares.gd").new()
 var hunts := 0
 var beaten := 0
 var reinforcement_queue: Array[Vector2i] = []
@@ -202,6 +203,27 @@ func _warm_furnishings() -> void:
 		sample.stock()
 		sample.free()
 
+## Lay the existing street paper first when a rapidly widening picture needs
+## several streets at once. Buildings still take their normal budgeted turns.
+var paving_ahead := {}
+func _schedule(cell: Vector2i) -> void:
+	super(cell)
+	if DisplayServer.get_name() == "headless":
+		return
+	for c: Vector2i in paving_ahead.keys():
+		if chunks.has(c) or (not pending.has(c) and (not active or active.coordinate != c)):
+			paving_ahead[c].queue_free()
+			paving_ahead.erase(c)
+	for c: Vector2i in pending:
+		if paving_ahead.has(c):
+			continue
+		var paper := Node3D.new()
+		add_child(paper)
+		paper.position.y = -0.035
+		Chunk.StreetGround.lay(paper, "street", Vector3(c.x, 0, c.y) * Chunk.SIZE, 1, [], Chunk.SIZE)
+		paving_ahead[c] = paper
+
+
 func themes_at(at: Vector2i) -> Array:
 	return [reservations[at]] if reservations.has(at) else themes
 
@@ -220,6 +242,8 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
+	if _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
+		squares.prepare(self)
 	if director.elapsed >= escort_at and not get_tree().has_group("archangel"):
 		escort_at = INF
 		if get_tree().get_node_count_in_group("exterminator") < 2:
@@ -640,6 +664,7 @@ func _victory(worn := "") -> void:
 	crowd.rout(16.0)
 
 func _loaded(cell: Vector2i, chunk: Chunk) -> void:
+	squares.open(self, cell, chunk)
 	explored[cell] = true
 	if fallen.has(cell):
 		_stain(chunk, false)

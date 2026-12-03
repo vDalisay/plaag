@@ -86,7 +86,7 @@ func begin() -> void:
 	heart.infection.warded.connect(_shift)
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
-	var at: Vector3 = lead.global_position
+	var at: Vector3 = position
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(at.x, at.z))
 	position = Vector3(free.x, 0, free.y)
 	base_at = position
@@ -352,6 +352,7 @@ func _strike() -> void:
 		var z := p.z - position.z
 		var u := x * dir.x + z * dir.z
 		return u > 0.4 and u < REACH and absf(z * dir.x - x * dir.z) < 1.7
+	game.squares.fell(game, lane)
 	_quota -= sear(lane, int(_quota), 2.0)
 	for k in 5:
 		colony.knockback_rats_in_circle(position + dir * (3.0 + 4.0 * k), 2.6, 8.0, false, 0.0)
