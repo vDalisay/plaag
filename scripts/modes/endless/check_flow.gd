@@ -110,7 +110,7 @@ func foundations() -> void:
 	var crossing: float = lot.size.y + 1.5
 	check(nav.is_blocked_xy(middle.x, middle.z), "A standing house is in the way")
 	await capture_frame("house_1_standing")
-	titan.break_house(house, true)
+	scene.effects.arms.calamities.crush(house)
 	check(titan.battered == 1 and not house.fallen and house.living_occupants().size() == house.occupants.size(), "Battered without the Perk")
 	check(await walk_over(house, lot.size.y) < crossing, "A battered house stops the Lead Rat")
 	await capture_frame("house_2_battered")
