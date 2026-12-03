@@ -69,7 +69,8 @@ static func seize(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	# Nor on their way anywhere, or through a door.
 	p.state = Person.MILL
-	p.set("door", null)
+	p.task = Person.NOTHING
+	p.door = null
 	p.remove_from_group("townsfolk")
 	p.set_meta("gain", p.infection.gain_multiplier)
 	p.infection.gain_multiplier = 0.0
