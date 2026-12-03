@@ -19,4 +19,3 @@ script = ExtResource("1")
 bites_raise_rate = true
 chunk_multiplier = 0.7
 bonus_decay = 1.8
-

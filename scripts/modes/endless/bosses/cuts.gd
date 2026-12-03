@@ -38,6 +38,9 @@ const BLOCKS := {
 		"M-14 -17 L11 -19 12 -15 -14 -12Z M11 3 Q28 5 38 18 Q24 10 12 10Z",
 		"M-19 -9 Q-3 -14 17 -11 L8 -9 -12 -7Z M-10 -25 L0 -27 -8 -23Z M-9 -23 L-6 -23 -8 -18Z M-5 3 Q-4 -5 3 -6 Q11 -7 11 0 Q9 7 2 7 Q-4 8 -5 3Z M-10 0 L-7 -3 -8 3Z M-6 11 L2 8 -2 13Z M14 1 Q29 4 34 12 L25 7 15 5Z M20 9 L29 12 24 11Z",
 		"M-2 2 Q-1 -3 4 -4 Q9 -4 8 1 Q7 5 2 5Z M16 7 L18 8 16 9Z"],
+	"cape": ["M-4 -1 Q-1 -5 4 -3 Q9 4 14 6 L25 9 32 8 Q27 17 28 24 L32 33 26 31 25 37 19 34 17 40 11 37 7 42 1 36 -4 39 Q-1 24 -5 17 L-8 9Z",
+		"M3 0 Q11 9 26 11 L21 15 24 28 19 27 16 34 10 30 7 35 Q5 20 1 14Z",
+		"M-3 5 Q6 7 14 13 L3 9Z M3 13 Q11 19 13 30 L7 18Z M10 15 L17 20 19 27Z M18 14 L23 17 24 24Z M1 26 L5 34 1 32Z M24 28 L28 32 25 31Z",""],
 	"wing": [
 		"M-4 -3 L5 -4 13 1 20 1 28 -7 34 -9 37 -8 33 -4 40 -6 39 -3 33 0 36 0 31 4 26 5 29 12 23 18 24 25 19 24 17 31 11 29 8 34 2 28 -2 30 -5 18 -9 9Z",
 		"M1 0 L10 4 22 3 25 6 20 14 15 26 12 22 7 28 5 15Z",
@@ -51,9 +54,9 @@ const BLOCKS := {
 		"M-14 7 Q-9 -9 -4 -15 L-1 -18 -4 -8 -10 11Z M1 14 L8 9 15 9 11 14 7 12Z",
 		"M-6 -23 L1 -22 5 -18Z M-9 -3 L0 -11 -4 -4Z M1 -4 L7 -6 4 -2 1 -1Z M10 -6 L14 -5 13 -2 10 -3Z M-2 10 L3 5 1 10Z", ""],
 	"axe": [
-		"M-8 -4 L1 -6 10 -1 16 9 21 10 24 6 43 -17 41 -22 45 -28 51 -26 53 -22 63 -21 Q70 -20 74 -14 Q74 1 61 10 L59 5 53 3 54 -4 48 -7 30 13 25 19 18 19 2 36 -2 34 11 17 6 16 -2 11 -7 6Z",
-		"M49 -23 Q60 -23 70 -17 Q72 -5 62 4 L60 -2 55 -4 56 -10 49 -11Z M-4 -3 L2 -4 10 1 8 8 2 10 -4 6Z",
-		"M68 -18 L73 -14 Q72 -1 61 8 Q68 -3 68 -11Z M53 -19 L65 -17 60 -15Z M56 -14 L62 -13 58 -11Z M33 3 L46 -15 49 -16 39 -2Z M10 10 L15 7 19 11 16 14Z M20 13 L24 10 26 13 22 16Z M1 30 L10 21 7 26Z",""],
+		"M-8 -4 L1 -6 10 -1 16 9 21 10 24 6 43 -17 40 -21 35 -20 31 -24 38 -32 43 -30 44 -34 50 -30 Q64 -29 74 -42 L78 -44 Q79 -21 70 -4 Q64 8 46 17 Q52 6 51 -1 L47 -6 29 14 25 19 18 19 2 36 -2 34 11 17 6 16 -2 11 -7 6Z",
+		"M49 -26 Q61 -24 74 -36 Q73 -10 54 7 L56 -2 50 -9 45 -12Z M-4 -3 L2 -4 10 1 8 8 2 10 -4 6Z",
+		"M76 -38 Q77 -6 49 14 Q69 -4 73 -23Z M52 -22 Q60 -20 69 -27 L62 -21 54 -19Z M56 -17 L65 -19 61 -15Z M35 -25 L39 -29 42 -27 37 -23Z M33 3 L46 -15 49 -16 39 -2Z M10 10 L15 7 19 11 16 14Z M20 13 L24 10 26 13 22 16Z M1 30 L10 21 7 26Z",""],
 	"piper_body": [
 		"M-9 -20 L-6 -26 1 -22 8 -25 9 -19 14 -17 12 -8 8 -4 8 4 15 15 12 19 8 15 6 23 1 16 -3 21 -5 15 -10 20 -9 12 -16 15 -13 7 -8 -4 -13 -12Z",
 		"M-6 -21 L1 -18 0 -10 -6 -14Z M1 -18 L8 -21 10 -15 4 -12Z M-6 -14 L0 -10 -2 -3 -8 -7Z M4 -12 L10 -15 8 -7 1 -3Z M-2 -2 L3 2 -2 7 -7 3Z M3 3 L9 0 10 6 5 10Z M-5 9 L0 13 -6 17Z M6 12 L10 8 13 14 10 17Z",
@@ -75,6 +78,36 @@ const BLOCKS := {
 	"trap": ["M-15 -3 L-12 -11 -9 -5 -5 -10 -4 -4 0 -8 2 -2 7 -9 8 -4 14 -8 16 0 8 7 -6 9 -15 5Z","M-11 1 L-2 5 13 -2 7 5 -5 7Z","M-6 -4 L-1 -5 3 -2 -2 1 -6 0Z",""]
 }
 static var prints := {}
+static var offsets := {}
+
+## Small banks of parallel gouges follow the sleeve, the tilt of a cheek,
+## the apron and the grain of the haft. Leave large areas of the black intact.
+## x, y, angle in degrees, longest cut, rows, spacing.
+const BANKS := {
+	"catcher_body":[[-19,-15,-24,14,5,1.35],[-13,11,-61,8,4,1.55],[4,10,57,9,3,1.7]],
+	"catcher_head":[[-13,-18,-38,7,5,1.3],[-7,6,24,7,4,1.4],[2,11,-34,6,3,1.4]],
+	"hood_body":[[-24,-15,-30,15,7,1.35],[10,-16,32,12,4,1.4],[-11,13,-57,10,5,1.5]],
+	"hood_head":[[-12,8,-66,12,5,1.35],[1,-23,48,9,4,1.35]],
+	"axe":[[-4,3,-23,10,5,1.4],[52,-20,-16,13,4,1.7],[54,-7,-37,11,3,1.7]],
+	"doctor_body":[[-17,22,-67,17,5,1.55],[-7,-17,-22,11,4,1.4],[5,11,66,13,4,1.4]],
+	"doctor_head":[[-12,-22,-55,8,4,1.4],[14,2,23,11,3,1.3]],
+	"cape":[[7,12,49,15,5,1.5],[20,15,63,8,3,1.3]],"wing":[[-4,13,-39,12,5,1.3]],
+	"piper_body":[[-8,-11,32,6,4,1.4],[-9,9,-38,6,3,1.4]],
+	"piper_head":[[-24,-21,-19,8,4,1.1]],"cage":[[-3,4,-35,7,4,1.2]],
+	"dancer_sleeve":[[1,6,-42,6,4,1.2]],"boot":[[-5,6,-27,8,4,1.5]]
+}
+
+static func gouges(key: String) -> String:
+	var banks := ""
+	for cut: Array in BANKS.get(key,[]):
+		var strokes := ""
+		for i in int(cut[4]):
+			var y := float(i)*float(cut[5])
+			var x := sin(float(i)*2.1)*0.7
+			var length := float(cut[3])*(0.62+0.38*sin(PI*(i+0.5)/float(cut[4])))
+			strokes += "M%.2f %.2f q%.2f -0.75 %.2f -0.55 l%.2f 1.15Z " % [x,y,length*0.42,length,-length*0.72]
+		banks += '<path transform="translate(%s %s) rotate(%s)" d="%s" fill="#e1d6be"/>' % [cut[0],cut[1],cut[2],strokes]
+	return banks
 
 const FEATURES := {
 	"catcher_head": '<path fill="#f3e4c6" d="M1 -4 Q8 -7 15 -7 L13 -5 8 -4 6 -1 9 -2 14 -3 15 0 19 3 14 4 11 3 10 5 5 5 2 3 -2 4 -4 0Z M1 8 Q7 9 14 6 L12 10 9 12 4 12 6 10Z"/><path fill="#1a1510" d="M5 -2 L13 -4 11 -1 7 0Z M11 3 L14 2 15 3Z M2 4 Q6 2 9 5 L15 4 Q11 9 7 7 L3 8 -1 6Z M5 10 L11 8 8 10Z"/>',
@@ -99,20 +132,35 @@ const HATCH := {
 }
 
 static func texture(key: String) -> Texture2D:
-	if prints.has(key):
-		return prints[key]
+	if not prints.has(key):
+		upload(key,block_image(key))
+	return prints[key]
+
+## Keep the authored joint even when the transparent margins are trimmed.
+## Otherwise every cuff and boot shades a quad as wide as the whole hunter.
+static func upload(key: String, image: Image) -> void:
+	var size := image.get_size()
+	var rect := image.get_used_rect().grow(2).intersection(Rect2i(Vector2i.ZERO,size))
+	var centre := Vector2(rect.position) + Vector2(rect.size-size)*0.5
+	offsets[key] = Vector2(centre.x,-centre.y) # Sprite3D offsets rise in local Y.
+	var trimmed := image.get_region(rect)
+	trimmed.fix_alpha_edges()
+	trimmed.generate_mipmaps()
+	prints[key] = ImageTexture.create_from_image(trimmed)
+
+## Pure raster work. The edge plates warm the costume blocks on their worker.
+static func block_image(key: String) -> Image:
 	var cuts: Array = BLOCKS[key]
-	var paths := '<path d="%s" fill="#12100e" stroke="#f8efda" stroke-width="2.15" stroke-linejoin="round"/>' % cuts[0]
+	var rim := 1.1 if key in ["wing","point","cage","cape","axe","pipe","dancer_sleeve"] else 1.75
+	var paths := '<path d="%s" fill="#12100e" stroke="#f8efda" stroke-width="%s" stroke-linejoin="round"/>' % [cuts[0],rim]
 	var colours := [Ink.KEY.to_html(false), "f7ecd5", "151210"]
 	for i in 3:
 		if cuts[i + 1] != "":
 			paths += '<path d="%s" fill="#%s"/>' % [cuts[i + 1], colours[i]]
 	if HATCH.has(key):
 		paths += '<path d="%s" fill="#ded7c0"/>' % HATCH[key]
+	paths += gouges(key)
 	paths += FEATURES.get(key,"")
 	var img := Image.new()
 	img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="128" viewBox="-80 -64 160 128">%s</svg>' % paths, 2.0)
-	img.generate_mipmaps()
-	prints[key] = ImageTexture.create_from_image(img)
-	return prints[key]
-
+	return img

@@ -248,7 +248,7 @@ func _process(delta: float) -> void:
 		else:
 			finish()
 		return
-	if game._rat.bot_mode:
+	if hunt.watching(game) or game._rat.bot_mode:
 		return
 	if d.elapsed >= sample_at:
 		if from.distance_to(game._rat.position) < 2:

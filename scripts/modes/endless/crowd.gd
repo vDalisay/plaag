@@ -491,6 +491,8 @@ func _guard(boss: Node3D) -> void:
 	band.anchor = boss.position
 	band.home = boss.position
 	bands.append(band)
+	if boss.has_method("admit_patients"):
+		boss.admit_patients(self,band)
 
 
 func _new_person() -> Person:

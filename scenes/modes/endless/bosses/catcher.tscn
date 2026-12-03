@@ -8,4 +8,3 @@ script = ExtResource("2")
 kind = "catcher"
 title = "The Rat-catcher"
 walk_speed = 2.95
-

@@ -8,4 +8,3 @@ script = ExtResource("2")
 kind = "executioner"
 title = "The Executioner"
 walk_speed = 2.85
-
