@@ -30,6 +30,7 @@ The following arguments go to `tests/run_tests.ps1 -Check endless` via `-Argumen
 - `--raid=archangel:weak:60,archangel:strong:600` compares builds at the same hour. A case can also use the common `--raid-build=` and `--raid-rats=` options.
 - `--endless-check --church-check` exercises both victory choices and the saved ending. `--endless-check --foundations-check` exercises the shared house fall and return to the district.
 - `--endless-probe --raid=executioner --raid-rats=999 --raid-endurance --raid-pursuit --raid-film --seed=57` walks out of the Square toward a street 48 m away. At 3440 × 1440 it measures a sudden zoom to the full Colony, samples the ground under all four camera corners and records when the boss catches up. Add `--raid-street-ready` to begin the same walk in a fully streamed district.
+- `--endless-probe --street-laps --start-at=1200 --seed=43 --crowd-gates --repeatable --street-only --fixed-kit --god --profile-1080 --uncapped` runs the minute-20 walk. Use `-Rendered -Resolution 1920x1080`. It waits for the starting town and 384 Crowd actors, then walks two ten-second squares, topping up to 999 followers and admitting replacements through normal Crowd gates. The `STREET_PROFILE` line reports wall-clock frames per second for the walk.
 
 ## Measurements
 
@@ -47,6 +48,8 @@ Seed 43, level 8 with Gnaw, Rend and Tide of Teeth. Each boss arrived at its lis
 | Archangel | 11:00 | 250 | 64.4 | 439 | 22.1 | 34.3% | 10/10 | 6.0 |
 
 For casts, the last two columns measure the refuge from the Lead Rat at the warning. For lanterns, patients, bearers and singers, they measure the approach to each target from its placement. The game checks the navigation field across the rat's width and sweeps its physical collider along the route. If every route is blocked, the cast puts the safe place under the Lead Rat. The table counts a reachable refuge even if the bot subsequently takes a hit.
+
+The bot also avoided all 20 Ward casts in the eight-fight run, including all six Piper beats. Ordinary attacks still reached the Lead Rat. It took 16 wounds against the Doctor and 44 against the Bell, the lowest and highest counts in the run. In the separate Archangel build comparison it took 50 wounds with the weak build, 19 with the typical build and five with the strong build. These endurance results measure the fight through defeat of the boss. Unaided player survival is a separate outcome.
 
 ## Real-game checks
 
