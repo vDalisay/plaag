@@ -1,6 +1,42 @@
 # CHURCH lane handover (playtest 3)
 
-No game windows in the foreground: headless only until the user says otherwise. The engine slot is shared; waits of 5 to 8 minutes are normal (`-LockWaitSeconds 600` is the maximum).
+## Rendered playtest, 3 December 2026
+
+The Reliquary sags as its poles lose their bearers. Its shared ward limits how quickly an area attack can kill the entire procession. The Inquisitor's chain can catch the Lead Rat, break at range and leave him kneeling. The widened bell swings under the beam, warns the counter-toll separately and leaves the ringer hanging after a stroke.
+
+The Archangel's flight feathers join the shoulder along a black leading edge. The sword sweeps and sticks, feathers rain and return, and the wheel gives way to Judgement. At 33 and 66 percent Infection the choir changes. A kneeling pose and shut eyes expose the heart. The seven-second death sheds pinions from the tips, drops the sword, burns out the page and leaves the broken halo. Exterminators give ground during the encounter. Archers and trebuchets finish any order already given and then hold fire. They can still be killed.
+
+### Beat times in seconds
+
+| Colony, seed 43 | Reliquary | Inquisitor | Bell | Archangel |
+| --- | ---: | ---: | ---: | ---: |
+| 250 | 46.8 | 35.0 | 38.1 | 69.0 |
+| 1,000 | 38.0 | 30.6 | 50.2 | 69.0 |
+| 1,000 with Danse Macabre | 35.6 | 32.0 | 28.7 | 69.0 |
+
+The combat bot targeted openings, had an invulnerable Lead Rat and replenished followers to the listed floor. The 250 run and the 1,000-rat lesser encounters were filmed at 1920 x 1080. The latter averaged 60.3 fps with 18.36 ms frame p95. The separate 1,000-rat Archangel timing starts at minute nine. The Danse sequence was filmed at 1920 x 1061. Its original Reliquary lasted nine seconds. The 35.6-second figure is the repeat after the shared ward change.
+
+### A weak Colony and both endings
+
+Six rats and four starting health, with ordinary damage and natural recruitment. The attacking bot died to a townsperson's stomp at 24.3 seconds. A second bot kept to open streets as all four encounters arrived 28 seconds apart. After 155 seconds all four were still active. The Lead Rat had travelled 930 metres and had eight health. The Colony had grown to 42.
+
+The two-win check exercised the actual victory buttons. Walk on started the first pilgrimage and brought the Reliquary back earlier. End here opened the named results. Reloading the isolated save recovered two victories and the final run name. Nine assertions passed. The headless check logged one ObjectDB warning on exit.
+
+### Performance and evidence
+
+At true 1920 x 1080 the 250-Colony film averaged 60.7 fps with 18.36 ms frame p95 and 2.73 ms GPU p95. The final minute-nine Archangel replay on the RTX 3070 peaked at 440 townspeople and 1,193 rats. Over 4,593 gameplay frames it averaged 59.66 fps, with 18.91 ms frame p95, 21.09 ms p99 and 3.39 ms GPU p95. Church drawing peaked at 1.34 ms on the CPU. The 285 ms worst frame came during the synthetic setup at 540.3 seconds. The measurement includes that setup and excludes modal pages. The rendered runner reserved both engine slots.
+
+Before the Crowd and artillery changes the uncapped replay recorded 39.27 ms frame p95. The first 30 Hz Crowd replay with ordinary vsync reached 22.98 ms. The final replay used ordinary vsync, separated Crowd movement and drawing across ticks, and held new artillery orders during the Archangel. Frame p95 meets the 20 ms target. The measured average fell 0.34 fps short of 60.
+
+Six rounds of rendered review shaped the final cuts. The five JPGs show gameplay at its original aspect ratio. They cover the three processions, the Archangel's attacks and openings, and its death through the completed tally. For reproduction, use the hidden rendered runner with seed 43, `--church=reliquary,inquisitor,bell,archangel --church-bot --church-rats=250 --god --church-film`. Use `--church-start=6 --church-retreat` in place of the combat bot, refill and god flags for the survival route. For the late timing run, use `--seed=43 --start-at=540 --church=archangel --god --church-bot --church-rats=1000 --limit=675 --gpu-perf`. Add `--endless-probe` to each probe invocation. Run `--endless-check --church-check` for the two choices and save reload.
+
+### Integration hooks
+
+`round.gd` holds hands and awakenings over plates, critical openings and deaths, and defers escorts during the Archangel. `crowd.gd` and `woodcut.gd` expose the off-screen Church marks. During the Archangel a Crowd of 250 or more moves at 30 Hz and prints its poses on the intervening physics ticks. `archers.gd`, `volleys.gd` and `siege_engine.gd` hold new musters and firing orders. `spawner.gd` and `exterminator.gd` space hunts and send existing bosses back. `colony.gd` resolves follower-only and simultaneous hits. `world_overlay.gd` discards Bite numbers for actors already freed. `probe.gd` hosts the opt-in filming, steering and timing. The hidden runner passes its requested client size to the probe.
+
+## Previous handover (before the hidden-desktop playtest)
+
+The previous pass used headless runs. The engine slot is shared; waits of 5 to 8 minutes are normal (`-LockWaitSeconds 600` is the maximum).
 
 ## What was learned when it ran
 
@@ -35,7 +71,7 @@ No game windows in the foreground: headless only until the user says otherwise. 
 
 **Plates.** Blocks at the right edge for three, full page in three drawings for the Archangel; they wait for other plates. Win page: broken halo, run name, time and dead, two plain choices with a red underline.
 
-## Next steps
+## Original follow-up list
 
 1. Headless: `probe.gd` runs with `--church-bot` for beat times (25 to 70 s; Archangel 60 to 120 s), `--church-rats=1000`, `--church-rats=6`, `--preview-build=danse`. Tune `CAPS` in `inquisitor.gd`, `HANGS`/cap in `bell._toll` block, `OPEN_CAP` and `PLANS` in `archangel.gd`.
 2. `-Check endless` with `--endless-check`, again with `--church-check` (both win choices, saved meta: `schedule.record`), then `run_checks`.
