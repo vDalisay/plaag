@@ -368,7 +368,7 @@ func _on_died() -> void:
 	_shape.set_deferred("disabled", true)
 	if _model:
 		_model.set_plague(0.9)
-	GameFeel.hitstop(get_tree(), 0.075, 0.08, 3)
+	GameFeel.hitstop(get_tree(), 0.075, 0.08, 3, GameFeel.Stop.BOSS_DEATH)
 	GameFeel.shake_camera(get_tree(), 0.55)
 	if _model:
 		_model.die(0.6, true)

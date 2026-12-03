@@ -7,6 +7,8 @@ extends Node
 
 const LOW_PRIORITY_GAP_MS := 240
 
+enum Stop { ORDINARY, WOUND, BOSS_DEATH, AWAKENING }
+
 static var _instance: GameFeel
 
 var _hitstop_left := 0.0
@@ -31,7 +33,9 @@ static func get_feel(tree: SceneTree) -> GameFeel:
 
 ## Brief real-time slowdown. Low-priority (0 = Lead Rat Bite) is rate-limited
 ## so rapid swarms never stutter; higher priorities (1..3) override lower ones.
-static func hitstop(tree: SceneTree, duration := 0.04, scale := 0.15, priority := 1) -> void:
+static func hitstop(tree: SceneTree, duration := 0.04, scale := 0.15, priority := 1, reason := Stop.ORDINARY) -> void:
+	if Run.mode == "endless" and reason not in [Stop.WOUND, Stop.BOSS_DEATH, Stop.AWAKENING]:
+		return
 	if UiKit.reduce_motion():
 		return
 	var f := get_feel(tree)

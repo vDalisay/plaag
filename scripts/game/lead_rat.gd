@@ -821,7 +821,7 @@ func hit(damage := 1.0) -> void:
 	health = maxf(health - damage, 0.0)
 	_flash_ring()
 	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.94, 0.84), 0.20)
-	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3)
+	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3, GameFeel.Stop.WOUND)
 	var c := _get_colony()
 	if c:
 		c.on_lead_wounded()

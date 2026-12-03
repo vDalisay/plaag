@@ -216,6 +216,7 @@ func spawn(kind: String) -> void:
 
 
 func _fallen(kind: String) -> void:
+	GameFeel.hitstop(get_tree(), 0.12, 0.08, 3, GameFeel.Stop.BOSS_DEATH)
 	var actor: Encounter = active[kind]
 	active.erase(kind)
 	going.append(actor)

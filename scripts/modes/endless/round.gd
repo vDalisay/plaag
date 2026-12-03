@@ -586,7 +586,7 @@ func _play_arrival() -> void:
 	if now < next_feel:
 		return
 	next_feel = now + 1000
-	GameFeel.hitstop(get_tree(), 0.10 if transformed else 0.065, 0.12, 2)
+	GameFeel.hitstop(get_tree(), 0.10 if transformed else 0.065, 0.12, 2, GameFeel.Stop.AWAKENING)
 	GameFeel.punch_camera(get_tree(), _colony.heading, 0.35 if transformed else 0.18)
 	GameFeel.shake_camera(get_tree(), 0.4 if transformed else 0.2)
 	effects.InkEffects.play(get_tree(), &"endless_litter", _rat.position)
@@ -608,7 +608,7 @@ func _kept_in_view() -> Array[Vector3]:
 func crown_rat_king() -> void:
 	awakened.emit("Rat King", "The Rat King", "")
 	_awaken_plate("rat_king", "The Rat King")
-	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
+	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2, GameFeel.Stop.AWAKENING)
 	GameFeel.shake_camera(get_tree(), 0.45)
 	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 12.0)
 
