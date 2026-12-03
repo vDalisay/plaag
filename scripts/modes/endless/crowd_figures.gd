@@ -29,6 +29,7 @@ const BLOOD := Color(0.95, 0.05, 0.04)
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 var total_bodies := 0
+var _instances: Dictionary[MultiMesh, MultiMeshInstance3D] = {}
 var _live := {}                 # role -> MultiMesh
 var _bodies := {}               # role -> MultiMesh
 var _count := {}
@@ -189,7 +190,9 @@ func _batch(mesh: Mesh, slots: int, shadow: bool, posed: bool) -> MultiMesh:
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
 	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
 	add_child(node)
+	_instances[mm] = node
 	return mm
 
 
@@ -339,9 +342,13 @@ func draw_prop(kind: String, xf: Transform3D) -> void:
 
 func finish() -> void:
 	for role: String in _count:
-		var mm: MultiMesh = _live[role]
-		if mm.visible_instance_count != _count[role]:
-			mm.visible_instance_count = _count[role]
+		show_count(_live[role], _count[role])
+
+
+func show_count(mm: MultiMesh, count: int) -> void:
+	if mm.visible_instance_count != count:
+		mm.visible_instance_count = count
+		_instances[mm].visible = count > 0
 
 
 ## Leaves a body in the street until BODIES more of the same trade have fallen.
@@ -350,6 +357,6 @@ func lay(role: String, xf: Transform3D, seed_value: float) -> void:
 	var n: int = _next[role]
 	mm.set_instance_transform(n, xf)
 	mm.set_instance_custom_data(n, Color(LYING, 0.4, seed_value, 0.0))
-	mm.visible_instance_count = maxi(mm.visible_instance_count, n + 1)
+	show_count(mm, maxi(mm.visible_instance_count, n + 1))
 	_next[role] = (n + 1) % BODIES
 	total_bodies += 1

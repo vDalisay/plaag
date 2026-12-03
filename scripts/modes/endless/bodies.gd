@@ -127,7 +127,7 @@ func _process(delta: float) -> void:
 				_write(mm, shown, body)
 			body.drawn_at = shown
 			shown += 1
-		mm.visible_instance_count = shown
+		figures.show_count(mm, shown)
 
 
 ## Rats at a body: it shakes, wears down, bleeds, and is gone when they are done.
