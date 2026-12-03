@@ -52,6 +52,10 @@ The quest bot reserved fresh yards, walked out of each ring using directional in
 | Plague Bonfire | Charge drained outside until the fire went out | 18.1 s in the ring | Burned Heel Bones |
 | Rat Altar | Insufficient Adults | 40 named Adults enrolled and removed, out of 401 on the HUD including the Lead Rat. 6.9 s including the idle hold check and procession. | What Is in the Well |
 
+The hidden Forward+ film repeated the six moves in live physics at a 70 m view and completed the four quests. This run exited 0 with 63 checks. Its 1920 × 1061 captures show the crown changing from the ready arrow to recovery seconds, the Lead Rat disappearing underground, the roof traversal, the raised boards, the site rings and the top-of-page counters. The site bot stages each yard by moving there directly, so some approach frames show the town still streaming at the edges. The runner took 388.58 s including its queue. Use `--endless-check --rites-check --film-check --with-quests --seed=43` with `-Rendered`. The film uses two traversals per move and the numeric audit uses 200.
+
+[Six movement sequences](movement.jpg)
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.

@@ -42,6 +42,7 @@ func _ready() -> void:
 
 func revisit() -> void:
 	scene._rat.god_mode = true
+	scene.next_hand = INF  # Keeper kills feed Blight. Observe only the Landmark collection here.
 	scene._reserve(Vector3.RIGHT)
 	var cell: Vector2i = scene.unvisited.keys()[0]
 	var center := Vector3(cell.x, 0, cell.y) * 28.0
