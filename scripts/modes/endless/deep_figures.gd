@@ -7,6 +7,7 @@ const Tentacles := preload("res://scripts/modes/endless/tentacles.gd")
 const WATER := preload("res://shaders/ink/ink_deep_water.gdshader")
 const EYE := preload("res://shaders/ink/ink_deep_eye.gdshader")
 const POOLS := 28
+const DRY := 1.55                # the ground the Lead Rat keeps
 const LIFE := 24
 const EYES := 14
 
@@ -87,6 +88,7 @@ func flood(lead: Vector3, pools_now: PackedVector4Array, eyes_now: PackedVector4
 	_water.visible = pools_now.size() > 0
 	if not _water.visible:
 		return
+	_sea.set_shader_parameter("dry", Vector3(lead.x, lead.z, DRY))
 	_water.position = Vector3(snappedf(lead.x, 1.0), 0.12, snappedf(lead.z, 1.0))
 	for row: Array in [["pool", pools_now, POOLS], ["eye", eyes_now, EYES], ["life", life_now, LIFE]]:
 		var data: PackedVector4Array = row[1]

@@ -20,6 +20,7 @@ uniform int life_count = 0;
 uniform vec4 eyes[14];
 uniform int eye_count = 0;
 uniform float beat = 0.0;
+uniform vec3 dry = vec3(1e5, 1e5, 1.0);
 
 varying vec3 world;
 
@@ -43,9 +44,15 @@ void fragment() {
 		float h = clamp(0.5 + 0.5 * (d - shore) / k, 0.0, 1.0);
 		shore = mix(shore, d, h) + k * h * (1.0 - h);
 	}
+	// Nowhere near any of it.
+	if (shore < -1.75) {
+		discard;
+	}
 	float torn = 2.3 * (ink_noise(p * 0.32) - 0.5) + 0.8 * (ink_noise(p * 1.15 + 9.0) - 0.5);
 	float lap = 0.12 * sin(t * 2.1 + ink_noise(p * 0.5) * 9.0);
 	float edge = shore + torn + lap;
+	// It draws back from the Lead Rat, which stands on pale ground and is never lost.
+	edge = min(edge, 1.3 * (distance(p, dry.xy) - dry.z - 0.6 * (ink_noise(p * 1.5 + floor(t * 4.0) * 0.3) - 0.5)));
 	if (edge < 0.0) {
 		discard;
 	}

@@ -67,7 +67,7 @@ func _let_go() -> void:
 
 func power() -> float:
 	var partner: float = maxf(maxf(arms.effects.amount("lash"), arms.effects.amount("mortar")), maxf(arms.effects.amount("march"), arms.effects.amount("runner")))
-	return 25.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
+	return 31.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
 
 
 func girth() -> float:
@@ -89,7 +89,7 @@ func tick(delta: float, _strike: bool) -> void:
 			limbs.remove_at(i)
 	_drag -= delta
 	if _drag <= 0.0:
-		_drag = maxf(0.30, (1.15 - 0.16 * titan.stage) * arms.haste())
+		_drag = maxf(0.30, (0.95 - 0.13 * titan.stage) * arms.haste())
 		for k in 1 + titan.stage / 3:
 			_drag_under()
 	_chant(delta)
