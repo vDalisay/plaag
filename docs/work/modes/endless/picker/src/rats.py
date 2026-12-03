@@ -179,10 +179,12 @@ def sovereign():
     stretch = G((40, 67, 48, 76, 1.4, 1.8), (44, 64, 54, 75, 2, 2.5),
                 (49, 64, 57, 72, 1.1, 1.5), (62, 65, 66, 63, 2.5, 1.2))
     arm = U(taper([(47, 43), (39, 53), (43, 61), (51, 60)], 9, 4), paw(52, 60, .95, -14))
-    layers = [('k', U(body, tail, feet)), ('b', cuts), ('b', gut), ('k', stretch),
-              ('k', arm), ('b', G((43, 51, 42, 58, 1.8, -1.1), (45, 59, 54, 58, 1.2)))]
+    layers = [('k', U(body, tail, feet)), ('b', cuts), ('b', gut), ('k', stretch)]
     # The long nose sits clear of the belly. A black keyline holds the ear against the back.
-    head = ML(rat_head(), sx=.48, sy=.51, rot=-10, dx=21, dy=-13)
+    chin = P_((-15, -12), (121, -12), (121, 105), (60, 105), (51, 74), (13, 61), (-15, 58))
+    head = ML([(role, g.intersection(chin)) for role, g in rat_head()], sx=.48, sy=.51, rot=-10, dx=21, dy=-13)
     layers.append(('k', rim(head, 1.1)))
     layers.extend(head)
+    layers.append(('k', arm))
+    layers.append(('b', G((43, 51, 42, 58, 1.8, -1.1), (45, 59, 54, 58, 1.2))))
     return layers

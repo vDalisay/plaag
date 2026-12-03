@@ -2,6 +2,7 @@ extends Node
 
 var game: Node
 var previous := 0
+var measure_from := 1.0
 var frames := PackedFloat32Array()
 var worst_ms := 0.0
 var worst_second := 0.0
@@ -83,6 +84,8 @@ func _ready() -> void:
 			film = Array(a.trim_prefix("--film=").split_floats(","))
 		if a.begins_with("--film-awake="):
 			film_awake = Array(a.trim_prefix("--film-awake=").split_floats(","))
+		if a.begins_with("--measure-from="):
+			measure_from = float(a.trim_prefix("--measure-from="))
 		if a.begins_with("--start-at="):
 			game.director.elapsed = float(a.trim_prefix("--start-at="))
 			game._spawner._elapsed = game.director.elapsed
@@ -119,6 +122,9 @@ func _ready() -> void:
 		if a.begins_with("--grant="):
 			for id in a.trim_prefix("--grant=").split(","):
 				game._chosen(id)
+		if a.begins_with("--king-mass=") and game.effects.arms.glutton:
+			game._rat.swallowed = maxf(0.0, float(a.trim_prefix("--king-mass=")))
+			game.effects.arms.glutton._grow()
 		if a.begins_with("--king-film="):
 			var stage := preload("res://scripts/modes/endless/king_film.gd").new()
 			add_child(stage)
@@ -208,7 +214,7 @@ func _process(delta: float) -> void:
 		game.picker.select("" if best < 0 and not plan.is_empty() and game.skips > 0 else pick)
 		return
 	choice_wait = 0
-	if previous and d.elapsed > 1:
+	if previous and d.elapsed > measure_from:
 		var frame_ms := (now - previous) / 1000.0
 		frames.append(frame_ms)
 		total_ms += frame_ms
