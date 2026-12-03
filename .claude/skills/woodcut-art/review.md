@@ -2,7 +2,13 @@
 
 Nothing drawn is done until it has been filmed in the game and held against this. Read the godot tooling guidance and the gameplay verification policy before launching anything.
 
+## Before the film
+
+`preview.py <kind> all 38` for the sheet of poses, then three yaws (1.3, 2.7, -0.8), then 10, 20 and 32 pixels a metre. Fix what those show first; the engine is for hatch, page pass, street and neighbours.
+
 ## Film
+
+- `--endless-probe --god --boss-gallery=<kinds> --gallery-tag=<t>` stops the street and shoots every drawing of the named Exterminators, then each beside townsfolk, a Reaper and great rats at 13, 34 and 55 m; `--gallery-poses=` picks drawings.
 
 - Through `tests/run_tests.ps1 -Check endless -Rendered -Resolution 1920x1080`, hidden desktop, short limit; one run with many shots. `--endless-probe --town-probe --god --seed=43 --start-at=<s> --town-shots=<s,s,s> --town-tag=<name>` saves to `builds/shots`; `--town-boss=<s>` brings an Exterminator, `--town-send=<kind:size@s>` a Band, `--town-watch=street|roof|engine` stands near; `--grant=<perks>` holds Perks; `--town-rats=<n>` adds that many Adults, which sets the zoom; without `--town-probe` nothing is saved; `--film-every=<s>` films evenly. `--perf-crowd=400 --perf-adults=220` is the crowded late street and prints frame rates.
 - Four views: 13 m, 34 m, 55 m and 70 m. At each a still of every pose, with **townsfolk standing beside the figure and one loved figure in the frame** (a Shroud, a great rat, an archer company). Sheet at 12 fps for anything that moves.

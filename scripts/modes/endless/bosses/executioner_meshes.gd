@@ -165,6 +165,14 @@ static func _apron(k: Knife, h: Knife.Hide, hip: Vector3, kneel: bool, _pts: Arr
 	k.strap(k.pale, path, [0.40, 0.46, 0.54, 0.60, 0.66, 0.72, 0.78], 0.07, ahead, LINEN)
 	var left := ahead.cross(Vector3.UP).normalized() * -1.0
 	var out := ahead * 0.05
+	# The hem is torn, and never in the same place twice.
+	var fell: Vector3 = (end - path[path.size() - 2]).normalized()
+	fell.y = maxf(fell.y, -0.75)
+	for c: Array in [[-0.62, 0.17, 0.30], [-0.24, 0.22, 0.14], [0.12, 0.15, 0.36], [0.40, 0.15, 0.10], [0.64, 0.13, 0.26]]:
+		var at := end + left * float(c[0])
+		var tooth := at + fell * float(c[2]) + left * 0.06
+		tooth.y = maxf(tooth.y, 0.06)
+		k.marks.tri(at - left * float(c[1]) + ahead * 0.05, at + left * float(c[1]) + ahead * 0.05, tooth, INK, at - ahead)
 	# What soaked into it stands up it like flames, the tallest off the middle.
 	for c: Array in [[-0.66, 0.50, 0.11], [-0.36, 0.95, 0.15], [-0.06, 0.42, 0.10], [0.24, 1.25, 0.17], [0.56, 0.62, 0.12]]:
 		var foot := end + left * float(c[0]) + out * 1.2
@@ -209,7 +217,7 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	k.dark.tube([mid + up * 0.18 + face * 0.10, mid + up * 0.66 + face * 0.02, mid + up * 1.08 - face * 0.10 + left * 0.12, mid + up * 1.34 - face * 0.30 + left * 0.38], [0.60, 0.40, 0.20, 0.03], INK, 9)
 	# The hem of its mouth, a bone line broken in two places, and what looks out.
 	var hole := mid + face * 0.52 + up * 0.0
-	for c: Array in [[0.3, 1.15], [1.45, 2.4], [2.75, 3.75], [4.0, 5.2], [5.35, 6.1]]:
+	for c: Array in [[0.35, 1.25], [1.45, 2.75], [4.05, 5.05], [5.25, 6.05]]:
 		var n := 4
 		var last := Vector3.INF
 		for i in n + 1:
@@ -217,10 +225,10 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 			var r := 0.43 if i % 2 else 0.47
 			var at := hole - face * 0.13 + left * sin(a) * r * 0.92 + up * cos(a) * r
 			if last != Vector3.INF:
-				k.marks.quad(last, at, at * 0.86 + (hole - face * 0.05) * 0.14, last * 0.86 + (hole - face * 0.05) * 0.14, BONE, hole - face)
+				k.marks.quad(last, at, at * 0.78 + (hole - face * 0.05) * 0.22, last * 0.78 + (hole - face * 0.05) * 0.22, BONE, hole - face)
 			last = at
-	k.dark.gem(hole - face * 0.18, face, 0.36, INK)
-	k.slits(hole + face * 0.10 + up * 0.06, (face + up * 0.3).normalized(), left, 0.07, 0.26)
+	k.dark.gem(hole - face * 0.20, face, 0.33, INK)
+	k.slits(hole + face * 0.10 + up * 0.06, (face + up * 0.3).normalized(), left, 0.09, 0.36)
 	# One long cut on the crown, one stitch.
 	k.sliver(mid + up * 1.0 - face * 0.14 + left * 0.10, mid + up * 0.50 + face * 0.34 - left * 0.10, 0.085, (up + face * 0.4).normalized(), BONE, left * 0.08)
 

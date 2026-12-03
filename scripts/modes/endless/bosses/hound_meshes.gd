@@ -68,7 +68,7 @@ static func cut(name: String) -> Knife:
 	var left := Vector3.UP.cross(look).normalized()
 	var top := look.cross(left)
 	k.pale.tube([b[2] + Vector3(0, 0.02, 0.10), at - look * 0.12], [0.20, 0.19], BONE, 8)
-	k.dark.tube([b[2].lerp(at, 0.45) - look * 0.02, b[2].lerp(at, 0.45) + look * 0.11], [0.225, 0.225], TRIM, 9)
+	k.pale.tube([b[2].lerp(at, 0.45) - look * 0.02, b[2].lerp(at, 0.45) + look * 0.11], [0.225, 0.225], TRIM, 9)
 	k.pale.tube([at - look * 0.18, at - look * 0.02, at + look * 0.16, at + look * 0.40, at + look * 0.46], [0.16, 0.24, 0.20, 0.14, 0.10], BONE, 8)
 	k.dark.gem(at + look * 0.46 + top * 0.05, look, 0.085, INK)
 	var jaw: float = p.get("jaw", 0.0)

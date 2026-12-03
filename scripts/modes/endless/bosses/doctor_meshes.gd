@@ -172,10 +172,10 @@ static func _wing(k: Knife, h: Knife.Hide, hand: Vector3, s: float, p: Dictionar
 
 ## Flasks on a cord at his middle and the clasp at his throat.
 static func _belt(k: Knife, h: Knife.Hide, bud: bool) -> void:
-	k.marks.gem(h.at(4.15, 0.06, 0.16), (h.out(4.15, 0.06) + Vector3.UP * 0.3).normalized(), 0.15, TRIM)
+	k.marks.gem(h.at(4.15, 0.06, 0.16), (h.out(4.15, 0.06) + Vector3.UP * 0.3).normalized(), 0.21, TRIM)
 	if bud:
 		return
-	var list := [[2.3, 0.55, 0.50], [2.12, 5.85, 0.62], [2.25, 5.35, 0.44]]
+	var list := [[2.3, 0.55, 0.58], [2.12, 5.85, 0.78], [2.25, 5.35, 0.50]]
 	var cord := []
 	for i in 9:
 		cord.append(h.at(2.65 - 0.18 * sin(i / 8.0 * PI), -1.3 + 2.6 * i / 8.0, 0.06))

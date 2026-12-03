@@ -49,7 +49,7 @@ func _run() -> void:
 		await get_tree().process_frame
 	var home: Vector3 = game._rat.position
 	for kind in kinds:
-		await _sheet(kind, home)
+		await _sheet(kind, home + Vector3(-44, 0, 30))
 		await _beside(kind, home)
 	print("GALLERY_DONE")
 	get_tree().quit()
@@ -68,7 +68,7 @@ func _stand(kind: String, pose: String, at: Vector3, yaw := 0.0) -> Node3D:
 	f.add_child(f.block)
 	f.block.mesh = Foundry.now(kind, pose)
 	f.global_position = at
-	f.block.transform.basis = Basis(Vector3.RIGHT, -Figure.LEAN) * Basis(Vector3.UP, yaw)
+	f.block.transform.basis = (Basis(Vector3.RIGHT, -Figure.LEAN) * Basis(Vector3.UP, yaw)).scaled(Vector3.ONE * float(Figure.SIZE.get(kind, 1.0)))
 	_props.append(f)
 	return f
 
@@ -89,7 +89,7 @@ func _sheet(kind: String, home: Vector3) -> void:
 	var page := 0
 	for first in range(0, names.size(), across * 2):
 		for i in mini(across * 2, names.size() - first):
-			var at := home + Vector3((i % across - 2) * 8.4, 0, (i / across) * 8.6 - 3.0)
+			var at := home + Vector3((i % across - 2) * 6.7, 0, (i / across) * 8.6 - 3.0)
 			_stand(kind, names[first + i], at, [0.0, 0.5, -0.5][0])
 		_aim(home + Vector3(0, 1.4, 0), 19.0)
 		await _shot("%s_sheet%d" % [kind, page])

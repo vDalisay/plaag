@@ -10,7 +10,7 @@ const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
 const RIM := 0.08
-const SHOWN := ["prance0", "note0", "note3", "prance2", "spent0", "ward0", "curtsy1", "arch"]
+const SHOWN := ["walk0", "note0", "note3", "walk2", "spent0", "ward0", "curtsy1", "arch"]
 
 ## bend and sway: loin, waist, chest, neck. rf, lf: his feet. pipe: where it runs
 ## from his mouth; carry: he holds it in this hand instead, along `pipe`.
@@ -148,7 +148,7 @@ static func _legs(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			for c: Array in [[top, knee, 0.45], [knee, ankle, 0.35], [knee, ankle, 0.62]]:
 				var at: Vector3 = (c[0] as Vector3).lerp(c[1], c[2])
 				var along: Vector3 = ((c[1] as Vector3) - c[0]).normalized()
-				k.dark.tube([at - along * 0.07, at + along * 0.07], [0.27 if c[0] == top else 0.20, 0.25 if c[0] == top else 0.17], INK, 8)
+				k.pale.tube([at - along * 0.11, at + along * 0.11], [0.27 if c[0] == top else 0.20, 0.25 if c[0] == top else 0.17], INK, 8)
 		else:
 			k.sliver(top.lerp(knee, 0.35) + Vector3(-0.05, 0.10, 0.24), knee + Vector3(-0.02, 0.04, 0.18), 0.075, (Vector3.BACK + Vector3.UP * 0.4).normalized())
 			k.sliver(knee.lerp(ankle, 0.15) + Vector3(0.03, 0.04, 0.20), knee.lerp(ankle, 0.75) + Vector3(0.02, 0, 0.15), 0.06, (Vector3.BACK + Vector3.UP * 0.3).normalized())
@@ -279,8 +279,8 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, mouth: Vector3) -> voi
 		if pale:
 			for u: float in [0.35, 0.78]:
 				var at := from.lerp(elbow, u)
-				var al := (elbow - from).normalized() * 0.07
-				k.dark.tube([at - al, at + al], [0.20, 0.19], INK, 8)
+				var al := (elbow - from).normalized() * 0.11
+				k.pale.tube([at - al, at + al], [0.20, 0.19], INK, 8)
 		else:
 			k.sliver(from.lerp(elbow, 0.15) + Vector3.UP * 0.2, elbow + Vector3.UP * 0.14, 0.06, Vector3.UP)
 		# A sleeve in three rags at the elbow.

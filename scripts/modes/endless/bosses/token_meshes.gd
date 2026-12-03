@@ -75,7 +75,7 @@ static func bottle(k: Knife, at: Vector3, up: Vector3, size: float) -> void:
 	k.pale.tube([at + up * 0.72 * size, at + up * 0.96 * size, at + up * 1.0 * size], [0.11 * size, 0.10 * size, 0.16 * size], BONE, 7)
 	k.dark.tube([at + up * 0.98 * size, at + up * 1.14 * size], [0.09 * size, 0.11 * size], INK, 6)
 	var face := at + out * 0.43 * size
-	var pts := [Vector2(-0.24, 0.20), Vector2(-0.12, 0.30), Vector2(0.06, 0.24), Vector2(0.27, 0.34), Vector2(0.24, 0.14), Vector2(0.08, 0.05), Vector2(-0.14, 0.07)]
+	var pts := [Vector2(-0.28, 0.24), Vector2(-0.12, 0.36), Vector2(0.06, 0.29), Vector2(0.29, 0.42), Vector2(0.26, 0.14), Vector2(0.08, 0.05), Vector2(-0.14, 0.07)]
 	for i in pts.size() - 2:
 		var tri := [pts[0], pts[i + 1], pts[i + 2]]
 		var v: Array[Vector3] = []

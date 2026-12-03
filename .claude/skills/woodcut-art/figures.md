@@ -5,6 +5,8 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 ## Tools
 
 - `Shrouds.Block` (`shroud_meshes.gd`): `tri`, `quad(a,b,c,d, ink, heart)`, `tube(path, widths, ink, sides)`, `box(middle, size, turn, ink)`, `gem(at, out, size, ink)`. `heart` is a point inside: faces turn away from it. Flat colour per triangle, normals averaged by position so a rim hull stays whole.
+- `bosses/knife.gd` for anything the size of an Exterminator: three blocks (`dark` mass with a bone rim, `pale` bone with an ink rim, `marks` flat cuts with none), `Hide` (a skin round a bent, twisted middle line; a place on it is `u` along and `a` round), `gouge` (a cut lying on a hide), `sliver` (a free cut), `rags`, `plate` (a blade from its outline), `strap` (apron, feather, coat tail), `whip`, `tail`, `limb`, `hand`, `slits`, `rat`. `bosses/foundry.gd` cuts the drawings on a thread and inks one a frame.
+- `preview.py` (beside this file) prints any `bosses/*_meshes.gd` in seconds without the engine, so ten rounds cost no queue. Film afterwards all the same.
 - Helpers worth borrowing: `_sheet` (cloth swept up a leaning middle line), `_middle` / `_tilt` (a pose as sway, bow, twist, flare, droop), `_finer` (rings close enough for a cut to taper), `_rope`, `_tail`, `_snout`, `_sleeve`, `_seam`, `_face` (shrouds); `_cut` (a sliver laid on a surface), `_tooth`, `_mane` (maw); `Spine` with `hide(s, a, grow)` and `out(s, a)` (rats: a place on the hide, then cuts on it); `_heart` (pox: a torn patch following the skin); `_timber`, `_nicks` (trebuchet); `_body`, `_hood`, `_arm`, `_ring`, `_bind` (archers).
 - `figures.ink(tint, rim_tint, width)` is the body with its rim; `figures.rim()` a second hull; `figures.flat()` unshaded ink. Three surfaces per mesh: body, trim (rim 0), bones or teeth (ink rim).
 - `pool(key, mesh, slots, shadow)`, then each frame `begin()`, `place(key, xf)`, `finish()`.
@@ -44,6 +46,13 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 - Enemy figures throw a shadow (`pool(..., true)`); the Colony's small ones do not.
 - `ink_titan` opens a hatched window over the Lead Rat; a lifted figure needs `lift`.
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.
+
+- A cut printed with the body's shader goes grey and hatched on the shaded side. Cuts and enemy ink on a lit figure belong in a third, unshaded surface (`ink_titan_flat.gdshader`).
+- A dark ring, hole or stripe lying on a pale limb belongs in the pale block, in `INK`. In the dark block its bone hull shows as a halo. A hole in a bell or a mouth goes in `marks`.
+- `Shrouds.Block.tube` is open at both ends; the knife's is shut.
+- A blade or a pipe aimed along the camera is a dot. On a figure leaned back 0.46 the eye comes from `(0, 0.59, 0.81)`: keep long things within 0.45 of square to it, and turn a blade's flat to the page with `edge = axis.cross(Vector3(0, 0.59, 0.81))`.
+- A hat brim hides everything under it unless it is tipped back past 0.65 rad and slid off the brow. In a stooped pose let it hide the face; in an upright one show two slits and the nose.
+- Lift a figure over the roofs only while a house stands between it and the page (a ray toward the camera); lifted always, it floats.
 
 ## Elites and bosses
 

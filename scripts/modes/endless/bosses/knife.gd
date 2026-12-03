@@ -16,6 +16,8 @@ const INK := Shrouds.INK
 const RED := Shrouds.RED
 const DARK := Color("2b241e")
 const WOOD := Color("4a3f35")
+## The page inks the edge of every cut, a pixel or so on either side: cut them fatter.
+const BOLD := 1.4
 const TRIM := preload("res://scripts/style/enemy_ink.gd").KEY
 
 ## A block whose tubes are shut at their ends.
@@ -138,6 +140,7 @@ func rags(b: Block, h: Hide, u: float, list: Array, ink: Color, flare := 0.25, d
 ## the way along, gone at its end.
 func gouge(h: Hide, from: Vector2, to: Vector2, width: float, ink := BONE, bend := 0.0, grow := 0.035, b: Block = null) -> void:
 	var into := b if b else marks
+	width *= BOLD
 	var n := 7
 	var pts: Array[Vector3] = []
 	var outs: Array[Vector3] = []
@@ -164,6 +167,7 @@ func gouge(h: Hide, from: Vector2, to: Vector2, width: float, ink := BONE, bend 
 ## A free cut from one point to another, facing `face`.
 func sliver(from: Vector3, to: Vector3, width: float, face: Vector3, ink := BONE, bend := Vector3.ZERO, b: Block = null) -> void:
 	var into := b if b else marks
+	width *= BOLD
 	var across := face.cross(to - from).normalized()
 	var last: Array[Vector3] = []
 	for i in 6:

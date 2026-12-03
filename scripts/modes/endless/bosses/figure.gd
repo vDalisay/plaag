@@ -7,6 +7,8 @@ extends Node3D
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
 ## Height over 83, which is how his hunter reckons it.
 const SCALE := {"catcher": 0.050, "doctor": 0.060, "executioner": 0.058, "piper": 0.052}
+## The two that are small of build are drawn a little larger than they were cut.
+const SIZE := {"catcher": 1.12, "doctor": 1.0, "executioner": 1.0, "piper": 1.18}
 const LEAN := 0.46
 const OVER_HOUSE := 11.0
 const OVER_RATS := 0.5
@@ -65,10 +67,10 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	_yaw = want if calm else wrapf(_yaw + clampf(wrapf(want - _yaw, -PI, PI), -0.62, 0.62), -PI, PI)
 	var lean := LEAN + (float(now[3]) if now.size() > 3 else 0.0)
 	var turn := Basis(Vector3.RIGHT, -lean) * Basis(Vector3.UP, _yaw + (float(now[4]) if now.size() > 4 else 0.0))
-	var size := Vector3.ONE
+	var size: Vector3 = Vector3.ONE * float(SIZE[kind])
 	if hurt and not calm:
 		turn = Basis(Vector3.BACK, 0.10 if tick % 2 else -0.07) * turn
-		size = Vector3(1.05, 0.94, 1.05)
+		size *= Vector3(1.05, 0.94, 1.05)
 	block.transform = Transform3D(turn.scaled(size), Vector3.UP * (0.0 if calm else rise))
 	if hurt != _flash:
 		_flash = hurt
