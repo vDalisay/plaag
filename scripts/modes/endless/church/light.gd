@@ -37,7 +37,7 @@ class Patch extends RefCounted:
 			middle += Vector3(axis.x, 0, axis.y) * size.x * 0.5
 			extent = axis.abs() * size.x * 0.5 + axis.orthogonal().abs() * size.y
 		# Only shade the lane's projected bounds, including the roof displacement.
-		extent += Vector2.ONE * 1.6
+		extent += Vector2.ONE * 2.6
 		node.transform = Transform3D(Basis.from_scale(Vector3(extent.x * 2.0, 1, extent.y * 2.0 + 10.0)), middle + Vector3(0, 0.05, -4.0))
 
 
