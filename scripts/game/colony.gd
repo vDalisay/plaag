@@ -804,6 +804,10 @@ func hit_one_rat_near(at: Vector3, radius: float, damage := 1.0) -> bool:
 		if lead_d2 <= float(q["nearest_d2"]):
 			lead.call("hit", damage)
 			return true
+	return hit_one_follower_near(at, radius, damage)
+
+
+func hit_one_follower_near(at: Vector3, radius: float, damage: float) -> bool:
 	if sim == null or not sim.hit_one_near(at, radius, damage):
 		return false
 	_apply_sim_events()

@@ -202,7 +202,7 @@ func bitten_near(radius: float, most: int) -> Array:
 
 ## [where, stamp, whether it is about to strike] of what shoots from beyond the picture.
 func edge_marks() -> Array:
-	return volleys.archers.unseen() + siege.unseen()
+	return volleys.archers.unseen() + siege.unseen() + scene.church.unseen()
 
 
 ## Somewhere near `p` that a person can stand and walk away from.

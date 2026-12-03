@@ -218,7 +218,7 @@ func fight(s: Soul, every := 1.7) -> void:
 		return
 	s.swung = clock
 	colony.knockback_rats_in_circle(s.global_position, 1.9, 4.0, false, 0.0)
-	colony.hit_one_rat_near(s.global_position, 1.6, 99.0)
+	colony.hit_one_follower_near(s.global_position, 1.6, 99.0)
 	if s.role == "censer":
 		church.bits.toss("puff0", s.global_position + Vector3(0, 1.0, 0), Vector3(0, 0.8, 0), 0.5, 1.0, 0.0)
 
@@ -329,9 +329,10 @@ func sear(inside: Callable, most: int, lead_damage := 0.0, rest := 0.9) -> int:
 			var p := at[(start + i) % at.size()]
 			if not inside.call(p):
 				continue
-			var n: int = colony.hit_followers_in_circle(p, 0.16, pups, 99.0)
-			dead += n
-			if n > 0 and shown < 9:
+			if not colony.hit_one_follower_near(p, 0.16, 99.0):
+				continue
+			dead += 1
+			if shown < 9:
 				shown += 1
 				ash(p)
 	taken += dead

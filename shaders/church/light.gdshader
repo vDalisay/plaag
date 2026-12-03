@@ -92,16 +92,16 @@ void fragment() {
 	vec3 world = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
 	vec2 w = world.xz;
 	vec2 p = w - origin;
-	float pixel = length(vec2(dFdx(UV.x), dFdy(UV.x)));
-	float wob = (ink_noise(w * 1.1 + seed * 7.0) - 0.5) * 0.34 + (ink_noise(w * 4.3 + seed) - 0.5) * 0.16;
 	float along;
-	float d = shape(p, w, along) + wob * (mode == LIT ? 1.6 : 0.6);
+	float distance_to_edge = shape(p, w, along);
+	if (distance_to_edge > 1.35) {
+		discard;
+	}
+	float wob = (ink_noise(w * 1.1 + seed * 7.0) - 0.5) * 0.34 + (ink_noise(w * 4.3 + seed) - 0.5) * 0.16;
+	float d = distance_to_edge + wob * (mode == LIT ? 1.6 : 0.6);
 	float high = step(2.6, world.y);
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
-	float tone = max(scene.r, max(scene.g, scene.b));
-	float dark = step(tone, 0.10) + step(0.16, scene.r - max(scene.g, scene.b)) * step(0.1, scene.r);
 	vec3 c = pigment.rgb;
 	float keep = 0.0;
 	if (mode == WARN) {
@@ -116,6 +116,9 @@ void fragment() {
 		c = mix(pigment.rgb, ink.rgb, step(abs(d - 0.10), 0.07));
 		keep = max(keep, step(abs(d - 0.10), 0.07));
 	} else if (mode == LIT) {
+		vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
+		float tone = max(scene.r, max(scene.g, scene.b));
+		float dark = step(tone, 0.10) + step(0.16, scene.r - max(scene.g, scene.b)) * step(0.1, scene.r);
 		float inside = step(d, 0.0);
 		float spokes = floor(a * 9.0 + seed);
 		float ray_at = (fract(a * 9.0 + seed * 0.37) - 0.5) / 9.0 * r;

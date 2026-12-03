@@ -29,15 +29,17 @@ class Patch extends RefCounted:
 		ink.set_shader_parameter("origin", Vector2(at.x, at.z))
 		ink.set_shader_parameter("dir", Vector2(dir.x, dir.z).normalized())
 		ink.set_shader_parameter("size", size)
-		var r := size.x + 1.6
-		if kind == RING:
-			r += size.y
+		var radius := size.x + (size.y if kind == RING else 0.0)
+		var extent := Vector2(radius, radius)
 		var middle := at
 		if kind == LANE:
-			middle += Vector3(dir.x, 0, dir.z).normalized() * size.x * 0.5
-			r = size.x * 0.5 + size.y + 1.6
-		# Roofs show further up the page than where they stand.
-		node.transform = Transform3D(Basis.from_scale(Vector3(r * 2.0, 1, r * 2.0 + 10.0)), middle + Vector3(0, 0.05, -4.0))
+			var axis := Vector2(dir.x, dir.z).normalized()
+			middle += Vector3(axis.x, 0, axis.y) * size.x * 0.5
+			extent = axis.abs() * size.x * 0.5 + axis.orthogonal().abs() * size.y
+		# Only shade the lane's projected bounds, including the roof displacement.
+		extent += Vector2.ONE * 1.6
+		node.transform = Transform3D(Basis.from_scale(Vector3(extent.x * 2.0, 1, extent.y * 2.0 + 10.0)), middle + Vector3(0, 0.05, -4.0))
+
 
 	func cover(view: Rect2) -> void:
 		if node:

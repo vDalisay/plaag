@@ -24,7 +24,7 @@ var all: Array[Bit] = []
 
 
 func toss(key: String, at: Vector3, vel: Vector3, life: float, size: float, spin: float, fall := -1.0) -> Bit:
-	if all.size() >= MOST or DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or all.size() >= (MOST if Settings.effects_level > 0 else 42):
 		return null
 	var b := Bit.new()
 	b.key = key

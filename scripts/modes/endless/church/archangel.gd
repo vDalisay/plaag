@@ -677,6 +677,30 @@ func bait() -> Vector3:
 			return best
 		SWEEP_WARN, SWEEP, WHEEL_WARN, WHEEL:
 			return position + (here - position).normalized() * 2.0
+		STRIKE_WARN, STRIKE:
+			var side := _dir(aim + PI * 0.5)
+			return position + side * (3.0 if (here - position).dot(side) >= 0.0 else -3.0)
+		RAIN, RECALL:
+			# Move between the landing marks. On recall, the lit paths converge
+			# on the angel, so stay on the far side of the nearest feather.
+			var best := here
+			var best_clearance := -INF
+			for i in 12:
+				var at := here + _dir(TAU * i / 12) * 2.8
+				if colony.nav.is_blocked_xy(at.x, at.z):
+					continue
+				var clearance := 5.0
+				for q in quills:
+					if state == RAIN and not q.landed:
+						clearance = minf(clearance, at.distance_to(q.at))
+					elif state == RECALL and q.lane:
+						var near := Geometry3D.get_closest_point_to_segment(at, q.at, position)
+						clearance = minf(clearance, at.distance_to(near))
+				clearance -= at.distance_to(position) * 0.04
+				if clearance > best_clearance:
+					best_clearance = clearance
+					best = at
+			return best
 		OPEN:
 			return base_at
 	return here
@@ -728,14 +752,15 @@ func _die(delta: float) -> void:
 		if fmod(t, 0.3) < delta:
 			shake(0.25 + 0.2 * t)
 	elif t < 4.1:
-		if patch == null and not blank:
+		if patch == null and not blank and not UiKit.reduce_motion():
 			# The page forgets the town for a breath.
 			blank = true
 			patch = light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 0)
 			patch.gaps(0, [])
 			patch.burn()
 			GameFeel.hitstop(get_tree(), 0.3, 0.05, 2)
-		patch.cover(crowd.view)
+		if patch:
+			patch.cover(crowd.view)
 	elif not _stood:
 		_stood = true
 		_let_go()
@@ -825,7 +850,7 @@ func _pose_body(flat: Transform3D) -> void:
 	var key := body
 	if state == OPEN:
 		key = "kneel0" if frame(clock, 1.5, 2) else "kneel1"
-		if _struck > 0.0 and _ticks % 5 < 2:
+		if _struck > 0.0 and _ticks % 5 < 2 and not UiKit.reduce_motion():
 			key = "struck0" if _ticks % 10 < 5 else "struck1"
 	elif state == SHIFT:
 		key = "struck0" if frame(clock, 6.0, 2) else "struck1"

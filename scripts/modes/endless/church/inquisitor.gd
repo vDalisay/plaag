@@ -366,9 +366,19 @@ func _escort(delta: float, face: float) -> void:
 func bait() -> Vector3:
 	if state == HAUL:
 		return lead.global_position + to_lead().normalized() * 6.0
-	if state in [OPEN, REEL]:
-		return position
-	return position - to_lead().normalized() * 6.0 if to_lead().length() < 9.0 and state == CASTING else position
+	if state == CASTING:
+		return position + aim.rotated(Vector3.UP, PI * 0.5) * 3.2
+	if not crosses.is_empty() and (burns(position) or burns(lead.global_position)):
+		var best := position
+		var distance := INF
+		for i in 16:
+			var at := position + Vector3(cos(i * TAU / 16), 0, sin(i * TAU / 16)) * 3.5
+			var far := at.distance_squared_to(lead.global_position)
+			if far < distance and not burns(at) and not colony.nav.is_blocked_xy(at.x, at.z):
+				best = at
+				distance = far
+		return best
+	return position
 
 
 func hush() -> void:

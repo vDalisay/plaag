@@ -182,6 +182,11 @@ func _process(delta: float) -> void:
 	_film(d.elapsed)
 	if church_queue.size() and (game.church.going.is_empty() or game.church.going[-1].clock > 5.0) and game.church.active.is_empty() and not game.picker.visible and not game.church.page.visible:
 		game.church.spawn(church_queue.pop_front())
+	if church_film and church_queue.is_empty() and game.church.active.is_empty() and not game.church.going.is_empty():
+		var last: Node = game.church.going[-1]
+		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
+			finish()
+			return
 	if film_every > 0.0 and d.elapsed >= film_next:
 		film_next = maxf(d.elapsed, film_next + film_every)
 		_expose("t%06.2f" % d.elapsed)

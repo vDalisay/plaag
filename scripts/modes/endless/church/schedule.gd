@@ -71,19 +71,25 @@ func _cut() -> void:
 	_angel = angel
 
 
-## The figures are cut in the background of the first minutes, and put in here.
-func _print() -> void:
-	if _task < 0:
-		return
-	WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
-	for key: String in _blocks:
+## Upload a pose per frame before the Church arrives. A developer spawn can
+## still ask for the whole edition on the first frame of the Round.
+func _print(all_now := true) -> void:
+	if _task >= 0:
+		if not all_now and not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	for key: String in _blocks.keys():
 		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12))
-	for key: String in _angel:
+		_blocks.erase(key)
+		if not all_now:
+			return
+	for key: String in _angel.keys():
 		var flat: bool = key.begins_with("feather") or key.begins_with("eye") or key.begins_with("halo") or key.begins_with("sword")
 		seraph.pool(key, _angel[key].mesh(seraph, 0.10 if flat else 0.12, 16.0, 1, flat), Seraph.SLOTS.get(key, 1))
-	_blocks.clear()
-	_angel.clear()
+		_angel.erase(key)
+		if not all_now:
+			return
 
 
 func _exit_tree() -> void:
@@ -106,6 +112,8 @@ func _quiet() -> bool:
 
 
 func _process(_delta: float) -> void:
+	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
+		_print(false)
 	if next < HOURS.size() and not _quiet() and not active.has("archangel"):
 		var due: float = HOURS[next]
 		if next == 3:
@@ -165,6 +173,14 @@ func entry(reach: float) -> Vector3:
 				best_score = score
 				best = p
 	return best
+
+
+func unseen() -> Array:
+	var marks := []
+	for kind: String in active:
+		var actor: Encounter = active[kind]
+		marks.append([actor.position + Vector3.UP, "bell_1" if kind == "bell" else kind, actor.burns(game._rat.position)])
+	return marks
 
 
 func spawn(kind: String) -> void:
