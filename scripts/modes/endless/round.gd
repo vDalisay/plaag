@@ -23,6 +23,7 @@ const Meta := preload("res://scripts/modes/endless/meta.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
 var figure: Node3D             # the Lead Rat as drawn; none headless
+var wide_street: Node
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
@@ -109,6 +110,9 @@ func _ready() -> void:
 	_tint_swarm()
 	if DisplayServer.get_name() != "headless":
 		_warm_furnishings()
+		wide_street = preload("res://scripts/modes/endless/wide_street.gd").new()
+		add_child(wide_street)
+		wide_street.setup(self)
 	director = $RoundDirector
 	last_position = _rat.position
 	for file in ResourceLoader.list_directory("res://data/endless/perks"):

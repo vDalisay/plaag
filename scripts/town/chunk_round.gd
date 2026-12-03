@@ -9,6 +9,7 @@ var warm_scenes: Array[PackedScene] = []
 var chunks := {}
 var pending: Array[Vector2i] = []
 var build_stage := 0
+var second_stage_budget_us := 0
 var active: Chunk
 var streaming := false
 var world_seed: int
@@ -238,10 +239,12 @@ func _process(delta: float) -> void:
 			if not pending.is_empty():
 				_begin_chunk(pending.pop_front())
 		else:
+			var began := Time.get_ticks_usec() if second_stage_budget_us else 0
 			_advance_chunk()
-			# A street that could come into the picture is not waited for.
-			if active and view_rect(6.0).intersects(active.bounds):
-				_advance_chunk()
+			# An approaching street can take a second step in a light frame.
+			if active and (not second_stage_budget_us or Time.get_ticks_usec() - began < second_stage_budget_us):
+				if view_rect(6.0).intersects(active.bounds):
+					_advance_chunk()
 		if worker.is_started() and not worker.is_alive():
 			var field: NavField = worker.wait_to_finish()
 			_colony.install_nav(field)

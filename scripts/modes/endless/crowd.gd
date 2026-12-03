@@ -110,6 +110,7 @@ var thickness := 1.0            # Perks that call more of them
 var arrivals := 0
 var best_second := 0
 var peak := 0
+var _last_drawing := -1
 var last_us := 0
 var peak_us := 0
 var total_us := 0
@@ -568,19 +569,26 @@ func _physics_process(delta: float) -> void:
 	volleys.step(delta)
 	siege.step(delta)
 	minds.tick(delta)
-	if figures:
+	# At ward scale keep the twelve authored poses and one travel position
+	# between poses. Steering, wounds, projectiles and the siege keep ticking.
+	var drawing := floori(_clock * 24.0)
+	var redraw: bool = figures != null and (scene._camera.size < 36.0 or drawing != _last_drawing)
+	_last_drawing = drawing
+	if redraw:
 		figures.begin()
 		volleys.archers.figures.begin()
+	if figures:
 		siege.figures.begin()
 	var far: Array[Person] = []
 	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
 	var behind := view.grow(KEEP_BEHIND)
+	minds.prepare_room(delta)
 	for p: Person in people.duplicate():
 		if p.state == Person.AWAY:
 			continue
 		if p.held:
-			if figures and p.held_pose >= 0:
+			if redraw and p.held_pose >= 0:
 				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
 			continue
 		if (_tick + p.order) % THINK == 0:
@@ -596,25 +604,28 @@ func _physics_process(delta: float) -> void:
 		p.position += p.velocity * delta
 		if bosses.size() > 0:
 			minds.make_room(p, delta)
-		if figures:
+		if redraw:
 			_draw_person(p, pose_clock)
 	_stand_in_the_way(delta)
 	for p in far:
 		leave(p)
-	_step_flung(delta)
+	_step_flung(delta, redraw)
 	for corpse in _meals:
 		if corpse.meals_left > 0:
 			corpse.age += delta
 			if corpse.age > MEAL_TIME:
 				corpse.meals_left = 0
 				corpse.remove_from_group("corpses")
-	if figures:
+	if redraw:
 		volleys.draw()
 		volleys.archers.draw(pose_clock)
 		volleys.archers.figures.finish()
+		if scene.wide_street:
+			scene.wide_street.draw_residents(figures, pose_clock)
+		figures.finish()
+	if figures:
 		siege.draw()
 		siege.figures.finish()
-		figures.finish()
 	last_us = Time.get_ticks_usec() - started
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
@@ -626,13 +637,17 @@ func _cheer() -> void:
 	figures.begin()
 	var beat := floori(_clock * 12.0)
 	for p in people:
+		if not in_sight(p.position, 4.0):
+			continue
 		var to := lead.position - p.position
 		p.yaw = lerp_angle(p.yaw, atan2(to.x, to.z), 0.1)
 		var up := (beat / 3 + p.order) % 4
-		var xf := Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), p.position + Vector3.UP * (0.35 if up == 1 else 0.0))
+		var xf := Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), p.position + Vector3.UP * (0.35 if up == 1 and not Settings.reduce_motion else 0.0))
 		figures.draw(p.role, xf, Figures.ATTACK + mini(up, 1) if p.position.distance_squared_to(lead.position) < 900.0 else Figures.IDLE, 0.0, p.seed_value)
 		if p.prop != "":
 			figures.draw_prop(p.prop, xf)
+	if scene.wide_street:
+		scene.wide_street.draw_residents(figures, beat)
 	figures.finish()
 
 
@@ -943,13 +958,13 @@ func _fall(p: Person) -> void:
 		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal})
 
 
-func _step_flung(delta: float) -> void:
+func _step_flung(delta: float, redraw: bool) -> void:
 	for i in range(_flung.size() - 1, -1, -1):
 		var f := _flung[i]
 		if f.throe > 0.0:
 			# Seized, black with it, before they go down.
 			f.throe -= delta
-			if figures:
+			if redraw:
 				var beat := int(f.throe * 12.0) % 2
 				var seized := Basis.from_euler(Vector3(-0.16 + 0.3 * beat, f.yaw, 0.14 - 0.28 * beat)).scaled(Vector3(1.06, 0.95, 1.06) * f.size)
 				figures.draw(f.role, Transform3D(seized, f.pos), Figures.DEATH, 1.0, f.seed)
@@ -976,10 +991,10 @@ func _step_flung(delta: float) -> void:
 			xf.origin += Vector3.UP * 1.1 - basis.y * 1.1
 			if Settings.reduce_motion:
 				xf.origin.y = 0.0
-			if figures:
+			if redraw:
 				figures.draw(f.role, xf, Figures.DEATH + 1, 0.4, f.seed)
 		elif f.t < 0.36:
-			if figures:
+			if redraw:
 				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed)
 		else:
 			_flung.remove_at(i)

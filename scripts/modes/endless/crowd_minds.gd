@@ -14,6 +14,9 @@ const LINE_NEAR := 4.6
 const LINE_TIME := 5.0          # and closes in over so long
 const EXPOSED := 7              # followers near the Lead Rat that still cover it
 const ELBOW := 0.86             # nobody stands nearer than this to the next
+const GIVE_WAY := 5.2
+const BOSS_CELL := 8.0
+const EMPTY_CELL := []
 const CLEAR_ZONE := 3.1         # kept clear round an Exterminator
 const BRAVE := 0.14             # of a market, the share that turns on the rats
 
@@ -25,6 +28,7 @@ var exposed_for := 0.0
 var threat := Vector3.ZERO      # where the Lead Rat is about to be
 var unstuck := 0
 var helped_off := 0
+var _boss_cells := {}
 var _cells := {}                # metre cell -> who stands there
 var _cells_left := 0.0
 var _look_left := 0.0
@@ -243,7 +247,7 @@ func _elbow(p: Person) -> void:
 	var met := 0
 	for x in range(cx - 1, cx + 2):
 		for z in range(cz - 1, cz + 2):
-			var near: Array = _cells.get(Vector2i(x, z), [])
+			var near: Array = _cells.get(Vector2i(x, z), EMPTY_CELL)
 			for other: Person in near:
 				if other == p:
 					continue
@@ -275,24 +279,43 @@ func _elbow(p: Person) -> void:
 func _give_way(p: Person) -> void:
 	if p.state in [Person.STRIKE, Person.SWING, Person.JAB, Person.STEP, Person.ESCORT]:
 		return
-	for boss: Node3D in crowd.bosses:
-		if not is_instance_valid(boss) or boss.get("is_beaten") == true:
-			continue
-		var off := p.position - boss.position
+	var cell := Vector2i(floori(p.position.x / BOSS_CELL), floori(p.position.z / BOSS_CELL))
+	for at: Vector3 in _boss_cells.get(cell, EMPTY_CELL):
+		var off := p.position - at
 		off.y = 0.0
 		var d := off.length()
-		if d < 5.2:
-			p.velocity += off / maxf(d, 0.2) * (5.2 - d) * 1.6
+		if d < GIVE_WAY:
+			p.velocity += off / maxf(d, 0.2) * (GIVE_WAY - d) * 1.6
 
 
 ## However thick the press, nobody but his own stands on an Exterminator's cloak.
-func make_room(p: Person, delta: float) -> void:
-	if p.state == Person.STEP or p.state == Person.ESCORT:
-		return
+## Most of the ward is outside every boss's reach. Keep the same boss order
+## in each cell, including enough margin for an earlier boss to push someone.
+func prepare_room(delta: float) -> void:
+	_boss_cells.clear()
+	var reach: float = maxf(GIVE_WAY, CLEAR_ZONE + 9.0 * delta * crowd.bosses.size())
 	for boss: Node3D in crowd.bosses:
 		if not is_instance_valid(boss) or boss.get("is_beaten") == true:
 			continue
-		var off := p.position - boss.position
+		var at := boss.position
+		var first := Vector2i(floori((at.x - reach) / BOSS_CELL), floori((at.z - reach) / BOSS_CELL))
+		var last := Vector2i(floori((at.x + reach) / BOSS_CELL), floori((at.z + reach) / BOSS_CELL))
+		for z in range(first.y, last.y + 1):
+			for x in range(first.x, last.x + 1):
+				var cell := Vector2i(x, z)
+				if not _boss_cells.has(cell):
+					_boss_cells[cell] = []
+				_boss_cells[cell].append(at)
+
+
+func make_room(p: Person, delta: float) -> void:
+	if p.state == Person.STEP or p.state == Person.ESCORT:
+		return
+	var cell := Vector2i(floori(p.position.x / BOSS_CELL), floori(p.position.z / BOSS_CELL))
+	if not _boss_cells.has(cell):
+		return
+	for at: Vector3 in _boss_cells[cell]:
+		var off := p.position - at
 		off.y = 0.0
 		var d := off.length()
 		if d > CLEAR_ZONE:

@@ -383,6 +383,8 @@ func _place_yard_mesh() -> void:
 		_yard_parts.free()
 		_yard_parts = null
 	var yard := MeshInstance3D.new()
+	if Run.mode == "endless":
+		yard.name = "Yard"
 	yard.mesh = _yard_meshes[kind]
 	yard.position = origin
 	yard.rotation.y = PI if facing < 0 else 0.0
