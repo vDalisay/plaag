@@ -25,3 +25,22 @@ The focused scene check passed seven assertions on seed 43. One Cannibal stack a
 
 Street Arms owns the Glutton and advances it alongside street weapons. Abominations registers Maw. The two Colony scripts supply contact-feeding and Bite hooks. Crowd uses bulk when resolving Surge contact. Picker warms the cut and prints the family emblems. Awakening uses its own plate. BASE supplies the screen-space outline and draws its crown on the king’s head marker when its Lead Rat figure is present. The headless paired probe uses a SceneTree counter in the Endless round and the shared round seed getter to reproduce each town.
 
+## Four-minute balance
+
+Fixed evolved kits, player bot, normal damage, equal town seed. The time limit censors survivors at 240 seconds.
+
+| Seed | Maw kills | Danse kills | Maw / Danse | People swallowed |
+| ---: | ---: | ---: | ---: | ---: |
+| 43 | 10,737 | 10,903 | 98.5% | 7 |
+| 44 | 10,050 | 11,154 | 90.1% | 7 |
+| 45 | 9,713 | 11,558 | 84.0% | 13 |
+| 46 | 9,272 | 10,641 | 87.1% | 2 |
+| 47 | 9,349 | 10,830 | 86.3% | 7 |
+| 48 | 9,795 | 10,560 | 92.8% | 11 |
+| 49 | 10,621 | 10,775 | 98.6% | 8 |
+| 50 | 10,126 | 9,719 | 104.2% | 6 |
+| 51 | 9,654 | 10,525 | 91.7% | 3 |
+| 52 | 9,808 | 11,983 | 81.8% | 6 |
+
+Maw scored 99,125 kills against 108,648 for Danse (91.2%). Maw survived 10/10 and Danse survived 10/10. The initial paired tuning scored 74,773 against 114,465 (65.3%).
+
