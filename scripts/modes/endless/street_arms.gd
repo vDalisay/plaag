@@ -401,10 +401,10 @@ func _flails(strike: bool) -> void:
 			var links := clampi(roundi(radius / 1.9), 2, 6)
 			for link in links:
 				var along := (link + 1.0) / links
-				figures.draw_body("rat", hand(a - 0.14 * (1.0 - along), (radius - 0.9) * along) + Vector3.UP * 0.35 * sin(along * PI), -a - PI / 2 + 0.30 * (1 - link % 2 * 2), 0, 1.15 + 0.35 * along)
-			for k in 5:
-				var turn := TAU * k / 5 + floorf(clock * 12) * 0.5
-				figures.draw_body("rat", tip + Vector3(cos(turn), 0.5 + 0.5 * sin(turn * 2.0), sin(turn)) * (0.62 + 0.14 * stacks), turn, 0.4, 1.2 + 0.11 * stacks, 0.5)
+				figures.draw_body("rat", hand(a - 0.14 * (1.0 - along), (radius - 0.9) * along) + Vector3.UP * 0.35 * sin(along * PI), -a - PI / 2 + 0.18 * (1 - link % 2 * 2), 0, 1.5 + 0.3 * along, 0.46)
+			for k in 4:
+				var turn := TAU * k / 4 + floorf(clock * 12) * 0.5
+				figures.draw_body("rat", tip + Vector3(cos(turn), 0.5 + 0.5 * sin(turn * 2.0), sin(turn)) * (0.62 + 0.14 * stacks), turn, 0.3, 1.5 + 0.13 * stacks, 0.45)
 		if strike:
 			_sweep(tip, 2.4 * reach(), 22 * stacks * scale_damage(), "lash", 0, 6.0)
 

@@ -355,7 +355,7 @@ func _hull(at: Vector3, body: Basis, s: float, form: int, t: float) -> void:
 			var turned := Basis.looking_at(dir, Vector3.UP)
 			figures.place("oar", Transform3D(turned * Basis.from_scale(Vector3(long * 0.62, long * 0.62, long)), at + scaled * Vector3(flank * (sec.x + 0.22), sec.y - 0.3, z)))
 	if not flagship:
-		_tide(at, body, s, 5, t)
+		_tide(at, body, s, 4, t)
 		return
 	# A small crew on the helm's two sides, and a lookout or three in the nest.
 	for k in 2 + form / 2:
@@ -367,18 +367,21 @@ func _hull(at: Vector3, body: Basis, s: float, form: int, t: float) -> void:
 	for k in 3:
 		var a := TAU * k / 3 + floorf(t * 4.0) * 0.4
 		figures.draw_body("rat", nest + Vector3(cos(a) * 0.45, 0.25 * absf(sin(t * 7.0 + k)), sin(a) * 0.45) * s, -a - PI / 2, 0.0, 1.0 + 0.2 * s)
-	_tide(at, body, s, 12 + 3 * form, t)
+	_tide(at, body, s, 9 + 2 * form, t)
 
 
 ## The rats that follow in its water.
 func _tide(at: Vector3, body: Basis, s: float, count: int, t: float) -> void:
 	var face := atan2(body.z.x, body.z.z)
+	# Three abreast, every other row in the gaps: noses over rumps, like shingles.
+	var rows := ceili(count / 3.0)
 	for k in count:
-		var u := fmod(k * 0.618034 + arms.clock * 0.22, 1.0)
-		var x := (fmod(k * 0.381, 1.0) - 0.5) * 2.0 * lerpf(1.1, 2.2, u)
+		var row := k / 3
+		var u := fmod((row + arms.clock * 0.22 * rows) / rows, 1.0)
+		var x := (k % 3 - 0.75 - 0.5 * (row % 2)) * lerpf(0.95, 1.7, u)
 		var spot := at + Basis(Vector3.UP, face) * Vector3(x, 0, lerpf(Meshes.STERN + 0.6, Meshes.STERN + 5.6, u)) * s
 		spot.y = 0.14 * absf(sin(t * 8.0 + k))
-		arms.figures.draw_body("rat", spot, face - 0.1 * x, 0.0, 1.15 + 0.25 * s)
+		arms.figures.draw_body("rat", spot, face - 0.1 * x, 0.0, 1.5 + 0.34 * s, 0.42)
 
 
 func _wake(at: Vector3, f: Vector3, s: float, count: int, drawing: int, strength: float) -> void:

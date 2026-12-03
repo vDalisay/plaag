@@ -26,6 +26,7 @@ class Block extends RefCounted:
 	## Triangles with a flat tone each and one normal per place, so a rim stays whole.
 	var points := PackedVector3Array()
 	var colors := PackedColorArray()
+	var _normals := PackedVector3Array()
 
 	## Wound to face away from `heart`.
 	func tri(a: Vector3, b: Vector3, c: Vector3, ink: Color, heart: Vector3) -> void:
@@ -70,22 +71,26 @@ class Block extends RefCounted:
 		for k in 6:
 			tri(at + out * size * 0.7, rim[k], rim[(k + 1) % 6], ink, at - out * size)
 
-	func commit(into: ArrayMesh, material: Material) -> void:
-		if points.is_empty():
-			return
+	## The slow half of commit(), which any thread may do beforehand.
+	func prepare() -> void:
 		var sums := {}
 		for i in range(0, points.size(), 3):
 			var n := (points[i + 2] - points[i]).cross(points[i + 1] - points[i])
 			for k in 3:
 				var key := (points[i + k] * 400.0).round()
 				sums[key] = sums.get(key, Vector3.ZERO) + n
-		var normals := PackedVector3Array()
 		for p in points:
-			normals.append((sums[(p * 400.0).round()] as Vector3).normalized())
+			_normals.append((sums[(p * 400.0).round()] as Vector3).normalized())
+
+	func commit(into: ArrayMesh, material: Material) -> void:
+		if points.is_empty():
+			return
+		if _normals.is_empty():
+			prepare()
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = points
-		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_NORMAL] = _normals
 		arrays[Mesh.ARRAY_COLOR] = colors
 		into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		into.surface_set_material(into.get_surface_count() - 1, material)
