@@ -18,6 +18,7 @@ param(
     [ValidatePattern('^\d+x\d+$')][string]$Resolution = '1920x1080',
     [switch]$Rendered,
     [switch]$Audible,
+    [switch]$Visible,
     [switch]$List
 )
 $ErrorActionPreference = 'Stop'
@@ -87,6 +88,35 @@ public sealed class PlaagTestJob : IDisposable {
         }
     }
     public void Add(IntPtr process) { if (!AssignProcessToJobObject(handle, process)) throw new Win32Exception(Marshal.GetLastWin32Error()); }
+    // Rendered runs open on a desktop of their own: the window never shows and never takes the focus.
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct Startup {
+        public int Size; public string Reserved, Desktop, Title; public int X, Y, XSize, YSize, XChars, YChars, Fill, Flags;
+        public short Show, Reserved2; public IntPtr Reserved3, In, Out, Err;
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Info { public IntPtr Process, Thread; public int ProcessId, ThreadId; }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr security);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcess(string app, System.Text.StringBuilder line, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref Startup si, out Info pi);
+    static IntPtr desktop;
+    public static System.Diagnostics.Process StartHidden(System.Diagnostics.ProcessStartInfo from) {
+        if (desktop == IntPtr.Zero) desktop = CreateDesktop("plaag-tests", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
+        if (desktop == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+        var line = new System.Text.StringBuilder("\"" + from.FileName + "\"");
+        foreach (var arg in from.ArgumentList) line.Append(" \"").Append(arg.Replace("\"", "\\\"")).Append("\"");
+        var block = new System.Text.StringBuilder();
+        var names = new System.Collections.Generic.List<string>(from.Environment.Keys); names.Sort(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names) block.Append(name).Append('=').Append(from.Environment[name]).Append('\0');
+        block.Append('\0');
+        var si = new Startup { Desktop = "winsta0\\plaag-tests" }; si.Size = Marshal.SizeOf(si);
+        Info pi; IntPtr env = Marshal.StringToHGlobalUni(block.ToString());
+        try {
+            if (!CreateProcess(null, line, IntPtr.Zero, IntPtr.Zero, false, 0x08000400, env, from.WorkingDirectory, ref si, out pi))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+        } finally { Marshal.FreeHGlobal(env); }
+        var process = System.Diagnostics.Process.GetProcessById(pi.ProcessId);
+        var keep = process.SafeHandle; // opened before the raw handle goes, so ExitCode stays readable
+        CloseHandle(pi.Thread); CloseHandle(pi.Process);
+        return process;
+    }
     public void Dispose() { if (handle != IntPtr.Zero) { CloseHandle(handle); handle = IntPtr.Zero; } }
 }
 '@
@@ -154,10 +184,16 @@ foreach ($name in $selected) {
         if (-not $rendered) { $engineArgs += '--headless' }
         else { $engineArgs += @('--resolution', $Resolution, '--windowed') }
         foreach ($arg in @($engineArgs + @('--') + $Arguments)) { $start.ArgumentList.Add($arg) }
-        $process = [Diagnostics.Process]::Start($start)
-        $job.Add($process.Handle)
-        $stdout = $process.StandardOutput.ReadToEndAsync()
-        $stderr = $process.StandardError.ReadToEndAsync()
+        # A hidden run has no captured streams; godot.log holds its output.
+        if ($rendered -and -not $Visible) {
+            $process = [PlaagTestJob]::StartHidden($start)
+            $job.Add($process.Handle)
+        } else {
+            $process = [Diagnostics.Process]::Start($start)
+            $job.Add($process.Handle)
+            $stdout = $process.StandardOutput.ReadToEndAsync()
+            $stderr = $process.StandardError.ReadToEndAsync()
+        }
         $execution = [Diagnostics.Stopwatch]::StartNew()
         while (-not $process.WaitForExit(100)) {
             if ($execution.Elapsed.TotalSeconds -ge $TimeoutSeconds) { throw "Execution timed out after $TimeoutSeconds seconds." }
