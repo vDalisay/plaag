@@ -6,6 +6,7 @@ var measure_from := 1.0
 var frames := PackedFloat32Array()
 var measured_people := 0
 var measured_peak := 0
+var full_crowd := false
 var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
@@ -66,6 +67,15 @@ func _ready() -> void:
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
 	var args := OS.get_cmdline_user_args()
+	full_crowd = args.has("--full-crowd") and DisplayServer.get_name() != "headless"
+	if full_crowd:
+		# Keep a 1080p render target even when Windows reserves the title bar.
+		var window := get_window()
+		window.content_scale_size = Vector2i(1920, 1080)
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+		window.borderless = true
+		window.size = Vector2i(1920, 1080)
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	straight_walk = args.has("--walk")
@@ -197,6 +207,8 @@ func _process(delta: float) -> void:
 		return
 	if straight_walk and d.elapsed < 1.0:
 		return
+	if full_crowd and not get_tree().paused:
+		_fill_street()
 	var now := Time.get_ticks_usec()
 	if game.picker.visible:
 		previous = 0
@@ -358,6 +370,24 @@ func _portrait_pose(elapsed: float) -> bool:
 		return arms.titan.hour < arms.titan.DIAL or elapsed >= 9.0
 	return true
 
+## Stress course only. Populate the current bands up to their normal live cap
+## even when an awakened weapon kills faster than the gates admit new people.
+func _fill_street() -> void:
+	var crowd: Node = game.crowd
+	var missing: int = mini(24, crowd.CAP - crowd.people.size())
+	if missing <= 0 or crowd.bands.is_empty():
+		return
+	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]
+	if band.kind == "retinue":
+		return
+	for i in missing:
+		var at: Vector3 = game._rat.position + Vector3(crowd.dice.randf_range(-18, 18), 0, crowd.dice.randf_range(-10, 10))
+		var street: Vector2 = game._colony.nav.resolve_xy(Vector2(at.x, at.z))
+		if game._colony.nav.is_blocked_xy(street.x, street.y):
+			continue
+		band.waiting += 1
+		crowd.recruit(band, Vector3(street.x, 0, street.y), Vector2(i % 5 - 2, i / 5))
+
 func _film(elapsed: float) -> void:
 	if game.awakening.playing() and (film.size() or film_awake.size()):
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
@@ -416,6 +446,7 @@ func finish() -> void:
 		"kills_per_minute": 60.0 * game.director.dead_count / maxf(0.01, game.director.elapsed),
 		"colony": game._colony.adult_count + game._colony.pup_count,
 		"viewport": str(get_window().size),
+		"render_target": str(get_viewport().get_texture().get_size()) if full_crowd else "",
 		"seed": game.world_seed,
 		"seconds": game.director.elapsed,
 		"walk_seconds": game.director.elapsed - 1.0 if straight_walk else 0.0,
