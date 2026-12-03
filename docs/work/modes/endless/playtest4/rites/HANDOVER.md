@@ -54,7 +54,9 @@ The quest bot reserved fresh yards, walked out of each ring using directional in
 
 The hidden Forward+ film repeated the six moves in live physics at a 70 m view and completed the four quests. This run exited 0 with 63 checks. Its 1920 × 1061 captures show the crown changing from the ready arrow to recovery seconds, the Lead Rat disappearing underground, the roof traversal, the raised boards, the site rings and the top-of-page counters. The site bot stages each yard by moving there directly, so some approach frames show the town still streaming at the edges. The runner took 388.58 s including its queue. Use `--endless-check --rites-check --film-check --with-quests --seed=43` with `-Rendered`. The film uses two traversals per move and the numeric audit uses 200.
 
-[Six movement sequences](movement.jpg)
+The Landmark revisit check unloaded the fallen yard and returned to it. Its 28 checks passed, including a closed picker before collection, exactly one reroll, and a fallen yard on return. The bot held ordinary Blight hands for this check so they could not interrupt its pickup. Run `--endless-check --landmark-check --seed=43`. The final 40 s smoke check and revisit both exited 0, with runner times of 146.93 s and 352.26 s including their successful slot waits.
+
+[Six movement sequences](movement.jpg) · [Site quests and movement hand](sites.jpg)
 
 ## Merge hooks
 
