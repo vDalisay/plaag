@@ -129,6 +129,10 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 			areas.add(A.TOLL, pos, scale, 0.75)
 			_dust_ring(pos, _n(10), scale * 0.5, scale * 1.2, Vector2(0.16, 0.26), 0.4)
 		&"endless_collapse":
+			# A stone's pressure front follows the rats it threw, beyond its bloody core.
+			# Falling masonry only lays down the plaster and splinters below.
+			if extra > 0.0:
+				areas.add(A.WAVE, pos, extra, 0.58, EnemyInk.mark())
 			for i in _n(9):
 				var outward := _rand_flat()
 				_puff(pos + outward * scale * randf_range(0.5, 1.0) + Vector3.UP * randf_range(0.2, 1.2), outward * randf_range(1.5, 3.2) + Vector3.UP * 0.8,

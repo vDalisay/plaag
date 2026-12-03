@@ -391,7 +391,7 @@ func _land(f: Dictionary) -> void:
 			_wreck(e)
 	if figures:
 		if f.shot == "boulder":
-			InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, radius * 0.8)
+			InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, radius * 0.8, ring)
 	match f.shot:
 		"boulder":
 			_wrecks.append({"key": "boulder", "at": at + Vector3(0, 0.4, 0), "t": 0.0, "keep": 9.0, "turn": Basis.from_euler(Vector3(1.2, f.yaw, 0.4)).scaled(Vector3.ONE * 1.7)})
