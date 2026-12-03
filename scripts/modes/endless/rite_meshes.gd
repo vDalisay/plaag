@@ -6,6 +6,7 @@ const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Block := Shrouds.Block
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Enemy := preload("res://scripts/style/enemy_ink.gd")
+const Sign := preload("res://scripts/modes/endless/rite_sign.gd")
 const BONE := Color("f4e6c3")
 const LINEN := Color("d9c69c")
 const GREY := Color("6b6157")
@@ -99,20 +100,14 @@ static func landmark(figures: Node, family: String) -> ArrayMesh:
 			# lead the eye down to the black mouth, where two pups look back.
 			for k in 4:
 				var x := -1.65 + k * 0.40
-				var toe := Vector3(x, 0.38, 1.48)
-				var head := Vector3(x - 0.30, 2.18 - k * 0.08, -0.75)
+				var toe := Vector3(x, 0.53, 2.12)
+				var head := Vector3(x - 0.27, 3.48 - k * 0.10, -0.66)
 				var along := head - toe
-				dark.box((toe + head) * 0.5, Vector3(0.38, 0.16, along.length()), Basis.looking_at(along), COAL if k % 2 else GREY)
-			_timber(pale, Vector3(-1.83, 1.82, -0.38), Vector3(-0.25, 1.65, -0.38), 0.14, LINEN)
-			var mouth := Vector3(0.50, 0.85, 1.53)
-			var face := Vector3(0, 0.77, 0.72).normalized()
-			_disc(pale, mouth, face, 0.94, LINEN, 11, 0.74)
-			_disc(dark, mouth + face * 0.04, face, 0.80, INK, 11, 0.78)
-			for pup: float in [-0.29, 0.31]:
-				var snout := mouth + Vector3(pup, 0.02, 0.14) + face * 0.09
-				Shrouds._snout(pale, snout, (face + Vector3(pup * 0.45, -0.15, 0)).normalized(), 0.31)
-				for eye: float in [-0.085, 0.085]:
-					_disc(red, snout + Vector3(eye, 0.14, 0.18), face, 0.05, RED, 5)
+				var plank := Basis.looking_at(along)
+				pale.box((toe + head) * 0.5, Vector3(0.37, 0.17, along.length()), plank, LINEN if k % 2 else BONE)
+				var grain := toe.lerp(head, 0.62) + plank.y * 0.10
+				dark.tri(grain - plank.x * 0.12, grain + plank.x * 0.04, grain + along * 0.27, INK, toe - plank.y)
+			_timber(dark, Vector3(-1.94, 2.63, 0.32), Vector3(-0.18, 2.40, 0.32), 0.16, INK)
 			for k in 9:
 				var a := rng.randf() * TAU
 				var foot := Vector3(cos(a) * 1.67, 0.48, sin(a) * 1.53)
@@ -176,7 +171,22 @@ static func landmark(figures: Node, family: String) -> ArrayMesh:
 			for s: float in [-1.0, 1.0]:
 				dark.tube([Vector3(s * 2.1, 0, 0.8), Vector3(s * 2.1, 0.2, 0.8), Vector3(s * 2.1, 0.9, 0.8), Vector3(s * 2.1, 1.1, 0.8)], [0.42, 0.55, 0.55, 0.40], COAL, 8)
 				_disc(pale, Vector3(s * 2.1, 1.12, 0.8), Vector3(0, 1, 0.01).normalized(), 0.34, LINEN, 8)
-	return bind(figures, dark, pale, red if red.points.size() else null, 0.10)
+	var mesh := bind(figures, dark, pale, red if red.points.size() else null, 0.10)
+	if family == "Brood":
+		var ink: StandardMaterial3D = figures.flat(Color.WHITE)
+		ink.albedo_texture = Sign.cellar()
+		ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		var opening := SurfaceTool.new()
+		opening.begin(Mesh.PRIMITIVE_TRIANGLES)
+		opening.set_material(ink)
+		var face := Vector3(0, 0.77, 0.72).normalized()
+		var up := face.cross(Vector3.RIGHT)
+		for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+			opening.set_uv(uv)
+			opening.set_normal(face)
+			opening.add_vertex(Vector3(0.65, 1.22, 1.72) + Vector3.RIGHT * (uv.x - 0.5) * 2.22 + up * (0.5 - uv.y) * 1.56)
+		opening.commit(mesh)
+	return mesh
 
 
 static func altar(figures: Node) -> ArrayMesh:
@@ -202,8 +212,8 @@ static func altar(figures: Node) -> ArrayMesh:
 	for e: float in [-1, 1]:
 		var normal := Vector3(e * 0.25, 0.85, 0.6).normalized()
 		var ear := neck + Vector3(e * 0.73, 0.68, -0.32)
-		var tip := ear + Vector3(e * 0.34, 0.29, -0.38)
-		var jaw := ear + Vector3(-e * 0.22, -0.24, 0.25)
+		var tip := ear + Vector3(e * 0.31, 0.23 if e < 0 else 0.32, -0.30)
+		var jaw := ear + Vector3(-e * 0.45, -0.39, 0.53)
 		var outer := ear + Vector3(e * 0.38, 0.03, 0.08)
 		var inner := ear + Vector3(-e * 0.26, 0.23, -0.16)
 		pale.quad(tip, outer, jaw, inner, BONE, neck)
@@ -230,13 +240,37 @@ static func candle(figures: Node, drawing: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var b := Block.new()
 	var lean := 0.07 if drawing else -0.06
-	b.tube([Vector3(0, 0, 0), Vector3(0, 0.16, 0), Vector3(lean, 0.5, 0)], [0.06, 0.15, 0.01], YELLOW, 5)
+	b.tube([Vector3.ZERO, Vector3(0, 0.18, -0.08), Vector3(lean, 0.33, -0.22), Vector3(lean * 0.6, 0.54, -0.39)], [0.055, 0.12, 0.085, 0.01], YELLOW, 5)
 	# Over the finished page, which has no yellow of its own.
 	var over: StandardMaterial3D = figures.flat(Color.WHITE)
 	over.no_depth_test = true
 	over.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	over.render_priority = Layers.SIGN
 	b.commit(mesh, over)
+	return mesh
+
+
+## A strip cut from the pall, tied across the shoulders of an offered Adult.
+## Two ragged ends trail towards the tail. The pale hem holds at street scale.
+static func offering_cloth(figures: Node) -> ArrayMesh:
+	var cloth := Block.new()
+	var left := Vector3(-0.34, 0.34, -0.02)
+	var crest := Vector3(0, 0.59, -0.12)
+	var right := Vector3(0.35, 0.36, -0.19)
+	var hem := Vector3(0.03, 0.012, 0.25)
+	cloth.quad(left, crest, crest + hem, left + hem, RED, Vector3.ZERO)
+	cloth.quad(crest, right, right + hem, crest + hem, RED, Vector3.ZERO)
+	cloth.tri(crest + hem * 0.73, right + hem * 0.74, crest + hem, BONE, Vector3.ZERO)
+	cloth.tri(left, left + hem, Vector3(-0.42, 0.09, 0.73), RED, Vector3.ZERO)
+	cloth.tri(right, right + hem, Vector3(0.41, 0.20, 0.53), BONE, Vector3.ZERO)
+	var mesh := ArrayMesh.new()
+	var ink: ShaderMaterial = figures.ink(Color.WHITE, INK, 0.025)
+	ink.set_shader_parameter("flat_tones", true)
+	ink.set_shader_parameter("window_radius", 0.0)
+	ink.set_shader_parameter("lift", 1.68)
+	ink.next_pass.set_shader_parameter("lift", 1.68)
+	ink.next_pass.set_shader_parameter("window_radius", 0.0)
+	cloth.commit(mesh, ink)
 	return mesh
 
 
@@ -276,7 +310,10 @@ static func dead(figures: Node) -> ArrayMesh:
 	dark.tube([chin + Vector3(0.11, 0.36, -0.07), chin + Vector3(0.10, 0.49, -0.04), chin + Vector3(0.08, 0.55, -0.05)], [0.23, 0.22, 0.06], INK, 7)
 	for e: float in [-1, 1]:
 		_disc(dark, chin + Vector3(0.08 + e * 0.1, 0.27, 0.23), Vector3.BACK, 0.056, INK, 5, 0.68)
-	rags.tri(Vector3(-0.22, 1.47, 0.26), Vector3(0.23, 1.53, 0.36), Vector3(-0.09, 0.75, 0.29), LINEN, Vector3.ZERO)
+	rags.quad(Vector3(-0.21, 1.47, 0.34), Vector3(0.32, 1.50, 0.40), Vector3(0.17, 0.93, 0.32), Vector3(-0.24, 0.91, 0.31), LINEN, Vector3.ZERO)
+	rags.tri(Vector3(-0.24, 0.94, 0.32), Vector3(0.18, 0.95, 0.33), Vector3(-0.23, 0.58, 0.40), BONE, Vector3.ZERO)
+	rags.tri(Vector3(-0.22, 1.31, 0.40), Vector3(0.25, 1.42, 0.42), Vector3(0.19, 1.31, 0.40), INK, Vector3.ZERO)
+	rags.tri(Vector3(-0.21, 1.14, 0.35), Vector3(0.22, 1.22, 0.38), Vector3(-0.17, 1.04, 0.36), INK, Vector3.ZERO)
 	return bind(figures, dark, pale, rags, 0.065)
 
 
@@ -322,7 +359,7 @@ static func broken_board(figures: Node, print_: Texture2D) -> ArrayMesh:
 				var p := Vector3((uv.x - 0.5) * 2.45, 0, (uv.y - 0.5) * 2.65)
 				wood.set_uv(uv)
 				wood.set_normal(twist * Vector3.UP)
-				wood.add_vertex(twist * p + Vector3(hand * 0.12, 0.62, side * 0.13))
+				wood.add_vertex(twist * p + Vector3(hand * 0.19, 0.66, side * 0.20))
 	return wood.commit()
 
 
@@ -332,11 +369,14 @@ static func ruin(figures: Node) -> ArrayMesh:
 	rng.seed = 9
 	var dark := Block.new()
 	var pale := Block.new()
-	_heap(dark, Vector3.ZERO, [[1.9, 0.0], [1.5, 0.3], [0.8, 0.5]], INK, 11, rng, 0.25)
-	for k in 9:
+	_heap(dark, Vector3.ZERO, [[1.58, 0.0], [1.21, 0.23], [0.65, 0.4]], COAL, 11, rng, 0.25)
+	for k in 5:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(0.6, 2.1)
 		var at := Vector3(cos(a) * r, 0.35, sin(a) * r * 0.86)
-		_timber(dark, at, at + Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(0.1, 0.6), rng.randf_range(-0.5, 0.5)), 0.2, COAL)
+		var tip := at + Vector3(cos(a) * 0.72, rng.randf_range(0.1, 0.42), sin(a) * 0.65)
+		_timber(dark, at, tip, 0.19, GREY)
+		var splinter := tip + (tip - at) * 0.37 + Vector3.UP * 0.14
+		pale.tri(tip - Vector3.RIGHT * 0.10, tip + Vector3.RIGHT * 0.10, splinter, LINEN, Vector3.ZERO)
 	_skull(pale, dark, Vector3(0.4, 0.35, 0.7), -0.4, 0.7)
 	return bind(figures, dark, pale, null, 0.08)

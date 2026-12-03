@@ -43,6 +43,20 @@ static func emblem_of(family: String) -> Array:
 	return Emblems.BY_ARCHETYPE.get(family, FAMILY.get(family, [["rat_face", 50, 50, 0.84]]))
 
 
+## A carving inset in the cellar mouth. Two noses break the leaning sill.
+## The ears, eyes and teeth each have to survive a head only fifteen pixels wide.
+static func cellar() -> Texture2D:
+	if not _cut.has("cellar"):
+		var cut := '<path d="M3 52L4 34 14 16 32 6 59 3 81 9 95 25 99 49 90 61 74 64 42 61 19 65Z" fill="%s"/>' % Emblems.BONE
+		cut += '<path d="M8 50L10 32 22 17 42 9 65 9 80 15 91 28 93 47 84 54 68 56 40 54 19 58Z" fill="%s"/>' % Emblems.INK
+		# The older rat turns towards the steps, the smaller one noses past it.
+		cut += '<path d="M12 47L16 32 20 24 28 27 33 33 40 31 44 21 51 24 54 32 52 38 59 46 63 50 58 54 53 53 51 59 46 58 44 53 35 50 28 51 23 54Z M57 48L59 37 63 31 68 32 72 38 78 35 82 29 86 31 86 39 83 43 86 52 83 57 77 57 72 51 66 50 61 53Z" fill="%s"/>' % Emblems.BONE
+		cut += '<path d="M19 33L22 27 27 33 24 37Z M44 32L47 25 50 27 49 34Z M30 40L38 38 42 41 36 44Z M44 43L49 40 50 43 46 46Z M53 48L60 49 58 52 54 52Z M20 44L28 46 21 47Z M59 40L64 34 66 39Z M73 43L78 41 80 44 75 46Z M80 51L85 52 82 55Z M4 55L18 60 41 55 58 60 42 62 18 65Z" fill="%s"/>' % Emblems.INK
+		cut += '<path d="M36 40L39 40 37 42Z M76 43L79 42 77 45Z" fill="%s"/>' % Emblems.RED_LIT
+		_cut.cellar = Emblems.raster(Rect2(0, 0, 102, 68), cut, 2.0)
+	return _cut.cellar
+
+
 ## The print of a board with an emblem on it, cut once.
 static func print_of(shape: String, key: String, items: Array) -> Texture2D:
 	var id := shape + "/" + key
@@ -77,6 +91,12 @@ static func fire(drawing: int) -> Texture2D:
 		body += '<path transform="translate(6 16) scale(.88 .84)" d="%s" fill="%s"/>' % [path, Emblems.RED_LIT]
 		body += '<path d="M22 104Q18 95 25 86L27 98Q38 91 33 77Q47 82 44 97Q51 88 50 74Q49 64 61 53Q57 66 64 73Q70 83 61 95Q74 91 78 76Q84 89 73 102L61 108 50 102 37 108Z" fill="%s"/>' % Emblems.BONE
 		body += '<path d="M13 109Q25 99 36 105L52 94 47 108 62 104 67 98 68 107 85 102 77 113 61 117 45 113 27 118Z" fill="%s"/>' % Emblems.INK
+		# A bound figure cuts across the bright belly. The fire gutters
+		# behind the bowed head and the striped edge of the winding sheet.
+		body += '<path d="M53 72L55 66 62 64 67 67 68 73 66 78 71 80 75 85 79 90 84 89 87 92 79 95 71 91 69 88 71 99 77 108 63 111 53 103 48 110 40 112 44 104 50 96 49 90 44 95 36 97 33 94 41 91 47 81 53 78 51 75 49 75Z" fill="%s"/>' % Emblems.INK
+		body += '<path d="M52 72L55 68 61 67 64 70 60 70 59 72 56 72 55 74 52 75Z M53 77L58 76 57 79Z M51 83L68 88 68 91 50 85Z M51 88L66 91 58 92Z M54 98L60 103 66 107 58 104Z M36 94L43 92 40 95Z" fill="%s"/>' % Emblems.BONE
+		body += '<path d="M9 112L39 108 68 113 91 106 86 112 68 118 36 114 17 117Z M17 90L21 99 17 96Z M81 76L78 86 76 87Z" fill="%s"/>' % Emblems.INK
+		body += '<path d="M18 113L33 110 30 113Z M65 115L85 109 78 113Z" fill="%s"/>' % Emblems.RED_LIT
 		_cut[id] = Emblems.raster(BOX, body, PX)
 	return _cut[id]
 

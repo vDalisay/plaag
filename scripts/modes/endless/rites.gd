@@ -132,6 +132,7 @@ func setup(owner_scene: Node) -> void:
 	figures.pool("stake", Meshes.stake(figures), 15)
 	figures.pool("pole", Meshes.pole(figures), 12)
 	figures.pool("body", Meshes.dead(figures), 104)
+	figures.pool("offering_cloth", Meshes.offering_cloth(figures), 40)
 	for k in Rats.RUN.size():
 		var body := Rats.little(figures, Rats.RUN[k], 1.0)
 		for surface in body.get_surface_count():
@@ -181,6 +182,19 @@ func mark_of(about: String) -> String:
 	if scene.perks.has(about):
 		return Emblems.EMBLEMS[about][0][0] if Emblems.EMBLEMS.has(about) else Sign.emblem_of(scene.perks[about].archetype)[0][0]
 	return Sign.emblem_of(about)[0][0]
+
+
+## Keep the print seen in the street on its reward hand, even after the
+## carrier or the site has gone. Both are impressions of the same block.
+func reward_print(reason: String, about: String) -> Dictionary:
+	if about == "" or not figures:
+		return {}
+	if reason == "Exterminator" and scene.perks.has(about):
+		var family: String = scene.perks[about].archetype
+		return {"board": Sign.print_of("trophy", about, Emblems.EMBLEMS.get(about, Sign.emblem_of(family)))}
+	if reason == "Landmark":
+		return {"board": Sign.print_of("landmark", about, Sign.emblem_of(about))}
+	return {}
 
 
 func wanted() -> int:
@@ -575,7 +589,12 @@ func _pay(s: Site) -> bool:
 ## A pair of processions up the two corners. Six poses: gather, rise, stamp.
 func _draw_offerings(s: Site, calm: bool) -> void:
 	for rat in _given:
-		if not rat.has("walk") or rat.time < rat.walk:
+		if not rat.has("walk"):
+			continue
+		if rat.time < rat.walk:
+			var towards: Vector3 = (rat.lip - rat.from).slide(Vector3.UP)
+			var facing := Basis.looking_at(towards) if towards.length_squared() > 0.001 else Basis.IDENTITY
+			figures.place("offering_cloth", Transform3D(facing, colony.sim.rat_position(rat.id)))
 			continue
 		var u := clampf(floorf((rat.time - rat.walk) * 12.0) / 7.0, 0.0, 1.0)
 		var end := s.at + Vector3(0, 1.27, 0.62)
@@ -583,7 +602,9 @@ func _draw_offerings(s: Site, calm: bool) -> void:
 		at.y += (0.32 if calm else 1.02) * sin(u * PI)
 		var forward: Vector3 = (end - (rat.lip as Vector3)).slide(Vector3.UP).normalized()
 		var pose := Basis.looking_at(forward) * Basis(Vector3.RIGHT, lerpf(0.38, -0.22, u))
-		figures.place("offering%d" % (int(u * 6.0) % 4), Transform3D(pose.scaled(Vector3.ONE * 0.78), at))
+		var lifted := Transform3D(pose.scaled(Vector3.ONE * 0.86), at)
+		figures.place("offering%d" % (int(u * 6.0) % 4), lifted)
+		figures.place("offering_cloth", lifted)
 
 
 ## Perks of a family an Altar could give now.
@@ -1092,8 +1113,8 @@ func _draw_fire(s: Site, camera: Camera3D, beat: int, calm: bool) -> void:
 		size_ = clampf(floorf((1.0 - s.left) * 5.0) / 5.0, 0.3, 1.0)
 	elif s.state == "gone":
 		size_ = clampf(ceilf(s.left) / 6.0, 0.24, 1.0)
-	var foot := s.at + Vector3(0, 1.35, -0.5)
-	s.fire.stand(foot + camera.global_basis.y * (2.05 * size_), camera, size_)
+	var foot := s.at + Vector3(0.13, 1.1, -0.4)
+	s.fire.stand(foot + camera.global_basis.y * (1.84 * size_), camera, size_)
 
 
 func _heaped(s: Site, k: int) -> Transform3D:

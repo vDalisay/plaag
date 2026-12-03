@@ -321,9 +321,8 @@ func offer_weight(perk: PerkDef) -> float:
 			if recipe.awake(then):
 				weight *= NEARLY
 	return weight * (0.5 if perk.cursed else 1.0)
-## At the crossroads every third ordinary hand (later every second) offers one
-## ingredient per compatible Evolution. Choosing a branch keeps that one slot for
-## it. Every other hand is the pool as it comes.
+## The early streets hint at one favoured weapon every third hand. Later
+## crossroads open several paths and keep a previously chosen road in view.
 const CROSSROADS := 3
 
 func _would_awaken(perk: PerkDef) -> bool:
@@ -346,41 +345,55 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 				if slots.size() == 2:
 					break
 		return slots
-	var interval := CROSSROADS if director.elapsed < 245.0 else 2
-	if director.elapsed < 150.0 or hands % interval:
+	var late := director.elapsed >= 245.0
+	var interval := 1 if director.elapsed >= 315.0 else 2 if late else CROSSROADS
+	if director.elapsed < 110.0 or hands % interval:
 		return slots
-	var branches := Abominations.branches(perks, stacks)
-	# A player can spend several streets assembling two starved weapons and
-	# still have no Evolution to branch from. Let a late hand finish that work.
-	if branches.is_empty() and director.elapsed >= 265.0:
-		var closest: PerkDef
-		var most := 1
-		for option in options:
-			var card: PerkDef = option[1]
-			var recipe: PerkDef = recipes.get(card.id)
-			if not recipe or not recipe.id in Abominations.WEAPONS or recipe.awake(stacks):
-				continue
-			if card.id == recipe.partner and stacks.has(card.id):
-				continue
-			var have := int(stacks.get(recipe.id, 0)) + int(stacks.has(recipe.partner))
-			if have > most:
-				most = have
-				closest = card
-		if closest:
-			slots.append(closest)
-		return slots
+	# The first eligible leaf per weapon keeps the shuffled order and odds.
+	var roads := {}
 	for option in options:
 		var card: PerkDef = option[1]
 		var recipe: PerkDef = recipes.get(card.id)
-		if not recipe or not branches.has(recipe.id):
+		if not recipe or not recipe.id in Abominations.WEAPONS or recipe.awake(stacks) or roads.has(recipe.id):
 			continue
-		if card.id == recipe.partner and stacks.has(card.id):
+		if card.id != recipe.partner or not stacks.has(card.id):
+			roads[recipe.id] = card
+	var branches := Abominations.branches(perks, stacks)
+	if not late:
+		# A player can take the town's hint or hunt another family at its board.
+		for road: String in roads:
+			if not lean.liked.has(perks[road].archetype):
+				continue
+			if not (stacks.has(road) if branches.is_empty() else branches.has(road)):
+				continue
+			var card: PerkDef = roads[road]
+			slots.append(card)
+			if branches.has(road):
+				crossroads[card.id] = road
+			break
+		return slots
+	if branches.is_empty():
+		# Help someone who has spent several streets assembling a starved weapon.
+		if director.elapsed >= 265.0:
+			var closest := ""
+			var most := 1
+			for road: String in roads:
+				var have := int(stacks.get(road, 0)) + int(stacks.has(perks[road].partner))
+				if have > most:
+					most = have
+					closest = road
+			if closest != "":
+				slots.append(roads[closest])
+		return slots
+	# Keep the chosen road open, with two other ways out if the player changes course.
+	if branches.has(pursuing) and roads.has(pursuing):
+		slots.append(roads[pursuing])
+		crossroads[roads[pursuing].id] = pursuing
+	for road: String in roads:
+		if road == pursuing or not branches.has(road):
 			continue
-		if pursuing != "" and recipe.id != pursuing:
-			continue
-		slots.append(card)
-		branches.erase(recipe.id)
-		crossroads[card.id] = recipe.id
+		slots.append(roads[road])
+		crossroads[roads[road].id] = road
 		if slots.size() == 3:
 			break
 	return slots
@@ -461,7 +474,7 @@ func _offer() -> void:
 		rites.offer(current_offer, offer_about)
 		return
 	picker.present(deal(), stacks, current_offer, rerolls, skips, recipes, perks, hand_picks,
-		{"mark": rites.mark_of(offer_about)} if rites.mark_of(offer_about) != "" else {})
+		rites.reward_print(current_offer, offer_about))
 
 func _reroll() -> void:
 	if rerolls > 0:

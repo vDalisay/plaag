@@ -195,6 +195,11 @@ func _pick_score(card: PerkDef) -> int:
 		var index := plan.find(card.id)
 		if index >= 0 and index % 2 == 1 and game.stacks.has(card.id):
 			return 0  # one partner is enough
+		if index >= 2 and not game.perks[plan[0]].awake(game.stacks):
+			var after: Dictionary = game.stacks.duplicate()
+			after[card.id] = int(after.get(card.id, 0)) + 1
+			if game.perks[plan[2]].awake(after) and game.Abominations.PAIRS.values().any(func(row: Array) -> bool: return row[0] == plan[2] and row[1] == plan[0]):
+				return -20  # the mirror recipe belongs to the other form
 		if index >= 0:
 			return 100 - index
 		if card.cursed:
@@ -270,17 +275,32 @@ func _waits_at(p: Vector3) -> bool:
 	return near_site != null and near_site.state in ["stands", "asks", "pays", "takes"] and near_site.kind != "landmark" and near_site.at.distance_to(p) < 3.3
 
 ## An Altar takes what does least; a Bonfire burns what would only be in the way.
-func _rite_pick(hand: Array) -> String:
+func _rite_pick(hand: Array, action: String) -> String:
 	var worst := ""
 	var least := 1000000
 	for card: PerkDef in hand:
 		var score := _pick_score(card)
+		if action == "give" and int(game.stacks.get(card.id, 0)) == 1:
+			var recipe: PerkDef = game.recipes.get(card.id)
+			if plan.has(card.id):
+				score = 100
+			elif policy == "follow" and recipe and recipe.partner == card.id and game.stacks.has(recipe.id):
+				score = 40 + roundi(50.0 * _share(recipe, game.stacks))
 		if score < least:
 			least = score
 			worst = card.id
-	if game.rites.asking == "give" and least >= (90 if policy == "force" else 38):
+	if action == "give" and least >= (90 if policy == "force" else 38):
 		return ""
 	return worst
+
+## Both players can spend their earned rerolls. One looks for an advance
+## on an identifiable street weapon, the other for either assigned ingredient.
+func redraw_below() -> int:
+	if not game.current_offer.begins_with("Blight"):
+		return 0
+	if policy == "follow":
+		return 50 if game.director.elapsed >= 90.0 else 0
+	return 5 if not plan.is_empty() else 0
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
@@ -330,9 +350,10 @@ func _process(delta: float) -> void:
 				best = score
 				pick = card.id
 		if game.rites.asking in ["give", "burn"]:
-			game.picker.select(_rite_pick(hand))
+			game.picker.select(_rite_pick(hand, game.rites.asking))
 			return
-		var wants_redraw: bool = best < 5 and (PRIORITIES.has(build) or (not plan.is_empty() and game.current_offer.begins_with("Blight")))
+		var threshold := 5 if PRIORITIES.has(build) else redraw_below()
+		var wants_redraw := threshold > 0 and best < threshold
 		if build == "scattered":
 			wants_redraw = not hand.is_empty() and hand.all(func(card): return game.stacks.has(card.id))
 		if wants_redraw and game.rerolls > 0:
@@ -556,13 +577,21 @@ func _stage_rite(d: RoundDirector) -> void:
 ## Infection and payout as a Bite. No production timer or price is shortened.
 func _tableau(t: float) -> void:
 	var kind: String = rite_spec[0]
-	if kind == "boss":
-		if rite_who and t > 3.8 and rite_who.state == "worn":
+	if kind in ["boss", "elite"]:
+		if not rite_who:
+			return
+		if kind == "boss" and t > 3.8 and rite_who.state == "worn" and is_instance_valid(rite_who.boss):
 			rite_who.boss.get_node("Infection").catch_plague(0.0, 100000.0)
-		return
-	if kind == "elite":
-		if rite_who and t > 2.8 and rite_who.state == "worn":
+		if kind == "elite" and t > 2.8 and rite_who.state == "worn":
 			rite_who.person.infection.catch_plague(0.0, 100000.0)
+		var state: String = rite_who.state
+		if state in ["falls", "lies", "taken"] and (state != "falls" or rite_who.drop >= 0.3):
+			var moment := kind + "_" + state
+			if not captures.has(moment):
+				captures[moment] = true
+				_expose(moment)
+		if kind == "elite" and state == "lies" and t > 4.8:
+			game._rat.position = rite_who.at + Vector3(1.0, 0, 0.3)
 		return
 	if kind == "signs" or not rite_site or not game.chunks.has(rite_site.cell):
 		return
@@ -578,12 +607,16 @@ func _tableau(t: float) -> void:
 			game._colony.sim.set_rat_position(id, place + off)
 			i += 1
 		get_viewport().get_camera_3d().snap()
-	if kind == "altar" and rite_site.state == "pays" and not captures.has("vault"):
+	if kind == "altar" and rite_site.state == "pays":
 		for rat: Dictionary in game.rites._given:
-			if rat.has("walk") and rat.time - rat.walk > 0.2 and rat.time - rat.walk < 0.5:
+			if not rat.has("walk"):
+				continue
+			if not captures.has("approach") and rat.time > 0.15 and rat.time < rat.walk * 0.8:
+				captures.approach = true
+				_expose("altar_approach")
+			if not captures.has("vault") and rat.time - rat.walk > 0.2 and rat.time - rat.walk < 0.5:
 				captures.vault = true
 				_expose("altar_vault")
-				break
 	if kind == "altar" and rite_site.state == "pays" and rite_site.progress > 0.0:
 		var stage := "altar_payment_%d" % floori(rite_site.progress * 3.0)
 		if not captures.has(stage):
