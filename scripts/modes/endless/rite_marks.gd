@@ -22,6 +22,13 @@ func _draw() -> void:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var taken: Array[Vector2] = []
 	var u := size.y / 720.0
+	var words: String = rites.quest_line()
+	if words != "":
+		var font := UiKit.display_font()
+		var px := maxi(13, roundi(23.0 * u))
+		var at := Vector2(0, 76.0 * u)
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(3, roundi(4.0 * u)), Woodcut.INK_COLOR)
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.BONE_COLOR)
 	var beat := floorf(Time.get_ticks_msec() * 0.012)
 	for mark: Dictionary in rites.beyond():
 		var p := local * cam.unproject_position(mark.at)

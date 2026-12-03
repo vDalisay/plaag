@@ -46,7 +46,7 @@ func offer() -> void:
 		card.text = MOVES[id][1]
 		hand.append(card)
 	game.picker.present(hand, {}, "Movement", 0, 0, {}, game.perks, 1,
-		{"must": true, "title": "Choose a move  ·  " + ("RB" if UiKit.is_gamepad() else "Right-click")})
+		{"must": true, "title": "Choose a move  ·  " + UiKit.prompt(ACTION)})
 
 func choose(id: String) -> void:
 	if held != "" or not MOVES.has(id):

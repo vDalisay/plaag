@@ -301,14 +301,11 @@ func _reserve(heading: Vector3) -> void:
 
 
 ## A Landmark's keepers are dead: the street round it goes with them.
-func landmark_fell(cell: Vector2i, family: String) -> void:
+func landmark_fell(cell: Vector2i) -> void:
 	fallen[cell] = true
 	unvisited.erase(cell)
 	if chunks.has(cell):
 		_stain(chunks[cell], true)
-	lean.pull(family, LANDMARK_PULL)
-	rerolls += 1
-	requests.append("Landmark:" + family)
 
 
 const LANDMARK_PULL := 1.30
