@@ -91,7 +91,7 @@ func _enter_tree() -> void:
 	$Camera3D.swarm_view = true
 	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
 		var slot := "user://endless_probe_%d.cfg" % OS.get_process_id()
-		if Run.save_path != slot:
+		if Run.save_path != slot or get_tree().has_meta("endless_pair_index"):
 			Run.save_path = slot
 			Run.reset()
 
@@ -106,6 +106,11 @@ func configure_town() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
 			town_seed = int(arg.trim_prefix("--seed=")) + int(Engine.get_meta("probe_seed", 0))
+		if arg.begins_with("--versus=") and DisplayServer.get_name() == "headless" and not get_tree().has_meta("endless_pair_index"):
+			get_tree().set_meta("endless_pair_index", 0)
+	if get_tree().has_meta("endless_pair_index"):
+		town_seed += int(get_tree().get_meta("endless_pair_index")) / 2
+		seed(town_seed)
 	dice.seed = town_seed
 	draft_dice.seed = town_seed
 	for file in ResourceLoader.list_directory("res://data/endless/perks"):

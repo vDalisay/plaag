@@ -33,6 +33,7 @@ var lead: Node3D
 var figures: Figures
 var titan := Titan.new()
 var giants := Giants.new()
+var glutton: RefCounted
 var form := ""
 var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
 var graves: Graves
@@ -118,6 +119,9 @@ func setup(owner_effects: Node) -> void:
 func gain(key: String) -> void:
 	if key == "press":
 		press.prepare()
+	if key in ["pounce", "cannibal", "haunch", "bellow", "retch", "blubber", "table"] and not glutton:
+		glutton = preload("res://scripts/modes/endless/glutton.gd").new(self)
+		active = true
 	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "pox", "lancet", "fire", "carts", "quarantine",
 			"deep", "press", "star", "locusts", "vitus", "hunt"]:
 		active = true
@@ -503,6 +507,8 @@ func _process(delta: float) -> void:
 	graves.tick(delta)
 	if form != "":
 		titan.tick(delta, strike)
+	if glutton:
+		glutton.tick(delta)
 	pox.tick(delta)
 	sickness.tick(delta)
 	if strike or figures:

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pounce"
+title = "Pounce"
+text = "The Lead Rat leaps at the Crowd and splits the street. No blow meets him in the air. Each stack lands harder."
+archetype = "Glutton"
+effects = {"pounce": 1}
+partner = "haunch"
+evolution = "Kingfall"
+evolved_text = "He leaps farther, and the street goes on breaking outward."
+evolved_hook = "pounce_evolved"
+max_stacks = 3

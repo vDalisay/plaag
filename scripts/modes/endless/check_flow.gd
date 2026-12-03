@@ -198,6 +198,11 @@ func exercise() -> void:
 	if "--church-check" in OS.get_cmdline_user_args():
 		await preload("res://scripts/modes/endless/church/check.gd").exercise(self)
 		return
+	if "--glutton-check" in OS.get_cmdline_user_args():
+		await preload("res://tests/glutton_flow.gd").exercise(self)
+		print("ENDLESS_GLUTTON checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--landmark-check" in OS.get_cmdline_user_args():
 		await revisit()
 		return
@@ -351,7 +356,12 @@ func exercise() -> void:
 	scene._chosen("itch")
 	scene._chosen("foul")
 	await wait_seconds(2.2)
-	scene._rat.hit(10000)
+	# All Perks includes Lard. Land successive blows through its protection.
+	for strike in 4:
+		scene._rat.hit(10000)
+		if scene._rat.is_dead:
+			break
+		await wait_seconds(scene._rat.invulnerable_time + 0.3)
 	await wait_seconds(0.5)
 	var panel: ResultsPanel
 	for child in scene.get_node("HUD").get_children():

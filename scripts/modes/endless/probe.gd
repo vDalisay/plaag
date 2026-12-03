@@ -2,8 +2,13 @@ extends Node
 
 var game: Node
 var previous := 0
+var measure_from := 1.0
 var frames := PackedFloat32Array()
 var gpu_view: RID
+var measured_people := 0
+var measured_peak := 0
+var full_crowd := false
+var crowd_gates := false
 var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
@@ -56,6 +61,7 @@ var waypoint := Vector3.INF
 var destination := Vector3.INF
 var death_trace := []
 var build := ""
+var pair_runs := 0
 var preview := false
 var portrait := false
 var portrait_taken := false
@@ -94,6 +100,7 @@ var policy := ""
 var until_awake := false
 var awoke: Array = []           # [kind, title, second]
 const PRIORITIES := {
+	"glutton": ["cannibal", "pounce", "belly", "haunch", "table", "bellow", "retch", "blubber"],
 	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
 	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
 	"carrion": ["corpse", "touch", "feeding", "frenzy", "bell", "gorge", "rot"],
@@ -124,6 +131,16 @@ func _ready() -> void:
 	film_house = args.has("--film-house")
 	if film_press:
 		game.next_hand = INF
+	full_crowd = args.has("--full-crowd") and DisplayServer.get_name() != "headless"
+	crowd_gates = args.has("--crowd-gates")
+	if full_crowd:
+		# Keep a 1080p render target even when Windows reserves the title bar.
+		var window := get_window()
+		window.content_scale_size = Vector2i(1920, 1080)
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+		window.borderless = true
+		window.size = Vector2i(1920, 1080)
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	tableau = args.has("--rite-tableau")
@@ -166,6 +183,8 @@ func _ready() -> void:
 			grants_at[float(grant[0])] = grant[1].split(",")
 		if a.begins_with("--film-awake="):
 			film_awake = Array(a.trim_prefix("--film-awake=").split_floats(","))
+		if a.begins_with("--measure-from="):
+			measure_from = float(a.trim_prefix("--measure-from="))
 		if a.begins_with("--start-at="):
 			game.director.elapsed = float(a.trim_prefix("--start-at="))
 			game._spawner._elapsed = game.director.elapsed
@@ -209,6 +228,14 @@ func _ready() -> void:
 	if policy.begins_with("force"):
 		build = policy.trim_prefix("force:") if policy.begins_with("force:") else forced_row(game.world_seed)
 		policy = "force"
+	# A fresh scene and empty run for each half of a headless pair.
+	# --build=maw --versus=danse,3 compares three consecutive world seeds.
+	for arg in args:
+		if arg.begins_with("--versus=") and DisplayServer.get_name() == "headless":
+			var pair := arg.trim_prefix("--versus=").split(",")
+			pair_runs = 2 * maxi(1, int(pair[1]) if pair.size() > 1 else 1)
+			if int(get_tree().get_meta("endless_pair_index", 0)) % 2:
+				build = pair[0]
 	preview = preview or args.has("--preview-build")
 	portrait = args.has("--portrait")
 	if game.Abominations.PAIRS.has(build):
@@ -236,6 +263,18 @@ func _ready() -> void:
 		if a.begins_with("--grant="):
 			for id in a.trim_prefix("--grant=").split(","):
 				game._chosen(id)
+		if a.begins_with("--king-mass=") and game.effects.arms.glutton:
+			game._rat.swallowed = maxf(0.0, float(a.trim_prefix("--king-mass=")))
+			game.effects.arms.glutton._grow()
+		if a.begins_with("--king-film="):
+			var stage := preload("res://scripts/modes/endless/king_film.gd").new()
+			add_child(stage)
+			stage.setup(game, a.trim_prefix("--king-film="))
+	# Compare two granted builds without borrowing further Perks from either pool.
+	if args.has("--fixed-kit"):
+		game.next_hand = INF
+		game.quiet_until = INF
+		game.awakening.done.connect(func(): game.quiet_until = INF)
 	if straight_walk:
 		limit += 1.0  # one stationary second, then the full measured walk
 
@@ -438,6 +477,8 @@ func _process(delta: float) -> void:
 		return
 	if straight_walk and d.elapsed < 1.0:
 		return
+	if full_crowd and not get_tree().paused:
+		_fill_street()
 	var now := Time.get_ticks_usec()
 	if game.picker.visible:
 		previous = 0
@@ -489,8 +530,11 @@ func _process(delta: float) -> void:
 		game.picker.select("" if best < 0 and not plan.is_empty() and game.skips > 0 else pick)
 		return
 	choice_wait = 0
-	if previous and d.elapsed > 1 and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
+	if previous and d.elapsed > measure_from and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
 		var frame_ms := (now - previous) / 1000.0
+		var living: int = game.crowd.people.size()
+		measured_people += living
+		measured_peak = maxi(measured_peak, living)
 		frames.append(frame_ms)
 		if d.elapsed >= profile_from:
 			var rid := get_viewport().get_viewport_rid()
@@ -817,6 +861,32 @@ func _tableau(t: float) -> void:
 			if p.band == rite_site.band:
 				p.infection.catch_plague(0.0, 100000.0)
 
+## Stress course only. Populate the current bands up to their normal live cap
+## even when an awakened weapon kills faster than the gates admit new people.
+func _fill_street() -> void:
+	var crowd: Node = game.crowd
+	var missing: int = mini(24, crowd.CAP - crowd.people.size())
+	if missing <= 0 or crowd.bands.is_empty():
+		return
+	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]
+	if band.kind == "retinue":
+		return
+	if crowd_gates:
+		if not crowd.in_sight(band.home, crowd.KEEP_AHEAD):
+			return
+		for i in missing:
+			band.waiting += 1
+			if not crowd._enter(band):
+				band.waiting -= 1
+				break
+		return
+	for i in missing:
+		var at: Vector3 = game._rat.position + Vector3(crowd.dice.randf_range(-18, 18), 0, crowd.dice.randf_range(-10, 10))
+		var street: Vector2 = game._colony.nav.resolve_xy(Vector2(at.x, at.z))
+		if game._colony.nav.is_blocked_xy(street.x, street.y):
+			continue
+		band.waiting += 1
+		crowd.recruit(band, Vector3(street.x, 0, street.y), Vector2(i % 5 - 2, i / 5))
 
 func _film(elapsed: float) -> void:
 	if not film_hands.is_empty() and elapsed > 7 and not game.picker.visible and not game.awakening.playing():
@@ -929,6 +999,7 @@ func finish() -> void:
 		"weapons_mean_us": game.effects.arms.total_us / maxi(1, game.effects.arms.ticks),
 		"fps_by_minute": fps_by_minute,
 		"build": build, "policy": policy, "awoke": awoke, "lean": {"liked": game.lean.liked, "spared": game.lean.spared, "pulled": game.lean.pulled},
+		"swallowed_mass": game._rat.swallowed, "girth": game._rat.girth, "bulk": game._rat.bulk, "max_health": game._rat.max_health, "gluttony": [game.effects.arms.glutton.eaten, game.effects.arms.glutton.people, game.effects.arms.glutton.moves] if game.effects.arms.glutton else [],
 		"rerolls_used": spent_rerolls,
 		"lead_bot": game._rat.bot_mode,
 		"preview": preview,
@@ -937,6 +1008,7 @@ func finish() -> void:
 		"kills_per_minute": 60.0 * game.director.dead_count / maxf(0.01, game.director.elapsed),
 		"colony": game._colony.adult_count + game._colony.pup_count,
 		"viewport": str(get_window().size),
+		"render_target": str(get_viewport().get_texture().get_size()) if full_crowd else "",
 		"seed": game.world_seed,
 		"seconds": game.director.elapsed,
 		"walk_seconds": game.director.elapsed - 1.0 if straight_walk else 0.0,
@@ -955,6 +1027,7 @@ func finish() -> void:
 		"visible_crowd_median": visible_crowd[visible_crowd.size() / 2] if visible_crowd.size() else 0,
 		"visible_crowd_peak": visible_crowd[-1] if visible_crowd.size() else 0,
 		"gpu_median_ms": render_gpu[render_gpu.size() / 2] if render_gpu.size() else 0,
+		"measure_from": measure_from, "measured_crowd_mean": float(measured_people) / maxi(1, frames.size()), "measured_crowd_peak": measured_peak,
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
 		"worst_work": worst_work,
@@ -966,6 +1039,13 @@ func finish() -> void:
 		"p99_ms": frames[floori((frames.size() - 1) * 0.99)] if frames.size() else 0,
 	}
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
+	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
+	if next < pair_runs:
+		get_tree().set_meta("endless_pair_index", next)
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		get_tree().reload_current_scene.call_deferred()
+		return
 	_next_run()
 
 ## --runs=<n> plays so many in one launch: a seed further on each time, or with

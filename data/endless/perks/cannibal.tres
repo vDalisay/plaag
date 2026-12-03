@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cannibal"
+title = "Cannibal"
+text = "The Lead Rat eats the Pups the Colony can spare, and grows: health, Bite, girth. Stand and hold Surge to call more into his mouth. From the second stack Adults come too."
+archetype = "Glutton"
+effects = {"cannibal": 1}
+partner = "belly"
+evolution = "Bottomless Gullet"
+evolved_text = "Three rats at a time, and now and then one of the Crowd whole."
+evolved_hook = "cannibal_evolved"
+max_stacks = 3
