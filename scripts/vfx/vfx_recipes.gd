@@ -103,13 +103,12 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 	flat = flat.normalized() if flat.length_squared() > 0.0001 else _rand_flat()
 	match kind:
 		&"endless_rupture":
-			areas.add(A.RUPTURE, pos, scale if scale > 1.2 else 2.6, 0.55)
-			for i in _n(5):
-				var outward := _rand_flat()
-				_puff(pos + Vector3.UP * 0.16, outward * 2.4, 0.15, 0.38, RED_SOFT, 0.0, 1.0)
+			if areas.add(A.RUPTURE, pos, scale if scale > 1.2 else 2.6, 0.42):
+				for i in _n(4):
+					_puff(pos + Vector3.UP * 0.16, _rand_flat() * 2.4, 0.13, 0.36, RED_SOFT, 0.0, 1.0)
 		&"endless_litter":
-			areas.add(A.TICKS, pos, scale if scale > 1.2 else 3.0, 0.45)
-			_ink_ring(pos, 0.3, 4.0, _n(10), 0.32, 0.25)
+			if areas.add(A.TICKS, pos, scale if scale > 1.2 else 3.0, 0.45):
+				_ink_ring(pos, 0.3, 4.0, _n(10), 0.32, 0.25)
 		&"endless_cloud": areas.renew(A.CLOUD, pos, scale, 1.3)
 		&"endless_seep": areas.add(A.SEEP, pos, scale, 3.0 if extra <= 0.0 else extra)
 		&"endless_crater":
@@ -188,9 +187,8 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"door_dust": _door_dust(pos, flat)
 		&"plaster": _plaster(pos, flat)
 		&"house_miasma":
-			if scale > 1.2:
-				areas.renew(A.CLOUD, pos, scale, 1.3)
-			_house_miasma(pos)
+			if scale <= 1.2 or areas.renew(A.CLOUD, pos, scale, 1.3):
+				_house_miasma(pos)
 		_:
 			push_warning("Vfx: unknown burst kind %s" % kind)
 
@@ -266,12 +264,12 @@ func _plague_death(pos: Vector3) -> void:
 ## Bubo Rupture keystone: wide crimson contagion explosion on death.
 func _bubo_burst(pos: Vector3, radius: float) -> void:
 	var c := Vector3(pos.x, 0.65, pos.z)
-	areas.add(A.RUPTURE, pos, radius, 0.6)
-	var n := _n(clampi(roundi(radius * 4.0), 8, 16))
+	if not areas.add(A.RUPTURE, pos, radius, 0.5):
+		return
+	var n := _n(clampi(roundi(radius * 2.5), 7, 11))
 	for i in n:
-		var a := TAU * float(i) / float(n)
-		var o := Vector3(cos(a), 0.0, sin(a))
-		_puff(c + o * 0.3, o * (radius * 1.4) + Vector3.UP * 0.3, randf_range(0.22, 0.32), 0.65, RED if i % 2 == 0 else RED_SOFT, 0.0, 2.5)
+		var o := Vector3.RIGHT.rotated(Vector3.UP, TAU * (float(i) + randf_range(-0.3, 0.3)) / float(n))
+		_puff(c + o * 0.3, o * radius * randf_range(0.9, 1.5) + Vector3.UP * 0.3, randf_range(0.12, 0.22), 0.5, RED if i % 2 == 0 else RED_SOFT, 0.0, 2.5)
 
 
 ## Boss shrugging off weak solo bites (sage/parchment deflect sparks).
@@ -286,8 +284,8 @@ func _cleanse_deflect(pos: Vector3) -> void:
 ## Dramatic crimson break when the Colony overwhelms an Exterminator's Cleanse.
 func _boss_break(pos: Vector3) -> void:
 	var c := Vector3(pos.x, 0.62, pos.z)
-	areas.add(A.RUPTURE, pos, 3.4, 0.6)
-	areas.add(A.STAR, pos, 2.2, 0.3)
+	areas.add(A.RUPTURE, pos, 3.4, 0.6, RED, Vector3.ZERO, 0.0, true)
+	areas.add(A.STAR, pos, 2.2, 0.3, RED, Vector3.ZERO, 0.0, true)
 	var count := _n(9)
 	for i in count:
 		var a := TAU * float(i) / float(count)
@@ -372,8 +370,8 @@ func _lead_hurt(pos: Vector3) -> void:
 	for i in _n(10):
 		var o := _rand_flat()
 		_drop(c, o * randf_range(1.8, 3.0) + Vector3.UP * randf_range(1.4, 2.4), randf_range(0.07, 0.11), 0.5, INK)
-	areas.add(A.STAR, pos, 1.5, 0.26)
-	areas.add(A.TICKS, pos, 1.9, 0.34)
+	areas.add(A.STAR, pos, 1.5, 0.26, RED, Vector3.ZERO, 0.0, true)
+	areas.add(A.TICKS, pos, 1.9, 0.34, RED, Vector3.ZERO, 0.0, true)
 	for i in _n(5):
 		var o := _rand_flat()
 		_se(c, o * randf_range(2.2, 3.6) + Vector3.UP * 1.6, Vector3(0.07, 0.055, 0.3), 0.36, C.DROP, RED, 8.0, 0.6, o)

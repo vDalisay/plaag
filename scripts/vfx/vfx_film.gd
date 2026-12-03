@@ -8,6 +8,8 @@ extends Node
 
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
 
+const COVER_GAP := 1.5
+
 var vfx: Node
 var kinds: Array[StringName] = []
 var scenes: PackedStringArray = []
@@ -333,3 +335,60 @@ func _death() -> void:
 	lead.set("health", 0.1)
 	lead.call("hit", 5.0)
 	await _roll("death", 26, 0.1)
+
+
+## How much of the screen the Colony's own effects print solid red or black:
+## every COVER_GAP s the street is held and shot with and without them (and once
+## more without, for the noise). Keeps the fullest pictures.
+func _cover() -> void:
+	through_pause = true
+	var all: Array[float] = []
+	var noise := 0.0
+	for i in 40:
+		await get_tree().create_timer(COVER_GAP, false).timeout
+		while get_tree().paused:
+			await get_tree().process_frame
+		get_tree().paused = true
+		var with := await _small()
+		_hide_effects(true)
+		var without := await _small()
+		var again := await _small()
+		_hide_effects(false)
+		get_tree().paused = false
+		var share := _solid(with, without)
+		noise = maxf(noise, _solid(without, again))
+		print("COVER %02d %.1f" % [i, share * 100.0])
+		with.save_jpg(root.path_join("cover_%02d_%04.1f.jpg" % [i, share * 100.0]), 0.88)
+		all.append(share)
+	all.sort()
+	var sum := 0.0
+	for share in all:
+		sum += share
+	print("COVER mean %.1f median %.1f p90 %.1f most %.1f noise %.2f (percent of the screen)" % [sum / all.size() * 100.0,
+			all[all.size() / 2] * 100.0, all[int(all.size() * 0.9)] * 100.0, all[-1] * 100.0, noise * 100.0])
+
+
+func _small() -> Image:
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.resize(960, 960 * img.get_height() / img.get_width(), Image.INTERPOLATE_NEAREST)
+	img.convert(Image.FORMAT_RGB8)
+	return img
+
+
+func _hide_effects(hidden: bool) -> void:
+	for node in vfx.get_children():
+		if node is MultiMeshInstance3D and node.name != &"Areas_Telegraphs":
+			node.visible = not hidden
+
+
+## The share of pixels that are red or black in `with` and something else in `without`.
+func _solid(with: Image, without: Image) -> float:
+	var a := with.get_data()
+	var b := without.get_data()
+	var n := 0
+	for i in range(0, a.size(), 3):
+		if absi(a[i] - b[i]) + absi(a[i + 1] - b[i + 1]) + absi(a[i + 2] - b[i + 2]) > 90 and a[i + 1] < 75 and a[i + 2] < 75:
+			n += 1
+	return n / (a.size() / 3.0)

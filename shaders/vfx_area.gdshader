@@ -1,6 +1,7 @@
 // Printed area marks: woodcut waves, clouds, bursts, telegraphs, swipes and bite
 // marks, laid flat on the street and drawn after the page pass (vfx_areas.gd).
-// INSTANCE_CUSTOM: x kind, y how far along 0..1, z seed, w radius in metres.
+// INSTANCE_CUSTOM: x kind (+ 100: too many of them about, only a thin outline),
+// y how far along 0..1, z seed, w radius in metres.
 // COLOR: rgb the accent ink, a the half angle of an arc / PI.
 // Local +Z is the direction of an arc. Everything is hard-edged, in inks.
 shader_type spatial;
@@ -22,9 +23,11 @@ varying flat float seed;
 varying flat float radius;
 varying flat vec3 accent;
 varying flat float half_arc;
+varying flat float thin;
 
 void vertex() {
-	kind = INSTANCE_CUSTOM.x;
+	thin = step(99.5, INSTANCE_CUSTOM.x);
+	kind = INSTANCE_CUSTOM.x - 100.0 * thin;
 	along = INSTANCE_CUSTOM.y;
 	seed = INSTANCE_CUSTOM.z;
 	radius = max(INSTANCE_CUSTOM.w, 0.05);
@@ -35,6 +38,20 @@ void vertex() {
 // Noise round the circle (no seam).
 float around(float a, float k, float s) {
 	return ink_noise(vec2(cos(a), sin(a)) * k + vec2(s * 17.3, s * 9.1) + 40.0);
+}
+
+// The radius of a circle cut with a knife: `n` strokes, each nearly straight and
+// none as long as the next. `wob` is how far a corner may be off.
+float cut(float a, float n, float s, float wob) {
+	float w = a + 0.9 * (around(a, 1.1, s + 3.0) - 0.5);
+	float x = w / TAU * n;
+	float i = floor(x);
+	float d = TAU / n;
+	float g = (x - i) * d;
+	float p = 1.0 + wob * (2.0 * ink_hash21(vec2(mod(i, n), s * 37.0 + 1.0)) - 1.0);
+	float q = 1.0 + wob * (2.0 * ink_hash21(vec2(mod(i + 1.0, n), s * 37.0 + 1.0)) - 1.0);
+	float mid = 0.5 + 0.5 / cos(d * 0.5);
+	return mid * p * q * sin(d) / (q * sin(d - g) + p * sin(g));
 }
 
 void lay(inout vec4 page, vec3 ink, float a) {
@@ -55,7 +72,7 @@ float inside(float d, float aa) {
 void wave(inout vec4 page, float r, float a, float aa, float t) {
 	float m = 1.0 / radius;
 	float front = mix(0.16, 1.0, 1.0 - (1.0 - t) * (1.0 - t));
-	float thick = clamp(0.10 * radius, 0.34, 1.15) * m * mix(1.15, 0.6, t);
+	float thick = clamp(0.075 * radius, 0.30, 0.72) * m * mix(1.15, 0.6, t) * mix(1.0, 0.30, thin);
 	// The crest: hooked cuts leaning the way round, uneven.
 	float turns = floor(clamp(radius * 5.0, 14.0, 60.0));
 	float u = a / TAU * turns + seed * 7.0 + around(a, 2.0, seed) * 1.4;
@@ -70,9 +87,9 @@ void wave(inout vec4 page, float r, float a, float aa, float t) {
 	lay(page, black_ink.rgb, ink);
 	// A cut along the swell.
 	float swell = (r - hollow) / max(crest - hollow, 1e-4);
-	lay(page, bone_ink.rgb, step(abs(swell - 0.52 - 0.18 * sin(u * 3.0)), 0.07) * step(0.42, around(a, 14.0, seed + 8.0)) * ink);
+	lay(page, bone_ink.rgb, step(abs(swell - 0.52 - 0.18 * sin(u * 3.0)), 0.07) * step(0.42, around(a, 14.0, seed + 8.0)) * ink * (1.0 - thin));
 	// The red that follows it, in three broken strokes.
-	for (int k = 0; k < 3; k++) {
+	for (int k = 0; k < 3 && thin < 0.5; k++) {
 		float back = front - thick * (1.15 + 0.62 * float(k)) - 0.02 * around(a, 6.0, seed + float(k));
 		float gone = step(0.36 + 0.16 * float(k) + worn * 0.5, around(a, 5.0 + 2.0 * float(k), seed + 11.0 + float(k)));
 		float w = thick * (0.17 - 0.04 * float(k));
@@ -85,34 +102,52 @@ void cloud(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
 	float open = mix(0.55, 1.0, smoothstep(0.0, 0.16, t));
 	// Lobes, as a cloud is cut: arcs meeting in points.
 	float lobes = floor(clamp(radius * 3.2, 7.0, 22.0));
-	float u = a / TAU * lobes + seed * 3.0 + t * 0.6;
+	// No lobe as wide or as deep as the next, and the line swells along each.
+	float u = (a + 1.1 * (around(a, 1.2, seed + 1.0) - 0.5)) / TAU * lobes + floor(t * 4.0) * 0.21;
+	float own = ink_hash21(vec2(mod(floor(u - floor(t * 4.0) * 0.21 + 0.001), lobes), seed * 23.0));
 	float bulge = sqrt(max(0.0, 1.0 - pow(abs(fract(u) * 2.0 - 1.0), 2.0)));
-	float edge = open * (0.84 + 0.15 * bulge + 0.05 * (around(a, 3.0, seed) - 0.5));
-	float worn = smoothstep(0.62, 1.0, t);
+	float edge = open * (0.80 + mix(0.07, 0.17, own) * bulge + 0.12 * (around(a, 2.0, seed) - 0.5));
+	float worn = max(smoothstep(0.62, 1.0, t), 0.52 * thin);
 	float keep = step(worn, around(a, 7.0, seed + 4.0) + 0.02);
-	float line_w = clamp(0.03 * radius, 0.08, 0.16) * m;
+	float line_w = clamp(0.026 * radius, 0.06, 0.13) * m * (0.45 + 0.75 * bulge) * mix(1.0, 0.6, thin);
 	lay(page, bone_ink.rgb, line(r - edge, line_w + 0.07 * m, aa) * keep);
 	lay(page, black_ink.rgb, line(r - edge, line_w, aa) * keep);
 	// Curls inside: short arcs of red round wandering centres.
 	float rows = r * radius / 0.62 + 1.7 * ink_noise(p * radius * 0.45 + seed * 9.0) - t * 1.6;
 	float stroke = step(abs(fract(rows) - 0.5), 0.13);
-	float gate = step(0.58 + worn * 0.42, ink_noise(vec2(cos(a), sin(a)) * 5.0 + vec2(floor(rows) * 3.1, seed * 5.0)));
-	lay(page, accent, stroke * gate * inside(r - edge + 0.18 * m, aa));
+	float gate = step(0.63 + worn * 0.42, ink_noise(vec2(cos(a), sin(a)) * 5.0 + vec2(floor(rows) * 3.1, seed * 5.0)));
+	lay(page, accent, stroke * gate * inside(r - edge + 0.18 * m, aa) * (1.0 - thin));
 }
 
+// Open rays torn outwards round a small core, and a thin torn rim at the true
+// radius. Strokes are cut in metres, so a wide one is no more solid than a small one.
 void rupture(inout vec4 page, float r, float a, float aa, float t) {
 	float m = 1.0 / radius;
-	float open = mix(0.35, 1.0, 1.0 - pow(1.0 - t, 3.0));
-	float spikes = 9.0 + floor(seed * 4.0);
-	float u = fract(a / TAU * spikes + seed) * 2.0 - 1.0;
-	float spike = pow(1.0 - abs(u), 1.5);
-	float reach = open * mix(0.42, 0.82 + 0.18 * around(a, 3.0, seed), spike);
-	float hole = smoothstep(0.35, 1.0, t) * 0.9 * reach;
-	float rim = 0.09 * m;
-	lay(page, bone_ink.rgb, inside(r - reach - rim, aa) * (1.0 - inside(r - hole + rim * 0.6, aa)));
-	float body = inside(r - reach, aa) * (1.0 - inside(r - hole, aa));
-	lay(page, accent, body);
-	lay(page, black_ink.rgb, step(abs(u), 0.15) * step(0.42, r / max(reach, 1e-4)) * body * step(t, 0.7));
+	float open = mix(0.50, 1.0, 1.0 - pow(1.0 - t, 3.0));
+	float n = thin > 0.5 ? 7.0 : 10.0 + floor(seed * 4.0);
+	float x = (a + 1.2 * (around(a, 1.3, seed) - 0.5)) / TAU * n;
+	float id = mod(floor(x), n);
+	float h = ink_hash21(vec2(id, seed * 29.0));
+	float lean = (ink_hash21(vec2(id, seed * 11.0 + 5.0)) - 0.5) * 0.5;
+	float far = open * mix(0.52, 0.99, h);
+	float near = mix(0.16, 0.86 * far, smoothstep(0.10, 1.0, t));
+	float go = clamp((r - near) / max(far - near, 0.02), 0.0, 1.0);
+	float off = abs(fract(x) - 0.5 - lean * go) * TAU / n * r;
+	float most = mix(0.30, 0.22, clamp((radius - 2.0) / 5.0, 0.0, 1.0)) * mix(0.7, 1.15, h) * mix(1.0, 0.5, thin);
+	float w = min(most * m, 0.34 * TAU / n * r) * sqrt(1.0 - go) * smoothstep(-0.02, 0.22, go);
+	float on = step(near, r) * step(r, far);
+	lay(page, bone_ink.rgb, inside(off - w - 0.065 * m * step(0.001, w), aa) * on);
+	lay(page, accent, inside(off - w, aa) * on);
+	// The gouge down the middle leaves a ray open.
+	lay(page, black_ink.rgb, inside(off - w * 0.34, aa) * on * step(0.25, go) * step(t, 0.75) * (1.0 - thin));
+	float front = open * cut(a, 15.0, seed + 2.0, 0.07);
+	float gate = step(0.44 + 0.34 * t, around(a, 6.0, seed + 5.0));
+	float rim = (0.03 + 0.07 * around(a, 4.0, seed + 7.0)) * m;
+	lay(page, bone_ink.rgb, line(r - front, rim + 0.05 * m, aa) * gate);
+	lay(page, accent, line(r - front, rim, aa) * gate);
+	float core = min(0.30, 0.60 * m) * (1.0 - smoothstep(0.15, 0.55, t)) * cut(a, 9.0, seed + 8.0, 0.36) * (1.0 - thin);
+	lay(page, bone_ink.rgb, inside(r - core - 0.07 * m, aa) * step(0.02 * m, core));
+	lay(page, accent, inside(r - core, aa) * step(0.02 * m, core));
 }
 
 void crater(inout vec4 page, float r, float a, float aa, float t) {
@@ -125,24 +160,25 @@ void crater(inout vec4 page, float r, float a, float aa, float t) {
 	float wander = 0.18 * sin(r * (9.0 + 5.0 * h) + h * 20.0) * r;
 	float off = abs(fract(u) - 0.5 - wander) * TAU / n * r;
 	float far = open * (0.5 + 0.48 * h);
-	float w = max(0.0, 0.22 * (1.0 - r / max(far, 0.01)) + 0.02) * m * (1.0 - 0.8 * worn) * sqrt(radius);
+	float w = max(0.0, 0.22 * (1.0 - r / max(far, 0.01)) + 0.02) * m * (1.0 - 0.8 * worn) * min(sqrt(radius), 1.8) * mix(1.0, 0.35, thin);
 	float on = inside(r - far, aa) * step(0.10 + 0.34 * smoothstep(0.15, 0.4, t), r);
 	lay(page, bone_ink.rgb, inside(off - w - 0.075 * m, aa) * on);
 	lay(page, black_ink.rgb, inside(off - w, aa) * on);
-	float ring = 0.40 + 0.58 * open;
-	float gate = step(0.30 + worn * 0.65, around(a, 5.0, seed + 3.0));
-	lay(page, bone_ink.rgb, line(r - ring, 0.22 * m, aa) * gate);
-	lay(page, accent, line(r - ring, 0.14 * m, aa) * gate);
+	float ring = (0.40 + 0.58 * open) * cut(a, 13.0, seed + 6.0, 0.055);
+	float gate = step(0.40 + worn * 0.55 + 0.2 * thin, around(a, 5.0, seed + 3.0));
+	float ring_w = (0.02 + 0.17 * around(a, 3.0, seed + 9.0)) * m * mix(1.0, 0.5, thin);
+	lay(page, bone_ink.rgb, line(r - ring, ring_w + 0.07 * m, aa) * gate);
+	lay(page, accent, line(r - ring, ring_w, aa) * gate);
 }
 
 void toll(inout vec4 page, float r, float a, float aa, float t) {
 	float m = 1.0 / radius;
-	for (int k = 0; k < 4; k++) {
+	for (int k = 0; k < (thin > 0.5 ? 1 : 4); k++) {
 		float late = float(k) * 0.14;
 		float f = clamp((t - late) / (1.0 - late), 0.0, 1.0);
-		float front = mix(0.12, 1.0, 1.0 - (1.0 - f) * (1.0 - f));
-		float gate = step(0.26 + 0.6 * f * f, around(a, 6.0 + float(k) * 2.0, seed + float(k) * 3.0)) * step(late, t);
-		float w = (0.17 - 0.028 * float(k)) * m * (1.2 - 0.7 * f) * max(0.7, sqrt(radius * 0.22));
+		float front = mix(0.12, 1.0, 1.0 - (1.0 - f) * (1.0 - f)) * cut(a, 13.0 + 2.0 * float(k), seed + float(k), 0.045);
+		float gate = step(0.30 + 0.6 * f * f, around(a, 6.0 + float(k) * 2.0, seed + float(k) * 3.0)) * step(late, t);
+		float w = (0.17 - 0.028 * float(k)) * m * (1.2 - 0.7 * f) * clamp(sqrt(radius * 0.22), 0.7, 1.3) * (0.5 + 0.8 * around(a, 4.0, seed + float(k) * 2.0)) * mix(1.0, 0.4, thin);
 		lay(page, bone_ink.rgb, line(r - front, w + 0.075 * m, aa) * gate);
 		lay(page, k == 1 ? accent : black_ink.rgb, line(r - front, w, aa) * gate);
 	}
@@ -156,7 +192,7 @@ void ticks(inout vec4 page, float r, float a, float aa, float t) {
 	float off = abs(u - 0.5) * TAU / n * r;
 	float len = 0.20 * (1.0 - t * 0.7);
 	float taper = 1.0 - abs(r - front) / max(len, 0.01);
-	float w = 0.11 * m * taper;
+	float w = 0.11 * m * taper * mix(1.0, 0.5, thin);
 	float on = step(abs(r - front), len);
 	lay(page, bone_ink.rgb, inside(off - w - 0.065 * m, aa) * on);
 	lay(page, accent, inside(off - w, aa) * on);
@@ -169,35 +205,44 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 	if (half_arc > 0.0) {
 		float off = abs(atan(p.x, p.y));
 		sector = step(off, half_arc);
-		side = off < half_arc + 1.2 ? abs(sin(off - half_arc)) * r : 1e3;
+		side = off < half_arc + 1.2 ? abs(sin(off - half_arc)) * r + 0.06 * m * (ink_noise(p * radius * 1.3 + seed * 9.0) - 0.5) : 1e3;
 	}
 	bool lasting = t < 0.0;
-	// Cut by hand: the line swells and the rim opens in places.
-	float edge_w = (lasting ? 0.05 : 0.07) + 0.05 * (around(a, 2.2, seed) - 0.35);
-	float at = 1.0 + 0.05 * m * (around(a, 5.0, seed + 2.0) - 0.5);
-	float rim_w = edge_w + 0.035 + 0.085 * around(a, 7.0, seed + 6.0);
+	// Cut by hand: strokes of uneven length and weight, not a compass line.
+	float strokes = floor(clamp(radius * 2.4 + 6.0, 8.0, 20.0));
+	float q = r / cut(a, strokes, seed, min(0.11 * m, 0.10));
+	float weight = around(a, 3.0, seed + 6.0);
+	float edge_w = (lasting ? 0.02 : 0.035) + 0.10 * weight;
+	float rim_w = edge_w + 0.035 + 0.06 * around(a, 7.0, seed + 2.0);
 	float turn = floor(TIME * 12.0) / 12.0 * 0.35;
-	float dash = lasting ? step(0.36, fract((a + turn) / TAU * floor(radius * 7.0 + 5.0))) : 1.0;
-	float body = inside(r - 1.0, aa);
-	// What is left of the time: red hatching eats the ground out to the edge.
+	float dash_at = (a + turn + 0.8 * around(a + turn, 2.0, seed)) / TAU * floor(radius * 5.0 + 5.0);
+	float dash = lasting ? step(0.36, fract(dash_at)) : 1.0;
+	// What is left of the time: red hatching eats the ground out to the edge. A bone
+	// stroke beside each red one keeps it readable over ink and over red.
 	if (!lasting) {
-		float fill = inside(r - t, aa) * sector;
-		lay(page, accent, step(fract((pix.x - pix.y) / 10.0), 0.26) * fill);
-		lay(page, accent, line(r - t, 0.07 * m, aa) * sector);
+		float gone = t * cut(a, strokes - 1.0, seed + 4.0, 0.07);
+		float fill = inside(r - gone, aa) * inside(q - 1.0, aa) * sector;
+		float hatch = fract((pix.x - pix.y + 3.0 * ink_noise(pix * 0.06)) / 11.0);
+		lay(page, bone_ink.rgb, step(hatch, 0.46) * fill);
+		lay(page, accent, step(hatch, 0.28) * fill);
+		lay(page, accent, line(r - gone, (0.03 + 0.07 * around(a, 5.0, seed + 3.0)) * m, aa) * sector);
 	}
-	lay(page, bone_ink.rgb, max(line(r - at, rim_w * m, aa) * sector, line(side, rim_w * m, aa) * body) * dash);
+	float body = inside(q - 1.0, aa);
+	lay(page, bone_ink.rgb, max(line(q - 1.0, rim_w * m, aa) * sector, line(side, rim_w * m, aa) * body) * dash);
 	lay(page, (!lasting && t > 0.72) ? accent : black_ink.rgb,
-			max(line(r - at, edge_w * m, aa) * sector, line(side, edge_w * m, aa) * body) * dash);
+			max(line(q - 1.0, edge_w * m, aa) * sector, line(side, edge_w * m, aa) * body) * dash);
 }
 
 // A lane: `half_arc` is its half width over its half length.
 void lane(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
 	float m = 1.0 / radius;
 	vec2 q = vec2(abs(p.x) - half_arc, abs(p.y) - 1.0);
-	float d = max(q.x, q.y);
+	float d = max(q.x, q.y) + 0.16 * m * (ink_noise(p * radius * 0.8 + seed * 5.0) - 0.5);
 	float edge_w = 0.07 + 0.04 * (ink_noise(p * radius * 1.4 + seed * 9.0) - 0.4);
 	float fill = step(p.y, mix(-1.0, 1.0, t)) * inside(d, aa);
-	lay(page, accent, step(fract((pix.x - pix.y) / 10.0), 0.26) * fill);
+	float hatch = fract((pix.x - pix.y + 3.0 * ink_noise(pix * 0.06)) / 11.0);
+	lay(page, bone_ink.rgb, step(hatch, 0.46) * fill);
+	lay(page, accent, step(hatch, 0.28) * fill);
 	lay(page, bone_ink.rgb, line(d, (edge_w + 0.08) * m, aa));
 	lay(page, t > 0.72 ? accent : black_ink.rgb, line(d, edge_w * m, aa));
 }
@@ -205,11 +250,17 @@ void lane(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
 void surge(inout vec4 page, float r, float a, float aa) {
 	float m = 1.0 / radius;
 	float turn = floor(TIME * 12.0) / 12.0 * 0.5;
-	float off = fract((a + turn) / TAU * floor(radius * 4.0)) - 0.5;
-	float w = 0.10 * m * clamp(1.0 - abs(off) * 2.6, 0.0, 1.0);
-	float on = step(abs(off), 0.40);
-	lay(page, bone_ink.rgb, line(r - 0.985 - off * 0.02, w + 0.055 * m, aa) * on);
-	lay(page, accent, line(r - 0.985 - off * 0.02, w, aa) * on);
+	float n = floor(radius * 3.2);
+	float x = (a + turn + 0.8 * around(a + turn, 1.5, 0.3)) / TAU * n;
+	float h = ink_hash21(vec2(mod(floor(x), n), 3.7));
+	float off = fract(x) - 0.5;
+	float long = mix(0.24, 0.44, h);
+	float w = mix(0.07, 0.13, h) * m * clamp(1.0 - abs(off) / long, 0.0, 1.0);
+	float on = step(abs(off), long);
+	// Each stroke is straight and set a little askew.
+	float at = 0.985 + off * (h - 0.5) * 0.14 - off * off * 0.5 / radius;
+	lay(page, bone_ink.rgb, line(r - at, w + 0.055 * m, aa) * on);
+	lay(page, accent, line(r - at, w, aa) * on);
 }
 
 void seep(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
@@ -219,7 +270,7 @@ void seep(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
 	lay(page, bone_ink.rgb, line(r - edge, 0.115 * m, aa));
 	lay(page, black_ink.rgb, line(r - edge, 0.06 * m, aa));
 	float bubbles = ink_noise(p * radius * 3.4 + seed * 13.0 + floor(TIME * 6.0) * 0.37);
-	lay(page, accent, step(0.68, bubbles) * inside(r - edge + 0.14 * m, aa));
+	lay(page, accent, step(0.73, bubbles) * inside(r - edge + 0.14 * m, aa) * (1.0 - thin));
 }
 
 // One cut crescent across -h..h, its head at `head`, its tail at `tail`: fat in
@@ -275,7 +326,7 @@ void star(inout vec4 page, float r, float a, float aa, float t) {
 	float id = mod(floor(a / TAU * n + seed), n);
 	float far = mix(0.5, 1.0, ink_hash21(vec2(id, seed))) * mix(0.55, 1.0, smoothstep(0.0, 0.25, t));
 	float near = smoothstep(0.2, 1.0, t) * far;
-	float w = 0.16 * (1.0 - r / far);
+	float w = 0.16 * (1.0 - r / far) * mix(1.0, 0.4, thin);
 	float off = abs(u) * PI / n * r;
 	float on = inside(r - far, aa) * (1.0 - inside(r - near, aa));
 	lay(page, bone_ink.rgb, inside(off - w - 0.05, aa) * on);
@@ -332,13 +383,13 @@ void fragment() {
 	else if (k == 3) { crater(page, r, a, aa, along); }
 	else if (k == 4) { toll(page, r, a, aa, along); }
 	else if (k == 5) { ticks(page, r, a, aa, along); }
-	else if (k == 6) { telegraph(page, p, r, a, aa, along, FRAGCOORD.xy); }
+	else if (k == 6) { telegraph(page, p, r, a, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
 	else if (k == 7) { surge(page, r, a, aa); }
 	else if (k == 8) { seep(page, p, r, a, aa, along); }
 	else if (k == 9) { swipe(page, p, r, aa, along); }
 	else if (k == 10) { bitten(page, p, aa, along); }
 	else if (k == 11) { star(page, r, a, aa, along); }
-	else if (k == 13) { lane(page, p, aa, along, FRAGCOORD.xy); }
+	else if (k == 13) { lane(page, p, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
 	else if (k == 14) { splash(page, p, r, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Over a roof or a Giant the mark goes on as open hatching.
@@ -346,7 +397,7 @@ void fragment() {
 	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	float height = (INV_VIEW_MATRIX * vec4(view.xyz / view.w, 1.0)).y;
 	if (height > roof) {
-		page.a *= step(fract((FRAGCOORD.x + FRAGCOORD.y) / 7.0), 0.56);
+		page.a *= step(fract((FRAGCOORD.x + FRAGCOORD.y) * 1080.0 / VIEWPORT_SIZE.y / 7.0), 0.56);
 	}
 	if (page.a < 0.02) {
 		discard;
