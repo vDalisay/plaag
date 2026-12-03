@@ -485,12 +485,18 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 	if host == null:
 		return
 	var taken: Array[Vector2] = []
+	var boss := _living_boss()
+	if boss:
+		var own := _edge(cam, boss.global_position + Vector3.UP * 1.0)
+		if own.size():
+			taken.append(own[0])
 	for mark: Array in host.call("edge_marks"):
 		var found := _edge(cam, mark[0])
 		if found.is_empty():
 			continue
 		var tip: Vector2 = found[0]
 		var dir: Vector2 = found[1]
+		tip = _clear_of_corners(tip)
 		for other in taken:
 			if tip.distance_to(other) < 62.0:
 				tip += (dir.orthogonal() * 62.0) if (tip - other).dot(dir.orthogonal()) >= 0.0 else -dir.orthogonal() * 62.0
@@ -503,6 +509,22 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		draw_set_transform(Vector2.ZERO)
 		var kind: String = mark[1]
 		Woodcut.draw(self, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)
+
+
+## Beside the Candle and the two counts in the corners, not on them.
+func _clear_of_corners(tip: Vector2) -> Vector2:
+	var u := size.y
+	for zone: Rect2 in [Rect2(0, 0, 0.24 * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.22 * u, size.y - 0.24 * u, 0.22 * u, 0.24 * u)]:
+		if zone.has_point(tip):
+			var left := zone.position.x <= 0.0
+			var high := zone.position.y <= 0.0
+			var across := zone.end.x - tip.x if left else tip.x - zone.position.x
+			var along := zone.end.y - tip.y if high else tip.y - zone.position.y
+			if across < along:
+				tip.x = zone.end.x if left else zone.position.x
+			else:
+				tip.y = zone.end.y if high else zone.position.y
+	return tip
 
 
 ## Where the edge of the picture lies towards `at`, and which way that is; empty

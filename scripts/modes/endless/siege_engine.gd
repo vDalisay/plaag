@@ -62,6 +62,7 @@ class Trebuchet extends RefCounted:
 	var fell := 0.0
 	var steps := 0              # of the fall already heard
 	var moving := true
+	var reach := 24.0           # it is set up at this distance, if not seen before
 	var stood := 0.0
 
 
@@ -174,6 +175,7 @@ func muster() -> bool:
 	e.band = band
 	e.at = best
 	e.flip = p.x < best.x
+	e.reach = _dice.randf_range(19.0, 27.0)
 	crowd.bands.append(band)
 	engines.append(e)
 	if not _seen:
@@ -241,10 +243,11 @@ func _roll(e: Trebuchet, delta: float) -> void:
 	if e.members.is_empty():
 		return
 	var far := off.length()
-	if far < 12.0 or far < 46.0 and crowd.in_sight(e.at, -2.5) and (_room(e) or far < 16.0):
+	if far < 12.0 or far < e.reach and (_room(e) or far < 15.0) or far < 46.0 and crowd.in_sight(e.at, -2.0) and _room(e):
 		e.phase = SET
 		e.stood = 0.0
 		e.moving = false
+		e.wound = maxf(e.wound, 0.5)
 		if seen:
 			InkEffects.play(get_tree(), &"topple", e.at)
 
@@ -322,7 +325,6 @@ func _mark(e: Trebuchet) -> void:
 	e.aim.set_circle(aim, radius, time)
 	e.aim.position = aim
 	e.aim.get_child(1).scale = Vector3(0.08, 1.0, 0.08)
-	e.aim.show()
 	e.aim.activate()
 	e.t = 0.0
 
@@ -474,7 +476,7 @@ func _look(e: Trebuchet) -> void:
 	if e.gnawed >= TOUGH * (1.0 + 0.12 * late()):
 		_wreck(e)
 		return
-	var gone: bool = far > 74.0 or far > 30.0 and not crowd.in_sight(e.at, 14.0) and (e.at - lead).normalized().dot(crowd.colony.heading) < -0.4
+	var gone: bool = far > 74.0 or far > 44.0 and not crowd.in_sight(e.at, 14.0) and (e.at - lead).normalized().dot(crowd.colony.heading) < -0.4
 	e.lost = e.lost + 0.2 if gone else 0.0
 	if e.members.is_empty() and e.band.waiting <= 0 and e.phase == ROLL:
 		e.phase = SET

@@ -15,6 +15,7 @@ const REACH := 40.0             # they shoot this far
 const STAND := Vector2(11.0, 17.0)  # and like to stand so far off
 const LOST := 62.0              # a company left so far behind is gone
 const CALL := 0.34              # the flag goes up this long before the marks
+const HOLD_ON := 30.0           # bitten so far, one on a roof falls off it
 const FLAT_TIME := 14.0         # a fallen shield lies so long
 
 enum { COME, SET, BROKEN }
@@ -329,12 +330,12 @@ func _look(c: Company) -> bool:
 		return true
 	var touched := 0
 	for p: Person in c.members:
-		if p.infection.value > 0.0:
+		if p.infection.value > (HOLD_ON if p.perch.y > 0.0 else 0.0):
 			touched += 1
-		elif p.position.distance_squared_to(lead) < 400.0 and int(crowd.colony.query_crowd(p.position, 1.5).count) > 0:
+		elif p.perch.y <= 0.0 and p.position.distance_squared_to(lead) < 400.0 and int(crowd.colony.query_crowd(p.position, 1.5).count) > 0:
 			touched += 1
-		if c.house != null and p.perch.y > 0.0 and (p.infection.value > 0.0 or c.house.has_meta("broken") or c.house.is_dead_house()):
-			p.tries = 99        # pulled down
+		if c.house != null and p.perch.y > 0.0 and (p.infection.value > HOLD_ON or c.house.has_meta("broken") or c.house.is_dead_house()):
+			_pull(p)
 	if c.house != null:
 		if c.house.has_meta("broken") or c.house.is_dead_house():
 			touched = 99
@@ -399,9 +400,16 @@ func _break(c: Company) -> void:
 		p.cooldown = _dice.randf_range(0.1, 0.9)
 		p.warned = 0.6
 		if p.perch.y > 0.0:
-			p.tries = 99
+			_pull(p)
 		else:
 			p.state = Person.CHARGE
+
+
+## Off the roof with him.
+func _pull(p: Person) -> void:
+	if p.tries < 99:
+		p.tries = 99
+		p.wait = 0.0
 
 
 ## Those of a rank who can shoot.
@@ -455,9 +463,15 @@ func post(p: Person, delta: float, slow: float) -> void:
 	if c.house != null:
 		p.velocity = Vector3.ZERO
 		if p.tries >= 99:
+			# Over the eaves in an arc, not down through the tiles.
 			p.wait += delta * 2.0
-			p.perch.y = maxf(0.0, p.perch.y - 9.0 * delta)
-			if p.perch.y <= 0.0:
+			var t := p.wait / 0.6 - 0.1 * p.slot.x
+			if t > 0.0:
+				var top := _perch(c, p, 1.0)
+				p.perch = top * (1.0 - t)
+				p.perch.y = top.y * (1.0 - t * t) + 2.2 * t * (1.0 - t)
+			if t >= 1.0 or not is_instance_valid(c.house):
+				p.perch = Vector3.ZERO
 				p.tries = 0
 				p.task = Person.RATS
 				p.state = Person.CHARGE
@@ -560,8 +574,6 @@ func _shot_pose(c: Company, p: Person, beat: int) -> String:
 
 
 func draw(beat: int) -> void:
-	if LINEUP:
-		_lineup()
 	for s in _shields:
 		if not crowd.in_sight(s.at, 3.0):
 			continue
@@ -591,20 +603,3 @@ func unseen() -> Array:
 		if c.phase != BROKEN and c.members.size() > 1 and c.anchor.distance_to(crowd.lead.position) < REACH + 8.0:
 			out.append([c.anchor + Vector3.UP, "archers", c.clock < 1.4])
 	return out
-
-
-static var LINEUP := "--town-lineup" in OS.get_cmdline_user_args()
-func _lineup() -> void:
-	var o: Vector3 = crowd.lead.position
-	var k := 0
-	for key: String in CutFigures.Meshes.POSES:
-		figures.figure(key, o + Vector3((k % 8 - 3.5) * 2.2, 0, -6.0 + 3.2 * (k / 8)), 0.5 - 0.35 * (k % 4), 1.0)
-		k += 1
-	k = 0
-	for key: String in CutFigures.CAPTAIN:
-		var at := o + Vector3((k - 2) * 4.0, 0, 5.5)
-		figures.figure(key, at, 0.5 - 0.3 * k, 1.0)
-		figures.banner(key, at, 0.5 - 0.3 * k, 1.0, 0)
-		k += 1
-	for j in 3:
-		figures.place("pavise", Transform3D((Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.UP, 0.6 - 0.6 * j)).scaled(Vector3.ONE * 1.18), o + Vector3(-9.5 + j * 2.0, 0, 2.6)))

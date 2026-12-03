@@ -100,7 +100,7 @@ func _siege() -> void:
 		out.append("%s%s %dm %d men behind %.1f clock %.1f" % ["COME SET BROKEN".split(" ")[c.phase], " roof" if c.house else "", int(c.anchor.distance_to(scene._rat.position)), c.members.size(), v.archers._behind(c), c.clock])
 	for e: RefCounted in scene.crowd.siege.engines:
 		out.append("engine %s %dm %d men wound %.1f loaded %.1f gnawed %d" % ["ROLL SET DOWN".split(" ")[e.phase], int(e.at.distance_to(scene._rat.position)), e.members.size(), e.wound, e.loaded, int(e.gnawed)])
-	print("TOWN_SIEGE %.0f fired %d landed %d stopped %d mustered %d broken %d | thrown %d landed %d own %d houses %d wrecked %d | " % [scene.director.elapsed, v.fired, v.landed, v.stopped, v.archers.mustered, v.archers.broken,
+	print("TOWN_SIEGE %.0f rats %d fired %d landed %d stopped %d mustered %d broken %d | thrown %d landed %d own %d houses %d wrecked %d | " % [scene.director.elapsed, scene._colony.adult_count, v.fired, v.landed, v.stopped, v.archers.mustered, v.archers.broken,
 			scene.crowd.siege.thrown, scene.crowd.siege.landed, scene.crowd.siege.own, scene.crowd.siege.houses, scene.crowd.siege.wrecked], " ; ".join(out))
 
 
