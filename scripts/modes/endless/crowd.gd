@@ -75,6 +75,7 @@ class Band extends RefCounted:
 	var columns := 2
 	var gain := 1.0
 	var total := 0              # came out so far
+	var struck_until := 0
 	var bitten := 0             # of the living
 	var share := 0.0            # how far gone the whole Band is, the dead included
 	var dead := 0
@@ -194,10 +195,10 @@ func bitten_near(radius: float, most: int) -> Array:
 	var r2 := radius * radius
 	for p in people:
 		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
-			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at])
+			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at, p.infection.struck_until])
 	for f in _flung:
 		if f.throe > 0.0 and out.size() < most * 2:
-			out.append([f.pos, 1.0, 1.0])
+			out.append([f.pos, 1.0, 1.0, 0])
 	if out.size() > most:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
 		out.resize(most)
@@ -507,6 +508,9 @@ func _new_person() -> Person:
 	p.add_to_group("townsfolk")  # the director registers whoever enters in this group
 	add_child(p)
 	p.infection.died.connect(_fall.bind(p))
+	p.infection.bitten.connect(func(_amount: float) -> void:
+		if p.band:
+			p.band.struck_until = p.infection.struck_until)
 	return p
 
 

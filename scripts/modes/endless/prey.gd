@@ -46,7 +46,7 @@ const CAP := 48
 const EARLY := 150.0            # seconds the street is theirs
 const LATE := 330.0             # from here on a flock now and then, for the sight of it
 const FLOCKS := 6               # about the Lead Rat at once, early
-const POUNCE := 14.0
+const POUNCE := 10.0
 const POUNCE_GAP := 0.42
 const POUNCE_REACH := 0.95
 const FORGET := 40.0            # at the least; always well out of the picture
@@ -126,11 +126,12 @@ var _clock := 0.0
 var _direct := 0.0
 var _flocks := 0
 var _births := 0.0
+var _first_litter := true
 var _pounce := 0.0
 var _next_pig := 26.0
 var _next_dog := 52.0
 var _next_cat := 40.0
-var _next_band := 32.0
+var _next_band := 46.0
 var _kick_gap := 3.0
 var _strikes: Array[Dictionary] = []
 var _tick := 0
@@ -173,6 +174,11 @@ func _population(delta: float) -> void:
 	_direct = 0.8
 	_forget = maxf(FORGET, scene.view_rect().size.length() * 0.5 + 12.0)
 	var now := elapsed()
+	# A lone Lead Rat that has fed on Prey has its first Pup on the street.
+	if _first_litter and now >= 55.0 and eaten > 0:
+		_first_litter = false
+		if colony.sim.rat_count() == 0:
+			colony.spawn_pup(lead.position)
 	var want := FLOCKS
 	if now > LATE:
 		want = 1
@@ -203,7 +209,7 @@ func _population(delta: float) -> void:
 			_settle("cat", dice.randf_range(20.0, 26.0), false)
 	# The first people come by the handful.
 	if now >= _next_band and now < EARLY and scene.crowd.has_method("send"):
-		_next_band = now + dice.randf_range(20.0, 28.0)
+		_next_band = now + dice.randf_range(25.0, 34.0)
 		scene.crowd.send("ratters", dice.randi_range(2, 3))
 
 
@@ -323,8 +329,8 @@ func adopt(cat: Node3D) -> void:
 func bars() -> Array:
 	var out := []
 	for c in creatures:
-		if c.bar > 0.0 and BARS.has(c.kind):
-			out.append([c.position + Vector3.UP * (1.9 if c.kind != "pig" else 1.7) * c.size, c.infection.value * 0.01, BARS[c.kind]])
+		if (c.bar > 0.0 or c.infection.struck_until > Time.get_ticks_msec()) and BARS.has(c.kind):
+			out.append([c.position + Vector3.UP * (1.9 if c.kind != "pig" else 1.7) * c.size, c.infection.value * 0.01, BARS[c.kind], c.infection.struck_until])
 	return out
 
 # ------------------------------------------------------------------ what they do
@@ -732,10 +738,11 @@ func _pounce_on(c: Creature) -> void:
 
 ## Struck: a red block, squashed, thrown back; a nick and what flies off it.
 func _bitten(chunk: float, c: Creature) -> void:
+	if c.state != AWAY and chunk > 0.0:
+		c.bar = BAR_TIME
 	if c.state == AWAY or chunk < 0.5 or c.hurt > HURT * 0.5:
 		return
 	c.hurt = HURT
-	c.bar = BAR_TIME
 	var away := c.position - lead.position
 	away.y = 0.0
 	away = away.normalized() if away.length_squared() > 0.01 else Vector3(sin(c.yaw), 0, -cos(c.yaw))
@@ -768,7 +775,7 @@ func _fall(c: Creature) -> void:
 		InkEffects.play(get_tree(), &"pup_mature", at)
 	else:
 		_births += float(spec[2])
-		while _births >= 1.0:
+		while _births >= 1.0 and elapsed() >= 45.0:
 			_births -= 1.0
 			colony.spawn_pup(Vector3(at.x, 0, at.z))
 	var away := at - lead.position

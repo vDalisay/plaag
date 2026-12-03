@@ -197,7 +197,8 @@ func _live_rats() -> Array[Node3D]:
 func _stomp() -> int:
 	var c := _colony()
 	if c != null and c.has_method("hit_rats_in_circle"):
-		return c.hit_rats_in_circle(_point, weapon.radius, weapon.kills_pups_only, weapon.damage)
+		var damage := maxf(1.5, weapon.damage) if Run.mode == "endless" else weapon.damage
+		return c.hit_rats_in_circle(_point, weapon.radius, weapon.kills_pups_only, damage, _origin, "stomp")
 	var hits := 0
 	for r in _live_rats():
 		if not is_instance_valid(r) or not r.has_method("hit"):
@@ -443,7 +444,10 @@ class FirePatch extends DangerZone:
 			_inside[id] = float(_inside.get(id, 0.0)) + delta
 			if _inside[id] > burn_delay and not _burned.has(id) and r.has_method("hit"):
 				_burned[id] = true
-				r.call("hit", 1.0)
+				if r is LeadRat and Run.mode == "endless":
+					r.hit(1.5, global_position, "fire")
+				else:
+					r.call("hit", 1.0)
 		# Leaving the fire resets the count: running through is safe.
 		for id: int in _inside.keys():
 			if not seen.has(id):

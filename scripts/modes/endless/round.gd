@@ -43,7 +43,8 @@ var requests: Array[String] = []
 ## is left alone for longer and longer between hands, and each hand grants more.
 var banked := 0
 var hands := 0
-var next_hand := 22.0
+const FIRST_HAND := 45.0
+var next_hand := FIRST_HAND
 var choice_after := 0.0
 const START_HEALTH := 4.0
 const START_CHUNK := 5.0
@@ -51,7 +52,7 @@ const RIPE_SECONDS := 130.0
 const RIPE := 10               # Blight levels until it is fully grown
 const PICKS := 3                # at most in one hand
 const CARDS := 5
-const HAND_GAP := 38.0
+const HAND_GAP := 36.0
 const CHOICE_GAP := 20.0
 var current_offer := ""
 ## What the hand belongs to besides its reason: a family, or a worn Perk.

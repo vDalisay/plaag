@@ -39,6 +39,14 @@ signal ward_broken
 @export var ward_at: Array[float] = []
 @export var ward_time := 3.0
 
+## Real-time end of the hit accent, shared by every bar for this target.
+var struck_until := 0
+const HIT_MS := 167
+
+func _mark_hit(amount: float) -> void:
+	if amount > 0.0 and ward_left <= 0.0 and Run.mode == "endless":
+		struck_until = Time.get_ticks_msec() + HIT_MS
+
 var ward_left := 0.0
 var _phase := 0
 var _pending := 0.0
@@ -105,6 +113,7 @@ func bite(chunk: float, rate_bonus: float) -> void:
 	if bites_raise_rate:
 		bonus_rate += eff_bonus * gain_multiplier
 	var gained := chunk * gain_multiplier * chunk_multiplier
+	_mark_hit(gained)
 	if gain_cap > 0.0:
 		_pending += gained
 	else:
@@ -120,6 +129,7 @@ func bite(chunk: float, rate_bonus: float) -> void:
 func catch_plague(rate: float, chunk := 1.0) -> void:
 	if _dead:
 		return
+	_mark_hit(chunk * gain_multiplier)
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
 	if gain_cap > 0.0:
 		_pending += chunk * gain_multiplier

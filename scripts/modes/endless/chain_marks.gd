@@ -35,7 +35,6 @@ const CROWN_CUTS := "M4.6 17.6 Q15 20.8 25.6 17.4 L25.5 18.7 Q15 22.2 4.7 18.9Z 
 const CROWN_GEMS := "M13 21 L15 19.6 17 21 15 22.6Z"
 const YELLOW := "#e0a92c"
 ## Wide as the head it sits on, never smaller than this on the page.
-const CROWN_WIDE := 0.62        # metres
 const CROWN_LEAST := 21.0       # px of 720
 
 ## Every print this ever needs, cut once at load: key -> [texture, box].
@@ -97,7 +96,7 @@ static func height(tier: int) -> float:
 
 func _process(delta: float) -> void:
 	_punch = maxf(0.0, _punch - delta * 4.5)
-	_jolt = maxf(0.0, _jolt - delta * 8.0)
+	_jolt = maxf(0.0, _jolt - delta * 4.0)
 	_bite = maxf(0.0, _bite - delta * 4.0)
 	_hundred = maxf(0.0, _hundred - delta * 1.6)
 	if chain.length > _seen:
@@ -149,7 +148,8 @@ func _cut(length: int, tier: int, fall: float) -> void:
 	var fill: String = FILLS[clampi(tier - 1, 0, 3)]
 	var calm := UiKit.reduce_motion()
 	var pop := 0.0 if calm else floorf(_punch * 4.0) / 4.0 * 0.22
-	var s := UNIT * (1.5 + 0.36 * mini(tier, 8)) * (1.0 + pop)
+	var growth := 0.10 * ceilf(_jolt * 3.0) / 3.0 if not calm and fall <= 0.0 else 0.0
+	var s := UNIT * (1.5 + 0.36 * mini(tier, 8)) * (1.0 + maxf(pop, growth))
 	var right := _right()
 	var floor_y := size.y
 	if fall > 0.0:
@@ -216,7 +216,7 @@ func _draw_crown() -> void:
 	var at := seen * cam.unproject_position(chain.scene.figure.head.global_position)
 	var metre := size.y / cam.size
 	var grown: float = lead._model.root.scale.x
-	var wide := maxf(CROWN_LEAST, CROWN_WIDE * grown * metre)
+	var wide := CROWN_LEAST
 	# On the head where that is large enough to wear it, floating clear where not.
 	at.y -= maxf(0.14 * grown * metre, 5.0)
 	var s := wide / 30.0

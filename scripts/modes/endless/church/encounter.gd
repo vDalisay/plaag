@@ -313,7 +313,7 @@ func share(part: float, least := 2) -> int:
 func sear(inside: Callable, most: int, lead_damage := 0.0, rest := 0.9) -> int:
 	if lead_damage > 0.0 and _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		_lead_rest = rest
-		lead.hit(lead_damage)
+		lead.hit(lead_damage, global_position, "Church light")
 	if colony.sim == null or most <= 0:
 		return 0
 	var points := PackedVector3Array()

@@ -202,3 +202,11 @@ static func _blit(ci: CanvasItem, key: String, box: Vector2, layers: Array, at: 
 		_cache[id] = tex
 	if tex != null:
 		ci.draw_texture_rect(tex, Rect2(at - Vector2.ONE * PAD * s, (box + Vector2.ONE * PAD * 2) * s), false, modulate)
+
+
+static func slash(canvas: CanvasItem, from: Vector2, to: Vector2, wide: float, ink: Color) -> void:
+	if wide <= 0.3 or from.distance_squared_to(to) < 4.0:
+		return
+	var side := (to - from).normalized().orthogonal() * wide
+	var mid := from.lerp(to, 0.45)
+	canvas.draw_colored_polygon(PackedVector2Array([from, mid + side, to, mid - side * 0.75]), ink)
