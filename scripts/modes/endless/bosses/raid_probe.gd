@@ -170,7 +170,7 @@ func _physics_process(delta: float) -> void:
 		Input.action_press("surge")
 	else:
 		Input.action_release("surge")
-	if film and not game.church.page.visible and not game.plates._shown:
+	if film and not game.church.page.modal and not game.plates._shown:
 		var action := "exhausted" if raid.exhausted > 0.3 else ""
 		if raid.active:
 			if raid.cast:
@@ -210,7 +210,19 @@ func _finish(won: bool) -> void:
 	if DisplayServer.get_name() != "headless":
 		_sample_corners()
 	var raid: Node = foe.raid
-	print("RAID_RESULT ", JSON.stringify({"kind": which, "pursuit_met": pursuit and won and passed_edge, "build": build, "won": won, "rats": COUNT[which] if rats < 0 else rats, "seconds": snappedf(elapsed, 0.1), "losses": game._colony.losses - lost, "lead_wounds": lead_wounds, "felled": game.effects.arms.titan.felled, "ward_seconds": snappedf(raid.ward_seconds, 0.1), "ward_percent": snappedf(100.0 * raid.ward_seconds / maxf(elapsed, 0.01), 0.1), "safe": [raid.reachable_checks, raid.checks], "evaded": [raid.evaded, raid.blows], "max_walk": snappedf(raid.max_walk, 0.1), "wards_cleared": raid.cleared, "unloaded_corners": [empty_corners, samples], "viewport": str(game.get_window().size)}))
+	var result := {
+		"kind": which, "build": build, "won": won,
+		"rats": COUNT[which] if rats < 0 else rats,
+		"seconds": snappedf(elapsed, 0.1), "losses": game._colony.losses - lost,
+		"lead_wounds": lead_wounds, "felled": game.effects.arms.titan.felled,
+		"ward_seconds": snappedf(raid.ward_seconds, 0.1),
+		"ward_percent": snappedf(100.0 * raid.ward_seconds / maxf(elapsed, 0.01), 0.1),
+		"safe": [raid.reachable_checks, raid.checks], "max_walk": snappedf(raid.max_walk, 0.1),
+		"evaded": [raid.evaded, raid.blows], "wards_cleared": raid.cleared,
+		"pursuit_met": pursuit and won and passed_edge,
+		"unloaded_corners": [empty_corners, samples], "viewport": str(game.get_window().size),
+	}
+	print("RAID_RESULT ", JSON.stringify(result))
 	for key in ["move_right","move_left","move_up","move_down","surge"]:
 		Input.action_release(key)
 	var root := get_tree().root

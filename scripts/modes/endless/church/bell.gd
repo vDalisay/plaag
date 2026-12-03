@@ -32,6 +32,7 @@ class Ring extends RefCounted:
 	var gaps: Array = []            # Vector4(angle, half)
 	var quota := 0.0
 	var hit := false
+	var felled_to := 0.0
 
 	func inside(p: Vector3) -> bool:
 		var x := p.x - at.x
@@ -233,9 +234,6 @@ func _toll(open: Array) -> void:
 	ring.patch.gaps(open.size(), open)
 	ring.patch.burn()
 	rings.append(ring)
-	game.squares.fell(game, func(p: Vector3):
-		var off := p - position
-		return off.length() < REACH and not open.any(func(g: Vector4): return absf(angle_difference(atan2(off.z, off.x), g.x)) < g.y))
 	shake(0.6)
 	GameFeel.hitstop(get_tree(), 0.06, 0.15, 1)
 	for k in 12:
@@ -246,6 +244,13 @@ func _step_rings(delta: float) -> void:
 	for i in range(rings.size() - 1, -1, -1):
 		var ring := rings[i]
 		ring.r += SPEED * delta
+		if ring.r >= ring.felled_to + 1.0 or ring.r >= REACH:
+			var outer := minf(REACH, ring.r + THICK)
+			game.squares.fell(game, func(p: Vector3):
+				var off := p - ring.at
+				var distance := off.length()
+				return distance >= ring.felled_to and distance <= outer and not ring.gaps.any(func(g: Vector4): return absf(angle_difference(atan2(off.z, off.x), g.x)) < g.y))
+			ring.felled_to = outer
 		ring.patch.put(ring.at, Vector3.RIGHT, Vector2(ring.r, THICK))
 		ring.quota -= sear(ring.inside, ceili(minf(ring.quota, 1.0 + ring.quota * 0.14)), 0.0 if ring.hit else 1.25, 0.6)
 		if not ring.hit and ring.inside(lead.global_position):

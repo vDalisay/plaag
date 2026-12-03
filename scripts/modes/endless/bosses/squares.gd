@@ -14,9 +14,13 @@ func prepare(game: Node) -> Vector3:
 	var forward: Vector3 = game._colony.heading
 	if forward.length_squared() < 0.1:
 		forward = Vector3.FORWARD
-	for turn in 16:
+	# Reserved rites occupy finitely many cells. Widen the search until the
+	# town has room, even after several simultaneous sites and Pilgrimages.
+	var turn := 0
+	while true:
 		var dir := forward.rotated(Vector3.UP, turn * 2.4)
 		var ahead := lead + dir * (32.0 + 14.0 * floori(turn / 8.0))
+		turn += 1
 		var cell := Vector2i((Vector2(ahead.x, ahead.z) / 28.0).floor())
 		var middle := Vector2(cell * 28) + Vector2(14, 14)
 		if (middle - Vector2(lead.x, lead.z)).dot(Vector2(dir.x, dir.z)) < 12.0:

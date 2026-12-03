@@ -141,6 +141,10 @@ func tune(open := false) -> void:
 func start_at(n: int) -> void:
 	if active or n not in [1, 2]:
 		return
+	# F9 can start this from the far side of the district. Bring the actors
+	# into view before laying the refuges around the player's actual feet.
+	if foe.global_position.distance_to(game._rat.position) > 16.0:
+		_pursue()
 	meter._phase = n
 	meter._set_value(THRESHOLDS[n - 1])
 	meter.ward_left = INF
@@ -358,6 +362,10 @@ func _pursue() -> void:
 		for dog in foe.dogs:
 			if is_instance_valid(dog) and not dog.is_dead():
 				dog.global_position += shift
+	if not active:
+		if foe.has_method("hush"):
+			foe.hush()
+		foe.raid_resume()
 	if ring:
 		ring.put(next)
 	if cast:

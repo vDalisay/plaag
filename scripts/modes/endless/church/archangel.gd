@@ -1,6 +1,6 @@
 extends "res://scripts/modes/endless/church/encounter.gd"
 ## The Archangel. Six wings from one side of the page to the other, every one of
-## them looking. While its eyes are open nothing gets in. Each phase ends what it
+## them looking. Its two Wards close the heart. Between them it can be bitten, and each phase ends what it
 ## does with one thing that costs it: the sword driven into the street, the light
 ## spent. Then it is down among the rats, its face bare, and can be eaten.
 ##   I   the sword sweeps the streets, feathers fall and are called back; the
