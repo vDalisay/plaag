@@ -1,11 +1,15 @@
 extends LeadRat
 
-## Camera and damage queries read the same street footprint. The navigation shape
-## stays at its ordinary radius so the King can fold through a narrow lane.
+## What the Glutton (glutton.gd) makes of it: how big it is drawn and how big it
+## counts. The shape it walks with stays an ordinary Lead Rat's.
+var bulk := 1.0
+## How much wider the page has to be for it; the camera reads this.
 var girth := 1.0
 var swallowed := 0.0
+var glutton: RefCounted
 var leap_velocity := Vector3.ZERO
 var leap_left := 0.0
+var pace := 1.0
 var incoming_damage_scale := 1.0
 
 ## In Endless the Lead Rat's own teeth do the work of one follower's, on two at once.
@@ -35,7 +39,9 @@ func _on_bit(target: Node3D) -> void:
 		Vfx.play(get_tree(), &"swipe", global_position, -to, _bite.bite_range + 0.4, 0.28)
 	for other in _bite.find_targets(_bite.cleave_targets):
 		Vfx.play(get_tree(), &"bitten", other.global_position + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.35)
-	if _bite.cooldown > 0.5 and _recoil == INF:
+	if glutton:
+		glutton.bite()
+	elif _bite.cooldown > 0.5 and _recoil == INF:
 		_lunge_t = 0.0
 
 var _swiped := false
@@ -46,22 +52,41 @@ func grow(share: float) -> void:
 	_model.root.scale = Vector3.ONE * (visual_scale / MODEL_SCALE) * lerpf(0.74, 1.0, share)
 
 func set_bulk(value: float) -> void:
-	var weight_change := sqrt(value / girth)
-	girth = value
-	acceleration /= weight_change
-	deceleration /= weight_change
+	var heavier := sqrt(value / bulk)
+	bulk = value
+	girth = 1.0 + (value - 1.0) * 0.43
+	acceleration /= heavier
+	deceleration /= heavier
 	var colony := _get_colony()
 	if colony:
 		colony.configure_bite(_bite)
 
+
 func _physics_process(delta: float) -> void:
+	max_speed *= pace
 	super(delta)
+	max_speed /= pace
 	if leap_left > 0.0 and not is_dead and not is_hidden:
 		move_and_collide(leap_velocity * minf(delta, leap_left))
 		leap_left -= delta
 
+
+## Where a blow from `origin` would meet it: the edge of a body longer than wide.
 func damage_point(origin: Vector3) -> Vector3:
-	return global_position.move_toward(Vector3(origin.x, global_position.y, origin.z), (girth - 1.0) * 0.84)
+	if bulk <= 1.0:
+		return global_position
+	var off := Vector3(origin.x - global_position.x, 0.0, origin.z - global_position.z)
+	var ahead := _visual.global_basis.z
+	var along := off.dot(ahead) / (0.70 * (bulk - 1.0))
+	var across := off.dot(ahead.cross(Vector3.UP)) / (0.40 * (bulk - 1.0))
+	return global_position + off / maxf(1.0, sqrt(along * along + across * across))
+
+
+func _update_feeding(speed: float, delta: float) -> void:
+	var before := _breed_left
+	super(speed, delta)
+	if glutton and is_feeding and _breed_left > before:
+		glutton.fed_on_body()
 
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 func hit(damage := 1.0) -> void:

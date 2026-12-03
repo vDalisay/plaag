@@ -1,296 +1,608 @@
 extends RefCounted
-## One actual Colony rat per mouthful. A picked rat may still die or enter a
-## house before it reaches the jaw. Only a living arrival pays for growth.
-const KING := preload("res://data/endless/glutton_king.png")
-const HAUNCH := preload("res://data/endless/glutton_haunch.png")
+## The Glutton: the Lead Rat eats the Colony and fights for himself. Pups past
+## what the Colony can spare run into his mouth by themselves; whoever stands and
+## holds Surge calls the rest. A mouthful is out of the Colony at once and pays
+## when it reaches the jaws. His moves come round by themselves, each a row of
+## drawings (king_poses.gd) with its blow on one of them. king.gd draws him.
+
+const Poses := preload("res://scripts/modes/endless/king_poses.gd")
+const King := preload("res://scripts/modes/endless/king.gd")
+const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const Grabs := preload("res://scripts/modes/endless/grabs.gd")
+const FRAME := 1.0 / 12.0
 const MOVES := ["pounce", "haunch", "bellow", "retch"]
-const WIND := [0.58, 0.42, 0.50, 0.58]
-const STRIKE_POSE := [2, 4, 5, 6]
-const SCAN := 72
-const SPITS := 3
+## What he leaves the Colony: Pups when he snaps for himself, followers when called.
+const SPARED_PUPS := 3
+const SPARED := 8
+const LAST := 4
+const SNAP_GAP := 2.4
+const CALL_GAP := 0.17
+const CALL_AFTER := 0.22
+const REACH := 13.0
+const SCAN := 90
+const SPITS := 5
+const SHOVES := 26
+const STUN := 20
 
 var arms: Node
 var lead: CharacterBody3D
 var colony: Colony
-var king: Sprite3D
-var meals := PackedInt32Array()
-var surge_was_held := false
-var search_from := 0
-var feed_left := 0.0
-var chew_left := 0.0
-var leap_distance := 0.0
+var king: Node3D                 # king.gd, where there is a page
+# What the drawing reads.
+var move := ""
 var drawing := -1
-var move := -1
-var next_move := 0
-var left := 0.0
-var cooldown := 0.65
-var direction := Vector3.BACK
+var face := Vector3.ZERO
+var snap := -1
+var gape := 0
+var calling := false
+var walked := 0.0
+
+var meals: Array[Dictionary] = []
 var spits: Array[Dictionary] = []
-var scraps: Array[Sprite3D] = []
-var facing := 1.0
-var right := Vector3.RIGHT
-var last_stage := -2
-var distance_walked := 0.0
-var last_at := Vector3.ZERO
+var eaten := 0
+var people := 0
+var moves := 0
+var _t := 0.0
+var _rest := 1.2
+var _next := 0
+var _aim := Vector3.BACK
+var _leap := 0.0
+var _echo: Array[Dictionary] = []
+var _feed_left := 1.0
+var _stood := 0.0
+var _scan_from := 0
+var _last := Vector3.ZERO
+var _foot := 0
+var _stage := -2
+var _beat := 0.0
+var _room := 0.0
+var _swallow_left := 3.0
+var _prey: Person
+var _prey_t := 0.0
+var _fat_left := 0.0
+
 
 func _init(street: Node) -> void:
 	arms = street
 	lead = arms.lead
 	colony = arms.effects.colony
-	last_at = lead.position
+	_last = lead.position
 	if arms.figures:
-		king = _print(KING)
-		king.hframes = 8
-		king.vframes = 6
-		lead._body.add_child(king)
-		lead._model.root.hide()
-		lead.died.connect(_fall)
-		for i in SPITS:
-			var scrap := _print(HAUNCH)
-			scrap.hide()
-			arms.figures.add_child(scrap)
-			scraps.append(scrap)
+		king = King.new(self)
+		lead._visual.add_child(king)
+		arms.figures.pool("half", King.Meshes.half_eaten(arms.figures), SPITS, false)
+	lead.glutton = self
 
-func _fall() -> void:
-	king.frame = king.frame_coords.y * 8 + 2
-	var fall := king.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	fall.tween_property(king, "scale", Vector3(1.12, 0.18, 1.0), 0.24)
-	for scrap in scraps:
-		scrap.hide()
 
-func _print(texture: Texture2D) -> Sprite3D:
-	var sprite := Sprite3D.new()
-	sprite.texture = texture
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.shaded = false
-	sprite.double_sided = true
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return sprite
+func awake() -> bool:
+	return arms.form == "maw"
 
-func _bulk(stage: int) -> void:
-	# Rapid first mouthfuls, diminishing returns without an abrupt last meal.
-	var flesh: float = 3.6 * lead.swallowed / (lead.swallowed + 22.0)
-	lead.set_bulk(1.0 + flesh + (1.45 + stage * 0.65 if stage >= 0 else 0.0))
 
 func tick(delta: float) -> void:
 	if lead.is_dead or lead.is_hidden:
-		for scrap in scraps:
-			scrap.hide()
 		spits.clear()
 		meals.clear()
-		move = -1
+		_let_go()
+		move = ""
 		return
-	var stage: int = arms.titan.stage if arms.form == "maw" else -1
-	if stage != last_stage:
+	var stage: int = arms.titan.stage if awake() else -1
+	if stage != _stage:
 		if stage >= 0 and not arms.effects.amount("glass"):
-			var hide_gain := 3.0 * (stage - maxi(-1, last_stage))
-			lead.health += hide_gain
-			lead.max_health += hide_gain
-		_bulk(stage)
-		last_stage = stage
-	var camera := lead.get_viewport().get_camera_3d()
-	if camera:
-		right = camera.global_basis.x
-		right.y = 0.0
-		right = right.normalized()
-	var heading: Vector3 = lead._visual.global_basis.z
-	var side := right.dot(heading if move < 0 else direction)
-	if absf(side) > 0.12:
-		facing = signf(side)
-	distance_walked += minf(1.0, last_at.distance_to(lead.position))
-	last_at = lead.position
-	chew_left = maxf(0.0, chew_left - delta)
+			var more := 3.0 * (stage - maxi(-1, _stage))
+			lead.health += more
+			lead.max_health += more
+		if stage >= 0 and _stage < 0:
+			_begin("wake", lead._visual.global_basis.z)
+		_stage = stage
+		_grow()
+	var went := _last.distance_to(lead.position)
+	_last = lead.position
+	walked += went if went < 4.0 else 0.0
+	_fat_left -= delta
+	_beat += delta
+	while _beat >= FRAME:
+		_beat -= FRAME
+		if snap >= 0:
+			snap = snap + 1 if snap < Poses.SNAP.size() else -1
+	_footfalls()
 	if arms.effects.amount("cannibal"):
-		_feed(delta, stage)
-	_projectiles(delta)
-	if move < 0:
-		cooldown -= delta
-		if cooldown <= 0.0:
-			_ready_move(stage)
-	else:
-		var before := left
-		left -= delta
-		if move == 0 and before > 0.25 and left <= 0.25:
-			lead.leap_velocity = direction * (leap_distance / 0.25)
-			lead.leap_left = 0.25
-		if before > 0.0 and left <= 0.0:
-			_strike(stage)
-		if left < -0.28:
-			move = -1
-			cooldown = (0.50 if stage >= 0 else 1.65) * arms.haste()
-	if king and drawing != floori(arms.clock * 12.0):
-		drawing = floori(arms.clock * 12.0)
-		_draw(stage)
+		_call(delta)
+		if arms.effects.amount("cannibal_evolved"):
+			_swallow(delta)
+	_meals(delta)
+	_spits(delta)
+	_echoes(delta)
+	_make_room(delta)
+	_moves(delta)
 
-func _mouth() -> Vector3:
-	var mouth: Vector3 = lead.position + right * facing * (0.92 * lead.girth)
-	return lead.position if colony.nav.is_blocked_xy(mouth.x, mouth.z) else mouth
 
-func _feed(delta: float, stage: int) -> void:
+# ------------------------------------------------------------------- size
+func _grow() -> void:
+	var s: float = lead.swallowed
+	lead.set_bulk(1.0 + 2.7 * s / (s + 26.0) + (0.6 + 0.3 * _stage if _stage >= 0 else 0.0))
+
+
+## Weight, health and Bite for one mouthful.
+func _fed(weight: float) -> void:
+	lead.swallowed += weight
+	var health: float = weight * 0.65 / (1.0 + lead.swallowed * 0.04)
+	if not arms.effects.amount("glass"):
+		lead.max_health += health
+		lead.health = minf(lead.max_health, lead.health + health + 0.5 * arms.effects.amount("belly"))
+	_grow()
+
+
+func mouth() -> Vector3:
+	return lead.position + _look() * 0.85 * lead.bulk
+
+
+func _look() -> Vector3:
+	return face if face != Vector3.ZERO else lead._visual.global_basis.z as Vector3
+
+
+func stride() -> float:
+	var f: float = smoothstep(1.05, 2.9, lead.bulk)
+	return lerpf(1.45, 1.10, f) * lead.bulk * 0.88
+
+
+func _footfalls() -> void:
+	var foot := floori(walked / stride() * 2.0)
+	if foot == _foot:
+		return
+	_foot = foot
+	if lead.bulk < 1.7:
+		return
+	# Each step is a blow on whoever is under it.
+	var flank := 1.0 if foot % 2 else -1.0
+	var ahead := _look()
+	var at: Vector3 = lead.position + ahead.cross(Vector3.UP) * 0.42 * lead.bulk * flank + ahead * 0.2 * lead.bulk
+	var struck: int = arms._sweep(at, 0.50 * lead.bulk, _power(0.45), "trample", 0, 6.0)
+	if king:
+		arms.InkEffects.play(arms.get_tree(), &"giant_land", at, ahead, lead.bulk * 0.55)
+		if struck:
+			arms.InkEffects.play(arms.get_tree(), &"gore", at, ahead, 0.8)
+		GameFeel.shake_camera(arms.get_tree(), clampf(0.018 * (lead.bulk - 1.6), 0.0, 0.06) * UiKit.shake_scale())
+
+
+func _power(share := 1.0) -> float:
+	return (30.0 + 15.0 * lead.bulk) * share * arms.scale_damage()
+
+
+# ------------------------------------------------------------------- eating
+func _call(delta: float) -> void:
 	var sim := colony.sim
 	if not sim:
 		return
-	if lead.surging and not surge_was_held:
-		feed_left = 0.0
-	surge_was_held = lead.surging
-	feed_left -= delta
-	var limit := 3 if arms.effects.amount("cannibal_evolved") else 1
-	if feed_left <= 0 and meals.size() < limit:
-		feed_left = (0.16 if lead.surging else 2.4) / sqrt(arms.effects.amount("cannibal"))
-		_gather(sim, limit)
-	var mouth := _mouth()
-	for i in range(meals.size() - 1, -1, -1):
-		var id := meals[i]
-		if not sim.has_rat(id) or sim.rat_state(id) > ColonySim.STATE_FEED:
-			meals.remove_at(i)
-			continue
-		var at := sim.rat_position(id).move_toward(mouth, delta * (24.0 if lead.surging else 17.0))
-		if colony.nav.is_blocked_xy(at.x, at.z):
-			meals.remove_at(i)
-			continue
-		sim.set_rat_position(id, at)
-		if at.distance_squared_to(mouth) > 0.10:
-			continue
-		meals.remove_at(i)
-		var weight := 1.0 if sim.rat_is_pup(id) else 2.0
-		sim.kill_rat(id)
-		lead.swallowed += weight
-		var health_gain: float = weight * 0.65 / (1.0 + lead.swallowed * 0.04)
-		if not arms.effects.amount("glass"):
-			lead.max_health += health_gain
-			lead.health = minf(lead.max_health, lead.health + health_gain + 0.5 * arms.effects.amount("belly"))
-		chew_left = 0.32
-		_bulk(stage)
-		arms.InkEffects.play(arms.get_tree(), &"lead_bite", mouth, right * facing, minf(2.4, lead.girth))
-		arms._sweep(mouth, 1.85 * lead.girth, (12.0 + 8.0 * weight) * arms.scale_damage(), "cannibal")
+	var stacks: float = arms.effects.amount("cannibal")
+	_stood = _stood + delta if lead.wish == Vector3.ZERO and not lead.is_feeding else 0.0
+	calling = lead.surging and _stood >= CALL_AFTER and move == "" and sim.rat_count() + meals.size() > LAST
+	_feed_left -= delta
+	var mouths := (8 if arms.effects.amount("cannibal_evolved") else 4) if calling else (3 if arms.effects.amount("cannibal_evolved") else 1)
+	if _feed_left > 0.0 or meals.size() >= mouths:
+		return
+	_feed_left = (CALL_GAP if calling else SNAP_GAP) / sqrt(stacks)
+	var spare := sim.rat_count() - (LAST if calling else SPARED)
+	var pups := colony.pup_count - (0 if calling else SPARED_PUPS)
+	if spare <= 0 or (pups <= 0 and not (calling and stacks >= 2)):
+		return
+	var id := _pick(sim, pups > 0, calling and stacks >= 2)
+	if id < 0:
+		return
+	var pup := sim.rat_is_pup(id)
+	var at := sim.rat_position(id)
+	# Out of the Colony at once; what dies there, dies where nobody sees.
+	sim.set_rat_position(id, Vector3(1e5, 0, 1e5))
+	sim.kill_rat(id)
+	meals.append({"at": at, "pup": pup, "hop": -1.0, "from": at, "lost": 0.0, "side": 1.0 if randf() < 0.5 else -1.0})
 
-func _gather(sim: ColonySim, limit: int) -> void:
+
+## The nearest of a handful: Pups before Adults.
+func _pick(sim: ColonySim, pups: bool, adults: bool) -> int:
 	var ids := sim.rat_ids()
 	var count := mini(SCAN, ids.size())
-	var adults := PackedInt32Array()
-	var reach: float = 9.0 + lead.girth
-	var mouth := _mouth()
-	for offset in count:
-		var id := ids[(search_from + offset) % ids.size()]
-		if id in meals or sim.rat_state(id) > ColonySim.STATE_FEED or sim.rat_position(id).distance_squared_to(mouth) > reach * reach:
+	var at := mouth()
+	var reach: float = (REACH + lead.bulk) * (REACH + lead.bulk)
+	var best := -1
+	var best_score := INF
+	for k in count:
+		var id := ids[(_scan_from + k) % ids.size()]
+		if sim.rat_state(id) > ColonySim.STATE_FEED:
 			continue
-		if sim.rat_is_pup(id):
-			meals.append(id)
-			if meals.size() == limit:
-				break
-		elif adults.size() < limit:
-			adults.append(id)
-	if arms.effects.amount("cannibal") >= 2:
-		for id in adults:
-			if meals.size() == limit:
-				break
-			meals.append(id)
-	search_from = (search_from + count) % maxi(1, ids.size())
+		var pup := sim.rat_is_pup(id)
+		if not (pups if pup else adults):
+			continue
+		var score := sim.rat_position(id).distance_squared_to(at)
+		if score < reach and score + (0.0 if pup else 40.0) < best_score:
+			best_score = score + (0.0 if pup else 40.0)
+			best = id
+	_scan_from = (_scan_from + count) % maxi(1, ids.size())
+	return best
 
-func _ready_move(stage: int) -> void:
-	cooldown = 0.25
-	for offset in MOVES.size():
-		var index := (next_move + offset) % MOVES.size()
-		if stage < 0 and not arms.effects.amount(MOVES[index]):
+
+## They run round to the front of him, hop, and are gone.
+func _meals(delta: float) -> void:
+	gape = 0
+	var jaws := mouth()
+	var ahead := _look()
+	var front: Vector3 = jaws + ahead * (0.9 + 0.30 * lead.bulk)
+	for i in range(meals.size() - 1, -1, -1):
+		var m := meals[i]
+		m.lost += delta
+		if float(m.hop) < 0.0:
+			var at: Vector3 = m.at
+			# Not through him: whoever comes from behind goes round.
+			var off: Vector3 = at - lead.position
+			var goal := front
+			if off.dot(ahead) < 0.35 * lead.bulk:
+				goal = lead.position + ahead.cross(Vector3.UP) * float(m.side) * (0.8 * lead.bulk + 0.5) + ahead * 0.5 * lead.bulk
+			m.yaw = atan2(-(goal - at).x, -(goal - at).z)
+			m.at = at.move_toward(goal, delta * (15.0 + 2.0 * lead.bulk + 6.0 * float(m.lost)))
+			if (m.at as Vector3).distance_squared_to(front) < 0.35 or float(m.lost) > 1.6:
+				m.hop = 0.0
+				m.from = m.at
+		else:
+			m.hop += delta / 0.20
+			m.at = (m.from as Vector3).lerp(jaws, minf(1.0, m.hop))
+			gape = maxi(gape, 2 if float(m.hop) > 0.4 else 1)
+			if float(m.hop) >= 1.0:
+				meals.remove_at(i)
+				_eat(m, jaws, ahead)
+				continue
+		if king:
+			var t := clampf(float(m.hop), 0.0, 1.0)
+			var y: float = sin(t * PI) * 0.8 + t * 0.35 * lead.bulk
+			var grown := 0.62 if m.pup else 0.95
+			arms.figures.draw_body("rat", m.at + Vector3.UP * y, float(m.get("yaw", 0.0)), 0.0, grown, 0.5 * (1.0 - t) if t > 0.0 else 0.0)
+	if meals.size() and gape == 0 and (meals[0].at as Vector3).distance_squared_to(jaws) < 9.0 + lead.bulk * lead.bulk:
+		gape = 1
+
+
+func _eat(m: Dictionary, jaws: Vector3, ahead: Vector3) -> void:
+	eaten += 1
+	snap = 0
+	_fed(1.0 if m.pup else 2.0)
+	if king:
+		king.gulp(not m.pup)
+		arms.InkEffects.play(arms.get_tree(), &"lead_bite", jaws, ahead, clampf(0.8 + 0.3 * lead.bulk, 1.0, 2.4))
+	arms._sweep(jaws + ahead * 0.4, 1.0 + 0.6 * lead.bulk, _power(0.5), "cannibal")
+
+
+## The Bottomless Gullet takes one of the Crowd whole, now and then.
+func _swallow(delta: float) -> void:
+	_swallow_left -= delta
+	if _prey:
+		_shake(delta)
+		return
+	if _swallow_left > 0.0 or move != "" or lead.bulk < 1.6:
+		return
+	_swallow_left = 0.4
+	var jaws := mouth()
+	var best: Person
+	var near: float = 1.6 + 0.6 * lead.bulk
+	for p in arms.around(jaws, near):
+		if _loose(p) and p.position.distance_to(jaws) < near:
+			near = p.position.distance_to(jaws)
+			best = p
+	if not best:
+		return
+	_swallow_left = maxf(1.2, 3.2 - 0.3 * maxi(0, _stage))
+	Grabs.seize(best)
+	best.held_pose = -1
+	_prey = best
+	_prey_t = 0.0
+	snap = 0
+
+
+func _shake(delta: float) -> void:
+	if not is_instance_valid(_prey) or not _prey.held:
+		_prey = null
+		return
+	_prey_t += delta
+	var jaws := mouth()
+	_prey.position = Vector3(jaws.x, 0.0, jaws.z)
+	var k := floori(_prey_t * 12.0)
+	gape = 1 if k < 6 else 2
+	if king:
+		# Crosswise in the teeth, then up on end and down.
+		var at: Vector3 = king.mouth()
+		var yaw := atan2(-_look().x, -_look().z)
+		var hang := Basis(Vector3.UP, yaw + (0.35 if k % 2 else -0.35)) * Basis(Vector3.BACK, 0.3 if k % 2 else -0.3)
+		if k >= 6:
+			hang = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 1.2) * Basis(Vector3.BACK, PI * 0.5)
+			at += Vector3.UP * (0.8 - 0.35 * (k - 6))
+		arms.figures.place("carried", Transform3D(hang.scaled(Vector3.ONE * 1.3), at))
+	if k < 9:
+		return
+	var p := _prey
+	_prey = null
+	Grabs.drown(arms, p, "cannibal")
+	people += 1
+	snap = 0
+	_fed(0.5)
+	lead.health = minf(lead.max_health, lead.health + 0.35)
+	if king:
+		king.gulp(true)
+		arms.InkEffects.play(arms.get_tree(), &"gore", jaws, _look(), 1.1)
+
+
+func _let_go() -> void:
+	if is_instance_valid(_prey) and _prey.held:
+		Grabs.drown(arms, _prey, "cannibal")
+	_prey = null
+
+
+# ------------------------------------------------------------------- moves
+func _begin(which: String, dir: Vector3) -> void:
+	move = which
+	drawing = -1
+	_t = 0.0
+	_aim = dir
+	moves += 1
+
+
+func _moves(delta: float) -> void:
+	if move == "":
+		face = Vector3.ZERO
+		lead.pace = 1.0
+		_rest -= delta
+		if _rest <= 0.0 and not calling:
+			_choose()
+		return
+	var row: Dictionary = Poses.MOVES[move]
+	_t += delta
+	var now := floori(_t * 12.0)
+	if move in ["pounce", "retch"]:
+		face = _aim
+	lead.pace = 0.45 if move in ["pounce", "wake"] and now < int(row.strike) else (0.75 if move in ["bellow", "retch"] else 1.0)
+	# A slow frame may lose a drawing. It never loses a blow.
+	for d in range(drawing + 1, now + 1):
+		if move == "pounce" and d == int(row.air[0]):
+			var time := (int(row.strike) - d) * FRAME
+			lead.leap_velocity = _aim * (_leap / time)
+			lead.leap_left = time
+		if d == int(row.strike):
+			_strike()
+	drawing = now
+	if now >= (row.drawings as Array).size():
+		move = ""
+		drawing = -1
+		_rest = maxf(_rest, (0.45 if awake() else 1.5) * arms.haste())
+
+
+func _choose() -> void:
+	_rest = 0.2
+	for k in MOVES.size():
+		var i := (_next + k) % MOVES.size()
+		var which: String = MOVES[i]
+		if not awake() and not arms.effects.amount(which):
 			continue
-		var target: Node3D = arms._nearest(lead.position, 6.5 + lead.girth * 1.6)
+		var span: float = {"pounce": 6.0 + 1.2 * lead.bulk, "haunch": 1.5 + 1.2 * lead.bulk, "bellow": 2.5 + 1.8 * lead.bulk, "retch": 9.0 + lead.bulk}[which]
+		var target: Node3D = arms._nearest(lead.position, span)
 		if not target:
-			return
-		direction = target.global_position - lead.position
-		direction.y = 0.0
-		leap_distance = minf(direction.length(), 5.0 if arms.effects.amount("pounce_evolved") else 3.0)
-		direction = direction.normalized() if direction.length_squared() > 0.001 else colony.heading
-		move = index
-		next_move = (index + 1) % MOVES.size()
-		left = WIND[index]
-		break
+			continue
+		var dir: Vector3 = target.global_position - lead.position
+		dir.y = 0.0
+		var far := dir.length()
+		dir = dir.normalized() if far > 0.05 else colony.heading
+		if which == "pounce":
+			# Where he is steered, never against it.
+			if lead.wish != Vector3.ZERO:
+				dir = (dir + (lead.wish as Vector3) * 1.4).normalized()
+				if dir.dot(lead.wish) < 0.2:
+					continue
+			_leap = clampf(far, 2.0, (7.5 if arms.effects.amount("pounce_evolved") else 5.0) + 0.4 * lead.bulk)
+		_next = (i + 1) % MOVES.size()
+		_rest = 0.0
+		_begin(which, dir)
+		return
 
-func _strike(stage: int) -> void:
-	var radius: float = lead.girth * 1.32 + 2.0
-	var power: float = (32.0 + 12.0 * lead.girth + 12.0 * arms.effects.amount(MOVES[move])) * arms.scale_damage()
-	var at := lead.position
+
+func _strike() -> void:
+	var stacks: float = maxf(1.0, arms.effects.amount(move))
+	var at: Vector3 = lead.position
+	var tree: SceneTree = arms.get_tree()
 	match move:
-		0:
-			radius += 2.0 if arms.effects.amount("pounce_evolved") else 0.0
-			var struck: int = arms._sweep(at, radius, power * 1.4, "pounce", 0, 12.0)
-			arms.thud(at, radius, struck, 0.19)
-		1:
-			at -= direction * 0.6
-			arms._sweep(at, radius, power, "haunch", 0, 10.0)
-			arms.InkEffects.play(arms.get_tree(), &"swipe", at, -direction, radius)
-			_shove(at, radius, 1.6)
-		2:
-			radius *= 1.45
-			arms._sweep(at, radius, power, "bellow", 0, 12.0)
-			arms.InkEffects.play(arms.get_tree(), &"endless_wave", at, direction, radius)
-			_shove(at, radius, 2.2)
-		3:
-			for i in (3 if stage >= 0 else 1):
-				if spits.size() == SPITS:
-					break
-				var spit_dir := direction.rotated(Vector3.UP, [0.0, -0.46, 0.46][i])
-				var end: Vector3 = at + spit_dir * (7.5 + lead.girth)
-				var aim: Node3D = arms._nearest(end, 5.0)
-				if aim:
-					end = aim.global_position
-				spits.append({"start": _mouth(), "end": end, "t": 0.0, "power": power, "radius": radius * 0.8})
+		"pounce":
+			var far: bool = arms.effects.amount("pounce_evolved") > 0.0
+			var wide: float = 1.6 + 1.15 * lead.bulk + (1.6 if far else 0.0)
+			_blow(at, wide, _power(1.3 + 0.35 * stacks), "pounce", 12.0, 3)
+			_stun(at, wide * 1.5, 1.0, 6.0)
+			if king:
+				arms.thud_left = 0.0
+				arms.thud(at, wide * 1.15, 1, 0.12 + 0.05 * lead.bulk)
+				arms.InkEffects.play(tree, &"giant_land", at, _aim, lead.bulk * 1.15)
+				if far:
+					for k in 5:
+						var a := TAU * k / 5.0 + 0.4
+						arms.InkEffects.mark(tree, &"crack", at + Vector3(cos(a), 0, sin(a)) * wide * 0.9, a, wide * 0.34, 5.0)
+				GameFeel.hitstop(tree, 0.05, 0.05, 1)
+			if far:
+				# The street goes on breaking outward.
+				for k in 3:
+					_echo.append({"left": 0.10 + 0.10 * k, "at": at, "wide": wide * (1.25 + 0.3 * k), "power": _power(0.7), "kind": "pounce"})
+		"haunch":
+			var wide: float = 1.2 + 1.45 * lead.bulk
+			_blow(at, wide, _power(0.95 + 0.25 * stacks), "haunch", 14.0, 2)
+			_shove(at, wide * 1.15, 2.2)
+			if king:
+				arms.InkEffects.play(tree, &"swipe", at, -_look(), wide, 0.30)
+				arms.InkEffects.play(tree, &"swipe", at, _look(), wide, 0.36)
+				GameFeel.shake_camera(tree, 0.05 + 0.02 * lead.bulk)
+		"bellow":
+			var wide: float = 3.0 + 1.9 * lead.bulk
+			_blow(at, wide, _power(0.55 + 0.25 * stacks), "bellow", 12.0, 2)
+			_stun(at, wide * 1.25, 1.6, 9.0)
+			if king:
+				arms.InkEffects.play(tree, &"endless_wave", at + _look() * lead.bulk, _look(), wide)
+				GameFeel.shake_camera(tree, 0.10 + 0.03 * lead.bulk)
+				GameFeel.punch_camera(tree, _look(), 0.2)
+		"retch":
+			_spit(stacks)
+		"wake":
+			_blow(at, 11.0, _power(2.0), "maw", 14.0, 4)
+			_stun(at, 18.0, 2.2, 10.0)
+			if king:
+				arms.thud_left = 0.0
+				arms.thud(at, 8.0, 1, 0.4)
+				arms.InkEffects.play(tree, &"endless_wave", at, Vector3.ZERO, 16.0)
 
-## The lethal hit throws a corpse through the ordinary street-weapon path.
-## The living give ground inside the walls, keeping their own Crowd behaviour.
+
+## One blow, dealt over as many passes as the hit budget asks.
+func _blow(at: Vector3, wide: float, power: float, kind: String, force: float, passes: int) -> void:
+	arms._sweep(at, wide, power, kind, 0, force)
+	for k in passes - 1:
+		_echo.append({"left": 0.017 * (k + 1), "at": at, "wide": wide, "power": power, "kind": kind, "force": force})
+
+
+func _echoes(delta: float) -> void:
+	for i in range(_echo.size() - 1, -1, -1):
+		var e := _echo[i]
+		e.left -= delta
+		if float(e.left) > 0.0:
+			continue
+		_echo.remove_at(i)
+		if e.has("force"):
+			# Whoever the first pass had no room for: those still standing.
+			arms._sweep(e.at, e.wide, e.power, e.kind, 0, e.force)
+			continue
+		var struck: int = arms._sweep(e.at, e.wide, e.power, e.kind, 0, 10.0)
+		if king:
+			arms.InkEffects.play(arms.get_tree(), &"endless_wave", e.at, Vector3.ZERO, e.wide)
+			if struck:
+				GameFeel.shake_camera(arms.get_tree(), 0.10)
+
+
+## The living give ground inside the walls, as many as the budget holds.
 func _shove(at: Vector3, radius: float, distance: float) -> void:
 	var moved := 0
-	for person in arms.around(at, radius):
-		if moved == 16 or arms.tests >= arms.TEST_BUDGET:
+	for p in arms.around(at, radius):
+		if moved == SHOVES:
 			break
-		arms.tests += 1
-		if not is_instance_valid(person) or not person.is_in_group("crowd") or not person.is_in_group("townsfolk"):
+		if not _loose(p) or p.position.distance_squared_to(at) >= radius * radius:
 			continue
-		if person.held or person.perch.y > 0.0 or person.position.distance_squared_to(at) >= radius * radius:
-			continue
-		var goal: Vector3 = person.position + at.direction_to(person.position) * distance
+		var goal: Vector3 = p.position + at.direction_to(p.position) * distance
 		var flat := colony.nav.resolve_xy(Vector2(goal.x, goal.z))
-		person.position = Vector3(flat.x, person.position.y, flat.y)
+		p.position = Vector3(flat.x, p.position.y, flat.y)
 		moved += 1
 
-func _projectiles(delta: float) -> void:
-	for sprite in scraps:
-		sprite.hide()
+
+## Bowled over where they stand.
+func _stun(at: Vector3, radius: float, seconds: float, speed: float) -> void:
+	var told := 0
+	for p in arms.around(at, radius):
+		if told == STUN:
+			break
+		if not _loose(p) or p.position.distance_squared_to(at) >= radius * radius or p.state in [Person.AWAY, Person.STEP, Person.REEL]:
+			continue
+		var away := at.direction_to(p.position)
+		p.state = Person.REEL
+		p.wait = seconds
+		p.cooldown = maxf(p.cooldown, seconds + 0.4)
+		p.velocity = Vector3(away.x, 0, away.z) * speed
+		told += 1
+
+
+func _loose(p: Variant) -> bool:
+	return is_instance_valid(p) and p is Person and not p.held and p.perch.y <= 0.0 and p.is_in_group("townsfolk") and not p.infection.is_dead()
+
+
+## Nobody stands where he is.
+func _make_room(delta: float) -> void:
+	_room -= delta
+	if _room > 0.0 or lead.bulk < 1.5:
+		return
+	_room = 0.08
+	var ahead := _look()
+	var along: float = 0.62 * lead.bulk
+	var across: float = 0.44 * lead.bulk
+	var moved := 0
+	for p in arms.around(lead.position, along + 1.0):
+		if moved == SHOVES:
+			break
+		if not _loose(p):
+			continue
+		var off: Vector3 = p.position - lead.position
+		off.y = 0.0
+		var u := off.dot(ahead) / along
+		var v := off.dot(ahead.cross(Vector3.UP)) / across
+		var d := sqrt(u * u + v * v)
+		if d >= 1.0:
+			continue
+		var out := off.normalized() if off.length_squared() > 0.01 else ahead.cross(Vector3.UP)
+		var goal: Vector3 = p.position + out * minf(0.5, (1.0 - d) * across)
+		var flat := colony.nav.resolve_xy(Vector2(goal.x, goal.z))
+		p.position = Vector3(flat.x, p.position.y, flat.y)
+		moved += 1
+
+
+# ------------------------------------------------------------------- what comes back up
+func _spit(stacks: float) -> void:
+	var count := mini(SPITS, (3 if awake() else 1) + int(stacks) - 1 + (1 if float(lead.bulk) > 3.0 else 0))
+	for k in count:
+		if spits.size() >= SPITS:
+			break
+		var dir := _aim.rotated(Vector3.UP, [0.0, -0.42, 0.42, -0.8, 0.8][k])
+		var end: Vector3 = lead.position + dir * (6.0 + 1.2 * lead.bulk)
+		var aim: Node3D = arms._nearest(end, 4.5)
+		if aim:
+			end = aim.global_position
+		spits.append({"start": mouth(), "end": Vector3(end.x, 0.0, end.z), "t": -0.06 * k, "power": _power(1.1), "wide": 1.8 + 0.55 * lead.bulk})
+	if king:
+		arms.InkEffects.play(arms.get_tree(), &"gore", mouth() + _aim * lead.bulk * 0.6, _aim, 0.9 + 0.35 * lead.bulk)
+		GameFeel.punch_camera(arms.get_tree(), -_aim, 0.2)
+
+
+func _spits(delta: float) -> void:
 	for i in range(spits.size() - 1, -1, -1):
-		var shot := spits[i]
-		shot.t = minf(1.0, shot.t + delta / 0.48)
-		if shot.t >= 1.0:
-			arms._sweep(shot.end, shot.radius, shot.power, "retch", 0, 8.0)
-			arms.InkEffects.play(arms.get_tree(), &"gore", shot.end, direction, 1.5)
+		var s := spits[i]
+		s.t += delta / 0.50
+		if float(s.t) < 0.0:
+			continue
+		if float(s.t) >= 1.0:
 			spits.remove_at(i)
+			_blow(s.end, s.wide, s.power, "retch", 9.0, 2)
+			if king:
+				arms.InkEffects.play(arms.get_tree(), &"gore", s.end, _aim, 1.5 + 0.15 * lead.bulk)
+				arms.InkEffects.mark(arms.get_tree(), &"blood", s.end, randf() * TAU, 0.5 * float(s.wide), 10.0)
+			# Not all of them were done with.
+			if randf() < 0.5:
+				colony.spawn_pup(s.end)
 		elif king:
-			var sprite := scraps[i]
-			var t := floorf(shot.t * 6.0) / 6.0
-			sprite.global_position = (shot.start as Vector3).lerp(shot.end, shot.t) + Vector3.UP * (0.4 + sin(PI * t) * 2.4)
-			sprite.pixel_size = 0.012
-			sprite.flip_h = (shot.end - shot.start).dot(right) < 0
-			sprite.show()
+			var at: Vector3 = (s.start as Vector3).lerp(s.end, s.t)
+			var t := floorf(float(s.t) * 6.0) / 6.0
+			arms.figures.place("half", Transform3D(Basis.from_euler(Vector3(t * 7.0 + i, t * 3.0, i)).scaled(Vector3.ONE * (1.0 + 0.28 * lead.bulk)), at + Vector3.UP * (0.5 * lead.bulk + sin(PI * t) * 3.0) * (1.0 - t * 0.6)))
 
-func _draw(stage: int) -> void:
-	var pose := floori(distance_walked / maxf(0.38, lead.girth * 0.48)) % 2
-	if UiKit.reduce_motion():
-		pose = 0
-	var jump := 0.0
-	if move >= 0:
-		pose = STRIKE_POSE[move] if left <= 0 else 2
-		if move == 0 and left > 0 and left <= 0.25:
-			pose = 3
-			jump = maxf(0.0, sin(PI * floorf((0.25 - left) * 12.0) / 3.0))
-		elif move == 2 and left > 0.25:
-			pose = 7
-		elif move == 3 and left > 0.20:
-			pose = 5
-	elif chew_left > 0.0:
-		pose = 7 if chew_left > 0.13 else 2
-	var row := clampi(maxi(stage, floori(lead.swallowed / 18.0)), 0, 5)
-	king.frame = row * 8 + pose
-	king.flip_h = facing < 0.0
-	var squash := 1.0 + (0.09 if chew_left > 0.16 else 0.0)
-	king.pixel_size = 0.008 * lead.girth * squash
-	king.position.y = 0.46 * lead.girth + (0.0 if UiKit.reduce_motion() else jump * 1.8)
 
+# ------------------------------------------------------------------- blows on him
+## Told by the Lead Rat before a blow counts. True when the fat takes it.
+func padded() -> bool:
+	if not arms.effects.amount("blubber") or _fat_left > 0.0:
+		return false
+	_fat_left = 9.0
+	_stun(lead.position, 3.0 + 1.2 * lead.bulk, 1.2, 9.0)
+	if king:
+		arms.InkEffects.play(arms.get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 2.0 + lead.bulk)
+	wobble()
+	return true
+
+
+func wobble() -> void:
+	if move == "":
+		_begin("wobble", _aim)
+		_rest = maxf(_rest, 0.3)
+
+
+## The Lead Rat's own teeth, Biting.
+func bite() -> void:
+	if snap < 0 and move == "":
+		snap = 0 if lead.bulk > 1.4 else 2
+
+
+## A body he Feeds on is a meal like any other.
+func fed_on_body() -> void:
+	if not arms.effects.amount("table"):
+		return
+	_fed(0.5 * arms.effects.amount("table"))
+	snap = 0
+	if king:
+		king.gulp(false)

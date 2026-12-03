@@ -48,7 +48,7 @@ var fps_by_minute := []
 var minute_frames := 0
 var minute_ms := 0.0
 const PRIORITIES := {
-	"glutton": ["cannibal", "pounce", "belly", "haunch", "bellow", "retch"],
+	"glutton": ["cannibal", "pounce", "belly", "haunch", "table", "bellow", "retch", "blubber"],
 	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
 	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
 	"carrion": ["corpse", "touch", "feeding", "frenzy", "bell", "gorge", "rot"],
@@ -119,6 +119,10 @@ func _ready() -> void:
 		if a.begins_with("--grant="):
 			for id in a.trim_prefix("--grant=").split(","):
 				game._chosen(id)
+		if a.begins_with("--king-film="):
+			var stage := preload("res://scripts/modes/endless/king_film.gd").new()
+			add_child(stage)
+			stage.setup(game, a.trim_prefix("--king-film="))
 	# Compare two granted builds without borrowing further Perks from either pool.
 	if args.has("--fixed-kit"):
 		game.next_hand = INF
@@ -383,7 +387,7 @@ func finish() -> void:
 		"crowd_peak": game.crowd.peak, "bodies": game.crowd.figures.total_bodies if game.crowd.figures else 0, "flung": game.crowd._flung.size(), "crowd_bands": game.crowd.arrivals, "crowd_us": game.crowd.peak_us, "crowd_mean_us": game.crowd.total_us / maxi(1, game.crowd.ticks),
 		"weapons_mean_us": game.effects.arms.total_us / maxi(1, game.effects.arms.ticks),
 		"fps_by_minute": fps_by_minute,
-		"build": build, "swallowed_mass": game._rat.swallowed, "girth": game._rat.girth,
+		"build": build, "swallowed_mass": game._rat.swallowed, "girth": game._rat.girth, "bulk": game._rat.bulk, "max_health": game._rat.max_health, "gluttony": [game.effects.arms.glutton.eaten, game.effects.arms.glutton.people, game.effects.arms.glutton.moves] if game.effects.arms.glutton else [],
 		"rerolls_used": spent_rerolls,
 		"lead_bot": game._rat.bot_mode,
 		"preview": preview,

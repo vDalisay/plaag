@@ -696,7 +696,7 @@ func _look(delta: float) -> void:
 			band.front = out / gap
 		band.front = band.front.lerp(out / gap, 0.06).normalized()
 		band.held = band.held + 0.2 if gap < 13.0 else maxf(0.0, band.held - 0.1)
-	_surge_breaks = colony.surging and int(colony.query_crowd(lead.position, 3.2).count) - 1 >= BREAK_ADULTS
+	_surge_breaks = lead.bulk >= 2.1 or (colony.surging and int(colony.query_crowd(lead.position, 3.2).count) - 1 >= BREAK_ADULTS)
 
 
 ## A swing or a jab comes down; who stood idle with a task takes it up again.

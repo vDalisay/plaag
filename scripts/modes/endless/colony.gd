@@ -60,9 +60,9 @@ func on_corpse_consumed(pos: Vector3) -> void:
 func configure_bite(bite: BiteComponent) -> void:
 	super(bite)
 	if bite.is_lead:
-		bite.bite_range += (lead.girth - 1.0) * 1.12
-		bite.chunk += 2.8 * sqrt(lead.swallowed) + 4.0 * (lead.girth - 1.0)
-		bite.cleave_targets = 2 + floori(lead.girth - 1.0)
+		bite.bite_range += (lead.bulk - 1.0) * 0.62
+		bite.chunk += 2.8 * sqrt(lead.swallowed) + 4.0 * (lead.bulk - 1.0)
+		bite.cleave_targets = 2 + floori(1.5 * (lead.bulk - 1.0))
 
 func _lead_damage_point(origin: Vector3) -> Vector3:
 	return lead.damage_point(origin)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "blubber"
+title = "Lard"
+text = "Every nine seconds a blow is lost in the fat, and the fat throws the Crowd back."
+archetype = "Glutton"
+max_stacks = 1
+effects = {"blubber": 1}

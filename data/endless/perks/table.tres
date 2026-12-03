@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "table"
+title = "Royal Table"
+text = "A body the Lead Rat Feeds on fattens him as half a Pup does."
+archetype = "Glutton"
+max_stacks = 2
+effects = {"table": 1}
