@@ -4,6 +4,8 @@ var game: Node
 var previous := 0
 var measure_from := 1.0
 var frames := PackedFloat32Array()
+var measured_people := 0
+var measured_peak := 0
 var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
@@ -26,6 +28,7 @@ var waypoint := Vector3.INF
 var destination := Vector3.INF
 var death_trace := []
 var build := ""
+var pair_runs := 0
 var preview := false
 var portrait := false
 var portrait_taken := false
@@ -95,6 +98,14 @@ func _ready() -> void:
 			hold_stage = int(a.trim_prefix("--hold-stage="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	# A fresh scene and empty run for each half of a headless pair.
+	# --build=maw --versus=danse,3 compares three consecutive world seeds.
+	for arg in args:
+		if arg.begins_with("--versus=") and DisplayServer.get_name() == "headless":
+			var pair := arg.trim_prefix("--versus=").split(",")
+			pair_runs = 2 * maxi(1, int(pair[1]) if pair.size() > 1 else 1)
+			if int(get_tree().get_meta("endless_pair_index", 0)) % 2:
+				build = pair[0]
 	preview = preview or args.has("--preview-build")
 	portrait = args.has("--portrait")
 	if game.Abominations.PAIRS.has(build):
@@ -216,6 +227,9 @@ func _process(delta: float) -> void:
 	choice_wait = 0
 	if previous and d.elapsed > measure_from:
 		var frame_ms := (now - previous) / 1000.0
+		var living: int = game.crowd.people.size()
+		measured_people += living
+		measured_peak = maxi(measured_peak, living)
 		frames.append(frame_ms)
 		total_ms += frame_ms
 		minute_frames += 1
@@ -416,6 +430,7 @@ func finish() -> void:
 		"reason": game.director.end_reason,
 		"colony_by_minute": sample_colony,
 		"frames": frames.size(),
+		"measure_from": measure_from, "measured_crowd_mean": float(measured_people) / maxi(1, frames.size()), "measured_crowd_peak": measured_peak,
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
 		"worst_work": worst_work,
@@ -426,4 +441,11 @@ func finish() -> void:
 		"p99_ms": frames[floori((frames.size() - 1) * 0.99)] if frames.size() else 0,
 	}
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
+	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
+	if next < pair_runs:
+		get_tree().set_meta("endless_pair_index", next)
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		get_tree().reload_current_scene.call_deferred()
+		return
 	get_tree().quit()

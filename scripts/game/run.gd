@@ -296,7 +296,7 @@ func finish_round(result: Dictionary) -> void:
 func round_seed() -> int:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
-			return int(arg.trim_prefix("--seed="))
+			return int(arg.trim_prefix("--seed=")) + int(get_tree().get_meta("endless_pair_index", 0)) / 2
 	return absi(hash([rounds_played, current_district, year])) % 1000003
 
 
