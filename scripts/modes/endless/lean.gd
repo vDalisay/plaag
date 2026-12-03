@@ -23,6 +23,8 @@ var pulled := {}
 
 func roll(catalog: Dictionary, town_seed: int) -> void:
 	families.clear()
+	rolled.clear()
+	pulled.clear()
 	for perk: PerkDef in catalog.values():
 		if perk.archetype != GENERAL and not families.has(perk.archetype):
 			families.append(perk.archetype)

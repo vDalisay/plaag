@@ -25,14 +25,19 @@ func play(round_node: Node, probe: Node, runs: int) -> void:
 		var starved := []
 		var seen := {}
 		var missed := 0
+		var on_time := 0
+		var wrong := 0
 		for run in runs:
-			var form: String = forms[run % forms.size()]
+			var form: String = forms[posmod(hash([run + 1, 5]), forms.size())]
 			var out := _run(run + 1, policy, form)
 			if out.evolved > 0.0:
 				firsts.append(out.evolved)
 			if out.woke <= 0.0:
 				missed += 1
 				continue
+			var own: bool = policy == "follow" or game.Abominations.form_of(form) == out.form
+			on_time += int(own and out.woke <= 420)
+			wrong += int(not own)
 			wakes.append(out.woke)
 			seen[out.form] = int(seen.get(out.form, 0)) + 1
 			if policy == "force":
@@ -41,7 +46,7 @@ func play(round_node: Node, probe: Node, runs: int) -> void:
 					starved.append(out.woke)
 				elif kin.any(func(f: String) -> bool: return game.lean.liked.has(f)):
 					leaned.append(out.woke)
-		print("DRAFT ", policy, " first ", _five(firsts), " abomination ", _five(wakes), " missed ", missed, "/", runs, " forms ", seen, " | liked ", _five(leaned), " spared ", _five(starved))
+		print("DRAFT ", policy, " first ", _five(firsts), " abomination ", _five(wakes), " missed ", missed, "/", runs, " by 420 ", on_time, " wrong ", wrong, " forms ", seen, " | liked ", _five(leaned), " spared ", _five(starved))
 
 
 func _five(list: Array) -> String:
@@ -61,7 +66,6 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 	game.abomination = ""
 	game.pursuing = ""
 	game.crossroads.clear()
-	game.lean.pulled.clear()
 	game.lean.roll(game.perks, seed_)
 	game.draft_dice.seed = seed_
 	game.hands = 0
@@ -92,6 +96,7 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 				# Walks to the one that serves the plan when it stands.
 				family = game.perks[bot.plan[0]].archetype
 			game.lean.pull(family, game.LANDMARK_PULL)
+			game.hand_picks = 1
 			game.current_offer = "Landmark"
 			game.offer_about = family
 			game.rerolls += 1
@@ -140,9 +145,8 @@ func _take(perk: PerkDef, out: Dictionary, t: int) -> void:
 	game.evolved.append(recipe.id)
 	if out.evolved == 0.0:
 		out.evolved = float(t)
-	for key: String in game.Abominations.rows(game.perks):
-		var pair: Array = game.Abominations.PAIRS[key]
-		if game.perks[pair[0]].awake(game.stacks) and game.perks[pair[1]].awake(game.stacks):
+	for path: Dictionary in game.perk_progress(id).abominations:
+		if path.have == path.need:
 			out.woke = float(t)
-			out.form = key
+			out.form = path.id
 			return
