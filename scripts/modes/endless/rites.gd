@@ -299,7 +299,7 @@ func _next_kind() -> String:
 ## Its street is being furnished: a wall stands where the thing will.
 func dress(chunk: Node3D) -> void:
 	for s in sites:
-		if s.cell == chunk.coordinate and s.state != "gone":
+		if s.cell == chunk.coordinate and s.state != "gone" and not ruins.has(s.cell):
 			s.at = chunk._spot(PLACE.x, PLACE.y)
 			var wide: Vector3 = {"landmark": Vector3(3.2, 2.0, 2.4), "altar": Vector3(3.0, 1.2, 1.7), "bonfire": Vector3(2.4, 1.5, 2.2), "gallows": Vector3(3.0, 1.5, 1.0)}[s.kind]
 			chunk._add_box(Transform3D(Basis.IDENTITY, s.at), wide)
@@ -518,6 +518,7 @@ func post(p: Person, delta: float, slow: float) -> void:
 
 
 func _fall(s: Site) -> void:
+	ruins[s.cell] = [s.family, s.at, s.kind]
 	_rise(s)
 	InkEffects.play(get_tree(), &"endless_collapse", s.at, Vector3.ZERO, 1.0)
 	scene.landmark_fell(s.cell)
@@ -1143,9 +1144,8 @@ func _draw(delta: float) -> void:
 		if crowd.in_sight(place, 6.0) and not _burning(cell):
 			var resting := Transform3D(Basis(Vector3.UP, 0.27 * (cell.x % 5)), place)
 			figures.place("ruin", resting)
-			if not toppling.has(cell):
-				var key := str(ruins[cell][2]) + str(ruins[cell][0])
-				figures.place("broken/" + ("bonfire" if key == "gallows" else key), resting)
+			if not toppling.has(cell) and ruins[cell][2] != "gallows":
+				figures.place("broken/" + str(ruins[cell][2]) + str(ruins[cell][0]), resting)
 	for t in trophies:
 		_draw_trophy(t, camera, lerpf(1.0, zoom, 0.7), beat, calm)
 	for i in range(_thrown.size() - 1, -1, -1):
@@ -1208,7 +1208,7 @@ func quest_line() -> String:
 		"bonfire":
 			return "Plague Bonfire   ·   Hold the ring   %d%%" % floori(100 * s.progress)
 		"gallows":
-			return "Gallows   ·   %d s   ·   %d kills   ·   1 Common / %d Rare / %d Cursed" % [ceili(s.left) if s.sent else int(TRIAL), s.shown, RARE_COUNT, CURSED_COUNT]
+			return "Kill in the Gallows ring   ·   %d s   ·   %d kills   ·   1 Common / %d Rare / %d Cursed" % [maxi(0, ceili(s.left)) if s.sent else int(TRIAL), s.shown, RARE_COUNT, CURSED_COUNT]
 	return ""
 
 

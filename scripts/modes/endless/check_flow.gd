@@ -50,6 +50,9 @@ func revisit() -> void:
 	scene._rat.position = center + Vector3(0, 0, 7)
 	await wait_seconds(7)
 	check(scene.chunks.has(cell) and scene.chunks[cell].kind == kind, "Reserved chunk loaded")
+	var site: RefCounted = scene.rites.sites[0]
+	scene._rat.position = site.at + Vector3.BACK * 4
+	await wait_seconds(2.4)
 	var rerolls: int = scene.rerolls
 	var keepers := []
 	for p in scene.crowd.people:
@@ -61,6 +64,11 @@ func revisit() -> void:
 		p.infection.catch_plague(0.0, 100000.0)
 	await wait_seconds(0.6)
 	check(scene.fallen.has(cell) and not scene.unvisited.has(cell), "Landmark fell")
+	check(scene.rerolls == rerolls and not scene.picker.visible, "Reward awaits collection")
+	scene._rat.position = site.prize + Vector3.RIGHT * 3
+	await wait_seconds(0.12)
+	scene._rat.position = site.prize
+	await wait_seconds(0.4)
 	check(scene.rerolls == rerolls + 1 and scene.current_offer == "Landmark", "Landmark choice and reroll")
 	for i in 6:
 		if scene.picker.visible:
@@ -277,6 +285,7 @@ func exercise() -> void:
 		check(not scene.effects.amount("drum"), "Capped Surge Shockwave still needs Gnaw")
 		scene._chosen("gnaw")
 	check(scene.effects.amount("drum") == 1, "Drumbeat awakened once")
+	scene._rat.leap_left = 0.0  # The seeded hand can grant Pounce. These two impacts test a grounded rat.
 	check_arrow_patch()
 	# Previous street and Exterminator hits can leave protection active in this live scene.
 	scene._rat._invulnerable_left = 0.0
