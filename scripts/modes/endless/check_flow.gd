@@ -110,7 +110,6 @@ func walk_over(house: House, span: float) -> float:
 func foundations() -> void:
 	scene._rat.god_mode = true
 	scene.next_hand = INF
-	scene.next_marker = INF
 	scene.quiet_until = INF
 	await wait_seconds(2)
 	var titan: Node = scene.effects.arms.titan
