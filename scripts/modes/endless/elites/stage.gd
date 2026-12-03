@@ -13,6 +13,7 @@ const LEAN := 0.46
 const TURNED := 0.7
 const OVER_HOUSE := 11.0
 const OVER_RATS := 0.5
+const RIM_SHARE := 0.0021        # of the view's height
 const LIES := 90.0
 const SINK := 2.2
 const GNAW := 0.5
@@ -255,6 +256,9 @@ func _look_out(f: Figure, at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	# A line of two pixels at least, however far the page is.
+	var rim: float = maxf(Play.KINDS[f.kind].RIM, cam.size * RIM_SHARE)
+	(Foundry.ink(f.kind)[0].next_pass as ShaderMaterial).set_shader_parameter("rim_width", rim)
 	var under := false
 	for side: float in [-1.0, 1.0]:
 		var from := at + cam.global_basis.x * side * 1.0 + Vector3.UP * 0.6

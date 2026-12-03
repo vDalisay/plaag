@@ -15,6 +15,7 @@ var crowd: Node
 var kinds: Array = Play.KINDS.keys()
 var what: PackedStringArray
 var view := 34.0
+var films_view := 26.0
 var _cam: Camera3D
 var _at := Vector3.ZERO
 var _props: Array[Node3D] = []
@@ -32,7 +33,7 @@ func start(scene: Node, of: PackedStringArray) -> void:
 		if a.begins_with("--gallery-kinds="):
 			kinds = Array(a.trim_prefix("--gallery-kinds=").split(","))
 		elif a.begins_with("--gallery-view="):
-			view = float(a.trim_prefix("--gallery-view="))
+			films_view = float(a.trim_prefix("--gallery-view="))
 	_run()
 
 
@@ -217,6 +218,9 @@ func _films() -> void:
 	var colony: Colony = game._colony
 	game.set_physics_process(false)
 	_hide_huds()
+	view = films_view
+	game.effects.arms.figures.begin(home + Vector3(200, 0, 0))
+	game.effects.arms.figures.finish()
 	for i in 70 - colony.sim.rat_count():
 		colony.sim.add_rat(false, home + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.4 * sqrt(i + 1.0))
 	colony.sim.relayout()
@@ -226,7 +230,7 @@ func _films() -> void:
 		_people(home)
 		await get_tree().create_timer(0.5, false).timeout
 		lead.position = home
-		var t: RefCounted = game.rites.wear(null, game.perks[perks[kinds.find(kind) % 8]], kind, crowd.free_spot(home + Vector3(5.0, 0, 1.5)))
+		var t: RefCounted = game.rites.wear(null, game.perks[perks[kinds.find(kind) % 8]], kind, crowd.free_spot(home + Vector3(minf(6.5, float(t_range(kind)) * 0.9), 0, 0.8)))
 		var n := 0
 		var after := 0.0
 		var killed := -1.0
@@ -260,6 +264,10 @@ func _films() -> void:
 				c.queue_free()
 
 
+func t_range(kind: String) -> float:
+	return preload("res://scripts/modes/endless/elites.gd").KINDS[kind][4]
+
+
 func _hide_huds() -> void:
 	for hud in game.find_children("*", "CanvasLayer", true, false):
 		if (hud as CanvasLayer).layer >= 0 and hud.name != "HUD":
@@ -275,7 +283,7 @@ func _people(home: Vector3) -> void:
 		band.roused = at % 2 == 0
 		crowd.bands.append(band)
 		var a: float = at * 2.4 + crowd.count()
-		crowd.recruit(band, crowd.free_spot(home + Vector3(cos(a) * 14.0, 0, sin(a) * 10.0)), Vector2.ZERO)
+		crowd.recruit(band, crowd.free_spot(home + Vector3(cos(a) * 17.0, 0, sin(a) * 11.0)), Vector2.ZERO)
 		at += 1
 
 
