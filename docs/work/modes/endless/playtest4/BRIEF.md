@@ -53,6 +53,13 @@ What the user likes: "It gets absurd in terms of abilities I love the direction"
 - **The well (18).** Stacks one and two: only from wells, canals and puddles, within 8 m of the Lead Rat. Third stack: also from the street within 6 m. Full stack and the Drowned God: 10 m. Elites and bosses are struck, never lifted. Damage 35 % down.
 - **Gorging (19).** Opus redraws the teeth and the blood.
 
+## Added after the first art sheets
+
+- Health mark: "Improve the jaw one but also come up with 2 other options in theme". Heart and ribs are dropped; the knot and the flea are drawn beside a better jaw (HUD lane).
+- Exterminators: "look better, but they can have a bit more green detail to make them sand out just a bit more" (bosses lane).
+- Reaper: "remodel the reaper a bit. i find it looks goofy with the eyes" and "the bird flying animation should be improved" (new Opus lane, `playtest4-art-reaper`, plaag-p3-ink).
+- Elites: Opus, `playtest4-art-elites`, plaag-deep. Sites and movement abilities: Opus, `playtest4-art-sites`, plaag-town.
+
 ## Added the same evening: menus, one game, colour
 
 **Not started, by the user's word.** This comes on top of the notes above and begins only once the playtest 4 lanes are merged; no lane builds any of it before then.
