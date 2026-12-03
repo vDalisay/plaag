@@ -171,9 +171,14 @@ static func _scythe(root: Vector2, angle: float, long: float, side: float, lit: 
 	var out := '<g transform="translate(%.2f %.2f) rotate(%.2f) scale(1 %.0f)">' % [root.x, root.y, rad_to_deg(angle), side]
 	var w := long * 0.15
 	out += _p("M0 %.2fC%.2f %.2f %.2f %.2f %.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fL%.2f %.2fL%.2f %.2fL0 %.2fZ" % [-w * 0.4, long * 0.3, -w * 1.3, long * 0.7, -w * 1.1, long, w * 0.9,
-		long * 0.86, w * 0.7, long * 0.74, w * 0.9, long * 0.66, w * 0.75, long * 0.60, w * 1.25, long * 0.42, w * 0.80, w * 0.5], INK, BONE, 1.2)
+		long * 0.86, w * 0.7, long * 0.74, w * 0.9, long * 0.66, w * 0.75, long * 0.60, w * 1.25, long * 0.42, w * 0.80, w * 0.5], INK, INK, 2.0)
+	# No line goes round it: the light lies on the upper edge, fat at the shoulder of
+	# the blade and gone at its root, and two notches of the torn edge catch some.
+	var fat := w * (0.62 if lit else 0.34)
+	out += _p("M%.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fZ" % [long * 0.04, -w * 0.42, long * 0.3, -w * 1.3, long * 0.7, -w * 1.1, long, w * 0.9, long * 0.72, -w * 1.1 + fat * 1.3, long * 0.36, -w * 1.2 + fat, long * 0.04, -w * 0.42], BONE)
+	out += _cut(Vector2(long * 0.99, w * 0.86), Vector2(long * 0.76, w * 0.80), w * 0.13) + _cut(Vector2(long * 0.62, w * 1.22), Vector2(long * 0.34, w * 0.92), w * (0.10 if lit else 0.16))
 	if lit:
-		out += _cut(Vector2(long * 0.90, w * 0.15), Vector2(long * 0.10, -w * 0.30), w * 0.30, BONE, w * 0.55)
+		out += _cut(Vector2(long * 0.90, w * 0.45), Vector2(long * 0.30, w * 0.10), w * 0.16, BONE, w * 0.2)
 	return out + "</g>"
 
 
