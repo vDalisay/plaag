@@ -8,6 +8,7 @@ const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
 const INK := Color("191512")
 
+var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
@@ -54,7 +55,9 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
 	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
 	add_child(node)
+	_instances[key] = node
 	_pools[key] = mm
 	_counts[key] = 0
 	_slots[key] = slots
@@ -100,3 +103,4 @@ func finish() -> void:
 		var mm: MultiMesh = _pools[key]
 		if mm.visible_instance_count != _counts[key]:
 			mm.visible_instance_count = _counts[key]
+			_instances[key].visible = mm.visible_instance_count > 0

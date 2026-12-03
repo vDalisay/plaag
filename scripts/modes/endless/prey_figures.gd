@@ -23,6 +23,7 @@ const STRUCK := 5
 const SQUEALS := 14
 const SQUEAL_TIME := 0.25
 
+var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 var _pools := {}
 var _counts := {}
 var _feathers: Array[Dictionary] = []
@@ -90,7 +91,9 @@ func _batch(key: String, mesh: Mesh, slots: int, over: Material = null) -> void:
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
 	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key not in ["feather", "squeal"] and over == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
 	add_child(node)
+	_instances[key] = node
 	_pools[key] = mm
 	_counts[key] = 0
 
@@ -158,7 +161,10 @@ func finish(delta: float) -> void:
 		var grown: float = float(q.size) * [0.8, 1.15, 1.0][mini(drawing, 2)]
 		place("squeal", Transform3D((Basis(Vector3.RIGHT, -1.13) * Basis(Vector3.BACK, 0.12 * (drawing % 2))).scaled(Vector3.ONE * grown), q.pos))
 	for key: String in _counts:
-		(_pools[key] as MultiMesh).visible_instance_count = _counts[key]
+		var mm: MultiMesh = _pools[key]
+		if mm.visible_instance_count != _counts[key]:
+			mm.visible_instance_count = _counts[key]
+			_instances[key].visible = mm.visible_instance_count > 0
 
 
 # ------------------------------------------------------------------ the cuts
