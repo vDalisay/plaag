@@ -41,6 +41,7 @@ var rat: Node3D
 var _ribs_left := RIBS_SHOW
 var _ribs_pop := 0.0
 # The Exterminator
+var ward_caption := ""
 var boss_kind := ""        # "", "catcher" or "doctor"
 var boss_value := 0.0      # 0..100
 var boss_pressure := 0.0   # 0..1
@@ -152,6 +153,15 @@ func _draw_boss() -> void:
 	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
 	var th := 10.0 * UNIT
 	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha)
+	if ward_caption != "":
+		for i in 5:
+			var middle := g0 + Vector2(track * (i + 0.5) / 5.0, th * 0.5)
+			draw_set_transform(middle, 0.75)
+			Woodcut.draw(self, "tally", Vector2(-2, -6) * UNIT, UNIT, tint)
+			draw_set_transform(middle, -0.75)
+			Woodcut.draw(self, "tally", Vector2(-2, -6) * UNIT, UNIT, tint)
+		draw_set_transform(Vector2.ZERO)
+		draw_string(UiKit.display_font(), g0 + Vector2(0, 29 * UNIT), ward_caption, HORIZONTAL_ALIGNMENT_CENTER, track, roundi(15 * UNIT), Woodcut.BONE_COLOR)
 	if boss_net < -0.05 and not boss_open and boss_value > 0.5:
 		# Cleanse: bone nicks crawl back along the fill.
 		var fill := track * clampf(boss_value / 100.0, 0.0, 1.0)

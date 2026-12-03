@@ -139,7 +139,8 @@ func _process(_delta: float) -> void:
 			spawn(kind)
 	if DisplayServer.get_name() == "headless":
 		return
-	if active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
+	var objectives := get_tree().get_nodes_in_group("raid_people")
+	if objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
 		return
 	var t := Time.get_ticks_usec()
 	cast.open(game._rat.global_position)
@@ -147,9 +148,11 @@ func _process(_delta: float) -> void:
 		e.draw()
 	for e in going:
 		e.draw()
+	for ward: Node in objectives:
+		ward.draw_people()
 	bits.draw(cast)
 	cast.finish()
-	cast.set_meta(&"bare", active.is_empty() and going.is_empty() and bits.all.is_empty())
+	cast.set_meta(&"bare", objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty())
 	last_us = Time.get_ticks_usec() - t
 	peak_us = maxi(peak_us, last_us)
 
@@ -212,6 +215,7 @@ func spawn(kind: String) -> void:
 	actor.set_meta(&"since", game.director.elapsed)
 	add_child(actor)
 	actor.setup(self, at)
+	actor.raid.setup(game, actor, kind, actor.raid_meter(), maxi(1, game.hunts + index + 1))
 	page.arrival(kind, TITLES[index])
 
 

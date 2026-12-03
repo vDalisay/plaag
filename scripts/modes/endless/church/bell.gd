@@ -77,6 +77,21 @@ func begin() -> void:
 		s.post = at
 
 
+func raid_meter() -> InfectionComponent:
+	return ringer.infection
+
+
+func raid_pose(warded: bool) -> void:
+	hush()
+	state = WINDING if warded else HANGING
+	swing = -0.75 if warded else 0.1
+
+
+func raid_resume() -> void:
+	state = ROLL
+	left = 1.5
+
+
 func _yaw() -> float:
 	return atan2(heading.x, heading.z)
 
@@ -120,14 +135,12 @@ func step(delta: float) -> void:
 					preview2.gaps(counter.size(), counter)
 				state = HANGING
 				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
-				ringer.infection.gain_cap = 7.8 / (1.0 + 0.10 * pilgrimage)
 		HANGING:
 			var since := HANGS + (0.5 if tolls % 3 == 0 else 0.0) - left
 			swing = -cos(since * 5.0) * 0.94 * exp(-maxf(since, 0.0) * 0.82)
 			if left <= 0.0:
 				state = ROLL
 				left = 2.4 / haste()
-				ringer.infection.gain_cap = 0.9 / (1.0 + 0.12 * pilgrimage)
 		CLIMBING:
 			swing = lerpf(swing, 0.0, 0.05)
 			if left <= 0.0:
@@ -267,7 +280,7 @@ func lost(s: Soul) -> void:
 		preview = null
 	s.global_position.y = 1.6
 	var next := nearest(position, "pull")
-	if next == null or climbed >= RINGERS:
+	if raid.cleared == 2 or next == null or climbed >= RINGERS:
 		if preview2:
 			preview2.close()
 			preview2 = null

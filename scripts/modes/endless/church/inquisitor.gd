@@ -24,7 +24,6 @@ const LINKS := 3
 enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL }
 
 ## What his Infection may climb by, in a second.
-const CAPS := {STALK: 0.8, RAISE: 1.2, CASTING: 1.2, HAUL: 3.5, OPEN: 15.0, PRAY: 0.4, REEL: 8.0}
 
 
 class Cross extends RefCounted:
@@ -68,9 +67,6 @@ func begin() -> void:
 	him = add_soul("inquisitor", 1.0)
 	him.size = BIG
 	him.infection.cleanse_rate = 1.0
-	him.infection.ward_at = [50.0]
-	him.infection.ward_time = 3.2
-	him.infection.warded.connect(func(_n: int) -> void: _pray())
 	him.infection.bitten.connect(func(_c: float) -> void: _hit = 0.12)
 	for k in 3 + pilgrimage:
 		var s := add_soul("pike", 34.0, "cone", position + Vector3(dice.randf_range(-2, 2), 0, dice.randf_range(-2, 2)))
@@ -85,7 +81,6 @@ func step(delta: float) -> void:
 	_hit = maxf(0.0, _hit - delta)
 	keep_up()
 	_step_crosses(delta)
-	him.infection.gain_cap = float(CAPS[state]) / (1.0 + 0.12 * pilgrimage)
 	var off := to_lead()
 	var face := atan2(off.x, off.z)
 	left -= delta
@@ -332,23 +327,19 @@ func _reel(time: float) -> void:
 	left = time / haste()
 
 
-func _pray() -> void:
-	if over:
-		return
-	if state == HAUL:
-		_unhook()
-		_drop_links(8)
-	for p: Light.Patch in [pyre, lane]:
-		if p:
-			p.close()
-	pyre = null
-	lane = null
-	state = PRAY
-	left = 3.2
-	# The litany: three crosses round him, one after the other.
-	for k in 3:
-		var a := TAU * k / 3 + dice.randf()
-		cross_at(position + Vector3(cos(a), 0, sin(a)) * 6.5, a, 1.1 + 0.5 * k)
+func raid_meter() -> InfectionComponent:
+	return him.infection
+
+
+func raid_resume() -> void:
+	_reel(0.5)
+
+
+func raid_pose(warded: bool) -> void:
+	hush()
+	_unhook()
+	state = PRAY if warded else OPEN
+	left = 4.0
 
 
 func _escort(delta: float, face: float) -> void:

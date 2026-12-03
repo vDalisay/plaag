@@ -39,6 +39,7 @@ signal ward_broken
 @export var ward_at: Array[float] = []
 @export var ward_time := 3.0
 
+var shared_meter: InfectionComponent  # A carried shrine is bitten through its bearers.
 var ward_left := 0.0
 var _phase := 0
 var _pending := 0.0
@@ -94,7 +95,10 @@ func _step_capped(delta: float) -> void:
 
 ## Adds a Bite: an instant chunk of Infection (and, for Exterminators, a rate bonus).
 func bite(chunk: float, rate_bonus: float) -> void:
-	if _dead:
+	if shared_meter:
+		shared_meter.bite(chunk, rate_bonus)
+		return
+	if _dead or is_inf(ward_left):
 		return
 	var eff_bonus := rate_bonus
 	if cleanse_rate > 0.0 and is_inside_tree():
@@ -118,7 +122,10 @@ func bite(chunk: float, rate_bonus: float) -> void:
 ## Catches Contagion's slow plague: from now on the meter climbs by at least
 ## `rate` %/s on its own. `chunk` is the instant Infection that marks the catch.
 func catch_plague(rate: float, chunk := 1.0) -> void:
-	if _dead:
+	if shared_meter:
+		shared_meter.catch_plague(rate, chunk)
+		return
+	if _dead or is_inf(ward_left):
 		return
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
 	if gain_cap > 0.0:

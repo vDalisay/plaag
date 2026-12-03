@@ -23,7 +23,6 @@ const WARD := 3.4
 enum { DESCEND, IDLE, SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, RECALL, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE, OPEN, SHIFT, DIE }
 
 const PLANS := [["sweep", "rain", "sweep", "strike"], ["wheel", "rain", "judge"], ["sweep", "sweep", "rain", "strike", "wheel", "judge"]]
-const OPEN_CAP := [7.0, 7.0, 7.4]
 
 
 class Quill extends RefCounted:
@@ -81,9 +80,6 @@ func begin() -> void:
 	add_to_group("archangel")
 	heart = add_soul("archangel", GUARD)
 	heart.infection.cleanse_rate = 0.4
-	heart.infection.ward_at = [33.0, 66.0]
-	heart.infection.ward_time = WARD
-	heart.infection.warded.connect(_shift)
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
 	var at: Vector3 = position
@@ -95,11 +91,6 @@ func begin() -> void:
 	blaze.burn()
 
 
-## An opening that holds still: what it costs it.
-func _cap() -> float:
-	return float(OPEN_CAP[phase]) / (1.0 + 0.10 * pilgrimage)
-
-
 func step(delta: float) -> void:
 	left -= delta
 	_struck = maxf(0.0, _struck - delta)
@@ -109,7 +100,6 @@ func step(delta: float) -> void:
 	if state == DIE:
 		_die(delta)
 		return
-	heart.infection.gain_cap = _cap() if state == OPEN else GUARD
 	match state:
 		DESCEND:
 			_descend(delta)
@@ -533,8 +523,9 @@ func _aim_judge() -> void:
 			ok = ok and Vector2(s.x - at.x, s.y - at.z).length() > 8.0
 		if ok:
 			shelters.append(Vector4(at.x, at.z, 3.5, 2.7))
-	if shelters.is_empty():
-		shelters.append(Vector4(lead.global_position.x, lead.global_position.z, 3.5, 2.7))
+	var refuge := raid.Cast.reachable(game, lead.global_position, spin, 4.0)
+	shelters.push_front(Vector4(refuge.x, refuge.z, 3.5, 2.7))
+	shelters.resize(mini(shelters.size(), 4))
 	patch = light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 4)
 	patch.gaps(shelters.size(), shelters)
 
@@ -625,7 +616,16 @@ func _rise() -> void:
 	_rest(0.8)
 
 
-func _shift(n: int) -> void:
+func raid_meter() -> InfectionComponent:
+	return heart.infection
+
+
+func raid_pose(warded: bool) -> void:
+	if not warded:
+		_open(4.0)
+		hover = want_hover
+		return
+	var n := raid.phase
 	if over:
 		return
 	_let_go()
@@ -634,6 +634,8 @@ func _shift(n: int) -> void:
 			if p:
 				p.close()
 	quills.clear()
+	if heart:
+		heart.global_position = position
 	phase = mini(n, 2)
 	plan = PLANS[phase].duplicate()
 	state = SHIFT
@@ -658,6 +660,10 @@ func _shift(n: int) -> void:
 		halo_broken = 0.0
 
 
+func raid_resume() -> void:
+	_rise()
+
+
 func _feathers_off(n: int) -> void:
 	for k in n:
 		church.bits.toss("feather", position + Vector3(dice.randf_range(-11, 11), dice.randf_range(3, 9), dice.randf_range(-7, 0)), Vector3(dice.randf_range(-4, 4), dice.randf_range(0, 4), dice.randf_range(-1, 2)), dice.randf_range(1.8, 3.4), dice.randf_range(1.2, 3.0), dice.randf_range(-3, 3), 0.12)
@@ -672,7 +678,7 @@ func bait() -> Vector3:
 			var least := INF
 			for s: Vector4 in shelters:
 				var at := Vector3(s.x, 0, s.y)
-				if at.distance_to(here) < least:
+				if at.distance_to(here) < least and raid.Cast.clear_walk(game, here, at):
 					least = at.distance_to(here)
 					best = at
 			return best
