@@ -1,13 +1,12 @@
 extends RefCounted
-## The Church's plates: white line cut out of a black block, the enemy ink where
-## it burns. Built as SVG and rasterised on a worker thread.
+## The Church's plates: black blocks with the light cut out round the figure, the
+## enemy ink on what strikes. Built as SVG and rasterised on a worker thread.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
-const Wings := preload("res://scripts/modes/endless/church/wings.gd")
 const INK := "#171310"
 const BONE := "#efe2c2"
-const WHITE := "#fffdf6"
+const OLD := "#d3c19a"
 const SMALL := Rect2(0, 0, 240, 260)
 const WHOLE := Rect2(0, 0, 320, 180)
 
@@ -27,6 +26,7 @@ static func list() -> Dictionary:
 	}
 
 
+# ------------------------------------------------------------------ the knife
 static func _p(d: String, fill: String, stroke := "none", width := 0.0) -> String:
 	return '<path d="%s" fill="%s" stroke="%s" stroke-width="%.2f" stroke-linejoin="round"/>' % [d, fill, stroke, width]
 
@@ -43,256 +43,233 @@ static func _wedge(from: Vector2, to: Vector2, width: float, fill: String) -> St
 	return _poly([from - side, from + side, to], fill)
 
 
-static func _rays(c: Vector2, inner: float, outer: float, n: int, width: float, fill: String, from := 0.0, to := TAU, jag := 0.22) -> String:
+## A cut: nothing at both ends, fattest a third of the way, bowed by `bend`.
+static func _cut(from: Vector2, to: Vector2, width: float, fill := BONE, bend := 0.0) -> String:
+	var side := (to - from).orthogonal().normalized()
+	var m := from.lerp(to, 0.36) + side * bend
+	return _p("M%.2f %.2fQ%.2f %.2f %.2f %.2fQ%.2f %.2f %.2f %.2fZ" % [from.x, from.y, m.x + side.x * width, m.y + side.y * width, to.x, to.y, m.x - side.x * width, m.y - side.y * width, from.x, from.y], fill)
+
+
+## Light, as what is cut away round something dark: rays of unequal length and
+## unequal spacing, torn at the root.
+static func _glory(c: Vector2, inner: float, outer: float, n: int, seed_value: int, from := 0.0, to := TAU, fill := BONE) -> String:
 	var out := ""
+	var a := from
 	for k in n:
-		var a := lerpf(from, to, (k + 0.5) / n)
+		var gap := (to - from) / n * (0.62 + 0.76 * _roll(k, seed_value))
+		a += gap
+		if a > to:
+			break
+		var long := lerpf(0.42, 1.0, pow(_roll(k + 40, seed_value), 0.8))
 		var d := Vector2.from_angle(a)
-		out += _wedge(c + d * inner, c + d * outer * (1.0 - jag * float((k * 7) % 3) * 0.5), width * (1.0 if k % 2 else 0.6), fill)
+		var root := inner * (1.0 + 0.16 * _roll(k + 80, seed_value))
+		var wide := gap * root * lerpf(0.30, 0.52, _roll(k + 11, seed_value))
+		out += _poly([c + d * root - d.orthogonal() * wide, c + d * root * 1.04 + d.orthogonal() * wide * 0.8, c + d * lerpf(root, outer * long, 0.5) + d.orthogonal() * wide * 0.5, c + d * outer * long, c + d * lerpf(root, outer * long, 0.45) - d.orthogonal() * wide * 0.65], fill)
 	return out
 
 
-static func _eye(at: Vector2, r: float, turn := 0.0, open := 1.0) -> String:
-	var out := '<g transform="translate(%.2f %.2f) rotate(%.1f)">' % [at.x, at.y, rad_to_deg(turn)]
-	var h := r * 0.62 * open
-	out += _p("M%.2f 0Q0 %.2f %.2f 0Q0 %.2f %.2f 0Z" % [-r, -h * 2.0, r, h * 2.0, -r], WHITE if open > 0.3 else INK, INK, r * 0.22)
-	if open > 0.3:
-		out += '<circle r="%.2f" fill="%s"/><circle r="%.2f" fill="%s"/>' % [r * 0.46, foe, r * 0.22, INK]
-	return out + "</g>"
+static func _roll(k: int, seed_value: int) -> float:
+	return fposmod(sin(k * 127.1 + seed_value * 311.7) * 43758.5453, 1.0)
 
 
-static func _skull(c: Vector2, r: float) -> String:
-	var out := '<g transform="translate(%.1f %.1f) scale(%.3f)">' % [c.x, c.y, r / 20.0]
-	out += _p("M-20 -2C-20 -18 -11 -24 0 -24C11 -24 20 -18 20 -2C20 5 16 8 13 10L12 22L8 19L5 24L0 20L-5 24L-8 19L-12 22L-13 10C-16 8 -20 5 -20 -2Z", WHITE)
-	out += _p("M-14 -4C-13 -10 -5 -10 -4 -3C-4 3 -12 5 -14 -4ZM14 -4C13 -10 5 -10 4 -3C4 3 12 5 14 -4Z", INK)
-	out += _p("M0 4L-3 11L3 11Z", INK)
-	for k in 5:
-		out += _p("M%.1f 14L%.1f 22L%.1f 14Z" % [-8.0 + k * 4.0 - 0.6, -8.0 + k * 4.0, -8.0 + k * 4.0 + 0.6], INK)
-	for k in 5:
-		out += _p("M%.1f -22L%.1f -13L%.1f -22Z" % [4.0 + k * 2.6, 6.0 + k * 2.4, 5.0 + k * 2.6], INK)
+static func _skull(c: Vector2, r: float, turn := 0.0) -> String:
+	var out := '<g transform="translate(%.1f %.1f) rotate(%.1f) scale(%.3f)">' % [c.x, c.y, turn, r / 20.0]
+	out += _p("M-19 -3C-20 -18 -10 -25 1 -24C12 -24 20 -16 19 -2C19 5 15 8 12 11L11 20L6 17L4 22L-1 18L-5 23L-9 17L-12 20L-13 10C-17 8 -19 4 -19 -3Z", BONE, INK, 2.0)
+	out += _p("M-15 -5C-13 -12 -4 -11 -3 -3C-4 4 -13 6 -15 -5ZM15 -1C14 -8 6 -9 4 -2C4 5 13 7 15 -1Z", INK)
+	out += _p("M0 5L-4 12L3 12Z", INK)
+	out += _cut(Vector2(6, -22), Vector2(15, -11), 1.6, INK) + _cut(Vector2(11, -20), Vector2(17, -8), 1.0, INK)
 	return out + "</g>"
 
 
 # ------------------------------------------------------------------ the three
 static func _reliquary() -> String:
-	var c := Vector2(120, 128)
-	var out := _rays(c, 60, 196, 46, 5.0, WHITE)
-	out += _rays(c, 70, 150, 23, 2.6, foe, 0.07, TAU + 0.07)
-	# The shrine: gable, pinnacles, the open doors.
-	out += _poly([Vector2(66, 214), Vector2(66, 110), Vector2(120, 34), Vector2(174, 110), Vector2(174, 214)], INK, BONE, 3.0)
-	for side: float in [-1.0, 1.0]:
-		var x := 120.0 + side * 62.0
-		out += _poly([Vector2(x - 9, 216), Vector2(x - 9, 96), Vector2(x, 44), Vector2(x + 9, 96), Vector2(x + 9, 216)], INK, BONE, 2.6)
-		for k in 9:
-			out += _wedge(Vector2(x - 7.0 * side, 104 + k * 12), Vector2(x + 7.0 * side, 109 + k * 12), 4.0, BONE)
-		out += _wedge(Vector2(x - 4, 94), Vector2(x, 54), 6.0, BONE)
-		out += '<circle cx="%.1f" cy="40" r="5" fill="%s"/>' % [x, foe]
-		for k in 8:
-			# Scales of the roof.
-			var t := (k + 0.5) / 8.0
-			var e := Vector2(120 + side * 50 * t, 46 + 68 * t)
-			out += _wedge(e, e + Vector2(-side * 2, 13), 7.0, BONE)
-			if t > 0.4:
-				out += _wedge(e + Vector2(-side * 14, 6), e + Vector2(-side * 14, 18), 6.0, BONE)
-	out += _p("M84 214L84 132Q84 96 120 92Q156 96 156 132L156 214Z", WHITE)
-	out += _rays(Vector2(120, 156), 36, 60, 26, 3.4, foe, 0.0, TAU, 0.1)
-	out += _skull(Vector2(120, 152), 27)
-	for side: float in [-1.0, 1.0]:
-		# The doors, thrown back.
-		var x := 120.0 + side * 36.0
-		out += _poly([Vector2(x, 214), Vector2(x, 112), Vector2(x + side * 22, 100), Vector2(x + side * 22, 226)], INK, BONE, 2.2)
-		for k in 6:
-			out += _wedge(Vector2(x + side * 4, 122 + k * 16), Vector2(x + side * 19, 118 + k * 18), 5.0, BONE)
-		# An arm bone either side of the skull.
-		out += '<g transform="translate(%.1f 196) rotate(%.1f)">' % [120.0 + side * 16, side * 24.0]
-		out += _p("M-13 -3Q-19 -7 -18 0Q-19 7 -13 3L13 3Q19 7 18 0Q19 -7 13 -3Z", WHITE, INK, 1.4) + "</g>"
-	out += _poly([Vector2(50, 214), Vector2(190, 214), Vector2(194, 228), Vector2(46, 228)], INK, BONE, 2.6)
-	for k in 12:
-		out += _poly([Vector2(52 + k * 12, 229), Vector2(62 + k * 12, 229), Vector2(57 + k * 12, 243)], BONE if k % 2 else foe)
-	out += _poly([Vector2(116, 36), Vector2(116, 24), Vector2(106, 24), Vector2(106, 16), Vector2(116, 16), Vector2(116, 4), Vector2(124, 4), Vector2(124, 16), Vector2(134, 16), Vector2(134, 24), Vector2(124, 24), Vector2(124, 36)], WHITE, INK, 1.6)
+	# The saint's arm out of the roof; the light is cut round it.
+	var out := _glory(Vector2(122, 74), 44, 190, 25, 3, PI * 0.92, TAU + PI * 0.08)
+	out += _p("M102 120L106 74C92 70 90 56 96 50C100 46 106 52 108 60L110 22C110 12 121 12 121 23L122 52L126 12C127 2 138 4 138 14L134 54C142 46 152 48 150 58C150 66 148 70 142 78L140 120Z", BONE, INK, 4.0)
+	out += _p("M128 60C136 54 146 56 142 66C138 70 132 70 128 66Z", INK)
+	out += _cut(Vector2(116, 58), Vector2(124, 88), 4.6, INK) + _cut(Vector2(111, 40), Vector2(120, 42), 1.2, INK) + _cut(Vector2(127, 32), Vector2(136, 34), 1.2, INK) + _cut(Vector2(138, 84), Vector2(130, 112), 3.0, INK)
+	# The house: black, crooked, its ridge a backbone.
+	out += _p("M88 124C100 112 144 110 154 122L206 168L196 176L190 170L188 236L58 240L50 178L44 184L36 176Z", INK, BONE, 3.2)
+	out += _p("M100 104L98 128L146 126L142 102Z", INK, BONE, 2.4)
+	out += _p("M100 108L143 105L144 112L132 113L131 118L122 113L112 114L110 120L100 115Z", foe)
+	for c: Array in [[86, 132, 46, 176, 4.4], [104, 132, 78, 172, 2.6], [120, 130, 114, 172, 3.6], [140, 130, 160, 170, 2.8], [156, 130, 196, 170, 4.8]]:
+		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+	out += _p("M92 238L90 198C92 178 112 172 124 174C142 174 152 186 152 200L150 238Z", BONE)
+	for c: Array in [[90, 200, 66, 186, 4.0], [94, 188, 78, 170, 2.4], [152, 198, 178, 184, 5.0], [150, 214, 182, 214, 2.6], [90, 216, 64, 218, 3.0]]:
+		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+	out += _skull(Vector2(121, 208), 25, -4)
+	for x: Array in [[64.0, 182.0, 60.0, 238.0], [180.0, 180.0, 184.0, 236.0]]:
+		# Thigh bones for corner posts.
+		out += _p("M%.0f %.0fq-7 -8 -2 -10q4 0 4 4q4 -5 7 -1q2 6 -4 9L%.0f %.0fq6 6 2 9q-5 0 -5 -4q-5 4 -8 0q-1 -6 5 -8Z" % [x[0], x[1], x[2] + 2, x[3] - 8], OLD, INK, 2.0)
+	# Who carries it: crowns, and shoulders gone.
+	for b: Array in [[40.0, 252.0, 1.0], [92.0, 260.0, 0.9], [146.0, 258.0, 1.0], [200.0, 250.0, 1.1]]:
+		out += '<g transform="translate(%.0f %.0f) scale(%.2f)">' % b
+		out += _p("M-28 22C-24 -2 -14 -12 0 -12C14 -12 26 0 28 22Z", INK, BONE, 2.4) + _p("M-12 -4C-12 -18 -6 -22 1 -22C9 -22 13 -16 12 -4C8 6 -8 6 -12 -4Z", OLD, INK, 2.0)
+		out += _p("M-12 -6L-13 -14L-8 -12L-6 -19L-1 -15L4 -20L6 -13L12 -15L12 -5L7 -9L2 -7L-4 -10Z", INK) + "</g>"
 	return out
 
 
 static func _inquisitor() -> String:
-	var out := ""
-	# Fire behind him, as tongues of white and enemy ink.
-	for k in 17:
-		var x := 8.0 + k * 14.0
-		var h := 70.0 + 60.0 * absf(sin(k * 1.9)) + 26.0 * (1.0 - absf(x - 120.0) / 120.0)
-		out += _p("M%.1f 262C%.1f %.1f %.1f %.1f %.1f %.1fC%.1f %.1f %.1f %.1f %.1f 262Z" % [x - 13, x - 16, 262 - h * 0.45, x + 10, 262 - h * 0.6, x - 2, 262 - h, x + 22, 262 - h * 0.55, x + 8, 262 - h * 0.3, x + 13], WHITE if k % 2 else foe)
-	# The hood.
-	out += _p("M28 264C40 214 66 196 86 178C92 128 104 60 124 6C134 64 148 128 156 178C176 196 202 214 214 264Z", INK, BONE, 3.4)
-	out += _p("M86 178C100 196 142 196 156 178C150 206 138 214 121 214C104 214 92 206 86 178Z", INK, BONE, 1.6)
-	for k in 13:
-		# The light on its left side, cut.
-		var t := k / 12.0
-		var y := lerpf(30, 172, t)
-		var x := lerpf(121, 89, pow(t, 0.95))
-		out += _wedge(Vector2(x + 2, y), Vector2(x + 6 + 15 * t, y + 9 + 7 * t), 3.0 + 3.4 * t, BONE)
-	for k in 8:
-		var t := k / 7.0
-		out += _wedge(Vector2(lerpf(54, 98, t * 0.9) - 10, 262), Vector2(lerpf(70, 104, t), 214), 6.0, BONE)
-		out += _wedge(Vector2(lerpf(150, 204, t), 262), Vector2(lerpf(142, 168, t), 220), 4.4, BONE)
-	# Eyes.
-	for side: float in [-1.0, 1.0]:
-		out += '<g transform="translate(%.1f 150) scale(%.1f 1)">' % [121 + side * 15, side]
-		out += _p("M-9 3C-4 -8 8 -9 14 -2C9 7 -3 9 -9 3Z", WHITE) + '<circle cx="2" cy="0" r="4.6" fill="%s"/><circle cx="2" cy="0" r="2" fill="%s"/></g>' % [foe, INK]
-	out += _poly([Vector2(117, 118), Vector2(117, 98), Vector2(108, 98), Vector2(108, 90), Vector2(117, 90), Vector2(117, 72), Vector2(125, 72), Vector2(125, 90), Vector2(134, 90), Vector2(134, 98), Vector2(125, 98), Vector2(125, 118)], WHITE)
-	# The cross he holds up, and the chain.
-	out += '<g transform="translate(196 40) rotate(9)">'
-	out += _p("M-5 224L-5 10L-26 10L-26 -2L-5 -2L-5 -28L7 -28L7 -2L28 -2L28 10L7 10L7 224Z", WHITE, INK, 3.0)
-	out += _rays(Vector2(1, 4), 16, 40, 4, 8.0, foe, PI * 0.25, TAU + PI * 0.25, 0.0) + "</g>"
-	for k in 9:
-		out += '<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" transform="rotate(%.1f %.1f %.1f)" fill="none" stroke="%s" stroke-width="3.4"/>' % [24 + k * 11, 206 + 34 * sin(k * 0.39), 9.0, 5.4 if k % 2 else 3.0, 26.0 - k * 7, 24 + k * 11, 206 + 34 * sin(k * 0.39), BONE]
+	var out := _glory(Vector2(112, 172), 66, 226, 27, 8, PI * 0.98, TAU + PI * 0.04)
+	# The cross behind his shoulder: burnt timber, its edge alight.
+	out += '<g transform="translate(192 70) rotate(11)">'
+	out += _p("M-9 196L-7 30L-34 24L-40 18L-33 14L-38 6L-7 8L-9 -40L-4 -46L-1 -38L5 -48L9 -38L8 6L40 0L48 6L41 10L46 18L8 28L10 196Z", BONE, INK, 4.0)
+	out += _p("M8 6L40 0L48 6L41 10L46 18L38 20L34 10L9 14ZM8 4L9 -38L5 -48L2 -40L4 -8Z", foe)
+	out += _cut(Vector2(-2, -34), Vector2(-1, 60), 2.0, INK) + _cut(Vector2(-28, 16), Vector2(-4, 18), 1.6, INK) + _cut(Vector2(2, 60), Vector2(0, 170), 2.6, INK) + "</g>"
+	# A steeple of black cloth that nods over.
+	out += _p("M4 264C20 226 48 204 70 190C66 150 66 92 84 50C94 24 118 8 144 14C172 20 190 44 186 78L180 92L170 76C166 54 152 44 140 50C132 60 140 120 152 186C184 200 206 226 222 264Z", INK, BONE, 3.4)
+	out += _cut(Vector2(78, 178), Vector2(128, 22), 7.0, BONE, -8.0)
+	out += _cut(Vector2(150, 22), Vector2(180, 78), 4.6, BONE, 6.0)
+	out += _cut(Vector2(94, 160), Vector2(104, 74), 2.4, BONE, -3.0)
+	for c: Array in [[146, 176, 134, 106, 3.2], [140, 180, 126, 132, 1.8]]:
+		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+	# Two slits.
+	out += _cut(Vector2(84, 152), Vector2(110, 164), 6.0, BONE, 2.0) + _cut(Vector2(148, 154), Vector2(122, 164), 5.0, BONE, -2.0)
+	# The collar, and a band down the front.
+	out += _p("M62 196C84 214 136 216 162 190L172 200C150 226 78 228 52 206Z", BONE, INK, 2.4) + _cut(Vector2(70, 204), Vector2(110, 216), 2.0, INK) + _cut(Vector2(160, 200), Vector2(130, 214), 2.4, INK)
+	out += _p("M106 222L126 221L128 264L118 252L110 264Z", foe)
+	for c: Array in [[18, 262, 56, 216, 5.0], [44, 262, 70, 224, 2.6], [70, 264, 84, 232, 4.0], [200, 262, 170, 212, 5.6], [176, 264, 160, 226, 2.6], [150, 264, 144, 234, 3.6]]:
+		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+	# The chain hangs across him.
+	for k in 7:
+		var at := Vector2(34 + k * 13.0, 234 + 12.0 * sin(k * 0.52) + (3.0 if k % 2 else 0.0))
+		out += '<g transform="translate(%.1f %.1f) rotate(%.1f)">' % [at.x, at.y, 24.0 - k * 8.0]
+		out += _p("M-10 0C-10 -7 10 -7 10 0C10 7 -10 7 -10 0ZM-5 0C-5 3 5 3 5 0C5 -3 -5 -3 -5 0Z" if k % 2 == 0 else "M-9 -3L9 -2L9 3L-9 2Z", BONE, INK, 2.0) + "</g>"
 	return out
 
 
 static func _bell() -> String:
 	var out := ""
-	var c := Vector2(120, 132)
-	# The sound, in rings with gaps.
-	for k in 5:
-		var r := 92.0 + k * 24.0
-		for g in 3:
-			var from := g * TAU / 3 + 0.35 + k * 0.10
-			var to := from + TAU / 3 - 0.7
-			var pts := []
-			for i in 21:
-				pts.append(c + Vector2.from_angle(lerpf(from, to, i / 20.0)) * (r + 2.4 * sin(i * 2.1)))
-			for i in 21:
-				pts.append(c + Vector2.from_angle(lerpf(to, from, i / 20.0)) * (r - (7.0 - k) - 1.6 * sin(i * 1.3)))
-			out += _poly(pts, WHITE if k % 2 == 0 else foe)
-	out += '<g transform="rotate(-13 120 40)">'
-	out += _poly([Vector2(52, 14), Vector2(188, 14), Vector2(192, 34), Vector2(48, 34)], INK, BONE, 3.0)
-	for k in 10:
-		out += _wedge(Vector2(58 + k * 13, 17), Vector2(66 + k * 13, 31), 4.0, BONE)
-	out += _p("M104 34Q104 48 120 48Q136 48 136 34L148 34Q148 56 136 60Q160 74 164 120C168 164 178 178 192 196L192 206L48 206L48 196C62 178 72 164 76 120Q80 74 104 60Q92 56 92 34Z", INK, BONE, 3.4)
-	out += _p("M48 196L192 196L194 208L46 208Z", INK, BONE, 2.4)
-	out += _p("M78 112Q120 124 162 112L163 120Q120 132 77 120Z", foe)
-	out += _p("M66 170Q120 184 174 170L177 176Q120 191 63 176Z", BONE)
-	for k in 12:
-		var t := k / 11.0
-		out += _wedge(Vector2(94 - 22 * t * t, 66 + 124 * t), Vector2(104 - 6 * t + 8, 70 + 124 * t), 5.0, BONE)
-	# Saint Roch's cross, and letters round the waist.
-	out += _poly([Vector2(126, 160), Vector2(126, 146), Vector2(117, 146), Vector2(117, 139), Vector2(126, 139), Vector2(126, 128), Vector2(133, 129), Vector2(133, 139), Vector2(143, 139), Vector2(143, 146), Vector2(133, 146), Vector2(133, 160)], WHITE)
-	out += _p("M112 206L112 214Q104 222 108 232Q120 244 132 232Q136 222 128 214L128 206Z", INK, BONE, 3.0)
-	out += _wedge(Vector2(112, 222), Vector2(126, 232), 7.0, BONE)
-	out += "</g>"
-	# A dead rat under it, on its back.
-	out += _p("M74 250C82 238 108 234 128 238C142 240 152 246 166 244C158 252 150 254 140 254C118 258 92 258 74 250Z", WHITE)
-	out += _p("M74 250C58 252 52 244 38 250C52 258 62 254 76 254Z", WHITE)
-	for x: float in [92.0, 104.0, 122.0, 132.0]:
-		out += _wedge(Vector2(x, 240), Vector2(x + 4, 226), 4.0, WHITE)
+	# What it says: broken strokes flung off the lip.
+	for k in 22:
+		var a := lerpf(-0.10, PI + 0.10, (k + 0.3 * _roll(k, 5)) / 21.0)
+		var d := Vector2.from_angle(a)
+		var c := Vector2(116, 150)
+		var from := 98.0 + 16.0 * _roll(k, 2)
+		out += _cut(c + d * from, c + d * (from + 26.0 + 62.0 * _roll(k, 9)), 2.4 + 2.6 * _roll(k, 4), BONE if k % 5 != 2 else foe)
+	out += _p("M18 22L34 4L226 14L232 34L220 46L24 42Z", INK, BONE, 3.2)
+	out += _cut(Vector2(30, 14), Vector2(150, 18), 3.6) + _cut(Vector2(226, 24), Vector2(168, 26), 2.4) + _cut(Vector2(60, 34), Vector2(120, 36), 1.8)
+	for x: float in [96.0, 107.0, 119.0, 130.0]:
+		out += _p("M%.0f 8L%.0f 8L%.0f 52L%.0f 52Z" % [x, x + 7, x + 9, x + 2], OLD, INK, 1.6)
+	out += '<g transform="rotate(-11 118 44)">'
+	out += _p("M96 46C98 56 108 58 118 58C130 58 138 54 140 46L150 48C150 58 146 64 140 68C164 80 170 104 174 132C178 162 188 178 208 196L206 214L180 222L120 226L62 220L30 212L30 196C50 178 60 160 64 130C68 102 76 80 98 68C90 64 86 56 86 48Z", INK, BONE, 3.4)
+	out += _p("M30 198C80 214 160 214 207 197L206 214L186 220L176 210L160 224L120 226L92 222L84 213L70 221L30 212Z", foe)
+	out += _cut(Vector2(48, 194), Vector2(98, 78), 10.0, BONE, -8.0) + _cut(Vector2(72, 190), Vector2(94, 110), 3.4, BONE, -4.0) + _cut(Vector2(182, 190), Vector2(160, 108), 3.6, BONE, 4.0)
+	# A cross of four blows.
+	out += _cut(Vector2(130, 188), Vector2(126, 134), 5.4) + _cut(Vector2(126, 94), Vector2(127, 128), 4.8) + _cut(Vector2(158, 128), Vector2(130, 130), 4.2) + _cut(Vector2(98, 136), Vector2(122, 131), 4.6)
+	out += _p("M104 226L108 238C96 248 100 264 120 266C140 264 144 246 132 238L134 224Z", INK, BONE, 3.0) + _cut(Vector2(104, 250), Vector2(128, 258), 4.0) + "</g>"
+	# Under it, on its back.
+	out += _p("M150 250C160 238 188 236 204 242C216 246 226 244 236 240C232 252 218 254 208 254C196 262 168 262 150 250Z", BONE, INK, 2.0) + _cut(Vector2(152, 251), Vector2(124, 260), 2.4, BONE, 4.0)
+	for x: float in [168.0, 176.0, 194.0, 200.0]:
+		out += _wedge(Vector2(x, 244), Vector2(x + 3, 230), 4.4, BONE)
 	return out
 
 
 # ------------------------------------------------------------------ the fourth
-static func _feather(at: Vector2, angle: float, long: float, wide: float, bright: bool) -> String:
-	var out := '<g transform="translate(%.2f %.2f) rotate(%.2f)">' % [at.x, at.y, rad_to_deg(angle)]
-	out += _p("M0 %.2fC%.2f %.2f %.2f %.2f %.2f 0C%.2f %.2f %.2f %.2f 0 %.2fZ" % [-wide * 0.2, long * 0.25, -wide * 1.1, long * 0.85, -wide * 0.9, long, long * 0.85, wide * 0.6, long * 0.25, wide * 1.0, wide * 0.2], INK, BONE, maxf(0.35, wide * 0.10))
-	out += _wedge(Vector2(0, 0), Vector2(long * 0.93, 0), wide * 0.16, WHITE)
-	for k in int(clampf(long / 4.0, 2, 9)):
-		var t := (k + 1.0) / (clampf(long / 4.0, 2, 9) + 1.0)
-		out += _wedge(Vector2(long * t, -wide * 0.10), Vector2(long * (t + 0.10), -wide * 0.72), wide * 0.16, WHITE)
-	if bright:
-		out += _wedge(Vector2(long * 0.97, 0), Vector2(long * 0.78, wide * 0.4), wide * 0.35, foe)
+## A great feather: a black scythe with its edge lit.
+static func _scythe(root: Vector2, angle: float, long: float, side: float, lit: bool) -> String:
+	var out := '<g transform="translate(%.2f %.2f) rotate(%.2f) scale(1 %.0f)">' % [root.x, root.y, rad_to_deg(angle), side]
+	var w := long * 0.15
+	out += _p("M0 %.2fC%.2f %.2f %.2f %.2f %.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fL%.2f %.2fL%.2f %.2fL0 %.2fZ" % [-w * 0.4, long * 0.3, -w * 1.3, long * 0.7, -w * 1.1, long, w * 0.9,
+		long * 0.86, w * 0.7, long * 0.74, w * 0.9, long * 0.66, w * 0.75, long * 0.60, w * 1.25, long * 0.42, w * 0.80, w * 0.5], INK, BONE, 1.2)
+	if lit:
+		out += _cut(Vector2(long * 0.90, w * 0.15), Vector2(long * 0.10, -w * 0.30), w * 0.30, BONE, w * 0.55)
 	return out + "</g>"
 
 
-static func _wing(at: Vector2, side: float, long: float, pose: Array, feathers: float, n: int) -> String:
+static func _wing(at: Vector2, side: float, spread: float, reach: float) -> String:
 	var out := ""
-	for row in 3:
-		var many: int = [n, int(n * 0.8), int(n * 0.65)][row]
-		for i in many:
-			var u := (i + 0.5) / many
-			var p := Wings.along(pose, long, u * 0.97)
-			var way := deg_to_rad(lerpf(pose[3], pose[4], pow(u, 1.2)))
-			var size: float = long * feathers * lerpf(0.24, 0.44, pow(sin(PI * clampf(0.18 + u * 0.62, 0.0, 1.0)), 1.2)) * [1.0, 0.54, 0.28][row]
-			var d := Vector2(cos(way) * side, -sin(way))
-			out += _feather(at + Vector2(p.x * side, -p.y), d.angle(), size, size * [0.085, 0.13, 0.2][row], row == 0 and i % 2 == 0)
+	for k in 7:
+		var t := k / 6.0
+		var long: float = [52.0, 74.0, 64.0, 94.0, 80.0, 112.0, 96.0][k] * reach
+		var way: float = lerpf(1.30, lerpf(1.05, -0.62, spread), pow(t, 0.9)) + [0.0, 0.10, -0.06, 0.05, -0.08, 0.02, 0.0][k]
+		var root := at + Vector2(side * (6.0 + 46.0 * t * lerpf(0.4, 1.0, spread)), -10.0 * t * spread)
+		out += _scythe(root, way if side > 0.0 else PI - way, long, side, k in [1, 4, 6])
+	out += _p("M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1fZ" % [at.x, at.y - 10, at.x + side * 28, at.y - 34 * spread - 8, at.x + side * (30 + 34 * spread), at.y - 14 * spread, at.x + side * 22, at.y + 8, at.x, at.y + 16], INK, BONE, 1.6)
+	out += _cut(at + Vector2(side * 8, -9 - 8 * spread), at + Vector2(side * (30 + 26 * spread), -14 * spread - 2), 2.2, BONE, -3.0 * side)
 	return out
 
 
-## Three drawings: folded and blind, opening, and looking.
+## Its mask. 0 the lids are down, 1 they part, 2 it looks.
+static func _mask(c: Vector2, scale_by: float, open: int) -> String:
+	var out := '<g transform="translate(%.1f %.1f) scale(%.3f)">' % [c.x, c.y, scale_by]
+	out += _p("M0 -30C10 -30 18 -22 20 -9C21 4 15 16 9 25C5 30 1 32 -1 31C-8 28 -14 17 -17 4C-20 -8 -17 -22 -10 -28C-7 -30 -3 -30 0 -30Z", BONE, INK, 3.0)
+	out += _cut(Vector2(1, -11), Vector2(-16, -9), 1.6, INK, -2.0) + _cut(Vector2(2, -11), Vector2(17, -11), 1.5, INK, 2.2)
+	out += _cut(Vector2(0, -12), Vector2(3, 9), 1.5, INK, 1.2)
+	out += _cut(Vector2(-6, 18), Vector2(6, 17.4), 1.3, INK, 0.8)
+	for side: float in [-1.0, 1.0]:
+		var e := Vector2(side * 9.2 - 0.4, -3.0)
+		if open == 0:
+			out += _cut(e + Vector2(-7, -1), e + Vector2(7, -1), 2.4, INK, -3.0)
+		else:
+			var h := 2.4 if open == 1 else 4.6
+			out += _p("M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1fZ" % [e.x - 7, e.y, e.x, e.y - h * 1.8, e.x + 7, e.y - 0.6, e.x, e.y + h * 1.4, e.x - 7, e.y], INK)
+			out += '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/><circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % [e.x, e.y - 0.4, h * 0.72, foe, e.x, e.y - 0.4, h * 0.30, INK]
+	for h: Array in [[19.6, -6, 11, -1, 1.0], [19, 1, 8, 5, 1.4], [16.6, 8, 9, 10, 0.9], [13.6, 15, 6, 16, 1.2], [10, 22, 5, 22, 0.8]]:
+		out += _cut(Vector2(h[0], h[1]), Vector2(h[2], h[3]), h[4], INK)
+	out += _cut(Vector2(-8, -28), Vector2(-12, -14), 1.2, INK, 1.0)
+	return out + "</g>"
+
+
+## Three drawings: shut, opening, and looking.
 static func _angel(drawn: int) -> String:
+	var c := Vector2(160, 66)
 	var out := ""
-	var c := Vector2(160, 62)
 	if drawn > 0:
-		out += _rays(c, 22, 170 if drawn == 2 else 90, 64, 3.2, WHITE if drawn == 2 else BONE, 0.0, TAU, 0.5)
-		out += _rays(c, 30, 120 if drawn == 2 else 60, 32, 1.6, foe, 0.05, TAU + 0.05, 0.4)
-	var wide: Array = [Wings.WIDE.fold, Wings.WIDE.half, Wings.WIDE.spread][drawn]
+		out += _glory(c, 44, [0.0, 96.0, 190.0][drawn], 31, 4)
 	for side: float in [-1.0, 1.0]:
-		out += _wing(Vector2(160 + side * 6, 72), side, [70.0, 130.0, 160.0][drawn], wide, 0.60, 26)
-		out += _wing(Vector2(160 + side * 5, 66), side, 74.0, Wings.UPPER.veil if drawn == 0 else Wings.UPPER.open, 0.80, 18)
-	# The wheel.
-	if drawn == 2:
-		out += _rays(Vector2(160, 46), 22, 34, 28, 3.0, WHITE, 0.0, TAU, 0.2)
-		out += '<circle cx="160" cy="46" r="20" fill="none" stroke="%s" stroke-width="4.6"/><circle cx="160" cy="46" r="20" fill="none" stroke="%s" stroke-width="2.6"/>' % [BONE, INK]
-		for k in 8:
-			var a := TAU * k / 8
-			out += _eye(Vector2(160, 46) + Vector2.from_angle(a) * 20, 3.0, a + PI * 0.5)
-	# The robe and the face.
-	out += _p("M160 60C148 62 142 72 142 84C140 112 132 140 126 168L134 162L139 173L147 164L153 178L160 166L167 178L173 164L181 173L186 162L194 168C188 140 180 112 178 84C178 72 172 62 160 60Z", WHITE, INK, 2.0)
-	for k in 9:
-		var t := (k - 4) / 4.0
-		out += _wedge(Vector2(160 + t * 26, 166), Vector2(160 + t * 11, 92 + 8 * absf(t)), 2.8, INK if k % 2 else foe)
-	out += _p("M146 90L160 100L174 90L174 94L160 105L146 94Z", INK)
-	out += _rays(Vector2(160, 84), 2.4, 8, 10, 1.6, foe, 0.0, TAU, 0.3)
-	if drawn == 2:
-		for k in 9:
-			var a := lerpf(PI * 0.95, TAU + 0.15, k / 8.0)
-			out += _wedge(Vector2(160, 48) + Vector2.from_angle(a) * 8, Vector2(160, 48) + Vector2.from_angle(a) * 17, 5.0, INK)
-		out += _p("M152 44C152 35 168 35 168 44C168 54 164 60 160 63C156 60 152 54 152 44Z", WHITE, INK, 1.2)
-		for e: Array in [[3.4, 45.0, 2.4], [3.0, 50.4, 1.7], [3.2, 40.4, 1.5]]:
-			for side: float in [-1.0, 1.0]:
-				out += _eye(Vector2(160 + side * e[0], e[1]), e[2], side * 0.2)
-		for side: float in [-1.0, 1.0]:
-			out += _wedge(Vector2(160 + side * 3.4, 47), Vector2(160 + side * 3.0, 58), 0.9, foe)
-	# Its hands, and the sword point down between them.
-	out += _p("M157 96L157 170L160 177L163 170L163 96Z", WHITE, INK, 1.4) + _wedge(Vector2(160, 98), Vector2(160, 168), 1.6, foe)
-	out += _poly([Vector2(147, 94), Vector2(173, 94), Vector2(171, 98), Vector2(149, 98)], INK, BONE, 1.0)
-	for side: float in [-1.0, 1.0]:
-		out += _wing(Vector2(160 + side * 5, 92), side, 62.0, Wings.LOWER.veil if drawn < 2 else Wings.LOWER.open, 0.74, 15)
-	# It looks at you out of the wings.
+		out += _wing(Vector2(160 + side * 16, 84), side, [0.0, 0.45, 1.0][drawn], [0.78, 0.95, 1.16][drawn])
+	# The halo is black: a ring of stones with spikes, two of them gone.
+	for k in 17:
+		if k in [5, 11]:
+			continue
+		var a := TAU * k / 17.0 + 0.05 * sin(k * 2.7)
+		var d := Vector2.from_angle(a)
+		var e := d.orthogonal()
+		var long: float = 42.0 + 14.0 * _roll(k, 6)
+		out += _poly([c + d * 28 - e * 4.4, c + d * 36 - e * 5.8, c + d * long, c + d * 36 + e * 5.4, c + d * 28 + e * 4.4], INK, BONE, 1.0)
+		if k % 3 == 0:
+			out += _cut(c + d * (long - 3.0), c + d * 29, 1.3)
+	# The robe hangs like a nail.
+	out += _p("M160 62C138 64 128 78 126 92C120 100 132 108 140 112C146 132 152 150 158 182C164 150 172 132 180 112C190 106 200 100 194 90C190 76 180 64 160 62Z", INK, BONE, 2.0)
+	out += _cut(Vector2(157, 176), Vector2(146, 104), 3.4, BONE, 1.0) + _cut(Vector2(162, 168), Vector2(174, 108), 2.2, BONE, -1.0) + _cut(Vector2(160, 150), Vector2(158, 112), 1.6)
+	# The hood.
+	out += _p("M134 92C128 60 138 30 160 22C176 16 178 10 180 2C188 18 190 30 187 40C194 58 192 76 186 92C176 104 144 104 134 92Z", INK, BONE, 1.8)
+	out += _cut(Vector2(142, 36), Vector2(174, 18), 2.8, BONE, -2.0)
+	out += _mask(Vector2(160, 64), 1.02, drawn)
 	if drawn > 0:
-		for side: float in [-1.0, 1.0]:
-			for k in 6:
-				var p := Wings.along(wide, [70.0, 130.0, 160.0][drawn], 0.15 + k * 0.14)
-				out += _eye(Vector2(160 + side * (6 + p.x), 78 - p.y), 5.4 + 1.2 * (k % 2), side * 0.15, 1.0 if drawn == 2 else 0.2)
-			for k in 2:
-				var p := Wings.along(Wings.UPPER.open, 74.0, 0.45 + 0.3 * k)
-				out += _eye(Vector2(160 + side * (5 + p.x), 66 - p.y), 4.4, 0.0, 1.0 if drawn == 2 else 0.2)
+		# The sword before it, point down.
+		out += _p("M156 104L164 104L166 160L160 182L154 160Z", INK, BONE, 1.6) + _p("M161 106L164 106L166 160L160 180Z", foe) + _cut(Vector2(157.5, 160), Vector2(158.6, 108), 1.2)
+		out += _p("M134 100C146 104 152 104 160 103C168 104 176 104 182 96L180 106C172 110 164 109 160 109C150 109 142 109 134 100Z", INK, BONE, 1.4)
 	return out
 
 
-## The halo in two, and the sword standing in the street.
+## The halo in two, the mask with a rat on it, and the sword standing in the street.
 static func _won() -> String:
+	var c := Vector2(160, 58)
 	var out := ""
-	var c := Vector2(160, 62)
 	for half: float in [-1.0, 1.0]:
-		out += '<g transform="translate(%.1f %.1f) rotate(%.1f)">' % [c.x + half * 10, c.y + (3.0 if half < 0.0 else 0.0), half * 13.0]
-		var from := -PI * 0.5 + 0.06 if half > 0.0 else PI * 0.5 + 0.06
-		out += _rays(Vector2.ZERO, 34, 56, 14, 4.2, WHITE, from, from + PI - 0.12, 0.3)
-		out += _rays(Vector2.ZERO, 36, 48, 13, 2.0, foe, from + 0.1, from + PI - 0.22, 0.2)
-		for ring: Array in [[32.0, 5.5], [23.0, 3.0]]:
-			var pts := []
-			for i in 17:
-				pts.append(Vector2.from_angle(lerpf(from, from + PI - 0.1, i / 16.0)) * (ring[0] + ring[1] * 0.5))
-			pts.append(Vector2.from_angle(from + PI - 0.02) * ring[0])
-			for i in 17:
-				pts.append(Vector2.from_angle(lerpf(from + PI - 0.1, from, i / 16.0)) * (ring[0] - ring[1] * 0.5))
-			pts.append(Vector2.from_angle(from - 0.06) * ring[0])
-			out += _poly(pts, BONE)
-		for k in 4:
-			var a := from + (k + 0.5) * (PI - 0.1) / 4.0
-			out += _eye(Vector2.from_angle(a) * 27.6, 3.2, a + PI * 0.5, 0.12 if k != 1 else 1.0)
+		out += '<g transform="translate(%.1f %.1f) rotate(%.1f)">' % [c.x + half * 13, c.y + (5.0 if half < 0.0 else 0.0), half * 15.0]
+		for k in 18:
+			var a := TAU * (k + 0.4) / 18.0 + 0.05 * sin(k * 2.7)
+			var d := Vector2.from_angle(a)
+			if d.x * half < 0.06 or k in [3, 12]:
+				continue
+			var e := d.orthogonal()
+			var long: float = 46.0 + 26.0 * _roll(k, 6)
+			out += _poly([c * 0.0 + d * 30 - e * 4.6, d * 40 - e * 6.2, d * long, d * 40 + e * 5.6, d * 30 + e * 4.6], BONE)
+			out += _cut(d * (long - 5.0), d * 31, 1.5, INK)
 		out += "</g>"
-	# The sword, and what fell round it.
-	out += _p("M156 20L164 20L165 106L160 112L155 106Z", WHITE, INK, 2.0) + _wedge(Vector2(160, 24), Vector2(160, 104), 2.0, foe)
-	out += _poly([Vector2(143, 22), Vector2(177, 22), Vector2(175, 27), Vector2(145, 27)], WHITE, INK, 1.4)
-	out += _p("M157 6L163 6L163 22L157 22Z", BONE)
-	out += _p("M118 112Q160 102 202 112Q186 117 160 117Q134 117 118 112Z", BONE)
-	for k in 13:
-		var x := 96.0 + k * 10.6
-		out += _feather(Vector2(x, 112 + 4 * sin(k * 2.0)), -0.5 + 1.3 * sin(k * 1.7) + (PI if k % 2 else 0.0), 22 + 8 * absf(sin(k)), 2.6, false)
+	# The sword.
+	out += _p("M155 22L165 22L167 96L161 116L153 96Z", BONE, INK, 2.4) + _p("M162 24L165 24L167 96L161 112Z", foe) + _cut(Vector2(158, 98), Vector2(158.4, 26), 1.4, INK)
+	out += _p("M128 18C144 24 152 23 160 22C170 23 180 22 188 12L186 22C178 29 168 29 160 29C148 29 138 28 128 18Z", BONE, INK, 2.0) + _p("M156 2L164 2L164 20L156 20Z", OLD, INK, 1.6)
+	# The street, and what fell.
+	out += _p("M70 118C110 108 140 114 160 110C190 106 220 116 252 112C238 120 214 120 190 119C150 124 110 122 70 118Z", BONE)
+	out += '<g transform="rotate(-62 112 104)">' + _mask(Vector2(112, 104), 0.74, 0) + "</g>"
+	for f: Array in [[198.0, 112.0, -0.16, 44.0], [226.0, 114.0, -2.9, 34.0], [84.0, 116.0, 2.9, 30.0]]:
+		out += _scythe(Vector2(f[0], f[1]), f[2], f[3], 1.0, true)
+	# He sits on its face.
+	out += '<g transform="translate(112 86) scale(0.52)">' + _p("M-22 14C-28 2 -22 -14 -8 -18C2 -30 18 -32 24 -20C34 -18 40 -12 44 -8C36 -2 28 -2 24 0C26 8 22 16 16 18L18 22L6 22L6 18L-12 20L-10 24L-22 24Z", INK, BONE, 3.2)
+	out += _p("M8 -24C6 -34 16 -36 18 -26Z", BONE) + _cut(Vector2(-18, 8), Vector2(6, -16), 3.0, BONE, -3.0) + '<circle cx="25" cy="-13" r="3.4" fill="#b02a1c"/>'
+	out += _cut(Vector2(-20, 20), Vector2(-58, 8), 3.0, BONE, -10.0) + "</g>"
 	return out
