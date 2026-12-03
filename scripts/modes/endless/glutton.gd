@@ -157,17 +157,21 @@ func _footfalls() -> void:
 	var flank := 1.0 if foot % 2 else -1.0
 	var ahead := _look()
 	var at: Vector3 = lead.position + ahead.cross(Vector3.UP) * 0.42 * lead.bulk * flank + ahead * 0.2 * lead.bulk
-	# The awakened king's weight breaks paving outwards from his planted foot.
+	# The awakened king buckles the paving. A second, wider contact follows
+	# the first as the broken street heaves up around his planted foot.
 	var reach: float = 0.50 * lead.bulk
 	var share := 0.45
 	if awake():
-		reach = (2.1 + 1.65 * lead.bulk + 0.70 * _stage) * arms.reach()
+		reach = (3.0 + 1.95 * lead.bulk + 0.9 * _stage) * arms.reach()
 		share = 1.45
 	var struck: int = arms._sweep(at, reach, _power(share), "trample", 0, 6.0)
 	if awake() and struck:
-		_echo.append({"left": FRAME, "at": at, "wide": reach, "power": _power(share), "kind": "trample", "force": 6.0})
+		var outer := reach * 1.24
+		_echo.append({"left": FRAME, "at": at, "wide": outer, "power": _power(share), "kind": "trample", "force": 6.0})
+		if _stage >= 2:
+			_echo.append({"left": 2.0 * FRAME, "at": at, "wide": outer, "power": _power(share), "kind": "trample", "force": 4.0})
 		if king and foot % 2 == 0:
-			arms.InkEffects.play(arms.get_tree(), &"endless_wave", at, ahead, reach)
+			arms.InkEffects.play(arms.get_tree(), &"endless_wave", at, ahead, outer)
 
 	if king:
 		arms.InkEffects.play(arms.get_tree(), &"giant_land", at, ahead, lead.bulk * 0.55)
@@ -183,7 +187,7 @@ func _power(share := 1.0) -> float:
 
 ## The same Chain widens his blows as it does the other street weapons.
 func _reach() -> float:
-	return arms.reach() * (1.45 + 0.12 * _stage if awake() else 1.0)
+	return arms.reach() * (1.70 + 0.16 * _stage if awake() else 1.0)
 
 
 # ------------------------------------------------------------------- eating
