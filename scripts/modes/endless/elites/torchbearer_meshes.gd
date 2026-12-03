@@ -141,7 +141,7 @@ static func flame(k: Knife, at: Vector3, way: Vector3, size: float, beat: int) -
 		var bend := side * (float(c[3]) + flick) * 0.6 * size
 		var w := float(c[2]) * size
 		k.dark.tube([root - way * 0.1, root + way * tall * 0.28, root + way * tall * 0.60 + bend * 0.7, root + way * tall + bend * 0.2], [w * 0.8, w, w * 0.55, 0.02], INK, 7)
-		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * 0.48, eye, TRIM, bend * 0.35)
+		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * 0.36, eye, TRIM, bend * 0.35)
 	k.sliver(at + eye * 0.46 * size - way * 0.14, at + way * 0.85 * size + eye * 0.46 * size + side * 0.05, 0.17 * size, eye, BONE, side * 0.08 * size)
 
 

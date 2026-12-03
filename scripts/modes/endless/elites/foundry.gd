@@ -1,0 +1,133 @@
+extends RefCounted
+## Every drawing of the Elites, cut on a worker thread when one of them is first
+## put in the street and inked one a frame, as bosses/foundry.gd does for the
+## Exterminators. One set of inks per kind, shared by all its drawings.
+
+const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
+const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+const Play := preload("res://scripts/modes/endless/elites/play.gd")
+const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
+## The dead are the print turned over: pale, cut in black, so rats read on them.
+const BLED := Color("d6c7a3")
+
+static var meshes := {}             # "kind/pose" -> ArrayMesh
+static var inks := {}               # kind -> [body, pale, marks]
+static var _cut := {}               # "kind/pose" -> Knife, still to be inked
+static var _asked := {}
+static var _wanted: Array[String] = []
+static var _lock := Mutex.new()
+static var _task := -1
+static var _halt := false
+
+
+## Cut all of a kind, its walk first.
+static func warm(kind: String) -> void:
+	if _asked.has(kind) or DisplayServer.get_name() == "headless":
+		return
+	_asked[kind] = true
+	_lock.lock()
+	_wanted.append(kind)
+	_lock.unlock()
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	if _task < 0:
+		_halt = false
+		_task = WorkerThreadPool.add_task(_cut_all, false, "Elites")
+
+
+static func rest() -> void:
+	_halt = true
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	# What was not finished is asked for again.
+	for kind: String in _asked.keys():
+		if not meshes.has(kind + "/dead"):
+			_asked.erase(kind)
+	_wanted.clear()
+
+
+static func _cut_all() -> void:
+	while not _halt:
+		_lock.lock()
+		var kind: String = "" if _wanted.is_empty() else _wanted.pop_front()
+		_lock.unlock()
+		if kind == "":
+			return
+		var poses: Array = Play.KINDS[kind].POSES.keys()
+		poses.sort_custom(func(a: String, b: String) -> bool: return int(a.begins_with("walk")) > int(b.begins_with("walk")))
+		for pose: String in poses + ["dead"]:
+			if _halt:
+				return
+			_make(kind, pose)
+
+
+static func _make(kind: String, pose: String) -> void:
+	var key := kind + "/" + pose
+	_lock.lock()
+	var done := _cut.has(key) or meshes.has(key)
+	_lock.unlock()
+	if done:
+		return
+	var k: Knife = Play.KINDS[kind].cut("fall3" if pose == "dead" else pose)
+	if pose == "dead":
+		for i in k.dark.colors.size():
+			k.dark.colors[i] = BLED
+		for i in k.marks.colors.size():
+			k.marks.colors[i] = Knife.INK
+	k.prepare()
+	_lock.lock()
+	_cut[key] = k
+	_lock.unlock()
+
+
+## Inks at most one of them.
+static func turn() -> void:
+	_lock.lock()
+	var key := "" if _cut.is_empty() else str(_cut.keys()[0])
+	var k: Knife = _cut.get(key)
+	_cut.erase(key)
+	if k:
+		meshes[key] = k.commit(_mats(key))
+	_lock.unlock()
+
+
+static func _mats(key: String) -> Array:
+	var mats := ink(key.get_slice("/", 0))
+	return [mats[1], mats[1], mats[2]] if key.ends_with("/dead") else mats
+
+
+## A drawing that cannot wait.
+static func now(kind: String, pose: String) -> ArrayMesh:
+	var key := kind + "/" + pose
+	if not meshes.has(key):
+		_make(kind, pose)
+		_lock.lock()
+		var k: Knife = _cut.get(key)
+		_cut.erase(key)
+		if k:
+			meshes[key] = k.commit(_mats(key))
+		_lock.unlock()
+	return meshes.get(key)
+
+
+static func ink(kind: String) -> Array:
+	if not inks.has(kind):
+		var figures := Figures.new()
+		var rim: float = Play.KINDS[kind].RIM
+		var marks := ShaderMaterial.new()
+		marks.shader = FLAT
+		marks.set_shader_parameter("tint", Color.WHITE)
+		inks[kind] = [figures.ink(Color.WHITE, Figures.BONE, rim), figures.ink(Color.WHITE, Figures.INK, rim * 0.5), marks]
+		figures.free()
+	return inks[kind]
+
+
+## Every ink of a kind and the lines round them.
+static func each(kind: String, what: String, value: Variant) -> void:
+	for m: ShaderMaterial in ink(kind):
+		var pass_ink := m
+		while pass_ink:
+			pass_ink.set_shader_parameter(what, value)
+			pass_ink = pass_ink.next_pass as ShaderMaterial

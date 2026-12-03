@@ -25,17 +25,12 @@ var goal := Vector3.ZERO
 var origin := Vector3.ZERO
 var helpers: RefCounted
 var corpse: Node3D
-var sack: Node3D
 var casts := 0
 
 func _init(host: Node, wearer: Person, name_: String) -> void:
 	rites = host
 	person = wearer
 	kind = name_
-	if kind == "Miller" and rites.crowd.figures:
-		sack = rites.scene._kit_prop("grain_sack", Vector3.ZERO, 0.0, KINDS[kind][3], false)
-		rites.scene._share_kit_drawings(sack, false)
-		sack.reparent(person, false)
 
 func walk(slow: float) -> void:
 	if phase != "approach":
@@ -94,9 +89,6 @@ func _warn(to: Vector3) -> void:
 	phase = "warning"
 
 func tick(delta: float) -> void:
-	if sack:
-		sack.position = Vector3(0.55, 1.1, 0.1).rotated(Vector3.UP, person.yaw) * person.size
-		sack.rotation.y = person.yaw
 	left -= delta
 	if phase == "warning":
 		for mark in marks:
@@ -212,10 +204,7 @@ func _recover() -> void:
 	phase = "approach"
 	left = KINDS[kind][6]
 
-func clear(retire := false) -> void:
-	if retire and sack:
-		sack.queue_free()
-		sack = null
+func clear(_retire := false) -> void:
 	for mark in marks:
 		mark.retire()
 	marks.clear()

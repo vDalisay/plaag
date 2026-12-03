@@ -65,8 +65,8 @@ static func _apron(k: Knife, h: Knife.Hide, body: Dictionary) -> void:
 	var ahead := h.turn(1.2).z
 	var left := h.turn(1.2).x
 	var end := h.at(0.3, 0.0, 0.10) + Vector3(0, -0.28, 0.08)
-	k.strap(k.pale, [h.at(1.55, 0.0, 0.08), h.at(0.9, 0.0, 0.10), end], [0.50, 0.58, 0.62], 0.07, ahead, LINEN)
-	for c: Array in [[-0.45, 0.45, 0.14, 0.18], [-0.10, 0.85, 0.15, 0.10], [0.22, 0.4, 0.13, 0.26], [0.50, 0.6, 0.1, 0.12]]:
+	k.strap(k.pale, [h.at(1.55, 0.0, 0.08), h.at(0.9, 0.0, 0.10), end], [0.34, 0.40, 0.46], 0.07, ahead, LINEN)
+	for c: Array in [[-0.36, 0.75, 0.12, 0.18], [-0.08, 1.25, 0.13, 0.10], [0.16, 0.6, 0.12, 0.26], [0.36, 0.95, 0.1, 0.12]]:
 		var foot := end + left * float(c[0]) + ahead * 0.06
 		k.marks.tri(foot - left * float(c[2]), foot + left * float(c[2]), foot + Vector3(0, float(c[1]), 0), INK, foot - ahead)
 		k.marks.tri(foot - left * float(c[2]) * 0.8, foot + left * float(c[2]) * 0.8, foot + Vector3(0.03, -float(c[3]), 0), INK, foot - ahead)
@@ -89,10 +89,14 @@ static func _head(k: Knife, body: Dictionary) -> void:
 		var dir := (face * cos(c[0]) + left * sin(c[0])).normalized()
 		var root := mid + dir * 0.34 - up * 0.04
 		k.strap(k.pale, [root, root + dir * 0.16 - up * 0.2, root + dir * 0.12 - up * float(c[1])], [float(c[2]) * 0.9, c[2], 0.03], 0.1, dir, BONE)
-	k.slits(mid + face * 0.40 + up * 0.14, face, left, 0.09, 0.22)
-	var cap := Knife.Hide.new([mid + up * 0.18 + face * 0.02, mid + up * 0.34 + face * 0.05, mid + up * 0.50, mid + up * 0.56 - face * 0.05], [0.42, 0.56, 0.46, 0.12], 0.0, 2, Callable(), face)
+	k.slits(mid + face * 0.42 + up * 0.22, (face + up * 0.5).normalized(), left, 0.11, 0.24)
+	# Ears, as a bull has them, and a nose of two cuts.
+	for s: float in [-1.0, 1.0]:
+		k.dark.tube([mid + left * s * 0.36 + up * 0.14, mid + left * s * 0.56 + up * 0.16, mid + left * s * 0.66 + up * 0.04], [0.14, 0.13, 0.03], INK, 6)
+		k.sliver(mid + left * s * 0.05 + face * 0.44 + up * 0.16, mid + left * s * 0.10 + face * 0.46 - up * 0.02, 0.035, face)
+	var cap := Knife.Hide.new([mid + up * 0.20 - face * 0.16, mid + up * 0.36 - face * 0.16, mid + up * 0.52 - face * 0.20, mid + up * 0.60 - face * 0.24], [0.36, 0.48, 0.40, 0.10], 0.0, 2, Callable(), face)
 	k.skin(k.dark, cap, 11, INK)
-	k.sliver(mid + up * 0.50 + left * 0.46 + face * 0.1, mid + up * 0.54 - left * 0.28 + face * 0.40, 0.075, (up + face * 0.6).normalized(), BONE, face * 0.12)
+	k.sliver(mid + up * 0.46 + left * 0.40 + face * 0.02, mid + up * 0.48 - left * 0.28 + face * 0.22, 0.07, (up + face * 0.6).normalized(), BONE, face * 0.12)
 
 
 ## The sack: a black belly with two ears tied off, sewn down one side, the
@@ -135,13 +139,15 @@ static func _sack(k: Knife, p: Dictionary) -> void:
 		k.marks.quad(at + dir * 0.10 - across * 0.5, at + dir * 0.10 + across * 0.5, at + dir * float(c[1]) + across * 1.5, at + dir * float(c[1]) - across * 1.5, TRIM, at - out)
 
 
-## Flour goes up like a bush, pale and round, with black under it.
+## Flour goes up in curls, as a cutter cuts smoke: black rolls, one bone line each.
 static func _flour(k: Knife, at: Vector3, size: float) -> void:
-	for c: Array in [[0.35, 1.5, 0.50], [1.25, 1.95, 0.62], [2.1, 1.45, 0.44], [2.9, 1.8, 0.58], [3.75, 1.35, 0.46], [4.9, 1.6, 0.52], [5.75, 1.9, 0.40]]:
+	for c: Array in [[0.30, 1.55, 0.62, 1.0], [1.15, 1.75, 0.50, -1.0], [2.0, 1.60, 0.66, -1.0], [2.85, 1.70, 0.54, -1.0], [5.0, 1.45, 0.44, 1.0], [5.75, 1.70, 0.56, 1.0]]:
 		var dir := Vector3(cos(c[0]), 0, sin(c[0]))
-		var mid := at + dir * float(c[1]) * size + Vector3.UP * float(c[2]) * 0.55
-		var r: float = float(c[2]) * minf(1.0, size)
-		k.pale.tube([mid - dir * r * 0.9, mid - dir * r * 0.4, mid + dir * r * 0.25 + Vector3.UP * r * 0.2, mid + dir * r * 0.9 + Vector3.UP * r * 0.1], [r * 0.25, r * 0.85, r * 0.95, r * 0.15], LINEN, 8)
-		k.sliver(mid + Vector3(-r * 0.5, r * 0.2, r * 0.9), mid + Vector3(r * 0.5, 0.0, r * 0.9), r * 0.24, Vector3(0, 0.3, 0.95), INK)
-		k.sliver(mid + Vector3(-r * 0.2, r * 0.8, r * 0.5), mid + Vector3(r * 0.6, r * 0.4, r * 0.7), r * 0.13, Vector3(0, 0.6, 0.8), INK)
+		var s: float = float(c[2]) * minf(1.15, size) * 1.15
+		var side: float = c[3]
+		var root := at + dir * (float(c[1]) - 0.35) * size + Vector3.UP * 0.06
+		var out := Vector3(signf(dir.x) if absf(dir.x) > 0.2 else side, 0, 0)
+		var line := [root, root + out * s * 0.55 + Vector3.UP * s * 0.15, root + out * s * 1.10 + Vector3.UP * s * 0.75, root + out * s * 0.80 + Vector3.UP * s * 1.35, root + out * s * 0.25 + Vector3.UP * s * 1.20, root + out * s * 0.38 + Vector3.UP * s * 0.75]
+		k.dark.tube(Knife.curve(line, 2), [0.03, 0.14 * s, 0.24 * s, 0.32 * s, 0.34 * s, 0.30 * s, 0.25 * s, 0.18 * s, 0.12 * s, 0.07 * s, 0.02], INK, 7)
+		k.sliver(root + out * s * 1.22 + Vector3(0, s * 0.45, s * 0.22), root + out * s * 0.95 + Vector3(0, s * 1.40, s * 0.22), 0.10 * s, Vector3(0, 0.4, 0.9), BONE, out * s * 0.20)
 	Parts.thrown(k, at, 1.0 * size, 0.1, [[0.8, 1.2, 0.14], [1.7, 0.7, 0.1], [3.4, 1.3, 0.16], [4.3, 0.8, 0.12], [5.4, 1.1, 0.13]])

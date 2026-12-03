@@ -289,6 +289,9 @@ func _ready() -> void:
 			var study := preload("res://scripts/modes/endless/street_study.gd").new()
 			add_child(study)
 			study.run.call_deferred(self, arg.trim_prefix("--street-study="))
+		elif arg.begins_with("--elite-gallery="):
+			set_process(false)
+			preload("res://scripts/modes/endless/elites/gallery.gd").new().start.call_deferred(game, arg.trim_prefix("--elite-gallery=").split(","))
 	if straight_walk:
 		limit += 1.0  # one stationary second, then the full measured walk
 

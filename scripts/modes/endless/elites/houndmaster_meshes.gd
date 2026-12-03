@@ -21,16 +21,16 @@ const POSES := {
 	"idle0": {"bend": [-6, -4, 8, 26], "step": 0.3, "right": Vector3(-0.85, 1.65, 1.05), "left": Vector3(0.85, 1.7, 1.0), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.75, 0.95, 2.55), -0.25, 0.1, 0, 0.0], [Vector3(1.75, 0.90, 2.35), 0.45, 0.0, 1, 0.3]]},
 	"idle1": {"bend": [-8, -6, 6, 24], "step": 0.3, "bob": 0.05, "right": Vector3(-0.85, 1.72, 1.0), "left": Vector3(0.85, 1.75, 0.95), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.75, 1.0, 2.6), -0.15, 0.2, 1, 0.3], [Vector3(1.75, 0.86, 2.4), 0.55, -0.1, 0, 0.0]]},
 	# They pull, he brakes.
-	"walk0": {"bend": [-20, -16, -2, 34], "step": 0.75, "fore": -0.15, "sink": 0.14, "right": Vector3(-0.80, 1.75, 1.15), "left": Vector3(0.75, 1.9, 1.15), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.45, 1.0, 3.35), -0.10, 0.10, 0, 0.5], [Vector3(1.35, 0.95, 3.10), 0.22, 0.05, 2, 0.6]]},
-	"walk1": {"bend": [-16, -12, 0, 34], "step": 0.15, "fore": -0.08, "bob": 0.08, "right": Vector3(-0.80, 1.85, 1.1), "left": Vector3(0.75, 2.0, 1.1), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.45, 1.1, 3.45), -0.06, 0.18, 1, 0.3], [Vector3(1.40, 1.0, 3.15), 0.24, 0.0, 3, 0.8]]},
-	"walk2": {"bend": [-20, -16, -2, 34], "step": -0.75, "fore": -0.15, "sink": 0.14, "right": Vector3(-0.75, 1.9, 1.15), "left": Vector3(0.80, 1.75, 1.15), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.40, 0.95, 3.15), -0.14, 0.02, 2, 0.6], [Vector3(1.40, 1.02, 3.35), 0.18, 0.12, 0, 0.5]]},
-	"walk3": {"bend": [-16, -12, 0, 34], "step": -0.15, "fore": -0.08, "bob": 0.08, "right": Vector3(-0.80, 1.95, 1.1), "left": Vector3(0.75, 1.9, 1.1), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.45, 1.0, 3.20), -0.10, 0.0, 3, 0.8], [Vector3(1.40, 1.1, 3.40), 0.2, 0.18, 1, 0.3]]},
+	"walk0": {"bend": [-20, -16, -2, 34], "step": 0.75, "fore": -0.15, "sink": 0.14, "right": Vector3(-0.80, 1.75, 1.15), "left": Vector3(0.75, 1.9, 1.15), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-2.0, 1.0, 3.15), -0.42, 0.10, 0, 0.5], [Vector3(1.75, 0.95, 2.95), 0.38, 0.05, 2, 0.6]]},
+	"walk1": {"bend": [-16, -12, 0, 34], "step": 0.15, "fore": -0.08, "bob": 0.08, "right": Vector3(-0.80, 1.85, 1.1), "left": Vector3(0.75, 2.0, 1.1), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-2.0, 1.1, 3.25), -0.38, 0.18, 1, 0.3], [Vector3(1.8, 1.0, 3.0), 0.40, 0.0, 3, 0.8]]},
+	"walk2": {"bend": [-20, -16, -2, 34], "step": -0.75, "fore": -0.15, "sink": 0.14, "right": Vector3(-0.75, 1.9, 1.15), "left": Vector3(0.80, 1.75, 1.15), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.95, 0.95, 2.95), -0.46, 0.02, 2, 0.6], [Vector3(1.8, 1.02, 3.2), 0.34, 0.12, 0, 0.5]]},
+	"walk3": {"bend": [-16, -12, 0, 34], "step": -0.15, "fore": -0.08, "bob": 0.08, "right": Vector3(-0.80, 1.95, 1.1), "left": Vector3(0.75, 1.9, 1.1), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-2.0, 1.0, 3.0), -0.42, 0.0, 3, 0.8], [Vector3(1.8, 1.1, 3.2), 0.36, 0.18, 1, 0.3]]},
 	# He hauls them in until they stand up on the leads, and whistles.
 	"gather": {"bend": [10, 18, 34, 40], "sink": 0.36, "step": 0.5, "wide": 0.15, "right": Vector3(-0.9, 1.3, 0.8), "left": Vector3(0.9, 1.35, 0.8), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "dogs": [[Vector3(-1.45, 1.25, 1.90), -0.2, 0.35, 1, 0.5], [Vector3(1.45, 1.2, 1.80), 0.3, 0.3, 0, 0.6]]},
 	"hold0": {"bend": [-22, -22, -14, 2], "sink": 0.20, "step": 0.6, "fore": -0.25, "wide": 0.1, "right": Vector3(-0.75, 2.2, 0.55), "left": Vector3(0.40, 3.05, 1.0), "axis": Vector3(1, 0.1, 0.1), "both": true, "dogs": [[Vector3(-1.75, 2.55, 2.10), -0.35, 0.95, 4, 0.9], [Vector3(1.55, 2.35, 2.25), 0.42, 0.85, 5, 0.7]], "pipe": 1.0},
 	"hold1": {"bend": [-26, -26, -18, 0], "sink": 0.24, "step": 0.6, "fore": -0.3, "wide": 0.1, "right": Vector3(-0.75, 2.3, 0.45), "left": Vector3(0.40, 3.1, 0.9), "axis": Vector3(1, 0.1, 0.1), "both": true, "dogs": [[Vector3(-1.70, 2.75, 2.00), -0.25, 1.05, 5, 0.6], [Vector3(1.60, 2.55, 2.10), 0.5, 0.95, 4, 1.0]], "pipe": 1.3},
 	# Loose: he throws his arms after them.
-	"loose": {"bend": [30, 40, 46, 4], "step": 1.0, "fore": 0.3, "sink": 0.22, "right": Vector3(-1.45, 2.2, 2.3), "left": Vector3(1.55, 2.35, 2.2), "open": 0.0, "dogs": [[Vector3(-1.35, 1.55, 4.9), -0.12, 0.25, 6, 1.0], [Vector3(1.50, 1.30, 4.5), 0.16, 0.10, 7, 1.0]], "flung": true},
+	"loose": {"bend": [30, 40, 46, 4], "step": 1.0, "fore": 0.3, "sink": 0.22, "right": Vector3(-1.45, 2.2, 2.3), "left": Vector3(1.55, 2.35, 2.2), "open": 0.0, "dogs": [[Vector3(-1.6, 1.55, 4.4), -0.34, 0.25, 6, 1.0], [Vector3(1.7, 1.30, 4.0), 0.36, 0.10, 7, 1.0]], "flung": true},
 	"point": {"bend": [22, 30, 34, 10], "step": 0.8, "fore": 0.2, "sink": 0.16, "right": Vector3(-1.1, 1.6, 1.4), "left": Vector3(1.0, 2.3, 2.4), "open": 0.8, "open2": 0.2, "lash": 0.6},
 	"coil0": {"bend": [14, 24, 36, 44], "sink": 0.1, "step": 0.4, "right": Vector3(-0.7, 1.4, 1.1), "left": Vector3(0.7, 1.6, 1.1), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "lash": 0.3},
 	"coil1": {"bend": [10, 18, 30, 44], "step": 0.4, "right": Vector3(-0.6, 1.6, 1.1), "left": Vector3(0.7, 1.4, 1.1), "axis": Vector3(1, 0.1, 0.1), "axis2": Vector3(1, 0.1, 0.1), "lash": 0.15},
@@ -77,10 +77,10 @@ static func cut(name: String) -> Knife:
 		# Empty leads, swinging from his right fist.
 		var l: float = p.lash
 		var from: Vector3 = p.right
-		for c: Array in [[-0.35, 1.3, 0.4], [0.15, 1.05, -0.5]]:
+		for c: Array in [[-0.35, 1.3, 0.12], [0.15, 1.05, -0.14]]:
 			var end := from + Vector3(float(c[0]) * (1.0 + 2.0 * l), -float(c[1]) * (1.0 - 0.8 * l), 0.5 * l + 0.2)
 			end.y = maxf(end.y, 0.08)
-			k.whip(k.pale, [from, from.lerp(end, 0.4) + Vector3(float(c[2]) * 0.5, 0.2 * l, 0.1), end, end + Vector3(float(c[2]) * 0.5, maxf(0.06 - end.y, -0.1), 0.2)], 0.075, 0.03, LINEN, 4)
+			k.whip(k.pale, [from, from.lerp(end, 0.4) + Vector3(float(c[2]) * 0.5, 0.2 * l, 0.1), end, end + Vector3(float(c[2]) * 0.5, 0.12, 0.2)], 0.075, 0.03, LINEN, 4)
 	if p.has("pipe"):
 		_horn(k, body, p)
 	else:
@@ -160,7 +160,7 @@ static func hound(k: Knife, nose: Vector3, heading: float, pitch: float, gait: i
 	if rump.y < 0.62:
 		rump.y = 0.62
 	var h := Knife.Hide.new([rump - f * 0.16, rump, loin, chest, neck, head - f * 0.04], [Vector2(0.16, 0.18), Vector2(0.30, 0.34), Vector2(0.27, 0.30), Vector2(0.40, 0.46), Vector2(0.28, 0.32), Vector2(0.30, 0.28)], 0.0, 3, Callable(), up)
-	k.skin(k.dark, h, 10, INK)
+	k.skin(k.dark, h, 9, INK)
 	# Jaws: the upper, the lower let down by `jaw`.
 	k.dark.tube([head - f * 0.1 + up * 0.10, head + f * 0.18 + up * 0.10, nose - f * 0.06 + up * 0.06, nose + up * 0.02], [0.28, 0.24, 0.15, 0.06], INK, 8)
 	var drop := up * (-0.16 - 0.34 * jaw)
@@ -191,7 +191,7 @@ static func hound(k: Knife, nose: Vector3, heading: float, pitch: float, gait: i
 		var knee := Knife.joint(top, foot, 0.50, 0.50, f * (1.0 if hind else -0.6) + Vector3.UP * 0.1)
 		if hind:
 			knee = Knife.joint(top, foot, 0.50, 0.52, -f)
-		k.dark.tube([top, knee, foot], [0.21, 0.12, 0.085], INK, 6)
+		k.dark.tube([top, knee, foot], [0.21, 0.12, 0.085], INK, 5)
 		k.dark.tube([foot - f * 0.08, foot + f * 0.16], [0.10, 0.08], INK, 5)
 	k.dark.tube([rump - f * 0.08, rump - f * 0.42 + up * 0.16, rump - f * 0.72 + up * 0.46], [0.13, 0.08, 0.02], INK, 5)
 	return ring
