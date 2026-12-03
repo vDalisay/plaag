@@ -309,11 +309,11 @@ func exercise() -> void:
 	check(arms.jobs.is_empty(), "Queue drains and descendants past final depth cannot enter")
 	# Two ordinary residents at a door. A real Bite can bounce back and forth;
 	# without the generation bound these two would keep queuing each other.
-	var living := get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson and not n.get_node("Infection").is_dead())
+	var living := get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson and n.get_node("Infection").value < 50.0 and not n.get_node("Infection").is_dead())
 	check(living.size() >= 2, "Two living residents for the Bite relay")
 	if living.size() >= 2:
-		var old_position: Vector3 = living[1].position
-		living[1].position = living[0].position + Vector3.RIGHT
+		var old_position: Vector3 = living[1].global_position
+		living[1].global_position = living[0].global_position + Vector3.RIGHT
 		arms.place(living.slice(0, 2))
 		scene._chosen("chain")
 		arms.hits = 0
@@ -322,8 +322,8 @@ func exercise() -> void:
 		arms._hit(living[0], 0.5, "test", 0)
 		for i in arms.DEPTH + 2:
 			arms._drain()
-		check(arms.peak_depth == arms.DEPTH and arms.jobs.is_empty(), "Two real Bites relay to depth four and stop")
-		living[1].position = old_position
+		check(arms.peak_depth == arms.DEPTH and arms.jobs.is_empty(), "Two real Bites relay to depth four and stop (depth %d, jobs %d)" % [arms.peak_depth, arms.jobs.size()])
+		living[1].global_position = old_position
 	var speed: float = scene._rat.max_speed
 	scene._chosen("heavy")
 	check(is_equal_approx(scene._rat.max_speed, speed - 1.2) and scene.effects.amount("brood") >= 3, "Cradle of Lead slows the Lead Rat and adds births")
