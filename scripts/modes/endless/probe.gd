@@ -73,6 +73,8 @@ func _ready() -> void:
 	if args.has("--perf"):
 		limit = 8
 	for a in args:
+		if a.begins_with("--church="):
+			game.church.spawn.call_deferred(a.trim_prefix("--church="))
 		if a.begins_with("--build="):
 			build = a.trim_prefix("--build=").to_lower()
 		if a.begins_with("--preview-build="):
@@ -153,6 +155,9 @@ func _pick_score(card: PerkDef) -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if game.church.page.won:
+		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
+		return
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()

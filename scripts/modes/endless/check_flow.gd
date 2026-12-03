@@ -73,6 +73,9 @@ func revisit() -> void:
 func exercise() -> void:
 	reparent(get_tree().root)
 	await wait_seconds(1)
+	if "--church-check" in OS.get_cmdline_user_args():
+		await preload("res://scripts/modes/endless/church/check.gd").exercise(self)
+		return
 	if "--landmark-check" in OS.get_cmdline_user_args():
 		await revisit()
 		return

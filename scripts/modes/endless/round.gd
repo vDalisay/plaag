@@ -53,6 +53,7 @@ var hand_picks := 1
 var quiet_until := 0.0
 var awakening := preload("res://scripts/modes/endless/awakening.gd").new()
 var plates := preload("res://scripts/modes/endless/plates.gd").new()
+var church := preload("res://scripts/modes/endless/church/schedule.gd").new()
 var level := 0
 var blight := 0.0
 var infections := 0
@@ -141,6 +142,7 @@ func _ready() -> void:
 	plates.setup(self)
 	$HUD.add_child(awakening)
 	awakening.done.connect(_woke)
+	add_child(church)
 	picker.chosen.connect(_chosen)
 	picker.rerolled.connect(_reroll)
 	_spawner.exterminator_arrived.connect(_hunt)
@@ -624,6 +626,7 @@ func _gather_crows(chunk: Chunk) -> void:
 	crows.populate()
 
 func configure_results(result: Dictionary, info: Dictionary) -> void:
+	church.record(result, info)
 	info.show_outcry = false
 	info.district_title = "Endless"
 	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
