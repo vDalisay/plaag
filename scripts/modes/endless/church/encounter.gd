@@ -39,6 +39,7 @@ class Soul extends Node3D:
 		add_to_group("townsfolk")
 
 
+var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
 var church: Node
 var game: Node
 var crowd: Node
@@ -83,6 +84,22 @@ func begin() -> void:
 	pass
 
 
+func raid_open() -> bool:
+	return false
+
+
+func raid_meter() -> InfectionComponent:
+	return null
+
+
+func raid_pose(_warded: bool) -> void:
+	hush()
+
+
+func raid_resume() -> void:
+	pass
+
+
 func step(_delta: float) -> void:
 	pass
 
@@ -122,7 +139,10 @@ func tick(delta: float) -> void:
 		if souls[i].dead > 14.0:
 			souls[i].queue_free()
 			souls.remove_at(i)
-	step(delta)
+	if over or not raid.tick(delta):
+		step(delta)
+		if not over:
+			raid.tune(raid_open())
 	for i in _zones.size():
 		if i >= _zone_count and _zones[i].is_active():
 			_zones[i].remove_from_group(DangerZone.GROUP)

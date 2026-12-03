@@ -11,6 +11,7 @@
 class_name Colony
 extends Node3D
 
+var losses := 0                     # Followers killed, including strikes settled between ticks.
 signal changed                           # rat added/removed, Pup matured
 
 const Props := preload("res://scripts/town_props.gd")
@@ -477,6 +478,7 @@ func _apply_sim_events() -> bool:
 		if maturings % 3 == 1 or sim.rat_count() < 80:
 			Vfx.play(tree, &"pup_mature", p)
 	var dead: PackedVector3Array = ev["deaths"]
+	losses += dead.size()
 	var dead_pup: PackedByteArray = ev["death_was_pup"]
 	for k in dead.size():
 		deaths += 1

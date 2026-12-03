@@ -11,8 +11,22 @@ const STRIPES := 4
 const STEP := 1.0 / (12.0 * STRIPES)
 const PAD := 4.0                 # camera travel between drawings and low shadows
 
+# Eaves and yards keep their ground extent across camera travel. A cutaway
+# or moving roof invalidates only its own cached transform.
+class Copy:
+	var part: MeshInstance3D
+	var parent: Node3D
+	var transform: Transform3D
+	var bounds: AABB
+	var ground: Rect2
+
+	func update(xf: Transform3D, local: AABB) -> void:
+		transform = xf
+		bounds = xf * local
+		ground = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z).abs().grow(maxf(bounds.end.y, 0.0))
+
 class Batch:
-	var copies: Array[MeshInstance3D] = []
+	var copies: Array[Copy] = []
 	var draw: MultiMeshInstance3D
 	var multimesh: MultiMesh
 	var stripe: int
@@ -117,7 +131,7 @@ func _prune() -> void:
 	for key: Array in _batches.keys():
 		var group: Batch = _batches[key]
 		for i in range(group.copies.size() - 1, -1, -1):
-			if not is_instance_valid(group.copies[i]) or not group.copies[i].is_inside_tree():
+			if not is_instance_valid(group.copies[i].part) or not group.copies[i].part.is_inside_tree():
 				group.copies.remove_at(i)
 		if group.copies.is_empty():
 			group.draw.queue_free()
@@ -164,7 +178,11 @@ func _register(part: MeshInstance3D) -> void:
 		group.draw.hide()
 		add_child(group.draw)
 		_batches[key] = group
-	group.copies.append(part)
+	var copy := Copy.new()
+	copy.part = part
+	copy.parent = part.get_parent_node_3d()
+	copy.update(part.global_transform, group.local_bounds)
+	group.copies.append(copy)
 
 func _process(delta: float) -> void:
 	_left -= delta
@@ -178,7 +196,7 @@ func _process(delta: float) -> void:
 		steps = STRIPES
 	if not wide:
 		return
-	var view: Rect2 = _round.crowd.view.grow(PAD)
+	var view: Rect2 = _round.view_rect(PAD + 3.0)
 	if _stripe + steps >= STRIPES:
 		for ward: Ward in _wards.values():
 			var seen := view.intersects(ward.bounds.grow(6.0))
@@ -221,8 +239,8 @@ func _switch(wide: bool) -> void:
 		for group: Batch in _batches.values():
 			group.draw.hide()
 			for i in group.copies.size():
-				if is_instance_valid(group.copies[i]):
-					group.copies[i].show()
+				if is_instance_valid(group.copies[i].part):
+					group.copies[i].part.show()
 
 func _draw(group: Batch, view: Rect2) -> void:
 	var count := 0
@@ -234,24 +252,25 @@ func _draw(group: Batch, view: Rect2) -> void:
 		group.transforms.resize(group.capacity)
 		group.written = 0
 	for i in range(group.copies.size() - 1, -1, -1):
-		if not is_instance_valid(group.copies[i]):
+		var copy := group.copies[i]
+		if not is_instance_valid(copy.part):
 			group.copies.remove_at(i)
 			continue
-		var part := group.copies[i]
+		var part := copy.part
 		if part.visible:
 			part.hide()
-		if not part.get_parent_node_3d().is_visible_in_tree():
+		if not copy.parent.is_visible_in_tree():
 			continue
 		var xf := part.global_transform
 		# A yard spans an entire cell. Its origin can leave the frame well
 		# before the market goods and the eaves at its far end do.
-		var bounds := xf * group.local_bounds
-		var ground := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z).abs()
-		if view.intersects(ground.grow(maxf(bounds.end.y, 0.0)), true):
+		if xf != copy.transform:
+			copy.update(xf, group.local_bounds)
+		if view.intersects(copy.ground, true):
 			if count >= group.written or group.transforms[count] != xf:
 				group.multimesh.set_instance_transform(count, xf)
 				group.transforms[count] = xf
-			hull = bounds if count == 0 else hull.merge(bounds)
+			hull = copy.bounds if count == 0 else hull.merge(copy.bounds)
 			count += 1
 	if count and group.draw.custom_aabb != hull:
 		group.draw.custom_aabb = hull

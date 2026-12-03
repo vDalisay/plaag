@@ -243,7 +243,7 @@ func spawn_exterminator() -> Node3D:
 	if scene == null:
 		push_warning("Spawner: no Exterminator scene for District '%s'" % (def.id if def else "?"))
 		return null
-	var gate := farthest_gate()
+	var gate: Vector3 = district.squares.take(district) if district and "squares" in district else farthest_gate()
 	var ext := scene.instantiate() as Node3D
 	ext.add_to_group("exterminator")
 	ext.position = gate

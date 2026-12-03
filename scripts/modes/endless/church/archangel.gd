@@ -1,6 +1,6 @@
 extends "res://scripts/modes/endless/church/encounter.gd"
 ## The Archangel. Six wings from one side of the page to the other, every one of
-## them looking. While its eyes are open nothing gets in. Each phase ends what it
+## them looking. Its two Wards close the heart. Between them it can be bitten, and each phase ends what it
 ## does with one thing that costs it: the sword driven into the street, the light
 ## spent. Then it is down among the rats, its face bare, and can be eaten.
 ##   I   the sword sweeps the streets, feathers fall and are called back; the
@@ -23,7 +23,6 @@ const WARD := 3.4
 enum { DESCEND, IDLE, SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, RECALL, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE, OPEN, SHIFT, DIE }
 
 const PLANS := [["sweep", "rain", "sweep", "strike"], ["wheel", "rain", "judge"], ["sweep", "sweep", "rain", "strike", "wheel", "judge"]]
-const OPEN_CAP := [7.0, 7.0, 7.4]
 
 
 class Quill extends RefCounted:
@@ -81,23 +80,15 @@ func begin() -> void:
 	add_to_group("archangel")
 	heart = add_soul("archangel", GUARD)
 	heart.infection.cleanse_rate = 0.4
-	heart.infection.ward_at = [33.0, 66.0]
-	heart.infection.ward_time = WARD
-	heart.infection.warded.connect(_shift)
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
-	var at: Vector3 = lead.global_position
+	var at: Vector3 = position
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(at.x, at.z))
 	position = Vector3(free.x, 0, free.y)
 	base_at = position
 	plan = PLANS[0].duplicate()
 	blaze = light.open(Light.ROUND, position, Vector3.RIGHT, Vector2(0.6, 0))
 	blaze.burn()
-
-
-## An opening that holds still: what it costs it.
-func _cap() -> float:
-	return float(OPEN_CAP[phase]) / (1.0 + 0.10 * pilgrimage)
 
 
 func step(delta: float) -> void:
@@ -109,7 +100,6 @@ func step(delta: float) -> void:
 	if state == DIE:
 		_die(delta)
 		return
-	heart.infection.gain_cap = _cap() if state == OPEN else GUARD
 	match state:
 		DESCEND:
 			_descend(delta)
@@ -210,12 +200,15 @@ func _descend(_delta: float) -> void:
 
 ## It keeps up the page from the Lead Rat, where all of it can be seen.
 func _drift(delta: float) -> void:
+	keep_up()
 	var to: Vector3 = lead.global_position + Vector3(2.5 * sin(clock * 0.5), 0, -1.0)
 	var off := to - position
 	off.y = 0.0
 	var far := off.length()
-	if far > 0.2:
-		position += off / far * minf(far, (PACE + maxf(0.0, far - 8.0)) * haste() * delta)
+	if far > 3.2:
+		var step_to := position + off / far * minf(far - 2.4, (PACE + maxf(0.0, far - 8.0)) * haste() * delta)
+		var walkable: Vector2 = colony.nav.resolve_xy(Vector2(step_to.x, step_to.z))
+		position = Vector3(walkable.x, 0, walkable.y)
 	base_at = position
 	want_hover = 1.4 + 0.22 * sin(clock * 1.6)
 	body = "hover0" if frame(clock, 2.0, 2) else "hover1"
@@ -235,6 +228,8 @@ func _next() -> void:
 	if plan.is_empty():
 		plan = PLANS[phase].duplicate()
 	strokes += 1
+	if to_lead().length() < 16.0:
+		crowd.rout(12.0)
 	match String(plan.pop_front()):
 		"sweep":
 			_aim_sweep()
@@ -352,6 +347,7 @@ func _strike() -> void:
 		var z := p.z - position.z
 		var u := x * dir.x + z * dir.z
 		return u > 0.4 and u < REACH and absf(z * dir.x - x * dir.z) < 1.7
+	game.squares.fell(game, lane)
 	_quota -= sear(lane, int(_quota), 2.0)
 	for k in 5:
 		colony.knockback_rats_in_circle(position + dir * (3.0 + 4.0 * k), 2.6, 8.0, false, 0.0)
@@ -532,8 +528,9 @@ func _aim_judge() -> void:
 			ok = ok and Vector2(s.x - at.x, s.y - at.z).length() > 8.0
 		if ok:
 			shelters.append(Vector4(at.x, at.z, 3.5, 2.7))
-	if shelters.is_empty():
-		shelters.append(Vector4(lead.global_position.x, lead.global_position.z, 3.5, 2.7))
+	var refuge := raid.Cast.reachable(game, lead.global_position, spin, 4.0)
+	shelters.push_front(Vector4(refuge.x, refuge.z, 3.5, 2.7))
+	shelters.resize(mini(shelters.size(), 4))
 	patch = light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 4)
 	patch.gaps(shelters.size(), shelters)
 
@@ -543,9 +540,11 @@ func _judge() -> void:
 	left = 1.5
 	want_wide = "low"
 	_quota = float(share(0.22, 4))
-	patch.burn()
-	shake(1.0)
-	GameFeel.hitstop(get_tree(), 0.16, 0.06, 2)
+	if UiKit.reduce_motion() or Settings.effects_level == 0:
+		patch.warn(1.0)
+	else:
+		patch.burn()
+		shake(1.0)
 
 
 func _judged(p: Vector3) -> bool:
@@ -622,7 +621,21 @@ func _rise() -> void:
 	_rest(0.8)
 
 
-func _shift(n: int) -> void:
+func raid_open() -> bool:
+	return state == OPEN
+
+
+func raid_meter() -> InfectionComponent:
+	return heart.infection
+
+
+func raid_pose(warded: bool) -> void:
+	if not warded:
+		_open(4.0)
+		hover = want_hover
+		return
+	hover = 2.0
+	var n := raid.phase
 	if over:
 		return
 	_let_go()
@@ -631,6 +644,8 @@ func _shift(n: int) -> void:
 			if p:
 				p.close()
 	quills.clear()
+	if heart:
+		heart.global_position = position
 	phase = mini(n, 2)
 	plan = PLANS[phase].duplicate()
 	state = SHIFT
@@ -641,7 +656,6 @@ func _shift(n: int) -> void:
 	want_upper = "open"
 	want_lower = "open"
 	colony.knockback_rats_in_circle(position, 9.0, 12.0, false, 0.0)
-	GameFeel.hitstop(get_tree(), 0.2, 0.06, 2)
 	shake(1.0)
 	var ring := light.open(Light.RING, position, Vector3.RIGHT, Vector2(1, 0.7), 4)
 	ring.gaps(0, [])
@@ -653,6 +667,10 @@ func _shift(n: int) -> void:
 	_feathers_off(26)
 	if phase == 2:
 		halo_broken = 0.0
+
+
+func raid_resume() -> void:
+	_rise()
 
 
 func _feathers_off(n: int) -> void:
@@ -669,7 +687,7 @@ func bait() -> Vector3:
 			var least := INF
 			for s: Vector4 in shelters:
 				var at := Vector3(s.x, 0, s.y)
-				if at.distance_to(here) < least:
+				if at.distance_to(here) < least and raid.Cast.clear_walk(game, here, at):
 					least = at.distance_to(here)
 					best = at
 			return best
@@ -763,7 +781,7 @@ func _die(delta: float) -> void:
 		if fmod(t, 0.3) < delta:
 			shake(0.25 + 0.2 * t)
 	elif t < 4.1:
-		if patch == null and not blank and not UiKit.reduce_motion():
+		if patch == null and not blank and not UiKit.reduce_motion() and Settings.effects_level > 0:
 			# The page forgets the town for a breath.
 			blank = true
 			patch = light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 0)

@@ -319,10 +319,16 @@ func _king(delta: float, strike: bool) -> void:
 	arms.scene.get_node("Camera3D").least_view = minf(45.0, wheel() * VIEW)
 	var before := king_at
 	# It lies heavy and is dragged after the Lead Rat, but never over it.
-	king_at = king_at.lerp(lead.position, 1.0 - exp(-7.0 * delta))
-	var off := king_at - lead.position
-	off.y = 0.0
-	king_at = lead.position + off.limit_length(hub() * 0.34)
+	var rest := lead.position
+	var tide_active: bool = arms.titan.form == "tide" and arms.titan.god.rearing()
+	if tide_active:
+		var tide = arms.titan.god
+		# The crest starts in front of the Lead Rat. Its rear shoulder is
+		# clear even when the great wave spans the whole camera.
+		rest += tide.side() * (wheel() + tide.width * 0.18) - tide.heading * (wheel() + 2.0)
+	king_at = king_at.lerp(rest, 1.0 - exp(-7.0 * delta))
+	if not tide_active and before.distance_to(rest) < hub():
+		king_at = rest + (king_at - rest).limit_length(hub() * 0.34)
 	var moved := (king_at - before) / maxf(delta, 0.001)
 	moved.y = 0.0
 	_pull = _pull.lerp(moved, 1.0 - exp(-6.0 * delta))
@@ -331,7 +337,7 @@ func _king(delta: float, strike: bool) -> void:
 	king_turn += delta * _roll * (1.0 + 0.42 * sin(arms.clock * 5.2))
 	if arms.figures:
 		_draw_king(size)
-	if strike:
+	if strike and not tide_active:
 		var struck := 0
 		var rat := size * 0.74
 		for k in HEADS:

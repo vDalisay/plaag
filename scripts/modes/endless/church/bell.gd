@@ -32,6 +32,7 @@ class Ring extends RefCounted:
 	var gaps: Array = []            # Vector4(angle, half)
 	var quota := 0.0
 	var hit := false
+	var felled_to := 0.0
 
 	func inside(p: Vector3) -> bool:
 		var x := p.x - at.x
@@ -77,6 +78,25 @@ func begin() -> void:
 		s.post = at
 
 
+func raid_open() -> bool:
+	return state == HANGING
+
+
+func raid_meter() -> InfectionComponent:
+	return ringer.infection
+
+
+func raid_pose(warded: bool) -> void:
+	hush()
+	state = WINDING if warded else HANGING
+	swing = -0.75 if warded else 0.1
+
+
+func raid_resume() -> void:
+	state = ROLL
+	left = 1.5
+
+
 func _yaw() -> float:
 	return atan2(heading.x, heading.z)
 
@@ -117,17 +137,16 @@ func step(delta: float) -> void:
 				if not counter.is_empty():
 					_second = COUNTER_WAIT
 					preview2 = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
+					_keep_gap_reachable(counter, COUNTER_WAIT)
 					preview2.gaps(counter.size(), counter)
 				state = HANGING
 				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
-				ringer.infection.gain_cap = 7.8 / (1.0 + 0.10 * pilgrimage)
 		HANGING:
 			var since := HANGS + (0.5 if tolls % 3 == 0 else 0.0) - left
 			swing = -cos(since * 5.0) * 0.94 * exp(-maxf(since, 0.0) * 0.82)
 			if left <= 0.0:
 				state = ROLL
 				left = 2.4 / haste()
-				ringer.infection.gain_cap = 0.9 / (1.0 + 0.12 * pilgrimage)
 		CLIMBING:
 			swing = lerpf(swing, 0.0, 0.05)
 			if left <= 0.0:
@@ -175,8 +194,21 @@ func _wind() -> void:
 	if tolls % 3 == 0 or pilgrimage > 0 and tolls % 2 == 0:
 		for g: Vector4 in gaps:
 			counter.append(Vector4(wrapf(g.x + PI / n, -PI, PI), half, 0, 0))
+	_keep_gap_reachable(gaps, left)
 	preview = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
 	preview.gaps(n, gaps)
+
+
+func _keep_gap_reachable(open: Array, warning: float) -> void:
+	var g: Vector4 = open[0]
+	var distance := to_lead().length()
+	var goal := position + Vector3(cos(g.x), 0, sin(g.x)) * distance
+	var travel := minf(4.5, maxf(0.0, warning - 0.25) * lead.max_speed)
+	if lead.global_position.distance_to(goal) <= travel and raid.Cast.clear_walk(game, lead.global_position, goal):
+		return
+	var refuge := raid.Cast.reachable(game, lead.global_position, g.x, travel) - position
+	g.x = atan2(refuge.z, refuge.x)
+	open[0] = g
 
 
 func _preview_zones(when: float) -> void:
@@ -212,6 +244,13 @@ func _step_rings(delta: float) -> void:
 	for i in range(rings.size() - 1, -1, -1):
 		var ring := rings[i]
 		ring.r += SPEED * delta
+		if ring.r >= ring.felled_to + 1.0 or ring.r >= REACH:
+			var outer := minf(REACH, ring.r + THICK)
+			game.squares.fell(game, func(p: Vector3):
+				var off := p - ring.at
+				var distance := off.length()
+				return distance >= ring.felled_to and distance <= outer and not ring.gaps.any(func(g: Vector4): return absf(angle_difference(atan2(off.z, off.x), g.x)) < g.y))
+			ring.felled_to = outer
 		ring.patch.put(ring.at, Vector3.RIGHT, Vector2(ring.r, THICK))
 		ring.quota -= sear(ring.inside, ceili(minf(ring.quota, 1.0 + ring.quota * 0.14)), 0.0 if ring.hit else 1.25, 0.6)
 		if not ring.hit and ring.inside(lead.global_position):
@@ -264,7 +303,7 @@ func lost(s: Soul) -> void:
 		preview = null
 	s.global_position.y = 1.6
 	var next := nearest(position, "pull")
-	if next == null or climbed >= RINGERS:
+	if raid.phase == 2 or next == null or climbed >= RINGERS:
 		if preview2:
 			preview2.close()
 			preview2 = null

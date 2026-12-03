@@ -43,6 +43,8 @@ func _lost_dog() -> void:
 	if is_beaten:
 		return
 	lost += 1
+	if raid.active or raid.exhausted > 0.0:
+		return
 	var lead := lead_rat()
 	if lead:
 		aim(lead.global_position)

@@ -77,6 +77,7 @@ var reservations := {}
 var unvisited := {}
 var fallen := {}
 var target := Vector3.INF
+var squares := preload("res://scripts/modes/endless/bosses/squares.gd").new()
 var hunts := 0
 var beaten := 0
 var reinforcement_queue: Array[Vector2i] = []
@@ -132,6 +133,7 @@ func _ready() -> void:
 	_tint_swarm()
 	if DisplayServer.get_name() != "headless":
 		_warm_furnishings()
+		squares.cover_camera(self, true)
 		wide_street = preload("res://scripts/modes/endless/wide_street.gd").new()
 		add_child(wide_street)
 		wide_street.setup(self)
@@ -202,24 +204,40 @@ func _warm_furnishings() -> void:
 		sample.stock()
 		sample.free()
 
+func _schedule(cell: Vector2i) -> void:
+	super(cell)
+	if DisplayServer.get_name() != "headless":
+		squares.pave_ahead(self)
+
+
 func themes_at(at: Vector2i) -> Array:
 	return [reservations[at]] if reservations.has(at) else themes
 
 
 ## The yard of a rite is dressed before its walls are baked.
 func _advance_chunk() -> void:
-	if build_stage == active.house_count() + 2 and reservations.has(active.coordinate):
-		rites.dress(active)
+	if build_stage == active.house_count() + 2:
+		if reservations.has(active.coordinate):
+			rites.dress(active)
+		var first := active._blockers.size()
+		super()
+		for i in range(first, active._blockers.size()):
+			active._blockers[i]["yard"] = true
+		return
 	super()
 
 func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
 	super(delta)
+	if streaming and DisplayServer.get_name() != "headless":
+		squares.cover_camera(self)
 	if profile_frames:
 		stream_us = Time.get_ticks_usec() - started
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
+	if _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
+		squares.prepare(self)
 	if director.elapsed >= escort_at and not get_tree().has_group("archangel"):
 		escort_at = INF
 		if get_tree().get_node_count_in_group("exterminator") < 2:
@@ -640,6 +658,7 @@ func _victory(worn := "") -> void:
 	crowd.rout(16.0)
 
 func _loaded(cell: Vector2i, chunk: Chunk) -> void:
+	squares.open(self, cell, chunk)
 	explored[cell] = true
 	if fallen.has(cell):
 		_stain(chunk, false)
