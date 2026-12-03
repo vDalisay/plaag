@@ -60,6 +60,10 @@ The same 11:00 Archangel faced three builds in a separate replay on seed 43. All
 
 Both full-width Ward starts cleared for each of the eight bosses. At 60%, the film exercised the F9 buttons and sampled all four camera corners every quarter second. All 948 samples had a completed town chunk. The 25% film exercised each encounter's later Ward. The Executioner, Bell and Archangel each felled four houses in that film. The other five felled none. The foundations check passed all 15 assertions, including walking through the ruin and returning to the same district. In a separate pursuit the Executioner caught the bot outside the Square in 10.7 seconds. [Eight Ward frames at 3440 × 1440](wards.jpg)
 
+With 999 starting followers, the Executioner caught the Lead Rat beyond the Square in 10.7 seconds at 3440 × 1440. Immediately after the forced camera zoom, 20 of 168 corner samples were still streaming their buildings. Existing street paper covered all 168. The same test before prioritizing the projected camera footprint had 123 unfinished corners, two of them bare. Starting with the full Colony already in a streamed district, the same moving chase had a completed chunk under all 168 corners and took 10.7 seconds. In the revised film there are houses across the advancing edge. Separate reduced-effects and reduced-motion runs kept Judgement hatched across the whole danger area with the shelter clear. [Leaving the Square and taking shelter under reduced motion](street-and-judgement.jpg)
+
+The 40-second smoke check passed 38/38 on seed 57. The Church flow passed 9/9, including immunity under repeated bites, both choirs, Walk on, the next Pilgrimage, End here and reloading the saved victories. Seed 43 also served as the combat seed. Its existing smoke failures reproduce on the pre-RAIDS baseline for the drawn shaft wounding the Lead Rat and the health cost of Hollow Fangs.
+
 ## Integration points
 
 - `scripts/game/spawner.gd` asks an Endless district for its reserved arrival position. `scripts/game/colony.gd` counts follower deaths when native events settle.
