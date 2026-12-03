@@ -8,8 +8,7 @@ and hit shapes are STREET's and are untouched.
 Each is cut as one block per drawing with the Exterminators' knife (`bosses/knife.gd`,
 `ink_titan_flat.gdshader`, byte for byte those of the bosses' branch), black inside a bone rim, with the
 enemy's ink on the edge that strikes and one badge. They stand leaned back 0.46, so the page sees a face,
-and are lifted over the rats and over a house that stands between. 24 to 36 drawings a second were never
-wanted: every change is one of 12 a second.
+and are lifted over the rats and over a house that stands between. Every change is one of 12 a second.
 
 | Elite | What it is from far away | Warning | Blow | After |
 |---|---|---|---|---|
@@ -73,3 +72,50 @@ Teeth), second_bowl (Second Helping). `emblems.png`.
 @('--mode=endless','--endless-probe','--god','--seed=43','--start-at=70','--elite-gallery=sheets,beside,armour,films')`
 (`--gallery-kinds=`, `--gallery-view=` metres). Then `python sheets.py <run folder> <out> [tag]`. `preview.py
 <kind> <poses|all> <px per m> <yaw> <out.png>` cuts without the engine.
+
+`strikes.py <folder of film pictures> <out.jpg>` makes the six-drawing strip of all eight.
+
+## The sheets
+
+- `before-after.jpg`: STREET's picture of the borrowed figures above, the same warnings and blows below.
+- `strikes.jpg`: warning, warning, the blow, after it and the death of each, from the films at 1920x1080.
+- `film_*.jpg`: the whole bout, 12 pictures a second, 26 m, in the crowded street, 1920x1080. `wide.jpg`:
+  full pictures at 3440x1440.
+- `poses_*.jpg`: every pose, near and middle and far. `beside.jpg`: all eight beside the Plague Doctor at
+  34 and 70 m (the 70 m rows enlarged from the exact pixels). `beside_near.jpg` at 13 m.
+- `armour.jpg`: bare, intact, cracked, shed, and the ratter with his stick, at 13 and 34 m. `emblems.png`.
+
+## Numbers
+
+173 drawings, mean 2462 triangles, 34 MB of vertex data in all. Most triangles in one: Butcher 2302, Leper
+2351, Sexton 2388, Midwife 2461, Knight 2548, Torchbearer 2900, Houndmaster 3416, Miller 3699. All 173 cut and
+committed in 1130 ms (6.5 ms each); in play a kind is cut on a worker while its wearer is still out of the
+picture, and only kinds that come are cut. One Elite is one draw and its rim. The plates and shards are four
+multimesh pools. Black 57 to 67 %, colour 0.9 to 6 % (Torchbearer 6 %, while the fire is out).
+
+Late-street frame rate was not measured here: STREET's target of 90 at 1080p is open and no lap of it would
+have told the two branches apart while other lanes held the machine.
+
+## The rounds
+
+1. Cut offline (`preview.py`): Leper and Midwife read as one bell, so the crutch and the winged coif; the
+   Miller's face was lost in his sack.
+2. In the engine beside the Plague Doctor: rims too thin at 70 m, RIM_SHARE; plate sat on the belly.
+3. Houndmaster's hounds were cats and his leads white; torch lost behind the sticks, now over the head.
+4. In the crowd at 26 m: Elites drowned under their own rats (lift 1.5); trophies of earlier ones piled up;
+   hat brims grinned and were bowlers, now one broken arc and smaller.
+5. Last run, the sheets here.
+
+## Weak spots
+
+- DangerZone paints its wash over the figure, not only over the street: at the end of the Miller's warning
+  his legs and half his belly are under it, and of the Sexton's digging only the coffin shows. One turn of
+  render order in DangerZone (INK) would mend it; I did not touch it.
+- At 70 m the rim is gone and only black on paper is left. Over the black water, or with rats all over them,
+  the Leper walking and the Torchbearer walking are lumps; their warnings and blows are not.
+- The trophy on its staff is large against the Knight and Houndmaster and stays over them while they fall.
+- The dead print is covered in rats nearly at once; it is seen for a moment, and at the end.
+- The Houndmaster's blow is two arms and leads; the hounds that run from it are the Crowd's own.
+- The cracked plate differs from the whole one by its bone cuts, which is plain at 13 m, readable at 34 and
+  not at 70. The plateless man is plain everywhere.
+- Emblems were judged at 100 x 100 and on the trophy sign; not yet in the picker of a real run.
