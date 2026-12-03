@@ -815,6 +815,20 @@ func hit_one_follower_near(at: Vector3, radius: float, damage: float) -> bool:
 	return true
 
 
+## Resolve one simultaneous strike against multiple followers. Deliver their
+## individual death events together and publish the resulting Colony count once.
+func hit_followers_at(points: PackedVector3Array, radius: float, damage: float) -> PackedVector3Array:
+	var hits := PackedVector3Array()
+	if sim:
+		for point in points:
+			if sim.hit_one_near(point, radius, damage):
+				hits.append(point)
+	if not hits.is_empty():
+		_apply_sim_events()
+		_emit_counts_changed()
+	return hits
+
+
 ## Up to `max_out` outdoor Adult positions spread over the Colony (Fleas, trails).
 func sample_adult_positions(max_out := 64) -> PackedVector3Array:
 	return sim.sample_adult_positions(max_out) if sim else PackedVector3Array()
