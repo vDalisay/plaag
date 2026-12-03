@@ -52,6 +52,7 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
+	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	_pools[key] = mm

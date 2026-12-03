@@ -187,6 +187,7 @@ func _batch(mesh: Mesh, slots: int, shadow: bool, posed: bool) -> MultiMesh:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
+	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	return mm
@@ -338,7 +339,9 @@ func draw_prop(kind: String, xf: Transform3D) -> void:
 
 func finish() -> void:
 	for role: String in _count:
-		(_live[role] as MultiMesh).visible_instance_count = _count[role]
+		var mm: MultiMesh = _live[role]
+		if mm.visible_instance_count != _count[role]:
+			mm.visible_instance_count = _count[role]
 
 
 ## Leaves a body in the street until BODIES more of the same trade have fallen.

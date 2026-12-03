@@ -88,6 +88,7 @@ func _batch(key: String, mesh: Mesh, slots: int, over: Material = null) -> void:
 	node.multimesh = mm
 	node.material_override = over
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
+	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key not in ["feather", "squeal"] and over == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	_pools[key] = mm

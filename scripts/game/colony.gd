@@ -199,6 +199,9 @@ func install_nav(field: NavField) -> void:
 	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
 	_adult_mmi.custom_aabb = area
 	_pup_mmi.custom_aabb = area
+	if Run.mode == "endless":
+		_adult_mmi.multimesh.custom_aabb = area
+		_pup_mmi.multimesh.custom_aabb = area
 
 
 # ---------------------------------------------------------------------- the sim

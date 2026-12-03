@@ -240,7 +240,8 @@ func _build_eyes() -> void:
 
 
 func _update_eyes(delta: float) -> void:
-	if _eye_mat == null:
+	# Endless hides the rig's eyes when its cut figure takes over.
+	if _eye_mat == null or (Run.mode == "endless" and not _eye_nodes[0].visible):
 		return
 	_eye_t += delta
 	var prog := eye_charge()

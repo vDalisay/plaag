@@ -144,6 +144,7 @@ var _strike_gap := 0.0
 var _blows := 0.0
 var _touch_gap := 0.0
 var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
+var _bitten: Dictionary[Person, bool] = {}
 var _look_left := 0.0
 var _surge_breaks := false
 var _clock := 0.0
@@ -193,12 +194,12 @@ func in_sight(p: Vector3, margin := 0.0) -> bool:
 func bitten_near(radius: float, most: int) -> Array:
 	var out := []
 	var r2 := radius * radius
-	for p in people:
+	for p: Person in _bitten:
 		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
 			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at, p.infection.struck_until])
 	for f in _flung:
 		if f.throe > 0.0 and out.size() < most * 2:
-			out.append([f.pos, 1.0, 1.0, 0])
+			out.append([f.pos, 1.0, 1.0, f.struck_until])
 	if out.size() > most:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
 		out.resize(most)
@@ -514,6 +515,7 @@ func _new_person() -> Person:
 
 func _band_struck(until: int, p: Person) -> void:
 	if p.band:
+		_bitten[p] = true
 		p.band.struck_until = until
 		if p.bitten_at < 0.0:
 			p.bitten_at = _clock
@@ -534,6 +536,7 @@ func _send_off(p: Person) -> void:
 	p.remove_from_group("townsfolk")
 	p.infection.set_physics_process(false)
 	people.erase(p)
+	_bitten.erase(p)
 	_idle.append(p)
 
 
@@ -543,9 +546,12 @@ func tuck_away(p: Person) -> void:
 	p.remove_from_group("townsfolk")
 	p.infection.set_physics_process(false)
 	people.erase(p)
+	_bitten.erase(p)
 
 
 func bring_back(p: Person) -> void:
+	if p.infection.value > 0:
+		_bitten[p] = true
 	p.add_to_group("townsfolk")
 	if p.infection.slow_rate > 0.0:
 		p.infection.set_physics_process(true)
@@ -584,8 +590,8 @@ func _physics_process(delta: float) -> void:
 	volleys.step(delta)
 	siege.step(delta)
 	minds.tick(delta)
-	# At ward scale keep the twelve authored poses and one travel position
-	# between poses. Steering, wounds, projectiles and the siege keep ticking.
+	# At ward scale submit the twelve authored poses. Closer views also
+	# show travel between poses. Steering, wounds and projectiles keep ticking.
 	var drawing := floori(_clock * (12.0 if scene._camera.size >= 55.0 else 24.0))
 	var redraw: bool = figures != null and (scene._camera.size < 36.0 or drawing != _last_drawing)
 	_last_drawing = drawing
@@ -973,7 +979,7 @@ func _fall(p: Person) -> void:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "struck_until": p.infection.struck_until})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
@@ -1073,6 +1079,7 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	var plague := 0.0
 	if sick > 0.0:
 		if p.bitten_at < 0.0:
+			_bitten[p] = true
 			p.bitten_at = _clock
 		# The Bite shows at once and black, then settles to how far gone they are.
 		plague = maxf(0.42 + sick * 0.0055, 0.95 - (_clock - p.bitten_at) * 2.0)
