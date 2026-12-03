@@ -100,7 +100,7 @@ func _do_charge(delta: float, slow: float) -> void:
 	var lead := _lead()
 	if lead != null and Vector2(lead.global_position.x - global_position.x, lead.global_position.z - global_position.z).length() <= 0.95:
 		if lead.has_method("hit"):
-			lead.call("hit")
+			lead.call("hit", 1.0, global_position, "terrier")
 			catches += 1
 	if _mode_left <= 0.0 or is_on_wall():
 		_free_telegraph()
@@ -283,7 +283,7 @@ func begin_lunge(at: Vector3) -> void:
 
 func _lunge(lead: Node3D, delta: float, slow: float) -> void:
 	if lead != null and _flat_d(lead.global_position, global_position) <= catch:
-		lead.call("hit")
+		lead.call("hit", 1.0, global_position, "terrier")
 		catches += 1
 		_end_lunge(pause)
 		return
@@ -292,7 +292,7 @@ func _lunge(lead: Node3D, delta: float, slow: float) -> void:
 	if to.length() < 0.2 or _mode_left <= 0.0:
 		# Landed: one last check at the spot, else a short recovery.
 		if lead != null and _flat_d(lead.global_position, _lunge_to) <= catch:
-			lead.call("hit")
+			lead.call("hit", 1.0, global_position, "terrier")
 			catches += 1
 			_end_lunge(pause)
 		else:

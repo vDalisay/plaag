@@ -238,7 +238,7 @@ func _throw() -> void:
 	chained = true
 	left = 6.0
 	end = lead.global_position
-	lead.hit(0.5)
+	lead.hit(0.5, global_position, "chain")
 	GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
 	pyre = light.open(Light.ROUND, _pyre_at(), Vector3.RIGHT, Vector2(PYRE, 0))
 	for k in LINKS:

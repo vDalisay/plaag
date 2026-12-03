@@ -208,6 +208,7 @@ func exercise() -> void:
 	var d: RoundDirector = scene.director
 	var picker: Control = scene.picker
 	scene.next_hand = INF  # only the hands asked for below
+	check(scene._colony.sim.rat_count() == 0, "Unbought Colony starts alone")
 	d.add_scrap(10, 2, Vector3.ZERO)
 	await wait_seconds(0.2)
 	check(scene.blight == 0 and scene.level == 0, "Scraps advanced Blight")
@@ -226,6 +227,7 @@ func exercise() -> void:
 	await key(KEY_1)
 	await wait_seconds(0.4)
 	check(scene.stacks.has(picked) and not get_tree().paused, "Keyboard choice")
+	scene.director.elapsed += scene.CHOICE_GAP
 	scene.requests.append("Blight 2")
 	await wait_seconds(0.4)
 	var right := InputEventJoypadButton.new()
@@ -243,13 +245,21 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
 	var boss: Node = scene._spawner.spawn_exterminator()
+	var trophy = scene.rites.trophies.back()
+	var held := int(scene.stacks.get(trophy.perk, 0))
 	check(scene.district_def.exterminator_scene != scene.hunters.SCENES[boss.kind], "Alternating hunt")
 	await wait_seconds(0.3)
 	boss.get_node("Infection").gain_cap = 0.0
 	boss.get_node("Infection").bite(100000, 1000)
 	await wait_seconds(2.0)
 	check(scene.beaten == 1 and d.bounty == 10 and not d.has_ended(), "Rare Exterminator drop")
-	check(picker.visible and picker.offers.all(func(p): return p.rare), "Rare pool")
+	check(not picker.visible, "Boss death leaves the street open")
+	scene._rat.position = trophy.at
+	await wait_seconds(0.25)
+	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible, "Walk into the worn Trophy for its Perk")
+	scene.current_offer = "Landmark"
+	scene._offer()
+	check(picker.visible and picker.offers.all(func(p): return p.rare), "Landmark rare pool")
 	await capture_frame("picker_rare")
 	var bones := d.bones
 	# Read as the Skip lands: the street goes on and pays Bones of its own.
@@ -299,11 +309,11 @@ func exercise() -> void:
 	check(arms.jobs.is_empty(), "Queue drains and descendants past final depth cannot enter")
 	# Two ordinary residents at a door. A real Bite can bounce back and forth;
 	# without the generation bound these two would keep queuing each other.
-	var living := get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson and not n.get_node("Infection").is_dead())
+	var living := get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson and n.get_node("Infection").value < 50.0 and not n.get_node("Infection").is_dead())
 	check(living.size() >= 2, "Two living residents for the Bite relay")
 	if living.size() >= 2:
-		var old_position: Vector3 = living[1].position
-		living[1].position = living[0].position + Vector3.RIGHT
+		var old_position: Vector3 = living[1].global_position
+		living[1].global_position = living[0].global_position + Vector3.RIGHT
 		arms.place(living.slice(0, 2))
 		scene._chosen("chain")
 		arms.hits = 0
@@ -312,8 +322,8 @@ func exercise() -> void:
 		arms._hit(living[0], 0.5, "test", 0)
 		for i in arms.DEPTH + 2:
 			arms._drain()
-		check(arms.peak_depth == arms.DEPTH and arms.jobs.is_empty(), "Two real Bites relay to depth four and stop")
-		living[1].position = old_position
+		check(arms.peak_depth == arms.DEPTH and arms.jobs.is_empty(), "Two real Bites relay to depth four and stop (depth %d, jobs %d)" % [arms.peak_depth, arms.jobs.size()])
+		living[1].global_position = old_position
 	var speed: float = scene._rat.max_speed
 	scene._chosen("heavy")
 	check(is_equal_approx(scene._rat.max_speed, speed - 1.2) and scene.effects.amount("brood") >= 3, "Cradle of Lead slows the Lead Rat and adds births")
@@ -396,7 +406,7 @@ func exercise() -> void:
 			break
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
-	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 2 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 1 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
 	# Seed 6 woke both weapons out of one early hand. Leave precisely the
 	# two individually legal final stacks, one of them the reserved lean leaf.
 	next.director.elapsed = 140.0

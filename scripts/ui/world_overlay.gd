@@ -62,11 +62,15 @@ var target_for: Callable
 var top_inset := 0.0
 
 var _time := 0.0
-var _bar_age := {}          # instance id -> seconds since its bar appeared
+var _last_drawing := -1
+var _bar_age := {}          # instance id -> time the bar appeared
 var _bites := {}            # instance id -> [sum: float, left: float, node: Node3D, resisted: bool]
 var _numbers: Array = []    # [world: Vector3, text: String, age: float, color: Color]
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
 var _vignette := 0.0
+var _wound_until := 0
+var _wound_edge := Vector2.ZERO
+const WOUND_TIME := 5.0 / 12.0
 var _font: Font
 var _bite_flash := 0.0      # brief ring pop when Lead Rat Bite comes off cooldown
 var _prev_bite_prog := 1.0
@@ -80,7 +84,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_vignette = maxf(0.0, _vignette - delta)
+	if _vignette > 0.0:
+		_vignette = maxf(0.0, (_wound_until - Time.get_ticks_msec()) * 0.001 if Run.mode == "endless" else _vignette - delta)
 	_bite_flash = maxf(0.0, _bite_flash - delta)
 	# Close the Bite windows into floating numbers.
 	for id: int in _bites.keys():
@@ -107,7 +112,11 @@ func _process(delta: float) -> void:
 			landed.emit(f[0], f[1])
 		else:
 			i += 1
-	queue_redraw()
+	var cam := get_viewport().get_camera_3d()
+	var drawing := floori(Time.get_ticks_msec() * 0.024)
+	if Run.mode != "endless" or cam == null or cam.size < 55.0 or drawing != _last_drawing:
+		queue_redraw()
+	_last_drawing = drawing
 
 
 # ---------------------------------------------------------------------- API
@@ -174,8 +183,19 @@ func land_all() -> void:
 
 
 ## The ink vignette at the screen edges (the Lead Rat was hit).
-func flash_hit() -> void:
-	_vignette = VIGNETTE_TIME
+func flash_hit(origin := Vector3.INF, feet := Vector3.ZERO) -> void:
+	if Run.mode != "endless":
+		_vignette = VIGNETTE_TIME
+		return
+	_vignette = WOUND_TIME
+	_wound_until = Time.get_ticks_msec() + roundi(WOUND_TIME * 1000.0)
+	_wound_edge = Vector2.ZERO
+	queue_redraw()
+	var cam := get_viewport().get_camera_3d()
+	if cam and origin.is_finite():
+		var off := cam.unproject_position(origin) - cam.unproject_position(feet)
+		if off.length_squared() > 0.01:
+			_wound_edge = Vector2(signf(off.x), 0) if absf(off.x) > absf(off.y) else Vector2(0, signf(off.y))
 
 
 func _numbers_on() -> bool:
@@ -226,7 +246,11 @@ func _draw() -> void:
 		_draw_edge_marks(cam)
 	_draw_flights()
 	if _vignette > 0.0:
-		_draw_vignette(_vignette / VIGNETTE_TIME)
+		if Run.mode == "endless":
+			if not UiKit.reduce_motion() and Settings.effects_level > 0:
+				_draw_wound_rim()
+		else:
+			_draw_vignette(_vignette / VIGNETTE_TIME)
 
 
 ## Diegetic world-space Cleanse Shield & Swarm Pressure ring over living Exterminators.
@@ -318,8 +342,9 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 func _draw_bars(cam: Camera3D) -> void:
 	var view := Rect2(Vector2.ZERO, size).grow(-4.0)
 	var seen := {}
-	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-		if n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
+	var group := &"bitten_townsfolk" if Run.mode == "endless" else &"townsfolk"
+	for n: Node in get_tree().get_nodes_in_group(group):
+		if n.is_in_group("indoors") or n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
 			continue
 		var body := n as Node3D
 		if body == null:
@@ -328,7 +353,8 @@ func _draw_bars(cam: Camera3D) -> void:
 		if inf == null:
 			continue
 		var v: Variant = inf.get("value")
-		if not (v is float) or float(v) <= 0.0 or (inf.has_method("is_dead") and inf.call("is_dead")):
+		var struck := int(inf.struck_until) > Time.get_ticks_msec()
+		if not (v is float) or float(v) <= 0.0 or (not struck and inf.has_method("is_dead") and inf.call("is_dead")):
 			continue
 		var head := body.global_position + Vector3.UP * HEAD_HEIGHT
 		if cam.is_position_behind(head):
@@ -337,15 +363,20 @@ func _draw_bars(cam: Camera3D) -> void:
 		if not view.has_point(p):
 			continue
 		var id := body.get_instance_id()
-		var age: float = _bar_age.get(id, 0.0)
-		seen[id] = age + get_process_delta_time()
-		var a := clampf(age / BAR_FADE, 0.0, 1.0)
+		var since: float = _bar_age.get(id, _time)
+		seen[id] = since
+		var a := clampf((_time - since) / BAR_FADE, 0.0, 1.0)
+		if struck:
+			a = 1.0
 		var val := float(v)
 		var tier := InfectionComponent.visual_tier(val)
 		var bsize := BAR_SIZE + (Vector2(8.0, 2.0) if tier >= 3 else (Vector2(4.0, 1.0) if tier == 2 else Vector2.ZERO))
 		var r := Rect2(p - bsize * 0.5, bsize)
 		draw_rect(r.grow(1.0), Color(UiKit.PARCHMENT, 0.85 * a))
 		var fill_col := UiKit.RED if tier < 3 else UiKit.RED.lerp(Color(1.0, 0.25, 0.16), 0.5 + 0.5 * sin(_time * 10.0))
+		if struck:
+			draw_rect(r, Woodcut.RED_COLOR)
+			fill_col = Woodcut.BONE_COLOR
 		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(val / 100.0, 0.0, 1.0), r.size.y)), Color(fill_col, a))
 		draw_rect(r.grow(1.0), Color(UiKit.INK, a), false, 1.2)
 		if val >= PULSE_AT:
@@ -378,11 +409,11 @@ func _draw_crowd(cam: Camera3D) -> void:
 		if set_down.has(slot):
 			continue
 		set_down[slot] = true
-		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12))
+		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12), entry[3])
 		drawn += 1
 	for bar: Array in host.get("scene").get("prey").call("bars"):
 		if not cam.is_position_behind(bar[0]):
-			_cut_bar(cam.unproject_position(bar[0]), bar[2], bar[1], 1.0)
+			_cut_bar(cam.unproject_position(bar[0]), bar[2], bar[1], 1.0, bar[3])
 	for bar: Array in host.get("siege").call("bars"):
 		if not cam.is_position_behind(bar[0]):
 			_cut_bar(cam.unproject_position(bar[0]), BAND_BAR, 1.0 - float(bar[1]), 1.0)
@@ -410,17 +441,22 @@ func _draw_crowd(cam: Camera3D) -> void:
 			continue
 		taken.append(p)
 		drawn += 1
-		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0)
+		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until)
 		for k in range(1, 5):
 			draw_rect(Rect2(p.x - BAND_BAR.x * (0.5 - 0.2 * k) - 1.0, p.y - BAND_BAR.y * 0.5, 2.0, BAND_BAR.y), UiKit.INK)
 		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 11.0, 0.0), 15.0, UiKit.RED)
 
 
-func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float) -> void:
+func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0) -> void:
+	var struck := struck_until > Time.get_ticks_msec()
+	if struck:
+		alpha = 1.0
 	var r := Rect2((at - bar * 0.5).round(), bar)
 	draw_rect(r.grow(1.5), Color(UiKit.INK, alpha))
 	draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, alpha) if bar.y > 4.0 else Color(UiKit.INK, alpha))
-	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(UiKit.RED, alpha))
+	if struck:
+		draw_rect(r, Woodcut.RED_COLOR)
+	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(Woodcut.BONE_COLOR if struck else UiKit.RED, alpha))
 
 
 func _draw_numbers(cam: Camera3D) -> void:
@@ -572,6 +608,20 @@ func _living_boss() -> Node3D:
 
 
 ## Ink darkening at the four screen edges, fading inwards.
+func _draw_wound_rim() -> void:
+	var beat := clampi(floori((WOUND_TIME - _vignette) * 12.0), 0, 4)
+	var reach: float = size.y * [0.045, 0.080, 0.065, 0.039, 0.018][beat]
+	for normal: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		if _wound_edge != Vector2.ZERO and normal != _wound_edge:
+			continue
+		var edge := size * (Vector2.ONE + normal) * 0.5
+		var tangent := normal.orthogonal()
+		var span := absf(tangent.dot(size))
+		for i in 7:
+			var start := edge + tangent * ((i - 3) * span / 7.0) + normal * reach * 0.35
+			Woodcut.slash(self, start, start - normal * reach + tangent * span * 0.07, reach * 0.24, Woodcut.RED_COLOR)
+
+
 func _draw_vignette(k: float) -> void:
 	var a := 0.55 * k
 	var d := VIGNETTE_DEPTH

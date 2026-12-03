@@ -2,6 +2,7 @@ extends Node3D
 ## Batches of shared meshes that are placed anew every frame, as street_figures.gd
 ## does, for things that bring their own meshes.
 
+var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 var pools := {}
 var counts := {}
 
@@ -17,7 +18,9 @@ func add(key: String, mesh: Mesh, slots: int, shadow := false, custom := false) 
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 90, 2e5))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
 	add_child(node)
+	_instances[key] = node
 	pools[key] = mm
 	counts[key] = 0
 
@@ -40,4 +43,7 @@ func place(key: String, xf: Transform3D, custom := Color(0, 0, 0, 0)) -> void:
 
 func finish() -> void:
 	for key: String in pools:
-		(pools[key] as MultiMesh).visible_instance_count = counts[key]
+		var mm: MultiMesh = pools[key]
+		if mm.visible_instance_count != counts[key]:
+			mm.visible_instance_count = counts[key]
+			_instances[key].visible = mm.visible_instance_count > 0

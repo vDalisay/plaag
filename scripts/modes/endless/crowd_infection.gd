@@ -14,6 +14,7 @@ func catch_plague(rate: float, chunk := 1.0) -> void:
 
 
 func renew(gain: float) -> void:
+	struck_until = 0
 	value = 0.0
 	slow_rate = 0.0
 	gain_multiplier = gain

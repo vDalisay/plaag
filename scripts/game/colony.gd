@@ -199,6 +199,9 @@ func install_nav(field: NavField) -> void:
 	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
 	_adult_mmi.custom_aabb = area
 	_pup_mmi.custom_aabb = area
+	if Run.mode == "endless":
+		_adult_mmi.multimesh.custom_aabb = area
+		_pup_mmi.multimesh.custom_aabb = area
 
 
 # ---------------------------------------------------------------------- the sim
@@ -606,7 +609,8 @@ func on_lead_snatched(at: Vector3, way: Vector3) -> void:
 
 ## The Lead Rat is hit: red cuts across the edges of the page.
 func on_lead_wounded() -> void:
-	if _mouth != null:
+	# Endless shows the edge facing the blow in WorldOverlay.
+	if _mouth != null and Run.mode != "endless":
 		_mouth.wound()
 
 
@@ -778,11 +782,11 @@ func settle() -> void:
 		_emit_counts_changed()
 
 
-func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
+func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0, origin := Vector3.INF, cause := "circle") -> int:
 	var hits := hit_followers_in_circle(center, radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.circle_contains(center, radius, _lead_damage_point(center)):
-			lead.call("hit", damage)
+			lead.call("hit", damage, center if not origin.is_finite() else origin, cause)
 			hits += 1
 	return hits
 
@@ -793,7 +797,7 @@ func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: f
 		_emit_counts_changed()
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, _lead_damage_point(origin)):
-			lead.call("hit", damage)
+			lead.call("hit", damage, origin, "sweep")
 			hits += 1
 	return hits
 
@@ -829,7 +833,7 @@ func hit_one_rat_near(at: Vector3, radius: float, damage := 1.0) -> bool:
 	if lead_d2 <= radius * radius:
 		var q := sim.query_crowd(at, radius) if sim else {"nearest_d2": INF}
 		if lead_d2 <= float(q["nearest_d2"]):
-			lead.call("hit", damage)
+			lead.call("hit", damage, at, "trap or cat")
 			return true
 	return hit_one_follower_near(at, radius, damage)
 

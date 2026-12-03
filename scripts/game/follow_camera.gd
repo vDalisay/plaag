@@ -37,11 +37,9 @@ const GORGE_ZOOM := 9.0
 ## Endless: the view keeps close to a rat alone and stands well back from a
 ## swarm. Set by the mode before the camera enters the tree.
 @export var swarm_view := false
-## View heights alone and at SWARM_FULL rats, about 25 at a hundred in between.
+## Orthographic view height in metres, interpolated between Colony sizes.
 const SWARM_NEAR := 13.0
-const SWARM_FAR := 45.0
-const SWARM_FULL := 1000
-const SWARM_CURVE := 0.426
+const SWARM_HEIGHTS := [Vector2(1, SWARM_NEAR), Vector2(100, 34), Vector2(400, 55), Vector2(1000, 70)]
 ## Rats the Lead Rat's own girth counts for, per unit of its extra footprint.
 const GIRTH_RATS := 60.0
 ## The steady view follows the numbers at this rate, and never faster than this
@@ -166,12 +164,18 @@ func _target_distance() -> float:
 func _swarm_height() -> float:
 	var rats := 0.0
 	if _colony != null and is_instance_valid(_colony):
-		rats = float(int(_colony.get("adult_count")) + int(_colony.get("pup_count"))) - 2.0
+		rats = float(int(_colony.get("adult_count")) + int(_colony.get("pup_count")))
 	var girth: Variant = _target.get("girth") if _target != null and is_instance_valid(_target) else null
 	if girth is float:
 		rats += GIRTH_RATS * (girth * girth - 1.0)
-	var share := clampf(rats / float(SWARM_FULL - 2), 0.0, 1.0)
-	return maxf(least_view, lerpf(SWARM_NEAR, SWARM_FAR, pow(share, SWARM_CURVE)))
+	var height: float = SWARM_HEIGHTS[-1].y
+	for i in range(1, SWARM_HEIGHTS.size()):
+		var a: Vector2 = SWARM_HEIGHTS[i - 1]
+		var b: Vector2 = SWARM_HEIGHTS[i]
+		if rats <= b.x:
+			height = lerpf(a.y, b.y, clampf(inverse_lerp(a.x, b.x, rats), 0.0, 1.0))
+			break
+	return maxf(least_view, height)
 
 
 func _ease_steady(delta: float) -> void:

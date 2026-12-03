@@ -32,6 +32,9 @@ var _step := 0.0
 var _still := 0.0
 var _clock := 0.0
 var _seen := Vector3.ZERO
+var _wound_until := 0
+var _flash_pose := -1
+var _wound_materials: Array[StandardMaterial3D] = []
 
 
 static func attach(to: Node3D, ink: Node) -> Node3D:
@@ -68,6 +71,17 @@ func _cut(mesh: ArrayMesh) -> void:
 
 func _ready() -> void:
 	rotation.y = PI
+	for colour: Color in [Woodcut.BONE_COLOR, UiKit.RED, Woodcut.RED_COLOR]:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.no_depth_test = true
+		mat.render_priority = ORDER - 1
+		mat.albedo_color = colour
+		_wound_materials.append(mat)
+	lead.hurt.connect(func(_hp: float) -> void:
+		_wound_until = Time.get_ticks_msec() + 250
+		_flash_wound())
 	for part: MeshInstance3D in lead._model.root.find_children("*", "MeshInstance3D", true, false):
 		part.visible = false
 	var line := _chain()
@@ -101,6 +115,20 @@ func _process(delta: float) -> void:
 	_clock += delta
 	scale = lead._model.root.scale * SCALE
 	_pose(delta)
+	if _flash_pose >= 0:
+		_flash_wound()
+
+
+func _flash_wound() -> void:
+	var pose := -1
+	var remaining := _wound_until - Time.get_ticks_msec()
+	if remaining > 0:
+		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(remaining * 0.012), 0, 2)
+	if _flash_pose == pose:
+		return
+	_flash_pose = pose
+	for drawing in _poses:
+		(drawing.get_child(0) as MeshInstance3D).material_overlay = _wound_materials[pose] if pose >= 0 else null
 
 
 func _pose(delta: float) -> void:

@@ -18,6 +18,7 @@ signal died                # value reached 100
 signal value_changed(value: float)
 ## A Bite landed (UX pass): the Infection it added at once (after gain_multiplier).
 signal bitten(chunk: float)
+signal struck(until: int)
 ## Emitted when an entity with cleanse_rate > 0 has its Cleanse overwhelmed
 ## (base_rate + bonus_rate > cleanse_rate) after previously resisting.
 signal cleanse_broken
@@ -38,6 +39,15 @@ signal ward_broken
 @export var gain_half := 2.5
 @export var ward_at: Array[float] = []
 @export var ward_time := 3.0
+
+## Real-time end of the hit accent, shared by every bar for this target.
+var struck_until := 0
+const HIT_MS := 167
+
+func _mark_hit(amount: float) -> void:
+	if amount > 0.0 and ward_left <= 0.0 and Run.mode == "endless":
+		struck_until = Time.get_ticks_msec() + HIT_MS
+		struck.emit(struck_until)
 
 var ward_left := 0.0
 var _phase := 0
@@ -105,6 +115,7 @@ func bite(chunk: float, rate_bonus: float) -> void:
 	if bites_raise_rate:
 		bonus_rate += eff_bonus * gain_multiplier
 	var gained := chunk * gain_multiplier * chunk_multiplier
+	_mark_hit(gained)
 	if gain_cap > 0.0:
 		_pending += gained
 	else:
@@ -120,6 +131,7 @@ func bite(chunk: float, rate_bonus: float) -> void:
 func catch_plague(rate: float, chunk := 1.0) -> void:
 	if _dead:
 		return
+	_mark_hit(chunk * gain_multiplier)
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
 	if gain_cap > 0.0:
 		_pending += chunk * gain_multiplier
@@ -183,7 +195,18 @@ func _set_value(v: float) -> void:
 	value_changed.emit(value)
 	if value > 0.0 and not _was_infected:
 		_was_infected = true
+		if Run.mode == "endless" and is_inside_tree():
+			var host := get_parent()
+			if (host.is_in_group("townsfolk") or host.is_in_group("indoors")) and not host.is_in_group("crowd") and not host.is_in_group("prey"):
+				host.add_to_group("bitten_townsfolk")
 		infected.emit()
 	if value >= 100.0 and not _dead:
 		_dead = true
+		if is_inside_tree() and get_parent().is_in_group("bitten_townsfolk"):
+			var host := get_parent()
+			var remaining := struck_until - Time.get_ticks_msec()
+			if remaining > 0 and host.is_in_group("townsfolk"):
+				get_tree().create_timer(remaining * 0.001, true, false, true).timeout.connect(host.remove_from_group.bind(&"bitten_townsfolk"))
+			else:
+				host.remove_from_group("bitten_townsfolk")
 		died.emit()

@@ -294,12 +294,14 @@ func _refresh_boss() -> void:
 				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
-	var inf: Node = _boss.get_node_or_null("Infection") if _living(_boss) else null
-	if inf == null or _round_over():
+	var inf: Node = _boss.get_node_or_null("Infection") if is_instance_valid(_boss) else null
+	var final_blow := Run.mode == "endless" and inf != null and int(inf.struck_until) > Time.get_ticks_msec()
+	if inf == null or _round_over() or (not _living(_boss) and not final_blow):
 		_marks.boss_kind = ""
 		return
 	_marks.boss_kind = _boss.dress_kind() if _boss.has_method("dress_kind") else "catcher"
 	_marks.boss_value = float(inf.get("value"))
+	_marks.boss_struck_until = inf.struck_until
 	_marks.boss_net = float(inf.call("net_rate")) if inf.has_method("net_rate") else 0.0
 	_marks.boss_pressure = float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 	var open := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
@@ -342,8 +344,14 @@ func _on_tier_changed(tier: int) -> void:
 	toast("vigilance", TIER_NEWS[clampi(tier, 0, TIER_NEWS.size() - 1)])
 
 
-func _on_lead_hurt(_health: float) -> void:
-	_overlay.flash_hit()
+func _on_lead_hurt(health: float) -> void:
+	if Run.mode == "endless":
+		_overlay.flash_hit(_lead.wound_origin, _lead.global_position)
+		_marks.health = health
+		_marks.max_health = _lead.max_health
+		_marks.wounded.emit(health, _lead.max_health)
+	else:
+		_overlay.flash_hit()
 	_marks.hurt()
 	GameFeel.shake_camera(get_tree(), HIT_SHAKE)
 	GameFeel.hitstop(get_tree(), HITSTOP_TIME, HITSTOP_SCALE, 2)

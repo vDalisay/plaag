@@ -216,12 +216,14 @@ func spawn(kind: String) -> void:
 
 
 func _fallen(kind: String) -> void:
+	GameFeel.hitstop(get_tree(), 0.12, 0.08, 3, GameFeel.Stop.BOSS_DEATH)
 	var actor: Encounter = active[kind]
 	active.erase(kind)
 	going.append(actor)
 	log.append([kind, snappedf(game.director.elapsed - float(actor.get_meta(&"since")), 0.1), actor.taken])
 	if kind != "archangel" and not game.director.has_ended():
-		game.requests.append("Exterminator")
+		var gifts: Array = game.shuffled(func(p: PerkDef) -> bool: return p.rare and not p.cursed)
+		game.grant_trophy(gifts[0][1].id if gifts.size() else "")
 
 
 ## The Archangel has finished dying.

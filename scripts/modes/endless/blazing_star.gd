@@ -79,7 +79,7 @@ func _land(s: Dictionary) -> void:
 	landed += 1
 	var at: Vector3 = s.at
 	if all.lead.position.distance_to(at) < HURTS:
-		all.lead.hit(1.0)
+		all.lead.hit(1.0, at, "Blazing Star")
 	s.zone.retire()
 	s.zone = null
 	var wide: float = RADIUS * all.reach()

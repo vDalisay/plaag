@@ -33,7 +33,7 @@ const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on follow
 const SWING_REACH := 0.6
 const BLOWS := Vector2(0.3, 7.0)  # swings that may land each second, small Colony and large
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
-const TOUCH := 0.5              # health
+const TOUCH := 1.5              # health
 const JAB_REACH := 1.45
 const JAB_AGAIN := 1.5
 const RANK := 0.95              # the Lead Rat cannot come nearer to one of the Watch
@@ -61,7 +61,7 @@ const RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["town_guard"], ""]
 ## What the HUD says the first time one comes, and when the whole town does.
 const ARRIVALS := {"market": "Market day", "pilgrims": "Pilgrims on the road", "flagellants": "The flagellants walk", "mob": "A mob with torches", "guards": "The Watch turns out"}
 const FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "flagellants": "The flagellants, hundreds of them", "mob": "The whole parish, with torches", "guards": "The garrison marches"}
-const HOSTILE := ["mob", "guards"]
+const HOSTILE := ["mob", "guards", "ratters"]
 
 
 class Band extends RefCounted:
@@ -75,6 +75,7 @@ class Band extends RefCounted:
 	var columns := 2
 	var gain := 1.0
 	var total := 0              # came out so far
+	var struck_until := 0
 	var bitten := 0             # of the living
 	var share := 0.0            # how far gone the whole Band is, the dead included
 	var dead := 0
@@ -134,7 +135,7 @@ var _last_kind := ""
 var _last_dead := 0
 var _rate_left := 0.5
 var _half_before := 0
-var _next_feast := 150.0
+var _next_feast := 210.0
 var _flung: Array[Dictionary] = []
 var _meals: Array[Corpse] = []
 var _strikes: Array[Dictionary] = []
@@ -143,6 +144,7 @@ var _strike_gap := 0.0
 var _blows := 0.0
 var _touch_gap := 0.0
 var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
+var _bitten: Dictionary[Person, bool] = {}
 var _look_left := 0.0
 var _surge_breaks := false
 var _clock := 0.0
@@ -192,12 +194,12 @@ func in_sight(p: Vector3, margin := 0.0) -> bool:
 func bitten_near(radius: float, most: int) -> Array:
 	var out := []
 	var r2 := radius * radius
-	for p in people:
+	for p: Person in _bitten:
 		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
-			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at])
+			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at, p.infection.struck_until])
 	for f in _flung:
 		if f.throe > 0.0 and out.size() < most * 2:
-			out.append([f.pos, 1.0, 1.0])
+			out.append([f.pos, 1.0, 1.0, f.struck_until])
 	if out.size() > most:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
 		out.resize(most)
@@ -230,7 +232,7 @@ func count() -> int:
 
 # ------------------------------------------------------------------ who comes
 func wanted() -> int:
-	var minute: float = scene.director.elapsed / 60.0
+	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var i := mini(int(minute), WANT.size() - 2)
 	var base := lerpf(WANT[i], WANT[i + 1], clampf(minute - i, 0.0, 1.0))
 	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness))
@@ -250,7 +252,7 @@ func _direct(delta: float) -> void:
 	_next_band -= delta
 	if _next_band > 0.0:
 		return
-	var minute: float = scene.director.elapsed / 60.0
+	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var coming := 0
 	for band in bands:
 		coming += band.waiting
@@ -270,7 +272,7 @@ func _direct(delta: float) -> void:
 ## Once a minute the whole town comes out for something: three streets at once.
 func _feast() -> void:
 	_next_feast = scene.director.elapsed + dice.randf_range(52.0, 68.0)
-	var minute: float = scene.director.elapsed / 60.0
+	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var kind := _pick_kind(minute)
 	var each := mini((CAP - people.size()) / 3, int(22 + 7 * minute))
 	if each < 8:
@@ -305,7 +307,7 @@ func _pick_kind(minute: float) -> String:
 
 ## Brings a Band of `size` in from a street out of the picture.
 func send(kind: String, size: int) -> bool:
-	var spec: Array = KINDS[kind]
+	var spec: Array = KINDS["mob" if kind == "ratters" else kind]
 	var p := lead.position
 	var ahead: Vector3 = p + colony.heading * 30.0
 	var best := Vector3.INF
@@ -349,7 +351,7 @@ func send(kind: String, size: int) -> bool:
 	bands.append(band)
 	arrivals += 1
 	_last_kind = kind
-	if not seen.has(kind):
+	if not seen.has(kind) and ARRIVALS.has(kind):
 		seen[kind] = scene.director.elapsed
 		scene.get_node("HUD").toast(ARRIVALS[kind])
 	return true
@@ -434,6 +436,9 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		"pilgrims":
 			if band.rank % 7 == 0:
 				p.prop = "cross"
+		"ratters":
+			p.task = Person.LEAD
+			p.prop = "hunter"
 		"mob":
 			# Most beat at the rats; every seventh is after the Lead Rat itself.
 			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
@@ -504,7 +509,16 @@ func _new_person() -> Person:
 	p.add_to_group("townsfolk")  # the director registers whoever enters in this group
 	add_child(p)
 	p.infection.died.connect(_fall.bind(p))
+	p.infection.struck.connect(_band_struck.bind(p))
 	return p
+
+
+func _band_struck(until: int, p: Person) -> void:
+	if p.band:
+		_bitten[p] = true
+		p.band.struck_until = until
+		if p.bitten_at < 0.0:
+			p.bitten_at = _clock
 
 
 func leave(p: Person) -> void:
@@ -522,6 +536,7 @@ func _send_off(p: Person) -> void:
 	p.remove_from_group("townsfolk")
 	p.infection.set_physics_process(false)
 	people.erase(p)
+	_bitten.erase(p)
 	_idle.append(p)
 
 
@@ -531,9 +546,12 @@ func tuck_away(p: Person) -> void:
 	p.remove_from_group("townsfolk")
 	p.infection.set_physics_process(false)
 	people.erase(p)
+	_bitten.erase(p)
 
 
 func bring_back(p: Person) -> void:
+	if p.infection.value > 0:
+		_bitten[p] = true
 	p.add_to_group("townsfolk")
 	if p.infection.slow_rate > 0.0:
 		p.infection.set_physics_process(true)
@@ -572,9 +590,9 @@ func _physics_process(delta: float) -> void:
 	volleys.step(delta)
 	siege.step(delta)
 	minds.tick(delta)
-	# At ward scale keep the twelve authored poses and one travel position
-	# between poses. Steering, wounds, projectiles and the siege keep ticking.
-	var drawing := floori(_clock * 24.0)
+	# At ward scale submit the twelve authored poses. Closer views also
+	# show travel between poses. Steering, wounds and projectiles keep ticking.
+	var drawing := floori(_clock * (12.0 if scene._camera.size >= 55.0 else 24.0))
 	var redraw: bool = figures != null and (scene._camera.size < 36.0 or drawing != _last_drawing)
 	_last_drawing = drawing
 	if redraw:
@@ -757,7 +775,7 @@ func touch(from: Vector3) -> void:
 	if lead._invulnerable_left > 0.0 or lead.is_dead:
 		return
 	touches += 1
-	lead.hit(TOUCH)
+	lead.hit(TOUCH, from, "armed jab")
 	lead.knockback(from, 1.5)
 	InkEffects.play(get_tree(), &"stomp", lead.position)
 
@@ -858,7 +876,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, 1.0 + floorf(late() / 2.5))
+			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, 1.5 + floorf(late() / 2.5))
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)
@@ -961,7 +979,7 @@ func _fall(p: Person) -> void:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "struck_until": p.infection.struck_until})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
@@ -1061,6 +1079,7 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	var plague := 0.0
 	if sick > 0.0:
 		if p.bitten_at < 0.0:
+			_bitten[p] = true
 			p.bitten_at = _clock
 		# The Bite shows at once and black, then settles to how far gone they are.
 		plague = maxf(0.42 + sick * 0.0055, 0.95 - (_clock - p.bitten_at) * 2.0)

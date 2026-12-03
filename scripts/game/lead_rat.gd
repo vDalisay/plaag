@@ -240,7 +240,8 @@ func _build_eyes() -> void:
 
 
 func _update_eyes(delta: float) -> void:
-	if _eye_mat == null:
+	# Endless hides the rig's eyes when its cut figure takes over.
+	if _eye_mat == null or (Run.mode == "endless" and not _eye_nodes[0].visible):
 		return
 	_eye_t += delta
 	var prog := eye_charge()
@@ -815,13 +816,14 @@ func _kill_move_tween() -> void:
 
 # ---------------------------------------------------------------------- hits
 ## Takes `damage` from the health pool (then a short invulnerability).
-func hit(damage := 1.0) -> void:
+func hit(damage := 1.0, _origin := Vector3.INF, _cause := "") -> void:
 	if god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
 		return
 	health = maxf(health - damage, 0.0)
 	_flash_ring()
-	GameFeel.flash(get_tree(), _visual, Color(1.0, 0.94, 0.84), 0.20)
-	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3)
+	if Run.mode != "endless":
+		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.94, 0.84), 0.20)
+	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3, GameFeel.Stop.WOUND)
 	var c := _get_colony()
 	if c:
 		c.on_lead_wounded()
@@ -857,7 +859,7 @@ func _update_invulnerable(delta: float) -> void:
 	if _invulnerable_left <= 0.0:
 		return
 	_invulnerable_left = maxf(_invulnerable_left - delta, 0.0)
-	_visual.visible = UiKit.reduce_motion() or _invulnerable_left <= 0.0 or fmod(_invulnerable_left, 0.12) > 0.05
+	_visual.visible = Run.mode == "endless" or UiKit.reduce_motion() or _invulnerable_left <= 0.0 or fmod(_invulnerable_left, 0.12) > 0.05
 
 
 ## Squashes flat on the spot. The tween keeps running while the Round-end

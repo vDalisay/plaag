@@ -68,6 +68,7 @@ var _seen := {}
 var _held: Array[Array] = []
 ## The ground in view, and the solid ink on it (m2).
 var _view := Rect2()
+var _warning_scale := 1.0
 var _spent := 0.0
 
 
@@ -217,6 +218,7 @@ func _look(tree: SceneTree) -> void:
 	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL or absf(cam.global_basis.z.y) < 0.1:
 		_view = Rect2()
 		return
+	_warning_scale = cam.size / 24.85 if Run.mode == "endless" else 1.0
 	var eye := cam.global_position - cam.global_basis.z * (cam.global_position.y / cam.global_basis.z.y)
 	var pane := Vector2(tree.root.get_viewport().get_visible_rect().size)
 	var across := Vector2(cam.size * pane.x / maxf(1.0, pane.y), cam.size / absf(cam.global_basis.z.y))
@@ -312,7 +314,10 @@ func _write(mm: MultiMesh, i: int, kind: int, at: Vector3, yaw: float, radius: f
 	var b := Basis(Vector3.UP, yaw)
 	mm.set_instance_transform(i, Transform3D(Basis(b.x * wide, b.y, b.z * wide), at))
 	mm.set_instance_color(i, Color(ink.r, ink.g, ink.b, half / PI))
-	mm.set_instance_custom_data(i, Color(kind, t, seed, radius))
+	# The quad sets the actual danger boundary. The print density sets the
+	# stroke width in it. Keep the existing cuts legible as the view rises.
+	var print_radius := radius / _warning_scale if mm == _warnings.mm else radius
+	mm.set_instance_custom_data(i, Color(kind, t, seed, print_radius))
 
 
 func _move(s: Sheet, from: int, to: int) -> void:

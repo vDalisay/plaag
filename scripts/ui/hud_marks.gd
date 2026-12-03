@@ -6,6 +6,8 @@
 class_name HudMarks
 extends Control
 
+signal wounded(current: float, maximum: float)
+
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const UNIT := 2.0 / 3.0
 const ROW_SHOW := 2.6
@@ -43,6 +45,7 @@ var _ribs_pop := 0.0
 # The Exterminator
 var boss_kind := ""        # "", "catcher" or "doctor"
 var boss_value := 0.0      # 0..100
+var boss_struck_until := 0
 var boss_pressure := 0.0   # 0..1
 var boss_open := false     # overwhelmed: the Infection sticks
 var boss_net := 0.0
@@ -50,6 +53,7 @@ var _boss_alpha := 0.0
 var _boss_drawn := "catcher"
 var _boss_pop := 0.0
 var _t := 0.0
+var _last_drawing := -1
 
 
 func _init() -> void:
@@ -111,7 +115,11 @@ func _process(delta: float) -> void:
 	if boss_kind != "":
 		_boss_drawn = boss_kind
 	_boss_alpha = move_toward(_boss_alpha, 1.0 if boss_kind != "" else 0.0, delta / FADE)
-	queue_redraw()
+	var camera := get_viewport().get_camera_3d()
+	var drawing := floori(Time.get_ticks_msec() * 0.024)
+	if Run.mode != "endless" or camera == null or camera.size < 55.0 or drawing != _last_drawing:
+		queue_redraw()
+	_last_drawing = drawing
 
 
 func _draw() -> void:
@@ -143,7 +151,8 @@ func _draw_boss() -> void:
 	var face := at - Vector2(31, 35) * (head - HEAD) * 0.5
 	if boss_open and not UiKit.reduce_motion() and fmod(_t, 0.5) < 0.25:
 		face.x += 1.5
-	Woodcut.draw(self, _boss_drawn, face, head, tint)
+	var struck := boss_struck_until > Time.get_ticks_msec()
+	Woodcut.draw(self, _boss_drawn, face, head, tint.lerp(Color(Woodcut.RED_COLOR, _boss_alpha), 0.32) if struck else tint)
 	# The bubo swells as the swarm presses on him, and stands open when he breaks.
 	var b := HEAD * (0.8 + 1.0 * (1.0 if boss_open else clampf(boss_pressure, 0.0, 1.0)))
 	var neck := face + Vector2(17.0 if _boss_drawn == "catcher" else 22.0, 24.0) * head
@@ -151,7 +160,7 @@ func _draw_boss() -> void:
 	# The Infection gauge: a cut slot that fills red.
 	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
 	var th := 10.0 * UNIT
-	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha)
+	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha, struck)
 	if boss_net < -0.05 and not boss_open and boss_value > 0.5:
 		# Cleanse: bone nicks crawl back along the fill.
 		var fill := track * clampf(boss_value / 100.0, 0.0, 1.0)
@@ -162,7 +171,7 @@ func _draw_boss() -> void:
 
 
 ## A hand-cut gauge: bone rim, ink frame, bone slot, red fill.
-func _bar(at: Vector2, w: float, h: float, share: float, alpha: float) -> void:
+func _bar(at: Vector2, w: float, h: float, share: float, alpha: float, struck: bool) -> void:
 	var rim := 2.3
 	var inset := 1.6
 	if EnemyInk.on:
@@ -171,9 +180,9 @@ func _bar(at: Vector2, w: float, h: float, share: float, alpha: float) -> void:
 	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(EnemyInk.mark() if EnemyInk.on else Woodcut.BONE_COLOR, alpha))
 	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
 	if share < 1.0:
-		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(Woodcut.BONE_COLOR, alpha))
+		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(Woodcut.RED_COLOR if struck else Woodcut.BONE_COLOR, alpha))
 	if share > 0.0:
-		_quad(at + Vector2.ONE * inset, maxf(3.0, (w - inset * 2.0) * share), h - inset * 2.0, Color(Woodcut.RED_COLOR, alpha))
+		_quad(at + Vector2.ONE * inset, maxf(3.0, (w - inset * 2.0) * share), h - inset * 2.0, Color(Woodcut.BONE_COLOR if struck else Woodcut.RED_COLOR, alpha))
 
 
 ## A strip with a bowed edge and a slanted end, so it never looks ruled.

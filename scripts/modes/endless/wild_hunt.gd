@@ -117,7 +117,7 @@ func _ride(h: Dictionary, delta: float, stacks: int) -> void:
 		for row: Array in PACK:
 			if absf(run - float(row[0]) - along) < 1.2 and absf(lead_off.z - float(row[1])) < 1.5:
 				h.bitten = true
-				all.lead.hit(1.0)
+				all.lead.hit(1.0, h.at, "Wild Hunt")
 				break
 	h.beat -= delta
 	if h.beat > 0.0:

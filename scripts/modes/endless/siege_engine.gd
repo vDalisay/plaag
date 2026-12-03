@@ -459,7 +459,7 @@ func _step_swarms(delta: float) -> void:
 			s.bite = 0.5
 			crowd.colony.hit_followers_in_circle(s.at, SWARM_REACH, true, 1.0)
 			if crowd.lead.position.distance_to(s.at) < SWARM_REACH * 0.75 and not crowd.lead.is_hidden:
-				crowd.lead.hit(0.5)
+				crowd.lead.hit(0.5, s.at, "hive")
 
 
 # ------------------------------------------------------------------ how it ends

@@ -81,7 +81,7 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 	var out := {"evolved": 0.0, "woke": 0.0, "form": ""}
 	var banked := 0
 	var level := 0
-	var next_hand := 0.0
+	var next_hand: float = game.FIRST_HAND
 	var next_mark: float = LANDMARK[0]
 	var next_trophy: float = TROPHY[0]
 	var next_altar: float = ALTAR[0]
@@ -120,7 +120,7 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 			game.current_offer = "Blight %d" % (level - banked)
 			game.offer_about = ""
 			game.hands += 1
-			next_hand = t + minf(game.GAP_MOST, game.GAP_FIRST + game.GAP_STEP * game.hands)
+			next_hand = t + game.HAND_GAP
 			_pick(picks, out, t)
 		if out.woke > 0.0:
 			break

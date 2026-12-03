@@ -883,15 +883,12 @@ func _wear(t: Trophy, delta: float) -> void:
 			t.drop += delta
 			if t.drop > 0.5:
 				t.state = "lies"
-				t.left = 2.6 if t.of_boss else 45.0
+				t.left = 45.0
 				taken.boss += int(t.of_boss)
 				InkEffects.play(get_tree(), &"stomp", t.at)
 		"lies":
 			var gap := t.at.distance_to(lead.position)
-			if t.of_boss:
-				if t.left <= 0.0:
-					_unwear(t)
-			elif gap < TAKE and not lead.is_dead and not scene.picker.visible and _asked == null:
+			if gap < TAKE and not lead.is_dead and not scene.picker.visible and _asked == null:
 				_take(t)
 			elif t.left <= 0.0 and gap > 20.0 or gap > 90.0:
 				_unwear(t)
@@ -903,13 +900,7 @@ func _wear(t: Trophy, delta: float) -> void:
 func _take(t: Trophy) -> void:
 	t.state = "taken"
 	t.left = 0.30
-	var perk: PerkDef = scene.perks[t.perk]
-	if scene.open_perk(perk):
-		scene._chosen(t.perk)
-		scene.lean.pull(t.family, scene.RITE_PULL)
-		scene.get_node("HUD").toast(perk.title)
-	else:
-		scene.director.bones += 3
+	scene.grant_trophy(t.perk)
 	InkEffects.play(get_tree(), &"endless_litter", t.at)
 	GameFeel.hitstop(get_tree(), 0.06, 0.2, 1)
 

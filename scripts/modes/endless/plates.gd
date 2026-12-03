@@ -400,9 +400,9 @@ func _draw_death(k: float) -> void:
 		var from := at - dir * long
 		var to := at - dir * long + dir * long * 2.0 * reach
 		var wide := 13.0 * k * (1.0 - gone)
-		_slash(from, to, wide + 5.0 * k * (1.0 - gone), Woodcut.INK_COLOR)
-		_slash(from, to, wide + 2.5 * k * (1.0 - gone), Woodcut.BONE_COLOR)
-		_slash(from, to, wide * 0.8, Woodcut.RED_COLOR)
+		Woodcut.slash(self, from, to, wide + 5.0 * k * (1.0 - gone), Woodcut.INK_COLOR)
+		Woodcut.slash(self, from, to, wide + 2.5 * k * (1.0 - gone), Woodcut.BONE_COLOR)
+		Woodcut.slash(self, from, to, wide * 0.8, Woodcut.RED_COLOR)
 	# The crown comes off, turns over and lies still.
 	if t > 0.25:
 		var fall := clampf(_pose(t - 0.25) / 0.62, 0.0, 1.0)
@@ -427,9 +427,3 @@ func _crown(at: Vector2, r: float, turn: float) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _slash(from: Vector2, to: Vector2, wide: float, ink: Color) -> void:
-	if wide <= 0.3 or from.distance_squared_to(to) < 4.0:
-		return
-	var side := (to - from).normalized().orthogonal() * wide
-	var mid := from.lerp(to, 0.45)
-	draw_colored_polygon(PackedVector2Array([from, mid + side, to, mid - side * 0.75]), ink)

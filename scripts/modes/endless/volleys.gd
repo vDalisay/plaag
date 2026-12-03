@@ -120,7 +120,7 @@ func _strike(patch: Dictionary, at: Vector3) -> void:
 	var hurt := damage()
 	Impact.boom(crowd.colony, at, RADIUS, RADIUS + 0.4, 1.1, 0.0, int(hurt - 1.0) * 3)
 	if pierced and not lead.is_dead and not lead.is_hidden:
-		lead.call("hit", hurt)
+		lead.call("hit", hurt, at, "arrow")
 
 
 func _foot(patch: Dictionary, k: int) -> Vector3:

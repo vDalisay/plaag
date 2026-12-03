@@ -6,7 +6,11 @@ const UNIT := 2.0 / 3.0
 
 var fill := 0.0
 ## Levels waiting for the next hand: a drop each above the line.
-var banked := 0
+var banked := 0:
+	set(value):
+		if banked != value:
+			banked = value
+			queue_redraw()
 var level := 0:
 	set(v):
 		if v > level:
@@ -20,9 +24,12 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 func _process(delta: float) -> void:
+	var was_flashing := _flash > 0.0
+	var old_edge := roundi(_shown * (size.x - 40.0))
 	_flash = maxf(0.0, _flash - delta * 2.0)
 	_shown = fill if fill < _shown else lerpf(_shown, fill, 1.0 - exp(-10.0 * delta))
-	queue_redraw()
+	if was_flashing or old_edge != roundi(_shown * (size.x - 40.0)):
+		queue_redraw()
 
 func _draw() -> void:
 	var y := size.y - 10.0

@@ -69,7 +69,7 @@ func _drop(later: float) -> void:
 func _land(cow: Dictionary) -> void:
 	var at: Vector3 = cow.at
 	if arms.lead.position.distance_to(at) < RADIUS * 0.5:
-		arms.lead.hit(1.0)
+		arms.lead.hit(1.0, at, "Siege Cow")
 	cow.zone.retire()
 	cow.zone = null
 	var wide: float = RADIUS * arms.reach()
