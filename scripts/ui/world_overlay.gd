@@ -466,7 +466,7 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	var found := _edge(cam, boss.global_position + Vector3.UP * 1.0)
 	if found.is_empty():
 		return
-	var tip: Vector2 = found[0]
+	var tip: Vector2 = _clear_of_corners(found[0])
 	var dir: Vector2 = found[1]
 	if not UiKit.reduce_motion():
 		tip += dir * 3.0 * sin(floorf(_time * 12.0) * 0.5)
@@ -489,7 +489,7 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 	if boss:
 		var own := _edge(cam, boss.global_position + Vector3.UP * 1.0)
 		if own.size():
-			taken.append(own[0])
+			taken.append(_clear_of_corners(own[0]))
 	for mark: Array in host.call("edge_marks"):
 		var found := _edge(cam, mark[0])
 		if found.is_empty():

@@ -141,13 +141,16 @@ func step(delta: float) -> void:
 
 func muster() -> bool:
 	var p: Vector3 = crowd.lead.position
+	# Late ones are as often set up out of the picture, where they come from.
+	var yonder := late() > 1.0 and _dice.randf() < 0.6
+	var reach := _dice.randf_range(34.0, 40.0) if yonder else _dice.randf_range(19.0, 27.0)
 	var best := Vector3.INF
 	var best_score := INF
 	var shown: Rect2 = crowd.view.grow(6.0)
 	for cell: Vector2i in crowd.scene.chunks:
 		var end := Vector3(cell.x, 0, cell.y) * 28.0
 		var off := end - p
-		if off.length() < 20.0 or off.length() > 62.0 or shown.has_point(Vector2(end.x, end.z)) or crowd.colony.nav.is_blocked_xy(end.x, end.z):
+		if off.length() < maxf(20.0, reach + 2.0) or off.length() > 62.0 or shown.has_point(Vector2(end.x, end.z)) or crowd.colony.nav.is_blocked_xy(end.x, end.z):
 			continue
 		# From the side, so that it stands beside the picture and not under it.
 		var score := off.length() - 14.0 * absf(off.normalized().x) - 8.0 * off.normalized().dot(crowd.colony.heading) + _dice.randf() * 12.0
@@ -175,8 +178,7 @@ func muster() -> bool:
 	e.band = band
 	e.at = best
 	e.flip = p.x < best.x
-	# The later, the further off, and wheeled in with the arm already down.
-	e.reach = _dice.randf_range(19.0, 27.0) + minf(13.0, 4.5 * late())
+	e.reach = 64.0 if yonder else reach
 	crowd.bands.append(band)
 	engines.append(e)
 	if not _seen:

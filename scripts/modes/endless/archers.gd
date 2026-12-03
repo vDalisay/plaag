@@ -120,12 +120,14 @@ func muster() -> bool:
 	var ends: Array[Vector3] = crowd.scene._spawner.gates().duplicate()
 	for cell: Vector2i in crowd.scene.chunks:
 		ends.append(Vector3(cell.x, 0, cell.y) * 28.0)
+	var late: float = crowd.volleys.minute() - 4.5
+	var stand := _dice.randf_range(FAR.x, FAR.y) if _dice.randf() < clampf(late * 0.3, 0.0, 0.7) else 0.0
 	var best := Vector3.INF
 	var best_score := INF
 	var shown: Rect2 = crowd.view.grow(3.5)
 	for end in ends:
 		var off := end - p
-		if off.length() < 20.0 or off.length() > 58.0 or shown.has_point(Vector2(end.x, end.z)) or crowd.colony.nav.is_blocked_xy(end.x, end.z):
+		if off.length() < maxf(20.0, stand + 3.0) or off.length() > 60.0 or shown.has_point(Vector2(end.x, end.z)) or crowd.colony.nav.is_blocked_xy(end.x, end.z):
 			continue
 		var score := off.length() + _dice.randf() * 14.0 - 8.0 * off.normalized().dot(crowd.colony.heading)
 		for c in companies:
@@ -136,9 +138,7 @@ func muster() -> bool:
 	if not best.is_finite():
 		return false
 	var c := _company(STREET)
-	var late: float = crowd.volleys.minute() - 4.5
-	if _dice.randf() < clampf(late * 0.3, 0.0, 0.65):
-		c.stand = _dice.randf_range(FAR.x, FAR.y)
+	c.stand = stand
 	c.anchor = best
 	c.band.anchor = best
 	c.band.home = best
