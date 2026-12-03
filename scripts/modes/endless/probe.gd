@@ -638,12 +638,24 @@ func _tableau(t: float) -> void:
 		if not captures.has(stage):
 			captures[stage] = true
 			_expose(stage)
-	if kind == "bonfire" and t > 0.0 and rite_site.state == "stands" and rite_site.thrown < floori(t * 4.0):
-		for p in game.crowd.people:
-			if p.band.host == null and not p.held and p.is_in_group("townsfolk"):
-				p.position = rite_site.at + Vector3.RIGHT.rotated(Vector3.UP, rite_site.thrown * 2.4) * 4.5
-				p.infection.catch_plague(0.0, 100000.0)
+	if kind == "bonfire" and not captures.has("carried"):
+		for body: Dictionary in game.rites._thrown:
+			if body.site == rite_site and body.t > 0.22 and body.t < 0.48:
+				captures.carried = true
+				_expose("bonfire_carried")
 				break
+	if kind == "bonfire" and t > 0.0 and rite_site.state == "stands" and rite_site.thrown < floori(t * 4.0):
+		var victim: Node3D
+		for p in game.crowd.people:
+			if p.band.host != null or p.held or not p.is_in_group("townsfolk"):
+				continue
+			if not victim or p.position.distance_squared_to(rite_site.at) < victim.position.distance_squared_to(rite_site.at):
+				victim = p
+		if victim:
+			if victim.position.distance_to(rite_site.at) > game.rites.PYRE_REACH:
+				var k: int = rite_site.thrown
+				victim.position = rite_site.at + Vector3((-1 if k % 3 else 1) * (4.0 + k % 4), 0, (k * 7 % 9) * 0.65 - 2.0)
+			victim.get_node("Infection").catch_plague(0.0, 100000.0)
 	if kind == "landmark" and rite_site.sent and t > 2.0:
 		for p in game.crowd.people.duplicate():
 			if p.band == rite_site.band:
