@@ -5,6 +5,7 @@ extends Node3D
 ## company that is dead or broken stops shooting.
 
 const Impact := preload("res://scripts/game/impact.gd")
+const CutFigures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Archers := preload("res://scripts/modes/endless/archers.gd")
 const FROM := 200.0             # seconds
 const RADIUS := 1.35
@@ -185,26 +186,41 @@ func forget(company: RefCounted) -> void:
 func draw() -> void:
 	for patch in _patches:
 		if patch.loosed:
-			_draw_patch(patch, 1.0 - clampf(floorf(float(patch.left) * 24.0) / 24.0 / FLIGHT, 0.0, 1.0))
+			var t := 1.0 - clampf(floorf(float(patch.left) * 24.0) / 24.0 / FLIGHT, 0.0, 1.0)
+			if t >= 1.0:
+				_draw_standing(patch)
+			else:
+				_draw_patch(patch, t)
 	for patch in _stuck:
-		_draw_patch(patch, 1.0)
+		_draw_standing(patch)
+
+
+func _draw_standing(patch: Dictionary) -> void:
+	if not crowd.in_sight(patch.at, RADIUS + 2.0):
+		return
+	if not patch.has("standing"):
+		var arrows: Array[Transform3D] = []
+		for k in ARROWS:
+			var foot := _foot(patch, k)
+			var way := foot - (patch.from[k] as Vector3)
+			var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
+			var stray := Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.18
+			var lean := (Vector3(way.x, 0, way.z).normalized() * -0.62 + Vector3.UP + stray).normalized()
+			var shaft := lean * (1.9 + 0.3 * sin(a * 7.0))
+			arrows.append(CutFigures.bar_pose(foot + shaft * 0.9, foot - shaft * 0.1, 1.0))
+		patch.standing = arrows
+	for xf: Transform3D in patch.standing:
+		archers.figures.place("arrow", xf)
 
 
 func _draw_patch(patch: Dictionary, t: float) -> void:
 	var figures: Node = archers.figures
 	for k in ARROWS:
-		var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
 		var foot := _foot(patch, k)
 		var start: Vector3 = patch.from[k]
 		var way := foot - start
 		var flat := Vector3(way.x, 0, way.z)
 		var tall := 5.0 + flat.length() * 0.22
-		# Steep enough at the end to stand in the cobbles.
-		var long := 1.9 + 0.3 * sin(a * 7.0)
-		if t >= 1.0:
-			var lean := (flat.normalized() * -0.62 + Vector3.UP + Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.18).normalized()
-			figures.bar("arrow", foot + lean * long * 0.9, foot - lean * long * 0.1, 1.0)
-			continue
 		var u := clampf(t * 1.06 - 0.03 * (k % 3), 0.0, 1.0)
 		var at := _on_arc(start, foot, tall, u)
 		var next := _on_arc(start, foot, tall, minf(1.06, u + 0.04))

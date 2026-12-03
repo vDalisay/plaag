@@ -11,6 +11,7 @@ const INK := Color("191512")
 var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
+var _drawn := {}                # transforms last sent to each batch slot
 
 
 func ink(tint: Color, rim_tint: Color, width: float, tones := true) -> ShaderMaterial:
@@ -56,6 +57,8 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	_pools[key] = mm
 	_counts[key] = 0
 	_slots[key] = slots
+	var poses: Array[Transform3D] = []
+	_drawn[key] = poses
 
 
 func begin() -> void:
@@ -66,7 +69,13 @@ func begin() -> void:
 func place(key: String, xf: Transform3D) -> void:
 	var n: int = _counts[key]
 	if n < int(_slots[key]):
-		(_pools[key] as MultiMesh).set_instance_transform(n, xf)
+		var last: Array[Transform3D] = _drawn[key]
+		if n >= last.size():
+			last.append(xf)
+			(_pools[key] as MultiMesh).set_instance_transform(n, xf)
+		elif xf != last[n]:
+			last[n] = xf
+			(_pools[key] as MultiMesh).set_instance_transform(n, xf)
 		_counts[key] = n + 1
 
 
@@ -75,10 +84,18 @@ func bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 	var along := to - from
 	if along.length_squared() < 0.0001:
 		return
-	var up := Vector3.UP if absf(along.normalized().y) < 0.95 else Vector3.RIGHT
-	place(key, Transform3D(Basis.looking_at(along, up) * Basis.from_scale(Vector3(width, width, along.length())), (from + to) * 0.5))
+	place(key, bar_pose(from, to, width))
+
+
+static func bar_pose(from: Vector3, to: Vector3, width: float) -> Transform3D:
+	var along := to - from
+	var length := along.length()
+	var up := Vector3.UP if absf(along.y) < length * 0.95 else Vector3.RIGHT
+	return Transform3D(Basis.looking_at(along, up) * Basis.from_scale(Vector3(width, width, length)), (from + to) * 0.5)
 
 
 func finish() -> void:
 	for key: String in _pools:
-		(_pools[key] as MultiMesh).visible_instance_count = _counts[key]
+		var mm: MultiMesh = _pools[key]
+		if mm.visible_instance_count != _counts[key]:
+			mm.visible_instance_count = _counts[key]

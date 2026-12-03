@@ -583,6 +583,7 @@ func _physics_process(delta: float) -> void:
 	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
 	var behind := view.grow(KEEP_BEHIND)
+	var drawn_view := view.grow(4.0)
 	minds.prepare_room(delta)
 	for p: Person in people.duplicate():
 		if p.state == Person.AWAY:
@@ -601,10 +602,11 @@ func _physics_process(delta: float) -> void:
 				var away := p.position - lead.position
 				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
 					far.append(p)
-		p.position += p.velocity * delta
+		if p.velocity != Vector3.ZERO:
+			p.position += p.velocity * delta
 		if bosses.size() > 0:
 			minds.make_room(p, delta)
-		if redraw:
+		if redraw and drawn_view.has_point(Vector2(p.position.x, p.position.z)):
 			_draw_person(p, pose_clock)
 	_stand_in_the_way(delta)
 	for p in far:
@@ -1006,8 +1008,6 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 
 
 func _draw_person(p: Person, pose_clock: int) -> void:
-	if not in_sight(p.position, 4.0):
-		return
 	var pose := Figures.IDLE
 	var moving := p.velocity.length_squared()
 	var lean := 0.0
