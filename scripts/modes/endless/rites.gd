@@ -615,7 +615,7 @@ func _pay(s: Site) -> bool:
 	_given.clear()
 	for k in s.price:
 		var side := 1.0 if k % 2 else -1.0
-		var lip := s.at + Vector3(side * (2.75 + 0.18 * (k % 3)), 0, 1.55)
+		var lip := s.at + Vector3(side * (3.4 + 0.18 * (k % 3)), 0, 0.65)
 		_given.append({"id": order[k][1], "lip": lip, "time": -k * minf(0.24, 3.8 / s.price)})
 	s.state = "pays"
 	s.progress = 0
@@ -627,15 +627,18 @@ func _draw_offerings(s: Site, calm: bool) -> void:
 	for rat in _given:
 		if not rat.has("walk"):
 			continue
+		var side := signf(float(rat.lip.x) - s.at.x)
 		if rat.time < rat.walk:
 			var towards: Vector3 = (rat.lip - rat.from).slide(Vector3.UP)
 			var facing := Basis.looking_at(towards) if towards.length_squared() > 0.001 else Basis.IDENTITY
 			var carrier := Transform3D(facing.scaled(Vector3.ONE * 1.25), colony.sim.rat_position(rat.id) + Vector3.UP * 0.48)
 			figures.place("offering%d" % (floori(rat.time * 12.0) % 4), carrier)
 			figures.place("offering_cloth", carrier)
+			if not marks.offering_heads.has(side):
+				marks.offering_heads[side] = carrier.origin
 			continue
 		var u := clampf(floorf((rat.time - rat.walk) * 12.0) / 7.0, 0.0, 1.0)
-		var end := s.at + Vector3(0, 1.27, 0.62)
+		var end := s.at + Vector3(side * 0.88, 1.27, 0.62)
 		var at: Vector3 = (rat.lip as Vector3).lerp(end, u)
 		at.y += (0.32 if calm else 1.02) * sin(u * PI)
 		var forward: Vector3 = (end - (rat.lip as Vector3)).slide(Vector3.UP).normalized()
@@ -643,6 +646,8 @@ func _draw_offerings(s: Site, calm: bool) -> void:
 		var lifted := Transform3D(pose.scaled(Vector3.ONE * 1.25), at)
 		figures.place("offering%d" % (int(u * 6.0) % 4), lifted)
 		figures.place("offering_cloth", lifted)
+		if not marks.offering_heads.has(side):
+			marks.offering_heads[side] = at
 
 
 ## Perks of a family an Altar could give now.
@@ -1100,6 +1105,7 @@ func _draw(delta: float) -> void:
 	if camera == null:
 		return
 	figures.begin()
+	marks.offering_heads.clear()
 	movement.show_travel(figures)
 	RenderingServer.global_shader_parameter_set(&"endless_lead_at", lead.position + Vector3.UP * lead._visual.position.y)
 	var beat := floori(_clock * 12.0)

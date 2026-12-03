@@ -7,6 +7,7 @@ const INSET := Vector2(54, 52)
 const APART := 74.0
 
 var rites: Node3D
+var offering_heads := {}  # Leading live Adult on each side of the slab, at this drawing.
 
 
 func _ready() -> void:
@@ -22,6 +23,12 @@ func _draw() -> void:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var taken: Array[Vector2] = []
 	var u := size.y / 720.0
+	for side: float in offering_heads:
+		var foot := local * cam.unproject_position(offering_heads[side])
+		var scale_ := 0.50 * u
+		var box := Woodcut.size("rat") * scale_
+		var at := foot + Vector2(-box.x if side < 0.0 else 0.0, -box.y - 7.0 * u)
+		Woodcut.draw(self, "rat", at, scale_)
 	var words: String = rites.quest_line()
 	if words != "":
 		var font := UiKit.display_font()
