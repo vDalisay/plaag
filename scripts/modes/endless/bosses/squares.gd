@@ -12,6 +12,8 @@ func prepare(game: Node) -> Vector3:
 		return waiting
 	var lead: Vector3 = game._rat.position
 	var forward: Vector3 = game._colony.heading
+	if forward.length_squared() < 0.1:
+		forward = Vector3.FORWARD
 	for turn in 16:
 		var dir := forward.rotated(Vector3.UP, turn * 2.4)
 		var ahead := lead + dir * (32.0 + 14.0 * floori(turn / 8.0))
@@ -24,7 +26,10 @@ func prepare(game: Node) -> Vector3:
 			continue
 		var rect := Rect2(middle - SIZE * 0.5, SIZE)
 		for c: Vector2i in cells:
-			parcels[c] = rect
+			if not parcels.has(c):
+				parcels[c] = []
+			if not parcels[c].has(rect):
+				parcels[c].append(rect)
 			if game.chunks.has(c):
 				open(game, c, game.chunks[c])
 		waiting = Vector3(middle.x, 0, middle.y)
@@ -41,7 +46,11 @@ func take(game: Node) -> Vector3:
 func open(game: Node, cell: Vector2i, chunk: Node) -> void:
 	if not parcels.has(cell):
 		return
-	var rect: Rect2 = parcels[cell]
+	for rect: Rect2 in parcels[cell]:
+		_clear(game, chunk, rect)
+
+
+func _clear(game: Node, chunk: Node, rect: Rect2) -> void:
 	for lot: Dictionary in chunk._houses:
 		var p: Vector3 = lot.root.global_position
 		if rect.grow(2.0).has_point(Vector2(p.x, p.z)):
@@ -76,3 +85,20 @@ static func fell(game: Node, inside: Callable) -> void:
 		var house: House = lot.house
 		if not house.fallen and inside.call(lot.root.global_position):
 			game.effects.arms.titan.fell(house)
+
+
+## Existing street paper under the outer lots while the buildings stream in.
+var paving_ahead := {}
+func pave_ahead(game: Node) -> void:
+	for c: Vector2i in paving_ahead.keys():
+		if game.chunks.has(c) or (not game.pending.has(c) and (not game.active or game.active.coordinate != c)):
+			paving_ahead[c].queue_free()
+			paving_ahead.erase(c)
+	for c: Vector2i in game.pending:
+		if paving_ahead.has(c):
+			continue
+		var paper := Node3D.new()
+		game.add_child(paper)
+		paper.position.y = -0.035
+		game.Chunk.StreetGround.lay(paper, "street", Vector3(c.x, 0, c.y) * game.Chunk.SIZE, 1, [], game.Chunk.SIZE)
+		paving_ahead[c] = paper

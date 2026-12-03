@@ -325,7 +325,7 @@ func _king(delta: float, strike: bool) -> void:
 		var tide = arms.titan.god
 		rest += tide.heading.cross(Vector3.UP) * (wheel() + tide.width * 0.5 + 2.0)
 	king_at = king_at.lerp(rest, 1.0 - exp(-7.0 * delta))
-	if not tide_active:
+	if not tide_active and before.distance_to(rest) < hub():
 		king_at = rest + (king_at - rest).limit_length(hub() * 0.34)
 	var moved := (king_at - before) / maxf(delta, 0.001)
 	moved.y = 0.0
