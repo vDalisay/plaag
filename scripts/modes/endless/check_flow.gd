@@ -39,9 +39,7 @@ func _ready() -> void:
 
 func revisit() -> void:
 	scene._rat.god_mode = true
-	scene.next_marker = INF
 	scene._reserve(Vector3.RIGHT)
-	scene.next_marker = INF
 	var cell: Vector2i = scene.unvisited.keys()[0]
 	var center := Vector3(cell.x, 0, cell.y) * 28.0
 	var kind: String = scene.reservations[cell]
@@ -50,8 +48,15 @@ func revisit() -> void:
 	await wait_seconds(7)
 	check(scene.chunks.has(cell) and scene.chunks[cell].kind == kind, "Reserved chunk loaded")
 	var rerolls: int = scene.rerolls
-	scene._rat.position = center
-	await wait_seconds(0.4)
+	var keepers := []
+	for p in scene.crowd.people:
+		if p.band.kind == "keepers":
+			keepers.append(p)
+	check(keepers.size() >= 5, "Landmark has keepers")
+	check(not scene.fallen.has(cell), "Landmark stands with its keepers")
+	for p in keepers:
+		p.infection.catch_plague(0.0, 100000.0)
+	await wait_seconds(0.6)
 	check(scene.fallen.has(cell) and not scene.unvisited.has(cell), "Landmark fell")
 	check(scene.rerolls == rerolls + 1 and scene.current_offer == "Landmark", "Landmark choice and reroll")
 	for i in 6:
@@ -72,6 +77,7 @@ func revisit() -> void:
 
 func exercise() -> void:
 	reparent(get_tree().root)
+	scene.rites.paused = true
 	await wait_seconds(1)
 	if "--landmark-check" in OS.get_cmdline_user_args():
 		await revisit()

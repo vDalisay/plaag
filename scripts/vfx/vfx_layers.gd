@@ -26,6 +26,8 @@ const LIFT_MOST := 16.0
 # ---- printed marks: render priority (the page is 0)
 ## The Colony's areas: waves, clouds, bursts.
 const MARK := 2
+## The boards of Landmarks, Altars, Bonfires and Trophies (rite_sign.gd).
+const SIGN := 3
 ## Swipes and bite marks.
 const CUT := 4
 ## What is about to hit the Colony, over everything else in the world.

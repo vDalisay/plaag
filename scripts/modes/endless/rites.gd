@@ -1,0 +1,995 @@
+extends Node3D
+## The places and people of a run that are worth walking to: family Landmarks that
+## fall with their keepers, Rat Altars, Plague Bonfires, and the Trophies elites
+## and Exterminators wear. Two or three places stand at any time, in different
+## directions and of different families, each under a board that can be read over
+## the roofs and at the edge of the picture.
+
+const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
+const Meshes := preload("res://scripts/modes/endless/rite_meshes.gd")
+const Sign := preload("res://scripts/modes/endless/rite_sign.gd")
+const Forsaking := preload("res://scripts/modes/endless/forsaking.gd")
+const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
+const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Chunk := preload("res://scripts/town/chunk.gd")
+
+const FIRST := 12.0             # seconds before the first place is told of
+const MORE := 150.0             # from here on three stand at once
+const NEAR := 78.0
+const FAR := 128.0
+const FORGET := 185.0
+const AGAIN := Vector2(9.0, 15.0)
+const ALTAR_FROM := 95.0
+const BONFIRE_FROM := 135.0
+const PLACE := Vector2(-4.4, -4.6)  # off the middle of its street
+const WAKE := 9.0               # metres at which keepers come for the Lead Rat
+const REST := 25.0
+const KEEPERS := Vector2(5.0, 1.7)  # at first, and more for each minute
+const KEEPERS_MOST := 22
+const HOLD := 0.9               # seconds to stand still at an Altar
+const PYRE_REACH := 9.5
+const PYRE_NEED := Vector2(12.0, 5.0)
+const PYRE_MOST := 60
+const THROWN := 24
+const BURNS := 26.0
+const ELITE_FIRST := 62.0
+const ELITE_GAP := Vector2(32.0, 48.0)
+const ELITES := 2
+const TAKE := 1.7
+const FAMILY_ROLES := {
+	"Brood": ["washerwoman", "baker"], "Carrion": ["sweeper", "carpenter"], "Contagion": ["pilgrim", "flagellant"],
+	"Frenzy": ["carpenter", "market_seller"], "Glutton": ["baker", "water_carrier"],
+}
+## Who wears a family's Trophy, and what the street calls them.
+const WEARERS := {
+	"Brood": "The Midwife", "Carrion": "The Sexton", "Contagion": "The Leper", "Frenzy": "The Butcher", "Glutton": "The Miller",
+}
+const BONFIRE := [["skull", 50, 50, 0.84]]
+
+class Site extends RefCounted:
+	var kind := "landmark"       # or altar, bonfire
+	var family := ""
+	var cell := Vector2i.ZERO
+	var at := Vector3.ZERO
+	var band: RefCounted         # its keepers
+	var total := 0
+	var dead := 0                # of those sent before and since forgotten
+	var shown := 0
+	var awake := false
+	var sent := false
+	var progress := 0.0
+	var need := 0
+	var thrown := 0
+	var state := "stands"        # then lit, asks, pays, takes, gone
+	var left := 0.0
+	var away := false            # the Lead Rat has to leave and come back
+	var sign_: MeshInstance3D
+
+class Trophy extends RefCounted:
+	var perk := ""
+	var family := ""
+	var band: RefCounted
+	var person: Node
+	var boss: Node3D
+	var of_boss := false
+	var at := Vector3.ZERO
+	var named := false
+	var state := "worn"          # then falls, lies
+	var left := 0.0
+	var beat := 0.0
+	var drop := 0.0
+	var tall := 3.0
+	var sign_: MeshInstance3D
+
+var scene: Node
+var crowd: Node
+var lead: Node3D
+var colony: Node
+var marks: Control = preload("res://scripts/modes/endless/rite_marks.gd").new()
+var figures: Node3D
+var dice := RandomNumberGenerator.new()
+var sites: Array[Site] = []
+var trophies: Array[Trophy] = []
+var ruins := {}                  # cell -> [family, place, kind]
+var asking := ""                 # burn, give or take
+var paused := false              # the checks place their own
+var taken := {"landmark": 0, "altar": 0, "bonfire": 0, "elite": 0, "boss": 0}
+var _asked: Site
+var _given: Array[int] = []      # Adults on their way to the slab
+var _gone: Array[String] = []    # families of late
+var _thrown: Array[Dictionary] = []
+var _next := FIRST
+var _next_elite := ELITE_FIRST
+var _last_altar := 0.0
+var _last_fire := 0.0
+var _last_dead := 0
+var _clock := 0.0
+
+
+func setup(owner_scene: Node) -> void:
+	scene = owner_scene
+	crowd = scene.crowd
+	lead = scene._rat
+	colony = scene._colony
+	dice.seed = hash([scene.world_seed, "rites"])
+	marks.rites = self
+	scene.director.payout.connect(_died)
+	if DisplayServer.get_name() == "headless":
+		return
+	figures = Figures.new()
+	add_child(figures)
+	for family: String in Meshes.FAMILIES:
+		figures.pool("landmark/" + family, Meshes.landmark(figures, family), 3, true)
+	figures.pool("altar", Meshes.altar(figures), 3, true)
+	figures.pool("pyre", Meshes.pyre(figures), 3, true)
+	figures.pool("ruin", Meshes.ruin(figures), 8, true)
+	figures.pool("stake", Meshes.stake(figures), 15)
+	figures.pool("pole", Meshes.pole(figures), 8)
+	figures.pool("body", Shrouds.bundle(figures, Shrouds.BONE, Shrouds.INK, Shrouds.INK, Shrouds.INK, 0.05), 96)
+	for k in 2:
+		figures.pool("candle%d" % k, Meshes.candle(figures, k), 12)
+	for k in 3:
+		figures.pool("flame%d" % k, Meshes.flame(figures, k), 4)
+	for family: String in scene.lean.families:
+		for shape in ["landmark", "altar"]:
+			Sign.print_of(shape, family, Sign.emblem_of(family))
+	Sign.print_of("bonfire", "", BONFIRE)
+
+
+# ------------------------------------------------------------------ the places
+func nearest() -> Vector3:
+	var best := Vector3.INF
+	for s in sites:
+		if s.state == "stands" and not s.away and (not best.is_finite() or s.at.distance_squared_to(lead.position) < best.distance_squared_to(lead.position)):
+			best = s.at
+	return best
+
+
+func family_at(cell: Vector2i) -> String:
+	return ruins[cell][0] if ruins.has(cell) else ""
+
+
+## The motif that stands for a family or for a Perk.
+func mark_of(about: String) -> String:
+	if about == "":
+		return ""
+	if scene.perks.has(about):
+		return Emblems.EMBLEMS[about][0][0] if Emblems.EMBLEMS.has(about) else Sign.emblem_of(scene.perks[about].archetype)[0][0]
+	return Sign.emblem_of(about)[0][0]
+
+
+func wanted() -> int:
+	return 2 if scene.director.elapsed < MORE else 3
+
+
+## A place ahead of the player where nobody has been, as far round from the
+## others as there is.
+func reserve(kind: String, heading := Vector3.ZERO) -> Site:
+	var family := "" if kind == "bonfire" else _family_for(kind)
+	if kind == "altar" and family == "":
+		return null
+	var best := Vector2i.ZERO
+	var best_score := -INF
+	for attempt in 40:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU)
+		if heading.length_squared() > 0.1:
+			way = heading.normalized().rotated(Vector3.UP, dice.randf_range(-0.58, 0.58))
+		var cell: Vector2i = scene.coordinate_at(lead.position + way * (dice.randf_range(NEAR, FAR) + 2.0 * attempt * float(heading != Vector3.ZERO)))
+		if scene.reservations.has(cell) or scene.explored.has(cell) or scene.chunks.has(cell) or scene.active and scene.active.coordinate == cell:
+			continue
+		var score := dice.randf() * 0.35 + 0.3 * way.dot(colony.heading)
+		for s in sites:
+			if s.state == "stands":
+				score -= maxf(0.0, (s.at - lead.position).normalized().dot(way) + 0.1) * 1.6
+				if (s.cell - cell).length_squared() < 6:
+					score -= 2.0
+		if score > best_score:
+			best_score = score
+			best = cell
+	if best_score == -INF:
+		return null
+	var s := Site.new()
+	s.kind = kind
+	s.family = family
+	s.cell = best
+	s.at = Vector3(best.x, 0, best.y) * Chunk.SIZE + Vector3(0, 0, -4.6)
+	sites.append(s)
+	scene.reservations[best] = scene.YARD
+	if kind == "landmark":
+		scene.unvisited[best] = true
+	if figures:
+		s.sign_ = Sign.new(Sign.print_of(kind, s.family, Sign.emblem_of(s.family) if kind != "bonfire" else BONFIRE))
+		s.sign_.size = 3.6 if kind == "landmark" else 3.2
+		s.sign_.hide()
+		add_child(s.sign_)
+	return s
+
+
+## Unlike what stands, and unlike what fell last.
+func _family_for(kind: String) -> String:
+	var live: Array[String] = []
+	for s in sites:
+		live.append(s.family)
+	var free: Array = scene.lean.families.filter(func(f: String) -> bool: return not live.has(f) and (kind != "altar" or _offers(f).size() >= 2))
+	var fresh := free.filter(func(f: String) -> bool: return not _gone.has(f))
+	if fresh.size() >= 2:
+		free = fresh
+	if free.is_empty():
+		if kind == "altar":
+			return ""
+		free = scene.lean.families
+	return scene.lean.draw(dice, free)
+
+
+func _next_kind() -> String:
+	var now: float = scene.director.elapsed
+	var live := {}
+	for s in sites:
+		live[s.kind] = true
+	if not live.has("landmark"):
+		return "landmark"
+	if now > ALTAR_FROM and not live.has("altar") and now - _last_altar > 70.0 and Forsaking.givable(scene).size() >= 2:
+		return "altar"
+	if now > BONFIRE_FROM and not live.has("bonfire") and now - _last_fire > 95.0:
+		return "bonfire"
+	return "landmark"
+
+
+## Its street is being furnished: a wall stands where the thing will.
+func dress(chunk: Node3D) -> void:
+	for s in sites:
+		if s.cell == chunk.coordinate and s.state != "gone":
+			s.at = chunk._spot(PLACE.x, PLACE.y)
+			var wide: Vector3 = {"landmark": Vector3(3.2, 2.0, 2.4), "altar": Vector3(3.0, 1.2, 1.7), "bonfire": Vector3(2.4, 1.5, 2.2)}[s.kind]
+			chunk._add_box(Transform3D(Basis.IDENTITY, s.at), wide)
+			return
+	if ruins.has(chunk.coordinate):
+		chunk._add_box(Transform3D(Basis.IDENTITY, ruins[chunk.coordinate][1]), Vector3(2.4, 0.8, 1.8))
+
+
+func _forget(s: Site) -> void:
+	_dismiss(s.band)
+	scene.unvisited.erase(s.cell)
+	if not scene.explored.has(s.cell) and not scene.chunks.has(s.cell):
+		scene.reservations.erase(s.cell)
+	_remove(s)
+
+
+func _remove(s: Site) -> void:
+	sites.erase(s)
+	if s.sign_:
+		s.sign_.queue_free()
+
+
+func _done(s: Site) -> void:
+	taken[s.kind] += 1
+	s.state = "gone"
+	s.left = 1.2
+	_next = maxf(_next, scene.director.elapsed + dice.randf_range(AGAIN.x, AGAIN.y))
+	if s.family != "":
+		_gone.append(s.family)
+		if _gone.size() > 2:
+			_gone.pop_front()
+	ruins[s.cell] = [s.family, s.at, s.kind]
+
+
+func _dismiss(band: RefCounted) -> void:
+	if band == null:
+		return
+	band.waiting = 0
+	for p: Person in crowd.people.duplicate():
+		if p.band == band and not p.held:
+			crowd.leave(p)
+
+
+# ------------------------------------------------------------------ every frame
+func _physics_process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	_clock += delta
+	var now: float = scene.director.elapsed
+	if not scene.director.has_ended():
+		if not paused and now >= _next and _standing() < wanted():
+			_next = now + 2.5
+			reserve(_next_kind())
+		for i in range(sites.size() - 1, -1, -1):
+			_step(sites[i], delta)
+		_elites(delta)
+		_sacrifice(delta)
+	if figures:
+		_draw(delta)
+
+
+func _standing() -> int:
+	var n := 0
+	for s in sites:
+		n += int(s.state != "gone")
+	return n
+
+
+func _step(s: Site, delta: float) -> void:
+	var gap := s.at.distance_to(lead.position)
+	s.left -= delta
+	match s.state:
+		"stands":
+			if gap > FORGET:
+				_forget(s)
+				return
+			if s.away and gap > 8.0:
+				s.away = false
+			match s.kind:
+				"landmark": _keep(s, gap)
+				"altar": _hold(s, gap, delta)
+				"bonfire": _gather(s, gap)
+		"lit":
+			if gap > FORGET:
+				_forget(s)
+			elif s.away:
+				s.away = gap < PYRE_REACH + 1.0
+			elif s.left <= 0.0 and gap < PYRE_REACH and _asked == null:
+				s.state = "asks"
+				_asked = s
+				scene.requests.append("Plague Bonfire")
+		"gone":
+			if s.left <= 0.0:
+				scene.unvisited.erase(s.cell)
+				_remove(s)
+
+
+# ------------------------------------------------------------------ Landmarks
+func _keep(s: Site, gap: float) -> void:
+	if not s.sent:
+		# Only where nobody sees them come, unless the player is already there.
+		if scene.chunks.has(s.cell) and gap < 66.0 and (not crowd.in_sight(s.at, 5.0) or gap < 16.0):
+			_send(s)
+		return
+	var fell := s.dead + int(s.band.dead)
+	if fell >= s.total:
+		s.progress = 1.0
+		_fall(s)
+		return
+	s.progress = fell / float(s.total)
+	if s.shown != fell:
+		s.shown = fell
+		if s.sign_:
+			s.sign_.rattle()
+	if gap > 74.0 or s.band.living <= 0:
+		# Out of the picture and forgotten: those who are left stand there again.
+		s.dead = fell
+		_dismiss(s.band)
+		s.sent = false
+		s.awake = false
+		return
+	var roused: bool = gap < WAKE or s.band.bitten > 0 and gap < REST
+	if roused != s.awake and (roused or gap > REST):
+		s.awake = roused
+		for p: Person in crowd.people:
+			if p.band == s.band and (p.state == Person.POST or p.state == Person.CHARGE):
+				p.state = Person.CHARGE if roused else Person.POST
+				p.task = Person.RATS if roused else Person.NOTHING
+				if roused and int(p.slot.x) % 4 == 0:
+					p.warned = 0.8
+
+
+func _send(s: Site) -> void:
+	s.sent = true
+	if s.total == 0:
+		s.total = mini(KEEPERS_MOST, int(KEEPERS.x + KEEPERS.y * scene.director.elapsed / 60.0))
+	s.band = _band("keepers", s, FAMILY_ROLES.get(s.family, ["carpenter"]), 0.62)
+	for k in s.total - s.dead:
+		if crowd.people.size() >= crowd.CAP:
+			crowd.leave(_furthest())
+		s.band.waiting += 1
+		crowd.recruit(s.band, _post_of(s, k), Vector2(k, 0))
+
+
+func _furthest() -> Person:
+	var out: Person = crowd.people[0]
+	var most := -1.0
+	for p: Person in crowd.people:
+		var d := p.position.distance_squared_to(lead.position)
+		if p.band.host == null and not p.held and d > most:
+			most = d
+			out = p
+	return out
+
+
+func _band(kind: String, company: RefCounted, roles: Array, gain: float) -> RefCounted:
+	var band: RefCounted = crowd.Band.new()
+	band.kind = kind
+	band.host = self
+	band.company = company
+	band.roles = roles
+	band.speed = 3.0
+	band.columns = 1
+	band.gain = gain / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.roused = true
+	band.anchor = company.at
+	band.home = company.at
+	crowd.bands.append(band)
+	return band
+
+
+func _post_of(s: Site, k: int) -> Vector3:
+	var a := k * 2.399963
+	var r := 2.7 + 0.42 * sqrt(float(k)) + 0.3 * (k % 2)
+	var at := s.at + Vector3(cos(a) * r * 1.15, 0, sin(a) * r * 0.85)
+	return at if not colony.nav.is_blocked_xy(at.x, at.z) else crowd.free_spot(at)
+
+
+## From the Crowd: somebody new has their place.
+func enlist(p: Person) -> void:
+	p.state = Person.POST
+	p.task = Person.NOTHING
+	p.prop = ["torch", "fork", ""][p.order % 3]
+	p.spot = p.position
+
+
+## From the Crowd, for each of them every few frames.
+func post(p: Person, delta: float, slow: float) -> void:
+	if p.band.company is Trophy:
+		_wander(p, p.band.company, delta, slow)
+		return
+	var s: Site = p.band.company
+	if s.awake:
+		p.state = Person.CHARGE
+		p.task = Person.RATS
+		return
+	var to := p.spot - p.position
+	to.y = 0.0
+	if to.length() > 0.6:
+		p.velocity = crowd.minds.steer(p, p.spot, 2.6 * slow)
+		return
+	p.velocity = Vector3.ZERO
+	var out := p.position - s.at
+	p.yaw = lerp_angle(p.yaw, atan2(out.x, out.z) + 0.5 * sin(_clock * 0.6 + p.order), 0.2)
+
+
+func _fall(s: Site) -> void:
+	_done(s)
+	InkEffects.play(get_tree(), &"endless_collapse", s.at, Vector3.ZERO, 1.0)
+	if scene.effects.arms.figures:
+		scene.effects.arms.figures.rubble(s.at, 0.3, Vector2(3.6, 2.4))
+	scene.landmark_fell(s.cell, s.family)
+
+
+# ------------------------------------------------------------------ the Rat Altar
+func cost() -> int:
+	return clampi(ceili(0.12 * colony.adult_count), 6, 40)
+
+
+func _hold(s: Site, gap: float, delta: float) -> void:
+	var at_it := gap < 3.6 and (lead.velocity as Vector3).length() < 0.7 and not s.away and _asked == null
+	if at_it and (colony.adult_count < cost() or Forsaking.givable(scene).is_empty()):
+		s.away = true
+		if s.sign_:
+			s.sign_.rattle()
+		return
+	s.progress = clampf(s.progress + (delta / HOLD if at_it else -delta * 1.5), 0.0, 1.0)
+	if s.progress >= 1.0:
+		s.state = "asks"
+		_asked = s
+		scene.requests.append("Rat Altar")
+
+
+## Adults run in and die on the slab, one after another.
+func _sacrifice(delta: float) -> void:
+	if _asked == null or _asked.state != "pays":
+		return
+	var s := _asked
+	var sim: ColonySim = colony.sim
+	var lip := s.at + Vector3(0, 0, 1.2)
+	s.left -= delta
+	for i in range(_given.size() - 1, -1, -1):
+		var id := _given[i]
+		if not sim.has_rat(id):
+			_given.remove_at(i)
+			continue
+		var p: Vector3 = sim.rat_position(id)
+		var to := lip - p
+		to.y = 0.0
+		var d := to.length()
+		if d < 0.5:
+			sim.kill_rat(id)
+			InkEffects.play(get_tree(), &"rat_splat", lip)
+			_given.remove_at(i)
+			continue
+		sim.set_rat_position(id, p + to / d * minf(d, 7.5 * delta))
+	if _given.is_empty() and s.left <= 0.0 or s.left <= -2.0:
+		for id in _given:
+			if sim.has_rat(id):
+				sim.kill_rat(id)
+		_given.clear()
+		s.state = "takes"
+		InkEffects.play(get_tree(), &"gore", s.at + Vector3(0, 1.0, 0.4), Vector3.ZERO, 2.0)
+		GameFeel.shake_camera(get_tree(), 0.35)
+		scene.requests.push_front("Rat Altar:" + s.family)
+
+
+func _pay(s: Site) -> void:
+	var sim: ColonySim = colony.sim
+	var order := []
+	for id in sim.rat_ids():
+		if not sim.rat_is_pup(id):
+			order.append([sim.rat_position(id).distance_squared_to(s.at), id])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_given.clear()
+	for k in mini(cost(), order.size()):
+		_given.append(order[k][1])
+	s.state = "pays"
+	s.left = 1.6
+
+
+## Perks of a family an Altar could give now.
+func _offers(family: String) -> Array:
+	return scene.shuffled(func(perk: PerkDef) -> bool: return perk.archetype == family and not perk.cursed)
+
+
+# ------------------------------------------------------------------ the Bonfire
+func _gather(s: Site, gap: float) -> void:
+	if s.need == 0 and gap < 40.0:
+		s.need = mini(PYRE_MOST, int(PYRE_NEED.x + PYRE_NEED.y * scene.director.elapsed / 60.0))
+	s.progress = s.thrown / float(maxi(1, s.need))
+	if s.need == 0 or s.thrown < s.need:
+		return
+	s.state = "lit"
+	s.left = 0.8
+	InkEffects.play(get_tree(), &"flame", s.at + Vector3.UP * 1.2, Vector3.ZERO, 3.0)
+	InkEffects.play(get_tree(), &"endless_wave", s.at, Vector3.ZERO, PYRE_REACH)
+	GameFeel.shake_camera(get_tree(), 0.3)
+	if s.sign_:
+		s.sign_.rattle()
+
+
+func _died(_kind: String, _n: int, pos: Vector3) -> void:
+	if scene.director.dead_count == _last_dead:
+		return
+	_last_dead = scene.director.dead_count
+	for s in sites:
+		if s.kind == "bonfire" and s.state == "stands" and s.thrown < s.need and s.at.distance_squared_to(pos) < PYRE_REACH * PYRE_REACH:
+			s.thrown += 1
+			if figures and _thrown.size() < THROWN:
+				_thrown.append({"site": s, "from": pos, "t": 0.0, "k": s.thrown})
+			return
+
+
+# ------------------------------------------------------------------ the hands
+func owns(offer_: String) -> bool:
+	return offer_ == "Rat Altar" or offer_ == "Plague Bonfire"
+
+
+func offer(reason: String, about: String) -> void:
+	var s := _asked
+	if s == null:
+		return
+	var hand := []
+	var terms := {}
+	var stacks: Dictionary = scene.stacks
+	if reason == "Plague Bonfire":
+		asking = "burn"
+		for option: Array in scene.shuffled(func(perk: PerkDef) -> bool: return not scene.stacks.has(perk.id)):
+			hand.append(option[1])
+			if hand.size() == scene.CARDS:
+				break
+		terms = {"title": "Plague Bonfire: burn one for this run", "mark": "skull", "free": true}
+	elif about == "":
+		asking = "give"
+		hand = Forsaking.givable(scene)
+		for i in range(hand.size() - 1, 0, -1):
+			var j := dice.randi_range(0, i)
+			var other: PerkDef = hand[i]
+			hand[i] = hand[j]
+			hand[j] = other
+		hand.resize(mini(hand.size(), scene.CARDS))
+		stacks = stacks.duplicate()
+		for perk: PerkDef in hand:
+			stacks[perk.id] = int(stacks[perk.id]) - 1
+			if stacks[perk.id] == 0:
+				stacks.erase(perk.id)
+		terms = {"title": "Rat Altar: give up one, and %d Adults" % cost(), "mark": mark_of(s.family), "free": true}
+	else:
+		asking = "take"
+		for option: Array in _offers(s.family):
+			hand.append(option[1])
+			if hand.size() == 3:
+				break
+		terms = {"title": "Rat Altar", "mark": mark_of(s.family), "must": true}
+	if hand.is_empty():
+		answer("")
+		return
+	scene.picker.present(hand, stacks, reason, scene.rerolls, scene.skips, scene.recipes, scene.perks, 1, terms)
+
+
+## True when the choice ends here; a Perk taken from an Altar is taken as any is.
+func answer(id: String) -> bool:
+	var what := asking
+	var s := _asked
+	asking = ""
+	match what:
+		"burn":
+			_asked = null
+			if id == "":
+				s.state = "lit"
+				s.away = true
+				return true
+			scene.burnt[id] = true
+			_last_fire = scene.director.elapsed
+			_done(s)
+			s.left = BURNS
+			InkEffects.play(get_tree(), &"flame", s.at + Vector3.UP * 1.5, Vector3.ZERO, 2.5)
+			return true
+		"give":
+			if id == "" or not scene.stacks.has(id):
+				_asked = null
+				s.state = "stands"
+				s.progress = 0.0
+				s.away = true
+				return true
+			Forsaking.give_up(scene, id)
+			_pay(s)
+			return true
+		"take":
+			_asked = null
+			_last_altar = scene.director.elapsed
+			scene.lean.pull(s.family, scene.RITE_PULL)
+			_done(s)
+			return id == ""
+	return false
+
+
+# ------------------------------------------------------------------ Trophies
+func dress_boss(boss: Node3D) -> String:
+	var options: Array = scene.shuffled(func(perk: PerkDef) -> bool: return perk.rare and not perk.cursed)
+	if options.is_empty():
+		return ""
+	var t := Trophy.new()
+	t.perk = options[0][1].id
+	t.family = options[0][1].archetype
+	t.boss = boss
+	t.of_boss = true
+	t.tall = 7.6
+	_board(t, 2.6)
+	trophies.append(t)
+	return t.perk
+
+
+func _board(t: Trophy, wide: float) -> void:
+	if not figures:
+		return
+	t.sign_ = Sign.new(Sign.print_of("trophy", t.perk, Emblems.EMBLEMS.get(t.perk, Sign.emblem_of(t.family))))
+	t.sign_.size = wide
+	t.sign_.hide()
+	add_child(t.sign_)
+
+
+func _elites(delta: float) -> void:
+	var now: float = scene.director.elapsed
+	var living := 0
+	for i in range(trophies.size() - 1, -1, -1):
+		var t := trophies[i]
+		living += int(not t.of_boss)
+		_wear(t, delta)
+	if paused or now < _next_elite or living >= (1 if now < 360.0 else ELITES):
+		return
+	_next_elite = now + 2.0
+	_promote()
+
+
+## One of those already in the street, out of the picture, wears something.
+func _promote() -> void:
+	var options: Array = scene.shuffled(func(perk: PerkDef) -> bool:
+		return not perk.cursed and (not perk.rare or scene.director.elapsed > 200.0) and perk.archetype != "General")
+	if options.is_empty():
+		return
+	var found: Person
+	var score := INF
+	for p: Person in crowd.people:
+		if p.band.host or p.held or p.infection.value > 0.0 or not p.state in [Person.MARCH, Person.MILL] or crowd.in_sight(p.position, 3.0):
+			continue
+		var d := absf(p.position.distance_to(lead.position) - 34.0)
+		if d < score:
+			score = d
+			found = p
+	if found == null:
+		return
+	var perk: PerkDef = options[0][1]
+	for option: Array in options:
+		if not _gone.has(option[1].archetype):
+			perk = option[1]
+			break
+	wear(found, perk)
+
+
+func wear(found: Person, perk: PerkDef) -> Trophy:
+	_next_elite = scene.director.elapsed + dice.randf_range(ELITE_GAP.x, ELITE_GAP.y)
+	var t := Trophy.new()
+	t.perk = perk.id
+	t.family = perk.archetype
+	t.at = found.position
+	t.person = found
+	t.band = _band("elite", t, [found.role], 1.0)
+	found.band.living -= 1
+	found.band = t.band
+	t.band.living = 1
+	t.band.total = 1
+	var soft: float = {"Glutton": 0.10, "Frenzy": 0.17, "Brood": 0.24}.get(t.family, 0.18)
+	found.infection.renew(soft / (1.0 + 0.30 * scene.director.elapsed / 60.0))
+	found.size = 1.75 if t.family == "Glutton" else 1.45
+	found.prop = {"Frenzy": "hunter", "Carrion": "fork", "Contagion": "cross"}.get(t.family, "")
+	found.state = Person.POST
+	found.task = Person.NOTHING
+	found.spot = found.position
+	found.cooldown = 0.5
+	t.tall = 2.1 * found.size + 1.5
+	_board(t, 1.75)
+	trophies.append(t)
+	return t
+
+
+func _wear(t: Trophy, delta: float) -> void:
+	t.left -= delta
+	t.beat -= delta
+	match t.state:
+		"worn":
+			if t.of_boss:
+				if not is_instance_valid(t.boss):
+					_unwear(t)
+					return
+				t.at = t.boss.position
+				if t.boss.get("is_beaten") == true:
+					t.state = "falls"
+				return
+			if t.band.dead > 0:
+				t.state = "falls"
+				taken.elite += 1
+				_burst(t)
+				return
+			if t.person.band != t.band or t.person.state == Person.AWAY:
+				_unwear(t)
+				return
+			t.at = t.person.position
+			# A blow over, the host has them again.
+			if t.person.state == Person.CHARGE:
+				t.person.state = Person.POST
+			if t.at.distance_to(lead.position) > 72.0:
+				crowd.leave(t.person)
+				_unwear(t)
+		"falls":
+			t.drop += delta
+			if t.drop > 0.5:
+				t.state = "lies"
+				t.left = 2.6 if t.of_boss else 45.0
+				taken.boss += int(t.of_boss)
+				InkEffects.play(get_tree(), &"stomp", t.at)
+		"lies":
+			var gap := t.at.distance_to(lead.position)
+			if t.of_boss:
+				if t.left <= 0.0:
+					_unwear(t)
+			elif gap < TAKE and not lead.is_dead and not scene.picker.visible and asking == "":
+				_take(t)
+			elif t.left <= 0.0 and gap > 20.0 or gap > 90.0:
+				_unwear(t)
+
+
+func _take(t: Trophy) -> void:
+	var perk: PerkDef = scene.perks[t.perk]
+	if scene.open_perk(perk):
+		scene._chosen(t.perk)
+		scene.lean.pull(t.family, scene.RITE_PULL)
+		scene.get_node("HUD").toast(perk.title)
+	else:
+		scene.director.bones += 3
+	InkEffects.play(get_tree(), &"endless_litter", t.at)
+	GameFeel.hitstop(get_tree(), 0.06, 0.2, 1)
+	_unwear(t)
+
+
+func _unwear(t: Trophy) -> void:
+	trophies.erase(t)
+	if t.sign_:
+		t.sign_.queue_free()
+
+
+## What each family's wearer does. They keep to the streets round the Lead Rat
+## and can always be found again; only the Butcher comes looking.
+func _wander(p: Person, t: Trophy, _delta: float, slow: float) -> void:
+	var off := p.position - lead.position
+	off.y = 0.0
+	var gap := off.length()
+	if not t.named and gap < 18.0 and crowd.in_sight(p.position):
+		t.named = true
+		p.warned = 0.8
+		scene.get_node("HUD").toast(WEARERS.get(t.family, "A Trophy"))
+	match t.family:
+		"Frenzy":
+			p.velocity = crowd.minds._approach(p, lead.position, gap, 4.3 * slow)
+			if gap < 3.4 and p.cooldown <= 0.0:
+				crowd.begin_strike(p)
+				p.cooldown = minf(p.cooldown, 1.1)
+			return
+		"Brood":
+			# She runs, and is fast; a wall or the Colony has to stop her.
+			if gap < 13.0:
+				if t.beat <= 0.0:
+					crowd.minds._run(p)
+					p.state = Person.POST
+					t.beat = 0.4
+				p.velocity = p.velocity.normalized() * 4.7 * slow
+				return
+		"Contagion":
+			# The clapper clears the street before him.
+			if t.beat <= 0.0 and gap < 24.0:
+				t.beat = 1.6
+				p.warned = 0.6
+				for other: Person in crowd.people:
+					if other.band.host == null and other.state in [Person.MARCH, Person.MILL] and other.position.distance_squared_to(p.position) < 60.0:
+						crowd.minds.startle(other, false)
+		"Carrion":
+			# He buries what the Colony would eat.
+			if t.beat <= 0.0:
+				t.beat = 0.4
+				var corpse: Node = colony.find_corpse(p.position, 1.3)
+				if corpse:
+					t.beat = 0.8
+					corpse.meals_left = 0
+					corpse.remove_from_group("corpses")
+					InkEffects.play(get_tree(), &"topple", corpse.position)
+		"Glutton":
+			if gap < 4.6 and p.cooldown <= 0.0:
+				if crowd.begin_swing(p, p.position - off.normalized() * minf(gap, 1.6)):
+					p.cooldown = 1.3
+					return
+			if gap < 12.0:
+				p.velocity = crowd.minds._approach(p, lead.position, gap, 2.0 * slow) if gap > 1.6 else Vector3.ZERO
+				return
+	if p.position.distance_to(p.spot) < 1.2 or p.wait <= 0.0:
+		p.wait = dice.randf_range(3.0, 6.0)
+		# Round about, and never far from where the Lead Rat is going.
+		var about: Vector3 = lead.position + colony.heading * 12.0 if gap > 30.0 else p.position
+		for k in 6:
+			var at := about + Vector3(dice.randf_range(5.0, 11.0), 0, 0).rotated(Vector3.UP, dice.randf() * TAU)
+			if not colony.nav.is_blocked_xy(at.x, at.z) and crowd.minds.paths.steps_at(at) >= 0:
+				p.spot = at
+				break
+	p.velocity = crowd.minds._approach(p, p.spot, p.position.distance_to(p.spot), 2.1 * slow) if gap > 30.0 else crowd.minds.steer(p, p.spot, 2.1 * slow)
+
+
+## What they leave when they die of it.
+func _burst(t: Trophy) -> void:
+	InkEffects.play(get_tree(), &"plague_death", t.at)
+	GameFeel.hitstop(get_tree(), 0.07, 0.2, 1)
+	match t.family:
+		"Brood":
+			scene.effects.birth(4, t.at)
+			InkEffects.play(get_tree(), &"endless_litter", t.at)
+		"Contagion":
+			InkEffects.play(get_tree(), &"endless_rupture", t.at, Vector3.ZERO, 4.0)
+			scene.effects.pulse(t.at, 4.0, 40.0 * scene.effects.arms.scale_damage())
+
+
+# ------------------------------------------------------------------ what is seen
+## What lies outside the picture and is worth a mark, the nearest first.
+func beyond() -> Array:
+	var out := []
+	for s in sites:
+		if s.sign_ and s.state in ["stands", "lit", "asks"]:
+			out.append({"at": s.at + Vector3.UP * 3.0, "texture": s.sign_.texture, "metres": s.at.distance_to(lead.position), "stirs": s.state == "lit"})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.metres < b.metres)
+	out.resize(mini(out.size(), 3))
+	var best: Trophy
+	for t in trophies:
+		if t.sign_ and not t.of_boss and t.at.distance_to(lead.position) < 60.0 and (best == null or t.state == "lies"):
+			best = t
+	if best:
+		out.append({"at": best.at + Vector3.UP, "texture": best.sign_.texture, "metres": best.at.distance_to(lead.position), "stirs": best.state == "lies"})
+	return out
+
+
+func _draw(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
+	var beat := floori(_clock * 12.0)
+	var calm := UiKit.reduce_motion()
+	var zoom := clampf(scene.view_rect().size.x / 44.0, 1.0, 1.9)
+	for s in sites:
+		var near_it: bool = crowd.in_sight(s.at, 10.0)
+		if s.sign_:
+			s.sign_.visible = near_it and s.state != "gone"
+		if not near_it:
+			continue
+		var tall := _draw_site(s, beat, calm)
+		if s.sign_ and s.sign_.visible:
+			s.sign_.fill = s.progress
+			# Smaller while the Lead Rat is where it hangs.
+			var clear := smoothstep(2.0, 5.5, lead.position.distance_to(s.at + Vector3(0, 0, -3.6)))
+			s.sign_.stand(s.at + Vector3(0, tall + 0.6 * zoom, -0.7 - 1.5 * zoom), camera, zoom * lerpf(0.62, 1.0, clear))
+	for cell: Vector2i in ruins:
+		var place: Vector3 = ruins[cell][1]
+		if crowd.in_sight(place, 6.0) and not _burning(cell):
+			figures.place("ruin", Transform3D(Basis(Vector3.UP, 0.4 * (cell.x % 5)), place))
+	for t in trophies:
+		_draw_trophy(t, camera, lerpf(1.0, zoom, 0.7), beat, calm)
+	for i in range(_thrown.size() - 1, -1, -1):
+		var f := _thrown[i]
+		f.t += delta
+		if f.t > 0.62:
+			_thrown.remove_at(i)
+			continue
+		var u := floorf(f.t * 12.0) / 7.44
+		var at: Vector3 = (f.from as Vector3).lerp(_heaped(f.site, f.k).origin, u) + Vector3.UP * sin(u * PI) * 3.2
+		figures.place("body", Transform3D(Basis.from_euler(Vector3(u * 7.0, f.k * 1.3, 1.2)).scaled(Vector3.ONE * 0.72), at))
+	figures.finish()
+
+
+func _burning(cell: Vector2i) -> bool:
+	for s in sites:
+		if s.cell == cell and s.kind == "bonfire":
+			return true
+	return false
+
+
+## How tall it stands.
+func _draw_site(s: Site, beat: int, calm: bool) -> float:
+	match s.kind:
+		"landmark":
+			if s.state == "gone":
+				return 3.0
+			var key := "landmark/" + s.family
+			figures.place(key if Meshes.FAMILIES.has(s.family) else "landmark/Glutton", Transform3D(Basis.IDENTITY, s.at))
+			for k in ceili((1.0 - s.progress) * 5.0):
+				var a := -2.4 + k * 1.2
+				var wave := 0.0 if calm else 0.14 * float((beat / 3 + k) % 2)
+				figures.place("stake", Transform3D(Basis(Vector3.RIGHT, -0.55) * Basis(Vector3.BACK, 0.06 * (k - 2)) * Basis(Vector3.UP, wave), s.at + Vector3(sin(a) * 3.1, 0, cos(a) * 2.2)))
+			return 3.3
+		"altar":
+			if s.state == "gone":
+				return 2.6
+			figures.place("altar", Transform3D(Basis.IDENTITY, s.at))
+			for k in (4 if s.state != "stands" else floori(s.progress * 4.99)):
+				figures.place("candle%d" % (0 if calm else (beat / 2 + k) % 2), Transform3D(Basis.from_scale(Vector3.ONE * 1.5), s.at + Meshes.CANDLES[k]))
+			return 2.6
+	figures.place("pyre", Transform3D(Basis.IDENTITY, s.at))
+	for k in mini(26, s.thrown):
+		figures.place("body", _heaped(s, k + 1))
+	if s.state != "stands":
+		var big := clampf(1.0 - s.left, 0.3, 1.0) if s.state == "lit" else 1.0
+		if s.state == "gone":
+			big = clampf(s.left / 6.0, 0.35, 1.0)
+		var d := 0 if calm else (beat / 2) % 3
+		figures.place("flame%d" % d, Transform3D(Basis(Vector3.RIGHT, -0.35).scaled(Vector3(1.15, 1.25, 1.0) * big), s.at + Vector3(0, 0.1, 1.0)))
+		figures.place("flame%d" % ((d + 1) % 3), Transform3D(Basis(Vector3.RIGHT, -0.35).scaled(Vector3(-0.95, 1.05, 1.0) * big), s.at + Vector3(0.1, 0.4, 0.1)))
+	return 3.4
+
+
+func _heaped(s: Site, k: int) -> Transform3D:
+	var n := (k - 1) % 26
+	var layer := n / 10
+	var a := n * 2.399963
+	var r := 1.75 - 0.45 * layer
+	return Transform3D(Basis.from_euler(Vector3(PI / 2, a + 1.4, 0.0)).scaled(Vector3.ONE * 0.72), s.at + Vector3(cos(a) * r, 0.35 + 0.5 * layer, sin(a) * r * 0.85))
+
+
+func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: bool) -> void:
+	if t.sign_ == null:
+		return
+	t.sign_.visible = crowd.in_sight(t.at, 6.0)
+	if not t.sign_.visible:
+		return
+	var swing := 0.0 if calm else 0.07 * float((beat / 2) % 3 - 1)
+	if t.state == "worn":
+		if not t.of_boss:
+			if t.person.held:
+				return
+			figures.place("pole", Transform3D(Basis.from_scale(Vector3(0.09, t.tall * 0.62, 0.09)), t.at + Vector3(0, t.tall * 0.66, -0.12)))
+		t.sign_.stand(t.at + Vector3(0, t.tall, -0.1), camera, zoom, swing)
+		return
+	var u := floorf(clampf(t.drop / 0.5, 0.0, 1.0) * 6.0) / 6.0
+	if t.state == "lies":
+		figures.place("pole", Transform3D(Basis(Vector3.BACK, 0.12).scaled(Vector3(0.1, 1.2, 0.1)), t.at + Vector3(0, 0.5, 0)))
+	var beats := 1.1 if t.state == "lies" and not calm and (beat / 4) % 2 else 1.0
+	t.sign_.stand(t.at + Vector3(0, lerpf(t.tall, 1.35, u * u), 0), camera, zoom * beats, 0.12 if t.state == "lies" else swing)

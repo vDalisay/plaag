@@ -17,6 +17,16 @@ var captures := {}
 var capture_mode := false
 var choice_wait := 0.0
 var limit := 1800.0
+var draft_runs := 0
+var run_count := 1
+var both := false
+var rite_spec := []
+var rite_site: RefCounted
+var rite_who: RefCounted
+var rite_from := 0.0
+var rite_next := -1.0
+var tired := {}
+var near_site: RefCounted
 var god := false
 var read_telegraphs := false
 var straight_walk := false
@@ -47,6 +57,12 @@ var peak_five := 0
 var fps_by_minute := []
 var minute_frames := 0
 var minute_ms := 0.0
+## Dev: --policy=follow takes whatever the run offers towards the nearest recipe;
+## --policy=force[:<form>] is after one Abomination whatever comes (chosen by the
+## seed when none is named). --until-awake stops a little after it wakes.
+var policy := ""
+var until_awake := false
+var awoke: Array = []           # [kind, title, second]
 const PRIORITIES := {
 	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
 	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
@@ -89,8 +105,27 @@ func _ready() -> void:
 			course = Array(a.trim_prefix("--course=").split_floats(","))
 		if a.begins_with("--hold-stage="):
 			hold_stage = int(a.trim_prefix("--hold-stage="))
+		if a.begins_with("--draft-sim="):
+			draft_runs = int(a.trim_prefix("--draft-sim="))
+		if a.begins_with("--rites="):
+			var specs := a.trim_prefix("--rites=").split("+")
+			run_count = specs.size()
+			rite_spec = Array(specs[mini(int(Engine.get_meta("probe_run", 0)), run_count - 1)].split(":"))
+		if a.begins_with("--policy="):
+			policy = a.trim_prefix("--policy=")
+			if policy == "both":
+				both = true
+				policy = ["follow", "force"][int(Engine.get_meta("probe_run", 0)) % 2]
+		if a.begins_with("--runs="):
+			run_count = int(a.trim_prefix("--runs="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	until_awake = args.has("--until-awake")
+	game.awakened.connect(func(kind: String, title: String, _text: String) -> void: awoke.append([kind, title, snappedf(game.director.elapsed, 0.1)]))
+	if policy.begins_with("force"):
+		var forms: Array = game.Abominations.rows(game.perks)
+		build = policy.get_slice(":", 1) if ":" in policy else forms[posmod(hash([game.world_seed, 5]), forms.size())]
+		policy = "force"
 	preview = preview or args.has("--preview-build")
 	portrait = args.has("--portrait")
 	if game.Abominations.PAIRS.has(build):
@@ -129,6 +164,8 @@ func shot(id: String) -> void:
 	get_viewport().get_texture().get_image().save_png("res://docs/work/modes/endless/" + id + ".png")
 
 func _pick_score(card: PerkDef) -> int:
+	if policy == "follow":
+		return _follow_score(card)
 	if not plan.is_empty():
 		var index := plan.find(card.id)
 		if index >= 0:
@@ -151,12 +188,77 @@ func _pick_score(card: PerkDef) -> int:
 		return 30 - index
 	return 5 if card.archetype.to_lower() == build else 0
 
+## How far towards an Evolution, 0 to 1.
+func _share(recipe: PerkDef, held: Dictionary) -> float:
+	return (minf(recipe.max_stacks, float(held.get(recipe.id, 0))) + float(held.has(recipe.partner))) / (recipe.max_stacks + 1.0)
+
+## The card that brings the furthest recipe on, a street weapon's before another's.
+func _follow_score(card: PerkDef) -> int:
+	var recipe: PerkDef = game.recipes.get(card.id)
+	if recipe and not recipe.awake(game.stacks) and int(game.stacks.get(card.id, 0)) < maxi(1, card.max_stacks if card.id == recipe.id else 1):
+		var weapon: bool = recipe.id in game.Abominations.WEAPONS
+		return (40 if weapon else 12) + roundi(50.0 * _share(recipe, game.stacks)) - (8 if weapon and card.id != recipe.id and not game.stacks.has(recipe.id) else 0)
+	if card.cursed:
+		return 1
+	var family := 0
+	for held in game.stacks:
+		family += int(game.perks[held].archetype == card.archetype)
+	return 6 + mini(family, 5)
+
+## Where a player would walk now: to what lies in the street, to whoever wears
+## something near by, and to a place. One who forces a build passes others by.
+func _aim(p: Vector3) -> Vector3:
+	var rites: Node3D = game.rites
+	for t: RefCounted in rites.trophies:
+		var gap: float = t.at.distance_to(p)
+		if not t.of_boss and gap < (40.0 if t.state == "lies" else 28.0) and (t.family != "Brood" or t.state == "lies" or gap < 12.0):
+			return t.at
+	var best := Vector3.INF
+	var least := INF
+	for s: RefCounted in rites.sites:
+		if s.away or not s.state in ["stands", "lit"] or tired.get(s, 0.0) > 25.0:
+			continue
+		if s.kind == "altar" and (game._colony.adult_count < rites.cost() or rites.Forsaking.givable(game).is_empty()):
+			continue
+		var far: float = s.at.distance_to(p)
+		if policy == "force" and plan.any(func(id: String) -> bool: return game.perks[id].archetype == s.family):
+			far *= 0.55
+		if s.kind == "bonfire":
+			far *= 1.4
+		if far < least:
+			least = far
+			best = s.at
+			near_site = s
+	if near_site and best == near_site.at and near_site.at.distance_to(p) < 9.0:
+		tired[near_site] = tired.get(near_site, 0.0) + 0.2
+	return best
+
+func _close_to(p: Vector3, at: Vector3) -> bool:
+	return p.distance_to(at) < 14.0
+
+func _waits_at(p: Vector3) -> bool:
+	return near_site != null and near_site.state in ["stands", "asks", "pays", "takes"] and near_site.kind != "landmark" and near_site.at.distance_to(p) < 3.3
+
+## An Altar takes what does least; a Bonfire burns what would only be in the way.
+func _rite_pick(hand: Array) -> String:
+	var worst := ""
+	var least := 1000000
+	for card: PerkDef in hand:
+		var score := _pick_score(card)
+		if score < least:
+			least = score
+			worst = card.id
+	if game.rites.asking == "give" and least >= (90 if policy == "force" else 38):
+		return ""
+	return worst
+
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
 	_film(d.elapsed)
+	_stage_rite(d)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
@@ -187,6 +289,9 @@ func _process(delta: float) -> void:
 			if score > best:
 				best = score
 				pick = card.id
+		if game.rites.asking in ["give", "burn"]:
+			game.picker.select(_rite_pick(hand))
+			return
 		var wants_redraw: bool = best < 5 and (PRIORITIES.has(build) or (not plan.is_empty() and game.current_offer.begins_with("Blight")))
 		if build == "scattered":
 			wants_redraw = not hand.is_empty() and hand.all(func(card): return game.stacks.has(card.id))
@@ -234,6 +339,14 @@ func _process(delta: float) -> void:
 		print("minute ", sample_colony.size(), " distance ", roundi(game.distance), " health ", game._rat.health, " levels ", game.level_times)
 		if sample_colony.size() in [1, 5, 10]:
 			shot("minute_%d" % sample_colony.size())
+	if draft_runs and d.elapsed > 0.5:
+		get_tree().paused = true
+		preload("res://scripts/modes/endless/draft_sim.gd").new().play(game, self, draft_runs)
+		get_tree().quit()
+		return
+	if until_awake and game.abomination != "" and d.elapsed > game.awakened_at + 2.0:
+		finish()
+		return
 	if d.elapsed >= limit + (0.3 if capture_mode else 0.0):
 		if capture_mode:
 			game._rat.god_mode = false
@@ -254,10 +367,11 @@ func _process(delta: float) -> void:
 	next_input = d.elapsed + 0.2
 	var p: Vector3 = game._rat.position
 	var dir := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * sin(d.elapsed / 7))
-	if game.target.is_finite():
-		var offset: Vector3 = game.target - p
-		if destination != game.target:
-			destination = game.target
+	var aim := _aim(p)
+	if aim.is_finite():
+		var offset: Vector3 = aim - p
+		if destination != aim:
+			destination = aim
 			var cell: Vector2i = game.coordinate_at(p)
 			waypoint = Vector3(cell.x, 0, cell.y) * 28
 		if p.distance_to(waypoint) < 1.5:
@@ -267,6 +381,10 @@ func _process(delta: float) -> void:
 			else:
 				waypoint.z += clampf(rest.z, -28, 28)
 		dir = (waypoint - p).normalized()
+		if _close_to(p, aim):
+			dir = (aim - p).normalized()
+		if _waits_at(p):
+			dir = Vector3.ZERO
 		shot("landmark_arrow")
 		if offset.length() < 9 and game.fallen.is_empty():
 			shot("landmark_before")
@@ -328,6 +446,42 @@ func _portrait_pose(elapsed: float) -> bool:
 		return arms.titan.hour < arms.titan.DIAL or elapsed >= 9.0
 	return true
 
+## --rites=kind[:family[:seconds[:step]]] puts one in the way and photographs the
+## Lead Rat coming to it.
+func _stage_rite(d: RoundDirector) -> void:
+	if rite_spec.is_empty():
+		return
+	var rites: Node3D = game.rites
+	if rite_site == null and rite_who == null and d.elapsed > 1.0:
+		rites.paused = rite_spec[0] != "signs"
+		game.effects.apply({"adults_now": 34})
+		for id in ["gnaw", "rend", "heart", "swift", "bubo"]:
+			game._chosen(id)
+		if rite_spec[0] == "elite":
+			for p in game.crowd.people:
+				if p.band.host == null and not p.held and game.perks.has(rite_spec[1]):
+					rite_who = rites.wear(p, game.perks[rite_spec[1]])
+					break
+		elif rite_spec[0] != "signs":
+			rite_site = rites.reserve(rite_spec[0], Vector3.RIGHT)
+			if rite_site.family != "" and rite_spec.size() > 1 and rite_spec[1] != "":
+				rite_site.family = rite_spec[1]
+				if rite_site.sign_:
+					rite_site.sign_.texture = rites.Sign.print_of(rite_spec[0], rite_spec[1], rites.Sign.emblem_of(rite_spec[1]))
+					rite_site.sign_.material_override.set_shader_parameter("board", rite_site.sign_.texture)
+			game._rat.position = rite_site.at + Vector3(-26, 0, 4.6)
+			for id in game._colony.sim.rat_ids():
+				game._colony.sim.set_rat_position(id, game._rat.position + Vector3(randf() - 0.5, 0, randf() - 0.5) * 3.0)
+		rite_from = d.elapsed + (0.5 if rite_spec[0] in ["elite", "signs"] else 5.0)
+		rite_next = rite_from
+		if rite_site == null and rite_who == null:
+			rite_site = RefCounted.new()
+	if rite_next > 0.0 and d.elapsed >= rite_next:
+		rite_next += float(rite_spec[3]) if rite_spec.size() > 3 else 0.8
+		_expose("%s%05.1f" % ["_".join(PackedStringArray(rite_spec.slice(0, 2))), d.elapsed - rite_from])
+		if d.elapsed > rite_from + (float(rite_spec[2]) if rite_spec.size() > 2 else 16.0):
+			_next_run()
+
 func _film(elapsed: float) -> void:
 	if game.awakening.playing() and (film.size() or film_awake.size()):
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
@@ -377,7 +531,7 @@ func finish() -> void:
 		"crowd_peak": game.crowd.peak, "bodies": game.crowd.figures.total_bodies if game.crowd.figures else 0, "flung": game.crowd._flung.size(), "crowd_bands": game.crowd.arrivals, "crowd_us": game.crowd.peak_us, "crowd_mean_us": game.crowd.total_us / maxi(1, game.crowd.ticks),
 		"weapons_mean_us": game.effects.arms.total_us / maxi(1, game.effects.arms.ticks),
 		"fps_by_minute": fps_by_minute,
-		"build": build,
+		"build": build, "policy": policy, "awoke": awoke, "lean": {"liked": game.lean.liked, "spared": game.lean.spared, "pulled": game.lean.pulled},
 		"rerolls_used": spent_rerolls,
 		"lead_bot": game._rat.bot_mode,
 		"preview": preview,
@@ -392,7 +546,7 @@ func finish() -> void:
 		"distance": game.distance,
 		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
 		"perks": game.stacks,
-		"landmarks": game.fallen.size(),
+		"landmarks": game.fallen.size(), "rites": game.rites.taken,
 		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,
 		"beaten": game.beaten,
 		"peak": game.director.peak_colony,
@@ -410,4 +564,17 @@ func finish() -> void:
 		"p99_ms": frames[floori((frames.size() - 1) * 0.99)] if frames.size() else 0,
 	}
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
-	get_tree().quit()
+	_next_run()
+
+## --runs=<n> plays so many in one launch: a seed further on each time, or with
+## --policy=both each seed twice. The machine is asked for once.
+func _next_run() -> void:
+	set_process(false)
+	var index := int(Engine.get_meta("probe_run", 0)) + 1
+	if index >= run_count:
+		get_tree().quit()
+		return
+	Engine.set_meta("probe_run", index)
+	Engine.set_meta("probe_seed", index / 2 if both else index)
+	get_tree().paused = false
+	get_tree().reload_current_scene.call_deferred()

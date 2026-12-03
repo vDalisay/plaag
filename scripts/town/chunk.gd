@@ -7,6 +7,7 @@ const KINDS := {
 	"alley": "cottage", "market": "inn", "churchyard": "gabled_house_1",
 	"riverside": "workshop", "merchant_row": "gabled_house_2", "square": "gabled_house_1",
 	"well": "cottage", "chapel": "gabled_house_2", "granary": "warehouse",
+	"rite": "gabled_house_1",
 }
 var frontage: Array[Vector3] = [] # Local x, z and door yaw, before facing.
 var scenery := Node3D.new()

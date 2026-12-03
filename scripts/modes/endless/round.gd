@@ -16,11 +16,14 @@ var sending_escort := false
 var profile_frames := false
 var stream_us := 0
 var reinforcement_us := 0
-const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", "square"]
-const LANDMARKS := ["well", "chapel", "granary"]
+const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", "square", "well", "chapel", "granary"]
+## The open yard a Landmark, an Altar or a Bonfire stands in (rites.gd).
+const YARD := "rite"
 const Meta := preload("res://scripts/modes/endless/meta.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
+var lean := preload("res://scripts/modes/endless/lean.gd").new()
+var rites := preload("res://scripts/modes/endless/rites.gd").new()
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
@@ -49,6 +52,10 @@ const GAP_FIRST := 3.0
 const GAP_STEP := 1.7
 const GAP_MOST := 24.0
 var current_offer := ""
+## What the hand belongs to besides its reason: a family, or a worn Perk.
+var offer_about := ""
+## Perks thrown into a Plague Bonfire.
+var burnt := {}
 var hand_picks := 1
 var quiet_until := 0.0
 var awakening := preload("res://scripts/modes/endless/awakening.gd").new()
@@ -61,7 +68,6 @@ var rerolls := 2
 var skips := 2
 var distance := 0.0
 var last_position := Vector3.ZERO
-var next_marker := 95.0
 var explored := {}
 var reservations := {}
 var unvisited := {}
@@ -94,10 +100,18 @@ func configure_town() -> void:
 	var town_seed := randi()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
-			town_seed = int(arg.trim_prefix("--seed="))
+			town_seed = int(arg.trim_prefix("--seed=")) + int(Engine.get_meta("probe_seed", 0))
 	dice.seed = town_seed
 	draft_dice.seed = town_seed
-	streaming_build(town_seed, STREETS)
+	for file in ResourceLoader.list_directory("res://data/endless/perks"):
+		if file.ends_with(".tres"):
+			var perk = load("res://data/endless/perks/" + file)
+			perks[perk.id] = perk
+			if perk.partner != "":
+				recipes[perk.id] = perk
+				recipes[perk.partner] = perk
+	lean.roll(perks, town_seed)
+	streaming_build(town_seed, lean.streets(STREETS))
 
 func _ready() -> void:
 	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
@@ -108,13 +122,6 @@ func _ready() -> void:
 		_warm_furnishings()
 	director = $RoundDirector
 	last_position = _rat.position
-	for file in ResourceLoader.list_directory("res://data/endless/perks"):
-		if file.ends_with(".tres"):
-			var perk = load("res://data/endless/perks/" + file)
-			perks[perk.id] = perk
-			if perk.partner != "":
-				recipes[perk.id] = perk
-				recipes[perk.partner] = perk
 	rerolls += rank_of("reroll")
 	# It wakes almost alone: one Adult, four hits, and a Bite that tickles.
 	_rat.max_health = START_HEALTH
@@ -131,8 +138,11 @@ func _ready() -> void:
 	crowd.setup(self)
 	add_child(prey)
 	prey.setup(self)
+	add_child(rites)
+	rites.setup(self)
 	$HUD.news = false
 	$HUD.add_mode_control(meter)
+	$HUD.add_mode_control(rites.marks)
 	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
 	marks.chain = chain
 	$HUD.add_mode_control(marks)
@@ -158,7 +168,7 @@ func _warm_furnishings() -> void:
 	var present := {}
 	for chunk: Chunk in chunks.values():
 		present[chunk.kind] = true
-	for kind in STREETS + LANDMARKS:
+	for kind in STREETS + [YARD]:
 		if present.has(kind):
 			continue
 		var sample := Chunk.new()
@@ -176,7 +186,14 @@ func _warm_furnishings() -> void:
 		sample.free()
 
 func themes_at(at: Vector2i) -> Array:
-	return [reservations[at]] if reservations.has(at) else STREETS
+	return [reservations[at]] if reservations.has(at) else themes
+
+
+## The yard of a rite is dressed before its walls are baked.
+func _advance_chunk() -> void:
+	if build_stage == active.house_count() + 2 and reservations.has(active.coordinate):
+		rites.dress(active)
+	super()
 
 func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
@@ -199,22 +216,7 @@ func _process(delta: float) -> void:
 	var motion := _rat.position - last_position
 	distance += motion.length()
 	last_position = _rat.position
-	if distance >= next_marker and motion.length_squared() > 0.00001:
-		_reserve(motion.normalized())
-	target = Vector3.INF
-	for at: Vector2i in unvisited:
-		var point := Vector3(at.x, 0, at.y) * Chunk.SIZE
-		if point.distance_squared_to(_rat.position) < target.distance_squared_to(_rat.position):
-			target = point
-	if target.is_finite() and target.distance_to(_rat.position) < 4.0:
-		var cell := coordinate_at(target)
-		if chunks.has(cell):
-			fallen[cell] = true
-			unvisited.erase(cell)
-			_stain(chunks[cell], true)
-			next_marker = distance + dice.randf_range(76, 140)
-			rerolls += 1
-			requests.append("Landmark")
+	target = rites.nearest()
 	var total := director.pestilence - director.scrap_pestilence
 	blight += (total - infections) * (1.0 + 0.15 * rank_of("blight") + effects.amount("ink"))
 	infections = total
@@ -224,16 +226,13 @@ func _process(delta: float) -> void:
 	meter.banked = banked
 	meter.level = level
 	meter.fill = blight / threshold()
-	meter.has_target = target.is_finite()
-	if meter.has_target:
-		var offset := target - _rat.position
-		meter.direction = Vector2(offset.dot(_camera.global_basis.x), -offset.dot(_camera.global_basis.y)).normalized()
-		meter.metres = roundi(offset.length())
 	meter.queue_redraw()
 	if picker.visible or awakening.playing():
 		return
 	if requests.size() and director.elapsed >= quiet_until:
-		current_offer = requests.pop_front()
+		var about: PackedStringArray = (requests.pop_front() as String).split(":")
+		current_offer = about[0]
+		offer_about = about[1] if about.size() > 1 else ""
 		hand_picks = 1
 		_offer()
 	elif banked and director.elapsed >= next_hand:
@@ -241,6 +240,7 @@ func _process(delta: float) -> void:
 		banked -= hand_picks
 		meter.banked = banked
 		current_offer = "Blight %d" % (level - banked)
+		offer_about = ""
 		hands += 1
 		next_hand = director.elapsed + minf(GAP_MOST, GAP_FIRST + GAP_STEP * hands)
 		_offer()
@@ -278,39 +278,53 @@ func ripeness() -> float:
 func threshold() -> float:
 	return 6.0 + level * 1.1 + 0.08 * level * level + 0.01 * level * level * level
 
+## A Landmark ahead, for whoever asks (the checks and the dev menu do).
 func _reserve(heading: Vector3) -> void:
-	for attempt in 16:
-		var aim := heading.rotated(Vector3.UP, dice.randf_range(-0.58, 0.58))
-		var cell := coordinate_at(_rat.position + aim * (84 + attempt * 3))
-		if reservations.has(cell) or explored.has(cell) or (active and active.coordinate == cell):
-			continue
-		reservations[cell] = LANDMARKS[dice.randi_range(0, 2)]
-		unvisited[cell] = true
-		next_marker = distance + dice.randf_range(154, 234)
-		return
-	# Keep known streets stable when the player circles a familiar neighbourhood.
-	next_marker = distance + 12.0
+	rites.reserve("landmark", heading)
 
+
+## A Landmark's keepers are dead: the street round it goes with them.
+func landmark_fell(cell: Vector2i, family: String) -> void:
+	fallen[cell] = true
+	unvisited.erase(cell)
+	if chunks.has(cell):
+		_stain(chunks[cell], true)
+	lean.pull(family, LANDMARK_PULL)
+	rerolls += 1
+	requests.append("Landmark:" + family)
+
+
+const LANDMARK_PULL := 1.30
+const RITE_PULL := 1.12
+## How the odds of a Perk answer to what is held. The lean speaks first; these
+## only keep a run together, so that a build is steered and not poured.
+const HELD := 1.5               # another stack of it
+const KIN := 0.10               # for each other Perk of its family held
+const KIN_MOST := 4
+const PARTNER := 1.5            # the other half of its recipe is held
+const NEARLY := 1.5             # and it is the last thing wanting
 func offer_weight(perk: PerkDef) -> float:
-	var weight := 1.0 if stacks.has(perk.id) else 1.0 + 0.6 * rank_of("luck")
-	if stacks.has(perk.id):
-		weight *= 2.0
-	for held in stacks:
-		if perk.archetype != "General" and perks[held].archetype == perk.archetype:
-			weight *= 3.0
-			break
+	var weight: float = lean.of(perk.archetype)
+	weight *= HELD if stacks.has(perk.id) else 1.0 + 0.6 * rank_of("luck")
+	if perk.archetype != lean.GENERAL:
+		var kin := 0
+		for held: String in stacks:
+			kin += int(held != perk.id and perks[held].archetype == perk.archetype)
+		weight *= 1.0 + KIN * mini(KIN_MOST, kin)
 	var recipe: PerkDef = recipes.get(perk.id)
 	if recipe and not recipe.awake(stacks):
-		var other := recipe.partner if recipe.id == perk.id else recipe.id
-		if stacks.has(other):
-			weight *= 4.0
-		if stacks.has(recipe.id) or stacks.has(recipe.partner):
-			weight *= 3.5
+		if stacks.has(recipe.partner if recipe.id == perk.id else recipe.id):
+			weight *= PARTNER
+			var then := stacks.duplicate()
+			then[perk.id] = int(then.get(perk.id, 0)) + 1
+			if recipe.awake(then):
+				weight *= NEARLY
 	return weight * (0.5 if perk.cursed else 1.0)
+## At the crossroads every CROSSROADS-th ordinary hand offers one eligible
+## ingredient per compatible Evolution. Choosing a branch keeps that one slot for
+## it. Every other hand is the pool as it comes.
+const CROSSROADS := 3
 
-## At the crossroads the next ordinary hand offers one eligible ingredient per
-## compatible Evolution. Choosing a branch reserves just one slot on subsequent
-## ordinary hands. Any other pick, Rare hand or reroll still uses the normal pool.
 func _would_awaken(perk: PerkDef) -> bool:
 	if abomination != "" or not recipes.has(perk.id):
 		return false
@@ -331,7 +345,7 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 				if slots.size() == 2:
 					break
 		return slots
-	if director.elapsed < 135.0:
+	if director.elapsed < 135.0 or hands % CROSSROADS:
 		return slots
 	var branches := Abominations.branches(perks, stacks)
 	for option in options:
@@ -351,34 +365,48 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 ## No Abomination is dealt before this second. The street has to matter first.
 var earliest := 150.0
 
-func _offer() -> void:
+## Whether a hand could hold it now, whatever its rarity.
+func open_perk(perk: PerkDef) -> bool:
+	if burnt.has(perk.id) or perk.max_stacks > 0 and int(stacks.get(perk.id, 0)) >= perk.max_stacks:
+		return false
+	if Meta.LOCKS.find(perk.id) >= rank_of("unlock") * 2:
+		return false
+	if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
+		return false
+	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return stacks.has(id)):
+		return false
+	return director.elapsed >= earliest or not _would_awaken(perk)
+
+
+## `allowed` by the odds, best first. `favour` multiplies a family.
+func shuffled(allowed: Callable, favour := "", by := 1.0) -> Array:
 	var options := []
-	var has_weapon := Abominations.WEAPONS.any(func(id): return stacks.has(id))
+	for perk: PerkDef in perks.values():
+		if not open_perk(perk) or not allowed.call(perk):
+			continue
+		var weight := offer_weight(perk) * (by if perk.archetype == favour else 1.0)
+		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
+	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	return options
+
+
+const OWN := 5.0                # a Landmark's own family in its hand
+
+## The hand for what is owed now.
+func deal() -> Array:
 	var rare := not current_offer.begins_with("Blight")
 	var opening := current_offer == "Blight 1"
-	for perk in perks.values():
-		var n := int(stacks.get(perk.id, 0))
-		var lock := Meta.LOCKS.find(perk.id)
-		if picker.visible and picker.taken.has(perk.id):
-			continue
-		if perk.rare != rare or (perk.max_stacks > 0 and n >= perk.max_stacks) or lock >= rank_of("unlock") * 2:
-			continue
-		if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
-			continue
-		if perk.needs_street_arm and not has_weapon:
-			continue
-		if opening and perk.partner == "":
-			continue
-		if director.elapsed < earliest and _would_awaken(perk):
-			continue
-		var weight := offer_weight(perk)
-		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
-	options.sort_custom(func(a, b): return a[0] > b[0])
+	var options := shuffled(func(perk: PerkDef) -> bool:
+		return perk.rare == rare and not (picker.visible and picker.taken.has(perk.id)) and not (opening and perk.partner == ""),
+		offer_about if rare else "", OWN)
 	var hand := _recipe_slots(options, opening, rare)
+	if rare and perks.has(offer_about) and open_perk(perks[offer_about]):
+		hand.append(perks[offer_about])     # what an Exterminator wore
 	var seen := {}
+	var has_curse := false
 	for card: PerkDef in hand:
 		seen[card.archetype] = true
-	var has_curse := false
+		has_curse = has_curse or card.cursed
 	for option in options:
 		var perk: PerkDef = option[1]
 		if hand.size() >= mini(CARDS, 3 + (int(effects.amount("choice")) if not rare else 0) + hand_picks - 1):
@@ -388,7 +416,15 @@ func _offer() -> void:
 		seen[perk.archetype] = true
 		has_curse = has_curse or perk.cursed
 		hand.append(perk)
-	picker.present(hand, stacks, current_offer, rerolls, skips, recipes, perks, hand_picks)
+	return hand
+
+
+func _offer() -> void:
+	if rites.owns(current_offer):
+		rites.offer(current_offer, offer_about)
+		return
+	picker.present(deal(), stacks, current_offer, rerolls, skips, recipes, perks, hand_picks,
+		{"mark": rites.mark_of(offer_about)} if rites.mark_of(offer_about) != "" else {})
 
 func _reroll() -> void:
 	if rerolls > 0:
@@ -399,6 +435,8 @@ func _reroll() -> void:
 		_offer()
 
 func _chosen(id: String) -> void:
+	if rites.asking != "" and rites.answer(id):
+		return
 	if id.is_empty():
 		if skips > 0:
 			skips -= 1
@@ -516,15 +554,15 @@ func _hunt(boss: Node3D) -> void:
 	if boss is PlagueDoctor:
 		boss.flask_radius = 2.6
 		boss.flask_cooldown = maxf(2.8, 5.5 - 0.4 * hunts)
-	boss.beaten.connect(_victory, CONNECT_ONE_SHOT)
+	boss.beaten.connect(_victory.bind(rites.dress_boss(boss)), CONNECT_ONE_SHOT)
 	district_def.exterminator_scene = preload("res://scenes/modes/endless/doctor.tscn") if hunts % 2 else first_boss
 
-func _victory() -> void:
+func _victory(worn := "") -> void:
 	beaten += 1
 	var bonus := rank_of("drop") * 5
 	director.bones += bonus
 	director.bounty += bonus
-	requests.append("Exterminator")
+	requests.append("Exterminator:" + worn)
 	# The street saw it fall: a wave of plague goes out over the Crowd.
 	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2)
 	GameFeel.shake_camera(get_tree(), 0.5)
@@ -595,10 +633,7 @@ func _stain(chunk: Chunk, first: bool) -> void:
 func _bring_down(chunk: Chunk) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for lot in chunk._houses:
-		if lot.house and is_instance_valid(lot.house):
-			effects.arms.titan.break_house(lot.house, true)
-	plates.landmark(chunk.kind)
+	plates.landmark(rites.family_at(chunk.coordinate))
 	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", chunk.origin, Vector3.ZERO, 15.0)
