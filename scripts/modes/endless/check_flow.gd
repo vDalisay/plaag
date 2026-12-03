@@ -230,7 +230,12 @@ func exercise() -> void:
 	scene._chosen("itch")
 	scene._chosen("foul")
 	await wait_seconds(2.2)
-	scene._rat.hit(10000)
+	# All Perks includes Lard. Land successive blows through its protection.
+	for strike in 4:
+		scene._rat.hit(10000)
+		if scene._rat.is_dead:
+			break
+		await wait_seconds(scene._rat.invulnerable_time + 0.3)
 	await wait_seconds(0.5)
 	var panel: ResultsPanel
 	for child in scene.get_node("HUD").get_children():
