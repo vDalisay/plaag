@@ -92,6 +92,9 @@ func tick(delta: float, strike: bool) -> void:
 	var pressed: bool = lead.surging and not _held
 	_held = lead.surging
 	wait -= delta
+	if t >= 0.0 and scene._colony.sim.rat_count() == 0:
+		_put_away()
+		wait = 0.25
 	if t < 0.0:
 		if pressed or wait <= 0.0:
 			_rear(pressed)
@@ -255,6 +258,7 @@ func _roll_on(delta: float, strike: bool) -> void:
 
 func _put_away() -> void:
 	t = -1.0
+	_homing.clear()
 	for id: int in _carried:
 		if is_instance_id_valid(id):
 			instance_from_id(id).position.y = 0.0
