@@ -77,19 +77,19 @@ static func _wing(b: RefCounted, trim: RefCounted, at: Vector3, turn: Basis, sid
 	var over := up * 0.036
 	trim.quad(root_back.lerp(elbow, 0.1).lerp(at, 0.12) + over, root_back.lerp(elbow, 0.5).lerp(mid, 0.10) + over, elbow.lerp(mid, 0.26) + over, root_back.lerp(at, 0.22) + over, bar, mid - up)
 	trim.tri(inner.lerp(wrist, 0.45) + over, inner.lerp(wrist, 0.62) + over, elbow.lerp(mid, 0.50) + over, bar, mid - up)
-	# The hand: four fingers and the gaps between them.
+	# The hand: three fingers and the gaps between them.
 	var points := [wrist]
 	var tones := []
 	var bent := hand * 0.52
-	for k in 4:
-		var a := lie + 1.15 * open * k / 3.6
-		var long: float = hand * [1.0, 0.99, 0.88, 0.72][k]
+	for k in 3:
+		var a := lie + 1.15 * open * k / 2.7
+		var long: float = hand * [1.0, 0.96, 0.78][k]
 		points.append(wrist + turn * _way(side, pose[2], a) * bent + turn * _way(side, pose[4], a + 0.10) * (long - bent))
 		tones.append(tips)
-		if k < 3:
-			var gap := lie + 1.15 * open * (k + 0.62) / 3.6
-			points.append(wrist + turn * _way(side, lerpf(pose[2], pose[4], 0.2), gap) * hand * [0.64, 0.60, 0.54][k])
-			tones.append(tips if k < 2 else coat)
+		if k < 2:
+			var gap := lie + 1.15 * open * (k + 0.60) / 2.7
+			points.append(wrist + turn * _way(side, lerpf(pose[2], pose[4], 0.2), gap) * hand * [0.62, 0.54][k])
+			tones.append(tips if k < 1 else coat)
 	points.append(inner)
 	tones.append(coat)
 	var lift := (turn * _way(side, float(pose[2]) + PI * 0.5, 0.0)).normalized()
@@ -133,7 +133,7 @@ static func small(pose: int, crow: bool) -> Array:
 	var coat := INK if crow else GREY
 	var neck_ink := INK
 	var flying := pose >= UP
-	var pitch: float = [-0.34, 0.50, -0.42, 0.06, -0.22, -0.04, 0.10, -0.10, 0.0, -0.85][pose]
+	var pitch: float = [-0.15, 0.50, -0.24, 0.06, -0.22, -0.04, 0.10, -0.10, 0.0, -0.85][pose]
 	var turn := Basis(Vector3.RIGHT, pitch)
 	var h: float = [0.40, 0.38, 0.41, 0.26, 0.36, 0.36, 0.36, 0.36, 0.36, 0.42][pose]
 	var fat := 0.21 if crow else 0.22
@@ -143,12 +143,12 @@ static func small(pose: int, crow: bool) -> Array:
 		spine.append(body + turn * p)
 	b.tube(spine, [0.06, 0.15, fat, fat * 0.92, 0.11], coat, 7)
 	# The neck goes its own way: up, down to the street, or stretched out in flight.
-	var head: Vector3 = [Vector3(0, 0.80, 0.36), Vector3(0, 0.13, 0.62), Vector3(-0.12, 0.82, 0.34), Vector3(0, 0.44, 0.52), Vector3(0, 0.52, 0.56), Vector3(0, 0.45, 0.62), Vector3(0, 0.40, 0.62), Vector3(0, 0.46, 0.60), Vector3(0, 0.40, 0.60), Vector3(0, 0.94, 0.30)][pose]
+	var head: Vector3 = [Vector3(0, 0.74, 0.40), Vector3(0, 0.13, 0.62), Vector3(-0.12, 0.80, 0.36), Vector3(0, 0.44, 0.52), Vector3(0, 0.52, 0.56), Vector3(0, 0.45, 0.62), Vector3(0, 0.40, 0.62), Vector3(0, 0.46, 0.60), Vector3(0, 0.40, 0.60), Vector3(0, 0.94, 0.30)][pose]
 	var breast := body + turn * Vector3(0, 0.02, 0.22)
 	b.tube([breast, breast.lerp(head, 0.55) + turn * Vector3(0, 0, 0.05), head], [fat * 0.80, 0.135, 0.11], neck_ink, 6)
 	var look := Basis(Vector3.UP, -0.8 if pose == LOOK else 0.0) * Basis(Vector3.RIGHT, 0.95 if pose == PECK else (0.35 if pose == FLARE else 0.12))
 	b.tube([head + look * Vector3(0, 0.01, -0.13), head + look * Vector3(0, 0.02, 0.0), head + look * Vector3(0, -0.01, 0.13)], [0.04, 0.135, 0.06], coat if not crow else INK, 6)
-	trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.30 if not crow else 0.36)], [0.065, 0.055 if crow else 0.04, 0.01], GREY if crow else BONE, 4)
+	trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.30 if not crow else 0.32)], [0.065, 0.055 if crow else 0.04, 0.01], GREY if crow else BONE, 4)
 	for s: float in [-1.0, 1.0]:
 		trim.gem(head + look * Vector3(s * 0.105, 0.05, 0.05), (look * Vector3(s, 0.6, 0.1)).normalized(), 0.042, RED)
 	if crow:

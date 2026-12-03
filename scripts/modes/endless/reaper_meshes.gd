@@ -18,14 +18,14 @@ const RIM := 0.05
 const GRIP := Vector3(0.84, 1.66, 0.52)
 ## What it stands like at each drawing: the scythe's turn, the body's, the free hand.
 const POSES := [
-	{"turn": -0.20, "sway": 0.02, "bow": 0.10, "twist": 0.05, "nod": 0.00, "look": 0.10, "left": Vector3(-0.92, 1.30, 0.66), "curl": 0.55, "drift": Vector3(0.10, 0, -0.06), "seed": 1},
-	{"turn": 0.06, "sway": -0.20, "bow": -0.02, "twist": 0.25, "nod": -0.06, "look": 0.22, "left": Vector3(-0.78, 1.72, 0.70), "curl": 0.75, "drift": Vector3(0.22, 0, -0.04), "seed": 5},
-	{"turn": 0.28, "sway": -0.40, "bow": -0.14, "twist": 0.42, "nod": -0.14, "look": 0.34, "left": Vector3(-0.62, 2.16, 0.68), "curl": 1.00, "drift": Vector3(0.30, 0, 0.02), "seed": 9},
-	{"turn": 0.32, "sway": -0.43, "bow": -0.16, "twist": 0.45, "nod": -0.16, "look": 0.36, "left": Vector3(-0.60, 2.22, 0.66), "curl": 1.15, "drift": Vector3(0.24, 0, 0.08), "seed": 14},
-	{"turn": -0.30, "sway": 0.16, "bow": 0.30, "twist": -0.30, "nod": 0.10, "look": 0.00, "left": Vector3(-1.20, 1.80, 0.30), "curl": 0.15, "drift": Vector3(-0.22, 0, 0.0), "seed": 18},
-	{"turn": -1.02, "sway": 0.34, "bow": 0.44, "twist": -0.55, "nod": 0.22, "look": -0.16, "left": Vector3(-1.42, 2.24, -0.05), "curl": 0.05, "drift": Vector3(-0.42, 0, 0.0), "seed": 23},
-	{"turn": -1.10, "sway": 0.36, "bow": 0.46, "twist": -0.60, "nod": 0.24, "look": -0.20, "left": Vector3(-1.38, 2.14, 0.02), "curl": 0.15, "drift": Vector3(-0.30, 0, 0.05), "seed": 27},
-	{"turn": -0.62, "sway": 0.18, "bow": 0.26, "twist": -0.20, "nod": 0.10, "look": -0.02, "left": Vector3(-1.10, 1.60, 0.42), "curl": 0.35, "drift": Vector3(-0.10, 0, -0.04), "seed": 31},
+	{"lean": 0.00, "turn": -0.20, "sway": 0.02, "bow": 0.10, "twist": 0.05, "nod": 0.00, "look": 0.10, "left": Vector3(-0.92, 1.30, 0.66), "curl": 0.55, "drift": Vector3(0.10, 0, -0.06), "seed": 1},
+	{"lean": 0.30, "turn": 0.06, "sway": -0.20, "bow": -0.02, "twist": 0.25, "nod": -0.06, "look": 0.22, "left": Vector3(-0.78, 1.72, 0.70), "curl": 0.75, "drift": Vector3(0.22, 0, -0.04), "seed": 5},
+	{"lean": 0.50, "turn": 0.28, "sway": -0.40, "bow": -0.14, "twist": 0.42, "nod": -0.14, "look": 0.34, "left": Vector3(-0.62, 2.16, 0.68), "curl": 1.00, "drift": Vector3(0.30, 0, 0.02), "seed": 9},
+	{"lean": 0.55, "turn": 0.32, "sway": -0.43, "bow": -0.16, "twist": 0.45, "nod": -0.16, "look": 0.36, "left": Vector3(-0.60, 2.22, 0.66), "curl": 1.15, "drift": Vector3(0.24, 0, 0.08), "seed": 14},
+	{"lean": -0.10, "turn": -0.30, "sway": 0.16, "bow": 0.30, "twist": -0.30, "nod": 0.10, "look": 0.00, "left": Vector3(-1.20, 1.80, 0.30), "curl": 0.15, "drift": Vector3(-0.22, 0, 0.0), "seed": 18},
+	{"lean": -0.50, "turn": -1.02, "sway": 0.34, "bow": 0.44, "twist": -0.55, "nod": 0.22, "look": -0.16, "left": Vector3(-1.42, 2.24, -0.05), "curl": 0.05, "drift": Vector3(-0.42, 0, 0.0), "seed": 23},
+	{"lean": -0.55, "turn": -1.10, "sway": 0.36, "bow": 0.46, "twist": -0.60, "nod": 0.24, "look": -0.20, "left": Vector3(-1.38, 2.14, 0.02), "curl": 0.15, "drift": Vector3(-0.30, 0, 0.05), "seed": 27},
+	{"lean": -0.35, "turn": -0.62, "sway": 0.18, "bow": 0.26, "twist": -0.20, "nod": 0.10, "look": -0.02, "left": Vector3(-1.10, 1.60, 0.42), "curl": 0.35, "drift": Vector3(-0.10, 0, -0.04), "seed": 31},
 ]
 ## One swing of it, fifteen drawings: gathered, held back, through, held past the end
 ## of it, and slowly home.
@@ -443,9 +443,39 @@ static func scythe() -> Array:
 	return [dark, pale, marks]
 
 
+## What trails behind it over the stones when it walks: three drawings, towards -Z.
+static func train(number: int) -> Array:
+	var dark := Shrouds.Block.new()
+	var rows := [[-0.46, 1.5, 0.13], [-0.30, 2.5, 0.17], [-0.10, 1.9, 0.14], [0.08, 3.1, 0.19], [0.24, 1.7, 0.13], [0.40, 2.2, 0.16], [0.55, 1.2, 0.11]]
+	for k in rows.size():
+		var x: float = rows[k][0]
+		var long: float = float(rows[k][1]) * (0.88 + 0.22 * _chance(number * 7.0 + k))
+		var path := []
+		for i in 8:
+			var t := i / 7.0
+			var wave := sin(t * 5.2 - number * TAU / 3.0 + k * 1.7)
+			path.append(Vector3(x * (1.0 + 0.5 * t) + wave * 0.15 * t, 0.06 + 0.16 * (1.0 - t) * (1.0 - t) + 0.10 * maxf(0.0, wave) * t, 0.10 - long * t))
+		_strip(dark, path, rows[k][2], INK)
+	return [dark, Shrouds.Block.new(), Shrouds.Block.new()]
+
+
 # ------ into the engine
-static func prepared(number: int) -> Array:
-	var blocks := scythe() if number < 0 else cut(number)
+const KEYS := ["great", "great1", "great2", "great3", "great4", "great5", "great6", "great7", "scythe", "train0", "train1", "train2"]
+
+
+static func key(number: int) -> String:
+	return KEYS[number]
+
+
+## One drawing's blocks. Any thread may cut them.
+static func prepared(name_of: String) -> Array:
+	var blocks: Array
+	if name_of == "scythe":
+		blocks = scythe()
+	elif name_of.begins_with("train"):
+		blocks = train(int(name_of))
+	else:
+		blocks = cut(KEYS.find(name_of))
 	for b: RefCounted in blocks:
 		b.prepare()
 	return blocks
@@ -456,7 +486,9 @@ static func at(drawing: int) -> int:
 	return SWING[posmod(drawing, SWING.size())]
 
 
-static func commit(figures: Node, blocks: Array, mesh: ArrayMesh, rim: float) -> void:
-	blocks[0].commit(mesh, figures.ink(Color.WHITE, BONE, rim))
-	blocks[1].commit(mesh, figures.ink(Color.WHITE, INK, 0.03))
-	blocks[2].commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
+static func ink(figures: Node, blocks: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for k in 3:
+		if blocks[k].points.size():
+			blocks[k].commit(mesh, figures.ink(Color.WHITE, INK if k else BONE, [RIM, 0.03, 0.0][k]))
+	return mesh

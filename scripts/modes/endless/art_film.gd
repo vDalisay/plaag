@@ -63,8 +63,10 @@ func _loose() -> void:
 
 func _process(delta: float) -> void:
 	var cam: Camera3D = game._camera
-	cam.distance = _view * 1.207
+	cam.swarm_view = false
 	cam.max_swarm_zoom = 0.0
+	cam.distance = _view / (2.0 * tan(deg_to_rad(cam.fov_deg) * 0.5))
+	cam._cur_distance = cam.distance
 	if game.director.elapsed < 2.0 or game.picker.visible or game.awakening.playing() or _busy:
 		return
 	if game.director.has_ended():
@@ -111,8 +113,23 @@ func _begin() -> void:
 	if _scene in ["graze", "flush", "land", "sky", "hens"]:
 		prey._flocks += 1
 		var kind := "hen" if _scene == "hens" else "pigeon"
+		# A clear patch of street, out of reach of the rats.
+		var spot: Vector3 = game._rat.position + Vector3(0, 0, -4.6)
+		for k in 24:
+			var a := -PI * 0.5 + 0.5 * (k / 2 + 1) * (1.0 if k % 2 else -1.0)
+			var p: Vector3 = game._rat.position + Vector3(cos(a), 0, sin(a)) * 5.2
+			var clear := true
+			for n in 8:
+				var q := p + Vector3(cos(n * 0.785), 0, sin(n * 0.785)) * 2.0
+				clear = clear and not game._colony.nav.is_blocked_xy(q.x, q.z)
+			if clear:
+				spot = p
+				break
+		for c: Node3D in prey.creatures.duplicate():
+			prey._leave(c)
+		prey._direct = 60.0
 		for k in 3 if _scene == "hens" else 7:
-			var c: Node3D = prey._put(kind, game._rat.position + Vector3(0, 0, -3.2), 1.5)
+			var c: Node3D = prey._put(kind, spot, 1.4)
 			if c:
 				_flock.append(c)
 		if _scene in ["land", "sky"]:

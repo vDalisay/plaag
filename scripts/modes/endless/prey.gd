@@ -15,6 +15,7 @@ extends Node3D
 const Figures := preload("res://scripts/modes/endless/prey_figures.gd")
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
 
 
 ## kind -> [Infection gain, Blight, births, least flock, most, size, meals]
@@ -81,6 +82,9 @@ class Creature extends Node3D:
 	var bar := 0.0
 	var peck := 0.0
 	var knock := Vector3.ZERO
+	var aloft := 0.0            # a pigeon's: how long it has flown, or been back down
+	var bank := 0.0             # radians a second it turns, as flown
+	var cruise := 0.0           # how steeply it climbs once it is away
 
 	func _init() -> void:
 		infection.name = "Infection"
@@ -133,6 +137,8 @@ var _next_cat := 40.0
 var _next_band := 58.0
 var _kick_gap := 3.0
 var _strikes: Array[Dictionary] = []
+## Pigeons that are gone, for as long as they are still on the page.
+var _gone: Array[Dictionary] = []
 var _tick := 0
 var _forget := FORGET
 
@@ -269,6 +275,9 @@ func _put(kind: String, at: Vector3, spread: float) -> Creature:
 	c.nick = 0.0
 	c.bar = 0.0
 	c.peck = 0.0
+	c.aloft = 1.0
+	c.bank = 0.0
+	c.remove_meta("down")
 	var place := at + Vector3(dice.randf_range(-1, 1), 0, dice.randf_range(-1, 1)) * spread
 	var flat := colony.nav.resolve_xy(Vector2(place.x, place.z))
 	c.position = Vector3(flat.x, 0, flat.y)
@@ -552,8 +561,10 @@ func _wander(c: Creature, pace: float, reach: float) -> void:
 		c.velocity = Vector3.ZERO
 
 
-## Pecks, looks up, and is gone; but a moment too late for one of them.
+## Pecks, looks up, and is gone; but a moment too late for one of them. In the air
+## the flock peels off: one side for all of them, and nobody's arc like another's.
 func _pigeon(c: Creature, to: Vector3, gap: float, delta: float) -> void:
+	c.aloft += delta
 	match c.state:
 		GRAZE:
 			_wander(c, 0.9, 1.6)
@@ -568,18 +579,40 @@ func _pigeon(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 				var out := (-to.normalized()).rotated(Vector3.UP, dice.randf_range(-0.9, 0.9))
 				c.velocity = out * dice.randf_range(4.0, 6.5) + Vector3.UP * dice.randf_range(4.5, 7.0)
 				c.wait = dice.randf_range(1.5, 2.3)
+				c.aloft = 0.0
+				var own := float(c.order * 37 % 10) / 9.0
+				c.cruise = lerpf(0.9, 2.7, own)
+				c.turn = (1.0 if c.flock % 2 else -1.0) * lerpf(0.55, 1.15, float(c.order * 23 % 7) / 6.0)
+				if c.order % 7 == 3:
+					c.turn *= -0.6
 				if figures:
 					figures.puff(c.position, 2)
 		FLY:
-			c.velocity.y += delta * 2.0
+			# A burst, and then away at its own height.
+			if not c.has_meta("down"):
+				c.velocity.y = lerpf(c.velocity.y, c.cruise, 1.0 - exp(-1.9 * delta * smoothstep(0.25, 0.7, c.aloft)))
+			var arc := smoothstep(0.30, 0.75, c.aloft) * smoothstep(2.1, 1.4, c.aloft)
+			c.bank = c.turn * arc if not c.has_meta("down") else lerpf(c.bank, c.turn * 0.55 * smoothstep(1.5, 4.0, c.position.y), 1.0 - exp(-3.0 * delta))
+			c.velocity = c.velocity.rotated(Vector3.UP, c.bank * delta)
 			if c.wait <= 0.0:
 				# Some come down again further on.
 				if c.position.distance_to(lead.position) > 11.0 and not c.has_meta("down") and dice.randf() < 0.4:
 					c.set_meta("down", true)
 				if c.has_meta("down"):
-					c.velocity = Vector3(c.velocity.x * 0.98, -4.5, c.velocity.z * 0.98)
-					if c.position.y <= 0.1:
+					# Down in a glide, braking over the last of it; never into a house.
+					var low := smoothstep(2.6, 0.6, c.position.y)
+					var sink := lerpf(-2.9, -1.5, low)
+					if c.position.y < 4.0 and c.wait > -9.0 and colony.nav.is_blocked_xy(c.position.x, c.position.z):
+						sink = 0.0
+					else:
+						var slow := exp(-delta * (0.35 + 2.4 * low))
+						c.velocity.x *= slow
+						c.velocity.z *= slow
+					c.velocity.y = lerpf(c.velocity.y, sink, 1.0 - exp(-4.0 * delta))
+					if c.position.y <= 0.1 and sink < 0.0:
 						c.remove_meta("down")
+						c.aloft = 0.0
+						c.bank = 0.0
 						c.position.y = 0.0
 						c.velocity = Vector3.ZERO
 						c.state = GRAZE
@@ -587,6 +620,8 @@ func _pigeon(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 						c.wait = 1.0
 						c.add_to_group("townsfolk")
 				elif c.wait < -1.4:
+					if figures and _gone.size() < 16:
+						_gone.append({"pos": c.position, "vel": c.velocity, "yaw": c.yaw, "size": c.size, "order": c.order, "t": c.aloft})
 					_leave(c)
 
 
@@ -873,6 +908,34 @@ func _step_strikes(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ as drawn
+## A flying bird's drawing. Off the ground it beats for its life; after that a run of
+## strokes, each bird at its own place in one, and a rest on the wing.
+func _wings(drawing: int, order: int, at: Vector3, speed: float, down: bool) -> int:
+	if down:
+		if at.y < 1.5:
+			return Birds.FLARE if drawing % 3 or at.y < 0.5 else Birds.LEVEL
+		return Birds.GLIDE if (drawing + order * 5) % 17 < 13 else Birds.BEAT[drawing & 3]
+	if drawing < 10:
+		return [Birds.UP, Birds.DOWN, Birds.FOLD][(drawing + order) % 3] if drawing else Birds.UP
+	var turn := (drawing + order * 7) % (19 + order % 5)
+	if turn >= 13 and speed < 3.0:
+		return Birds.GLIDE
+	return Birds.BEAT[(drawing + order) & 3]
+
+
+func _fly(pos: Vector3, velocity: Vector3, yaw: float, size: float, drawing: int, order: int, bank: float, down: bool) -> void:
+	var pose := _wings(drawing, order, pos, velocity.y, down)
+	var tilt := Vector3.ZERO
+	if not UiKit.reduce_motion():
+		if pose in Birds.BEAT:
+			pos.y += float(Birds.RISE[pose - Birds.UP]) * size * smoothstep(0.1, 0.6, pos.y)
+		# It rolls into the turn, a notch at a time.
+		tilt.z = snappedf(clampf(-bank * 0.85, -0.75, 0.75), 0.15)
+	if pose != Birds.FLARE:
+		tilt.x = snappedf(clampf(-velocity.y * 0.075, -0.40, 0.25), 0.1)
+	figures.draw("pigeon", pose, pos, yaw, size * (1.0 + 0.05 * pos.y), tilt)
+
+
 func _draw(delta: float) -> void:
 	var beat := floori(_clock * 12.0)
 	var view: Rect2 = scene.crowd.view.grow(3.0)
@@ -890,14 +953,25 @@ func _draw(delta: float) -> void:
 		match c.kind:
 			"pigeon":
 				if c.state == FLY:
-					pose = 2 + (phase / 2) % 2
-					size *= 1.0 + 0.05 * c.position.y
+					_fly(pos, c.velocity, c.yaw, size, int(c.aloft * 12.0), c.order, c.bank, c.has_meta("down"))
+					continue
 				elif c.state == GRAZE:
-					pose = 1 if phase % 11 < 4 and c.velocity == Vector3.ZERO else 0
-					if c.velocity != Vector3.ZERO:
-						pos.y += 0.10 * float(phase / 2 % 2)
+					if c.aloft < 0.17:
+						# Its feet take the weight of it.
+						pose = Birds.CROUCH
+					elif c.velocity != Vector3.ZERO:
+						pose = Birds.STAND
+						pos.y += 0.06 * float(phase / 2 % 2)
+						tilt.x = 0.14 * float(phase / 2 % 2)
+					else:
+						var rest := (phase + c.order * 11) % 41
+						pose = Birds.LOOK if rest > 33 else (Birds.PECK if rest % 13 in [1, 2, 4, 5] else Birds.STAND)
+				elif c.wait > 0.17:
+					# Up comes the head.
+					pose = Birds.LOOK
 				else:
-					tilt.x = -0.2
+					pose = Birds.CROUCH
+					squash = Vector3(1.08, 0.84, 1.08)
 			"hen", "rooster" when c.peck > 0.0:
 				pose = 1
 				tilt.x = 0.25
@@ -906,7 +980,7 @@ func _draw(delta: float) -> void:
 				pose = 4
 				squash = Vector3(1.34, 1.26, 1.34) if phase / 2 % 2 else Vector3(1.20, 1.16, 1.20)
 			"hen", "rooster" when c.state == SPRING:
-				pose = 4 if phase / 2 % 2 else 2
+				pose = Birds.H_PUFFED if phase / 2 % 2 else Birds.H_UP
 				tilt.x = 0.22
 				pos.y += 0.16 * float(phase / 2 % 2)
 			"chick":
@@ -927,9 +1001,11 @@ func _draw(delta: float) -> void:
 					pose = 1 + (phase / 4) % 2
 			"hen", "rooster":
 				if c.state == FLEE or c.velocity.length_squared() > 4.0:
-					pose = 2 + (phase / 2) % 2
-					pos.y += 0.22 * float(phase / 2 % 2)
-					tilt.z = 0.2 if phase / 2 % 2 else -0.2
+					# Half a flight: up on the stroke, down on the fold, never level.
+					var stroke := phase & 3
+					pose = Birds.HEN_BEAT[stroke]
+					pos.y += [0.02, 0.14, 0.26, 0.12][stroke]
+					tilt.z = [0.10, 0.18, -0.02, -0.14][stroke] * (1.0 if phase / 4 % 2 else -1.0)
 				else:
 					pose = 1 if phase % 13 < 5 and c.velocity == Vector3.ZERO else 0
 			"pig":
@@ -963,6 +1039,14 @@ func _draw(delta: float) -> void:
 				squash = [Vector3(1.30, 0.62, 1.30), Vector3(0.86, 1.22, 0.86), Vector3(1.08, 0.94, 1.08)][mini(drawing, 2)]
 				tilt.z += [0.0, 0.30, -0.18][mini(drawing, 2)]
 		figures.draw(c.kind, pose, pos, c.yaw, size, tilt, squash, struck)
+	for i in range(_gone.size() - 1, -1, -1):
+		var g := _gone[i]
+		g.t += delta
+		g.pos += g.vel * delta
+		if g.t > 12.0 or not view.grow(g.pos.y).has_point(Vector2(g.pos.x, g.pos.z)):
+			_gone.remove_at(i)
+			continue
+		_fly(g.pos, g.vel, g.yaw, g.size, int(float(g.t) * 12.0), g.order, 0.0, false)
 	for i in range(_carcasses.size() - 1, -1, -1):
 		var f := _carcasses[i]
 		f.t += delta

@@ -286,8 +286,14 @@ static func _face(b: Block, pose: Dictionary, profile: Array, h: float, thread: 
 	var heart := middle + turn * Vector3(0, 0, r + 0.06)
 	for k in 12:
 		b.tri(heart, rim[(k + 1) % 12], rim[k], INK, middle)
-	for s: float in [-1.0, 1.0]:
-		b.gem(middle + turn * Vector3(s * 0.135 * size, 0.07 * size, r + 0.07), (turn.z + Vector3.UP * 0.5).normalized(), 0.105 * size, RED)
+	# Slits, torn down towards the snout, and no two of them alike.
+	for slit: Array in [[-0.035, -0.02, -0.15, 0.052, -0.235, 0.125], [0.045, -0.045, 0.13, 0.044, 0.205, 0.145]]:
+		var spots: Array[Vector3] = []
+		for k in 3:
+			spots.append(middle + turn * Vector3(float(slit[k * 2]) * size, float(slit[k * 2 + 1]) * size, r + 0.095 - 0.10 * absf(float(slit[k * 2]))))
+		var thick := turn * Vector3(0, 0.058 * size, 0)
+		b.tri(spots[0], spots[1] + thick, spots[2], RED, middle)
+		b.tri(spots[0], spots[2], spots[1] - thick, RED, middle)
 	for k in 3:
 		b.box(middle + turn * Vector3(0.0, (-0.13 - 0.085 * k) * size, r + 0.07 - 0.02 * k), Vector3(0.40 - 0.07 * k, 0.035, 0.03) * size, turn * Basis(Vector3.BACK, 0.4 if k % 2 else -0.4), thread)
 
@@ -356,56 +362,6 @@ static func bundle(figures: Node, cloth: Color, cut: Color, rope: Color, rim: Co
 		var out := Vector3(cos(a), 0, sin(a))
 		_tail(holes, out * 0.30 + Vector3.UP * (0.35 + 0.42 * (k % 3)), (out + Vector3.UP * 0.3).normalized(), 0.6, 0.3, FUR)
 	_snout(holes, Vector3(0.30, 1.28, 0.22), Vector3(0.8, 0.2, 0.55).normalized(), 0.24)
-	return _bind(figures, sheet, holes, rim, rim_width)
-
-
-## The great Shroud: a hood with nothing in it but eyes over a rat's long jaw,
-## and a robe torn into a train of strips.
-static func great(figures: Node, cloth: Color, cut: Color, rope: Color, rim: Color, rim_width: float) -> ArrayMesh:
-	var sheet := Block.new()
-	var holes := Block.new()
-	var pose := {"sway": 0.10, "bow": 0.16, "flare": 1.25, "twist": 0.3}
-	var profile := [[0.00, 0.86], [0.14, 0.78], [0.45, 0.60], [0.85, 0.48], [1.22, 0.42], [1.55, 0.50], [1.72, 0.50], [1.84, 0.34],
-		[1.92, 0.34], [2.08, 0.43], [2.26, 0.45], [2.44, 0.38], [2.62, 0.24], [2.80, 0.12], [2.98, 0.03]]
-	_sheet(sheet, profile, pose, cloth, cut, 1.2, 64, 0.0, 0.95)
-	var shoulder := _middle(1.62, pose)
-	_sleeve(sheet, holes, shoulder + Vector3(0.36, 0, 0), shoulder + Vector3(0.74, -0.16, 0.26), shoulder + Vector3(0.84, 0.04, 0.52), cloth, cloth, 0.8)
-	_sleeve(sheet, holes, shoulder + Vector3(-0.36, 0, 0), shoulder + Vector3(-0.66, -0.22, 0.34), shoulder + Vector3(0.28, -0.30, 0.66), cloth, cloth, 0.7)
-	var h := 2.22
-	var middle := _middle(h, pose)
-	var turn := _tilt(h, pose)
-	# The hood's mouth, deep and black, with a bone hem.
-	var rim_in: Array[Vector3] = []
-	var rim_out: Array[Vector3] = []
-	for k in 12:
-		var a := TAU * k / 12
-		var at := Vector3(cos(a) * 0.30, sin(a) * 0.34 - 0.04, 0.40 - 0.10 * absf(cos(a)))
-		rim_in.append(middle + turn * at)
-		rim_out.append(middle + turn * (at * Vector3(1.26, 1.22, 1.0) + Vector3(0, 0.02, -0.01)))
-	var deep := middle + turn * Vector3(0, 0, 0.46)
-	for k in 12:
-		holes.tri(deep, rim_in[(k + 1) % 12], rim_in[k], INK, middle)
-		holes.quad(rim_in[k], rim_in[(k + 1) % 12], rim_out[(k + 1) % 12], rim_out[k], rope, middle)
-	# Nothing in it but eyes, and thread where a mouth would be.
-	for s: float in [-1.0, 1.0]:
-		holes.gem(middle + turn * Vector3(s * 0.14, 0.07, 0.47), (turn.z + Vector3.UP * 0.6).normalized(), 0.12, RED)
-	for k in 3:
-		holes.box(middle + turn * Vector3(0, -0.15 - 0.10 * k, 0.48 - 0.015 * k), Vector3(0.44 - 0.09 * k, 0.04, 0.04), turn * Basis(Vector3.BACK, 0.35 if k % 2 else -0.35), rope)
-	# Tears in the robe, and what lives behind them.
-	for tear: Array in [[0.50, 0.9, 0.14], [-0.62, 1.2, 0.15], [0.05, 0.58, 0.18], [-0.7, 0.5, 0.15], [0.85, 0.45, 0.15]]:
-		var up: float = tear[1]
-		var r := _radius(profile, up) * 1.06
-		var out := Vector3(sin(tear[0]), 0.0, cos(tear[0]))
-		var at := _middle(up, pose) + _tilt(up, pose) * (out * r)
-		var across := out.cross(Vector3.UP)
-		holes.gem(at, out, tear[2] * 1.5, INK)
-		for s: float in [-1.0, 1.0]:
-			holes.gem(at + out * tear[2] * 0.8 + across * s * tear[2] * 0.6, (out + Vector3.UP * 0.6).normalized(), tear[2] * 0.42, RED)
-	_rope(holes, 1.28, 0.43, pose, rope, 0.05)
-	for k in 10:
-		var a := TAU * k / 10
-		var out := Vector3(cos(a), 0, sin(a))
-		_tail(holes, out * 0.7 + Vector3.UP * 0.08, out, 0.7 + 0.2 * (k % 3), 0.28 * (1.0 if k % 2 else -1.0), FUR, 0.06)
 	return _bind(figures, sheet, holes, rim, rim_width)
 
 

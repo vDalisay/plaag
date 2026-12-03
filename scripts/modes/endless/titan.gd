@@ -3,6 +3,8 @@ extends Node
 ## never stops: kills widen it, and at each STAGE it takes a further form. Its
 ## weapons bite through walls. What a blow does to a house is decided here.
 
+const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
+
 const STAGES := [35, 140, 400, 900, 1800]
 const GIRTH_MAX := 7.5
 const COLLAPSES := 2            # houses coming down in the same instant
@@ -228,17 +230,39 @@ func _danse(delta: float, strike: bool) -> void:
 	if keep.length() < 4.0 + tall * 0.6:
 		_death = lead.position + keep.normalized() * (4.0 + tall * 0.6)
 	var at := _death
-	var reap := fmod(arms.clock * 0.8, 1.0)
-	var lean := 0.55 * sin(floorf(reap * 10.0) / 10.0 * TAU)
 	if arms.figures:
-		var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, lean * 0.25)
-		arms.figures.place("great", Transform3D((stand * Basis(Vector3.UP, lean * 0.3)).scaled(Vector3.ONE * tall), at + Vector3.UP * 0.15 * absf(lean)))
-		var grip := at + stand * Vector3(0.84, 1.66, 0.52) * tall
-		arms.figures.place("scythe", Transform3D((stand * Basis(Vector3.BACK, lean - 0.2)).scaled(Vector3.ONE * tall * 1.05), grip))
+		_draw_death(at, tall, drawing, delta)
 	if strike:
 		arms._sweep(at, 3.4 * tall, power * 3.0, "dancer", 0, 8.0 + tall)
 
 
+## Death swings once in a second and a quarter, fifteen drawings. Walking it rocks
+## from one foot to the other, and what it is dressed in lies along the way it came.
+func _draw_death(at: Vector3, tall: float, drawing: float, delta: float) -> void:
+	_stride = _stride.lerp((at - _walked) / maxf(delta, 0.001) if at.distance_to(_walked) < 4.0 else Vector3.ZERO, 1.0 - exp(-5.0 * delta))
+	_walked = at
+	var number := Reaper.at(int(fmod(arms.clock * 0.8, 1.0) * Reaper.SWING.size()))
+	var pose: Dictionary = Reaper.POSES[number]
+	var lean: float = pose["lean"]
+	var pace := Vector2(_stride.x, _stride.z).length()
+	var lift := 0.15 * absf(lean)
+	var rock := lean * 0.25
+	if pace > 0.8 and not UiKit.reduce_motion():
+		var foot := int(drawing / 2.0) % 4
+		lift += [0.0, 0.07, 0.02, 0.07][foot] * tall
+		rock += [0.04, 0.02, -0.04, -0.02][foot]
+	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock)
+	at += Vector3.UP * lift
+	arms.figures.place(Reaper.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * tall), at))
+	arms.figures.place("scythe", Transform3D((stand * Basis(Vector3.BACK, pose["turn"])).scaled(Vector3.ONE * tall * 1.05), at + stand * Reaper.GRIP * tall))
+	if pace > 0.8:
+		var long := floorf(clampf(pace / 4.0, 0.35, 1.0) * 8.0) / 8.0
+		var trail := Basis(Vector3.UP, atan2(_stride.x, _stride.z)) * Basis.from_scale(Vector3(tall, tall, tall * long))
+		arms.figures.place("train%d" % (int(drawing) % 3), Transform3D(trail, _walked))
+
+
+var _stride := Vector3.ZERO
+var _walked := Vector3.ZERO
 var _dancers: Array[Vector3] = []
 var _spread_at := -1.0
 
