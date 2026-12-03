@@ -6,7 +6,12 @@
 ## step at 12 fps. Marks show the true radius of what they stand for.
 ##
 ## add() prints a mark once; renew() keeps one going while it is asked for;
-## hold() shows a standing mark for this frame only (the Surge ring). Telegraphs
+## hold() shows a standing mark for this frame only (the Surge ring).
+##
+## Late in a Round hundreds are asked for at once. A mark over a fresh one of its
+## kind joins it, one that overlaps another is only a thin outline, and so is
+## every new one while the solid ink in view is over THIN_FROM of the screen; over
+## MOST the marks already there are thinned too. Telegraphs
 ## are read from the group "danger_zones" every frame: an attack that warns the
 ## Colony shows here without doing anything.
 extends RefCounted
@@ -20,6 +25,13 @@ const CAP_MARKS := 72
 const CAP_CUTS := 48
 const CAP_TELEGRAPHS := 56
 const MARGIN := 1.4
+## Shares of the screen in solid ink (estimated, _solid_ink).
+const THIN_FROM := 0.07
+const MOST := 0.11
+## What joins a fresh one of its kind.
+const JOINS := [Kind.WAVE, Kind.CLOUD, Kind.RUPTURE, Kind.CRATER, Kind.TOLL, Kind.TICKS, Kind.SEEP, Kind.STAR, Kind.CROSSES]
+const LASTS := [Kind.CLOUD, Kind.SEEP]
+const THIN := 100
 const FPS := 12.0
 ## A lasting zone (a set trap, a fire) only shows while the Colony is near it.
 const LASTING_REACH := 9.0
@@ -43,6 +55,7 @@ class Sheet:
 	var life := PackedFloat32Array()
 	var seed := PackedFloat32Array()
 	var ink := PackedColorArray()
+	var thin := PackedByteArray()
 
 
 var full := true
@@ -52,6 +65,9 @@ var _warnings: Sheet
 ## Danger zone -> [its whole time, its half width when it is a lane].
 var _seen := {}
 var _held: Array[Array] = []
+## The ground in view, and the solid ink on it (m2).
+var _view := Rect2()
+var _spent := 0.0
 
 
 func _init(parent: Node3D) -> void:
@@ -73,6 +89,7 @@ func _sheet(parent: Node3D, title: String, cap: int, priority: int) -> Sheet:
 	s.life.resize(cap)
 	s.seed.resize(cap)
 	s.ink.resize(cap)
+	s.thin.resize(cap)
 	var quad := PlaneMesh.new()
 	quad.size = Vector2.ONE
 	s.mm = MultiMesh.new()
@@ -108,11 +125,36 @@ func count() -> int:
 
 
 ## Prints a mark of `kind` with its true `radius` for `life` s. `dir` and
-## `half` (rad) shape an arc.
-func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir := Vector3.ZERO, half := 0.0) -> void:
+## `half` (rad) shape an arc. True when it is printed in full (so the caller may
+## throw up its particles), false when it joined another, is a thin outline or is
+## out of view. `always` is for what must be seen: it is never thinned.
+func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir := Vector3.ZERO, half := 0.0, always := false) -> bool:
 	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR or kind == Kind.SPLASH else _marks
 	if radius <= 0.0 or life <= 0.0:
-		return
+		return false
+	var solid := _solid_ink(kind, radius, half)
+	var thin := false
+	var over := 0
+	if not always:
+		if _view.has_area() and not _view.grow(radius).has_point(Vector2(pos.x, pos.z)):
+			return false
+		if kind in JOINS:
+			for i in s.n:
+				if s.kind[i] != kind:
+					continue
+				var apart := Vector2(s.at[i].x - pos.x, s.at[i].z - pos.z).length()
+				var other := s.radius[i]
+				if apart < 0.45 * maxf(radius, other) and (kind in LASTS or s.age[i] < 0.35 * s.life[i]):
+					s.radius[i] = maxf(other, minf(apart + radius, other * 1.2 + 0.1) if radius <= other * 1.5 else radius)
+					if kind in LASTS:
+						s.life[i] = maxf(s.life[i], s.age[i] + life)
+					return false
+				over += int(apart < 0.6 * (radius + other))
+			if over >= 2:
+				return false
+			thin = over > 0
+		thin = thin or _spent + solid > THIN_FROM * _view.get_area() and _view.has_area()
+	_spent += solid * (0.2 if thin else 1.0)
 	var i := s.n
 	if s.n < s.limit:
 		s.n += 1
@@ -128,17 +170,30 @@ func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir :
 	s.life[i] = life
 	s.seed[i] = randf()
 	s.ink[i] = ink
+	s.thin[i] = 2 if always else int(thin)
+	return not thin
 
 
 ## Keeps a mark of `kind` near `pos` going: it is only printed again when there
 ## is none (a cloud that is played every second is one cloud).
-func renew(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED) -> void:
-	for i in _marks.n:
-		if _marks.kind[i] == kind and absf(_marks.radius[i] - radius) < 0.2 \
-				and Vector2(_marks.at[i].x - pos.x, _marks.at[i].z - pos.z).length_squared() < 0.16:
-			_marks.life[i] = maxf(_marks.life[i], _marks.age[i] + life)
-			return
-	add(kind, pos, radius, life, ink)
+func renew(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED) -> bool:
+	return add(kind, pos, radius, life, ink)
+
+
+## About how many m2 of solid red and black a mark prints.
+func _solid_ink(kind: int, r: float, half: float) -> float:
+	match kind:
+		Kind.WAVE: return 5.0 * r * clampf(0.075 * r, 0.30, 0.72)
+		Kind.CLOUD: return 0.15 * r * r
+		Kind.RUPTURE: return 0.8 + 1.1 * r
+		Kind.CRATER: return 0.30 * r * r
+		Kind.TOLL: return 2.2 * r
+		Kind.SEEP: return 0.35 * r * r
+		Kind.SWIPE: return 0.18 * half * r * r
+		Kind.BITE: return 0.6 * r * r
+		Kind.STAR: return 0.30 * r * r
+		Kind.SPLASH: return 0.35 * r * r
+	return 0.2 * r * r
 
 
 ## A standing mark for this frame only.
@@ -147,10 +202,24 @@ func hold(kind: Kind, pos: Vector3, radius: float, ink := RED) -> void:
 
 
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
+	_look(tree)
+	_spent = 0.0
 	_run(_marks, dt)
 	_run(_cuts, dt)
 	_telegraphs(tree, near)
 	_held.clear()
+
+
+## The ground the camera sees.
+func _look(tree: SceneTree) -> void:
+	var cam := tree.root.get_viewport().get_camera_3d()
+	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL or absf(cam.global_basis.z.y) < 0.1:
+		_view = Rect2()
+		return
+	var eye := cam.global_position - cam.global_basis.z * (cam.global_position.y / cam.global_basis.z.y)
+	var pane := Vector2(tree.root.get_viewport().get_visible_rect().size)
+	var across := Vector2(cam.size * pane.x / maxf(1.0, pane.y), cam.size / absf(cam.global_basis.z.y))
+	_view = Rect2(Vector2(eye.x, eye.z) - across * 0.5, across)
 
 
 func _run(s: Sheet, dt: float) -> void:
@@ -163,7 +232,12 @@ func _run(s: Sheet, dt: float) -> void:
 				_move(s, s.n, i)
 			continue
 		var t := floorf(s.age[i] * FPS + 0.5) / FPS / s.life[i]
-		_write(s.mm, i, s.kind[i], s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
+		if _view.has_area() and _view.grow(s.radius[i] * 0.5).has_point(Vector2(s.at[i].x, s.at[i].z)):
+			var solid := _solid_ink(s.kind[i], s.radius[i], s.half[i])
+			if s.thin[i] == 0 and _spent + solid > MOST * _view.get_area():
+				s.thin[i] = 1
+			_spent += solid * (0.2 if s.thin[i] == 1 else 1.0)
+		_write(s.mm, i, s.kind[i] + (THIN if s.thin[i] == 1 else 0), s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
 		i += 1
 	var shown := s.n
 	if s == _marks:
@@ -240,6 +314,7 @@ func _move(s: Sheet, from: int, to: int) -> void:
 	s.life[to] = s.life[from]
 	s.seed[to] = s.seed[from]
 	s.ink[to] = s.ink[from]
+	s.thin[to] = s.thin[from]
 
 
 func _oldest(s: Sheet) -> int:

@@ -70,6 +70,73 @@ static func drop() -> ArrayMesh:
 	return prism(outline, 0.018)
 
 
+## A burning patch of unit radius: cut tongues licking outwards round bare ground,
+## no two alike, and a few slips inside. Flat, facing up.
+static func fire_bed(seed_value: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var a := rng.randf() * TAU
+	var end := a + TAU - 0.2
+	while a < end:
+		var wide := rng.randf_range(0.14, 0.26)
+		var tip := rng.randf_range(0.76, 1.0)
+		var root := rng.randf_range(0.40, 0.56)
+		var lean := rng.randf_range(-0.05, 0.24)
+		_flat(st, [_at(root, a - wide * 0.4), _at(root - 0.05, a + wide * 0.5), _at(lerpf(root, tip, 0.45), a + wide), _at(tip, a + lean), _at(lerpf(root, tip, 0.5), a - wide * 0.7)])
+		a += wide * rng.randf_range(1.8, 2.5)
+	for i in 5:
+		var b := TAU * (i + rng.randf_range(-0.3, 0.3)) / 5.0
+		var c := rng.randf_range(0.14, 0.34)
+		var long := rng.randf_range(0.10, 0.20)
+		_flat(st, [_at(c - long * 0.4, b), _at(c, b + 0.28), _at(c + long, b + 0.1), _at(c, b - 0.2)])
+	return st.commit()
+
+
+## A circle of about unit radius cut with a knife: uneven strokes, broken in
+## places, up to `stroke` wide either way. Flat, facing up.
+static func cut_ring(seed_value: int, stroke: float, sides := 13) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var turns: Array[float] = []
+	var far: Array[float] = []
+	var half: Array[float] = []
+	for i in sides:
+		turns.append(TAU * (i + rng.randf_range(-0.28, 0.28)) / sides)
+		far.append(1.0 + rng.randf_range(-0.5, 0.5) * stroke)
+		half.append(stroke * rng.randf_range(0.25, 1.0))
+	for i in sides:
+		var k := (i + 1) % sides
+		var last := turns[k] + (TAU if k == 0 else 0.0)
+		if rng.randf() < 0.22:
+			last = lerpf(turns[i], last, 0.55)
+		_flat(st, [_at(far[i] - half[i], turns[i]), _at(far[k] - half[k], last), _at(far[k] + half[k], last), _at(far[i] + half[i], turns[i])])
+	return st.commit()
+
+
+static func _at(r: float, a: float) -> Vector3:
+	return Vector3(cos(a) * r, 0.0, sin(a) * r)
+
+
+## A convex face seen from above, whichever way its corners run.
+static func _flat(st: SurfaceTool, points: Array) -> void:
+	for i in range(1, points.size() - 1):
+		var a: Vector3 = points[0]
+		var b: Vector3 = points[i]
+		var c: Vector3 = points[i + 1]
+		if (b - a).cross(c - a).y > 0.0:
+			var swap := b
+			b = c
+			c = swap
+		for p: Vector3 in [a, b, c]:
+			st.add_vertex(p)
+
+
 ## A ground crack of about unit radius: 5 jagged, tapering branches from the
 ## centre, one with a fork, as flat strips.
 static func crack(seed_value: int) -> ArrayMesh:

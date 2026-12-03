@@ -450,7 +450,7 @@ func _build_ring() -> void:
 	_ring = Node3D.new()
 	_ring.name = "Marker"
 	add_child(_ring)
-	_props.part(_ring, _props.torus(RING_RADIUS, RING_STROKE), Props.INK, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3(1, 0.25, 1))
+	_props.part(_ring, preload("res://scripts/vfx/vfx_meshes.gd").cut_ring(5, RING_STROKE * 1.4 / RING_RADIUS, 11), Props.INK, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3(RING_RADIUS, 1.0, RING_RADIUS))
 
 
 ## Widens the ring and eases it back (on a hit).
