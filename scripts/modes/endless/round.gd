@@ -228,6 +228,8 @@ func _advance_chunk() -> void:
 func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
 	super(delta)
+	if streaming and DisplayServer.get_name() != "headless":
+		squares.cover_camera(self)
 	if profile_frames:
 		stream_us = Time.get_ticks_usec() - started
 		reinforcement_us = 0

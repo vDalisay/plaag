@@ -96,16 +96,70 @@ static func fell(game: Node, inside: Callable) -> void:
 
 ## Existing street paper under the outer lots while the buildings stream in.
 var paving_ahead := {}
+var last_camera := Vector3.INF
+var last_span := -1.0
+var last_viewport := Vector2.ZERO
+var on_screen := Rect2i()
+
+
+func cover_camera(game: Node, scheduled := false) -> void:
+	var cam: Camera3D = game._camera
+	var pixels := cam.get_viewport().get_visible_rect().size
+	if not scheduled and cam.global_position.distance_squared_to(last_camera) < 9.0 and absf(cam.size - last_span) < 1.0 and pixels == last_viewport:
+		return
+	last_camera = cam.global_position
+	last_span = cam.size
+	last_viewport = pixels
+	var ground := Plane(Vector3.UP, 0)
+	var seen := Rect2()
+	for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+		var corner: Variant = ground.intersects_ray(cam.project_ray_origin(uv * pixels), cam.project_ray_normal(uv * pixels))
+		if corner == null:
+			return
+		var at := Vector2(corner.x, corner.z)
+		seen = Rect2(at, Vector2.ZERO) if uv == Vector2.ZERO else seen.expand(at)
+	seen = seen.grow(8.0)
+	var first: Vector2i = game.coordinate_at(Vector3(seen.position.x, 0, seen.position.y))
+	var last: Vector2i = game.coordinate_at(Vector3(seen.end.x, 0, seen.end.y))
+	on_screen = Rect2i(first, last - first + Vector2i.ONE)
+	for z in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var cell := Vector2i(x, z)
+			if not game.chunks.has(cell):
+				_pave(game, cell)
+				if not game.pending.has(cell) and (not game.active or game.active.coordinate != cell):
+					game.pending.append(cell)
+
+
 func pave_ahead(game: Node) -> void:
+	cover_camera(game, true)
+	# Keep the existing near-first order within each band. A visible
+	# corner gets its houses before a nearer street behind the camera.
+	var later: Array[Vector2i] = []
+	var first: Array[Vector2i] = []
+	for c: Vector2i in game.pending:
+		if on_screen.has_point(c):
+			first.append(c)
+		else:
+			later.append(c)
+	first.append_array(later)
+	game.pending.assign(first)
 	for c: Vector2i in paving_ahead.keys():
-		if game.chunks.has(c) or (not game.pending.has(c) and (not game.active or game.active.coordinate != c)):
+		if game.chunks.has(c) or (not on_screen.has_point(c) and not game.pending.has(c) and (not game.active or game.active.coordinate != c)):
 			paving_ahead[c].queue_free()
 			paving_ahead.erase(c)
 	for c: Vector2i in game.pending:
-		if paving_ahead.has(c):
-			continue
-		var paper := Node3D.new()
-		game.add_child(paper)
-		paper.position.y = -0.035
-		game.Chunk.StreetGround.lay(paper, "street", Vector3(c.x, 0, c.y) * game.Chunk.SIZE, 1, [], game.Chunk.SIZE)
-		paving_ahead[c] = paper
+		_pave(game, c)
+
+
+func _pave(game: Node, cell: Vector2i) -> void:
+	if paving_ahead.has(cell):
+		return
+	var paper := Node3D.new()
+	game.add_child(paper)
+	paper.position = Vector3(cell.x, 0, cell.y) * game.Chunk.SIZE - Vector3.UP * 0.025
+	# Lap the existing paper beneath the next lot, including the small
+	# parallax at the boundary between temporary and finished ground.
+	paper.scale = Vector3(1.006, 1, 1.006)
+	game.Chunk.StreetGround.lay(paper, "street", Vector3.ZERO, 1, [], game.Chunk.SIZE)
+	paving_ahead[cell] = paper
