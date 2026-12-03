@@ -95,7 +95,8 @@ func tick(delta: float, strike: bool) -> void:
 	if mass <= 0:
 		return
 	if arms.figures:
-		_cut_ahead()
+		if mass >= HATCH.back():
+			_cut_ahead()
 		_draw_tossed(delta)
 	if king:
 		_king(delta, strike)
@@ -123,8 +124,8 @@ func _shoulder() -> void:
 				beasts[j].pos -= push
 
 
-## The Rat King's drawings: cut on other threads from the first giant on, and
-## inked here, at most one a frame.
+## The last giant leaves 800 births to prepare the existing Rat King poses.
+## Earlier giants never use these batches.
 func _cut_ahead() -> void:
 	if _keys.is_empty():
 		_keys = Rats.king_keys()
