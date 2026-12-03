@@ -315,7 +315,7 @@ func _hull(at: Vector3, body: Basis, s: float, form: int, t: float) -> void:
 	if not flagship:
 		for k in 5:
 			figures.draw_body("rat", at + scaled * Vector3(0.5 * float(k % 2 * 2 - 1), Meshes.DECK, 0.6 - k * 1.1), atan2(body.z.x, body.z.z), 0.0, 1.1)
-		_tide(at, body, s, 18, t)
+		_tide(at, body, s, 14, t)
 		return
 	# The crew: along the rails, up in the nest, one in the bows.
 	var crew: int = 6 + 2 * form
@@ -334,7 +334,7 @@ func _hull(at: Vector3, body: Basis, s: float, form: int, t: float) -> void:
 	if form >= 1:
 		for k in 2:
 			figures.draw_body("rat", at + scaled * Vector3(k * 1.2 - 0.6, 3.5, Meshes.BOW + 2.0), atan2(body.z.x, body.z.z) + (k - 0.5) * 0.8, 0.0, 1.2 + 0.15 * s)
-	_tide(at, body, s, 46 + 10 * form, t)
+	_tide(at, body, s, 36 + 8 * form, t)
 
 
 ## What carries it: rats running under the keel and out on both sides.

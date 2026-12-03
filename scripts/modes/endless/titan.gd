@@ -134,8 +134,9 @@ func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
 	var up := (Vector3.UP * 0.8 + north.normalized() * 0.6).normalized()
 	var hub := at + up * size
 	var step := floorf(turned * 4.0) / 4.0
-	var rim := clampi(int(5.0 + size * 4.2), 9, 26)
 	var rat := 1.2 + size * 0.2
+	# Nose to rump, so that each of them can be told from the next.
+	var rim := clampi(roundi(TAU * size / rat), 7, 22)
 	for k in rim:
 		var t := TAU * k / rim + step
 		var out := dir * cos(t) + up * sin(t)
@@ -302,7 +303,7 @@ func _foundry(delta: float, strike: bool) -> void:
 		var swing := sin(arms.clock * 4.2 + i * 2.1)
 		var at: Vector3 = arms.hand(a, orbit)
 		if arms.figures:
-			var links := 6 + int(size)
+			var links := clampi(roundi(orbit / 1.6), 3, 8)
 			for link in links:
 				var along := (link + 1.0) / links
 				arms.figures.draw_body("rat", arms.hand(a - 0.12 * (1.0 - along), orbit * along) + Vector3.UP * (0.3 + along * size * 0.5), -a - PI / 2, 0, 1.2 + 0.2 * size * along)
@@ -350,7 +351,7 @@ func _clock(delta: float, strike: bool) -> void:
 	var face := length * 0.92 + 1.0
 	if arms.figures:
 		# The dial: a ring of running rats, and a rib for every hour.
-		var rats := mini(130, int(TAU * face / 1.15))
+		var rats := mini(110, int(TAU * face / (1.45 + 0.14 * _girth)))
 		var run: float = arms.clock * 5.0 / face
 		for k in rats:
 			var a := TAU * k / rats + run

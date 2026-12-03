@@ -172,7 +172,7 @@ static func _body(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenera
 
 ## The edge of the coat: locks that stand off the flanks, the rump and the ridge.
 static func _tufts(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator, great: bool) -> void:
-	var rows := 13 if great else 5
+	var rows := 13 if great else 3
 	for row in rows:
 		var s := lerpf(1.2, 7.4, (row + rng.randf_range(0.2, 0.8)) / rows)
 		var angles := [0.10, 0.55, 2.60, 3.06] if great else [0.15, 2.99]
@@ -196,19 +196,19 @@ static func _tufts(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGener
 ## The fur: leaf-shaped cuts laid along it in broken rows, longest over the back,
 ## none down the middle of the ridge and none on the belly.
 static func _nicks(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator, great: bool) -> void:
-	var rows := 12 if great else 7
+	var rows := 12 if great else 6
 	var files := 6 if great else 4
 	var much: float = coat.get("nicks", 1.0)
 	for row in rows:
 		var s := lerpf(1.0, 7.4, (row + rng.randf_range(0.2, 0.8)) / rows)
 		for flank: float in [-1.0, 1.0]:
 			for f in files:
-				if rng.randf() > (0.60 if great else 0.74) * much:
+				if rng.randf() > (0.60 if great else 0.40) * much:
 					continue
 				var t := (f + rng.randf_range(0.15, 0.85)) / files
 				var a := PI * 0.5 - flank * lerpf(0.16, 1.62, t)
 				var long := rng.randf_range(0.08, 0.17) * lerpf(1.0, 0.75, t) * (1.0 if great else 1.7)
-				var wide := rng.randf_range(0.017, 0.034) * (1.0 if great else 1.35)
+				var wide := rng.randf_range(0.017, 0.034) * (1.0 if great else 1.6)
 				_leaf(b, sp, s, a, long, wide, coat.cut, flank * rng.randf_range(0.0, 0.10))
 	# The face and the brow, finer.
 	for flank: float in [-1.0, 1.0]:
@@ -423,7 +423,7 @@ static func beast_poses() -> Array:
 ## (cut_king), one drawing a frame.
 static func fill(figures: Node) -> void:
 	for k in RUN.size():
-		figures.pool("rat%d" % k, rat(figures, RUN[k], COATS[0], false, true, 0.075), LIGHT_SLOTS, true)
+		figures.pool("rat%d" % k, rat(figures, RUN[k], COATS[0], false, true, 0.11), LIGHT_SLOTS, true)
 	var poses := beast_poses()
 	for k in poses.size():
 		figures.pool("beast%d" % k, rat(figures, poses[k], COATS[0], true, true, 0.085, LIFT), 8, true)
