@@ -178,7 +178,7 @@ func _process(delta: float) -> void:
 		steps = STRIPES
 	if not wide:
 		return
-	var view: Rect2 = _round.crowd.view.grow(PAD)
+	var view: Rect2 = _round.view_rect(PAD + 3.0)
 	if _stripe + steps >= STRIPES:
 		for ward: Ward in _wards.values():
 			var seen := view.intersects(ward.bounds.grow(6.0))

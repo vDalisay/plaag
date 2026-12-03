@@ -62,7 +62,7 @@ func open(game: Node, cell: Vector2i, chunk: Node) -> void:
 			keep.append(b)
 		else:
 			for shape: Node3D in chunk._collision.get_children():
-				if shape is CollisionShape3D and shape.position.distance_squared_to(p) < 0.001:
+				if shape is CollisionShape3D and Vector2(shape.position.x - p.x, shape.position.z - p.z).length_squared() < 0.001:
 					shape.set_deferred("disabled", true)
 	if keep.size() != chunk._blockers.size():
 		chunk._blockers.assign(keep)
