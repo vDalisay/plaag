@@ -19,19 +19,19 @@ const InkEffects := preload("res://scripts/vfx/vfx.gd")
 
 ## kind -> [Infection gain, Blight, births, least flock, most, size, meals]
 const KINDS := {
-	"pigeon": [8.0, 0.45, 0.12, 4, 7, 0.78, 0],
-	"hen": [4.2, 0.9, 0.22, 1, 3, 0.78, 0],
+	"pigeon": [8.0, 0.45, 0.12, 2, 4, 0.78, 0],
+	"hen": [4.2, 0.9, 0.22, 1, 2, 0.78, 0],
 	"chick": [14.0, 0.2, 0.04, 0, 0, 0.52, 0],
 	"rooster": [1.25, 2.6, 0.5, 1, 1, 0.98, 0],
-	"rat": [2.6, 1.2, 0.0, 1, 2, 0.94, 0],
-	"cat": [1.1, 3.0, 0.5, 1, 1, 0.92, 0],
+	"rat": [2.6, 1.2, 0.0, 1, 1, 0.94, 0],
+	"cat": [1.1, 3.0, 0.5, 2, 2, 0.92, 0],
 	"pig": [0.55, 6.0, 1.0, 1, 1, 0.88, 4],
-	"dog": [0.60, 5.0, 1.0, 1, 1, 0.92, 3],
+	"dog": [0.60, 5.0, 1.0, 3, 3, 0.92, 3],
 }
 ## Who stands its ground: [sees, puffs up for, charges, for how long, hits round, for].
 const TEMPER := {
-	"hen": [3.2, 0.45, 2.6, 0.42, 0.66, 0.5],
-	"rooster": [5.6, 0.5, 4.4, 0.5, 0.9, 1.0],
+	"hen": [3.2, 0.45, 2.6, 0.42, 0.66, 1.5],
+	"rooster": [5.6, 0.5, 4.4, 0.5, 0.9, 1.5],
 }
 ## A blow throws it this fast (m/s), and the larger ones wear a small bar.
 const KNOCK := {"pigeon": 5.0, "chick": 6.0, "hen": 4.6, "rooster": 3.4, "rat": 4.2, "cat": 3.4, "dog": 2.2, "pig": 1.3}
@@ -39,7 +39,7 @@ const BARS := {"rooster": Vector2(26, 4), "cat": Vector2(26, 4), "dog": Vector2(
 const BAR_TIME := 4.0
 const HURT := 0.25              # three drawings: struck, sprung back, reeling
 const NICK_GAP := 0.28
-const ROOSTER := 0.24           # of the hens' flocks have one
+const ROOSTER := 0.68           # of the hens' flocks have one
 const COWED := 60               # Adults from which nothing stands up to it
 const CATS := 3
 const CAP := 48
@@ -130,7 +130,7 @@ var _pounce := 0.0
 var _next_pig := 26.0
 var _next_dog := 52.0
 var _next_cat := 40.0
-var _next_band := 58.0
+var _next_band := 32.0
 var _kick_gap := 3.0
 var _strikes: Array[Dictionary] = []
 var _tick := 0
@@ -153,7 +153,7 @@ func setup(owner_scene: Node) -> void:
 		_meals.append(meal)
 	# The street it wakes in is already full of breakfast.
 	for k in 6:
-		_settle(["pigeon", "hen", "rat", "pigeon", "hen", "rat"][k], 8.0 + 2.6 * k, true)
+		_settle(["pigeon", "hen", "pigeon", "hen", "cat", "pigeon"][k], 8.0 + 2.6 * k, true)
 
 
 ## The Lead Rat and its Adults are something to be afraid of.
@@ -183,7 +183,9 @@ func _population(delta: float) -> void:
 		here[c.flock] = true
 	if here.size() < want and creatures.size() < CAP - 8:
 		var kind := ""
-		if now >= _next_pig:
+		if now < 45.0:
+			kind = "hen" if dice.randf() < 0.45 else "pigeon"
+		elif now >= _next_pig:
 			kind = "pig"
 			_next_pig = now + dice.randf_range(34.0, 50.0)
 		elif now >= _next_dog and now < LATE:
@@ -201,8 +203,8 @@ func _population(delta: float) -> void:
 			_settle("cat", dice.randf_range(20.0, 26.0), false)
 	# The first people come by the handful.
 	if now >= _next_band and now < EARLY and scene.crowd.has_method("send"):
-		_next_band = now + lerpf(13.0, 7.0, clampf((now - 58.0) / 90.0, 0.0, 1.0))
-		scene.crowd.send("market", 5 + int((now - 58.0) / 10.0))
+		_next_band = now + dice.randf_range(20.0, 28.0)
+		scene.crowd.send("ratters", dice.randi_range(2, 3))
 
 
 ## Puts a flock down in a street out of sight, before the Lead Rat if it can.
@@ -230,14 +232,14 @@ func _settle(kind: String, away: float, opening: bool) -> void:
 	if not at.is_finite():
 		return
 	_flocks += 1
-	var guarded := kind == "hen" and elapsed() > 20.0 and dice.randf() < ROOSTER
-	for k in dice.randi_range(spec[3], spec[4]) + int(guarded):
+	var guarded := kind == "hen" and dice.randf() < ROOSTER
+	for k in dice.randi_range(spec[3], spec[4]):
 		var one := _put(kind, at, 1.7 if kind in ["pigeon", "hen"] else 1.2)
 		if one == null:
 			return
 		# Every hen may have hatched; the first of a guarded flock always has.
 		if kind == "hen" and (guarded and k == 0 or dice.randf() < 0.6):
-			for n in dice.randi_range(2, 4):
+			for n in dice.randi_range(1, 2):
 				var chick := _put("chick", one.position, 0.8)
 				if chick:
 					chick.mother = one
@@ -504,7 +506,7 @@ func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 				if gap < 4.4:
 					at = lead.position + (lead.velocity as Vector3) * 0.3
 				at = c.position + (at - c.position).limit_length(4.4)
-				if not _telegraph(at, 0.72, 0.66, c, 1.0):
+				if not _telegraph(at, 0.72, 0.66, c, 1.5):
 					c.gap = 0.45
 					return
 				c.state = STARTLE
@@ -669,7 +671,7 @@ func _rival(c: Creature, to: Vector3, gap: float) -> void:
 		SPRING:
 			if gap < 0.75 and c.gap <= 0.0:
 				c.gap = dice.randf_range(1.5, 2.4)
-				lead.hit(0.5)
+				lead.hit(1.5, c.position, c.kind)
 			if c.wait <= 0.0:
 				c.gap = maxf(c.gap, dice.randf_range(1.1, 1.8))
 				c.state = STALK
@@ -698,7 +700,7 @@ func _dog(c: Creature, to: Vector3, gap: float) -> void:
 			if c.gap <= 0.0 and gap < 5.2 and _strikes.size() < 2:
 				var at: Vector3 = lead.position + (lead.velocity as Vector3) * LEAP_TIME * dice.randf_range(0.2, 0.7)
 				at = c.position + (at - c.position).limit_length(5.5)
-				if not _telegraph(at, LEAP_RADIUS, LEAP_TIME, c, 1.0):
+				if not _telegraph(at, LEAP_RADIUS, LEAP_TIME, c, 1.5):
 					c.gap = 0.45
 					return
 				c.state = STARTLE
@@ -824,7 +826,7 @@ func _kick() -> void:
 	_kick_gap = 1.5
 	var at: Vector3 = lead.position + (lead.velocity as Vector3) * KICK_TIME * 0.35
 	at = best.global_position + (at - best.global_position).limit_length(2.4)
-	if not _telegraph(at, KICK_RADIUS, KICK_TIME, best, 1.0):
+	if not _telegraph(at, KICK_RADIUS, KICK_TIME, best, 1.5):
 		return
 	if best.is_in_group("crowd"):
 		best.state = best.STRIKE
@@ -862,7 +864,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(lerpf(0.08, 1.0, t * t), 1.0, lerpf(0.08, 1.0, t * t))
 			continue
 		if able:
-			colony.hit_rats_in_circle(zone.danger_center, s.radius, false, s.damage)
+			colony.hit_rats_in_circle(zone.danger_center, s.radius, false, s.damage, who.global_position, who.kind if who is Creature else "kick")
 			if not who is Creature and zone.danger_contains(lead.position):
 				lead.knockback(who.global_position, 2.2)
 			if who is Creature and TEMPER.has(who.kind):

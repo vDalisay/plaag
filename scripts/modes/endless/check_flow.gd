@@ -208,6 +208,7 @@ func exercise() -> void:
 	var d: RoundDirector = scene.director
 	var picker: Control = scene.picker
 	scene.next_hand = INF  # only the hands asked for below
+	check(scene._colony.sim.rat_count() == 0, "Unbought Colony starts alone")
 	d.add_scrap(10, 2, Vector3.ZERO)
 	await wait_seconds(0.2)
 	check(scene.blight == 0 and scene.level == 0, "Scraps advanced Blight")
@@ -226,6 +227,7 @@ func exercise() -> void:
 	await key(KEY_1)
 	await wait_seconds(0.4)
 	check(scene.stacks.has(picked) and not get_tree().paused, "Keyboard choice")
+	scene.director.elapsed += scene.CHOICE_GAP
 	scene.requests.append("Blight 2")
 	await wait_seconds(0.4)
 	var right := InputEventJoypadButton.new()
@@ -243,13 +245,21 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
 	var boss: Node = scene._spawner.spawn_exterminator()
+	var trophy = scene.rites.trophies.back()
+	var held := int(scene.stacks.get(trophy.perk, 0))
 	check(scene.district_def.exterminator_scene != scene.hunters.SCENES[boss.kind], "Alternating hunt")
 	await wait_seconds(0.3)
 	boss.get_node("Infection").gain_cap = 0.0
 	boss.get_node("Infection").bite(100000, 1000)
 	await wait_seconds(2.0)
 	check(scene.beaten == 1 and d.bounty == 10 and not d.has_ended(), "Rare Exterminator drop")
-	check(picker.visible and picker.offers.all(func(p): return p.rare), "Rare pool")
+	check(not picker.visible, "Boss death leaves the street open")
+	scene._rat.position = trophy.at
+	await wait_seconds(0.25)
+	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible, "Walk into the worn Trophy for its Perk")
+	scene.current_offer = "Landmark"
+	scene._offer()
+	check(picker.visible and picker.offers.all(func(p): return p.rare), "Landmark rare pool")
 	await capture_frame("picker_rare")
 	var bones := d.bones
 	# Read as the Skip lands: the street goes on and pays Bones of its own.
@@ -396,7 +406,7 @@ func exercise() -> void:
 			break
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
-	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 2 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 1 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
 	# Seed 6 woke both weapons out of one early hand. Leave precisely the
 	# two individually legal final stacks, one of them the reserved lean leaf.
 	next.director.elapsed = 140.0

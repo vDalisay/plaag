@@ -61,6 +61,8 @@ var steer := Vector3.RIGHT
 var waypoint := Vector3.INF
 var destination := Vector3.INF
 var death_trace := []
+var first_follower := -1.0
+var hand_times: Array[float] = []
 var build := ""
 var pair_runs := 0
 var preview := false
@@ -419,6 +421,8 @@ func redraw_below() -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if game.hands > hand_times.size():
+		hand_times.append(snappedf(d.elapsed, 0.1))
 	for at: float in grants_at.keys():
 		if d.elapsed >= at:
 			for id in grants_at[at]:
@@ -585,6 +589,8 @@ func _process(delta: float) -> void:
 			peak_second = maxi(peak_second, kill_log[-1] - kill_log[-3])
 		if n > 10:
 			peak_five = maxi(peak_five, kill_log[-1] - kill_log[-11])
+	if first_follower < 0.0 and game._colony.sim.rat_count() > 0:
+		first_follower = d.elapsed
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)
@@ -1026,7 +1032,7 @@ func finish() -> void:
 		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,
 		"beaten": game.beaten,
 		"peak": game.director.peak_colony,
-		"death_trace": death_trace,
+		"death_trace": death_trace, "last_wound": game._rat.wound_cause, "first_follower": first_follower, "hand_times": hand_times,
 		"reason": game.director.end_reason,
 		"colony_by_minute": sample_colony,
 		"frames": frames.size(), "perf_crowd": perf_crowd,

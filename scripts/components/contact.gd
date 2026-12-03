@@ -6,7 +6,7 @@ extends RefCounted
 
 const WINDUP := 0.34
 const AGAIN := 1.5
-const DAMAGE := 0.5
+const DAMAGE := 1.5
 const SHOVE := 1.6
 const BREAK_ADULTS := 8
 
@@ -55,7 +55,7 @@ func step(delta: float, may_strike: bool) -> bool:
 		_wind -= delta
 		if _wind <= 0.0 and gap < reach + 0.35 and float(lead.get("_invulnerable_left")) <= 0.0:
 			lands += 1
-			lead.call("hit", DAMAGE)
+			lead.call("hit", DAMAGE, host.global_position, "armed jab")
 			lead.call("knockback", host.global_position, SHOVE)
 		return false
 	if not may_strike or _cool > 0.0 or gap > reach or float(lead.get("_invulnerable_left")) > 0.15:

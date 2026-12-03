@@ -43,17 +43,16 @@ var requests: Array[String] = []
 ## is left alone for longer and longer between hands, and each hand grants more.
 var banked := 0
 var hands := 0
-var next_hand := 0.0
-const START_ADULTS := 1
+var next_hand := 22.0
+var choice_after := 0.0
 const START_HEALTH := 4.0
 const START_CHUNK := 5.0
 const RIPE_SECONDS := 130.0
 const RIPE := 10               # Blight levels until it is fully grown
 const PICKS := 3                # at most in one hand
 const CARDS := 5
-const GAP_FIRST := 7.0
-const GAP_STEP := 1.9
-const GAP_MOST := 24.0
+const HAND_GAP := 38.0
+const CHOICE_GAP := 20.0
 var current_offer := ""
 ## What the hand belongs to besides its reason: a family, or a worn Perk.
 var offer_about := ""
@@ -138,11 +137,11 @@ func _ready() -> void:
 	director = $RoundDirector
 	last_position = _rat.position
 	rerolls += rank_of("reroll")
-	# It wakes almost alone: one Adult, four hits, and a Bite that tickles.
+	# Starting Adults is the only opening Colony.
 	_rat.max_health = START_HEALTH
 	_rat.health = _rat.max_health
 	_rat.invulnerable_time = 1.25
-	_colony.start_adults = START_ADULTS + rank_of("start")
+	_colony.start_adults = rank_of("start")
 	_colony.hide_unlocked = false
 	_colony.raid_unlocked = false
 	add_child(chain)
@@ -246,6 +245,8 @@ func _process(delta: float) -> void:
 	meter.queue_redraw()
 	if picker.visible or awakening.playing() or rites.paying() or church.holds_page():
 		return
+	if director.elapsed < choice_after:
+		return
 	if requests.size() and (director.elapsed >= quiet_until or rites.reward_due()):
 		var about: PackedStringArray = (requests.pop_front() as String).split(":")
 		current_offer = about[0]
@@ -259,7 +260,7 @@ func _process(delta: float) -> void:
 		current_offer = "Blight %d" % (level - banked)
 		offer_about = ""
 		hands += 1
-		next_hand = director.elapsed + minf(GAP_MOST, GAP_FIRST + GAP_STEP * hands)
+		next_hand = director.elapsed + HAND_GAP
 		_offer()
 
 ## One Blight level: what it births, and a Perk owed.
@@ -293,7 +294,7 @@ func ripeness() -> float:
 	return minf(1.0, minf(level / float(RIPE), director.elapsed / RIPE_SECONDS))
 
 func threshold() -> float:
-	return 6.0 + level * 1.1 + 0.08 * level * level + 0.01 * level * level * level
+	return 1.5 * (6.0 + level * 1.1 + 0.08 * level * level + 0.01 * level * level * level)
 
 ## A Landmark ahead, for whoever asks (the checks and the dev menu do).
 func _reserve(heading: Vector3) -> void:
@@ -496,6 +497,7 @@ func deal() -> Array:
 
 
 func _offer() -> void:
+	choice_after = director.elapsed + CHOICE_GAP
 	if rites.owns(current_offer):
 		rites.offer(current_offer, offer_about)
 		return
@@ -521,32 +523,43 @@ func _chosen(id: String, from_hand := false) -> void:
 		if from_hand and current_offer.begins_with("Blight") and crossroads.has(id):
 			pursuing = crossroads[id]
 			crossroads.clear()  # the first branch chosen in a banked hand
-		stacks[id] = int(stacks.get(id, 0)) + 1
-		var perk = perks[id]
-		effects.apply(perk.effects)
-		if perk.custom_hook != "":
-			effects.call(perk.custom_hook, int(stacks[id]))
-		var recipe: PerkDef = recipes.get(id)
-		if recipe and recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
-			effects.apply({recipe.evolved_hook: 1})
-			evolved.append(recipe.id)
-			var progress := perk_progress(id)
-			var arrived := false
-			if abomination == "":
-				for path: Dictionary in progress.abominations:
-					if path.have == path.need:
-						abomination = path.id
-						awakened_at = director.elapsed
-						effects.arms.transform_into(abomination)
-						arrived = true
-						break
-			awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
-			if arrived:
-				var entry: Array = Abominations.PAIRS[abomination]
-				awakened.emit("Abomination", entry[2], entry[3])
-			_arrival(arrived)
-			if arrived:
-				_awaken_plate(abomination, Abominations.PAIRS[abomination][2])
+		grant_perk(id)
+
+func grant_trophy(id: String) -> void:
+	if not perks.has(id) or not open_perk(perks[id]):
+		director.bones += 3
+		return
+	grant_perk(id)
+	lean.pull(perks[id].archetype, RITE_PULL)
+	$HUD.toast(perks[id].title)
+
+func grant_perk(id: String) -> void:
+	stacks[id] = int(stacks.get(id, 0)) + 1
+	var perk = perks[id]
+	effects.apply(perk.effects)
+	if perk.custom_hook != "":
+		effects.call(perk.custom_hook, int(stacks[id]))
+	var recipe: PerkDef = recipes.get(id)
+	if recipe and recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
+		effects.apply({recipe.evolved_hook: 1})
+		evolved.append(recipe.id)
+		var progress := perk_progress(id)
+		var arrived := false
+		if abomination == "":
+			for path: Dictionary in progress.abominations:
+				if path.have == path.need:
+					abomination = path.id
+					awakened_at = director.elapsed
+					effects.arms.transform_into(abomination)
+					arrived = true
+					break
+		awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
+		if arrived:
+			var entry: Array = Abominations.PAIRS[abomination]
+			awakened.emit("Abomination", entry[2], entry[3])
+		_arrival(arrived)
+		if arrived:
+			_awaken_plate(abomination, Abominations.PAIRS[abomination][2])
 
 ## The block that comes down over the street. A check or a headless run has no page.
 func _awaken_plate(key: String, title: String) -> void:
@@ -626,14 +639,13 @@ func call_hunter(kind: String) -> Node3D:
 	district_def.exterminator_scene = hunters.SCENES[kind]
 	return _spawner.spawn_exterminator()
 
-func _victory(worn := "") -> void:
+func _victory(_worn := "") -> void:
 	beaten += 1
 	var bonus := rank_of("drop") * 5
 	director.bones += bonus
 	director.bounty += bonus
-	requests.append("Exterminator:" + worn)
 	# The street saw it fall: a wave of plague goes out over the Crowd.
-	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2)
+	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2, GameFeel.Stop.BOSS_DEATH)
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 14.0)
 	effects.pulse(_rat.position, 14.0, 80.0)

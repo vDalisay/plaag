@@ -59,7 +59,7 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 	# core can take the controls away from the Lead Rat.
 	if within and away <= core and lead_damage > 0.0 and not lead.is_dead and not lead.is_hidden:
 		var health: float = lead.health
-		lead.call("hit", lead_damage)
+		lead.call("hit", lead_damage, at, "impact")
 		if lead.health < health and not lead.is_dead:
 			lead.call("knockback", at, minf(strength * 0.25, LEAD_THROW))
 	if core <= 0.0 or away > SEEN + ring or DisplayServer.get_name() == "headless":

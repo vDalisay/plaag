@@ -815,7 +815,7 @@ func _kill_move_tween() -> void:
 
 # ---------------------------------------------------------------------- hits
 ## Takes `damage` from the health pool (then a short invulnerability).
-func hit(damage := 1.0) -> void:
+func hit(damage := 1.0, _origin := Vector3.INF, _cause := "") -> void:
 	if god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
 		return
 	health = maxf(health - damage, 0.0)

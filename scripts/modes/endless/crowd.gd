@@ -33,7 +33,7 @@ const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on follow
 const SWING_REACH := 0.6
 const BLOWS := Vector2(0.3, 7.0)  # swings that may land each second, small Colony and large
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
-const TOUCH := 0.5              # health
+const TOUCH := 1.5              # health
 const JAB_REACH := 1.45
 const JAB_AGAIN := 1.5
 const RANK := 0.95              # the Lead Rat cannot come nearer to one of the Watch
@@ -61,7 +61,7 @@ const RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["town_guard"], ""]
 ## What the HUD says the first time one comes, and when the whole town does.
 const ARRIVALS := {"market": "Market day", "pilgrims": "Pilgrims on the road", "flagellants": "The flagellants walk", "mob": "A mob with torches", "guards": "The Watch turns out"}
 const FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "flagellants": "The flagellants, hundreds of them", "mob": "The whole parish, with torches", "guards": "The garrison marches"}
-const HOSTILE := ["mob", "guards"]
+const HOSTILE := ["mob", "guards", "ratters"]
 
 
 class Band extends RefCounted:
@@ -134,7 +134,7 @@ var _last_kind := ""
 var _last_dead := 0
 var _rate_left := 0.5
 var _half_before := 0
-var _next_feast := 150.0
+var _next_feast := 210.0
 var _flung: Array[Dictionary] = []
 var _meals: Array[Corpse] = []
 var _strikes: Array[Dictionary] = []
@@ -230,7 +230,7 @@ func count() -> int:
 
 # ------------------------------------------------------------------ who comes
 func wanted() -> int:
-	var minute: float = scene.director.elapsed / 60.0
+	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var i := mini(int(minute), WANT.size() - 2)
 	var base := lerpf(WANT[i], WANT[i + 1], clampf(minute - i, 0.0, 1.0))
 	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness))
@@ -250,7 +250,7 @@ func _direct(delta: float) -> void:
 	_next_band -= delta
 	if _next_band > 0.0:
 		return
-	var minute: float = scene.director.elapsed / 60.0
+	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var coming := 0
 	for band in bands:
 		coming += band.waiting
@@ -270,7 +270,7 @@ func _direct(delta: float) -> void:
 ## Once a minute the whole town comes out for something: three streets at once.
 func _feast() -> void:
 	_next_feast = scene.director.elapsed + dice.randf_range(52.0, 68.0)
-	var minute: float = scene.director.elapsed / 60.0
+	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var kind := _pick_kind(minute)
 	var each := mini((CAP - people.size()) / 3, int(22 + 7 * minute))
 	if each < 8:
@@ -305,7 +305,7 @@ func _pick_kind(minute: float) -> String:
 
 ## Brings a Band of `size` in from a street out of the picture.
 func send(kind: String, size: int) -> bool:
-	var spec: Array = KINDS[kind]
+	var spec: Array = KINDS["mob" if kind == "ratters" else kind]
 	var p := lead.position
 	var ahead: Vector3 = p + colony.heading * 30.0
 	var best := Vector3.INF
@@ -349,7 +349,7 @@ func send(kind: String, size: int) -> bool:
 	bands.append(band)
 	arrivals += 1
 	_last_kind = kind
-	if not seen.has(kind):
+	if not seen.has(kind) and ARRIVALS.has(kind):
 		seen[kind] = scene.director.elapsed
 		scene.get_node("HUD").toast(ARRIVALS[kind])
 	return true
@@ -434,6 +434,9 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		"pilgrims":
 			if band.rank % 7 == 0:
 				p.prop = "cross"
+		"ratters":
+			p.task = Person.LEAD
+			p.prop = "hunter"
 		"mob":
 			# Most beat at the rats; every seventh is after the Lead Rat itself.
 			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
@@ -757,7 +760,7 @@ func touch(from: Vector3) -> void:
 	if lead._invulnerable_left > 0.0 or lead.is_dead:
 		return
 	touches += 1
-	lead.hit(TOUCH)
+	lead.hit(TOUCH, from, "armed jab")
 	lead.knockback(from, 1.5)
 	InkEffects.play(get_tree(), &"stomp", lead.position)
 
@@ -858,7 +861,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, 1.0 + floorf(late() / 2.5))
+			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, 1.5 + floorf(late() / 2.5))
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)
