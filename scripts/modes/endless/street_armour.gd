@@ -14,6 +14,12 @@ static func shed(value: float, person: Node3D, infection: InfectionComponent) ->
 		return false
 	infection.remove_meta("plated")
 	infection.gain_multiplier *= 5.0 / 3.0
+	if person.is_in_group("plated_residents"):
+		person.remove_from_group("plated_residents")
+	var crowd := person.get_tree().get_first_node_in_group("crowd_host")
+	if crowd and crowd.figures:
+		var yaw: float = person.yaw if person.is_in_group("crowd") else person.global_rotation.y
+		crowd.volleys.archers._shields.append({"company": null, "person": person, "at": person.global_position, "yaw": yaw, "down": true, "t": 0.0})
 	Vfx.play(person.get_tree(), &"club", person.global_position)
 	return true
 
@@ -25,3 +31,13 @@ static func resident(person: Node3D, inf: InfectionComponent) -> void:
 	if director:
 		inf.gain_multiplier /= 1.0 + 0.16 * maxf(0.0, director.elapsed / 60.0 - 1.0)
 	equip(inf, person.always_fight)
+	if person.always_fight:
+		person.add_to_group("plated_residents")
+
+
+static func draw_resident_shields(crowd: Node) -> void:
+	for guard: Node3D in crowd.get_tree().get_nodes_in_group("plated_residents"):
+		if guard.is_indoors or guard.is_dead() or not crowd.in_sight(guard.global_position, 2.0):
+			continue
+		var forward := guard.global_basis.z
+		crowd.volleys.archers.figures.place("pavise", Transform3D(guard.global_basis.scaled(Vector3.ONE * 0.8), guard.global_position + forward * 0.55))

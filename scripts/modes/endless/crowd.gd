@@ -143,6 +143,7 @@ var _free_zones: Array[DangerZone] = []
 var _strike_gap := 0.0
 var _blows := 0.0
 var _touch_gap := 0.0
+var _bitten: Dictionary[Person, bool] = {}
 var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
 var _look_left := 0.0
 var _surge_breaks := false
@@ -193,8 +194,8 @@ func in_sight(p: Vector3, margin := 0.0) -> bool:
 func bitten_near(radius: float, most: int) -> Array:
 	var out := []
 	var r2 := radius * radius
-	for p in people:
-		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
+	for p: Person in _bitten:
+		if p.position.distance_squared_to(lead.position) < r2:
 			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at])
 	for f in _flung:
 		if f.throe > 0.0 and out.size() < most * 2:
@@ -483,7 +484,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		band.host.enlist(p)
 	if band.kind in ["guards", "retinue"]:
 		Armour.equip(p.infection, true)
-	elif p.prop in ["fork", "torch"] or band.kind == "mob":
+	elif p.prop in ["fork", "torch"]:
 		Armour.equip(p.infection, false)
 	return p
 
@@ -521,12 +522,14 @@ func _new_person() -> Person:
 
 
 func _wounded(value: float, p: Person) -> void:
-	if value > 0 and p.bitten_at < 0:
-		p.bitten_at = _clock
+	if value > 0 and p.is_in_group("townsfolk"):
+		_bitten[p] = true
+		if p.bitten_at < 0:
+			p.bitten_at = _clock
+	else:
+		_bitten.erase(p)
 	if Armour.shed(value, p, p.infection):
 		p.role = "lantern_watchman"
-		if figures:
-			volleys.archers._shields.append({"company": null, "person": p, "at": p.position, "yaw": p.yaw, "down": true, "t": 0.0})
 
 
 func leave(p: Person) -> void:
@@ -542,6 +545,7 @@ func _send_off(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.band.living -= 1
 	p.remove_from_group("townsfolk")
+	_bitten.erase(p)
 	p.infection.set_physics_process(false)
 	people.erase(p)
 	_idle.append(p)
@@ -551,12 +555,15 @@ func _send_off(p: Person) -> void:
 func tuck_away(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.remove_from_group("townsfolk")
+	_bitten.erase(p)
 	p.infection.set_physics_process(false)
 	people.erase(p)
 
 
 func bring_back(p: Person) -> void:
 	p.add_to_group("townsfolk")
+	if p.infection.value > 0.0:
+		_bitten[p] = true
 	if p.infection.slow_rate > 0.0:
 		p.infection.set_physics_process(true)
 	people.append(p)
@@ -645,6 +652,7 @@ func _physics_process(delta: float) -> void:
 				corpse.remove_from_group("corpses")
 	if redraw:
 		volleys.draw()
+		Armour.draw_resident_shields(self)
 		volleys.archers.draw(pose_clock)
 		volleys.archers.figures.finish()
 		if scene.wide_street:
