@@ -86,8 +86,8 @@ func _process(delta: float) -> void:
 		b[1] -= delta
 		if b[1] <= 0.0:
 			_bites.erase(id)
-			var n: Node3D = b[2]
-			if is_instance_valid(n) and n.is_inside_tree():
+			if is_instance_valid(b[2]) and b[2].is_inside_tree():
+				var n: Node3D = b[2]
 				_spawn_number(n.global_position + Vector3.UP * NUMBER_HEIGHT, float(b[0]), bool(b[3]))
 	var i := 0
 	while i < _numbers.size():
