@@ -24,7 +24,6 @@ var _runs := 0
 var _drawing := 0
 var _beams := 0
 var _rags := 0
-var _inks: Array[ShaderMaterial] = []
 
 func _ready() -> void:
 	for key: String in POOLS:
@@ -80,7 +79,7 @@ func ink(tint: Color, rim: Color, width: float, tones := true) -> ShaderMaterial
 	body.shader = BODY
 	body.set_shader_parameter("tint", tint)
 	body.set_shader_parameter("vertex_tones", tones)
-	_inks.append(body)
+	body.set_shader_parameter("use_street_lead", true)
 	if width > 0.0:
 		body.next_pass = self.rim(rim, width)
 	return body
@@ -90,7 +89,7 @@ func rim(tint: Color, width: float) -> ShaderMaterial:
 	edge.shader = RIM
 	edge.set_shader_parameter("tint", tint)
 	edge.set_shader_parameter("rim_width", width)
-	_inks.append(edge)
+	edge.set_shader_parameter("use_street_lead", true)
 	return edge
 
 func _box(size: Vector3, tint: Color, rim: Color, width: float) -> ArrayMesh:
@@ -211,8 +210,7 @@ func begin(lead: Vector3) -> void:
 		counts[key] = 0
 	_runs = 0
 	_drawing = floori(Time.get_ticks_msec() * 0.012)
-	for m in _inks:
-		m.set_shader_parameter("lead_at", lead)
+	RenderingServer.global_shader_parameter_set("street_lead_position", lead)
 
 ## "rat" is whichever drawing of the gallop the next rat is at.
 func place(key: String, xf: Transform3D) -> void:
@@ -256,4 +254,6 @@ func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 func finish() -> void:
 	for key in pools:
 		if key != "beam" and key != "rag":
-			(pools[key] as MultiMesh).visible_instance_count = counts[key]
+			var mm: MultiMesh = pools[key]
+			if mm.visible_instance_count != counts[key]:
+				mm.visible_instance_count = counts[key]

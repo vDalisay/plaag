@@ -100,6 +100,7 @@ func configure_town() -> void:
 	streaming_build(town_seed, STREETS)
 
 func _ready() -> void:
+	second_stage_budget_us = 1600
 	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
 	super()
 	_rat.grow(0.0)

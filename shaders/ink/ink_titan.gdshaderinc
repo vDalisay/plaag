@@ -6,6 +6,8 @@
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, hint_default_white, filter_linear_mipmap;
 uniform vec3 lead_at = vec3(1e6);
+global uniform vec3 street_lead_position;
+uniform bool use_street_lead = false;
 uniform float window_radius = 2.4;
 uniform float rim_width = 0.07;
 uniform bool vertex_tones = true;
@@ -35,7 +37,7 @@ void vertex() {
 void fragment() {
 	float d = dot(v_local.xz, vec2(0.707)) + v_local.y * 0.62;
 	v_hatch = ink_lines(d, 0.16, length(vec2(dFdx(d), dFdy(d))) * VIEWPORT_SIZE.y / 1080.0);
-	vec3 eye = (VIEW_MATRIX * vec4(lead_at, 1.0)).xyz;
+	vec3 eye = (VIEW_MATRIX * vec4(use_street_lead ? street_lead_position : lead_at, 1.0)).xyz;
 	if (VERTEX.z > eye.z + 0.35 && length(VERTEX.xy - eye.xy) < window_radius) {
 		// The page's own diagonal, in whole pixels: a cut, not a fade.
 		if (mod(FRAGCOORD.x + FRAGCOORD.y, 9.0) > 1.6) {

@@ -11,6 +11,7 @@ var pending: Array[Vector2i] = []
 var build_stage := 0
 var active: Chunk
 var streaming := false
+var second_stage_budget_us := 0   # zero allows both visible build stages unconditionally
 var world_seed: int
 var themes: Array
 var centre := Vector2i.MAX
@@ -226,6 +227,7 @@ func _index_chunks() -> void:
 
 func _process(delta: float) -> void:
 	if streaming:
+		var started := Time.get_ticks_usec() if second_stage_budget_us else 0
 		var p := _rat.global_position
 		var cell := coordinate_at(p)
 		if not retired.is_empty():
@@ -242,7 +244,7 @@ func _process(delta: float) -> void:
 		else:
 			_advance_chunk()
 			# A street that could come into the picture is not waited for.
-			if active and view_rect(6.0).intersects(active.bounds):
+			if active and (not started or Time.get_ticks_usec() - started < second_stage_budget_us) and view_rect(6.0).intersects(active.bounds):
 				_advance_chunk()
 		if worker.is_started() and not worker.is_alive():
 			var field: NavField = worker.wait_to_finish()

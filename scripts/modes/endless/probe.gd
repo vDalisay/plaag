@@ -10,6 +10,7 @@ var profile_from := INF
 var profile_frames := PackedFloat32Array()
 var cpu_frames := PackedFloat32Array()
 var gpu_frames := PackedFloat32Array()
+var work_frames := [[], [], []]
 var total_ms := 0.0
 var detour := 0.0
 var sample_at := 5.0
@@ -263,6 +264,9 @@ func _process(delta: float) -> void:
 			profile_frames.append(frame_ms)
 			cpu_frames.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
 			gpu_frames.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+			work_frames[0].append(game.stream_us)
+			work_frames[1].append(game.effects.arms.last_us)
+			work_frames[2].append(game.crowd.last_us)
 		total_ms += frame_ms
 		minute_frames += 1
 		minute_ms += frame_ms
@@ -467,6 +471,9 @@ func finish() -> void:
 		for ms in profile_frames:
 			total += ms
 		print("STREET_PROFILE from=%.1f frames=%d fps=%.2f p95_ms=%.2f render_cpu_p95_ms=%.2f gpu_p95_ms=%.2f" % [profile_from, profile_frames.size(), profile_frames.size() * 1000.0 / total, profile_frames[p], cpu_frames[p], gpu_frames[p]])
+		for times: Array in work_frames:
+			times.sort()
+		print("STREET_WORK_P95 stream_us=%d weapons_us=%d crowd_us=%d" % [work_frames[0][p], work_frames[1][p], work_frames[2][p]])
 	frames.sort()
 	var over := 0
 	for ms in frames:
