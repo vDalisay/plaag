@@ -248,6 +248,7 @@ func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, f
 				struck += 1
 				_hit(p, power, kind, gen)
 	blast_force = 0.0
+	scene.crowd.siege.struck(pos, radius, power)
 	return struck
 
 func _launch(kind: String, start: Vector3, power: float, gen: int, exclude := 0) -> void:

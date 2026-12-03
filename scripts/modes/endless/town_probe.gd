@@ -98,6 +98,8 @@ func _bring(kind: String, size: int) -> bool:
 			return scene.crowd.volleys.archers.muster()
 		"roof":
 			return scene.crowd.volleys.archers.muster_roof()
+		"trebuchet":
+			return scene.crowd.siege.muster()
 	return scene.crowd.send(kind, size)
 
 

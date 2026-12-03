@@ -30,6 +30,8 @@ const SCAN_INTERVAL := 0.1
 ## The house this rat is inside, or null when it is out in the street.
 var house: House
 
+## True while the Lead Rat's own Bite lands, for whoever prints its number.
+static var lead_biting := false
 var _cooldown_left := 0.0
 var _scan_left := randf() * SCAN_INTERVAL
 
@@ -62,7 +64,9 @@ func _physics_process(delta: float) -> void:
 	_cooldown_left = cooldown
 	var primary := targets[0]
 	for target in targets:
+		lead_biting = is_lead
 		(target.get_node("Infection") as InfectionComponent).bite(chunk, rate_bonus)
+		lead_biting = false
 		if house:
 			house.show_bite()
 		else:

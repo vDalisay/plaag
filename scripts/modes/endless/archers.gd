@@ -252,7 +252,7 @@ func _step(c: Company, delta: float) -> void:
 	var off := lead - c.anchor
 	off.y = 0.0
 	var seen: bool = crowd.in_sight(c.anchor, 1.0)
-	var pace := (2.9 if seen else 5.4) + 0.12 * crowd.late()
+	var pace: float = (2.9 if seen else 5.4) + 0.12 * crowd.late()
 	# No faster than the last of them.
 	var behind := 0.0
 	for p: Person in c.members:
@@ -267,10 +267,10 @@ func _step(c: Company, delta: float) -> void:
 	c.band.heading = c.front
 	var far := off.length()
 	if c.members.size() > 2 and (far < STAND.x or far < STAND.y + 6.0 and crowd.in_sight(c.anchor, -2.2)):
-		_set(c)
+		_plant(c)
 
 
-func _set(c: Company) -> void:
+func _plant(c: Company) -> void:
 	c.phase = SET
 	c.settled = 0.0
 	c.moved = 0.0
@@ -355,7 +355,7 @@ func _look(c: Company) -> bool:
 		if to.length() > 1.0 and c.house == null and to.normalized().dot(c.front) < 0.55:
 			c.front = to.normalized()
 			_shields_down(c)
-			_set(c)
+			_plant(c)
 	return false
 
 
@@ -384,7 +384,7 @@ func _fall_back(c: Company) -> void:
 	c.moved = 0.0
 	if best.is_finite() and most > crowd.minds.paths.steps_at(c.anchor) + 2:
 		c.anchor = best
-		_set(c)
+		_plant(c)
 
 
 func _break(c: Company) -> void:
@@ -414,7 +414,7 @@ func shooters(c: Company, rank: int) -> Array:
 
 
 ## The next company to shoot, or null. They take turns.
-func ready() -> Company:
+func next_company() -> Company:
 	var lead: Vector3 = crowd.lead.position
 	for k in companies.size():
 		var c := companies[(_turn + k) % companies.size()]
@@ -423,7 +423,7 @@ func ready() -> Company:
 		if c.phase == COME and not crowd.in_sight(c.anchor, 4.0) and c.members.size() >= c.strong / 2 and c.anchor.distance_to(lead) < REACH - 6.0:
 			# Nobody else can: they halt where they are and shoot over the roofs.
 			if _behind(c) < 4.0 and c.settled == 0.0 and not companies.any(func(o: Company) -> bool: return o.phase == SET):
-				_set(c)
+				_plant(c)
 		if c.phase == SET and c.settled > 0.8 and c.clock > 1.5 and shooters(c, 0).size() + shooters(c, 1).size() > 1 and _behind(c) < 4.5:
 			_turn = (_turn + k + 1) % companies.size()
 			return c

@@ -21,13 +21,13 @@ const POSES := {
 	"walk2": {"draw": -1.0, "step": -0.40, "lean": 0.10, "bob": 0.0},
 	"walk3": {"draw": -1.0, "step": -0.08, "lean": 0.06, "bob": 0.09},
 	"nock": {"draw": 0.12, "aim": 8.0, "step": 0.24, "lean": 0.16, "arrow": true},
-	"draw": {"draw": 0.55, "aim": 34.0, "step": 0.30, "lean": -0.06, "arrow": true},
-	"hold": {"draw": 1.0, "aim": 50.0, "step": 0.36, "lean": -0.30, "arrow": true},
-	"loose": {"draw": 0.0, "aim": 46.0, "step": 0.36, "lean": -0.12, "open": true},
+	"draw": {"draw": 0.55, "aim": 20.0, "step": 0.30, "lean": -0.06, "arrow": true},
+	"hold": {"draw": 1.0, "aim": 28.0, "step": 0.36, "lean": -0.30, "arrow": true},
+	"loose": {"draw": 0.0, "aim": 26.0, "step": 0.36, "lean": -0.12, "open": true},
 	"kneel_nock": {"kneel": 1.0, "draw": 0.12, "aim": 8.0, "lean": 0.14, "arrow": true},
-	"kneel_draw": {"kneel": 1.0, "draw": 0.55, "aim": 34.0, "lean": -0.04, "arrow": true},
-	"kneel_hold": {"kneel": 1.0, "draw": 1.0, "aim": 50.0, "lean": -0.26, "arrow": true},
-	"kneel_loose": {"kneel": 1.0, "draw": 0.0, "aim": 46.0, "lean": -0.10, "open": true},
+	"kneel_draw": {"kneel": 1.0, "draw": 0.55, "aim": 20.0, "lean": -0.04, "arrow": true},
+	"kneel_hold": {"kneel": 1.0, "draw": 1.0, "aim": 28.0, "lean": -0.26, "arrow": true},
+	"kneel_loose": {"kneel": 1.0, "draw": 0.0, "aim": 26.0, "lean": -0.10, "open": true},
 	"knife0": {"knife": 0.0, "step": 0.34, "lean": 0.05},
 	"knife1": {"knife": 1.0, "step": -0.30, "lean": 0.42},
 	"fall": {"knife": -1.0, "step": 0.5, "lean": -0.55},
@@ -257,9 +257,9 @@ static func _quiver(dark: Block, pale: Block, red: Block, body: Dictionary) -> v
 		var a := TAU * k / 7
 		var out := Vector3(cos(a), 0, sin(a))
 		var base := mouth + out * 0.09
-		var tip := base + along * 0.30 + out * 0.10
+		var tip := base + along * 0.40 + out * 0.15
 		pale.tube([base, tip], [0.022, 0.022], BONE, 3)
-		var side := out.cross(along).normalized() * 0.09
+		var side := out.cross(along).normalized() * 0.12
 		red.quad(base + along * 0.10 - side, base + along * 0.10 + side, tip + along * 0.12 + side * 1.3, tip + along * 0.12 - side * 1.3, RED, hip)
 		red.quad(base + along * 0.10 - out * 0.08, base + along * 0.10 + out * 0.08, tip + along * 0.12 + out * 0.12, tip + along * 0.12 - out * 0.12, RED, hip + side)
 
@@ -297,25 +297,25 @@ static func _bow_arms(dark: Block, pale: Block, red: Block, body: Dictionary, po
 		_arm(dark, pale, right, nock, Vector3(-0.26, 0.10, -0.16))
 		if pose.get("arrow", false):
 			var tip := nock + aim * 1.42
-			pale.tube([nock, tip], [0.035, 0.035], BONE, 4)
-			dark.tube([tip - aim * 0.02, tip, tip + aim * 0.22], [0.02, 0.09, 0.01], INK, 4)
+			pale.tube([nock, tip], [0.05, 0.05], BONE, 4)
+			dark.tube([tip - aim * 0.02, tip, tip + aim * 0.22], [0.02, 0.13, 0.01], INK, 4)
 			for s: Vector3 in [axis, axis.cross(aim)]:
 				red.quad(nock + aim * 0.04 - s * 0.11, nock + aim * 0.04 + s * 0.11, nock + aim * 0.30 + s * 0.08, nock + aim * 0.30 - s * 0.08, RED, nock - axis.cross(aim) * 2.0 - axis)
 	var path := []
 	var widths := []
-	var bent := 0.30 + 0.30 * maxf(0.0, draw)
+	var bent := 0.42 + 0.38 * maxf(0.0, draw)
 	var tall := 1.36 - 0.16 * maxf(0.0, draw)
 	for k in 11:
 		var u := (k - 5) / 5.0
 		path.append(grip + axis * u * tall - aim * (u * u * bent - 0.04))
-		widths.append(lerpf(0.075, 0.03, absf(u)))
+		widths.append(lerpf(0.10, 0.05, absf(u)))
 	pale.tube(path, widths, BONE, 5)
-	dark.tube([grip - axis * 0.12, grip + axis * 0.12], [0.095, 0.095], INK, 5)
+	dark.tube([grip - axis * 0.12, grip + axis * 0.12], [0.125, 0.125], INK, 5)
 	var hook: Vector3 = (path[0] + path[10]) * 0.5
 	if draw > 0.0:
 		hook = grip - aim * lerpf(0.34, 1.02, draw)
 	for end: Vector3 in [path[0], path[10]]:
-		pale.tube([end, hook], [0.016, 0.016], BONE, 3)
+		pale.tube([end, hook], [0.022, 0.022], BONE, 3)
 
 
 static func _knife_arms(dark: Block, pale: Block, body: Dictionary, thrust: float) -> void:
@@ -335,9 +335,9 @@ static func _knife_arms(dark: Block, pale: Block, body: Dictionary, thrust: floa
 	pale.tube([hand, hand + blade * 0.35, hand + blade * 1.25], [0.05, 0.09, 0.01], BONE, 4)
 
 
-static func _bind(figures: Node, dark: Block, pale: Block, red: Block, width := 0.055) -> ArrayMesh:
+static func _bind(figures: Node, dark: Block, pale: Block, red: Block, width := 0.095) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	dark.commit(mesh, figures.ink(Color.WHITE, BONE, width))
-	pale.commit(mesh, figures.ink(Color.WHITE, INK, width * 0.75))
+	pale.commit(mesh, figures.ink(Color.WHITE, INK, width * 0.42))
 	red.commit(mesh, figures.flat(Color.WHITE))
 	return mesh

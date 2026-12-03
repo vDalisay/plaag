@@ -93,7 +93,7 @@ func step(delta: float) -> void:
 	_left -= delta
 	if _left > 0.0:
 		return
-	var company: RefCounted = archers.ready()
+	var company: RefCounted = archers.next_company()
 	if company == null:
 		return
 	archers.order(company)

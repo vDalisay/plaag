@@ -100,6 +100,7 @@ var stains: Stains
 var bodies: Bodies
 var minds := preload("res://scripts/modes/endless/crowd_minds.gd").new()
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
+var siege := preload("res://scripts/modes/endless/siege_engine.gd").new()
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -152,6 +153,8 @@ func setup(owner_scene: Node) -> void:
 	dice.seed = scene.world_seed + 77
 	add_child(volleys)
 	volleys.setup(self)
+	add_child(siege)
+	siege.setup(self)
 	minds.setup(self)
 	scene._spawner.exterminator_arrived.connect(_guard)
 	if DisplayServer.get_name() != "headless":
@@ -195,6 +198,11 @@ func bitten_near(radius: float, most: int) -> Array:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
 		out.resize(most)
 	return out
+
+
+## [where, stamp, whether it is about to strike] of what shoots from beyond the picture.
+func edge_marks() -> Array:
+	return volleys.archers.unseen() + siege.unseen()
 
 
 ## Somewhere near `p` that a person can stand and walk away from.
@@ -555,10 +563,13 @@ func _physics_process(delta: float) -> void:
 	_touch_gap = maxf(0.0, _touch_gap - delta)
 	_step_strikes(delta)
 	volleys.step(delta)
+	siege.step(delta)
 	minds.tick(delta)
 	if figures:
 		figures.begin()
-		volleys.archers.figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
+		var eye: Vector3 = lead.position + Vector3.UP * lead._visual.position.y
+		volleys.archers.figures.begin(eye)
+		siege.figures.begin(eye)
 	var far: Array[Person] = []
 	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
@@ -595,6 +606,8 @@ func _physics_process(delta: float) -> void:
 		volleys.draw()
 		volleys.archers.draw(pose_clock)
 		volleys.archers.figures.finish()
+		siege.draw()
+		siege.figures.finish()
 		figures.finish()
 	last_us = Time.get_ticks_usec() - started
 	peak_us = maxi(peak_us, last_us)
@@ -966,6 +979,8 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 			pose = Figures.RUN + (pose_clock + p.order) % 6
 		Person.ARM:
 			pose = Figures.ATTACK
+		Person.POST when p.band.kind == "crew" and moving <= 0.06:
+			pose = siege.at_work(p, pose_clock)
 		Person.STEP:
 			pose = (Figures.RUN if p.inward else Figures.WALK) + (pose_clock + p.order) % 6
 			if not p.inward and p.wait > 0.5:

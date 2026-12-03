@@ -1,8 +1,9 @@
 extends Node3D
-## Endless: what makes an Exterminator stand out of three hundred people. A solid
-## red cloak with a bone rim, the only block of red that size in the street, his
-## own hat over it, his mark cut on the ground under him and, while his ward
-## holds, a ring of bone stakes. All of it steps at the sheets' rate.
+## Endless: what makes an Exterminator stand out of three hundred people, and from
+## the other one. The Plague Doctor is a tall black bell of a cloak that falls open
+## on its red lining; the Rat Catcher a squat ragged coat under a wide hat, with a
+## red sack on his back as big as he is, and tails hanging out of it. Each has his
+## mark cut on the ground under him and, while his ward holds, a ring of stakes. All of it steps at the sheets' rate.
 
 const RED := Color(0.95, 0.05, 0.04)  # bright enough to stay red where the page darkens
 const BLACK := Color("1a1410")
@@ -30,8 +31,10 @@ func setup(of: String, size: float) -> void:
 	kind = of
 	scale = Vector3.ONE * size
 	for k in 2:
-		_hems.append(_cloak(k))
+		_hems.append(_cloak(k) if kind == "doctor" else _coat(k))
 		add_child(_hems[k])
+	if kind == "catcher":
+		_sack()
 	_seal = Node3D.new()
 	_seal.top_level = true
 	add_child(_seal)
@@ -64,8 +67,12 @@ func hat(socket: Node3D, size: float) -> void:
 	if kind == "catcher":
 		_mesh(on, _star(0.98, 0.86, 13, 0.0), BONE, Vector3(0, 0.30, 0))
 		_mesh(on, _star(0.88, 0.76, 13, 0.0), BLACK, Vector3(0, 0.34, 0))
-		_mesh(on, _star(0.42, 0.40, 9, 0.0), RED, Vector3(0, 0.56, 0))
-		_mesh(on, _tube(0.40, 0.34, 0.26), BLACK, Vector3(0, 0.46, 0))
+		# The band is a broad ring of red round a black crown.
+		_mesh(on, _tube(0.60, 0.56, 0.20), RED, Vector3(0, 0.44, 0))
+		_mesh(on, _star(0.60, 0.56, 14, 0.0), RED, Vector3(0, 0.55, 0))
+		_mesh(on, _star(0.36, 0.33, 9, 0.0), BLACK, Vector3(0, 0.60, 0))
+		for k in 2:
+			_mesh(on, _spike(0.30, 1.25), RED if k == 0 else BONE, Vector3(0.42, 0.56 + 0.02 * k, -0.15 - 0.1 * k), Vector3(-1.15, 0.0, -0.75 + 0.35 * k))
 	else:
 		_mesh(on, _star(0.66, 0.62, 12, 0.0), BONE, Vector3(0, 0.30, 0))
 		_mesh(on, _star(0.57, 0.53, 12, 0.0), BLACK, Vector3(0, 0.34, 0))
@@ -132,7 +139,7 @@ func _cloak(variant: int) -> MeshInstance3D:
 	var rim := PackedVector3Array()
 	var cut := PackedVector3Array()
 	for i in points:
-		_quad(red, top[i], top[i + 1], hem[i + 1], hem[i])
+		_quad(red, top[i], top[i + 1], hem[i + 1], hem[i])  # black outside
 		# The rim lies over the last of the cloth.
 		var lift := Vector3(0, 0.03, 0)
 		_quad(rim, hem[i].lerp(top[i], 0.11) * 1.015 + lift, hem[i + 1].lerp(top[i + 1], 0.11) * 1.015 + lift, hem[i + 1] + lift, hem[i] + lift)
@@ -140,17 +147,97 @@ func _cloak(variant: int) -> MeshInstance3D:
 			# A fold, cut in black, widest at the hem.
 			var base := hem[i].lerp(top[i], 0.16) * 1.02
 			var side := (hem[i + 1] - hem[i]) * 0.20
-			_tri(cut, base - side, base + side, hem[i].lerp(top[i], 0.82) * 1.03)
+			_tri(rim, base - side * 0.5, base + side * 0.5, hem[i].lerp(top[i], 0.72) * 1.03)
+	# What the cloak is lined with: it falls open in two long facings and turns
+	# up along the hem.
+	var lining := PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		var chin := Vector3(s * 0.16, 2.0, 0.42)
+		var within := Vector3(s * 0.22, 0.30, 1.30)
+		var outer := Vector3(s * (1.52 + 0.1 * variant), 0.34, 1.42)
+		var shoulder := Vector3(s * 0.62, 1.74, 0.50)
+		_quad(lining, chin, shoulder, outer, within)
+		_quad(rim, shoulder + Vector3(s * 0.02, 0.03, 0.03), shoulder + Vector3(s * 0.14, 0.02, -0.02), outer + Vector3(s * 0.20, 0.02, -0.04), outer + Vector3(s * 0.02, 0.03, 0.03))
+		_quad(rim, within + Vector3(0, 0.03, -0.02), outer + Vector3(0, 0.03, -0.02), outer + Vector3(0, 0.0, 0.16), within + Vector3(0, 0.0, 0.16))
+		_tri(cut, within + Vector3(s * 0.42, 0.05, 0.02), within + Vector3(s * 0.66, 0.05, 0.02), chin.lerp(shoulder, 0.6) + Vector3(0, -0.2, 0.06))
+	for i in points:
+		if (i + variant) % 5 < 3:
+			var up := Vector3(0, 0.06, 0)
+			_quad(lining, hem[i].lerp(top[i], 0.30) * 1.04 + up, hem[i + 1].lerp(top[i + 1], 0.24 if i % 2 else 0.34) * 1.04 + up, hem[i + 1].lerp(top[i + 1], 0.10) * 1.04 + up, hem[i].lerp(top[i], 0.10) * 1.04 + up)
 	# The collar, standing up behind the head.
 	var collar := PackedVector3Array()
 	for i in range(4, points - 4):
 		var a0 := top[i] * Vector3(1.25, 1, 1.25)
 		var a1 := top[i + 1] * Vector3(1.25, 1, 1.25)
 		_quad(collar, a0, a1, a1 * Vector3(1.5, 1, 1.5) + Vector3(0, 0.34, 0), a0 * Vector3(1.5, 1, 1.5) + Vector3(0, 0.34 + 0.1 * float(i % 2), 0))
-	for part: Array in [[red, RED], [rim, BONE], [cut, BLACK], [collar, BONE]]:
+	for part: Array in [[red, BLACK], [lining, RED], [rim, BONE], [cut, BLACK], [collar, BONE]]:
 		_surface(mesh, part[0], part[1])
 	mi.mesh = mesh
 	return mi
+
+
+## The Catcher's coat: short, patched, hung with the skins of what he caught.
+func _coat(variant: int) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := ArrayMesh.new()
+	var points := 16
+	var body := PackedVector3Array()
+	var rim := PackedVector3Array()
+	var patch := PackedVector3Array()
+	var top: Array[Vector3] = []
+	var hem: Array[Vector3] = []
+	for i in points + 1:
+		var a := lerpf(0.30, TAU - 0.30, float(i) / points)
+		var out := Vector3(sin(a), 0, cos(a))
+		var rag := -0.26 * float((i * 5 + variant * 2) % 3) * 0.5
+		top.append(out * 0.46 + Vector3(0, 1.94, 0))
+		hem.append(out * (1.30 + rag + 0.07 * sin(i * 1.7 + variant * PI)) + Vector3(0, 0.52 + 0.14 * float((i + variant) % 2), 0))
+	for i in points:
+		var lift := Vector3(0, 0.03, 0)
+		_quad(body, top[i], top[i + 1], hem[i + 1], hem[i])
+		_quad(rim, hem[i].lerp(top[i], 0.12) * 1.02 + lift, hem[i + 1].lerp(top[i + 1], 0.12) * 1.02 + lift, hem[i + 1] + lift, hem[i] + lift)
+		if i % 4 == 2:
+			# A bone patch, sewn on askew.
+			var low := hem[i].lerp(top[i], 0.34) * 1.05
+			var high := hem[i + 1].lerp(top[i + 1], 0.66) * 1.06
+			_quad(patch, low, hem[i + 1].lerp(top[i + 1], 0.30) * 1.05, high, hem[i].lerp(top[i], 0.60) * 1.06)
+		elif i % 4 == 0:
+			_tri(patch, hem[i].lerp(top[i], 0.9) * 1.04, hem[i].lerp(top[i], 0.2) * 1.05 - (hem[i + 1] - hem[i]) * 0.1, hem[i].lerp(top[i], 0.2) * 1.05 + (hem[i + 1] - hem[i]) * 0.12)
+	# The strap of the sack across his chest.
+	_quad(rim, Vector3(-0.52, 1.98, 0.10), Vector3(-0.30, 2.02, 0.14), Vector3(0.66, 1.06, 0.98), Vector3(0.44, 0.98, 1.0))
+	for part: Array in [[body, BLACK], [rim, BONE], [patch, BONE]]:
+		_surface(mesh, part[0], part[1])
+	mi.mesh = mesh
+	return mi
+
+
+## On his back, red, tied with a rope, and not everything in it is dead.
+func _sack() -> void:
+	var on := Node3D.new()
+	on.position = Vector3(-0.50, 1.72, -0.86)
+	add_child(on)
+	var lumps := [[Vector3.ZERO, 0.86], [Vector3(0.34, -0.36, 0.06), 0.66], [Vector3(-0.36, -0.32, -0.08), 0.62], [Vector3(0.05, 0.62, 0.22), 0.40]]
+	for lump: Array in lumps:
+		for skin: Array in [[0.0, RED, false], [0.09, BLACK, true], [0.19, BONE, true]]:
+			var ball := SphereMesh.new()
+			ball.radius = lump[1] + skin[0]
+			ball.height = ball.radius * 1.9
+			ball.radial_segments = 9
+			ball.rings = 5
+			var mi := MeshInstance3D.new()
+			mi.mesh = ball
+			mi.position = lump[0]
+			mi.material_override = _plain(skin[1])
+			if skin[2]:
+				mi.material_override = _plain(skin[1]).duplicate()
+				(mi.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_FRONT
+			on.add_child(mi)
+	_mesh(on, _tube(0.36, 0.30, 0.16), BONE, Vector3(0.04, 0.84, 0.28), Vector3(0.3, 0, 0))
+	for k in 5:
+		# Creases in the cloth, and tails out of its mouth.
+		var a := TAU * k / 5.0
+		_mesh(on, _spike(0.20, 0.95), BLACK, Vector3(cos(a) * 0.52, 0.42, sin(a) * 0.52 + 0.06), Vector3(-0.9 * sin(a), 0, 0.9 * cos(a) + PI))
+		_mesh(on, _spike(0.13, 0.95), BONE if k % 2 else BLACK, Vector3(0.04 + cos(a) * 0.22, 1.0, 0.30 + sin(a) * 0.22), Vector3(1.2 * sin(a) + 0.2, 0, -1.2 * cos(a)))
 
 
 func _cut_seal() -> void:
