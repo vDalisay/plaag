@@ -39,8 +39,7 @@ var perks := {}
 var recipes := {}
 var stacks := {}
 var requests: Array[String] = []
-## Blight levels not yet chosen for. They wait for the next hand, so the street
-## is left alone for longer and longer between hands, and each hand grants more.
+## Earned Blight levels wait for the next hand. Several can be taken together.
 var banked := 0
 var hands := 0
 const FIRST_HAND := 45.0
@@ -243,7 +242,6 @@ func _process(delta: float) -> void:
 	meter.banked = banked
 	meter.level = level
 	meter.fill = blight / threshold()
-	meter.queue_redraw()
 	if picker.visible or awakening.playing() or rites.paying() or church.holds_page():
 		return
 	if director.elapsed < choice_after:
@@ -596,7 +594,7 @@ func _play_arrival() -> void:
 	arrival_pending = false
 	arrival_large = false
 	var now := Time.get_ticks_msec()
-	if now < next_feel:
+	if now < next_feel and not transformed:
 		return
 	next_feel = now + 1000
 	if transformed:

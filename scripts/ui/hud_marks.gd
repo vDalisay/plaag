@@ -53,6 +53,7 @@ var _boss_alpha := 0.0
 var _boss_drawn := "catcher"
 var _boss_pop := 0.0
 var _t := 0.0
+var _last_drawing := -1
 
 
 func _init() -> void:
@@ -114,7 +115,11 @@ func _process(delta: float) -> void:
 	if boss_kind != "":
 		_boss_drawn = boss_kind
 	_boss_alpha = move_toward(_boss_alpha, 1.0 if boss_kind != "" else 0.0, delta / FADE)
-	queue_redraw()
+	var camera := get_viewport().get_camera_3d()
+	var drawing := floori(Time.get_ticks_msec() * 0.024)
+	if Run.mode != "endless" or camera == null or camera.size < 55.0 or drawing != _last_drawing:
+		queue_redraw()
+	_last_drawing = drawing
 
 
 func _draw() -> void:

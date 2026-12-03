@@ -62,7 +62,8 @@ var target_for: Callable
 var top_inset := 0.0
 
 var _time := 0.0
-var _bar_age := {}          # instance id -> seconds since its bar appeared
+var _last_drawing := -1
+var _bar_age := {}          # instance id -> time the bar appeared
 var _bites := {}            # instance id -> [sum: float, left: float, node: Node3D, resisted: bool]
 var _numbers: Array = []    # [world: Vector3, text: String, age: float, color: Color]
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
@@ -112,8 +113,10 @@ func _process(delta: float) -> void:
 		else:
 			i += 1
 	var cam := get_viewport().get_camera_3d()
-	if Run.mode != "endless" or cam == null or cam.size < 55.0 or floori(_time * 24.0) != floori((_time - delta) * 24.0):
+	var drawing := floori(Time.get_ticks_msec() * 0.024)
+	if Run.mode != "endless" or cam == null or cam.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
+	_last_drawing = drawing
 
 
 # ---------------------------------------------------------------------- API
@@ -359,9 +362,9 @@ func _draw_bars(cam: Camera3D) -> void:
 		if not view.has_point(p):
 			continue
 		var id := body.get_instance_id()
-		var age: float = _bar_age.get(id, 0.0)
-		seen[id] = age + get_process_delta_time()
-		var a := clampf(age / BAR_FADE, 0.0, 1.0)
+		var since: float = _bar_age.get(id, _time)
+		seen[id] = since
+		var a := clampf((_time - since) / BAR_FADE, 0.0, 1.0)
 		var struck := int(inf.struck_until) > Time.get_ticks_msec()
 		if struck:
 			a = 1.0

@@ -197,7 +197,7 @@ func _set_value(v: float) -> void:
 		_was_infected = true
 		if Run.mode == "endless" and is_inside_tree():
 			var host := get_parent()
-			if host.is_in_group("townsfolk") and not host.is_in_group("crowd") and not host.is_in_group("prey"):
+			if (host.is_in_group("townsfolk") or host.is_in_group("indoors")) and not host.is_in_group("crowd") and not host.is_in_group("prey"):
 				host.add_to_group("bitten_townsfolk")
 		infected.emit()
 	if value >= 100.0 and not _dead:
