@@ -38,7 +38,7 @@ func tick(delta: float) -> void:
 		var p := _crossing[i]
 		if p.state != Person.STEP:
 			_crossing.remove_at(i)      # died on the step
-		elif not is_instance_valid(p.door):
+		elif not is_instance_valid(p.door) or p.door.fallen:
 			_crossing.remove_at(i)
 			p.door = null
 			p.state = Person.PANIC
@@ -53,6 +53,11 @@ func tick(delta: float) -> void:
 			inside.remove_at(i)
 			p.door = null
 			crowd.forget_hidden(p)
+		elif p.door.fallen:
+			inside.remove_at(i)
+			_give_up(p)
+			crowd.bring_back(p)
+			p.infection.bite(1000.0, 0.0)
 		elif p.hidden_left <= 0.0:
 			_peek(p, i)
 
@@ -79,7 +84,7 @@ func seek(p: Person) -> bool:
 	var best_score := SEEK_REACH
 	var danger: Vector3 = crowd.minds.threat
 	for house in _houses:
-		if not is_instance_valid(house) or house.is_barred():
+		if not is_instance_valid(house) or house.fallen or house.is_barred():
 			continue
 		var at := house.door_position
 		var far := at.distance_to(p.position)
@@ -102,7 +107,7 @@ func seek(p: Person) -> bool:
 
 
 func approach(p: Person, slow: float) -> void:
-	if not is_instance_valid(p.door) or p.wait <= 0.0:
+	if not is_instance_valid(p.door) or p.door.fallen or p.wait <= 0.0:
 		_give_up(p)
 		return
 	var at := p.door.door_position
@@ -188,7 +193,7 @@ func _cross(p: Person, i: int) -> void:
 func _peek(p: Person, i: int) -> void:
 	var house := p.door
 	var out := house.door_position
-	if house.is_dead_house() or crowd.people.size() >= crowd.CAP or int(crowd.colony.query_crowd(out, 7.0).count) > 0 or house.is_barred():
+	if crowd.people.size() >= crowd.CAP or int(crowd.colony.query_crowd(out, 7.0).count) > 0 or house.is_barred():
 		p.hidden_left = crowd.dice.randf_range(1.5, 3.5)
 		return
 	if not crowd.view.grow(20.0).has_point(Vector2(out.x, out.z)):

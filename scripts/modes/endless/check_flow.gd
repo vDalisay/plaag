@@ -114,12 +114,23 @@ func foundations() -> void:
 	check(titan.battered == 1 and not house.fallen and house.living_occupants().size() == house.occupants.size(), "Battered without the Perk")
 	check(await walk_over(house, lot.size.y) < crossing, "A battered house stops the Lead Rat")
 	await capture_frame("house_2_battered")
+	var band := preload("res://scripts/modes/endless/crowd.gd").Band.new()
+	band.kind = "market"
+	band.roles = ["baker"]
+	band.waiting = 1
+	var guest = scene.crowd.recruit(band, house.door_position, Vector2.ZERO)
+	var doors = scene.crowd.minds.doors
+	guest.door = house
+	doors.approach(guest, 1.0)
+	doors.tick(0.5)
+	check(doors.inside.has(guest), "A member of the Crowd took shelter before the stone")
 	scene.crowd.siege._land({"shot": "boulder", "to": middle, "yaw": 0.0, "zone": null})
 	await wait_seconds(0.45)
 	await capture_frame("house_3_stone")
 	await wait_seconds(1.5)
 	nav = scene._colony.nav
 	check(house.fallen and not house.is_in_group("houses"), "Felled")
+	check(not doors.inside.has(guest) and band.dead == 1, "The boulder reached the sheltered Crowd")
 	check(not nav.is_blocked_xy(middle.x, middle.z), "The swarm's field is open")
 	await capture_frame("house_4_open")
 	check(scene.crowd.minds.paths.steps_at(middle) >= 0 or not scene.crowd.minds.paths.has_method("steps_at"), "The Crowd finds its way over it")

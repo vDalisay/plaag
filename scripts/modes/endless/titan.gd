@@ -417,7 +417,13 @@ func fells() -> bool:
 
 
 func can_fell(house: House) -> bool:
-	return fells() and (house.is_dead_house() or house.residents.is_empty()) and house.living_occupants().is_empty()
+	if not fells() or not (house.is_dead_house() or house.residents.is_empty()) or not house.living_occupants().is_empty():
+		return false
+	# Members of the Crowd keep a separate roster while sheltering indoors.
+	for guest in scene.crowd.minds.doors.inside:
+		if guest.door == house:
+			return false
+	return true
 
 
 ## The enemy's stone can fell an inhabited house. Our blows batter it until its
