@@ -40,7 +40,7 @@ Says a value by itself changing shape (ribs, candle, teeth, drops), shown when i
 - Fur all over turns to grey at 120 px. Black mass, light along the top only, the cheek dark: 70 % black.
 - A lost point leaves a hole with blood hanging out of it (a neck and a fat round end), never a grey or hollow copy of the whole one.
 - Up to about 16 parts a part is a point; over that each stands for several. Grow the block 8 % at 9, 15, 25, 35; the figure keeps its size. Current figure 2 : 1 over the most, outside the mass, never in the mouth.
-- Struck: one red print, five poses of jolt along the blow (11, -5, 4, -2, 1), a forked crack in bone from that side, the lost part and three drops fly, all gone in 0.75 s. Reduced motion: the crack held, no jolt.
+- Struck: one red print, five poses of jolt along the blow (11, -5, 4, -2, 1), a thin forked red crack between bone lips from that side (a fissure that tapers, uneven corners, no even zigzag), the lost part and three drops fly, all gone in 0.75 s. Reduced motion: the crack held, no jolt.
 
 ## A mouth, teeth, gums
 
@@ -50,4 +50,4 @@ Says a value by itself changing shape (ribs, candle, teeth, drops), shown when i
 - A tooth is a ribbon along a bent spine: it swells a little out of the gum, tapers late (`1 - t^1.75`), never a straight-sided triangle. Dark side one shape whose edge is cut by 3-6 uneven nicks, the first and last longest; two long cuts from the root; a chip in one of two big ones.
 - The gum goes on last, over the roots: raised over each tooth, hanging in a tag between two, a broken band of red along its wet edge with a thin cut of light, red ridges running back from the roots into the black.
 - Blood hangs behind the gum so that no root shows: gather, hang, stretch, thread, tear, fall; 16 poses, five to nine of rest, no two in step.
-- Prints 2 px a unit on the worker pool, one texture uploaded a frame.
+- Prints 2 px a unit on the worker pool, one texture uploaded a frame: on the main thread a print of a mark this big takes 10 ms, 28 ms at worst. The last print stands until the next is dry.
