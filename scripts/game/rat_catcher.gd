@@ -186,7 +186,9 @@ func _strike() -> int:
 	var half := deg_to_rad(sweep_deg) * 0.5
 	var hits := 0
 	var col := get_tree().get_first_node_in_group("colony") as Colony
-	if col != null and col.has_method("hit_rats_in_arc"):
+	if col != null and _dress:
+		hits = Impact.sweep(col, _sweep_origin, sweep_radius, sweep_radius + 1.2, 5.0, 1.0, _sweep_dir, half)
+	elif col != null and col.has_method("hit_rats_in_arc"):
 		hits = col.hit_rats_in_arc(_sweep_origin, _sweep_dir, sweep_radius, half, SWEEP_FEET, false)
 	else:
 		for r in live_rats():
@@ -283,7 +285,9 @@ func _finish_cage_slam() -> int:
 	var pos := flat(global_position)
 	var hits := 0
 	var col := get_tree().get_first_node_in_group("colony") as Colony
-	if col != null and col.has_method("hit_rats_in_circle"):
+	if col != null and _dress:
+		hits = Impact.boom(col, pos, slam_radius, slam_radius + 2.6, 8.0, 2.0)
+	elif col != null and col.has_method("hit_rats_in_circle"):
 		hits = col.hit_rats_in_circle(pos, slam_radius, false, 2.0)
 	else:
 		for r in live_rats():

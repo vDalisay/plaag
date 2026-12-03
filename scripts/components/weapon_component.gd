@@ -390,10 +390,10 @@ class FirePatch extends DangerZone:
 		scale = Vector3(0.3, 1.0, 0.3)
 		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-	## Endless: fire cut as tongues in red and black, the ground showing between
-	## them, so that a burning patch is not another red cloak.
+	## Endless: the enemy's fire, cut as tongues of its ink and black, the ground showing between
+	## them, so that a burning patch is not another cloak.
 	func _tongues() -> void:
-		for ink: Array in [[Dress.RED, 1.0, 0.07], [Dress.BLACK, 0.42, 0.09]]:
+		for ink: Array in [[Dress.TRIM, 1.0, 0.07], [Dress.BLACK, 0.42, 0.09]]:
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			st.set_normal(Vector3.UP)

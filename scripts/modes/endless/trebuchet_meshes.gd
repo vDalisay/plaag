@@ -9,7 +9,7 @@ const LINEN := Color("d9c69c")
 const GREY := Color("6b6157")
 const WOOD := Color("4a3f35")
 const INK := Color("191512")
-const RED := Color(0.95, 0.05, 0.04)
+const TRIM := preload("res://scripts/style/enemy_ink.gd").KEY
 const PIVOT := 4.7
 const LONG := 6.4
 const SHORT := 1.75
@@ -36,6 +36,7 @@ static func _nicks(b: Block, from: Vector3, to: Vector3, wide: float, count: int
 static func frame(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
+	var trim := Block.new()
 	for s: float in [-1.0, 1.0]:
 		var z := s * 1.15
 		_timber(dark, Vector3(-3.7, 0.62, z * 1.1), Vector3(3.2, 0.62, z * 1.1), 0.40)
@@ -48,8 +49,10 @@ static func frame(figures: Node) -> ArrayMesh:
 		_nicks(pale, Vector3(-3.6, 0.62, z * 1.1), Vector3(3.1, 0.62, z * 1.1), 0.40, 9)
 		_nicks(pale, Vector3(-2.1, 0.9, z * 1.1), Vector3(-0.1, PIVOT, z * 0.8), 0.42, 7)
 		_nicks(pale, Vector3(2.1, 0.9, z * 1.1), Vector3(0.1, PIVOT, z * 0.8), 0.42, 7)
-		# The cap that holds the axle, bound in iron.
-		pale.box(Vector3(0, PIVOT + 0.22, z * 0.82), Vector3(0.62, 0.16, 0.5), Basis.IDENTITY, BONE)
+		# The cap that holds the axle, and a painted band on every leg.
+		trim.box(Vector3(0, PIVOT + 0.24, z * 0.82), Vector3(0.72, 0.18, 0.56), Basis.IDENTITY, TRIM)
+		for x: float in [-1.0, 1.0]:
+			_timber(trim, Vector3(x * 1.75, 1.45, z * 1.02), Vector3(x * 1.40, 2.10, z * 0.97), 0.47, TRIM)
 	for x: float in [-3.5, -1.4, 1.4, 3.0]:
 		_timber(dark, Vector3(x, 0.55, -1.3), Vector3(x, 0.55, 1.3), 0.34)
 	_timber(dark, Vector3(0, PIVOT, -1.25), Vector3(0, PIVOT, 1.25), 0.34, INK)
@@ -57,7 +60,7 @@ static func frame(figures: Node) -> ArrayMesh:
 	dark.box(Vector3(-0.6, 0.86, 0), Vector3(5.4, 0.10, 0.9), Basis.IDENTITY, GREY)
 	for k in 6:
 		pale.box(Vector3(-2.9 + k * 0.9, 0.93, 0), Vector3(0.06, 0.04, 0.86), Basis.IDENTITY, LINEN)
-	return _bind(figures, dark, pale, null, 0.10)
+	return _bind(figures, dark, pale, trim, 0.10)
 
 
 ## A ladder-backed spoked wheel, face to the page.
@@ -115,20 +118,21 @@ static func arm(figures: Node, long: bool) -> ArrayMesh:
 static func weight(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
+	var trim := Block.new()
 	for z: float in [-0.5, 0.5]:
 		_timber(dark, Vector3(0, 0.1, z), Vector3(0, -1.0, z), 0.22, INK)
 	dark.box(Vector3(0, -1.75, 0), Vector3(2.1, 1.55, 1.7), Basis.IDENTITY, WOOD)
 	for x: float in [-1.0, 1.0]:
-		pale.box(Vector3(x, -1.75, 0.88), Vector3(0.16, 1.6, 0.08), Basis.IDENTITY, BONE)
+		trim.box(Vector3(x, -1.75, 0.88), Vector3(0.2, 1.6, 0.08), Basis.IDENTITY, TRIM)
 	for y: float in [-1.35, -1.85, -2.3]:
 		dark.box(Vector3(0, y, 0.88), Vector3(1.8, 0.07, 0.04), Basis.IDENTITY, INK)
-	# A cut cross of iron straps.
-	pale.box(Vector3(0, -1.75, 0.89), Vector3(1.75, 0.10, 0.06), Basis(Vector3.BACK, 0.62), BONE)
-	pale.box(Vector3(0, -1.75, 0.89), Vector3(1.75, 0.10, 0.06), Basis(Vector3.BACK, -0.62), BONE)
+	# A painted cross.
+	trim.box(Vector3(0, -1.75, 0.89), Vector3(1.75, 0.2, 0.06), Basis(Vector3.BACK, 0.62), TRIM)
+	trim.box(Vector3(0, -1.75, 0.89), Vector3(1.75, 0.2, 0.06), Basis(Vector3.BACK, -0.62), TRIM)
 	for k in 9:
 		var at := Vector3(-0.75 + 0.75 * (k % 3), -0.92 + 0.10 * (k % 2), -0.5 + 0.5 * (k / 3))
 		_rock(dark if k % 3 == 1 else pale, at, 0.36, GREY if k % 2 else LINEN, k)
-	return _bind(figures, dark, pale, null, 0.10)
+	return _bind(figures, dark, pale, trim, 0.10)
 
 
 static func _rock(b: Block, at: Vector3, r: float, ink: Color, seed: int) -> void:
@@ -154,13 +158,20 @@ static func _rock(b: Block, at: Vector3, r: float, ink: Color, seed: int) -> voi
 static func boulder(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
+	var trim := Block.new()
 	_rock(dark, Vector3.ZERO, 0.85, GREY, 3)
+	# Bound in the enemy's ink, so that it is his from far off.
+	for turn: Basis in [Basis(Vector3.RIGHT, 0.5), Basis(Vector3.BACK, 1.25)]:
+		for k in 14:
+			var from := Vector3(cos(TAU * k / 14), 0, sin(TAU * k / 14)) * 0.93
+			var to := Vector3(cos(TAU * (k + 1) / 14), 0, sin(TAU * (k + 1) / 14)) * 0.93
+			trim.quad(turn * (from - Vector3(0, 0.13, 0)), turn * (to - Vector3(0, 0.13, 0)), turn * (to + Vector3(0, 0.13, 0)), turn * (from + Vector3(0, 0.13, 0)), TRIM, Vector3.ZERO)
 	for k in 5:
 		var a := TAU * k / 5
 		var out := Vector3(cos(a), 0.5 * sin(k * 2.1), sin(a)).normalized() * 0.86
 		var side := out.cross(Vector3.UP).normalized() * 0.22
 		pale.tri(out * 1.02 - side, out * 1.02 + side, out * 1.05 + Vector3(0, 0.34, 0), BONE if k % 2 else INK, Vector3.ZERO)
-	return _bind(figures, dark, pale, null, 0.12)
+	return _bind(figures, dark, pale, trim, 0.12)
 
 
 static func barrel(figures: Node) -> ArrayMesh:
@@ -180,7 +191,7 @@ static func barrel(figures: Node) -> ArrayMesh:
 		var out := Vector3(cos(a), 0, sin(a)) * 0.5
 		var side := Vector3(-sin(a), 0, cos(a)) * 0.24
 		for s: float in [-1.0, 1.0]:
-			red.tri(out - side + Vector3(0, s * 0.75, 0), out + side + Vector3(0, s * 0.75, 0), out * 1.5 + Vector3(0, s * (1.9 if k % 2 else 1.4), 0), RED, Vector3.ZERO)
+			red.tri(out - side + Vector3(0, s * 0.75, 0), out + side + Vector3(0, s * 0.75, 0), out * 1.5 + Vector3(0, s * (1.9 if k % 2 else 1.4), 0), TRIM, Vector3.ZERO)
 	return _bind(figures, dark, pale, red, 0.10)
 
 
@@ -188,36 +199,38 @@ static func barrel(figures: Node) -> ArrayMesh:
 static func hive(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
+	var trim := Block.new()
 	var radii := [0.78, 0.82, 0.76, 0.62, 0.40]
 	for i in 5:
 		var ring := []
 		for k in 13:
 			ring.append(Vector3(cos(TAU * k / 12) * radii[i], -0.6 + 0.30 * i, sin(TAU * k / 12) * radii[i]))
-		pale.tube(ring, _same(0.17, 13), BONE if i % 2 == 0 else LINEN, 5)
+		(trim if i % 2 else pale).tube(ring, _same(0.17, 13), TRIM if i % 2 else BONE, 5)
 	dark.tube([Vector3(0, -0.6, 0), Vector3(0, 0, 0), Vector3(0, 0.6, 0), Vector3(0, 0.86, 0)], [0.74, 0.74, 0.40, 0.03], INK, 10)
 	for k in 3:
 		var a := TAU * k / 3 + 0.6
 		dark.gem(Vector3(cos(a) * 0.92, -0.35, sin(a) * 0.92), Vector3(cos(a), 0, sin(a)), 0.26, INK)
-	return _bind(figures, dark, pale, null, 0.07)
+	return _bind(figures, dark, pale, trim, 0.07)
 
 
 static func bee(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
 	dark.tube([Vector3(0, 0, -0.26), Vector3(0, 0, -0.05), Vector3(0, 0, 0.16), Vector3(0, 0, 0.30)], [0.02, 0.15, 0.13, 0.02], INK, 6)
-	pale.tube([Vector3(0, 0, -0.07), Vector3(0, 0, 0.0)], [0.165, 0.165], BONE, 6)
+	var trim := Block.new()
+	trim.tube([Vector3(0, 0, -0.09), Vector3(0, 0, 0.03)], [0.19, 0.19], TRIM, 6)
 	for s: float in [-1.0, 1.0]:
 		pale.tri(Vector3(s * 0.06, 0.12, 0.04), Vector3(s * 0.48, 0.26, 0.10), Vector3(s * 0.40, 0.22, -0.20), BONE, Vector3(0, -1, 0))
-	return _bind(figures, dark, pale, null, 0.05)
+	return _bind(figures, dark, pale, trim, 0.05)
 
 
-## The shadow under what is in the air: a ragged black blot.
+## The shadow under what is in the air: a ragged blot in the enemy's ink.
 static func blot(figures: Node) -> ArrayMesh:
 	var b := Block.new()
 	for k in 14:
 		var r := 1.0 if k % 2 else 0.80
 		var q := 0.80 if k % 2 else 1.0
-		b.tri(Vector3.ZERO, Vector3(cos(TAU * k / 14) * r, 0, sin(TAU * k / 14) * r), Vector3(cos(TAU * (k + 1) / 14) * q, 0, sin(TAU * (k + 1) / 14) * q), INK, Vector3(0, -1, 0))
+		b.tri(Vector3.ZERO, Vector3(cos(TAU * k / 14) * r, 0, sin(TAU * k / 14) * r), Vector3(cos(TAU * (k + 1) / 14) * q, 0, sin(TAU * (k + 1) / 14) * q), TRIM, Vector3(0, -1, 0))
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, figures.flat(Color.WHITE))
 	return mesh

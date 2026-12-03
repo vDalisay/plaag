@@ -272,7 +272,9 @@ func _burst() -> int:
 	_free_telegraph()
 	var n := 0
 	var col := get_tree().get_first_node_in_group("colony") as Colony
-	if col != null and col.has_method("knockback_rats_in_circle"):
+	if col != null and _dress:
+		n = Impact.boom(col, _incense_at, incense_radius * 0.6, incense_radius + 0.6, 5.0, 0.0)
+	elif col != null and col.has_method("knockback_rats_in_circle"):
 		n = col.knockback_rats_in_circle(_incense_at, incense_radius, incense_knockback, true)
 	else:
 		for r in live_rats():

@@ -1,11 +1,11 @@
 extends Node3D
 ## Endless: what makes an Exterminator stand out of three hundred people, and from
-## the other one. The Plague Doctor is a tall black bell of a cloak that falls open
-## on its red lining; the Rat Catcher a squat ragged coat under a wide hat, with a
-## red sack on his back as big as he is, and tails hanging out of it. Each has his
+## the other one, in the enemy's ink. The Plague Doctor is a tall black bell of a cloak that falls open
+## on its lining; the Rat Catcher a squat ragged coat under a wide hat, with a
+## sack on his back as big as he is, and tails hanging out of it. Each has his
 ## mark cut on the ground under him and, while his ward holds, a ring of stakes. All of it steps at the sheets' rate.
 
-const RED := Color(0.95, 0.05, 0.04)  # bright enough to stay red where the page darkens
+const TRIM := preload("res://scripts/style/enemy_ink.gd").KEY
 const BLACK := Color("1a1410")
 const BONE := Color("f4e6c3")
 const FRAME := 1.0 / 12.0
@@ -25,6 +25,17 @@ var _stakes: Node3D
 var _tick := 0.0
 var _beat := 0
 var _turn := 0.0
+
+
+## What is red on his model is in his own ink here.
+static func dye(model: Node) -> void:
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count() if part.mesh else 0:
+			var was := part.get_active_material(i)
+			if was and was.resource_name.ends_with("RED"):
+				var now := Ink.convert_material(was).duplicate() as Material
+				Ink.set_color(now, TRIM)
+				part.set_surface_override_material(i, now)
 
 
 func setup(of: String, size: float) -> void:
@@ -67,12 +78,12 @@ func hat(socket: Node3D, size: float) -> void:
 	if kind == "catcher":
 		_mesh(on, _star(0.98, 0.86, 13, 0.0), BONE, Vector3(0, 0.30, 0))
 		_mesh(on, _star(0.88, 0.76, 13, 0.0), BLACK, Vector3(0, 0.34, 0))
-		# The band is a broad ring of red round a black crown.
-		_mesh(on, _tube(0.60, 0.56, 0.20), RED, Vector3(0, 0.44, 0))
-		_mesh(on, _star(0.60, 0.56, 14, 0.0), RED, Vector3(0, 0.55, 0))
+		# The band is a broad ring of it round a black crown.
+		_mesh(on, _tube(0.60, 0.56, 0.20), TRIM, Vector3(0, 0.44, 0))
+		_mesh(on, _star(0.60, 0.56, 14, 0.0), TRIM, Vector3(0, 0.55, 0))
 		_mesh(on, _star(0.36, 0.33, 9, 0.0), BLACK, Vector3(0, 0.60, 0))
 		for k in 2:
-			_mesh(on, _spike(0.30, 1.25), RED if k == 0 else BONE, Vector3(0.42, 0.56 + 0.02 * k, -0.15 - 0.1 * k), Vector3(-1.15, 0.0, -0.75 + 0.35 * k))
+			_mesh(on, _spike(0.30, 1.25), TRIM if k == 0 else BONE, Vector3(0.42, 0.56 + 0.02 * k, -0.15 - 0.1 * k), Vector3(-1.15, 0.0, -0.75 + 0.35 * k))
 	else:
 		_mesh(on, _star(0.66, 0.62, 12, 0.0), BONE, Vector3(0, 0.30, 0))
 		_mesh(on, _star(0.57, 0.53, 12, 0.0), BLACK, Vector3(0, 0.34, 0))
@@ -170,7 +181,7 @@ func _cloak(variant: int) -> MeshInstance3D:
 		var a0 := top[i] * Vector3(1.25, 1, 1.25)
 		var a1 := top[i + 1] * Vector3(1.25, 1, 1.25)
 		_quad(collar, a0, a1, a1 * Vector3(1.5, 1, 1.5) + Vector3(0, 0.34, 0), a0 * Vector3(1.5, 1, 1.5) + Vector3(0, 0.34 + 0.1 * float(i % 2), 0))
-	for part: Array in [[red, BLACK], [lining, RED], [rim, BONE], [cut, BLACK], [collar, BONE]]:
+	for part: Array in [[red, BLACK], [lining, TRIM], [rim, BONE], [cut, BLACK], [collar, BONE]]:
 		_surface(mesh, part[0], part[1])
 	mi.mesh = mesh
 	return mi
@@ -211,14 +222,14 @@ func _coat(variant: int) -> MeshInstance3D:
 	return mi
 
 
-## On his back, red, tied with a rope, and not everything in it is dead.
+## On his back, tied with a rope, and not everything in it is dead.
 func _sack() -> void:
 	var on := Node3D.new()
 	on.position = Vector3(-0.50, 1.72, -0.86)
 	add_child(on)
 	var lumps := [[Vector3.ZERO, 0.86], [Vector3(0.34, -0.36, 0.06), 0.66], [Vector3(-0.36, -0.32, -0.08), 0.62], [Vector3(0.05, 0.62, 0.22), 0.40]]
 	for lump: Array in lumps:
-		for skin: Array in [[0.0, RED, false], [0.09, BLACK, true], [0.19, BONE, true]]:
+		for skin: Array in [[0.0, TRIM, false], [0.09, BLACK, true], [0.19, BONE, true]]:
 			var ball := SphereMesh.new()
 			ball.radius = lump[1] + skin[0]
 			ball.height = ball.radius * 1.9

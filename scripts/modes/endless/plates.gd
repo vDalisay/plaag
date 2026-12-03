@@ -9,6 +9,7 @@ extends Control
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const FPS := 12.0
 const BOX := Rect2(-20, -20, 140, 140)
 const BOSS_END := 3.6
@@ -23,6 +24,7 @@ const HEADS := ["catcher", "doctor"]
 
 var round_node: Node
 var _prints := {}
+var _ink := EnemyInk.current
 var _cut := {}
 var _task := -1
 var _word_task := -1
@@ -65,15 +67,19 @@ func _print_all() -> void:
 	for motif: String in MOTIFS:
 		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 4.8)
 	for head: String in HEADS:
-		# The HUD's little head, printed in reverse for a black block.
-		var spec: Array = Woodcut.STAMPS[head]
-		var box := Rect2(-9, -9, spec[0].x + 18, spec[0].y + 18)
-		var body := PackedStringArray()
-		for layer: Array in spec[1]:
-			if layer[2] > 0.0:
-				body.append('<path d="%s" fill="%s" stroke="%s" stroke-width="3.4" stroke-linejoin="round" fill-rule="evenodd"/>' % [layer[0], Emblems.BONE, Emblems.BONE])
-			body.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [layer[0], layer[1]])
-		_prints[head] = Emblems.image(Emblems.svg(box, "".join(body)), 18.0)
+		_prints[head] = _head(head)
+
+
+## The HUD's little head, printed in reverse for a black block.
+func _head(head: String) -> Image:
+	var spec: Array = Woodcut.STAMPS[head]
+	var box := Rect2(-9, -9, spec[0].x + 18, spec[0].y + 18)
+	var body := PackedStringArray()
+	for layer: Array in spec[1]:
+		if layer[2] > 0.0:
+			body.append('<path d="%s" fill="%s" stroke="%s" stroke-width="3.4" stroke-linejoin="round" fill-rule="evenodd"/>' % [layer[0], Emblems.BONE, Emblems.BONE])
+		body.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [layer[0], Woodcut.hex(layer[1])])
+	return Emblems.image(Emblems.svg(box, "".join(body)), 18.0)
 
 
 func _exit_tree() -> void:
@@ -87,6 +93,11 @@ func exterminator(head: String, title: String) -> void:
 		return
 	_boss_t = 0.0
 	_boss_head = head
+	if _ink != EnemyInk.current:
+		# The player chose another since the heads were cut.
+		_ink = EnemyInk.current
+		for each: String in HEADS:
+			_cut[each] = ImageTexture.create_from_image(_head(each))
 	_hits = 0
 	_word_print = null
 	if _word_task >= 0:
@@ -228,15 +239,15 @@ func _stamp(key: String, centre: Vector2, wide: float, turn := 0.0) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Rays cut out from a centre: alternate red and bone wedges.
-func _rays(centre: Vector2, near: float, far: float, count: int, turn: float, red_only := false) -> void:
+## Rays cut out from a centre: alternate red and bone wedges, or the enemy's ink.
+func _rays(centre: Vector2, near: float, far: float, count: int, turn: float, his := false) -> void:
 	for i in count:
 		var a := turn + TAU * i / count
 		var dir := Vector2(cos(a), sin(a))
 		var side := dir.orthogonal() * far * 0.055 * (0.7 + 0.6 * _rand(i, 3.0))
 		var tip := far * (0.82 + 0.3 * _rand(i, 7.0))
 		draw_colored_polygon(PackedVector2Array([centre + dir * near - side * 0.4, centre + dir * tip, centre + dir * near + side]),
-			Woodcut.RED_COLOR if red_only or i % 2 == 0 else Woodcut.BONE_COLOR)
+			EnemyInk.bright() if his else Woodcut.RED_COLOR if i % 2 == 0 else Woodcut.BONE_COLOR)
 
 
 func _draw_boss(k: float) -> void:

@@ -6,6 +6,7 @@
 class_name HudMarks
 extends Control
 
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const UNIT := 2.0 / 3.0
 const ROW_SHOW := 2.6
 const BIRTH_SHOW := 1.8
@@ -163,9 +164,12 @@ func _draw_boss() -> void:
 ## A hand-cut gauge: bone rim, ink frame, bone slot, red fill.
 func _bar(at: Vector2, w: float, h: float, share: float, alpha: float) -> void:
 	var rim := 2.3
-	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(Woodcut.BONE_COLOR, alpha))
-	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
 	var inset := 1.6
+	if EnemyInk.on:
+		# What is his is in his ink; what the Colony has of him is red.
+		_quad(at - Vector2.ONE * rim * 1.8, w + rim * 3.6, h + rim * 3.6, Color(Woodcut.INK_COLOR, alpha))
+	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(EnemyInk.mark() if EnemyInk.on else Woodcut.BONE_COLOR, alpha))
+	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
 	if share < 1.0:
 		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(Woodcut.BONE_COLOR, alpha))
 	if share > 0.0:

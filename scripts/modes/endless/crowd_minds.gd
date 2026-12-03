@@ -124,9 +124,13 @@ func think(p: Person, delta: float) -> void:
 		Person.POST:
 			p.band.host.post(p, delta, slow)
 		Person.REEL:
-			p.velocity *= 0.8
+			if crowd._clock - p.flown >= p.flight:
+				p.velocity *= 0.8
 			if p.wait <= 0.0:
+				p.flight = 0.0
 				p.state = Person.CHARGE
+				if not p.hostile():
+					_run(p)
 	if p.state == Person.POST and p.perch.y > 0.0:
 		return
 	_give_way(p)

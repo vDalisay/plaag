@@ -3,6 +3,7 @@ extends "res://scripts/town/chunk_round.gd"
 signal awakened(kind: String, title: String, text: String)
 
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 var abomination := ""
 var pursuing := ""
 var evolved: Array[String] = []    # Evolutions as they awoke
@@ -684,6 +685,8 @@ func _use_four_inks() -> void:
 		if arg.begins_with("--pal-edge="):
 			edge = float(arg.trim_prefix("--pal-edge="))
 	page.set_shader_parameter("pal_edge", edge)
+	EnemyInk.print_on(page)
+	tree_exiting.connect(EnemyInk.lift.bind(page))
 
 
 ## Darkens the swarm's fur so the Colony prints in black ink in the four-ink pass.

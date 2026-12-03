@@ -476,7 +476,8 @@ const PRINT := preload("res://shaders/ink/ink_print.gdshader")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 ## As the printed marks have them.
 const WARN_RED := Color(0.60, 0.16, 0.12)
-const WARN_BONE := Color(0.93, 0.87, 0.74)
+## The rim of a warning of ours that hurts us too: red, in our yellow. The enemy's are in his ink.
+const WARN_EDGE := Color("e0a92c")
 static var _print: ShaderMaterial
 
 
@@ -502,7 +503,7 @@ static func _warned(bones: Array, reds: Array, path: Array, widths: Array, edge 
 	var shape := stroke(path, widths)
 	for ring in Geometry2D.offset_polygon(shape, edge, Geometry2D.JOIN_MITER):
 		if not Geometry2D.is_polygon_clockwise(ring):
-			bones.append([ring, WARN_BONE])
+			bones.append([ring, WARN_EDGE])
 	reds.append([shape, WARN_RED])
 
 

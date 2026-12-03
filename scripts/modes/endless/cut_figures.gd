@@ -34,7 +34,7 @@ func rim(tint: Color, width: float) -> ShaderMaterial:
 	return edge
 
 
-## Red that stays red where the page darkens.
+## Ink that keeps its colour where the page darkens.
 func flat(tint: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
