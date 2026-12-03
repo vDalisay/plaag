@@ -37,10 +37,12 @@ static func exercise(flow: Node) -> void:
 	var health: float = rat.health
 	rat.hit()
 	flow.check(rat.health == health and g._fat_left > 0.0, "Lard absorbs a real blow")
+	await flow.wait_seconds(1.5)
 	game._chosen("cannibal")
 	game._chosen("cannibal")
 	game._chosen("belly")
-	rat.set_bulk(5.6)
+	rat.set_bulk(5.8)
+	g._swallow_left = 0.0
 	var band := Crowd.Band.new()
 	band.kind = "market"
 	band.roles = ["baker"]
@@ -52,7 +54,9 @@ static func exercise(flow: Node) -> void:
 
 	# Walk a street from its junction. Press into three actual house doors and steer back out.
 	rat.god_mode = true
-	rat.set_bulk(5.6)
+	g._swallow_left = 60.0
+	g._feed_left = 60.0
+	rat.set_bulk(5.8)
 	rat.position = Vector3.ZERO
 	var was := rat.position
 	await _walk(flow, Vector3.RIGHT, 1.4)
@@ -68,7 +72,7 @@ static func exercise(flow: Node) -> void:
 		was = rat.position
 		await _walk(flow, h.door_normal, 0.85)
 		escaped.append(snappedf((rat.position - was).dot(h.door_normal), 0.01))
-	flow.check(escaped.size() == 3 and escaped.min() > 1.0, "Full-size Lead Rat can steer away from each door")
+	flow.check(rat.bulk == 5.8 and escaped.size() == 3 and escaped.min() > 1.0, "Full-size Lead Rat can steer away from each door")
 	print("GLUTTON full bulk=", rat.bulk, " lane=", lane, " door exits=", escaped)
 
 
