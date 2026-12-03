@@ -88,7 +88,7 @@ func step(delta: float) -> void:
 			_stuck.pop_front()
 		_stuck.append(patch)
 		_patches.remove_at(i)
-	if crowd.scene.director.elapsed < FROM:
+	if crowd.scene.director.elapsed < FROM or get_tree().has_group("archangel"):
 		return
 	_left -= delta
 	if _left > 0.0:

@@ -101,6 +101,19 @@ func _exit_tree() -> void:
 func holds_page() -> bool:
 	if page.waiting() or page.won:
 		return true
+	# A hand earned during a tell or its opening is dealt between attacks.
+	for kind: String in active:
+		var foe: Node = active[kind]
+		match kind:
+			"bell":
+				if foe.state in [foe.WINDING, foe.HANGING]:
+					return true
+			"inquisitor":
+				if foe.state in [foe.CASTING, foe.HAUL, foe.OPEN]:
+					return true
+			"archangel":
+				if foe.state in [foe.STRIKE_WARN, foe.STRIKE, foe.JUDGE_WARN, foe.JUDGE, foe.OPEN, foe.SHIFT]:
+					return true
 	for actor in going:
 		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 2.8):
 			return true

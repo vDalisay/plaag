@@ -142,6 +142,8 @@ var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
 var _look_left := 0.0
 var _surge_breaks := false
 var _clock := 0.0
+var _parish_delta := 0.0
+var _print_delta := 0.0
 
 
 func setup(owner_scene: Node) -> void:
@@ -549,7 +551,19 @@ func _physics_process(delta: float) -> void:
 		if figures:
 			_cheer()
 		return
+	# In a packed parish, move the Crowd and print its poses on alternate
+	# physics ticks. Both clocks retain the full elapsed time.
 	var started := Time.get_ticks_usec()
+	var packed := people.size() >= 250 and get_tree().has_group("archangel")
+	_parish_delta += delta
+	_print_delta += delta
+	if packed and _parish_delta < 1.0 / 30.0 - 0.00001:
+		_print_street(_print_delta)
+		_print_delta = 0.0
+		_record_work(started)
+		return
+	delta = _parish_delta
+	_parish_delta = 0.0
 	_tick += 1
 	_clock += delta
 	view = scene.view_rect()
@@ -565,21 +579,11 @@ func _physics_process(delta: float) -> void:
 	volleys.step(delta)
 	siege.step(delta)
 	minds.tick(delta)
-	if figures:
-		figures.begin()
-		var eye: Vector3 = lead.position + Vector3.UP * lead._visual.position.y
-		volleys.archers.figures.begin(eye)
-		siege.figures.begin(eye)
 	var far: Array[Person] = []
-	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
 	var behind := view.grow(KEEP_BEHIND)
 	for p: Person in people.duplicate():
-		if p.state == Person.AWAY:
-			continue
-		if p.held:
-			if figures and p.held_pose >= 0:
-				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
+		if p.state == Person.AWAY or p.held:
 			continue
 		if (_tick + p.order) % THINK == 0:
 			minds.think(p, delta * THINK)
@@ -594,18 +598,36 @@ func _physics_process(delta: float) -> void:
 		p.position += p.velocity * delta
 		if bosses.size() > 0:
 			minds.make_room(p, delta)
-		if figures:
-			_draw_person(p, pose_clock)
 	_stand_in_the_way(delta)
 	for p in far:
 		leave(p)
-	_step_flung(delta)
 	for corpse in _meals:
 		if corpse.meals_left > 0:
 			corpse.age += delta
 			if corpse.age > MEAL_TIME:
 				corpse.meals_left = 0
 				corpse.remove_from_group("corpses")
+	if not packed:
+		_print_street(_print_delta)
+		_print_delta = 0.0
+	_record_work(started)
+
+
+func _print_street(delta: float) -> void:
+	var pose_clock := floori(_clock * 12.0)
+	if figures:
+		figures.begin()
+		var eye: Vector3 = lead.position + Vector3.UP * lead._visual.position.y
+		volleys.archers.figures.begin(eye)
+		siege.figures.begin(eye)
+		for p in people:
+			if p.state == Person.AWAY:
+				continue
+			if not p.held:
+				_draw_person(p, pose_clock)
+			elif p.held_pose >= 0:
+				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
+	_step_flung(delta)
 	if figures:
 		volleys.draw()
 		volleys.archers.draw(pose_clock)
@@ -613,6 +635,9 @@ func _physics_process(delta: float) -> void:
 		siege.draw()
 		siege.figures.finish()
 		figures.finish()
+
+
+func _record_work(started: int) -> void:
 	last_us = Time.get_ticks_usec() - started
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
@@ -662,9 +687,10 @@ func _look(delta: float) -> void:
 		return
 	_look_left = 0.2
 	bosses.clear()
-	for node: Node in get_tree().get_nodes_in_group("exterminator"):
-		if node.get("is_beaten") != true:
-			bosses.append(node as Node3D)
+	if not get_tree().has_group("archangel"):
+		for node: Node in get_tree().get_nodes_in_group("exterminator"):
+			if node.get("is_beaten") != true:
+				bosses.append(node as Node3D)
 	for band in bands:
 		band.middle = Vector3.ZERO
 		band.bitten = 0

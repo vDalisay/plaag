@@ -83,7 +83,7 @@ func step(delta: float) -> void:
 	var minute: float = crowd.volleys.minute()
 	_next -= delta
 	var missing := wanted(minute) - standing()
-	if missing > 0 and _next <= 0.0:
+	if missing > 0 and _next <= 0.0 and not get_tree().has_group("archangel"):
 		# Late ones come two at a time, from two sides.
 		var pair := 2 if missing > 1 and minute > 5.0 else 1
 		var came := 0
