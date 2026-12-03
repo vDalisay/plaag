@@ -4,7 +4,7 @@ extends RefCounted
 ## round, slam along lines, sweep the street, and take houses down whole; small
 ## ones drag people under. Whoever the eye rests on puts on a robe, kneels, and
 ## walks into the water of their own accord. At the last its brow comes up under
-## the whole street, and it has many eyes. Surge brings every limb down at once,
+## half the street, and it has three eyes. Surge brings every limb down at once,
 ## the way the Lead Rat is heading.
 
 const Great := preload("res://scripts/modes/endless/great_limb.gd")
@@ -21,7 +21,8 @@ const FLOOD := [5.5, 6.6, 7.7, 8.8, 9.7, 10.5]
 const CULT := [0, 8, 12, 16, 20, 26]
 const EYE := [1.9, 2.2, 2.5, 2.8, 3.1, 3.4]
 const EYES := [1, 1, 1, 2, 2, 3]
-const DRY := 2.0                # the ground the Lead Rat keeps
+const DRY := 2.3                # the ground the Lead Rat keeps
+const SWARM := 3.1              # the most its swarm keeps
 const SMALL := 4                # small limbs about at once, while it wakes
 const UNDER := 9                # drawings to go under
 const POOLS := 24
@@ -54,6 +55,9 @@ var _wrapping := 0
 var _slams := 0
 var _row := 0
 var _going: Array[Dictionary] = []
+var _dry := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])   # x, z, radius: the Lead Rat and its swarm
+var _astray: Array[Vector3] = []
+var _count_left := 0.0
 
 
 func _init(owner: Node) -> void:
@@ -87,6 +91,7 @@ func girth() -> float:
 
 func tick(delta: float, _strike: bool) -> void:
 	_beat += delta
+	_ground(delta)
 	_flood(delta)
 	_wading(delta)
 	if deep:
@@ -110,6 +115,38 @@ func tick(delta: float, _strike: bool) -> void:
 
 
 # ------------------------------------------------------------------ the water
+## The ground its own rats keep: round the Lead Rat, and under the swarm at its heels.
+func _ground(delta: float) -> void:
+	_dry[0] = Vector3(lead.position.x, lead.position.z, DRY)
+	_count_left -= delta
+	if _count_left > 0.0:
+		return
+	_count_left = FRAME
+	var near: Array[Vector3] = []
+	var sum := Vector3.ZERO
+	var rats: PackedVector3Array = scene._colony.sim.rat_positions(false)
+	for p in rats:
+		if p.distance_squared_to(lead.position) < 64.0:
+			near.append(p)
+			sum += p
+	var want := Vector3(lead.position.x, lead.position.z, 0.0)
+	if near.size() > 0:
+		sum /= near.size()
+		var spread := 0.0
+		for p in near:
+			spread += p.distance_squared_to(sum)
+		want = Vector3(sum.x, sum.z, minf(SWARM, 0.7 + 1.35 * sqrt(spread / near.size())))
+	_dry[1] = want if _dry[1].z == 0.0 else _dry[1].lerp(want, 0.4)
+	# Whoever is off on its own draws a wake.
+	_astray.clear()
+	for k in mini(rats.size(), 48):
+		var p := rats[k * maxi(1, rats.size() / 48)]
+		if _astray.size() >= 8:
+			break
+		if in_water(p, 0.0) and _astray.all(func(q: Vector3) -> bool: return q.distance_to(p) > 1.2):
+			_astray.append(p)
+
+
 ## Pools lie where the Lead Rat has been. They rise, and they drain behind it.
 func _flood(delta: float) -> void:
 	var want: float = FLOOD[titan.stage]
@@ -134,9 +171,9 @@ func _flood(delta: float) -> void:
 
 
 func in_water(pos: Vector3, margin := 0.4) -> bool:
-	var dry: Vector3 = pos - lead.position
-	if dry.x * dry.x + dry.z * dry.z < DRY * DRY:
-		return false
+	for d in _dry:
+		if (pos.x - d.x) * (pos.x - d.x) + (pos.z - d.y) * (pos.z - d.y) < d.z * d.z:
+			return false
 	for pool in _pools:
 		var r: float = pool.r - margin
 		var off: Vector3 = pos - pool.at
@@ -250,6 +287,9 @@ func _seat(i: int) -> Vector3:
 		for j in eyes.size():
 			if j != i and eyes[j].at.distance_to(at) < float(eyes[j].size) + size * 1.15:
 				cost += 3.0
+		for great in limbs:
+			if great.limb and great.limb.root.distance_to(at) < size * 1.15 + great.limb.girth * 1.4:
+				cost += 2.0
 		if cost < best_cost:
 			best_cost = cost
 			best = at
@@ -362,13 +402,16 @@ func _raise() -> void:
 	var best_cost := INF
 	for attempt in 12:
 		var a := randf() * TAU
-		var at: Vector3 = lead.position + Vector3(cos(a) * 1.25, 0, sin(a) * 0.95) * (4.2 + g * 1.6 + randf() * length * 0.30) + scene._colony.heading * 3.0
+		var at: Vector3 = lead.position + Vector3(cos(a) * 1.25, 0, sin(a) * 0.95) * (3.8 + g * 1.4 + randf() * length * 0.22) + scene._colony.heading * 3.0
 		at.y = 0.0
 		var cost := randf() * 1.5
 		if scene._colony.nav.is_blocked_xy(at.x, at.z):
 			cost += 4.0
-		if not in_water(at, -0.8):
-			cost += 2.0
+		if not in_water(at, 0.6):
+			cost += 3.0
+		# It does not stand in its own eyes.
+		for e in eyes:
+			cost += 2.5 if at.distance_to(e.at) < float(e.size) * 1.15 + g * 1.4 else 0.0
 		# Never between the page and the Lead Rat, where its whole length would hang over it.
 		var off := at - lead.position
 		if off.z > 0.5 and absf(off.x) < 4.0 + g * 1.5:
@@ -600,16 +643,18 @@ func _draw(_delta: float) -> void:
 	for boss: Variant in scene.crowd.bosses:
 		if is_instance_valid(boss) and life.size() < 12 and in_water(boss.position):
 			life.append(Vector4(boss.position.x, boss.position.z, 3.0, 0))
+	for p in _astray:
+		life.append(Vector4(p.x, p.z, 1.5, 0))
 	for c in cult:
-		if life.size() < 18:
+		if life.size() < 26:
 			life.append(Vector4(c.at.x, c.at.z, 1.4, 0))
 	for id: int in _wade:
-		if life.size() >= 24:
+		if life.size() >= 32:
 			break
 		var p: Variant = instance_from_id(id) if is_instance_id_valid(id) else null
 		if p != null and p.position.y < -0.3:
 			life.append(Vector4(p.position.x, p.position.z, 1.3, 0))
-	deep.flood(lead.position, pools, seen, life)
+	deep.flood(lead.position, _dry, pools, seen, life)
 	var t := floori(arms.clock * 12.0)
 	for k in cult.size():
 		var c := cult[k]

@@ -7,11 +7,9 @@ const Tentacles := preload("res://scripts/modes/endless/tentacles.gd")
 const WATER := preload("res://shaders/ink/ink_deep_water.gdshader")
 const EYE := preload("res://shaders/ink/ink_deep_eye.gdshader")
 const POOLS := 28
-const DRY := 2.0                 # the ground the Lead Rat keeps
 const CROWD_RIM := preload("res://shaders/ink/ink_wet_crowd.gdshader")
-const RAT_RIM := preload("res://shaders/ink/ink_wet_rat.gdshader")
 const Crowd := preload("res://shaders/ink/ink_crowd.gdshader")
-const LIFE := 24
+const LIFE := 32
 const EYES := 14
 
 var limbs: Tentacles
@@ -103,21 +101,14 @@ func wet(scene: Node) -> void:
 				rim.set_shader_parameter(key, coat.get_shader_parameter(key))
 			coat.next_pass = rim
 			_rims.append(rim)
-	var fur := scene._colony._adult_mmi.material_override as ShaderMaterial
-	rim = ShaderMaterial.new()
-	rim.shader = RAT_RIM
-	for key: String in ["run_offsets", "body_field", "body_span", "body_most"]:
-		rim.set_shader_parameter(key, fur.get_shader_parameter(key))
-	fur.next_pass = rim
-	_rims.append(rim)
 
 
-func flood(lead: Vector3, pools_now: PackedVector4Array, eyes_now: PackedVector4Array, life_now: PackedVector4Array) -> void:
+func flood(lead: Vector3, dry: PackedVector3Array, pools_now: PackedVector4Array, eyes_now: PackedVector4Array, life_now: PackedVector4Array) -> void:
 	_water.visible = pools_now.size() > 0
 	if not _water.visible:
 		return
 	for m: ShaderMaterial in _rims + [_sea]:
-		m.set_shader_parameter("dry", Vector3(lead.x, lead.z, DRY))
+		m.set_shader_parameter("dry", dry)
 	_water.position = Vector3(snappedf(lead.x, 1.0), 0.12, snappedf(lead.z, 1.0))
 	for row: Array in [["pool", pools_now, POOLS], ["eye", eyes_now, EYES], ["life", life_now, LIFE]]:
 		var data: PackedVector4Array = row[1]

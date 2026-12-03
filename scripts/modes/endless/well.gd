@@ -28,7 +28,7 @@ func power() -> float:
 
 
 func girth() -> float:
-	return 0.42 + 0.04 * arms.effects.amount("deep") + (0.06 if arms.effects.amount("deep_evolved") else 0.0) + 0.012 * arms.tier()
+	return 0.48 + 0.04 * arms.effects.amount("deep") + (0.06 if arms.effects.amount("deep_evolved") else 0.0) + 0.012 * arms.tier()
 
 
 func tick(delta: float) -> void:
@@ -62,7 +62,7 @@ func _whom(near: Vector3, span: float) -> Node3D:
 		var p: Node3D = arms.any(near, span)
 		if p == null or not is_instance_valid(p):
 			return null
-		if not (p.is_in_group("crowd") and p.held):
+		if not (p.is_in_group("crowd") and p.held) and arms.lead.position.distance_to(p.global_position) > 2.4:
 			return p
 	return null
 

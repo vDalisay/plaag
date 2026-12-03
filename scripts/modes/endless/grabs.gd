@@ -11,11 +11,12 @@ const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const OVER := Vector3(0.0, 1.50, 0.80)
 const FRAME := 1.0 / 12.0
 const MOST := 18
+const CLEAR := 2.4
 const BURST := 4                # drawings
 const WIND := 3
 ## Where they are swung, drawing by drawing: across and up, in metres for a limb
 ## of size one. The two that touch the ground are the blows.
-const SWING := [[0.0, 2.2], [-0.4, 3.3], [0.9, 3.5], [2.3, 2.2], [2.7, 0.35], [2.7, 0.35], [2.0, 1.6], [-0.5, 3.6], [-2.3, 2.4], [-2.8, 0.35], [-2.8, 0.35], [-1.6, 1.7], [0.0, 2.9], [0.0, 3.2]]
+const SWING := [[0.0, 2.6], [-0.4, 4.1], [0.9, 4.4], [2.3, 2.7], [2.7, 0.35], [2.7, 0.35], [2.0, 2.0], [-0.5, 4.5], [-2.3, 2.9], [-2.8, 0.35], [-2.8, 0.35], [-1.6, 2.1], [0.0, 3.6], [0.0, 4.0]]
 const BLOWS := [4, 9]
 const DOWN := [[0.0, 2.4], [0.0, 1.0], [0.0, -0.4], [0.0, -1.6], [0.0, -2.8]]
 const SHUT := 4
@@ -43,6 +44,9 @@ func count() -> int:
 ## of water and break no paving.
 func reach_for(who: Node3D, root: Vector3, power: float, girth: float, kind: String, wet: bool) -> bool:
 	if _grabs.size() >= most or not is_instance_valid(who):
+		return false
+	# Never over the Lead Rat, whose own teeth are there.
+	if arms.lead.position.distance_to(who.global_position) < CLEAR:
 		return false
 	var limb: Tentacles.Limb = null
 	if deep:
@@ -187,13 +191,12 @@ func _hold(g: Dictionary, first: int, now: int) -> bool:
 	return false
 
 
-## What it breaks and throws up. No ring is printed over the limb itself.
+## What it breaks. Nothing is printed over the limb itself.
 func _jolt(at: Vector3, radius: float, struck: int, shake: float) -> void:
 	if arms.thud_left > 0.0:
 		return
 	arms.thud_left = arms.THUD_GAP
 	arms.InkEffects.mark(arms.get_tree(), &"crack", at, randf() * TAU, radius * 0.5, 2.6)
-	arms.InkEffects.play(arms.get_tree(), &"endless_litter", at, Vector3.ZERO, radius)
 	if struck:
 		GameFeel.shake_camera(arms.get_tree(), minf(0.45, shake + struck * 0.012))
 

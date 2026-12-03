@@ -110,7 +110,7 @@ func _warn(s: Dictionary) -> void:
 		if k > now * 3:
 			break
 		var a := turn + TAU * k / 13.0 + 0.07 * sin(k * 5.3)
-		var off := 1.0 + 0.045 * sin(k * 3.7 + turn * 9.0)
+		var off := 1.0 + 0.075 * sin(k * 3.7 + turn * 9.0)
 		them.figures.place("rim%d" % posmod(k * 3 + now / 4, 4), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(off, 1, off)), at))
 	var lean := Basis(Vector3.UP, 0.62)
 	var rows := 11

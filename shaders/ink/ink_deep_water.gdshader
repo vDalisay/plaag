@@ -8,19 +8,19 @@ render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
 const int POOLS = 28;
-const int LIFE = 24;
+const int LIFE = 32;
 const int EYES = 14;
 uniform vec4 ink : source_color = vec4(0.098, 0.082, 0.071, 1.0);
 uniform vec4 bone : source_color = vec4(0.957, 0.902, 0.765, 1.0);
 uniform vec4 grey : source_color = vec4(0.42, 0.38, 0.34, 1.0);
 uniform vec4 pools[28];
 uniform int pool_count = 0;
-uniform vec4 life[24];
+uniform vec4 life[32];
 uniform int life_count = 0;
 uniform vec4 eyes[14];
 uniform int eye_count = 0;
 uniform float beat = 0.0;
-uniform vec3 dry = vec3(1e5, 1e5, 1.0);
+uniform vec3 dry[2];
 
 varying vec3 world;
 
@@ -51,9 +51,13 @@ void fragment() {
 	float torn = 2.3 * (ink_noise(p * 0.32) - 0.5) + 0.8 * (ink_noise(p * 1.15 + 9.0) - 0.5);
 	float lap = 0.12 * sin(t * 2.1 + ink_noise(p * 0.5) * 9.0);
 	float edge = shore + torn + lap;
-	// It draws back from the Lead Rat, which stands on pale ground and is never lost.
-	// Bare paper, whatever lies under it: blood, a ditch or the canal.
-	float land = distance(p, dry.xy) - dry.z - 0.9 * (ink_noise(p * 1.1 + floor(t * 3.0) * 0.3) - 0.5) - 0.25 * (ink_noise(p * 4.0) - 0.5);
+	// It draws back from the Lead Rat and from the swarm at its heels, which stand on
+	// pale ground and are never lost. Bare paper, whatever lies under it: blood, a
+	// ditch or the canal.
+	float one = distance(p, dry[0].xy) - dry[0].z;
+	float two = distance(p, dry[1].xy) - dry[1].z;
+	float join = clamp(0.5 + 0.5 * (two - one) / 1.6, 0.0, 1.0);
+	float land = mix(two, one, join) - 1.6 * join * (1.0 - join) - 0.9 * (ink_noise(p * 1.1 + floor(t * 3.0) * 0.3) - 0.5) - 0.25 * (ink_noise(p * 4.0) - 0.5);
 	if (edge < 0.0) {
 		discard;
 	}
@@ -62,7 +66,7 @@ void fragment() {
 	float light = 0.0;
 	if (land < 0.0) {
 		// Short cuts run in from its torn edge.
-		float a = atan(p.y - dry.y, p.x - dry.x) * 7.0;
+		float a = atan(p.y - dry[one < two ? 0 : 1].y, p.x - dry[one < two ? 0 : 1].x) * 7.0;
 		float cut = pen(fract(a) - 0.5, 0.16 * smoothstep(-0.55, -0.05, land)) * step(0.35, ink_hash21(vec2(floor(a), 2.0))) * smoothstep(-0.5, -0.45, land);
 		ALBEDO = mix(bone.rgb, ink.rgb, cut);
 	} else {

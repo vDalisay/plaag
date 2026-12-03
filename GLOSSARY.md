@@ -186,7 +186,7 @@ The **Abomination** of the Grave Sling and the Grave Dancer: a galley crewed by 
 _Avoid_: Boat, ghost ship, pirate ship
 
 **The Drowned God**:
-The **Abomination** of What Is in the Well and any of Tail Flail, Grave Sling, Grave Dancer or Powder Pups. The street sinks into black water wherever the **Lead Rat** goes. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
+The **Abomination** of What Is in the Well and any of Tail Flail, Grave Sling, Grave Dancer or Powder Pups. The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
 _Avoid_: Kraken, Cthulhu, sea monster
 
 **Limb**:

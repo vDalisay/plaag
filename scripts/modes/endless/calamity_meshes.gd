@@ -520,7 +520,7 @@ static func lane_edge(drawing: int) -> ArrayMesh:
 		path.append(Vector2(lerpf(-1.62, 1.62, u) + rng.randf_range(-0.1, 0.1), rng.randf_range(-0.13, 0.13)))
 		widths.append(0.02 if k in [0, 5] else rng.randf_range(0.16, 0.40))
 	_warned(bones, reds, path, widths)
-	for k in [2, 0, 3, 1][drawing]:
+	for k: int in int([2, 0, 3, 1][drawing]):
 		var x := -1.2 + 0.8 * k + rng.randf_range(-0.35, 0.35)
 		var long := rng.randf_range(0.4, 1.25)
 		_warned(bones, reds, [Vector2(x, 0.22), Vector2(x + long * 0.36, 0.22 + long * 0.55), Vector2(x + long * 0.62, 0.22 + long)], [0.15, 0.10, 0.01], 0.06)
@@ -547,7 +547,7 @@ static func rim_cut(radius: float, drawing: int) -> ArrayMesh:
 	var widths := []
 	for k in 6:
 		var a := lerpf(-span, span, k / 5.0)
-		path.append(Vector2.from_angle(a) * (radius + rng.randf_range(-0.14, 0.14) + 0.16 * (k / 5.0 - 0.5) * (1.0 if drawing % 2 else -1.0)))
+		path.append(Vector2.from_angle(a) * (radius + rng.randf_range(-0.14, 0.14) + 0.55 * (k / 5.0 - 0.5) * (1.0 if drawing % 2 else -1.0)))
 		widths.append(0.02 if k in [0, 5] else rng.randf_range(0.14, 0.32))
 	_warned(bones, reds, path, widths)
 	for k in 1 + drawing % 2:

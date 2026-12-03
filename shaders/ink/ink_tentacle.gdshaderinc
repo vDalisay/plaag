@@ -61,7 +61,7 @@ void vertex() {
 	// A small limb is cut over the crowd it works in, as grabs.gd carries whom it has.
 	VERTEX += over * INSTANCE_CUSTOM.w;
 #ifdef RIM
-	VERTEX += out_dir * rim_width * max(0.3 + 0.7 * smoothstep(0.05, 0.9, at.w * (1.0 - 0.8 * s)), 0.8 * INSTANCE_CUSTOM.w);
+	VERTEX += out_dir * rim_width * max(0.3 + 0.7 * smoothstep(0.05, 0.9, at.w * (1.0 - 0.8 * s)), 1.2 * INSTANCE_CUSTOM.w * (1.0 - 0.55 * s));
 #endif
 	v_out = out_dir;
 }
