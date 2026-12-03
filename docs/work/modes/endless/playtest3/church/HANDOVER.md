@@ -45,3 +45,11 @@ No game windows in the foreground: headless only until the user says otherwise. 
 6. Trebuchets and Exterminators still act during the Archangel; consider holding bands back.
 7. Frame times at 1080p with the Archangel and 1000 rats; `church_us` is in ENDLESS_SAMPLE. JUDGE covers the whole screen.
 8. Contact sheets here; `blocks.jpg` is v1's and can go.
+
+## Headless results (bot, god mode, 250 rats kept topped up, seed 43)
+
+- All scripts parse; `-Check endless` probe run with Inquisitor then Archangel: PASS, no script errors (a leak warning at exit only).
+- Beat times: Reliquary 21.9 s (a little quick), Bell 22.4 s (too quick: target 25 to 70), Inquisitor 49.2 s. Rats taken: 108, 132, 305 (the Colony was refilled, so the last is many small losses; check it).
+- The Archangel was spawned at about 249 s and was still alive at 330 s when the run stopped; its full length, death and win page are untested. Its modal plate pauses the tree: check it closes headless.
+- A headless run needs no window and goes faster than real time (130 s of Round in 70 s).
+- Not run at all: `--endless-check`, `--church-check` (rewritten for the new classes), `run_checks`, 1000 rats, Abomination, weak Colony, pilgrimages. Figure shaders compiled only in the one Reliquary film; the `hole`, `blank` and JUDGE paths, `feather` and seraph meshes have not been compiled by a renderer.
