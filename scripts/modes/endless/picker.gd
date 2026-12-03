@@ -400,7 +400,9 @@ func select(id: String) -> void:
 		leaf.left_at = _live
 		leaf.how = "drop" if id != "" else "sink"
 		if id != "" and leaf.info.perk.id == id:
-			leaf.how = "eaten"
+			leaf.how = _terms.get("action", "eaten")
+			if leaf.how == "take":
+				leaf.how = "eaten"
 			_picked = leaf
 	if _picked:
 		_leaves.move_child(_picked, -1)
@@ -647,6 +649,21 @@ func _pose_leaving(leaf: Node2D, calm: bool) -> void:
 	if calm:
 		return
 	var at: Vector2 = leaf.home
+	if leaf.how == "burn":
+		leaf.param("burn", clampf((x + 0.045) / 0.46, 0.0, 1.0))
+		leaf.position = at + Vector2(0, x * x * 68.0) * leaf.unit
+		leaf.rotation = leaf.lean - 0.28 * x
+		leaf.visible = x < 0.49
+		return
+	if leaf.how == "give":
+		var cam := get_viewport().get_camera_3d()
+		var altar := cam.unproject_position(_terms.place) if cam else _lead_at()
+		var paid := clampf(x / 0.50, 0.0, 1.0)
+		leaf.position = at.lerp(altar, paid * paid)
+		leaf.rotation = leaf.lean + 0.4 * paid
+		leaf.scale = Vector2.ONE * leaf.unit * (1.0 - 0.93 * paid)
+		leaf.visible = paid < 1.0
+		return
 	if leaf.how == "eaten":
 		# One struck frame, then bitten away from its edges inward.
 		var s := 1.0
@@ -733,7 +750,7 @@ func _step_fx(dt: float) -> void:
 			_chips.erase(c)
 	if UiKit.reduce_motion():
 		return
-	if _picked and _out >= COMMIT + 0.02 and _runners.is_empty() and _rings.is_empty() and _out < COMMIT + 0.12:
+	if _picked and _picked.how == "eaten" and _out >= COMMIT + 0.02 and _runners.is_empty() and _rings.is_empty() and _out < COMMIT + 0.12:
 		for i in 12:
 			_runners.append({"a": _climber(i, 1.0), "bow": randf_range(40, 130) * (-1.0 if i % 2 else 1.0), "at": _out + 0.008 * i, "time": randf_range(0.27, 0.35), "scrap": i % 4 != 3, "red": i % 3 == 0})
 	if _out < 0.0:
@@ -741,7 +758,7 @@ func _step_fx(dt: float) -> void:
 	if _picked == null and _picked_id == "" and _skips > 0 and _terms.get("free", false) == false and _runners.is_empty() and _rings.is_empty() and _out > 0.05 and _out < 0.2:
 		for i in 2:
 			_runners.append({"a": Vector2(get_viewport_rect().size.x * 0.5 + (i * 2 - 1) * 40.0, get_viewport_rect().size.y - 150.0), "bow": -140.0 - 50.0 * i, "at": _out + i * 0.06, "time": 0.42, "bone": true})
-	if _picked and _rings.is_empty() and _out > LEAVE - 0.16:
+	if _picked and _picked.how == "eaten" and _rings.is_empty() and _out > LEAVE - 0.16:
 		_rings.append({"at": _out})
 
 
@@ -849,7 +866,10 @@ func _draw_words() -> void:
 	var w := _letter(_words, _reason, lead + Vector2(22.0 * k, 0), 34.0 * k)
 	var mark: String = _terms.get("mark", {"Landmark": "house", "Exterminator": "skull"}.get(_reason.get_slice(" ", 0), "drop"))
 	var s := 0.36 * k
-	_words.draw_texture_rect(Emblems.stamp(mark, Woodcut.pixel_scale(_words) * s * 1.2), Rect2(lead + Vector2(22.0 * k - w * 0.5 - 52.0 * k, -33.0 * k), Vector2(130, 130) * s), false)
+	var board: Texture2D = _terms.get("board")
+	var print_ := board if board else Emblems.stamp(mark, Woodcut.pixel_scale(_words) * s * 1.2)
+	var mark_size := Vector2(120, 136) * s if board else Vector2(130, 130) * s
+	_words.draw_texture_rect(print_, Rect2(lead + Vector2(22.0 * k - w * 0.5 - 52.0 * k, -33.0 * k), mark_size), false)
 	if _t > 0.2 or _live > 0.5:
 		if reroll.visible:
 			_draw_action(reroll, "Reroll", _remaining, false, k)
@@ -909,7 +929,7 @@ func _filled(words: PackedStringArray, widths: PackedFloat32Array, gap: float, w
 
 func _draw_fx() -> void:
 	var px := Woodcut.pixel_scale(_fx)
-	if _picked and _out >= 0.0 and not UiKit.reduce_motion():
+	if _picked and _picked.how == "eaten" and _out >= 0.0 and not UiKit.reduce_motion():
 		_draw_mob(px)
 	var lead := _lead_at() - _root.position
 	for r: Dictionary in _runners:

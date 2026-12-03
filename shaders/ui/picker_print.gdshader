@@ -11,6 +11,7 @@ uniform float fade = 1.0;                // the whole leaf, for reduced motion
 uniform float half_side = 0.0;           // -1 or 1 keeps one side of the rip
 uniform int bite_count = 0;
 uniform vec3 bites[28];                  // x, y, radius in leaf units
+uniform float burn = 0.0;                // Bonfire eats the leaf from below
 uniform float invert = 0.0;              // one struck frame: ink for bone
 const vec3 INK = vec3(0.098, 0.082, 0.071);
 const vec3 BONE = vec3(1.0, 0.945, 0.812);
@@ -64,6 +65,20 @@ void fragment() {
 			c.a = 0.0;
 		} else if (d < 2.6) {
 			c.rgb = BONE;
+		}
+	}
+	if (burn > 0.0) {
+		float teeth = abs(fract(uv.x * 6.0 + 0.23) - 0.5) * 0.15
+			+ 0.14 * noise(vec2(uv.x * 8.0, burn * 4.0));
+		float edge = 1.20 - burn * 1.48 - teeth - uv.y;
+		if (edge < 0.0) {
+			c.a = 0.0;
+		} else if (edge < 0.015) {
+			c.rgb = BONE;
+		} else if (edge < 0.047) {
+			c.rgb = vec3(0.67, 0.13, 0.08);
+		} else if (edge < 0.067) {
+			c.rgb = INK;
 		}
 	}
 	c.rgb *= shade;

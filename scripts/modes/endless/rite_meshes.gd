@@ -95,12 +95,29 @@ static func landmark(figures: Node, family: String) -> ArrayMesh:
 				_disc(pale, at, out, m[2] * 1.3, LINEN, 10, 0.9)
 				_disc(dark, at + out * 0.03, out, m[2], INK, 10, 0.9)
 				Shrouds._snout(pale, at + out * 0.06, (out + Vector3(0.1, -0.1, 0)).normalized(), 0.34 * m[2] / 0.5)
-			for k in 22:
+			# One lifted cellar leaf breaks the mound's outline. Misaligned planks
+			# lead the eye down to the black mouth, where two pups look back.
+			for k in 4:
+				var x := -1.65 + k * 0.40
+				var toe := Vector3(x, 0.38, 1.48)
+				var head := Vector3(x - 0.30, 2.18 - k * 0.08, -0.75)
+				var along := head - toe
+				dark.box((toe + head) * 0.5, Vector3(0.38, 0.16, along.length()), Basis.looking_at(along), COAL if k % 2 else GREY)
+			_timber(pale, Vector3(-1.83, 1.82, -0.38), Vector3(-0.25, 1.65, -0.38), 0.14, LINEN)
+			var mouth := Vector3(0.50, 0.85, 1.53)
+			var face := Vector3(0, 0.77, 0.72).normalized()
+			_disc(pale, mouth, face, 0.94, LINEN, 11, 0.74)
+			_disc(dark, mouth + face * 0.04, face, 0.80, INK, 11, 0.78)
+			for pup: float in [-0.29, 0.31]:
+				var snout := mouth + Vector3(pup, 0.02, 0.14) + face * 0.09
+				Shrouds._snout(pale, snout, (face + Vector3(pup * 0.45, -0.15, 0)).normalized(), 0.31)
+				for eye: float in [-0.085, 0.085]:
+					_disc(red, snout + Vector3(eye, 0.14, 0.18), face, 0.05, RED, 5)
+			for k in 9:
 				var a := rng.randf() * TAU
-				var r := rng.randf_range(0.7, 2.0)
-				var foot := Vector3(cos(a) * r, maxf(0.05, 2.0 - r * 0.95), sin(a) * r * 0.86)
-				var tip := foot + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.25, 0.6), rng.randf_range(-0.1, 0.4))
-				pale.tri(foot - Vector3(0.05, 0, 0), foot + Vector3(0.05, 0, 0), tip, BONE if k % 3 else LINEN, foot - Vector3.BACK)
+				var foot := Vector3(cos(a) * 1.67, 0.48, sin(a) * 1.53)
+				var tip := foot + Vector3(-0.18, rng.randf_range(0.38, 0.64), 0.36)
+				pale.tri(foot - Vector3(0.08, 0, 0), foot + Vector3(0.08, 0, 0), tip, LINEN, foot - Vector3.BACK)
 		"Carrion":
 			# The charnel heap, with the crosses that were to keep it down.
 			_heap(dark, Vector3.ZERO, [[2.2, 0.0], [2.0, 0.35], [1.5, 0.8], [0.9, 1.1]], INK, 12, rng)
@@ -174,15 +191,34 @@ static func altar(figures: Node) -> ArrayMesh:
 	dark.box(Vector3(0, 1.19, 0.2), Vector3(0.3, 0.04, 1.1), Basis.IDENTITY, INK)
 	red.box(Vector3(0, 1.21, 0.3), Vector3(0.16, 0.02, 1.0), Basis.IDENTITY, RED)
 	red.tri(Vector3(-0.12, 1.16, 0.92), Vector3(0.12, 1.16, 0.92), Vector3(0.02, 0.35, 0.96), RED, Vector3.ZERO)
-	# The rat's skull it belongs to, crowned with its own teeth.
-	pale.tube([Vector3(0, 1.75, -0.75), Vector3(0, 1.8, -0.45), Vector3(0, 1.68, 0.0), Vector3(0, 1.5, 0.35), Vector3(0, 1.42, 0.62)], [0.30, 0.50, 0.42, 0.24, 0.10], BONE, 7)
-	for e: float in [-1.0, 1.0]:
-		_disc(dark, Vector3(e * 0.28, 1.96, -0.05), Vector3(e * 0.5, 0.8, 0.5).normalized(), 0.17, INK, 6)
-		pale.tube([Vector3(e * 0.07, 1.40, 0.60), Vector3(e * 0.08, 1.25, 0.74), Vector3(e * 0.08, 1.05, 0.70)], [0.07, 0.07, 0.02], BONE, 5)
-		pale.tube([Vector3(e * 0.36, 1.9, -0.7), Vector3(e * 0.75, 2.45, -0.8), Vector3(e * 0.70, 3.0, -0.7)], [0.13, 0.11, 0.02], BONE, 5)
+	# A pall draped over the front edge. The gutter cuts it in two.
+	for side: float in [-1, 1]:
+		var x := side * 0.76
+		red.quad(Vector3(x - 0.28, 1.18, 0.38), Vector3(x + 0.3, 1.18, 0.38), Vector3(x + 0.32, 1.17, 0.96), Vector3(x - 0.24, 1.17, 0.96), RED, Vector3.ZERO)
+		red.tri(Vector3(x - 0.24, 1.18, 0.96), Vector3(x + 0.32, 1.18, 0.96), Vector3(x + 0.08, 0.22, 1.05), RED, Vector3.ZERO)
+	# A rat reliquary. Hollow ears, long nasal bridge and a pair of curved chisels.
+	var neck := Vector3(0, 1.78, -0.75)
+	pale.tube([neck, Vector3(0, 2.0, -0.47), Vector3(0, 1.89, 0.08), Vector3(0, 1.57, 0.65), Vector3(0, 1.45, 0.98)], [0.53, 0.72, 0.52, 0.30, 0.18], BONE, 9)
+	for e: float in [-1, 1]:
+		var normal := Vector3(e * 0.25, 0.85, 0.6).normalized()
+		var ear := neck + Vector3(e * 0.73, 0.68, -0.32)
+		var tip := ear + Vector3(e * 0.34, 0.29, -0.38)
+		var jaw := ear + Vector3(-e * 0.22, -0.24, 0.25)
+		var outer := ear + Vector3(e * 0.38, 0.03, 0.08)
+		var inner := ear + Vector3(-e * 0.26, 0.23, -0.16)
+		pale.quad(tip, outer, jaw, inner, BONE, neck)
+		dark.tri(ear.lerp(tip, 0.76) + normal * 0.06, ear.lerp(outer, 0.66) + normal * 0.06, ear.lerp(jaw, 0.72) + normal * 0.06, INK, neck)
+		var orbit := Vector3(e * 0.39, 2.48, 0.10)
+		_disc(dark, orbit + normal * 0.04, normal, 0.24, INK, 7, 1.28)
+		# The arch of the cheek stands clear of the socket and the tapering snout.
+		pale.tube([neck + Vector3(e * 0.52, 0.25, 0.35), Vector3(e * 0.81, 1.92, 0.22), Vector3(e * 0.68, 1.67, 0.63), Vector3(e * 0.23, 1.55, 0.78)], [0.14, 0.15, 0.095, 0.07], BONE, 5)
+		var muzzle := Vector3(e * 0.11, 1.71, 0.86)
+		_disc(dark, muzzle, normal, 0.082, INK, 5, 1.45)
+		pale.tube([Vector3(e * 0.14, 1.51, 0.93), Vector3(e * 0.16, 1.25, 1.19), Vector3(e * 0.14, 0.89, 1.15), Vector3(e * 0.10, 0.8, 1.01)], [0.13, 0.13, 0.1, 0.03], BONE, 5)
 		for k in 2:
 			var at := Vector3(e * (1.15 + 0.28 * k), 1.18, -0.45 + 0.75 * k)
 			pale.tube([at, at + Vector3(0, 0.42 - 0.12 * k, 0)], [0.12, 0.11], BONE, 6)
+	dark.tri(Vector3(-0.09, 2.47, 0.04), Vector3(0.06, 2.39, 0.21), Vector3(-0.02, 1.77, 0.81), INK, neck)
 	return bind(figures, dark, pale, red, 0.08)
 
 
@@ -219,26 +255,29 @@ static func pyre(figures: Node) -> ArrayMesh:
 	return bind(figures, dark, pale, null, 0.08)
 
 
-## Cut tongues, red with a bone heart, three drawings of them.
-static func flame(figures: Node, drawing: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 40 + drawing
-	var ink := Block.new()
-	var mesh := ArrayMesh.new()
-	for layer: Array in [[0.0, 1.0, INK], [0.14, 0.82, RED], [0.28, 0.46, YELLOW]]:
-		rng.seed = 40 + drawing
-		for k in 7:
-			var x := (k - 3) * 0.44
-			var tall := (2.9 - absf(k - 3.0) * 0.55 + rng.randf_range(-0.5, 0.6)) * float(layer[1])
-			var wide := 0.44 * float(layer[1]) + 0.06
-			var z: float = layer[0] + 0.02 * (k % 2)
-			var lean := rng.randf_range(-0.35, 0.35)
-			var foot := Vector3(x, 0.15, z)
-			var pts := [foot - Vector3(wide * 0.7, 0, 0), foot + Vector3(-wide, tall * 0.30, 0), foot + Vector3(lean * 0.4 - wide * 0.32, tall * 0.66, 0), foot + Vector3(lean, tall, 0), foot + Vector3(lean * 0.3 + wide * 0.5, tall * 0.56, 0), foot + Vector3(wide, tall * 0.24, 0), foot + Vector3(wide * 0.7, 0, 0)]
-			for j in range(1, pts.size() - 1):
-				ink.tri(pts[0], pts[j], pts[j + 1], layer[2], foot - Vector3.BACK)
-	ink.commit(mesh, figures.flat(Color.WHITE))
-	return mesh
+## A limp townsperson, laid from heel to head along +Y. A dropped wrist and
+## the bone face break the outline even when three bodies lie across each other.
+static func dead(figures: Node) -> ArrayMesh:
+	var dark := Block.new()
+	var pale := Block.new()
+	var rags := Block.new()
+	dark.tube([Vector3(0, 0.65, 0), Vector3(-0.06, 0.94, 0), Vector3(0, 1.22, 0), Vector3(0.13, 1.53, 0.06), Vector3(0.17, 1.65, 0.05)], [0.36, 0.27, 0.28, 0.39, 0.20], GREY, 7)
+	for side: float in [-1, 1]:
+		var knee := Vector3(side * 0.20, 0.43, 0.14 if side < 0 else -0.16)
+		var heel := Vector3(side * 0.34, 0.04, 0.05)
+		dark.tube([Vector3(side * 0.17, 0.85, 0), knee, heel, heel + Vector3(side * 0.06, -0.06, 0.23)], [0.17, 0.14, 0.10, 0.14], INK, 6)
+		var shoulder := Vector3(0.12 + side * 0.26, 1.51, 0.03)
+		var elbow := shoulder + Vector3(side * 0.47, -0.17, 0.05)
+		var hand := elbow + Vector3(side * 0.20, -0.4 if side > 0 else 0.04, 0.19)
+		dark.tube([shoulder, elbow, hand], [0.19, 0.14, 0.08], COAL, 6)
+		pale.tube([hand, hand + Vector3(side * 0.07, -0.06, 0.01), hand + Vector3(side * 0.17, -0.14, 0.06)], [0.075, 0.12, 0.035], LINEN, 5)
+	var chin := Vector3(0.18, 1.66, 0.09)
+	pale.tube([chin, chin + Vector3(0.05, 0.22, 0.04), chin + Vector3(0.11, 0.44, 0.0), chin + Vector3(0.10, 0.53, -0.02)], [0.11, 0.24, 0.22, 0.11], BONE, 7)
+	dark.tube([chin + Vector3(0.11, 0.36, -0.07), chin + Vector3(0.10, 0.49, -0.04), chin + Vector3(0.08, 0.55, -0.05)], [0.23, 0.22, 0.06], INK, 7)
+	for e: float in [-1, 1]:
+		_disc(dark, chin + Vector3(0.08 + e * 0.1, 0.27, 0.23), Vector3.BACK, 0.056, INK, 5, 0.68)
+	rags.tri(Vector3(-0.22, 1.47, 0.26), Vector3(0.23, 1.53, 0.36), Vector3(-0.09, 0.75, 0.29), LINEN, Vector3.ZERO)
+	return bind(figures, dark, pale, rags, 0.065)
 
 
 ## A keeper's stake with the enemy's cloth on it.
@@ -258,6 +297,33 @@ static func pole(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	dark.box(Vector3.ZERO, Vector3.ONE, Basis.IDENTITY, INK)
 	return bind(figures, dark, null, null, 0.04)
+
+
+## The actual yard board in two splinters, face up in the mud. The two
+## halves share the same crooked crack and print, but settle at different angles.
+static func broken_board(figures: Node, print_: Texture2D) -> ArrayMesh:
+	var ink: StandardMaterial3D = figures.flat(Color.WHITE)
+	ink.albedo_texture = print_
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	ink.alpha_scissor_threshold = 0.46
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	wood.set_material(ink)
+	var seam := [0.51, 0.43, 0.55, 0.46, 0.53, 0.45]
+	for side in 2:
+		var hand := -1.0 if side == 0 else 1.0
+		var twist := Basis(Vector3.UP, 0.14 * hand) * Basis(Vector3.RIGHT, -0.13 if side == 0 else 0.28)
+		for k in range(seam.size() - 1):
+			var top := k / 5.0
+			var foot := (k + 1) / 5.0
+			var quad := [Vector2(side, top), Vector2(seam[k], top), Vector2(seam[k + 1], foot), Vector2(side, foot)]
+			for index in [0, 1, 2, 0, 2, 3]:
+				var uv: Vector2 = quad[index]
+				var p := Vector3((uv.x - 0.5) * 2.45, 0, (uv.y - 0.5) * 2.65)
+				wood.set_uv(uv)
+				wood.set_normal(twist * Vector3.UP)
+				wood.add_vertex(twist * p + Vector3(hand * 0.12, 0.62, side * 0.13))
+	return wood.commit()
 
 
 ## What is left of a Landmark, an Altar or a Bonfire: a low broken heap.
