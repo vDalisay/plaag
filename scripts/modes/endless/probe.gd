@@ -121,6 +121,10 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
+	if Array(args).any(func(a): return a.begins_with("--raid=")):
+		set_process(false)
+		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
+		return
 	if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
 		# A decorated 1080p window loses rows to the Windows title bar.
 		get_window().borderless = true
