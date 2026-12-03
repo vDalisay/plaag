@@ -158,6 +158,16 @@ func during(delta: float, _lead: Node3D) -> void:
 			)
 
 
+func raid_pose(warded: bool) -> void:
+	super(warded)
+	if bottle:
+		bottle.hide()
+		vein.hide()
+	for fume in fumes:
+		fume.visible = warded
+	plume_at = 0.0
+
+
 func _on_beaten() -> void:
 	for fume in fumes:
 		fume.hide()

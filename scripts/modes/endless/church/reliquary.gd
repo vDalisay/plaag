@@ -55,6 +55,7 @@ func raid_meter() -> InfectionComponent:
 	add_child(relic)
 	for s in living():
 		s.infection.shared_meter = relic
+		s.add_to_group("raid_quarry")
 	relic.died.connect(fall)
 	return relic
 
@@ -81,7 +82,6 @@ func lost(s: Soul) -> void:
 		poles[k] = null
 		shake(0.22)
 		InkEffects.play(get_tree(), &"stomp", _out(BEARERS[k]))
-	_count()
 
 
 func carried() -> int:
@@ -89,11 +89,6 @@ func carried() -> int:
 	for s: Variant in poles:
 		n += int(s != null and (s as Soul).global_position.distance_to(_out((s as Soul).post)) < 0.9)
 	return n
-
-
-func _count() -> void:
-	if not relic.is_inside_tree() and not over and poles.count(null) >= 3 and living("censer").is_empty() and living("candle").is_empty():
-		fall()
 
 
 func step(delta: float) -> void:
@@ -115,7 +110,6 @@ func step(delta: float) -> void:
 				best.hood = "cowl"
 				best.post = BEARERS[k]
 				poles[k] = best
-	_count()
 	if over:
 		return
 	var off := to_lead()

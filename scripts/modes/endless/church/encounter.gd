@@ -84,6 +84,10 @@ func begin() -> void:
 	pass
 
 
+func raid_open() -> bool:
+	return false
+
+
 func raid_meter() -> InfectionComponent:
 	return null
 
@@ -138,7 +142,7 @@ func tick(delta: float) -> void:
 	if over or not raid.tick(delta):
 		step(delta)
 		if not over:
-			raid.tune()
+			raid.tune(raid_open())
 	for i in _zones.size():
 		if i >= _zone_count and _zones[i].is_active():
 			_zones[i].remove_from_group(DangerZone.GROUP)

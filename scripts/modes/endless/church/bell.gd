@@ -77,6 +77,10 @@ func begin() -> void:
 		s.post = at
 
 
+func raid_open() -> bool:
+	return state == HANGING
+
+
 func raid_meter() -> InfectionComponent:
 	return ringer.infection
 
@@ -280,7 +284,7 @@ func lost(s: Soul) -> void:
 		preview = null
 	s.global_position.y = 1.6
 	var next := nearest(position, "pull")
-	if raid.cleared == 2 or next == null or climbed >= RINGERS:
+	if raid.phase == 2 or next == null or climbed >= RINGERS:
 		if preview2:
 			preview2.close()
 			preview2 = null

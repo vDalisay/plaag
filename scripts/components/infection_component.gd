@@ -169,7 +169,7 @@ static func visual_tier(val: float) -> int:
 
 ## Removes some Infection at once (Exterminator Cleanse, future cures).
 func cleanse(amount: float) -> void:
-	if _dead:
+	if _dead or is_inf(ward_left):
 		return
 	_set_value(value - amount)
 

@@ -200,12 +200,15 @@ func _descend(_delta: float) -> void:
 
 ## It keeps up the page from the Lead Rat, where all of it can be seen.
 func _drift(delta: float) -> void:
+	keep_up()
 	var to: Vector3 = lead.global_position + Vector3(2.5 * sin(clock * 0.5), 0, -1.0)
 	var off := to - position
 	off.y = 0.0
 	var far := off.length()
-	if far > 0.2:
-		position += off / far * minf(far, (PACE + maxf(0.0, far - 8.0)) * haste() * delta)
+	if far > 3.2:
+		var step_to := position + off / far * minf(far - 2.4, (PACE + maxf(0.0, far - 8.0)) * haste() * delta)
+		var walkable: Vector2 = colony.nav.resolve_xy(Vector2(step_to.x, step_to.z))
+		position = Vector3(walkable.x, 0, walkable.y)
 	base_at = position
 	want_hover = 1.4 + 0.22 * sin(clock * 1.6)
 	body = "hover0" if frame(clock, 2.0, 2) else "hover1"
@@ -225,6 +228,8 @@ func _next() -> void:
 	if plan.is_empty():
 		plan = PLANS[phase].duplicate()
 	strokes += 1
+	if to_lead().length() < 16.0:
+		crowd.rout(12.0)
 	match String(plan.pop_front()):
 		"sweep":
 			_aim_sweep()
@@ -616,6 +621,10 @@ func _rise() -> void:
 	_rest(0.8)
 
 
+func raid_open() -> bool:
+	return state == OPEN
+
+
 func raid_meter() -> InfectionComponent:
 	return heart.infection
 
@@ -625,6 +634,7 @@ func raid_pose(warded: bool) -> void:
 		_open(4.0)
 		hover = want_hover
 		return
+	hover = 2.0
 	var n := raid.phase
 	if over:
 		return

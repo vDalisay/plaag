@@ -19,13 +19,54 @@ var reachable_checks := 0
 var max_walk := 0.0
 var steps := 0
 var bleed := 0.0
+var drained := 0
 var cast: Cast
 var ring: Light.Patch
 var targets: Array[Node3D] = []
 var glyphs := {}
-var pace := 2.15
+var pace := 2.35
 var resistance := 9.0
 var cleared := 0
+var evaded := 0
+var blows := 0
+var engaged := false
+
+
+## Keep a slot for a nearby vulnerable target when a Crowd already occupies
+## every Surge slot. The other Adults still spread through the street.
+static func aim_surge(colony: Colony) -> void:
+	var nearest: Node3D
+	var least := INF
+	var lead := colony.lead_position()
+	for target: Node3D in colony.get_tree().get_nodes_in_group("raid_quarry"):
+		var hp := target.get_node_or_null("Infection") as InfectionComponent
+		if not hp or hp.is_dead() or is_inf(hp.ward_left) or hp.shared_meter and is_inf(hp.shared_meter.ward_left):
+			continue
+		var distance := lead.distance_to(target.global_position)
+		if distance < least and distance <= colony._surge_reach(target):
+			nearest = target
+			least = distance
+	if not nearest or colony.surge_targets.has(nearest):
+		return
+	if colony.surge_targets.size() == colony.SURGE_MAX_TARGETS:
+		colony.surge_targets[0] = nearest
+	else:
+		colony.surge_targets.push_front(nearest)
+
+
+static func draw_bar(marks: Control, at: Vector2, width: float, height: float, tint: Color) -> void:
+	var unit: float = marks.UNIT
+	for i in 5:
+		var middle := at + Vector2(width * (i + 0.5) / 5.0, height * 0.5)
+		for tilt: float in [0.75, -0.75]:
+			marks.draw_set_transform(middle, tilt)
+			Woodcut.draw(marks, "tally", Vector2(-2, -6) * unit, unit, tint)
+	marks.draw_set_transform(Vector2.ZERO)
+	var baseline := at + Vector2(0, 32 * unit)
+	var size := roundi(20 * unit)
+	var font := UiKit.display_font()
+	marks.draw_string_outline(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, 4, Color.BLACK)
+	marks.draw_string(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, Woodcut.BONE_COLOR)
 
 
 static func show_bar(tree: SceneTree, marks: Control) -> bool:
@@ -49,7 +90,7 @@ static func show_bar(tree: SceneTree, marks: Control) -> bool:
 	marks.boss_pressure = 0.0
 	marks.boss_open = closest.exhausted > 0.0
 	if closest.active:
-		var words := {"catcher": "Gnaw bait", "doctor": "Save patients", "executioner": "Axe", "piper": "Silent lanes", "bell": "Tolls", "inquisitor": "Crosses", "reliquary": "Bearers", "archangel": "Choir" if closest.cast == null else "Great casts"}
+		var words := {"catcher": "Gnaw bait", "doctor": "Strike patients", "executioner": "Axe", "piper": "Silent lanes", "bell": "Tolls", "inquisitor": "Crosses", "reliquary": "Bearers", "archangel": "Choir" if closest.cast == null else "Great casts"}
 		var progress: int = closest.steps
 		var goal: int = STEPS[closest.kind]
 		if closest.kind == "archangel" and closest.cast == null:
@@ -70,13 +111,17 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	meter.ward_at = THRESHOLDS.duplicate()
 	meter.ward_time = INF
 	meter.warded.connect(begin)
+	if meter.get_parent() is Node3D:
+		meter.get_parent().add_to_group("raid_quarry")
 	meter.cleanse_rate = 0.0
 	# Later hunts expect a riper Colony. Never sample this player's actual
 	# damage to scale it away: two builds at the same hunt face the same boss.
-	resistance = (8.0 + 8.0 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages)
-	if kind == "archangel":
-		pace = 3.0
-		resistance *= 3.0
+	resistance = (5.0 + 3.5 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages)
+	if kind in ["catcher", "doctor"]:
+		pace = 1.85
+	elif kind == "archangel":
+		pace = 3.05
+		resistance *= 0.62
 	tune()
 
 
@@ -97,11 +142,14 @@ func start_at(n: int) -> void:
 func begin(n: int) -> void:
 	phase = n
 	steps = 0
+	drained = 0
 	active = true
 	exhausted = 0.0
 	meter._raw = 0.0
 	meter._pending = 0.0
 	foe.raid_pose(true)
+	if foe.global_position.distance_to(game._rat.position) < 18.0:
+		game.crowd.rout(12.0)
 	ring = game.church.light.open(Light.RING, foe.global_position, Vector3.RIGHT, Vector2(2.8, 0.24), 3)
 	ring.gaps(0, [])
 	ring.warn(1.0)
@@ -127,7 +175,7 @@ func _target(i: int, count: int) -> void:
 		target = bearers[0]
 		hp = target.get_node("Infection")
 		hp.shared_meter = null
-		hp.gain_cap = 0.0
+		hp.gain_cap = 34.0
 	else:
 		target = Node3D.new()
 		hp = InfectionComponent.new()
@@ -138,6 +186,8 @@ func _target(i: int, count: int) -> void:
 		target.add_to_group("townsfolk")
 		if kind != "catcher" and not is_in_group("raid_people"):
 			add_to_group("raid_people")
+	if not target.is_in_group("raid_quarry"):
+		target.add_to_group("raid_quarry")
 	hp.gain_multiplier = 9.0
 	var length := 9.0 + 3.0 * (i % 2) if kind == "catcher" else 4.0 + i % 3
 	target.global_position = Cast.reachable(game, at, i * TAU / count + phase * 0.7, length)
@@ -167,7 +217,8 @@ func _gnawed(target: Node3D) -> void:
 	if not active or not targets.has(target):
 		return
 	_remove(target)
-	steps += 1
+	if kind != "archangel":
+		steps += 1
 	if targets.is_empty() or kind == "catcher" and steps == 4:
 		_break_ward()
 
@@ -205,13 +256,16 @@ func _next_cast() -> void:
 	if kind == "piper":
 		foe.sound(false, true)
 		var sim: ColonySim = game._colony.sim
-		foe.dancers.append_array(sim.lure_adults(game._rat.position, foe.position, 5.0, 4))
+		var room: int = foe.MOST - foe.dancers.size()
+		if room > 0:
+			foe.dancers.append_array(sim.lure_adults(game._rat.position, foe.position, 5.0, mini(4, room)))
 
 
 func bait() -> Vector3:
 	if cast:
 		return cast.safe
-	var best: Vector3 = foe.global_position
+	var host := meter.get_parent() as Node3D
+	var best: Vector3 = host.global_position if host else foe.global_position
 	var nearest := INF
 	for target in targets:
 		var dist := target.global_position.distance_squared_to(game._rat.position)
@@ -223,6 +277,11 @@ func bait() -> Vector3:
 
 ## True while the normal attack clock and locomotion are suspended.
 func tick(delta: float) -> bool:
+	var distance := foe.global_position.distance_to(game._rat.position)
+	if distance < 14.0:
+		engaged = true
+	if exhausted <= 0.0 and (engaged or active) and distance > maxf(32.0, game.crowd.view.size.length()):
+		_pursue()
 	if exhausted > 0.0:
 		exhausted = maxf(0.0, exhausted - delta)
 		if exhausted == 0.0:
@@ -234,7 +293,9 @@ func tick(delta: float) -> bool:
 	ward_seconds += delta
 	if cast:
 		if cast.tick(delta):
-			var silent := not cast.contains(game._rat.position)
+			blows += 1
+			evaded += int(not cast.struck_lead)
+			var silent := not cast.struck_lead and not cast.contains(game._rat.position)
 			cast.close()
 			cast = null
 			if kind != "piper" or silent:
@@ -251,13 +312,42 @@ func tick(delta: float) -> bool:
 	elif kind == "doctor":
 		bleed -= delta
 		if bleed <= 0.0 and not targets.is_empty():
-			# A patient he bleeds buys time. A fresh patient takes the place.
 			var victim := targets[0]
 			_remove(victim)
 			foe.bled += 1
-			_target(foe.bled % 3, 3)
-			bleed = 7.0
+			drained += 1
+			bleed = 4.0
+			if targets.is_empty():
+				_break_ward()
 	return true
+
+
+## Once the whole Square is behind the camera the fight follows to the
+## next open street. Unfinished objectives and released rats stay counted.
+func _pursue() -> void:
+	var lead: Vector3 = game._rat.position
+	var next := Cast.reachable(game, lead, phase * 1.4, 12.0)
+	var shift := next - foe.global_position
+	foe.global_position = next
+	if "souls" in foe:
+		for s in foe.living():
+			s.global_position += shift
+	if kind == "archangel":
+		foe.base_at = next
+	if kind == "catcher":
+		for dog in foe.dogs:
+			if is_instance_valid(dog) and not dog.is_dead():
+				dog.global_position += shift
+	if ring:
+		ring.put(next)
+	if cast:
+		cast.close()
+		_next_cast()
+	for i in targets.size():
+		var target := targets[i]
+		target.global_position = Cast.reachable(game, lead, i * 2.4, 7.0)
+		glyphs[target].put(target.global_position)
+		_record_walk(lead, target.global_position)
 
 
 func _break_ward() -> void:
@@ -270,10 +360,14 @@ func _break_ward() -> void:
 	ring.close()
 	ring = null
 	meter.ward_left = 0.0
+	if drained:
+		meter.cleanse(3.0 * drained)
 	meter._pending = 0.0
 	meter._raw = 0.0
 	meter.bonus_rate = 0.0
 	exhausted = 4.0
+	if foe.global_position.distance_to(game._rat.position) < 18.0:
+		game.crowd.rout(12.0)
 	tune()
 	foe.raid_pose(false)
 

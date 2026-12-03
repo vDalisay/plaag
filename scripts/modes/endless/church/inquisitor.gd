@@ -327,6 +327,10 @@ func _reel(time: float) -> void:
 	left = time / haste()
 
 
+func raid_open() -> bool:
+	return state == OPEN
+
+
 func raid_meter() -> InfectionComponent:
 	return him.infection
 

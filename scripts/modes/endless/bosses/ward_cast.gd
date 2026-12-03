@@ -13,7 +13,11 @@ var centres: Array[Vector3] = []
 var marks: Array[Light.Patch] = []
 var left := 0.0
 var hit := false
-var travel := 0.0
+var struck_lead := false
+var quota := 0
+var slice := -1
+var sweep_from := 0.0
+var sweep_to := 0.0
 var axe: Sprite3D
 var edge_angle := 0.0
 
@@ -28,7 +32,16 @@ static func clear_walk(game: Node, a: Vector3, b: Vector3) -> bool:
 		var to := end + offset
 		if nav.is_blocked_xy(to.x, to.y) or not nav.clear_line_xy(start + offset, to):
 			return false
-	return true
+	var shape: CollisionShape3D = game._rat.get_node("CollisionShape3D")
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape.shape
+	query.transform = shape.global_transform
+	query.transform.origin = a + shape.position
+	query.collision_mask = game._rat.collision_mask
+	query.exclude = [game._rat.get_rid()]
+	query.motion = b - a
+	var fractions: PackedFloat32Array = game._rat.get_world_3d().direct_space_state.cast_motion(query)
+	return fractions.is_empty() or fractions[0] >= 0.999
 
 
 static func reachable(game: Node, from: Vector3, angle: float, length: float) -> Vector3:
@@ -49,7 +62,7 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 	origin.y = 0.0
 	var lead: Vector3 = game._rat.position
 	safe = reachable(game, lead, beat * 2.4 + (origin - lead).signed_angle_to(Vector3.RIGHT, Vector3.UP), 4.5)
-	travel = safe.distance_to(lead)
+	quota = maxi(2, ceili(game._colony.sim.rat_count() * 0.12))
 	axis = safe - origin
 	axis.y = 0.0
 	axis = axis.normalized() if axis.length_squared() > 0.01 else Vector3.RIGHT
@@ -120,24 +133,58 @@ func tick(delta: float) -> bool:
 				mark.warn(0.35)
 			else:
 				mark.burn()
-		var colony: Colony = game._colony
-		if contains(game._rat.position):
-			game._rat.hit(1.5)
+	var moving := kind in ["executioner", "bell", "wheel"]
+	var duration := 1.5 if moving else 0.8
+	var frame := mini(17, floori(-left / duration * 18.0))
+	if frame != slice:
+		sweep_from = maxf(0, (slice + 1) / 18.0)
+		sweep_to = (frame + 1) / 18.0
+		if moving or slice < 0:
+			_strike()
+		slice = frame
+		if kind in ["bell", "wheel"]:
+			marks[0].put(origin, axis, Vector2(1.0 + sweep_to * (REACH - 1.0), 1.1))
+		if axe:
+			axe.show()
+			edge_angle = lerpf(0.56, TAU - 0.56, sweep_to)
+			axe.global_position = origin + axis.rotated(Vector3.UP, edge_angle) * minf(REACH, maxf(7, origin.distance_to(safe))) + Vector3.UP
+			axe.rotation.z = edge_angle * 2.0
+	return left <= -duration
+
+
+func _swept(p: Vector3) -> bool:
+	if not contains(p):
+		return false
+	var d := p - origin
+	d.y = 0.0
+	match kind:
+		"bell", "wheel":
+			var radius := d.length()
+			return radius >= 1.0 + sweep_from * (REACH - 1.0) - 1.1 and radius <= 1.0 + sweep_to * (REACH - 1.0) + 1.1
+		"executioner":
+			var angle := fposmod(axis.signed_angle_to(d, Vector3.UP), TAU)
+			return angle >= lerpf(0.56, TAU - 0.56, sweep_from) - 0.05 and angle <= lerpf(0.56, TAU - 0.56, sweep_to) + 0.05
+	return true
+
+
+func _strike() -> void:
+	var colony: Colony = game._colony
+	if not struck_lead and _swept(game._rat.position):
+		struck_lead = true
+		game._rat.hit(1.5)
+	if quota > 0:
 		var caught := PackedVector3Array()
-		var quota := maxi(2, ceili(colony.sim.rat_count() * 0.12))
 		for pups: bool in [true, false]:
 			for p: Vector3 in colony.sim.rat_positions(pups):
-				if caught.size() < quota and contains(p):
+				if _swept(p):
 					caught.append(p)
-		colony.hit_followers_at(caught, 0.3, 99.0)
-		if kind in ["executioner", "bell", "wheel"]:
-			game.squares.fell(game, contains)
-	if axe:
-		axe.show()
-		edge_angle = lerpf(0.56, TAU - 0.56, clampf(-left / 0.75, 0, 1))
-		axe.global_position = origin + axis.rotated(Vector3.UP, edge_angle) * minf(REACH, maxf(6, origin.distance_to(safe))) + Vector3.UP
-		axe.rotation.z = edge_angle * 2.0
-	return left <= -0.8
+					if caught.size() == quota:
+						break
+			if caught.size() == quota:
+				break
+		quota -= colony.hit_followers_at(caught, 0.3, 99.0).size()
+	if kind in ["executioner", "bell", "wheel"]:
+		game.squares.fell(game, _swept)
 
 
 func close() -> void:
