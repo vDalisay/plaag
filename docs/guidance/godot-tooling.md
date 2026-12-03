@@ -30,5 +30,6 @@ The `godot-mcp` server runs its own Godot **4.6.1**, not the project's 4.6.3.
 ## Launch isolation
 
 - Every launch passes `--audio-driver Dummy` (unless the check is about audio) and an isolated `APPDATA`, so no run touches the player's real settings or saves. The runner sets both, plus `LOCALAPPDATA` and the XDG folders, below a unique `builds/test-runs/` directory.
+- Nothing a check or an agent launches appears in the foreground. Rendered runs go through the runner, which opens them on a desktop of their own; `-Visible` is only for a person who wants to watch.
 - At most two headless engine jobs run at once. Rendered, import and performance runs take the machine alone. The runner coordinates this with lock files in `%TEMP%/plaag-godot-test-slots`; a direct launch or open editor does not take a slot, so coordinate it by hand with other sessions on the machine.
 - Agents in separate worktrees use the runner rather than opening their own game windows.
