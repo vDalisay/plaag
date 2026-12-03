@@ -1146,13 +1146,19 @@ func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: boo
 	if not t.sign_.visible:
 		return
 	var swing := 0.0 if calm else 0.07 * float((beat / 2) % 3 - 1)
+	var shoulder := camera.global_basis.x * (2.9 * zoom) if t.of_boss else Vector3.ZERO
 	if t.state == "worn":
-		if not t.of_boss:
+		var high := t.at + Vector3(0, t.tall, -0.1) + shoulder
+		if t.of_boss:
+			# The boss already has a face and a Cleanse shield above the hat.
+			# Sling the hide from a staff on the outside shoulder.
+			figures.bar("pole", t.at + Vector3.UP * (t.tall * 0.52) + shoulder * 0.4, high, 0.16)
+		else:
 			if t.person.held:
 				t.sign_.hide()
 				return
 			figures.place("pole", Transform3D(Basis.from_scale(Vector3(0.09, t.tall * 0.62, 0.09)), t.at + Vector3(0, t.tall * 0.66, -0.12)))
-		t.sign_.stand(t.at + Vector3(0, t.tall, -0.1), camera, zoom, swing)
+		t.sign_.stand(high, camera, zoom, swing)
 		return
 	if t.state == "taken":
 		var fold := 1.0 if calm else clampf(floorf((0.3 - t.left) * 12.0) / 3.0, 0.0, 1.0)
@@ -1163,4 +1169,4 @@ func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: boo
 	if t.state == "lies":
 		figures.place("pole", Transform3D(Basis(Vector3.BACK, 0.12).scaled(Vector3(0.1, 1.2, 0.1)), t.at + Vector3(0, 0.5, 0)))
 	var beats := 1.1 if t.state == "lies" and not calm and (beat / 4) % 2 else 1.0
-	t.sign_.stand(t.at + Vector3(0, lerpf(t.tall, 1.35, u * u), 0), camera, zoom * beats, 0.27 if t.state == "lies" else lerpf(swing, -0.32, u))
+	t.sign_.stand(t.at + Vector3(0, lerpf(t.tall, 1.35, u * u), 0) + shoulder * (1.0 - u), camera, zoom * beats, 0.27 if t.state == "lies" else lerpf(swing, -0.32, u))
