@@ -30,8 +30,7 @@ const POOLS := 24
 const SURGE_GAP := 2.6
 const MOUTH := [3.3, 3.4, 3.5, 3.6, 3.7, 3.8]        # how wide the street opens under the Crowd
 const MOUTH_GAP := [0.52, 0.5, 0.5, 0.66, 0.62, 0.58]
-const MOUTH_REACH := 24.0
-const MOUTH_TAIL := 34.0         # and what follows at its heels, off the page
+const MOUTH_REACH := 10.0
 const DEEP := 0.62              # how far people sink in it
 const SLOW := 0.45
 
@@ -88,7 +87,7 @@ func _let_go() -> void:
 
 func power() -> float:
 	var partner: float = maxf(maxf(arms.effects.amount("lash"), arms.effects.amount("mortar")), maxf(arms.effects.amount("march"), arms.effects.amount("runner")))
-	return 40.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
+	return 26.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
 
 
 func girth() -> float:
@@ -242,7 +241,7 @@ func _look(delta: float) -> void:
 	_gaze_left -= delta
 	if _gaze_left <= 0.0:
 		_gaze_left = maxf(2.2, 4.6 - 0.45 * titan.stage)
-		var p: Node3D = arms.any(lead.position, 17.0)
+		var p: Node3D = arms.any(lead.position, MOUTH_REACH)
 		_gaze = p.global_position if p else lead.position + scene._colony.heading * 9.0
 		_call()
 	while eyes.size() < _eye_count():
@@ -325,7 +324,7 @@ func _call() -> void:
 		if not (is_instance_valid(p) and p.is_in_group("crowd")):
 			continue
 		var one := p as Person
-		if one.held or one.state == Person.AWAY or one.position.distance_to(_gaze) > 4.5:
+		if not Grabs.can_lift(one) or one.position.distance_to(lead.position) > MOUTH_REACH or one.state == Person.AWAY or one.position.distance_to(_gaze) > 4.5:
 			continue
 		Grabs.seize(one)
 		one.held_pose = -1
@@ -401,7 +400,7 @@ func _will(delta: float) -> void:
 		var thickest := -1
 		for look in 3:
 			var one: Node3D = arms.any(great.limb.root, great.reach())
-			var about: int = arms.around(one.global_position, 3.0).size() if one else -1
+			var about: int = arms.around(one.global_position, 3.0).size() if one and one.global_position.distance_to(lead.position) <= MOUTH_REACH else -1
 			if about > thickest:
 				thickest = about
 				target = one
@@ -435,6 +434,8 @@ func _raise() -> void:
 			if one and one.global_position.distance_to(lead.position) > 4.0:
 				at = one.global_position.move_toward(lead.position, length * 0.65)
 		at.y = 0.0
+		if at.distance_to(lead.position) > MOUTH_REACH:
+			continue
 		var cost := randf() * 1.5
 		if at.distance_to(lead.position) < 3.0 + g:
 			cost += 4.0
@@ -469,7 +470,7 @@ func _take_house(great: Great) -> bool:
 	var at: Vector3 = great.limb.root
 	var cell: Vector2i = scene.coordinate_at(at)
 	var best := {}
-	var best_gap: float = 13.0 + titan.stage * 1.5
+	var best_gap := MOUTH_REACH
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			var chunk: Variant = scene.chunks.get(cell + Vector2i(x, z))
@@ -610,7 +611,7 @@ func _open_mouth() -> void:
 	var at := Vector3.INF
 	var thickest := 2
 	for look in 8:
-		var one: Node3D = arms.any(lead.position, MOUTH_REACH if look < 5 else MOUTH_TAIL)
+		var one: Node3D = arms.any(lead.position, MOUTH_REACH)
 		if one == null or one.global_position.distance_to(lead.position) < 5.5:
 			continue
 		var about: int = arms.around(one.global_position, 2.0).size()
@@ -638,7 +639,11 @@ func _pull(all: Array, at: Vector3, wide: float, most: int) -> void:
 	for p: Variant in all:
 		if k >= most or _going.size() >= 120:
 			return
-		if not is_instance_valid(p) or not p is Person or p.held or p.get_node("Infection").is_dead() or p.position.distance_to(at) > wide:
+		if not is_instance_valid(p) or not p is Person or p.held or p.position.distance_to(lead.position) > MOUTH_REACH or p.get_node("Infection").is_dead() or p.position.distance_to(at) > wide:
+			continue
+		if not Grabs.can_lift(p):
+			arms._hit(p, power(), "deep", 0)
+			k += 1
 			continue
 		Grabs.seize(p)
 		p.held_pose = Figures.RUN
@@ -650,7 +655,7 @@ func _pull(all: Array, at: Vector3, wide: float, most: int) -> void:
 func _drag_under() -> void:
 	var p: Node3D = null
 	for attempt in 4:
-		var one: Node3D = arms.any(lead.position, 15.0)
+		var one: Node3D = arms.any(lead.position, MOUTH_REACH)
 		if one and not (one.is_in_group("crowd") and one.held):
 			p = one
 			break
@@ -658,7 +663,7 @@ func _drag_under() -> void:
 		return
 	var at := p.global_position
 	var wet := in_water(at)
-	if wet and p is Person and not (p as Person).held:
+	if wet and p is Person and Grabs.can_lift(p):
 		# What has them by the foot is not seen.
 		_pull(arms.around(at, 2.6), at, 2.6, 3 + titan.stage)
 		if deep:

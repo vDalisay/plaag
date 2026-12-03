@@ -60,12 +60,16 @@ func reach_for(who: Node3D, root: Vector3, power: float, girth: float, kind: Str
 		limb.length = maxf(7.4 + girth * 4.0, root.distance_to(who.global_position) + 5.0)
 	var g := {"limb": limb, "who": null, "root": Vector3(root.x, 0.0, root.z), "at": who.global_position, "t": 0.0, "drawing": -1, "power": power,
 		"size": 0.95 + girth * 0.9, "girth": girth, "kind": kind, "wet": wet, "side": 1.0 if randf() < 0.5 else -1.0, "held": false}
-	if who is Person and not (who as Person).held:
+	if who is Person and can_lift(who):
 		seize(who)
 		g.who = who
 		g.held = true
 	_grabs.append(g)
 	return true
+
+
+static func can_lift(p: Person) -> bool:
+	return not p.held and p.band.kind != "elite" and not p.is_in_group("exterminator")
 
 
 ## Out of everyone's reach but the holder's.

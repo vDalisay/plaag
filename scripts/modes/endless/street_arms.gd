@@ -263,6 +263,8 @@ func any(pos: Vector3, span: float) -> Node3D:
 func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	if hits >= HIT_BUDGET or not is_instance_valid(target):
 		return
+	if kind == "deep" and target.global_position.distance_squared_to(lead.position) > well.reach() * well.reach():
+		return
 	var inf := target.get_node("Infection") as InfectionComponent
 	if inf.is_dead():
 		return
