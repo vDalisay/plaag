@@ -154,7 +154,7 @@ static func _cowl(s: Set, head: Vector3, out: Vector3, across: Vector3, up: Vect
 	var hole := func(k: int, grow: float) -> Vector3:
 		var a := TAU * k / 14
 		var y := sin(a)
-		return head + across * cos(a) * 0.205 * grow + up * (y * 0.225 * grow - 0.03 + 0.05 * maxf(0.0, y) * (1.0 - absf(cos(a)))) + out * (0.40 - 0.13 * absf(cos(a)) * grow - 0.06 * maxf(0.0, y))
+		return head + across * cos(a) * 0.205 * grow + up * (y * 0.225 * grow - 0.03 + 0.05 * maxf(0.0, y) * (1.0 - absf(cos(a)))) + out * (0.40 - 0.10 * absf(cos(a)) * grow - 0.06 * maxf(0.0, y))
 	var deep := head + out * 0.395 - up * 0.02
 	for k in 14:
 		var n := (k + 1) % 14
@@ -249,7 +249,7 @@ static func _hook(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> voi
 		away = (away - along * away.dot(along)).normalized()
 		ridge.append(path[i] + away * float(widths[i]))
 		outs.append(away)
-	Knife.sliver(s.trim, ridge, outs, 0.15, BONE)
+	Knife.sliver(s.trim, ridge, outs, 0.20, BONE)
 	Knife.nick(s.trim, head + Vector3(0.28, 0.10, 0.10), head + Vector3(0.23, 0.60, 0.04) + bend * 0.3, Vector3(0.9, 0.1, 0.4).normalized(), 0.07, BONE)
 	# Two slits, long and unequal.
 	for f: float in [-1.0, 1.0]:

@@ -34,6 +34,10 @@ uniform vec2 size = vec2(3.0, 1.0);
 uniform int count = 1;                  // of cones, or of gaps in a ring
 uniform vec4 gaps[4];                   // RING: angle, half angle. JUDGE: shelter at xy, radii zw
 uniform float hole = 1.2;
+// A flat thing that stands over the street (the Archangel): the light falls behind it.
+uniform vec4 slab = vec4(0.0, 0.0, 0.0, 1000.0);
+uniform vec2 slab_at;
+uniform float slab_reach = 0.0;
 uniform float fill = 0.0;
 uniform float seed = 0.0;
 
@@ -128,6 +132,13 @@ void fragment() {
 	vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	vec3 world = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
 	vec2 w = world.xz;
+	if (slab_reach > 0.0 && world.y > 1.2 && abs(dot(world, slab.xyz) - slab.w) < 3.2 && abs(world.x - slab_at.x) < slab_reach) {
+		discard;
+	}
+	vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
+	float tone = max(scene.r, max(scene.g, scene.b));
+	// What is black and stands up is not written on.
+	float standing = step(0.9, world.y) * step(tone, 0.10);
 	vec2 p = w - origin;
 	float e;
 	float wrap;
@@ -158,14 +169,12 @@ void fragment() {
 		// It fills with strokes driven in from the edge.
 		float reach = strokes(e * 0.8 + 0.25, floor(wrap * 0.8), 21.0, 0.34, i);
 		float driven = step(d, -0.1) * step(-d, 0.1 + deep * 0.95 * reach * fill * fill);
-		keep = max(max(body, halo), max(inner, driven * (1.0 - high)));
+		keep = max(max(body, halo), max(inner, driven * (1.0 - high))) * (1.0 - standing);
 		c = pigment.rgb;
 		c = mix(c, bone.rgb, halo);
 		c = mix(c, ink.rgb, body);
 	} else if (mode == LIT) {
-		vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
-		float tone = max(scene.r, max(scene.g, scene.b));
-		float dark = step(tone, 0.10) + step(0.16, scene.r - max(scene.g, scene.b)) * step(0.1, scene.r);
+		float dark = step(tone, 0.10) + step(0.30, scene.r - max(scene.g, scene.b));
 		float tear = (kind == JUDGE ? -0.55 : 0.85) * strokes(e, wrap, salt, 0.12, i);
 		float t = d - tear;
 		float inside = step(t, 0.0);
@@ -175,13 +184,12 @@ void fragment() {
 			// Wedges of bare paper from under it; the town between them.
 			float a = (atan(p.y, p.x) + PI) / TAU * 29.0;
 			float kk = floor(a);
-			float f = fract(a);
+			float f = fract(a) + (ink_noise(vec2(r * 0.55, kk * 3.1)) - 0.5) * 0.10 + (ink_noise(vec2(r * 2.3, kk)) - 0.5) * 0.04;
 			float from = 0.10 + 0.22 * ink_hash21(vec2(mod(kk, 29.0), 3.0 + salt));
 			float to = from + 0.36 + 0.34 * ink_hash21(vec2(mod(kk, 29.0), 8.0));
 			float wedge = step(from, f) * step(f, to) * step(2.0 + 5.0 * ink_hash21(vec2(kk, 6.0)), r);
 			float width = TAU / 29.0 * r;
-			gouge = step(abs(f - to) * width, 0.10) * step(2.0, r) + step(abs(f - from) * width, 0.06) * step(2.0, r);
-			mark = step(abs(f - (from + to) * 0.5) * width, 0.07) * step(0.72, ink_hash21(vec2(floor(r / 5.0), kk)));
+			gouge = step(abs(f - to) * width, 0.05 + 0.16 * ink_noise(vec2(r * 0.4, kk + 7.0))) * step(2.0, r) + step(abs(f - from) * width, 0.02 + 0.12 * ink_noise(vec2(r * 0.5, kk + 3.0))) * step(2.0, r);
 			inside *= max(wedge, gouge);
 			gouge *= step(d, -0.4);
 		} else {
@@ -195,7 +203,7 @@ void fragment() {
 		c = mix(c, pigment.rgb, mark);
 		c = mix(c, ink.rgb, gouge);
 		// Black that stays black, so that what dies in it is seen.
-		keep = inside * (1.0 - min(dark, 1.0) * (1.0 - high));
+		keep = inside * (1.0 - min(dark, 1.0));
 		// Round it the dark is thick: strokes that run away from it and die.
 		float away = (kind == JUDGE ? 0.9 : 1.45) * strokes(e * 1.0 + 0.5, wrap, salt + 80.0, 0.05, i);
 		float rim = step(0.0, t) * step(t, 0.13 + away * step(0.02, away));
@@ -206,14 +214,14 @@ void fragment() {
 		keep = max(keep, rim * (1.0 - high * step(0.4, t)));
 		if (high > 0.5) {
 			// On walls and roofs it is only cut in.
-			keep *= max(step(abs(t), 0.12), step(abs(fract(dot(w, vec2(0.6, -0.8)) / 0.70) - 0.5), 0.24 + 0.14 * ink_noise(w)));
+			keep *= max(step(abs(t), 0.12), step(abs(fract(dot(w, vec2(0.6, -0.8)) / 0.62 + 0.7 * ink_noise(w * 0.5)) - 0.5), 0.08 + 0.34 * ink_noise(w * 0.8 + 5.0)));
 		}
 	} else {
 		// Burnt out: a charred, broken edge and a few cuts, going.
 		float tooth = strokes(e, wrap, 3.0, 0.2, i);
 		float band = step(abs(d - 0.2 * tooth), (0.12 + 0.30 * tooth) * (1.0 - fill));
 		float long = strokes(e * 0.5 + 0.2, floor(wrap * 0.5), 40.0, 0.4, i);
-		float scrape = step(d, -0.05) * step(-d, deep * 0.6 * long * (1.0 - fill));
+		float scrape = kind == JUDGE ? 0.0 : step(d, -0.05) * step(-d, min(deep, 3.0) * 0.6 * long * (1.0 - fill));
 		keep = max(band, scrape) * step(fill, 0.25 + 0.75 * ink_hash21(vec2(floor(e), 5.0)));
 		c = ink.rgb;
 	}

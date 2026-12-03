@@ -107,6 +107,8 @@ func _process(delta: float) -> void:
 	if _view == 0:
 		# One half and then the other.
 		game._rat.position.x += -5.5 if _t < 1.6 else 5.5
+	if _row.begins_with("angel"):
+		game._rat.position.z -= [4.0, 12.0, 14.0][_view]
 	game._rat.velocity = Vector3.ZERO
 	_place(church, cam)
 	var due := 1.3 if _view == 0 else 2.2
@@ -217,5 +219,5 @@ func _angel(church: Node, cam: Camera3D) -> void:
 		plane.place("eye0" if down else "eye1", Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1)), Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2)))
 	plane.place("angel_" + key, Transform3D.IDENTITY)
 	plane.place("mask2" if down else "mask1", Transform3D(Basis(Vector3.BACK, 0.14) * Basis.from_scale(Vector3.ONE * 1.5), Seraph.head_at(key)))
-	plane.place("halo_r" if down else "halo", Transform3D(Basis.from_scale(Vector3(2.7, 2.7, 1)), Seraph.head_at(key) + Vector3(0, 0.1, -2.0)))
+	plane.place("halo_r" if down else "halo", Transform3D(Basis.from_scale(Vector3(3.2, 3.2, 1)), Seraph.head_at(key) + Vector3(0, 0.1, -2.0)))
 	plane.place("sword0", Transform3D(Basis(Vector3.BACK, 1.9 if not down else PI + 0.06) * Basis.from_scale(Vector3(1.15, 1.1 if not down else 0.42, 1)), Seraph.sword_hand(key) + Vector3(0, 0, 0.55)))

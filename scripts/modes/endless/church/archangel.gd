@@ -797,6 +797,7 @@ func draw() -> void:
 	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * hover + b.z * 0.6)
 	plane.global_transform = flat
 	plane.lead_at(lead.global_position)
+	light.behind(plane, 0.0 if _stood else 200.0)
 	if clock - _tick < TICK and _tick >= 0.0:
 		return
 	_tick = clock
@@ -865,7 +866,7 @@ func _pose_body(flat: Transform3D) -> void:
 	_draw_mask(key)
 	var head := Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
 	if halo_broken < 0.0:
-		plane.place("halo", Transform3D(Basis(Vector3.BACK, floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)) * Basis.from_scale(Vector3(2.7, 2.7, 1.0)), head))
+		plane.place("halo", Transform3D(Basis(Vector3.BACK, floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)) * Basis.from_scale(Vector3(3.2, 3.2, 1.0)), head))
 	else:
 		_draw_halves(head)
 	_draw_sword(flat)
@@ -902,10 +903,10 @@ func _draw_halves(head: Vector3) -> void:
 		if halo_broken > 3.0:
 			# One half stays, askew, behind its head.
 			if f > 0.0:
-				plane.place("halo_r", Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(2.7, 2.7, 1.0)), head + Vector3(0.3, -0.3, 0)))
+				plane.place("halo_r", Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(3.2, 3.2, 1.0)), head + Vector3(0.3, -0.3, 0)))
 			continue
 		var fall := 0.0 if f > 0.0 else t * t * 2.4
-		plane.place("halo_l" if f < 0.0 else "halo_r", Transform3D(Basis(Vector3.BACK, f * minf(0.5, t) + (t * 1.8 if f < 0.0 else 0.0)) * Basis.from_scale(Vector3(2.7, 2.7, 1.0)), head + Vector3(f * minf(0.3, t), -fall, 0)))
+		plane.place("halo_l" if f < 0.0 else "halo_r", Transform3D(Basis(Vector3.BACK, f * minf(0.5, t) + (t * 1.8 if f < 0.0 else 0.0)) * Basis.from_scale(Vector3(3.2, 3.2, 1.0)), head + Vector3(f * minf(0.3, t), -fall, 0)))
 
 
 func _draw_sword(flat: Transform3D) -> void:
@@ -928,7 +929,7 @@ func _draw_sword(flat: Transform3D) -> void:
 	if state in [RAIN, RECALL, WHEEL, WHEEL_WARN, JUDGE, JUDGE_WARN, DESCEND, SHIFT, DIE]:
 		if state in [RAIN, RECALL, JUDGE_WARN, JUDGE, WHEEL, WHEEL_WARN]:
 			# It hangs over its head by itself.
-			plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3.ONE * 0.5), Vector3(0, y + 4.9 + 0.08 * (_ticks % 3), -0.9)))
+			plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(0.78, 0.62, 1)), Vector3(0, y + 7.0 + 0.08 * (_ticks % 3), -0.9)))
 		elif state == DESCEND:
 			plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(0.62, 0.62, 1)), Vector3(0, y - 1.4, 1.4)))
 		return

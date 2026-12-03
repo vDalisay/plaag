@@ -278,6 +278,11 @@ static func body(pose: Dictionary) -> Cut:
 		var tip: Vector3 = f.at(c[2]) + Vector3(c[3] - f.flare * 0.7, 0.0, 0.0)
 		var mid := root.lerp(tip, 0.5) + Vector3(0.12 * signf(c[1]), 0.1, 0)
 		s.dark.tube([root + Vector3(0, 0.5, 0), root, mid, tip], [0.10, c[4], c[4] * 0.7, 0.02], INK, 6)
+	if kneel > 0.5:
+		# Where it lies in the street it is torn.
+		for c: Array in [[-0.95, -0.55, 0.34], [-0.45, -1.15, 0.42], [0.05, -0.6, 0.30], [0.50, -1.35, 0.46], [0.95, -0.75, 0.30]]:
+			var hem: Vector3 = on.call(-0.35, c[0], -0.1)
+			s.dark.tube([hem + Vector3(0, 0.6, 0), hem, f.at(-0.6) + Vector3(c[0] * 1.45, c[1], 0.2)], [c[2], c[2], 0.02], INK, 6)
 	# The light licks up the robe from its point: one family, five lengths.
 	for c: Array in [[-1.0, 0.10, 3.9, -0.30, 0.30, 0.16], [0.4, 0.62, 3.0, 0.48, 0.19, 0.12], [1.4, -0.72, 3.2, -0.80, 0.13, 0.0]]:
 		var path := []

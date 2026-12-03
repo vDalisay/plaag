@@ -112,7 +112,7 @@ static func _reliquary() -> String:
 static func _inquisitor() -> String:
 	var out := _glory(Vector2(112, 172), 66, 226, 27, 8, PI * 0.98, TAU + PI * 0.04)
 	# The cross behind his shoulder: burnt timber, its edge alight.
-	out += '<g transform="translate(192 70) rotate(11)">'
+	out += '<g transform="translate(210 84) rotate(9) scale(0.94)">'
 	out += _p("M-9 196L-7 30L-34 24L-40 18L-33 14L-38 6L-7 8L-9 -40L-4 -46L-1 -38L5 -48L9 -38L8 6L40 0L48 6L41 10L46 18L8 28L10 196Z", BONE, INK, 4.0)
 	out += _p("M8 6L40 0L48 6L41 10L46 18L38 20L34 10L9 14ZM8 4L9 -38L5 -48L2 -40L4 -8Z", foe)
 	out += _cut(Vector2(-2, -34), Vector2(-1, 60), 2.0, INK) + _cut(Vector2(-28, 16), Vector2(-4, 18), 1.6, INK) + _cut(Vector2(2, 60), Vector2(0, 170), 2.6, INK) + "</g>"
