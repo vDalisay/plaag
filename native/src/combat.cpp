@@ -48,7 +48,7 @@ void kill_at(SimCore &c, int i) {
 
 bool damage_at(SimCore &c, int i, float damage) {
 	Rats &r = c.rats;
-	r.hp[i] -= c.params.single_wounds ? std::min(1.0f, damage) : damage;
+	r.hp[i] -= c.params.single_wounds && damage > 0.0f ? 1.0f : damage;
 	if (r.hp[i] <= 0.0f) {
 		kill_at(c, i);
 		return true;

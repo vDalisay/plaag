@@ -5,8 +5,8 @@ const FOLLOWER_LIMIT := 1400
 ## From this many followers on, every birth feeds the giants as well.
 const GIANTS_FROM := 320
 ## Births the street sees in a second. A broken build still grows minute by minute.
-const BIRTHS_PER_SECOND := 7.0
-const LITTER := 30.0
+const BIRTHS_PER_SECOND := 14.0
+const LITTER := 60.0
 signal overflow_birth(count: int)
 signal corpse_finished(at: Vector3)
 signal fourth_pup_born(at: Vector3)
@@ -92,3 +92,24 @@ func configure_bite(bite: BiteComponent) -> void:
 
 func _lead_damage_point(origin: Vector3) -> Vector3:
 	return lead.damage_point(origin)
+
+
+func sear_followers(inside: Callable, most: int, dice: RandomNumberGenerator, ashes: Callable) -> Vector2i:
+	# Hit each exposed follower at most once in this blow, even where rats overlap.
+	var ids: PackedInt32Array = sim.rat_ids()
+	var start := dice.randi() % maxi(1, ids.size())
+	var struck := 0
+	var lost := 0
+	for i in ids.size():
+		var id := ids[(start + i) % ids.size()]
+		var p: Vector3 = sim.rat_position(id)
+		if sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN and inside.call(p):
+			struck += 1
+			if sim.damage_rat(id, 1.0):
+				lost += 1
+				if lost <= 9:
+					ashes.call(p)
+			if struck >= most:
+				break
+	settle()
+	return Vector2i(struck, lost)

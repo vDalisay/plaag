@@ -316,25 +316,9 @@ func sear(inside: Callable, most: int, lead_damage := 0.0, rest := 0.9) -> int:
 		lead.hit(lead_damage)
 	if colony.sim == null or most <= 0:
 		return 0
-	var points := PackedVector3Array()
-	for pups: bool in [false, true]:
-		if points.size() >= most:
-			break
-		var at: PackedVector3Array = colony.sim.rat_positions(pups)
-		if at.is_empty():
-			continue
-		var start := dice.randi() % at.size()
-		for i in at.size():
-			var p := at[(start + i) % at.size()]
-			if inside.call(p):
-				points.append(p)
-				if points.size() >= most:
-					break
-	var hits: PackedVector3Array = colony.hit_followers_at(points, 0.16, 99.0)
-	for i in mini(9, hits.size()):
-		ash(hits[i])
-	taken += hits.size()
-	return hits.size()
+	var result: Vector2i = colony.sear_followers(inside, most, dice, ash)
+	taken += result.y
+	return result.x
 
 
 func ash(p: Vector3) -> void:
