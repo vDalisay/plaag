@@ -13,6 +13,7 @@ const FLIGHT := 0.75            # of which the arrows are in the air
 const LIE := 3.5                # and stand in the ground
 const PATCHES := 16             # in the air at once
 const ARROWS := 6               # each
+const PASSAGE := 0.7           # room between marks for the Lead Rat's feet
 const PIERCE := 0.5             # how near an arrow a rat must be
 const STUCK := 40               # patches of standing arrows
 
@@ -104,10 +105,21 @@ func step(delta: float) -> void:
 ## Every arrow nails the rat it finds to the ground; from the fifth minute on the
 ## rest of the patch does not get off either.
 func _strike(patch: Dictionary, at: Vector3) -> void:
+	var lead: Node3D = crowd.lead
+	var in_patch := DangerZone.circle_contains(at, RADIUS, lead.global_position)
+	var pierced := false
 	for k in ARROWS:
-		if Impact.pin(crowd.colony, _foot(patch, k), PIERCE, LIE):
+		var foot := _foot(patch, k)
+		if Impact.pin(crowd.colony, foot, PIERCE, LIE):
 			pinned += 1
-	Impact.boom(crowd.colony, at, RADIUS, RADIUS + 0.4, 1.1, damage(), int(damage() - 1.0) * 3)
+		if in_patch and DangerZone.circle_contains(foot, PIERCE, lead.global_position):
+			pierced = true
+	# A shaft can hit the Lead Rat once. Between the shafts the ground still
+	# spits and scatters followers, but there is no boulder to throw the Lead.
+	var hurt := damage()
+	Impact.boom(crowd.colony, at, RADIUS, RADIUS + 0.4, 1.1, 0.0, int(hurt - 1.0) * 3)
+	if pierced and not lead.is_dead and not lead.is_hidden:
+		lead.call("hit", hurt)
 
 
 func _foot(patch: Dictionary, k: int) -> Vector3:
@@ -132,13 +144,16 @@ func fire(company: RefCounted, shooters: Array) -> void:
 	for i in patches():
 		if _patches.size() >= PATCHES:
 			return
-		var at := aim
-		if i > 0:
-			for attempt in 8:
-				at = aim + Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(RADIUS * 2.0, 4.0 + patches() * 0.5)
-				if _patches.all(func(other): return at.distance_squared_to(other.zone.danger_center) > pow(RADIUS * 2.0, 2)):
-					break
-		at.y = 0.0
+		var at := Vector3(aim.x, 0.0, aim.z)
+		var fits := false
+		for attempt in 8:
+			if i > 0 or attempt > 0:
+				at = Vector3(aim.x, 0.0, aim.z) + Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(RADIUS * 2.0 + PASSAGE, 4.0 + patches() * 0.5)
+			if _patches.all(func(other): return at.distance_squared_to(other.zone.danger_center) >= (RADIUS * 2.0 + PASSAGE) ** 2):
+				fits = true
+				break
+		if not fits:
+			continue
 		var warn := WARN + 0.05 * i
 		var zone: DangerZone = _free.pop_back() if _free.size() else crowd.new_zone(RADIUS)
 		zone.set_circle(at, RADIUS, warn)
