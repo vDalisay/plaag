@@ -15,7 +15,7 @@ const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
 const POOLS := {"rat": 720, "shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "great": 3, "rag": 48, "bell": 12, "hand": 8,
-	"stitch": 24, "frame": 6, "arm": 6, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320, "bolt": 340,
+	"stitch": 24, "frame": 6, "arm": 6, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320,
 	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
@@ -50,7 +50,6 @@ func _ready() -> void:
 			"scythe": mesh = _scythe()
 			"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
 			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
-			"bolt": mesh = _bolt()
 			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -165,16 +164,6 @@ func _arm() -> ArrayMesh:
 	st.set_material(ink(BONE, INK, 0.05, false))
 	st.commit(mesh)
 	return mesh
-
-## One long, point first along -z. Heavy enough to read from over the roofs.
-func _bolt() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_beam(st, Vector3(0.13, 0.13, 1.0), Transform3D.IDENTITY)
-	_beam(st, Vector3(0.5, 0.07, 0.26), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.38)))
-	_beam(st, Vector3(0.07, 0.5, 0.26), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.38)))
-	st.set_material(ink(BONE, INK, 0.045, false))
-	return st.commit()
 
 func _scythe() -> ArrayMesh:
 	var mesh := ArrayMesh.new()

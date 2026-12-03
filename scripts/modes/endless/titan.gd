@@ -85,7 +85,9 @@ func tick(delta: float, strike: bool) -> void:
 	_collapses = maxf(0.0, _collapses - delta * 3.0)
 	if _houses.size() and _collapses < COLLAPSES:
 		_collapses += 1.0
-		_collapse(_houses.pop_front())
+		var next = _houses.pop_front()
+		if is_instance_valid(next):     # its street may have been put away
+			_collapse(next)
 	match form:
 		"rat_wheel": _rat_wheel(delta, strike)
 		"caffa": _caffa(delta)

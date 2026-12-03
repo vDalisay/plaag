@@ -175,7 +175,8 @@ func muster() -> bool:
 	e.band = band
 	e.at = best
 	e.flip = p.x < best.x
-	e.reach = _dice.randf_range(19.0, 27.0)
+	# The later, the further off, and wheeled in with the arm already down.
+	e.reach = _dice.randf_range(19.0, 27.0) + minf(13.0, 4.5 * late())
 	crowd.bands.append(band)
 	engines.append(e)
 	if not _seen:
@@ -247,7 +248,8 @@ func _roll(e: Trebuchet, delta: float) -> void:
 		e.phase = SET
 		e.stood = 0.0
 		e.moving = false
-		e.wound = maxf(e.wound, 0.5)
+		e.wound = maxf(e.wound, 0.5 if late() < 1.0 else 1.0)
+		e.loaded = 0.0 if late() < 1.0 else 0.6
 		if seen:
 			InkEffects.play(get_tree(), &"topple", e.at)
 
@@ -287,7 +289,7 @@ func _work(e: Trebuchet, delta: float) -> void:
 	if e.idle > 14.0:
 		_wreck(e)
 		return
-	if hands < 2 or e.stood < 1.0:
+	if hands < (1 if e.loaded > 0.0 else 2) or e.stood < 1.0:
 		return
 	var haste := (1.0 + 0.09 * late()) * (0.6 + 0.4 * minf(1.0, hands / 4.0))
 	if e.wound < 1.0:

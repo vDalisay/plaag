@@ -11,8 +11,9 @@ const STREET := 11              # in a company: two ranks of five and the captai
 const ROOF := 6
 const COLUMNS := 5
 const FILE := 1.62              # between neighbours
-const REACH := 40.0             # they shoot this far
+const REACH := 45.0             # they shoot this far
 const STAND := Vector2(11.0, 17.0)  # and like to stand so far off
+const FAR := Vector2(33.0, 39.0)    # late ones stop out of the picture and shoot over the roofs
 const LOST := 62.0              # a company left so far behind is gone
 const CALL := 0.34              # the flag goes up this long before the marks
 const HOLD_ON := 30.0           # bitten so far, one on a roof falls off it
@@ -31,11 +32,12 @@ class Company extends RefCounted:
 	var members: Array = []     # Person
 	var captain: RefCounted     # holds the Person, if he lives
 	var strong := 1
+	var stand := 0.0            # halts this far off; 0: where it is seen
 	var settled := 0.0
 	var moved := 0.0            # since they last took a new place
 	var clock := 9.0            # since the captain's last order
 	var rank := 0               # that shoots
-	var fire := false           # the marks of this order are down
+	var fire := true            # the marks of this order are down
 	var loosed := 0             # for the loose pose
 	var lost := 0.0
 
@@ -66,7 +68,7 @@ func setup(owner_crowd: Node) -> void:
 
 ## Companies wanted in the streets round the Lead Rat.
 static func wanted(minute: float) -> int:
-	return 0 if minute < 2.9 else 1 if minute < 5.0 else 2 if minute < 6.5 else 3 if minute < 8.5 else 4
+	return 0 if minute < 2.9 else 1 if minute < 5.0 else 2 if minute < 6.5 else 3 if minute < 7.5 else 4 if minute < 9.0 else 5
 
 
 func standing() -> int:
@@ -109,7 +111,7 @@ func step(delta: float) -> void:
 
 ## How long the street is quiet once a company is gone.
 func _respite() -> float:
-	return clampf(17.0 - 2.1 * (crowd.volleys.minute() - 3.3), 3.0, 17.0)
+	return clampf(17.0 - 3.2 * (crowd.volleys.minute() - 3.3), 2.0, 17.0)
 
 
 ## A company from a street end out of the picture, from a side no other has.
@@ -134,6 +136,9 @@ func muster() -> bool:
 	if not best.is_finite():
 		return false
 	var c := _company(STREET)
+	var late: float = crowd.volleys.minute() - 4.5
+	if _dice.randf() < clampf(late * 0.3, 0.0, 0.65):
+		c.stand = _dice.randf_range(FAR.x, FAR.y)
 	c.anchor = best
 	c.band.anchor = best
 	c.band.home = best
@@ -269,7 +274,7 @@ func _step(c: Company, delta: float) -> void:
 	c.front = c.front.lerp(dir, 0.08).normalized()
 	c.band.heading = c.front
 	var far := off.length()
-	if c.members.size() > 2 and (far < STAND.x or far < STAND.y + 6.0 and crowd.in_sight(c.anchor, -2.2)):
+	if c.members.size() > 2 and (far < maxf(STAND.x, c.stand) or far < STAND.y + 6.0 and crowd.in_sight(c.anchor, -2.2)):
 		_plant(c)
 
 
@@ -396,7 +401,7 @@ func _break(c: Company) -> void:
 	broken += 1
 	_shields_down(c)
 	crowd.volleys.forget(c)
-	_next = maxf(_next, _respite() * 0.6)
+	_next = maxf(_next, _respite() * 0.5)
 	for p: Person in c.members:
 		p.task = Person.RATS
 		p.cooldown = _dice.randf_range(0.1, 0.9)

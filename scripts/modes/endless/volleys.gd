@@ -98,7 +98,7 @@ func step(delta: float) -> void:
 		return
 	archers.order(company)
 	# Those who are missing are not shooting.
-	_left = pause() * _dice.randf_range(0.8, 1.2) * maxf(1.0, float(Archers.wanted(minute())) / maxf(1.0, archers.standing()))
+	_left = pause() * _dice.randf_range(0.8, 1.2) * clampf(float(Archers.wanted(minute())) / maxf(1.0, archers.standing()), 1.0, 2.0)
 
 
 func _clear(zone: DangerZone) -> void:
