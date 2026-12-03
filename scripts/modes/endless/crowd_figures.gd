@@ -134,17 +134,7 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	mesh.surface_set_material(0, material)
 	rig.free()
 	_live[role] = _batch(mesh, LIVE, true, true)
-	# A fallen person keeps one drawing. Store its actual vertices once so the
-	# heap needs no pose texture fetches and the first death needs no GPU readback.
-	var first := LYING * rows * WIDTH
-	flat[Mesh.ARRAY_VERTEX] = at.slice(first, first + vertices.size())
-	flat[Mesh.ARRAY_NORMAL] = facing.slice(first, first + vertices.size())
-	var resting := ArrayMesh.new()
-	resting.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, flat)
-	var still := material.duplicate() as ShaderMaterial
-	still.set_shader_parameter("fixed_pose", true)
-	resting.surface_set_material(0, still)
-	_bodies[role] = _batch(resting, BODIES, false, true)
+	_bodies[role] = _batch(mesh, BODIES, false, true)
 	_count[role] = 0
 	_next[role] = 0
 
