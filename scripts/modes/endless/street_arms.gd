@@ -186,6 +186,8 @@ func on_death(pos: Vector3) -> void:
 	if form == "danse" and cause == "dancer":
 		effects.birth(2, pos)
 		burst(pos, 0.8, 3, false)
+	elif form == "tide" and cause == "tide_break":
+		effects.birth(1, pos)
 	if depth >= DEPTH:
 		return
 	if cause == "pup" and effects.amount("runner_evolved"):

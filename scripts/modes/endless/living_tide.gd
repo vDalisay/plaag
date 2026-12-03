@@ -407,7 +407,7 @@ func _crush() -> void:
 			break
 		var row: Array = _crushed.pop_back()
 		if is_instance_valid(row[0]):
-			arms._hit(row[0], row[1], "tide", 0)
+			arms._hit(row[0], row[1], "tide_break", 0)
 	arms.blast_force = 0.0
 
 
@@ -450,7 +450,7 @@ func _land_leapers(delta: float) -> void:
 				_leaps.remove_at(i)
 		elif leap.t >= leap.life:
 			var radius := 3.3 + 0.67 * float(leap.height)
-			var bites: int = arms._sweep(leap.to, radius, leap.power, "tide", 0, 6.0)
+			var bites: int = arms._sweep(leap.to, radius, leap.power, "tide_break", 0, 6.0)
 			var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(leap.to.x, leap.to.z))
 			sim.set_rat_position(leap.id, Vector3(flat.x, 0.0, flat.y))
 			leap.landed = true

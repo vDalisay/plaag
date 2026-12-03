@@ -8,6 +8,7 @@ extends RefCounted
 ## other way round wake the form of whichever row names first the Evolution that
 ## came first. A row whose Perk does not exist is left out.
 const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "press"]
+const TIDE_TEXT := "The whole Colony rears into a breaking wave. It carries the Crowd, and each kill under its breaking lip births a Pup. The more rats, the greater the wave. Surge throws it."
 const PAIRS := {
 	"rat_wheel": ["lash", "runner", "The Rat Wheel", "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."],
 	"hellmouth": ["mortar", "runner", "The Hellmouth", "A jaw opens in the street and comes after you. Tongues of rats drag the Crowd in, and every death it feeds on comes back up as charging Pups."],
@@ -25,12 +26,12 @@ const PAIRS := {
 	"drowned:3": ["deep", "march", "The Drowned God", "The street sinks into black water. Limbs slam in lines, sweep crowds and wring houses. Those its eye rests on walk in by themselves."],
 	"drowned:4": ["deep", "runner", "The Drowned God", "The street sinks into black water. Limbs slam in lines, sweep crowds and wring houses. Those its eye rests on walk in by themselves."],
 	"drowned:5": ["deep", "pox", "The Drowned God", "The street sinks into black water. Limbs slam in lines, sweep crowds and wring houses. Those its eye rests on walk in by themselves."],
-	"tide": ["press", "lash", "The Living Tide", "The whole Colony rears into one breaking wave of rats, as wide and as tall as there are rats to fill it. It carries the Crowd along and breaks over it. Surge throws it."],
-	"tide:2": ["press", "mortar", "The Living Tide", "The whole Colony rears into one breaking wave of rats, as wide and as tall as there are rats to fill it. It carries the Crowd along and breaks over it. Surge throws it."],
-	"tide:3": ["press", "march", "The Living Tide", "The whole Colony rears into one breaking wave of rats, as wide and as tall as there are rats to fill it. It carries the Crowd along and breaks over it. Surge throws it."],
-	"tide:4": ["press", "runner", "The Living Tide", "The whole Colony rears into one breaking wave of rats, as wide and as tall as there are rats to fill it. It carries the Crowd along and breaks over it. Surge throws it."],
-	"tide:5": ["press", "pox", "The Living Tide", "The whole Colony rears into one breaking wave of rats, as wide and as tall as there are rats to fill it. It carries the Crowd along and breaks over it. Surge throws it."],
-	"tide:6": ["press", "deep", "The Living Tide", "The whole Colony rears into one breaking wave of rats, as wide and as tall as there are rats to fill it. It carries the Crowd along and breaks over it. Surge throws it."],
+	"tide": ["press", "lash", "The Living Tide", TIDE_TEXT],
+	"tide:2": ["press", "mortar", "The Living Tide", TIDE_TEXT],
+	"tide:3": ["press", "march", "The Living Tide", TIDE_TEXT],
+	"tide:4": ["press", "runner", "The Living Tide", TIDE_TEXT],
+	"tide:5": ["press", "pox", "The Living Tide", TIDE_TEXT],
+	"tide:6": ["press", "deep", "The Living Tide", TIDE_TEXT],
 }
 
 static func form_of(key: String) -> String:
