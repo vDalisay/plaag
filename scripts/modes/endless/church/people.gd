@@ -1,10 +1,14 @@
 extends RefCounted
 ## The Church's people, cut as one block per pose. +Z is where a figure faces.
-## Cloth is black inside a bone rim, cut with white folds; what is holy is bare
-## white paper and the enemy ink.
+## Black masses in mantles, heads sunk between the shoulders, big pale hands; the
+## light is a few slivers along the top of a fold. The enemy's ink is on what
+## strikes and on one badge.
 
-const Block := preload("res://scripts/modes/endless/shroud_meshes.gd").Block
+const Knife := preload("res://scripts/modes/endless/church/knife.gd")
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
+const Block := Knife.Block
+const Set := Knife.Set
+const Robe := Knife.Robe
 const INK := Cast.K_INK
 const BONE := Cast.K_BONE
 const WHITE := Cast.K_WHITE
@@ -15,133 +19,281 @@ const LINEN := Cast.K_LINEN
 const DARK := Cast.K_DARK
 
 
-class Set extends RefCounted:
-	var dark := Block.new()
-	var pale := Block.new()
+static func _cloth(s: Set, robe: Robe, cloth: Color) -> void:
+	var sides := 30
+	var heights := []
+	for i in Robe.ROWS.size() - 1:
+		heights.append(Robe.ROWS[i][0])
+		heights.append((Robe.ROWS[i][0] + Robe.ROWS[i + 1][0]) * 0.5)
+	heights.append(Robe.ROWS[-1][0])
+	var rows := []
+	for i in heights.size():
+		var ring: Array[Vector3] = []
+		for k in sides:
+			var a := TAU * k / sides
+			var p := robe.skin(heights[i], a)
+			if i == 0:
+				# The hem is torn into strips that drag.
+				var strip: float = [0.0, 0.2, 1.0, 0.1, 0.0, 0.55, 0.0, 0.0, 0.8, 0.2, 0.0, 0.35, 0.0][k % 13]
+				p += Vector3(cos(a), 0, sin(a)) * 0.22 * strip
+				p.y = 0.11 * (1.0 - strip)
+			ring.append(p)
+		rows.append(ring)
+	for i in rows.size() - 1:
+		var heart := robe.middle((heights[i] + heights[i + 1]) * 0.5)
+		for k in sides:
+			s.dark.quad(rows[i][k], rows[i + 1][k], rows[i + 1][(k + 1) % sides], rows[i][(k + 1) % sides], cloth, heart)
+	var under := robe.middle(0.0) + Vector3.UP * 0.12
+	for k in sides:
+		s.dark.tri(under, rows[0][k], rows[0][(k + 1) % sides], INK, under + Vector3.UP)
 
-	func prepare() -> void:
-		dark.prepare()
-		pale.prepare()
 
-	func mesh(cast: Node, width := 0.09, lift := 1.2, layer := 0, flat := false) -> ArrayMesh:
-		var m := ArrayMesh.new()
-		dark.commit(m, cast.cut(1, width, lift, layer, flat))
-		pale.commit(m, cast.cut(0, 0.0 if flat else width * 0.5, lift + 0.006, layer, flat))
-		return m
+## The short cape over the shoulders, dagged.
+static func _mantle(s: Set, robe: Robe, ink: Color, low: float, grow: float) -> void:
+	var sides := 26
+	var rows := []
+	for i in 4:
+		var ring: Array[Vector3] = []
+		var h := lerpf(1.60, low, [0.0, 0.3, 0.66, 1.0][i])
+		for k in sides:
+			var a := TAU * k / sides
+			var at := h
+			if i == 3:
+				at -= [0.0, 0.13, 0.03, 0.18, 0.05, 0.10, 0.0, 0.16][k % 8]
+			ring.append(robe.skin(at, a, grow * [0.15, 0.8, 1.0, 1.25][i]))
+		rows.append(ring)
+	for i in 3:
+		for k in sides:
+			s.dark.quad(rows[i][k], rows[i + 1][k], rows[i + 1][(k + 1) % sides], rows[i][(k + 1) % sides], ink, robe.middle(1.2))
+	for k in sides:
+		s.dark.tri(robe.middle(low), rows[3][k], rows[3][(k + 1) % sides], INK, robe.middle(1.8))
 
 
-## pose: step (-1..1), lean, bob, hood ("cowl", "cone", "bald"), left and right
-## (hands, from the shoulder), prop, cloth, kneel (0..1), side, wide.
+const FOLDS := [[0.06, 1.05, 0.86, 1.30, 0.13], [0.04, 2.15, 0.58, 1.95, 0.10], [0.10, 0.25, 0.66, 0.45, 0.09], [0.05, 3.30, 0.74, 3.0, 0.11], [0.04, 4.40, 0.95, 4.62, 0.12], [0.08, 5.30, 0.52, 5.15, 0.08]]
+const CAPE := [[1.10, 2.75, 1.50, 2.5, 0.10], [1.14, 2.10, 1.40, 2.0, 0.06], [1.12, 0.35, 1.46, 0.6, 0.08], [1.12, 3.75, 1.48, 4.05, 0.09], [1.16, 5.6, 1.44, 5.4, 0.06]]
+
+
+## pose: step (-1..1), lean, bob, hood ("cowl", "cone", "bald", "hook"), left and right
+## (hands, from the shoulder), prop, kneel (0..1), side, wide, train, nod, turn.
 static func person(pose: Dictionary) -> Set:
 	var s := Set.new()
-	var step: float = pose.get("step", 0.0)
-	var lean: float = pose.get("lean", 0.0)
-	var bob: float = pose.get("bob", 0.0)
-	var kneel: float = pose.get("kneel", 0.0)
-	var side: float = pose.get("side", 0.0)
-	var wide: float = pose.get("wide", 1.0)
-	var cloth: Color = pose.get("cloth", INK)
-	var trim: Color = pose.get("trim", BONE)
-	var rows := []
-	for row: Array in [[0.0, 0.50], [0.22, 0.45], [0.55, 0.38], [0.92, 0.31], [1.10, 0.285], [1.36, 0.36], [1.52, 0.33], [1.64, 0.16]]:
-		var h: float = row[0]
-		var up := h * (1.0 - 0.42 * kneel)
-		var t := h / 1.5
-		var low := 1.0 - smoothstep(0.0, 1.0, h)
-		var at := Vector3(side * t * t, up + bob * smoothstep(0.1, 0.7, h), lean * t * t - low * 0.10 * absf(step) + 0.2 * kneel * low)
-		var ring := []
-		for k in 18:
-			var a := TAU * k / 18
-			var wave := cos(a * 6.0) * 0.5 + 0.5 * cos(a * 4.0 + 1.1)
-			var r: float = row[1] * wide * (1.0 + low * (0.16 * wave + 0.10 * kneel))
-			var p := at + Vector3(cos(a) * r, 0, sin(a) * r * (0.86 + low * 0.28))
-			# The hem follows the leg that is forward.
-			p.z += low * 0.30 * step * signf(cos(a)) * absf(cos(a))
-			if h <= 0.0:
-				p.y += 0.05 * float(k % 3 == 0)
-			ring.append(p)
-		rows.append([ring, at])
-	for i in rows.size() - 1:
-		var heart: Vector3 = (rows[i][1] as Vector3).lerp(rows[i + 1][1], 0.5)
-		for k in 18:
-			var n := (k + 1) % 18
-			var fold := k % 3 == 0 and i < 4
-			s.dark.tri(rows[i][0][k], rows[i + 1][0][k], rows[i + 1][0][n], cloth, heart)
-			s.dark.tri(rows[i][0][k], rows[i + 1][0][n], rows[i][0][n], trim if fold and i == 0 else cloth, heart)
-			if fold and i == 1:
-				# The fold's cut runs out to a point above.
-				var out: Vector3 = ((rows[1][0][k] as Vector3) - heart).normalized() * 0.02
-				s.dark.tri((rows[1][0][k] as Vector3).lerp(rows[1][0][n], 0.15) + out, (rows[1][0][k] as Vector3).lerp(rows[1][0][n], 0.85) + out, (rows[2][0][k] as Vector3).lerp(rows[2][0][n], 0.5) + out, trim, heart)
+	var robe := Robe.new(pose)
+	_cloth(s, robe, INK)
+	_mantle(s, robe, DARK, pose.get("cape", 1.16), 0.10)
+	# Few cuts, in two families: up from the hem, and off the shoulders.
+	for c: Array in pose.get("folds", FOLDS):
+		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE)
+	for c: Array in CAPE:
+		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE, 0.11)
 	for f: float in [-1.0, 1.0]:
-		var foot := Vector3(f * 0.2, 0.06, 0.34 + step * f * 0.30)
-		s.dark.tube([foot - Vector3(0, 0, 0.2), foot + Vector3(0, 0, 0.22)], [0.11, 0.07], DARK, 5)
-	var belt: Vector3 = rows[4][1]
-	s.pale.tube(_ring(belt, 0.30 * wide), _same(0.04, 9), LINEN, 4)
-	s.pale.tube([belt + Vector3(0.16, 0, 0.27), belt + Vector3(0.18, -0.3, 0.34), belt + Vector3(0.2 + side * 0.2, -0.62, 0.36 - step * 0.1)], [0.035, 0.04, 0.05], LINEN, 4)
-	var shoulders: Vector3 = rows[6][1]
-	var neck: Vector3 = rows[7][1]
-	var head := neck + Vector3(side * 0.12, 0.20, 0.04 + lean * 0.22)
+		# Bare feet out of the dirt, one before the other.
+		var ahead := 0.20 + robe.step * f * 0.30
+		if robe.kneel > 0.5:
+			ahead = -0.62
+		if ahead > 0.1 or robe.kneel > 0.5:
+			var foot := Vector3(f * 0.20 * robe.wide, 0.07, ahead + 0.16)
+			s.pale.tube([foot - Vector3(0, 0, 0.16), foot + Vector3(f * 0.02, 0.02, 0.10), foot + Vector3(f * 0.05, -0.02, 0.28)], [0.07, 0.10, 0.05], LINEN, 6)
+	var shoulders := robe.middle(1.36)
+	var neck := robe.middle(1.5) + Vector3(0, 0.02, 0.03)
+	var head := neck + Vector3(robe.side * 0.10, 0.17, 0.12 + robe.lean * 0.16)
 	_head(s, neck, head, pose)
 	if pose.get("stole", false):
-		for f: float in [-1.0, 1.0]:
-			var low := belt + Vector3(0, -0.55 * (1.0 - 0.5 * kneel), 0.42 + lean * 0.1)
-			s.pale.quad(shoulders + Vector3(f * 0.24, 0.08, 0.24), shoulders + Vector3(f * 0.08, 0.08, 0.34), low + Vector3(f * 0.05, 0, 0.04), low + Vector3(f * 0.23, 0, 0.0), WHITE, belt - Vector3(0, 0, 1))
-			s.pale.quad(low + Vector3(f * 0.06, 0.19, 0.06), low + Vector3(f * 0.22, 0.19, 0.02), low + Vector3(f * 0.22, 0.05, 0.02), low + Vector3(f * 0.06, 0.05, 0.06), FOE, belt - Vector3(0, 0, 1))
+		_stole(s, robe)
 	var hands := {}
 	for f: float in [-1.0, 1.0]:
 		var to: Vector3 = pose.get("left" if f > 0.0 else "right", Vector3(-0.14 * f, -0.36, 0.34))
-		var from := shoulders + Vector3(f * 0.31 * wide, 0.02, 0.0)
-		var hand := from + to
-		_sleeve(s, from, hand, Vector3(f * 0.10, -0.10, -0.06), cloth, trim)
+		var from := shoulders + Vector3(f * 0.33 * robe.wide, 0.02, 0.02)
+		var hand := from + to * 1.08
+		_sleeve(s, from, hand, Vector3(f * 0.14, -0.12, -0.04), INK)
 		hands[f] = hand
 	_prop(s, pose, hands)
 	return s
 
 
+## A narrow band from the neck down the front: the one badge, its end torn.
+static func _stole(s: Set, robe: Robe) -> void:
+	var last := []
+	for i in 6:
+		var t := i / 5.0
+		var h := lerpf(1.40, 0.62, t)
+		var a := PI * 0.5 + 0.30 - 0.10 * t
+		var w := lerpf(0.11, 0.17, t)
+		var out := 0.14 * (1.0 - t)
+		var row := [robe.skin(h, a - w, out) + Vector3(0, 0, 0.04), robe.skin(h, a + w, out) + Vector3(0, 0, 0.04)]
+		if i and i != 2:
+			s.trim.quad(last[0], row[0], row[1], last[1], FOE, robe.middle(1.0))
+		last = row
+	for k in 2:
+		var low: Vector3 = last[k].lerp(last[1 - k], 0.18)
+		s.trim.tri(last[0].lerp(last[1], 0.5 * k), last[0].lerp(last[1], 0.5 + 0.5 * k), low + Vector3(0, -0.10 - 0.07 * k, 0.02), FOE, robe.middle(1.0))
+
+
 static func _head(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> void:
-	var cloth: Color = pose.get("cloth", INK)
+	# It looks up out of the shoulders.
+	var out := Vector3(float(pose.get("turn", 0.0)), float(pose.get("nod", 0.42)), 1.0).normalized()
+	var across := Vector3.UP.cross(out).normalized()
+	var up := out.cross(across)
 	match String(pose.get("hood", "cowl")):
 		"cowl":
-			s.dark.tube([neck + Vector3(0, -0.12, 0), neck + Vector3(0, 0.06, 0), head, head + Vector3(0, 0.21, -0.04), head + Vector3(0, 0.36, -0.20), head + Vector3(0, 0.22, -0.44)], [0.36, 0.22, 0.26, 0.22, 0.12, 0.02], cloth, 9)
-			_face(s, head + Vector3(0, -0.02, 0.21), 1.0)
+			_cowl(s, head, out, across, up)
 		"bald":
-			s.dark.tube([neck + Vector3(0, -0.14, 0), neck + Vector3(0, 0.04, 0), neck + Vector3(0, 0.12, 0)], [0.38, 0.27, 0.18], cloth, 9)
-			s.pale.tube([neck + Vector3(0, 0.04, 0.02), head + Vector3(0, -0.06, 0.02), head + Vector3(0, 0.12, 0), head + Vector3(0, 0.23, -0.02)], [0.12, 0.19, 0.18, 0.05], LINEN, 8)
-			s.dark.tube(_ring(head + Vector3(0, 0.10, -0.01), 0.17), _same(0.06, 9), INK, 4)
-			_eyes(s, head + Vector3(0, 0.0, 0.2), 0.9)
+			_monk(s, neck, head, out, across, up)
 		"cone":
-			# The penitent's point: tall, with two holes in it.
-			var tall: float = pose.get("tall", 0.95)
-			var bend: Vector3 = pose.get("bend", Vector3(0, 0, -0.12))
-			var cap: Color = pose.get("cap", WHITE)
-			var into: Block = s.dark if cap == INK else s.pale
-			into.tube([neck + Vector3(0, -0.26, 0.02), neck + Vector3(0, 0.02, 0.02), head, head + Vector3(0, 0.22, 0) + bend * 0.2, head + Vector3(0, tall * 0.62, 0) + bend * 0.6, head + Vector3(0, tall, 0) + bend], [0.40, 0.30, 0.25, 0.20, 0.10, 0.012], cap, 10)
-			for f: float in [-1.0, 1.0]:
-				var eye: Block = s.pale if cap == INK else s.dark
-				eye.tri(head + Vector3(f * 0.19, 0.13, 0.22), head + Vector3(f * 0.04, 0.03, 0.31), head + Vector3(f * 0.17, -0.04, 0.25), WHITE if cap == INK else INK, head)
-			if pose.get("cross", false):
-				s.pale.box(head + Vector3(0, tall * 0.44, 0.21) + bend * 0.4, Vector3(0.07, 0.42, 0.04), Basis.IDENTITY, WHITE)
-				s.pale.box(head + Vector3(0, tall * 0.52, 0.21) + bend * 0.4, Vector3(0.26, 0.07, 0.04), Basis.IDENTITY, WHITE)
+			_penitent(s, neck, head, pose)
+		"hook":
+			_hook(s, neck, head, pose)
 
 
-static func _face(s: Set, at: Vector3, size: float) -> void:
-	var heart := at - Vector3(0, 0, 1)
-	s.pale.quad(at + Vector3(-0.15, 0.10, 0.02) * size, at + Vector3(0.15, 0.10, 0.02) * size, at + Vector3(0.10, -0.12, 0.06) * size, at + Vector3(-0.10, -0.12, 0.06) * size, LINEN, heart)
-	s.pale.tri(at + Vector3(0.10, -0.12, 0.06) * size, at + Vector3(-0.10, -0.12, 0.06) * size, at + Vector3(0, -0.24, 0.04) * size, LINEN, heart)
-	_eyes(s, at, size)
+## A deep hood that comes to a point and falls back, and a hole for a face.
+static func _cowl(s: Set, head: Vector3, out: Vector3, across: Vector3, up: Vector3) -> void:
+	var rings := []
+	for r: Array in [[-0.02, -0.34, 0.31, 0.27], [0.0, -0.14, 0.36, 0.33], [0.02, 0.04, 0.345, 0.335], [0.02, 0.20, 0.27, 0.28], [-0.03, 0.36, 0.17, 0.19], [-0.15, 0.50, 0.08, 0.09], [-0.33, 0.54, 0.012, 0.012]]:
+		rings.append([head + out * r[0] + up * r[1] + across * 0.05 * maxf(0.0, r[1]), across, out, r[2], r[3]])
+	Knife.loft(s.dark, rings, INK, 12, false)
+	# The hole: a hem with the light on its upper edge, gone under the chin.
+	var hole := func(k: int, grow: float) -> Vector3:
+		var a := TAU * k / 14
+		var y := sin(a)
+		return head + across * cos(a) * 0.205 * grow + up * (y * 0.225 * grow - 0.03 + 0.05 * maxf(0.0, y) * (1.0 - absf(cos(a)))) + out * (0.40 - 0.13 * absf(cos(a)) * grow - 0.06 * maxf(0.0, y))
+	var deep := head + out * 0.395 - up * 0.02
+	for k in 14:
+		var n := (k + 1) % 14
+		s.trim.tri(deep, hole.call(k, 1.0), hole.call(n, 1.0), INK, head)
+		if k in [10, 11, 12] or k == 2:
+			continue
+		var thick: float = 0.26 if k < 8 else 0.14
+		s.trim.quad(hole.call(k, 1.0), hole.call(n, 1.0), hole.call(n, 1.0 + thick * (1.0 if k != 1 else 0.3)), hole.call(k, 1.0 + thick), BONE, head)
+	_slits(s, deep + out * 0.025, out, across, up)
+	# One cut up the side of the point.
+	Knife.nick(s.trim, head + across * 0.28 + up * 0.10 + out * 0.14, head + across * 0.07 + up * 0.46 - out * 0.10, (across + up * 0.5 + out * 0.4).normalized(), 0.075, BONE, (across + up) * 0.04)
 
 
-static func _eyes(s: Set, at: Vector3, size: float) -> void:
+## Eyes in the dark: two slits, one lower than the other.
+static func _slits(s: Set, at: Vector3, out: Vector3, across: Vector3, up: Vector3) -> void:
 	for f: float in [-1.0, 1.0]:
-		s.dark.tri(at + Vector3(f * 0.14, 0.08, 0.10) * size, at + Vector3(f * 0.03, 0.02, 0.12) * size, at + Vector3(f * 0.11, -0.02, 0.10) * size, INK, at - Vector3(0, 0, 1))
+		var c := at + across * f * 0.085 + up * (0.02 + 0.015 * f)
+		Knife.nick(s.trim, c - across * f * 0.07 - up * 0.035, c + across * f * 0.07 + up * 0.03, out, 0.065, BONE)
 
 
-static func _sleeve(s: Set, from: Vector3, hand: Vector3, bend: Vector3, cloth: Color, trim: Color) -> void:
+static func _monk(s: Set, neck: Vector3, head: Vector3, out: Vector3, across: Vector3, up: Vector3) -> void:
+	# The thrown back cowl is a roll of cloth under the jaw.
+	var roll := []
+	for k in 9:
+		var a := TAU * k / 8
+		roll.append(neck + Vector3(cos(a) * 0.27, 0.02 + 0.05 * sin(a + 3.6), sin(a) * 0.25))
+	s.dark.tube(roll, Knife.same(0.12, 9), INK, 6)
+	var c := head + up * 0.02
+	Knife.loft(s.pale, [[c - up * 0.24 + out * 0.10, across, out, 0.10, 0.10], [c - up * 0.10 + out * 0.03, across, out, 0.18, 0.20], [c + up * 0.06, across, out, 0.205, 0.235], [c + up * 0.19 - out * 0.03, across, out, 0.14, 0.16], [c + up * 0.24 - out * 0.03, across, out, 0.02, 0.02]], LINEN, 10)
+	# Hair in a broken ring round the crown.
+	for k in 11:
+		if k == 4:
+			continue
+		var a := TAU * k / 11 + 0.15
+		var d := across * cos(a) + out * sin(a)
+		var long: float = [0.16, 0.22, 0.13, 0.19][k % 4] * (0.7 if sin(a) > 0.4 else 1.1)
+		var root := c + up * 0.15 - out * 0.02 + d * 0.135
+		var w := (across * -sin(a) + out * cos(a)) * 0.085
+		s.trim.tri(root - w + d * 0.05, root + w + d * 0.05, c + up * (0.12 - long) + d * 0.235, INK, c)
+		s.trim.tri(root - w + d * 0.05, root + w + d * 0.05, root + up * 0.05 - d * 0.035, INK, c)
+	for f: float in [-1.0, 1.0]:
+		# Sockets and a gaping mouth: he is at the end of his strength.
+		s.trim.gem(c + out * 0.19 + across * f * 0.088 + up * 0.015, (out + across * f * 0.3).normalized(), 0.062, INK)
+		s.pale.gem(c + across * f * 0.215 - up * 0.02, (across * f).normalized(), 0.055, LINEN)
+	var mouth := c + out * 0.205 - up * 0.12
+	s.trim.tri(mouth - across * 0.07 + up * 0.01, mouth + across * 0.07 + up * 0.02, mouth - up * 0.12 - out * 0.01 + across * 0.01, INK, c)
+
+
+## The penitent's hood: a tall crooked point of bone cloth with two black holes.
+static func _penitent(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> void:
+	var tall: float = pose.get("tall", 1.0)
+	var bend: Vector3 = pose.get("bend", Vector3(0.10, 0, -0.16))
+	var tip := head + Vector3(0, tall, 0) + bend
+	var kink := head + Vector3(0, tall * 0.62, 0) + bend * 0.45 + Vector3(-0.05, 0, 0.02)
+	var x := Vector3.RIGHT
+	var z := Vector3.BACK
+	Knife.loft(s.pale, [[neck + Vector3(0, -0.20, 0.06), x, z, 0.34, 0.33], [neck + Vector3(0, -0.02, 0.04), x, z, 0.29, 0.28], [head + Vector3(0, 0.04, 0), x, z, 0.27, 0.27],
+		[head + Vector3(0, 0.24, 0) + bend * 0.1, x, z, 0.21, 0.21], [kink, x, z, 0.12, 0.12], [tip, x, z, 0.03, 0.03]], LINEN, 10)
+	for f: float in [-1.0, 1.0]:
+		var eye := head + Vector3(f * 0.11, 0.10 + 0.02 * f, 0.255)
+		s.trim.gem(eye, Vector3(f * 0.3, 0.3, 1.0).normalized(), 0.085, INK)
+		s.trim.tri(eye + Vector3(-0.045, -0.03, 0.02), eye + Vector3(0.045, -0.03, 0.02), eye + Vector3(f * 0.03, -0.24, 0.03), INK, head)
+	# The shaded side is hatched, the cloth's edge is notched.
+	for k in 4:
+		var t: float = [0.02, 0.20, 0.34, 0.60][k]
+		var r := lerpf(0.275, 0.12, t)
+		var at := head + Vector3(0, tall * t, 0) + bend * t * 0.6
+		Knife.nick(s.trim, at + Vector3(-r * 0.98, 0.10, -r * 0.1), at + Vector3(-r * 0.45, -0.02, r * 0.88), Vector3(-0.8, 0.2, 0.5).normalized(), [0.07, 0.05, 0.075, 0.05][k], INK)
+	for k in 8:
+		if k % 3 == 1:
+			continue
+		var a := TAU * k / 8 + 0.2
+		var low := neck + Vector3(cos(a) * 0.36, -0.22, 0.06 + sin(a) * 0.35)
+		s.trim.tri(low + Vector3(-sin(a), 0, cos(a)) * 0.08, low - Vector3(-sin(a), 0, cos(a)) * 0.08, low + Vector3(0, 0.15, 0), INK, neck)
+
+
+## The Inquisitor's: a steeple of black cloth that crooks over to one
+## side like a snuffer, clear of the face.
+static func _hook(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> void:
+	var bend: Vector3 = pose.get("bend", Vector3.ZERO)
+	var nods: float = pose.get("droop", 1.0)
+	var path := [neck + Vector3(0, -0.10, 0.02), head + Vector3(0, -0.02, -0.01), head + Vector3(0, 0.26, -0.05), head + Vector3(0.0, 0.56, -0.10) + bend * 0.3, head + Vector3(0.05, 0.86, -0.14) + bend * 0.6,
+		head + Vector3(0.22, 1.05, -0.15) + bend * 0.8, head + Vector3(0.46, 1.02 - 0.10 * nods, -0.13) + bend * 0.95, head + Vector3(0.64, 0.88 - 0.26 * nods, -0.08) + bend, head + Vector3(0.68, 0.72 - 0.34 * nods, -0.04) + bend]
+	var widths := [0.40, 0.34, 0.30, 0.25, 0.21, 0.17, 0.12, 0.07, 0.015]
+	s.dark.tube(path, widths, INK, 12)
+	# The cut runs up its side and over the crook.
+	var ridge := []
+	var outs := []
+	for i in range(1, 8):
+		var along: Vector3 = ((path[i + 1] as Vector3) - path[i - 1]).normalized()
+		var away := (Vector3.BACK.cross(along) + Vector3.BACK * 0.8).normalized()
+		away = (away - along * away.dot(along)).normalized()
+		ridge.append(path[i] + away * float(widths[i]))
+		outs.append(away)
+	Knife.sliver(s.trim, ridge, outs, 0.15, BONE)
+	Knife.nick(s.trim, head + Vector3(0.28, 0.10, 0.10), head + Vector3(0.23, 0.60, 0.04) + bend * 0.3, Vector3(0.9, 0.1, 0.4).normalized(), 0.07, BONE)
+	# Two slits, long and unequal.
+	for f: float in [-1.0, 1.0]:
+		var c := head + Vector3(f * 0.15, 0.10 + 0.02 * f, 0.29)
+		Knife.nick(s.trim, c + Vector3(-f * 0.11, -0.07, 0.05), c + Vector3(f * 0.13, 0.07, -0.03), Vector3(f * 0.25, 0.35, 1.0).normalized(), 0.125 + 0.02 * f, BONE)
+	# His collar: a stiff bone crescent, broken at one side.
+	var c := neck + Vector3(0, -0.06, 0.0)
+	for k in 7:
+		if k == 6:
+			continue
+		var a := lerpf(-0.25, PI + 0.25, k / 6.0) + PI
+		var b := lerpf(-0.25, PI + 0.25, (k + 1) / 6.0) + PI
+		var r1: float = [0.44, 0.52, 0.56, 0.57, 0.54, 0.46][k]
+		var r2: float = [0.52, 0.56, 0.57, 0.54, 0.46, 0.43][k]
+		s.trim.quad(c + Vector3(cos(a) * 0.43, 0, sin(a) * 0.43), c + Vector3(cos(b) * 0.43, 0, sin(b) * 0.43), c + Vector3(cos(b) * r2, 0.06, sin(b) * r2), c + Vector3(cos(a) * r1, 0.06, sin(a) * r1), BONE, c - Vector3(0, 1, 0))
+
+
+## A sleeve hangs open from the arm, and the hand is as big as a face.
+static func _sleeve(s: Set, from: Vector3, hand: Vector3, bend: Vector3, cloth: Color) -> void:
 	var elbow := (from + hand) * 0.5 + bend
 	var along := (hand - elbow).normalized()
-	s.dark.tube([from + Vector3(0, 0.06, 0), elbow, hand - along * 0.10], [0.16, 0.14, 0.20], cloth, 7)
-	s.pale.tube([hand - along * 0.13, hand - along * 0.07], [0.205, 0.215], trim, 7)
-	s.pale.tube([hand - along * 0.08, hand + along * 0.10], [0.085, 0.07], LINEN, 5)
+	var wrist := hand - along * 0.10
+	var path := [from + Vector3(0, 0.06, 0) - (elbow - from).normalized() * 0.08, elbow, elbow.lerp(wrist, 0.6), wrist]
+	var rings := []
+	for i in 4:
+		var way: Vector3 = (path[mini(i + 1, 3)] - path[maxi(i - 1, 0)]).normalized()
+		var side := way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.BACK).normalized()
+		var w: float = [0.20, 0.17, 0.18, 0.21][i]
+		var hang: float = [0.0, 0.05, 0.12, 0.20][i]
+		rings.append([path[i] + Vector3.DOWN * hang, side, side.cross(way), w, w + hang])
+	var skin := Knife.loft(s.dark, rings, cloth, 9, false)
+	var mouth := wrist + Vector3.DOWN * 0.16
+	for k in 9:
+		var p: Vector3 = skin[3][k]
+		var q: Vector3 = skin[3][(k + 1) % 9]
+		s.dark.tri(mouth - along * 0.12, p, q, INK, mouth - along)
+		# A bone edge on the upper half of the cuff.
+		if (p + q).y * 0.5 > mouth.y + 0.05:
+			s.trim.quad(p + along * 0.012, q + along * 0.012, q.lerp(mouth, 0.16) + along * 0.03, p.lerp(mouth, 0.16) + along * 0.03, BONE, mouth - along)
+	var sideways := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.BACK).normalized()
+	s.pale.tube([wrist - along * 0.08, wrist + along * 0.05, hand + along * 0.05], [0.07, 0.115, 0.09], LINEN, 6)
+	for k in 3:
+		var root := hand + along * 0.03 + sideways * (0.075 * (k - 1))
+		s.pale.tube([root, root + along * 0.12 + sideways * 0.02 * (k - 1), root + along * (0.16 + 0.03 * (k % 2)) + Vector3.DOWN * 0.10], [0.045, 0.045, 0.018], LINEN, 4)
 
 
 static func _prop(s: Set, pose: Dictionary, hands: Dictionary) -> void:
@@ -150,72 +302,101 @@ static func _prop(s: Set, pose: Dictionary, hands: Dictionary) -> void:
 	match String(pose.get("prop", "")):
 		"censer":
 			var pot := right + (pose.get("swing", Vector3(0, -0.8, 0.2)) as Vector3)
-			s.pale.tube([right, right.lerp(pot, 0.5) + Vector3(0, -0.04, 0), pot], [0.03, 0.025, 0.03], BONE, 4)
-			s.pale.tube([pot + Vector3(0, 0.26, 0), pot + Vector3(0, 0.14, 0), pot, pot + Vector3(0, -0.17, 0), pot + Vector3(0, -0.24, 0)], [0.02, 0.16, 0.21, 0.15, 0.03], LIT, 7)
-			s.pale.tube(_ring(pot, 0.20), _same(0.04, 9), BONE, 3)
-		"candle":
-			s.pale.tube([right + Vector3(0, -0.3, 0.02), right + Vector3(0, 0.62, 0.02)], [0.07, 0.06], WHITE, 6)
-			s.pale.tube([right + Vector3(0, 0.62, 0.02), right + Vector3(0, 0.78, 0.02), right + Vector3(0.05 * float(pose.get("flick", 1.0)), 1.12, 0.02)], [0.03, 0.12, 0.005], LIT, 6)
-		"halberd":
-			var up: Vector3 = (pose.get("aim", Vector3(0.05, 1, 0.1)) as Vector3).normalized()
-			var tip := right + up * 1.35
-			s.dark.tube([right - up * 0.9, tip], [0.05, 0.045], DARK, 5)
-			var flat := up.cross(Vector3.BACK).normalized() if absf(up.z) < 0.8 else Vector3.RIGHT
-			var out := up.cross(flat)
-			s.pale.tube([tip, tip + up * 0.18, tip + up * 0.66], [0.05, 0.10, 0.005], WHITE, 4)
 			for f: float in [-1.0, 1.0]:
-				s.pale.quad(tip + up * 0.12 + flat * 0.05, tip + up * 0.18 + flat * 0.48, tip - up * 0.26 + flat * 0.40, tip - up * 0.14 + flat * 0.05, WHITE, tip - out * f)
-				s.pale.tri(tip + up * 0.06 - flat * 0.04, tip - flat * 0.36, tip - up * 0.12 - flat * 0.04, WHITE, tip - out * f)
-				s.pale.quad(tip - up * 0.3 - flat * 0.06, tip - up * 0.3 + flat * 0.06, tip - up * 0.55 + flat * 0.18, tip - up * 0.57 - flat * 0.18, FOE, tip - out * f)
+				s.pale.tube([right, right.lerp(pot, 0.5) + Vector3(f * 0.07, -0.02, 0), pot + Vector3(f * 0.14, 0.16, 0)], [0.026, 0.026, 0.03], BONE, 4)
+			s.dark.tube([pot + Vector3(0, 0.34, 0), pot + Vector3(0, 0.20, 0), pot + Vector3(0, 0.02, 0), pot + Vector3(0, -0.17, 0), pot + Vector3(0, -0.28, 0)], [0.03, 0.20, 0.27, 0.20, 0.05], INK, 8)
+			for k in 5:
+				# It glows through the cuts in it.
+				var a := TAU * k / 5 + 0.4
+				var d := Vector3(cos(a), 0, sin(a))
+				Knife.nick(s.trim, pot + d * 0.25 + Vector3(0, -0.10, 0), pot + d * 0.20 + Vector3(0, 0.22, 0), (d + Vector3.UP * 0.3).normalized(), [0.13, 0.08, 0.12, 0.10, 0.07][k], FOE)
+		"candle":
+			var foot := right + Vector3(0, -0.34, 0.02)
+			var mid := right + Vector3(0.05, 0.20, 0.0)
+			var top := right + Vector3(-0.02, 0.64, 0.04)
+			s.pale.tube([foot, mid, top], [0.10, 0.085, 0.095], BONE, 7)
+			for k in 3:
+				var a := 0.6 + k * 2.1
+				s.pale.tube([top + Vector3(cos(a) * 0.08, 0.0, sin(a) * 0.08), top + Vector3(cos(a) * 0.12, -0.16 - 0.10 * k, sin(a) * 0.12)], [0.05, 0.02], BONE, 4)
+			var sway := 0.10 * float(pose.get("flick", 1.0))
+			s.pale.tube([top, top + Vector3(0, 0.12, 0), top + Vector3(sway, 0.30, 0), top + Vector3(sway * 2.0, 0.54, 0)], [0.04, 0.13, 0.09, 0.005], BONE, 6)
+			Knife.nick(s.trim, top + Vector3(0, 0.08, 0.14), top + Vector3(sway, 0.36, 0.09), Vector3(0, 0.3, 1).normalized(), 0.08, FOE)
+		"halberd":
+			_halberd(s, right, (pose.get("aim", Vector3(0.05, 1, 0.1)) as Vector3).normalized())
 		"staff":
 			var up: Vector3 = (pose.get("aim", Vector3(0.0, 1, 0.1)) as Vector3).normalized()
 			var base := right - up * float(pose.get("grip", 1.15))
 			cross_staff(s, base, base + up * 2.7)
 		"rope":
-			s.pale.tube([right, left], [0.05, 0.05], LINEN, 4)
+			s.pale.tube([right, left], [0.055, 0.055], LINEN, 4)
 		"book":
 			var at := left + Vector3(-0.06, 0.06, 0.1)
 			for f: float in [-1.0, 1.0]:
-				s.pale.quad(at, at + Vector3(0, -0.05, 0.40), at + Vector3(f * 0.36, 0.08, 0.42), at + Vector3(f * 0.36, 0.10, 0.0), WHITE, at - Vector3(0, 1, 0))
-				s.dark.quad(at + Vector3(0, -0.03, -0.03), at + Vector3(0, -0.08, 0.44), at + Vector3(f * 0.40, 0.05, 0.46), at + Vector3(f * 0.40, 0.07, -0.03), INK, at + Vector3(0, 1, 0))
+				s.dark.quad(at + Vector3(0, -0.03, -0.05), at + Vector3(0, -0.08, 0.48), at + Vector3(f * 0.46, 0.05, 0.50), at + Vector3(f * 0.46, 0.07, -0.05), INK, at + Vector3(0, 1, 0))
+				s.trim.quad(at + Vector3(0, 0.01, 0.02), at + Vector3(0, -0.03, 0.42), at + Vector3(f * 0.36, 0.10, 0.43), at + Vector3(f * 0.36, 0.12, 0.02), BONE, at - Vector3(0, 1, 0))
+				for k in 3:
+					var z := 0.10 + 0.11 * k
+					Knife.nick(s.trim, at + Vector3(f * 0.07, 0.05, z), at + Vector3(f * (0.32 - 0.07 * k), 0.12, z), Vector3.UP, 0.045, INK)
 
 
-## A processional cross: square ends, cut through, rays between its arms.
+static func _halberd(s: Set, grip: Vector3, up: Vector3) -> void:
+	var tip := grip + up * 1.30
+	s.dark.tube([grip - up * 0.95, grip, tip + up * 0.30], [0.06, 0.055, 0.05], DARK, 5)
+	var flat := up.cross(Vector3.BACK).normalized() if absf(up.z) < 0.8 else Vector3.RIGHT
+	var out := up.cross(flat)
+	s.pale.tube([tip + up * 0.22, tip + up * 0.36, tip + up * 0.80], [0.05, 0.10, 0.005], BONE, 4)
+	# A cleaver of a blade: black, its edge in the enemy's ink.
+	var heel := [tip - up * 0.34 + flat * 0.04, tip - up * 0.46 + flat * 0.40, tip - up * 0.10 + flat * 0.62, tip + up * 0.30 + flat * 0.50, tip + up * 0.14 + flat * 0.04]
+	var inner := [tip - up * 0.36 + flat * 0.30, tip - up * 0.08 + flat * 0.42, tip + up * 0.20 + flat * 0.36]
+	for f: float in [-1.0, 1.0]:
+		var d := out * 0.035 * f
+		for k in range(1, 4):
+			s.dark.tri(heel[0] + d, heel[k] + d, heel[k + 1] + d, INK, tip - out * f)
+		for k in 2:
+			s.trim.quad(heel[k + 1] + d * 1.6, heel[k + 2] + d * 1.6, inner[k + 1] + d * 1.6, inner[k] + d * 1.6, FOE, tip - out * f)
+		s.dark.tri(tip + up * 0.04, tip - flat * 0.42 - up * 0.16, tip - up * 0.20, INK, tip - out * f)
+	for k in 4:
+		s.dark.quad(heel[k] - out * 0.035, heel[k] + out * 0.035, heel[k + 1] + out * 0.035, heel[k + 1] - out * 0.035, INK, tip + flat * 0.2)
+
+
+## His cross: rough timber, the arms of unequal length, one hanging; bone on the
+## face that meets the light, the enemy's ink along the edge it strikes with.
 static func cross_staff(s: Set, low: Vector3, high: Vector3, size := 1.0) -> void:
 	var up := (high - low).normalized()
-	s.dark.tube([low, high - up * 0.5 * size], [0.06 * size, 0.05 * size], DARK, 6)
 	var side := Vector3.RIGHT
 	var turn := Basis(side, up, side.cross(up)).orthonormalized()
-	s.pale.tube([high - up * 1.0 * size, high - up * 0.92 * size], [0.12 * size, 0.12 * size], FOE, 6)
-	s.pale.box(high - up * 0.28 * size, Vector3(0.17, 1.0, 0.11) * size, turn, WHITE)
-	s.pale.box(high - up * 0.14 * size, Vector3(0.86, 0.17, 0.11) * size, turn, WHITE)
-	for e: Vector3 in [Vector3(0.45, -0.14, 0), Vector3(-0.45, -0.14, 0), Vector3(0, 0.28, 0)]:
-		s.pale.box(high + turn * (e * size), Vector3(0.26, 0.26, 0.13) * size, turn, WHITE)
-	for k in 4:
-		var a := PI * 0.25 + PI * 0.5 * k
-		var c := high - up * 0.14 * size
-		var d := turn * Vector3(cos(a), sin(a), 0)
-		var w := turn * Vector3(-sin(a), cos(a), 0) * 0.07 * size
+	s.dark.tube([low, low.lerp(high, 0.5) + turn.x * 0.04, high - up * 0.7 * size], [0.075 * size, 0.07 * size, 0.085 * size], INK, 7)
+	Knife.nick(s.trim, low + up * 0.5 + turn.z * 0.07, low.lerp(high, 0.62) + turn.z * 0.08, turn.z, 0.06 * size, BONE)
+	var hub := high - up * 0.18 * size
+	# Each limb: root, end, half widths. The ends are splintered.
+	for limb: Array in [[Vector3(0, -0.62, 0), Vector3(0.02, 0.56, 0), 0.15, 0.13], [Vector3(-0.06, 0.03, 0.03), Vector3(0.78, 0.12, 0.05), 0.15, 0.13], [Vector3(0.06, 0.04, 0.03), Vector3(-0.64, -0.10, 0.05), 0.15, 0.12]]:
+		var a: Vector3 = hub + turn * (limb[0] * size)
+		var b: Vector3 = hub + turn * (limb[1] * size)
+		var along := (b - a).normalized()
+		var across := along.cross(turn.z).normalized()
+		var deep := turn.z * 0.07 * size
+		var w0: float = limb[2] * size
+		var w1: float = limb[3] * size
 		for f: float in [-1.0, 1.0]:
-			s.pale.tri(c + d * 0.1 * size - w, c + d * 0.1 * size + w, c + d * 0.5 * size, LIT, c - turn.z * f)
-
-
-static func _ring(at: Vector3, r: float, n := 8) -> Array:
-	var out := []
-	for k in n + 1:
-		out.append(at + Vector3(cos(TAU * k / n) * r, 0, sin(TAU * k / n) * r))
-	return out
-
-
-static func _same(w: float, n: int) -> Array:
-	var out := []
-	for k in n:
-		out.append(w)
-	return out
+			var d := deep * f
+			s.dark.quad(a - across * w0 + d, a + across * w0 + d, b + across * w1 + d, b - across * w1 + d, INK, (a + b) * 0.5 - d)
+			for k in 3:
+				var c := lerpf(-1.0, 1.0, (k + 0.5) / 3.0) * w1
+				s.dark.tri(b + across * (c - w1 * 0.33) + d, b + across * (c + w1 * 0.33) + d, b + across * (c + 0.02) + along * [0.10, 0.22, 0.06][k] * size + d, INK, a - d * 4.0)
+			s.dark.quad(a + across * w0 * f - deep, a + across * w0 * f + deep, b + across * w1 * f + deep, b + across * w1 * f - deep, INK, (a + b) * 0.5)
+			# Grain, and the edge that burns.
+			Knife.nick(s.trim, a.lerp(b, 0.06) + d * 1.1 - across * w0 * 0.22, a.lerp(b, 1.02) + d * 1.1 - across * w1 * 0.16, turn.z * f, 0.115 * size, BONE)
+			s.trim.tri(a.lerp(b, 0.28) + across * w0 * 0.95 + d * 1.15, a.lerp(b, 0.62) + across * w1 * 0.45 + d * 1.15, b + across * w1 * 0.98 + d * 1.15, FOE, a - d * 4.0)
+	# Rope round the middle.
+	for k in 3:
+		s.trim.tube([hub - turn * Vector3(0.17, 0.10 - 0.09 * k, -0.10) * size, hub + turn * Vector3(0.16 - 0.04 * k, 0.12 - 0.11 * k, 0.12) * size], [0.035 * size, 0.035 * size], INK, 4)
 
 
 # ------------------------------------------------------------------ who there is
-const WALK := [{"step": 0.9, "lean": 0.10, "bob": 0.0}, {"step": 0.2, "lean": 0.07, "bob": 0.08}, {"step": -0.9, "lean": 0.10, "bob": 0.0}, {"step": -0.2, "lean": 0.07, "bob": 0.08}]
+const WALK := [{"step": 0.9, "lean": 0.16, "bob": 0.0}, {"step": 0.2, "lean": 0.10, "bob": 0.08}, {"step": -0.9, "lean": 0.16, "bob": 0.0}, {"step": -0.2, "lean": 0.10, "bob": 0.08}]
+## The Inquisitor: a bent black steeple with a train, and his cross.
+const HIM := {"hood": "hook", "stole": true, "wide": 1.06, "train": 0.55, "cape": 1.06, "lean": 0.16,
+	"folds": [[0.04, 1.0, 1.02, 1.28, 0.15], [0.10, 2.35, 0.66, 2.1, 0.09], [0.06, 0.1, 0.80, 0.35, 0.11], [0.03, 3.5, 0.9, 3.25, 0.13], [0.03, 4.3, 1.06, 4.6, 0.16], [0.04, 5.0, 0.62, 4.98, 0.10], [0.06, 5.7, 0.9, 5.4, 0.10]]}
 
 
 static func _with(base: Dictionary, more: Dictionary) -> Dictionary:
@@ -230,45 +411,56 @@ static func list() -> Dictionary:
 	for k in 4:
 		var w: Dictionary = WALK[k]
 		var bob: float = w.bob
-		# Bearers: one shoulder under the pole, and both hands on it.
-		all["bear%d" % k] = _with(w, {"hood": "bald", "lean": 0.22, "left": Vector3(0.0, 0.38, 0.16), "right": Vector3(0.30, 0.20, 0.30), "bob": bob * 0.6})
-		all["heave%d" % k] = _with(w, {"hood": "bald", "lean": 0.42, "left": Vector3(0.0, 0.36, 0.2), "right": Vector3(0.3, 0.18, 0.4), "bob": -0.10 + bob, "side": 0.1 if k < 2 else -0.1})
-		var swing: Vector3 = [Vector3(-0.62, -0.48, 0.25), Vector3(0.0, -0.82, 0.30), Vector3(0.62, -0.48, 0.30), Vector3(0.0, -0.82, 0.25)][k]
-		all["censer%d" % k] = _with(w, {"hood": "cowl", "prop": "censer", "right": Vector3(-0.24, 0.12, 0.36), "swing": swing, "left": Vector3(-0.16, -0.3, 0.32), "stole": true})
-		all["candle%d" % k] = _with(w, {"hood": "cowl", "prop": "candle", "right": Vector3(0.20, -0.12, 0.42), "left": Vector3(-0.22, -0.22, 0.42), "flick": 1.0 if k % 2 else -1.0})
-		all["pike%d" % k] = _with(w, {"hood": "cone", "prop": "halberd", "right": Vector3(-0.08, -0.20, 0.34), "left": Vector3(-0.30, -0.05, 0.42), "aim": Vector3(0.1, 1, 0.18)})
-		all["pull%d" % k] = _with(w, {"hood": "cone", "lean": 0.62, "bob": -0.06 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0, -0.1, -0.35)})
+		# Bearers: one shoulder under the pole, the head pushed aside by it, both hands up.
+		all["bear%d" % k] = _with(w, {"hood": "bald", "lean": 0.34, "left": Vector3(0.04, 0.36, 0.20), "right": Vector3(0.34, 0.22, 0.36), "bob": bob * 0.6 - 0.06, "side": -0.10, "nod": 0.1, "wide": 1.06})
+		all["heave%d" % k] = _with(w, {"hood": "bald", "lean": 0.62, "left": Vector3(0.0, 0.34, 0.2), "right": Vector3(0.3, 0.16, 0.42), "bob": -0.16 + bob, "side": 0.06 if k < 2 else -0.20, "nod": 0.6, "wide": 1.08, "turn": 0.2 if k < 2 else -0.2})
+		var swing: Vector3 = [Vector3(-0.72, -0.50, 0.25), Vector3(0.0, -0.86, 0.34), Vector3(0.72, -0.50, 0.34), Vector3(0.0, -0.86, 0.25)][k]
+		all["censer%d" % k] = _with(w, {"hood": "cowl", "prop": "censer", "right": Vector3(-0.26, 0.14, 0.42), "swing": swing, "left": Vector3(-0.16, -0.3, 0.32), "side": [0.08, 0.0, -0.08, 0.0][k]})
+		all["candle%d" % k] = _with(w, {"hood": "cowl", "prop": "candle", "right": Vector3(0.20, -0.10, 0.46), "left": Vector3(-0.22, -0.20, 0.46), "flick": 1.0 if k % 2 else -1.0, "lean": 0.22, "nod": 0.3})
+		all["pike%d" % k] = _with(w, {"hood": "cone", "prop": "halberd", "right": Vector3(-0.10, -0.18, 0.38), "left": Vector3(-0.30, -0.02, 0.44), "aim": Vector3(-0.22, 1, 0.10)})
+		all["pull%d" % k] = _with(w, {"hood": "cone", "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
 		# The censer thrown round the head: what the escort fights with.
 		var a := TAU * k / 4
-		all["whirl%d" % k] = {"hood": "cowl", "prop": "censer", "right": Vector3(0.1, 0.48, 0.1), "swing": Vector3(cos(a) * 1.25, 0.1, sin(a) * 1.25), "left": Vector3(0.25, 0.1, 0.2), "stole": true, "lean": -0.06, "side": cos(a) * -0.12}
-	all["pike_up"] = {"hood": "cone", "prop": "halberd", "right": Vector3(-0.1, 0.45, -0.15), "left": Vector3(-0.3, 0.3, 0.2), "aim": Vector3(-0.3, 1, -0.7), "lean": -0.2, "step": 0.8}
-	all["pike_cut"] = {"hood": "cone", "prop": "halberd", "right": Vector3(0.05, -0.1, 0.55), "left": Vector3(-0.15, -0.3, 0.6), "aim": Vector3(0.15, 0.1, 1.0), "lean": 0.35, "step": 1.0, "bend": Vector3(0, 0, -0.3)}
-	all["kneel"] = {"hood": "bald", "kneel": 1.0, "lean": 0.35, "left": Vector3(-0.22, 0.05, 0.45), "right": Vector3(0.22, 0.05, 0.45)}
+		all["whirl%d" % k] = {"hood": "cowl", "prop": "censer", "right": Vector3(0.1, 0.48, 0.1), "swing": Vector3(cos(a) * 1.35, 0.14, sin(a) * 1.35), "left": Vector3(0.38, 0.06, 0.2), "lean": -0.06 - 0.2 * sin(a), "side": cos(a) * -0.26, "step": 0.5 * cos(a)}
+	all["pike_up"] = {"hood": "cone", "prop": "halberd", "right": Vector3(-0.1, 0.45, -0.15), "left": Vector3(-0.3, 0.3, 0.2), "aim": Vector3(-0.4, 1, -0.9), "lean": -0.28, "step": 0.8, "bend": Vector3(0, 0, -0.45)}
+	all["pike_cut"] = {"hood": "cone", "prop": "halberd", "right": Vector3(0.05, -0.1, 0.6), "left": Vector3(-0.15, -0.3, 0.6), "aim": Vector3(0.25, 0.05, 1.0), "lean": 0.62, "step": 1.0, "bend": Vector3(0.1, -0.1, 0.4)}
+	all["kneel"] = {"hood": "bald", "kneel": 1.0, "lean": 0.50, "left": Vector3(-0.22, 0.05, 0.50), "right": Vector3(0.22, 0.05, 0.50), "nod": -0.1}
+	# Spent: down on the knees, hands in the dirt, the head hanging.
+	all["tired_bald"] = {"hood": "bald", "kneel": 1.0, "lean": 0.92, "left": Vector3(0.18, -0.66, 0.36), "right": Vector3(-0.12, -0.62, 0.44), "nod": -0.35, "side": 0.12}
+	all["tired_cowl"] = {"hood": "cowl", "kneel": 1.0, "lean": 0.80, "left": Vector3(0.14, -0.62, 0.40), "right": Vector3(-0.2, -0.60, 0.40), "nod": -0.2, "side": -0.12}
+	all["tired_cone"] = {"hood": "cone", "kneel": 1.0, "lean": 0.86, "left": Vector3(0.16, -0.64, 0.40), "right": Vector3(-0.16, -0.60, 0.36), "bend": Vector3(0.16, -0.40, 0.60), "side": 0.1}
 	for hood: String in ["bald", "cowl", "cone"]:
-		all["fall_" + hood] = {"hood": hood, "lean": -0.5, "left": Vector3(0.45, 0.35, 0.1), "right": Vector3(-0.45, 0.4, 0.0), "step": 0.9, "bend": Vector3(0.2, 0, -0.4)}
+		all["fall_" + hood] = {"hood": hood, "lean": -0.62, "left": Vector3(0.55, 0.40, 0.1), "right": Vector3(-0.5, 0.52, 0.0), "step": 0.9, "bend": Vector3(0.3, -0.1, -0.5), "nod": 0.9}
 	# The ringer: reaches up, hauls, hangs with his whole weight.
-	all["ring0"] = {"hood": "cone", "left": Vector3(-0.16, 0.66, 0.16), "right": Vector3(0.16, 0.74, 0.16), "prop": "rope", "lean": -0.06, "bob": 0.12}
-	all["ring1"] = {"hood": "cone", "left": Vector3(-0.18, 0.10, 0.36), "right": Vector3(0.18, 0.22, 0.36), "prop": "rope", "lean": 0.2, "bob": -0.05}
-	all["ring2"] = {"hood": "cone", "kneel": 0.8, "left": Vector3(-0.18, -0.15, 0.36), "right": Vector3(0.18, 0.0, 0.36), "prop": "rope", "lean": 0.5, "bend": Vector3(0, -0.1, -0.4)}
-	all["ring3"] = {"hood": "cone", "kneel": 0.4, "left": Vector3(-0.18, 0.45, 0.22), "right": Vector3(0.18, 0.55, 0.22), "prop": "rope", "lean": -0.25, "side": 0.14, "bend": Vector3(0.1, 0, 0.2)}
-	# The Inquisitor.
-	var him := {"hood": "cone", "tall": 1.15, "cross": true, "cap": INK, "trim": WHITE, "stole": true, "wide": 1.08}
-	for k in 4:
-		all["inq_walk%d" % k] = _with(_with(him, WALK[k]), {"prop": "staff", "right": Vector3(-0.22, 0.02, 0.36), "aim": Vector3(-0.06, 1, 0.10 if k % 2 else 0.28), "left": Vector3(-0.12, -0.36, 0.30)})
-	all["inq_stand"] = _with(him, {"prop": "staff", "right": Vector3(-0.24, 0.04, 0.34), "left": Vector3(0.10, -0.36, 0.28)})
-	all["inq_raise0"] = _with(him, {"prop": "staff", "right": Vector3(-0.28, 0.46, 0.10), "aim": Vector3(-0.25, 1, -0.1), "left": Vector3(0.40, 0.18, 0.18), "lean": -0.10, "grip": 1.0})
-	all["inq_raise1"] = _with(him, {"prop": "staff", "right": Vector3(-0.10, 0.72, 0.05), "aim": Vector3(-0.1, 1, -0.22), "left": Vector3(0.52, 0.46, 0.05), "lean": -0.24, "grip": 0.8, "bob": 0.06})
-	all["inq_strike"] = _with(him, {"prop": "staff", "right": Vector3(0.05, -0.06, 0.52), "aim": Vector3(0.0, 1, 0.75), "left": Vector3(-0.28, 0.0, 0.5), "lean": 0.42, "step": 0.9, "grip": 0.9})
-	all["inq_cast0"] = _with(him, {"prop": "staff", "right": Vector3(-0.4, -0.05, 0.1), "aim": Vector3(-0.35, 1, -0.2), "left": Vector3(0.36, 0.52, -0.35), "lean": -0.22, "side": 0.12, "step": -0.6})
-	all["inq_cast1"] = _with(him, {"prop": "staff", "right": Vector3(-0.42, -0.1, -0.12), "aim": Vector3(-0.4, 1, -0.4), "left": Vector3(-0.05, 0.16, 0.72), "lean": 0.34, "step": 0.9})
-	all["inq_pull0"] = _with(him, {"right": Vector3(0.12, -0.10, 0.60), "left": Vector3(-0.14, 0.02, 0.48), "lean": -0.16, "step": 0.8})
-	all["inq_pull1"] = _with(him, {"right": Vector3(0.10, -0.14, 0.34), "left": Vector3(-0.14, -0.02, 0.58), "lean": -0.42, "step": 0.9, "bob": -0.08})
-	all["inq_stagger0"] = _with(him, {"right": Vector3(-0.55, 0.30, -0.2), "left": Vector3(0.52, 0.40, 0.0), "lean": -0.45, "side": 0.16, "step": -0.9, "bend": Vector3(0.2, 0, 0.3)})
-	all["inq_stagger1"] = _with(him, {"right": Vector3(-0.30, -0.30, 0.45), "left": Vector3(0.28, -0.34, 0.45), "kneel": 1.0, "lean": 0.48, "bend": Vector3(-0.1, -0.1, -0.35)})
-	all["inq_stagger2"] = _with(him, {"right": Vector3(-0.26, -0.28, 0.48), "left": Vector3(0.05, 0.20, 0.5), "kneel": 1.0, "lean": 0.36, "side": -0.08, "bend": Vector3(0.1, -0.1, -0.3)})
-	all["inq_pray0"] = _with(him, {"prop": "book", "right": Vector3(0.0, 0.50, 0.22), "left": Vector3(-0.20, -0.10, 0.42), "lean": 0.05})
-	all["inq_pray1"] = _with(him, {"prop": "book", "right": Vector3(-0.16, 0.62, 0.10), "left": Vector3(-0.20, -0.08, 0.42), "lean": -0.06})
+	all["ring0"] = {"hood": "cone", "left": Vector3(-0.16, 0.66, 0.16), "right": Vector3(0.16, 0.74, 0.16), "prop": "rope", "lean": -0.16, "bob": 0.16}
+	all["ring1"] = {"hood": "cone", "left": Vector3(-0.18, 0.10, 0.36), "right": Vector3(0.18, 0.22, 0.36), "prop": "rope", "lean": 0.30, "bob": -0.05}
+	all["ring2"] = {"hood": "cone", "kneel": 0.8, "left": Vector3(-0.18, -0.15, 0.36), "right": Vector3(0.18, 0.0, 0.36), "prop": "rope", "lean": 0.74, "bend": Vector3(0, -0.2, 0.4)}
+	all["ring3"] = {"hood": "cone", "kneel": 0.4, "left": Vector3(-0.18, 0.45, 0.22), "right": Vector3(0.18, 0.55, 0.22), "prop": "rope", "lean": -0.36, "side": 0.2, "bend": Vector3(0.2, -0.1, -0.35)}
+	_inquisitor(all)
 	var sets := {}
 	for key: String in all:
 		sets[key] = person(all[key])
 	return sets
+
+
+static func _inquisitor(all: Dictionary) -> void:
+	for k in 4:
+		all["inq_walk%d" % k] = _with(_with(HIM, WALK[k]), {"prop": "staff", "right": Vector3(-0.26, 0.04, 0.42), "aim": Vector3(-0.10, 1, 0.02 if k % 2 else 0.26), "left": Vector3(-0.10, -0.36, 0.34), "lean": 0.30 if k % 2 == 0 else 0.22, "bend": Vector3(0.0, 0.0, 0.10 if k % 2 == 0 else -0.04)})
+	all["inq_stand"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.30, 0.06, 0.40), "left": Vector3(0.10, -0.36, 0.28)})
+	all["inq_raise0"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.30, 0.46, 0.06), "aim": Vector3(-0.30, 1, -0.2), "left": Vector3(0.48, 0.18, 0.18), "lean": -0.14, "grip": 1.0, "bend": Vector3(0, 0, -0.2)})
+	all["inq_raise1"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.10, 0.72, -0.05), "aim": Vector3(-0.15, 1, -0.45), "left": Vector3(0.62, 0.46, 0.0), "lean": -0.36, "grip": 0.8, "bob": 0.10, "bend": Vector3(0, 0.05, -0.45), "droop": 0.3})
+	all["inq_strike"] = _with(HIM, {"prop": "staff", "right": Vector3(0.05, -0.10, 0.60), "aim": Vector3(0.1, 0.55, 1.0), "left": Vector3(-0.28, 0.0, 0.56), "lean": 0.66, "step": 0.9, "grip": 0.9, "bend": Vector3(0, -0.12, 0.3)})
+	all["inq_cast0"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.42, -0.05, 0.1), "aim": Vector3(-0.45, 1, -0.2), "left": Vector3(0.40, 0.52, -0.45), "lean": -0.32, "side": 0.18, "step": -0.6, "bend": Vector3(0.1, 0, -0.3)})
+	all["inq_cast1"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.46, -0.1, -0.16), "aim": Vector3(-0.5, 1, -0.5), "left": Vector3(-0.05, 0.16, 0.86), "lean": 0.58, "step": 0.9, "bend": Vector3(-0.1, -0.1, 0.25)})
+	all["inq_pull0"] = _with(HIM, {"right": Vector3(0.12, -0.10, 0.66), "left": Vector3(-0.14, 0.02, 0.50), "lean": -0.14, "step": 0.8})
+	all["inq_pull1"] = _with(HIM, {"right": Vector3(0.10, -0.14, 0.34), "left": Vector3(-0.14, -0.02, 0.62), "lean": -0.58, "step": 0.9, "bob": -0.12, "bend": Vector3(0, -0.1, -0.35)})
+	all["inq_stagger0"] = _with(HIM, {"right": Vector3(-0.60, 0.40, -0.2), "left": Vector3(0.58, 0.50, 0.0), "lean": -0.58, "side": 0.24, "step": -0.9, "bend": Vector3(0.35, -0.1, -0.5), "droop": 0.2})
+	all["inq_stagger1"] = _with(HIM, {"right": Vector3(-0.34, -0.50, 0.50), "left": Vector3(0.30, -0.54, 0.46), "kneel": 1.0, "lean": 0.72, "bend": Vector3(-0.12, -0.30, 0.18), "droop": 1.5})
+	all["inq_stagger2"] = _with(HIM, {"right": Vector3(-0.28, -0.50, 0.52), "left": Vector3(0.05, 0.10, 0.56), "kneel": 1.0, "lean": 0.60, "side": -0.12, "bend": Vector3(0.16, -0.24, 0.12), "droop": 1.4})
+	all["inq_pray0"] = _with(HIM, {"prop": "book", "right": Vector3(0.0, 0.50, 0.22), "left": Vector3(-0.20, -0.10, 0.46), "lean": 0.10})
+	all["inq_pray1"] = _with(HIM, {"prop": "book", "right": Vector3(-0.20, 0.66, 0.06), "left": Vector3(-0.20, -0.08, 0.46), "lean": -0.10, "bend": Vector3(0, 0, -0.15)})
+	for k in 2:
+		# Warded: he has drawn himself up behind the planted cross, sleeves closed over it.
+		all["inq_ward%d" % k] = _with(HIM, {"prop": "staff", "right": Vector3(0.30, 0.16 + 0.06 * k, 0.46), "left": Vector3(-0.30, 0.02 + 0.06 * k, 0.50), "aim": Vector3(0.0, 1, 0.04), "grip": 1.45, "lean": 0.22 - 0.12 * k, "wide": 1.16, "bob": 0.05 * k, "bend": Vector3(0, 0.06 * k, -0.06 * k), "droop": 0.8})
+		# Spent: he hangs off it.
+		all["inq_exhausted%d" % k] = _with(HIM, {"prop": "staff", "right": Vector3(-0.22, 0.36, 0.34), "left": Vector3(0.10, -0.58, 0.40), "aim": Vector3(0.30, 1, -0.10), "grip": 1.02, "kneel": 0.9, "lean": 0.66 + 0.08 * k, "side": -0.20 - 0.05 * k, "bend": Vector3(-0.20, -0.34 - 0.04 * k, 0.10), "droop": 1.7})
