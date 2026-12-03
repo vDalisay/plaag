@@ -12,7 +12,7 @@ const VEINS := 288
 const HUSK := 4.5               # how long a split one lies
 const CRAWL := 5.0              # metres a second a vein sets out at
 const RUN := 17.0               # metres a second a burst runs down one
-const MARK_GAP := 0.07          # between two bursts that print a mark of their own
+const MARK_GAP := 0.14          # between two bursts that print a mark of their own
 
 
 class Sore extends RefCounted:
@@ -226,9 +226,9 @@ func burst(s: Sore) -> void:
 				other.due = clock + other.at.distance_to(s.at) / RUN
 	spurt(s.at, 0.55 + 0.45 * s.size)
 	if arms.figures:
-		if _mark_left <= 0.0 and s.size > 0.5:
+		if _mark_left <= 0.0 and s.size > 0.62:
 			_mark_left = MARK_GAP
-			arms.InkEffects.play(arms.get_tree(), &"bubo_burst", s.at, Vector3.ZERO, radius)
+			arms.InkEffects.play(arms.get_tree(), &"bubo_burst", s.at, Vector3.ZERO, radius * 0.8)
 			GameFeel.shake_camera(arms.get_tree(), 0.05 + 0.05 * minf(2.0, s.size))
 		arms.burst(s.at, 0.8 + 0.3 * s.size, 3 + int(s.size * 2.0), false)
 		if scene.crowd.stains:
@@ -369,7 +369,6 @@ func _draw() -> void:
 		var turn := Basis(Vector3.UP, s.turn)
 		if s.house:
 			at = roof_of(s.house)
-			size *= 1.0
 		arms.figures.place("sore%d" % stage, Transform3D(turn * Basis.from_scale(Vector3(size, size * high, size)), at))
 	for i in range(spurts.size() - 1, -1, -1):
 		var sp := spurts[i]
@@ -382,6 +381,16 @@ func _draw() -> void:
 		var open := 1.0 + 0.25 * maxf(0.0, 1.0 - s.split * 5.0)
 		var sink := clampf((HUSK - s.split) * 1.2, 0.05, 1.0)
 		arms.figures.place("sore3", Transform3D(Basis(Vector3.UP, s.turn) * Basis.from_scale(Vector3(s.size * open, s.size * sink, s.size * open)), s.at))
+
+
+## Sores hold each other by their veins; a street that is left lets go of them all.
+func close() -> void:
+	for s: Sore in sores + husks:
+		s.links.clear()
+	veins.clear()
+	if bubo:
+		bubo.heart.links.clear()
+	bubo = null
 
 
 ## Where a sore sits on a house: on the ridge, towards the page.

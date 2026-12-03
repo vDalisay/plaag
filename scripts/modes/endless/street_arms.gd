@@ -79,6 +79,10 @@ var ticks := 0
 var proc_hits := 0
 var dropped := 0
 
+func _exit_tree() -> void:
+	if pox:
+		pox.close()
+
 func setup(owner_effects: Node) -> void:
 	effects = owner_effects
 	scene = effects.round_node

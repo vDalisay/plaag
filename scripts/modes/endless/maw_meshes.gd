@@ -247,21 +247,67 @@ static func fang(figures: Node) -> ArrayMesh:
 	var tooth := Shrouds.Block.new()
 	var gum := Shrouds.Block.new()
 	var trim := Shrouds.Block.new()
-	tooth.tube([Vector3(0, -0.4, 0), Vector3(-0.06, 0.8, 0.10), Vector3(-0.10, 1.8, 0.0), Vector3(0.06, 2.8, -0.45), Vector3(0.42, 3.7, -1.25)], [0.86, 0.90, 0.70, 0.42, 0.02], BONE, 8)
-	gum.tube([Vector3(0, -0.6, 0.05), Vector3(0, 0.15, 0.05), Vector3(0, 0.62, 0.05), Vector3(0, 0.80, 0.05)], [1.15, 1.12, 0.98, 0.78], INK, 10)
-	for k in 8:
-		var a := TAU * k / 8.0 + 0.2
-		var out := Vector3(cos(a), 0, sin(a))
-		trim.tube([out * 1.08 + Vector3(0, 0.30, 0.05), out * 0.92 + Vector3(0, 0.82, 0.05)], [0.02, 0.075 if k % 2 else 0.05], RED if k % 2 else BONE, 3)
-	# Cracks in it, and what it was last used on.
-	for c: Array in [[-0.30, 1.0, 2.1], [0.28, 1.2, 1.9], [0.05, 0.9, 1.5]]:
-		trim.tube([Vector3(c[0], c[1], 0.86 - 0.12 * c[1]), Vector3(c[0] * 0.8, (c[1] + c[2]) * 0.5, 0.90 - 0.20 * c[1]), Vector3(c[0] * 0.6, c[2], 0.72 - 0.16 * c[1])], [0.01, 0.06, 0.01], INK, 3)
-	for d: Array in [[-0.18, 2.5, 1.5], [0.14, 2.7, 0.9], [0.34, 2.4, 1.8]]:
-		trim.tube([Vector3(d[0] * 0.5 + 0.12, d[1] + 0.5, -0.36), Vector3(d[0], d[1] - 0.2, 0.24), Vector3(d[0] * 1.1 - 0.05, d[2], 0.64)], [0.10, 0.09, 0.015], RED, 4)
+	# A hooked fang like the face's own: no shoulder, one long curve to the point.
+	var spine: Array[Vector3] = []
+	var girth: Array[float] = []
+	for i in 10:
+		var t := i / 9.0
+		spine.append(Vector3(0.55 * t * t, -0.3 + 5.2 * t - 0.5 * t * t, 0.50 * sin(PI * t) - 1.1 * t * t))
+		girth.append(0.80 * pow(1.0 - t, 0.72) + 0.005)
+	for i in 9:
+		for k in 12:
+			var a0 := TAU * k / 12.0
+			var a1 := TAU * (k + 1) / 12.0
+			var out0 := Vector3(sin(a0), 0, cos(a0))
+			var out1 := Vector3(sin(a1), 0, cos(a1))
+			tooth.quad(spine[i] + out0 * girth[i], spine[i] + out1 * girth[i], spine[i + 1] + out1 * girth[i + 1], spine[i + 1] + out0 * girth[i + 1], BONE, spine[i])
+	# Cut lines up from the root, the long ones on its shaded side.
+	for c: Array in [[0.95, 0.10, 0.92, 0.17], [0.60, 0.10, 0.62, 0.11], [0.25, 0.10, 0.40, 0.08], [-0.15, 0.10, 0.30, 0.06], [-0.6, 0.10, 0.44, 0.07]]:
+		var last: Array[Vector3] = []
+		for i in 7:
+			var u := i / 6.0
+			var t: float = lerpf(c[1], c[2], u)
+			var at := t * 9.0
+			var k := mini(8, int(at))
+			var on := spine[k].lerp(spine[k + 1], at - k)
+			var r := lerpf(girth[k], girth[k + 1], at - k) * 1.03
+			var half: float = c[3] * (1.0 - u)
+			var row: Array[Vector3] = []
+			for d: float in [-half, half]:
+				var ang: float = c[0] + d / maxf(0.25, r)
+				row.append(on + Vector3(sin(ang) * r, 0, cos(ang) * r))
+			if i:
+				trim.quad(last[0], row[0], row[1], last[1], INK, on - Vector3.BACK * 3.0)
+			last = row
+	gum.tube([Vector3(0, -1.0, 0.0), Vector3(0, -0.2, 0.05), Vector3(0, 0.35, 0.08), Vector3(0, 0.62, 0.08)], [1.30, 1.34, 1.16, 0.80], INK, 12)
+	# The gum, pulled up raw on the root.
+	for k in 9:
+		var a := TAU * (k + 0.3 * sin(k * 2.3)) / 9.0
+		var out := Vector3(sin(a), 0, cos(a))
+		var across := Vector3(out.z, 0, -out.x)
+		var foot := out * 1.20 + Vector3(0, 0.42, 0.08)
+		var top := out * 0.82 + Vector3(0, 1.10 + 0.22 * sin(k * 1.7), 0.16)
+		trim.tri(foot - across * 0.30, foot + across * 0.30, top, RED, Vector3(0, -2, 0))
 	var mesh := ArrayMesh.new()
 	tooth.commit(mesh, figures.ink(Color.WHITE, INK, 0.10))
 	gum.commit(mesh, figures.ink(Color.WHITE, BONE, 0.10))
 	trim.commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
+	return mesh
+
+
+## One link of a tongue, a metre long down +Z: red meat with a black furrow in it.
+static func lick(figures: Node) -> ArrayMesh:
+	var meat := Shrouds.Block.new()
+	for k in 10:
+		var a0 := TAU * k / 10.0
+		var a1 := TAU * (k + 1) / 10.0
+		var out0 := Vector3(sin(a0), cos(a0) * 0.6, 0)
+		var out1 := Vector3(sin(a1), cos(a1) * 0.6, 0)
+		meat.quad(out0, out1, out1 + Vector3.BACK * 1.12, out0 + Vector3.BACK * 1.12, RED, Vector3(0, 0, 0.5))
+	for side: float in [-1.0, 1.0]:
+		meat.tri(Vector3(0.10 * side, 0.64, 0.1), Vector3(0.34 * side, 0.60, 0.16), Vector3(0.16 * side, 0.64, 0.85), INK, Vector3(0, -2, 0.5))
+	var mesh := ArrayMesh.new()
+	meat.commit(mesh, figures.ink(Color.WHITE, INK, 0.14))
 	return mesh
 
 
@@ -299,4 +345,5 @@ static func pools(figures: Node) -> void:
 		figures.add_pool("maw%d" % i, maw(figures, OPEN[i]), 9)
 	figures.add_pool("maw_eye", eye(figures), 18)
 	figures.add_pool("maw_stone", stones(figures), 9)
+	figures.add_pool("lick", lick(figures), 100)
 	figures.add_pool("fang", fang(figures), 36)

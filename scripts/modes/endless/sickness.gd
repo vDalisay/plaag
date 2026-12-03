@@ -86,10 +86,10 @@ func _fire(delta: float) -> void:
 	var strike := _burn_left <= 0.0
 	if strike:
 		_burn_left = 0.25
-		for attempt in 6:
+		for attempt in 24:
 			if arms.prey.is_empty() or burning.size() >= BURNING:
 				break
-			_light(arms.prey[randi() % arms.prey.size()], 30.0)
+			_light(arms.prey[randi() % arms.prey.size()], 6.0)
 	var power: float = 9.0 * arms.scale_damage() * arms.effects.amount("fire")
 	for id: int in burning.keys():
 		var p: Variant = instance_from_id(id) if is_instance_id_valid(id) else null
@@ -112,8 +112,8 @@ func _fire(delta: float) -> void:
 					continue
 				spread += 1
 				q.get_node("Infection").catch_plague(2.0, 5.0)
-				if randf() < 0.12:
-					_light(q, 8.0)
+				if randf() < 0.2:
+					_light(q, 3.0)
 	if arms.figures:
 		var t := floorf(arms.clock * 12.0)
 		for id: int in burning:

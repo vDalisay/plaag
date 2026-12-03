@@ -289,12 +289,12 @@ func _draw() -> void:
 		var swell := s * (1.0 + 0.06 * beat)
 		f.place("mother%d" % pose, Transform3D(Basis.from_scale(Vector3(swell, swell * (0.15 + 0.85 * rise), swell)), heart_at - Vector3.UP * (1.0 - rise) * 1.6 * s))
 		# The heart of rats in it, and what runs out of the splits.
-		var rats: int = [8, 14, 24, 44, 76, 130][titan.stage]
+		var rats: int = [8, 12, 18, 26, 38, 56][titan.stage]
 		for k in rats:
 			var ring := fmod(k * 0.618034, 1.0)
 			var turn := TAU * fmod(k * 0.381966, 1.0) + t * (1.6 - ring) * (1.0 if k % 3 else -1.0)
-			var far := lerpf(1.0, 2.9, ring) * s * (1.0 - 0.16 * beat) if titan.stage < 5 else lerpf(0.5, 3.1, ring) * s * (1.0 - 0.20 * beat)
-			var y := maxf(0.0, 1.75 - 0.60 * lerpf(0.5, 3.1, ring)) * s * rise * (1.0 + 0.12 * beat)
+			var far := lerpf(2.1, 3.3, ring) * s * (1.0 - 0.16 * beat)
+			var y := maxf(0.0, 0.9 - 0.75 * ring) * s * rise
 			f.draw_body("rat", heart_at + Vector3(cos(turn) * far, y, sin(turn) * far), -turn - (PI if k % 3 == 0 else 0.0), 0.0, (1.1 + 0.22 * s) * rise)
 	# Rats run out along the veins with the beat.
 	var run := 0

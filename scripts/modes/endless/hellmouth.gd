@@ -290,7 +290,7 @@ func _lick(delta: float) -> void:
 			var maw := maws[randi() % maws.size()] if randf() < 0.5 else maws[0]
 			if maw.phase > GAPE and maw.phase < 0.7 and not maw.gone and maw.size > 0.3:
 				var p: Node3D = arms.any(throat(maw), (8.0 + 4.0 * maw.size) * arms.reach())
-				if p and p.is_in_group("crowd"):
+				if p and p.is_in_group("crowd") and p.position.distance_to(throat(maw)) > 3.6 * maw.size:
 					var tongue := Tongue.new()
 					tongue.maw = maw
 					tongue.id = p.get_instance_id()
@@ -301,10 +301,19 @@ func _lick(delta: float) -> void:
 		var p: Variant = instance_from_id(tongue.id) if is_instance_id_valid(tongue.id) else null
 		var maw := tongue.maw
 		tongue.t += delta
-		if p == null or p.get_node("Infection").is_dead() or maw.gone or tongue.t > 2.2:
+		var well := throat(maw)
+		if maw.gone or tongue.t > 2.2:
 			tongues.remove_at(i)
 			continue
-		var well := throat(maw)
+		if p == null or p.get_node("Infection").is_dead():
+			# It comes back with nothing.
+			tongue.id = 0
+			tongue.tip = tongue.tip.move_toward(well, (10.0 + 4.0 * maw.size) * delta)
+			if tongue.tip.distance_to(well) < 1.1 * maw.size:
+				tongues.remove_at(i)
+			elif arms.figures:
+				_draw_tongue(well, tongue.tip + Vector3.UP * 0.6, tongue.t, maw.size)
+			continue
 		if tongue.t < 0.17:
 			tongue.tip = well.lerp(p.position, floorf(tongue.t / 0.17 * 3.0 + 1.0) / 3.0)
 		else:
@@ -326,7 +335,7 @@ func _lick(delta: float) -> void:
 			p.velocity = Vector3.ZERO
 			tongue.tip = p.position
 		if arms.figures:
-			_draw_tongue(well, tongue.tip + Vector3.UP * 0.6, tongue.t)
+			_draw_tongue(well, tongue.tip + Vector3.UP * 0.6, tongue.t, maw.size)
 
 
 # ------------------------------------------------------------------ the street is a jaw
@@ -369,12 +378,12 @@ func _street(delta: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		for k in range(-ROW, ROW + 1):
 			var x := k * 2.45 + (1.2 if side > 0.0 else 0.0)
-			var tall := 1.42 + 0.24 * sin(k * 2.7 + side) - 0.02 * absf(k)
+			var tall := 1.22 + 0.26 * sin(k * 2.7 + side) - 0.02 * absf(k)
 			# The rows bow like a jaw does.
 			var z := side * (off - 0.006 * x * x * (1.0 - shut))
 			# They lie in over the street, so that the page sees the length of both rows.
 			var lean := (-0.62 - 0.30 * shut) if side > 0.0 else (1.22 + 0.16 * shut)
-			var stand := Basis(Vector3.BACK, 0.12 * sin(k * 1.9 + side)) * Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
+			var stand := Basis(Vector3.BACK, 0.10 * sin(k * 1.9 + side) + 0.035 * k * side) * Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
 			arms.figures.place("fang", Transform3D(stand * Basis.from_scale(Vector3(tall, tall * (0.15 + 0.85 * rise), tall)), jaw_at + Vector3(x, 1.5 - 4.0 * (1.0 - rise), z)))
 
 
@@ -431,18 +440,25 @@ func _draw(maw: Maw) -> void:
 			f.draw_body("rat", at + stand * Vector3(cos(a) * 1.0, 0.75 + 0.35 * absf(sin(t * 0.9 + k)), 0.75 + sin(a) * 0.9) * s, a, 0.0, 1.0 + 0.3 * s)
 
 
-## A chain of rats, each holding the one before by the tail.
-func _draw_tongue(from: Vector3, to: Vector3, t: float) -> void:
+## Red, as thick as a man where it leaves the mouth, with rats along it and one on
+## the end of it that bites.
+func _draw_tongue(from: Vector3, to: Vector3, t: float, size: float) -> void:
 	var off := to - from
 	var long := off.length()
-	if long < 0.6:
+	if long < 0.8:
 		return
-	var links := clampi(int(long / 0.85), 1, 16)
+	var links := clampi(int(long / 1.1), 2, 12)
 	var dir := off / long
 	var side := Vector3(-dir.z, 0, dir.x)
-	var yaw := atan2(-dir.x, -dir.z)
 	var beat := floorf(t * 12.0)
+	var last := from
 	for k in links:
 		var u := (k + 1.0) / links
-		var wave := sin(u * 7.0 - beat * 1.1) * 0.35 * sin(u * PI)
-		arms.figures.draw_body("rat", from.lerp(to, u) + side * wave + Vector3.UP * (0.25 * sin(u * PI)), yaw, 0.0, 1.5)
+		var wave := sin(u * 6.0 - beat * 1.1) * 0.5 * sin(u * PI)
+		var at := from.lerp(to, u) + side * wave + Vector3.UP * (0.9 * sin(u * PI))
+		var fat := lerpf(0.62, 0.26, u) * (0.7 + 0.5 * size)
+		var step := at - last
+		arms.figures.place("lick", Transform3D(Basis.looking_at(-step, Vector3.UP) * Basis.from_scale(Vector3(fat, fat, step.length())), last))
+		if k % 2 or k == links - 1:
+			arms.figures.draw_body("rat", at + Vector3.UP * fat * 0.5, atan2(-dir.x, -dir.z), 0.0, 1.9 if k == links - 1 else 1.3)
+		last = at

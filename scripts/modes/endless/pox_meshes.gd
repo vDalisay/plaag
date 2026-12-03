@@ -55,8 +55,8 @@ static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, hig
 			var last: Array[Vector3] = []
 			for i in 5:
 				var u := i / 4.0
-				var t := lerpf(head - 0.05, red_from + 0.12 + 0.10 * sin(k * 1.9 + seed_value), u)
-				var w := 0.075 * (1.0 - u) + 0.008
+				var t := lerpf(head - 0.15, red_from + 0.12 + 0.10 * sin(k * 1.9 + seed_value), u)
+				var w := 0.095 * sin(PI * (0.12 + 0.86 * u)) * (1.0 - 0.6 * u) + 0.006
 				var bend := a + 0.14 * sin(u * 5.0 + k)
 				var row: Array[Vector3] = [at + _swell(bend - w, t, high, seed_value) * size * 1.015, at + _swell(bend + w, t, high, seed_value) * size * 1.015]
 				if i:
