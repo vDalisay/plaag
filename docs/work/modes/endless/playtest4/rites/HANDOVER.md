@@ -1,0 +1,69 @@
+# RITES · Endless playtest 4
+
+## Movement ability
+
+At 90 seconds the Round queues a dedicated hand of three distinct movement abilities. Right-click or RB activates the one chosen. The existing picker handles mouse, keyboard and pad selection. Each choice adds two Perks to the ordinary pool. Practice cuts the original recovery by 15% per stack, up to three stacks. A second Perk improves the held move itself, up to two stacks. The arrow beside the crown means ready. During recovery the same space shows seconds remaining.
+
+| Ability | In the street | Base recovery | Second Perk |
+|---|---|---:|---|
+| Scurry | Run through people for 0.34 s, biting along the path. Solid scenery stops the dash. | 5 s | Raking Teeth widens the Bite by 0.6 m. |
+| Burrow | Steer underground for 1.2 s, then surface with a Bite in a 4 m circle. | 8 s | Broken Street widens the burst by 1.25 m. |
+| Rooftop Run | Steer over houses for 3 s. | 12 s | Ridge Runner adds 2 m/s on roofs. |
+| Tail Swing | Hook a standing house within 18 m, swing around it and release along the tangent. Aim favours a house in front. | 7 s | Long Tail adds 4 m to hooking and 3 m to release. |
+| Swap | Exchange positions with the farthest living follower. A blocked destination uses its nearest clear landing. | 6 s | Parting Bite strikes at both ends. |
+| Pack Leap | Jump 9 m with up to eight nearby followers at the front of the Colony. | 6 s | Forward Rank adds four followers and 1.5 m of travel. |
+
+Burrow and Rooftop Run reject wounds, knockback, rank pushes and the Inquisitor’s chain. They suspend the Lead Rat’s ordinary Bite until it comes back to the street. Traversal keeps a last clear stride. Landing checks the loaded chunk, the native navigation grid and the Lead Rat’s collision sphere. An unavailable hook or follower leaves the move ready.
+
+## Site quests
+
+A held drawing from the existing area marks outlines each yard. The nearest site within 32 m supplies the quest line and counter at the top of the HUD. A completed site raises its board at a walkable spot. Walking into the board collects the reward.
+
+| Site | Request | Reward |
+|---|---|---|
+| Landmark | Stay inside the 8 m ring for 2 uninterrupted seconds. Kill the 18 keepers. Retreating beyond 24 m scatters them. | The yard falls. Collect the family-weighted rare hand and one reroll. |
+| Plague Bonfire | Hold the 9.5 m ring for 18 seconds of charge while people come in waves. Outside the ring it loses half a second of charge each second. | Walk into the raised board to burn one unheld Perk out of the run. The player can leave that hand for free and return. |
+| Gallows | Enter the 12 m ring and kill townsfolk in it for 30 seconds. The line marks 1 kill for Common, 8 for Rare and 18 for Cursed. Zero kills or retreat beyond 24 m ends the attempt. | Walk into the board for a hand of the earned rarity. The frame uses existing timber and a hanging body. |
+| Rat Altar | Read the offered exchange. Hold E, Space or pad A for 0.9 seconds. Give the named held Perk and 12% of the Adults, rounded up and bounded to 6–40, for a Perk of the displayed family. | The real Adults approach in two files and vault onto the slab. After the last payment the family reward rises. |
+
+The altar quotes a specific eligible held Perk before payment. Releasing the button or leaving the ring cancels the hold. A failed quest can be retried after leaving its ring. Forgoing a raised reward pays nothing. The Bonfire, Gallows and Altar pay three Bones if their eligible hand is exhausted.
+
+## Real-game checks
+
+The recovered seed-43 Endless traversal recorded the following results on its second pass. The bot sampled loaded streets, shortened recovery between attempts and stepped the production movement code against the scene's physics space. On every landing it checked the Lead Rat's collision shape, navigation and room for a 0.35 m stride. During Burrow and Rooftop Run it also applied a wound and knockback every step with god mode off.
+
+| Ability | Uses | Distinct town cells | Total travel | Stuck | Hurt or shoved during protected travel |
+|---|---:|---:|---:|---:|---:|
+| Scurry | 200 | 9 | 1,432.0 m | 0 | — |
+| Burrow | 200 | 7 | 2,299.9 m | 0 | 0 |
+| Rooftop Run | 200 | 10 | 4,568.5 m | 0 | 0 |
+| Tail Swing | 200 | 9 | 2,526.8 m | 0 | — |
+| Swap | 200 | 12 | 1,889.2 m | 0 | — |
+| Pack Leap | 200 | 12 | 1,736.6 m | 0 | — |
+
+This pass exited 0 with 13 checks and took 25.26 s including the shared runner queue. The earlier quest tour also observed 18 keeper kills, an 18.1 s Bonfire charge, 46 Gallows kills in 30.0 s and 40 enrolled Adults at the Altar with 401 Adults on the HUD (including the Lead Rat). The Gallows failure assertion missed its transition in that tour, which exited 1.
+
+## Merge hooks
+
+- `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.
+- `lead_rat.gd` in Endless delegates active travel and guards hits and knockback. `chain_marks.gd` passes the existing crown position to the cooldown mark.
+- `contact.gd` and `crowd.gd` guard their direct rank displacement. `church/inquisitor.gd` checks protected travel both at chain capture and during a haul.
+- `round.gd` stains a fallen Landmark immediately. The site owns the family pull, reroll and hand on collection. The ordinary hand queue honours its quiet period.
+- `picker_emblems.gd` accepts a reference to an existing emblem for a leaf. `vfx_areas.gd` reserves visible batch slots for held marks on the Endless page.
+- `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, and respects fixed hands.
+
+The site state, reward collection and quest UI live in `rites.gd` and `rite_marks.gd`. The moves and their two matching Perks live in `movement.gd`.
+
+## Art needed
+
+All visible elements in this branch use existing art. The following sizes are targets for Opus.
+
+| Asset | Drawings and intended size |
+|---|---|
+| Six movement emblems | Scurry, Burrow, Rooftop Run, Tail Swing, Swap and Pack Leap. One distinct cut apiece in the picker’s 100-unit emblem window. Give each a readable 18–24 px ready impression beside the crown. Each Practice leaf can share its move’s cut. |
+| Burrow and Rooftop Run | Underground travel and emergence, roof stride and descent. Read beside the 21 px minimum crown at the wide view. Preserve the exact entry and landing positions. |
+| Tail Swing and Pack Leap | Tail catches, taut tail, release. Front rank gathers, rises and lands. Work at the existing Adult scale with a readable group silhouette at 70 m. |
+| Gallows | Standing frame, hanging body, empty frame and fallen timber. About 3.6 m across and 3.8 m high. Yard board and broken board use the existing 120 × 136 sign canvas. |
+| Rat Altar procession | Marked approach, climb and sacrifice at the existing Adult scale. The identifying cut should survive a 400-Adult crowd. Keep the two files and visible arrival on the slab. |
+| Shared quest and reward marks | A yard boundary that reads on pale stone and among rats at radii of 5–12 m. A raised collectible impression legible at 50–70 px, with a still pose for reduced motion. |
+
