@@ -51,9 +51,9 @@ const POSES := {
 	"point": {"bend": [4, 16, 40, 88], "twist": -30, "step": 0.4, "grip": Vector3(-1.5, 2.6, 0.2), "axis": Vector3(-0.45, 0.8, -0.75), "edge": Vector3(-0.7, 0.2, 0.7), "left": Vector3(0.7, 2.6, 2.5), "open": 0.6},
 	# He goes down before the axe does.
 	"fall0": {"bend": [-26, -30, -18, 10], "twist": 16, "step": -0.4, "fore": -0.2, "right": Vector3(-2.1, 3.4, -0.4), "left": Vector3(2.1, 3.5, -0.3), "open": 0.2, "stood": true},
-	"fall1": {"bend": [-8, -10, 20, 88], "kneel": true, "twist": 8, "right": Vector3(-2.0, 1.3, 0.2), "left": Vector3(2.0, 1.1, 0.3), "open": 0.3, "stood": true},
-	"fall2": {"bend": [62, 84, 92, 100], "kneel": true, "twist": -8, "sink": 0.3, "right": Vector3(-1.9, 0.35, 2.3), "left": Vector3(1.6, 0.35, 2.5), "open": 0.1, "stood": true, "tip": 0.32},
-	"fall3": {"bend": [80, 92, 96, 98], "kneel": true, "twist": -12, "sink": 0.55, "right": Vector3(-1.9, 0.22, 2.6), "left": Vector3(1.6, 0.22, 2.7), "open": 0.0, "stood": true, "tip": 1.46},
+	"fall1": {"blind": true, "bend": [-8, -10, 20, 88], "kneel": true, "twist": 8, "right": Vector3(-2.0, 1.3, 0.2), "left": Vector3(2.0, 1.1, 0.3), "open": 0.3, "stood": true},
+	"fall2": {"blind": true, "bend": [62, 84, 92, 100], "kneel": true, "twist": -8, "sink": 0.3, "right": Vector3(-1.9, 0.35, 2.3), "left": Vector3(1.6, 0.35, 2.5), "open": 0.1, "stood": true, "tip": 0.32},
+	"fall3": {"blind": true, "bend": [80, 92, 96, 98], "kneel": true, "twist": -12, "sink": 0.55, "right": Vector3(-1.9, 0.22, 2.6), "left": Vector3(1.6, 0.22, 2.7), "open": 0.0, "stood": true, "tip": 1.46},
 }
 
 
@@ -217,7 +217,8 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	k.dark.tube([mid + up * 0.18 + face * 0.10, mid + up * 0.66 + face * 0.02, mid + up * 1.08 - face * 0.10 + left * 0.12, mid + up * 1.34 - face * 0.30 + left * 0.38], [0.60, 0.40, 0.20, 0.03], INK, 9)
 	# The hem of its mouth, a bone line broken in two places, and what looks out.
 	var hole := mid + face * 0.52 + up * 0.0
-	for c: Array in [[0.35, 1.25], [1.45, 2.75], [4.05, 5.05], [5.25, 6.05]]:
+	var rim := [[0.35, 1.25], [1.45, 2.75], [4.05, 5.05], [5.25, 6.05]] if not p.get("blind", false) else []
+	for c: Array in rim:
 		var n := 4
 		var last := Vector3.INF
 		for i in n + 1:
@@ -228,7 +229,8 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 				k.marks.quad(last, at, at * 0.78 + (hole - face * 0.05) * 0.22, last * 0.78 + (hole - face * 0.05) * 0.22, BONE, hole - face)
 			last = at
 	k.dark.gem(hole - face * 0.20, face, 0.33, INK)
-	k.slits(hole + face * 0.10 + up * 0.06, (face + up * 0.3).normalized(), left, 0.09, 0.36)
+	if not p.get("blind", false):
+		k.slits(hole + face * 0.10 + up * 0.06, (face + up * 0.3).normalized(), left, 0.09, 0.36)
 	# One long cut on the crown, one stitch.
 	k.sliver(mid + up * 1.0 - face * 0.14 + left * 0.10, mid + up * 0.50 + face * 0.34 - left * 0.10, 0.085, (up + face * 0.4).normalized(), BONE, left * 0.08)
 
