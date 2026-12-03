@@ -14,7 +14,6 @@ signal fourth_pup_born(at: Vector3)
 var _litter := LITTER
 
 var pups_feed := false
-var running_in_line := false
 
 func _init() -> void:
 	rat_health = 2.0
@@ -26,9 +25,11 @@ func _sync_params() -> void:
 	super()
 	var params := {"single_wounds": true, "pups_feed": false, "pups_feed_alone": pups_feed,
 		"colony_feed": colony_feed, "pup_feed_bonus": pup_feed_bonus, "feed_time": feed_time}
-	if running_in_line:
+	if is_instance_valid(lead) and lead.quiet_time >= 2.0:
 		params.follow_stream_width = 1.8
 		params.follow_stream_length = 22.0
+	if is_instance_valid(lead):
+		params.speed_factor = speed_factor * lead.street_pace()
 	sim.configure(params)
 
 func gorge_near(at: Vector3, first: Node3D) -> int:

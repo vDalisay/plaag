@@ -720,6 +720,7 @@ func _dog(c: Creature, to: Vector3, gap: float) -> void:
 
 ## The Lead Rat bites what it runs into.
 func _pounce_on(c: Creature) -> void:
+	lead.combat()
 	_pounce = POUNCE_GAP
 	lead._lunge_t = 0.0
 	c.nick = 0.0
@@ -758,6 +759,7 @@ func _fall(c: Creature) -> void:
 	var at := c.position
 	var arms: Node = effects.arms
 	eaten += 1
+	lead.fed_or_killed()
 	kinds_eaten[c.kind] = int(kinds_eaten.get(c.kind, 0)) + 1
 	scene.blight += float(spec[1]) * (1.0 + 0.15 * scene.rank_of("blight") + effects.amount("ink"))
 	if c.kind == "rat":
