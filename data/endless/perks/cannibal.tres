@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cannibal"
+title = "Cannibal"
+text = "Devour a nearby Pup for girth, health and Bite. At the second stack, take Adults too. Hold Surge to gulp faster."
+archetype = "Glutton"
+effects = {"cannibal": 1}
+partner = "belly"
+evolution = "Bottomless Gullet"
+evolved_text = "Draw three rats to your jaws at once."
+evolved_hook = "cannibal_evolved"
+max_stacks = 3

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bellow"
+title = "Royal Belch"
+text = "Throw back the Crowd with a roar."
+archetype = "Glutton"
+effects = {"bellow": 1}

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "haunch"
+title = "Ham Hocks"
+text = "The Lead Rat gains one metre per second and throws the Crowd with a sweep of his tail."
+archetype = "Glutton"
+effects = {"haunch": 1, "rat_speed": 1}

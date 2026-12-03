@@ -21,6 +21,12 @@ const RED_LIT := "#c4432f"
 
 ## id -> [motif, x, y, scale, rotation, flipped]... in the window's 100 units.
 const EMBLEMS := {
+	"cannibal": [["maw", 42, 43, 0.85], ["pup", 76, 73, 0.49]],
+	"pounce": [["speed", 26, 28, 0.46, -28], ["rat_run", 55, 40, 0.75, 25], ["cracked", 68, 82, 0.48]],
+	"belly": [["ribs", 50, 44, 0.89], ["pup", 49, 62, 0.44]],
+	"haunch": [["rat_rear", 42, 49, 0.8], ["claw_marks", 73, 68, 0.49, -40]],
+	"bellow": [["rat_head", 32, 50, 0.7], ["burst", 78, 44, 0.52]],
+	"retch": [["rat_head", 29, 32, 0.61], ["pup", 56, 60, 0.4, 42], ["bone", 82, 80, 0.34]],
 	"bell": [["bell", 50, 49, 0.84]],
 	"bile": [["cloud", 50, 28, 0.8], ["drop", 50, 73, 0.44], ["drop", 27, 68, 0.22], ["drop", 73, 71, 0.27]],
 	"birth": [["pup", 50, 30, 0.7], ["pup", 30, 70, 0.54], ["pup", 70, 72, 0.54, 0, true]],
@@ -105,6 +111,7 @@ const EMBLEMS := {
 	"wisp": [["wisp", 50, 50, 0.96]],
 }
 const BY_ARCHETYPE := {
+	"Glutton": [["maw", 50, 50, 0.96]],
 	"Brood": [["pup", 50, 50, 0.86]],
 	"Contagion": [["cloud", 50, 50, 0.96]],
 	"Carrion": [["skull", 50, 50, 0.84]],
@@ -114,6 +121,12 @@ const BY_ARCHETYPE := {
 
 ## The line under a title: what it does, no numbers.
 const SHORT := {
+	"cannibal": "Your Colony feeds your Bite.",
+	"pounce": "Land teeth first.",
+	"belly": "Every meal mends you.",
+	"haunch": "Sweep the Crowd aside.",
+	"bellow": "Roar the street clear.",
+	"retch": "Bring supper back up.",
 	"bell": "Death bursts grow wider.", "bile": "Miasma sickens more.", "birth": "Pups with every Blight.",
 	"breaker": "Bites defy Cleanse.", "breath": "Miasma pulses faster.", "brood": "Pups, without end.",
 	"bubo": "The dead burst.", "carrion": "The dead bear Pups.", "chain": "Bites leap to a second.",

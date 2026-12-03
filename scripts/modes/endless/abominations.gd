@@ -7,8 +7,9 @@ extends RefCounted
 ## Abomination belongs to the Round until it ends. Two rows with the same Perks the
 ## other way round wake the form of whichever row names first the Evolution that
 ## came first. A row whose Perk does not exist is left out.
-const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep"]
+const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "cannibal", "pounce"]
 const PAIRS := {
+	"maw": ["cannibal", "pounce", "The Maw King", "The Colony feeds one enormous Lead Rat. He leaps, sweeps, bellows and brings his supper back up."],
 	"rat_wheel": ["lash", "runner", "The Rat Wheel", "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."],
 	"hellmouth": ["mortar", "runner", "The Hellmouth", "A jaw opens in the street and comes after you. Tongues of rats drag the Crowd in, and every death it feeds on comes back up as charging Pups."],
 	"danse": ["march", "runner", "Danse Macabre", "The fallen join the line. A dancer's kill births two Pups."],

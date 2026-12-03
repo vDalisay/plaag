@@ -715,13 +715,13 @@ func _resolve(p: Person) -> void:
 		Person.JAB:
 			if p.wait <= 0.0:
 				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
-				if p.position.distance_squared_to(lead.position) < JAB_REACH * JAB_REACH:
+				if p.position.distance_squared_to(lead.damage_point(p.position)) < JAB_REACH * JAB_REACH:
 					touch(p.position)
 		Person.MILL:
 			if p.hostile():
 				p.state = Person.CHARGE
 		Person.CHARGE, Person.ESCORT:
-			if p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.position) < 1.35 and lead._invulnerable_left <= 0.15:
+			if p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.damage_point(p.position)) < 1.35 and lead._invulnerable_left <= 0.15:
 				_touch_gap = 0.25
 				p.state = Person.JAB
 				p.wait = JAB_TIME

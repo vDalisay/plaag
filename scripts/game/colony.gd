@@ -723,11 +723,14 @@ func lead_position() -> Vector3:
 
 
 # ---------------------------------------------------------------------- unified enemy query API
+func _lead_damage_point(_origin: Vector3) -> Vector3:
+	return lead.global_position
+
 ## Crowd query combining Lead Rat + the sim's spatial hash (used by Fear, Cat, PlagueDoctor).
 func query_crowd(center: Vector3, radius: float) -> Dictionary:
 	var res := sim.query_crowd(center, radius) if sim else {"count": 0, "centre": center, "nearest": Vector3.INF, "nearest_d2": INF}
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
-		var lp := _flat(lead.global_position)
+		var lp := _flat(_lead_damage_point(center))
 		var d2 := (lp.x - center.x) * (lp.x - center.x) + (lp.z - center.z) * (lp.z - center.z)
 		if d2 <= radius * radius:
 			var prev_n: int = res["count"]
@@ -754,7 +757,7 @@ func hit_followers_in_circle(center: Vector3, radius: float, pups_only := false,
 func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
 	var hits := hit_followers_in_circle(center, radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
-		if DangerZone.circle_contains(center, radius, lead.global_position):
+		if DangerZone.circle_contains(center, radius, _lead_damage_point(center)):
 			lead.call("hit", damage)
 			hits += 1
 	return hits
@@ -765,7 +768,7 @@ func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: f
 	if _apply_sim_events() or hits > 0:
 		_emit_counts_changed()
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
-		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, lead.global_position):
+		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, _lead_damage_point(origin)):
 			lead.call("hit", damage)
 			hits += 1
 	return hits
@@ -776,7 +779,7 @@ func sweep_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle:
 	if _apply_sim_events():
 		_emit_counts_changed()
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
-		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, lead.global_position):
+		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, _lead_damage_point(origin)):
 			lead.call("knockback", origin, strength)
 			hits += 1
 	return hits
@@ -787,7 +790,7 @@ func knockback_rats_in_circle(from: Vector3, radius: float, strength: float, kil
 	if _apply_sim_events():
 		_emit_counts_changed()
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
-		if DangerZone.circle_contains(from, radius, lead.global_position):
+		if DangerZone.circle_contains(from, radius, _lead_damage_point(from)):
 			lead.call("knockback", from, strength)
 			hits += 1
 	return hits
@@ -797,7 +800,7 @@ func knockback_rats_in_circle(from: Vector3, radius: float, strength: float, kil
 func hit_one_rat_near(at: Vector3, radius: float, damage := 1.0) -> bool:
 	var lead_d2 := INF
 	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
-		var lp := _flat(lead.global_position)
+		var lp := _flat(_lead_damage_point(at))
 		lead_d2 = (lp.x - at.x) * (lp.x - at.x) + (lp.z - at.z) * (lp.z - at.z)
 	if lead_d2 <= radius * radius:
 		var q := sim.query_crowd(at, radius) if sim else {"nearest_d2": INF}

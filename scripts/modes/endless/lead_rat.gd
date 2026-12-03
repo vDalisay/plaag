@@ -1,5 +1,11 @@
 extends LeadRat
 
+## Camera and damage queries read the same street footprint. The navigation shape
+## stays at its ordinary radius so the King can fold through a narrow lane.
+var girth := 1.0
+var swallowed := 0.0
+var leap_velocity := Vector3.ZERO
+var leap_left := 0.0
 var incoming_damage_scale := 1.0
 
 ## In Endless the Lead Rat's own teeth do the work of one follower's, on two at once.
@@ -38,6 +44,24 @@ var _swiped := false
 ## How much of a Lead Rat it is yet, 0..1.
 func grow(share: float) -> void:
 	_model.root.scale = Vector3.ONE * (visual_scale / MODEL_SCALE) * lerpf(0.74, 1.0, share)
+
+func set_bulk(value: float) -> void:
+	var weight_change := sqrt(value / girth)
+	girth = value
+	acceleration /= weight_change
+	deceleration /= weight_change
+	var colony := _get_colony()
+	if colony:
+		colony.configure_bite(_bite)
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if leap_left > 0.0 and not is_dead and not is_hidden:
+		move_and_collide(leap_velocity * minf(delta, leap_left))
+		leap_left -= delta
+
+func damage_point(origin: Vector3) -> Vector3:
+	return global_position.move_toward(Vector3(origin.x, global_position.y, origin.z), (girth - 1.0) * 0.84)
 
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 func hit(damage := 1.0) -> void:
