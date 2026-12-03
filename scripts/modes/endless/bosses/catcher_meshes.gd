@@ -9,6 +9,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
+const BONE_FAR := Knife.BONE_FAR
 const RIM := 0.12
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {"bait": false, "bait1": false, "slam": false, "slam1": false}
@@ -106,7 +107,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	for i in 13:
 		rope.append(h.at(1.02 + 0.05 * sin(i * 1.7), -2.2 + 4.4 * i / 12.0, 0.06))
 	k.pale.tube(rope, Knife.taper(0.10, 0.10, 13, 0.03), BONE, 5)
-	k.whip(k.pale, [h.at(1.0, 0.3, 0.12), h.at(0.6, 0.36, 0.22), h.at(0.2, 0.28, 0.26)], 0.10, 0.05, BONE, 4)
+	k.whip(k.pale, [h.at(1.0, 0.3, 0.12), h.at(0.6, 0.36, 0.22), h.at(0.2, 0.28, 0.26)], 0.11, 0.06, TRIM, 4)
 	_legs(k, p, hip, kneel)
 	_cage(k, h, p)
 	_head(k, h, pts, p)
@@ -166,7 +167,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	for z: float in [-1.0, 1.0]:
 		for y: float in [-1.0, 1.0]:
 			k.dark.tube([corner.call(-1.08, y, z), corner.call(1.08, y, z)], [0.11, 0.10], INK, 5)
-	# The bars, in the enemy's ink: four a side, one bent, one gone.
+	# The bars: four a side, one bent, one gone, one painted; all of them are, from far off.
 	var rows := [-0.64, -0.20, 0.22, 0.66]
 	for face: Array in [[Vector3(0, 1.04, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 0, -1.04), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(1.04, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)], [Vector3(-1.04, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)], [Vector3(0, 0, 1.04), Vector3(1, 0, 0), Vector3(0, 1, 0)]]:
 		for i in 4:
@@ -175,7 +176,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			var o: Vector3 = face[0] + face[1] * rows[i]
 			var up: Vector3 = face[2]
 			var wob: Vector3 = face[1] * [0.0, 0.05, -0.04, 0.09][i] + face[0] * 0.06
-			k.pale.tube([mid + b * ((o - up * 0.94) * half), mid + b * ((o + wob) * half), mid + b * ((o + up * 0.94) * half)], [0.125, 0.135, 0.12], TRIM, 5)
+			k.pale.tube([mid + b * ((o - up * 0.94) * half), mid + b * ((o + wob) * half), mid + b * ((o + up * 0.94) * half)], [0.115, 0.125, 0.11], TRIM if i == 1 else BONE_FAR, 5)
 	# Eyes between them, where you would look in.
 	for e: Array in [[-0.50, 1.02, 0.35], [0.18, 1.02, -0.28], [0.52, 1.02, 0.42], [-0.16, -0.2, -1.02]]:
 		var at := mid + b * (Vector3(e[0], e[1], e[2]) * half)
@@ -191,7 +192,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var hinge := mid + b * (Vector3(0, 1.0, -1.0) * half)
 		var lid := b * Basis(Vector3.RIGHT, gape)
 		for i in 4:
-			k.pale.tube([hinge + lid * Vector3(rows[i] * half.x, 0, 0), hinge + lid * Vector3(rows[i] * half.x, 0, half.z * 2.0)], [0.11, 0.10], TRIM, 5)
+			k.pale.tube([hinge + lid * Vector3(rows[i] * half.x, 0, 0), hinge + lid * Vector3(rows[i] * half.x, 0, half.z * 2.0)], [0.11, 0.10], TRIM if i == 1 else BONE_FAR, 5)
 		for z: float in [0.0, 1.0]:
 			k.dark.tube([hinge + lid * Vector3(-half.x, 0, z * half.z * 2.0), hinge + lid * Vector3(half.x, 0, z * half.z * 2.0)], [0.09, 0.09], INK, 5)
 	# The straps that bend him.
@@ -298,7 +299,7 @@ static func _hat(k: Knife, at: Vector3, b: Basis, flare: float) -> void:
 	# One of them still has its rat on.
 	k.rat(k.dark, at + b * Vector3(-0.26, 0.72, 0.20), (b * Vector3(-0.4, 0.25, 0.9)).normalized(), 0.30)
 	# The badge of his guild, on the brim.
-	k.marks.gem(at + b * Vector3(0.34, 0.30, 0.48), (b * Vector3(0.4, 0.6, 0.8)).normalized(), 0.20, TRIM)
+	k.marks.gem(at + b * Vector3(0.34, 0.30, 0.48), (b * Vector3(0.4, 0.6, 0.8)).normalized(), 0.26, TRIM)
 	for c: Array in [[0.35, 0.80, 1.28, 0.12], [5.6, 0.80, 1.28, 0.13]]:
 		var dir := Vector3(sin(c[0]), 0, cos(c[0]))
 		k.sliver(at + b * (dir * float(c[1]) + Vector3(0, 0.10, 0)), at + b * (dir.rotated(Vector3.UP, 0.22) * float(c[2]) + Vector3(0, 0.02, 0)), c[3], b.y)
@@ -359,7 +360,7 @@ static func _pole(k: Knife, at: Vector3, way: Vector3, p: Dictionary) -> void:
 	var tip := at + way * (1.5 if lantern else 1.95)
 	k.dark.tube([butt, butt.lerp(tip, 0.4) + Vector3(0.03, 0.02, 0), tip], [0.085, 0.10, 0.08], INK, 6)
 	for u: float in [0.30, 0.36, 0.66]:
-		k.pale.tube([butt.lerp(tip, u), butt.lerp(tip, u + 0.025)], [0.13, 0.13], LINEN, 6)
+		k.pale.tube([butt.lerp(tip, u), butt.lerp(tip, u + 0.025)], [0.14, 0.14], TRIM, 6)
 	if lantern:
 		# Held over the square: red in the dark, with a heart of bone.
 		var lamp := tip + Vector3(-0.30, -0.35, 0.25)

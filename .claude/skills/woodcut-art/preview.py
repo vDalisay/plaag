@@ -79,6 +79,7 @@ def Callable(): return None
 BONE="b";
 def hx(h): return tuple(int(h[i:i+2],16) for i in (0,2,4))
 C=dict(BONE=hx("fff1cf"),LINEN=hx("d8c8a0"),GREY=hx("6f6559"),FUR=hx("2b241e"),INK=hx("191512"),RED=hx("98291f"),DARK=hx("2b241e"),WOOD=hx("4a3f35"),TRIM=hx("3f9aa0"))
+C.update(INK_FAR=C["INK"]+(128,),BONE_FAR=C["BONE"]+(128,),LINEN_FAR=C["LINEN"]+(128,),DARK_TO_BONE=C["INK"]+(190,),CLOSES=C["BONE"]+(64,))
 class Block:
     def __init__(s): s.p=[];s.c=[]
     def tri(s,a,b,c,ink,heart):
@@ -164,7 +165,7 @@ class Knife:
             l=h.at(u,r[0]-r[1]);m=h.at(u,r[0]+r[1]);o=h.out(u,r[0]);f=(l+m)*.5;inn=f-o*.22;tip=f+down*r[2]+o*flare*r[2];he=(l+m+inn+tip)*.25
             b.tri(l,m,tip,ink,he);b.tri(m,inn,tip,ink,he);b.tri(inn,l,tip,ink,he)
     def gouge(s,h,fr,to,width,ink=C["BONE"],bend=0.0,grow=.035,b=None):
-        into=b or s.marks;n=7;width*=1.4;P=[];O=[]
+        into=b or s.marks;n=7;ink=C["CLOSES"] if ink==C["BONE"] and width<.08 else ink;width*=1.4;P=[];O=[]
         for i in range(n+1):
             t=i/n;p=fr.lerp(to,t);p.y+=bend*sin(t*PI);P.append(h.at(p.x,p.y,grow));O.append(h.out(p.x,p.y))
         last=None
@@ -174,7 +175,7 @@ class Knife:
             if i: into.quad(last[0],now[0],now[1],last[1],ink,P[i]-O[i])
             last=now
     def sliver(s,fr,to,width,face,ink=C["BONE"],bend=V.ZERO,b=None):
-        into=b or s.marks;width*=1.4;ac=face.cross(to-fr).normalized();last=None
+        into=b or s.marks;ink=C["CLOSES"] if ink==C["BONE"] and width<.08 else ink;width*=1.4;ac=face.cross(to-fr).normalized();last=None
         for i in range(6):
             t=i/5;at=fr.lerp(to,t)+bend*sin(t*PI);w=width*(sin(PI*t**.62) if i<5 else 0);now=[at-ac*w,at+ac*w]
             if i: into.quad(last[0],now[0],now[1],last[1],ink,at-face)
@@ -308,8 +309,13 @@ def load(kind):
     exec(compile(code,kind,"exec"),g)
     if "POSES" in g: g["POSES"]={k:D(v) for k,v in g["POSES"].items()}
     return g
+FAR=False
+def tone(c):
+    # what turns over from far off (knife.gd, ink_exterminator_print)
+    if len(c)==3 or not FAR: return c[:3]
+    return C["TRIM"] if c[3]==128 else C["BONE"] if c[3]==190 else C["INK"]
 def arr(b):
-    P=np.array([[[v.x,v.y,v.z] for v in t] for t in b.p],float).reshape(-1,3,3); return P,np.array(b.c,np.uint8).reshape(-1,3)
+    P=np.array([[[v.x,v.y,v.z] for v in t] for t in b.p],float).reshape(-1,3,3); return P,np.array([tone(c) for c in b.c],np.uint8).reshape(-1,3)
 def hull(P,rim):
     n=np.cross(P[:,2]-P[:,0],P[:,1]-P[:,0]);l=np.linalg.norm(n,axis=1,keepdims=True);n=n/np.maximum(l,1e-9)
     acc={};key=np.round(P.reshape(-1,3),3)
@@ -350,7 +356,7 @@ if __name__=="__main__":
     from PIL import Image,ImageDraw
     kind=sys.argv[1];poses=sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2]!="all" else None
     s=float(sys.argv[3]) if len(sys.argv)>3 else 40;yaw=float(sys.argv[4]) if len(sys.argv)>4 else 0
-    q=round(yaw/(PI/2))%4;g=load(kind);names=[n for n in g["POSES"] if not poses or any(n.startswith(p) for p in poses)]
+    FAR=s<27;q=round(yaw/(PI/2))%4;g=load(kind);names=[n for n in g["POSES"] if not poses or any(n.startswith(p) for p in poses)]
     cw,ch=int(11*s),int(9*s);across=min(len(names),max(1,int(1900//cw)));rows=-(-len(names)//across)
     img=np.zeros((rows*ch,across*cw,3),np.uint8);img[:]=hx("d9c9a3")
     tri=0

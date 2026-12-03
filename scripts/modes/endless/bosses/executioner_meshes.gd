@@ -10,6 +10,7 @@ const GREY := Knife.GREY
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
+const INK_FAR := Knife.INK_FAR
 const RIM := 0.135
 ## The drawings a contact sheet stands beside the town.
 ## Strokes that go where their mark is; the true are cut again for each quarter.
@@ -120,18 +121,18 @@ static func cut(name: String, quarter := 0) -> Knife:
 		k.rags(k.dark, h, 0.0, [[0.2, 0.22, 0.34], [0.75, 0.2, 0.52], [1.3, 0.24, 0.22], [1.95, 0.2, 0.48], [2.5, 0.22, 0.30], [3.1, 0.2, 0.60], [3.7, 0.22, 0.26], [4.3, 0.2, 0.50], [4.95, 0.24, 0.30], [5.6, 0.22, 0.44]], INK, 0.2)
 	_legs(k, p, hip, kneel, air, wide)
 	# The knife's light: down the ridges of the back, longest at the turn.
-	for c: Array in [[1.25, 2.72, 3.75, 2.66, 0.11, 0.10], [1.9, 2.30, 3.35, 2.18, 0.085, 0.14], [1.55, 3.50, 3.95, 3.60, 0.13, -0.10]]:
+	for c: Array in [[1.25, 2.72, 3.75, 2.66, 0.11, 0.10], [1.9, 2.30, 3.35, 2.18, 0.085, 0.14], [2.35, 1.96, 3.05, 1.80, 0.06, 0.10], [1.55, 3.50, 3.95, 3.60, 0.13, -0.10], [1.45, 3.92, 3.05, 4.10, 0.075, -0.12]]:
 		k.gouge(h, Vector2(c[2], c[3]), Vector2(c[0], c[1]), c[4], BONE, c[5])
-	for c: Array in [[0.05, 1.15, 0.95, 1.22, 0.10], [0.05, 4.75, 0.75, 4.68, 0.11], [0.1, 3.55, 0.85, 3.5, 0.085]]:
+	for c: Array in [[0.05, 1.15, 0.95, 1.22, 0.10], [0.1, 2.35, 1.1, 2.30, 0.075], [0.05, 4.75, 0.75, 4.68, 0.11], [0.1, 5.35, 1.25, 5.3, 0.06], [0.1, 3.55, 0.85, 3.5, 0.085]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
-	for c: Array in [[4.15, 1.05, 3.25, 0.80, 0.075], [4.2, -0.95, 3.35, -0.78, 0.09]]:
+	for c: Array in [[4.15, 1.05, 3.25, 0.80, 0.075], [4.0, 1.45, 3.0, 1.30, 0.05], [4.2, -0.95, 3.35, -0.78, 0.09], [3.9, -1.4, 3.1, -1.25, 0.045], [2.9, 0.95, 2.1, 0.75, 0.06], [2.8, -1.0, 2.2, -0.82, 0.05]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	_apron(k, h, hip, kneel, pts)
 	_hood(k, h, pts, p)
-	# A scar sewn over the hump: bone stitches, no two alike.
+	# A scar sewn over the hump in the enemy's thread, no two stitches alike.
 	for i in 4:
 		var u := 2.30 + 0.30 * i
-		k.gouge(h, Vector2(u, 3.02 - 0.05 * (i % 2)), Vector2(u + [0.10, -0.06, 0.12, 0.02][i], 3.36 + [0.04, 0.10, 0.0, 0.06][i]), 0.045)
+		k.gouge(h, Vector2(u, 3.02 - 0.05 * (i % 2)), Vector2(u + [0.10, -0.06, 0.12, 0.02][i], 3.36 + [0.04, 0.10, 0.0, 0.06][i]), 0.06, TRIM)
 	_arms(k, h, p, eye)
 	return k
 
@@ -186,7 +187,7 @@ static func _apron(k: Knife, h: Knife.Hide, hip: Vector3, kneel: bool, _pts: Arr
 	# The strap over his neck, and the badge of his office on the belt.
 	for s: float in [-1.0, 1.0]:
 		k.whip(k.pale, [top + left * 0.34 * s, h.at(3.2, s * 0.62, 0.05), h.at(4.0, s * 1.1, 0.05)], 0.065, 0.05, LINEN, 4)
-	k.marks.gem(h.at(1.1, -0.62, 0.10), h.out(1.1, -0.62), 0.17, TRIM)
+	k.marks.gem(h.at(1.1, -0.62, 0.10), h.out(1.1, -0.62), 0.24, TRIM)
 
 
 ## The hood: one black tooth of cloth sunk before the hump, with nothing in it
@@ -296,19 +297,27 @@ static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: flo
 	# Cord on the haft, wound by hand.
 	for i in 4:
 		var u: float = [0.42, 0.62, 0.86, 1.04][i]
-		k.pale.tube([grip + axis * u, grip + axis * (u + [0.09, 0.13, 0.08, 0.11][i])], [0.15, 0.15], LINEN, 7)
+		k.pale.tube([grip + axis * u, grip + axis * (u + [0.09, 0.13, 0.08, 0.11][i])], [0.16, 0.16], TRIM if i % 2 else LINEN, 7)
 	var line: Array[Vector2] = [Vector2(0.06, 0.42), Vector2(0.34, 0.60), Vector2(0.62, 1.02), Vector2(0.72, 1.46), Vector2(1.06, 1.12), Vector2(1.30, 0.72), Vector2(1.40, 0.44), Vector2(1.24, 0.33), Vector2(1.43, 0.20),
 		Vector2(1.46, -0.18), Vector2(1.40, -0.48), Vector2(1.20, -0.50), Vector2(1.36, -0.66), Vector2(1.18, -1.06), Vector2(0.86, -1.50), Vector2(0.72, -1.12), Vector2(0.48, -0.72), Vector2(0.06, -0.46)]
 	k.plate(k.dark, line, at, 0.15, INK)
 	k.plate(k.dark, [Vector2(-0.06, 0.30), Vector2(-0.34, 0.34), Vector2(-0.74, 0.20), Vector2(-0.46, 0.02), Vector2(-0.50, -0.22), Vector2(-0.06, -0.28)], at, 0.15, INK)
-	# The whole of its face is the enemy's ink, and three notches let the dark in.
+	# The ground edge is the enemy's ink, broken where the notches are; from far off
+	# the whole face of it is.
 	k.plate(k.marks, [Vector2(0.16, 0.36), Vector2(0.42, 0.56), Vector2(0.70, 1.00), Vector2(0.78, 1.18), Vector2(0.98, 0.98), Vector2(1.20, 0.62), Vector2(1.26, 0.48), Vector2(0.98, 0.31), Vector2(1.32, 0.16),
-		Vector2(1.35, -0.18), Vector2(1.29, -0.38), Vector2(0.96, -0.50), Vector2(1.24, -0.66), Vector2(1.10, -0.98), Vector2(0.88, -1.24), Vector2(0.78, -1.04), Vector2(0.56, -0.66), Vector2(0.16, -0.38)], at, 0.20, TRIM, TRIM)
+		Vector2(1.35, -0.18), Vector2(1.29, -0.38), Vector2(0.96, -0.50), Vector2(1.24, -0.66), Vector2(1.10, -0.98), Vector2(0.88, -1.24), Vector2(0.78, -1.04), Vector2(0.56, -0.66), Vector2(0.16, -0.38)], at, 0.20, INK_FAR, INK_FAR)
 	for side: float in [1.0, -1.0]:
 		var z := 0.125 * side
 		var face := at.basis.z.normalized() * side
-		for c: Array in [[0.10, 0.10, 0.98, 0.30, 0.085], [0.10, -0.10, 0.78, -0.48, 0.10]]:
-			k.sliver(at * Vector3(c[2], c[3], z), at * Vector3(c[0], c[1], z), c[4], face, INK)
+		for run: Array in [[3, 7, 0.30], [8, 11, 0.28], [12, 14, 0.32]]:
+			for i in range(run[0], run[1]):
+				var a: Vector2 = line[i]
+				var b: Vector2 = line[i + 1]
+				var ina := a - Vector2(1.0, a.y * 0.10).normalized() * (0.06 if i == run[0] else float(run[2]))
+				var inb := b - Vector2(1.0, b.y * 0.10).normalized() * (0.06 if i + 1 == run[1] else float(run[2]))
+				k.marks.quad(at * Vector3(a.x, a.y, z), at * Vector3(b.x, b.y, z), at * Vector3(inb.x, inb.y, z), at * Vector3(ina.x, ina.y, z), TRIM, at.origin - face * 9.0)
+		for c: Array in [[0.30, 0.30, 0.92, 0.62, 0.079], [0.22, 0.06, 1.02, 0.10, 0.055], [0.30, -0.22, 0.86, -0.72, 0.079], [-0.18, 0.12, -0.52, 0.17, 0.05]]:
+			k.sliver(at * Vector3(c[0], c[1], z), at * Vector3(c[2], c[3], z), c[4], face)
 	if lodged:
 		# The stone it went into.
 		var foot := at.origin

@@ -10,6 +10,7 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
+const BONE_FAR := Knife.BONE_FAR
 const RIM := 0.13
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {"throw": false, "after": false, "lancet": false, "lancet1": false}
@@ -109,14 +110,16 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	k.rags(k.dark, h, 0.06, [[0.3, 0.2, 0.18], [0.95, 0.18, 0.42], [1.5, 0.2, 0.22], [2.1, 0.2, 0.55], [2.65, 0.2, 0.34], [3.2, 0.22, 0.62], [3.85, 0.2, 0.28], [4.45, 0.2, 0.50], [5.05, 0.2, 0.24], [5.65, 0.18, 0.40]], INK, 0.9, Vector3(0, -0.05, 0))
 	# The folds: long knives of light from the shoulder to the hem, none even.
 	if not wing:
-		for c: Array in [[3.4, 6.20, 0.10, 6.36, 0.30], [2.2, 0.80, 0.15, 1.02, 0.12], [1.9, 5.30, 0.10, 5.10, 0.13], [2.6, 1.9, 0.2, 2.1, 0.11], [2.8, 3.2, 0.3, 3.4, 0.16], [1.9, 4.2, 0.15, 4.05, 0.10]]:
+		# Seen from far off it stands open on its lining.
+		k.gouge(h, Vector2(2.5, 0.12), Vector2(0.06, 0.24), 0.34, Knife.DARK_TO_BONE, 0.0, 0.03)
+		for c: Array in [[3.3, 0.16, 0.25, 0.34, 0.115], [2.4, 0.62, 0.15, 0.86, 0.085], [3.4, 5.95, 1.1, 5.82, 0.075], [1.7, 5.45, 0.10, 5.25, 0.11], [2.9, 1.35, 0.8, 1.52, 0.07], [2.6, 4.75, 1.3, 4.6, 0.06], [1.2, 1.9, 0.1, 2.05, 0.09], [2.8, 3.3, 0.3, 3.45, 0.11], [1.5, 2.75, 0.1, 2.6, 0.08], [1.9, 4.1, 0.15, 4.0, 0.07]]:
 			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	else:
-		for c: Array in [[2.4, 3.3, 0.3, 3.45, 0.14], [1.9, 4.2, 0.15, 4.05, 0.10]]:
+		for c: Array in [[2.4, 3.3, 0.3, 3.45, 0.11], [1.5, 2.75, 0.1, 2.6, 0.08], [1.9, 4.1, 0.15, 4.0, 0.07], [1.6, 0.4, 0.2, 0.5, 0.07]]:
 			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	# The mantle over the shoulders.
 	k.rags(k.dark, h, 4.45, [[0.45, 0.3, 0.62], [1.15, 0.36, 0.95], [1.85, 0.36, 0.80], [2.6, 0.36, 1.15], [3.3, 0.36, 0.9], [4.0, 0.36, 1.2], [4.7, 0.36, 0.85], [5.4, 0.34, 0.75]], INK, 0.42)
-	for c: Array in [[4.15, 4.7, 3.55, 4.95, 0.09], [4.1, 2.6, 3.4, 2.75, 0.09]]:
+	for c: Array in [[4.1, 1.2, 3.6, 1.0, 0.06], [4.15, 4.7, 3.55, 4.95, 0.07], [4.1, 2.6, 3.4, 2.75, 0.06]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.22)
 	if wing:
 		_wing(k, h, p.right, -1.0, p)
@@ -174,7 +177,7 @@ static func _wing(k: Knife, h: Knife.Hide, hand: Vector3, s: float, p: Dictionar
 
 ## Flasks on a cord at his middle and the clasp at his throat.
 static func _belt(k: Knife, h: Knife.Hide, bud: bool) -> void:
-	k.marks.gem(h.at(4.15, 0.06, 0.16), (h.out(4.15, 0.06) + Vector3.UP * 0.3).normalized(), 0.21, TRIM)
+	k.marks.gem(h.at(4.15, 0.06, 0.16), (h.out(4.15, 0.06) + Vector3.UP * 0.3).normalized(), 0.27, TRIM)
 	if bud:
 		return
 	var list := [[2.25, 0.72, 0.88], [2.10, 5.62, 1.02], [2.35, 1.30, 0.66]]
@@ -201,7 +204,7 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	var hood_up := (Vector3.UP * cos(tilt) + flat * sin(tilt)).normalized()
 	var mid := neck + hood_up * 0.26
 	k.dark.tube([neck - hood_up * 0.15, mid - hood_up * 0.10, mid + hood_up * 0.16, mid + hood_up * 0.36], [0.34, 0.44, 0.42, 0.22], INK, 10)
-	_beak(k, mid + face * 0.22, face, up, left, float(p.get("jaw", 0.0)), 1.30)
+	_beak(k, mid + face * 0.22, face, up, left, float(p.get("jaw", 0.0)), 1.15)
 	if p.get("bare", false):
 		# Somebody quite old, with a few hairs.
 		k.pale.tube([mid + hood_up * 0.10, mid + hood_up * 0.34, mid + hood_up * 0.47], [0.40, 0.32, 0.05], BONE, 9)
@@ -212,8 +215,8 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 		_hat(k, mid + hood_up * 0.30 - flat * 0.10, Basis(left, Vector3.UP, flat) * Basis(Vector3.RIGHT, -back) * Basis(Vector3.BACK, 0.09))
 
 
-## A beak longer than his face is, the enemy's ink all of it, with two round
-## glasses at the root.
+## A beak longer than his face is, bone with the enemy's ink run along it (and
+## all of it, from far off), with two round glasses at the root.
 static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vector3, jaw: float, size: float) -> void:
 	var gape := deg_to_rad(jaw)
 	var top := []
@@ -221,7 +224,7 @@ static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vecto
 	for i in 6:
 		var t := i / 5.0
 		top.append(at + (face * (t * 1.55) + up * (0.16 * sin(t * PI) - 0.34 * t * t + sin(gape * 0.35) * t)) * size)
-	k.dark.tube(top, rs.map(func(r): return r * size), TRIM, 8)
+	k.pale.tube(top, rs.map(func(r): return r * size), BONE_FAR, 8)
 	if gape > 0.05:
 		var low := []
 		var way := face * cos(gape * 0.75) - up * sin(gape * 0.75)
@@ -231,10 +234,12 @@ static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vecto
 		k.marks.tri(at + face * 0.3 * size, top[3] - up * 0.15 * size, low[3] + up * 0.08 * size, RED, at - face)
 	# Cut with ink along the ridge, and stitched.
 	k.sliver(at + (face * 0.55 + up * 0.36 - left * 0.05) * size, at + (face * 1.36 + up * 0.0 - left * 0.02) * size, 0.055 * size, (up + face * 0.15).normalized(), INK)
+	k.sliver(at + (face * 0.42 + up * 0.22 + left * 0.20) * size, at + (face * 1.05 + up * 0.10 + left * 0.14) * size, 0.07 * size, (up * 0.7 + left).normalized(), TRIM)
+	k.sliver(at + (face * 0.35 + up * 0.20 - left * 0.22) * size, at + (face * 0.80 + up * 0.16 - left * 0.18) * size, 0.07 * size, (up * 0.7 - left).normalized(), TRIM)
 	for s: float in [-1.0, 1.0]:
 		var g := at + (face * 0.12 + up * 0.22 + left * s * 0.33) * size
 		var out := (face * 0.8 + up * 0.45 + left * s * 0.55).normalized()
-		k.pale.tube([g - out * 0.08 * size, g + out * 0.10 * size], [0.22 * size, 0.19 * size], BONE, 9)
+		k.pale.tube([g - out * 0.08 * size, g + out * 0.10 * size], [0.22 * size, 0.19 * size], TRIM, 9)
 		k.marks.gem(g + out * 0.115 * size, out, 0.11 * size, INK)
 
 
@@ -243,7 +248,7 @@ static func _hat(k: Knife, at: Vector3, b: Basis) -> void:
 		func(_u: float, a: float) -> float: return 1.0 + 0.05 * cos(a * 3.0 + 0.8) + 0.04 * cos(a * 5.0), b.z)
 	k.skin(k.dark, h, 18, INK)
 	var band := Knife.Hide.new([at + b.y * 0.11, at + b.y * 0.21], [Vector2(0.53, 0.51), Vector2(0.51, 0.49)], 0.0, 1, Callable(), b.z)
-	k.skin(k.pale, band, 12, LINEN, false)
+	k.skin(k.pale, band, 12, TRIM, false)
 	for c: Array in [[0.5, 0.80, 1.0, 0.07], [5.4, 0.78, 0.8, 0.06], [2.6, 0.80, 0.9, 0.08]]:
 		var a0: float = c[0]
 		var p0 := at + b * Vector3(sin(a0) * 0.92, 0.10, cos(a0) * 0.78)

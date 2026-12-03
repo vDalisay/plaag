@@ -64,6 +64,7 @@ func _stand(kind: String, pose: String, at: Vector3, yaw := 0.0) -> Node3D:
 	var f := Figure.new()
 	add_child(f)
 	f.kind = kind
+	Foundry.pigment(kind)
 	f.top_level = true
 	f.add_child(f.block)
 	f.block.mesh = Foundry.now(kind, pose)

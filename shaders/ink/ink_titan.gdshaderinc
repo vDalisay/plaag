@@ -18,6 +18,13 @@ uniform float lift = 0.0;
 uniform float rim_pixels = 4.0;
 #endif
 
+#ifdef PRINTED
+// Printed again over the finished page from this far off (metres the page is high),
+// where the page's own lines would have filled every cut with black.
+uniform float print_from = 39.0;
+uniform vec4 pigment : source_color = vec4(0.04, 0.47, 0.43, 1.0);
+#endif
+
 varying vec3 v_local;
 varying float v_hatch;
 
@@ -32,13 +39,21 @@ void vertex() {
 	float rim = rim_width;
 #ifdef RIM_PIXELS
 	// Never thinner on the page than this, however far off he stands.
-	rim = max(rim, rim_pixels * 2.0 / (PROJECTION_MATRIX[1][1] * 1080.0));
+	rim = max(rim, rim_pixels * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * 1080.0));
 #endif
 	VERTEX += NORMAL * rim * (0.55 + 0.45 * min(size, axes.z)) / axes;
 #endif
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	at.z += lift;
+#ifdef PRINTED
+	at.z += 0.03;
+#endif
 	POSITION = PROJECTION_MATRIX * at;
+#ifdef PRINTED
+	if (2.0 / abs(PROJECTION_MATRIX[1][1]) < print_from) {
+		POSITION = vec4(3.0, 3.0, 3.0, 1.0);
+	}
+#endif
 }
 
 void fragment() {
@@ -55,6 +70,14 @@ void fragment() {
 	ALBEDO = tint.rgb;
 #else
 	ALBEDO = (vertex_tones ? COLOR.rgb : vec3(1.0)) * tint.rgb * texture(albedo_texture, UV).rgb;
+#endif
+#ifdef PRINTED
+#ifndef RIM
+	// What the knife marked in the tone's alpha turns over from far off (knife.gd).
+	ALBEDO = COLOR.a < 0.4 ? vec3(0.0069, 0.0052, 0.0044) : COLOR.a > 0.6 && COLOR.a < 0.9 ? vec3(0.85, 0.74, 0.52)
+			: COLOR.a < 0.6 || ALBEDO.r < ALBEDO.g * 0.2 ? pigment.rgb : ALBEDO;
+#endif
+	ALPHA = 1.0;
 #endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

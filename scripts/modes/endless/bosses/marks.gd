@@ -74,6 +74,7 @@ static func stroke(
 
 static func token(parent: Node3D, key: String, size: float) -> Token:
 	var art := Token.new()
+	Foundry.pigment("token")
 	art.block.mesh = Foundry.now("token", key)
 	art.block.basis = Basis(Vector3.RIGHT, -float(Tokens.LEANS.get(key, 0.0))).scaled(Vector3.ONE * (size / float(Tokens.ASKED[key])))
 	art.add_child(art.block)

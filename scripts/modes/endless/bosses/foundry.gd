@@ -7,6 +7,9 @@ const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const BODY := preload("res://shaders/ink/ink_exterminator.gdshader")
 const EDGE := preload("res://shaders/ink/ink_exterminator_rim.gdshader")
+const PRINT := preload("res://shaders/ink/ink_exterminator_print.gdshader")
+const PRINT_EDGE := preload("res://shaders/ink/ink_exterminator_print_rim.gdshader")
+const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const FLAT := preload("res://shaders/ink/ink_exterminator_flat.gdshader")
 const KINDS := {
 	"catcher": preload("res://scripts/modes/endless/bosses/catcher_meshes.gd"),
@@ -19,6 +22,7 @@ const KINDS := {
 
 static var meshes := {}             # "kind/pose" -> ArrayMesh
 static var inks := {}               # kind -> [body, pale, marks]
+static var _pigment := {}           # kind -> the ink it was last printed in
 static var _cut := {}               # "kind/pose" -> Knife, still to be inked
 static var _lock := Mutex.new()
 static var _task := -1
@@ -117,7 +121,35 @@ static func ink(kind: String) -> Array:
 			(m.next_pass as ShaderMaterial).shader = EDGE
 		# The line round what is pale is half as wide.
 		(inks[kind][1].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
+		for m: ShaderMaterial in inks[kind]:
+			_print(m)
 	return inks[kind]
+
+
+## From far off he is printed again over the page: every ink of him, and its line.
+static func _print(m: ShaderMaterial) -> void:
+	var edge := m.next_pass as ShaderMaterial
+	var last := edge if edge else m
+	for from: ShaderMaterial in ([m, edge] if edge else [m]):
+		var again := from.duplicate() as ShaderMaterial
+		again.next_pass = null
+		again.shader = PRINT_EDGE if from == edge else PRINT
+		again.render_priority = 1
+		last.next_pass = again
+		last = again
+
+
+## The line round him, near and far.
+static func rim(kind: String, colour: Color) -> void:
+	var edge := ink(kind)[0].next_pass as ShaderMaterial
+	edge.set_shader_parameter("tint", colour)
+	(edge.next_pass.next_pass as ShaderMaterial).set_shader_parameter("tint", colour)
+
+
+static func pigment(kind: String) -> void:
+	if _pigment.get(kind, "") != Pigment.current:
+		_pigment[kind] = Pigment.current
+		each(kind, "pigment", Pigment.printed())
 
 
 ## Every ink of a kind and the lines round them.

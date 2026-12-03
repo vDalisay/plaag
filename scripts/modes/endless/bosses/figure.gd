@@ -49,6 +49,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		return
 	_frame = tick
 	Foundry.turn()
+	Foundry.pigment(kind)
 	var calm := UiKit.reduce_motion()
 	var t := floorf(clampf(phase, 0.0, 1.0) * 24.0) / 24.0
 	# A hair of a drawing on, so that a pose that starts now is the one shown.
@@ -92,7 +93,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	block.transform = Transform3D(turn.scaled(size), Vector3.UP * (0.0 if calm else rise))
 	if hurt != _flash:
 		_flash = hurt
-		(Foundry.ink(kind)[0].next_pass as ShaderMaterial).set_shader_parameter("tint", Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
+		Foundry.rim(kind, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
 	if tick % 4 == 0:
 		_look_out()
 
