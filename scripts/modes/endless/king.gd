@@ -463,10 +463,10 @@ func _wear(f: float, scl: float) -> void:
 			# Undo what the rim adds for size, but for a little.
 			m.set_shader_parameter("rim_width", float(m.get_meta(&"width")) * pow(scl, 0.45) / (0.55 + 0.45 * scl) * (1.15 if size < 1.6 else 1.0))
 	var top := bones.get_bone_global_pose(_ids["head"])
-	var seat := top * Vector3(0.05, 0.17, -0.06)
+	var seat := top * Vector3(0.05, 0.20, -0.14)
 	head.position = seat
 	if _crown:
-		_crown.position = top * Vector3(0.06, 0.26, 0.06) + Vector3.UP * 0.04
+		_crown.position = top * Vector3(0.045, 0.26, -0.14) + Vector3.UP * 0.04
 		_crown.visible = visible
 		# It was made for an ordinary Lead Rat.
 		_crown.scale = Vector3.ONE * lerpf(1.0, 0.44, smoothstep(1.0, 5.0, size))

@@ -14,10 +14,12 @@ var _last := -1
 var _t := 0.0
 var _held := false
 var _queue := PackedStringArray()
+var _street := Vector3.ZERO
 
 
 func setup(of: Node, args: String) -> void:
 	game = of
+	_street = game._rat.position
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = 100
 	_queue = args.split("+", false)
@@ -38,6 +40,8 @@ func _next() -> void:
 	_shots.clear()
 	_t = 0.0
 	_held = false
+	game._rat.position = _street
+	game._rat.velocity = Vector3.ZERO
 	for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:
 		Input.action_release(action)
 	_bulk = float(row[0])

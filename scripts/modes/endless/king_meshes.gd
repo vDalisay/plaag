@@ -272,7 +272,14 @@ static func _head(fur: Flesh, bone: Flesh) -> void:
 	for i in SKULL.size() - 1:
 		var heart := Vector3(0, SKULL[i][1], (SKULL[i][0] + SKULL[i + 1][0]) * 0.5)
 		for k in 14:
-			fur.quad(_ring(SKULL[i], k, 14), _ring(SKULL[i], k + 1, 14), _ring(SKULL[i + 1], k + 1, 14), _ring(SKULL[i + 1], k, 14), Shrouds.LINEN if i >= 6 else INK, heart)
+			# One tapering plane from the brows to the whisker pads. At street
+			# distance the bridge still joins the nose to the black skull.
+			var tone := INK
+			if i >= 4 and k >= 2 and k <= 4:
+				tone = GREY
+			if i >= 6:
+				tone = Shrouds.LINEN
+			fur.quad(_ring(SKULL[i], k, 14), _ring(SKULL[i], k + 1, 14), _ring(SKULL[i + 1], k + 1, 14), _ring(SKULL[i + 1], k, 14), tone, heart)
 	for k in 14:
 		fur.tri(Vector3(0, 0.39, -1.10), _ring(SKULL[-1], k, 14), _ring(SKULL[-1], k + 1, 14), INK, Vector3(0, 0.4, -0.9))
 	for i in range(2, SKULL.size() - 2):
