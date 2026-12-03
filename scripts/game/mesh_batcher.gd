@@ -117,7 +117,12 @@ static func part_arrays(mesh: Mesh, surface: int) -> Array:
 		var k := "cyl|%s|%s|%s|%d|%d|%s|%s" % [cyl.top_radius, cyl.bottom_radius, cyl.height, cyl.radial_segments,
 			cyl.rings, cyl.cap_top, cyl.cap_bottom]
 		return [_shape(k, func() -> PrimitiveMesh: return cyl.duplicate() as PrimitiveMesh), Transform3D()]
-	return [mesh.surface_get_arrays(surface), Transform3D()]
+	# A kit piece stands in every street: read its buffers back only once, and
+	# keep them with it.
+	var kept := StringName("arrays_%d" % surface)
+	if not mesh.has_meta(kept):
+		mesh.set_meta(kept, mesh.surface_get_arrays(surface))
+	return [mesh.get_meta(kept), Transform3D()]
 
 
 static func _shape(key: String, make: Callable) -> Array:
@@ -129,6 +134,13 @@ static func _shape(key: String, make: Callable) -> Array:
 
 ## One triangle surface from [surface arrays, transform] items (preserving UVs & tangents).
 static func _build(items: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, build_arrays(items))
+	return mesh
+
+
+## The joined surface arrays alone: plain data, so a worker thread may do it.
+static func build_arrays(items: Array) -> Array:
 	var has_uv := false
 	var has_tan := false
 	for item: Array in items:
@@ -196,6 +208,4 @@ static func _build(items: Array) -> ArrayMesh:
 	if has_tan:
 		arrays[Mesh.ARRAY_TANGENT] = tan
 	arrays[Mesh.ARRAY_INDEX] = ii
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return arrays

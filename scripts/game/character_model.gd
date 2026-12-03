@@ -131,28 +131,6 @@ func die(duration: float, during_pause := false) -> void:
 	_fallen = true
 
 
-## Swaps the body for `skeleton_scene` lying in the same collapsed pose. The
-## tools stay where they fell, beside the bones.
-func become_skeleton(skeleton_scene: PackedScene) -> void:
-	var parent := root.get_parent()
-	var bones := skeleton_scene.instantiate() as Node3D
-	bones.transform = root.transform
-	parent.add_child(bones)
-	for t in tools():
-		t.reparent(bones, true)
-	var old := root
-	root = bones
-	player = bones.find_children("*", "AnimationPlayer", true, false)[0]
-	skeleton = bones.find_children("*", "Skeleton3D", true, false)[0]
-	_mesh = _body_mesh()
-	_private.clear()
-	_privatize()
-	var clip := &"lie" if player.has_animation(&"lie") else &"death"
-	player.play(clip)
-	player.seek(player.get_animation(clip).length, true)
-	old.queue_free()
-
-
 func _is_tool(n: Node) -> bool:
 	var p := n
 	while p != null and p != root:

@@ -1149,6 +1149,22 @@ func house_visual(body: Node) -> Node3D:
 	return _house_by_body.get(body) as Node3D
 
 
+# ---------------------------------------------------------------------- the picture
+## The ground the camera shows or is about to show (it zooms out slowly), grown
+## by `margin`. Roofs lean up the page, so the near edge reaches further.
+func view_rect(margin := 0.0) -> Rect2:
+	var shown := maxf(_camera.size, 2.0 * float(_camera.call("_target_distance")) * tan(deg_to_rad(_camera.get("fov_deg")) * 0.5))
+	var seen := get_viewport().get_visible_rect().size
+	var width := shown * maxf(16.0 / 9.0, seen.x / maxf(seen.y, 1.0))
+	var depth := shown / sin(deg_to_rad(_camera.get("pitch_deg")))
+	var middle: Vector3 = _camera.get("_focus")
+	return Rect2(middle.x - width * 0.5, middle.z - depth * 0.5, width, depth + 3.0).grow(margin)
+
+
+func in_view(p: Vector3, margin := 0.0) -> bool:
+	return view_rect(margin).has_point(Vector2(p.x, p.z))
+
+
 # ---------------------------------------------------------------------- cutaway
 func _process(delta: float) -> void:
 	_debug_tick(delta)
@@ -1172,11 +1188,29 @@ func _update_cutaway(step: float) -> void:
 	var r := _rat.global_position
 	var points: Array[Vector3] = [r + Vector3(0, 0.3, 0), r + Vector3(0.3, 0.15, 0),
 		r + Vector3(-0.3, 0.15, 0)]
+	# Nor may a roof hide an Exterminator who towers over the Crowd.
+	var towers: Array[Vector3] = []
+	for node: Node in get_tree().get_nodes_in_group("exterminator"):
+		if node.get("is_beaten") == false and node.get("crown") is float and node.crown > 4.0:
+			for side: float in [-1.8, 0.0, 1.8]:
+				towers.append((node as Node3D).global_position + Vector3(side, 1.2, 0.6))
 	for h in _houses:
+		var middle: Vector2 = h["center"]
+		var by_tower := false
+		for t in towers:
+			by_tower = by_tower or middle.distance_squared_to(Vector2(t.x, t.z)) < 196.0
+		if not h["cut"] and not by_tower and middle.distance_squared_to(Vector2(r.x, r.z)) > 900.0:
+			continue
 		var inv: Transform3D = h["inv"]
 		var a := inv * eye
 		var hides := false
+		if by_tower:
+			for t in towers:
+				for box: Array in h["boxes"]:
+					hides = hides or _segment_hits_box(inv * (t + _camera.global_basis.z * 50.0), inv * t, box[0], box[1])
 		for p in points:
+			if hides:
+				break
 			var lp := inv * p
 			for box: Array in h["boxes"]:
 				if _segment_hits_box(a, lp, box[0], box[1]):

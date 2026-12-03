@@ -1,8 +1,9 @@
 extends Node3D
 ## The Crowd: the town coming out in numbers. A Market Day stands in a street and
 ## runs when the Colony reaches it; a Procession walks straight through; a Torch
-## Mob hunts the Lead Rat; the Watch advances in ranks. They come thicker with
-## every minute and with every kill, so a strong build always has a town to break.
+## Mob beats at the rats; the Watch stands in a line and then closes on the Lead
+## Rat. They come thicker with every minute and with every kill, so a strong build
+## always has a town to break. What each of them decides is in crowd_minds.gd.
 ##
 ## Light people: a Node3D and an Infection each, stepped here and drawn in
 ## batches (crowd_figures.gd). Everything is pooled and capped.
@@ -26,10 +27,21 @@ const LATE := 4.0               # from this minute on they grow bolder
 const STRIKE_TIME := 0.78
 const STRIKE_RADIUS := 1.15
 const STRIKE_GAP := 0.20
-const STAMPS_PER_SECOND := 9.0  # blows that fall on followers without a telegraph
-const FORGET := 46.0
-const FORGET_BEHIND := 34.0     # the Lead Rat outruns them; they come round ahead of it again
+const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on followers
+const SWING_REACH := 0.6
+const BLOWS := Vector2(0.3, 7.0)  # swings that may land each second, small Colony and large
+const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
+const TOUCH := 0.5              # health
+const JAB_REACH := 1.45
+const JAB_AGAIN := 1.5
+const RANK := 0.95              # the Lead Rat cannot come nearer to one of the Watch
+const BODY := 0.55              # nor quite this near to anyone else who fights
+const BREAK_ADULTS := 8         # a Surge with so many round it goes through a rank
+const THROES := Vector2(0.14, 0.26)  # everyone who falls shows the plague first
 const ENTER_MIN := 22.0
+const KEEP_AHEAD := 26.0        # metres out of the picture before someone is forgotten
+const KEEP_BEHIND := 9.0        # the Lead Rat outruns them; they come round ahead of it again
+const RETINUE := 8
 
 ## Alive wanted by minute, before the kill rate thickens it.
 const WANT := [14.0, 30.0, 64.0, 120.0, 180.0, 250.0, 310.0, 360.0, 390.0, 410.0]
@@ -42,6 +54,8 @@ const KINDS := {
 	"mob": [1.6, 1.1, 8, 4, 3.2, 0.85, ["carpenter", "lantern_watchman", "sweeper", "carpenter"], "torch"],
 	"guards": [3.0, 0.9, 10, 5, 2.8, 0.6, ["town_guard"], ""],
 }
+## Comes with an Exterminator, never by itself.
+const RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["town_guard"], ""]
 ## What the HUD says the first time one comes, and when the whole town does.
 const ARRIVALS := {"market": "Market day", "pilgrims": "Pilgrims on the road", "flagellants": "The flagellants walk", "mob": "A mob with torches", "guards": "The Watch turns out"}
 const FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "flagellants": "The flagellants, hundreds of them", "mob": "The whole parish, with torches", "guards": "The garrison marches"}
@@ -58,6 +72,15 @@ class Band extends RefCounted:
 	var speed := 2.0
 	var columns := 2
 	var gain := 1.0
+	var total := 0              # came out so far
+	var bitten := 0             # of the living
+	var share := 0.0            # how far gone the whole Band is, the dead included
+	var dead := 0
+	var held := 0.0             # seconds its line has stood before the Lead Rat
+	var front := Vector3.ZERO   # from the Lead Rat to it
+	var middle := Vector3.ZERO  # of the living
+	var boss: Node3D            # the Exterminator a retinue goes with
+	var late := 0.0
 	var waiting := 0            # still to come out of the street end
 	var living := 0
 	var rank := 0               # next place in the column
@@ -73,6 +96,7 @@ var colony: Colony
 var figures: Figures
 var stains: Stains
 var bodies: Bodies
+var minds := preload("res://scripts/modes/endless/crowd_minds.gd").new()
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
@@ -87,6 +111,13 @@ var total_us := 0
 var ticks := 0
 var seen := {}
 var dice := RandomNumberGenerator.new()
+var view := Rect2()             # the ground in the picture
+var bosses: Array[Node3D] = []
+var hostiles := 0
+var swings := 0                 # landed, for the probe
+var touches := 0
+var blocked := 0
+var broken_ranks := 0
 
 var _idle: Array[Person] = []
 var _made := 0
@@ -102,7 +133,11 @@ var _meals: Array[Corpse] = []
 var _strikes: Array[Dictionary] = []
 var _free_zones: Array[DangerZone] = []
 var _strike_gap := 0.0
-var _stamps := 0.0
+var _blows := 0.0
+var _touch_gap := 0.0
+var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
+var _look_left := 0.0
+var _surge_breaks := false
 var _clock := 0.0
 
 
@@ -111,9 +146,12 @@ func setup(owner_scene: Node) -> void:
 	effects = scene.effects
 	lead = scene._rat
 	colony = scene._colony
+	add_to_group("crowd_host")
 	dice.seed = scene.world_seed + 77
 	add_child(volleys)
 	volleys.setup(self)
+	minds.setup(self)
+	scene._spawner.exterminator_arrived.connect(_guard)
 	if DisplayServer.get_name() != "headless":
 		figures = Figures.new()
 		add_child(figures)
@@ -122,10 +160,53 @@ func setup(owner_scene: Node) -> void:
 		bodies = Bodies.new()
 		add_child(bodies)
 		bodies.setup(figures, stains, colony)
+	if "--town-probe" in OS.get_cmdline_user_args():
+		var town_probe := preload("res://scripts/modes/endless/town_probe.gd").new()
+		add_child(town_probe)
+		town_probe.setup(scene)
 	for i in MEALS:
 		var corpse := Corpse.new()
 		add_child(corpse)
 		_meals.append(corpse)
+
+
+func _exit_tree() -> void:
+	minds.paths.finish()
+
+
+func in_sight(p: Vector3, margin := 0.0) -> bool:
+	return view.grow(margin).has_point(Vector2(p.x, p.z))
+
+
+## [where, how far gone, for how long] of the bitten round the Lead Rat, and of
+## those who are seizing up; the nearest `most`.
+func bitten_near(radius: float, most: int) -> Array:
+	var out := []
+	var r2 := radius * radius
+	for p in people:
+		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
+			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at])
+	for f in _flung:
+		if f.throe > 0.0 and out.size() < most * 2:
+			out.append([f.pos, 1.0, 1.0])
+	if out.size() > most:
+		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
+		out.resize(most)
+	return out
+
+
+## Somewhere near `p` that a person can stand and walk away from.
+func free_spot(p: Vector3) -> Vector3:
+	for ring in range(1, 9):
+		for k in 8:
+			var at := p + Vector3(ring * 0.6, 0, 0).rotated(Vector3.UP, k * TAU / 8.0 + ring)
+			if not colony.nav.is_blocked_xy(at.x, at.z) and minds.paths.steps_at(at) >= 0:
+				return at
+	return p
+
+
+func hostile_cap() -> int:
+	return clampi(int(16 + 14.0 * scene.director.elapsed / 60.0), 16, 130)
 
 
 ## Everyone in the street, the Crowd first.
@@ -207,25 +288,27 @@ func _pick_kind(minute: float) -> String:
 	return "market"
 
 
-## Brings a Band of `size` in from a street out of sight.
+## Brings a Band of `size` in from a street out of the picture.
 func send(kind: String, size: int) -> bool:
 	var spec: Array = KINDS[kind]
 	var p := lead.position
 	var ahead: Vector3 = p + colony.heading * 30.0
 	var best := Vector3.INF
 	var best_score := INF
-	var doors: Array[Vector3] = scene._spawner.gates().duplicate()
+	var ends: Array[Vector3] = scene._spawner.gates().duplicate()
 	for cell: Vector2i in scene.chunks:
-		doors.append(Vector3(cell.x, 0, cell.y) * 28.0)
-	for gate: Vector3 in doors:
-		var away := gate.distance_to(p)
-		if away < ENTER_MIN or (absf(gate.x - p.x) < 31.0 and absf(gate.z - p.z) < 21.0):
+		ends.append(Vector3(cell.x, 0, cell.y) * 28.0)
+	var shown := view.grow(3.5)
+	var kept := view.grow(KEEP_AHEAD - 5.0)
+	for end in ends:
+		var flat := Vector2(end.x, end.z)
+		if end.distance_to(p) < ENTER_MIN or shown.has_point(flat) or not kept.has_point(flat):
 			continue
 		# Before the Lead Rat, so it runs into them, but never always the same way.
-		var score := gate.distance_to(ahead) + dice.randf() * 12.0
+		var score := end.distance_to(ahead) + dice.randf() * 12.0
 		if score < best_score:
 			best_score = score
-			best = gate
+			best = end
 	if not best.is_finite():
 		return false
 	var band := Band.new()
@@ -278,49 +361,113 @@ func _fill(delta: float) -> void:
 			continue
 		band.gap -= delta
 		while band.waiting > 0 and made < BORN_PER_FRAME and people.size() < CAP and (band.gap <= 0.0 or band.kind == "market"):
-			_enter(band)
+			if not _enter(band):
+				band.gap = 0.3
+				band.late += 0.3
+				break
 			made += 1
 			if band.kind != "market":
 				if band.rank % band.columns == 0:
 					band.gap = 1.25 / band.speed
 					break
-		if band.waiting > 0 and band.anchor.distance_to(lead.position) > FORGET + 10.0:
+		if band.waiting > 0 and (band.late > 6.0 or not in_sight(band.home, KEEP_AHEAD + 8.0)):
 			band.waiting = 0
 
 
-func _enter(band: Band) -> void:
-	var p: Person = _idle.pop_back() if _idle.size() else _new_person()
-	band.waiting -= 1
-	band.living += 1
-	p.band = band
-	p.role = band.roles[dice.randi() % band.roles.size()]
-	p.prop = ""
-	if band.prop == "torch" and dice.randf() < 0.45 or band.prop == "cross" and band.rank % 7 == 0:
-		p.prop = band.prop
-	p.seed_value = dice.randf() * 10.0
-	p.size = dice.randf_range(0.94, 1.08) * (1.06 if band.kind == "guards" else 1.0)
-	p.cooldown = dice.randf_range(0.3, 1.4)
-	p.wait = dice.randf_range(0.0, 2.0)
-	p.velocity = Vector3.ZERO
+## False where they could not come out unseen.
+func _enter(band: Band) -> bool:
 	var place := band.home
+	var slot := Vector2.ZERO
 	if band.kind == "market":
 		# A long press of people along the street, thickest in the middle.
 		var spread := sqrt(dice.randf()) * (4.0 + 0.14 * band.living)
 		place += Vector3(dice.randf_range(-1.0, 1.0) * spread * 1.6, 0, dice.randf_range(-1.0, 1.0) * minf(spread, 3.6))
-		p.state = Person.MILL
-		p.spot = place
+	elif band.kind != "retinue":
+		slot = Vector2(band.rank % band.columns - (band.columns - 1) * 0.5, floorf(band.rank / float(band.columns)))
+		place += Vector3(-band.heading.z, 0, band.heading.x) * slot.x * 1.15
+		# The picture has caught up with the end of the street: they come from further back.
+		for back in 12:
+			if not in_sight(place, 1.5):
+				break
+			place -= band.heading
 	else:
-		p.state = Person.MARCH
-		p.slot = Vector2(band.rank % band.columns - (band.columns - 1) * 0.5, floorf(band.rank / float(band.columns)))
-		band.rank += 1
-		place += Vector3(-band.heading.z, 0, band.heading.x) * p.slot.x * 1.15
+		if not is_instance_valid(band.boss):
+			return false
+		slot = Vector2(band.rank / float(RETINUE), 0)
+		place = band.boss.position + Vector3(2.0, 0, 0).rotated(Vector3.UP, TAU * slot.x)
 	var flat := colony.nav.resolve_xy(Vector2(place.x, place.z))
-	p.position = Vector3(flat.x, 0, flat.y)
+	place = Vector3(flat.x, 0, flat.y)
+	if in_sight(place, 1.2) or not colony.nav.bounds.grow(-1.0).has_point(flat) or colony.nav.is_blocked_xy(flat.x, flat.y):
+		return false
+	var p: Person = _idle.pop_back() if _idle.size() else _new_person()
+	band.waiting -= 1
+	band.living += 1
+	band.total += 1
+	p.band = band
+	p.role = band.roles[dice.randi() % band.roles.size()]
+	p.prop = ""
+	p.task = Person.NOTHING
+	p.slot = slot
+	p.state = Person.MARCH
+	match band.kind:
+		"pilgrims":
+			if band.rank % 7 == 0:
+				p.prop = "cross"
+		"mob":
+			# Most beat at the rats; every seventh is after the Lead Rat itself.
+			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
+			p.prop = "hunter" if p.task == Person.LEAD else "torch" if dice.randf() < 0.4 else "fork" if dice.randf() < 0.75 else ""
+		"guards":
+			p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
+			p.prop = "hunter" if p.task == Person.LEAD else ""
+		"retinue":
+			p.task = Person.RATS
+			p.prop = "standard" if band.rank % 4 == 0 else ""
+			p.state = Person.ESCORT
+		"market":
+			p.state = Person.MILL
+			p.spot = place
+	band.rank += 1
+	p.seed_value = dice.randf() * 10.0
+	p.size = dice.randf_range(0.94, 1.08) * (1.06 if band.kind in ["guards", "retinue"] else 1.0)
+	p.cooldown = dice.randf_range(0.3, 1.4)
+	p.touch_left = 0.0
+	p.wait = dice.randf_range(0.0, 2.0)
+	p.velocity = Vector3.ZERO
+	p.position = place
+	p.mark = place
+	p.still = 0.0
+	p.tries = 0
+	p.detour_left = 0.0
+	p.field_left = 0.0
+	p.warned = 0.0
+	p.bitten_at = -1.0
+	p.door = null
+	p.side = 1.0 if dice.randf() < 0.5 else -1.0
 	p.yaw = atan2(band.heading.x, band.heading.z)
 	p.infection.renew(band.gain)
 	p.add_to_group("townsfolk")
 	people.append(p)
 	peak = maxi(peak, people.size())
+	return true
+
+
+## An Exterminator brings a few of the Watch round him and two standards.
+func _guard(boss: Node3D) -> void:
+	if not boss.is_in_group("exterminator"):
+		return
+	var band := Band.new()
+	band.kind = "retinue"
+	band.columns = 1
+	band.speed = RETINUE_SPEC[4]
+	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.roles = RETINUE_SPEC[6]
+	band.boss = boss
+	band.waiting = RETINUE
+	band.roused = true
+	band.anchor = boss.position
+	band.home = boss.position
+	bands.append(band)
 
 
 func _new_person() -> Person:
@@ -334,7 +481,9 @@ func _new_person() -> Person:
 	return p
 
 
-func _leave(p: Person) -> void:
+func leave(p: Person) -> void:
+	if p.state == Person.AWAY:
+		return
 	if p.infection.is_infected():
 		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
 	_send_off(p)
@@ -350,6 +499,28 @@ func _send_off(p: Person) -> void:
 	_idle.append(p)
 
 
+## Indoors: out of the street and out of reach, still of their Band.
+func tuck_away(p: Person) -> void:
+	p.velocity = Vector3.ZERO
+	p.remove_from_group("townsfolk")
+	p.infection.set_physics_process(false)
+	people.erase(p)
+
+
+func bring_back(p: Person) -> void:
+	p.add_to_group("townsfolk")
+	if p.infection.slow_rate > 0.0:
+		p.infection.set_physics_process(true)
+	people.append(p)
+
+
+func forget_hidden(p: Person) -> void:
+	if p.infection.is_infected():
+		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
+	p.band.living -= 1
+	_idle.append(p)
+
+
 # ------------------------------------------------------------------ what they do
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
@@ -362,18 +533,24 @@ func _physics_process(delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	_tick += 1
 	_clock += delta
+	view = scene.view_rect()
+	_look(delta)
 	_direct(delta)
 	_fill(delta)
 	for band in bands:
 		_march(band, delta)
-	_stamps = minf(STAMPS_PER_SECOND, _stamps + STAMPS_PER_SECOND * delta)
+	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.014 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
 	_strike_gap = maxf(0.0, _strike_gap - delta)
+	_touch_gap = maxf(0.0, _touch_gap - delta)
 	_step_strikes(delta)
 	volleys.step(delta)
+	minds.tick(delta)
 	if figures:
 		figures.begin()
 	var far: Array[Person] = []
 	var pose_clock := floori(_clock * 12.0)
+	var kept := view.grow(KEEP_AHEAD)
+	var behind := view.grow(KEEP_BEHIND)
 	for p: Person in people.duplicate():
 		if p.state == Person.AWAY:
 			continue
@@ -382,16 +559,23 @@ func _physics_process(delta: float) -> void:
 				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
 			continue
 		if (_tick + p.order) % THINK == 0:
-			_think(p, delta * THINK)
-			var away := p.position - lead.position
-			var lost := FORGET if away.dot(colony.heading) > -8.0 else FORGET_BEHIND
-			if away.length_squared() > lost * lost:
-				far.append(p)
+			minds.think(p, delta * THINK)
+			if p.state == Person.AWAY:
+				continue
+			_resolve(p)
+			var flat := Vector2(p.position.x, p.position.z)
+			if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT:
+				var away := p.position - lead.position
+				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
+					far.append(p)
 		p.position += p.velocity * delta
+		if bosses.size() > 0:
+			minds.make_room(p, delta)
 		if figures:
 			_draw_person(p, pose_clock)
+	_stand_in_the_way(delta)
 	for p in far:
-		_leave(p)
+		leave(p)
 	_step_flung(delta)
 	for corpse in _meals:
 		if corpse.meals_left > 0:
@@ -443,102 +627,156 @@ func _march(band: Band, delta: float) -> void:
 		band.roused = true
 
 
-func _think(p: Person, delta: float) -> void:
-	var flat := colony.nav.resolve_xy(Vector2(p.position.x, p.position.z))
-	p.position.x = flat.x
-	p.position.z = flat.y
-	p.cooldown -= delta
-	p.wait -= delta
-	var to_lead := lead.position - p.position
-	to_lead.y = 0.0
-	var gap := to_lead.length()
-	var slow := 1.0 - 0.3 * p.infection.value * 0.01
+## Five times a second: who fights, where each Band is, what stands near.
+func _look(delta: float) -> void:
+	_look_left -= delta
+	if _look_left > 0.0:
+		return
+	_look_left = 0.2
+	bosses.clear()
+	for node: Node in get_tree().get_nodes_in_group("exterminator"):
+		if node.get("is_beaten") != true:
+			bosses.append(node as Node3D)
+	for band in bands:
+		band.middle = Vector3.ZERO
+		band.bitten = 0
+		band.share = 100.0 * band.dead
+	var alive := {}
+	hostiles = 0
+	_near.clear()
+	for p in people:
+		alive[p.band] = int(alive.get(p.band, 0)) + 1
+		p.band.middle += p.position
+		if p.infection.value > 0.0:
+			p.band.bitten += 1
+			p.band.share += p.infection.value
+		if p.hostile():
+			hostiles += 1
+			if p.position.distance_squared_to(lead.position) < 20.0:
+				_near.append(p)
+	for band in bands:
+		if not alive.has(band):
+			continue
+		band.middle /= float(alive[band])
+		band.share /= 100.0 * maxi(1, band.total)
+		var out: Vector3 = band.middle - lead.position
+		out.y = 0.0
+		var gap := out.length()
+		if band.kind != "guards" or not band.roused or gap < 0.5:
+			continue
+		if band.front == Vector3.ZERO or band.front.dot(out) < -0.9 * gap:
+			band.front = out / gap
+		band.front = band.front.lerp(out / gap, 0.06).normalized()
+		band.held = band.held + 0.2 if gap < 13.0 else maxf(0.0, band.held - 0.1)
+	_surge_breaks = colony.surging and int(colony.query_crowd(lead.position, 3.2).count) - 1 >= BREAK_ADULTS
+
+
+## A swing or a jab comes down; who stood idle with a task takes it up again.
+func _resolve(p: Person) -> void:
 	match p.state:
-		Person.MARCH:
-			if p.band.roused:
-				p.state = Person.CHARGE
-				p.wait = 0.0
-				return
-			var ahead: Vector3 = p.band.heading
-			var goal: Vector3 = p.band.anchor - ahead * p.slot.y * 1.25 + Vector3(-ahead.z, 0, ahead.x) * p.slot.x * 1.15
-			var to := goal - p.position
-			to.y = 0.0
-			# Round a corner the column follows itself instead of cutting through.
-			p.velocity = to.limit_length(1.0) * p.band.speed * 1.45 * slow
-			if not p.band.kind in HOSTILE and p.band.kind == "pilgrims" and p.infection.is_infected() and gap < 7.0:
-				_scare(p, to_lead)
-		Person.MILL:
-			if gap < 8.5 or p.infection.value > 20.0:
-				_scare(p, to_lead)
-			elif p.wait <= 0.0:
-				p.wait = dice.randf_range(1.2, 3.8)
-				var step := Vector3(dice.randf_range(-2.2, 2.2), 0, dice.randf_range(-1.6, 1.6))
-				p.velocity = (p.spot + step - p.position).limit_length(1.0) * 0.9 if dice.randf() < 0.6 else Vector3.ZERO
-			elif p.wait < 0.9:
-				p.velocity = Vector3.ZERO
-		Person.PANIC:
-			if p.wait <= 0.0:
-				if gap > 15.0:
-					p.state = Person.MILL
-					p.spot = p.position
-					p.velocity = Vector3.ZERO
-				else:
-					_scare(p, to_lead)
-			elif p.velocity.length_squared() > 0.1:
-				p.velocity = p.velocity.normalized() * 3.5 * slow
-		Person.CHARGE:
-			_charge(p, to_lead, gap, slow)
 		Person.STRIKE:
-			p.velocity = Vector3.ZERO
-			p.yaw = atan2(to_lead.x, to_lead.z)
+			var to := lead.position - p.position
+			p.yaw = atan2(to.x, to.z)
 			if p.wait <= 0.0:
 				p.state = Person.CHARGE
+		Person.SWING:
+			if p.wait <= 0.0:
+				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
+				swings += colony.hit_followers_in_circle(p.aim, SWING_REACH, false, 1.0)
+				InkEffects.play(get_tree(), &"stomp", p.aim)
+		Person.JAB:
+			if p.wait <= 0.0:
+				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
+				if p.position.distance_squared_to(lead.position) < JAB_REACH * JAB_REACH:
+					touch(p.position)
+		Person.MILL:
+			if p.hostile():
+				p.state = Person.CHARGE
+		Person.CHARGE, Person.ESCORT:
+			if p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.position) < 1.35 and lead._invulnerable_left <= 0.15:
+				_touch_gap = 0.25
+				p.state = Person.JAB
+				p.wait = JAB_TIME
+				p.touch_left = JAB_AGAIN
+				p.aim = lead.position
+				p.velocity = Vector3.ZERO
+				p.yaw = atan2(lead.position.x - p.position.x, lead.position.z - p.position.z)
 
 
-## Away from the Lead Rat, along the street rather than into its walls.
-func _scare(p: Person, to_lead: Vector3) -> void:
-	p.state = Person.PANIC
-	p.wait = dice.randf_range(0.9, 2.2)
-	var away := -to_lead.normalized()
-	if absf(away.x) < 0.25:
-		away.x = 0.25 if dice.randf() < 0.5 else -0.25
-	away.x *= 1.8
-	away = away.normalized().rotated(Vector3.UP, dice.randf_range(-0.75, 0.75))
-	p.velocity = away * 3.5
+func touch(from: Vector3) -> void:
+	if lead._invulnerable_left > 0.0 or lead.is_dead:
+		return
+	touches += 1
+	lead.hit(TOUCH)
+	lead.knockback(from, 1.5)
+	InkEffects.play(get_tree(), &"stomp", lead.position)
+
+
+## The Lead Rat cannot walk through a rank; a Surge with its rats behind it can.
+func _stand_in_the_way(delta: float) -> void:
+	if lead.is_dead or lead.is_hidden:
+		return
+	var at := lead.position
+	var push := Vector3.ZERO
+	for p in _near:
+		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile():
+			continue
+		var ranked: bool = p.band.kind in ["guards", "retinue"]
+		var keep := RANK if ranked else BODY
+		var off := at - p.position
+		off.y = 0.0
+		var d := off.length()
+		if d >= keep:
+			continue
+		if _surge_breaks:
+			p.state = Person.REEL
+			p.wait = 0.9
+			p.cooldown = maxf(p.cooldown, 1.2)
+			p.touch_left = 1.4
+			var away := -off / maxf(d, 0.1)
+			p.velocity = (away + colony.heading * 0.6).normalized() * 7.0
+			broken_ranks += 1
+			InkEffects.play(get_tree(), &"stomp", p.position)
+			continue
+		push += off / maxf(d, 0.05) * (keep - d)
+	if push == Vector3.ZERO:
+		return
+	blocked += 1
+	push = push.limit_length(maxf(6.5, (lead.velocity as Vector3).length()) * delta)
+	var flat := colony.nav.resolve_xy(Vector2(at.x + push.x, at.z + push.z))
+	lead.position.x = flat.x
+	lead.position.z = flat.y
 
 
 ## Everyone near enough to have seen it runs.
 func rout(radius: float) -> void:
 	for p in people:
-		if p.position.distance_squared_to(lead.position) < radius * radius and p.state != Person.STRIKE:
-			_scare(p, lead.position - p.position)
+		if p.position.distance_squared_to(lead.position) < radius * radius and not p.state in [Person.STRIKE, Person.STEP, Person.SHELTER]:
+			minds._run(p)
 			p.wait = dice.randf_range(2.0, 3.5)
 
 
-## Each keeps a place of their own in the ring round the Lead Rat.
-func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
-	var angle := p.order * 2.399963
-	var ring := 1.3 + (p.order % 6) * 0.75
-	var goal := lead.position + Vector3(cos(angle), 0, sin(angle)) * ring
-	var to := goal - p.position
-	to.y = 0.0
-	var pace := (3.1 if p.band.kind == "mob" else 2.75) + 0.14 * _late()
-	p.velocity = to.limit_length(1.0) * pace * slow
-	if p.cooldown > 0.0:
-		return
-	if gap < 3.2 and _strike_gap <= 0.0 and _strikes.size() < STRIKES + int(_late()):
-		_begin_strike(p)
-	elif _stamps >= 1.0:
-		_stamps -= 1.0
-		p.cooldown = dice.randf_range(1.0, 2.0)
-		colony.hit_followers_in_circle(p.position, 0.75, false, 1.0)
+## A swing at followers: bounded each second, whoever asks.
+func begin_swing(p: Person, at: Vector3) -> bool:
+	if _blows < 1.0:
+		return false
+	_blows -= 1.0
+	p.state = Person.SWING
+	p.wait = SWING_TIME
+	p.cooldown = dice.randf_range(1.1, 2.0)
+	p.velocity = Vector3.ZERO
+	p.aim = Vector3(at.x, 0, at.z)
+	p.yaw = atan2(at.x - p.position.x, at.z - p.position.z)
+	return true
 
 
-func _late() -> float:
+func late() -> float:
 	return clampf(scene.director.elapsed / 60.0 - LATE, 0.0, 8.0)
 
 
-func _begin_strike(p: Person) -> void:
+func begin_strike(p: Person) -> void:
+	if _strike_gap > 0.0 or _strikes.size() >= STRIKES + int(late()):
+		return
 	var zone: DangerZone = _free_zones.pop_back() if _free_zones.size() else new_zone(STRIKE_RADIUS)
 	# Some aim at where the Lead Rat is, some at where it is going.
 	var at: Vector3 = lead.position + (lead.velocity as Vector3) * STRIKE_TIME * dice.randf_range(0.15, 0.95)
@@ -549,7 +787,7 @@ func _begin_strike(p: Person) -> void:
 	zone.show()
 	zone.activate()
 	_strikes.append({"zone": zone, "left": STRIKE_TIME, "person": p})
-	_strike_gap = STRIKE_GAP / (1.0 + 0.2 * _late())
+	_strike_gap = STRIKE_GAP / (1.0 + 0.2 * late())
 	p.state = Person.STRIKE
 	p.wait = STRIKE_TIME + 0.2
 	p.cooldown = dice.randf_range(1.8, 3.0)
@@ -570,7 +808,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			colony.hit_rats_in_circle(zone.danger_center, STRIKE_RADIUS, false, 1.0 + floorf(_late() / 2.5))
+			colony.hit_rats_in_circle(zone.danger_center, STRIKE_RADIUS, false, 1.0 + floorf(late() / 2.5))
 			InkEffects.play(get_tree(), &"stomp", zone.danger_center)
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
@@ -627,6 +865,9 @@ func _fall(p: Person) -> void:
 		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU)
 		toss = out * arms.blast_force * dice.randf_range(0.6, 1.25) + Vector3.UP * arms.blast_force * dice.randf_range(0.7, 1.15)
 	var at := p.position
+	p.band.dead += 1
+	minds.doors.inside.erase(p)
+	p.door = null
 	_send_off(p)
 	if p.held:
 		# Whatever has them keeps the body.
@@ -647,13 +888,22 @@ func _fall(p: Person) -> void:
 	if _flung.size() >= FLUNG:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
-	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "size": p.size, "seed": p.seed_value,
+	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
 		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal})
 
 
 func _step_flung(delta: float) -> void:
 	for i in range(_flung.size() - 1, -1, -1):
 		var f := _flung[i]
+		if f.throe > 0.0:
+			# Seized, black with it, before they go down.
+			f.throe -= delta
+			if figures:
+				var beat := int(f.throe * 12.0) % 2
+				var seized := Basis.from_euler(Vector3(-0.16 + 0.3 * beat, f.yaw, 0.14 - 0.28 * beat)).scaled(Vector3(1.06, 0.95, 1.06) * f.size)
+				figures.draw(f.role, Transform3D(seized, f.pos), Figures.DEATH, 1.0, f.seed)
+				figures.draw_prop("buboes", Transform3D(seized.scaled_local(Vector3.ONE * 1.3), f.pos))
+			continue
 		f.t += delta
 		var airborne: bool = f.vel != Vector3.ZERO
 		if airborne:
@@ -688,25 +938,58 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 
 
 func _draw_person(p: Person, pose_clock: int) -> void:
+	if not in_sight(p.position, 4.0):
+		return
 	var pose := Figures.IDLE
 	var moving := p.velocity.length_squared()
+	var lean := 0.0
 	match p.state:
 		Person.STRIKE:
 			pose = Figures.ATTACK + clampi(int((1.0 - (p.wait - 0.2) / STRIKE_TIME) * 4.0), 0, 3)
-		Person.PANIC:
+		Person.SWING:
+			pose = Figures.ATTACK + clampi(int((1.0 - p.wait / SWING_TIME) * 4.0), 0, 3)
+			lean = -0.22 if p.wait > 0.18 else 0.3
+		Person.JAB:
+			pose = Figures.ATTACK + clampi(int((1.0 - p.wait / JAB_TIME) * 4.0), 0, 3)
+			lean = -0.4 if p.wait > 0.14 else 0.5
+		Person.REEL:
+			pose = Figures.DEATH
+			lean = -0.5
+		Person.PANIC, Person.SHELTER:
 			pose = Figures.RUN + (pose_clock + p.order) % 6
+		Person.ARM:
+			pose = Figures.ATTACK
+		Person.STEP:
+			pose = (Figures.RUN if p.inward else Figures.WALK) + (pose_clock + p.order) % 6
+			if not p.inward and p.wait > 0.5:
+				pose = Figures.IDLE
+				lean = 0.25
 		_:
 			if moving > 4.8:
 				pose = Figures.RUN + (pose_clock + p.order) % 6
 			elif moving > 0.04:
 				pose = Figures.WALK + (pose_clock * 2 / 3 + p.order) % 6
-	if moving > 0.04:
+	if moving > 0.04 and p.state != Person.REEL:
 		p.yaw = lerp_angle(p.yaw, atan2(p.velocity.x, p.velocity.z), 0.2)
 	var basis := Basis(Vector3.UP, p.yaw)
 	if p.band.kind == "flagellants":
-		basis = basis * Basis(Vector3.RIGHT, 0.12 + 0.26 * float((pose_clock / 3 + p.order) % 3))
-	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position)
+		lean += 0.12 + 0.26 * float((pose_clock / 3 + p.order) % 3)
 	var sick := p.infection.value
-	figures.draw(p.role, xf, pose, 0.0 if sick <= 0.0 else 0.18 + sick * 0.0067, p.seed_value)
+	var plague := 0.0
+	if sick > 0.0:
+		if p.bitten_at < 0.0:
+			p.bitten_at = _clock
+		# The Bite shows at once and black, then settles to how far gone they are.
+		plague = maxf(0.42 + sick * 0.0055, 0.95 - (_clock - p.bitten_at) * 2.0)
+		lean += 0.07 * sin(pose_clock * 1.3 + p.seed_value) * sick * 0.02
+	if lean != 0.0:
+		basis = basis * Basis(Vector3.RIGHT, lean)
+	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position)
+	figures.draw(p.role, xf, pose, plague, p.seed_value)
+	if sick > 0.0:
+		# Cut a little larger with every Bite, in steps.
+		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
 	if p.prop != "":
 		figures.draw_prop(p.prop, xf)
+	if p.warned > 0.0:
+		figures.draw_prop("shout", Transform3D(Basis.from_scale(Vector3.ONE * (1.25 if pose_clock % 4 < 2 else 1.0)), p.position))

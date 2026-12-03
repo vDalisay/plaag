@@ -115,6 +115,7 @@ func exercise() -> void:
 	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
 	var boss: Node = scene._spawner.spawn_exterminator()
 	await wait_seconds(0.3)
+	boss.get_node("Infection").gain_cap = 0.0
 	boss.get_node("Infection").bite(100000, 1000)
 	await wait_seconds(0.7)
 	check(scene.beaten == 1 and d.bounty == 10 and not d.has_ended(), "Rare Exterminator drop")

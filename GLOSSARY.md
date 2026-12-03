@@ -182,7 +182,7 @@ _Avoid_: Fusion, recipe upgrade
 The first compatible pair of **Evolutions** from different **Archetypes** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination. It grows with every death after it wakes, takes a further form at set counts, and brings down the houses it empties.
 
 **Plague Ship**:
-The **Abomination** of the Grave Sling and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the black wave under its bow carries the **Crowd** along and heaps it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
+The **Abomination** of the Grave Sling and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
 _Avoid_: Boat, ghost ship, pirate ship
 
 **The Drowned God**:
