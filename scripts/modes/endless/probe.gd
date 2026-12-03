@@ -14,6 +14,7 @@ var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
 var profile_from := INF
+var street_laps := false
 var profile_frames := PackedFloat32Array()
 var cpu_frames := PackedFloat32Array()
 var gpu_frames := PackedFloat32Array()
@@ -121,6 +122,7 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
+	street_laps = args.has("--street-laps")
 	if Array(args).any(func(a): return a.begins_with("--raid=")):
 		set_process(false)
 		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
@@ -629,6 +631,9 @@ func _process(delta: float) -> void:
 		return
 	if hunt.watching(game) or game._rat.bot_mode:
 		return
+	if street_laps:
+		preload("res://scripts/modes/endless/bosses/raid_probe.gd").street_lap(self, d.elapsed)
+		return
 	if d.elapsed >= sample_at:
 		if from.distance_to(game._rat.position) < 2:
 			detour = d.elapsed + 2.2
@@ -877,9 +882,9 @@ func _tableau(t: float) -> void:
 
 ## Stress course only. Populate the current bands up to their normal live cap
 ## even when an awakened weapon kills faster than the gates admit new people.
-func _fill_street() -> void:
+func _fill_street(floor_count := 0) -> void:
 	var crowd: Node = game.crowd
-	var missing: int = mini(24, crowd.CAP - crowd.people.size())
+	var missing: int = mini(24, (floor_count if floor_count > 0 else crowd.CAP) - crowd.people.size())
 	if missing <= 0 or crowd.bands.is_empty():
 		return
 	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]

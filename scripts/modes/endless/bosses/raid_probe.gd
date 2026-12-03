@@ -27,8 +27,25 @@ var corner_timer := 0.0
 var staging := false
 var ready_at := 0.0
 var pursuit := false
+var street_ready := false
 var square := Vector3.ZERO
 var passed_edge := false
+
+
+## The previous round's minute-20 reference walk. Restock twice a second
+## and use ten-second laps so continuous travel can be measured separately.
+static func street_lap(probe: Node, now: float) -> void:
+	if now >= probe.next_input:
+		probe.next_input = now + 0.5
+		probe._stock(1000, 3.0) # The HUD count includes the Lead Rat.
+		probe._fill_street(384)
+	var keys := [&"move_right", &"move_down", &"move_left", &"move_up"]
+	var leg := floori(now / 2.5) % 4
+	for i in 4:
+		if i == leg:
+			Input.action_press(keys[i])
+		else:
+			Input.action_release(keys[i])
 
 
 func setup(probe: Node, args: PackedStringArray) -> void:
@@ -45,6 +62,7 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 			ward = {"60": 1, "25": 2}.get(a.get_slice("=", 1), 0)
 	endurance = args.has("--raid-endurance")
 	pursuit = args.has("--raid-pursuit")
+	street_ready = args.has("--raid-street-ready") and DisplayServer.get_name() != "headless"
 	staged_ward_only = ward != 0 and args.has("--ward-only")
 	film = args.has("--raid-film") and DisplayServer.get_name() != "headless"
 	if args.has("--raid-gentle"):
@@ -84,15 +102,7 @@ func _wounded(_hp: float) -> void:
 		game._rat.health = game._rat.max_health
 
 
-func _start() -> void:
-	var hour: int = HOUR[which]
-	game.director.elapsed = hour
-	game.hunts = maxi(0, floori(hour / 240.0) - 1)
-	game.level = 8
-	game.effects.apply({})
-	var kit := {"weak": [], "typical": ["gnaw", "rend", "teeth"], "strong": ["gnaw", "gnaw", "gnaw", "rend", "rend", "hollow", "reach", "teeth"]}
-	for id: String in kit[build]:
-		game._chosen(id)
+func _stock_colony() -> void:
 	var count: int = COUNT[which] if rats < 0 else rats
 	var sim: ColonySim = game._colony.sim
 	for i in maxi(0, count - sim.rat_count()):
@@ -103,6 +113,18 @@ func _start() -> void:
 	game._colony.settle()
 	game._colony._emit_counts_changed()
 	game._camera.snap()
+
+
+func _start() -> void:
+	var hour: int = HOUR[which]
+	game.director.elapsed = hour
+	game.hunts = maxi(0, floori(hour / 240.0) - 1)
+	game.level = 8
+	game.effects.apply({})
+	var kit := {"weak": [], "typical": ["gnaw", "rend", "teeth"], "strong": ["gnaw", "gnaw", "gnaw", "rend", "rend", "hollow", "reach", "teeth"]}
+	for id: String in kit[build]:
+		game._chosen(id)
+	_stock_colony()
 	var menu := game.get_node_or_null("DevMenu") if film and ward else null
 	if menu:
 		menu.toggle()
@@ -122,7 +144,7 @@ func _start() -> void:
 		foe.raid.start_at(ward)
 	lost = game._colony.losses
 	foe.raid.meter.died.connect(_finish.bind(true))
-	print("RAID_OPEN ", which, " rats=", sim.rat_count(), " hour=", hour, " half=", foe.raid.resistance, " bite=", game._colony.bite_chunk)
+	print("RAID_OPEN ", which, " rats=", game._colony.sim.rat_count(), " hour=", hour, " half=", foe.raid.resistance, " bite=", game._colony.bite_chunk)
 
 
 func _physics_process(delta: float) -> void:
@@ -133,10 +155,14 @@ func _physics_process(delta: float) -> void:
 			var at: Vector3 = game.squares.prepare(game)
 			square = at
 			game._rat.position = at + Vector3(3.0, 0, 0)
+			if street_ready:
+				_stock_colony()
 			game._camera.snap()
 			staging = true
 			ready_at = game.director.elapsed + 4.0
 		elif staging and game.director.elapsed >= ready_at:
+			if street_ready and not game.pending.is_empty():
+				return
 			var lead: Vector3 = game._rat.position
 			if game._colony.nav.is_blocked_xy(lead.x, lead.z):
 				var free: Vector2 = game._colony.nav.resolve_xy(Vector2(lead.x, lead.z))
