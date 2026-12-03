@@ -16,11 +16,13 @@ const PAD := 4.0                 # camera travel between drawings and low shadow
 class Copy:
 	var part: MeshInstance3D
 	var parent: Node3D
+	var measured := false
 	var transform: Transform3D
 	var bounds: AABB
 	var ground: Rect2
 
 	func update(xf: Transform3D, local: AABB) -> void:
+		measured = true
 		transform = xf
 		bounds = xf * local
 		ground = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z).abs().grow(maxf(bounds.end.y, 0.0))
@@ -50,6 +52,7 @@ var _left := 0.0
 var _stripe := 0
 var _next_stripe := 0
 var _shadows: int
+var draw_us := 0
 
 func setup(district: Node) -> void:
 	_round = district
@@ -84,11 +87,11 @@ func draw_residents(figures: Figures, beat: int) -> void:
 		var model := person._model
 		var role := _residents[person]
 		if person.is_dead() or model.player.current_animation not in [&"walk", &"run", &"idle"]:
-			model.root.show()
+			_show_rig(model.root, true)
 			continue
 		var at := person.global_position
 		if not person._visual.is_visible_in_tree() or not view.has_point(Vector2(at.x, at.z)):
-			model.root.hide()
+			_show_rig(model.root, false)
 			continue
 		var pose := Figures.IDLE
 		var phase := beat + floori(model._plague_seed * 6.0)
@@ -97,7 +100,16 @@ func draw_residents(figures: Figures, beat: int) -> void:
 			&"run": pose = Figures.RUN + phase % 6
 		var drawn := figures.draw(role, person._visual.global_transform, pose,
 			Townsperson.plague_amount(person._infection.value), model._plague_seed)
-		model.root.visible = not drawn
+		_show_rig(model.root, not drawn)
+
+## While the original locomotion pose is in the batch, the hidden GLB
+## need not evaluate its skeleton. An attack, wound or death restores it.
+func _show_rig(rig: Node3D, drawn: bool) -> void:
+	if rig.visible != drawn:
+		rig.visible = drawn
+	var mode := Node.PROCESS_MODE_INHERIT if drawn else Node.PROCESS_MODE_DISABLED
+	if rig.process_mode != mode:
+		rig.process_mode = mode
 
 func _collect(chunk: Node) -> void:
 	# Rigged and wind-driven props keep their own animation. A house still owns
@@ -181,10 +193,10 @@ func _register(part: MeshInstance3D) -> void:
 	var copy := Copy.new()
 	copy.part = part
 	copy.parent = part.get_parent_node_3d()
-	copy.update(part.global_transform, group.local_bounds)
 	group.copies.append(copy)
 
 func _process(delta: float) -> void:
+	draw_us = 0
 	_left -= delta
 	if _left > 0.0:
 		return
@@ -196,6 +208,7 @@ func _process(delta: float) -> void:
 		steps = STRIPES
 	if not wide:
 		return
+	var started := Time.get_ticks_usec() if _round.profile_frames else 0
 	var view: Rect2 = _round.view_rect(PAD + 3.0)
 	if _stripe + steps >= STRIPES:
 		for ward: Ward in _wards.values():
@@ -219,6 +232,8 @@ func _process(delta: float) -> void:
 		if posmod(group.stripe - _stripe, STRIPES) < steps:
 			_draw(group, view)
 	_stripe = (_stripe + steps) % STRIPES
+	if started:
+		draw_us = Time.get_ticks_usec() - started
 
 func _switch(wide: bool) -> void:
 	_wide = wide
@@ -226,7 +241,7 @@ func _switch(wide: bool) -> void:
 	_round._sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if wide else _shadows
 	if not wide:
 		for person: Townsperson in _residents:
-			person._model.root.show()
+			_show_rig(person._model.root, true)
 		for ward: Ward in _wards.values():
 			for effect in ward.ambient:
 				effect.show()
@@ -264,7 +279,7 @@ func _draw(group: Batch, view: Rect2) -> void:
 		var xf := part.global_transform
 		# A yard spans an entire cell. Its origin can leave the frame well
 		# before the market goods and the eaves at its far end do.
-		if xf != copy.transform:
+		if not copy.measured or xf != copy.transform:
 			copy.update(xf, group.local_bounds)
 		if view.intersects(copy.ground, true):
 			if count >= group.written or group.transforms[count] != xf:
