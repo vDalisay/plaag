@@ -206,7 +206,7 @@ func bitten_near(radius: float, most: int) -> Array:
 
 ## [where, stamp, whether it is about to strike] of what shoots from beyond the picture.
 func edge_marks() -> Array:
-	return volleys.archers.unseen() + siege.unseen()
+	return volleys.archers.unseen() + siege.unseen() + scene.church.unseen()
 
 
 ## Somewhere near `p` that a person can stand and walk away from.
@@ -682,9 +682,10 @@ func _look(delta: float) -> void:
 		return
 	_look_left = 0.2
 	bosses.clear()
-	for node: Node in get_tree().get_nodes_in_group("exterminator"):
-		if node.get("is_beaten") != true:
-			bosses.append(node as Node3D)
+	if not get_tree().has_group("archangel"):
+		for node: Node in get_tree().get_nodes_in_group("exterminator"):
+			if node.get("is_beaten") != true:
+				bosses.append(node as Node3D)
 	for band in bands:
 		band.middle = Vector3.ZERO
 		band.bitten = 0

@@ -3,6 +3,7 @@ extends Node
 var game: Node
 var previous := 0
 var frames := PackedFloat32Array()
+var gpu_view: RID
 var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
@@ -40,6 +41,14 @@ var rite_next := -1.0
 var tired := {}
 var near_site: RefCounted
 var god := false
+var church_rats := 0
+var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
+var film_every := 0.0
+var film_next := 0.0
+var church_start := -1
+var church_film: RefCounted
+var church_retreat: RefCounted
+var church_bot := false         # goes where somebody who knows the Church would
 var read_telegraphs := false
 var straight_walk := false
 var steer := Vector3.RIGHT
@@ -119,6 +128,13 @@ func _ready() -> void:
 	capture_mode = args.has("--captures")
 	tableau = args.has("--rite-tableau")
 	compare_rites = args.has("--perf-compare-rites")
+	if args.has("--gpu-perf") and DisplayServer.get_name() != "headless":
+		gpu_view = get_viewport().get_viewport_rid()
+	church_bot = args.has("--church-bot")
+	if args.has("--church-retreat"):
+		church_retreat = preload("res://scripts/modes/endless/church/retreat.gd").new()
+	if args.has("--church-film"):
+		church_film = preload("res://scripts/modes/endless/church/film.gd").new()
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
 	if god:
@@ -126,6 +142,16 @@ func _ready() -> void:
 	if args.has("--perf"):
 		limit = 8
 	for a in args:
+		if a.begins_with("--church="):
+			church_queue = Array(a.trim_prefix("--church=").split(","))
+			game.church.next = game.church.ORDER.size()
+		if a.begins_with("--film-every="):
+			film_every = float(a.trim_prefix("--film-every="))
+		# Dev: --church-rats=<n> is what the Colony is made up to all along.
+		if a.begins_with("--church-start="):
+			church_start = int(a.trim_prefix("--church-start="))
+		if a.begins_with("--church-rats="):
+			church_rats = int(a.trim_prefix("--church-rats="))
 		if a.begins_with("--build="):
 			build = a.trim_prefix("--build=").to_lower()
 		if a.begins_with("--preview-build="):
@@ -357,6 +383,13 @@ func _process(delta: float) -> void:
 			for id in grants_at[at]:
 				game._chosen(id)
 			grants_at.erase(at)
+	if church_film:
+		church_film.frame(self, game)
+	if game.church.page.won:
+		if church_film and game.church.page.age < 2.3:
+			return
+		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
+		return
 	if portrait and not portrait_taken and d.elapsed >= 4 and not game.picker.visible and _portrait_pose(d.elapsed):
 		portrait_taken = true
 		_take_portrait()
@@ -371,6 +404,22 @@ func _process(delta: float) -> void:
 			for id in sim.rat_ids().slice(0, excess):
 				sim.kill_rat(id)
 	_stage_rite(d)
+	if church_start >= 0:
+		_stock(church_start, 0.5)
+		print("CHURCH_START colony=", game._colony.adult_count + game._colony.pup_count, " health=", game._rat.health)
+		church_start = -1
+	if church_retreat:
+		church_retreat.arrivals(game, church_queue)
+	elif church_queue.size() and (game.church.going.is_empty() or game.church.going[-1].clock > 5.0) and game.church.active.is_empty() and not game.picker.visible and not game.church.page.visible:
+		game.church.spawn(church_queue.pop_front())
+	if church_film and not d.has_ended() and church_queue.is_empty() and game.church.active.is_empty() and not game.church.going.is_empty():
+		var last: Node = game.church.going[-1]
+		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
+			finish()
+			return
+	if film_every > 0.0 and d.elapsed >= film_next:
+		film_next = maxf(d.elapsed, film_next + film_every)
+		_expose("t%06.2f" % d.elapsed)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
@@ -378,9 +427,14 @@ func _process(delta: float) -> void:
 	if d.has_ended():
 		if capture_mode and choice_wait > 8.0:
 			shot("results")
+		if church_film and not church_film.end_exposed:
+			return
 		if not capture_mode or choice_wait > 8.5:
 			finish()
 		choice_wait += delta
+		return
+	if game.church.page.modal or game.awakening.playing():
+		previous = 0
 		return
 	if straight_walk and d.elapsed < 1.0:
 		return
@@ -453,6 +507,10 @@ func _process(delta: float) -> void:
 				on_screen += int(game.crowd.in_sight(person.position))
 			visible_crowd.append(on_screen)
 			render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
+		if gpu_view.is_valid() and profile_from == INF:
+			var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(gpu_view)
+			if gpu_ms > 0:
+				gpu_frames.append(gpu_ms)
 		total_ms += frame_ms
 		minute_frames += 1
 		minute_ms += frame_ms
@@ -519,9 +577,11 @@ func _process(delta: float) -> void:
 			steer = Vector3.RIGHT.rotated(Vector3.UP, game.dice.randf() * TAU)
 		from = game._rat.position
 		sample_at += 2.5
+	if church_rats > 0:
+		_stock(church_rats, 3.0)
 	if d.elapsed < next_input:
 		return
-	next_input = d.elapsed + 0.2
+	next_input = d.elapsed + (0.1 if church_bot else 0.2)
 	var p: Vector3 = game._rat.position
 	var dir := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * sin(d.elapsed / 7))
 	var aim := _aim(p)
@@ -578,6 +638,15 @@ func _process(delta: float) -> void:
 	if course.size():
 		dir = Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(course[int((d.elapsed - maxf(0.0, game.awakened_at)) / 3.0) % course.size()]))
 		nearby = false
+	if church_bot and not game.church.active.is_empty():
+		var foe: Node = game.church.active.values()[0]
+		var to: Vector3 = foe.bait() - p
+		to.y = 0.0
+		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
+		nearby = to.length() < 7.0
+	if church_bot and game.church.active.is_empty() and not game.church.going.is_empty() and game.church.going[-1].clock < 7.5:
+		dir = Vector3.ZERO
+		nearby = false
 	if read_telegraphs:
 		for zone: DangerZone in get_tree().get_nodes_in_group(DangerZone.GROUP):
 			var horizon := clampf(zone.danger_time_left, 0.2, 0.85)
@@ -585,6 +654,9 @@ func _process(delta: float) -> void:
 				var away := p - zone.danger_center
 				dir = away.normalized() if away.length_squared() > 0.04 else Vector3.FORWARD
 				break
+	if church_retreat:
+		dir = church_retreat.direction(game, p)
+		nearby = false
 	if nearby or (surge_at >= 0.0 and d.elapsed >= surge_at and d.elapsed < surge_at + 0.5):
 		Input.action_press("surge")
 	else:
@@ -594,6 +666,20 @@ func _process(delta: float) -> void:
 			Input.action_press(pair[0], pair[1])
 		else:
 			Input.action_release(pair[0])
+
+## Use the same single notification as the initial Colony. A synthetic refill
+## must not charge the measured frame for hundreds of HUD changes.
+func _stock(total: int, spread: float) -> void:
+	var colony: Colony = game._colony
+	var missing := total - colony.adult_count - colony.pup_count
+	if missing <= 0:
+		return
+	colony._sync_params()
+	for i in missing:
+		var offset := Vector3(randf_range(-spread, spread), 0, randf_range(-spread, spread))
+		if colony.sim.add_rat(false, game._rat.position + offset) < 0:
+			break
+	colony._emit_counts_changed()
 
 func _portrait_pose(elapsed: float) -> bool:
 	if elapsed >= 12:
@@ -815,6 +901,7 @@ func finish() -> void:
 	frames.sort()
 	visible_crowd.sort()
 	render_gpu.sort()
+	gpu_frames.sort()
 	var over := 0
 	for ms in frames:
 		if ms > 33:
@@ -825,6 +912,7 @@ func finish() -> void:
 		if perk.awake(game.stacks):
 			evolutions.append(perk.evolution)
 	var sample := {
+		"lead_health": game._rat.health, "church": game.church.log, "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us,
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,
@@ -870,6 +958,7 @@ func finish() -> void:
 		"average_fps": frames.size() * 1000.0 / maxf(total_ms, 1),
 		"worst_second": worst_second,
 		"worst_work": worst_work,
+		"gpu_p95_ms": gpu_frames[floori((gpu_frames.size() - 1) * 0.95)] if gpu_frames.size() else 0,
 		"median_ms": frames[frames.size() / 2] if frames.size() else 0,
 		"max_ms": frames[-1] if frames.size() else 0,
 		"over_33": over,

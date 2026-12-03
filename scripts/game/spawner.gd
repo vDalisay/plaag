@@ -212,6 +212,9 @@ func outcry() -> float:
 
 
 func _check_exterminator(delta: float) -> void:
+	if get_tree().has_group("archangel"):
+		_next_hunt = maxf(_next_hunt, _elapsed + _run.config.exterminator_period * 0.5)
+		return
 	if _exterminator_done:
 		return
 	if _force_exterminator >= 0.0:

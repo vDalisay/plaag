@@ -119,7 +119,7 @@ func alive() -> int:
 func step(delta: float) -> void:
 	_clock += delta
 	_next -= delta
-	if _next <= 0.0 and alive() < most():
+	if _next <= 0.0 and alive() < most() and not get_tree().has_group("archangel"):
 		_next = clampf(26.0 - 2.4 * late(), 9.0, 26.0) if muster() else 0.8
 	_look_left -= delta
 	var look := _look_left <= 0.0
@@ -303,6 +303,8 @@ func _work(e: Trebuchet, delta: float) -> void:
 		e.loaded = minf(1.0, e.loaded + delta * haste / LOAD)
 		e.t = 0.0
 	elif e.aim == null:
+		if get_tree().has_group("archangel"):
+			return
 		var off: Vector3 = crowd.lead.position - e.at
 		if off.length() > RANGE or off.length() < 7.0 or crowd.lead.is_dead:
 			return

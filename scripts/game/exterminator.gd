@@ -156,6 +156,15 @@ func _physics_process(delta: float) -> void:
 	if is_beaten:
 		return
 	_gait += delta
+	var angel := get_tree().get_first_node_in_group("archangel") as Node3D
+	if angel:
+		var away := flat(global_position - angel.global_position)
+		if away.length_squared() < 24.0 * 24.0:
+			walk(away.normalized() if away.length_squared() > 0.01 else Vector3.RIGHT, walk_speed * 1.4, delta)
+		else:
+			velocity = Vector3.ZERO
+		_animate(delta)
+		return
 	if not has_arrived:
 		_arrive_left -= delta
 		var lead := lead_rat()

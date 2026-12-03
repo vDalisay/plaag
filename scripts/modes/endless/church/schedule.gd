@@ -1,0 +1,261 @@
+extends Node3D
+## The Church's hours: who comes when, what they share (their figures, the holy
+## light, what flies off), and what the Archangel's death is worth.
+
+const Cast := preload("res://scripts/modes/endless/church/cast.gd")
+const Light := preload("res://scripts/modes/endless/church/light.gd")
+const Bits := preload("res://scripts/modes/endless/church/bits.gd")
+const People := preload("res://scripts/modes/endless/church/people.gd")
+const Works := preload("res://scripts/modes/endless/church/works.gd")
+const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
+const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
+const Page := preload("res://scripts/modes/endless/church/page.gd")
+const KINDS := {
+	"reliquary": preload("res://scripts/modes/endless/church/reliquary.gd"),
+	"inquisitor": preload("res://scripts/modes/endless/church/inquisitor.gd"),
+	"bell": preload("res://scripts/modes/endless/church/bell.gd"),
+	"archangel": preload("res://scripts/modes/endless/church/archangel.gd"),
+}
+const ORDER := ["reliquary", "inquisitor", "bell", "archangel"]
+const TITLES := ["The Reliquary", "The Inquisitor", "The Bell of Saint Roch", "The Archangel"]
+const HOURS := [360.0, 450.0, 540.0, 720.0]
+## Seconds sooner that the Archangel comes, for each of the dead.
+const CALLED := 0.045
+const CALLED_MOST := 135.0
+
+var game: Node
+var next := 0
+var began := 0.0
+var pilgrimages := 0
+var wins := 0
+var arrived := 0
+var run_name := ""
+var active := {}                # kind -> who is fought now
+var going: Array[Encounter] = []   # beaten, and still falling
+var page := Page.new()
+var cast: Cast
+var seraph: Cast                # the Archangel's own, flat to the page
+var light := Light.new()
+var bits := Bits.new()
+var log: Array = []             # [kind, seconds it took, rats it took], for the probe
+var last_us := 0
+var peak_us := 0
+var _task := -1
+var _blocks := {}
+var _angel := {}
+
+
+func _ready() -> void:
+	game = get_parent()
+	page.game = game
+	game.get_node("HUD").add_child(page)
+	page.walk_on.connect(_walk_on)
+	page.end_here.connect(_end_here)
+	cast = Cast.new()
+	add_child(cast)
+	seraph = Cast.new()
+	add_child(seraph)
+	add_child(light)
+	if DisplayServer.get_name() != "headless":
+		_task = WorkerThreadPool.add_task(_cut)
+
+
+func _cut() -> void:
+	var all := People.list()
+	all.merge(Works.list())
+	var angel := Seraph.list()
+	for sets: Dictionary in [all, angel]:
+		for key: String in sets:
+			sets[key].prepare()
+	_blocks = all
+	_angel = angel
+
+
+## Upload a pose per frame before the Church arrives. A developer spawn can
+## still ask for the whole edition on the first frame of the Round.
+func _print(all_now := true) -> void:
+	if _task >= 0:
+		if not all_now and not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	for key: String in _blocks.keys():
+		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12))
+		_blocks.erase(key)
+		if not all_now:
+			return
+	for key: String in _angel.keys():
+		var flat: bool = key == "pinion" or key.begins_with("feather") or key.begins_with("eye") or key.begins_with("halo") or key.begins_with("sword")
+		seraph.pool(key, _angel[key].mesh(seraph, 0.10 if flat else 0.12, 16.0, 1, flat), Seraph.SLOTS.get(key, 1))
+		_angel.erase(key)
+		if not all_now:
+			return
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func holds_page() -> bool:
+	if page.waiting() or page.won:
+		return true
+	# A hand earned during a tell or its opening is dealt between attacks.
+	for kind: String in active:
+		var foe: Node = active[kind]
+		match kind:
+			"bell":
+				if foe.state in [foe.WINDING, foe.HANGING]:
+					return true
+			"inquisitor":
+				if foe.state in [foe.CASTING, foe.HAUL, foe.OPEN]:
+					return true
+			"archangel":
+				if foe.state in [foe.STRIKE_WARN, foe.STRIKE, foe.JUDGE_WARN, foe.JUDGE, foe.OPEN, foe.SHIFT]:
+					return true
+	for actor in going:
+		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 2.8):
+			return true
+	return false
+
+
+func _quiet() -> bool:
+	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or page.visible
+
+
+func _process(_delta: float) -> void:
+	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
+		_print(false)
+	if next < HOURS.size() and not _quiet() and not active.has("archangel"):
+		var due: float = HOURS[next]
+		if next == 3:
+			due -= minf(CALLED_MOST, float(game.director.dead_count) * CALLED)
+		if pilgrimages:
+			due *= maxf(0.32, 0.7 - 0.08 * pilgrimages)
+		if game.director.elapsed - began >= due:
+			var kind: String = ORDER[next]
+			next += 1
+			spawn(kind)
+	if DisplayServer.get_name() == "headless":
+		return
+	if active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
+		return
+	var t := Time.get_ticks_usec()
+	cast.open(game._rat.global_position)
+	for e: Encounter in active.values():
+		e.draw()
+	for e in going:
+		e.draw()
+	bits.draw(cast)
+	cast.finish()
+	cast.set_meta(&"bare", active.is_empty() and going.is_empty() and bits.all.is_empty())
+	last_us = Time.get_ticks_usec() - t
+	peak_us = maxi(peak_us, last_us)
+
+
+func _physics_process(delta: float) -> void:
+	if game.director.has_ended():
+		return
+	bits.step(delta)
+	for e: Encounter in active.values():
+		e.tick(delta)
+	for i in range(going.size() - 1, -1, -1):
+		going[i].tick(delta)
+		if going[i].done:
+			going[i].queue_free()
+			going.remove_at(i)
+
+
+## Somewhere in a street, out of sight, `reach` metres off or a little more.
+func entry(reach: float) -> Vector3:
+	var lead: Vector3 = game._rat.global_position
+	var view: Rect2 = game.crowd.view.grow(5.0)
+	var best := Vector3.INF
+	var best_score := INF
+	for cell: Vector2i in game.chunks:
+		var end := Vector3(cell.x, 0, cell.y) * 28.0
+		for step: Vector3 in [Vector3.ZERO, Vector3(14, 0, 0), Vector3(0, 0, 14)]:
+			var p := end + step
+			var off := p - lead
+			if off.length() < reach or off.length() > 60.0 or view.has_point(Vector2(p.x, p.z)) or game._colony.nav.is_blocked_xy(p.x, p.z):
+				continue
+			# From beside or up the page, where it is seen coming.
+			var score: float = off.length() - 5.0 * absf(off.normalized().x) + 7.0 * off.normalized().z + game.dice.randf() * 5.0
+			if score < best_score:
+				best_score = score
+				best = p
+	return best
+
+
+func unseen() -> Array:
+	var marks := []
+	for kind: String in active:
+		var actor: Encounter = active[kind]
+		marks.append([actor.position + Vector3.UP, "bell_1" if kind == "bell" else kind, actor.burns(game._rat.position)])
+	return marks
+
+
+func spawn(kind: String) -> void:
+	var index := ORDER.find(kind)
+	if index < 0 or active.has(kind) or game.director.has_ended() or not KINDS.has(kind):
+		return
+	_print()
+	var actor: Encounter = KINDS[kind].new()
+	var at := entry(20.0)
+	if not at.is_finite():
+		at = game._rat.global_position + Vector3(0, 0, -18)
+	at.y = 0.0
+	arrived += 1
+	active[kind] = actor
+	actor.fallen.connect(_fallen.bind(kind), CONNECT_ONE_SHOT)
+	actor.set_meta(&"since", game.director.elapsed)
+	add_child(actor)
+	actor.setup(self, at)
+	page.arrival(kind, TITLES[index])
+
+
+func _fallen(kind: String) -> void:
+	var actor: Encounter = active[kind]
+	active.erase(kind)
+	going.append(actor)
+	log.append([kind, snappedf(game.director.elapsed - float(actor.get_meta(&"since")), 0.1), actor.taken])
+	if kind != "archangel" and not game.director.has_ended():
+		game.requests.append("Exterminator")
+
+
+## The Archangel has finished dying.
+func won() -> void:
+	if game.director.has_ended():
+		return
+	wins += 1
+	run_name = "The Broken Halo"
+	if game.abomination != "" and game.Abominations.PAIRS.has(game.abomination):
+		run_name = "%s and the Broken Halo" % game.Abominations.PAIRS[game.abomination][2]
+	elif game.director.dead_count > 1000:
+		run_name = "The Thousand Graves"
+	Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1
+	Run.mode_progress["last_won_run"] = run_name
+	Run.save_run()
+	page.victory(run_name)
+
+
+func _walk_on() -> void:
+	for actor: Node in active.values():
+		actor.queue_free()
+	active.clear()
+	began = game.director.elapsed
+	next = 0
+	pilgrimages += 1
+
+
+func _end_here() -> void:
+	game.director.end_round("archangel_beaten")
+
+
+func record(result: Dictionary, info: Dictionary) -> void:
+	if wins > 0:
+		result.stats["archangels_beaten"] = wins
+		result.stats["run_name"] = run_name
+		if result.reason == "archangel_beaten":
+			info.title = run_name

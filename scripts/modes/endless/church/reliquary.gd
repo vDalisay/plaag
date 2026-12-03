@@ -1,0 +1,314 @@
+extends "res://scripts/modes/endless/church/encounter.gd"
+## The Reliquary: a shrine carried through the streets on two poles. It stops, its
+## doors are thrown open and what burns inside goes round the street in three
+## arms. The dark between them is safe. Its bearers hold the light up: bite them
+## and it sags, their fellows run to take the pole, and when nobody can it falls.
+
+const BEARERS := [Vector3(1.28, 0, 3.35), Vector3(-1.28, 0, 3.35), Vector3(1.28, 0, -3.35), Vector3(-1.28, 0, -3.35)]
+const ESCORT := [Vector3(2.0, 0, 5.8), Vector3(-2.0, 0, 5.8), Vector3(1.5, 0, -5.9), Vector3(-1.5, 0, -5.9)]
+const POLE := 1.98              # the height of a shoulder
+const BIG := 1.72
+const PACE := 2.5
+const REACH := 16.0
+const ARMS := 3
+const HALF := 0.36
+const WARN := 1.3
+const BLAZE := 5.0
+const REST := 3.6
+const BEARER_CAP := 17.0
+const PROCESSION_CAP := 24.0
+const TAKES := 0.15             # of the Colony, in one blaze
+const TURN := 0.46
+
+enum { WALK, OPENING, BLAZING, SHUT }
+
+var state := WALK
+var left := 2.0
+var spin := 1.0
+var at_angle := 0.0
+var blazes := 0
+var poles: Array = [null, null, null, null]
+var tilt := Vector2.ZERO        # pitch, roll, of what they still hold up
+var _quota := 0.0
+var _patch: Light.Patch
+var _beat := 0.0
+var _stepped := 0.0
+var _fell := 0.0
+var _down := false
+var _lie := 1.0
+var _last_infection := {}
+var _ward_tick := 0.0
+
+
+func begin() -> void:
+	for k in 4:
+		var s := add_soul("bearer", BEARER_CAP, "bald", _out(BEARERS[k]))
+		s.post = BEARERS[k]
+		poles[k] = s
+	for k in 4:
+		var s := add_soul("censer" if k < 2 else "candle", BEARER_CAP, "cowl", _out(ESCORT[k]))
+		s.post = ESCORT[k]
+	for k in mini(4, pilgrimage * 2):
+		var s := add_soul("pike", 40.0, "cone", _out(Vector3(3.0 if k % 2 else -3.0, 0, 1.6 - 3.0 * (k / 2))))
+		s.post = Vector3(3.0 if k % 2 else -3.0, 0, 1.6 - 3.0 * (k / 2))
+
+
+func _out(p: Vector3) -> Vector3:
+	var yaw := atan2(heading.x, heading.z)
+	return position + Basis(Vector3.UP, yaw) * p
+
+
+func lost(s: Soul) -> void:
+	var k := poles.find(s)
+	if k >= 0:
+		poles[k] = null
+		shake(0.22)
+		InkEffects.play(get_tree(), &"stomp", _out(BEARERS[k]))
+	_count()
+
+
+func carried() -> int:
+	var n := 0
+	for s: Variant in poles:
+		n += int(s != null and (s as Soul).global_position.distance_to(_out((s as Soul).post)) < 0.9)
+	return n
+
+
+func _count() -> void:
+	if not over and poles.count(null) >= 3 and living("censer").is_empty() and living("candle").is_empty():
+		fall()
+
+
+func step(delta: float) -> void:
+	if over:
+		_come_down(delta)
+		return
+	keep_up()
+	_ward_tick -= delta
+	if _ward_tick <= 0.0:
+		_ward_tick = 0.25
+		_share_ward()
+	_beat += delta
+	var held := carried()
+	# An empty pole is taken up by whoever swings a censer or carries a candle.
+	for k in 4:
+		if poles[k] == null:
+			var best: Soul = null
+			for s in living():
+				if s.role in ["censer", "candle"] and (best == null or s.global_position.distance_to(_out(BEARERS[k])) < best.global_position.distance_to(_out(BEARERS[k]))):
+					best = s
+			if best:
+				best.role = "bearer"
+				best.hood = "cowl"
+				best.post = BEARERS[k]
+				poles[k] = best
+	_count()
+	if over:
+		return
+	var off := to_lead()
+	match state:
+		WALK:
+			left -= delta
+			var pace := (PACE + (2.6 if off.length() > 24.0 else 0.0)) * haste() * (0.25 + 0.25 * maxf(1.0, held))
+			pace = minf(pace, 6.2)
+			if held < 2:
+				pace = 0.0
+			var dir := along(position)
+			if off.length() > 3.4 and dir != Vector3.ZERO:
+				heading = (heading.lerp(dir, 1.0 - exp(-3.0 * delta))).normalized()
+				# A step, and a rest under the weight.
+				var push := 1.0 if fmod(_beat, 0.9) < 0.6 else 0.45
+				position += dir * pace * push * delta
+				_stepped += pace * push * delta
+			if left <= 0.0 and off.length() < REACH - 4.0 and held >= 2:
+				state = OPENING
+				left = WARN / haste()
+				spin = 1.0 if dice.randf() < 0.5 else -1.0
+				# The Lead Rat stands in a dark between two arms when it opens.
+				at_angle = atan2(off.z, off.x) + PI / ARMS
+				_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF))
+				_patch.gaps(ARMS, [])
+				shake(0.15)
+		OPENING:
+			left -= delta
+			_patch.put(position, _dir())
+			_patch.warn(1.0 - left / (WARN / haste()))
+			_zones_of(maxf(0.05, left))
+			if left <= 0.0:
+				state = BLAZING
+				left = BLAZE
+				blazes += 1
+				_quota = float(share(TAKES, 3))
+				_patch.burn()
+				shake(0.45)
+		BLAZING:
+			left -= delta
+			at_angle += spin * TURN * haste() * delta
+			_patch.put(position, _dir())
+			_zones_of(0.15)
+			_sear_t -= delta
+			if _sear_t <= 0.0:
+				_sear_t = 0.2
+				var most := ceili(minf(_quota, _quota * 0.2 / maxf(0.4, left) + 1.0))
+				_quota -= sear(burns, most, 0.75)
+				bless(burns, 14.0)
+			if left <= 0.0:
+				_shut()
+		SHUT:
+			left -= delta
+			if left <= 0.0:
+				state = WALK
+				left = REST / haste()
+	if state == BLAZING and held < 2:
+		_shut()
+	_follow(delta)
+	_sway(delta, held)
+
+
+## The relic wards its whole procession. An area attack can infect everyone,
+## but concentrating bites on a single bearer still breaks that pole quickly.
+func _share_ward() -> void:
+	var pressed := 0
+	var men := living()
+	for s in men:
+		var value := s.infection.value
+		pressed += int(value > float(_last_infection.get(s.get_instance_id(), 0.0)))
+		_last_infection[s.get_instance_id()] = value
+	var cap := minf(BEARER_CAP, PROCESSION_CAP / maxi(1, pressed)) / (1.0 + 0.12 * pilgrimage)
+	for s in men:
+		s.infection.gain_cap = cap
+
+
+func _shut() -> void:
+	state = SHUT
+	left = 0.5
+	if _patch:
+		_patch.close()
+		_patch = null
+
+
+func _dir() -> Vector3:
+	return Vector3(cos(at_angle), 0, sin(at_angle))
+
+
+func _zones_of(when: float) -> void:
+	for k in ARMS:
+		var a := at_angle + TAU * k / ARMS
+		var d := Vector3(cos(a), 0, sin(a))
+		for r: float in [2.6, 4.9, 8.0, 12.2]:
+			danger(position + d * r, maxf(0.9, r * tan(HALF) * 0.95), when)
+
+
+func burns(p: Vector3) -> bool:
+	var x := p.x - position.x
+	var z := p.z - position.z
+	var r2 := x * x + z * z
+	if r2 > REACH * REACH or r2 < 1.7:
+		return false
+	var a := fposmod(atan2(z, x) - at_angle + PI / ARMS, TAU / ARMS) - PI / ARMS
+	return absf(a) < HALF
+
+
+func bait() -> Vector3:
+	if state == BLAZING or state == OPENING:
+		# In behind an arm, close enough to bite.
+		var mine := lead.global_position - position
+		var a := atan2(mine.z, mine.x)
+		var k := roundf((a - at_angle - PI / ARMS) / (TAU / ARMS))
+		a = at_angle + PI / ARMS + k * TAU / ARMS + spin * 0.12
+		return position + Vector3(cos(a), 0, sin(a)) * 3.0
+	var men := living("bearer")
+	return men[0].global_position if men.size() else position
+
+
+func _follow(delta: float) -> void:
+	var yaw := atan2(heading.x, heading.z)
+	for s in souls:
+		if s.dead >= 0.0:
+			continue
+		var at := _out(s.post)
+		var far := s.global_position.distance_to(at)
+		walk(s, at, 3.2 + far * 1.4, delta, yaw if far < 1.2 else INF)
+		if s.role == "censer" or s.role == "pike":
+			fight(s)
+
+
+func _sway(delta: float, held: int) -> void:
+	var want := Vector2.ZERO
+	for k in 4:
+		if poles[k] == null or (poles[k] as Soul).global_position.distance_to(_out(BEARERS[k])) > 0.9:
+			want.x += 0.15 * signf(BEARERS[k].z)
+			want.y += 0.15 * signf(BEARERS[k].x)
+	if held < 2:
+		want *= 1.2
+	tilt = tilt.lerp(want, 1.0 - exp(-5.0 * delta))
+
+
+func hush() -> void:
+	if _patch:
+		_patch.close()
+		_patch = null
+
+
+func _come_down(delta: float) -> void:
+	_fell += delta
+	if not _down and _fell > 0.85:
+		_down = true
+		_lie = signf(tilt.y) if absf(tilt.y) > 0.05 else 1.0
+		hush()
+		burst(position, 7.0)
+		colony.knockback_rats_in_circle(position, 4.5, 8.0, false, 0.0)
+		InkEffects.play(get_tree(), &"topple", position)
+		InkEffects.mark(get_tree(), &"crack", position, 0.4, 6.0, 20.0)
+		crowd.rout(18.0)
+	scatter(delta, position, _fell)     # nobody stays for the end of a saint
+	done = _fell > 26.0 and to_lead().length() > 30.0 or to_lead().length() > 60.0
+
+
+# ------------------------------------------------------------------ drawn
+func draw() -> void:
+	var yaw := atan2(heading.x, heading.z)
+	var beat := frame(_beat)
+	var key := "shrine0"
+	if state == OPENING:
+		key = "shrine0" if left > 0.35 else "shrine1"
+	elif state == BLAZING:
+		key = "shrine2"
+	elif state == SHUT:
+		key = "shrine1"
+	var base := Vector3(0, POLE, 0)
+	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
+	if over:
+		var t := floorf(minf(_fell, 1.05) * 12.0) / 12.0
+		var down := clampf(t / 0.85, 0.0, 1.0)
+		var angle := down * down * 1.75
+		if _down:
+			angle = 1.75 - (0.16 if t < 0.95 else 0.0)
+		key = "shrine1"
+		var side := _lie if _down else (signf(tilt.y) if absf(tilt.y) > 0.05 else 1.0)
+		var pos := position + Vector3(0, lerpf(POLE, 0.95, down * down), 0)
+		cast.place(key, Transform3D(Basis(Vector3.RIGHT, -LEAN * (1.0 - down)) * Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -angle * side) * Basis.from_scale(Vector3.ONE * BIG), pos))
+	else:
+		var bob := (0.07 if beat % 2 else 0.0) if state == WALK else 0.0
+		var rock := 0.035 * (1.0 if beat < 2 else -1.0) if state == WALK else 0.0
+		if state == BLAZING and not UiKit.reduce_motion():
+			rock = 0.02 * (1.0 if beat % 2 else -1.0)
+		var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
+		cast.place(key, Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG), position + base + Vector3(0, bob - sag, 0)))
+		if state == BLAZING:
+			for k in 3:
+				var a := dice.randf() * TAU
+				if church.bits.all.size() < 60 and dice.randf() < 0.3:
+					church.bits.spear(position + Vector3(0, 2.6, -1.0), a, dice.randf_range(2.0, 3.6), 0.2)
+	for s in souls:
+		var n := frame(clock + s.post.x * 0.13, 6.0)
+		match s.role:
+			"bearer":
+				put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1) if not (state == BLAZING or state == OPENING) else "heave%d" % (frame(clock, 2.0, 2) * 2 + 1))
+			"censer":
+				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 else "kneel" if state == BLAZING else "censer%d" % n)
+			"candle":
+				put(s, "kneel" if state == BLAZING else "candle%d" % n)
+			"pike":
+				var since := clock - s.swung
+				put(s, "pike_up" if since < 0.12 else "pike_cut" if since < 0.4 else "pike%d" % n)

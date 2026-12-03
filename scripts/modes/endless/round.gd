@@ -63,6 +63,7 @@ var hand_picks := 1
 var quiet_until := 0.0
 var awakening := preload("res://scripts/modes/endless/awakening.gd").new()
 var plates := preload("res://scripts/modes/endless/plates.gd").new()
+var church := preload("res://scripts/modes/endless/church/schedule.gd").new()
 var level := 0
 var blight := 0.0
 var infections := 0
@@ -160,6 +161,7 @@ func _ready() -> void:
 	plates.setup(self)
 	$HUD.add_child(awakening)
 	awakening.done.connect(_woke)
+	add_child(church)
 	picker.chosen.connect(_chosen.bind(true))
 	picker.rerolled.connect(_reroll)
 	_spawner.exterminator_arrived.connect(_hunt)
@@ -212,7 +214,7 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
-	if director.elapsed >= escort_at:
+	if director.elapsed >= escort_at and not get_tree().has_group("archangel"):
 		escort_at = INF
 		if get_tree().get_node_count_in_group("exterminator") < 2:
 			sending_escort = true
@@ -236,7 +238,7 @@ func _process(delta: float) -> void:
 	meter.level = level
 	meter.fill = blight / threshold()
 	meter.queue_redraw()
-	if picker.visible or awakening.playing() or rites.paying():
+	if picker.visible or awakening.playing() or rites.paying() or church.holds_page():
 		return
 	if requests.size() and (director.elapsed >= quiet_until or rites.reward_due()):
 		var about: PackedStringArray = (requests.pop_front() as String).split(":")
@@ -545,8 +547,10 @@ func _awaken_plate(key: String, title: String) -> void:
 	if DisplayServer.get_name() == "headless" or get_tree().get_first_node_in_group("endless_flow_check"):
 		return
 	# The Rat King can knot while a hand is already coming up: the hand goes first.
-	while picker.visible:
+	while picker.visible or church.holds_page():
 		await get_tree().process_frame
+		if director.has_ended():
+			return
 	awakening.play.call_deferred(key, title)
 
 ## The street is there again, and something stands in it.
@@ -731,6 +735,7 @@ func _gather_crows(chunk: Chunk) -> void:
 	crows.populate()
 
 func configure_results(result: Dictionary, info: Dictionary) -> void:
+	church.record(result, info)
 	info.show_outcry = false
 	info.district_title = "Endless"
 	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})

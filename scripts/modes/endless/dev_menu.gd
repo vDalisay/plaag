@@ -117,6 +117,11 @@ func _hunt() -> void:
 	scene._spawner.spawn_exterminator()
 
 
+func _church(kind: String) -> void:
+	close()
+	scene.church.spawn(kind)
+
+
 func _refresh() -> void:
 	_state.text = "Blight %d     picks owed %d     rats %d     F9 closes" % [scene.level, scene.banked, scene._colony.sim.rat_count()]
 	_god.text = "Cannot be hurt: %s" % ("on" if scene._rat.god_mode else "off")
@@ -160,6 +165,9 @@ func _build() -> void:
 	_button(rat, "Heal", _heal)
 	_god = _button(rat, "", _flip_god)
 	_button(rat, "Exterminator", _hunt)
+	var church := _row(rows, "Church")
+	for i in scene.church.ORDER.size():
+		_button(church, scene.church.TITLES[i], _church.bind(scene.church.ORDER[i]))
 	var wakes := _row(rows, "Abomination")
 	for key: String in scene.Abominations.forms():
 		_wakes.append(_button(wakes, scene.Abominations.PAIRS[key][2], wake.bind(key)))

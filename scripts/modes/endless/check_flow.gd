@@ -195,6 +195,9 @@ func exercise() -> void:
 	if "--foundations-check" in OS.get_cmdline_user_args():
 		await foundations()
 		return
+	if "--church-check" in OS.get_cmdline_user_args():
+		await preload("res://scripts/modes/endless/church/check.gd").exercise(self)
+		return
 	if "--landmark-check" in OS.get_cmdline_user_args():
 		await revisit()
 		return
