@@ -44,3 +44,21 @@ Fixed evolved kits, player bot, normal damage, equal town seed. The time limit c
 
 Maw scored 99,125 kills against 108,648 for Danse (91.2%). Maw survived 10/10 and Danse survived 10/10. The initial paired tuning scored 74,773 against 114,465 (65.3%).
 
+## Late frame times
+
+Seed 43, RTX 3070, stage five. The king began at minute ten with 480 mass. The probe measured the walk from second 622 to 647. The Crowd column is the mean number of living people during those frames. The ordinary street thinned as the king killed people. The two replenishment modes use real recruits and keep the street near its live cap.
+
+| Street | Render target | Mean Crowd | Average FPS | p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Lane, ordinary entrances | 1920 × 1061 | 76.7 | 127.4 | 12.86 |
+| Lane, replenished around king | 1920 × 1080 | 439.7 | 69.4 | 20.75 |
+| With BASE, replenished around king | 1920 × 1080 | 439.8 | 67.1 | 22.64 |
+| With BASE, replenished at normal entrances | 1920 × 1080 | 428.4 | 76.0 | 19.26 |
+
+Use the late timing command above with `--start-colony=60 --pups=180`. Add `--full-crowd` for the packed stress case. It enforces a 1920 × 1080 render target and replenishes in a 36 × 20 m rectangle around the Lead Rat. Add `--crowd-gates` to admit those recruits through the regular band entrances instead. The ordinary windowed run captured a 1920 × 1061 viewport. BASE comparisons temporarily merged `2c89223e`.
+
+The packed case meets the 60 FPS average target and misses the 20 ms p95 target on both branches. The king outline uses two stencil passes. A change to the shared Crowd body renderer did not improve the packed trial and was reverted.
+
+## Visual evidence
+
+Five sheets cover growth and gait (`growth.jpg`), the four attacks (`moves.jpg`), rat and human meals (`supper.jpg`), eight picker emblems (`perks.jpg`), and the awakening and late street at game zoom (`street.jpg`). The fifth visual pass moved a captured person forward so their boots project beyond the incisors. BASE supplies one crown and a red outline. Overlapping attack rings can still cross the face, and the death overlay hides much of the collapse.
