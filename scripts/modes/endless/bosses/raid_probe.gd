@@ -20,8 +20,10 @@ var ending := false
 var sample := 10.0
 var elapsed := 0.0
 var lead_wounds := 0
+var unfinished_corners := 0
 var empty_corners := 0
 var samples := 0
+var corner_timer := 0.0
 var staging := false
 var ready_at := 0.0
 var pursuit := false
@@ -99,6 +101,7 @@ func _start() -> void:
 		sim.set_rat_position(id, game._rat.position + Vector3.RIGHT.rotated(Vector3.UP, id * 2.4) * sqrt(id % maxi(1, count)) * 0.17)
 	sim.relayout()
 	game._colony.settle()
+	game._colony._emit_counts_changed()
 	game._camera.snap()
 	var menu := game.get_node_or_null("DevMenu") if film and ward else null
 	if menu:
@@ -144,6 +147,11 @@ func _physics_process(delta: float) -> void:
 		_finish(false)
 		return
 	elapsed += delta
+	if DisplayServer.get_name() != "headless":
+		corner_timer -= delta
+		if corner_timer <= 0.0:
+			corner_timer = 0.25
+			_sample_corners()
 	var raid: Node = foe.raid
 	var to: Vector3 = raid.bait()
 	if not raid.active and which == "reliquary":
@@ -154,7 +162,10 @@ func _physics_process(delta: float) -> void:
 		var road := snappedf(square.z, 28.0)
 		var lead: Vector3 = game._rat.position
 		to = Vector3(square.x + 48.0, 0, road) if absf(lead.z - road) < 1.0 or passed_edge else Vector3(lead.x, 0, road)
-		passed_edge = passed_edge or lead.x - square.x > 32.0
+		if not passed_edge and lead.x - square.x > 32.0:
+			passed_edge = true
+			if film:
+				driver._expose("leaving-square")
 		if passed_edge and foe.global_position.x - square.x > 30.0 and foe.global_position.distance_to(lead) < 12.0:
 			_finish(true)
 			return
@@ -188,8 +199,6 @@ func _physics_process(delta: float) -> void:
 	if sample <= 0.0:
 		sample = 10.0
 		print("RAID_SAMPLE ", which, " age=", snappedf(elapsed, 0.1), " infection=", snappedf(raid.meter.value, 0.1), " ward=", raid.phase, " progress=", raid.steps, " raw=", snappedf(raid.meter._raw, 1.0), " distance=", snappedf(off.length(), 0.1), " rats=", game._colony.sim.rat_count(), " lead_bite=", game._rat._bite.chunk)
-		if DisplayServer.get_name() != "headless":
-			_sample_corners()
 
 
 func _sample_corners() -> void:
@@ -200,7 +209,10 @@ func _sample_corners() -> void:
 		var p: Variant = Plane(Vector3.UP, 0).intersects_ray(cam.project_ray_origin(pixel), cam.project_ray_normal(pixel))
 		if p != null:
 			samples += 1
-			empty_corners += int(not game.chunks.has(game.coordinate_at(p)))
+			var cell: Vector2i = game.coordinate_at(p)
+			if not game.chunks.has(cell):
+				unfinished_corners += 1
+				empty_corners += int(not game.squares.paving_ahead.has(cell))
 
 
 func _finish(won: bool) -> void:
@@ -220,7 +232,7 @@ func _finish(won: bool) -> void:
 		"safe": [raid.reachable_checks, raid.checks], "max_walk": snappedf(raid.max_walk, 0.1),
 		"evaded": [raid.evaded, raid.blows], "wards_cleared": raid.cleared,
 		"pursuit_met": pursuit and won and passed_edge,
-		"unloaded_corners": [empty_corners, samples], "viewport": str(game.get_window().size),
+		"unloaded_corners": [unfinished_corners, samples], "bare_corners": [empty_corners, samples], "viewport": str(game.get_window().size),
 	}
 	print("RAID_RESULT ", JSON.stringify(result))
 	for key in ["move_right","move_left","move_up","move_down","surge"]:
