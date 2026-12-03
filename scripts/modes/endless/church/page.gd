@@ -100,7 +100,7 @@ func victory(name_of_run: String) -> void:
 	modal = true
 	won = true
 	var seconds := int(game.director.elapsed) if game else 0
-	note = "%d:%02d     %d dead" % [seconds / 60, seconds % 60, game.director.dead_count if game else 0]
+	note = "%d:%02d     /     Death Toll %d" % [seconds / 60, seconds % 60, game.director.dead_count if game else 0]
 	get_tree().paused = true
 	mouse_filter = MOUSE_FILTER_STOP
 	_letter(title)
@@ -262,7 +262,7 @@ func _draw_whole() -> void:
 		if age > 0.5 or still:
 			_word_at(Vector2(size.x * 0.5, size.y * 0.70), size.y * 0.085, size.x * 0.8)
 			var font := UiKit.display_font()
-			draw_string(font, Vector2(0, size.y * 0.785), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(size.y * 0.026), DIM)
+			draw_string(font, Vector2(0, size.y * 0.785), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(size.y * 0.032), Woodcut.BONE_COLOR)
 		choices.position = Vector2(size.x * 0.5 - choices.size.x * 0.5, size.y * 0.86)
 		choices.modulate.a = 1.0 if still else clampf((age - 0.8) / 0.4, 0.0, 1.0)
 		for button: Button in choices.get_children():

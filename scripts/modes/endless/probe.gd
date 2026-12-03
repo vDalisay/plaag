@@ -22,6 +22,7 @@ var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
 var film_every := 0.0
 var film_next := 0.0
+var church_start := -1
 var church_film: RefCounted
 var church_bot := false         # goes where somebody who knows the Church would
 var read_telegraphs := false
@@ -74,6 +75,17 @@ func _ready() -> void:
 		church_film = preload("res://scripts/modes/endless/church/film.gd").new()
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
+	# Windows trims a decorated test window to the work area. Restore the
+	# requested client size on the runner's desktop before measuring frames.
+	var engine_args := OS.get_cmdline_args()
+	var resolution := engine_args.find("--resolution")
+	if DisplayServer.get_name() != "headless" and OS.has_environment("PLAAG_TEST_ROOT") and resolution >= 0 and resolution + 1 < engine_args.size():
+		var extent := engine_args[resolution + 1].split("x")
+		if extent.size() == 2:
+			var requested := Vector2i(int(extent[0]), int(extent[1]))
+			if get_window().size != requested:
+				get_window().borderless = true
+				get_window().size = requested
 	if straight_walk:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -84,9 +96,12 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--church="):
 			church_queue = Array(a.trim_prefix("--church=").split(","))
+			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
+		if a.begins_with("--church-start="):
+			church_start = int(a.trim_prefix("--church-start="))
 		if a.begins_with("--church-rats="):
 			church_rats = int(a.trim_prefix("--church-rats="))
 		if a.begins_with("--build="):
@@ -180,6 +195,11 @@ func _process(delta: float) -> void:
 		portrait_taken = true
 		_take_portrait()
 	_film(d.elapsed)
+	if church_start >= 0:
+		for i in maxi(0, church_start - game._colony.adult_count - game._colony.pup_count):
+			game._colony.spawn_adult_at(game._rat.position)
+		print("CHURCH_START followers=", game._colony.adult_count + game._colony.pup_count, " health=", game._rat.health)
+		church_start = -1
 	if church_queue.size() and (game.church.going.is_empty() or game.church.going[-1].clock > 5.0) and game.church.active.is_empty() and not game.picker.visible and not game.church.page.visible:
 		game.church.spawn(church_queue.pop_front())
 	if church_film and church_queue.is_empty() and game.church.active.is_empty() and not game.church.going.is_empty():
@@ -197,7 +217,7 @@ func _process(delta: float) -> void:
 	if d.has_ended():
 		if capture_mode and choice_wait > 8.0:
 			shot("results")
-		if church_film and choice_wait < 2.5:
+		if church_film and choice_wait < 8.0:
 			choice_wait += delta
 			return
 		if not capture_mode or choice_wait > 8.5:
@@ -410,7 +430,7 @@ func finish() -> void:
 		if perk.awake(game.stacks):
 			evolutions.append(perk.evolution)
 	var sample := {
-		"church": game.church.log, "church_us": game.church.peak_us,
+		"lead_health": game._rat.health, "church": game.church.log, "church_us": game.church.peak_us,
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"peak_jobs": game.effects.arms.peak_jobs, "peak_flights": game.effects.arms.peak_flights,

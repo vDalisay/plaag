@@ -11,7 +11,6 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 
 const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const Wings := preload("res://scripts/modes/endless/church/wings.gd")
-const TAU3 := TAU / 3.0
 const REACH := 23.0
 const HOLE := 3.0               # close in under its arm nothing burns
 const GUARD := 0.15
@@ -66,7 +65,6 @@ var want_upper := "veil"
 var want_lower := "veil"
 var eyes := 0.0                 # how many of them are open, 0..1
 var shed := 0.0
-var sword_angle := -PI * 0.5    # on the page
 var sword_out := true
 var halo_broken := -1.0
 var blank := false
@@ -77,7 +75,6 @@ var _ticks := 0
 var _struck := 0.0
 var _announced := false
 var _stood := false
-var _seen_size := 25.0
 
 
 func begin() -> void:
@@ -88,7 +85,7 @@ func begin() -> void:
 	heart.infection.warded.connect(_shift)
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
-	var at: Vector3 = lead.global_position + Vector3(0, 0, -6.0)
+	var at: Vector3 = lead.global_position + Vector3(0, 0, -3.1)
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(at.x, at.z))
 	position = Vector3(free.x, 0, free.y)
 	base_at = position
@@ -212,14 +209,14 @@ func _descend(_delta: float) -> void:
 
 ## It keeps up the page from the Lead Rat, where all of it can be seen.
 func _drift(delta: float) -> void:
-	var to: Vector3 = lead.global_position + Vector3(2.5 * sin(clock * 0.5), 0, -5.6)
+	var to: Vector3 = lead.global_position + Vector3(2.5 * sin(clock * 0.5), 0, -2.8)
 	var off := to - position
 	off.y = 0.0
 	var far := off.length()
 	if far > 0.2:
 		position += off / far * minf(far, (PACE + maxf(0.0, far - 8.0)) * haste() * delta)
 	base_at = position
-	want_hover = 2.4 + 0.35 * sin(clock * 1.6)
+	want_hover = 1.4 + 0.22 * sin(clock * 1.6)
 	body = "hover0" if frame(clock, 2.0, 2) else "hover1"
 	want_wide = "high" if frame(clock, 0.9, 2) else "half"
 	want_upper = "veil"
@@ -736,6 +733,19 @@ func lost(s: Soul) -> void:
 	_feathers_off(20)
 
 
+## The last flight feathers come away from the tips towards the shoulders.
+func _moult() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or DisplayServer.get_name() == "headless":
+		return
+	var screen := get_viewport().get_visible_rect().size
+	var long: float = cam.size * screen.aspect() * 0.53 / plane.global_basis.y.length()
+	for side: float in [-1.0, 1.0]:
+		var root := Wings.along(wide, long, clampf(1.0 - shed + dice.randf_range(-0.1, 0.1), 0.0, 1.0))
+		var at: Vector3 = plane.to_global(Vector3(side * (0.62 + root.x), _shoulder() + root.y, 0.0))
+		church.bits.toss("feather", at, Vector3(side * dice.randf_range(1.4, 3.5), 1.0, 1.8), 3.1, dice.randf_range(2.4, 3.7), side * 0.75, 0.18)
+
+
 func _die(delta: float) -> void:
 	var t := DYING - left
 	hover = lerpf(hover, want_hover, 1.0 - exp(-2.0 * delta))
@@ -747,7 +757,7 @@ func _die(delta: float) -> void:
 		want_upper = "slack"
 		shed = clampf((t - 0.7) / 2.3, 0.0, 1.0)
 		if fmod(t, 0.08) < delta:
-			_feathers_off(3)
+			_moult()
 			church.bits.spear(position + Vector3(0, 2.5, -2.0), dice.randf() * TAU, 5.0 + t * 4.0, 0.25)
 		if fmod(t, 0.3) < delta:
 			shake(0.25 + 0.2 * t)
@@ -780,10 +790,9 @@ func draw() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or plane == null:
 		return
-	_seen_size = cam.size
 	var b := cam.global_basis
 	# Small on a small page and large on a large one, but never less than huge.
-	var size := clampf(_seen_size / 25.0, 0.75, 1.6)
+	var size := clampf(cam.size / 31.0, 0.52, 1.52)
 	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * hover + b.z * 0.6)
 	plane.global_transform = flat
 	plane.lead_at(lead.global_position)
@@ -808,11 +817,11 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 	var across := cam.size * shown.x / maxf(1.0, shown.y) / size
 	var shoulder := Vector2(0.62, _shoulder())
 	# To the edge of the page and past it.
-	var long := across * 0.56
+	var long := across * 0.53
 	for f: float in [-1.0, 1.0]:
 		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -3.0, 0.62, _ticks, shed, 3 + int(f))
-		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 7.6, upper, -1.9 if want_upper != "veil" else 1.2, 0.92, _ticks, shed, 11 + int(f))
-		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 6.4, lower, 1.3 if want_lower == "veil" else -1.9, 0.92, _ticks, shed, 21 + int(f))
+		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 4.4, upper, -1.9 if want_upper != "veil" else 1.2, 0.92, _ticks, shed, 11 + int(f))
+		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 4.4, lower, 1.3 if want_lower == "veil" else -1.9, 0.92, _ticks, shed, 21 + int(f))
 	# The eyes: along the arms of the wide wings, and in the hollow of the others.
 	var n := 0
 	for f: float in [-1.0, 1.0]:
@@ -822,7 +831,7 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 			_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + at.y - 0.5, -1.9), 0.62 + 0.10 * (k % 2), n)
 			n += 1
 		for k in 2:
-			var at := Wings.along(upper, 7.6, 0.45 + 0.3 * k)
+			var at := Wings.along(upper, 4.4, 0.45 + 0.3 * k)
 			_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + 0.4 + at.y, 2.2 if want_upper == "veil" else -1.0), 0.5, n)
 			n += 1
 
@@ -851,7 +860,7 @@ func _pose_body(flat: Transform3D) -> void:
 	if state == OPEN:
 		key = "kneel0" if frame(clock, 1.5, 2) else "kneel1"
 		if _struck > 0.0 and _ticks % 5 < 2 and not UiKit.reduce_motion():
-			key = "struck0" if _ticks % 10 < 5 else "struck1"
+			key = "kneel1"
 	elif state == SHIFT:
 		key = "struck0" if frame(clock, 6.0, 2) else "struck1"
 		if left < WARD * 0.5:
@@ -882,6 +891,16 @@ func _draw_halves(head: Vector3) -> void:
 func _draw_sword(flat: Transform3D) -> void:
 	var key := "sword0" if _ticks % 4 < 2 else "sword1"
 	var y := _shoulder()
+	if state == DIE:
+		# Released by its hand, the sword hangs for a beat, tips and strikes
+		# the same spot where the player finds it after the page burns.
+		var t := floorf((DYING - left) * 12.0) / 12.0
+		var drop := clampf((t - 1.75) / 1.40, 0.0, 1.0)
+		drop *= drop
+		var grip := Vector3(-2.2, 6.0, 1.5).lerp(Vector3(0, 3.6 - hover, 1.0), drop)
+		var angle := lerp_angle(1.86, PI + 0.08, smoothstep(0.35, 2.75, t))
+		plane.place(key, Transform3D(Basis(Vector3.BACK, angle) * Basis.from_scale(Vector3(0.9, lerpf(0.82, 0.5, drop), 1)), grip))
+		return
 	if state == OPEN and openings > 0 and not sword_out:
 		# Driven into the street before it, up to the quillons.
 		plane.place(key, Transform3D(Basis(Vector3.BACK, PI + 0.06) * Basis.from_scale(Vector3(1.0, 0.42, 1.0)), Vector3(0, y - 0.6, 3.0)))
@@ -889,24 +908,20 @@ func _draw_sword(flat: Transform3D) -> void:
 	if state in [RAIN, RECALL, WHEEL, WHEEL_WARN, JUDGE, JUDGE_WARN, DESCEND, SHIFT, DIE]:
 		if state in [RAIN, RECALL, JUDGE_WARN, JUDGE, WHEEL, WHEEL_WARN]:
 			# It hangs over its head by itself.
-			plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3.ONE * 0.5), Vector3(0, y + 7.4 + 0.2 * (_ticks % 3), -0.9)))
+			plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3.ONE * 0.5), Vector3(0, y + 4.9 + 0.08 * (_ticks % 3), -0.9)))
 		elif state == DESCEND:
 			plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(0.62, 0.62, 1)), Vector3(0, y - 1.4, 1.4)))
 		return
-	var hand := Vector3(0, y - 1.0, 1.5)
+	var hand := Seraph.sword_hand(body) + Vector3.BACK * 0.55
 	var angle := PI            # point down before it
 	match state:
 		SWEEP_WARN:
-			hand = Vector3(-1.95 if body == "right" else 1.95, y + 0.3, 1.4)
 			angle = _page_angle(aim - flank * half * (1.25 + 0.1 * (_ticks % 2))) - PI * 0.5
 		SWEEP:
-			hand = Vector3(-1.95 if body == "right" else 1.95, y + 0.1, 1.4)
 			angle = _page_angle(_edge(swept)) - PI * 0.5
 		STRIKE_WARN:
-			hand = Vector3(0, y + 1.7, 1.4)
-			angle = 0.10 * (1 if _ticks % 2 else -1)
+			angle = -0.93 + 0.035 * (_ticks % 2)
 		STRIKE:
-			hand = Vector3(0, y - 1.3, 2.0)
 			angle = _page_angle(aim) - PI * 0.5
 	var long := 1.0 if state in [SWEEP, STRIKE, SWEEP_WARN, STRIKE_WARN] else 0.62
 	if state == SWEEP:

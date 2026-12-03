@@ -47,7 +47,7 @@ static func feather(kind: int) -> Cut:
 		var b: Vector3 = spine[k + 1] + up
 		var w := lerpf(0.010, 0.002, k / float(n)) * (1.0 if kind == 0 else 1.7)
 		s.pale.quad(a - Vector3(w, 0, 0), a + Vector3(w, 0, 0), b + Vector3(w, 0, 0), b - Vector3(w, 0, 0), WHITE, a - up * 9.0)
-	var cuts := [11, 6, 4][kind] as int
+	var cuts := [6, 3, 2][kind] as int
 	for k in cuts:
 		var t := (k + 1.3) / (cuts + 1.6)
 		var at: Vector3 = Vector3(bend * sin(t * PI), t, 0) + up
@@ -62,6 +62,22 @@ static func feather(kind: int) -> Cut:
 		var tip: Vector3 = spine[n]
 		s.pale.tri(tip + up + Vector3(-half * 0.40, -0.10, 0), tip + up + Vector3(half * 0.45, -0.07, 0), tip + up + Vector3(0, -0.012, 0), WHITE, tip - up * 9.0)
 		s.pale.tri(tip + up * 1.2 + Vector3(-half * 0.2, -0.20, 0), tip + up * 1.2 + Vector3(half * 0.55, -0.17, 0), tip + up * 1.2 + Vector3(half * 0.1, -0.11, 0), LIT, tip - up * 9.0)
+	return s
+
+
+## The folded bone and muscle along a wing's leading edge. Overlapping the
+## next joint leaves a continuous ink silhouette underneath the separate vanes.
+static func pinion() -> Cut:
+	var s := Cut.new()
+	var tips := [Vector2(-0.08, 0.0), Vector2(0.10, 0.55), Vector2(0.37, 0.74), Vector2(0.72, 0.51), Vector2(1.0, 0.06), Vector2(0.89, -0.46), Vector2(0.55, -0.83), Vector2(0.21, -0.61)]
+	var heart := Vector3(0.40, 0.0, 0.036)
+	for i in tips.size():
+		var a: Vector2 = tips[i]
+		var b: Vector2 = tips[(i + 1) % tips.size()]
+		s.dark.tri(Vector3(a.x, a.y, 0), heart, Vector3(b.x, b.y, 0), INK, heart - Vector3.BACK)
+	for i in 4:
+		var x := 0.14 + i * 0.16
+		s.pale.tri(Vector3(x, 0.25, 0.05), Vector3(x + 0.08, 0.41, 0.05), Vector3(x + 0.17, 0.38, 0.05), BONE, Vector3.FORWARD)
 	return s
 
 
@@ -176,6 +192,10 @@ static func sword(drawn: int) -> Cut:
 	for k in n:
 		var mid: Vector3 = (left[k] + right[k]) * 0.5
 		var mid2: Vector3 = (left[k + 1] + right[k + 1]) * 0.5
+		var edge := Vector3(0.13, 0, 0)
+		# A black bevel keeps the white blade visible across paper and rooftops.
+		s.dark.quad(left[k] - edge, right[k] + edge, right[k + 1] + edge * 0.7, left[k + 1] - edge * 0.7, INK, mid - up)
+
 		for f: float in [1.0, -1.0]:
 			s.pale.quad(left[k], mid + up * f, mid2 + up * f, left[k + 1], WHITE, mid - up * f * 6.0)
 			s.pale.quad(right[k], mid + up * f, mid2 + up * f, right[k + 1], WHITE, mid - up * f * 6.0)
@@ -314,7 +334,7 @@ static func _head(s: Cut, neck: Vector3, head: Vector3, _bare: bool) -> void:
 const POSES := {
 	"hover0": {"right": Vector3(0.45, -0.95, 0.75), "left": Vector3(-0.45, -0.95, 0.75), "flare": 0.10},
 	"hover1": {"right": Vector3(0.45, -0.90, 0.75), "left": Vector3(-0.45, -0.90, 0.75), "flare": -0.10},
-	"raise": {"right": Vector3(-0.35, 1.75, 0.3), "left": Vector3(0.55, 1.65, 0.3), "lean": 0.06, "flare": 0.3},
+	"raise": {"right": Vector3(0.55, 1.50, 0.6), "left": Vector3(-0.95, 1.75, 0.6), "lean": 0.06, "flare": 0.3},
 	"right": {"right": Vector3(-1.95, 0.25, 0.4), "left": Vector3(0.9, -0.95, 0.4), "lean": -0.20, "flare": -0.5},
 	"left": {"right": Vector3(-0.9, -0.95, 0.4), "left": Vector3(1.95, 0.25, 0.4), "lean": 0.20, "flare": 0.5},
 	"down": {"right": Vector3(0.45, -1.35, 0.95), "left": Vector3(-0.35, -1.25, 0.95), "bow": 0.28},
@@ -328,12 +348,21 @@ const POSES := {
 }
 
 
+## Position of the grip in the baked drawing, in the same frame as the robe.
+static func sword_hand(key: String) -> Vector3:
+	var pose: Dictionary = POSES[key]
+	var side := 1.0 if key == "left" else -1.0
+	var t := 5.45 / 5.8
+	var chest := Vector3(float(pose.get("lean", 0.0)) * t * t * 2.2, 5.45 - float(pose.get("bow", 0.0)) * t * t * 0.9, 0.2)
+	return chest + Vector3(side * 0.78, 0.12, 0.05) + Vector3(pose["left" if side > 0 else "right"])
+
+
 static func list() -> Dictionary:
-	var sets := {"feather0": feather(0), "feather1": feather(1), "feather2": feather(2), "eye0": eye(0), "eye1": eye(1), "eye2": eye(2),
+	var sets := {"pinion": pinion(), "feather0": feather(0), "feather1": feather(1), "feather2": feather(2), "eye0": eye(0), "eye1": eye(1), "eye2": eye(2),
 		"halo": halo(), "halo_l": halo_half(-1.0), "halo_r": halo_half(1.0), "sword0": sword(0), "sword1": sword(1)}
 	for key: String in POSES:
 		sets["angel_" + key] = body(POSES[key])
 	return sets
 
 
-const SLOTS := {"feather0": 260, "feather1": 330, "feather2": 220, "eye0": 24, "eye1": 24, "eye2": 24, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 2, "sword1": 2}
+const SLOTS := {"pinion": 18, "feather0": 96, "feather1": 92, "feather2": 42, "eye0": 24, "eye1": 24, "eye2": 24, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3}
