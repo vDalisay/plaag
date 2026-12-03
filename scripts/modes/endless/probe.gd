@@ -435,7 +435,7 @@ func _film(elapsed: float) -> void:
 					captures[id] = true
 					print("TIDE_FILM ", id, " count=", game._colony.sim.rat_count(), " width=", tide.width, " height=", tide.height, " reach=", tide.reach, " thrown=", tide.thrown)
 					_expose(id)
-	if game.awakening.playing() and (film.size() or film_awake.size()):
+	if not film_house and game.awakening.playing() and (film.size() or film_awake.size()):
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
 			_expose("p%05.2f" % plate_shots.pop_front())
 	while film.size() and elapsed >= film[0]:

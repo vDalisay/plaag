@@ -47,6 +47,9 @@ var _bite_left := 0.0
 var _house_left := 0.0
 var _rumble := 0.0
 var _leaps: Array[Dictionary] = []
+var _lip_ids := PackedInt32Array()
+var _off_lip := {}
+var _next_leaper := 0
 var _share := Vector2.ONE
 
 
@@ -107,6 +110,12 @@ func tick(delta: float, strike: bool) -> void:
 
 
 func _rear(by_surge: bool) -> void:
+	_lip_ids = scene._colony.sim.rat_ids()
+	if _lip_ids.is_empty():
+		wait = 0.25
+		return
+	_next_leaper = 0
+	_off_lip.clear()
 	tides += 1
 	t = 0.0
 	thrown = by_surge
@@ -410,23 +419,43 @@ func _leap(c: Dictionary) -> void:
 	var front := at + heading * float(c.front)
 	var files := clampi(3 + floori(wide / 8.0), 3, 6)
 	for i in mini(files, LEAPS - _leaps.size()):
+		if _next_leaper >= _lip_ids.size():
+			break
 		var foot := front + side() * ((i + 0.5) / files - 0.5) * wide
 		var target: Node3D = arms.any(foot, 12.0 + tall * 1.3)
 		if target == null:
 			continue
 		var land := target.global_position
 		land.y = 0.0
-		_leaps.append({"from": foot + Vector3.UP * tall, "to": land, "t": 0.0,
+		var id := _lip_ids[_next_leaper]
+		_next_leaper += 1
+		if not scene._colony.sim.has_rat(id):
+			continue
+		_off_lip[id] = true
+		_leaps.append({"id": id, "landed": false, "from": foot + Vector3.UP * tall, "to": land, "t": 0.0,
 			"life": 0.30 + 0.014 * foot.distance_to(land), "height": tall, "power": power()})
 
 
 func _land_leapers(delta: float) -> void:
+	var sim: ColonySim = scene._colony.sim
 	for i in range(_leaps.size() - 1, -1, -1):
 		var leap := _leaps[i]
-		leap.t += delta
-		if leap.t >= leap.life:
-			arms._sweep(leap.to, 2.8 + 0.48 * float(leap.height), leap.power, "tide", 0, 6.0)
+		if not sim.has_rat(leap.id):
 			_leaps.remove_at(i)
+			continue
+		leap.t += delta
+		if leap.landed:
+			if leap.t >= leap.life + 0.42:
+				arms._sweep(sim.rat_position(leap.id), 2.8, leap.power, "tide", 0)
+				_leaps.remove_at(i)
+		elif leap.t >= leap.life:
+			var radius := 3.3 + 0.67 * float(leap.height)
+			var bites: int = arms._sweep(leap.to, radius, leap.power, "tide", 0, 6.0)
+			var flat: Vector2 = scene._colony.nav.resolve_xy(Vector2(leap.to.x, leap.to.z))
+			sim.set_rat_position(leap.id, Vector3(flat.x, 0.0, flat.y))
+			leap.landed = true
+			if bites > 0 and page and i == 0:
+				arms.InkEffects.run_dust_at(scene.get_tree(), leap.to, -heading, 1.25)
 		elif page and (Settings.effects_level > 0 or i % 2 == 0):
 			var q := floorf(float(leap.t) / float(leap.life) * 7.0) / 7.0
 			var dir: Vector3 = leap.to - leap.from
@@ -448,7 +477,7 @@ func _send_home() -> void:
 		var end := mini(_homing.size(), int(c.home) + budget)
 		for i in range(c.home, end):
 			var w := fposmod(0.5 + i * 0.5497004779, 1.0)
-			if (0 if w < _share.x else (1 if w < _share.y else 2)) != k or not sim.has_rat(_homing[i]):
+			if (0 if w < _share.x else (1 if w < _share.y else 2)) != k or _off_lip.has(_homing[i]) or not sim.has_rat(_homing[i]):
 				continue
 			var u := fposmod(0.5 + i * 0.8191725134, 1.0)
 			var v := fposmod(0.5 + i * 0.6710436067, 1.0)
