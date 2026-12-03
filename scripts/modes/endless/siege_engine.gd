@@ -403,7 +403,12 @@ func _land(f: Dictionary) -> void:
 				patch.position = at + out
 				crowd.scene.add_child(patch)
 		"hive":
-			_swarms.append({"at": at, "t": 0.0, "bite": 0.4})
+			var bees := DangerZone.new()
+			add_child(bees)
+			bees.set_meta(&"enemy_rim", true)
+			bees.set_circle(at, SWARM_REACH, -1.0)
+			bees.activate()
+			_swarms.append({"at": at, "t": 0.0, "bite": 0.4, "zone": bees})
 	if _wrecks.size() > 16:
 		_wrecks.pop_front()
 
@@ -444,11 +449,13 @@ func _step_swarms(delta: float) -> void:
 		var s := _swarms[i]
 		s.t += delta
 		if s.t > SWARM:
+			(s.zone as DangerZone).retire()
 			_swarms.remove_at(i)
 			continue
 		var to: Vector3 = crowd.lead.position - s.at
 		to.y = 0.0
 		s.at += to.limit_length(1.0) * SWARM_PACE * delta
+		(s.zone as DangerZone).danger_center = s.at
 		s.bite -= delta
 		if s.bite <= 0.0:
 			s.bite = 0.5

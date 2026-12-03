@@ -238,7 +238,7 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 	}
 	float body = inside(q - 1.0, aa);
 	lay(page, bone_ink.rgb, max(line(q - 1.0, rim_w * m, aa) * sector, line(side, rim_w * m, aa) * body) * dash);
-	lay(page, (!lasting && t > 0.72) ? accent : black_ink.rgb,
+	lay(page, (kind == 16.0 || (!lasting && t > 0.72)) ? accent : black_ink.rgb,
 			max(line(q - 1.0, edge_w * m, aa) * sector, line(side, edge_w * m, aa) * body) * dash);
 }
 
@@ -396,15 +396,26 @@ void splash(inout vec4 page, vec2 p, float r, float aa, float t) {
 // Five broken seams, each changing course twice. The raised lip takes the
 // light from one side. The stone and red smear can sit in the middle.
 void fissure(inout vec4 page, float r, float a, float aa, float t) {
+	// One angular sector per split. Work in a flat local frame so each leg
+	// stays straight, with a change of direction and a fork where the slab broke.
 	float sector = a * 5.0 / TAU + seed;
 	float h = ink_hash21(vec2(mod(floor(sector), 5.0), seed * 23.0));
-	float reach = (0.66 + 0.52 * h) * smoothstep(0.0, 0.035, t);
-	float bend = abs(r - 0.54) * (h - 0.45) + 0.32 * abs(r - 0.77);
-	float across = (fract(sector) - 0.48 - bend) * r;
-	float width = (0.014 + 0.037 * max(0.0, 1.0 - r)) * (1.0 - smoothstep(0.77, 1.0, t));
-	float ends = max(r - reach, 0.12 - r);
-	lay(page, accent, inside(max(ends, abs(across + width * 0.8) - width * 1.3), aa));
-	lay(page, black_ink.rgb, inside(max(ends, abs(across) - width), aa));
+	float angle = (fract(sector) - 0.5) * TAU / 5.0;
+	vec2 q = r * vec2(cos(angle), sin(angle));
+	float x = q.x;
+	float hand = h > 0.5 ? 1.0 : -1.0;
+	float reach = 0.74 + 0.34 * h;
+	float tip = reach * smoothstep(0.0, 0.04, t);
+	float y = hand * (0.24*x - 0.80*max(0.0,x-0.31) + 1.28*max(0.0,x-0.49) - 1.06*max(0.0,x-0.70));
+	float width = mix(0.032, 0.006, clamp(x/reach, 0.0, 1.0));
+	float ends = max(0.08 - x, x - tip);
+	float split = max(abs(q.y - y) - width, ends);
+	float edge = max(abs(q.y-y+0.009) - width, ends);
+	float twig = hand * (0.074 + 0.56 * (x-0.31));
+	float fork = max(abs(q.y - twig) - 0.013, max(0.31-x, x-min(tip,0.54+0.09*h)));
+	float wear = smoothstep(0.78,1.0,t)*0.036;
+	lay(page, accent, inside(edge+wear, aa));
+	lay(page, black_ink.rgb, inside(min(split,fork)+wear, aa));
 }
 
 void fragment() {
@@ -420,7 +431,7 @@ void fragment() {
 	else if (k == 3) { crater(page, r, a, aa, along); }
 	else if (k == 4) { toll(page, r, a, aa, along); }
 	else if (k == 5) { ticks(page, r, a, aa, along); }
-	else if (k == 6) { telegraph(page, p, r, a, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
+	else if (k == 6 || k == 16) { telegraph(page, p, r, a, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
 	else if (k == 7) { surge(page, r, a, aa); }
 	else if (k == 8) { seep(page, p, r, a, aa, along); }
 	else if (k == 9) { swipe(page, p, r, aa, along); }

@@ -20,7 +20,7 @@ const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const SHADER := preload("res://shaders/vfx_area.gdshader")
 
-enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE }
+enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM }
 
 const CAP_MARKS := 72
 const CAP_CUTS := 48
@@ -287,7 +287,8 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 				n += 1
 				continue
 		var yaw := atan2(zone.arc_dir.x, zone.arc_dir.z) if zone.arc_half > 0.0 else 0.0
-		_write(_warnings.mm, n, Kind.TELEGRAPH, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,
+		var kind := Kind.ENEMY_RIM if EnemyInk.on and zone.has_meta(&"enemy_rim") else Kind.TELEGRAPH
+		_write(_warnings.mm, n, kind, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,
 				zone.danger_radius, zone.arc_half, t, fposmod(float(id % 997) * 0.137, 1.0), ink)
 		n += 1
 	_seen = now

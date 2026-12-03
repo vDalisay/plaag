@@ -85,13 +85,15 @@ func _chain() -> ShaderMaterial:
 	mask.render_priority = ORDER
 	var last := mask
 	for ring in 2:
-		var m := ShaderMaterial.new()
-		m.shader = LINE
-		m.render_priority = ORDER + 1 + ring
-		m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
-		m.set_shader_parameter("width", LINE_WIDTH + EDGE if ring == 0 else LINE_WIDTH)
-		last.next_pass = m
-		last = m
+		for k in 6:
+			var m := ShaderMaterial.new()
+			m.shader = LINE
+			m.render_priority = ORDER + 1 + ring
+			m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
+			m.set_shader_parameter("width", LINE_WIDTH + EDGE if ring == 0 else LINE_WIDTH)
+			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * k / 6.0))
+			last.next_pass = m
+			last = m
 	return mask
 
 

@@ -839,6 +839,7 @@ func _telegraph(at: Vector3, radius: float, time: float, who: Node3D, damage: fl
 		if DangerZone.circle_contains(at, radius + other.danger_radius, other.danger_center):
 			return false
 	var zone: DangerZone = scene.crowd.new_zone(radius)
+	zone.set_meta(&"enemy_rim", true)
 	at.y = 0.0
 	zone.set_circle(at, radius, time)
 	zone.position = at
