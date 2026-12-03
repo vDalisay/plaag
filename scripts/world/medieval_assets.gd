@@ -164,6 +164,11 @@ static func _harmonize_mat(orig: StandardMaterial3D, tone: StringName) -> Standa
 	return m
 
 
+## What the slate roofs are drawn in.
+static func roof_slates() -> Array:
+	return _mats.keys().filter(func(k: String) -> bool: return k.ends_with("|roof_slate")).map(func(k: String) -> Material: return _mats[k])
+
+
 ## Builds a modular medieval house from MegaKit glTF pieces under a new Node3D
 ## root at `pos` with yaw `rot_y` (facade faces local +Z, ridge along local X).
 ## Slums houses are deliberately squat, crooked, boarded-up, soot-grimed hovels;

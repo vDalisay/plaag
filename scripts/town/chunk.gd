@@ -94,7 +94,9 @@ static var _merchant_fronts := {}
 
 
 func warm_merchant_front() -> void:
-	if _merchant_fronts.has(visual_stage):
+	# Endless lays drawn slates, so the two kinds are kept apart.
+	var kept := Vector2i(visual_stage, int(Run.mode == "endless"))
+	if _merchant_fronts.has(kept):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 714 + visual_stage
@@ -105,16 +107,48 @@ func warm_merchant_front() -> void:
 	MeshBatcher.merge(model)
 	var parts: Array = []
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		parts.append([mi.mesh, mi.material_override])
+		if kept.y and mi.material_override in kit.roof_slates():
+			parts.append([_slated(mi.mesh, info.pitch), _slate_ink()])
+		else:
+			parts.append([mi.mesh, mi.material_override])
 	info.erase("root")
 	info.parts = parts
-	_merchant_fronts[visual_stage] = info
+	_merchant_fronts[kept] = info
 	holder.free()
+
+
+## The bought roof has no drawing of its own: one flat grey to the page. Slates
+## are laid along the ridge (X) and down the slope, 0.28 of the drawing a metre.
+static func _slated(mesh: Mesh, pitch: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	var down := 1.0 / maxf(0.2, sin(deg_to_rad(pitch)))
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs := PackedVector2Array()
+		for p in points:
+			uvs.append(Vector2(p.x, -p.y * down) * 0.28)
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+static var _slates: ShaderMaterial
+
+static func _slate_ink() -> ShaderMaterial:
+	if _slates == null:
+		# The four inks keep a line only if it is near black: a grey one falls
+		# into the same ink as the slope.
+		_slates = Ink.material(Color("8d8880"), &"Tile", preload("res://Assets/ink/textures/slate.png")).duplicate() as ShaderMaterial
+		_slates.set_shader_parameter("ink_color", Color("16110e"))
+		_slates.set_shader_parameter("line_ink", 0.92)
+		_slates.set_shader_parameter("drawing_bias", -0.6)
+	return _slates
 
 
 func _build_merchant_front(pos: Vector3, yaw: float, slot: int) -> void:
 	warm_merchant_front()
-	var info: Dictionary = _merchant_fronts[visual_stage]
+	var info: Dictionary = _merchant_fronts[Vector2i(visual_stage, int(Run.mode == "endless"))]
 	var root := _k.node(self, pos, yaw)
 	for part: Array in info.parts:
 		var mi := MeshInstance3D.new()

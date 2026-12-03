@@ -188,6 +188,10 @@ func _batch(mesh: Mesh, slots: int, shadow: bool, posed: bool) -> MultiMesh:
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if posed:
+		# The levels are cut from one standing pose and eat hats, hands and hems:
+		# a third of a pixel is the most they may move.
+		node.lod_bias = 3.0 if shadow else 1.5
 	add_child(node)
 	return mm
 
