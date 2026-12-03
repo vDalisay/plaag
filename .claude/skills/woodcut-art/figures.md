@@ -45,6 +45,7 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 - Red needs `r - max(g,b) > 0.30`, else it prints grey; the enemy's ink must be exactly `EnemyInk.KEY`.
 - Enemy figures throw a shadow (`pool(..., true)`); the Colony's small ones do not.
 - `ink_titan` opens a hatched window over the Lead Rat; a lifted figure needs `lift`.
+- The Colony is black. A black boss in it needs a rim of 0.10-0.135 m, and a face: turned up the page he is a black back, so a great figure is never shown more than 1.0-1.5 rad round (`figure.gd` FAR); the mark on the ground says where the blow goes. Film him among 100 rats before believing a gallery on empty paper.
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.
 
 - A cut printed with the body's shader goes grey and hatched on the shaded side. Cuts and enemy ink on a lit figure belong in a third, unshaded surface (`ink_titan_flat.gdshader`).
