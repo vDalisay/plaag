@@ -11,7 +11,6 @@ const INK := Color("191512")
 var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
-var _inks: Array[ShaderMaterial] = []
 
 
 func ink(tint: Color, rim_tint: Color, width: float, tones := true) -> ShaderMaterial:
@@ -19,7 +18,7 @@ func ink(tint: Color, rim_tint: Color, width: float, tones := true) -> ShaderMat
 	body.shader = BODY
 	body.set_shader_parameter("tint", tint)
 	body.set_shader_parameter("vertex_tones", tones)
-	_inks.append(body)
+	body.set_shader_parameter("use_street_lead", true)
 	if width > 0.0:
 		body.next_pass = rim(rim_tint, width)
 	return body
@@ -30,7 +29,7 @@ func rim(tint: Color, width: float) -> ShaderMaterial:
 	edge.shader = RIM
 	edge.set_shader_parameter("tint", tint)
 	edge.set_shader_parameter("rim_width", width)
-	_inks.append(edge)
+	edge.set_shader_parameter("use_street_lead", true)
 	return edge
 
 
@@ -64,8 +63,7 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 func begin(lead: Vector3) -> void:
 	for key: String in _counts:
 		_counts[key] = 0
-	for m in _inks:
-		m.set_shader_parameter("lead_at", lead)
+	RenderingServer.global_shader_parameter_set("street_lead_position", lead)
 
 
 func place(key: String, xf: Transform3D) -> void:
@@ -86,4 +84,6 @@ func bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 
 func finish() -> void:
 	for key: String in _pools:
-		(_pools[key] as MultiMesh).visible_instance_count = _counts[key]
+		var mm: MultiMesh = _pools[key]
+		if mm.visible_instance_count != _counts[key]:
+			mm.visible_instance_count = _counts[key]

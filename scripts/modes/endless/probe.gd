@@ -75,6 +75,10 @@ func _ready() -> void:
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))
 	var args := OS.get_cmdline_user_args()
+	if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
+		# A decorated 1080p window loses rows to the Windows title bar.
+		get_window().borderless = true
+		get_window().size = Vector2i(1920, 1080)
 	if args.has("--repeatable"):
 		seed(game.world_seed)
 	film_tide = args.has("--film-tide")

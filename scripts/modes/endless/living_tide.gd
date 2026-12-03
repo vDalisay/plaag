@@ -215,10 +215,7 @@ func _roll_on(delta: float, strike: bool) -> void:
 				c.front += speed * delta
 				c.up = 1.0
 				c.curl = lerpf(0.42, 0.84, smoothstep(0.0, reach, float(c.front) - start))
-				c.wash += delta
-				if c.wash >= 1.0 / 24.0:
-					_wash(c, c.wash)
-					c.wash = 0.0
+				_carry_front(c, delta)
 				if strike:
 					_leap(c)
 				if float(c.front) - start >= reach:
@@ -232,6 +229,8 @@ func _roll_on(delta: float, strike: bool) -> void:
 				c.curl = lerpf(0.84, 1.0, minf(1.0, q * 3.0))
 				var was: float = c.flat
 				c.flat = pow(clampf((q - 0.22) / 0.62, 0.0, 1.0), 2.2)
+				if c.flat < 0.5:
+					_carry_front(c, delta)
 				if was < 0.5 and c.flat >= 0.5:
 					_break_over(c, k)
 				if q >= 1.0:
@@ -288,6 +287,14 @@ func _stand(c: Dictionary, p: Vector3) -> Vector2:
 	var across := off.dot(side())
 	var a := 2.0 * across / _wide(c)
 	return Vector2(across, off.dot(heading) - float(c.front) + a * a * 0.13 * _wide(c))
+
+
+## The falling lip still advances through people until it hits the paving.
+func _carry_front(c: Dictionary, delta: float) -> void:
+	c.wash += delta
+	if c.wash >= 1.0 / 24.0:
+		_wash(c, c.wash)
+		c.wash = 0.0
 
 
 ## Whoever it reaches rides its face, and against a wall it heaps them up.
@@ -418,11 +425,15 @@ func _leap(c: Dictionary) -> void:
 	var tall := _tall(c)
 	var front := at + heading * float(c.front)
 	var files := clampi(3 + floori(wide / 8.0), 3, 6)
-	for i in mini(files, LEAPS - _leaps.size()):
+	var airborne := 0
+	for leap in _leaps:
+		airborne += int(not leap.landed)
+	var room := mini(LEAPS - airborne, 2 * LEAPS - _leaps.size())
+	for i in mini(files, room):
 		if _next_leaper >= _lip_ids.size():
 			break
 		var foot := front + side() * ((i + 0.5) / files - 0.5) * wide
-		var target: Node3D = arms.any(foot, 12.0 + tall * 1.3)
+		var target: Node3D = arms.any(foot, 15.0 + tall * 1.3)
 		if target == null:
 			continue
 		var land := target.global_position
@@ -500,6 +511,10 @@ func _settle(delta: float) -> void:
 		if p == null or p.position.y <= 0.02:
 			if p != null:
 				p.position.y = 0.0
+				# A wall may have stopped this rider before the crest broke.
+				# He still takes the fall when he reaches the paving.
+				if not p.get_node("Infection").is_dead() and _crushed.size() < BROKEN:
+					_crushed.append([p, power() * 1.8])
 			_carried.erase(id)
 			continue
 		p.position.y = maxf(0.0, p.position.y - delta * 8.0)
