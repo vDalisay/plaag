@@ -1,0 +1,89 @@
+extends Node3D
+## Pools of figures cut as one block each: black inside a bone rim, or bone
+## inside an ink one, one mesh and one batch per pose. For the enemies of the
+## street (archers, engines); the Colony has its own in street_figures.gd.
+
+const BODY := preload("res://shaders/ink/ink_titan.gdshader")
+const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
+const BONE := Color("f4e6c3")
+const INK := Color("191512")
+
+var _pools := {}                # key -> MultiMesh
+var _counts := {}
+var _slots := {}
+var _inks: Array[ShaderMaterial] = []
+
+
+func ink(tint: Color, rim_tint: Color, width: float, tones := true) -> ShaderMaterial:
+	var body := ShaderMaterial.new()
+	body.shader = BODY
+	body.set_shader_parameter("tint", tint)
+	body.set_shader_parameter("vertex_tones", tones)
+	_inks.append(body)
+	if width > 0.0:
+		body.next_pass = rim(rim_tint, width)
+	return body
+
+
+func rim(tint: Color, width: float) -> ShaderMaterial:
+	var edge := ShaderMaterial.new()
+	edge.shader = RIM
+	edge.set_shader_parameter("tint", tint)
+	edge.set_shader_parameter("rim_width", width)
+	_inks.append(edge)
+	return edge
+
+
+## Red that stays red where the page darkens.
+func flat(tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.albedo_color = tint
+	return m
+
+
+func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = slots
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	_pools[key] = mm
+	_counts[key] = 0
+	_slots[key] = slots
+
+
+func begin(lead: Vector3) -> void:
+	for key: String in _counts:
+		_counts[key] = 0
+	for m in _inks:
+		m.set_shader_parameter("lead_at", lead)
+
+
+func place(key: String, xf: Transform3D) -> void:
+	var n: int = _counts[key]
+	if n < int(_slots[key]):
+		(_pools[key] as MultiMesh).set_instance_transform(n, xf)
+		_counts[key] = n + 1
+
+
+## A bar of unit length from one point to another.
+func bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
+	var along := to - from
+	if along.length_squared() < 0.0001:
+		return
+	var up := Vector3.UP if absf(along.normalized().y) < 0.95 else Vector3.RIGHT
+	place(key, Transform3D(Basis.looking_at(along, up) * Basis.from_scale(Vector3(width, width, along.length())), (from + to) * 0.5))
+
+
+func finish() -> void:
+	for key: String in _pools:
+		(_pools[key] as MultiMesh).visible_instance_count = _counts[key]

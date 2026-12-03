@@ -121,10 +121,14 @@ func think(p: Person, delta: float) -> void:
 			_escort(p, slow)
 		Person.STRIKE, Person.SWING, Person.JAB:
 			p.velocity = Vector3.ZERO
+		Person.POST:
+			p.band.host.post(p, delta, slow)
 		Person.REEL:
 			p.velocity *= 0.8
 			if p.wait <= 0.0:
 				p.state = Person.CHARGE
+	if p.state == Person.POST and p.perch.y > 0.0:
+		return
 	_give_way(p)
 	_elbow(p)
 	_headway(p, delta, gap)

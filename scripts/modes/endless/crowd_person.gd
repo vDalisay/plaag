@@ -6,8 +6,9 @@ const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd"
 ## MARCH in a column, MILL in a market, PANIC away, CHARGE at rats, STRIKE with a
 ## telegraph, SWING at followers, JAB at the Lead Rat by touch, REEL from a Surge,
 ## ALARM seeing a neighbour run, ARM picking something up, SHELTER running for a
-## door, STEP through one, ESCORT round an Exterminator.
-enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, SHELTER, STEP, ESCORT }
+## door, STEP through one, ESCORT round an Exterminator, POST where their Band's
+## host puts them (archers, an engine's crew).
+enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, SHELTER, STEP, ESCORT, POST }
 ## What someone hostile is after.
 enum { NOTHING, RATS, LEAD, LINE, FLANK }
 
@@ -40,6 +41,7 @@ var door: House                 # on their way in or out
 var inward := false
 var hidden_left := 0.0          # indoors until
 var bitten_at := -10.0          # when their Infection began
+var perch := Vector3.ZERO       # drawn so far from where they are: on a roof
 
 
 func _init() -> void:

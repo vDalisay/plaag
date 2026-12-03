@@ -1,20 +1,25 @@
 extends Node3D
-## The garrison shoots: bolts into the street, in patches marked on the ground
-## first. They come closer together, in more patches and with more bite as the
-## run goes on. Nothing the Colony kills stops them, so every run ends.
+## Volleys: arrows into the street, in patches marked on the ground first, from
+## the companies in archers.gd. They come closer together, in more patches and
+## with more bite as the run goes on, and as many companies with them; only a
+## company that is dead or broken stops shooting.
 
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Archers := preload("res://scripts/modes/endless/archers.gd")
 const FROM := 200.0             # seconds
 const RADIUS := 1.35
-const WARN := 1.05
-const DROP := 0.17              # the bolts are in the air
+const WARN := 1.15
+const FLIGHT := 0.75            # of which the arrows are in the air
 const LIE := 3.5                # and stand in the ground
 const PATCHES := 16             # in the air at once
-const BOLTS := 6                # each
-const STUCK := 40               # patches of standing bolts
+const ARROWS := 6               # each
+const STUCK := 40               # patches of standing arrows
 
 var crowd: Node
+var archers := Archers.new()
 var fired := 0
+var landed := 0                 # patches, for the probe
+var stopped := 0                # patches whose archers died before they loosed
 var _left := 0.0
 var _patches: Array[Dictionary] = []
 var _stuck: Array[Dictionary] = []
@@ -25,13 +30,15 @@ var _dice := RandomNumberGenerator.new()
 func setup(owner_crowd: Node) -> void:
 	crowd = owner_crowd
 	_dice.seed = crowd.scene.world_seed + 131
+	add_child(archers)
+	archers.setup(crowd)
 
 
 func minute() -> float:
 	return crowd.scene.director.elapsed / 60.0
 
 
-## Seconds between volleys.
+## Seconds between volleys, with every company in its place.
 func pause() -> float:
 	return maxf(1.5, 13.0 * pow(0.70, minute() - FROM / 60.0))
 
@@ -44,7 +51,13 @@ func damage() -> float:
 	return 1.0 + floorf(maxf(0.0, minute() - 4.0) / 2.0)
 
 
+## How long the string is held once the marks are down.
+static func held() -> float:
+	return WARN - FLIGHT
+
+
 func step(delta: float) -> void:
+	archers.step(delta)
 	for i in range(_stuck.size() - 1, -1, -1):
 		_stuck[i].left -= delta
 		if _stuck[i].left <= 0.0:
@@ -54,16 +67,22 @@ func step(delta: float) -> void:
 		patch.left -= delta
 		var zone: DangerZone = patch.zone
 		zone.danger_time_left = patch.left
+		if not patch.loosed and patch.left <= FLIGHT:
+			_loose(patch)
+			if not patch.loosed:
+				stopped += 1
+				_clear(zone)
+				_patches.remove_at(i)
+				continue
 		if patch.left > 0.0:
 			var t := clampf(1.0 - patch.left / patch.warn, 0.0, 1.0)
 			zone.get_child(1).scale = Vector3(lerpf(0.08, 1.0, t * t), 1.0, lerpf(0.08, 1.0, t * t))
 			continue
+		landed += 1
 		crowd.colony.hit_rats_in_circle(zone.danger_center, RADIUS, false, damage())
 		if i % 3 == 0:
 			InkEffects.play(get_tree(), &"stomp", zone.danger_center)
-		zone.remove_from_group(DangerZone.GROUP)
-		zone.hide()
-		_free.append(zone)
+		_clear(zone)
 		patch.left = LIE
 		if _stuck.size() >= STUCK:
 			_stuck.pop_front()
@@ -72,19 +91,29 @@ func step(delta: float) -> void:
 	if crowd.scene.director.elapsed < FROM:
 		return
 	_left -= delta
-	if _left <= 0.0:
-		_left = pause() * _dice.randf_range(0.8, 1.2)
-		_fire()
+	if _left > 0.0:
+		return
+	var company: RefCounted = archers.ready()
+	if company == null:
+		return
+	archers.order(company)
+	# Those who are missing are not shooting.
+	_left = pause() * _dice.randf_range(0.8, 1.2) * maxf(1.0, float(Archers.wanted(minute())) / maxf(1.0, archers.standing()))
+
+
+func _clear(zone: DangerZone) -> void:
+	zone.remove_from_group(DangerZone.GROUP)
+	zone.hide()
+	_free.append(zone)
 
 
 ## One patch where the Lead Rat will be, the others round it. The gaps stay
 ## wider than the Lead Rat, so there is always a way through.
-func _fire() -> void:
-	if fired == 0:
-		crowd.scene.get_node("HUD").toast("The garrison shoots")
+func fire(company: RefCounted, shooters: Array) -> void:
+	if shooters.is_empty():
+		return
 	fired += 1
 	var lead: Node3D = crowd.lead
-	var from := Vector3(1, 0, 0.35).rotated(Vector3.UP, _dice.randf() * TAU).normalized()
 	var aim: Vector3 = lead.position + (lead.velocity as Vector3) * (WARN * 0.8)
 	for i in patches():
 		if _patches.size() >= PATCHES:
@@ -103,24 +132,54 @@ func _fire() -> void:
 		zone.get_child(1).scale = Vector3(0.08, 1.0, 0.08)
 		zone.show()
 		zone.activate()
-		_patches.append({"zone": zone, "left": warn, "warn": warn, "at": at, "from": from, "seed": _dice.randi()})
+		_patches.append({"zone": zone, "left": warn, "warn": warn, "at": at, "company": company, "rank": company.rank, "first": i, "from": [], "loosed": false, "seed": _dice.randi()})
 
 
-## Drawn with the street figures. In flight on one long slant, then standing.
-func draw(figures: Node) -> void:
+## The string is let go: every arrow of the patch has somebody who shot it.
+func _loose(patch: Dictionary) -> void:
+	var bows: Array = archers.shooters(patch.company, patch.rank)
+	if bows.is_empty():
+		return
+	patch.loosed = true
+	for k in ARROWS:
+		var p: Node3D = bows[(int(patch.first) * 3 + k) % bows.size()]
+		patch.from.append(p.position + p.perch + Vector3(0, 2.3, 0))
+
+
+## In flight on a high arc over their shadows, then standing.
+func draw() -> void:
 	for patch in _patches:
-		if patch.left < DROP:
-			_draw_patch(figures, patch, floorf(patch.left * 24.0) / 24.0)
+		if patch.loosed:
+			_draw_patch(patch, 1.0 - clampf(floorf(float(patch.left) * 24.0) / 24.0 / FLIGHT, 0.0, 1.0))
 	for patch in _stuck:
-		_draw_patch(figures, patch, 0.0)
+		_draw_patch(patch, 1.0)
 
 
-func _draw_patch(figures: Node, patch: Dictionary, up: float) -> void:
-	var slant: Vector3 = (Vector3.UP * 1.15 + patch.from).normalized()
-	for k in BOLTS:
+func _draw_patch(patch: Dictionary, t: float) -> void:
+	var figures: Node = archers.figures
+	for k in ARROWS:
 		var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
-		var foot: Vector3 = patch.at + Vector3(cos(a), 0, sin(a)) * RADIUS * sqrt((k + 0.5) / BOLTS) * 0.9
-		var lean: Vector3 = (slant + Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.16).normalized()
-		var long := 2.3 + 0.35 * sin(a * 7.0)
-		foot += lean * up * 60.0
-		figures.draw_bar("bolt", foot + lean * long, foot - lean * 0.15, 1.0)
+		var foot: Vector3 = patch.at + Vector3(cos(a), 0, sin(a)) * RADIUS * sqrt((k + 0.5) / ARROWS) * 0.9
+		var start: Vector3 = patch.from[k]
+		var way := foot - start
+		var flat := Vector3(way.x, 0, way.z)
+		var tall := 5.0 + flat.length() * 0.22
+		# Steep enough at the end to stand in the cobbles.
+		var long := 1.9 + 0.3 * sin(a * 7.0)
+		if t >= 1.0:
+			var lean := (flat.normalized() * -0.62 + Vector3.UP + Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.18).normalized()
+			figures.bar("arrow", foot + lean * long * 0.9, foot - lean * long * 0.1, 1.0)
+			continue
+		var u := clampf(t * 1.06 - 0.03 * (k % 3), 0.0, 1.0)
+		var at := _on_arc(start, foot, tall, u)
+		var next := _on_arc(start, foot, tall, minf(1.06, u + 0.04))
+		var dir := (next - at).normalized()
+		figures.bar("arrow", at - dir * 1.15, at + dir * 1.15, 1.25)
+		var ground := Vector3(at.x, 0.07, at.z)
+		figures.bar("streak", ground - flat.normalized() * 0.7, ground + flat.normalized() * 0.7, 1.0)
+
+
+static func _on_arc(from: Vector3, to: Vector3, tall: float, t: float) -> Vector3:
+	var at := from.lerp(to, t)
+	at.y = lerpf(from.y, to.y, t) + 4.0 * tall * t * (1.0 - t)
+	return at

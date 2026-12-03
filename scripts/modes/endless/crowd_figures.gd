@@ -9,7 +9,7 @@ const WASH := preload("res://Assets/ink/textures/wash.png")
 const ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "sweeper", "carpenter", "lantern_watchman", "town_guard"]
 ## Roles in one sackcloth, for a Procession: [model, cloth]. Their hands are
 ## free for a cross or a scourge.
-const ROBED := {"pilgrim": ["water_carrier", Color("5e4a3a")], "flagellant": ["washerwoman", Color("efe3c8")]}
+const ROBED := {"pilgrim": ["water_carrier", Color("5e4a3a")], "flagellant": ["washerwoman", Color("efe3c8")], "archer": ["carpenter", Color("2b241e")]}
 ## [clip, frames, first share, last share]: consecutive poses.
 const CLIPS := [["walk", 6, 0.0, 0.8334], ["run", 6, 0.0, 0.8334], ["attack", 4, 0.0, 0.75], ["death", 4, 0.25, 1.0], ["idle", 1, 0.0, 0.0]]
 const WALK := 0

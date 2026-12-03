@@ -482,7 +482,6 @@ func _process(delta: float) -> void:
 	if figures:
 		_draw_stitches()
 		_draw_spills(delta)
-		scene.crowd.volleys.draw(figures)
 		figures.finish()
 	peak_tests = maxi(peak_tests, tests)
 	peak_hits = maxi(peak_hits, hits)

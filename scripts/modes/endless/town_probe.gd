@@ -72,7 +72,7 @@ func _stage() -> void:
 		_boss_at.pop_front()
 		scene._spawner.spawn_exterminator()
 	for send: Array in _sends.duplicate():
-		if now >= send[0] and scene.crowd.send(send[1], send[2]):
+		if now >= send[0] and _bring(send[1], send[2]):
 			_sends.erase(send)
 	_watch_doors()
 	if "--town-fight" in OS.get_cmdline_user_args():
@@ -90,6 +90,15 @@ func _stage() -> void:
 		await RenderingServer.frame_post_draw
 		DirAccess.make_dir_recursive_absolute("res://builds/shots")
 		get_viewport().get_texture().get_image().save_jpg("res://builds/shots/%s_%06.2f.jpg" % [_tag, at], 0.9)
+
+
+func _bring(kind: String, size: int) -> bool:
+	match kind:
+		"archers":
+			return scene.crowd.volleys.archers.muster()
+		"roof":
+			return scene.crowd.volleys.archers.muster_roof()
+	return scene.crowd.send(kind, size)
 
 
 var _doors_left := 0            # --town-doors=<n>: pictures of people in doorways
