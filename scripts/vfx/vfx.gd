@@ -30,6 +30,7 @@
 ## performance checks).
 extends Node3D
 
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const Particles := preload("res://scripts/vfx/vfx_particles.gd")
 const Decals := preload("res://scripts/vfx/vfx_decals.gd")
 const Flies := preload("res://scripts/vfx/vfx_flies.gd")
@@ -74,6 +75,9 @@ var _test_i := 0
 var _built := false
 var _film := -1.0
 var _stir_tick := 0
+var _drawing_clock := 0.0
+var _puff_elapsed := 0.0
+var _detail_elapsed := 0.0
 var _perf := false
 var _perf_us := 0
 var _perf_frames := 0
@@ -284,11 +288,23 @@ func _process(delta: float) -> void:
 		cam_right = cam.global_basis.x
 		cam_up = cam.global_basis.y
 	var t0 := Time.get_ticks_usec() if _perf else 0
-	puffs.update(delta)
-	strokes.update(delta)
-	flames.update(delta)
-	decals.update(delta)
-	flies.update(delta)
+	# At the wide Endless view these motes travel only a few pixels. Keep
+	# their launch drawing immediate, and interleave two drawings per
+	# authored pose. The hostile ground warnings below follow every frame.
+	var wide := cam != null and cam.size >= 36.0 and EnemyInk.on
+	var previous := _drawing_clock
+	_drawing_clock += delta * 24.0
+	_puff_elapsed += delta
+	_detail_elapsed += delta
+	if not wide or floori(previous) != floori(_drawing_clock):
+		puffs.update(_puff_elapsed)
+		flames.update(_puff_elapsed)
+		_puff_elapsed = 0.0
+	if not wide or floori(previous + 0.5) != floori(_drawing_clock + 0.5):
+		strokes.update(_detail_elapsed)
+		decals.update(_detail_elapsed)
+		flies.update(_detail_elapsed)
+		_detail_elapsed = 0.0
 	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
 	_stir_water(lead)
 	areas.update(delta, get_tree(), lead.global_position if lead != null else Vector3.ZERO)
@@ -322,6 +338,8 @@ func _stir_water(lead: Node3D) -> void:
 			add.call(at, 0.7)
 	var folk := get_tree().get_nodes_in_group("townsfolk")
 	for person: Node3D in folk:
+		if life.size() >= 16:
+			break
 		if person.global_position.distance_squared_to(lead.global_position) < 400.0:
 			add.call(person.global_position, 0.9)
 	for deep: bool in [false, true]:
