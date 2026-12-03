@@ -30,18 +30,18 @@ The altar quotes a specific eligible held Perk before payment. Releasing the but
 
 ## Real-game checks
 
-The recovered seed-43 Endless traversal recorded the following results on its second pass. The bot sampled loaded streets, shortened recovery between attempts and stepped the production movement code against the scene's physics space. On every landing it checked the Lead Rat's collision shape, navigation and room for a 0.35 m stride. During Burrow and Rooftop Run it also applied a wound and knockback every step with god mode off.
+On seed 43 the hand appeared at 90.1 s at a 70.0 m view. The bot chose Scurry, found its two matching Perks in the ordinary dealer and took Practice. Both a right mouse event and an RB event launched Scurry. For the traversal audit the bot then equipped each move, sampled loaded streets, shortened recovery between attempts and stepped the production movement code against the scene's physics space. On every landing it checked the Lead Rat's collision shape, navigation and room for a 0.35 m stride. During Burrow and Rooftop Run it also applied a wound and knockback every step with god mode off.
 
 | Ability | Uses | Distinct town cells | Total travel | Stuck | Hurt or shoved during protected travel |
 |---|---:|---:|---:|---:|---:|
-| Scurry | 200 | 9 | 1,432.0 m | 0 | — |
-| Burrow | 200 | 7 | 2,299.9 m | 0 | 0 |
-| Rooftop Run | 200 | 10 | 4,568.5 m | 0 | 0 |
-| Tail Swing | 200 | 9 | 2,526.8 m | 0 | — |
-| Swap | 200 | 12 | 1,889.2 m | 0 | — |
-| Pack Leap | 200 | 12 | 1,736.6 m | 0 | — |
+| Scurry | 200 | 21 | 1,447.2 m | 0 | — |
+| Burrow | 200 | 20 | 2,346.4 m | 0 | 0 |
+| Rooftop Run | 200 | 24 | 5,874.2 m | 0 | 0 |
+| Tail Swing | 200 | 21 | 2,686.4 m | 0 | — |
+| Swap | 200 | 22 | 1,913.4 m | 0 | — |
+| Pack Leap | 200 | 23 | 1,783.8 m | 0 | — |
 
-This pass exited 0 with 13 checks and took 25.26 s including the shared runner queue. The earlier quest tour also observed 18 keeper kills, an 18.1 s Bonfire charge, 46 Gallows kills in 30.0 s and 40 enrolled Adults at the Altar with 401 Adults on the HUD (including the Lead Rat). The Gallows failure assertion missed its transition in that tour, which exited 1.
+The 40 s smoke check exited 0 with 38 checks. The movement audit exited 0 with 23 checks. Including the shared runner queue, they took 441.89 s and 423.11 s respectively. Reproduce with `tests/run_tests.ps1 -Check endless` and arguments `--endless-check --seed=43`, adding `--rites-check` for the movement audit.
 
 ## Merge hooks
 
