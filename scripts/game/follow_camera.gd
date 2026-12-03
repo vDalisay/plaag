@@ -34,6 +34,26 @@ const ORTHO_BACKOFF := 70.0
 const SHAKE_FREQ := 24.0
 ## How far the view closes in on a gorging Lead Rat.
 const GORGE_ZOOM := 9.0
+## Endless: the view keeps close to a rat alone and stands well back from a
+## swarm. Set by the mode before the camera enters the tree.
+@export var swarm_view := false
+## View heights alone and at SWARM_FULL rats, about 25 at a hundred in between.
+const SWARM_NEAR := 13.0
+const SWARM_FAR := 45.0
+const SWARM_FULL := 1000
+const SWARM_CURVE := 0.426
+## Rats the Lead Rat's own girth counts for, per unit of its extra footprint.
+const GIRTH_RATS := 60.0
+## The steady view follows the numbers at this rate, and never faster than this
+## (units of view height a second): the dead do not pull it in with a jerk.
+const SWARM_EASE := 0.30
+const SWARM_OUT := 1.6
+const SWARM_IN := 0.45
+## A gorging Lead Rat takes this share of the view, but never below GORGE_LEAST.
+const GORGE_SHARE := 0.22
+const GORGE_LEAST := 10.5
+## The view height shakes and punches were drawn for.
+const FEEL_VIEW := 24.85
 
 var _target: Node3D
 var _colony: Node
@@ -42,6 +62,7 @@ var _shake := 0.0
 var _shake_t := 0.0
 var _punch := Vector3.ZERO
 var _cur_distance := 30.0
+var _steady := NAN           # swarm_view: the view height it has eased to
 
 
 func _ready() -> void:
@@ -55,6 +76,8 @@ func _ready() -> void:
 	_find_target()
 	if _target:
 		_focus = _clamp_focus(_flat(_target.global_position))
+	if swarm_view:
+		_cur_distance = SWARM_NEAR / (2.0 * tan(deg_to_rad(fov_deg) * 0.5))
 	_place()
 
 
@@ -63,6 +86,8 @@ func _process(delta: float) -> void:
 		_find_target()
 		if _target == null:
 			return
+	if swarm_view:
+		_ease_steady(delta)
 	var want_dist := _target_distance()
 	_cur_distance = lerpf(_cur_distance, want_dist, 1.0 - exp(-(8.0 if want_dist < _cur_distance else 3.4) * delta))
 	var goal := _clamp_focus(_flat(_target.global_position))
@@ -84,12 +109,12 @@ func shake(strength: float) -> void:
 	var k := UiKit.shake_scale()
 	if k <= 0.0:
 		return
-	_shake = maxf(_shake, strength * k)
+	_shake = maxf(_shake, strength * k * _feel())
 
 
 ## The view lunges `by` units in and comes back with the follow (a bite).
 func lunge(by: float) -> void:
-	_cur_distance -= by * UiKit.shake_scale()
+	_cur_distance -= by * UiKit.shake_scale() * _feel()
 
 
 ## Directional recoil kick (Lead Rat Bite, heavy strikes), decays quickly.
@@ -100,13 +125,15 @@ func punch(dir: Vector3, strength: float) -> void:
 	var d := Vector3(dir.x, 0.0, dir.z)
 	if d.length_squared() < 0.0001:
 		return
-	_punch += d.normalized() * strength * k
-	if _punch.length() > 0.9:
-		_punch = _punch.normalized() * 0.9
+	_punch += d.normalized() * strength * k * _feel()
+	var most := 0.9 * _feel()
+	if _punch.length() > most:
+		_punch = _punch.normalized() * most
 
 
 ## Snaps the view onto the target at once (after a respawn or teleport).
 func snap() -> void:
+	_steady = NAN
 	_cur_distance = _target_distance()
 	if _target:
 		_focus = _clamp_focus(_flat(_target.global_position))
@@ -122,12 +149,49 @@ func _target_distance() -> float:
 	var pups: Variant = _colony.get("pup_count")
 	var total := (int(adults) if adults is int else 1) + (int(pups) if pups is int else 0)
 	# Smooth logarithmic zoom-out: 1..10 = base, 100 = +5.5u, 1000 = +11.5u, 2500+ = +max_swarm_zoom.
+	if swarm_view:
+		return _swarm_distance()
 	var t := clampf(log(maxf(float(total), 1.0) / 8.0) / log(300.0), 0.0, 1.0)
 	if Settings.reduce_motion:
 		return distance + max_swarm_zoom * t
 	var gorge_v: Variant = _colony.get("gorge_intensity")
 	var gorge := float(gorge_v) if (gorge_v is float or gorge_v is int) else 0.0
 	return distance + max_swarm_zoom * t - smoothstep(0.22, 0.80, gorge) * GORGE_ZOOM
+
+
+## Endless: view height for the rats there are, counting the Lead Rat's girth
+## (1.0 = its normal size) as the rats it would weigh.
+func _swarm_height() -> float:
+	var rats := 0.0
+	if _colony != null and is_instance_valid(_colony):
+		rats = float(int(_colony.get("adult_count")) + int(_colony.get("pup_count"))) - 2.0
+	var girth: Variant = _target.get("girth") if _target != null and is_instance_valid(_target) else null
+	if girth is float:
+		rats += GIRTH_RATS * (girth * girth - 1.0)
+	var share := clampf(rats / float(SWARM_FULL - 2), 0.0, 1.0)
+	return lerpf(SWARM_NEAR, SWARM_FAR, pow(share, SWARM_CURVE))
+
+
+func _ease_steady(delta: float) -> void:
+	if _colony == null or not is_instance_valid(_colony):
+		return
+	var want := _swarm_height()
+	if is_nan(_steady):
+		_steady = want
+	_steady += clampf((want - _steady) * SWARM_EASE, -SWARM_IN, SWARM_OUT) * delta
+
+
+func _swarm_distance() -> float:
+	var height := _steady if not is_nan(_steady) else _swarm_height()
+	if not Settings.reduce_motion:
+		var gorge := smoothstep(0.22, 0.80, float(_colony.get("gorge_intensity")))
+		height -= gorge * minf(height * GORGE_SHARE, maxf(0.0, height - GORGE_LEAST))
+	return height / (2.0 * tan(deg_to_rad(fov_deg) * 0.5))
+
+
+## Shakes, punches and lunges keep their size on the page as the view moves back.
+func _feel() -> float:
+	return clampf(size / FEEL_VIEW, 0.55, 1.6) if swarm_view else 1.0
 
 
 func _find_target() -> void:

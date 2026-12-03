@@ -547,7 +547,7 @@ static func ink_king(figures: Node, key: String, cut: Array) -> void:
 	if key.begins_with("king"):
 		figures.pool(key, _ink_rat(figures, cut, COATS[int(key[4])], 0.085, LIFT), 1, true)
 	else:
-		figures.pool(key, _bind(figures, cut[0], cut[1], 0.075 if key == "fangs" else 0.085, LIFT), 24 if key == "cord" else 1, key.begins_with("knot"))
+		figures.pool(key, _bind(figures, cut[0], cut[1], 0.075 if key == "fangs" else 0.085, LIFT), 24 if key == "cord" else (4 if key.begins_with("knot") else 1), key.begins_with("knot"))
 
 
 static func _bind(figures: Node, fur: RefCounted, bone: RefCounted, rim: float, lift: float) -> ArrayMesh:

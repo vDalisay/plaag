@@ -186,6 +186,9 @@ func _draw_ribs() -> void:
 	if cam == null or cam.is_position_behind(rat.global_position):
 		return
 	var feet := get_global_transform().affine_inverse() * cam.unproject_position(rat.global_position)
+	# Clear of it as the view closes in and it grows on the page.
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		feet.y += maxf(0.0, size.y / cam.size - 29.0) * 0.5
 	var total := ceili(max_health)
 	var sound := ceili(health - 0.001)
 	var s := 2.05 * UNIT * _pop(_ribs_pop, 0.25)

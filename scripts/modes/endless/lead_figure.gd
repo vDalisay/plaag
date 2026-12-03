@@ -1,0 +1,161 @@
+extends Node3D
+## The Lead Rat of Endless as drawn: cut as the great rats are (rat_meshes.gd),
+## stepped through its poses at twelve drawings a second in place of the rigged
+## model, which goes on underneath for whoever hangs something on it. It is drawn
+## over whatever crowds round it, and a hand-cut line in our red runs round it,
+## over roofs and people too, inside a thin bone edge. The crown on its head is
+## chain_marks.gd's.
+
+const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
+const MASK := preload("res://shaders/ink/lead_mask.gdshader")
+const LINE := preload("res://shaders/ink/lead_outline.gdshader")
+const COAT := {"fur": Rats.INK, "cut": Rats.BONE, "girth": 1.04, "long": 1.0, "nicks": 0.75}
+## Its length against the rigged model's.
+const SCALE := 1.26
+## Metres towards the page: over rats and bodies, not over people.
+const LIFT := 1.1
+const STRIDE := 1.5
+const WAYS := 8
+## Line and edge in pixels at 1080p, at the closest view and at the widest.
+const RED_NEAR := 3.6
+const RED_FAR := 2.8
+const EDGE := 1.7
+## Over the telegraphs (vfx_layers.gd).
+const ORDER := 7
+const CROUCH := 4
+const GAPE := 5
+const SNAP := 6
+
+var lead: Node3D
+var head := Marker3D.new()      # where the crown sits
+var _poses: Array[Node3D] = []       # one drawing each, body and line; one is shown
+var _shown: Node3D
+var _lines: Array[ShaderMaterial] = []   # the edge first, then the red
+var _step := 0.0
+var _still := 0.0
+var _clock := 0.0
+var _seen := Vector3.ZERO
+
+
+static func attach(to: Node3D, ink: Node) -> Node3D:
+	if ink == null:
+		return null
+	var figure := new()
+	figure.name = "Figure"
+	figure.lead = to
+	for pose: Dictionary in Rats.beast_poses():
+		var mesh := Rats.rat(ink, pose, COAT, true, true, 0.035, LIFT)
+		for surface in mesh.get_surface_count():
+			var m := mesh.surface_get_material(surface) as ShaderMaterial
+			while m:
+				m.set_shader_parameter("window_radius", 0.0)
+				m = m.next_pass as ShaderMaterial
+		figure._cut(mesh)
+	to._body.add_child(figure)
+	return figure
+
+
+func _cut(mesh: ArrayMesh) -> void:
+	var pose := Node3D.new()
+	for k in 2:
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		if k:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			part.extra_cull_margin = 1.0
+		pose.add_child(part)
+	pose.visible = false
+	add_child(pose)
+	_poses.append(pose)
+
+
+func _ready() -> void:
+	rotation.y = PI
+	for part: MeshInstance3D in lead._model.root.find_children("*", "MeshInstance3D", true, false):
+		part.visible = false
+	var line := _chain()
+	for pose in _poses:
+		(pose.get_child(1) as MeshInstance3D).material_override = line
+	add_child(head)
+	head.position = Vector3(0, 0.46, -0.62)
+	_seen = lead.global_position
+
+
+## Its place first, then the edge, then the red over it.
+func _chain() -> ShaderMaterial:
+	var mask := ShaderMaterial.new()
+	mask.shader = MASK
+	mask.render_priority = ORDER
+	var last := mask
+	for ring in 2:
+		for k in WAYS:
+			var m := ShaderMaterial.new()
+			m.shader = LINE
+			m.render_priority = ORDER + 1 + ring
+			m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
+			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * (k + 0.5 * ring) / WAYS))
+			m.set_shader_parameter("seed", k * 3.0)
+			last.next_pass = m
+			last = m
+			_lines.append(m)
+	return mask
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	scale = lead._model.root.scale * SCALE
+	_pose(delta)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var red := lerpf(RED_NEAR, RED_FAR, clampf((cam.size - 13.0) / 32.0, 0.0, 1.0))
+	for i in _lines.size():
+		_lines[i].set_shader_parameter("width", red + EDGE if i < WAYS else red)
+		_lines[i].set_shader_parameter("boil", 0.0 if UiKit.reduce_motion() else 1.0)
+
+
+func _pose(delta: float) -> void:
+	var moved := lead.global_position - _seen
+	_seen = lead.global_position
+	var speed := Vector2(moved.x, moved.z).length() / maxf(delta, 0.001)
+	_step += Vector2(moved.x, moved.z).length()
+	_still = 0.0 if speed > 0.4 else _still + delta
+	var beat := floori(_clock * 12.0)
+	var pose := 0
+	var lift := 0.0
+	var tilt := Vector3.ZERO
+	var turn := 0.0
+	if lead.is_dead:
+		pose = 2
+		tilt.z = 2.2
+		lift = 0.30
+	elif lead._recoil != INF:
+		pose = CROUCH
+	elif lead._lunge_t < lead.LUNGE_OUT:
+		pose = GAPE
+	elif lead._lunge_t < lead.LUNGE_OUT + lead.LUNGE_BACK:
+		pose = SNAP
+	elif lead.is_feeding:
+		# In to the neck, and back with a mouthful.
+		pose = [SNAP, SNAP, CROUCH, CROUCH, GAPE, GAPE][beat % 6]
+	elif lead._knock_left > 0.0:
+		pose = 2
+	elif _still > 2.4:
+		pose = Rats.BEAST_SIT
+		turn = 0.30 * [0.0, 1.0, 1.0, 0.0, -1.0, -1.0, -0.3, 0.0][(beat / 3) % 8]
+	elif _still > 0.10:
+		# Gathered, breathing.
+		pose = CROUCH
+		lift = 0.02 if (beat / 5) % 2 else 0.0
+	else:
+		pose = mini(3, floori(fposmod(_step / (STRIDE * scale.x * 1.15), 1.0) * 4.0))
+		lift = [0.0, 0.05, 0.09, 0.03][pose]
+		tilt.x = [-0.05, 0.12, 0.0, -0.10][pose]
+	if _shown != _poses[pose]:
+		if _shown:
+			_shown.hide()
+		_shown = _poses[pose]
+		_shown.show()
+	var at := Transform3D(Basis.from_euler(tilt) * Basis(Vector3.UP, turn), Vector3.UP * lift)
+	_shown.transform = at
+	head.position = at * ([Vector3(0, 0.50, -0.50), Vector3(0, 0.46, -0.58), Vector3(0, 0.48, -0.70), Vector3(0, 0.44, -0.58), Vector3(0, 0.42, -0.50), Vector3(0, 0.62, -0.60), Vector3(0, 0.40, -0.62), Vector3(0, 0.92, -0.26), Vector3(0, 0.95, -0.3)][pose] as Vector3)

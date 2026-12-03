@@ -1,7 +1,8 @@
 extends Node3D
 ## The Prey: what a Lead Rat with almost no Colony lives on. Pigeons peck and fly
-## up, hens scatter, a pig is worth a Litter, a stray dog fights for it, and rival
-## rats that are beaten join the Colony. They fill the first two and a half
+## up, hens scatter or stand over their chicks, a rooster now and then guards the
+## whole flock, a pig is worth a Litter, a stray dog and the cats fight for it, and
+## rival rats that are beaten join the Colony. They fill the first two and a half
 ## minutes, with the first small Bands of people, and thin out after that.
 ##
 ## Light creatures like the Crowd's: a Node3D and an Infection each, stepped here
@@ -14,28 +15,45 @@ extends Node3D
 const Figures := preload("res://scripts/modes/endless/prey_figures.gd")
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
-const CAT := preload("res://scenes/game/cat.tscn")
+
 
 ## kind -> [Infection gain, Blight, births, least flock, most, size, meals]
 const KINDS := {
-	"pigeon": [8.0, 0.45, 0.12, 4, 7, 1.2, 0],
-	"hen": [4.2, 0.9, 0.22, 2, 4, 1.4, 0],
-	"rat": [2.6, 1.2, 0.0, 1, 2, 1.45, 0],
-	"pig": [0.55, 6.0, 1.0, 1, 1, 1.35, 4],
-	"dog": [0.60, 5.0, 1.0, 1, 1, 1.4, 3],
+	"pigeon": [8.0, 0.45, 0.12, 4, 7, 0.78, 0],
+	"hen": [4.2, 0.9, 0.22, 1, 3, 0.78, 0],
+	"chick": [14.0, 0.2, 0.04, 0, 0, 0.52, 0],
+	"rooster": [1.25, 2.6, 0.5, 1, 1, 0.98, 0],
+	"rat": [2.6, 1.2, 0.0, 1, 2, 0.94, 0],
+	"cat": [1.1, 3.0, 0.5, 1, 1, 0.92, 0],
+	"pig": [0.55, 6.0, 1.0, 1, 1, 0.88, 4],
+	"dog": [0.60, 5.0, 1.0, 1, 1, 0.92, 3],
 }
-const CAP := 40
+## Who stands its ground: [sees, puffs up for, charges, for how long, hits round, for].
+const TEMPER := {
+	"hen": [3.2, 0.45, 2.6, 0.42, 0.66, 0.5],
+	"rooster": [5.6, 0.5, 4.4, 0.5, 0.9, 1.0],
+}
+## A blow throws it this fast (m/s), and the larger ones wear a small bar.
+const KNOCK := {"pigeon": 5.0, "chick": 6.0, "hen": 4.6, "rooster": 3.4, "rat": 4.2, "cat": 3.4, "dog": 2.2, "pig": 1.3}
+const BARS := {"rooster": Vector2(26, 4), "cat": Vector2(26, 4), "dog": Vector2(32, 4), "pig": Vector2(36, 4)}
+const BAR_TIME := 4.0
+const HURT := 0.25              # three drawings: struck, sprung back, reeling
+const NICK_GAP := 0.28
+const ROOSTER := 0.24           # of the hens' flocks have one
+const COWED := 60               # Adults from which nothing stands up to it
+const CATS := 3
+const CAP := 48
 const EARLY := 150.0            # seconds the street is theirs
 const LATE := 330.0             # from here on a flock now and then, for the sight of it
 const FLOCKS := 6               # about the Lead Rat at once, early
 const POUNCE := 14.0
 const POUNCE_GAP := 0.42
 const POUNCE_REACH := 0.95
-const FORGET := 40.0
+const FORGET := 40.0            # at the least; always well out of the picture
 const KICK_TIME := 0.75
 const KICK_RADIUS := 1.0
 const LEAP_TIME := 0.8
-const LEAP_RADIUS := 1.25
+const LEAP_RADIUS := 1.0
 const BOLD := 10                # Adults from which a dog runs and nobody kicks
 const CARCASSES := 18
 enum { AWAY, GRAZE, STARTLE, FLEE, FLY, STALK, SPRING }
@@ -54,6 +72,15 @@ class Creature extends Node3D:
 	var size := 1.0
 	var turn := 0.0
 	var order := 0
+	var mother: Creature        # a chick's
+	var chicks := 0             # a hen's, still alive
+	var scan := 0.0
+	var threat := Vector3.INF   # where the nearest rat is, if one is near
+	var hurt := 0.0
+	var nick := 0.0
+	var bar := 0.0
+	var peck := 0.0
+	var knock := Vector3.ZERO
 
 	func _init() -> void:
 		infection.name = "Infection"
@@ -106,8 +133,8 @@ var _next_cat := 40.0
 var _next_band := 58.0
 var _kick_gap := 3.0
 var _strikes: Array[Dictionary] = []
-var _cats: Array[Node3D] = []
 var _tick := 0
+var _forget := FORGET
 
 
 func setup(owner_scene: Node) -> void:
@@ -144,6 +171,7 @@ func _population(delta: float) -> void:
 	if _direct > 0.0:
 		return
 	_direct = 0.8
+	_forget = maxf(FORGET, scene.view_rect().size.length() * 0.5 + 12.0)
 	var now := elapsed()
 	var want := FLOCKS
 	if now > LATE:
@@ -169,7 +197,8 @@ func _population(delta: float) -> void:
 		_settle(kind, dice.randf_range(19.0, 27.0), false)
 	if now >= _next_cat and now < LATE:
 		_next_cat = now + dice.randf_range(34.0, 46.0)
-		_bring_cat()
+		if not bold() and _cats() < 2:
+			_settle("cat", dice.randf_range(20.0, 26.0), false)
 	# The first people come by the handful.
 	if now >= _next_band and now < EARLY and scene.crowd.has_method("send"):
 		_next_band = now + lerpf(13.0, 7.0, clampf((now - 58.0) / 90.0, 0.0, 1.0))
@@ -181,12 +210,13 @@ func _settle(kind: String, away: float, opening: bool) -> void:
 	var spec: Array = KINDS[kind]
 	var at := Vector3.INF
 	var best := INF
+	var shown: Rect2 = scene.view_rect(3.0)
 	for attempt in 14:
 		var a := dice.randf() * TAU
 		var out := Vector3(cos(a), 0, sin(a) * (0.7 if opening else 1.0))
 		var p := lead.position + out * away
-		if not opening and absf(p.x - lead.position.x) < 25.0 and absf(p.z - lead.position.z) < 15.0:
-			p = lead.position + out * 28.0
+		while not opening and shown.has_point(Vector2(p.x, p.z)):
+			p += out * 3.0
 		if colony.nav.is_blocked_xy(p.x, p.z):
 			continue
 		var score := -out.dot(colony.heading) + dice.randf() * 1.4
@@ -200,27 +230,53 @@ func _settle(kind: String, away: float, opening: bool) -> void:
 	if not at.is_finite():
 		return
 	_flocks += 1
-	for k in dice.randi_range(spec[3], spec[4]):
-		if creatures.size() >= CAP:
+	var guarded := kind == "hen" and elapsed() > 20.0 and dice.randf() < ROOSTER
+	for k in dice.randi_range(spec[3], spec[4]) + int(guarded):
+		var one := _put(kind, at, 1.7 if kind in ["pigeon", "hen"] else 1.2)
+		if one == null:
 			return
-		var c: Creature = _idle.pop_back() if _idle.size() else _new()
-		c.kind = kind
-		c.flock = _flocks
-		c.state = GRAZE
-		c.velocity = Vector3.ZERO
-		c.yaw = dice.randf() * TAU
-		c.wait = dice.randf_range(0.2, 2.0)
-		c.gap = dice.randf_range(0.6, 2.0)
-		c.size = float(spec[5]) * dice.randf_range(0.92, 1.1)
-		var spread := 1.7 if kind in ["pigeon", "hen"] else 1.2
-		var place := at + Vector3(dice.randf_range(-1, 1), 0, dice.randf_range(-1, 1)) * spread
-		var flat := colony.nav.resolve_xy(Vector2(place.x, place.z))
-		c.position = Vector3(flat.x, 0, flat.y)
-		c.spot = c.position
-		c.infection.renew(spec[0])
-		c.add_to_group("townsfolk")
-		creatures.append(c)
+		# Every hen may have hatched; the first of a guarded flock always has.
+		if kind == "hen" and (guarded and k == 0 or dice.randf() < 0.6):
+			for n in dice.randi_range(2, 4):
+				var chick := _put("chick", one.position, 0.8)
+				if chick:
+					chick.mother = one
+					one.chicks += 1
+	if guarded:
+		_put("rooster", at, 1.0)
 
+
+## One creature, set down round `at`.
+func _put(kind: String, at: Vector3, spread: float) -> Creature:
+	if creatures.size() >= CAP:
+		return null
+	var spec: Array = KINDS[kind]
+	var c: Creature = _idle.pop_back() if _idle.size() else _new()
+	c.kind = kind
+	c.flock = _flocks
+	c.state = GRAZE
+	c.velocity = Vector3.ZERO
+	c.knock = Vector3.ZERO
+	c.yaw = dice.randf() * TAU
+	c.wait = dice.randf_range(0.2, 2.0)
+	c.gap = dice.randf_range(0.6, 2.0)
+	c.size = float(spec[5]) * dice.randf_range(0.92, 1.1)
+	c.mother = null
+	c.chicks = 0
+	c.scan = 0.0
+	c.threat = Vector3.INF
+	c.hurt = 0.0
+	c.nick = 0.0
+	c.bar = 0.0
+	c.peck = 0.0
+	var place := at + Vector3(dice.randf_range(-1, 1), 0, dice.randf_range(-1, 1)) * spread
+	var flat := colony.nav.resolve_xy(Vector2(place.x, place.z))
+	c.position = Vector3(flat.x, 0, flat.y)
+	c.spot = c.position
+	c.infection.renew(spec[0])
+	c.add_to_group("townsfolk")
+	creatures.append(c)
+	return c
 
 func _new() -> Creature:
 	var c := Creature.new()
@@ -230,39 +286,44 @@ func _new() -> Creature:
 	# whoever enters in that group, and an animal is not a death.
 	add_child(c)
 	c.infection.died.connect(_fall.bind(c))
+	c.infection.bitten.connect(_bitten.bind(c))
 	return c
 
 
 func _leave(c: Creature) -> void:
 	c.state = AWAY
+	if c.mother:
+		c.mother.chicks -= 1
+		c.mother = null
+	for other in creatures if c.chicks else []:
+		if other.mother == c:
+			other.mother = null
+	c.chicks = 0
 	c.remove_from_group("townsfolk")
 	c.infection.set_physics_process(false)
 	creatures.erase(c)
 	_idle.append(c)
 
 
-func _bring_cat() -> void:
-	for i in range(_cats.size() - 1, -1, -1):
-		if not is_instance_valid(_cats[i]):
-			_cats.remove_at(i)
-		elif _cats[i].position.distance_to(lead.position) > 46.0:
-			_cats[i].queue_free()
-			_cats.remove_at(i)
-	if _cats.size() >= 2 or bold():
-		return
-	for attempt in 12:
-		var a := dice.randf() * TAU
-		var p := lead.position + Vector3(cos(a) * 27.0, 0, sin(a) * 22.0)
-		if colony.nav.is_blocked_xy(p.x, p.z):
-			continue
-		var cat := CAT.instantiate() as Node3D
-		cat.position = p
-		cat.wander_bounds = Rect2(lead.position.x - 12.0, lead.position.z - 10.0, 24.0, 20.0)
-		cat.rng_seed = dice.randi_range(1, 1 << 30)
-		add_child(cat)
-		_cats.append(cat)
-		return
+func _cats() -> int:
+	return creatures.reduce(func(n: int, c: Creature) -> int: return n + int(c.kind == "cat"), 0)
 
+
+## A cat the town sent: here it can be hurt like any other animal.
+func adopt(cat: Node3D) -> void:
+	if _cats() < CATS:
+		_flocks += 1
+		_put("cat", cat.global_position, 0.0)
+	cat.queue_free()
+
+
+## [over its head, 0..1 bitten, size] for the larger ones, while they are fought.
+func bars() -> Array:
+	var out := []
+	for c in creatures:
+		if c.bar > 0.0 and BARS.has(c.kind):
+			out.append([c.position + Vector3.UP * (1.9 if c.kind != "pig" else 1.7) * c.size, c.infection.value * 0.01, BARS[c.kind]])
+	return out
 
 # ------------------------------------------------------------------ what they do
 func _physics_process(delta: float) -> void:
@@ -299,7 +360,11 @@ func _step(c: Creature, delta: float) -> void:
 	var gap := to.length()
 	c.wait -= delta
 	c.gap -= delta
-	if c.state != FLY and gap > FORGET:
+	c.hurt = maxf(0.0, c.hurt - delta)
+	c.nick -= delta
+	c.bar = maxf(0.0, c.bar - delta)
+	c.peck = maxf(0.0, c.peck - delta)
+	if c.state != FLY and gap > _forget:
 		_leave(c)
 		return
 	if c.state != FLY and gap < POUNCE_REACH * (0.7 + 0.35 * c.size) and _pounce <= 0.0 and not lead.is_dead:
@@ -308,13 +373,25 @@ func _step(c: Creature, delta: float) -> void:
 			return
 	match c.kind:
 		"pigeon": _pigeon(c, to, gap, delta)
-		"hen": _hen(c, to, gap)
+		"hen":
+			if c.chicks > 0 and colony.adult_count < COWED:
+				_guard(c, to, gap, delta)
+			else:
+				_hen(c, to, gap)
+		"rooster":
+			if colony.adult_count < COWED:
+				_guard(c, to, gap, delta)
+			else:
+				_hen(c, to, gap)
+		"chick": _chick(c, to, gap)
+		"cat": _cat(c, to, gap, delta)
 		"pig": _pig(c, to, gap)
 		"rat": _rival(c, to, gap)
 		"dog": _dog(c, to, gap)
 	if c.state == AWAY:
 		return
-	c.position += c.velocity * delta
+	c.position += (c.velocity + c.knock) * delta
+	c.knock *= exp(-9.0 * delta)
 	if c.state != FLY:
 		c.position.y = maxf(0.0, c.position.y - 6.0 * delta) if c.position.y > 0.0 else 0.0
 		if (_tick + c.order) % 3 == 0:
@@ -324,6 +401,133 @@ func _step(c: Creature, delta: float) -> void:
 	var flat_speed := Vector2(c.velocity.x, c.velocity.z).length_squared()
 	if flat_speed > 0.04:
 		c.yaw = lerp_angle(c.yaw, atan2(c.velocity.x, c.velocity.z), 1.0 - exp(-12.0 * delta))
+
+
+## Where the nearest rat is, the Lead Rat or one of its Adults, within `reach`.
+func _rat_near(c: Creature, to: Vector3, gap: float, reach: float, delta: float) -> Vector3:
+	c.scan -= delta
+	if c.scan <= 0.0:
+		c.scan = 0.2
+		c.threat = Vector3.INF
+		if gap < reach:
+			c.threat = c.position + to
+		elif gap < reach + 12.0:
+			var near: Dictionary = colony.query_crowd(c.position, reach)
+			if int(near["count"]) > 0:
+				c.threat = near["nearest"]
+	return c.threat
+
+
+## A hen over her chicks, a rooster over the flock: puffs up, charges, pecks.
+func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
+	var temper: Array = TEMPER[c.kind]
+	match c.state:
+		FLEE, FLY, STALK:
+			c.state = GRAZE
+		GRAZE:
+			var near := _rat_near(c, to, gap, temper[0], delta)
+			if near.is_finite() and c.gap <= 0.0 and _strikes.size() < 4:
+				c.state = STARTLE
+				c.wait = temper[1]
+				c.velocity = Vector3.ZERO
+				if figures:
+					figures.puff(c.position, 3)
+					figures.squeal(c.position + Vector3.UP * 1.1 * c.size, c.size)
+			elif c.position.distance_squared_to(c.spot) > 16.0 and c.gap > 0.0:
+				c.velocity = (c.spot - c.position).limit_length(1.0) * 2.6
+			else:
+				_wander(c, 1.0, 1.4)
+		STARTLE:
+			c.velocity = Vector3.ZERO
+			if c.threat.is_finite():
+				var at: Vector3 = lead.position if gap < float(temper[0]) + 1.5 else c.threat
+				c.yaw = lerp_angle(c.yaw, atan2(at.x - c.position.x, at.z - c.position.z), 1.0 - exp(-14.0 * delta))
+				if c.wait <= 0.0:
+					if at == lead.position:
+						at += (lead.velocity as Vector3) * 0.22
+					at = c.position + (at - c.position).limit_length(temper[2])
+					_telegraph(at, temper[4], temper[3], c, temper[5])
+					c.state = SPRING
+					c.wait = temper[3]
+					var run := at - c.position
+					c.velocity = run * maxf(0.0, 1.0 - 0.35 / maxf(0.35, run.length())) / float(temper[3])
+			elif c.wait <= 0.0:
+				c.state = GRAZE
+		SPRING:
+			if c.kind == "rooster":
+				c.position.y = sin(clampf(c.wait / float(temper[3]), 0.0, 1.0) * PI) * 0.5
+			if c.wait <= 0.0:
+				c.state = GRAZE
+				c.velocity = Vector3.ZERO
+				c.peck = 0.25
+				c.gap = dice.randf_range(1.2, 1.9)
+
+
+## Runs after its mother, and behind her when she stands up for it; alone it scatters.
+func _chick(c: Creature, to: Vector3, gap: float) -> void:
+	if c.mother == null:
+		_hen(c, to, gap)
+		return
+	var hen := c.mother
+	var back := -Vector3(sin(hen.yaw), 0, cos(hen.yaw))
+	if hen.state in [STARTLE, SPRING]:
+		back = -to.normalized()
+	var place := hen.position + back.rotated(Vector3.UP, 0.5 * float(c.order % 3 - 1)) * (0.55 + 0.22 * float(c.order % 4))
+	place.y = 0.0
+	var off := place - c.position
+	c.velocity = off.limit_length(1.0) * 4.0 if off.length_squared() > 0.06 else Vector3.ZERO
+
+
+## Stalks the nearest rat and springs. Before a Colony it runs.
+func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
+	var near := _rat_near(c, to, gap, 10.0, delta)
+	if c.state != SPRING and c.gap <= 0.0 and near.is_finite() and (bold() or int(colony.query_crowd(c.position, 5.0)["count"]) >= 8 and c.scan == 0.2):
+		c.state = FLEE
+		c.wait = 1.5
+	match c.state:
+		GRAZE:
+			_wander(c, 1.5, 6.0)
+			if near.is_finite() and c.gap <= 0.0:
+				c.state = STALK
+		STALK:
+			if not near.is_finite():
+				c.state = GRAZE
+				c.spot = c.position
+				return
+			var way := near - c.position
+			c.velocity = way.normalized() * (4.4 if way.length() > 4.5 else 2.0)
+			if c.gap <= 0.0 and way.length() < 3.9 and _strikes.size() < 3:
+				var at := near
+				if gap < 4.4:
+					at = lead.position + (lead.velocity as Vector3) * 0.3
+				at = c.position + (at - c.position).limit_length(4.4)
+				_telegraph(at, 0.72, 0.66, c, 1.0)
+				c.state = STARTLE
+				c.wait = 0.48
+				c.spot = Vector3(at.x, 0, at.z)
+				c.yaw = atan2(at.x - c.position.x, at.z - c.position.z)
+				c.velocity = Vector3.ZERO
+		STARTLE:
+			c.velocity = Vector3.ZERO
+			if c.wait <= 0.0:
+				c.state = SPRING
+				c.wait = 0.18
+				c.velocity = (c.spot - c.position) / 0.18
+		SPRING:
+			c.position.y = sin(clampf(c.wait / 0.18, 0.0, 1.0) * PI) * 0.6
+			if c.wait <= 0.0:
+				# It sits over what it caught.
+				c.state = GRAZE
+				c.velocity = Vector3.ZERO
+				c.spot = c.position
+				c.gap = dice.randf_range(1.8, 2.4)
+				c.wait = 1.6
+		FLEE:
+			c.velocity = -to.normalized() * 6.2
+			if c.wait <= 0.0:
+				c.state = GRAZE
+				c.spot = c.position
+				c.velocity = Vector3.ZERO
 
 
 ## How near the Lead Rat may come: a Colony in full charge is seen from further.
@@ -511,8 +715,34 @@ func _dog(c: Creature, to: Vector3, gap: float) -> void:
 func _pounce_on(c: Creature) -> void:
 	_pounce = POUNCE_GAP
 	lead._lunge_t = 0.0
+	c.nick = 0.0
+	c.hurt = 0.0
 	InkEffects.play(get_tree(), &"lead_bite", c.position, c.position - lead.position, 0.8, 1.0)
 	c.infection.bite(POUNCE, 0.0)
+
+
+## Struck: a red block, squashed, thrown back; a nick and what flies off it.
+func _bitten(chunk: float, c: Creature) -> void:
+	if c.state == AWAY or chunk < 0.5 or c.hurt > HURT * 0.5:
+		return
+	c.hurt = HURT
+	c.bar = BAR_TIME
+	var away := c.position - lead.position
+	away.y = 0.0
+	away = away.normalized() if away.length_squared() > 0.01 else Vector3(sin(c.yaw), 0, -cos(c.yaw))
+	if c.state not in [STARTLE, SPRING, FLY]:
+		c.knock = away * float(KNOCK[c.kind])
+	if c.nick > 0.0:
+		return
+	c.nick = NICK_GAP
+	var middle := c.position + Vector3.UP * 0.5 * c.size
+	InkEffects.play(get_tree(), &"bitten", middle, Vector3.ZERO, 0.9 + 0.5 * float(BARS.has(c.kind)))
+	if figures:
+		if c.kind in ["pigeon", "hen", "chick", "rooster"]:
+			figures.puff(c.position, 3)
+		figures.squeal(c.position + Vector3.UP * 1.2 * c.size, c.size)
+	if c.kind in ["pig", "dog", "cat", "rat"]:
+		InkEffects.play(get_tree(), &"bite", c.position, away, 1.0)
 
 
 # ------------------------------------------------------------------ what they leave
@@ -532,9 +762,21 @@ func _fall(c: Creature) -> void:
 		while _births >= 1.0:
 			_births -= 1.0
 			colony.spawn_pup(Vector3(at.x, 0, at.z))
-	InkEffects.play(get_tree(), &"rat_splat", at, Vector3.ZERO, 0.8 + 0.4 * float(int(spec[6]) > 0))
-	if figures and c.kind in ["pigeon", "hen"]:
-		figures.puff(at, 9)
+	var away := at - lead.position
+	away.y = 0.0
+	away = away.normalized() if away.length_squared() > 0.01 else Vector3.RIGHT
+	var large: bool = BARS.has(c.kind)
+	InkEffects.play(get_tree(), &"fell", at, Vector3.ZERO)
+	InkEffects.play(get_tree(), &"rat_splat", at, Vector3.ZERO, 0.6 + 0.6 * float(large))
+	if figures:
+		figures.squeal(at + Vector3.UP * 1.2 * c.size, c.size * 1.4)
+		if c.kind in ["pigeon", "hen", "chick", "rooster"]:
+			figures.puff(at, {"chick": 5, "rooster": 22}.get(c.kind, 12))
+	if large:
+		InkEffects.play(get_tree(), &"gore", at, away, 1.3)
+		InkEffects.play(get_tree(), &"gore", at, away.rotated(Vector3.UP, 2.2), 0.9)
+		GameFeel.punch_camera(get_tree(), away, 0.22)
+		GameFeel.shake_camera(get_tree(), 0.12)
 	if int(spec[6]) > 0:
 		for meal in _meals:
 			if meal.meals_left <= 0:
@@ -549,12 +791,12 @@ func _fall(c: Creature) -> void:
 	elif c.kind != "rat":
 		lead.health = minf(lead.max_health, lead.health + 0.15)
 	if c.kind != "rat" and _carcasses.size() < CARCASSES:
-		var toss := Vector3.UP * 3.0
+		var toss := away * float(KNOCK[c.kind]) * 0.9 + Vector3.UP * (3.0 if large else 4.4)
 		if arms.blast_force > 0.0:
 			var out: Vector3 = at - arms.blast_at
 			out.y = 0.0
 			toss = out.normalized() * arms.blast_force * 0.8 + Vector3.UP * arms.blast_force * 0.8
-		_carcasses.append({"kind": c.kind, "pos": at, "vel": toss, "yaw": c.yaw, "size": c.size, "t": 0.0, "life": 16.0 if int(spec[6]) else 7.0})
+		_carcasses.append({"kind": c.kind, "pos": at, "vel": toss, "yaw": c.yaw, "size": c.size, "t": 0.0, "spin": dice.randf_range(7.0, 13.0) * (-1.0 if dice.randf() < 0.5 else 1.0), "bounced": false, "life": 16.0 if int(spec[6]) else 7.0})
 	_leave(c)
 
 
@@ -606,7 +848,9 @@ func _step_strikes(delta: float) -> void:
 			colony.hit_rats_in_circle(zone.danger_center, s.radius, false, s.damage)
 			if not who is Creature and zone.danger_contains(lead.position):
 				lead.knockback(who.global_position, 2.2)
-			InkEffects.play(get_tree(), &"stomp", zone.danger_center)
+			if who is Creature and TEMPER.has(who.kind):
+				who.peck = 0.25
+			InkEffects.play(get_tree(), &"stomp", zone.danger_center, Vector3.ZERO, clampf(float(s.radius), 0.6, 1.0))
 		zone.retire()
 		_strikes.remove_at(i)
 
@@ -620,6 +864,7 @@ func _draw(delta: float) -> void:
 		var tilt := Vector3.ZERO
 		var size := c.size
 		var phase := beat + c.order * 5
+		var squash := Vector3.ONE
 		match c.kind:
 			"pigeon":
 				if c.state == FLY:
@@ -631,8 +876,35 @@ func _draw(delta: float) -> void:
 						pos.y += 0.10 * float(phase / 2 % 2)
 				else:
 					tilt.x = -0.2
-			"hen":
-				if c.state == FLEE:
+			"hen", "rooster" when c.peck > 0.0:
+				pose = 1
+				tilt.x = 0.25
+			"hen", "rooster" when c.state == STARTLE:
+				# Twice its size, and it means it.
+				pose = 4
+				squash = Vector3(1.12, 1.10, 1.12) if phase / 2 % 2 else Vector3(1.0, 1.0, 1.0)
+			"hen", "rooster" when c.state == SPRING:
+				pose = 4 if phase / 2 % 2 else 2
+				tilt.x = 0.22
+				pos.y += 0.16 * float(phase / 2 % 2)
+			"chick":
+				if c.velocity.length_squared() > 0.2 or c.state == FLEE:
+					pose = 1 + (phase / 2) % 2
+					pos.y += 0.10 * float(phase / 2 % 2)
+				elif phase % 17 < 4:
+					tilt.x = 0.5
+			"cat":
+				if c.state == STARTLE:
+					pose = 3
+					pos.x += 0.03 * float(phase % 2)
+				elif c.state == SPRING or c.velocity.length_squared() > 9.0:
+					pose = 1 + (phase / 2) % 2
+				elif c.state == STALK:
+					pose = 3
+				elif c.velocity != Vector3.ZERO:
+					pose = 1 + (phase / 4) % 2
+			"hen", "rooster":
+				if c.state == FLEE or c.velocity.length_squared() > 4.0:
 					pose = 2 + (phase / 2) % 2
 					pos.y += 0.22 * float(phase / 2 % 2)
 					tilt.z = 0.2 if phase / 2 % 2 else -0.2
@@ -657,7 +929,14 @@ func _draw(delta: float) -> void:
 					size *= 0.92
 				elif c.infection.value > 60.0:
 					tilt.z = 0.25 * float(phase / 3 % 2 * 2 - 1)
-		figures.draw(c.kind, pose, pos, c.yaw, size, tilt)
+		var struck := false
+		if c.hurt > 0.0:
+			var drawing := int((HURT - c.hurt) * 12.0)
+			struck = drawing == 0
+			if not UiKit.reduce_motion():
+				squash = [Vector3(1.30, 0.62, 1.30), Vector3(0.86, 1.22, 0.86), Vector3(1.08, 0.94, 1.08)][mini(drawing, 2)]
+				tilt.z += [0.0, 0.30, -0.18][mini(drawing, 2)]
+		figures.draw(c.kind, pose, pos, c.yaw, size, tilt, squash, struck)
 	for i in range(_carcasses.size() - 1, -1, -1):
 		var f := _carcasses[i]
 		f.t += delta
@@ -669,9 +948,22 @@ func _draw(delta: float) -> void:
 			f.pos += f.vel * delta
 			if f.pos.y <= 0.0 and f.vel.y < 0.0:
 				f.pos.y = 0.0
-				f.vel = Vector3.ZERO
+				if f.bounced:
+					f.vel = Vector3.ZERO
+				else:
+					f.bounced = true
+					f.vel = Vector3(f.vel.x * 0.4, 2.2, f.vel.z * 0.4)
+					f.spin *= 0.5
+					if f.kind in ["pigeon", "hen", "rooster"]:
+						figures.puff(f.pos, 3)
 		# On its back, feet up.
-		var big: bool = f.kind in ["pig", "dog"]
+		var big: bool = f.kind in ["pig", "dog", "cat"]
 		var height := (0.95 if big else 0.42) * float(f.size)
 		var roll := PI * 0.5 if big else PI
-		figures.draw(f.kind, 0, f.pos + Vector3.UP * (height * (0.45 if big else 1.0)), f.yaw, float(f.size) * minf(1.0, (f.life - f.t) * 2.0), Vector3(0, 0, roll))
+		var shown: float = float(f.size) * minf(1.0, (f.life - f.t) * 2.0)
+		if f.vel != Vector3.ZERO and not UiKit.reduce_motion():
+			# Head over heels, in red for the first drawing.
+			roll += floorf(f.t * 12.0) / 12.0 * f.spin
+			figures.draw(f.kind, 0, f.pos + Vector3.UP * height, f.yaw, shown, Vector3(0, 0, roll), Vector3.ONE, f.t < 0.09)
+		else:
+			figures.draw(f.kind, 0, f.pos + Vector3.UP * (height * (0.45 if big else 1.0)), f.yaw, shown, Vector3(0, 0, roll))

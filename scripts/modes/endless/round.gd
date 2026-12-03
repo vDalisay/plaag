@@ -21,6 +21,7 @@ const LANDMARKS := ["well", "chapel", "granary"]
 const Meta := preload("res://scripts/modes/endless/meta.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
+var figure: Node3D             # the Lead Rat as drawn; none headless
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
@@ -78,6 +79,7 @@ const FOURTH_INK := Color("6b6157")
 func _enter_tree() -> void:
 	Run.select_mode("endless")
 	_use_four_inks()
+	$Camera3D.swarm_view = true
 	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
 		var slot := "user://endless_probe_%d.cfg" % OS.get_process_id()
 		if Run.save_path != slot:
@@ -127,6 +129,7 @@ func _ready() -> void:
 	chain.setup(self)
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
+	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
 	add_child(crowd)
 	crowd.setup(self)
 	add_child(prey)
@@ -628,6 +631,7 @@ func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.district_title = "Endless"
 	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
+	info.rows.append({"label": "Death Toll", "value": director.dead_count})
 	info.rows.append({"label": "Longest Chain", "value": chain.longest})
 	info.rows.append({"label": "Most deaths in a second", "value": crowd.best_second})
 	info.rows.append({"label": "Bones earned", "value": result.bones})
