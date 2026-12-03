@@ -55,6 +55,8 @@ What the user likes: "It gets absurd in terms of abilities I love the direction"
 
 ## Added the same evening: menus, one game, colour
 
+**Not started, by the user's word.** This comes on top of the notes above and begins only once the playtest 4 lanes are merged; no lane builds any of it before then.
+
 The user's words: "In addition to the implementation feedback i gave u I want you to make an over the top dark but cool main menu with animations as well as the ESC menu. Improve the in between menu where we buy "perks" that last between rounds as well. And you can remove the astro prospector gamemode/direction and make the endless one the main one. What I do want to try out tho is having more color at the beginning of the game and the stronger we get/bigger the swarm the more color gets devoid of the map. and it becomes just red/creme/black/green like we already have in endless right now"
 
 - **One game.** The title starts only Endless. Prospect and then Candle (Districts, Scroll Map, Upgrade Tree, Years) are deleted at the very end, when all else is merged and accepted; until then nothing of them is touched beyond the title.
