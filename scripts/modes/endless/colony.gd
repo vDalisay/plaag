@@ -14,9 +14,16 @@ signal fourth_pup_born(at: Vector3)
 var _litter := LITTER
 
 var pups_feed := false
+var _sent_meals := false
+var _timed := false
+var step_us := 0
 
 func _init() -> void:
+	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
+
+func street_defaults() -> void:
 	rat_health = 2.0
+	pup_health = 1.0
 	pup_maturity = 7.5
 	feed_time = 0.75
 	breed_cooldown = 0.5
@@ -31,6 +38,16 @@ func _sync_params() -> void:
 	if is_instance_valid(lead):
 		params.speed_factor = speed_factor * lead.street_pace()
 	sim.configure(params)
+
+func _send_corpses() -> void:
+	# The Lead Rat finds its own food. Only send the street's meals across the
+	# native boundary when a follower can use them.
+	if colony_feed or pups_feed:
+		super()
+		_sent_meals = true
+	elif _sent_meals:
+		sim.set_corpses(PackedInt64Array(), PackedVector3Array(), PackedInt32Array(), PackedInt32Array())
+		_sent_meals = false
 
 func gorge_near(at: Vector3, first: Node3D) -> int:
 	var eaten := 0
@@ -71,6 +88,7 @@ func spawn_pup(pos: Vector3) -> int:
 
 # Avoid the shared 3D slerp's degenerate axis on nearly parallel street turns.
 func _physics_process(delta: float) -> void:
+	var start := Time.get_ticks_usec() if _timed else 0
 	_litter = minf(LITTER, _litter + BIRTHS_PER_SECOND * delta)
 	if is_instance_valid(lead):
 		var velocity: Vector3 = lead.velocity
@@ -78,6 +96,8 @@ func _physics_process(delta: float) -> void:
 		if velocity.length_squared() > 0.36 and absf(heading.dot(velocity.normalized())) > 0.9999:
 			heading = velocity.normalized()
 	super(delta)
+	if _timed:
+		step_us = Time.get_ticks_usec() - start
 
 func on_corpse_consumed(pos: Vector3) -> void:
 	super(pos)

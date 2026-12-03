@@ -142,6 +142,7 @@ func _ready() -> void:
 	_rat.max_health = START_HEALTH
 	_rat.health = _rat.max_health
 	_rat.invulnerable_time = 1.25
+	_colony.street_defaults()
 	_colony.start_adults = START_ADULTS + rank_of("start")
 	_colony.hide_unlocked = false
 	_colony.raid_unlocked = false
