@@ -543,9 +543,11 @@ func _judge() -> void:
 	left = 1.5
 	want_wide = "low"
 	_quota = float(share(0.22, 4))
-	patch.burn()
-	shake(1.0)
-	GameFeel.hitstop(get_tree(), 0.16, 0.06, 2)
+	if UiKit.reduce_motion() or Settings.effects_level == 0:
+		patch.warn(0.35)
+	else:
+		patch.burn()
+		shake(1.0)
 
 
 func _judged(p: Vector3) -> bool:
@@ -763,7 +765,7 @@ func _die(delta: float) -> void:
 		if fmod(t, 0.3) < delta:
 			shake(0.25 + 0.2 * t)
 	elif t < 4.1:
-		if patch == null and not blank and not UiKit.reduce_motion():
+		if patch == null and not blank and not UiKit.reduce_motion() and Settings.effects_level > 0:
 			# The page forgets the town for a breath.
 			blank = true
 			patch = light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 0)
