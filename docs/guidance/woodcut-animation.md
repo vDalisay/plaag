@@ -6,6 +6,8 @@ description: How the HUD, picker, plates, Chain, crowds and effects get their ha
 
 # Woodcut animation guidance
 
+How a shape is cut (proportions, inks, rims, recipes, review) is the woodcut-art skill: read it before drawing or altering anything. Only Opus draws. This guide is how things move and what already exists.
+
 Read this before adding or changing anything animated in the HUD, the Endless picker, a full-screen plate or Endless street effects. The owner approved this direction on 2026-12-02. Recreate it; don't invent a second style.
 
 ## The look
