@@ -185,6 +185,7 @@ struct Rats {
 	std::vector<float> bite_cd, maturity, breed_cd, feed_left;
 	std::vector<float> state_t; // funnel / pour / inside / raid timer
 	std::vector<float> knock_t, knock_vx, knock_vz;
+	std::vector<float> air_t, air_len, air_h; // thrown: seconds in the air so far, in all (0 = not thrown), how high
 	std::vector<float> lunge_t; // INF = not lunging
 	std::vector<float> spawn_pop; // >0 = birth hop arc, <0 = maturing pop
 	std::vector<float> phase;

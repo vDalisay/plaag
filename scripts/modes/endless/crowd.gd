@@ -14,6 +14,7 @@ const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const Stains := preload("res://scripts/modes/endless/stains.gd")
 const Bodies := preload("res://scripts/modes/endless/bodies.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 
 const CAP := 440                # alive at once
 const BORN_PER_FRAME := 5
@@ -117,6 +118,7 @@ var dice := RandomNumberGenerator.new()
 var view := Rect2()             # the ground in the picture
 var bosses: Array[Node3D] = []
 var hostiles := 0
+var flung := 0                  # people thrown by what came down beside them
 var swings := 0                 # landed, for the probe
 var touches := 0
 var blocked := 0
@@ -710,8 +712,7 @@ func _resolve(p: Person) -> void:
 		Person.SWING:
 			if p.wait <= 0.0:
 				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
-				swings += colony.hit_followers_in_circle(p.aim, SWING_REACH, false, 1.0)
-				InkEffects.play(get_tree(), &"stomp", p.aim)
+				swings += Impact.boom(colony, p.aim, SWING_REACH, SWING_REACH * 2.0, 1.4, 0.0, 2)
 		Person.JAB:
 			if p.wait <= 0.0:
 				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
@@ -836,8 +837,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			colony.hit_rats_in_circle(zone.danger_center, STRIKE_RADIUS, false, 1.0 + floorf(late() / 2.5))
-			InkEffects.play(get_tree(), &"stomp", zone.danger_center)
+			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, 1.0 + floorf(late() / 2.5))
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)
@@ -881,6 +881,29 @@ func new_zone(radius: float) -> DangerZone:
 	fill.add_child(disc)
 	add_child(zone)
 	return zone
+
+
+## Whoever stands round where something heavy came down goes head over heels, and
+## gets up where they land.
+func fling(at: Vector3, radius: float, strength: float) -> void:
+	for p in people:
+		if p.state in [Person.AWAY, Person.STEP] or p.held or p.perch.y > 0.0:
+			continue
+		var off: Vector3 = p.position - at
+		off.y = 0.0
+		var far := off.length()
+		if far > radius:
+			continue
+		var part := (1.0 - 0.7 * far / radius) * dice.randf_range(0.75, 1.1)
+		p.state = Person.REEL
+		p.flight = 0.35 + 0.05 * strength * part
+		p.flown = _clock
+		p.velocity = off / maxf(far, 0.1) * strength * part / p.flight
+		p.wait = p.flight + dice.randf_range(0.5, 0.9)
+		p.cooldown = maxf(p.cooldown, p.wait + 0.4)
+		p.touch_left = maxf(p.touch_left, p.wait + 0.4)
+		p.yaw = atan2(-off.x, -off.z)
+		flung += 1
 
 
 # ------------------------------------------------------------------ how they fall
@@ -971,6 +994,7 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	var pose := Figures.IDLE
 	var moving := p.velocity.length_squared()
 	var lean := 0.0
+	var lift := 0.0
 	match p.state:
 		Person.STRIKE:
 			pose = Figures.ATTACK + clampi(int((1.0 - (p.wait - 0.2) / STRIKE_TIME) * 4.0), 0, 3)
@@ -983,6 +1007,12 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 		Person.REEL:
 			pose = Figures.DEATH
 			lean = -0.5
+			if p.flight > 0.0:
+				# Over on their back in the air, then on the ground.
+				var u := clampf((_clock - p.flown) / p.flight, 0.0, 1.0)
+				pose = Figures.DEATH + (1 if u < 1.0 else 3 if p.wait > 0.25 else 0)
+				lean = -TAU * floorf(u * p.flight * 12.0) / 12.0 / p.flight if u < 1.0 else 0.0
+				lift = 4.0 * p.flight * 1.9 * u * (1.0 - u)
 		Person.PANIC, Person.SHELTER:
 			pose = Figures.RUN + (pose_clock + p.order) % 6
 		Person.ARM:
@@ -1016,7 +1046,9 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 		lean += 0.07 * sin(pose_clock * 1.3 + p.seed_value) * sick * 0.02
 	if lean != 0.0:
 		basis = basis * Basis(Vector3.RIGHT, lean)
-	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position)
+	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position + Vector3.UP * lift)
+	if lift > 0.0:
+		xf.origin += Vector3.UP * 1.1 - basis.y * 1.1
 	if p.role != "archer":
 		figures.draw(p.role, xf, pose, plague, p.seed_value)
 	if sick > 0.0:

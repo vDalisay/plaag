@@ -1,8 +1,8 @@
 extends RefCounted
 ## The archers, cut as one block per pose: a hooded man with a dagged mantle, a
-## bow taller than he is and a sheaf of red feathers at his hip. +Z is where he
+## bow taller than he is and a sheaf of feathers at his hip. +Z is where he
 ## shoots. Black inside a bone rim; the bow and the arrows bone inside an ink
-## one; the feathers red.
+## one; the feathers the enemy's ink.
 
 const Block := preload("res://scripts/modes/endless/shroud_meshes.gd").Block
 const BONE := Color("f4e6c3")
@@ -10,7 +10,7 @@ const LINEN := Color("d9c69c")
 const GREY := Color("6b6157")
 const INK := Color("191512")
 const DARK := Color("2b241e")
-const RED := Color(0.95, 0.05, 0.04)
+const TRIM := preload("res://scripts/style/enemy_ink.gd").KEY
 
 ## Elevation of the aim in degrees, how far the string is drawn (-1: hanging at
 ## the side), the lean back, and the strides of the two legs.
@@ -70,7 +70,7 @@ static func captain(figures: Node, pose: Dictionary, reach: Vector3) -> ArrayMes
 	for k in 5:
 		var t := (k + 1) / 5.0
 		var next := head + Vector3(0.18 - 0.5 * t, 0.40 + 0.42 * sin(t * 2.4), 0.10 - 0.95 * t)
-		red.quad(last + Vector3(0.11, 0, 0.05), next + Vector3(0.13 * (1.15 - t), 0, 0.05), next - Vector3(0.15 * (1.15 - t), 0, 0.05), last - Vector3(0.12, 0, 0.05), RED, last - Vector3.UP)
+		red.quad(last + Vector3(0.11, 0, 0.05), next + Vector3(0.13 * (1.15 - t), 0, 0.05), next - Vector3(0.15 * (1.15 - t), 0, 0.05), last - Vector3(0.12, 0, 0.05), TRIM, last - Vector3.UP)
 		last = next
 	# The tabard, bone with a black bar.
 	var chest: Vector3 = body.chest
@@ -92,7 +92,7 @@ static func hand_of(reach: Vector3) -> Vector3:
 	return Vector3(-0.30, 1.62, 0.0) + reach
 
 
-## The flag faces the page whichever way its bearer does: a long red swallowtail
+## The flag faces the page whichever way its bearer does: a long swallowtail
 ## with a bone edge on a black staff.
 static func flag(figures: Node, wave: int) -> ArrayMesh:
 	var dark := Block.new()
@@ -117,10 +117,10 @@ static func flag(figures: Node, wave: int) -> ArrayMesh:
 			var v := (k + 1 - (steps - 3)) / 3.0
 			var m0 := (a + d) * 0.5
 			var m1 := (b + c) * 0.5
-			red.quad(a, b, m1.lerp(b, v), m0.lerp(a, u), RED, a - Vector3(0, 0, 1))
-			red.quad(m0.lerp(d, u), m1.lerp(c, v), c, d, RED, a - Vector3(0, 0, 1))
+			red.quad(a, b, m1.lerp(b, v), m0.lerp(a, u), TRIM, a - Vector3(0, 0, 1))
+			red.quad(m0.lerp(d, u), m1.lerp(c, v), c, d, TRIM, a - Vector3(0, 0, 1))
 			continue
-		red.quad(a, b, c, d, RED, a - Vector3(0, 0, 1))
+		red.quad(a, b, c, d, TRIM, a - Vector3(0, 0, 1))
 		if k < 3:
 			# A cut bone bend across the hoist.
 			pale.quad(a.lerp(d, 0.30) + Vector3(0, 0, 0.03), b.lerp(c, 0.40) + Vector3(0, 0, 0.03), b.lerp(c, 0.60) + Vector3(0, 0, 0.03), a.lerp(d, 0.50) + Vector3(0, 0, 0.03), BONE, a - Vector3(0, 0, 1))
@@ -144,11 +144,11 @@ static func pavise(figures: Node) -> ArrayMesh:
 		dark.quad(low[k], low[k + 1], top[k + 1], top[k], INK, Vector3(0, 0.9, -2.0))
 		dark.quad(low[k] - Vector3(0, 0, 0.09), low[k + 1] - Vector3(0, 0, 0.09), top[k + 1] - Vector3(0, 0, 0.09), top[k] - Vector3(0, 0, 0.09), DARK, Vector3(0, 0.9, 2.0))
 		dark.quad(top[k], top[k + 1], top[k + 1] - Vector3(0, 0, 0.09), top[k] - Vector3(0, 0, 0.09), DARK, Vector3(0, 0.9, 0))
-	# The ridge and a cut cross, in bone.
+	# The ridge and a cut cross, painted.
 	var up := Vector3(0, 0.07, 0.27)
-	pale.quad(Vector3(-0.10, 0.10, 0.26), Vector3(0.10, 0.10, 0.26), Vector3(0.08, 1.70, 0.27), Vector3(-0.08, 1.70, 0.27), BONE, Vector3(0, 0.9, -2))
-	pale.quad(Vector3(-0.44, 1.02, 0.20), Vector3(0.0, 1.02, 0.28), Vector3(0.0, 1.26, 0.28), Vector3(-0.42, 1.26, 0.20), BONE, Vector3(0, 0.9, -2))
-	pale.quad(Vector3(0.0, 1.02, 0.28), Vector3(0.44, 1.02, 0.20), Vector3(0.42, 1.26, 0.20), Vector3(0.0, 1.26, 0.28), BONE, Vector3(0, 0.9, -2))
+	red.quad(Vector3(-0.10, 0.10, 0.26), Vector3(0.10, 0.10, 0.26), Vector3(0.08, 1.70, 0.27), Vector3(-0.08, 1.70, 0.27), TRIM, Vector3(0, 0.9, -2))
+	red.quad(Vector3(-0.44, 1.02, 0.20), Vector3(0.0, 1.02, 0.28), Vector3(0.0, 1.26, 0.28), Vector3(-0.42, 1.26, 0.20), TRIM, Vector3(0, 0.9, -2))
+	red.quad(Vector3(0.0, 1.02, 0.28), Vector3(0.44, 1.02, 0.20), Vector3(0.42, 1.26, 0.20), Vector3(0.0, 1.26, 0.28), TRIM, Vector3(0, 0.9, -2))
 	for s: float in [-1.0, 1.0]:
 		for y: float in [0.28, 0.58]:
 			pale.tri(Vector3(s * 0.50, y, 0.17) + up * 0.2, Vector3(s * 0.22, y + 0.06, 0.25) + up * 0.2, Vector3(s * 0.50, y + 0.13, 0.17) + up * 0.2, BONE, Vector3(0, 0.9, -2))
@@ -161,12 +161,13 @@ static func arrow(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
 	var red := Block.new()
-	pale.box(Vector3.ZERO, Vector3(0.10, 0.10, 0.92), Basis.IDENTITY, BONE)
+	red.box(Vector3(0, 0, 0.06), Vector3(0.12, 0.12, 0.80), Basis.IDENTITY, TRIM)
+	pale.box(Vector3(0, 0, -0.38), Vector3(0.12, 0.12, 0.16), Basis.IDENTITY, BONE)
 	dark.tube([Vector3(0, 0, -0.40), Vector3(0, 0, -0.43), Vector3(0, 0, -0.54)], [0.03, 0.15, 0.01], INK, 4)
 	for turn: float in [0.0, PI * 0.5]:
 		var side := Vector3(cos(turn), sin(turn), 0)
 		for s: float in [-1.0, 1.0]:
-			red.quad(side * s * 0.05 + Vector3(0, 0, 0.22), side * s * 0.29 + Vector3(0, 0, 0.34), side * s * 0.29 + Vector3(0, 0, 0.52), side * s * 0.05 + Vector3(0, 0, 0.46), RED, side * s * -4.0)
+			red.quad(side * s * 0.05 + Vector3(0, 0, 0.22), side * s * 0.29 + Vector3(0, 0, 0.34), side * s * 0.29 + Vector3(0, 0, 0.52), side * s * 0.05 + Vector3(0, 0, 0.46), TRIM, side * s * -4.0)
 	return _bind(figures, dark, pale, red, 0.035)
 
 
@@ -260,8 +261,8 @@ static func _quiver(dark: Block, pale: Block, red: Block, body: Dictionary) -> v
 		var tip := base + along * 0.40 + out * 0.15
 		pale.tube([base, tip], [0.022, 0.022], BONE, 3)
 		var side := out.cross(along).normalized() * 0.12
-		red.quad(base + along * 0.10 - side, base + along * 0.10 + side, tip + along * 0.12 + side * 1.3, tip + along * 0.12 - side * 1.3, RED, hip)
-		red.quad(base + along * 0.10 - out * 0.08, base + along * 0.10 + out * 0.08, tip + along * 0.12 + out * 0.12, tip + along * 0.12 - out * 0.12, RED, hip + side)
+		red.quad(base + along * 0.10 - side, base + along * 0.10 + side, tip + along * 0.12 + side * 1.3, tip + along * 0.12 - side * 1.3, TRIM, hip)
+		red.quad(base + along * 0.10 - out * 0.08, base + along * 0.10 + out * 0.08, tip + along * 0.12 + out * 0.12, tip + along * 0.12 - out * 0.12, TRIM, hip + side)
 
 
 static func _arm(dark: Block, pale: Block, shoulder: Vector3, hand: Vector3, bend: Vector3) -> void:
@@ -300,7 +301,7 @@ static func _bow_arms(dark: Block, pale: Block, red: Block, body: Dictionary, po
 			pale.tube([nock, tip], [0.05, 0.05], BONE, 4)
 			dark.tube([tip - aim * 0.02, tip, tip + aim * 0.22], [0.02, 0.13, 0.01], INK, 4)
 			for s: Vector3 in [axis, axis.cross(aim)]:
-				red.quad(nock + aim * 0.04 - s * 0.11, nock + aim * 0.04 + s * 0.11, nock + aim * 0.30 + s * 0.08, nock + aim * 0.30 - s * 0.08, RED, nock - axis.cross(aim) * 2.0 - axis)
+				red.quad(nock + aim * 0.04 - s * 0.11, nock + aim * 0.04 + s * 0.11, nock + aim * 0.30 + s * 0.08, nock + aim * 0.30 - s * 0.08, TRIM, nock - axis.cross(aim) * 2.0 - axis)
 	var path := []
 	var widths := []
 	var bent := 0.42 + 0.38 * maxf(0.0, draw)

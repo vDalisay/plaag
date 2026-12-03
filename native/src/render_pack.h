@@ -65,6 +65,9 @@ inline void pack_plain(SimCore &c, int i, float scl) {
 	b[15] = 0.25f;
 }
 
+// A rat thrown through the air: an arc, and over and over, a pose at a time.
+void pack_thrown(SimCore &c, int i, float scl);
+
 // A running outdoor rat: run bob, the birth hop or maturing pop, and the Bite lunge.
 void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt, bool eating);
 

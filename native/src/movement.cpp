@@ -30,7 +30,15 @@ MoveFrame make_move_frame(const SimCore &c) {
 void knock_slide(SimCore &c, const MoveFrame &f, int i, float step_dt) {
 	Rats &r = c.rats;
 	r.knock_t[i] = std::fmax(0.0f, r.knock_t[i] - step_dt);
-	const float k = r.knock_t[i] / KNOCK_TIME;
+	float k = r.knock_t[i] / KNOCK_TIME;
+	if (r.air_len[i] > 0.0f) {
+		// Thrown: as fast to the end, and it lands where it was thrown.
+		r.air_t[i] = std::fmin(r.air_len[i], r.air_t[i] + step_dt);
+		k = 1.0f;
+		if (r.knock_t[i] <= 0.0f) {
+			r.air_len[i] = 0.0f;
+		}
+	}
 	float x = clampf(r.pos_x[i] + r.knock_vx[i] * k * step_dt, f.nav_minx, f.nav_ex);
 	float z = clampf(r.pos_z[i] + r.knock_vz[i] * k * step_dt, f.nav_minz, f.nav_ez);
 	if (f.has_nav) {

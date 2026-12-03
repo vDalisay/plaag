@@ -4,7 +4,7 @@ extends Node3D
 ## with more bite as the run goes on, and as many companies with them; only a
 ## company that is dead or broken stops shooting.
 
-const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 const Archers := preload("res://scripts/modes/endless/archers.gd")
 const FROM := 200.0             # seconds
 const RADIUS := 1.35
@@ -13,11 +13,13 @@ const FLIGHT := 0.75            # of which the arrows are in the air
 const LIE := 3.5                # and stand in the ground
 const PATCHES := 16             # in the air at once
 const ARROWS := 6               # each
+const PIERCE := 0.5             # how near an arrow a rat must be
 const STUCK := 40               # patches of standing arrows
 
 var crowd: Node
 var archers := Archers.new()
 var fired := 0
+var pinned := 0
 var landed := 0                 # patches, for the probe
 var stopped := 0                # patches whose archers died before they loosed
 var _left := 0.0
@@ -79,9 +81,7 @@ func step(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(lerpf(0.08, 1.0, t * t), 1.0, lerpf(0.08, 1.0, t * t))
 			continue
 		landed += 1
-		crowd.colony.hit_rats_in_circle(zone.danger_center, RADIUS, false, damage())
-		if i % 3 == 0:
-			InkEffects.play(get_tree(), &"stomp", zone.danger_center)
+		_strike(patch, zone.danger_center)
 		_clear(zone)
 		patch.left = LIE
 		if _stuck.size() >= STUCK:
@@ -99,6 +99,20 @@ func step(delta: float) -> void:
 	archers.order(company)
 	# Those who are missing are not shooting.
 	_left = pause() * _dice.randf_range(0.8, 1.2) * clampf(float(Archers.wanted(minute())) / maxf(1.0, archers.standing()), 1.0, 2.0)
+
+
+## Every arrow nails the rat it finds to the ground; from the fifth minute on the
+## rest of the patch does not get off either.
+func _strike(patch: Dictionary, at: Vector3) -> void:
+	for k in ARROWS:
+		if Impact.pin(crowd.colony, _foot(patch, k), PIERCE, LIE):
+			pinned += 1
+	Impact.boom(crowd.colony, at, RADIUS, RADIUS + 0.4, 1.1, damage(), int(damage() - 1.0) * 3)
+
+
+func _foot(patch: Dictionary, k: int) -> Vector3:
+	var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
+	return patch.at + Vector3(cos(a), 0, sin(a)) * RADIUS * sqrt((k + 0.5) / ARROWS) * 0.9
 
 
 func _clear(zone: DangerZone) -> void:
@@ -165,7 +179,7 @@ func _draw_patch(patch: Dictionary, t: float) -> void:
 	var figures: Node = archers.figures
 	for k in ARROWS:
 		var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
-		var foot: Vector3 = patch.at + Vector3(cos(a), 0, sin(a)) * RADIUS * sqrt((k + 0.5) / ARROWS) * 0.9
+		var foot := _foot(patch, k)
 		var start: Vector3 = patch.from[k]
 		var way := foot - start
 		var flat := Vector3(way.x, 0, way.z)

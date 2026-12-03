@@ -24,7 +24,7 @@ func _ready() -> void:
 	streak.size = Vector3(0.16, 0.01, 1.0)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, streak.get_mesh_arrays())
-	mesh.surface_set_material(0, flat(INK))
+	mesh.surface_set_material(0, flat(Meshes.TRIM))
 	pool("streak", mesh, 120)
 
 

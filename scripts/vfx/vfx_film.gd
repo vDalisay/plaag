@@ -4,7 +4,7 @@ extends Node
 ##   --vfx-film=<s>          from <s> on: every effect kind, three frames each,
 ##                           on a packed street with two telegraphs standing
 ##   --vfx-scenes=a,b,c      instead: feast, hit, gnaw, canal, well, trees, fall,
-##                           arrival, landmark, death, tiers, cover, fire (after --vfx-film's <s>)
+##                           arrival, landmark, death, tiers, cover, fire, blows, ours, inks (after --vfx-film's <s>)
 
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
 
@@ -392,6 +392,141 @@ func _solid(with: Image, without: Image) -> float:
 		if absi(a[i] - b[i]) + absi(a[i + 1] - b[i + 1]) + absi(a[i + 2] - b[i + 2]) > 90 and a[i + 1] < 75 and a[i + 2] < 75:
 			n += 1
 	return n / (a.size() / 3.0)
+
+
+## Everything heavy the enemy does, into the thick of the Colony.
+func _blows() -> void:
+	_hold_still(true)
+	lead.set("god_mode", true)
+	await _to_open()
+	_pack(420)
+	await _wait(2.5)
+	var crowd: Variant = get_tree().current_scene.get("crowd")
+	var colony := get_tree().get_first_node_in_group("colony")
+	var Impact := preload("res://scripts/game/impact.gd")
+	for shot: String in ["boulder", "barrel", "hive"]:
+		await _gather(40, 5.0, 10.0)
+		await _to_open()
+		crowd.set("_strike_gap", 99.0)
+		var to := Vector3.ZERO
+		var room := -1.0
+		for k in 8:
+			var spot := Vector3(lead.global_position.x, 0.0, lead.global_position.z) + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 8.0) * 3.6
+			var free := 99.0
+			for h: Node3D in get_tree().get_nodes_in_group("houses"):
+				free = minf(free, h.global_position.distance_to(spot))
+			if free > room:
+				room = free
+				to = spot
+		var zone: DangerZone = crowd.siege._zone(crowd.siege.SHOTS[shot][0])
+		zone.set_circle(to, crowd.siege.SHOTS[shot][0], crowd.siege.FLIGHT)
+		zone.position = to
+		zone.activate()
+		crowd.siege._flights.append({"shot": shot, "from": to + Vector3(-24, 9, -8), "to": to, "t": 0.0, "zone": zone, "spin": 3.0, "yaw": 1.0})
+		print("BLOW ", shot, " colony ", colony.sim.rat_count())
+		await _wait(float(crowd.siege.FLIGHT) - 0.45)
+		await _roll("blow_" + shot, 22, 0.06, 0.62, 960)
+		print("BLOW ", shot, " left ", colony.sim.rat_count())
+		await _wait(1.5)
+		_pack(60)
+	for k in 5:
+		var at := Vector3(lead.global_position.x - 4.0 + 2.6 * k, 0.0, lead.global_position.z + (1.4 if k % 2 else -0.4))
+		var zone: DangerZone = crowd.new_zone(1.35)
+		zone.set_circle(at, 1.35, 0.7)
+		zone.position = at
+		zone.activate()
+		var from := []
+		for i in 6:
+			from.append(at + Vector3(-16, 3, -9 + i))
+		crowd.volleys._patches.append({"zone": zone, "left": 0.7, "warn": 1.15, "at": at, "company": null, "rank": 0, "first": k, "from": from, "loosed": true, "seed": 91 * k + 7})
+	await _roll("blow_volley", 14, 0.12, 0.62, 960)
+	print("BLOW volley left ", colony.sim.rat_count())
+	for k in 3:
+		Impact.boom(colony, lead.global_position + Vector3(2.4 - 2.4 * k, 0, 1.4), 1.15, 2.3, 3.2, 0.0)
+		await _roll("blow_strike%d" % k, 6, 0.06, 0.5, 960)
+	print("BLOW strikes left ", colony.sim.rat_count())
+	Impact.sweep(colony, lead.global_position + Vector3(-3.0, 0, 0), 3.0, 4.2, 5.0, 0.0, Vector3.RIGHT, deg_to_rad(60.0))
+	await _roll("blow_sweep", 8, 0.06, 0.5, 960)
+	Impact.boom(colony, lead.global_position + Vector3(2.0, 0, 1.0), 8.0, 13.0, 12.0, 0.0)
+	await _roll("blow_tower", 14, 0.07, 1.0, 1280)
+	print("BLOW tower left ", colony.sim.rat_count())
+	await _roll("blow_after", 2, 1.0, 1.0, 1280)
+	_hold_still(false)
+
+
+## What the player called down himself and must keep off.
+func _ours() -> void:
+	_hold_still(true)
+	lead.set("god_mode", true)
+	await _to_open()
+	_pack(160)
+	await _gather(60, 4.0, 10.0)
+	var calls: RefCounted = get_tree().current_scene.effects.arms.calamities
+	for key: String in ["star", "hunt"]:
+		calls.gain(key)
+		calls.parts[key].call("_call")
+		await _roll("ours_" + key, 8, 0.3, 0.8)
+	_hold_still(false)
+
+
+## One street in every pigment, changed while it runs.
+func _inks() -> void:
+	_hold_still(true)
+	lead.set("god_mode", true)
+	await _to_open()
+	_pack(120)
+	var scene: Node = get_tree().current_scene
+	scene._spawner.spawn_exterminator()
+	var crowd: Variant = scene.get("crowd")
+	for k in 3:
+		crowd.volleys.archers.muster()
+	crowd.siege.muster()
+	crowd.send("mob", 40)
+	crowd.send("guards", 24)
+	await _wait(0.9)
+	await _shot("ink_plate", 1.0, 1600)
+	await _wait(8.0)
+	var settings := get_node("/root/Settings")
+	for key: String in preload("res://scripts/style/enemy_ink.gd").INKS:
+		settings.call("set_value", "enemy_ink", key)
+		for boss: Node3D in get_tree().get_nodes_in_group("exterminator"):
+			boss.global_position = lead.global_position + Vector3(4.6, 0, -2.0)
+			if boss.has_method("begin_cage_slam"):
+				boss.call("begin_cage_slam")
+		for c: RefCounted in crowd.volleys.archers.companies:
+			c.anchor = lead.global_position + Vector3(-9.0, 0, -5.0)
+			for i in c.members.size():
+				c.members[i].position = c.anchor + Vector3((i % 4) * 1.2, 0, 1.4 * (i / 4))
+			break
+		for e: RefCounted in crowd.siege.engines:
+			e.at = lead.global_position + Vector3(8.0, 0, -8.0)
+		for k in 3:
+			var at := Vector3(lead.global_position.x - 5.0 + 3.2 * k, 0.0, lead.global_position.z + 4.0 - k)
+			var zone: DangerZone = crowd.new_zone(1.35)
+			zone.set_circle(at, 1.35, 1.4)
+			zone.position = at
+			zone.activate()
+			var from := []
+			for i in 6:
+				from.append(at + Vector3(-14, 4, -9 + i))
+			crowd.volleys._patches.append({"zone": zone, "left": 0.5 + 0.3 * k, "warn": 1.4, "at": at, "company": null, "rank": 0, "first": k, "from": from, "loosed": true, "seed": 91 * k + 7})
+		await _wait(0.42)
+		await _shot("ink_%s" % key, 1.0, 1920)
+		await _wait(2.4)
+	settings.call("set_value", "enemy_ink", "verdigris")
+	var sheet := CanvasLayer.new()
+	sheet.layer = 120
+	get_tree().root.add_child(sheet)
+	var panel: Node = (load("res://scenes/ui/settings_panel.tscn") as PackedScene).instantiate()
+	sheet.add_child(panel)
+	for k in 2:
+		await _wait(0.4)
+		await _shot("ink_settings_%d" % k)
+		(panel._inks["smalt"] as Button).grab_focus()
+		(panel._inks["smalt"] as Button).pressed.emit()
+	sheet.queue_free()
+	settings.call("set_value", "enemy_ink", "verdigris")
+	_hold_still(false)
 
 
 ## The Plague Doctor's burning flask, beside the Lead Rat.

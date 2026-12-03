@@ -3,8 +3,8 @@
 ## one row per setting of the Settings autoload.
 ##
 ## Rows: Screen shake (slider 0-100%), Damage numbers (toggle), Reduce motion
-## (toggle), HUD size (slider 80-140%), Effects (Full / Reduced), Fullscreen
-## (toggle), then Back. Every
+## (toggle), HUD size (slider 80-140%), Effects (Full / Reduced), Enemy ink (a
+## button per pigment), Fullscreen (toggle), then Back. Every
 ## change goes through Settings.set_value(); Back, B or Esc emits `closed` and
 ## frees the panel. Works while the tree is paused (process_mode always) and
 ## is fully navigable with the d-pad / stick / arrows (left / right move a
@@ -15,12 +15,15 @@ extends Control
 signal closed
 
 const ROW_W := 460.0
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 var _settings: Node
 var _rows: Array[Control] = []
 var _values := {}               # key -> Label showing the value
 var _controls := {}             # key -> Range / Button
 var _choices := {}              # key -> [label for 0, label for 1] (two-way int settings)
+var _inks := {}                 # pigment -> Button
+var _ink_name: Label
 var _back: Button
 var _closing := false
 
@@ -89,6 +92,7 @@ func _build() -> void:
 	_slider_row(box, "HUD size", "hud_scale", 0.8, 1.4, 0.05)
 	_toggle_row(box, "Effects", "effects_level")
 	_choices["effects_level"] = ["Reduced", "Full"]
+	_ink_row(box, "Enemy ink")
 	if not OS.has_feature("web"):
 		_toggle_row(box, "Fullscreen", "fullscreen")
 
@@ -116,7 +120,11 @@ func _build() -> void:
 		c.focus_neighbor_bottom = c.get_path_to(_rows[posmod(i + 1, _rows.size())])
 		c.focus_previous = c.focus_neighbor_top
 		c.focus_next = c.focus_neighbor_bottom
-		if c is Button:
+		if c in _inks.values():
+			for b: Button in _inks.values():
+				b.focus_neighbor_top = b.get_path_to(_rows[posmod(i - 1, _rows.size())])
+				b.focus_neighbor_bottom = b.get_path_to(_rows[posmod(i + 1, _rows.size())])
+		elif c is Button:
 			c.focus_neighbor_left = c.get_path_to(c)
 			c.focus_neighbor_right = c.get_path_to(c)
 
@@ -168,6 +176,36 @@ func _toggle_row(parent: Control, text: String, key: String) -> void:
 	_rows.append(b)
 
 
+## The pigments of Endless, each a block of itself; the chosen one's name beside them.
+func _ink_row(parent: Control, text: String) -> void:
+	var row := _row(parent, text)
+	_ink_name = UiKit.label("", UiKit.SIZE_BODY)
+	row.add_child(_ink_name)
+	var first: Button
+	for key: String in EnemyInk.INKS:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(30, 30)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.tooltip_text = EnemyInk.INKS[key][0]
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			var block := StyleBoxFlat.new()
+			block.bg_color = EnemyInk.INKS[key][1]
+			block.border_color = UiKit.AMBER.darkened(0.25) if state == "focus" else UiKit.INK
+			block.draw_center = state != "focus"
+			block.set_border_width_all(3 if state == "focus" else 1)
+			b.add_theme_stylebox_override(state, block)
+		b.pressed.connect(_apply.bind("enemy_ink", key))
+		b.mouse_entered.connect(b.grab_focus)
+		row.add_child(b)
+		_inks[key] = b
+		if first:
+			b.focus_neighbor_left = b.get_path_to(_inks.values()[-2])
+			_inks.values()[-2].focus_neighbor_right = _inks.values()[-2].get_path_to(b)
+		else:
+			first = b
+	_rows.append(first)
+
+
 func _rule() -> Control:
 	var r := ColorRect.new()
 	r.color = Color(UiKit.INK, 0.6)
@@ -215,6 +253,12 @@ func _value(key: String) -> Variant:
 
 
 func _sync() -> void:
+	var chosen: Variant = _value("enemy_ink")
+	_ink_name.text = EnemyInk.INKS[chosen][0] if chosen != null else "—"
+	for key: String in _inks:
+		(_inks[key] as Button).disabled = chosen == null
+		var block := (_inks[key] as Button).get_theme_stylebox("normal") as StyleBoxFlat
+		block.set_border_width_all(4 if key == chosen else 1)
 	for key: String in _controls:
 		var v: Variant = _value(key)
 		var c: Control = _controls[key]

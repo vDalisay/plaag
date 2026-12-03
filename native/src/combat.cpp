@@ -1,6 +1,7 @@
 #include "combat.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace plaag {
 
@@ -243,6 +244,7 @@ int knockback_circle(SimCore &c, float fx, float fz, float radius, float strengt
 			r.knock_vx[i] = nx * spd;
 			r.knock_vz[i] = nz * spd;
 			r.knock_t[i] = KNOCK_TIME;
+			r.air_len[i] = 0.0f;
 			if (r.state[i] == FEED) {
 				r.state[i] = FOLLOW;
 				r.corpse[i] = 0;
@@ -251,6 +253,67 @@ int knockback_circle(SimCore &c, float fx, float fz, float radius, float strengt
 		affected++;
 	}
 	return affected;
+}
+
+std::vector<std::pair<float, float>> blast(SimCore &c, float ax, float az, float core, int most, float ring, float strength,
+		float ahead_x, float ahead_z, float half) {
+	Rats &r = c.rats;
+	std::vector<std::pair<float, int>> near; // distance squared, id
+	for (int i = 0; i < r.count; i++) {
+		if (r.state[i] >= FUNNEL_IN) {
+			continue;
+		}
+		const float dx = r.pos_x[i] - ax;
+		const float dz = r.pos_z[i] - az;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 <= core * core && (half <= 0.0f || arc_contains(ax, az, ahead_x, 0.0f, ahead_z, core, half, 0.5f, r.pos_x[i], r.pos_z[i]))) {
+			near.push_back({ d2, r.id[i] });
+		}
+	}
+	std::vector<std::pair<float, float>> dead;
+	std::sort(near.begin(), near.end());
+	for (int k = 0; k < (int)near.size() && k < most; k++) {
+		const int i = r.index(near[k].second);
+		if (i < 0) {
+			continue;
+		}
+		dead.push_back({ r.pos_x[i], r.pos_z[i] });
+		kill_at(c, i);
+	}
+	for (int i = 0; i < r.count; i++) {
+		if (r.state[i] >= FUNNEL_IN) {
+			continue;
+		}
+		const float dx = r.pos_x[i] - ax;
+		const float dz = r.pos_z[i] - az;
+		const float d = std::sqrt(dx * dx + dz * dz);
+		if (d > ring || (half > 0.0f && !arc_contains(ax, az, ahead_x, 0.0f, ahead_z, ring, half, 0.5f, r.pos_x[i], r.pos_z[i]))) {
+			continue;
+		}
+		const float nx = d > 0.01f ? dx / d : std::sin(r.phase[i]);
+		const float nz = d > 0.01f ? dz / d : std::cos(r.phase[i]);
+		// The nearer the farther, and no two alike.
+		const float part = (1.0f - 0.75f * d / ring) * c.rng.range(0.75f, 1.15f);
+		r.air_h[i] = (0.35f + 0.22f * strength) * part;
+		r.air_len[i] = 0.32f + 0.55f * std::sqrt(std::fmax(0.0f, part) * strength / 9.0f);
+		// One in five goes over the others' heads.
+		if (c.rng.range(0.0f, 1.0f) < 0.2f) {
+			r.air_h[i] *= 2.3f;
+			r.air_len[i] *= 1.35f;
+		}
+		r.air_t[i] = 0.0f;
+		r.knock_t[i] = r.air_len[i];
+		r.knock_vx[i] = nx * strength * part / r.air_len[i];
+		r.knock_vz[i] = nz * strength * part / r.air_len[i];
+		// On its way it is turned from what threw it.
+		r.yaw[i] = std::atan2(nx, nz);
+		r.lunge_t[i] = INF;
+		if (r.state[i] == FEED) {
+			r.state[i] = FOLLOW;
+			r.corpse[i] = 0;
+		}
+	}
+	return dead;
 }
 
 int sweep_arc(SimCore &c, float ox, float oz, float dx, float dy, float dz, float radius,
@@ -276,6 +339,7 @@ int sweep_arc(SimCore &c, float ox, float oz, float dx, float dy, float dz, floa
 			r.knock_vx[i] = nx * spd;
 			r.knock_vz[i] = nz * spd;
 			r.knock_t[i] = KNOCK_TIME;
+			r.air_len[i] = 0.0f;
 		}
 		affected++;
 	}

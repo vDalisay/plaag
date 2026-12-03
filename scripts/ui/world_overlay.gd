@@ -22,6 +22,8 @@
 class_name WorldOverlay
 extends Control
 
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+
 signal landed(kind: String, amount: int)
 
 const BAR_SIZE := Vector2(30, 4)
@@ -260,7 +262,7 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 			draw_colored_polygon(sh, Color(UiKit.RED, 0.9))
 			draw_polyline(PackedVector2Array([c + Vector2(-3, -5), c + Vector2(1, 0), c + Vector2(3, 5)]), UiKit.PARCHMENT_LIGHT, 1.8, true)
 		else:
-			draw_colored_polygon(sh, UiKit.INK if towering else Color(0.24, 0.48, 0.26, 0.92))
+			draw_colored_polygon(sh, EnemyInk.mark() if towering else Color(0.24, 0.48, 0.26, 0.92))
 		draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.2, true)
 
 
@@ -472,7 +474,7 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 		tip += dir * 3.0 * sin(floorf(_time * 12.0) * 0.5)
 	# The cut arrow, with his head riding behind it.
 	draw_set_transform(tip, dir.angle())
-	Woodcut.draw(self, "arrow", Vector2(-13, -11) * 1.1, 1.1)
+	Woodcut.draw(self, "enemy_arrow" if EnemyInk.on else "arrow", Vector2(-13, -11) * 1.1, 1.1)
 	draw_set_transform(Vector2.ZERO)
 	var head := "doctor" if boss is PlagueDoctor else "catcher"
 	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
@@ -505,7 +507,7 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		if mark[2] and not UiKit.reduce_motion():
 			hop = 6.0 if int(_time * 6.0) % 2 else 0.0
 		draw_set_transform(tip + dir * hop, dir.angle())
-		Woodcut.draw(self, "arrow", Vector2(-13, -11) * 0.8, 0.8)
+		Woodcut.draw(self, "enemy_arrow", Vector2(-13, -11) * 0.8, 0.8)
 		draw_set_transform(Vector2.ZERO)
 		var kind: String = mark[1]
 		Woodcut.draw(self, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)

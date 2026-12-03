@@ -11,6 +11,9 @@ extends RefCounted
 const INK := "#191512"
 const BONE := "#fff1cf"
 const RED := "#98291f"
+## Printed in the enemy's ink, whichever that is (bone where nothing has one).
+const ENEMY := "enemy"
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const INK_COLOR := Color(INK)
 const BONE_COLOR := Color(BONE)
 const RED_COLOR := Color(RED)
@@ -26,12 +29,12 @@ const STAMPS := {
 	"catcher": [Vector2(31, 35), [
 		["M0 12 4 9 6 8 7 4 Q10 0 16 -1 L21 0 25 3 26 8 29 10 28 12 25 13 25 18 21 24 24 27 31 31 29 34 6 33 10 28 14 25 13 22 9 23 7 21 8 18 4 17 7 13Z", INK, 1.9],
 		["M2 11 Q14 5 25 8 L26 10 Q16 8 2 12Z M9 13 L19 11 15 13 12 13 10 15 8 16Z M9 18 L14 17 11 19 9 19Z M11 21 L19 16 17 20 14 22Z M13 30 L21 25 23 26 16 30Z", BONE, 0.0],
-		["M8 7 Q10 2 14 2 L12 3 10 6Z M19 2 L22 4 23 7 21 6Z M24 28 L27 31 23 30Z", BONE, 0.0]]],
+		["M8 7 Q10 2 14 2 L12 3 10 6Z M19 2 L22 4 23 7 21 6Z M24 28 L27 31 23 30Z M8.2 8.4 L24.4 6.2 24.8 8 8 10.4Z", ENEMY, 0.0]]],
 	"doctor": [Vector2(34, 35), [
 		["M1 10 4 8 8 8 9 2 Q12 -1 18 -1 L23 0 26 8 31 10 32 12 27 13 27 19 24 25 33 31 32 34 9 34 14 28 16 25 13 22 Q4 23 -5 31 Q-4 21 4 16 L9 13 3 12Z", INK, 1.9],
 		["M4 10 Q16 6 29 10 L28 11.4 Q16 8.2 4 11.2Z M13 15 Q17 12.4 18.6 16 Q17 19.4 13.6 17.8Z M-2 26 Q3 19.4 11 19 L11.4 20 Q4 21.4 -2 26Z M2 20 L8 17 5 19.4Z", BONE, 0.0],
 		["M14.8 15.6 L16.6 15.4 16.4 17 15 16.8Z", INK, 0.0],
-		["M11 6 Q12 2 15 1 L13 3Z M22 2 L23.4 6 22 5Z M17 32 L23 26 25 27.6 19 32Z", BONE, 0.0]]],
+		["M11 6 Q12 2 15 1 L13 3Z M22 2 L23.4 6 22 5Z M17 32 L23 26 25 27.6 19 32Z M9 6.6 L24.6 5.8 25 7.6 9 8.6Z", ENEMY, 0.0]]],
 	"bubo": [Vector2(6, 6), [["M0 3 1 0 4 0 6 2 5 5 2 6 0 5Z", RED, 1.5]]],
 	"bell_0": [Vector2(30, 32), [
 		["M0 22 3 18 Q4 8 11 7 L11 4 14 2 17 3 18 6 Q25 7 26 18 L30 21 30 23 1 25Z M11 26 L20 25 Q19 31 13 29Z", INK, 2.2],
@@ -71,10 +74,14 @@ const STAMPS := {
 	"archers": [Vector2(30, 32), [
 		["M7 0 Q27 5 27 16 Q27 28 7 32 L6 29 Q21 26 22 17 L9 17.6 4 22 0 22 3 17 0 11 4 11 9 14.6 22 15 Q20 6 6 3Z M24 12 L30 16 24 20Z", INK, 2.2],
 		["M10 3.4 Q22 7 24 14 L22.6 12 Q20 7 10 3.4Z M10 16 L21 16 10 16.8Z", BONE, 0.0],
-		["M1 12.4 L4 12.4 7.4 15.6 4.6 15.8Z M1.6 20.8 L4 20.8 7 17.6 4.6 17.2Z", RED, 0.0]]],
+		["M1 12.4 L4 12.4 7.4 15.6 4.6 15.8Z M1.6 20.8 L4 20.8 7 17.6 4.6 17.2Z", ENEMY, 0.0]]],
+	"enemy_arrow": [Vector2(26, 22), [
+		["M0 8 L12 7 11 0 Q19 6 26 11 Q18 15 11 22 L12 15 1 14 4 11Z", INK, 2.2],
+		["M3.4 9.8 L13.8 9 13.4 3.6 Q19 7.4 23 11 Q18.6 14 13.4 18.4 L13.8 13 4 12.4Z", ENEMY, 0.0]]],
 	"trebuchet": [Vector2(40, 34), [
 		["M0 33 L0 29 5 29 17 10 5 5 4 1 8 2 20 6 35 13 38 12 40 22 29 24 27 16 22 13.6 33 29 38 29 38 33Z M16 19 L12 29 26 29 19.6 16Z", INK, 2.2],
-		["M8 4 L18 8.4 17 9.4Z M30.6 17.4 L36.4 15.4 37 17.4 31.2 19.6Z M3 30.4 L35 30.4 35 31.2 3 31.2Z M8 27.6 L16 14.6 10.4 27.6Z", BONE, 0.0]]],
+		["M8 4 L18 8.4 17 9.4Z M3 30.4 L35 30.4 35 31.2 3 31.2Z M8 27.6 L16 14.6 10.4 27.6Z", BONE, 0.0],
+		["M29.4 17.4 L37.2 14.4 38.6 20.8 30.4 22.4Z", ENEMY, 0.0]]],
 	"flame_0": [Vector2(15, 24), [["M3 20 Q-1 16 3 10 L9 3 10 0 Q15 8 12 14 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 14 9 10 L8 14Z", BONE, 0.0]]],
 	"flame_1": [Vector2(15, 24), [["M3 20 Q-1 15 4 9 L8 4 11 -2 Q14 8 12 14 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 13 8.6 8 L8 14Z", BONE, 0.0]]],
 	"flame_2": [Vector2(15, 24), [["M3 20 Q0 16 3 11 L6 6 6 1 Q14 8 12 15 L7 20 6 24 3 24Z", INK, 1.45], ["M5 17 Q5 14 8 11 L8 14Z", BONE, 0.0]]],
@@ -144,7 +151,7 @@ static func raster(box: Vector2, layers: Array, px: float) -> ImageTexture:
 	for l: Array in layers:
 		if float(l[2]) > 0.0:
 			svg.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%.3f" stroke-linejoin="round" fill-rule="evenodd"/>' % [l[0], BONE, BONE, float(l[2]) * 2.0])
-		svg.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [l[0], l[1]])
+		svg.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [l[0], hex(l[1])])
 	svg.append("</svg>")
 	var img := Image.new()
 	if img.load_svg_from_string("".join(svg), px) != OK:
@@ -152,6 +159,10 @@ static func raster(box: Vector2, layers: Array, px: float) -> ImageTexture:
 	img.fix_alpha_edges()
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static func hex(fill: String) -> String:
+	return ("#" + EnemyInk.bright().to_html(false) if EnemyInk.on else BONE) if fill == ENEMY else fill
 
 
 ## Screen pixels per unit of `ci`'s own drawing space.
@@ -164,7 +175,7 @@ static func _blit(ci: CanvasItem, key: String, box: Vector2, layers: Array, at: 
 	# Quantised, so a scale tween reuses a few rasters instead of one per frame.
 	# Rounded up, so a stamp is never stretched.
 	var px := ceilf(maxf(0.25, pixel_scale(ci) * s) * 4.0 - 0.02) / 4.0
-	var id := "%s@%.2f" % [key, px]
+	var id := "%s@%.2f%s" % [key, px, EnemyInk.current if EnemyInk.on else ""]
 	var tex: Texture2D = _cache.get(id)
 	if tex == null:
 		if _cache.size() > 400:

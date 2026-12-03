@@ -27,5 +27,5 @@ func _finish_flask() -> void:
 	get_parent().add_child(fire)
 	var colony := get_tree().get_first_node_in_group("colony") as Colony
 	if colony:
-		colony.hit_rats_in_circle(_flask_at, flask_radius, false, 2.0)
+		Impact.boom(colony, _flask_at, flask_radius, flask_radius + 1.8, 6.0, 2.0)
 	Vfx.play(get_tree(), &"torch_impact", _flask_at, Vector3.ZERO, flask_radius)

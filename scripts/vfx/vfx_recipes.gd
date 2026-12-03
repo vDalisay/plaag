@@ -11,6 +11,7 @@ extends RefCounted
 const Particles := preload("res://scripts/vfx/vfx_particles.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const A := Areas.Kind
 const C := Particles.Life
 
@@ -45,7 +46,7 @@ const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 
 ## How far each kind is brought towards the camera (vfx_layers.gd); everything
 ## else lies over the dead and the rats.
 const LIFT := {
-	&"endless_rupture": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS,
+	&"endless_rupture": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS, &"foe_blow": Layers.OVER_ROOFS, &"foe_ward": Layers.OVER_ROOFS,
 	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
 	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
 	&"incense": Layers.OVER_ROOFS, &"house_miasma": Layers.OVER_CROWD, &"ext_beaten": Layers.OVER_ROOFS,
@@ -71,12 +72,12 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
-	&"endless_crater": 3.0, &"endless_cow": 4.6, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
+	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
 	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0,
 }
@@ -119,6 +120,11 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				var outward := _rand_flat()
 				_puff(pos + Vector3.UP * 0.2 + outward * scale * 0.4, outward * 3.0 + Vector3.UP * 1.6, 0.2, 0.40, RED if i % 2 else RED_SOFT, 5.0, 1.5)
 		&"endless_cow": _cow_lands(pos, scale)
+		&"foe_blow": _foe_blow(pos, dir, scale, int(extra))
+		&"foe_ward":
+			areas.add(A.RUPTURE, pos, scale, 0.6, EnemyInk.mark_or(Areas.RED), Vector3.ZERO, 0.0, true)
+			areas.add(A.TICKS, pos, scale * 1.3, 0.4, EnemyInk.mark_or(Areas.RED))
+			_dust_ring(pos, _n(10), 0.8, scale, Vector2(0.16, 0.26), 0.5)
 		&"endless_toll":
 			areas.add(A.TOLL, pos, scale, 0.75)
 			_dust_ring(pos, _n(10), scale * 0.5, scale * 1.2, Vector2(0.16, 0.26), 0.4)
@@ -169,12 +175,12 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"flame": _flame(pos, scale)
 		&"torch_impact":
 			_flame(pos, scale)
-			areas.add(A.RUPTURE, pos, scale, 0.5)
+			areas.add(A.RUPTURE, pos, scale, 0.5, EnemyInk.mark_or(Areas.RED))
 		&"smoke": _smoke(pos, scale)
 		&"fire_test": _fire_test(pos)
 		&"cat_pounce": _dust_ring(pos, _n(5), 0.2, 1.6, Vector2(0.12, 0.18), 0.5)
 		&"trap_snap":
-			areas.add(A.STAR, pos, 1.1, 0.26)
+			areas.add(A.STAR, pos, 1.1, 0.26, EnemyInk.mark_or(Areas.RED))
 			_star(pos + Vector3(0, 0.35, 0), _n(7), 0.4, 0.3)
 		&"herb": _herb(pos, scale)
 		&"heal": _heal(pos)
@@ -279,7 +285,7 @@ func _cleanse_deflect(pos: Vector3) -> void:
 	for i in _n(4):
 		var o := _rand_flat()
 		_pe(c + o * 0.35, o * randf_range(1.2, 2.0) + Vector3.UP * 0.8, Vector3.ONE * 0.09, 0.38, C.DROP,
-			GREEN_SOFT if i % 2 == 0 else PALE, 1.5, 1.8)
+			_sage(true) if i % 2 == 0 else PALE, 1.5, 1.8)
 
 
 ## Dramatic crimson break when the Colony overwhelms an Exterminator's Cleanse.
@@ -433,6 +439,38 @@ func _cow_lands(pos: Vector3, scale: float) -> void:
 		_drop(pos + Vector3.UP * 0.5 + out * scale * 0.2, out * randf_range(2.5, 7.0) + Vector3.UP * randf_range(3.0, 6.5), randf_range(0.12, 0.24), randf_range(0.5, 0.75), BLOOD if i % 3 else PALE)
 
 
+## A heavy blow of the enemy's (Impact): a crater in his ink, and what it made of
+## the Colony in red, smeared the way it fell. `core` is what it killed within.
+func _foe_blow(pos: Vector3, ahead: Vector3, core: float, dead: int) -> void:
+	var ink := EnemyInk.mark_or(Areas.RED)
+	if core < 1.0:
+		areas.add(A.STAR, pos, core * 1.5, 0.2, ink)
+		_dust_ring(pos, _n(4), core * 0.5, core * 3.0, Vector2(0.12, 0.18), 0.4)
+	elif ahead != Vector3.ZERO:
+		areas.add(A.SWIPE, pos, core, 0.32, ink, ahead, 1.05)
+		_dust_ring(pos, _n(8), core * 0.6, core * 1.4, Vector2(0.16, 0.26), 0.5)
+	else:
+		areas.add(A.CRATER, pos, core, 0.55 + 0.12 * core, ink)
+		areas.add(A.STAR, pos, core * 0.75, 0.2, Areas.BONE)
+		_dust_ring(pos, _n(roundi(4.0 + 3.0 * core)), core * 0.4, core * 2.0, Vector2(0.18, 0.2 + 0.07 * core), 0.55)
+		mark(&"crack", pos, randf() * TAU, core * 0.8, 7.0, 0.06)
+		for i in _n(roundi(2.5 * core)):
+			var out := _rand_flat()
+			_se(pos + out * core * 0.2 + Vector3.UP * 0.3, out * randf_range(2.5, 3.0 + 1.6 * core) + Vector3.UP * randf_range(2.5, 3.5 + 1.4 * core),
+				Vector3(0.14, 0.11, randf_range(0.25, 0.5)), randf_range(0.5, 0.75), C.DROP, INK if i % 3 else PALE2, 15.0, 0.4, out, _ground(pos) + 0.03)
+	if dead <= 0:
+		return
+	var wet := clampf(dead / 30.0, 0.15, 1.0)
+	var way := ahead if ahead != Vector3.ZERO else _rand_flat()
+	var middle := pos + ahead * core * 0.55
+	if dead > 5:
+		areas.add(A.SPLASH, middle, core * (0.45 + 0.35 * wet), 0.45, BLOOD, way)
+	for i in _n(roundi(3.0 + 8.0 * wet)):
+		var out := _rand_flat()
+		_drop(middle + Vector3.UP * 0.3 + out * core * 0.3, out * randf_range(1.5, 3.0 + core) + Vector3.UP * randf_range(1.5, 3.5),
+			randf_range(0.08, 0.16), randf_range(0.4, 0.6), BLOOD if i % 3 else INK)
+
+
 ## The last of a body is eaten: a burst of scraps where it lay.
 func _gnawed(pos: Vector3, scale: float) -> void:
 	for i in _n(6):
@@ -487,15 +525,15 @@ func _giant_land(pos: Vector3, fwd: Vector3, size: float) -> void:
 
 
 func _stomp(pos: Vector3, radius: float) -> void:
-	areas.add(A.CRATER, pos, radius, 0.5)
+	areas.add(A.CRATER, pos, radius, 0.5, EnemyInk.mark_or(Areas.RED))
 	_dust_ring(pos, _n(9), radius * 0.45, radius * 2.6, Vector2(0.18, 0.26), 0.55)
 	mark(&"crack", pos, randf() * TAU, radius * 0.85, 6.0, 0.06)
 
 
 ## Club: an ink impact star of spikes, dust, and a wider crack.
 func _club(pos: Vector3, radius: float) -> void:
-	areas.add(A.CRATER, pos, radius, 0.55)
-	areas.add(A.STAR, pos, radius * 0.8, 0.22)
+	areas.add(A.CRATER, pos, radius, 0.55, EnemyInk.mark_or(Areas.RED))
+	areas.add(A.STAR, pos, radius * 0.8, 0.22, EnemyInk.mark_or(Areas.RED))
 	_dust_ring(pos, _n(7), radius * 0.4, radius * 2.2, Vector2(0.2, 0.28), 0.55)
 	mark(&"crack", pos, randf() * TAU, radius * 1.0, 7.0, 0.05)
 
@@ -505,7 +543,7 @@ func _club(pos: Vector3, radius: float) -> void:
 func _broom(origin: Vector3, fwd: Vector3, radius: float, arc_deg: float) -> void:
 	var half := deg_to_rad(arc_deg) * 0.5
 	var base := atan2(fwd.x, fwd.z)
-	areas.add(A.SWIPE, origin, radius, 0.3, Areas.BONE, fwd, half)
+	areas.add(A.SWIPE, origin, radius, 0.3, EnemyInk.mark_or(Areas.BONE), fwd, half)
 	var n := _n(9)
 	for i in n:
 		var a := base + lerpf(-half, half, float(i) / float(maxi(n - 1, 1)))
@@ -543,6 +581,11 @@ func _fire_test(pos: Vector3) -> void:
 
 
 # ---------------------------------------------------------------------- doctor
+## His herbs: sage, and in Endless the enemy's ink.
+func _sage(soft: bool) -> Color:
+	return EnemyInk.solid_or(GREEN_SOFT if soft else GREEN)
+
+
 ## Sage herb smoke swirling round the Plague Doctor's cleanse aura.
 func _herb(centre: Vector3, radius: float) -> void:
 	var a := randf() * TAU
@@ -550,26 +593,26 @@ func _herb(centre: Vector3, radius: float) -> void:
 	var o := Vector3(cos(a), 0.0, sin(a))
 	var tangent := Vector3(-sin(a), 0.0, cos(a))
 	_puff(Vector3(centre.x, randf_range(0.4, 1.2), centre.z) + o * r, tangent * randf_range(1.2, 1.8) + Vector3.UP * 0.25 - o * 0.25,
-		randf_range(0.18, 0.26), randf_range(0.8, 1.0), GREEN_SOFT if randf() < 0.6 else GREEN, 0.0, 0.3)
+		randf_range(0.18, 0.26), randf_range(0.8, 1.0), _sage(randf() < 0.6), 0.0, 0.3)
 
 
 ## Green flecks rising from a cleansed townsperson.
 func _heal(pos: Vector3) -> void:
 	for i in _n(4):
 		_pe(Vector3(pos.x, 0.9, pos.z) + _rand_flat() * 0.3, Vector3.UP * randf_range(0.9, 1.5) + _rand_flat() * 0.2,
-			Vector3.ONE * randf_range(0.06, 0.09), randf_range(0.6, 0.8), C.DROP, GREEN, -0.5, 1.0)
+			Vector3.ONE * randf_range(0.06, 0.09), randf_range(0.6, 0.8), C.DROP, _sage(false), -0.5, 1.0)
 
 
 ## The cleanse pulse: a ring of green puffs racing out to `radius` in `t` s.
 func _cleanse_pulse(pos: Vector3, radius: float, t: float) -> void:
-	areas.add(A.CROSSES, pos, radius, t + 0.25, Areas.SAGE if not v.call("is_four_inks") else Areas.BONE)
+	areas.add(A.CROSSES, pos, radius, t + 0.25, EnemyInk.mark_or(Areas.SAGE))
 	var n := _n(clampi(roundi(radius * 4.0), 8, 24))
 	var start := 0.6
 	for i in n:
 		var a := TAU * float(i) / float(n) + randf() * 0.12
 		var o := Vector3(cos(a), 0.0, sin(a))
 		_pe(Vector3(pos.x, 0.25, pos.z) + o * start, o * (radius - start) / t, Vector3.ONE * randf_range(0.22, 0.3),
-			t + 0.2, C.DROP, GREEN_SOFT if i % 2 == 0 else GREEN)
+			t + 0.2, C.DROP, _sage(i % 2 == 0))
 
 
 ## The Lead Rat's Miasma: a ring of sickly red-sepia drops rushing out to
@@ -591,7 +634,7 @@ func _miasma_pulse(pos: Vector3, radius: float, t: float) -> void:
 
 ## Censer trail: a small pale-green wisp where the censer swings.
 func _incense_trail(pos: Vector3) -> void:
-	_puff(pos, Vector3.UP * 0.35 + _rand_flat() * 0.15, randf_range(0.08, 0.12), 0.5, GREEN_SOFT if randf() < 0.5 else PALE, 0.0, 1.0)
+	_puff(pos, Vector3.UP * 0.35 + _rand_flat() * 0.15, randf_range(0.08, 0.12), 0.5, _sage(true) if randf() < 0.5 else PALE, 0.0, 1.0)
 
 
 ## The incense cloud bursts: pale and sage puffs billowing up, an ink rim.
@@ -600,13 +643,13 @@ func _incense(pos: Vector3, radius: float) -> void:
 		var o := _rand_flat()
 		var r := radius * randf_range(0.1, 0.75)
 		_puff(Vector3(pos.x, 0.3, pos.z) + o * r, o * 0.8 + Vector3.UP * randf_range(0.4, 0.8), randf_range(0.36, 0.5),
-			randf_range(0.8, 1.0), PALE if i % 3 != 0 else GREEN_SOFT, 0.0, 1.0)
-	areas.add(A.CLOUD, pos, radius, 0.9, Areas.SAGE if not v.call("is_four_inks") else Areas.BONE)
+			randf_range(0.8, 1.0), PALE if i % 3 != 0 else _sage(true), 0.0, 1.0)
+	areas.add(A.CLOUD, pos, radius, 0.9, EnemyInk.mark_or(Areas.SAGE))
 
 
 # ---------------------------------------------------------------------- arrivals, houses
 func _ext_arrive(pos: Vector3) -> void:
-	areas.add(A.TOLL, pos, 4.5, 0.8)
+	areas.add(A.TOLL, pos, 4.5, 0.8, EnemyInk.mark_or(Areas.RED))
 	_dust_ring(pos, _n(12), 0.5, 3.0, Vector2(0.26, 0.36), 0.8)
 	v.call("disturb", pos, 8.0)
 

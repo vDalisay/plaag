@@ -751,6 +751,12 @@ func hit_followers_in_circle(center: Vector3, radius: float, pups_only := false,
 	return hits
 
 
+## After a strike on the sim itself (Impact): the dead are counted and shown.
+func settle() -> void:
+	if _apply_sim_events():
+		_emit_counts_changed()
+
+
 func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0) -> int:
 	var hits := hit_followers_in_circle(center, radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):

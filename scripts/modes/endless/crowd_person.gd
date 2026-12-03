@@ -44,6 +44,8 @@ var warned := 0.0               # shout mark left
 var door: House                 # on their way in or out
 var inward := false
 var hidden_left := 0.0          # indoors until
+var flight := 0.0               # thrown: how long they are in the air
+var flown := 0.0                # and since when (the Crowd's clock)
 var bitten_at := -10.0          # when their Infection began
 var perch := Vector3.ZERO       # drawn so far from where they are: on a roof
 

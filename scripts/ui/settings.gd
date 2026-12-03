@@ -6,9 +6,11 @@
 ## grace period stops it flickering when a resting stick drifts.
 ##
 ## Everything reads these by property name; `changed` fires after any set().
-## Debug: --reduce-motion, --no-numbers, --pad and --effects=reduced|full
+## Debug: --reduce-motion, --no-numbers, --pad, --enemy-ink=name and --effects=reduced|full
 ## force those for the session (not saved), for screenshots.
 extends Node
+
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 signal changed
 signal device_changed(device: int)
@@ -33,6 +35,8 @@ var hud_scale := 1.0
 ## World effects (VFX pass): 1 = Full, 0 = Reduced (half the particles, no
 ## flies, run dust or ambient mist).
 var effects_level := 1
+## The pigment of everything the enemy does in Endless (EnemyInk.INKS).
+var enemy_ink := EnemyInk.FIRST
 
 var last_device: int = Device.KEYBOARD_MOUSE
 
@@ -55,6 +59,9 @@ func _ready() -> void:
 		if a.begins_with("--effects="):
 			effects_level = 0 if a.trim_prefix("--effects=") == "reduced" else 1
 			_session_overrides["effects_level"] = effects_level
+		elif a.begins_with("--enemy-ink="):
+			enemy_ink = a.trim_prefix("--enemy-ink=")
+	EnemyInk.choose(enemy_ink)
 	_apply_window()
 
 
@@ -88,13 +95,15 @@ func set_value(key: String, value: Variant) -> void:
 	_session_overrides.erase(key)
 	if key == "fullscreen":
 		_apply_window()
+	elif key == "enemy_ink":
+		EnemyInk.choose(enemy_ink)
 	save_settings()
 	changed.emit()
 
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level"]:
+	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink"]:
 		cfg.set_value("settings", key, get(key))
 	cfg.save(PATH)
 
@@ -109,6 +118,9 @@ func load_settings() -> void:
 	fullscreen = bool(cfg.get_value("settings", "fullscreen", fullscreen))
 	hud_scale = clampf(float(cfg.get_value("settings", "hud_scale", hud_scale)), 0.8, 1.4)
 	effects_level = clampi(int(cfg.get_value("settings", "effects_level", effects_level)), 0, 1)
+	enemy_ink = str(cfg.get_value("settings", "enemy_ink", enemy_ink))
+	if not EnemyInk.INKS.has(enemy_ink):
+		enemy_ink = EnemyInk.FIRST
 
 
 func _apply_window() -> void:

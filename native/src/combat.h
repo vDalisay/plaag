@@ -3,6 +3,8 @@
 // queries. Deaths are queued as events for the Colony to apply.
 #pragma once
 
+#include <utility>
+
 #include "sim_core.h"
 
 namespace plaag {
@@ -36,6 +38,9 @@ int hit_circle(SimCore &c, float cx, float cz, float radius, bool pups_only, flo
 int hit_arc(SimCore &c, float ox, float oz, float dx, float dy, float dz, float radius,
 		float half, float feet, bool pups_only, float damage);
 int knockback_circle(SimCore &c, float fx, float fz, float radius, float strength, bool kill_pups, float pup_damage);
+// Only within half of (dx, dz) when half > 0.
+std::vector<std::pair<float, float>> blast(SimCore &c, float ax, float az, float core, int most, float ring, float strength,
+		float dx, float dz, float half);
 int sweep_arc(SimCore &c, float ox, float oz, float dx, float dy, float dz, float radius,
 		float half, float feet, float strength, float pup_damage);
 bool hit_one_near(SimCore &c, float ax, float az, float radius, float damage);

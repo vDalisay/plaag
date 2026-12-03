@@ -386,6 +386,9 @@ int ColonySim::add_rat(bool pup, const Vector3 &position) {
 	r.knock_t[i] = 0.0f;
 	r.knock_vx[i] = 0.0f;
 	r.knock_vz[i] = 0.0f;
+	r.air_t[i] = 0.0f;
+	r.air_len[i] = 0.0f;
+	r.air_h[i] = 0.0f;
 	r.lunge_t[i] = INF;
 	r.spawn_pop[i] = pup ? 0.34f : 0.24f;
 	r.phase[i] = core.rng.randf() * TAU;
@@ -592,6 +595,14 @@ int ColonySim::knockback_circle(const Vector3 &from, float radius, float strengt
 	return plaag::knockback_circle(core, (float)from.x, (float)from.z, radius, strength, kill_pups, pup_damage);
 }
 
+PackedVector3Array ColonySim::blast(const Vector3 &at, float core, int most, float ring, float strength, const Vector3 &ahead, float half) {
+	PackedVector3Array out;
+	for (const auto &p : plaag::blast(this->core, (float)at.x, (float)at.z, core, most, ring, strength, (float)ahead.x, (float)ahead.z, half)) {
+		out.push_back(Vector3(p.first, 0.0f, p.second));
+	}
+	return out;
+}
+
 bool ColonySim::hit_one_near(const Vector3 &at, float radius, float damage) {
 	return plaag::hit_one_near(core, (float)at.x, (float)at.z, radius, damage);
 }
@@ -698,6 +709,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("hit_circle", "center", "radius", "pups_only", "damage"), &ColonySim::hit_circle, DEFVAL(false), DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("hit_arc", "origin", "dir", "radius", "half_angle", "feet_radius", "pups_only", "damage"), &ColonySim::hit_arc, DEFVAL(false), DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("sweep_arc", "origin", "dir", "radius", "half_angle", "feet_radius", "strength", "pup_damage"), &ColonySim::sweep_arc, DEFVAL(1.0));
+	ClassDB::bind_method(D_METHOD("blast", "at", "core", "most", "ring", "strength", "ahead", "half"), &ColonySim::blast, DEFVAL(Vector3()), DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("knockback_circle", "from", "radius", "strength", "kill_pups", "pup_damage"), &ColonySim::knockback_circle, DEFVAL(true), DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("hit_one_near", "at", "radius", "damage"), &ColonySim::hit_one_near, DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("sample_adult_positions", "max_out"), &ColonySim::sample_adult_positions, DEFVAL(64));

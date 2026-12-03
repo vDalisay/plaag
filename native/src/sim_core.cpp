@@ -30,6 +30,9 @@ void Rats::grow(int new_cap) {
 	knock_t.resize(cap);
 	knock_vx.resize(cap);
 	knock_vz.resize(cap);
+	air_t.resize(cap);
+	air_len.resize(cap);
+	air_h.resize(cap);
 	lunge_t.resize(cap);
 	spawn_pop.resize(cap);
 	phase.resize(cap);
@@ -90,6 +93,9 @@ void Rats::copy(int from, int to) {
 	knock_t[to] = knock_t[from];
 	knock_vx[to] = knock_vx[from];
 	knock_vz[to] = knock_vz[from];
+	air_t[to] = air_t[from];
+	air_len[to] = air_len[from];
+	air_h[to] = air_h[from];
 	lunge_t[to] = lunge_t[from];
 	spawn_pop[to] = spawn_pop[from];
 	phase[to] = phase[from];

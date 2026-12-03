@@ -54,6 +54,8 @@ uniform vec4 pal_black : source_color = vec4(0.071, 0.055, 0.051, 1.0);
 uniform vec4 pal_cream : source_color = vec4(0.851, 0.796, 0.678, 1.0);
 uniform vec4 pal_red : source_color = vec4(0.561, 0.106, 0.082, 1.0);
 uniform vec4 pal_fourth : source_color = vec4(0.282, 0.251, 0.224, 1.0);
+// The enemy's ink. World meshes are cut in EnemyInk.KEY, whatever the player chose.
+uniform vec4 pal_enemy : source_color = vec4(0.09, 0.47, 0.39, 1.0);
 // Tone thresholds on a darkened value: black | fourth | cream, with hatched seams.
 // The page works in linear light; 1/2.2 puts the thresholds on display brightness.
 uniform float pal_gamma = 0.4545;
@@ -231,6 +233,11 @@ void fragment() {
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);
 		inked = mix(inked, pal_red.rgb, is_red);
+		// The key has next to no red in it, which nothing else in the street has. Read from the
+		// street itself: paper and Decay would warm it. Contours still cut through.
+		float cool = max(scene.g, scene.b);
+		float is_enemy = step(0.035, cool) * step(scene.r, cool * 0.13) * step(scene.b * 0.8, scene.g) * step(ink, 0.5);
+		inked = mix(inked, pal_enemy.rgb, is_enemy);
 		color = mix(color, inked, palette_mix);
 	}
 

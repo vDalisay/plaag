@@ -9,6 +9,7 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const CutFigures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Meshes := preload("res://scripts/modes/endless/trebuchet_meshes.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 const FROM := 240.0             # seconds
 const MOST := 2
 const CREW := 7
@@ -30,8 +31,8 @@ const ARC := [[38.0, 0.0], [36.0, -6.0], [22.0, -30.0], [-8.0, -75.0], [-48.0, -
 const REST := -80.0
 const COCKED := 38.0
 const SLING := 2.5
-## shot -> [radius, damage]
-const SHOTS := {"boulder": [3.3, 2.0], "barrel": [2.7, 1.0], "hive": [2.3, 0.5]}
+## shot -> [radius, damage to the Lead Rat, how far it throws, and how hard]
+const SHOTS := {"boulder": [3.3, 2.0, 6.2, 9.0], "barrel": [2.7, 1.0, 4.6, 6.0], "hive": [2.3, 0.5, 3.4, 2.5]}
 const BURN := 5.0
 const SWARM := 6.5              # seconds a swarm follows the Lead Rat
 const SWARM_PACE := 2.9
@@ -379,19 +380,19 @@ func _land(f: Dictionary) -> void:
 	var radius: float = spec[0]
 	if f.zone:
 		_give_back(f.zone)
-	crowd.colony.hit_rats_in_circle(at, radius, false, float(spec[1]) + floorf(late() / 3.0))
+	var ring: float = spec[2]
+	Impact.boom(crowd.colony, at, radius, ring, spec[3], float(spec[1]) + floorf(late() / 3.0), -1 if f.shot != "hive" else 1 + crowd.colony.sim.rat_count() / 40)
 	_crush(at, radius, 15.0 if f.shot == "boulder" else 9.0)
+	if f.shot != "hive":
+		crowd.fling(at, ring + 0.6, float(spec[3]))
 	_batter(at, radius)
 	for e in engines:
 		if e.phase != DOWN and e.at.distance_to(at) < radius + 1.5:
 			_wreck(e)
 	if figures:
 		InkEffects.mark(get_tree(), &"crack", at, float(f.yaw), radius * 0.5, 6.0)
-		InkEffects.play(get_tree(), &"endless_cow" if f.shot == "boulder" else &"endless_crater", at, Vector3.ZERO, radius)
-		if crowd.in_sight(at, 3.0):
-			GameFeel.shake_camera(get_tree(), 0.38 if f.shot == "boulder" else 0.22)
-			if f.shot == "boulder":
-				GameFeel.hitstop(get_tree(), 0.05, 0.2, 1)
+		if f.shot == "boulder":
+			InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, radius * 0.8)
 	match f.shot:
 		"boulder":
 			_wrecks.append({"key": "boulder", "at": at + Vector3(0, 0.4, 0), "t": 0.0, "keep": 9.0, "turn": Basis.from_euler(Vector3(1.2, f.yaw, 0.4)).scaled(Vector3.ONE * 1.7)})
@@ -528,6 +529,7 @@ func _come_down(e: Trebuchet, delta: float) -> void:
 			e.steps += 1
 			var at := _beside(e, [1.6, -3.0, 0.0][blow[0]], 0.0)
 			_crush(at, blow[2], 10.0)
+			Impact.boom(crowd.colony, at, float(blow[2]) * 0.6, float(blow[2]) + 1.0, 4.0, 0.0, 0)
 			if figures:
 				InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, blow[2])
 				InkEffects.mark(get_tree(), &"crack", at, e.fell, blow[2] * 0.45, 5.0)

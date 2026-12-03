@@ -116,6 +116,9 @@ public:
 	int hit_circle(const Vector3 &center, float radius, bool pups_only, float damage);
 	int hit_arc(const Vector3 &origin, const Vector3 &dir, float radius, float half_angle, float feet_radius, bool pups_only, float damage);
 	int sweep_arc(const Vector3 &origin, const Vector3 &dir, float radius, float half_angle, float feet_radius, float strength, float pup_damage);
+	// A heavy blow: kills the nearest rats within `core` (`most` at most; returns where they
+	// were) and throws the others within `ring` through the air, the nearest `strength` metres.
+	PackedVector3Array blast(const Vector3 &at, float core, int most, float ring, float strength, const Vector3 &ahead, float half);
 	int knockback_circle(const Vector3 &from, float radius, float strength, bool kill_pups, float pup_damage);
 	bool hit_one_near(const Vector3 &at, float radius, float damage);
 	PackedVector3Array sample_adult_positions(int max_out);

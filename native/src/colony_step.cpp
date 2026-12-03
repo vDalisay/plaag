@@ -170,7 +170,11 @@ void step_colony(SimCore &c, float delta) {
 
 		if (r.knock_t[i] > 0.0f) {
 			knock_slide(c, f, i, step_dt);
-			pack_plain(c, i, r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE);
+			if (r.air_len[i] > 0.0f) {
+				pack_thrown(c, i, r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE);
+			} else {
+				pack_plain(c, i, r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE);
+			}
 			continue;
 		}
 

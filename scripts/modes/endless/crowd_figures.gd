@@ -7,6 +7,7 @@ extends Node3D
 const SHADER := preload("res://shaders/ink/ink_crowd.gdshader")
 const WASH := preload("res://Assets/ink/textures/wash.png")
 const ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "sweeper", "carpenter", "lantern_watchman", "town_guard"]
+const ENEMIES := ["lantern_watchman", "town_guard"]
 ## Roles in one sackcloth, for a Procession: [model, cloth]. Their hands are
 ## free for a cross or a scourge.
 const ROBED := {"pilgrim": ["water_carrier", Color("5e4a3a")], "flagellant": ["washerwoman", Color("efe3c8")], "archer": ["carpenter", Color("2b241e")]}
@@ -25,6 +26,7 @@ const BODIES := 112             # remembered, per role
 const PROPS := 64
 const SICK := 160               # people who show their buboes at once
 const BLOOD := Color(0.95, 0.05, 0.04)
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 var total_bodies := 0
 var _live := {}                 # role -> MultiMesh
@@ -71,6 +73,8 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 			var slot := source.resource_name
 			if cloth.a > 0.0 and slot.begins_with("Cloth"):
 				ink = cloth
+			elif role in ENEMIES and slot.ends_with("RED"):
+				ink = EnemyInk.KEY
 			elif cloth.a > 0.0 and not (slot.begins_with("Skin") or slot.begins_with("Ink")):
 				ink = cloth.darkened(0.2)
 			# Alpha says whether the line drawing lies over this part.
@@ -202,7 +206,7 @@ func _torch() -> ArrayMesh:
 	st.append_from(flame, 0, lean * Transform3D(Basis.IDENTITY, Vector3(0, 0.98, 0)))
 	var fire := StandardMaterial3D.new()
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fire.albedo_color = Woodcut.BONE_COLOR
+	fire.albedo_color = EnemyInk.KEY
 	st.set_material(fire)
 	st.commit(mesh)
 	return mesh
@@ -220,7 +224,7 @@ func _fork() -> ArrayMesh:
 	return mesh
 
 
-## A pole with a cut red cloth on it: the small one on those who hunt the Lead
+## A pole with a cut cloth in the enemy's ink on it: the small one on those who hunt the Lead
 ## Rat, the great one round an Exterminator.
 func _pole(tall: float, wide: float, drop: float) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
@@ -234,7 +238,7 @@ func _pole(tall: float, wide: float, drop: float) -> ArrayMesh:
 	for i in range(1, rim.size() - 1):
 		for k: int in [0, i, i + 1]:
 			st.add_vertex(Vector3(0.38 + rim[k].x, top - rim[k].y * 0.72, 0.3 + rim[k].y * 0.7))
-	st.set_material(_flat(BLOOD))
+	st.set_material(_flat(EnemyInk.KEY))
 	st.commit(mesh)
 	return mesh
 
@@ -268,7 +272,7 @@ func _shout() -> ArrayMesh:
 	var strokes := []
 	for k: int in [-1, 0, 1]:
 		strokes.append([Vector3(0.13, 0.62, 0.13), Transform3D(Basis.from_euler(Vector3(-0.5, 0, -0.55 * k)), Vector3(0.36 * k, 2.95 - 0.1 * absi(k), -0.1))])
-	_boxes(mesh, strokes, _flat(Woodcut.BONE_COLOR))
+	_boxes(mesh, strokes, _flat(EnemyInk.KEY))
 	return mesh
 
 

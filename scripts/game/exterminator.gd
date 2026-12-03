@@ -17,6 +17,7 @@ const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Contact := preload("res://scripts/components/contact.gd")
 const Dress := preload("res://scripts/game/boss_dress.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 ## Dark sepia of the corpse (drawn as heavy hatching, like a townsperson's).
 const WORLD_MASK := 1
 const ARC_SEGMENTS := 14
@@ -104,9 +105,10 @@ func _tower() -> void:
 	_model.root.scale *= TOWER
 	crown = 3.3 * TOWER
 	_dress = Dress.new()
-	add_child(_dress)           # not under _visual: a flash must not wash out the red
+	add_child(_dress)           # not under _visual: a flash must not wash out its ink
 	_dress.setup(dress_kind(), TOWER)
 	_dress.hat(_model.socket(&"Head"), 1.0)
+	Dress.dye(_model.root)
 	_contact = Contact.new(self, 2.3, 1.5)
 	infection.gain_cap = GAIN_CAP
 	infection.gain_half = GAIN_HALF
@@ -124,13 +126,13 @@ func _on_warded(_phase: int) -> void:
 	var here := flat(global_position)
 	var colony := get_tree().get_first_node_in_group("colony") as Colony
 	if colony != null:
-		colony.knockback_rats_in_circle(here, ROAR_RADIUS, 4.5, false)
+		Impact.boom(colony, here, 0.0, ROAR_RADIUS, 4.5, 0.0, 0)
 	var lead := lead_rat()
 	if lead != null and flat_dist(lead.global_position, here) < ROAR_RADIUS:
 		lead.call("knockback", here, 3.0)
 	GameFeel.hitstop(get_tree(), 0.06, 0.10, 2)
 	GameFeel.shake_camera(get_tree(), 0.4)
-	Vfx.play(get_tree(), &"boss_break", global_position)
+	Vfx.play(get_tree(), &"foe_ward", global_position, Vector3.ZERO, ROAR_RADIUS * 0.6)
 	Vfx.disturb_at(get_tree(), here, ROAR_RADIUS)
 
 
@@ -419,7 +421,7 @@ func fill_disc(parent: Node3D, radius: float) -> Node3D:
 
 
 ## The same fill cut as rays, so that the ground and whoever stands on it stay
-## in sight and the cloak is the only solid red.
+## in sight and the cloak is the only solid ink.
 func _rays(parent: Node3D, radius: float, span: float, count: int) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -434,7 +436,7 @@ func _rays(parent: Node3D, radius: float, span: float, count: int) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.material_override = Dress._plain(Dress.RED)
+	mi.material_override = Dress._plain(Dress.TRIM)
 	parent.add_child(mi)
 
 
