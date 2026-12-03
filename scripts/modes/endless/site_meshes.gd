@@ -951,9 +951,9 @@ static func _hanged(k: Knife) -> void:
 	k.pale.tube([Vector3(0, 0.05, 0), Vector3(0.02, -0.75, 0), Vector3(0.05, -1.15, 0.05)], [0.08, 0.07, 0.10], LINEN, 5)
 	var neck := Vector3(0.05, -1.25, 0.05)
 	# Head snapped over to one side, hooded in a sack.
-	k.pale.tube([neck + Vector3(0.02, -0.16, 0), neck + Vector3(0.14, 0.02, 0.06), neck + Vector3(0.34, 0.14, 0.10), neck + Vector3(0.50, 0.12, 0.10)], [0.16, 0.30, 0.31, 0.12], LINEN, 8)
-	k.sliver(neck + Vector3(0.10, -0.02, 0.36), neck + Vector3(0.24, 0.16, 0.40), 0.06, Vector3(0, 0.2, 1), INK)
-	k.sliver(neck + Vector3(0.28, -0.04, 0.38), neck + Vector3(0.40, 0.14, 0.40), 0.055, Vector3(0, 0.2, 1), INK)
+	k.pale.tube([neck + Vector3(0.02, -0.16, 0), neck + Vector3(0.14, 0.02, 0.06), neck + Vector3(0.34, 0.14, 0.10), neck + Vector3(0.50, 0.12, 0.10)], [0.18, 0.38, 0.40, 0.14], BONE, 8)
+	k.sliver(neck + Vector3(0.08, -0.04, 0.44), neck + Vector3(0.22, 0.18, 0.46), 0.08, Vector3(0, 0.2, 1), INK)
+	k.sliver(neck + Vector3(0.30, -0.06, 0.45), neck + Vector3(0.44, 0.16, 0.46), 0.075, Vector3(0, 0.2, 1), INK)
 	k.sliver(neck + Vector3(-0.12, 0.06, 0.22), neck + Vector3(0.30, -0.14, 0.30), 0.055, Vector3(0, 0.2, 1), RED)
 	var h := Knife.Hide.new([neck + Vector3(-0.02, -0.12, 0), neck + Vector3(-0.04, -0.45, 0), neck + Vector3(0.0, -0.95, 0), neck + Vector3(0.04, -1.35, 0), neck + Vector3(0.05, -1.75, 0)], [Vector2(0.20, 0.18), Vector2(0.48, 0.30), Vector2(0.38, 0.28), Vector2(0.44, 0.32), Vector2(0.50, 0.34)], 0.2, 2)
 	k.skin(k.dark, h, 10, INK)

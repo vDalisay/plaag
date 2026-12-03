@@ -262,7 +262,7 @@ func _finish() -> void:
 		game.figure.visible = true
 	if held == "burrow" and not lead.is_dead:
 		_bite_near(lead.position, 4.0 + 1.25 * _mastery, lead._bite.chunk * 2.0)
-		Vfx.play(lead.get_tree(), &"endless_rupture", lead.position, Vector3.ZERO, 4.0)
+		Vfx.play(lead.get_tree(), &"endless_crater", lead.position, Vector3.ZERO, 4.0 + 1.25 * _mastery)
 	if held == "leap":
 		_move_pack(lead.position, true)
 		pack.clear()

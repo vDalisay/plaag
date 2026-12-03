@@ -12,7 +12,7 @@ const FAMILIES := ["Brood", "Carrion", "Contagion", "Frenzy", "Glutton"]
 const STYLE := {"landmark": 0, "altar": 1, "bonfire": 2, "gallows": 3}
 const CANDLES := [Vector3(-1.55, 4.1, -0.7), Vector3(-0.95, 4.55, -0.45), Vector3(-0.3, 4.7, -0.1), Vector3(0.45, 4.2, 0.4)]
 ## Where a rope leaves a beam: the first hangs there from the start.
-const ROPES := [Vector3(-1.05, 4.52, 0.78), Vector3(1.35, 4.5, -0.55), Vector3(-1.05, 4.55, -0.75)]
+const ROPES := [Vector3(-1.45, 4.5, 1.18), Vector3(-0.25, 4.45, 1.12), Vector3(1.78, 4.5, 1.02)]
 const PERCHES := [Vector3(-0.2, 4.85, 0.7), Vector3(1.75, 5.1, -0.2), Vector3(-1.75, 5.1, 0.1)]
 ## How high each stands, for its board.
 const TALL := {"landmark": 4.3, "altar": 4.2, "bonfire": 4.0, "gallows": 4.6}
@@ -106,7 +106,7 @@ func _landmark(s: RefCounted, beat: int, calm: bool) -> void:
 	var standing: int = ceili((1.0 - s.progress) * 5.0) if s.sent else 5
 	for k in 5:
 		var a := -1.75 + k * 0.875
-		var at := Vector3(sin(a) * 4.0, 0, 0.4 + cos(a) * 2.5) if s.state != "failed" else Vector3(sin(a) * 4.3, 0, 0.7 + cos(a) * 2.5)
+		var at := Vector3(sin(a) * 4.7, 0, 0.2 + cos(a) * 3.6)
 		if k < standing:
 			_put("stake1" if not calm and (beat / 3 + k) % 2 else "stake", s.at, at, Basis(Vector3.UP, 0.22 * sin(k * 2.3)) * Basis(Vector3.BACK, 0.07 * (k - 2) + (0.2 if s.state == "failed" and k % 2 else 0.0)), 1.0 if _skies < 1.1 else _skies)
 		else:
@@ -137,21 +137,21 @@ func _bonfire(s: RefCounted, beat: int, calm: bool) -> void:
 	var size := 0.0
 	match s.state:
 		"stands":
-			size = 0.0 if not s.sent or s.progress <= 0.0 else 0.34 + 0.46 * s.progress
+			size = 0.0 if not s.sent or s.progress <= 0.0 else 0.50 + 0.50 * s.progress
 		"reward", "takes":
-			size = 1.0
+			size = 1.25
 		"gone":
-			size = clampf(ceilf(s.left) / 10.0, 0.0, 1.0)
+			size = clampf(ceilf(s.left) / 10.0, 0.0, 1.2)
 			size = 0.0 if size < 0.18 else size
 	_put("pyre_charred" if out else "pyre", s.at)
 	for k in s.landed:
 		figures_body(_heaped(s, k + 1), k)
 	if size > 0.0:
 		var f := 0 if calm else (beat / 2) % 5
-		_put("fire%d" % f, s.at, Vector3(0.05, 0.75, 0.55) , Basis.IDENTITY, size * 1.06 * _skies)
-		if size > 0.6:
+		_put("fire%d" % f, s.at, Vector3(0.05, 0.75, 0.9), Basis.IDENTITY, size * 1.06 * _skies)
+		if size > 0.75:
 			# A second fire behind it, so that it has depth.
-			_put("fire%d" % ((f + 2) % 5), s.at, Vector3(-0.2, 1.2, -0.75), Basis.IDENTITY, size * 0.92 * _skies)
+			_put("fire%d" % ((f + 2) % 5), s.at, Vector3(-0.35, 1.9, -0.2), Basis(Vector3.BACK, 0.10), size * 0.9 * _skies)
 	elif s.state == "failed":
 		_put("smoke%d" % (2 if calm else (beat / 3) % 4), s.at, Vector3(0.1, 1.5, 0.2), Basis.IDENTITY, 0.75 * _skies)
 

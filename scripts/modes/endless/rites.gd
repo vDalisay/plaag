@@ -148,6 +148,8 @@ func setup(owner_scene: Node) -> void:
 			while ink:
 				ink.set_shader_parameter("window_radius", 0.0)
 				ink.set_shader_parameter("lift", 7.0 if leaps else 1.6)
+				if leaps and ink.next_pass == null:
+					ink.set_shader_parameter("rim_width", 0.06)
 				ink = ink.next_pass
 		figures.pool("leaper%d" % (k - Rats.RUN.size()) if leaps else "offering%d" % k, body, 16 if leaps else 40)
 	for family: String in scene.lean.families:
@@ -1162,6 +1164,7 @@ func _process(_delta: float) -> void:
 	if not figures:
 		return
 	art.turn()
+	movement.art.follow(movement, figures)
 	if sites.is_empty() or scene.director.has_ended():
 		return
 	var vfx := InkEffects.get_vfx(get_tree())

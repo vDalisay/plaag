@@ -461,18 +461,19 @@ void yard(inout vec4 page, float r, float a, float aa, float t) {
 	} else if (style == 2) {
 		// A tongue: two bows meeting in a hooked tip.
 		float beat = t < 0.0 ? 0.0 : floor(TIME * 6.0 + h * 8.0);
-		float long = 1.15 + 0.5 * ink_hash21(vec2(id, mod(beat, 4.0)));
+		float long = 1.40 + 0.6 * ink_hash21(vec2(id, mod(beat, 4.0)));
 		float y = clamp((v + 0.50) / long, 0.0, 1.0);
 		float bend = 0.34 * sin(y * 4.4 + h * 3.0) * y;
 		float w = 0.40 * sqrt(y) * (1.0 - y) * 1.9 + 0.10 * (1.0 - y);
 		d = max(abs(u - bend) - w, max(-(v + 0.50), v + 0.50 - long));
-		core = max(abs(u - bend * 0.8) - w * 0.42, max(0.12 - v - 0.50, v + 0.50 - long * 0.72));
+		core = max(abs(u - bend * 0.8) - w * 0.20, max(0.22 - v - 0.50, v + 0.50 - long * 0.62));
 	} else {
 		// A strand of rope, laid aslant.
 		float c = u * 0.80 + v * 0.60;
 		float e = v * 0.80 - u * 0.60 + lean * 0.4 * u;
-		d = length(vec2(max(abs(c) - 0.36, 0.0), e)) - 0.25;
-		core = max(abs(e + 0.03) - 0.07, abs(c) - 0.30);
+		float lay_ = 1.0 - c * c / 0.40;
+		d = max(abs(e - 0.16 * c) - 0.30 * sqrt(max(lay_, 0.0)), abs(c) - 0.63);
+		core = max(abs(e - 0.16 * c + 0.07) - 0.075 * lay_, abs(c) - 0.36);
 	}
 	lay(page, bone_ink.rgb, inside(d - 0.13, aa * radius));
 	lay(page, black_ink.rgb, inside(d, aa * radius));

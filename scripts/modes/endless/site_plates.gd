@@ -17,7 +17,7 @@ const SLOTS := {
 }
 const SMALL := ["hanged", "dead", "dead1", "crow", "crow1", "stake", "stake1", "stake_down", "candle0", "candle1", "candle2", "candle_out", "veil"]
 ## Casts a shadow on the page.
-const LOW := ["fire", "smoke", "candle", "veil", "move/"]
+const LOW := ["fire", "smoke", "bed", "candle", "veil", "move/"]
 
 static var _cut := {}               # pool -> Knife, cut and not yet inked
 static var _meshes := {}            # pool -> ArrayMesh, kept for the next run
@@ -90,21 +90,21 @@ static func _pool(figures: Node3D, key: String) -> void:
 
 ## Sites open round the Lead Rat as houses do; a move is drawn over what it passes.
 static func _ink(key: String) -> Array:
-	var kind := "move" if key.begins_with("move/") else "veil" if key == "veil" else "small" if key in SMALL else "site"
+	var kind := "fire" if key.begins_with("fire") or key.begins_with("smoke") else "move" if key.begins_with("move/") else "veil" if key == "veil" else "small" if key in SMALL else "site"
 	if _inks.has(kind):
 		return _inks[kind]
 	var figures := Figures.new()
-	var rim: float = {"move": Moves.RIM, "veil": 0.075, "small": 0.085, "site": Sites.RIM}[kind]
+	var rim: float = {"move": Moves.RIM, "veil": 0.075, "small": 0.085, "fire": 0.10, "site": Sites.RIM}[kind]
 	var marks := ShaderMaterial.new()
 	marks.shader = FLAT
 	marks.set_shader_parameter("tint", Color.WHITE)
 	_inks[kind] = [figures.ink(Color.WHITE, Figures.BONE, rim), figures.ink(Color.WHITE, Figures.INK, rim * 0.5), marks]
 	figures.free()
-	if kind == "move" or kind == "veil":
+	if kind in ["move", "veil", "fire"]:
 		for m: ShaderMaterial in _inks[kind]:
 			var layer := m
 			while layer:
 				layer.set_shader_parameter("window_radius", 0.0)
-				layer.set_shader_parameter("lift", 1.3 if kind == "move" else 1.6)
+				layer.set_shader_parameter("lift", {"move": 1.3, "veil": 1.6, "fire": 2.6}[kind])
 				layer = layer.next_pass as ShaderMaterial
 	return _inks[kind]

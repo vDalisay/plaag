@@ -43,7 +43,9 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 		_mark = m.start
 		match m.held:
 			"scurry":
-				_print("kick", [1, 1, 2], Transform3D(s, m.start))
+				_print("kick", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 1.15), m.start))
+				_print("rake", [2, 3, 5], Transform3D(s.scaled(Vector3.ONE * 1.25), m.start))
+				_print("after0", [2], Transform3D(s, m.start))
 			"burrow":
 				_print("hole", [2, 2, 6], Transform3D(s, m.start))
 				_print("dive", [1, 1], Transform3D(SHEAR * Basis.from_scale(Vector3.ONE * g), m.start))
@@ -59,25 +61,28 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 	if m.left > 0.0 or ended:
 		match m.held:
 			"scurry":
-				if at.distance_squared_to(_was) > 0.2:
-					if not calm or (_n - _from) % 3 == 1:
-						_print("after", [1, 1, 2], Transform3D(s, _was.lerp(at, 0.2)))
-					_print("rake", [2, 3, 4], Transform3D(s, _was.lerp(at, 0.5)))
+				if at.distance_squared_to(m.start) > 1.0:
+					var dash := Transform3D(ahead * Basis.from_scale(Vector3(g * 1.15, g, at.distance_to(m.start))), at)
+					if ended:
+						_print("streak1", [2], dash)
+						_print("rake", [3, 3, 5], Transform3D(s.scaled(Vector3.ONE * 1.25), at))
+					else:
+						_put(figures, "streak0", dash)
 			"burrow":
 				if not ended:
-					_put(figures, "heave%d" % (0 if calm else _n % 2), Transform3D(s, at))
+					_put(figures, "heave%d" % (0 if calm else _n % 2), Transform3D(s.scaled(Vector3.ONE * 1.5), at))
 				if at.distance_to(_mark) > 1.35 * g:
-					_print("heave2", [4], Transform3D(ahead.rotated(Vector3.UP, 0.4 * sin(_n * 2.1)).scaled(Vector3.ONE * g * 0.9), _mark))
+					_print("heave2", [4], Transform3D(ahead.rotated(Vector3.UP, 0.4 * sin(_n * 2.1)).scaled(Vector3.ONE * g * 1.15), _mark))
 					_mark = at
 			"rooftop":
 				var lift: float = m.game.figure.position.y if m.game.figure else 0.0
 				if lift > 0.4:
 					_put(figures, "shade%d" % (0 if calm else (_n / 2) % 2), Transform3D(Basis.from_scale(Vector3.ONE * g * 1.2), at + out))
 					if not calm and (_n - _from) % 3 == 0:
-						_print("tile", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 0.9), at + Vector3.UP * lift + out))
+						_print("tile", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 1.35), at + Vector3.UP * lift + out))
 			"swing":
 				if not ended:
-					_tail(figures, m, at, g, out)
+					_put(figures, "coil", Transform3D(SHEAR * Basis(Vector3.UP, 0.7 * ((_n - _from) % 2)).scaled(Vector3.ONE * 1.25 * g), m.hook + Vector3.UP * 4.0 + out))
 					if not calm and (_n - _from) % 2 == 0:
 						_print("after1", [1], Transform3D(s, _was + Vector3.UP * _height(m) + out))
 			"leap":
@@ -119,6 +124,8 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 			_prints.remove_at(i)
 			if key == "heave2":
 				_print("heave3", [7], p[2])
+			elif key == "streak1":
+				_print("streak2", [3], p[2])
 			continue
 		_put(figures, key if holds.size() == 1 else key + str(f), p[2])
 	_left = m.left
@@ -139,6 +146,18 @@ func _height(m: RefCounted) -> float:
 	return m.game.figure.position.y if m.game.figure else 0.0
 
 
+## Between the drawings the tail has to stay on the rat.
+func follow(m: RefCounted, figures: Node3D) -> void:
+	if not figures.holds("move/link"):
+		return
+	figures.restart("move/link")
+	if m.left > 0.0 and m.held == "swing":
+		var cam: Camera3D = m.lead.get_viewport().get_camera_3d()
+		var g: float = clampf(m.game.figure.scale.x, 1.0, 2.2) if m.game.figure else 1.2
+		_tail(figures, m, m.lead.position, g, cam.global_basis.z * OVER)
+	figures.finish()
+
+
 ## A tail many times too long, from the rump to the house it caught: a whip on the
 ## way out, taut and thrown out by the turn after.
 func _tail(figures: Node3D, m: RefCounted, at: Vector3, g: float, out: Vector3) -> void:
@@ -157,7 +176,6 @@ func _tail(figures: Node3D, m: RefCounted, at: Vector3, g: float, out: Vector3) 
 		var along := p - last
 		figures_bar(figures, last + out, p + out, wide, along.length() * 1.16)
 		last = p
-	_put(figures, "coil", Transform3D(SHEAR * Basis(Vector3.UP, 0.7 * (n % 2)).scaled(Vector3.ONE * 1.25 * g), end + out))
 
 
 func figures_bar(figures: Node3D, from: Vector3, to: Vector3, wide: float, long: float) -> void:
@@ -178,16 +196,14 @@ func _leap(figures: Node3D, m: RefCounted, ahead: Basis) -> void:
 			continue
 		# None quite with the next.
 		var own := clampf((beat - float(id % 3) * 0.5) / 7.0, 0.0, 1.0)
-		var lift := sin(own * PI) * (2.0 + 0.5 * float(id % 3))
+		var lift := sin(own * PI) * (2.0 + 0.7 * float(id % 3))
 		var p: Vector3 = m.sim.rat_position(id)
 		var k := 0 if own < 0.12 else 1 if own < 0.62 else 2
 		var lean := lerpf(0.55, -0.60, own)
 		var b := ahead.rotated(Vector3.UP, 0.10 * sin(float(id))) * Basis(Vector3.RIGHT, lean)
 		var key := "leaper%d" % k
 		if figures.holds(key):
-			figures.place(key, Transform3D(b.scaled(Vector3.ONE * 1.5), p + Vector3.UP * lift))
-		if lift > 0.5:
-			_put(figures, "shade%d" % (id % 2), Transform3D(Basis.from_scale(Vector3.ONE * 0.6), p))
+			figures.place(key, Transform3D(b.scaled(Vector3.ONE * 1.85), p + Vector3.UP * lift))
 
 
 func _swap(from: Vector3, to: Vector3, g: float, calm: bool) -> void:

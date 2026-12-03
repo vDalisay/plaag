@@ -40,7 +40,7 @@ const BURST := 7
 
 const POSES := {
 	"after0": {}, "after1": {}, "after2": {},
-	"rake0": {}, "rake1": {}, "rake2": {},
+	"streak0": {}, "streak1": {}, "streak2": {}, "rake0": {}, "rake1": {}, "rake2": {},
 	"kick0": {}, "kick1": {}, "kick2": {},
 	"hole0": {}, "hole1": {}, "hole2": {},
 	"dive0": {}, "dive1": {},
@@ -59,6 +59,8 @@ static func cut(name: String) -> Knife:
 	var f := int(name.right(1)) if name.right(1).is_valid_int() else 0
 	if name.begins_with("after"):
 		_after(k, f)
+	elif name.begins_with("streak"):
+		_streak(k, f)
 	elif name.begins_with("rake"):
 		_rake(k, f)
 	elif name.begins_with("kick"):
@@ -101,6 +103,29 @@ static func _after(k: Knife, f: int) -> void:
 		return
 	for c: Array in ([[-0.42, 0.7, -0.36, -1.7, 0.10], [-0.14, 1.2, -0.10, -1.1, 0.12], [0.14, 0.9, 0.06, -2.5, 0.13], [0.38, 0.5, 0.44, -1.4, 0.09]] if f == 1 else [[-0.36, 0.1, -0.30, -1.6, 0.06], [0.06, 0.2, 0.04, -2.4, 0.075], [0.40, -0.2, 0.42, -1.2, 0.05]]):
 		k.strap(k.dark, [Vector3(c[0], 0.26, -c[1]), Vector3(lerpf(c[0], c[2], 0.4), 0.26, -lerpf(c[1], c[3], 0.35)), Vector3(c[2], 0.26, -c[3])], [0.01, c[4], 0.0], 0.06, Vector3.UP, INK)
+
+
+## The whole of a dash, one long along +Z behind the rat: torn out of the street in
+## one drawing, broken in the next, splinters in the last.
+static func _streak(k: Knife, f: int) -> void:
+	var rows := [[-0.62, 0.10, 0.78, 0.15, INK], [-0.34, 0.03, 0.97, 0.24, INK], [-0.06, 0.16, 0.86, 0.12, INK], [0.16, 0.02, 1.02, 0.27, INK], [0.48, 0.08, 0.90, 0.17, INK], [0.74, 0.24, 0.70, 0.09, INK]]
+	for i in 6:
+		var r: Array = rows[i]
+		var x: float = r[0]
+		var w: float = float(r[3]) * [1.0, 0.8, 0.55][f]
+		var from: float = r[1]
+		var to: float = r[2]
+		if f == 0:
+			k.strap(k.dark, [Vector3(x * 0.55, 0.16, from), Vector3(x * 0.9, 0.14, lerpf(from, to, 0.22)), Vector3(x * 1.0, 0.10, lerpf(from, to, 0.6)), Vector3(x * 1.15, 0.07, to)], [0.0, w, w * 0.75, 0.0], 0.06, Vector3.UP, INK)
+			if i == 1 or i == 3:
+				k.sliver(Vector3(x * 0.8, 0.23, lerpf(from, to, 0.10)), Vector3(x * 1.05, 0.18, lerpf(from, to, 0.62)), w * 0.36, Vector3.UP, BONE if i == 1 else RED)
+			continue
+		for part in 3:
+			if f == 2 and (part + i) % 2:
+				continue
+			var a := lerpf(from, to, part / 3.0 + 0.05 + 0.06 * sin(i * 2.0 + part))
+			var b := lerpf(from, to, (part + 1) / 3.0 - (0.06 if f == 1 else 0.14))
+			k.strap(k.dark, [Vector3(x, 0.10, a), Vector3(x * 1.05, 0.10, lerpf(a, b, 0.4)), Vector3(x * 1.1, 0.07, b)], [0.0, w, 0.0], 0.05, Vector3.UP, INK)
 
 
 ## Four claws raked through the cobbles.
@@ -190,12 +215,16 @@ static func _heave(k: Knife, f: int) -> void:
 		var turn := Basis(Vector3.UP, 0.35 * sin(float(q[1]) * 9.0)) * Basis(Vector3.BACK, float(q[2]) * lean)
 		k.dark.box(at, Vector3(0.80 * float(q[3]), 0.30, 0.70), turn, INK)
 		var n := turn * Vector3.UP
+		# The earth side of each stone is pale.
 		if f < 3 or float(q[3]) > 0.9:
-			k.sliver(at + n * 0.17 + turn * Vector3(-0.28, 0, 0.12), at + n * 0.17 + turn * Vector3(0.26, 0, -0.10), 0.075, n)
+			k.sliver(at + n * 0.17 + turn * Vector3(-0.30, 0, 0.14), at + n * 0.17 + turn * Vector3(0.28, 0, -0.12), 0.11, n)
+		if f < 2:
+			k.sliver(at + n * 0.17 + turn * Vector3(-0.18, 0, 0.26), at + n * 0.17 + turn * Vector3(0.30, 0, 0.16), 0.05, n)
 	if f < 2:
 		# A seam of dark, and two eyes' worth of red in it.
-		k.sliver(Vector3(-0.05, up * 0.5 + 0.25, 0.75), Vector3(0.05, up * 0.5 + 0.25, -0.75), 0.13, Vector3.UP, INK)
-		k.sliver(Vector3(0.0, up * 0.5 + 0.30, 0.15), Vector3(0.05, up * 0.5 + 0.30, -0.45), 0.06, Vector3.UP, RED)
+		k.sliver(Vector3(-0.05, up * 0.5 + 0.25, 0.75), Vector3(0.05, up * 0.5 + 0.25, -0.75), 0.20, Vector3.UP, INK)
+		for s: float in [-1.0, 1.0]:
+			k.sliver(Vector3(s * 0.03, up * 0.5 + 0.32, -0.36), Vector3(s * 0.22, up * 0.5 + 0.32, -0.08 + 0.08 * s), 0.09, Vector3.UP, RED)
 
 
 ## Up through it.

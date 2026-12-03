@@ -35,15 +35,17 @@ func exercise(host: Node) -> void:
 			tag = "calm_"
 	for i in 60:
 		game._colony.spawn_adult_at(lead.position + Vector3(2, 0, 0).rotated(Vector3.UP, i * 2.4))
-	var worst := 0.0
+	var slow := []
 	var began := Time.get_ticks_usec()
 	for i in 400:
 		var last := Time.get_ticks_usec()
 		await test.get_tree().process_frame
-		worst = maxf(worst, (Time.get_ticks_usec() - last) / 1000.0)
-		if rites.get("art") == null or not rites.art._left:
+		var ms := (Time.get_ticks_usec() - last) / 1000.0
+		if ms > 20.0:
+			slow.append([i, snappedf(ms, 0.1)])
+		if i > 160 and (rites.get("art") == null or not rites.art._left):
 			break
-	print("SITE_FILM ready_ms=", (Time.get_ticks_usec() - began) / 1000, " worst_frame=", worst)
+	print("SITE_FILM ready_ms=", (Time.get_ticks_usec() - began) / 1000, " slow_frames=", slow)
 	for key in ["scurry", "burrow", "rooftop", "swing", "swap", "leap"]:
 		if wanted(key):
 			await travel(key)
@@ -133,6 +135,8 @@ func stage(s: RefCounted, state: String, view: float) -> void:
 	s.landed = 0
 	s.left = 0.0
 	rites.ruins.erase(s.cell)
+	if state == "reward" and s.kind == "landmark":
+		rites.ruins[s.cell] = [s.family, s.at, s.kind]
 	s.prize = s.at + Vector3(0, 0, 4.5)
 	match state:
 		"quest":
@@ -172,7 +176,11 @@ func stage(s: RefCounted, state: String, view: float) -> void:
 		# The site is struck off the list, as it is in play.
 		rites.sites.erase(s)
 		s.sign_.hide()
-	await draws(3)
+	for k in 3:
+		if state == "pays":
+			rites._given.clear()
+			offer(s)
+		await draws(1)
 	var wide := 30.0 if view > 50.0 else 24.0
 	await shot("%s_%d_%s" % [name, int(view), state], s.at, wide, wide * 0.72)
 	if state == "quest" and view == 34.0:
@@ -221,7 +229,7 @@ func travel(key: String) -> void:
 		var sim: ColonySim = game._colony.sim
 		var i := 0
 		for id in sim.rat_ids():
-			sim.set_rat_position(id, run[0] - (run[1] as Vector3) * (1.0 + 0.22 * i) + Vector3(0, 0, 1.6 * sin(i * 2.4)))
+			sim.set_rat_position(id, run[0] - (run[1] as Vector3) * (1.0 + (0.22 if key != "swap" else 0.03) * i) + Vector3(0, 0, 1.6 * sin(i * 2.4)))
 			i += 1
 		look(view)
 		await frames(30)
