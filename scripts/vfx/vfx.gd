@@ -151,7 +151,7 @@ func _build(scene: Node) -> void:
 	ink.albedo_color = Recipes.INK
 	ink.roughness = 1.0
 	puffs = Particles.new(self, "Puffs", Meshes.puff(), vc, PUFF_CAP, false)
-	strokes = Particles.new(self, "Strokes", Meshes.stroke(), vc, STROKE_CAP, true)
+	strokes = Particles.new(self, "Strokes", Meshes.sliver() if Run.mode == "endless" else Meshes.stroke(), vc, STROKE_CAP, true)
 	flames = Particles.new(self, "Flames", Meshes.flame(), fire, FLAME_CAP, false)
 	decals = Decals.new(self)
 	flies = Flies.new(self, ink, Meshes.puff())

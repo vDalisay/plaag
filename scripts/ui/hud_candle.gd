@@ -94,7 +94,7 @@ func _draw() -> void:
 
 
 func _draw_wax(foot: Vector2) -> void:
-	var px := snappedf(Woodcut.pixel_scale(self) * UNIT, 0.05)
+	var px := maxf(0.05, snappedf(Woodcut.pixel_scale(self) * UNIT, 0.05))
 	var h := snappedf(_h, 0.5)
 	var key := "%.1f@%.2f" % [h, px]
 	var box := Vector2(230, TALLEST + 40.0)

@@ -32,6 +32,22 @@ Drawn as SVG layers `[path, colour, rim]` in `Woodcut` units, rasterised once pe
 
 Says a value by itself changing shape (ribs, candle, teeth, drops), shown when it changes, pops, holds, leaves (`hud_marks.gd`). Three to five sizes or states drawn, stepped between. Number only for what is asked to have one. `show_when changed`, not always on, except health. Bars: a hand-cut strip, black, bone and red with notches, 4-6 px, ends uneven; a hit flashes the red one drawing to bone.
 
-## The gorging mouth
+## A mark that counts and changes (health)
 
-`gorge_vignette.gd`: 19 uneven teeth a jaw (gap, lean, length, blunt incisor pair, corners close first), bone with a sawn black shadow side (8 points), a 5.5 px ink rim. When redrawing: blood on a tooth runs down it as a drop that swells and hangs, following the tooth's own edges, at most one tooth in three, never a straight bar across it.
+`hud_health.gd`, blocks in `health_cuts.gd`, generator beside its work notes. What held over four rounds:
+
+- Draw the whole animal or organ first, the counting part second: teeth set along two gum lines, ribs per pair, a level through a ring. One block per state, cached; nothing is redrawn while it stands.
+- Fur all over turns to grey at 120 px. Black mass, light along the top only, the cheek dark: 70 % black.
+- A lost point leaves a hole with blood hanging out of it (a neck and a fat round end), never a grey or hollow copy of the whole one.
+- Up to about 16 parts a part is a point; over that each stands for several. Grow the block 8 % at 9, 15, 25, 35; the figure keeps its size. Current figure 2 : 1 over the most, outside the mass, never in the mouth.
+- Struck: one red print, five poses of jolt along the blow (11, -5, 4, -2, 1), a forked crack in bone from that side, the lost part and three drops fly, all gone in 0.75 s. Reduced motion: the crack held, no jolt.
+
+## A mouth, teeth, gums
+
+`gorge_mouth.gd`, pieces in `gorge_cuts.gd`:
+
+- Never a row. Corners carry the masses (two fangs three times the smallest), the middle two chisels of a rat, the rest stumps and gaps. Seven to eight teeth a piece, widths 22-66.
+- A tooth is a ribbon along a bent spine: it swells a little out of the gum, tapers late (`1 - t^1.75`), never a straight-sided triangle. Dark side one shape whose edge is cut by 3-6 uneven nicks, the first and last longest; two long cuts from the root; a chip in one of two big ones.
+- The gum goes on last, over the roots: raised over each tooth, hanging in a tag between two, a broken band of red along its wet edge with a thin cut of light, red ridges running back from the roots into the black.
+- Blood hangs behind the gum so that no root shows: gather, hang, stretch, thread, tear, fall; 16 poses, five to nine of rest, no two in step.
+- Prints 2 px a unit on the worker pool, one texture uploaded a frame.

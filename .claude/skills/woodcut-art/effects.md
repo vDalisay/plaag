@@ -28,6 +28,8 @@ Blood is a cut shape, not a spray. What makes it blocky and machine-made, and wh
 - 0.34 s: swell, throw (longest), hang, fall. Then the stain stays. Bites throw one flying drop; a great burst throws 6.
 - Gore has things in it: an eye, a tooth, a shoe. One per burst, bone, readable.
 - Never fade by alpha. Shrink, sink or be gone between two drawings.
+- In a shader, a tongue is a distance to a segment whose radius grows with `s*s` (`tear` in `vfx_area.gdshader`), seven of them joined with `min`; the shadow and the light come from the screen slope of that distance, so the light stays upper left however the mark lies.
+- A flat pool needs 40 rim points: round heads, narrow bays. At 14 it is a star. Drops 10 points, the tail towards the pool; five-sided drops read as gravel.
 
 ## Debris and death
 

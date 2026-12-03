@@ -393,6 +393,77 @@ void splash(inout vec4 page, vec2 p, float r, float aa, float t) {
 	lay(page, accent, inside(d, aa));
 }
 
+// A stroke of blood from `from` to `to` along `dir`: thin at its root, fat and
+// round at the head, bowed. Below 0 inside.
+float tear(vec2 p, vec2 dir, float from, float to, float root, float head, float bow) {
+	float x = dot(p, dir);
+	float s = clamp((x - from) / max(to - from, 1e-3), 0.0, 1.0);
+	float y = dot(p, vec2(-dir.y, dir.x)) - bow * s * s;
+	return length(vec2(y, max(from - x, x - to))) - mix(root, head, s * s * (1.6 - 0.6 * s));
+}
+
+// Two shapes that run together as wet things do.
+float meld(float a, float b, float k) {
+	float h = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - h * h * k * 0.25;
+}
+
+// Endless: blood thrown off a bite, five drawings. One mass with five tongues the way
+// it was torn and one the other way, teardrops that let a drop go and run dry; a black
+// shadow under it and a cut of light.
+void spill(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
+	int pose = int(min(t * 5.0, 4.0));
+	float dry = float[](0.0, 0.0, 0.0, 0.32, 1.0)[pose];
+	float pool = float[](0.27, 0.23, 0.20, 0.17, 0.13)[pose];
+	float d = r - pool * (0.70 + 0.60 * around(a, 1.5, seed));
+	for (int i = 0; i < 6; i++) {
+		float n = float(i);
+		float h = ink_hash21(vec2(n, seed * 17.0));
+		float h2 = ink_hash21(vec2(seed * 31.0, n + 3.0));
+		float way = i < 5 ? (n - 2.0) * 0.46 + (h - 0.5) * 0.5 : PI + (h - 0.5) * 1.6;
+		float far = (i < 5 ? (0.34 + 0.54 * h2 * h2) * (1.0 - 0.08 * abs(n - 2.0)) + (i == 2 ? 0.22 : 0.0) : 0.32) * (pose == 0 ? 0.6 : 1.0);
+		vec2 dir = vec2(sin(way), cos(way));
+		float bow = (h2 - 0.5) * 0.22;
+		if (dry < 1.0 || i % 2 == 0) {
+			d = meld(d, tear(p, dir, mix(0.04, far * 0.72, dry), far, mix(0.016, 0.004, dry), (0.045 + 0.055 * h) * (1.0 - 0.4 * dry), bow), 0.11 * (1.0 - 0.8 * dry));
+		}
+		if (pose >= 1 && h2 > 0.45 && i < 5) {
+			float flown = far * (1.20 + 0.13 * float(pose));
+			d = meld(d, tear(p - vec2(-dir.y, dir.x) * bow, dir, flown - 0.17, flown, 0.002, (0.024 + 0.036 * h2) * (pose > 3 ? 0.7 : 1.0), 0.0), 0.03);
+		}
+	}
+	// Which way the edge faces on the page: light from the upper left.
+	float lit = dot(normalize(vec2(dFdx(d), dFdy(d)) + vec2(1e-6)), vec2(-0.62, -0.78));
+	lay(page, black_ink.rgb, inside(d - mix(0.014, 0.054, smoothstep(-0.1, 0.8, -lit)), aa));
+	lay(page, accent, inside(d, aa));
+	lay(page, bone_ink.rgb, line(d + 0.040, 0.010, aa * 0.7) * step(0.78, lit) * step(0.55, around(a, 2.2, seed + 4.0)) * step(float(pose), 3.5) * (1.0 - thin));
+}
+// Endless: two rows of a rat's teeth closing on a body, no two alike.
+void gnash(inout vec4 page, vec2 p, float aa, float t) {
+	float pose = min(floor(t * 4.0), 3.0);
+	float gap = pose < 1.0 ? 0.46 : (pose < 2.0 ? -0.10 : -0.02 + 0.10 * pose);
+	float gone = pose < 2.0 ? 0.0 : (pose - 1.0) * 0.18;
+	for (int k = 0; k < 2; k++) {
+		vec2 q = vec2(p.x, p.y * (k == 0 ? 1.0 : -1.0) - gap - 0.16 * p.x * p.x);
+		float d = 1e3;
+		for (int i = 0; i < 4; i++) {
+			float h = ink_hash21(vec2(float(i) + float(k) * 7.0, seed * 13.0));
+			float x = (float(i) - 1.5) * 0.42 + (h - 0.5) * 0.14 + (k == 0 ? 0.0 : 0.16);
+			float long = (i == 1 || i == 2 ? 0.62 : 0.40) * (0.75 + 0.45 * h);
+			d = min(d, max(tear(q - vec2(x, 0.0), vec2(0.0, 1.0), 0.46 - long, 0.60, 0.012, 0.175 - 0.05 * h, (h - 0.5) * 0.2), q.y - 0.5));
+		}
+		d += gone;
+		// The gum they stand in.
+		float jaw = max(abs(q.y - 0.56 - 0.05 * sin(q.x * 9.0 + seed * 20.0)) - 0.12, abs(q.x) - 0.82) + gone;
+		lay(page, black_ink.rgb, inside(jaw, aa * 1.5));
+		lay(page, black_ink.rgb, inside(d - 0.09, aa * 1.5));
+		lay(page, bone_ink.rgb, inside(d, aa * 1.5));
+		lay(page, black_ink.rgb, inside(d + 0.02, aa) * step(0.0, fract((q.x + 0.31) / 0.42) - 0.72) * step(0.08, q.y));
+	}
+	float wet = tear(p, vec2(0.98, 0.2), -0.75 * (1.0 - gone), 0.55, 0.02, 0.15, 0.2);
+	lay(page, accent, inside(wet + 0.3 * gone, aa) * step(0.5, pose));
+}
+
 // Five broken seams, each changing course twice. The raised lip takes the
 // light from one side. The stone and red smear can sit in the middle.
 void fissure(inout vec4 page, float r, float a, float aa, float t) {
@@ -440,6 +511,8 @@ void fragment() {
 	else if (k == 13) { lane(page, p, aa, along, FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y); }
 	else if (k == 14) { splash(page, p, r, aa, along); }
 	else if (k == 15) { fissure(page, r, a, aa, along); }
+	else if (k == 17) { spill(page, p, r, a, aa, along); }
+	else if (k == 18) { gnash(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Over a roof or a Giant the mark goes on as open hatching.
 	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;

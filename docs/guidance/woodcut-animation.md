@@ -31,7 +31,7 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Thing | Where | How it moves |
 |---|---|---|
 | Burning Candle | `scripts/ui/hud_candle.gd` | Height is seconds left. Drips spill from set heights, run down and set; the pool widens; five flame drawings at 12 fps; low and red in the last 12 s; smoke at zero; regrows in 0.7 s. |
-| Contextual marks | `scripts/ui/hud_marks.gd` | A value shows when it changes, pops (`1 + amount * v * v`), holds 2-3 s, goes in 0.45 s. Ribs under the Lead Rat only when hurt. |
+| Contextual marks | `scripts/ui/hud_marks.gd` | A value shows when it changes, pops (`1 + amount * v * v`), holds 2-3 s, goes in 0.45 s. Ribs under the Lead Rat only when hurt (not in Endless). |
 | Picker, in | `scripts/modes/endless/picker*.gd` | Street slows 0.14 s, the heap of rats surges with overshoot by 0.26 s, leaves land staggered by 0.51 s, a Rare leaf gets a second red strike. |
 | Picker, pick | same | Struck (one frame inverted), bite holes grow over it (`shaders/ui/picker_print.gdshader`), rats climb it, scraps run to the Lead Rat; 0.26 s to the effect, 0.78 s in all. Others sink or drop. Reroll rips the leaf along a noisy line. |
 | Emblem | `picker_emblems.gd` | A list of motifs `[name, x, y, scale, rotation, flipped]` in a 100-unit window. One distinctive motif per Perk. |
@@ -40,7 +40,9 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Landmark falls | same | Slides in at 1, .4, -.06, 0; the stamped building cracks at .55 s; out in .34; 2.6 s in all. |
 | Chain tier | same | One skull per pose in a row above the number (`chain_marks.gd`, `height`), rays from tier four, 1.5 s. |
 | Lead Rat dies | same | Three black frames with a burst, red cuts at .25 s and every .12 after, the crown hops off (.62), 1.7 s, and only then the results. |
-| Gorging mouth | `scripts/vfx/gorge_vignette.gd` | 19 uneven teeth per jaw plus rat heads at the sides, stepped through 1, .55, .2, 0; each bite jolts it; .45 s out. CanvasLayer 0, under the HUD. |
+| Gorging mouth | `scripts/modes/endless/gorge_mouth.gd` (Endless), `scripts/vfx/gorge_vignette.gd` | Endless: ten cut gums with their teeth from corners, middle and edges, four rats that chew behind them, ropes of blood that gather, stretch, tear and fall over 16 poses; a bite snaps all inwards through 1, .62, .2, -.12, 0; out in .45 s. Elsewhere 19 teeth a jaw. CanvasLayer 0, under the HUD. |
+| Health mark | `scripts/ui/hud_health.gd`, `health_cuts.gd` | Endless, upper left: a tooth (or a level, or a rib) a point and the figure. Struck: one red print, jolt of five poses along the blow, forked crack, the lost part flies 0.75 s. Heals by thirds of a tooth. Last point red. `--health-mark=jaw\|heart\|ribs`. |
+| Wound | `scripts/ui/wound_rim.gd` | `HudMarks.struck(from_dir)`: cuts in from the page's edge nearest the blow, five drawings, gone in 0.42 s; from nowhere, a nick in every edge. |
 | Biting and being hit | `scripts/game/lead_rat.gd` | Tear pose twice a second, sides alternating, a lunge per bite. A hit freezes the street 0.10 s, flashes 0.20 s, cuts red at the screen edge, flinches 1, .8, .45, .15. |
 | Gnaw swipe | `scripts/vfx/vfx_areas.gd` (`swipe`, `bitten`) | Four hooked claw cuts, thin and tapering, staggered and gone in 0.26-0.34 s, alternating sides; red only in the middle of two of them, late. Then toothed bite marks (0.30 s). |
 | Chain | `chain_marks.gd` | Digits printed once per fill; size, red and gates of five grow by tier; a tier punches in four steps; a break tips and drops off the page in eight poses. |
@@ -49,7 +51,7 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Abominations | `street_figures.gd`, `titan.gd`, `shaders/ink/ink_titan*` | Batched figures with a separate bone-rim shell; five growth stages; houses buckle into rubble timbers. |
 | Street effects | `scripts/vfx/vfx_recipes.gd` | A recipe per event, pooled, following the VFX contract. |
 | Area marks, telegraphs | `scripts/vfx/vfx_areas.gd`, `shaders/vfx_area.gdshader` | Flat quads with cut shapes from polar distance fields: bone rim, black, red. Crater .5-.8 s, toll .75, wave .42-.75, rupture .5-.6, a cloud renews every 1.3 s. Open gouged rays and torn rims, widths in metres, under an ink budget (`areas.add()` joins, thins or drops). A telegraph is red hatching that grows with time inside a hand-cut rim. |
-| Bodies and blood | `scripts/modes/endless/bodies.gd`, `stains.gd`, `scripts/vfx/body_field.gd` | Bodies print flat and pale and write a height field the swarm shader climbs. They lie 22-38 s, sink over 2.6 s (0.5 s once gnawed), and the blood stays. Blood splash: 0.34 s, longest tongues along the pull, one flying drop. |
+| Bodies and blood | `scripts/modes/endless/bodies.gd`, `stains.gd`, `scripts/vfx/body_field.gd` | Bodies print flat and pale and write a height field the swarm shader climbs. They lie 22-38 s, sink over 2.6 s (0.5 s once gnawed), and the blood stays. Blood splash: 0.34 s in five drawings, seven teardrop tongues, longest along the pull, each letting a drop go. |
 | Water | `shaders/ink/ink_water.gdshader` | Torn black middle, bone ripple cuts, a sky band at the bank, ripples round whatever wades. |
 | Shrouds | `shroud_meshes.gd`, `street_figures.gd` | Sewn sheets stuffed with rats. Dance: 4 poses over a 12-drawing measure; ringers: 2 poses; burst into rats 0.62 s. |
 | Great rats | `rat_meshes.gd` | A spine of 13 joints bent by five angles and four feet per pose: gallop 4, lunge 3, sit, climb. Two cuts of each. |

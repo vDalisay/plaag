@@ -312,6 +312,9 @@ func _write(mm: MultiMesh, i: int, kind: int, at: Vector3, yaw: float, radius: f
 	var b := Basis(Vector3.UP, yaw)
 	mm.set_instance_transform(i, Transform3D(Basis(b.x * wide, b.y, b.z * wide), at))
 	mm.set_instance_color(i, Color(ink.r, ink.g, ink.b, half / PI))
+	# Endless cuts its blood anew (spill, gnash in the shader).
+	if Run.mode == "endless" and (kind % THIN == Kind.SPLASH or kind % THIN == Kind.BITE):
+		kind += 3 if kind % THIN == Kind.SPLASH else 8
 	mm.set_instance_custom_data(i, Color(kind, t, seed, radius))
 
 

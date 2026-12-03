@@ -5,7 +5,8 @@
 ## * the Lead Rat's ribs under it while it is hurt (lost ones in red);
 ## * a "+N" birth pulse, and Pestilence and Bones for a moment as they change;
 ## * the bell: its eye opens with each Vigilance tier, its cuts are the Outcry.
-## In Endless the Candle burns toward the next Exterminator.
+## In Endless the Candle burns toward the next Exterminator, beside its head and
+## gauge (top centre), and the Lead Rat's health stands top left (hud_health.gd).
 ## * Right edge: toasts (at most TOAST_MAX; repeats of a kind merge).
 ## * Centre: the Round title card, the Exterminator's arrival banner and the
 ##   once-a-session Surge prompt; on Round end the ResultsPanel. The `pause`
@@ -43,6 +44,8 @@ const TOASTS := {
 	"house": ["house", "A house has fallen", "%d houses have fallen"],
 }
 const HIT_SHAKE := 0.45
+## The Candle beside the boss's gauge in Endless.
+const CANDLE_SMALL := 0.56
 const HITSTOP_SCALE := 0.05
 const HITSTOP_TIME := 0.06
 const WAY_OPEN := ResultsPanel.WAY_OPEN
@@ -562,6 +565,10 @@ func _build() -> void:
 	_candle = HudCandle.new()
 	_candle.name = "Candle"
 	_candle.position = Vector2(8, 16)
+	if Run.mode == "endless":
+		_candle.scale = Vector2.ONE * CANDLE_SMALL
+		_root.resized.connect(_place_candle)
+		_place_candle.call_deferred()
 	_root.add_child(_candle)
 
 	_toast_layer = Control.new()
@@ -634,6 +641,11 @@ func _build() -> void:
 	_pause = PauseMenu.new()
 	_pause.name = "PauseMenu"
 	add_child(_pause)
+
+
+## Endless: left of where the Exterminator's head and gauge stand.
+func _place_candle() -> void:
+	_candle.position = Vector2(_root.size.x * 0.5 - 90.0 - _candle.size.x * CANDLE_SMALL * 0.88, -9.0)
 
 
 func _wallet_target(kind: String) -> Vector2:
