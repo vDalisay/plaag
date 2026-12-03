@@ -202,15 +202,12 @@ func _prepare(role: String) -> void:
 		material.set_shader_parameter(setting[0], setting[1])
 	pale.surface_set_material(0, material)
 	mm.mesh = pale
-	var count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var rows: int = material.get_shader_parameter("pose_rows")
-	var image := (material.get_shader_parameter("pose_points") as Texture2D).get_image()
-	var width := image.get_width()
+	var lying_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var points := PackedVector3Array()
 	var middle := Vector3.ZERO
-	for id in range(0, count, 7):
-		var c := image.get_pixel(id % width, Figures.LYING * rows + id / width)
-		points.append(Vector3(c.r, 0.0, c.b))
+	for id in range(0, lying_vertices.size(), 7):
+		var v := lying_vertices[id]
+		points.append(Vector3(v.x, 0.0, v.z))
 		middle += points[-1]
 	middle /= maxf(1.0, points.size())
 	# The long axis of the pose, from its spread.
