@@ -133,6 +133,7 @@ func _ready() -> void:
 	_tint_swarm()
 	if DisplayServer.get_name() != "headless":
 		_warm_furnishings()
+		squares.cover_camera(self, true)
 		wide_street = preload("res://scripts/modes/endless/wide_street.gd").new()
 		add_child(wide_street)
 		wide_street.setup(self)

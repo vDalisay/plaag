@@ -155,11 +155,15 @@ func pave_ahead(game: Node) -> void:
 func _pave(game: Node, cell: Vector2i) -> void:
 	if paving_ahead.has(cell):
 		return
+	var plans: Dictionary = game.Chunk.StreetGround._surfaces
+	if plans.is_empty():
+		return
+	var plan := "square" if plans.has("square") else String(plans.keys()[0])
 	var paper := Node3D.new()
 	game.add_child(paper)
 	paper.position = Vector3(cell.x, 0, cell.y) * game.Chunk.SIZE - Vector3.UP * 0.025
 	# Lap the existing paper beneath the next lot, including the small
 	# parallax at the boundary between temporary and finished ground.
 	paper.scale = Vector3(1.006, 1, 1.006)
-	game.Chunk.StreetGround.lay(paper, "street", Vector3.ZERO, 1, [], game.Chunk.SIZE)
+	game.Chunk.StreetGround.lay(paper, plan, Vector3.ZERO, 1, [], game.Chunk.SIZE)
 	paving_ahead[cell] = paper
