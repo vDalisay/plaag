@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "quarantine"
+title = "Quarantine"
+text = "A nearby house is boarded up with a red cross. After 6 s it breaks open with Pups. More often with each stack."
+archetype = "Contagion"
+max_stacks = 3
+effects = {"quarantine": 1}

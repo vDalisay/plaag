@@ -7,6 +7,10 @@ const Figures := preload("res://scripts/modes/endless/street_figures.gd")
 const Titan := preload("res://scripts/modes/endless/titan.gd")
 const Giants := preload("res://scripts/modes/endless/giants.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Graves := preload("res://scripts/modes/endless/open_graves.gd")
+const Pox := preload("res://scripts/modes/endless/pox.gd")
+const Sickness := preload("res://scripts/modes/endless/sickness.gd")
+const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
 const DEPTH := 4
 const QUEUE_CAP := 64
 const FLIGHT_CAP := 56
@@ -31,6 +35,9 @@ var titan := Titan.new()
 var giants := Giants.new()
 var form := ""
 var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
+var graves: Graves
+var pox: Pox
+var sickness: Sickness
 var active := false
 var depth := 0
 var cause := ""
@@ -80,13 +87,17 @@ func setup(owner_effects: Node) -> void:
 	if DisplayServer.get_name() != "headless":
 		figures = Figures.new()
 		add_child(figures)
+		Maws.pools(figures)
+	graves = Graves.new(self)
+	pox = Pox.new(self)
+	sickness = Sickness.new(self)
 	add_child(titan)
 	add_child(giants)
 	titan.setup(self)
 	giants.setup(self)
 
 func gain(key: String) -> void:
-	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow"]:
+	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "pox", "lancet", "fire", "carts", "quarantine"]:
 		active = true
 
 func overflow(count := 1) -> void:
@@ -132,6 +143,7 @@ func on_bite(target: Node3D, chunk: float) -> void:
 	if not active or depth >= DEPTH:
 		return
 	bites += 1
+	sickness.on_bite(target)
 	var fork: float = effects.amount("chain")
 	if fork or (effects.amount("shard") and (bites % 4 == 0 or cause == "jump")):
 		var factor := 0.35 * fork if fork else 0.5
@@ -143,13 +155,13 @@ func on_bite(target: Node3D, chunk: float) -> void:
 
 func on_death(pos: Vector3) -> void:
 	titan.on_death(pos)
+	pox.on_death(pos)
+	sickness.on_death(pos)
 	if form == "danse" and cause == "dancer":
 		effects.birth(2, pos)
 		burst(pos, 0.8, 3, false)
 	if depth >= DEPTH:
 		return
-	if form == "caffa" and (depth == 0 or flights.size() < FLIGHT_CAP / 2):
-		enqueue("shell", pos, 100.0 * scale_damage(), depth + 1)
 	if cause == "pup" and effects.amount("runner_evolved"):
 		for i in 2:
 			enqueue("pup", pos, 96.0 * scale_damage(), depth + 1)
@@ -286,6 +298,8 @@ func _drain() -> void:
 			"repeat":
 				if is_instance_id_valid(job.victim):
 					_hit(instance_from_id(job.victim) as Node3D, job.power, "repeat", job.depth)
+			"grave":
+				graves.open(job.pos, job.power, job.depth, job.victim * 0.001)
 			_:
 				_launch(job.kind, job.pos, job.power, job.depth, job.victim)
 
@@ -297,7 +311,6 @@ func _flight_tick(delta: float) -> void:
 				flights.remove_at(i)
 			continue
 		var shell: bool = f.kind == "shell"
-		var girth: float = titan.girth() if shell and form in ["caffa", "foundry"] else 1.0
 		f.t = minf(1, f.t + delta / (0.85 if shell else 0.52))
 		if figures:
 			var pos: Vector3 = f.start.lerp(f.end, f.t)
@@ -305,9 +318,9 @@ func _flight_tick(delta: float) -> void:
 			var yaw := atan2(-heading.x, -heading.z)
 			var arc := sin(PI * float(f.t))
 			if shell:
-				var size := (1.25 if form == "caffa" else 1.1) * pow(girth, 0.3)
+				var size := 1.1
 				var pitch: float = floorf(float(f.t) * 10) * 0.5 * f.spin + 0.4
-				var center := pos + Vector3.UP * (1.3 + arc * (5.0 + girth))
+				var center := pos + Vector3.UP * (1.3 + arc * 6.0)
 				var foot := center - Basis.from_euler(Vector3(pitch, yaw, 0.58)).y * size * 1.2
 				figures.draw_body("bundle", foot, yaw, 0.58, size, pitch)
 			else:
@@ -316,15 +329,11 @@ func _flight_tick(delta: float) -> void:
 		if f.t < 1:
 			continue
 		flights.remove_at(i)
-		var radius := ((4.6 + 0.6 * girth if form == "caffa" else 3.4 + 0.4 * girth) if shell else 2.8) * reach()
-		var struck := _sweep(f.end, radius, f.power, f.kind, f.depth, 8.0 + girth if shell else 5.0)
+		var radius := (3.8 if shell else 2.8) * reach()
+		var struck := _sweep(f.end, radius, f.power, f.kind, f.depth, 9.0 if shell else 5.0)
 		if shell:
-			burst(f.end, 1.0 + 0.12 * girth, 5 if f.depth == 0 else 3, f.depth < 2)
-			if form == "foundry":
-				winding = minf(8, winding + 1)
-			if f.depth == 0 and effects.amount("mortar_evolved"):
-				enqueue("shell", f.end, f.power * 0.8, 1, f.id)
-			thud(f.end, radius, struck, 0.16 + 0.03 * girth)
+			burst(f.end, 1.1, 5 if f.depth == 0 else 3, f.depth < 2)
+			thud(f.end, radius, struck, 0.19)
 
 ## A Shroud splits along its seam: the rats in it run out, the sheet stays.
 func burst(at: Vector3, size: float, count: int, rag := true) -> void:
@@ -460,8 +469,11 @@ func _process(delta: float) -> void:
 		figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
 	_drain()
 	_flight_tick(delta)
+	graves.tick(delta)
 	if form != "":
 		titan.tick(delta, strike)
+	pox.tick(delta)
+	sickness.tick(delta)
 	if strike or figures:
 		if effects.amount("lash") and not form in ["rat_wheel", "foundry", "clock"]:
 			_flails(strike)
@@ -470,10 +482,10 @@ func _process(delta: float) -> void:
 	giants.tick(delta, strike)
 	cows.tick(delta)
 	mortar_left -= delta
-	if effects.amount("mortar") and mortar_left <= 0 and not form in ["caffa", "foundry"]:
+	if effects.amount("mortar") and mortar_left <= 0 and not form in ["hellmouth", "foundry"]:
 		mortar_left = 2.4 * haste()
 		for i in 1 + tier() / 2:
-			_launch("shell", lead.position, effects.amount("mortar") * 32 * scale_damage(), 0)
+			graves.dig(lead.position, 14.0, effects.amount("mortar") * 32 * scale_damage())
 	runner_left -= delta
 	if effects.amount("runner") and runner_left <= 0:
 		runner_left = 2.0 * haste()

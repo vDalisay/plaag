@@ -15,9 +15,10 @@ const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
 const POOLS := {"rat": 720, "shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "great": 3, "rag": 48, "bell": 12, "hand": 8,
-	"stitch": 24, "frame": 6, "arm": 6, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320, "bolt": 340,
+	"stitch": 24, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320, "bolt": 340,
 	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
+var slots := POOLS.duplicate()
 var counts := {}
 var _beams := 0
 var _rags := 0
@@ -45,8 +46,6 @@ func _ready() -> void:
 			"bell": mesh = _bell()
 			"hand": mesh = _clock_hand()
 			"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
-			"frame": mesh = _frame()
-			"arm": mesh = _arm()
 			"scythe": mesh = _scythe()
 			"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
 			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
@@ -64,10 +63,26 @@ func _ready() -> void:
 		if key == "rat":
 			for i in mm.instance_count:
 				mm.set_instance_color(i, [FUR, Color("2a231f"), Color("6a594a")][i % 3])
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key in ["rat", "bell", "frame", "arm", "hull", "mast", "cow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key in ["rat", "bell", "hull", "mast", "cow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		pools[key] = mm
 		counts[key] = 0
+
+## A batch that somebody else draws with: their mesh, under a key of their own.
+func add_pool(key: String, mesh: Mesh, count: int) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = count
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	pools[key] = mm
+	slots[key] = count
+	counts[key] = 0
 
 func _mesh_of(scene: PackedScene) -> Mesh:
 	var model := scene.instantiate()
@@ -124,47 +139,6 @@ func _timber(st: SurfaceTool, from: Vector3, to: Vector3, width: float) -> void:
 	var along := to - from
 	var up := Vector3.UP if absf(along.normalized().y) < 0.9 else Vector3.RIGHT
 	_beam(st, Vector3(width, width, along.length()), Transform3D(Basis.looking_at(along, up), (from + to) * 0.5))
-
-## A trebuchet's trestle, three metres tall at size one.
-func _frame() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side: float in [-0.85, 0.85]:
-		_timber(st, Vector3(side * 1.25, 0, -1.6), Vector3(side, 3.0, 0), 0.26)
-		_timber(st, Vector3(side * 1.25, 0, 1.6), Vector3(side, 3.0, 0), 0.26)
-		_timber(st, Vector3(side * 1.25, 0.3, -1.7), Vector3(side * 1.25, 0.3, 1.7), 0.24)
-		_timber(st, Vector3(side * 1.1, 1.4, -0.9), Vector3(side * 1.1, 1.4, 0.9), 0.18)
-	for z: float in [-1.5, 1.5]:
-		_timber(st, Vector3(-1.1, 0.3, z), Vector3(1.1, 0.3, z), 0.24)
-	_timber(st, Vector3(-1.2, 3.0, 0), Vector3(1.2, 3.0, 0), 0.24)
-	st.set_material(ink(FUR, BONE, 0.13, false))
-	return st.commit()
-
-## Its throwing arm, pivoting at the origin: long end along +Z, a cage of
-## knotted heads for a counterweight on the short one.
-func _arm() -> ArrayMesh:
-	var mesh := ArrayMesh.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_timber(st, Vector3(0, 0, -1.5), Vector3(0, 0, 4.4), 0.26)
-	for x: float in [-0.5, 0.5]:
-		_timber(st, Vector3(x, 0, -1.4), Vector3(x, -1.0, -1.4), 0.14)
-	_beam(st, Vector3(1.3, 0.8, 0.95), Transform3D(Basis.IDENTITY, Vector3(0, -1.2, -1.4)))
-	_timber(st, Vector3(0, 0, 4.3), Vector3(0, -0.8, 4.9), 0.1)
-	st.set_material(ink(FUR, BONE, 0.13, false))
-	st.commit(mesh)
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 7:
-		var skull := SphereMesh.new()
-		skull.radius = 0.3
-		skull.height = 0.56
-		skull.radial_segments = 7
-		skull.rings = 4
-		st.append_from(skull, 0, Transform3D(Basis.IDENTITY, Vector3((k % 3 - 1) * 0.42, -0.74 + 0.12 * (k / 3), -1.75 + 0.36 * (k / 3))))
-	st.set_material(ink(BONE, INK, 0.05, false))
-	st.commit(mesh)
-	return mesh
 
 ## One long, point first along -z. Heavy enough to read from over the roofs.
 func _bolt() -> ArrayMesh:
@@ -276,7 +250,7 @@ func begin(lead: Vector3) -> void:
 
 func place(key: String, xf: Transform3D) -> void:
 	var n: int = counts[key]
-	if n < POOLS[key]:
+	if n < slots[key]:
 		(pools[key] as MultiMesh).set_instance_transform(n, xf)
 		counts[key] = n + 1
 

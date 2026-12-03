@@ -311,20 +311,7 @@ func _portrait_pose(elapsed: float) -> bool:
 	var arms: Node = game.effects.arms
 	if game.abomination == "clock":
 		return arms.titan.hour < arms.titan.DIAL or elapsed >= 9.0
-	if game.abomination not in ["caffa", "foundry"]:
-		return true
-	var camera := get_viewport().get_camera_3d()
-	var size := get_viewport().get_visible_rect().size
-	for flight: Dictionary in arms.flights:
-		if flight.kind != "shell" or flight.t <= 0.2 or flight.t >= 0.8:
-			continue
-		var point: Vector3 = flight.start.lerp(flight.end, flight.t)
-		point.y += 1.3 + sin(PI * flight.t) * 5.6
-		if camera and camera.is_position_in_frustum(point):
-			var screen := camera.unproject_position(point) / size
-			if Rect2(0.16, 0.25, 0.68, 0.50).has_point(screen):
-				return true
-	return false
+	return true
 
 func _film(elapsed: float) -> void:
 	if game.awakening.playing() and (film.size() or film_awake.size()):

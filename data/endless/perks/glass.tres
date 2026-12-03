@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "glass"
 title = "Porcelain Teeth"
-text = "Triple flail, sling, dancer and charging Pup damage. The Lead Rat can hold only one health."
+text = "Triple street weapon damage. The Lead Rat can hold only one health."
 archetype = "Frenzy"
 rare = true
 cursed = true

@@ -10,6 +10,7 @@ const DIAL := 12
 
 var arms: Node
 var ship: RefCounted
+var body: RefCounted               # the Hellmouth, or the Great Bubo
 var scene: Node
 var lead: Node3D
 var form := ""
@@ -18,8 +19,6 @@ var stage := 0
 var angle := 0.0
 var roll := 0.0
 var since := 0.0                # since it awoke
-var volley := 0.0
-var throw := 1.0                # 0..1 through a trebuchet's swing
 var tolling := 0.0
 var toll := 0
 var hour := DIAL
@@ -51,6 +50,10 @@ func awaken(key: String) -> void:
 	angle = arms.phase
 	if key == "ship":
 		ship = preload("res://scripts/modes/endless/plague_ship.gd").new(self)
+	if key == "hellmouth":
+		body = preload("res://scripts/modes/endless/hellmouth.gd").new(self)
+	if key == "great_bubo":
+		body = preload("res://scripts/modes/endless/great_bubo.gd").new(self)
 
 
 func on_death(pos: Vector3) -> void:
@@ -66,8 +69,8 @@ func on_death(pos: Vector3) -> void:
 		loose += 1
 		var dir: Vector3 = scene._colony.heading.rotated(Vector3.UP, [0.0, 0.55, -0.55, 1.2, -1.2][loose % 5])
 		arms.roll(hub, dir, 30.0, _wheel_size() * 0.8, _wheel_power())
-	if form == "caffa" and stage >= 3 and kills % 12 == 0:
-		arms.effects._queue_area({"pos": pos, "radius": 6, "power": 40, "life": 3, "cloud": true})
+	if form == "hellmouth":
+		body.on_death(pos)
 
 
 ## How big it has become: 1 as it wakes, about 2 at a hundred deaths, 4 at a
@@ -86,7 +89,7 @@ func tick(delta: float, strike: bool) -> void:
 		_collapse(_houses.pop_front())
 	match form:
 		"rat_wheel": _rat_wheel(delta, strike)
-		"caffa": _caffa(delta)
+		"hellmouth", "great_bubo": body.tick(delta, strike)
 		"danse": _danse(delta, strike)
 		"foundry": _foundry(delta, strike)
 		"clock": _clock(delta, strike)
@@ -150,71 +153,6 @@ func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
 		var t := step * 0.5 + TAU * k / 14
 		var u := t + TAU / 14
 		arms.figures.draw_bar("bone_bar", hub + (dir * cos(t) + up * sin(t)) * size * 0.8, hub + (dir * cos(u) + up * sin(u)) * size * 0.8, 0.8 + size * 0.3)
-
-
-# ------------------------------------------------------------------ Caffa
-func _engines() -> int:
-	return [1, 1, 2, 3, 4, 5][stage]
-
-
-func _engine_size() -> float:
-	return minf(2.5, 1.35 * pow(_girth, 0.42))
-
-
-## The siege travels with the Colony: engines on its back, the dead for shot.
-func _engine_at(i: int) -> Vector3:
-	var size := _engine_size()
-	var h: Vector3 = scene._colony.heading
-	var side: float = [0.0, 1.0, -1.0, 2.0, -2.0][i]
-	# Never between the camera and the Lead Rat.
-	var back := -h if h.z > -0.35 else Vector3(signf(h.x + 0.01), 0, -0.4).normalized()
-	return lead.position + back * (3.6 + size * 1.6) + Vector3(-back.z, 0, back.x) * side * (1.2 + size * 2.4) + back * absf(side) * size * 0.7
-
-
-var _engine_pos: Array[Vector3] = []
-
-func _caffa(delta: float) -> void:
-	var size := _engine_size()
-	throw = minf(1.0, throw + delta / 0.5)
-	volley -= delta
-	if volley <= 0.0:
-		volley = maxf(0.45, (1.9 - 0.2 * stage) * arms.haste())
-		throw = 0.0
-		for shot in 2 + stage + arms.tier() / 2:
-			var engine: int = shot % _engines()
-			var from: Vector3 = _engine_pos[engine] if engine < _engine_pos.size() else lead.position
-			arms._launch("shell", from + Vector3.UP * size * 5.0, arms.effects.amount("mortar") * 48 * arms.scale_damage(), 0)
-		if arms.figures and stage >= 1:
-			GameFeel.shake_camera(get_tree(), 0.06 + 0.03 * stage)
-	for i in _engines():
-		var goal := _engine_at(i)
-		if i >= _engine_pos.size():
-			_engine_pos.append(goal)
-		_engine_pos[i] = _engine_pos[i].lerp(goal, 1.0 - exp(-3.2 * delta))
-		if _engine_pos[i].distance_to(goal) > 30.0:
-			_engine_pos[i] = goal
-		if not arms.figures:
-			continue
-		var at := _engine_pos[i]
-		var face: Vector3 = scene._colony.heading
-		var yaw := atan2(face.x, face.z)
-		var bob := 0.12 * size * float(floori(arms.clock * 8.0 + i) % 2)
-		# Leaned back toward the top of the page, so the trestle shows its face.
-		var stand := Basis(Vector3.RIGHT, -0.42) * Basis(Vector3.UP, yaw)
-		arms.figures.place("frame", Transform3D(stand.scaled(Vector3.ONE * size), at + Vector3.UP * bob))
-		# Cocked back along the ground, then over the top in six drawings.
-		var t := floorf(throw * 8.0) / 8.0
-		var swing := lerpf(-0.5, 2.35, sin(minf(1.0, t * 1.6) * PI * 0.5)) if t < 0.62 else lerpf(2.35, -0.5, (t - 0.62) / 0.38)
-		var pivot := at + Vector3.UP * bob + stand.y * 3.0 * size
-		arms.figures.place("arm", Transform3D((stand * Basis(Vector3.RIGHT, -PI - swing) * Basis(Vector3.UP, 0.0)).scaled(Vector3.ONE * size), pivot))
-		if t > 0.75 or throw >= 1.0:
-			var tip := pivot + (stand * Basis(Vector3.RIGHT, -PI - swing)).z * 4.7 * size
-			arms.figures.draw_body("bundle", tip - Vector3.UP * size, yaw, 0.6, size * 0.8, 1.2)
-		for k in 8:
-			var turn := TAU * k / 8
-			var foot := at + Vector3(cos(turn) * 1.5, 0.1, sin(turn) * 1.9) * size
-			arms.figures.draw_body("rat", foot, yaw + PI, 0.0, 1.1 + 0.35 * size)
-	_engine_pos.resize(_engines())
 
 
 # ------------------------------------------------------------------ Danse Macabre
@@ -287,7 +225,7 @@ func _bells() -> int:
 
 
 ## Bells swung round on a chain of rats. Each toll is a wave that can be seen,
-## and throws Shrouds from the lip.
+## and opens graves round it.
 func _foundry(delta: float, strike: bool) -> void:
 	var size := 1.9 * pow(_girth, 0.68)
 	var orbit: float = (3.0 + size * 1.05) * arms.reach()
@@ -317,7 +255,7 @@ func _foundry(delta: float, strike: bool) -> void:
 				arms.InkEffects.play(get_tree(), &"endless_toll", at, Vector3.ZERO, wide)
 				GameFeel.shake_camera(get_tree(), 0.10 + 0.02 * size)
 			for shot in 1 + stage + arms.tier() / 2:
-				arms._launch("shell", at + Vector3.UP * size, arms.effects.amount("mortar") * 40 * arms.scale_damage(), 0)
+				arms.graves.dig(at, wide + 5.0, arms.effects.amount("mortar") * 40 * arms.scale_damage())
 
 
 # ------------------------------------------------------------------ The Ossuary Clock
