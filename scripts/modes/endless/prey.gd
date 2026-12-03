@@ -812,8 +812,11 @@ func _fall(c: Creature) -> void:
 func _kick() -> void:
 	var best: Node3D
 	var near := 2.3 * 2.3
-	for p: Node3D in effects.arms.around(lead.position, 2.6) if effects.arms.cells.size() else []:
-		if not is_instance_valid(p) or p.is_in_group("prey") or p.is_in_group("exterminator") or not p.is_in_group("townsfolk"):
+	for entry in effects.arms.around(lead.position, 2.6) if effects.arms.cells.size() else []:
+		if not is_instance_valid(entry):
+			continue
+		var p := entry as Node3D
+		if p.is_in_group("prey") or p.is_in_group("exterminator") or p.is_in_group("raid_quarry") or not p.is_in_group("townsfolk"):
 			continue
 		var d := p.global_position.distance_squared_to(lead.position)
 		if d < near and p.get_node("Infection").value < 45.0:
