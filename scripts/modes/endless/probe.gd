@@ -18,6 +18,11 @@ var capture_mode := false
 var choice_wait := 0.0
 var limit := 1800.0
 var god := false
+var church_rats := 0
+var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
+var film_every := 0.0
+var film_next := 0.0
+var church_bot := false         # goes where somebody who knows the Church would
 var read_telegraphs := false
 var straight_walk := false
 var steer := Vector3.RIGHT
@@ -63,6 +68,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
+	church_bot = args.has("--church-bot")
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
 	if straight_walk:
@@ -74,7 +80,12 @@ func _ready() -> void:
 		limit = 8
 	for a in args:
 		if a.begins_with("--church="):
-			game.church.spawn.call_deferred(a.trim_prefix("--church="))
+			church_queue = Array(a.trim_prefix("--church=").split(","))
+		if a.begins_with("--film-every="):
+			film_every = float(a.trim_prefix("--film-every="))
+		# Dev: --church-rats=<n> is what the Colony is made up to all along.
+		if a.begins_with("--church-rats="):
+			church_rats = int(a.trim_prefix("--church-rats="))
 		if a.begins_with("--build="):
 			build = a.trim_prefix("--build=").to_lower()
 		if a.begins_with("--preview-build="):
@@ -162,6 +173,11 @@ func _process(delta: float) -> void:
 		portrait_taken = true
 		_take_portrait()
 	_film(d.elapsed)
+	if church_queue.size() and game.church.active.is_empty() and not game.picker.visible and not game.church.page.visible:
+		game.church.spawn(church_queue.pop_front())
+	if film_every > 0.0 and d.elapsed >= film_next:
+		film_next = maxf(d.elapsed, film_next + film_every)
+		_expose("t%06.2f" % d.elapsed)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
@@ -254,9 +270,11 @@ func _process(delta: float) -> void:
 			steer = Vector3.RIGHT.rotated(Vector3.UP, game.dice.randf() * TAU)
 		from = game._rat.position
 		sample_at += 2.5
+	while church_rats > 0 and game._colony.adult_count + game._colony.pup_count < church_rats:
+		game._colony.spawn_adult_at(game._rat.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
 	if d.elapsed < next_input:
 		return
-	next_input = d.elapsed + 0.2
+	next_input = d.elapsed + (0.1 if church_bot else 0.2)
 	var p: Vector3 = game._rat.position
 	var dir := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * sin(d.elapsed / 7))
 	if game.target.is_finite():
@@ -315,6 +333,12 @@ func _process(delta: float) -> void:
 				var away := p - zone.danger_center
 				dir = away.normalized() if away.length_squared() > 0.04 else Vector3.FORWARD
 				break
+	if church_bot and not game.church.active.is_empty():
+		var foe: Node = game.church.active.values()[0]
+		var to: Vector3 = foe.bait() - p
+		to.y = 0.0
+		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
+		nearby = to.length() < 7.0
 	if nearby:
 		Input.action_press("surge")
 	else:
@@ -368,6 +392,7 @@ func finish() -> void:
 		if perk.awake(game.stacks):
 			evolutions.append(perk.evolution)
 	var sample := {
+		"church": game.church.log, "church_us": game.church.peak_us,
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"peak_jobs": game.effects.arms.peak_jobs, "peak_flights": game.effects.arms.peak_flights,

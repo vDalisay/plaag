@@ -1,0 +1,486 @@
+extends "res://scripts/modes/endless/church/encounter.gd"
+## The Inquisitor. He burns crosses into the streets, which stand as walls of
+## light, and throws a chain that drags the Lead Rat to his pyre. The chain
+## breaks when it is outrun, or when its links are bitten through; then he is on
+## his knees, and only then is he open. Halberdiers walk with him.
+
+const BIG := 2.35
+const PACE := 2.9
+const ARM := 9.5                # of a burning cross
+const HALF := 1.15
+const BURN := 4.2
+const CROSS_WARN := 1.25
+const TAKES := 0.10             # of the Colony, by one cross
+const CAST_AIM := 0.75
+const CAST_LOCK := 0.42
+const LENGTH := 15.0
+const SNAP := 11.5              # metres of chain before it breaks
+const HELD_AT_LEAST := 0.5
+const DRAG := 3.7               # metres a second
+const PYRE := 3.1
+const PYRE_AT := 3.4            # in front of him
+const LINKS := 3
+
+enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL }
+
+## What his Infection may climb by, in a second.
+const CAPS := {STALK: 0.8, RAISE: 1.2, CASTING: 1.2, HAUL: 3.5, OPEN: 15.0, PRAY: 0.4, REEL: 8.0}
+
+
+class Cross extends RefCounted:
+	var patch: Light.Patch
+	var at := Vector3.ZERO
+	var dir := Vector3.RIGHT
+	var t := 0.0
+	var wait := 0.0
+	var lit := false
+	var quota := 0.0
+
+	func inside(p: Vector3) -> bool:
+		var x := p.x - at.x
+		var z := p.z - at.z
+		var u := absf(x * dir.x + z * dir.z)
+		var v := absf(z * dir.x - x * dir.z)
+		return u < ARM and v < HALF or v < ARM and u < HALF
+
+
+var state := STALK
+var left := 2.2
+var him: Soul
+var turns := 0                  # attacks so far
+var crosses: Array[Cross] = []
+var aim := Vector3.BACK
+var chained := false
+var hooked := 0.0
+var thrown := -1.0              # how far the chain is out, 0..1
+var end := Vector3.ZERO         # where it ends
+var links: Array[Soul] = []
+var pyre: Light.Patch
+var lane: Light.Patch
+var _burnt := -1.0
+var _fell := 0.0
+var _broken: Array = []         # links flying apart are bits; this is the slack left
+var _strides := 0.0
+var _hit := 0.0
+
+
+func begin() -> void:
+	him = add_soul("inquisitor", 1.0)
+	him.size = BIG
+	him.infection.cleanse_rate = 1.0
+	him.infection.ward_at = [50.0]
+	him.infection.ward_time = 3.2
+	him.infection.warded.connect(func(_n: int) -> void: _pray())
+	him.infection.bitten.connect(func(_c: float) -> void: _hit = 0.12)
+	for k in 3 + pilgrimage:
+		var s := add_soul("pike", 34.0, "cone", position + Vector3(dice.randf_range(-2, 2), 0, dice.randf_range(-2, 2)))
+		var a := TAU * k / (3 + pilgrimage) + 0.5
+		s.post = Vector3(cos(a), 0, sin(a)) * 3.0
+	for k in LINKS:
+		var s := Soul.new("link", 42.0 / haste())
+		s.remove_from_group("townsfolk")
+		s.infection.cleanse_rate = 4.0
+		s.top_level = true
+		add_child(s)
+		s.infection.died.connect(func() -> void: snap())
+		links.append(s)
+
+
+func step(delta: float) -> void:
+	if over:
+		_come_down(delta)
+		return
+	_hit = maxf(0.0, _hit - delta)
+	keep_up()
+	_step_crosses(delta)
+	him.infection.gain_cap = float(CAPS[state]) / (1.0 + 0.12 * pilgrimage)
+	var off := to_lead()
+	var face := atan2(off.x, off.z)
+	left -= delta
+	match state:
+		STALK:
+			var dir := along(position)
+			var pace := minf(6.0, (PACE + maxf(0.0, off.length() - 14.0) * 0.25) * haste())
+			if off.length() > 7.0 and dir != Vector3.ZERO:
+				position += dir * pace * delta
+				heading = heading.lerp(dir, 1.0 - exp(-5.0 * delta)).normalized()
+				him.yaw = lerp_angle(him.yaw, atan2(heading.x, heading.z), 1.0 - exp(-7.0 * delta))
+				_strides += pace * delta
+			else:
+				him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
+			if left <= 0.0 and off.length() < 13.5:
+				turns += 1
+				if turns % 3 == 0:
+					_aim_chain()
+				else:
+					_raise()
+		RAISE:
+			him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
+			if left <= 0.0:
+				_reel(1.5)
+		CASTING:
+			if left > CAST_LOCK / haste():
+				aim = aim.lerp(off.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
+			him.yaw = lerp_angle(him.yaw, atan2(aim.x, aim.z), 1.0 - exp(-12.0 * delta))
+			lane.put(position + aim * 1.2, aim, Vector2(LENGTH, 0.75))
+			lane.warn(1.0 - left / ((CAST_AIM + CAST_LOCK) / haste()))
+			danger_lane(position + aim, aim, LENGTH, 0.8, maxf(0.05, left))
+			if left <= 0.0:
+				_throw()
+		HAUL:
+			_haul(delta, off)
+		OPEN, REEL:
+			if left <= 0.0:
+				state = STALK
+				left = (1.3 if state == REEL else 1.0) / haste()
+		PRAY:
+			if left <= 0.0 and him.infection.ward_left <= 0.0:
+				_reel(1.2)
+	him.global_position = position
+	_escort(delta, face)
+	if thrown >= 0.0 and state != HAUL and state != CASTING:
+		thrown -= delta * 4.0
+
+
+# ------------------------------------------------------------------ crosses
+func _raise() -> void:
+	state = RAISE
+	left = CROSS_WARN / haste()
+	var ahead: Vector3 = lead.global_position + (lead.velocity as Vector3).limit_length(6.0) * 0.5
+	var many := 1 + int(him.infection.value >= 50.0 or pilgrimage > 0)
+	for k in many:
+		var at := ahead if k == 0 else position + (ahead - position).normalized() * 2.0 + (ahead - position).normalized().rotated(Vector3.UP, PI * 0.5) * 6.0 * (1.0 if dice.randf() < 0.5 else -1.0)
+		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k)
+
+
+func cross_at(at: Vector3, turn: float, when: float) -> void:
+	if crosses.size() >= 5:
+		return
+	var c := Cross.new()
+	c.at = Vector3(at.x, 0, at.z)
+	c.dir = Vector3(cos(turn), 0, sin(turn))
+	c.wait = when
+	c.t = when
+	c.patch = light.open(Light.CROSS, c.at, c.dir, Vector2(ARM, HALF))
+	crosses.append(c)
+
+
+func _step_crosses(delta: float) -> void:
+	_sear_t -= delta
+	var now := _sear_t <= 0.0
+	if now:
+		_sear_t = 0.2
+	for i in range(crosses.size() - 1, -1, -1):
+		var c := crosses[i]
+		c.t -= delta
+		if not c.lit:
+			c.patch.warn(1.0 - c.t / c.wait)
+			_cross_zones(c, maxf(0.05, c.t))
+			if c.t <= 0.0:
+				c.lit = true
+				c.t = BURN
+				c.quota = float(share(TAKES, 3))
+				c.patch.burn()
+				colony.knockback_rats_in_circle(c.at, 3.4, 8.0, false, 0.0)
+				c.quota -= sear(c.inside, ceili(c.quota * 0.6), 1.0)
+				for k in 4:
+					church.bits.spear(c.at + Vector3(0, 0.4, 0), atan2(c.dir.z, c.dir.x) + PI * 0.5 * k, 6.0, 0.34)
+				shake(0.4)
+		else:
+			_cross_zones(c, -1.0)
+			if now:
+				c.quota -= sear(c.inside, ceili(minf(c.quota, 2.0 + c.quota * 0.1)), 0.75)
+				bless(c.inside, 8.0, 10)
+			if c.t <= 0.0:
+				c.patch.close()
+				crosses.remove_at(i)
+
+
+func _cross_zones(c: Cross, when: float) -> void:
+	var side := Vector3(-c.dir.z, 0, c.dir.x)
+	danger(c.at, HALF * 1.2, when)
+	for d: Vector3 in [c.dir, -c.dir, side, -side]:
+		for r: float in [2.6, 5.0, 7.6]:
+			danger(c.at + d * r, HALF * 1.2, when)
+
+
+func burns(p: Vector3) -> bool:
+	for c in crosses:
+		if c.inside(p):
+			return true
+	return pyre != null and p.distance_to(_pyre_at()) < PYRE or state == CASTING and _in_lane(p)
+
+
+func _in_lane(p: Vector3) -> bool:
+	var q := p - position
+	q.y = 0.0
+	var u := q.dot(aim)
+	return u > 0.6 and u < LENGTH + 0.6 and absf(q.x * aim.z - q.z * aim.x) < 0.85
+
+
+# ------------------------------------------------------------------ the chain
+func _aim_chain() -> void:
+	state = CASTING
+	left = (CAST_AIM + CAST_LOCK) / haste()
+	aim = to_lead().normalized()
+	lane = light.open(Light.LANE, position, aim, Vector2(LENGTH, 0.75))
+
+
+func _throw() -> void:
+	if lane:
+		lane.close()
+		lane = null
+	thrown = 0.0
+	hooked = 0.0
+	var held: bool = _in_lane(lead.global_position) and not lead.is_dead and not lead.is_hidden
+	# It takes whatever it goes through, a few rats and no more.
+	sear(_in_lane, share(0.04, 2))
+	shake(0.3)
+	if not held:
+		end = position + aim * LENGTH
+		thrown = 1.0
+		_drop_links(6)
+		_reel(2.2)          # the weight of it turns him round
+		return
+	state = HAUL
+	chained = true
+	left = 6.0
+	end = lead.global_position
+	lead.hit(0.5)
+	GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
+	pyre = light.open(Light.ROUND, _pyre_at(), Vector3.RIGHT, Vector2(PYRE, 0))
+	for s in links:
+		s.infection.value = 0.0
+		s.add_to_group("townsfolk")
+
+
+func _pyre_at() -> Vector3:
+	return position + Vector3(sin(him.yaw), 0, cos(him.yaw)) * PYRE_AT
+
+
+func _haul(delta: float, off: Vector3) -> void:
+	hooked += delta
+	thrown = minf(1.0, thrown + delta * 8.0)
+	if lead.is_dead or lead.is_hidden:
+		snap()
+		return
+	end = lead.global_position
+	var far := off.length()
+	him.yaw = lerp_angle(him.yaw, atan2(off.x, off.z), 1.0 - exp(-10.0 * delta))
+	# He hauls hand over hand: a pull, and a moment to take a new grip.
+	var pulling := fmod(hooked, 0.75) < 0.5
+	if pulling and far > 1.6:
+		lead.move_and_collide(-off.normalized() * DRAG * haste() * delta)
+	for k in LINKS:
+		links[k].global_position = position.lerp(end, (k + 1.0) / (LINKS + 1.0)) * Vector3(1, 0, 1)
+	var at := _pyre_at()
+	pyre.put(at, Vector3.RIGHT, Vector2(PYRE, 0))
+	pyre.warn(clampf(1.0 - (Vector2(end.x - at.x, end.z - at.z).length() - PYRE * 0.6) / 8.0, 0.1, 1.0))
+	danger(at, PYRE, maxf(0.1, left))
+	if far > SNAP and hooked > HELD_AT_LEAST:
+		snap()
+	elif Vector2(end.x - at.x, end.z - at.z).length() < PYRE * 0.62 or left <= 0.0:
+		_light_pyre(at)
+
+
+func _light_pyre(at: Vector3) -> void:
+	_unhook()
+	pyre.burn()
+	_burnt = 1.1
+	Impact.boom(colony, at, PYRE, PYRE + 1.6, 9.0, 1.75)
+	for k in 10:
+		church.bits.spear(at + Vector3(0, 0.4, 0), TAU * k / 10, PYRE * 1.4, 0.3)
+	var gone := pyre
+	pyre = null
+	get_tree().create_timer(1.0, false).timeout.connect(gone.close)
+	_reel(1.6)
+
+
+## Outrun, or bitten through: it flies apart and he is thrown on his knees.
+func snap() -> void:
+	if state != HAUL:
+		return
+	_unhook()
+	if pyre:
+		pyre.close()
+		pyre = null
+	_drop_links(14)
+	state = OPEN
+	left = 4.6 / (1.0 + 0.08 * pilgrimage)
+	GameFeel.hitstop(get_tree(), 0.09, 0.1, 2)
+	shake(0.5)
+	lead.knockback(position, 0.6)
+
+
+func _unhook() -> void:
+	chained = false
+	thrown = 1.0
+	for s in links:
+		s.remove_from_group("townsfolk")
+
+
+func _drop_links(n: int) -> void:
+	for k in n:
+		var p := _hand().lerp(end + Vector3(0, 0.4, 0), (k + 0.5) / n)
+		church.bits.toss("link", p, Vector3(dice.randf_range(-3, 3), dice.randf_range(2, 6), dice.randf_range(-3, 3)), 1.4, 1.5, dice.randf_range(-9, 9))
+
+
+func _hand() -> Vector3:
+	return position + Basis(Vector3.RIGHT, -LEAN) * (Basis(Vector3.UP, him.yaw) * Vector3(0.0, 1.45, 0.55) * BIG)
+
+
+func _reel(time: float) -> void:
+	state = REEL
+	left = time / haste()
+
+
+func _pray() -> void:
+	if over:
+		return
+	if state == HAUL:
+		_unhook()
+		_drop_links(8)
+	for p: Light.Patch in [pyre, lane]:
+		if p:
+			p.close()
+	pyre = null
+	lane = null
+	state = PRAY
+	left = 3.2
+	# The litany: three crosses round him, one after the other.
+	for k in 3:
+		var a := TAU * k / 3 + dice.randf()
+		cross_at(position + Vector3(cos(a), 0, sin(a)) * 6.5, a, 1.1 + 0.5 * k)
+
+
+func _escort(delta: float, face: float) -> void:
+	for s in living("pike"):
+		var prey: Dictionary = colony.query_crowd(s.global_position, 5.0)
+		var at := position + s.post
+		if int(prey.count) > 0 and s.global_position.distance_to(position) < 6.0:
+			at = prey.nearest
+			if s.global_position.distance_to(at) < 1.5:
+				at = s.global_position
+		walk(s, at, 3.4 * haste(), delta, face if s.global_position.distance_to(at) < 0.5 else INF)
+		fight(s, 1.5)
+
+
+func bait() -> Vector3:
+	if state == HAUL:
+		return lead.global_position - to_lead().normalized() * -6.0
+	if state in [OPEN, REEL]:
+		return position
+	return position - to_lead().normalized() * 6.0 if to_lead().length() < 9.0 and state == CASTING else position
+
+
+func hush() -> void:
+	for c in crosses:
+		c.patch.close()
+	crosses.clear()
+	for p: Light.Patch in [pyre, lane]:
+		if p:
+			p.close()
+	pyre = null
+	lane = null
+	for s in links:
+		if s.is_in_group("townsfolk"):
+			s.remove_from_group("townsfolk")
+
+
+func lost(s: Soul) -> void:
+	if s == him:
+		s.fling = Vector3.ZERO
+		souls.erase(s)      # his body is drawn apart
+		hush()
+		fall()
+
+
+## On his knees, the cross planted; it takes light from the foot, he burns white
+## and falls to pieces under it.
+func _come_down(delta: float) -> void:
+	_fell += delta
+	scatter(delta, position, _fell)
+	if _burnt < 2.0 and _fell > 1.25:
+		_burnt = 3.0
+		burst(position, 6.0, 30, 20)
+		crowd.rout(16.0)
+		InkEffects.mark(get_tree(), &"crack", position, 0.7, 5.0, 20.0)
+	done = _fell > 24.0 and to_lead().length() > 28.0 or to_lead().length() > 60.0
+
+
+# ------------------------------------------------------------------ drawn
+func draw() -> void:
+	var beat := floori(clock * 12.0)
+	var pose := "inq_stand"
+	match state:
+		STALK:
+			pose = "inq_walk%d" % frame(_strides, 0.75) if _strides > 0.0 else "inq_stand"
+		RAISE:
+			pose = "inq_raise0" if left > CROSS_WARN * 0.6 else "inq_raise1" if left > 0.1 else "inq_strike"
+		CASTING:
+			pose = "inq_cast0" if left > 0.12 else "inq_cast1"
+		HAUL:
+			pose = "inq_cast1" if hooked < 0.2 else "inq_pull1" if fmod(hooked, 0.75) < 0.4 else "inq_pull0"
+		OPEN:
+			pose = "inq_stagger0" if left > 4.25 else "inq_stagger1" if frame(clock, 2.5, 2) == 0 else "inq_stagger2"
+		REEL:
+			pose = "inq_strike" if left > 1.2 else "inq_stagger1" if left > 0.35 else "inq_stand"
+		PRAY:
+			pose = "inq_pray%d" % frame(clock, 2.0, 2)
+	if over:
+		if _fell < 1.25:
+			cast.place("inq_stagger1" if beat % 4 < 2 else "inq_stagger2", stand(position, him.yaw, BIG))
+			if not UiKit.reduce_motion() and beat % 2 == 0:
+				church.bits.spear(position + Vector3(0, 1.5 + _fell, -0.6), dice.randf() * TAU, 1.5 + 3.0 * _fell, 0.16)
+		cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN - 0.1) * Basis(Vector3.BACK, 0.12 if _fell < 1.25 else 0.5) * Basis.from_scale(Vector3.ONE * BIG), position + Vector3(0.9, 0, -0.4)))
+		if _fell > 1.25:
+			# What is left: the hood and the robe, flat.
+			cast.place("fall_cone", Transform3D(Basis(Vector3.UP, him.yaw + 2.0) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3(BIG, BIG, BIG * 0.35)), position + Vector3(0, 0.2, 0)))
+	else:
+		var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0, 0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
+		cast.place(pose, stand(position + jolt, him.yaw, BIG))
+		if state in [OPEN, REEL, HAUL] and pose not in ["inq_strike"]:
+			# The cross stands where he dropped it.
+			cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3.ONE * BIG * 0.9), position + Basis(Vector3.UP, him.yaw) * Vector3(1.7, 0, 0.5)))
+		_draw_chain()
+	for s in souls:
+		if s == him:
+			continue
+		if s.role == "pike":
+			var since := clock - s.swung
+			put(s, "pike_up" if since >= 0.0 and since < 0.12 else "pike_cut" if since >= 0.0 and since < 0.4 else "pike%d" % frame(clock + s.post.x, 6.0) if s.moving else "pike1")
+
+
+func _draw_chain() -> void:
+	if thrown <= 0.0 and state != HAUL:
+		# It hangs from his belt in loops.
+		for k in 9:
+			var a := PI * k / 8.0
+			_link(position + Basis(Vector3.RIGHT, -LEAN) * (Basis(Vector3.UP, him.yaw) * Vector3(0.52 + 0.12 * sin(a * 2.0), 1.15 - 0.55 * sin(a), 0.5 - 0.5 * cos(a)) * BIG), Vector3(0.2, 1.0 if k < 4 else -1.0, 0.3), k)
+		return
+	var from := _hand()
+	var to := from.lerp(end + Vector3(0, 0.45, 0), clampf(thrown, 0.0, 1.0))
+	var length := from.distance_to(to)
+	var n := clampi(roundi(length / 0.62), 2, 42)
+	var slack := 0.10 if state == HAUL and fmod(hooked, 0.75) < 0.5 else 0.5
+	var last := from
+	for k in n:
+		var u := (k + 1.0) / n
+		var p := from.lerp(to, u) - Vector3(0, sin(u * PI) * slack * length * 0.14, 0)
+		if state == CASTING or thrown < 1.0:
+			p += Vector3(0, 0, 1) * sin(u * 9.0 + floorf(clock * 12.0)) * 0.3
+		_link((last + p) * 0.5, p - last, k)
+		last = p
+	if chained:
+		# Round its neck.
+		for k in 6:
+			var a := TAU * k / 6
+			_link(lead.global_position + Vector3(cos(a) * 0.55, 0.45 + 0.1 * sin(a), sin(a) * 0.55), Vector3(-sin(a), 0, cos(a)), k)
+
+
+func _link(at: Vector3, dir: Vector3, k: int) -> void:
+	if dir.length_squared() < 0.0001:
+		return
+	var z := dir.normalized()
+	var up := Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT
+	cast.place("link", Transform3D(Basis.looking_at(z, up) * Basis(Vector3.BACK, PI * 0.5 * (k % 2)) * Basis.from_scale(Vector3.ONE * 1.55), at))

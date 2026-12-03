@@ -1,0 +1,417 @@
+extends "res://scripts/modes/endless/church/encounter.gd"
+## The Bell of Saint Roch, drawn through the streets by penitents. The ringer
+## hauls the rope and a ring of light runs out over the town; what it crosses is
+## ash. It has gaps, and where they will be is seen before it is rung. When he
+## has rung he hangs on the rope: bite him then. One of the team climbs up after
+## him, while there is a team.
+
+const Works := preload("res://scripts/modes/endless/church/works.gd")
+const BIG := 1.3
+const PACE := 2.7
+const NEAR := 13.0
+const WIND := 1.7
+const REACH := 25.0
+const SPEED := 10.5
+const THICK := 0.95
+const HANGS := 2.8
+const CLIMB := 1.5
+const TAKES := 0.13             # of the Colony, by one ring
+const RINGERS := 3              # that ever climb up, at most
+const TEAM := [Vector3(1.1, 0, 4.5), Vector3(-1.1, 0, 4.5), Vector3(0.45, 0, 5.9), Vector3(-0.45, 0, 5.9)]
+const RINGER_AT := Vector3(0, 1.2, -1.55)
+const ROLL_TIME := 3.4
+
+enum { ROLL, WINDING, HANGING, CLIMBING }
+
+
+class Ring extends RefCounted:
+	var patch: Light.Patch
+	var at := Vector3.ZERO
+	var r := 0.0
+	var gaps: Array = []            # Vector4(angle, half)
+	var quota := 0.0
+	var hit := false
+
+	func inside(p: Vector3) -> bool:
+		var x := p.x - at.x
+		var z := p.z - at.z
+		if absf(sqrt(x * x + z * z) - r) > THICK:
+			return false
+		var a := atan2(z, x)
+		for g: Vector4 in gaps:
+			if absf(angle_difference(g.x, a)) < g.y:
+				return false
+		return true
+
+
+var state := ROLL
+var left := 2.5
+var tolls := 0
+var ringer: Soul
+var climbed := 0
+var rings: Array[Ring] = []
+var gaps: Array = []
+var counter: Array = []
+var swing := 0.0                # angle of the bell
+var rolled := 0.0
+var preview: Light.Patch
+var preview2: Light.Patch
+var _fell := 0.0
+var _split := false
+var _down := Vector3.ZERO
+var _down_dir := Vector3.RIGHT
+var _rolling := 0.0
+var _clanged := false
+var _second := -1.0
+
+
+func begin() -> void:
+	ringer = add_soul("ringer", 4.0, "cone")
+	for p: Vector3 in TEAM:
+		var s := add_soul("pull", 30.0, "cone", _out(p))
+		s.post = p
+	for k in 2 + mini(3, pilgrimage):
+		var at := Vector3(2.9 if k % 2 else -2.9, 0, 0.6 - 2.4 * (k / 2))
+		var s := add_soul("censer" if pilgrimage == 0 else "pike", 40.0, "cowl" if pilgrimage == 0 else "cone", _out(at))
+		s.post = at
+
+
+func _yaw() -> float:
+	return atan2(heading.x, heading.z)
+
+
+func _out(p: Vector3) -> Vector3:
+	return position + Basis(Vector3.UP, _yaw()) * p * BIG
+
+
+func step(delta: float) -> void:
+	_step_rings(delta)
+	if over:
+		_come_down(delta)
+		return
+	keep_up()
+	left -= delta
+	var off := to_lead()
+	var team := living("pull").size()
+	match state:
+		ROLL:
+			var pace := (PACE + maxf(0.0, off.length() - 20.0) * 0.2) * haste() * (0.35 + 0.1625 * team)
+			pace = minf(pace, 5.6) if team else 0.0
+			var dir := along(position)
+			if off.length() > 5.0 and dir != Vector3.ZERO and pace > 0.0:
+				heading = heading.lerp(dir, 1.0 - exp(-2.2 * delta)).normalized()
+				var push := 1.0 if fmod(clock, 1.1) < 0.8 else 0.5
+				position += dir * pace * push * delta
+				rolled += pace * push * delta
+			swing = lerpf(swing, 0.10 * sin(clock * 4.0) * minf(1.0, pace), 0.1)
+			if left <= 0.0 and (off.length() < NEAR or team == 0 and off.length() < REACH):
+				_wind()
+		WINDING:
+			var t := 1.0 - left / (WIND / haste())
+			swing = sin(t * TAU * 2.0) * (0.25 + 0.55 * t)
+			preview.warn(t)
+			if preview2:
+				preview2.warn(t)
+			_preview_zones(maxf(0.05, left))
+			if left <= 0.0:
+				_toll(gaps)
+				if not counter.is_empty():
+					_second = 0.85
+				state = HANGING
+				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
+				ringer.infection.gain_cap = 46.0 / (1.0 + 0.10 * pilgrimage)
+		HANGING:
+			swing = sin(clock * 7.0) * 0.75 * clampf(left / HANGS, 0.15, 1.0)
+			if left <= 0.0:
+				state = ROLL
+				left = 2.4 / haste()
+				ringer.infection.gain_cap = 4.0
+		CLIMBING:
+			swing = lerpf(swing, 0.0, 0.05)
+			if left <= 0.0:
+				state = ROLL
+				left = 1.2
+	if _second >= 0.0:
+		_second -= delta
+		if _second < 0.0:
+			_toll(counter)
+			counter = []
+	for s in souls:
+		if s.dead >= 0.0:
+			continue
+		if s.role == "ringer":
+			if state != CLIMBING or left < 0.3:
+				# He can be bitten where the cart stands; he is drawn up on it.
+				s.global_position = _out(Vector3(0, 0, RINGER_AT.z))
+			else:
+				walk(s, _out(Vector3(0, 0, RINGER_AT.z)), 6.0, delta)
+			s.yaw = _yaw()
+		else:
+			var at := _out(s.post)
+			walk(s, at, 3.4 + s.global_position.distance_to(at) * 1.5, delta, _yaw() if s.global_position.distance_to(at) < 1.0 else INF)
+			if s.role != "pull":
+				fight(s)
+
+
+func _wind() -> void:
+	state = WINDING
+	left = WIND / haste()
+	tolls += 1
+	var off := to_lead()
+	var mine := atan2(off.z, off.x)
+	var half := 0.42 / (1.0 + 0.08 * pilgrimage)
+	gaps = []
+	# Never where the Lead Rat stands, and never out of its reach.
+	var n := 3
+	var turn := dice.randf_range(0.45, 0.8) * (1.0 if dice.randf() < 0.5 else -1.0)
+	for k in n:
+		gaps.append(Vector4(wrapf(mine + turn + TAU * k / n, -PI, PI), half, 0, 0))
+	counter = []
+	if tolls % 3 == 0 or pilgrimage > 0 and tolls % 2 == 0:
+		for g: Vector4 in gaps:
+			counter.append(Vector4(wrapf(g.x + PI / n, -PI, PI), half, 0, 0))
+	preview = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
+	preview.gaps(n, gaps)
+
+
+func _preview_zones(when: float) -> void:
+	for k in 24:
+		var a := TAU * k / 24
+		var free := false
+		for g: Vector4 in gaps:
+			free = free or absf(angle_difference(g.x, a)) < g.y + 0.12
+		if not free:
+			danger(position + Vector3(cos(a), 0, sin(a)) * 7.5, 1.6, when)
+
+
+func _toll(open: Array) -> void:
+	if preview:
+		preview.close()
+		preview = null
+	var ring := Ring.new()
+	ring.at = position
+	ring.gaps = open.duplicate()
+	ring.r = 1.5
+	ring.quota = float(share(TAKES, 3))
+	ring.patch = light.open(Light.RING, position, Vector3.RIGHT, Vector2(ring.r, THICK))
+	ring.patch.gaps(open.size(), open)
+	ring.patch.burn()
+	rings.append(ring)
+	shake(0.6)
+	GameFeel.hitstop(get_tree(), 0.06, 0.15, 1)
+	for k in 12:
+		church.bits.spear(position + Vector3(0, 3.2, -1.6), TAU * k / 12, 3.4, 0.25)
+
+
+func _step_rings(delta: float) -> void:
+	for i in range(rings.size() - 1, -1, -1):
+		var ring := rings[i]
+		ring.r += SPEED * delta
+		ring.patch.put(ring.at, Vector3.RIGHT, Vector2(ring.r, THICK))
+		ring.quota -= sear(ring.inside, ceili(minf(ring.quota, 1.0 + ring.quota * 0.14)), 0.0 if ring.hit else 1.25, 0.6)
+		if not ring.hit and ring.inside(lead.global_position):
+			ring.hit = true
+			lead.knockback(ring.at, 1.2)
+		bless(ring.inside, 30.0, 12)
+		for k in 8:
+			var a := TAU * k / 8 + 0.2
+			danger(ring.at + Vector3(cos(a), 0, sin(a)) * (ring.r + 1.4), 1.2, 0.15)
+		if ring.r > REACH:
+			ring.patch.close()
+			rings.remove_at(i)
+
+
+func burns(p: Vector3) -> bool:
+	for ring in rings:
+		if ring.inside(p):
+			return true
+	return false
+
+
+func bait() -> Vector3:
+	var off := lead.global_position - position
+	if state == WINDING or not rings.is_empty():
+		var mine := atan2(off.z, off.x)
+		var which: Array = gaps
+		if state != WINDING and rings.size() and rings[-1].r > 12.0:
+			return position
+		if state != WINDING and rings.size():
+			which = rings[-1].gaps
+		var best := mine
+		var least := INF
+		for g: Vector4 in which:
+			var d := absf(angle_difference(g.x, mine))
+			if d < least:
+				least = d
+				best = g.x
+		if least > 0.12:
+			return position + Vector3(cos(best), 0, sin(best)) * clampf(off.length(), 4.5, 7.0)
+	if state == HANGING or living("pull").is_empty():
+		return _out(Vector3(0, 0, RINGER_AT.z))
+	return nearest(lead.global_position, "pull").global_position
+
+
+func lost(s: Soul) -> void:
+	if s != ringer or over:
+		return
+	if preview:
+		preview.close()
+		preview = null
+	s.global_position.y = 1.6
+	var next := nearest(position, "pull")
+	if next == null or climbed >= RINGERS:
+		fall()
+		return
+	climbed += 1
+	next.role = "ringer"
+	next.infection.gain_cap = 4.0
+	next.infection.value = minf(next.infection.value, 40.0)
+	ringer = next
+	state = CLIMBING
+	left = CLIMB
+
+
+func hush() -> void:
+	if preview:
+		preview.close()
+		preview = null
+	for ring in rings:
+		ring.patch.close()
+	rings.clear()
+
+
+## The rope parts. The bell comes through its beam, splits, rolls away down the
+## street over whoever is in it, and rings once more.
+func _come_down(delta: float) -> void:
+	_fell += delta
+	scatter(delta, position, _fell)
+	if not _split and _fell > 0.75:
+		_split = true
+		_down = position
+		_down_dir = heading
+		var off := lead.global_position - position
+		# Away from the Lead Rat, along the street it stands in.
+		if off.dot(heading) > 0.0:
+			_down_dir = -heading
+		burst(position, 5.0, 20, 10)
+		colony.knockback_rats_in_circle(position, 4.0, 8.0, false, 0.0)
+		InkEffects.play(get_tree(), &"topple", position)
+		InkEffects.mark(get_tree(), &"crack", position, 1.1, 6.0, 24.0)
+	if _split and not _clanged:
+		_rolling += delta
+		var pace := lerpf(6.0, 2.0, clampf(_rolling / ROLL_TIME, 0.0, 1.0))
+		var to := _down + _down_dir * pace * delta
+		if colony.nav.is_blocked_xy(to.x + _down_dir.x * 1.6, to.z + _down_dir.z * 1.6) or _rolling > ROLL_TIME:
+			_clang()
+		else:
+			_down = to
+			for p in crowd.people:
+				if p.position.distance_squared_to(_down) < 4.0 and p.infection.value < 100.0:
+					game.effects.arms.blast_at = _down
+					game.effects.arms.blast_force = 7.0
+					p.infection.bite(4000.0, 0.0)
+					game.effects.arms.blast_force = 0.0
+			if fmod(_rolling, 0.25) < delta and crowd.in_sight(_down, 0.0):
+				InkEffects.mark(get_tree(), &"crack", _down, _rolling * 3.0, 2.2, 14.0)
+				church.bits.toss("puff3", _down, Vector3(dice.randf_range(-1, 1), 0.6, dice.randf_range(-1, 1)), 0.6, 1.2, 0.0)
+				shake(0.16)
+	done = _fell > 30.0 and (_down - lead.global_position).length() > 28.0 or to_lead().length() > 64.0
+
+
+func _clang() -> void:
+	_clanged = true
+	shake(0.9)
+	GameFeel.hitstop(get_tree(), 0.12, 0.08, 2)
+	crowd.rout(26.0)
+	InkEffects.mark(get_tree(), &"crack", _down, 0.0, 7.0, 24.0)
+	var sound := light.open(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5), 0)
+	sound.gaps(0, [])
+	sound.burn()
+	var run := create_tween()
+	run.tween_method(func(r: float) -> void: sound.put(_down, Vector3.RIGHT, Vector2(r, 0.5)), 2.0, 24.0, 1.1)
+	run.tween_callback(sound.close)
+	for k in 16:
+		church.bits.toss("shard", _down + Vector3(0, 1.4, 0), Vector3(cos(k), 0, sin(k)) * dice.randf_range(2, 6) + Vector3.UP * dice.randf_range(3, 7), 1.0, 1.0, 8.0)
+
+
+# ------------------------------------------------------------------ drawn
+func draw() -> void:
+	var yaw := _yaw()
+	var at12 := floorf(clock * 12.0) / 12.0
+	var turn := Basis(Vector3.RIGHT, -0.28) * Basis(Vector3.UP, yaw)
+	var bob := Vector3(0, 0.05 if state == ROLL and frame(rolled, 2.0, 2) else 0.0, 0)
+	var scale_by := Basis.from_scale(Vector3.ONE * BIG)
+	var tip := 0.0
+	if over:
+		tip = 0.28 if _split else 0.10 * sin(at12 * 40.0)
+	var frame_xf := Transform3D(turn * Basis(Vector3.BACK, tip) * scale_by, position + bob)
+	cast.place("cart", frame_xf)
+	for k in 4:
+		if _split and k == 1:
+			continue
+		cast.place("wheel", frame_xf * Transform3D(Basis(Vector3.RIGHT, floorf(rolled / 0.8 * 2.2) / 2.2 * 1.0), Works.WHEELS[k]))
+	var shown := floorf(swing * 10.0) / 10.0
+	if over and not _split:
+		shown = sin(at12 * 30.0) * 0.6
+	if not _split:
+		cast.place("bell", frame_xf * Transform3D(Basis(Vector3.RIGHT, shown), Works.BELL_AT))
+	else:
+		_draw_fallen()
+	for s in souls:
+		match s.role:
+			"ringer":
+				_draw_ringer(s, frame_xf, shown)
+			"pull":
+				put(s, "pull%d" % (frame(rolled + s.post.x * 0.2, 1.6) if state == ROLL else 1) if not over else "pull0")
+			"censer":
+				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 and clock >= s.swung else "censer%d" % frame(clock + s.post.x, 5.0))
+			"pike":
+				put(s, "pike_cut" if clock - s.swung < 0.4 and clock >= s.swung else "pike%d" % frame(clock + s.post.x, 5.0))
+	if state != CLIMBING and not over:
+		for s in living("pull"):
+			cast.bar("rope", s.global_position + Vector3(0, 1.5, 0.2), _bar_end(s, frame_xf), 0.09)
+
+
+func _bar_end(s: Soul, xf: Transform3D) -> Vector3:
+	return xf * Vector3(s.post.x * 0.9, 1.05, Works.TEAM_AT)
+
+
+func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
+	if s.dead >= 0.0:
+		put(s, "")
+		return
+	var rope_top := xf * (Works.BELL_AT + Vector3(0, -0.2 - 0.3 * shown, -1.15))
+	if state == CLIMBING:
+		# Up the back of the cart, hand over hand.
+		var t := 1.0 - clampf(left / CLIMB, 0.0, 1.0)
+		if t < 0.35:
+			put(s, "pull%d" % frame(clock, 8.0))
+		else:
+			cast.place("ring3", xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + Vector3(0, -1.1 * (1.0 - (t - 0.35) / 0.65), -0.9 * (1.0 - t))))
+		cast.bar("rope", rope_top, xf * (RINGER_AT + Vector3(0.1, 1.6, 0.5)), 0.10)
+		return
+	var pose := "ring1"
+	match state:
+		ROLL:
+			pose = "ring0" if frame(clock, 1.2, 2) else "ring1"
+		WINDING:
+			pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
+		HANGING:
+			pose = "ring2" if left > HANGS * 0.75 else "ring3" if frame(clock, 2.0, 2) else "ring2"
+	if over:
+		return
+	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), 0, 0) if state == HANGING else Vector3.ZERO
+	cast.place(pose, xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + hang))
+	cast.bar("rope", rope_top, xf * (RINGER_AT + hang + Vector3(0.0, 1.9 if pose == "ring0" else 1.35 if pose == "ring1" else 1.1, 0.5)), 0.10)
+
+
+func _draw_fallen() -> void:
+	var side := _down_dir.cross(Vector3.UP).normalized()
+	var r := 1.45 * BIG
+	var turned := floorf(minf(_rolling, ROLL_TIME) * 8.0) / 8.0 * 3.2
+	var land := clampf((_fell - 0.75) / 0.2, 0.0, 1.0)
+	# Lying on its flank, mouth to one side, rolling about its own length.
+	var lying := Basis(side, Vector3.UP, side.cross(Vector3.UP)) * Basis(Vector3.BACK, PI * 0.5)
+	var spin := Basis(side, -turned)
+	var xf := Transform3D(Basis(Vector3.RIGHT, -0.2) * spin * lying * Basis.from_scale(Vector3.ONE * BIG), _down + Vector3(0, lerpf(3.0, r, land), 0) + side * 1.4 * BIG)
+	cast.place("bell_split", xf)

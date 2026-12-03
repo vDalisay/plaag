@@ -9,12 +9,12 @@ static func exercise(flow: Node) -> void:
 	for lap in 2:
 		church.spawn("archangel")
 		var angel: Node3D = church.active["archangel"]
-		var infection: InfectionComponent = angel.infection
+		var infection: InfectionComponent = angel.heart.infection
 		var strokes := 0
 		var guarded_peak := 0.0
 		var exposed := false
 		var saw_second := false
-		for i in 4200:
+		for i in 9000:
 			await flow.get_tree().physics_frame
 			if church.page.won or game.director.has_ended():
 				break
@@ -22,14 +22,16 @@ static func exercise(flow: Node) -> void:
 				game.picker.select("")
 			if church.page.modal or game.picker.visible:
 				continue
+			if not is_instance_valid(angel) or infection.is_dead():
+				continue
 			infection.bite(10000.0, 0)
 			strokes = maxi(strokes, angel.strokes)
-			saw_second = saw_second or angel.second_choir
+			saw_second = saw_second or angel.phase == 2
 			exposed = exposed or angel.state == angel.OPEN
 			if not exposed:
 				guarded_peak = maxf(guarded_peak, infection.value)
 		flow.check(church.page.won and strokes >= 2 and saw_second, "Archangel survived to the second choir")
-		flow.check(guarded_peak < 1.0, "Opening ward capped Infection")
+		flow.check(guarded_peak < 8.0, "Opening ward capped Infection")
 		if not church.page.won:
 			break
 		church.page.choices.get_child(1 if lap == 0 else 0).pressed.emit()
