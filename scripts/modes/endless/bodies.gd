@@ -29,6 +29,7 @@ class Body:
 	var wear := 0.0
 	var seed := 0.0
 	var lies := false
+	var drawn_at := -1
 	var meal: Node3D
 	var halves: Array[Vector3] = []
 
@@ -72,6 +73,7 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	body.wear = 0.0
 	body.seed = seed_value
 	body.lies = true
+	body.drawn_at = -1
 	body.meal = meal
 	body.halves.clear()
 	for half: Vector3 in _middle[role]:
@@ -83,10 +85,6 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	if is_instance_valid(meal):
 		var mid: Vector3 = (body.halves[0] + body.halves[1]) * 0.5
 		meal.position = Vector3(mid.x, 0.0, mid.z)
-	var mm: MultiMesh = figures._bodies[role]
-	_write(mm, n, body)
-	mm.set_instance_custom_data(n, Color(Figures.LYING, 0.12, seed_value, 0.0))
-	mm.visible_instance_count = maxi(mm.visible_instance_count, n + 1)
 	figures.total_bodies += 1
 	var middle: Vector3 = (body.halves[0] + body.halves[1]) * 0.5
 	stains.add(middle, seed_value, 1.15)
@@ -104,26 +102,36 @@ func _process(delta: float) -> void:
 		return
 	_left = STEP
 	var eaten: Node = colony.lead.get("feeding_corpse") if is_instance_valid(colony.lead) else null
+	var view: Rect2 = get_parent().view.grow(3.0)
 	for role: String in _batches:
 		var mm: MultiMesh = figures._bodies[role]
 		var list: Array = _batches[role]
-		for n in list.size():
-			var body: Body = list[n]
+		var shown := 0
+		for body: Body in list:
 			if not body.lies:
 				continue
 			body.age += STEP
 			if body.meal != null:
-				_gnaw(mm, n, body, eaten)
-			if body.age < body.until:
+				_gnaw(body, eaten)
+			if body.age >= body.until:
+				body.gone = minf(1.0, (body.age - body.until) / body.going)
+				if body.gone >= 1.0:
+					_lift(body)
+					continue
+			if not view.has_point(Vector2(body.xf.origin.x, body.xf.origin.z)):
+				body.drawn_at = -1
 				continue
-			body.gone = minf(1.0, (body.age - body.until) / body.going)
-			if body.gone >= 1.0:
-				_lift(body)
-			_write(mm, n, body)
+			if body.drawn_at != shown:
+				mm.set_instance_custom_data(shown, Color(Figures.LYING, 0.12, body.seed, 0.0))
+			if body.drawn_at != shown or body.wear > 0.0 or body.gone > 0.0:
+				_write(mm, shown, body)
+			body.drawn_at = shown
+			shown += 1
+		mm.visible_instance_count = shown
 
 
 ## Rats at a body: it shakes, wears down, bleeds, and is gone when they are done.
-func _gnaw(mm: MultiMesh, n: int, body: Body, eaten: Node) -> void:
+func _gnaw(body: Body, eaten: Node) -> void:
 	if not is_instance_valid(body.meal):
 		body.meal = null
 		return
@@ -146,7 +154,6 @@ func _gnaw(mm: MultiMesh, n: int, body: Body, eaten: Node) -> void:
 	if body.wear == 0.0:
 		stains.add(_mid(body), body.seed + 0.17, 1.2)
 	body.wear = maxf(body.wear, progress)
-	_write(mm, n, body)
 	if _gore >= 1.0 and fposmod(body.age + body.seed, 0.42) < STEP:
 		_gore -= 1.0
 		Vfx.play(get_tree(), &"gore", _mid(body), Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU), 0.75)
@@ -166,9 +173,6 @@ func _lift(body: Body) -> void:
 
 
 func _write(mm: MultiMesh, n: int, body: Body) -> void:
-	if not body.lies:
-		mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), body.xf.origin + Vector3.DOWN * 5.0))
-		return
 	var wide := (1.0 - 0.24 * body.wear) * (1.0 - 0.45 * body.gone)
 	var high := FLAT * (1.0 - 0.35 * body.wear) * (1.0 - body.gone)
 	var mid := _mid(body)

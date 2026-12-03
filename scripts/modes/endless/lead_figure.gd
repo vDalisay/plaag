@@ -15,10 +15,8 @@ const SCALE := 1.26
 ## Metres towards the page: over rats and bodies, not over people.
 const LIFT := 1.1
 const STRIDE := 1.5
-const WAYS := 8
-## Line and edge in pixels at 1080p, at the closest view and at the widest.
-const RED_NEAR := 3.6
-const RED_FAR := 3.6
+## Line and edge in pixels at 1080p at every view height.
+const LINE_WIDTH := 3.6
 const EDGE := 1.7
 ## Over the telegraphs (vfx_layers.gd).
 const ORDER := 7
@@ -30,7 +28,6 @@ var lead: Node3D
 var head := Marker3D.new()      # where the crown sits
 var _poses: Array[Node3D] = []       # one drawing each, body and line; one is shown
 var _shown: Node3D
-var _lines: Array[ShaderMaterial] = []   # the edge first, then the red
 var _step := 0.0
 var _still := 0.0
 var _clock := 0.0
@@ -88,16 +85,13 @@ func _chain() -> ShaderMaterial:
 	mask.render_priority = ORDER
 	var last := mask
 	for ring in 2:
-		for k in WAYS:
-			var m := ShaderMaterial.new()
-			m.shader = LINE
-			m.render_priority = ORDER + 1 + ring
-			m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
-			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * (k + 0.5 * ring) / WAYS))
-			m.set_shader_parameter("seed", k * 3.0)
-			last.next_pass = m
-			last = m
-			_lines.append(m)
+		var m := ShaderMaterial.new()
+		m.shader = LINE
+		m.render_priority = ORDER + 1 + ring
+		m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
+		m.set_shader_parameter("width", LINE_WIDTH + EDGE if ring == 0 else LINE_WIDTH)
+		last.next_pass = m
+		last = m
 	return mask
 
 
@@ -105,13 +99,6 @@ func _process(delta: float) -> void:
 	_clock += delta
 	scale = lead._model.root.scale * SCALE
 	_pose(delta)
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var red := lerpf(RED_NEAR, RED_FAR, clampf((cam.size - 13.0) / 32.0, 0.0, 1.0))
-	for i in _lines.size():
-		_lines[i].set_shader_parameter("width", red + EDGE if i < WAYS else red)
-		_lines[i].set_shader_parameter("boil", 0.0 if UiKit.reduce_motion() else 1.0)
 
 
 func _pose(delta: float) -> void:

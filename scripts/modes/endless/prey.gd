@@ -874,7 +874,12 @@ func _step_strikes(delta: float) -> void:
 # ------------------------------------------------------------------ as drawn
 func _draw(delta: float) -> void:
 	var beat := floori(_clock * 12.0)
+	var view: Rect2 = scene.crowd.view.grow(3.0)
+	var cam := get_viewport().get_camera_3d()
+	var wide := cam != null and cam.size >= 38.0
 	for c in creatures:
+		if not view.grow(c.position.y).has_point(Vector2(c.position.x, c.position.z)):
+			continue
 		var pose := 0
 		var pos := c.position
 		var tilt := Vector3.ZERO
@@ -945,6 +950,10 @@ func _draw(delta: float) -> void:
 					size *= 0.92
 				elif c.infection.value > 60.0:
 					tilt.z = 0.25 * float(phase / 3 % 2 * 2 - 1)
+		# Across a whole ward the small flock shares its standing drawing;
+		# attacks, flight, injuries and the large beasts keep their own poses.
+		if wide and c.kind in ["chick", "pigeon", "hen"] and c.state in [GRAZE, FLEE] and c.hurt <= 0.0 and c.peck <= 0.0:
+			pose = 0
 		var struck := false
 		if c.hurt > 0.0:
 			var drawing := int((HURT - c.hurt) * 12.0)

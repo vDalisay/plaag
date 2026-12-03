@@ -21,6 +21,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add("wind_base", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.18)
 	RenderingServer.global_shader_parameter_add("wind_time", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	RenderingServer.global_shader_parameter_add("wind_motion", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	RenderingServer.global_shader_parameter_add("endless_lead_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
 	Settings.changed.connect(_wind_settings)
 	_wind_settings()
 	Ink.WIND_SHADER.set_default_texture_parameter("wash_texture", preload("res://Assets/ink/textures/wash.png"))

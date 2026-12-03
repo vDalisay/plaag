@@ -15,6 +15,7 @@ const Stains := preload("res://scripts/modes/endless/stains.gd")
 const Bodies := preload("res://scripts/modes/endless/bodies.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Impact := preload("res://scripts/game/impact.gd")
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 const CAP := 440                # alive at once
 const BORN_PER_FRAME := 5
@@ -569,9 +570,8 @@ func _physics_process(delta: float) -> void:
 	minds.tick(delta)
 	if figures:
 		figures.begin()
-		var eye: Vector3 = lead.position + Vector3.UP * lead._visual.position.y
-		volleys.archers.figures.begin(eye)
-		siege.figures.begin(eye)
+		volleys.archers.figures.begin()
+		siege.figures.begin()
 	var far: Array[Person] = []
 	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
@@ -877,7 +877,7 @@ func new_zone(radius: float) -> DangerZone:
 	plate.height = 0.02
 	plate.radial_segments = 20
 	disc.mesh = plate
-	disc.material_override = Ink.material(Ink.BROWN_DARK, &"Wood")
+	disc.material_override = Ink.material(EnemyInk.solid(), &"Ink")
 	fill.add_child(disc)
 	add_child(zone)
 	return zone
@@ -969,11 +969,13 @@ func _step_flung(delta: float) -> void:
 					effects.flung(f.pos)
 				elif i % 3 == 0:
 					InkEffects.play(get_tree(), &"topple", f.pos)
-		var step := floorf(f.turn * 3.0) / 3.0
+		var step := 0.0 if Settings.reduce_motion else floorf(f.turn * 3.0) / 3.0
 		var basis := Basis.from_euler(Vector3(step if airborne else 0.0, f.yaw, 0.0)).scaled(Vector3.ONE * f.size)
 		var xf := Transform3D(basis, f.pos)
 		if airborne:
 			xf.origin += Vector3.UP * 1.1 - basis.y * 1.1
+			if Settings.reduce_motion:
+				xf.origin.y = 0.0
 			if figures:
 				figures.draw(f.role, xf, Figures.DEATH + 1, 0.4, f.seed)
 		elif f.t < 0.36:
@@ -1007,7 +1009,7 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 		Person.REEL:
 			pose = Figures.DEATH
 			lean = -0.5
-			if p.flight > 0.0:
+			if p.flight > 0.0 and not Settings.reduce_motion:
 				# Over on their back in the air, then on the ground.
 				var u := clampf((_clock - p.flown) / p.flight, 0.0, 1.0)
 				pose = Figures.DEATH + (1 if u < 1.0 else 3 if p.wait > 0.25 else 0)
