@@ -182,7 +182,13 @@ foreach ($name in $selected) {
         }
         if (-not $Audible) { $engineArgs += @('--audio-driver', 'Dummy') }
         if (-not $rendered) { $engineArgs += '--headless' }
-        else { $engineArgs += @('--resolution', $Resolution, '--windowed') }
+        else {
+            $engineArgs += @('--resolution', $Resolution, '--windowed')
+            if (-not $Visible) {
+                $engineArgs += '--borderless'
+                $start.Environment['PLAAG_TEST_RESOLUTION'] = $Resolution
+            }
+        }
         foreach ($arg in @($engineArgs + @('--') + $Arguments)) { $start.ArgumentList.Add($arg) }
         # A hidden run has no captured streams; godot.log holds its output.
         if ($rendered -and -not $Visible) {

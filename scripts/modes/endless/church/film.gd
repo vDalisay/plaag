@@ -10,6 +10,7 @@ const STATES := {
 var seen := {}
 var last := ""
 var since := 0.0
+var end_exposed := false
 
 func frame(probe: Node, game: Node) -> void:
 	var church: Node = game.church
@@ -17,7 +18,8 @@ func frame(probe: Node, game: Node) -> void:
 	if page.visible and page.age > (1.7 if page.modal else 0.7):
 		_take(probe, page.kind + "-plate")
 	if game.director.has_ended():
-		if probe.choice_wait > 7.5:
+		var results: ResultsPanel = game.get_node("HUD")._results
+		if results.is_visible_in_tree() and not results.is_tallying():
 			_take(probe, "end-page")
 		return
 	if game.picker.visible or game.awakening.playing() or page.modal:
@@ -39,8 +41,10 @@ func frame(probe: Node, game: Node) -> void:
 	if last != key:
 		since = foe.clock
 		last = key
+	if kind == "bell" and action == "toll" and foe.left < 0.8:
+		_take(probe, "bell-hanging")
 	var wait := 3.25 if action == "descent" else 1.85 if action == "rain" else 0.35
-	if action in ["procession", "cart", "stalk"] and foe.position.distance_to(game._rat.position) > 10:
+	if action in ["procession", "cart", "stalk"] and foe.position.distance_to(game._rat.position) > 9:
 		return
 	if foe.clock - since >= wait:
 		_take(probe, key)
@@ -48,4 +52,6 @@ func frame(probe: Node, game: Node) -> void:
 func _take(probe: Node, key: String) -> void:
 	if not seen.has(key):
 		seen[key] = true
-		probe._expose(key)
+		await probe._expose(key)
+		if key == "end-page":
+			end_exposed = true
