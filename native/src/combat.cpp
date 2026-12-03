@@ -38,6 +38,7 @@ void kill_at(SimCore &c, int i) {
 	}
 	Events &e = c.events;
 	e.dead_rats.push_back(r.id[i]);
+	c.lures.erase(r.id[i]);
 	e.deaths.push_back(r.pos_x[i]);
 	e.deaths.push_back(r.pos_z[i]);
 	e.death_was_pup.push_back(was_pup ? 1 : 0);

@@ -516,6 +516,34 @@ Dictionary ColonySim::rat_info(int rat_id) const {
 	return d;
 }
 
+PackedInt32Array ColonySim::lure_adults(const Vector3 &from, const Vector3 &to, float width, int limit) {
+	PackedInt32Array ids;
+	const Vector3 span = to - from;
+	const float length2 = std::max(0.001f, span.length_squared());
+	auto &r = core.rats;
+	for (int i = 0; i < r.count && ids.size() < limit && core.lures.size() < 64; ++i) {
+		if (r.is_pup[i] || r.state[i] > FEED || core.lures.count(r.id[i])) continue;
+		const Vector3 pos(r.pos_x[i], 0, r.pos_z[i]);
+		const float t = clampf((pos - from).dot(span) / length2, 0.0f, 1.0f);
+		if (pos.distance_squared_to(from + span * t) > width * width) continue;
+		r.state[i] = FOLLOW;
+		r.corpse[i] = 0;
+		r.tgt[i] = -1;
+		core.lures.emplace(r.id[i], std::make_pair(from.x, from.z));
+		ids.push_back(r.id[i]);
+	}
+	return ids;
+}
+
+void ColonySim::lure_goal(int id, const Vector3 &goal) {
+	auto it = core.lures.find(id);
+	if (it != core.lures.end()) it->second = { goal.x, goal.z };
+}
+
+void ColonySim::release_lure(int id) {
+	core.lures.erase(id);
+}
+
 bool ColonySim::damage_rat(int rat_id, float damage) {
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, false, "ColonySim: no rat with that id.");
@@ -684,6 +712,9 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("active_feeders"), &ColonySim::active_feeders);
 	ClassDB::bind_method(D_METHOD("max_corpse_eaten"), &ColonySim::max_corpse_eaten);
 	ClassDB::bind_method(D_METHOD("rat_ids"), &ColonySim::rat_ids);
+	ClassDB::bind_method(D_METHOD("lure_adults", "from", "to", "width", "limit"), &ColonySim::lure_adults);
+	ClassDB::bind_method(D_METHOD("lure_goal", "id", "goal"), &ColonySim::lure_goal);
+	ClassDB::bind_method(D_METHOD("release_lure", "id"), &ColonySim::release_lure);
 	ClassDB::bind_method(D_METHOD("has_rat", "id"), &ColonySim::has_rat);
 	ClassDB::bind_method(D_METHOD("rat_position", "id"), &ColonySim::rat_position);
 	ClassDB::bind_method(D_METHOD("set_rat_position", "id", "position"), &ColonySim::set_rat_position);
