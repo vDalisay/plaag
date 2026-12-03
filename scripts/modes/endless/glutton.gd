@@ -307,7 +307,7 @@ func _swallow(delta: float) -> void:
 	var best: Person
 	var near: float = 1.75 + 0.85 * lead.bulk
 	for p in arms.around(jaws, near):
-		if _loose(p) and p.position.distance_to(jaws) < near:
+		if _loose(p) and Grabs.can_lift(p) and p.position.distance_to(jaws) < near:
 			near = p.position.distance_to(jaws)
 			best = p
 	if not best:
