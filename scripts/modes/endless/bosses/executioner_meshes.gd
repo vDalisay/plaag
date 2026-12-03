@@ -305,9 +305,9 @@ static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: flo
 	# The ground edge is the enemy's ink, broken where the notches are; from far off
 	# the whole face of it is.
 	k.plate(k.marks, [Vector2(0.16, 0.36), Vector2(0.42, 0.56), Vector2(0.70, 1.00), Vector2(0.78, 1.18), Vector2(0.98, 0.98), Vector2(1.20, 0.62), Vector2(1.26, 0.48), Vector2(0.98, 0.31), Vector2(1.32, 0.16),
-		Vector2(1.35, -0.18), Vector2(1.29, -0.38), Vector2(0.96, -0.50), Vector2(1.24, -0.66), Vector2(1.10, -0.98), Vector2(0.88, -1.24), Vector2(0.78, -1.04), Vector2(0.56, -0.66), Vector2(0.16, -0.38)], at, 0.20, INK_FAR, INK_FAR)
+		Vector2(1.35, -0.18), Vector2(1.29, -0.38), Vector2(0.96, -0.50), Vector2(1.24, -0.66), Vector2(1.10, -0.98), Vector2(0.88, -1.24), Vector2(0.78, -1.04), Vector2(0.56, -0.66), Vector2(0.16, -0.38)], at, 0.23, INK_FAR, INK_FAR)
 	for side: float in [1.0, -1.0]:
-		var z := 0.125 * side
+		var z := 0.145 * side
 		var face := at.basis.z.normalized() * side
 		for run: Array in [[3, 7, 0.30], [8, 11, 0.28], [12, 14, 0.32]]:
 			for i in range(run[0], run[1]):

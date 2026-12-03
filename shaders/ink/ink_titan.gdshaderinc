@@ -15,7 +15,7 @@ uniform bool flat_tones = false;
 uniform float lift = 0.0;
 
 #ifdef RIM_PIXELS
-uniform float rim_pixels = 4.0;
+uniform float rim_pixels = 3.4;
 #endif
 
 #ifdef PRINTED
@@ -46,7 +46,7 @@ void vertex() {
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	at.z += lift;
 #ifdef PRINTED
-	at.z += 0.03;
+	at.z += 0.014;
 #endif
 	POSITION = PROJECTION_MATRIX * at;
 #ifdef PRINTED
