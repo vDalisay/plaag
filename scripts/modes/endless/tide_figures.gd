@@ -7,6 +7,7 @@ const RAT := preload("res://shaders/ink/ink_tide_rat.gdshader")
 const RAT_RIM := preload("res://shaders/ink/ink_tide_rat_rim.gdshader")
 const SLOTS := 2048
 const CRESTS := 3
+const HANDS := 2
 const RIM := 0.05
 ## It is drawn higher than it is, and laid back, so that the page sees its face.
 const TALL := 1.15
@@ -16,7 +17,8 @@ var _fur: Array[ShaderMaterial] = []
 var _ground: ImageTexture
 var _count := 0
 var _runners: MultiMesh
-var _waves: Array[MultiMesh] = []
+var _waves: Array[MultiMesh] = []       # every drawing, and then every one of them mirrored
+var _hand := 1.0
 var _cuts := []
 var _task := -1
 var _inked := 0
@@ -35,7 +37,7 @@ func setup() -> void:
 		(ink.next_pass as ShaderMaterial).set_shader_parameter("lift", Rats.LIFT)
 		_inks.append(ink)
 	_cuts.resize(Meshes.DRAWINGS.size())
-	_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _cuts[k] = Meshes.cut(k), _cuts.size())
+	_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _cuts[k] = Meshes.both(k), _cuts.size())
 
 
 func _exit_tree() -> void:
@@ -45,7 +47,7 @@ func _exit_tree() -> void:
 
 ## Inks one drawing a frame. Says whether all of them are there.
 func ready_to_print() -> bool:
-	if _inked == Meshes.DRAWINGS.size():
+	if _inked == HANDS * Meshes.DRAWINGS.size():
 		return true
 	if _task >= 0:
 		if not WorkerThreadPool.is_group_task_completed(_task):
@@ -53,13 +55,15 @@ func ready_to_print() -> bool:
 		WorkerThreadPool.wait_for_group_task_completion(_task)
 		_task = -1
 	var mesh := ArrayMesh.new()
+	var of := _inked % Meshes.DRAWINGS.size()
+	var side := 0 if _inked == of else 3
 	for k in 3:
-		_cuts[_inked][k].commit(mesh, _inks[k])
+		_cuts[of][side + k].commit(mesh, _inks[k])
 	_waves.append(_batch(mesh, CRESTS))
 	_inked += 1
-	if _inked == _cuts.size():
+	if _inked == HANDS * Meshes.DRAWINGS.size():
 		_cuts.clear()
-	return _inked == Meshes.DRAWINGS.size()
+	return _inked == HANDS * Meshes.DRAWINGS.size()
 
 
 func _batch(mesh: Mesh, capacity: int) -> MultiMesh:
@@ -125,7 +129,10 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 	_stands.clear()
 	var turn := Basis(Vector3.UP, atan2(-heading.x, -heading.z))
 	# Rolling at the reader it would be all back of the head: it rears higher.
-	var rears := TALL + 0.40 * maxf(0.0, heading.z)
+	var rears := TALL + 0.20 * maxf(0.0, heading.z)
+	# Its great crest is at the end towards the reader, where its hook is seen.
+	if absf(heading.x) > 0.25:
+		_hand = signf(heading.x)
 	# Its fur heaves and its rats snap on every second drawing.
 	var shake := 0 if calm else roundi(clock * 12.0) / 2 % 2
 	var packed := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
@@ -140,7 +147,7 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 		if c.m < 0.12:
 			continue
 		var n := _drawing(c, shake)
-		var mm := _waves[n]
+		var mm := _waves[n + (0 if _hand > 0.0 else Meshes.DRAWINGS.size())]
 		# It rises out of the street, and runs out into it again.
 		var full := lerpf(0.45, 1.0, smoothstep(0.1, 0.9, c.m))
 		var swell := 1.0
@@ -170,8 +177,9 @@ func berth(person: Vector3, id: int) -> Transform3D:
 		return Transform3D(Basis(), Vector3.INF)
 	var xf: Transform3D = _stands[0][0]
 	var row: Array = Meshes.DRAWINGS[_stands[0][1]]
-	var s := clampf((xf.affine_inverse() * person).x / (Meshes.SPAN * 0.5), -0.9, 0.9)
+	var mirror := Transform3D(Basis.from_scale(Vector3(_hand, 1, 1)), Vector3.ZERO)
+	var s := clampf((xf.affine_inverse() * person).x * _hand / (Meshes.SPAN * 0.5), -0.9, 0.9)
 	var luck := fposmod(id * 0.618034, 1.0)
 	var u := 4.4 + 2.4 * luck
-	var spot := xf * (Meshes.place(Meshes.SHAPES[row[0]], s, u, row[1]) + Meshes.normal(Meshes.SHAPES[row[0]], s, u, row[1]) * 0.03)
+	var spot := xf * mirror * (Meshes.place(Meshes.SHAPES[row[0]], s, u, row[1]) + Meshes.normal(Meshes.SHAPES[row[0]], s, u, row[1]) * 0.03)
 	return Transform3D(Basis.from_euler(Vector3(0.5 * luck, TAU * luck, 0.4)).scaled(Vector3.ONE * 1.35), spot)

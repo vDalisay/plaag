@@ -27,15 +27,18 @@ const SHAPES := {
 ## The drawings: shape, and which way its fur and its rats are shaken.
 const DRAWINGS := [["swell", 0], ["rise", 1], ["rear", 0], ["roll0", 0], ["roll0", 1], ["roll1", 0], ["roll1", 1], ["roll2", 0], ["roll2", 1], ["fall", 0], ["crash", 1], ["lie", 0], ["lie", 1]]
 ## The crests across it: where, how high, how wide.
-const PEAKS := [[-0.12, 1.0, 0.40], [0.64, 0.70, 0.19], [-0.80, 0.56, 0.15]]
+const PEAKS := [[0.50, 1.0, 0.34], [-0.20, 0.74, 0.20], [-0.80, 0.56, 0.15]]
 
 
 ## The crest line: 0.45 in the troughs and at the ends, one at the great crest.
 static func high(s: float) -> float:
 	var h := 0.0
 	for p: Array in PEAKS:
-		h = maxf(h, float(p[1]) * exp(-pow((s - float(p[0])) / float(p[2]), 2.0)))
-	return lerpf(0.50, 1.0, h) * (1.0 - 0.25 * pow(absf(s), 9.0))
+		# The great crest is at one end, and stays high to it: from the side it is
+		# the hook of the wave that stands against the street.
+		var wide: float = float(p[2]) * (4.0 if s > 0.50 else 1.0)
+		h = maxf(h, float(p[1]) * exp(-pow((s - float(p[0])) / wide, 2.0)))
+	return lerpf(0.50, 1.0, h) * (1.0 - 0.25 * pow(absf(s), 9.0) if s < 0.0 else 1.0 + 0.12 * pow(s, 3.0))
 
 
 ## A place on it: `s` across from -1 to 1, `u` along the shape from 0 to 14.
@@ -60,10 +63,10 @@ static func place(shape: Array, s: float, u: float, shake: float) -> Vector3:
 	var y: float = out[1]
 	var f: float = out[0]
 	# A low place is also a thin one; the lip of a crest is thrown farther.
-	f = lerpf(f, f * lerpf(0.66, 1.0, h), smoothstep(-0.4, 0.5, f)) + 0.16 * (h - 0.7) * smoothstep(0.4, 1.0, y)
+	f = lerpf(f, f * lerpf(0.66, 1.0, h), smoothstep(-0.4, 0.5, f)) + (0.16 * (h - 0.7) + 0.20 * smoothstep(0.4, 1.0, s)) * smoothstep(0.4, 0.9, y)
 	y *= h
 	# At the ends the back draws in, so that it lies on the street like a claw.
-	f = lerpf(f, f * (1.0 - 0.62 * pow(absf(s), 3.0)), smoothstep(0.0, -0.4, f))
+	f = lerpf(f, f * (1.0 - (0.62 if s < 0.0 else 0.30) * pow(absf(s), 3.0)), smoothstep(0.0, -0.4, f))
 	# The fur heaves.
 	if u > 1.0 and u < 8.0:
 		y += 0.022 * sin(s * 23.0 + u * 1.7 + shake * 2.6) * smoothstep(0.1, 0.5, y)
@@ -87,17 +90,37 @@ static func cut(drawing: int) -> Array:
 	var mass := Block.new()
 	var rats := Block.new()
 	var bone := Block.new()
-	_mass(mass, shape, shake)
+	_mass(mass, bone, shape, shake)
 	_light(bone, shape, shake, kind)
 	_backs(rats, bone, shape, shake)
 	_lip(rats, bone, shape, shake, kind)
 	_foam(bone, shape, shake, kind)
-	for block: RefCounted in [mass, rats, bone]:
-		block.prepare()
 	return [mass, rats, bone]
 
 
-static func _mass(b: Block, shape: Array, shake: float) -> void:
+## It and its mirror: the great crest at its right end, and at its left.
+static func both(drawing: int) -> Array:
+	var all := cut(drawing)
+	for k in 3:
+		all[k].prepare()
+	for k in 3:
+		all.append(_mirrored(all[k]))
+	return all
+
+
+static func _mirrored(of: Block) -> Block:
+	var b := Block.new()
+	b.colors = of.colors
+	b.points.resize(of.points.size())
+	b._normals.resize(of.points.size())
+	for i in of.points.size():
+		var from := i if i % 3 == 0 else i + (1 if i % 3 == 1 else -1)
+		b.points[i] = of.points[from] * Vector3(-1, 1, 1)
+		b._normals[i] = of._normals[from] * Vector3(-1, 1, 1)
+	return b
+
+
+static func _mass(b: Block, bone: Block, shape: Array, shake: float) -> void:
 	var n := 44
 	var m := 28
 	var rows := []
@@ -126,10 +149,32 @@ static func _mass(b: Block, shape: Array, shake: float) -> void:
 		for k in 7:
 			var heart := (ring[2 * k] as Vector3) - Vector3(s, 0, 0)
 			b.quad(ring[2 * k], ring[2 * k + 2], ring[26 - 2 * k], ring[28 - 2 * k], INK, heart)
+		if s > 0.0:
+			# The hook is cut along its curl.
+			for c: Array in [[2.0, 6.6, 0.16, 0.10], [3.6, 6.7, 0.40, 0.06], [1.2, 3.4, 0.46, 0.05]]:
+				_curl(bone, shape, shake, s, c)
 		for k in 6:
 			var root: Vector3 = (ring[0] as Vector3).lerp(ring[28], (k + 0.3) / 6.0)
 			var long: float = [0.32, 0.06, 0.17, 0.05, 0.25, 0.10][k]
 			b.tube([root - Vector3(s * 0.12, -0.03, 0), root + Vector3(s * 0.02, 0.04, 0.02), root + Vector3(s * long, 0.005, 0.5 * long)], [0.06, 0.07, 0.004], INK, 5)
+
+
+## A cut on the face of the hook: from one place of the curl to another, so deep
+## between its back and its hollow, so wide.
+static func _curl(b: Block, shape: Array, shake: float, s: float, c: Array) -> void:
+	var out := []
+	var within := []
+	for i in 9:
+		var t := i / 8.0
+		var u := lerpf(c[0], c[1], t)
+		var back := place(shape, s, u, shake)
+		var hollow := place(shape, s, 14.0 - u, shake)
+		var w: float = float(c[3]) * sin(PI * pow(t, 0.7))
+		out.append(back.lerp(hollow, float(c[2]) - w) + Vector3(s * 0.03, 0, 0))
+		within.append(back.lerp(hollow, float(c[2]) + w) + Vector3(s * 0.03, 0, 0))
+	for i in 8:
+		var heart: Vector3 = (out[i] + within[i + 1]) * 0.5 - Vector3(s, 0, 0)
+		b.quad(out[i], out[i + 1], within[i + 1], within[i], BONE, heart)
 
 
 ## A cut laid along the shape: from one place to another, pointed at both ends.
@@ -191,7 +236,7 @@ static func _backs(mass: Block, bone: Block, shape: Array, shake: float) -> void
 static func _lip(mass: Block, bone: Block, shape: Array, shake: float, kind: String) -> void:
 	var gape: float = {"swell": 0.2, "rise": 0.4, "crash": 0.5, "lie": 0.2}.get(kind, 1.0)
 	var out: float = {"swell": 0.3, "rise": 0.7, "lie": 0.5}.get(kind, 1.0)
-	for c: Array in [[-0.14, 1.30, -0.05], [0.60, 0.80, 0.16], [-0.74, 0.62, -0.16], [0.22, 0.60, 0.18], [-0.46, 0.46, -0.14], [0.88, 0.42, 0.28], [-0.94, 0.36, -0.28], [0.40, 0.30, 0.1]]:
+	for c: Array in [[0.48, 1.30, 0.04], [-0.20, 0.82, -0.16], [-0.78, 0.62, -0.20], [0.14, 0.60, -0.14], [-0.50, 0.44, -0.18], [-0.95, 0.34, -0.28], [0.93, 0.50, 0.16], [0.28, 0.30, 0.1]]:
 		var s: float = c[0]
 		var size: float = c[1]
 		# The small ones hang under the lip, the great ones break out of the top of it.

@@ -74,7 +74,7 @@ func _ready() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (_cut[k] as Meshes.Flesh).arrays())
 	_body = _skin(mesh)
 	_body.set_surface_override_material(0, _ink(Figures.BONE, 0.034))
-	_body.set_surface_override_material(1, _ink(Figures.INK, 0.014))
+	_body.set_surface_override_material(1, _ink(Figures.INK, 0.009))
 	var line := _outline()
 	if line:
 		var edge := _skin(mesh)
