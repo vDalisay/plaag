@@ -7,7 +7,7 @@ A plague incremental: you play a rat colony spreading the Black Death through a 
 ### Player
 
 **Lead Rat**:
-The single rat the player steers directly. The rest of the Colony follows it.
+The single rat the player steers directly, the one that ate the **Starstone** and wears the **Hanged King**'s crown. The rest of the Colony follows it.
 _Avoid_: Player rat, hero, avatar
 
 **Colony**:
@@ -315,8 +315,24 @@ A man of **The Church** who lays burning crosses over the street and chains the 
 A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
 
 **Archangel**:
-The last enemy of **The Church** and the goal of an **Endless** run. The player who beats it may end the run as won or walk on.
+The last enemy of **The Church** and the goal of an **Endless** run, bearer of the largest shard of the **Starstone**. It wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
 _Avoid_: Final boss, angel
+
+**Starstone**:
+A stone that fell from the sky, a shard of something vast beyond the stars that still dreams through whoever holds or eats it. Set in a crown it gave kings their power; **The Church** keeps its other shards, and its miracles are that power tamed. The plague is its dream spreading, and the Drowned God is a glimpse of what it is.
+_Avoid_: Meteorite, gem, artifact
+
+**Hanged King**:
+The last king to wear the **Starstone** crown. After **The Church** let his daughter's land be overrun because she would not kneel to it, he hanged himself from a tree; animals and crows fed on him, the crown fell and the stone came loose, and a rat ate it and became the **Lead Rat**.
+_Avoid_: Dead king, old king
+
+**Murder**:
+The crows that serve the **Colony** in an **Endless** run: they dive on people, blind them, carry the plague from roof to roof and eat the dead. Crows are the **Starstone**'s eyes.
+_Avoid_: Flock, birds, crow swarm
+
+**Great Crow**:
+The **Abomination** of a Crow **Evolution** and one of a few others: the **Murder** gathered into one great crow wheeling over the **Lead Rat**, growing from a flock to a great crow to a sky that blacks out the page. **Surge** sends it diving down the street the Lead Rat faces.
+_Avoid_: Raven, bird boss
 
 **Executioner**:
 An **Exterminator** in **Endless**: slow, hooded, with an axe whose arcs cut through the swarm.
