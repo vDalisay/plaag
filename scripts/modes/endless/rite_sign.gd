@@ -90,9 +90,9 @@ static func _finish(id: String, wait: bool) -> bool:
 		tex = ImageTexture.create_from_image(job.img[0] as Image)
 		_cut[id] = tex
 	for node: Variant in job.signs:
-		var s := node as MeshInstance3D
-		if is_instance_valid(s):
-			s.call("set_board", tex)
+		# A sign can be freed while its print is cut; check before casting.
+		if is_instance_valid(node):
+			(node as MeshInstance3D).call("set_board", tex)
 	return true
 
 
