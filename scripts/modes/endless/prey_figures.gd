@@ -8,6 +8,8 @@ extends Node3D
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
+const Cats := preload("res://scripts/modes/endless/cat_meshes.gd")
+const CUTS := preload("res://shaders/ink/ink_titan_flat.gdshader")
 const BONE := Shrouds.BONE
 const LINEN := Shrouds.LINEN
 const GREY := Shrouds.GREY
@@ -15,8 +17,21 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 ## kind -> slots for each of its poses
-const POSES := {"pigeon": 10, "hen": 7, "chick": 3, "rooster": 7, "pig": 3, "dog": 4, "cat": 4}
+const POSES := {"pigeon": 10, "hen": 7, "chick": 3, "rooster": 7, "pig": 3, "dog": 4, "cat": 23}
 const SLOTS := {"pigeon": 40, "hen": 20, "chick": 30, "rooster": 5, "pig": 6, "dog": 6, "cat": 6}
+## The cat's drawings, by where they start in cat_meshes.gd's ORDER.
+const CAT_SIT := 0
+const CAT_WALK := 2
+const CAT_STALK := 6
+const CAT_RUN := 10
+const CAT_SINK := 14
+const CAT_WIGGLE := 15
+const CAT_COIL := 17
+const CAT_LEAP := 18
+const CAT_REACH := 19
+const CAT_PIN := 20
+const CAT_ARCH := 21
+const CAT_DEAD := 22
 const RATS := 24
 const FEATHERS := 90
 ## One struck this drawing is a red block: the same cuts, printed in one ink.
@@ -206,37 +221,19 @@ static func _chick(ink: Node, pose: int) -> ArrayMesh:
 	return _finish(ink, b, trim, 0.05)
 
 
-## Cats: standing with the tail up, two bounds, and flat to the ground to spring.
+## Cats are cut with the Exterminators' knife (cat_meshes.gd): a black mass with
+## a bone rim, its fangs in bone inside an ink line, its cuts printed flat.
 static func _cat(ink: Node, pose: int) -> ArrayMesh:
-	var b := Shrouds.Block.new()
-	var trim := Shrouds.Block.new()
-	var low := -0.24 if pose == 3 else 0.0
-	var long := 0.16 if pose == 1 else (-0.10 if pose == 2 else 0.0)
-	var arch := 0.16 if pose == 2 else (-0.06 if pose == 1 else 0.02)
-	b.tube([Vector3(0, 0.60 + low + (0.10 if pose == 3 else 0.0), -0.62 - long), Vector3(0, 0.62 + low + (0.08 if pose == 3 else 0.0), -0.44 - long * 0.6), Vector3(0, 0.62 + low + arch, 0.0), Vector3(0, 0.62 + low, 0.36 + long * 0.6), Vector3(0, 0.70 + low, 0.54 + long)], [0.10, 0.25, 0.20, 0.23, 0.15], INK, 8)
-	var head := Vector3(0, 0.88 + low * 1.5, 0.74 + long)
-	b.tube([Vector3(0, 0.70 + low, 0.46 + long), head + Vector3(0, -0.03, -0.10), head + Vector3(0, 0.0, 0.06), head + Vector3(0, -0.07, 0.24)], [0.16, 0.21, 0.22, 0.10], INK, 8)
-	for s: float in [-1.0, 1.0]:
-		var ear := head + Vector3(s * 0.14, 0.15, -0.02)
-		b.tri(ear + Vector3(-0.09, 0, 0.02), ear + Vector3(0.09, 0, 0.02), ear + Vector3(s * 0.05, 0.30, -0.05), INK, ear + Vector3(0, 0, -0.2))
-		trim.tri(ear + Vector3(-0.045, 0.04, 0.05), ear + Vector3(0.045, 0.04, 0.05), ear + Vector3(s * 0.04, 0.19, 0.0), BONE, ear + Vector3(0, 0, -0.2))
-		# Slit eyes, and whiskers as three cuts.
-		trim.gem(head + Vector3(s * 0.10, 0.08, 0.17), Vector3(s * 0.4, 0.6, 0.7).normalized(), 0.075, BONE)
-		trim.box(head + Vector3(s * 0.11, 0.13, 0.20), Vector3(0.025, 0.03, 0.12), Basis.IDENTITY, INK)
-		for k in 3:
-			trim.box(head + Vector3(s * 0.22, -0.05 + 0.03 * k, 0.20), Vector3(0.24, 0.02, 0.025), Basis(Vector3.UP, s * (0.35 - 0.25 * k)), BONE)
-	trim.gem(head + Vector3(0, -0.04, 0.25), Vector3(0, 0.4, 1).normalized(), 0.045, RED)
-	# Tabby cuts over the back.
-	for k in 4:
-		trim.box(Vector3(0, 0.82 + low + arch * (1.0 - absf(k - 1.5) * 0.5), 0.24 - 0.20 * k), Vector3(0.26 - 0.03 * k, 0.05, 0.05), Basis.IDENTITY, GREY)
-	var tail: Array = [Vector3(0, 0.62 + low, -0.60 - long), Vector3(0, 0.80 + low, -0.86 - long), Vector3(0.08, 1.14, -0.94 - long), Vector3(0.0, 1.36, -0.80 - long)]
-	if pose == 3:
-		tail = [Vector3(0, 0.46, -0.60), Vector3(0.10, 0.40, -0.94), Vector3(-0.08, 0.44, -1.22), Vector3(0.06, 0.62, -1.42)]
-	elif pose != 0:
-		tail = [Vector3(0, 0.62, -0.60 - long), Vector3(0, 0.70, -0.96 - long), Vector3(0.04, 0.74, -1.24 - long), Vector3(0, 0.86, -1.46 - long)]
-	b.tube(tail, [0.08, 0.075, 0.07, 0.05], INK, 5)
-	_legs(b, [Vector3(-0.15, 0, -0.44 - long), Vector3(0.15, 0, -0.44 - long), Vector3(0.14, 0, 0.36 + long), Vector3(-0.14, 0, 0.36 + long)], 0.50 + low, 0.065, mini(pose, 2) if pose < 3 else 0, INK, BONE, trim)
-	return _finish(ink, b, trim, 0.05)
+	var k: RefCounted = Cats.cut(Cats.ORDER[pose])
+	# Lit as it is, ink prints brown: a cat is as black as the Lead Rat.
+	var coat: ShaderMaterial = ink.ink(Color(0.5, 0.5, 0.5), BONE, Cats.RIM)
+	var teeth: ShaderMaterial = ink.ink(Color.WHITE, INK, Cats.RIM * 0.4)
+	for m: ShaderMaterial in [coat, teeth]:
+		m.set_shader_parameter("flat_tones", true)
+	var cuts := ShaderMaterial.new()
+	cuts.shader = CUTS
+	cuts.set_shader_parameter("tint", Color.WHITE)
+	return k.commit([coat, teeth, cuts])
 
 
 static func _legs(b: RefCounted, spots: Array, height: float, width: float, pose: int, tone: Color, hoof: Color, trim: RefCounted) -> void:
