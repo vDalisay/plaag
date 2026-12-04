@@ -41,8 +41,12 @@ try {
         $summary=Get-Content (Join-Path $run.FullName 'summary.txt') -Raw
     }while($code -and $summary -match 'Timed out waiting for')
     if($code){throw $summary}
-    foreach($try in 1..20){ if(@((Get-Content (Join-Path $run.FullName 'endless/godot.log')) -match '^PACE_WALK .*}$').Count -ge $Cases.Count){break}; Start-Sleep 1 }
-    $lines=Get-Content (Join-Path $run.FullName 'endless/godot.log')
+    $log=Join-Path $run.FullName 'endless/godot.log'
+    foreach($wait in 1..40){
+        $lines=[IO.File]::ReadAllLines($log)
+        if(@($lines -match '^PACE_WALK .*}').Count -ge $Cases.Count){break}
+        Start-Sleep 1
+    }
     $startLine=$lines -match '^PACE_START '
     if(!$startLine -or !($lines -match '^PACE_WALK ')){throw "No walk result in $folder"}
     $results=@($lines -match '^PACE_WALK ')

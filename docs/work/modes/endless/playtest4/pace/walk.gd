@@ -128,6 +128,10 @@ func _street(_n := 110) -> void:
 	var samples := 0
 	var draws := 0.0
 	var setup := 0.0
+	var by_ticks := {}           # ticks in the frame -> its times, physics and idle
+	var last_ticks: int = crowd.ticks
+	var last_physics := physics_us
+	var last_idle := idle_us
 	var stream := PackedFloat64Array()
 	var reinforcements := PackedFloat64Array()
 	var peak_crowd_tick := 0
@@ -156,6 +160,13 @@ func _street(_n := 110) -> void:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		frames.append((now - prev) * 0.001)
+		var stepped := int(crowd.ticks) - last_ticks
+		last_ticks = crowd.ticks
+		if not by_ticks.has(stepped):
+			by_ticks[stepped] = []
+		by_ticks[stepped].append([frames[-1], (physics_us - last_physics) * 0.001, (idle_us - last_idle) * 0.001])
+		last_physics = physics_us
+		last_idle = idle_us
 		setup += RenderingServer.get_frame_setup_time_cpu()
 		prev = now
 		render.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport))
@@ -180,6 +191,15 @@ func _street(_n := 110) -> void:
 		"draws": draws / frames.size(), "visible": float(visible_people) / samples,
 		"people": float(people) / samples, "rats": float(rats) / samples,
 		"metres": game.distance - initial_distance, "viewport": str(get_viewport().get_texture().get_size())}
+	result.frames_by_ticks = {}
+	for count: int in by_ticks:
+		var rows: Array = by_ticks[count]
+		var sum := Vector3.ZERO
+		for row: Array in rows:
+			sum += Vector3(row[0], row[1], row[2])
+		sum /= rows.size()
+		rows.sort()
+		result.frames_by_ticks[count] = {"frames": rows.size(), "mean": snappedf(sum.x, 0.01), "physics": snappedf(sum.y, 0.01), "idle": snappedf(sum.z, 0.01), "p95": rows[ceili(rows.size() * 0.95) - 1]}
 	result.setup = setup / frames.size()
 	result.sections = {}
 	result.stream_mean = _average(stream)
