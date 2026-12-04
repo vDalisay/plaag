@@ -102,7 +102,7 @@ committed in 1130 ms (6.5 ms each); in play a kind is cut on a worker while its 
 picture, and only kinds that come are cut. One Elite is three surfaces with their rims, printed again past 22 m; the far print was not timed. The plates, shards, fires and breath are thirteen small meshes in
 the archers' multimesh pools. Black 57 to 67 %, colour 0.9 to 6 % (Torchbearer 6 %, while the fire is out).
 
-`--endless-check --seed=43`: 38 checks, 0 failed. Late-street frame rate was not measured here: STREET's target of 90 at 1080p is open here.
+`--endless-check --seed=43`: 38 checks, 0 failed. Late-street frame rate was not measured here: STREET's target of 90 at 1080p is open.
 
 ## The rounds
 
