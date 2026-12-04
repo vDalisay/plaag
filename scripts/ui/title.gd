@@ -1,10 +1,10 @@
 ## The title screen (scenes/ui/title.tscn, the project's main scene). A black page:
-## a heaving hill of carved rats under a bone moon with a rat's skull in it, the
-## crowned Lead Rat on the top (menus/title_page.gd draws it), and four plain words
-## on the left: Play, The Nest, Settings, Quit. The pile turns and looks as the
-## focus moves through them. Play starts an Endless run: the pile rears into a wave
-## that swallows the screen (0.5 s) and the run comes in behind it. Plaag is one
-## game (docs/adr/0007).
+## a heaving hill of carved rats under a plain bone moon, a bare tree on it with the
+## Hanged King in it and crows, the crowned Lead Rat on the top (menus/title_page.gd
+## draws it), and four plain words on the left: Play, The Nest, Settings, Quit. The
+## pile turns and looks as the focus moves through them. Play starts an Endless run:
+## the crows burst up and away and the Transition's swarm crosses the screen left
+## to right with the run behind it. Plaag is one game (docs/adr/0007).
 ##
 ## The Nest: open_nest() is the one hook for the Nest scene a later lane builds. It
 ## opens res://scenes/nest.tscn when it exists, else the between-runs Perk screen
@@ -12,7 +12,7 @@
 ##
 ## Keys, pad and mouse: up / down or the mouse move the focus, accept or a click
 ## chooses, cancel moves the focus to Quit. Reduced motion holds the drawings and
-## Play is a short fade. No animation holds input: the wave is six drawings.
+## every change is a short fade. Settings opens and closes behind the swarm too.
 ##
 ## Forwarding (keeps every round debug flag working with the title as the main
 ## scene): when OS.get_cmdline_user_args() holds any argument other than the
@@ -44,6 +44,7 @@ var focus := 0
 var leaving := false
 var _buttons: Array[Button] = []
 var _settings_panel: Node
+var _in_settings := false
 var _claw_at := -10
 var _relayout := 0.0
 
@@ -62,7 +63,6 @@ func _ready() -> void:
 	add_child(page)
 	page.words.draw.connect(_draw_words)
 	page.shown.connect(_on_shown)
-	page.covered.connect(_enter_run)
 	for i in ENTRIES.size():
 		_buttons.append(_entry_button(i))
 	for i in ENTRIES.size():
@@ -110,6 +110,11 @@ func _process(delta: float) -> void:
 		page.words.queue_redraw()
 
 
+## The black page itself, there from the first frame (the picture prints after).
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), MenuArt.INK_COLOR)
+
+
 func _lay_out() -> void:
 	var k := size.y / 720.0 if size.y > 0.0 else 1.0
 	page.scale = Vector2(k, k)
@@ -123,7 +128,13 @@ func _lay_out() -> void:
 
 
 func _on_shown() -> void:
-	page.fade_in(FADE_IN)
+	# Behind the swarm the picture is up as it runs off; from the black of a cold
+	# start it fades in slowly, the eyes first.
+	var swarm := get_node_or_null("/root/Transition")
+	if swarm != null and bool(swarm.call("is_running")):
+		page.fade_in(0.2, 0.0)
+	else:
+		page.fade_in(FADE_IN)
 	if not leaving:
 		get_tree().create_timer(0.9 if not page.reduced else 0.2).timeout.connect(func() -> void:
 			if is_instance_valid(page) and not leaving:
@@ -141,7 +152,7 @@ func _entry_button(i: int) -> Button:
 		b.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	b.focus_entered.connect(_on_focus.bind(i))
 	b.mouse_entered.connect(func() -> void:
-		if _settings_panel == null and not leaving:
+		if not _in_settings and not leaving:
 			b.grab_focus())
 	b.pressed.connect(_choose.bind(i))
 	add_child(b)
@@ -171,7 +182,7 @@ func choose(i: int) -> void:
 
 
 func _choose(i: int) -> void:
-	if leaving or _settings_panel != null:
+	if leaving or _in_settings:
 		return
 	match i:
 		0:
@@ -184,7 +195,7 @@ func _choose(i: int) -> void:
 			get_tree().quit()
 
 
-## Play: the pile swallows the screen, then the run starts behind it.
+## Play: the crows burst up and away and the swarm brings the run in behind it.
 func play() -> void:
 	if leaving:
 		return
@@ -195,15 +206,8 @@ func play() -> void:
 	if DisplayServer.get_name() == "headless":
 		Run.start_round()
 		return
-	page.wave()
-
-
-func _enter_run() -> void:
-	var t := get_node_or_null("/root/Transition")
-	if t != null and t.has_method("go"):
-		t.call("go", Run.config.round_scene, true, MenuArt.INK_COLOR)
-	else:
-		get_tree().change_scene_to_file(Run.config.round_scene)
+	page.scatter()
+	Run.go(Run.config.round_scene, true)
 
 
 ## The Nest's one hook: the Nest scene when it exists, else the between-runs Perks.
@@ -211,21 +215,29 @@ func open_nest() -> void:
 	if leaving:
 		return
 	leaving = true
-	Run.go(NEST_SCENE if ResourceLoader.exists(NEST_SCENE) else NEST_FALLBACK)
+	Run.go(NEST_SCENE if ResourceLoader.exists(NEST_SCENE) else NEST_FALLBACK, true)
 
 
 func _open_settings() -> void:
-	if _settings_panel != null or not ResourceLoader.exists(SETTINGS_SCENE):
+	if _in_settings or not ResourceLoader.exists(SETTINGS_SCENE):
 		return
-	_settings_panel = (load(SETTINGS_SCENE) as PackedScene).instantiate()
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_NONE
-	add_child(_settings_panel)
-	_settings_panel.connect("closed", _on_settings_closed)
+	_in_settings = true
+	var open := func() -> void:
+		_settings_panel = (load(SETTINGS_SCENE) as PackedScene).instantiate()
+		add_child(_settings_panel)
+		_settings_panel.connect("closed", _on_settings_closed)
+	if not Transition.cover(true, open):
+		_in_settings = false
+		for b in _buttons:
+			b.focus_mode = Control.FOCUS_ALL
 
 
+## The panel has closed itself behind the swarm (settings_panel.gd covers its close).
 func _on_settings_closed() -> void:
 	_settings_panel = null
+	_in_settings = false
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_ALL
 	page.reduced = UiKit.reduce_motion()
@@ -233,7 +245,7 @@ func _on_settings_closed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _settings_panel != null or leaving:
+	if _in_settings or leaving:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

@@ -165,6 +165,7 @@ func _exit_tree() -> void:
 		s.band = null
 	for t in trophies:
 		t.band = null
+	Sign.flush(true)
 	Art.Plates.rest()
 
 
@@ -856,10 +857,11 @@ func dress_boss(boss: Node3D) -> String:
 func _board(t: Trophy, wide: float) -> void:
 	if not figures:
 		return
-	t.sign_ = Sign.new(Sign.print_of("trophy", t.perk, Emblems.EMBLEMS.get(t.perk, Sign.emblem_of(t.family))))
+	t.sign_ = Sign.new()
 	t.sign_.size = wide
 	t.sign_.hide()
 	add_child(t.sign_)
+	Sign.attach(t.sign_, "trophy", t.perk, Emblems.EMBLEMS.get(t.perk, Sign.emblem_of(t.family)))
 
 
 func _elites(delta: float) -> void:
@@ -972,7 +974,7 @@ func beyond() -> Array:
 	out.resize(mini(out.size(), 3))
 	var best: Trophy
 	for t in trophies:
-		if t.sign_ and t.state != "taken" and not t.of_boss and t.at.distance_to(lead.position) < 60.0 and (best == null or t.state == "lies"):
+		if t.sign_ and t.sign_.texture and t.state != "taken" and not t.of_boss and t.at.distance_to(lead.position) < 60.0 and (best == null or t.state == "lies"):
 			best = t
 	if best:
 		out.append({"at": best.at + Vector3.UP, "board": best.sign_, "texture": best.sign_.texture, "metres": best.at.distance_to(lead.position), "stirs": best.state == "lies"})
@@ -1050,6 +1052,7 @@ func _draw(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if not figures:
 		return
+	Sign.flush()
 	art.turn()
 	movement.art.follow(movement, figures)
 	if sites.is_empty() or scene.director.has_ended():
@@ -1111,7 +1114,7 @@ func _burning(cell: Vector2i) -> bool:
 func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: bool) -> void:
 	if t.sign_ == null:
 		return
-	t.sign_.visible = crowd.in_sight(t.at, 6.0)
+	t.sign_.visible = t.sign_.texture != null and crowd.in_sight(t.at, 6.0)
 	if not t.sign_.visible:
 		return
 	var swing := 0.0 if calm else 0.07 * float((beat / 2) % 3 - 1)

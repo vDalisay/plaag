@@ -39,6 +39,8 @@ var ring_time := 0.0
 var _girth := 1.0
 var _collapses := 0.0
 var _houses: Array[Node3D] = []
+var _pending_lies: Array[Node3D] = []
+var _lie_wait := 0
 
 
 func setup(owner_arms: Node) -> void:
@@ -494,6 +496,9 @@ func fell(house: Node3D) -> void:
 	if arms.figures and house.visual != null and house.visual.visible and _houses.size() < FALLING:
 		_houses.append(house)
 		set_process(true)
+	elif arms.figures:
+		_pending_lies.append(house)
+		set_process(true)
 	else:
 		_lie(house)
 
@@ -549,7 +554,15 @@ func _process(delta: float) -> void:
 		var next = _houses.pop_front()
 		if is_instance_valid(next):
 			_collapse(next)
-	if _houses.is_empty() and _collapses <= 0.0:
+	if not _pending_lies.is_empty():
+		if scene.light_frame or _lie_wait >= 2:
+			_lie_wait = 0
+			var fallen_house: Node3D = _pending_lies.pop_front()
+			if is_instance_valid(fallen_house):
+				_lie(fallen_house)
+		else:
+			_lie_wait += 1
+	if _houses.is_empty() and _pending_lies.is_empty() and _collapses <= 0.0:
 		set_process(false)
 
 

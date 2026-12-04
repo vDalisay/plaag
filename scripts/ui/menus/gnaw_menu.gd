@@ -297,34 +297,45 @@ func _end_run() -> void:
 		director.call("end_round", "lead_rat_died")
 
 
+## Quit: back to the title behind the swarm (right to left), the street held frozen
+## under it until the title comes in.
 func _quit() -> void:
-	visible = false
 	_state = ""
-	get_tree().paused = false
 	var t := get_node_or_null("/root/Transition")
 	if t != null and t.has_method("go"):
-		t.call("go", TITLE_SCENE)
+		t.call("go", TITLE_SCENE, false)
 	else:
+		visible = false
+		get_tree().paused = false
 		get_tree().change_scene_to_file(TITLE_SCENE)
 
 
+## Settings opens behind the swarm (forward); the panel closes itself behind it (back).
 func _open_settings() -> void:
-	if not ResourceLoader.exists(SETTINGS_SCENE):
+	if not ResourceLoader.exists(SETTINGS_SCENE) or _settings_panel != null:
 		return
-	_settings_panel = (load(SETTINGS_SCENE) as PackedScene).instantiate()
-	_settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(_settings_panel)
+	_settings_panel = self   # held while the swarm covers
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_NONE
-	if _settings_panel.has_signal("closed"):
-		_settings_panel.connect("closed", _close_settings, CONNECT_ONE_SHOT)
-	queue_redraw()
+	var open := func() -> void:
+		if _settings_panel != self:
+			return
+		_settings_panel = (load(SETTINGS_SCENE) as PackedScene).instantiate()
+		_settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_settings_panel)
+		if _settings_panel.has_signal("closed"):
+			_settings_panel.connect("closed", _close_settings, CONNECT_ONE_SHOT)
+		queue_redraw()
+	if not Transition.cover(true, open):
+		_settings_panel = null
+		for b in _buttons:
+			b.focus_mode = Control.FOCUS_ALL
 
 
 func _close_settings() -> void:
 	if _settings_panel == null:
 		return
-	if is_instance_valid(_settings_panel):
+	if is_instance_valid(_settings_panel) and _settings_panel != self:
 		_settings_panel.queue_free()
 	_settings_panel = null
 	for b in _buttons:

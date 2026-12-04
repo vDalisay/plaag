@@ -13,6 +13,8 @@ const FAMILY := {"Glutton": [["maw", 50, 50, 0.9]]}
 const FRAME := 1.0 / 12.0
 
 static var _cut := {}
+static var _quad: QuadMesh
+static var _pending := {}       # id -> {task: int, img: Array, signs: Array}
 
 var fill := 0.0:
 	set(v):
@@ -46,9 +48,52 @@ static func cellar() -> Texture2D:
 ## The print of a board with an emblem on it, cut once.
 static func print_of(shape: String, key: String, items: Array) -> Texture2D:
 	var id := shape + "/" + key
+	if _pending.has(id):
+		_finish(id, true)
 	if not _cut.has(id):
 		_cut[id] = Emblems.raster(BOX, board(shape, items), PX)
 	return _cut[id]
+
+
+## Attaches a board print without blocking the main thread when it is not cached yet.
+static func attach(sign_node: MeshInstance3D, shape: String, key: String, items: Array) -> void:
+	var id := shape + "/" + key
+	if _cut.has(id):
+		sign_node.call("set_board", _cut[id])
+		return
+	if _pending.has(id):
+		(_pending[id].signs as Array).append(sign_node)
+		return
+	var source := Emblems.svg(BOX, board(shape, items))
+	var job := {"img": [null], "signs": [sign_node], "task": -1}
+	job.task = WorkerThreadPool.add_task(func() -> void: job.img[0] = Emblems.image(source, PX))
+	_pending[id] = job
+
+
+## Uploads any finished worker-thread prints (or waits for all when `wait` is true).
+static func flush(wait := false) -> void:
+	if _pending.is_empty():
+		return
+	for id: String in _pending.keys():
+		_finish(id, wait)
+
+
+static func _finish(id: String, wait: bool) -> bool:
+	var job: Dictionary = _pending[id]
+	var task: int = job.task
+	if not wait and not WorkerThreadPool.is_task_completed(task):
+		return false
+	WorkerThreadPool.wait_for_task_completion(task)
+	_pending.erase(id)
+	var tex: Texture2D = _cut.get(id)
+	if tex == null:
+		tex = ImageTexture.create_from_image(job.img[0] as Image)
+		_cut[id] = tex
+	for node: Variant in job.signs:
+		# A sign can be freed while its print is cut; check before casting.
+		if is_instance_valid(node):
+			(node as MeshInstance3D).call("set_board", tex)
+	return true
 
 
 ## A whole bone edge first, then the block and what is cut into it.
@@ -69,8 +114,10 @@ static func board(shape: String, items: Array) -> String:
 	return '<g transform="translate(50 58) scale(0.86) translate(-50 -52)">%s%s</g>' % [edge, body]
 
 func _init(print_: Texture2D = null) -> void:
+	if _quad == null:
+		_quad = QuadMesh.new()
 	texture = print_
-	mesh = QuadMesh.new()
+	mesh = _quad
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
@@ -79,6 +126,11 @@ func _init(print_: Texture2D = null) -> void:
 	m.set_shader_parameter("red", Color(Emblems.RED))
 	material_override = m
 	ignore_occlusion_culling = true
+
+
+func set_board(print_: Texture2D) -> void:
+	texture = print_
+	(material_override as ShaderMaterial).set_shader_parameter("board", print_)
 
 
 func rattle() -> void:

@@ -234,17 +234,43 @@ static func pixel_scale(ci: CanvasItem) -> float:
 	return maxf(0.01, (ci.get_viewport_transform() * ci.get_global_transform()).get_scale().x)
 
 
-static func _blit(ci: CanvasItem, key: String, box: Vector2, layers: Array, at: Vector2, s: float, modulate: Color) -> void:
+## Pre-rasterises a stamp into `_cache` for `ci`'s current pixel scale.
+static func warm(ci: CanvasItem, name: String, s := 1.0) -> void:
+	var spec: Array = STAMPS[name]
+	_fetch(ci, name, spec[0], spec[1], s)
+
+
+## Pre-rasterises the digits/glyphs in `text` into `_cache` for `ci`'s current pixel scale.
+static func warm_number(ci: CanvasItem, text: String, s := 1.0, fill := INK) -> void:
+	for ch in text:
+		if not GLYPHS.has(ch):
+			continue
+		var g: Array = GLYPHS[ch]
+		_fetch(ci, "#%s%s" % [ch, fill], Vector2(g[0], 30), [[g[1], fill, 2.3]], s)
+
+
+static func _fetch(ci: CanvasItem, key: String, box: Vector2, layers: Array, s: float) -> Texture2D:
 	# Quantised, so a scale tween reuses a few rasters instead of one per frame.
 	# Rounded up, so a stamp is never stretched.
 	var px := ceilf(maxf(0.25, pixel_scale(ci) * s) * 4.0 - 0.02) / 4.0
-	var id := "%s@%.2f%s" % [key, px, EnemyInk.current if EnemyInk.on else ""]
+	var enemy_tag := ""
+	if EnemyInk.on:
+		for l: Array in layers:
+			if String(l[1]) == ENEMY:
+				enemy_tag = EnemyInk.current
+				break
+	var id := "%s@%.2f%s" % [key, px, enemy_tag]
 	var tex: Texture2D = _cache.get(id)
 	if tex == null:
 		if _cache.size() > 400:
 			_cache.clear()
 		tex = raster(box, layers, px)
 		_cache[id] = tex
+	return tex
+
+
+static func _blit(ci: CanvasItem, key: String, box: Vector2, layers: Array, at: Vector2, s: float, modulate: Color) -> void:
+	var tex := _fetch(ci, key, box, layers, s)
 	if tex != null:
 		ci.draw_texture_rect(tex, Rect2(at - Vector2.ONE * PAD * s, (box + Vector2.ONE * PAD * 2) * s), false, modulate)
 

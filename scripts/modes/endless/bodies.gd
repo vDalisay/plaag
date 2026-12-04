@@ -49,6 +49,8 @@ func setup(of: Figures, stain: Node3D, rats: Colony) -> void:
 	figures = of
 	stains = stain
 	colony = rats
+	for role: String in figures._bodies.keys():
+		_prepare(role)
 
 
 func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) -> void:

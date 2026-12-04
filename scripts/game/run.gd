@@ -5,8 +5,8 @@
 ## Command-line user args (after `--`): --fresh wipes the save on boot, --dev
 ## turns on developer shortcuts (dev_mode: the HUD's R restart; Hide, Raid,
 ## Fleas, Contagion, Feeding on touch, Colony Feeding and Miasma unlocked).
-## start_round() and open_nest() go through the Transition autoload (an ink
-## blot) when it exists.
+## start_round(), open_nest() and go() change the scene behind the Transition
+## autoload's swarm of rats when it exists.
 ##
 ## Plaag is one game (docs/adr/0007). Saves of the removed Candle and Prospect
 ## games (user://plaag_run.cfg, user://plaag_prospect.cfg) are never read, and
@@ -128,14 +128,15 @@ func open_nest() -> void:
 	go(config.nest_scene)
 
 
-## Changes scene through the Transition autoload when it exists (an ink blot),
-## else straight away. Unpauses the tree either way.
-func go(path: String) -> void:
-	get_tree().paused = false
+## Changes scene behind the Transition autoload's swarm when it exists (orward:
+## it runs left to right, else right to left), else straight away. Unpauses the
+## tree either way.
+func go(path: String, forward := true) -> void:
 	var t := get_node_or_null("/root/Transition")
 	if t != null and t.has_method("go"):
-		t.call("go", path)
+		t.call("go", path, forward)   # unpauses when the scene changes, under the black
 	else:
+		get_tree().paused = false
 		get_tree().change_scene_to_file(path)
 
 
