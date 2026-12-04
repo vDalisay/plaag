@@ -1,15 +1,16 @@
 ## The Nest (GLOSSARY: Nest), scenes/nest.tscn: where Bones buy lasting upgrades
 ## between Endless runs. The end of a run comes here (data/endless/config.tres
 ## nest_scene) and so does the title's The Nest. The picture is nest_page.gd: the
-## warren in section, every upgrade a set of things in one of its five chambers.
-## The words stand on the black at the left: the Bones held, the upgrade in focus
-## (its chamber, its name, what the next rank gives, its ranks, its price), then
-## Play and Back.
+## warren under the street grown as a skill tree, five branches of tunnels from the
+## Lead Rat's chamber, every upgrade a chamber of its own; an upgrade opens when its
+## parent's first rank is bought (Nest.PARENTS). The words stand on the black at the
+## left: the Bones held, the upgrade in focus (its branch, its name, what the next
+## rank gives, its ranks, its price, or what opens it), then Play and Back.
 ##
-## Keys, pad and mouse: the arrows move the focus through the chambers by where the
-## things stand and out to Play and Back on the left; accept or a click buys the
-## upgrade in focus; cancel goes back to the title. Nothing holds input: a purchase
-## flies while the next one can be made.
+## Keys, pad and mouse: the arrows move the focus through the chambers by where they
+## stand and out to Play and Back on the left; accept or a click buys the upgrade in
+## focus; cancel goes back to the title. Play runs forward behind the swarm, Back
+## and cancel back. Nothing holds input: a purchase digs while the next is made.
 extends Control
 
 const Page := preload("res://scripts/ui/nest/nest_page.gd")
@@ -48,7 +49,9 @@ func _ready() -> void:
 	page.wallet = Run.bones
 	add_child(page)
 	page.words.draw.connect(_draw_words)
-	page.shown.connect(func() -> void: page.fade_in(FADE_IN))
+	page.shown.connect(func() -> void:
+		var swarm := get_node_or_null("/root/Transition")
+		page.fade_in(0.2 if swarm != null and bool(swarm.call("is_running")) else FADE_IN))
 	for id: String in Nest.UPGRADES:
 		_buttons[id] = _button(id)
 	_buttons["play"] = _button("play")
@@ -74,6 +77,11 @@ func _first_focus() -> Button:
 		if Nest.can_buy(id) and (best == "" or Nest.cost(id) < Nest.cost(best)):
 			best = id
 	return _buttons[best if best != "" else "play"]
+
+
+## The black page itself, there from the first frame (the picture prints after).
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), MenuArt.INK_COLOR)
 
 
 func _lay_out() -> void:
@@ -176,6 +184,7 @@ func buy(id: String) -> bool:
 	var price := Nest.cost(id)
 	if not Nest.buy(id):
 		_refused_at = page.step
+		page.refused(id)
 		page.words.queue_redraw()
 		return false
 	page.wallet = Run.bones
@@ -223,6 +232,11 @@ func _draw_words() -> void:
 		for l in lines:
 			w.draw_string(font, Vector2(x, y), l, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, MenuArt.GREY_COLOR)
 			y += LINE_H
+		if not Nest.is_open(id):
+			y += 12.0
+			w.draw_string(font, Vector2(x, y), "Opens with %s" % Nest.name_of(Nest.parent(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, MenuArt.RED_COLOR)
+			_draw_play_back(w, font, x)
+			return
 		# its ranks: a tally cut for each, bone when bought
 		y += 18.0
 		var r := Nest.rank(id)
@@ -238,7 +252,11 @@ func _draw_words() -> void:
 			var col := MenuArt.RED_COLOR if refused else (MenuArt.BONE_COLOR if Run.bones >= price else MenuArt.GREY_COLOR)
 			page.draw_bone_mark(w, Vector2(x + 10.0, y - 9.0), 0.2, Color(1, 1, 1, 1) if Run.bones >= price else Color(0.55, 0.5, 0.45, 1))
 			w.draw_string(font, Vector2(x + 28.0 + (2.0 * sin(page.step * 2.2) if refused and not page.reduced else 0.0), y), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, col)
-	# Play and Back.
+	_draw_play_back(w, font, x)
+
+
+## Play and Back, the claw at the one in focus.
+func _draw_play_back(w: Node2D, font: Font, x: float) -> void:
 	for key in ["play", "back"]:
 		var yy := Y_PLAY if key == "play" else Y_BACK
 		w.draw_string(font, Vector2(x, yy), key.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, MenuArt.BONE_COLOR if focus == key else MenuArt.GREY_COLOR)

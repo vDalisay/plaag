@@ -110,6 +110,11 @@ func _process(delta: float) -> void:
 		page.words.queue_redraw()
 
 
+## The black page itself, there from the first frame (the picture prints after).
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), MenuArt.INK_COLOR)
+
+
 func _lay_out() -> void:
 	var k := size.y / 720.0 if size.y > 0.0 else 1.0
 	page.scale = Vector2(k, k)
@@ -123,7 +128,13 @@ func _lay_out() -> void:
 
 
 func _on_shown() -> void:
-	page.fade_in(FADE_IN)
+	# Behind the swarm the picture is up as it runs off; from the black of a cold
+	# start it fades in slowly, the eyes first.
+	var swarm := get_node_or_null("/root/Transition")
+	if swarm != null and bool(swarm.call("is_running")):
+		page.fade_in(0.2, 0.0)
+	else:
+		page.fade_in(FADE_IN)
 	if not leaving:
 		get_tree().create_timer(0.9 if not page.reduced else 0.2).timeout.connect(func() -> void:
 			if is_instance_valid(page) and not leaving:

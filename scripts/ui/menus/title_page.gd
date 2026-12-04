@@ -444,7 +444,7 @@ func _redraw_all() -> void:
 
 
 ## Fades the picture in from the black page: the eyes first, then the rest.
-func fade_in(time: float) -> void:
+func fade_in(time: float, wait := 0.6) -> void:
 	var eyes := 0
 	for i in _x.size():
 		if _dim[i] == 3 and eyes < 90 and (i * 7919) % 19 == 0:
@@ -457,7 +457,8 @@ func fade_in(time: float) -> void:
 	if reduced:
 		tw.tween_method(_set_fade, 0.0, 1.0, time * 0.5)
 	else:
-		tw.tween_interval(0.6)
+		if wait > 0.0:
+			tw.tween_interval(wait)
 		tw.tween_method(_set_fade, 0.0, 1.0, time)
 
 

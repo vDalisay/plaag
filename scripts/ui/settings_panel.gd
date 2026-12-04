@@ -1,31 +1,53 @@
-## The settings panel (scenes/ui/settings_panel.tscn), shared by the title
-## screen and the pause menu: an ink-dimmed backdrop and a parchment card with
-## one row per setting of the Settings autoload.
+## The settings page (scenes/ui/settings_panel.tscn), shared by the title and the
+## ESC menu: the black page in the title's plain type, one row a setting of the
+## Settings autoload, then Back. It opens and closes behind the Transition's swarm.
 ##
-## Rows: Screen shake (slider 0-100%), Damage numbers (toggle), Reduce motion
-## (toggle), HUD size (slider 80-140%), Effects (Full / Reduced), Enemy ink (a
-## button per pigment), Boss announcements (toggle), Fullscreen (toggle), then Back. Every
-## change goes through Settings.set_value(); Back, B or Esc emits `closed` and
-## frees the panel. Works while the tree is paused (process_mode always) and
-## is fully navigable with the d-pad / stick / arrows (left / right move a
-## slider). Initial focus is the first row. Without the Settings autoload the
-## rows show "—" and do nothing.
+## Rows: Screen shake (a cut strip 0-100%), Damage numbers (On / Off), Reduce
+## motion, HUD size (a strip 80-140%), Effects (Full / Reduced), Enemy ink (a block
+## of each pigment), Boss announcements, Fullscreen (not on the web), then Back.
+## The row in focus is bone with the red claw at it; the rest grey. Every change
+## goes through Settings.set_value(); Back, B or Esc emits `closed` and frees the
+## page (under the swarm). Works while the tree is paused (process_mode always).
+##
+## The real controls (HSlider, toggle Buttons) stand invisible over their rows, so
+## keys, pad and mouse work as Godot's own: up / down walk the rows, left / right
+## move a strip or walk the pigments, accept toggles, a click or a drag sets.
+## Without the Settings autoload the rows show "—" and do nothing.
 extends Control
 
 signal closed
 
-const ROW_W := 460.0
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
+
+const MARGIN := 84.0
+const NAME_Y := 150.0
+const FIRST_Y := 238.0
+const LINE := 45.0
+const SIZE := 24
+const NAME_SIZE := 46
+const VALUE_X := 330.0
+const STRIP := 220.0
+const BLOCK := 30.0
+const BLOCK_GAP := 40.0
+const DIM_BONE := Color("#a8977a")
+const GROOVE := Color("#3d352d")
 
 var _settings: Node
 var _rows: Array[Control] = []
-var _values := {}               # key -> Label showing the value
-var _controls := {}             # key -> Range / Button
-var _choices := {}              # key -> [label for 0, label for 1] (two-way int settings)
-var _inks := {}                 # pigment -> Button
-var _ink_name: Label
+var _keys: Array[String] = []         # the setting each row shows, "" for Back
+var _labels: Array[String] = []
+var _controls := {}                   # key -> Range / Button
+var _choices := {}                    # key -> [word for 0, word for 1]
+var _ranges := {}                     # key -> [lo, hi]
+var _inks := {}                       # pigment -> Button
 var _back: Button
 var _closing := false
+var _page: Node2D
+var _half := 640.0
+var _focus := 0
+var _focus_ink := ""
+var _claw_at := 0
 
 
 func _ready() -> void:
@@ -34,15 +56,24 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UiKit.theme()
 	_settings = UiKit.settings()
+	_page = Node2D.new()
+	_page.name = "Page"
+	_page.draw.connect(_draw_page)
+	add_child(_page)
 	_build()
+	_lay_out()
+	resized.connect(_lay_out)
 	_sync()
 	if _settings != null and _settings.has_signal("changed"):
 		_settings.connect("changed", _sync)
-	modulate.a = 0.0
-	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(self, "modulate:a", 1.0, 0.15)
 	(func() -> void:
 		if not _rows.is_empty():
 			_rows[0].grab_focus()).call_deferred()
+
+
+func _process(_delta: float) -> void:
+	if Time.get_ticks_msec() - _claw_at < 200:
+		_page.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -53,7 +84,7 @@ func _input(event: InputEvent) -> void:
 		close()
 
 
-## Emits `closed` and frees the panel (also what Back does).
+## Emits `closed` and frees the page under the swarm (also what Back does).
 func close() -> void:
 	if _closing:
 		return
@@ -68,186 +99,138 @@ func close() -> void:
 
 # ---------------------------------------------------------------------- building
 func _build() -> void:
-	var dim := ColorRect.new()
-	dim.color = Color(UiKit.INK, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiKit.panel_box(UiKit.PARCHMENT_LIGHT, 2, 26, 4))
-	center.add_child(card)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	card.add_child(box)
-
-	var title := UiKit.label("Settings", UiKit.SIZE_TITLE, UiKit.INK, 0, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	box.add_child(_rule())
-
-	_slider_row(box, "Screen shake", "screen_shake", 0.0, 1.0, 0.05)
-	_toggle_row(box, "Damage numbers", "damage_numbers")
-	_toggle_row(box, "Reduce motion", "reduce_motion")
-	_slider_row(box, "HUD size", "hud_scale", 0.8, 1.4, 0.05)
-	_toggle_row(box, "Effects", "effects_level")
+	_slider_row("Screen shake", "screen_shake", 0.0, 1.0, 0.05)
+	_toggle_row("Damage numbers", "damage_numbers")
+	_toggle_row("Reduce motion", "reduce_motion")
+	_slider_row("HUD size", "hud_scale", 0.8, 1.4, 0.05)
+	_toggle_row("Effects", "effects_level")
 	_choices["effects_level"] = ["Reduced", "Full"]
-	_ink_row(box, "Enemy ink")
-	_toggle_row(box, "Boss announcements", "boss_announcements")
+	_ink_row("Enemy ink")
+	_toggle_row("Boss announcements", "boss_announcements")
 	if not OS.has_feature("web"):
-		_toggle_row(box, "Fullscreen", "fullscreen")
-
-	box.add_child(_rule())
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 18)
-	box.add_child(bottom)
-	_back = Button.new()
-	_back.text = "Back"
-	_back.custom_minimum_size = Vector2(140, 40)
+		_toggle_row("Fullscreen", "fullscreen")
+	_back = _plain(Button.new())
 	_back.pressed.connect(close)
-	bottom.add_child(_back)
-	_rows.append(_back)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(spacer)
-	var hint := PromptHint.make("ui_cancel", "Back")
-	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(hint)
-
+	_add_row(_back, "", "Back")
 	# Up / down walk the rows in order and wrap; left / right stay in the row.
 	for i in _rows.size():
 		var c := _rows[i]
-		c.focus_neighbor_top = c.get_path_to(_rows[posmod(i - 1, _rows.size())])
-		c.focus_neighbor_bottom = c.get_path_to(_rows[posmod(i + 1, _rows.size())])
-		c.focus_previous = c.focus_neighbor_top
-		c.focus_next = c.focus_neighbor_bottom
-		if c in _inks.values():
-			for b: Button in _inks.values():
-				b.focus_neighbor_top = b.get_path_to(_rows[posmod(i - 1, _rows.size())])
-				b.focus_neighbor_bottom = b.get_path_to(_rows[posmod(i + 1, _rows.size())])
-		elif c is Button:
+		var up := _rows[posmod(i - 1, _rows.size())]
+		var down := _rows[posmod(i + 1, _rows.size())]
+		var group: Array = [c]
+		if _keys[i] == "enemy_ink":
+			group = _inks.values()
+		for b: Control in group:
+			b.focus_neighbor_top = b.get_path_to(up)
+			b.focus_neighbor_bottom = b.get_path_to(down)
+			b.focus_previous = b.focus_neighbor_top
+			b.focus_next = b.focus_neighbor_bottom
+		if c is Button and _keys[i] != "enemy_ink":
 			c.focus_neighbor_left = c.get_path_to(c)
 			c.focus_neighbor_right = c.get_path_to(c)
 
 
-func _row(parent: Control, text: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.custom_minimum_size.x = ROW_W
-	row.add_theme_constant_override("separation", 14)
-	parent.add_child(row)
-	var l := UiKit.label(text, UiKit.SIZE_BODY)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(l)
-	return row
+## A control that draws nothing of its own: the page draws the row.
+func _plain(c: Control) -> Control:
+	c.focus_mode = Control.FOCUS_ALL
+	c.modulate = Color(1, 1, 1, 0)
+	if c is Button:
+		(c as Button).flat = true
+		(c as Button).text = ""
+		for style in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			c.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+	c.mouse_entered.connect(func() -> void:
+		if not _closing:
+			c.grab_focus())
+	add_child(c)
+	return c
 
 
-func _slider_row(parent: Control, text: String, key: String, lo: float, hi: float, step: float) -> void:
-	var row := _row(parent, text)
+func _add_row(c: Control, key: String, text: String) -> void:
+	var row := _rows.size()
+	_rows.append(c)
+	_keys.append(key)
+	_labels.append(text)
+	c.focus_entered.connect(_on_focus.bind(row, ""))
+
+
+func _slider_row(text: String, key: String, lo: float, hi: float, step: float) -> void:
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = step
-	s.custom_minimum_size = Vector2(190, 28)
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.focus_mode = Control.FOCUS_ALL
-	s.add_theme_stylebox_override("focus", _focus_box())
-	s.add_theme_icon_override("grabber", _grabber(false))
-	s.add_theme_icon_override("grabber_highlight", _grabber(true))
-	s.value_changed.connect(_on_slider.bind(key))
-	s.mouse_entered.connect(s.grab_focus)
-	row.add_child(s)
-	var v := UiKit.label("—", UiKit.SIZE_BODY)
-	v.custom_minimum_size.x = 58
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(v)
-	_values[key] = v
+	_plain(s)
+	s.value_changed.connect(func(v: float) -> void: _apply(key, v))
 	_controls[key] = s
-	_rows.append(s)
+	_ranges[key] = [lo, hi]
+	_add_row(s, key, text)
 
 
-func _toggle_row(parent: Control, text: String, key: String) -> void:
-	var row := _row(parent, text)
-	var b := Button.new()
+func _toggle_row(text: String, key: String) -> void:
+	var b: Button = _plain(Button.new())
 	b.toggle_mode = true
-	b.custom_minimum_size = Vector2(110, 34)
-	b.toggled.connect(_on_toggle.bind(key))
-	b.mouse_entered.connect(b.grab_focus)
-	row.add_child(b)
+	b.toggled.connect(func(on: bool) -> void: _apply(key, (1 if on else 0) if _choices.has(key) else on))
 	_controls[key] = b
-	_rows.append(b)
+	_add_row(b, key, text)
 
 
-## The pigments of Endless, each a block of itself; the chosen one's name beside them.
-func _ink_row(parent: Control, text: String) -> void:
-	var row := _row(parent, text)
-	_ink_name = UiKit.label("", UiKit.SIZE_BODY)
-	row.add_child(_ink_name)
+## The pigments of Endless, a block of each; the chosen one's name beside them.
+func _ink_row(text: String) -> void:
 	var first: Button
+	var row := _rows.size()
+	var prev: Button
 	for key: String in EnemyInk.INKS:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(30, 30)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var b: Button = _plain(Button.new())
 		b.tooltip_text = EnemyInk.INKS[key][0]
-		for state: String in ["normal", "hover", "pressed", "focus"]:
-			var block := StyleBoxFlat.new()
-			block.bg_color = EnemyInk.INKS[key][1]
-			block.border_color = UiKit.AMBER.darkened(0.25) if state == "focus" else UiKit.INK
-			block.draw_center = state != "focus"
-			block.set_border_width_all(3 if state == "focus" else 1)
-			b.add_theme_stylebox_override(state, block)
 		b.pressed.connect(_apply.bind("enemy_ink", key))
-		b.mouse_entered.connect(b.grab_focus)
-		row.add_child(b)
+		b.focus_entered.connect(_on_focus.bind(row, key))
 		_inks[key] = b
-		if first:
-			b.focus_neighbor_left = b.get_path_to(_inks.values()[-2])
-			_inks.values()[-2].focus_neighbor_right = _inks.values()[-2].get_path_to(b)
+		if prev != null:
+			b.focus_neighbor_left = b.get_path_to(prev)
+			prev.focus_neighbor_right = prev.get_path_to(b)
 		else:
 			first = b
+		prev = b
+	first.focus_neighbor_left = first.get_path_to(first)
+	prev.focus_neighbor_right = prev.get_path_to(prev)
 	_rows.append(first)
+	_keys.append("enemy_ink")
+	_labels.append(text)
 
 
-func _rule() -> Control:
-	var r := ColorRect.new()
-	r.color = Color(UiKit.INK, 0.6)
-	r.custom_minimum_size = Vector2(ROW_W, 2)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
+func _lay_out() -> void:
+	var k := size.y / 720.0 if size.y > 0.0 else 1.0
+	_page.scale = Vector2(k, k)
+	_page.position = Vector2(size.x * 0.5, 0.0)
+	_half = size.x * 0.5 / k
+	var x0 := -_half + MARGIN
+	for i in _rows.size():
+		var y := FIRST_Y + LINE * i
+		var key := _keys[i]
+		var r := Rect2(x0 - 40.0, y - 32.0, VALUE_X + STRIP + 140.0, LINE)
+		if key == "enemy_ink":
+			var j := 0
+			for ink: String in _inks:
+				_place(_inks[ink], Rect2(x0 + VALUE_X + j * BLOCK_GAP - 5.0, y - 30.0, BLOCK + 10.0, BLOCK + 12.0), k)
+				j += 1
+			continue
+		if _controls.get(key) is Range:
+			r = Rect2(x0 + VALUE_X - 8.0, y - 30.0, STRIP + 16.0, 40.0)
+		_place(_rows[i], r, k)
+	_page.queue_redraw()
 
 
-func _focus_box() -> StyleBoxFlat:
-	var f := StyleBoxFlat.new()
-	f.draw_center = false
-	f.border_color = UiKit.AMBER.darkened(0.25)
-	f.set_border_width_all(3)
-	f.set_corner_radius_all(5)
-	f.expand_margin_left = 6
-	f.expand_margin_right = 6
-	f.expand_margin_top = 2
-	f.expand_margin_bottom = 2
-	return f
+func _place(c: Control, r: Rect2, k: float) -> void:
+	c.position = Vector2(r.position.x * k + size.x * 0.5, r.position.y * k)
+	c.size = r.size * k
 
 
-## An ink disc with a parchment centre (amber ring when highlighted).
-func _grabber(hi: bool) -> Texture2D:
-	var n := 20
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := Vector2(n, n) * 0.5 - Vector2(0.5, 0.5)
-	for y in n:
-		for x in n:
-			var d := Vector2(x, y).distance_to(c)
-			var col := Color(0, 0, 0, 0)
-			if d <= 9.0:
-				col = UiKit.AMBER.darkened(0.2) if hi and d > 6.5 else UiKit.INK
-				if d <= 4.0:
-					col = UiKit.PARCHMENT_LIGHT
-				col.a = clampf(9.5 - d, 0.0, 1.0)
-			img.set_pixel(x, y, col)
-	return ImageTexture.create_from_image(img)
+func _on_focus(row: int, ink: String) -> void:
+	if row != _focus:
+		_claw_at = Time.get_ticks_msec()
+	_focus = row
+	_focus_ink = ink
+	_page.queue_redraw()
 
 
 # ---------------------------------------------------------------------- values
@@ -259,11 +242,8 @@ func _value(key: String) -> Variant:
 
 func _sync() -> void:
 	var chosen: Variant = _value("enemy_ink")
-	_ink_name.text = EnemyInk.INKS[chosen][0] if chosen != null else "—"
 	for key: String in _inks:
 		(_inks[key] as Button).disabled = chosen == null
-		var block := (_inks[key] as Button).get_theme_stylebox("normal") as StyleBoxFlat
-		block.set_border_width_all(4 if key == chosen else 1)
 	for key: String in _controls:
 		var v: Variant = _value(key)
 		var c: Control = _controls[key]
@@ -271,22 +251,11 @@ func _sync() -> void:
 			var r := c as Range
 			r.set_value_no_signal(float(v) if v != null else r.min_value)
 			r.editable = v != null
-			(_values[key] as Label).text = "%d%%" % roundi(float(v) * 100.0) if v != null else "—"
 		elif c is Button:
 			var b := c as Button
 			b.set_pressed_no_signal(bool(v) if v != null else false)
-			b.text = "—" if v == null else ("On" if bool(v) else "Off")
-			if v != null and _choices.has(key):
-				b.text = str(_choices[key][1 if bool(v) else 0])
 			b.disabled = v == null
-
-
-func _on_slider(v: float, key: String) -> void:
-	_apply(key, v)
-
-
-func _on_toggle(on: bool, key: String) -> void:
-	_apply(key, (1 if on else 0) if _choices.has(key) else on)
+	_page.queue_redraw()
 
 
 func _apply(key: String, v: Variant) -> void:
@@ -294,3 +263,91 @@ func _apply(key: String, v: Variant) -> void:
 		return
 	_settings.call("set_value", key, v)
 	_sync()
+
+
+# ---------------------------------------------------------------------- the page
+func _draw_page() -> void:
+	var p := _page
+	var font := UiKit.body_font()
+	p.draw_rect(Rect2(-_half - 20.0, -20.0, _half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
+	var x0 := -_half + MARGIN
+	p.draw_string(font, Vector2(x0, NAME_Y), "Settings", HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, MenuArt.BONE_COLOR)
+	for i in _rows.size():
+		var y := FIRST_Y + LINE * i
+		var key := _keys[i]
+		var on := i == _focus
+		var col := MenuArt.BONE_COLOR if on else MenuArt.GREY_COLOR
+		p.draw_string(font, Vector2(x0, y), _labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)
+		if key == "":
+			continue
+		var vx := x0 + VALUE_X
+		var v: Variant = _value(key)
+		if v == null:
+			p.draw_string(font, Vector2(vx, y), "—", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, MenuArt.GREY_COLOR)
+		elif key == "enemy_ink":
+			_draw_inks(p, font, vx, y, str(v), on)
+		elif _ranges.has(key):
+			var lo: float = _ranges[key][0]
+			var hi: float = _ranges[key][1]
+			_draw_strip(p, vx, y - 9.0, clampf((float(v) - lo) / (hi - lo), 0.0, 1.0), on, i)
+			p.draw_string(font, Vector2(vx + STRIP + 22.0, y), "%d%%" % roundi(float(v) * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE - 4, col)
+		else:
+			var word := "On" if bool(v) else "Off"
+			if _choices.has(key):
+				word = str(_choices[key][1 if bool(v) else 0])
+			var lit := bool(v)
+			p.draw_string(font, Vector2(vx, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, MenuArt.BONE_COLOR if lit and on else (DIM_BONE if lit else MenuArt.GREY_COLOR))
+	# the claw at the row in focus: one cut, then three
+	var cuts := 1 if Time.get_ticks_msec() - _claw_at < 90 and not UiKit.reduce_motion() else 3
+	var cy := FIRST_Y + LINE * _focus
+	for j in cuts:
+		var a := Vector2(x0 - 40.0 + j * 7.0, cy - 25.0 + j * 1.5)
+		var b := a + Vector2(14.0, 19.0)
+		var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
+		p.draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)
+
+
+## A strip cut in the black: a dark groove the whole way, bone gouged up to the
+## value, a bone notch standing at it. Uneven, as a knife leaves it.
+func _draw_strip(p: Node2D, x: float, y: float, t: float, on: bool, salt: int) -> void:
+	var groove := PackedVector2Array()
+	var under := PackedVector2Array()
+	var n := 14
+	for k in n + 1:
+		var u := float(k) / float(n)
+		var wob := 0.7 * sin(u * 23.0 + salt * 1.9) + 0.4 * sin(u * 51.0 + salt)
+		groove.append(Vector2(x + STRIP * u, y - 1.3 + wob * 0.6))
+		under.append(Vector2(x + STRIP * u, y + 1.4 + wob * 0.5))
+	under.reverse()
+	groove.append_array(under)
+	p.draw_colored_polygon(groove, MenuArt.GREY_COLOR if on else GROOVE)
+	var end := x + STRIP * t
+	var lit := MenuArt.BONE_COLOR if on else DIM_BONE
+	if t > 0.0:
+		p.draw_colored_polygon(PackedVector2Array([Vector2(x - 1.0, y - 2.6), Vector2(lerpf(x, end, 0.5), y - 3.2), Vector2(end, y - 2.4),
+			Vector2(end + 1.5, y + 2.8), Vector2(lerpf(x, end, 0.4), y + 3.3), Vector2(x - 1.5, y + 2.5)]), lit)
+	p.draw_colored_polygon(PackedVector2Array([Vector2(end - 2.6, y - 11.0), Vector2(end + 2.2, y - 10.0), Vector2(end + 3.0, y + 10.5), Vector2(end - 1.8, y + 11.5)]), lit)
+
+
+## The pigments: a hand-cut block of each in its colour on black, the chosen one
+## standing on a bone sliver, the one in focus marked with a red cut under it.
+func _draw_inks(p: Node2D, font: Font, x: float, y: float, chosen: String, on: bool) -> void:
+	var jit := [Vector2(1.5, 0.5), Vector2(-1.0, 1.4), Vector2(-1.8, -0.6), Vector2(1.0, -1.2)]
+	var j := 0
+	for key: String in EnemyInk.INKS:
+		var bx := x + j * BLOCK_GAP
+		var s := 1.0 if key == chosen else 0.8
+		var c := Vector2(bx + BLOCK * 0.5, y - BLOCK * 0.5 + 2.0)
+		var h := BLOCK * 0.5 * s
+		var corners := [Vector2(-h, -h), Vector2(h, -h * 0.92), Vector2(h * 0.95, h), Vector2(-h * 1.03, h * 0.97)]
+		var block := PackedVector2Array()
+		for k in 4:
+			block.append(c + (corners[k] as Vector2) + (jit[(k + j) % 4] as Vector2))
+		p.draw_colored_polygon(block, EnemyInk.INKS[key][3])
+		if key == chosen:
+			p.draw_colored_polygon(PackedVector2Array([Vector2(bx - 2.0, y + 6.0), Vector2(bx + BLOCK + 1.0, y + 5.0), Vector2(bx + BLOCK - 1.0, y + 8.5), Vector2(bx, y + 9.0)]), MenuArt.BONE_COLOR)
+		if on and key == _focus_ink:
+			p.draw_colored_polygon(PackedVector2Array([Vector2(bx + 2.0, y + 13.0), Vector2(bx + BLOCK - 2.0, y + 11.5), Vector2(bx + BLOCK * 0.5, y + 17.0)]), MenuArt.RED_COLOR)
+		j += 1
+	if EnemyInk.INKS.has(chosen):
+		p.draw_string(font, Vector2(x + j * BLOCK_GAP + 12.0, y), EnemyInk.INKS[chosen][0], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE - 4, MenuArt.BONE_COLOR if on else MenuArt.GREY_COLOR)
