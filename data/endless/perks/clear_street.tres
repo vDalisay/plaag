@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "clear_street"
+title = "Clear Street"
+text = "After two seconds without Surge, a Bite or a wound, run another 12% faster."
+archetype = "General"
+rare = false
+max_stacks = 3
+effects = {"quiet_bonus": 0.12}
+prerequisite = ""

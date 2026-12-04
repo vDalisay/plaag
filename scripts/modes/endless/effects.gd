@@ -61,6 +61,7 @@ func apply(changes: Dictionary) -> void:
 					colony.spawn_adult_at(lead.position)
 			"fragile": lead.incoming_damage_scale = 1.0 + amount(key)
 			"rat_speed": lead.max_speed += n
+			"stride", "quiet_bonus", "burst_bonus": lead.set(key, amount(key))
 			"lead_health":
 				if not amount("glass"):
 					lead.max_health += n
@@ -76,12 +77,15 @@ func apply(changes: Dictionary) -> void:
 			"miasma_interval": lead.miasma_interval = maxf(0.35, lead.miasma_interval + n)
 			"pup_maturity":
 				var old_duration := colony.pup_maturity
-				colony.pup_maturity += n
+				colony.pup_maturity = maxf(1.0, 7.5 + amount(key))
 				var sim: ColonySim = colony.sim
 				for id in sim.rat_ids():
 					if sim.rat_is_pup(id):
 						sim.set_rat_maturity(id, sim.rat_maturity(id) * colony.pup_maturity / old_duration)
-			"surge_radius", "extra_pups_per_feed", "feed_time": colony.set(key, colony.get(key) + n)
+			"pups_feed": colony.set("pups_feed", amount(key) > 0)
+			"breed_cooldown": colony.breed_cooldown = 0.5 + amount(key)
+			"feed_time": colony.feed_time = maxf(0.15, 0.75 + amount(key))
+			"surge_radius", "extra_pups_per_feed": colony.set(key, colony.get(key) + n)
 			"colony_feed": colony.colony_feed = true
 			"pup_shelter": colony.pup_shelter = true
 			"contagion":
@@ -109,6 +113,8 @@ func birth(count: int, pos := Vector3.INF) -> void:
 		colony.spawn_pup(pos if pos.is_finite() else lead.position)
 
 func _bite(target: Node3D, chunk: float) -> void:
+	if arms.cause.is_empty():
+		lead.combat()
 	var infection := target.get_node("Infection") as InfectionComponent
 	var bonus := mini(colony.adult_count, 200) * 0.012 * amount("crown")
 	if amount("king") and target.position.distance_to(lead.position) < 5:
@@ -135,6 +141,7 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 	if director.dead_count == last_dead:
 		return
 	last_dead = director.dead_count
+	lead.fed_or_killed()
 	round_node.chain.add()
 	arms.on_death(pos)
 	birth(int(amount("death_pups")), pos)
@@ -186,6 +193,7 @@ func _litter(pos: Vector3) -> void:
 		_queue_area({"pos": pos, "radius": 4.0, "power": 18 * amount("litter_pulse"), "life": 1, "litter": true})
 
 func _meal(pos: Vector3) -> void:
+	lead.fed_or_killed()
 	if amount("marrow"):
 		lead.health = minf(lead.max_health, lead.health + 2.0)
 		birth(4, pos)

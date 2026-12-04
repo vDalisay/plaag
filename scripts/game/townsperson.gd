@@ -283,6 +283,8 @@ func _apply_setup() -> void:
 			_fear.flee_at = 26
 	var hygiene := _year.hygiene if _year != null else 0.0
 	_infection.gain_multiplier = def.gain_multiplier * (1.0 - hygiene)
+	if Run.mode == "endless":
+		preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
 
 
 ## Speed factor of every gait (the Year's speed_mult; 1 without setup()).
@@ -296,7 +298,7 @@ func _physics_process(delta: float) -> void:
 			return
 		_corpse_age += delta
 		_pose_corpse(delta)
-		if _corpse_age >= CORPSE_DECAY:
+		if _corpse_age >= (90.0 if Run.mode == "endless" else CORPSE_DECAY):
 			_remains_gone()
 		return
 	if is_indoors:
@@ -592,6 +594,8 @@ func _on_infection_changed(value: float) -> void:
 		return
 	# Infection spreads over the person as ink blotches (docs/adr/0002).
 	_model.set_plague(plague_amount(value))
+	if _infection.has_meta("plated"):
+		preload("res://scripts/modes/endless/street_armour.gd").shed(value, self, _infection)
 	if value >= FLIES_AT and not _flies and is_inside_tree():
 		_flies = true
 		Vfx.attach_to(get_tree(), &"flies", self)
@@ -721,7 +725,7 @@ func _trigger_death_upgrades(run: Node) -> void:
 ## Keeps active outdoor corpses bounded so streets never turn into clutter.
 func _prune_old_corpses() -> void:
 	var all := get_tree().get_nodes_in_group("corpses")
-	if all.size() <= MAX_CORPSES:
+	if all.size() <= (144 if Run.mode == "endless" else MAX_CORPSES):
 		return
 	var oldest: Node = null
 	var max_age := -1.0

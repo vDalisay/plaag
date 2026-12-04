@@ -473,7 +473,7 @@ func _apply_sim_events() -> bool:
 	for handle: int in ev["meals"]:
 		var corpse := instance_from_id(handle) as Node3D
 		# An unlearnt Colony only worries at the bodies; the Crowd's are gnawed away.
-		if corpse != null and (colony_feed or corpse.get("eaten") != null):
+		if corpse != null and (Run.mode == "endless" or colony_feed or corpse.get("eaten") != null):
 			Colony.take_meal(corpse)
 	for p: Vector3 in ev["maturings"]:
 		maturings += 1

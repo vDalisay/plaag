@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "long_stride"
+title = "Long Stride"
+text = "Move 8% faster."
+archetype = "General"
+rare = false
+max_stacks = 3
+effects = {"stride": 0.08}
+prerequisite = ""

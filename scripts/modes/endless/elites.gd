@@ -1,0 +1,221 @@
+extends RefCounted
+## One wearer, its warned attack and any followers it called.
+const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const Vfx := preload("res://scripts/vfx/vfx.gd")
+## Family, borrowed figure and prop, size, cast distance, warning and recovery.
+const KINDS := {
+	"Butcher": ["Frenzy", "carpenter", "hunter", 1.65, 7.0, 0.9, 3.2],
+	"Leper": ["Contagion", "flagellant", "cross", 1.55, 7.0, 1.2, 4.5],
+	"Sexton": ["Carrion", "sweeper", "fork", 1.60, 10.0, 1.4, 5.0],
+	"Midwife": ["Brood", "washerwoman", "standard", 1.55, 10.0, 1.3, 6.0],
+	"Miller": ["Glutton", "baker", "", 1.80, 4.0, 1.15, 3.0],
+	"Knight": ["Frenzy", "town_guard", "standard", 1.70, 5.0, 1.15, 4.5],
+	"Houndmaster": ["Brood", "lantern_watchman", "hunter", 1.60, 11.0, 1.1, 6.0],
+	"Torchbearer": ["Contagion", "lantern_watchman", "torch", 1.65, 7.0, 1.0, 4.6],
+}
+
+var rites: Node
+var person: Person
+var kind: String
+var marks: Array[DangerZone] = []
+var phase := "approach"
+var left := 0.6
+var pulse := 0.0
+var goal := Vector3.ZERO
+var origin := Vector3.ZERO
+var helpers: RefCounted
+var corpse: Node3D
+var sack: Node3D
+var casts := 0
+
+func _init(host: Node, wearer: Person, name_: String) -> void:
+	rites = host
+	person = wearer
+	kind = name_
+	if kind == "Miller" and rites.crowd.figures:
+		sack = rites.scene._kit_prop("grain_sack", Vector3.ZERO, 0.0, KINDS[kind][3], false)
+		rites.scene._share_kit_drawings(sack, false)
+		sack.reparent(person, false)
+
+func walk(slow: float) -> void:
+	if phase != "approach":
+		person.velocity = Vector3.ZERO
+		return
+	var to: Vector3 = rites.lead.position - person.position
+	var range_: float = KINDS[kind][4]
+	person.velocity = rites.crowd.minds._approach(person, rites.lead.position, to.length(), 3.6 * slow) if to.length() > range_ * 0.72 else Vector3.ZERO
+	if left <= 0.0 and to.length() <= range_ and rites.colony.clear_line(person.position, rites.lead.position):
+		_warn(to)
+
+func _circle(at: Vector3, radius: float) -> void:
+	var mark := DangerZone.new()
+	rites.add_child(mark)
+	mark.set_circle(at, radius, left)
+	mark.activate()
+	marks.append(mark)
+
+func _warn(to: Vector3) -> void:
+	origin = person.position
+	goal = rites.lead.position
+	var dir := to.normalized() if to.length_squared() > 0.01 else Vector3.FORWARD
+	person.yaw = atan2(dir.x, dir.z)
+	person.velocity = Vector3.ZERO
+	left = KINDS[kind][5]
+	match kind:
+		"Sexton":
+			goal = rites.crowd.free_spot(origin + dir * 1.8)
+			corpse = null
+			var nearest := 64.0
+			for meal: Node3D in rites.crowd._meals:
+				var distance := origin.distance_squared_to(meal.position)
+				if meal.meals_left > 0 and distance < nearest:
+					corpse = meal
+					goal = meal.position
+					nearest = distance
+			_circle(goal, 1.8)
+		"Butcher", "Torchbearer":
+			goal = origin + dir * clampf(to.length(), 2.0, 7.0)
+			for i in 4:
+				_circle(origin.lerp(goal, (i + 1.0) / 4.0), 1.15)
+		"Knight":
+			var mark := DangerZone.new()
+			rites.add_child(mark)
+			mark.set_arc(origin, dir, 4.3, 0.92, 0.65, left)
+			mark.activate()
+			marks.append(mark)
+		"Miller":
+			_circle(origin, 4.1)
+		"Leper":
+			_circle(goal, 2.6)
+		_:
+			goal = rites.crowd.free_spot(origin + dir * 2.4)
+			_circle(goal, 2.1)
+	person.warned = left
+	phase = "warning"
+
+func tick(delta: float) -> void:
+	if sack:
+		sack.position = Vector3(0.55, 1.1, 0.1).rotated(Vector3.UP, person.yaw) * person.size
+		sack.rotation.y = person.yaw
+	left -= delta
+	if phase == "warning":
+		for mark in marks:
+			mark.danger_time_left = maxf(0.0, left)
+		if left <= 0.0:
+			_strike()
+	elif phase == "charge":
+		person.position = origin.lerp(goal, clampf(1.0 - left / 0.34, 0.0, 1.0))
+		if left <= 0.0:
+			_recover()
+	elif phase == "wall":
+		var zone := marks[0]
+		var at: Vector3 = rites.lead.position
+		if zone.danger_contains(at):
+			var outer := origin + (at - origin).normalized() * zone.danger_radius
+			var pushed := at.move_toward(outer, 9.0 * delta)
+			var street: Vector2 = rites.colony.nav.resolve_xy(Vector2(pushed.x, pushed.z))
+			rites.lead.position = Vector3(street.x, at.y, street.y)
+		if left <= 0.0:
+			_recover()
+	elif phase == "hazard":
+		if kind == "Torchbearer":
+			person.position = origin.lerp(goal, clampf((2.5 - left) / 0.8, 0.0, 1.0))
+		pulse -= delta
+		if pulse <= 0.0:
+			pulse = 0.75
+			_hurt()
+		if left <= 0.0:
+			_recover()
+
+func _strike() -> void:
+	casts += 1
+	match kind:
+		"Butcher":
+			_hurt()
+			phase = "charge"
+			left = 0.34
+			return
+		"Torchbearer", "Leper":
+			phase = "hazard"
+			left = 2.5
+			pulse = 0.0
+			for mark in marks:
+				mark.danger_time_left = -1.0
+			return
+		"Sexton":
+			if is_instance_valid(corpse) and corpse.is_in_group("corpses") and corpse.position.distance_squared_to(goal) < 1:
+				corpse.meals_left = 0
+				corpse.eaten = true
+				corpse.remove_from_group("corpses")
+			_call_people(1, "pilgrim")
+		"Midwife":
+			_call_people(2, "carpenter")
+		"Houndmaster":
+			for i in 2:
+				if rites.scene.prey.creatures.filter(func(c): return c.has_meta("kennel")).size() >= 6:
+					break
+				var dog: Node3D = rites.scene.prey._put("dog", goal, 0.8)
+				if dog:
+					dog.set_meta("kennel", true)
+		_:
+			_hurt()
+			if kind == "Knight":
+				phase = "wall"
+				left = 1.6
+				marks[0].danger_time_left = -1.0
+				return
+	_recover()
+
+func _hurt() -> void:
+	# Several overlapping trail marks are one blow to each rat.
+	var colony: Colony = rites.colony
+	if marks.size() == 1:
+		var zone := marks[0]
+		if zone.arc_half > 0.0:
+			colony.hit_rats_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet)
+		else:
+			colony.hit_rats_in_circle(zone.danger_center, zone.danger_radius)
+		Vfx.play(rites.get_tree(), &"stomp", zone.danger_center)
+		return
+	var centres := PackedVector3Array()
+	for mark in marks:
+		centres.append(mark.danger_center)
+	colony.sim.hit_circles(centres, marks[0].danger_radius, 1.0)
+	colony.settle()
+	for mark in marks:
+		if mark.danger_contains(rites.lead.damage_point(mark.danger_center)):
+			rites.lead.hit(1.0)
+			break
+	Vfx.play(rites.get_tree(), &"torch_impact" if kind == "Torchbearer" else &"stomp", marks[0].danger_center)
+
+func _call_people(count: int, role: String) -> void:
+	var crowd: Node = rites.crowd
+	if not helpers or not crowd.bands.has(helpers):
+		helpers = crowd.Band.new()
+		helpers.kind = "mob"
+		helpers.roles = [role]
+		helpers.roused = true
+		helpers.anchor = goal
+		helpers.home = goal
+		helpers.gain = 0.85 / (1.0 + 0.16 * maxf(0, rites.scene.director.elapsed / 60.0 - 1.0))
+		crowd.bands.append(helpers)
+	for i in mini(count, 5 - helpers.living):
+		if crowd.count() >= crowd.CAP:
+			break
+		helpers.waiting += 1
+		var p: Person = crowd.recruit(helpers, crowd.free_spot(goal + Vector3.RIGHT * i), Vector2.ZERO)
+		p.state = Person.CHARGE
+		p.task = Person.RATS
+
+func _recover() -> void:
+	clear()
+	phase = "approach"
+	left = KINDS[kind][6]
+
+func clear(retire := false) -> void:
+	if retire and sack:
+		sack.queue_free()
+		sack = null
+	for mark in marks:
+		mark.retire()
+	marks.clear()

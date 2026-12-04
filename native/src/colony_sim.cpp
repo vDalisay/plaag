@@ -106,6 +106,15 @@ void ColonySim::configure(const Dictionary &d) {
 	if (d.has("colony_feed")) {
 		p.colony_feed = (bool)d["colony_feed"];
 	}
+	if (d.has("pups_feed_alone")) {
+		p.pups_feed_alone = (bool)d["pups_feed_alone"];
+	}
+	if (d.has("pups_feed")) {
+		p.pups_feed = (bool)d["pups_feed"];
+	}
+	if (d.has("single_wounds")) {
+		p.single_wounds = (bool)d["single_wounds"];
+	}
 	f("feed_lead_radius", p.feed_lead_radius);
 	f("speed_factor", p.speed_factor);
 	f("bite_range", p.bite_range);
@@ -605,6 +614,16 @@ Dictionary ColonySim::query_crowd(const Vector3 &center, float radius) const {
 	return d;
 }
 
+int ColonySim::hit_circles(const PackedVector3Array &centres, float radius, float damage) {
+	std::vector<std::pair<float, float>> marks;
+	marks.reserve(centres.size());
+	for (int i = 0; i < centres.size(); ++i) {
+		const Vector3 &at = centres[i];
+		marks.emplace_back(at.x, at.z);
+	}
+	return plaag::hit_circles(core, marks, radius, damage);
+}
+
 int ColonySim::hit_circle(const Vector3 &center, float radius, bool pups_only, float damage) {
 	return plaag::hit_circle(core, (float)center.x, (float)center.z, radius, pups_only, damage);
 }
@@ -737,6 +756,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("raiders_inside"), &ColonySim::raiders_inside);
 
 	ClassDB::bind_method(D_METHOD("query_crowd", "center", "radius"), &ColonySim::query_crowd);
+	ClassDB::bind_method(D_METHOD("hit_circles", "centres", "radius", "damage"), &ColonySim::hit_circles);
 	ClassDB::bind_method(D_METHOD("hit_circle", "center", "radius", "pups_only", "damage"), &ColonySim::hit_circle, DEFVAL(false), DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("hit_arc", "origin", "dir", "radius", "half_angle", "feet_radius", "pups_only", "damage"), &ColonySim::hit_arc, DEFVAL(false), DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("sweep_arc", "origin", "dir", "radius", "half_angle", "feet_radius", "strength", "pup_damage"), &ColonySim::sweep_arc, DEFVAL(1.0));

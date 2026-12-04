@@ -5,13 +5,56 @@ const FOLLOWER_LIMIT := 1400
 ## From this many followers on, every birth feeds the giants as well.
 const GIANTS_FROM := 320
 ## Births the street sees in a second. A broken build still grows minute by minute.
-const BIRTHS_PER_SECOND := 7.0
-const LITTER := 30.0
+const BIRTHS_PER_SECOND := 14.0
+const LITTER := 60.0
 signal overflow_birth(count: int)
 signal corpse_finished(at: Vector3)
 signal fourth_pup_born(at: Vector3)
 
 var _litter := LITTER
+
+var pups_feed := false
+var _sent_meals := false
+var _timed := false
+var step_us := 0
+
+func _init() -> void:
+	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
+
+func street_defaults() -> void:
+	rat_health = 2.0
+	pup_health = 1.0
+	pup_maturity = 7.5
+	feed_time = 0.75
+	breed_cooldown = 0.5
+
+func _sync_params() -> void:
+	super()
+	var params := {"single_wounds": true, "pups_feed": false, "pups_feed_alone": pups_feed,
+		"colony_feed": colony_feed, "pup_feed_bonus": pup_feed_bonus, "feed_time": feed_time}
+	if is_instance_valid(lead) and lead.quiet_time >= 2.0:
+		params.follow_stream_width = 1.8
+		params.follow_stream_length = 22.0
+	if is_instance_valid(lead):
+		params.speed_factor = speed_factor * lead.street_pace()
+	sim.configure(params)
+
+func _send_corpses() -> void:
+	# The Lead Rat finds its own food. Only send the street's meals across the
+	# native boundary when a follower can use them.
+	if colony_feed or pups_feed:
+		super()
+		_sent_meals = true
+	elif _sent_meals:
+		sim.set_corpses(PackedInt64Array(), PackedVector3Array(), PackedInt32Array(), PackedInt32Array())
+		_sent_meals = false
+
+func gorge_near(at: Vector3, first: Node3D) -> int:
+	var eaten := 0
+	for body: Node3D in get_tree().get_nodes_in_group("corpses"):
+		if body != first and at.distance_squared_to(body.global_position) <= 3.5 * 3.5 and take_meal(body):
+			eaten += 1
+	return eaten
 
 func _spawn_start() -> void:
 	var requested := start_adults + start_pups
@@ -45,6 +88,7 @@ func spawn_pup(pos: Vector3) -> int:
 
 # Avoid the shared 3D slerp's degenerate axis on nearly parallel street turns.
 func _physics_process(delta: float) -> void:
+	var start := Time.get_ticks_usec() if _timed else 0
 	_litter = minf(LITTER, _litter + BIRTHS_PER_SECOND * delta)
 	if is_instance_valid(lead):
 		var velocity: Vector3 = lead.velocity
@@ -52,6 +96,8 @@ func _physics_process(delta: float) -> void:
 		if velocity.length_squared() > 0.36 and absf(heading.dot(velocity.normalized())) > 0.9999:
 			heading = velocity.normalized()
 	super(delta)
+	if _timed:
+		step_us = Time.get_ticks_usec() - start
 
 func on_corpse_consumed(pos: Vector3) -> void:
 	super(pos)
@@ -66,3 +112,24 @@ func configure_bite(bite: BiteComponent) -> void:
 
 func _lead_damage_point(origin: Vector3) -> Vector3:
 	return lead.damage_point(origin)
+
+
+func sear_followers(inside: Callable, most: int, dice: RandomNumberGenerator, ashes: Callable) -> Vector2i:
+	# Hit each exposed follower at most once in this blow, even where rats overlap.
+	var ids: PackedInt32Array = sim.rat_ids()
+	var start := dice.randi() % maxi(1, ids.size())
+	var struck := 0
+	var lost := 0
+	for i in ids.size():
+		var id := ids[(start + i) % ids.size()]
+		var p: Vector3 = sim.rat_position(id)
+		if sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN and inside.call(p):
+			struck += 1
+			if sim.damage_rat(id, 1.0):
+				lost += 1
+				if lost <= 9:
+					ashes.call(p)
+			if struck >= most:
+				break
+	settle()
+	return Vector2i(struck, lost)

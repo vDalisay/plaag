@@ -6,11 +6,11 @@
 script = ExtResource("1")
 id = "deep"
 title = "What Is in the Well"
-text = "Every 2.3 s a limb comes up out of a well, a drain or the paving within 13 m, beats the street with somebody and drags them under. 30 Infection per stack to all it strikes."
+text = "Every 2.3 s a Limb strikes from water within 8 m. At three stacks it can rise from the street within 6 m. At four it reaches 10 m. Deals 19.5 Infection per stack. Elites and bosses stand their ground."
 archetype = "Carrion"
 partner = "gorge"
 evolution = "The Open Well"
 evolved_text = "The hole stays open. Each one dragged under is followed by two more."
 evolved_hook = "deep_evolved"
-max_stacks = 3
+max_stacks = 4
 effects = {"deep":1}

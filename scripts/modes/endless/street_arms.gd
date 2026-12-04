@@ -263,6 +263,8 @@ func any(pos: Vector3, span: float) -> Node3D:
 func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	if hits >= HIT_BUDGET or not is_instance_valid(target):
 		return
+	if kind == "deep" and target.global_position.distance_squared_to(lead.position) > well.reach() * well.reach():
+		return
 	var inf := target.get_node("Infection") as InfectionComponent
 	if inf.is_dead():
 		return
@@ -277,7 +279,7 @@ func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	depth = 0
 	cause = ""
 
-func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, force := 5.0) -> int:
+func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, force := 5.0, lead_limit := INF) -> int:
 	var struck := 0
 	var flat := radius * radius
 	blast_at = pos
@@ -288,6 +290,8 @@ func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, f
 		tests += 1
 		if is_instance_valid(p):
 			var at: Vector3 = p.global_position
+			if lead_limit != INF and at.distance_squared_to(lead.position) > lead_limit * lead_limit:
+				continue
 			if (at.x - pos.x) * (at.x - pos.x) + (at.z - pos.z) * (at.z - pos.z) <= flat:
 				struck += 1
 				_hit(p, power, kind, gen)

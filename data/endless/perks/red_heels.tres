@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "red_heels"
+title = "Red Heels"
+text = "A kill or Feed quickens your steps by 20% for 1.5 s."
+archetype = "Frenzy"
+rare = false
+max_stacks = 3
+effects = {"burst_bonus": 0.2}
+prerequisite = ""

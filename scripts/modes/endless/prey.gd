@@ -262,6 +262,8 @@ func _put(kind: String, at: Vector3, spread: float) -> Creature:
 		return null
 	var spec: Array = KINDS[kind]
 	var c: Creature = _idle.pop_back() if _idle.size() else _new()
+	if c.has_meta("kennel"):
+		c.remove_meta("kennel")
 	c.kind = kind
 	c.flock = _flocks
 	c.state = GRAZE
@@ -362,7 +364,7 @@ func _physics_process(delta: float) -> void:
 	for meal in _meals:
 		if meal.meals_left > 0:
 			meal.age += delta
-			if meal.age > 25.0:
+			if meal.age > 90.0:
 				meal.meals_left = 0
 				meal.remove_from_group("corpses")
 	if figures and (scene._camera.size < 55.0 or floori(_clock * 12.0) != floori(_drawn_at * 12.0)):
@@ -696,7 +698,7 @@ func _rival(c: Creature, to: Vector3, gap: float) -> void:
 
 ## A stray dog springs at where the Lead Rat is going. Against a Colony it runs.
 func _dog(c: Creature, to: Vector3, gap: float) -> void:
-	if bold():
+	if bold() and not c.has_meta("kennel"):
 		if gap < 9.0:
 			c.velocity = -to.normalized() * 5.2
 		else:
@@ -739,6 +741,7 @@ func _dog(c: Creature, to: Vector3, gap: float) -> void:
 
 ## The Lead Rat bites what it runs into.
 func _pounce_on(c: Creature) -> void:
+	lead.combat()
 	_pounce = POUNCE_GAP
 	lead._lunge_t = 0.0
 	c.nick = 0.0
@@ -778,6 +781,7 @@ func _fall(c: Creature) -> void:
 	var at := c.position
 	var arms: Node = effects.arms
 	eaten += 1
+	lead.fed_or_killed()
 	kinds_eaten[c.kind] = int(kinds_eaten.get(c.kind, 0)) + 1
 	scene.blight += float(spec[1]) * (1.0 + 0.15 * scene.rank_of("blight") + effects.amount("ink"))
 	if c.kind == "rat":
@@ -827,7 +831,7 @@ func _fall(c: Creature) -> void:
 			var out: Vector3 = at - arms.blast_at
 			out.y = 0.0
 			toss = out.normalized() * arms.blast_force * 0.8 + Vector3.UP * arms.blast_force * 0.8
-		_carcasses.append({"kind": c.kind, "pos": at, "vel": toss, "yaw": c.yaw, "size": c.size, "t": 0.0, "spin": dice.randf_range(7.0, 13.0) * (-1.0 if dice.randf() < 0.5 else 1.0), "bounced": false, "life": 16.0 if int(spec[6]) else 7.0})
+		_carcasses.append({"kind": c.kind, "pos": at, "vel": toss, "yaw": c.yaw, "size": c.size, "t": 0.0, "spin": dice.randf_range(7.0, 13.0) * (-1.0 if dice.randf() < 0.5 else 1.0), "bounced": false, "life": 90.0 if int(spec[6]) else 7.0})
 	_leave(c)
 
 

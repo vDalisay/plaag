@@ -19,8 +19,9 @@ const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 const CAP := 440                # alive at once
 const BORN_PER_FRAME := 5
-const MEALS := 40               # bodies the Colony can Feed on at once
-const MEAL_TIME := 20.0
+const Armour := preload("res://scripts/modes/endless/street_armour.gd")
+const MEALS := 144               # bodies the Colony can Feed on at once
+const MEAL_TIME := 90.0
 const FLUNG := 72               # bodies in the air or still falling
 const THINK := 6                # physics frames between one person's decisions
 const STRIKES := 6              # telegraphed blows at once; one more each late minute
@@ -305,9 +306,20 @@ func _pick_kind(minute: float) -> String:
 	return "market"
 
 
+func new_band(kind: String) -> Band:
+	var spec: Array = KINDS["mob" if kind == "ratters" else kind]
+	var band := Band.new()
+	band.kind = kind
+	band.columns = spec[3]
+	band.speed = spec[4]
+	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.roles = spec[6]
+	band.prop = spec[7]
+	return band
+
+
 ## Brings a Band of `size` in from a street out of the picture.
 func send(kind: String, size: int) -> bool:
-	var spec: Array = KINDS["mob" if kind == "ratters" else kind]
 	var p := lead.position
 	var ahead: Vector3 = p + colony.heading * 30.0
 	var best := Vector3.INF
@@ -328,13 +340,7 @@ func send(kind: String, size: int) -> bool:
 			best = end
 	if not best.is_finite():
 		return false
-	var band := Band.new()
-	band.kind = kind
-	band.columns = spec[3]
-	band.speed = spec[4]
-	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
-	band.roles = spec[6]
-	band.prop = spec[7]
+	var band := new_band(kind)
 	band.waiting = size
 	band.anchor = best
 	band.home = best
@@ -471,6 +477,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.door = null
 	p.side = 1.0 if dice.randf() < 0.5 else -1.0
 	p.yaw = atan2(band.heading.x, band.heading.z)
+	if p.infection.has_meta("plated"):
+		p.infection.remove_meta("plated")
 	p.infection.renew(band.gain)
 	p.add_to_group("townsfolk")
 	people.append(p)
@@ -478,6 +486,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.perch = Vector3.ZERO
 	if band.host:
 		band.host.enlist(p)
+	if band.kind in ["guards", "retinue"]:
+		Armour.equip(p.infection, true)
+	elif p.prop in ["fork", "torch"]:
+		Armour.equip(p.infection, false)
 	return p
 
 
@@ -510,6 +522,7 @@ func _new_person() -> Person:
 	add_child(p)
 	p.infection.died.connect(_fall.bind(p))
 	p.infection.struck.connect(_band_struck.bind(p))
+	p.infection.value_changed.connect(_wounded.bind(p))
 	return p
 
 
@@ -519,6 +532,17 @@ func _band_struck(until: int, p: Person) -> void:
 		p.band.struck_until = until
 		if p.bitten_at < 0.0:
 			p.bitten_at = _clock
+
+
+func _wounded(value: float, p: Person) -> void:
+	if value > 0 and p.is_in_group("townsfolk"):
+		_bitten[p] = true
+		if p.bitten_at < 0:
+			p.bitten_at = _clock
+	else:
+		_bitten.erase(p)
+	if Armour.shed(value, p, p.infection):
+		p.role = "lantern_watchman"
 
 
 func leave(p: Person) -> void:
@@ -534,9 +558,9 @@ func _send_off(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.band.living -= 1
 	p.remove_from_group("townsfolk")
+	_bitten.erase(p)
 	p.infection.set_physics_process(false)
 	people.erase(p)
-	_bitten.erase(p)
 	_idle.append(p)
 
 
@@ -544,15 +568,15 @@ func _send_off(p: Person) -> void:
 func tuck_away(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.remove_from_group("townsfolk")
+	_bitten.erase(p)
 	p.infection.set_physics_process(false)
 	people.erase(p)
-	_bitten.erase(p)
 
 
 func bring_back(p: Person) -> void:
-	if p.infection.value > 0:
-		_bitten[p] = true
 	p.add_to_group("townsfolk")
+	if p.infection.value > 0.0:
+		_bitten[p] = true
 	if p.infection.slow_rate > 0.0:
 		p.infection.set_physics_process(true)
 	people.append(p)
@@ -641,6 +665,7 @@ func _physics_process(delta: float) -> void:
 				corpse.remove_from_group("corpses")
 	if redraw:
 		volleys.draw()
+		Armour.draw_resident_shields(self)
 		volleys.archers.draw(pose_clock)
 		volleys.archers.figures.finish()
 		if scene.wide_street:
@@ -963,23 +988,28 @@ func _fall(p: Person) -> void:
 		# Whatever has them keeps the body.
 		p.held = false
 		return
-	var meal: Corpse = null
+	# Reuse a finished meal first. In a full street the freshest dead still feed.
+	var meal: Corpse = _meals[0]
 	for corpse in _meals:
 		if corpse.meals_left == 0:
 			meal = corpse
-			corpse.meals_left = 1
-			corpse.eaten = false
-			corpse.age = 0.0
-			corpse.position = at
-			corpse.add_to_group("corpses")
 			break
+		if corpse.age > meal.age:
+			meal = corpse
+	meal.generation += 1
+	meal.meals_left = 1
+	meal.eaten = false
+	meal.age = 0.0
+	meal.position = at
+	if not meal.is_in_group("corpses"):
+		meal.add_to_group("corpses")
 	if not figures:
 		return
 	if _flung.size() >= FLUNG:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "struck_until": p.infection.struck_until})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "struck_until": p.infection.struck_until})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
@@ -1022,7 +1052,7 @@ func _step_flung(delta: float, redraw: bool) -> void:
 				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed)
 		else:
 			_flung.remove_at(i)
-			_rest(f.role, xf, f.seed, f.meal)
+			_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null)
 
 
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null) -> void:
@@ -1094,6 +1124,11 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	if sick > 0.0:
 		# Cut a little larger with every Bite, in steps.
 		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
+	if p.band.kind == "elite" and p.band.company.kind == "Knight" and p.band.company.fight.phase in ["warning", "wall"]:
+		for side: int in [-1, 1]:
+			volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55 + basis.x * side * 0.85))
+	if p.infection.has_meta("plated") or (p.band.kind == "elite" and p.band.company.kind == "Knight"):
+		volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55))
 	if p.prop != "":
 		figures.draw_prop(p.prop, xf)
 	if p.warned > 0.0:

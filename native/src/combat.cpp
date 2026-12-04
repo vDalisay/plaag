@@ -48,7 +48,7 @@ void kill_at(SimCore &c, int i) {
 
 bool damage_at(SimCore &c, int i, float damage) {
 	Rats &r = c.rats;
-	r.hp[i] -= damage;
+	r.hp[i] -= c.params.single_wounds && damage > 0.0f ? 1.0f : damage;
 	if (r.hp[i] <= 0.0f) {
 		kill_at(c, i);
 		return true;
@@ -205,6 +205,28 @@ int hit_circle(SimCore &c, float cx, float cz, float radius, bool pups_only, flo
 	return hits;
 }
 
+// A trail of overlapping area marks is a single blow to each exposed rat.
+int hit_circles(SimCore &c, const std::vector<std::pair<float, float>> &centres, float radius, float damage) {
+	Rats &r = c.rats;
+	const float r2 = radius * radius;
+	int hits = 0;
+	for (int i = r.count - 1; i >= 0; --i) {
+		if (r.state[i] >= FUNNEL_IN) {
+			continue;
+		}
+		for (const auto &centre : centres) {
+			const float dx = r.pos_x[i] - centre.first;
+			const float dz = r.pos_z[i] - centre.second;
+			if (dx * dx + dz * dz <= r2) {
+				damage_at(c, i, damage);
+				++hits;
+				break;
+			}
+		}
+	}
+	return hits;
+}
+
 int hit_arc(SimCore &c, float ox, float oz, float dx, float dy, float dz, float radius,
 		float half, float feet, bool pups_only, float damage) {
 	Rats &r = c.rats;
@@ -278,8 +300,15 @@ std::vector<std::pair<float, float>> blast(SimCore &c, float ax, float az, float
 		if (i < 0) {
 			continue;
 		}
-		dead.push_back({ r.pos_x[i], r.pos_z[i] });
-		kill_at(c, i);
+		const auto at = std::make_pair(r.pos_x[i], r.pos_z[i]);
+		if (c.params.single_wounds) {
+			if (damage_at(c, i, 1.0f)) {
+				dead.push_back(at);
+			}
+		} else {
+			dead.push_back(at);
+			kill_at(c, i);
+		}
 	}
 	for (int i = 0; i < r.count; i++) {
 		if (r.state[i] >= FUNNEL_IN) {

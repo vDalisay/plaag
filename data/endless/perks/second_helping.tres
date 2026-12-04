@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "second_helping"
+title = "Second Helping"
+text = "Wait 0.1 s less between meals."
+archetype = "Carrion"
+rare = false
+max_stacks = 3
+effects = {"breed_cooldown": -0.1}
+prerequisite = ""

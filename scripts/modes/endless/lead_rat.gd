@@ -10,6 +10,23 @@ var glutton: RefCounted
 var leap_velocity := Vector3.ZERO
 var leap_left := 0.0
 var pace := 1.0
+var quiet_time := 0.0
+var stride := 0.0
+var quiet_bonus := 0.0
+var burst_bonus := 0.0
+var burst_left := 0.0
+
+func combat() -> void:
+	quiet_time = 0.0
+
+func fed_or_killed() -> void:
+	if burst_bonus > 0.0:
+		burst_left = 1.5
+
+func street_pace() -> float:
+	var bonus := 0.35 + quiet_bonus if quiet_time >= 2.0 else 0.0
+	return (1.0 + stride) * (1.0 + bonus) * (1.0 + (burst_bonus if burst_left > 0.0 else 0.0))
+
 var incoming_damage_scale := 1.0
 
 ## In Endless the Lead Rat's own teeth do the work of one follower's, on two at once.
@@ -29,6 +46,7 @@ func _ready() -> void:
 ## Four claws in front of the rat as wide as the Bite reaches, as long as it takes; the
 ## next one comes from the other side. Perks that widen or hasten the Bite show here.
 func _on_bit(target: Node3D) -> void:
+	combat()
 	var to := target.global_position - global_position
 	to.y = 0.0
 	if to.length_squared() < 0.0001:
@@ -63,9 +81,12 @@ func set_bulk(value: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	max_speed *= pace
+	quiet_time = 0.0 if surging or Input.is_action_pressed("surge") else minf(2.0, quiet_time + delta)
+	burst_left = maxf(0.0, burst_left - delta)
+	var multiplier := pace * street_pace()
+	max_speed *= multiplier
 	super(delta)
-	max_speed /= pace
+	max_speed /= multiplier
 	if leap_left > 0.0 and not is_dead and not is_hidden:
 		move_and_collide(leap_velocity * minf(delta, leap_left))
 		leap_left -= delta
@@ -85,8 +106,10 @@ func damage_point(origin: Vector3) -> Vector3:
 func _update_feeding(speed: float, delta: float) -> void:
 	var before := _breed_left
 	super(speed, delta)
-	if glutton and _breed_left > before:
-		glutton.fed_on_body()
+	if _breed_left > before:
+		fed_or_killed()
+		if glutton:
+			glutton.fed_on_body()
 
 # Later Vigilance makes a landed strike more dangerous. Dodges still avoid it.
 var wound_origin := Vector3.INF
@@ -102,6 +125,7 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 	var pressure := clampf(director.vigilance - 4, 0, 12) if director else 0.0
 	wound_origin = origin
 	wound_cause = cause
+	combat()
 	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale)
 	# Endless has no Hide. The shared bot otherwise suppresses Surge after a low-health hit.
 	if bot_mode:

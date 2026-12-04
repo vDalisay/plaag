@@ -282,6 +282,8 @@ func exercise() -> void:
 		check(not scene.effects.amount("drum"), "Capped Surge Shockwave still needs Gnaw")
 		scene._chosen("gnaw")
 	check(scene.effects.amount("drum") == 1, "Drumbeat awakened once")
+	# A pouncing build may still be airborne when the stationary wound checks start.
+	scene._rat.leap_left = 0.0
 	check_arrow_patch()
 	# Previous street and Exterminator hits can leave protection active in this live scene.
 	scene._rat._invulnerable_left = 0.0
