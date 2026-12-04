@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const SOFT := 90.0               # seconds before an ordinary armed resident is hardened
 const CRACKS := 25.0            # from this much infection on the iron is split
 
 ## Five times the old resistance in plate, three times once the shield falls.
@@ -29,6 +30,8 @@ static func resident(person: Node3D, inf: InfectionComponent) -> void:
 	if not person.always_fight and (not person.def.weapon or person.def.weapon.kind not in [&"torch", &"club", &"fork"]):
 		return
 	var director := person.get_tree().get_first_node_in_group("round_director") as RoundDirector
+	if director and director.elapsed < SOFT and not person.always_fight:
+		return  # A lone Lead Rat has to be able to win its first fights.
 	if director:
 		inf.gain_multiplier /= 1.0 + 0.16 * maxf(0.0, director.elapsed / 60.0 - 1.0)
 	equip(inf, person.always_fight)
