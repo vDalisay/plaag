@@ -248,6 +248,8 @@ func _street(_n := 110) -> void:
 		result.ordered_targets = ids.size()
 	result.colony_digest = _colony_digest()
 	print("PACE_WALK ", JSON.stringify(result))
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join(walk_case + ".jpg"), 0.9)
 
 func _set_followers(game: Node, n: int) -> void:
 	var sim: ColonySim = game._colony.sim
