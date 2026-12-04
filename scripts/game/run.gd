@@ -127,7 +127,7 @@ var _districts_loaded := false
 
 
 func select_mode(id: String, reload_slot := true) -> void:
-	if id == mode or id not in ["candle", "prospect", "endless"]:
+	if id == mode or id not in ["candle", "endless"]:
 		return
 	mode = id
 	config = load("res://data/%s/config.tres" % mode)
@@ -144,7 +144,7 @@ func select_mode(id: String, reload_slot := true) -> void:
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_args():
-		for id: String in ["prospect", "endless"]:
+		for id: String in ["endless"]:
 			if arg.ends_with("scenes/modes/%s/round.tscn" % id):
 				select_mode(id, false)
 	for arg in args:

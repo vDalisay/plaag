@@ -4,7 +4,7 @@
 ## on the left: Play, The Nest, Settings, Quit. The pile turns and looks as the
 ## focus moves through them. Play starts an Endless run: the pile rears into a wave
 ## that swallows the screen (0.5 s) and the run comes in behind it. The title offers
-## Endless only; Candle and Prospect stay in the code, unlisted.
+## Endless only; the Candle stays in the code, unlisted.
 ##
 ## The Nest: open_nest() is the one hook for the Nest scene a later lane builds. It
 ## opens res://scenes/nest.tscn when it exists, else the between-runs Perk screen

@@ -146,21 +146,9 @@ _Avoid_: Skill tree, shop
 One stretch of play in a District. It ends when the **Candle** burns out, the Lead Rat dies, or the **Exterminator** is beaten. The District's layout stays the same every Round, but who and what is in it changes each time.
 _Avoid_: Run, wave, level
 
-**Prospect**:
-A prototype mode built around many very short Rounds that feed a large, steadily growing **Upgrade Tree**. It is played beside the standard game for comparison.
-_Avoid_: Harvest, incremental mode
-
 **Endless**:
 A prototype mode in which the **Lead Rat** wanders a town that never ends, and the **Colony** grows a build from random upgrades until the Lead Rat dies. It is played beside the standard game for comparison.
 _Avoid_: Survivors mode, infinite mode, Wander
-
-**Zone**:
-One of the escalating stretches of town that **Prospect** Rounds are played in. Each is gated by its own **Exterminator**.
-_Avoid_: Level, stage, District (in Prospect)
-
-**Wisp**:
-A drifting puff of plague that appears during a **Prospect** Round. The **Lead Rat** collects it by running through it, and each Wisp adds to a bonus that lasts for the rest of the Round.
-_Avoid_: Ring, orb, power-up
 
 **Blight**:
 The meter in **Endless** that fills with Pestilence, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.

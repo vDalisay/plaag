@@ -283,7 +283,7 @@ func _draw_colony() -> void:
 
 
 func _row_at(kind: String) -> Vector2:
-	var x: float = {"pestilence": 46.0, "bones": 186.0, "wisp": 326.0}.get(kind, 46.0)
+	var x: float = {"pestilence": 46.0, "bones": 186.0}.get(kind, 46.0)
 	return Vector2(x * UNIT, size.y - 232.0 * UNIT)
 
 

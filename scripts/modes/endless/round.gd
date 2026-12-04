@@ -832,7 +832,7 @@ func _fill_perk_summary() -> void:
 		break
 
 
-## Gives Endless its own copy of the page material (so Candle and Prospect keep
+## Gives Endless its own copy of the page material (so the Candle keeps
 ## theirs) and turns on the four-ink pass. Runs before the District grabs the
 ## material in _ready, so Decay and ambient write to this copy.
 ## Dev flag (after `--`): --fourth-ink=RRGGBB tries another fourth ink.

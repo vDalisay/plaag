@@ -320,7 +320,7 @@ func _living(b: Variant) -> bool:
 	return is_instance_valid(b) and b is Node3D and b.get("is_beaten") != true
 
 
-## A momentary count for a mode ("wisp").
+## A momentary count (Pestilence or Bones).
 func show_count(kind: String, value: int) -> void:
 	_marks.show_count(kind, value)
 
