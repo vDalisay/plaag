@@ -180,12 +180,17 @@ static func _great(k: Cutter, t: float, f: int) -> void:
 		k.round(Vector2.ZERO, 66.0, Cutter.FOE, 0.0, Cutter.INK, 4.0, 1.0, 26)
 		k.rays(Vector2.ZERO, 26.0, 66.0, 24, 5.0 + f % 4, Cutter.INK, 0.0, TAU, 1.1)
 		k.round(Vector2(1, 0), 33.0, Cutter.INK, 0.0, Cutter.INK, 6.0, 1.0, 17)
-		k.path("M-34 -50 L-6 -40 L-20 -18 L-44 -26Z", Cutter.WHITE)
 		for i in 12:
 			var side := -1.0 if i % 2 else 1.0
 			var y := -44.0 + 8.0 * i
 			k.cut(Vector2(side * (140.0 - absf(y) * 1.1), y * 0.5), Vector2(side * 84.0, y * 0.7), 5.0, Cutter.FOE if i % 3 == 0 else Cutter.INK, 4.0)
 		k.pop()
+		# It weeps, as she does.
+		for q: Array in [[-92.0, 60.0, 0.17, 120.0], [-46.0, 78.0, 0.25, 70.0], [64.0, 74.0, 0.20, 150.0], [104.0, 52.0, 0.33, 60.0]]:
+			if t < GAZE + q[2]:
+				continue
+			var run: float = q[3] * float(k.pose(t, GAZE + q[2], [0.2, 0.5, 0.75, 0.9, 1.0]))
+			k.band([Vector2(q[0], q[1] - 10.0), Vector2(q[0] + 2.0, q[1] + run * 0.6), Vector2(q[0] - 1.0, q[1] + run), Vector2(q[0], q[1] + run + 22.0)], [0.0, 9.0, 17.0, 0.0], Cutter.FOE, 4.0, Cutter.INK)
 	k.pop()
 
 
