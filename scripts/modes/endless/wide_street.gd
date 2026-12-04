@@ -11,27 +11,10 @@ const STRIPES := 4
 const STEP := 1.0 / (12.0 * STRIPES)
 const PAD := 4.0                 # camera travel between drawings and low shadows
 
-class Copy:
-	var part: MeshInstance3D
-	var parent: Node3D
-	var transform: Transform3D
-	var bounds: AABB
-	var ground: Rect2
-
-	func update(xf: Transform3D, local_bounds: AABB) -> void:
-		transform = xf
-		bounds = xf * local_bounds
-		ground = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z).abs().grow(maxf(bounds.end.y, 0.0))
-
 class Batch:
-	var copies: Array[Copy] = []
+	var copies := StreetCopies.new()
 	var draw: MultiMeshInstance3D
-	var multimesh: MultiMesh
 	var stripe: int
-	var capacity := 0
-	var written := 0
-	var local_bounds: AABB
-	var transforms: Array[Transform3D] = []
 
 class Ward:
 	var bounds: Rect2
@@ -146,10 +129,7 @@ func _prune() -> void:
 	# A small Colony can walk through many wards without ever opening the view.
 	for key: Array in _batches.keys():
 		var group: Batch = _batches[key]
-		for i in range(group.copies.size() - 1, -1, -1):
-			if not is_instance_valid(group.copies[i].part) or not group.copies[i].part.is_inside_tree():
-				group.copies.remove_at(i)
-		if group.copies.is_empty():
+		if group.copies.prune():
 			group.draw.queue_free()
 			_batches.erase(key)
 
@@ -180,29 +160,25 @@ func _register(part: MeshInstance3D) -> void:
 		group = Batch.new()
 		group.stripe = _next_stripe
 		_next_stripe = (_next_stripe + 1) % STRIPES
-		group.local_bounds = mesh.get_aabb()
-		group.multimesh = MultiMesh.new()
-		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		group.draw = MultiMeshInstance3D.new()
 		if mesh.get_surface_count() == 1:
-			group.multimesh.mesh = mesh
+			multimesh.mesh = mesh
 			group.draw.material_override = key[3]
 		else:
 			var shared := mesh.duplicate() as ArrayMesh
 			for surface in shared.get_surface_count():
 				shared.surface_set_material(surface, key[3 + surface])
-			group.multimesh.mesh = shared
-		group.draw.multimesh = group.multimesh
+			multimesh.mesh = shared
+		group.draw.multimesh = multimesh
+		group.copies.setup(group.draw, mesh.get_aabb())
 		group.draw.cast_shadow = part.cast_shadow
 		group.draw.layers = part.layers
 		group.draw.hide()
 		add_child(group.draw)
 		_batches[key] = group
-	var copy := Copy.new()
-	copy.part = part
-	copy.parent = part.get_parent_node_3d()
-	copy.update(part.global_transform, group.local_bounds)
-	group.copies.append(copy)
+	group.copies.add(part)
 
 func _process(delta: float) -> void:
 	draw_us = 0
@@ -243,7 +219,7 @@ func _process(delta: float) -> void:
 	# Each piece still follows its house at twelve drawings a second.
 	for group: Batch in _batches.values():
 		if posmod(group.stripe - _stripe, STRIPES) < steps:
-			_draw(group, view)
+			group.copies.draw(view)
 	_stripe = (_stripe + steps) % STRIPES
 	if started:
 		draw_us = Time.get_ticks_usec() - started
@@ -266,45 +242,4 @@ func _switch(wide: bool) -> void:
 					if item is FireLight:
 						item.set_process(true)
 		for group: Batch in _batches.values():
-			group.draw.hide()
-			for i in group.copies.size():
-				if is_instance_valid(group.copies[i].part):
-					group.copies[i].part.show()
-
-func _draw(group: Batch, view: Rect2) -> void:
-	var count := 0
-	var hull := AABB()
-	if group.capacity < group.copies.size():
-		group.capacity = maxi(8, nearest_po2(group.copies.size()))
-		group.multimesh.instance_count = group.capacity
-		group.transforms.clear()
-		group.transforms.resize(group.capacity)
-		group.written = 0
-	for i in range(group.copies.size() - 1, -1, -1):
-		if not is_instance_valid(group.copies[i].part):
-			group.copies.remove_at(i)
-			continue
-		var copy := group.copies[i]
-		var part := copy.part
-		if part.visible:
-			part.hide()
-		if not copy.parent.is_visible_in_tree():
-			continue
-		var xf := part.global_transform
-		# A yard spans an entire cell. Its origin can leave the frame well
-		# before the market goods and the eaves at its far end do.
-		if xf != copy.transform:
-			copy.update(xf, group.local_bounds)
-		if view.intersects(copy.ground, true):
-			if count >= group.written or group.transforms[count] != xf:
-				group.multimesh.set_instance_transform(count, xf)
-				group.transforms[count] = xf
-			hull = copy.bounds if count == 0 else hull.merge(copy.bounds)
-			count += 1
-	if count and group.draw.custom_aabb != hull:
-		group.draw.custom_aabb = hull
-		group.multimesh.custom_aabb = hull
-	group.written = maxi(group.written, count)
-	if group.multimesh.visible_instance_count != count:
-		group.multimesh.visible_instance_count = count
-	group.draw.visible = count > 0
+			group.copies.release()

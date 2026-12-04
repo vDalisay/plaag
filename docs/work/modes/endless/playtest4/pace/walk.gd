@@ -1,4 +1,4 @@
-extends "res://docs/work/modes/endless/playtest4/feel/film.gd"
+extends "res://scripts/vfx/vfx_film.gd"
 ## Same square, formation and refill as FEEL. Each checkpoint starts a fresh Round.
 
 var physics_start := 0
@@ -69,7 +69,7 @@ func _process(_delta: float) -> void:
 	if idle_start:
 		idle_us += Time.get_ticks_usec() - idle_start
 
-func _street() -> void:
+func _street(_n := 110) -> void:
 	var game := get_tree().current_scene
 	var crowd = game.crowd
 	var stock := preload("res://scripts/modes/endless/bosses/probe.gd").new()
@@ -127,6 +127,7 @@ func _street() -> void:
 	var rats := 0
 	var samples := 0
 	var draws := 0.0
+	var setup := 0.0
 	var stream := PackedFloat64Array()
 	var reinforcements := PackedFloat64Array()
 	var peak_crowd_tick := 0
@@ -155,6 +156,7 @@ func _street() -> void:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		frames.append((now - prev) * 0.001)
+		setup += RenderingServer.get_frame_setup_time_cpu()
 		prev = now
 		render.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport))
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
@@ -178,6 +180,7 @@ func _street() -> void:
 		"draws": draws / frames.size(), "visible": float(visible_people) / samples,
 		"people": float(people) / samples, "rats": float(rats) / samples,
 		"metres": game.distance - initial_distance, "viewport": str(get_viewport().get_texture().get_size())}
+	result.setup = setup / frames.size()
 	result.sections = {}
 	result.stream_mean = _average(stream)
 	stream.sort()
@@ -205,6 +208,14 @@ func _street() -> void:
 		result.ordered_targets = ids.size()
 	result.colony_digest = _colony_digest()
 	print("PACE_WALK ", JSON.stringify(result))
+
+func _set_followers(game: Node, n: int) -> void:
+	var sim: ColonySim = game._colony.sim
+	if sim.rat_count() >= n:
+		return
+	for i in maxi(0, n - sim.rat_count()):
+		sim.add_rat(false, lead.global_position + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * sqrt(i) * 0.10)
+	game._colony._emit_counts_changed()
 
 func _average(values: PackedFloat64Array) -> float:
 	var sum := 0.0

@@ -1,6 +1,7 @@
 # From the project root, on PowerShell 7. Uses the same two-slot hidden desktop runner as the game checks.
 param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='walk',
+    [string]$Results='builds/pace-results.jsonl',
     [string[]]$Cases=@('n20','p20','n12','p12','n5','p5')
 )
 $ErrorActionPreference='Stop'
@@ -40,6 +41,7 @@ try {
         $summary=Get-Content (Join-Path $run.FullName 'summary.txt') -Raw
     }while($code -and $summary -match 'Timed out waiting for')
     if($code){throw $summary}
+    foreach($try in 1..20){ if(@((Get-Content (Join-Path $run.FullName 'endless/godot.log')) -match '^PACE_WALK .*}$').Count -ge $Cases.Count){break}; Start-Sleep 1 }
     $lines=Get-Content (Join-Path $run.FullName 'endless/godot.log')
     $startLine=$lines -match '^PACE_START '
     if(!$startLine -or !($lines -match '^PACE_WALK ')){throw "No walk result in $folder"}
@@ -64,7 +66,7 @@ try {
         $row | Add-Member label $Label
         $row | Add-Member host_seconds $sampleTime
         $row | Add-Member other_cpu_seconds $cpu
-        $row | ConvertTo-Json -Compress | Add-Content (Join-Path $root 'builds/pace-results.jsonl')
+        $row | ConvertTo-Json -Compress | Add-Content $Results
         Write-Host "$Label $($row.case) $($row.fps) FPS"
     }
     $resolved=(Resolve-Path -LiteralPath $folder).Path

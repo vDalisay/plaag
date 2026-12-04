@@ -158,10 +158,14 @@ func _build(scene: Node) -> void:
 	areas = Areas.new(self)
 	recipes = Recipes.new(self)
 	_read_ground(scene)
+	if _paved_all or _paved.is_empty():
+		recipes.ground = ground_y(Vector3.ZERO)
 
 
 func _ready() -> void:
 	_build(get_parent())
+	for pool: Particles in [puffs, strokes, flames]:
+		RenderingServer.frame_pre_draw.connect(pool.flush)
 	_test = OS.get_cmdline_user_args().has("--vfx-test")
 	_grid = OS.get_cmdline_user_args().has("--vfx-grid")
 	_perf = OS.get_cmdline_user_args().has("--vfx-perf")
@@ -194,6 +198,7 @@ func _apply_settings() -> void:
 	flames.set_full(full)
 	decals.set_full(full)
 	areas.set_full(full)
+	recipes.full = full
 	flies.enabled = full
 
 

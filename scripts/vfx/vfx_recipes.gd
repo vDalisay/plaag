@@ -87,6 +87,8 @@ var puffs: Particles
 var strokes: Particles
 var flames: Particles
 var areas: Areas
+var full := true
+var ground := -1.0             # the same everywhere, or below zero: ask the Vfx node
 var _lift := Layers.OVER_BODIES
 
 
@@ -765,11 +767,11 @@ func _drop(pos: Vector3, vel: Vector3, size: float, life: float, color: Color) -
 
 
 func _n(count: int) -> int:
-	return int(v.call("count", count))
+	return count if full else maxi(1, (count + 1) / 2)
 
 
 func _ground(p: Vector3) -> float:
-	return float(v.call("ground_y", p))
+	return ground if ground >= 0.0 else float(v.call("ground_y", p))
 
 
 static func _rand_flat() -> Vector3:
