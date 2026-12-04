@@ -77,6 +77,17 @@ The site-rendering comparison allowed 35 seconds for the view and town to settle
 
 The first attempt at the older two-lap reference failed its camera and resolution precondition. Native follower counts also fell to 940 and 873 by the ends of the laps. Those timings are excluded. The reference now holds the projection through feeding, sets the 1080p render target explicitly and replenishes from the native follower count.
 
+The final site renderer hides empty batches until the next live instance appears. The fixed-view reference walked two ten-second squares in the real Round with normal street combat, sight checks, streaming, and native followers replenished to 999. It topped up the Crowd to at least 384 every half-second. The 1080p and 45 m checks passed. The control held site simulation and rendering from the outset. Both runs shared the machine with another active Godot application.
+
+| Site simulation and rendering | Lap | FPS | Frame p95 | Followers at finish | Crowd at finish | Mean people in view | Distance |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Three sites | 1 | 13.87 | 158.97 ms | 996 | 419 | 343 | 42.0 m |
+| Three sites | 2 | 35.76 | 51.99 ms | 999 | 407 | 284 | 42.7 m |
+| Disabled | 1 | 35.69 | 53.20 ms | 998 | 411 | 353 | 39.9 m |
+| Disabled | 2 | 45.15 | 39.08 ms | 999 | 414 | 321 | 31.6 m |
+
+These laps presented 497 frames in 20.03 s with sites (24.81 fps) and 810 frames in 20.04 s with sites disabled (40.42 fps). The 90 fps target remains open on this machine. Run the hidden rendered Endless check with `--endless-check --rites-check --street-laps --seed=43`. Add `--without-rites` for the control. The smoke check ran in 17.56 s, the active laps in 36.51 s and the control in 35.11 s including the queue.
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.
