@@ -1,0 +1,591 @@
+"""The title and the ESC menu, cut with the picker's kit (picker/src/kit.py).
+
+    python -B menus.py            writes scripts/ui/menus/menu_cuts.gd
+    python -B look.py ...         previews (see look.py)
+
+A piece is (box, layers): box [x, y, w, h] in its own units, layers (role, geometry) in
+order. Roles: k ink, b bone, r red, y the crown's yellow, d the second black, g grey.
+Small rats get a bone ground rim 'h' under them, as the picker's stamps do."""
+import os, sys, math
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'picker', 'src'))
+from kit import *
+import kit
+import rats as picker_rats
+
+ART = {}
+
+
+def piece(box, rimmed=False):
+    def wrap(f):
+        ART[f.__name__] = (box, f, rimmed)
+        return f
+    return wrap
+
+
+def recolour(layers, old, new, pick):
+    """The layers with those `pick` says yes to given role `new` instead of `old`."""
+    return [((new if r == old and pick(i, g) else r), g) for i, (r, g) in enumerate(layers)]
+
+
+def clip(v, a=0.0, b=1.0):
+    return max(a, min(b, v))
+
+
+# ------------------------------------------------------------------ the pile
+def paw(x, y, s=1.0, rot=0, n=4):
+    return picker_rats.paw(x, y, s, rot, n)
+
+
+LEGS = [
+    # reach: hind thrown back, fore thrown forward (the picker's own running rat)
+    [([(26, 58), (18, 70), (9, 80), (2, 82)], 14, 3.4, (2, 82, .8, 165)),
+     ([(38, 62), (30, 74), (24, 82)], 9, 3, (23, 82, .7, 160)),
+     ([(72, 60), (80, 72), (90, 76)], 8, 3, (90, 76, .8, 8)),
+     ([(64, 62), (66, 76), (72, 82)], 7, 3, (73, 83, .7, 25))],
+    # land: fore planted, hind swinging in
+    [([(26, 58), (24, 70), (22, 80)], 13, 3.4, (22, 81, .8, 175)),
+     ([(38, 62), (40, 74), (44, 81)], 9, 3, (45, 82, .7, 15)),
+     ([(70, 60), (72, 72), (70, 82)], 8, 3, (71, 83, .8, 10)),
+     ([(62, 62), (60, 74), (56, 82)], 7, 3, (57, 83, .7, 170))],
+    # gather: all four under the belly, the back up
+    [([(28, 58), (38, 70), (50, 78)], 13, 3.4, (51, 79, .8, 10)),
+     ([(38, 62), (46, 72), (58, 78)], 9, 3, (58, 79, .7, 5)),
+     ([(70, 60), (62, 72), (54, 78)], 8, 3, (54, 79, .8, 175)),
+     ([(62, 62), (56, 72), (48, 76)], 7, 3, (48, 77, .7, 170))],
+    # push: hind driving, fore tucked up to the chest
+    [([(26, 58), (16, 68), (6, 74), (0, 74)], 14, 3.4, (0, 74, .8, 175)),
+     ([(38, 62), (28, 72), (20, 76)], 9, 3, (19, 76, .7, 170)),
+     ([(72, 60), (80, 64), (86, 70)], 8, 3, (86, 71, .8, 55)),
+     ([(64, 62), (70, 70), (76, 74)], 7, 3, (77, 75, .7, 40))],
+]
+ARCH = [0.0, -1.5, -5.0, -2.0]
+TAIL = [[(18, 50), (7, 47), (-1, 54), (-6, 66), (2, 74)],
+        [(18, 50), (6, 50), (-2, 58), (-4, 70), (6, 76)],
+        [(18, 50), (8, 54), (2, 64), (4, 76), (14, 80)],
+        [(18, 50), (6, 44), (-4, 46), (-12, 54), (-10, 64)]]
+
+
+def climber(phase):
+    """A rat scrambling up the heap, facing +x: one of four drawings of a gallop."""
+    reseed(11)
+    a = ARCH[phase]
+    top = lambda x, y: (x, y + a * clip((55 - y) / 25) * (1 - abs(x - 50) / 50))
+    pts = spline([top(94, 56) + ('c',), top(87, 49), top(80, 45), top(71, 40), top(60, 33), top(45, 28), top(29, 31), top(17, 42), (13, 54), (17, 64), (30, 69), (46, 70), (60, 69), (72, 67), (82, 64), (90, 61)])
+    body = furred(pts, 3.0, 3.4, .9, [(.2, .56)])
+    ey = a * 0.6
+    ear = S((76, 47 + ey), (70, 42 + ey), (68, 35 + ey), (72, 30 + ey), (78, 33 + ey), (81, 40 + ey), (80, 46 + ey))
+    tail = taper(TAIL[phase], 5.2, .6)
+    legs = [U(taper(l[0], l[1], l[2]), paw(*l[3])) for l in LEGS[phase]]
+    ink = U(body, tail, *legs)
+    lt = lambda x, y: clip((54 + a - y) / 20) * (1 if x < 74 else 0)
+    cuts = fur(body, lambda x, y: 168 + (50 - x) * .5 - (y - 48) * .6, lt, 5.0, 9.5, 1.8, 2.4, 4 + phase)
+    cuts = cuts.difference(ear.buffer(1.6))
+    haunch = gouge((34, 44 + a * .5), (27, 66), 2.2, 6)
+    eye = ell(86, 52.2, 1.7, 1.5)
+    b = U(cuts.difference(G((34, 44, 27, 66, 6, 6))), haunch, eye, G((94.5, 57.5, 89, 59.5, 1.2)))
+    er = ear.buffer(-2.4)
+    wh = G((90, 58, 99, 50, .9, 1), (90, 59, 101, 57, .9, .8), (89, 60, 99, 64, .9, -1))
+    return [('k', ink), ('b', b), ('k', ear), ('b', er.difference(G((77, 46 + ey, 73.5, 34 + ey, 2.6, -1)))), ('k', wh)]
+
+
+for _i in range(4):
+    def _make(i=_i):
+        return climber(i)
+    _make.__name__ = 'climb%d' % _i
+    piece([-15, -15, 130, 130], True)(_make)
+
+
+@piece([-15, -15, 130, 130], True)
+def peer():
+    """Up on its haunches to look: the picker's rearing rat, its eye opened red."""
+    L = picker_rats.rat_rear(True)
+    L = L[:-1] + [('k', ell(68.5, 13.5, 3.4)), ('r', ell(68.5, 13.5, 2.6, 2.2, -20)), ('k', ell(69.2, 13.4, .7, 1.6))]
+    return L
+
+
+@piece([-15, -15, 130, 130], True)
+def snarl():
+    """A head turned to the page, mouth open, its eye red."""
+    L = picker_rats.rat_head()
+    out = []
+    for r, g in L:
+        out.append((r, g))
+    # The last two layers are the eye's white and its pupil.
+    out[-2] = ('r', out[-2][1])
+    out[-1] = ('k', ell(57.8, 45.2, 1.3, 2.6, 10))
+    return out
+
+
+@piece([-15, -15, 130, 130], True)
+def glare():
+    """Face on, both eyes open and red."""
+    L = picker_rats.rat_face()
+    out = list(L)
+    for i, (r, g) in enumerate(out):
+        if i == 6:      # the eyes
+            out[i] = ('r', g)
+        if i == 7:      # their pupils: slits
+            out[i] = ('k', U(ell(66.5, 45.4, 1.1, 3.0, 20), flip(ell(66.5, 45.4, 1.1, 3.0, 20))))
+    return out
+
+
+def eyes(open_):
+    reseed(70)
+    out = []
+    lids = []
+    for cx, flipx in [(38, False), (62, True)]:
+        if open_:
+            e = S((cx - 8, 51, 'c'), (cx - 3, 46.5), (cx + 4, 46), (cx + 8, 49.5, 'c'), (cx + 3, 53.5), (cx - 3, 54))
+        else:
+            e = S((cx - 8, 51.5, 'c'), (cx - 2, 49.6), (cx + 5, 49.4), (cx + 8, 50.5, 'c'), (cx + 2, 52.2), (cx - 3, 52.6))
+        if flipx:
+            e = flip(e, cx)
+        lids.append(e)
+    eye = U(*lids)
+    pupil = U(ell(36.8, 50.2, .9, 2.6 if open_ else 1.0), ell(63.2, 50.2, .9, 2.6 if open_ else 1.0))
+    brow = G((26, 44, 37, 42.5, 1.6, -1), (74, 44, 63, 42.5, 1.6, 1), (46, 58, 50, 64, 1.2), (54, 58, 50, 64, 1.2))
+    face = U(ell(50, 52, 24, 13), eye.buffer(3.2))
+    return [('k', face), ('d', brow), ('k', eye.buffer(1.4)), ('r', eye), ('k', pupil)]
+
+
+@piece([-15, -15, 130, 130])
+def eyes_open():
+    return eyes(True)
+
+
+@piece([-15, -15, 130, 130])
+def eyes_half():
+    return eyes(False)
+
+
+# ------------------------------------------------------------------ the Lead Rat
+def crown_at(x, y, s, rot):
+    """Our crown: the chain mark's, as a block."""
+    sh = P_((0, 24), (-2.4, 4.4), (7, 11), (14, -1), (16, -1), (23, 11), (32.4, 4.4), (30, 24))
+    sh = U(sh, S((0, 24), (15, 28.6), (30, 24), (15, 22)))
+    face = P_((2.8, 21.6), (1.4, 9.4), (8, 14.8), (15, 4.2), (22, 14.8), (28.6, 9.4), (27.2, 21.6))
+    cuts = U(G((4.6, 18.2, 25.6, 18.0, 1.3, -1.6)), P_((14, 9.6), (15, 7.4), (16, 9.6), (15, 13.4)), P_((6.6, 16), (9, 16.2), (7.6, 18)))
+    gems = U(P_((13, 21), (15, 19.6), (17, 21), (15, 22.6)), ell(7, 11.8, 1.3), ell(23, 11.8, 1.3))
+    m = lambda g: affinity.translate(affinity.rotate(affinity.scale(g, s, s, origin=(15, 24)), rot, origin=(15, 24)), x - 15, y - 24)
+    return [('k', m(sh.buffer(1.8, join_style=2))), ('y', m(face)), ('k', m(cuts)), ('r', m(gems))]
+
+
+def lead_head_layers(mouth):
+    """The Lead Rat's head facing +x, the neck's pivot at (10, 62). mouth 0 shut .. 1 wide."""
+    reseed(81)
+    jaw = 10.0 * mouth
+    up = [(-6, 44), (4, 34), (18, 27), (34, 25), (48, 28), (62, 35), (76, 43), (88, 49), (95, 53, 'c'), (92, 58), (84, 60), (74, 60), (64, 61)]
+    low = [(56, 66 + jaw * .4), (66, 70 + jaw), (76, 73 + jaw * 1.5), (82, 76 + jaw * 1.9, 'c'), (74, 80 + jaw * 1.6), (60, 80 + jaw), (44, 84), (28, 90), (10, 94), (-6, 90)]
+    head = furred(spline(up + low), 3.4, 3.6, .9, [(.0, .14), (.74, 1)])
+    ear = S((26, 34), (16, 24), (15, 11), (24, 3), (36, 5), (42, 16), (40, 28), (33, 34))
+    ear = ear.difference(ell(15, 15, 3.6, 2.6))
+    er = S((26, 29), (20, 22), (20, 13), (26, 8), (34, 10), (36, 19), (33, 27)).difference(ell(15, 15, 5, 4))
+    eye = S((48, 42, 'c'), (53, 37.5), (59, 38.5), (62, 42, 'c'), (55, 44))
+    inc = P_((87, 58.5), (84.6, 71 + jaw * .3), (81.4, 69.5 + jaw * .3), (80.6, 59))
+    inc2 = P_((79, 79 + jaw * 1.7), (82.5, 70 + jaw * 1.6), (79.6, 69 + jaw * 1.6), (73, 77 + jaw * 1.7))
+    lt = lambda x, y: clip((48 - y) / 22) * (1 if x < 80 else .3)
+    cuts = fur(head, lambda x, y: 186 + (36 - y) * .6, lt, 5.0, 10, 1.8, 2.6, 8)
+    keep = U(eye.buffer(3), ear.buffer(1.8), ell(86, 54, 9, 6))
+    cuts = cuts.difference(keep)
+    brow = G((44, 36, 60, 34, 2.0, -1.6), (60, 47, 70, 50, 1.4, .6))
+    lips = G((92, 52, 86, 55, 1.4), (80, 47, 70, 49, 1.3, .8))
+    wh = G((84, 54, 112, 42, 1.2, 2), (84, 55, 116, 54, 1.2, 1), (83, 56, 110, 66, 1.2, -2), (80, 54, 104, 32, 1.1, 2))
+    L = [('k', U(head, wh)), ('b', U(cuts, brow, lips))]
+    if mouth > 0.05:
+        gape = S((60, 62.5), (74, 61.5), (85, 61, 'c'), (81, 70 + jaw * 1.1, 'c'), (66, 70 + jaw * .7), (58, 66))
+        L.append(('r', gape))
+        L.append(('k', G((62, 66 + jaw * .5, 76, 66 + jaw * .8, 1.5, .5))))
+    else:
+        L.append(('k', G((60, 63, 84, 62, 1.6, -.6))))
+    teeth = U(inc, inc2) if mouth > 0.05 else inc
+    L += [('k', teeth.buffer(1.4, join_style=2)), ('b', teeth), ('k', ear), ('b', er),
+          ('k', hatch(er, 70, 3.2, 1.6, 0, lambda x, y: 1 if x > 26 else 0)),
+          ('k', eye.buffer(1.3)), ('r', eye), ('k', ell(55.2, 41.3, 1.0, 2.6, 8))]
+    L += crown_at(50, 30, 1.3, -12)
+    return L
+
+
+@piece([-24, -28, 150, 140], True)
+def lead_head():
+    return lead_head_layers(0.0)
+
+
+@piece([-24, -28, 150, 140], True)
+def lead_head_open():
+    return lead_head_layers(1.0)
+
+
+LEAD_NECK = (62, 26)     # where the head's pivot sits on the body
+LEAD_FEET = (52, 120)
+
+
+def lead_body_layers(breath, rear=0.0):
+    """Up on his haunches like the picker's rearing rat, facing +x, feet on y = 120.
+    The head is a piece of its own, pinned at LEAD_NECK. rear 1: flung up and forward."""
+    reseed(82)
+    b = breath * 1.6
+    hip = (36, 100)
+    def Rt(g):
+        return affinity.rotate(g, 16 * rear, origin=hip) if rear else g
+    pts = spline([(58, 16, 'c'), (42, 22 - b * .4), (26, 34), (12, 52), (5, 72), (5, 90), (13, 104), (28, 113), (50, 114), (66, 108), (78, 96), (84, 80 - b * .5),
+                  (85, 60 - b * .6), (81, 42 - b * .6), (75, 28), (67, 20)])
+    body = furred(pts, 3.2, 3.6, .8, [(.02, .5), (.56, .8)])
+    if rear:
+        arm = U(taper([(78, 50), (92, 36), (106, 20)], 11, 4.6), paw(107, 19, 1.15, -50))
+        arm2 = U(taper([(78, 62), (96, 54), (112, 46)], 10, 4.2), paw(113, 45, 1.1, -22))
+    else:
+        arm = U(taper([(78, 50), (92, 58), (100, 50)], 10.5, 4.4), paw(101, 49, 1.05, -46))
+        arm2 = U(taper([(78, 64), (94, 74), (104, 70)], 9.5, 4.0), paw(105, 69, 1.0, -20))
+    thigh = ell(30, 94, 22, 19, -20)
+    foot = U(taper([(40, 108), (60, 118), (80, 119)], 12, 5), paw(81, 119, 1.1, 2))
+    foot2 = U(taper([(22, 110), (32, 118), (46, 120)], 9, 4), paw(47, 120, .9, 4))
+    tail = taper([(14, 104), (0, 110), (-12, 120), (-28, 130), (-52, 134), (-76, 128), (-90, 118)], 9.5, .8)
+    ink = U(Rt(U(body, arm, arm2)), thigh, foot, foot2, tail)
+    edge = body.exterior
+    lt = lambda x, y: clip(1.15 - edge.distance(Point(x, y)) / 9) * (1 if x < 60 or y < 34 else .35)
+    cuts = fur(body, lambda x, y: 112 + (y - 50) * -.4 if y < 92 else 50, lt, 4.4, 9.0, 1.7, 2.2, 3)
+    cuts = cuts.difference(thigh.buffer(1.0))
+    thigh_cut = U(gouge((14, 82), (12, 104), 2.6, -5), gouge((22, 80), (42, 84), 1.6, -2))
+    rim = G((56, 19, 38, 27, 1.8, -1.5), (24, 37, 10, 58, 2.0, -2), (8, 68, 8, 90, 1.8, -1))
+    arms_cut = G((82, 50, 94, 52, 1.3, -1), (82, 64, 96, 70, 1.2, -1))
+    belly = G((78, 74, 76, 96, 1.6, 2))
+    tail_cut = G((6, 108, -22, 127, 1.3, 3), (-30, 131, -60, 132, 1.1, -1), (-66, 130, -84, 120, .9, -1))
+    claws = G((62, 119, 76, 120, 1.0))
+    bone = U(Rt(U(cuts, rim, arms_cut, belly)), thigh_cut, tail_cut, claws)
+    return [('k', ink), ('b', bone)]
+
+
+@piece([-96, -6, 210, 136], True)
+def lead_body():
+    return lead_body_layers(0)
+
+
+@piece([-96, -6, 210, 136], True)
+def lead_body2():
+    return lead_body_layers(1)
+
+
+@piece([-96, -6, 210, 136], True)
+def lead_rear():
+    return lead_body_layers(0, 1.0)
+
+
+# ------------------------------------------------------------------ the moon
+MOON_R = 188.0
+SKULL_DY = -36.0
+MOON_SCALE = 1.3          # the moon is cut in a 400 box and shown this much larger
+MOON_Y = 212.0            # page y of its middle
+
+
+def skull_parts():
+    """A rat's skull, side on, looking to -x, in the moon's 400 box."""
+    reseed(90)
+    cran = S((64, 197, 'c'), (78, 184), (108, 170), (148, 156), (184, 143), (220, 134), (256, 131), (286, 137), (312, 150), (329, 168), (335, 190), (327, 208),
+             (312, 215), (298, 224), (280, 227), (262, 220), (240, 214), (210, 217), (180, 219), (158, 215), (132, 207), (106, 205), (88, 209, 'c'), (72, 206))
+    jaw = S((100, 264, 'c'), (122, 253), (160, 247), (198, 247), (228, 238), (240, 222), (246, 206, 'c'), (256, 226), (272, 230), (284, 240), (276, 256), (294, 276, 'c'),
+            (262, 281), (222, 278), (172, 279), (132, 281), (106, 276))
+    up_inc = taper([(86, 202), (80, 220), (84, 238), (96, 251)], 13, 6)
+    low_inc = taper([(110, 268), (96, 260), (88, 248), (90, 234)], 11, 5)
+    return cran, jaw, up_inc, low_inc
+
+
+@piece([0, 0, 400, 400])
+def moon():
+    reseed(91)
+    C = (200, 200)
+    ring = []
+    n = 96
+    for i in range(n):
+        a = 2 * math.pi * (i + R.uniform(-.3, .3)) / n
+        r = MOON_R * (1 + R.uniform(-.006, .006))
+        ring.append((C[0] + r * math.cos(a), C[1] + r * math.sin(a)))
+    disc = poly(ring)
+    cran, jaw, up_inc, low_inc = skull_parts()
+    skull = affinity.translate(U(cran, jaw, up_inc, low_inc), 0, SKULL_DY)
+    halo = skull.buffer(7)
+    # The face of the moon: knife lines across it, fat at the limb, thin in the middle.
+    lines = []
+    y = C[1] - MOON_R + 5
+    k = 0
+    while y < C[1] + MOON_R - 3:
+        yy = y + R.uniform(-.8, .8)
+        half = math.sqrt(max(0, MOON_R ** 2 - (yy - C[1]) ** 2))
+        seg = LineString([(C[0] - half - 2, yy), (C[0] + half + 2, yy)]).difference(halo)
+        for g in getattr(seg, 'geoms', [seg]):
+            if g.is_empty or g.length < 3:
+                continue
+            xs = np.linspace(g.coords[0][0], g.coords[-1][0], max(6, int(g.length / 4)))
+            top, bot = [], []
+            for x in xs:
+                d = math.hypot(x - C[0], yy - C[1]) / MOON_R
+                w = 0.5 + 3.4 * d ** 3.2
+                if (x - C[0]) < -0.25 * MOON_R:
+                    w += 0.9 * clip(((C[0] - x) / MOON_R - .25) * 2)
+                bow = math.sin(k * 1.7) * .4
+                top.append((x, yy - w / 2 + bow))
+                bot.append((x, yy + w / 2 + bow))
+            lines.append(poly(top + bot[::-1]))
+        y += 6.3 + R.uniform(-.6, .6)
+        k += 1
+    hatch_ = U(*lines).intersection(disc.buffer(-1.5))
+    # The skull: bone, a black rim heavier below, its hollows and teeth.
+    skull = U(cran, jaw, up_inc, low_inc)
+    rim_ = U(skull.buffer(3.2, join_style=1), affinity.translate(skull, 1.5, 3).buffer(3.0))
+    orbit = S((158, 182, 'c'), (170, 166), (192, 160), (214, 166), (222, 180), (212, 192), (190, 196), (170, 192))
+    fossa = S((226, 170), (246, 164), (266, 168), (272, 184), (262, 198), (240, 200), (228, 192))
+    arch = taper([(150, 200), (190, 201), (226, 200), (256, 206)], 10, 8)
+    nasal = S((66, 194), (72, 186), (80, 188), (78, 198), (70, 200))
+    foramen = S((112, 200), (124, 197), (142, 199), (132, 203), (116, 204))
+    gap = S((150, 222), (200, 224), (236, 220), (244, 230), (230, 242), (196, 246), (158, 246), (128, 252), (120, 246))
+    molars = U(*[P_((170 + i * 17, 216), (184 + i * 17, 217), (183 + i * 17, 229), (171 + i * 17, 228)) for i in range(4)])
+    sut = G((222, 135, 216, 160, 2.0, 3), (216, 160, 224, 172, 1.6, -2), (300, 145, 314, 176, 2.0, -3), (256, 132, 262, 154, 1.4, 2))
+    shade = lambda x, y: 1 if y > 196 + (x - 200) * -.05 or x > 300 else 0
+    under = hatch(cran.buffer(-3.5), 32, 4.2, 1.8, 0, shade, .3, 1.0, 5)
+    jaw_shade = hatch(jaw.buffer(-3.5), 32, 4.2, 1.8, 0, lambda x, y: 1 if y > 262 else 0, .3, 1.0, 6)
+    cracks = G((300, 186, 322, 194, 1.6, 2), (276, 216, 290, 208, 1.4, 1), (190, 270, 230, 268, 1.8, -2), (140, 172, 170, 160, 1.4, -2))
+    teeth = U(up_inc, low_inc)
+    tooth_cut = G((84, 214, 90, 238, 2.0, 3), (98, 262, 94, 246, 1.8, -2))
+    # A little light lifted round the limb on the dark.
+    reseed(95)
+    rays_ = []
+    for i in range(70):
+        a = 2 * math.pi * (i + R.uniform(-.35, .35)) / 70
+        r0 = MOON_R + 7 + R.uniform(0, 3)
+        r1 = r0 + R.uniform(8, 26) * (1 if i % 3 else 1.6)
+        rays_.append(gouge((C[0] + r0 * math.cos(a), C[1] + r0 * math.sin(a)), (C[0] + r1 * math.cos(a), C[1] + r1 * math.sin(a)), R.uniform(1.4, 2.6), R.uniform(-1, 1)))
+    T = lambda g: affinity.translate(g, 0, SKULL_DY)
+    return [('b', U(*rays_)), ('b', disc), ('k', hatch_)] + [(r, T(g)) for r, g in [('k', rim_), ('b', U(cran, jaw)),
+            ('k', U(orbit, fossa, nasal, foramen, sut, cracks, under, jaw_shade)), ('b', arch), ('k', gap.difference(arch)),
+            ('b', molars), ('k', G((186, 216, 186, 229, 1.2), (203, 216, 203, 229, 1.2), (220, 216, 220, 229, 1.2))),
+            ('k', teeth.buffer(2.4, join_style=2)), ('b', teeth), ('k', tooth_cut)]]
+
+
+# ------------------------------------------------------------------ the city
+CITY_W = 2400.0
+CITY_CX = 1300.0          # where the moon's middle stands in the strip
+CITY_Y = 200.0            # page y of the strip's top
+CITY_H = 380.0
+# belfries: middle x in the strip, width, page y of the body's top, of the belfry's top, of the spire's tip, lean
+TOWERS = [(CITY_CX - 156, 50, 360, 292, 178, -1.5), (CITY_CX + 168, 44, 372, 312, 214, 1.0)]
+
+
+def city_layers():
+    """Roofs, spires and two belfries under the moon, as one black edge with the moon behind it."""
+    reseed(97)
+    base = CITY_H + 20
+    shapes = []
+    x = 0.0
+    def pg(y):
+        return y - CITY_Y
+    # houses from left to right; lower at the far left, under the menu
+    while x < CITY_W:
+        w = R.uniform(34, 78)
+        if x < CITY_CX - 560:
+            x += w
+            continue
+        wall = pg(R.uniform(430, 470))
+        if x > CITY_CX + 250:
+            wall = pg(R.uniform(392, 440))
+        roof = R.uniform(18, 44)
+        hx = x + R.uniform(-6, 4)
+        kind = R.random()
+        if kind < .22:
+            # a stepped gable
+            pts = [(hx, base), (hx, wall)]
+            steps = 3
+            for i in range(steps):
+                f = i / steps
+                pts += [(hx + w * f * .5, wall - roof * f), (hx + w * (f * .5), wall - roof * (f + 1 / steps)), (hx + w * ((f + 1 / steps) * .5), wall - roof * (f + 1 / steps))]
+            pts += [(hx + w - w * (1 - 1 / steps) * .5, wall - roof), (hx + w - w * (1 - 1 / steps) * .5, wall - roof * (1 - 1 / steps)), (hx + w, wall), (hx + w, base)]
+            shapes.append(P_(*pts))
+        else:
+            pts = [(hx, base), (hx - 2, wall), (hx + w * R.uniform(.42, .58), wall - roof), (hx + w + 2, wall), (hx + w, base)]
+            shapes.append(P_(*pts))
+        if R.random() < .45:
+            cx_ = hx + w * R.uniform(.2, .8)
+            ch = R.uniform(8, 18)
+            shapes.append(P_((cx_ - 3.5, wall - roof * .3), (cx_ - 3, wall - roof * .5 - ch), (cx_ + 4, wall - roof * .5 - ch - 1), (cx_ + 4, wall - roof * .3)))
+        x += w * R.uniform(.62, .95)
+    def tower(cx_, w, body_top, bel, tip, lean=0.0):
+        t = []
+        t.append(P_((cx_ - w / 2 - 1, base), (cx_ - w / 2, pg(body_top)), (cx_ + w / 2, pg(body_top) - 1), (cx_ + w / 2 + 1, base)))
+        t.append(P_((cx_ - w / 2 - 4, pg(body_top) + 4), (cx_ - w / 2 - 3, pg(bel)), (cx_ + w / 2 + 3, pg(bel)), (cx_ + w / 2 + 4, pg(body_top) + 4)))
+        t.append(P_((cx_ - w / 2 - 7, pg(bel) + 1), (cx_ + lean, pg(tip)), (cx_ + w / 2 + 7, pg(bel) + 1)))
+        t.append(taper([(cx_ + lean, pg(tip) + 4), (cx_ + lean, pg(tip) - 16)], 2.6, 2))
+        t.append(taper([(cx_ + lean - 7, pg(tip) - 9), (cx_ + lean + 7, pg(tip) - 9)], 2.4, 2.4))
+        return U(*t)
+    towers = TOWERS
+    for cx_, w, bt, bel, tip, lean in towers:
+        shapes.append(tower(cx_, w, bt, bel, tip, lean))
+    # the cathedral beyond, its spire against the dark
+    cc = CITY_CX - 380
+    shapes.append(P_((cc - 120, base), (cc - 118, pg(430)), (cc - 60, pg(388)), (cc + 40, pg(386)), (cc + 70, pg(420)), (cc + 72, base)))
+    shapes.append(P_((cc - 22, base), (cc - 20, pg(352)), (cc + 20, pg(352)), (cc + 22, base)))
+    shapes.append(P_((cc - 27, pg(356)), (cc + 1, pg(214)), (cc + 27, pg(356))))
+    shapes.append(taper([(cc + 1, pg(218)), (cc + 1, pg(196))], 2.4, 1.8))
+    shapes.append(taper([(cc - 7, pg(206)), (cc + 8, pg(206))], 2.2, 2.2))
+    city = U(*shapes)
+    # Openings of the belfries: the moon seen through them.
+    holes = []
+    for cx_, w, bt, bel, tip, lean in towers:
+        top = pg(bel) + 8
+        bot = pg(bt) - 2
+        hw = w * .30
+        holes.append(S((cx_ - hw, bot, 'c'), (cx_ - hw, top + 10), (cx_, top), (cx_ + hw, top + 10), (cx_ + hw, bot, 'c')))
+    holes = U(*holes)
+    # The moon's light along the roofs.
+    rimcuts = []
+    ext = [c for g in polys(city) for c in list(g.exterior.coords)]
+    for i in range(len(ext) - 1):
+        p, q = np.array(ext[i]), np.array(ext[i + 1])
+        d = q - p
+        l = np.linalg.norm(d)
+        if l < 5 or p[1] > pg(400) or q[1] > pg(400):
+            continue
+        n = np.array([d[1], -d[0]]) / l
+        if city.contains(Point(*((p + q) / 2 + n * 2.5))):
+            n = -n
+        if n[1] > -0.25:
+            continue
+        if R.random() < .3:
+            continue
+        a = p + d * R.uniform(.02, .18) - n * 1.7
+        b = q - d * R.uniform(.02, .18) - n * 1.7
+        rimcuts.append(gouge(tuple(a), tuple(b), R.uniform(1.3, 2.4), R.uniform(-.4, .4)))
+    rims = U(*rimcuts).intersection(city)
+    windows = []
+    reseed(98)
+    for g in polys(city):
+        bx0, by0, bx1, by1 = g.bounds
+        for _ in range(3):
+            if R.random() < .5:
+                continue
+            wx = R.uniform(bx0 + 6, bx1 - 6)
+            wy = R.uniform(by0 + 30, min(by1, base) - 8)
+            if wy > pg(560) or not g.buffer(-4).contains(Point(wx, wy)):
+                continue
+            windows.append(P_((wx - 1.8, wy - 3), (wx + 2, wy - 3.2), (wx + 2.2, wy + 2.6), (wx - 2, wy + 3)))
+    windows = U(*windows) if windows else Polygon()
+    # Night drawn in: a few long cuts low in the sky, none behind the moon or the menu.
+    reseed(99)
+    # The low sky is cut in rows that close up toward the roofs, so the city stands black on them;
+    # none behind the moon, none on the menu's side.
+    moon = Point(CITY_CX, pg(MOON_Y)).buffer(MOON_R * MOON_SCALE + 18)
+    streaks = []
+    y = pg(300)
+    while y < pg(560):
+        f = clip((y - pg(300)) / (pg(520) - pg(300)))
+        x = CITY_CX - 640 + R.uniform(0, 60)
+        while x < CITY_W:
+            l = R.uniform(40, 220) * (0.6 + f)
+            if x > CITY_CX - 600 or y > pg(470):
+                streaks.append(gouge((x, y), (x + l, y + R.uniform(-1.2, 1.2)), .5 + 1.5 * f * R.uniform(.7, 1.1), R.uniform(-1, 1)))
+            x += l + R.uniform(6, 40) * (1.4 - f)
+        y += 15 - 10 * f + R.uniform(-1, 1)
+    streaks = U(*streaks).difference(moon).difference(city.buffer(1.2))
+    # a ragged start on the menu's side, not a ruler's edge
+    streaks = streaks.difference(P_((0, 0), (CITY_CX - 470, 0), (CITY_CX - 430, pg(380)), (CITY_CX - 470, pg(470)), (CITY_CX - 440, pg(560)), (CITY_CX - 470, pg(600)), (0, pg(600))))
+    return [('g', streaks), ('k', city), ('b', holes), ('b', rims), ('b', windows)]
+
+
+@piece([0, 0, CITY_W, CITY_H + 30])
+def city():
+    return city_layers()
+
+
+@piece([-30, -6, 60, 70])
+def bell():
+    """A bell on its yoke, its pivot at (0, 0)."""
+    reseed(100)
+    sh = S((-21, 46, 'c'), (-16, 40), (-13, 27), (-11, 16), (-6, 9), (0, 7.5), (6, 9), (11, 16), (13, 27), (16, 40), (21, 46, 'c'), (15, 50), (0, 51.5), (-15, 50))
+    yoke = U(P_((-15, -3), (15, -3.5), (14, 3), (-14, 3.4)), ell(-4, 5, 3, 3.4), ell(4, 5, 3, 3.4))
+    clap = U(taper([(0, 18), (1, 52)], 2.6, 2.2), ell(1, 54, 4.6, 4.2))
+    cuts = G((-14, 43, -8, 16, 3.2, 2.6), (-7, 44, -4, 20, 1.6, 1), (-18, 46.5, 18, 46.5, 1.6, -1.8), (9, 40, 7.6, 24, 1.1, .6), (-10, 30, 10, 30, 1.2, -1.2))
+    return [('k', U(sh, yoke, clap)), ('b', cuts)]
+
+
+# ------------------------------------------------------------------ the ESC: heads at the torn edge
+def gnaw_head(jaw, scrap=False, seed=12):
+    """The picker's rat head (facing +x, neck to the left edge), jaw 0 shut .. 1 wide."""
+    reseed(seed)
+    j = 12.0 * jaw
+    up = [(-30, 40), (-4, 34), (10, 30), (24, 24), (40, 22), (54, 27), (68, 35), (82, 42), (93, 48), (95, 53, 'c'), (90, 57), (82, 58), (72, 58), (62, 60), (56, 64),
+          (62, 68 + j * .5), (72, 72 + j), (77, 77 + j * 1.4), (71, 82 + j * 1.2), (58, 84 + j * .7), (44, 86), (30, 94), (16, 102), (0, 106), (-30, 108)]
+    head = furred(spline(up), 4.2, 4.2, .9, [(.04, .16), (.72, .96)])
+    ear = S((22, 40), (10, 28), (8, 12), (17, 3), (30, 6), (37, 18), (37, 32), (31, 40))
+    er = S((22, 34), (15, 26), (14, 15), (20, 9), (28, 12), (31, 21), (30, 31))
+    inc = P_((86, 56.5), (82.5, 71 + j * .2), (79, 69.5 + j * .2), (78.2, 57))
+    inc2 = P_((75, 79 + j * 1.3), (79, 66.5 + j * 1.2), (75.6, 65 + j * 1.2), (70, 76 + j * 1.3))
+    lt = lambda x, y: clip((60 - y) / 34) * (1 if x < 78 else .4)
+    cuts = fur(head, lambda x, y: 180 + (40 - y) * .7 if x > 30 else 200 - (y - 40) * .9, lt, 6.0, 11, 2.0, 2.8, seed)
+    eye = S((49, 46, 'c'), (54, 41), (61, 43), (64, 47, 'c'), (57, 49))
+    keep = U(eye.buffer(3.2), ear.buffer(1.8), ell(88, 52, 8, 5))
+    cuts = cuts.difference(keep)
+    lips = G((93, 51, 88, 54, 1.6), (83, 47, 74, 50, 1.5, 1), (84, 51, 76, 54, 1.3, 1))
+    wh = G((82, 53, 108, 40, 1.3, 2), (82, 54, 110, 52, 1.3, 1), (81, 55, 106, 64, 1.3, -2))
+    L = [('k', U(head, wh)), ('b', U(cuts, lips))]
+    if jaw > .05:
+        mouth = S((57, 64, 'c'), (66, 60.5), (78, 59.5), (84, 59.5), (80, 66 + j * .6), (75, 72 + j * 1.1, 'c'), (68, 70 + j * .7), (61, 68))
+        L.append(('r', mouth))
+    L.append(('k', U(inc, inc2).buffer(1.5, join_style=2)))
+    L.append(('b', U(inc, inc2)))
+    if scrap:
+        bit = P_((80, 62 + j * .5), (98, 58), (104, 66), (96, 74), (84, 70 + j * .5))
+        L.append(('k', bit.buffer(1.6)))
+        L.append(('b', bit))
+        L.append(('k', G((88, 62, 98, 66, 1.4, .5), (86, 67, 96, 70, 1.0))))
+    L += [('k', ear), ('b', er), ('k', hatch(er, 70, 3, 1.7, 0, lambda x, y: 1 if x > 21 else 0)),
+          ('k', eye.buffer(1.2)), ('r', eye), ('k', ell(57.5, 45.4, 1.2, 2.6, 8))]
+    return L
+
+
+@piece([-40, -10, 160, 130])
+def gnaw0():
+    return gnaw_head(0.0)
+
+
+@piece([-40, -10, 160, 130])
+def gnaw1():
+    return gnaw_head(1.0)
+
+
+@piece([-40, -10, 160, 130])
+def gnaw2():
+    return gnaw_head(0.55, True)
+
+
+# ------------------------------------------------------------------ export
+ROLE = {'k': 'INK', 'b': 'BONE', 'r': 'RED', 'y': 'CROWN', 'd': 'DARK', 'g': 'GREY', 'h': 'RIM'}
+
+
+def build(name):
+    box, f, rimmed = ART[name]
+    layers = f()
+    out = []
+    if rimmed:
+        out.append(('h', rim([(0, unary_union([g for _, g in layers]).buffer(-.95).buffer(.95))], 1.7).simplify(.3)))
+    for r, g in layers:
+        out.append((r, knife(g, .12, .16) if r != 'h' else g))
+    return box, out
+
+
+def export():
+    dest = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..', '..', '..', 'scripts', 'ui', 'menus', 'menu_cuts.gd'))
+    L = ['## Generated by docs/work/modes/endless/playtest4/menus/src/menus.py: the title\'s and the',
+         '## ESC menu\'s cut pieces as SVG paths. A piece is [box x, y, w, h, [[role, path], ...]].',
+         '## Roles: k ink, b bone, r red, y crown, d dark, g grey, h the bone rim under a small rat.',
+         'extends RefCounted', '', 'const ART := {']
+    for name in ART:
+        box, layers = build(name)
+        d = '[%s, [' % ', '.join('%g' % v for v in box)
+        d += ', '.join('["%s", "%s"]' % (r, path(g)) for r, g in layers if not g.is_empty)
+        L.append('\t"%s": %s]],' % (name, d))
+        print(name, len(L[-1]))
+    L.append('}')
+    open(dest, 'w', newline='\n').write('\n'.join(L) + '\n')
+    print(dest, os.path.getsize(dest))
+
+
+if __name__ == '__main__':
+    export()

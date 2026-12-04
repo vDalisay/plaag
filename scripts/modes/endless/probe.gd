@@ -143,6 +143,14 @@ func _ready() -> void:
 		set_process(false)
 		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
 		return
+	if Array(args).any(func(a): return a.begins_with("--menu-film=")):
+		set_process(false)
+		if not get_tree().root.has_meta(&"menu_film"):
+			var film: Node = preload("res://scripts/ui/menus/menu_film.gd").new()
+			film.setup(game, args)
+			get_tree().root.set_meta(&"menu_film", true)
+			get_tree().root.add_child.call_deferred(film)
+		return
 	if Array(args).any(func(a): return a.begins_with("--announce-film=")):
 		set_process(false)
 		preload("res://scripts/modes/endless/announce/film.gd").new().start(self, game, args)

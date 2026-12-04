@@ -80,7 +80,7 @@ var _banner_sub: Label
 var _banner_tween: Tween
 var _card: PanelContainer
 var _card_box: VBoxContainer
-var _pause: PauseMenu
+var _pause      # PauseMenu, or in Endless the gnawed half (menus/gnaw_menu.gd)
 var _results: ResultsPanel
 var _lead: Node
 var _hitstop_on := false
@@ -644,7 +644,8 @@ func _build() -> void:
 	_results = ResultsPanel.new()
 	_results.name = "Results"
 	add_child(_results)
-	_pause = PauseMenu.new()
+	# Endless pauses on the gnawed half (playtest4 menus lane).
+	_pause = preload("res://scripts/ui/menus/gnaw_menu.gd").new() if Run.mode == "endless" else PauseMenu.new()
 	_pause.name = "PauseMenu"
 	add_child(_pause)
 
