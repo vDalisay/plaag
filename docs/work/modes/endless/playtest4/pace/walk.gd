@@ -6,6 +6,34 @@ var physics_us := 0
 var idle_start := 0
 var idle_us := 0
 
+class Stamp extends Node:
+	var before: Stamp
+	var last_physics := 0
+	var last_idle := 0
+	var physics := 0
+	var idle := 0
+
+	func _physics_process(_dt: float) -> void:
+		last_physics = Time.get_ticks_usec()
+		if before:
+			physics += last_physics - before.last_physics
+
+	func _process(_dt: float) -> void:
+		last_idle = Time.get_ticks_usec()
+		if before:
+			idle += last_idle - before.last_idle
+
+func _bracket(node: Node) -> Stamp:
+	var parent := node.get_parent()
+	var before := Stamp.new()
+	parent.add_child(before)
+	parent.move_child(before, node.get_index())
+	var after := Stamp.new()
+	after.before = before
+	parent.add_child(after)
+	parent.move_child(after, node.get_index() + 1)
+	return after
+
 func _physics_process(_delta: float) -> void:
 	if physics_start:
 		physics_us += Time.get_ticks_usec() - physics_start
@@ -43,6 +71,10 @@ func _street() -> void:
 		await _wait(0.25)
 
 	var viewport := get_viewport().get_viewport_rid()
+	var sections := {}
+	for key in ["crowd", "prey", "rites", "wide_street", "_colony", "effects"]:
+		sections[key] = _bracket(game.get(key))
+	sections.hud = _bracket(game.get_node("HUD"))
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	process_physics_priority = 1000000
 	process_priority = 1000000
@@ -107,6 +139,11 @@ func _street() -> void:
 		"draws": draws / frames.size(), "visible": float(visible_people) / samples,
 		"people": float(people) / samples, "rats": float(rats) / samples,
 		"metres": game.distance - initial_distance, "viewport": str(get_viewport().get_texture().get_size())}
+	result.sections = {}
+	for key in sections:
+		var section: Stamp = sections[key]
+		result.sections[key] = [section.physics * 0.001 / ticks, section.idle * 0.001 / frames.size()]
+	result.colony_digest = _colony_digest()
 	print("PACE_WALK ", JSON.stringify(result))
 
 func _average(values: PackedFloat64Array) -> float:
@@ -114,4 +151,31 @@ func _average(values: PackedFloat64Array) -> float:
 	for value in values:
 		sum += value
 	return sum / values.size()
+
+## Outside the timed walk, replay identical native inputs independent of the host's frame rate.
+func _colony_digest() -> String:
+	var sim := ColonySim.new()
+	var field := NavField.new()
+	field.bake(Rect2(-28, -28, 56, 56), [{"xf": Transform3D.IDENTITY, "half": Vector2(2, 1)}])
+	sim.set_nav_grid(field.grid())
+	sim.configure({"single_wounds": true, "rat_health": 2.0, "pup_health": 1.0, "pup_maturity": 1.2})
+	sim.set_townsfolk(PackedInt64Array([7, 9]), PackedVector3Array([Vector3(-3, 0, 2), Vector3(3, 0, 3)]))
+	for i in 192:
+		sim.add_rat(i % 5 == 0, Vector3(-5 + (i % 12) * 0.21, 0, (i / 12) * 0.25))
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	for tick in 180:
+		sim.set_lead(Vector3(-5 + tick * 0.05, 0, 3), Vector3(3, 0, 0), 6.0, 1.0)
+		if tick == 45:
+			sim.set_surge(true, PackedVector3Array([Vector3(3, 0, 3)]))
+		elif tick == 105:
+			sim.set_surge(false, PackedVector3Array())
+		if tick in [70, 90]:
+			sim.hit_circle(Vector3(-3, 0, 2), 3.0, false, 1.0)
+		sim.step(1.0 / 60.0)
+		digest.update(var_to_bytes(sim.flush_events()))
+		if tick % 30 == 29:
+			for id in sim.rat_ids():
+				digest.update(var_to_bytes(sim.rat_info(id)))
+	return digest.finish().hex_encode()
 
