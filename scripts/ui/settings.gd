@@ -41,6 +41,9 @@ var enemy_ink := EnemyInk.FIRST
 ## A boss is announced over the whole page; off, its card alone is shown.
 var boss_announcements := true
 
+## The telling (scenes/ui/story.tscn) has been shown: the first Play shows it once.
+var story_seen := false
+
 var last_device: int = Device.KEYBOARD_MOUSE
 
 var _session_overrides := {}
@@ -106,7 +109,7 @@ func set_value(key: String, value: Variant) -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements"]:
+	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "story_seen"]:
 		cfg.set_value("settings", key, get(key))
 	cfg.save(PATH)
 
@@ -123,6 +126,7 @@ func load_settings() -> void:
 	effects_level = clampi(int(cfg.get_value("settings", "effects_level", effects_level)), 0, 1)
 	enemy_ink = str(cfg.get_value("settings", "enemy_ink", enemy_ink))
 	boss_announcements = bool(cfg.get_value("settings", "boss_announcements", boss_announcements))
+	story_seen = bool(cfg.get_value("settings", "story_seen", story_seen))
 	if not EnemyInk.INKS.has(enemy_ink):
 		enemy_ink = EnemyInk.FIRST
 

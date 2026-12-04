@@ -458,12 +458,19 @@ static func mask(kind: int) -> Cut:
 		outline.append(Vector2(p[0], p[1]))
 	_plate(s.pale, outline, Vector2(-0.12 if kind == 2 else 0.0, 0.0), 0.28, BONE)
 	var z := 0.31
-	# A circlet, and the eye that stands open in it.
+	# Her circlet, the King's daughter's: a fine band high on the brow, a glint where it
+	# crosses the black hair, two small uneven points and a little setting in the middle
+	# with the eye that stands open in it. Not a crown; seen on a second look.
 	var whole := kind != 2
-	_cut(s, Vector2(-0.68, 0.80), Vector2(0.68 if whole else 0.04, 0.80), 0.10, z, INK, Vector2(0, 0.14))
+	_cut(s, Vector2(-0.70, 0.84), Vector2(0.70 if whole else 0.04, 0.84), 0.055, z, INK, Vector2(0, 0.10))
+	for side: float in [-1.0, 1.0]:
+		if whole or side < 0.0:
+			_cut(s, Vector2(side * 0.73, 0.87), Vector2(side * 1.05, 0.68), 0.065 if side < 0.0 else 0.05, 0.16, BONE, Vector2(0, 0.03))
+	_plate(s.trim, [Vector2(-0.30, 0.915), Vector2(-0.262, 1.05), Vector2(-0.21, 0.925)], Vector2(-0.257, 0.95), 0.0, INK, z + 0.02)
 	if whole:
-		_plate(s.trim, [Vector2(0, 1.16), Vector2(0.17, 0.88), Vector2(0, 0.58), Vector2(-0.17, 0.88)], Vector2(0, 0.88), 0.0, INK, z + 0.02)
-		_plate(s.trim, [Vector2(0, 1.04), Vector2(0.10, 0.88), Vector2(0, 0.70), Vector2(-0.10, 0.88)], Vector2(0, 0.88), 0.0, FOE, z + 0.04)
+		_plate(s.trim, [Vector2(0.19, 0.93), Vector2(0.232, 1.02), Vector2(0.27, 0.92)], Vector2(0.23, 0.95), 0.0, INK, z + 0.02)
+		_plate(s.trim, [Vector2(0, 1.13), Vector2(0.085, 1.01), Vector2(0, 0.89), Vector2(-0.085, 1.01)], Vector2(0, 1.01), 0.0, INK, z + 0.02)
+		_plate(s.trim, [Vector2(0, 1.075), Vector2(0.045, 1.01), Vector2(0, 0.945), Vector2(-0.045, 1.01)], Vector2(0, 1.01), 0.0, FOE, z + 0.04)
 	for side: float in [-1.0, 1.0]:
 		if kind == 2 and side > 0.0:
 			continue

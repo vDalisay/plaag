@@ -282,6 +282,10 @@ _Avoid_: Meteorite, gem, artifact
 The last king to wear the **Starstone** crown. After **The Church** let his daughter's land be overrun because she would not kneel to it, he hanged himself from a tree; animals and crows fed on him, the crown fell and the stone came loose, and a rat ate it and became the **Lead Rat**.
 _Avoid_: Dead king, old king
 
+**Telling**:
+The five woodcut plates shown before the first run, one short line under each: the **Starstone** falls, it is set in a crown, the **Hanged King** hangs, the crows feed and the crown falls, a rat eats the stone. Shown once by itself; "The Starstone" on the title shows it again. The daughter is never shown.
+_Avoid_: Intro, cutscene, story mode
+
 **Murder**:
 The crows that serve the **Colony** in an **Endless** run: they dive on people, blind them, carry the plague from roof to roof and eat the dead. Crows are the **Starstone**'s eyes.
 _Avoid_: Flock, birds, crow swarm

@@ -296,7 +296,12 @@ static func _mask(c: Vector2, scale_by: float, open: int) -> String:
 		out += _p("M0 -40C%.0f -42 %.0f -30 %.0f -16C%.0f -4 %.0f 4 %.0f 12C%.0f 24 %.0f 30 %.0f 42C%.0f 34 %.0f 20 %.0f 4Z" % [side * 16, side * 26, side * 27, side * 22, side * 30, side * 27, side * 24, side * 33, side * 28, side * 16, side * 18, side * 12], INK, BONE, 1.4)
 		out += _cut(Vector2(side * 3, -37), Vector2(side * 22, -14), 2.2, BONE, -5.0 * side) + _cut(Vector2(side * 24, 2), Vector2(side * 24, 22), 1.6, BONE) + _cut(Vector2(side * 22, 14), Vector2(side * 28, 36), 1.8, BONE)
 	out += _p("M0 -34C11 -34 19 -26 20 -11C20 4 15 18 8 27C4 32 -4 32 -8 27C-15 18 -20 4 -20 -11C-19 -26 -11 -34 0 -34Z", BONE, INK, 2.6)
-	out += _cut(Vector2(-18, -20), Vector2(18, -20), 2.2, INK, -4.0) + _p("M0 -32L4 -24L0 -15L-4 -24Z", INK) + _p("M0 -29L2.2 -24L0 -19L-2.2 -24Z", foe)
+	# Her circlet: a fine band, a glint over the hair, two small points, the setting.
+	out += _cut(Vector2(-19.5, -18.2), Vector2(19.5, -18.2), 1.25, INK, 5.0)
+	for side: float in [-1.0, 1.0]:
+		out += _cut(Vector2(side * 20, -19.2), Vector2(side * 27.5, -14.5), 1.3 if side < 0.0 else 1.0, BONE, -0.6)
+	out += _wedge(Vector2(-6.6, -21.4), Vector2(-7.0, -25.4), 2.0, INK) + _wedge(Vector2(6.0, -21.6), Vector2(6.3, -24.4), 1.7, INK)
+	out += _p("M0 -30.5L2.6 -25.6L0 -21L-2.6 -25.6Z", INK) + _p("M0 -28.6L1.4 -25.6L0 -22.8L-1.4 -25.6Z", foe)
 	for side: float in [-1.0, 1.0]:
 		var e := Vector2(side * 9.0, -3.5)
 		out += _cut(Vector2(side * 2.6, -9), Vector2(side * 17, -9), 1.7, INK, 3.4 * -side)

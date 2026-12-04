@@ -1,4 +1,4 @@
-## Opt-in film of the title and the Endless pause (--menu-film=title, esc or loop,
+## Opt-in film of the title and the Endless pause (--menu-film=title, esc, loop or story,
 ## add ,reduced for reduced motion). Started by the Endless probe; it lives on /root
 ## so it outlasts the scene changes. Pictures go to PLAAG_TEST_ROOT, numbers to the log.
 ## The ESC film poses a run (Perks granted, a Death Toll, a Chain, a time) so the
@@ -6,10 +6,14 @@
 ## The loop film plays the whole game once as a player would: an older save loads,
 ## the title, Play, the run, the ESC menu, End the run, the results, Continue into
 ## the Nest (the run is counted and saved) and back to the title.
+## The story film: the first Play shows the telling's five plates (each filmed at its
+## drawings), a press goes on a plate, the last plate leads into the run; then the
+## title's quiet entry shows it again, a held press and ESC skip it back to the title.
 extends Node
 
 const TITLE := "res://scenes/ui/title.tscn"
 const ENTRIES := ["Play", "The Nest", "Settings", "Quit"]
+const STORY := "res://scenes/ui/story.tscn"
 
 var game: Node
 var what := "title"
@@ -34,6 +38,8 @@ func _ready() -> void:
 		await _esc()
 	elif what == "loop":
 		await _loop()
+	elif what == "story":
+		await _story()
 	else:
 		await _title()
 	print("MENU_FILM ok=", _ok)
@@ -97,6 +103,7 @@ func _film_swarm(prefix: String) -> int:
 
 # ---------------------------------------------------------------------- the title
 func _title() -> void:
+	Settings.set("story_seen", true)   # Play goes straight into the run here
 	await _wait(0.5)
 	get_tree().change_scene_to_file(TITLE)
 	await get_tree().process_frame
@@ -341,9 +348,16 @@ func _loop() -> void:
 		await get_tree().process_frame
 	await _wait(1.0)
 	await _expose("loop_00_title")
+	Settings.set("story_seen", false)
 	title.choose(0)
 	await _film_swarm("loop_001_play")
+	_say("the first Play tells the story first", await _until_scene(STORY))
+	await _wait(2.0)
+	await _expose("loop_002_story")
+	await _cancel()
+	await _film_swarm("loop_003_story_skipped")
 	_say("Play opens a run", await _until_scene(Run.config.round_scene))
+	_say("the story is told once", bool(Settings.get("story_seen")))
 	var round_: Node = get_tree().current_scene
 	var lives := "--loop-mortal" not in OS.get_cmdline_user_args()
 	if lives:
@@ -384,3 +398,141 @@ func _loop() -> void:
 	_say("the Nest goes back to the title", await _until_scene(TITLE))
 	await _wait(1.5)
 	await _expose("loop_07_title_again")
+
+
+# ---------------------------------------------------------------------- the telling
+func _press(down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = KEY_SPACE
+	e.physical_keycode = KEY_SPACE
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _cancel() -> void:
+	var e := InputEventAction.new()
+	e.action = &"ui_cancel"
+	e.pressed = true
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	var up := InputEventAction.new()
+	up.action = &"ui_cancel"
+	up.pressed = false
+	Input.parse_input_event(up)
+
+
+## Waits until `cond` holds or `limit_ms` passes; true when it held.
+func _until(cond: Callable, limit_ms := 15000) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and Time.get_ticks_msec() - t0 < limit_ms:
+		await get_tree().process_frame
+	return cond.call()
+
+
+func _story_scene() -> Node:
+	var s := get_tree().current_scene
+	return s if s != null and s.scene_file_path == STORY else null
+
+
+## Films plate `n` of the telling: its fade-in, then a picture every `every`
+## drawings while it stands, `shots` of them.
+func _film_plate(story: Node, n: int, shots: int, every: int) -> void:
+	var tag := "story_%d" % (n + 1)
+	var began := Time.get_ticks_msec()
+	_say("plate %d prints" % (n + 1), await _until(func() -> bool: return is_instance_valid(story) and story.plate == n and story._phase != "wait", 12000))
+	print("MENU story plate %d printed in %d ms" % [n + 1, Time.get_ticks_msec() - began])
+	await _until(func() -> bool: return story._alpha >= 0.45, 4000)
+	await _expose(tag + "_0_fading")
+	await _until(func() -> bool: return story._phase == "stand", 4000)
+	for k in shots:
+		if not is_instance_valid(story) or story.plate != n or story._phase == "out":
+			break
+		var at: int = story.step
+		while is_instance_valid(story) and story.step < at + every and story.plate == n:
+			await get_tree().process_frame
+		if is_instance_valid(story) and story.plate == n and story._phase != "out":
+			await _expose("%s_%d_%02d" % [tag, 1, k])
+
+
+func _story() -> void:
+	Settings.set("story_seen", false)
+	await _wait(0.5)
+	get_tree().change_scene_to_file(TITLE)
+	_say("the title opens", await _until_scene(TITLE))
+	var title: Control = get_tree().current_scene
+	await _until(func() -> bool: return title.page.ready_art, 8000)
+	await _wait(2.2)
+	title._buttons[4].grab_focus()
+	await _wait(0.6)
+	await _expose("story_00_title_quiet_entry")
+	_say("the quiet entry is under Quit", title.focus == 4 and title.get_script().ENTRIES == ENTRIES)
+	title._buttons[0].grab_focus()
+	await _wait(0.4)
+	# The first Play: the telling, then the run.
+	var t0 := Time.get_ticks_msec()
+	title.choose(0)
+	await _film_swarm("story_01_play")
+	_say("the first Play opens the telling", await _until_scene(STORY))
+	var story: Node = _story_scene()
+	if story == null:
+		return
+	var saved := ConfigFile.new()
+	_say("the telling is saved as seen", saved.load(Settings.PATH) == OK and bool(saved.get_value("settings", "story_seen", false)))
+	await _film_plate(story, 0, 6 if not reduced else 2, 8 if not reduced else 24)
+	await _film_plate(story, 1, 4 if not reduced else 2, 8 if not reduced else 24)
+	await _film_plate(story, 2, 3 if not reduced else 1, 10 if not reduced else 24)
+	# a press goes on to the next plate
+	await _wait(0.4)
+	var pressed := Time.get_ticks_msec()
+	_press(true)
+	await get_tree().process_frame
+	_press(false)
+	_say("a press goes on to the next plate", await _until(func() -> bool: return story.plate == 3, 3000))
+	print("MENU story press to next plate %d ms" % (Time.get_ticks_msec() - pressed))
+	await _film_plate(story, 3, 14 if not reduced else 2, 3 if not reduced else 24)
+	await _film_plate(story, 4, 12 if not reduced else 3, 4 if not reduced else 14)
+	await _until(func() -> bool: return story.done, 12000)
+	print("MENU story told in %d ms (one plate pressed on)" % (Time.get_ticks_msec() - t0))
+	await _film_swarm("story_60_into_run")
+	_say("the telling leads into the run", await _until_scene(Run.config.round_scene))
+	await _wait(0.6)
+	await _expose("story_61_run")
+	# Again from the title's quiet entry; a held press skips it back to the title.
+	get_tree().change_scene_to_file(TITLE)
+	_say("back at the title", await _until_scene(TITLE))
+	title = get_tree().current_scene
+	await _until(func() -> bool: return title.page.ready_art, 8000)
+	await _wait(1.5)
+	title.choose(4)
+	await _film_swarm("story_70_again")
+	_say("the quiet entry tells it again", await _until_scene(STORY))
+	story = _story_scene()
+	if story == null:
+		return
+	await _until(func() -> bool: return story._phase == "stand", 8000)
+	_press(true)
+	await _wait(0.35)
+	await _expose("story_71_held")
+	var held_from := Time.get_ticks_msec()
+	_say("holding a press skips the telling", await _until(func() -> bool: return story.done, 3000))
+	print("MENU story hold skipped after %d ms more" % (Time.get_ticks_msec() - held_from))
+	_press(false)
+	await _film_swarm("story_72_back")
+	_say("the telling told again goes back to the title", await _until_scene(TITLE))
+	title = get_tree().current_scene
+	await _until(func() -> bool: return title.page.ready_art, 8000)
+	await _wait(1.0)
+	title.choose(4)
+	_say("the quiet entry opens it once more", await _until_scene(STORY))
+	story = _story_scene()
+	if story == null:
+		return
+	await _until(func() -> bool: return story.plate == 0 and story._phase != "wait", 8000)
+	await _wait(0.8)
+	await _cancel()
+	_say("ESC skips the telling", await _until(func() -> bool: return story.done, 2000))
+	_say("ESC goes back to the title", await _until_scene(TITLE))
+	title = get_tree().current_scene
+	await _wait(1.2)
+	await _expose("story_80_title")
+	_say("Play now goes straight into the run", not bool(title.get("leaving")) and bool(Settings.get("story_seen")))
