@@ -16,6 +16,9 @@ func exercise(host: Node) -> void:
 	game.next_hand = INF
 	game._spawner.set_physics_process(false)
 	game._spawner.set_process(false)
+	if "--street-laps" in OS.get_cmdline_user_args():
+		await street_laps()
+		return
 	var cam := game.get_viewport().get_camera_3d()
 	cam.least_view = 70.0
 	cam.snap()
@@ -55,6 +58,83 @@ func exercise(host: Node) -> void:
 func frames(n: int) -> void:
 	for i in n:
 		await test.get_tree().physics_frame
+
+## Reproduce the playtest-three reference separately from the continuous gate stress course.
+## Two ten-second squares, a settled 45 m view and a half-second population top-up.
+func street_laps() -> void:
+	test.check(DisplayServer.get_name() != "headless", "Street timing requires the rendered Round")
+	if DisplayServer.get_name() == "headless":
+		return
+	var window := game.get_window()
+	window.borderless = true
+	window.min_size = Vector2i(1920, 1080)
+	window.size = Vector2i(1920, 1080)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	game.church.next = game.church.ORDER.size()
+	game.director.elapsed = 1200.0
+	game.quiet_until = INF
+	lead.god_mode = true
+	move.offered = true
+	var sites_on := "--without-rites" not in OS.get_cmdline_user_args()
+	game.rites.paused = not sites_on
+	if not sites_on:
+		game.rites.set_physics_process(false)
+		game.rites.set_process(false)
+		game.rites.hide()
+		game.rites.marks.hide()
+	var stock := preload("res://scripts/modes/endless/probe.gd").new()
+	stock.game = game
+	var camera := game.get_viewport().get_camera_3d()
+	camera.least_view = 45.0
+	camera.snap()
+	var began := Time.get_ticks_msec()
+	var next_stock := began
+	while Time.get_ticks_msec() - began < 20000:
+		await RenderingServer.frame_post_draw
+		if Time.get_ticks_msec() >= next_stock:
+			stock_street(stock)
+			next_stock = Time.get_ticks_msec() + 500
+		if Time.get_ticks_msec() - began >= 2500 and game.pending.is_empty() and not game.active and game.crowd.count() >= 384:
+			break
+	test.check(game.active == null and game.pending.is_empty() and game.crowd.count() >= 384, "Reference street settled and populated")
+	test.check(game.get_viewport().get_texture().get_size() == Vector2(1920, 1080) and absf(camera.size - 45.0) < 0.1, "Reference street at 1080p and 45 m")
+	var directions := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
+	for lap in 2:
+		var origin_metres: float = game.distance
+		var times: Array[float] = []
+		var start := Time.get_ticks_usec()
+		var previous := start
+		var next_topup := start
+		var shown := 0
+		var samples := 0
+		var step := -1
+		while previous - start < 10000000:
+			var heading := mini(3, floori((previous - start) / 2500000.0))
+			if step != heading:
+				steer(directions[heading])
+				step = heading
+			if previous >= next_topup:
+				stock_street(stock)
+				for person: Node3D in game.crowd.people:
+					shown += int(game.crowd.in_sight(person.position))
+				samples += 1
+				next_topup += 500000
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			times.append((now - previous) / 1000.0)
+			previous = now
+		times.sort()
+		print("RITES_STREET rites=%s lap=%d frames=%d wall_ms=%.2f fps=%.2f p95_ms=%.2f followers=%d crowd=%d visible_mean=%.1f metres=%.1f sites=%d primitives=%d draws=%d" % [sites_on, lap + 1, times.size(), (previous - start) / 1000.0, times.size() * 1000000.0 / (previous - start), times[floori((times.size() - 1) * 0.95)], game._colony.sim.rat_count(), game.crowd.count(), float(shown) / samples, game.distance - origin_metres, game.rites.sites.size(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+	steer(Vector3.ZERO)
+	stock.free()
+
+func stock_street(stock: Node) -> void:
+	stock._stock(999, 3.0)
+	for attempt in 30:
+		if game.crowd.count() >= 384:
+			break
+		stock._fill_street()
 
 func movement_tour() -> void:
 	var sim: ColonySim = game._colony.sim
