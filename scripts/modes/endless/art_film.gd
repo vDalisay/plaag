@@ -20,6 +20,8 @@ var _busy := false
 var _page: Image
 var _wide := 3.0
 var _n := 0
+var _one := -1
+var _followed: Node3D
 
 
 func setup(of: Node, args: String) -> void:
@@ -82,7 +84,10 @@ func _process(delta: float) -> void:
 		if _scene != "reap":
 			_steer(Vector3(1, 0, 0.0))
 	if _scene == "flush" and _shots.size() >= 4 or _scene == "hens" and _shots.size() >= 3:
-		var at := _middle()
+		var at := Vector3.INF
+		for c in _flock:
+			if c.state in [1, 2, 3] and (not at.is_finite() or c.position.distance_to(game._rat.position) < at.distance_to(game._rat.position)):
+				at = c.position
 		_steer((at - game._rat.position) * Vector3(1, 0, 1) if at.is_finite() else Vector3.ZERO)
 	var drawing := floori(Time.get_ticks_msec() * 0.012)
 	if drawing == _last or _t < 1.4 + (1.6 if _scene in ["walk", "page"] else 0.0):
@@ -109,6 +114,8 @@ func _steer(to: Vector3) -> void:
 
 func _begin() -> void:
 	_flock.clear()
+	_one = -1
+	_followed = null
 	var prey: Node = game.prey
 	if _scene in ["graze", "flush", "land", "sky", "hens"]:
 		prey._flocks += 1
@@ -161,7 +168,21 @@ func _middle() -> Vector3:
 		var at: Vector3 = game.effects.arms.titan._death
 		return at + Vector3.UP * 2.0 if at.is_finite() else game._rat.position
 	if _scene == "crows":
-		return game._rat.position + Vector3(0, 1, -2.0)
+		# One of them, and whoever is near it.
+		var crows: Node = _flock[0]
+		for i in crows._state.size():
+			if crows._slot[i] >= 0 and crows._slots[crows._slot[i]]["test"] and _one < 0:
+				_one = i
+		return crows._pos[_one] + Vector3.UP * 0.3 if _one >= 0 else game._rat.position
+	if _scene in ["flush", "land"]:
+		# The first in the air (the first down), for as long as it is there.
+		if _followed == null or _followed.state == 0:
+			_followed = null
+			for c in _flock:
+				if c.state == 4 and (_scene == "flush" or _followed == null or c.position.y < _followed.position.y):
+					_followed = c
+		if _followed:
+			return _followed.position
 	var sum := Vector3.ZERO
 	var n := 0
 	for c in _flock:
@@ -190,7 +211,7 @@ func _take(cam: Camera3D) -> void:
 		middle = game._rat.position
 	var at: Vector2 = cam.unproject_position(middle) * Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	# A cell shows a set share of the page, whatever the resolution.
-	var span := Vector2i.ONE * int(picture.get_height() * (_wide / 9.0 if _view > 15.0 else 0.45))
+	var span := Vector2i.ONE * int(picture.get_height() * (0.36 if _view > 15.0 else 0.45))
 	var corner := (Vector2i(at) - span / 2).clamp(Vector2i.ZERO, picture.get_size() - span)
 	var cell := picture.get_region(Rect2i(corner, span))
 	if span.x > CELL.x:

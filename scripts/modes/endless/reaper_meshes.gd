@@ -135,7 +135,7 @@ static func _mid(h: float, pose: Dictionary) -> Vector3:
 	return Vector3(sway * t * t, h - absf(bow) * t * t * 0.10, stoop + bow * t * t * 0.8)
 
 
-static func _set(h: float, pose: Dictionary) -> Basis:
+static func _lie(h: float, pose: Dictionary) -> Basis:
 	var along := (_mid(h + 0.05, pose) - _mid(h - 0.05, pose)).normalized()
 	var side := along.cross(Vector3.BACK).normalized()
 	return Basis(side, along, side.cross(along)) * Basis(Vector3.UP, float(pose["twist"]) * smoothstep(0.8, 2.3, h))
@@ -180,7 +180,7 @@ static func cut(number: int) -> Array:
 			var knob := 0.16 * pow(absf(sin(a)), 8.0) * smoothstep(2.10, 2.36, h) * smoothstep(2.64, 2.46, h)
 			shape.append(1.0 + (0.04 + 0.15 * low) * wave + knob)
 		var middle := _mid(h, pose) + drift * low * 0.45
-		rings.append(_ring(middle, _set(h, pose), row[1], row[2], sides, shape))
+		rings.append(_ring(middle, _lie(h, pose), row[1], row[2], sides, shape))
 		mids.append(middle)
 	_skin(dark, rings, mids, INK)
 	# The hem is torn into strips that trail and never lie the same way twice.
@@ -212,7 +212,7 @@ static func cut(number: int) -> Array:
 			var knob := 0.20 * pow(absf(sin(a)), 10.0) * smoothstep(2.16, 2.46, h) * smoothstep(2.72, 2.52, h)
 			shape.append(1.0 + knob + 0.06 * cos(a * 6.0 + seed) * smoothstep(2.46, 1.9, h))
 		var middle := _mid(h, pose)
-		var ring := _ring(middle, _set(h, pose), row[1], row[2], sides, shape)
+		var ring := _ring(middle, _lie(h, pose), row[1], row[2], sides, shape)
 		for k in sides:
 			# The points of the shoulders stand higher than the neck.
 			ring[k] = (ring[k] as Vector3) + Vector3.UP * 0.22 * pow(absf(sin(TAU * k / sides)), 3.0) * smoothstep(2.1, 2.5, h)
@@ -241,7 +241,7 @@ static func cut(number: int) -> Array:
 	# ------------------------------------------------------------ the arms
 	var turn := Basis(Vector3.BACK, float(pose["turn"]))
 	var shaft := turn * Vector3.UP
-	var chest := _set(2.36, pose)
+	var chest := _lie(2.36, pose)
 	var hold := _mid(2.40, pose) + chest * Vector3(0.52, 0.0, 0.02)
 	_arm(dark, pale, marks, hold, GRIP, Vector3(0.95, -0.5, -0.45), 0.72, 0.86, seed, 0.78)
 	_fist(pale, GRIP, shaft)
@@ -353,7 +353,7 @@ static func _arm(dark: RefCounted, pale: RefCounted, marks: RefCounted, shoulder
 	for k in 4:
 		var t := 0.10 + 0.30 * k
 		var from := elbow.lerp(cuff, t)
-		var long := drop * [0.45, 0.80, 0.62, 1.0][k] * (0.85 + 0.3 * _chance(seed + k))
+		var long: float = drop * [0.45, 0.80, 0.62, 1.0][k] * (0.85 + 0.3 * _chance(seed + k))
 		var tip := from + Vector3(0.10 * sin(seed + k * 2.0), -long, 0.06 * cos(seed * 1.3 + k))
 		var l := from - out * 0.13
 		var r := from + out * 0.15
@@ -392,14 +392,14 @@ static func _claw(b: RefCounted, at: Vector3, along: Vector3, curl: float, seed:
 	for k in 4:
 		var s := (k - 1.5) / 1.5
 		# Hand bones run up into the wrist, so that light stands between them.
-		var knuckle := at + along * [0.22, 0.27, 0.25, 0.19][k] + across * s * 0.19
+		var knuckle: Vector3 = at + along * [0.22, 0.27, 0.25, 0.19][k] + across * s * 0.19
 		b.tube([at + across * s * 0.09 - along * 0.04, knuckle], [0.028, 0.040], BONE, 5)
 		var way := (along + across * s * 0.50).normalized()
 		var long: float = [0.34, 0.42, 0.38, 0.28][k] * (0.94 + 0.12 * _chance(seed + k * 5.0))
 		var bent := curl * (0.75 + 0.15 * k)
-		var first := knuckle + (way * cos(bent * 0.45) + face * sin(0.30)) * long * 0.45
-		var second := first + (way * cos(bent * 0.9 + 0.2) - face * sin(bent * 0.9 + 0.2)) * long * 0.36
-		var last := second + (way * cos(bent * 1.5 + 0.5) - face * sin(bent * 1.5 + 0.5)) * long * 0.42
+		var first: Vector3 = knuckle + (way * cos(bent * 0.45) + face * sin(0.30)) * long * 0.45
+		var second: Vector3 = first + (way * cos(bent * 0.9 + 0.2) - face * sin(bent * 0.9 + 0.2)) * long * 0.36
+		var last: Vector3 = second + (way * cos(bent * 1.5 + 0.5) - face * sin(bent * 1.5 + 0.5)) * long * 0.42
 		b.tube([knuckle, first, second, last], [0.044, 0.040, 0.034, 0.006], BONE, 5)
 	b.tube([at - across * 0.06, at - across * 0.20 + along * 0.12, at - across * 0.26 + along * 0.30 - face * 0.10 * curl], [0.040, 0.040, 0.006], BONE, 5)
 
