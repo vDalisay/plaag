@@ -12,6 +12,8 @@ var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
 var _drawn := {}                # transforms last sent to each batch slot
+var hide_empty_pools := false
+var _pool_nodes := {}
 
 
 func ink(tint: Color, rim_tint: Color, width: float, tones := true) -> ShaderMaterial:
@@ -53,6 +55,9 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 80, 2e5))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if hide_empty_pools:
+		node.hide()
+		_pool_nodes[key] = node
 	add_child(node)
 	_pools[key] = mm
 	_counts[key] = 0
@@ -99,3 +104,5 @@ func finish() -> void:
 		var mm: MultiMesh = _pools[key]
 		if mm.visible_instance_count != _counts[key]:
 			mm.visible_instance_count = _counts[key]
+			if hide_empty_pools:
+				_pool_nodes[key].visible = _counts[key] > 0

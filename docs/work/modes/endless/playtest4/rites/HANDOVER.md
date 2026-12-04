@@ -64,7 +64,7 @@ In the first film the sacrificial line merged into the black mass of followers. 
 
 The first minute-20 stress run jumped past every Church arrival and both Exterminator hunts. With all four Church bosses still fighting, 998 rats on the HUD at the finish and a Crowd peak of 446, the 24 s sample measured 18.76 fps and 105.18 ms frame p95. The runner exited 0 in 167.71 s including the queue. The street-only course holds those scheduled bosses, matching the prior street benchmark's setup.
 
-Two independent boss-free runs began at minute 20 with active site quests and no hands. Both finished with 999 followers. Each measured 24 seconds starting 12 seconds into the course, while the camera widened and the town streamed. Together they presented 2,636 frames at 54.9 fps. Both missed 90 fps.
+Two independent boss-free runs began at minute 20 with active site quests and no hands. Both finished with 999 on the Colony counter, including the Lead Rat. Each measured 24 seconds starting 12 seconds into the course, while the camera widened and the town streamed. Together they presented 2,636 frames at 54.9 fps. Both missed 90 fps.
 
 | Minute-20 course | Frames | FPS | Frame p95 | GPU p95 | Crowd mean / peak | Runner time including queue |
 |---|---:|---:|---:|---:|---:|---:|
@@ -73,7 +73,9 @@ Two independent boss-free runs began at minute 20 with active site quests and no
 
 Use the hidden rendered Endless runner at `-Resolution 1920x1080` with `--endless-probe --god --uncapped --course=90,180,270,0 --repeatable --seed=43 --full-crowd --crowd-gates --church-rats=999 --start-at=1200 --profile-1080 --fixed-kit --street-only --profile-from=1212 --limit=1236`. The updated probe passed all 38 smoke checks with a 40 s execution budget.
 
-The site-rendering comparison allowed 35 seconds for the view and town to settle. On seed 43 with site rendering enabled it measured 67.01 fps across 1,346 frames, with 26.91 ms frame p95 and 4.90 ms GPU p95. The control kept the site quests running and suppressed their geometry, signs and rings. It measured 74.61 fps across 1,493 frames, with 20.26 ms frame p95 and 5.55 ms GPU p95. Both carried 999 followers and averaged 439 people. The routes covered different distances, so the 7.60 fps difference alone cannot establish the cost of the sites. A separate Godot process was active on the machine during these samples. The pair took 687.31 s including the queue. Add `--church-start=999 --perf-compare-rites --runs=2` and change the sampling bounds to `--profile-from=1235 --limit=1255`.
+The site-rendering comparison allowed 35 seconds for the view and town to settle. On seed 43 with site rendering enabled it measured 67.01 fps across 1,346 frames, with 26.91 ms frame p95 and 4.90 ms GPU p95. The control kept the quests running and suppressed their geometry, signs and rings. It measured 74.61 fps across 1,493 frames, with 20.26 ms frame p95 and 5.55 ms GPU p95. Both finished with 999 on the Colony counter and averaged 439 people. The routes covered different distances, so the 7.60 fps difference alone cannot establish the cost of the sites. A separate Godot process was active on the machine during these samples. The pair took 687.31 s including the queue. Add `--church-start=999 --perf-compare-rites --runs=2` and change the sampling bounds to `--profile-from=1235 --limit=1255`.
+
+The first attempt at the older two-lap reference failed its camera and resolution precondition. Native follower counts also fell to 940 and 873 by the ends of the laps. Those timings are excluded. The reference now holds the projection through feeding, sets the 1080p render target explicitly and replenishes from the native follower count.
 
 ## Merge hooks
 
@@ -82,6 +84,7 @@ The site-rendering comparison allowed 35 seconds for the view and town to settle
 - `contact.gd` and `crowd.gd` guard their direct rank displacement. `church/inquisitor.gd` checks protected travel both at chain capture and during a haul.
 - `round.gd` stains a fallen Landmark immediately. The site owns the family pull, reroll and hand on collection. The ordinary hand queue honours its quiet period.
 - `picker_emblems.gd` accepts a reference to an existing emblem for a leaf. `vfx_areas.gd` reserves visible batch slots for held marks on the Endless page.
+- `cut_figures.gd` lets the sites take empty figure pools out of the renderer until a visible instance needs one. Only the sites enable this.
 - `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, respects fixed hands and can hold scheduled hunts during street timing.
 
 The site state, reward collection and quest UI live in `rites.gd` and `rite_marks.gd`. The moves and their two matching Perks live in `movement.gd`.

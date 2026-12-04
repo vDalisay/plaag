@@ -135,6 +135,7 @@ func setup(owner_scene: Node) -> void:
 	if DisplayServer.get_name() == "headless" or compare and int(Engine.get_meta("probe_run", 0)) % 2 == 1:
 		return
 	figures = Figures.new()
+	figures.hide_empty_pools = true
 	add_child(figures)
 	for family: String in Meshes.FAMILIES:
 		figures.pool("landmark/" + family, Meshes.landmark(figures, family), 3, true)

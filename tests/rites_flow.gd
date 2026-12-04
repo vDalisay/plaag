@@ -67,6 +67,9 @@ func street_laps() -> void:
 		return
 	var window := game.get_window()
 	window.borderless = true
+	window.content_scale_size = Vector2i(1920, 1080)
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	window.min_size = Vector2i(1920, 1080)
 	window.size = Vector2i(1920, 1080)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -88,6 +91,10 @@ func street_laps() -> void:
 	var camera := game.get_viewport().get_camera_3d()
 	camera.least_view = 45.0
 	camera.snap()
+	# Feeding briefly zooms the normal camera. Hold the reference projection while it follows.
+	var keep_view := func(): camera.size = 45.0
+	RenderingServer.frame_pre_draw.connect(keep_view)
+	seed(game.world_seed)
 	var began := Time.get_ticks_msec()
 	var next_stock := began
 	while Time.get_ticks_msec() - began < 20000:
@@ -98,7 +105,9 @@ func street_laps() -> void:
 		if Time.get_ticks_msec() - began >= 2500 and game.pending.is_empty() and not game.active and game.crowd.count() >= 384:
 			break
 	test.check(game.active == null and game.pending.is_empty() and game.crowd.count() >= 384, "Reference street settled and populated")
-	test.check(game.get_viewport().get_texture().get_size() == Vector2(1920, 1080) and absf(camera.size - 45.0) < 0.1, "Reference street at 1080p and 45 m")
+	var pixels := game.get_viewport().get_texture().get_size()
+	test.check(pixels == Vector2(1920, 1080), "Reference render target %s" % pixels)
+	test.check(absf(camera.size - 45.0) < 0.1, "Reference camera %.2f m" % camera.size)
 	var directions := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
 	for lap in 2:
 		var origin_metres: float = game.distance
@@ -110,6 +119,7 @@ func street_laps() -> void:
 		var samples := 0
 		var step := -1
 		while previous - start < 10000000:
+			stock_followers(stock)
 			var heading := mini(3, floori((previous - start) / 2500000.0))
 			if step != heading:
 				steer(directions[heading])
@@ -127,14 +137,21 @@ func street_laps() -> void:
 		times.sort()
 		print("RITES_STREET rites=%s lap=%d frames=%d wall_ms=%.2f fps=%.2f p95_ms=%.2f followers=%d crowd=%d visible_mean=%.1f metres=%.1f sites=%d primitives=%d draws=%d" % [sites_on, lap + 1, times.size(), (previous - start) / 1000.0, times.size() * 1000000.0 / (previous - start), times[floori((times.size() - 1) * 0.95)], game._colony.sim.rat_count(), game.crowd.count(), float(shown) / samples, game.distance - origin_metres, game.rites.sites.size(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	steer(Vector3.ZERO)
+	RenderingServer.frame_pre_draw.disconnect(keep_view)
 	stock.free()
 
 func stock_street(stock: Node) -> void:
-	stock._stock(999, 3.0)
+	stock_followers(stock)
 	for attempt in 30:
 		if game.crowd.count() >= 384:
 			break
 		stock._fill_street()
+
+func stock_followers(stock: Node) -> void:
+	var colony: Colony = game._colony
+	var missing := 999 - colony.sim.rat_count()
+	if missing > 0:
+		stock._stock(colony.adult_count + colony.pup_count + missing, 3.0)
 
 func movement_tour() -> void:
 	var sim: ColonySim = game._colony.sim
