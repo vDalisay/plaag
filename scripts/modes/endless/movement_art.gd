@@ -77,7 +77,7 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 			"rooftop":
 				var lift: float = m.game.figure.position.y if m.game.figure else 0.0
 				if lift > 0.4:
-					_put(figures, "shade%d" % (0 if calm else (_n / 2) % 2), Transform3D(Basis.from_scale(Vector3.ONE * g * 1.2), at + out))
+					_put(figures, "shade%d" % (0 if calm else (_n / 2) % 2), Transform3D(Basis.from_scale(Vector3.ONE * g * 1.6), at + out))
 					if not calm and (_n - _from) % 3 == 0:
 						_print("tile", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 1.35), at + Vector3.UP * lift + out))
 			"swing":
@@ -172,7 +172,7 @@ func _tail(figures: Node3D, m: RefCounted, at: Vector3, g: float, out: Vector3) 
 	for i in range(1, count + 1):
 		var t := i / float(count)
 		var p := a.lerp(mid, t).lerp(mid.lerp(end, t), t)
-		var wide := lerpf(0.40, 0.24, t) * g
+		var wide := lerpf(0.54, 0.34, t) * g
 		var along := p - last
 		figures_bar(figures, last + out, p + out, wide, along.length() * 1.16)
 		last = p

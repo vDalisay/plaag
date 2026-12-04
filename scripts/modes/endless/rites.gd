@@ -1125,7 +1125,7 @@ func _draw(delta: float) -> void:
 				continue
 			# Smaller while the Lead Rat is where it hangs.
 			var clear := smoothstep(2.0, 5.5, lead.position.distance_to(s.at + Vector3(0, 0, -3.6)))
-			var board_at := s.at + Vector3(-3.4 * art._skies, tall + 0.4 * zoom, -2.6 * zoom)
+			var board_at := s.at + Vector3(-4.3 * art._skies, tall + 0.3 * zoom, -2.4 * zoom)
 			var scale_ := zoom * lerpf(0.68, 1.0, clear)
 			if falls:
 				var step_ := mini(6, floori((1.2 - s.left) * 12.0))
@@ -1135,7 +1135,7 @@ func _draw(delta: float) -> void:
 				toppling.append(s.cell)
 			else:
 				s.sign_.stand(board_at, camera, scale_, 0.42 if s.state == "failed" else 0.0)
-			figures.bar("pole", s.at + Vector3(-2.9 * art._skies, 0, -1.8), board_at, 0.17)
+			figures.bar("pole", s.at + Vector3(-3.7 * art._skies, 0, -1.8), board_at, 0.17)
 	for cell: Vector2i in scene.chunks:
 		if not ruins.has(cell):
 			continue

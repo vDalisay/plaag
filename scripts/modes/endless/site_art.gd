@@ -36,7 +36,7 @@ func turn() -> void:
 
 func begin(camera: Camera3D) -> void:
 	# From far up they are drawn a little larger, so that they stay places.
-	_skies = 1.0 + 0.32 * smoothstep(34.0, 70.0, camera.size)
+	_skies = 1.0 + 0.45 * smoothstep(34.0, 70.0, camera.size)
 
 
 func _put(key: String, at: Vector3, local := Vector3.ZERO, turn_ := Basis.IDENTITY, grow := 0.0) -> void:
@@ -120,6 +120,8 @@ func _rock(beat: int, far: float) -> Basis:
 func _altar(s: RefCounted, beat: int, calm: bool) -> void:
 	if s.state == "gone":
 		return
+	if s.state == "pays":
+		rites._draw_offerings(s, calm)
 	# The Adults land on the slab as drawn, so this one never grows.
 	_put("altar", s.at, Vector3.ZERO, Basis.IDENTITY, 1.0)
 	var lit := 4 if s.state in ["pays", "reward", "takes"] else floori(s.progress * 4.99)

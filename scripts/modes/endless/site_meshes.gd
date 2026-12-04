@@ -232,7 +232,7 @@ static func _brood(k: Knife, hurt: bool) -> void:
 	# What is laid in it.
 	var heap := Knife.Hide.new([xf * Vector3(-2.0, 1.9, 0), xf * Vector3(-0.8, 2.4, 0), xf * Vector3(0.9, 2.5, 0.1), xf * Vector3(2.4, 2.3, 0)], [Vector2(0.9, 0.9), Vector2(1.25, 0.8), Vector2(1.25, 0.75), Vector2(0.8, 0.5)], 0.0, 2)
 	k.skin(k.dark, heap, 10, INK)
-	var pups := [[0.1, 3.35, 0.45, 0.6, 0.66], [1.0, 3.22, -0.35, 2.4, 0.60], [1.25, 3.25, 0.75, -0.5, 0.64], [2.0, 3.15, 0.1, 1.3, 0.55], [0.35, 3.40, -0.60, 3.6, 0.54]]
+	var pups := [[0.1, 3.40, 0.40, 0.6, 0.90], [1.05, 3.25, -0.40, 2.4, 0.82], [1.35, 3.30, 0.75, -0.5, 0.86], [2.15, 3.15, 0.05, 1.3, 0.72]]
 	for q: Array in pups:
 		_pup(k, xf * Vector3(q[0], q[1], q[2]), yaw * Vector3(cos(q[3]), 0.12, sin(q[3])), Vector3.UP, q[4])
 	_pup(k, near * Vector3(0.85, 2.45, 0.35), yaw * Vector3(0.15, -1, 0.25), (yaw * Vector3(0, 0.2, 1)).normalized(), 0.62)
@@ -244,7 +244,7 @@ static func _brood(k: Knife, hurt: bool) -> void:
 	var mid := brow.lerp(far * Vector3(-0.40, 4.1, 0), 0.50) + yaw * Vector3(0.18, -0.52, 0)
 	var wide := yaw * Vector3(0.65, 0, -0.75)
 	for s: float in [-1.0, 1.0]:
-		k.sliver(mid + wide * s * 0.10 + Vector3.DOWN * 0.18, mid + wide * s * 0.95 + Vector3.UP * (0.35 + 0.1 * s), 0.20, face, RED)
+		k.sliver(mid + wide * s * 0.10 + Vector3.DOWN * 0.18, mid + wide * s * 1.05 + Vector3.UP * (0.42 + 0.1 * s), 0.30, face, RED)
 		k.sliver(mid + wide * s * 0.30 + Vector3.DOWN * 0.02 + face * 0.06, mid + wide * s * 0.60 + Vector3.UP * 0.12 + face * 0.06, 0.06, face)
 	for s: float in [-0.17, 0.17]:
 		var out := wide * s
@@ -326,7 +326,7 @@ static func _carrion(k: Knife, hurt: bool) -> void:
 	k.plate(k.dark, lid, Transform3D(Basis(Vector3.RIGHT, -0.75) * Basis(Vector3.BACK, -0.55), Vector3(1.5, 0.2, 1.8)), 0.2, INK)
 	k.sliver(Vector3(1.7, 0.8, 1.75), Vector3(2.5, 1.7, 0.7), 0.07, Vector3(0, 0.8, 1))
 	k.sliver(Vector3(1.75, 1.55, 1.1), Vector3(2.45, 1.1, 1.2), 0.07, Vector3(0, 0.8, 1))
-	_skull(k, at * Vector3(-0.08, 2.55, 0.55), Vector3(0.1, 0.10, 1), 0.46)
+	_skull(k, at * Vector3(-0.08, 2.55, 0.55), Vector3(0.1, 0.10, 1), 0.66)
 	k.pale.tube([at * Vector3(0, 2.1, 0.35), at * Vector3(0.05, 1.5, 0.5), at * Vector3(0, 0.6, 0.45)], [0.30, 0.46, 0.28], LINEN, 8)
 	for i in 4:
 		k.sliver(at * Vector3(-0.42, 1.95 - 0.36 * i, 0.82), at * Vector3(0.40, 1.80 - 0.36 * i, 0.82), 0.05, Vector3.BACK, INK)
@@ -336,7 +336,7 @@ static func _carrion(k: Knife, hurt: bool) -> void:
 		for f in 3:
 			k.pale.tube([hand, hand + Vector3(s * 0.22, 0.10 - 0.12 * f, 0.18)], [0.08, 0.02], BONE, 4)
 	# The beast's own skull, at the foot of its ribs.
-	_skull(k, Vector3(-2.2, 0.75, 2.05), Vector3(-0.35, 0.25, 1), 0.78)
+	_skull(k, Vector3(-2.2, 0.75, 2.05), Vector3(-0.35, 0.25, 1), 0.98)
 	_skull(k, Vector3(0.65, 0.42, 2.45), Vector3(0.3, 0.3, 1), 0.36)
 	_crow(k, Vector3(1.75, 5.1, 0.5), 0.75, false, -1.0)
 	if not hurt:
@@ -497,12 +497,12 @@ static func _frenzy(k: Knife, hurt: bool, shut: float) -> void:
 		if hurt and s > 0.0:
 			mid = root.lerp(mid, 0.45)
 			tip = root.lerp(mid, 1.15)
-		k.pale.tube([root, root.lerp(mid, 0.6) + Vector3.UP * 0.18, mid, mid.lerp(tip, 0.55) + xf.basis.x * 0.06, tip], [0.36, 0.40, 0.38, 0.27, 0.04 if not (hurt and s > 0.0) else 0.30], BONE, 7)
-		k.sliver(root.lerp(mid, 0.55) + front * 0.36 + Vector3.UP * 0.08, mid.lerp(tip, 0.7) + front * 0.32, 0.07, front, INK)
+		k.pale.tube([root, root.lerp(mid, 0.6) + Vector3.UP * 0.18, mid, mid.lerp(tip, 0.55) + xf.basis.x * 0.06, tip], [0.44, 0.54, 0.52, 0.38, 0.04 if not (hurt and s > 0.0) else 0.34], BONE, 7)
+		k.sliver(root.lerp(mid, 0.75) + front * 0.52 + Vector3.UP * 0.08, mid.lerp(tip, 0.7) + front * 0.42, 0.06, front, INK)
 		var l0 := xf * Vector3(3.2 - 0.1 * s, 2.4 + 0.75 * s1, z)
 		var l1 := xf * Vector3(3.75 - 0.1 * s, 3.2 + 0.8 * s1, z)
 		var l2 := xf * Vector3(3.35 - 0.16 * s, 4.15 + 0.5 * s1 - 0.12 * s, z)
-		k.pale.tube([l0, l1, l1.lerp(l2, 0.55), l2], [0.30, 0.30, 0.22, 0.04], BONE, 6)
+		k.pale.tube([l0, l1, l1.lerp(l2, 0.55), l2], [0.36, 0.40, 0.30, 0.04], BONE, 6)
 		k.sliver(l0.lerp(l1, 0.5) + front * 0.28, l1.lerp(l2, 0.7) + front * 0.24, 0.05, front, INK)
 	for q: Array in [[0.05, 4.1, 0.95, 0.6, -0.35], [-0.35, 3.25, 1.05, 0.65, -0.25], [0.95, 1.95, 0.85, 0.05, 0.62], [0.35, 1.75, 1.0, 0.10, 0.6], [1.6, 2.1, 0.75, -0.02, 0.55]]:
 		var at := xf * Vector3(q[0], q[1], q[2])
@@ -512,8 +512,8 @@ static func _frenzy(k: Knife, hurt: bool, shut: float) -> void:
 	k.dark.gem(nose, (front + xf.basis.x).normalized(), 0.34, INK)
 	k.sliver(nose + front * 0.28 + xf.basis.x * 0.02, nose + front * 0.22 + xf.basis.x * 0.30 + Vector3.UP * 0.12, 0.10, front, RED)
 	var eye := xf * Vector3(-0.95, 4.30, 1.13)
-	k.sliver(eye + xf.basis * Vector3(-0.55, -0.30, 0.05), eye + xf.basis * Vector3(0.65, 0.42, 0.0), 0.36, front)
-	k.marks.gem(eye + front * 0.05, front.normalized(), 0.30, RED)
+	k.sliver(eye + xf.basis * Vector3(-0.55, -0.30, 0.05), eye + xf.basis * Vector3(0.80, 0.52, 0.0), 0.52, front)
+	k.marks.gem(eye + front * 0.06, front.normalized(), 0.40, RED)
 	k.sliver(eye + xf.basis * Vector3(-0.75, -0.05, 0.12), eye + xf.basis * Vector3(0.75, 0.75, 0.05), 0.15, front, INK)
 	for e: Array in [[0.7, 1.0], [-0.6, 0.85]]:
 		var root := xf * Vector3(-1.75, 3.6, e[0])

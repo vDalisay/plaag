@@ -16,7 +16,7 @@ const SLOTS := {
 	"move/tile0": 6, "move/tile1": 6, "move/tile2": 6, "move/link": 40, "move/slam0": 14, "move/slam1": 14, "move/slam2": 14, "move/slam3": 14,
 }
 const SMALL := ["hanged", "dead", "dead1", "crow", "crow1", "stake", "stake1", "stake_down", "candle0", "candle1", "candle2", "candle_out", "veil"]
-## Casts a shadow on the page.
+## Too low, or too hot, to cast a shadow.
 const LOW := ["fire", "smoke", "bed", "candle", "veil", "move/"]
 
 static var _cut := {}               # pool -> Knife, cut and not yet inked

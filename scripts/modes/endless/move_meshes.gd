@@ -274,7 +274,7 @@ static func _shade(k: Knife, f: int) -> void:
 ## A joint of the tail, one long along Z.
 static func _link(k: Knife) -> void:
 	k.pale.tube([Vector3(0, 0, 0.5), Vector3(0, 0, 0.2), Vector3(0, 0, -0.42)], [0.46, 0.52, 0.46], BONE, 6)
-	k.marks.tube([Vector3(0, 0, -0.38), Vector3(0, 0, -0.52)], [0.54, 0.54], INK, 6)
+	k.marks.tube([Vector3(0, 0, -0.42), Vector3(0, 0, -0.54)], [0.52, 0.52], INK, 6)
 
 
 ## Twice round whatever it caught, and the tip of it.
