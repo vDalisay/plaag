@@ -75,7 +75,8 @@ static func show_bar(tree: SceneTree, marks: Control) -> bool:
 	var closest: Node = null
 	var best := INF
 	for ward: Node in tree.get_nodes_in_group("raid_boss"):
-		if ward.meter.is_dead():
+		# A Ward's meter or foe is freed a frame before the Ward leaves the group.
+		if not is_instance_valid(ward.meter) or ward.meter.is_dead() or not is_instance_valid(ward.foe):
 			continue
 		var distance: float = ward.foe.global_position.distance_squared_to(ward.game._rat.position)
 		if ward.active:

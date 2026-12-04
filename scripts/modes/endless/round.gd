@@ -90,6 +90,14 @@ var hunters := preload("res://scripts/modes/endless/bosses/roster.gd").new()
 
 ## Endless draws the town in four inks only: black, cream, red and FOURTH_INK.
 const FOURTH_INK := Color("6b6157")
+## A run starts in the town's full colour and drains to the four inks as the dead,
+## people and Prey together, reach INK_DEATHS; it never comes back within the run.
+## Our red, the crown and the enemy ink stay as they are throughout.
+const INK_DEATHS := 50.0
+## The most the drain moves in a second, so a burst of deaths still fades in.
+const INK_RATE := 0.3
+var ink_drain := 0.0
+var _ink_page: ShaderMaterial
 
 func _enter_tree() -> void:
 	Run.select_mode("endless")
@@ -243,6 +251,7 @@ func _advance_chunk() -> void:
 func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
 	super(delta)
+	_drain_colour(delta)
 	if streaming and DisplayServer.get_name() != "headless":
 		squares.cover_camera(self)
 	if profile_frames:
@@ -837,7 +846,13 @@ func _use_four_inks() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fourth-ink="):
 			fourth = Color(arg.trim_prefix("--fourth-ink="))
-	page.set_shader_parameter("palette_mix", 1.0)
+	ink_drain = 0.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--ink-drain="):
+			ink_drain = clampf(float(arg.trim_prefix("--ink-drain=")), 0.0, 1.0)
+	_ink_page = page
+	page.set_shader_parameter("palette_mix", ink_drain)
+	page.set_shader_parameter("pal_keys", 1.0)
 	page.set_shader_parameter("pal_fourth", fourth)
 	# A weak vignette in the tone: a strong one kept a cream pool fixed on the
 	# Lead Rat with tier edges sliding through the town as it moved.
@@ -848,6 +863,20 @@ func _use_four_inks() -> void:
 	page.set_shader_parameter("pal_edge", edge)
 	EnemyInk.print_on(page)
 	tree_exiting.connect(EnemyInk.lift.bind(page))
+
+
+## The dead so far, people and Prey together: what drains the colour.
+func deaths() -> int:
+	return (director.dead_count if director != null else 0) + prey.eaten
+
+
+func _drain_colour(delta: float) -> void:
+	if _ink_page == null or ink_drain >= 1.0:
+		return
+	var target := clampf(float(deaths()) / INK_DEATHS, 0.0, 1.0)
+	if target > ink_drain:
+		ink_drain = move_toward(ink_drain, target, delta * INK_RATE)
+		_ink_page.set_shader_parameter("palette_mix", ink_drain)
 
 
 ## Darkens the swarm's fur so the Colony prints in black ink in the four-ink pass.

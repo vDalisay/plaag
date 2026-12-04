@@ -50,6 +50,9 @@ group_uniforms Palette;
 // Four-ink mode (Endless): every pixel becomes black, cream, red or one fourth ink.
 // 0 = off (the default, so other modes are untouched).
 uniform float palette_mix : hint_range(0.0, 1.0) = 0.0;
+// 1: our red and the enemy ink print in their inks at any palette_mix (Endless drains
+// its colour over a run; these stay as they are).
+uniform float pal_keys : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 pal_black : source_color = vec4(0.071, 0.055, 0.051, 1.0);
 uniform vec4 pal_cream : source_color = vec4(0.851, 0.796, 0.678, 1.0);
 uniform vec4 pal_red : source_color = vec4(0.561, 0.106, 0.082, 1.0);
@@ -214,7 +217,7 @@ void fragment() {
 	}
 
 	// ---- four inks: tone tiers joined by world-pinned diagonal hatching
-	if (palette_mix > 0.001) {
+	if (palette_mix > 0.001 || pal_keys > 0.5) {
 		// Tone from the page before Decay and its burnt margin (a screen-fixed edge cutting the
 		// paper's mottling into tiers would crawl), then a smooth vignette and the ink.
 		// Decay's browning would sink every tier at once, so it only deepens the shade a little.
@@ -238,7 +241,7 @@ void fragment() {
 		float cool = max(scene.g, scene.b);
 		float is_enemy = step(0.035, cool) * step(scene.r, cool * 0.13) * step(scene.b * 0.8, scene.g) * step(ink, 0.5);
 		inked = mix(inked, pal_enemy.rgb, is_enemy);
-		color = mix(color, inked, palette_mix);
+		color = mix(color, inked, max(palette_mix, max(is_red, is_enemy) * pal_keys));
 	}
 
 	ALBEDO = mix(scene, color, effect_mix);

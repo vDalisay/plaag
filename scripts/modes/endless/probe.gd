@@ -151,6 +151,16 @@ func _ready() -> void:
 			get_tree().root.set_meta(&"menu_film", true)
 			get_tree().root.add_child.call_deferred(film)
 		return
+	if args.has("--drain-film") and not get_tree().root.has_meta(&"drain_film"):
+		get_tree().root.set_meta(&"drain_film", true)
+		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()
+		drain_film.game = game
+		game.add_child.call_deferred(drain_film)
+	if args.has("--nest-acts") and not get_tree().root.has_meta(&"nest_acts"):
+		get_tree().root.set_meta(&"nest_acts", true)
+		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()
+		acts.game = game
+		game.add_child.call_deferred(acts)
 	if Array(args).any(func(a): return a.begins_with("--nest-film")):
 		set_process(false)
 		if not get_tree().root.has_meta(&"nest_film"):

@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GD = os.path.join(HERE, '..', '..', '..', '..', '..', '..', '..', 'scripts', 'modes', 'endless', 'nest_upgrades.gd')
 
 BASE = [14, 1017, 52, 4926, 10, 6146, 4261, 1099, 9268, 11, 13, 15, 8, 11, 14, 6, 12, 8]
-FULL = None   # filled from FULL_BONES below when the bot runs are in
+FULL = [2674, 8686, 7492, 8093, 6148, 1585, 6685, 9369, 8576, 2047, 5818, 9213, 3884, 5839, 1217, 5689, 889, 2124]
 
 
 def upgrades():
@@ -74,5 +74,5 @@ def main(full):
 
 if __name__ == '__main__':
     import sys
-    full = [int(v) for v in sys.argv[1:]] if len(sys.argv) > 1 else BASE
+    full = [int(v) for v in sys.argv[1:]] if len(sys.argv) > 1 else FULL
     main(full)
