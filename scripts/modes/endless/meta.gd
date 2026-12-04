@@ -17,7 +17,6 @@ var balance: Label
 var buttons := {}
 
 func _ready() -> void:
-	Run.select_mode("endless")
 	theme = UiKit.theme()
 	color = UiKit.PARCHMENT
 	var center := CenterContainer.new()

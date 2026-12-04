@@ -68,11 +68,9 @@ static func has(prop: String) -> bool:
 
 
 static func mesh(prop: String) -> ArrayMesh:
-	var calm := Run.mode == "endless"
-	var key := prop + ("_calm" if calm else "")
-	if not _made.has(key):
-		_made[key] = _build(prop, calm)
-	return _made[key]
+	if not _made.has(prop):
+		_made[prop] = _build(prop, true)
+	return _made[prop]
 
 
 ## Redraws a kit tree. Its crown leans to the back of the page, so it is not turned.

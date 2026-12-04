@@ -53,18 +53,19 @@ var _crowd_centre := Vector3.ZERO
 var _gait := 0.0
 
 
-## Same entry point as Townsperson.setup(): walk speed * the Year's speed.
-func setup(type_def: TownsfolkDef, year_entry: YearEntry) -> void:
+## Same entry point as Townsperson.setup(): the walk speed.
+func setup(type_def: TownsfolkDef) -> void:
 	def = type_def
 	if def != null:
-		walk_speed = def.walk_speed * (year_entry.speed_mult if year_entry != null else 1.0)
+		walk_speed = def.walk_speed
 
 
 func _ready() -> void:
-	# In Endless a cat is one of the Prey, so that it can be hurt and die.
-	if Run.mode == "endless" and get_tree().current_scene.get("prey") != null:
+	# A cat is one of the Prey, so that it can be hurt and die.
+	var scene := get_tree().current_scene
+	if scene != null and scene.get("prey") != null:
 		set_physics_process(false)
-		get_tree().current_scene.prey.adopt(self)
+		scene.prey.adopt(self)
 		return
 	add_to_group("cats")
 	if rng_seed == 0:

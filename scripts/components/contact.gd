@@ -1,4 +1,4 @@
-## Endless: someone who fights hurts the Lead Rat by touch. A short wind-up that
+## Someone who fights hurts the Lead Rat by touch. A short wind-up that
 ## shows, then the jab, if it is still there; the Lead Rat is thrown back and its
 ## usual invulnerability follows. Those who hold a rank also stand in its way,
 ## unless a Surge comes with its rats.
@@ -27,8 +27,7 @@ func _init(of: Node3D, touch_reach: float, block: float) -> void:
 
 
 static func applies(node: Node) -> bool:
-	var run := node.get_node_or_null("/root/Run")
-	return run != null and run.get("mode") == "endless"
+	return node.get_node_or_null("/root/Run") != null
 
 
 func winding() -> bool:

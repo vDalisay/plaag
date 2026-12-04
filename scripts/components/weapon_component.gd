@@ -35,7 +35,7 @@ signal struck(point: Vector3, hits: int)
 @export var weapon: WeaponDef
 ## The host turns attacks on and off (only the FIGHT band attacks).
 var enabled := true
-## Wind-up length factor (infected people are slower, later Years faster).
+## Wind-up length factor (infected people are slower).
 var windup_multiplier := 1.0
 
 var _props: Props
@@ -200,7 +200,7 @@ func _live_rats() -> Array[Node3D]:
 func _stomp() -> int:
 	var c := _colony()
 	if c != null and c.has_method("hit_rats_in_circle"):
-		var damage := maxf(1.5, weapon.damage) if Run.mode == "endless" else weapon.damage
+		var damage := maxf(1.5, weapon.damage)
 		return c.hit_rats_in_circle(_point, weapon.radius, weapon.kills_pups_only, damage, _origin, "stomp")
 	var hits := 0
 	for r in _live_rats():
@@ -470,7 +470,7 @@ class FirePatch extends DangerZone:
 			_inside[id] = float(_inside.get(id, 0.0)) + delta
 			if _inside[id] > burn_delay and not _burned.has(id) and r.has_method("hit"):
 				_burned[id] = true
-				if r is LeadRat and Run.mode == "endless":
+				if r is LeadRat:
 					r.hit(1.5, global_position, "fire")
 				else:
 					r.call("hit", 1.0)

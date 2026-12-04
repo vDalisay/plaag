@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0006 and ADR-0007 (the swarm and Surge stay; the Candle loop was removed)
 ---
 
 # Be My Horde swarm inside Astro Prospector Rounds

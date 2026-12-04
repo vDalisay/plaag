@@ -1,5 +1,7 @@
 # Plaag: horde build plan (M8–M13)
 
+> **Superseded (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). This document describes the removed Candle game (Districts, Rounds, the Candle, Years, the Outcry, the Upgrade Tree and the Scroll Map) and is kept as history; the last code with it is the git tag `pre-one-game-removal`.
+
 This plan rebuilds the prototype into the Be My Horde × Astro Prospector design
 from [game_concept.md](game_concept.md) (the 2026-11-28 decisions). The reasons
 are in [ADR 0001](adr/0001-horde-swarm-with-candle-rounds.md), and terms are in

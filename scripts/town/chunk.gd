@@ -88,14 +88,13 @@ func build_house(slot: int) -> void:
 		MeshBatcher.merge(tower)
 
 
-# Assemble and batch the Merchant District modules once per Year stage. Reuse
+# Assemble and batch the merchant-row modules once per look stage. Reuse
 # their meshes on streamed lots while keeping each door and resident independent.
 static var _merchant_fronts := {}
 
 
 func warm_merchant_front() -> void:
-	# Endless lays drawn slates, so the two kinds are kept apart.
-	var kept := Vector2i(visual_stage, int(Run.mode == "endless"))
+	var kept := visual_stage
 	if _merchant_fronts.has(kept):
 		return
 	var rng := RandomNumberGenerator.new()
@@ -107,7 +106,7 @@ func warm_merchant_front() -> void:
 	MeshBatcher.merge(model)
 	var parts: Array = []
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if kept.y and mi.material_override in kit.roof_slates():
+		if mi.material_override in kit.roof_slates():
 			parts.append([_slated(mi.mesh, info.pitch), _slate_ink()])
 		else:
 			parts.append([mi.mesh, mi.material_override])
@@ -148,7 +147,7 @@ static func _slate_ink() -> ShaderMaterial:
 
 func _build_merchant_front(pos: Vector3, yaw: float, slot: int) -> void:
 	warm_merchant_front()
-	var info: Dictionary = _merchant_fronts[Vector2i(visual_stage, int(Run.mode == "endless"))]
+	var info: Dictionary = _merchant_fronts[visual_stage]
 	var root := _k.node(self, pos, yaw)
 	for part: Array in info.parts:
 		var mi := MeshInstance3D.new()
@@ -422,8 +421,7 @@ func _place_yard_mesh() -> void:
 		_yard_parts.free()
 		_yard_parts = null
 	var yard := MeshInstance3D.new()
-	if Run.mode == "endless":
-		yard.name = "Yard"
+	yard.name = "Yard"
 	yard.mesh = _yard_meshes[kind]
 	yard.position = origin
 	yard.rotation.y = PI if facing < 0 else 0.0

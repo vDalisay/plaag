@@ -8,8 +8,8 @@
 ## safe to call twice: a call while one is running is ignored (go() returns
 ## false). GUI input is disabled meanwhile; autoloads get _input after the
 ## scene, so screens with their own _input also check is_busy().
-## Run.open_tree() / open_map() / start_round() and the title / tree screens
-## route their scene changes through here when the autoload exists.
+## Run.open_nest() / start_round() and the title and Nest screens route their
+## scene changes through here when the autoload exists.
 ## Without a window (headless) it changes the scene at once.
 extends CanvasLayer
 
