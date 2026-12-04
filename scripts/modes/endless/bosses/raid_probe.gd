@@ -132,12 +132,37 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 	seed(game.world_seed)
 	game.church.next = 4
 	game._spawner._next_hunt = INF
+	game.escort_at = INF
 	game.next_hand = INF
+	game.choice_after = INF
+	game.requests.clear()
 	game.rites.paused = true
+	game.rites.movement.offered = true
 	game._rat.bot_mode = false
 	probe.add_child(self)
 	process_mode = PROCESS_MODE_PAUSABLE
 	game._rat.hurt.connect(_wounded)
+	game.director.round_ended.connect(_on_round_ended)
+
+
+func _on_round_ended(_reason: String) -> void:
+	if ending:
+		return
+	if foe:
+		_finish(false)
+		return
+	ending = true
+	for key: String in ["move_right", "move_left", "move_up", "move_down", "surge"]:
+		Input.action_release(key)
+	var root := get_tree().root
+	root.set_meta("raid_failed", true)
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	if queue.is_empty():
+		get_tree().quit(1)
+	else:
+		root.set_meta("raid_queue", queue)
+		get_tree().reload_current_scene.call_deferred()
 
 
 func _wounded(_hp: float) -> void:
@@ -226,7 +251,7 @@ func _physics_process(delta: float) -> void:
 	var to: Vector3 = raid.bait()
 	if not raid.active and which == "reliquary":
 		to = foe.bait()
-	elif not raid.active and which == "bell":
+	elif not raid.active and which == "bell" and is_instance_valid(foe.ringer):
 		to = foe.ringer.global_position
 	if pursuit:
 		var road := snappedf(square.z, 28.0)
@@ -310,8 +335,10 @@ func _finish(won: bool) -> void:
 	var root := get_tree().root
 	if not won:
 		root.set_meta("raid_failed", true)
+	get_tree().paused = false
+	Engine.time_scale = 1.0
 	if queue.is_empty():
 		get_tree().quit(int(root.has_meta("raid_failed")))
 	else:
-		get_tree().root.set_meta("raid_queue", queue)
+		root.set_meta("raid_queue", queue)
 		get_tree().reload_current_scene.call_deferred()

@@ -241,8 +241,13 @@ func exercise() -> void:
 	await wait_seconds(0.1)
 	check(scene.rerolls == 1, "Keyboard reroll")
 	await capture_frame("picker_normal")
-	var picked: String = picker.offers[0].id
-	await key(KEY_1)
+	# Keep Gnaw and Surge Reach out of the random picks so the Drumbeat weight check below is deterministic.
+	var first_i := 0
+	while first_i < picker.offers.size() and picker.offers[first_i].id in ["gnaw", "reach"]:
+		first_i += 1
+	var picked: String = picker.offers[first_i].id
+	var keys: Array[Key] = [KEY_1, KEY_2, KEY_3]
+	await key(keys[first_i])
 	await wait_seconds(0.4)
 	check(scene.stacks.has(picked) and not get_tree().paused, "Keyboard choice")
 	scene.director.elapsed += scene.CHOICE_GAP
@@ -253,7 +258,11 @@ func exercise() -> void:
 	right.pressed = true
 	get_viewport().push_input(right, true)
 	check(picker.buttons[1].has_focus(), "Gamepad card navigation")
-	var next_id: String = picker.offers[1].id
+	var second_i := 1
+	while picker.offers[second_i].id in ["gnaw", "reach"]:
+		get_viewport().push_input(right, true)
+		second_i = (second_i + 1) % picker.offers.size()
+	var next_id: String = picker.offers[second_i].id
 	var prior := int(scene.stacks.get(next_id, 0))
 	var accept := InputEventJoypadButton.new()
 	accept.button_index = JOY_BUTTON_A
@@ -296,9 +305,8 @@ func exercise() -> void:
 	while int(scene.stacks.get("wave", 0)) < scene.perks.wave.max_stacks:
 		scene._chosen("wave")
 	check(scene.offer_weight(scene.perks.gnaw) > scene.offer_weight(scene.perks.reach), "Drumbeat partner favoured")
-	if not scene.stacks.has("gnaw"):
-		check(not scene.effects.amount("drum"), "Capped Surge Shockwave still needs Gnaw")
-		scene._chosen("gnaw")
+	check(not scene.effects.amount("drum"), "Capped Surge Shockwave still needs Gnaw")
+	scene._chosen("gnaw")
 	check(scene.effects.amount("drum") == 1, "Drumbeat awakened once")
 	# A pouncing build may still be airborne when the stationary wound checks start.
 	scene._rat.leap_left = 0.0

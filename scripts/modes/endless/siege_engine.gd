@@ -98,6 +98,14 @@ func setup(owner_crowd: Node) -> void:
 			["boulder", Meshes.boulder(figures), 8, true], ["barrel", Meshes.barrel(figures), 8, true], ["hive", Meshes.hive(figures), 8, true],
 			["bee", Meshes.bee(figures), 120, false], ["blot", Meshes.blot(figures), 10, false], ["rope", Meshes.rope(figures), 48, false]]:
 		figures.pool(part[0], part[1], part[2], part[3])
+	# Pre-warm landing zones and barrel fire meshes so the first throw does not spike a physics tick.
+	for spec: Array in SHOTS.values():
+		var radius: float = spec[0]
+		var zone: DangerZone = crowd.new_zone(radius)
+		zone.hide()
+		(_zones.get_or_add(radius, []) as Array).append(zone)
+	WeaponComponent.warm_fire_patch(1.7)
+	WeaponComponent.warm_fire_patch(1.35)
 
 
 func late() -> float:
@@ -353,7 +361,9 @@ func _tip(e: Trebuchet, angle: float) -> Vector3:
 
 func _zone(radius: float) -> DangerZone:
 	var free: Array = _zones.get_or_add(radius, [])
-	return free.pop_back() if free.size() else crowd.new_zone(radius)
+	var zone: DangerZone = free.pop_back() if free.size() else crowd.new_zone(radius)
+	zone.show()
+	return zone
 
 
 func _give_back(zone: DangerZone) -> void:
@@ -429,16 +439,33 @@ func _crush(at: Vector3, radius: float, force: float) -> void:
 
 ## A house it comes down on.
 func _batter(at: Vector3, radius: float) -> void:
-	for node: Node in get_tree().get_nodes_in_group("houses"):
-		var house := node as House
-		if house == null or house.visual == null or house.has_meta("broken") or house.door_position.distance_squared_to(at) > 400.0:
-			continue
-		var local := house.visual.global_transform.affine_inverse() * at
-		if absf(local.x) > house._roof_length * 0.5 + radius * 0.5 or absf(local.z) > house._roof_depth * 0.5 + radius * 0.5:
-			continue
-		houses += 1
-		crowd.effects.arms.titan.fell(house)
+	var chunks: Dictionary = crowd.scene.chunks
+	if not chunks.is_empty():
+		var cell: Vector2i = crowd.scene.coordinate_at(at)
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var chunk: Node = chunks.get(cell + Vector2i(dx, dz))
+				if chunk == null:
+					continue
+				for lot: Dictionary in chunk._houses:
+					var house := lot.get("house") as House
+					if _try_batter(house, at, radius):
+						return
 		return
+	for node: Node in get_tree().get_nodes_in_group("houses"):
+		if _try_batter(node as House, at, radius):
+			return
+
+
+func _try_batter(house: House, at: Vector3, radius: float) -> bool:
+	if house == null or house.visual == null or house.has_meta("broken") or house.door_position.distance_squared_to(at) > 400.0:
+		return false
+	var local := house.visual.global_transform.affine_inverse() * at
+	if absf(local.x) > house._roof_length * 0.5 + radius * 0.5 or absf(local.z) > house._roof_depth * 0.5 + radius * 0.5:
+		return false
+	houses += 1
+	crowd.effects.arms.titan.fell(house)
+	return true
 
 
 ## The bees go for whatever leads the rats, and it can outrun them.
