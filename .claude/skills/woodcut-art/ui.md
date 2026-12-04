@@ -34,8 +34,9 @@ Says a value by itself changing shape (ribs, candle, teeth, drops), shown when i
 
 ## A mark that counts and changes (health)
 
-`hud_health.gd` and one script a cut (`health_jaw`, `health_knot`, `health_flea`), parts in `health_parts.gd`, generators `rig.py`, `jaw2.py`, `knot.py`, `flea.py`, `export2.py` beside their work notes. What held:
+`hud_health.gd` and `health_jaw.gd`, parts in `health_parts.gd`, cut by `icon.py` beside the hud2 work notes (with `rig.py` and `look.py` of the art-hud notes). What held:
 
+- An icon, not an illustration. The user found the detailed jaw (fur, hatching, seven-drawing teeth with cracks) "too complex"; the one kept is one black head, one jaw, a red mouth, three to five bone slivers, six bold teeth, two whiskers, at about 100 page units across at 720 lines. Read it at the HUD's real size, not the sheet's.
 - One animal doing one thing, and its body is the count. A row of small equal parts (a tooth a point) is a comb at 31 of 42: draw six or seven big shares and wear each down through six or seven drawings (crack, chip, split, snapped, stump, out). 6 x 7 drawings let every blow at 42 change a drawing.
 - A puppet of parts, each printed once (rim and ink apart), all rims first, then all prints; poses are transforms on 12 fps drawings. Idle, bite, lick and jolt then cost no new prints.
 - Growth makes the parts bigger and adds scars, horns or one more rat; never more small ones.

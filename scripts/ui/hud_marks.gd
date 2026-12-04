@@ -63,6 +63,8 @@ var mark: Control
 var rim: WoundRim
 var _struck_at := -1000
 var _biter: Node
+## Endless: Blight's tail runs along the top; what stands at the top centre stands under it.
+var top_room := 0.0
 
 
 func _init() -> void:
@@ -73,6 +75,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if Run.mode != "endless":
 		return
+	top_room = 14.0
 	rim = WoundRim.new()
 	add_child(rim)
 	mark = HudHealth.make()
@@ -124,8 +127,8 @@ func count_target(kind: String) -> Vector2:
 
 
 func bottom_of_top() -> float:
-	# In Endless the Candle stands there too.
-	return (112.0 if _boss_alpha > 0.0 or mark != null else 24.0) * UNIT
+	# In Endless the health mark stands there too, and Blight's tail along the top.
+	return (112.0 if _boss_alpha > 0.0 or mark != null else 24.0) * UNIT + top_room
 
 
 func _process(delta: float) -> void:
@@ -185,7 +188,7 @@ func _draw_boss() -> void:
 	var w := 31.0 * HEAD
 	var track := 190.0 * UNIT
 	var gap := 18.0 * UNIT
-	var at := Vector2((size.x - w - gap - track) * 0.5, 34.0 * UNIT)
+	var at := Vector2((size.x - w - gap - track) * 0.5, 34.0 * UNIT + top_room)
 	var face := at - Vector2(31, 35) * (head - HEAD) * 0.5
 	if boss_open and not UiKit.reduce_motion() and fmod(_t, 0.5) < 0.25:
 		face.x += 1.5

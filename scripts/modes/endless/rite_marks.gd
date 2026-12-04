@@ -5,6 +5,8 @@ extends Control
 ## At 720 lines.
 const INSET := Vector2(54, 52)
 const APART := 74.0
+## Further from the top edge, under Blight's tail.
+const TOP := 18.0
 
 var rites: Node3D
 var offering_heads := {}  # Leading live Adult on each side of the slab, at this drawing.
@@ -51,7 +53,7 @@ func _draw() -> void:
 			continue
 		var middle := size * 0.5
 		var dir := (p - middle).normalized()
-		var half := middle - INSET * u
+		var half := middle - INSET * u - Vector2(0.0, TOP * u if dir.y < 0.0 else 0.0)
 		var tip := middle + dir * minf(half.x / maxf(0.001, absf(dir.x)), half.y / maxf(0.001, absf(dir.y)))
 		tip = _clear(tip, taken, u)
 		if not tip.is_finite():
@@ -70,10 +72,10 @@ func _draw() -> void:
 
 ## Beside the counts in the corners, and under what stands at the top.
 func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
-	var rim := Rect2(INSET * u, size - 2.0 * INSET * u)
+	var rim := Rect2(INSET * u + Vector2(0.0, TOP * u), size - 2.0 * INSET * u - Vector2(0.0, TOP * u))
 	var height := size.y
 	var zones := [
-		Rect2(0, 0, 0.39 * height, 0.34 * height),  # the health mark and its figure
+		Rect2(0, 0, 0.27 * height, 0.17 * height),  # the health mark and its figure
 		Rect2(0, height * 0.80, 0.27 * height, 0.2 * height),
 		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),
 		Rect2(size.x * 0.5 - height * 0.22, 0, height * 0.44, height * 0.12),

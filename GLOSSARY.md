@@ -163,7 +163,7 @@ A drifting puff of plague that appears during a **Prospect** Round. The **Lead R
 _Avoid_: Ring, orb, power-up
 
 **Blight**:
-The meter in **Endless** that fills with Pestilence. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
+The meter in **Endless** that fills with Pestilence, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
 _Avoid_: XP, experience, level bar
 
 **Perk**:
@@ -348,5 +348,5 @@ The rats' warren under the city, where Bones buy lasting upgrades between **Endl
 _Avoid_: Shop, meta menu, hub
 
 **Candle**:
-The Round's timer, which burns down at a fixed rate. In **Endless** it is the wait for the next **Exterminator**. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
+The Round's timer, which burns down at a fixed rate. In **Endless** it is the wait for the next **Exterminator**, and Endless does not show it: it runs unseen and the announcement tells of the arrival. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
 _Avoid_: Timer, clock, bell, wax
