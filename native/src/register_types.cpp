@@ -7,6 +7,8 @@
 #include <godot_cpp/godot.hpp>
 
 #include "colony_sim.h"
+#include "street_walk.h"
+#include "street_pose_buffer.h"
 
 using namespace godot;
 
@@ -15,6 +17,9 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 		return;
 	}
 	GDREGISTER_CLASS(ColonySim);
+	GDREGISTER_CLASS(StreetWalker);
+	GDREGISTER_CLASS(StreetWalk);
+	GDREGISTER_CLASS(StreetPoseBuffer);
 }
 
 void uninitialize_plaag_native(ModuleInitializationLevel p_level) {

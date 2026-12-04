@@ -630,29 +630,10 @@ func _physics_process(delta: float) -> void:
 	var behind := view.grow(KEEP_BEHIND)
 	var drawn_view := view.grow(4.0)
 	minds.prepare_room(delta)
-	for p: Person in people.duplicate():
-		if p.state == Person.AWAY:
-			continue
-		if p.held:
-			if redraw and p.held_pose >= 0:
-				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
-			continue
-		if (_tick + p.order) % THINK == 0:
-			minds.think(p, delta * THINK)
-			if p.state == Person.AWAY:
-				continue
-			_resolve(p)
-			var flat := Vector2(p.position.x, p.position.z)
-			if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT and p.state != Person.POST:
-				var away := p.position - lead.position
-				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
-					far.append(p)
-		if p.velocity != Vector3.ZERO:
-			p.position += p.velocity * delta
-		if bosses.size() > 0:
-			minds.make_room(p, delta)
-		if redraw and drawn_view.has_point(Vector2(p.position.x, p.position.z)):
-			_draw_person(p, pose_clock)
+	# Decisions may withdraw or recruit a person. Keep this tick's original order.
+	var room := minds.make_room.bind(delta) if not bosses.is_empty() else Callable()
+	minds.walk.advance(people.duplicate(), delta, _tick, THINK, _decide.bind(delta * THINK, behind, kept, far),
+			room, redraw, drawn_view, _draw_person.bind(pose_clock), _draw_held)
 	_stand_in_the_way(delta)
 	for p in far:
 		leave(p)
@@ -678,6 +659,23 @@ func _physics_process(delta: float) -> void:
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
 	ticks += 1
+
+
+func _draw_held(p: Person) -> void:
+	if p.held_pose >= 0:
+		figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
+
+
+func _decide(p: Person, interval: float, behind: Rect2, kept: Rect2, far: Array[Person]) -> void:
+	minds.think(p, interval)
+	if p.state == Person.AWAY:
+		return
+	_resolve(p)
+	var flat := Vector2(p.position.x, p.position.z)
+	if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT and p.state != Person.POST:
+		var away := p.position - lead.position
+		if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
+			far.append(p)
 
 
 ## The Lead Rat is dead: everyone left in the street holds up what they have.

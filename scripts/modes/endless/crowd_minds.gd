@@ -7,7 +7,6 @@ extends RefCounted
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Paths := preload("res://scripts/modes/endless/crowd_paths.gd")
 const Doors := preload("res://scripts/modes/endless/crowd_doors.gd")
-const DIRS := [0.0, 0.61, -0.61, 1.22, -1.22, 1.83, -1.83]
 const WARN_REACH := 6.5
 const LINE_FAR := 8.5           # the Watch first stands this far from the Lead Rat
 const LINE_NEAR := 4.6
@@ -29,7 +28,7 @@ var threat := Vector3.ZERO      # where the Lead Rat is about to be
 var unstuck := 0
 var helped_off := 0
 var _boss_cells := {}
-var _cells := {}                # metre cell -> who stands there
+var walk := StreetWalk.new()
 var _cells_left := 0.0
 var _look_left := 0.0
 var _alarms := 0
@@ -46,16 +45,12 @@ func tick(delta: float) -> void:
 	threat = lead.position + (lead.velocity as Vector3) * 0.7
 	paths.refresh(crowd.colony.nav, lead.position, delta)
 	doors.tick(delta)
+	var nav: NavField = crowd.colony.nav
+	walk.set_walls(nav._solid, nav.bounds.position, Vector2i(nav.w_cols, nav.w_rows), NavField.WALL_CELL)
 	_cells_left -= delta
 	if _cells_left <= 0.0:
 		_cells_left = 0.1
-		_cells.clear()
-		for p: Person in crowd.people:
-			var cell := Vector2i(floori(p.position.x), floori(p.position.z))
-			if _cells.has(cell):
-				_cells[cell].append(p)
-			else:
-				_cells[cell] = [p]
+		walk.refresh_cells(crowd.people)
 	_look_left -= delta
 	if _look_left > 0.0:
 		return
@@ -149,23 +144,7 @@ func think(p: Person, delta: float) -> void:
 func steer(p: Person, goal: Vector3, speed: float) -> Vector3:
 	if p.detour_left > 0.0:
 		return p.detour * speed
-	var to := goal - p.position
-	to.y = 0.0
-	var far := to.length()
-	if far < 0.12:
-		return Vector3.ZERO
-	var dir := to / far
-	speed *= minf(1.0, far)
-	var nav: NavField = crowd.colony.nav
-	if _open(nav, p.position, dir, minf(1.3, far)):
-		return dir * speed
-	for k in range(1, DIRS.size()):
-		var turned := dir.rotated(Vector3.UP, DIRS[k] * p.side)
-		if _open(nav, p.position, turned, 1.1):
-			if k % 2 == 0:
-				p.side = -p.side
-			return turned * speed
-	return dir * speed
+	return walk.steer(p, goal, speed)
 
 
 func _open(nav: NavField, from: Vector3, dir: Vector3, reach: float) -> bool:
@@ -243,32 +222,9 @@ func _elbow(p: Person) -> void:
 	if p.state in [Person.STEP, Person.SHELTER, Person.REEL]:
 		return
 	var at := p.position
-	var push := Vector3.ZERO
-	var cx := floori(at.x)
-	var cz := floori(at.z)
-	var met := 0
-	for x in range(cx - 1, cx + 2):
-		for z in range(cz - 1, cz + 2):
-			var near: Array = _cells.get(Vector2i(x, z), EMPTY_CELL)
-			for other: Person in near:
-				if other == p:
-					continue
-				var off := at - other.position
-				var d2 := off.x * off.x + off.z * off.z
-				if d2 > ELBOW * ELBOW:
-					continue
-				met += 1
-				if d2 < 0.0004:
-					push += Vector3(0.5, 0, 0).rotated(Vector3.UP, p.order * 2.4)
-				else:
-					var d := sqrt(d2)
-					push += off * ((ELBOW - d) / d)
-			if met > 5:
-				break
-	if met == 0:
+	var push := walk.elbow(p, ELBOW)
+	if push == Vector3.ZERO:
 		return
-	push.y = 0.0
-	push = push.limit_length(0.5) * 5.0
 	var nav: NavField = crowd.colony.nav
 	var after := at + push * 0.1
 	if nav.is_blocked_xy(after.x, after.z):
