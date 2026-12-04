@@ -26,7 +26,7 @@ const EMBLEMS := {
 	"belly": [["ribs", 50, 44, 0.89], ["pup", 49, 62, 0.44]],
 	"haunch": [["rat_rear", 42, 49, 0.8], ["claw_marks", 73, 68, 0.49, -40]],
 	"bellow": [["rat_head", 32, 50, 0.7], ["burst", 78, 44, 0.52]],
-	"blubber": [["sovereign", 52, 50, 0.94], ["burst", 29, 63, 0.34]],
+	"blubber": [["sovereign", 47, 49, 0.94], ["burst", 84, 81, 0.30]],
 	"table": [["corpse", 50, 72, 0.96], ["rat_head", 42, 38, 0.7], ["crown", 46, 8, 0.3, -10]],
 	"retch": [["rat_head", 29, 32, 0.61], ["pup", 56, 60, 0.4, 42], ["bone", 82, 80, 0.34]],
 	"bell": [["bell", 50, 49, 0.84]],

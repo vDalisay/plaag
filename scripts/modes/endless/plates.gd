@@ -39,6 +39,7 @@ var _mark := ""
 var _chain_t := -1.0
 var _tier := 0
 var _death_t := -1.0
+var _collapse := 0.0                # the Maw King falls over first, in the open
 var _shown := false
 var _death_at := Vector2.ZERO
 var _frame := -1
@@ -127,6 +128,7 @@ func death() -> void:
 		return
 	_death_at = get_global_transform().affine_inverse() * cam.unproject_position(round_node._rat.global_position + Vector3.UP * 0.5)
 	_death_t = 0.0
+	_collapse = 1.25 if round_node.effects.arms.glutton and round_node.effects.arms.glutton.king else 0.0
 
 
 ## Returns once the Lead Rat's death has been printed (any key skips the rest).
@@ -161,7 +163,9 @@ func _process(delta: float) -> void:
 		return
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)
 	var live := _boss_t >= 0.0 or _mark_t >= 0.0 or _chain_t >= 0.0 or _death_t >= 0.0
-	if _death_t >= 0.0:
+	if _death_t >= 0.0 and _collapse > 0.0:
+		_collapse -= real
+	elif _death_t >= 0.0:
 		_death_t += real
 		if _death_t >= DEATH_END:
 			_death_t = -1.0
@@ -198,7 +202,7 @@ func _draw() -> void:
 		_draw_landmark(k)
 	if _chain_t >= 0.0 and _boss_t < 0.0:
 		_draw_chain(k)
-	if _death_t >= 0.0:
+	if _death_t >= 0.0 and _collapse <= 0.0:
 		_draw_death(k)
 
 
@@ -369,7 +373,7 @@ func _draw_death(k: float) -> void:
 	var f := int(t * FPS)
 	var at := _death_at
 	# Two poses of the whole page in black, the rat in bone, then in red.
-	if f < 3 and not calm:
+	if f < 3 and not calm and _collapse == 0.0:
 		draw_rect(Rect2(-20, -20, size.x + 40, size.y + 40), Woodcut.INK_COLOR)
 		_rays(at, 70.0 * k, 260.0 * k, 26, f * 0.3)
 		_stamp("rat_top", at, 190.0 * k, 0.5 if f < 2 else 2.2)

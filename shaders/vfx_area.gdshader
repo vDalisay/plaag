@@ -523,6 +523,12 @@ void fragment() {
 	if (height > roof) {
 		page.a *= step(fract((FRAGCOORD.x + FRAGCOORD.y) * 1080.0 / VIEWPORT_SIZE.y / 7.0), 0.56);
 	}
+	// What is on the street lies under whatever is drawn over the roofs (the Maw
+	// King's own face). Only what is about to strike goes on over it, thinner.
+	if (height > 11.5) {
+		bool danger = k == 2 || k == 6 || k == 10 || k == 11 || k == 13 || k == 16;
+		page.a *= danger ? step(fract((FRAGCOORD.x + FRAGCOORD.y) * 1080.0 / VIEWPORT_SIZE.y / 14.0), 0.24) : 0.0;
+	}
 	if (page.a < 0.02) {
 		discard;
 	}

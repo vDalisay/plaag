@@ -16,6 +16,7 @@ const LIES := 0.22
 const BACK := 0.95
 const CLEAR := 3.2              # paper kept before the Lead Rat
 const CARRIED := 36             # people on its face at once
+const RIDERS := 7               # of them drawn on it
 const BROKEN := 320             # it can break over at once
 const SLICE := 96               # rats sent where they broke, in one frame
 const LEAPS := 12               # knots of rats airborne beyond the lip
@@ -537,8 +538,9 @@ func _settle(delta: float) -> void:
 ## The silhouette is carved at twelve poses a second. Only the return and the
 ## gathering need fresh positions from the native Colony.
 func _draw() -> void:
-	if t < 0.0 or not page.ready_to_print():
+	if not page.ready_to_print() or t < 0.0:
 		return
+	_riders()
 	var drawing := floori(arms.clock * 12.0)
 	var fresh := not page.visible
 	if not fresh and drawing == _drawn:
@@ -554,4 +556,18 @@ func _draw() -> void:
 	if fresh or crests.any(func(c: Dictionary): return c.m < 1.0):
 		page.rats(colony.sim.rat_positions(false), colony.sim.rat_positions(true))
 	_drawn = drawing
-	page.draw(at, heading, lead.position, crests, width, height, _share, drawing / 12.0, UiKit.reduce_motion())
+	page.draw(at, heading, crests, width, height, _share, drawing / 12.0, UiKit.reduce_motion())
+
+
+## A few of those it carries are seen on it: heads and arms over the back of the lip.
+func _riders() -> void:
+	var shown := 0
+	for id: int in _carried:
+		if shown >= (RIDERS if Settings.effects_level > 0 else RIDERS / 2):
+			return
+		if not is_instance_id_valid(id):
+			continue
+		var xf := page.berth((instance_from_id(id) as Node3D).position, id)
+		if xf.origin.is_finite():
+			arms.figures.place("carried", xf)
+			shown += 1
