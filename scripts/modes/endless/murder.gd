@@ -11,7 +11,9 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Pox := preload("res://scripts/modes/endless/pox.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
+const SHADOW_SHADER := preload("res://shaders/vfx_crow_shadow.gdshader")
 
 const MAX_CROWS := 28
 const POOL_SLOTS := 48           # shared with the Great Crow's flock
@@ -22,6 +24,37 @@ const ROOF_SPAN := 32.0
 const ROOF_CAP := 24
 const CORPSE_SPAN := 24.0
 const CORPSE_CAP := 12
+
+## Height presentation in the top-down orthographic camera: high crows draw near
+## the camera (large, over roofs, shifted slightly north) and shrink smoothly
+## along an ease-in dive to true ground size as they meet their ground shadow.
+const HIGH_SCALE := 2.2          # drawn size multiplier at full circling height
+const DIVE_DUR := 0.52           # nominal stoop duration (s), clamped to 0.45..0.60 s
+const DIVE_DUR_MIN := DIVE_DUR - 0.07
+const DIVE_DUR_MAX := DIVE_DUR + 0.08
+const PARALLAX_MAX := 0.60       # metres toward top of screen (-Z) at full height
+const HIGH_LIFT := 16.0          # metres toward camera when high (clears all roofs)
+const STRIKE_LIFT := 1.25        # metres toward camera at standing-target strike
+const GROUND_LIFT := 0.22        # metres toward camera on a corpse
+const GROUND_Y := 0.06           # ground shadow plane height
+const SHADOW_HIGH_SCALE := 0.40  # shadow size at full height (small and faint)
+const SHADOW_LOW_SCALE := 0.95   # shadow size at strike (dark and sharp)
+const SHADOW_PAPER := 1.1        # metres of clear paper kept round the Lead Rat
+const DEFAULT_CAM_BACK := Vector3(0.0, 0.9063078, 0.4226183) # 65 deg pitch fallback
+
+const CROW_KEYS: PackedStringArray = [
+	"murder0", "murder1", "murder2", "murder3", "murder4",
+	"murder5", "murder6", "murder7", "murder8", "murder9",
+]
+const SHADOW_KEYS: PackedStringArray = [
+	"murder_shadow0", "murder_shadow1", "murder_shadow2",
+]
+## Hatch density per shadow tier: [spacing, ink_width] (high/faint -> mid -> low/dark).
+const SHADOW_TIERS := [
+	[10.5, 1.0],
+	[6.2, 1.6],
+	[3.8, 2.3],
+]
 
 enum { CIRCLE, DIVE, RECOVER, ROOF_FLY, ROOF_PERCH, FEAST_DIVE, FEAST_PECK }
 
@@ -52,6 +85,10 @@ class Bird extends RefCounted:
 	var yaw := 0.0
 	var bank := 0.0
 	var size := 1.25
+	var alt := 1.0               # normalized height: 0.0 ground/strike .. 1.0 high circle
+	var start_alt := 1.0         # altitude at start of current state
+	var anchor := Vector3.ZERO   # ground or roof anchor under the bird
+	var start_anchor := Vector3.ZERO
 	var order := 0
 	var hops := 0
 	var carrying_plague := false
@@ -118,7 +155,18 @@ func ensure_pools() -> bool:
 		return false
 	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
 	for pose in 10:
-		arms.figures.add_pool("murder%d" % pose, Birds.mesh(arms.figures, _cut[pose], 0.075, false), POOL_SLOTS)
+		arms.figures.add_pool(CROW_KEYS[pose], Birds.mesh(arms.figures, _cut[pose], 0.075, false), POOL_SLOTS)
+	for tier in SHADOW_KEYS.size():
+		var spec: Array = SHADOW_TIERS[tier]
+		var shade := ShaderMaterial.new()
+		shade.shader = SHADOW_SHADER
+		shade.render_priority = Layers.VEIL
+		shade.set_shader_parameter("paper", SHADOW_PAPER)
+		shade.set_shader_parameter("spacing", float(spec[0]))
+		shade.set_shader_parameter("ink_width", float(spec[1]))
+		var smesh := ArrayMesh.new()
+		_cut[Birds.GLIDE][0].commit(smesh, shade)
+		arms.figures.add_pool(SHADOW_KEYS[tier], smesh, POOL_SLOTS)
 	var feather := ArrayMesh.new()
 	_cut[10][0].commit(feather, arms.figures.ink(Color.WHITE, Shrouds.BONE, 0.035))
 	_cut[10][1].commit(feather, arms.figures.ink(Color.WHITE, Shrouds.BONE, 0.0))
@@ -174,18 +222,57 @@ func view_scale() -> float:
 	return clampf(view() / 34.0, 0.72, 1.55)
 
 
-func draw_crow(pose: int, pos: Vector3, yaw: float, size: float, tilt := Vector3.ZERO) -> void:
+func cam_back() -> Vector3:
+	var cam := arms.get_viewport().get_camera_3d() if arms.is_inside_tree() else null
+	if cam != null:
+		return cam.global_transform.basis.z.normalized()
+	return DEFAULT_CAM_BACK
+
+
+static func height_scale(alt: float) -> float:
+	return lerpf(1.0, HIGH_SCALE, clampf(alt, 0.0, 1.0))
+
+
+static func height_parallax(alt: float) -> float:
+	return PARALLAX_MAX * clampf(alt, 0.0, 1.0)
+
+
+static func height_lift(alt: float, base_lift: float) -> float:
+	return lerpf(base_lift, HIGH_LIFT, smoothstep(0.0, 0.55, clampf(alt, 0.0, 1.0)))
+
+
+static func shadow_scale(alt: float) -> float:
+	return lerpf(SHADOW_LOW_SCALE, SHADOW_HIGH_SCALE, clampf(alt, 0.0, 1.0))
+
+
+static func shadow_tier(alt: float) -> int:
+	if alt >= 0.78:
+		return 0
+	if alt >= 0.32:
+		return 1
+	return 2
+
+
+func draw_crow(pose: int, pos: Vector3, yaw: float, size: float, tilt := Vector3.ZERO, grounded := false) -> void:
 	if not ensure_pools():
 		return
-	var lean := -0.38 * clampf(1.4 - pos.y * 0.6, 0.0, 1.0)
+	var lean := -0.38 if grounded else (-0.38 * clampf(1.4 - pos.y * 0.6, 0.0, 1.0))
 	var turn := Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
-	arms.figures.place("murder%d" % clampi(pose, 0, 9), Transform3D(turn.scaled(Vector3.ONE * size), pos))
+	arms.figures.place(CROW_KEYS[clampi(pose, 0, 9)], Transform3D(turn.scaled(Vector3.ONE * size), pos))
+
+
+func draw_crow_shadow(at: Vector3, yaw: float, size: float, alt: float) -> void:
+	if not ensure_pools():
+		return
+	var s := size * shadow_scale(alt)
+	var flat := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(s, 0.02, s))
+	arms.figures.place(SHADOW_KEYS[shadow_tier(alt)], Transform3D(flat, Vector3(at.x, GROUND_Y, at.z)))
 
 
 func draw_crow_xf(pose: int, xf: Transform3D) -> void:
 	if not ensure_pools():
 		return
-	arms.figures.place("murder%d" % clampi(pose, 0, 9), xf)
+	arms.figures.place(CROW_KEYS[clampi(pose, 0, 9)], xf)
 
 
 # ------------------------------------------------------------------ feathers
@@ -281,6 +368,10 @@ func _spawn_bird() -> Bird:
 	b.orbit_w = randf_range(1.05, 1.75) * (1.0 if b.order % 2 == 0 else -1.0)
 	b.size = randf_range(0.60, 0.80)
 	b.pos = lead.position + Vector3(cos(b.orbit_a) * b.orbit_r, b.orbit_h, sin(b.orbit_a) * b.orbit_r)
+	b.alt = 1.0
+	b.start_alt = 1.0
+	b.anchor = Vector3(b.pos.x, GROUND_Y, b.pos.z)
+	b.start_anchor = b.anchor
 	b.yaw = b.orbit_a + (PI * 0.5 if b.orbit_w > 0.0 else -PI * 0.5)
 	b.cd = randf_range(0.1, 0.7)
 	return b
@@ -324,10 +415,11 @@ func tick(delta: float) -> void:
 	var can_draw: bool = arms.figures != null and ensure_pools()
 	var drawing := floori(clock * 12.0)
 	var grow := view_scale() if can_draw else 1.0
+	var back := cam_back() if can_draw else DEFAULT_CAM_BACK
 	for b in birds:
 		_step_bird(b, delta)
 		if can_draw:
-			_draw_bird(b, drawing, grow)
+			_draw_bird(b, drawing, grow, back)
 	if can_draw:
 		_step_feathers(delta)
 		_draw_feathers()
@@ -436,8 +528,10 @@ func _start_dive(b: Bird, target: Node3D) -> void:
 	b.target = target
 	b.start = b.pos
 	b.goal = target.global_position + Vector3.UP * 1.15
+	b.start_alt = b.alt
+	b.start_anchor = b.anchor
 	b.t = 0.0
-	b.dur = clampf(b.start.distance_to(b.goal) / 26.0, 0.28, 0.52)
+	b.dur = clampf(b.start.distance_to(b.goal) / 24.0, DIVE_DUR_MIN, DIVE_DUR_MAX)
 
 
 func _start_roof_fly(b: Bird, lot: Dictionary, hops_left: int) -> void:
@@ -446,6 +540,8 @@ func _start_roof_fly(b: Bird, lot: Dictionary, hops_left: int) -> void:
 	b.roof_ground = lot.ground
 	b.start = b.pos
 	b.goal = lot.roof
+	b.start_alt = b.alt
+	b.start_anchor = b.anchor
 	b.hops = hops_left
 	b.t = 0.0
 	b.dur = clampf(b.start.distance_to(b.goal) / 19.0, 0.32, 0.85)
@@ -456,8 +552,10 @@ func _start_feast(b: Bird, body: Node3D) -> void:
 	b.corpse = body
 	b.start = b.pos
 	b.goal = body.global_position + Vector3.UP * 0.25
+	b.start_alt = b.alt
+	b.start_anchor = b.anchor
 	b.t = 0.0
-	b.dur = clampf(b.start.distance_to(b.goal) / 20.0, 0.26, 0.58)
+	b.dur = clampf(b.start.distance_to(b.goal) / 20.0, DIVE_DUR_MIN, DIVE_DUR_MAX)
 	_claimed[body.get_instance_id()] = clock + 2.5
 
 
@@ -472,6 +570,8 @@ func _step_bird(b: Bird, delta: float) -> void:
 			var step_len := minf(pull.length(), 18.0 * delta)
 			if pull.length_squared() > 0.001:
 				b.pos += pull.normalized() * step_len
+			b.alt = lerpf(b.alt, 1.0, minf(1.0, delta * 8.0))
+			b.anchor = Vector3(b.pos.x, GROUND_Y, b.pos.z)
 			b.bank = clampf(b.orbit_w * 0.35, -0.75, 0.75)
 
 		DIVE:
@@ -480,9 +580,13 @@ func _step_bird(b: Bird, delta: float) -> void:
 				if t_inf != null and not t_inf.is_dead():
 					b.goal = b.target.global_position + Vector3.UP * 1.15
 			b.t = minf(1.0, b.t + delta / maxf(0.08, b.dur))
-			var u := b.t * b.t
-			b.pos = b.start.lerp(b.goal, u)
-			b.pos.y += sin(PI * b.t) * 0.65 * (1.0 - b.t)
+			var u_drop := b.t * b.t
+			var u_xz := b.t * (1.7 - 0.7 * b.t)
+			b.pos.x = lerpf(b.start.x, b.goal.x, u_xz)
+			b.pos.z = lerpf(b.start.z, b.goal.z, u_xz)
+			b.pos.y = lerpf(b.start.y, b.goal.y, u_drop)
+			b.alt = lerpf(b.start_alt, 0.0, u_drop)
+			b.anchor = Vector3(b.pos.x, GROUND_Y, b.pos.z)
 			b.bank = 0.0
 			if b.t >= 1.0:
 				_on_dive_hit(b)
@@ -490,17 +594,22 @@ func _step_bird(b: Bird, delta: float) -> void:
 		RECOVER:
 			b.t = minf(1.0, b.t + delta / maxf(0.12, b.dur))
 			var u := 1.0 - (1.0 - b.t) * (1.0 - b.t)
-			var anchor := lead.position + Vector3(cos(b.orbit_a) * b.orbit_r, b.orbit_h, sin(b.orbit_a) * b.orbit_r)
-			b.pos = b.start.lerp(anchor, u)
+			var orbit_pt := lead.position + Vector3(cos(b.orbit_a) * b.orbit_r, b.orbit_h, sin(b.orbit_a) * b.orbit_r)
+			b.pos = b.start.lerp(orbit_pt, u)
+			b.alt = lerpf(b.start_alt, 1.0, u)
+			b.anchor = Vector3(b.pos.x, lerpf(b.start_anchor.y, GROUND_Y, u), b.pos.z)
 			b.bank = 0.25 if b.orbit_w > 0.0 else -0.25
 			if b.t >= 1.0:
 				b.state = CIRCLE
+				b.alt = 1.0
 				b.cd = randf_range(0.18, 0.55)
 
 		ROOF_FLY:
 			b.t = minf(1.0, b.t + delta / maxf(0.12, b.dur))
 			b.pos = b.start.lerp(b.goal, b.t)
 			b.pos.y += sin(PI * b.t) * 2.2
+			b.anchor = b.start_anchor.lerp(b.goal, b.t)
+			b.alt = clampf(lerpf(b.start_alt, 0.0, b.t * b.t) + sin(PI * b.t) * (0.35 if b.start_alt < 0.5 else 0.15), 0.0, 1.0)
 			b.bank = 0.2
 			if b.t >= 1.0:
 				_on_roof_land(b)
@@ -508,6 +617,8 @@ func _step_bird(b: Bird, delta: float) -> void:
 		ROOF_PERCH:
 			b.wait -= delta
 			b.vel = Vector3.ZERO
+			b.alt = 0.0
+			b.anchor = b.goal
 			b.bank = 0.0
 			if b.wait <= 0.0:
 				b.hops -= 1
@@ -519,6 +630,8 @@ func _step_bird(b: Bird, delta: float) -> void:
 						return
 				b.state = RECOVER
 				b.start = b.pos
+				b.start_alt = b.alt
+				b.start_anchor = b.anchor
 				b.t = 0.0
 				b.dur = 0.55
 				b.roof_house = null
@@ -528,16 +641,24 @@ func _step_bird(b: Bird, delta: float) -> void:
 				b.corpse = null
 				b.state = RECOVER
 				b.start = b.pos
+				b.start_alt = b.alt
+				b.start_anchor = b.anchor
 				b.t = 0.0
 				b.dur = 0.45
 				return
 			b.goal = b.corpse.global_position + Vector3.UP * 0.22
 			b.t = minf(1.0, b.t + delta / maxf(0.1, b.dur))
-			b.pos = b.start.lerp(b.goal, b.t)
-			b.pos.y += sin(PI * b.t) * 0.9 * (1.0 - b.t)
+			var u_drop := b.t * b.t
+			var u_xz := b.t * (1.7 - 0.7 * b.t)
+			b.pos.x = lerpf(b.start.x, b.goal.x, u_xz)
+			b.pos.z = lerpf(b.start.z, b.goal.z, u_xz)
+			b.pos.y = lerpf(b.start.y, b.goal.y, u_drop)
+			b.alt = lerpf(b.start_alt, 0.0, u_drop)
+			b.anchor = Vector3(b.pos.x, GROUND_Y, b.pos.z)
 			b.bank = 0.0
 			if b.t >= 1.0:
 				b.state = FEAST_PECK
+				b.alt = 0.0
 				var feast_s: float = effects.amount("crow_feast")
 				b.wait = maxf(0.24, 0.72 - 0.16 * feast_s)
 
@@ -546,17 +667,23 @@ func _step_bird(b: Bird, delta: float) -> void:
 				b.corpse = null
 				b.state = RECOVER
 				b.start = b.pos
+				b.start_alt = 0.0
+				b.start_anchor = b.anchor
 				b.t = 0.0
 				b.dur = 0.45
 				return
 			b.wait -= delta
 			b.vel = Vector3.ZERO
+			b.alt = 0.0
+			b.anchor = Vector3(b.pos.x, GROUND_Y, b.pos.z)
 			b.bank = 0.0
 			if b.wait <= 0.0:
 				_consume_corpse(b.corpse)
 				b.corpse = null
 				b.state = RECOVER
 				b.start = b.pos
+				b.start_alt = 0.0
+				b.start_anchor = b.anchor
 				b.t = 0.0
 				b.dur = 0.48
 
@@ -632,6 +759,8 @@ func _on_dive_hit(b: Bird) -> void:
 	b.target = null
 	b.state = RECOVER
 	b.start = b.pos
+	b.start_alt = b.alt
+	b.start_anchor = b.anchor
 	b.t = 0.0
 	b.dur = 0.42
 
@@ -659,6 +788,8 @@ func _apply_blind(who: Node3D, duration: float) -> bool:
 func _on_roof_land(b: Bird) -> void:
 	roof_jumps += 1
 	b.state = ROOF_PERCH
+	b.alt = 0.0
+	b.anchor = b.goal
 	b.wait = 0.55
 	var wings_s: float = maxf(1.0, effects.amount("crow_wings"))
 	var rad: float = (5.2 + 1.0 * wings_s) * arms.reach()
@@ -786,19 +917,42 @@ func _consume_corpse(body: Node3D) -> void:
 		throw_feathers(at + Vector3.UP * 0.4, 1, 0.5 * view_scale())
 
 
-func _draw_bird(b: Bird, drawing: int, grow: float) -> void:
+func _draw_bird(b: Bird, drawing: int, grow: float, back: Vector3) -> void:
 	var pose: int
 	var tilt := Vector3.ZERO
-	var pos := b.pos
+	var ground_size := b.size * grow
+	var alt := clampf(b.alt, 0.0, 1.0)
+	var base_lift := STRIKE_LIFT
+	var grounded := false
+	var cast_shadow := true
+	var bob := 0.0
 	match b.state:
 		ROOF_PERCH:
 			var rest := (drawing + b.order * 7) % 19
 			pose = Birds.PECK if rest < 6 else (Birds.LOOK if rest > 14 else Birds.STAND)
+			base_lift = 0.0
+			grounded = true
+			cast_shadow = false
 		FEAST_PECK:
 			pose = Birds.PECK if (drawing + b.order) % 3 != 0 else Birds.CROUCH
-		DIVE, FEAST_DIVE:
+			base_lift = GROUND_LIFT
+			grounded = true
+		DIVE:
 			pose = Birds.FLARE if b.t > 0.78 else Birds.GLIDE
 			tilt.x = clampf(-b.vel.y * 0.04, -0.35, 0.45)
+			base_lift = STRIKE_LIFT
+		FEAST_DIVE:
+			pose = Birds.FLARE if b.t > 0.78 else Birds.GLIDE
+			tilt.x = clampf(-b.vel.y * 0.04, -0.35, 0.45)
+			base_lift = GROUND_LIFT
+		ROOF_FLY:
+			pose = FLAP[(drawing + b.order) & 3]
+			base_lift = 0.0
+			cast_shadow = alt > 0.14
+			if not UiKit.reduce_motion():
+				bob = float(FLAP_RISE[(drawing + b.order) & 3]) * b.size * 0.8
+				tilt.z = snappedf(clampf(-b.bank * 0.85, -0.75, 0.75), 0.15)
+				tilt.x = snappedf(clampf(-b.vel.y * 0.055, -0.35, 0.25), 0.1)
 		_:
 			var turn := (drawing + b.order * 5) % 17
 			if turn >= 13 and b.vel.y < 1.5:
@@ -806,7 +960,15 @@ func _draw_bird(b: Bird, drawing: int, grow: float) -> void:
 			else:
 				pose = FLAP[(drawing + b.order) & 3]
 			if not UiKit.reduce_motion():
-				pos.y += float(FLAP_RISE[(drawing + b.order) & 3]) * b.size * 0.8
+				bob = float(FLAP_RISE[(drawing + b.order) & 3]) * b.size * 0.8
 				tilt.z = snappedf(clampf(-b.bank * 0.85, -0.75, 0.75), 0.15)
 				tilt.x = snappedf(clampf(-b.vel.y * 0.055, -0.35, 0.25), 0.1)
-	draw_crow(pose, pos, b.yaw, b.size * grow, tilt)
+
+	var draw_size := ground_size * height_scale(alt)
+	var parallax := height_parallax(alt)
+	var lift := height_lift(alt, base_lift)
+	var draw_pos := b.anchor + Vector3(0.0, 0.0, -parallax - bob * 0.4 * alt) + back * lift
+	draw_crow(pose, draw_pos, b.yaw, draw_size, tilt, grounded)
+	if cast_shadow:
+		var s_size := ground_size * (0.68 if b.state == FEAST_PECK else 1.0)
+		draw_crow_shadow(b.anchor, b.yaw, s_size, alt)
