@@ -178,7 +178,7 @@ func _ready() -> void:
 		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()
 		acts.game = game
 		game.add_child.call_deferred(acts)
-	if Array(args).any(func(a): return a.begins_with("--nest-film")):
+	if Array(args).any(func(a: String) -> bool: return a.begins_with("--nest-film") or a.begins_with("--nest-pan-film")):
 		set_process(false)
 		if not get_tree().root.has_meta(&"nest_film"):
 			var nest_film: Node = preload("res://scripts/ui/nest/nest_film.gd").new()

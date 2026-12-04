@@ -9,11 +9,15 @@
 ##
 ## Keys, pad and mouse: the arrows move the focus through the chambers by where they
 ## stand and out to Play and Back on the left; accept or a click buys the upgrade in
-## focus; cancel goes back to the title. Play runs forward behind the swarm, Back
-## and cancel back. Nothing holds input: a purchase digs while the next is made.
+## focus; cancel goes back to the title. Left-dragging empty ground, the wheel
+## (vertical / shift+wheel horizontal), the gamepad right stick, or arrows/WASD when
+## no chamber has focus pan the zoomed tree within its clipped room. Play runs forward
+## behind the swarm, Back and cancel back. Nothing holds input: a purchase digs while
+## the next is made.
 extends Control
 
 const Page := preload("res://scripts/ui/nest/nest_page.gd")
+const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 
@@ -30,14 +34,25 @@ const SIZE := 30
 const SMALL := 18
 const FADE_IN := 1.0
 const DIM_INK := Color("#4a3e33")
+## Panning speed in tree units per second (keyboard and gamepad right stick).
+const PAN_SPEED := 360.0
+## Mouse wheel pan distance per notch, in tree units.
+const WHEEL_STEP := 64.0
+## Gamepad right-stick deadzone for panning.
+const STICK_DEADZONE := 0.22
 
 var page: Page
 var focus := ""
 var leaving := false
 var _buttons := {}
+var _room_buttons: Control
 var _claw_at := -10
 var _refused_at := -10
 var _relayout := 0.0
+var _dragging := false
+var _hover_ready := false
+var _opening := false
+var _stick_event := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -49,16 +64,28 @@ func _ready() -> void:
 	page.wallet = Run.bones
 	add_child(page)
 	page.words.draw.connect(_draw_words)
+	page.panned.connect(_on_panned)
 	page.shown.connect(func() -> void:
 		var swarm := get_node_or_null("/root/Transition")
 		page.fade_in(0.2 if swarm != null and bool(swarm.call("is_running")) else FADE_IN))
+	_room_buttons = Control.new()
+	_room_buttons.name = "RoomButtons"
+	_room_buttons.clip_contents = true
+	_room_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_room_buttons)
 	for id: String in Nest.UPGRADES:
-		_buttons[id] = _button(id)
-	_buttons["play"] = _button("play")
-	_buttons["back"] = _button("back")
+		_buttons[id] = _button(id, _room_buttons)
+	_buttons["play"] = _button("play", self)
+	_buttons["back"] = _button("back", self)
 	_lay_out()
+	if Nest.last_bought != "" and Cuts.NODES.has(Nest.last_bought) and Nest.rank(Nest.last_bought) > 0:
+		page.center_on_chamber(Nest.last_bought, true)
+	else:
+		page.center_on_hub(true)
 	resized.connect(func() -> void: _relayout = 0.25)
+	_opening = true
 	_first_focus().grab_focus()
+	_opening = false
 
 
 func _process(delta: float) -> void:
@@ -66,16 +93,34 @@ func _process(delta: float) -> void:
 		_relayout -= delta
 		if _relayout <= 0.0:
 			_lay_out()
+	if not leaving and page != null:
+		var pan := _read_right_stick() + _read_key_pan()
+		if pan != Vector2.ZERO:
+			if pan.length_squared() > 1.0:
+				pan = pan.normalized()
+			_hover_ready = false
+			page.pan_by(pan * PAN_SPEED * delta)
 	if page != null and (page.step - _claw_at <= 2 or page.step - _refused_at <= 4):
 		page.words.queue_redraw()
 
 
-## Where the focus starts: the cheapest rank the Bones will buy, else Play.
+## Where the focus starts: the cheapest rank the Bones will buy (ties broken by
+## closeness to the opening camera centre so the focused chamber starts in view),
+## else Play.
 func _first_focus() -> Button:
 	var best := ""
+	var best_cost := 1 << 30
+	var best_dist := INF
 	for id: String in Nest.UPGRADES:
-		if Nest.can_buy(id) and (best == "" or Nest.cost(id) < Nest.cost(best)):
+		if not Nest.can_buy(id):
+			continue
+		var c := Nest.cost(id)
+		var n: Array = Cuts.NODES[id]
+		var d := page.cam.distance_squared_to(Vector2(float(n[0]), float(n[1])))
+		if best == "" or c < best_cost or (c == best_cost and d < best_dist):
 			best = id
+			best_cost = c
+			best_dist = d
 	return _buttons[best if best != "" else "play"]
 
 
@@ -84,28 +129,60 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), MenuArt.INK_COLOR)
 
 
+func _page_scale() -> float:
+	return size.y / 720.0 if size.y > 0.0 else 1.0
+
+
+func _room_left_px() -> float:
+	return page.fx0 * _page_scale() + page.position.x
+
+
+## Maps a point in tree units to this Control's coordinates (for input / probes).
+func tree_to_control(tree_pt: Vector2) -> Vector2:
+	var p := page.tree_to_page(tree_pt)
+	var k := _page_scale()
+	return Vector2(p.x * k + page.position.x, p.y * k)
+
+
 func _lay_out() -> void:
-	var k := size.y / 720.0 if size.y > 0.0 else 1.0
+	var k := _page_scale()
 	page.scale = Vector2(k, k)
 	page.position = Vector2(size.x * 0.5, 0.0)
 	page.layout(size.x / k)
+	_room_buttons.position = Vector2(page.fx0 * k + page.position.x, 0.0)
+	_room_buttons.size = Vector2(page.room_w * k, size.y)
 	var centres := {}
-	for key: String in _buttons:
-		var r: Rect2
-		if key == "play" or key == "back":
-			r = Rect2(Vector2(page.wx - 40.0, (Y_PLAY if key == "play" else Y_BACK) - 36.0), Vector2(260.0, 50.0))
-		else:
-			r = page.slot_rect(key)
+	for key: String in ["play", "back"]:
+		var r := Rect2(Vector2(page.wx - 40.0, (Y_PLAY if key == "play" else Y_BACK) - 36.0), Vector2(260.0, 50.0))
 		var b: Button = _buttons[key]
 		b.position = Vector2(r.position.x * k + page.position.x, r.position.y * k)
 		b.size = r.size * k
 		centres[key] = r.get_center()
-	# Small boxes over big ones, so a click finds the nearer thing.
-	var order := _buttons.keys()
-	order.sort_custom(func(a: String, b: String) -> bool: return _buttons[a].size.length() > _buttons[b].size.length())
-	for key: String in order:
-		move_child(_buttons[key], -1)
+	for id: String in Nest.UPGRADES:
+		centres[id] = page.fit_slot_center(id)
+	_sync_buttons()
 	_neighbours(centres)
+
+
+func _on_panned() -> void:
+	if _room_buttons == null or _buttons.is_empty():
+		return
+	_hover_ready = false
+	_sync_buttons()
+
+
+## Keeps every chamber button's hit-test aligned with the panned and zoomed tree.
+func _sync_buttons() -> void:
+	var k := _page_scale()
+	var room := page.room_rect()
+	for id: String in Nest.UPGRADES:
+		if not _buttons.has(id):
+			continue
+		var r := page.slot_rect(id)
+		var b: Button = _buttons[id]
+		b.position = Vector2((r.position.x - page.fx0) * k, r.position.y * k)
+		b.size = r.size * k
+		b.mouse_filter = Control.MOUSE_FILTER_STOP if room.intersects(r) else Control.MOUSE_FILTER_IGNORE
 
 
 ## Each way from each entry: the nearest one that lies that way.
@@ -133,7 +210,7 @@ func _neighbours(centres: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------------- the entries
-func _button(key: String) -> Button:
+func _button(key: String, parent: Node) -> Button:
 	var b := Button.new()
 	b.name = key.capitalize().replace(" ", "")
 	b.flat = true
@@ -144,10 +221,10 @@ func _button(key: String) -> Button:
 		b.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	b.focus_entered.connect(_on_focus.bind(key))
 	b.mouse_entered.connect(func() -> void:
-		if not leaving:
+		if not leaving and not _dragging and _hover_ready:
 			b.grab_focus())
 	b.pressed.connect(_choose.bind(key))
-	add_child(b)
+	parent.add_child(b)
 	return b
 
 
@@ -156,8 +233,40 @@ func _on_focus(key: String) -> void:
 		return
 	focus = key
 	_claw_at = page.step
-	page.light(key if Nest.UPGRADES.has(key) else "")
+	var is_chamber := Nest.UPGRADES.has(key)
+	page.light(key if is_chamber else "")
+	if is_chamber and not _opening:
+		page.ensure_visible(key)
 	page.words.queue_redraw()
+
+
+func _clear_focus() -> void:
+	var foc: Control = get_viewport().gui_get_focus_owner()
+	if foc != null:
+		foc.release_focus()
+	if focus != "":
+		focus = ""
+		page.light("")
+		page.words.queue_redraw()
+
+
+func _focus_hovered(pos: Vector2) -> void:
+	if leaving or _dragging:
+		return
+	for key: String in ["play", "back"]:
+		var b: Button = _buttons[key]
+		if b.get_global_rect().has_point(pos):
+			if focus != key:
+				b.grab_focus()
+			return
+	if pos.x < _room_left_px():
+		return
+	for id: String in Nest.UPGRADES:
+		var b: Button = _buttons[id]
+		if b.mouse_filter != Control.MOUSE_FILTER_IGNORE and b.get_global_rect().has_point(pos):
+			if focus != id:
+				b.grab_focus()
+			return
 
 
 ## The entry by its key, as a player would press it; the film uses it.
@@ -176,6 +285,8 @@ func _choose(key: String) -> void:
 		"back":
 			_back()
 		_:
+			if _buttons.has(key) and focus != key:
+				_buttons[key].grab_focus()
 			buy(key)
 
 
@@ -185,10 +296,12 @@ func buy(id: String) -> bool:
 	if not Nest.buy(id):
 		_refused_at = page.step
 		page.refused(id)
+		page.ensure_visible(id)
 		page.words.queue_redraw()
 		return false
 	page.wallet = Run.bones
 	page.bought(id, Nest.rank(id) - 1, price)
+	page.frame_purchase(id)
 	page.words.queue_redraw()
 	return true
 
@@ -203,6 +316,101 @@ func _play() -> void:
 func _back() -> void:
 	leaving = true
 	Run.go(TITLE_SCENE, false)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if leaving:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and mb.position.x >= _room_left_px():
+			_dragging = true
+			_hover_ready = false
+			_clear_focus()
+			accept_event()
+
+
+func _input(event: InputEvent) -> void:
+	if leaving:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			_dragging = false
+			return
+		if mb.pressed:
+			var factor := mb.factor if mb.factor > 0.0 else 1.0
+			var wstep := WHEEL_STEP * factor
+			var wdelta := Vector2.ZERO
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				wdelta = Vector2(-wstep, 0.0) if mb.shift_pressed else Vector2(0.0, -wstep)
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				wdelta = Vector2(wstep, 0.0) if mb.shift_pressed else Vector2(0.0, wstep)
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_LEFT:
+				wdelta = Vector2(-wstep, 0.0)
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_RIGHT:
+				wdelta = Vector2(wstep, 0.0)
+			if wdelta != Vector2.ZERO:
+				_hover_ready = false
+				page.nudge_pan(wdelta)
+				get_viewport().set_input_as_handled()
+				return
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _dragging:
+			var denom := maxf(0.01, _page_scale() * page.tree_scale())
+			page.pan_by(-mm.relative / denom)
+			get_viewport().set_input_as_handled()
+			return
+		if mm.relative.length_squared() > 0.25:
+			_hover_ready = true
+			_focus_hovered(mm.position)
+	elif event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.axis == JOY_AXIS_RIGHT_X:
+			_stick_event.x = jm.axis_value
+		elif jm.axis == JOY_AXIS_RIGHT_Y:
+			_stick_event.y = jm.axis_value
+	elif event is InputEventKey:
+		var ek := event as InputEventKey
+		if get_viewport().gui_get_focus_owner() == null and ek.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+			get_viewport().set_input_as_handled()
+
+
+func _read_right_stick() -> Vector2:
+	var v := _stick_event
+	for dev: int in Input.get_connected_joypads():
+		var j := Vector2(Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(dev, JOY_AXIS_RIGHT_Y))
+		if j.length_squared() > v.length_squared():
+			v = j
+	var mag := v.length()
+	if mag <= STICK_DEADZONE:
+		return Vector2.ZERO
+	return v.normalized() * minf(1.0, (mag - STICK_DEADZONE) / (1.0 - STICK_DEADZONE))
+
+
+func _read_key_pan() -> Vector2:
+	if Nest.UPGRADES.has(focus):
+		return Vector2.ZERO
+	var v := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_A):
+		v.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_D):
+		v.x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_W):
+		v.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_S):
+		v.y += 1.0
+	if get_viewport().gui_get_focus_owner() == null:
+		if Input.is_key_pressed(KEY_LEFT):
+			v.x -= 1.0
+		if Input.is_key_pressed(KEY_RIGHT):
+			v.x += 1.0
+		if Input.is_key_pressed(KEY_UP):
+			v.y -= 1.0
+		if Input.is_key_pressed(KEY_DOWN):
+			v.y += 1.0
+	return v.normalized() if v.length_squared() > 1.0 else v
 
 
 func _unhandled_input(event: InputEvent) -> void:

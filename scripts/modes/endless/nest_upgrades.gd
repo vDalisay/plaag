@@ -56,6 +56,8 @@ const FORMS := ["foundry", "clock", "ship"]
 
 ## Ranks a probe or check run is given on top of the save (probe_ranks()).
 static var forced := {}
+## The last chamber bought this session; the Nest opens centred on it when still held.
+static var last_bought := ""
 
 
 static func rank(id: String) -> int:
@@ -95,6 +97,7 @@ static func buy(id: String) -> bool:
 		return false
 	Run.bones -= cost(id)
 	Run.mode_progress[id] = rank(id) + 1
+	last_bought = id
 	Run.save_run()
 	return true
 
