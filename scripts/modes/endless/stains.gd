@@ -3,10 +3,11 @@ extends Node3D
 ## kept in a long ring so the street a Round has been through stays marked. Where
 ## blood already lies it spreads instead of being printed twice.
 
+const Cuts := preload("res://scripts/modes/endless/stain_cuts.gd")
 const SLOTS := 3300
 const CELL := 0.75
 const MOST := 1.7
-const SHAPES := 3
+const SHAPES := 5
 
 var _pools: Array[MultiMesh] = []
 var _next: Array[int] = []
@@ -33,32 +34,36 @@ func _ready() -> void:
 		_next.append(0)
 
 
-## A torn blot with a few drops thrown off it.
+## A pool and the drops thrown off it, as they were cut (stain_cuts.gd).
 func _blot(k: int, ink: Material) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 40 + k
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rim: Array[Vector3] = []
-	for i in 14:
-		var a := TAU * i / 14
-		var r := rng.randf_range(0.48, 0.98) if i % 2 else rng.randf_range(0.36, 0.60)
-		rim.append(Vector3(cos(a) * r, 0, sin(a) * r * 0.8))
-	for i in 14:
-		for p: Vector3 in [Vector3.ZERO, rim[i], rim[(i + 1) % 14]]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(p)
-	for d in 4:
-		var a := rng.randf() * TAU
-		var c := Vector3(cos(a), 0, sin(a)) * rng.randf_range(1.0, 1.45)
-		var s := rng.randf_range(0.08, 0.19)
-		for i in 5:
-			for p: Vector3 in [c, c + Vector3(cos(TAU * i / 5), 0, sin(TAU * i / 5)) * s, c + Vector3(cos(TAU * (i + 1) / 5), 0, sin(TAU * (i + 1) / 5)) * s]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p)
-	st.set_material(ink)
-	return st.commit()
-
+	var verts := PackedVector3Array()
+	var index := PackedInt32Array()
+	for ring: Array in Cuts.POOLS[k]:
+		var points := PackedVector2Array()
+		for i in range(0, ring.size(), 2):
+			points.append(Vector2(ring[i], ring[i + 1]))
+		for i in Geometry2D.triangulate_polygon(points):
+			index.append(verts.size() + i)
+		for p in points:
+			verts.append(Vector3(p.x, 0.0, p.y))
+	# Seen from above, whichever way a ring ran.
+	for i in range(0, index.size(), 3):
+		if (verts[index[i + 1]] - verts[index[i]]).cross(verts[index[i + 2]] - verts[index[i]]).y > 0.0:
+			var swap := index[i + 1]
+			index[i + 1] = index[i + 2]
+			index[i + 2] = swap
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, ink)
+	return mesh
 
 func add(at: Vector3, seed_value: float, size := 1.0) -> void:
 	var s := size * (0.62 + fposmod(seed_value * 3.7, 1.0) * 0.6)

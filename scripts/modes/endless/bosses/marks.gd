@@ -1,9 +1,17 @@
 extends RefCounted
-## Reusable jagged bands for leashes, the cut stave and the axe's score.
+## Leashes, staves, scores and the things the hunters set down. A band is a cut
+## in the air: ink between two pale edges, thin where it leaves and where it ends,
+## never of one width.
 const Ink := preload("res://scripts/style/enemy_ink.gd")
-const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
+const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+const Tokens := preload("res://scripts/modes/endless/bosses/token_meshes.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 static var paint: StandardMaterial3D
+
+
+## A thing stood in the street: the hunter moves, turns, grows and hides it.
+class Token extends Node3D:
+	var block := MeshInstance3D.new()
 
 
 static func band(parent: Node3D) -> MeshInstance3D:
@@ -35,25 +43,47 @@ static func stroke(
 	mesh.clear_surfaces()
 	if points.size() < 2:
 		return
+	if points.size() < 6:
+		var finer := PackedVector3Array()
+		var n := points.size()
+		for k in n - 1:
+			for i in 4:
+				finer.append(points[k].cubic_interpolate(points[k + 1], points[maxi(k - 1, 0)], points[mini(k + 2, n - 1)], i / 4.0))
+		finer.append(points[n - 1])
+		points = finer
 	# Both ribbons share one surface, the pale edge showing on either side.
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var last := points.size() - 1
 	for layer in 2:
-		var w := width * (1.0 if layer == 0 else 0.60)
-		mesh.surface_set_color(Color.FLORAL_WHITE if layer == 0 else colour)
+		mesh.surface_set_color(Foundry.Figures.BONE if layer == 0 else colour)
 		var up := Vector3.UP * (0.03 * layer) + lift
-		for j in range(1, points.size()):
-			var a := points[j - 1] + up
-			var b := points[j] + up
-			var across := (b - a).cross(Vector3.UP).normalized() * w
-			for p: Vector3 in [a - across, b - across, b + across, a - across, b + across, a + across]:
-				mesh.surface_add_vertex(p)
+		var was := Vector3.ZERO
+		for j in points.size():
+			var along := points[mini(j + 1, last)] - points[maxi(j - 1, 0)]
+			# Swells and thins along its length, and tapers at both ends.
+			var hand := (0.80 + 0.30 * sin(j * 1.9 + 0.6)) * minf(1.0, 0.30 + 1.6 * minf(j, last - j) / maxf(1.0, last))
+			var across := along.cross(Vector3.UP).normalized() * width * hand * (1.0 if layer == 0 else 0.58)
+			if j:
+				var a := points[j - 1] + up
+				var b := points[j] + up
+				for p: Vector3 in [a - was, b - across, b + across, a - was, b + across, a + was]:
+					mesh.surface_add_vertex(p)
+			was = across
 	mesh.surface_end()
 
 
-static func token(parent: Node3D, key: String, size: float) -> Sprite3D:
-	var art := Figure.stamp(key)
+static func token(parent: Node3D, key: String, size: float) -> Token:
+	var art := Token.new()
+	Foundry.pigment("token")
+	art.block.mesh = Foundry.now("token", key)
+	art.block.basis = Basis(Vector3.RIGHT, -float(Tokens.LEANS.get(key, 0.0))).scaled(Vector3.ONE * (size / float(Tokens.ASKED[key])))
+	art.add_child(art.block)
 	parent.add_child(art)
 	art.top_level = true
-	art.pixel_size *= size
-	art.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	art.global_basis = Basis.IDENTITY
 	return art
+
+
+## Another drawing of the same thing: a trap snapped, a lantern gnawed down.
+static func redraw(art: Token, key: String) -> void:
+	art.block.mesh = Foundry.now("token", key)

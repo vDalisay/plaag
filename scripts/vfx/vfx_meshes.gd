@@ -30,6 +30,32 @@ static func stroke() -> ArrayMesh:
 	return mesh
 
 
+## A cut along local Z: fat and round a third of the way in, bowed, fine at the tip.
+static func sliver() -> ArrayMesh:
+	var rings := [[-0.5, 0.0, 0.0], [-0.44, 0.30, 0.0], [-0.28, 0.50, 0.02], [-0.08, 0.40, 0.05], [0.14, 0.22, 0.09], [0.34, 0.10, 0.11], [0.5, 0.0, 0.10]]
+	var sides := 6
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var index := PackedInt32Array()
+	for ring: Array in rings:
+		for s in sides:
+			var a := TAU * s / sides
+			verts.append(Vector3(cos(a) * float(ring[1]) + float(ring[2]), sin(a) * float(ring[1]), ring[0]))
+			normals.append(Vector3(cos(a), sin(a), 0.0))
+	for r in rings.size() - 1:
+		for s in sides:
+			var a := r * sides + s
+			var b := r * sides + (s + 1) % sides
+			index.append_array([a, a + sides, b, b, a + sides, b + sides])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
 ## A flame tongue: a unit-tall 6-sided cone, pivot at its base.
 static func flame() -> ArrayMesh:
 	var c := CylinderMesh.new()

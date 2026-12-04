@@ -28,6 +28,8 @@ Blood is a cut shape, not a spray. What makes it blocky and machine-made, and wh
 - 0.34 s: swell, throw (longest), hang, fall. Then the stain stays. Bites throw one flying drop; a great burst throws 6.
 - Gore has things in it: an eye, a tooth, a shoe. One per burst, bone, readable.
 - Never fade by alpha. Shrink, sink or be gone between two drawings.
+- In a shader, a tongue is a distance to a segment whose radius grows with `s*s` (`tear` in `vfx_area.gdshader`), seven of them joined with `min`; the shadow and the light come from the screen slope of that distance, so the light stays upper left however the mark lies.
+- A flat pool needs 40 rim points: round heads, narrow bays. At 14 it is a star. Drops 10 points, the tail towards the pool; five-sided drops read as gravel.
 
 ## Debris and death
 
@@ -35,4 +37,8 @@ Break along the block's own cuts: timbers, boards, strips, with bone end-grain. 
 
 ## Light, fire, smoke
 
-Fire: red tongues, black rim, bone heart, five drawings. Holy light is cut too: rays with torn edges in bone and enemy ink over a black torn ground. Never pure white, never a flood that hides the street. Smoke: black curls with one bone cut, `smoke_0/1`, never a ball of alpha.
+Fire: red tongues, black rim, bone heart, five drawings. Holy light is cut too: rays with torn edges, the enemy green in the edge and in the cuts. The user wants its abilities loud: pure white and bright enemy green, in a torn form (below).
+
+Holy light (`shaders/church/light.gdshader`), as the user asked for it after seeing bone and black ("I actually liked the white and green ... it gave a lot more clarity"): a torn body of pure white, the bright enemy green (`Cast.bright()`) as a rim at least 4 dots wide and as a few long gouges, black only as a thin bite outside (2 dots) with few tongues. Over a black swarm the white covers most of the black; a third stays as scratches. Walls and roofs are only cut. Its warning is the same shape as an outline: a whole green line with a 2-dot white hairline outside it, so that it stands on paper and on black rats, and few strokes over the visible ground. Straps (lanes, crosses) have whole edges and one centre line that thickens with the time gone; overlapping lanes are counted by their centre lines. Give every line a least width in dots (`2 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y)` metres a dot), or 70 m eats it. A flood is wedges from one point with green sides and a little of the town between.
+
+ Smoke: black curls with one bone cut, `smoke_0/1`, never a ball of alpha.

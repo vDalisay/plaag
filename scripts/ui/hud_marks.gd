@@ -1,6 +1,7 @@
 ## Every HUD mark but the Candle, drawn in one pass from woodcut stamps: the
 ## Exterminator's head and Infection gauge (top centre, while one lives), the
-## Lead Rat's ribs (under it, while it matters), the Colony (bottom left), and
+## Lead Rat's ribs (under it, while it matters; in Endless its health mark in the
+## upper left, hud_health.gd), the Colony (bottom left), and
 ## above and below that the counts and alarm that come and go.
 ## The HUD writes the fields; nothing here reads the game except the camera.
 class_name HudMarks
@@ -43,6 +44,7 @@ var rat: Node3D
 var _ribs_left := RIBS_SHOW
 var _ribs_pop := 0.0
 # The Exterminator
+var ward_caption := ""
 var boss_kind := ""        # "", "catcher" or "doctor"
 var boss_value := 0.0      # 0..100
 var boss_struck_until := 0
@@ -54,6 +56,13 @@ var _boss_drawn := "catcher"
 var _boss_pop := 0.0
 var _t := 0.0
 var _last_drawing := -1
+# Endless: the Lead Rat's health mark, and the wound cut in from the page's edge.
+const HudHealth := preload("res://scripts/ui/hud_health.gd")
+const WoundRim := preload("res://scripts/ui/wound_rim.gd")
+var mark: Control
+var rim: WoundRim
+var _struck_at := -1000
+var _biter: Node
 
 
 func _init() -> void:
@@ -62,6 +71,13 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if Run.mode != "endless":
+		return
+	rim = WoundRim.new()
+	add_child(rim)
+	mark = HudHealth.make(OS.get_cmdline_user_args())
+	mark.position = Vector2(16, 14)
+	add_child(mark)
 
 
 func show_count(kind: String, value: int) -> void:
@@ -82,6 +98,20 @@ func ring(pop := true) -> void:
 func hurt() -> void:
 	_ribs_left = RIBS_SHOW
 	_ribs_pop = 1.0
+	if mark != null and Time.get_ticks_msec() - _struck_at > 120:
+		struck()
+
+
+## Endless: the Lead Rat's wound, drawn. `from_dir` points on the page from the
+## Lead Rat to where the blow came from; ZERO when it came from nowhere. The rim is
+## cut in from that side, the health mark cracks and jolts. Call it at the blow; the
+## hurt() of the same blow then adds nothing.
+func struck(from_dir := Vector2.ZERO) -> void:
+	if mark == null:
+		return
+	_struck_at = Time.get_ticks_msec()
+	rim.struck(from_dir)
+	mark.struck(from_dir)
 
 
 func boss_break() -> void:
@@ -94,7 +124,8 @@ func count_target(kind: String) -> Vector2:
 
 
 func bottom_of_top() -> float:
-	return (112.0 if _boss_alpha > 0.0 else 24.0) * UNIT
+	# In Endless the Candle stands there too.
+	return (112.0 if _boss_alpha > 0.0 or mark != null else 24.0) * UNIT
 
 
 func _process(delta: float) -> void:
@@ -105,6 +136,13 @@ func _process(delta: float) -> void:
 	_bell_pop = maxf(0.0, _bell_pop - delta * 3.0)
 	_ribs_pop = maxf(0.0, _ribs_pop - delta * 3.5)
 	_boss_pop = maxf(0.0, _boss_pop - delta * 2.5)
+	if mark != null:
+		mark.health = health
+		mark.max_health = max_health
+		if rat != _biter and rat != null and is_instance_valid(rat):
+			_biter = rat
+			if rat.get("_bite") != null:
+				rat.get("_bite").connect(&"bit", func(_target: Node3D) -> void: mark.call(&"snapped"))
 	for k: String in rows:
 		rows[k][1] = maxf(0.0, rows[k][1] - delta)
 		rows[k][2] = maxf(0.0, rows[k][2] - delta * 5.0)
@@ -161,6 +199,8 @@ func _draw_boss() -> void:
 	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
 	var th := 10.0 * UNIT
 	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha, struck)
+	if ward_caption != "":
+		preload("res://scripts/modes/endless/bosses/ward.gd").draw_bar(self, g0, track, th, tint)
 	if boss_net < -0.05 and not boss_open and boss_value > 0.5:
 		# Cleanse: bone nicks crawl back along the fill.
 		var fill := track * clampf(boss_value / 100.0, 0.0, 1.0)
@@ -193,7 +233,7 @@ func _quad(at: Vector2, w: float, h: float, c: Color) -> void:
 
 # ------------------------------------------------------------------ the Lead Rat
 func _draw_ribs() -> void:
-	if _ribs_left <= 0.0 or max_health <= 0.0 or rat == null or not is_instance_valid(rat):
+	if mark != null or _ribs_left <= 0.0 or max_health <= 0.0 or rat == null or not is_instance_valid(rat):
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or cam.is_position_behind(rat.global_position):

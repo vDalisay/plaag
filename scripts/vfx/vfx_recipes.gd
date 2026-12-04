@@ -755,8 +755,12 @@ func _lifted(color: Color) -> Color:
 	return Color(color.r, color.g, color.b, _lift / Layers.LIFT_MOST)
 
 
-## A falling droplet that comes to rest on the ground and shrinks away.
+## A falling droplet that comes to rest on the ground and shrinks away; in Endless a
+## teardrop, its fat end ahead.
 func _drop(pos: Vector3, vel: Vector3, size: float, life: float, color: Color) -> void:
+	if Run.mode == "endless":
+		_se(pos, vel, Vector3(0.95, 0.75, 2.3) * size, life, C.DROP, color, 9.0, 0.4, -vel, _ground(pos) + 0.03)
+		return
 	_pe(pos, vel, Vector3.ONE * size, life, C.DROP, color, 9.0, 0.4, Vector3.ZERO, _ground(pos) + 0.03)
 
 

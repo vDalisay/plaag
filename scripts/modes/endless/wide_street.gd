@@ -51,6 +51,7 @@ var _left := 0.0
 var _stripe := 0
 var _next_stripe := 0
 var _shadows: int
+var draw_us := 0
 
 func setup(district: Node) -> void:
 	_round = district
@@ -204,6 +205,7 @@ func _register(part: MeshInstance3D) -> void:
 	group.copies.append(copy)
 
 func _process(delta: float) -> void:
+	draw_us = 0
 	_left -= delta
 	if _left > 0.0:
 		return
@@ -215,7 +217,8 @@ func _process(delta: float) -> void:
 		steps = STRIPES
 	if not wide:
 		return
-	var view: Rect2 = _round.crowd.view.grow(PAD)
+	var started := Time.get_ticks_usec() if _round.profile_frames else 0
+	var view: Rect2 = _round.view_rect(PAD + 3.0)
 	if _stripe + steps >= STRIPES:
 		for ward: Ward in _wards.values():
 			var seen := view.intersects(ward.bounds.grow(6.0))
@@ -242,6 +245,8 @@ func _process(delta: float) -> void:
 		if posmod(group.stripe - _stripe, STRIPES) < steps:
 			_draw(group, view)
 	_stripe = (_stripe + steps) % STRIPES
+	if started:
+		draw_us = Time.get_ticks_usec() - started
 
 func _switch(wide: bool) -> void:
 	_wide = wide

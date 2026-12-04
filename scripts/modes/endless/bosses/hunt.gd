@@ -5,6 +5,7 @@ const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
 @export var kind := "catcher"
 signal presented
+var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
 var figure: Figure
 var colony: Colony
 var action := "walk_in"
@@ -53,11 +54,17 @@ func _tower() -> void:
 	infection.gain_multiplier = 1.0
 	infection.gain_cap = 2.15
 	infection.ward_left = duration
-	infection.ward_at.clear()
+	raid.setup(get_parent(), self, kind, infection, get_parent().hunts + 1)
 
 
 func _physics_process(delta: float) -> void:
 	age += delta
+	if not is_beaten and raid.tick(delta):
+		if figure:
+			figure.pose(global_position, heading, age, action, 0.55, 0.0)
+		if kind == "doctor" and raid.active:
+			during(delta, lead_rat())
+		return
 	var lead := lead_rat()
 	if not is_beaten and lead:
 		if action == "walk_in":
@@ -100,8 +107,24 @@ func enter(pose: String, seconds: float, exposed := false) -> void:
 	duration = seconds
 	remaining = seconds
 	weak = exposed
-	infection.gain_cap = 6.8 if weak else 2.15
-	infection.gain_half = 3.8 if weak else 6.0
+	raid.tune(weak)
+
+
+func raid_pose(warded: bool) -> void:
+	clear_zone()
+	velocity = Vector3.ZERO
+	action = "ward" if warded else "exhausted"
+	weak = not warded
+	duration = 4.0
+	remaining = 2.0
+	if kind == "piper":
+		call("stop_music")
+	if kind == "catcher":
+		call("clear_bait")
+
+
+func raid_resume() -> void:
+	enter("walk", 1.0)
 
 
 func travel(delta: float, lead: Node3D) -> void:

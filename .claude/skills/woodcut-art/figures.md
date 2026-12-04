@@ -5,6 +5,8 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 ## Tools
 
 - `Shrouds.Block` (`shroud_meshes.gd`): `tri`, `quad(a,b,c,d, ink, heart)`, `tube(path, widths, ink, sides)`, `box(middle, size, turn, ink)`, `gem(at, out, size, ink)`. `heart` is a point inside: faces turn away from it. Flat colour per triangle, normals averaged by position so a rim hull stays whole.
+- `bosses/knife.gd` for anything the size of an Exterminator: three blocks (`dark` mass with a bone rim, `pale` bone with an ink rim, `marks` flat cuts with none), `Hide` (a skin round a bent, twisted middle line; a place on it is `u` along and `a` round), `gouge` (a cut lying on a hide), `sliver` (a free cut), `rags`, `plate` (a blade from its outline), `strap` (apron, feather, coat tail), `whip`, `tail`, `limb`, `hand`, `slits`, `rat`. `bosses/foundry.gd` cuts the drawings on a thread and inks one a frame.
+- `preview.py` (beside this file) prints any `bosses/*_meshes.gd` in seconds without the engine, so ten rounds cost no queue. Film afterwards all the same.
 - Helpers worth borrowing: `_sheet` (cloth swept up a leaning middle line), `_middle` / `_tilt` (a pose as sway, bow, twist, flare, droop), `_finer` (rings close enough for a cut to taper), `_rope`, `_tail`, `_snout`, `_sleeve`, `_seam`, `_face` (shrouds); `_cut` (a sliver laid on a surface), `_tooth`, `_mane` (maw); `Spine` with `hide(s, a, grow)` and `out(s, a)` (rats: a place on the hide, then cuts on it); `_heart` (pox: a torn patch following the skin); `_timber`, `_nicks` (trebuchet); `_body`, `_hood`, `_arm`, `_ring`, `_bind` (archers).
 - `figures.ink(tint, rim_tint, width)` is the body with its rim; `figures.rim()` a second hull; `figures.flat()` unshaded ink. Three surfaces per mesh: body, trim (rim 0), bones or teeth (ink rim).
 - `pool(key, mesh, slots, shadow)`, then each frame `begin()`, `place(key, xf)`, `finish()`.
@@ -33,17 +35,55 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 10. **Poses.** 12 drawings a second. Write them as data (`POSES := {"hold": {"draw": 1.0, "lean": -0.30}}`) and bake each. A strike is at least: gather (body goes the other way), held wind-up, one smear-less hit drawing with everything past its end, overshoot, two drawings of return. The extremes are 1.5 times as far as life; the line of action swings 40 degrees or more between wind-up and hit. Walks need a bob of 0.09 and a lean that changes.
 11. **In the street.** Pool it, place it, give it its shadow and its weight (dust, hem, things hit). Film beside townsfolk and a loved figure (`review.md`).
 
+## Seen without the engine
+
+The engine is shared and slow to get; a mesh is not. `preview/gd.py` in the playtest 4 art-king work notes turns the arithmetic of a `*_meshes.gd` file (tubes, quads, helpers, seeded dice, one-line lambdas) into Python and prints it at 62 degrees with rim and page contour; `king_pv.py` and `tide_pv.py` beside it show eight headings, every drawing of a move, and the four views in seconds. Cut there until eight headings read, then film. It shows no hatch, no lift and no crowd, so it replaces no round of `review.md`.
+
+## A beast that walks on its feet
+
+What the Maw King taught, for anything that cannot lie on its back as the Hellmouth does:
+
+- **A mouth seen from over its head is a lower jaw.** The upper jaw hides it from 62 degrees whatever the pose. Make the lower one a trap wider than the skull and longer than the snout, with the teeth leaning out: a red crescent then shows in every heading, and the snout is only a black tongue lying in it.
+- Hair belongs at the collar and the hem. Locks all over make a hedgehog; a fat body is a smooth black ball with six long slivers and a fold.
+- What swells must push what sits on it: a face in the hide is moved out by the gut's own scale or the gut swallows it.
+- Grow by joints (jaw, mane, gut), never by one scale: a young beast has a shut jaw, not a small one.
+
+## A mass that moves (wave, swarm, smoke)
+
+- One profile curve swept across, with two or three peaks of unequal height; the light drawn **along** the sweep, converging on each peak. That alone reads as a wave at 70 m.
+- The edge is a few whole animals, sizes 1 : 0.6 : 0.5 : 0.3, the first as big as a house. Never a grain of equal ones.
+- To show the face of a tall thing lay it back by a **shear** (`Basis(x, Vector3(0, 1, -0.62) * h, z)`), not a turn: the ground plan stays true, so what is hit is what is drawn.
+- Put the greatest peak at the end nearest the reader (cut it once, mirror it, choose by heading): its end is the profile, and the profile is the wave. Peaks at the middle with equal lines up every back are a caterpillar.
+- An animal seen from above keeps its mouth if its head is thrown up and turned a cheek (pitch up, roll 35 degrees). Hanging down it is a black drop. A pale hollow the size of the ear reads as an eye: give the ear a crescent of rim and a thin slit.
 ## Rim and page-pass traps
 
 - Rim hulls crack on faceted blocks unless normals are averaged by position. `Block` does it; do not use `SurfaceTool.generate_normals` with it.
 - The rim's hull scales with the figure by `0.55 + 0.45 * size`. Set it at the figure's real size and look.
-- A bone rim on paper is invisible; that is right. It shows where the figure stands on black, on roofs and on others. Never thicken it to "read" on paper: the black mass does that.
+- A bone rim on paper is invisible; that is right. It shows where the figure stands on black, on roofs and on others. Never thicken it to "read" on paper: the black mass does that. From far off it is another matter: the page inks 2.5 px on either side of every edge, so a rim under 7 px prints black. Past 22 m of view an Exterminator is printed once more over the finished page (`ink_exterminator_print`) with a rim of 3.4 px however small he is. Put those pixels in the shader (`rim_pixels`; take `abs(PROJECTION_MATRIX[1][1])`, it is negative), never in metres.
+- **Two zooms, one drawing.** The alpha of a tone says what it turns into past 44 m of view (`knife.gd`): `INK_FAR`, `BONE_FAR` and `LINEN_FAR` become the enemy's ink (a whole axe face, a beak, a bell, cage bars, one leg of the hose), `DARK_TO_BONE` opens, bone cuts under 0.08 close. Near: black mass, cream cuts, green only as detail (an edge, a badge, rings, stitches). Far: one green area of 8 x 8 px or more, and the outline.
+- Marks go under the figure by stencil: his shaders write 2; `vfx_area` and `church/light` print where it is not 2.
 - The page pass inks depth steps. Trim floating 0.02-0.06 above the body is enough; more throws its own contour.
 - Normals of trim must be the body's own or a crease line appears through the cut (`flat_tones` for small bone areas).
 - Red needs `r - max(g,b) > 0.30`, else it prints grey; the enemy's ink must be exactly `EnemyInk.KEY`.
+- A figure that must stand beside the loved ones goes through the page: real inks and `CutFigures.ink` (`ink_titan`) materials, enemy ink as `EnemyInk.KEY`, printed by the page in the player's colour. A figure printed after the page, with its own quantised greys, looks like a sticker however well it is cut.
+- A hook, snout or crook must bend to the side or the back: from 62 degrees above anything that nods forward covers the face.
+- A hood that is a ball with a crescent on it is a glossy ball. Give it a point, pull the point back and to one side, put the light on the hole's upper hem only, and leave the crown black.
+- Black enemies in a black swarm vanish. Give each one big shape of bone or enemy ink that is at least 8 dots across at 70 m (a whole cape, a whole cross face, a ring of lip, a nailed skull). The page inks 2 dots of every edge, so slivers and thin rims are gone by 55 m and thin bone goes grey; scale a bone rim's width with `cam.size / 16`, and an ink rim down by the same.
+- A pale figure may be mostly bone (the Archangel): layered rows of small shapes, the black only in cuts, in the overlaps the page inks by itself (0.15 of depth between rows is enough) and in one dark pair of shapes behind it. Two slits side by side in a round feather read as a cowrie or a skull; one shaft and one bitten barb read as a feather.
+- Eyes are separate instances (lid, ball, iris): they blink and follow for the price of a transform.
 - Enemy figures throw a shadow (`pool(..., true)`); the Colony's small ones do not.
 - `ink_titan` opens a hatched window over the Lead Rat; a lifted figure needs `lift`.
+- The Colony is black. A black boss in it needs a rim of 0.10-0.135 m, and a face: turned up the page he is a black back, so a great figure is never shown more than 1.0-1.5 rad round (`figure.gd` FAR), except in the stroke itself: a drawing named in `AIMED` goes where its mark lies, and those that are `true` are cut again for each quarter (the blade turned to the page, the pipe over his head). Film him among 100 rats before believing a gallery on empty paper.
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.
+
+- A cut printed with the body's shader goes grey and hatched on the shaded side. Cuts and enemy ink on a lit figure belong in a third, unshaded surface (`ink_titan_flat.gdshader`).
+- The page inks the edge of every cut, so one under 6 px wide where it is fattest (0.07 m at the 13 m view, 0.19 m at 34 m) prints grey. Fewer and fatter: `knife.BOLD` is 1.4 for that. Judge width in the engine; the previewer has no page pass.
+- A `top_level` node takes its parent's turn and place when it enters the tree. Set the whole `global_transform`, never only the position, or a gallery will look right and the game will show his back.
+- A dark ring, hole or stripe lying on a pale limb belongs in the pale block, in `INK`. In the dark block its bone hull shows as a halo. A hole in a bell or a mouth goes in `marks`.
+- `Shrouds.Block.tube` is open at both ends; the knife's is shut.
+- A blade or a pipe aimed along the camera is a dot. On a figure leaned back 0.46 the eye comes from `(0, 0.59, 0.81)`: keep long things within 0.45 of square to it, and turn a blade's flat to the page with `edge = axis.cross(Vector3(0, 0.59, 0.81))`.
+- A hat brim hides everything under it unless it is tipped back past 0.65 rad and slid off the brow. In a stooped pose let it hide the face; in an upright one show two slits and the nose.
+- Lift a figure over the roofs only while a house stands between it and the page (a ray toward the camera); lifted always, it floats.
 
 ## Elites and bosses
 

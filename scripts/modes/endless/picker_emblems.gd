@@ -26,7 +26,7 @@ const EMBLEMS := {
 	"belly": [["ribs", 50, 44, 0.89], ["pup", 49, 62, 0.44]],
 	"haunch": [["rat_rear", 42, 49, 0.8], ["claw_marks", 73, 68, 0.49, -40]],
 	"bellow": [["rat_head", 32, 50, 0.7], ["burst", 78, 44, 0.52]],
-	"blubber": [["sovereign", 52, 50, 0.94], ["burst", 29, 63, 0.34]],
+	"blubber": [["sovereign", 47, 49, 0.94], ["burst", 84, 81, 0.30]],
 	"table": [["corpse", 50, 72, 0.96], ["rat_head", 42, 38, 0.7], ["crown", 46, 8, 0.3, -10]],
 	"retch": [["rat_head", 29, 32, 0.61], ["pup", 56, 60, 0.4, 42], ["bone", 82, 80, 0.34]],
 	"bell": [["bell", 50, 49, 0.84]],
@@ -50,17 +50,17 @@ const EMBLEMS := {
 	"fleas": [["flea", 48, 50, 0.96]],
 	"foul": [["wisp", 50, 34, 0.86], ["flea", 52, 72, 0.5]],
 	"frenzy": [["maw", 50, 50, 0.96]],
-	"red_heels": [["maw", 50, 50, 0.96]],
+	"red_heels": [["wet_heel", 52, 49, 0.9]],
 	"fuse": [["powder", 60, 40, 0.8], ["pup", 33, 74, 0.54]],
 	"glass": [["cracked", 50, 50, 0.94]],
 	"gnaw": [["incisors", 50, 50, 0.86]],
 	"gorge": [["rat_head", 42, 46, 0.8], ["bone", 78, 74, 0.44, -30]],
-	"second_helping": [["rat_head", 42, 46, 0.8], ["bone", 78, 74, 0.44, -30]],
+	"second_helping": [["second_bowl", 48, 52, 0.86]],
 	"hardy": [["pelt", 50, 50, 0.96]],
 	"heart": [["heart", 50, 50, 0.92]],
 	"heavy": [["cradle", 50, 30, 0.72], ["pup", 44, 26, 0.3], ["weight", 50, 76, 0.5]],
 	"heel": [["heelbone", 50, 50, 0.84]],
-	"clear_street": [["heelbone", 50, 50, 0.84]],
+	"clear_street": [["empty_street", 50, 50, 0.86]],
 	"hollow": [["fang", 70, 47, 0.8], ["fang", 30, 47, 0.8, 0, true]],
 	"ink": [["ring", 50, 72, 0.7], ["drop", 50, 44, 0.74]],
 	"itch": [["flea", 30, 32, 0.54], ["flea", 70, 42, 0.54, 0, true], ["flea", 42, 74, 0.56]],
@@ -72,7 +72,7 @@ const EMBLEMS := {
 	"magnet": [["lure", 48, 50, 0.96]],
 	"march": [["shroud", 44, 50, 0.9], ["fiddle", 82, 74, 0.4]],
 	"maturing": [["pup", 48, 40, 0.8], ["scrap", 54, 80, 0.42]],
-	"pup_table": [["pup", 48, 40, 0.8], ["scrap", 54, 80, 0.42]],
+	"pup_table": [["milk_teeth", 50, 49, 0.88]],
 	"miasma": [["cloud", 50, 58, 0.98], ["skull", 50, 40, 0.46]],
 	"milk": [["pup", 50, 34, 0.74], ["incisors", 50, 76, 0.42]],
 	"mortar": [["grave", 50, 52, 0.9]],
@@ -110,7 +110,7 @@ const EMBLEMS := {
 	"sinew": [["sinew", 48, 50, 0.9]],
 	"skin": [["shield", 50, 50, 0.9], ["rat_face", 50, 46, 0.46]],
 	"swift": [["speed", 30, 50, 0.9], ["rat_run", 54, 50, 0.94]],
-	"long_stride": [["speed", 30, 50, 0.9], ["rat_run", 54, 50, 0.94]],
+	"long_stride": [["long_leap", 50, 52, 0.84]],
 	"tally": [["claw_marks", 50, 46, 0.8], ["skull", 50, 84, 0.3]],
 	"teeth": [["rat_head", 34, 28, 0.5], ["rat_head", 60, 48, 0.54], ["rat_head", 40, 73, 0.54]],
 	"thick": [["pelt", 50, 48, 0.98], ["pup", 50, 54, 0.56]],
@@ -179,8 +179,9 @@ static var _title_font: Font
 
 
 static func recipe(perk: PerkDef) -> Array:
-	if EMBLEMS.has(perk.id):
-		return EMBLEMS[perk.id]
+	var block: String = perk.get_meta("existing_emblem", perk.id)
+	if EMBLEMS.has(block):
+		return EMBLEMS[block]
 	return BY_ARCHETYPE.get(perk.archetype, BY_ARCHETYPE["General"])
 
 

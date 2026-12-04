@@ -10,7 +10,8 @@ extends Control
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
-const Cuts := preload("res://scripts/modes/endless/bosses/cuts.gd")
+const Portraits := preload("res://scripts/modes/endless/bosses/portraits.gd")
+const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const FPS := 12.0
 const BOX := Rect2(-20, -20, 140, 140)
 const BOSS_END := 3.6
@@ -25,8 +26,6 @@ const HEADS := ["catcher", "doctor", "executioner", "piper"]
 
 var round_node: Node
 var _prints := {}
-var _costumes := {}
-var _cold: Array = []
 var _ink := EnemyInk.current
 var _cut := {}
 var _task := -1
@@ -40,6 +39,7 @@ var _mark := ""
 var _chain_t := -1.0
 var _tier := 0
 var _death_t := -1.0
+var _collapse := 0.0                # the Maw King falls over first, in the open
 var _shown := false
 var _death_at := Vector2.ZERO
 var _frame := -1
@@ -53,7 +53,7 @@ func _ready() -> void:
 	z_index = 40
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if DisplayServer.get_name() != "headless":
-		_cold = Cuts.BLOCKS.keys().filter(func(key): return not Cuts.prints.has(key))
+		Foundry.warm()
 		_task = WorkerThreadPool.add_task(_print_all)
 
 
@@ -61,7 +61,9 @@ func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		var title: String = round_node.get_node("HUD").boss_title(boss)
-		boss.presented.connect(exterminator.bind(boss.dress_kind(),title),CONNECT_ONE_SHOT))
+		var kind: String = boss.dress_kind()
+		boss.presented.connect(func() -> void:
+			round_node.announce.arrive(kind, title, boss, exterminator.bind(kind, title)), CONNECT_ONE_SHOT))
 	owner_node.chain.tier_reached.connect(chain)
 	owner_node.director.round_ended.connect(func(reason: String) -> void:
 		if reason == "lead_rat_died":
@@ -73,27 +75,15 @@ func _print_all() -> void:
 		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 4.8)
 	for head: String in HEADS:
 		_prints[head] = _head(head)
-	for block: String in _cold:
-		_costumes[block] = Cuts.block_image(block)
 
 
-## The HUD's little head, printed in reverse for a black block.
+## The HUD's head, larger and with more of the knife in it.
 func _head(head: String) -> Image:
-	var key := "hood_head" if head == "executioner" else head+"_head"
-	var cuts: Array = Cuts.BLOCKS[key]
-	var paths := '<path d="%s" fill="%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [cuts[0],Woodcut.INK,Woodcut.BONE]
-	var colours := ["#"+EnemyInk.bright().to_html(false),Woodcut.BONE,Woodcut.INK]
-	for i in 3:
-		if cuts[i+1] != "":
-			paths += '<path d="%s" fill="%s"/>' % [cuts[i+1],colours[i]]
-	if Cuts.HATCH.has(key):
-		paths += '<path d="%s" fill="%s"/>' % [Cuts.HATCH[key],Woodcut.BONE]
-	paths += Cuts.gouges(key)
-	paths += Cuts.FEATURES.get(key,"")
-	return Emblems.image(Emblems.svg(Rect2(-39,-38,87,72),paths),6.0)
+	return Emblems.image(Emblems.svg(Portraits.BOX, Portraits.svg(head, "#" + EnemyInk.bright().to_html(false))), 6.0)
 
 
 func _exit_tree() -> void:
+	Foundry.rest()
 	for task in [_task, _word_task]:
 		if task >= 0:
 			WorkerThreadPool.wait_for_task_completion(task)
@@ -138,6 +128,7 @@ func death() -> void:
 		return
 	_death_at = get_global_transform().affine_inverse() * cam.unproject_position(round_node._rat.global_position + Vector3.UP * 0.5)
 	_death_t = 0.0
+	_collapse = 1.25 if round_node.effects.arms.glutton and round_node.effects.arms.glutton.king else 0.0
 
 
 ## Returns once the Lead Rat's death has been printed (any key skips the rest).
@@ -162,11 +153,8 @@ func _process(delta: float) -> void:
 		for key: String in _prints:
 			_cut[key] = ImageTexture.create_from_image(_prints[key])
 		_prints.clear()
-	if _task < 0 and not _cold.is_empty():
-		var block: String = _cold.pop_back()
-		if not Cuts.prints.has(block):
-			Cuts.upload(block,_costumes[block])
-		_costumes.erase(block)
+	if _task < 0:
+		Foundry.turn()
 	if _word_task >= 0 and WorkerThreadPool.is_task_completed(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
@@ -175,7 +163,9 @@ func _process(delta: float) -> void:
 		return
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)
 	var live := _boss_t >= 0.0 or _mark_t >= 0.0 or _chain_t >= 0.0 or _death_t >= 0.0
-	if _death_t >= 0.0:
+	if _death_t >= 0.0 and _collapse > 0.0:
+		_collapse -= real
+	elif _death_t >= 0.0:
 		_death_t += real
 		if _death_t >= DEATH_END:
 			_death_t = -1.0
@@ -212,7 +202,7 @@ func _draw() -> void:
 		_draw_landmark(k)
 	if _chain_t >= 0.0 and _boss_t < 0.0:
 		_draw_chain(k)
-	if _death_t >= 0.0:
+	if _death_t >= 0.0 and _collapse <= 0.0:
 		_draw_death(k)
 
 
@@ -292,7 +282,7 @@ func _draw_boss(k: float) -> void:
 		_block(box, k, 5.0)
 		var eye := Vector2(0.0, -34.0 * k)
 		if t > 0.42 or calm:
-			_rays_at(eye, 58.0 * k, 150.0 * k, 22, 0.0 if calm else floorf(t * 4.0) * 0.07)
+			_rays_at(eye, 66.0 * k, 150.0 * k, 17, 0.0 if calm else floorf(t * 4.0) * 0.07)
 		if t > 0.25 or calm:
 			var grow := 1.18 if t < 0.34 and not calm else 1.0
 			_stamp_at(_boss_head, eye, 226.0 * k * grow)
@@ -383,7 +373,7 @@ func _draw_death(k: float) -> void:
 	var f := int(t * FPS)
 	var at := _death_at
 	# Two poses of the whole page in black, the rat in bone, then in red.
-	if f < 3 and not calm:
+	if f < 3 and not calm and _collapse == 0.0:
 		draw_rect(Rect2(-20, -20, size.x + 40, size.y + 40), Woodcut.INK_COLOR)
 		_rays(at, 70.0 * k, 260.0 * k, 26, f * 0.3)
 		_stamp("rat_top", at, 190.0 * k, 0.5 if f < 2 else 2.2)

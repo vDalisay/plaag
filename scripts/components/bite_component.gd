@@ -106,7 +106,9 @@ func find_targets(limit := 1) -> Array[Node3D]:
 		var d := t.global_position - here
 		var d2 := d.x * d.x + d.z * d.z
 		if d2 <= best_d2:
-			candidates.append([d2, t])
+			# A Surging Lead Rat can aim a Bite into a boss or its Ward objective through a packed Crowd.
+			var quarry := is_lead and t.is_in_group("raid_quarry") and not is_inf(inf.ward_left) and (not inf.shared_meter or not is_inf(inf.shared_meter.ward_left)) and Input.is_action_pressed("surge")
+			candidates.append([d2 - best_d2 if quarry else d2, t])
 	if candidates.is_empty():
 		return out
 	if limit == 1:

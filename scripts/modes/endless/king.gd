@@ -15,6 +15,8 @@ const CROWN_FACE := "M4 22 L2 12 L9 16 L11 5 L17 14 L22 8 L20 16 L28 11 L26 20 Q
 const GOLD := "#e0a92c"
 const MASK := "res://shaders/ink/lead_mask.gdshader"
 const EDGE := preload("res://shaders/ink/king_edge.gdshader")
+## How far the trap hangs open at rest, fat.
+const AGAPE := 14.0
 const PUSH := [0.35, 1.0, 0.8, 1.05, 0.5, 0.0]
 static var _cut := []
 static var _task := -1
@@ -51,6 +53,12 @@ static func prepare() -> void:
 		_task = WorkerThreadPool.add_task(func() -> void: _cut = Meshes.cut())
 
 
+static func finish_preparing() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
 func _init(of: RefCounted) -> void:
 	logic = of
 	lead = of.lead
@@ -60,9 +68,7 @@ func _init(of: RefCounted) -> void:
 
 
 func _ready() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	finish_preparing()
 	bones = Meshes.skeleton()
 	for i in bones.get_bone_count():
 		_ids[bones.get_bone_name(i)] = i
@@ -71,8 +77,8 @@ func _ready() -> void:
 	for k in 2:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (_cut[k] as Meshes.Flesh).arrays())
 	_body = _skin(mesh)
-	_body.set_surface_override_material(0, _ink(Figures.BONE, 0.048))
-	_body.set_surface_override_material(1, _ink(Figures.INK, 0.014))
+	_body.set_surface_override_material(0, _ink(Figures.BONE, 0.034))
+	_body.set_surface_override_material(1, _ink(Figures.INK, 0.009))
 	var line := _outline()
 	if line:
 		var edge := _skin(mesh)
@@ -175,7 +181,7 @@ func gulp(big := false) -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	if _died >= 0.0:
-		_died += delta
+		_died += minf(delta / maxf(0.05, Engine.time_scale), 0.05)     # the street stops for him, he does not
 	var moved := lead.global_position - _seen
 	_seen = lead.global_position
 	var run := Vector2(moved.x, moved.z).length()
@@ -328,28 +334,30 @@ func _apply(pose: Dictionary, feet: Dictionary, f: float, move: String, k: int) 
 	_bone("hips", Vector3.INF, _turned(pose.get("hp", 0.0), pose.get("hw", 0.0), 0.0))
 	_bone("chest", Vector3.INF, _turned(pose.get("cp", 0.0), pose.get("cw", 0.0), 0.0))
 	_bone("neck", Vector3.INF, _turned(pose.get("np", 0.0), pose.get("nw", 0.0), 0.0))
-	# He has not got his head's size yet, and then the head has not got his.
-	var skull := lerpf(0.92, 1.18, f) * lerpf(1.0, 0.94, smoothstep(3.2, 5.6, size))
-	_bone("head", Meshes.place_of("head") - Meshes.place_of("neck") + Vector3(0, 0, 0.05 * (1.0 - f)), _turned(pose.get("dp", 0.0), pose.get("dw", 0.0), pose.get("dr", 0.0)), Vector3(1.0, 1.0, 1.52) * skull)
-	_bone("jaw", Vector3.INF, _turned(-float(pose.get("j", 0.0)), 0.0, 0.0), Vector3.ONE * lerpf(0.76, 1.0, f))
+	var full := smoothstep(2.9, 5.6, size)
+	# The head keeps up with him; the jaw and the mane grow out of it, the rest is gut.
+	var skull := lerpf(0.80, 1.02, f) * lerpf(1.0, 1.04, full)
+	_bone("head", Meshes.place_of("head") - Meshes.place_of("neck") + Vector3(0, 0, 0.05 * (1.0 - f)), _turned(pose.get("dp", 0.0), pose.get("dw", 0.0), pose.get("dr", 0.0)), Vector3.ONE * skull)
+	_bone("jaw", Vector3.INF, _turned(-float(pose.get("j", 0.0)) - AGAPE * f, 0.0, 0.0), Vector3.ONE * lerpf(0.58, 1.0, f) * lerpf(1.0, 1.10, full))
 	var tongue: Array = pose.get("tongue", [0.0, 1.0])
 	_bone("tongue", Vector3.INF, _turned(-float(tongue[0]), 0.0, 0.0), Vector3(1, 1, tongue[1]))
 	var ear := float(pose.get("ears", 0.0))
 	for flank in 2:
 		var sign := -1.0 if flank == 0 else 1.0
 		_bone("ear_l" if flank == 0 else "ear_r", Vector3.INF, _turned(ear * 0.6, -sign * ear * 0.8, 0.0))
-		_bone("jowl_l" if flank == 0 else "jowl_r", Vector3.INF, Basis.IDENTITY, Vector3.ONE * lerpf(0.55, 1.0, f) * Vector3(pose.get("jowl", 1.0), 1.0, 1.0))
+		_bone("jowl_l" if flank == 0 else "jowl_r", Vector3.INF, Basis.IDENTITY, Vector3.ONE * lerpf(0.40, 1.0, f) * Vector3(pose.get("jowl", 1.0), 1.0, 1.0))
 	var lump := _swallow(pose.get("lump", [0.0, 0.0, 0.0]))
 	var gut := float(pose.get("gut", 1.0)) * (1.0 + 0.16 * lump.z)
 	var sway := Vector3(float(pose.get("gx", 0.0)) + 0.10 * _sag * f, 0.0, 0.0)
-	var full := smoothstep(2.9, 5.6, size)
-	_bone("gut", Meshes.place_of("gut") - Meshes.place_of("root") + sway, Basis.IDENTITY, Vector3(lerpf(0.50, 1.0 + 0.14 * full, f) * gut, lerpf(0.56, 1.0 + 0.05 * full, f) * lerpf(1.0, gut, 0.6), lerpf(0.9, 1.0, f) * lerpf(1.0, gut, 0.3)))
+	var fed := Vector3(lerpf(0.50, 1.0 + 0.14 * full, f) * gut, lerpf(0.56, 1.0 + 0.05 * full, f) * lerpf(1.0, gut, 0.6), lerpf(0.9, 1.0, f) * lerpf(1.0, gut, 0.3))
+	_bone("gut", Meshes.place_of("gut") - Meshes.place_of("root") + sway, Basis.IDENTITY, fed)
 	_bone("rump", Vector3.INF, Basis.IDENTITY, Vector3.ONE * lerpf(0.60, 1.0, f) * lerpf(1.0, gut, 0.25))
 	_bone("hump", Vector3.INF, Basis.IDENTITY, Vector3.ONE * lerpf(0.56, 1.0 + 0.08 * full, f) * (1.0 + 0.30 * lump.y))
 	_bone("throat", Vector3.INF, Basis.IDENTITY, Vector3.ONE * lerpf(0.80, 1.0, f) * (1.0 + 0.50 * lump.x))
+	_bone("mane", Vector3.INF, Basis.IDENTITY, Vector3.ONE * lerpf(0.5, 1.0, smoothstep(0.3, 1.0, f)) * lerpf(1.0, 1.16, full))
 	_feet(pose, feet, f, at, root, move)
 	_tail(pose, f, move)
-	_kick()
+	_kick(fed)
 	var hop := 0.0
 	if move != "" and _died < 0.0 and not calm:
 		var air: Array = Poses.MOVES[move].air
@@ -440,20 +448,22 @@ func _swallow(of: Array) -> Vector3:
 	return out
 
 
-## Not everything that went down lies still.
-func _kick() -> void:
+## Not everything that went down lies still: it stands out from the gut ed has made.
+func _kick(fed: Vector3) -> void:
+	var middle := Meshes.place_of("gut")
 	for k in 3:
 		var t: int = _kicks[k]
 		_kicks[k] = mini(99, t + 1)
 		var out: float = PUSH[t] if t >= 0 and t < PUSH.size() else 0.0
 		var joint := "kick_%d" % k
-		var away := (Meshes.place_of(joint) - Vector3(0, 0.40, 0.12)).normalized()
-		_bone(joint, Meshes.place_of(joint) - Meshes.place_of("root") - away * (0.26 * (1.0 - out) + 0.02), Basis.IDENTITY, Vector3.ONE * (0.2 if out <= 0.0 or fat() < 0.5 else 1.0))
+		var away := (Meshes.place_of(joint) - Vector3(0, 0.40, 0.14)).normalized()
+		var out_at := middle + (Meshes.place_of(joint) - middle) * Vector3(lerpf(1.0, fed.x, 0.9), lerpf(1.0, fed.y, 0.7), lerpf(1.0, fed.z, 0.8))
+		_bone(joint, out_at - Meshes.place_of("root") - away * (0.26 * (1.0 - out) - 0.05), Basis.IDENTITY, Vector3.ONE * (0.2 if out <= 0.0 or fat() < 0.5 else 1.0))
 
 
 ## Ink as thick as his size asks, towards the page as far as a house is high.
 func _wear(f: float, scl: float) -> void:
-	var lift := lerpf(0.5, 14.0, smoothstep(1.2, 2.6, size))
+	var lift := lerpf(0.5, 14.0, smoothstep(1.1, 1.8, size))
 	for m in _inks:
 		m.set_shader_parameter("lift", lift)
 		if m.has_meta(&"width"):
@@ -471,7 +481,7 @@ func _wear(f: float, scl: float) -> void:
 	if _slurp.visible:
 		var jaw := bones.get_bone_global_pose(_ids["jaw"])
 		var left: float = [1.0, 0.8, 0.5, 0.2][logic.snap]
-		_slurp.transform = Transform3D(Basis(Vector3.UP, 0.35 * (1.0 if _drawn % 2 else -1.0)).scaled(Vector3(1, 1, left)), jaw * Vector3(0.10, 0.02, -0.46))
+		_slurp.transform = Transform3D(Basis(Vector3.UP, 0.35 * (1.0 if _drawn % 2 else -1.0)).scaled(Vector3(1, 1, left)), jaw * Vector3(0.12, 0.02, -0.62))
 	var cam := get_viewport().get_camera_3d()
 	if cam and _blade.size():
 		var red := lerpf(3.6, 2.8, clampf((cam.size - 13.0) / 32.0, 0.0, 1.0))
@@ -482,4 +492,4 @@ func _wear(f: float, scl: float) -> void:
 
 ## His mouth, on the street.
 func mouth() -> Vector3:
-	return global_transform * (bones.get_bone_global_pose(_ids["jaw"]) * Vector3(0, 0.035, -0.52))
+	return global_transform * (bones.get_bone_global_pose(_ids["jaw"]) * Vector3(0, 0.0, -0.42))

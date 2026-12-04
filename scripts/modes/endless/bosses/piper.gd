@@ -2,7 +2,7 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const MOST := 18
 var dancers := PackedInt32Array()
-var notes: Array[Sprite3D] = []
+var notes: Array[Node3D] = []
 var stave: MeshInstance3D
 var trail := PackedVector3Array()
 var music_from := Vector3.ZERO

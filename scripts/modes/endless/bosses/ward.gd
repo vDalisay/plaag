@@ -1,0 +1,408 @@
+extends Node3D
+## The Infection threshold closes once. Only finishing the boss's rule
+## reopens it. All damage routes go through the same Infection component.
+const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
+const Light := preload("res://scripts/modes/endless/church/light.gd")
+const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const THRESHOLDS: Array[float] = [40.0, 75.0]
+const STEPS := {"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3, "bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2}
+var game: Node
+var foe: Node3D
+var kind: String
+var meter: InfectionComponent
+var phase := 0
+var active := false
+var exhausted := 0.0
+var ward_seconds := 0.0
+var checks := 0
+var reachable_checks := 0
+var max_walk := 0.0
+var steps := 0
+var bleed := 0.0
+var drained := 0
+var waiting_for_cast := false
+var retry_cast := 0.0
+var cast: Cast
+var ring: Light.Patch
+var targets: Array[Node3D] = []
+var glyphs := {}
+var pace := 2.35
+var resistance := 9.0
+var cleared := 0
+var evaded := 0
+var blows := 0
+var engaged := false
+
+
+## Keep a slot for a nearby vulnerable target when a Crowd already occupies
+## every Surge slot. The other Adults still spread through the street.
+static func aim_surge(colony: Colony) -> void:
+	var nearest: Node3D
+	var least := INF
+	var lead := colony.lead_position()
+	for target: Node3D in colony.get_tree().get_nodes_in_group("raid_quarry"):
+		var hp := target.get_node_or_null("Infection") as InfectionComponent
+		if not hp or hp.is_dead() or is_inf(hp.ward_left) or hp.shared_meter and is_inf(hp.shared_meter.ward_left):
+			continue
+		var distance := lead.distance_to(target.global_position)
+		if distance < least and distance <= colony._surge_reach(target):
+			nearest = target
+			least = distance
+	if not nearest or colony.surge_targets.has(nearest):
+		return
+	if colony.surge_targets.size() == colony.SURGE_MAX_TARGETS:
+		colony.surge_targets[0] = nearest
+	else:
+		colony.surge_targets.push_front(nearest)
+
+
+static func draw_bar(marks: Control, at: Vector2, width: float, height: float, tint: Color) -> void:
+	var unit: float = marks.UNIT
+	for i in 5:
+		var middle := at + Vector2(width * (i + 0.5) / 5.0, height * 0.5)
+		for tilt: float in [0.75, -0.75]:
+			marks.draw_set_transform(middle, tilt)
+			Woodcut.draw(marks, "tally", Vector2(-2, -6) * unit, unit, tint)
+	marks.draw_set_transform(Vector2.ZERO)
+	var baseline := at + Vector2(0, 32 * unit)
+	var size := roundi(20 * unit)
+	var font := UiKit.display_font()
+	marks.draw_string_outline(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, 4, Color.BLACK)
+	marks.draw_string(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, Woodcut.BONE_COLOR)
+
+
+static func show_bar(tree: SceneTree, marks: Control) -> bool:
+	var closest: Node = null
+	var best := INF
+	for ward: Node in tree.get_nodes_in_group("raid_boss"):
+		if ward.meter.is_dead():
+			continue
+		var distance: float = ward.foe.global_position.distance_squared_to(ward.game._rat.position)
+		if ward.active:
+			distance -= 1000000.0
+		if distance < best:
+			best = distance
+			closest = ward
+	marks.ward_caption = ""
+	if not closest:
+		return false
+	marks.boss_kind = "bell_roch" if closest.kind == "bell" else closest.kind
+	marks.boss_value = closest.meter.value
+	marks.boss_net = 0.0
+	var raw: float = maxf(0.0, closest.meter._raw)
+	marks.boss_pressure = raw / (raw + closest.resistance)
+	var open: bool = not closest.active and (closest.exhausted > 0.0 or (closest.foe.is_exposed() if closest.foe.has_method("is_exposed") else closest.foe.raid_open()))
+	if open and not marks.boss_open:
+		marks.boss_break()
+	marks.boss_open = open
+	if closest.active:
+		var words := {"catcher": "Gnaw bait", "doctor": "Strike patients", "executioner": "Axe", "piper": "Silent lanes", "bell": "Tolls", "inquisitor": "Crosses", "reliquary": "Bearers", "archangel": "Choir" if closest.steps == 2 else "Great casts"}
+		var progress: int = closest.steps
+		var goal: int = STEPS[closest.kind]
+		if closest.kind == "archangel" and closest.steps == 2:
+			goal = 3
+			progress = 3 - closest.targets.size()
+		marks.ward_caption = "%s  %d/%d" % [words[closest.kind], progress, goal]
+	return true
+
+
+func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent, hunt: int) -> void:
+	game = scene
+	foe = actor
+	kind = id
+	meter = infection
+	name = "Ward"
+	foe.add_child(self)
+	add_to_group("raid_boss")
+	meter.ward_at = THRESHOLDS.duplicate()
+	meter.ward_time = INF
+	meter.warded.connect(begin)
+	if meter.get_parent() is Node3D:
+		meter.get_parent().add_to_group("raid_quarry")
+	meter.cleanse_rate = 0.0
+	# Later hunts expect a riper Colony. Never sample this player's actual
+	# damage to scale it away: two builds at the same hunt face the same boss.
+	resistance = (5.0 + 3.5 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages)
+	if kind in ["catcher", "doctor"]:
+		pace = 1.75 if kind == "doctor" else 1.85
+	elif kind == "reliquary":
+		pace = 1.55
+	elif kind == "archangel":
+		pace = 2.18
+		resistance *= 0.25
+	tune()
+
+
+func tune(open := false) -> void:
+	meter.gain_half = resistance
+	meter.gain_cap = pace * (2.0 if exhausted > 0 else (1.18 if open else 1.0))
+
+
+func start_at(n: int) -> void:
+	if active or n not in [1, 2]:
+		return
+	# F9 can start this from the far side of the district. Bring the actors
+	# into view before laying the refuges around the player's actual feet.
+	if foe.global_position.distance_to(game._rat.position) > 16.0:
+		_pursue()
+	meter._phase = n
+	meter._set_value(THRESHOLDS[n - 1])
+	meter.ward_left = INF
+	begin(n)
+
+
+func begin(n: int) -> void:
+	phase = n
+	steps = 0
+	drained = 0
+	active = true
+	exhausted = 0.0
+	meter._raw = 0.0
+	meter._pending = 0.0
+	foe.raid_pose(true)
+	if foe.global_position.distance_to(game._rat.position) < 18.0:
+		game.crowd.rout(12.0)
+	ring = game.church.light.open(Light.RING, foe.global_position, Vector3.RIGHT, Vector2(2.8, 0.24), 3)
+	ring.gaps(0, [])
+	ring.warn(1.0)
+	match kind:
+		"catcher", "doctor", "reliquary":
+			var count: int = 6 if kind == "catcher" else STEPS[kind]
+			for i in count:
+				_target(i, count)
+			bleed = 7.0
+		_:
+			_next_cast()
+
+
+func _target(i: int, count: int) -> void:
+	var target: Node3D
+	var hp: InfectionComponent
+	var at: Vector3 = game._rat.position
+	if kind == "reliquary":
+		# Two people actually carrying the shrine step out from its poles.
+		var bearers: Array = foe.living("bearer").filter(func(s): return not targets.has(s))
+		if bearers.is_empty():
+			return
+		target = bearers[0]
+		hp = target.get_node("Infection")
+		hp.shared_meter = null
+		hp.gain_cap = 34.0
+	else:
+		target = Node3D.new()
+		hp = InfectionComponent.new()
+		hp.name = "Infection"
+		target.add_child(hp)
+		add_child(target)
+		target.top_level = true
+		target.add_to_group("townsfolk")
+		if kind != "catcher" and not is_in_group("raid_people"):
+			add_to_group("raid_people")
+	if not target.is_in_group("raid_quarry"):
+		target.add_to_group("raid_quarry")
+	hp.gain_multiplier = 9.0
+	var length := 9.0 + 3.0 * (i % 2) if kind == "catcher" else 4.0 + i % 3
+	target.global_position = Cast.reachable(game, at, i * TAU / count + phase * 0.7, length)
+	_record_walk(at, target.global_position)
+	targets.append(target)
+	hp.died.connect(_gnawed.bind(target), CONNECT_ONE_SHOT)
+	var patch: Light.Patch = game.church.light.open(Light.RING, target.global_position, Vector3.RIGHT, Vector2(1.25, 0.20))
+	patch.gaps(0, [])
+	patch.warn(1.0)
+	glyphs[target] = patch
+	if kind == "catcher" and DisplayServer.get_name() != "headless":
+		Marks.token(target, "lantern", 1.0).global_position = target.global_position
+
+
+func draw_people() -> void:
+	if kind == "catcher":
+		return
+	var pose := "kneel" if kind == "doctor" else ("bear0" if kind == "reliquary" else "candle0")
+	for t in targets:
+		game.church.cast.place(pose, Transform3D(Basis(Vector3.RIGHT, -0.42).scaled_local(Vector3.ONE * 1.65), t.global_position))
+
+
+func _gnawed(target: Node3D) -> void:
+	if not active or not targets.has(target):
+		return
+	_remove(target)
+	if kind != "archangel":
+		steps += 1
+	if targets.is_empty() or kind == "catcher" and steps == 4:
+		_break_ward()
+
+
+func _remove(target: Node3D) -> void:
+	if target.is_in_group("townsfolk"):
+		target.remove_from_group("townsfolk")
+	glyphs[target].close()
+	glyphs.erase(target)
+	targets.erase(target)
+	if kind != "reliquary":
+		target.queue_free()
+
+
+func _record_walk(from: Vector3, to: Vector3) -> void:
+	checks += 1
+	var standing := from.distance_squared_to(to) < 0.04
+	reachable_checks += int(standing or Cast.clear_walk(game, from, to))
+	max_walk = maxf(max_walk, from.distance_to(to))
+
+
+func _next_cast() -> void:
+	# Two simultaneous hunts cannot print incompatible refuges. Finish the
+	# current tell before a second boss prints a new one around the Lead Rat.
+	for other: Node in get_tree().get_nodes_in_group("raid_boss"):
+		if other != self and other.cast:
+			waiting_for_cast = true
+			retry_cast = 0.15
+			return
+	waiting_for_cast = false
+	cast = Cast.new()
+	var rule := kind
+	if kind == "archangel":
+		rule = "wheel" if steps == 0 else "judgement"
+	cast.begin(game, rule, foe, steps + phase)
+	if kind == "archangel":
+		foe.body = "curse" if steps == 0 else "call"
+		foe.want_wide = "spread" if steps == 0 else "high"
+		foe.strokes += 1
+	_record_walk(game._rat.position, cast.safe)
+	if cast.contains(cast.safe):
+		reachable_checks -= 1
+	if kind == "piper":
+		foe.sound(false, true)
+		var sim: ColonySim = game._colony.sim
+		var room: int = foe.MOST - foe.dancers.size()
+		if room > 0:
+			foe.dancers.append_array(sim.lure_adults(game._rat.position, foe.position, 5.0, mini(4, room)))
+
+
+func bait() -> Vector3:
+	if cast:
+		return cast.safe
+	var host := meter.get_parent() as Node3D
+	var best: Vector3 = host.global_position if host else foe.global_position
+	var nearest := INF
+	for target in targets:
+		var dist := target.global_position.distance_squared_to(game._rat.position)
+		if dist < nearest:
+			nearest = dist
+			best = target.global_position
+	return best
+
+
+## True while the normal attack clock and locomotion are suspended.
+func tick(delta: float) -> bool:
+	var distance := foe.global_position.distance_to(game._rat.position)
+	if distance < 14.0:
+		engaged = true
+	if exhausted <= 0.0 and (engaged or active) and distance > maxf(32.0, game.crowd.view.size.length()):
+		_pursue()
+	if exhausted > 0.0:
+		exhausted = maxf(0.0, exhausted - delta)
+		if exhausted == 0.0:
+			foe.raid_resume()
+			tune()
+		return true
+	if not active:
+		return false
+	ward_seconds += delta
+	if waiting_for_cast:
+		retry_cast -= delta
+		if retry_cast <= 0.0:
+			_next_cast()
+	elif cast:
+		if cast.tick(delta):
+			blows += 1
+			evaded += int(not cast.struck_lead)
+			var silent := not cast.struck_lead and not cast.contains(game._rat.position)
+			cast.close()
+			cast = null
+			if kind != "piper" or silent:
+				steps += 1
+				if kind == "piper":
+					foe.release()
+			if steps < STEPS[kind]:
+				_next_cast()
+			elif kind == "archangel":
+				game.crowd.rout(12.0)
+				for i in 3:
+					_target(i, 3)
+			else:
+				_break_ward()
+	elif kind == "doctor":
+		bleed -= delta
+		if bleed <= 0.0 and not targets.is_empty():
+			var victim := targets[0]
+			_remove(victim)
+			foe.bled += 1
+			drained += 1
+			bleed = 4.0
+			if targets.is_empty():
+				_break_ward()
+	return true
+
+
+## Once the whole Square is behind the camera the fight follows to the
+## next open street. Unfinished objectives and released rats stay counted.
+func _pursue() -> void:
+	var lead: Vector3 = game._rat.position
+	var next := Cast.reachable(game, lead, phase * 1.4, 12.0)
+	var shift := next - foe.global_position
+	foe.global_position = next
+	if "souls" in foe:
+		for s in foe.living():
+			s.global_position += shift
+	if kind == "archangel":
+		foe.base_at = next
+	if kind == "catcher":
+		for dog in foe.dogs:
+			if is_instance_valid(dog) and not dog.is_dead():
+				dog.global_position += shift
+	if not active:
+		if foe.has_method("hush"):
+			foe.hush()
+		foe.raid_resume()
+	if ring:
+		ring.put(next)
+	if cast:
+		cast.close()
+		cast = null
+		_next_cast()
+	for i in targets.size():
+		var target := targets[i]
+		target.global_position = Cast.reachable(game, lead, i * 2.4, 7.0)
+		glyphs[target].put(target.global_position)
+		_record_walk(lead, target.global_position)
+
+
+func _break_ward() -> void:
+	active = false
+	if is_in_group("raid_people"):
+		remove_from_group("raid_people")
+	cleared += 1
+	for t in targets.duplicate():
+		_remove(t)
+	ring.close()
+	ring = null
+	meter.ward_left = 0.0
+	if drained:
+		meter.cleanse(3.0 * drained)
+	meter._pending = 0.0
+	meter._raw = 0.0
+	meter.bonus_rate = 0.0
+	exhausted = 4.0
+	if foe.global_position.distance_to(game._rat.position) < 18.0:
+		game.crowd.rout(12.0)
+	tune()
+	foe.raid_pose(false)
+
+
+func _exit_tree() -> void:
+	if cast:
+		cast.close()
+	if ring:
+		ring.close()
+	for p: Light.Patch in glyphs.values():
+		p.close()

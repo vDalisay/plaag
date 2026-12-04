@@ -81,7 +81,9 @@ func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCo
 	found.task = Person.NOTHING
 	found.spot = found.position
 	found.cooldown = 0.5
-	t.tall = 2.1 * found.size + 1.5
+	t.tall = 4.9
+	if rites.crowd.elite_art:
+		rites.crowd.elite_art.warm(t.fight)
 	rites._board(t, 2.25)
 	rites.trophies.append(t)
 	return t

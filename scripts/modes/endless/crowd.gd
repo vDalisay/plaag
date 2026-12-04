@@ -103,6 +103,7 @@ var figures: Figures
 var stains: Stains
 var bodies: Bodies
 var minds := preload("res://scripts/modes/endless/crowd_minds.gd").new()
+var elite_art: Node3D            # the Elites' drawings (elites/stage.gd)
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
 var siege := preload("res://scripts/modes/endless/siege_engine.gd").new()
 var people: Array[Person] = []  # alive in the street
@@ -173,6 +174,9 @@ func setup(owner_scene: Node) -> void:
 		bodies = Bodies.new()
 		add_child(bodies)
 		bodies.setup(figures, stains, colony)
+		elite_art = preload("res://scripts/modes/endless/elites/stage.gd").new()
+		add_child(elite_art)
+		elite_art.setup(self)
 	if "--town-probe" in OS.get_cmdline_user_args():
 		var town_probe := preload("res://scripts/modes/endless/town_probe.gd").new()
 		add_child(town_probe)
@@ -453,7 +457,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.prop = "cross"
 		"ratters":
 			p.task = Person.LEAD
-			p.prop = "hunter"
+			p.prop = "stick"
 		"mob":
 			# Most beat at the rats; every seventh is after the Lead Rat itself.
 			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
@@ -551,7 +555,7 @@ func _wounded(value: float, p: Person) -> void:
 	else:
 		_bitten.erase(p)
 	if Armour.shed(value, p, p.infection):
-		p.role = "lantern_watchman"
+		p.role = "unplated"
 
 
 func leave(p: Person) -> void:
@@ -674,7 +678,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw_held(p: Person) -> void:
-	if p.held_pose >= 0:
+	if p.band.kind == "elite":
+		elite_art.held(p)
+	elif p.held_pose >= 0:
 		figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
 
 
@@ -699,6 +705,9 @@ func _cheer() -> void:
 			continue
 		var to := lead.position - p.position
 		p.yaw = lerp_angle(p.yaw, atan2(to.x, to.z), 0.1)
+		if p.band.kind == "elite":
+			elite_art.gloat(p)
+			continue
 		var up := (beat / 3 + p.order) % 4
 		var xf := Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), p.position + Vector3.UP * (0.35 if up == 1 and not Settings.reduce_motion else 0.0))
 		figures.draw(p.role, xf, Figures.ATTACK + mini(up, 1) if p.position.distance_squared_to(lead.position) < 900.0 else Figures.IDLE, 0.0, p.seed_value)
@@ -807,7 +816,7 @@ func _resolve(p: Person) -> void:
 
 
 func touch(from: Vector3) -> void:
-	if lead._invulnerable_left > 0.0 or lead.is_dead:
+	if lead._invulnerable_left > 0.0 or lead.is_dead or lead.movement.untouchable():
 		return
 	touches += 1
 	lead.hit(TOUCH, from, "armed jab")
@@ -817,7 +826,7 @@ func touch(from: Vector3) -> void:
 
 ## The Lead Rat cannot walk through a rank; a Surge with its rats behind it can.
 func _stand_in_the_way(delta: float) -> void:
-	if lead.is_dead or lead.is_hidden:
+	if lead.is_dead or lead.is_hidden or lead.movement.left > 0.0:
 		return
 	var at := lead.position
 	var push := Vector3.ZERO
@@ -1015,6 +1024,9 @@ func _fall(p: Person) -> void:
 		meal.add_to_group("corpses")
 	if not figures:
 		return
+	if p.band.kind == "elite":
+		elite_art.fall(p, p.band.company.kind, meal)
+		return
 	if _flung.size() >= FLUNG:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
@@ -1112,6 +1124,9 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 		volleys.archers.draw_person(p, pose_clock)
 	elif moving > 0.04 and p.state != Person.REEL:
 		p.yaw = lerp_angle(p.yaw, atan2(p.velocity.x, p.velocity.z), 0.2)
+	if p.band.kind == "elite":
+		elite_art.draw(p)
+		return
 	var basis := Basis(Vector3.UP, p.yaw)
 	if p.band.kind == "flagellants":
 		lean += 0.12 + 0.26 * float((pose_clock / 3 + p.order) % 3)
@@ -1134,11 +1149,8 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	if sick > 0.0:
 		# Cut a little larger with every Bite, in steps.
 		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
-	if p.band.kind == "elite" and p.band.company.kind == "Knight" and p.band.company.fight.phase in ["warning", "wall"]:
-		for side: int in [-1, 1]:
-			volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55 + basis.x * side * 0.85))
-	if p.infection.has_meta("plated") or (p.band.kind == "elite" and p.band.company.kind == "Knight"):
-		volleys.archers.figures.place("pavise", Transform3D(basis.scaled(Vector3.ONE * p.size * 0.8), p.position + basis.z * 0.55))
+	if p.infection.has_meta("plated"):
+		volleys.archers.figures.place("plate%d" % int(sick >= Armour.CRACKS), xf)
 	if p.prop != "":
 		figures.draw_prop(p.prop, xf)
 	if p.warned > 0.0:

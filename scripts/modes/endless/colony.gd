@@ -110,6 +110,10 @@ func configure_bite(bite: BiteComponent) -> void:
 		bite.chunk += 2.8 * sqrt(lead.swallowed) + 4.0 * (lead.bulk - 1.0)
 		bite.cleave_targets = 2 + floori(1.5 * (lead.bulk - 1.0))
 
+func _refresh_surge_targets() -> void:
+	preload("res://scripts/modes/endless/bosses/ward.gd").aim_surge(self)
+	super()
+
 func _lead_damage_point(origin: Vector3) -> Vector3:
 	return lead.damage_point(origin)
 

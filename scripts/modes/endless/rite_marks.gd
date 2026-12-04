@@ -7,6 +7,7 @@ const INSET := Vector2(54, 52)
 const APART := 74.0
 
 var rites: Node3D
+var offering_heads := {}  # Leading live Adult on each side of the slab, at this drawing.
 
 
 func _ready() -> void:
@@ -22,6 +23,19 @@ func _draw() -> void:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var taken: Array[Vector2] = []
 	var u := size.y / 720.0
+	for side: float in offering_heads:
+		var foot := local * cam.unproject_position(offering_heads[side])
+		var scale_ := 0.50 * u
+		var box := Woodcut.size("rat") * scale_
+		var at := foot + Vector2(-box.x if side < 0.0 else 0.0, -box.y - 7.0 * u)
+		Woodcut.draw(self, "rat", at, scale_)
+	var words: String = rites.quest_line()
+	if words != "":
+		var font := UiKit.display_font()
+		var px := maxi(13, roundi(23.0 * u))
+		var at := Vector2(0, 76.0 * u)
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(3, roundi(4.0 * u)), Woodcut.INK_COLOR)
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.BONE_COLOR)
 	var beat := floorf(Time.get_ticks_msec() * 0.012)
 	for mark: Dictionary in rites.beyond():
 		var p := local * cam.unproject_position(mark.at)
@@ -59,7 +73,7 @@ func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
 	var rim := Rect2(INSET * u, size - 2.0 * INSET * u)
 	var height := size.y
 	var zones := [
-		Rect2(0, 0, 0.24 * height, 0.34 * height),
+		Rect2(0, 0, 0.39 * height, 0.34 * height),  # the health mark and its figure
 		Rect2(0, height * 0.80, 0.27 * height, 0.2 * height),
 		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),
 		Rect2(size.x * 0.5 - height * 0.22, 0, height * 0.44, height * 0.12),
