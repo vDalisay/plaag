@@ -75,7 +75,7 @@ func _ready() -> void:
 		return
 	rim = WoundRim.new()
 	add_child(rim)
-	mark = HudHealth.make(OS.get_cmdline_user_args())
+	mark = HudHealth.make()
 	mark.position = Vector2(16, 14)
 	add_child(mark)
 

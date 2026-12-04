@@ -627,7 +627,7 @@ func _points(now: float, most: float) -> void:
 	lead.set("health", now)
 
 
-## The Lead Rat's health mark in its three cuts: in the street, and its states close to.
+## The Lead Rat's health mark: in the street, and its states close to.
 func _health() -> void:
 	if tag == "":
 		await _street()
@@ -635,18 +635,8 @@ func _health() -> void:
 		_hold_still(true)
 		await _gather(110, 2.0, 9.0)
 	var marks: Variant = lead.get_tree().root.find_children("Marks", "HudMarks", true, false)[0]
-	var kinds := ["jaw", "knot", "flea"]
-	var only := OS.get_cmdline_user_args()
-	for a in only:
-		if a.begins_with("--film-mark="):
-			kinds = Array(a.trim_prefix("--film-mark=").split(","))
 	var share := Vector2(0.42, 0.30)
-	for kind: String in kinds:
-		var old: Control = marks.mark
-		marks.mark = old.get_script().make(PackedStringArray(["--health-mark=" + kind])) if kind != "" else old
-		marks.mark.position = old.position
-		marks.add_child(marks.mark)
-		old.queue_free()
+	for kind: String in ["jaw"]:
 		_points(6.0, 8.0)
 		await _wait(2.5)
 		if tag == "calm_":

@@ -1,16 +1,21 @@
-## Health as the teeth of a starved plague rat: six, each worn down through seven
-## drawings (cracked, chipped, split, snapped, a stump, torn out), in shares of the whole.
-## It snarls wide when it is sound, its jaw sinks with its wounds and hangs broken at the
-## last point. A greater maximum grows the teeth and scars the head.
+## Health as the teeth of a rat's head, cut as an icon: one black head, a jaw, a red
+## mouth. Six teeth, each worn down through seven drawings and then gone, in shares of
+## the whole; the great front tooth goes last. Sound it snarls, hurt its jaw sinks, at
+## the last point it hangs slack. A greater maximum lengthens the teeth and scars the
+## head. Parts: health_parts.gd, cut by the icon generator beside the hud2 work notes.
 extends "res://scripts/ui/hud_health.gd"
 
-const HINGE := Vector2(78, 116)
+const HINGE := Parts.JAW_HINGE
+const ROOTS := Parts.JAW_ROOTS
 const STEPS := 7
 ## The order they go in.
-const ORDER := ["uf", "lf", "ub", "ln", "lb", "un"]
-const ROOTS := {"un": Vector2(187, 98), "uf": Vector2(201, 96), "ub": Vector2(124, 100), "ln": Vector2(164, 111), "lf": Vector2(173, 109), "lb": Vector2(124, 114)}
-const FANG := [0.86, 1.0, 1.1, 1.2, 1.3]
-const GAPE := [52.0, 40.0, 27.0]
+const ORDER := ["um", "lm", "u2", "l2", "l1", "u1"]
+const UPPER := ["u2", "um", "u1"]
+const LOWER := ["l2", "lm", "l1"]
+const FANG := [1.0, 1.07, 1.14, 1.21, 1.28]
+const GAPE := [30.0, 24.0, 18.0]
+const LAST_GAPE := 40.0
+const EAR_PIVOT := Vector2(56, 46)
 
 var _worn := {}
 var _had := -1
@@ -19,13 +24,14 @@ var _had := -1
 func _init() -> void:
 	super()
 	cut = Parts.JAW
-	grow = 1.15
-	size_of = 0.70
-	box = Vector2(246, 214)
-	origin = Vector2(-16, -18)
-	middle = Vector2(112, 98)
-	reach = Vector2(92, 76)
+	grow = 1.3
+	size_of = 0.46
+	origin = Vector2(-8, -8)
+	middle = Vector2(110, 80)
+	reach = Vector2(96, 66)
 	cracks = true
+	figure_big = 1.42
+	figure_small = 0.80
 
 
 func _moved(_by: float) -> void:
@@ -37,11 +43,7 @@ func _moved(_by: float) -> void:
 			var was: int = _worn.get(k, 0)
 			var now := clampi(lost - ORDER.find(k) * STEPS, 0, STEPS)
 			if now > was:
-				var at := _root(k)
-				if now == STEPS:
-					fling("root", at, 1.1 if k[1] == "n" else 0.85, ORDER.find(k))
-				else:
-					fling("chip", at, 0.8 + 0.12 * (now - was), ORDER.find(k))
+				fling("root" if now == STEPS else "chip", _root(k), 1.1 if now == STEPS else 1.0, ORDER.find(k))
 	for k: String in ORDER:
 		_worn[k] = clampi(lost - ORDER.find(k) * STEPS, 0, STEPS)
 	_had = lost
@@ -54,103 +56,65 @@ func _root(k: String) -> Vector2:
 
 
 func _threw(_points: float) -> void:
-	for i in 3:
-		fling("drop", middle + _from * reach * 0.5, 0.7 + 0.35 * i, 10 + i)
+	for i in 2:
+		fling("drop", middle + _from * reach * 0.4, 0.8 + 0.3 * i, 10 + i)
 
 
 func _gape() -> float:
 	if low():
-		return 58.0
-	return GAPE[0 if share() > 0.66 else (1 if share() > 0.34 else 2)]
+		return LAST_GAPE
+	return GAPE[_mood()]
+
+
+func _mood() -> int:
+	return 0 if share() > 0.66 else (1 if share() > 0.34 else 2)
 
 
 func _pose() -> void:
 	var last := low()
-	var mood := 0 if share() > 0.66 else (1 if share() > 0.34 else 2)
+	var mood := _mood()
 	var open := _gape()
-	var eye: String = "eye_dead" if last else ["eye_wild", "eye_narrow", "eye_slit"][mood]
-	var tongue: String = "tongue_loll" if last else ["tongue_up", "tongue_flat", "tongue_flat"][mood]
-	var ear := "ear_low" if last or mood == 2 else "ear"
+	var eye: String = "eye_shut" if last else ("eye_open" if mood == 0 else "eye_narrow")
+	var ear := -24.0 if last or mood == 2 else 0.0
 	var whisk := "whisk0"
 	var nod := 0.0
-	var drip := ""
 	if not calm():
 		var beat := _beat()
 		var bite := floori(_snap * FPS)
-		var lick := floori(_healed * FPS)
 		if beat < 5:
-			open += [16.0, 11.0, 7.0, 4.0, 2.0][beat] as float
+			# The blow: the jaw flies open, the head snaps back, the eye shuts.
+			open += [14.0, 9.0, 5.0, 2.0, 1.0][beat] as float
 			nod = [-5.0, -3.0, -1.0, 0.0, 0.0][beat]
-			ear = "ear_low" if beat < 3 else ear
+			ear = -24.0 if beat < 3 else ear
 			whisk = "whisk1" if beat % 2 == 0 else whisk
-			if not last and beat < 4:
-				eye = "eye_blink"
-		elif bite < 6 and not last:
-			open = [66.0, 6.0, 6.0, 18.0, open * 0.8, open][bite]
-			nod = [-4.0, 5.0, 4.0, 1.0, 0.0, 0.0][bite]
-			whisk = "whisk1" if bite < 3 else whisk
-			if bite in [1, 2]:
-				eye = "eye_narrow" if mood < 2 else eye
-				tongue = "tongue_flat"
-		elif lick < 9 and not last:
-			open = [30.0, 34.0, 32.0, 30.0, 30.0, 34.0, 30.0, 34.0, open][lick]
-			tongue = ["tongue_lick1", "tongue_lick", "tongue_lick", "tongue_lick", "tongue_lick1", "tongue_lick", "tongue_lick", "tongue_lick1", tongue][lick]
-			eye = "eye_slit" if lick < 8 else eye
+			eye = "eye_shut" if beat < 3 else eye
+		elif bite < 5 and not last:
+			# A bite: wide, shut, and back.
+			open = [44.0, 4.0, 4.0, 14.0, open][bite]
+			nod = [-3.0, 4.0, 3.0, 1.0, 0.0][bite]
+			whisk = "whisk1" if bite < 2 else whisk
 		else:
-			# Breath, and now and then a lip that twitches, an eye that rolls.
-			var breath := _frame % (22 if last else 38)
-			open += 3.0 if breath in [3, 4, 5, 6, 7, 8] else (1.5 if breath in [1, 2, 9, 10] else 0.0)
-			nod = -1.0 if breath in [4, 5, 6, 7] else 0.0
-			var turn := _frame % 97
-			if turn in [30, 32]:
-				whisk = "whisk1"
-			if turn in [31, 32, 71]:
-				ear = "ear1" if not last and mood < 2 else ear
-			if not last:
-				if turn in [12, 13, 60]:
-					eye = "eye_blink"
-				elif mood == 0 and turn >= 44 and turn < 54:
-					eye = "eye_look"
-			if last and _frame % 14 > 6:
-				tongue = "tongue_loll1"
-		# A drop gathers on the great tooth and falls.
-		var gather := _frame % 53
-		if gather <= 11:
-			drip = "drip0" if gather < 4 else ("drip1" if gather < 8 else "drip2")
-		elif gather == 12 and int(_worn.get("un", 0)) < 2:
-			_pieces.append({"what": "drop", "at": Vector2(187, 168), "born": _t, "size": 0.6, "turn": 0.0, "spin": 0.0, "vel": Vector2.ZERO})
-		if int(_worn.get("un", 0)) > 1 or open < 20.0:
-			drip = ""
+			# Breath, and now and then a blink.
+			var breath := _frame % (22 if last else 40)
+			open += 3.0 if breath in [3, 4, 5, 6, 7] else 0.0
+			if not last and _frame % 97 in [12, 13]:
+				eye = "eye_shut"
 	var skull := hinge(Vector2(60, 110), Vector2.ZERO, nod)
 	var fang: float = FANG[tier()]
 	# At the last it hangs out of its joint.
-	var jaw := skull * hinge(HINGE, Vector2(-9, 10) if last else Vector2.ZERO, open + (4.0 if last else 0.0))
-	var half := open * 0.5 - 2.0
-	var wide := Vector2(1.0, 0.12 + open / 46.0)
-	if not last:
-		_on("ear_far", skull)
-	put("throat", HINGE, Vector2.ZERO, half, wide, skull)
-	_tooth("uf", fang, skull)
-	_tooth("lf", fang, jaw)
-	if tongue.begins_with("tongue_lick"):
-		put(tongue, HINGE, Vector2.ZERO, 8.0, Vector2.ONE, skull)
-	else:
-		_on(tongue, jaw)
-	_tooth("ub", fang, skull)
-	_tooth("un", fang, skull)
-	_on("gum_up", skull)
-	_tooth("lb", fang, jaw)
-	_tooth("ln", fang, jaw)
-	_on("gum_low", jaw)
-	put("cheek", HINGE, Vector2.ZERO, half, wide, skull)
-	_on("low", jaw)
-	if drip != "":
-		_on(drip, skull)
+	var jaw := skull * hinge(HINGE, Vector2(-5, 7) if last else Vector2.ZERO, open)
+	put("throat", HINGE, Vector2.ZERO, open * 0.5 - 2.0, Vector2(1.0, 0.12 + open / 46.0), skull)
+	for k: String in UPPER:
+		_tooth(k, fang, skull)
+	for k: String in LOWER:
+		_tooth(k, fang, jaw)
+	_on("jaw", jaw)
 	_on("head", skull)
-	_on(ear, skull)
+	var ear_at := skull * hinge(EAR_PIVOT, Vector2(-4, 6) * (ear / -24.0), ear)
+	_on("ear", ear_at)
 	_on(eye, skull)
 	for i in mini(4, tier()):
-		_on("scar%d" % i, skull)
+		_on("scar%d" % i, ear_at if i == 0 else skull)
 	_on(whisk, skull)
 
 
@@ -164,4 +128,4 @@ func _tooth(k: String, fang: float, on: Transform2D) -> void:
 
 
 func _figure(at: Vector2, s: float) -> void:
-	super(at + Vector2(234, 124) * s, s)
+	super(at + Vector2(204, 104) * s, s)

@@ -1,17 +1,16 @@
-## The Lead Rat's health, cut in the upper left of the page, and its figure: what every
-## cut of it shares. A mark is a puppet of cut parts (health_parts.gd), each printed once
-## on another thread; _pose() places them, a drawing at a time, 12 a second.
-##   --health-mark=jaw|knot|flea    (jaw1|heart|ribs: the first three, health_first.gd)
+## The Lead Rat's health, cut in the upper left of the page, and its figure. The mark
+## (health_jaw.gd) is a puppet of cut parts (health_parts.gd), each printed once on
+## another thread; _pose() places them, a drawing at a time, 12 a second.
 extends Control
 
 const Parts := preload("res://scripts/ui/health_parts.gd")
 const SWAP := preload("res://shaders/health_swap.gdshader")
-const KINDS := {"jaw": "res://scripts/ui/health_jaw.gd", "knot": "res://scripts/ui/health_knot.gd", "flea": "res://scripts/ui/health_flea.gd"}
+const JAW := "res://scripts/ui/health_jaw.gd"
 
 const UNIT := 2.0 / 3.0
 const FPS := 12.0
-const PAD := 4.0
-const RIM := 2.7
+const PAD := 5.0
+const RIM := 4.0
 const STRUCK := 0.75            # seconds
 const FALL := 0.75
 ## Along the blow, a drawing each.
@@ -32,6 +31,9 @@ var origin := Vector2.ZERO
 var middle := Vector2(118, 107)
 var reach := Vector2(90, 80)
 var cracks := false
+## The figure's digits, in the page's units per glyph unit over UNIT.
+var figure_big := 1.9
+var figure_small := 0.92
 
 var _shown := -1.0
 var _most := -1.0
@@ -53,16 +55,8 @@ var _placed: Array = []
 var _stood: Array = []
 
 
-static func make(args: PackedStringArray) -> Control:
-	var kind := "jaw"
-	for arg in args:
-		if arg.begins_with("--health-mark="):
-			kind = arg.trim_prefix("--health-mark=")
-	if kind in ["jaw1", "heart", "ribs"]:
-		var first: Control = (load("res://scripts/ui/health_first.gd") as Script).new()
-		first.set("kind", ["jaw1", "heart", "ribs"].find(kind))
-		return first
-	return (load(KINDS.get(kind, KINDS["jaw"])) as Script).new()
+static func make() -> Control:
+	return (load(JAW) as Script).new()
 
 
 func _init() -> void:
@@ -157,8 +151,8 @@ func _pose() -> void:
 
 func _figure(at: Vector2, _s: float) -> void:
 	# The figure keeps one size on the page, whatever the block has grown to.
-	var big := UNIT * (1.9 if calm() or _beat() != 0 else 2.15)
-	var small := UNIT * 0.92
+	var big := UNIT * figure_big * (1.0 if calm() or _beat() != 0 else 1.13)
+	var small := UNIT * figure_small
 	var w := Woodcut.number(self, _now(), at, big)
 	Woodcut.number(self, _of(), at + Vector2(w + 5.0 * UNIT, 30.0 * (big - small) - 0.5), small)
 
