@@ -46,6 +46,8 @@ func exercise(host: Node) -> void:
 		if i > 160 and (rites.get("art") == null or not rites.art._left):
 			break
 	print("SITE_FILM ready_ms=", (Time.get_ticks_usec() - began) / 1000, " slow_frames=", slow)
+	if wanted("trophy"):
+		await trophies()
 	for key in ["scurry", "burrow", "rooftop", "swing", "swap", "leap"]:
 		if wanted(key):
 			await travel(key)
@@ -55,8 +57,6 @@ func exercise(host: Node) -> void:
 	for kind in ["altar", "bonfire", "gallows"]:
 		if wanted(kind):
 			await place(kind, "Contagion" if kind == "altar" else "")
-	if wanted("trophy"):
-		await trophies()
 	print("SITE_FILM done")
 
 func wanted(what: String) -> bool:
@@ -253,6 +253,10 @@ func travel(key: String) -> void:
 
 func trophies() -> void:
 	look(34.0)
+	for i in 900:
+		if game.crowd.people.size() > 6:
+			break
+		await frames(1)
 	var perks: Array = game.shuffled(func(p: PerkDef) -> bool: return p.archetype in rites.WEARERS and not p.cursed)
 	var k := 0
 	for p in game.crowd.people:

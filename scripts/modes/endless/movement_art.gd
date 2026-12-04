@@ -172,7 +172,7 @@ func _tail(figures: Node3D, m: RefCounted, at: Vector3, g: float, out: Vector3) 
 	for i in range(1, count + 1):
 		var t := i / float(count)
 		var p := a.lerp(mid, t).lerp(mid.lerp(end, t), t)
-		var wide := lerpf(0.54, 0.34, t) * g
+		var wide := lerpf(0.54, 0.34, t) * g * (1.0 + 0.7 * smoothstep(34.0, 70.0, m.lead.get_viewport().get_camera_3d().size))
 		var along := p - last
 		figures_bar(figures, last + out, p + out, wide, along.length() * 1.16)
 		last = p
