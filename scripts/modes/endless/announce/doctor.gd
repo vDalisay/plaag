@@ -125,9 +125,10 @@ static func _head(k: Cutter, at: Vector2, size: float, t: float, b: int) -> void
 			k.band([e + Vector2(-30, 14), e + Vector2(30, 6)], [4.0, 5.0], Cutter.INK)
 			k.band([e + Vector2(4 * s, -8), e + Vector2(-3 * s, 34)], [4.0, 5.0], Cutter.INK)
 		elif dim == 2:
-			k.round(e + Vector2(0, 4), 21.0, Cutter.WHITE, 0.0, Cutter.INK, 5.0 + s)
+			k.path("M%d 2 L%d -2 L%d 22 L%d 26Z" % [int(e.x - 22), int(e.x + 20), int(e.x + 14), int(e.x - 16)], Cutter.WHITE)
+			k.band([e + Vector2(-1, -4), e + Vector2(-2, 28)], [4.0, 5.0], Cutter.INK)
 		elif dim == 1:
-			k.round(e + Vector2(0, 6), 9.0, Cutter.FOE, 0.0, Cutter.INK, 5.0 + s, 1.0, 11)
+			k.cut(e + Vector2(-16, 12), e + Vector2(14, 8), 9.0, Cutter.FOE)
 	# The hat: a brim wider than his shoulders, low over the glasses.
 	k.path("M-236 -50 Q-160 -116 -100 -118 L-116 -214 Q-60 -240 4 -238 Q70 -238 112 -220 L102 -116 Q176 -108 244 -34 Q160 -44 100 -30 Q50 -14 0 -20 Q-50 -16 -98 -30 Q-166 -36 -236 -50Z", Cutter.INK, 2.4)
 	k.path("M-104 -134 Q0 -160 106 -132 L103 -112 Q0 -140 -101 -114Z", Cutter.WHITE)
