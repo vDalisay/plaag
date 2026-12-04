@@ -100,9 +100,14 @@ const INK_DEATHS := 50.0
 const INK_RATE := 0.3
 var ink_drain := 0.0
 var _ink_page: ShaderMaterial
+var _palette: Node
 
 func _enter_tree() -> void:
 	_use_four_inks()
+	_palette = get_node_or_null("/root/Palette")
+	if _palette != null:
+		_palette.call("begin_run")
+		tree_exiting.connect(Callable(_palette, "end_run"))
 	$Camera3D.swarm_view = true
 	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
 		var slot := "user://endless_probe_%d.cfg" % OS.get_process_id()
@@ -256,6 +261,8 @@ func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
 	super(delta)
 	_drain_colour(delta)
+	if _palette != null and director != null:
+		_palette.call("set_run_elapsed", director.elapsed)
 	if streaming and DisplayServer.get_name() != "headless":
 		squares.cover_camera(self)
 	if profile_frames:
