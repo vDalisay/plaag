@@ -1,8 +1,10 @@
 extends RefCounted
 ## The Church's people, cut as one block per pose. +Z is where a figure faces.
 ## Black masses in mantles, heads sunk between the shoulders, big pale hands; the
-## light is a few slivers along the top of a fold. The enemy's ink is on what
-## strikes and on one badge.
+## light is a few slivers along the top of a fold. Each has one great shape that
+## is still told in the middle of a black Colony, seen from far up: the bearers a
+## bone cloth over the shoulder, the cowls a bone mask, the penitents their cone, the
+## Inquisitor his cross; and the enemy's ink is in cuffs, blades and the one badge.
 
 const Knife := preload("res://scripts/modes/endless/church/knife.gd")
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
@@ -85,6 +87,8 @@ static func person(pose: Dictionary) -> Set:
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE)
 	for c: Array in CAPE:
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE, 0.11)
+	if pose.get("hood", "cowl") == "bald":
+		_yoke(s, robe)
 	for f: float in [-1.0, 1.0]:
 		# Bare feet out of the dirt, one before the other.
 		var ahead := 0.20 + robe.step * f * 0.30
@@ -104,10 +108,32 @@ static func person(pose: Dictionary) -> Set:
 		var to: Vector3 = pose.get("left" if f > 0.0 else "right", Vector3(-0.14 * f, -0.36, 0.34))
 		var from := shoulders + Vector3(f * 0.33 * robe.wide, 0.02, 0.02)
 		var hand := from + to * 1.08
-		_sleeve(s, from, hand, Vector3(f * 0.14, -0.12, -0.04), INK)
+		_sleeve(s, from, hand, Vector3(f * 0.14, -0.12, -0.04), INK, pose.get("hood", "cowl") != "bald")
 		hands[f] = hand
 	_prop(s, pose, hands)
 	return s
+
+
+## A bearer's yoke cloth: undyed linen over both shoulders, longer on the one the
+## pole lies on, with three black tears in it.
+static func _yoke(s: Set, robe: Robe) -> void:
+	var sides := 22
+	var last := []
+	for i in 4:
+		var row := []
+		for k in sides:
+			var a := TAU * k / sides
+			var long: float = 0.36 + 0.26 * maxf(0.0, cos(a + 0.4)) + [0.0, 0.09, 0.02, 0.13, 0.05][k % 5]
+			row.append(robe.skin(lerpf(1.60, 1.56 - long, i / 3.0), a, [0.05, 0.16, 0.20, 0.24][i]) + Vector3(0, 0.015, 0))
+		if i:
+			for k in sides:
+				# Open at the throat.
+				if k in [5, 6] and i < 3:
+					continue
+				s.pale.quad(last[k], row[k], row[(k + 1) % sides], last[(k + 1) % sides], LINEN, robe.middle(1.3))
+		last = row
+	for c: Array in [[1.06, 2.6, 1.46, 2.2, 0.09], [1.10, 0.3, 1.42, 0.75, 0.08], [1.04, 5.3, 1.48, 4.9, 0.10], [1.10, 3.9, 1.44, 4.1, 0.07]]:
+		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], INK, 0.25)
 
 
 ## A narrow band from the neck down the front: the one badge, its end torn.
@@ -117,7 +143,7 @@ static func _stole(s: Set, robe: Robe) -> void:
 		var t := i / 5.0
 		var h := lerpf(1.40, 0.62, t)
 		var a := PI * 0.5 + 0.30 - 0.10 * t
-		var w := lerpf(0.11, 0.17, t)
+		var w := lerpf(0.17, 0.28, t)
 		var out := 0.14 * (1.0 - t)
 		var row := [robe.skin(h, a - w, out) + Vector3(0, 0, 0.04), robe.skin(h, a + w, out) + Vector3(0, 0, 0.04)]
 		if i and i != 2:
@@ -150,7 +176,7 @@ static func _cowl(s: Set, head: Vector3, out: Vector3, across: Vector3, up: Vect
 	for r: Array in [[-0.02, -0.34, 0.31, 0.27], [0.0, -0.14, 0.36, 0.33], [0.02, 0.04, 0.345, 0.335], [0.02, 0.20, 0.27, 0.28], [-0.03, 0.36, 0.17, 0.19], [-0.15, 0.50, 0.08, 0.09], [-0.33, 0.54, 0.012, 0.012]]:
 		rings.append([head + out * r[0] + up * r[1] + across * 0.05 * maxf(0.0, r[1]), across, out, r[2], r[3]])
 	Knife.loft(s.dark, rings, INK, 12, false)
-	# The hole: a hem with the light on its upper edge, gone under the chin.
+	# The hole: a wide hem of the Church's ink, gone under the chin.
 	var hole := func(k: int, grow: float) -> Vector3:
 		var a := TAU * k / 14
 		var y := sin(a)
@@ -161,9 +187,20 @@ static func _cowl(s: Set, head: Vector3, out: Vector3, across: Vector3, up: Vect
 		s.trim.tri(deep, hole.call(k, 1.0), hole.call(n, 1.0), INK, head)
 		if k in [10, 11, 12] or k == 2:
 			continue
-		var thick: float = 0.26 if k < 8 else 0.14
-		s.trim.quad(hole.call(k, 1.0), hole.call(n, 1.0), hole.call(n, 1.0 + thick * (1.0 if k != 1 else 0.3)), hole.call(k, 1.0 + thick), BONE, head)
-	_slits(s, deep + out * 0.025, out, across, up)
+		var thick: float = 0.62 if k < 8 else 0.34
+		s.trim.quad(hole.call(k, 1.0), hole.call(n, 1.0), hole.call(n, 1.0 + thick * (1.0 if k != 1 else 0.3)), hole.call(k, 1.0 + thick), FOE, head)
+	# In it a mask of bone, long and blank, with black slits and a crack.
+	var face := []
+	for p: Array in [[0.0, 0.20], [0.12, 0.17], [0.185, 0.06], [0.175, -0.07], [0.12, -0.20], [0.02, -0.31], [-0.09, -0.22], [-0.165, -0.09], [-0.185, 0.05], [-0.11, 0.18]]:
+		face.append(head + across * p[0] * 1.34 + up * (p[1] * 1.32 - 0.02) + out * (0.45 - 0.5 * p[0] * p[0]))
+	var mid := head + out * 0.50 - up * 0.02
+	for k in face.size():
+		s.trim.tri(mid, face[k], face[(k + 1) % face.size()], BONE, head)
+	for f: float in [-1.0, 1.0]:
+		var e := mid + across * f * 0.095 + up * (0.04 + 0.015 * f)
+		Knife.nick(s.trim, e - across * f * 0.075 - up * 0.03, e + across * f * 0.08 + up * 0.035, out, 0.085, INK)
+	Knife.nick(s.trim, mid + up * 0.20 + across * 0.05, mid - up * 0.02 + across * 0.012, out, 0.035, INK)
+	Knife.nick(s.trim, mid - up * 0.17 - across * 0.07, mid - up * 0.165 + across * 0.06, out, 0.035, INK)
 	# One cut up the side of the point.
 	Knife.nick(s.trim, head + across * 0.28 + up * 0.10 + out * 0.14, head + across * 0.07 + up * 0.46 - out * 0.10, (across + up * 0.5 + out * 0.4).normalized(), 0.075, BONE, (across + up) * 0.04)
 
@@ -211,24 +248,24 @@ static func _penitent(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) ->
 	var kink := head + Vector3(0, tall * 0.62, 0) + bend * 0.45 + Vector3(-0.05, 0, 0.02)
 	var x := Vector3.RIGHT
 	var z := Vector3.BACK
-	Knife.loft(s.pale, [[neck + Vector3(0, -0.20, 0.06), x, z, 0.34, 0.33], [neck + Vector3(0, -0.02, 0.04), x, z, 0.29, 0.28], [head + Vector3(0, 0.04, 0), x, z, 0.27, 0.27],
-		[head + Vector3(0, 0.24, 0) + bend * 0.1, x, z, 0.21, 0.21], [kink, x, z, 0.12, 0.12], [tip, x, z, 0.03, 0.03]], LINEN, 10)
+	Knife.loft(s.pale, [[neck + Vector3(0, -0.20, 0.06), x, z, 0.42, 0.41], [neck + Vector3(0, -0.02, 0.04), x, z, 0.36, 0.35], [head + Vector3(0, 0.04, 0), x, z, 0.33, 0.33],
+		[head + Vector3(0, 0.24, 0) + bend * 0.1, x, z, 0.27, 0.27], [kink, x, z, 0.16, 0.16], [tip, x, z, 0.03, 0.03]], LINEN, 10)
 	for f: float in [-1.0, 1.0]:
-		var eye := head + Vector3(f * 0.11, 0.10 + 0.02 * f, 0.255)
-		s.trim.gem(eye, Vector3(f * 0.3, 0.3, 1.0).normalized(), 0.085, INK)
+		var eye := head + Vector3(f * 0.13, 0.10 + 0.02 * f, 0.315)
+		s.trim.gem(eye, Vector3(f * 0.3, 0.3, 1.0).normalized(), 0.095, INK)
 		s.trim.tri(eye + Vector3(-0.045, -0.03, 0.02), eye + Vector3(0.045, -0.03, 0.02), eye + Vector3(f * 0.03, -0.24, 0.03), INK, head)
 	# The shaded side is hatched, the cloth's edge is notched.
 	for k in 4:
 		var t: float = [0.02, 0.20, 0.34, 0.60][k]
-		var r := lerpf(0.275, 0.12, t)
+		var r := lerpf(0.335, 0.16, t)
 		var at := head + Vector3(0, tall * t, 0) + bend * t * 0.6
 		Knife.nick(s.trim, at + Vector3(-r * 0.98, 0.10, -r * 0.1), at + Vector3(-r * 0.45, -0.02, r * 0.88), Vector3(-0.8, 0.2, 0.5).normalized(), [0.07, 0.05, 0.075, 0.05][k], INK)
 	for k in 8:
 		if k % 3 == 1:
 			continue
 		var a := TAU * k / 8 + 0.2
-		var low := neck + Vector3(cos(a) * 0.36, -0.22, 0.06 + sin(a) * 0.35)
-		s.trim.tri(low + Vector3(-sin(a), 0, cos(a)) * 0.08, low - Vector3(-sin(a), 0, cos(a)) * 0.08, low + Vector3(0, 0.15, 0), INK, neck)
+		var low := neck + Vector3(cos(a) * 0.44, -0.22, 0.06 + sin(a) * 0.43)
+		s.trim.tri(low + Vector3(-sin(a), 0, cos(a)) * 0.12, low - Vector3(-sin(a), 0, cos(a)) * 0.12, low + Vector3(0, 0.18, 0), FOE, neck)
 
 
 ## The Inquisitor's: a steeple of black cloth that crooks over to one
@@ -249,12 +286,18 @@ static func _hook(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> voi
 		away = (away - along * away.dot(along)).normalized()
 		ridge.append(path[i] + away * float(widths[i]))
 		outs.append(away)
-	Knife.sliver(s.trim, ridge, outs, 0.20, BONE)
+	# The hood's edge is of the Church's ink from the brow to the tip of the crook,
+	# with one bone cut beside it.
+	var brim := []
+	for i in ridge.size():
+		brim.append(ridge[i] + Vector3(-0.02, 0, 0.0))
+	Knife.sliver(s.trim, brim, outs, 0.36, FOE)
+	Knife.nick(s.trim, head + Vector3(-0.24, 0.14, 0.14), head + Vector3(-0.17, 0.66, 0.06) + bend * 0.3, Vector3(-0.85, 0.1, 0.5).normalized(), 0.10, BONE)
 	Knife.nick(s.trim, head + Vector3(0.28, 0.10, 0.10), head + Vector3(0.23, 0.60, 0.04) + bend * 0.3, Vector3(0.9, 0.1, 0.4).normalized(), 0.07, BONE)
 	# Two slits, long and unequal.
 	for f: float in [-1.0, 1.0]:
 		var c := head + Vector3(f * 0.15, 0.10 + 0.02 * f, 0.29)
-		Knife.nick(s.trim, c + Vector3(-f * 0.11, -0.07, 0.05), c + Vector3(f * 0.13, 0.07, -0.03), Vector3(f * 0.25, 0.35, 1.0).normalized(), 0.125 + 0.02 * f, BONE)
+		Knife.nick(s.trim, c + Vector3(-f * 0.11, -0.07, 0.05), c + Vector3(f * 0.13, 0.07, -0.03), Vector3(f * 0.25, 0.35, 1.0).normalized(), 0.18 + 0.02 * f, BONE)
 	# His collar: a stiff bone crescent, broken at one side.
 	var c := neck + Vector3(0, -0.06, 0.0)
 	for k in 7:
@@ -262,13 +305,13 @@ static func _hook(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> voi
 			continue
 		var a := lerpf(-0.25, PI + 0.25, k / 6.0) + PI
 		var b := lerpf(-0.25, PI + 0.25, (k + 1) / 6.0) + PI
-		var r1: float = [0.44, 0.52, 0.56, 0.57, 0.54, 0.46][k]
-		var r2: float = [0.52, 0.56, 0.57, 0.54, 0.46, 0.43][k]
+		var r1: float = [0.50, 0.64, 0.70, 0.72, 0.66, 0.54][k]
+		var r2: float = [0.64, 0.70, 0.72, 0.66, 0.54, 0.46][k]
 		s.trim.quad(c + Vector3(cos(a) * 0.43, 0, sin(a) * 0.43), c + Vector3(cos(b) * 0.43, 0, sin(b) * 0.43), c + Vector3(cos(b) * r2, 0.06, sin(b) * r2), c + Vector3(cos(a) * r1, 0.06, sin(a) * r1), BONE, c - Vector3(0, 1, 0))
 
 
 ## A sleeve hangs open from the arm, and the hand is as big as a face.
-static func _sleeve(s: Set, from: Vector3, hand: Vector3, bend: Vector3, cloth: Color) -> void:
+static func _sleeve(s: Set, from: Vector3, hand: Vector3, bend: Vector3, cloth: Color, cuffed := false) -> void:
 	var elbow := (from + hand) * 0.5 + bend
 	var along := (hand - elbow).normalized()
 	var wrist := hand - along * 0.10
@@ -281,6 +324,16 @@ static func _sleeve(s: Set, from: Vector3, hand: Vector3, bend: Vector3, cloth: 
 		var hang: float = [0.0, 0.05, 0.12, 0.20][i]
 		rings.append([path[i] + Vector3.DOWN * hang, side, side.cross(way), w, w + hang])
 	var skin := Knife.loft(s.dark, rings, cloth, 9, false)
+	if cuffed:
+		# The cuff is of the Church's ink, its upper edge torn, its underside gone.
+		for k in 9:
+			var n := (k + 1) % 9
+			if k in [5, 6]:
+				continue
+			var tear: float = [0.16, 0.44, 0.05, 0.36, 0.10, 0.0, 0.0, 0.40, 0.22][k]
+			var grow := func(p: Vector3, i: int) -> Vector3:
+				return (rings[i][0] as Vector3) + (p - (rings[i][0] as Vector3)) * 1.10
+			s.trim.quad(grow.call(skin[2][k], 2).lerp(grow.call(skin[3][k], 3), tear), grow.call(skin[3][k], 3), grow.call(skin[3][n], 3), grow.call(skin[2][n], 2).lerp(grow.call(skin[3][n], 3), tear * 0.5), FOE, path[2])
 	var mouth := wrist + Vector3.DOWN * 0.16
 	for k in 9:
 		var p: Vector3 = skin[3][k]
@@ -319,14 +372,14 @@ static func _prop(s: Set, pose: Dictionary, hands: Dictionary) -> void:
 				var a := 0.6 + k * 2.1
 				s.pale.tube([top + Vector3(cos(a) * 0.08, 0.0, sin(a) * 0.08), top + Vector3(cos(a) * 0.12, -0.16 - 0.10 * k, sin(a) * 0.12)], [0.05, 0.02], BONE, 4)
 			var sway := 0.10 * float(pose.get("flick", 1.0))
-			s.pale.tube([top, top + Vector3(0, 0.12, 0), top + Vector3(sway, 0.30, 0), top + Vector3(sway * 2.0, 0.54, 0)], [0.04, 0.13, 0.09, 0.005], BONE, 6)
+			s.pale.tube([top, top + Vector3(0, 0.12, 0), top + Vector3(sway, 0.30, 0), top + Vector3(sway * 2.0, 0.54, 0)], [0.05, 0.17, 0.12, 0.005], BONE, 6)
 			Knife.nick(s.trim, top + Vector3(0, 0.08, 0.14), top + Vector3(sway, 0.36, 0.09), Vector3(0, 0.3, 1).normalized(), 0.08, FOE)
 		"halberd":
 			_halberd(s, right, (pose.get("aim", Vector3(0.05, 1, 0.1)) as Vector3).normalized())
 		"staff":
 			var up: Vector3 = (pose.get("aim", Vector3(0.0, 1, 0.1)) as Vector3).normalized()
 			var base := right - up * float(pose.get("grip", 1.15))
-			cross_staff(s, base, base + up * 2.7)
+			cross_staff(s, base, base + up * 2.75, 1.22)
 		"rope":
 			s.pale.tube([right, left], [0.055, 0.055], LINEN, 4)
 		"book":
@@ -347,7 +400,7 @@ static func _halberd(s: Set, grip: Vector3, up: Vector3) -> void:
 	s.pale.tube([tip + up * 0.22, tip + up * 0.36, tip + up * 0.80], [0.05, 0.10, 0.005], BONE, 4)
 	# A cleaver of a blade: black, its edge in the enemy's ink.
 	var heel := [tip - up * 0.34 + flat * 0.04, tip - up * 0.46 + flat * 0.40, tip - up * 0.10 + flat * 0.62, tip + up * 0.30 + flat * 0.50, tip + up * 0.14 + flat * 0.04]
-	var inner := [tip - up * 0.36 + flat * 0.30, tip - up * 0.08 + flat * 0.42, tip + up * 0.20 + flat * 0.36]
+	var inner := [tip - up * 0.34 + flat * 0.16, tip - up * 0.08 + flat * 0.22, tip + up * 0.17 + flat * 0.20]
 	for f: float in [-1.0, 1.0]:
 		var d := out * 0.035 * f
 		for k in range(1, 4):
@@ -369,7 +422,7 @@ static func cross_staff(s: Set, low: Vector3, high: Vector3, size := 1.0) -> voi
 	Knife.nick(s.trim, low + up * 0.5 + turn.z * 0.07, low.lerp(high, 0.62) + turn.z * 0.08, turn.z, 0.06 * size, BONE)
 	var hub := high - up * 0.18 * size
 	# Each limb: root, end, half widths. The ends are splintered.
-	for limb: Array in [[Vector3(0, -0.62, 0), Vector3(0.02, 0.56, 0), 0.15, 0.13], [Vector3(-0.06, 0.03, 0.03), Vector3(0.78, 0.12, 0.05), 0.15, 0.13], [Vector3(0.06, 0.04, 0.03), Vector3(-0.64, -0.10, 0.05), 0.15, 0.12]]:
+	for limb: Array in [[Vector3(0, -0.66, 0), Vector3(0.02, 0.56, 0), 0.17, 0.19], [Vector3(-0.06, 0.03, 0.03), Vector3(0.80, 0.12, 0.05), 0.16, 0.20], [Vector3(0.06, 0.04, 0.03), Vector3(-0.66, -0.10, 0.05), 0.16, 0.18]]:
 		var a: Vector3 = hub + turn * (limb[0] * size)
 		var b: Vector3 = hub + turn * (limb[1] * size)
 		var along := (b - a).normalized()
@@ -384,9 +437,14 @@ static func cross_staff(s: Set, low: Vector3, high: Vector3, size := 1.0) -> voi
 				var c := lerpf(-1.0, 1.0, (k + 0.5) / 3.0) * w1
 				s.dark.tri(b + across * (c - w1 * 0.33) + d, b + across * (c + w1 * 0.33) + d, b + across * (c + 0.02) + along * [0.10, 0.22, 0.06][k] * size + d, INK, a - d * 4.0)
 			s.dark.quad(a + across * w0 * f - deep, a + across * w0 * f + deep, b + across * w1 * f + deep, b + across * w1 * f - deep, INK, (a + b) * 0.5)
-			# Grain, and the edge that burns.
-			Knife.nick(s.trim, a.lerp(b, 0.06) + d * 1.1 - across * w0 * 0.22, a.lerp(b, 1.02) + d * 1.1 - across * w1 * 0.16, turn.z * f, 0.115 * size, BONE)
-			s.trim.tri(a.lerp(b, 0.28) + across * w0 * 0.95 + d * 1.15, a.lerp(b, 0.62) + across * w1 * 0.45 + d * 1.15, b + across * w1 * 0.98 + d * 1.15, FOE, a - d * 4.0)
+			# The whole face is of the Church's ink, left black along one edge; bone in
+			# the grain.
+			s.trim.quad(a - across * w0 * 0.62 + d * 1.12, a + across * w0 * 0.92 + d * 1.12, b + across * w1 * 0.92 + d * 1.12, b - across * w1 * 0.74 + d * 1.12, FOE, a - d * 4.0)
+			for k in 2:
+				var c := lerpf(-0.6, 0.6, float(k)) * w1
+				s.trim.tri(b + across * (c - w1 * 0.26) + d * 1.12, b + across * (c + w1 * 0.26) + d * 1.12, b + across * c + along * [0.07, 0.04][k] * size + d * 1.12, FOE, a - d * 4.0)
+			Knife.nick(s.trim, a.lerp(b, 0.30) + d * 1.35 + across * w0 * 0.10, a.lerp(b, 0.98) + d * 1.35 + across * w1 * 0.24, turn.z * f, 0.07 * size, BONE)
+			Knife.nick(s.trim, a.lerp(b, 0.96) + d * 1.35 - across * w1 * 0.40, a.lerp(b, 0.50) + d * 1.35 - across * w1 * 0.30, turn.z * f, 0.06 * size, INK)
 	# Rope round the middle.
 	for k in 3:
 		s.trim.tube([hub - turn * Vector3(0.17, 0.10 - 0.09 * k, -0.10) * size, hub + turn * Vector3(0.16 - 0.04 * k, 0.12 - 0.11 * k, 0.12) * size], [0.035 * size, 0.035 * size], INK, 4)

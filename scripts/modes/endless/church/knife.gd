@@ -16,11 +16,12 @@ class Set extends RefCounted:
 		trim.prepare()
 		pale.prepare()
 
-	func mesh(cast: Node, width := 0.06, lift := 1.2, layer := 0, flat := false) -> ArrayMesh:
+	## The black may be hatched; what is cut or of bone is one clean tone, or it goes grey.
+	func mesh(cast: Node, width := 0.06, lift := 1.9, layer := 0, flat := false) -> ArrayMesh:
 		var m := ArrayMesh.new()
 		dark.commit(m, cast.cut(1, width, lift, layer, flat))
-		trim.commit(m, cast.cut(0, 0.0, lift + 0.01, layer, flat))
-		pale.commit(m, cast.cut(0, width * 0.55, lift + 0.006, layer, flat))
+		trim.commit(m, cast.cut(0, 0.0, lift + 0.01, layer, true))
+		pale.commit(m, cast.cut(0, width * 0.55, lift + 0.006, layer, true))
 		return m
 
 

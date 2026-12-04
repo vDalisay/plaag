@@ -7,7 +7,7 @@ const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const K_INK := INK
 const K_DARK := Color("2b241e")
 const K_GREY := Color("6b6157")
-const K_LINEN := Color("d9c69c")
+const K_LINEN := Color("ebdcb6")
 const K_BONE := BONE
 const K_FOE := Pigment.KEY
 # The palest thing on the page is bone, also where holy light is meant.
@@ -19,6 +19,7 @@ const STAND_IN := {"inq_ward": "inq_pray0", "inq_exhausted": "inq_stagger1", "in
 
 var _cuts := {}
 var _missing := {}
+var _far := 1.0
 
 
 ## The enemy ink where it must shine: cut on black, or in the light itself.
@@ -36,11 +37,29 @@ func cut(rim_key: int, width: float, lift := 1.2, _layer := 0, flat_tones := fal
 			m.set_shader_parameter("lift", lift)
 			m.set_shader_parameter("flat_tones", flat_tones)
 		_cuts[key] = body
+		_far = 1.0
 	return _cuts[key]
 
 
 func open(_lead: Vector3) -> void:
+	zoom(get_viewport().get_camera_3d())
 	begin()
+
+
+## The line round a figure is as thick on the page from far off as from near (the
+## page inks two pixels of every edge, so it must be fat to be left over); the black
+## one round bone goes, for the page draws its own.
+func zoom(cam: Camera3D) -> void:
+	if cam == null:
+		return
+	var far := clampf(cam.size / 16.0, 1.0, 4.4)
+	if absf(far - _far) < 0.05:
+		return
+	_far = far
+	for key: Array in _cuts:
+		var edge: ShaderMaterial = (_cuts[key] as ShaderMaterial).next_pass
+		if edge:
+			edge.set_shader_parameter("rim_width", float(key[1]) * (far if key[0] == 1 else 1.0 / far))
 
 
 ## For a cast that is only drawn twelve times a second (the Archangel).

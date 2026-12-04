@@ -26,6 +26,7 @@ const LOWER := {
 }
 ## Where a great feather roots, how long it is, whether it has the cut.
 const GREAT := [[0.10, 0.50, false], [0.25, 0.74, true], [0.40, 0.62, false], [0.55, 0.92, false], [0.70, 0.78, true], [0.85, 1.12, false], [0.985, 0.95, true]]
+const GREAT_LEFT := [[0.07, 0.66, true], [0.22, 0.46, false], [0.36, 0.88, false], [0.50, 0.58, true], [0.62, 1.04, false], [0.80, 0.70, false], [0.91, 1.02, true], [0.99, 0.72, false]]
 const SHORT := [[0.18, 0.42], [0.46, 0.50], [0.74, 0.40]]
 ## The small wings: three blades.
 const SMALL := [[0.30, 0.62, false], [0.66, 0.86, true], [0.98, 1.0, false]]
@@ -37,6 +38,18 @@ static func towards(now: Array, to: Array, part: float) -> Array:
 	for k in now.size():
 		out.append(lerpf(now[k], to[k], part))
 	return out
+
+
+## The two wings are not one wing turned over: the left is held otherwise and is the
+## shorter, and other feathers of it are cut.
+static func sided(pose: Array, side: float) -> Array:
+	if side > 0.0:
+		return pose
+	return [pose[0] + 9.0, pose[1] - 10.0, pose[2] + 4.0, pose[3] - 8.0, pose[4] - 15.0]
+
+
+static func reach(long: float, side: float) -> float:
+	return long * (1.02 if side > 0.0 else 0.95)
 
 
 ## Where the arm is at `u` along it, from the shoulder (right wing).
@@ -57,6 +70,8 @@ static func along(pose: Array, long: float, u: float) -> Vector2:
 ## `shed` 0..1 of its feathers are gone. `feathers` scales how long they are.
 static func lay(cast: Node, shoulder: Vector2, side: float, long: float, pose: Array, z: float, feathers: float, tick: int, shed := 0.0, seed_value := 0) -> void:
 	var small := feathers > 0.8
+	pose = sided(pose, side)
+	long = reach(long, side)
 	for k in 3:
 		if shed > 0.96 - k * 0.20:
 			continue
@@ -67,7 +82,7 @@ static func lay(cast: Node, shoulder: Vector2, side: float, long: float, pose: A
 		var basis := Basis(Vector3.BACK, angle) * Basis.from_scale(Vector3(d.length() * 1.04, long * ([0.052, 0.046, 0.030][k] if not small else 0.07), 1))
 		cast.place("pinion" if side > 0.0 else "pinionm", Transform3D(basis, Vector3(side * (shoulder.x + start.x), shoulder.y + start.y, z + 0.10)))
 	var suffix := "" if side > 0.0 else "m"
-	var rows: Array = SMALL if small else GREAT
+	var rows: Array = SMALL if small else (GREAT if side > 0.0 else GREAT_LEFT)
 	for i in rows.size():
 		var u: float = rows[i][0]
 		if _gone(u, i, shed, seed_value):

@@ -129,11 +129,24 @@ float strokes(float e, float wrap, float salt, float missing, out float i) {
 	return long * long * tri + long * 0.3 * smoothstep(0.0, 0.2, tri);
 }
 
+// The middle of a lane or of a cross's arms: metres off it, and how far along
+// from the root to the tip (0..1).
+vec2 spine(vec2 p) {
+	vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x)));
+	if (kind == LANE) {
+		return vec2(abs(q.y) + max(0.0, max(-q.x, q.x - size.x)) * 4.0, clamp(q.x / size.x, 0.0, 1.0));
+	}
+	vec2 k = abs(q.x) > abs(q.y) ? q : q.yx;
+	return vec2(abs(k.y) + max(0.0, abs(k.x) - size.x) * 4.0, abs(k.x) / size.x);
+}
+
 void fragment() {
 	float depth = texture(depth_texture, SCREEN_UV).r;
 	vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	vec3 world = (INV_VIEW_MATRIX * vec4(seen.xyz / seen.w, 1.0)).xyz;
-	vec2 w = world.xz;
+	vec3 down = normalize((INV_VIEW_MATRIX * vec4(0.0, 0.0, -1.0, 0.0)).xyz);
+	// Over rats and what else is low it lies as it does on the stones, or its edges crumble.
+	vec2 w = world.y < 1.3 ? (world - down * (world.y / down.y)).xz : world.xz;
 	if (slab_reach > 0.0 && world.y > 1.2 && abs(dot(world, slab.xyz) - slab.w) < 3.2 && abs(world.x - slab_at.x) < slab_reach) {
 		discard;
 	}
@@ -154,8 +167,10 @@ void fragment() {
 	float i;
 	// The drawing of it: one of three.
 	float salt = mod(floor(seed), 3.0) * 31.0;
+	// Lanes and crosses are straps: whole edges, and one line down the middle.
+	bool strap = kind == LANE || kind == CROSS;
 	// Never a straight edge, never a true circle.
-	d += (ink_noise(w * 0.55 + 3.0) - 0.5) * 0.30 + (ink_noise(w * 2.1) - 0.5) * 0.12;
+	d += ((ink_noise(w * 0.55 + 3.0) - 0.5) * 0.30 + (ink_noise(w * 2.1) - 0.5) * 0.12) * (strap ? 0.55 : 1.0);
 	vec3 c = pigment.rgb;
 	float keep = 0.0;
 	if (mode == WARN) {
@@ -173,11 +188,25 @@ void fragment() {
 		float driven = step(d, -0.1) * step(-d, 0.1 + deep * 0.95 * reach * fill * fill);
 		keep = max(max(body, halo), max(inner, driven * (1.0 - high))) * (1.0 - standing);
 		c = pigment.rgb;
+		if (strap) {
+			// Two whole edges with few teeth, and down the middle the Church's ink, as
+			// thick as the time that has gone: that line is what is counted.
+			t = d - 0.16 * strokes(e * 0.6, floor(wrap * 0.6), 1.0, 0.45, i);
+			body = step(abs(t + 0.02), 0.075);
+			halo = step(abs(t - 0.14), 0.075);
+			vec2 mid = spine(p);
+			float wide = (0.11 + size.y * 0.27 * fill) * (1.0 - 0.75 * mid.y * mid.y) + (ink_noise(w * 1.7) - 0.5) * 0.10;
+			float core = step(mid.x, wide) * step(d, -0.05);
+			float cut = step(mid.x, wide + 0.10) * step(d, -0.05) * (1.0 - core);
+			keep = max(max(body, halo), max(core, cut)) * (1.0 - standing);
+			body = max(body, cut);
+			halo *= 1.0 - cut;
+		}
 		c = mix(c, bone.rgb, halo);
 		c = mix(c, ink.rgb, body);
 	} else if (mode == LIT) {
 		float dark = step(tone, 0.10) + step(0.30, scene.r - max(scene.g, scene.b));
-		float tear = (kind == JUDGE ? -0.55 : 0.85) * strokes(e, wrap, salt, 0.12, i);
+		float tear = (kind == JUDGE ? -0.55 : strap ? 0.40 : 0.85) * strokes(e, wrap, salt, 0.12, i);
 		float t = d - tear;
 		float inside = step(t, 0.0);
 		float gouge = 0.0;
@@ -197,17 +226,33 @@ void fragment() {
 		} else {
 			// Gouges from the edge inwards, long and few.
 			float long = strokes(e * 0.5 + 0.2, floor(wrap * 0.5), salt + 40.0, 0.38, i);
-			gouge = step(d, -0.05) * step(-d, deep * 0.72 * long);
+			gouge = step(d, -0.05) * step(-d, deep * (strap ? 0.42 : 0.72) * long);
 			float more = strokes(e * 0.5 + 0.7, floor(wrap * 0.5), salt + 60.0, 0.78, i);
-			mark = step(d, -0.18) * step(-d, deep * 0.5 * more);
+			mark = step(d, -0.18) * step(-d, deep * 0.5 * more) * (strap ? 0.0 : 1.0);
+			if (strap) {
+				// One broken line of ink down the middle.
+				vec2 mid = spine(p);
+				mark = step(mid.x, 0.17 * (1.0 - 0.7 * mid.y) + (ink_noise(w * 1.7) - 0.5) * 0.08) * step(0.30, ink_noise(vec2(mid.y * 9.0, 2.0 + salt)));
+			}
 		}
 		c = bone.rgb;
 		c = mix(c, pigment.rgb, mark);
 		c = mix(c, ink.rgb, gouge);
 		// Black that stays black, so that what dies in it is seen.
 		keep = inside * (1.0 - min(dark, 1.0));
+		// A black crowd is cut by it, lengthwise, or it would not be there at all; and
+		// its edge is a bone line wherever it lies on black.
+		vec2 way = kind == LANE || kind == CROSS ? (abs(dot(p, dir)) > abs(dot(p, vec2(-dir.y, dir.x))) || kind == LANE ? dir : vec2(-dir.y, dir.x)) : normalize(p + 1e-4);
+		float scratch = step(0.50, ink_noise(vec2(dot(w, vec2(-way.y, way.x)) * 4.6, dot(w, way) * 0.62 + salt)));
+		float over_black = min(dark, 1.0) * (1.0 - standing) * step(world.y, 1.6);
+		if (over_black > 0.5 && inside > 0.5) {
+			float edge = step(-0.16, t);
+			float line = strap ? mark : 0.0;
+			keep = max(keep, max(max(scratch * (1.0 - gouge), edge), line));
+			c = line > 0.5 ? pigment.rgb : bone.rgb;
+		}
 		// Round it the dark is thick: strokes that run away from it and die.
-		float away = (kind == JUDGE ? 0.9 : 1.45) * strokes(e * 1.0 + 0.5, wrap, salt + 80.0, 0.05, i);
+		float away = (kind == JUDGE ? 0.9 : strap ? 0.55 : 1.45) * strokes(e * 1.0 + 0.5, wrap, salt + 80.0, 0.05, i);
 		float rim = step(0.0, t) * step(t, 0.13 + away * step(0.02, away));
 		if (kind == JUDGE) {
 			rim = step(abs(t + 0.10), 0.16);
