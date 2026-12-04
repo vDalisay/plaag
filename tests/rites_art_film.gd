@@ -253,10 +253,14 @@ func travel(key: String) -> void:
 
 func trophies() -> void:
 	look(34.0)
+	game._spawner.set_physics_process(true)
+	game._spawner.set_process(true)
 	for i in 900:
 		if game.crowd.people.size() > 6:
 			break
 		await frames(1)
+	game._spawner.set_physics_process(false)
+	game._spawner.set_process(false)
 	var perks: Array = game.shuffled(func(p: PerkDef) -> bool: return p.archetype in rites.WEARERS and not p.cursed)
 	var k := 0
 	for p in game.crowd.people:
