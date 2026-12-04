@@ -318,7 +318,7 @@ func _physics_process(delta: float) -> void:
 				var turn := _rng.randf_range(-1.3, 1.3)
 				var base_dir := _blind_dir if _blind_dir.length_squared() > 0.01 else global_basis.z
 				_blind_dir = base_dir.rotated(Vector3.UP, turn).normalized()
-			_walk(_way_round(_blind_dir, delta), walk_speed * 0.55 * slow * _speed_mult, delta)
+			_walk(_way_round(_blind_dir, delta), walk_speed * 0.55 * slow, delta)
 			_animate(delta, true, true)
 			if sick:
 				_update_sickness_fx(delta, inf_val)

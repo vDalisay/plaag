@@ -109,7 +109,7 @@ func tick(delta: float, strike: bool) -> void:
 
 		TELEGRAPH:
 			_t += delta
-			var rear := _dive_origin - _dive_dir * 3.0 + Vector3.UP * (STAGE_HEIGHT[st] + 1.4)
+			var rear: Vector3 = _dive_origin - _dive_dir * 3.0 + Vector3.UP * (STAGE_HEIGHT[st] + 1.4)
 			pos = pos.lerp(rear, minf(1.0, delta * 12.0))
 			yaw = atan2(_dive_dir.x, _dive_dir.z)
 			if _t >= _telegraph_dur:
@@ -323,7 +323,7 @@ func _draw(st: int, girth: float) -> void:
 			var spread := float(row) * (0.55 + 0.16 * st) + sin(clock * 5.0 + i) * 0.4
 			var bird_pos := pos - _dive_dir * back + side * (lr * spread) + Vector3.UP * (0.35 * float(row % 4))
 			var bird_scale := (1.35 + 0.28 * st) * (1.0 + 0.15 * float(i % 3))
-			var pose := Birds.GLIDE if (drawing + i) % 5 < 3 else Birds.BEAT[(drawing + i) & 3]
+			var pose: int = Birds.GLIDE if (drawing + i) % 5 < 3 else Birds.BEAT[(drawing + i) & 3]
 			murder.draw_crow(pose, bird_pos, yaw, bird_scale, Vector3(0.22, 0.0, lr * 0.25))
 		return
 
@@ -343,7 +343,7 @@ func _draw(st: int, girth: float) -> void:
 			ring_r = 2.4 + 2.6 * fposmod(float(i) * 0.618, 1.0)
 			var flock_at := pos + Vector3(cos(ring_a) * ring_r, sin(clock * 2.4 + i) * 0.8, sin(ring_a) * ring_r)
 			var byaw := atan2(-sin(ring_a), cos(ring_a))
-			var pose := Birds.BEAT[(drawing + i) & 3] if (drawing + i) % 9 < 6 else Birds.GLIDE
+			var pose: int = Birds.BEAT[(drawing + i) & 3] if (drawing + i) % 9 < 6 else Birds.GLIDE
 			murder.draw_crow(pose, flock_at, byaw, 1.25 + 0.2 * float(i % 3), Vector3(0.0, 0.0, -0.35))
 			continue
 
@@ -364,5 +364,5 @@ func _draw(st: int, girth: float) -> void:
 
 		var canopy_pos := center + Vector3(cos(ring_a) * ring_r, bird_h, sin(ring_a) * ring_r)
 		var canopy_yaw := atan2(-sin(ring_a), cos(ring_a))
-		var canopy_pose := Birds.GLIDE if (st >= 4 and (drawing + i) % 7 < 5) else Birds.BEAT[(drawing + i) & 3]
+		var canopy_pose: int = Birds.GLIDE if (st >= 4 and (drawing + i) % 7 < 5) else Birds.BEAT[(drawing + i) & 3]
 		murder.draw_crow(canopy_pose, canopy_pos, canopy_yaw, bird_scale, Vector3(0.0, 0.0, -0.22))

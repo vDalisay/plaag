@@ -368,7 +368,8 @@ func _step_bird(b: Bird, delta: float) -> void:
 			if b.wait <= 0.0:
 				b.hops -= 1
 				if b.hops > 0 and not _roofs.is_empty():
-					var next_lot := _pick_roof(b.pos, b.roof_house)
+					var left: Node3D = b.roof_house if is_instance_valid(b.roof_house) else null
+					var next_lot := _pick_roof(b.pos, left)
 					if not next_lot.is_empty():
 						_start_roof_fly(b, next_lot, b.hops)
 						return
