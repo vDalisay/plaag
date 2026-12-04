@@ -1,16 +1,23 @@
 ## The Nest's picture (nest.gd lays the words over it): the rats' warren under the
-## city in section, one woodcut block laid against the page's right edge. Five
-## chambers: the Throne, the Brood, the Larder, the Bone Heap and the Ossuary. Each
-## upgrade's ranks are things in its chamber (SLOTS in nest_cuts.gd): dark shapes
-## waiting in the dark until bought, then at rest in a dim bone, the focused
-## upgrade's in full bone. What is bought lives at 12 drawings a second: the Lead
-## Rat breathes on his throne, runners race the gallery and the drain, sleepers
-## breathe, gnawers gnaw, haulers carry bones up the heap, burnt leaves flicker.
-## The heap is the wallet: it grows and shrinks with the Bones held. bought() sends
-## the price flying from the heap to the new thing, five drawings, and it jolts in.
-## Nothing here holds input. Reduced motion holds every drawing still.
+## street in section, grown as a skill tree. The street lies along the top; a shaft
+## runs down to the Lead Rat's chamber; from it five branches of tunnels (the
+## Brood, the Larder, the Throne, the Bone Heap, the Ossuary) run down to the
+## chambers, one an upgrade, each with the icon of what it gives.
+##
+## At a glance:
+##   bought     the chamber is dug out (bone), its icon black in it, red tallies
+##              under it for the ranks held; the tunnel to it is dug (bone)
+##   buyable    a dark hollow ringed in bone, its icon carved in bone; the tunnel
+##              to it scratched out, waiting to be dug
+##   too dear   the same ringed in grey, its icon grey
+##   locked     no hollow yet: the icon a shape in the earth, the tunnel a faint line
+## Rats run the dug tunnels at 12 drawings a second, more on the more bought. A
+## purchase jolts the chamber, digs the tunnel to it and lights it, scratches the
+## tunnels it opens, and sends a run of rats in. Nothing here holds input. Reduced
+## motion holds every drawing still.
 ##
 ## Page units: 720 to the screen's height, x = 0 at its middle (half = 360 * w / h).
+## The tree (nest_cuts.gd) is laid in tree units, scaled into the room right of the words.
 extends Node2D
 
 const Art := preload("res://scripts/ui/nest/nest_art.gd")
@@ -21,114 +28,140 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 signal shown
 
 const STEP := 1.0 / 12.0
-## The words' room left of the block, at least, in page units.
-const WORDS_MIN := 330.0
-## The words' margin from the page's left edge.
+## The words' room left of the tree, in page units, and their margin.
+const WORDS := 400.0
 const MARGIN := 72.0
-## A new thing's size over its first three drawings.
+## A chamber's size over the drawings after a purchase.
 const JOLT := [1.18, 0.94, 1.0]
-## Drawings the price takes from the heap to the new thing.
-const FLIGHT := 5
-const BONE_S := 0.17
-## Path speeds, units a drawing.
-const PACE := {"gallery": 7.0, "drain": 4.0, "heapL": 2.2, "heapR": 2.2}
+## A new tunnel dug over these drawings; then the chamber lights; then its own
+## tunnels are scratched out.
+const DIG := 4
+const LIGHT := 3
+const SCRATCH := 4
+## The icon's scale in its chamber (its box is 120 units).
+const ICON_S := 0.5
+## Rats: their size (the gallop's 130-unit box) and their pace, units a drawing.
+const RAT_S := 0.15
+const PACE := 3.4
+const DIM_BONE := Color("#a8977a")
+const SCRATCH_GREY := Color("#6b6157")
+const FAINT := Color("#3a312a")
+const TALLY_OFF := Color("#4a3e33")
 
 var half := 640.0
-var fx0 := -320.0          # the block's left edge on the page
-var wx := -568.0           # where the words start: the margin, or near the block on a wide page
+var fx0 := -240.0          # the tree's room starts here on the page
+var wx := -568.0           # where the words start
 var reduced := false
 var step := 0
 var ready_art := false
-var focus := ""            # the upgrade in the light
-var wallet := 0            # Bones on the heap
-var words: Node2D          # nest.gd draws the words on it
-var draw_usec := 0         # the picture's last drawing, for the film
+var wallet := 0
+var draw_usec := 0
+var words: Node2D
 
+var _tree: Node2D          # the tree's frame: tree units to page units
+var _ground: Node2D
+var _tunnels: Node2D
+var _life: Node2D
+var _rooms: Node2D
 var _acc := 0.0
 var _tex := {}
-var _pic: Node2D
-var _fly: Node2D
-var _fade := 0.0
 var _baking := false
-var _shown_once := false
-var _arrive := {}          # upgrade id -> [drawing it lands, rank index]
-var _flights: Array = []   # [from, to, first drawing, bones]
-var _lens := {}
-var _paths := {}
+var _shown := false
+var _fade := 0.0
+var _focus := ""
+var _anim := {}            # id -> [step bought, first rank?]
+var _refused := {}         # id -> step
+var _lengths := {}         # id -> PackedFloat32Array of arc length at each point
+var _rats: Array = []      # [path id, offset, way (1, -1), phase]
+var _paths := {}           # id -> PackedVector2Array, the tunnel to it
+var _shaft := PackedVector2Array()
 
 
 func _ready() -> void:
-	_pic = _layer("Picture", _draw_pic)
-	words = _layer("Words", Callable())
-	_fly = _layer("Flight", _draw_fly)
-	for n: CanvasItem in [_pic, words, _fly]:
+	_tree = Node2D.new()
+	_tree.name = "Tree"
+	add_child(_tree)
+	_ground = _layer(_tree, "Ground", _draw_ground)
+	_tunnels = _layer(_tree, "Tunnels", _draw_tunnels)
+	_life = _layer(_tree, "Life", _draw_life)
+	_rooms = _layer(_tree, "Rooms", _draw_rooms)
+	words = _layer(self, "Words", Callable())
+	for n: CanvasItem in [_tree, words]:
 		n.modulate.a = 0.0
+	for n: CanvasItem in [_ground, _tunnels, _life, _rooms, words]:
 		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	for p: String in Cuts.PATHS:
-		var flat: Array = Cuts.PATHS[p]
-		var pts := PackedVector2Array()
-		for i in range(0, flat.size() - 1, 2):
-			pts.append(Vector2(flat[i], flat[i + 1]))
-		_paths[p] = pts
-		var l := 0.0
-		for i in pts.size() - 1:
-			l += pts[i].distance_to(pts[i + 1])
-		_lens[p] = l
+	for id: String in Cuts.PATHS:
+		_paths[id] = _points(Cuts.PATHS[id])
+		_lengths[id] = _measure(_paths[id])
+	_shaft = _points(Cuts.SHAFT)
+	_lengths["shaft"] = _measure(_shaft)
+	_place_rats()
 
 
-func _layer(n: String, painter: Callable) -> Node2D:
+func _layer(parent: Node, n: String, painter: Callable) -> Node2D:
 	var l := Node2D.new()
 	l.name = n
 	if painter.is_valid():
 		l.draw.connect(painter)
-	add_child(l)
+	parent.add_child(l)
 	return l
+
+
+func _points(xy: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, xy.size() - 1, 2):
+		out.append(Vector2(xy[i], xy[i + 1]))
+	return out
+
+
+func _measure(pts: PackedVector2Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		out.append(out[i - 1] + pts[i].distance_to(pts[i - 1]))
+	return out
 
 
 ## Lays the picture out for a page `w` units wide and prints it.
 func layout(w: float) -> void:
 	half = w * 0.5
-	fx0 = maxf(half - Cuts.FW, -half + WORDS_MIN)
-	wx = maxf(-half + MARGIN, fx0 - WORDS_MIN - 60.0 + MARGIN)
+	wx = -half + MARGIN
+	fx0 = -half + WORDS
+	var room := half - 24.0 - fx0
+	var s := minf(1.0, room / Cuts.TW)
+	_tree.scale = Vector2(s, s)
+	_tree.position = Vector2(fx0 + room * 0.5, (720.0 - 720.0 * s) * 0.5)
 	_bake()
 
 
-## The page rectangle an upgrade's things stand in.
-func slot_rect(uid: String) -> Rect2:
-	var r := Rect2()
-	var first := true
-	for s: Array in Cuts.SLOTS:
-		if s[0] != uid:
-			continue
-		for it: Array in s[2]:
-			var sc: float = it[3]
-			var c := Vector2(fx0 + float(it[1]), float(it[2]))
-			var b := Rect2(c - Vector2(42.0, 42.0) * sc, Vector2(84.0, 84.0) * sc)
-			r = b if first else r.merge(b)
-			first = false
-	return r
+## An upgrade's chamber on the page (for nest.gd's buttons and the keys).
+func slot_rect(id: String) -> Rect2:
+	var n: Array = Cuts.NODES[id]
+	var r := Cuts.NODE_R + 6.0
+	var c := _tree.transform * Vector2(n[0], n[1])
+	var s := _tree.scale.x
+	return Rect2(c - Vector2(r, r) * s, Vector2(r, r) * 2.0 * s)
 
 
-## Where the heap's top is, for the bones that leave it.
-func heap_top() -> Vector2:
-	var it := _heap_item()
-	var st := heap_stage()
-	return Vector2(fx0 + float(it[1]), float(it[2]) + 50.0 * float(it[3]) - 30.0 - 12.0 * st)
+func light(id: String) -> void:
+	_focus = id
+	_rooms.queue_redraw()
 
 
-func heap_stage() -> int:
-	var st := 0
-	for i in range(1, Cuts.HEAP_STAGES.size()):
-		if wallet >= int(Cuts.HEAP_STAGES[i]):
-			st = i
-	return st
+func refused(id: String) -> void:
+	_refused[id] = step
+	_rooms.queue_redraw()
 
 
-func _heap_item() -> Array:
-	for s: Array in Cuts.SLOTS:
-		if s[0] == "heap":
-			return s[2][0]
-	return ["body8", 228.0, 640.0, 0.9, 0.0, false, -1, "", 0.0]
+## A rank of `id` was bought (rank index `r`, for `price`): jolt, dig and light it.
+func bought(id: String, r: int, _price: int) -> void:
+	_anim[id] = [step, r == 0]
+	_place_rats()
+	if r == 0 and not reduced:
+		# a run of rats down the new tunnel into the chamber
+		for k in 4:
+			_rats.append([id, -float(k) * 14.0 - 6.0, 1, k, step])
+	_tunnels.queue_redraw()
+	_rooms.queue_redraw()
 
 
 # ---------------------------------------------------------------------- printing
@@ -136,53 +169,38 @@ func _bake() -> void:
 	if _baking:
 		return
 	_baking = true
-	ready_art = false
-	var ps := Woodcut.pixel_scale(self)
-	# Every drawing at the largest size it is used, at each tone it is shown in.
-	var need := {}
-	for s: Array in Cuts.SLOTS:
-		if s[0] == "heap":
-			continue
-		for it: Array in s[2]:
-			var names: Array = Cuts.FRAMES[it[0]][0] if Cuts.FRAMES.has(it[0]) else [it[0]]
-			var dims: Array = [1] if int(it[6]) < 0 else [0, 1, 2, 3]
-			for n: String in names:
-				var e: Array = need.get(n, [0.0, {}])
-				e[0] = maxf(e[0], float(it[3]))
-				for d: int in dims:
-					e[1][d] = true
-				need[n] = e
-	need["lead_head_open"] = [need["lead_head"][0], {1: true}]
-	var jobs: Array = [["section@0", "section", ps, 0, false], ["flybone@0", "flybone", ps * 0.4, 0, true]]
-	for n: String in need:
-		for d: int in need[n][1]:
-			jobs.append(["%s@%d" % [n, d], n, ps * float(need[n][0]) * 1.25, d, true])
-	var hs: float = _heap_item()[3]
-	for i in range(1, Cuts.HEAP_STAGES.size()):
-		jobs.append(["body%d@1" % i, "body%d" % i, ps * hs, 1, true])
-		jobs.append(["heap%d@1" % i, "heap%d" % i, ps * hs, 1, true])
+	var ps := Woodcut.pixel_scale(self) * _tree.scale.x
+	var jobs: Array = [["ground", "ground", ps, 0, true, 0], ["hub", "hub", ps * 1.2, 0, true, 0], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true, 0]]
+	for key: String in Cuts.ART:
+		if key.begins_with("i_") and key != "i_bonemark":
+			for d in 4:
+				jobs.append(["%s@%d" % [key, d], key, ps * ICON_S * 1.4, d, true, 0])
+	for k in 4:
+		jobs.append(["run%d" % k, "climb%d" % k, ps * RAT_S * 2.0, 3, true, 1])
 	var images := {}
 	var lock := Mutex.new()
 	var work := func(i: int) -> void:
 		var j: Array = jobs[i]
-		var img := Art.image(j[1], j[2], j[3], j[4])
+		var img: Image = Art.image(j[1], j[2], j[3], j[4]) if int(j[5]) == 0 else MenuArt.image(j[1], j[2], j[3], j[4])
 		lock.lock()
 		images[j[0]] = img
 		lock.unlock()
 	var task := WorkerThreadPool.add_group_task(work, jobs.size(), -1, false, "nest art")
+	var tree := get_tree()
 	while not WorkerThreadPool.is_group_task_completed(task):
+		await tree.process_frame
 		if not is_inside_tree():
 			WorkerThreadPool.wait_for_group_task_completion(task)
 			return
-		await get_tree().process_frame
 	WorkerThreadPool.wait_for_group_task_completion(task)
-	for key: String in images:
-		_tex[key] = ImageTexture.create_from_image(images[key])
+	for j: Array in jobs:
+		_tex[j[0]] = ImageTexture.create_from_image(images[j[0]])
 	_baking = false
 	ready_art = true
-	_redraw()
-	if not _shown_once:
-		_shown_once = true
+	for n: CanvasItem in [_ground, _tunnels, _life, _rooms, words]:
+		n.queue_redraw()
+	if not _shown:
+		_shown = true
 		shown.emit()
 
 
@@ -195,18 +213,39 @@ func _process(delta: float) -> void:
 		return
 	_acc = fmod(_acc, STEP)
 	step += 1
-	if reduced and _flights.is_empty():
+	if reduced:
 		return
-	_pic.queue_redraw()
-	_fly.queue_redraw()
+	var moved := false
+	for r: Array in _rats:
+		r[1] = float(r[1]) + PACE
+		moved = true
+	# the run of rats after a purchase leaves when it reaches the chamber
+	for i in range(_rats.size() - 1, -1, -1):
+		var r: Array = _rats[i]
+		if r.size() > 4 and float(r[1]) > float(_len(str(r[0]))):
+			_rats.remove_at(i)
+	if moved:
+		_life.queue_redraw()
+	var busy := false
+	for id: String in _anim:
+		if step - int(_anim[id][0]) <= DIG + LIGHT + SCRATCH + 2:
+			busy = true
+	for id: String in _refused:
+		if step - int(_refused[id]) <= 4:
+			busy = true
+	if busy:
+		_tunnels.queue_redraw()
+		_rooms.queue_redraw()
+	elif step % 6 == 0:
+		_rooms.queue_redraw()   # the next rank's tally blinks
 
 
-func _redraw() -> void:
-	for n: CanvasItem in [_pic, words, _fly]:
-		n.queue_redraw()
+func _len(id: String) -> float:
+	var l: PackedFloat32Array = _lengths[id]
+	return l[l.size() - 1]
 
 
-## Fades the picture in from the black page.
+## Fades the picture in: slowly from a cold start, at once behind the swarm.
 func fade_in(time: float) -> void:
 	_fade = 0.0
 	var tw := create_tween()
@@ -215,162 +254,289 @@ func fade_in(time: float) -> void:
 
 func _set_fade(v: float) -> void:
 	_fade = v
-	for n: CanvasItem in [_pic, words, _fly]:
+	for n: CanvasItem in [_tree, words]:
 		n.modulate.a = v
 
 
-## Lights an upgrade's things.
-func light(uid: String) -> void:
-	focus = uid
-	_pic.queue_redraw()
+# ---------------------------------------------------------------------- the state
+func _rank(id: String) -> int:
+	return Nest.rank(id)
 
 
-## A rank was bought: its price leaves the heap (already shrunk to the Bones left)
-## and the new thing jolts in where it lands.
-func bought(uid: String, rank_index: int, price: int) -> void:
-	var lands := step + (0 if reduced else FLIGHT)
-	_arrive[uid] = [lands, rank_index]
-	if not reduced:
-		var to := heap_top()
-		for s: Array in Cuts.SLOTS:
-			if s[0] != uid:
-				continue
-			for it: Array in s[2]:
-				if int(it[6]) == rank_index:
-					to = Vector2(fx0 + float(it[1]), float(it[2]))
-					break
-		_flights.append([heap_top(), to, step + 1, clampi(2 + int(log(maxf(1.0, float(price))) / log(4.0)), 3, 8)])
-	_redraw()
+## How far the tunnel to `id` is dug, 0..1 (a purchase digs it over DIG drawings).
+func _dug(id: String) -> float:
+	if _rank(id) < 1:
+		return 0.0
+	if reduced or not _anim.has(id) or not bool(_anim[id][1]):
+		return 1.0
+	return clampf(float(step - int(_anim[id][0]) + 1) / float(DIG), 0.0, 1.0)
+
+
+## How lit the chamber is, 0..1, after the tunnel reaches it.
+func _lit(id: String) -> float:
+	if _rank(id) < 1:
+		return 0.0
+	if reduced or not _anim.has(id) or not bool(_anim[id][1]):
+		return 1.0
+	return clampf(float(step - int(_anim[id][0]) - DIG + 1) / float(LIGHT), 0.0, 1.0)
+
+
+## How far a tunnel opened by its parent's purchase is scratched, 0..1.
+func _scratched(id: String) -> float:
+	var p := Nest.parent(id)
+	if p == "" or reduced or not _anim.has(p) or not bool(_anim[p][1]):
+		return 1.0
+	return clampf(float(step - int(_anim[p][0]) - DIG - LIGHT + 1) / float(SCRATCH), 0.0, 1.0)
+
+
+func _place_rats() -> void:
+	var keep: Array = []
+	for r: Array in _rats:
+		if r.size() > 4:
+			keep.append(r)
+	_rats = keep
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for i in 3:
+		_rats.append(["shaft", rng.randf_range(0.0, 200.0), 1 if i % 2 == 0 else -1, rng.randi() % 4])
+	for id: String in _paths:
+		var r := _rank(id)
+		if r < 1:
+			continue
+		var n := 1 + (1 if r >= Nest.top(id) else 0) + (1 if r >= 2 else 0)
+		for k in n:
+			_rats.append([id, rng.randf_range(0.0, 400.0), 1 if rng.randf() < 0.5 else -1, rng.randi() % 4])
 
 
 # ---------------------------------------------------------------------- drawing
-func _draw_pic() -> void:
-	_pic.draw_rect(Rect2(-half - 20.0, -20.0, half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
+func _draw_ground() -> void:
+	if not ready_art:
+		return
+	var gb := Art.box("ground")
+	_ground.draw_texture_rect(_tex["ground"], gb, false)
+
+
+## A tunnel's channel: ragged sides, dug up to `f` of its length.
+func _channel(pts: PackedVector2Array, f: float, w0: float, salt: int) -> PackedVector2Array:
+	var n := pts.size()
+	var last := clampi(int(ceil(f * float(n - 1))), 1, n - 1)
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in last + 1:
+		var a := pts[maxi(0, i - 1)]
+		var b := pts[mini(n - 1, i + 1)]
+		var nrm := (b - a).normalized().orthogonal()
+		var w := w0 + 1.1 * sin(float(i) * 1.7 + salt) + 0.7 * sin(float(i) * 0.53 + salt * 2.0)
+		if i == last and f < 1.0:
+			w *= 0.5
+		left.append(pts[i] + nrm * w * 0.5)
+		right.append(pts[i] - nrm * w * 0.56)
+	right.reverse()
+	left.append_array(right)
+	return left
+
+
+func _draw_tunnels() -> void:
+	var t := _tunnels
+	t.draw_colored_polygon(_channel(_shaft, 1.0, 9.0, 3), MenuArt.BONE_COLOR)
+	var salt := 0
+	for id: String in _paths:
+		salt += 1
+		var pts: PackedVector2Array = _paths[id]
+		var dug := _dug(id)
+		if dug > 0.0:
+			t.draw_colored_polygon(_channel(pts, dug, 7.5, salt), MenuArt.BONE_COLOR)
+			if dug < 1.0:
+				continue
+			# chips in the floor
+			for i in range(3, pts.size() - 3, 5):
+				var p := pts[i] + Vector2(sin(i * 3.1 + salt) * 1.6, 1.6)
+				t.draw_colored_polygon(PackedVector2Array([p + Vector2(-2.2, 0.0), p + Vector2(1.6, -0.9), p + Vector2(2.4, 0.6)]), MenuArt.INK_COLOR)
+		elif Nest.is_open(id):
+			# scratched out: knife marks along the way, waiting to be dug
+			var f := _scratched(id)
+			var last := int(f * float(pts.size() - 1))
+			var i := 0
+			while i + 2 <= last:
+				var a := pts[i]
+				var b := pts[mini(i + 2, pts.size() - 1)]
+				var nrm := (b - a).normalized().orthogonal()
+				t.draw_colored_polygon(PackedVector2Array([a + nrm * 0.9, b + nrm * 0.5, b - nrm * 0.7, a - nrm * 0.4]), SCRATCH_GREY)
+				i += 3
+		else:
+			# locked: the line the rats will dig, barely there
+			var i := 0
+			while i + 1 < pts.size():
+				var a := pts[i]
+				var b := pts[i + 1]
+				var nrm := (b - a).normalized().orthogonal()
+				t.draw_colored_polygon(PackedVector2Array([a + nrm * 0.7, b + nrm * 0.5, b - nrm * 0.6, a - nrm * 0.5]), FAINT)
+				i += 4
+
+
+func _draw_life() -> void:
 	if not ready_art:
 		return
 	var began := Time.get_ticks_usec()
-	_pic.draw_texture_rect(_tex["section@0"], Rect2(fx0, 0.0, Cuts.FW, 720.0), false)
-	for s: Array in Cuts.SLOTS:
-		var uid: String = s[0]
-		if uid == "heap":
-			_draw_heap(s[2][0])
+	var b := MenuArt.box("climb0")
+	for r: Array in _rats:
+		var id: String = r[0]
+		var pts: PackedVector2Array = _shaft if id == "shaft" else _paths[id]
+		if id != "shaft" and _dug(id) < 1.0:
 			continue
-		var r := Nest.rank(uid) if Nest.UPGRADES.has(uid) else 0
-		for k in (s[2] as Array).size():
-			_draw_item(uid, k, s[2][k], r)
-	_pic.draw_set_transform(Vector2.ZERO)
+		var lens: PackedFloat32Array = _lengths[id]
+		var total := lens[lens.size() - 1]
+		var d := float(r[1])
+		var way := int(r[2])
+		var along := 0.0
+		if r.size() > 4:
+			if d < 0.0:
+				continue
+			along = d
+		else:
+			# back and forth along the tunnel, from either end
+			var m := fposmod(d, total * 2.0)
+			var out := m < total
+			along = m if out else total * 2.0 - m
+			way = 1 if out else -1
+			if int(r[2]) < 0:
+				along = total - along
+				way = -way
+		var i := lens.bsearch(along)
+		i = clampi(i, 1, pts.size() - 1)
+		var u := (along - lens[i - 1]) / maxf(0.001, lens[i] - lens[i - 1])
+		var p := pts[i - 1].lerp(pts[i], clampf(u, 0.0, 1.0))
+		var dir := (pts[i] - pts[i - 1]).normalized() * float(way)
+		var f := 0 if reduced else (step + int(r[3])) % 4
+		var flip := dir.x < 0.0
+		var ang := dir.angle() if not flip else (dir * -1.0).angle()
+		_life.draw_set_transform(p + Vector2(0.0, 1.5), ang, Vector2(-RAT_S if flip else RAT_S, RAT_S))
+		_life.draw_texture_rect(_tex["run%d" % f], Rect2(b.position - Vector2(50.0, 70.0), b.size), false)
+	_life.draw_set_transform(Vector2.ZERO)
 	draw_usec = Time.get_ticks_usec() - began
 
 
-func _draw_item(uid: String, k: int, it: Array, r: int) -> void:
-	var rank_k: int = it[6]
-	var bought := rank_k < 0 or rank_k < r
-	var arriving := false
-	var j := 99
-	if _arrive.has(uid) and int(_arrive[uid][1]) == rank_k:
-		j = step - int(_arrive[uid][0])
-		arriving = j < 0
-	if arriving:
-		bought = false
-	var dim := 1
-	if rank_k >= 0:
-		if bought:
-			dim = 0 if focus == uid or j < 6 else 1
-		else:
-			dim = 2 if focus == uid or arriving else 3
-	var name: String = it[0]
-	var alive := bought and not reduced
-	if Cuts.FRAMES.has(name):
-		var frames: Array = Cuts.FRAMES[name][0]
-		var hold: int = Cuts.FRAMES[name][1]
-		name = frames[0]
-		if alive:
-			name = frames[((step + k * 5 + uid.length() * 3) / hold) % frames.size()]
-	var pos := Vector2(fx0 + float(it[1]), float(it[2]))
-	var rot := deg_to_rad(float(it[4]))
-	var flip: bool = it[5]
-	var path: String = it[7]
-	if alive and path != "":
-		var g := _along(path, float(it[8]) * float(_lens[path]) + step * float(PACE.get(path, 3.0)))
-		pos = Vector2(fx0, 0.0) + g[0]
-		var a: float = g[1]
-		flip = cos(a) < -0.2
-		rot = a - PI if flip else a
-	var sc: float = it[3]
-	if j >= 0 and j < JOLT.size() and not reduced:
-		sc *= float(JOLT[j])
-	var key := "%s@%d" % [name, dim]
-	if not _tex.has(key):
-		return
-	var b := Art.box(name)
-	_pic.draw_set_transform(pos, rot, Vector2(-sc if flip else sc, sc))
-	_pic.draw_texture_rect(_tex[key], Rect2(b.position - Vector2(50.0, 50.0), b.size), false)
+## A chamber's hollow: ragged, a little wider than tall, never the same twice.
+func _blob(c: Vector2, r: float, salt: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 20:
+		var a := TAU * float(i) / 20.0
+		var k := 1.0 + 0.07 * sin(a * 3.0 + salt) + 0.05 * sin(a * 5.0 + salt * 1.7) + 0.03 * sin(a * 11.0 + salt)
+		out.append(c + Vector2(cos(a) * r * k * 1.06, sin(a) * r * k * 0.94))
+	return out
 
 
-## A point and heading `d` units along a path, there and back.
-func _along(path: String, d: float) -> Array:
-	var pts: PackedVector2Array = _paths[path]
-	var l: float = _lens[path]
-	var u := fposmod(d, 2.0 * l)
-	var back := u > l
-	var at := 2.0 * l - u if back else u
-	var i := 0
-	while i < pts.size() - 2 and at > pts[i].distance_to(pts[i + 1]):
-		at -= pts[i].distance_to(pts[i + 1])
-		i += 1
-	var a := pts[i]
-	var b := pts[i + 1]
-	var t := clampf(at / maxf(0.001, a.distance_to(b)), 0.0, 1.0)
-	var heading := (b - a) * (-1.0 if back else 1.0)
-	return [a.lerp(b, t), heading.angle()]
+## The rim of an open hollow: a band round it, broken in two places.
+func _rim(c: Vector2, r: float, w: float, salt: int, col: Color) -> void:
+	var gaps := [fposmod(salt * 1.3, TAU), fposmod(salt * 1.3 + 2.6, TAU)]
+	var n := 30
+	var seg_in := PackedVector2Array()
+	var seg_out := PackedVector2Array()
+	for i in n + 1:
+		var a := TAU * float(i) / float(n)
+		var gap := false
+		for g: float in gaps:
+			if absf(angle_difference(a, g)) < 0.22:
+				gap = true
+		var k := 1.0 + 0.07 * sin(a * 3.0 + salt) + 0.05 * sin(a * 5.0 + salt * 1.7) + 0.03 * sin(a * 11.0 + salt)
+		var dir := Vector2(cos(a) * 1.06, sin(a) * 0.94)
+		var ww := w * (0.7 + 0.5 * absf(sin(a * 2.0 + salt)))
+		if gap or i == n:
+			if seg_in.size() >= 2:
+				seg_in.reverse()
+				seg_out.append_array(seg_in)
+				_rooms.draw_colored_polygon(seg_out, col)
+			seg_in = PackedVector2Array()
+			seg_out = PackedVector2Array()
+			continue
+		seg_out.append(c + dir * r * k)
+		seg_in.append(c + dir * (r * k - ww))
 
 
-func _draw_heap(it: Array) -> void:
-	var st := heap_stage()
-	if st == 0:
-		return
-	var pos := Vector2(fx0 + float(it[1]), float(it[2]))
-	var sc: float = it[3]
-	_pic.draw_set_transform(pos, 0.0, Vector2(sc, sc))
-	for name in ["body%d" % st] + range(1, st + 1).map(func(i: int) -> String: return "heap%d" % i):
-		var b := Art.box(name)
-		_pic.draw_texture_rect(_tex["%s@1" % name], Rect2(b.position - Vector2(50.0, 50.0), b.size), false)
-
-
-func _draw_fly() -> void:
-	if not ready_art or _flights.is_empty():
-		return
-	var tex: Texture2D = _tex["flybone@0"]
-	var b := Art.box("flybone")
-	var keep: Array = []
-	for f: Array in _flights:
-		var from: Vector2 = f[0]
-		var to: Vector2 = f[1]
-		var n: int = f[3]
-		var j := step - int(f[2])
-		var live := false
-		for i in n:
-			var t := (float(j) - i * 0.35 + 1.0) / float(FLIGHT)
-			if t <= 0.0 or t >= 1.0:
-				live = live or t <= 0.0
-				continue
-			live = true
-			var lift := Vector2(0.0, -minf(160.0, from.distance_to(to) * 0.45))
-			var mid := from.lerp(to, 0.5) + lift + Vector2((i - n * 0.5) * 9.0, 0.0)
-			var p := from.lerp(mid, t).lerp(mid.lerp(to, t), t)
-			_fly.draw_set_transform(p, float(step) * 1.1 + i * 0.9, Vector2(BONE_S, BONE_S))
-			_fly.draw_texture_rect(tex, Rect2(b.position - Vector2(50.0, 50.0), b.size), false)
-		if live:
-			keep.append(f)
-	_fly.draw_set_transform(Vector2.ZERO)
-	_flights = keep
-
-
-## The Bones mark beside a number in the words.
-func draw_bone_mark(on: CanvasItem, at: Vector2, s: float, tint := Color.WHITE) -> void:
+func _draw_rooms() -> void:
 	if not ready_art:
 		return
-	var b := Art.box("flybone")
-	on.draw_set_transform(at, deg_to_rad(-40.0), Vector2(s, s))
-	on.draw_texture_rect(_tex["flybone@0"], Rect2(b.position - Vector2(50.0, 50.0), b.size), false, tint)
+	var rm := _rooms
+	# the Lead Rat's chamber
+	var hb := Art.box("hub")
+	rm.draw_texture_rect(_tex["hub"], hb, false)
+	var ib := Art.box("i_health")
+	var salt := 0
+	for id: String in Cuts.NODES:
+		salt += 3
+		var n: Array = Cuts.NODES[id]
+		var c := Vector2(n[0], n[1])
+		var r := _rank(id)
+		var top := Nest.top(id)
+		var open := Nest.is_open(id)
+		var price := Nest.cost(id)
+		var afford := price >= 0 and wallet >= price
+		var s := 1.0
+		if _anim.has(id) and not reduced:
+			var j := step - int(_anim[id][0]) - (DIG if bool(_anim[id][1]) else 0)
+			if j >= 0 and j < JOLT.size():
+				s = JOLT[j]
+		if _refused.has(id) and step - int(_refused[id]) <= 3 and not reduced:
+			c.x += [3.0, -3.0, 2.0, -1.0][step - int(_refused[id])]
+		var R := Cuts.NODE_R * s
+		var lit := _lit(id)
+		var dim := 3
+		if lit > 0.0:
+			# dug out and lit: the hollow in bone, its floor shadowed by the knife
+			var hollow := _blob(c, R * (0.45 + 0.55 * lit), salt)
+			rm.draw_colored_polygon(hollow, MenuArt.BONE_COLOR)
+			for k in 2:
+				var y := c.y + R * (0.6 + 0.17 * k)
+				var half_w := sqrt(maxf(0.0, 1.0 - pow((y - c.y) / (R * 0.94), 2.0))) * R * 0.72
+				if half_w > 4.0:
+					var x0 := c.x - half_w + 2.0 + 3.0 * sin(salt + k)
+					var x1 := c.x + half_w - 2.0
+					var th := 1.0 + 0.7 * k
+					rm.draw_colored_polygon(PackedVector2Array([Vector2(x0, y), Vector2(lerpf(x0, x1, 0.4), y - th * 0.6), Vector2(x1, y - th * 0.2), Vector2(x1 - 3.0, y + th), Vector2(x0 + 4.0, y + th * 0.7)]), MenuArt.INK_COLOR)
+			dim = 0 if lit >= 1.0 else 1
+		elif open and _scratched(id) >= 1.0:
+			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.INK_COLOR)
+			_rim(c, R, 3.4, salt, MenuArt.BONE_COLOR if afford else SCRATCH_GREY)
+			dim = 1 if afford else 2
+		var key := _icon(id)
+		var isz := ICON_S * s * (0.86 if dim == 3 else 1.0)
+		rm.draw_set_transform(c - Vector2(50.0, 50.0) * isz + Vector2(0.0, -2.0), 0.0, Vector2(isz, isz))
+		rm.draw_texture_rect(_tex["%s@%d" % [key, dim]], ib, false)
+		rm.draw_set_transform(Vector2.ZERO)
+		# the ranks: a tally cut for each, red when held; the next one blinks in bone
+		# when the Bones will pay for it
+		if open or r > 0:
+			for i in top:
+				var tx := c.x - float(top - 1) * 6.0 + float(i) * 12.0 + (0.8 if i % 2 == 0 else -0.6)
+				var ty := c.y + Cuts.NODE_R + 7.0
+				var col := TALLY_OFF
+				if i < r:
+					col = MenuArt.RED_COLOR
+				elif i == r and afford and (reduced or (step / 6) % 2 == 0):
+					col = MenuArt.BONE_COLOR
+				rm.draw_colored_polygon(PackedVector2Array([Vector2(tx - 1.8, ty), Vector2(tx + 2.2, ty - 0.6), Vector2(tx + 1.0, ty + 13.0), Vector2(tx - 1.6, ty + 12.4)]), col)
+		# the claw at the chamber in focus
+		if id == _focus:
+			var at := c + Vector2(-R - 22.0, -R - 2.0)
+			for j in 3:
+				var a := at + Vector2(j * 6.5, j * 1.4)
+				var b := a + Vector2(12.0, 17.0)
+				var nrm := (b - a).normalized().orthogonal() * (1.8 - j * 0.3)
+				rm.draw_colored_polygon(PackedVector2Array([a - nrm * 0.3, a + nrm, b]), MenuArt.RED_COLOR)
+
+
+## The icon a chamber shows: weapons and forms show the next rank's (the last when full).
+func _icon(id: String) -> String:
+	if id == "weapons" or id == "forms":
+		return "i_%s%d" % [id, mini(_rank(id), Nest.top(id) - 1)]
+	return "i_" + id
+
+
+## The mark beside the Bones held (nest.gd's words).
+func draw_bone_mark(on: CanvasItem, at: Vector2, s: float, tint := Color(1, 1, 1, 1)) -> void:
+	if not _tex.has("bonemark"):
+		return
+	var b := Art.box("i_bonemark")
+	on.draw_set_transform(at - Vector2(50.0, 50.0) * s, 0.0, Vector2(s, s))
+	on.draw_texture_rect(_tex["bonemark"], b, false, tint)
 	on.draw_set_transform(Vector2.ZERO)

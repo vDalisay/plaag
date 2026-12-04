@@ -149,6 +149,16 @@ func _film() -> void:
 	_say("a rank too dear is refused", Run.bones == before and Nest.rank("gift") == 0)
 	await _next_drawing(nest.page)
 	await _expose("nest_31_refused")
+	# a first rank: the tunnel is dug, the chamber lights, the tunnel it opens is scratched
+	_say("a chamber shut until its parent is bought", not Nest.can_buy("hide") and not Nest.is_open("hide"))
+	nest._buttons["growth"].grab_focus()
+	await _wait(0.3)
+	nest.choose("growth")
+	_say("a first rank opens what hangs from it", Nest.rank("growth") == 1 and Nest.is_open("hide"))
+	await _expose("nest_32_dig_0")
+	for k in 12:
+		await _next_drawing(nest.page)
+		await _expose("nest_3%d_dig_%02d" % [3, k + 1])
 	# the keys move the focus by where things stand
 	nest._buttons["start"].grab_focus()
 	var path := [nest.focus]

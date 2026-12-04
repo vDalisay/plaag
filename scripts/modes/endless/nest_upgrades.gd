@@ -37,6 +37,16 @@ const UPGRADES := {
 	"forms": ["ossuary", "Abominations", ["The Bell Foundry.", "The Ossuary Clock.", "The Plague Ship."], [700, 2700, 7000]],
 	"gift": ["ossuary", "The Gift", "Each run opens with a hand of Rare Perks.", [5500]],
 }
+## The tree: each upgrade's parent, whose first rank opens it (none: a root, open from
+## the start). Ranks bought before the tree stay bought, so a save never loses one.
+## The roots' first ranks are the cheapest in the Nest (8 to 80 Bones): one run buys one.
+const PARENTS := {
+	"health": "", "speed": "health", "bite": "health", "move": "speed", "quiet": "bite",
+	"start": "", "litter": "start", "growth": "start", "hide": "growth",
+	"reach": "", "feed": "reach", "blight": "reach", "stores": "feed", "pups_feed": "stores",
+	"reroll": "", "banish": "reroll", "luck": "banish", "drop": "reroll", "bones": "drop",
+	"unlock": "", "weapons": "unlock", "forms": "weapons", "gift": "forms",
+}
 ## The Perks the old Bones screen held back, two a rank of "unlock" (meta.gd keeps them too).
 const LOCKS := ["trail", "milk", "chain", "cloud", "choice", "magnet"]
 ## The weapon Perks and the Abominations the Ossuary holds, one a rank.
@@ -63,9 +73,20 @@ static func cost(id: String) -> int:
 	return -1 if r >= top(id) else int(UPGRADES[id][3][r])
 
 
+## True when the tree has opened the upgrade: a root, its parent bought, or a rank
+## of its own already held.
+static func is_open(id: String) -> bool:
+	var p: String = PARENTS.get(id, "")
+	return p == "" or rank(p) >= 1 or rank(id) >= 1
+
+
+static func parent(id: String) -> String:
+	return str(PARENTS.get(id, ""))
+
+
 static func can_buy(id: String) -> bool:
 	var c := cost(id)
-	return c >= 0 and Run.bones >= c
+	return c >= 0 and Run.bones >= c and is_open(id)
 
 
 ## Spends the Bones and gives the rank. False when it is full or too dear.
