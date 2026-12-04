@@ -46,6 +46,7 @@ static func street_lap(probe: Node, now: float) -> void:
 		probe._fill_street(384)
 	if not probe.has_meta("lap_warmup"):
 		probe.set_meta("lap_warmup", now + 2.0)
+		probe.set_meta("lap_gpu", is_finite(probe.profile_from))
 		probe.limit = INF
 		probe.profile_from = INF
 		probe.game._camera.snap()
@@ -58,7 +59,10 @@ static func street_lap(probe: Node, now: float) -> void:
 			return
 		probe._stock(1000, 3.0)
 		probe.set_meta("lap_start", now)
-		probe.profile_from = now
+		probe.set_meta("lap_usec", Time.get_ticks_usec())
+		probe.set_meta("lap_drawn", Engine.get_frames_drawn())
+		if probe.get_meta("lap_gpu"):
+			probe.profile_from = now
 		probe.limit = now + 20.0
 		print("STREET_LAP_START cells=", probe.game.chunks.size(), " followers=", probe.game._colony.sim.rat_count(), " crowd=", probe.game.crowd.count(), " camera=", probe.game._camera.size)
 	var second := floori(now - float(probe.get_meta("lap_start")))
@@ -80,6 +84,12 @@ static func street_lap(probe: Node, now: float) -> void:
 			Input.action_press(keys[i])
 		else:
 			Input.action_release(keys[i])
+
+
+static func finish_street_lap(probe: Node) -> void:
+	var seconds := (Time.get_ticks_usec() - int(probe.get_meta("lap_usec"))) / 1000000.0
+	var frames := Engine.get_frames_drawn() - int(probe.get_meta("lap_drawn"))
+	print("STREET_PRESENTED frames=%d wall_seconds=%.3f fps=%.2f gpu_timing=%s" % [frames, seconds, frames / seconds, probe.get_meta("lap_gpu")])
 
 
 func setup(probe: Node, args: PackedStringArray) -> void:

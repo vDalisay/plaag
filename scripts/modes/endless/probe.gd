@@ -229,6 +229,8 @@ func _ready() -> void:
 			run_count = int(a.trim_prefix("--runs="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	if street_laps:
+		limit = INF # The twenty-second walk starts after its district is full.
 	if straight_walk or perf_crowd > 0 or args.has("--uncapped"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -978,6 +980,8 @@ func _take_portrait() -> void:
 
 func finish() -> void:
 	set_process(false)
+	if street_laps and has_meta("lap_start"):
+		preload("res://scripts/modes/endless/bosses/raid_probe.gd").finish_street_lap(self)
 	if not profile_frames.is_empty():
 		profile_frames.sort()
 		cpu_frames.sort()
