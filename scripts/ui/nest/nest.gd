@@ -184,18 +184,16 @@ func buy(id: String) -> bool:
 	return true
 
 
+## Play: forward into a run behind the swarm.
 func _play() -> void:
 	leaving = true
-	var t := get_node_or_null("/root/Transition")
-	if t != null and t.has_method("go"):
-		t.call("go", Run.config.round_scene, true, MenuArt.INK_COLOR)
-	else:
-		get_tree().change_scene_to_file(Run.config.round_scene)
+	Run.go(Run.config.round_scene, true)
 
 
+## Back: to the title, the swarm running right to left.
 func _back() -> void:
 	leaving = true
-	Run.go(TITLE_SCENE)
+	Run.go(TITLE_SCENE, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:

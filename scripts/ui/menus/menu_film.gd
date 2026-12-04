@@ -10,7 +10,6 @@ extends Node
 
 const TITLE := "res://scenes/ui/title.tscn"
 const ENTRIES := ["Play", "The Nest", "Settings", "Quit"]
-const WAVE_DRAWINGS := 6
 
 var game: Node
 var what := "title"
@@ -63,6 +62,37 @@ func _next_drawing(page: Node) -> void:
 	while page.step == at and guard < 60:
 		await get_tree().process_frame
 		guard += 1
+
+
+## Pictures of every drawing of the Transition's swarm (or the fade) from now until
+## it has left the screen, `prefix`_00.. Returns how long input was held, in ms of
+## drawings at 12 a second (the film's own pauses for the pictures not counted).
+func _film_swarm(prefix: String) -> int:
+	var tr: Node = get_node_or_null("/root/Transition")
+	if tr == null:
+		return 0
+	var guard := 0
+	while not tr.is_running() and guard < 30:
+		await get_tree().process_frame
+		guard += 1
+	var k := 0
+	var held_drawings := 0
+	var last := ""
+	var t0 := Time.get_ticks_msec()
+	while tr.is_running() and k < 24 and Time.get_ticks_msec() - t0 < 8000:
+		var now := "%s %d" % [tr._phase, tr._drawing]
+		if now != last or reduced:
+			last = now
+			if tr.is_busy():
+				held_drawings += 1
+			await _expose("%s_%02d" % [prefix, k])
+			k += 1
+			if reduced:
+				await _wait(0.03)
+		else:
+			await get_tree().process_frame
+	print("MENU swarm %s: %d pictures, input held %d drawings" % [prefix, k, held_drawings])
+	return int(held_drawings * 1000.0 / 12.0) if not reduced else 240
 
 
 # ---------------------------------------------------------------------- the title
@@ -127,33 +157,29 @@ func _title() -> void:
 		await _expose("title_1%d_focus_b" % i)
 		await _wait(0.8)
 		await _expose("title_1%d_focus_c" % i)
+	# Settings, forward behind the swarm and back again
+	title._buttons[2].grab_focus()
+	await _wait(0.3)
+	title.choose(2)
+	var held := await _film_swarm("title_40_settings_open")
+	_say("opening Settings holds input no more than 0.5 s", held < 500)
+	await _wait(0.6)
+	var panel: Node = title._settings_panel
+	_say("Settings opens", panel != null and is_instance_valid(panel) and panel.is_inside_tree())
+	await _expose("title_50_settings")
+	if panel != null and panel.has_method("close"):
+		panel.call("close")
+	held = await _film_swarm("title_60_settings_close")
+	_say("closing Settings holds input no more than 0.5 s", held < 500)
+	await _wait(0.4)
+	_say("Settings closes to the title", title._settings_panel == null and title.focus == 2)
 	title._buttons[0].grab_focus()
 	await _wait(1.4)
 	await _expose("title_20_play_before")
-	# Play
-	var pressed := Time.get_ticks_msec()
+	# Play: the crows go up and the swarm brings the run in
 	title.choose(0)
-	var n := 0
-	if reduced:
-		for k in 4:
-			await _wait(0.08)
-			await _expose("title_2%d_play" % (k + 1))
-	else:
-		await _expose("title_21_play_0")
-		while is_instance_valid(page) and page.wave_step >= 0 and page.wave_step <= WAVE_DRAWINGS and n < 8:
-			await _next_drawing(page)
-			n += 1
-			await _expose("title_2%d_play_%d" % [1 + n, n])
-	print("MENU play to covered: %d drawings (%.2f s at 12 a second; %d ms with the film's pauses)" % [n, n / 12.0, Time.get_ticks_msec() - pressed])
-	_say("the wave holds input no more than 0.5 s", reduced or n <= 6)
-	# the run comes in behind it
-	var t0 := Time.get_ticks_msec()
-	while (get_tree().current_scene == null or get_tree().current_scene.scene_file_path == TITLE) and Time.get_ticks_msec() - t0 < 10000:
-		await get_tree().process_frame
-	await _wait(0.05)
-	await _expose("title_30_reveal_a")
-	await _wait(0.25)
-	await _expose("title_31_reveal_b")
+	held = await _film_swarm("title_21_play")
+	_say("Play holds input no more than 0.5 s", held < 500)
 	await _wait(0.6)
 	await _expose("title_32_run")
 	_say("Play opens the Endless round", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.config.round_scene)
@@ -290,6 +316,7 @@ func _loop() -> void:
 	await _wait(1.0)
 	await _expose("loop_00_title")
 	title.choose(0)
+	await _film_swarm("loop_001_play")
 	_say("Play opens a run", await _until_scene(Run.config.round_scene))
 	var round_: Node = get_tree().current_scene
 	var lives := "--loop-mortal" not in OS.get_cmdline_user_args()
@@ -319,6 +346,7 @@ func _loop() -> void:
 	await _wait(0.5)
 	await _expose("loop_05_results_tallied")
 	results._on_continue_pressed()
+	await _film_swarm("loop_051_to_nest")
 	_say("Continue opens the Nest", await _until_scene(Run.config.nest_scene))
 	_say("the run is counted", Run.rounds_played == played + 1)
 	var saved := ConfigFile.new()
@@ -326,6 +354,7 @@ func _loop() -> void:
 	await _wait(1.5)
 	await _expose("loop_06_nest")
 	get_tree().current_scene.choose("back")
+	await _film_swarm("loop_061_to_title")
 	_say("the Nest goes back to the title", await _until_scene(TITLE))
 	await _wait(1.5)
 	await _expose("loop_07_title_again")

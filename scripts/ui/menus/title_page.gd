@@ -1,10 +1,13 @@
-## The title's picture (title.gd lays the words over it): a hill of carved rats
-## climbing at 12 drawings a second under a bone moon with a rat's skull in it,
-## the city's roofs and two belfries black on the moon, their bells swinging, and
-## the crowned Lead Rat on the top. look() turns the pile toward a menu entry: heads
-## come round in a ripple from the menu outward and red eyes open in the dark.
-## wave() makes the pile rear and swallow the screen in six drawings (0.5 s), then
-## emits `covered`.
+## The title's picture (title.gd lays the words over it), all at 12 drawings a second:
+## a plain bone moon; against it a bare tree on the hill with the Hanged King in it
+## (crownless, swaying on his rope, blood dropping from his feet), crows on its
+## branches and more circling slowly; the belfries at the moon's limbs, their bells
+## swinging on red ropes; below, a hill of carved rats with red eyes opening in the
+## dark, a blood trail running down it from under the King, rats creeping up its
+## ridge into the moonlight, and the crowned Lead Rat on the top.
+## look() turns the pile toward a menu entry: heads come round in a ripple from the
+## menu outward and red eyes open in the dark. scatter() (Play) sends every crow up
+## and away while the Transition's swarm crosses the screen.
 ##
 ## Page units: 720 to the screen's height, x = 0 at its middle (half = 360 * w / h).
 ## The pieces are cut in menu_cuts.gd and printed by MenuArt on the worker pool;
@@ -14,23 +17,21 @@ extends Node2D
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 
 signal shown
-signal covered
 
 const STEP := 1.0 / 12.0
 const CITY_CX := 1300.0
 const CITY_Y := 200.0
-const MOON_Y := 212.0
+const MOON_Y := 256.0
 const MOON_SCALE := 1.3
 const PEAK_DX := 44.0
 const PEAK_Y := 420.0
 const BOTTOM := 770.0
 ## Bells: x in the city strip, page y of the pivot, swing phase.
-const BELLS := [[CITY_CX - 156.0, 304.0, 0.0], [CITY_CX + 168.0, 324.0, 2.1]]
+const BELLS := [[CITY_CX - 262.0, 304.0, 0.0], [CITY_CX + 300.0, 324.0, 2.1]]
 const LEAD_S := 1.42
 const HEAD_S := 0.82
 const LEAD_NECK := Vector2(62, 26)
 const LEAD_FEET := Vector2(52, 120)
-const LEAD_HIP := Vector2(36, 100)
 const HEAD_PIVOT := Vector2(10, 62)
 ## The heap's drawings, in the atlas's order; each at the four dims.
 const HEAP := ["climb0", "climb1", "climb2", "climb3", "peer", "snarl", "glare", "eyes_half", "eyes_open"]
@@ -45,23 +46,42 @@ const FRONT := [["snarl", -0.22, 706.0, 1.05, -8.0, 2], ["glare", 0.30, 712.0, 1
 ## The ridge: (fraction of the way, y) left of the peak and right of it.
 const LEFT := [[0.0, 676.0], [0.1, 660.0], [0.28, 632.0], [0.42, 600.0], [0.56, 558.0], [0.68, 514.0], [0.78, 476.0], [0.87, 448.0], [0.95, 430.0], [1.0, PEAK_Y]]
 const RIGHT := [[0.06, 425.0], [0.18, 437.0], [0.34, 452.0], [0.55, 468.0], [0.8, 486.0], [1.0, 496.0]]
-## The wave: the pile's growth about the bottom right in its six drawings.
-const WAVE := [1.1, 1.38, 1.85, 2.55, 3.5, 4.8]
 const HEAD_TURNS := [-6.0, -11.0, -16.0, -21.0]
 ## A climber's shuffle forward and its rock, by drawing.
 const GO := [0.0, 4.0, 8.0, 3.0]
 const ROCK := [0.0, -3.0, 2.0, -1.0]
+## The tree: its foot right of the peak; the King's rope and the crows' perches from
+## its foot (menu_cuts' TREE_ROPE and TREE_PERCHES: x, y, the crow's scale).
+const TREE_DX := 176.0
+const TREE_ROPE := Vector2(-292, -326)
+const PERCHES := [[-150.0, -306.0, 0.92], [64.0, -238.0, 1.0], [158.0, -289.0, 0.86], [-16.0, -398.0, 0.8], [-352.0, -340.0, 0.78]]
+const CROW_S := 0.62
+const KING_S := 1.06
+## The King's feet below his rope, in the piece's units.
+const KING_FEET := 280.0
+## The King swaying on his rope, degrees by drawing (each held three).
+const SWAY := [0.0, 0.5, 0.9, 1.1, 0.9, 0.5, 0.0, -0.5, -0.9, -1.1, -0.9, -0.5]
+## A drop from his feet: how far it has fallen, by drawing.
+const DROP := [2.0, 9.0, 22.0, 42.0, 70.0]
+const DROP_EVERY := 23
+## Crows circling at rest: x from the moon's middle, y, radii, drawings a turn, phase, scale.
+const CIRCLING := [[-60.0, 64.0, 230.0, 44.0, 290, 0.0, 0.46], [150.0, 22.0, 180.0, 34.0, 330, 2.2, 0.38],
+	[-200.0, 128.0, 120.0, 30.0, 236, 4.0, 0.34], [300.0, 150.0, 150.0, 40.0, 370, 1.1, 0.42]]
+## Rats creeping up the ridge into the moonlight: how many, drawings for the whole way.
+const CREEPERS := 12
+const CREEP_DRAWINGS := 520
 
 var half := 640.0
 var cx := 170.0
 var peak := Vector2.ZERO
+var foot := Vector2.ZERO           # the tree's
 var reduced := false
 var fewer := false
 var step := 0
 var ready_art := false
-var wave_step := -1
-var draw_usec := 0              # the heap's last drawing, for the film
-var words: Node2D               # title.gd draws the menu on it, under the hill
+var scatter_step := -1             # the drawing Play sent the crows up, or -1
+var draw_usec := 0                 # the heap's last drawing, for the film
+var words: Node2D                  # title.gd draws the menu on it, under the hill
 
 var _ridge := PackedVector2Array()
 var _acc := 0.0
@@ -71,17 +91,18 @@ var _cells: Array[Rect2] = []
 var _cell_px := 1.0
 var _sky: Node2D
 var _bells: Node2D
-var _wave: Node2D
+var _tree: Node2D
 var _pile: Node2D
 var _lead: Node2D
-var _veil: Node2D
-var _veil_a := 0.0
 var _fade := 0.0
 var _head_turn: float = HEAD_TURNS[0]
 var _hiss_until := -1
 var _rng := RandomNumberGenerator.new()
 var _baking := false
 var _shown_once := false
+var _trail: Array[PackedVector2Array] = []
+var _creep: Array = []             # [side (-1 left, 1 right), phase, scale, frame phase]
+var _flee: Array = []              # [from, velocity, scale, phase] once scattered
 
 # the heap, sorted by y
 var _x := PackedFloat32Array()
@@ -106,26 +127,25 @@ func _ready() -> void:
 	_rng.seed = 7
 	_sky = _layer("Sky", _draw_sky)
 	_bells = _layer("Bells", _draw_bells)
+	_tree = _layer("Tree", _draw_tree)
 	words = _layer("Words", Callable())
-	_wave = Node2D.new()
-	_wave.name = "Wave"
-	add_child(_wave)
-	_pile = _layer("Pile", _draw_pile, _wave)
-	_lead = _layer("Lead", _draw_lead, _wave)
-	_veil = _layer("Veil", _draw_veil)
-	for n: CanvasItem in [_sky, _bells, words, _pile, _lead]:
+	_pile = _layer("Pile", _draw_pile)
+	_lead = _layer("Lead", _draw_lead)
+	for n: CanvasItem in [_sky, _bells, _tree, words, _pile, _lead]:
 		n.modulate.a = 0.0
-	_pile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_lead.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_bells.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var r := RandomNumberGenerator.new()
+	r.seed = 31
+	for i in CREEPERS:
+		_creep.append([-1 if i % 3 != 2 else 1, float(i) / float(CREEPERS) + r.randf_range(-0.02, 0.02), r.randf_range(0.42, 0.58), r.randi() % 4])
 
 
-func _layer(n: String, painter: Callable, parent: Node = null) -> Node2D:
+func _layer(n: String, painter: Callable) -> Node2D:
 	var l := Node2D.new()
 	l.name = n
 	if painter.is_valid():
 		l.draw.connect(painter)
-	(parent if parent != null else self).add_child(l)
+	add_child(l)
 	return l
 
 
@@ -140,6 +160,8 @@ func layout(w: float) -> void:
 		_ridge.append(Vector2(-half - 60.0 + (px + half + 60.0) * float(p[0]), p[1]))
 	for p: Array in RIGHT:
 		_ridge.append(Vector2(px + (half + 60.0 - px) * float(p[0]), p[1]))
+	foot = Vector2(cx + TREE_DX, ridge_y(cx + TREE_DX) + 14.0)
+	_lay_trail()
 	_bake()
 
 
@@ -153,6 +175,77 @@ func ridge_y(x: float) -> float:
 	return _ridge[_ridge.size() - 1].y if x > 0.0 else _ridge[0].y
 
 
+func rope() -> Vector2:
+	return foot + TREE_ROPE
+
+
+func king_feet() -> Vector2:
+	return rope() + Vector2(0.0, KING_FEET * KING_S)
+
+
+## The blood trail: from a pool on the ridge under the King's feet down the hill's
+## face toward the words, a ribbon in smears that thins, breaks and drips.
+func _lay_trail() -> void:
+	_trail.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = 1347
+	var x0 := king_feet().x
+	var y0 := ridge_y(x0) + 4.0
+	# the pool where it lands
+	var pool := PackedVector2Array()
+	for i in 14:
+		var a := TAU * float(i) / 14.0
+		pool.append(Vector2(x0 + cos(a) * r.randf_range(7.0, 19.0), y0 + 2.0 + sin(a) * r.randf_range(2.5, 6.5)))
+	_trail.append(pool)
+	# the run of it down the face: a centre line that wanders, a width that swells
+	# and pinches; three breaks where it soaked away, drips hanging off its lower edge
+	var end := -half + 170.0
+	var breaks := [0.33 + r.randf_range(-0.05, 0.05), 0.58 + r.randf_range(-0.05, 0.05), 0.8 + r.randf_range(-0.04, 0.04)]
+	var top := PackedVector2Array()
+	var low := PackedVector2Array()
+	var x := x0 - 4.0
+	var u := 0.0
+	while x > end:
+		u = (x0 - x) / maxf(1.0, x0 - end)
+		var y := ridge_y(x) + 9.0 + 44.0 * clampf((x0 - x) / 420.0, 0.0, 1.0) + 6.0 * sin(x * 0.027) + 3.0 * sin(x * 0.081)
+		var w := (8.5 - 6.0 * u) * (0.75 + 0.35 * sin(x * 0.11) + 0.2 * sin(x * 0.37)) + r.randf_range(-0.6, 0.6)
+		w = maxf(1.2, w)
+		var broke := false
+		for b: float in breaks:
+			if absf(u - b) < 0.018 + 0.01 * u:
+				broke = true
+		if broke:
+			if top.size() >= 2:
+				_close_ribbon(top, low)
+			top = PackedVector2Array()
+			low = PackedVector2Array()
+		else:
+			top.append(Vector2(x, y - w * 0.45))
+			low.append(Vector2(x, y + w * 0.55))
+			if r.randf() < 0.07:
+				var dl := r.randf_range(7.0, 20.0) * (1.0 - 0.5 * u)
+				var at := Vector2(x, y + w * 0.4)
+				_trail.append(PackedVector2Array([at + Vector2(-1.6, -1.0), at + Vector2(1.8, -1.0), at + Vector2(0.9, dl * 0.7), at + Vector2(0.2, dl), at + Vector2(-0.7, dl * 0.75)]))
+			if r.randf() < 0.04:
+				# a fleck thrown off it
+				var at := Vector2(x + r.randf_range(-6.0, 6.0), y + r.randf_range(-14.0, 12.0))
+				var fr := r.randf_range(1.0, 2.2)
+				_trail.append(PackedVector2Array([at + Vector2(-fr, 0.0), at + Vector2(0.0, -fr * 0.7), at + Vector2(fr * 1.3, 0.2), at + Vector2(0.0, fr * 0.8)]))
+		x -= r.randf_range(5.0, 8.0)
+	if top.size() >= 2:
+		_close_ribbon(top, low)
+
+
+func _close_ribbon(top: PackedVector2Array, low: PackedVector2Array) -> void:
+	# pointed ends: the first and last points of the low edge meet the top's
+	var p := top.duplicate()
+	var back := low.duplicate()
+	back.reverse()
+	p.append(top[top.size() - 1].lerp(low[low.size() - 1], 0.5) + Vector2(-3.0, 0.0))
+	p.append_array(back)
+	_trail.append(p)
+
+
 # ---------------------------------------------------------------------- printing
 func _bake() -> void:
 	if _baking:
@@ -164,12 +257,19 @@ func _bake() -> void:
 		["moon", "moon", ps * MOON_SCALE, 0, false],
 		["city", "city", ps, 0, false],
 		["bell", "bell", ps * 0.95 * 1.5, 0, true],
+		["tree", "tree", ps * 1.0, 0, true],
+		["king", "king", ps * KING_S * 1.2, 0, true],
 		["lead_body", "lead_body", ps * LEAD_S * 1.4, 0, true],
 		["lead_body2", "lead_body2", ps * LEAD_S * 1.4, 0, true],
-		["lead_rear", "lead_rear", ps * LEAD_S * 1.4, 0, true],
 		["lead_head", "lead_head", ps * LEAD_S * HEAD_S * 1.4, 0, true],
 		["lead_head_open", "lead_head_open", ps * LEAD_S * HEAD_S * 1.4, 0, true],
 	]
+	for n in ["crow_perch0", "crow_perch1"]:
+		jobs.append([n, n, ps * CROW_S * 1.4, 0, true])
+	for k in 4:
+		jobs.append(["crow_fly%d" % k, "crow_fly%d" % k, ps * 0.62, 0, true])
+	for k in 4:
+		jobs.append(["creep%d" % k, "climb%d" % k, ps * 0.6, 3, true])
 	for f: Array in FRONT:
 		for d in [1, int(f[5])]:
 			jobs.append(["front_%s_%d" % [f[0], d], f[0], ps * float(f[3]) * 1.8, d, true])
@@ -304,7 +404,7 @@ func _make_heap(count: int) -> void:
 		_look_to[i] = 0
 		_eye_from[i] = 1 << 30
 		_eye_to[i] = 0
-		if d == 3 and rng.randf() < 0.05:
+		if d == 3 and rng.randf() < 0.07:
 			_eye_from[i] = -rng.randi_range(0, 40)
 			_eye_to[i] = rng.randi_range(20, 90)
 
@@ -318,28 +418,28 @@ func _process(delta: float) -> void:
 		return
 	_acc = fmod(_acc, STEP)
 	step += 1
-	if wave_step >= 0:
-		_wave_on()
-		return
 	if reduced:
 		if step % 12 == 0:
 			_pile.queue_redraw()
+		if scatter_step >= 0:
+			_tree.queue_redraw()
 		return
 	# A few eyes open in the dark by themselves.
 	var n := _x.size()
 	if n > 0 and not fewer:
-		for k in 2:
+		for k in 3:
 			var i := _rng.randi() % n
 			if _dim[i] == 3 and step > _eye_to[i]:
 				_eye_from[i] = step
 				_eye_to[i] = step + _rng.randi_range(14, 44)
 	_pile.queue_redraw()
 	_bells.queue_redraw()
+	_tree.queue_redraw()
 	_lead.queue_redraw()
 
 
 func _redraw_all() -> void:
-	for n: CanvasItem in [_sky, _bells, words, _pile, _lead, _veil]:
+	for n: CanvasItem in [_sky, _bells, _tree, words, _pile, _lead]:
 		n.queue_redraw()
 
 
@@ -347,7 +447,7 @@ func _redraw_all() -> void:
 func fade_in(time: float) -> void:
 	var eyes := 0
 	for i in _x.size():
-		if _dim[i] == 3 and eyes < 70 and (i * 7919) % 23 == 0:
+		if _dim[i] == 3 and eyes < 90 and (i * 7919) % 19 == 0:
 			_eye_from[i] = step + 1 + (i % 6)
 			_eye_to[i] = step + 30 + (i % 30)
 			eyes += 1
@@ -363,7 +463,7 @@ func fade_in(time: float) -> void:
 
 func _set_fade(v: float) -> void:
 	_fade = v
-	for n: CanvasItem in [_sky, _bells, words, _lead]:
+	for n: CanvasItem in [_sky, _bells, _tree, words, _lead]:
 		n.modulate.a = v
 	_pile.queue_redraw()
 
@@ -398,44 +498,43 @@ func look(index: int, at: Vector2) -> void:
 	_pile.queue_redraw()
 
 
-## The pile rears up and swallows the screen; `covered` when it has.
-func wave() -> void:
-	if wave_step >= 0:
+## Play: every crow goes up and away, the Lead Rat hisses and every eye opens.
+func scatter() -> void:
+	if scatter_step >= 0:
 		return
-	if reduced or not ready_art:
-		var tw := create_tween()
-		tw.tween_method(_set_veil, _veil_a, 1.0, 0.3)
-		tw.tween_callback(covered.emit)
-		wave_step = 99
-		return
-	wave_step = 0
-	_wave_on()      # the first drawing now
-	_acc = 0.0
+	scatter_step = step
+	_hiss_until = step + 8
+	_flee.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = 99
+	for p: Array in PERCHES:
+		var at := foot + Vector2(float(p[0]), float(p[1]))
+		var v := Vector2(r.randf_range(-3.0, 9.0), r.randf_range(-15.0, -9.0))
+		_flee.append([at - Vector2(0.0, 10.0), v, float(p[2]) * CROW_S * 1.25, r.randi() % 4])
+	for c: Array in CIRCLING:
+		var at := _circle_at(c, step)
+		var v := (at - Vector2(cx, MOON_Y)).normalized() * 10.0 + Vector2(6.0, -10.0)
+		_flee.append([at, v, float(c[6]), r.randi() % 4])
+	# The swarm carries them over its black: hand them to the Transition.
+	var t := get_node_or_null("/root/Transition")
+	if t != null and t.has_method("crows") and not reduced:
+		var g := get_global_transform()
+		var k := g.get_scale().x
+		var birds: Array = []
+		for f: Array in _flee:
+			birds.append([g * (f[0] as Vector2), float(f[2]) * k])
+		t.call("crows", birds)
+		_flee.clear()
+	for i in _x.size():
+		if _dim[i] == 3 and i % 3 == 0:
+			_eye_from[i] = step + 1
+			_eye_to[i] = step + 60
+	_redraw_all()
 
 
-func _set_veil(v: float) -> void:
-	_veil_a = v
-	_veil.queue_redraw()
-
-
-func _wave_on() -> void:
-	if wave_step > WAVE.size():
-		return
-	if wave_step == WAVE.size():
-		_set_veil(1.0)
-		wave_step += 1
-		covered.emit()
-		return
-	var k: float = WAVE[wave_step]
-	var a := Vector2(half + 40.0, 790.0)
-	var rot := deg_to_rad(-3.0) * (k - 1.0)
-	var lean := -0.34 * (k - 1.0) / (float(WAVE[-1]) - 1.0)
-	var t := Transform2D(rot, Vector2(k, k), lean, Vector2.ZERO)
-	t.origin = a - t.basis_xform(a)
-	_wave.transform = t
-	wave_step += 1
-	_pile.queue_redraw()
-	_lead.queue_redraw()
+func _circle_at(c: Array, at_step: int) -> Vector2:
+	var a := TAU * float(at_step + int(float(c[5]) * 40.0)) / float(c[4])
+	return Vector2(cx + float(c[0]) + cos(a) * float(c[2]), float(c[1]) + sin(a) * float(c[3]))
 
 
 # ---------------------------------------------------------------------- drawing
@@ -464,9 +563,77 @@ func _draw_bells() -> void:
 	var b := MenuArt.box("bell")
 	for bell: Array in BELLS:
 		var swing := 0.0 if reduced else deg_to_rad(15.0) * sin(float(step) * TAU / 22.0 + float(bell[2]))
-		_bells.draw_set_transform(Vector2(cx + float(bell[0]) - CITY_CX, bell[1]), swing, Vector2(0.95, 0.95))
+		var pivot := Vector2(cx + float(bell[0]) - CITY_CX, bell[1])
+		# the bell rope, red: tied at the wheel's rim, hanging out of the belfry
+		var tie := pivot + Vector2(15.0, 1.0).rotated(swing) * 0.95
+		var sway := -swing * 26.0
+		var rope_pts := PackedVector2Array()
+		var back := PackedVector2Array()
+		for i in 9:
+			var t2 := float(i) / 8.0
+			var p := tie + Vector2(sway * t2 * t2 + 1.6 * sin(t2 * 5.0), t2 * 120.0)
+			var wdt := lerpf(2.0, 1.4, t2)
+			rope_pts.append(p + Vector2(wdt, 0.0))
+			back.append(p - Vector2(wdt, 0.0))
+		back.reverse()
+		rope_pts.append_array(back)
+		_bells.draw_colored_polygon(rope_pts, MenuArt.RED_COLOR)
+		_bells.draw_set_transform(pivot, swing, Vector2(0.95, 0.95))
 		_bells.draw_texture_rect(t, b, false)
-	_bells.draw_set_transform(Vector2.ZERO)
+		_bells.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_tree() -> void:
+	if not ready_art:
+		return
+	var tb := MenuArt.box("tree")
+	_tree.draw_texture_rect(_tex["tree"], Rect2(foot + tb.position, tb.size), false)
+	# the King, swaying
+	var sway := 0.0 if reduced else deg_to_rad(float(SWAY[(step / 3) % SWAY.size()]))
+	var kb := MenuArt.box("king")
+	_tree.draw_set_transform(rope(), sway, Vector2(KING_S, KING_S))
+	_tree.draw_texture_rect(_tex["king"], kb, false)
+	_tree.draw_set_transform(Vector2.ZERO)
+	# blood dropping from his feet
+	if not reduced and scatter_step < 0:
+		var j := step % DROP_EVERY
+		var feet := rope() + Vector2(0.0, KING_FEET * KING_S).rotated(sway)
+		if j < DROP.size():
+			var d := feet + Vector2(0.0, float(DROP[j]))
+			if d.y < ridge_y(d.x) + 2.0:
+				var l := 3.0 + 2.0 * j
+				_tree.draw_colored_polygon(PackedVector2Array([d + Vector2(0.0, -l), d + Vector2(1.9, 0.0), d + Vector2(1.2, 2.2), d + Vector2(-1.2, 2.2), d + Vector2(-1.9, 0.0)]), MenuArt.RED_COLOR)
+	# the crows: perched and circling at rest, fleeing once Play is pressed
+	var pb := MenuArt.box("crow_perch0")
+	var fb := MenuArt.box("crow_fly0")
+	if scatter_step < 0:
+		for i in PERCHES.size():
+			var p: Array = PERCHES[i]
+			var at := foot + Vector2(float(p[0]), float(p[1]))
+			var caw := not reduced and (step + i * 37) % 90 < 5
+			var flip := i % 3 == 1
+			var s: float = float(p[2]) * CROW_S
+			_tree.draw_set_transform(at, 0.0, Vector2(-s if flip else s, s))
+			_tree.draw_texture_rect(_tex["crow_perch1" if caw else "crow_perch0"], Rect2(pb.position - Vector2(0.0, 26.0), pb.size), false)
+		for c: Array in CIRCLING:
+			var at := _circle_at(c, 0 if reduced else step)
+			var ahead := _circle_at(c, (0 if reduced else step) + 2)
+			var heading := (ahead - at).angle()
+			var ph := (step + int(float(c[5]) * 10.0)) % 30
+			var pose: int = 0 if reduced or ph >= 8 else (ph / 2) % 4
+			var s: float = c[6]
+			_tree.draw_set_transform(at, heading + PI, Vector2(s, s))
+			_tree.draw_texture_rect(_tex["crow_fly%d" % pose], fb, false)
+	else:
+		var j := float(step - scatter_step) if not reduced else 0.0
+		for f: Array in _flee:
+			var v: Vector2 = f[1]
+			var at: Vector2 = f[0] + v * j + Vector2(2.0, -1.6) * j * j
+			var heading := (v + Vector2(4.0, -3.2) * j).angle()
+			var s: float = f[2]
+			_tree.draw_set_transform(at, heading + PI, Vector2(s, s))
+			_tree.draw_texture_rect(_tex["crow_fly%d" % ((int(f[3]) + int(j)) % 4)], fb, false)
+	_tree.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_pile() -> void:
@@ -475,7 +642,7 @@ func _draw_pile() -> void:
 	var began := Time.get_ticks_usec()
 	var pts := PackedVector2Array()
 	var x := -half - 60.0
-	var reach := half + (900.0 if wave_step >= 0 else 64.0)
+	var reach := half + 64.0
 	while x <= reach:
 		var ry := ridge_y(x)
 		pts.append(Vector2(x, ry + 6.0 + _heave(x, clampf((BOTTOM - ry) / (BOTTOM - PEAK_Y), 0.0, 1.0))))
@@ -486,7 +653,7 @@ func _draw_pile() -> void:
 	var fade := Color(1, 1, 1, _fade)
 	var lit := Color(1, 1, 1, 1)
 	var rest := Rect2(-65, -65, 130, 130)
-	var surging := wave_step >= 0
+	var surging := scatter_step >= 0
 	var n := _x.size()
 	for i in n:
 		var s := _s[i]
@@ -497,7 +664,7 @@ func _draw_pile() -> void:
 		var flip := _right[i] == 0
 		var rot := _rot[i]
 		var sc := s
-		if looking or (surging and _dim[i] < 3 and i % 2 == 0):
+		if looking:
 			cell = int(_look[i]) * 4 + 1
 			flip = true
 			rot *= 0.3
@@ -518,12 +685,18 @@ func _draw_pile() -> void:
 				rot += deg_to_rad(ROCK[f])
 		_pile.draw_set_transform(Vector2(px, py), rot, Vector2(-sc if flip else sc, sc))
 		_pile.draw_texture_rect_region(_atlas, rest, _cells[cell], lit if looking else fade)
-		var eyes := (step >= _eye_from[i] and step < _eye_to[i]) or (surging and _dim[i] == 3 and i % 3 == 0)
+		var eyes := step >= _eye_from[i] and step < _eye_to[i]
 		if eyes:
 			var e := EYES_HALF if step == _eye_from[i] or step == _eye_to[i] - 1 else EYES_OPEN
 			var ex := px + (22.0 if _right[i] == 1 else -22.0) * s
 			_pile.draw_set_transform(Vector2(ex, py - 4.0 * s), 0.0, Vector2(s * 0.8, s * 0.8))
 			_pile.draw_texture_rect_region(_atlas, rest, _cells[e * 4], lit)
+	_pile.draw_set_transform(Vector2.ZERO)
+	_draw_creepers(fade)
+	# the blood trail, over the backs of the rats
+	var red := Color(MenuArt.RED_COLOR, _fade)
+	for p: PackedVector2Array in _trail:
+		_pile.draw_colored_polygon(p, red)
 	for k in FRONT.size():
 		var f: Array = FRONT[k]
 		var fx: float = float(f[1]) * half
@@ -537,32 +710,43 @@ func _draw_pile() -> void:
 	draw_usec = Time.get_ticks_usec() - began
 
 
+## Rats creeping up the ridge toward the Lead Rat, into the moon's light: from the
+## moon's limbs, where they are dark on the dark, to his feet, where they slip behind
+## him. One step of a slow gallop every three drawings.
+func _draw_creepers(tint: Color) -> void:
+	var b := MenuArt.box("climb0")
+	for c: Array in _creep:
+		var side: int = c[0]
+		var u := fposmod(float(c[1]) + (0.0 if reduced else float(step) / float(CREEP_DRAWINGS)), 1.0)
+		var from := cx - 200.0 if side < 0 else cx + 210.0
+		var to := peak.x - 44.0 if side < 0 else peak.x + 50.0
+		var x := lerpf(from, to, u)
+		var y := ridge_y(x) + 3.0 + _heave(x, 1.0)
+		var slope := atan2(ridge_y(x + 8.0) - ridge_y(x - 8.0), 16.0)
+		var f := 0 if reduced else ((step / 3) + int(c[3])) % 4
+		var s: float = c[2]
+		var right := side < 0
+		_pile.draw_set_transform(Vector2(x, y), slope + deg_to_rad(ROCK[f] - (8.0 if right else -8.0)), Vector2(s if right else -s, s))
+		_pile.draw_texture_rect(_tex["creep%d" % f], Rect2(b.position - Vector2(50.0, 74.0), b.size), false, tint)
+	_pile.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_lead() -> void:
 	if not ready_art:
 		return
 	var feet := Vector2(peak.x, peak.y + 4.0 + _heave(peak.x, 1.0))
-	var rearing := wave_step >= 0
-	var body := "lead_rear" if rearing else ("lead_body2" if not reduced and (step / 7) % 2 == 1 else "lead_body")
+	var body := "lead_body2" if not reduced and (step / 7) % 2 == 1 else "lead_body"
 	var bb := MenuArt.box(body)
 	_lead.draw_set_transform(feet, 0.0, Vector2(-LEAD_S, LEAD_S))
 	_lead.draw_texture_rect(_tex[body], Rect2(bb.position - LEAD_FEET, bb.size), false)
-	var neck_at := LEAD_NECK
-	if rearing:
-		neck_at = LEAD_HIP + (LEAD_NECK - LEAD_HIP).rotated(deg_to_rad(16.0))
-	var neck := feet + Vector2(-(neck_at.x - LEAD_FEET.x), neck_at.y - LEAD_FEET.y) * LEAD_S
-	var open := rearing or step < _hiss_until
+	var neck := feet + Vector2(-(LEAD_NECK.x - LEAD_FEET.x), LEAD_NECK.y - LEAD_FEET.y) * LEAD_S
+	var open := step < _hiss_until
 	var head := "lead_head_open" if open else "lead_head"
 	var hb := MenuArt.box(head)
-	var turn := _head_turn + (14.0 if rearing else 0.0)
-	if not reduced and not rearing:
+	var turn := _head_turn
+	if not reduced:
 		turn += [0.0, 1.0, 0.0, -1.0][(step / 3) % 4]
 	var hs := LEAD_S * HEAD_S
 	_lead.draw_set_transform(neck, deg_to_rad(turn), Vector2(-hs, hs))
 	_lead.draw_texture_rect(_tex[head], Rect2(hb.position - HEAD_PIVOT, hb.size), false)
 	_lead.draw_set_transform(Vector2.ZERO)
-
-
-func _draw_veil() -> void:
-	if _veil_a <= 0.0:
-		return
-	_veil.draw_rect(Rect2(-half - 20.0, -20.0, half * 2.0 + 40.0, 780.0), Color(MenuArt.INK_COLOR, _veil_a))

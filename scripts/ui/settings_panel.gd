@@ -58,8 +58,12 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
-	closed.emit()
-	queue_free()
+	var shut := func() -> void:
+		closed.emit()
+		queue_free()
+	var t := get_node_or_null("/root/Transition")
+	if t == null or not t.call("cover", false, shut):
+		shut.call()
 
 
 # ---------------------------------------------------------------------- building
