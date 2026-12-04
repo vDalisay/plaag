@@ -222,13 +222,29 @@ func _angel(church: Node, cam: Camera3D) -> void:
 	var wide: Array = Wings.WIDE["low" if down else "high"]
 	var upper: Array = Wings.UPPER["slack" if down else "open"]
 	var lower: Array = Wings.LOWER["slack" if down else "open"]
+	var eye := func(all: Array, z: float) -> void:
+		for e: Array in all:
+			plane.place("eye0" if down else "eye1", Transform3D(Basis(Vector3.BACK, e[2]) * Basis.from_scale(Vector3(e[1], e[1], 1)), Vector3(e[0].x, e[0].y, z)))
+			if not down:
+				plane.place("iris", Transform3D(Basis.from_scale(Vector3(e[1] * 0.4, e[1] * 0.4, 1)), Vector3(e[0].x - 0.2 * e[1], e[0].y - 0.1, z + 0.12)))
 	for f: float in [-1.0, 1.0]:
-		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -3.0, 0.62, 3, 0.0, 3 + int(f))
-		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 4.4, upper, -1.9, 0.92, 3, 0.0, 11 + int(f))
-		Wings.lay(plane, Vector2(0.45, shoulder.y - 2.0), f, 4.4, lower, -1.9, 0.92, 3, 0.0, 21 + int(f))
-		var at: Vector2 = Wings.along(Wings.sided(wide, f), Wings.reach(long, f), 0.27)
-		plane.place("eye0" if down else "eye1", Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1)), Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2)))
+		Wings.shadow(plane, shoulder + Vector2(0.0, 0.6), f, long, wide, -3.1, 3, 0.0, 3 + int(f))
+		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 0.62, 3, 0.0, 3 + int(f))
+		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, -1.95, 0.92, 3, 0.0, 11 + int(f))
+		Wings.lay(plane, Vector2(0.45, shoulder.y - 2.0), f, 5.0, lower, -1.95, 0.92, 3, 0.0, 21 + int(f))
+		eye.call(Wings.eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 0.62, 3, 3 + int(f)), -2.0)
+		eye.call(Wings.eyes(shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, 0.92, 3, 11 + int(f)), -1.5)
+		eye.call(Wings.eyes(Vector2(0.45, shoulder.y - 2.0), f, 5.0, lower, 0.92, 3, 21 + int(f)), -1.5)
+	var head: Vector3 = Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
+	if down:
+		plane.place("maw0", Transform3D(Basis.from_scale(Vector3(1.35, 1.35, 1)), Seraph.head_at(key) + Vector3(0, -1.55, -0.3)))
+	else:
+		for k in 7:
+			var d := Vector2.from_angle(TAU * k / 7)
+			eye.call([[Vector2(head.x, head.y) + d * 2.96, 0.58, d.angle() + PI * 0.5]], head.z + 0.2)
+		for f: float in [-1.0, 1.0]:
+			plane.place("hoop", Transform3D(Basis(Vector3.BACK, f * 0.42) * Basis.from_scale(Vector3(6.2, 1.5, 1.0)), head + Vector3(0, -0.4, -0.5 - 0.2 * f)))
 	plane.place("angel_" + key, Transform3D.IDENTITY)
 	plane.place("mask2" if down else "mask1", Transform3D(Basis(Vector3.BACK, 0.14) * Basis.from_scale(Vector3.ONE * 1.5), Seraph.head_at(key)))
-	plane.place("halo_r" if down else "halo", Transform3D(Basis.from_scale(Vector3(3.2, 3.2, 1)), Seraph.head_at(key) + Vector3(0, 0.1, -2.0)))
+	plane.place("halo_r" if down else "halo", Transform3D(Basis.from_scale(Vector3(3.4, 3.4, 1)), Seraph.head_at(key) + Vector3(0, 0.1, -2.0)))
 	plane.place("sword0", Transform3D(Basis(Vector3.BACK, 1.9 if not down else PI + 0.06) * Basis.from_scale(Vector3(1.15, 1.1 if not down else 0.42, 1)), Seraph.sword_hand(key) + Vector3(0, 0, 0.55)))

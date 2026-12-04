@@ -19,6 +19,7 @@ const FEATHERS := 13
 const DYING := 7.0
 const TICK := 1.0 / 12.0
 const WARD := 3.4
+const HALO := 3.4
 
 enum { DESCEND, IDLE, SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, RECALL, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE, OPEN, SHIFT, DIE }
 
@@ -834,25 +835,38 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 	# To the edge of the page and past it.
 	var long := across * 0.53
 	for f: float in [-1.0, 1.0]:
-		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -3.0, 0.62, _ticks, shed, 3 + int(f))
-		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 4.4, upper, -1.9 if want_upper != "veil" else 1.2, 0.92, _ticks, shed, 11 + int(f))
-		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 4.4, lower, 1.3 if want_lower == "veil" else -1.9, 0.92, _ticks, shed, 21 + int(f))
-	# One great eye at each wrist, the left one lower lidded than the right.
-	for f: float in [-1.0, 1.0]:
-		var at := Wings.along(Wings.sided(wide, f), Wings.reach(long, f), 0.27)
-		_eye(Vector3((shoulder.x + at.x) * f, shoulder.y + at.y + 0.15, -2.2), 1.25, 1 if f > 0.0 else 4)
+		var n := 3 + int(f)
+		Wings.shadow(plane, shoulder + Vector2(0.0, 0.6), f, long, wide, -3.1, _ticks, shed, n)
+		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 0.62, _ticks, shed, n)
+		var over := want_upper == "veil"
+		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, -1.95 if not over else 1.2, 0.92, _ticks, shed, n + 8)
+		var under := want_lower == "veil"
+		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 5.0, lower, 1.3 if under else -1.95, 0.92, _ticks, shed, n + 18)
+		_eyes_of(Wings.eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 0.62, _ticks, n), -2.0, n)
+		_eyes_of(Wings.eyes(shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, 0.92, _ticks, n + 8), -1.5 if not over else 1.7, n + 30)
+		_eyes_of(Wings.eyes(Vector2(0.45, _shoulder() - 2.0), f, 5.0, lower, 0.92, _ticks, n + 18), 1.8 if under else -1.5, n + 40)
 
 
-func _eye(at: Vector3, r: float, n: int) -> void:
-	if shed > 0.3:
+func _eyes_of(all: Array, z: float, n: int) -> void:
+	for i in all.size():
+		_eye(Vector3(all[i][0].x, all[i][0].y, z + 0.02 * i), all[i][1], n * 5 + i * 3, all[i][2])
+
+
+## They open one after another, blink by themselves, are all on the Lead Rat, and shut
+## together when it is hurt.
+func _eye(at: Vector3, r: float, n: int, turn := 0.0) -> void:
+	if shed > 0.3 + 0.1 * (n % 5):
 		return
-	var open := eyes > (n % 8) / 8.0
-	var key := "eye0"
-	if open:
-		key = "eye2" if state in [WHEEL, JUDGE, WHEEL_WARN] else "eye1"
-		if (n * 7 + _ticks / 3) % 23 == 0:
-			key = "eye0"
-	plane.place(key, Transform3D(Basis.from_scale(Vector3(r, r, 1)), at))
+	var wide_open := state in [WHEEL, JUDGE, WHEEL_WARN]
+	var open := eyes > (n % 8) / 8.0 and _struck <= 0.0 and bearing() != "exhausted" and (n * 7 + _ticks / 2) % 29 != 0
+	var basis := Basis(Vector3.BACK, turn)
+	plane.place("eye0" if not open else "eye2" if wide_open else "eye1", Transform3D(basis * Basis.from_scale(Vector3(r, r, 1)), at))
+	if not open:
+		return
+	var to: Vector3 = plane.to_local(lead.global_position) - at
+	var look := Vector2(to.x, to.y).normalized()
+	var iris := r * (0.40 if not wide_open else 0.50)
+	plane.place("iris", Transform3D(Basis.from_scale(Vector3(iris, iris, 1)), at + Vector3(look.x * r * 0.34, look.y * r * 0.14, 0.12)))
 
 
 func _shoulder() -> float:
@@ -879,7 +893,14 @@ func _pose_body(flat: Transform3D) -> void:
 	_draw_mask(key)
 	var head := Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
 	if halo_broken < 0.0:
-		plane.place("halo", Transform3D(Basis(Vector3.BACK, floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)) * Basis.from_scale(Vector3(3.2, 3.2, 1.0)), head))
+		var turn := floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)
+		plane.place("halo", Transform3D(Basis(Vector3.BACK, turn) * Basis.from_scale(Vector3(HALO, HALO, 1.0)), head))
+		for k in 7:
+			var d := Vector2.from_angle(turn + TAU * k / 7)
+			_eye(head + Vector3(d.x, d.y, 0.0) * HALO * 0.87 + Vector3(0, 0, 0.2), 0.58, k * 3 + 2, d.angle() + PI * 0.5)
+		# The wheel in the wheel.
+		for f: float in [-1.0, 1.0]:
+			plane.place("hoop", Transform3D(Basis(Vector3.BACK, f * 0.42 + 0.06 * sin(floorf(clock * 6.0) * 0.4)) * Basis.from_scale(Vector3(6.2, 1.5 + 0.5 * sin(floorf(clock * 6.0) * 0.22 + f), 1.0)), head + Vector3(0, -0.4, -0.5 - 0.2 * f)))
 	else:
 		_draw_halves(head)
 	_draw_sword(flat)
@@ -907,6 +928,12 @@ func _draw_mask(key: String) -> void:
 		var t := floorf(clampf(DYING - left - 1.2, 0.0, 2.0) * 12.0) / 12.0
 		at += Vector3(0.5 * t, -2.6 * t * t, 0.6)
 		askew += 1.1 * t
+	if phase == 2 and state != DIE and key != "exhausted":
+		# What was under it all the time.
+		var wide_open := state in [SWEEP, STRIKE, JUDGE, WHEEL, SHIFT] or _ticks % 14 < 3
+		plane.place("maw1" if wide_open else "maw0", Transform3D(Basis.from_scale(Vector3(1.35, 1.35, 1)), at + Vector3(0, -1.55, -0.3)))
+		at += Vector3(0.10, 0.50, 0.1)
+		askew += 0.09
 	plane.place("mask%d" % kind, Transform3D(Basis(Vector3.BACK, askew) * Basis.from_scale(Vector3.ONE * 1.5), at))
 
 
@@ -916,10 +943,10 @@ func _draw_halves(head: Vector3) -> void:
 		if halo_broken > 3.0:
 			# One half stays, askew, behind its head.
 			if f > 0.0:
-				plane.place("halo_r", Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(3.2, 3.2, 1.0)), head + Vector3(0.3, -0.3, 0)))
+				plane.place("halo_r", Transform3D(Basis(Vector3.BACK, 0.5) * Basis.from_scale(Vector3(HALO, HALO, 1.0)), head + Vector3(0.3, -0.3, 0)))
 			continue
 		var fall := 0.0 if f > 0.0 else t * t * 2.4
-		plane.place("halo_l" if f < 0.0 else "halo_r", Transform3D(Basis(Vector3.BACK, f * minf(0.5, t) + (t * 1.8 if f < 0.0 else 0.0)) * Basis.from_scale(Vector3(3.2, 3.2, 1.0)), head + Vector3(f * minf(0.3, t), -fall, 0)))
+		plane.place("halo_l" if f < 0.0 else "halo_r", Transform3D(Basis(Vector3.BACK, f * minf(0.5, t) + (t * 1.8 if f < 0.0 else 0.0)) * Basis.from_scale(Vector3(HALO, HALO, 1.0)), head + Vector3(f * minf(0.3, t), -fall, 0)))
 
 
 func _draw_sword(flat: Transform3D) -> void:

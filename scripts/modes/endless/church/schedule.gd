@@ -85,7 +85,7 @@ func _print(all_now := true) -> void:
 		if not all_now:
 			return
 	for key: String in _angel.keys():
-		var flat: bool = key == "pinion" or key.begins_with("feather") or key.begins_with("eye") or key.begins_with("halo") or key.begins_with("sword") or key.begins_with("mask")
+		var flat: bool = Seraph.FLAT.any(func(start_of: String) -> bool: return key.begins_with(start_of))
 		seraph.pool(key, _angel[key].mesh(seraph, 0.10 if flat else 0.12, 16.0, 1, flat), Seraph.SLOTS.get(key, 1))
 		_angel.erase(key)
 		if not all_now:

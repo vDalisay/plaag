@@ -66,7 +66,7 @@ static func _mantle(s: Set, robe: Robe, ink: Color, low: float, grow: float) -> 
 		rows.append(ring)
 	for i in 3:
 		for k in sides:
-			s.dark.quad(rows[i][k], rows[i + 1][k], rows[i + 1][(k + 1) % sides], rows[i][(k + 1) % sides], ink, robe.middle(1.2))
+			(s.trim if ink == FOE else s.dark).quad(rows[i][k], rows[i + 1][k], rows[i + 1][(k + 1) % sides], rows[i][(k + 1) % sides], ink, robe.middle(1.2))
 	for k in sides:
 		s.dark.tri(robe.middle(low), rows[3][k], rows[3][(k + 1) % sides], INK, robe.middle(1.8))
 
@@ -81,12 +81,15 @@ static func person(pose: Dictionary) -> Set:
 	var s := Set.new()
 	var robe := Robe.new(pose)
 	_cloth(s, robe, INK)
-	_mantle(s, robe, DARK, pose.get("cape", 1.16), 0.10)
+	# The priests' short cape is the Church's ink, gouged black: it is what is seen of
+	# them in a swarm from far off. The bearers have their yoke, and he has his hood.
+	var caped: bool = pose.get("hood", "cowl") in ["cowl", "cone"]
+	_mantle(s, robe, FOE if caped else DARK, pose.get("cape", 1.16) - (0.08 if caped else 0.0), 0.13 if caped else 0.10)
 	# Few cuts, in two families: up from the hem, and off the shoulders.
 	for c: Array in pose.get("folds", FOLDS):
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE)
 	for c: Array in CAPE:
-		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE, 0.11)
+		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4] * (1.7 if caped else 1.0), INK if caped else BONE, 0.17 if caped else 0.11)
 	if pose.get("hood", "cowl") == "bald":
 		_yoke(s, robe)
 	for f: float in [-1.0, 1.0]:

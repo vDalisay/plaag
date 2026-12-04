@@ -108,7 +108,6 @@ func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, over := 0) -> Pat
 		p.ink = node.material_override
 		p.ink.render_priority = 3 + over
 		p.ink.set_shader_parameter("kind", kind)
-		p.ink.set_shader_parameter("pigment", Cast.Pigment.mark())
 		p.ink.set_shader_parameter("bright", Cast.bright())
 		p.ink.set_shader_parameter("count", 1)
 		p.ink.set_shader_parameter("seed", 0.0)
