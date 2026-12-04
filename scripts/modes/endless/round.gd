@@ -249,7 +249,7 @@ func _process(delta: float) -> void:
 			sending_escort = true
 			_spawner.spawn_exterminator()
 			sending_escort = false
-	if not reinforcement_queue.is_empty():
+	if light_frame and not reinforcement_queue.is_empty():
 		var cell: Vector2i = reinforcement_queue.pop_front()
 		if chunks.has(cell) and not fallen.has(cell):
 			_add_reinforcement(chunks[cell])

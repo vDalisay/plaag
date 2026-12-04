@@ -9,6 +9,7 @@ const AMBIENT := [preload("res://scripts/world/chimney_smoke.gd"),
 const WIDE := 36.0
 const STRIPES := 4
 const STEP := 1.0 / (12.0 * STRIPES)
+const JOIN_US := 1500            # a loaded ward joins the batches over the next frames
 const PAD := 4.0                 # camera travel between drawings and low shadows
 
 class Batch:
@@ -18,6 +19,7 @@ class Batch:
 
 class Ward:
 	var bounds: Rect2
+	var home: Node3D              # the chunk's scenery; any other root is a house
 	var scenery: Array[Node3D] = []
 	var detail: Array[Node3D] = []
 	var ambient: Array[Node3D] = []
@@ -28,6 +30,7 @@ var _round: Node
 var _batches := {}
 var _wards := {}
 var _residents: Dictionary[Townsperson, String] = {}
+var _pending: Array = []         # [root, ward]: houses and scenery yet to join a batch
 var _prune_pending := false
 var _wide := false
 var _left := 0.0
@@ -44,6 +47,7 @@ func setup(district: Node) -> void:
 	get_tree().node_added.connect(_actor_entered)
 	for chunk in district.chunks.values():
 		_collect(chunk)
+	_join(1 << 40)
 	district.chunk_loaded.connect(func(_at: Vector2i, chunk: Node): _collect(chunk))
 
 func _actor_entered(node: Node) -> void:
@@ -97,6 +101,7 @@ func _collect(chunk: Node) -> void:
 	# its visual transform when its static kit parts join these batches.
 	var ward := Ward.new()
 	ward.bounds = chunk.bounds
+	ward.home = chunk.scenery
 	for child in chunk.get_children():
 		if child.get_script() in AMBIENT and child.is_processing():
 			ward.ambient.append(child)
@@ -104,20 +109,39 @@ func _collect(chunk: Node) -> void:
 			ward.detail.append(child)
 		elif child == chunk.scenery or child is GeometryInstance3D and child.visible:
 			ward.scenery.append(child)
-	for root in [chunk.scenery] + chunk._houses.map(func(h): return h.root):
+	_wards[chunk] = ward
+	for house: Dictionary in chunk._houses:
+		_pending.append([house.root, ward])
+	for child in chunk.scenery.get_children():
+		_pending.append([child, ward])
+	chunk.tree_exiting.connect(func(): _wards.erase(chunk))
+	chunk.tree_exited.connect(_queue_prune)
+
+## Until a piece has joined its batch it simply draws itself.
+func _join(budget_us: int) -> void:
+	var until := Time.get_ticks_usec() + budget_us
+	var done := 0
+	while done < _pending.size() and Time.get_ticks_usec() < until:
+		var root: Variant = _pending[done][0]
+		var ward: Ward = _pending[done][1]
+		done += 1
+		if not is_instance_valid(root) or not root.is_inside_tree():
+			continue
+		var details := ward.detail.size()
+		if root is OmniLight3D and root.visible:
+			ward.detail.append(root)
 		for lamp in root.find_children("*", "OmniLight3D", true, false):
 			if lamp.visible:
 				ward.detail.append(lamp)
-	_wards[chunk] = ward
-	for house: Dictionary in chunk._houses:
-		_parts(house.root, ward)
-	for child in chunk.scenery.get_children():
-		if child is Node3D and child.scene_file_path.begins_with("res://Assets/kit/"):
-			_parts(child, ward)
-		elif child is MeshInstance3D and child.name == &"Yard":
-			_register(child)
-	chunk.tree_exiting.connect(func(): _wards.erase(chunk))
-	chunk.tree_exited.connect(_queue_prune)
+		if root.get_parent() != ward.home:
+			_parts(root, ward)
+		elif root is Node3D and root.scene_file_path.begins_with("res://Assets/kit/"):
+			_parts(root, ward)
+		elif root is MeshInstance3D and root.name == &"Yard":
+			_register(root)
+		if ward.detail.size() > details:
+			ward.wide_applied = false
+	_pending = _pending.slice(done)
 
 func _queue_prune() -> void:
 	if not _prune_pending:
@@ -182,6 +206,8 @@ func _register(part: MeshInstance3D) -> void:
 
 func _process(delta: float) -> void:
 	draw_us = 0
+	if _round.light_frame and not _pending.is_empty():
+		_join(JOIN_US)
 	_left -= delta
 	if _left > 0.0:
 		return

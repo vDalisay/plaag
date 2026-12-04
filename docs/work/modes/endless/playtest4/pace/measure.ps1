@@ -55,7 +55,7 @@ try {
     for($idx=0;$idx -lt $results.Count;$idx++){
         $startSeconds=[double]($startLine[$idx].Split(' ')[1])
         $engineId=[int]($startLine[$idx].Split('=')[-1])
-        $row=$results[$idx].Substring(10) | ConvertFrom-Json
+        $row="$(@($results)[$idx])".Substring(10) | ConvertFrom-Json
         $samples=$allSamples | Where-Object { $_.at -ge $startSeconds -and $_.start -le $row.end }
         $cpu=@{}
         $sampleTime=0

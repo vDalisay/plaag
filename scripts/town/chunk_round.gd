@@ -21,6 +21,9 @@ var dirty := false
 var needs_field := false
 var look_left := 0.0
 var _index_wait := false
+var light_frame := true         # this frame may build: no physics step shares it
+var _last_tick := 0
+var _held_frames := 0
 ## Metres past the picture that must stand already, further along the Lead
 ## Rat's way, and that a street may stay once it has been built.
 const LOAD_MARGIN := 10.0
@@ -225,11 +228,25 @@ func _index_chunks() -> void:
 	dirty = false
 
 
+## Above the physics rate some frames carry no physics step. Building waits for
+## one of those, two frames at the most, so that the two never share a frame.
+func _is_light() -> bool:
+	var tick := Engine.get_physics_frames()
+	var stepped := tick != _last_tick
+	_last_tick = tick
+	if stepped and _held_frames < 2 and Engine.get_frames_per_second() > 1.2 * Engine.physics_ticks_per_second:
+		_held_frames += 1
+		return false
+	_held_frames = 0
+	return true
+
+
 func _process(delta: float) -> void:
 	if streaming:
 		var p := _rat.global_position
 		var cell := coordinate_at(p)
-		if not retired.is_empty():
+		light_frame = _is_light()
+		if light_frame and not retired.is_empty():
 			var old: Node3D = retired.pop_back()
 			old.queue_free()
 		look_left -= delta
@@ -237,7 +254,9 @@ func _process(delta: float) -> void:
 			look_left = 0.25
 			_schedule(cell)
 			_rest_far()
-		if active == null:
+		if not light_frame:
+			pass
+		elif active == null:
 			if not pending.is_empty():
 				_begin_chunk(pending.pop_front())
 		else:
@@ -250,7 +269,7 @@ func _process(delta: float) -> void:
 		if worker.is_started() and not worker.is_alive():
 			var field: NavField = worker.wait_to_finish()
 			_colony.install_nav(field)
-		if dirty:
+		if dirty and light_frame:
 			_index_chunks()
 			needs_field = true
 		if needs_field and not worker.is_started():
