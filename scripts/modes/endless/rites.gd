@@ -1183,7 +1183,7 @@ func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: boo
 	if not t.sign_.visible:
 		return
 	var swing := 0.0 if calm else 0.07 * float((beat / 2) % 3 - 1)
-	var shoulder := camera.global_basis.x * (2.9 * zoom) if t.of_boss else Vector3.ZERO
+	var shoulder := camera.global_basis.x * (2.9 if t.of_boss else 1.5) * zoom
 	if t.state == "worn":
 		var high := t.at + Vector3(0, t.tall, -0.1) + shoulder
 		if t.of_boss:
@@ -1194,7 +1194,8 @@ func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: boo
 			if t.person.held:
 				t.sign_.hide()
 				return
-			figures.place("pole", Transform3D(Basis.from_scale(Vector3(0.09, t.tall * 0.62, 0.09)), t.at + Vector3(0, t.tall * 0.66, -0.12)))
+			# Slung from a staff behind the shoulder: his outline stays his own.
+			figures.bar("pole", t.at + Vector3(0, 2.1, -1.1) + shoulder * 0.25, high, 0.09)
 		t.sign_.stand(high, camera, zoom, swing)
 		return
 	if t.state == "taken":

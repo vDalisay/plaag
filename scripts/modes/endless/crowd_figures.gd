@@ -7,10 +7,10 @@ extends Node3D
 const SHADER := preload("res://shaders/ink/ink_crowd.gdshader")
 const WASH := preload("res://Assets/ink/textures/wash.png")
 const ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "sweeper", "carpenter", "lantern_watchman", "town_guard"]
-const ENEMIES := ["lantern_watchman", "town_guard"]
+const ENEMIES := ["lantern_watchman", "town_guard", "unplated"]
 ## Roles in one sackcloth, for a Procession: [model, cloth]. Their hands are
 ## free for a cross or a scourge.
-const ROBED := {"pilgrim": ["water_carrier", Color("5e4a3a")], "flagellant": ["washerwoman", Color("efe3c8")], "archer": ["carpenter", Color("2b241e")]}
+const ROBED := {"pilgrim": ["water_carrier", Color("5e4a3a")], "flagellant": ["washerwoman", Color("efe3c8")], "archer": ["carpenter", Color("2b241e")], "unplated": ["town_guard", Color("e8dbbb")]}
 ## [clip, frames, first share, last share]: consecutive poses.
 const CLIPS := [["walk", 6, 0.0, 0.8334], ["run", 6, 0.0, 0.8334], ["attack", 4, 0.0, 0.75], ["death", 4, 0.25, 1.0], ["idle", 1, 0.0, 0.0]]
 const WALK := 0
@@ -43,7 +43,7 @@ func _ready() -> void:
 		_bake(role, role, Color.TRANSPARENT)
 	for role: String in ROBED:
 		_bake(role, ROBED[role][0], ROBED[role][1])
-	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(3.3, 1.05, 0.85)], ["standard", _pole(4.4, 1.5, 2.2)], ["shout", _shout()], ["buboes", _buboes()]]:
+	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(3.3, 1.05, 0.85)], ["standard", _pole(4.4, 1.5, 2.2)], ["stick", _stick()], ["shout", _shout()], ["buboes", _buboes()]]:
 		_live[prop[0]] = _batch(prop[1], SICK if prop[0] == "buboes" else PROPS, prop[0] != "buboes", false)
 	for key: String in _live:
 		var buffer := StreetPoseBuffer.new()
@@ -59,7 +59,9 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var parts: Array[MeshInstance3D] = []
 	for node: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
-		if cloth.a == 0.0 or not node.name.begins_with("Tool"):
+		if model == "town_guard" and node.name == "Tool2":
+			continue # his shield is the Plate's (elites/street_meshes.gd) and goes with it
+		if cloth.a == 0.0 or not node.name.begins_with("Tool") or role == "unplated" and node.name == "Tool":
 			parts.append(node)
 	var flat := []
 	flat.resize(Mesh.ARRAY_MAX)
@@ -71,6 +73,8 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	var drawing: Texture2D
 	for part in parts:
 		for surface in part.mesh.get_surface_count():
+			if _shed(role, part, surface):
+				continue
 			var arrays := part.mesh.surface_get_arrays(surface)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var base := vertices.size()
@@ -122,6 +126,8 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 				var xf := _place(part, skeleton, rig)
 				var turn := Transform3D(xf.basis.orthonormalized())
 				for surface in shape.get_surface_count():
+					if _shed(role, part, surface):
+						continue
 					var arrays := shape.surface_get_arrays(surface)
 					posed.append_array(xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 					turned.append_array(turn * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
@@ -162,6 +168,11 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	_live[role] = _batch(mesh, LIVE, true, true)
 	_bodies[role] = _batch(mesh, BODIES, false, true)
 	_next[role] = 0
+
+
+## The Watch without its iron: no hat, no plates, only what it strikes with.
+func _shed(role: String, part: MeshInstance3D, surface: int) -> bool:
+	return role == "unplated" and part.name != "Tool" and part.mesh.surface_get_material(surface).resource_name.begins_with("Metal")
 
 
 ## A part's place in the role's own frame, +Z forward. Tools hang on a bone.
@@ -250,6 +261,23 @@ func _fork() -> ArrayMesh:
 		tines.append([Vector3(0.1, 0.62, 0.09), lean * Transform3D(Basis.IDENTITY, Vector3(x, 1.3, 0))])
 	_boxes(mesh, tines, _flat(Woodcut.BONE_COLOR))
 	return mesh
+
+
+## The ratter's: a short black cudgel, knotted at the end, its one ring the enemy's.
+func _stick() -> ArrayMesh:
+	var k := preload("res://scripts/modes/endless/bosses/knife.gd").new()
+	var grip := Vector3(0.40, 1.05, 0.42)
+	var way := Vector3(0.10, 0.62, 0.78)
+	k.dark.tube([grip - way * 0.22, grip + way * 0.30, grip + way * 0.62, grip + way * 0.80, grip + way * 0.98, grip + way * 1.06], [0.06, 0.075, 0.10, 0.16, 0.15, 0.04], k.INK, 7)
+	k.dark.tube([grip + way * 0.72, grip + way * 0.80 + Vector3(0.22, 0.05, 0)], [0.08, 0.02], k.INK, 5)
+	k.marks.tube([grip + way * 0.40, grip + way * 0.50], [0.105, 0.11], EnemyInk.KEY, 7)
+	k.sliver(grip + way * 0.94 + Vector3(0, 0.15, 0.06), grip + way * 0.60 + Vector3(0, 0.09, 0.04), 0.05, Vector3(0, 0.8, 0.6))
+	var figures := preload("res://scripts/modes/endless/cut_figures.gd").new()
+	var mats := [figures.ink(Color.WHITE, figures.BONE, 0.05), figures.ink(Color.WHITE, figures.INK, 0.025), _flat(Color.WHITE)]
+	figures.free()
+	(mats[2] as StandardMaterial3D).vertex_color_use_as_albedo = true
+	(mats[2] as StandardMaterial3D).vertex_color_is_srgb = true
+	return k.commit(mats)
 
 
 ## A pole with a cut cloth in the enemy's ink on it: the small one on those who hunt the Lead

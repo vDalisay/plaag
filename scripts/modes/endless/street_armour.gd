@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const CRACKS := 25.0            # from this much infection on the iron is split
 
 ## Five times the old resistance in plate, three times once the shield falls.
 static func equip(infection: InfectionComponent, plated: bool) -> void:
@@ -19,7 +20,7 @@ static func shed(value: float, person: Node3D, infection: InfectionComponent) ->
 	var crowd := person.get_tree().get_first_node_in_group("crowd_host")
 	if crowd and crowd.figures:
 		var yaw: float = person.yaw if person.is_in_group("crowd") else person.global_rotation.y
-		crowd.volleys.archers._shields.append({"company": null, "person": person, "at": person.global_position, "yaw": yaw, "down": true, "t": 0.0})
+		crowd.elite_art.shatter(person.global_position, yaw, person.get("size") if person.is_in_group("crowd") else 1.0)
 	Vfx.play(person.get_tree(), &"club", person.global_position)
 	return true
 
@@ -36,8 +37,8 @@ static func resident(person: Node3D, inf: InfectionComponent) -> void:
 
 
 static func draw_resident_shields(crowd: Node) -> void:
+	crowd.elite_art.draw_loose()
 	for guard: Node3D in crowd.get_tree().get_nodes_in_group("plated_residents"):
 		if guard.is_indoors or guard.is_dead() or not crowd.in_sight(guard.global_position, 2.0):
 			continue
-		var forward := guard.global_basis.z
-		crowd.volleys.archers.figures.place("pavise", Transform3D(guard.global_basis.scaled(Vector3.ONE * 0.8), guard.global_position + forward * 0.55))
+		crowd.volleys.archers.figures.place("plate%d" % int(guard._infection.value >= CRACKS), Transform3D(guard.global_basis, guard.global_position))

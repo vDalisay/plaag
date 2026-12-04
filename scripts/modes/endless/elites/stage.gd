@@ -1,0 +1,361 @@
+extends Node3D
+## Where the Elites are drawn: one block for each that lives, changed twelve times
+## a second by what its fight is doing, and one for each that lies dead until it
+## is eaten. crowd.gd hands over whom it would have drawn; nothing here moves,
+## times or hurts anybody.
+
+const Foundry := preload("res://scripts/modes/endless/elites/foundry.gd")
+const Street := preload("res://scripts/modes/endless/elites/street_meshes.gd")
+const Play := preload("res://scripts/modes/endless/elites/play.gd")
+const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const Vfx := preload("res://scripts/vfx/vfx.gd")
+const LEAN := 0.46
+const TURNED := 0.7
+const OVER_HOUSE := 11.0
+const OVER_RATS := 1.5
+const LIES := 90.0
+const SINK := 2.2
+const GNAW := 0.5
+const LITTER := 7.0             # how long shed iron lies
+const LITTER_MOST := 60
+
+
+class Figure extends RefCounted:
+	var fight: RefCounted
+	var kind := ""
+	var block := MeshInstance3D.new()
+	var tick := -1
+	var phase := ""
+	var since := 0.0
+	var yaw := NAN
+	var side := 1.0
+	var casts := 0
+	var loosed := false
+	var sick := 0.0
+	var struck := -9.0
+	var flash := false
+	var under := false
+	var seen := 0.0
+
+
+class Fallen extends RefCounted:
+	var kind := ""
+	var block: MeshInstance3D
+	var at := Vector3.ZERO
+	var turn := Basis.IDENTITY
+	var size := 1.0
+	var t := 0.0
+	var gone := 0.0
+	var going := 0.0
+	var wear := 0.0
+	var seed_value := 0.0
+	var meal: Node3D
+	var generation := 0
+	var halves: Array[Vector3] = []
+
+
+var crowd: Node
+var living: Array[Figure] = []
+var fallen: Array[Fallen] = []
+var _loose: Array[Dictionary] = []
+var _pools: Node3D
+var _clock := 0.0
+
+
+func setup(host: Node) -> void:
+	crowd = host
+	_pools = crowd.volleys.archers.figures
+	Street.pools(_pools)
+
+
+## The iron comes off: five pieces, thrown where he is not looking, then litter.
+func shatter(at: Vector3, yaw: float, size: float) -> void:
+	for n in Street.SHARDS:
+		while _loose.size() >= LITTER_MOST:
+			_loose.pop_front()
+		var a := yaw + 0.6 + TAU * n / Street.SHARDS + 0.35 * sin(n * 3.1 + at.x)
+		_loose.append({"n": n, "at": at, "out": Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size, "from": 1.5 * size - 0.15 * n, "a": a * 2.3, "size": size * 1.15, "t": 0.0})
+
+
+## Called between the crowd's begin and finish.
+func draw_loose() -> void:
+	var calm := UiKit.reduce_motion()
+	for s in _loose:
+		if not crowd.in_sight(s.at, 3.0):
+			continue
+		# Out and down in four drawings, one small bounce, then it lies.
+		var u := 1.0 if calm else clampf(floorf(float(s.t) * 12.0 + 1.0) / 4.0, 0.0, 1.0)
+		var high: float = float(s.from) * (1.0 - u * u)
+		if not calm and float(s.t) > 0.33 and float(s.t) < 0.42:
+			high = 0.16
+		var turn := Basis(Vector3.UP, s.a) if u >= 1.0 else Basis.from_euler(Vector3(2.4 * (1.0 - u) + s.n, float(s.a) + u, 1.7 * (1.0 - u)))
+		var left := clampf(floorf((LITTER - float(s.t)) * 6.0) / 4.0, 0.1, 1.0)
+		_pools.place("shard%d" % int(s.n), Transform3D(turn.scaled(Vector3.ONE * float(s.size) * left), s.at + s.out * (0.25 + 0.75 * u) + Vector3.UP * high))
+
+
+## What a blow leaves on the stones while it lasts. `left` counts 2.5 s down.
+func _leave(f: Figure, fight: RefCounted) -> void:
+	if fight.phase != "hazard":
+		return
+	var beat := floori(_clock * 8.0)
+	var t := 2.5 - float(fight.left)
+	var fade := clampf(floorf(float(fight.left) * 8.0) / 3.0, 0.0, 1.0)
+	if f.kind == "Torchbearer":
+		for i in fight.marks.size():
+			# Each lights as he comes to it.
+			var up := clampf(floorf((t - 0.2 * i) * 12.0) / 2.0, 0.0, 1.0) * fade
+			if up <= 0.0:
+				continue
+			var mark: DangerZone = fight.marks[i]
+			for n in 2:
+				var side := Vector3(0.55 if n else -0.5, 0, 0.45 if n else -0.35)
+				_pools.place("blaze%d" % ((beat + i + n) % 3), Transform3D(Basis.from_scale(Vector3(1.0 if (i + n) % 2 else -1.0, 1, 1) * up * (0.82 if n else 1.0)), mark.danger_center + side))
+	elif f.kind == "Leper" and fight.marks.size() > 0:
+		var zone: DangerZone = fight.marks[0]
+		for i in 6:
+			var up := clampf(floorf((t - 0.05 * i) * 12.0) / 3.0, 0.0, 1.0) * fade
+			if up <= 0.0:
+				continue
+			var a := TAU * i / 6.0 + 0.5
+			var out := Vector3(cos(a), 0, sin(a)) * zone.danger_radius * lerpf(0.35, 0.74 + 0.1 * (i % 2), up)
+			_pools.place("breath%d" % ((beat / 2 + i) % 3), Transform3D(Basis.from_scale(Vector3(1.0 if i % 2 else -1.0, 1, 1) * up * (0.85 + 0.12 * (i % 3))), zone.danger_center + out))
+
+func _exit_tree() -> void:
+	Foundry.rest()
+
+
+func _block() -> MeshInstance3D:
+	var block := MeshInstance3D.new()
+	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	block.top_level = true
+	add_child(block)
+	return block
+
+
+func _of(fight: RefCounted) -> Figure:
+	for f in living:
+		if f.fight == fight:
+			return f
+	var f := Figure.new()
+	f.fight = fight
+	f.kind = fight.kind
+	f.block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	f.block.top_level = true
+	f.block.hide()
+	add_child(f.block)
+	living.append(f)
+	Foundry.warm(f.kind)
+	return f
+
+
+## Worn: cut it while it is still out of the picture.
+func warm(fight: RefCounted) -> void:
+	_of(fight)
+
+
+func draw(p: Person) -> void:
+	var fight: RefCounted = p.band.company.fight
+	if fight == null:
+		return
+	var f := _of(fight)
+	f.seen = _clock
+	f.block.show()
+	var moving := p.velocity.length_squared() > 0.04
+	var sick := p.infection.value
+	if sick > f.sick + 0.4:
+		f.struck = _clock
+	f.sick = sick
+	var phase: String = fight.phase
+	if fight.casts > f.casts:
+		f.casts = fight.casts
+		f.loosed = true
+	if phase == "approach" and f.casts > 0:
+		phase = "after"
+	if phase != f.phase:
+		# The blow is shown the moment it falls, between two drawings if need be.
+		f.phase = phase
+		f.since = _clock
+		f.tick = -1
+	if f.kind == "Houndmaster" and fight.left <= 0.0 and fight.phase == "approach":
+		f.loosed = false
+	var tick := floori(_clock * 12.0)
+	var pose := Play.pose(f.kind, phase, (tick + 0.5) / 12.0 - f.since if tick > floori(f.since * 12.0) else 0.0, moving)
+	if pose == "":
+		pose = Play.step(f.kind, moving, _clock, f.loosed and f.kind == "Houndmaster")
+		if f.kind == "Houndmaster" and f.loosed and fight.phase == "approach" and fight.left < 0.5:
+			pose = "blow0"
+		if _clock - f.struck < 0.14 and not UiKit.reduce_motion():
+			pose = "flinch"
+	_leave(f, fight)
+	_stand(f, p.position, p.yaw, pose, tick)
+
+
+func held(p: Person) -> void:
+	var fight: RefCounted = p.band.company.fight if p.band.company else null
+	if fight == null:
+		return
+	var f := _of(fight)
+	f.seen = _clock
+	f.block.show()
+	var mesh := Foundry.now(f.kind, "flinch")
+	f.block.mesh = mesh
+	f.block.global_transform = p.held_xf
+	f.tick = -1
+
+
+## The Lead Rat is dead: they stand and look at it.
+func gloat(p: Person) -> void:
+	var fight: RefCounted = p.band.company.fight if p.band.company else null
+	if fight:
+		var f := _of(fight)
+		f.seen = _clock
+		_stand(f, p.position, p.yaw, Play.step(f.kind, false, _clock, f.loosed and f.kind == "Houndmaster"), floori(_clock * 12.0))
+
+
+func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void:
+	f.block.global_position = at
+	if tick == f.tick:
+		return
+	f.tick = tick
+	var mesh: ArrayMesh = Foundry.meshes.get(f.kind + "/" + pose)
+	if mesh:
+		f.block.mesh = mesh
+	elif f.block.mesh == null:
+		f.block.mesh = Foundry.now(f.kind, "walk1")
+	var calm := UiKit.reduce_motion()
+	# Nobody shows the page his back, and the turn is made in drawings.
+	var want := wrapf(yaw, -PI, PI)
+	var away := absf(want)
+	if away < 2.5:
+		f.side = signf(want) if want != 0.0 else f.side
+	if away > TURNED:
+		want = f.side * remap(away, TURNED, PI, TURNED, float(Play.FAR[f.kind]))
+	if is_nan(f.yaw):
+		f.yaw = want
+	f.yaw = want if calm else wrapf(f.yaw + clampf(wrapf(want - f.yaw, -PI, PI), -0.62, 0.62), -PI, PI)
+	var hurt := _clock - f.struck < 0.17
+	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, f.yaw)
+	var size := Vector3.ONE * float(Play.SIZE[f.kind])
+	if hurt and not calm:
+		turn = Basis(Vector3.BACK, 0.07 if tick % 2 else -0.05) * turn
+		size *= Vector3(1.04, 0.96, 1.04)
+	f.block.global_transform = Transform3D(turn.scaled(size), at)
+	# The further gone, the longer the line round them is the Colony's.
+	var beat := 2 if f.sick > 75.0 else 1 if f.sick > 45.0 else 0
+	var flash := hurt or (f.sick > 75.0 if calm else tick % 6 < beat)
+	if flash != f.flash:
+		f.flash = flash
+		Foundry.rim(f.kind, Foundry.Knife.RED if flash else Foundry.Figures.BONE)
+	if tick % 4 == 0:
+		_look_out(f, at)
+
+
+## Is there a house between them and the page?
+func _look_out(f: Figure, at: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	Foundry.pigment(f.kind)
+	var under := false
+	for side: float in [-1.0, 1.0]:
+		var from := at + cam.global_basis.x * side * 1.0 + Vector3.UP * 0.6
+		var query := PhysicsRayQueryParameters3D.create(from, from + cam.global_basis.z * 13.0, 1)
+		under = under or not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	if under != f.under or f.tick < 8:
+		f.under = under
+		Foundry.each(f.kind, "lift", OVER_HOUSE if under else OVER_RATS)
+
+
+## Down, and left for the Colony. Takes the place of a body of bodies.gd.
+func fall(p: Person, kind: String, meal: Node3D) -> void:
+	var d := Fallen.new()
+	d.kind = kind
+	d.at = p.position
+	d.size = Play.SIZE[kind]
+	d.seed_value = p.seed_value
+	d.meal = meal
+	d.generation = meal.generation
+	var yaw := 0.0
+	for i in range(living.size() - 1, -1, -1):
+		var f := living[i]
+		if f.fight.person == p:
+			yaw = f.yaw if not is_nan(f.yaw) else 0.0
+			d.block = f.block
+			living.remove_at(i)
+			break
+	if d.block == null:
+		d.block = _block()
+	Foundry.rim(kind, Foundry.Figures.BONE)
+	d.turn = Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
+	var ahead := Vector3(sin(yaw), 0, cos(yaw))
+	d.halves = [d.at + ahead * 0.4, d.at + ahead * 1.5]
+	d.block.global_transform = Transform3D(d.turn.scaled(Vector3.ONE * d.size), d.at)
+	d.block.mesh = Foundry.now(kind, "fall0")
+	d.block.show()
+	fallen.append(d)
+
+
+func _physics_process(delta: float) -> void:
+	_clock += delta
+	if crowd == null:
+		return
+	Foundry.turn()
+	for i in range(_loose.size() - 1, -1, -1):
+		_loose[i].t += delta
+		if _loose[i].t > LITTER:
+			_loose.remove_at(i)
+	for i in range(living.size() - 1, -1, -1):
+		var f := living[i]
+		if not is_instance_valid(f.fight.person) or f.fight.person.band == null or f.fight.person.band.company == null or f.fight.person.band.company.get("fight") != f.fight or f.fight.person.state == Person.AWAY:
+			f.block.queue_free()
+			living.remove_at(i)
+		elif _clock - f.seen > 0.2:
+			f.block.hide()
+			f.tick = -1
+	for i in range(fallen.size() - 1, -1, -1):
+		if _lie(fallen[i], delta):
+			fallen[i].block.queue_free()
+			fallen.remove_at(i)
+
+
+func _lie(d: Fallen, delta: float) -> bool:
+	var last := d.t
+	d.t += delta
+	var pose := "dead"
+	for n in 4:
+		if d.t < float(Play.FALL[n]):
+			pose = "fall%d" % n
+			break
+	var mesh: ArrayMesh = Foundry.meshes.get(d.kind + "/" + pose)
+	if mesh:
+		d.block.mesh = mesh
+	if last < Play.FALL[2] and d.t >= Play.FALL[2]:
+		for at in d.halves:
+			if crowd.colony.body_field:
+				crowd.colony.body_field.stamp(at, 1.0)
+		crowd.stains.add(d.halves[0].lerp(d.halves[1], 0.5), d.seed_value, 1.8)
+		crowd.figures.total_bodies += 1
+	if d.going <= 0.0:
+		if d.t > LIES:
+			d.going = SINK
+		elif not is_instance_valid(d.meal) or d.meal.generation != d.generation:
+			d.going = SINK
+		elif d.meal.eaten:
+			d.going = GNAW
+			Vfx.play(get_tree(), &"gnawed", d.halves[1], Vector3.ZERO, 1.5)
+		elif d.meal.is_in_group("corpses") and crowd.colony.sim:
+			var bitten: float = crowd.colony.sim.feed_progress(d.meal.get_instance_id())
+			if bitten > d.wear:
+				d.wear = bitten
+	else:
+		d.gone += delta / d.going
+		if d.gone >= 1.0:
+			if d.t > Play.FALL[2] and crowd.colony.body_field:
+				for at in d.halves:
+					crowd.colony.body_field.stamp(at, -1.0)
+			return true
+	if d.t > Play.FALL[3]:
+		var step := floorf(d.gone * 6.0) / 6.0
+		var wide := (1.0 - 0.18 * d.wear) * (1.0 - 0.4 * step)
+		d.block.global_transform = Transform3D((d.turn * Basis.from_scale(Vector3(wide, (1.0 - 0.3 * d.wear) * maxf(0.05, 1.0 - step), wide))).scaled(Vector3.ONE * d.size), d.at + Vector3.DOWN * 0.4 * step)
+	return false
