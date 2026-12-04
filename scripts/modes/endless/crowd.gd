@@ -129,6 +129,7 @@ var blocked := 0
 var broken_ranks := 0
 
 var _idle: Array[Person] = []
+var _reserve: Array[Person] = []
 var _made := 0
 var _tick := 0
 var _next_band := 4.0
@@ -184,6 +185,9 @@ func setup(owner_scene: Node) -> void:
 
 func _exit_tree() -> void:
 	minds.paths.finish()
+	for person in _reserve:
+		person.free()
+	_reserve.clear()
 
 
 func in_sight(p: Vector3, margin := 0.0) -> bool:
@@ -514,7 +518,7 @@ func _guard(boss: Node3D) -> void:
 
 
 func _new_person() -> Person:
-	var p := Person.new()
+	var p := Person.new() if _reserve.is_empty() else _reserve.pop_back() as Person
 	p.order = _made
 	_made += 1
 	p.add_to_group("crowd")
@@ -605,6 +609,9 @@ func _physics_process(delta: float) -> void:
 	_look(delta)
 	_direct(delta)
 	_fill(delta)
+	# Prepare one detached pair between recruitment waves. Registration and order belong to entry.
+	if _idle.is_empty() and _reserve.size() < 16:
+		_reserve.append(Person.new())
 	for band in bands:
 		_march(band, delta)
 	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.014 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)

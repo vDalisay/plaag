@@ -103,7 +103,8 @@ func add(shape: StringName, pos: Vector3, rot: float, size: float, life: float, 
 	l.col[i] = color
 	l.mm.set_instance_color(i, color)
 	_write(l, i)
-	l.mm.visible_instance_count = l.n
+	if i == l.n - 1 and l.mm.visible_instance_count != l.n:
+		l.mm.visible_instance_count = l.n
 
 
 func update(dt: float) -> void:

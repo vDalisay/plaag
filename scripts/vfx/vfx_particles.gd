@@ -107,7 +107,8 @@ func emit(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, c
 	if pre > 0.0:
 		_step(i, pre)
 	_write(i)
-	mm.visible_instance_count = n
+	if i == n - 1 and mm.visible_instance_count != n:
+		mm.visible_instance_count = n
 
 
 func update(dt: float) -> void:

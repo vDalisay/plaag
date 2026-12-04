@@ -45,6 +45,7 @@ var _round: Node
 var _batches := {}
 var _wards := {}
 var _residents: Dictionary[Townsperson, String] = {}
+var _prune_pending := false
 var _wide := false
 var _left := 0.0
 var _stripe := 0
@@ -132,9 +133,15 @@ func _collect(chunk: Node) -> void:
 		elif child is MeshInstance3D and child.name == &"Yard":
 			_register(child)
 	chunk.tree_exiting.connect(func(): _wards.erase(chunk))
-	chunk.tree_exited.connect(_prune, CONNECT_DEFERRED)
+	chunk.tree_exited.connect(_queue_prune)
+
+func _queue_prune() -> void:
+	if not _prune_pending:
+		_prune_pending = true
+		_prune.call_deferred()
 
 func _prune() -> void:
+	_prune_pending = false
 	# A small Colony can walk through many wards without ever opening the view.
 	for key: Array in _batches.keys():
 		var group: Batch = _batches[key]
