@@ -69,6 +69,8 @@ func _process(delta: float) -> void:
 	cam.max_swarm_zoom = 0.0
 	cam.distance = _view / (2.0 * tan(deg_to_rad(cam.fov_deg) * 0.5))
 	cam._cur_distance = cam.distance
+	if _scene == "land" and _followed:
+		cam.global_position += _followed.position - game._rat.position
 	if _scene in ["reap", "walk"] and game.effects.arms.titan._death.is_finite():
 		# The page is turned to Death.
 		cam.global_position += (_middle() - game._rat.position) * Vector3(1, 1, 1)
@@ -169,7 +171,7 @@ func _begin() -> void:
 func _middle() -> Vector3:
 	if _scene in ["reap", "walk", "page"]:
 		var at: Vector3 = game.effects.arms.titan._death
-		return at + Vector3.UP * 1.5 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) if at.is_finite() else game._rat.position
+		return at + Vector3.UP * 2.1 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) if at.is_finite() else game._rat.position
 	if _scene == "crows":
 		# One of them, and whoever is near it.
 		var crows: Node = _flock[0]
@@ -197,7 +199,7 @@ func _middle() -> Vector3:
 
 func _landing() -> bool:
 	for c in _flock:
-		if c.state != 0 and c.velocity.y < 0.0 and c.position.y < 3.2:
+		if c.state != 0 and c.velocity.y < 0.0 and c.position.y < 4.6:
 			return true
 	return false
 
@@ -214,7 +216,7 @@ func _take(cam: Camera3D) -> void:
 		middle = game._rat.position
 	var at: Vector2 = cam.unproject_position(middle) * Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	# A cell shows a set share of the page, whatever the resolution.
-	var span := Vector2i.ONE * int(picture.get_height() * (0.36 if _view > 15.0 else 0.45))
+	var span := Vector2i.ONE * int(picture.get_height() * (0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.45)))
 	var corner := (Vector2i(at) - span / 2).clamp(Vector2i.ZERO, picture.get_size() - span)
 	var cell := picture.get_region(Rect2i(corner, span))
 	if span.x > CELL.x:

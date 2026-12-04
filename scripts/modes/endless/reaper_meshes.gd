@@ -490,5 +490,5 @@ static func ink(figures: Node, blocks: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for k in 3:
 		if blocks[k].points.size():
-			blocks[k].commit(mesh, figures.ink(Color.WHITE, INK if k else BONE, [RIM, 0.03, 0.0][k]))
+			blocks[k].commit(mesh, figures.ink(Color.WHITE, INK if k else BONE, [RIM, 0.02, 0.0][k]))
 	return mesh
