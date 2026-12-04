@@ -283,7 +283,7 @@ The last king to wear the **Starstone** crown. After **The Church** let his daug
 _Avoid_: Dead king, old king
 
 **Telling**:
-The five woodcut plates shown before the first run, one short line under each: the **Starstone** falls, it is set in a crown, the **Hanged King** hangs, the crows feed and the crown falls, a rat eats the stone. Shown once by itself; "The Starstone" on the title shows it again. The daughter is never shown.
+The eight lino plates shown before the first run, one short line under each: the **Starstone** falls, it is set in a crown, kings kneel to the Church's light, the daughter will not (only her burnt land and her circlet are seen), the **Hanged King** hangs, the crows take his eyes, the crown falls and a rat eats the stone, the rat rises. Shown once by itself; "The Starstone" on the title shows it again. The daughter is never shown.
 _Avoid_: Intro, cutscene, story mode
 
 **Murder**:

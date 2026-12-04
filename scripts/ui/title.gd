@@ -6,7 +6,7 @@
 ## the crows burst up and away and the Transition's swarm crosses the screen left
 ## to right with the run behind it. Plaag is one game (docs/adr/0007).
 ##
-## The first Play shows the telling first (scenes/ui/story.tscn: five plates, how the
+## The first Play shows the telling first (scenes/ui/story.tscn: eight plates, how the
 ## Lead Rat came to be) and goes on into the run from it; after that Play goes straight
 ## in. A quiet fifth entry under Quit, small and grey, "The Starstone", shows the
 ## telling again and comes back here.
