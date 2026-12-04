@@ -68,7 +68,7 @@ const DROP_EVERY := 23
 const CIRCLING := [[-60.0, 64.0, 230.0, 44.0, 290, 0.0, 0.46], [150.0, 22.0, 180.0, 34.0, 330, 2.2, 0.38],
 	[-200.0, 128.0, 120.0, 30.0, 236, 4.0, 0.34], [300.0, 150.0, 150.0, 40.0, 370, 1.1, 0.42]]
 ## Rats creeping up the ridge into the moonlight: how many, drawings for the whole way.
-const CREEPERS := 12
+const CREEPERS := 7
 const CREEP_DRAWINGS := 520
 
 var half := 640.0
@@ -137,7 +137,7 @@ func _ready() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
 	for i in CREEPERS:
-		_creep.append([-1 if i % 3 != 2 else 1, float(i) / float(CREEPERS) + r.randf_range(-0.02, 0.02), r.randf_range(0.42, 0.58), r.randi() % 4])
+		_creep.append([-1 if i % 3 != 1 else 1, float(i) / float(CREEPERS) + r.randf_range(-0.02, 0.02), r.randf_range(0.55, 0.7), r.randi() % 4])
 
 
 func _layer(n: String, painter: Callable) -> Node2D:
@@ -269,7 +269,7 @@ func _bake() -> void:
 	for k in 4:
 		jobs.append(["crow_fly%d" % k, "crow_fly%d" % k, ps * 0.62, 0, true])
 	for k in 4:
-		jobs.append(["creep%d" % k, "climb%d" % k, ps * 0.6, 3, true])
+		jobs.append(["creep%d" % k, "climb%d" % k, ps * 0.8, 2, true])
 	for f: Array in FRONT:
 		for d in [1, int(f[5])]:
 			jobs.append(["front_%s_%d" % [f[0], d], f[0], ps * float(f[3]) * 1.8, d, true])
@@ -722,7 +722,7 @@ func _draw_creepers(tint: Color) -> void:
 		var from := cx - 200.0 if side < 0 else cx + 210.0
 		var to := peak.x - 44.0 if side < 0 else peak.x + 50.0
 		var x := lerpf(from, to, u)
-		var y := ridge_y(x) + 3.0 + _heave(x, 1.0)
+		var y := ridge_y(x) + 1.0 + _heave(x, 1.0)
 		var slope := atan2(ridge_y(x + 8.0) - ridge_y(x - 8.0), 16.0)
 		var f := 0 if reduced else ((step / 3) + int(c[3])) % 4
 		var s: float = c[2]

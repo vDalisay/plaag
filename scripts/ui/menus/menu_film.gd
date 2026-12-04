@@ -262,6 +262,32 @@ func _esc() -> void:
 	await _wait(0.3)
 	await _expose("esc_30_after")
 	_say("Resume runs the street again", not tree.paused and not menu.visible)
+	# Settings from the ESC menu, and back; then Quit to the title, the swarm running back
+	hud.open_pause()
+	await _wait(1.0)
+	menu._buttons[1].grab_focus()
+	menu._choose(1)
+	await _film_swarm("esc_40_settings_open")
+	await _wait(0.4)
+	await _expose("esc_50_settings")
+	var panel: Node = menu._settings_panel
+	_say("Settings opens over the frozen street", panel != null and panel != menu and is_instance_valid(panel) and tree.paused)
+	if panel != null and panel.has_method("close"):
+		panel.call("close")
+	await _film_swarm("esc_60_settings_close")
+	await _wait(0.3)
+	_say("Settings closes to the ESC menu", menu._settings_panel == null and menu.visible)
+	menu._choose(3)
+	await _wait(0.3)
+	await _expose("esc_70_quit_armed")
+	menu._choose(3)
+	await _film_swarm("esc_71_quit")
+	var t0 := Time.get_ticks_msec()
+	while not (get_tree().current_scene != null and get_tree().current_scene.scene_file_path == TITLE) and Time.get_ticks_msec() - t0 < 10000:
+		await tree.process_frame
+	await _wait(0.6)
+	await _expose("esc_80_title")
+	_say("Quit goes back to the title", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == TITLE and not tree.paused)
 
 
 # ---------------------------------------------------------------------- the loop
