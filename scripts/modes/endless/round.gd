@@ -30,6 +30,8 @@ var lean := preload("res://scripts/modes/endless/lean.gd").new()
 var rites := preload("res://scripts/modes/endless/rites.gd").new()
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
+var motes := preload("res://scripts/modes/endless/blight_motes.gd").new()
+var rat_burst := preload("res://scripts/modes/endless/rat_burst.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
 var meter := preload("res://scripts/modes/endless/meter.gd").new()
@@ -175,6 +177,9 @@ func _ready() -> void:
 	crowd.setup(self)
 	add_child(prey)
 	prey.setup(self)
+	add_child(motes)
+	motes.setup(self)
+	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
 	$HUD.news = false
@@ -274,9 +279,6 @@ func _process(delta: float) -> void:
 	distance += motion.length()
 	last_position = _rat.position
 	target = rites.nearest()
-	var total := director.pestilence - director.scrap_pestilence
-	blight += (total - infections) * (1.0 + 0.15 * rank_of("blight") + effects.amount("ink"))
-	infections = total
 	while blight >= threshold():
 		blight -= threshold()
 		level_up()
@@ -302,6 +304,15 @@ func _process(delta: float) -> void:
 		hands += 1
 		next_hand = director.elapsed + HAND_GAP
 		_offer()
+
+## Credit collected Blight (scaled by Nest Blight rank and Ink) and level up.
+func add_blight(base_amount: float) -> void:
+	if base_amount <= 0.0:
+		return
+	blight += base_amount * (1.0 + 0.15 * float(rank_of("blight")) + float(effects.amount("ink")))
+	while blight >= threshold():
+		blight -= threshold()
+		level_up()
 
 ## One Blight level: what it births, and a Perk owed.
 func level_up() -> void:
@@ -676,7 +687,7 @@ func _hunt(boss: Node3D) -> void:
 		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
 	rites.dress_boss(boss)
-	boss.beaten.connect(_victory, CONNECT_ONE_SHOT)
+	boss.beaten.connect(_victory.bind(boss), CONNECT_ONE_SHOT)
 	district_def.exterminator_scene = hunters.next(boss.dress_kind())
 
 func call_hunter(kind: String) -> Node3D:
@@ -685,8 +696,10 @@ func call_hunter(kind: String) -> Node3D:
 	district_def.exterminator_scene = hunters.SCENES[kind]
 	return _spawner.spawn_exterminator()
 
-func _victory() -> void:
+func _victory(boss: Node3D = null) -> void:
 	beaten += 1
+	var drop_at := boss.global_position if boss != null and is_instance_valid(boss) else _rat.position
+	motes.drop(drop_at, 10.0)
 	var bonus := rank_of("drop") * 5
 	director.bones += bonus
 	director.bounty += bonus

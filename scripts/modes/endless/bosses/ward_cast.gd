@@ -172,17 +172,7 @@ func _strike() -> void:
 	if not struck_lead and _swept(game._rat.position):
 		struck_lead = true
 		game._rat.hit(1.5)
-	if quota > 0:
-		var caught := PackedVector3Array()
-		for pups: bool in [true, false]:
-			for p: Vector3 in colony.sim.rat_positions(pups):
-				if _swept(p):
-					caught.append(p)
-					if caught.size() == quota:
-						break
-			if caught.size() == quota:
-				break
-		quota -= colony.hit_followers_at(caught, 0.3, 99.0).size()
+	quota = maxi(0, quota - colony.kill_followers_where(_swept).size())
 	if kind in ["executioner", "bell", "wheel"]:
 		game.squares.fell(game, _swept)
 

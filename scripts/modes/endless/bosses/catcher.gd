@@ -91,7 +91,7 @@ func advance(lead: Node3D) -> void:
 			arc(3.9, 1.05)
 		"rage":
 			if colony:
-				Impact.sweep(colony, global_position, 3.9, 5.1, 5.0 + lost, 1.0, heading, 1.05)
+				Impact.sweep(colony, global_position, 3.9, 5.1, 5.0 + lost, 1.0, heading, 1.05, true)
 			enter("walk", 2.3)
 
 

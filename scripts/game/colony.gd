@@ -477,11 +477,16 @@ func _apply_sim_events() -> bool:
 	var dead: PackedVector3Array = ev["deaths"]
 	losses += dead.size()
 	var dead_pup: PackedByteArray = ev["death_was_pup"]
+	var burst_node: Node = tree.get_first_node_in_group("rat_burst")
 	for k in dead.size():
 		deaths += 1
-		if _death_vfx_used < DEATH_VFX_CAP:
-			_death_vfx_used += 1
-			Vfx.play(tree, &"rat_splat", dead[k], Vector3.ZERO, 0.65 if dead_pup[k] != 0 else 0.95)
+		# Silent teleports (e.g. Glutton feeding at 1e5) do not burst in the street.
+		if absf(dead[k].x) < 50000.0 and absf(dead[k].z) < 50000.0:
+			if burst_node != null:
+				burst_node.call("burst", dead[k], 0.72 if dead_pup[k] != 0 else 1.0)
+			elif _death_vfx_used < DEATH_VFX_CAP:
+				_death_vfx_used += 1
+				Vfx.play(tree, &"rat_splat", dead[k], Vector3.ZERO, 0.65 if dead_pup[k] != 0 else 0.95)
 		if dead_pup[k] == 0 and _fell_left <= 0.0 and _lead_ok() and dead[k].distance_squared_to(lead_position()) < FELL_NEAR * FELL_NEAR:
 			_fell_left = lerpf(FELL_GAP.x, FELL_GAP.y, clampf(adult_count / 150.0, 0.0, 1.0))
 			GameFeel.hitstop(tree, 0.035, 0.12, 0)
@@ -775,6 +780,77 @@ func hit_followers_in_circle(center: Vector3, radius: float, pups_only := false,
 func settle() -> void:
 	if _apply_sim_events():
 		_emit_counts_changed()
+
+
+## Kills every exposed follower matching `inside(pos: Vector3) -> bool` at once,
+## bypassing single-wound clamping and rat health (for Elite, boss, Volley and
+## Trebuchet hits). Never touches the Lead Rat.
+func kill_followers_where(inside: Callable) -> PackedVector3Array:
+	var killed := PackedVector3Array()
+	if sim == null or sim.rat_count() == 0:
+		return killed
+	for id in sim.rat_ids():
+		if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
+			continue
+		var p: Vector3 = sim.rat_position(id)
+		if inside.call(p):
+			killed.append(p)
+			sim.kill_rat(id)
+	if not killed.is_empty():
+		settle()
+	return killed
+
+
+func kill_followers_in_circle(center: Vector3, radius: float) -> PackedVector3Array:
+	var r2 := radius * radius
+	var cx := center.x
+	var cz := center.z
+	return kill_followers_where(func(p: Vector3) -> bool:
+		var dx := p.x - cx
+		var dz := p.z - cz
+		return dx * dx + dz * dz <= r2)
+
+
+func kill_followers_in_circles(centres: PackedVector3Array, radius: float) -> PackedVector3Array:
+	if centres.is_empty():
+		return PackedVector3Array()
+	var r2 := radius * radius
+	return kill_followers_where(func(p: Vector3) -> bool:
+		for c in centres:
+			var dx := p.x - c.x
+			var dz := p.z - c.z
+			if dx * dx + dz * dz <= r2:
+				return true
+		return false)
+
+
+func kill_followers_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius := 0.5) -> PackedVector3Array:
+	return kill_followers_where(func(p: Vector3) -> bool:
+		return DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, p))
+
+
+func kill_one_follower_near(center: Vector3, radius: float) -> bool:
+	if sim == null or sim.rat_count() == 0:
+		return false
+	var best_id := -1
+	var best_d2 := radius * radius
+	var cx := center.x
+	var cz := center.z
+	for id in sim.rat_ids():
+		if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
+			continue
+		var p: Vector3 = sim.rat_position(id)
+		var dx := p.x - cx
+		var dz := p.z - cz
+		var d2 := dx * dx + dz * dz
+		if d2 <= best_d2:
+			best_d2 = d2
+			best_id = id
+	if best_id < 0:
+		return false
+	sim.kill_rat(best_id)
+	settle()
+	return true
 
 
 func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0, origin := Vector3.INF, cause := "circle") -> int:

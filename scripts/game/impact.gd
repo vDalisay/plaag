@@ -1,10 +1,10 @@
 ## A heavy blow of the enemy's on the Colony: the core dies, the ring is thrown.
 ## Every enemy ability that lands with weight goes through here, so that they
-## all shove, kill and shake by one rule. A full hit takes 5 to 15 % of the
-## Colony, by how wide it is (share); in a small Colony at least somebody.
+## all shove, kill and shake by one rule. Ordinary blows wound up to `most` (or
+## share()); big boss/Elite/Volley/Trebuchet hits pass `lethal = true` and kill
+## every follower caught in `core` at once. Dying rats burst and leave no body.
 extends RefCounted
 
-const Fallen := preload("res://scripts/game/fallen_rats.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const LEAST := 0.05
 const MOST := 0.15
@@ -19,29 +19,30 @@ static func share(core: float) -> float:
 
 ## `core` and `ring` in metres; the rats next to the core fly `strength` metres.
 ## `lead_damage` is only dealt inside the core. `most` bounds the dead instead of
-## share(). Returns how many rats died.
-static func boom(colony: Node, at: Vector3, core: float, ring: float, strength := 9.0, lead_damage := 1.0, most := -1) -> int:
-	return _blow(colony, at, core, ring, strength, lead_damage, most, Vector3.ZERO, 0.0)
+## share(). When `lethal` is true, every follower in `core` dies immediately.
+static func boom(colony: Node, at: Vector3, core: float, ring: float, strength := 9.0, lead_damage := 1.0, most := -1, lethal := false) -> int:
+	return _blow(colony, at, core, ring, strength, lead_damage, most, Vector3.ZERO, 0.0, lethal)
 
 
 ## The same for a sweep: only within `half` radians of `ahead`.
-static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float) -> int:
-	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half)
+static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float, lethal := false) -> int:
+	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half, lethal)
 
 
-## An arrow, a trap, a single claw: the nearest rat within `reach` is nailed to
-## the ground there and stays for `keep` seconds. The Lead Rat is not its business.
-static func pin(colony: Node, at: Vector3, reach: float, keep: float) -> bool:
-	var before: int = colony.sim.rat_count() if colony.sim else 0
-	if before == 0 or not colony.sim.hit_one_near(at, reach, 99.0):
+## An arrow, a trap, a single claw: the nearest follower within `reach` dies at
+## once (and bursts, leaving no body). The Lead Rat is not its business.
+static func pin(colony: Node, at: Vector3, reach: float, _keep: float) -> bool:
+	if colony == null or not colony.get("sim"):
+		return false
+	if colony.has_method("kill_one_follower_near"):
+		return bool(colony.call("kill_one_follower_near", at, reach))
+	if colony.sim.rat_count() == 0 or not colony.sim.hit_one_near(at, reach, 99.0):
 		return false
 	colony.settle()
-	if colony.sim.rat_count() < before:
-		_fallen(colony).pin(at, keep)
 	return true
 
 
-static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, most: int, ahead: Vector3, half: float) -> int:
+static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, most: int, ahead: Vector3, half: float, lethal: bool) -> int:
 	at = Vector3(at.x, 0.0, at.z)
 	var tree := colony.get_tree()
 	var lead: Node3D = colony.get("lead")
@@ -53,10 +54,18 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 		within = half <= 0.0 or DangerZone.arc_contains(at, ahead, ring, half, 0.5, lead.global_position)
 	var dead := PackedVector3Array()
 	if colony.get("sim"):
-		if most < 0:
-			most = maxi(1, roundi(share(core) * colony.sim.rat_count()))
-		dead = colony.sim.blast(at, core, most, ring, strength, ahead, half)
-		colony.settle()
+		if lethal and core > 0.0 and colony.has_method("kill_followers_in_circle"):
+			if half > 0.0:
+				dead = colony.call("kill_followers_in_arc", at, ahead, core, half, 0.5)
+			else:
+				dead = colony.call("kill_followers_in_circle", at, core)
+			if ring > core:
+				colony.sim.blast(at, 0.0, 0, ring, strength, ahead, half)
+		else:
+			if most < 0:
+				most = maxi(1, roundi(share(core) * colony.sim.rat_count()))
+			dead = colony.sim.blast(at, core, most, ring, strength, ahead, half)
+			colony.settle()
 	# The ring throws followers. Only a damaging hit inside the advertised
 	# core can take the controls away from the Lead Rat.
 	if within and away <= core and lead_damage > 0.0 and not lead.is_dead and not lead.is_hidden:
@@ -66,8 +75,6 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 			lead.call("knockback", at, minf(strength * 0.25, LEAD_THROW))
 	if core <= 0.0 or away > SEEN + ring or DisplayServer.get_name() == "headless":
 		return dead.size()
-	if not dead.is_empty():
-		_fallen(colony).scatter(at, dead, strength)
 	# How heavy it was, from a swing (0) to an engine's stone (1).
 	var weight := clampf((ring - 1.6) / 4.2, 0.0, 1.0)
 	InkEffects.play(tree, &"foe_blow", at, ahead, core, dead.size())
@@ -76,13 +83,3 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 	if weight > 0.3:
 		GameFeel.hitstop(tree, 0.03 + 0.06 * weight, 0.15, 1)
 	return dead.size()
-
-
-static func _fallen(colony: Node) -> Node3D:
-	var node: Node3D = colony.get_node_or_null("Fallen")
-	if node == null:
-		node = Fallen.new()
-		node.name = "Fallen"
-		colony.add_child(node)
-		node.call("setup", colony)
-	return node

@@ -56,7 +56,7 @@ func advance(lead: Node3D) -> void:
 			enter("bow", 1.75, true)
 		"vapour":
 			if colony:
-				Impact.boom(colony, global_position, 3.8, 5.3, 4.0, 1.0)
+				Impact.boom(colony, global_position, 3.8, 5.3, 4.0, 1.0, -1, true)
 			Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, 4.5)
 			enter("bow", 1.8, true)
 		"bleed":
@@ -121,10 +121,11 @@ func _finish_flask() -> void:
 		bottle.hide()
 	var fire := WeaponComponent.FirePatch.new()
 	fire.setup(_props, 2.4, 2.7, 0.15)
+	fire.lethal_followers = true
 	fire.position = focus
 	get_parent().add_child(fire)
 	if colony:
-		Impact.boom(colony, focus, 2.4, 4.0, 5.0, 1.0)
+		Impact.boom(colony, focus, 2.4, 4.0, 5.0, 1.0, -1, true)
 
 
 func during(delta: float, _lead: Node3D) -> void:

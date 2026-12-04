@@ -3,8 +3,8 @@
 ## (crownless, swaying on his rope, blood dropping from his feet), crows on its
 ## branches and more circling slowly; the belfries at the moon's limbs, their bells
 ## swinging on red ropes; below, a hill of carved rats with red eyes opening in the
-## dark, a blood trail running down it from under the King, rats creeping up its
-## ridge into the moonlight, and the crowned Lead Rat on the top.
+## dark, rats creeping up its ridge into the moonlight, and the crowned Lead Rat on
+## the top.
 ## look() turns the pile toward a menu entry: heads come round in a ripple from the
 ## menu outward and red eyes open in the dark. scatter() (Play) sends every crow up
 ## and away while the Transition's swarm crosses the screen.
@@ -100,7 +100,6 @@ var _hiss_until := -1
 var _rng := RandomNumberGenerator.new()
 var _baking := false
 var _shown_once := false
-var _trail: Array[PackedVector2Array] = []
 var _creep: Array = []             # [side (-1 left, 1 right), phase, scale, frame phase]
 var _flee: Array = []              # [from, velocity, scale, phase] once scattered
 
@@ -161,7 +160,6 @@ func layout(w: float) -> void:
 	for p: Array in RIGHT:
 		_ridge.append(Vector2(px + (half + 60.0 - px) * float(p[0]), p[1]))
 	foot = Vector2(cx + TREE_DX, ridge_y(cx + TREE_DX) + 14.0)
-	_lay_trail()
 	_bake()
 
 
@@ -177,73 +175,6 @@ func ridge_y(x: float) -> float:
 
 func rope() -> Vector2:
 	return foot + TREE_ROPE
-
-
-func king_feet() -> Vector2:
-	return rope() + Vector2(0.0, KING_FEET * KING_S)
-
-
-## The blood trail: from a pool on the ridge under the King's feet down the hill's
-## face toward the words, a ribbon in smears that thins, breaks and drips.
-func _lay_trail() -> void:
-	_trail.clear()
-	var r := RandomNumberGenerator.new()
-	r.seed = 1347
-	var x0 := king_feet().x
-	var y0 := ridge_y(x0) + 4.0
-	# the pool where it lands
-	var pool := PackedVector2Array()
-	for i in 14:
-		var a := TAU * float(i) / 14.0
-		pool.append(Vector2(x0 + cos(a) * r.randf_range(7.0, 19.0), y0 + 2.0 + sin(a) * r.randf_range(2.5, 6.5)))
-	_trail.append(pool)
-	# the run of it down the face: a centre line that wanders, a width that swells
-	# and pinches; three breaks where it soaked away, drips hanging off its lower edge
-	var end := -half + 170.0
-	var breaks := [0.33 + r.randf_range(-0.05, 0.05), 0.58 + r.randf_range(-0.05, 0.05), 0.8 + r.randf_range(-0.04, 0.04)]
-	var top := PackedVector2Array()
-	var low := PackedVector2Array()
-	var x := x0 - 4.0
-	var u := 0.0
-	while x > end:
-		u = (x0 - x) / maxf(1.0, x0 - end)
-		var y := ridge_y(x) + 9.0 + 44.0 * clampf((x0 - x) / 420.0, 0.0, 1.0) + 6.0 * sin(x * 0.027) + 3.0 * sin(x * 0.081)
-		var w := (8.5 - 6.0 * u) * (0.75 + 0.35 * sin(x * 0.11) + 0.2 * sin(x * 0.37)) + r.randf_range(-0.6, 0.6)
-		w = maxf(1.2, w)
-		var broke := false
-		for b: float in breaks:
-			if absf(u - b) < 0.018 + 0.01 * u:
-				broke = true
-		if broke:
-			if top.size() >= 2:
-				_close_ribbon(top, low)
-			top = PackedVector2Array()
-			low = PackedVector2Array()
-		else:
-			top.append(Vector2(x, y - w * 0.45))
-			low.append(Vector2(x, y + w * 0.55))
-			if r.randf() < 0.07:
-				var dl := r.randf_range(7.0, 20.0) * (1.0 - 0.5 * u)
-				var at := Vector2(x, y + w * 0.4)
-				_trail.append(PackedVector2Array([at + Vector2(-1.6, -1.0), at + Vector2(1.8, -1.0), at + Vector2(0.9, dl * 0.7), at + Vector2(0.2, dl), at + Vector2(-0.7, dl * 0.75)]))
-			if r.randf() < 0.04:
-				# a fleck thrown off it
-				var at := Vector2(x + r.randf_range(-6.0, 6.0), y + r.randf_range(-14.0, 12.0))
-				var fr := r.randf_range(1.0, 2.2)
-				_trail.append(PackedVector2Array([at + Vector2(-fr, 0.0), at + Vector2(0.0, -fr * 0.7), at + Vector2(fr * 1.3, 0.2), at + Vector2(0.0, fr * 0.8)]))
-		x -= r.randf_range(5.0, 8.0)
-	if top.size() >= 2:
-		_close_ribbon(top, low)
-
-
-func _close_ribbon(top: PackedVector2Array, low: PackedVector2Array) -> void:
-	# pointed ends: the first and last points of the low edge meet the top's
-	var p := top.duplicate()
-	var back := low.duplicate()
-	back.reverse()
-	p.append(top[top.size() - 1].lerp(low[low.size() - 1], 0.5) + Vector2(-3.0, 0.0))
-	p.append_array(back)
-	_trail.append(p)
 
 
 # ---------------------------------------------------------------------- printing
@@ -694,10 +625,6 @@ func _draw_pile() -> void:
 			_pile.draw_texture_rect_region(_atlas, rest, _cells[e * 4], lit)
 	_pile.draw_set_transform(Vector2.ZERO)
 	_draw_creepers(fade)
-	# the blood trail, over the backs of the rats
-	var red := Color(MenuArt.RED_COLOR, _fade)
-	for p: PackedVector2Array in _trail:
-		_pile.draw_colored_polygon(p, red)
 	for k in FRONT.size():
 		var f: Array = FRONT[k]
 		var fx: float = float(f[1]) * half

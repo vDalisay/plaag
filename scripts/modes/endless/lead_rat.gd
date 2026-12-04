@@ -140,3 +140,10 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 func knockback(from: Vector3, strength: float) -> void:
 	if movement == null or not movement.untouchable():
 		super(from, strength)
+
+
+func _die() -> void:
+	var burst_node: Node = get_tree().get_first_node_in_group("rat_burst")
+	if burst_node != null:
+		burst_node.call("burst", global_position, 2.2)
+	super()

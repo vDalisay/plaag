@@ -160,24 +160,29 @@ func _strike() -> void:
 
 func _hurt() -> void:
 	# Several overlapping trail marks are one blow to each rat.
+	# Elite attacks kill every non-Lead Colony rat caught inside immediately.
 	var colony: Colony = rites.colony
+	var lead: Node3D = rites.lead
+	var lead_live := is_instance_valid(lead) and not lead.get("is_dead") and not lead.get("is_hidden")
 	if marks.size() == 1:
 		var zone := marks[0]
 		if zone.arc_half > 0.0:
-			colony.hit_rats_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet)
+			colony.kill_followers_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet)
 		else:
-			colony.hit_rats_in_circle(zone.danger_center, zone.danger_radius)
+			colony.kill_followers_in_circle(zone.danger_center, zone.danger_radius)
+		if lead_live and zone.danger_contains(lead.damage_point(zone.danger_center)):
+			lead.hit(1.0, zone.danger_center, "elite")
 		Vfx.play(rites.get_tree(), &"stomp", zone.danger_center)
 		return
 	var centres := PackedVector3Array()
 	for mark in marks:
 		centres.append(mark.danger_center)
-	colony.sim.hit_circles(centres, marks[0].danger_radius, 1.0)
-	colony.settle()
-	for mark in marks:
-		if mark.danger_contains(rites.lead.damage_point(mark.danger_center)):
-			rites.lead.hit(1.0)
-			break
+	colony.kill_followers_in_circles(centres, marks[0].danger_radius)
+	if lead_live:
+		for mark in marks:
+			if mark.danger_contains(lead.damage_point(mark.danger_center)):
+				lead.hit(1.0, mark.danger_center, "elite")
+				break
 	Vfx.play(rites.get_tree(), &"torch_impact" if kind == "Torchbearer" else &"stomp", marks[0].danger_center)
 
 func _call_people(count: int, role: String) -> void:

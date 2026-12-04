@@ -59,13 +59,13 @@ func advance(lead: Node3D) -> void:
 		"arc":
 			get_parent().squares.fell(get_parent(), func(p: Vector3): return flat_dist(p, position) < REACH + 2.0 and heading.dot(flat(p - position).normalized()) > cos(HALF))
 			if colony:
-				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF)
+				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF, true)
 			enter("stuck", 1.6 if beat_count == 3 else 0.95, true)
 		"stuck":
 			enter("walk", 1.45 if beat_count == 3 else 0.6)
 		"block":
 			if colony:
-				Impact.boom(colony, focus, 2.65, 4.7, 8.0, 1.35)
+				Impact.boom(colony, focus, 2.65, 4.7, 8.0, 1.35, -1, true)
 			if block_mark:
 				block_mark.hide()
 			enter("land", 3.3, true)

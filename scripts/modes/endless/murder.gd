@@ -776,10 +776,9 @@ func _consume_corpse(body: Node3D) -> void:
 	var feast_s: float = maxf(1.0, effects.amount("crow_feast"))
 	var base := 3.5 + 2.2 * feast_s + (2.5 if arms.form == "great_crow" else 0.0)
 	var mult: float = 1.0 + 0.15 * float(scene.rank_of("blight")) + float(effects.amount("ink"))
-	var gain := base * mult
-	scene.blight += gain
+	scene.motes.drop(at, base)
 	corpses_eaten += 1
-	blight_gained += gain
+	blight_gained += base * mult
 
 	if arms.figures and _vfx_left <= 0.0:
 		_vfx_left = 0.08

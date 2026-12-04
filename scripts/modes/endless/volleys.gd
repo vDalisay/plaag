@@ -115,10 +115,9 @@ func _strike(patch: Dictionary, at: Vector3) -> void:
 			pinned += 1
 		if in_patch and DangerZone.circle_contains(foot, PIERCE, lead.global_position):
 			pierced = true
-	# A shaft can hit the Lead Rat once. Between the shafts the ground still
-	# spits and scatters followers, but there is no boulder to throw the Lead.
+	# Volleys count as big hits: every follower caught in the landed patch dies at once.
 	var hurt := damage()
-	Impact.boom(crowd.colony, at, RADIUS, RADIUS + 0.4, 1.1, 0.0, int(hurt - 1.0) * 3)
+	Impact.boom(crowd.colony, at, RADIUS, RADIUS + 0.4, 1.1, 0.0, -1, true)
 	if pierced and not lead.is_dead and not lead.is_hidden:
 		lead.call("hit", hurt, at, "arrow")
 

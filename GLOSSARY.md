@@ -119,7 +119,7 @@ One game of **Endless**, from the first step of the **Lead Rat** until it dies o
 _Avoid_: Round, level, wave
 
 **Blight**:
-The meter in **Endless** that fills with Pestilence, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
+The meter in **Endless** that fills from Blight the **Colony** picks up where people and **Prey** die, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
 _Avoid_: XP, experience, level bar
 
 **Perk**:

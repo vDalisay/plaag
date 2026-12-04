@@ -8,11 +8,11 @@ var elite_order: Array = []
 func _init(owner: Node) -> void:
 	rites = owner
 
-func promote() -> void:
+func promote() -> bool:
 	var options: Array = rites.scene.shuffled(func(perk: PerkDef) -> bool:
 		return not perk.cursed and (not perk.rare or rites.scene.director.elapsed > 200.0) and perk.archetype != "General")
 	if options.is_empty():
-		return
+		return false
 	var found: Person
 	var score := INF
 	for p: Person in rites.crowd.people:
@@ -28,7 +28,7 @@ func promote() -> void:
 			if not rites.crowd.in_sight(gate, 2.0) and gate.distance_to(rites.lead.position) < 66.0 and (not at.is_finite() or gate.distance_squared_to(rites.lead.position) < at.distance_squared_to(rites.lead.position)):
 				at = gate
 		if not at.is_finite() or rites.crowd.count() >= rites.crowd.CAP:
-			return
+			return false
 	if elite_order.is_empty():
 		elite_order = Elite.KINDS.keys()
 		for i in range(elite_order.size() - 1, 0, -1):
@@ -43,10 +43,11 @@ func promote() -> void:
 			perk = option[1]
 			break
 	wear(found, perk, kind, at)
+	return true
 
 
 func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCounted:
-	rites._next_elite = rites.scene.director.elapsed + rites.dice.randf_range(rites.ELITE_GAP.x, rites.ELITE_GAP.y)
+	rites._last_elite_at = rites.scene.director.elapsed
 	var t: RefCounted = rites.Trophy.new()
 	t.perk = perk.id
 	t.family = perk.archetype

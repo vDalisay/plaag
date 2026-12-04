@@ -20,6 +20,7 @@ extends Node3D
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const CutMeshes := preload("res://scripts/vfx/vfx_meshes.gd")
+const Contact := preload("res://scripts/components/contact.gd")
 static var _fire_tongues := {}
 static var _fire_rings := {}
 ## Crows scatter this far from a strike (Vfx.disturbance).
@@ -160,7 +161,7 @@ func _begin(at: Vector3) -> void:
 
 func _strike() -> void:
 	_windup_left = 0.0
-	_cooldown_left = weapon.cooldown
+	_cooldown_left = weapon.cooldown * (0.77 if Contact.applies(self) else 1.0)
 	_free_ring()
 	var hits := 0
 	var tree := get_tree()
@@ -388,13 +389,14 @@ static func warm_fire_patch(r: float) -> void:
 ## `burn_time` s and calls `hit()` once on every rat that has stood in it for
 ## more than `burn_delay` s without leaving.
 class FirePatch extends DangerZone:
-	const Contact := preload("res://scripts/components/contact.gd")
 	const Dress := preload("res://scripts/game/boss_dress.gd")
 	var radius := 0.75
 	var burn_time := 3.0
 	var burn_delay := 0.25
 	## Health per second taken by a rat standing in the fire.
 	var dps := 2.5
+	## Boss and Trebuchet fire kills caught non-Lead Colony rats at once.
+	var lethal_followers := false
 	var _props: Props
 	var _age := 0.0
 	var _inside := {}       # rat instance id -> seconds inside without leaving
@@ -457,7 +459,10 @@ class FirePatch extends DangerZone:
 		var col := get_tree().get_first_node_in_group("colony") as Colony
 		if col != null and _age >= burn_delay:
 			# Follower rats standing in the fire burn (the Lead Rat is handled below).
-			col.hit_followers_in_circle(danger_center, radius, false, dps * delta)
+			if lethal_followers and col.has_method("kill_followers_in_circle"):
+				col.kill_followers_in_circle(danger_center, radius)
+			else:
+				col.hit_followers_in_circle(danger_center, radius, false, dps * delta)
 		var seen := {}
 		for n: Node in get_tree().get_nodes_in_group("rats").duplicate():
 			var r := n as Node3D

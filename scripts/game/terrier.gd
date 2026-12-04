@@ -95,8 +95,11 @@ func _do_charge(delta: float, slow: float) -> void:
 	move_and_slide()
 	_face(_charge_dir, delta * 18.0)
 	var col := get_tree().get_first_node_in_group("colony") as Colony
-	if col != null and col.has_method("hit_rats_in_circle"):
-		col.hit_rats_in_circle(global_position, 0.95, false)
+	if col != null:
+		if col.has_method("kill_followers_in_circle"):
+			col.kill_followers_in_circle(global_position, 0.95)
+		elif col.has_method("hit_rats_in_circle"):
+			col.hit_rats_in_circle(global_position, 0.95, false)
 	var lead := _lead()
 	if lead != null and Vector2(lead.global_position.x - global_position.x, lead.global_position.z - global_position.z).length() <= 0.95:
 		if lead.has_method("hit"):
@@ -290,6 +293,9 @@ func _lunge(lead: Node3D, delta: float, slow: float) -> void:
 	var to := _lunge_to - global_position
 	to.y = 0.0
 	if to.length() < 0.2 or _mode_left <= 0.0:
+		var col := get_tree().get_first_node_in_group("colony") as Colony
+		if col != null and col.has_method("kill_followers_in_circle"):
+			col.kill_followers_in_circle(_lunge_to, catch)
 		# Landed: one last check at the spot, else a short recovery.
 		if lead != null and _flat_d(lead.global_position, _lunge_to) <= catch:
 			lead.call("hit", 1.0, global_position, "terrier")
