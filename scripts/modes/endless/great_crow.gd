@@ -36,6 +36,14 @@ const STAGE_PINIONS := [0, 0, 0, 2, 3, 4]
 ## Its widest wingspan as a share of the view's height, so it never buries the page.
 const SPAN_MOST := 0.34
 const SPAN := 7.1
+## Share of _dive_dur spent dropping from wheeling height to street level (ease-in).
+const DIVE_DROP_SHARE := 0.55
+const STREET_LIFT := 1.6
+const GCROW_KEYS: PackedStringArray = ["gcrow0", "gcrow1", "gcrow2", "gcrow3", "gcrow4", "gcrow5"]
+const GCROW_SHADOW_KEYS: PackedStringArray = [
+	"gcrow_shadow0", "gcrow_shadow1", "gcrow_shadow2",
+	"gcrow_shadow3", "gcrow_shadow4", "gcrow_shadow5",
+]
 
 var titan: Node
 var arms: Node
@@ -46,6 +54,7 @@ var state := WHEEL
 var angle := 0.0
 var pos := Vector3.ZERO
 var yaw := 0.0
+var alt := 1.0
 var dives := 0
 var surge_dives := 0
 var carried_count := 0
@@ -54,6 +63,7 @@ var _held_surge := false
 var _dive_cd := 0.8
 var _auto_cd := 5.5
 var _t := 0.0
+var _start_alt := 1.0
 var _telegraph_dur := 0.28
 var _dive_dur := 0.82
 var _pullup_dur := 0.45
@@ -70,9 +80,10 @@ var _carried: Array[Person] = []
 var _cut_task := -1
 var _cut: Array = []
 var _inked := false
+var _shade_mat: ShaderMaterial
 var _veil: MeshInstance3D
 var _veil_mat: ShaderMaterial
-var _trail: Array = []          # [pos, yaw, pose] of the last drawings of a dive
+var _trail: Array = []          # [ground, yaw, pose, shadow_size] of the last drawings of a dive
 var _last_drawing := -1
 
 
@@ -115,6 +126,7 @@ func tick(delta: float, strike: bool) -> void:
 			angle = fmod(angle + delta * speed, TAU)
 			var want := lead.position + Vector3(cos(angle) * orbit, height, sin(angle) * orbit)
 			pos = pos.lerp(want, minf(1.0, delta * 7.5))
+			alt = lerpf(alt, 1.0, minf(1.0, delta * 8.0))
 			yaw = atan2(-sin(angle), cos(angle))
 			if strike:
 				var under := Vector3(pos.x, 0.0, pos.z)
@@ -135,10 +147,12 @@ func tick(delta: float, strike: bool) -> void:
 			_t += delta
 			var rear: Vector3 = _dive_origin - _dive_dir * 3.0 + Vector3.UP * (STAGE_HEIGHT[st] + 1.4)
 			pos = pos.lerp(rear, minf(1.0, delta * 12.0))
+			alt = lerpf(alt, 1.0, minf(1.0, delta * 10.0))
 			yaw = atan2(_dive_dir.x, _dive_dir.z)
 			if _t >= _telegraph_dur:
 				state = DIVE
 				_t = 0.0
+				_start_alt = alt
 				_sweep_left = 0.0
 				dives += 1
 				if _dive_surge:
@@ -152,7 +166,15 @@ func tick(delta: float, strike: bool) -> void:
 			var along := lerpf(0.0, _dive_len, u)
 			var head_xz := _dive_origin + _dive_dir * along
 			head_xz.y = 0.0
-			var dive_y := lerpf(STAGE_HEIGHT[st] * 0.65, 2.3 + 0.22 * st, sin(PI * clampf(u * 1.15, 0.0, 1.0)))
+			var drop_t := clampf(u / DIVE_DROP_SHARE, 0.0, 1.0)
+			if u < DIVE_DROP_SHARE:
+				alt = lerpf(_start_alt, 0.0, drop_t * drop_t)
+			elif u > 0.85:
+				var lift_t := (u - 0.85) / 0.15
+				alt = 0.14 * lift_t * lift_t
+			else:
+				alt = 0.0
+			var dive_y := lerpf(2.3 + 0.22 * st, STAGE_HEIGHT[st] * 0.65, alt)
 			pos = Vector3(head_xz.x, dive_y, head_xz.z)
 			yaw = atan2(_dive_dir.x, _dive_dir.z)
 
@@ -175,17 +197,21 @@ func tick(delta: float, strike: bool) -> void:
 			if u >= 1.0:
 				state = PULLUP
 				_t = 0.0
+				_start_alt = alt
 				_dive_cd = 2.0 if _dive_surge else 1.4
 				_auto_cd = maxf(4.2, 7.6 - 0.55 * st)
 
 		PULLUP:
 			_t += delta
 			var u := clampf(_t / _pullup_dur, 0.0, 1.0)
+			var climb := 1.0 - (1.0 - u) * (1.0 - u)
 			var orbit: float = STAGE_ORBIT[st] * arms.reach()
 			var want := lead.position + Vector3(cos(angle) * orbit, STAGE_HEIGHT[st], sin(angle) * orbit)
 			pos = pos.lerp(want, u)
+			alt = lerpf(_start_alt, 1.0, climb)
 			if u >= 1.0:
 				state = WHEEL
+				alt = 1.0
 
 	if arms.figures != null and arms.murder != null and arms.murder.ensure_pools() and _ensure_drawings():
 		_draw(st, girth)
@@ -310,12 +336,12 @@ func _ensure_drawings() -> bool:
 	if not WorkerThreadPool.is_group_task_completed(_cut_task):
 		return false
 	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
-	var shade := ShaderMaterial.new()
-	shade.shader = SHADOW
-	shade.render_priority = Layers.VEIL
+	_shade_mat = ShaderMaterial.new()
+	_shade_mat.shader = SHADOW
+	_shade_mat.render_priority = Layers.VEIL
 	for pose in Cut.COUNT:
-		arms.figures.add_pool("gcrow%d" % pose, Cut.mesh(arms.figures, _cut[pose], 0.13), 1)
-		arms.figures.add_pool("gcrow_shadow%d" % pose, Cut.shadow(_cut[pose], shade), 5)
+		arms.figures.add_pool(GCROW_KEYS[pose], Cut.mesh(arms.figures, _cut[pose], 0.13), 1)
+		arms.figures.add_pool(GCROW_SHADOW_KEYS[pose], Cut.shadow(_cut[pose], _shade_mat), 5)
 	_cut.clear()
 	_veil_mat = ShaderMaterial.new()
 	_veil_mat.shader = VEIL
@@ -346,14 +372,18 @@ func _draw(st: int, girth: float) -> void:
 	var murder: RefCounted = arms.murder
 	var still: bool = UiKit.reduce_motion()
 	var grow: float = murder.view_scale()
+	var back: Vector3 = murder.cam_back()
 	# Drawn larger as the view opens, so over a big Colony it still reads as one bird
-	# and not as part of the swarm under it.
+	# and not as part of the swarm under it. Capped at SPAN_MOST when wheeling high;
+	# shrinks to true ground size as it stoops into the street.
 	var wide: float = pow(clampf(murder.view() / 34.0, 1.0, 1.7), 0.6)
-	var size: float = minf(STAGE_SCALE[st] * (0.92 + 0.04 * minf(girth, 5.0)) * wide, murder.view() * SPAN_MOST / SPAN)
+	var wheel_size: float = minf(STAGE_SCALE[st] * (0.92 + 0.04 * minf(girth, 5.0)) * wide, murder.view() * SPAN_MOST / SPAN)
+	var ground_size: float = wheel_size / Murder.HIGH_SCALE
+	var size: float = ground_size * Murder.height_scale(alt)
 	var beat := 0
 	var pose := Cut.GLIDE
 	var tilt := Vector3.ZERO
-	var at := pos
+	var bob := 0.0
 	match state:
 		TELEGRAPH:
 			# Rears back and up before the stoop.
@@ -373,35 +403,52 @@ func _draw(st: int, girth: float) -> void:
 			if cycle < 12 and not still:
 				beat = (cycle / 3) & 3
 				pose = Cut.BEAT[beat]
-				at.y += float(Cut.RISE[beat]) * size
+				bob = float(Cut.RISE[beat]) * size
 			tilt.z = -0.30
 	if Engine.has_meta("crow_gallery"):
 		var n := floori(clock * 2.0)
 		pose = n % Cut.COUNT
-		size = maxf(size, 1.0)
+		size = maxf(wheel_size, 1.0)
 		yaw = [0.4, 1.9, -2.3][(n / Cut.COUNT) % 3]
-		at = lead.position + Vector3(4.0, 5.0, -1.0)
-		arms.figures.place("gcrow%d" % pose, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at))
-		_draw_shadow(pose, at, size, drawing)
+		var gallery_at := lead.position + Vector3(4.0, 5.0, -1.0)
+		if _shade_mat != null:
+			_shade_mat.set_shader_parameter("spacing", 6.0)
+			_shade_mat.set_shader_parameter("ink_width", 1.7)
+		arms.figures.place(GCROW_KEYS[pose], Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), gallery_at))
+		var gallery_flat := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(size, 0.02, size))
+		arms.figures.place(GCROW_SHADOW_KEYS[pose], Transform3D(gallery_flat, Vector3(gallery_at.x, Murder.GROUND_Y, gallery_at.z)))
 		return
+	var ground := Vector3(pos.x, Murder.GROUND_Y, pos.z)
+	var parallax := Murder.height_parallax(alt)
+	var lift := Murder.height_lift(alt, STREET_LIFT)
+	var draw_at := ground + Vector3(0.0, 0.0, -parallax - bob * 0.4 * alt) + back * lift
 	if size > 0.0:
 		var turn := Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
-		arms.figures.place("gcrow%d" % pose, Transform3D(turn.scaled(Vector3.ONE * size), at))
-		_draw_shadow(pose, at, size, drawing)
+		arms.figures.place(GCROW_KEYS[pose], Transform3D(turn.scaled(Vector3.ONE * size), draw_at))
+		_draw_shadow(pose, ground, ground_size, drawing)
 		if state != DIVE:
-			_draw_court(st, size, grow, clock, drawing, at, still)
+			_draw_court(st, size, grow, clock, drawing, draw_at, back, still)
 	elif state != DIVE:
-		_draw_flock(grow, clock, drawing, still)
+		_draw_flock(grow, clock, drawing, back, still)
 	if state == DIVE:
-		_draw_wedge(st, size, grow, drawing)
+		_draw_wedge(st, size, grow, drawing, back)
 	_draw_veil(st, beat, clock, still)
 
 
-## Its shadow on the street, hatched; in a dive the last drawings of it stay a
+## Its shadow on the street, hatched: small and faint while high, growing dark
+## and sharp as it stoops into the street. In a dive the last drawings stay a
 ## moment along the corridor, each smaller: the slash of its wings.
-func _draw_shadow(pose: int, at: Vector3, size: float, drawing: int) -> void:
-	var flat := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(size, 0.02, size))
-	arms.figures.place("gcrow_shadow%d" % pose, Transform3D(flat, Vector3(at.x, 0.06, at.z)))
+func _draw_shadow(pose: int, at: Vector3, ground_size: float, drawing: int) -> void:
+	if _shade_mat != null:
+		if state == TELEGRAPH:
+			_shade_mat.set_shader_parameter("spacing", 6.0)
+			_shade_mat.set_shader_parameter("ink_width", 1.7)
+		else:
+			_shade_mat.set_shader_parameter("spacing", lerpf(4.0, 9.8, clampf(alt, 0.0, 1.0)))
+			_shade_mat.set_shader_parameter("ink_width", lerpf(2.2, 1.1, clampf(alt, 0.0, 1.0)))
+	var s := ground_size * Murder.shadow_scale(alt)
+	var flat := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(s, 0.02, s))
+	arms.figures.place(GCROW_SHADOW_KEYS[pose], Transform3D(flat, Vector3(at.x, Murder.GROUND_Y, at.z)))
 	if state == TELEGRAPH:
 		# The warning: its stoop thrown ahead down the corridor, growing in as it
 		# rears, three prints that say which way it comes.
@@ -411,80 +458,98 @@ func _draw_shadow(pose: int, at: Vector3, size: float, drawing: int) -> void:
 			if u < 0.2 + 0.25 * k:
 				break
 			var p := _dive_origin + _dive_dir * (_dive_len * (0.28 + 0.27 * k))
-			var grown := size * (0.95 - 0.12 * k)
-			arms.figures.place("gcrow_shadow%d" % Cut.FOLD, Transform3D(Basis(Vector3.UP, dive_yaw) * Basis.from_scale(Vector3(grown, 0.02, grown * 1.4)), Vector3(p.x, 0.06, p.z)))
+			var grown := ground_size * (0.95 - 0.12 * k)
+			arms.figures.place(GCROW_SHADOW_KEYS[Cut.FOLD], Transform3D(Basis(Vector3.UP, dive_yaw) * Basis.from_scale(Vector3(grown, 0.02, grown * 1.4)), Vector3(p.x, Murder.GROUND_Y, p.z)))
 	if state != DIVE:
 		_trail.clear()
 		return
 	if drawing != _last_drawing:
 		_last_drawing = drawing
-		_trail.push_front([at, yaw, pose])
+		_trail.push_front([at, yaw, pose, s])
 		if _trail.size() > 5:
 			_trail.pop_back()
 	for k in range(1, _trail.size()):
 		var was: Array = _trail[k]
 		var shrink := 1.0 - 0.16 * k
 		var p: Vector3 = was[0]
-		var smear := Basis(Vector3.UP, float(was[1])) * Basis.from_scale(Vector3(size * shrink, 0.02, size * shrink * 1.3))
-		arms.figures.place("gcrow_shadow%d" % int(was[2]), Transform3D(smear, Vector3(p.x, 0.06, p.z)))
+		var trail_s: float = float(was[3]) * shrink
+		var smear := Basis(Vector3.UP, float(was[1])) * Basis.from_scale(Vector3(trail_s, 0.02, trail_s * 1.3))
+		arms.figures.place(GCROW_SHADOW_KEYS[int(was[2])], Transform3D(smear, Vector3(p.x, Murder.GROUND_Y, p.z)))
 
 
 ## Three middling crows of the Murder at its wings and tail, and from stage 3 a
 ## few small ones that leave its pinions and come back: a crow of crows.
 const COURT := [[-0.64, 0.9, -0.34, 0.42], [0.72, 0.5, -0.58, 0.34], [0.12, 1.5, -0.95, 0.28]]
+const COURT_MIN := [1.35, 1.2, 1.1]
 
-func _draw_court(st: int, size: float, grow: float, clock: float, drawing: int, at: Vector3, still: bool) -> void:
+func _draw_court(st: int, size: float, grow: float, clock: float, drawing: int, at: Vector3, back: Vector3, still: bool) -> void:
 	var murder: RefCounted = arms.murder
 	var turn := Basis(Vector3.UP, yaw)
 	var half := SPAN * size * 0.5
+	var alt_factor: float = lerpf(1.0 / Murder.HIGH_SCALE, 1.0, clampf(alt, 0.0, 1.0))
 	for k in COURT.size():
 		var c: Array = COURT[k]
 		var sway := 0.0 if still else sin(clock * (1.1 + 0.3 * k) + k * 2.0) * 0.5
-		var off := Vector3(float(c[0]) * half + sway, float(c[1]) * size, float(c[2]) * half)
-		var bird := maxf(size * float(c[3]) * SPAN / 2.5, grow * float([1.35, 1.2, 1.1][k]))
+		var flat_off := turn * Vector3(float(c[0]) * half + sway, 0.0, float(c[2]) * half)
+		var bird := maxf(size * float(c[3]) * SPAN / 2.5, grow * float(COURT_MIN[k]) * alt_factor)
 		var pose: int = Birds.GLIDE if (drawing + k * 5) % 14 < 6 else Murder.FLAP[(drawing + k) & 3]
-		murder.draw_crow(pose, at + turn * off, yaw + sway * 0.2, bird, Vector3(0.0, 0.0, -0.26))
+		murder.draw_crow(pose, at + flat_off + back * (float(c[1]) * size * 0.35), yaw + sway * 0.2, bird, Vector3(0.0, 0.0, -0.26))
 	if st < 3 or still:
 		return
 	for k in 2 + st - 3:
 		var s := 1.0 if k % 2 == 0 else -1.0
 		var phase := fmod(clock * 0.42 + k * 0.29, 1.0)
-		var tip := Vector3(s * half * 0.96, 0.2 * size, -0.25 * size)
-		var off := tip + Vector3(s * phase * 5.5 * grow, 1.6 * sin(phase * PI) * grow, -phase * 4.0 * grow)
+		var tip := Vector3(s * half * 0.96, 0.0, -0.25 * size)
+		var flat_off := turn * (tip + Vector3(s * phase * 5.5 * grow, 0.0, -phase * 4.0 * grow))
 		var pose: int = Murder.FLAP[(drawing + k * 3) & 3]
-		murder.draw_crow(pose, at + turn * off, yaw + s * 0.7 * phase, grow * (0.72 + 0.08 * k), Vector3(0.0, 0.0, -s * 0.3))
+		murder.draw_crow(pose, at + flat_off + back * (0.2 * size + 0.5 * sin(phase * PI) * grow), yaw + s * 0.7 * phase, grow * (0.72 + 0.08 * k) * alt_factor, Vector3(0.0, 0.0, -s * 0.3))
 
 
 ## Stage 0: the Murder gathered over the Lead Rat, one leader and its flock.
 const FLOCK := [1.55, 1.15, 1.05, 0.95, 0.82, 0.78, 0.74, 0.72, 0.70, 0.66]
 
-func _draw_flock(grow: float, clock: float, drawing: int, still: bool) -> void:
+func _draw_flock(grow: float, clock: float, drawing: int, back: Vector3, still: bool) -> void:
 	var murder: RefCounted = arms.murder
+	var parallax := Murder.height_parallax(alt)
+	var lift := Murder.height_lift(alt, STREET_LIFT)
+	var alt_factor: float = lerpf(1.0 / Murder.HIGH_SCALE, 1.0, clampf(alt, 0.0, 1.0))
 	for i in FLOCK.size():
 		var ring_a := angle + float(i) * 2.39996
 		var ring_r := 0.0 if i == 0 else (1.4 + 2.4 * fposmod(float(i) * 0.618, 1.0)) * grow
 		var bob := 0.0 if still else sin(clock * 2.4 + i) * 0.5
-		var at := pos + Vector3(cos(ring_a) * ring_r, bob, sin(ring_a) * ring_r)
+		var ground_i := Vector3(pos.x + cos(ring_a) * ring_r, Murder.GROUND_Y, pos.z + sin(ring_a) * ring_r)
+		var draw_i := ground_i + Vector3(0.0, 0.0, -parallax - bob * 0.25 * alt) + back * lift
+		var bird_size := float(FLOCK[i]) * grow * alt_factor
+		var bird_yaw := yaw + 0.25 * sin(float(i))
 		var pose: int = Murder.FLAP[(drawing + i) & 3] if (drawing + i * 3) % 11 < 7 else Birds.GLIDE
-		murder.draw_crow(pose, at, yaw + 0.25 * sin(float(i)), float(FLOCK[i]) * grow, Vector3(0.0, 0.0, -0.32))
+		murder.draw_crow(pose, draw_i, bird_yaw, bird_size, Vector3(0.0, 0.0, -0.32))
+		murder.draw_crow_shadow(ground_i, bird_yaw, float(FLOCK[i]) * grow / Murder.HIGH_SCALE, alt)
 
 
 ## In a dive the Murder streams behind it in a wedge, the larger nearest.
 const WEDGE := [1.25, 1.2, 0.9, 0.85, 0.72, 0.68]
 
-func _draw_wedge(st: int, size: float, grow: float, drawing: int) -> void:
+func _draw_wedge(st: int, size: float, grow: float, drawing: int, back: Vector3) -> void:
 	var murder: RefCounted = arms.murder
 	var side := Vector3(-_dive_dir.z, 0.0, _dive_dir.x)
 	var dive_yaw := atan2(_dive_dir.x, _dive_dir.z)
 	var gap := (1.7 + 0.25 * st) * grow + size * 1.2
+	var parallax := Murder.height_parallax(alt)
+	var lift := Murder.height_lift(alt, STREET_LIFT)
+	var alt_factor: float = lerpf(1.0 / Murder.HIGH_SCALE, 1.0, clampf(alt, 0.0, 1.0))
 	if size <= 0.0:
-		murder.draw_crow(Birds.FLARE if _t > _dive_dur * 0.75 else Birds.GLIDE, pos, dive_yaw, 1.6 * grow, Vector3(0.3, 0.0, 0.0))
+		var lead_ground := Vector3(pos.x, Murder.GROUND_Y, pos.z)
+		var lead_draw := lead_ground + Vector3(0.0, 0.0, -parallax) + back * lift
+		murder.draw_crow(Birds.FLARE if _t > _dive_dur * 0.75 else Birds.GLIDE, lead_draw, dive_yaw, 1.6 * grow * alt_factor, Vector3(0.3, 0.0, 0.0))
+		murder.draw_crow_shadow(lead_ground, dive_yaw, 1.6 * grow / Murder.HIGH_SCALE, alt)
 	for i in WEDGE.size():
 		var row := (i >> 1) + 1
 		var lr := 1.0 if i % 2 == 0 else -1.0
-		var at := pos - _dive_dir * (float(row) * gap) + side * (lr * float(row) * gap * 0.55) + Vector3.UP * (0.4 * float(row))
+		var ground_i := Vector3(pos.x, Murder.GROUND_Y, pos.z) - _dive_dir * (float(row) * gap) + side * (lr * float(row) * gap * 0.55)
+		var draw_i := ground_i + Vector3(0.0, 0.0, -parallax) + back * (lift + 0.4 * float(row))
 		var pose: int = Birds.GLIDE if (drawing + i) % 4 < 3 else Birds.DOWN
-		murder.draw_crow(pose, at, dive_yaw, float(WEDGE[i]) * grow, Vector3(0.26, 0.0, lr * 0.22))
+		murder.draw_crow(pose, draw_i, dive_yaw, float(WEDGE[i]) * grow * alt_factor, Vector3(0.26, 0.0, lr * 0.22))
+		murder.draw_crow_shadow(ground_i, dive_yaw, float(WEDGE[i]) * grow / Murder.HIGH_SCALE, alt)
 
 
 ## The sky closing over the page from stage 3 on.

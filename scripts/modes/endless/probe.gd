@@ -369,6 +369,10 @@ func _ready() -> void:
 			var tide_film := preload("res://scripts/modes/endless/tide_film.gd").new()
 			add_child(tide_film)
 			tide_film.setup(game, a.trim_prefix("--tide-film="))
+		if a == "--crow-dive-film":
+			var dive_film := preload("res://scripts/modes/endless/crow_dive_film.gd").new()
+			add_child(dive_film)
+			dive_film.setup(game, self)
 	# Compare two granted builds without borrowing further Perks from either pool.
 	if args.has("--fixed-kit"):
 		game.next_hand = INF
