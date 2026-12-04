@@ -147,7 +147,7 @@ def tripoly(pts):
             out.append((a,b,c));idx.pop(i);break
     out.append(tuple(idx[:3])); return out
 class Knife:
-    Hide=Hide
+    Hide=Hide;BOLD=1.4
     def __init__(s): s.dark,s.pale,s.marks=Block(),Block(),Block()
     def skin(s,b,h,sides,tone,closed=True):
         L=[[h.row(i,TAU*k/sides) for k in range(sides)] for i in range(len(h.mid))]

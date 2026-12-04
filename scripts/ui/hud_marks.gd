@@ -196,7 +196,7 @@ func _draw_boss() -> void:
 	Woodcut.draw(self, _boss_drawn, face, head, tint.lerp(Color(Woodcut.RED_COLOR, _boss_alpha), 0.32) if struck else tint)
 	# The bubo swells as the swarm presses on him, and stands open when he breaks.
 	var b := HEAD * (0.8 + 1.0 * (1.0 if boss_open else clampf(boss_pressure, 0.0, 1.0)))
-	var neck := face + Vector2(17.0 if _boss_drawn == "catcher" else 22.0, 24.0) * head
+	var neck: Vector2 = face + {"catcher": Vector2(17, 24), "doctor": Vector2(20, 30)}.get(_boss_drawn, Vector2(22, 24)) * head
 	Woodcut.draw(self, "bubo", neck - Vector2(3, 3) * b, b, tint)
 	# The Infection gauge: a cut slot that fills red.
 	var g0 := at + Vector2(w + gap, 40.0 * UNIT)

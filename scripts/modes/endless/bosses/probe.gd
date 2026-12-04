@@ -24,6 +24,9 @@ var watch := 0.0
 var gallery := PackedStringArray()
 var blink := false
 var blinked := [[], []]             # frame ms with the figure, and without
+var every := 0.0                    # --boss-every: a picture this often (s of the hunter's age)
+var every_next := 0.0
+var end_at := 0.0                   # --boss-end: the hunter dies at this age, to film it
 
 
 func setup(game: Node, args: PackedStringArray) -> void:
@@ -42,6 +45,10 @@ func setup(game: Node, args: PackedStringArray) -> void:
 			people = clampi(int(a.trim_prefix("--boss-crowd=")), 0, 400)
 		if a.begins_with("--boss-watch="):
 			watch = clampf(float(a.trim_prefix("--boss-watch=")), 0.0, 25.0)
+		if a.begins_with("--boss-every="):
+			every = maxf(0.25, float(a.trim_prefix("--boss-every=")))
+		if a.begins_with("--boss-end="):
+			end_at = float(a.trim_prefix("--boss-end="))
 	for a in args:
 		if a.begins_with("--boss-gallery=") and DisplayServer.get_name() != "headless":
 			gallery = a.trim_prefix("--boss-gallery=").split(",", false)
@@ -132,6 +139,13 @@ func tick(driver: Node) -> void:
 			" infection ",
 			snappedf(current.infection.value, 0.1)
 		)
+	if end_at > 0.0 and current.age >= end_at and not current.is_beaten:
+		current.infection._set_value(100.0)
+	if every > 0.0 and current.age >= every_next and not game.picker.visible and DisplayServer.get_name() != "headless":
+		var eye := game.get_viewport().get_camera_3d()
+		if game.get_viewport().get_visible_rect().grow(-8).has_point(eye.unproject_position(current.global_position)):
+			every_next = current.age + every
+			driver._expose("%s_%04d_%s" % [current.kind, roundi(current.age * 10.0), current.action])
 	var shot_at := 0.71 if pose == "note" else 0.41
 	if current.kind == "piper" and current.dancers.size() >= 5 and pose == "walk":
 		pose = "procession"
