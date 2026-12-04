@@ -33,6 +33,26 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 10. **Poses.** 12 drawings a second. Write them as data (`POSES := {"hold": {"draw": 1.0, "lean": -0.30}}`) and bake each. A strike is at least: gather (body goes the other way), held wind-up, one smear-less hit drawing with everything past its end, overshoot, two drawings of return. The extremes are 1.5 times as far as life; the line of action swings 40 degrees or more between wind-up and hit. Walks need a bob of 0.09 and a lean that changes.
 11. **In the street.** Pool it, place it, give it its shadow and its weight (dust, hem, things hit). Film beside townsfolk and a loved figure (`review.md`).
 
+## Seen without the engine
+
+The engine is shared and slow to get; a mesh is not. `preview/gd.py` in the playtest 4 art-king work notes turns the arithmetic of a `*_meshes.gd` file (tubes, quads, helpers, seeded dice, one-line lambdas) into Python and prints it at 62 degrees with rim and page contour; `king_pv.py` and `tide_pv.py` beside it show eight headings, every drawing of a move, and the four views in seconds. Cut there until eight headings read, then film. It shows no hatch, no lift and no crowd, so it replaces no round of `review.md`.
+
+## A beast that walks on its feet
+
+What the Maw King taught, for anything that cannot lie on its back as the Hellmouth does:
+
+- **A mouth seen from over its head is a lower jaw.** The upper jaw hides it from 62 degrees whatever the pose. Make the lower one a trap wider than the skull and longer than the snout, with the teeth leaning out: a red crescent then shows in every heading, and the snout is only a black tongue lying in it.
+- Hair belongs at the collar and the hem. Locks all over make a hedgehog; a fat body is a smooth black ball with six long slivers and a fold.
+- What swells must push what sits on it: a face in the hide is moved out by the gut's own scale or the gut swallows it.
+- Grow by joints (jaw, mane, gut), never by one scale: a young beast has a shut jaw, not a small one.
+
+## A mass that moves (wave, swarm, smoke)
+
+- One profile curve swept across, with two or three peaks of unequal height; the light drawn **along** the sweep, converging on each peak. That alone reads as a wave at 70 m.
+- The edge is a few whole animals, sizes 1 : 0.6 : 0.5 : 0.3, the first as big as a house. Never a grain of equal ones.
+- To show the face of a tall thing lay it back by a **shear** (`Basis(x, Vector3(0, 1, -0.62) * h, z)`), not a turn: the ground plan stays true, so what is hit is what is drawn.
+- Put the greatest peak at the end nearest the reader (cut it once, mirror it, choose by heading): its end is the profile, and the profile is the wave. Peaks at the middle with equal lines up every back are a caterpillar.
+- An animal seen from above keeps its mouth if its head is thrown up and turned a cheek (pitch up, roll 35 degrees). Hanging down it is a black drop. A pale hollow the size of the ear reads as an eye: give the ear a crescent of rim and a thin slit.
 ## Rim and page-pass traps
 
 - Rim hulls crack on faceted blocks unless normals are averaged by position. `Block` does it; do not use `SurfaceTool.generate_normals` with it.

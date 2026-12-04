@@ -245,7 +245,7 @@ static func _lip(mass: Block, bone: Block, shape: Array, shake: float, kind: Str
 		var n := normal(shape, s, u, shake)
 		var way := (place(shape, s, u + 0.3, shake) - place(shape, s, u - 0.5, shake)).normalized()
 		# Not straight down its own lip: thrown forward and out to the sides.
-		way = (way + Vector3(float(c[2]) * 1.2, 0.10, -0.55)).normalized()
+		way = (way + Vector3(float(c[2]) * 1.2, lerpf(0.10, 0.75, smoothstep(0.4, 1.0, size)), -0.55)).normalized()
 		n = (n + Vector3.UP * 0.6).normalized()
 		n = (n - way * n.dot(way)).normalized()
 		# Each turns its cheek, so that its open mouth is seen from above too.
