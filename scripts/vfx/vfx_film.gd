@@ -606,7 +606,7 @@ func _corner_shot(title: String, share: Vector2) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img = img.get_region(Rect2i(Vector2i.ZERO, Vector2i(img.get_height() * share)))
-	img.save_png(root.path_join(title + ".png"))
+	img.save_png(root.path_join(tag + title + ".png"))
 
 
 ## A thronged street, an Exterminator in it.
@@ -627,35 +627,53 @@ func _points(now: float, most: float) -> void:
 	lead.set("health", now)
 
 
-## The Lead Rat's health mark in all three cuts: in the street, and its states close to.
+## The Lead Rat's health mark in its three cuts: in the street, and its states close to.
 func _health() -> void:
 	await _street()
 	var marks: Variant = lead.get_tree().root.find_children("Marks", "HudMarks", true, false)[0]
-	var cut: Script = marks.mark.get_script()
-	var names := ["jaw", "heart", "ribs"]
-	for kind in 3:
-		cut.set("kind", kind)
-		_points(6.0, 8.0)
-		await _wait(1.5)
-		await _shot("%s_street" % names[kind], 1.0, 9999)
-		for state: Array in [[8, 8], [5, 8], [1, 8], [1, 1], [4, 4], [9, 16], [31, 42]]:
-			_points(state[0], state[1])
-			await _wait(2.4)
-			await _corner_shot("%s_%02d_of_%02d" % [names[kind], state[0], state[1]], Vector2(0.36, 0.25))
+	var kinds := ["jaw", "knot", "flea"]
+	var only := OS.get_cmdline_user_args()
+	for a in only:
+		if a.begins_with("--film-mark="):
+			kinds = Array(a.trim_prefix("--film-mark=").split(","))
+	var share := Vector2(0.40, 0.30)
+	for kind: String in kinds:
+		var old: Control = marks.mark
+		marks.mark = old.get_script().make(PackedStringArray(["--health-mark=" + kind])) if kind != "" else old
+		marks.mark.position = old.position
+		marks.add_child(marks.mark)
+		old.queue_free()
 		_points(6.0, 8.0)
 		await _wait(2.5)
+		await _shot("%s_street" % kind, 1.0, 9999)
+		for state: Array in [[8, 8], [5, 8], [1, 8], [1, 1], [4, 4], [9, 16], [31, 42]]:
+			for i in 14:
+				_points(state[0], state[1])
+				await _wait(0.2)
+			await _corner_shot("%s_%02d_of_%02d" % [kind, state[0], state[1]], share)
+		_points(6.0, 8.0)
+		await _wait(2.8)
 		marks.struck(Vector2(1.0, -0.5))
 		_points(5.0, 8.0)
 		for i in 9:
-			await _corner_shot("%s_struck_%d" % [names[kind], i], Vector2(0.36, 0.25))
+			await _corner_shot("%s_struck_%d" % [kind, i], share)
 			await _wait(0.07)
 		await _wait(1.0)
 		_points(7.0, 8.0)
-		for i in 7:
-			await _corner_shot("%s_heal_%d" % [names[kind], i], Vector2(0.36, 0.25))
+		for i in 9:
+			await _corner_shot("%s_heal_%d" % [kind, i], share)
+			await _wait(0.09)
+		await _wait(1.0)
+		marks.mark.snapped()
+		for i in 5:
+			await _corner_shot("%s_snap_%d" % [kind, i], share)
 			await _wait(0.07)
+		marks.struck(Vector2(-1.0, 0.4))
+		_points(1.0, 8.0)
+		for i in 5:
+			await _corner_shot("%s_last_%d" % [kind, i], share)
+			await _wait(0.12)
 	_hold_still(false)
-
 
 ## The wound: from the right, from the upper left, from nowhere, and each pose.
 func _wound() -> void:

@@ -54,9 +54,10 @@ var _t := 0.0
 # Endless: the Lead Rat's health mark, and the wound cut in from the page's edge.
 const HudHealth := preload("res://scripts/ui/hud_health.gd")
 const WoundRim := preload("res://scripts/ui/wound_rim.gd")
-var mark: HudHealth
+var mark: Control
 var rim: WoundRim
 var _struck_at := -1000
+var _biter: Node
 
 
 func _init() -> void:
@@ -67,11 +68,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if Run.mode != "endless":
 		return
-	HudHealth.choose_from(OS.get_cmdline_user_args())
 	rim = WoundRim.new()
 	add_child(rim)
-	mark = HudHealth.new()
-	mark.position = Vector2(14, 10)
+	mark = HudHealth.make(OS.get_cmdline_user_args())
+	mark.position = Vector2(16, 14)
 	add_child(mark)
 
 
@@ -134,6 +134,10 @@ func _process(delta: float) -> void:
 	if mark != null:
 		mark.health = health
 		mark.max_health = max_health
+		if rat != _biter and rat != null and is_instance_valid(rat):
+			_biter = rat
+			if rat.get("_bite") != null:
+				rat.get("_bite").connect(&"bit", func(_target: Node3D) -> void: mark.call(&"snapped"))
 	for k: String in rows:
 		rows[k][1] = maxf(0.0, rows[k][1] - delta)
 		rows[k][2] = maxf(0.0, rows[k][2] - delta * 5.0)
