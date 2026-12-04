@@ -21,7 +21,7 @@ uniform float rim_pixels = 3.4;
 #ifdef PRINTED
 // Printed again over the finished page from this far off (metres the page is high),
 // where the page's own lines would have filled every cut with black.
-uniform float print_from = 30.0;
+uniform float print_from = 22.0;
 // From here the tones turn over as well (knife.gd).
 uniform float turn_from = 44.0;
 varying flat float v_far;
