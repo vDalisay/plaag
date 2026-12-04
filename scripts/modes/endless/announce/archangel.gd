@@ -91,7 +91,7 @@ static func _point(k: Cutter, t: float, i: int, side: int, far: float, round_: f
 	var fan := _fan(k, t, i, side)
 	var a := deg_to_rad(lerpf(fan[0], fan[1], round_))
 	var root: Vector2 = WINGS[i][6]
-	var d := Vector2(cos(a), sin(a)) * fan[2] * far
+	var d: Vector2 = Vector2(cos(a), sin(a)) * fan[2] * far
 	return Vector2((root.x + d.x) * side, root.y + d.y)
 
 

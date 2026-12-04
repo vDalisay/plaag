@@ -129,7 +129,7 @@ static func _lanterns(k: Cutter, t: float, f: int) -> void:
 		_sitting(k, Vector2(x + [40.0, -30.0, -60.0, 44.0, -40.0][i], 512), [1.0, 0.8, 1.15, 0.86, 1.0][i], [-1.0, 1.0, 1.0, -1.0, 1.0][i], not lit)
 		if not lit:
 			# What is left of the flame.
-			var up := (t - OUT[i]) * 90.0
+			var up: float = (t - OUT[i]) * 90.0
 			var line := k.through([Vector2(x, 170 - up * 0.3), Vector2(x + 18, 130 - up), Vector2(x - 12, 90 - up), Vector2(x + 16, 46 - up * 1.4)])
 			if t - OUT[i] < 0.42:
 				k.band(line, [0.0, 12.0, 8.0, 0.0], Cutter.WHITE)
@@ -182,7 +182,7 @@ static func _him(k: Cutter, t: float, b: int) -> void:
 		k.band(tail, [d[8], d[8] * 0.8, d[8] * 0.45, 0.0], Cutter.WHITE, 4.0, Cutter.INK)
 		for i in 9:
 			var at := k.along(tail, 0.08 + i * 0.085)
-			var across := k.way(tail, 0.08 + i * 0.085).orthogonal() * d[8] * (0.5 - 0.036 * i)
+			var across: Vector2 = k.way(tail, 0.08 + i * 0.085).orthogonal() * d[8] * (0.5 - 0.036 * i)
 			k.cut(at - across, at + across, 3.4, Cutter.INK)
 	k.path("M-104 70 Q40 36 188 72 L190 112 Q40 76 -106 110Z", Cutter.WHITE, 4.0, Cutter.INK)
 	for i in 7:

@@ -33,12 +33,36 @@ func start(p: Node, g: Node, args: PackedStringArray) -> void:
 			game.picker.select("")
 		await tree.process_frame
 	for kind in kinds:
-		if kind == "flow":
+		if kind == "cut":
+			_cut_all()
+		elif kind == "flow":
 			await _flow()
 		else:
 			await _plate(kind)
 	print("ANNOUNCE_FILM ok=", _ok)
 	tree.quit(0 if _ok else 1)
+
+
+## Every drawing of every plate, with no screen: what they cost the thread.
+func _cut_all() -> void:
+	for kind: String in announce.PLATES:
+		var art: GDScript = announce.PLATES[kind]
+		for half: float in [640.0, 860.0]:
+			var from := Time.get_ticks_usec()
+			var worst := 0
+			var most := 0
+			var count: int = floori(art.TEAR * 12.0) + 1
+			for f in count:
+				var began := Time.get_ticks_usec()
+				var k: RefCounted = announce.Cutter.new()
+				k.half = half
+				art.draw(k, (f + 0.02) / 12.0, f)
+				worst = maxi(worst, Time.get_ticks_usec() - began)
+				most = maxi(most, k.faces.size() / 3)
+			var pieces: Array = art.pieces(half)
+			for i in pieces.size():
+				art.away(i, art.TEAR + 0.1, half)
+			print("ANNOUNCE_CUT %s half=%d all_ms=%.0f worst_ms=%.1f triangles=%d pieces=%d" % [kind, half, (Time.get_ticks_usec() - from) / 1000.0, worst / 1000.0, most, pieces.size()])
 
 
 func _say(what: String, good: bool) -> void:

@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 		return
 	var next := _due[0]
 	var boss: Node3D = next.boss.get_ref()
-	var gone := boss == null or not boss.is_inside_tree() or game.director.has_ended() \
+	var gone: bool = boss == null or not boss.is_inside_tree() or game.director.has_ended() \
 			or game.church.KINDS.has(next.kind) and not game.church.active.has(next.kind)
 	if gone or not wanted():
 		_due.pop_front()

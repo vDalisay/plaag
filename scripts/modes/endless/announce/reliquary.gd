@@ -214,7 +214,7 @@ static func _roof(k: Cutter, o: float) -> void:
 		var e := Vector2(g[2], g[3])
 		_bone(k, a, e, 42.0, Cutter.WHITE, 7.0, Cutter.INK)
 		var d := (e - a).normalized()
-		var n := d.orthogonal() * g[4]
+		var n: Vector2 = d.orthogonal() * g[4]
 		k.band([a + d * 70 + n * 8, a.lerp(e, 0.5) + n * 11, e - d * 60 + n * 8], [0.0, 11.0, 0.0], Cutter.FOE)
 		for i in 9:
 			var at := a.lerp(e, 0.13 + i * 0.087 + 0.02 * k.roll(i, 3.0))
