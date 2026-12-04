@@ -19,6 +19,9 @@ extends Node3D
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const CutMeshes := preload("res://scripts/vfx/vfx_meshes.gd")
+static var _fire_tongues := {}
+static var _fire_rings := {}
 ## Crows scatter this far from a strike (Vfx.disturbance).
 const DISTURB_RADIUS := 4.0
 ## Segments of the broom arc outline.
@@ -339,6 +342,46 @@ func _sector_mesh(rad: float, deg: float) -> ArrayMesh:
 	return st.commit()
 
 
+static func _tongue_meshes(r: float) -> Array:
+	var key := roundi(r * 100.0)
+	if not _fire_tongues.has(key):
+		var pair: Array[ArrayMesh] = []
+		for spec: Array in [[1.0, 0.07], [0.42, 0.09]]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_normal(Vector3.UP)
+			var count := maxi(7, int(r * 11.0))
+			for i in count:
+				var far := sqrt((i + 0.5) / count) * r * 0.9
+				var a := i * 2.39996
+				var at := Vector3(sin(a) * far, spec[1], cos(a) * far)
+				var wide: float = 0.17 * spec[0]
+				var tall: float = (0.62 if i % 3 else 0.86) * spec[0]
+				var bend := 0.12 if i % 2 else -0.12
+				st.add_vertex(at + Vector3(-wide, 0, 0.1))
+				st.add_vertex(at + Vector3(wide, 0, 0.1))
+				st.add_vertex(at + Vector3(bend, 0, -tall))
+				st.add_vertex(at + Vector3(-wide, 0, 0.1))
+				st.add_vertex(at + Vector3(wide, 0, 0.1))
+				st.add_vertex(at + Vector3(0, 0, 0.1 + wide))
+			pair.append(st.commit())
+		_fire_tongues[key] = pair
+	return _fire_tongues[key]
+
+
+static func _ring_mesh(r: float, variant: int) -> ArrayMesh:
+	var key := "%d@%d" % [variant, roundi(r * 100.0)]
+	if not _fire_rings.has(key):
+		_fire_rings[key] = CutMeshes.cut_ring(70 + variant, 0.10 / r, 15)
+	return _fire_rings[key]
+
+
+static func warm_fire_patch(r: float) -> void:
+	_tongue_meshes(r)
+	for v in 4:
+		_ring_mesh(r, v)
+
+
 ## The torch's fire: an AMBER emissive disc with an ink rim (Endless cuts its own). Flickering amber
 ## flame tongues and pale smoke rise off it from the Vfx pools (FLAME_RATE /
 ## SMOKE_RATE a second), and it leaves a scorch mark when it goes out. It burns
@@ -347,7 +390,6 @@ func _sector_mesh(rad: float, deg: float) -> ArrayMesh:
 class FirePatch extends DangerZone:
 	const Contact := preload("res://scripts/components/contact.gd")
 	const Dress := preload("res://scripts/game/boss_dress.gd")
-	const CutMeshes := preload("res://scripts/vfx/vfx_meshes.gd")
 	var radius := 0.75
 	var burn_time := 3.0
 	var burn_delay := 0.25
@@ -378,7 +420,7 @@ class FirePatch extends DangerZone:
 			_props = Props.new(23)
 		if Contact.applies(self):
 			_tongues()
-			_props.part(self, CutMeshes.cut_ring(70 + randi() % 4, 0.10 / radius, 15), Props.INK, Vector3(0, 0.12, 0), Vector3.ZERO,
+			_props.part(self, WeaponComponent._ring_mesh(radius, randi() % 4), Props.INK, Vector3(0, 0.12, 0), Vector3.ZERO,
 				Vector3(radius, 1.0, radius))
 		else:
 			_props.part(self, _props.cyl(radius, radius, 0.05, 20), Props.AMBER, Vector3(0, 0.08, 0), Vector3.ZERO,
@@ -394,27 +436,11 @@ class FirePatch extends DangerZone:
 	## Endless: the enemy's fire, cut as tongues of its ink and black, the ground showing between
 	## them, so that a burning patch is not another cloak.
 	func _tongues() -> void:
-		for ink: Array in [[Dress.TRIM, 1.0, 0.07], [Dress.BLACK, 0.42, 0.09]]:
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.set_normal(Vector3.UP)
-			var count := maxi(7, int(radius * 11.0))
-			for i in count:
-				var far := sqrt((i + 0.5) / count) * radius * 0.9
-				var a := i * 2.39996
-				var at := Vector3(sin(a) * far, ink[2], cos(a) * far)
-				var wide: float = 0.17 * ink[1]
-				var tall: float = (0.62 if i % 3 else 0.86) * ink[1]
-				var bend := 0.12 if i % 2 else -0.12
-				st.add_vertex(at + Vector3(-wide, 0, 0.1))
-				st.add_vertex(at + Vector3(wide, 0, 0.1))
-				st.add_vertex(at + Vector3(bend, 0, -tall))
-				st.add_vertex(at + Vector3(-wide, 0, 0.1))
-				st.add_vertex(at + Vector3(wide, 0, 0.1))
-				st.add_vertex(at + Vector3(0, 0, 0.1 + wide))
+		var meshes := WeaponComponent._tongue_meshes(radius)
+		for i in 2:
 			var mi := MeshInstance3D.new()
-			mi.mesh = st.commit()
-			mi.material_override = Dress._plain(ink[0])
+			mi.mesh = meshes[i]
+			mi.material_override = Dress._plain(Dress.TRIM if i == 0 else Dress.BLACK)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 

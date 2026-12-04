@@ -11,6 +11,7 @@ var _mesh: MeshInstance3D
 var _action: StringName
 var _fallen := false
 var _private: Array[ShaderMaterial] = []
+var _privatized := false
 var _plague_seed := randf() * 10.0
 
 
@@ -21,7 +22,7 @@ func _init(parent: Node3D, scene: PackedScene) -> void:
 	player = root.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = root.find_children("*", "Skeleton3D", true, false)[0]
 	_mesh = _body_mesh()
-	_privatize()
+	Ink.apply(root)
 	player.play(&"idle")
 
 
@@ -37,11 +38,16 @@ func _body_mesh() -> MeshInstance3D:
 	return best
 
 
-## Gives every mesh of this actor its own copy of its ink materials.
+## Gives every mesh of this actor its own copy of its ink materials when first
+## needed (plague blotches or per-actor tint); clean actors share Ink's cached ones.
 func _privatize() -> void:
-	Ink.apply(root)
+	if _privatized:
+		return
+	_privatized = true
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_surface_override_material(i)
 			if m is ShaderMaterial:
@@ -58,9 +64,9 @@ func socket(bone: StringName) -> BoneAttachment3D:
 	return attachment
 
 
-## This actor's own material for a slot: an exact name ("Accent"), a surface
-## prefix ("Cloth" finds "Cloth_BLUE") or a name part ("Eyes").
-func private_material(slot: StringName) -> ShaderMaterial:
+func _slot_index(slot: StringName) -> int:
+	if _mesh == null or _mesh.mesh == null:
+		return -1
 	var s := String(slot)
 	for pass_i in 3:
 		for i in _mesh.mesh.get_surface_count():
@@ -69,17 +75,31 @@ func private_material(slot: StringName) -> ShaderMaterial:
 			var hit := (pass_i == 0 and nm == s) or (pass_i == 1 and nm.begins_with(s + "_")) \
 					or (pass_i == 2 and nm.contains(s))
 			if hit:
-				return _mesh.get_surface_override_material(i) as ShaderMaterial
-	return null
+				return i
+	return -1
+
+
+## This actor's own material for a slot: an exact name ("Accent"), a surface
+## prefix ("Cloth" finds "Cloth_BLUE") or a name part ("Eyes").
+func private_material(slot: StringName) -> ShaderMaterial:
+	var idx := _slot_index(slot)
+	if idx < 0:
+		return null
+	_privatize()
+	return _mesh.get_surface_override_material(idx) as ShaderMaterial
 
 
 ## True when the model has its own material for `slot` (see private_material).
 func has_material(slot: StringName) -> bool:
-	return private_material(slot) != null
+	var idx := _slot_index(slot)
+	return idx >= 0 and _mesh.get_surface_override_material(idx) is ShaderMaterial
 
 
 ## Infection shown as ink blotches over the whole actor (0 = clean, 1 = covered).
 func set_plague(amount: float) -> void:
+	if amount <= 0.0 and not _privatized:
+		return
+	_privatize()
 	for m in _private:
 		m.set_shader_parameter("plague", amount)
 

@@ -6,6 +6,7 @@ extends Control
 ## page. Below the wedge, small and always there, the Death Toll.
 ## Also the Lead Rat's crown, in our yellow, on its head and always in sight.
 
+const Movement := preload("res://scripts/modes/endless/movement.gd")
 const UNIT := 2.0 / 3.0
 ## What the town calls it by now.
 const NAMES := ["", "A Cough", "Fever", "Buboes", "Outbreak", "Pestilence", "Murrain", "The Great Dying", "Black Death", "Judgement", "Nobody Left"]
@@ -87,6 +88,9 @@ func _print_all() -> void:
 		_print("skull" + fill, Vector2(25, 22), [[SKULL, fill, 2.3], [SKULL_FACE, Woodcut.BONE, 0.0]])
 		_print("jaw" + fill, Vector2(25, 8), [[JAW, fill, 2.0]])
 	_crown = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 2.0], [CROWN_FACE, YELLOW, 0.0], [CROWN_CUTS, Woodcut.INK, 0.0], [CROWN_GEMS, Woodcut.RED, 0.0]], px)
+	for stamp_name: String in Movement.PRINT.values():
+		Woodcut.warm(self, stamp_name, 0.8)
+	Woodcut.warm_number(self, "0123456789", 0.54)
 
 
 ## How far over the page's lower edge the number and its name ever reach at a tier.
