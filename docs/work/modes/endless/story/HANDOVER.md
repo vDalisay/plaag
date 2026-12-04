@@ -98,7 +98,8 @@ Results on this branch (Godot 4.6.3, rendered runs on the hidden desktop):
   leads into the run, the quiet entry tells it again, a held press skips it and ESC skips
   it, both back to the title. Told in 36.9 s with one plate pressed on (30.1 s reduced).
 - `--endless-check` passes on seeds 43 and 57 (41 checks, 0 failed).
-- The title, esc, loop and nest films: see the report at the end of this lane.
+- The existing films pass at 1920x1080: `--menu-film=title`, `esc`, `loop` (meets the
+  Telling on its first Play and skips it with ESC) and `--nest-film`.
 
 ## Chosen frames
 
