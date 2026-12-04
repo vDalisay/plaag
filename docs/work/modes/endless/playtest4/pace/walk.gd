@@ -5,6 +5,33 @@ var physics_start := 0
 var physics_us := 0
 var idle_start := 0
 var idle_us := 0
+var walk_case := ""
+
+func start(after: float) -> void:
+	var cases := PackedStringArray()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--pace-cases="):
+			cases = arg.trim_prefix("--pace-cases=").split(",")
+	if cases.is_empty():
+		await super(after)
+		return
+	var scene_id := get_tree().current_scene.get_instance_id()
+	if int(Engine.get_meta("pace_scene", 0)) == scene_id:
+		queue_free()
+		return
+	Engine.set_meta("pace_scene", scene_id)
+	var index := int(Engine.get_meta("pace_index", 0))
+	walk_case = cases[index]
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	await get_tree().create_timer(after, false).timeout
+	lead = get_tree().get_first_node_in_group("lead_rat") as Node3D
+	await _street()
+	if index + 1 == cases.size():
+		get_tree().quit()
+	else:
+		Engine.set_meta("pace_index", index + 1)
+		Engine.time_scale = 1.0
+		get_tree().reload_current_scene.call_deferred()
 
 class Stamp extends Node:
 	var before: Stamp
@@ -51,6 +78,9 @@ func _street() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--pace-minute="):
 			minute = int(arg.get_slice("=", 1))
+	if walk_case != "":
+		natural = walk_case.begins_with("n") or walk_case.begins_with("c")
+		minute = walk_case.substr(1).to_int()
 	for node in game.get_children():
 		if node.get_script() and node.get_script().resource_path.ends_with("/endless/probe.gd"):
 			node.set_process(false)
@@ -60,13 +90,13 @@ func _street() -> void:
 	game.director.elapsed = minute * 60
 	game.choice_after = INF
 	game._spawner._next_hunt = INF
-	game.rites.paused = not natural
+	game.rites.paused = not natural or walk_case.begins_with("c")
 	game.church.next = game.church.ORDER.size()
 	_set_followers(game, 999)
 	game._camera.snap()
 	if not natural:
 		stock.fill(game, maxi(0, 384 - crowd.people.size()))
-	await _wait(24 if natural else 1)
+	await _wait(24 if natural or walk_case.begins_with("w") else 1)
 	while game.active != null or not game.pending.is_empty() or game.worker.is_started():
 		await _wait(0.25)
 
@@ -97,6 +127,11 @@ func _street() -> void:
 	var rats := 0
 	var samples := 0
 	var draws := 0.0
+	var stream := PackedFloat64Array()
+	var reinforcements := PackedFloat64Array()
+	var peak_crowd_tick := 0
+	var compiled := _pipelines()
+	var made: int = crowd._made
 	print("PACE_START ", Time.get_unix_time_from_system(), " pid=", OS.get_process_id())
 	while prev - since < 20000000:
 		var elapsed := (prev - since) * 0.000001
@@ -124,11 +159,14 @@ func _street() -> void:
 		render.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport))
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		stream.append(game.stream_us * 0.001)
+		reinforcements.append(game.reinforcement_us * 0.001)
+		peak_crowd_tick = maxi(peak_crowd_tick, crowd.last_us)
 	Input.action_release(directions[facing])
 	var ticks: int = maxi(1, crowd.ticks - initial_ticks)
 	var wall_ms := (prev - since) * 0.001
 	frames.sort()
-	var result := {"minute": minute, "natural": natural, "frames": frames.size(),
+	var result := {"minute": minute, "natural": natural, "case": walk_case, "frames": frames.size(),
 		"end": Time.get_unix_time_from_system(), "fps": frames.size() * 1000 / wall_ms,
 		"mean": wall_ms / frames.size(), "p95": frames[ceili(frames.size() * 0.95) - 1],
 		"p99": frames[ceili(frames.size() * 0.99) - 1], "worst": frames[-1],
@@ -136,10 +174,19 @@ func _street() -> void:
 		"render": _average(render), "gpu": _average(gpu),
 		"crowd": (crowd.total_us - initial_us) * 0.001 / ticks,
 		"native": game._colony.native_step_total_us * 0.001 / ticks,
+		"targets": game._colony.target_snapshot_total_us * 0.001 / ticks,
 		"draws": draws / frames.size(), "visible": float(visible_people) / samples,
 		"people": float(people) / samples, "rats": float(rats) / samples,
 		"metres": game.distance - initial_distance, "viewport": str(get_viewport().get_texture().get_size())}
 	result.sections = {}
+	result.stream_mean = _average(stream)
+	stream.sort()
+	reinforcements.sort()
+	result.stream_max = stream[-1]
+	result.reinforce_max = reinforcements[-1]
+	result.last_tick_max = peak_crowd_tick * 0.001
+	result.compilations = _pipelines() - compiled
+	result.new_people_nodes = crowd._made - made
 	for key in sections:
 		var section: Stamp = sections[key]
 		result.sections[key] = [section.physics * 0.001 / ticks, section.idle * 0.001 / frames.size()]
@@ -151,6 +198,12 @@ func _average(values: PackedFloat64Array) -> float:
 	for value in values:
 		sum += value
 	return sum / values.size()
+
+func _pipelines() -> int:
+	var total := 0
+	for monitor in range(Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION + 1):
+		total += int(Performance.get_monitor(monitor))
+	return total
 
 ## Outside the timed walk, replay identical native inputs independent of the host's frame rate.
 func _colony_digest() -> String:

@@ -152,6 +152,7 @@ var _surge_refresh_left := 0.0
 var surge_time := 0.0
 var measure_native_step := false
 var native_step_total_us := 0
+var target_snapshot_total_us := 0
 var surges := 0
 var _dust_left := 0.0
 var _adult_mmi: MultiMeshInstance3D
@@ -306,7 +307,10 @@ func step_sim(delta: float) -> void:
 	sim.set_lead(lead_position(), lead_velocity, max_speed, frenzy_mult())
 	_send_surge()
 	if sim.rat_count() > 0:
+		var before_targets := Time.get_ticks_usec() if measure_native_step else 0
 		_send_townsfolk()
+		if measure_native_step:
+			target_snapshot_total_us += Time.get_ticks_usec() - before_targets
 		_send_corpses()
 		_send_houses()
 		_send_zones()
