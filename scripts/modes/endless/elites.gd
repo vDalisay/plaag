@@ -163,7 +163,7 @@ func _hurt() -> void:
 	# Elite attacks kill every non-Lead Colony rat caught inside immediately.
 	var colony: Colony = rites.colony
 	var lead: Node3D = rites.lead
-	var lead_live := is_instance_valid(lead) and not lead.get("is_dead") and not lead.get("is_hidden")
+	var lead_live: bool = is_instance_valid(lead) and not lead.get("is_dead") and not lead.get("is_hidden")
 	if marks.size() == 1:
 		var zone := marks[0]
 		if zone.arc_half > 0.0:

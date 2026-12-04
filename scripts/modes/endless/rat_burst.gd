@@ -124,9 +124,9 @@ func _upload() -> void:
 	var red := Color(Recipes.RED.r, Recipes.RED.g, Recipes.RED.b, lift)
 	for b in _bursts:
 		var frame := clampi(floori(b.age * FPS), 0, FRAMES - 1)
-		var spread := BASE_SPAN * b.size * FRAME_SPREAD[frame]
-		var scale_k := b.size * FRAME_SIZE[frame]
-		var height := FRAME_HEIGHT[frame] * b.size
+		var spread: float = BASE_SPAN * b.size * FRAME_SPREAD[frame]
+		var scale_k: float = b.size * FRAME_SIZE[frame]
+		var height: float = FRAME_HEIGHT[frame] * b.size
 		for p in PARTS:
 			var a: float = b.yaw + PART_ANGLES[p] + float(frame) * 0.14
 			var r: float = spread * PART_DIST[p]

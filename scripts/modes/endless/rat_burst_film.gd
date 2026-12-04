@@ -48,7 +48,7 @@ func _run() -> void:
 
 	await _wait_seconds(0.30)
 	await _save("rat_burst_0_before")
-	var sign_visible := trophy.sign_ != null and trophy.sign_.visible
+	var sign_visible: bool = trophy.sign_ != null and trophy.sign_.visible
 
 	# Wait for Miller to begin warning and land his slam; top up a ring just before
 	# impact so fleeing AI never leaves the slam empty during the film.
