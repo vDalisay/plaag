@@ -11,8 +11,8 @@
 ## Quit goes to the title and the run is lost. `pause` or cancel backs out one
 ## level: settings, then an armed word, then the menu itself.
 ##
-## The same face as PauseMenu (open, close, is_open, director, resumed), so the HUD
-## holds either. Reduced motion: no gnawing, the half is there at once.
+## The pause menu's face (open, close, is_open, director, resumed), which the HUD
+## opens. Reduced motion: no gnawing, the half is there at once.
 extends Control
 
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")

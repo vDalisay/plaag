@@ -1,7 +1,7 @@
-## Every HUD mark but the Candle, drawn in one pass from woodcut stamps: the
+## Every HUD mark, drawn in one pass from woodcut stamps: the
 ## Exterminator's head and Infection gauge (top centre, while one lives), the
-## Lead Rat's ribs (under it, while it matters; in Endless its health mark in the
-## upper left, hud_health.gd), the Colony (bottom left), and
+## Lead Rat's ribs (under it, while it matters) and its health mark in the
+## upper left (hud_health.gd), the Colony (bottom left), and
 ## above and below that the counts and alarm that come and go.
 ## The HUD writes the fields; nothing here reads the game except the camera.
 class_name HudMarks
@@ -16,7 +16,6 @@ const BIRTH_SHOW := 1.8
 const BELL_SHOW := 6.0
 const RIBS_SHOW := 3.5
 const FADE := 0.45
-const MAX_TALLY := 24
 const HEAD := 1.95 * UNIT
 
 # The Colony
@@ -32,9 +31,6 @@ var _adult_pop := 0.0
 var rows := {}
 # Alarm
 var tier := 0
-var outcry_count := 0
-var outcry_needed := 0     # 0: no Outcry to show
-var alarm_pinned := false
 var _bell_left := 0.0
 var _bell_pop := 0.0
 # The Lead Rat
@@ -56,14 +52,14 @@ var _boss_drawn := "catcher"
 var _boss_pop := 0.0
 var _t := 0.0
 var _last_drawing := -1
-# Endless: the Lead Rat's health mark, and the wound cut in from the page's edge.
+# The Lead Rat's health mark, and the wound cut in from the page's edge.
 const HudHealth := preload("res://scripts/ui/hud_health.gd")
 const WoundRim := preload("res://scripts/ui/wound_rim.gd")
 var mark: Control
 var rim: WoundRim
 var _struck_at := -1000
 var _biter: Node
-## Endless: Blight's tail runs along the top; what stands at the top centre stands under it.
+## Blight's tail runs along the top; what stands at the top centre stands under it.
 var top_room := 0.0
 
 
@@ -73,8 +69,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if Run.mode != "endless":
-		return
 	top_room = 14.0
 	rim = WoundRim.new()
 	add_child(rim)
@@ -105,7 +99,7 @@ func hurt() -> void:
 		struck()
 
 
-## Endless: the Lead Rat's wound, drawn. `from_dir` points on the page from the
+## The Lead Rat's wound, drawn. `from_dir` points on the page from the
 ## Lead Rat to where the blow came from; ZERO when it came from nowhere. The rim is
 ## cut in from that side, the health mark cracks and jolts. Call it at the blow; the
 ## hurt() of the same blow then adds nothing.
@@ -127,7 +121,7 @@ func count_target(kind: String) -> Vector2:
 
 
 func bottom_of_top() -> float:
-	# In Endless the health mark stands there too, and Blight's tail along the top.
+	# The health mark stands there too, and Blight's tail along the top.
 	return (112.0 if _boss_alpha > 0.0 or mark != null else 24.0) * UNIT + top_room
 
 
@@ -158,7 +152,7 @@ func _process(delta: float) -> void:
 	_boss_alpha = move_toward(_boss_alpha, 1.0 if boss_kind != "" else 0.0, delta / FADE)
 	var camera := get_viewport().get_camera_3d()
 	var drawing := floori(Time.get_ticks_msec() * 0.024)
-	if Run.mode != "endless" or camera == null or camera.size < 55.0 or drawing != _last_drawing:
+	if camera == null or camera.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
 
@@ -243,7 +237,7 @@ func _draw_ribs() -> void:
 		return
 	var feet := get_global_transform().affine_inverse() * cam.unproject_position(rat.global_position)
 	# Clear of it as the view closes in and it grows on the page.
-	if Run.mode == "endless" and cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		feet.y += maxf(0.0, size.y / cam.size - 29.0) * 0.5
 	var total := ceili(max_health)
 	var sound := ceili(health - 0.001)
@@ -283,7 +277,7 @@ func _draw_colony() -> void:
 
 
 func _row_at(kind: String) -> Vector2:
-	var x: float = {"pestilence": 46.0, "bones": 186.0, "wisp": 326.0}.get(kind, 46.0)
+	var x: float = {"pestilence": 46.0, "bones": 186.0}.get(kind, 46.0)
 	return Vector2(x * UNIT, size.y - 232.0 * UNIT)
 
 
@@ -300,7 +294,7 @@ func _draw_rows() -> void:
 
 
 func _draw_bell() -> void:
-	var alpha := 1.0 if alarm_pinned else clampf(_bell_left / FADE, 0.0, 1.0)
+	var alpha := clampf(_bell_left / FADE, 0.0, 1.0)
 	if alpha <= 0.0:
 		return
 	var tint := Color(1, 1, 1, alpha)
@@ -308,13 +302,3 @@ func _draw_bell() -> void:
 	if _bell_pop > 0.0 and not UiKit.reduce_motion():
 		at.x += sin(floorf(_t * 12.0) * 2.1) * 2.0 * _bell_pop
 	Woodcut.draw(self, "bell_%d" % clampi(tier, 0, 3), at, 1.40 * UNIT * _pop(_bell_pop, 0.25), tint)
-	if outcry_needed <= 0:
-		return
-	var each := maxi(1, ceili(float(outcry_needed) / MAX_TALLY))
-	var total := ceili(float(outcry_needed) / each)
-	var done := outcry_count / each
-	var ts := 1.62 * UNIT
-	var base := _corner() + Vector2(95, 66) * UNIT
-	for i in total:
-		var x := ((i % 4) * 4.8 + (i / 4) * 24.0) * ts
-		Woodcut.draw(self, "tally" if i < done else "tally_left", base + Vector2(x, 0), ts, tint)

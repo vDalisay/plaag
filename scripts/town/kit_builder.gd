@@ -22,7 +22,7 @@ const WORLD_LAYER := 1
 ## District rectangle on the ground (x -> X, y -> Z): spacious 68 x 68 u arena.
 @export var bounds := Rect2(-34.0, -34.0, 68.0, 68.0)
 
-## Year visual stage 0..2 (see _read_stage()).
+## Look stage 0..2 (see _read_stage()).
 var visual_stage := 0
 var _k: Props
 var _collision: StaticBody3D
@@ -40,7 +40,7 @@ var _house_by_body := {}     # StaticBody3D -> visual root
 var _prop_bounds := {}
 var _market_materials := {}
 
-## One kit building on a plan slot: the roof for this Year, the House body
+## One kit building on a plan slot: the roof for this stage, the House body
 ## (collider, door, cutaway) and its chimney and ridge for smoke and crows.
 func _place_kit_house(spec: Dictionary, kind: String, baker := false, shopfront := true) -> void:
 	var pos: Vector3 = spec["pos"]
@@ -178,7 +178,7 @@ func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, soli
 	n.rotation_degrees.y = rot_y
 	n.scale = Vector3.ONE * scl
 	add_child(n)
-	if solid and Run.mode == "endless" and Trees.has(prop) and prop != "shrub":
+	if solid and Trees.has(prop) and prop != "shrub":
 		# Only the trunk stands in the way; everyone passes under the crown.
 		_add_box(Transform3D(Basis.IDENTITY, pos), Vector3(Trees.TRUNK, 2.0, Trees.TRUNK) * scl)
 	elif solid:

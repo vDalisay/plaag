@@ -1,5 +1,7 @@
 # M6b contract (boss balance pass: danger zones + swarming)
 
+> **Superseded (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). This document describes the removed Candle game (Districts, Rounds, the Candle, Years, the Outcry, the Upgrade Tree and the Scroll Map) and is kept as history; the last code with it is the git tag `pre-one-game-removal`.
+
 The problem from the M6 review: in bot runs, neither boss can be beaten.
 - **Rat-catcher:** one sweep kills most of the Colony, because followers trail the Lead Rat and never get out of telegraphs.
 - **Plague Doctor:** only 1–5 rats ever reach him, because followers keep their flocking slots instead of swarming.

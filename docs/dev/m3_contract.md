@@ -1,5 +1,7 @@
 # M3 integration contract (the meta loop)
 
+> **Superseded (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). This document describes the removed Candle game (Districts, Rounds, the Candle, Years, the Outcry, the Upgrade Tree and the Scroll Map) and is kept as history; the last code with it is the git tag `pre-one-game-removal`.
+
 This builds on `docs/dev/m1_contract.md` and `docs/dev/m2_contract.md`, which still hold.
 Terms are defined in `GLOSSARY.md`.
 

@@ -1,8 +1,11 @@
-## Opt-in film of the title and the Endless pause (--menu-film=title or esc, add
-## ,reduced for reduced motion). Started by the Endless probe; it lives on /root so
-## it outlasts the scene changes. Pictures go to PLAAG_TEST_ROOT, numbers to the log.
+## Opt-in film of the title and the Endless pause (--menu-film=title, esc or loop,
+## add ,reduced for reduced motion). Started by the Endless probe; it lives on /root
+## so it outlasts the scene changes. Pictures go to PLAAG_TEST_ROOT, numbers to the log.
 ## The ESC film poses a run (Perks granted, a Death Toll, a Chain, a time) so the
 ## half has something to show; nothing is saved.
+## The loop film plays the whole game once as a player would: an older save loads,
+## the title, Play, the run, the ESC menu, End the run, the results, Continue into
+## the Nest (the run is counted and saved) and back to the title.
 extends Node
 
 const TITLE := "res://scenes/ui/title.tscn"
@@ -30,6 +33,8 @@ func _ready() -> void:
 		Settings.set("reduce_motion", true)
 	if what == "esc":
 		await _esc()
+	elif what == "loop":
+		await _loop()
 	else:
 		await _title()
 	print("MENU_FILM ok=", _ok)
@@ -77,7 +82,7 @@ func _title() -> void:
 		await get_tree().process_frame
 	print("MENU title art printed in %d ms, rats=%d" % [Time.get_ticks_msec() - began, page._x.size()])
 	_say("the title's art is printed", page.ready_art)
-	_say("the title offers Endless only", Run.mode == "endless" and title.get_script().ENTRIES == ENTRIES)
+	_say("the title offers the one game", title.get_script().ENTRIES == ENTRIES)
 	await _wait(0.25)
 	await _expose("title_00_eyes")
 	await _wait(0.6)
@@ -231,3 +236,96 @@ func _esc() -> void:
 	await _wait(0.3)
 	await _expose("esc_30_after")
 	_say("Resume runs the street again", not tree.paused and not menu.visible)
+
+
+# ---------------------------------------------------------------------- the loop
+func _scene_is(path: String) -> bool:
+	return get_tree().current_scene != null and get_tree().current_scene.scene_file_path == path
+
+
+func _until_scene(path: String, limit_ms := 15000) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not _scene_is(path) and Time.get_ticks_msec() - t0 < limit_ms:
+		await get_tree().process_frame
+	await _wait(0.3)
+	return _scene_is(path)
+
+
+## Lets the run play for `seconds`, taking the first offer of every picker.
+func _play_on(game_: Node, seconds: float) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		var picker: Variant = game_.get("picker") if is_instance_valid(game_) else null
+		if picker != null and picker.visible and not picker.closing:
+			var offers: Array = picker.offers
+			picker.select(offers[0].id if not offers.is_empty() else "")
+		await get_tree().process_frame
+
+
+func _loop() -> void:
+	# A save written by the game before it was one: the Year, the District, Upgrade
+	# Tree levels and best Rounds beside the wallet and the Nest's ranks.
+	var old := ConfigFile.new()
+	old.set_value("run", "version", 2)
+	old.set_value("run", "year", 1351)
+	old.set_value("run", "pestilence", 17)
+	old.set_value("run", "bones", 40)
+	old.set_value("run", "rounds_played", 5)
+	old.set_value("run", "district", "merchant")
+	old.set_value("run", "levels", {"rat_speed_1": 2})
+	old.set_value("run", "beaten", {"slums": true})
+	old.set_value("run", "best_stats", {"slums": {"outcry": 1.0}})
+	old.set_value("mode", "progress", {"start": 1})
+	old.save(Run.save_path)
+	Run.load_run()
+	_say("an older save loads its wallet and Nest ranks", Run.bones == 40 and Run.pestilence == 17 and int(Run.mode_progress.get("start", 0)) == 1 and Run.rounds_played == 5)
+	var played := Run.rounds_played
+	await _wait(0.5)
+	get_tree().change_scene_to_file(TITLE)
+	_say("the title opens", await _until_scene(TITLE))
+	var title: Control = get_tree().current_scene
+	var began := Time.get_ticks_msec()
+	while not title.page.ready_art and Time.get_ticks_msec() - began < 8000:
+		await get_tree().process_frame
+	await _wait(1.0)
+	await _expose("loop_00_title")
+	title.choose(0)
+	_say("Play opens a run", await _until_scene(Run.config.round_scene))
+	var round_: Node = get_tree().current_scene
+	var lives := "--loop-mortal" not in OS.get_cmdline_user_args()
+	if lives:
+		round_._rat.god_mode = true  # the film ends the run itself, from the ESC menu
+	await _play_on(round_, 6.0)
+	print("MENU loop: the Lead Rat %s after %.1f s of play" % ["is alive" if not round_._rat.is_dead else "died", round_.director.elapsed])
+	await _expose("loop_01_run")
+	var hud: Node = round_.get_node("HUD")
+	hud.open_pause()
+	await _wait(1.2)
+	await _expose("loop_02_esc")
+	var menu: Control = hud._pause
+	_say("ESC opens the gnawed pause", not lives or get_tree().paused and menu.visible)
+	menu._choose(2)
+	await _wait(0.4)
+	await _expose("loop_03_esc_armed")
+	menu._choose(2)
+	var results: Control = hud._results
+	var t0 := Time.get_ticks_msec()
+	while not results.visible and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	_say("ending the run shows the results", results.visible)
+	await _wait(1.0)
+	await _expose("loop_04_results")
+	results.skip()
+	await _wait(0.5)
+	await _expose("loop_05_results_tallied")
+	results._on_continue_pressed()
+	_say("Continue opens the Nest", await _until_scene(Run.config.nest_scene))
+	_say("the run is counted", Run.rounds_played == played + 1)
+	var saved := ConfigFile.new()
+	_say("the run is saved", saved.load(Run.save_path) == OK and int(saved.get_value("run", "rounds_played", -1)) == played + 1 and not saved.has_section_key("run", "year"))
+	await _wait(1.5)
+	await _expose("loop_06_nest")
+	get_tree().current_scene.choose("back")
+	_say("the Nest goes back to the title", await _until_scene(TITLE))
+	await _wait(1.5)
+	await _expose("loop_07_title_again")

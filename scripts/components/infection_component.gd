@@ -47,7 +47,7 @@ var struck_until := 0
 const HIT_MS := 167
 
 func _mark_hit(amount: float) -> void:
-	if amount > 0.0 and ward_left <= 0.0 and Run.mode == "endless":
+	if amount > 0.0 and ward_left <= 0.0:
 		struck_until = Time.get_ticks_msec() + HIT_MS
 		struck.emit(struck_until)
 
@@ -203,7 +203,7 @@ func _set_value(v: float) -> void:
 	value_changed.emit(value)
 	if value > 0.0 and not _was_infected:
 		_was_infected = true
-		if Run.mode == "endless" and is_inside_tree():
+		if is_inside_tree():
 			var host := get_parent()
 			if (host.is_in_group("townsfolk") or host.is_in_group("indoors")) and not host.is_in_group("crowd") and not host.is_in_group("prey"):
 				host.add_to_group("bitten_townsfolk")

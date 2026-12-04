@@ -43,7 +43,7 @@ static func bright() -> Color:
 	return INKS[current][3]
 
 
-## Shared code asks with its own colour for what the Candle and Prospect print.
+## Shared code asks with its own colour for a page not in four inks (the title, tools).
 static func mark_or(other: Color) -> Color:
 	return mark() if on else other
 

@@ -74,8 +74,8 @@ const RAT_FUR := "res://Assets/characters/swarm_rat/swarm_rat_fur.png"
 @export var pup_feed_bonus := 5.0
 @export var extra_pups_per_feed := 0
 @export var feed_seek_radius := 3.0
-## Followers only seek corpses to Feed on once the Upgrade Tree unlocks it
-## ("unlock_colony_feed"); until then only the Lead Rat Feeds.
+## Followers only seek corpses to Feed on once "unlock_colony_feed" is on
+## (--dev); until then only the Lead Rat Feeds.
 @export var colony_feed := false
 @export var feed_lead_radius := 7.0
 @export var speed_factor := 1.15
@@ -202,9 +202,8 @@ func install_nav(field: NavField) -> void:
 	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
 	_adult_mmi.custom_aabb = area
 	_pup_mmi.custom_aabb = area
-	if Run.mode == "endless":
-		_adult_mmi.multimesh.custom_aabb = area
-		_pup_mmi.multimesh.custom_aabb = area
+	_adult_mmi.multimesh.custom_aabb = area
+	_pup_mmi.multimesh.custom_aabb = area
 
 
 # ---------------------------------------------------------------------- the sim
@@ -468,8 +467,8 @@ func _apply_sim_events() -> bool:
 			h.show_bite()
 	for handle: int in ev["meals"]:
 		var corpse := instance_from_id(handle) as Node3D
-		# An unlearnt Colony only worries at the bodies; the Crowd's are gnawed away.
-		if corpse != null and (Run.mode == "endless" or colony_feed or corpse.get("eaten") != null):
+		# The Colony gnaws every body it reaches away.
+		if corpse != null:
 			Colony.take_meal(corpse)
 	for p: Vector3 in ev["maturings"]:
 		maturings += 1
@@ -582,7 +581,7 @@ func _show_mouth(delta: float) -> void:
 		sheet.name = "GorgeMouth"
 		sheet.layer = 0
 		add_child(sheet)
-		_mouth = GorgeVignette.new() if Run.mode != "endless" else load("res://scripts/modes/endless/gorge_mouth.gd").new()
+		_mouth = load("res://scripts/modes/endless/gorge_mouth.gd").new()
 		sheet.add_child(_mouth)
 	_mouth.follow(gorge_intensity, delta)
 
@@ -604,11 +603,10 @@ func on_lead_snatched(at: Vector3, way: Vector3) -> void:
 	Vfx.play(get_tree(), &"gore", at, way, 0.7)
 
 
-## The Lead Rat is hit: red cuts across the edges of the page.
+## The Lead Rat is hit. The page shows the edge facing the blow in WorldOverlay,
+## so the Colony has nothing to draw.
 func on_lead_wounded() -> void:
-	# Endless shows the edge facing the blow in WorldOverlay.
-	if _mouth != null and Run.mode != "endless":
-		_mouth.wound()
+	pass
 
 
 ## Called by Townsperson when a corpse's last meal is devoured: climax crunch + Ravenous Frenzy.
