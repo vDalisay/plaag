@@ -86,7 +86,7 @@ static func show_bar(tree: SceneTree, marks: Control) -> bool:
 	marks.ward_caption = ""
 	if not closest:
 		return false
-	marks.boss_kind = "bell_1" if closest.kind == "bell" else closest.kind
+	marks.boss_kind = "bell_roch" if closest.kind == "bell" else closest.kind
 	marks.boss_value = closest.meter.value
 	marks.boss_net = 0.0
 	var raw: float = maxf(0.0, closest.meter._raw)

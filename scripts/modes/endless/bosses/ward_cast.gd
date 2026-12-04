@@ -129,7 +129,7 @@ func tick(delta: float) -> bool:
 	if not hit:
 		hit = true
 		for mark in marks:
-			if kind == "judgement" and (UiKit.reduce_motion() or Settings.effects_level == 0):
+			if UiKit.reduce_motion() or (kind == "judgement" and Settings.effects_level == 0):
 				mark.warn(1.0)
 			else:
 				mark.burn()

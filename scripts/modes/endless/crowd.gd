@@ -457,7 +457,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.prop = "cross"
 		"ratters":
 			p.task = Person.LEAD
-			p.prop = "hunter"
+			p.prop = "stick"
 		"mob":
 			# Most beat at the rats; every seventh is after the Lead Rat itself.
 			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
