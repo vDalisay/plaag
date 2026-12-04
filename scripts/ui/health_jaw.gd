@@ -30,6 +30,7 @@ func _init() -> void:
 	middle = Vector2(110, 80)
 	reach = Vector2(96, 66)
 	cracks = true
+	gashes = [1]
 	figure_big = 1.42
 	figure_small = 0.80
 

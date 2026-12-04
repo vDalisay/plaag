@@ -10,7 +10,7 @@ const Cuts := preload("res://scripts/modes/endless/meter_cuts.gd")
 const UNIT := 2.0 / 3.0
 const FPS := 12.0
 ## The tail's middle, from the top of the page.
-const MIDDLE := 17.0
+const MIDDLE := 20.0
 ## Where the root lies, clear of the health mark and its whiskers.
 const LEFT := 142.0
 ## The number's right edge, from the page's right.
@@ -23,7 +23,7 @@ const RIM := 1.8
 ## The two prints of every part: at this many page units per part unit.
 const BIG := 0.75
 const SMALL := 0.40
-const FIGURE := 1.05
+const FIGURE := 1.25
 const SHED := [1.0, 1.0, 0.70, 0.40, 0.15, 0.0]
 const POP := [1.35, 1.25, 1.15, 1.07]
 const MOST_DROPS := 8

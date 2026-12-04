@@ -31,6 +31,8 @@ var origin := Vector2.ZERO
 var middle := Vector2(118, 107)
 var reach := Vector2(90, 80)
 var cracks := false
+## Which of the three gashes are cut at a blow.
+var gashes := [0, 1, 2]
 ## The figure's digits, in the page's units per glyph unit over UNIT.
 var figure_big := 1.9
 var figure_small := 0.92
@@ -276,7 +278,7 @@ func _crack_path(wide: float) -> String:
 	var d := -from
 	var n := d.orthogonal()
 	var out := ""
-	for i in 3:
+	for i: int in gashes:
 		var side: float = [-0.34, -0.02, 0.30][i] + 0.10 * (_rand(i, 3.0 + _blows) - 0.5)
 		var a := middle + (from * (0.86 + 0.16 * _rand(i, 5.0 + _blows)) + n * side) * reach
 		var b := a + d * reach * (float([1.05, 1.50, 0.80][i]) + 0.2 * _rand(i, 7.0 + _blows)) + n * side * 14.0
