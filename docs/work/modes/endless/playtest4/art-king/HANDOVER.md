@@ -28,7 +28,7 @@ Sheets here: `king_before.jpg`, `king_after.jpg`, `tide_before_after.jpg`, `pres
 | King, late street 420-490 s | 71 | - | 4.4 |
 
 The GPU is far under the 11.1 ms of 90 fps; the processor, shared with the other lanes and the street streaming, is what holds the numbers down. A rerun on a quiet machine should confirm the 90. The tide's drawings are cut on worker threads and inked one a frame while the awakening plays.
-The profiling run of the tide exits with an access violation (0xC0000005) after its results are written; the code before this branch does the same, so it is not from here. Films exit cleanly.
+The profiling run of the tide exits with an access violation (0xC0000005) after its results are written; the code before this branch does the same, so it is not from here. Films exit cleanly. `--endless-check` passes on the final code.
 
 Reduced motion: the tide's fur does not shake (`calm`), the king's poses hold; lower effects level halves the runners. These were read in code, not filmed.
 
@@ -36,10 +36,10 @@ Reduced motion: the tide's fur does not shake (`calm`), the king's poses hold; l
 
 - At 1,000 Adults rolling away from the reader the tide is a black wall: its mouths are beyond it and the street under it is hidden. Two crests rolling at the reader overlap into one curtain.
 - Broken flat (`crash`, `lie`) it is a black slab of fur with few marks.
-- The king's bone prints somewhat grey beyond 34 m; its ink outline was thinned (0.009) after the last film and has not been looked at since.
+- The king's bone prints somewhat grey beyond 34 m. Its ink outline was thinned (0.009) and looks better in the last film.
 - He is a little spiky along the hem, and at bulk 1.1 the crown hides his head. From behind the mouth is only a crescent.
 - Dead, he lies with his face foreshortened.
-- The king's eating was seen in the quiet-street film only.
+- The king's eating was seen in the quiet-street film only; the 13-70 m views were judged mostly in the previewer, and the Hellmouth was not filmed beside either of them.
 
 ## Seeing it without the engine
 
