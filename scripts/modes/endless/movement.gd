@@ -1,6 +1,6 @@
 extends RefCounted
-## One move belongs to the Lead Rat for this Round. Only its practice leaf
-## enters the ordinary dealer. Both hands use the existing picker.
+## One move belongs to the Lead Rat for this Round. Its Practice and Mastery
+## enter the ordinary dealer after selection. Both hands use the existing picker.
 const MOVES := {
 	"scurry": ["Scurry", "Dash through people, biting as you go.", 0.34, 5.0],
 	"burrow": ["Burrow", "Tunnel for 1.2 s, untouchable. Burst up biting.", 1.2, 8.0],
@@ -288,4 +288,3 @@ func draw_mark(hud: Control, at: Vector2) -> void:
 		Woodcut.number(hud, str(ceili(cooldown)), at, 0.54)
 	else:
 		Woodcut.draw(hud, "arrow", at, 0.58)
-

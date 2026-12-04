@@ -1,5 +1,7 @@
 # RITES · Endless playtest 4
 
+All four quests passed their failure, retreat, retry and collection checks. The six abilities completed 1,200 town traversals with no stuck landings. The open acceptance item is the 90 fps late street at 1080p.
+
 ## Movement ability
 
 At 90 seconds the Round queues a dedicated hand of three distinct movement abilities. Right-click or RB activates the one chosen. The existing picker handles mouse, keyboard and pad selection. Each choice adds two Perks to the ordinary pool. Practice cuts the original recovery by 15% per stack, up to three stacks. A second Perk improves the held move itself, up to two stacks. The arrow beside the crown means ready. During recovery the same space shows seconds remaining.
@@ -90,6 +92,8 @@ The final site renderer hides empty batches until the next live instance appears
 
 These laps presented 497 frames in 20.03 s with sites (24.81 fps) and 810 frames in 20.04 s with sites disabled (40.42 fps). The 90 fps target remains open on this machine. Run the hidden rendered Endless check with `--endless-check --rites-check --street-laps --seed=43`. Add `--without-rites` for the control. The smoke check ran in 17.56 s, the active laps in 36.51 s and the control in 35.11 s including the queue.
 
+After the final film, a six-minute watch sampled the machine 120 times. Other Godot work continued throughout and there was no 15-second quiet interval for an uncontended repeat. The gameplay and film checks are complete. A 90 fps late-street result on the combined game is still outstanding.
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.
@@ -116,4 +120,3 @@ All visible elements in this branch use existing art. The following sizes are ta
 | Gallows | Standing frame, hanging body, empty frame and fallen timber. About 3.6 m across and 3.8 m high. Yard board and broken board use the existing 120 × 136 sign canvas. |
 | Rat Altar procession | Marked approach, climb and sacrifice at the existing Adult scale. The identifying cut should survive a 400-Adult crowd. Keep the two files and visible arrival on the slab. |
 | Shared quest and reward marks | A yard boundary that reads on pale stone and among rats at radii of 5–12 m. A raised collectible impression legible at 50–70 px, with a still pose for reduced motion. |
-
