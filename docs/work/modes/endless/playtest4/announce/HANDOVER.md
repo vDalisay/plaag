@@ -1,6 +1,6 @@
 # Boss announcements: handover
 
-Branch `playtest4-announce`, on `playtest4-art-bosses` (7f8b810) and `playtest4-art-church` (c7eafdf), both merged at the end.
+Branch `playtest4-announce`, on `playtest4-art-bosses` (f94bc43) and `playtest4-art-church` (ff5e7a6), both merged at the end.
 
 ## What there is
 
@@ -30,7 +30,14 @@ Every drawing is triangles in page units, cut by a thread at 12 a second ahead o
 
 ## Checks
 
-RESULTS
+All on the hidden desktop through the runner, after the last merge unless said.
+
+- `--endless-check`: PASS, 38 checks, 0 failed, as many as the base. It never shows an announcement.
+- 1920x1080, all eight (`all-1920x1080.jpg`) and the flow (`flow.jpg`): 25 checks, all ok. On by default; behind an Awakening; an Awakening due waits for it; deaf at first; X, pad Y and the mouse tick it and it is stored; the next hunter and the next Church boss show only their cards; still off after loading, on again from Settings; a hand goes first; a real hunter sent by the spawner is announced and the street goes on.
+- Played: 3.14-3.27 s each, worst frame 16.3-17.5 ms, first drawing 46-62 ms after arrival, at most 17.6k triangles.
+- Before the last merge (the plates have not changed since): 3440x1440 (`all-3440x1440.jpg`), worst frame 17 ms but for one of 30 ms (Inquisitor, machine loaded by other lanes); 1280x720 (`all-1280x720.jpg`); reduced motion (`reduced-motion.jpg`), one print for 2.4 s and a cut.
+- Cutting a whole plate costs its thread 56-502 ms, the worst single drawing 28 ms (Archangel).
+- Not checked: a Church boss brought by the schedule in a whole night (the film calls `church.spawn`), and a real pad in the hand.
 
 ## Visual rounds
 
@@ -45,7 +52,7 @@ RESULTS
 
 - The Doctor still has more white line in him than mass, and the Executioner's struck drawing is crowded on the right, where hood, arm and hands overlap.
 - Two drawings (the Archangel's folded wings, the Piper's nearest rats) are close to lace at 720p.
-- The Archangel's plate shows her great eye, not the hooded face she now has in the street; only the weeping is shared.
+- The Archangel's plate shows her great eye, not the bare weeping face she now has in the street and on her card; the eyed white wings, the green and the tears are shared.
 - The Reliquary's wide page (21:9) leaves the outer thirds to bones and rays.
 - No sound was made for any of them.
 
