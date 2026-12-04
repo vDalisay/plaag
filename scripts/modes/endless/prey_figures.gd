@@ -7,6 +7,7 @@ extends Node3D
 
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
+const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
 const BONE := Shrouds.BONE
 const LINEN := Shrouds.LINEN
 const GREY := Shrouds.GREY
@@ -14,7 +15,7 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 ## kind -> slots for each of its poses
-const POSES := {"pigeon": 4, "hen": 5, "chick": 3, "rooster": 5, "pig": 3, "dog": 4, "cat": 4}
+const POSES := {"pigeon": 10, "hen": 7, "chick": 3, "rooster": 7, "pig": 3, "dog": 4, "cat": 4}
 const SLOTS := {"pigeon": 40, "hen": 20, "chick": 30, "rooster": 5, "pig": 6, "dog": 6, "cat": 6}
 const RATS := 24
 const FEATHERS := 90
@@ -24,6 +25,8 @@ const SQUEALS := 14
 const SQUEAL_TIME := 0.25
 
 var _instances: Dictionary[String, MultiMeshInstance3D] = {}
+## A crow's ten drawings, for whoever keeps crows (street_crows.gd).
+var crows: Array[ArrayMesh] = []
 var _pools := {}
 var _counts := {}
 var _feathers: Array[Dictionary] = []
@@ -36,11 +39,11 @@ func setup(ink: Node) -> void:
 		for pose: int in POSES[kind]:
 			var mesh: ArrayMesh
 			match kind:
-				"pigeon": mesh = _bird(ink, pose, false)
+				"pigeon": mesh = Birds.mesh(ink, Birds.small(pose, false), 0.045)
 				"chick": mesh = _chick(ink, pose)
-				"rooster": mesh = _bird(ink, pose, true, true)
+				"rooster": mesh = Birds.mesh(ink, Birds.hen(pose, true), 0.045)
 				"cat": mesh = _cat(ink, pose)
-				"hen": mesh = _bird(ink, pose, true)
+				"hen": mesh = Birds.mesh(ink, Birds.hen(pose, false), 0.045)
 				"pig": mesh = _pig(ink, pose)
 				"dog": mesh = _dog(ink, pose)
 			_batch(kind + str(pose), mesh, SLOTS[kind])
@@ -65,11 +68,19 @@ func setup(ink: Node) -> void:
 	var squeal_mesh := ArrayMesh.new()
 	var ink_cry: ShaderMaterial = ink.ink(Color.WHITE, INK, 0.035)
 	cry.commit(squeal_mesh, ink_cry)
-	_batch("squeal", squeal_mesh, SQUEALS)	# Nothing here is ever large enough to hide the Lead Rat.
+	_batch("squeal", squeal_mesh, SQUEALS)
+	for pose in 10:
+		crows.append(Birds.mesh(ink, Birds.small(pose, true), 0.05, false))
+	# Nothing here is ever large enough to hide the Lead Rat.
 	red.set_shader_parameter("window_radius", 0.0)
 	(red.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)
+	var all := {}
 	for key: String in _pools:
-		var mesh: Mesh = (_pools[key] as MultiMesh).mesh
+		all[key] = (_pools[key] as MultiMesh).mesh
+	for pose in crows.size():
+		all["crow%d" % pose] = crows[pose]
+	for key: String in all:
+		var mesh: Mesh = all[key]
 		for surface in mesh.get_surface_count():
 			var pass_material := mesh.surface_get_material(surface) as ShaderMaterial
 			while pass_material:
@@ -112,8 +123,9 @@ func place(key: String, xf: Transform3D) -> void:
 
 
 func draw(kind: String, pose: int, pos: Vector3, yaw: float, size: float, tilt := Vector3.ZERO, squash := Vector3.ONE, struck := false) -> void:
-	# Leaned back a little, so that the page sees a side and not only a spine.
-	var lean := -0.38 if kind != "rat" and pos.y < 1.0 else 0.0
+	# Leaned back a little, so that the page sees a side and not only a spine; what
+	# flies rights itself on the way up.
+	var lean := -0.38 * clampf(1.4 - pos.y * 0.6, 0.0, 1.0) if kind != "rat" else 0.0
 	var turn := Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
 	if kind == "rat":
 		# The model looks down -Z.
@@ -175,83 +187,6 @@ static func _finish(ink: Node, body: RefCounted, trim: RefCounted, width := 0.05
 	body.commit(mesh, coat)
 	trim.commit(mesh, ink.ink(Color.WHITE, INK, 0.0))
 	return mesh
-
-
-## Pigeons: standing, pecking, wings up, wings down. Hens: standing, pecking, two
-## strides with the wings half out, and puffed up. A rooster is a black hen with a
-## tail, a comb and spurs.
-static func _bird(ink: Node, pose: int, hen: bool, cock := false) -> ArrayMesh:
-	var b := Shrouds.Block.new()
-	var trim := Shrouds.Block.new()
-	var puffed := hen and pose == 4
-	var coat: Color = FUR if cock else (BONE if hen else GREY)
-	var flying := not hen and pose >= 2
-	var fat := (0.40 if puffed else 0.30) if hen else 0.22
-	var low := -0.06 if pose == 1 else 0.0
-	var h := 0.48 if hen else 0.36
-	b.tube([Vector3(0, h + 0.10 + (0.28 if hen else 0.0) - low, -0.62), Vector3(0, h + 0.08 - low, -0.36), Vector3(0, h, 0.0), Vector3(0, h + 0.06 + low, 0.26), Vector3(0, h + 0.10 + low * 2.0, 0.36)],
-		[0.05, 0.19, fat, fat * 0.8, 0.10], coat, 8)
-	# The tail is a fan of cut strips.
-	for k in 3:
-		var x := (k - 1) * 0.13
-		trim.box(Vector3(x, h + (0.34 if hen else 0.10) - low, -0.62 - 0.02 * (k % 2)), Vector3(0.11, 0.05, 0.36), Basis(Vector3.UP, -(k - 1) * 0.25) * Basis(Vector3.RIGHT, 0.75 if hen else 0.1), INK if hen or k % 2 == 0 else BONE)
-	var neck := Vector3(0, h + 0.34, 0.40)
-	if pose == 1:
-		neck = Vector3(0, 0.22, 0.66)
-	elif puffed:
-		neck = Vector3(0, h + 0.20, 0.56)
-	elif flying:
-		neck = Vector3(0, h + 0.12, 0.58)
-	b.tube([Vector3(0, h + 0.08 + low, 0.26), (Vector3(0, h + 0.10, 0.3) + neck) * 0.5 + Vector3(0, 0.02, 0.06), neck], [fat * 0.72, 0.14, 0.12], coat if hen else INK, 7)
-	if puffed or cock:
-		# The ruff stands out all round the neck.
-		for k in 9:
-			var a := TAU * k / 9.0
-			var out := Vector3(cos(a), sin(a), 0.0)
-			var from := neck.lerp(Vector3(0, h + 0.10, 0.28), 0.35) + out * 0.10
-			var wide := 0.30 if puffed else 0.17
-			b.tri(from + Vector3(-out.y, out.x, 0) * 0.09, from - Vector3(-out.y, out.x, 0) * 0.09, from + out * wide + Vector3(0, 0, -0.24), (RED if k % 2 else LINEN) if cock else (BONE if k % 2 else LINEN), neck)
-	var head := neck + Vector3(0, 0.04, 0.06)
-	b.tube([head + Vector3(0, 0, -0.14), head, head + Vector3(0, -0.01, 0.13)], [0.05, 0.16, 0.06], coat, 7)
-	var dip := Vector3(0, -0.10 if pose == 1 else -0.03, 0.30)
-	trim.tube([head + Vector3(0, -0.02, 0.10), head + dip], [0.07, 0.01], RED if hen else BONE, 4)
-	for s: float in [-1.0, 1.0]:
-		trim.gem(head + Vector3(s * 0.12, 0.05, 0.05), Vector3(s, 0.6, 0.1).normalized(), 0.055, INK if hen else RED)
-	if cock:
-		for k in 5:
-			var bend := (k - 2) * 0.16
-			trim.tube([Vector3(bend * 0.4, h + 0.20, -0.52), Vector3(bend, h + 0.80 - absf(bend), -0.86), Vector3(bend * 1.8, h + 0.46 - absf(bend), -1.26)], [0.09, 0.08, 0.015], [INK, RED, INK, LINEN, INK][k], 4)
-		for s: float in [-1.0, 1.0]:
-			trim.tube([Vector3(s * 0.11, 0.16, 0.0), Vector3(s * 0.13, 0.22, -0.20)], [0.05, 0.005], BONE, 4)
-	if hen:
-		for k in 3:
-			trim.box(head + Vector3(0, 0.17 - 0.02 * k, 0.06 - 0.11 * k), Vector3(0.10, 0.24 * (1.5 if cock else 1.0), 0.13), Basis(Vector3.RIGHT, -0.3 * k), RED)
-		trim.box(head + Vector3(0, -0.16, 0.14), Vector3(0.12, 0.20, 0.09) * (1.35 if cock else 1.0), Basis.IDENTITY, RED)
-	else:
-		trim.box(Vector3(0, h + 0.02, 0.30), Vector3(0.20, 0.10, 0.12), Basis.IDENTITY, BONE)
-	# Wings.
-	for s: float in [-1.0, 1.0]:
-		if flying or (hen and pose >= 2):
-			var up := (0.62 if pose == 2 else -0.12) if flying else (0.34 if puffed else 0.22 if (pose == 2) == (s > 0.0) else 0.02)
-			var wide := 1.05 if flying else (0.86 if puffed else 0.62)
-			var root := Vector3(s * 0.16, h + 0.14, 0.05)
-			var tip := Vector3(s * wide, h + 0.14 + up, -0.10)
-			var back := Vector3(s * wide * 0.72, h + 0.10 + up * 0.7, -0.52)
-			var rear := Vector3(s * 0.16, h + 0.10, -0.30)
-			b.quad(root, tip, back, rear, coat, Vector3(0, -2, 0))
-			b.quad(root + Vector3.DOWN * 0.04, tip + Vector3.DOWN * 0.04, back + Vector3.DOWN * 0.04, rear + Vector3.DOWN * 0.04, INK, Vector3(0, 4, 0))
-			trim.quad(tip.lerp(root, 0.1) + Vector3.UP * 0.03, tip + Vector3.UP * 0.03, back + Vector3.UP * 0.03, back.lerp(rear, 0.35) + Vector3.UP * 0.03, INK, Vector3(0, -2, 0))
-			trim.quad(root.lerp(tip, 0.45) + Vector3.UP * 0.035, root.lerp(tip, 0.55) + Vector3.UP * 0.035, rear.lerp(back, 0.55) + Vector3.UP * 0.035, rear.lerp(back, 0.45) + Vector3.UP * 0.035, BONE if not hen else INK, Vector3(0, -2, 0))
-		else:
-			b.tube([Vector3(s * fat * 0.85, h + 0.10, 0.18), Vector3(s * fat * 1.0, h + 0.08, -0.06), Vector3(s * fat * 0.6, h + 0.04, -0.46)], [0.06, 0.14, 0.02], coat, 5)
-			for k in 2:
-				trim.box(Vector3(s * (fat * 0.98 + 0.03), h + 0.17, -0.04 - 0.16 * k), Vector3(0.16, 0.06, 0.07), Basis(Vector3.BACK, s * -0.5), INK)
-	if not flying:
-		for s: float in [-1.0, 1.0]:
-			var stride := (0.16 * s if pose == 2 else -0.16 * s) if hen and pose in [2, 3] else 0.0
-			trim.tube([Vector3(s * 0.10, h - 0.14, 0.02), Vector3(s * 0.11, 0.02, 0.04 + stride)], [0.035, 0.03], RED if not hen else FUR, 4)
-			trim.box(Vector3(s * 0.11, 0.03, 0.10 + stride), Vector3(0.16, 0.04, 0.18), Basis.IDENTITY, RED if not hen else FUR)
-	return _finish(ink, b, trim, 0.045)
 
 
 ## Chicks: standing and two hops. Hardly more than a ball with a beak.

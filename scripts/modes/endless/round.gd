@@ -756,7 +756,10 @@ func _ink(chunk: Chunk) -> void:
 		mesh.material_overlay = ink
 
 func _gather_crows(chunk: Chunk) -> void:
-	var crows := preload("res://scripts/world/crows.gd").new()
+	var crows := preload("res://scripts/modes/endless/street_crows.gd").new()
+	if prey and prey.figures:
+		crows.birds = prey.figures.crows
+	crows.reduce_motion = UiKit.reduce_motion()
 	chunk.add_child(crows)
 	crows.base_count = 5
 	crows.setup(_k, chunk.bounds, chunk.chunk_seed)

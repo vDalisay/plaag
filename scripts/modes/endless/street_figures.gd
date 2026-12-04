@@ -7,6 +7,7 @@ const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
 const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
+const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
@@ -14,8 +15,8 @@ const OLD_BONE := Color("d9c69c")
 const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
-const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "great": 3, "rag": 48, "bell": 12, "hand": 8,
-	"stitch": 24, "scythe": 4, "beam": 720, "link": 64, "bone_bar": 320,
+const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "rag": 48, "bell": 12, "hand": 8,
+	"stitch": 24, "beam": 720, "link": 64, "bone_bar": 320,
 	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
@@ -33,7 +34,7 @@ func _ready() -> void:
 			"shroud0", "shroud1", "shroud2", "shroud3": mesh = Shrouds.dancer(self, Shrouds.poses()[int(key)], BONE, INK, INK, INK, 0.045)
 			"ringer0", "ringer1": mesh = Shrouds.dancer(self, Shrouds.ringers()[int(key)], BONE, INK, INK, INK, 0.045)
 			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
-			"great": mesh = Shrouds.great(self, INK, BONE, BONE, BONE, 0.06)
+
 			"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
 			"hull": mesh = Ships.hull(self)
 			"mast": mesh = Ships.mast(self)
@@ -47,7 +48,7 @@ func _ready() -> void:
 			"bell": mesh = _bell()
 			"hand": mesh = _clock_hand()
 			"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
-			"scythe": mesh = _scythe()
+
 			"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
 			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
 			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
@@ -55,6 +56,35 @@ func _ready() -> void:
 	Rats.fill(self)
 	for pose in 4:
 		_running.append("rat%d" % pose)
+	# Death is cut on other threads and inked one drawing a frame.
+	for key: String in Reaper.KEYS:
+		pool(key, ArrayMesh.new(), 3, false)
+	_death = WorkerThreadPool.add_group_task(func(i: int) -> void: _cut[i] = Reaper.prepared(Reaper.KEYS[i]), Reaper.KEYS.size(), 2, false, "Death")
+
+var _death := -1
+var _cut: Array = []
+var _inked := 0
+
+func _init() -> void:
+	_cut.resize(Reaper.KEYS.size())
+
+func _process(_delta: float) -> void:
+	if _death >= 0 and not WorkerThreadPool.is_group_task_completed(_death):
+		return
+	if _death >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_death)
+		_death = -1
+	var key: String = Reaper.KEYS[_inked]
+	pools[key].mesh = Reaper.ink(self, _cut[_inked])
+	_inked += 1
+	if _inked == _cut.size():
+		_cut.clear()
+		set_process(false)
+
+func _exit_tree() -> void:
+	if _death >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_death)
+		_death = -1
 
 ## One batch of `slots` of a mesh, drawn by place() under `key` from then on.
 func pool(key: String, mesh: Mesh, slots: int, shadow: bool) -> void:
@@ -115,25 +145,6 @@ func _timber(st: SurfaceTool, from: Vector3, to: Vector3, width: float) -> void:
 	var along := to - from
 	var up := Vector3.UP if absf(along.normalized().y) < 0.9 else Vector3.RIGHT
 	_beam(st, Vector3(width, width, along.length()), Transform3D(Basis.looking_at(along, up), (from + to) * 0.5))
-
-func _scythe() -> ArrayMesh:
-	var mesh := ArrayMesh.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_timber(st, Vector3(0, -1.2, 0), Vector3(0, 1.8, 0), 0.09)
-	st.set_material(ink(FUR, BONE, 0.09, false))
-	st.commit(mesh)
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var last := Vector3(0, 1.8, 0)
-	for i in 6:
-		var t := (i + 1) / 6.0
-		var next := Vector3(sin(t * 1.5) * 1.7, 1.8 - t * t * 0.95, 0)
-		_timber(st, last, next, lerpf(0.30, 0.07, t))
-		last = next
-	st.set_material(ink(BONE, INK, 0.06, false))
-	st.commit(mesh)
-	return mesh
 
 ## A long, arrow-tipped hand of the clock. The open centre leaves the Lead Rat
 ## exposed; the rest of it is thigh bones laid end to end.
