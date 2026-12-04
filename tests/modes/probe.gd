@@ -1,5 +1,5 @@
 ## Reproducible Phase 0 smoke, walking and frame-time measurements.
-## Launch probe.tscn with --mode, --god and --bot, --walk or --perf.
+## Launch probe.tscn with --god and --bot, --walk or --perf; it plays the one game.
 extends Node
 
 var elapsed := 0.0

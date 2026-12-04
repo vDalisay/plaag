@@ -1,5 +1,7 @@
 # Graphics and VFX pass contract
 
+> **Note (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). What this contract says about the removed Candle game (Districts, Rounds, Years, the Outcry and Decay) is history; the rest still describes the code.
+
 This pass builds on every earlier contract in `docs/dev/`; terms are in `GLOSSARY.md`.
 
 **Goal:** a District should look as rich as the style demo (`scenes/main.tscn`, `docs/preview_v4.png`), and every gameplay event should have a hand-drawn effect.

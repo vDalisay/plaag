@@ -1,16 +1,14 @@
-## Round HUD: woodcut marks with no boxes and no standing words (HUD round 6).
-## Resident: the burning Candle (top left) and the Colony's Adults (bottom left).
-## Everything else comes when it matters and leaves:
+## The run's HUD: woodcut marks with no boxes and no standing words (HUD round 6).
+## Resident: the Colony's Adults (bottom left); the Lead Rat's health stands top
+## left (hud_health.gd), Blight along the top (meter.gd). Everything else comes
+## when it matters and leaves:
 ## * the Exterminator's head and Infection gauge (top centre) while one lives;
-## * the Lead Rat's ribs under it while it is hurt (lost ones in red);
 ## * a "+N" birth pulse, and Pestilence and Bones for a moment as they change;
-## * the bell: its eye opens with each Vigilance tier, its cuts are the Outcry.
-## Endless shows no Candle (the wait for the next Exterminator runs unseen); the
-## Lead Rat's health stands top left (hud_health.gd), Blight along the top (meter.gd).
+## * the bell: its eye opens with each Vigilance tier.
 ## * Right edge: toasts (at most TOAST_MAX; repeats of a kind merge).
-## * Centre: the Round title card, the Exterminator's arrival banner and the
-##   once-a-session Surge prompt; on Round end the ResultsPanel. The `pause`
-##   action opens the PauseMenu (never after the Round has ended).
+## * Centre: the run's title card, the Exterminator's arrival banner and the
+##   once-a-session Surge prompt; at the run's end the ResultsPanel. The `pause`
+##   action opens the gnawed pause menu (menus/gnaw_menu.gd), never after the end.
 ## The WorldOverlay (bars over heads, Bite numbers, flying payouts, the boss
 ## arrow, the hit vignette) sits under the panels, unscaled; the panel root
 ## scales by Settings.hud_scale. A Lead Rat hit flashes the vignette, shakes
@@ -46,8 +44,8 @@ const TOASTS := {
 const HIT_SHAKE := 0.45
 const HITSTOP_SCALE := 0.05
 const HITSTOP_TIME := 0.06
-const WAY_OPEN := ResultsPanel.WAY_OPEN
-const CITY_YOURS := ResultsPanel.CITY_YOURS
+## The title card's second line: the year the plague came.
+const DATE_LINE := "Year of Our Lord 1347"
 
 ## Once per session (survives scene reloads).
 static var _hint_done := false
@@ -56,7 +54,6 @@ var _director: RoundDirector
 var _dev := false
 var _overlay: WorldOverlay
 var _root: Control
-var _candle: HudCandle
 var _marks: HudMarks
 var _boss: Node3D
 var _bosses_seen := {}        # instance id -> true (one banner each)
@@ -80,7 +77,7 @@ var _banner_sub: Label
 var _banner_tween: Tween
 var _card: PanelContainer
 var _card_box: VBoxContainer
-var _pause      # PauseMenu, or in Endless the gnawed half (menus/gnaw_menu.gd)
+var _pause      # the gnawed half (menus/gnaw_menu.gd)
 var _results: ResultsPanel
 var _lead: Node
 var _hitstop_on := false
@@ -163,23 +160,9 @@ func _find_lead() -> void:
 		_lead.connect("hurt", _on_lead_hurt)
 
 
-func _run() -> Node:
-	return get_node_or_null("/root/Run")
-
-
-## The DistrictDef being played (duck typed), or null.
-func _district() -> Object:
-	var run := _run()
-	if run == null or not run.has_method("current_district_def"):
-		return null
-	return run.call("current_district_def") as Object
-
-
-func _district_text(key: String, fallback: String) -> String:
-	if key == "title" and get_parent().has_method("get_round_title"):
-		return get_parent().call("get_round_title")
-	var d := _district()
-	var v: Variant = d.get(key) if d != null else null
+## The run's title (chunk_round.gd's get_round_title()), else the fallback.
+func _round_title(fallback: String) -> String:
+	var v: Variant = get_parent().call("get_round_title") if get_parent().has_method("get_round_title") else null
 	return v if v is String and v != "" else fallback
 
 
@@ -188,7 +171,6 @@ func _refresh(delta: float) -> void:
 	var d := _director if _director != null and is_instance_valid(_director) else null
 	_refresh_wallet(d)
 	_refresh_colony()
-	_refresh_candle(d)
 	_refresh_alarm(d)
 	_refresh_hint(delta)
 	_refresh_boss()
@@ -236,34 +218,12 @@ func _refresh_colony() -> void:
 	_marks.max_health = float(most) if left is float and most is float else 0.0
 
 
-## The Candle: the Round's time, or the wait for the next Exterminator.
-func _refresh_candle(d: RoundDirector) -> void:
-	_candle.known = d != null and Run.mode != "endless"
-	if not _candle.known:
-		return
-	if d.config.candle_seconds > 0.0:
-		_candle.total = maxf(1.0, d.round_length)
-		_candle.left = d.time_left
-	elif d.config.exterminator_period > 0.0:
-		var period: float = d.config.exterminator_period
-		_candle.total = period
-		_candle.left = period - fmod(d.elapsed, period)
-	else:
-		_candle.known = false
-
-
 func _refresh_alarm(d: RoundDirector) -> void:
 	if d == null:
 		return
 	var v: Variant = d.get("vigilance")
 	if v is float or v is int:
 		_marks.tier = RoundDirector.tier_of(float(v))
-	var waiting: bool = d.config.exterminator_period <= 0.0 and _bosses_seen.is_empty()
-	_marks.outcry_needed = d.outcry_deaths if waiting else 0
-	if waiting and d.outcry_count != _marks.outcry_count:
-		_marks.ring(false)
-	_marks.outcry_count = d.outcry_count
-	_marks.alarm_pinned = waiting and d.outcry >= 0.6 and not d.has_ended()
 
 
 ## "Hold to Surge", until the first Surge of the session.
@@ -299,7 +259,7 @@ func _refresh_boss() -> void:
 		return
 	_marks.ward_caption = ""
 	var inf: Node = _boss.get_node_or_null("Infection") if is_instance_valid(_boss) else null
-	var final_blow := Run.mode == "endless" and inf != null and int(inf.struck_until) > Time.get_ticks_msec()
+	var final_blow := inf != null and int(inf.struck_until) > Time.get_ticks_msec()
 	if inf == null or _round_over() or (not _living(_boss) and not final_blow):
 		_marks.boss_kind = ""
 		return
@@ -320,7 +280,7 @@ func _living(b: Variant) -> bool:
 	return is_instance_valid(b) and b is Node3D and b.get("is_beaten") != true
 
 
-## A momentary count for a mode ("wisp").
+## A momentary count (Pestilence or Bones).
 func show_count(kind: String, value: int) -> void:
 	_marks.show_count(kind, value)
 
@@ -335,13 +295,6 @@ static func vigilance_word(v: float) -> String:
 	return RoundDirector.tier_name(RoundDirector.tier_of(v))
 
 
-## "<next District> lies open" (see ResultsPanel.next_district_note()).
-func next_district_note() -> String:
-	var run := _run()
-	var cur: Variant = run.get("current_district") if run != null else null
-	return ResultsPanel.next_district_note(run, cur if cur is String else "")
-
-
 # ---------------------------------------------------------------------- events
 func _on_tier_changed(tier: int) -> void:
 	_marks.ring()
@@ -349,13 +302,10 @@ func _on_tier_changed(tier: int) -> void:
 
 
 func _on_lead_hurt(health: float) -> void:
-	if Run.mode == "endless":
-		_marks.struck(_overlay.blow_side(_lead.wound_origin, _lead.global_position))
-		_marks.health = health
-		_marks.max_health = _lead.max_health
-		_marks.wounded.emit(health, _lead.max_health)
-	else:
-		_overlay.flash_hit()
+	_marks.struck(_overlay.blow_side(_lead.wound_origin, _lead.global_position))
+	_marks.health = health
+	_marks.max_health = _lead.max_health
+	_marks.wounded.emit(health, _lead.max_health)
 	_marks.hurt()
 	GameFeel.shake_camera(get_tree(), HIT_SHAKE)
 	GameFeel.hitstop(get_tree(), HITSTOP_TIME, HITSTOP_SCALE, 2)
@@ -372,27 +322,15 @@ func _on_round_ended(reason: String) -> void:
 		_pause.close()
 	_hint_panel.visible = false
 	_marks.hide()
-	_candle.hide()
 	for control in _mode_controls:
 		control.hide()
 	var d := _director
-	var run := _run()
-	var y: Variant = run.get("year") if run != null else null
-	var cur: Variant = run.get("current_district") if run != null else null
-	var did: String = cur if cur is String else "slums"
 	var title := "The bells toll"
 	if reason == "lead_rat_died":
 		title = "The Lead Rat is dead"
-	elif reason == "exterminator_beaten":
-		var b: Node = _boss if _boss != null and is_instance_valid(_boss) else get_tree().get_first_node_in_group("exterminator")
-		title = "%s has fallen" % (boss_title(b) if b != null else _district_text("exterminator_title", "The Exterminator"))
 	var info := {
 		"title": title,
-		"district_id": did,
-		"district_title": _district_text("title", NONE),
-		"year": y if y is int else null,
-		"year_turns": run != null and run.has_method("year_turns_on") and bool(run.call("year_turns_on", reason, did)),
-		"next_note": ResultsPanel.next_district_note(run, did) if reason == "exterminator_beaten" else "",
+		"district_title": _round_title(NONE),
 	}
 	var scene := get_tree().current_scene
 	if scene and scene.has_method("configure_results"):
@@ -495,12 +433,10 @@ func show_banner(text: String, subtitle := "") -> void:
 	_banner_tween.tween_callback(_banner.hide)
 
 
-## The Risk of Rain stage card: District and Year (the Outcry bar says the rest).
+## The Risk of Rain stage card: the run's title and the year.
 func _show_title_card() -> void:
-	var run := _run()
-	var y: Variant = run.get("year") if run != null else null
-	(_card_box.get_child(0) as Label).text = _district_text("title", "The District")
-	(_card_box.get_child(1) as Label).text = "Year of Our Lord %s" % (str(y) if y is int else NONE)
+	(_card_box.get_child(0) as Label).text = _round_title("The District")
+	(_card_box.get_child(1) as Label).text = DATE_LINE
 	var obj := _card_box.get_child(2) as Label
 	obj.text = ""
 	obj.visible = false
@@ -571,11 +507,6 @@ func _build() -> void:
 	_marks = HudMarks.new()
 	_marks.name = "Marks"
 	_root.add_child(_marks)
-	_candle = HudCandle.new()
-	_candle.name = "Candle"
-	_candle.position = Vector2(8, 16)
-	_candle.visible = Run.mode != "endless"
-	_root.add_child(_candle)
 
 	_toast_layer = Control.new()
 	_toast_layer.name = "Toasts"
@@ -644,8 +575,8 @@ func _build() -> void:
 	_results = ResultsPanel.new()
 	_results.name = "Results"
 	add_child(_results)
-	# Endless pauses on the gnawed half (playtest4 menus lane).
-	_pause = preload("res://scripts/ui/menus/gnaw_menu.gd").new() if Run.mode == "endless" else PauseMenu.new()
+	# The pause menu is the gnawed half (playtest4 menus lane).
+	_pause = preload("res://scripts/ui/menus/gnaw_menu.gd").new()
 	_pause.name = "PauseMenu"
 	add_child(_pause)
 

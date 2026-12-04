@@ -42,7 +42,7 @@ const NUMBER_WINDOW := 0.35
 const NUMBER_RISE := 20.0
 const NUMBER_TIME := 0.7
 const NUMBER_MAX := 24
-## Endless prints the Lead Rat's own Bites, and others from this size (%).
+## The page prints the Lead Rat's own Bites, and others from this size (%).
 const BURST := 40.0
 const NUMBER_HEIGHT := 3.1
 const FLY_TIME := 0.6
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 			i += 1
 	var cam := get_viewport().get_camera_3d()
 	var drawing := floori(Time.get_ticks_msec() * 0.024)
-	if Run.mode != "endless" or cam == null or cam.size < 55.0 or drawing != _last_drawing:
+	if cam == null or cam.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
 
@@ -123,7 +123,7 @@ func add_bite(target: Node3D, chunk: float) -> void:
 		return
 	if not target.is_in_group("townsfolk"):
 		return  # indoors: the house shows the Bite
-	# In Endless the bars and buboes tell the rest.
+	# The bars and buboes tell the rest.
 	if not BiteComponent.lead_biting and chunk < BURST and get_tree().get_first_node_in_group("crowd_host") != null:
 		return
 	var resisted := false
@@ -333,7 +333,7 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 func _draw_bars(cam: Camera3D) -> void:
 	var view := Rect2(Vector2.ZERO, size).grow(-4.0)
 	var seen := {}
-	var group := &"bitten_townsfolk" if Run.mode == "endless" else &"townsfolk"
+	var group := &"bitten_townsfolk"
 	for n: Node in get_tree().get_nodes_in_group(group):
 		if n.is_in_group("indoors") or n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
 			continue
@@ -377,7 +377,7 @@ func _draw_bars(cam: Camera3D) -> void:
 	_bar_age = seen
 
 
-## Endless. Everyone bitten near the Lead Rat carries a bar, also through the
+## Everyone bitten near the Lead Rat carries a bar, also through the
 ## moment they seize up; the rest of a Band shares one over its middle.
 func _draw_crowd(cam: Camera3D) -> void:
 	var host := get_tree().get_first_node_in_group("crowd_host")
@@ -515,7 +515,7 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
 
 
-## Endless. What shoots from beyond the picture: a smaller arrow and its stamp,
+## What shoots from beyond the picture: a smaller arrow and its stamp,
 ## hopping while it is about to.
 func _draw_edge_marks(cam: Camera3D) -> void:
 	var host := get_tree().get_first_node_in_group("crowd_host")
@@ -549,11 +549,11 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		Woodcut.draw(self, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)
 
 
-## Beside the Candle and the two counts in the corners, not on them.
+## Beside the health mark and the two counts in the corners, not on them.
 func _clear_of_corners(tip: Vector2) -> Vector2:
 	var u := size.y
-	# In Endless the health mark and its figure stand in the first.
-	var wide := 0.41 if Run.mode == "endless" else 0.24
+	# The health mark and its figure stand in the first.
+	var wide := 0.41
 	var tall := 0.36
 	for zone: Rect2 in [Rect2(0, 0, wide * u, tall * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
 		if zone.has_point(tip):

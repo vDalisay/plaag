@@ -338,7 +338,7 @@ func _street() -> void:
 	await get_tree().create_timer(0.12, false).timeout
 	await _picture("watch_shed")
 	var resident: Townsperson = game._spawner.person_scene.instantiate()
-	resident.setup(preload("res://data/townsfolk/club_guard.tres"), null)
+	resident.setup(preload("res://data/townsfolk/club_guard.tres"))
 	game.add_child(resident)
 	resident.position = lead.position + Vector3.FORWARD * 2.8
 	var uniform := resident.is_in_group("plated_residents")

@@ -1,9 +1,9 @@
 ## The Lead Rat: the one rat the player steers. Scurries over the ground plane
 ## (move_* actions) and turns to face where it runs. It does not Bite: the
-## Colony does the killing, and the Lead Rat's own attack (Miasma) comes from
-## the Upgrade Tree. If a BiteComponent child is ever added back, it is used.
+## Colony does the killing, and the Lead Rat's own attack (Miasma) comes with
+## "unlock_miasma" (--dev). If a BiteComponent child is ever added back, it is used.
 ## With `bot_mode` it steers itself to the nearest healthy townsperson (--bot);
-## once an Exterminator is in the District it goes for it and circles it so
+## once an Exterminator is in the town it goes for it and circles it so
 ## the Colony crowds round and Bites (M6 boss tests). It dodges danger zones
 ## about to strike (M6b), standing in for a human who dodges.
 ## It Feeds when it stands (nearly) still on a corpse, breeding a Pup per meal.
@@ -67,7 +67,7 @@ const MODEL_SCALE := 1.54
 @export var turn_rate := 16.0
 @export var visual_scale := MODEL_SCALE
 @export var bot_mode := false
-## Health pool (Upgrade Tree "lead_health"); hits take their damage from it.
+## Health pool (Run.stat "lead_health"; Endless sets its own); hits take their damage from it.
 @export var max_health := 6.0
 ## Seconds of invulnerability after a hit.
 @export var invulnerable_time := 0.8
@@ -75,9 +75,9 @@ const MODEL_SCALE := 1.54
 @export var god_mode := false
 ## Below this speed (u/s) the Lead Rat counts as standing still for Feeding.
 @export var feed_max_speed := 0.6
-## Upgrade Tree "Feed on Touch": Feed instantly on touching a corpse, without stopping.
+## "unlock_feed_touch" (--dev): Feed instantly on touching a corpse, without stopping.
 var feed_on_touch := false
-## Miasma, the Lead Rat's own attack (Upgrade Tree; set by the District).
+## Miasma, the Lead Rat's own attack ("unlock_miasma"; set by district.gd).
 var miasma_unlocked := false
 var miasma_radius := 3.0
 var miasma_strength := 12.0
@@ -240,8 +240,8 @@ func _build_eyes() -> void:
 
 
 func _update_eyes(delta: float) -> void:
-	# Endless hides the rig's eyes when its cut figure takes over.
-	if _eye_mat == null or (Run.mode == "endless" and not _eye_nodes[0].visible):
+	# The rig's eyes hide when its cut figure takes over.
+	if _eye_mat == null or not _eye_nodes[0].visible:
 		return
 	_eye_t += delta
 	var prog := eye_charge()
@@ -357,7 +357,7 @@ func _physics_process(delta: float) -> void:
 	_update_miasma(delta)
 
 
-## Miasma (Upgrade Tree): every `miasma_interval` s a ring rushes out from the
+## Miasma ("unlock_miasma"): every `miasma_interval` s a ring rushes out from the
 ## Lead Rat to `miasma_radius` over MIASMA_SWEEP s. Each person it passes takes
 ## `miasma_strength` Infection once per pulse; Exterminators take it at their
 ## reduced gain (InfectionComponent.gain_multiplier, chunk_multiplier).
@@ -685,9 +685,9 @@ func _update_feeding(speed: float, delta: float) -> void:
 	var c := _get_colony()
 	var corpse: Node3D = null
 	if c and (speed < feed_max_speed or (feed_on_touch and _breed_left <= 0.0)):
-		corpse = c.find_corpse(global_position, 3.5 if Run.mode == "endless" and speed < feed_max_speed else 1.0)
+		corpse = c.find_corpse(global_position, 3.5 if speed < feed_max_speed else 1.0)
 	_gorged_left = maxf(0.0, _gorged_left - delta)
-	if corpse != null and speed >= feed_max_speed and Run.mode == "endless":
+	if corpse != null and speed >= feed_max_speed:
 		_snatch(c, corpse)
 		corpse = null
 	if corpse == null:
@@ -718,7 +718,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 	if _breed_left > 0.0:
 		return
 	_feed_left -= delta
-	if _feed_left <= 0.0 or (feed_on_touch and Run.mode != "endless"):
+	if _feed_left <= 0.0:
 		_feed_left = c.feed_time
 		if Colony.take_meal(corpse):
 			_breed_left = c.breed_cooldown
@@ -726,9 +726,8 @@ func _update_feeding(speed: float, delta: float) -> void:
 			if feed_on_touch:
 				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
 			_breed(c)
-			if Run.mode == "endless":
-				for meal in c.call("gorge_near", global_position, corpse):
-					_breed(c)
+			for meal in c.call("gorge_near", global_position, corpse):
+				_breed(c)
 
 
 ## A mouthful torn off in passing: a bite, a little blood, and the litter. Only
@@ -824,8 +823,6 @@ func hit(damage := 1.0, _origin := Vector3.INF, _cause := "") -> void:
 		return
 	health = maxf(health - damage, 0.0)
 	_flash_ring()
-	if Run.mode != "endless":
-		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.94, 0.84), 0.20)
 	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3, GameFeel.Stop.WOUND)
 	var c := _get_colony()
 	if c:
@@ -862,7 +859,7 @@ func _update_invulnerable(delta: float) -> void:
 	if _invulnerable_left <= 0.0:
 		return
 	_invulnerable_left = maxf(_invulnerable_left - delta, 0.0)
-	_visual.visible = Run.mode == "endless" or UiKit.reduce_motion() or _invulnerable_left <= 0.0 or fmod(_invulnerable_left, 0.12) > 0.05
+	_visual.visible = true
 
 
 ## Squashes flat on the spot. The tween keeps running while the Round-end

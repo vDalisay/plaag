@@ -30,7 +30,6 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 
 | Thing | Where | How it moves |
 |---|---|---|
-| Burning Candle | `scripts/ui/hud_candle.gd` | Height is seconds left. Drips spill from set heights, run down and set; the pool widens; five flame drawings at 12 fps; low and red in the last 12 s; smoke at zero; regrows in 0.7 s. |
 | Contextual marks | `scripts/ui/hud_marks.gd` | A value shows when it changes, pops (`1 + amount * v * v`), holds 2-3 s, goes in 0.45 s. Ribs under the Lead Rat only when hurt (not in Endless). |
 | Picker, in | `scripts/modes/endless/picker*.gd` | Street slows 0.14 s, the heap of rats surges with overshoot by 0.26 s, leaves land staggered by 0.51 s, a Rare leaf gets a second red strike. |
 | Picker, pick | same | Struck (one frame inverted), bite holes grow over it (`shaders/ui/picker_print.gdshader`), rats climb it, scraps run to the Lead Rat; 0.26 s to the effect, 0.78 s in all. Others sink or drop. Reroll rips the leaf along a noisy line. |
@@ -41,7 +40,7 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Landmark falls | same | Slides in at 1, .4, -.06, 0; the stamped building cracks at .55 s; out in .34; 2.6 s in all. |
 | Chain tier | same | One skull per pose in a row above the number (`chain_marks.gd`, `height`), rays from tier four, 1.5 s. |
 | Lead Rat dies | same | Three black frames with a burst, red cuts at .25 s and every .12 after, the crown hops off (.62), 1.7 s, and only then the results. |
-| Gorging mouth | `scripts/modes/endless/gorge_mouth.gd` (Endless), `scripts/vfx/gorge_vignette.gd` | Endless: ten cut gums with their teeth from corners, middle and edges, four rats that chew behind them, ropes of blood that gather, stretch, tear and fall over 16 poses; a bite snaps all inwards through 1, .62, .2, -.12, 0; out in .45 s. Elsewhere 19 teeth a jaw. CanvasLayer 0, under the HUD. |
+| Gorging mouth | `scripts/modes/endless/gorge_mouth.gd` (extends `scripts/vfx/gorge_vignette.gd`) | Ten cut gums with their teeth from corners, middle and edges, four rats that chew behind them, ropes of blood that gather, stretch, tear and fall over 16 poses; a bite snaps all inwards through 1, .62, .2, -.12, 0; out in .45 s. CanvasLayer 0, under the HUD. |
 | Health mark | `scripts/ui/hud_health.gd`, `health_jaw.gd`, `health_parts.gd` | Endless, upper left. An icon: a puppet on 12 fps poses. Idle: breath every 40 drawings, a blink. Bite: 5 drawings. Struck: ink and red exchanged for one drawing, jolt of five along the blow, the jaw flies open, gashes, a tooth and two drops fly 0.75 s. Heals by thirds of a point. Last point: ink and red stay exchanged, the jaw hangs. Reduced motion: held. |
 | Blight tail | `scripts/modes/endless/meter.gd`, `meter_cuts.gd` | Endless, along the top. Grows ring by ring toward the level's number; a slow wave runs to its tip at 12 fps. A level: red for two drawings, shed back in four, grows again; the number pops. Reduced motion: still, red held a quarter second. |
 | Wound | `scripts/ui/wound_rim.gd` | `HudMarks.struck(from_dir)`: cuts in from the page's edge nearest the blow, five drawings, gone in 0.42 s; from nowhere, a nick in every edge. |

@@ -1,5 +1,7 @@
 # M5 integration contract (Escalation: Year and Vigilance)
 
+> **Superseded (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). This document describes the removed Candle game (Districts, Rounds, the Candle, Years, the Outcry, the Upgrade Tree and the Scroll Map) and is kept as history; the last code with it is the git tag `pre-one-game-removal`.
+
 This builds on the M1–M4 contracts in `docs/dev/`, which all still hold. Terms are defined in `GLOSSARY.md`, and
 the design is in `docs/game_concept.md` under "Escalation (Risk of Rain style)".
 

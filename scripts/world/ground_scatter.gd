@@ -1,5 +1,5 @@
 ## Ground dressing for a District (graphics pass B.1): breaks up the bare mud
-## and the paving by District and Year stage. Everything is a static
+## and the paving by look stage. Everything is a static
 ## MultiMesh (one draw call per kind) or, for the few planters, prop-kit parts
 ## the District's MeshBatcher merges. Visual only: no collision, no blockers,
 ## its own RNG, and it keeps off door points and gates.
@@ -84,7 +84,7 @@ func build(info: Dictionary) -> void:
 		_line_tufts(f[0], f[1], float(_look["tufts"]) * 1.4)
 	if _chunk:
 		# Grass and gravel collect in small pockets off the wheel tracks.
-		# Reuse the wall and stone batches across the three Year looks.
+		# Reuse the wall and stone batches across the three look stages.
 		for i in range(19 - stage * 3):
 			var p := _spot(streets, 0.45, true)
 			var offset := p - (_d.get("origin") as Vector3)

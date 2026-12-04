@@ -1,5 +1,7 @@
 # Plaag: prototype build plan
 
+> **Superseded (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). This document describes the removed Candle game (Districts, Rounds, the Candle, Years, the Outcry, the Upgrade Tree and the Scroll Map) and is kept as history; the last code with it is the git tag `pre-one-game-removal`.
+
 This plan builds the first playable prototype described in
 [game_concept.md](game_concept.md). Words in capitals (Round, Colony, Infection,
 Vigilance, …) are defined in [GLOSSARY.md](../GLOSSARY.md).

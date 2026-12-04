@@ -1,10 +1,10 @@
 ## A Scrap lying in the street: a crumb (1 Pestilence), a bone scrap (1 Bones)
-## or, now and then, a trinket (a bigger mix of both). Fixed values, never
-## scaled by the Upgrade Tree, so they matter most in the first Rounds.
+## or, now and then, a trinket (a bigger mix of both). Fixed values, so they
+## matter most early in a run.
 ## Once the Lead Rat comes within `pickup_radius` it drifts to it, faster as it
 ## nears, and is taken on contact: the RoundDirector pays it (add_scrap, which
 ## emits `payout`, so the HUD's flying wallet icons work) and a brief ink glint plays.
-## The District places them with the Round seed (Run.round_seed()).
+## The town places them with the run's seed (Run.round_seed()).
 class_name Scrap
 extends Node3D
 

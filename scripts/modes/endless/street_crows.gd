@@ -1,5 +1,5 @@
 extends "res://scripts/world/crows.gd"
-## The crows of Endless, in its own cut: the Candle's birds in all they do, drawn from
+## The crows of Endless, in its own cut: crows.gd's birds in all they do, drawn from
 ## ten held drawings (bird_meshes.gd) instead of a body with two stiff wings.
 
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")

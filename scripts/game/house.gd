@@ -33,8 +33,8 @@ var residents: Array[Node3D] = []            # townsfolk whose home is this hous
 var occupants: Array[Node3D] = []            # townsfolk currently inside
 ## The visual root built by Props.house() (squashed by the cutaway).
 var visual: Node3D
-## Build order in the District layout (0..n-1), the same every time a layout
-## seed is built; Run.best_dead_houses stores these.
+## Build order in its street's layout (0..n-1), the same every time a layout
+## seed is built.
 var index: int
 
 ## It lies flat: a floor and some timbers that everybody walks over (Endless).

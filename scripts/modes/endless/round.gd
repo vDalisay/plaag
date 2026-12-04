@@ -100,7 +100,6 @@ var ink_drain := 0.0
 var _ink_page: ShaderMaterial
 
 func _enter_tree() -> void:
-	Run.select_mode("endless")
 	_use_four_inks()
 	$Camera3D.swarm_view = true
 	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
@@ -793,7 +792,6 @@ func _gather_crows(chunk: Chunk) -> void:
 
 func configure_results(result: Dictionary, info: Dictionary) -> void:
 	church.record(result, info)
-	info.show_outcry = false
 	info.district_title = "Endless"
 	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
@@ -832,9 +830,9 @@ func _fill_perk_summary() -> void:
 		break
 
 
-## Gives Endless its own copy of the page material (so Candle and Prospect keep
-## theirs) and turns on the four-ink pass. Runs before the District grabs the
-## material in _ready, so Decay and ambient write to this copy.
+## Gives the run its own copy of the page material (the shared one stays
+## untouched) and turns on the four-ink pass. Runs before district.gd grabs the
+## material in _ready.
 ## Dev flag (after `--`): --fourth-ink=RRGGBB tries another fourth ink.
 func _use_four_inks() -> void:
 	var overlay := get_node_or_null("Camera3D/ParchmentOverlay") as MeshInstance3D

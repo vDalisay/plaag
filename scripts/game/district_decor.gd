@@ -1,5 +1,5 @@
-## Year visual stages (M7): the decoration a District gets on top of its
-## layout, so the player sees the town clean itself up over the Years.
+## Look stages (M7): the decoration a street gets on top of its layout, from
+## the poor town (0) to the cleaned-up one (2); streets vary their own.
 ##   0  mud: dark puddles, refuse heaps, open drains, boarded windows,
 ##      grimy walls, a neglected well without its roof.
 ##   1  fewer puddles, one stone-lined drain, the well cleaned (roof, bucket),

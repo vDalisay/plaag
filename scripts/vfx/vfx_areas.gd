@@ -137,9 +137,8 @@ func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, sty
 
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
 	_look(tree)
-	var endless := Run.mode == "endless"
 	for s: AreaSheet in [_marks, _cuts, _warnings]:
-		s.set_endless(endless)
+		s.set_endless(true)
 	_spent = _marks.run(dt, _view, 0.0, MOST, EnemyInk.on, _held.size())
 	for h in _held:
 		_marks.put(h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3], h[2])
@@ -156,7 +155,7 @@ func _look(tree: SceneTree) -> void:
 	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL or absf(cam.global_basis.z.y) < 0.1:
 		_view = Rect2()
 		return
-	_warning_scale = cam.size / 24.85 if Run.mode == "endless" else 1.0
+	_warning_scale = cam.size / 24.85
 	var eye := cam.global_position - cam.global_basis.z * (cam.global_position.y / cam.global_basis.z.y)
 	var pane := Vector2(tree.root.get_viewport().get_visible_rect().size)
 	var across := Vector2(cam.size * pane.x / maxf(1.0, pane.y), cam.size / absf(cam.global_basis.z.y))
