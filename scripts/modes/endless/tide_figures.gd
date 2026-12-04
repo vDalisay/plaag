@@ -1,24 +1,29 @@
 extends Node3D
 ## The breaker on the page: one block of tide_meshes.gd for each crest, twelve
 ## drawings a second, and the Colony's own rats running into it and home again.
+## A wave is known by its profile, so the page always sees it: the picture stands on
+## the ground it sweeps, its foot at the near edge, and curls the way it rolls.
 const Meshes := preload("res://scripts/modes/endless/tide_meshes.gd")
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const RAT := preload("res://shaders/ink/ink_tide_rat.gdshader")
 const RAT_RIM := preload("res://shaders/ink/ink_tide_rat_rim.gdshader")
 const SLOTS := 2048
 const CRESTS := 3
-const HANDS := 2
+const PRINTS := 13 + Meshes.FLAT        # its drawings from its side, then from behind
 const RIM := 0.05
 ## It is drawn higher than it is, and laid back, so that the page sees its face.
 const TALL := 1.15
 const LAID := 0.62
+const LONG := 0.52
 
 var _fur: Array[ShaderMaterial] = []
 var _ground: ImageTexture
 var _count := 0
 var _runners: MultiMesh
-var _waves: Array[MultiMesh] = []       # every drawing, and then every one of them mirrored
+var _waves: Array[MultiMesh] = []       # every print, and then every one of them mirrored
 var _hand := 1.0
+var _along := true                      # it rolls across the page, not up or down it
+var _behind := false
 var _cuts := []
 var _task := -1
 var _inked := 0
@@ -36,8 +41,9 @@ func setup() -> void:
 		ink.set_shader_parameter("lift", Rats.LIFT)
 		(ink.next_pass as ShaderMaterial).set_shader_parameter("lift", Rats.LIFT)
 		_inks.append(ink)
-	_cuts.resize(Meshes.DRAWINGS.size())
-	_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _cuts[k] = Meshes.both(k), _cuts.size())
+	_cuts.resize(PRINTS)
+	_task = WorkerThreadPool.add_group_task(func(k: int) -> void:
+		_cuts[k] = Meshes.both(k % Meshes.DRAWINGS.size(), k >= Meshes.DRAWINGS.size()), PRINTS)
 
 
 func _exit_tree() -> void:
@@ -47,7 +53,7 @@ func _exit_tree() -> void:
 
 ## Inks one drawing a frame. Says whether all of them are there.
 func ready_to_print() -> bool:
-	if _inked == HANDS * Meshes.DRAWINGS.size():
+	if _inked == 2 * PRINTS:
 		return true
 	if _task >= 0:
 		if not WorkerThreadPool.is_group_task_completed(_task):
@@ -55,15 +61,15 @@ func ready_to_print() -> bool:
 		WorkerThreadPool.wait_for_group_task_completion(_task)
 		_task = -1
 	var mesh := ArrayMesh.new()
-	var of := _inked % Meshes.DRAWINGS.size()
+	var of := _inked % PRINTS
 	var side := 0 if _inked == of else 3
 	for k in 3:
 		_cuts[of][side + k].commit(mesh, _inks[k])
 	_waves.append(_batch(mesh, CRESTS))
 	_inked += 1
-	if _inked == HANDS * Meshes.DRAWINGS.size():
+	if _inked == 2 * PRINTS:
 		_cuts.clear()
-	return _inked == HANDS * Meshes.DRAWINGS.size()
+	return _inked == 2 * PRINTS
 
 
 func _batch(mesh: Mesh, capacity: int) -> MultiMesh:
@@ -127,10 +133,8 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 	for mm in _waves:
 		mm.visible_instance_count = 0
 	_stands.clear()
-	var turn := Basis(Vector3.UP, atan2(-heading.x, -heading.z))
-	# Rolling at the reader it would be all back of the head: it rears higher.
-	var rears := TALL + 0.20 * maxf(0.0, heading.z)
-	# Its great crest is at the end towards the reader, where its hook is seen.
+	_along = absf(heading.x) > (0.4 if _along else 0.6)
+	_behind = not _along and heading.z < 0.0
 	if absf(heading.x) > 0.25:
 		_hand = signf(heading.x)
 	# Its fur heaves and its rats snap on every second drawing.
@@ -147,7 +151,7 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 		if c.m < 0.12:
 			continue
 		var n := _drawing(c, shake)
-		var mm := _waves[n + (0 if _hand > 0.0 else Meshes.DRAWINGS.size())]
+		var mm := _waves[n + (Meshes.DRAWINGS.size() if _behind and n < Meshes.FLAT else 0) + (0 if _hand > 0.0 else PRINTS)]
 		# It rises out of the street, and runs out into it again.
 		var full := lerpf(0.45, 1.0, smoothstep(0.1, 0.9, c.m))
 		var swell := 1.0
@@ -155,8 +159,11 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 			swell = clampf(float(c.up) / float([0.34, 0.70, 1.0][n]), 0.35, 1.15)
 		elif going:
 			swell = maxf(0.15, c.m)
-		var b := Basis(turn.x * w / Meshes.SPAN * full, Vector3(0, 1, -LAID) * h * rears * swell, turn.z * h * lerpf(0.6, 1.0, full))
-		var xf := Transform3D(b, at + heading * float(c.front))
+		var xf := _stand(heading, w, h, n >= Meshes.FLAT)
+		# One that follows is printed behind the one before it.
+		xf.origin += at + heading * float(c.front) + Vector3(0, 0.88, 0.47) * 0.08 * wide * (crests.size() - 1 - k)
+		xf.basis.x *= full
+		xf.basis.y *= swell
 		mm.set_instance_transform(mm.visible_instance_count, xf)
 		mm.visible_instance_count += 1
 		_stands.append([xf, n])
@@ -171,15 +178,31 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 	_runners.visible_instance_count = (_count if Settings.effects_level > 0 else _count / 2) if gathering else 0
 
 
-## Where somebody it has taken lies on it: across the back of the lip, half sunk.
-func berth(person: Vector3, id: int) -> Transform3D:
+## A crest `w` wide and `h` high on its own ground.
+func _stand(heading: Vector3, w: float, h: float, flat: bool) -> Transform3D:
+	if flat:
+		var turn := Basis(Vector3.UP, atan2(-heading.x, -heading.z))
+		# Thrown away from the reader its arches would stand up like fingers.
+		var low := lerpf(1.0, 0.55, maxf(0.0, -heading.z))
+		return Transform3D(Basis(turn.x * w / Meshes.SPAN, Vector3(0, 1, -LAID) * h * TALL * low, turn.z * h), Vector3.ZERO)
+	var face := Vector3(0, 0.88, 0.47)
+	if _along:
+		# Aslant it would lie down on its back: it keeps most of its feet under it.
+		var way := Vector3(heading.x, 0, heading.z * 0.35).normalized()
+		var m := signf(way.x)
+		var up := Vector3(way.z * m, 0, -way.x * m)
+		return Transform3D(Basis(way * LONG * w * m, up * 0.72 * w + Vector3.UP * 0.15 * w, face * 0.6 * w), up * -0.45 * w - way * 0.33 * w)
+	var u := w / 2.3
+	var s := 1.0 if heading.z > 0.0 else -1.0
+	return Transform3D(Basis(Vector3(heading.z * s, 0, -heading.x * s * 0.35).normalized() * u, Vector3(0, 1, -LAID) * u, face * u), Vector3.ZERO)
+
+
+## Where somebody it has taken lies on it: in the body of it, half sunk.
+func berth(_person: Vector3, id: int) -> Transform3D:
 	if _stands.is_empty():
 		return Transform3D(Basis(), Vector3.INF)
 	var xf: Transform3D = _stands[0][0]
-	var row: Array = Meshes.DRAWINGS[_stands[0][1]]
 	var mirror := Transform3D(Basis.from_scale(Vector3(_hand, 1, 1)), Vector3.ZERO)
-	var s := clampf((xf.affine_inverse() * person).x * _hand / (Meshes.SPAN * 0.5), -0.9, 0.9)
 	var luck := fposmod(id * 0.618034, 1.0)
-	var u := 4.4 + 2.4 * luck
-	var spot := xf * mirror * (Meshes.place(Meshes.SHAPES[row[0]], s, u, row[1]) + Meshes.normal(Meshes.SHAPES[row[0]], s, u, row[1]) * 0.03)
+	var spot := xf * mirror * (Meshes.place(_stands[0][1], 0.25 + 0.55 * luck, 0.2 + 0.7 * fposmod(id * 0.381966, 1.0)) + Vector3(0, 0, 0.02))
 	return Transform3D(Basis.from_euler(Vector3(0.5 * luck, TAU * luck, 0.4)).scaled(Vector3.ONE * 1.35), spot)
