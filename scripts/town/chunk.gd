@@ -106,7 +106,7 @@ func warm_merchant_front() -> void:
 	MeshBatcher.merge(model)
 	var parts: Array = []
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if kept.y and mi.material_override in kit.roof_slates():
+		if mi.material_override in kit.roof_slates():
 			parts.append([_slated(mi.mesh, info.pitch), _slate_ink()])
 		else:
 			parts.append([mi.mesh, mi.material_override])
