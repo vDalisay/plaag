@@ -931,7 +931,10 @@ func _fly(pos: Vector3, velocity: Vector3, yaw: float, size: float, drawing: int
 			pos.y += float(Birds.RISE[pose - Birds.UP]) * size * smoothstep(0.1, 0.6, pos.y)
 		# It rolls into the turn, a notch at a time.
 		tilt.z = snappedf(clampf(-bank * 0.85, -0.75, 0.75), 0.15)
-	if pose != Birds.FLARE:
+	if down and pose == Birds.LEVEL:
+		# Braking: the body stands up against the stroke.
+		tilt.x = -0.7
+	elif pose != Birds.FLARE:
 		tilt.x = snappedf(clampf(-velocity.y * 0.075, -0.40, 0.25), 0.1)
 	figures.draw("pigeon", pose, pos, yaw, size * (1.0 + 0.05 * pos.y), tilt)
 

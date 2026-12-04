@@ -57,7 +57,7 @@ static func _way(side: float, up: float, back: float) -> Vector3:
 
 
 ## One open wing from its shoulder. `turn` is how the body lies.
-static func _wing(b: RefCounted, trim: RefCounted, at: Vector3, turn: Basis, side: float, pose: Array, arm: float, hand: float, chord: float, coat: Color, tips: Color, bar: Color) -> void:
+static func _wing(b: RefCounted, trim: RefCounted, at: Vector3, turn: Basis, side: float, pose: Array, arm: float, hand: float, chord: float, coat: Color, tips: Color, bar: Color, under := INK) -> void:
 	var first := turn * _way(side, pose[0], pose[1])
 	var wrist := at + first * arm
 	var back := turn * Vector3(side * 0.10, -0.06, -1.0)
@@ -71,7 +71,7 @@ static func _wing(b: RefCounted, trim: RefCounted, at: Vector3, turn: Basis, sid
 	if up.dot(turn * Vector3.UP) < 0.0 and float(pose[0]) < 1.2:
 		up = -up
 	var elbow := at.lerp(wrist, 0.5) + back * (chord * 1.02)
-	_slab(b, at.lerp(wrist, 0.5), [at, wrist, inner, elbow, root_back, at], up, [coat, coat, coat, coat, coat], INK)
+	_slab(b, at.lerp(wrist, 0.5), [at, wrist, inner, elbow, root_back, at], up, [coat, coat, coat, coat, coat], under)
 	# Two bars across the arm.
 	var mid := at.lerp(wrist, 0.55)
 	var over := up * 0.036
@@ -93,7 +93,7 @@ static func _wing(b: RefCounted, trim: RefCounted, at: Vector3, turn: Basis, sid
 	points.append(inner)
 	tones.append(coat)
 	var lift := (turn * _way(side, float(pose[2]) + PI * 0.5, 0.0)).normalized()
-	_slab(b, wrist + turn * _way(side, pose[2], lie + 0.45 * open) * hand * 0.22, points, lift, tones, INK)
+	_slab(b, wrist + turn * _way(side, pose[2], lie + 0.45 * open) * hand * 0.22, points, lift, tones, under if under != INK and float(pose[2]) > 0.0 else INK)
 
 
 ## A folded wing: a blade laid along the side, its tip over the root of the tail.
@@ -108,6 +108,9 @@ static func _folded(b: RefCounted, trim: RefCounted, body: Vector3, turn: Basis,
 	for k in 2:
 		var at := body + turn * Vector3(side * fat * (1.10 - 0.10 * k), 0.12, -0.06 - 0.16 * k) + out * 0.045
 		trim.quad(at + turn * Vector3(-side * 0.09, 0.07, 0.05), at + turn * Vector3(-side * 0.08, 0.06, -0.02), at + turn * Vector3(side * 0.05, -0.10, -0.06), at + turn * Vector3(side * 0.04, -0.10, -0.02), bar, at - out)
+	if coat == GREY:
+		# A pigeon's shoulder is the palest of it: one wedge along the blade.
+		trim.quad(body + turn * Vector3(side * fat * 0.78, 0.20, 0.22), body + turn * Vector3(side * fat * 1.16, 0.13, 0.06), body + turn * Vector3(side * fat * 1.10, 0.12, -0.12), body + turn * Vector3(side * fat * 0.86, 0.20, -0.02), LINEN, body)
 	trim.tri(body + turn * Vector3(side * fat * 0.72, 0.15, -0.34), body + turn * Vector3(side * fat * 0.60, 0.02, -0.36), body + turn * Vector3(side * 0.03, 0.14, -0.44 - long), tip, body)
 
 
@@ -147,8 +150,8 @@ static func small(pose: int, crow: bool) -> Array:
 	var breast := body + turn * Vector3(0, 0.02, 0.22)
 	b.tube([breast, breast.lerp(head, 0.55) + turn * Vector3(0, 0, 0.05), head], [fat * 0.80, 0.135, 0.11], neck_ink, 6)
 	var look := Basis(Vector3.UP, -0.8 if pose == LOOK else 0.0) * Basis(Vector3.RIGHT, 0.95 if pose == PECK else (0.35 if pose == FLARE else 0.12))
-	b.tube([head + look * Vector3(0, 0.01, -0.13), head + look * Vector3(0, 0.02, 0.0), head + look * Vector3(0, -0.01, 0.13)], [0.04, 0.135, 0.06], coat if not crow else INK, 6)
-	trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.30 if not crow else 0.32)], [0.065, 0.055 if crow else 0.04, 0.01], GREY if crow else BONE, 4)
+	b.tube([head + look * Vector3(0, 0.01, -0.13), head + look * Vector3(0, 0.02, 0.0), head + look * Vector3(0, -0.01, 0.13)], [0.05, 0.15, 0.07], INK, 6)
+	trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.32)], [0.07, 0.055, 0.01], GREY if crow else BONE, 4)
 	for s: float in [-1.0, 1.0]:
 		trim.gem(head + look * Vector3(s * 0.105, 0.05, 0.05), (look * Vector3(s, 0.6, 0.1)).normalized(), 0.042, RED)
 	if crow:
@@ -158,7 +161,8 @@ static func small(pose: int, crow: bool) -> Array:
 			var to := body + turn * Vector3(line[3], float(line[4]) + 0.02, line[5])
 			trim.tri(from + Vector3(float(line[6]), 0, 0), from - Vector3(float(line[6]), 0, 0), to, BONE, body)
 	else:
-		# The collar, the one bright place on it.
+		# The collar and the rump, the bright places on it.
+		trim.quad(body + turn * Vector3(-0.10, 0.185, -0.26), body + turn * Vector3(0.11, 0.185, -0.22), body + turn * Vector3(0.06, 0.13, -0.50), body + turn * Vector3(-0.07, 0.13, -0.47), BONE, body)
 		var ring := breast.lerp(head, 0.45) + turn * Vector3(0, 0, 0.10)
 		trim.quad(ring + Vector3(-0.15, 0.0, -0.02), ring + Vector3(-0.02, 0.0, 0.10), ring + Vector3(0.13, 0.03, 0.0), ring + Vector3(0.0, -0.07, 0.09), BONE, breast - turn * Vector3(0, 0, 0.2))
 	var fan: float = {GLIDE: 0.62, FLARE: 1.15, DOWN: 0.5, LEVEL: 0.42, UP: 0.34}.get(pose, 0.22)
@@ -166,7 +170,14 @@ static func small(pose: int, crow: bool) -> Array:
 	for s: float in [-1.0, 1.0]:
 		if pose == CROUCH or flying:
 			var shoulder := body + turn * Vector3(s * 0.14, 0.11, 0.12)
-			_wing(b, trim, shoulder, turn, s, WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK)
+			_wing(b, trim, shoulder, turn, s, WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK, INK if crow else LINEN)
+			if not crow:
+				# The same pale wedge, on the open arm.
+				var out := turn * _way(s, WINGS[pose][0], WINGS[pose][1])
+				var back := turn * Vector3(s * 0.10, -0.06, -1.0)
+				var lie := out.cross(back) * s
+				lie = lie.normalized() * (0.045 if lie.dot(turn * Vector3.UP) >= 0.0 else -0.045)
+				trim.quad(shoulder + out * 0.05 + lie, shoulder + out * 0.40 + lie, shoulder + out * 0.33 + back * 0.25 + lie, shoulder + out * 0.06 + back * 0.17 + lie, LINEN, shoulder - lie)
 		else:
 			_folded(b, trim, body, turn, s, fat, 0.30 if not crow else 0.36, coat, INK, BONE if crow else INK)
 	# Legs: straight under it, bent to spring, or reaching for the street.

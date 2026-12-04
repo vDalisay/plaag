@@ -69,6 +69,9 @@ func _process(delta: float) -> void:
 	cam.max_swarm_zoom = 0.0
 	cam.distance = _view / (2.0 * tan(deg_to_rad(cam.fov_deg) * 0.5))
 	cam._cur_distance = cam.distance
+	if _scene in ["reap", "walk"] and game.effects.arms.titan._death.is_finite():
+		# The page is turned to Death.
+		cam.global_position += (_middle() - game._rat.position) * Vector3(1, 1, 1)
 	if game.director.elapsed < 2.0 or game.picker.visible or game.awakening.playing() or _busy:
 		return
 	if game.director.has_ended():
@@ -166,7 +169,7 @@ func _begin() -> void:
 func _middle() -> Vector3:
 	if _scene in ["reap", "walk", "page"]:
 		var at: Vector3 = game.effects.arms.titan._death
-		return at + Vector3.UP * 2.0 if at.is_finite() else game._rat.position
+		return at + Vector3.UP * 1.5 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) if at.is_finite() else game._rat.position
 	if _scene == "crows":
 		# One of them, and whoever is near it.
 		var crows: Node = _flock[0]
@@ -194,7 +197,7 @@ func _middle() -> Vector3:
 
 func _landing() -> bool:
 	for c in _flock:
-		if c.state != 0 and c.velocity.y < 0.0:
+		if c.state != 0 and c.velocity.y < 0.0 and c.position.y < 3.2:
 			return true
 	return false
 

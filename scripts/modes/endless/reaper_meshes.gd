@@ -13,7 +13,7 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 
-const RIM := 0.05
+const RIM := 0.068
 ## Where the scythe turns, for a figure one unit tall.
 const GRIP := Vector3(0.84, 1.66, 0.52)
 ## What it stands like at each drawing: the scythe's turn, the body's, the free hand.
@@ -317,11 +317,11 @@ static func _skull(b: RefCounted, brow: Vector3, head: Basis) -> void:
 	var down := head * Vector3(0.0, -0.80, 0.60)
 	var face := head * Vector3(0.0, 0.60, 0.80)
 	var x := head * Vector3.RIGHT
-	var long := 0.82
+	var long := 0.90
 	# The bone itself is as black as the hole it hangs in.
 	b.tube([brow - down * 0.12, brow, brow + down * long * 0.30, brow + down * long * 0.62, brow + down * long], [0.06, 0.17, 0.17, 0.095, 0.055], INK, 7)
 	var at := brow + face * 0.19
-	var spot := func(across: float, v: float, over: float) -> Vector3: return at + x * across + down * long * v + face * (over - across * across * 1.6)
+	var spot := func(across: float, v: float, over: float) -> Vector3: return at + x * across * 1.12 + down * long * v + face * (over - across * across * 1.6)
 	# The lit half: brow, arch, the pinch behind it, the long nose. [along, from, to]
 	var edge := [[-0.07, -0.10, -0.030], [0.04, -0.19, -0.036], [0.16, -0.228, -0.050], [0.29, -0.240, -0.048], [0.39, -0.205, -0.062], [0.48, -0.130, -0.058], [0.62, -0.108, -0.040], [0.80, -0.094, -0.030], [0.96, -0.080, -0.018], [1.06, -0.046, -0.024]]
 	for i in range(1, edge.size()):
@@ -367,7 +367,7 @@ static func _arm(dark: RefCounted, pale: RefCounted, marks: RefCounted, shoulder
 	# Two bones to the wrist, with a gap between them.
 	var apart := out.cross(face).normalized() * 0.055
 	for s: float in [-1.0, 1.0]:
-		pale.tube([cuff - out * 0.12 + apart * s * 0.6, cuff.lerp(wrist, 0.45) + apart * s, wrist - out * 0.02 + apart * s * 0.7], [0.05, 0.036, 0.055], BONE, 5)
+		pale.tube([cuff - out * 0.12 + apart * s * 0.6, cuff.lerp(wrist, 0.45) + apart * s, wrist - out * 0.02 + apart * s * 0.7], [0.06, 0.046, 0.064], BONE, 5)
 	return elbow
 
 
@@ -379,7 +379,7 @@ static func _fist(b: RefCounted, at: Vector3, shaft: Vector3) -> void:
 	for k in 4:
 		var up := shaft * (0.20 - 0.135 * k)
 		var long: float = [0.18, 0.24, 0.22, 0.15][k]
-		b.tube([at + up * 0.55 - across * 0.24, at + up - across * 0.10 + face * 0.08, at + up + across * 0.04 + face * 0.135], [0.026, 0.040, 0.046], BONE, 5)
+		b.tube([at + up * 0.55 - across * 0.24, at + up - across * 0.10 + face * 0.08, at + up + across * 0.04 + face * 0.135], [0.030, 0.048, 0.054], BONE, 5)
 		b.tube([at + up + across * 0.04 + face * 0.135, at + up + across * long + face * 0.08, at + up + across * (long - 0.04) - face * 0.06], [0.046, 0.042, 0.020], BONE, 5)
 	b.tube([at - across * 0.22, at - across * 0.06 + shaft * 0.24 + face * 0.06, at + across * 0.10 + shaft * 0.34 + face * 0.06], [0.030, 0.044, 0.014], BONE, 5)
 
@@ -393,15 +393,15 @@ static func _claw(b: RefCounted, at: Vector3, along: Vector3, curl: float, seed:
 		var s := (k - 1.5) / 1.5
 		# Hand bones run up into the wrist, so that light stands between them.
 		var knuckle: Vector3 = at + along * [0.22, 0.27, 0.25, 0.19][k] + across * s * 0.19
-		b.tube([at + across * s * 0.09 - along * 0.04, knuckle], [0.028, 0.040], BONE, 5)
+		b.tube([at + across * s * 0.09 - along * 0.04, knuckle], [0.036, 0.052], BONE, 5)
 		var way := (along + across * s * 0.50).normalized()
 		var long: float = [0.34, 0.42, 0.38, 0.28][k] * (0.94 + 0.12 * _chance(seed + k * 5.0))
 		var bent := curl * (0.75 + 0.15 * k)
 		var first: Vector3 = knuckle + (way * cos(bent * 0.45) + face * sin(0.30)) * long * 0.45
 		var second: Vector3 = first + (way * cos(bent * 0.9 + 0.2) - face * sin(bent * 0.9 + 0.2)) * long * 0.36
 		var last: Vector3 = second + (way * cos(bent * 1.5 + 0.5) - face * sin(bent * 1.5 + 0.5)) * long * 0.42
-		b.tube([knuckle, first, second, last], [0.044, 0.040, 0.034, 0.006], BONE, 5)
-	b.tube([at - across * 0.06, at - across * 0.20 + along * 0.12, at - across * 0.26 + along * 0.30 - face * 0.10 * curl], [0.040, 0.040, 0.006], BONE, 5)
+		b.tube([knuckle, first, second, last], [0.056, 0.052, 0.044, 0.006], BONE, 5)
+	b.tube([at - across * 0.06, at - across * 0.20 + along * 0.12, at - across * 0.26 + along * 0.30 - face * 0.10 * curl], [0.050, 0.050, 0.006], BONE, 5)
 
 
 ## The scythe, turning at the origin: a crooked shaft, and one great crescent whose
