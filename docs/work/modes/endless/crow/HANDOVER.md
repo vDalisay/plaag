@@ -129,7 +129,9 @@ $env:PLAAG_TEST_RESOLUTION = "1920x1080"
 
 ## 5. Art Needed (for Opus)
 
-All stand-ins currently reuse `prey_figures.gd`'s small crow meshes (`Birds.small(pose, true)`) and existing `PickerCuts.MOTIFS` (`locust`, `godeye`, `comet`, `skull`, `house`, `corpse`, `claw_marks`, `drop`).
+**All of this was cut on 2026-12-04; see "Crow art lane" at the end.** The table below is kept as the brief it was.
+
+The stand-ins reused `prey_figures.gd`'s small crow meshes (`Birds.small(pose, true)`) and existing `PickerCuts.MOTIFS` (`locust`, `godeye`, `comet`, `skull`, `house`, `corpse`, `claw_marks`, `drop`).
 
 | Asset | Location / Consumer | Poses / Variants | Target Size / Scale | Notes |
 |---|---|---|---|---|
@@ -150,3 +152,53 @@ All stand-ins currently reuse `prey_figures.gd`'s small crow meshes (`Birds.smal
 - --endless-check passes on seeds 43 and 57; --crow-awake=2 and =5 films run to their end without script errors.
 - Not yet: balance runs, 1080p frame rate, draft sim.
 - Look: the stand-in small crows scaled 3.6x to 15x and the 46-76 canopy crows bury the whole page in black and red hatching, hiding the Lead Rat and enemy telegraphs. Not mergeable as it looks. The Crow art lane must cut the Great Crow and the canopy properly and bring the number and size of birds over the street down until the street, the Lead Rat and enemy warnings read (effects black and red under about 15 % of the screen, woodcut-animation guidance).
+
+## Crow art lane (Opus), 2026-12-04
+
+### What was cut
+
+- **The Great Crow** (`great_crow_meshes.gd`): its own blocks, six drawings UP, LEVEL, DOWN, FOLD, GLIDE, FLARE. Each wing is one black plate with a sawn trailing edge and five broad, blunt-ended pinions, one torn short. It has a heavy hooked beak, a mane of three hackles, a ragged tail wedge and talons for FOLD and FLARE. One red Starstone eye sits under a bone brow, and the beak opens on red in FLARE. A few bone cuts follow the leading edge, the beak and the back. The body uses flat inks with a bone rim (0.13). Wingspan is 7.1 m at size 1, at 0.85 to 1.80 by stage. It is drawn up to 1.37 times larger as the view opens (`wide` in `_draw`), and its wingspan is capped at 34 % of the view height. It is cut on a worker thread.
+- **What it does on screen** (`great_crow.gd`): it wheels with a heavy beat, one drawing every three frames, then glides. The street beat is GLIDE, LEVEL, DOWN, LEVEL; UP read as a splash from over the roofs. It rears in FLARE to telegraph, stoops in FOLD and strikes in FLARE. A court of 3 middling crows flies with it, and from stage 3 small crows peel off the wingtips. Stage 0 is a flock of 10, and a dive is led by a wedge of 6.
+- **The wing-shadow slash** (`shaders/vfx_crow_shadow.gdshader`): the bird's own body laid flat on the street as a hatched shadow. It opens a torn 4 m hole round the Lead Rat. In the telegraph, three FOLD shadows print forward down the corridor. In the dive, its last four drawings stay printed behind it, shrinking. The red LANE rectangle is gone.
+- **The sky veil, stages 3 to 5** (`shaders/vfx_crow_veil.gdshader`, `VEIL` layer 1 in `vfx_layers.gd`): one screen quad, not birds. It shows three great wings of 2 to 5 black pinions (one more while diving) with bone rims, nicks and shafts. They reach in from the screen edge towards the Lead Rat and leave a window of 0.30 screen heights round it, with a hatched band at the page edge. It is drawn under every printed mark, so telegraphs (6), cuts, signs and marks all print over it. The 46 to 76 canopy crows are gone.
+- **The Murder** (`bird_meshes.gd` `small(..., murder)`, `murder.gd`): a heavier INK beak, a grey culmen and one red Starstone speck on the crown in place of two eyes. The wings are swept, with the wrist forward and the hand back (`MURDER_WINGS`), so a crow from above is a bent bow, not a cross. They flap GLIDE, LEVEL, DOWN, LEVEL. There are at most 28 (was 64), each 0.60 to 0.80 in size, scaled 0.72 to 1.55 with the view.
+- **Feathers** (`murder.gd` `throw_feathers`): black vanes with a bitten edge, a bone shaft and a red quill tip. They tumble at 12 fps and lie where they land, at most 56. They are thrown on dive hits, roof landings, corpses and the Great Crow's stoop, replacing the prey puffs.
+- **The blind cue**: two feathers circle 2.15 m over each blinded person, for up to 24 people.
+- **The four Perk emblems and the plate** (`docs/work/modes/endless/picker/src/crows.py`, exported into `picker_cuts.gd`): `crow_stoop` (Carrion Call: the Murder stooping on a hooded man who throws up an arm), `crow_roofs` (Black Wings: one on the ridge, one off it, red drops roof to roof), `crow_peck` (Eye-Pecker: the head, with someone's eye on the point of the beak), `crow_tear` on `corpse` (Carrion Feast: standing on the dead, pulling a red strip), and `great_crow` with `crow_up` and `crow_down` (the plate: the crow of crows, wings past the page over a row of tiny gables). The compositions are in `picker_emblems.gd` `EMBLEMS` and `awakening.gd` `PLATES`. When re-exporting, `export.py` rewrites the `fork` motif with a different jitter. I kept the committed `fork` line.
+- `--crow-gallery` (probe) holds the Great Crow beside the Lead Rat and turns through its six drawings at three headings.
+
+### Numbers
+
+All runs used `tests/run_tests.ps1 -Check endless`.
+
+- **Flow**: `--endless-check` passes on seeds 43 and 57.
+- **Draft sim** (`--draft-sim=500 --seed=43`): with follow, the Great Crow forms 110 times in 500 drafts. That is the second most after the tide (112), against drowned 41 and ship 17, so it may be too easy to fall into. With force it forms 49 times in 500, in line with the others.
+- **Balance, fixed kit, head to head** (`--crow-awake --fixed-kit --versus=X,3 --repeatable --dodge --seed=43`):
+  - Against the ship: Death Toll 5671 against 5597 (+1 %), survival 465 s against 456 s (+2 %).
+  - Against drowned: Death Toll 4165 against 1800 (+131 %), survival 439 s against 388 s (+13 %).
+  - The ship is itself three times the drowned here, so no setting is within 20 % of both. The crow matches the ship. `dive_power` and the corpse Blight gain are left as they were.
+- **Balance, forced build bots** (`--build=X --runs=6 --seed=43`): Death Toll and survival means are 759 / 197 s for the crow, 596 / 178 s for drowned and 1294 / 170 s for the ship. Half the bots of every build die in the first two minutes and none awaken, so these numbers say little.
+- **Frame rate, 1080p** (`--crow-awake=5 --full-crowd --uncapped --dodge --start-at=240 --profile-from=250 --limit=280`):
+  - Three runs gave 72.7, 90.5 and 87.9 fps, about 84 on average. The target of 90 is not met reliably.
+  - The stand-in version on the same probe gave 60.9 fps.
+  - The arms, crows included, take about 1.1 ms a frame, down from 2.0. The crowd of 440 takes 4.3 to 4.8 ms. GPU p95 is 4.5 to 5.3 ms.
+- **Ink**: solid black, counted as areas 7 px or wider with the HUD included, is 7 to 9.5 % at stage 5 at 1080p and 6 to 7.7 % at 3440x1440. It is 2 to 6 % at stages 0 to 2. Red is at most 1.7 %. The Lead Rat's crown and enemy telegraphs read in every frame.
+
+### Known issues
+
+- **Headless error**: headless bot runs can end in a FAIL with `ERROR: Parameter "material" is null` (`material_get_instance_shader_parameters`, dummy renderer).
+  - It also happens in runs with no crows: the drowned run on seed 43 and the ship run on seed 45 in the versus runs.
+  - The art lane draws nothing headless, so this is not from the crow art. It looks like something already in the branch.
+  - When it happens, the samples are still written.
+- The Great Crow at a 34 m view (stage 2) is still a busy black shape. It is a crow in GLIDE, LEVEL and DOWN, but the page's own contour lines on every pinion edge make it scratchy. If playtest finds it noisy, a next pass would merge pinions 4 and 5 into the hand plate.
+- The Great Crow wheels 6 to 11 m from the Lead Rat. Over a big Colony it can sit over the swarm. The growth with the view helps but does not separate it.
+- 90 fps at 1080p is not reliably met (see above). Most of the frame is the crowd, and the Murder's targeting logic is next.
+
+### Frames (`docs/work/modes/endless/crow/films/`)
+
+- `great_crow_plate_3440.jpg`: the awakening plate.
+- `crow_perks_3440.jpg`: the leaves with Carrion Call, Black Wings and Eye-Pecker.
+- `stage0_murder_1080.jpg`: the gathered Murder at stage 0, with the boss's telegraph over it.
+- `stage2_dive_1080.jpg`: the Great Crow's stoop and slash at stage 2.
+- `surge_3440.jpg`: a Surge dive.
+- `stage5_veil_1080.jpg` and `stage5_veil_3440.jpg`: the sky veil at stage 5, with the window over the Lead Rat.
