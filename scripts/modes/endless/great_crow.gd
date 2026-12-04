@@ -6,21 +6,36 @@ extends RefCounted
 ## readable. Surge sends it diving down the street the Lead Rat faces, carrying
 ## the Crowd along its line.
 ##
-## Drawn entirely through murder.gd's batched MultiMesh crow pools (stand-in art
-## from prey_figures.gd): zero extra nodes per bird.
+## Drawn by hierarchy, not by number: one great crow (great_crow_meshes.gd, six
+## drawings), three middling crows of the Murder at its wings, a few small ones
+## that leave and join it at the tips. Its shadow lies hatched on the street and
+## slashes along the corridor when it dives. From stage 3 the sky closes over
+## the page edges (shaders/vfx_crow_veil.gdshader), the page round the Lead Rat
+## open. Everything is batched; the veil is one quad.
 
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
+const Cut := preload("res://scripts/modes/endless/great_crow_meshes.gd")
+const Murder := preload("res://scripts/modes/endless/murder.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
+const VEIL := preload("res://shaders/vfx_crow_veil.gdshader")
+const SHADOW := preload("res://shaders/vfx_crow_shadow.gdshader")
 
 enum { WHEEL, TELEGRAPH, DIVE, PULLUP }
 
-const STAGE_FLOCK := [22, 26, 34, 46, 60, 76]
-const STAGE_SCALE := [0.0, 3.6, 5.6, 8.0, 11.2, 15.0]
+## Size of the great crow at each stage (a wingspan of about seven metres at 1);
+## stage 0 is the Murder gathered, not yet one bird.
+const STAGE_SCALE := [0.0, 0.85, 1.05, 1.30, 1.55, 1.80]
 const STAGE_HEIGHT := [6.5, 7.8, 8.8, 10.0, 11.4, 12.8]
 const STAGE_ORBIT := [6.2, 7.2, 8.2, 9.0, 9.8, 10.6]
-const EYE_CLEAR := 7.2           # clear radius kept open directly over the Lead Rat
+## How far the sky has closed, and how many pinions each of its three wings has.
+const STAGE_VEIL := [0.0, 0.0, 0.0, 0.55, 0.80, 1.0]
+const STAGE_PINIONS := [0, 0, 0, 2, 3, 4]
+## Its widest wingspan as a share of the view's height, so it never buries the page.
+const SPAN_MOST := 0.34
+const SPAN := 7.1
 
 var titan: Node
 var arms: Node
@@ -50,6 +65,15 @@ var _dive_surge := false
 var _sweep_left := 0.0
 var _vfx_left := 0.0
 var _carried: Array[Person] = []
+
+# ---- drawing
+var _cut_task := -1
+var _cut: Array = []
+var _inked := false
+var _veil: MeshInstance3D
+var _veil_mat: ShaderMaterial
+var _trail: Array = []          # [pos, yaw, pose] of the last drawings of a dive
+var _last_drawing := -1
 
 
 func _init(owner_titan: Node) -> void:
@@ -98,7 +122,7 @@ func tick(delta: float, strike: bool) -> void:
 				var pass_power: float = (34.0 + 14.0 * st) * arms.scale_damage() * (0.85 + 0.15 * girth)
 				arms._sweep(under, rad, pass_power, "great_crow", 0, 5.0)
 				if arms.figures and _vfx_left <= 0.0:
-					_vfx_left = 0.35
+					_vfx_left = 0.6
 					var v := InkEffects.get_vfx(arms.get_tree()) as InkEffects
 					if v != null and v.areas != null:
 						v.areas.add(Areas.Kind.WAVE, under, rad * 0.8, 0.32, Areas.RED)
@@ -144,8 +168,7 @@ func tick(delta: float, strike: bool) -> void:
 				if arms.figures and _vfx_left <= 0.0:
 					_vfx_left = 0.09
 					InkEffects.play(arms.get_tree(), &"endless_wave", head_xz, _dive_dir, _dive_half * 0.55)
-					if scene.prey and scene.prey.figures:
-						scene.prey.figures.puff(head_xz + Vector3.UP * 1.0, 5)
+					arms.murder.throw_feathers(pos, 3, 0.9 * arms.murder.view_scale(), _dive_dir * 9.0)
 					if struck > 0:
 						GameFeel.shake_camera(arms.get_tree(), minf(0.36, 0.12 + struck * 0.015))
 
@@ -164,7 +187,7 @@ func tick(delta: float, strike: bool) -> void:
 			if u >= 1.0:
 				state = WHEEL
 
-	if arms.figures != null and arms.murder != null and arms.murder.ensure_pools():
+	if arms.figures != null and arms.murder != null and arms.murder.ensure_pools() and _ensure_drawings():
 		_draw(st, girth)
 
 
@@ -182,14 +205,8 @@ func _begin_dive(by_surge: bool, st: int) -> void:
 	_dive_dur = 0.72 + 0.08 * st
 	_t = 0.0
 	state = TELEGRAPH
-
-	if arms.figures:
-		var v := InkEffects.get_vfx(arms.get_tree()) as InkEffects
-		if v != null and v.areas != null:
-			var mid := _dive_origin + _dive_dir * (_dive_len * 0.5)
-			var half_len := _dive_len * 0.5
-			var ratio := clampf(_dive_half / maxf(1.0, half_len), 0.08, 0.48)
-			v.areas.add(Areas.Kind.LANE, mid, half_len, _telegraph_dur + _dive_dur, Areas.RED, _dive_dir, ratio, true)
+	# No lane is printed: while it rears, its shadow is thrown down the corridor
+	# ahead of it in three prints (_draw_shadow), which is the warning.
 
 
 ## Sweeps non-held Crowd people along the Great Crow's dive line, lifting them
@@ -259,12 +276,8 @@ func _blind_corridor(at: Vector3, radius: float, duration: float) -> void:
 		var node := entry as Node3D
 		if node.global_position.distance_squared_to(at) > r2:
 			continue
-		if node is Person:
-			if scene.crowd.blind(node as Person, duration):
-				done += 1
-		elif node.has_method("blind"):
-			if bool(node.call("blind", duration)):
-				done += 1
+		if arms.murder._apply_blind(node, duration):
+			done += 1
 
 
 func _batter_houses(at: Vector3, radius: float) -> void:
@@ -284,85 +297,204 @@ func _batter_houses(at: Vector3, radius: float) -> void:
 					titan.break_house(house, true)
 
 
+# ------------------------------------------------------------------ drawing
+## The six drawings are cut on worker threads when it wakes and inked together
+## once all are cut; until then nothing of it is drawn (the awakening plate is up).
+func _ensure_drawings() -> bool:
+	if _inked:
+		return true
+	if _cut_task < 0:
+		_cut.resize(Cut.COUNT)
+		_cut_task = WorkerThreadPool.add_group_task(_cut_one, Cut.COUNT, 3, false, "Great Crow")
+		return false
+	if not WorkerThreadPool.is_group_task_completed(_cut_task):
+		return false
+	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
+	var shade := ShaderMaterial.new()
+	shade.shader = SHADOW
+	shade.render_priority = Layers.VEIL
+	for pose in Cut.COUNT:
+		arms.figures.add_pool("gcrow%d" % pose, Cut.mesh(arms.figures, _cut[pose]), 1)
+		arms.figures.add_pool("gcrow_shadow%d" % pose, Cut.shadow(_cut[pose], shade), 5)
+	_cut.clear()
+	_veil_mat = ShaderMaterial.new()
+	_veil_mat.shader = VEIL
+	_veil_mat.render_priority = Layers.VEIL
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	_veil = MeshInstance3D.new()
+	_veil.mesh = quad
+	_veil.material_override = _veil_mat
+	_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_veil.extra_cull_margin = 16384.0
+	_veil.visible = false
+	arms.figures.add_child(_veil)
+	_inked = true
+	return true
+
+
+func _cut_one(i: int) -> void:
+	var blocks := Cut.cut(i)
+	for b: RefCounted in blocks:
+		b.prepare()
+	_cut[i] = blocks
+
+
 func _draw(st: int, girth: float) -> void:
 	var clock: float = arms.clock
 	var drawing := floori(clock * 12.0)
 	var murder: RefCounted = arms.murder
-
-	# 1) The Great Crow itself (coalesces from stage 1 onward; stage 0 is the gathered flock).
-	var body_scale: float = STAGE_SCALE[st] * (0.9 + 0.08 * minf(girth, 5.0))
-	if body_scale > 0.0:
-		var main_pose: int
-		var tilt := Vector3.ZERO
-		match state:
-			TELEGRAPH:
-				main_pose = Birds.FLARE
-				tilt.x = -0.35
-			DIVE:
-				main_pose = Birds.GLIDE if (drawing % 5) < 4 else Birds.DOWN
-				tilt.x = 0.28
-			PULLUP:
-				main_pose = Birds.BEAT[drawing & 3]
-				tilt.x = -0.25
-			_:
-				main_pose = Birds.GLIDE if (drawing % 13) >= 8 else Birds.BEAT[(drawing >> 1) & 3]
-				tilt.z = -0.32
-		murder.draw_crow(main_pose, pos, yaw, body_scale, tilt)
-
-	# 2) The gathered Murder flock & darkening sky canopy.
-	var flock_n: int = STAGE_FLOCK[st]
-	var center := lead.position
-	if state == DIVE:
-		# During a dive, the flock streams in a dark V-wedge behind the Great Crow.
-		var side := Vector3(-_dive_dir.z, 0.0, _dive_dir.x)
-		var wedge_n := mini(flock_n, 48)
-		for i in wedge_n:
-			var row := (i >> 1) + 1
-			var lr := 1.0 if i % 2 == 0 else -1.0
-			var back := float(row) * (0.95 + 0.14 * st)
-			var spread := float(row) * (0.55 + 0.16 * st) + sin(clock * 5.0 + i) * 0.4
-			var bird_pos := pos - _dive_dir * back + side * (lr * spread) + Vector3.UP * (0.35 * float(row % 4))
-			var bird_scale := (1.35 + 0.28 * st) * (1.0 + 0.15 * float(i % 3))
-			var pose: int = Birds.GLIDE if (drawing + i) % 5 < 3 else Birds.BEAT[(drawing + i) & 3]
-			murder.draw_crow(pose, bird_pos, yaw, bird_scale, Vector3(0.22, 0.0, lr * 0.25))
+	var still: bool = UiKit.reduce_motion()
+	var grow: float = murder.view_scale()
+	var size: float = minf(STAGE_SCALE[st] * (0.92 + 0.04 * minf(girth, 5.0)), murder.view() * SPAN_MOST / SPAN)
+	var beat := 0
+	var pose := Cut.GLIDE
+	var tilt := Vector3.ZERO
+	var at := pos
+	match state:
+		TELEGRAPH:
+			# Rears back and up before the stoop.
+			pose = Cut.FLARE
+			tilt.x = -0.30
+		DIVE:
+			var u := clampf(_t / maxf(0.1, _dive_dur), 0.0, 1.0)
+			pose = Cut.FOLD if u < 0.70 else Cut.FLARE
+			tilt.x = 0.34 if u < 0.70 else -0.20
+		PULLUP:
+			beat = drawing & 3
+			pose = Cut.BEAT[beat]
+			tilt.x = -0.28
+		_:
+			# A heavy beat, one drawing every three frames, then a long glide.
+			var cycle := drawing % 30
+			if cycle < 12 and not still:
+				beat = (cycle / 3) & 3
+				pose = Cut.BEAT[beat]
+				at.y += float(Cut.RISE[beat]) * size
+			tilt.z = -0.30
+	if Engine.has_meta("crow_gallery"):
+		var n := floori(clock * 2.0)
+		pose = n % Cut.COUNT
+		size = maxf(size, 1.0)
+		yaw = [0.4, 1.9, -2.3][(n / Cut.COUNT) % 3]
+		at = lead.position + Vector3(4.0, 5.0, -1.0)
+		arms.figures.place("gcrow%d" % pose, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at))
+		_draw_shadow(pose, at, size, drawing)
 		return
+	if size > 0.0:
+		var turn := Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
+		arms.figures.place("gcrow%d" % pose, Transform3D(turn.scaled(Vector3.ONE * size), at))
+		_draw_shadow(pose, at, size, drawing)
+		if state != DIVE:
+			_draw_court(st, size, grow, clock, drawing, at, still)
+	elif state != DIVE:
+		_draw_flock(grow, clock, drawing, still)
+	if state == DIVE:
+		_draw_wedge(st, size, grow, drawing)
+	_draw_veil(st, beat, clock, still)
 
-	# Wheeling formation: stage 0 is a tight flock over the Lead Rat; stages 3-5
-	# expand into a sky-spanning canopy that blacks out the outer page while keeping
-	# an open eye of EYE_CLEAR over the Lead Rat so threats remain readable.
-	var height: float = STAGE_HEIGHT[st]
-	for i in flock_n:
-		var frac := float(i) / float(maxi(1, flock_n))
-		var ring_a: float
-		var ring_r: float
-		var bird_h: float
-		var bird_scale: float
-		if st == 0:
-			# Stage 0: tight wheeling flock gathered around pos.
-			ring_a = angle + frac * TAU
-			ring_r = 2.4 + 2.6 * fposmod(float(i) * 0.618, 1.0)
-			var flock_at := pos + Vector3(cos(ring_a) * ring_r, sin(clock * 2.4 + i) * 0.8, sin(ring_a) * ring_r)
-			var byaw := atan2(-sin(ring_a), cos(ring_a))
-			var pose: int = Birds.BEAT[(drawing + i) & 3] if (drawing + i) % 9 < 6 else Birds.GLIDE
-			murder.draw_crow(pose, flock_at, byaw, 1.25 + 0.2 * float(i % 3), Vector3(0.0, 0.0, -0.35))
-			continue
 
-		if st <= 2:
-			# Stages 1-2: Murder orbiting off the Great Crow's wings and inner sky ring.
-			ring_a = angle + frac * TAU + sin(clock + i) * 0.15
-			ring_r = lerpf(EYE_CLEAR + 0.6, 13.5 + 2.5 * st, fposmod(float(i) * 0.618, 1.0))
-			bird_h = height + 0.8 + float(i % 4) * 0.55
-			bird_scale = 1.45 + 0.35 * st + 0.22 * float(i % 3)
-		else:
-			# Stages 3-5: vast darkening sky canopy framing the page around the open eye.
-			var speed_mult := 0.55 + 0.35 * float(i % 3)
-			ring_a = angle * speed_mult + frac * TAU
-			var spread_max := 18.0 + 4.5 * float(st - 2)
-			ring_r = lerpf(EYE_CLEAR + 0.5, spread_max, sqrt(fposmod(float(i) * 0.618034, 1.0)))
-			bird_h = height + 0.6 + float(i % 5) * 0.65
-			bird_scale = lerpf(2.0, 2.8 + 0.75 * float(st - 2), fposmod(float(i) * 0.381966, 1.0))
+## Its shadow on the street, hatched; in a dive the last drawings of it stay a
+## moment along the corridor, each smaller: the slash of its wings.
+func _draw_shadow(pose: int, at: Vector3, size: float, drawing: int) -> void:
+	var flat := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(size, 0.02, size))
+	arms.figures.place("gcrow_shadow%d" % pose, Transform3D(flat, Vector3(at.x, 0.06, at.z)))
+	if state == TELEGRAPH:
+		# The warning: its stoop thrown ahead down the corridor, growing in as it
+		# rears, three prints that say which way it comes.
+		var u := clampf(_t / maxf(0.05, _telegraph_dur), 0.0, 1.0)
+		var dive_yaw := atan2(_dive_dir.x, _dive_dir.z)
+		for k in 3:
+			if u < 0.2 + 0.25 * k:
+				break
+			var p := _dive_origin + _dive_dir * (_dive_len * (0.28 + 0.27 * k))
+			var grown := size * (0.95 - 0.12 * k)
+			arms.figures.place("gcrow_shadow%d" % Cut.FOLD, Transform3D(Basis(Vector3.UP, dive_yaw) * Basis.from_scale(Vector3(grown, 0.02, grown * 1.4)), Vector3(p.x, 0.06, p.z)))
+	if state != DIVE:
+		_trail.clear()
+		return
+	if drawing != _last_drawing:
+		_last_drawing = drawing
+		_trail.push_front([at, yaw, pose])
+		if _trail.size() > 5:
+			_trail.pop_back()
+	for k in range(1, _trail.size()):
+		var was: Array = _trail[k]
+		var shrink := 1.0 - 0.16 * k
+		var p: Vector3 = was[0]
+		var smear := Basis(Vector3.UP, float(was[1])) * Basis.from_scale(Vector3(size * shrink, 0.02, size * shrink * 1.3))
+		arms.figures.place("gcrow_shadow%d" % int(was[2]), Transform3D(smear, Vector3(p.x, 0.06, p.z)))
 
-		var canopy_pos := center + Vector3(cos(ring_a) * ring_r, bird_h, sin(ring_a) * ring_r)
-		var canopy_yaw := atan2(-sin(ring_a), cos(ring_a))
-		var canopy_pose: int = Birds.GLIDE if (st >= 4 and (drawing + i) % 7 < 5) else Birds.BEAT[(drawing + i) & 3]
-		murder.draw_crow(canopy_pose, canopy_pos, canopy_yaw, bird_scale, Vector3(0.0, 0.0, -0.22))
+
+## Three middling crows of the Murder at its wings and tail, and from stage 3 a
+## few small ones that leave its pinions and come back: a crow of crows.
+const COURT := [[-0.64, 0.9, -0.34, 0.42], [0.72, 0.5, -0.58, 0.34], [0.12, 1.5, -0.95, 0.28]]
+
+func _draw_court(st: int, size: float, grow: float, clock: float, drawing: int, at: Vector3, still: bool) -> void:
+	var murder: RefCounted = arms.murder
+	var turn := Basis(Vector3.UP, yaw)
+	var half := SPAN * size * 0.5
+	for k in COURT.size():
+		var c: Array = COURT[k]
+		var sway := 0.0 if still else sin(clock * (1.1 + 0.3 * k) + k * 2.0) * 0.5
+		var off := Vector3(float(c[0]) * half + sway, float(c[1]) * size, float(c[2]) * half)
+		var bird := maxf(size * float(c[3]) * SPAN / 2.5, grow * float([1.35, 1.2, 1.1][k]))
+		var pose: int = Birds.GLIDE if (drawing + k * 5) % 14 < 6 else Murder.FLAP[(drawing + k) & 3]
+		murder.draw_crow(pose, at + turn * off, yaw + sway * 0.2, bird, Vector3(0.0, 0.0, -0.26))
+	if st < 3 or still:
+		return
+	for k in 2 + st - 3:
+		var s := 1.0 if k % 2 == 0 else -1.0
+		var phase := fmod(clock * 0.42 + k * 0.29, 1.0)
+		var tip := Vector3(s * half * 0.96, 0.2 * size, -0.25 * size)
+		var off := tip + Vector3(s * phase * 5.5 * grow, 1.6 * sin(phase * PI) * grow, -phase * 4.0 * grow)
+		var pose: int = Murder.FLAP[(drawing + k * 3) & 3]
+		murder.draw_crow(pose, at + turn * off, yaw + s * 0.7 * phase, grow * (0.72 + 0.08 * k), Vector3(0.0, 0.0, -s * 0.3))
+
+
+## Stage 0: the Murder gathered over the Lead Rat, one leader and its flock.
+const FLOCK := [1.55, 1.15, 1.05, 0.95, 0.82, 0.78, 0.74, 0.72, 0.70, 0.66]
+
+func _draw_flock(grow: float, clock: float, drawing: int, still: bool) -> void:
+	var murder: RefCounted = arms.murder
+	for i in FLOCK.size():
+		var ring_a := angle + float(i) * 2.39996
+		var ring_r := 0.0 if i == 0 else (1.4 + 2.4 * fposmod(float(i) * 0.618, 1.0)) * grow
+		var bob := 0.0 if still else sin(clock * 2.4 + i) * 0.5
+		var at := pos + Vector3(cos(ring_a) * ring_r, bob, sin(ring_a) * ring_r)
+		var pose: int = Murder.FLAP[(drawing + i) & 3] if (drawing + i * 3) % 11 < 7 else Birds.GLIDE
+		murder.draw_crow(pose, at, yaw + 0.25 * sin(float(i)), float(FLOCK[i]) * grow, Vector3(0.0, 0.0, -0.32))
+
+
+## In a dive the Murder streams behind it in a wedge, the larger nearest.
+const WEDGE := [1.25, 1.2, 0.9, 0.85, 0.72, 0.68]
+
+func _draw_wedge(st: int, size: float, grow: float, drawing: int) -> void:
+	var murder: RefCounted = arms.murder
+	var side := Vector3(-_dive_dir.z, 0.0, _dive_dir.x)
+	var dive_yaw := atan2(_dive_dir.x, _dive_dir.z)
+	var gap := (1.7 + 0.25 * st) * grow + size * 1.2
+	if size <= 0.0:
+		murder.draw_crow(Birds.FLARE if _t > _dive_dur * 0.75 else Birds.GLIDE, pos, dive_yaw, 1.6 * grow, Vector3(0.3, 0.0, 0.0))
+	for i in WEDGE.size():
+		var row := (i >> 1) + 1
+		var lr := 1.0 if i % 2 == 0 else -1.0
+		var at := pos - _dive_dir * (float(row) * gap) + side * (lr * float(row) * gap * 0.55) + Vector3.UP * (0.4 * float(row))
+		var pose: int = Birds.GLIDE if (drawing + i) % 4 < 3 else Birds.DOWN
+		murder.draw_crow(pose, at, dive_yaw, float(WEDGE[i]) * grow, Vector3(0.26, 0.0, lr * 0.22))
+
+
+## The sky closing over the page from stage 3 on.
+func _draw_veil(st: int, beat: int, clock: float, still: bool) -> void:
+	if _veil == null:
+		return
+	var strength: float = STAGE_VEIL[st]
+	_veil.visible = strength > 0.0
+	if not _veil.visible:
+		return
+	_veil.global_position = lead.global_position
+	var step := 0.0 if still else floorf(clock * 12.0) / 12.0
+	_veil_mat.set_shader_parameter("strength", strength)
+	_veil_mat.set_shader_parameter("per_wing", float(mini(5, STAGE_PINIONS[st] + (1 if state == DIVE else 0))))
+	_veil_mat.set_shader_parameter("spin", step * 0.07)
+	_veil_mat.set_shader_parameter("beat", 0.0 if still else float(beat))

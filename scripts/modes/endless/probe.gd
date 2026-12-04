@@ -239,6 +239,10 @@ func _ready() -> void:
 			build = "great_crow"
 			preview = true
 			hold_stage = int(a.trim_prefix("--crow-awake="))
+		if a == "--crow-gallery":
+			# The Great Crow held beside the Lead Rat, its six drawings in turn at
+			# three headings, half a second each (great_crow.gd).
+			Engine.set_meta("crow_gallery", true)
 		if a.begins_with("--film="):
 			film = Array(a.trim_prefix("--film=").split_floats(","))
 		if a.begins_with("--film-hand="):

@@ -2,23 +2,33 @@ extends RefCounted
 ## The Murder: crows serving the Colony. They wheel overhead, dive on people,
 ## peck eyes so the blinded stumble and drop weapons, carry the plague from roof
 ## to roof, and strip Corpses into Blight. Drawn through street_figures.gd's
-## batched MultiMeshes using the existing crow poses (prey_figures.gd) — never
-## one node per bird.
+## batched MultiMeshes, never one node per bird: the Murder's own crow (one red
+## speck of the Starstone on its crown, bird_meshes.gd), a feather that falls
+## from dives and circles the heads of the blinded.
 
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Pox := preload("res://scripts/modes/endless/pox.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 
-const MAX_CROWS := 64
-const POOL_SLOTS := 180          # shared with the Great Crow's canopy
+const MAX_CROWS := 28
+const POOL_SLOTS := 48           # shared with the Great Crow's flock
+const FEATHER_SLOTS := 96
+const FEATHERS_MOST := 56
+const BLIND_SHOWN := 24
 const ROOF_SPAN := 32.0
 const ROOF_CAP := 24
 const CORPSE_SPAN := 24.0
 const CORPSE_CAP := 12
 
 enum { CIRCLE, DIVE, RECOVER, ROOF_FLY, ROOF_PERCH, FEAST_DIVE, FEAST_PECK }
+
+## The beat seen from over the roofs: the wings stay open (glide, level, down,
+## level), never the raised or folded drawings that read as a cross from above.
+const FLAP := [8, 5, 6, 5]
+const FLAP_RISE := [0.0, 0.04, 0.16, 0.04]
 
 
 class Bird extends RefCounted:
@@ -89,18 +99,79 @@ func active() -> bool:
 			or effects.amount("crow_feast") > 0.0
 
 
+## The Murder's drawings are cut on a worker thread the first time a crow is
+## wanted and inked on the next frames; until then nothing is drawn.
+var _cut_task := -1
+var _cut: Array = []
+
+
 func ensure_pools() -> bool:
 	if _pools_ready:
 		return true
-	if arms.figures == null or scene.prey == null or scene.prey.figures == null:
+	if arms.figures == null:
 		return false
-	var meshes: Array = scene.prey.figures.crows
-	if meshes.size() < 10:
+	if _cut_task < 0:
+		_cut.resize(11)
+		_cut_task = WorkerThreadPool.add_group_task(_cut_one, 11, 2, false, "Murder")
 		return false
+	if not WorkerThreadPool.is_group_task_completed(_cut_task):
+		return false
+	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
 	for pose in 10:
-		arms.figures.add_pool("crow%d" % pose, meshes[pose], POOL_SLOTS)
+		arms.figures.add_pool("murder%d" % pose, Birds.mesh(arms.figures, _cut[pose], 0.075, false), POOL_SLOTS)
+	var feather := ArrayMesh.new()
+	_cut[10][0].commit(feather, arms.figures.ink(Color.WHITE, Shrouds.BONE, 0.035))
+	_cut[10][1].commit(feather, arms.figures.ink(Color.WHITE, Shrouds.BONE, 0.0))
+	arms.figures.add_pool("crow_feather", feather, FEATHER_SLOTS)
+	_cut.clear()
 	_pools_ready = true
 	return true
+
+
+func _cut_one(i: int) -> void:
+	var blocks: Array = Birds.small(i, true, true) if i < 10 else _feather_blocks()
+	for b: RefCounted in blocks:
+		b.prepare()
+	_cut[i] = blocks
+
+
+## One crow's feather, a metre long at size one, lying flat with its quill at -Z:
+## one black vane, one bitten, the shaft cut in bone, blood on the quill.
+static func _feather_blocks() -> Array:
+	var b := Shrouds.Block.new()
+	var trim := Shrouds.Block.new()
+	var under := Vector3(0, -1, 0)
+	var h := Vector3(0, 0.012, 0)
+	# The broad vane on the left, the bitten one on the right.
+	var left := [Vector3(-0.02, 0, -0.34), Vector3(-0.13, 0, -0.20), Vector3(-0.17, 0, 0.06), Vector3(-0.14, 0, 0.30), Vector3(-0.06, 0, 0.46), Vector3(0.0, 0, 0.52)]
+	var right := [Vector3(0.0, 0, 0.52), Vector3(0.05, 0, 0.36), Vector3(0.09, 0, 0.16), Vector3(0.03, 0, 0.08), Vector3(0.10, 0, -0.04), Vector3(0.08, 0, -0.22), Vector3(0.02, 0, -0.34)]
+	var ring: Array = left + right.slice(1)
+	var middle := Vector3(-0.03, 0, 0.06)
+	for k in ring.size():
+		var a: Vector3 = ring[k]
+		var c: Vector3 = ring[(k + 1) % ring.size()]
+		b.tri(middle + h, a + h, c + h, Shrouds.INK, middle + under)
+		b.tri(middle - h, a - h, c - h, Shrouds.FUR, middle - under)
+		b.quad(a + h, c + h, c - h, a - h, Shrouds.INK, middle)
+	# The shaft, a sliver of bone; the bare quill, its end in blood.
+	var up := Vector3(0, 0.03, 0)
+	trim.quad(Vector3(-0.022, 0, -0.30) + up, Vector3(0.016, 0, -0.30) + up, Vector3(0.004, 0, 0.40) + up, Vector3(-0.006, 0, 0.40) + up, Shrouds.BONE, under)
+	trim.quad(Vector3(-0.026, 0, -0.50) + up, Vector3(0.02, 0, -0.50) + up, Vector3(0.016, 0, -0.30) + up, Vector3(-0.022, 0, -0.30) + up, Shrouds.BONE, under)
+	trim.tri(Vector3(-0.03, 0, -0.50) + up * 1.2, Vector3(0.024, 0, -0.50) + up * 1.2, Vector3(-0.004, 0, -0.60) + up * 1.2, Shrouds.RED, under)
+	return [b, trim]
+
+
+## What the camera sees from top to bottom, in metres. The Murder is drawn at a
+## size the view can read: small at the 13 m view, larger as the Colony grows.
+func view() -> float:
+	var cam := arms.get_viewport().get_camera_3d() if arms.is_inside_tree() else null
+	if cam != null and cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		return cam.size
+	return 34.0
+
+
+func view_scale() -> float:
+	return clampf(view() / 34.0, 0.72, 1.55)
 
 
 func draw_crow(pose: int, pos: Vector3, yaw: float, size: float, tilt := Vector3.ZERO) -> void:
@@ -108,13 +179,79 @@ func draw_crow(pose: int, pos: Vector3, yaw: float, size: float, tilt := Vector3
 		return
 	var lean := -0.38 * clampf(1.4 - pos.y * 0.6, 0.0, 1.0)
 	var turn := Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
-	arms.figures.place("crow%d" % clampi(pose, 0, 9), Transform3D(turn.scaled(Vector3.ONE * size), pos))
+	arms.figures.place("murder%d" % clampi(pose, 0, 9), Transform3D(turn.scaled(Vector3.ONE * size), pos))
 
 
 func draw_crow_xf(pose: int, xf: Transform3D) -> void:
 	if not ensure_pools():
 		return
-	arms.figures.place("crow%d" % clampi(pose, 0, 9), xf)
+	arms.figures.place("murder%d" % clampi(pose, 0, 9), xf)
+
+
+# ------------------------------------------------------------------ feathers
+var _feathers: Array[Dictionary] = []
+
+
+## Feathers knocked out by a dive: they flutter down and lie a moment, then are gone.
+func throw_feathers(at: Vector3, count: int, size: float, push := Vector3.ZERO) -> void:
+	if arms.figures == null:
+		return
+	for i in count:
+		if _feathers.size() >= FEATHERS_MOST:
+			_feathers.pop_front()
+		_feathers.append({"p": at + Vector3(randf_range(-0.6, 0.6), randf_range(-0.2, 0.4), randf_range(-0.6, 0.6)) * size,
+			"v": push * randf_range(0.25, 0.6) + Vector3(randf_range(-1.6, 1.6), randf_range(0.4, 1.8), randf_range(-1.6, 1.6)),
+			"turn": randf() * TAU, "roll": randf_range(-0.7, 0.7), "age": 0.0, "life": randf_range(1.5, 2.3), "size": size * randf_range(0.7, 1.15)})
+
+
+func _step_feathers(delta: float) -> void:
+	for i in range(_feathers.size() - 1, -1, -1):
+		var f: Dictionary = _feathers[i]
+		f.age += delta
+		if f.age >= f.life:
+			_feathers.remove_at(i)
+			continue
+		var p: Vector3 = f.p
+		var v: Vector3 = f.v
+		if p.y > 0.06:
+			# Falls like a leaf: slowed hard, swung from side to side.
+			v.y = maxf(v.y - 9.0 * delta, -2.4)
+			v.x = lerpf(v.x, sin(f.age * 6.0 + f.turn) * 1.1, minf(1.0, delta * 2.0))
+			v.z = lerpf(v.z, cos(f.age * 5.0 + f.turn) * 0.8, minf(1.0, delta * 2.0))
+			p += v * delta
+			p.y = maxf(p.y, 0.05)
+		else:
+			v = Vector3.ZERO
+		f.p = p
+		f.v = v
+
+
+func _draw_feathers() -> void:
+	for f: Dictionary in _feathers:
+		var p: Vector3 = f.p
+		var landed := p.y <= 0.06
+		# Turns over at twelve drawings a second while it falls; lies still once down.
+		var step := 0.0 if landed else floorf(float(f.age) * 12.0) * 0.9
+		var turn := Basis(Vector3.UP, float(f.turn) + step * 0.35) * Basis(Vector3.BACK, float(f.roll) * (0.0 if landed else cos(step)))
+		arms.figures.place("crow_feather", Transform3D(turn.scaled(Vector3.ONE * float(f.size)), p))
+
+
+## Two feathers wheel over the head of whoever the crows have blinded, a red
+## drop at their quills, for as long as they are blind.
+func _draw_blind(drawing: int) -> void:
+	var shown := 0
+	for who in _blinded:
+		if shown >= BLIND_SHOWN:
+			return
+		if not is_instance_valid(who):
+			continue
+		var head := who.global_position + Vector3.UP * 2.15
+		for k in 2:
+			var a := float(drawing % 18) / 18.0 * TAU * (1.0 if k == 0 else -1.0) + PI * k + float(who.get_instance_id() % 7)
+			var at := head + Vector3(cos(a) * 0.34, 0.10 * k, sin(a) * 0.34)
+			var turn := Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, a + PI * 0.5) * Basis(Vector3.BACK, 0.35)
+			arms.figures.place("crow_feather", Transform3D(turn.scaled(Vector3.ONE * 0.48), at))
+		shown += 1
 
 
 func _wanted_count() -> int:
@@ -122,14 +259,16 @@ func _wanted_count() -> int:
 	var wings_s := int(effects.amount("crow_wings"))
 	var peck_s := int(effects.amount("crow_peck"))
 	var feast_s := int(effects.amount("crow_feast"))
-	var n := 4
-	n += call_s * 4 + (6 if effects.amount("crow_call_evolved") > 0.0 else 0)
-	n += wings_s * 3
-	n += peck_s * 3 + (4 if effects.amount("crow_peck_evolved") > 0.0 else 0)
-	n += feast_s * 3
+	# Fewer and fiercer: the number of dives grows with the Perks, not the number
+	# of birds drawn over the street.
+	var n := 3
+	n += call_s * 3 + (4 if effects.amount("crow_call_evolved") > 0.0 else 0)
+	n += wings_s * 2
+	n += peck_s * 2 + (3 if effects.amount("crow_peck_evolved") > 0.0 else 0)
+	n += feast_s * 2
 	if arms.form == "great_crow":
-		n += 10 + arms.titan.stage * 5
-	return clampi(n, 4, MAX_CROWS)
+		n += 4 + arms.titan.stage * 2
+	return clampi(n, 3, MAX_CROWS)
 
 
 func _spawn_bird() -> Bird:
@@ -140,7 +279,7 @@ func _spawn_bird() -> Bird:
 	b.orbit_r = randf_range(4.8, 11.2)
 	b.orbit_h = randf_range(4.6, 7.6)
 	b.orbit_w = randf_range(1.05, 1.75) * (1.0 if b.order % 2 == 0 else -1.0)
-	b.size = randf_range(1.12, 1.38)
+	b.size = randf_range(0.60, 0.80)
 	b.pos = lead.position + Vector3(cos(b.orbit_a) * b.orbit_r, b.orbit_h, sin(b.orbit_a) * b.orbit_r)
 	b.yaw = b.orbit_a + (PI * 0.5 if b.orbit_w > 0.0 else -PI * 0.5)
 	b.cd = randf_range(0.1, 0.7)
@@ -184,10 +323,15 @@ func tick(delta: float) -> void:
 
 	var can_draw: bool = arms.figures != null and ensure_pools()
 	var drawing := floori(clock * 12.0)
+	var grow := view_scale() if can_draw else 1.0
 	for b in birds:
 		_step_bird(b, delta)
 		if can_draw:
-			_draw_bird(b, drawing)
+			_draw_bird(b, drawing, grow)
+	if can_draw:
+		_step_feathers(delta)
+		_draw_feathers()
+		_draw_blind(drawing)
 
 
 func _prune_blinded() -> void:
@@ -472,9 +616,9 @@ func _on_dive_hit(b: Bird) -> void:
 			if can_blind:
 				_apply_blind(hit_target, blind_dur)
 
-	if arms.figures and _puff_left <= 0.0 and scene.prey and scene.prey.figures:
+	if arms.figures and _puff_left <= 0.0:
 		_puff_left = 0.09
-		scene.prey.figures.puff(impact + Vector3.UP * 0.8, 3)
+		throw_feathers(impact + Vector3.UP * 1.0, 2, 0.55 * view_scale(), Vector3(sin(b.yaw), 0.0, cos(b.yaw)) * 3.0)
 		InkEffects.play(arms.get_tree(), &"bitten", impact + Vector3.UP * 0.9, Vector3.ZERO, 0.75)
 
 	# If carrying Black Wings, chain directly from a dive onto a nearby roof.
@@ -533,8 +677,7 @@ func _on_roof_land(b: Bird) -> void:
 		var v := InkEffects.get_vfx(arms.get_tree()) as InkEffects
 		if v != null and v.areas != null:
 			v.areas.add(Areas.Kind.CLOUD, ground, rad * 0.85, 0.55, Areas.RED)
-		if scene.prey and scene.prey.figures:
-			scene.prey.figures.puff(b.goal, 3)
+		throw_feathers(b.goal + Vector3.UP * 0.3, 1, 0.5 * view_scale())
 
 
 func _refresh_roofs() -> void:
@@ -641,11 +784,10 @@ func _consume_corpse(body: Node3D) -> void:
 	if arms.figures and _vfx_left <= 0.0:
 		_vfx_left = 0.08
 		InkEffects.play(arms.get_tree(), &"gnawed", at, Vector3.ZERO, 0.85)
-		if scene.prey and scene.prey.figures:
-			scene.prey.figures.puff(at + Vector3.UP * 0.2, 4)
+		throw_feathers(at + Vector3.UP * 0.4, 1, 0.5 * view_scale())
 
 
-func _draw_bird(b: Bird, drawing: int) -> void:
+func _draw_bird(b: Bird, drawing: int, grow: float) -> void:
 	var pose: int
 	var tilt := Vector3.ZERO
 	var pos := b.pos
@@ -663,10 +805,9 @@ func _draw_bird(b: Bird, drawing: int) -> void:
 			if turn >= 13 and b.vel.y < 1.5:
 				pose = Birds.GLIDE
 			else:
-				pose = Birds.BEAT[(drawing + b.order) & 3]
+				pose = FLAP[(drawing + b.order) & 3]
 			if not UiKit.reduce_motion():
-				if pose in Birds.BEAT:
-					pos.y += float(Birds.RISE[pose - Birds.UP]) * b.size * 0.8
+				pos.y += float(FLAP_RISE[(drawing + b.order) & 3]) * b.size * 0.8
 				tilt.z = snappedf(clampf(-b.bank * 0.85, -0.75, 0.75), 0.15)
 				tilt.x = snappedf(clampf(-b.vel.y * 0.055, -0.35, 0.25), 0.1)
-	draw_crow(pose, pos, b.yaw, b.size * (1.0 + 0.03 * pos.y), tilt)
+	draw_crow(pose, pos, b.yaw, b.size * grow, tilt)

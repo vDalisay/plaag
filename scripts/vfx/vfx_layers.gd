@@ -24,6 +24,9 @@ const OVER_ROOFS := 15.0
 const LIFT_MOST := 16.0
 
 # ---- printed marks: render priority (the page is 0)
+## The sky's shadow over the page and what the Great Crow throws on the street
+## (shaders/vfx_crow_veil.gdshader, vfx_crow_shadow.gdshader): under every mark.
+const VEIL := 1
 ## The Colony's areas: waves, clouds, bursts.
 const MARK := 2
 ## The boards of Landmarks, Altars, Bonfires and Trophies (rite_sign.gd).
