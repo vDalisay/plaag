@@ -21,10 +21,10 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 		_wing(k, -1.0, apart, t, b)
 		_wing(k, 1.0, apart, t, b)
 		if t >= 0.75:
-			_head(k, Vector2(50, 250), 0.74, t, b)
+			_head(k, Vector2(60, 300), 0.56, t, b)
 	else:
 		_shut(k, t, b)
-		_head(k, Vector2(80, 232 + lean * 70.0), 0.88 * (1.0 + lean), t, b)
+		_head(k, Vector2(80, 296 + lean * 60.0), 0.62 * (1.0 + lean * 0.7), t, b)
 	if t >= 1.5:
 		k.name_at(Vector2(0, 656), k.pose(t, 1.5, [132.0, 100.0, 106.0]), 0.0)
 
@@ -104,16 +104,16 @@ static func _head(k: Cutter, at: Vector2, size: float, t: float, b: int) -> void
 	k.comb(k.through([Vector2(176, 150), Vector2(280, 150), Vector2(380, 250)]), -46.0, 7.0, 6, 3.0, Cutter.GREY, -0.4)
 	# The hood: one black mass, its brow standing out over the face, its peak
 	# slumped back and the point of it hanging off behind.
-	k.path("M-170 150 Q-196 70 -190 -10 Q-206 -60 -236 -110 Q-196 -170 -120 -226 Q-40 -288 40 -300 Q120 -282 200 -214 Q262 -150 290 -40 Q318 40 362 126 L290 100 Q262 170 210 210 Q160 236 100 240 L-20 200 L-110 180Z", Cutter.INK)
+	k.path("M-170 150 Q-196 70 -190 -10 Q-200 -64 -210 -116 Q-190 -170 -120 -226 Q-40 -288 40 -300 Q120 -282 200 -214 Q262 -150 290 -40 Q318 40 362 126 L290 100 Q262 170 210 210 Q160 236 100 240 L-20 200 L-110 180Z", Cutter.INK)
 	# Lit from behind along the crown, less down the back.
-	k.band(k.through([Vector2(-232, -108), Vector2(-190, -170), Vector2(-120, -226), Vector2(-30, -284), Vector2(40, -298), Vector2(130, -276), Vector2(210, -206), Vector2(262, -130)]), [0.0, 12.0, 16.0, 14.0, 10.0, 7.0, 4.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-206, -114), Vector2(-188, -170), Vector2(-120, -226), Vector2(-30, -284), Vector2(40, -298), Vector2(130, -276), Vector2(210, -206), Vector2(262, -130)]), [0.0, 12.0, 16.0, 14.0, 10.0, 7.0, 4.0, 0.0], Cutter.WHITE)
 	k.band(k.through([Vector2(272, -96), Vector2(300, -10), Vector2(354, 118)]), [0.0, 8.0, 0.0], Cutter.WHITE)
 	k.comb(k.through([Vector2(-180, -176), Vector2(-100, -240), Vector2(0, -290), Vector2(110, -276), Vector2(200, -210)]), -50.0, 8.0, 8, 5.0, Cutter.WHITE, 0.35, 0.05, 0.95)
 	# The cheek of the cowl, turned from us, in two folds.
 	k.cut(Vector2(130, -200), Vector2(176, 150), 12.0, Cutter.WHITE, 24.0)
 	k.cut(Vector2(60, -170), Vector2(86, 92), 6.0, Cutter.GREY, 14.0)
 	# The hem of the brow: lit along its edge, broken once.
-	k.band(k.through([Vector2(-232, -104), Vector2(-180, -112), Vector2(-128, -118)]), [0.0, 12.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-206, -112), Vector2(-166, -114), Vector2(-124, -118)]), [0.0, 12.0, 0.0], Cutter.WHITE)
 	k.band(k.through([Vector2(-102, -118), Vector2(-50, -104), Vector2(-18, -62)]), [0.0, 10.0, 0.0], Cutter.WHITE)
 	# Black glass: the light lies along the near one in a cut, a sliver on the far.
 	if dim == 3:
@@ -127,14 +127,14 @@ static func _head(k: Cutter, at: Vector2, size: float, t: float, b: int) -> void
 	# The beak: a hooked knife of waxed leather in the hunter's ink, light along its
 	# ridge, its underside turned into the dark, stitched down the seam, and run
 	# black near the tip with what it has been in.
-	k.path("M-20 -22 Q-220 -42 -340 80 Q-400 150 -418 290 Q-370 190 -300 150 Q-180 104 -24 92Z", Cutter.FOE)
-	k.path("M-418 290 Q-370 190 -300 150 Q-180 104 -24 92 L-26 68 Q-184 84 -306 134 Q-386 180 -418 290Z", Cutter.INK)
-	k.cut(Vector2(-60, -14), Vector2(-376, 150), 16.0, Cutter.WHITE, -30.0)
-	k.cut(Vector2(-366, 160), Vector2(-410, 270), 6.0, Cutter.WHITE, -4.0)
-	k.cut(Vector2(-96, 6), Vector2(-118, 14), 7.0, Cutter.INK)
-	for c: Array in [[-150, 40, -144, 64, 5.0], [-196, 52, -188, 76, 4.0], [-240, 70, -230, 94, 5.0], [-278, 94, -268, 114, 4.0]]:
+	k.path("M-20 -30 L-332 108 Q-392 150 -414 266 Q-378 196 -326 168 L-24 96Z", Cutter.FOE)
+	k.path("M-414 266 Q-378 196 -326 168 L-24 96 L-26 74 L-322 146 Q-384 182 -414 266Z", Cutter.INK)
+	k.cut(Vector2(-60, -16), Vector2(-326, 106), 15.0, Cutter.WHITE, -6.0)
+	k.cut(Vector2(-344, 122), Vector2(-404, 246), 6.0, Cutter.WHITE, -8.0)
+	k.cut(Vector2(-96, 14), Vector2(-120, 22), 7.0, Cutter.INK)
+	for c: Array in [[-90, 44, -98, 68, 5.0], [-134, 62, -142, 84, 4.0], [-178, 78, -186, 100, 5.0], [-222, 96, -230, 116, 4.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK)
-	for c: Array in [[-318, 128, -356, 172, 7.0], [-344, 122, -372, 156, 4.0], [-384, 196, -398, 240, 5.0]]:
+	for c: Array in [[-300, 116, -348, 164, 8.0], [-336, 120, -364, 150, 5.0], [-370, 184, -392, 236, 5.0], [-276, 132, -300, 152, 4.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK)
 	# The cowl's lip wraps the root of it.
 	k.band(k.through([Vector2(-8, -54), Vector2(-36, 24), Vector2(-18, 116)]), [8.0, 32.0, 8.0], Cutter.INK)
@@ -143,7 +143,7 @@ static func _head(k: Cutter, at: Vector2, size: float, t: float, b: int) -> void
 	# One drop off the beak.
 	if t >= 2.25:
 		var drop: float = k.pose(t, 2.25, [0.0, 26.0, 80.0, 190.0, 330.0, 900.0])
-		var d := at + Vector2(-418, 290).rotated(nod) * size + Vector2(0, drop)
+		var d := at + Vector2(-414, 266).rotated(nod) * size + Vector2(0, drop)
 		k.path("M%d %d Q%d %d %d %d Q%d %d %d %dZ" % [d.x, d.y - 34, d.x + 24, d.y + 16, d.x, d.y + 24, d.x - 24, d.y + 16, d.x, d.y - 34], Cutter.FOE)
 
 # ------------------------------------------------------------------ how it goes
