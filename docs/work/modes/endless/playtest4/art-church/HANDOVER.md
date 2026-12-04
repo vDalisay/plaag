@@ -1,13 +1,20 @@
 # The Church, cut again: handover
 
-Branch `playtest4-art-church`. Sheets here: `reliquary.jpg`, `inquisitor.jpg`, `bell-of-saint-roch.jpg`, `archangel.jpg` (left before, right after, stage rows with a Shroud or the Hellmouth below).
+Branch `playtest4-art-church`. Sheets here: `reliquary.jpg`, `inquisitor.jpg`, `bell-of-saint-roch.jpg`, `archangel.jpg` (before / first redraw / now in a 1000-rat swarm, then 34, 55 and 70 m, then Ward and exhausted).
+
+## Second pass, after the user saw the sheets
+
+- **Light**: every ability is pure white with the bright enemy green in edge and cuts, in the torn form; warnings are a green outline with a white hairline and sparse strokes, lanes have whole edges and one centre line that thickens with time (`shaders/church/light.gdshader`). Spears and falling feathers are white and green. Light falls behind the whole lifted Archangel (`slab` now tests the lifted drawing).
+- **Archangel**: bone wings in four rows with black only in the cuts and in a second, black pair behind; three more small pairs of pieces as before; 17 eyes in the wide wings and more on the small ones and on the wheel (`Wings.eyes`, `_eye`, `iris`): they open in turn, blink, look at the Lead Rat and shut when a bite goes in. Fair mask, wheel of eyes with a green inside, two thin hoops, white gown, claws, long limbs, a mouth under the mask in the last phase (`maw0`, `maw1`). Wing poses `WIDE`, bones, span, hit shapes and timings untouched; the small veil poses changed so the face shows. Head and halo stay on the page (`_sink_to_page`).
+- **Plates**: the Bell from below with its dead and its ringers; Archangel in three drawings; win page; stamp `archangel`.
+- **People and engines**: priests' capes, the Inquisitor's cross and hood, the Reliquary's fringe and skulls, the Bell's lip are one big shape of ink or bone each; rims grow with the zoom (`Cast.zoom`).
+- Scratch merge with `playtest4-raids` (c59fbb2) was clean; Ward and exhausted filmed there for all four, then the scratch branch was deleted. The second-pass `bearing()` uses (eyes open in a Ward, wings down when spent) came after that film.
 
 ## What was made
 
 - All figures are now printed by the page: real inks on `ink_titan` (`CutFigures.ink`), the enemy ink as `EnemyInk.KEY`. The Church's own shaders for figures are gone. That is what makes them stand beside the Hellmouth and the Shroud: same black, same rim, same shadow.
 - **Knife** (`knife.gd`): tapered slivers, torn hems, splintered wood, bone. **People** (`people.gd`, `cast.gd`): black cowls with a pointed hood pulled aside, sunk faces, three cuts. **Inquisitor**: a hooked hood that bends to the side, a cross of splintered black wood, colour on the cross's edge and one tongue of cloth. **Reliquary and Bell** (`works.gd`): a coffin-house of bones carried on poles by stooped bearers; a hanging black bell on a leaning cart of mismatched wheels, colour on the lip only.
-- **Archangel** (`seraph.gd`, `wings.gd`): one mask, halo of black stones, two scythe-shaped wing masses of nine big feathers with two eyes, the sword as the one huge thing, torn hem when it kneels.
-- **Light** (`light.gd`, `shaders/church/light.gdshader`): bare paper inside a torn edge, black strokes driven away from it, gouges running in; black always stays black in it; roofs are only cut. Warning: the same torn edge, colour in its strokes. Judgement: wavy wedges from one point with the town between them.
+- Archangel and light: see the second pass.
 - Plates, win page and stamps (`plate_art.gd`, `scripts/ui/woodcut.gd`).
 - Skill: lessons added to `figures.md` and `effects.md` of woodcut-art.
 
@@ -25,7 +32,7 @@ Hooks in files of others: `scripts/modes/endless/probe.gd` (four lines, `--churc
 
 ## Numbers
 
-Polygon shares at 34 m (black / bone / grey / enemy ink; largest unbroken black):
+First redraw, before the second pass: polygon shares at 34 m (black / bone / grey / enemy ink; largest unbroken black):
 
 | Figure | Black | Bone | Grey | Ink | Unbroken |
 |---|---|---|---|---|---|
@@ -38,17 +45,9 @@ Polygon shares at 34 m (black / bone / grey / enemy ink; largest unbroken black)
 
 Target 60-80 / 8-20 / under 20 / 1-5 / 40 or more. Reliquary and Bell are blacker and have less bone than the table asks, between the Hellmouth and the Shroud; the Reliquary's ink is below 1 %.
 
-Speed, 1080p uncapped, 1000 rats, crowd about 425, other lanes running:
+Speed, second pass, 1080p uncapped, Archangel with 1000 rats and a crowd of 425: 100.5 fps average, median 10.4 ms, p95 15.9 ms, GPU median 2.9 / p95 3.5 ms, Church peak 2.9 ms (its twelve drawings a second; was 1.4).
 
-| Run | Average fps | Median ms | GPU median / p95 ms | Church peak ms |
-|---|---|---|---|---|
-| Archangel | 75 | 12.9 | 3.2 / 4.4 | 1.39 |
-| No Archangel, busier minute | 31 | 24.7 | 3.4 / 12.1 | 2.17 |
-| Playtest 3 church, vsync | 60 | - | - / 3.4 | 1.34 |
-
-The frame is CPU-bound by the town and the Colony; the Church's peak is what it was. 90 fps was not shown on this busy machine and must be measured once it is free. The probe's early-street run (`--perf-crowd=400 --perf-adults=220 --profile-1080`) gave 148 to 266 fps per 2 s bar one dip to 88, but with few people in view.
-
-`--endless-check --church-check` passes. Full films of all four fights with their deaths pass; so does `--reduce-motion --effects=reduced`.
+`--endless-check --church-check` passes. Films of all four fights with 1000 rats pass. `--reduce-motion --effects=reduced` was run on the first redraw only.
 
 ## Reproduce
 
@@ -58,11 +57,10 @@ Through `tests/run_tests.ps1 -Check endless -Rendered -Resolution 1920x1080 -Arg
 
 ## Weak
 
-- In the black swarm the figures merge with it; the Inquisitor suffers most, the Reliquary's shut doors next.
-- The Inquisitor's prayer lays several warnings over each other and the outlines tangle.
-- At descent and hover the Archangel's head is often above the page; that is its logic's height and place, not touched.
-- Plates are cleaner than the figures; hoods and the Bell still carry an outline (the Archangel's wings are now cut by light).
-- The wing feathers of one side nearly mirror the other at rest; only sword and sway break it.
-- The stripes over a figure while its death page burns were fixed (`slab` widened) and seen only in stills after.
-- `ward` and `exhausted` were filmed on the stage only, not in a real Ward.
-- Not filmed at 70 m; 40 px silhouettes were only judged by eye.
+- The people at 70 m are green and bone flecks, not people; the Bell's frame is lost there and only its lip reads.
+- Where three or more warnings overlap, the outlines cross each other; the centre lines stay countable.
+- The Lead Rat's hatched window (`ink_titan`) opens a hole in the Archangel's gown whenever he is under her.
+- On her knees in the last opening the split mask and the mouth are dark and small; the mouth shows best in the plate.
+- Judgement's warning is straight, regular hatching.
+- A lighted roof may miss its cuts if it is higher than 9 m (`slab`).
+- Kneeling among the rats her lower half is buried by them.
