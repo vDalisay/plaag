@@ -824,9 +824,10 @@ func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
 
 func _pose_wings(cam: Camera3D, size: float) -> void:
 	var quick := 0.5 if state in [SWEEP, STRIKE, SHIFT] or state == DESCEND and _announced else 0.24
-	wide = Wings.towards(wide, Wings.WIDE[want_wide], quick)
-	upper = Wings.towards(upper, Wings.UPPER[want_upper], 0.3)
-	lower = Wings.towards(lower, Wings.LOWER[want_lower], 0.3)
+	var spent := bearing() == "exhausted"
+	wide = Wings.towards(wide, Wings.WIDE["low" if spent else want_wide], quick)
+	upper = Wings.towards(upper, Wings.UPPER["slack" if spent else want_upper], 0.3)
+	lower = Wings.towards(lower, Wings.LOWER["slack" if spent else want_lower], 0.3)
 	if _stood:
 		return
 	var shown := cam.get_viewport().get_visible_rect().size
@@ -857,7 +858,7 @@ func _eye(at: Vector3, r: float, n: int, turn := 0.0) -> void:
 	if shed > 0.3 + 0.1 * (n % 5):
 		return
 	var wide_open := state in [WHEEL, JUDGE, WHEEL_WARN]
-	var open := eyes > (n % 8) / 8.0 and not (_struck > 0.0 and state in [OPEN, SHIFT]) and bearing() != "exhausted" and (n * 7 + _ticks / 2) % 29 != 0
+	var open := (eyes if bearing() != "ward" else 1.0) > (n % 8) / 8.0 and not (_struck > 0.0 and state in [OPEN, SHIFT]) and bearing() != "exhausted" and (n * 7 + _ticks / 2) % 29 != 0
 	var basis := Basis(Vector3.BACK, turn)
 	plane.place("eye0" if not open else "eye2" if wide_open else "eye1", Transform3D(basis * Basis.from_scale(Vector3(r, r, 1)), at))
 	if not open:
@@ -909,7 +910,7 @@ func _pose_body(flat: Transform3D) -> void:
 ## Lids down while it waits and judges; it looks while nothing gets in; and when it
 ## is down among the rats the face has slipped.
 func _draw_mask(key: String) -> void:
-	var kind := 1 if eyes > 0.4 else 0
+	var kind := 1 if eyes > 0.4 or bearing() == "ward" else 0
 	if key in ["kneel0", "kneel1", "exhausted", "struck0", "struck1", "die"]:
 		kind = 2
 	elif state in [DESCEND, JUDGE, JUDGE_WARN]:
