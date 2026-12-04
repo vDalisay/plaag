@@ -255,7 +255,7 @@ static func _hood(k: Knife, mid: Vector3, face: Vector3, up: Vector3, left: Vect
 static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vector3, jaw: float, size: float) -> void:
 	var gape := deg_to_rad(jaw)
 	var top := []
-	var rs := [0.24, 0.23, 0.19, 0.14, 0.085, 0.03]
+	var rs := [0.31, 0.25, 0.18, 0.12, 0.065, 0.02]
 	for i in 6:
 		var t := i / 5.0
 		top.append(at + (face * (t * 1.6) + up * (0.12 * sin(t * PI) - 0.42 * t * t + sin(gape * 0.35) * t) - left * 0.08 * t * t) * size)
