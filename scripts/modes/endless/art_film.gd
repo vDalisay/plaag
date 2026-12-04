@@ -153,7 +153,14 @@ func _begin() -> void:
 				c.velocity = out * prey.dice.randf_range(4.0, 6.5) + Vector3.UP * prey.dice.randf_range(4.5, 7.0)
 				c.wait = prey.dice.randf_range(1.5, 2.3)
 				if _scene == "land":
+					# Coming down already, in the middle of the page.
 					c.set_meta("down", true)
+					c.position += Vector3(-3.0, 0, 0)
+					c.position.y = prey.dice.randf_range(3.2, 5.5)
+					c.velocity = out * 3.2 + Vector3.DOWN
+					c.wait = 0.0
+					c.aloft = 2.0
+					c.turn = 0.8 if c.order % 2 else -0.8
 	elif _scene == "crows":
 		for chunk: Node in game.chunks.values():
 			if (chunk.origin - game._rat.position).length() < 60.0:
