@@ -25,9 +25,9 @@ const POSES := {
 	"walk1": {"bend": [6, 20, 50, 92], "twist": -4, "step": 0.12, "bob": 0.16, "grip": Vector3(-1.75, 2.0, -0.1), "axis": Vector3(-0.46, 0.66, -0.55), "edge": Vector3(-1, -0.28, 0), "left": Vector3(1.85, 1.45, 0.5)},
 	"walk2": {"bend": [12, 28, 56, 98], "twist": 10, "step": -0.62, "bob": 0.0, "grip": Vector3(-1.75, 1.85, 0.0), "axis": Vector3(-0.54, 0.58, -0.55), "edge": Vector3(-1, -0.28, 0), "left": Vector3(1.80, 1.40, -0.2)},
 	"walk3": {"bend": [6, 20, 50, 92], "twist": 4, "step": -0.12, "bob": 0.16, "grip": Vector3(-1.75, 2.0, -0.1), "axis": Vector3(-0.46, 0.66, -0.55), "edge": Vector3(-1, -0.28, 0), "left": Vector3(1.85, 1.45, 0.4)},
-	# He sets the axe before him and lets it be looked at.
-	"plant": {"bend": [2, 10, 34, 92], "twist": 0, "step": 0.2, "wide": 0.25, "grip": Vector3(-0.16, 2.35, 1.75), "axis": Vector3(0.05, 1, -0.05), "edge": Vector3(1, 0, 0.2), "off": -0.5, "butt": 1.9},
-	"plant2": {"bend": [-4, 4, 26, 84], "twist": 0, "step": 0.2, "wide": 0.25, "grip": Vector3(-0.16, 2.45, 1.75), "axis": Vector3(-0.04, 1, -0.05), "edge": Vector3(1, 0, 0.2), "off": -0.5, "butt": 1.9},
+	# He sets the axe beside him and lets it be looked at.
+	"plant": {"bend": [2, 10, 34, 92], "twist": -8, "step": 0.2, "wide": 0.35, "grip": Vector3(-2.35, 2.45, 0.7), "axis": Vector3(-0.10, 1, -0.02), "edge": Vector3(-1, 0, 0.2), "left": Vector3(1.75, 1.55, 0.75), "butt": 2.5},
+	"plant2": {"bend": [-6, 2, 22, 80], "twist": -8, "step": 0.2, "wide": 0.35, "grip": Vector3(-2.35, 2.60, 0.7), "axis": Vector3(-0.16, 1, -0.02), "edge": Vector3(-1, 0, 0.2), "left": Vector3(1.80, 1.65, 0.75), "butt": 2.6},
 	"hoist": {"bend": [4, 14, 36, 84], "twist": -20, "step": 0.4, "grip": Vector3(-1.5, 2.6, 0.2), "axis": Vector3(-0.45, 0.8, -0.75), "edge": Vector3(-0.7, 0.2, 0.7), "left": Vector3(1.6, 1.5, 0.8)},
 	# The arc: everything behind his heel, then everything past it.
 	"gather": {"bend": [12, 26, 48, 96], "twist": -44, "step": -0.6, "sink": 0.28, "wide": 0.25, "grip": Vector3(-2.15, 1.9, -0.7), "axis": Vector3(-0.80, 0.10, -0.60), "edge": Vector3(-0.5, 0.2, 0.9), "off": 0.85},
@@ -43,7 +43,7 @@ const POSES := {
 	"leap2": {"bend": [-6, 2, 18, 66], "twist": -10, "step": -0.6, "air": 1.0, "wide": 0.60, "grip": Vector3(-1.55, 5.1, 0.3), "axis": Vector3(0.10, 0.96, 0.15), "edge": Vector3(-0.9, 0.1, 0.4), "left": Vector3(2.85, 1.75, 0.8), "open": 0.1},
 	"chop": {"bend": [22, 40, 60, 98], "twist": 14, "step": 0.75, "sink": 0.55, "fore": 0.1, "wide": 0.70, "grip": Vector3(-1.75, 1.10, 2.0), "axis": Vector3(-0.26, -0.12, 0.92), "edge": Vector3(-0.9, -0.3, -0.14), "left": Vector3(2.75, 2.65, -0.8), "open": 0.1, "lodged": true},
 	# Wards: the axe is away round the square, and he turns with it, hands open.
-	"cast": {"bend": [30, 54, 78, 100], "twist": 52, "step": 0.9, "sink": 0.35, "right": Vector3(1.1, 1.7, 2.5), "left": Vector3(2.2, 2.3, -1.3), "open": 0.0, "axe": false},
+	"cast": {"bend": [12, 26, 46, 92], "twist": 34, "step": 0.9, "sink": 0.35, "wide": 0.35, "right": Vector3(-0.35, 1.25, 3.15), "left": Vector3(2.75, 3.1, -0.6), "open": 0.0, "axe": false},
 	"ward0": {"bend": [-4, 0, 16, 70], "twist": -24, "step": 0.2, "wide": 0.5, "sink": 0.15, "right": Vector3(-2.75, 2.75, 0.6), "left": Vector3(2.65, 3.15, 0.4), "open": 0.0, "axe": false},
 	"ward1": {"bend": [-8, -4, 12, 66], "twist": 18, "step": 0.2, "wide": 0.5, "sink": 0.15, "right": Vector3(-2.65, 3.25, 0.3), "left": Vector3(2.75, 2.65, 0.7), "open": 0.0, "axe": false},
 	# Spent: on his knees, hung on the haft like washing.
