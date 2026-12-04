@@ -41,7 +41,7 @@ def render(name, px, ss=2):
     return im.resize((max(1, W // ss), max(1, H // ss)), Image.LANCZOS)
 
 
-def plate(n, out, Wpx=1920, Hpx=1080):
+def plate(n, out, Wpx=1920, Hpx=1080, phase=None):
     zoom = Hpx / 720.0
     half = 360.0 * Wpx / Hpx
     page = Image.new('RGB', (Wpx, Hpx), COL['k'])
@@ -65,7 +65,10 @@ def plate(n, out, Wpx=1920, Hpx=1080):
         px, py = (x + half) * zoom, y * zoom
         page.paste(im, (int(round(px - ox)), int(round(py - oy))), im)
 
-    for p in story.REST[n]:
+    rest = story.REST[n]
+    if phase:
+        rest = [p for p in rest if not p[0].startswith('p5_head')] + story.PHASES5[phase]
+    for p in rest:
         put(*p)
     try:
         font = ImageFont.truetype('georgia.ttf', int(story.LINE_SIZE * zoom))
@@ -97,6 +100,6 @@ def sheet(out, names):
 if __name__ == '__main__':
     what = sys.argv[1]
     if what == 'plate':
-        plate(int(sys.argv[2]), sys.argv[3], *(int(v) for v in sys.argv[4:6]))
+        plate(int(sys.argv[2]), sys.argv[3], *(int(v) for v in sys.argv[4:6]), *sys.argv[6:7])
     elif what == 'sheet':
         sheet(sys.argv[2], sys.argv[3:])

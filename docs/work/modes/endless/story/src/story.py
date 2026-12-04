@@ -745,6 +745,11 @@ def p5_head_bite():
 
 
 @piece([-24, -28, 150, 140], True)
+def p5_head_shut():
+    return rat_head_layers(0.0, False, False)
+
+
+@piece([-24, -28, 150, 140], True)
 def p5_head_gulp():
     return rat_head_layers(0.0, True, False)
 
@@ -753,7 +758,8 @@ def p5_head_gulp():
 def p5_stone():
     """The stone in the grass, where it fell."""
     st = P_((-7, -1), (-3, -7), (5, -6), (8, 1), (3, 7), (-5, 5))
-    return [('k', st.buffer(2.4)), ('r', st), ('b', gouge((-3, -3), (4, -4), 1.4, -.4))]
+    glint = U(gouge((-6, -11), (-9, -17), 1.4), gouge((2, -11), (3, -18), 1.6), gouge((10, -6), (15, -10), 1.3))
+    return [('b', glint), ('k', st.buffer(2.4)), ('r', st), ('b', gouge((-3, -3), (4, -4), 1.4, -.4))]
 
 
 # ------------------------------------------------------------------ the plates at rest
@@ -773,6 +779,22 @@ REST = {
     5: [('p5_ground', 0, 0), ('lead_body', RAT5[0] - menus.LEAD_FEET[0] * RAT5[2], RAT5[1] - menus.LEAD_FEET[1] * RAT5[2], RAT5[2]),
         ('p5_head_gulp', RAT5[0] + (menus.LEAD_NECK[0] - menus.LEAD_FEET[0] - 10 * .82) * RAT5[2], RAT5[1] + (menus.LEAD_NECK[1] - menus.LEAD_FEET[1] - 62 * .82) * RAT5[2], RAT5[2] * .82)],
 }
+
+
+def rat5_head(piece, turn):
+    """The head on the rat's neck turned 	urn degrees (nose down), as story.gd draws it."""
+    fx, fy, s = RAT5
+    nx, ny = fx + (menus.LEAD_NECK[0] - menus.LEAD_FEET[0]) * s, fy + (menus.LEAD_NECK[1] - menus.LEAD_FEET[1]) * s
+    hs = s * .82
+    a = math.radians(turn)
+    px, py = -10 * hs, -62 * hs
+    return (piece, nx + px * math.cos(a) - py * math.sin(a), ny + px * math.sin(a) + py * math.cos(a), hs, turn)
+
+
+STONE5 = (-34, 546)   # the stone in the grass at the rat's feet
+PHASES5 = {'look': [rat5_head('p5_head_shut', 14), ('p5_stone',) + STONE5],
+           'bite': [rat5_head('p5_head_bite', 4)],
+           'gulp': [rat5_head('p5_head_gulp', -6)]}
 
 
 # ------------------------------------------------------------------ export

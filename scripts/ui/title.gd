@@ -6,6 +6,11 @@
 ## the crows burst up and away and the Transition's swarm crosses the screen left
 ## to right with the run behind it. Plaag is one game (docs/adr/0007).
 ##
+## The first Play shows the telling first (scenes/ui/story.tscn: five plates, how the
+## Lead Rat came to be) and goes on into the run from it; after that Play goes straight
+## in. A quiet fifth entry under Quit, small and grey, "The Starstone", shows the
+## telling again and comes back here.
+##
 ## The Nest: open_nest() is the one hook for the Nest scene a later lane builds. It
 ## opens res://scenes/nest.tscn when it exists, else the between-runs Perk screen
 ## (res://scenes/modes/endless/meta.tscn).
@@ -28,9 +33,14 @@ const Page := preload("res://scripts/ui/menus/title_page.gd")
 const SETTINGS_SCENE := "res://scenes/ui/settings_panel.tscn"
 const NEST_SCENE := "res://scenes/nest.tscn"
 const NEST_FALLBACK := "res://scenes/modes/endless/meta.tscn"
+const STORY_SCENE := "res://scenes/ui/story.tscn"
 const OWN_FLAGS := ["--title", "--settings-test"]
 const OWN_PREFIXES := ["--screenshot=", "--screenshot-delay=", "--menu-film"]
 const ENTRIES := ["Play", "The Nest", "Settings", "Quit"]
+## The quiet entry under them: the telling again.
+const TELLING := "The Starstone"
+const TELLING_GAP := 64.0
+const TELLING_SIZE := 20
 const MARGIN := 84.0
 const NAME_Y := 236.0
 const FIRST_Y := 336.0
@@ -63,12 +73,13 @@ func _ready() -> void:
 	add_child(page)
 	page.words.draw.connect(_draw_words)
 	page.shown.connect(_on_shown)
-	for i in ENTRIES.size():
+	for i in ENTRIES.size() + 1:
 		_buttons.append(_entry_button(i))
-	for i in ENTRIES.size():
+	var n := _buttons.size()
+	for i in n:
 		var b := _buttons[i]
-		b.focus_neighbor_top = b.get_path_to(_buttons[posmod(i - 1, ENTRIES.size())])
-		b.focus_neighbor_bottom = b.get_path_to(_buttons[posmod(i + 1, ENTRIES.size())])
+		b.focus_neighbor_top = b.get_path_to(_buttons[posmod(i - 1, n)])
+		b.focus_neighbor_bottom = b.get_path_to(_buttons[posmod(i + 1, n)])
 		b.focus_neighbor_left = b.get_path()
 		b.focus_neighbor_right = b.get_path()
 	_lay_out()
@@ -123,8 +134,15 @@ func _lay_out() -> void:
 	page.layout(w)
 	for i in _buttons.size():
 		var b := _buttons[i]
-		b.position = Vector2(MARGIN - 40.0, FIRST_Y + LINE * i - 36.0) * k
-		b.size = Vector2(300.0, LINE) * k
+		b.position = Vector2(MARGIN - 40.0, _entry_y(i) - (36.0 if i < ENTRIES.size() else 28.0)) * k
+		b.size = Vector2(300.0, LINE if i < ENTRIES.size() else 36.0) * k
+
+
+## The baseline of entry i: the four, then the quiet one a gap below Quit.
+func _entry_y(i: int) -> float:
+	if i < ENTRIES.size():
+		return FIRST_Y + LINE * i
+	return FIRST_Y + LINE * (ENTRIES.size() - 1) + TELLING_GAP
 
 
 func _on_shown() -> void:
@@ -144,7 +162,7 @@ func _on_shown() -> void:
 # ---------------------------------------------------------------------- the menu
 func _entry_button(i: int) -> Button:
 	var b := Button.new()
-	b.name = ENTRIES[i].replace(" ", "")
+	b.name = (ENTRIES[i] if i < ENTRIES.size() else TELLING).replace(" ", "")
 	b.flat = true
 	b.text = ""
 	b.focus_mode = Control.FOCUS_ALL
@@ -171,7 +189,7 @@ func _on_focus(i: int) -> void:
 
 
 func _look(i: int) -> void:
-	page.look(i, Vector2(-page.half + MARGIN + 60.0, FIRST_Y + LINE * i - 10.0))
+	page.look(i, Vector2(-page.half + MARGIN + 60.0, _entry_y(i) - 10.0))
 
 
 ## The menu by its index; the film uses it as a player would.
@@ -193,6 +211,8 @@ func _choose(i: int) -> void:
 			_open_settings()
 		3:
 			get_tree().quit()
+		4:
+			tell()
 
 
 ## Play: the crows burst up and away and the swarm brings the run in behind it.
@@ -207,7 +227,23 @@ func play() -> void:
 		Run.start_round()
 		return
 	page.scatter()
+	if not bool(Settings.get("story_seen")) and ResourceLoader.exists(STORY_SCENE):
+		get_tree().root.set_meta(&"story_after", "round")
+		Run.go(STORY_SCENE, true)
+		return
 	Run.go(Run.config.round_scene, true)
+
+
+## The quiet entry: the telling again, then back to the title.
+func tell() -> void:
+	if leaving or not ResourceLoader.exists(STORY_SCENE):
+		return
+	leaving = true
+	for b in _buttons:
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	get_tree().root.set_meta(&"story_after", "title")
+	Run.go(STORY_SCENE, true)
 
 
 ## The Nest's one hook: the Nest scene when it exists, else the between-runs Perks.
@@ -262,9 +298,11 @@ func _draw_words() -> void:
 	for i in ENTRIES.size():
 		var col := MenuArt.BONE_COLOR if i == focus else MenuArt.GREY_COLOR
 		w.draw_string(font, Vector2(x, FIRST_Y + LINE * i), ENTRIES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)
+	# the quiet one: small, and grey even when chosen (the claw shows it is)
+	w.draw_string(font, Vector2(x, _entry_y(ENTRIES.size())), TELLING, HORIZONTAL_ALIGNMENT_LEFT, -1, TELLING_SIZE, MenuArt.GREY_COLOR)
 	# The claw at the chosen word: one cut, then three.
 	var cuts := 1 if page.step - _claw_at < 1 and not page.reduced else 3
-	var y := FIRST_Y + LINE * focus
+	var y := _entry_y(focus) + (0.0 if focus < ENTRIES.size() else 5.0)
 	for j in cuts:
 		var a := Vector2(x - 40.0 + j * 7.0, y - 25.0 + j * 1.5)
 		var b := a + Vector2(14.0, 19.0)
