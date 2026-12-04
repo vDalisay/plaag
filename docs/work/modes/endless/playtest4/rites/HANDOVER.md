@@ -54,7 +54,24 @@ The quest bot reserved fresh yards, walked out of each ring using directional in
 
 The hidden Forward+ film repeated the six moves in live physics at a 70 m view and completed the four quests. This run exited 0 with 63 checks. Its 1920 × 1061 captures show the crown changing from the ready arrow to recovery seconds, the Lead Rat disappearing underground, the roof traversal, the raised boards, the site rings and the top-of-page counters. The site bot stages each yard by moving there directly, so some approach frames show the town still streaming at the edges. The runner took 388.58 s including its queue. Use `--endless-check --rites-check --film-check --with-quests --seed=43` with `-Rendered`. The film uses two traversals per move and the numeric audit uses 200.
 
-[Six movement sequences](movement.jpg)
+The Landmark revisit check unloaded the fallen yard and returned to it. Its 28 checks passed, including a closed picker before collection, exactly one reroll, and a fallen yard on return. The bot held ordinary Blight hands for this check so they could not interrupt its pickup. Run `--endless-check --landmark-check --seed=43`. The final 40 s smoke check and revisit both exited 0, with runner times of 146.93 s and 352.26 s including their successful slot waits.
+
+In the first film the sacrificial line merged into the black mass of followers. The two files now approach separate corners of the slab. The existing rat-count stamp tracks the foremost live Adult in each file. In the revised 1920 × 1080 film both stamps remain legible across the swarm as the Adults move from the ring edge to the slab. Reduced motion and reduced effects were enabled. The bot enrolled all 40 Adults, finished in 7.3 s including the idle check, then collected Tail Flail. All 10 checks passed in 252.46 s including the queue. Use `--endless-check --rites-check --quest-tour --site=altar --film-check --effects=reduced --reduce-motion --seed=43` with `-Rendered`.
+
+[Six movement sequences](movement.jpg) · [Site quests and movement hand](sites.jpg)
+
+### Late street at 1080p
+
+The first minute-20 stress run jumped past every Church arrival and both Exterminator hunts. With all four Church bosses still fighting, 998 rats on the HUD at the finish and a Crowd peak of 446, the 24 s sample measured 18.76 fps and 105.18 ms frame p95. The runner exited 0 in 167.71 s including the queue. The street-only course holds those scheduled bosses, matching the prior street benchmark's setup.
+
+Two independent boss-free runs began at minute 20 with active site quests and no hands. Both finished with 999 followers. Each measured 24 seconds starting 12 seconds into the course, while the camera widened and the town streamed. Together they presented 2,636 frames at 54.87 fps. Both missed 90 fps.
+
+| Minute-20 course | Frames | FPS | Frame p95 | GPU p95 | Crowd mean / peak | Runner time including queue |
+|---|---:|---:|---:|---:|---:|---:|
+| First | 1,343 | 55.90 | 31.71 ms | 7.05 ms | 438 / 452 | 420.22 s |
+| Repeat | 1,293 | 53.85 | 33.49 ms | 6.68 ms | 438 / 446 | 48.26 s |
+
+Use the hidden rendered Endless runner at `-Resolution 1920x1080` with `--endless-probe --god --uncapped --course=90,180,270,0 --repeatable --seed=43 --full-crowd --crowd-gates --church-rats=999 --start-at=1200 --profile-1080 --fixed-kit --street-only --profile-from=1212 --limit=1236`. The updated probe passed all 38 smoke checks with a 40 s execution budget.
 
 ## Merge hooks
 
@@ -63,9 +80,11 @@ The hidden Forward+ film repeated the six moves in live physics at a 70 m view a
 - `contact.gd` and `crowd.gd` guard their direct rank displacement. `church/inquisitor.gd` checks protected travel both at chain capture and during a haul.
 - `round.gd` stains a fallen Landmark immediately. The site owns the family pull, reroll and hand on collection. The ordinary hand queue honours its quiet period.
 - `picker_emblems.gd` accepts a reference to an existing emblem for a leaf. `vfx_areas.gd` reserves visible batch slots for held marks on the Endless page.
-- `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, and respects fixed hands.
+- `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, respects fixed hands and can hold scheduled hunts during street timing.
 
 The site state, reward collection and quest UI live in `rites.gd` and `rite_marks.gd`. The moves and their two matching Perks live in `movement.gd`.
+
+The measurements use this lane's own Endless Round. When combining lanes, preserve FEEL's hand spacing on the shared offer queue and its crown sizing around the movement mark. STREET's speed modifiers apply to ordinary running. The movement abilities own their travel speeds and hand control back to ordinary movement on landing. The control checks inject RMB and RB events through Godot's input map. Physical controller feel stays with the playtest.
 
 ## Art needed
 
