@@ -4,11 +4,11 @@ Use native Godot checks while editing, then exercise the affected flow in the ga
 
 ## Local commands
 
-Requires Windows, PowerShell 7.2+ and an imported Godot 4.6.3 checkout. Import once with other engine jobs stopped; the runner deliberately does not import.
+Requires Windows, PowerShell 7.2+ and an imported Godot 4.6.3 checkout. Select the exclusive import route once before running checks.
 
 ```powershell
 $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3-stable_win64_console.exe'
-& $env:GODOT_EXE --headless --path . --editor --import
+./tests/run_tests.ps1 -Check import -LockWaitSeconds 600
 ./tests/run_tests.ps1                    # quick suite
 ./tests/run_tests.ps1 -Check run_checks  # one named check
 ./tests/run_tests.ps1 -Check run_checks -Rendered  # same check with a window
