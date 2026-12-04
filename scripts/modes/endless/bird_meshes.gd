@@ -31,6 +31,13 @@ const WINGS := {
 	8: [0.20, -0.10, 0.08, 0.10, 0.42, 0.95],
 	9: [0.45, -0.45, 0.75, -0.55, 1.05, 1.10],
 }
+## The Murder's crows from over the roofs: the wrist thrown forward and the hand
+## swept back, so a crow seen from above is a bent bow and never a cross.
+const MURDER_WINGS := {
+	5: [0.22, -0.34, 0.22, 0.50, 0.60, 0.90],
+	6: [-0.45, -0.38, -0.35, 0.36, 0.10, 0.95],
+	8: [0.12, -0.32, 0.06, 0.62, 0.30, 0.80],
+}
 const HEN_WINGS := {
 	2: [0.75, 0.20, 1.20, 0.45, 0.95, 0.90],
 	3: [-0.40, 0.00, -0.35, 0.00, 0.10, 1.00],
@@ -176,7 +183,7 @@ static func small(pose: int, crow: bool, murder := false) -> Array:
 	for s: float in [-1.0, 1.0]:
 		if pose == CROUCH or flying:
 			var shoulder := body + turn * Vector3(s * 0.14, 0.11, 0.12)
-			_wing(b, trim, shoulder, turn, s, WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK, INK if crow else LINEN)
+			_wing(b, trim, shoulder, turn, s, MURDER_WINGS.get(pose, WINGS[pose]) if murder else WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK, INK if crow else LINEN)
 			if not crow:
 				# The same pale wedge, on the open arm.
 				var out := turn * _way(s, WINGS[pose][0], WINGS[pose][1])

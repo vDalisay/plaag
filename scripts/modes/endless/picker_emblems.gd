@@ -127,10 +127,10 @@ const EMBLEMS := {
 	"wake": [["wave_tide", 48, 50, 0.96]],
 	"wave": [["ring", 50, 50, 1.0], ["rat_top", 50, 50, 0.56]],
 	"wisp": [["wisp", 50, 50, 0.96]],
-	"crow_call": [["locust", 50, 42, 0.78, -18], ["skull", 50, 78, 0.42]],
-	"crow_wings": [["house", 50, 62, 0.76], ["locust", 28, 28, 0.44, -24], ["locust", 72, 24, 0.44, 18, true]],
-	"crow_peck": [["godeye", 50, 42, 0.76], ["claw_marks", 54, 58, 0.62, -22]],
-	"crow_feast": [["corpse", 50, 72, 0.92], ["locust", 38, 34, 0.5, 22], ["drop", 74, 34, 0.36]],
+	"crow_call": [["crow_stoop", 52, 54, 0.92]],
+	"crow_wings": [["crow_roofs", 50, 50, 1.0]],
+	"crow_peck": [["crow_peck", 46, 50, 0.92]],
+	"crow_feast": [["corpse", 50, 78, 0.80], ["crow_tear", 52, 40, 0.80]],
 }
 const BY_ARCHETYPE := {
 	"Glutton": [["sovereign", 50, 50, 1.0]],

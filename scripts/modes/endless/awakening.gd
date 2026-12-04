@@ -34,8 +34,8 @@ const PLATES := {
 	"tide": [["wave_tide", 50, 50, 1.16], ["rat_run", 92, 84, 0.30, 6]],
 	"rat_king": [["rat_top", 50, 8, 0.62, 0], ["rat_top", 80, 20, 0.62, 45], ["rat_top", 92, 50, 0.62, 90], ["rat_top", 80, 80, 0.62, 135], ["rat_top", 50, 92, 0.62, 180],
 		["rat_top", 20, 80, 0.62, 225], ["rat_top", 8, 50, 0.62, 270], ["rat_top", 20, 20, 0.62, 315], ["crown", 50, 48, 0.44]],
-	"great_crow": [["godeye", 50, 42, 0.64], ["comet", 50, 48, 0.96, -24], ["locust", 16, 26, 0.48, -28], ["locust", 84, 26, 0.48, 28, true],
-		["locust", 22, 74, 0.42, -12], ["locust", 78, 74, 0.42, 12, true]],
+	"great_crow": [["great_crow", 50, 44, 1.04], ["crow_up", 18, -20, 0.22, -10], ["crow_down", 96, -22, 0.16, 6, true], ["crow_up", 116, 74, 0.2, 4, true],
+		["crow_down", -16, 74, 0.22, -4]],
 }
 
 signal done
