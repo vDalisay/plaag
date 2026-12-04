@@ -143,3 +143,10 @@ All stand-ins currently reuse `prey_figures.gd`'s small crow meshes (`Birds.smal
 | **Sky Blackout Canopy / Wing Veil (Stages 3–5)** | `great_crow.gd` | Optional high-altitude ragged wing-band or shadow sheet with open `EYE_CLEAR` (`7.2 m`) window over `endless_lead_at` | Covers viewport perimeter (`radius 7.5–32 m`) | Currently composed of 46–76 gliding stand-in crows; a dedicated woodcut feather/wing veil or shader pass (like `ink_titan.gdshader`'s `window_radius`) would black out the page edge even more dramatically at lower overdraw. |
 | **Blinded Person Cue** | `crowd_figures.gd` / `vfx_recipes.gd` | Small circling red-ink peck/blind mark over a blinded person's head (and optional dropped-weapon decal) | ~0.5 m over head (`y = 1.9 m`) | Currently uses a one-shot `&"infect"` burst + weapon disappearing from hand; a subtle lingering pecked-eye cue would make blinded state readable at a glance. |
 | **Great Crow Dive Feather/Shadow Trail** | `vfx_recipes.gd` | Black woodcut wing-shadow slash + heavy feather burst along dive corridor | Corridor width `3.4–8.5 m`, length `22–44 m` | Currently reuses `Areas.Kind.LANE`, `&"endless_wave"`, and `prey_figures.puff()`. |
+
+## Opus review, 2026-12-04
+
+- Merged horde (one game). Fixed four parse errors (untyped locals from Birds enum and arrays), the removed townsperson _speed_mult, and a crash when a perched crow's house was freed (_pick_roof got a freed Node3D).
+- --endless-check passes on seeds 43 and 57; --crow-awake=2 and =5 films run to their end without script errors.
+- Not yet: balance runs, 1080p frame rate, draft sim.
+- Look: the stand-in small crows scaled 3.6x to 15x and the 46-76 canopy crows bury the whole page in black and red hatching, hiding the Lead Rat and enemy telegraphs. Not mergeable as it looks. The Crow art lane must cut the Great Crow and the canopy properly and bring the number and size of birds over the street down until the street, the Lead Rat and enemy warnings read (effects black and red under about 15 % of the screen, woodcut-animation guidance).
