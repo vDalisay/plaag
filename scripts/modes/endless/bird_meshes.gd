@@ -31,6 +31,13 @@ const WINGS := {
 	8: [0.20, -0.10, 0.08, 0.10, 0.42, 0.95],
 	9: [0.45, -0.45, 0.75, -0.55, 1.05, 1.10],
 }
+## The Murder's crows from over the roofs: the wrist thrown forward and the hand
+## swept back, so a crow seen from above is a bent bow and never a cross.
+const MURDER_WINGS := {
+	5: [0.22, -0.34, 0.22, 0.50, 0.60, 0.90],
+	6: [-0.45, -0.38, -0.35, 0.36, 0.10, 0.95],
+	8: [0.12, -0.32, 0.06, 0.62, 0.30, 0.80],
+}
 const HEN_WINGS := {
 	2: [0.75, 0.20, 1.20, 0.45, 0.95, 0.90],
 	3: [-0.40, 0.00, -0.35, 0.00, 0.10, 1.00],
@@ -129,8 +136,9 @@ static func _tail(b: RefCounted, body: Vector3, turn: Basis, from: float, long: 
 	_slab(b, at + turn * Vector3(0, -down * 0.1, -0.12), points, turn * Vector3.UP, tones, INK)
 
 
-## A pigeon or a crow.
-static func small(pose: int, crow: bool) -> Array:
+## A pigeon or a crow. A crow of the Murder has a heavier beak and one red
+## speck of the Starstone on its crown in place of its two eyes.
+static func small(pose: int, crow: bool, murder := false) -> Array:
 	var b := Shrouds.Block.new()
 	var trim := Shrouds.Block.new()
 	var coat := INK if crow else GREY
@@ -151,9 +159,14 @@ static func small(pose: int, crow: bool) -> Array:
 	b.tube([breast, breast.lerp(head, 0.55) + turn * Vector3(0, 0, 0.05), head], [fat * 0.80, 0.135, 0.11], neck_ink, 6)
 	var look := Basis(Vector3.UP, -0.8 if pose == LOOK else 0.0) * Basis(Vector3.RIGHT, 0.95 if pose == PECK else (0.35 if pose == FLARE else 0.12))
 	b.tube([head + look * Vector3(0, 0.01, -0.13), head + look * Vector3(0, 0.02, 0.0), head + look * Vector3(0, -0.01, 0.13)], [0.05, 0.15, 0.07], INK, 6)
-	trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.32)], [0.07, 0.055, 0.01], GREY if crow else BONE, 4)
-	for s: float in [-1.0, 1.0]:
-		trim.gem(head + look * Vector3(s * 0.105, 0.05, 0.05), (look * Vector3(s, 0.6, 0.1)).normalized(), 0.042, RED)
+	if murder:
+		trim.tube([head + look * Vector3(0, 0.0, 0.08), head + look * Vector3(0, -0.01, 0.22), head + look * Vector3(0, -0.06, 0.38), head + look * Vector3(0, -0.13, 0.43)], [0.095, 0.075, 0.035, 0.006], INK, 5)
+		trim.quad(head + look * Vector3(-0.025, 0.085, 0.10), head + look * Vector3(0.025, 0.085, 0.10), head + look * Vector3(0.012, 0.045, 0.34), head + look * Vector3(-0.004, 0.04, 0.36), GREY, head)
+		trim.gem(head + look * Vector3(0.06, 0.12, 0.02), (look * Vector3(0.35, 1.0, 0.15)).normalized(), 0.062, RED)
+	else:
+		trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.32)], [0.07, 0.055, 0.01], GREY if crow else BONE, 4)
+		for s: float in [-1.0, 1.0]:
+			trim.gem(head + look * Vector3(s * 0.105, 0.05, 0.05), (look * Vector3(s, 0.6, 0.1)).normalized(), 0.042, RED)
 	if crow:
 		# The light on its back: one cut, and one on the neck.
 		for line: Array in [[-0.05, 0.20, 0.10, -0.13, 0.14, -0.30, 0.030], [0.06, 0.16, 0.16, 0.10, 0.17, -0.06, 0.022]]:
@@ -170,7 +183,7 @@ static func small(pose: int, crow: bool) -> Array:
 	for s: float in [-1.0, 1.0]:
 		if pose == CROUCH or flying:
 			var shoulder := body + turn * Vector3(s * 0.14, 0.11, 0.12)
-			_wing(b, trim, shoulder, turn, s, WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK, INK if crow else LINEN)
+			_wing(b, trim, shoulder, turn, s, MURDER_WINGS.get(pose, WINGS[pose]) if murder else WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK, INK if crow else LINEN)
 			if not crow:
 				# The same pale wedge, on the open arm.
 				var out := turn * _way(s, WINGS[pose][0], WINGS[pose][1])

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "crow_feast"
+title = "Carrion Feast"
+text = "Crows drop onto Corpses and strip them into Blight. More stacks hasten the feast and thicken the Murder."
+archetype = "Contagion"
+max_stacks = 3
+effects = {"crow_feast": 1}

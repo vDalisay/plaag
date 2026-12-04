@@ -67,6 +67,8 @@ func awaken(key: String) -> void:
 		god = preload("res://scripts/modes/endless/living_tide.gd").new(self)
 	elif key == "drowned":
 		god = preload("res://scripts/modes/endless/drowned_god.gd").new(self)
+	elif key == "great_crow":
+		god = preload("res://scripts/modes/endless/great_crow.gd").new(self)
 
 
 func on_death(pos: Vector3) -> void:
@@ -103,7 +105,7 @@ func tick(delta: float, strike: bool) -> void:
 		"foundry": _foundry(delta, strike)
 		"clock": _clock(delta, strike)
 		"ship": ship.tick(delta, strike)
-		"drowned", "tide": god.tick(delta, strike)
+		"drowned", "tide", "great_crow": god.tick(delta, strike)
 
 
 # ------------------------------------------------------------------ The Rat Wheel

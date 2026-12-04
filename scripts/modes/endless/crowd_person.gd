@@ -35,6 +35,8 @@ var aim := Vector3.ZERO         # what they swing at
 var detour := Vector3.ZERO
 var door: House                 # on their way in or out
 var hidden_left := 0.0          # indoors until
+var blind_left := 0.0           # pecked by crows: stumbling, disarmed
+var dropped_prop := ""          # weapon dropped while blinded
 
 
 func _init() -> void:

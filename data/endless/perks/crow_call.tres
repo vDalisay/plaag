@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "crow_call"
+title = "Carrion Call"
+text = "Crows of the Murder wheel over the Lead Rat and dive on people for 24 Infection per stack."
+archetype = "Carrion"
+partner = "crow_wings"
+evolution = "The Murder Dives"
+evolved_text = "The Murder dives in black volleys. Each swoop strikes a tight knot of the Crowd and rattles the roofs."
+evolved_hook = "crow_call_evolved"
+max_stacks = 3
+effects = {"crow_call": 1}

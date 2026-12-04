@@ -492,6 +492,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.warned = 0.0
 	p.bitten_at = -1.0
 	p.door = null
+	p.blind_left = 0.0
+	p.dropped_prop = ""
 	p.side = 1.0 if dice.randf() < 0.5 else -1.0
 	p.yaw = atan2(band.heading.x, band.heading.z)
 	if p.infection.has_meta("plated"):
@@ -574,6 +576,8 @@ func leave(p: Person) -> void:
 func _send_off(p: Person) -> void:
 	p.state = Person.AWAY
 	p.velocity = Vector3.ZERO
+	p.blind_left = 0.0
+	p.dropped_prop = ""
 	p.band.living -= 1
 	p.remove_from_group("townsfolk")
 	_bitten.erase(p)
@@ -865,6 +869,30 @@ func rout(radius: float) -> void:
 		if p.position.distance_squared_to(lead.position) < radius * radius and not p.state in [Person.STRIKE, Person.STEP, Person.SHELTER]:
 			minds._run(p)
 			p.wait = dice.randf_range(2.0, 3.5)
+
+
+## Pecked by crows: drops a hostile weapon for a while, cancels any wind-up and stumbles.
+func blind(p: Person, duration: float) -> bool:
+	if p == null or p.state == Person.AWAY or p.held or p.infection.is_dead():
+		return false
+	if p.band == null or p.band.kind == "elite" or p.is_in_group("exterminator"):
+		return false
+	var dur := duration * (0.65 if p.band.kind in ["guards", "retinue"] else 1.0)
+	if dur <= 0.0:
+		return false
+	var fresh := p.blind_left <= 0.0
+	p.blind_left = maxf(p.blind_left, dur)
+	p.cooldown = maxf(p.cooldown, p.blind_left + 0.35)
+	p.touch_left = maxf(p.touch_left, p.blind_left + 0.35)
+	if p.prop in ["torch", "fork", "stick", "hunter"] and p.dropped_prop == "":
+		p.dropped_prop = p.prop
+		p.prop = ""
+	if p.state in [Person.STRIKE, Person.SWING, Person.JAB, Person.ARM, Person.ALARM, Person.SHELTER, Person.CHARGE, Person.ESCORT, Person.MARCH, Person.MILL]:
+		p.state = Person.PANIC
+		p.wait = 0.0
+	elif p.state == Person.PANIC:
+		p.wait = 0.0
+	return fresh
 
 
 ## A swing at followers: bounded each second, whoever asks.

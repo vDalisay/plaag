@@ -178,6 +178,10 @@ var _going_time := 0.0
 var _waypoint := Vector3.ZERO
 var _has_waypoint := false
 var _replan_left := 0.0
+var blind_left := 0.0
+var _blind_dir := Vector3.ZERO
+var _blind_turn := 0.0
+var _dropped_grip: Array[Node3D] = []
 var _layer := 0              # collision while outdoors (restored on coming out)
 var _mask := 0
 var _door_left := 0.0        # seconds of the doorway left (in or out)
@@ -298,6 +302,27 @@ func _physics_process(delta: float) -> void:
 	var sick := _infection.is_infected()
 	var inf_val := _infection.value
 	var slow := lerpf(0.82, INFECTED_SPEED, clampf(inf_val / 75.0, 0.0, 1.0)) if sick else 1.0
+	if blind_left > 0.0:
+		blind_left = maxf(0.0, blind_left - delta)
+		_weapon.enabled = false
+		if _weapon.is_winding_up():
+			_weapon.cancel()
+			_model.cancel_action(_attack_clip)
+		if blind_left <= 0.0:
+			_restore_dropped_weapon()
+		else:
+			_gait_time += delta * 2.2
+			_blind_turn -= delta
+			if _blind_turn <= 0.0 or _blind_dir.length_squared() < 0.01:
+				_blind_turn = _rng.randf_range(0.35, 0.75)
+				var turn := _rng.randf_range(-1.3, 1.3)
+				var base_dir := _blind_dir if _blind_dir.length_squared() > 0.01 else global_basis.z
+				_blind_dir = base_dir.rotated(Vector3.UP, turn).normalized()
+			_walk(_way_round(_blind_dir, delta), walk_speed * 0.55 * slow, delta)
+			_animate(delta, true, true)
+			if sick:
+				_update_sickness_fx(delta, inf_val)
+			return
 	_weapon.windup_multiplier = INFECTED_WINDUP if sick else 1.0
 	_flee_left = maxf(0.0, _flee_left - delta)
 	_slam_left = maxf(0.0, _slam_left - delta)
@@ -789,6 +814,45 @@ func _stamp_body(amount: float) -> void:
 
 func is_dead() -> bool:
 	return _dead
+
+
+## Pecked by crows: drops any held tool for a while, cancels attacks and stumbles.
+func blind(duration: float) -> bool:
+	if _dead or is_indoors or duration <= 0.0:
+		return false
+	var fresh := blind_left <= 0.0
+	blind_left = maxf(blind_left, duration * (0.65 if always_fight else 1.0))
+	if _weapon:
+		_weapon.cancel()
+		_weapon.enabled = false
+	if _model:
+		_model.cancel_action(_attack_clip)
+		if _dropped_grip.is_empty():
+			var grip: Node3D = _model.socket(&"Grip1")
+			if grip != null:
+				for child in grip.get_children():
+					if child is Node3D and (child as Node3D).visible:
+						(child as Node3D).visible = false
+						_dropped_grip.append(child as Node3D)
+	if is_instance_valid(_torch_light):
+		_torch_light.visible = false
+	if is_instance_valid(_torch_flame):
+		_torch_flame.visible = false
+	_cancel_going()
+	_blind_turn = 0.0
+	return fresh
+
+
+func _restore_dropped_weapon() -> void:
+	for item in _dropped_grip:
+		if is_instance_valid(item):
+			item.visible = true
+	_dropped_grip.clear()
+	if not _dead:
+		if is_instance_valid(_torch_light):
+			_torch_light.visible = true
+		if is_instance_valid(_torch_flame):
+			_torch_flame.visible = true
 
 
 ## A rat Feeds on this corpse. Returns false if alive or already picked clean.
