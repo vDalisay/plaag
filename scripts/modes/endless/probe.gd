@@ -1096,6 +1096,7 @@ func finish() -> void:
 		"preview": preview,
 		"censored": not game.director.has_ended(),
 		"kills": game.director.dead_count, "limb_kills": limb_deaths,
+		"bones": game.director.bones, "bounty": game.director.bounty, "scrap_bones": game.director.scrap_bones, "nest": Run.mode_progress.duplicate(),
 		"kills_per_minute": 60.0 * game.director.dead_count / maxf(0.01, game.director.elapsed),
 		"colony": game._colony.adult_count + game._colony.pup_count,
 		"viewport": str(get_window().size),

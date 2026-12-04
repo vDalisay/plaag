@@ -412,18 +412,15 @@ func exercise() -> void:
 	await capture_frame("results")
 	panel._on_continue_pressed()
 	await wait_seconds(1.6)
-	var meta := get_tree().current_scene
-	check(meta.scene_file_path.ends_with("endless/meta.tscn"), "Continue to Bones")
-	await capture_frame("meta")
+	var nest := get_tree().current_scene
+	check(nest.scene_file_path == "res://scenes/nest.tscn", "Continue to the Nest")
+	await capture_frame("nest")
 	var balance := Run.bones
-	meta.buy("start")
+	nest.buy("start")
 	check(Run.bones == balance - 8 and Run.mode_progress.get("start") == 1, "Buy rank")
 	Run.load_run()
 	check(Run.bones == balance - 8 and Run.mode_progress.get("start") == 1, "Reload rank")
-	for button in meta.find_children("*", "Button", true, false):
-		if button.text == "Play":
-			button.pressed.emit()
-			break
+	nest.choose("play")
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
 	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 1 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")

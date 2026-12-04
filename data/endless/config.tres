@@ -11,4 +11,4 @@ minute_intervals = PackedFloat32Array(5.2, 4, 3, 2, 1.5, 1)
 minute_types = PackedStringArray("plain", "broom", "cat", "club_guard", "torch_guard", "club")
 exterminator_period = 240.0
 upgrades_dir = "res://data/endless/upgrades/"
-tree_scene = "res://scenes/modes/endless/meta.tscn"
+tree_scene = "res://scenes/nest.tscn"

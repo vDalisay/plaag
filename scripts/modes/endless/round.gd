@@ -21,6 +21,7 @@ const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", 
 ## The open yard a Landmark, an Altar or a Bonfire stands in (rites.gd).
 const YARD := "rite"
 const Meta := preload("res://scripts/modes/endless/meta.gd")
+const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
 var figure: Node3D             # the Lead Rat as drawn; none headless
@@ -72,6 +73,8 @@ var infections := 0
 var level_times := []
 var rerolls := 2
 var skips := 2
+## Rerolls that burn the hand they throw away (the Nest's Burnt Leaves).
+var banishes := 0
 var distance := 0.0
 var last_position := Vector3.ZERO
 var explored := {}
@@ -97,9 +100,12 @@ func _enter_tree() -> void:
 		if Run.save_path != slot or get_tree().has_meta("endless_pair_index"):
 			Run.save_path = slot
 			Run.reset()
+		Nest.probe_ranks(OS.get_cmdline_user_args())
+	Abominations.closed = Nest.closed_forms()
 
+## A rank bought in the Nest (nest_upgrades.gd).
 func rank_of(id: String) -> int:
-	return int(Run.mode_progress.get(id, 0))
+	return Nest.rank(id)
 
 func configure_town() -> void:
 	district_def = district_def.duplicate()
@@ -142,6 +148,9 @@ func _ready() -> void:
 	director = $RoundDirector
 	last_position = _rat.position
 	rerolls += rank_of("reroll")
+	banishes = rank_of("banish")
+	if rank_of("gift") > 0:
+		requests.append("Gift")
 	# Starting Adults is the only opening Colony.
 	_rat.max_health = START_HEALTH
 	_rat.health = _rat.max_health
@@ -451,7 +460,7 @@ var earliest := 150.0
 func open_perk(perk: PerkDef) -> bool:
 	if burnt.has(perk.id) or perk.max_stacks > 0 and int(stacks.get(perk.id, 0)) >= perk.max_stacks:
 		return false
-	if Meta.LOCKS.find(perk.id) >= rank_of("unlock") * 2:
+	if Meta.LOCKS.find(perk.id) >= rank_of("unlock") * 2 or not Nest.weapon_open(perk.id):
 		return false
 	if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
 		return false
@@ -525,6 +534,11 @@ func _offer() -> void:
 func _reroll() -> void:
 	if rerolls > 0:
 		rerolls -= 1
+		if banishes > 0 and not picker.offers.is_empty():
+			banishes -= 1
+			for perk: PerkDef in picker.offers:
+				if not picker.taken.has(perk.id):
+					burnt[perk.id] = true
 		if effects.amount("rib"):
 			_rat.max_health = maxf(1, _rat.max_health - 1)
 			_rat.health = minf(_rat.health, _rat.max_health)
@@ -777,6 +791,7 @@ func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.dead_label = "Death Toll"
 	info.rows.append({"label": "Longest Chain", "value": chain.longest})
 	info.rows.append({"label": "Most deaths in a second", "value": crowd.best_second})
+	result.bones = int(result.bones) + int(int(result.bones) * 0.1 * rank_of("bones"))
 	info.rows.append({"label": "Bones earned", "value": result.bones})
 	info.rows.append({"label": "Perks", "value": ""})
 	_fill_perk_summary.call_deferred()

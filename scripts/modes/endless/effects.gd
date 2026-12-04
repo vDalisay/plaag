@@ -38,6 +38,15 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	colony.connect("corpse_finished", _meal)
 	colony.connect("fourth_pup_born", _litter)
 	apply({"lead_health": 2 * scene.rank_of("health"), "bite_cooldown":-0.08 * scene.rank_of("bite"), "rat_speed": 0.25 * scene.rank_of("speed")})
+	# The rest of the Nest (nest_upgrades.gd): only what has been bought.
+	var nest := {"quiet_bonus": 0.05 * scene.rank_of("quiet"), "birth": scene.rank_of("litter"), "pup_maturity":-0.8 * scene.rank_of("growth"),
+		"rat_health": scene.rank_of("hide"), "feed_time":-0.08 * scene.rank_of("feed"), "pups_feed": scene.rank_of("pups_feed"),
+		"breed_cooldown":-0.06 * scene.rank_of("stores")}
+	for key: String in nest.keys():
+		if is_zero_approx(float(nest[key])):
+			nest.erase(key)
+	if not nest.is_empty():
+		apply(nest)
 
 func deepen_miasma(stack: int) -> void:
 	if stack > 1:

@@ -53,7 +53,9 @@ func setup(scene: Node) -> void:
 func offer() -> void:
 	var bag := MOVES.keys()
 	var hand := []
-	for i in 3:
+	# The Nest's Ways: a fourth move at rank 1, a fifth at rank 3.
+	var ways: int = game.rank_of("move")
+	for i in 3 + (1 if ways >= 1 else 0) + (1 if ways >= 3 else 0):
 		var id: String = bag.pop_at(game.draft_dice.randi_range(0, bag.size() - 1))
 		var card := PerkDef.new()
 		card.id = id
@@ -106,7 +108,7 @@ func landing(at: Vector3, fallback: Vector3) -> Vector3:
 	return fallback
 
 func step(delta: float) -> bool:
-	if not offered and game.director.elapsed >= 90.0 and not game.director.has_ended():
+	if not offered and game.director.elapsed >= (45.0 if game.rank_of("move") >= 2 else 90.0) and not game.director.has_ended():
 		offered = true
 		game.requests.append("Movement")
 	cooldown = maxf(0.0, cooldown - delta)
