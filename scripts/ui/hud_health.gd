@@ -44,6 +44,8 @@ var _snap := 99.0
 var _from := Vector2.ZERO
 var _blows := 0
 var _pieces: Array[Dictionary] = []
+var _fresh := false
+var _flash := false
 var _prints := {}               # part -> [box, rim, print]; null while it is being made
 var _px := 0.0
 var _tasks: Array[int] = []
@@ -77,6 +79,7 @@ func struck(from := Vector2.ZERO) -> void:
 	_struck = 0.0
 	_from = from.normalized()
 	_blows += 1
+	_fresh = true
 
 
 ## The Lead Rat bit.
@@ -116,6 +119,9 @@ func _process(delta: float) -> void:
 	if frame == _frame:
 		return
 	_frame = frame
+	# The first drawing after a blow is the flash, however late it comes.
+	_flash = _fresh
+	_fresh = false
 	if health > _shown + 0.001:
 		# It grows back a third of a point to a drawing, faster when there is a lot of it.
 		var was := _shown
@@ -225,7 +231,7 @@ func _draw() -> void:
 		elif low() and _frame % 11 in [0, 1, 4, 5]:
 			size_now = 1.035
 	# The two inks change places: for a drawing at a blow, and while one point is left.
-	(material as ShaderMaterial).set_shader_parameter("swapped", low() != (_struck < (0.25 if calm() else 1.0 / FPS)))
+	(material as ShaderMaterial).set_shader_parameter("swapped", low() != (_struck < 0.25 if calm() else _flash))
 	var now := s * size_now
 	var at := shift - origin * s - middle * (now - s)
 	var page := Transform2D(0.0, Vector2.ONE * now, 0.0, at)
