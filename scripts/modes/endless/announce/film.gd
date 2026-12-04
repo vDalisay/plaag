@@ -266,3 +266,14 @@ func _flow() -> void:
 		game.picker.select(game.picker.offers[0].id)
 	_say("then the Rat-catcher", await _until(true, 8.0))
 	await _until(false, 6.0)
+	# And a real one, let into the street by the game itself.
+	game.quiet_until = 0.0
+	await _wait(1.0)
+	game._spawner.spawn_exterminator()
+	_say("a real hunter is announced", await _until(true, 30.0))
+	await _wait(1.6)
+	await _expose("flow-9-real-hunter")
+	_say("and it ends by itself", await _until(false, 6.0))
+	await _wait(0.8)
+	_say("the street goes on", not tree.paused or game.picker.visible)
+	await _expose("flow-10-after")
