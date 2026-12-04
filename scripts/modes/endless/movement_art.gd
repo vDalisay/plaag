@@ -50,7 +50,10 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 				_print("hole", [2, 2, 6], Transform3D(s, m.start))
 				_print("dive", [1, 1], Transform3D(SHEAR * Basis.from_scale(Vector3.ONE * g), m.start))
 			"rooftop":
-				_print("kick", [1, 1, 2], Transform3D(s, m.start))
+				# Off the street and up the wall in one spring.
+				_print("kick", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 1.3), m.start))
+				_print("rake", [2, 3, 5], Transform3D(s.scaled(Vector3.ONE * 1.1), m.start))
+				_print("after0", [2], Transform3D(ahead * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3.ONE * g), m.start + Vector3.UP * 1.2 + out))
 			"swing":
 				_print("kick", [1, 1, 2], Transform3D(s, m.start))
 			"swap":
@@ -78,6 +81,8 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 				var lift: float = m.game.figure.position.y if m.game.figure else 0.0
 				if lift > 0.4:
 					_put(figures, "shade%d" % (0 if calm else (_n / 2) % 2), Transform3D(Basis.from_scale(Vector3.ONE * g * 1.6), at + out))
+					if not calm and (_n - _from) % 2 == 0:
+						_print("after%d" % (1 + (_n / 2) % 2), [2], Transform3D(s.scaled(Vector3.ONE * 1.15), _was + Vector3.UP * lift + out))
 					if not calm and (_n - _from) % 3 == 0:
 						_print("tile", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 1.35), at + Vector3.UP * lift + out))
 			"swing":
@@ -99,7 +104,8 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 				else:
 					_print("burst", [1, 2, 2, 4], Transform3D(Basis.from_scale(Vector3.ONE * g), at))
 			"rooftop":
-				_print("slam", [1, 2, 2, 2], Transform3D(s, at))
+				_print("slam", [1, 2, 2, 2], Transform3D(s.scaled(Vector3.ONE * 1.2), at))
+				_print("rake", [2, 3, 4], Transform3D(s, at))
 			"swing":
 				if not calm:
 					_print("lash", [2, 2, 2], Transform3D(ahead.rotated(Vector3.UP, PI).scaled(Vector3.ONE * g), at + Vector3.UP * 0.3))
@@ -191,13 +197,17 @@ func _leap(figures: Node3D, m: RefCounted, ahead: Basis) -> void:
 	var u := clampf(1.0 - m.left / float(m.MOVES.leap[2]), 0.0, 1.0)
 	var beat := floori(u * 7.0)
 	_ranks = m.pack.keys()
+	var cam: Camera3D = m.lead.get_viewport().get_camera_3d()
+	var far := smoothstep(30.0, 70.0, cam.size) if cam else 0.0
 	for id: int in _ranks:
 		if not m.sim.has_rat(id):
 			continue
 		# None quite with the next.
 		var own := clampf((beat - float(id % 3) * 0.5) / 7.0, 0.0, 1.0)
-		var lift := sin(own * PI) * (2.0 + 0.7 * float(id % 3))
+		var lift := sin(own * PI) * (2.0 + 0.7 * float(id % 3) + 1.6 * far)
 		var p: Vector3 = m.sim.rat_position(id)
+		# Thrown apart at the height of it, so each is cut out on its own.
+		p += (p - m.lead.position).slide(Vector3.UP) * sin(own * PI) * (0.35 + 0.5 * far)
 		var k := 0 if own < 0.12 else 1 if own < 0.62 else 2
 		var lean := lerpf(0.55, -0.60, own)
 		var b := ahead.rotated(Vector3.UP, 0.10 * sin(float(id))) * Basis(Vector3.RIGHT, lean)

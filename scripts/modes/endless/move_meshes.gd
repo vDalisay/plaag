@@ -7,7 +7,7 @@ const BONE := Knife.BONE
 const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
-const RIM := 0.10
+const RIM := 0.14
 
 ## Poses of the Lead Rat, after those it already has (rat_meshes.gd, RUN has the
 ## meaning of the numbers): gather, dash, skid, reach, hang, dive, land, burst.
