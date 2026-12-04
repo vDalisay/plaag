@@ -1,48 +1,78 @@
 # The Telling and the daughter's circlet: handover
 
-Branch `story2` (worktree `plaag-town`), cut by Opus. The **Telling** is in its second cut:
-eight lino plates, redrawn from nothing (brief: `BRIEF-plates2.md`). The **Archangel**'s
+Branch `story3` (worktree `plaag-town`, cut from `horde` at f6fc001), cut by Opus. The
+**Telling** is in its third cut: eight plates in the first cut's manner. The **Archangel**'s
 circlet is from the first cut and unchanged (below).
 
-## The Telling, second cut
+## Why a third cut
 
-Eight plates printed as lino blocks: light gouged out of black in tapering cuts that
-follow the form, tone cut as engraved rows (bone cuts on black under half light, black rows
-on cleared bone over it), a cut border, ink and paper unevenness. No gradients, glow or
-blur. Red only for the stone, blood, fire and eyes. The Church's ink (the reliquary's light,
-the bishop's ring, the circlet's stone) is printed white on a layer of its own and tinted in
-the engine with `EnemyInk.bright()`, so it follows the player's pigment. Yellow nowhere (the
-crown is the king's black iron crown; the title's yellow crown follows the Telling).
+The second cut (eight lino plates, redrawn from nothing, printed to PNGs) was judged worse
+than the first: "I want you to iterate more on the previous ones. i just saw some
+imperfections but you just redrew everything. Make it more in style of the previous style,
+it was more simple." So the third cut starts from the first cut's own sources (git
+`e410c30`: `story.py`, `look.py`, the runtime SVG pieces in `story_cuts.gd`), keeps its
+drawings where they worked, mends what was wrong in them, and cuts the beats it never had
+in the same manner. The second cut's PNGs (`Assets/story/`), `story_plates.gd` and its
+sources (`lino.py`, `common.py`, `p1..p8.py`, `plates.py`) are deleted; they are in git
+history (`story2`).
 
-Each plate fades in (0.8 s), its line 0.4 s later, stands, and fades out (0.6 s). The
-drawings move at 12 a second, poses not tweens. Untouched it runs about 37 s (30 s with
-reduced motion, one plate pressed on).
+The manner, held on every plate: one emblem on the black page, held in a hatched disc
+(knife lines fat at the edge, thin at the heart, a ring of short cut rays round it) or in a
+burst of cut rays; no frame; flat cut shapes with bone edges; red in one or two spots;
+the Church's ink only where the Church is. Inks exact: INK #191512, BONE #fff1cf, RED
+#98291f, GREY #6b6157, DARK #2b241e; the Church's ink is `EnemyInk.bright()`, printed by
+`menu_art.gd` for the new role `c`. Yellow nowhere (the crown is the king's black crown).
 
-| | Plate | Line (exact) | What moves |
-|---|---|---|---|
-| 1 | A bank of night left black with knife flecks; low over the vale a dusk cleared with the U-gouge. In the black a vast eye cut in fine lines: lids, crease, lashes, the iris ring and its fibres, the pupil dark. A lone watcher on the near hill under a dead tree, a castle and a river far off. The star crosses the whole sky on a long bone trail. | `A star fell.` | the star falls the plate's length; its blaze boils; the pupil reddens as it passes (a crescent, then red through) |
-| 2 | A forge's mouth blazing in rays; the iron crown on the anvil, the stone held to it in tongs from a fist at the left; a bishop's black sleeve and raised hand at the right, a Church ring on it, his stole a column of black lozenges. | `Its stone was set in a crown.` | the fire boils; the tongs come down and set the stone (a flash), then lift away |
-| 3 | A cathedral: a reliquary of tamed light in the Church's ink on the altar under the great arch; three crowned kings on the steps, the nearest huge in the foreground in ermine, kneeling. | `Kings knelt to the light.` | candles boil; the near king bows |
-| 4 | The daughter's land: a burnt keep on its crag at the right, a black ceiling of smoke off it, under it the fire-lit sky cut with the wind in long gouges streaming off the keep; the fields in rows; a snapped banner pole leaning in the ash with its burnt cloth; near, her circlet (the Archangel's): slim, beaded, bright metal edged black, half sunk in the ash and snapped at one end, two small uneven points, the lozenge with its stone in the Church's ink. She is never shown. | `His daughter would not.` | the fires and embers boil |
-| 5 | From low under him: the oak's great limb climbs the sky on a diagonal, bowed where the rope bites; the king hangs near and large, swung 6 degrees off the plumb on a thick taut rope, his head broken over in profile in the noose (crown tipped, beard hanging straight down), hands slack, shoes pointing down, clear of the ground. A dark dawn cleared with the U-gouge, opening behind him; two far villages burning on the horizon (roofs, a steeple, flames leaning on the wind). | `The king hanged himself.` | he sways about the lean; a crow comes in and lands on the limb |
-| 6 | Close: the king's dead head in profile, bowed, crowned, the sky cut in rays out from a cleared light behind his head; the head carved in planes (brow ridge, sunk temple, cheekbone and hollow cheek, jaw fallen open on teeth, beard matted in hanks); the noose biting the neck, the flesh creased over it, the neck's cords under it; a crow on the crown's points; a great crow before his face with the eye's red string; more crows wheeling. | `The crows took his eyes.` | the tearing crow beats and tugs; the crown crow caws; the murder wheels |
-| 7 | At the oak's foot, as low as a rat, the dawn cut with the wind in long drifting gouges: the hem of the king's robe hangs into the top of the plate (scalloped, folded, a thin ermine edge), his shoes out from under it. The crown falls past them and lands near, large, tipped against a great root, its points against the dawn; the stone jumps out and the setting is empty; a starved rat comes from the roots, arched against the dawn, takes the stone in its teeth (black-edged, a glint and a star of nicks), and its eye goes red. | `The crown fell. A rat ate the stone.` | the crown tumbles and bounces; the stone jumps; the rat comes, sniffs, bites, lifts its head, its eye goes red |
-| 8 | Night. A bone moon cut in bowed rows, the sky in rings round it; crows across it. Before it the rat rises onto its haunches, uncrowned, red-eyed, its mouth open on red gums and teeth, paws up. Down the hill at the right, lit toward the moon, the horde pours toward it: five near runners each a rat (pointed head, ear, starved back, legs, tail), behind them smaller rats crowding, behind those a heaving dark of humped backs and red eyes in pairs. | `And the rat rose.` | its eye opens, it rises in three drawings and opens its mouth; the horde pours (three drawings, the runners' legs swapping); the crows beat across the moon |
+## The Telling, third cut
 
-The daughter never appears. Nothing says Church, shard or Lead Rat.
+Each plate fades in (0.8 s), its line 0.4 s later, stands 3 to 4.2 s, and fades out
+(0.6 s). The drawings move at 12 a second, poses not tweens. Untouched it runs about 37 s
+(about 30 s with reduced motion, one plate pressed on).
 
-### The skies (second pass): each plate its own cutting
+| | Line (exact) | Plate | From | What moves |
+|---|---|---|---|---|
+| 1 | `A star fell.` | A vast shut eye in the dark of the sky; under it the low sky in knife lines over a black ridge, three firs on it and a castle with red windows; the star falls across, its red stone in a bone blaze and trail. | first cut, mended | the star crosses; its blaze boils (three drawings) |
+| 2 | `Its stone was set in a crown.` | A burst of cut rays round a hatched disc of forge light; the crown on the anvil in bone, thorn points; the stone held to its socket in tongs from a black fist at the right. | first cut, mended | the sparks boil (three drawings) |
+| 3 | `Kings knelt to the light.` | The Church's tamed light: a monstrance in bone metal (lunette, ring, cross, knopped stem, foot), the shard in its lunette, a sunburst of straight and flame rays round it in the Church's ink, a pool of the same ink on the floor dying into the dark; three crowned kings kneel in it on one knee, hands raised, cloaks trailing. | new | the lunette boils; the near king bows lower at 1.5 s |
+| 4 | `His daughter would not.` | Her land burnt: a disc of light dimmed by smoke (the knife lines close up into billows), the burnt keep small on its crag with fire in its windows, her banner's pole snapped with its cloth hanging; near, in the ash, her circlet (the Archangel's), lying tipped, its stone in the Church's ink. She is never shown. | new | embers boil (three drawings) |
+| 5 | `The king hanged himself.` | The moon in its hatched disc behind the tree's arm; the king hangs from it, crowned, the stone red in the crown; two crows on the arm; small fires on the dark land below, each standing on ground it lights. | first cut, mended | he sways; the crows caw now and then |
+| 6 | `The crows took his eyes.` | Dawn in a hatched disc, two clouds across it; the hanged king close, head and shoulders, his head fallen forward on the rope, crowned; a crow on his shoulder at his face; a red thread from the eye to its beak. | new (the first cut's plate 4 had crows on him; this is close) | the crow reaches in, pulls the thread (it drawing back), and lifts a wing |
+| 7 | `The crown fell. A rat ate the stone.` | The first cut's low moon behind the grass; the crown falls into the grass at the right, tipped and empty, the stone jumping out of it to the rat's feet; the rat sits up, looks down, takes the stone in its teeth, its eye goes red, the gulp swells its throat. | first cut's plates 4 and 5, joined and mended | the crown falls (from 0.85 s, once the plate is up) and lands; the stone arcs out; the rat's head looks, bites, gulps (four poses) |
+| 8 | `And the rat rose.` | Night again: a great low moon in its hatched disc; on the ridge before it the rat rises onto its haunches, red-eyed, mouth open on red, paws up; six small rats come up over the ridge either side, all facing it. | new | its eye opens, it rises in two drawings and opens its mouth; the small rats come up |
 
-No two plates side by side share a sky. 1: black night, knife flecks, a U-gouge dusk band.
-2: the forge's rays (an interior). 3: the cathedral's rays from the reliquary (an interior,
-so 2 and 3 share radiating light but neither is a sky). 4: wind gouges streaming off the
-keep (`wind_sky`). 5: U-gouge clearings with their chatter (`gouge_sky`). 6: rays from a
-cleared light behind his head (`radiate`). 7: wind gouges drifting over the dawn
-(`wind_sky`). 8: rings round the moon. The helpers are in `common.py` (`field_flow`,
-`wind_sky`, `gouge_sky`, `radiate`, `flecks`); a wind gouge stops before it curls back on
-itself.
+The daughter never appears. Nothing says Church, shard or Lead Rat (the shard in the
+monstrance and the circlet's stone are only seen).
 
-### When it shows, skip and replay (kept from the first cut)
+### What came from the first cut
+
+Plates 1, 2, 5 and the two halves of 7 are the first cut's drawings, kept: the shut eye,
+the castle, the star and its blaze; the forge's burst, the tongs and fist, the crown on
+the anvil; the moon, the tree, the hanging king, the perched crows, the fires; the low
+moon, the grass, the rat (the title's Lead Rat's body) and its three heads. Kept too: the
+runtime approach (pieces as SVG paths in `story_cuts.gd`, printed by `MenuArt.bake` on
+the worker threads while the plate before shows), the hatched disc and cut rays, the
+moon, the timings' shape and the whole flow (skip, hold, ESC, replay, reduced motion).
+
+### What was mended (the imperfections)
+
+- **Plate 1**: the far pines dissolved into broken lines; now three firs stand black on
+  the near ridge where the low sky is strong. The vale's stray lines between the ridges
+  are gone (the land is one black). The stone's heart was a box; now a sliver of light
+  along its upper face.
+- **The crown** (every plate): the first cut's beaded points made it a toy; now an old
+  crown, three points sharp as thorns, flanks bowed in.
+- **Plate 2**: the crown's outer points stepped out past the band; now they end with it.
+  The fingers were a mitten; now each curls round the handles as its own lump, each with
+  a crescent of the stone's light on it, and the jaws, thumb and sleeve keep a broken rim,
+  so the hand reads off the dark. The floating anvil line is gone; one fold in the sleeve.
+- **Plate 5**: two far fires floated alone in the dark; they are gone, and the ground
+  either side of each fire left is lit by it. The king's hair and head are one mass (a
+  sliver of light parted them into a beak), and he wears the sharp crown.
+- **Plate 7**: the crown no longer falls inside the fade-in; it falls once the plate is up
+  (0.85 s), so "The crown fell" is seen. The gulp is seen, not only the red eye: a lump
+  swells the throat, its underside caught, and the eye screws half shut over the red.
+
+### When it shows, skip and replay (kept)
 
 - **The first Play** shows it, then the run. `Settings.story_seen` is set when it starts.
 - **A press** goes on to the next plate (presses in a plate's first 0.35 s are ignored).
@@ -50,103 +80,107 @@ itself.
 - **ESC** skips the rest at once.
 - **Replay**: `The Starstone`, the quiet entry under Quit on the title; comes back to the title.
 - **Reduced motion**: each plate held still at its telling moment (the star mid-sky, the
-  stone set, the rat with the stone and the red eye, the rat risen); fades are short.
+  near king bowed, the crow at the thread, the crown already down with the rat's heads
+  still changing, held, the rat risen); fades are short.
 
 ## How the plates are made
 
-All offline, in Python (numpy, PIL, shapely), in `docs/work/modes/endless/story/src/`:
+Offline, in Python (shapely, numpy, PIL), in `docs/work/modes/endless/story/src/`, with
+the picker's kit (`../../picker/src/kit.py`) and the title's pieces
+(`../../playtest4/menus/src/menus.py`):
 
-- `lino.py`: the block. A plate is 1200 x 600 units cut on an index canvas (4 px a unit)
-  in inks INK, BONE, RED, DARK, GREY, CHURCH; printed at 2 px a unit (2400 x 1200) with
-  `press()` (ink mottle, paper tone). The marks: `family` (cuts along curves, each as wide
-  as the light), `tone_rows` (the engraved tone), `rim` (broken slivers on the lit edge),
-  `comb` (fur, feather tips, grass), `chatter`, `ribbon`, `rough`, `poly_pts`, `bend`, and
-  `Moved` (draws through a scale, turn and shift).
-- `common.py`: the shared drawings: `border`, `gnarl` (trees), `fire`/`flame`, `crown` (the
-  king's iron crown), `crow` (perch, caw, peck, tug, side0..3) and `crow_spread` (in the air,
-  from below, four wing drawings).
-- `p1.py` .. `p8.py`: one plate each: `back()` (what stands still), `overlays()` (what
-  moves: {name: (block, anchor or None)}) and `scene(t, reduced)` (what is drawn over the
-  back at t seconds from the start of the fade-in: [(name, x, y, turn)]).
-- `plates.py`: `draft n out.png [t]`, `look n out.png W H [t]` (as on a screen), `parts`,
-  `sheet out.png` (the contact sheet), and `bake`: prints every plate into `Assets/story/`
-  (backs as RGB, overlays cropped to their ink, Church ink as `*_church.png`, each with a
-  mipmapped `.import`) and writes `scripts/ui/menus/story_plates.gd`: every layer's file,
-  box and anchor, and what is drawn at every twelfth of a second of each plate, and the
-  held frame for reduced motion. The timings (`FADE_IN`, `FADE_OUT`, `STAND`) live in
-  plates.py and go out with the bake. After a bake, import:
-  `./tests/run_tests.ps1 -Check import -LockWaitSeconds 600`.
+- `story.py` cuts every piece. `python -B story.py` writes
+  `scripts/ui/menus/story_cuts.gd` (370 KB): `ART` (each piece's box and its layers as
+  role and SVG path; roles k ink, b bone, r red, d dark, g grey, c the Church's ink, h the
+  bone rim added to rimmed pieces), `NECK` (the Lead Rat's head pins for plate 8's bodies)
+  and `SOCKET7` (the fallen crown's socket, where the stone jumps from). Page units: 720 to
+  the screen's height, x 0 at the middle. Each plate's section has its constants at its
+  head; story.gd mirrors the ones it needs.
+- `look.py` previews without the engine: `python -B look.py plate N out.png W H [t]`
+  (plate N at t seconds), `strip N out.png` (its moving moments), `sheet` (all eight).
 
-The printed plates weigh 2.7 MB in all. A bake takes about a minute and a half.
-
-`scripts/ui/menus/story.gd` plays the table: it loads a plate's layers on the resource
-loader's threads (the next plate while one shows), lays the plate out 720 units to the
-screen's height (its top at 24, as wide as fits under 1200 with 20 units of page each side),
-clips the drawings to the plate in a `clip_contents` Control, and draws each step's layers,
-the Church layers tinted with `EnemyInk.bright()`. The first cut's `story_cuts.gd`, `story.py`
-and `look.py` are gone (in git history); `menu_art.gd` no longer reads story pieces.
+`scripts/ui/menus/story.gd` plays them: `_pieces(n)` lists a plate's pieces and their
+print scales, `_bake` prints the next plate while one shows, and one draw function per
+plate places the pieces at each twelfth of a second. `menu_art.gd` reads story pieces from
+`story_cuts.gd` when `Cuts.ART` lacks them, and prints role `c` in `EnemyInk.bright()`.
 
 ## Files
 
-- `docs/work/modes/endless/story/src/*.py`: the plates (above).
-- `Assets/story/*.png` (+ `.import`): the prints.
-- `scripts/ui/menus/story_plates.gd`: generated by the bake. Do not edit.
+- `docs/work/modes/endless/story/src/story.py`, `look.py`: the plates (above).
+- `scripts/ui/menus/story_cuts.gd` (+ `.uid`): generated by story.py. Do not edit.
 - `scripts/ui/menus/story.gd`, `scenes/ui/story.tscn`: the Telling.
+- `scripts/ui/menus/menu_art.gd`: story pieces and the Church's ink role.
 - `scripts/ui/menus/menu_film.gd`: `--menu-film=story[,reduced]` films eight plates.
-- `scripts/ui/menus/menu_art.gd`: the story fallback removed.
-- `GLOSSARY.md`: **Telling** (eight plates).
+- `GLOSSARY.md`: **Telling** (eight plates, each one emblem on the black page).
+- Deleted: `Assets/story/` (162 files), `scripts/ui/menus/story_plates.gd`, the second
+  cut's `src/*.py`.
 
 ## Film and checks
 
-    ./tests/run_tests.ps1 -Check endless -Rendered -Resolution 1920x1080 -TimeoutSeconds 300 -LockWaitSeconds 600 -Arguments @('--endless-probe','--menu-film=story')
-    (add ,reduced; -Resolution 1280x720 or 3440x1440)
+    pwsh -NoProfile -Command "& ./tests/run_tests.ps1 -Check endless -Rendered -Resolution 1920x1080 -TimeoutSeconds 300 -LockWaitSeconds 600 -Arguments @('--endless-probe','--menu-film=story','--seed=43')"
+    (',reduced' after story; -Resolution 3440x1440)
 
-Results on this branch (Godot 4.6.3, rendered runs on the hidden desktop):
+Results on this branch (Godot 4.6.3 console, rendered runs on the hidden desktop):
 
-- `--menu-film=story` passes at 1920x1080, 1280x720 and 3440x1440, and `,reduced` at
-  1920x1080: the first Play opens the Telling, `story_seen` is saved, each plate loads
-  (0 to 1.3 s while the one before it shows), a press goes on (357 ms), the last plate
-  leads into the run, the quiet entry tells it again, a held press skips it and ESC skips
-  it, both back to the title. Told in 36.9 s with one plate pressed on (30.1 s reduced).
+- The import (`-Check import`) was run with `story_cuts.gd` in and `Assets/story/` gone.
+- `--menu-film=story` passes at 1920x1080 and 3440x1440, and `,reduced` at 1920x1080: the
+  first Play opens the Telling, `story_seen` is saved, every plate prints while the one
+  before it shows (0 to 1.3 s; up to 1.8 s in the reduced run), a press goes on (382 ms;
+  157 ms reduced), the last plate leads into the run, the quiet entry tells it again, a
+  held press skips it (about 0.3 s after the hold) and ESC skips it, both back to the
+  title. Told in 36.9 s with one plate pressed on (37.0 s at 3440, 29.8 s reduced).
+- `--menu-film=title`, `esc`, `loop` (meets the Telling on its first Play and skips it)
+  and `--nest-film` pass at 1920x1080.
 - `--endless-check` passes on seeds 43 and 57 (41 checks, 0 failed).
-- Second pass (the skies, plates 1 and 4 to 8 recut, rebaked): `--menu-film=story` passes
-  at 1920x1080 and 3440x1440 and `,reduced` at 1920x1080, told in 37.0 s (30.1 s reduced);
-  `--endless-check --seed=43` passes (41 checks, 0 failed). Not re-filmed at 1280x720.
-- The existing films pass at 1920x1080: `--menu-film=title`, `esc`, `loop` (meets the
-  Telling on its first Play and skips it with ESC) and `--nest-film`.
 
 ## Chosen frames
 
-In `docs/work/modes/endless/story/films2/`:
+In `docs/work/modes/endless/story/films3/`, all from the engine:
 
-- `contact_sheet.jpg`: all eight plates with their lines (offline print, the hero moment of each).
-- In the engine at 1920x1080: `1080_plate1_star.jpg`, `1080_plate2_crown.jpg`,
-  `1080_plate3_kings.jpg`, `1080_plate4_daughter.jpg`, `1080_plate5_hanged.jpg`,
-  `1080_plate6_eyes.jpg`, `1080_plate7_rat_stone.jpg`, `1080_plate8_rat_rose.jpg`; also
-  `1080_plate7_stone_jumps.jpg`, `1080_plate8_rising.jpg`, `1080_hold_claw.jpg`,
-  `1080_title_quiet_entry.jpg`.
-- `3440_plate3/5/6/8.jpg`, `reduced_plate1/4/5/6/7/8.jpg` (second pass).
-- `720_plate3/6/8.jpg` are from the first pass (plates 6 and 8 have since been recut).
+- `contact_sheet.jpg`: the eight plates at 1080, each at its most readable moment.
+- `1080_plate1_star.jpg`, `1080_plate2_crown.jpg`, `1080_plate3_kings.jpg`,
+  `1080_plate4_daughter.jpg`, `1080_plate5_hanged.jpg`, `1080_plate6_eyes.jpg`,
+  `1080_plate7_rat_stone.jpg`, `1080_plate8_rat_rose.jpg`; also `1080_plate7_crown_falls.jpg`,
+  `1080_plate7_gulp.jpg`, `1080_hold_claw.jpg`, `1080_title_quiet_entry.jpg`.
+- `3440_plate3_kings.jpg`, `3440_plate6_eyes.jpg`; `reduced_plate1_star.jpg`,
+  `reduced_plate7_rat_stone.jpg`.
 
-The first cut's frames stay in `films/`.
+The first cut's frames stay in `films/`, the second cut's in `films2/`.
+
+## Critique against the first cut
+
+The first cut's strength was one emblem in a disc of cut light and almost nothing else;
+the third cut keeps that on all eight, and the four new plates are built the same way.
+Where it stands:
+
+- Plate 1 is the first cut's plate with its faults taken out; the shut eye is still faint
+  (dark on black, as in the first cut), so the plate reads as star, sky and castle first.
+- Plate 2 reads better than the first cut: the hand is a hand and the crown a crown.
+- Plate 3 is the busiest plate: the monstrance and its rays read at once, but the kings
+  are small, rimmed outlines in the pool rather than black silhouettes on light.
+- Plate 4 reads as burnt land and a jewel in the ash; the embers are tiny.
+- Plate 5 is the first cut's plate, cleaner; the hanging king is a narrow black column.
+- Plate 6 is the strongest new plate: crown, fallen face, crow and the red thread read at
+  a glance. One crow says "crows".
+- Plate 7 now shows both halves of its line; the fallen crown is a plain black shape.
+- Plate 8 is the first cut's rat risen against the moon; the small rats on the ridge read
+  as rats at 1080 and up.
 
 ## Known issues
 
-- Plate 1's dead tree at the left is black on black now the night is uncut; it barely shows.
-- Plate 2's bishop is a sleeve and a hand more than a man.
-- Plate 3's near king is a large black mass; the floor's rows are busy.
-- Plate 4's circlet is small (as asked); the ash heaped over it reads as little dark mounds.
-- Plate 5: the king's robe is a long narrow column (from behind it can read as a gown); the
-  U-gouge sky is an even field; the profile head reads at 1080 and up, less at 720.
-- Plate 6: the halo behind the head is a hard bone disc (meant: the light the rays come
-  from); the crows in the air, from below, read as crows at 1080 and up, smaller ones as specks.
-- Plate 7: the crown lies on black ground, so only its points (against the dawn), its band's
-  slivers and the stone read; the root under it is black on black.
-- Plate 8: the near runners read as rats at 1080 and up; at 720 they are small black shapes
-  with red eyes.
-- The plates are printed at 2400 x 1200: one to one at 1440 lines, shrunk with mipmaps below.
-  At 3440x1440 the plate stands 1200 x 600 page units wide, so it does not fill the width;
-  the black page shows at the sides, as in the first cut.
+- Plate 1's shut eye is faint; the firs are a small dark wedge against the low sky.
+- Plate 2 keeps the first cut's placing: the tongs hold the stone high in the forge light,
+  above the crown, not down at the socket on its band.
+- Plate 3's kings are rimmed outlines on black, not silhouettes on light; at 1080 they
+  read as kneeling crowned figures, smaller than the emblem would like.
+- Plate 4's embers are tiny flecks.
+- Plate 5's king is a long narrow black column; his head is a heavy mass.
+- Plate 6: the shoulders are flat; one crow for "crows"; in its third pose the wing is large.
+- Plate 7: the fallen crown is plain black with its socket and a bone edge; the crown's
+  fall is quick (0.6 s).
+- Plate 8: the small rats' red eyes add several red flecks beyond the one or two spots.
+- At 3440x1440 the plates stand at 720 units high; the black page shows wide at the sides,
+  as in the first cut.
 - Only the title's Play shows it (the Nest's own Play still goes straight into the run).
 - No sound.
 
