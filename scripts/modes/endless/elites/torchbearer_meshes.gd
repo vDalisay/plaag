@@ -109,7 +109,7 @@ static func _hood(k: Knife, body: Dictionary) -> void:
 		k.sliver(mid + face * 0.46 + left * float(c[0]) + up * (float(c[1]) + 0.07), mid + face * 0.44 + left * (float(c[0]) + 0.03) + up * (float(c[1]) - 0.08), 0.032, face)
 	# The mantle's edge lies on his shoulders in four tongues.
 	var h: Knife.Hide = body["h"]
-	k.rags(k.dark, h, 3.95, [[0.6, 0.36, 0.5], [5.7, 0.36, 0.6], [1.5, 0.4, 0.42], [4.8, 0.4, 0.46]], INK, 0.6)
+	k.rags(k.dark, h, 3.95, [[0.6, 0.36, 0.5], [5.7, 0.36, 0.6], [1.5, 0.4, 0.42], [4.8, 0.4, 0.46]], Knife.INK_FAR, 0.6)
 
 
 ## The pole and the iron basket on it.
@@ -140,7 +140,7 @@ static func flame(k: Knife, at: Vector3, way: Vector3, size: float, beat: int) -
 		var root := at + side * float(c[0]) * 0.62 * size
 		var bend := side * (float(c[3]) + flick) * 0.6 * size
 		var w := float(c[2]) * size
-		k.dark.tube([root - way * 0.1, root + way * tall * 0.28, root + way * tall * 0.60 + bend * 0.7, root + way * tall + bend * 0.2], [w * 0.8, w, w * 0.55, 0.02], INK, 7)
+		k.dark.tube([root - way * 0.1, root + way * tall * 0.28, root + way * tall * 0.60 + bend * 0.7, root + way * tall + bend * 0.2], [w * 0.8, w, w * 0.55, 0.02], Knife.INK_FAR, 7)
 		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * 0.30, eye, TRIM, bend * 0.35)
 	k.sliver(at + eye * 0.46 * size - way * 0.14, at + way * 0.85 * size + eye * 0.46 * size + side * 0.05, 0.13 * size, eye, BONE, side * 0.08 * size)
 

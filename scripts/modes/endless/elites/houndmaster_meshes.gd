@@ -12,7 +12,7 @@ const RED := Knife.RED
 const TRIM := Knife.TRIM
 const RIM := 0.085
 const SHOWN := ["hold0", "loose", "walk0", "bare0"]
-const BUILD := {"hip": 1.62, "lens": [0.62, 0.66, 0.52, 0.34], "skirt": 0.85, "clear": 0.4, "sides": 16, "folds": 1.0,
+const BUILD := {"front": true, "hip": 1.62, "lens": [0.62, 0.66, 0.52, 0.34], "skirt": 0.85, "clear": 0.4, "sides": 16, "folds": 1.0,
 	"sizes": [Vector2(0.62, 0.56), Vector2(0.48, 0.44), Vector2(0.56, 0.46), Vector2(0.78, 0.56), Vector2(0.64, 0.48), Vector2(0.26, 0.26)],
 	"leg": [0.28, 0.28, 0.22, 0.17, 1.5], "arm": [1.05, 1.08], "widths": [0.32, 0.26, 0.21, 0.24, 0.16], "shoulder": [3.95, 0.22], "hand": 0.76, "armcut": 0.06}
 
@@ -91,9 +91,9 @@ static func cut(name: String) -> Knife:
 ## Wolf hide over the shoulders: strips of unequal length, the paws still on.
 static func _mantle(k: Knife, body: Dictionary) -> void:
 	var h: Knife.Hide = body["h"]
-	k.rags(k.dark, h, 3.75, [[0.75, 0.30, 0.55], [1.35, 0.34, 1.0], [2.0, 0.34, 0.75], [2.65, 0.34, 1.25], [3.3, 0.34, 0.9], [3.95, 0.34, 1.35], [4.6, 0.34, 0.8], [5.2, 0.34, 1.05], [5.75, 0.28, 0.5]], INK, 0.55)
+	k.rags(k.dark, h, 3.75, [[0.75, 0.30, 0.55], [1.35, 0.34, 1.0], [2.0, 0.34, 0.75], [2.65, 0.34, 1.25], [3.3, 0.34, 0.9], [3.95, 0.34, 1.35], [4.6, 0.34, 0.8], [5.2, 0.34, 1.05], [5.75, 0.28, 0.5]], Knife.INK_FAR, 0.55)
 	for c: Array in [[3.75, 1.35, 3.0, 1.5, 0.10], [3.75, 4.95, 2.9, 4.85, 0.11], [3.75, 2.5, 2.9, 2.4, 0.09], [3.75, 3.8, 2.8, 3.9, 0.09]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.16)
+		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], TRIM if float(c[1]) < 2.0 else BONE, 0.0, 0.16)
 
 
 ## A wolf's scalp with its ears up; under it his jaw.
@@ -136,7 +136,7 @@ static func _hung(k: Knife, h: Knife.Hide) -> void:
 
 
 static func _bent(k: Knife, a: Vector3, b: Vector3, c: Vector3) -> void:
-	k.dark.tube(Knife.curve([a, b, c], 3), [0.06, 0.09, 0.12, 0.15, 0.19, 0.24, 0.30], INK, 8)
+	k.dark.tube(Knife.curve([a, b, c], 3), [0.06, 0.09, 0.12, 0.15, 0.19, 0.24, 0.30], Knife.INK_FAR, 8)
 	var d := (c - b).normalized()
 	k.marks.tube([c - d * 0.14, c + d * 0.02], [0.275, 0.33], TRIM, 8)
 

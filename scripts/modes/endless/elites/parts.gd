@@ -32,7 +32,10 @@ static func trunk(k: Knife, p: Dictionary, b: Dictionary) -> Dictionary:
 		k.skin(k.pale, h, int(b.get("sides", 18)), func(u: float, a: float) -> Color:
 			return INK if u < soak * (0.45 + 0.42 * sin(a * 5.0 + 0.7) + 0.25 * sin(a * 9.0 + 2.0)) else LINEN)
 	else:
-		k.skin(k.dark, h, int(b.get("sides", 18)), INK)
+		# The coat's front is what some of them keep from far off.
+		var front: bool = b.has("front")
+		k.skin(k.dark, h, int(b.get("sides", 18)), func(u: float, a: float) -> Color:
+			return Knife.INK_FAR if front and u < 3.2 and cos(a) > 0.35 else INK)
 	return {"h": h, "pts": pts, "hip": hip, "kneel": kneel}
 
 

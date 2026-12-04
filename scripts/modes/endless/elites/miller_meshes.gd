@@ -114,7 +114,7 @@ static func _sack(k: Knife, p: Dictionary) -> void:
 	var tall := wide * (1.0 - 0.55 * flat)
 	var h := Knife.Hide.new(pts, [Vector2(tall * 0.35, wide * 0.35), Vector2(tall * 0.94, wide * 0.94), Vector2(tall * 1.06, wide * 1.08), Vector2(tall * 0.92, wide * 0.94), Vector2(tall * 0.46, wide * 0.46), Vector2(0.18, 0.2)], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + 0.05 * cos(a * 5.0 + u * 2.0) + 0.04 * cos(a * 3.0 - u * 3.0), Vector3.BACK)
-	k.skin(k.dark, h, 16, INK)
+	k.skin(k.dark, h, 16, func(u: float, _a: float) -> Color: return Knife.INK_FAR if u > 1.3 and u < 3.4 else INK)
 	# The ears the corners make, and the neck they are tied by.
 	var up := b.y
 	for s: float in [-1.0, 1.0]:
@@ -133,7 +133,7 @@ static func _sack(k: Knife, p: Dictionary) -> void:
 	var out := h.out(2.35, a0)
 	var side := out.cross(f.y).normalized()
 	var top := side.cross(out).normalized()
-	for c: Array in [[0.0, 0.46, 0.11], [1.65, 0.40, 0.10], [3.2, 0.44, 0.12], [4.7, 0.38, 0.10]]:
+	for c: Array in [[0.0, 0.58, 0.15], [1.65, 0.50, 0.13], [3.2, 0.55, 0.16], [4.7, 0.48, 0.13]]:
 		var dir := side * sin(c[0]) + top * cos(c[0])
 		var across := out.cross(dir) * float(c[2])
 		k.marks.quad(at + dir * 0.10 - across * 0.5, at + dir * 0.10 + across * 0.5, at + dir * float(c[1]) + across * 1.5, at + dir * float(c[1]) - across * 1.5, TRIM, at - out)

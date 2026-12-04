@@ -108,9 +108,9 @@ static func _rag(k: Knife, h: Knife.Hide, i: int, fly: float, curl: float) -> vo
 			path.append(at)
 	var w: float = float(c[4]) * 1.1
 	var face := (out * 0.5 + Vector3(0, 0.7, 0.6)).normalized()
-	k.strap(k.pale if pale else k.dark, path, [w * 0.7, w, w * 1.15, w * 1.1, w, w * 0.8, w * 0.3], 0.06, face, LINEN if pale else INK)
+	k.strap(k.pale if pale else k.dark, path, [w * 0.7, w, w * 1.15, w * 1.1, w, w * 0.8, w * 0.3], 0.06, face, LINEN if pale else Knife.INK_FAR)
 	var page := Vector3(0, 0.6, 0.8)
-	k.sliver(path[1] + page * 0.07, (path[4] as Vector3) + page * 0.07, w * 0.36, page, INK if pale else BONE)
+	k.sliver(path[1] + page * 0.07, (path[4] as Vector3) + page * 0.07, w * 0.36, page, INK if pale else TRIM if float(c[3]) > 0.0 else BONE)
 
 
 static func _hood(k: Knife, body: Dictionary, p: Dictionary) -> void:
@@ -170,7 +170,7 @@ static func _arms(k: Knife, p: Dictionary, body: Dictionary) -> void:
 ## What he must ring: the one thing on him with any colour.
 static func _bell(k: Knife, at: Vector3, swing: float) -> void:
 	var down := Vector3(sin(swing), -cos(swing), 0.25).normalized()
-	k.dark.tube([at + down * 0.02, at + down * 0.16, at + down * 0.42, at + down * 0.62, at + down * 0.70], [0.06, 0.20, 0.27, 0.40, 0.45], INK, 9)
+	k.dark.tube([at + down * 0.02, at + down * 0.16, at + down * 0.42, at + down * 0.62, at + down * 0.70], [0.06, 0.20, 0.27, 0.40, 0.45], Knife.INK_FAR, 9)
 	k.marks.tube([at + down * 0.56, at + down * 0.71], [0.40, 0.47], TRIM, 9)
 	k.dark.tube([at + down * 0.6, at + down * 0.92], [0.05, 0.12], INK, 6)
 

@@ -18,7 +18,7 @@ const BITTEN := [Vector2(-0.46, 0.62), Vector2(-0.10, 0.70), Vector2(0.02, 0.40)
 
 
 static func pools(into: Figures) -> void:
-	var rim := 0.05
+	var rim := 0.085
 	var mats := [into.ink(Color.WHITE, Figures.BONE, rim), into.ink(Color.WHITE, Figures.INK, rim * 0.5), ShaderMaterial.new()]
 	mats[2].shader = FLAT
 	mats[2].set_shader_parameter("tint", Color.WHITE)
@@ -74,7 +74,7 @@ static func _shield(k: Knife, rim: Array, xf: Transform3D, torn: bool) -> void:
 		if torn and s > 0.0:
 			k.marks.quad(flat.call(0.0, 0.04), flat.call(0.16, -0.06), flat.call(0.14, -0.26), flat.call(0.0, -0.16), TRIM, xf.origin - out)
 		else:
-			k.marks.quad(flat.call(0.0, 0.06), flat.call(s * 0.34, -0.16), flat.call(s * 0.30, -0.38), flat.call(0.0, -0.16), TRIM, xf.origin - out)
+			k.marks.quad(flat.call(0.0, 0.10), flat.call(s * 0.36, -0.14), flat.call(s * 0.28, -0.46), flat.call(0.0, -0.22), TRIM, xf.origin - out)
 	k.sliver(flat.call(-0.36, 0.52), flat.call(-0.32, -0.10), 0.07, out)
 	k.sliver(flat.call(-0.14, 0.58), flat.call(-0.10, 0.30), 0.05, out)
 	if torn:

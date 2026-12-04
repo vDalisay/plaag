@@ -4,6 +4,8 @@
 // what is black on it: rats, and the ink of the town.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+// Under an Exterminator (ink_exterminator*.gdshader).
+stencil_mode read, compare_not_equal, 2;
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;

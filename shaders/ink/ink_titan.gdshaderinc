@@ -14,6 +14,20 @@ uniform bool flat_tones = false;
 // Metres the drawing is brought towards the page, so that no roof or tree hides it.
 uniform float lift = 0.0;
 
+#ifdef RIM_PIXELS
+uniform float rim_pixels = 3.4;
+#endif
+
+#ifdef PRINTED
+// Printed again over the finished page from this far off (metres the page is high),
+// where the page's own lines would have filled every cut with black.
+uniform float print_from = 22.0;
+// From here the tones turn over as well (knife.gd).
+uniform float turn_from = 44.0;
+varying flat float v_far;
+uniform vec4 pigment : source_color = vec4(0.04, 0.47, 0.43, 1.0);
+#endif
+
 varying vec3 v_local;
 varying float v_hatch;
 
@@ -25,11 +39,26 @@ void vertex() {
 	v_local = VERTEX * size;
 #ifdef RIM
 	vec3 axes = vec3(length(MODEL_MATRIX[0].xyz), size, length(MODEL_MATRIX[2].xyz));
-	VERTEX += NORMAL * rim_width * (0.55 + 0.45 * min(size, axes.z)) / axes;
+	float rim = rim_width;
+#ifdef RIM_PIXELS
+	// Never thinner on the page than this, however far off he stands.
+	rim = max(rim, rim_pixels * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * 1080.0));
+#endif
+	VERTEX += NORMAL * rim * (0.55 + 0.45 * min(size, axes.z)) / axes;
 #endif
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	at.z += lift;
+#ifdef PRINTED
+	at.z += 0.014;
+#endif
 	POSITION = PROJECTION_MATRIX * at;
+#ifdef PRINTED
+	float page_height = 2.0 / abs(PROJECTION_MATRIX[1][1]);
+	v_far = step(turn_from, page_height);
+	if (page_height < print_from) {
+		POSITION = vec4(3.0, 3.0, 3.0, 1.0);
+	}
+#endif
 }
 
 void fragment() {
@@ -46,6 +75,15 @@ void fragment() {
 	ALBEDO = tint.rgb;
 #else
 	ALBEDO = (vertex_tones ? COLOR.rgb : vec3(1.0)) * tint.rgb * texture(albedo_texture, UV).rgb;
+#endif
+#ifdef PRINTED
+#ifndef RIM
+	// What the knife marked in the tone's alpha turns over from far off (knife.gd).
+	float turns = mix(1.0, COLOR.a, v_far);
+	ALBEDO = turns < 0.4 ? vec3(0.0069, 0.0052, 0.0044) : turns > 0.6 && turns < 0.9 ? vec3(0.85, 0.74, 0.52)
+			: turns < 0.6 || ALBEDO.r < ALBEDO.g * 0.2 ? pigment.rgb : ALBEDO;
+#endif
+	ALPHA = 1.0;
 #endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

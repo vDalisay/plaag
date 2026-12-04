@@ -122,11 +122,11 @@ static func _coif(k: Knife, body: Dictionary, p: Dictionary) -> void:
 		var tip := root + left * s * (1.62 - 0.35 * absf(rise)) + up * (0.12 + 1.15 * rise) + face * 0.18
 		var curl := tip + left * s * 0.14 + up * 0.26
 		var front := (face * 0.75 + up * 0.65).normalized()
-		k.strap(k.dark, [root - left * s * 0.16, root.lerp(elbow, 0.55) + up * 0.08, elbow, elbow.lerp(tip, 0.6) + up * 0.04, tip, curl], [0.42, 0.52, 0.50, 0.38, 0.22, 0.04], 0.10, front, INK)
+		k.strap(k.dark, [root - left * s * 0.16, root.lerp(elbow, 0.55) + up * 0.08, elbow, elbow.lerp(tip, 0.6) + up * 0.04, tip, curl], [0.42, 0.52, 0.50, 0.38, 0.22, 0.04], 0.10, front, Knife.INK_FAR)
 		var over := front * 0.08
 		k.sliver(root + over + up * 0.22, tip + over + up * 0.06, 0.10, front, BONE, up * 0.20)
 		k.sliver(elbow + over - up * 0.05 - left * s * 0.4, tip + over - up * 0.10, 0.07, front)
-		k.sliver(root.lerp(elbow, 0.4) + over - up * 0.28, elbow.lerp(tip, 0.3) + over - up * 0.24, 0.06, front)
+		k.sliver(root.lerp(elbow, 0.4) + over - up * 0.28, elbow.lerp(tip, 0.3) + over - up * 0.24, 0.10, front, TRIM)
 	k.dark.tube([mid + up * 0.30 - face * 0.12, mid + up * 0.52 - face * 0.10, mid + up * 0.60 - face * 0.1], [0.40, 0.30, 0.05], INK, 9)
 
 
@@ -134,7 +134,7 @@ static func _coif(k: Knife, body: Dictionary, p: Dictionary) -> void:
 static func _bell(k: Knife, hand: Vector3, way: Vector3, toll: float) -> void:
 	var d := way.normalized()
 	k.dark.tube([hand - d * 0.34, hand + d * 0.10], [0.09, 0.08], INK, 6)
-	k.dark.tube([hand + d * 0.06, hand + d * 0.22, hand + d * 0.52, hand + d * 0.80, hand + d * 0.94], [0.08, 0.27, 0.34, 0.50, 0.58], INK, 11)
+	k.dark.tube([hand + d * 0.06, hand + d * 0.22, hand + d * 0.52, hand + d * 0.80, hand + d * 0.94], [0.08, 0.27, 0.34, 0.50, 0.58], Knife.INK_FAR, 11)
 	k.marks.tube([hand + d * 0.78, hand + d * 0.955], [0.515, 0.60], TRIM, 11)
 	var up := Parts.over(d)
 	k.sliver(hand + d * 0.26 + up * 0.30 - d.cross(up) * 0.06, hand + d * 0.70 + up * 0.43 - d.cross(up) * 0.1, 0.07, up)

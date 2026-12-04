@@ -19,6 +19,15 @@ const WOOD := Color("4a3f35")
 ## The page inks the edge of every cut, a pixel or so on either side: cut them fatter.
 const BOLD := 1.4
 const TRIM := preload("res://scripts/style/enemy_ink.gd").KEY
+## Tones that turn over where he is printed from far off (ink_exterminator_print):
+## these become the enemy's ink, a near-black becomes bone, a thin cut closes up.
+const INK_FAR := Color(INK, 0.5)
+const BONE_FAR := Color(BONE, 0.5)
+const LINEN_FAR := Color(LINEN, 0.5)
+const DARK_TO_BONE := Color(INK, 0.75)
+const CLOSES := Color(BONE, 0.25)
+## A bone cut narrower than this closes up from far off.
+const THIN := 0.08
 
 ## A block whose tubes are shut at their ends.
 class Block extends Shrouds.Block:
@@ -140,6 +149,8 @@ func rags(b: Block, h: Hide, u: float, list: Array, ink: Color, flare := 0.25, d
 ## the way along, gone at its end.
 func gouge(h: Hide, from: Vector2, to: Vector2, width: float, ink := BONE, bend := 0.0, grow := 0.035, b: Block = null) -> void:
 	var into := b if b else marks
+	if ink == BONE and width < THIN:
+		ink = CLOSES
 	width *= BOLD
 	var n := 7
 	var pts: Array[Vector3] = []
@@ -167,6 +178,8 @@ func gouge(h: Hide, from: Vector2, to: Vector2, width: float, ink := BONE, bend 
 ## A free cut from one point to another, facing `face`.
 func sliver(from: Vector3, to: Vector3, width: float, face: Vector3, ink := BONE, bend := Vector3.ZERO, b: Block = null) -> void:
 	var into := b if b else marks
+	if ink == BONE and width < THIN:
+		ink = CLOSES
 	width *= BOLD
 	var across := face.cross(to - from).normalized()
 	var last: Array[Vector3] = []

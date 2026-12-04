@@ -127,11 +127,11 @@ static func cleaver(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, size:
 		at = Transform3D(Basis(Vector3(0, 0, 1) * size, axis * size, axis.cross(Vector3(0, 0, 1)).normalized()), grip)
 	k.dark.tube([grip - axis * 0.42, grip - axis * 0.34, grip + axis * 0.75], [0.15, 0.11, 0.12], INK, 7)
 	var line: Array[Vector2] = [Vector2(-0.34, 0.66), Vector2(0.30, 0.60), Vector2(0.98, 0.72), Vector2(1.10, 1.14), Vector2(0.96, 1.24), Vector2(1.13, 1.38), Vector2(1.10, 1.92), Vector2(0.98, 2.42), Vector2(-0.22, 2.58), Vector2(-0.40, 2.30), Vector2(-0.36, 1.40)]
-	k.plate(k.dark, line, at, 0.15, INK)
+	k.plate(k.dark, line, at, 0.15, Knife.INK_FAR)
 	for side: float in [1.0, -1.0]:
 		var z := 0.095 * side
 		var face := at.basis.z.normalized() * side
-		for run: Array in [[2, 4, 0.22], [5, 7, 0.24]]:
+		for run: Array in [[2, 4, 0.30], [5, 7, 0.32]]:
 			for i in range(run[0], run[1]):
 				var a: Vector2 = line[i]
 				var b: Vector2 = line[i + 1]

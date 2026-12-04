@@ -32,6 +32,14 @@ What tells the player a wound: a drawing of flinch between blows, the rim red fo
 (75) of 100 Infection the rim is red for one (two) drawings in six. Reduced motion holds it red from 75 and
 drops the flinch and the shake.
 
+## From far off
+
+The Exterminators' far print (f94bc43), same files taken unchanged: `knife.gd`, `ink_titan.gdshaderinc`, five
+`ink_exterminator*.gdshader` and the stencil line in `vfx_area` and `church/light`. Past 22 m a figure is
+printed over the finished page with a cream rim of 3.4 px; marks lie under it. Past 44 m one big area turns
+green: cleaver, the Leper's rags and bell, coffin lid, coif and bell, sack, shield, the Houndmaster's coat
+front, mantle and horn, the fire. Near, each has a little more green than before.
+
 ## The Watch
 
 `elites/street_meshes.gd`. Worn over the Crowd's own guard (its baked shield is left out; it belongs to the
@@ -82,40 +90,39 @@ Teeth), second_bowl (Second Helping). `emblems.png`.
 - `film_*.jpg`: the whole bout, 12 pictures a second, 26 m, in the crowded street, 1920x1080. `wide.jpg`:
   full pictures at 3440x1440.
 - `poses_*.jpg`: every pose, near and middle and far. `beside.jpg`: all eight beside the Plague Doctor at
-  34 and 70 m (the 70 m rows enlarged from the exact pixels). `beside_near.jpg` at 13 m.
-- `armour.jpg`: bare, intact, cracked, shed, and the ratter with his stick, at 13 and 34 m. `emblems.png`.
+  34 and 70 m (3440x1440). `beside_near.jpg` at 13 m. The
+  Houndmaster's green coat front came after the 1080p films and is in `beside.jpg` and `wide.jpg` only.
+- `armour.jpg`: bare, intact, cracked, shed, and the ratter with his stick, at 13, 34 and 70 m. `emblems.png`.
 
 ## Numbers
 
 173 drawings, mean 2462 triangles, 34 MB of vertex data in all. Most triangles in one: Butcher 2302, Leper
 2351, Sexton 2388, Midwife 2461, Knight 2548, Torchbearer 2900, Houndmaster 3416, Miller 3699. All 173 cut and
 committed in 1130 ms (6.5 ms each); in play a kind is cut on a worker while its wearer is still out of the
-picture, and only kinds that come are cut. One Elite is one draw and its rim. The plates and shards are four
-multimesh pools. Black 57 to 67 %, colour 0.9 to 6 % (Torchbearer 6 %, while the fire is out).
+picture, and only kinds that come are cut. One Elite is three surfaces with their rims, printed again past 22 m; the far print was not timed. The plates, shards, fires and breath are thirteen small meshes in
+the archers' multimesh pools. Black 57 to 67 %, colour 0.9 to 6 % (Torchbearer 6 %, while the fire is out).
 
-Late-street frame rate was not measured here: STREET's target of 90 at 1080p is open and no lap of it would
-have told the two branches apart while other lanes held the machine.
+`--endless-check --seed=43`: 38 checks, 0 failed. Late-street frame rate was not measured here: STREET's target of 90 at 1080p is open here.
 
 ## The rounds
 
-1. Cut offline (`preview.py`): Leper and Midwife read as one bell, so the crutch and the winged coif; the
-   Miller's face was lost in his sack.
-2. In the engine beside the Plague Doctor: rims too thin at 70 m, RIM_SHARE; plate sat on the belly.
-3. Houndmaster's hounds were cats and his leads white; torch lost behind the sticks, now over the head.
+1. Cut offline (`preview.py`): silhouettes, blacks and the Miller's face, flour and apron.
+2. In the engine beside the Plague Doctor: rims too thin at 70 m, RIM_SHARE.
+3. Larger hounds on black leads; the torch held over the head; the plate refitted to the rig.
 4. In the crowd at 26 m: Elites drowned under their own rats (lift 1.5); trophies of earlier ones piled up;
    hat brims grinned and were bowlers, now one broken arc and smaller.
-5. Last run, the sheets here.
+5. Black lumps at 70 m, black on black in the swarm, marks washed over the figures.
+6. The user's word on the other enemies, applied: the Exterminators' print (below). Filmed again, both sizes.
 
 ## Weak spots
 
-- DangerZone paints its wash over the figure, not only over the street: at the end of the Miller's warning
-  his legs and half his belly are under it, and of the Sexton's digging only the coffin shows. One turn of
-  render order in DangerZone (INK) would mend it; I did not touch it.
-- At 70 m the rim is gone and only black on paper is left. Over the black water, or with rats all over them,
-  the Leper walking and the Torchbearer walking are lumps; their warnings and blows are not.
+- Printed over the page they are over the rats too, and they cover the part of their own mark they stand in
+  (the middle of the Miller's circle, the start of the Butcher's path).
+- Torchbearer keeps the least from far off when his fire is behind him: rim, sticks and a small flame.
+- Near and at 34 m the Watch's hats are still the blackest thing in the street (rim 0.085 now).
 - The trophy on its staff is large against the Knight and Houndmaster and stays over them while they fall.
 - The dead print is covered in rats nearly at once; it is seen for a moment, and at the end.
 - The Houndmaster's blow is two arms and leads; the hounds that run from it are the Crowd's own.
 - The cracked plate differs from the whole one by its bone cuts, which is plain at 13 m, readable at 34 and
   not at 70. The plateless man is plain everywhere.
-- Emblems were judged at 100 x 100 and on the trophy sign; not yet in the picker of a real run.
+- Emblems were judged at 100 x 100 on their own sheet, not yet in the picker of a real run.

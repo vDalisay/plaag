@@ -82,13 +82,13 @@ static func _coffin(k: Knife, body: Dictionary, p: Dictionary) -> void:
 	var mid := h.at(2.6, PI, 0.0) - f.z * 0.34 + f.y * 0.48 + Vector3.DOWN * float(p.get("drop", 0.0))
 	var xf := Transform3D(b, mid)
 	var line: Array[Vector2] = [Vector2(-0.44, -1.62), Vector2(0.40, -1.66), Vector2(0.66, -0.2), Vector2(0.86, 0.78), Vector2(0.50, 1.66), Vector2(-0.42, 1.70), Vector2(-0.84, 0.82), Vector2(-0.66, -0.2)]
-	k.plate(k.dark, line, xf, 0.62, INK)
+	k.plate(k.dark, line, xf, 0.62, Knife.INK_FAR)
 	# The lid's lip stands proud, and its boards do not meet.
 	for side: float in [1.0, -1.0]:
 		var z := 0.34 * side
 		var face := b.z * side
 		for c: Array in [[-0.40, -1.35, -0.56, 0.55, 0.075], [0.06, -1.45, 0.02, 0.30, 0.055], [0.44, -1.1, 0.60, 0.65, 0.085], [-0.02, 0.72, -0.04, 1.5, 0.10], [-0.36, 1.12, 0.34, 1.10, 0.085]]:
-			k.sliver(xf * Vector3(c[0], c[1], z), xf * Vector3(c[2], c[3], z), c[4], face)
+			k.sliver(xf * Vector3(c[0], c[1], z), xf * Vector3(c[2], c[3], z), c[4], face, TRIM if float(c[0]) == 0.44 else BONE)
 	for s: float in [-1.0, 1.0]:
 		k.sliver(xf * Vector3(s * 0.88, 0.70, -0.16), xf * Vector3(s * 0.66, -0.9, 0.04), 0.06, b.x * s)
 	k.sliver(xf * Vector3(-0.34, 1.72, 0.0), xf * Vector3(0.36, 1.69, 0.04), 0.08, b.y)

@@ -126,7 +126,7 @@ static func _door(k: Knife, p: Dictionary) -> void:
 	var mid: Vector3 = p.door
 	var xf := Transform3D(Basis(left, up, look), mid)
 	var line: Array[Vector2] = [Vector2(-0.74, 1.24), Vector2(-0.10, 1.36), Vector2(0.76, 1.22), Vector2(0.78, 0.2), Vector2(0.60, -0.75), Vector2(0.04, -1.42), Vector2(-0.56, -0.80), Vector2(-0.76, 0.1)]
-	k.plate(k.dark, line, xf, 0.16, INK)
+	k.plate(k.dark, line, xf, 0.16, Knife.INK_FAR)
 	for side: float in [1.0, -1.0]:
 		var z := 0.10 * side
 		var face := look * side
@@ -134,7 +134,7 @@ static func _door(k: Knife, p: Dictionary) -> void:
 		k.sliver(xf * Vector3(-0.60, 0.46, z), xf * Vector3(0.62, 0.36, z), 0.10, face)
 		k.sliver(xf * Vector3(0.62, 1.0, z), xf * Vector3(0.50, -0.45, z), 0.055, face)
 		k.sliver(xf * Vector3(-0.56, 0.1, z), xf * Vector3(-0.36, -0.75, z), 0.06, face)
-	k.marks.gem(xf * Vector3(-0.04, 0.40, 0.10), look, 0.22, TRIM)
+	k.marks.gem(xf * Vector3(-0.04, 0.40, 0.10), look, 0.32, TRIM)
 	# The leaves, hung on the edges of it.
 	var open: float = p.leaves
 	if open > 0.05:
@@ -144,7 +144,7 @@ static func _door(k: Knife, p: Dictionary) -> void:
 			var b := xf.basis * Basis(Vector3.UP, turn)
 			var leaf := Transform3D(b, hinge)
 			var wing: Array[Vector2] = [Vector2(0.02 * s, 1.14), Vector2(0.86 * s, 0.98), Vector2(1.06 * s, 0.40), Vector2(0.98 * s, -0.40), Vector2(0.62 * s, -0.98), Vector2(0.02 * s, -0.74)]
-			k.plate(k.dark, wing, leaf, 0.14, INK)
+			k.plate(k.dark, wing, leaf, 0.14, Knife.INK_FAR)
 			for side: float in [1.0, -1.0]:
 				var z := 0.09 * side
 				var face := b.z * side
