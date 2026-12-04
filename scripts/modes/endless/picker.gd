@@ -526,6 +526,7 @@ func _abandon() -> void:
 
 
 func _exit_tree() -> void:
+	preload("res://scripts/modes/endless/king.gd").finish_preparing()
 	Emblems.take_warm(true)
 	_take_lines(true)
 	if _slow >= 0.0 or _quick >= 0.0:

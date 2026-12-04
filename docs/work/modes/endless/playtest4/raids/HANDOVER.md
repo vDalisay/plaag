@@ -30,6 +30,7 @@ The following arguments go to `tests/run_tests.ps1 -Check endless` via `-Argumen
 - `--raid=archangel:weak:60,archangel:strong:600` compares builds at the same hour. A case can also use the common `--raid-build=` and `--raid-rats=` options.
 - `--endless-check --church-check` exercises both victory choices and the saved ending. `--endless-check --foundations-check` exercises the shared house fall and return to the district.
 - `--endless-probe --raid=executioner --raid-rats=999 --raid-endurance --raid-pursuit --raid-film --seed=57` walks out of the Square toward a street 48 m away. At 3440 × 1440 it measures a sudden zoom to the full Colony, samples the ground under all four camera corners and records when the boss catches up. Add `--raid-street-ready` to begin the same walk in a fully streamed district.
+- `--endless-probe --street-laps --start-at=1200 --seed=43 --crowd-gates --repeatable --street-only --fixed-kit --god --profile-1080 --uncapped` runs the minute-20 walk. Use `-Rendered -Resolution 1920x1080`. It waits for the starting town and 384 Crowd actors, then walks two ten-second squares, topping up to 999 followers and admitting replacements through normal Crowd gates. `STREET_PRESENTED` reports presented frames divided by wall time. Add `--profile-from=1200` for render timings and per-frame percentiles over the same walk.
 
 ## Measurements
 
@@ -48,6 +49,8 @@ Seed 43, level 8 with Gnaw, Rend and Tide of Teeth. Each boss arrived at its lis
 
 For casts, the last two columns measure the refuge from the Lead Rat at the warning. For lanterns, patients, bearers and singers, they measure the approach to each target from its placement. The game checks the navigation field across the rat's width and sweeps its physical collider along the route. If every route is blocked, the cast puts the safe place under the Lead Rat. The table counts a reachable refuge even if the bot subsequently takes a hit.
 
+The bot also avoided all 20 Ward casts in the eight-fight run, including all six Piper beats. Ordinary attacks still reached the Lead Rat. It took 16 wounds against the Doctor and 44 against the Bell, the lowest and highest counts in the run. In the separate Archangel build comparison it took 50 wounds with the weak build, 19 with the typical build and five with the strong build. These endurance results measure the fight through defeat of the boss. Unaided player survival is a separate outcome.
+
 ## Real-game checks
 
 The same 11:00 Archangel faced three builds in a separate replay on seed 43. All three cleared both Wards and had 10/10 reachable refuges and singers. The earlier full eight-boss pass above measured the same middle build at 64.4 seconds.
@@ -64,7 +67,13 @@ With 999 starting followers, the Executioner caught the Lead Rat beyond the Squa
 
 The 40-second smoke check passed 38/38 on seed 57. The Church flow passed 9/9, including immunity under repeated bites, both choirs, Walk on, the next Pilgrimage, End here and reloading the saved victories. Seed 43 also served as the combat seed. Its existing smoke failures reproduce on the pre-RAIDS baseline for the drawn shaft wounding the Lead Rat and the health cost of Hollow Fangs.
 
-At 1,004 followers, the Living Tide spanned 36.2 m. The King stood 17.7 m from the Lead Rat during the roll and 18.2 m during the break. Both frames show the entire King beside the crest. This capture wrote the final game report and then exited with a native access violation. [The King giving the Living Tide room](king-and-tide.jpg)
+At 1,004 followers, the Living Tide spanned 36.2 m. In the linked frames the King stood 17.7 m from the Lead Rat during the roll and 18.2 m during the break. The initial film saved both frames before a native access violation on exit. The picker now joins the background job it starts when it offers a Glutton perk, even when the player chooses a different build. I inspected both poses in the repeat. The King stayed beside the crest at 16.9 and 18.0 m, the game wrote its final report, and the ordinary exit passed. A Tide-only control also exited cleanly. [The King giving the Living Tide room](king-and-tide.jpg)
+
+### Late-street frame budget
+
+**The shared 90 fps target remains open.** On the Ryzen 5 5600 and RTX 3070, the final native 1920 × 1080 Forward+ walk presented 1,015 frames in 20.143 wall seconds, **50.39 fps** with GPU timing off. The first lap started with 999 followers and 384 Crowd actors. The four samples reached 440 Crowd actors, 20 streamed cells and 2,552 draw calls. Camera height stayed between 44.6 and 44.8 m and wide-view batching remained active. The sampled wide-street drawing work took 0.17–0.40 ms. The walk kept hunts and card hands on hold.
+
+Two instrumented runs measured 51.57 and 46.46 fps. The latter started with 999 followers and 384 Crowd actors. Its 95th-percentile frame took 37.58 ms, with 3.28 ms of renderer CPU time and 4.80 ms of GPU time at their respective 95th percentiles. The Crowd physics callback took 8.36 ms and streaming took 3.15 ms at that percentile. The performance gap persists on the ordinary street between fights. The previous playtest's BASE lane recorded 91.74 fps with the camera held at 45 m.
 
 ## Integration points
 
@@ -72,6 +81,7 @@ At 1,004 followers, the Living Tide spanned 36.2 m. The King stood 17.7 m from t
 - `scripts/components/infection_component.gd` rejects incoming damage during an objective Ward and carries the Reliquary's shared meter. `scripts/components/bite_component.gd` and `scripts/modes/endless/colony.gd` keep an in-range quarry available to a directed Surge.
 - `scripts/modes/endless/round.gd` prepares the Square, opens arriving chunks and places ordinary street paper under pending lots. `rites.gd` respects Square reservations. `wide_street.gd` culls against the current camera rectangle.
 - `scripts/ui/hud.gd` and `hud_marks.gd` select and display the active Ward. FEEL can apply its hit flashes to the same gauge and portrait. `dev_menu.gd` and `probe.gd` dispatch to the encounter. `giants.gd` yields to the Tide. `prey.gd` checks that a cached neighbour still exists before using it and excludes Ward objectives from ordinary pedestrian kicks.
+- `picker.gd` calls `king.gd` once on exit to collect the Glutton preparation worker. The last giant starts preparing the existing Rat King poses 800 births before the knot forms.
 
 ## Art needed
 
