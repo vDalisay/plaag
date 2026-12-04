@@ -33,9 +33,9 @@ func _draw() -> void:
 	if words != "":
 		var font := UiKit.display_font()
 		var px := maxi(13, roundi(23.0 * u))
-		var at := Vector2(0, 76.0 * u)
-		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(3, roundi(4.0 * u)), Woodcut.INK_COLOR)
-		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.BONE_COLOR)
+		var at := Vector2(0, 110.0 * u)  # under the Candle, and a boss's bar and its Ward line
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(6, roundi(9.0 * u)), Woodcut.BONE_COLOR)
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.INK_COLOR)
 	var beat := floorf(Time.get_ticks_msec() * 0.012)
 	for mark: Dictionary in rites.beyond():
 		var p := local * cam.unproject_position(mark.at)

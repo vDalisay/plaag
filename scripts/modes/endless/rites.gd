@@ -1088,14 +1088,14 @@ func quest_line() -> String:
 		"landmark":
 			if s.sent:
 				return "Kill the keepers   %d / %d" % [s.shown, KEEPER_COUNT]
-			return "Landmark   ·   Stand in the ring   %.1f / 2 s" % (2.0 * s.progress)
+			return "Stand in the ring   %.1f / 2 s" % (2.0 * s.progress)
 		"altar":
 			if s.state == "pays":
 				return "Rat Altar   ·   Adults given   %d / %d" % [s.price - _given.size(), s.price]
 			var give: String = scene.perks[s.tribute].title if scene.perks.has(s.tribute) else "a held Perk"
 			return "Hold %s   ·   %s + %d Adults for %s   ·   %d%%" % [UiKit.prompt("door"), give, s.price if s.price else cost(), s.family, floori(100 * s.progress)]
 		"bonfire":
-			return "Plague Bonfire   ·   Hold the ring   %d%%" % floori(100 * s.progress)
+			return "Hold the ring   %d%%" % floori(100 * s.progress)
 		"gallows":
 			return "Kill in the Gallows ring   ·   %d s   ·   %d kills   ·   1 Common / %d Rare / %d Cursed" % [maxi(0, ceili(s.left)) if s.sent else int(TRIAL), s.shown, RARE_COUNT, CURSED_COUNT]
 	return ""

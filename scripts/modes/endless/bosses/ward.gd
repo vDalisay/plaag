@@ -67,8 +67,8 @@ static func draw_bar(marks: Control, at: Vector2, width: float, height: float, t
 	var baseline := at + Vector2(0, 32 * unit)
 	var size := roundi(20 * unit)
 	var font := UiKit.display_font()
-	marks.draw_string_outline(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, 4, Color.BLACK)
-	marks.draw_string(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, Woodcut.BONE_COLOR)
+	marks.draw_string_outline(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, roundi(10 * unit), Woodcut.BONE_COLOR)
+	marks.draw_string(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, Woodcut.INK_COLOR)
 
 
 static func show_bar(tree: SceneTree, marks: Control) -> bool:
