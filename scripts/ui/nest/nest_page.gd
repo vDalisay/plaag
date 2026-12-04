@@ -17,7 +17,8 @@
 ## motion holds every drawing still.
 ##
 ## Page units: 720 to the screen's height, x = 0 at its middle (half = 360 * w / h).
-## The tree (nest_cuts.gd) is laid in tree units, scaled into the room right of the words.
+## The tree (nest_cuts.gd) is laid in tree units, zoomed into a clipped room right of
+## the words and panned within the warren's bounds.
 extends Node2D
 
 const Art := preload("res://scripts/ui/nest/nest_art.gd")
@@ -26,11 +27,24 @@ const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 
 signal shown
+signal panned
 
 const STEP := 1.0 / 12.0
 ## The words' room left of the tree, in page units, and their margin.
 const WORDS := 400.0
 const MARGIN := 72.0
+## Tree zoom relative to its old 1920x1080 fit (~1.8x). Kept constant in 720-tall
+## page units so wider screens (3440x1440) keep the same chamber size and reveal more.
+const ZOOM := 1.8
+## Reference 16:9 page width for the old fit scale.
+const REF_WIDTH := 1280.0
+## Margin past the ground art bounds when panning, in tree units.
+const PAN_MARGIN := 32.0
+const PAN_MARGIN_BOTTOM := 24.0
+## Breathing room round a focused chamber when gliding to keep it in view (tree units).
+const VIEW_PAD := 36.0
+## Duration of a focus, wheel or purchase glide (seconds); instant in reduced motion.
+const GLIDE_TIME := 0.20
 ## A chamber's size over the drawings after a purchase.
 const JOLT := [1.18, 0.94, 1.0]
 ## A new tunnel dug over these drawings; then the chamber lights; then its own
@@ -50,6 +64,7 @@ const TALLY_OFF := Color("#4a3e33")
 
 var half := 640.0
 var fx0 := -240.0          # the tree's room starts here on the page
+var room_w := 880.0        # width of the tree's clipped room in page units
 var wx := -568.0           # where the words start
 var reduced := false
 var step := 0
@@ -57,8 +72,11 @@ var ready_art := false
 var wallet := 0
 var draw_usec := 0
 var words: Node2D
+var cam := Vector2.ZERO        # tree point at the middle of the clipped room
+var cam_target := Vector2.ZERO # target tree point for the active glide
 
-var _tree: Node2D          # the tree's frame: tree units to page units
+var _clip: Control         # clips the panned tree cleanly at fx0..half
+var _tree: Node2D          # the tree's frame inside _clip: tree units to room units
 var _ground: Node2D
 var _tunnels: Node2D
 var _life: Node2D
@@ -66,9 +84,13 @@ var _rooms: Node2D
 var _acc := 0.0
 var _tex := {}
 var _baking := false
+var _baked_ps := 0.0
 var _shown := false
 var _fade := 0.0
 var _focus := ""
+var _cam_ready := false
+var _glide_from := Vector2.ZERO
+var _glide_t := 1.0
 var _anim := {}            # id -> [step bought, first rank?]
 var _refused := {}         # id -> step
 var _lengths := {}         # id -> PackedFloat32Array of arc length at each point
@@ -78,15 +100,20 @@ var _shaft := PackedVector2Array()
 
 
 func _ready() -> void:
+	_clip = Control.new()
+	_clip.name = "TreeRoom"
+	_clip.clip_contents = true
+	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_clip)
 	_tree = Node2D.new()
 	_tree.name = "Tree"
-	add_child(_tree)
+	_clip.add_child(_tree)
 	_ground = _layer(_tree, "Ground", _draw_ground)
 	_tunnels = _layer(_tree, "Tunnels", _draw_tunnels)
 	_life = _layer(_tree, "Life", _draw_life)
 	_rooms = _layer(_tree, "Rooms", _draw_rooms)
 	words = _layer(self, "Words", Callable())
-	for n: CanvasItem in [_tree, words]:
+	for n: CanvasItem in [_clip, words]:
 		n.modulate.a = 0.0
 	for n: CanvasItem in [_ground, _tunnels, _life, _rooms, words]:
 		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -121,25 +148,192 @@ func _measure(pts: PackedVector2Array) -> PackedFloat32Array:
 	return out
 
 
+## Fixed tree-to-page scale so every resolution keeps the same chamber size in page units.
+func expected_scale() -> float:
+	return ((REF_WIDTH - WORDS - 24.0) / Cuts.TW) * ZOOM
+
+
+func tree_scale() -> float:
+	return _tree.scale.x if _tree != null else expected_scale()
+
+
 ## Lays the picture out for a page `w` units wide and prints it.
 func layout(w: float) -> void:
 	half = w * 0.5
 	wx = -half + MARGIN
 	fx0 = -half + WORDS
-	var room := half - 24.0 - fx0
-	var s := minf(1.0, room / Cuts.TW)
+	room_w = maxf(64.0, half - fx0)
+	_clip.position = Vector2(fx0, 0.0)
+	_clip.size = Vector2(room_w, 720.0)
+	var s := expected_scale()
 	_tree.scale = Vector2(s, s)
-	_tree.position = Vector2(fx0 + room * 0.5, (720.0 - 720.0 * s) * 0.5)
+	if not _cam_ready:
+		_cam_ready = true
+		cam = _clamp_cam(Cuts.HUB)
+		cam_target = cam
+		_glide_from = cam
+		_glide_t = 1.0
+	else:
+		cam = _clamp_cam(cam)
+		cam_target = _clamp_cam(cam_target)
+		_glide_from = _clamp_cam(_glide_from)
+	_apply_tree_transform()
 	_bake()
 
 
-## An upgrade's chamber on the page (for nest.gd's buttons and the keys).
+## Scrollable bounds in tree units: ground art [-500..500, 0..720] plus a small margin.
+## Top y = 0 already holds ~20 tree units above the cobbles so the street and shaft down
+## to the Lead Rat's chamber are always reachable.
+func bounds_rect() -> Rect2:
+	var gb := Art.box("ground")
+	return Rect2(
+		gb.position.x - PAN_MARGIN,
+		gb.position.y,
+		gb.size.x + PAN_MARGIN * 2.0,
+		gb.size.y + PAN_MARGIN_BOTTOM)
+
+
+func _view_half() -> Vector2:
+	var s := maxf(0.01, tree_scale())
+	return Vector2(room_w * 0.5, 360.0) / s
+
+
+## Currently visible rectangle in tree units.
+func view_rect() -> Rect2:
+	var vh := _view_half()
+	return Rect2(cam - vh, vh * 2.0)
+
+
+## The tree's clipped room in page units.
+func room_rect() -> Rect2:
+	return Rect2(fx0, 0.0, room_w, 720.0)
+
+
+func _clamp_cam(p: Vector2) -> Vector2:
+	var b := bounds_rect()
+	var vh := _view_half()
+	var x0 := b.position.x + vh.x
+	var x1 := b.end.x - vh.x
+	var y0 := b.position.y + vh.y
+	var y1 := b.end.y - vh.y
+	var cx := (b.position.x + b.end.x) * 0.5 if x0 > x1 else clampf(p.x, x0, x1)
+	var cy := (b.position.y + b.end.y) * 0.5 if y0 > y1 else clampf(p.y, y0, y1)
+	return Vector2(cx, cy)
+
+
+func _apply_tree_transform() -> void:
+	var s := tree_scale()
+	_tree.position = Vector2(room_w * 0.5, 360.0) - cam * s
+	panned.emit()
+
+
+func tree_to_page(p: Vector2) -> Vector2:
+	return _clip.position + _tree.position + p * _tree.scale
+
+
+func page_to_tree(p: Vector2) -> Vector2:
+	return (p - _clip.position - _tree.position) / _tree.scale
+
+
+## An upgrade's chamber on the page (panned and zoomed, for nest.gd's buttons).
 func slot_rect(id: String) -> Rect2:
 	var n: Array = Cuts.NODES[id]
 	var r := Cuts.NODE_R + 6.0
-	var c := _tree.transform * Vector2(n[0], n[1])
+	var c := tree_to_page(Vector2(float(n[0]), float(n[1])))
 	var s := _tree.scale.x
 	return Rect2(c - Vector2(r, r) * s, Vector2(r, r) * 2.0 * s)
+
+
+## Reference chamber centre in the unpanned fit layout (keeps keyboard focus
+## neighbours between chambers and Play/Back invariant while panning).
+func fit_slot_center(id: String) -> Vector2:
+	var n: Array = Cuts.NODES[id]
+	var fit_room := maxf(64.0, half - 24.0 - fx0)
+	var fit_s := minf(1.0, fit_room / Cuts.TW)
+	var fit_pos := Vector2(fx0 + fit_room * 0.5, (720.0 - 720.0 * fit_s) * 0.5)
+	return fit_pos + Vector2(float(n[0]), float(n[1])) * fit_s
+
+
+## Direct pan (mouse drag, gamepad right stick, keyboard pan): cancels any glide.
+func pan_by(tree_delta: Vector2) -> void:
+	if tree_delta == Vector2.ZERO:
+		return
+	cam = _clamp_cam(cam + tree_delta)
+	cam_target = cam
+	_glide_from = cam
+	_glide_t = 1.0
+	_apply_tree_transform()
+
+
+## Incremental pan (mouse wheel): short glide, or instant jump in reduced motion.
+func nudge_pan(tree_delta: Vector2) -> void:
+	if tree_delta == Vector2.ZERO:
+		return
+	glide_to(cam_target + tree_delta, false)
+
+
+func glide_to(target: Vector2, instant := false) -> void:
+	var clamped := _clamp_cam(target)
+	if instant or reduced or cam.distance_squared_to(clamped) < 0.25:
+		cam = clamped
+		cam_target = clamped
+		_glide_from = clamped
+		_glide_t = 1.0
+		_apply_tree_transform()
+		return
+	_glide_from = cam
+	cam_target = clamped
+	_glide_t = 0.0
+
+
+func center_on_hub(instant := false) -> void:
+	glide_to(Cuts.HUB, instant)
+
+
+func center_on_chamber(id: String, instant := false) -> void:
+	if not Cuts.NODES.has(id):
+		return
+	var n: Array = Cuts.NODES[id]
+	glide_to(Vector2(float(n[0]), float(n[1])), instant)
+
+
+## Glides just enough to keep chamber `id` (with its claw and rank tallies) in view.
+func ensure_visible(id: String, instant := false) -> void:
+	if not Cuts.NODES.has(id):
+		return
+	var n: Array = Cuts.NODES[id]
+	var c := Vector2(float(n[0]), float(n[1]))
+	var vh := _view_half()
+	var t := cam_target
+	var need_left := c.x - (Cuts.NODE_R + 26.0 + VIEW_PAD)
+	var need_right := c.x + (Cuts.NODE_R + 12.0 + VIEW_PAD)
+	var need_top := c.y - (Cuts.NODE_R + 12.0 + VIEW_PAD)
+	var need_bottom := c.y + (Cuts.NODE_R + 24.0 + VIEW_PAD)
+	if need_left < t.x - vh.x:
+		t.x = need_left + vh.x
+	elif need_right > t.x + vh.x:
+		t.x = need_right - vh.x
+	if need_top < t.y - vh.y:
+		t.y = need_top + vh.y
+	elif need_bottom > t.y + vh.y:
+		t.y = need_bottom - vh.y
+	glide_to(t, instant)
+
+
+## Centres the purchased chamber so its dig/light/jolt animation plays in view.
+func frame_purchase(id: String, instant := false) -> void:
+	center_on_chamber(id, instant)
+
+
+func is_gliding() -> bool:
+	return _glide_t < 1.0
+
+
+func is_in_view(tree_pt: Vector2, pad := 0.0) -> bool:
+	var vr := view_rect()
+	if pad > 0.0:
+		vr = vr.grow(-pad)
+	return vr.has_point(tree_pt)
 
 
 func light(id: String) -> void:
@@ -168,8 +362,10 @@ func bought(id: String, r: int, _price: int) -> void:
 func _bake() -> void:
 	if _baking:
 		return
-	_baking = true
 	var ps := Woodcut.pixel_scale(self) * _tree.scale.x
+	if ready_art and absf(ps - _baked_ps) < _baked_ps * 0.1:
+		return
+	_baking = true
 	var jobs: Array = [["ground", "ground", ps, 0, true, 0], ["hub", "hub", ps * 1.2, 0, true, 0], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true, 0]]
 	for key: String in Cuts.ART:
 		if key.begins_with("i_") and key != "i_bonemark":
@@ -195,6 +391,7 @@ func _bake() -> void:
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for j: Array in jobs:
 		_tex[j[0]] = ImageTexture.create_from_image(images[j[0]])
+	_baked_ps = ps
 	_baking = false
 	ready_art = true
 	for n: CanvasItem in [_ground, _tunnels, _life, _rooms, words]:
@@ -206,6 +403,11 @@ func _bake() -> void:
 
 # ---------------------------------------------------------------------- time
 func _process(delta: float) -> void:
+	if _glide_t < 1.0:
+		_glide_t = minf(1.0, _glide_t + delta / GLIDE_TIME)
+		var e := 1.0 - pow(1.0 - _glide_t, 3.0)
+		cam = _glide_from.lerp(cam_target, e)
+		_apply_tree_transform()
 	if not ready_art:
 		return
 	_acc += delta
@@ -254,7 +456,7 @@ func fade_in(time: float) -> void:
 
 func _set_fade(v: float) -> void:
 	_fade = v
-	for n: CanvasItem in [_tree, words]:
+	for n: CanvasItem in [_clip, words]:
 		n.modulate.a = v
 
 
@@ -410,10 +612,16 @@ func _draw_life() -> void:
 		var f := 0 if reduced else (step + int(r[3])) % 4
 		var flip := dir.x < 0.0
 		var ang := dir.angle() if not flip else (dir * -1.0).angle()
-		_life.draw_set_transform(p + Vector2(0.0, 1.5), ang, Vector2(-RAT_S if flip else RAT_S, RAT_S))
-		_life.draw_texture_rect(_tex["run%d" % f], Rect2(b.position - Vector2(50.0, 70.0), b.size), false)
+		_draw_rat(p + Vector2(0.0, 1.5), ang, flip, f, b)
 	_life.draw_set_transform(Vector2.ZERO)
 	draw_usec = Time.get_ticks_usec() - began
+
+
+## Draws one tunnel rat (menu_cuts climb0-3, 130x130 box, scaled by RAT_S).
+## Kept in one call so redrawn tunnel rats drop in here later.
+func _draw_rat(at: Vector2, ang: float, flip: bool, frame: int, box: Rect2) -> void:
+	_life.draw_set_transform(at, ang, Vector2(-RAT_S if flip else RAT_S, RAT_S))
+	_life.draw_texture_rect(_tex["run%d" % frame], Rect2(box.position - Vector2(50.0, 70.0), box.size), false)
 
 
 ## A chamber's hollow: ragged, a little wider than tall, never the same twice.

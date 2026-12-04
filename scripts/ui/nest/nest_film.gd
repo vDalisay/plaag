@@ -1,16 +1,21 @@
-## Opt-in film of the Nest (--nest-film, add =reduced for reduced motion). Started by
-## the Endless probe; it lives on /root so it outlasts the scene changes. It poses
-## the Nest empty (one poor run's Bones), part bought, full, then films a purchase
-## drawing by drawing, a refused one, the keys moving the focus, and Play into the
-## run. Pictures go to PLAAG_TEST_ROOT, numbers to the log. The probe's save slot
-## takes the purchases; nothing of the player's is touched.
+## Opt-in film of the Nest (--nest-film or --nest-pan-film, add =reduced for reduced
+## motion). Started by the Endless probe; it lives on /root so it outlasts the scene
+## changes. --nest-film poses the zoomed Nest empty, part bought, full, then films a
+## purchase drawing by drawing, a refused one, the keys moving the focus, and Play
+## into the run. --nest-pan-film films the zoomed start, panning to the street/shaft
+## and each branch via drag/keys/wheel/stick/focus, a panned click purchase, cut-edge
+## hit-test clipping, a purchase glide, and reopening on the last bought chamber.
+## Pictures go to PLAAG_TEST_ROOT, numbers to the log. The probe's save slot takes
+## the purchases; nothing of the player's is touched.
 extends Node
 
 const NEST := "res://scenes/nest.tscn"
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
 const PART := {"health": 2, "speed": 1, "bite": 1, "start": 2, "litter": 1, "feed": 1, "reach": 2, "reroll": 1, "drop": 1, "unlock": 1, "weapons": 1, "bones": 1}
 
 var game: Node
+var mode := "nest"
 var reduced := false
 var _ok := true
 
@@ -19,15 +24,23 @@ func setup(g: Node, args: PackedStringArray) -> void:
 	game = g
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for a in args:
-		if a.begins_with("--nest-film"):
+		if a.begins_with("--nest-pan-film"):
+			mode = "pan"
+			reduced = a.ends_with("reduced")
+		elif a.begins_with("--nest-film"):
+			mode = "nest"
 			reduced = a.ends_with("reduced")
 
 
 func _ready() -> void:
 	if reduced:
 		Settings.set("reduce_motion", true)
-	await _film()
-	print("NEST_FILM ok=", _ok)
+	if mode == "pan":
+		await _pan_film()
+		print("NEST_PAN_FILM ok=", _ok)
+	else:
+		await _film()
+		print("NEST_FILM ok=", _ok)
 	get_tree().quit(0 if _ok else 1)
 
 
@@ -56,8 +69,10 @@ func _next_drawing(page: Node) -> void:
 
 
 ## Opens the Nest on these ranks and Bones and waits for its art.
-func _open(ranks: Dictionary, bones: int) -> Control:
+func _open(ranks: Dictionary, bones: int, keep_last := false) -> Control:
 	Nest.forced = {}
+	if not keep_last:
+		Nest.last_bought = ""
 	Run.mode_progress = ranks.duplicate()
 	Run.bones = bones
 	get_tree().change_scene_to_file(NEST)
@@ -90,6 +105,7 @@ func _film() -> void:
 	if nest == null:
 		return
 	_say("the focus starts on a rank the Bones will buy", Nest.can_buy(nest.focus))
+	_say("the Nest opens zoomed on the Lead Rat's chamber", nest.page.is_in_view(Cuts.HUB) and is_equal_approx(nest.page.tree_scale(), nest.page.expected_scale()))
 	await _expose("nest_00_empty")
 	nest.choose("forms")
 	await _wait(0.3)
@@ -103,7 +119,7 @@ func _film() -> void:
 	await _expose("nest_11_part_b")
 	for id in ["health", "litter", "weapons", "reroll"]:
 		nest._buttons[id].grab_focus()
-		await _wait(0.25)
+		await _wait(0.3)
 		await _expose("nest_12_part_focus_%s" % id)
 	# frame time at rest
 	var frames: Array[float] = []
@@ -140,10 +156,10 @@ func _film() -> void:
 	print("NEST purchase filmed over %d ms" % (Time.get_ticks_msec() - pressed))
 	# another at once, then one too dear
 	nest.choose("reroll")
-	await _next_drawing(nest.page)
-	await _next_drawing(nest.page)
+	await _wait(0.25)
 	await _expose("nest_30_second_buy")
 	nest._buttons["gift"].grab_focus()
+	await _wait(0.3)
 	var before := Run.bones
 	nest.choose("gift")
 	_say("a rank too dear is refused", Run.bones == before and Nest.rank("gift") == 0)
@@ -206,3 +222,201 @@ func _film() -> void:
 	await _wait(5.0)
 	await _expose("nest_61_run_later")
 	_say("Play opens the Endless round", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.config.round_scene)
+
+
+# ---------------------------------------------------------------------- pan film
+func _node_pt(id: String) -> Vector2:
+	var n: Array = Cuts.NODES[id]
+	return Vector2(float(n[0]), float(n[1]))
+
+
+func _click(pos: Vector2) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.position = pos
+		ev.global_position = pos
+		ev.pressed = pressed
+		get_viewport().push_input(ev, true)
+		await get_tree().process_frame
+
+
+func _drag(from: Vector2, to: Vector2, steps := 8) -> void:
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.position = from
+	down.global_position = from
+	down.pressed = true
+	get_viewport().push_input(down, true)
+	await get_tree().process_frame
+	var prev := from
+	for i in range(1, steps + 1):
+		var cur := from.lerp(to, float(i) / float(steps))
+		var mv := InputEventMouseMotion.new()
+		mv.position = cur
+		mv.global_position = cur
+		mv.relative = cur - prev
+		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+		get_viewport().push_input(mv, true)
+		prev = cur
+		await get_tree().process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = to
+	up.global_position = to
+	up.pressed = false
+	get_viewport().push_input(up, true)
+	await get_tree().process_frame
+
+
+func _wheel(button: MouseButton, shift := false, count := 1) -> void:
+	for _i in count:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.shift_pressed = shift
+		ev.factor = 1.0
+		ev.pressed = true
+		get_viewport().push_input(ev, true)
+		await get_tree().process_frame
+
+
+func _hold_key(code: Key, seconds: float) -> void:
+	var down := InputEventKey.new()
+	down.keycode = code
+	down.physical_keycode = code
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _wait(seconds)
+	var up := InputEventKey.new()
+	up.keycode = code
+	up.physical_keycode = code
+	up.pressed = false
+	Input.parse_input_event(up)
+	await get_tree().process_frame
+
+
+func _set_stick(dir: Vector2) -> void:
+	var evx := InputEventJoypadMotion.new()
+	evx.axis = JOY_AXIS_RIGHT_X
+	evx.axis_value = dir.x
+	get_viewport().push_input(evx, true)
+	var evy := InputEventJoypadMotion.new()
+	evy.axis = JOY_AXIS_RIGHT_Y
+	evy.axis_value = dir.y
+	get_viewport().push_input(evy, true)
+
+
+func _pan_film() -> void:
+	await _wait(0.5)
+	var nest := await _open(PART, 1200)
+	if nest == null:
+		return
+	var page: Node2D = nest.page
+	print("NEST_PAN scale=%.4f zoom=%.2f room=%.1f view=%s" % [page.tree_scale(), page.ZOOM, page.room_w, page.view_rect()])
+	_say("starts at expected zoom scale", is_equal_approx(page.tree_scale(), page.expected_scale()))
+	_say("starts centred on Lead Rat's chamber", page.is_in_view(Cuts.HUB) and absf(page.cam.x - Cuts.HUB.x) < 1.0)
+	await _expose("pan_00_start")
+
+	# Top bounds: street cobbles and shaft down to the Lead Rat's chamber are reachable.
+	await _wheel(MOUSE_BUTTON_WHEEL_UP, false, 4)
+	await _wait(0.28)
+	_say("street and shaft top are reachable", page.is_in_view(Vector2(26.0, Cuts.STREET)) and page.is_in_view(Vector2(26.0, 42.0)))
+	await _expose("pan_01_street_shaft")
+
+	# Brood branch (left): drag on empty ground (the Lead Rat's chamber has no button).
+	var before_drag: Vector2 = page.cam
+	var hub_px: Vector2 = nest.tree_to_control(Cuts.HUB)
+	await _drag(hub_px, hub_px + Vector2(360.0, -160.0), 10)
+	_say("mouse drag on empty ground pans left and down", page.cam.x < before_drag.x - 100.0 and page.cam.y > before_drag.y + 40.0)
+	_say("empty ground drag clears chamber focus", nest.focus == "")
+	_say("Brood branch in view after drag", page.is_in_view(_node_pt("start")) and page.is_in_view(_node_pt("litter")))
+	await _expose("pan_10_brood_drag")
+
+	# Larder branch (bottom-left): keyboard arrows/WASD when no chamber has focus.
+	var before_keys: Vector2 = page.cam
+	await _hold_key(KEY_RIGHT, 0.20)
+	await _hold_key(KEY_S, 0.55)
+	_say("arrows and WASD pan when no chamber has focus", page.cam.x > before_keys.x + 30.0 and page.cam.y > before_keys.y + 80.0)
+	_say("Larder deep branch in view after key pan", page.is_in_view(_node_pt("stores")) and page.is_in_view(_node_pt("pups_feed")))
+	await _expose("pan_11_larder_keys")
+
+	# Throne branch (centre): Shift+wheel horizontal and wheel vertical.
+	var before_wheel: Vector2 = page.cam
+	await _wheel(MOUSE_BUTTON_WHEEL_DOWN, true, 2)
+	await _wheel(MOUSE_BUTTON_WHEEL_UP, false, 2)
+	await _wait(0.28)
+	_say("wheel and Shift+wheel pan the tree", page.cam.x > before_wheel.x + 80.0 and page.cam.y < before_wheel.y - 40.0)
+	_say("Throne branch in view after wheel pan", page.is_in_view(_node_pt("speed")) and page.is_in_view(_node_pt("bite")))
+	await _expose("pan_12_throne_wheel")
+
+	# Bone Heap branch (right-centre): gamepad right stick.
+	var before_stick: Vector2 = page.cam
+	_set_stick(Vector2(0.95, 0.25))
+	await _wait(0.50)
+	_set_stick(Vector2.ZERO)
+	await get_tree().process_frame
+	_say("gamepad right stick pans the tree", page.cam.x > before_stick.x + 80.0)
+	_say("Bone Heap branch in view after right stick", page.is_in_view(_node_pt("reroll")) and page.is_in_view(_node_pt("bones")))
+	await _expose("pan_13_heap_stick")
+
+	# Ossuary branch (rightmost deep): focus navigation glides to keep chamber in view.
+	nest._buttons["gift"].grab_focus()
+	if reduced:
+		await get_tree().process_frame
+		_say("reduced motion focus glide is an instant jump", not page.is_gliding() and page.is_in_view(_node_pt("gift"), 20.0))
+	else:
+		await _wait(0.3)
+		_say("focus change glides Ossuary chamber into view", page.is_in_view(_node_pt("gift"), 20.0))
+	await _expose("pan_14_ossuary_focus")
+
+	# Cut-edge hit-test clipping: a chamber panned behind the words column ignores clicks.
+	var hidden_id := ""
+	for id: String in Nest.UPGRADES:
+		if not Nest.can_buy(id):
+			continue
+		var ctrl: Vector2 = nest.tree_to_control(_node_pt(id))
+		if ctrl.x > 8.0 and ctrl.x < nest._room_left_px() - 8.0 and ctrl.y > 8.0 and ctrl.y < nest.size.y - 8.0:
+			if not nest._buttons["play"].get_global_rect().has_point(ctrl) and not nest._buttons["back"].get_global_rect().has_point(ctrl):
+				hidden_id = id
+				break
+	if hidden_id != "":
+		var hidden_rank := Nest.rank(hidden_id)
+		await _click(nest.tree_to_control(_node_pt(hidden_id)))
+		_say("chamber behind words column is clipped from clicks (%s)" % hidden_id, Nest.rank(hidden_id) == hidden_rank)
+
+	# Panned + zoomed click hit-test: pan to "growth" and buy it with a real mouse click.
+	page.center_on_chamber("growth", true)
+	await get_tree().process_frame
+	var growth_px: Vector2 = nest.tree_to_control(_node_pt("growth"))
+	var bones_before := Run.bones
+	await _click(growth_px)
+	_say("mouse click buys chamber under panned and zoomed transform", Nest.rank("growth") == 1 and Run.bones < bones_before and Nest.last_bought == "growth")
+	await _next_drawing(page)
+	await _next_drawing(page)
+	await _expose("pan_20_buy_click_dig")
+	for _k in 6:
+		await _next_drawing(page)
+	await _expose("pan_21_buy_click_lit")
+
+	# Purchase glide: pan away to Ossuary then buy "blight" -> glides to frame the purchase.
+	page.center_on_chamber("gift", true)
+	await get_tree().process_frame
+	nest.buy("blight")
+	if reduced:
+		await get_tree().process_frame
+	else:
+		await _wait(0.3)
+	_say("purchase glides chamber into view", Nest.rank("blight") == 1 and page.is_in_view(_node_pt("blight"), 20.0))
+	for _k in 5:
+		await _next_drawing(page)
+	await _expose("pan_22_buy_glide")
+
+	# Reopen Nest in the same session: opens centred on last chamber bought ("blight").
+	var saved_ranks := Run.mode_progress.duplicate()
+	var saved_bones := Run.bones
+	nest = await _open(saved_ranks, saved_bones, true)
+	if nest == null:
+		return
+	var blight_pt := _node_pt("blight")
+	_say("reopening Nest centres on last chamber bought this session", Nest.last_bought == "blight" and nest.page.cam.distance_to(nest.page._clamp_cam(blight_pt)) < 2.0)
+	await _expose("pan_30_reopen_last_bought")
