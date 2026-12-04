@@ -70,7 +70,7 @@ try {
         $row | Add-Member label $Label
         $row | Add-Member host_seconds $sampleTime
         $row | Add-Member other_cpu_seconds $cpu
-        $row | ConvertTo-Json -Compress | Add-Content $Results
+        $row | ConvertTo-Json -Compress -Depth 6 | Add-Content $Results
         Write-Host "$Label $($row.case) $($row.fps) FPS"
     }
     $resolved=(Resolve-Path -LiteralPath $folder).Path
