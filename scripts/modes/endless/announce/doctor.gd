@@ -68,6 +68,10 @@ static func _wing(k: Cutter, side: float, apart: float, t: float, b: int) -> voi
 ## Shut: the feathers have crossed, and they thin out as the light in it goes.
 static func _shut(k: Cutter, t: float, b: int) -> void:
 	k.sheet(Cutter.INK)
+	# What is left of the day, behind him, less at every drawing.
+	if t < 2.5:
+		var far: float = k.pose(t, 1.0, [720.0, 700.0, 690.0, 660.0, 640.0, 620.0, 600.0, 580.0, 560.0, 530.0, 500.0, 470.0, 430.0, 390.0, 350.0, 310.0, 280.0, 260.0])
+		k.rays(Vector2(0, 232), 150.0, far, 34, 4.0 + b % 2 * 0.02, Cutter.WHITE, -2.9, -0.24, 1.25)
 	var left: float = k.pose(t, 1.0, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8, 0.6, 0.4])
 	for s: float in [-1.0, 1.0]:
 		for i in 8:
@@ -76,6 +80,7 @@ static func _shut(k: Cutter, t: float, b: int) -> void:
 			var line := k.through([tip, tip.lerp(root, 0.42) + Vector2(0, -14 - 6 * i), root], 8)
 			if k.roll(i, 8.0 + s) > left:
 				continue
+			k.band(line, [0.0, 74.0, 96.0, 90.0], Cutter.INK)
 			k.band(line, [0.0, 13.0 * left, 8.0 * left, 0.0], Cutter.WHITE)
 			k.comb(line, 64.0 * s, 10.0, floori(15 * left), 2.0 + i + s, Cutter.WHITE, -1.5, 0.05, 0.62)
 			k.comb(line, -40.0 * s, 7.0, floori(8 * left), 9.0 + i + s, Cutter.GREY, -1.9, 0.05, 0.4)
@@ -115,14 +120,16 @@ static func _head(k: Cutter, at: Vector2, size: float, t: float, b: int) -> void
 			k.round(e + Vector2.from_angle(0.4 + i * 1.05) * 40.0, 3.6, Cutter.WHITE, 0.0, Cutter.INK, 2.0, 1.0, 7)
 		if dim == 3:
 			k.round(e, 33.0, Cutter.WHITE, 0.0, Cutter.INK, 5.0 + s)
-			k.cut(e + Vector2(-24, 14), e + Vector2(14, 26), 6.0, Cutter.INK, 4.0)
-			k.cut(e + Vector2(-4, -10), e + Vector2(26, 6), 4.0, Cutter.INK)
+			# The brim stands in them, and a window.
+			k.path("M%d -40 L%d -40 L%d 2 Q%d -14 %d -4Z" % [int(e.x - 40), int(e.x + 40), int(e.x + 36), int(e.x), int(e.x - 36)], Cutter.INK)
+			k.band([e + Vector2(-30, 14), e + Vector2(30, 6)], [4.0, 5.0], Cutter.INK)
+			k.band([e + Vector2(4 * s, -8), e + Vector2(-3 * s, 34)], [4.0, 5.0], Cutter.INK)
 		elif dim == 2:
 			k.round(e + Vector2(0, 4), 21.0, Cutter.WHITE, 0.0, Cutter.INK, 5.0 + s)
 		elif dim == 1:
 			k.round(e + Vector2(0, 6), 9.0, Cutter.FOE, 0.0, Cutter.INK, 5.0 + s, 1.0, 11)
 	# The hat: a brim wider than his shoulders, low over the glasses.
-	k.path("M-236 -50 Q-160 -116 -100 -118 L-116 -214 Q-60 -240 4 -238 Q70 -238 112 -220 L102 -116 Q176 -108 244 -34 Q160 -44 100 -30 Q50 -14 0 -20 Q-50 -16 -98 -30 Q-166 -36 -236 -50Z", Cutter.INK, 4.0)
+	k.path("M-236 -50 Q-160 -116 -100 -118 L-116 -214 Q-60 -240 4 -238 Q70 -238 112 -220 L102 -116 Q176 -108 244 -34 Q160 -44 100 -30 Q50 -14 0 -20 Q-50 -16 -98 -30 Q-166 -36 -236 -50Z", Cutter.INK, 2.4)
 	k.path("M-104 -134 Q0 -160 106 -132 L103 -112 Q0 -140 -101 -114Z", Cutter.WHITE)
 	k.path("M60 -144 L86 -138 L84 -114 L56 -120Z", Cutter.FOE)
 	k.comb(k.through([Vector2(-114, -212), Vector2(-60, -236), Vector2(4, -236), Vector2(70, -234), Vector2(110, -218)]), -64.0, 10.0, 9, 3.0, Cutter.WHITE, 0.15)

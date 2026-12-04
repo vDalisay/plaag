@@ -182,7 +182,7 @@ static func _struck(k: Cutter, b: int, t: float) -> void:
 		var a := lerpf(0.1, 3.0, (i + 0.4 * k.roll(i, 3.0)) / 10.0)
 		var d := Vector2.from_angle(a)
 		var r := fly * lerpf(200.0, 420.0, k.roll(i, 8.0))
-		k.wedge(Vector2(-60, 560) + d * r, Vector2(-60, 560) + d * (r + 50.0 + 90.0 * k.roll(i, 5.0)), 20.0 + 22.0 * k.roll(i, 9.0), Cutter.INK if i % 3 else Cutter.FOE)
+		k.wedge(Vector2(-60, 560) + d * r, Vector2(-60, 560) + d * (r + 50.0 + 90.0 * k.roll(i, 5.0)), 8.0 + 10.0 * k.roll(i, 9.0), Cutter.WHITE)
 
 # ------------------------------------------------------------------ how it goes
 ## The page is in two from the blow on; what shows between is his ink.
