@@ -119,21 +119,24 @@ func _lead_damage_point(origin: Vector3) -> Vector3:
 
 
 func sear_followers(inside: Callable, most: int, dice: RandomNumberGenerator, ashes: Callable) -> Vector2i:
-	# Hit each exposed follower at most once in this blow, even where rats overlap.
+	# Church light kills every exposed follower caught in the shape at once.
 	var ids: PackedInt32Array = sim.rat_ids()
 	var start := dice.randi() % maxi(1, ids.size())
 	var struck := 0
 	var lost := 0
 	for i in ids.size():
 		var id := ids[(start + i) % ids.size()]
+		if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
+			continue
 		var p: Vector3 = sim.rat_position(id)
-		if sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN and inside.call(p):
+		if inside.call(p):
 			struck += 1
-			if sim.damage_rat(id, 1.0):
-				lost += 1
-				if lost <= 9:
-					ashes.call(p)
-			if struck >= most:
+			lost += 1
+			sim.kill_rat(id)
+			if lost <= 9:
+				ashes.call(p)
+			if most > 0 and struck >= most:
 				break
-	settle()
+	if lost > 0:
+		settle()
 	return Vector2i(struck, lost)

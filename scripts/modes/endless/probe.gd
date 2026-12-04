@@ -157,6 +157,22 @@ func _ready() -> void:
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()
 		drain_film.game = game
 		game.add_child.call_deferred(drain_film)
+	if args.has("--blight-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"blight_film"):
+			get_tree().root.set_meta(&"blight_film", true)
+			var blight_film: Node = preload("res://scripts/modes/endless/blight_film.gd").new()
+			blight_film.game = game
+			game.add_child.call_deferred(blight_film)
+		return
+	if args.has("--rat-burst-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"rat_burst_film"):
+			get_tree().root.set_meta(&"rat_burst_film", true)
+			var burst_film: Node = preload("res://scripts/modes/endless/rat_burst_film.gd").new()
+			burst_film.game = game
+			game.add_child.call_deferred(burst_film)
+		return
 	if args.has("--nest-acts") and not get_tree().root.has_meta(&"nest_acts"):
 		get_tree().root.set_meta(&"nest_acts", true)
 		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()
@@ -1138,6 +1154,8 @@ func finish() -> void:
 		"walk_seconds": game.director.elapsed - 1.0 if straight_walk else 0.0,
 		"distance": game.distance,
 		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
+		"motes": {"dropped": game.motes.dropped_count, "collected": game.motes.collected_count, "by_lead": game.motes.collected_by_lead, "by_colony": game.motes.collected_by_colony, "expired": game.motes.expired_count, "merged": game.motes.merged_count},
+		"rat_bursts": game.rat_burst.total_bursts,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(), "rites": game.rites.taken,
 		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,

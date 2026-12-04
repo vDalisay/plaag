@@ -39,7 +39,7 @@ const GORGE_ZOOM := 9.0
 @export var swarm_view := false
 ## Orthographic view height in metres, interpolated between Colony sizes.
 const SWARM_NEAR := 13.0
-const SWARM_HEIGHTS := [Vector2(1, SWARM_NEAR), Vector2(100, 34), Vector2(400, 55), Vector2(1000, 70)]
+const SWARM_HEIGHTS := [Vector2(1, SWARM_NEAR), Vector2(100, 23.5), Vector2(400, 34.0), Vector2(1000, 41.5)]
 ## Rats the Lead Rat's own girth counts for, per unit of its extra footprint.
 const GIRTH_RATS := 60.0
 ## The steady view follows the numbers at this rate, and never faster than this

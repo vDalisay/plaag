@@ -238,7 +238,7 @@ func fight(s: Soul, every := 1.7) -> void:
 		return
 	s.swung = clock
 	colony.knockback_rats_in_circle(s.global_position, 1.9, 4.0, false, 0.0)
-	colony.hit_one_follower_near(s.global_position, 1.6, 99.0)
+	colony.kill_one_follower_near(s.global_position, 1.6)
 	if s.role == "censer":
 		church.bits.toss("puff0", s.global_position + Vector3(0, 1.0, 0), Vector3(0, 0.8, 0), 0.5, 1.0, 0.0)
 
@@ -341,14 +341,14 @@ func share(part: float, least := 2) -> int:
 	return maxi(least, roundi(part * colony_size()))
 
 
-## Takes up to `most` of the rats for whom `inside` (a Callable of Vector3) holds.
-func sear(inside: Callable, most: int, lead_damage := 0.0, rest := 0.9) -> int:
+## Kills every exposed follower for whom `inside` (a Callable of Vector3) holds.
+func sear(inside: Callable, _most: int, lead_damage := 0.0, rest := 0.9) -> int:
 	if lead_damage > 0.0 and _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		_lead_rest = rest
 		lead.hit(lead_damage, global_position, "Church light")
-	if colony.sim == null or most <= 0:
+	if colony.sim == null:
 		return 0
-	var result: Vector2i = colony.sear_followers(inside, most, dice, ash)
+	var result: Vector2i = colony.sear_followers(inside, -1, dice, ash)
 	taken += result.y
 	return result.x
 

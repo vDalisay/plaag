@@ -38,8 +38,12 @@ const THROWN := 24
 const PYRE_BODIES := 14
 const BURNS := 26.0
 const ELITE_FIRST := 62.0
-const ELITE_GAP := Vector2(32.0, 48.0)
-const ELITES := 4
+const ELITE_MIN_GAP_EARLY := 45.0
+const ELITE_MIN_GAP_LATE := 25.0
+const ELITE_GAP_SHRINK_BY := 600.0
+const ELITE_TWO_AFTER := 480.0
+const ELITE_EXTRA_GAP := 12.0
+const ELITES := 2
 const TAKE := 1.7
 const FAMILY_ROLES := {
 	"Brood": ["washerwoman", "baker"], "Carrion": ["sweeper", "carpenter"], "Contagion": ["pilgrim", "flagellant"],
@@ -111,6 +115,9 @@ var _gone: Array[String] = []    # families of late
 var _thrown: Array[Dictionary] = []
 var _next := FIRST
 var _next_elite := ELITE_FIRST
+var _elites_due := 0
+var _last_elite_at := -INF
+var _elite_retry_at := 0.0
 var _last_altar := 0.0
 var _last_gallows := -60.0
 var _last_fire := 0.0
@@ -864,6 +871,14 @@ func _board(t: Trophy, wide: float) -> void:
 	Sign.attach(t.sign_, "trophy", t.perk, Emblems.EMBLEMS.get(t.perk, Sign.emblem_of(t.family)))
 
 
+func elite_min_gap(now: float) -> float:
+	return lerpf(ELITE_MIN_GAP_EARLY, ELITE_MIN_GAP_LATE, clampf(now / ELITE_GAP_SHRINK_BY, 0.0, 1.0))
+
+
+func elite_cap(now: float) -> int:
+	return 1 if now < ELITE_TWO_AFTER else ELITES
+
+
 func _elites(delta: float) -> void:
 	var now: float = scene.director.elapsed
 	var living := 0
@@ -871,10 +886,20 @@ func _elites(delta: float) -> void:
 		var t := trophies[i]
 		living += int(not t.of_boss and t.state == "worn")
 		_wear(t, delta)
-	if paused or now < _next_elite or living >= mini(ELITES, 1 + int(now / 180.0)):
+	if paused:
 		return
-	_next_elite = now + 2.0
-	roster.promote()
+	var gap := elite_min_gap(now)
+	if now >= _next_elite:
+		_elites_due += 1
+		_next_elite = maxf(_next_elite, now) + dice.randf_range(gap, gap + ELITE_EXTRA_GAP)
+	if _elites_due <= 0 or living >= elite_cap(now):
+		return
+	if now - _last_elite_at < gap or now < _elite_retry_at:
+		return
+	if roster.promote():
+		_elites_due -= 1
+	else:
+		_elite_retry_at = now + 2.0
 
 
 ## One of those already in the street, out of the picture, wears something.
@@ -898,6 +923,7 @@ func _wear(t: Trophy, delta: float) -> void:
 				t.fight.clear(true)
 				t.state = "falls"
 				taken.elite += 1
+				scene.motes.drop(t.at, 4.0)
 				_burst(t)
 				return
 			if t.person.band != t.band or t.person.state == Person.AWAY:
@@ -974,7 +1000,7 @@ func beyond() -> Array:
 	out.resize(mini(out.size(), 3))
 	var best: Trophy
 	for t in trophies:
-		if t.sign_ and t.sign_.texture and t.state != "taken" and not t.of_boss and t.at.distance_to(lead.position) < 60.0 and (best == null or t.state == "lies"):
+		if t.sign_ and t.sign_.texture and t.state == "lies" and not t.of_boss and t.at.distance_to(lead.position) < 60.0 and best == null:
 			best = t
 	if best:
 		out.append({"at": best.at + Vector3.UP, "board": best.sign_, "texture": best.sign_.texture, "metres": best.at.distance_to(lead.position), "stirs": best.state == "lies"})
@@ -1114,6 +1140,9 @@ func _burning(cell: Vector2i) -> bool:
 func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: bool) -> void:
 	if t.sign_ == null:
 		return
+	if t.state == "worn" and not t.of_boss:
+		t.sign_.hide()
+		return
 	t.sign_.visible = t.sign_.texture != null and crowd.in_sight(t.at, 6.0)
 	if not t.sign_.visible:
 		return
@@ -1121,16 +1150,9 @@ func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: boo
 	var shoulder := camera.global_basis.x * (2.9 if t.of_boss else 1.5) * zoom
 	if t.state == "worn":
 		var high := t.at + Vector3(0, t.tall, -0.1) + shoulder
-		if t.of_boss:
-			# The boss already has a face and a Cleanse shield above the hat.
-			# Sling the hide from a staff on the outside shoulder.
-			figures.bar("pole", t.at + Vector3.UP * (t.tall * 0.52) + shoulder * 0.4, high, 0.16)
-		else:
-			if t.person.held:
-				t.sign_.hide()
-				return
-			# Slung from a staff behind the shoulder: his outline stays his own.
-			figures.bar("pole", t.at + Vector3(0, 2.1, -1.1) + shoulder * 0.25, high, 0.09)
+		# The boss already has a face and a Cleanse shield above the hat.
+		# Sling the hide from a staff on the outside shoulder.
+		figures.bar("pole", t.at + Vector3.UP * (t.tall * 0.52) + shoulder * 0.4, high, 0.16)
 		t.sign_.stand(high, camera, zoom, swing)
 		return
 	if t.state == "taken":

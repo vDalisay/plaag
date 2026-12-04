@@ -393,7 +393,7 @@ func _land(f: Dictionary) -> void:
 	if f.zone:
 		_give_back(f.zone)
 	var ring: float = spec[2]
-	Impact.boom(crowd.colony, at, radius, ring, spec[3], float(spec[1]) + floorf(late() / 3.0), -1 if f.shot != "hive" else 1 + crowd.colony.sim.rat_count() / 40)
+	Impact.boom(crowd.colony, at, radius, ring, spec[3], float(spec[1]) + floorf(late() / 3.0), -1, true)
 	_crush(at, radius, 15.0 if f.shot == "boulder" else 9.0)
 	if f.shot != "hive":
 		crowd.fling(at, ring + 0.6, float(spec[3]))
@@ -412,6 +412,7 @@ func _land(f: Dictionary) -> void:
 				var out := Vector3.RIGHT.rotated(Vector3.UP, float(f.yaw) + k * TAU / 3.0) * (1.25 if k else 0.2)
 				var patch := WeaponComponent.FirePatch.new()
 				patch.setup(null, 1.35 if k else 1.7, BURN + 0.4 * k, 0.15)
+				patch.lethal_followers = true
 				patch.position = at + out
 				crowd.scene.add_child(patch)
 		"hive":

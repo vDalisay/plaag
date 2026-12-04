@@ -29,10 +29,10 @@ const STRIKE_REACH := 4.2
 const LATE := 4.0               # from this minute on they grow bolder
 const STRIKE_TIME := 0.78
 const STRIKE_RADIUS := 1.15
-const STRIKE_GAP := 0.20
+const STRIKE_GAP := 0.15
 const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on followers
 const SWING_REACH := 0.6
-const BLOWS := Vector2(0.3, 7.0)  # swings that may land each second, small Colony and large
+const BLOWS := Vector2(0.4, 9.1)  # swings that may land each second, small Colony and large
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
 const TOUCH := 1.5              # health
 const JAB_REACH := 1.45
@@ -632,7 +632,7 @@ func _physics_process(delta: float) -> void:
 		_reserve.append(Person.new())
 	for band in bands:
 		_march(band, delta)
-	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.014 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
+	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.018 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
 	_strike_gap = maxf(0.0, _strike_gap - delta)
 	_touch_gap = maxf(0.0, _touch_gap - delta)
 	_step_strikes(delta)
@@ -902,7 +902,7 @@ func begin_swing(p: Person, at: Vector3) -> bool:
 	_blows -= 1.0
 	p.state = Person.SWING
 	p.wait = SWING_TIME
-	p.cooldown = dice.randf_range(1.1, 2.0)
+	p.cooldown = dice.randf_range(0.85, 1.55)
 	p.velocity = Vector3.ZERO
 	p.aim = Vector3(at.x, 0, at.z)
 	p.yaw = atan2(at.x - p.position.x, at.z - p.position.z)
@@ -929,7 +929,7 @@ func begin_strike(p: Person) -> void:
 	_strike_gap = STRIKE_GAP / (1.0 + 0.2 * late())
 	p.state = Person.STRIKE
 	p.wait = STRIKE_TIME + 0.2
-	p.cooldown = dice.randf_range(1.8, 3.0)
+	p.cooldown = dice.randf_range(1.4, 2.3)
 	p.velocity = Vector3.ZERO
 
 

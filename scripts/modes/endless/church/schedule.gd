@@ -235,6 +235,7 @@ func _fallen(kind: String) -> void:
 	going.append(actor)
 	log.append([kind, snappedf(game.director.elapsed - float(actor.get_meta(&"since")), 0.1), actor.taken])
 	if kind != "archangel" and not game.director.has_ended():
+		game.motes.drop(actor.position, 15.0)
 		var gifts: Array = game.shuffled(func(p: PerkDef) -> bool: return p.rare and not p.cursed)
 		game.grant_trophy(gifts[0][1].id if gifts.size() else "")
 

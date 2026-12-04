@@ -819,7 +819,7 @@ func _fall(c: Creature) -> void:
 	eaten += 1
 	lead.fed_or_killed()
 	kinds_eaten[c.kind] = int(kinds_eaten.get(c.kind, 0)) + 1
-	scene.blight += float(spec[1]) * (1.0 + 0.15 * scene.rank_of("blight") + effects.amount("ink"))
+	scene.motes.drop(at, float(spec[1]))
 	if c.kind == "rat":
 		joined += 1
 		colony.spawn_adult_at(Vector3(at.x, 0, at.z))

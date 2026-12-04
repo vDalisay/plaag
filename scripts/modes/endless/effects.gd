@@ -149,7 +149,9 @@ func _queue_area(area: Dictionary) -> void:
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 	if director.dead_count == last_dead:
 		return
+	var delta_dead := director.dead_count - last_dead
 	last_dead = director.dead_count
+	round_node.motes.drop(pos, float(delta_dead))
 	lead.fed_or_killed()
 	round_node.chain.add()
 	arms.on_death(pos)
