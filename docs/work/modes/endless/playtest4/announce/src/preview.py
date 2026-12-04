@@ -178,6 +178,7 @@ def loops(d):
             c = fr + V(g(0), g(1)); f = fr + V(g(2), g(3)); e = fr + V(g(4), g(5)); ring += [at.bezier_interpolate(c, f, e, q / 10) for q in range(1, 11)]; at = e; i += 6
     if len(ring) > 2: out.append(ring)
     PATHS[d] = out; return out
+from math import exp
 BAD = set()
 class _F:
     def __getitem__(s, v): return v if isinstance(v, tuple) else (v,)
@@ -204,7 +205,7 @@ def conv(src):
     s = re.sub(r"\btrue\b", "True", s); s = re.sub(r"\bfalse\b", "False", s); s = re.sub(r"\bnull\b", "None", s)
     s = re.sub(r"(\w+)\.size\(\)", r"len(\1)", s); s = re.sub(r" as (?:float|int|Vector2|Array|bool)\b", "", s)
     s = s.replace('" % [', '" % FMT['); s = re.sub(r"\b([fib]) / (\d+)\b(?!\.)", r"\1 // \2", s)
-    s = s.replace(".duplicate()", ".copy()").replace(".append_array(", ".extend(")
+    s = s.replace(".duplicate()", ".copy()").replace(".pop_back()", ".pop()").replace(".append_array(", ".extend("); s = re.sub(r"\.slice\((\w+), (\w+)\)", r"[\1:\2]", s)
     s = s.replace("&&", "and").replace("||", "or"); s = re.sub(r"!(?!=)", "not ", s)
     s = re.sub(r"(?<![\w\.])from(?!\w)", "from_", s)
     s = re.sub(r"->\s*[\w\.\[\]]+:", ":", s)

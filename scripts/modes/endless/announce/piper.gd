@@ -9,7 +9,7 @@ const STILL := 2.3
 const TURN := 2.16
 const STAVES := 5
 ## Where each rat dances: [x, y, size, way it faces].
-const DANCERS := [[-560.0, 548.0, 0.92, 1.0], [-404.0, 566.0, 1.16, 1.0], [-236.0, 552.0, 0.98, 1.0], [-60.0, 570.0, 1.22, -1.0], [118.0, 552.0, 0.94, -1.0], [262.0, 566.0, 1.12, -1.0], [420.0, 552.0, 1.0, -1.0], [566.0, 566.0, 1.18, -1.0],
+const DANCERS := [[-560.0, 548.0, 0.92, 1.0], [-404.0, 566.0, 1.16, 1.0], [-236.0, 552.0, 0.98, 1.0], [-70.0, 570.0, 1.16, -1.0], [104.0, 560.0, 0.9, -1.0], [560.0, 566.0, 1.06, -1.0],
 	[-730.0, 560.0, 1.1, 1.0], [732.0, 552.0, 1.0, -1.0]]
 
 
@@ -22,7 +22,8 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 	# Beats of the tune: three drawings each, the second one lower.
 	var beat := f % 6
 	_tune(k, t, f)
-	_him(k, t, beat, b)
+	_field(k, b)
+	_him(k, t, beat)
 	for i in DANCERS.size():
 		if absf(DANCERS[i][0]) > k.half + 60.0:
 			continue
@@ -75,7 +76,9 @@ static func _staves(k: Cutter, t: float) -> void:
 			low = [Vector2(-k.half - 60, 780), Vector2(k.half + 60, 780)]
 		low.reverse()
 		var ring := top.duplicate()
+		ring.append(Vector2(k.half + 330, i * 144.0 + 84.0))
 		ring.append_array(low)
+		ring.append(Vector2(-k.half - 330, i * 144.0 + 60.0))
 		k.mass(ring, Cutter.INK, 5.0, Cutter.WHITE if i % 2 else Cutter.FOE)
 		k.pop()
 
@@ -85,7 +88,7 @@ static func _tune(k: Cutter, t: float, f: int) -> void:
 	var out: float = k.pose(t, 0.5, [0.15, 0.4, 0.7, 0.9, 1.0])
 	if t < 0.5:
 		return
-	var bell := Vector2(-26, 236)
+	var bell := Vector2(-110, 236)
 	for i in 9:
 		var spread := (i - 4.0) * 0.115
 		var line := []
@@ -96,105 +99,127 @@ static func _tune(k: Cutter, t: float, f: int) -> void:
 			line.append(at)
 		k.band(line, [8.0, 20.0 + 14.0 * k.roll(i, 2.0), 34.0 + 18.0 * k.roll(i, 5.0), 0.0], Cutter.WHITE if i % 4 != 1 else Cutter.FOE, 0.0)
 	# The other way: the light round him.
-	k.rays(Vector2(190, 260), 130.0, 1150.0, 40, 8.0 + (f / 3) % 2 * 0.02, Cutter.WHITE, -1.5, 1.35, 1.0)
-	k.rays(Vector2(190, 260), 170.0, 620.0, 15, 3.0, Cutter.WHITE, -2.75, -1.55, 0.9)
+	k.rays(Vector2(300, 236), 150.0, 1250.0, 46, 8.0 + (f / 3) % 2 * 0.02, Cutter.WHITE, -2.5, 0.9, 1.0)
+
+
+## The bright field they dance on: everything on it is black.
+static func _field(k: Cutter, b: int) -> void:
+	var ring := [Vector2(-k.half - 60, 780)]
+	for i in 41:
+		var x := lerpf(-k.half - 60, k.half + 60, i / 40.0)
+		ring.append(Vector2(x, 400.0 + 22.0 * sin(x * 0.004 + 1.0) + (34.0 * k.roll(i, 2.0) if i % 2 else -10.0 * k.roll(i, 6.0))))
+	ring.append(Vector2(k.half + 60, 780))
+	k.mass(ring, Cutter.WHITE, 9.0, Cutter.INK)
+	for i in 44:
+		var x := lerpf(-k.half, k.half, k.roll(i, 3.0))
+		var y := 430.0 + 110.0 * k.roll(i, 5.0)
+		k.cut(Vector2(x, y), Vector2(x + 50.0 + 90.0 * k.roll(i, 7.0), y + 6.0), 3.0 + 3.0 * k.roll(i, 8.0), Cutter.INK, 3.0)
 
 
 ## One long bent line from the toe to the horn; the feather is longer than he is.
-static func _him(k: Cutter, t: float, beat: int, b: int) -> void:
+static func _him(k: Cutter, t: float, beat: int) -> void:
 	var low: float = [0.0, -6.0, 8.0, 14.0, 8.0, -6.0][beat]
 	if t >= TURN:
-		low = -10.0
+		low = -14.0
 	k.push(Vector2(0, low))
-	# Legs: the one he stands on, the one he kicks.
-	k.band(k.through([Vector2(240, 430), Vector2(262, 520), Vector2(216, 610), Vector2(238, 700 - low)]), [84.0, 62.0, 44.0, 40.0], Cutter.INK)
-	k.band(k.through([Vector2(270, 430), Vector2(400, 480), Vector2(430, 560 - low), Vector2(520, 520 - low * 2.0)]), [92.0, 76.0, 46.0, 30.0], Cutter.FOE, 4.0, Cutter.INK)
-	k.path("M500 544 Q560 536 596 470 Q612 462 606 490 Q596 548 520 566Z", Cutter.INK, 3.0)
-	for c: Array in [[300, 440, 400, 496, 10.0], [410, 500, 424, 556, 7.0], [330, 470, 380, 500, 6.0]]:
+	var quill := k.through([Vector2(330, 60), Vector2(400, -20), Vector2(520, -10 + low), Vector2(612, 90), Vector2(640, 250 - low)])
+	k.band(quill, [0.0, 60.0, 96.0, 66.0, 0.0], Cutter.WHITE, 5.0, Cutter.INK)
+	k.band(quill, [9.0, 8.0, 5.0, 0.0], Cutter.INK)
+	k.comb(quill, 46.0, 7.0, 15, 3.0, Cutter.INK, 1.4, 0.2, 0.95)
+	k.comb(quill, -46.0, 7.0, 15, 5.0, Cutter.INK, 1.4, 0.2, 0.95)
+	# Legs: the one he stands on, the one he kicks, long shoes curling up.
+	k.band(k.through([Vector2(330, 400), Vector2(344, 490), Vector2(296, 560), Vector2(300, 640 - low)]), [96.0, 66.0, 42.0, 34.0], Cutter.INK)
+	k.path("M316 570 Q280 556 216 582 Q190 590 176 566 Q170 600 210 606 L324 600Z", Cutter.INK)
+	k.band(k.through([Vector2(360, 400), Vector2(470, 440), Vector2(510, 500 - low), Vector2(590, 470 - low * 2.0)]), [96.0, 78.0, 44.0, 30.0], Cutter.FOE, 5.0, Cutter.INK)
+	k.path("M574 492 Q630 488 652 424 Q668 420 664 448 Q656 506 590 516Z", Cutter.INK, 3.0)
+	for c: Array in [[390, 420, 476, 462, 11.0], [490, 452, 506, 500, 8.0], [420, 440, 460, 478, 6.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK, 6.0)
-	# Coat: thrown out behind in four tails.
-	k.path("M150 250 Q120 340 170 440 L120 530 L206 486 L236 560 L270 480 L350 566 L344 468 L450 500 L372 410 Q370 300 300 230 Q220 190 150 250Z", Cutter.INK)
-	for c: Array in [[150, 300, 180, 430, 10.0], [186, 470, 140, 520, 8.0], [236, 470, 238, 540, 9.0], [300, 460, 340, 540, 11.0], [350, 430, 430, 488, 9.0], [330, 260, 366, 400, 13.0], [300, 270, 330, 380, 6.0]]:
+	# Coat: one sweep from the neck, thrown out behind in four points.
+	k.path("M262 206 Q196 280 232 380 Q238 420 190 500 L276 452 L290 534 L330 460 L420 548 L408 452 L540 476 L448 384 Q440 300 392 230 Q330 160 262 206Z", Cutter.INK, 3.0)
+	for c: Array in [[246, 246, 250, 380, 15.0], [252, 400, 214, 474, 9.0], [290, 440, 292, 514, 9.0], [352, 440, 410, 526, 12.0], [420, 420, 520, 466, 11.0], [400, 260, 432, 372, 12.0], [372, 250, 400, 350, 6.0], [270, 300, 276, 400, 6.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.WHITE, 8.0)
 	for i in 3:
 		for j in 2:
-			k.path("M%d %d l18 -26 18 26 -18 28Z" % [196 + j * 44 + i * 4, 320 + i * 50 + j * 20], Cutter.WHITE)
-	# Head thrown back, the long nose on the pipe; hood with a point, feather.
-	k.path("M140 236 Q100 190 118 130 Q150 70 230 74 Q300 92 300 170 Q290 240 220 262Z", Cutter.INK)
-	k.path("M128 176 Q112 190 96 208 Q112 214 130 210 L124 226 L146 236 Q156 206 150 176Z", Cutter.WHITE)
-	k.cut(Vector2(124, 172), Vector2(160, 160), 6.0)
-	k.cut(Vector2(134, 188), Vector2(150, 184), 6.0, Cutter.INK)
-	k.path("M116 140 Q170 40 290 60 Q400 70 470 20 Q436 120 330 136 Q230 120 116 140Z", Cutter.INK, 3.0)
-	k.cut(Vector2(150, 120), Vector2(300, 80), 12.0, Cutter.WHITE, 14.0)
-	k.cut(Vector2(320, 110), Vector2(440, 56), 8.0, Cutter.WHITE, 10.0)
-	var quill := k.through([Vector2(236, 84), Vector2(300, -10), Vector2(440, -20 + low), Vector2(560, 60), Vector2(610, 190 - low)])
-	k.band(quill, [0.0, 64.0, 92.0, 60.0, 0.0], Cutter.WHITE, 4.0, Cutter.INK)
-	k.band(quill, [8.0, 7.0, 5.0, 0.0], Cutter.INK)
-	k.comb(quill, 44.0, 7.0, 15, 3.0, Cutter.INK, 1.4, 0.2, 0.95)
-	k.comb(quill, -44.0, 7.0, 15, 5.0, Cutter.INK, 1.4, 0.2, 0.95)
-	# The horn, the two hands on it.
-	var pipe := k.through([Vector2(136, 210), Vector2(60, 218), Vector2(0, 236)])
-	k.band(pipe, [26.0, 30.0, 44.0], Cutter.WHITE, 5.0, Cutter.INK)
-	k.path("M20 208 Q-20 190 -76 132 L-96 344 Q-30 296 16 264Z", Cutter.INK, 5.0)
-	k.path("M-76 132 Q-104 236 -96 344 L-122 330 Q-134 236 -98 140Z", Cutter.FOE, 4.0, Cutter.INK)
-	k.comb(k.through([Vector2(-82, 160), Vector2(-92, 240), Vector2(-92, 320)]), 84.0, 11.0, 9, 4.0, Cutter.WHITE, 0.0)
-	for c: Array in [[112, 190, 112, 236], [88, 194, 88, 238], [62, 198, 62, 242]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), 6.0, Cutter.INK)
-	for h: Array in [[[250, 270], [190, 330], [120, 300], [98, 232], 0.0], [[230, 260], [140, 296], [80, 290], [50, 240], 1.0]]:
-		var arm := k.through([Vector2(h[0][0], h[0][1]), Vector2(h[1][0], h[1][1]), Vector2(h[2][0], h[2][1]), Vector2(h[3][0], h[3][1])])
-		k.band(arm, [72.0, 56.0, 40.0, 30.0], Cutter.INK, 3.0)
-		k.comb(arm, -26.0, 7.0, 8, 4.0 + h[4], Cutter.WHITE, 0.8)
+			k.path("M%d %d l16 -26 16 26 -16 28Z" % [296 + j * 42 + i * 5, 300 + i * 52 + j * 22], Cutter.WHITE)
+	# Head thrown back: a cheek full of wind, a long nose, a black hollow for the eye.
+	k.path("M222 226 Q196 150 236 94 Q300 60 360 110 Q396 180 350 250 Q280 280 222 226Z", Cutter.INK)
+	k.path("M214 138 Q206 160 176 182 Q170 196 196 196 L194 212 Q200 220 190 226 Q206 252 246 246 Q276 224 262 190 Q240 172 250 140Z", Cutter.WHITE)
+	k.path("M214 150 Q236 142 250 152 Q240 172 218 168Z", Cutter.INK)
+	k.cut(Vector2(220, 160), Vector2(238, 157), 5.0, Cutter.FOE)
+	for c: Array in [[258, 200, 236, 214, 5.0], [262, 216, 236, 230, 5.0], [248, 178, 224, 186, 4.0], [250, 234, 228, 240, 4.0]]:
+		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK)
+	for c: Array in [[300, 150, 330, 210, 8.0], [280, 150, 296, 220, 7.0], [330, 130, 360, 190, 8.0]]:
+		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.WHITE, 8.0)
+	k.path("M160 132 Q240 96 250 60 Q320 10 400 44 Q430 90 500 104 Q430 150 330 138 Q240 120 160 132Z", Cutter.INK, 4.0)
+	k.cut(Vector2(186, 126), Vector2(330, 118), 9.0, Cutter.WHITE, 8.0)
+	k.cut(Vector2(268, 64), Vector2(300, 100), 9.0, Cutter.WHITE, 6.0)
+	k.cut(Vector2(340, 40), Vector2(390, 96), 8.0, Cutter.WHITE, -8.0)
+	k.path("M248 78 Q330 50 410 70 L420 92 Q330 72 246 100Z", Cutter.FOE, 3.0, Cutter.INK)
+	# The pipe, long as an arm, and the mouth of it.
+	var pipe := [Vector2(202, 214), Vector2(90, 216), Vector2(-16, 236)]
+	k.band(pipe, [17.0, 26.0, 46.0], Cutter.WHITE, 6.0, Cutter.INK)
+	for x: float in [60.0, 30.0, 4.0]:
+		k.round(Vector2(x, 222), 5.0, Cutter.INK, 0.0, Cutter.INK, x, 1.0, 9)
+	k.path("M14 204 Q-30 190 -84 120 L-108 356 Q-40 300 10 264Z", Cutter.INK, 5.0)
+	k.path("M-84 120 Q-116 236 -108 356 L-138 338 Q-152 236 -110 130Z", Cutter.FOE, 4.0, Cutter.INK)
+	k.comb(k.through([Vector2(-92, 150), Vector2(-104, 240), Vector2(-102, 330)]), 92.0, 11.0, 10, 4.0, Cutter.WHITE, 0.0)
+	# Two thin arms, elbows out; fingers going on the stops.
+	for h: Array in [[300, 270, 250, 356, 160, 330, 112, 244, 0.0, 128], [280, 250, 224, 300, 190, 286, 176, 236, 1.0, 190]]:
+		var arm := k.through([Vector2(h[0], h[1]), Vector2(h[2], h[3]), Vector2(h[4], h[5]), Vector2(h[6], h[7])])
+		k.band(arm, [80.0, 62.0, 42.0, 22.0], Cutter.INK, 4.0)
+		k.cut(Vector2(h[2] - 4, h[3] + 8), Vector2(h[6] + 12, h[7] + 24), 9.0, Cutter.WHITE, 12.0)
+		k.path("M%d 262 L%d 232 L%d 226 L%d 268Z" % [h[9] - 10, h[9] - 46, h[9] + 2, h[9] + 8], Cutter.INK, 3.0)
 		for i in 4:
-			var lift := 10.0 if (beat + i) % 3 == 0 and t < TURN else 0.0
-			k.band([Vector2(h[3][0] + 20 - i * 13, h[3][1] + 10), Vector2(h[3][0] + 16 - i * 13, h[3][1] - 24 - lift)], [13.0, 9.0], Cutter.WHITE, 3.0, Cutter.INK)
+			var up := 0.0
+			if t < TURN and (beat + i * 2 + i) % 3 == 0:
+				up = 12.0
+			k.band([Vector2(h[9] - i * 14, 246), Vector2(h[9] - 4 - i * 14, 222 - up), Vector2(h[9] - 10 - i * 14, 206 - up)], [13.0, 11.0, 0.0], Cutter.INK, 2.4)
 	k.pop()
 
 
-## A rat on its hind legs. `step` 0-5; `turned` 0 its side, 1 half round, 2 its face.
+## A rat on its hind legs, all black. `step` 0-5; `turned` 0 its side, 1 half round, 2 its face.
 static func _dancer(k: Cutter, at: Vector2, size: float, side: float, step: int, turned: int, i: int) -> void:
-	var hop: float = [0.0, -16.0, -24.0, -10.0, 0.0, 6.0][step]
-	var sway: float = [-0.16, -0.04, 0.10, 0.18, 0.06, -0.08][step]
+	var hop: float = [0.0, -18.0, -28.0, -12.0, 0.0, 6.0][step]
+	var sway: float = [-0.22, -0.06, 0.14, 0.26, 0.10, -0.12][step]
 	k.push(at + Vector2(0, hop), sway * side, Vector2(size * side, size))
-	var tail := k.through([Vector2(-22, -16), Vector2(-70, -10 - hop), Vector2(-92, -60), Vector2(-66, -104 + hop)])
-	k.band(tail, [12.0, 9.0, 6.0, 0.0], Cutter.INK, 2.6)
-	var kick: float = [0.0, 10.0, 22.0, 14.0, 4.0, 0.0][step]
-	k.band(k.through([Vector2(-8, -34), Vector2(-20, -12), Vector2(-12, 2 - hop), Vector2(14, 4 - hop)]), [30.0, 20.0, 12.0, 8.0], Cutter.INK, 2.6)
-	k.band(k.through([Vector2(12, -32), Vector2(34 + kick, -22 - kick), Vector2(34 + kick, 0 - kick), Vector2(58 + kick, -4 - kick)]), [28.0, 18.0, 12.0, 8.0], Cutter.INK, 2.6)
-	k.path("M-30 -24 Q-44 -70 -22 -112 Q-8 -134 12 -130 Q30 -120 30 -84 Q34 -48 18 -24 Q-6 -12 -30 -24Z", Cutter.INK, 3.0)
-	k.path("M8 -108 Q24 -96 22 -66 Q24 -44 10 -32 Q16 -70 8 -108Z", Cutter.WHITE)
-	k.comb(k.through([Vector2(-30, -28), Vector2(-38, -70), Vector2(-20, -112)]), 26.0, 6.0, 10, 3.0 + i, Cutter.WHITE, -0.5)
-	var reach: float = [0.0, 8.0, 18.0, 12.0, -4.0, -8.0][step]
-	k.band(k.through([Vector2(16, -104), Vector2(44, -100 - reach), Vector2(56, -128 - reach)]), [20.0, 13.0, 8.0], Cutter.INK, 2.6)
-	k.band(k.through([Vector2(-6, -100), Vector2(38, -78 + reach), Vector2(62, -88 + reach)]), [20.0, 13.0, 8.0], Cutter.INK, 2.6)
-	for p: Array in [[56, -128 - reach], [62, -88 + reach]]:
-		for q in 3:
-			k.cut(Vector2(p[0], p[1]), Vector2(p[0] + 10 + q * 3, p[1] - 14 + q * 9), 5.0)
+	var tail := k.through([Vector2(-18, -20), Vector2(-64, -2 - hop), Vector2(-104, -40), Vector2(-92, -96 + hop), Vector2(-112, -124)])
+	k.band(tail, [15.0, 11.0, 8.0, 5.0, 0.0], Cutter.INK)
+	var kick: float = [0.0, 12.0, 30.0, 18.0, 4.0, 0.0][step]
+	k.band(k.through([Vector2(-8, -40), Vector2(-34, -20), Vector2(-14, 0 - hop), Vector2(22, 4 - hop)]), [40.0, 24.0, 11.0, 5.0], Cutter.INK)
+	k.band(k.through([Vector2(6, -40), Vector2(44 + kick, -36 - kick), Vector2(36 + kick, 0 - kick), Vector2(70 + kick, -8 - kick)]), [40.0, 22.0, 11.0, 4.0], Cutter.INK)
+	# Fur down the back in points, a hollow belly.
+	k.path("M-22 -8 L-34 -14 L-32 -24 L-46 -34 L-38 -46 L-48 -62 L-36 -70 L-42 -88 L-28 -94 L-30 -110 Q-12 -136 10 -130 Q30 -122 22 -96 Q36 -62 20 -28 Q2 -2 -22 -8Z", Cutter.INK)
+	for c: Array in [[14, -104, 18, -52, 8.0], [-30, -40, -14, -70, 5.0], [-28, -66, -14, -100, 5.0], [-18, -26, -4, -48, 4.0]]:
+		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.WHITE, -3.0)
+	var reach: float = [0.0, 10.0, 24.0, 16.0, -6.0, -12.0][step]
+	for p: Array in [[10, -108, 44, -96 - reach * 0.4, 60, -132 - reach], [-2, -100, 36, -78 + reach * 0.5, 70, -90 + reach]]:
+		k.band(k.through([Vector2(p[0], p[1]), Vector2(p[2], p[3]), Vector2(p[4], p[5])]), [24.0, 13.0, 8.0], Cutter.INK, 1.6)
+		for q in 4:
+			k.cut(Vector2(p[4] - 4, p[5]), Vector2(p[4] + 4 + q * 6, p[5] - 22 + q * 9), 6.0, Cutter.INK)
 	if turned == 0:
-		k.push(Vector2(4, -128), -0.5 + 0.2 * sin(step * 1.1))
-		k.path("M-24 10 Q-32 -16 -14 -30 Q-18 -52 -2 -54 Q16 -54 16 -32 Q40 -24 64 2 L60 12 Q34 14 14 22 Q-10 26 -24 10Z", Cutter.INK, 3.0)
-		k.path("M-10 -34 Q-8 -48 2 -46 Q10 -42 6 -30Z", Cutter.WHITE)
-		k.round(Vector2(26, -12), 5.4, Cutter.WHITE, 0.0, Cutter.INK, 2.0, 1.0, 8)
-		k.comb(k.through([Vector2(-22, 8), Vector2(-24, -14), Vector2(-12, -28)]), 18.0, 5.0, 5, 3.0, Cutter.WHITE, -0.4)
+		k.push(Vector2(2, -126), -0.62 + 0.24 * sin(step * 1.1))
+		k.path("M-30 14 L-36 2 L-28 -4 L-32 -18 L-22 -22 Q-26 -40 -14 -44 Q0 -42 -2 -28 Q30 -24 74 6 L78 12 L70 16 Q60 14 52 18 L56 26 L44 22 Q26 30 8 24 Q-14 34 -30 14Z", Cutter.INK, 1.6)
+		k.cut(Vector2(18, -10), Vector2(34, -3), 7.0)
+		k.cut(Vector2(-14, -40), Vector2(-10, -26), 5.0)
+		k.cut(Vector2(-22, 10), Vector2(4, 16), 5.0)
+		k.path("M54 18 L58 18 L58 30 L55 29Z", Cutter.WHITE)
 		for q in 3:
-			k.cut(Vector2(54, 6), Vector2(80, -8 + q * 12), 2.6)
+			k.cut(Vector2(60, 12), Vector2(92, -4 + q * 14), 2.8, Cutter.INK if i % 2 else Cutter.WHITE)
 		k.pop()
 	else:
 		# It looks at you.
-		k.push(Vector2(4, -138), -sway * 1.2, Vector2(1.16 if turned == 2 else 0.9, 1.16))
-		k.path("M-28 4 Q-32 -14 -26 -24 Q-48 -32 -42 -52 Q-28 -66 -14 -40 L14 -40 Q28 -66 42 -52 Q48 -32 26 -24 Q32 -14 28 4 Q20 26 8 44 Q0 50 -8 44 Q-20 26 -28 4Z", Cutter.INK, 3.4)
-		k.path("M-36 -46 Q-28 -54 -20 -38 L-26 -30 Q-38 -34 -36 -46Z M36 -46 Q28 -54 20 -38 L26 -30 Q38 -34 36 -46Z", Cutter.WHITE)
+		var lean: float = [0.2, -0.16, 0.26, -0.1, 0.14][i % 5]
+		k.push(Vector2(2, -136), lean - sway, Vector2(1.2 if turned == 2 else 0.86, 1.2))
+		k.path("M-30 0 L-38 -8 L-30 -16 L-36 -26 L-26 -30 Q-44 -30 -42 -46 Q-28 -54 -16 -38 Q0 -44 16 -38 Q28 -54 42 -46 Q44 -30 26 -30 L36 -26 L30 -16 L38 -8 L30 0 L32 10 L22 14 Q18 32 10 46 Q0 54 -10 46 Q-18 32 -22 14 L-32 10Z", Cutter.INK, 2.4)
 		if turned == 2:
-			k.path("M-24 -10 Q-14 -20 -5 -2 Q-18 4 -24 -10Z M24 -10 Q14 -20 5 -2 Q18 4 24 -10Z", Cutter.FOE, 2.0, Cutter.WHITE)
-		k.path("M-6 34 L6 34 L0 42Z M-5 48 L-1 48 L-1 64 L-4 62Z M1 48 L5 48 L4 62 L1 64Z", Cutter.WHITE)
-		for q in 3:
-			k.cut(Vector2(-8, 34), Vector2(-36, 24 + q * 10), 2.8)
-			k.cut(Vector2(8, 34), Vector2(36, 24 + q * 10), 2.8)
-		k.cut(Vector2(0, -34), Vector2(0, 14), 4.0)
-		k.cut(Vector2(-12, -32), Vector2(-9, -16), 3.0)
-		k.cut(Vector2(12, -32), Vector2(9, -16), 3.0)
+			k.path("M-29 -14 Q-14 -18 -5 4 Q-22 4 -29 -14Z M29 -16 Q14 -18 5 4 Q22 4 29 -16Z", Cutter.FOE)
+			k.cut(Vector2(-18, -14), Vector2(-14, 4), 4.0, Cutter.INK)
+			k.cut(Vector2(18, -14), Vector2(14, 4), 4.0, Cutter.INK)
+		for c: Array in [[0, -36, 0, 6, 5.0], [-10, 14, -5, 38, 5.0], [10, 14, 5, 38, 4.0], [-36, -42, -24, -34, 5.0], [36, -42, 24, -34, 5.0], [-13, -34, -11, -20, 3.4], [13, -34, 11, -20, 3.4]]:
+			k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+		k.path("M-5 40 L5 40 L0 47Z M-5 50 L-1 50 L-1 66 L-4 62Z M1 50 L5 50 L4 68 L1 64Z", Cutter.WHITE)
 		k.pop()
 	k.pop()
-
 
 # ------------------------------------------------------------------ how it goes
 static func pieces(half: float) -> Array:
