@@ -141,7 +141,7 @@ func _begin() -> void:
 			prey._leave(c)
 		prey._direct = 60.0
 		for k in 3 if _scene == "hens" else 7:
-			var c: Node3D = prey._put(kind, spot, 1.4)
+			var c: Node3D = prey._put(kind, spot, 3.2 if _scene == "land" else 1.4)
 			if c:
 				_flock.append(c)
 		if _scene in ["land", "sky"]:

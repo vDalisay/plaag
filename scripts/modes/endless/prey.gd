@@ -602,7 +602,7 @@ func _pigeon(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 					# Down in a glide, braking over the last of it; never into a house.
 					var low := smoothstep(2.6, 0.6, c.position.y)
 					var sink := lerpf(-2.9, -1.5, low)
-					if c.position.y < 4.0 and c.wait > -9.0 and colony.nav.is_blocked_xy(c.position.x, c.position.z):
+					if c.position.y < 9.0 and c.wait > -9.0 and colony.nav.is_blocked_xy(c.position.x, c.position.z):
 						sink = 0.0
 					else:
 						var slow := exp(-delta * (0.35 + 2.4 * low))
