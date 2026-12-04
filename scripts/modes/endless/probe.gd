@@ -311,6 +311,10 @@ func _ready() -> void:
 			var stage := preload("res://scripts/modes/endless/church/stage_film.gd").new()
 			add_child(stage)
 			stage.setup(game, a.trim_prefix("--church-stage="))
+		if a.begins_with("--tide-film="):
+			var tide_film := preload("res://scripts/modes/endless/tide_film.gd").new()
+			add_child(tide_film)
+			tide_film.setup(game, a.trim_prefix("--tide-film="))
 	# Compare two granted builds without borrowing further Perks from either pool.
 	if args.has("--fixed-kit"):
 		game.next_hand = INF

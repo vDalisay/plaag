@@ -50,10 +50,11 @@ What the Maw King taught, for anything that cannot lie on its back as the Hellmo
 
 ## A mass that moves (wave, swarm, smoke)
 
-- One profile curve swept across, with two or three peaks of unequal height; the light drawn **along** the sweep, converging on each peak. That alone reads as a wave at 70 m.
+- **A wave is named by its profile, and from 62 degrees an honest sweep never shows it**: swept in the round it printed as a wall, a bird, a porcupine (three tries). Cut the profile as a flat relief (hook, hole under the lip, few cuts that follow the curve and draw together toward it, widths `min(wide, room * 0.076)`), stand it on the ground it sweeps with its foot at the near edge and choose the print by heading: side, its mirror, or the back. The hole must be open street.
+- A flat sheet grows no hull: draw its rim as a bone stroke behind the outline.
+- Two of them print one behind the other: push the leader along the view (0.08 of its width).
 - The edge is a few whole animals, sizes 1 : 0.6 : 0.5 : 0.3, the first as big as a house. Never a grain of equal ones.
 - To show the face of a tall thing lay it back by a **shear** (`Basis(x, Vector3(0, 1, -0.62) * h, z)`), not a turn: the ground plan stays true, so what is hit is what is drawn.
-- Put the greatest peak at the end nearest the reader (cut it once, mirror it, choose by heading): its end is the profile, and the profile is the wave. Peaks at the middle with equal lines up every back are a caterpillar.
 - An animal seen from above keeps its mouth if its head is thrown up and turned a cheek (pitch up, roll 35 degrees). Hanging down it is a black drop. A pale hollow the size of the ear reads as an eye: give the ear a crescent of rim and a thin slit.
 ## Rim and page-pass traps
 
