@@ -73,6 +73,7 @@ try {
         $row | ConvertTo-Json -Compress -Depth 6 | Add-Content $Results
         Write-Host "$Label $($row.case) $($row.fps) FPS"
     }
+    $shots=Join-Path (Split-Path $Results) 'pace-shots'; New-Item -ItemType Directory -Force $shots | Out-Null; Get-ChildItem -LiteralPath $folder -Recurse -Filter *.jpg | ForEach-Object { Copy-Item -LiteralPath $_.FullName (Join-Path $shots ("$Label-"+$_.Name)) }
     $resolved=(Resolve-Path -LiteralPath $folder).Path
     if([IO.Path]::GetDirectoryName($resolved) -ne $out){throw 'Unexpected output path'}
     Remove-Item -Recurse -Force -LiteralPath $resolved
