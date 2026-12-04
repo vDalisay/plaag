@@ -817,8 +817,8 @@ func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
 	var want := 0.0
 	if not (_stood or state == DESCEND and not _announced):
 		var key: String = body if bearing() == "" else bearing()
-		var top := (position - cam.global_position).dot(b.y) + hover + (Seraph.head_at(key).y + 3.2) * size
-		want = clampf(top - cam.size * 0.5, 0.0, 9.5 * size)
+		var top := (position - cam.global_position).dot(b.y) + hover + (Seraph.head_at(key).y + 4.5) * size
+		want = clampf(top - cam.size * 0.5, 0.0, 11.0 * size)
 	_sunk = lerpf(_sunk, want, 0.18) if absf(want - _sunk) > 0.05 else want
 
 
@@ -838,13 +838,12 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 		var n := 3 + int(f)
 		Wings.shadow(plane, shoulder + Vector2(0.0, 0.6), f, long, wide, -3.1, _ticks, shed, n)
 		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 0.62, _ticks, shed, n)
-		var over := want_upper == "veil"
-		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, -1.95 if not over else 1.2, 0.92, _ticks, shed, n + 8)
+		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, -1.95, 0.92, _ticks, shed, n + 8)
 		var under := want_lower == "veil"
-		Wings.lay(plane, Vector2(0.45, _shoulder() - 2.0), f, 5.0, lower, 1.3 if under else -1.95, 0.92, _ticks, shed, n + 18)
+		Wings.lay(plane, Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.0, lower, 1.3 if under else -1.95, 0.92, _ticks, shed, n + 18)
 		_eyes_of(Wings.eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 0.62, _ticks, n), -2.0, n)
-		_eyes_of(Wings.eyes(shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, 0.92, _ticks, n + 8), -1.5 if not over else 1.7, n + 30)
-		_eyes_of(Wings.eyes(Vector2(0.45, _shoulder() - 2.0), f, 5.0, lower, 0.92, _ticks, n + 18), 1.8 if under else -1.5, n + 40)
+		_eyes_of(Wings.eyes(shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, 0.92, _ticks, n + 8), -1.5, n + 30)
+		_eyes_of(Wings.eyes(Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.0, lower, 0.92, _ticks, n + 18), 1.8 if under else -1.5, n + 40)
 
 
 func _eyes_of(all: Array, z: float, n: int) -> void:
@@ -853,12 +852,12 @@ func _eyes_of(all: Array, z: float, n: int) -> void:
 
 
 ## They open one after another, blink by themselves, are all on the Lead Rat, and shut
-## together when it is hurt.
+## together when a bite goes in.
 func _eye(at: Vector3, r: float, n: int, turn := 0.0) -> void:
 	if shed > 0.3 + 0.1 * (n % 5):
 		return
 	var wide_open := state in [WHEEL, JUDGE, WHEEL_WARN]
-	var open := eyes > (n % 8) / 8.0 and _struck <= 0.0 and bearing() != "exhausted" and (n * 7 + _ticks / 2) % 29 != 0
+	var open := eyes > (n % 8) / 8.0 and not (_struck > 0.0 and state in [OPEN, SHIFT]) and bearing() != "exhausted" and (n * 7 + _ticks / 2) % 29 != 0
 	var basis := Basis(Vector3.BACK, turn)
 	plane.place("eye0" if not open else "eye2" if wide_open else "eye1", Transform3D(basis * Basis.from_scale(Vector3(r, r, 1)), at))
 	if not open:

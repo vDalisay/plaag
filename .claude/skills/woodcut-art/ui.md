@@ -35,3 +35,5 @@ Says a value by itself changing shape (ribs, candle, teeth, drops), shown when i
 ## The gorging mouth
 
 `gorge_vignette.gd`: 19 uneven teeth a jaw (gap, lean, length, blunt incisor pair, corners close first), bone with a sawn black shadow side (8 points), a 5.5 px ink rim. When redrawing: blood on a tooth runs down it as a drop that swells and hangs, following the tooth's own edges, at most one tooth in three, never a straight bar across it.
+
+A boss plate shows what the thing does to people, close and head on, never its icon: the Bell is seen from below, its mouth gapes, the dead hang in it and hooded men pull the ropes. `_bell()` and `_angel()` in `plate_art.gd` are the pattern: three depths, one face, the enemy ink on one big shape.

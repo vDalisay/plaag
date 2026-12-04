@@ -44,6 +44,9 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
 - A figure that must stand beside the loved ones goes through the page: real inks and `CutFigures.ink` (`ink_titan`) materials, enemy ink as `EnemyInk.KEY`, printed by the page in the player's colour. A figure printed after the page, with its own quantised greys, looks like a sticker however well it is cut.
 - A hook, snout or crook must bend to the side or the back: from 62 degrees above anything that nods forward covers the face.
 - A hood that is a ball with a crescent on it is a glossy ball. Give it a point, pull the point back and to one side, put the light on the hole's upper hem only, and leave the crown black.
+- Black enemies in a black swarm vanish. Give each one big shape of bone or enemy ink that is at least 8 dots across at 70 m (a whole cape, a whole cross face, a ring of lip, a nailed skull). The page inks 2 dots of every edge, so slivers and thin rims are gone by 55 m and thin bone goes grey; scale a bone rim's width with `cam.size / 16`, and an ink rim down by the same.
+- A pale figure may be mostly bone (the Archangel): layered rows of small shapes, the black only in cuts, in the overlaps the page inks by itself (0.15 of depth between rows is enough) and in one dark pair of shapes behind it. Two slits side by side in a round feather read as a cowrie or a skull; one shaft and one bitten barb read as a feather.
+- Eyes are separate instances (lid, ball, iris): they blink and follow for the price of a transform.
 - Enemy figures throw a shadow (`pool(..., true)`); the Colony's small ones do not.
 - `ink_titan` opens a hatched window over the Lead Rat; a lifted figure needs `lift`.
 - Two black figures that overlap are one. Part them in play (1.6 m), or by a pale collar or hood.

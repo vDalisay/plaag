@@ -158,7 +158,7 @@ void fragment() {
 	float dot_m = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	// Over rats and what else is low it lies as it does on the stones, or its edges crumble.
 	vec2 w = world.y < 1.3 ? (world - down * (world.y / down.y)).xz : world.xz;
-	if (slab_reach > 0.0 && world.y > 1.2 && abs(dot(world, slab.xyz) - slab.w) < 3.2 && abs(world.x - slab_at.x) < slab_reach) {
+	if (slab_reach > 0.0 && world.y > 1.2 && abs(dot(world, slab.xyz) - slab.w) < 5.4 && abs(world.x - slab_at.x) < slab_reach) {
 		discard;
 	}
 	vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
