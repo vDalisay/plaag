@@ -1,69 +1,70 @@
 """Plate 5. The king hanged himself.
 
-Seen from below. A dead oak's great limb crosses the whole sky on a slant out of its
-trunk at the left; from it the king hangs, huge and black against a low pale dawn, in
-his heavy robes and ermine, his head fallen to one side under the crown, the stone red
-in it; his hands bone and slack, his shoes pointing down. Under him the burnt land is
-low and far, two smokes going up from it. He sways a little, in steps; at the end a
-crow comes down onto the limb by the rope."""
+Seen from low under him. A dead oak's great limb climbs the sky on a long diagonal out
+of its trunk at the left, bowed where the rope bites it; from it the king hangs near
+and huge, black against a low pale dawn, swung off the plumb on the taut rope: his head
+broken over to one side in the noose under the crown, the stone red in it; his hands
+bone and slack, his shoes pointing down, his robe hanging dead. The sky is a dark dawn
+cleared with the U-gouge, the clearings opening behind him, chatter left standing in
+them. Far under him on the black land two villages burn, their roofs and a steeple
+against the dawn, the flames leaning away on the wind. He sways a little, in
+steps; at the end a crow comes down onto the limb."""
 from common import *
 
 HOR = 574.0
-KNOT = (690.0, 104.0)        # where the rope leaves the limb: the king turns about it
-GLOW = (700.0, 520.0)
+KNOT = (760.0, 50.0)         # where the rope leaves the limb: the king turns about it
+GLOW = (760.0, 520.0)
 
 
 def limb_y(x):
-    """The great limb's middle line."""
-    return 200 - (x - 150) * 0.17 - 30 * math.sin((x - 150) / 1050 * math.pi) + 6 * math.sin(x * 0.02)
+    """The great limb's middle line: up out of the trunk on a long diagonal, levelling
+    high at the right, bowed down where the rope hangs from it."""
+    u = clamp((x - 150) / 700.0)
+    return 196 - 178 * (1 - (1 - u) ** 1.7) + 9 * math.exp(-((x - KNOT[0]) / 90.0) ** 2) + 3 * math.sin(x * 0.02)
 
 
 def limb_half(x):
     return 28 * (1 - 0.62 * clamp((x - 120) / 1110) ** 0.8)
 
 
-PLUMES = [(330.0, -0.5, 230.0), (1040.0, -0.35, 300.0)]   # far smokes: foot x, lean, height
-
-
-def plume(x, y):
-    """How deep in a far smoke (x, y) is: the smokes rise from the land, widen, lean."""
-    v = 0.0
-    for x0, lean, h in PLUMES:
-        u = (HOR - y) / h
-        if 0 <= u <= 1.1:
-            cx = x0 + lean * h * u ** 1.6
-            w = 8 + 64 * u ** 0.8
-            v = max(v, clamp(1 - abs(x - cx) / w) ** 0.6 * clamp(1.2 - u) * smooth(0, 0.08, u))
-    return v
+VILLAGES = [(196.0, 320.0, 260.0, 26.0), (960.0, 1100.0, 1040.0, 32.0)]   # x0, x1, steeple x, flames' height
 
 
 def sky_light(x, y):
     d = math.hypot((x - GLOW[0]) * 0.5, (y - GLOW[1]) * 1.15)
-    return min(0.88, 0.4 + 0.5 * clamp(1.25 - d / 430.0) ** 1.1) - 0.62 * plume(x, y)
+    head = clamp(1.3 - math.hypot(x - KNOT[0] - 30, (y - KNOT[1] - 110) * 1.3) / 110.0)
+    return min(1.0, 0.56 + 0.4 * clamp(1.25 - d / 470.0) ** 1.1 + 0.04 * smooth(300, 560, y) + 0.6 * head)
 
 
-def smoke(b, x, base_y, h, lean, seed):
-    """A far smoke going up: a bundle of black strands rising, wavering, spreading and
-    bending over with the wind at the top."""
+def village(b, x0, x1, spire_x, smoke_h, hill, seed):
+    """A far village burning: a huddle of roofs, some fallen in, a steeple; flames
+    going up out of them, leaning away on the wind."""
     r = random.Random(seed)
-    for j in range(7):
-        off = (j - 3) * 1.6
-        ph = r.uniform(0, 6.3)
-        hh = h * r.uniform(0.7, 1.05)
-        pts = []
-        for u in np.linspace(0, 1, 30):
-            bendx = lean * hh * u ** 2.2
-            spread = off * (1 + 5 * u)
-            pts.append((x + spread + bendx + 3 * math.sin(u * 9 + ph) * u, base_y - hh * u + abs(lean) * 0.3 * hh * u ** 3))
-        b.poly(ribbon(pts, r.uniform(2.0, 3.2), lambda t: (0.5 + t) * (1 - t) ** 0.4, seed=seed + j), INK)
+
+    # the roofs: gables of uneven size, some broken in; the steeple
+    x = x0
+    while x < x1:
+        w = r.uniform(12, 22)
+        h = r.uniform(6, 11)
+        g = hill(x + w / 2) + 2
+        if r.random() < 0.35:
+            house = [(x, g + 4), (x, g - h), (x + w * 0.3, g - h - w * 0.2), (x + w * 0.42, g - h - 2), (x + w * 0.62, g - h - w * 0.3), (x + w, g - h), (x + w, g + 4)]
+        else:
+            house = [(x, g + 4), (x, g - h), (x + w / 2, g - h - w * 0.5), (x + w, g - h), (x + w, g + 4)]
+        b.poly(house, INK)
+        x += w * r.uniform(0.6, 0.95)
+    g = hill(spire_x) + 2
+    b.poly([(spire_x - 5, g + 4), (spire_x - 5, g - 26), (spire_x - 6, g - 26), (spire_x, g - 52), (spire_x + 6, g - 26), (spire_x + 5, g - 26), (spire_x + 5, g + 4)], INK)
+    b.poly([(spire_x - 1.4, g - 20), (spire_x - 1.4, g - 14), (spire_x + 1.4, g - 14), (spire_x + 1.4, g - 20)], RED)
+    fire(b, x0 + 4, x1 - 6, hill((x0 + x1) / 2) - 4, smoke_h, seed + 3, n=7, lean=-0.45, w=(5, 10))
 
 
 def back():
     b = Block()
     r = random.Random(50)
     # ---- the sky: a grey dawn, palest low behind him
-    sky = rows(-10, HOR + 6, 5.2, -10, 1215, lambda x, v: v + 3 * math.sin(x * 0.005 + v * 0.02) + (v - 300) * 0.02 * math.sin(x * 0.003), 51, 0.25)
-    tone_rows(b, sky, sky_light, seed=52, breaks=0.35)
+    gouge_sky(b, None, sky_light, 51, box=(-10, -10, 1220, HOR + 4), row=8.0, width=(7, 13), length=(34, 120),
+              angle=lambda x, y: -0.05 + 0.03 * math.sin(x * 0.004 + y * 0.01), chat=1.2)
     # far clouds: long black bars across the dawn
     for k, (x0, x1, y, h) in enumerate([(380, 600, 452, 6), (800, 1080, 470, 5), (900, 1160, 418, 4), (120, 330, 470, 5)]):
         pts = [(x, y - h * math.sin(math.pi * (x - x0) / (x1 - x0)) ** 0.6) for x in np.linspace(x0, x1, 30)]
@@ -73,8 +74,8 @@ def back():
     hill = lambda x: HOR - 5 + 7 * math.sin(x * 0.009 + 1) + 3 * math.sin(x * 0.04)
     far = [(-5, HOR + 10)] + [(x, hill(x)) for x in range(-5, 1210, 6)] + [(1210, HOR + 10), (1210, 610), (-5, 610)]
     b.poly(rough(far, 0.6, 54, 3), INK)
-    for k, (x, lean, h) in enumerate(PLUMES):
-        fire(b, x - 7, x + 7, hill(x) + 1, 9, 58 + k, n=2, w=(3, 5))
+    for k, (x0, x1, sx, sh) in enumerate(VILLAGES):
+        village(b, x0, x1, sx, sh, hill, 58 + k * 20)
     # the near ground: black, a few furrows catching the dawn
     for k in range(5):
         y = HOR + 12 + k * 8 + k * k * 1.2
@@ -95,6 +96,9 @@ def back():
     for k, (x, a, ln, w) in enumerate([(300, -1.9, 170, 17), (480, -1.25, 130, 12), (880, -1.75, 150, 12), (1070, -1.2, 120, 9),
                                        (580, 1.35, 70, 8), (990, 1.8, 60, 7), (250, 2.3, 90, 10), (200, -2.4, 140, 14)]):
         gnarl(b, (x, limb_y(x)), a, ln, w, 70 + k, lit=(-0.3, -1), depth=3 if ln > 100 else 2, spread=0.7, twist=0.4)
+    # its top edge cut clear of the dark sky: a broken line along it
+    top = [(x, limb_y(x) - limb_half(x) - 2.5) for x in np.arange(190, 1220, 6)]
+    b.polys(family([top], lambda x, y: 0.8, 2.6, least=0.3, breaks=1.0, seed=66, tip=20), BONE)
     # the limb's lit underside (the dawn is low): long broken slivers; its bark
     under = [(x, limb_y(x) + limb_half(x) - 3.5) for x in np.arange(150, 1220, 6)]
     b.polys(family([under], lambda x, y: 0.75 * clamp(1.3 - abs(x - GLOW[0]) / 700), 4.4, least=0.16, breaks=0.8, seed=64, tip=24), BONE)
@@ -130,16 +134,17 @@ def king():
     hard to his left under the crown, the right shoulder hauled up; the ermine capelet;
     sleeves hanging wide, bone hands slack out of them; the robe belted, flaring to an
     uneven hem; the shoes pointing down."""
-    ob = Block((560, 80, 260, 470), S, CLEAR)
-    o = Moved(ob, 0, 0, 0.74, KNOT)
+    ob = Block((650, 34, 230, 546), S, CLEAR)
+    o = Moved(ob, 0, 0, 0.86, KNOT)
     r = random.Random(500)
     kx, ky = KNOT
     knot = (kx - 12, ky + 116)
     # the head: big, fallen to his left (our right) about the neck
-    hc = (kx + 8, ky + 128)
-    ang = math.radians(40)
+    hc = (kx + 16, ky + 124)
+    ang = math.radians(50)
     ca, sa = math.cos(ang), math.sin(ang)
-    H = lambda p: (hc[0] + p[0] * ca - p[1] * sa, hc[1] + p[0] * sa + p[1] * ca)
+    HS = 1.35
+    H = lambda p: (hc[0] + HS * (p[0] * ca - p[1] * sa), hc[1] + HS * (p[0] * sa + p[1] * ca))
     # the neck, stretched, then the body hung from it
     nx, ny = kx + 2, ky + 168
     # ---- the robe: his right shoulder hauled up by the rope, the left fallen; narrow at
@@ -218,29 +223,45 @@ def king():
     for j in range(9):
         x, y = nx - 40 + r.uniform(0, 48), ny + r.uniform(2, 30)
         ermine_tail(o, x, y, 1.2)
-    # ---- the head: long hair and beard, the face in the dark, lit along the brow and cheek
-    head = [(-19, -4), (-21, -18), (-15, -30), (0, -35), (15, -30), (21, -18), (21, -4), (18, 8), (13, 18), (6, 28), (0, 33),
-            (-8, 27), (-15, 16)]
+    # ---- the head in profile, broken over: the face turned down and away to our right,
+    # the brow, the long nose, the mouth fallen open, a black outline against the dawn
+    head = [(-17, -2), (-19, -16), (-13, -29), (0, -34), (12, -31), (18, -22), (20, -12), (22.5, -8), (20.5, -4.5), (23, 0),
+            (33, 8.5), (24.5, 9), (23.5, 11), (19.5, 12.5), (22, 14.5), (21, 20), (15, 25), (4, 26), (-8, 20), (-14, 10)]
     hp = [H(p) for p in head]
-    o.poly(rough(hp, 0.3, 501, 1.5), INK)
+    o.poly(rough(hp, 0.25, 501, 1.2), INK)
+    # the beard hanging straight down off the fallen jaw, heavy, in black hanks, a
+    # sliver down each
+    jaw = [H(p) for p in ((22, 15), (21, 20), (15, 25), (4, 26), (-3, 24))]
+    low = max(p[1] for p in jaw) + 26
+    beard = jaw + [(jaw[-1][0] + 2, jaw[-1][1] + 14), (jaw[-1][0] + 6, low - 6), (jaw[-1][0] + 9, low + 2), (jaw[-1][0] + 13, low - 4),
+                   (jaw[2][0] + 2, low + 6), (jaw[1][0], low - 2), (jaw[0][0] + 1, low - 10), (jaw[0][0] + 3, jaw[0][1] + 12)]
+    o.poly(rough(beard, 0.4, 502, 1.5), INK)
     for j in range(6):
-        x = -11 + j * 4.5 + r.uniform(-1, 1)
-        o.poly(ribbon([H((x * 0.7, 12 + (j % 2) * 3)), H((x * 0.45, 30 + r.uniform(-3, 6)))], 1.0, knife, seed=502 + j), BONE)
-    o.poly(ribbon([H((-14, -14)), H((-15, -2)), H((-12, 9))], 1.6, lambda t: v_cut(t, 0.4, 0.6), seed=508), BONE)
-    o.poly(ribbon([H((-11, -16)), H((-3, -17.5)), H((6, -15))], 1.4, lambda t: v_cut(t, 0.5, 0.6), seed=509), BONE)
-    o.poly(ribbon([H((2, -4)), H((3, 6))], 1.0, knife, seed=510), BONE)
-    o.polys(rim(hp, (1, 0.2), 1.8, 0.5, seed=511, run=(10, 24), gap=(3, 8)), BONE)
+        u = (j + 0.5) / 6
+        x0 = lerp(jaw[-1][0] + 2, jaw[0][0] + 1, u)
+        y0 = lerp(jaw[-1][1], jaw[0][1], u) + 5
+        o.poly(ribbon(bend((x0, y0), (x0 + r.uniform(-1.5, 1.5), low - r.uniform(2, 9)), r.uniform(-1.5, 1.5), 6), 1.0, knife, seed=520 + j), BONE)
+    # cut into the black: the hair swept back over the skull, the shut eye under the
+    # brow, the cheekbone, the ear, the slack lip
+    for j in range(5):
+        a0 = -2.6 + j * 0.28
+        o.poly(ribbon([H((math.cos(a0) * 14, math.sin(a0) * 14 - 8)), H((math.cos(a0) * 22 - 6, math.sin(a0) * 20 - 6))], 1.1, knife, seed=503 + j), BONE)
+    o.poly(ribbon([H((11, -6)), H((15, -4.5)), H((18.5, -6))], 1.3, lambda t: v_cut(t, 0.5, 0.6)), BONE)
+    o.poly(ribbon([H((10, 3)), H((15, 5)), H((19, 4))], 1.2, lambda t: v_cut(t, 0.4, 0.6)), BONE)
+    o.poly(ribbon([H((-1, -8)), H((-5, -4)), H((-4, 3)), H((0, 5))], 1.3, lambda t: v_cut(t, 0.5, 0.6)), BONE)
+    o.poly(ribbon([H((16, 13.5)), H((20, 13))], 1.0, knife), BONE)
+    o.polys(rim(hp, (1, -0.3), 2.0, 0.6, seed=511, run=(10, 30), gap=(3, 8)), BONE)
     # the crown slipping off the fallen head, the stone red
-    crown(o, H((-4, -32)), 0.62, ang + 0.22, seed=510)
+    crown(o, H((-4, -32)), 0.62 * HS, ang + 0.22, seed=510)
     # ---- the rope: taut from the limb to the knot under his right ear, round his neck
-    o.poly(ribbon([(kx, ky - 4), (knot[0] + 2, knot[1] - 10)], 4.6, lambda t: 1.0), INK)
+    o.poly(ribbon([(kx, ky - 4), (knot[0] + 2, knot[1] - 10)], 6.4, lambda t: 1.0), INK)
     for j in range(16):
         t = (j + 0.5) / 16
         p = (lerp(kx, knot[0] + 2, t), lerp(ky, knot[1] - 10, t))
         o.poly(ribbon([(p[0] - 1.6, p[1] - 1), (p[0] + 1.4, p[1] + 3)], 1.1, knife), BONE)
-    o.poly(ribbon([knot, H((-12, 22)), H((-2, 27)), H((9, 25)), H((14, 18))], 4.4, lambda t: 1.0), INK)
+    o.poly(ribbon([knot, H((-12, 22)), H((-2, 27)), H((9, 25)), H((14, 18))], 5.6, lambda t: 1.0), INK)
     o.poly(ribbon([H((-11, 20)), H((-2, 25)), H((9, 23))], 1.2, lambda t: v_cut(t, 0.5, 0.5)), BONE)
-    o.poly(poly_pts(knot, 7, 9, 12, seed=512, jag=0.2), INK)
+    o.poly(poly_pts(knot, 9, 11, 12, seed=512, jag=0.2), INK)
     for j in range(3):
         o.poly(ribbon([(knot[0] - 5, knot[1] - 5 + j * 4), (knot[0] + 4, knot[1] - 3 + j * 4)], 1.1, knife), BONE)
     o.poly(ribbon([(knot[0] - 2, knot[1] + 6), (knot[0] - 5, knot[1] + 24)], 3.0, lambda t: 1 - 0.7 * t), INK)
@@ -267,10 +288,11 @@ def overlays():
     return out
 
 
+LEAN = 6.0                    # degrees off the plumb: caught swinging
 SWAY = [-1.4, -0.9, -0.2, 0.5, 1.1, 1.4, 1.0, 0.3, -0.4, -1.0]   # degrees, a step every three frames
 CROW_IN = 2.2                 # the crow comes in
 CROW_LAND = 3.3               # and is down on the limb
-PERCH_X = 790.0               # where it stands on the limb
+PERCH_X = 560.0               # where it stands on the limb
 
 
 def perch():
@@ -279,7 +301,7 @@ def perch():
 
 def scene(t, reduced=False):
     st = int(t * 12)
-    turn = 0.0 if reduced else SWAY[(st // 3) % len(SWAY)]
+    turn = LEAN + (0.0 if reduced else SWAY[(st // 3) % len(SWAY)])
     out = [('p5_king', KNOT[0], KNOT[1], turn)]
     px, py = perch()
     if reduced:

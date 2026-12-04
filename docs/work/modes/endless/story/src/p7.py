@@ -1,15 +1,17 @@
 """Plate 7. The crown fell. A rat ate the stone.
 
-Down on the ground under the oak, as low as a rat. The king's shoes hang into the top
-of the plate against the pale dawn. The crown falls past them, turning, and strikes the
-ground; the stone jumps out of its setting, red, into the grass. Out of the oak's roots
+Down on the ground under the oak, as low as a rat. The dawn is cut with the wind in
+long gouges drifting over. The hem of the king's robe hangs into the top of the plate,
+its ermine edge, his shoes out from under it pointing down. The crown falls past them,
+turning, and strikes the ground at our feet, tipped against a root; the stone jumps out
+of its setting, red, into the grass, and the setting is empty. Out of the oak's roots
 at the left a starved rat comes, its back arched against the dawn, sniffing; it takes
-the stone in its teeth; its eye goes red."""
+the stone in its teeth, where it catches the light; its eye goes red."""
 from common import *
 
 GROUND = 524.0
-CROWN_REST = (944.0, 516.0)   # where the crown lies
-CROWN_S = 1.5
+CROWN_REST = (938.0, 538.0)   # where the crown lies, near, against the root
+CROWN_S = 2.7
 STONE_AT = (700.0, 528.0)     # where the stone comes to rest
 FEET_X = 952.0
 ROOTS = [((170, 540), (330, 590), 22), ((110, 566), (250, 620), 26)]
@@ -27,8 +29,10 @@ def ground_y(x):
 def back():
     b = Block()
     r = random.Random(70)
-    sky = rows(-10, GROUND + 6, 5.0, -10, 1215, lambda x, v: v + 3 * math.sin(x * 0.005 + v * 0.02), 71, 0.25)
-    tone_rows(b, sky, sky_light, seed=72, breaks=0.35)
+    # the dawn cut with the wind: long gouges drifting over from the right, lifting
+    nz = Noise(71, 160, sy=60)
+    F = lambda x, y: y + 0.07 * x + 30 * nz(x, y)
+    wind_sky(b, None, sky_light, field_flow(F, base=math.pi), 72, spacing=6.5, length=(110, 300), box=(-10, -10, 1220, GROUND + 10))
     # far land: a low black line with a burnt tree or two on it
     far = [(-5, 500)] + [(x, 488 + 5 * math.sin(x * 0.011) + 3 * math.sin(x * 0.05)) for x in range(-5, 1210, 6)] + [(1210, 530), (-5, 530)]
     b.poly(rough(far, 0.5, 73, 3), INK)
@@ -58,9 +62,11 @@ def back():
         p = poly_pts((x, y), r.uniform(4, 9), r.uniform(3, 6), 10, seed=100 + k, jag=0.15)
         b.poly(p, INK)
         b.polys(rim(p, (-1, 0.6), 1.6, 0.4, seed=110 + k, run=(4, 10), gap=(2, 6)), BONE)
-    # tall dead grass at the near right, black against the dawn
+    # tall dead grass at the near right, black against the dawn, parted where the crown lies
     for k in range(34):
         x = 860 + k * 10 + r.uniform(-6, 6)
+        if x < 1080:
+            continue
         h = r.uniform(50, 150) * (1 - abs(k - 17) / 40)
         lean = r.uniform(-0.35, 0.25)
         base = (x, 612)
@@ -85,7 +91,14 @@ def back():
         rp = bend(a, c, -18, 12)
         b.poly(ribbon(rp, w, lambda t: 1 - 0.7 * t, seed=130 + k), INK)
         b.poly(ribbon([(p[0], p[1] - w * 0.28) for p in rp], w * 0.14, lambda t: v_cut(t, 0.4, 0.5), seed=133 + k), BONE)
-    # ---- the king's shoes hanging into the top, the ermine hem over them
+    # a great root across the near right, the crown comes to rest tipped against it
+    rp = bend((1214, 548), (720, 612), 26, 16)
+    b.poly(ribbon(rp, 40, lambda t: 1 - 0.55 * t, seed=136), INK)
+    b.poly(ribbon([(p[0], p[1] - 13) for p in rp[:-3]], 3.4, lambda t: v_cut(t, 0.4, 0.5), seed=137), BONE)
+    for k in range(6):
+        x0 = 1180 - k * 70 + r.uniform(-10, 10)
+        b.poly(ribbon([(x0, 566 + k * 6), (x0 - 40, 572 + k * 7)], 1.4, knife, seed=138 + k), BONE)
+    # ---- the king's shoes hanging into the top out from under the hem of his robe
     for j, (fx, tw) in enumerate(((-20, 0.10), (16, -0.06))):
         x, y = FEET_X + fx, 30
         T = lambda p: (x + p[0] * math.cos(tw) - p[1] * math.sin(tw), y + p[0] * math.sin(tw) + p[1] * math.cos(tw))
@@ -98,16 +111,28 @@ def back():
         b.poly(ribbon([T((5, -10)), T((5, 30)), T((4, 52))], 2.4, knife, seed=142 + j), BONE)
         b.poly(ribbon([T((9, 58)), T((18, 78)), T((29, 108))], 2.0, knife, seed=144 + j), BONE)
         b.poly(ribbon([T((-6, 60)), T((6, 54))], 1.6, v_cut, seed=146 + j), BONE)
-    hem = [(FEET_X - 80, -12), (FEET_X + 80, -12), (FEET_X + 84, 34), (FEET_X + 58, 44), (FEET_X + 34, 34), (FEET_X + 8, 46), (FEET_X - 20, 34),
-           (FEET_X - 48, 44), (FEET_X - 82, 32)]
+    # the hem: the robe's heavy black skirt flaring out of the top of the plate, hanging
+    # in deep folds, its lower edge swinging in scallops; a thin ermine edge along it
+    edge = []
+    for j in range(41):
+        u = j / 40
+        x = lerp(FEET_X - 112, FEET_X + 116, u)
+        y = 38 + 9 * math.sin(u * math.pi * 5 + 0.4) + 4 * math.sin(u * 23) - 6 * abs(u - 0.5)
+        edge.append((x, y))
+    hem = [(FEET_X - 78, -12), (FEET_X + 84, -12)] + edge[::-1]
     hp = rough(hem, 0.6, 145, 3)
     b.poly(hp, INK)
-    b.poly([(FEET_X - 80, 18), (FEET_X + 80, 18), (FEET_X + 84, 34), (FEET_X + 58, 44), (FEET_X + 34, 34), (FEET_X + 8, 46), (FEET_X - 20, 34),
-            (FEET_X - 48, 44), (FEET_X - 82, 32)], BONE)
-    for j in range(7):
-        x = FEET_X - 66 + j * 22 + r.uniform(-3, 3)
-        y = 30 + r.uniform(-2, 3)
-        b.poly([(x, y - 5), (x + 2.2, y + 1.2), (x + 0.6, y + 3.4), (x - 0.8, y + 0.6), (x - 2.2, y + 2.4), (x - 1.8, y - 0.8)], INK)
+    # the folds: long slivers up from the hem's low points, the light on their sides
+    for j in range(5):
+        u = (j * 2 + 0.6) / 10
+        x0, y0 = lerp(FEET_X - 112, FEET_X + 116, u), 30
+        b.poly(ribbon(bend((x0, y0), (lerp(x0, FEET_X, 0.3), -12), 3, 10), 2.4 + (j % 2), lambda t: v_cut(t, 0.25, 0.7), seed=150 + j), BONE)
+    erm = [(x, y - 3) for x, y in edge[1:-1]]
+    b.poly(ribbon(erm, 6.0, lambda t: 1.0, seed=147), BONE)
+    for j in range(10):
+        x, y = erm[2 + j * 4 - (j > 8)]
+        y += 0.5
+        b.poly([(x, y - 3.4), (x + 1.6, y + 1.0), (x + 0.5, y + 2.6), (x - 0.6, y + 0.4), (x - 1.6, y + 1.8), (x - 1.3, y - 0.6)], INK)
     b.polys(rim(hp, (-1, 0.2), 2.6, 0.8, seed=146, run=(10, 30), gap=(4, 10)), BONE)
     border(b, 7)
     return b
@@ -115,8 +140,15 @@ def back():
 
 # ------------------------------------------------------------------ the crown, the stone
 def crown_drawing(stone):
-    o = Block((0, 0, 140, 120), S, CLEAR)
-    crown(o, (70, 70), CROWN_S, 0.0, seed=700, stone=stone)
+    o = Block((0, 0, 260, 220), S, CLEAR)
+    crown(o, (130, 130), CROWN_S, 0.0, seed=700, stone=stone)
+    if not stone:
+        # the setting empty: its socket a black pit, the claws bent open, a bone ring
+        # round the pit where the stone sat
+        T = lambda p: (130 + p[0] * CROWN_S, 130 + p[1] * CROWN_S)
+        o.poly([T(p) for p in [(-6, 0.5), (-2, -6), (3, -6.5), (6.4, -0.8), (3, 6), (-2.6, 6)]], INK)
+        o.poly(ribbon([T(p) for p in [(-5.5, 0.5), (-2, -5.4), (3, -5.8), (5.8, -0.8)]], 1.0 * CROWN_S, lambda t: v_cut(t, 0.5, 0.5)), BONE)
+        o.poly(ribbon([T(p) for p in [(5.8, -0.8), (2.8, 5.4), (-2.4, 5.4)]], 0.6 * CROWN_S, lambda t: v_cut(t, 0.5, 0.5)), BONE)
     return o
 
 
@@ -242,10 +274,18 @@ def rat(b, s=1.0, head=0.0, gape=0.0, eye='dark', stone=False, seed=720):
     else:
         b.poly(ribbon([H((69, -16)), H((77, -19))], 1.8, knife), BONE)
     if stone:
-        sx, sy = 136, 30
-        b.poly([H(p) for p in [(sx - 8, sy), (sx - 3, sy - 7), (sx + 5, sy - 6), (sx + 9, sy + 1), (sx + 4, sy + 8), (sx - 4, sy + 7)]], RED)
-        b.poly(ribbon([H((sx - 4, sy - 2)), H((sx + 2, sy - 4))], 1.4, knife), BONE)
-        b.poly([H(p) for p in [(sx + 9, sy + 1), (sx + 4, sy + 8), (sx - 4, sy + 7), (sx + 1, sy + 3)]], INK)
+        # the stone in its teeth, black-edged so it stands off the dawn, its facets, the
+        # light catching it: a hard glint and a star of nicks out of it across the snout
+        sx, sy, k = 138, 31, 1.5
+        St = lambda p: H((sx + p[0] * k, sy + p[1] * k))
+        b.poly([St(p) for p in [(-10, 0), (-4, -9.5), (6, -8.5), (11, 1), (5, 10), (-5.5, 9)]], INK)
+        b.poly([St(p) for p in [(-8, 0), (-3, -7), (5, -6), (9, 1), (4, 8), (-4, 7)]], RED)
+        b.poly([St(p) for p in [(9, 1), (4, 8), (-4, 7), (1, 2.5)]], INK)
+        b.poly([St(p) for p in [(-5, -1), (-2.5, -5), (1.5, -5.5), (-1, -2.5)]], BONE)
+        g = St((-2, -3))
+        for j, a in enumerate((-2.4, -1.7, -0.9, 2.6, 3.1)):
+            ln = 9 if j % 2 else 15
+            b.poly(ribbon([(g[0] + math.cos(a) * 5, g[1] + math.sin(a) * 5), (g[0] + math.cos(a) * (5 + ln), g[1] + math.sin(a) * (5 + ln))], 1.5, knife), BONE)
     return b
 
 
@@ -271,7 +311,7 @@ def rat_drawing(name):
 
 
 def overlays():
-    out = {'p7_crown': (crown_drawing(True), (70, 70)), 'p7_crown_bare': (crown_drawing(False), (70, 70)), 'p7_stone': (stone_drawing(), (20, 20))}
+    out = {'p7_crown': (crown_drawing(True), (130, 130)), 'p7_crown_bare': (crown_drawing(False), (130, 130)), 'p7_stone': (stone_drawing(), (20, 20))}
     for name in RAT_POSES:
         out['p7_' + name] = (rat_drawing(name), None)
     return out

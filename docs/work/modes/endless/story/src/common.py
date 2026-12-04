@@ -312,3 +312,125 @@ def crow(b, at, s=1.0, pose='perch', flip=False, seed=0, eye=True, turn=0.0):
     if eye:
         e = {'perch': (24, -32), 'caw': (24, -36), 'peck': (24, -10), 'tug': (17, -36)}[pose]
         b.dot(*T(e), 1.3 * s, RED)
+
+
+# ------------------------------------------------------------------------ skies
+# Each plate cuts its light its own way: gouged cloud strokes that follow the wind
+# (wind_sky), U-gouge clearings with the chatter left in them (gouge_sky), cuts
+# radiating from the light (radiate), or a bank of night left black with knife flecks
+# (flecks). Each lays bone where it cuts, inside `region` (a mask) if given.
+
+def field_flow(F, base=0.0, eps=2.0):
+    """The way along the contours of a field F(x, y), turned to run with `base`."""
+    def flow(x, y):
+        fx = (F(x + eps, y) - F(x - eps, y)) / (2 * eps)
+        fy = (F(x, y + eps) - F(x, y - eps)) / (2 * eps)
+        tx, ty = -fy, fx
+        if tx * math.cos(base) + ty * math.sin(base) < 0:
+            tx, ty = -tx, -ty
+        return math.atan2(ty, tx)
+    return flow
+
+
+def wind_sky(b, region, light, flow, seed, spacing=7.0, length=(90, 260), box=(0, 0, W, H), step=3.0, breaks=0.5, wob=0.5):
+    """Cloud cut with the wind: long gouges traced along flow(x, y) (radians), each as
+    wide as light x the spacing, black standing between them."""
+    r = random.Random(seed)
+    x0, y0, w, h = box
+    curves = []
+    yy = y0 - spacing * 2
+    while yy < y0 + h + spacing * 2:
+        xx = x0 - 260 + r.uniform(0, spacing * 4)
+        while xx < x0 + w + 60:
+            px, py = xx + r.uniform(-spacing, spacing), yy + r.uniform(-spacing * 0.4, spacing * 0.4)
+            ln = r.uniform(*length)
+            pts = [(px, py)]
+            a0 = None
+            for _ in range(int(ln / step)):
+                a = flow(px, py)
+                if a0 is None:
+                    a0 = a
+                elif abs((a - a0 + math.pi) % (2 * math.pi) - math.pi) > 0.7:
+                    break           # the gouge stops before it curls back on itself
+                px += math.cos(a) * step
+                py += math.sin(a) * step
+                pts.append((px, py))
+            if len(pts) > 4:
+                curves.append(pts)
+            xx += ln * r.uniform(0.5, 0.85)
+        yy += spacing * r.uniform(0.8, 1.2)
+    cuts = family(curves, lambda x, y: light(x, y) * spacing, 1.0, least=0.7, breaks=breaks, seed=seed + 1, tip=22, vary=0.25,
+                  wob=wob, min_len=12, hi=99.0)
+    L = b.layer()
+    L.polys(cuts)
+    L.put(BONE, region)
+
+
+def gouge_sky(b, region, light, seed, box=(0, 0, W, H), row=9.0, width=(7, 13), length=(30, 110), angle=None, chat=1.0):
+    """U-gouge clearings: short broad strokes with round ends, many and wide where the
+    light is, few where it is not; the ridges the gouge left standing in them as chatter."""
+    r = random.Random(seed)
+    angle = angle or (lambda x, y: 0.0)
+    x0, y0, w, h = box
+    L = b.layer()
+    y = y0 - row
+    ends = lambda t: min(1.0, t / 0.07) ** 0.45 * min(1.0, (1 - t) / 0.45) ** 0.7
+    while y < y0 + h + row:
+        x = x0 - 80 + r.uniform(0, 50)
+        while x < x0 + w + 60:
+            ln = r.uniform(*length)
+            lt = light(x + ln / 2, y)
+            if r.random() < clamp(lt * 1.5 - 0.12):
+                a = angle(x, y) + r.uniform(-0.1, 0.1)
+                wd = r.uniform(*width) * clamp(0.3 + lt * 0.9)
+                p1 = (x + math.cos(a) * ln, y + math.sin(a) * ln)
+                q = ribbon(bend((x, y), p1, r.uniform(-3, 3), 10), wd, ends, seed=r.randint(0, 99999))
+                if q:
+                    L.poly(q)
+            x += ln * r.uniform(0.7, 1.05)
+        y += row * r.uniform(0.75, 1.15)
+    L.put(BONE, region)
+    if chat:
+        n = int(w * h / 700.0 * chat)
+        bone = b.index_mask(BONE)
+        test = lambda x, y: 0.3 < light(x, y) < 0.97 and _at(bone, b, x, y)
+        C = b.layer()
+        C.polys(chatter([(x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)], lambda x, y: angle(x, y), n, (5, 14), (0.8, 1.9), seed + 7, test=test))
+        C.put(INK, region)
+
+
+def _at(mask, b, x, y):
+    X, Y = int((x - b.box[0]) * b.S), int((y - b.box[1]) * b.S)
+    if 0 <= X < mask.size[0] and 0 <= Y < mask.size[1]:
+        return mask.getpixel((X, Y)) > 127
+    return False
+
+
+def radiate(b, region, c, light, seed, n=240, r0=18.0, r1=1500.0, breaks=0.35, step=5.0):
+    """Cuts radiating from the light at c, each as wide as light x the gap between rays."""
+    r = random.Random(seed)
+    curves = []
+    for k in range(n):
+        a = 2 * math.pi * k / n + r.uniform(-0.35, 0.35) * math.pi / n
+        st = r0 * (1 + (k % 4) * 0.7) * r.uniform(0.8, 1.3)
+        curves.append([(c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr) for rr in np.arange(st, r1, step)])
+    gap = lambda x, y: 2 * math.pi * math.hypot(x - c[0], y - c[1]) / n
+    cuts = family(curves, lambda x, y: light(x, y) * gap(x, y), 1.0, least=0.6, breaks=breaks, seed=seed + 1, tip=24, vary=0.2, hi=99.0)
+    L = b.layer()
+    L.polys(cuts)
+    L.put(BONE, region)
+
+
+def flecks(b, region, seed, n, box=(0, 0, W, H), test=None):
+    """Night left black: a few knife flecks and a star or two."""
+    r = random.Random(seed)
+    L = b.layer()
+    x0, y0, w, h = box
+    for k in range(n):
+        x, y = r.uniform(x0, x0 + w), r.uniform(y0, y0 + h)
+        if test and not test(x, y):
+            continue
+        a = r.uniform(-0.5, 0.5) + (math.pi / 2 if r.random() < 0.2 else 0)
+        l = r.uniform(2, 9)
+        L.poly(ribbon([(x - math.cos(a) * l, y - math.sin(a) * l), (x + math.cos(a) * l, y + math.sin(a) * l)], r.uniform(0.7, 1.6), v_cut, seed=k))
+    L.put(BONE, region)

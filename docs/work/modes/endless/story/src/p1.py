@@ -1,14 +1,15 @@
 """Plate 1. A star fell.
 
-A vast shut eye lies along the night, drawn by the sky's own cuts bending under it; the
-world is a strip of dark land at its foot, a shepherd on a hill under a dead tree, a
-castle far off by a river. The star falls across it all on the long diagonal, red,
-its trail gouged out of the sky. Late in the plate the eye opens a little onto
-darkness, and its pupil is red."""
+The night is a bank of black left uncut but for a few knife flecks; low over the land
+the dusk is cleared with the U-gouge, its chatter standing in it. In the black lies a
+vast heavy-lidded eye cut in fine lines: lids, lashes, the iris ring, the pupil dark.
+The world is a strip of dark land at its foot, a shepherd on a hill under a dead tree,
+a castle far off by a river. The star falls across it all on the long diagonal, red,
+its trail gouged out of the night. As it passes, the pupil reddens."""
 from common import *
 
 EYE = (560.0, 168.0)   # the middle of the shut eye's slit
-EYE_R = 380.0          # half its width
+EYE_R = 330.0          # half its width
 EYE_A = 40.0           # how far the slit dips at its middle
 STAR_FROM = (1090.0, 22.0)
 STAR_TO = (505.0, 372.0)
@@ -80,57 +81,92 @@ def dead_tree(b, root, s, seed, lit):
     b.poly(poly_pts(P(-2, -61), 2.6 * s, 4.4 * s, 9, 0.2, seed + 98, 0.2), INK)
 
 
+def upper(x):
+    u = (x - EYE[0]) / EYE_R
+    return EYE[1] - 46 * max(0.0, 1 - u * u) ** 0.9 if abs(u) < 1 else EYE[1]
+
+
+def lower(x):
+    u = (x - EYE[0] - 20) / (EYE_R * 0.95)
+    return EYE[1] + 30 * max(0.0, 1 - u * u) ** 1.2 if abs(u) < 1 else EYE[1]
+
+
+def in_eye(x, y, pad=0):
+    return abs(x - EYE[0]) < EYE_R + pad and upper(x) - 70 - pad < y < lower(x) + 40 + pad
+
+
+IRIS = (EYE[0] + 16, EYE[1] + 6)
+IRIS_R = 60.0
+
+
+def almond():
+    xs = np.arange(EYE[0] - EYE_R, EYE[0] + EYE_R + 1, 4)
+    return [(x, upper(x)) for x in xs] + [(x, lower(x)) for x in xs[::-1]]
+
+
+def eye(b):
+    """The eye, huge and faint, cut in fine lines in the black: the upper lid heavy over
+    it with its crease and its fold, the lower lid, the lashes, the iris ring and its
+    fibres between the lids, the pupil left dark."""
+    r = random.Random(7)
+    xs = np.arange(EYE[0] - EYE_R * 0.98, EYE[0] + EYE_R * 0.98, 3)
+    edge = [(x, upper(x)) for x in xs]
+    b.poly(ribbon(edge, 3.4, lambda t: v_cut(t, 0.5, 0.6), seed=8), BONE)
+    lo = [(x, lower(x) + 1) for x in np.arange(EYE[0] - EYE_R * 0.9, EYE[0] + EYE_R * 0.96, 3)]
+    b.polys(family([lo], lambda x, y: 1.0, 2.4, least=0.3, breaks=0.8, seed=9, tip=30), BONE)
+    # the lid's crease and the fold of the lid, cut along its form, fainter away from the middle
+    for k, (dy, w) in enumerate(((34, 2.2), (22, 1.3), (12, 1.0), (50, 1.4))):
+        u0 = 0.86 - k * 0.08
+        cv = [(x, upper(x) - dy * max(0.0, 1 - ((x - EYE[0] + 20) / (EYE_R * u0)) ** 2) ** 0.7 - 2) for x in xs if abs(x - EYE[0] + 20) < EYE_R * u0]
+        lt = lambda x, y: clamp(1.1 - abs(x - EYE[0]) / (EYE_R * 0.9))
+        b.polys(family([cv], lt, w, least=0.2, breaks=1.0, seed=10 + k, tip=30), BONE)
+    for k, (dy, w) in enumerate(((14, 1.2), (26, 1.0))):
+        cv = [(x, lower(x) + dy * max(0.0, 1 - ((x - EYE[0] - 30) / (EYE_R * 0.7)) ** 2) ** 0.8) for x in xs if abs(x - EYE[0] - 30) < EYE_R * 0.7]
+        b.polys(family([cv], lambda x, y: 0.8, w, least=0.2, breaks=1.4, seed=20 + k, tip=30), BONE)
+    # the iris between the lids: two broken rings, fibres from the pupil, the pupil dark
+    L = b.layer()
+    for k, (rr, w) in enumerate(((IRIS_R, 2.6), (IRIS_R - 7, 1.2))):
+        ring = [(IRIS[0] + math.cos(a) * rr, IRIS[1] + math.sin(a) * rr) for a in np.linspace(0, 2 * math.pi, 140)]
+        L.polys(family([ring], lambda x, y: 1.0, w, least=0.3, breaks=1.5, seed=30 + k, tip=10))
+    for j in range(64):
+        a = 2 * math.pi * j / 64 + r.uniform(-0.03, 0.03)
+        r0, r1 = 22 + r.uniform(0, 4), IRIS_R - 10 - r.uniform(0, 10)
+        L.poly(ribbon([(IRIS[0] + math.cos(a) * r0, IRIS[1] + math.sin(a) * r0), (IRIS[0] + math.cos(a) * r1, IRIS[1] + math.sin(a) * r1)],
+                      r.uniform(0.8, 1.4), lambda t: v_cut(t, 0.3, 0.7), seed=40 + j))
+    # the white of the eye: a few faint cuts bowed round the ball
+    for k in range(3):
+        for side in (-1, 1):
+            x0 = IRIS[0] + side * (IRIS_R + 20 + k * 70)
+            x1 = x0 + side * 60
+            cv = [(x, EYE[1] + 4 + 6 * k - 0.00002 * (x - EYE[0]) ** 2 * 40) for x in np.linspace(min(x0, x1), max(x0, x1), 20)]
+            L.poly(ribbon(cv, 1.1, lambda t: v_cut(t, 0.5, 0.6), seed=50 + k * 2 + side))
+    am = b.mask_of([almond()])
+    L.put(BONE, am)
+    # the lashes: hanging from the upper lid, outward, bone in the black, longest mid-lid
+    for k in range(34):
+        x = EYE[0] + EYE_R * 0.9 * (k / 33 * 2 - 1) + r.uniform(-6, 6)
+        y = upper(x) + 1
+        u = (x - EYE[0]) / EYE_R
+        ln = (16 + 26 * (1 - abs(u)) ** 0.7) * r.uniform(0.7, 1.15)
+        a = math.pi / 2 + u * 0.95 + r.uniform(-0.08, 0.08)
+        tip = (x + math.cos(a) * ln, y + math.sin(a) * ln * 0.8)
+        b.poly(ribbon(bend((x, y), tip, u * 5, 8), r.uniform(1.8, 2.6), knife, seed=60 + k), BONE)
+
+
 def back():
     b = Block()
-    cloud = Noise(3, 300, sy=26)
-
-    def sky_y(x, v):
-        dv = v - EYE[1]
-        g = math.exp(-abs(dv) / 105.0)
-        # inside the lid the rows bow up over the ball of the eye
-        s = slit(x)
-        if lid(x) > 0 and s - lid(x) - 6 < v + dip(x) * g < s:
-            u = (s - (v + dip(x) * g)) / (lid(x) + 6)
-            return v + dip(x) * g - lid(x) * 0.18 * math.sin(u * math.pi)
-        return v + dip(x) * g + 2.5 * math.sin(x * 0.004 + v * 0.05)
-
-    def sky_light(x, y):
-        hi = 0.14 + 0.80 * smooth(170, 455, y) + 0.2 * max(0, cloud(x, y)) * smooth(120, 330, y)
-        s = slit(x)
-        lh = lid(x)
-        if dip(x) > 0.5 or lh > 0:
-            dv = y - s
-            if abs(dv) < (2.0 + lh * 0.09):
-                return 0.0
-            cr = s - lh
-            # the lid is lit, round as a ball; the crease a dark fold; the cheek under it lit
-            if lh > 2 and cr + 2.5 < y < s:
-                u = (y - cr) / (s - cr)
-                hi = max(hi, 0.36 + 0.5 * math.sin(u * math.pi) ** 0.7 * smooth(0, 20, lh))
-            elif lh > 2 and abs(y - cr) <= 2.5:
-                return 0.0
-            elif s < y < s + 50:
-                hi = max(hi, (0.34 * (1 - (y - s) / 50.0) + hi * (y - s) / 50.0) * smooth(0, 15, dip(x)))
-        return clamp(hi)
-
-    sky = rows(-14, 470, 6.2, -10, 1215, sky_y, 11, 0.22)
-    tone_rows(b, sky, sky_light, seed=12, breaks=0.3)
-    b.polys(chatter([(0, 392), (1200, 392), (1200, 470), (0, 470)], 0.0, 90, (3, 11), (0.6, 1.3), 13,
-                    test=lambda x, y: y > 410 + 35 * Noise(4, 40)(x, y)), INK)
-    # lashes, black, hanging off the slit over the lit cheek
+    # ---- the night: black, flecked; the dusk low over the land cleared with the U-gouge
+    dusk = lambda x, y: clamp(smooth(236, 462, y) ** 1.3 * 0.92 + 0.12 * smooth(330, 460, y) * Noise(3, 90)(x, y))
+    gouge_sky(b, None, dusk, 11, box=(-10, 220, 1220, 260), row=7.0, width=(5, 10), length=(40, 170),
+              angle=lambda x, y: 0.03 * math.sin(x * 0.004), chat=1.4)
+    flecks(b, None, 12, 160, box=(10, 10, 1180, 280), test=lambda x, y: not in_eye(x, y, 30))
     r = random.Random(5)
-    xs = sorted(EYE[0] - 30 + EYE_R * 0.86 * math.copysign(abs(r.uniform(-1, 1)) ** 0.8, r.uniform(-1, 1)) for _ in range(26))
-    for k, x in enumerate(xs):
-        y = slit(x) + 1
-        ln = (18 + 46 * (1 - abs(x - EYE[0]) / EYE_R) ** 0.8) * r.uniform(0.65, 1.2)
-        a = math.pi / 2 + (x - EYE[0]) / EYE_R * 0.75 + r.uniform(-0.08, 0.08)
-        b.poly(ribbon(bend((x, y), (x + math.cos(a) * ln, y + math.sin(a) * ln), (x - EYE[0]) / EYE_R * 6, 8), r.uniform(2.4, 3.8), knife, seed=k), INK)
-    # stars in the dark top, none on the eye
-    for k in range(40):
+    for k in range(26):
         x, y = r.uniform(20, 1180), r.uniform(18, 250)
-        if crease(x) - 40 < y < slit(x) + 70 and abs(x - EYE[0]) < EYE_R:
+        if in_eye(x, y, 40):
             continue
         star_nick(b, x, y, r.uniform(1.6, 4.4), 100 + k)
+    eye(b)
     # ---- the far land, lit along its ridges
     far = [(-5, 600)] + [(x, horizon(x)) for x in range(-5, 1210, 5)] + [(1210, 600)]
     b.poly(rough(far, 0.6, 31, 3), INK)
@@ -231,17 +267,21 @@ def star_drawing(k):
 
 
 def eye_drawing(k):
-    """The slit opening onto darkness: 1 a thin black almond, 2 wider, a red pupil."""
-    box = (EYE[0] - EYE_R, EYE[1] - 40, EYE_R * 2, 110)
+    """The pupil reddening as the star passes: 1 a red crescent in it, 2 red through."""
+    box = (IRIS[0] - 40, IRIS[1] - 40, 80, 80)
     o = Block(box, S, CLEAR)
-    open_ = [0.0, 0.16, 0.34][k]
-    xs = np.arange(EYE[0] - EYE_R * 0.9, EYE[0] + EYE_R * 0.9, 3)
-    top = [(x, slit(x) - dip(x) * open_ * 1.2 - 3) for x in xs]
-    bot = [(x, slit(x) + dip(x) * open_ * 0.25 + 3) for x in xs]
-    o.poly(rough(top + bot[::-1], 0.35, 900 + k, 2.5), INK)
-    if k == 2:
-        cx, cy = EYE[0] + 14, slit(EYE[0] + 14) - 4
-        o.poly([(cx - 3, cy - 13), (cx + 4.5, cy - 2), (cx + 2.5, cy + 9), (cx - 3.5, cy + 1)], RED)
+    if k == 1:
+        o.poly(ribbon([(IRIS[0] + math.cos(a) * 17, IRIS[1] + math.sin(a) * 17) for a in np.linspace(-2.6, -0.4, 14)], 4.0,
+                      lambda t: v_cut(t, 0.5, 0.6)), RED)
+    else:
+        o.poly(poly_pts(IRIS, 18, 18, 18, seed=901, jag=0.08), RED)
+        o.poly(ribbon([(IRIS[0] - 9, IRIS[1] - 8), (IRIS[0] - 2, IRIS[1] - 12)], 2.0, knife), BONE)
+    # only between the lids
+    a = np.array(o.img)
+    m = np.asarray(o.mask_of([almond()])) < 128
+    a[m] = CLEAR
+    o.img = Image.fromarray(a, 'L')
+    o.d = ImageDraw.Draw(o.img)
     return o
 
 

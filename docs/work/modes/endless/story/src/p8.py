@@ -2,9 +2,11 @@
 
 Night, from the ground. A bone moon cut in rings fills the sky at the left; across it
 the crows go, the stone's eyes. Before it the rat that ate the stone rises onto its
-haunches, black against the moon, uncrowned, its eye red, its mouth open. Down the hill
-at the right the rats pour toward it, black on the moonlit slope, each with a red eye.
-The eye opens, the horde boils, the rat rises."""
+haunches, black against the moon, uncrowned, its eye red, its mouth open on red gums and
+its teeth. Down the hill at the right the rats pour toward it: the near ones each a
+running rat black on the moonlit slope, ears, starved backs, tails; behind them more,
+smaller, crowding; behind those only a heaving dark full of red eyes. The eye opens,
+the horde boils, the rat rises."""
 from common import *
 from shapely.geometry import Point
 from shapely.ops import unary_union
@@ -76,7 +78,9 @@ def back():
     for k in range(60):
         off = 6 + k * 6.0
         rows_.append([(x, hill_y(x) + off + 2 * math.sin(x * 0.02 + k)) for x in range(560, 1215, 4)])
-    hl = lambda x, y: clamp(0.62 - (y - hill_y(x)) / 260.0 - (x - 640) / 1400.0) * (0.55 + 0.45 * Noise(84, 40)(x, y))
+    # lit on its face toward the moon, brightest low at its foot where the first rats run
+    hl = lambda x, y: (clamp(0.84 - (x - 600) / 1100.0 - 0.25 * smooth(GROUND - 10, GROUND + 30, y)) * smooth(0, 40, y - hill_y(x))
+                       * (0.62 + 0.38 * Noise(84, 40)(x, y)))
     tone_rows(b, rows_, hl, seed=85, breaks=0.5, region=hm)
     # crest grass and stubble against the sky
     for k in range(70):
@@ -162,8 +166,17 @@ def lead_rat(b, rise, eye='red', gape=0.0, seed=800):
     hp = rough(hd, 0.6, seed + 5, 2.0)
     b.poly(hp, INK)
     if gape > 0:
-        # the mouth's inside: red, its tongue black
-        b.poly([H(p) for p in [(134, 23), (112, 24), (88, 24), (64, 23)]] + [J(p) for p in [(68, 26), (90, 27), (110, 27), (120, 26)]], RED)
+        # the mouth's inside: the gums red along both jaws, a row of teeth out of each,
+        # the throat black between
+        b.poly([H(p) for p in [(136, 22), (112, 23), (88, 23), (60, 22)]] + [J(p) for p in [(64, 27), (90, 28), (110, 28), (122, 27)]], INK)
+        b.poly(ribbon([H(p) for p in [(132, 24), (116, 25.5), (98, 26), (80, 25.5), (66, 24.5)]], 7.0, lambda t: 1 - 0.5 * t), RED)
+        b.poly(ribbon([J(p) for p in [(120, 24), (106, 25), (90, 25.5), (74, 25)]], 6.0, lambda t: 1 - 0.5 * t), RED)
+        for j, x in enumerate((84, 93, 102, 111, 120)):
+            hgt = 6.5 + (j % 2) * 2.0
+            b.poly([H((x - 3, 27)), H((x + 3, 27)), H((x + 0.4, 27 + hgt))], BONE)
+        for j, x in enumerate((82, 91, 100, 109)):
+            hgt = 6.0 + (j % 2) * 1.5
+            b.poly([J((x - 2.8, 23.5)), J((x + 2.8, 23.5)), J((x + 0.6, 23.5 - hgt))], BONE)
     # ---- the fore legs: down to the ground crouched, raised and clawing as it rears
     sh = (lerp(mid[0], nk[0], 0.62) + 20, lerp(mid[1], nk[1], 0.62) + 10)
     for j, (dx, dy, w) in enumerate(((0, 0, 26), (-18, 16, 20))):
@@ -230,7 +243,10 @@ def lead_rat(b, rise, eye='red', gape=0.0, seed=800):
     b.poly([H(p) for p in [(134, 19), (145, 19), (144, 36), (139, 44), (133, 33)]], BONE)
     b.poly(ribbon([H((139, 20)), H((139, 40))], 1.0, lambda t: 1.0), INK)
     if gape > 0:
-        b.poly([J(p) for p in [(114, 28), (124, 26), (126, 16), (121, 9), (117, 18)]], BONE)
+        # the lower incisors, long and yellowed, up out of the dropped jaw
+        b.poly([J(p) for p in [(116, 27), (126, 25), (129, 13), (126, 6), (121, 9), (119, 18)]], BONE)
+        b.poly(ribbon([J((122, 24)), J((125, 10))], 0.9, lambda t: 1.0), INK)
+        b.poly(ribbon([H((132, 23.5)), H((123, 24.5))], 2.0, lambda t: 1.0), RED)
     for j in range(9):
         a = math.radians(-40 + j * 10 + r.uniform(-4, 4))
         ln = r.uniform(80, 130)
@@ -258,7 +274,7 @@ RAT_POSES = {  # name: (rise, eye, gape)
     'lr1': (0.0, 'red', 0.0),
     'lr2': (0.45, 'red', 0.0),
     'lr3': (0.85, 'red', 0.2),
-    'lr4': (1.0, 'red', 0.32),
+    'lr4': (1.0, 'red', 0.4),
 }
 
 
@@ -271,7 +287,8 @@ def lead_drawing(name):
 
 # ------------------------------------------------------------------ the horde
 def small_rat(b, at, s, seed, eye=True):
-    """A rat running down the slope to the left: a black hump, a snout, a tail, a red eye."""
+    """A rat running down the slope to the left: a black hump, a snout, an ear up, a
+    tail, a red eye."""
     r = random.Random(seed)
     T = lambda p: (at[0] + p[0] * s, at[1] + p[1] * s)
     hump = r.uniform(-0.1, 0.15)
@@ -280,41 +297,91 @@ def small_rat(b, at, s, seed, eye=True):
     b.poly([T(p) for p in rough(body, 0.15, seed, 1.0)], INK)
     b.poly([T(p) for p in [(-26, -6), (-40, 0), (-38, 3), (-24, 2)]], INK)
     b.poly(ribbon([T((24, -2)), T((40, 0)), T((52, -6 + r.uniform(-4, 4)))], 2.6 * s, lambda t: 1 - 0.8 * t), INK)
-    b.poly([T(p) for p in poly_pts((-14, -18), 5, 6, 8, seed=seed + 1, jag=0.1)], INK)
+    b.poly([T(p) for p in [(-18, -14), (-21, -26), (-14, -24), (-12, -16)]], INK)
     b.poly(ribbon([T((-6, -19)), T((10, -18)), T((20, -11))], 1.5 * s, lambda t: v_cut(t, 0.4, 0.6), seed=seed + 2), BONE)
     if eye:
         b.dot(*T((-27, -6)), max(1.1, 1.9 * s), RED)
 
 
+def runner(b, at, s, seed, k):
+    """One of the first rats, running down the slope to the left, black on the moonlit
+    ground: the pointed head and its ear up, the starved arched back, the legs reaching
+    and thrusting (k, the step, swaps them), the long tail; moonlight down its spine, its
+    ribs, its eye red."""
+    r = random.Random(seed)
+    T = lambda p: (at[0] + p[0] * s, at[1] + p[1] * s)
+    arch = r.uniform(-2, 3)
+    body = [(-62, -6), (-58, -2), (-44, 1), (-30, 3), (-14, 5), (2, 4), (16, 3), (26, -1), (31, -9), (24, -21 - arch * 0.5),
+            (8, -28 - arch), (-8, -27 - arch), (-20, -22), (-30, -18), (-42, -14), (-54, -10)]
+    b.poly([T(p) for p in rough(body, 0.2, seed, 1.0)], INK)
+    b.poly([T(p) for p in [(-29, -16), (-37, -35), (-25, -33), (-19, -20)]], INK)
+    b.poly(ribbon([T((-28, -20)), T((-32, -31))], 2.0 * s, lambda t: v_cut(t, 0.5, 0.6)), BONE)
+    # the legs: two reaching forward, two thrusting back, swapped each step
+    gait = [((-22, 2), (-40, 12), (-46, 16)), ((-12, 3), (-2, 12), (6, 15)), ((16, 1), (30, 10), (40, 12)), ((22, 0), (10, 11), (4, 15))]
+    if (k + seed) % 2:
+        gait = [gait[1], gait[0], gait[3], gait[2]]
+    for j, (a, m, e) in enumerate(gait):
+        b.poly(ribbon([T(a), T(m), T(e)], (6.4 if j < 2 else 7.6) * s, lambda t: 1 - 0.55 * t), INK)
+    # the tail, long, swinging
+    sw = (-1) ** (k + seed) * 6
+    b.poly(ribbon([T((28, -8)), T((56, -14 + sw * 0.4)), T((84, -6 - sw)), T((112, -12 + sw))], 5.0 * s, lambda t: (1 - t) ** 0.7 * 0.9 + 0.1), INK)
+    # moonlight down the spine and over the head, two starved ribs, the eye
+    b.poly(ribbon([T((-48, -12)), T((-30, -19)), T((-12, -26 - arch)), T((8, -28 - arch)), T((22, -22))], 2.0 * s, lambda t: v_cut(t, 0.3, 0.6), seed=seed + 1), BONE)
+    for j in range(2):
+        x0 = -4 + j * 10
+        b.poly(ribbon(bend(T((x0, -18 - arch * 0.6)), T((x0 + 4, -7)), -2 * s, 6), 0.9 * s, lambda t: v_cut(t, 0.3, 0.7)), BONE)
+    b.dot(*T((-43, -9)), max(1.2, 1.9 * s), RED)
+    for j in range(3):
+        b.poly(ribbon([T((-58, -5 + j)), T((-78, -10 + j * 5))], 0.9 * s, lambda t: (1 - t) ** 0.7), INK)
+
+
 def horde_places(seed=870):
+    """The first ranks: runners down the foot of the slope, big and apart; then the
+    next ranks up it, smaller, crowding."""
     r = random.Random(seed)
     out = []
-    for k in range(56):
+    for k, (x, y, s) in enumerate(((800, 532, 1.35), (912, 506, 1.3), (1012, 468, 1.18), (1104, 522, 1.25), (1162, 424, 1.0))):
+        out.append((x + r.uniform(-8, 8), y, s, 870 + k, 'run'))
+    for k in range(26):
         u = r.random()
-        x = lerp(600, 1190, u ** 0.8)
-        depth = r.uniform(8, 120) * (0.4 + 0.6 * u)
-        y = hill_y(x) + depth
-        s = lerp(1.35, 0.5, u) * r.uniform(0.85, 1.1)
-        out.append((x, y, s, 870 + k))
+        x = lerp(700, 1180, u ** 0.9)
+        y = hill_y(x) + r.uniform(30, 140) * (0.5 + 0.5 * u)
+        if y > GROUND - 20:
+            continue
+        out.append((x, y, lerp(0.95, 0.6, u) * r.uniform(0.9, 1.1), 900 + k, 'small'))
     return out
 
 
 def horde_drawing(k):
     """The horde at step k: every rat a little further down the slope, so three steps
-    make them pour."""
+    make them pour; behind them the dark of the rest, only eyes."""
     o = Block((540, 180, 670, 432), S, CLEAR)
-    for (x, y, s, sd) in horde_places():
-        step = 7.0 * s * k
-        dx = -step * 0.85
-        dy = step * 0.5
-        x2, y2 = x + dx, y + dy
+    r = random.Random(860 + k)
+    # the dark of the rest, high on the slope and over the crest: humped backs run
+    # together, moonlight nicked along a few, the eyes in pairs
+    for j in range(140):
+        u = r.random()
+        x = lerp(760, 1200, u ** 0.7) - k * 5
+        y = hill_y(x) + r.uniform(2, 34 + 60 * u)
+        s = lerp(0.5, 0.36, u)
+        o.poly(poly_pts((x, y), 26 * s, 13 * s, 12, seed=1000 + j, jag=0.15), INK)
+        if r.random() < 0.4:
+            o.poly(ribbon([(x - 14 * s, y - 9 * s), (x, y - 13 * s), (x + 12 * s, y - 10 * s)], 1.4, lambda t: v_cut(t, 0.5, 0.6)), BONE)
+        if r.random() < 0.8:
+            o.dot(x - 22 * s, y - 3 * s, max(1.1, 2.2 * s), RED)
+            o.dot(x - 19 * s, y - 4.5 * s, max(1.0, 1.8 * s), RED)
+    for (x, y, s, sd, kind) in sorted(horde_places(), key=lambda p: p[1]):
+        step = 9.0 * s * k
+        x2, y2 = x - step * 0.85, y + step * 0.5
         if y2 < hill_y(x2) + 4 * s:
             y2 = hill_y(x2) + 4 * s
-        if y2 > GROUND + 30 or x2 < 560:
+        if y2 > GROUND + 40 or x2 < 560:
             continue
-        small_rat(o, (x2, y2), s, sd + k * 0)
+        if kind == 'run':
+            runner(o, (x2, y2), s, sd, k)
+        else:
+            small_rat(o, (x2, y2), s, sd)
     # the crest: rats coming over it, black against the sky
-    r = random.Random(880 + k)
     for j in range(9):
         x = 760 + j * 48 + r.uniform(-10, 10)
         small_rat(o, (x, hill_y(x) + 2), lerp(0.7, 0.45, (x - 760) / 430.0), 890 + j)

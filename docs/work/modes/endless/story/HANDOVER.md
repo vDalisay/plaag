@@ -20,16 +20,27 @@ reduced motion, one plate pressed on).
 
 | | Plate | Line (exact) | What moves |
 |---|---|---|---|
-| 1 | Night over a vale cut in rows; a vast shut eye lies along the sky, its lashes hanging; a lone watcher on the near hill under a dead tree, a castle and a river far off. The star crosses the whole sky on a long bone trail. | `A star fell.` | the star falls the plate's length; its blaze boils; the eye's red slit opens a crack as it passes |
+| 1 | A bank of night left black with knife flecks; low over the vale a dusk cleared with the U-gouge. In the black a vast eye cut in fine lines: lids, crease, lashes, the iris ring and its fibres, the pupil dark. A lone watcher on the near hill under a dead tree, a castle and a river far off. The star crosses the whole sky on a long bone trail. | `A star fell.` | the star falls the plate's length; its blaze boils; the pupil reddens as it passes (a crescent, then red through) |
 | 2 | A forge's mouth blazing in rays; the iron crown on the anvil, the stone held to it in tongs from a fist at the left; a bishop's black sleeve and raised hand at the right, a Church ring on it, his stole a column of black lozenges. | `Its stone was set in a crown.` | the fire boils; the tongs come down and set the stone (a flash), then lift away |
 | 3 | A cathedral: a reliquary of tamed light in the Church's ink on the altar under the great arch; three crowned kings on the steps, the nearest huge in the foreground in ermine, kneeling. | `Kings knelt to the light.` | candles boil; the near king bows |
-| 4 | The daughter's land: a burnt keep on its crag at the right, smoke drawn out of it across the sky, the fields in rows; a snapped banner pole leaning in the ash with its burnt cloth; her circlet (the Archangel's: a fine band, two small uneven points, the lozenge with its stone in the Church's ink) lying in a pool of light. She is never shown. | `His daughter would not.` | the fires and embers boil |
-| 5 | The oak's great limb across a pale sky, far smokes; the king hanging from it by the rope, crowned, in his robe and ermine, small against the sky. | `The king hanged himself.` | he sways; a crow comes in and lands on the limb |
-| 6 | Close: the king's dead head in profile, bowed, crowned; a crow on the crown's points; a great crow beating in the air before his face with the eye's red string from its beak to the socket; more crows wheeling. | `The crows took his eyes.` | the tearing crow beats and tugs; the crown crow caws; the murder wheels |
-| 7 | At the oak's foot, as low as a rat: the king's shoes hang into the top of the plate. The crown falls past them and strikes the ground; the stone jumps out of it; a starved rat comes from the roots, arched against the dawn, takes the stone in its teeth, and its eye goes red. | `The crown fell. A rat ate the stone.` | the crown tumbles and bounces; the stone jumps; the rat comes, sniffs, bites, lifts its head, its eye goes red |
-| 8 | Night. A bone moon cut in bowed rows, the sky in rings round it; crows across it. Before it the rat rises onto its haunches, uncrowned, red-eyed, mouth open, paws up. Down the moonlit hill at the right the horde pours toward it, each rat with a red eye. | `And the rat rose.` | its eye opens, it rises in three drawings and opens its mouth; the horde pours (three drawings); the crows beat across the moon |
+| 4 | The daughter's land: a burnt keep on its crag at the right, a black ceiling of smoke off it, under it the fire-lit sky cut with the wind in long gouges streaming off the keep; the fields in rows; a snapped banner pole leaning in the ash with its burnt cloth; near, her circlet (the Archangel's): slim, beaded, bright metal edged black, half sunk in the ash and snapped at one end, two small uneven points, the lozenge with its stone in the Church's ink. She is never shown. | `His daughter would not.` | the fires and embers boil |
+| 5 | From low under him: the oak's great limb climbs the sky on a diagonal, bowed where the rope bites; the king hangs near and large, swung 6 degrees off the plumb on a thick taut rope, his head broken over in profile in the noose (crown tipped, beard hanging straight down), hands slack, shoes pointing down, clear of the ground. A dark dawn cleared with the U-gouge, opening behind him; two far villages burning on the horizon (roofs, a steeple, flames leaning on the wind). | `The king hanged himself.` | he sways about the lean; a crow comes in and lands on the limb |
+| 6 | Close: the king's dead head in profile, bowed, crowned, the sky cut in rays out from a cleared light behind his head; the head carved in planes (brow ridge, sunk temple, cheekbone and hollow cheek, jaw fallen open on teeth, beard matted in hanks); the noose biting the neck, the flesh creased over it, the neck's cords under it; a crow on the crown's points; a great crow before his face with the eye's red string; more crows wheeling. | `The crows took his eyes.` | the tearing crow beats and tugs; the crown crow caws; the murder wheels |
+| 7 | At the oak's foot, as low as a rat, the dawn cut with the wind in long drifting gouges: the hem of the king's robe hangs into the top of the plate (scalloped, folded, a thin ermine edge), his shoes out from under it. The crown falls past them and lands near, large, tipped against a great root, its points against the dawn; the stone jumps out and the setting is empty; a starved rat comes from the roots, arched against the dawn, takes the stone in its teeth (black-edged, a glint and a star of nicks), and its eye goes red. | `The crown fell. A rat ate the stone.` | the crown tumbles and bounces; the stone jumps; the rat comes, sniffs, bites, lifts its head, its eye goes red |
+| 8 | Night. A bone moon cut in bowed rows, the sky in rings round it; crows across it. Before it the rat rises onto its haunches, uncrowned, red-eyed, its mouth open on red gums and teeth, paws up. Down the hill at the right, lit toward the moon, the horde pours toward it: five near runners each a rat (pointed head, ear, starved back, legs, tail), behind them smaller rats crowding, behind those a heaving dark of humped backs and red eyes in pairs. | `And the rat rose.` | its eye opens, it rises in three drawings and opens its mouth; the horde pours (three drawings, the runners' legs swapping); the crows beat across the moon |
 
 The daughter never appears. Nothing says Church, shard or Lead Rat.
+
+### The skies (second pass): each plate its own cutting
+
+No two plates side by side share a sky. 1: black night, knife flecks, a U-gouge dusk band.
+2: the forge's rays (an interior). 3: the cathedral's rays from the reliquary (an interior,
+so 2 and 3 share radiating light but neither is a sky). 4: wind gouges streaming off the
+keep (`wind_sky`). 5: U-gouge clearings with their chatter (`gouge_sky`). 6: rays from a
+cleared light behind his head (`radiate`). 7: wind gouges drifting over the dawn
+(`wind_sky`). 8: rings round the moon. The helpers are in `common.py` (`field_flow`,
+`wind_sky`, `gouge_sky`, `radiate`, `flecks`); a wind gouge stops before it curls back on
+itself.
 
 ### When it shows, skip and replay (kept from the first cut)
 
@@ -98,6 +109,9 @@ Results on this branch (Godot 4.6.3, rendered runs on the hidden desktop):
   leads into the run, the quiet entry tells it again, a held press skips it and ESC skips
   it, both back to the title. Told in 36.9 s with one plate pressed on (30.1 s reduced).
 - `--endless-check` passes on seeds 43 and 57 (41 checks, 0 failed).
+- Second pass (the skies, plates 1 and 4 to 8 recut, rebaked): `--menu-film=story` passes
+  at 1920x1080 and 3440x1440 and `,reduced` at 1920x1080, told in 37.0 s (30.1 s reduced);
+  `--endless-check --seed=43` passes (41 checks, 0 failed). Not re-filmed at 1280x720.
 - The existing films pass at 1920x1080: `--menu-film=title`, `esc`, `loop` (meets the
   Telling on its first Play and skips it with ESC) and `--nest-film`.
 
@@ -111,22 +125,25 @@ In `docs/work/modes/endless/story/films2/`:
   `1080_plate6_eyes.jpg`, `1080_plate7_rat_stone.jpg`, `1080_plate8_rat_rose.jpg`; also
   `1080_plate7_stone_jumps.jpg`, `1080_plate8_rising.jpg`, `1080_hold_claw.jpg`,
   `1080_title_quiet_entry.jpg`.
-- `720_plate3/6/8.jpg`, `3440_plate3/6/8.jpg`, `reduced_plate1/6/7/8.jpg`.
+- `3440_plate3/5/6/8.jpg`, `reduced_plate1/4/5/6/7/8.jpg` (second pass).
+- `720_plate3/6/8.jpg` are from the first pass (plates 6 and 8 have since been recut).
 
 The first cut's frames stay in `films/`.
 
 ## Known issues
 
-- Plate 1's shut eye reads first as a pale band of cloud; the lashes and the red slit that
-  opens as the star passes make it an eye on a second look. Its tree is scribbly.
+- Plate 1's dead tree at the left is black on black now the night is uncut; it barely shows.
 - Plate 2's bishop is a sleeve and a hand more than a man.
 - Plate 3's near king is a large black mass; the floor's rows are busy.
-- Plate 5's far smokes are faint and the king is small; the robe's hem is a little regular.
-- Plate 6: the neck is a block; the crows in the air, from below, read as crows at 1080 and
-  up, smaller ones as specks.
-- Plate 7: the rat's ribs and fur cuts are a little even; the crown lies small in the grass.
-- Plate 8: the rat's mouth is a flat red wedge; the horde reads as a heaving slope with red
-  eyes more than as single rats (meant, but the near ones could be cut finer).
+- Plate 4's circlet is small (as asked); the ash heaped over it reads as little dark mounds.
+- Plate 5: the king's robe is a long narrow column (from behind it can read as a gown); the
+  U-gouge sky is an even field; the profile head reads at 1080 and up, less at 720.
+- Plate 6: the halo behind the head is a hard bone disc (meant: the light the rays come
+  from); the crows in the air, from below, read as crows at 1080 and up, smaller ones as specks.
+- Plate 7: the crown lies on black ground, so only its points (against the dawn), its band's
+  slivers and the stone read; the root under it is black on black.
+- Plate 8: the near runners read as rats at 1080 and up; at 720 they are small black shapes
+  with red eyes.
 - The plates are printed at 2400 x 1200: one to one at 1440 lines, shrunk with mipmaps below.
   At 3440x1440 the plate stands 1200 x 600 page units wide, so it does not fill the width;
   the black page shows at the sides, as in the first cut.

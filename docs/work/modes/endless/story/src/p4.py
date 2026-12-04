@@ -1,17 +1,17 @@
 """Plate 4. His daughter would not.
 
 Her land, burnt. A black ceiling of smoke drives off the keep across the whole sky,
-gouged in long diagonals; under it a band of fire-lit sky where the keep stands broken
+gouged in long diagonals; under it a band of fire-lit sky, cut with the wind, where the keep stands broken
 on its crag with fire in its windows. Near us the ground is black ash in ridges; her
-banner lies in it on its broken staff. In a little light in the ash lies her circlet:
-a fine band, two small points, a little setting with its stone in the Church's ink, the
-same circlet the Archangel wears. She is not shown."""
+banner lies in it on its broken staff. In a little light in the ash lies her circlet,
+half sunk and broken: a slim beaded band, two small uneven points, a little setting
+with its stone in the Church's ink, the same circlet the Archangel wears. She is not shown."""
 from common import *
 
 KEEP = (880.0, 300.0)        # the crag's top, under the keep
 HOR = 318.0                  # the far edge of the fields
-CIRC = (330.0, 500.0)        # the circlet's middle, in the ash
-CS = 1.55                    # its size
+CIRC = (372.0, 536.0)        # the circlet's middle, in the ash
+CS = 1.15                    # its size
 DRIFT = math.radians(188)    # the smoke goes this way: left and a little up
 
 
@@ -41,8 +41,10 @@ def back():
         d = math.hypot((x - KEEP[0]) * 0.55, (y - (HOR - 10)) * 1.4)
         return min(0.86, 0.18 + 0.5 * smooth(60, HOR - 30, y) + 0.42 * clamp(1.15 - d / 330.0))
 
-    sky = rows(60, HOR + 6, 5.2, -10, 1215, lambda x, v: v + 2 * math.sin(x * 0.006 + v * 0.03), 41, 0.25)
-    tone_rows(b, sky, sky_light, seed=42, breaks=0.3)
+    # cut with the wind: long gouges streaming off the keep to the left, billowing
+    nz = Noise(41, 130, sy=46)
+    F = lambda x, y: y - 0.13 * x - 26 * nz(x, y)
+    wind_sky(b, None, sky_light, field_flow(F, base=math.pi), 42, spacing=6.0, length=(80, 240), box=(-10, 40, 1220, HOR - 24))
     # ---- the smoke: one black ceiling, its gouges running with the wind
     sm = rough(smoke_poly(), 1.6, 43, 3)
     b.poly(sm, INK)
@@ -128,7 +130,7 @@ def back():
         b.poly(ribbon([(x, y), (x + r.uniform(-3, 3), y - hgt)], 1.6 + (y - HOR) * 0.03, lambda t: 1.0 - 0.6 * t, seed=70 + k), INK)
     # ---- the near ash: black, in long ridges the light catches; a little light round her circlet
     def ash_light(x, y):
-        pool = clamp(1.3 - math.hypot((x - CIRC[0]) / 1.9, (y - CIRC[1] - 6) * 1.0) / 96.0)
+        pool = 0.5 * clamp(1.2 - math.hypot((x - CIRC[0]) / 3.0, (y - CIRC[1] - 4) * 1.3) / 80.0)
         fire_side = clamp(0.4 - (1200 - x) / 2400.0) * smooth(420, 600, y)
         return clamp(0.12 + 0.86 * pool ** 1.1 + fire_side + 0.1 * smooth(410, 440, y) * (1 - smooth(440, 600, y)))
 
@@ -137,7 +139,7 @@ def back():
     ash = b.mask_of([[(x, ash_top(x)) for x in range(-10, 1215, 5)] + [(1215, 610), (-10, 610)]])
     tone_rows(b, ridges, ash_light, seed=102, breaks=0.9, vary=0.3, tip=14, region=ash)
     b.polys(chatter([(CIRC[0] - 190, CIRC[1] - 50), (CIRC[0] + 190, CIRC[1] - 50), (CIRC[0] + 190, CIRC[1] + 60), (CIRC[0] - 190, CIRC[1] + 60)],
-                    0.02, 70, (2, 6), (0.7, 1.4), 104, test=lambda x, y: ash_light(x, y) > 0.6 and math.hypot((x - CIRC[0]) / 2.6, y - CIRC[1]) > 30 * CS), INK)
+                    0.02, 70, (2, 6), (0.7, 1.4), 104, test=lambda x, y: ash_light(x, y) > 0.6), INK)
     # ---- her banner on its broken staff, fallen across the ash
     banner(b)
     # ---- the circlet
@@ -185,55 +187,61 @@ def banner(b):
 
 
 def circlet(b, c, s):
-    """Her circlet lying in the ash: the fine band seen from above, bowed and dented,
-    two small uneven points up from the front of it, the little lozenge setting in the
-    middle with the stone in the Church's ink. Ash drifted over its back."""
+    """Her circlet half sunk in the ash, tipped toward us: a slim beaded band, its back
+    under the ash, snapped at the right where it was trodden and the end bent up; the two
+    small uneven points up from its front, the little lozenge between them with its
+    stone in the Church's ink, a bone leaf either side of it."""
+    r = random.Random(130)
     cx, cy = c
-    rx, ry = 64 * s, 19 * s
-    def ring(rr, d):
-        pts = []
-        for j in range(60):
-            a = 2 * math.pi * j / 60
-            dent = 1 - 0.07 * math.exp(-((a - 3.9) / 0.35) ** 2)
-            pts.append((cx + math.cos(a) * rr * dent, cy + math.sin(a) * (ry + d) * dent - 2.5 * math.sin(a * 2) * s))
-        return pts
-    # its shadow in the ash, then the band: black, its top lit
-    sh = [(x + 3 * s, y + 4 * s) for x, y in ring(rx + 3 * s, 3 * s)]
-    L = b.layer()
-    L.poly(sh)
-    L.poly(ring(rx - 1 * s, -1 * s), 0)
-    L.put(INK)
-    outer = ring(rx + 3.0 * s, 3.0 * s)
-    inner = ring(rx - 3.0 * s, -2.6 * s)
-    L = b.layer()
-    L.poly(outer)
-    L.poly(inner, 0)
-    L.put(INK)
-    # the light along the band: long slivers on its front top, short on its back
-    front = [(cx + math.cos(a) * (rx + 0.5 * s), cy + math.sin(a) * (ry + 0.6 * s) - 2.5 * math.sin(a * 2) * s - 0.8 * s) for a in np.linspace(0.25, 1.35, 20)]
-    b.poly(ribbon(front, 1.4 * s, lambda t: v_cut(t, 0.5, 0.5), seed=131), BONE)
-    front = [(cx + math.cos(a) * (rx + 0.5 * s), cy + math.sin(a) * (ry + 0.6 * s) - 2.5 * math.sin(a * 2) * s - 0.8 * s) for a in np.linspace(1.85, 2.9, 20)]
-    b.poly(ribbon(front, 1.2 * s, lambda t: v_cut(t, 0.4, 0.5), seed=132), BONE)
-    back_ = [(cx + math.cos(a) * (rx - 1.2 * s), cy + math.sin(a) * (ry - 1.4 * s) - 2.5 * math.sin(a * 2) * s) for a in np.linspace(4.0, 5.6, 18)]
-    b.poly(ribbon(back_, 1.0 * s, lambda t: v_cut(t, 0.6, 0.5), seed=133), BONE)
-    # ash drifted over the back of the band at the left: the ridges run over it
-    drift = [(cx - rx - 6 * s, cy - 1 * s), (cx - rx * 0.75, cy - ry - 7 * s), (cx - rx * 0.35, cy - ry - 5 * s), (cx - rx * 0.45, cy - ry + 1 * s), (cx - rx - 1 * s, cy + 4 * s)]
-    b.poly(rough(drift, 0.8, 134, 2), BONE)
-    for j in range(3):
-        y = cy - ry - 3 * s + j * 4 * s
-        b.poly(ribbon([(cx - rx - 2 * s, y + 4 * s), (cx - rx * 0.45, y)], 1.0 * s, knife, seed=135 + j), INK)
-    # the two small points, uneven, up from the front of the band either side of the setting
-    for side, hgt, lean in ((-1, 12, -0.2), (1, 9, 0.15)):
-        bx = cx + side * 17 * s
-        by = cy + ry - 1.5 * s
-        pt = [(bx - 2.8 * s, by + 1 * s), (bx + lean * hgt * s, by - hgt * s), (bx + 2.6 * s, by + 1 * s)]
+    rx, ry, tilt = 58 * s, 22 * s, -0.14
+    ca, sa = math.cos(tilt), math.sin(tilt)
+
+    def E(a, d=0.0, up=0.0):
+        x, y = (rx + d) * math.cos(a), (ry + d * 0.4) * math.sin(a)
+        return (cx + x * ca - y * sa, cy + x * sa + y * ca - up)
+
+    front = [E(a) for a in np.linspace(0.16, 2.62, 70)]
+    # the band: bright metal in the dark ash, edged black, a shadow under it, its beads
+    b.poly(ribbon([(x + 1.0 * s, y + 3.0 * s) for x, y in front], 4.4 * s, lambda t: v_cut(t, 0.5, 0.3)), INK)
+    b.poly(ribbon(front, 4.6 * s, lambda t: min(1.0, t / 0.03, (1 - t) / 0.03) ** 0.5), INK)
+    b.poly(ribbon(front[2:-2], 2.4 * s, lambda t: min(1.0, t / 0.05, (1 - t) / 0.05) ** 0.6), BONE)
+    for a in np.linspace(0.3, 2.5, 17):
+        if abs(a - math.pi / 2) < 0.2:
+            continue
+        x, y = E(a, up=0.1 * s)
+        b.dot(x, y, 0.75 * s, INK)
+    # the back, out of the ash a little at the left, then under it
+    back_ = [E(a) for a in np.linspace(3.34, 4.5, 36)]
+    b.poly(ribbon(back_, 3.6 * s, lambda t: v_cut(t, 0.5, 0.25)), INK)
+    b.poly(ribbon(back_[3:-3], 1.6 * s, lambda t: v_cut(t, 0.5, 0.4)), BONE)
+    # the break: the front's right end snapped and bent up out of the ash
+    e0, e1 = E(0.16), E(0.04)
+    spur = (e1[0] + 7 * s, e1[1] - 15 * s)
+    b.poly(ribbon([E(0.24), e0, (e1[0] + 2 * s, e1[1] - 4 * s), spur], 4.2 * s, lambda t: 1 - 0.4 * t), INK)
+    b.poly(ribbon([E(0.22), (e0[0] + 0.5 * s, e0[1] - 1 * s), (e1[0] + 2 * s, e1[1] - 5 * s), (spur[0] - 0.4 * s, spur[1] + 2.5 * s)], 1.8 * s, lambda t: 1 - 0.6 * t), BONE)
+    # the ash heaped black where it goes under, its crest catching the light
+    for k, a in enumerate((2.62, 3.34, 4.5, 0.02)):
+        x, y = E(a)
+        m = poly_pts((x, y + 1 * s), 9 * s, 4.2 * s, 14, seed=140 + k, jag=0.25)
+        b.poly(m, INK)
+        b.poly(ribbon([(x - 7 * s, y - 1 * s), (x, y - 3.4 * s), (x + 7 * s, y - 1.2 * s)], 1.0 * s, lambda t: v_cut(t, 0.5, 0.6)), BONE)
+    # the two small points, uneven, slim, curling a little outward
+    for side, hgt, lean in ((-1, 24, -0.18), (1, 17, 0.22)):
+        bx, by = E(math.pi / 2 - side * 0.36)
+        tip = (bx + lean * hgt * s, by - hgt * s)
+        pt = [(bx - 4.6 * s, by + 1.0 * s), (bx - 2.6 * s + lean * hgt * 0.45 * s, by - hgt * 0.45 * s), tip,
+              (bx + 2.4 * s + lean * hgt * 0.5 * s, by - hgt * 0.4 * s), (bx + 4.4 * s, by + 1.0 * s)]
         b.poly(pt, INK)
-        b.poly(ribbon([(bx - 1.2 * s, by - 0.5 * s), (bx + lean * hgt * s - 0.3 * s, by - hgt * s + 2.5 * s)], 0.9 * s, knife), BONE)
-    # the setting and its stone, in the Church's ink
-    sx, sy = cx + 1 * s, cy + ry + 0.5 * s
-    b.poly([(sx - 6.5 * s, sy), (sx, sy - 10 * s), (sx + 6.5 * s, sy), (sx, sy + 7.5 * s)], INK)
-    b.poly([(sx - 3.8 * s, sy - 0.3 * s), (sx, sy - 6.4 * s), (sx + 3.8 * s, sy - 0.3 * s), (sx, sy + 4.3 * s)], CHURCH)
-    b.poly(ribbon([(sx - 2.0 * s, sy - 1.2 * s), (sx - 0.3 * s, sy - 4.6 * s)], 0.8 * s, knife), INK)
+        b.poly(ribbon([(bx - 0.4 * s, by - 1.0 * s), (tip[0] - 0.1 * s, tip[1] + 3 * s)], 2.2 * s, lambda t: v_cut(t, 0.3, 0.7)), BONE)
+    # the setting and its stone, in the Church's ink; a bone leaf either side
+    sx, sy = E(math.pi / 2, up=1.5 * s)
+    for side in (-1, 1):
+        lf = [(sx + side * 3 * s, sy), (sx + side * 8 * s, sy - 3.5 * s), (sx + side * 12 * s, sy - 0.5 * s), (sx + side * 7 * s, sy + 1.5 * s)]
+        b.poly(lf, INK)
+        b.poly(ribbon([(sx + side * 4.5 * s, sy - 0.5 * s), (sx + side * 10 * s, sy - 1 * s)], 0.8 * s, v_cut), BONE)
+    b.poly([(sx - 5.5 * s, sy), (sx, sy - 8.5 * s), (sx + 5.5 * s, sy), (sx, sy + 6.5 * s)], INK)
+    b.poly([(sx - 3.4 * s, sy - 0.2 * s), (sx, sy - 5.6 * s), (sx + 3.4 * s, sy - 0.2 * s), (sx, sy + 3.8 * s)], CHURCH)
+    b.poly(ribbon([(sx - 1.8 * s, sy - 1.0 * s), (sx - 0.3 * s, sy - 4.0 * s)], 0.7 * s, knife), INK)
 
 
 def keep_fire(k):

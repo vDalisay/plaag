@@ -1,11 +1,13 @@
 """Plate 6. The crows took his eyes.
 
-Close on the hanged king in profile against a pale sky: the head bowed and black, the
-crown slipping forward off it with the stone red in it, the rope taut up out of the
-plate from behind his jaw, the ermine over his shoulder. A great crow stands on his
-brow and stoops down into the eye and tears it; the socket bleeds red down the cheek
-into the beard. Another beats in close by; behind, the Murder wheels, every eye a red
-point."""
+Close on the hanged king in profile, the sky cut in rays out from behind his head: the
+head bowed and black but carved in its planes, the temple and the cheek sunk under the
+cheekbone, the jaw fallen slack, the beard matted in hanks; the noose biting into the
+neck, the flesh creased over it, the cords of the neck standing under it; the crown
+slipping with the stone red in it, the rope taut up out of the plate from behind his
+jaw, the ermine over his shoulder. A crow stands on the crown; another tears at the
+eye from the air, the red string from its beak to the socket, which bleeds down the
+cheek into the beard. Another beats in close by; behind, the Murder wheels."""
 from common import *
 
 EAR = (660.0, 300.0)          # the head turns about here
@@ -24,16 +26,26 @@ CROWN_AT = H((46, -112))      # the crown, slipped back on his head
 CROWN_TOP = (CROWN_AT[0] + 2, CROWN_AT[1] - 94)   # a crow stands on its points
 
 
+HALO = H((10, -30))           # the rays go out from behind his head
+
+
 def sky_light(x, y):
-    d = math.hypot((x - 380) * 0.5, (y - 640) * 0.9)
-    return min(0.88, 0.36 + 0.52 * clamp(1.3 - d / 560.0))
+    d = math.hypot(x - HALO[0], (y - HALO[1]) * 1.1)
+    return min(0.9, 0.3 + 0.6 * clamp(1.25 - d / 620.0) ** 1.2)
 
 
 def back():
     b = Block()
     r = random.Random(60)
-    sky = rows(-10, 610, 5.0, -10, 1215, lambda x, v: v + 4 * math.sin(x * 0.004 + v * 0.02), 61, 0.25)
-    tone_rows(b, sky, sky_light, seed=62, breaks=0.35)
+    radiate(b, None, HALO, sky_light, 61, n=300, r0=60, r1=1400, breaks=0.4)
+    # the light itself behind his head, cleared out whole, its edge splintering into the rays
+    rr = random.Random(59)
+    disc = []
+    for j in range(150):
+        a = 2 * math.pi * j / 150
+        rad = 150 + (rr.uniform(10, 34) if j % 2 else rr.uniform(-4, 4))
+        disc.append((HALO[0] + math.cos(a) * rad, HALO[1] + math.sin(a) * rad * 0.95))
+    b.poly(disc, BONE)
     # ---- the rope: taut from behind his jaw up out of the plate
     knot = H((24, 64))
     top = (930.0, -14.0)
@@ -78,9 +90,9 @@ PROFILE = [  # the head in profile facing left, about the ear; y down
     (-88, -72), (-94, -52), (-102, -42), (-100, -34),                                                    # forehead, brow
     (-90, -28),                                                                                          # the socket's notch
     (-97, -20), (-107, -4), (-119, 14), (-128, 27), (-121, 33), (-111, 32), (-106, 37),                  # the nose
-    (-110, 43), (-101, 48), (-92, 50), (-96, 55),                                                        # moustache, the mouth slack
-    (-105, 59), (-103, 67),                                                                              # the lower lip
-    (-109, 82), (-114, 112), (-112, 150), (-104, 188), (-96, 228), (-88, 198), (-80, 222), (-74, 188),   # the beard, hanging
+    (-110, 43), (-101, 48), (-90, 50), (-86, 57),                                                        # moustache, the mouth fallen open
+    (-96, 66), (-104, 70), (-102, 79),                                                                   # the lower lip, the jaw dropped
+    (-109, 92), (-114, 116), (-112, 150), (-104, 188), (-96, 228), (-88, 198), (-80, 222), (-74, 188),   # the beard, hanging
     (-62, 160), (-44, 130), (-24, 110),
     (0, 96), (30, 100), (62, 92), (88, 60), (98, 22)]                                                    # the jaw, the nape
 
@@ -101,6 +113,7 @@ def head(b):
         b.poly(ribbon([H((x0, 20 + j * 6)), H((x0 + 6, 110 + j * 8)), H((x0 + 2, 170 + j * 6))], 1.8, lambda t: v_cut(t, 0.4, 0.6), seed=608 + j), BONE)
     # the neck going down into the robe
     b.poly([H((-36, 120)), H((40, 100)), H((90, 140)), (790, 548), (604, 540)], INK)
+    neck(b, r)
     # the profile lit: a broken line down the brow, the nose, the lip, the beard's front
     b.polys(rim(hp, (1, 0.25), 4.0, 1.0, seed=602, run=(20, 70), gap=(4, 14), power=0.8), BONE)
     b.polys(rim(hp, (-0.6, 1), 2.4, 1.0, seed=603, run=(20, 50), gap=(10, 30)), BONE)
@@ -109,18 +122,37 @@ def head(b):
         y0 = -100 + j * 9
         pts = [H((-50 + j * 4 + 140 * t, y0 + 70 * t ** 1.4 + 6 * math.sin(t * 4 + j))) for t in np.linspace(0, 1, 12)]
         b.poly(ribbon(pts, r.uniform(1.6, 2.8), lambda t: v_cut(t, 0.35, 0.6), seed=604 + j), BONE)
-    # the beard: strands from the cheek to its points
-    for j in range(10):
-        x0, y0 = r.uniform(-86, -30), r.uniform(70, 96)
-        x1, y1 = x0 + r.uniform(-14, 6), y0 + r.uniform(50, 100)
-        b.poly(ribbon([H((x0, y0)), H(((x0 + x1) / 2 + r.uniform(-4, 4), (y0 + y1) / 2)), H((x1, y1))], r.uniform(1.4, 2.4), lambda t: v_cut(t, 0.25, 0.6), seed=620 + j), BONE)
-    # the cheekbone, under the socket; the ear, a bent sliver; the jaw's hollow
-    b.poly(ribbon([H((-70, -10)), H((-56, 4)), H((-40, 10))], 4.0, lambda t: v_cut(t, 0.4, 0.6), seed=640), BONE)
+    # the beard matted in hanks: each a few gouges drawn together to a point, the
+    # longest at the front where it hangs, the hanks lit on the side toward the sky
+    for j in range(9):
+        x0 = -96 + j * 8.5 + r.uniform(-2, 2)
+        y0 = 78 + j * 2.5 + r.uniform(-3, 3)
+        ln = (150 - j * 10) * r.uniform(0.8, 1.05)
+        tip = (x0 + r.uniform(-12, 2), y0 + ln)
+        for q in range(3):
+            off = (q - 1) * 3.6
+            p0 = (x0 + off, y0 + abs(off) * 0.6)
+            mid = (x0 + off * 0.6 + r.uniform(-3, 3), y0 + ln * 0.5)
+            b.poly(ribbon([H(p0), H(mid), H(tip)], r.uniform(1.6, 2.6) * (1.2 - 0.25 * abs(q - 1)), lambda t: v_cut(t, 0.3, 0.7), seed=620 + j * 3 + q), BONE)
+    # the face's planes: the brow ridge, the temple sunk behind it, the cheekbone hard
+    # under the socket and the cheek hollow beneath it, cut in bowed gouges that
+    # shorten into the dark; the ear, a bent sliver; the jaw's line under the beard
+    b.poly(ribbon([H((-92, -46)), H((-74, -52)), H((-52, -50))], 3.2, lambda t: v_cut(t, 0.35, 0.6), seed=639), BONE)
+    for j in range(4):
+        b.poly(ribbon([H((-62 + j * 7, -40 + j * 4)), H((-46 + j * 6, -30 + j * 5)), H((-36 + j * 5, -14 + j * 5))], 2.2 - j * 0.35,
+                      lambda t: v_cut(t, 0.5, 0.6), seed=643 + j), BONE)
+    b.poly(ribbon([H((-74, -10)), H((-58, 2)), H((-36, 8)), H((-18, 6))], 4.4, lambda t: v_cut(t, 0.35, 0.6), seed=640), BONE)
+    for j in range(5):
+        y = 16 + j * 7
+        b.poly(ribbon([H((-80 + j * 3, y)), H((-60 + j * 2, y + 8 - j)), H((-40 - j * 2, y + 6 - j))], 2.8 - j * 0.45,
+                      lambda t: v_cut(t, 0.3, 0.6), seed=647 + j), BONE)
     b.poly(ribbon([H((-6, -24)), H((6, -30)), H((14, -16)), H((10, 4)), H((2, 14))], 3.0, lambda t: v_cut(t, 0.5, 0.5), seed=641), BONE)
-    b.poly(ribbon([H((-50, 34)), H((-30, 50)), H((-12, 54))], 2.2, knife, seed=642), BONE)
-    # the mouth: a black gap, a tooth
-    b.poly([H((-94, 46)), H((-80, 44)), H((-76, 52)), H((-92, 54))], INK)
-    b.poly([H((-90, 45.5)), H((-86, 45.5)), H((-87, 51))], BONE)
+    b.poly(ribbon([H((-56, 70)), H((-30, 74)), H((-8, 70)), H((14, 58))], 2.0, knife, seed=642), BONE)
+    # the mouth fallen open: the moustache over it, the dark of it, the teeth, the lip
+    b.poly(ribbon([H((-104, 46)), H((-92, 49)), H((-80, 50))], 2.2, lambda t: v_cut(t, 0.3, 0.6)), BONE)
+    for j, tx in enumerate((-87, -82, -77.5)):
+        b.poly([H((tx - 2, 52)), H((tx + 2, 52)), H((tx + 1.2, 58 - j)), H((tx - 1.2, 58.5 - j))], BONE)
+    b.poly(ribbon([H((-96, 70)), H((-86, 69)), H((-76, 64))], 2.0, lambda t: v_cut(t, 0.4, 0.6)), BONE)
     # the socket: red, torn, in the notch under the brow; the blood down the cheek
     sock = [H(p) for p in poly_pts((-86, -26), 12, 9, 14, seed=650, jag=0.3)]
     b.poly(sock, RED)
@@ -132,6 +164,48 @@ def head(b):
     b.dot(*H((-60, 172)), 2.2, RED)
     # the crown slipping forward over the brow, the stone red
     crown(b, CROWN_AT, 1.6, BOW + 0.45, seed=660)
+
+
+def neck(b, r):
+    """The neck under the jaw: the noose biting into it, the rope's lay cut across it;
+    the flesh creased and bulging over it; the cords standing under it down to the
+    collar; the collar's fold."""
+    # the noose: a thick band round the neck under the jaw, up behind it to the knot
+    band = [H((-40, 118)), H((-14, 110)), H((12, 96)), H((26, 78)), H((24, 64))]
+    b.poly(ribbon(band, 15, lambda t: 1.0, seed=690), INK)
+    for j in range(13):
+        u = (j + 0.5) / 13
+        p, q = lerp_pts(band, u)
+        nx_, ny_ = -q[1], q[0]
+        b.poly(ribbon([(p[0] - nx_ * 6 - q[0] * 2, p[1] - ny_ * 6 - q[1] * 2), (p[0] + nx_ * 6 + q[0] * 3, p[1] + ny_ * 6 + q[1] * 3)],
+                      2.2, lambda t: v_cut(t, 0.4, 0.5), seed=691 + j), BONE)
+    # the flesh pinched over it and under it: short bowed creases
+    for j in range(5):
+        u = 0.1 + j * 0.16
+        p, q = lerp_pts(band, u)
+        nx_, ny_ = -q[1], q[0]
+        for side, d in ((-1, 12), (1, 12)):
+            c = (p[0] + nx_ * d * side, p[1] + ny_ * d * side)
+            b.poly(ribbon([(c[0] - q[0] * 9, c[1] - q[1] * 9), (c[0] + nx_ * 2 * side, c[1] + ny_ * 2 * side), (c[0] + q[0] * 9, c[1] + q[1] * 9)],
+                          1.6, lambda t: v_cut(t, 0.5, 0.6), seed=710 + j * 2 + side), BONE)
+    # the cords of the neck: long slivers from under the noose down to the collar
+    for j, (p0, p1, w) in enumerate((((-10, 132), (-30, 236), 3.6), ((14, 120), (6, 240), 2.6), ((40, 116), (52, 230), 2.0), ((70, 140), (92, 220), 1.6))):
+        b.poly(ribbon(bend(H(p0), H(p1), r.uniform(-4, 4), 10), w, lambda t: v_cut(t, 0.3, 0.6), seed=720 + j), BONE)
+    # the throat's hollow and the collar's fold over the ermine
+    b.poly(ribbon([(628, 528), (660, 512), (700, 508), (744, 516)], 2.4, lambda t: v_cut(t, 0.5, 0.6), seed=730), BONE)
+    b.poly(ribbon([(612, 540), (650, 526), (704, 522), (770, 534)], 1.4, knife, seed=731), BONE)
+
+
+def lerp_pts(pts, u):
+    """The point a fraction u along a polyline, and the unit way along it there."""
+    d = [math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1)]
+    s = u * sum(d)
+    for i, di in enumerate(d):
+        if s <= di or i == len(d) - 1:
+            t = s / di
+            a, c = pts[i], pts[i + 1]
+            return (lerp(a[0], c[0], t), lerp(a[1], c[1], t)), ((c[0] - a[0]) / di, (c[1] - a[1]) / di)
+        s -= di
 
 
 # ------------------------------------------------------------------ the crow with the eye
