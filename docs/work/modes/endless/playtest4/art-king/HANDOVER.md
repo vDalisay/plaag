@@ -2,14 +2,15 @@
 
 Branch `playtest4-art-king`. Only drawing changed; moves, damage, sizes and timing are as they were.
 
-Sheets here: `king_before.jpg`, `king_after.jpg`, `tide_wave.jpg` (30 right; 30 at the reader; 30 away; 100 right, at, away; 400; 1,000: rise, roll, thrown over, broken, lying), `tide_hellmouth_calm.jpg` (Hellmouth 34 m, the wave at 400 and 1,000; below, reduced motion), `press_before_after.jpg`.
+Sheets here: `king_before.jpg`, `king_after.jpg`, `tide_wave.jpg` (30 right; 30 at the reader; 30 away; 100 right, at, away; 400; 1,000: rise, roll, thrown over, broken, lying), `tide_lip_splash.jpg` (third pass, the last word on lip and splash: 100 and 400 from the side at 34 m, 1,000 from the side at 70, away twice, the Colony still near 1,000 there), `tide_hellmouth_calm.jpg` (Hellmouth 34 m, the wave at 400 and 1,000; below, reduced motion), `press_before_after.jpg`.
 
 ## What was cut
 
 - **The Maw King** (`king_meshes.gd`, `king.gd`). One black sack of fur with one huge thing: the mouth, red in four cuts with bone teeth. He grows from a swollen rat (1.1) to the king (5.6) by the same mesh, its gut, mane, skull and jaw opening with his bulk. Small yellow crown, red rim kept, rings and swipes print under him so that nothing lies over his face. 12 fps poses for leap, sweep, bellow, retch, devour, hit and collapse. About 5,200 and 2,070 triangles.
 - **His end.** `plates.gd` holds the page 1.25 s for the king's collapse; he falls on his back and his stitched belly is seen.
 - **His plate and leaves** (`picker/src/rats.py`, `picker_cuts.gd`): a front-on, open-mawed sovereign and crown.
-- **The Living Tide**, second pass after the Director's review (`tide_meshes.gd`, `tide_figures.gd`). A wave is named by its profile, so the page always sees it: a relief of the old woodcut wave (hook, hollow under the lip, six flow cuts up its face, tongues and runners behind) stands on the ground it sweeps, its foot at the near edge, and curls the way it rolls. Lip, crest and foam are rats with bone teeth and red eyes. Up the page it shows its back: cuts from foot to crest, spines, tails, the crest's edge. Broken it is ten arches of rats and fourteen small ones with street between them. 13 drawings from the side, 10 from behind, each mirrored, about 8,700 triangles each; a crest that follows prints behind the one before it. Roll, timings, hit shapes and the runners are as they were; people carried lie in the body of it (at most seven).
+- **The Living Tide**, second pass after the Director's review (`tide_meshes.gd`, `tide_figures.gd`). A wave is named by its profile, so the page always sees it: a relief of the old woodcut wave (hook, hollow under the lip, six flow cuts up its face, tongues and runners behind) stands on the ground it sweeps, its foot at the near edge, and curls the way it rolls. Lip, crest and foam are rats with bone teeth and red eyes. Up the page it shows its back: cuts from foot to crest, spines, tails, the crest's edge. 13 drawings from the side, 10 from behind, each mirrored, about 8,700 triangles each; a crest that follows prints behind the one before it. Roll, timings, hit shapes and the runners are as they were; people carried lie in the body of it (at most seven).
+- **Its lip and its splash, third pass.** The lip ends in four whole rats (`_tumbler`): a great one, 1.8 long to about 0.8 high, two beside it, one below; the black behind is the wave's. Broken it is fourteen whole rats thrown out low along the ground, the greatest in the middle, tails back, over a torn bone line. One `_rat` is cut for all. 8,775 triangles (8,705 before), the same batches. `tide_wave.jpg` and the lower row of `tide_hellmouth_calm.jpg` still show the second pass there.
 - **The Press** (`press.gd`). A rank of small black backs; one in seven is great and the line swells to its greatest in the middle. Its mouths are open before the line shuts.
 
 ## Hooks in files other lanes may be in
@@ -37,7 +38,8 @@ Reduced motion: the tide's fur does not shake (`calm`), the king's poses hold; l
 
 - Rolling at the reader or away, the wave curls to one side while it travels down or up the page. Its feet stand where the front is; it is a sign of a wave more than a view of one.
 - The picture is as tall on the page as the footprint is wide: at 1,000 Adults it covers about a third of the view at 70 m, and the great lip reaches past the front by half the hook.
-- Broken and rolling away, the arches stand up like fingers; they were lowered to 0.55 (after `tide_wave.jpg` row 12). A diagonal roll tips the foot line.
+- Broken and rolling away from the reader the rats still stand rather tall on the page (the ground is sheared up it); from the side they lie flat. A diagonal roll tips the foot line.
+- In the film's rising drawing two tails looked like horns on the crest; they were taken off the crest afterwards and seen in the previewer only.
 - Black is about 69 % in the previewer, not 60-65. Camera distances in the films are asked for; the game may hold it nearer.
 - The second pass was not profiled again; the mesh count is 46 against 26, one to three drawn at once, as before.
 - The king's bone prints somewhat grey beyond 34 m. Its ink outline was thinned (0.009) and looks better in the last film.

@@ -9,7 +9,7 @@ open(HERE+'/tide_tmp.gd','w',encoding='utf-8').write(src)
 ns=gd_ns=load(HERE+'/tide_tmp.gd')
 D=ns['DRAWINGS']
 def basis(hx,hz,w,h,flat):          # as tide_figures.gd _stand()
-    if flat: return Basis(V(-hz,0,hx)*(w/3.7), V(0,1,-.62)*(h*1.15), V(-hx,0,-hz)*h), V()
+    if flat: return Basis(V(-hz,0,hx)*(w/3.7), V(0,1,-.62)*(h*1.15*(1-.45*max(0,-hz))), V(-hx,0,-hz)*h), V()
     n=V(0,.88,.47)
     if abs(hx)>=.5:
         m=1 if hx>0 else -1
