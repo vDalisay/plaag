@@ -65,6 +65,15 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	_drawn[key] = poses
 
 
+## The one pool starts again before the next drawing of the page.
+func restart(key: String) -> void:
+	_counts[key] = 0
+
+
+func holds(key: String) -> bool:
+	return _pools.has(key)
+
+
 func begin() -> void:
 	for key: String in _counts:
 		_counts[key] = 0

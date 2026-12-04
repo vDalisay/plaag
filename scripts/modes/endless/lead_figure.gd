@@ -7,6 +7,7 @@ extends Node3D
 ## chain_marks.gd's.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
+const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
 const MASK := preload("res://shaders/ink/lead_mask.gdshader")
 const LINE := preload("res://shaders/ink/lead_outline.gdshader")
 const COAT := {"fur": Rats.INK, "cut": Rats.BONE, "girth": 1.04, "long": 1.0, "nicks": 0.75}
@@ -43,7 +44,7 @@ static func attach(to: Node3D, ink: Node) -> Node3D:
 	var figure := new()
 	figure.name = "Figure"
 	figure.lead = to
-	for pose: Dictionary in Rats.beast_poses():
+	for pose: Dictionary in Rats.beast_poses() + Moves.LEAD_POSES:
 		var mesh := Rats.rat(ink, pose, COAT, true, true, 0.035, LIFT)
 		for surface in mesh.get_surface_count():
 			var m := mesh.surface_get_material(surface) as ShaderMaterial
@@ -146,6 +147,10 @@ func _pose(delta: float) -> void:
 		pose = 2
 		tilt.z = 2.2
 		lift = 0.30
+	elif lead.movement and lead.movement.art.pose >= 0:
+		# Its moves come after every other drawing it has.
+		pose = _poses.size() - Moves.LEAD_POSES.size() + lead.movement.art.pose
+		tilt.x = lead.movement.art.tilt
 	elif lead._recoil != INF:
 		pose = CROUCH
 	elif lead._lunge_t < lead.LUNGE_OUT:
@@ -175,4 +180,4 @@ func _pose(delta: float) -> void:
 		_shown.show()
 	var at := Transform3D(Basis.from_euler(tilt) * Basis(Vector3.UP, turn), Vector3.UP * lift)
 	_shown.transform = at
-	head.position = at * ([Vector3(0, 0.50, -0.50), Vector3(0, 0.46, -0.58), Vector3(0, 0.48, -0.70), Vector3(0, 0.44, -0.58), Vector3(0, 0.42, -0.50), Vector3(0, 0.62, -0.60), Vector3(0, 0.40, -0.62), Vector3(0, 0.92, -0.26), Vector3(0, 0.95, -0.3)][pose] as Vector3)
+	head.position = at * (([Vector3(0, 0.50, -0.50), Vector3(0, 0.46, -0.58), Vector3(0, 0.48, -0.70), Vector3(0, 0.44, -0.58), Vector3(0, 0.42, -0.50), Vector3(0, 0.62, -0.60), Vector3(0, 0.40, -0.62), Vector3(0, 0.92, -0.26), Vector3(0, 0.95, -0.3)] + Moves.HEADS)[pose] as Vector3)

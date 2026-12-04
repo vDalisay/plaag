@@ -8,6 +8,8 @@ extends Node3D
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Meshes := preload("res://scripts/modes/endless/rite_meshes.gd")
+const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
+const Art := preload("res://scripts/modes/endless/site_art.gd")
 const Sign := preload("res://scripts/modes/endless/rite_sign.gd")
 const Forsaking := preload("res://scripts/modes/endless/forsaking.gd")
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
@@ -64,7 +66,6 @@ class Site extends RefCounted:
 	var enter := false
 	var failure := ""
 	var landed := 0
-	var fire: MeshInstance3D
 	var price := 0
 	var thrown := 0
 	var state := "stands"        # stands, failed, pays, reward, takes, gone
@@ -96,6 +97,7 @@ var lead: Node3D
 var colony: Node
 var marks: Control = preload("res://scripts/modes/endless/rite_marks.gd").new()
 var figures: Node3D
+var art := Art.new()
 var dice := RandomNumberGenerator.new()
 var sites: Array[Site] = []
 var trophies: Array[Trophy] = []
@@ -135,34 +137,26 @@ func setup(owner_scene: Node) -> void:
 		return
 	figures = Figures.new()
 	add_child(figures)
-	for family: String in Meshes.FAMILIES:
-		figures.pool("landmark/" + family, Meshes.landmark(figures, family), 3, true)
-	figures.pool("altar", Meshes.altar(figures), 3, true)
-	figures.pool("pyre", Meshes.pyre(figures), 3, true)
-	figures.pool("ruin", Meshes.ruin(figures), 8, true)
-	figures.pool("stake", Meshes.stake(figures), 15)
+	art.setup(self, figures)
 	figures.pool("pole", Meshes.pole(figures), 12)
-	figures.pool("body", Meshes.dead(figures), 104)
-	figures.pool("offering_cloth", Meshes.offering_cloth(figures), 40)
-	for k in Rats.RUN.size():
-		var body := Rats.little(figures, Rats.RUN[k], 1.0)
+	for k in Rats.RUN.size() + Moves.PACK_POSES.size():
+		var leaps := k >= Rats.RUN.size()
+		var body := Rats.little(figures, Moves.PACK_POSES[k - Rats.RUN.size()] if leaps else Rats.RUN[k], 1.0)
 		for surface in body.get_surface_count():
 			var ink: ShaderMaterial = body.surface_get_material(surface)
-			ink.set_shader_parameter("window_radius", 0.0)
-			ink.set_shader_parameter("lift", 1.6)
-			if ink.next_pass:
-				ink.next_pass.set_shader_parameter("lift", 1.6)
-				ink.next_pass.set_shader_parameter("window_radius", 0.0)
-		figures.pool("offering%d" % k, body, 40)
-	for k in 2:
-		figures.pool("candle%d" % k, Meshes.candle(figures, k), 12)
-	for k in 3:
-		Sign.fire(k)
+			while ink:
+				ink.set_shader_parameter("window_radius", 0.0)
+				ink.set_shader_parameter("lift", 7.0 if leaps else 1.6)
+				if leaps and ink.next_pass == null:
+					ink.set_shader_parameter("rim_width", 0.11)
+				ink = ink.next_pass
+		figures.pool("leaper%d" % (k - Rats.RUN.size()) if leaps else "offering%d" % k, body, 16 if leaps else 40)
 	for family: String in scene.lean.families:
 		for shape in ["landmark", "altar"]:
 			var print_ := Sign.print_of(shape, family, Sign.emblem_of(family))
 			figures.pool("broken/" + shape + family, Meshes.broken_board(figures, print_), 8)
-	figures.pool("broken/bonfire", Meshes.broken_board(figures, Sign.print_of("bonfire", "", BONFIRE)), 8)
+	for shape in ["bonfire", "gallows"]:
+		figures.pool("broken/" + shape, Meshes.broken_board(figures, Sign.print_of(shape, "", BONFIRE)), 8)
 
 
 func _exit_tree() -> void:
@@ -171,6 +165,7 @@ func _exit_tree() -> void:
 		s.band = null
 	for t in trophies:
 		t.band = null
+	Art.Plates.rest()
 
 
 # ------------------------------------------------------------------ the places
@@ -204,7 +199,7 @@ func reward_print(reason: String, about: String) -> Dictionary:
 		var family: String = scene.perks[about].archetype
 		return {"board": Sign.print_of("trophy", about, Emblems.EMBLEMS.get(about, Sign.emblem_of(family)))}
 	if reason == "Landmark":
-		return {"board": Sign.print_of("landmark", about, Sign.emblem_of(about))}
+		return {"board": Sign.print_of("prize", about, Sign.emblem_of(about))}
 	return {}
 
 
@@ -250,13 +245,7 @@ func reserve(kind: String, heading := Vector3.ZERO) -> Site:
 	if kind == "landmark":
 		scene.unvisited[best] = true
 	if figures:
-		if kind == "bonfire":
-			s.fire = Sign.new(Sign.fire(0))
-			s.fire.size = 4.7
-			s.fire.hide()
-			add_child(s.fire)
-		var board := "trophy" if kind == "gallows" else kind
-		s.sign_ = Sign.new(Sign.print_of(board, s.family, Sign.emblem_of(s.family) if s.family != "" else BONFIRE))
+		s.sign_ = Sign.new(Sign.print_of(kind, s.family, Sign.emblem_of(s.family) if s.family != "" else BONFIRE))
 		s.sign_.size = 3.0 if kind == "landmark" else 2.7
 		s.sign_.hide()
 		add_child(s.sign_)
@@ -320,8 +309,6 @@ func _remove(s: Site) -> void:
 	sites.erase(s)
 	if s.sign_:
 		s.sign_.queue_free()
-	if s.fire:
-		s.fire.queue_free()
 
 
 func _done(s: Site) -> void:
@@ -632,7 +619,7 @@ func _draw_offerings(s: Site, calm: bool) -> void:
 			var facing := Basis.looking_at(towards) if towards.length_squared() > 0.001 else Basis.IDENTITY
 			var carrier := Transform3D(facing.scaled(Vector3.ONE * 1.25), colony.sim.rat_position(rat.id) + Vector3.UP * 0.48)
 			figures.place("offering%d" % (floori(rat.time * 12.0) % 4), carrier)
-			figures.place("offering_cloth", carrier)
+			_veil(carrier)
 			if not marks.offering_heads.has(side):
 				marks.offering_heads[side] = carrier.origin
 			continue
@@ -644,9 +631,14 @@ func _draw_offerings(s: Site, calm: bool) -> void:
 		var pose := Basis.looking_at(forward) * Basis(Vector3.RIGHT, lerpf(0.38, -0.22, u))
 		var lifted := Transform3D(pose.scaled(Vector3.ONE * 1.25), at)
 		figures.place("offering%d" % (int(u * 6.0) % 4), lifted)
-		figures.place("offering_cloth", lifted)
+		_veil(lifted)
 		if not marks.offering_heads.has(side):
 			marks.offering_heads[side] = at
+
+
+func _veil(over: Transform3D) -> void:
+	if figures.holds("veil"):
+		figures.place("veil", over)
 
 
 ## Perks of a family an Altar could give now.
@@ -992,6 +984,7 @@ func _draw(delta: float) -> void:
 	if camera == null:
 		return
 	figures.begin()
+	art.begin(camera)
 	marks.offering_heads.clear()
 	movement.show_travel(figures)
 	RenderingServer.global_shader_parameter_set(&"endless_lead_at", lead.position + Vector3.UP * lead._visual.position.y)
@@ -1004,22 +997,22 @@ func _draw(delta: float) -> void:
 		var falls := s.state == "gone" and s.kind != "bonfire" and s.left > 0.62 and not calm
 		if s.sign_:
 			s.sign_.visible = near_it and (s.state != "gone" or falls)
-		if s.fire:
-			s.fire.visible = near_it and s.state in ["reward", "takes", "gone"]
-			if s.fire.visible:
-				_draw_fire(s, camera, beat, calm)
+			art.board(s)
 		if not near_it:
 			continue
-		var tall := _draw_site(s, beat, calm)
+		var tall := art.site(s, beat, calm)
 		if s.sign_ and s.sign_.visible:
-			s.sign_.fill = s.progress
+			s.sign_.fill = 0.0 if s.state in ["reward", "takes"] else s.progress
 			if s.state in ["reward", "takes"]:
+				# Pulled off the street, swinging, then two drawings of it held up.
 				var rise := 1.0 if calm else clampf(floorf((0.6 - s.left) * 12.0) / 7.0, 0.0, 1.0)
-				s.sign_.stand(s.prize + Vector3.UP * (0.25 + 1.3 * zoom * rise), camera, zoom)
+				var hop := 0.0 if calm or rise < 1.0 else 0.10 * float((beat / 4) % 2)
+				var sway := 0.0 if calm else 0.35 * (1.0 - rise) + (0.04 if (beat / 4) % 2 else -0.03)
+				s.sign_.stand(s.prize + Vector3.UP * (0.25 + 1.5 * zoom * rise + hop), camera, zoom * lerpf(0.55, 1.12, rise), sway)
 				continue
 			# Smaller while the Lead Rat is where it hangs.
 			var clear := smoothstep(2.0, 5.5, lead.position.distance_to(s.at + Vector3(0, 0, -3.6)))
-			var board_at := s.at + Vector3(-3.1 if s.kind == "bonfire" else -1.65, tall + 0.5 * zoom, -2.8 * zoom)
+			var board_at := s.at + Vector3(-4.3 * art._skies, tall + 0.3 * zoom, -2.4 * zoom)
 			var scale_ := zoom * lerpf(0.68, 1.0, clear)
 			if falls:
 				var step_ := mini(6, floori((1.2 - s.left) * 12.0))
@@ -1028,16 +1021,16 @@ func _draw(delta: float) -> void:
 				s.sign_.stand(board_at, camera, scale_ * (1.0 - 0.37 * drop), -0.95 * drop)
 				toppling.append(s.cell)
 			else:
-				s.sign_.stand(board_at, camera, scale_)
-			figures.bar("pole", s.at + Vector3(-2.2, 0, -2.0), board_at, 0.17)
+				s.sign_.stand(board_at, camera, scale_, 0.42 if s.state == "failed" else 0.0)
+			figures.bar("pole", s.at + Vector3(-3.7 * art._skies, 0, -1.8), board_at, 0.17)
 	for cell: Vector2i in scene.chunks:
 		if not ruins.has(cell):
 			continue
 		var place: Vector3 = ruins[cell][1]
-		if crowd.in_sight(place, 6.0) and not _burning(cell):
-			var resting := Transform3D(Basis(Vector3.UP, 0.27 * (cell.x % 5)), place)
-			figures.place("ruin", resting)
-			if not toppling.has(cell) and ruins[cell][2] != "gallows":
+		if crowd.in_sight(place, 8.0) and not _burning(cell):
+			var resting := Transform3D(Basis(Vector3.UP, 0.27 * (cell.x % 5)), place + Vector3(-2.6, 0, 1.4))
+			art.ruin(cell, ruins[cell])
+			if not toppling.has(cell):
 				figures.place("broken/" + str(ruins[cell][2]) + str(ruins[cell][0]), resting)
 	for t in trophies:
 		_draw_trophy(t, camera, lerpf(1.0, zoom, 0.7), beat, calm)
@@ -1049,21 +1042,24 @@ func _draw(delta: float) -> void:
 			_thrown.remove_at(i)
 			continue
 		var u := floorf(f.t * 12.0) / 7.44
-		var at: Vector3 = (f.from as Vector3).lerp(_heaped(f.site, f.k).origin, u) + Vector3.UP * sin(u * PI) * (1.0 if calm else 3.2)
-		figures.place("body", Transform3D(Basis.from_euler(Vector3(-1.3 if calm else u * 7.0, f.k * 1.3, 1.2)).scaled(Vector3.ONE * 0.72), at))
+		var at: Vector3 = (f.from as Vector3).lerp(art._heaped(f.site, f.k).origin, u) + Vector3.UP * sin(u * PI) * (1.0 if calm else 3.2)
+		art.figures_body(Transform3D(Basis.from_euler(Vector3(-1.3 if calm else u * 7.0, f.k * 1.3, 1.2)).scaled(Vector3.ONE * 0.85), at), f.k)
 	figures.finish()
 
 
-## At its held half-time pose the existing wave crest lies at 79% of its radius.
 func _process(_delta: float) -> void:
-	if not figures or sites.is_empty() or scene.director.has_ended():
+	if not figures:
+		return
+	art.turn()
+	movement.art.follow(movement, figures)
+	if sites.is_empty() or scene.director.has_ended():
 		return
 	var vfx := InkEffects.get_vfx(get_tree())
 	if vfx == null:
 		return
 	for s in sites:
-		if s.state in ["stands", "failed", "pays"] and crowd.in_sight(s.at, RADIUS[s.kind]):
-			vfx.areas.hold(vfx.Areas.Kind.WAVE, s.at, float(RADIUS[s.kind]) / 0.79, Woodcut.BONE_COLOR)
+		if s.state in ["stands", "failed", "pays"] and crowd.in_sight(s.at, RADIUS[s.kind] + 1.0):
+			art.yards(vfx, s)
 
 
 func rarity(s: Site) -> String:
@@ -1107,73 +1103,9 @@ func quest_line() -> String:
 
 func _burning(cell: Vector2i) -> bool:
 	for s in sites:
-		if s.cell == cell and s.kind == "bonfire":
+		if s.cell == cell and (s.kind == "bonfire" or art.falling(s)):
 			return true
 	return false
-
-
-## How tall it stands.
-func _draw_site(s: Site, beat: int, calm: bool) -> float:
-	match s.kind:
-		"gallows":
-			if s.state != "gone":
-				var cross := s.at + Vector3.UP * 3.8
-				for x in [-1.4, 1.4]:
-					figures.bar("pole", s.at + Vector3.RIGHT * x, cross + Vector3.RIGHT * x, 0.35)
-				figures.bar("pole", cross - Vector3.RIGHT * 1.8, cross + Vector3.RIGHT * 1.8, 0.42)
-				figures.place("body", Transform3D(Basis.IDENTITY, cross - Vector3.UP * 1.8))
-			return 3.8
-		"landmark":
-			if s.state in ["reward", "gone"]:
-				return 3.0
-			var key := "landmark/" + s.family
-			figures.place(key if Meshes.FAMILIES.has(s.family) else "landmark/Glutton", Transform3D(Basis.IDENTITY, s.at))
-			for k in ceili((1.0 - s.progress) * 5.0):
-				var a := -2.4 + k * 1.2
-				var wave := 0.0 if calm else 0.14 * float((beat / 3 + k) % 2)
-				figures.place("stake", Transform3D(Basis(Vector3.RIGHT, -0.55) * Basis(Vector3.BACK, 0.06 * (k - 2)) * Basis(Vector3.UP, wave), s.at + Vector3(sin(a) * 3.1, 0, cos(a) * 2.2)))
-			return 3.3
-		"altar":
-			if s.state == "gone":
-				return 2.6
-			figures.place("altar", Transform3D(Basis.IDENTITY, s.at))
-			if s.state == "pays":
-				_draw_offerings(s, calm)
-			for k in (4 if s.state != "stands" else floori(s.progress * 4.99)):
-				figures.place("candle%d" % (0 if calm else (beat / 2 + k) % 2), Transform3D(Basis.from_scale(Vector3.ONE * 1.5), s.at + Meshes.CANDLES[k]))
-			return 2.6
-	figures.place("pyre", Transform3D(Basis.IDENTITY, s.at))
-	for k in s.landed:
-		figures.place("body", _heaped(s, k + 1))
-	return 3.4
-
-
-func _draw_fire(s: Site, camera: Camera3D, beat: int, calm: bool) -> void:
-	var drawing := 0 if calm else (beat / 2) % 3
-	var print_ := Sign.fire(drawing)
-	if s.fire.texture != print_:
-		s.fire.texture = print_
-		s.fire.material_override.set_shader_parameter("board", print_)
-	var size_ := 1.0
-	if s.state == "lit":
-		size_ = clampf(floorf((1.0 - s.left) * 5.0) / 5.0, 0.3, 1.0)
-	elif s.state == "gone":
-		size_ = clampf(ceilf(s.left) / 6.0, 0.24, 1.0)
-	var foot := s.at + Vector3(0.13, 1.1, -0.4)
-	s.fire.stand(foot + camera.global_basis.y * (1.84 * size_), camera, size_)
-
-
-func _heaped(s: Site, k: int) -> Transform3D:
-	var n := (k - 1) % PYRE_BODIES
-	if n == 0:
-		# The first victim slumps against the stake. Later bodies bank around it.
-		return Transform3D(Basis(Vector3.BACK, -0.23) * Basis(Vector3.RIGHT, -0.45), s.at + Vector3(0.12, 0.65, -0.55))
-	var layer := (n - 1) / 5
-	var a := n * 2.399963
-	var r := 1.86 - 0.36 * layer
-	var foot := s.at + Vector3(cos(a) * r, 0.30 + 0.48 * layer, sin(a) * r * 0.82)
-	var lie := Basis(Vector3.UP, -a - 0.9 + 0.24 * (n % 3)) * Basis(Vector3.RIGHT, -1.25 - 0.16 * (n % 3))
-	return Transform3D(lie.scaled(Vector3.ONE * 0.92), foot)
 
 
 func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: bool) -> void:

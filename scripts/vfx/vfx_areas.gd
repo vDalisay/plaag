@@ -20,7 +20,7 @@ const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const SHADER := preload("res://shaders/vfx_area.gdshader")
 
-enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM }
+enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM, SPILL, GNASH, YARD }
 
 const CAP_MARKS := 72
 const CAP_CUTS := 48
@@ -206,9 +206,10 @@ func _solid_ink(kind: int, r: float, half: float) -> float:
 	return 0.2 * r * r
 
 
-## A standing mark for this frame only.
-func hold(kind: Kind, pos: Vector3, radius: float, ink := RED) -> void:
-	_held.append([kind, pos, radius, ink])
+## A standing mark for this frame only. A YARD: `along` is how much of it is done
+## (under 0 it was lost), `style` the fence it stands in.
+func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, style := 0) -> void:
+	_held.append([kind, pos, radius, ink, along, style * PI / 8.0])
 
 
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
@@ -261,7 +262,7 @@ func _run(s: Sheet, dt: float) -> void:
 			shown = mini(shown, maxi(0, s.cap - _held.size()))
 		for h in _held:
 			if shown < s.cap:
-				_write(s, shown, h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], 0.0, 0.5, 0.3, h[3])
+				_write(s, shown, h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3])
 				shown += 1
 	s.mm.visible_instance_count = shown
 

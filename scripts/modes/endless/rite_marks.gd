@@ -25,10 +25,10 @@ func _draw() -> void:
 	var u := size.y / 720.0
 	for side: float in offering_heads:
 		var foot := local * cam.unproject_position(offering_heads[side])
-		var scale_ := 0.50 * u
-		var box := Woodcut.size("rat") * scale_
+		var scale_ := 0.56 * u
+		var box := Woodcut.size("offering") * scale_
 		var at := foot + Vector2(-box.x if side < 0.0 else 0.0, -box.y - 7.0 * u)
-		Woodcut.draw(self, "rat", at, scale_)
+		Woodcut.draw(self, "offering", at, scale_)
 	var words: String = rites.quest_line()
 	if words != "":
 		var font := UiKit.display_font()

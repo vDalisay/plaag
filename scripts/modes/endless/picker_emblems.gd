@@ -21,6 +21,12 @@ const RED_LIT := "#c4432f"
 
 ## id -> [motif, x, y, scale, rotation, flipped]... in the window's 100 units.
 const EMBLEMS := {
+	"move_scurry": [["move_scurry", 50, 50, 1.0]],
+	"move_burrow": [["move_burrow", 50, 50, 1.0]],
+	"move_rooftop": [["move_rooftop", 50, 50, 1.0]],
+	"move_swing": [["move_swing", 50, 50, 1.0]],
+	"move_swap": [["move_swap", 50, 50, 1.0]],
+	"move_leap": [["move_leap", 50, 50, 1.0]],
 	"cannibal": [["maw", 42, 43, 0.85], ["pup", 76, 73, 0.49]],
 	"pounce": [["speed", 26, 28, 0.46, -28], ["rat_run", 55, 40, 0.75, 25], ["cracked", 68, 82, 0.48]],
 	"belly": [["ribs", 50, 44, 0.89], ["pup", 49, 62, 0.44]],
