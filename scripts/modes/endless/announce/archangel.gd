@@ -8,7 +8,7 @@ const TEAR := 2.9
 const STILL := 2.6
 const GAZE := 2.3
 const MIDDLE := Vector2(0, 306)
-const SLATS := 8
+const SLATS := 14
 ## Each pair: when it goes, the folded fan, the open fan (degrees), how long, where from.
 const WINGS := [
 	[1.10, 70.0, 92.0, 38.0, 80.0, 300.0, Vector2(24, 350)],
@@ -226,4 +226,4 @@ static func away(i: int, t: float, _half: float) -> Transform2D:
 	var u := floorf((t - TEAR) * 12.0 + 1.01) / 12.0 / (END - TEAR)
 	var up := -1.0 if i < SLATS else 1.0
 	var off := absf((i % SLATS) + 0.5 - SLATS * 0.5) / (SLATS * 0.5)
-	return Transform2D(0.0, Vector2(0, up * 560.0 * maxf(0.0, u * 1.5 - off * 0.62)))
+	return Transform2D(0.0, Vector2(0, up * 560.0 * maxf(0.0, u * 1.5 - off * off * 0.7)))

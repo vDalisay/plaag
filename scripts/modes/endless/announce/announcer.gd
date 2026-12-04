@@ -331,6 +331,8 @@ func _draw() -> void:
 				at.append(place * p)
 				uv.append(Vector2((p.x + _half) / (_half * 2.0), p.y / 720.0))
 			draw_colored_polygon(at, Color.WHITE, uv, view)
+			if moves[i] == Transform2D.IDENTITY:
+				continue
 			at.append(at[0])
 			draw_polyline(at, Color(0.98, 0.965, 0.918), 3.0 * k)
 	if calm or _t < _art.TEAR:
@@ -345,7 +347,7 @@ func _draw_mark(k: float) -> void:
 	var key := UiKit.prompt(SKIP)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x
 	var key_wide := maxf(font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x + 12.0 * k, 24.0 * k)
-	var base := Vector2(size.x - 30.0 * k, size.y - 24.0 * k)
+	var base := Vector2(size.x - 30.0 * k, 37.0 * k)
 	var ink := Color(Emblems.INK)
 	var white := Color(0.98, 0.965, 0.918)
 	var box := Rect2(base + Vector2(-19.0 * k, -17.0 * k), Vector2(19, 19) * k)
@@ -354,8 +356,8 @@ func _draw_mark(k: float) -> void:
 	# Black wood left standing under it, its edge as it broke.
 	var slab := PackedVector2Array()
 	for i in 13:
-		slab.append(Vector2(lerpf(_mark.position.x, size.x + 8.0, i / 12.0), _mark.position.y - 5.0 * k * Cutter.roll(i, 4.0)))
-	slab.append_array(PackedVector2Array([Vector2(size.x + 8.0, size.y + 8.0), Vector2(_mark.position.x - 14.0 * k, size.y + 8.0)]))
+		slab.append(Vector2(lerpf(_mark.position.x, size.x + 8.0, i / 12.0), _mark.end.y + 5.0 * k * Cutter.roll(i, 4.0)))
+	slab.append_array(PackedVector2Array([Vector2(size.x + 8.0, -8.0), Vector2(_mark.position.x - 14.0 * k, -8.0)]))
 	draw_colored_polygon(slab, ink)
 	var cap := PackedVector2Array([Vector2(left, base.y - 18.0 * k), Vector2(left + key_wide, base.y - 19.0 * k), Vector2(left + key_wide + 1.0 * k, base.y + 2.0 * k), Vector2(left - 1.0 * k, base.y + 3.0 * k)])
 	draw_colored_polygon(cap, white)
