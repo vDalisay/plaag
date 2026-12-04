@@ -78,7 +78,22 @@ The user's words: "In addition to the implementation feedback i gave u I want yo
 | Lane | Who | What | Branch, worktree |
 |---|---|---|---|
 | MENUS | Opus | title and ESC | `playtest4-menus`, plaag-town |
-| NEST | Opus | the Nest and its upgrades | `playtest4-nest`, plaag-deep |
+| NEST | Opus | the Nest and its upgrades, then the colour | `playtest4-nest`, plaag-deep |
+
+## After the merge: the health mark, the Candle, the Blight meter, the Doctor
+
+The user, having seen the jaw, the knot and the flea: "I like the rat approach, Though I think it looks too complex in style. It should be way more simplistic as some sort of "icon" like style. Also, the candle doesn't really help us I think we can remove it. See if we can make the bottom exp bar move up on top and make it a bit more stylized. I was thinking a long candle that gets reduced but that doesnt make sense since its more of a number going up, but something like that. The plague doctor looks a bit goofy/too cartoonish in my opinion. should be sticking more to the grim/dark medieval lino style theme we have going on."
+
+- **Health mark.** The rat's head (the jaw) is kept and cut again as an icon: few bold shapes, read in a glance at 1280x720, still losing teeth as it is hit. The knot, the flea and the first marks are deleted.
+- **Candle.** Gone from the Endless HUD. The wait for the next Exterminator still runs, unseen; the announcement tells of the arrival.
+- **Blight meter.** Leaves the bottom and goes along the top, cut as a long woodcut thing that grows as Blight is taken, the way a candle burns down but the other way.
+- **Plague Doctor.** Drawn again grim: a dark medieval linocut, nothing cartoonish, in the street, the announcement and the portrait.
+
+| Lane | Who | What | Branch, worktree |
+|---|---|---|---|
+| HUD | Opus | health icon, Candle off, Blight meter on top | `playtest4-hud2`, plaag-p3-glutton |
+| DOCTOR | Opus | the Plague Doctor | `playtest4-doctor`, plaag-p3-all |
+
 ## Lanes
 
 Astra builds behaviour with what is already drawn (existing meshes, area marks, emblems) and lists what must be drawn in its handover under "Art needed", with pose names and sizes. Opus draws.
