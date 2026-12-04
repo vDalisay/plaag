@@ -23,8 +23,8 @@ The `godot-mcp` server runs its own Godot **4.6.1**, not the project's 4.6.3.
 
 ## Import
 
-- Import once after cloning, after creating a worktree and after adding assets, with no other engine jobs running: `& $env:GODOT_EXE --headless --path . --editor --import`.
-- The runner never imports, so it cannot race another import. A worktree may copy `.godot` from an imported checkout of the same commit instead of importing again.
+- Import once after cloning, after creating a worktree and after adding assets, with no other engine jobs running: `./tests/run_tests.ps1 -Check import -LockWaitSeconds 600`.
+- The explicit import route holds both slots. Ordinary checks never import. A worktree may copy `.godot` from an imported checkout of the same commit instead of importing again.
 - Folders Godot must not scan carry a `.gdignore`: `docs/`, `builds/` and the test-run output root. Keep one in any new folder of non-game files.
 
 ## Launch isolation

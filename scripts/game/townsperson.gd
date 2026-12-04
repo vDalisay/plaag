@@ -548,8 +548,11 @@ func _animate(delta: float, sick: bool, walking: bool) -> void:
 		lean += 0.35 * _slam_left / 0.25
 	if walking and (_mode == Mode.FLEE or _going_flee):
 		lean += 0.12
-	_visual.rotation = Vector3(lean, 0.0, sway)
-	_visual.position.y = lift
+	var pose_rotation := Vector3(lean, 0.0, sway)
+	if _visual.rotation != pose_rotation:
+		_visual.rotation = pose_rotation
+	if _visual.position.y != lift:
+		_visual.position.y = lift
 	if _shiver_left > 0.0:
 		_shiver_left = maxf(_shiver_left - delta, 0.0)
 		var f := ceilf(_shiver_left * InkStyle.POSE_RATE) / (InkStyle.POSE_RATE * SHIVER_TIME)

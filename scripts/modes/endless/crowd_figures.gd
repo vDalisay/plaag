@@ -32,7 +32,7 @@ var total_bodies := 0
 var _instances: Dictionary[MultiMesh, MultiMeshInstance3D] = {}
 var _live := {}                 # role -> MultiMesh
 var _bodies := {}               # role -> MultiMesh
-var _count := {}
+var _buffers: Dictionary[String, StreetPoseBuffer] = {}
 var _next := {}
 var lying_points := {}          # samples for the two halves of each trade's fallen pose
 var pose_lods := {}             # role -> index buffers, shared with the bled bodies
@@ -45,7 +45,10 @@ func _ready() -> void:
 		_bake(role, ROBED[role][0], ROBED[role][1])
 	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(3.3, 1.05, 0.85)], ["standard", _pole(4.4, 1.5, 2.2)], ["shout", _shout()], ["buboes", _buboes()]]:
 		_live[prop[0]] = _batch(prop[1], SICK if prop[0] == "buboes" else PROPS, prop[0] != "buboes", false)
-		_count[prop[0]] = 0
+	for key: String in _live:
+		var buffer := StreetPoseBuffer.new()
+		buffer.setup(_live[key])
+		_buffers[key] = buffer
 
 
 func _bake(role: String, model: String, cloth: Color) -> void:
@@ -158,7 +161,6 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 	rig.free()
 	_live[role] = _batch(mesh, LIVE, true, true)
 	_bodies[role] = _batch(mesh, BODIES, false, true)
-	_count[role] = 0
 	_next[role] = 0
 
 
@@ -322,32 +324,21 @@ func _flat(color: Color) -> StandardMaterial3D:
 
 
 func begin() -> void:
-	for role: String in _count:
-		_count[role] = 0
+	for key: String in _buffers:
+		_buffers[key].begin()
 
 
 func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float) -> bool:
-	var n: int = _count[role]
-	if n >= LIVE:
-		return false
-	var mm: MultiMesh = _live[role]
-	mm.set_instance_transform(n, xf)
-	mm.set_instance_custom_data(n, Color(pose, plague, seed_value, 0.0))
-	_count[role] = n + 1
-	return true
+	return _buffers[role].put(xf, Color(pose, plague, seed_value, 0.0))
 
 
 func draw_prop(kind: String, xf: Transform3D) -> void:
-	var n: int = _count[kind]
-	if n < (_live[kind] as MultiMesh).instance_count:
-		(_live[kind] as MultiMesh).set_instance_transform(n, xf)
-		_count[kind] = n + 1
+	_buffers[kind].put(xf)
 
 
 func finish() -> void:
-	for role: String in _count:
-		show_count(_live[role], _count[role])
-
+	for key: String in _buffers:
+		show_count(_live[key], _buffers[key].flush())
 
 func show_count(mm: MultiMesh, count: int) -> void:
 	if mm.visible_instance_count != count:

@@ -93,7 +93,7 @@ func add(shape: StringName, pos: Vector3, rot: float, size: float, life: float, 
 	if l.n < l.limit:
 		l.n += 1
 	else:
-		i = _oldest(l)
+		i = EffectSlots.oldest(l.age, l.life, l.n)
 	l.pos[i] = pos
 	l.yaw[i] = rot
 	l.size[i] = Vector3(size, 1.0, size * aspect)
@@ -103,7 +103,8 @@ func add(shape: StringName, pos: Vector3, rot: float, size: float, life: float, 
 	l.col[i] = color
 	l.mm.set_instance_color(i, color)
 	_write(l, i)
-	l.mm.visible_instance_count = l.n
+	if i == l.n - 1 and l.mm.visible_instance_count != l.n:
+		l.mm.visible_instance_count = l.n
 
 
 func update(dt: float) -> void:
@@ -154,16 +155,6 @@ func _move(l: Layer, from: int, to: int) -> void:
 	l.col[to] = l.col[from]
 	l.mm.set_instance_color(to, l.col[to])
 
-
-func _oldest(l: Layer) -> int:
-	var best := 0
-	var bf := -1.0
-	for i in l.n:
-		var f := l.age[i] / l.life[i]
-		if f > bf:
-			bf = f
-			best = i
-	return best
 
 
 ## Live marks (tests).

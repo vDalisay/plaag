@@ -150,6 +150,9 @@ var surge_targets: Array[Node3D] = []
 var _surge_refresh_left := 0.0
 ## Debug: seconds spent Surging and Surges begun this Round.
 var surge_time := 0.0
+var measure_native_step := false
+var native_step_total_us := 0
+var target_snapshot_total_us := 0
 var surges := 0
 var _dust_left := 0.0
 var _adult_mmi: MultiMeshInstance3D
@@ -158,8 +161,7 @@ var _bite_vfx_used := 0
 var _death_vfx_used := 0
 ## Infection handles persist across snapshots and leave with their component.
 var _folk_infs := {}
-var _folk_handles := PackedInt64Array()
-var _folk_positions := PackedVector3Array()
+var _targets := TownTargets.new()
 ## Houses the sim knows (Hidden in or Raided), sent to it each frame.
 var _sim_houses: Array[House] = []
 var _zones_sent := false
@@ -304,11 +306,17 @@ func step_sim(delta: float) -> void:
 	sim.set_lead(lead_position(), lead_velocity, max_speed, frenzy_mult())
 	_send_surge()
 	if sim.rat_count() > 0:
+		var before_targets := Time.get_ticks_usec() if measure_native_step else 0
 		_send_townsfolk()
+		if measure_native_step:
+			target_snapshot_total_us += Time.get_ticks_usec() - before_targets
 		_send_corpses()
 		_send_houses()
 		_send_zones()
+	var started := Time.get_ticks_usec() if measure_native_step else 0
 	sim.step(delta)
+	if measure_native_step:
+		native_step_total_us += Time.get_ticks_usec() - started
 	if _apply_sim_events():
 		_emit_counts_changed()
 
@@ -326,33 +334,20 @@ func _send_surge() -> void:
 
 ## Living townsfolk (the only ones a rat can Bite).
 func _send_townsfolk() -> void:
-	var people := get_tree().get_nodes_in_group("townsfolk")
-	_folk_handles.resize(people.size())
-	_folk_positions.resize(people.size())
-	var count := 0
-	for n: Node in people:
-		var t := n as Node3D
-		if t == null:
-			continue
-		var id := t.get_instance_id()
-		var inf := _folk_infs.get(id) as InfectionComponent
-		if not is_instance_valid(inf):
-			inf = t.get_node_or_null("Infection") as InfectionComponent
-			if inf == null:
-				continue
-			_folk_infs[id] = inf
-			inf.tree_exiting.connect(_forget_infection.bind(id), CONNECT_ONE_SHOT)
-		if inf.is_dead():
-			continue
-		_folk_handles[count] = id
-		_folk_positions[count] = t.global_position
-		count += 1
-	_folk_handles.resize(count)
-	_folk_positions.resize(count)
-	sim.set_townsfolk(_folk_handles, _folk_positions)
+	_targets.send(sim, get_tree().get_nodes_in_group("townsfolk"), _find_infection)
+
+
+func _find_infection(person: Node3D) -> InfectionComponent:
+	var inf := person.get_node_or_null("Infection") as InfectionComponent
+	if inf != null:
+		var id := person.get_instance_id()
+		_folk_infs[id] = inf
+		inf.tree_exiting.connect(_forget_infection.bind(id), CONNECT_ONE_SHOT)
+	return inf
 
 
 func _forget_infection(id: int) -> void:
+	_targets.forget(id)
 	_folk_infs.erase(id)
 
 

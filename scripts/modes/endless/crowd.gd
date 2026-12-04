@@ -129,6 +129,7 @@ var blocked := 0
 var broken_ranks := 0
 
 var _idle: Array[Person] = []
+var _reserve: Array[Person] = []
 var _made := 0
 var _tick := 0
 var _next_band := 4.0
@@ -184,6 +185,9 @@ func setup(owner_scene: Node) -> void:
 
 func _exit_tree() -> void:
 	minds.paths.finish()
+	for person in _reserve:
+		person.free()
+	_reserve.clear()
 
 
 func in_sight(p: Vector3, margin := 0.0) -> bool:
@@ -195,15 +199,20 @@ func in_sight(p: Vector3, margin := 0.0) -> bool:
 func bitten_near(radius: float, most: int) -> Array:
 	var out := []
 	var r2 := radius * radius
+	var centre := lead.position
 	for p: Person in _bitten:
-		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
+		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(centre) < r2:
 			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at, p.infection.struck_until])
 	for f in _flung:
 		if f.throe > 0.0 and out.size() < most * 2:
 			out.append([f.pos, 1.0, 1.0, f.struck_until])
 	if out.size() > most:
-		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
+		for entry: Array in out:
+			entry.append((entry[0] as Vector3).distance_squared_to(centre))
+		out.sort_custom(func(a: Array, b: Array) -> bool: return a[4] < b[4])
 		out.resize(most)
+		for entry: Array in out:
+			entry.resize(4)
 	return out
 
 
@@ -514,7 +523,7 @@ func _guard(boss: Node3D) -> void:
 
 
 func _new_person() -> Person:
-	var p := Person.new()
+	var p := Person.new() if _reserve.is_empty() else _reserve.pop_back() as Person
 	p.order = _made
 	_made += 1
 	p.add_to_group("crowd")
@@ -605,6 +614,9 @@ func _physics_process(delta: float) -> void:
 	_look(delta)
 	_direct(delta)
 	_fill(delta)
+	# Prepare one detached pair between recruitment waves. Registration and order belong to entry.
+	if _idle.is_empty() and _reserve.size() < 16:
+		_reserve.append(Person.new())
 	for band in bands:
 		_march(band, delta)
 	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.014 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
@@ -630,29 +642,10 @@ func _physics_process(delta: float) -> void:
 	var behind := view.grow(KEEP_BEHIND)
 	var drawn_view := view.grow(4.0)
 	minds.prepare_room(delta)
-	for p: Person in people.duplicate():
-		if p.state == Person.AWAY:
-			continue
-		if p.held:
-			if redraw and p.held_pose >= 0:
-				figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
-			continue
-		if (_tick + p.order) % THINK == 0:
-			minds.think(p, delta * THINK)
-			if p.state == Person.AWAY:
-				continue
-			_resolve(p)
-			var flat := Vector2(p.position.x, p.position.z)
-			if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT and p.state != Person.POST:
-				var away := p.position - lead.position
-				if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
-					far.append(p)
-		if p.velocity != Vector3.ZERO:
-			p.position += p.velocity * delta
-		if bosses.size() > 0:
-			minds.make_room(p, delta)
-		if redraw and drawn_view.has_point(Vector2(p.position.x, p.position.z)):
-			_draw_person(p, pose_clock)
+	# Decisions may withdraw or recruit a person. Keep this tick's original order.
+	var room := minds.make_room.bind(delta) if not bosses.is_empty() else Callable()
+	minds.walk.advance(people.duplicate(), delta, _tick, THINK, _decide.bind(delta * THINK, behind, kept, far),
+			room, redraw, drawn_view, _draw_person.bind(pose_clock), _draw_held)
 	_stand_in_the_way(delta)
 	for p in far:
 		leave(p)
@@ -678,6 +671,23 @@ func _physics_process(delta: float) -> void:
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
 	ticks += 1
+
+
+func _draw_held(p: Person) -> void:
+	if p.held_pose >= 0:
+		figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
+
+
+func _decide(p: Person, interval: float, behind: Rect2, kept: Rect2, far: Array[Person]) -> void:
+	minds.think(p, interval)
+	if p.state == Person.AWAY:
+		return
+	_resolve(p)
+	var flat := Vector2(p.position.x, p.position.z)
+	if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT and p.state != Person.POST:
+		var away := p.position - lead.position
+		if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
+			far.append(p)
 
 
 ## The Lead Rat is dead: everyone left in the street holds up what they have.

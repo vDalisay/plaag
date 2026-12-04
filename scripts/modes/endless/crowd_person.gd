@@ -1,4 +1,4 @@
-extends Node3D
+extends StreetWalker
 ## One of the Crowd: a place, an Infection and what they are doing. The Crowd
 ## moves and draws them all, and calls the same node back for someone new.
 
@@ -13,18 +13,14 @@ enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, S
 enum { NOTHING, RATS, LEAD, LINE, FLANK }
 
 var infection := CrowdInfection.new()
-var order := 0
 var role := ""
 var prop := ""
 var band: RefCounted
-var state := AWAY
 var task := NOTHING
 var slot := Vector2.ZERO
-var velocity := Vector3.ZERO
 var yaw := 0.0
 var size := 1.0
 ## Something has hold of them: it moves them, and they are drawn where it says.
-var held := false
 var held_pose := -1             # below zero the holder draws them itself
 var held_xf := Transform3D.IDENTITY
 var seed_value := 0.0
@@ -33,7 +29,6 @@ var cooldown := 0.0
 var touch_left := 0.0           # until they can hurt the Lead Rat by touch again
 var spot := Vector3.ZERO
 var aim := Vector3.ZERO         # what they swing at
-var side := 1.0                 # which way they go round things
 var field_left := 0.0           # following the streets instead of a straight line
 var mark := Vector3.ZERO        # where they last made headway
 var still := 0.0                # since then, wanting to move

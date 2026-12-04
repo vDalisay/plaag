@@ -86,7 +86,7 @@ func emit(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, c
 	if n < limit:
 		n += 1
 	else:
-		i = _oldest()
+		i = EffectSlots.oldest(_age, _life, n)
 	_pos[i] = pos
 	_vel[i] = vel
 	_shape[i] = shape
@@ -107,7 +107,8 @@ func emit(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, c
 	if pre > 0.0:
 		_step(i, pre)
 	_write(i)
-	mm.visible_instance_count = n
+	if i == n - 1 and mm.visible_instance_count != n:
+		mm.visible_instance_count = n
 
 
 func update(dt: float) -> void:
@@ -187,15 +188,3 @@ func _move(from: int, to: int) -> void:
 	_col[to] = _col[from]
 	_basis[to] = _basis[from]
 	mm.set_instance_color(to, _col[to])
-
-
-## The slot nearest the end of its life (recycled when the pool is full).
-func _oldest() -> int:
-	var best := 0
-	var bf := -1.0
-	for i in n:
-		var f := _age[i] / _life[i]
-		if f > bf:
-			bf = f
-			best = i
-	return best

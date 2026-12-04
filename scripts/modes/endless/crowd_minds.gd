@@ -7,7 +7,6 @@ extends RefCounted
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Paths := preload("res://scripts/modes/endless/crowd_paths.gd")
 const Doors := preload("res://scripts/modes/endless/crowd_doors.gd")
-const DIRS := [0.0, 0.61, -0.61, 1.22, -1.22, 1.83, -1.83]
 const WARN_REACH := 6.5
 const LINE_FAR := 8.5           # the Watch first stands this far from the Lead Rat
 const LINE_NEAR := 4.6
@@ -20,6 +19,8 @@ const EMPTY_CELL := []
 const CLEAR_ZONE := 3.1         # kept clear round an Exterminator
 const BRAVE := 0.14             # of a market, the share that turns on the rats
 
+var _lead: LeadRat
+var _colony: Colony
 var crowd: Node
 var paths := Paths.new()
 var doors := Doors.new()
@@ -29,7 +30,7 @@ var threat := Vector3.ZERO      # where the Lead Rat is about to be
 var unstuck := 0
 var helped_off := 0
 var _boss_cells := {}
-var _cells := {}                # metre cell -> who stands there
+var walk := StreetWalk.new()
 var _cells_left := 0.0
 var _look_left := 0.0
 var _alarms := 0
@@ -37,30 +38,28 @@ var _alarms := 0
 
 func setup(owner_crowd: Node) -> void:
 	crowd = owner_crowd
+	_lead = owner_crowd.lead
+	_colony = owner_crowd.colony
 	doors.setup(owner_crowd)
 
 
 func tick(delta: float) -> void:
 	_alarms = 0
-	var lead: Node3D = crowd.lead
+	var lead := _lead
 	threat = lead.position + (lead.velocity as Vector3) * 0.7
-	paths.refresh(crowd.colony.nav, lead.position, delta)
+	paths.refresh(_colony.nav, lead.position, delta)
 	doors.tick(delta)
+	var nav: NavField = _colony.nav
+	walk.set_walls(nav._solid, nav.bounds, Vector2i(nav.w_cols, nav.w_rows), NavField.WALL_CELL)
 	_cells_left -= delta
 	if _cells_left <= 0.0:
 		_cells_left = 0.1
-		_cells.clear()
-		for p: Person in crowd.people:
-			var cell := Vector2i(floori(p.position.x), floori(p.position.z))
-			if _cells.has(cell):
-				_cells[cell].append(p)
-			else:
-				_cells[cell] = [p]
+		walk.refresh_cells(crowd.people)
 	_look_left -= delta
 	if _look_left > 0.0:
 		return
 	_look_left = 0.2
-	var cover := int(crowd.colony.query_crowd(lead.position, 4.5).count) - 1
+	var cover := int(_colony.query_crowd(lead.position, 4.5).count) - 1
 	var pressed := 0
 	for p: Person in crowd.people:
 		if p.hostile() and p.position.distance_squared_to(lead.position) < 64.0:
@@ -71,13 +70,14 @@ func tick(delta: float) -> void:
 
 # ------------------------------------------------------------------ one decision
 func think(p: Person, delta: float) -> void:
-	var nav: NavField = crowd.colony.nav
 	if p.state != Person.STEP:
-		if not nav.bounds.grow(-0.5).has_point(Vector2(p.position.x, p.position.z)):
+		var at := p.position
+		var ground := walk.ground_state(at)
+		if ground < 0:
 			crowd.leave(p)
 			return
-		var at := p.position
-		if nav.is_blocked_xy(at.x, at.z):
+		if ground > 0:
+			var nav: NavField = _colony.nav
 			var flat := nav.resolve_xy(Vector2(at.x, at.z))
 			p.position = Vector3(flat.x, at.y, flat.y)
 	p.cooldown -= delta
@@ -86,7 +86,7 @@ func think(p: Person, delta: float) -> void:
 	p.warned -= delta
 	p.field_left -= delta
 	p.detour_left -= delta
-	var to_lead: Vector3 = crowd.lead.position - p.position
+	var to_lead: Vector3 = _lead.position - p.position
 	to_lead.y = 0.0
 	var gap := to_lead.length()
 	var slow := 1.0 - 0.3 * p.infection.value * 0.01
@@ -149,23 +149,7 @@ func think(p: Person, delta: float) -> void:
 func steer(p: Person, goal: Vector3, speed: float) -> Vector3:
 	if p.detour_left > 0.0:
 		return p.detour * speed
-	var to := goal - p.position
-	to.y = 0.0
-	var far := to.length()
-	if far < 0.12:
-		return Vector3.ZERO
-	var dir := to / far
-	speed *= minf(1.0, far)
-	var nav: NavField = crowd.colony.nav
-	if _open(nav, p.position, dir, minf(1.3, far)):
-		return dir * speed
-	for k in range(1, DIRS.size()):
-		var turned := dir.rotated(Vector3.UP, DIRS[k] * p.side)
-		if _open(nav, p.position, turned, 1.1):
-			if k % 2 == 0:
-				p.side = -p.side
-			return turned * speed
-	return dir * speed
+	return walk.steer(p, goal, speed)
 
 
 func _open(nav: NavField, from: Vector3, dir: Vector3, reach: float) -> bool:
@@ -178,11 +162,8 @@ func _open(nav: NavField, from: Vector3, dir: Vector3, reach: float) -> bool:
 func _approach(p: Person, goal: Vector3, gap: float, speed: float) -> Vector3:
 	if p.field_left <= 0.0 and gap > 3.0:
 		var dir := (goal - p.position).normalized()
-		var nav: NavField = crowd.colony.nav
-		for reach: float in [1.0, 2.2, 3.6, 5.2]:
-			if reach < gap and nav.is_blocked_xy(p.position.x + dir.x * reach, p.position.z + dir.z * reach):
-				p.field_left = 0.7
-				break
+		if walk.wall_ahead(p.position, dir, gap):
+			p.field_left = 0.7
 	if p.field_left > 0.0 and p.detour_left <= 0.0:
 		var along := paths.toward(p.position)
 		if along != Vector3.ZERO:
@@ -212,7 +193,7 @@ func _headway(p: Person, delta: float, gap: float) -> void:
 		helped_off += 1
 		crowd.leave(p)
 		return
-	var nav: NavField = crowd.colony.nav
+	var nav: NavField = _colony.nav
 	var best := -INF
 	var turn: float = crowd.dice.randf() * TAU
 	for k in 8:
@@ -243,33 +224,10 @@ func _elbow(p: Person) -> void:
 	if p.state in [Person.STEP, Person.SHELTER, Person.REEL]:
 		return
 	var at := p.position
-	var push := Vector3.ZERO
-	var cx := floori(at.x)
-	var cz := floori(at.z)
-	var met := 0
-	for x in range(cx - 1, cx + 2):
-		for z in range(cz - 1, cz + 2):
-			var near: Array = _cells.get(Vector2i(x, z), EMPTY_CELL)
-			for other: Person in near:
-				if other == p:
-					continue
-				var off := at - other.position
-				var d2 := off.x * off.x + off.z * off.z
-				if d2 > ELBOW * ELBOW:
-					continue
-				met += 1
-				if d2 < 0.0004:
-					push += Vector3(0.5, 0, 0).rotated(Vector3.UP, p.order * 2.4)
-				else:
-					var d := sqrt(d2)
-					push += off * ((ELBOW - d) / d)
-			if met > 5:
-				break
-	if met == 0:
+	var push := walk.elbow(p, ELBOW)
+	if push == Vector3.ZERO:
 		return
-	push.y = 0.0
-	push = push.limit_length(0.5) * 5.0
-	var nav: NavField = crowd.colony.nav
+	var nav: NavField = _colony.nav
 	var after := at + push * 0.1
 	if nav.is_blocked_xy(after.x, after.z):
 		return
@@ -323,7 +281,7 @@ func make_room(p: Person, delta: float) -> void:
 		if d > CLEAR_ZONE:
 			continue
 		var out := off / d if d > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, p.order * 2.4)
-		var nav: NavField = crowd.colony.nav
+		var nav: NavField = _colony.nav
 		for turn: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
 			var step := out.rotated(Vector3.UP, turn) * minf(9.0 * delta, CLEAR_ZONE - d + 0.05)
 			if not nav.is_blocked_xy(p.position.x + step.x, p.position.z + step.z):
@@ -342,7 +300,7 @@ func _march(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	var line: Vector3 = p.band.anchor - ahead * p.slot.y * 1.25
 	var goal := line + across * p.slot.x * 1.15
 	# Where the street is narrower than the column, it closes up.
-	if crowd.colony.nav.is_blocked_xy(goal.x, goal.z):
+	if _colony.nav.is_blocked_xy(goal.x, goal.z):
 		goal = line + across * p.slot.x * 0.4
 	p.velocity = steer(p, goal, p.band.speed * 1.45 * slow)
 	if p.band.kind == "pilgrims" and p.infection.is_infected() and gap < 7.0:
@@ -408,13 +366,13 @@ func scare(p: Person) -> void:
 func _run(p: Person) -> void:
 	p.state = Person.PANIC
 	p.wait = crowd.dice.randf_range(0.45, 0.85)
-	var nav: NavField = crowd.colony.nav
-	var lead: Vector3 = crowd.lead.position
-	var rats: Dictionary = crowd.colony.query_crowd(p.position, 6.0)
+	var nav: NavField = _colony.nav
+	var lead: Vector3 = _lead.position
+	var rats: Dictionary = _colony.query_crowd(p.position, 6.0)
 	var from := threat
 	if int(rats.count) > 0:
 		from = from.lerp(rats.centre, 0.55)
-	var heading: Vector3 = crowd.colony.heading
+	var heading: Vector3 = _colony.heading
 	var off := p.position - lead
 	var lane := heading.cross(Vector3.UP)
 	var lateral := signf(off.dot(lane))
@@ -451,7 +409,7 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	var pace: float = ((3.1 if p.band.kind == "mob" else 2.75) + 0.14 * late) * slow
 	if _clear_of_fire(p, pace):
 		return
-	var rats: Dictionary = crowd.colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}
+	var rats: Dictionary = _colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}
 	var nearest: Vector3 = rats.nearest if int(rats.count) > 0 else Vector3.INF
 	# Whatever they came for, rats round their own feet come first.
 	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < 1.7 and gap > 1.2:
@@ -463,14 +421,14 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 				# Between blows they brace instead of leaning on their neighbours.
 				p.velocity = steer(p, nearest, pace) if nearest.distance_squared_to(p.position) > 1.7 else Vector3.ZERO
 			else:
-				p.velocity = _approach(p, crowd.lead.position, gap, pace)
+				p.velocity = _approach(p, _lead.position, gap, pace)
 			if gap < 2.6 and p.cooldown <= 0.0:
 				crowd.begin_strike(p)
 		Person.LEAD:
 			# Keeps a place in the ring round the Lead Rat and strikes from it.
 			var angle := p.order * 2.399963
 			var ring := 1.5 + (p.order % 4) * 0.7
-			p.velocity = _approach(p, crowd.lead.position + Vector3(cos(angle), 0, sin(angle)) * ring, gap, pace * 1.08)
+			p.velocity = _approach(p, _lead.position + Vector3(cos(angle), 0, sin(angle)) * ring, gap, pace * 1.08)
 			if gap < 3.6 and p.cooldown <= 0.0:
 				crowd.begin_strike(p)
 		Person.LINE, Person.FLANK:
@@ -482,7 +440,7 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 func _hold(p: Person, to_lead: Vector3, gap: float, pace: float) -> void:
 	var band: RefCounted = p.band
 	var closing: bool = exposed_for > 0.3 or band.held > LINE_TIME + 3.0
-	var lead: Vector3 = crowd.lead.position
+	var lead: Vector3 = _lead.position
 	if gap > 16.0:
 		p.velocity = _approach(p, lead, gap, pace)
 		return
@@ -521,7 +479,7 @@ func _clear_of_fire(p: Person, pace: float) -> bool:
 		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, p.order)
 		p.velocity = steer(p, p.position + out * 2.0, pace * 1.15)
 		return true
-	var colony: Colony = crowd.colony
+	var colony: Colony = _colony
 	if colony.has_zones():
 		var ahead := p.position + p.velocity * 0.4
 		var i := colony.zone_at(ahead)
@@ -545,7 +503,7 @@ func _escort(p: Person, slow: float) -> void:
 	var facing := boss.rotation.y
 	var out := Vector3(sin(facing + angle), 0, cos(facing + angle))
 	var goal := boss.position + out * (4.1 + 0.6 * sin(p.seed_value * 5.0))
-	if crowd.colony.nav.is_blocked_xy(goal.x, goal.z):
+	if _colony.nav.is_blocked_xy(goal.x, goal.z):
 		goal = boss.position + out * 1.9
 	var far := goal.distance_to(p.position)
 	p.velocity = steer(p, goal, (3.6 if far < 4.0 else 6.5) * slow)
@@ -553,6 +511,6 @@ func _escort(p: Person, slow: float) -> void:
 		p.yaw = lerp_angle(p.yaw, atan2(out.x, out.z), 0.3)
 	if p.cooldown > 0.0:
 		return
-	var rats: Dictionary = crowd.colony.query_crowd(p.position, 1.4)
+	var rats: Dictionary = _colony.query_crowd(p.position, 1.4)
 	if int(rats.count) > 0:
 		crowd.begin_swing(p, rats.nearest)

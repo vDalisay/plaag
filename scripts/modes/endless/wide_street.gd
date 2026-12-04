@@ -45,6 +45,7 @@ var _round: Node
 var _batches := {}
 var _wards := {}
 var _residents: Dictionary[Townsperson, String] = {}
+var _prune_pending := false
 var _wide := false
 var _left := 0.0
 var _stripe := 0
@@ -132,9 +133,15 @@ func _collect(chunk: Node) -> void:
 		elif child is MeshInstance3D and child.name == &"Yard":
 			_register(child)
 	chunk.tree_exiting.connect(func(): _wards.erase(chunk))
-	chunk.tree_exited.connect(_prune, CONNECT_DEFERRED)
+	chunk.tree_exited.connect(_queue_prune)
+
+func _queue_prune() -> void:
+	if not _prune_pending:
+		_prune_pending = true
+		_prune.call_deferred()
 
 func _prune() -> void:
+	_prune_pending = false
 	# A small Colony can walk through many wards without ever opening the view.
 	for key: Array in _batches.keys():
 		var group: Batch = _batches[key]
@@ -175,11 +182,15 @@ func _register(part: MeshInstance3D) -> void:
 		group.local_bounds = mesh.get_aabb()
 		group.multimesh = MultiMesh.new()
 		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		var shared := mesh.duplicate() as ArrayMesh
-		for surface in shared.get_surface_count():
-			shared.surface_set_material(surface, key[3 + surface])
-		group.multimesh.mesh = shared
 		group.draw = MultiMeshInstance3D.new()
+		if mesh.get_surface_count() == 1:
+			group.multimesh.mesh = mesh
+			group.draw.material_override = key[3]
+		else:
+			var shared := mesh.duplicate() as ArrayMesh
+			for surface in shared.get_surface_count():
+				shared.surface_set_material(surface, key[3 + surface])
+			group.multimesh.mesh = shared
 		group.draw.multimesh = group.multimesh
 		group.draw.cast_shadow = part.cast_shadow
 		group.draw.layers = part.layers

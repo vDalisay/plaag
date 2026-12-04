@@ -27,7 +27,7 @@ $suites = @{
     quick = @('run_checks')
 }
 # Deliberately explicit opt-in checks; this is not filesystem discovery.
-$extra = @('endless')
+$extra = @('endless', 'import')
 $allowed = @($suites.quick + $extra | Select-Object -Unique)
 if ($List) {
     foreach ($name in $suites.Keys) { Write-Host "$name`: $($suites[$name] -join ', ')" }
@@ -151,7 +151,7 @@ foreach ($name in $selected) {
     $rendered = [bool]$Rendered
     if ($Audible -and -not $rendered) { throw '-Audible requires -Rendered.' }
     # Rendered runs take both slots, so they never share the machine.
-    $slots = if ($rendered -or $name -eq 'endless') { 2 } else { 1 }
+    $slots = if ($rendered -or $name -in @('endless', 'import')) { 2 } else { 1 }
     $held = @(); $job = $null; $process = $null
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $reason = ''; $stdout = $null; $stderr = $null; $outText = ''; $errText = ''
@@ -171,7 +171,10 @@ foreach ($name in $selected) {
         $start.Environment['XDG_CACHE_HOME'] = Join-Path $folder 'xdg-cache'
         $start.Environment['PLAAG_TEST_ROOT'] = $folder
         $engineArgs = @('--log-file', (Join-Path $folder 'godot.log'), '--path', $repo)
-        if ($name -eq 'endless') {
+        if ($name -eq 'import') {
+            if ($rendered) { throw 'Import requires headless execution.' }
+            $engineArgs += @('--editor', '--import')
+        } elseif ($name -eq 'endless') {
             if ('--endless-check' -notin $Arguments -and '--endless-probe' -notin $Arguments) {
                 throw 'Endless requires --endless-check or --endless-probe.'
             }

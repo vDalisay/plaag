@@ -40,50 +40,7 @@ func finish() -> void:
 
 
 func _fill(solid: PackedByteArray, origin: Vector2i, size: Vector2i, corner: Vector2i) -> void:
-	var steps := PackedInt32Array()
-	steps.resize(SIDE * SIDE)
-	steps.fill(-1)
-	# Walls are -2 from the start, so the flood itself only looks at one array.
-	for z in SIDE:
-		var gz := corner.y + z - origin.y
-		for x in SIDE:
-			var gx := corner.x + x - origin.x
-			if gx < 0 or gz < 0 or gx >= size.x or gz >= size.y or solid[gz * size.x + gx] != 0:
-				steps[z * SIDE + x] = -2
-	var queue := PackedInt32Array()
-	queue.resize(SIDE * SIDE)
-	var tail := 0
-	var start := REACH * SIDE + REACH
-	for dz in range(-2, 3):
-		for dx in range(-2, 3):
-			var i := start + dz * SIDE + dx
-			if steps[i] == -1 and (dx == 0 and dz == 0 or steps[start] == -2):
-				steps[i] = 0
-				queue[tail] = i
-				tail += 1
-	var head := 0
-	while head < tail:
-		var i := queue[head]
-		head += 1
-		var d := steps[i] + 1
-		var x := i % SIDE
-		if x > 0 and steps[i - 1] == -1:
-			steps[i - 1] = d
-			queue[tail] = i - 1
-			tail += 1
-		if x < SIDE - 1 and steps[i + 1] == -1:
-			steps[i + 1] = d
-			queue[tail] = i + 1
-			tail += 1
-		if i >= SIDE and steps[i - SIDE] == -1:
-			steps[i - SIDE] = d
-			queue[tail] = i - SIDE
-			tail += 1
-		if i < SIDE * (SIDE - 1) and steps[i + SIDE] == -1:
-			steps[i + SIDE] = d
-			queue[tail] = i + SIDE
-			tail += 1
-	_next = steps
+	_next = StreetWalk.street_distances(solid, origin, size, corner, REACH)
 
 
 ## Metres by foot to the Lead Rat; negative in a wall or where nobody can come from.
