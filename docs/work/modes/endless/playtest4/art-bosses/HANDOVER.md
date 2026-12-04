@@ -36,7 +36,7 @@ The four are cut blocks now, not coloured paper dolls. `before.jpg` is playtest 
 
 Red is under 0.004 everywhere. Measured in the previewer in round 3, before the green and the fatter rim.
 
-Cost, in one run at 1080p on the RTX 3070, the figure shown and hidden every other second (`--boss-blink`, 300 rats and 200 people at the start): median frame with / without, Executioner 5.89 / 6.22 ms, Rat-catcher 6.03 / 6.41, Piper 5.63 / 5.44, Doctor 5.97 / 6.11. No cost above the noise; the whole run averaged 152 fps. The drawings cost 27 meshes a kind, cut on a thread. With 1000 rats and 400 people held at that number (`--boss-floor`) two runs gave 9 and 33 fps on a machine other lanes were using; GPU time was 2-4 ms, so it is the Crowd and the probe's refilling, but this branch was not compared with its base there. The far print adds two draws a figure and was not timed again. CHECK43
+Cost, in one run at 1080p on the RTX 3070, the figure shown and hidden every other second (`--boss-blink`, 300 rats and 200 people at the start): median frame with / without, Executioner 5.89 / 6.22 ms, Rat-catcher 6.03 / 6.41, Piper 5.63 / 5.44, Doctor 5.97 / 6.11. No cost above the noise; the whole run averaged 152 fps. The drawings cost 27 meshes a kind, cut on a thread. With 1000 rats and 400 people held at that number (`--boss-floor`) two runs gave 9 and 33 fps on a machine other lanes were using; GPU time was 2-4 ms, so it is the Crowd and the probe's refilling, but this branch was not compared with its base there. The far print adds two draws a figure and was not timed again. `--endless-check --seed=43` fails the same 2 of 38 (the drawn shaft, Hollow Fangs) here and on `horde` 953dde2, with the same numbers; seed 57 passes 38.
 
 ## Rounds
 
