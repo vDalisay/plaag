@@ -48,6 +48,7 @@ var _prints := {}               # part -> [box, rim, print]; null while it is be
 var _px := 0.0
 var _tasks: Array[int] = []
 var _placed: Array = []
+var _stood: Array = []
 
 
 static func make(args: PackedStringArray) -> Control:
@@ -205,9 +206,13 @@ func _draw() -> void:
 	_fit(s)
 	_placed.clear()
 	_pose()
-	for p: Array in _placed:
-		if not _has(p[0]):
+	# Until every part is dry the last drawing stands.
+	if _placed.any(func(p: Array) -> bool: return not _has(p[0])):
+		_placed = _stood.duplicate()
+		if _placed.any(func(p: Array) -> bool: return not _has(p[0])):
 			return
+	else:
+		_stood = _placed.duplicate()
 	var beat := _beat()
 	var shift := Vector2.ZERO
 	var size_now := 1.0

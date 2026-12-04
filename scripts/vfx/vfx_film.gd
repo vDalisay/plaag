@@ -629,14 +629,18 @@ func _points(now: float, most: float) -> void:
 
 ## The Lead Rat's health mark in its three cuts: in the street, and its states close to.
 func _health() -> void:
-	await _street()
+	if tag == "":
+		await _street()
+	else:
+		_hold_still(true)
+		await _gather(110, 2.0, 9.0)
 	var marks: Variant = lead.get_tree().root.find_children("Marks", "HudMarks", true, false)[0]
 	var kinds := ["jaw", "knot", "flea"]
 	var only := OS.get_cmdline_user_args()
 	for a in only:
 		if a.begins_with("--film-mark="):
 			kinds = Array(a.trim_prefix("--film-mark=").split(","))
-	var share := Vector2(0.40, 0.30)
+	var share := Vector2(0.42, 0.30)
 	for kind: String in kinds:
 		var old: Control = marks.mark
 		marks.mark = old.get_script().make(PackedStringArray(["--health-mark=" + kind])) if kind != "" else old
@@ -645,6 +649,14 @@ func _health() -> void:
 		old.queue_free()
 		_points(6.0, 8.0)
 		await _wait(2.5)
+		if tag == "calm_":
+			marks.struck(Vector2(1.0, -0.5))
+			_points(3.0, 8.0)
+			await _wait(0.06)
+			await _corner_shot("%s_struck" % kind, share)
+			await _wait(1.2)
+			await _corner_shot("%s_held" % kind, share)
+			continue
 		await _shot("%s_street" % kind, 1.0, 9999)
 		for state: Array in [[8, 8], [5, 8], [1, 8], [1, 1], [4, 4], [9, 16], [31, 42]]:
 			for i in 14:
@@ -656,6 +668,7 @@ func _health() -> void:
 		marks.struck(Vector2(1.0, -0.5))
 		_points(5.0, 8.0)
 		for i in 9:
+			_points(5.0, 8.0)
 			await _corner_shot("%s_struck_%d" % [kind, i], share)
 			await _wait(0.07)
 		await _wait(1.0)

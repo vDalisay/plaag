@@ -34,14 +34,17 @@ Says a value by itself changing shape (ribs, candle, teeth, drops), shown when i
 
 ## A mark that counts and changes (health)
 
-`hud_health.gd`, blocks in `health_cuts.gd`, generator beside its work notes. What held over four rounds:
+`hud_health.gd` and one script a cut (`health_jaw`, `health_knot`, `health_flea`), parts in `health_parts.gd`, generators `rig.py`, `jaw2.py`, `knot.py`, `flea.py`, `export2.py` beside their work notes. What held:
 
-- Draw the whole animal or organ first, the counting part second: teeth set along two gum lines, ribs per pair, a level through a ring. One block per state, cached; nothing is redrawn while it stands.
-- Fur all over turns to grey at 120 px. Black mass, light along the top only, the cheek dark: 70 % black.
-- A lost point leaves a hole with blood hanging out of it (a neck and a fat round end), never a grey or hollow copy of the whole one.
-- Up to about 16 parts a part is a point; over that each stands for several. Grow the block 8 % at 9, 15, 25, 35; the figure keeps its size. Current figure 2 : 1 over the most, outside the mass, never in the mouth.
-- Struck: one red print, five poses of jolt along the blow (11, -5, 4, -2, 1), a thin forked red crack between bone lips from that side (a fissure that tapers, uneven corners, no even zigzag), the lost part and three drops fly, all gone in 0.75 s. Reduced motion: the crack held, no jolt.
-
+- One animal doing one thing, and its body is the count. A row of small equal parts (a tooth a point) is a comb at 31 of 42: draw six or seven big shares and wear each down through six or seven drawings (crack, chip, split, snapped, stump, out). 6 x 7 drawings let every blow at 42 change a drawing.
+- A puppet of parts, each printed once (rim and ink apart), all rims first, then all prints; poses are transforms on 12 fps drawings. Idle, bite, lick and jolt then cost no new prints.
+- Growth makes the parts bigger and adds scars, horns or one more rat; never more small ones.
+- A rat's head: long wedge, nose past the lip, chisel incisors in pairs then a gap, round naked ear torn once, small eye under a brow that falls toward the nose. Fangs or a short muzzle make it a dog; a round eye with a round pupil makes it a cartoon.
+- The last point: ink and red change places (`health_swap.gdshader`, a fit of bone and red in ink; a 3x3 inverse fails because ink and bone are nearly one direction). Seen from the corner of the eye, with no word and no blink.
+- Struck: the same exchange for one drawing, five poses of jolt along the blow, three gashes from that side that taper and bow (a forked crack reads as lightning), the piece and three drops fly. Reduced motion: held, no jolt.
+- Until a new print is dry the last whole drawing stands, or the mark is gone for a frame.
+- Figure: 2 : 1 over the most, outside the mass, or in bone on a black middle without a rim (a rim fills the counters).
+- Number, jolt and rim stay 12 units clear of the page's edge.
 ## A mouth, teeth, gums
 
 `gorge_mouth.gd`, pieces in `gorge_cuts.gd`:
