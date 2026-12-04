@@ -1,8 +1,9 @@
 extends RefCounted
 ## The Archangel's pieces, flat to the page: X to the right, Y up the page, Z out of
-## it. A black robe that hangs like a nail, one great calm mask, seven scythes of
-## feathers to a wing, and the sword. Its halo is black: the light is what is left
-## between the rays.
+## it. An angel out of the old books: bone wings in four rows, black only in the cuts
+## and in the pair behind, eyes open all through them; a calm fair mask, a wheel of
+## eyes behind it, a white robe. What is wrong with it is in the count: too many eyes,
+## limbs too long, claws, and a mouth under the mask.
 
 const People := preload("res://scripts/modes/endless/church/people.gd")
 const Knife := People.Knife
@@ -48,51 +49,62 @@ static func _cut(s: Cut, from: Vector2, to: Vector2, width: float, z: float, ink
 
 
 # ------------------------------------------------------------------ the wings
-## One feather, unit long up the page. 0 a great scythe, 1 one that falls (cut down
-## its shaft), 2 a short broad one that lies over the roots, 3 a great one with the
-## long cut. `way` -1 is the mirror of it.
+## One feather, unit long up the page. 0 a great scythe, its trailing half black; 1 one
+## that falls: white, the Church's ink in its edge; 2 a covert, broad and round; 3 a
+## great one cut down its shaft; 4 a flight feather, barbs torn out of it; 5 a black
+## scythe of the pair behind. `way` -1 is the mirror of it.
 static func feather(kind: int, way := 1.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var n := 9
-	var half: float = [0.135, 0.15, 0.20, 0.145][kind]
-	var bend: float = [0.22, 0.06, 0.10, 0.20][kind]
+	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135][kind]
+	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22][kind]
+	var tear: Array = [[0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
+		[0.0, 0.0, 0.12, 0.0, 0.0, 0.40, 0.0, 0.10, 0.45, 0.0], [0.0, 0.0, 0.0, 0.38, 0.0, 0.0, 0.44, 0.0, 0.2, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0]][kind]
 	var left := []
 	var right := []
 	var shaft := []
 	for i in n + 1:
 		var t := i / float(n)
 		var x := bend * t * t
-		var w := half * (0.45 + 0.75 * sin(PI * minf(1.0, 0.12 + t * 0.70))) * pow(maxf(0.0, 1.0 - t * t * t * t), 0.8)
+		var w := half * (0.45 + 0.75 * sin(PI * minf(1.0, 0.12 + t * 0.70))) * pow(maxf(0.0, 1.0 - t * t * t * t), 0.8 if kind != 2 else 0.62)
 		if i == n:
 			w = 0.0
-		# The vane is torn on its trailing side.
-		var torn: float = [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0][i] if kind != 2 else [0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.0, 0.2, 0.0, 0.0][i]
 		left.append(Vector2((x - w) * way, t))
-		right.append(Vector2((x + w * (1.0 - torn)) * way, t - torn * 0.05))
+		right.append(Vector2((x + w * (1.0 - float(tear[i]))) * way, t - float(tear[i]) * 0.05))
 		shaft.append(Vector2(x * way, t))
-	_blade(s.dark, left, right, 0.05, INK)
-	var path := []
-	var outs := []
+	_blade(s.dark if kind == 5 else s.pale, left, right, 0.05, INK if kind == 5 else BONE)
+	var z := 0.066
 	match kind:
+		0:
+			# The knife has left the trailing half black but for its very edge.
+			for i in range(1, n):
+				s.trim.quad(_at(shaft[i].lerp(left[i], 0.04 + 0.16 * (i % 2)), z), _at(shaft[i + 1].lerp(left[i + 1], 0.04 + 0.16 * ((i + 1) % 2)), z), _at(right[i + 1], z), _at(right[i], z), INK, Vector3(0, 0.5, -9))
+			_cut(s, shaft[5].lerp(right[5], 0.55), shaft[2].lerp(right[2], 0.7), 0.05, z + 0.01)
 		1:
-			for i in range(1, n):
-				path.append(Vector3(shaft[i].x, shaft[i].y, 0.065))
-				outs.append(Vector3.BACK)
-			Knife.sliver(s.trim, path, outs, 0.085, BONE, 0.01)
-		3:
-			# Light where the knife would lift it: just inside the leading edge.
-			for i in range(1, n):
-				var p: Vector2 = shaft[i].lerp(left[i], 0.62)
-				path.append(Vector3(p.x, p.y, 0.06))
-				outs.append(Vector3.BACK)
-			path.reverse()
-			outs.reverse()
-			Knife.sliver(s.trim, path, outs, 0.085, BONE, 0.01)
-			_cut(s, shaft[6].lerp(right[6], 0.45), shaft[3].lerp(right[3], 0.35), 0.045, 0.06)
+			for i in range(0, n):
+				s.trim.quad(_at(right[i].lerp(shaft[i], 0.45), z), _at(right[i + 1].lerp(shaft[i + 1], 0.30), z), _at(right[i + 1], z), _at(right[i], z), FOE, Vector3(0, 0.5, -9))
+			_cut(s, shaft[8], shaft[0], 0.05, z, INK)
 		2:
-			_cut(s, shaft[7].lerp(left[7], 0.3), shaft[2].lerp(left[2], 0.5), 0.07, 0.06)
+			# The root lies in the dark of the row over it; one long cut, one bitten barb.
+			_cut(s, shaft[0], shaft[7], 0.085, z, INK)
+			_cut(s, right[6], shaft[4].lerp(right[4], 0.2), 0.10, z, INK)
+		3:
+			_cut(s, shaft[0], shaft[8], 0.07, z, INK)
+			for c: Array in [[7, 6, 0.10], [5, 3, 0.13], [3, 2, 0.08]]:
+				_cut(s, right[c[0]].lerp(shaft[c[0]], 0.02), shaft[c[1]].lerp(right[c[1]], 0.12), c[2], z, INK)
+			_cut(s, left[8], left[5].lerp(shaft[5], 0.4), 0.07, z, INK)
+		4:
+			_cut(s, shaft[0], shaft[8], 0.075, z, INK)
+			for c: Array in [[8, 6, 0.07], [6, 4, 0.11], [3, 2, 0.12]]:
+				_cut(s, right[c[0]], shaft[c[1]].lerp(right[c[1]], 0.10), c[2], z, INK)
+		5:
+			_cut(s, shaft[8].lerp(left[8], 0.4), shaft[2].lerp(left[2], 0.6), 0.10, z)
 	return s
+
+
+static func _at(p: Vector2, z: float) -> Vector3:
+	return Vector3(p.x, p.y, z)
 
 
 ## A bone of the arm, unit long along X: thick at the joint, its upper edge lit
@@ -110,70 +122,83 @@ static func pinion(way := 1.0) -> Cut:
 	return s
 
 
-## The great eye at the wrist: shut, open, wide.
+## An eye among the feathers: shut, open, wide. What it looks with lies on it.
 static func eye(open: int) -> Cut:
 	var s := Cut.new()
 	s.throws = false
-	var tall: float = [0.10, 0.42, 0.56][open]
-	var outer := []
-	for k in 14:
-		var a := TAU * k / 14
-		var r: float = 1.0 + 0.12 * (k % 2) + 0.06 * sin(k * 2.3)
-		outer.append(Vector2(cos(a) * 1.18 * r, sin(a) * (tall + 0.34) * r))
-	_plate(s.dark, outer, Vector2.ZERO, 0.06, INK)
+	var tall: float = [0.10, 0.46, 0.62][open]
 	if open == 0:
-		# A lid, and its lashes.
-		_cut(s, Vector2(-0.95, 0.06), Vector2(0.95, 0.0), 0.16, 0.09, BONE, Vector2(0, -0.22))
-		for k in 3:
-			var x: float = [-0.5, 0.05, 0.55][k]
-			_cut(s, Vector2(x, -0.20), Vector2(x * 1.2, -0.46 - 0.06 * k), 0.07, 0.09)
+		# A heavy lid, and its lashes.
+		_cut(s, Vector2(-1.0, 0.10), Vector2(1.0, 0.04), 0.26, 0.09, INK, Vector2(0, -0.34))
+		for k in 4:
+			var x: float = [-0.62, -0.2, 0.28, 0.66][k]
+			_cut(s, Vector2(x, -0.16), Vector2(x * 1.35, -0.52 - 0.07 * (k % 2)), 0.10, 0.09, INK)
 		return s
+	var outer := []
+	for k in 18:
+		var a := TAU * k / 18
+		# Lashes: long below and at the corners.
+		var r: float = 1.0 + (0.22 if k % 2 else 0.0) * (0.5 + 0.5 * absf(sin(k * 1.7)))
+		outer.append(Vector2(cos(a) * 1.10 * r, sin(a) * (tall + 0.15) * r))
+	_plate(s.dark, outer, Vector2.ZERO, 0.06, INK)
 	var top := []
 	var low := []
 	for k in 9:
 		var t := k / 8.0
 		var x := lerpf(-1.0, 1.0, t)
-		top.append(Vector2(x, sin(PI * t) * tall * (1.0 + 0.10 * cos(t * 5.0)) - 0.04))
-		low.append(Vector2(x, -sin(PI * t) * tall * 0.85 - 0.04))
+		top.append(Vector2(x, sin(PI * t) * tall * (1.0 + 0.10 * cos(t * 5.0)) - 0.03))
+		low.append(Vector2(x, -sin(PI * t) * tall * 0.85 - 0.03))
 	_blade(s.trim, top, low, 0.09, BONE)
-	var iris: float = [0.0, 0.30, 0.44][open]
-	for ring: Array in [[iris, FOE, 0.105], [iris * 0.46, INK, 0.12]]:
+	return s
+
+
+## The Church's ink round a slit, unit wide: it lies on an open eye, where it looks.
+static func iris() -> Cut:
+	var s := Cut.new()
+	s.throws = false
+	for ring: Array in [[1.16, 1.16, INK, 0.0], [1.0, 1.0, FOE, 0.02], [0.30, 0.74, INK, 0.04]]:
 		var dots := []
-		for k in 9:
-			var a := TAU * k / 9
-			dots.append(Vector2(cos(a), sin(a)) * ring[0] * (1.0 + 0.08 * (k % 2)) + Vector2(0.06, 0.02))
-		_plate(s.trim, dots, Vector2(0.06, 0.02), 0.01, ring[1], ring[2])
-	# The lid's weight lies on it.
-	_cut(s, Vector2(-0.86, tall * 0.55), Vector2(0.80, tall * 0.62), 0.13, 0.135, INK, Vector2(0, tall * 0.42))
+		for k in 12:
+			var a := TAU * k / 12
+			dots.append(Vector2(cos(a) * float(ring[0]), sin(a) * float(ring[1])) * (1.0 + 0.04 * (k % 2)))
+		_plate(s.trim, dots, Vector2.ZERO, 0.01, ring[2], ring[3])
+	_cut(s, Vector2(-0.62, 0.30), Vector2(-0.22, 0.68), 0.30, 0.06)
 	return s
 
 
 # ------------------------------------------------------------------ the halo
-const RAYS := [1.22, 0.92, 1.05, 0.84, 1.34, 0.96, 1.12, 0.80, 0.0, 1.00, 1.28, 0.88, 1.08, 0.94, 1.40, 0.0, 0.90, 1.16, 0.86, 1.02]
+const RAYS := [1.34, 1.16, 1.26, 1.14, 1.46, 1.18, 1.30, 1.12, 0.0, 1.22, 1.42, 1.15, 1.28, 1.17, 1.52, 0.0, 1.16, 1.34, 1.14, 1.24]
 
 
-## A black sun of uneven rays, two of them gone; what light there is, is cut in it.
+## A wheel: a broad bone rim cut across, the Church's ink round the inside of it, and
+## black flames off it, two of them gone. The eyes that stand on it are their own.
 static func halo(side := 0.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var n := RAYS.size()
 	for k in n:
-		var a := TAU * k / n + 0.07 * sin(k * 2.7)
-		var d := Vector2(cos(a), sin(a))
+		var a := TAU * k / n + 0.05 * sin(k * 2.7)
+		var d := Vector2.from_angle(a)
 		if side != 0.0 and d.x * side < -0.05:
 			continue
 		var e := Vector2(-d.y, d.x)
-		# A stone of the ring.
-		var w := 0.175
-		var r0 := 0.56 + 0.03 * sin(k * 1.9)
-		var r1 := 0.76
-		_plate(s.dark, [d * r0 - e * w * 0.80, d * r1 - e * w * 1.18, d * r1 + e * w * 1.18, d * r0 + e * w * 0.80], d * 0.66, 0.04, INK)
+		for step in 2:
+			# A stone of the rim, in two halves so that it is round.
+			var a0 := TAU * (k - 0.5 + 0.5 * step) / n
+			var a1 := a0 + TAU * 0.5 / n
+			var d0 := Vector2.from_angle(a0)
+			var d1 := Vector2.from_angle(a1)
+			s.pale.quad(_at(d0 * 0.74, 0.05), _at(d0 * 1.0, 0.05), _at(d1 * 1.0, 0.05), _at(d1 * 0.74, 0.05), BONE, Vector3(0, 0, -9))
+			s.trim.quad(_at(d0 * (0.64 + 0.02 * (k % 2)), 0.06), _at(d0 * 0.75, 0.06), _at(d1 * 0.75, 0.06), _at(d1 * 0.65, 0.06), FOE, Vector3(0, 0, -9))
+		if k % 2:
+			_cut(s, d * 0.74, d * (0.93 + 0.05 * (k % 3)), 0.06, 0.075, INK)
+		else:
+			_cut(s, d * 1.0, d * 0.84, 0.07, 0.075, INK, e * 0.02)
 		var long: float = RAYS[k]
 		if long <= 0.0:
 			continue
-		_blade(s.dark, [d * 0.72 - e * 0.11, d * lerpf(0.72, long, 0.5) - e * 0.075, d * long], [d * 0.72 + e * 0.11, d * lerpf(0.72, long, 0.5) + e * 0.075, d * long], 0.03, INK)
-		if k % 2 == 0:
-			_cut(s, d * 0.62, d * (long * 0.90), 0.075, 0.06)
+		var bow := e * 0.08 * (1.0 if k % 3 else -1.0)
+		_blade(s.dark, [d * 0.96 - e * 0.12, d * lerpf(1.0, long, 0.5) - e * 0.07 + bow, d * long + bow * 2.0], [d * 0.96 + e * 0.12, d * lerpf(1.0, long, 0.5) + e * 0.07 + bow, d * long + bow * 2.0], 0.03, INK)
 	return s
 
 
@@ -181,9 +206,24 @@ static func halo_half(side: float) -> Cut:
 	return halo(side)
 
 
+## The other wheel, that turns through the first: a thin rim with thorns.
+static func hoop() -> Cut:
+	var s := Cut.new()
+	s.throws = false
+	for k in 40:
+		var d0 := Vector2.from_angle(TAU * k / 40)
+		var d1 := Vector2.from_angle(TAU * (k + 1) / 40)
+		s.pale.quad(_at(d0 * 0.90, 0.0), _at(d0, 0.0), _at(d1, 0.0), _at(d1 * 0.90, 0.0), BONE, Vector3(0, 0, -9))
+		if k % 4 == 1:
+			s.trim.tri(_at(d0 * 0.91, 0.02), _at(d1 * 0.91, 0.02), _at(d0 * 1.0, 0.02), INK, Vector3(0, 0, -9))
+		if k % 5 == 2:
+			_plate(s.dark, [d0 * 0.98, d0.lerp(d1, 0.5) * (1.10 + 0.03 * (k % 3)), d1 * 0.98], d0.lerp(d1, 0.5) * 1.0, 0.02, INK)
+	return s
+
+
 # ------------------------------------------------------------------ the sword
-## A black leaf of a blade along Y from its grip, 9.5 long: the cutting edge runs in
-## the Church's ink, a bone gouge lies behind it. Two drawings of its edge.
+## A white leaf of a blade along Y from its grip, 9.5 long: the cutting edge runs in
+## the Church's ink, a black gouge lies behind it. Two drawings of its edge.
 static func sword(drawn: int) -> Cut:
 	var s := Cut.new()
 	s.throws = false
@@ -196,25 +236,25 @@ static func sword(drawn: int) -> Cut:
 	for i in n + 1:
 		var t := i / float(n)
 		var y := 0.7 + 8.8 * t
-		var w := lerpf(0.46, 0.60, sin(t * PI * 0.9)) * pow(1.0 - pow(t, 5.0), 0.7)
+		var w := lerpf(0.50, 0.66, sin(t * PI * 0.9)) * pow(1.0 - pow(t, 5.0), 0.7)
 		if i == n:
 			w = 0.0
-		var lick: float = [0.0, 0.10, 0.02, 0.16, 0.0, 0.07][(i + drawn * 2) % 6] if i < n else 0.0
-		left.append(Vector2(-w * 0.86, y))
+		var lick: float = [0.0, 0.14, 0.02, 0.22, 0.0, 0.10][(i + drawn * 2) % 6] if i < n else 0.0
+		left.append(Vector2(-w * 0.90, y))
 		right.append(Vector2(w, y))
 		edge.append(Vector2(w + lick, y + lick * 2.0))
-		behind.append(Vector2(w * 0.52, y))
-		gouge.append(Vector3(w * 0.10 - 0.05, y, 0.13))
-	_blade(s.dark, left, right, 0.10, INK)
+		behind.append(Vector2(w * 0.30, y))
+		gouge.append(Vector3(-w * 0.14, y, 0.13))
+	_blade(s.pale, left, right, 0.10, BONE)
 	for i in n:
 		s.trim.quad(Vector3(behind[i].x, behind[i].y, 0.11), Vector3(edge[i].x, edge[i].y, 0.11), Vector3(edge[i + 1].x, edge[i + 1].y, 0.11), Vector3(behind[i + 1].x, behind[i + 1].y, 0.11), FOE, Vector3(0, behind[i].y, -9))
 	var outs := []
 	for i in gouge.size():
 		outs.append(Vector3.BACK)
 	gouge.reverse()
-	Knife.sliver(s.trim, gouge.slice(1, 12), outs.slice(1, 12), 0.22, BONE, 0.01)
+	Knife.sliver(s.trim, gouge.slice(1, 12), outs.slice(1, 12), 0.15, INK, 0.01)
 	for c: Array in [[1.1, 2.3, 0.10], [2.8, 3.4, 0.07], [4.2, 6.0, 0.11], [6.6, 7.2, 0.06]]:
-		_cut(s, Vector2(-0.32, c[1]), Vector2(-0.34, c[0]), c[2], 0.12)
+		_cut(s, Vector2(-0.40, c[1]), Vector2(-0.34, c[0]), c[2], 0.12, INK)
 	# Quillons: two thorns, one broken short.
 	_blade(s.dark, [Vector2(0, 0.95), Vector2(-0.8, 0.86), Vector2(-1.75, 1.35)], [Vector2(0, 0.45), Vector2(-0.8, 0.50), Vector2(-1.75, 1.35)], 0.14, INK, 0.05)
 	_blade(s.dark, [Vector2(0, 0.45), Vector2(0.7, 0.48), Vector2(1.25, 1.0)], [Vector2(0, 0.95), Vector2(0.7, 0.90), Vector2(1.15, 1.2)], 0.14, INK, 0.05)
@@ -247,7 +287,7 @@ class Frame extends RefCounted:
 		return Vector3(lean * t * t * 2.2 - flare * low * low * 1.9 + 0.16 * sin(h * 0.9) * low, y, 0.2 + bow * t * t * 1.6)
 
 
-const HANG := [[-1.9, 0.02], [-1.1, 0.22], [-0.2, 0.42], [0.8, 0.62], [1.9, 0.80], [3.0, 0.96], [4.0, 1.12], [4.7, 1.32], [5.2, 1.46], [5.55, 1.24], [5.85, 0.60]]
+const HANG := [[-1.9, 0.03], [-1.2, 0.34], [-0.3, 0.86], [0.8, 1.22], [1.9, 1.32], [3.0, 1.24], [4.0, 1.28], [4.7, 1.36], [5.2, 1.46], [5.55, 1.24], [5.85, 0.60]]
 
 
 static func _width(h: float) -> float:
@@ -283,32 +323,75 @@ static func body(pose: Dictionary) -> Cut:
 		for c: Array in [[-0.95, -0.55, 0.34], [-0.45, -1.15, 0.42], [0.05, -0.6, 0.30], [0.50, -1.35, 0.46], [0.95, -0.75, 0.30]]:
 			var hem: Vector3 = on.call(-0.35, c[0], -0.1)
 			s.dark.tube([hem + Vector3(0, 0.6, 0), hem, f.at(-0.6) + Vector3(c[0] * 1.45, c[1], 0.2)], [c[2], c[2], 0.02], INK, 6)
-	# The light licks up the robe from its point: one family, five lengths.
-	for c: Array in [[-1.0, 0.10, 3.9, -0.30, 0.30, 0.16], [0.4, 0.62, 3.0, 0.48, 0.19, 0.12], [1.4, -0.72, 3.2, -0.80, 0.13, 0.0]]:
+	# The white gown over it, torn at the hem; the black is left down both sides.
+	var gown := []
+	var low := 0.1 if kneel > 0.5 else -0.4
+	for k in 11:
+		var u := lerpf(-0.92, 0.86, k / 10.0)
+		var hem: float = low + [0.9, 0.2, 1.1, -0.5, 0.5, -1.0, 0.3, 1.2, -0.2, 0.7, 1.5][k] * (0.45 if kneel > 0.5 else 1.0)
+		var column := []
+		for i in 9:
+			column.append(on.call(lerpf(5.15, hem, i / 8.0), u * (1.0 - 0.10 * sin(i / 8.0 * PI)), 0.05))
+		gown.append(column)
+	for k in 10:
+		for i in 8:
+			s.trim.quad(gown[k][i], gown[k + 1][i], gown[k + 1][i + 1], gown[k][i + 1], BONE, f.at(3.0) - Vector3(0, 0, 9))
+	# Its folds, up from the hem: one family, no two as long; and a girdle.
+	for c: Array in [[-0.6, 0.04, 3.2, -0.08, 0.17, 0.08], [0.4, 0.46, 2.6, 0.36, 0.16, 0.06], [0.5, -0.50, 2.0, -0.46, 0.13, 0.0]]:
 		var path := []
 		var outs := []
 		for i in 9:
 			var t := i / 8.0
-			path.append(on.call(lerpf(c[0], c[2], t), lerpf(c[1], c[3], t) + c[5] * sin(t * PI), 0.07))
+			path.append(on.call(lerpf(c[0], c[2], t), lerpf(c[1], c[3], t) + c[5] * sin(t * PI), 0.08))
 			outs.append(Vector3.BACK)
-		Knife.sliver(s.trim, path, outs, c[4], BONE, 0.02)
-	# A yoke of cloth over the shoulders, dagged.
-	var chest := f.at(5.35)
+		Knife.sliver(s.trim, path, outs, c[4], INK, 0.02)
+	for k in 4:
+		# Hatched by hand where it turns from the light.
+		var h := 4.5 - 0.72 * k
+		var from: Vector3 = on.call(h, 0.82, 0.09)
+		var to: Vector3 = on.call(h - 0.22, [0.34, 0.48, 0.28, 0.52, 0.40, 0.56, 0.36, 0.50][k], 0.09)
+		Knife.nick(s.trim, from, to, Vector3.BACK, 0.10 + 0.03 * (k % 3), INK)
+	for c: Array in [[3.10, 0.20], [2.86, 0.11]]:
+		Knife.nick(s.trim, on.call(c[0], -0.74, 0.10), on.call(c[0] + 0.12, 0.72, 0.10), Vector3.BACK, c[1], FOE if c[1] > 0.15 else INK, Vector3(0, -0.14, 0.10))
+	# Legs too long for it, and claws, hang out of the hem or reach before it.
 	for side: float in [-1.0, 1.0]:
-		var wing := [Vector2(0.0, 0.36), Vector2(side * 1.0, 0.42), Vector2(side * 1.68, -0.02), Vector2(side * 1.52, -0.80), Vector2(side * 1.06, -0.46), Vector2(side * 0.62, -1.30), Vector2(side * 0.34, -0.80), Vector2(0.0, -1.0)]
-		var moved := []
-		for p: Vector2 in wing:
-			moved.append(p + Vector2(chest.x, chest.y))
-		_plate(s.dark, moved, Vector2(chest.x + side * 0.6, chest.y - 0.1), 0.18, DARK, chest.z + 0.60)
-		_cut(s, Vector2(chest.x + side * 0.5, chest.y + 0.30), Vector2(chest.x + side * 1.5, chest.y - 0.14), 0.20 if side < 0.0 else 0.12, chest.z + 0.82, BONE, Vector2(0, 0.14))
+		var hip: Vector3 = f.at(0.9) + Vector3(side * 0.30, 0, 0.1)
+		var knee := f.at(-0.9) + Vector3(side * (0.62 if side > 0.0 else 0.46), 0.0, 0.35)
+		var foot := f.at(-3.4 if side > 0.0 else -2.9) + Vector3(side * 0.22, 0.0, 0.1)
+		if kneel > 0.5:
+			knee = f.at(0.0) + Vector3(side * 1.9, 0.5, 0.5)
+			foot = f.at(0.0) + Vector3(side * 2.9, -1.1, 0.6)
+		s.dark.tube([hip, knee, foot.lerp(knee, 0.12), foot], [0.22, 0.24, 0.12, 0.15], INK, 6)
+		s.trim.tri(knee + Vector3(-0.10, -0.1, 0.30), knee + Vector3(0.12, 0.12, 0.30), foot.lerp(knee, 0.2) + Vector3(0, 0, 0.22), BONE, knee - Vector3(0, 0, 9))
+		for k in 4:
+			var way := Vector3([-0.48, -0.10, 0.26, 0.55][k] * side, [-0.62, -0.86, -0.78, -0.48][k], 0.12)
+			s.pale.tube([foot + Vector3(0, 0.05, 0), foot + way * 0.55 + Vector3(0, 0.10, 0.12), foot + way * 1.05], [0.15, 0.13, 0.015], BONE, 5)
+	# A cape of feathers over the shoulders, under the mask.
+	var chest := f.at(5.35)
+	for row in 2:
+		for k in 9:
+			var a := lerpf(-2.86, -0.28, k / 8.0) + 0.05 * sin(k * 3.1 + row)
+			var d := Vector2.from_angle(a)
+			var e := Vector2(-d.y, d.x)
+			var at := Vector2(chest.x, chest.y + 0.35) + d * (0.35 + 0.55 * absf(cos(a)))
+			var long: float = ([1.5, 1.8, 1.45, 1.9, 1.6, 1.75, 1.5, 1.95, 1.55][k] if row == 0 else [0.9, 1.1, 0.95, 1.2, 1.0, 0.9, 1.15, 0.95, 1.05][k])
+			var zz := chest.z + 0.55 + 0.14 * row
+			_blade(s.pale, [at - e * 0.20, at - e * 0.26 + d * long * 0.5, at + d * long], [at + e * 0.20, at + e * 0.26 + d * long * 0.5, at + d * long], 0.06, BONE, zz)
+			_cut(s, at + d * 0.2, at + d * long * 0.86, 0.10 if k % 2 else 0.06, zz + 0.08, INK)
+			if (k + row) % 2:
+				_cut(s, at + e * 0.24 + d * long * 0.6, at + e * 0.05 + d * long * 0.25, 0.11, zz + 0.08, INK)
 	for side: float in [-1.0, 1.0]:
 		var shoulder := f.at(5.45) + Vector3(side * 1.05, 0.0, 0.1)
-		_limb(s, shoulder, shoulder - Vector3(side * 0.17, -0.06, 0.05) + Vector3(pose["left" if side > 0.0 else "right"]), side)
+		_limb(s, shoulder, shoulder - Vector3(side * 0.17, -0.06, 0.05) + Vector3(pose["left" if side > 0.0 else "right"]) * ARM, side)
 	# The hood it wears behind the mask.
 	var head := f.at(5.95) + Vector3(0, 0.55, 0.0)
 	Knife.loft(s.dark, [[head + Vector3(0, -1.25, 0), Vector3.RIGHT, Vector3.BACK, 0.60, 0.40], [head + Vector3(0, -0.6, 0), Vector3.RIGHT, Vector3.BACK, 1.12, 0.5], [head + Vector3(0.02, 0.25, -0.05), Vector3.RIGHT, Vector3.BACK, 1.34, 0.5], [head + Vector3(0.05, 1.10, -0.1), Vector3.RIGHT, Vector3.BACK, 1.06, 0.45], [head + Vector3(0.16, 1.85, -0.1), Vector3.RIGHT, Vector3.BACK, 0.50, 0.3], [head + Vector3(0.50, 2.55, -0.1), Vector3.RIGHT, Vector3.BACK, 0.02, 0.02]], INK, 12)
 	_cut(s, Vector2(head.x - 0.98, head.y + 0.95), Vector2(head.x + 0.28, head.y + 2.15), 0.20, head.z + 0.44, BONE, Vector2(-0.10, 0.10))
 	return s
+
+
+## Its arms are longer than an arm is.
+const ARM := 1.24
 
 
 ## A sleeve like a bell of cloth, torn at the end, and the hand.
@@ -325,17 +408,27 @@ static func _limb(s: Cut, from: Vector3, hand: Vector3, side: float) -> void:
 		var hang: float = [0.0, 0.10, 0.28, 0.46][i]
 		rings.append([path[i] + Vector3.DOWN * hang, x, Vector3.BACK, w + hang * 0.4, 0.34])
 	Knife.loft(s.dark, rings, INK, 10)
+	# The sleeve is white where the light is; its mouth is black.
+	var last := []
+	for i in 4:
+		var x: Vector3 = rings[i][1]
+		var row := [rings[i][0] + x * rings[i][3] * 0.70 + Vector3(0, 0, 0.30), rings[i][0] - x * rings[i][3] * [0.5, 0.62, 0.30, 0.66][i] + Vector3(0, 0, 0.30)]
+		if i:
+			s.trim.quad(last[0], row[0], row[1], last[1], BONE, path[i] - Vector3(0, 0, 9))
+		last = row
 	# One strip hangs from the cuff.
 	var strip := wrist + Vector3(side * 0.10, -0.45, 0.05)
 	s.dark.tube([strip + Vector3(0, 0.4, 0), strip + Vector3(0, -0.2, 0), strip + Vector3(side * 0.16, -1.2, 0)], [0.30, 0.22, 0.02], INK, 6)
-	Knife.nick(s.trim, from.lerp(elbow, 0.1) + Vector3(0, 0.28, 0.36), wrist + Vector3(0, 0.10, 0.44), Vector3.BACK, 0.16, BONE, Vector3(side * 0.12, 0.05, 0))
+	Knife.nick(s.trim, wrist + Vector3(0, -0.22, 0.40), from.lerp(elbow, 0.5) + Vector3(0, 0.0, 0.40), Vector3.BACK, 0.17, INK, Vector3(side * 0.10, 0.05, 0))
 	var across := along.cross(Vector3.BACK).normalized()
 	s.pale.tube([wrist - along * 0.1, wrist + along * 0.16, hand + along * 0.10], [0.14, 0.25, 0.20], BONE, 7)
 	for k in 4:
 		var f := -0.24 + 0.16 * k
 		var root := hand + along * 0.08 + across * f
-		var long: float = [0.34, 0.52, 0.46, 0.30][k]
-		s.pale.tube([root, root + along * long * 0.6 + across * f * 0.3, root + along * long + across * f * 0.2], [0.10, 0.085, 0.03], BONE, 5)
+		var long: float = [0.62, 0.95, 0.86, 0.56][k]
+		var joint := root + along * long * 0.55 + across * f * 0.9
+		s.pale.tube([root, joint, root + along * long * 0.8 + across * f * 0.8], [0.10, 0.10, 0.07], BONE, 5)
+		s.dark.tube([root + along * long * 0.78 + across * f * 0.8, root + along * (long + 0.34) + across * f * 0.2], [0.08, 0.005], INK, 5)
 
 
 ## Where the mask hangs in a pose.
@@ -345,62 +438,104 @@ static func head_at(key: String) -> Vector3:
 	return f.at(5.95) + Vector3(0.0, 0.62, 0.72)
 
 
-## The mask: 0 its lids are down, 1 it looks, 2 it has slipped and split, and there
-## is nothing behind it.
+const FACE := [[0.0, 1.22], [0.36, 1.16], [0.64, 0.90], [0.74, 0.46], [0.71, 0.0], [0.60, -0.44], [0.40, -0.86], [0.16, -1.16], [0.0, -1.22], [-0.16, -1.16], [-0.40, -0.86], [-0.60, -0.44], [-0.71, 0.0], [-0.74, 0.46], [-0.64, 0.90], [-0.36, 1.16]]
+const SPLIT := [[-0.02, 1.20], [0.10, 0.92], [0.02, 0.70], [0.20, 0.42], [0.08, 0.20], [0.30, -0.06], [0.22, -0.34], [0.46, -0.50], [0.38, -0.88], [0.0, -1.22], [-0.16, -1.16], [-0.40, -0.86], [-0.60, -0.44], [-0.71, 0.0], [-0.74, 0.46], [-0.64, 0.90], [-0.36, 1.16]]
+
+
+## A fair grave face of bone, its hair black. 0 the lids are down, 1 it looks, 2 it has
+## slipped and split, and there is nothing behind it but more eyes.
 static func mask(kind: int) -> Cut:
 	var s := Cut.new()
 	s.throws = false
+	# Hair, parted, falling in locks on both sides.
+	for side: float in [-1.0, 1.0]:
+		var lock := [Vector2(0, 1.46), Vector2(side * 0.52, 1.44), Vector2(side * 0.90, 1.10), Vector2(side * 1.08, 0.56), Vector2(side * 0.94, 0.20), Vector2(side * 1.16, -0.22), Vector2(side * 0.98, -0.66), Vector2(side * 1.16, -1.16), Vector2(side * 0.84, -1.50), Vector2(side * 0.62, -1.0), Vector2(side * 0.50, 0.0), Vector2(0, 1.0)]
+		_plate(s.dark, lock, Vector2(side * 0.66, 0.3), 0.14, INK, -0.04)
+		for c: Array in [[0.10, 1.34, 0.84, 0.62, 0.09, 0.16], [0.90, 0.40, 0.98, -0.28, 0.08, -0.10], [0.84, -0.5, 0.98, -1.18, 0.09, -0.10], [0.36, 1.36, 0.94, 0.86, 0.06, 0.10]]:
+			_cut(s, Vector2(side * c[0], c[1]), Vector2(side * c[2], c[3]), c[4] * (1.0 if side < 0.0 else 0.8), 0.13, BONE, Vector2(side * c[5], 0.05))
 	var outline := []
-	for p: Array in [[0.0, 1.22], [0.40, 1.14], [0.70, 0.82], [0.80, 0.36], [0.74, -0.12], [0.60, -0.58], [0.36, -1.02], [0.06, -1.28], [-0.26, -1.10], [-0.54, -0.66], [-0.70, -0.16], [-0.76, 0.34], [-0.66, 0.84], [-0.36, 1.16]]:
+	for p: Array in (SPLIT if kind == 2 else FACE):
 		outline.append(Vector2(p[0], p[1]))
-	if kind == 2:
-		# A third of it is gone.
-		outline = []
-		for p: Array in [[-0.02, 1.20], [0.10, 0.92], [0.02, 0.70], [0.20, 0.42], [0.08, 0.20], [0.30, -0.06], [0.22, -0.34], [0.46, -0.50], [0.38, -0.98], [0.06, -1.28], [-0.26, -1.10], [-0.54, -0.66], [-0.70, -0.16], [-0.76, 0.34], [-0.66, 0.84], [-0.36, 1.16]]:
-			outline.append(Vector2(p[0], p[1]))
 	_plate(s.pale, outline, Vector2(-0.12 if kind == 2 else 0.0, 0.0), 0.28, BONE)
 	var z := 0.31
-	# Brows and nose are one cut; the mouth is shut.
-	_cut(s, Vector2(0.06, 0.46), Vector2(-0.64, 0.40), 0.12, z, INK, Vector2(0, 0.22))
-	_cut(s, Vector2(-0.03, 0.50), Vector2(0.10, -0.36), 0.13, z + 0.02, INK, Vector2(-0.05, 0))
-	_cut(s, Vector2(-0.24, -0.72), Vector2(0.20, -0.70), 0.10, z, INK, Vector2(0, -0.06))
-	if kind != 2:
-		_cut(s, Vector2(0.10, 0.44), Vector2(0.64, 0.44), 0.10, z, INK, Vector2(0, 0.20))
+	# A circlet, and the eye that stands open in it.
+	var whole := kind != 2
+	_cut(s, Vector2(-0.68, 0.80), Vector2(0.68 if whole else 0.04, 0.80), 0.10, z, INK, Vector2(0, 0.14))
+	if whole:
+		_plate(s.trim, [Vector2(0, 1.16), Vector2(0.17, 0.88), Vector2(0, 0.58), Vector2(-0.17, 0.88)], Vector2(0, 0.88), 0.0, INK, z + 0.02)
+		_plate(s.trim, [Vector2(0, 1.04), Vector2(0.10, 0.88), Vector2(0, 0.70), Vector2(-0.10, 0.88)], Vector2(0, 0.88), 0.0, FOE, z + 0.04)
 	for side: float in [-1.0, 1.0]:
 		if kind == 2 and side > 0.0:
 			continue
-		var c := Vector2(side * 0.37 - 0.02, 0.10)
+		var c := Vector2(side * 0.34, 0.14)
+		# The brow runs down into the nose: one bow on each side.
+		_cut(s, Vector2(side * 0.10, 0.36), Vector2(side * 0.64, 0.36), 0.075, z, INK, Vector2(0, 0.15))
 		if kind == 1:
-			var socket := []
-			for k in 10:
-				var a := TAU * k / 10
-				socket.append(c + Vector2(cos(a) * 0.27, sin(a) * 0.20 - 0.04 * cos(a) * side))
-			_plate(s.trim, socket, c, 0.0, INK, z)
-			var iris := []
-			for k in 7:
-				var a := TAU * k / 7
-				iris.append(c + Vector2(cos(a), sin(a)) * 0.135)
-			_plate(s.trim, iris, c, 0.0, FOE, z + 0.03)
-			_cut(s, c + Vector2(-0.02, -0.06), c + Vector2(0.02, 0.09), 0.08, z + 0.05, INK)
+			var lens := []
+			for k in 12:
+				var a := TAU * k / 12
+				lens.append(c + Vector2(cos(a) * 0.24, sin(a) * 0.125 * (1.0 if sin(a) > 0.0 else 0.7)))
+			_plate(s.trim, lens, c, 0.0, INK, z)
+			var iris_dots := []
+			for k in 8:
+				var a := TAU * k / 8
+				iris_dots.append(c + Vector2(cos(a) * 0.115, sin(a) * 0.11))
+			_plate(s.trim, iris_dots, c, 0.0, FOE, z + 0.03)
+			_cut(s, c + Vector2(0.0, -0.09), c + Vector2(0.0, 0.10), 0.07, z + 0.05, INK)
+			_cut(s, c + Vector2(-0.28, 0.06), c + Vector2(0.28, 0.06), 0.08, z + 0.05, INK, Vector2(0, 0.13))
 		else:
-			# A lid, full and heavy, and what has run from under it.
-			_cut(s, c + Vector2(-0.27, 0.06), c + Vector2(0.27, 0.06), 0.15, z, INK, Vector2(0, -0.16))
-	# The shaded cheek, hatched by hand.
-	if kind != 2:
-		for c: Array in [[0.74, 0.22, 0.46, 0.02, 0.08], [0.72, 0.0, 0.34, -0.22, 0.10], [0.66, -0.24, 0.40, -0.42, 0.07], [0.60, -0.48, 0.26, -0.62, 0.09], [0.48, -0.74, 0.22, -0.88, 0.06]]:
+			# A full lid let down, its lash black.
+			_cut(s, c + Vector2(-0.26, 0.04), c + Vector2(0.26, 0.04), 0.10, z, INK, Vector2(0, -0.14))
+			_cut(s, c + Vector2(-0.20, 0.12), c + Vector2(0.20, 0.12), 0.045, z, INK, Vector2(0, 0.08))
+		# What it has wept since it was made.
+		_cut(s, c + Vector2(side * 0.02, -0.12), c + Vector2(side * 0.05, -0.72 + 0.16 * side), 0.075 if side < 0.0 else 0.06, z - 0.02, INK if kind != 1 else FOE, Vector2(side * 0.03, 0))
+	# The nose is one long line, and its shadow under it.
+	_cut(s, Vector2(0.10, 0.34), Vector2(0.09, -0.26), 0.07, z + 0.02, INK, Vector2(-0.05, 0))
+	_cut(s, Vector2(-0.12, -0.34), Vector2(0.14, -0.32), 0.065, z, INK, Vector2(0, -0.05))
+	# A small shut mouth, a little sad.
+	_cut(s, Vector2(-0.24, -0.66), Vector2(0.24, -0.66), 0.075, z, INK, Vector2(0, 0.07))
+	_cut(s, Vector2(-0.10, -0.82), Vector2(0.13, -0.82), 0.06, z, INK, Vector2(0, -0.03))
+	if whole:
+		# The cheek turned from the light, hatched by hand.
+		for c: Array in [[0.70, 0.02, 0.50, -0.06, 0.06], [0.67, -0.18, 0.40, -0.28, 0.075], [0.61, -0.38, 0.34, -0.48, 0.06], [0.54, -0.58, 0.36, -0.66, 0.065], [0.44, -0.78, 0.22, -0.88, 0.05]]:
 			_cut(s, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], z - 0.10, INK)
-		# It has cracked once already.
-		_cut(s, Vector2(-0.30, 1.14), Vector2(-0.46, 0.62), 0.09, z - 0.02, INK, Vector2(0.08, 0))
+		_cut(s, Vector2(-0.30, 1.16), Vector2(-0.50, 0.60), 0.06, z - 0.02, INK, Vector2(0.08, 0))
 	else:
-		for c: Array in [[0.0, 0.70, -0.34, 0.92, 0.10], [0.08, 0.20, -0.22, -0.02, 0.10], [0.22, -0.34, -0.16, -0.40, 0.08]]:
+		for c: Array in [[0.0, 0.70, -0.34, 0.92, 0.09], [0.08, 0.20, -0.10, 0.06, 0.08], [0.22, -0.34, -0.10, -0.46, 0.08]]:
 			_cut(s, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], z - 0.04, INK)
-		# In the hole: three small things that look.
-		for e: Array in [[0.46, 0.36, 0.13], [0.62, 0.02, 0.09], [0.50, -0.22, 0.06]]:
-			var dots := []
-			for k in 7:
-				var a := TAU * k / 7
-				dots.append(Vector2(e[0] + cos(a) * e[2], e[1] + sin(a) * e[2] * 0.7))
-			_plate(s.trim, dots, Vector2(e[0], e[1]), 0.0, FOE, 0.02)
+		# In the hole: things that look.
+		for e: Array in [[0.44, 0.60, 0.15], [0.60, 0.22, 0.19], [0.50, -0.14, 0.12], [0.68, -0.40, 0.14]]:
+			for ring: Array in [[1.0, BONE, 0.14], [0.62, FOE, 0.16], [0.26, INK, 0.18]]:
+				var dots := []
+				for k in 9:
+					var a := TAU * k / 9
+					dots.append(Vector2(e[0] + cos(a) * e[2] * ring[0], e[1] + sin(a) * e[2] * ring[0] * (0.66 if ring[0] > 0.9 else 1.0)))
+				_plate(s.trim, dots, Vector2(e[0], e[1]), 0.0, ring[1], ring[2])
+	return s
+
+
+## The mouth under the mask: too wide, two rows, and an eye far back in it.
+static func maw(wide: int) -> Cut:
+	var s := Cut.new()
+	s.throws = false
+	var drop: float = [0.95, 1.35][wide]
+	var rim := []
+	for k in 16:
+		var a := TAU * k / 16
+		rim.append(Vector2(cos(a) * (0.98 + 0.06 * (k % 2)), -0.25 * drop + sin(a) * drop * (0.75 if sin(a) < 0.0 else 0.40)))
+	_plate(s.dark, rim, Vector2(0, -0.2), 0.12, INK)
+	for row: float in [1.0, -1.0]:
+		for k in 8:
+			var u := lerpf(-0.84, 0.84, k / 7.0)
+			var edge := -0.25 * drop + row * sqrt(1.0 - u * u) * drop * (0.72 if row < 0.0 else 0.36)
+			var long: float = [0.36, 0.52, 0.40, 0.60, 0.44, 0.62, 0.38, 0.46][(k + (3 if row < 0.0 else 0)) % 8] * (0.75 + 0.35 * wide)
+			s.pale.tri(Vector3(u - 0.11, edge, 0.14), Vector3(u + 0.11, edge + 0.03, 0.14), Vector3(u * 0.86 + 0.02, edge - row * long, 0.20), BONE, Vector3(u, edge, -9))
+	for ring: Array in [[0.30, BONE, 0.15], [0.20, FOE, 0.17], [0.08, INK, 0.19]]:
+		var dots := []
+		for k in 10:
+			var a := TAU * k / 10
+			dots.append(Vector2(cos(a) * ring[0] * 1.2, -0.42 * drop + sin(a) * ring[0] * 0.85))
+		_plate(s.trim, dots, Vector2(0, -0.42 * drop), 0.0, ring[1], ring[2])
 	return s
 
 
@@ -432,15 +567,23 @@ static func sword_hand(key: String) -> Vector3:
 	var side := 1.0 if key == "left" else -1.0
 	var t := 5.45 / 5.8
 	var chest := Vector3(float(pose.get("lean", 0.0)) * t * t * 2.2, 5.45 - float(pose.get("bow", 0.0)) * t * t * 0.9, 0.2)
-	return chest + Vector3(side * 0.78, 0.12, 0.05) + Vector3(pose["left" if side > 0 else "right"])
+	return chest + Vector3(side * 0.78, 0.12, 0.05) + Vector3(pose["left" if side > 0 else "right"]) * ARM
 
 
 static func list() -> Dictionary:
-	var sets := {"pinion": pinion(), "pinionm": pinion(-1.0), "feather0": feather(0), "feather0m": feather(0, -1.0), "feather1": feather(1), "feather2": feather(2), "feather2m": feather(2, -1.0), "feather3": feather(3), "feather3m": feather(3, -1.0), "eye0": eye(0), "eye1": eye(1), "eye2": eye(2),
-		"halo": halo(), "halo_l": halo_half(-1.0), "halo_r": halo_half(1.0), "sword0": sword(0), "sword1": sword(1), "mask0": mask(0), "mask1": mask(1), "mask2": mask(2)}
+	var sets := {"pinion": pinion(), "pinionm": pinion(-1.0), "iris": iris(), "hoop": hoop(), "maw0": maw(0), "maw1": maw(1),
+		"halo": halo(), "halo_l": halo_half(-1.0), "halo_r": halo_half(1.0), "sword0": sword(0), "sword1": sword(1)}
+	for k in 3:
+		sets["eye%d" % k] = eye(k)
+		sets["mask%d" % k] = mask(k)
+	for k in 6:
+		sets["feather%d" % k] = feather(k)
+		sets["feather%dm" % k] = feather(k, -1.0)
 	for key: String in POSES:
 		sets["angel_" + key] = body(POSES[key])
 	return sets
 
 
-const SLOTS := {"pinion": 10, "pinionm": 10, "feather0": 24, "feather0m": 24, "feather1": 40, "feather2": 12, "feather2m": 12, "feather3": 12, "feather3m": 12, "eye0": 4, "eye1": 4, "eye2": 4, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3, "mask0": 1, "mask1": 1, "mask2": 1}
+## What lies flat to the page, and has no shade on it.
+const FLAT := ["pinion", "feather", "eye", "iris", "halo", "hoop", "sword", "mask", "maw"]
+const SLOTS := {"pinion": 14, "pinionm": 14, "feather0": 14, "feather0m": 14, "feather1": 40, "feather1m": 1, "feather2": 48, "feather2m": 48, "feather3": 14, "feather3m": 14, "feather4": 34, "feather4m": 34, "feather5": 12, "feather5m": 12, "eye0": 40, "eye1": 40, "eye2": 40, "iris": 40, "hoop": 2, "maw0": 1, "maw1": 1, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3, "mask0": 1, "mask1": 1, "mask2": 1}

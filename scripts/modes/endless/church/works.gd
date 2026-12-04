@@ -470,11 +470,13 @@ static func shard() -> Cut:
 	return s
 
 
-## What breaks out of holy things when they break: a gouge of bone with a black edge.
+## What breaks out of holy things when they break: a gouge of white, the Church's ink
+## down one side of it and a black bite down the other.
 static func spear() -> Cut:
 	var s := Cut.new()
-	s.trim.tri(Vector3(-0.16, 0, 0.08), Vector3(0.10, 0, 0.0), Vector3(-0.02, 0, 1.0), INK, Vector3(0, -1, 0))
-	s.trim.tri(Vector3(-0.09, 0.02, 0.05), Vector3(0.10, 0.02, 0.03), Vector3(0, 0.02, 0.90), BONE, Vector3(0, -1, 0))
+	s.trim.tri(Vector3(-0.15, 0, 0.08), Vector3(0.10, 0, 0.0), Vector3(-0.02, 0, 1.0), INK, Vector3(0, -1, 0))
+	s.trim.tri(Vector3(-0.11, 0.02, 0.05), Vector3(0.14, 0.02, 0.03), Vector3(0, 0.02, 0.96), FOE, Vector3(0, -1, 0))
+	s.trim.tri(Vector3(-0.10, 0.04, 0.06), Vector3(0.07, 0.04, 0.05), Vector3(-0.01, 0.04, 0.84), BONE, Vector3(0, -1, 0))
 	return s
 
 
