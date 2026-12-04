@@ -150,6 +150,8 @@ var surge_targets: Array[Node3D] = []
 var _surge_refresh_left := 0.0
 ## Debug: seconds spent Surging and Surges begun this Round.
 var surge_time := 0.0
+var measure_native_step := false
+var native_step_total_us := 0
 var surges := 0
 var _dust_left := 0.0
 var _adult_mmi: MultiMeshInstance3D
@@ -308,7 +310,10 @@ func step_sim(delta: float) -> void:
 		_send_corpses()
 		_send_houses()
 		_send_zones()
+	var started := Time.get_ticks_usec() if measure_native_step else 0
 	sim.step(delta)
+	if measure_native_step:
+		native_step_total_us += Time.get_ticks_usec() - started
 	if _apply_sim_events():
 		_emit_counts_changed()
 
