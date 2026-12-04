@@ -51,6 +51,12 @@ static func prepare() -> void:
 		_task = WorkerThreadPool.add_task(func() -> void: _cut = Meshes.cut())
 
 
+static func finish_preparing() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
 func _init(of: RefCounted) -> void:
 	logic = of
 	lead = of.lead
@@ -60,9 +66,7 @@ func _init(of: RefCounted) -> void:
 
 
 func _ready() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	finish_preparing()
 	bones = Meshes.skeleton()
 	for i in bones.get_bone_count():
 		_ids[bones.get_bone_name(i)] = i
