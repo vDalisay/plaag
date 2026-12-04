@@ -16,12 +16,12 @@ const WARN := 1.3
 const BLAZE := 5.0
 const REST := 3.6
 const BEARER_CAP := 17.0
-const PROCESSION_CAP := 24.0
 const TAKES := 0.15             # of the Colony, in one blaze
 const TURN := 0.46
 
 enum { WALK, OPENING, BLAZING, SHUT }
 
+var relic := InfectionComponent.new()
 var state := WALK
 var left := 2.0
 var spin := 1.0
@@ -36,8 +36,6 @@ var _stepped := 0.0
 var _fell := 0.0
 var _down := false
 var _lie := 1.0
-var _last_infection := {}
-var _ward_tick := 0.0
 
 
 func begin() -> void:
@@ -53,6 +51,26 @@ func begin() -> void:
 		s.post = Vector3(3.0 if k % 2 else -3.0, 0, 1.6 - 3.0 * (k / 2))
 
 
+func raid_meter() -> InfectionComponent:
+	add_child(relic)
+	for s in living():
+		s.infection.shared_meter = relic
+		s.add_to_group("raid_quarry")
+	relic.died.connect(fall)
+	return relic
+
+
+func raid_pose(warded: bool) -> void:
+	hush()
+	state = OPENING if warded else SHUT
+	left = 0.5
+
+
+func raid_resume() -> void:
+	state = WALK
+	left = REST
+
+
 func _out(p: Vector3) -> Vector3:
 	var yaw := atan2(heading.x, heading.z)
 	return position + Basis(Vector3.UP, yaw) * p
@@ -64,7 +82,6 @@ func lost(s: Soul) -> void:
 		poles[k] = null
 		shake(0.22)
 		InkEffects.play(get_tree(), &"stomp", _out(BEARERS[k]))
-	_count()
 
 
 func carried() -> int:
@@ -74,20 +91,11 @@ func carried() -> int:
 	return n
 
 
-func _count() -> void:
-	if not over and poles.count(null) >= 3 and living("censer").is_empty() and living("candle").is_empty():
-		fall()
-
-
 func step(delta: float) -> void:
 	if over:
 		_come_down(delta)
 		return
 	keep_up()
-	_ward_tick -= delta
-	if _ward_tick <= 0.0:
-		_ward_tick = 0.25
-		_share_ward()
 	_beat += delta
 	var held := carried()
 	# An empty pole is taken up by whoever swings a censer or carries a candle.
@@ -102,7 +110,6 @@ func step(delta: float) -> void:
 				best.hood = "cowl"
 				best.post = BEARERS[k]
 				poles[k] = best
-	_count()
 	if over:
 		return
 	var off := to_lead()
@@ -163,20 +170,6 @@ func step(delta: float) -> void:
 		_shut()
 	_follow(delta)
 	_sway(delta, held)
-
-
-## The relic wards its whole procession. An area attack can infect everyone,
-## but concentrating bites on a single bearer still breaks that pole quickly.
-func _share_ward() -> void:
-	var pressed := 0
-	var men := living()
-	for s in men:
-		var value := s.infection.value
-		pressed += int(value > float(_last_infection.get(s.get_instance_id(), 0.0)))
-		_last_infection[s.get_instance_id()] = value
-	var cap := minf(BEARER_CAP, PROCESSION_CAP / maxi(1, pressed)) / (1.0 + 0.12 * pilgrimage)
-	for s in men:
-		s.infection.gain_cap = cap
 
 
 func _shut() -> void:
@@ -276,6 +269,8 @@ func draw() -> void:
 		key = "shrine2"
 	elif state == SHUT:
 		key = "shrine1"
+	if bearing() != "":
+		key = "shrine_" + bearing()
 	var base := Vector3(0, POLE, 0)
 	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
 	if over:
@@ -302,6 +297,9 @@ func draw() -> void:
 					church.bits.spear(position + Vector3(0, 2.6, -1.0), a, dice.randf_range(2.0, 3.6), 0.2)
 	for s in souls:
 		var n := frame(clock + s.post.x * 0.13, 6.0)
+		if bearing() == "exhausted" and s.role != "pike" and s.role != "bearer":
+			put(s, "tired_" + s.hood)
+			continue
 		match s.role:
 			"bearer":
 				put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1) if not (state == BLAZING or state == OPENING) else "heave%d" % (frame(clock, 2.0, 2) * 2 + 1))

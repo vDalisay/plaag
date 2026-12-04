@@ -4,7 +4,7 @@ const Hound := preload("res://scripts/modes/endless/bosses/hound.gd")
 const HOUND := preload("res://scenes/game/terrier.tscn")
 var dogs: Array[Hound] = []
 var leashes: Array[MeshInstance3D] = []
-var bait: Sprite3D
+var bait: Node3D
 var bait_at := Vector3.ZERO
 var bait_time := 0.0
 var drawn := PackedInt32Array()
@@ -43,6 +43,8 @@ func _lost_dog() -> void:
 	if is_beaten:
 		return
 	lost += 1
+	if raid.active or raid.exhausted > 0.0:
+		return
 	var lead := lead_rat()
 	if lead:
 		aim(lead.global_position)
@@ -120,7 +122,7 @@ func during(delta: float, _lead: Node3D) -> void:
 					line,
 					PackedVector3Array([a, a.lerp(b, 0.44) - Vector3.UP * 0.48, b]),
 					0.082,
-					Pigment.KEY,
+					Color("191512"),
 					Marks.over_crowd(self)
 				)
 	if bait_time <= 0.0:

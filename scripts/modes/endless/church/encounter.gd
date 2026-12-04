@@ -39,6 +39,7 @@ class Soul extends Node3D:
 		add_to_group("townsfolk")
 
 
+var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
 var church: Node
 var game: Node
 var crowd: Node
@@ -83,6 +84,22 @@ func begin() -> void:
 	pass
 
 
+func raid_open() -> bool:
+	return false
+
+
+func raid_meter() -> InfectionComponent:
+	return null
+
+
+func raid_pose(_warded: bool) -> void:
+	hush()
+
+
+func raid_resume() -> void:
+	pass
+
+
 func step(_delta: float) -> void:
 	pass
 
@@ -122,7 +139,10 @@ func tick(delta: float) -> void:
 		if souls[i].dead > 14.0:
 			souls[i].queue_free()
 			souls.remove_at(i)
-	step(delta)
+	if over or not raid.tick(delta):
+		step(delta)
+		if not over:
+			raid.tune(raid_open())
 	for i in _zones.size():
 		if i >= _zone_count and _zones[i].is_active():
 			_zones[i].remove_from_group(DangerZone.GROUP)
@@ -243,6 +263,18 @@ func put(s: Soul, pose: String) -> void:
 		cast.place("fall_" + s.hood, Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, s.yaw) * Basis(Vector3.RIGHT, -0.4 - absf(turn * s.spin)) * Basis.from_scale(Vector3.ONE * s.size), s.global_position + Vector3.UP * 0.4))
 	else:
 		cast.place("fall_" + s.hood, Transform3D(Basis(Vector3.UP, s.yaw + s.spin) * Basis(Vector3.RIGHT, -1.45) * Basis.from_scale(Vector3.ONE * s.size), s.global_position + Vector3.UP * 0.32))
+
+
+## How a Ward has it stand: "ward" while nothing gets in, "exhausted" while it is
+## spent, "" otherwise (and wherever there are no Wards).
+func bearing() -> String:
+	var held: Variant = get("raid")
+	if over or held == null:
+		return ""
+	if held.get("active") == true:
+		return "ward"
+	var spent: Variant = held.get("exhausted")
+	return "exhausted" if spent != null and float(spent) > 0.0 else ""
 
 
 # ------------------------------------------------------------------ the streets

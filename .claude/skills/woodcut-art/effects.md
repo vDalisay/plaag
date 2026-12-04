@@ -35,4 +35,8 @@ Break along the block's own cuts: timbers, boards, strips, with bone end-grain. 
 
 ## Light, fire, smoke
 
-Fire: red tongues, black rim, bone heart, five drawings. Holy light is cut too: rays with torn edges in bone and enemy ink over a black torn ground. Never pure white, never a flood that hides the street. Smoke: black curls with one bone cut, `smoke_0/1`, never a ball of alpha.
+Fire: red tongues, black rim, bone heart, five drawings. Holy light is cut too: rays with torn edges, the enemy green in the edge and in the cuts. The user wants its abilities loud: pure white and bright enemy green, in a torn form (below).
+
+Holy light (`shaders/church/light.gdshader`), as the user asked for it after seeing bone and black ("I actually liked the white and green ... it gave a lot more clarity"): a torn body of pure white, the bright enemy green (`Cast.bright()`) as a rim at least 4 dots wide and as a few long gouges, black only as a thin bite outside (2 dots) with few tongues. Over a black swarm the white covers most of the black; a third stays as scratches. Walls and roofs are only cut. Its warning is the same shape as an outline: a whole green line with a 2-dot white hairline outside it, so that it stands on paper and on black rats, and few strokes over the visible ground. Straps (lanes, crosses) have whole edges and one centre line that thickens with the time gone; overlapping lanes are counted by their centre lines. Give every line a least width in dots (`2 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y)` metres a dot), or 70 m eats it. A flood is wedges from one point with green sides and a little of the town between.
+
+ Smoke: black curls with one bone cut, `smoke_0/1`, never a ball of alpha.

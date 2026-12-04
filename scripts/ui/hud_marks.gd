@@ -43,6 +43,7 @@ var rat: Node3D
 var _ribs_left := RIBS_SHOW
 var _ribs_pop := 0.0
 # The Exterminator
+var ward_caption := ""
 var boss_kind := ""        # "", "catcher" or "doctor"
 var boss_value := 0.0      # 0..100
 var boss_struck_until := 0
@@ -161,6 +162,8 @@ func _draw_boss() -> void:
 	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
 	var th := 10.0 * UNIT
 	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha, struck)
+	if ward_caption != "":
+		preload("res://scripts/modes/endless/bosses/ward.gd").draw_bar(self, g0, track, th, tint)
 	if boss_net < -0.05 and not boss_open and boss_value > 0.5:
 		# Cleanse: bone nicks crawl back along the fill.
 		var fill := track * clampf(boss_value / 100.0, 0.0, 1.0)

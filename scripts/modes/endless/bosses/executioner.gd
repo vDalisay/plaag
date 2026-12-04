@@ -6,7 +6,7 @@ var score: MeshInstance3D
 var scored := PackedVector3Array()
 var scored_at := Vector3.INF
 var leap_from := Vector3.ZERO
-var block_mark: Sprite3D
+var block_mark: Node3D
 var edge: MeshInstance3D
 var stroke_frame := -1
 
@@ -57,6 +57,7 @@ func advance(lead: Node3D) -> void:
 					block_mark.global_position = focus + Vector3.UP * 0.25
 					block_mark.show()
 		"arc":
+			get_parent().squares.fell(get_parent(), func(p: Vector3): return flat_dist(p, position) < REACH + 2.0 and heading.dot(flat(p - position).normalized()) > cos(HALF))
 			if colony:
 				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF)
 			enter("stuck", 1.6 if beat_count == 3 else 0.95, true)

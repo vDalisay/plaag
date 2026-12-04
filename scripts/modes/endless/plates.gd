@@ -10,7 +10,8 @@ extends Control
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
-const Cuts := preload("res://scripts/modes/endless/bosses/cuts.gd")
+const Portraits := preload("res://scripts/modes/endless/bosses/portraits.gd")
+const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const FPS := 12.0
 const BOX := Rect2(-20, -20, 140, 140)
 const BOSS_END := 3.6
@@ -25,8 +26,6 @@ const HEADS := ["catcher", "doctor", "executioner", "piper"]
 
 var round_node: Node
 var _prints := {}
-var _costumes := {}
-var _cold: Array = []
 var _ink := EnemyInk.current
 var _cut := {}
 var _task := -1
@@ -53,7 +52,7 @@ func _ready() -> void:
 	z_index = 40
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if DisplayServer.get_name() != "headless":
-		_cold = Cuts.BLOCKS.keys().filter(func(key): return not Cuts.prints.has(key))
+		Foundry.warm()
 		_task = WorkerThreadPool.add_task(_print_all)
 
 
@@ -61,7 +60,9 @@ func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		var title: String = round_node.get_node("HUD").boss_title(boss)
-		boss.presented.connect(exterminator.bind(boss.dress_kind(),title),CONNECT_ONE_SHOT))
+		var kind: String = boss.dress_kind()
+		boss.presented.connect(func() -> void:
+			round_node.announce.arrive(kind, title, boss, exterminator.bind(kind, title)), CONNECT_ONE_SHOT))
 	owner_node.chain.tier_reached.connect(chain)
 	owner_node.director.round_ended.connect(func(reason: String) -> void:
 		if reason == "lead_rat_died":
@@ -73,27 +74,15 @@ func _print_all() -> void:
 		_prints[motif] = Emblems.image(Emblems.svg(BOX, Emblems.figure([[motif, 50, 50, 1.0]], Vector2(50, 50), 1.0)), 4.8)
 	for head: String in HEADS:
 		_prints[head] = _head(head)
-	for block: String in _cold:
-		_costumes[block] = Cuts.block_image(block)
 
 
-## The HUD's little head, printed in reverse for a black block.
+## The HUD's head, larger and with more of the knife in it.
 func _head(head: String) -> Image:
-	var key := "hood_head" if head == "executioner" else head+"_head"
-	var cuts: Array = Cuts.BLOCKS[key]
-	var paths := '<path d="%s" fill="%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [cuts[0],Woodcut.INK,Woodcut.BONE]
-	var colours := ["#"+EnemyInk.bright().to_html(false),Woodcut.BONE,Woodcut.INK]
-	for i in 3:
-		if cuts[i+1] != "":
-			paths += '<path d="%s" fill="%s"/>' % [cuts[i+1],colours[i]]
-	if Cuts.HATCH.has(key):
-		paths += '<path d="%s" fill="%s"/>' % [Cuts.HATCH[key],Woodcut.BONE]
-	paths += Cuts.gouges(key)
-	paths += Cuts.FEATURES.get(key,"")
-	return Emblems.image(Emblems.svg(Rect2(-39,-38,87,72),paths),6.0)
+	return Emblems.image(Emblems.svg(Portraits.BOX, Portraits.svg(head, "#" + EnemyInk.bright().to_html(false))), 6.0)
 
 
 func _exit_tree() -> void:
+	Foundry.rest()
 	for task in [_task, _word_task]:
 		if task >= 0:
 			WorkerThreadPool.wait_for_task_completion(task)
@@ -162,11 +151,8 @@ func _process(delta: float) -> void:
 		for key: String in _prints:
 			_cut[key] = ImageTexture.create_from_image(_prints[key])
 		_prints.clear()
-	if _task < 0 and not _cold.is_empty():
-		var block: String = _cold.pop_back()
-		if not Cuts.prints.has(block):
-			Cuts.upload(block,_costumes[block])
-		_costumes.erase(block)
+	if _task < 0:
+		Foundry.turn()
 	if _word_task >= 0 and WorkerThreadPool.is_task_completed(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
@@ -292,7 +278,7 @@ func _draw_boss(k: float) -> void:
 		_block(box, k, 5.0)
 		var eye := Vector2(0.0, -34.0 * k)
 		if t > 0.42 or calm:
-			_rays_at(eye, 58.0 * k, 150.0 * k, 22, 0.0 if calm else floorf(t * 4.0) * 0.07)
+			_rays_at(eye, 66.0 * k, 150.0 * k, 17, 0.0 if calm else floorf(t * 4.0) * 0.07)
 		if t > 0.25 or calm:
 			var grow := 1.18 if t < 0.34 and not calm else 1.0
 			_stamp_at(_boss_head, eye, 226.0 * k * grow)

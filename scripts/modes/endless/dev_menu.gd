@@ -11,6 +11,7 @@ const DIM := Color(0.5, 0.5, 0.5)
 var scene: Node
 var _panel: PanelContainer
 var _state: Label
+var _ward := OptionButton.new()
 var _god: Button
 var _perks := {}                # id -> Button
 var _wakes: Array[Button] = []
@@ -114,12 +115,16 @@ func _heal() -> void:
 
 func _hunt(kind: String) -> void:
 	close()
-	scene.call_hunter(kind)
+	var foe: Node = scene.call_hunter(kind)
+	if foe and _ward.selected:
+		foe.raid.start_at(_ward.selected)
 
 
 func _church(kind: String) -> void:
 	close()
 	scene.church.spawn(kind)
+	if _ward.selected and scene.church.active.has(kind):
+		scene.church.active[kind].raid.start_at(_ward.selected)
 
 
 func _refresh() -> void:
@@ -165,6 +170,9 @@ func _build() -> void:
 	_button(rat, "Heal", _heal)
 	_god = _button(rat, "", _flip_god)
 	var hunts := _row(rows,"Exterminators")
+	for title in ["Arrival", "Ward 60%", "Ward 25%"]:
+		_ward.add_item(title)
+	hunts.add_child(_ward)
 	for kind: String in scene.hunters.NAMES:
 		_button(hunts,scene.hunters.NAMES[kind],_hunt.bind(kind))
 	var church := _row(rows, "Church")

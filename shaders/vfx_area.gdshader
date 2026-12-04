@@ -6,6 +6,8 @@
 // Local +Z is the direction of an arc. Everything is hard-edged, in inks.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+// Under an Exterminator (he keeps his own place on the page: ink_exterminator*.gdshader).
+stencil_mode read, compare_not_equal, 2;
 
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 

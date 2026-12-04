@@ -294,6 +294,9 @@ func _refresh_boss() -> void:
 				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
+	if not _round_over() and get_tree().has_group("raid_boss") and preload("res://scripts/modes/endless/bosses/ward.gd").show_bar(get_tree(), _marks):
+		return
+	_marks.ward_caption = ""
 	var inf: Node = _boss.get_node_or_null("Infection") if is_instance_valid(_boss) else null
 	var final_blow := Run.mode == "endless" and inf != null and int(inf.struck_until) > Time.get_ticks_msec()
 	if inf == null or _round_over() or (not _living(_boss) and not final_blow):

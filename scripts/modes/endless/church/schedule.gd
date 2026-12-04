@@ -40,6 +40,7 @@ var bits := Bits.new()
 var log: Array = []             # [kind, seconds it took, rats it took], for the probe
 var last_us := 0
 var peak_us := 0
+var _draw_left := 0.0
 var _task := -1
 var _blocks := {}
 var _angel := {}
@@ -80,12 +81,12 @@ func _print(all_now := true) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	for key: String in _blocks.keys():
-		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12))
+		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12), _blocks[key].throws)
 		_blocks.erase(key)
 		if not all_now:
 			return
 	for key: String in _angel.keys():
-		var flat: bool = key == "pinion" or key.begins_with("feather") or key.begins_with("eye") or key.begins_with("halo") or key.begins_with("sword")
+		var flat: bool = Seraph.FLAT.any(func(start_of: String) -> bool: return key.begins_with(start_of))
 		seraph.pool(key, _angel[key].mesh(seraph, 0.10 if flat else 0.12, 16.0, 1, flat), Seraph.SLOTS.get(key, 1))
 		_angel.erase(key)
 		if not all_now:
@@ -121,7 +122,7 @@ func holds_page() -> bool:
 
 
 func _quiet() -> bool:
-	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or page.visible
+	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or game.announce.playing() or page.visible
 
 
 func _process(_delta: float) -> void:
@@ -133,23 +134,34 @@ func _process(_delta: float) -> void:
 			due -= minf(CALLED_MOST, float(game.director.dead_count) * CALLED)
 		if pilgrimages:
 			due *= maxf(0.32, 0.7 - 0.08 * pilgrimages)
+		if game.director.elapsed - began >= due - 10.0:
+			game.squares.prepare(game)
 		if game.director.elapsed - began >= due:
 			var kind: String = ORDER[next]
 			next += 1
 			spawn(kind)
 	if DisplayServer.get_name() == "headless":
 		return
-	if active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
+	var objectives := get_tree().get_nodes_in_group("raid_people")
+	if objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
 		return
+	# Crowded streets use two travel samples per authored pose. The attack
+	# clocks, lights and deaths still advance every physics tick.
+	_draw_left -= _delta
+	if _draw_left > 0.0 and game._colony.sim.rat_count() >= 200:
+		return
+	_draw_left = 1.0 / 24.0
 	var t := Time.get_ticks_usec()
 	cast.open(game._rat.global_position)
 	for e: Encounter in active.values():
 		e.draw()
 	for e in going:
 		e.draw()
+	for ward: Node in objectives:
+		ward.draw_people()
 	bits.draw(cast)
 	cast.finish()
-	cast.set_meta(&"bare", active.is_empty() and going.is_empty() and bits.all.is_empty())
+	cast.set_meta(&"bare", objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty())
 	last_us = Time.get_ticks_usec() - t
 	peak_us = maxi(peak_us, last_us)
 
@@ -192,7 +204,7 @@ func unseen() -> Array:
 	var marks := []
 	for kind: String in active:
 		var actor: Encounter = active[kind]
-		marks.append([actor.position + Vector3.UP, "bell_1" if kind == "bell" else kind, actor.burns(game._rat.position)])
+		marks.append([actor.position + Vector3.UP, "bell_roch" if kind == "bell" else kind, actor.burns(game._rat.position)])
 	return marks
 
 
@@ -202,7 +214,7 @@ func spawn(kind: String) -> void:
 		return
 	_print()
 	var actor: Encounter = KINDS[kind].new()
-	var at := entry(20.0)
+	var at: Vector3 = game.squares.take(game)
 	if not at.is_finite():
 		at = game._rat.global_position + Vector3(0, 0, -18)
 	at.y = 0.0
@@ -212,7 +224,8 @@ func spawn(kind: String) -> void:
 	actor.set_meta(&"since", game.director.elapsed)
 	add_child(actor)
 	actor.setup(self, at)
-	page.arrival(kind, TITLES[index])
+	actor.raid.setup(game, actor, kind, actor.raid_meter(), maxi(1, game.hunts + index + 1))
+	game.announce.arrive(kind, TITLES[index], actor, page.arrival.bind(kind, TITLES[index]))
 
 
 func _fallen(kind: String) -> void:

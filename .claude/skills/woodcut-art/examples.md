@@ -15,7 +15,7 @@ Copy: write out the irregular list; hang the light on the form's own turning edg
 
 ## The Executioner (Astra, rejected)
 
-`bosses/cuts.gd` `hood_body`, `hood_head`, `axe`; `bosses/figure.gd`; sheet `playtest3/bosses_sheet.jpg`.
+The old `bosses/cuts.gd` (gone since playtest 4); sheet `playtest3/bosses_sheet.jpg`. What replaced it: `bosses/executioner_meshes.gd`, sheets in `playtest4/art-bosses/`.
 
 What is wrong, concretely:
 

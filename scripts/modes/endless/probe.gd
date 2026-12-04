@@ -14,6 +14,7 @@ var worst_ms := 0.0
 var worst_second := 0.0
 var worst_work := {}
 var profile_from := INF
+var street_laps := false
 var profile_frames := PackedFloat32Array()
 var cpu_frames := PackedFloat32Array()
 var gpu_frames := PackedFloat32Array()
@@ -137,6 +138,22 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
+	street_laps = args.has("--street-laps")
+	if Array(args).any(func(a): return a.begins_with("--raid=")):
+		set_process(false)
+		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
+		return
+	if Array(args).any(func(a): return a.begins_with("--announce-film=")):
+		set_process(false)
+		preload("res://scripts/modes/endless/announce/film.gd").new().start(self, game, args)
+		return
+	if args.has("--street-only"):
+		game.church.next = game.church.HOURS.size()
+		game._spawner._next_hunt = INF
+	if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
+		# A decorated 1080p window loses rows to the Windows title bar.
+		get_window().borderless = true
+		get_window().size = Vector2i(1920, 1080)
 	if args.has("--repeatable"):
 		seed(game.world_seed)
 	film_tide = args.has("--film-tide")
@@ -232,6 +249,8 @@ func _ready() -> void:
 			run_count = int(a.trim_prefix("--runs="))
 		if a.begins_with("--limit="):
 			limit = float(a.trim_prefix("--limit="))
+	if street_laps:
+		limit = INF # The twenty-second walk starts after its district is full.
 	if straight_walk or perf_crowd > 0 or args.has("--uncapped"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -284,6 +303,10 @@ func _ready() -> void:
 			var stage := preload("res://scripts/modes/endless/king_film.gd").new()
 			add_child(stage)
 			stage.setup(game, a.trim_prefix("--king-film="))
+		if a.begins_with("--church-stage="):
+			var stage := preload("res://scripts/modes/endless/church/stage_film.gd").new()
+			add_child(stage)
+			stage.setup(game, a.trim_prefix("--church-stage="))
 	# Compare two granted builds without borrowing further Perks from either pool.
 	if args.has("--fixed-kit"):
 		game.next_hand = INF
@@ -453,6 +476,10 @@ func _process(delta: float) -> void:
 			return
 		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
 		return
+	if not hunt.gallery.is_empty() and d.elapsed > 2.0:
+		preload("res://scripts/modes/endless/bosses/gallery.gd").new().start(game, hunt, hunt.gallery)
+		set_process(false)
+		return
 	if not hunt.names.is_empty() and not game.picker.visible:
 		hunt.tick(self)
 		if hunt.done and d.elapsed >= hunt.next:
@@ -501,7 +528,7 @@ func _process(delta: float) -> void:
 			finish()
 		choice_wait += delta
 		return
-	if game.church.page.modal or game.awakening.playing():
+	if game.church.page.modal or game.awakening.playing() or game.announce.playing():
 		previous = 0
 		return
 	if straight_walk and d.elapsed < 1.0:
@@ -646,6 +673,9 @@ func _process(delta: float) -> void:
 		return
 	if hunt.watching(game) or game._rat.bot_mode:
 		return
+	if street_laps:
+		preload("res://scripts/modes/endless/bosses/raid_probe.gd").street_lap(self, d.elapsed)
+		return
 	if d.elapsed >= sample_at:
 		if from.distance_to(game._rat.position) < 2:
 			detour = d.elapsed + 2.2
@@ -715,7 +745,7 @@ func _process(delta: float) -> void:
 		nearby = false
 	if church_bot and not game.church.active.is_empty():
 		var foe: Node = game.church.active.values()[0]
-		var to: Vector3 = foe.bait() - p
+		var to: Vector3 = (foe.raid.bait() if foe.raid.active else foe.bait()) - p
 		to.y = 0.0
 		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
 		nearby = to.length() < 7.0
@@ -894,9 +924,9 @@ func _tableau(t: float) -> void:
 
 ## Stress course only. Populate the current bands up to their normal live cap
 ## even when an awakened weapon kills faster than the gates admit new people.
-func _fill_street() -> void:
+func _fill_street(floor_count := 0) -> void:
 	var crowd: Node = game.crowd
-	var missing: int = mini(24, crowd.CAP - crowd.people.size())
+	var missing: int = mini(24, (floor_count if floor_count > 0 else crowd.CAP) - crowd.people.size())
 	if missing <= 0 or crowd.bands.is_empty():
 		return
 	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]
@@ -941,6 +971,9 @@ func _film(elapsed: float) -> void:
 		_expose("battered_" + game.abomination)
 	if film_tide and game.abomination == "tide":
 		var tide = game.effects.arms.titan.god
+		var giants = game.effects.arms.giants
+		if OS.get_cmdline_user_args().has("--film-king") and not giants.king:
+			giants.feed(giants.KNOT)
 		if tide and tide.rearing() and tide.page and tide.page.visible:
 			var c: Dictionary = tide.crests[0]
 			var slot := clampi(int((elapsed - game.awakened_at) / 8.0), 0, maxi(0, rats.size() - 1))
@@ -962,7 +995,7 @@ func _film(elapsed: float) -> void:
 				var id := "n%04d_%s" % [int(rats[slot]) if rats.size() else 0, phase]
 				if not captures.has(id):
 					captures[id] = true
-					print("TIDE_FILM ", id, " count=", game._colony.sim.rat_count(), " width=", tide.width, " height=", tide.height, " reach=", tide.reach, " thrown=", tide.thrown)
+					print("TIDE_FILM ", id, " count=", game._colony.sim.rat_count(), " width=", tide.width, " height=", tide.height, " reach=", tide.reach, " thrown=", tide.thrown, " king=", giants.king, " king_offset=", giants.king_at.distance_to(game._rat.position))
 					_expose(id)
 	if not film_house and game.awakening.playing() and (film.size() or film_awake.size()):
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
@@ -987,6 +1020,8 @@ func _take_portrait() -> void:
 
 func finish() -> void:
 	set_process(false)
+	if street_laps and has_meta("lap_start"):
+		preload("res://scripts/modes/endless/bosses/raid_probe.gd").finish_street_lap(self)
 	if not profile_frames.is_empty():
 		profile_frames.sort()
 		cpu_frames.sort()

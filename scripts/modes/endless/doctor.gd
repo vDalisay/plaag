@@ -3,9 +3,9 @@ const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 var patient: Person
 var patient_seed := 0.0
-var bottle: Sprite3D
+var bottle: Node3D
 var vein: MeshInstance3D
-var fumes: Array[Sprite3D] = []
+var fumes: Array[Node3D] = []
 var plume_at := 0.0
 var bled := 0
 var interrupted := 0
@@ -156,6 +156,16 @@ func during(delta: float, _lead: Node3D) -> void:
 			Marks.stroke(
 				vein, PackedVector3Array([a, a.lerp(b, 0.45) + Vector3.UP * 0.5, b]), 0.15, Pigment.KEY, Marks.over_crowd(self)
 			)
+
+
+func raid_pose(warded: bool) -> void:
+	super(warded)
+	if bottle:
+		bottle.hide()
+		vein.hide()
+	for fume in fumes:
+		fume.visible = warded
+	plume_at = 0.0
 
 
 func _on_beaten() -> void:

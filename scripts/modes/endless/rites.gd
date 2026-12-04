@@ -218,7 +218,7 @@ func reserve(kind: String, heading := Vector3.ZERO) -> Site:
 		if heading.length_squared() > 0.1:
 			way = heading.normalized().rotated(Vector3.UP, dice.randf_range(-0.58, 0.58))
 		var cell: Vector2i = scene.coordinate_at(lead.position + way * (dice.randf_range(NEAR, FAR) + 2.0 * attempt * float(heading != Vector3.ZERO)))
-		if scene.reservations.has(cell) or scene.explored.has(cell) or scene.chunks.has(cell) or scene.active and scene.active.coordinate == cell:
+		if scene.squares.parcels.has(cell) or scene.reservations.has(cell) or scene.explored.has(cell) or scene.chunks.has(cell) or scene.active and scene.active.coordinate == cell:
 			continue
 		var score := dice.randf() * 0.35 + 0.3 * way.dot(colony.heading)
 		for s in sites:

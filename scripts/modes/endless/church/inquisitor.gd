@@ -24,7 +24,6 @@ const LINKS := 3
 enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL }
 
 ## What his Infection may climb by, in a second.
-const CAPS := {STALK: 0.8, RAISE: 1.2, CASTING: 1.2, HAUL: 3.5, OPEN: 15.0, PRAY: 0.4, REEL: 8.0}
 
 
 class Cross extends RefCounted:
@@ -68,9 +67,6 @@ func begin() -> void:
 	him = add_soul("inquisitor", 1.0)
 	him.size = BIG
 	him.infection.cleanse_rate = 1.0
-	him.infection.ward_at = [50.0]
-	him.infection.ward_time = 3.2
-	him.infection.warded.connect(func(_n: int) -> void: _pray())
 	him.infection.bitten.connect(func(_c: float) -> void: _hit = 0.12)
 	for k in 3 + pilgrimage:
 		var s := add_soul("pike", 34.0, "cone", position + Vector3(dice.randf_range(-2, 2), 0, dice.randf_range(-2, 2)))
@@ -85,7 +81,6 @@ func step(delta: float) -> void:
 	_hit = maxf(0.0, _hit - delta)
 	keep_up()
 	_step_crosses(delta)
-	him.infection.gain_cap = float(CAPS[state]) / (1.0 + 0.12 * pilgrimage)
 	var off := to_lead()
 	var face := atan2(off.x, off.z)
 	left -= delta
@@ -139,18 +134,22 @@ func _raise() -> void:
 	state = RAISE
 	left = CROSS_WARN / haste()
 	var ahead: Vector3 = lead.global_position + (lead.velocity as Vector3).limit_length(6.0) * 0.5
+	var refuge := raid.Cast.reachable(game, lead.global_position, clock, minf(4.0, left * lead.max_speed * 0.75))
 	var many := 1 + int(him.infection.value >= 50.0 or pilgrimage > 0)
 	for k in many:
 		var at := ahead if k == 0 else position + (ahead - position).normalized() * 2.0 + (ahead - position).normalized().rotated(Vector3.UP, PI * 0.5) * 6.0 * (1.0 if dice.randf() < 0.5 else -1.0)
-		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k)
+		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k, refuge)
 
 
-func cross_at(at: Vector3, turn: float, when: float) -> void:
+func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3) -> void:
 	if crosses.size() >= 5:
 		return
 	var c := Cross.new()
 	c.at = Vector3(at.x, 0, at.z)
 	c.dir = Vector3(cos(turn), 0, sin(turn))
+	if c.inside(refuge):
+		var side := c.dir.cross(Vector3.UP)
+		c.at = refuge + (c.dir + side) * (HALF + 0.8)
 	c.wait = when
 	c.t = when
 	c.patch = light.open(Light.CROSS, c.at, c.dir, Vector2(ARM, HALF))
@@ -332,23 +331,23 @@ func _reel(time: float) -> void:
 	left = time / haste()
 
 
-func _pray() -> void:
-	if over:
-		return
-	if state == HAUL:
-		_unhook()
-		_drop_links(8)
-	for p: Light.Patch in [pyre, lane]:
-		if p:
-			p.close()
-	pyre = null
-	lane = null
-	state = PRAY
-	left = 3.2
-	# The litany: three crosses round him, one after the other.
-	for k in 3:
-		var a := TAU * k / 3 + dice.randf()
-		cross_at(position + Vector3(cos(a), 0, sin(a)) * 6.5, a, 1.1 + 0.5 * k)
+func raid_open() -> bool:
+	return state == OPEN
+
+
+func raid_meter() -> InfectionComponent:
+	return him.infection
+
+
+func raid_resume() -> void:
+	_reel(0.5)
+
+
+func raid_pose(warded: bool) -> void:
+	hush()
+	_unhook()
+	state = PRAY if warded else OPEN
+	left = 4.0
 
 
 func _escort(delta: float, face: float) -> void:
@@ -436,6 +435,8 @@ func draw() -> void:
 			pose = "inq_strike" if left > 1.2 else "inq_stagger1" if left > 0.35 else "inq_stand"
 		PRAY:
 			pose = "inq_pray%d" % frame(clock, 2.0, 2)
+	if bearing() != "":
+		pose = "inq_%s%d" % [bearing(), frame(clock, 2.0, 2)]
 	if over:
 		if _fell < 1.25:
 			cast.place("inq_stagger1" if beat % 4 < 2 else "inq_stagger2", stand(position, him.yaw, BIG))
@@ -448,7 +449,7 @@ func draw() -> void:
 	else:
 		var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0, 0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
 		cast.place(pose, stand(position + jolt, him.yaw, BIG))
-		if state in [OPEN, REEL, HAUL] and pose not in ["inq_strike"]:
+		if state in [OPEN, REEL, HAUL] and pose != "inq_strike" and bearing() == "":
 			# The cross stands where he dropped it.
 			cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3.ONE * BIG * 0.9), position + Basis(Vector3.UP, him.yaw) * Vector3(1.7, 0, 0.5)))
 		_draw_chain()
