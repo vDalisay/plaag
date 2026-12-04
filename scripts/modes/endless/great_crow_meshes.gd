@@ -27,9 +27,11 @@ const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
 
 enum {UP, LEVEL, DOWN, FOLD, GLIDE, FLARE}
 const COUNT := 6
-## The drawings of one beat, in order. The body rises on the way down.
-const BEAT := [UP, LEVEL, DOWN, LEVEL]
-const RISE := [-0.18, 0.04, 0.26, 0.10]
+## The drawings of one beat, in order. The body rises on the way down. The
+## raised wings (UP) come straight at the camera and read as a splash from over
+## the roofs, so the beat in the street starts from the glide instead.
+const BEAT := [GLIDE, LEVEL, DOWN, LEVEL]
+const RISE := [-0.10, 0.04, 0.22, 0.08]
 
 ## [arm up, arm back, hand up, hand back, tips up, how far the hand is open,
 ##  body pitch, tail fan, beak open]

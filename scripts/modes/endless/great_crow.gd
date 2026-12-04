@@ -314,7 +314,7 @@ func _ensure_drawings() -> bool:
 	shade.shader = SHADOW
 	shade.render_priority = Layers.VEIL
 	for pose in Cut.COUNT:
-		arms.figures.add_pool("gcrow%d" % pose, Cut.mesh(arms.figures, _cut[pose]), 1)
+		arms.figures.add_pool("gcrow%d" % pose, Cut.mesh(arms.figures, _cut[pose], 0.13), 1)
 		arms.figures.add_pool("gcrow_shadow%d" % pose, Cut.shadow(_cut[pose], shade), 5)
 	_cut.clear()
 	_veil_mat = ShaderMaterial.new()
@@ -346,7 +346,10 @@ func _draw(st: int, girth: float) -> void:
 	var murder: RefCounted = arms.murder
 	var still: bool = UiKit.reduce_motion()
 	var grow: float = murder.view_scale()
-	var size: float = minf(STAGE_SCALE[st] * (0.92 + 0.04 * minf(girth, 5.0)), murder.view() * SPAN_MOST / SPAN)
+	# Drawn larger as the view opens, so over a big Colony it still reads as one bird
+	# and not as part of the swarm under it.
+	var wide: float = pow(clampf(murder.view() / 34.0, 1.0, 1.7), 0.6)
+	var size: float = minf(STAGE_SCALE[st] * (0.92 + 0.04 * minf(girth, 5.0)) * wide, murder.view() * SPAN_MOST / SPAN)
 	var beat := 0
 	var pose := Cut.GLIDE
 	var tilt := Vector3.ZERO
