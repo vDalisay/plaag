@@ -43,8 +43,10 @@ class StreetWalk : public RefCounted {
 	std::unordered_map<uint64_t, std::vector<uint64_t>> cells;
 	PackedByteArray walls;
 	Vector2 origin;
+	Rect2 inner_bounds;
 	Vector2i size;
 	double wall_cell = 0.5;
+	bool blocked(double x, double z) const;
 	bool open(const Vector3 &at, const Vector3 &dir, double reach) const;
 
 protected:
@@ -54,7 +56,9 @@ public:
 	void refresh_cells(const Array &people);
 	static PackedInt32Array street_distances(const PackedByteArray &solid, Vector2i origin, Vector2i size,
 			Vector2i corner, int reach);
-	void set_walls(const PackedByteArray &solid, Vector2 corner, Vector2i dimensions, double cell);
+	void set_walls(const PackedByteArray &solid, Rect2 bounds, Vector2i dimensions, double cell);
+	int ground_state(const Vector3 &at) const;
+	bool wall_ahead(const Vector3 &at, const Vector3 &dir, double gap) const;
 	Vector3 steer(StreetWalker *person, Vector3 goal, double speed) const;
 	Vector3 elbow(StreetWalker *person, double radius) const;
 	void advance(const Array &snapshot, double delta, int64_t tick, int64_t period,

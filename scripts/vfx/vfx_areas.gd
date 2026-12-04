@@ -57,6 +57,11 @@ class Sheet:
 	var seed := PackedFloat32Array()
 	var ink := PackedColorArray()
 	var thin := PackedByteArray()
+	# Slot order can change on expiry or culling. Cache what was actually submitted at each index.
+	var transforms: Array[Transform3D] = []
+	var colours := PackedColorArray()
+	var custom := PackedColorArray()
+	var submitted := 0
 
 
 var full := true
@@ -92,6 +97,9 @@ func _sheet(parent: Node3D, title: String, cap: int, priority: int) -> Sheet:
 	s.seed.resize(cap)
 	s.ink.resize(cap)
 	s.thin.resize(cap)
+	s.transforms.resize(cap)
+	s.colours.resize(cap)
+	s.custom.resize(cap)
 	var quad := PlaneMesh.new()
 	quad.size = Vector2.ONE
 	s.mm = MultiMesh.new()
@@ -245,13 +253,13 @@ func _run(s: Sheet, dt: float) -> void:
 			if s.thin[i] == 0 and _spent + solid > MOST * _view.get_area():
 				s.thin[i] = 1
 			_spent += solid * (0.2 if s.thin[i] == 1 else 1.0)
-		_write(s.mm, shown, s.kind[i] + (THIN if s.thin[i] == 1 else 0), s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
+		_write(s, shown, s.kind[i] + (THIN if s.thin[i] == 1 else 0), s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
 		shown += 1
 		i += 1
 	if s == _marks:
 		for h in _held:
 			if shown < s.cap:
-				_write(s.mm, shown, h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], 0.0, 0.5, 0.3, h[3])
+				_write(s, shown, h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], 0.0, 0.5, 0.3, h[3])
 				shown += 1
 	s.mm.visible_instance_count = shown
 
@@ -284,13 +292,13 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 			zone.visible = false
 			if float(had[1]) > 0.0:
 				var ahead := zone.global_basis.z
-				_write(_warnings.mm, n, Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
+				_write(_warnings, n, Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
 						zone.danger_radius, float(had[1]) / zone.danger_radius, t, 0.4, ink)
 				n += 1
 				continue
 		var yaw := atan2(zone.arc_dir.x, zone.arc_dir.z) if zone.arc_half > 0.0 else 0.0
 		var kind := Kind.ENEMY_RIM if EnemyInk.on and zone.has_meta(&"enemy_rim") else Kind.TELEGRAPH
-		_write(_warnings.mm, n, kind, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,
+		_write(_warnings, n, kind, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,
 				zone.danger_radius, zone.arc_half, t, fposmod(float(id % 997) * 0.137, 1.0), ink)
 		n += 1
 	_seen = now
@@ -309,15 +317,26 @@ func _lane_half(zone: DangerZone) -> float:
 	return clampf(half, 0.3, zone.danger_radius)
 
 
-func _write(mm: MultiMesh, i: int, kind: int, at: Vector3, yaw: float, radius: float, half: float, t: float, seed: float, ink: Color) -> void:
+func _write(sheet: Sheet, i: int, kind: int, at: Vector3, yaw: float, radius: float, half: float, t: float, seed: float, ink: Color) -> void:
 	var wide := radius * 2.0 * MARGIN
 	var b := Basis(Vector3.UP, yaw)
-	mm.set_instance_transform(i, Transform3D(Basis(b.x * wide, b.y, b.z * wide), at))
-	mm.set_instance_color(i, Color(ink.r, ink.g, ink.b, half / PI))
+	var xf := Transform3D(Basis(b.x * wide, b.y, b.z * wide), at)
+	var colour := Color(ink.r, ink.g, ink.b, half / PI)
+	var first := i >= sheet.submitted
+	if first or xf != sheet.transforms[i]:
+		sheet.mm.set_instance_transform(i, xf)
+		sheet.transforms[i] = xf
+	if first or colour != sheet.colours[i]:
+		sheet.mm.set_instance_color(i, colour)
+		sheet.colours[i] = colour
 	# The quad sets the actual danger boundary. The print density sets the
 	# stroke width in it. Keep the existing cuts legible as the view rises.
-	var print_radius := radius / _warning_scale if mm == _warnings.mm else radius
-	mm.set_instance_custom_data(i, Color(kind, t, seed, print_radius))
+	var print_radius := radius / _warning_scale if sheet == _warnings else radius
+	var pose := Color(kind, t, seed, print_radius)
+	if first or pose != sheet.custom[i]:
+		sheet.mm.set_instance_custom_data(i, pose)
+		sheet.custom[i] = pose
+	sheet.submitted = maxi(sheet.submitted, i + 1)
 
 
 func _move(s: Sheet, from: int, to: int) -> void:

@@ -18,6 +18,9 @@ protected:
 
 public:
 	void send(const Ref<ColonySim> &sim, const Array &people, const Callable &find_infection);
+	bool matches(const PackedInt64Array &ids, const PackedVector3Array &at) const {
+		return handles == ids && positions == at;
+	}
 	void forget(int64_t id) { infections.erase(id); }
 };
 } // namespace godot

@@ -1,5 +1,5 @@
 extends "res://docs/work/modes/endless/playtest4/feel/film.gd"
-## Same square, formation and refill as FEEL. Each launch starts a fresh Round.
+## Same square, formation and refill as FEEL. Each checkpoint starts a fresh Round.
 
 var physics_start := 0
 var physics_us := 0
@@ -190,6 +190,19 @@ func _street() -> void:
 	for key in sections:
 		var section: Stamp = sections[key]
 		result.sections[key] = [section.physics * 0.001 / ticks, section.idle * 0.001 / frames.size()]
+	if ClassDB.class_exists("TownTargets"):
+		var people_now := get_tree().get_nodes_in_group("townsfolk")
+		var ids := PackedInt64Array()
+		var positions := PackedVector3Array()
+		for node in people_now:
+			var infection := node.get_node_or_null("Infection") as InfectionComponent
+			if node is Node3D and infection and not infection.is_dead():
+				ids.append(node.get_instance_id())
+				positions.append(node.global_position)
+		var adapter: Object = game._colony._targets
+		adapter.call("send", ColonySim.new(), people_now, game._colony._find_infection)
+		result.ordered_targets_match = adapter.call("matches", ids, positions)
+		result.ordered_targets = ids.size()
 	result.colony_digest = _colony_digest()
 	print("PACE_WALK ", JSON.stringify(result))
 

@@ -199,15 +199,20 @@ func in_sight(p: Vector3, margin := 0.0) -> bool:
 func bitten_near(radius: float, most: int) -> Array:
 	var out := []
 	var r2 := radius * radius
+	var centre := lead.position
 	for p: Person in _bitten:
-		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(lead.position) < r2:
+		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(centre) < r2:
 			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at, p.infection.struck_until])
 	for f in _flung:
 		if f.throe > 0.0 and out.size() < most * 2:
 			out.append([f.pos, 1.0, 1.0, f.struck_until])
 	if out.size() > most:
-		out.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(lead.position) < (b[0] as Vector3).distance_squared_to(lead.position))
+		for entry: Array in out:
+			entry.append((entry[0] as Vector3).distance_squared_to(centre))
+		out.sort_custom(func(a: Array, b: Array) -> bool: return a[4] < b[4])
 		out.resize(most)
+		for entry: Array in out:
+			entry.resize(4)
 	return out
 
 

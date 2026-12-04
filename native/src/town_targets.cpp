@@ -5,6 +5,7 @@ using namespace godot;
 
 void TownTargets::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("send", "sim", "people", "find_infection"), &TownTargets::send);
+	ClassDB::bind_method(D_METHOD("matches", "ids", "positions"), &TownTargets::matches);
 	ClassDB::bind_method(D_METHOD("forget", "id"), &TownTargets::forget);
 }
 

@@ -25,7 +25,9 @@ void StreetWalker::_bind_methods() {
 
 void StreetWalk::_bind_methods() {
 	ClassDB::bind_static_method("StreetWalk", D_METHOD("street_distances", "solid", "origin", "size", "corner", "reach"), &StreetWalk::street_distances);
-	ClassDB::bind_method(D_METHOD("set_walls", "solid", "corner", "dimensions", "cell"), &StreetWalk::set_walls);
+	ClassDB::bind_method(D_METHOD("set_walls", "solid", "bounds", "dimensions", "cell"), &StreetWalk::set_walls);
+	ClassDB::bind_method(D_METHOD("ground_state", "at"), &StreetWalk::ground_state);
+	ClassDB::bind_method(D_METHOD("wall_ahead", "at", "direction", "gap"), &StreetWalk::wall_ahead);
 	ClassDB::bind_method(D_METHOD("steer", "person", "goal", "speed"), &StreetWalk::steer);
 	ClassDB::bind_method(D_METHOD("refresh_cells", "people"), &StreetWalk::refresh_cells);
 	ClassDB::bind_method(D_METHOD("elbow", "person", "radius"), &StreetWalk::elbow);
@@ -82,23 +84,36 @@ PackedInt32Array StreetWalk::street_distances(const PackedByteArray &solid, Vect
 	return result;
 }
 
-void StreetWalk::set_walls(const PackedByteArray &solid, Vector2 corner, Vector2i dimensions, double cell) {
+void StreetWalk::set_walls(const PackedByteArray &solid, Rect2 bounds, Vector2i dimensions, double cell) {
 	ERR_FAIL_COND(cell <= 0 || dimensions.x < 0 || dimensions.y < 0 || int64_t(dimensions.x) * dimensions.y > solid.size());
 	walls = solid;
-	origin = corner;
+	origin = bounds.position;
+	inner_bounds = bounds.grow(-0.5);
 	size = dimensions;
 	wall_cell = cell;
 }
 
-bool StreetWalk::open(const Vector3 &at, const Vector3 &dir, double reach) const {
-	for (double distance : {0.55, reach}) {
-		const int x = std::floor((at.x + dir.x * distance - origin.x) / wall_cell);
-		const int z = std::floor((at.z + dir.z * distance - origin.y) / wall_cell);
-		if (x < 0 || z < 0 || x >= size.x || z >= size.y || walls.ptr()[z * size.x + x]) {
-			return false;
-		}
+bool StreetWalk::blocked(double wx, double wz) const {
+	const int x = std::floor((wx - origin.x) / wall_cell);
+	const int z = std::floor((wz - origin.y) / wall_cell);
+	return x < 0 || z < 0 || x >= size.x || z >= size.y || walls.ptr()[z * size.x + x];
+}
+
+int StreetWalk::ground_state(const Vector3 &at) const {
+	if (!inner_bounds.has_point(Vector2(at.x, at.z))) return -1;
+	return blocked(at.x, at.z) ? 1 : 0;
+}
+
+bool StreetWalk::wall_ahead(const Vector3 &at, const Vector3 &dir, double gap) const {
+	for (double reach : {1.0, 2.2, 3.6, 5.2}) {
+		if (reach < gap && blocked(at.x + dir.x * reach, at.z + dir.z * reach)) return true;
 	}
-	return true;
+	return false;
+}
+
+bool StreetWalk::open(const Vector3 &at, const Vector3 &dir, double reach) const {
+	return !blocked(at.x + dir.x * 0.55, at.z + dir.z * 0.55) &&
+			!blocked(at.x + dir.x * reach, at.z + dir.z * reach);
 }
 
 Vector3 StreetWalk::steer(StreetWalker *person, Vector3 goal, double speed) const {

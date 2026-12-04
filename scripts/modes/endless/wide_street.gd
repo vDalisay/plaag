@@ -182,11 +182,15 @@ func _register(part: MeshInstance3D) -> void:
 		group.local_bounds = mesh.get_aabb()
 		group.multimesh = MultiMesh.new()
 		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		var shared := mesh.duplicate() as ArrayMesh
-		for surface in shared.get_surface_count():
-			shared.surface_set_material(surface, key[3 + surface])
-		group.multimesh.mesh = shared
 		group.draw = MultiMeshInstance3D.new()
+		if mesh.get_surface_count() == 1:
+			group.multimesh.mesh = mesh
+			group.draw.material_override = key[3]
+		else:
+			var shared := mesh.duplicate() as ArrayMesh
+			for surface in shared.get_surface_count():
+				shared.surface_set_material(surface, key[3 + surface])
+			group.multimesh.mesh = shared
 		group.draw.multimesh = group.multimesh
 		group.draw.cast_shadow = part.cast_shadow
 		group.draw.layers = part.layers
