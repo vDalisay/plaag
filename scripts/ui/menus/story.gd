@@ -1,95 +1,132 @@
-## The Telling (scenes/ui/story.tscn): eight lino plates before the first run, one
-## short line under each. A star falls; its stone is set in a crown; kings kneel to
-## the Church's light; the daughter will not (she is never shown, only her burnt
-## land and her circlet); the king hangs; the crows take his eyes; the crown falls
-## and a rat eats the stone; the rat rises. The plates are cut and printed offline by
-## docs/work/modes/endless/story/src/plates.py into Assets/story, and its bake writes
-## story_plates.gd: every layer's file and box, and what is drawn at each twelfth of
-## a second, so the drawings here are exactly the drafts'.
+## The Telling (scenes/ui/story.tscn): eight woodcut plates before the first run, one
+## short line under each. A star falls; its stone is set in a crown; kings kneel to the
+## Church's light; the daughter will not (she is never shown, only her burnt land and
+## her circlet in the ash); the king hangs; the crows take his eyes; the crown falls and
+## a rat eats the stone; the rat rises. The plates are cut by
+## docs/work/modes/endless/story/src/story.py (story_cuts.gd) and printed here on the
+## worker pool at the window's scale; the positions below mirror that file's scene().
 ##
-## Each plate fades in from the black page, its line a moment after, stands, and
-## fades out. The drawings move at 12 a second, poses not tweens. Reduced motion holds
-## each plate still and the fades are short. The Church's ink (the reliquary's light,
-## the bishop's ring, the circlet's stone) is printed white and tinted here with
-## EnemyInk.bright(), the player's pigment.
+## Each plate fades in from the black page, its line a moment after, stands, and fades
+## out. The drawings move at 12 a second, poses not tweens: the star's blaze, the
+## forge's sparks, the lunette's light and the kings bowing, the embers, the King's sway
+## and the crows' caws, the crow at his eye, the crown's fall with the stone flying out
+## of it and the rat's look, bite and gulp, the rat rising and its kin coming over the
+## ridge. Reduced motion holds each plate at its telling drawing (the rat's three poses
+## in plate 7 still change, held) and the fades are short. The Church's ink is the
+## player's pigment, EnemyInk.bright() (menu_art.gd prints it).
 ##
 ## Input: a press (accept, a click, a key, a pad button) goes on to the next plate;
-## holding it 0.7 s skips the rest, a small red claw cut growing at the foot while
-## it is held; cancel (ESC) skips the rest at once. Presses in a plate's first
-## moments are ignored so one press does not skip two.
+## holding it 0.7 s skips the rest, a small red claw cut growing at the foot while it
+## is held; cancel (ESC) skips the rest at once. Presses in a plate's first moments are
+## ignored so one press does not skip two.
 ##
 ## Where it goes after: the root's meta "story_after" ("round", the default, or
 ## "title"); the title sets it. Settings.story_seen is set when it starts.
 extends Control
 
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
-const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
-const Plates := preload("res://scripts/ui/menus/story_plates.gd")
+## Loaded here so the worker threads find it cached.
+const StoryCuts := preload("res://scripts/ui/menus/story_cuts.gd")
 const TITLE := "res://scenes/ui/title.tscn"
 const AFTER := &"story_after"
 
-const LINES: Array = Plates.LINES
-const PLATE := Vector2(1200, 600)   # a plate's size in its own units
-const PLATE_Y := 24.0               # its top on the 720-unit page
+const LINES := ["A star fell.", "Its stone was set in a crown.", "Kings knelt to the light.", "His daughter would not.",
+	"The king hanged himself.", "The crows took his eyes.", "The crown fell. A rat ate the stone.", "And the rat rose."]
 const LINE_Y := 676.0
 const LINE_SIZE := 24
 const STEP := 1.0 / 12.0
+const FADE_IN := 0.8
+const FADE_OUT := 0.6
 const LINE_WAIT := 0.4
 const LINE_FADE := 0.7
+## Seconds each plate stands at full after it has faded in.
+const STAND := [3.0, 3.0, 3.0, 3.0, 3.0, 3.2, 4.2, 3.6]
 const QUIET := 0.35
 const SKIP_HOLD := 0.7
+
+# ---------------------------------------------------------------- the layout (story.py)
+const STAR_FROM := Vector2(300, 92)
+const STAR_TO := Vector2(180, 162)
+const STONE2 := Vector2(26, 300)
+const MON3 := Vector2(0, 196)
+## The kneeling kings: [front toe, scale, flipped].
+const KINGS3 := [[Vector2(-262, 590), 1.5, false], [Vector2(-150, 548), 1.02, false], [Vector2(236, 572), 1.26, true]]
+const BOW3 := 1.5                        # the near king bows lower at this second
+const ROPE5 := Vector2(128, 126)
+const KING5 := 1.45
+const PERCH5 := [[-14.0, 100.0, 1.05, false], [262.0, 100.0, 0.92, true]]
+const SWAY := [0.0, 0.5, 0.9, 1.1, 0.9, 0.5, 0.0, -0.5, -0.9, -1.1, -0.9, -0.5]
+const RAT7 := Vector2(-170, 566)
+const RAT7_S := 1.5
+const CROWN7 := Vector2(84, 530)
+const CROWN7_ROT := 34.0
+const CROWN7_FROM := Vector2(150, -70)
+const CROWN7_FALL := [0.85, 0.6]         # starts (once the plate is up), lasts (seconds into the plate)
+const STONE7 := Vector2(-34, 546)
+const STONE7_FLY := 0.55
+const STONE7_G := 1500.0
+## The rat's head in plate 7: [from second, head, turn in degrees].
+const RAT7_POSES := [[0.0, "p7_head_shut", -2.0], [2.05, "p7_head_shut", 14.0], [2.9, "p7_head_bite", 4.0], [3.65, "p7_head_gulp", -12.0]]
+const RIDGE8 := 500.0
+const RAT8 := Vector2(-40, 512)
+const RAT8_S := 1.62
+## The rats coming over the ridge: [x, scale, flipped, the second it comes up].
+const RATS8 := [[-226.0, 0.62, false, 1.2], [-150.0, 0.78, false, 1.45], [150.0, 0.72, true, 1.3], [232.0, 0.6, true, 1.65],
+	[78.0, 0.55, true, 1.85], [-300.0, 0.5, false, 2.0]]
+const PEER_FEET := Vector2(52, 96)
+## The rat rising: [from second, body, head, head's turn].
+const RAT8_POSES := [[0.0, "lead_body", "p8_head", 12.0], [1.0, "lead_body", "p8_head", -6.0], [1.6, "p8_rise0", "p8_head", -16.0],
+	[2.2, "p8_rise1", "p8_head_open", -26.0]]
+const LEAD_NECK := Vector2(62, 26)
+const LEAD_FEET := Vector2(52, 120)
+const HEAD_PIVOT := Vector2(10, 62)
+const HEAD_S := 0.82
 
 var plate := -1
 var reduced := false
 var step := 0
 var done := false
 
-var page: Node2D            # the line and the hold's claw, in page units
-var clip: Control           # the plate's frame on the screen: nothing drawn spills out of it
-var canvas: Node2D          # the plate, in plate units
-var mark: Node2D
+var page: Node2D
+var mark: Node2D           # the hold's claw, over the plate and its fades
 var half := 640.0
-var _tex := {}              # plate index -> {layer name: texture}
-var _loading := {}          # plate index -> [paths]
+var _tex := {}             # plate index -> {key: texture}
+var _baking := {}          # plate index -> true while it prints
+var _px := 0.0
 var _acc := 0.0
-var _age := 0.0             # seconds since the plate began to fade in
-var _phase := ""            # "wait", "in", "stand", "out"
+var _age := 0.0            # seconds since the plate began to fade in
+var _phase := ""           # "wait", "in", "stand", "out"
 var _alpha := 0.0
 var _line_alpha := 0.0
-var _out_time := 0.6
-var _held := -1.0           # seconds a press has been held, -1 none
+var _out_time := FADE_OUT
+var _held := -1.0          # seconds a press has been held, -1 none
+var _relayout := 0.0
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	reduced = UiKit.reduce_motion()
-	clip = Control.new()
-	clip.name = "Plate"
-	clip.clip_contents = true
-	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(clip)
-	canvas = Node2D.new()
-	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	canvas.draw.connect(_draw_plate)
-	clip.add_child(canvas)
 	page = Node2D.new()
-	page.name = "Line"
-	page.draw.connect(_draw_line)
+	page.name = "Plate"
+	page.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	page.draw.connect(_draw_plate)
 	add_child(page)
 	mark = Node2D.new()
 	mark.name = "Hold"
 	mark.draw.connect(_draw_hold)
 	add_child(mark)
+	# a frame for the page to take the window's size before anything prints
+	await get_tree().process_frame
 	_lay_out()
-	resized.connect(_lay_out)
+	resized.connect(func() -> void: _relayout = 0.25)
 	if Settings.get("story_seen") != null and not bool(Settings.get("story_seen")):
 		Settings.set_value("story_seen", true)
 	_go_to(0)
 
 
-## 720 units to the screen's height; the plate as wide as it can be under 1200, with
-## 20 units of page each side, its top at 24, its middle on the screen's middle.
+## 720 units to the screen's height, x = 0 at its middle; a change of scale of more
+## than a fifth prints the plates again.
 func _lay_out() -> void:
 	var k := size.y / 720.0 if size.y > 0.0 else 1.0
 	page.scale = Vector2(k, k)
@@ -97,12 +134,13 @@ func _lay_out() -> void:
 	mark.scale = page.scale
 	mark.position = page.position
 	half = (size.x / k) * 0.5 if k > 0.0 else 640.0
-	var fit := minf(1.0, (half * 2.0 - 40.0) / PLATE.x)
-	var w := PLATE * fit * k
-	clip.position = Vector2(roundf(size.x * 0.5 - w.x * 0.5), roundf(PLATE_Y * k))
-	clip.size = Vector2(roundf(w.x), roundf(w.y))
-	canvas.scale = Vector2(clip.size.x / PLATE.x, clip.size.y / PLATE.y)
-	canvas.queue_redraw()
+	var ps := Woodcut.pixel_scale(page) if page.is_inside_tree() else k
+	if _px > 0.0 and absf(ps - _px) > _px * 0.2:
+		_tex.clear()
+		_baking.clear()
+		if plate >= 0 and plate < LINES.size():
+			_bake(plate)
+	_px = ps
 	page.queue_redraw()
 
 
@@ -111,48 +149,46 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), MenuArt.INK_COLOR)
 
 
-# ---------------------------------------------------------------------- loading
-## Every layer plate `n` draws, read on the loader's threads.
-func _layers(n: int) -> Array:
-	var names := {}
-	for frame: Array in ([Plates.REDUCED[n]] if reduced else Plates.FRAMES[n]):
-		for e: Variant in frame:
-			var key: String = e if e is String else str(e[0])
-			names[key] = true
-			if Plates.LAYERS.has(key + "+"):
-				names[key + "+"] = true
-	return names.keys()
+# ---------------------------------------------------------------------- printing
+## The pieces of plate `n`: [piece, scale on the page].
+func _pieces(n: int) -> Array:
+	match n:
+		0:
+			return [["p1_sky", 1.0], ["p1_star0", 1.0], ["p1_star1", 1.0], ["p1_star2", 1.0]]
+		1:
+			return [["p2_forge", 1.0], ["p2_sparks0", 1.0], ["p2_sparks1", 1.0], ["p2_sparks2", 1.0]]
+		2:
+			return [["p3_glory", 1.0], ["p3_light0", 1.0], ["p3_light1", 1.0], ["p3_light2", 1.0],
+				["p3_king0", 1.5], ["p3_king1", 1.5], ["p3_king_far", 1.02], ["p3_king_right", 1.26]]
+		3:
+			return [["p4_ash", 1.0], ["p4_embers0", 1.0], ["p4_embers1", 1.0], ["p4_embers2", 1.0]]
+		4:
+			return [["p5_moon", 1.0], ["p5_king", KING5], ["crow_perch0", 0.66], ["crow_perch1", 0.66]]
+		5:
+			return [["p6_dawn", 1.0], ["p6_crow0", 1.0], ["p6_crow1", 1.0], ["p6_crow2", 1.0]]
+		6:
+			return [["p7_ground", 1.0], ["p7_near", 1.0], ["p7_crown", 1.0], ["p7_crown_bare", 1.0], ["p7_stone_fly", 1.0],
+				["p7_stone", 1.4], ["lead_body", RAT7_S], ["lead_body2", RAT7_S], ["p7_head_shut", RAT7_S * HEAD_S],
+				["p7_head_bite", RAT7_S * HEAD_S], ["p7_head_gulp", RAT7_S * HEAD_S]]
+		_:
+			return [["p8_moon", 1.0], ["p8_ridge", 1.0], ["peer", 0.78], ["lead_body", RAT8_S], ["p8_rise0", RAT8_S],
+				["p8_rise1", RAT8_S], ["p8_head", RAT8_S * HEAD_S], ["p8_head_open", RAT8_S * HEAD_S]]
 
 
-func _load(n: int) -> void:
-	if n < 0 or n >= LINES.size() or _tex.has(n) or _loading.has(n):
+func _bake(n: int) -> void:
+	if n < 0 or n >= LINES.size() or _tex.has(n) or _baking.has(n):
 		return
-	var keys := _layers(n)
-	for key: String in keys:
-		ResourceLoader.load_threaded_request(Plates.LAYERS[key][0], "Texture2D")
-	_loading[n] = keys
-
-
-## Gathers what the loader has finished; true when plate `n` is all in.
-func _gather(n: int) -> bool:
-	if _tex.has(n):
-		return true
-	if not _loading.has(n):
-		return false
-	for key: String in _loading[n]:
-		var st := ResourceLoader.load_threaded_get_status(Plates.LAYERS[key][0])
-		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return false
-	var out := {}
-	for key: String in _loading[n]:
-		var path: String = Plates.LAYERS[key][0]
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-			out[key] = ResourceLoader.load_threaded_get(path)
-		else:
-			push_warning("story: %s did not load" % path)
-	_loading.erase(n)
-	_tex[n] = out
-	return true
+	_baking[n] = true
+	var ps := Woodcut.pixel_scale(page)
+	var jobs: Array = []
+	for p: Array in _pieces(n):
+		var big: bool = MenuArt.box(p[0]).size.x > 400.0
+		jobs.append([p[0], p[0], ps * float(p[1]) * (1.0 if big else 1.25), 0, not big])
+	MenuArt.bake(self, jobs, func(out: Dictionary) -> void:
+		_baking.erase(n)
+		_tex[n] = out
+		if n == plate and _phase == "wait":
+			_begin())
 
 
 func ready_art() -> bool:
@@ -174,11 +210,10 @@ func _go_to(n: int) -> void:
 	_line_alpha = 0.0
 	_age = 0.0
 	step = 0
-	clip.modulate.a = 0.0
-	_load(n)
-	if _gather(n):
+	page.modulate.a = 0.0
+	_bake(n)
+	if _tex.has(n):
 		_begin()
-	canvas.queue_redraw()
 	page.queue_redraw()
 
 
@@ -187,19 +222,18 @@ func _begin() -> void:
 	_age = 0.0
 	step = 0
 	_acc = 0.0
-	canvas.queue_redraw()
-	_load(plate + 1)
+	_bake(plate + 1)
 
 
 func _fade_in_time() -> float:
-	return float(Plates.FADE_IN) * (0.4 if reduced else 1.0)
-
-
-func _stand_time() -> float:
-	return float(Plates.STAND[plate])
+	return FADE_IN * (0.4 if reduced else 1.0)
 
 
 func _process(delta: float) -> void:
+	if _relayout > 0.0:
+		_relayout -= delta
+		if _relayout <= 0.0:
+			_lay_out()
 	if _held >= 0.0 and not done:
 		_held += delta
 		if _held >= SKIP_HOLD:
@@ -207,14 +241,8 @@ func _process(delta: float) -> void:
 			skip()
 			return
 		mark.queue_redraw()
-	if done or _phase == "":
+	if _phase == "wait" or _phase == "" or done:
 		return
-	if _phase == "wait":
-		if _gather(plate):
-			_begin()
-		return
-	if plate + 1 < LINES.size():
-		_gather(plate + 1)
 	_age += delta
 	match _phase:
 		"in":
@@ -222,8 +250,8 @@ func _process(delta: float) -> void:
 			if _alpha >= 1.0:
 				_phase = "stand"
 		"stand":
-			if _age >= _fade_in_time() + _stand_time():
-				_fade_out(float(Plates.FADE_OUT))
+			if _age >= _fade_in_time() + float(STAND[plate]):
+				_fade_out(FADE_OUT)
 		"out":
 			_alpha = maxf(0.0, _alpha - delta / _out_time)
 			_line_alpha = minf(_line_alpha, _alpha)
@@ -234,14 +262,10 @@ func _process(delta: float) -> void:
 		var lw := LINE_WAIT * (0.5 if reduced else 1.0)
 		_line_alpha = clampf((_age - lw) / (LINE_FADE * (0.5 if reduced else 1.0)), 0.0, 1.0)
 	_acc += delta
-	var moved := false
-	while _acc >= STEP:
-		_acc -= STEP
+	if _acc >= STEP:
+		_acc = fmod(_acc, STEP)
 		step += 1
-		moved = true
-	clip.modulate.a = _alpha
-	if moved and not reduced:
-		canvas.queue_redraw()
+	page.modulate.a = _alpha
 	page.queue_redraw()
 
 
@@ -258,7 +282,7 @@ func advance() -> void:
 		return
 	if _age < QUIET:
 		return
-	_fade_out(float(Plates.FADE_OUT) * 0.6)
+	_fade_out(FADE_OUT * 0.6)
 
 
 ## The rest is skipped: straight on to where the telling leads.
@@ -275,7 +299,6 @@ func _finish() -> void:
 	_phase = ""
 	_held = -1.0
 	mark.queue_redraw()
-	canvas.queue_redraw()
 	page.queue_redraw()
 	var after: String = str(get_tree().root.get_meta(AFTER, "round"))
 	if get_tree().root.has_meta(AFTER):
@@ -318,49 +341,42 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------------- drawing
-## What is drawn now: the baked frame for this step (the last one held past its end).
-func _frame() -> Array:
-	if reduced:
-		return Plates.REDUCED[plate]
-	var frames: Array = Plates.FRAMES[plate]
-	return frames[mini(step, frames.size() - 1)]
+## Seconds into the plate, at 12 drawings a second.
+func _t() -> float:
+	return float(step) * STEP
+
+
+## The piece's point `pivot` (its own units) lands on page point `at`.
+func _put(key: String, at: Vector2, s := 1.0, turn := 0.0, flip := false, pivot := Vector2.ZERO) -> void:
+	var tex: Dictionary = _tex.get(plate, {})
+	if not tex.has(key):
+		return
+	var b := MenuArt.box(key)
+	page.draw_set_transform(at, deg_to_rad(turn), Vector2(-s if flip else s, s))
+	page.draw_texture_rect(tex[key], Rect2(b.position - pivot, b.size), false)
 
 
 func _draw_plate() -> void:
-	if done or plate < 0 or plate >= LINES.size() or not _tex.has(plate):
+	if not _tex.has(plate) or done:
 		return
-	var tex: Dictionary = _tex[plate]
-	var church := EnemyInk.bright()
-	for e: Variant in _frame():
-		var key: String = e if e is String else str(e[0])
-		var at := Vector2.ZERO
-		var turn := 0.0
-		if not e is String:
-			at = Vector2(float(e[1]), float(e[2]))
-			turn = float(e[3])
-		_put(tex, key, at, turn, Color.WHITE)
-		if tex.has(key + "+"):
-			_put(tex, key + "+", at, turn, church)
-	canvas.draw_set_transform(Vector2.ZERO)
-
-
-func _put(tex: Dictionary, key: String, at: Vector2, turn: float, tint: Color) -> void:
-	if not tex.has(key):
-		return
-	var layer: Array = Plates.LAYERS[key]
-	var box: Rect2 = layer[1]
-	if layer[2] == null:
-		canvas.draw_set_transform(Vector2.ZERO)
-		canvas.draw_texture_rect(tex[key], box, false, tint)
-		return
-	var anchor: Vector2 = layer[2]
-	canvas.draw_set_transform(at, deg_to_rad(turn), Vector2.ONE)
-	canvas.draw_texture_rect(tex[key], Rect2(box.position - anchor, box.size), false, tint)
-
-
-func _draw_line() -> void:
-	if done or plate < 0 or plate >= LINES.size():
-		return
+	match plate:
+		0:
+			_draw_star()
+		1:
+			_draw_forge()
+		2:
+			_draw_kneel()
+		3:
+			_draw_ash()
+		4:
+			_draw_hanged()
+		5:
+			_draw_crows()
+		6:
+			_draw_fall()
+		7:
+			_draw_rise()
+	page.draw_set_transform(Vector2.ZERO)
 	var font := UiKit.body_font()
 	page.draw_string(font, Vector2(-half, LINE_Y), LINES[plate], HORIZONTAL_ALIGNMENT_CENTER, half * 2.0, LINE_SIZE,
 		Color(MenuArt.BONE_COLOR, _line_alpha))
@@ -378,3 +394,123 @@ func _draw_hold() -> void:
 		var b := a + Vector2(14.0, 19.0)
 		var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
 		mark.draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)
+
+
+func _boil(n: int) -> int:
+	return 0 if reduced else (step / 2) % n
+
+
+func _draw_star() -> void:
+	_put("p1_sky", Vector2.ZERO)
+	var u := 0.5 if reduced else clampf(_t() / (FADE_IN + float(STAND[0]) + FADE_OUT), 0.0, 1.0)
+	_put("p1_star%d" % _boil(3), STAR_FROM.lerp(STAR_TO, u))
+
+
+func _draw_forge() -> void:
+	_put("p2_forge", Vector2.ZERO)
+	_put("p2_sparks%d" % _boil(3), STONE2)
+
+
+func _draw_kneel() -> void:
+	_put("p3_glory", Vector2.ZERO)
+	_put("p3_light%d" % _boil(3), MON3)
+	var bow := 1 if reduced or _t() >= BOW3 else 0
+	var names := ["p3_king%d" % bow, "p3_king_far", "p3_king_right"]
+	for i in KINGS3.size():
+		var k: Array = KINGS3[i]
+		_put(names[i], k[0], float(k[1]), 0.0, k[2])
+
+
+func _draw_ash() -> void:
+	_put("p4_ash", Vector2.ZERO)
+	_put("p4_embers%d" % _boil(3), Vector2.ZERO)
+
+
+func _sway() -> float:
+	return 0.0 if reduced else float(SWAY[(step / 3) % SWAY.size()])
+
+
+func _draw_hanged() -> void:
+	_put("p5_moon", Vector2.ZERO)
+	_put("p5_king", ROPE5, KING5, _sway())
+	for i in PERCH5.size():
+		var p: Array = PERCH5[i]
+		var caw := not reduced and (step + i * 29) % 40 < 4
+		_put("crow_perch1" if caw else "crow_perch0", Vector2(p[0], p[1]), float(p[2]) * 0.62, 0.0, p[3], Vector2(0.0, 26.0))
+
+
+## The crow at his eye: in, its beak in the socket; back, the red thread drawn out;
+## further back, wings half up. Held on the thread with reduced motion.
+func _draw_crows() -> void:
+	_put("p6_dawn", Vector2.ZERO)
+	var k := 1
+	if not reduced:
+		var c := step % 16
+		k = 0 if c < 4 else (1 if c < 12 else 2)
+	_put("p6_crow%d" % k, Vector2.ZERO)
+
+
+func _draw_fall() -> void:
+	var t := _t()
+	_put("p7_ground", Vector2.ZERO)
+	var e := 1.0 if reduced else clampf((t - float(CROWN7_FALL[0])) / float(CROWN7_FALL[1]), 0.0, 1.0)
+	var landed := 9.0 if reduced else t - float(CROWN7_FALL[0]) - float(CROWN7_FALL[1])
+	var stone_fly := false
+	var stone_at := Vector2.ZERO
+	var stone_turn := 0.0
+	if e < 1.0:
+		var at := Vector2(lerpf(CROWN7_FROM.x, CROWN7.x, e), lerpf(CROWN7_FROM.y, CROWN7.y, e * e))
+		_put("p7_crown", at, 1.0, lerpf(-150.0, CROWN7_ROT, e))
+	else:
+		var bounce: float = [10.0, 14.0, 8.0, 0.0][mini(3, int(landed * 12.0))]
+		_put("p7_crown_bare", CROWN7 - Vector2(0.0, bounce), 1.0, CROWN7_ROT - bounce * 0.6)
+		if landed < STONE7_FLY:
+			# out of the socket and down into the grass at the rat's feet, on an arc
+			var s: Vector2 = StoryCuts.SOCKET7
+			var v := Vector2((STONE7.x - s.x) / STONE7_FLY, (STONE7.y - s.y - 0.5 * STONE7_G * STONE7_FLY * STONE7_FLY) / STONE7_FLY)
+			stone_at = s + v * landed + Vector2(0.0, 0.5 * STONE7_G * landed * landed)
+			stone_turn = rad_to_deg(Vector2(v.x, v.y + STONE7_G * landed).angle()) + 180.0
+			stone_fly = true
+	_put("p7_near", Vector2(0.0, CROWN7.y))
+	if stone_fly:
+		_put("p7_stone_fly", stone_at, 1.0, stone_turn)
+	var body := "lead_body2" if not reduced and (step / 7) % 2 == 1 else "lead_body"
+	_put(body, RAT7, RAT7_S, 0.0, false, LEAD_FEET)
+	var pose: Array = RAT7_POSES[0]
+	for p: Array in RAT7_POSES:
+		if t >= float(p[0]):
+			pose = p
+	if reduced and t < float(RAT7_POSES[1][0]):
+		pose = RAT7_POSES[1]
+	var neck := RAT7 + (LEAD_NECK - LEAD_FEET) * RAT7_S
+	var turn := float(pose[2])
+	if not reduced:
+		turn += [0.0, 1.0, 0.0, -1.0][(step / 3) % 4]
+	if pose[1] == "p7_head_shut" and landed >= STONE7_FLY:
+		_put("p7_stone", STONE7, 1.4)
+	_put(pose[1], neck, RAT7_S * HEAD_S, turn, false, HEAD_PIVOT)
+
+
+func _ridge8(x: float) -> float:
+	return RIDGE8 + 10.0 * sin(x * 0.009 + 2.2) + 6.0 * sin(x * 0.027 + 0.4)
+
+
+func _draw_rise() -> void:
+	var t := _t()
+	_put("p8_moon", Vector2.ZERO)
+	# its kin come up over the ridge behind it, one by one
+	for r: Array in RATS8:
+		var since := 9.0 if reduced else t - float(r[3])
+		if since < 0.0:
+			continue
+		var up: float = [30.0, 14.0, 4.0, 0.0][mini(3, int(since * 6.0))]
+		_put("peer", Vector2(r[0], _ridge8(r[0]) + up + 8.0), float(r[1]), 0.0, r[2], PEER_FEET)
+	_put("p8_ridge", Vector2.ZERO)
+	var pose: Array = RAT8_POSES[RAT8_POSES.size() - 1] if reduced else RAT8_POSES[0]
+	if not reduced:
+		for p: Array in RAT8_POSES:
+			if t >= float(p[0]):
+				pose = p
+	var neck: Vector2 = RAT8 + (StoryCuts.NECK[pose[1]] - LEAD_FEET) * RAT8_S
+	_put(pose[1], RAT8, RAT8_S, 0.0, false, LEAD_FEET)
+	_put(pose[2], neck, RAT8_S * HEAD_S, float(pose[3]), false, HEAD_PIVOT)

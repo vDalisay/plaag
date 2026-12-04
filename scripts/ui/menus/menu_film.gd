@@ -478,8 +478,9 @@ func _story() -> void:
 		return
 	var saved := ConfigFile.new()
 	_say("the telling is saved as seen", saved.load(Settings.PATH) == OK and bool(saved.get_value("settings", "story_seen", false)))
-	await _film_plate(story, 0, 6 if not reduced else 2, 8 if not reduced else 20)
-	await _film_plate(story, 1, 4 if not reduced else 1, 8 if not reduced else 20)
+	# Each plate stands 3 to 4.2 s (36 to 50 drawings): the shots fit inside the stand.
+	await _film_plate(story, 0, 4 if not reduced else 2, 8 if not reduced else 14)
+	await _film_plate(story, 1, 3 if not reduced else 1, 10 if not reduced else 20)
 	await _film_plate(story, 2, 3 if not reduced else 1, 8 if not reduced else 20)
 	# a press goes on to the next plate
 	await _wait(0.4)
@@ -489,10 +490,10 @@ func _story() -> void:
 	_press(false)
 	_say("a press goes on to the next plate", await _until(func() -> bool: return story.plate == 3, 3000))
 	print("MENU story press to next plate %d ms" % (Time.get_ticks_msec() - pressed))
-	await _film_plate(story, 3, 4 if not reduced else 1, 6 if not reduced else 20)
-	await _film_plate(story, 4, 5 if not reduced else 1, 7 if not reduced else 20)
+	await _film_plate(story, 3, 4 if not reduced else 1, 7 if not reduced else 20)
+	await _film_plate(story, 4, 4 if not reduced else 1, 8 if not reduced else 20)
 	await _film_plate(story, 5, 5 if not reduced else 1, 6 if not reduced else 20)
-	await _film_plate(story, 6, 7 if not reduced else 1, 5 if not reduced else 20)
+	await _film_plate(story, 6, 7 if not reduced else 2, 6 if not reduced else 20)
 	await _film_plate(story, 7, 6 if not reduced else 1, 6 if not reduced else 20)
 	await _until(func() -> bool: return story.done, 12000)
 	print("MENU story told in %d ms (one plate pressed on)" % (Time.get_ticks_msec() - t0))
