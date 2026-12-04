@@ -204,7 +204,7 @@ def crown(b, at, s=1.0, turn=0.0, seed=33, stone=True, lit=(0.7, 0.6), socket=Tr
 
 # ------------------------------------------------------------------------ the crow
 CROW_WINGS = [  # (elevation of each wing in radians, its length): up, level, down, beat-back
-    (0.95, 0.92), (0.12, 1.0), (-0.6, 0.86), (0.45, 0.78)]
+    (0.62, 0.95), (0.1, 1.0), (-0.5, 0.9), (0.3, 0.86)]
 
 
 def crow_spread(b, at, s, k, seed=0, eye=True, turn=0.0, flip=False):
@@ -216,7 +216,7 @@ def crow_spread(b, at, s, k, seed=0, eye=True, turn=0.0, flip=False):
     ca, sa = math.cos(turn), math.sin(turn)
     T = lambda p: (at[0] + (p[0] * fx * ca - p[1] * sa) * s, at[1] + (p[0] * fx * sa + p[1] * ca) * s)
     e, L = CROW_WINGS[k]
-    L *= 34
+    L *= 42
     for side in (-1, 1):
         ee = e * (1.0 if side > 0 else 0.92)
         ll = L * (1.0 if side > 0 else 0.9)
@@ -228,8 +228,8 @@ def crow_spread(b, at, s, k, seed=0, eye=True, turn=0.0, flip=False):
         fingers = []
         for j in range(5):
             u0 = 0.98 - j * 0.075
-            fingers += [P(u0 + 0.03, 1.5 + j * 1.6), P(u0 - 0.035, 4.5 + j * 1.2)]
-        trail = [P(0.55, 12.5), P(0.32, 14.5), P(0.1, 13)]
+            fingers += [P(u0 + 0.04, 1.0 + j * 1.5), P(u0 - 0.05, 4.0 + j * 1.1)]
+        trail = [P(0.6, 9.5), P(0.36, 11.5), P(0.1, 11)]
         wing = lead + fingers + trail
         b.poly([T(p) for p in wing], INK)
         # the coverts lit along the leading edge

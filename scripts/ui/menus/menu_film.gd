@@ -6,7 +6,7 @@
 ## The loop film plays the whole game once as a player would: an older save loads,
 ## the title, Play, the run, the ESC menu, End the run, the results, Continue into
 ## the Nest (the run is counted and saved) and back to the title.
-## The story film: the first Play shows the telling's five plates (each filmed at its
+## The story film: the first Play shows the telling's eight plates (each filmed at its
 ## drawings), a press goes on a plate, the last plate leads into the run; then the
 ## title's quiet entry shows it again, a held press and ESC skip it back to the title.
 extends Node
@@ -478,9 +478,9 @@ func _story() -> void:
 		return
 	var saved := ConfigFile.new()
 	_say("the telling is saved as seen", saved.load(Settings.PATH) == OK and bool(saved.get_value("settings", "story_seen", false)))
-	await _film_plate(story, 0, 6 if not reduced else 2, 8 if not reduced else 24)
-	await _film_plate(story, 1, 4 if not reduced else 2, 8 if not reduced else 24)
-	await _film_plate(story, 2, 3 if not reduced else 1, 10 if not reduced else 24)
+	await _film_plate(story, 0, 6 if not reduced else 2, 8 if not reduced else 20)
+	await _film_plate(story, 1, 4 if not reduced else 1, 8 if not reduced else 20)
+	await _film_plate(story, 2, 3 if not reduced else 1, 8 if not reduced else 20)
 	# a press goes on to the next plate
 	await _wait(0.4)
 	var pressed := Time.get_ticks_msec()
@@ -489,8 +489,11 @@ func _story() -> void:
 	_press(false)
 	_say("a press goes on to the next plate", await _until(func() -> bool: return story.plate == 3, 3000))
 	print("MENU story press to next plate %d ms" % (Time.get_ticks_msec() - pressed))
-	await _film_plate(story, 3, 14 if not reduced else 2, 3 if not reduced else 24)
-	await _film_plate(story, 4, 12 if not reduced else 3, 4 if not reduced else 14)
+	await _film_plate(story, 3, 4 if not reduced else 1, 6 if not reduced else 20)
+	await _film_plate(story, 4, 5 if not reduced else 1, 7 if not reduced else 20)
+	await _film_plate(story, 5, 5 if not reduced else 1, 6 if not reduced else 20)
+	await _film_plate(story, 6, 7 if not reduced else 1, 5 if not reduced else 20)
+	await _film_plate(story, 7, 6 if not reduced else 1, 6 if not reduced else 20)
 	await _until(func() -> bool: return story.done, 12000)
 	print("MENU story told in %d ms (one plate pressed on)" % (Time.get_ticks_msec() - t0))
 	await _film_swarm("story_60_into_run")
