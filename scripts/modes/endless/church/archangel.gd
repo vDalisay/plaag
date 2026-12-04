@@ -799,7 +799,7 @@ func _die(delta: float) -> void:
 		for k in 5:
 			InkEffects.mark(get_tree(), &"crack", position + Vector3(cos(k * 1.3), 0, sin(k * 1.3)) * 2.4, k, 8.0, 30.0)
 		_feathers_off(40)
-	if left <= 0.0 and not done and not game.picker.visible and not game.awakening.playing():
+	if left <= 0.0 and not done and not game.picker.visible and not game.awakening.playing() and not game.announce.playing():
 		done = true
 		church.won()
 

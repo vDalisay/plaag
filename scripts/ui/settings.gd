@@ -38,6 +38,9 @@ var effects_level := 1
 ## The pigment of everything the enemy does in Endless (EnemyInk.INKS).
 var enemy_ink := EnemyInk.FIRST
 
+## A boss is announced over the whole page; off, its card alone is shown.
+var boss_announcements := true
+
 var last_device: int = Device.KEYBOARD_MOUSE
 
 var _session_overrides := {}
@@ -103,7 +106,7 @@ func set_value(key: String, value: Variant) -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink"]:
+	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements"]:
 		cfg.set_value("settings", key, get(key))
 	cfg.save(PATH)
 
@@ -119,6 +122,7 @@ func load_settings() -> void:
 	hud_scale = clampf(float(cfg.get_value("settings", "hud_scale", hud_scale)), 0.8, 1.4)
 	effects_level = clampi(int(cfg.get_value("settings", "effects_level", effects_level)), 0, 1)
 	enemy_ink = str(cfg.get_value("settings", "enemy_ink", enemy_ink))
+	boss_announcements = bool(cfg.get_value("settings", "boss_announcements", boss_announcements))
 	if not EnemyInk.INKS.has(enemy_ink):
 		enemy_ink = EnemyInk.FIRST
 

@@ -62,6 +62,9 @@ var burnt := {}
 var hand_picks := 1
 var quiet_until := 0.0
 var awakening := preload("res://scripts/modes/endless/awakening.gd").new()
+var announce := preload("res://scripts/modes/endless/announce/announcer.gd").new()
+## Awakenings that wait for the page.
+var waking := 0
 var plates := preload("res://scripts/modes/endless/plates.gd").new()
 var church := preload("res://scripts/modes/endless/church/schedule.gd").new()
 var level := 0
@@ -169,6 +172,8 @@ func _ready() -> void:
 	plates.setup(self)
 	$HUD.add_child(awakening)
 	awakening.done.connect(_woke)
+	announce.game = self
+	$HUD.add_child(announce)
 	add_child(church)
 	picker.chosen.connect(_chosen.bind(true))
 	picker.rerolled.connect(_reroll)
@@ -262,7 +267,7 @@ func _process(delta: float) -> void:
 	meter.level = level
 	meter.fill = blight / threshold()
 	meter.queue_redraw()
-	if picker.visible or awakening.playing() or rites.paying() or church.holds_page():
+	if picker.visible or awakening.playing() or announce.playing() or rites.paying() or church.holds_page():
 		return
 	if requests.size() and (director.elapsed >= quiet_until or rites.reward_due()):
 		var about: PackedStringArray = (requests.pop_front() as String).split(":")
@@ -571,11 +576,14 @@ func _awaken_plate(key: String, title: String) -> void:
 	if DisplayServer.get_name() == "headless" or get_tree().get_first_node_in_group("endless_flow_check"):
 		return
 	# The Rat King can knot while a hand is already coming up: the hand goes first.
-	while picker.visible or church.holds_page():
+	waking += 1
+	while picker.visible or announce.playing() or church.holds_page():
 		await get_tree().process_frame
 		if director.has_ended():
+			waking -= 1
 			return
 	awakening.play.call_deferred(key, title)
+	(func() -> void: waking -= 1).call_deferred()
 
 ## The street is there again, and something stands in it.
 func _woke() -> void:

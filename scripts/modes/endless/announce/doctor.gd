@@ -130,7 +130,8 @@ static func _head(k: Cutter, at: Vector2, size: float, t: float, b: int) -> void
 	k.cut(Vector2(232, -38), Vector2(96, -74), 12.0, Cutter.WHITE, 15.0)
 	for c: Array in [[-168, -60, -120, -92, 6.0], [-124, -44, -80, -60, 5.0], [150, -56, 120, -90, 5.0], [-40, -30, -60, -84, 6.0], [20, -32, 26, -96, 7.0], [60, -30, 84, -84, 5.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
-	k.pop()	# One drop off the beak.
+	k.pop()
+	# One drop off the beak.
 	if t >= 2.25:
 		var drop: float = k.pose(t, 2.25, [0.0, 26.0, 80.0, 190.0, 330.0, 900.0])
 		var d := at + Vector2(-52, 340).rotated(nod) * size + Vector2(0, drop)

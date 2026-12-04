@@ -22,7 +22,7 @@ func frame(probe: Node, game: Node) -> void:
 		if results.is_visible_in_tree() and not results.is_tallying():
 			_take(probe, "end-page")
 		return
-	if game.picker.visible or game.awakening.playing() or page.modal:
+	if game.picker.visible or game.awakening.playing() or game.announce.playing() or page.modal:
 		return
 	if not church.going.is_empty():
 		var foe: Node = church.going[-1]

@@ -154,7 +154,7 @@ func _input(event: InputEvent) -> void:
 
 ## No two plates share the page, and nothing of the Church's interrupts a hand.
 func _free_page() -> bool:
-	return game != null and not game.picker.visible and not game.awakening.playing() and not game.director.has_ended() \
+	return game != null and not game.picker.visible and not game.awakening.playing() and not game.announce.playing() and not game.director.has_ended() \
 			and (game.plates == null or not game.plates._shown) and not get_tree().paused
 
 

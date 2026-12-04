@@ -122,7 +122,7 @@ func holds_page() -> bool:
 
 
 func _quiet() -> bool:
-	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or page.visible
+	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or game.announce.playing() or page.visible
 
 
 func _process(_delta: float) -> void:
@@ -225,7 +225,7 @@ func spawn(kind: String) -> void:
 	add_child(actor)
 	actor.setup(self, at)
 	actor.raid.setup(game, actor, kind, actor.raid_meter(), maxi(1, game.hunts + index + 1))
-	page.arrival(kind, TITLES[index])
+	game.announce.arrive(kind, TITLES[index], actor, page.arrival.bind(kind, TITLES[index]))
 
 
 func _fallen(kind: String) -> void:

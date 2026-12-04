@@ -127,6 +127,10 @@ func _ready() -> void:
 		set_process(false)
 		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
 		return
+	if Array(args).any(func(a): return a.begins_with("--announce-film=")):
+		set_process(false)
+		preload("res://scripts/modes/endless/announce/film.gd").new().start(self, game, args)
+		return
 	if args.has("--street-only"):
 		game.church.next = game.church.HOURS.size()
 		game._spawner._next_hunt = INF
@@ -496,7 +500,7 @@ func _process(delta: float) -> void:
 			finish()
 		choice_wait += delta
 		return
-	if game.church.page.modal or game.awakening.playing():
+	if game.church.page.modal or game.awakening.playing() or game.announce.playing():
 		previous = 0
 		return
 	if straight_walk and d.elapsed < 1.0:

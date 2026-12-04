@@ -60,7 +60,9 @@ func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		var title: String = round_node.get_node("HUD").boss_title(boss)
-		boss.presented.connect(exterminator.bind(boss.dress_kind(),title),CONNECT_ONE_SHOT))
+		var kind: String = boss.dress_kind()
+		boss.presented.connect(func() -> void:
+			round_node.announce.arrive(kind, title, boss, exterminator.bind(kind, title)), CONNECT_ONE_SHOT))
 	owner_node.chain.tier_reached.connect(chain)
 	owner_node.director.round_ended.connect(func(reason: String) -> void:
 		if reason == "lead_rat_died":

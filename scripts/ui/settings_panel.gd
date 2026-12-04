@@ -4,7 +4,7 @@
 ##
 ## Rows: Screen shake (slider 0-100%), Damage numbers (toggle), Reduce motion
 ## (toggle), HUD size (slider 80-140%), Effects (Full / Reduced), Enemy ink (a
-## button per pigment), Fullscreen (toggle), then Back. Every
+## button per pigment), Boss announcements (toggle), Fullscreen (toggle), then Back. Every
 ## change goes through Settings.set_value(); Back, B or Esc emits `closed` and
 ## frees the panel. Works while the tree is paused (process_mode always) and
 ## is fully navigable with the d-pad / stick / arrows (left / right move a
@@ -93,6 +93,7 @@ func _build() -> void:
 	_toggle_row(box, "Effects", "effects_level")
 	_choices["effects_level"] = ["Reduced", "Full"]
 	_ink_row(box, "Enemy ink")
+	_toggle_row(box, "Boss announcements", "boss_announcements")
 	if not OS.has_feature("web"):
 		_toggle_row(box, "Fullscreen", "fullscreen")
 
