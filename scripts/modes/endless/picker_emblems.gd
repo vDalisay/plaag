@@ -127,6 +127,10 @@ const EMBLEMS := {
 	"wake": [["wave_tide", 48, 50, 0.96]],
 	"wave": [["ring", 50, 50, 1.0], ["rat_top", 50, 50, 0.56]],
 	"wisp": [["wisp", 50, 50, 0.96]],
+	"crow_call": [["locust", 50, 42, 0.78, -18], ["skull", 50, 78, 0.42]],
+	"crow_wings": [["house", 50, 62, 0.76], ["locust", 28, 28, 0.44, -24], ["locust", 72, 24, 0.44, 18, true]],
+	"crow_peck": [["godeye", 50, 42, 0.76], ["claw_marks", 54, 58, 0.62, -22]],
+	"crow_feast": [["corpse", 50, 72, 0.92], ["locust", 38, 34, 0.5, 22], ["drop", 74, 34, 0.36]],
 }
 const BY_ARCHETYPE := {
 	"Glutton": [["sovereign", 50, 50, 1.0]],
@@ -157,6 +161,8 @@ const SHORT := {
 	"cow": "Dead cows fall. Unaimed.", "piper": "Half again the Crowd.", "rosary": "The Chain holds longer.", "tally": "Each Chain tier fires all.",
 	"foul": "Fleas jump farther.", "frenzy": "A Corpse quickens Bites.", "fuse": "Pups now, grown sooner.",
 	"glass": "Triple blows. One health.", "gnaw": "Bites land sooner.", "gorge": "Feed faster.",
+	"crow_call": "The Murder dives on people.", "crow_wings": "Crows carry plague from roof to roof.",
+	"crow_peck": "Crows peck eyes and drop weapons.", "crow_feast": "Crows strip Corpses into Blight.",
 	"hardy": "Adults take another hit.", "heart": "More health, and healed.", "heavy": "Pups pour out. You slow.",
 	"heel": "Faster, with new Adults.", "hollow": "Savage Bites. You break easily.", "ink": "Blight fills faster.",
 	"itch": "Fleas Bite more often.", "king": "Bites double near you.", "lash": "A braid of rats sweeps round.",

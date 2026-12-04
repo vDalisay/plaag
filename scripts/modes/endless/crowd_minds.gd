@@ -72,6 +72,29 @@ func tick(delta: float) -> void:
 ## Rat, holds those who only wait, and makes room and headway afterwards.
 func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 	var slow := 1.0 - 0.3 * p.infection.value * 0.01
+	if p.blind_left > 0.0:
+		p.blind_left = maxf(0.0, p.blind_left - delta)
+		if p.blind_left <= 0.0:
+			if p.dropped_prop != "":
+				p.prop = p.dropped_prop
+				p.dropped_prop = ""
+			if p.hostile() and p.state == Person.PANIC:
+				p.state = Person.ESCORT if p.band != null and p.band.kind == "retinue" else Person.CHARGE
+		else:
+			p.cooldown = maxf(p.cooldown, 0.35)
+			p.touch_left = maxf(p.touch_left, 0.35)
+			p.wait = 0.0
+			if p.state != Person.REEL:
+				p.state = Person.PANIC
+			var wobble := sin(crowd._clock * 5.2 + p.seed_value * 3.1) * 1.4
+			var yaw := p.yaw + wobble * delta * 3.0
+			var dir := Vector3(sin(yaw), 0.0, cos(yaw))
+			if not _open(_colony.nav, p.position, dir, 1.4):
+				dir = (-dir).rotated(Vector3.UP, p.side * 0.9)
+			var base_speed: float = p.band.speed if p.band != null else 3.0
+			p.velocity = dir * maxf(1.2, base_speed * 0.42) * slow
+			p.yaw = atan2(dir.x, dir.z)
+			return
 	match p.state:
 		Person.MARCH:
 			_march(p, to_lead, gap, slow)

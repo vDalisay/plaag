@@ -10,6 +10,7 @@ const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Graves := preload("res://scripts/modes/endless/open_graves.gd")
 const Pox := preload("res://scripts/modes/endless/pox.gd")
 const Sickness := preload("res://scripts/modes/endless/sickness.gd")
+const Murder := preload("res://scripts/modes/endless/murder.gd")
 const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
 const DEPTH := 4
 const QUEUE_CAP := 64
@@ -39,6 +40,7 @@ var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
 var graves: Graves
 var pox: Pox
 var sickness: Sickness
+var murder: Murder
 var well := preload("res://scripts/modes/endless/well.gd").new(self)
 var grabs := preload("res://scripts/modes/endless/grabs.gd").new(self)
 var press := preload("res://scripts/modes/endless/press.gd").new(self)
@@ -109,6 +111,7 @@ func setup(owner_effects: Node) -> void:
 	graves = Graves.new(self)
 	pox = Pox.new(self)
 	sickness = Sickness.new(self)
+	murder = Murder.new(self)
 	add_child(titan)
 	add_child(giants)
 	press.scene = scene
@@ -123,7 +126,7 @@ func gain(key: String) -> void:
 		glutton = preload("res://scripts/modes/endless/glutton.gd").new(self)
 		active = true
 	if key in ["lash", "mortar", "march", "runner", "overbite", "shard", "chain", "fuse", "cow", "pox", "lancet", "fire", "carts", "quarantine",
-			"deep", "press", "star", "locusts", "vitus", "hunt"]:
+			"deep", "press", "star", "locusts", "vitus", "hunt", "crow_call", "crow_wings", "crow_peck", "crow_feast"]:
 		active = true
 	calamities.gain(key)
 
@@ -509,6 +512,7 @@ func _process(delta: float) -> void:
 	_drain()
 	_flight_tick(delta)
 	graves.tick(delta)
+	murder.tick(delta)
 	if form != "":
 		titan.tick(delta, strike)
 	if glutton:

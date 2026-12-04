@@ -110,6 +110,7 @@ const PRIORITIES := {
 	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
 	"carrion": ["corpse", "touch", "feeding", "frenzy", "bell", "gorge", "rot"],
 	"frenzy": ["wave", "gnaw", "teeth", "rend", "king", "wake", "reach"],
+	"crow": ["crow_call", "crow_wings", "crow_peck", "crow_feast", "heart", "skin", "regen"],
 }
 
 var limb_deaths := 0
@@ -231,6 +232,13 @@ func _ready() -> void:
 		if a.begins_with("--preview-build="):
 			build = a.trim_prefix("--preview-build=").to_lower()
 			preview = true
+		if a == "--crow-awake":
+			build = "great_crow"
+			preview = true
+		elif a.begins_with("--crow-awake="):
+			build = "great_crow"
+			preview = true
+			hold_stage = int(a.trim_prefix("--crow-awake="))
 		if a.begins_with("--film="):
 			film = Array(a.trim_prefix("--film=").split_floats(","))
 		if a.begins_with("--film-hand="):
@@ -1109,6 +1117,8 @@ func finish() -> void:
 		"fps_by_minute": fps_by_minute,
 		"build": build, "policy": policy, "awoke": awoke, "lean": {"liked": game.lean.liked, "spared": game.lean.spared, "pulled": game.lean.pulled},
 		"swallowed_mass": game._rat.swallowed, "girth": game._rat.girth, "bulk": game._rat.bulk, "max_health": game._rat.max_health, "gluttony": [game.effects.arms.glutton.eaten, game.effects.arms.glutton.people, game.effects.arms.glutton.moves] if game.effects.arms.glutton else [],
+		"crow": [game.effects.arms.murder.dives, game.effects.arms.murder.blinds, game.effects.arms.murder.roof_jumps, game.effects.arms.murder.corpses_eaten, snappedf(game.effects.arms.murder.blight_gained, 0.1)] if game.effects.arms.murder else [],
+		"crow_dives": [game.effects.arms.titan.god.dives, game.effects.arms.titan.god.surge_dives, game.effects.arms.titan.god.carried_count] if game.abomination == "great_crow" and game.effects.arms.titan.god else [],
 		"rerolls_used": spent_rerolls,
 		"lead_bot": game._rat.bot_mode,
 		"preview": preview,

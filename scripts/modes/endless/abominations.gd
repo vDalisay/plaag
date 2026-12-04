@@ -7,8 +7,9 @@ extends RefCounted
 ## Abomination belongs to the Round until it ends. Two rows with the same Perks the
 ## other way round wake the form of whichever row names first the Evolution that
 ## came first. A row whose Perk does not exist is left out.
-const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "press", "cannibal", "pounce"]
+const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "press", "cannibal", "pounce", "crow_call", "crow_peck"]
 const TIDE_TEXT := "The whole Colony rears into a breaking wave. It carries the Crowd, and each kill under its breaking lip births a Pup. The more rats, the greater the wave. Surge throws it."
+const GREAT_CROW_TEXT := "The Murder gathers into one Great Crow wheeling over the Lead Rat. It grows with the dead until its wings black the page out. Surge sends it diving down the street, carrying the Crowd along its line."
 const PAIRS := {
 	"maw": ["cannibal", "pounce", "The Maw King", "The Colony feeds one enormous Lead Rat. He leaps, sweeps, bellows and brings his supper back up."],
 	"rat_wheel": ["lash", "runner", "The Rat Wheel", "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."],
@@ -33,6 +34,15 @@ const PAIRS := {
 	"tide:4": ["press", "runner", "The Living Tide", TIDE_TEXT],
 	"tide:5": ["press", "pox", "The Living Tide", TIDE_TEXT],
 	"tide:6": ["press", "deep", "The Living Tide", TIDE_TEXT],
+	"great_crow": ["crow_call", "crow_peck", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:2": ["crow_call", "deep", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:3": ["crow_call", "march", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:4": ["crow_call", "pox", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:5": ["crow_call", "mortar", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:6": ["crow_peck", "deep", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:7": ["crow_peck", "march", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:8": ["crow_peck", "pox", "The Great Crow", GREAT_CROW_TEXT],
+	"great_crow:9": ["crow_peck", "lash", "The Great Crow", GREAT_CROW_TEXT],
 }
 
 static func form_of(key: String) -> String:

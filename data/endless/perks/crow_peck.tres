@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "crow_peck"
+title = "Eye-Pecker"
+text = "Crows peck at people's eyes for 18 Infection per stack. The blinded stumble and drop their weapons for a while."
+archetype = "Contagion"
+partner = "crow_feast"
+evolution = "The Star's Eyes"
+evolved_text = "The Starstone burns in the Murder's eyes. Blinded people take heavier Infection and draw swift follow-up dives."
+evolved_hook = "crow_peck_evolved"
+max_stacks = 3
+effects = {"crow_peck": 1}
