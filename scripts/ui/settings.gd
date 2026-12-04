@@ -11,6 +11,7 @@
 extends Node
 
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const PaletteScript := preload("res://scripts/style/palette.gd")
 
 signal changed
 signal device_changed(device: int)
@@ -37,6 +38,12 @@ var hud_scale := 1.0
 var effects_level := 1
 ## The pigment of everything the enemy does in Endless (EnemyInk.INKS).
 var enemy_ink := EnemyInk.FIRST
+## Live whole-screen palette targets (scripts/style/palette.gd) and opening fade.
+var palette_ink: Color = PaletteScript.DEFAULT_INK
+var palette_bone: Color = PaletteScript.DEFAULT_BONE
+var palette_red: Color = PaletteScript.DEFAULT_RED
+var palette_enemy: Color = PaletteScript.DEFAULT_ENEMY
+var palette_fade_at_start := true
 
 ## A boss is announced over the whole page; off, its card alone is shown.
 var boss_announcements := true
@@ -45,6 +52,8 @@ var boss_announcements := true
 var story_seen := false
 
 var last_device: int = Device.KEYBOARD_MOUSE
+## Where settings are saved; checks point this at a disposable file.
+var save_path := PATH
 
 var _session_overrides := {}
 
@@ -61,13 +70,17 @@ func _ready() -> void:
 		damage_numbers = false
 	if args.has("--pad"):
 		last_device = Device.GAMEPAD
+	var cli_enemy := false
 	for a in args:
 		if a.begins_with("--effects="):
 			effects_level = 0 if a.trim_prefix("--effects=") == "reduced" else 1
 			_session_overrides["effects_level"] = effects_level
 		elif a.begins_with("--enemy-ink="):
 			enemy_ink = a.trim_prefix("--enemy-ink=")
+			cli_enemy = true
 	EnemyInk.choose(enemy_ink)
+	if cli_enemy:
+		palette_enemy = EnemyInk.bright()
 	_apply_window()
 
 
@@ -103,20 +116,31 @@ func set_value(key: String, value: Variant) -> void:
 		_apply_window()
 	elif key == "enemy_ink":
 		EnemyInk.choose(enemy_ink)
+		palette_enemy = EnemyInk.bright()
+	save_settings()
+	changed.emit()
+
+
+## Sets all four palette target colours together, saving and notifying once.
+func set_palette(ink: Color, bone: Color, red: Color, enemy: Color) -> void:
+	palette_ink = ink
+	palette_bone = bone
+	palette_red = red
+	palette_enemy = enemy
 	save_settings()
 	changed.emit()
 
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "story_seen"]:
+	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_fade_at_start"]:
 		cfg.set_value("settings", key, get(key))
-	cfg.save(PATH)
+	cfg.save(save_path)
 
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	if cfg.load(save_path) != OK:
 		return
 	screen_shake = clampf(float(cfg.get_value("settings", "screen_shake", screen_shake)), 0.0, 1.0)
 	damage_numbers = bool(cfg.get_value("settings", "damage_numbers", damage_numbers))
@@ -129,6 +153,25 @@ func load_settings() -> void:
 	story_seen = bool(cfg.get_value("settings", "story_seen", story_seen))
 	if not EnemyInk.INKS.has(enemy_ink):
 		enemy_ink = EnemyInk.FIRST
+	palette_ink = _load_color(cfg, "palette_ink", palette_ink)
+	palette_bone = _load_color(cfg, "palette_bone", palette_bone)
+	palette_red = _load_color(cfg, "palette_red", palette_red)
+	var enemy_fallback: Color = EnemyInk.INKS[enemy_ink][3] as Color if PaletteScript.DEFAULT_ENEMY == PaletteScript.SOURCE_ENEMY else PaletteScript.DEFAULT_ENEMY
+	palette_enemy = _load_color(cfg, "palette_enemy", enemy_fallback)
+	palette_fade_at_start = bool(cfg.get_value("settings", "palette_fade_at_start", palette_fade_at_start))
+
+
+static func _load_color(cfg: ConfigFile, key: String, fallback: Color) -> Color:
+	if not cfg.has_section_key("settings", key):
+		return fallback
+	var v: Variant = cfg.get_value("settings", key, fallback)
+	if v is Color:
+		var c := v as Color
+		return Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0), 1.0)
+	if v is String and Color.html_is_valid(v as String):
+		var c := Color(v as String)
+		return Color(c.r, c.g, c.b, 1.0)
+	return fallback
 
 
 func _apply_window() -> void:
