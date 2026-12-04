@@ -18,7 +18,7 @@ func _init() -> void:
 	cut = Parts.KNOT
 	size_of = 0.74
 	box = Vector2(264, 256)
-	origin = Vector2(-14, -10)
+	origin = Vector2(-18, -14)
 	middle = MID
 	reach = Vector2(96, 96)
 

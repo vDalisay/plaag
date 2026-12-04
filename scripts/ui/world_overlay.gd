@@ -510,6 +510,7 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		for other in taken:
 			if tip.distance_to(other) < 62.0:
 				tip += (dir.orthogonal() * 62.0) if (tip - other).dot(dir.orthogonal()) >= 0.0 else -dir.orthogonal() * 62.0
+		tip = _clear_of_corners(tip)
 		taken.append(tip)
 		var hop := 0.0
 		if mark[2] and not UiKit.reduce_motion():
@@ -524,7 +525,9 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 ## Beside the Candle and the two counts in the corners, not on them.
 func _clear_of_corners(tip: Vector2) -> Vector2:
 	var u := size.y
-	for zone: Rect2 in [Rect2(0, 0, 0.24 * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
+	# In Endless the health mark and its figure stand in the first.
+	var wide := 0.41 if Run.mode == "endless" else 0.24
+	for zone: Rect2 in [Rect2(0, 0, wide * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
 		if zone.has_point(tip):
 			var left := zone.position.x <= 0.0
 			var high := zone.position.y <= 0.0
