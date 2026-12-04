@@ -1,7 +1,9 @@
 extends Node
 ## Dev: --art-film=<scene>[,<view>[,<count>]]+... prints consecutive drawings of Death
 ## or of the birds in the real street, side by side, and one whole page of each.
-## Scenes: reap (standing), walk, page (Death), graze, flush, land, hens, crows, sky.
+## Scenes: reap (standing), walk, page (Death), graze, flush, land, hens, crows, sky,
+## cats (a pair let loose on the Lead Rat: stalk, crouch, spring, struck, killed)
+## and catposes (every drawing of the cat in rows, a page for each of four turns).
 ## `view` is how many metres of street the page is high. --art-tag=<name>.
 
 const CELL := Vector2i(384, 384)
@@ -22,6 +24,9 @@ var _wide := 3.0
 var _n := 0
 var _one := -1
 var _followed: Node3D
+var _rows_at := Vector3.ZERO
+var _yaw_page := 0
+var _drawn_frame := -1
 
 
 func setup(of: Node, args: String) -> void:
@@ -41,6 +46,7 @@ func setup(of: Node, args: String) -> void:
 
 func _next() -> void:
 	_loose()
+	Engine.time_scale = 1.0
 	if _queue.is_empty():
 		set_process(false)
 		print("ENDLESS_SAMPLE {}")
@@ -88,6 +94,12 @@ func _process(delta: float) -> void:
 		game.next_hand = INF
 		if _scene != "reap":
 			_steer(Vector3(1, 0, 0.0))
+	if _scene == "catposes":
+		_cat_rows()
+		return
+	if _scene == "cats" and not _flock.any(func(c: Node3D) -> bool: return c.state in [5, 2, 6]) and _shots.is_empty():
+		# Nothing to see until one of them has the Lead Rat in its eye.
+		return
 	if _scene == "flush" and _shots.size() >= 4 or _scene == "hens" and _shots.size() >= 3:
 		var at := Vector3.INF
 		for c in _flock:
@@ -95,6 +107,10 @@ func _process(delta: float) -> void:
 				at = c.position
 		_steer((at - game._rat.position) * Vector3(1, 0, 1) if at.is_finite() else Vector3.ZERO)
 	var drawing := floori(Time.get_ticks_msec() * 0.012)
+	if _scene == "cats":
+		# Every drawing of theirs, and the street slowed while one springs or is hit.
+		drawing = floori(game.prey._clock * 12.0)
+		Engine.time_scale = 0.25 if _flock.any(func(c: Node3D) -> bool: return c.state in [2, 6] or c.peck > 0.0 or c.hurt > 0.0) else 1.0
 	if drawing == _last or _t < 1.4 + (1.6 if _scene in ["walk", "page"] else 0.0):
 		return
 	if _scene == "land" and _t < 9.0 and not _landing():
@@ -161,6 +177,22 @@ func _begin() -> void:
 					c.wait = 0.0
 					c.aloft = 2.0
 					c.turn = 0.8 if c.order % 2 else -0.8
+	elif _scene in ["cats", "catposes"]:
+		for c: Node3D in prey.creatures.duplicate():
+			prey._leave(c)
+		prey._direct = 60.0
+		# Nobody kicks: a kick takes the patch of street the cat would spring into.
+		prey._kick_gap = 1e9
+		var spot := _clear(game._rat.position, 7.5, 4.5)
+		game._rat.position = Vector3(spot.x, game._rat.position.y, spot.z)
+		_rows_at = spot
+		if _scene == "cats":
+			prey._flocks += 1
+			for k in 2:
+				var c: Node3D = prey._put("cat", spot + Vector3(-6.0 if k else 6.0, 0, -1.0 + 2.0 * k), 0.3)
+				if c:
+					c.gap = 0.4 + 1.6 * k
+					_flock.append(c)
 	elif _scene == "crows":
 		for chunk: Node in game.chunks.values():
 			if (chunk.origin - game._rat.position).length() < 60.0:
@@ -186,6 +218,13 @@ func _middle() -> Vector3:
 			if crows._slot[i] >= 0 and crows._slots[crows._slot[i]]["test"] and _one < 0:
 				_one = i
 		return crows._pos[_one] + Vector3.UP * 0.3 if _one >= 0 else game._rat.position
+	if _scene == "cats":
+		# The nearer cat and the Lead Rat it is after.
+		var near: Node3D = null
+		for c in _flock:
+			if c.state != 0 and (near == null or c.position.distance_to(game._rat.position) < near.position.distance_to(game._rat.position)):
+				near = c
+		return near.position + Vector3.UP * 0.4 if near else game._rat.position
 	if _scene in ["flush", "land"]:
 		# The first in the air (the first down), for as long as it is there.
 		if _followed == null or _followed.state == 0:
@@ -223,7 +262,7 @@ func _take(cam: Camera3D) -> void:
 		middle = game._rat.position
 	var at: Vector2 = cam.unproject_position(middle) * Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	# A cell shows a set share of the page, whatever the resolution.
-	var span := Vector2i.ONE * int(picture.get_height() * (0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.45)))
+	var span := Vector2i.ONE * int(picture.get_height() * (0.34 if _scene == "cats" else 0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.45)))
 	var corner := (Vector2i(at) - span / 2).clamp(Vector2i.ZERO, picture.get_size() - span)
 	var cell := picture.get_region(Rect2i(corner, span))
 	if span.x > CELL.x:
@@ -233,8 +272,57 @@ func _take(cam: Camera3D) -> void:
 	_shots.append(cell)
 
 
+## Open street round `around`, `half_x` either way and `half_z` towards the page.
+func _clear(around: Vector3, half_x: float, half_z: float) -> Vector3:
+	for ring in 14:
+		for k in 12:
+			var a := TAU * k / 12.0
+			var p := around + Vector3(cos(a), 0, sin(a)) * ring * 4.0
+			var open := true
+			for x in range(-int(half_x), int(half_x) + 1):
+				for z in range(-int(half_z), int(half_z) + 1):
+					open = open and not game._colony.nav.is_blocked_xy(p.x + x, p.z + z)
+			for person: Node3D in get_tree().get_nodes_in_group("townsfolk"):
+				open = open and (person.is_in_group("prey") or person.global_position.distance_to(p) > 12.0)
+			if open:
+				return p
+	return around
+
+
+## Every drawing of the cat in rows round the Lead Rat; a page for each turn.
+func _cat_rows() -> void:
+	var figures: Node = game.prey.figures
+	var frame := Engine.get_physics_frames()
+	var yaw: float = [PI * 0.5, 2.7, -0.8, 1.3][mini(_yaw_page, 3)]
+	if frame != _drawn_frame:
+		_drawn_frame = frame
+		var count: int = figures.POSES["cat"]
+		# A close page shows four drawings from the count given (`<view>` under 8).
+		var close := _view < 8.0
+		var first := mini(_most, count - 1) if close and _most < count else 0
+		var across := 4 if close else 8
+		for k in range(first, mini(count, first + 4) if close else count):
+			var n := k - first
+			var at: Vector3 = _rows_at + Vector3((n % across - (across - 1) * 0.5) * 2.6, 0, (1.0 if close else -3.4 + 2.6 * (n / across)))
+			figures.draw("cat", k, at, yaw, 0.92)
+		figures.finish(0.0)
+	if _t < 1.6 + 0.4 * _yaw_page or _busy:
+		return
+	_busy = true
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("res://builds/shots")
+	var name_of := "res://builds/shots/%s_%02d_catposes_%d_yaw%d.jpg" % [_tag, _n, int(_view), _yaw_page]
+	get_viewport().get_texture().get_image().save_jpg(name_of, 0.92)
+	print("ART_FILM ", name_of)
+	_busy = false
+	_yaw_page += 1
+	if _yaw_page >= 4:
+		_yaw_page = 0
+		_next()
+
+
 func _sheet() -> void:
-	var wide := 5
+	var wide := 6 if _scene == "cats" else 5
 	var sheet := Image.create(CELL.x * wide, CELL.y * ceili(_shots.size() / float(wide)), false, Image.FORMAT_RGB8)
 	for k in _shots.size():
 		sheet.blit_rect(_shots[k], Rect2i(Vector2i.ZERO, CELL), Vector2i(k % wide, k / wide) * CELL)

@@ -551,7 +551,8 @@ func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 		SPRING:
 			c.position.y = sin(clampf(c.wait / 0.18, 0.0, 1.0) * PI) * 0.6
 			if c.wait <= 0.0:
-				# It sits over what it caught.
+				# It sits over what it caught, after a moment pinning it (drawn).
+				c.peck = 0.34
 				c.state = GRAZE
 				c.velocity = Vector3.ZERO
 				c.spot = c.position
@@ -970,6 +971,32 @@ func _fly(pos: Vector3, velocity: Vector3, yaw: float, size: float, drawing: int
 	figures.draw("pigeon", pose, pos, yaw, size * (1.0 + 0.05 * pos.y), tilt)
 
 
+## A cat's drawing. Before the spring it sinks, works its haunches from side to
+## side and coils: the tell, all of STARTLE. In the air it leaves the ground, then
+## stretches its whole length; it lands on what it caught. Struck, it arches.
+func _cat_pose(c: Creature, phase: int) -> int:
+	if c.hurt > 0.0:
+		return Figures.CAT_ARCH
+	match c.state:
+		STARTLE:
+			var drawing := int((0.48 - c.wait) * 12.0)
+			if drawing <= 0:
+				return Figures.CAT_SINK
+			return Figures.CAT_COIL if drawing >= 5 else Figures.CAT_WIGGLE + (drawing + 1) % 2
+		SPRING:
+			return Figures.CAT_LEAP if c.wait > 0.10 else Figures.CAT_REACH
+		FLEE:
+			return Figures.CAT_RUN + phase % 4
+	if c.peck > 0.0:
+		return Figures.CAT_PIN
+	if c.velocity.length_squared() > 9.0:
+		return Figures.CAT_RUN + phase % 4
+	if c.velocity != Vector3.ZERO:
+		return (Figures.CAT_STALK if c.state == STALK else Figures.CAT_WALK) + (phase / 2) % 4
+	# Sitting; now and then the tail tip goes and the head turns.
+	return Figures.CAT_SIT + int((phase + c.order * 7) % 41 > 34)
+
+
 func _draw(delta: float) -> void:
 	var beat := floori(_clock * 12.0)
 	var view: Rect2 = scene.crowd.view.grow(3.0)
@@ -1024,15 +1051,7 @@ func _draw(delta: float) -> void:
 				elif phase % 17 < 4:
 					tilt.x = 0.5
 			"cat":
-				if c.state == STARTLE:
-					pose = 3
-					pos.x += 0.03 * float(phase % 2)
-				elif c.state == SPRING or c.velocity.length_squared() > 9.0:
-					pose = 1 + (phase / 2) % 2
-				elif c.state == STALK:
-					pose = 3
-				elif c.velocity != Vector3.ZERO:
-					pose = 1 + (phase / 4) % 2
+				pose = _cat_pose(c, phase)
 			"hen", "rooster":
 				if c.state == FLEE or c.velocity.length_squared() > 4.0:
 					# Half a flight: up on the stroke, down on the fold, never level.
@@ -1105,9 +1124,12 @@ func _draw(delta: float) -> void:
 		var height := (0.95 if big else 0.42) * float(f.size)
 		var roll := PI * 0.5 if big else PI
 		var shown: float = float(f.size) * minf(1.0, (f.life - f.t) * 2.0)
+		# A cat has its own drawing for it, stiff-legged, drawn about its middle.
+		var drawn := Figures.CAT_DEAD if f.kind == "cat" else 0
+		var rest := 0.16 * float(f.size) if f.kind == "cat" else height * (0.45 if big else 1.0)
 		if f.vel != Vector3.ZERO and not UiKit.reduce_motion():
 			# Head over heels, in red for the first drawing.
 			roll += floorf(f.t * 12.0) / 12.0 * f.spin
-			figures.draw(f.kind, 0, f.pos + Vector3.UP * height, f.yaw, shown, Vector3(0, 0, roll), Vector3.ONE, f.t < 0.09)
+			figures.draw(f.kind, drawn, f.pos + Vector3.UP * maxf(rest, height * (0.5 if f.kind == "cat" else 1.0)), f.yaw, shown, Vector3(0, 0, roll), Vector3.ONE, f.t < 0.09)
 		else:
-			figures.draw(f.kind, 0, f.pos + Vector3.UP * (height * (0.45 if big else 1.0)), f.yaw, shown, Vector3(0, 0, roll))
+			figures.draw(f.kind, drawn, f.pos + Vector3.UP * rest, f.yaw, shown, Vector3(0, 0, roll))

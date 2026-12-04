@@ -88,6 +88,7 @@ func _stage() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--town-watch="):
 			_watch(arg.trim_prefix("--town-watch="))
+	_watch_cats(now)
 	if _shots.size() and now >= _shots[0]:
 		var at: float = _shots.pop_front()
 		await RenderingServer.frame_post_draw
@@ -133,6 +134,34 @@ func _bring(kind: String, size: int) -> bool:
 		"trebuchet":
 			return scene.crowd.siege.muster()
 	return scene.crowd.send(kind, size)
+
+
+var _cats_left := -1            # --town-cats=<n>: pictures while a cat hunts on the page
+var _cat_drawing := -1
+
+
+func _watch_cats(now: float) -> void:
+	if _cats_left < 0:
+		_cats_left = 0
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--town-cats="):
+				_cats_left = int(arg.trim_prefix("--town-cats="))
+	var prey: Node = scene.get("prey")
+	if _cats_left <= 0 or prey == null:
+		return
+	var drawing := floori(now * 6.0)
+	if drawing == _cat_drawing:
+		return
+	var rect := view().grow(-2.0)
+	for c: Node3D in prey.creatures:
+		# Stalking, crouched, in the air, or struck.
+		if c.kind == "cat" and (c.state in [2, 5, 6] or c.hurt > 0.0) and rect.has_point(Vector2(c.position.x, c.position.z)):
+			_cat_drawing = drawing
+			_cats_left -= 1
+			await RenderingServer.frame_post_draw
+			DirAccess.make_dir_recursive_absolute("res://builds/shots")
+			get_viewport().get_texture().get_image().save_jpg("res://builds/shots/%s_cat_%06.2f.jpg" % [_tag, now], 0.9)
+			return
 
 
 var _doors_left := 0            # --town-doors=<n>: pictures of people in doorways
