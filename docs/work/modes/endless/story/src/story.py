@@ -775,7 +775,7 @@ REST = {
     4: [('p4_sky', 0, 0), ('p4_king', ROPE4[0], ROPE4[1], KING4)]
        + [('p4_peck%d' % (i % 2), king_at(p)[0], king_at(p)[1], s, 0, f) for i, (p, s, f) in enumerate(PECKERS4)]
        + [('crow_fly%d' % k, x, y, s, 200) for x, y, s, k in FLYERS4]
-       + [('p4_crown', (CROWN4_FROM[0] + CROWN4_TO[0]) / 2, (CROWN4_FROM[1] + CROWN4_TO[1]) / 2, 1.0, 28), ('p4_stone', -60, 420, 1.0, 60)],
+       + [('p4_crown', (CROWN4_FROM[0] + CROWN4_TO[0]) / 2, (CROWN4_FROM[1] + CROWN4_TO[1]) / 2, 1.0, 28), ('p4_stone', -112, 398, 1.0, 60)],
     5: [('p5_ground', 0, 0), ('lead_body', RAT5[0] - menus.LEAD_FEET[0] * RAT5[2], RAT5[1] - menus.LEAD_FEET[1] * RAT5[2], RAT5[2]),
         ('p5_head_gulp', RAT5[0] + (menus.LEAD_NECK[0] - menus.LEAD_FEET[0] - 10 * .82) * RAT5[2], RAT5[1] + (menus.LEAD_NECK[1] - menus.LEAD_FEET[1] - 62 * .82) * RAT5[2], RAT5[2] * .82)],
 }
