@@ -32,8 +32,30 @@ Drawn as SVG layers `[path, colour, rim]` in `Woodcut` units, rasterised once pe
 
 Says a value by itself changing shape (ribs, candle, teeth, drops), shown when it changes, pops, holds, leaves (`hud_marks.gd`). Three to five sizes or states drawn, stepped between. Number only for what is asked to have one. `show_when changed`, not always on, except health. Bars: a hand-cut strip, black, bone and red with notches, 4-6 px, ends uneven; a hit flashes the red one drawing to bone.
 
-## The gorging mouth
+## A mark that counts and changes (health)
 
-`gorge_vignette.gd`: 19 uneven teeth a jaw (gap, lean, length, blunt incisor pair, corners close first), bone with a sawn black shadow side (8 points), a 5.5 px ink rim. When redrawing: blood on a tooth runs down it as a drop that swells and hangs, following the tooth's own edges, at most one tooth in three, never a straight bar across it.
+`hud_health.gd` and one script a cut (`health_jaw`, `health_knot`, `health_flea`), parts in `health_parts.gd`, generators `rig.py`, `jaw2.py`, `knot.py`, `flea.py`, `export2.py` beside their work notes. What held:
+
+- One animal doing one thing, and its body is the count. A row of small equal parts (a tooth a point) is a comb at 31 of 42: draw six or seven big shares and wear each down through six or seven drawings (crack, chip, split, snapped, stump, out). 6 x 7 drawings let every blow at 42 change a drawing.
+- A puppet of parts, each printed once (rim and ink apart), all rims first, then all prints; poses are transforms on 12 fps drawings. Idle, bite, lick and jolt then cost no new prints.
+- Growth makes the parts bigger and adds scars, horns or one more rat; never more small ones.
+- A rat's head: long wedge, nose past the lip, chisel incisors in pairs then a gap, round naked ear torn once, small eye under a brow that falls toward the nose. Fangs or a short muzzle make it a dog; a round eye with a round pupil makes it a cartoon.
+- The last point: ink and red change places (`health_swap.gdshader`, a fit of bone and red in ink; a 3x3 inverse fails because ink and bone are nearly one direction). Seen from the corner of the eye, with no word and no blink.
+- Struck: the same exchange for one drawing, five poses of jolt along the blow, three gashes from that side that taper and bow (a forked crack reads as lightning), the piece and three drops fly. Reduced motion: held, no jolt.
+- Until a new print is dry the last whole drawing stands, or the mark is gone for a frame.
+- Figure: 2 : 1 over the most, outside the mass, or in bone on a black middle without a rim (a rim fills the counters).
+- Number, jolt and rim stay 12 units clear of the page's edge.
+
+## A mouth, teeth, gums
+
+`gorge_mouth.gd`, pieces in `gorge_cuts.gd`:
+
+- Never a row. Corners carry the masses (two fangs three times the smallest), the middle two chisels of a rat, the rest stumps and gaps. Seven to eight teeth a piece, widths 22-66.
+- A tooth is a ribbon along a bent spine: it swells a little out of the gum, tapers late (`1 - t^1.75`), never a straight-sided triangle. Dark side one shape whose edge is cut by 3-6 uneven nicks, the first and last longest; two long cuts from the root; a chip in one of two big ones.
+- The gum goes on last, over the roots: raised over each tooth, hanging in a tag between two, a broken band of red along its wet edge with a thin cut of light, red ridges running back from the roots into the black.
+- Blood hangs behind the gum so that no root shows: gather, hang, stretch, thread, tear, fall; 16 poses, five to nine of rest, no two in step.
+- Prints 2 px a unit on the worker pool, one texture uploaded a frame: on the main thread a print of a mark this big takes 10 ms, 28 ms at worst. The last print stands until the next is dry.
+
+## A boss plate
 
 A boss plate shows what the thing does to people, close and head on, never its icon: the Bell is seen from below, its mouth gapes, the dead hang in it and hooded men pull the ropes. `_bell()` and `_angel()` in `plate_art.gd` are the pattern: three depths, one face, the enemy ink on one big shape.

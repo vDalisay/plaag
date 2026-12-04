@@ -582,7 +582,7 @@ func _show_mouth(delta: float) -> void:
 		sheet.name = "GorgeMouth"
 		sheet.layer = 0
 		add_child(sheet)
-		_mouth = GorgeVignette.new()
+		_mouth = GorgeVignette.new() if Run.mode != "endless" else load("res://scripts/modes/endless/gorge_mouth.gd").new()
 		sheet.add_child(_mouth)
 	_mouth.follow(gorge_intensity, delta)
 

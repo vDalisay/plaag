@@ -68,9 +68,6 @@ var _bites := {}            # instance id -> [sum: float, left: float, node: Nod
 var _numbers: Array = []    # [world: Vector3, text: String, age: float, color: Color]
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
 var _vignette := 0.0
-var _wound_until := 0
-var _wound_edge := Vector2.ZERO
-const WOUND_TIME := 5.0 / 12.0
 var _font: Font
 var _bite_flash := 0.0      # brief ring pop when Lead Rat Bite comes off cooldown
 var _prev_bite_prog := 1.0
@@ -85,7 +82,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _vignette > 0.0:
-		_vignette = maxf(0.0, (_wound_until - Time.get_ticks_msec()) * 0.001 if Run.mode == "endless" else _vignette - delta)
+		_vignette = maxf(0.0, _vignette - delta)
 	_bite_flash = maxf(0.0, _bite_flash - delta)
 	# Close the Bite windows into floating numbers.
 	for id: int in _bites.keys():
@@ -183,19 +180,17 @@ func land_all() -> void:
 
 
 ## The ink vignette at the screen edges (the Lead Rat was hit).
-func flash_hit(origin := Vector3.INF, feet := Vector3.ZERO) -> void:
-	if Run.mode != "endless":
-		_vignette = VIGNETTE_TIME
-		return
-	_vignette = WOUND_TIME
-	_wound_until = Time.get_ticks_msec() + roundi(WOUND_TIME * 1000.0)
-	_wound_edge = Vector2.ZERO
-	queue_redraw()
+func flash_hit() -> void:
+	_vignette = VIGNETTE_TIME
+
+
+## Which way on the page a blow on the Lead Rat came from; ZERO from nowhere.
+func blow_side(origin: Vector3, feet: Vector3) -> Vector2:
 	var cam := get_viewport().get_camera_3d()
-	if cam and origin.is_finite():
-		var off := cam.unproject_position(origin) - cam.unproject_position(feet)
-		if off.length_squared() > 0.01:
-			_wound_edge = Vector2(signf(off.x), 0) if absf(off.x) > absf(off.y) else Vector2(0, signf(off.y))
+	if cam == null or not origin.is_finite():
+		return Vector2.ZERO
+	var off := cam.unproject_position(origin) - cam.unproject_position(feet)
+	return off.normalized() if off.length_squared() > 0.01 else Vector2.ZERO
 
 
 func _numbers_on() -> bool:
@@ -246,11 +241,7 @@ func _draw() -> void:
 		_draw_edge_marks(cam)
 	_draw_flights()
 	if _vignette > 0.0:
-		if Run.mode == "endless":
-			if not UiKit.reduce_motion() and Settings.effects_level > 0:
-				_draw_wound_rim()
-		else:
-			_draw_vignette(_vignette / VIGNETTE_TIME)
+		_draw_vignette(_vignette / VIGNETTE_TIME)
 
 
 ## Diegetic world-space Cleanse Shield & Swarm Pressure ring over living Exterminators.
@@ -546,6 +537,7 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		for other in taken:
 			if tip.distance_to(other) < 62.0:
 				tip += (dir.orthogonal() * 62.0) if (tip - other).dot(dir.orthogonal()) >= 0.0 else -dir.orthogonal() * 62.0
+		tip = _clear_of_corners(tip)
 		taken.append(tip)
 		var hop := 0.0
 		if mark[2] and not UiKit.reduce_motion():
@@ -560,7 +552,9 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 ## Beside the Candle and the two counts in the corners, not on them.
 func _clear_of_corners(tip: Vector2) -> Vector2:
 	var u := size.y
-	for zone: Rect2 in [Rect2(0, 0, 0.24 * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
+	# In Endless the health mark and its figure stand in the first.
+	var wide := 0.41 if Run.mode == "endless" else 0.24
+	for zone: Rect2 in [Rect2(0, 0, wide * u, 0.36 * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
 		if zone.has_point(tip):
 			var left := zone.position.x <= 0.0
 			var high := zone.position.y <= 0.0
@@ -608,20 +602,6 @@ func _living_boss() -> Node3D:
 
 
 ## Ink darkening at the four screen edges, fading inwards.
-func _draw_wound_rim() -> void:
-	var beat := clampi(floori((WOUND_TIME - _vignette) * 12.0), 0, 4)
-	var reach: float = size.y * [0.045, 0.080, 0.065, 0.039, 0.018][beat]
-	for normal: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
-		if _wound_edge != Vector2.ZERO and normal != _wound_edge:
-			continue
-		var edge := size * (Vector2.ONE + normal) * 0.5
-		var tangent := normal.orthogonal()
-		var span := absf(tangent.dot(size))
-		for i in 7:
-			var start := edge + tangent * ((i - 3) * span / 7.0) + normal * reach * 0.35
-			Woodcut.slash(self, start, start - normal * reach + tangent * span * 0.07, reach * 0.24, Woodcut.RED_COLOR)
-
-
 func _draw_vignette(k: float) -> void:
 	var a := 0.55 * k
 	var d := VIGNETTE_DEPTH

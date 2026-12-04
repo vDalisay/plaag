@@ -334,6 +334,9 @@ func _write(sheet: Sheet, i: int, kind: int, at: Vector3, yaw: float, radius: fl
 	# The quad sets the actual danger boundary. The print density sets the
 	# stroke width in it. Keep the existing cuts legible as the view rises.
 	var print_radius := radius / _warning_scale if sheet == _warnings else radius
+	# Endless cuts its blood anew (spill, gnash in the shader).
+	if Run.mode == "endless" and (kind % THIN == Kind.SPLASH or kind % THIN == Kind.BITE):
+		kind += 3 if kind % THIN == Kind.SPLASH else 8
 	var pose := Color(kind, t, seed, print_radius)
 	if first or pose != sheet.custom[i]:
 		sheet.mm.set_instance_custom_data(i, pose)

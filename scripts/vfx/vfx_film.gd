@@ -4,7 +4,9 @@ extends Node
 ##   --vfx-film=<s>          from <s> on: every effect kind, three frames each,
 ##                           on a packed street with two telegraphs standing
 ##   --vfx-scenes=a,b,c      instead: feast, hit, gnaw, canal, well, trees, fall,
-##                           arrival, landmark, death, tiers, cover, fire, blows, ours, inks (after --vfx-film's <s>)
+##                           arrival, landmark, death, tiers, cover, fire, blows, ours, inks,
+##                           mouth, health, wound, blood,
+##                           page1080, calm (after --vfx-film's <s>)
 
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
 
@@ -17,6 +19,8 @@ var lead: Node3D
 var root := ""
 var through_pause := false
 var held := false
+var gorging := -1.0
+var tag := ""
 
 
 func start(after: float) -> void:
@@ -89,7 +93,7 @@ func _shot(title: String, share := 1.0, wide := 1120) -> void:
 	img = img.get_region(Rect2i((img.get_size() - part) / 2, part))
 	if img.get_width() > wide:
 		img.resize(wide, img.get_height() * wide / img.get_width(), Image.INTERPOLATE_LANCZOS)
-	img.save_jpg(root.path_join(title + ".jpg"), 0.88)
+	img.save_jpg(root.path_join(tag + title + ".jpg"), 0.88)
 
 
 func _roll(title: String, count: int, gap: float, share := 1.0, wide := 1120) -> void:
@@ -155,6 +159,8 @@ func _hold_still(still: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	if gorging >= 0.0:
+		get_tree().get_first_node_in_group("colony").set("gorge_intensity", gorging)
 	for node in get_tree().current_scene.get_children():
 		if node.get_script() != null and str(node.get_script().resource_path).ends_with("endless/probe.gd"):
 			node.set_process(not held or get_tree().paused)
@@ -540,3 +546,167 @@ func _fire() -> void:
 		patch.global_position = Vector3(lead.global_position.x - 5.0 + 5.0 * k, 0.0, lead.global_position.z + 3.0)
 	await _roll("fire", 6, 0.5, 0.5, 960)
 	_hold_still(false)
+
+## The gorging mouth coming in, at its height, biting and leaving, and the blood under
+## it close to.
+func _mouth() -> void:
+	_hold_still(true)
+	await _to_open()
+	_pack(50)
+	var people: Array = await _gather(40, 0.8, 8.0)
+	get_tree().current_scene.get("crowd").set("_strike_gap", 99.0)
+	_slay(people.slice(0, 20))
+	var colony := get_tree().get_first_node_in_group("colony")
+	for i in 24:
+		gorging = minf(1.0, 0.3 + i * 0.07) if i < 20 else 0.0
+		var mouth: Variant = colony.get("_mouth")
+		if mouth != null and i in [10, 14]:
+			mouth.call("bite")
+		await _wait(0.085)
+		if i in [2, 5, 9, 10, 11, 12, 13, 14, 16, 18, 20, 21, 22]:
+			await _shot("mouth_%02d" % i, 1.0, 9999)
+		if i % 4 == 1:
+			vfx.call("_test_play", &"gore", lead.global_position + Vector3(-2.6, 0.0, 1.4), Vector3(-1, 0, 0.3))
+			vfx.call("_test_play", &"gnawed", lead.global_position + Vector3(2.6, 0.0, 1.2), Vector3(1, 0, 0.3))
+			vfx.call("_test_play", &"bitten", lead.global_position + Vector3(0.4, 0.0, 2.4), Vector3(1, 0, 0.3))
+	gorging = -1.0
+	_hold_still(false)
+
+
+## From here on the page is 1080p; what is shot is called p_...
+func _page1080() -> void:
+	get_window().size = Vector2i(1920, 1080)
+	tag = "p_"
+	await _wait(1.0)
+
+
+## The blood of eating on a bare street: a bite, a body gnawed to its end, teeth, pools.
+func _blood() -> void:
+	_hold_still(true)
+	await _to_open()
+	_slay(await _gather(9, 3.0, 5.0))
+	get_tree().current_scene.get("crowd").set("_strike_gap", 99.0)
+	await _wait(1.6)
+	# Slow, or the shots would miss drawings.
+	Engine.time_scale = 0.12
+	for i in 14:
+		if i % 7 == 0:
+			var p := lead.global_position
+			vfx.call("_test_play", &"gore", p + Vector3(-1.8, 0.0, 0.6), Vector3(-1, 0, 0.3))
+			vfx.call("_test_play", &"gnawed", p + Vector3(1.8, 0.0, 0.4), Vector3(1, 0, 0.3))
+			vfx.call("_test_play", &"bitten", p + Vector3(0.2, 0.0, 1.9), Vector3(1, 0, 0.3))
+			vfx.call("_test_play", &"gore", p + Vector3(0.0, 0.0, -1.9), Vector3(1, 0, -0.6))
+		await _wait(0.055)
+		await _shot("blood_%02d" % i, 0.40, 9999)
+	Engine.time_scale = 1.0
+	_hold_still(false)
+
+## `share` x `share` of the screen's upper left.
+func _corner_shot(title: String, share: Vector2) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img = img.get_region(Rect2i(Vector2i.ZERO, Vector2i(img.get_height() * share)))
+	img.save_png(root.path_join(tag + title + ".png"))
+
+
+## A thronged street, an Exterminator in it.
+func _street(n := 110) -> void:
+	_hold_still(true)
+	await _to_open()
+	_pack(60)
+	var scene := get_tree().current_scene
+	if scene.get("_spawner").has_method("spawn_exterminator"):
+		scene.get("_spawner").call("spawn_exterminator")
+	await _wait(7.0)
+	await _gather(n, 2.0, 9.0)
+	scene.get("crowd").set("_strike_gap", 99.0)
+
+
+func _points(now: float, most: float) -> void:
+	lead.set("max_health", most)
+	lead.set("health", now)
+
+
+## The Lead Rat's health mark in its three cuts: in the street, and its states close to.
+func _health() -> void:
+	if tag == "":
+		await _street()
+	else:
+		_hold_still(true)
+		await _gather(110, 2.0, 9.0)
+	var marks: Variant = lead.get_tree().root.find_children("Marks", "HudMarks", true, false)[0]
+	var kinds := ["jaw", "knot", "flea"]
+	var only := OS.get_cmdline_user_args()
+	for a in only:
+		if a.begins_with("--film-mark="):
+			kinds = Array(a.trim_prefix("--film-mark=").split(","))
+	var share := Vector2(0.42, 0.30)
+	for kind: String in kinds:
+		var old: Control = marks.mark
+		marks.mark = old.get_script().make(PackedStringArray(["--health-mark=" + kind])) if kind != "" else old
+		marks.mark.position = old.position
+		marks.add_child(marks.mark)
+		old.queue_free()
+		_points(6.0, 8.0)
+		await _wait(2.5)
+		if tag == "calm_":
+			marks.struck(Vector2(1.0, -0.5))
+			_points(3.0, 8.0)
+			await _wait(0.06)
+			await _corner_shot("%s_struck" % kind, share)
+			await _wait(1.2)
+			await _corner_shot("%s_held" % kind, share)
+			continue
+		await _shot("%s_street" % kind, 1.0, 9999)
+		for state: Array in [[8, 8], [5, 8], [1, 8], [1, 1], [4, 4], [9, 16], [31, 42]]:
+			for i in 14:
+				_points(state[0], state[1])
+				await _wait(0.2)
+			await _corner_shot("%s_%02d_of_%02d" % [kind, state[0], state[1]], share)
+		_points(6.0, 8.0)
+		await _wait(2.8)
+		marks.struck(Vector2(1.0, -0.5))
+		_points(5.0, 8.0)
+		for i in 9:
+			_points(5.0, 8.0)
+			await _corner_shot("%s_struck_%d" % [kind, i], share)
+			await _wait(0.07)
+		await _wait(1.0)
+		_points(7.0, 8.0)
+		for i in 9:
+			await _corner_shot("%s_heal_%d" % [kind, i], share)
+			await _wait(0.09)
+		await _wait(1.0)
+		marks.mark.snapped()
+		for i in 5:
+			await _corner_shot("%s_snap_%d" % [kind, i], share)
+			await _wait(0.07)
+		marks.struck(Vector2(-1.0, 0.4))
+		_points(1.0, 8.0)
+		for i in 5:
+			await _corner_shot("%s_last_%d" % [kind, i], share)
+			await _wait(0.12)
+	_hold_still(false)
+
+## The wound: from the right, from the upper left, from nowhere, and each pose.
+func _wound() -> void:
+	await _street()
+	var marks: Variant = lead.get_tree().root.find_children("Marks", "HudMarks", true, false)[0]
+	var from := {"right": Vector2(1, 0.2), "upper_left": Vector2(-0.8, -1.0), "below": Vector2(0.2, 1.0), "nowhere": Vector2.ZERO}
+	for way: String in from:
+		_points(6.0, 8.0)
+		await _wait(1.2)
+		marks.struck(from[way])
+		_points(5.0, 8.0)
+		for i in (6 if way == "right" else 2):
+			await _wait(0.03 if i == 0 else 0.075)
+			await _shot("wound_%s_%d" % [way, i], 1.0, 1720)
+	_hold_still(false)
+
+
+## From here on motion and effects are reduced; what is shot is called calm_...
+func _calm() -> void:
+	Settings.reduce_motion = true
+	Settings.effects_level = 0
+	tag = "calm_"
+	await _wait(0.2)
