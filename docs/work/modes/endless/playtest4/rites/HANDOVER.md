@@ -58,6 +58,8 @@ The Landmark revisit check unloaded the fallen yard and returned to it. Its 28 c
 
 In the first film the sacrificial line merged into the black mass of followers. The two files now approach separate corners of the slab. The existing rat-count stamp tracks the foremost live Adult in each file. In the revised 1920 × 1080 film both stamps remain legible across the swarm as the Adults move from the ring edge to the slab. Reduced motion and reduced effects were enabled. The bot enrolled all 40 Adults, finished in 7.3 s including the idle check, then collected Tail Flail. All 10 checks passed in 252.46 s including the queue. Use `--endless-check --rites-check --quest-tour --site=altar --film-check --effects=reduced --reduce-motion --seed=43` with `-Rendered`.
 
+The final 1920 × 1080 film repeated all six abilities and all four quests after the empty-pool change. All 63 checks passed in 159.48 s. The Gallows counted 158 kills in 30.0 s, the Landmark recorded 18 keepers, the Bonfire charged in 18.1 s, and the Altar paid 40 Adults in 7.2 s including the idle check. The reviewed frames show all four quest lines, all three trial rings and the Altar ring, two separate rat stamps in the procession and the raised Altar reward beside the surviving swarm.
+
 [Six movement sequences](movement.jpg) · [Site quests and movement hand](sites.jpg)
 
 ### Late street at 1080p
