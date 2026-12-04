@@ -322,6 +322,8 @@ func _process(delta: float) -> void:
 		_wave_on()
 		return
 	if reduced:
+		if step % 12 == 0:
+			_pile.queue_redraw()
 		return
 	# A few eyes open in the dark by themselves.
 	var n := _x.size()
@@ -369,7 +371,7 @@ func _set_fade(v: float) -> void:
 ## Turns the pile toward the menu entry `index` standing at page point `at`.
 func look(index: int, at: Vector2) -> void:
 	_head_turn = HEAD_TURNS[clampi(index, 0, HEAD_TURNS.size() - 1)]
-	_hiss_until = step + 2
+	_hiss_until = step + (0 if reduced else 2)
 	var salt := index * 131 + step
 	for i in _x.size():
 		var d := Vector2(_x[i], _y[i]).distance_to(at)

@@ -178,7 +178,14 @@ func _esc() -> void:
 	game.director.elapsed = 754.0
 	if game.chain != null and "longest" in game.chain:
 		game.chain.longest = 23
-	await _wait(1.0)
+	var settle := Time.get_ticks_msec() + 2500
+	while Time.get_ticks_msec() < settle or game.picker.visible or tree.paused:
+		if game.picker.visible and not game.picker.closing:
+			var offers: Array = game.picker.offers
+			game.picker.select(offers[0].id if not offers.is_empty() else "")
+		await tree.process_frame
+		if Time.get_ticks_msec() > settle + 8000:
+			break
 	await _expose("esc_00_street")
 	var hud: Node = game.get_node("HUD")
 	var menu: Control = hud._pause

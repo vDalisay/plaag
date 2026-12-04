@@ -34,9 +34,10 @@ const SIZE := 30
 const STATS_X := 372.0
 const LEAVES_Y := 476.0
 const JAWS := ["gnaw0", "gnaw1", "gnaw2", "gnaw1"]
-const MOUTH := Vector2(86, 62)
+## The point of a gnawing head that rides on the edge: behind its ear, so the head is out on the street.
+const MOUTH := Vector2(26, 66)
 ## The heads at the edge: share of the height, scale, phase.
-const HEADS := [[0.1, 0.62, 0], [0.27, 0.8, 2], [0.45, 0.7, 1], [0.62, 0.86, 3], [0.8, 0.72, 2], [0.95, 0.66, 0]]
+const HEADS := [[0.08, 0.95, 0], [0.29, 1.25, 2], [0.5, 1.05, 1], [0.7, 1.3, 3], [0.9, 1.1, 2]]
 const WORRY := [0.0, 3.0, 5.0, 2.0]
 const TILT := [-4.0, 0.0, 3.0, 0.0]
 
@@ -65,6 +66,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 80     # over the plates (40) and the announcements (66)
 	theme = UiKit.theme()
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_rng.seed = 23
@@ -361,9 +363,9 @@ func _edge(x: float, grow: float) -> PackedVector2Array:
 	var shake := 0 if UiKit.reduce_motion() else _step
 	while y < size.y + 40.0:
 		var h := hash(k * 92821 + 7)
-		var r := 18.0 + float(h % 19)
+		var r := 12.0 + float(h % 34)
 		var bite_shake := float(hash(k * 31 + shake / 2) % 5) - 2.0
-		var c := Vector2(x - r * 0.45 + bite_shake * grow, y + r)
+		var c := Vector2(x - r * 0.45 + float((h >> 8) % 23) - 11.0 + bite_shake * grow, y + r)
 		for j in 7:
 			var a := lerpf(-1.25, 1.25, j / 6.0)
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
@@ -420,7 +422,7 @@ func _chew() -> void:
 	var x := _edge_full() * _share
 	for h: Array in HEADS:
 		if (_step + int(h[2])) % 4 == 2 and _rng.randf() < 0.6 and _state != "closing":
-			var at := Vector2(x + 2.0, size.y * float(h[0]) + _rng.randf_range(-4.0, 6.0))
+			var at := Vector2(x + 62.0 * float(h[1]), size.y * float(h[0]) + _rng.randf_range(-4.0, 6.0))
 			_chips.append([at, Vector2(_rng.randf_range(-9.0, -3.0), _rng.randf_range(-7.0, -1.0)), _rng.randi_range(4, 8), _rng.randf() * TAU, _rng.randf_range(2.5, 5.0)])
 	for c: Array in _chips:
 		c[0] += c[1]
