@@ -151,6 +151,7 @@ var _bitten: Dictionary[Person, bool] = {}
 var _look_left := 0.0
 var _surge_breaks := false
 var _clock := 0.0
+var _calls := {}                # what the native step leaves to the scripts
 
 
 func setup(owner_scene: Node) -> void:
@@ -177,10 +178,13 @@ func setup(owner_scene: Node) -> void:
 		elite_art = preload("res://scripts/modes/endless/elites/stage.gd").new()
 		add_child(elite_art)
 		elite_art.setup(self)
+		minds.walk.set_batches(figures._buffers)
 	if "--town-probe" in OS.get_cmdline_user_args():
 		var town_probe := preload("res://scripts/modes/endless/town_probe.gd").new()
 		add_child(town_probe)
 		town_probe.setup(scene)
+	_calls = {"act": minds.act, "leave": leave, "unwall": minds.unwall, "resolve": _resolve, "stuck": minds.stuck,
+		"give_way": minds.give_way, "draw_held": _draw_held, "plate": _draw_plate}
 	for i in MEALS:
 		var corpse := Corpse.new()
 		add_child(corpse)
@@ -493,6 +497,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	if p.infection.has_meta("plated"):
 		p.infection.remove_meta("plated")
 	p.infection.renew(band.gain)
+	p.fallen = false
 	p.add_to_group("townsfolk")
 	people.append(p)
 	peak = maxi(peak, people.size())
@@ -640,18 +645,20 @@ func _physics_process(delta: float) -> void:
 		volleys.archers.figures.begin()
 	if figures:
 		siege.figures.begin()
-	var far: Array[Person] = []
 	var pose_clock := floori(_clock * 12.0)
 	var kept := view.grow(KEEP_AHEAD)
 	var behind := view.grow(KEEP_BEHIND)
 	var drawn_view := view.grow(4.0)
 	minds.prepare_room(delta)
 	# Decisions may withdraw or recruit a person. Keep this tick's original order.
-	var room := minds.make_room.bind(delta) if not bosses.is_empty() else Callable()
-	minds.walk.advance(people.duplicate(), delta, _tick, THINK, _decide.bind(delta * THINK, behind, kept, far),
-			room, redraw, drawn_view, _draw_person.bind(pose_clock), _draw_held)
+	_calls.make_room = minds.make_room.bind(delta)
+	_calls.draw = _draw_person.bind(pose_clock)
+	var far := minds.walk.advance(people.duplicate(), {"delta": delta, "tick": _tick, "period": THINK, "lead": lead,
+		"heading": colony.heading, "clock": _clock, "pose_clock": pose_clock, "touch_gap": _touch_gap,
+		"invulnerable": lead._invulnerable_left, "behind": behind, "kept": kept, "view": drawn_view, "redraw": redraw,
+		"rooms": minds.any_room(), "calm": Settings.reduce_motion, "bosses": not bosses.is_empty()}, _calls)
 	_stand_in_the_way(delta)
-	for p in far:
+	for p: Person in far:
 		leave(p)
 	_step_flung(delta, redraw)
 	for corpse in _meals:
@@ -684,16 +691,8 @@ func _draw_held(p: Person) -> void:
 		figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
 
 
-func _decide(p: Person, interval: float, behind: Rect2, kept: Rect2, far: Array[Person]) -> void:
-	minds.think(p, interval)
-	if p.state == Person.AWAY:
-		return
-	_resolve(p)
-	var flat := Vector2(p.position.x, p.position.z)
-	if not behind.has_point(flat) and p.state != Person.STEP and p.state != Person.ESCORT and p.state != Person.POST:
-		var away := p.position - lead.position
-		if not kept.has_point(flat) or away.dot(colony.heading) < -8.0:
-			far.append(p)
+func _draw_plate(cracked: int, xf: Transform3D) -> void:
+	volleys.archers.figures.place("plate%d" % cracked, xf)
 
 
 ## The Lead Rat is dead: everyone left in the street holds up what they have.
@@ -784,7 +783,7 @@ func _look(delta: float) -> void:
 	_surge_breaks = lead.bulk >= 2.1 or (colony.surging and int(colony.query_crowd(lead.position, 3.2).count) - 1 >= BREAK_ADULTS)
 
 
-## A swing or a jab comes down; who stood idle with a task takes it up again.
+## Asked by the native step when its time has come: a swing or a jab comes down; who stood idle with a task takes it up again.
 func _resolve(p: Person) -> void:
 	match p.state:
 		Person.STRIKE:
@@ -991,6 +990,7 @@ func fling(at: Vector3, radius: float, strength: float) -> void:
 
 # ------------------------------------------------------------------ how they fall
 func _fall(p: Person) -> void:
+	p.fallen = true
 	var arms: Node = effects.arms
 	var toss := Vector3.ZERO
 	if arms.blast_force > 0.0:
@@ -1081,6 +1081,7 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 	bodies.lay(role, xf, seed_value, meal)
 
 
+## The native step draws most of them the same way (street_walk.cpp, draw_person).
 func _draw_person(p: Person, pose_clock: int) -> void:
 	var pose := Figures.IDLE
 	var moving := p.velocity.length_squared()

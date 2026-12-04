@@ -12,7 +12,6 @@ const LINE_FAR := 8.5           # the Watch first stands this far from the Lead 
 const LINE_NEAR := 4.6
 const LINE_TIME := 5.0          # and closes in over so long
 const EXPOSED := 7              # followers near the Lead Rat that still cover it
-const ELBOW := 0.86             # nobody stands nearer than this to the next
 const GIVE_WAY := 5.2
 const BOSS_CELL := 8.0
 const EMPTY_CELL := []
@@ -69,26 +68,9 @@ func tick(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ one decision
-func think(p: Person, delta: float) -> void:
-	if p.state != Person.STEP:
-		var at := p.position
-		var ground := walk.ground_state(at)
-		if ground < 0:
-			crowd.leave(p)
-			return
-		if ground > 0:
-			var nav: NavField = _colony.nav
-			var flat := nav.resolve_xy(Vector2(at.x, at.z))
-			p.position = Vector3(flat.x, at.y, flat.y)
-	p.cooldown -= delta
-	p.touch_left -= delta
-	p.wait -= delta
-	p.warned -= delta
-	p.field_left -= delta
-	p.detour_left -= delta
-	var to_lead: Vector3 = _lead.position - p.position
-	to_lead.y = 0.0
-	var gap := to_lead.length()
+## The native step (street_walk.cpp) takes the time off, finds the way to the Lead
+## Rat, holds those who only wait, and makes room and headway afterwards.
+func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 	var slow := 1.0 - 0.3 * p.infection.value * 0.01
 	match p.state:
 		Person.MARCH:
@@ -124,8 +106,6 @@ func think(p: Person, delta: float) -> void:
 			_charge(p, to_lead, gap, slow)
 		Person.ESCORT:
 			_escort(p, slow)
-		Person.STRIKE, Person.SWING, Person.JAB:
-			p.velocity = Vector3.ZERO
 		Person.POST:
 			p.band.host.post(p, delta, slow)
 		Person.REEL:
@@ -136,12 +116,11 @@ func think(p: Person, delta: float) -> void:
 				p.state = Person.CHARGE
 				if not p.hostile():
 					_run(p)
-	if p.state == Person.POST and p.perch.y > 0.0:
-		return
-	if not _boss_cells.is_empty():
-		_give_way(p)
-	_elbow(p)
-	_headway(p, delta, gap)
+
+## Pushed into a wall: out of it again.
+func unwall(p: Person) -> void:
+	var flat := _colony.nav.resolve_xy(Vector2(p.position.x, p.position.z))
+	p.position = Vector3(flat.x, p.position.y, flat.y)
 
 
 # ------------------------------------------------------------------ getting about
@@ -173,19 +152,7 @@ func _approach(p: Person, goal: Vector3, gap: float, speed: float) -> Vector3:
 
 ## Anyone who wants to move and has not for a second takes another way for a
 ## moment. Out of sight, after a few of those, they are simply gone.
-func _headway(p: Person, delta: float, gap: float) -> void:
-	if p.velocity.length_squared() < 0.16 or p.state == Person.STEP or p.state == Person.AWAY:
-		p.still = 0.0
-		p.mark = p.position
-		return
-	if p.position.distance_squared_to(p.mark) > 0.5:
-		p.mark = p.position
-		p.still = 0.0
-		p.tries = maxi(0, p.tries - 1)
-		return
-	p.still += delta
-	if p.still < 1.0:
-		return
+func stuck(p: Person, gap: float) -> void:
 	p.still = 0.0
 	p.tries += 1
 	unstuck += 1
@@ -218,25 +185,8 @@ func _headway(p: Person, delta: float, gap: float) -> void:
 	p.velocity = p.detour * maxf(2.0, p.velocity.length())
 
 
-## Room between people, so that a crowd is people and not a heap. Those in a
-## fight make more of it; nobody is pushed into a wall.
-func _elbow(p: Person) -> void:
-	if p.state in [Person.STEP, Person.SHELTER, Person.REEL]:
-		return
-	var at := p.position
-	var push := walk.elbow(p, ELBOW)
-	if push == Vector3.ZERO:
-		return
-	var nav: NavField = _colony.nav
-	var after := at + push * 0.1
-	if nav.is_blocked_xy(after.x, after.z):
-		return
-	# A blow stands, but a shove still moves whoever strikes it a little.
-	p.velocity += push * (0.5 if p.state in [Person.STRIKE, Person.SWING, Person.JAB] else 1.0)
-
-
 ## Nobody stands in an Exterminator's way, and nobody crowds him.
-func _give_way(p: Person) -> void:
+func give_way(p: Person) -> void:
 	if p.state in [Person.STRIKE, Person.SWING, Person.JAB, Person.STEP, Person.ESCORT]:
 		return
 	var cell := Vector2i(floori(p.position.x / BOSS_CELL), floori(p.position.z / BOSS_CELL))
@@ -266,6 +216,10 @@ func prepare_room(delta: float) -> void:
 				if not _boss_cells.has(cell):
 					_boss_cells[cell] = []
 				_boss_cells[cell].append(at)
+
+
+func any_room() -> bool:
+	return not _boss_cells.is_empty()
 
 
 func make_room(p: Person, delta: float) -> void:

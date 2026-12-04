@@ -1,6 +1,7 @@
 # From the project root, on PowerShell 7. Uses the same two-slot hidden desktop runner as the game checks.
 param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='walk',
+    [string]$Results='builds/pace-results.jsonl',
     [string[]]$Cases=@('n20','p20','n12','p12','n5','p5')
 )
 $ErrorActionPreference='Stop'
@@ -40,16 +41,21 @@ try {
         $summary=Get-Content (Join-Path $run.FullName 'summary.txt') -Raw
     }while($code -and $summary -match 'Timed out waiting for')
     if($code){throw $summary}
-    $lines=Get-Content (Join-Path $run.FullName 'endless/godot.log')
+    $log=Join-Path $run.FullName 'endless/godot.log'
+    foreach($wait in 1..40){
+        $lines=[IO.File]::ReadAllLines($log)
+        if(@($lines -match '^PACE_WALK .*}').Count -ge $Cases.Count){break}
+        Start-Sleep 1
+    }
     $startLine=$lines -match '^PACE_START '
     if(!$startLine -or !($lines -match '^PACE_WALK ')){throw "No walk result in $folder"}
-    $results=@($lines -match '^PACE_WALK ')
-    if($results.Count -ne $Cases.Count){throw "Missing matrix rows $($results.Count) of $($Cases.Count)"}
+    $walks=@($lines -match '^PACE_WALK ')
+    if($walks.Count -ne $Cases.Count){throw "Missing matrix rows $($walks.Count) of $($Cases.Count)"}
     $allSamples=@(Receive-Job $watch)
-    for($idx=0;$idx -lt $results.Count;$idx++){
+    for($idx=0;$idx -lt $walks.Count;$idx++){
         $startSeconds=[double]($startLine[$idx].Split(' ')[1])
         $engineId=[int]($startLine[$idx].Split('=')[-1])
-        $row=$results[$idx].Substring(10) | ConvertFrom-Json
+        $row=$walks[$idx].Substring(10) | ConvertFrom-Json
         $samples=$allSamples | Where-Object { $_.at -ge $startSeconds -and $_.start -le $row.end }
         $cpu=@{}
         $sampleTime=0
@@ -64,9 +70,10 @@ try {
         $row | Add-Member label $Label
         $row | Add-Member host_seconds $sampleTime
         $row | Add-Member other_cpu_seconds $cpu
-        $row | ConvertTo-Json -Compress | Add-Content (Join-Path $root 'builds/pace-results.jsonl')
+        $row | ConvertTo-Json -Compress -Depth 6 | Add-Content $Results
         Write-Host "$Label $($row.case) $($row.fps) FPS"
     }
+    $shots=Join-Path (Split-Path $Results) 'pace-shots'; New-Item -ItemType Directory -Force $shots | Out-Null; Get-ChildItem -LiteralPath $folder -Recurse -Filter *.jpg | ForEach-Object { Copy-Item -LiteralPath $_.FullName (Join-Path $shots ("$Label-"+$_.Name)) }
     $resolved=(Resolve-Path -LiteralPath $folder).Path
     if([IO.Path]::GetDirectoryName($resolved) -ne $out){throw 'Unexpected output path'}
     Remove-Item -Recurse -Force -LiteralPath $resolved

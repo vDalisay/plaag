@@ -9,32 +9,17 @@ const AMBIENT := [preload("res://scripts/world/chimney_smoke.gd"),
 const WIDE := 36.0
 const STRIPES := 4
 const STEP := 1.0 / (12.0 * STRIPES)
+const JOIN_US := 1500            # a loaded ward joins the batches over the next frames
 const PAD := 4.0                 # camera travel between drawings and low shadows
 
-class Copy:
-	var part: MeshInstance3D
-	var parent: Node3D
-	var transform: Transform3D
-	var bounds: AABB
-	var ground: Rect2
-
-	func update(xf: Transform3D, local_bounds: AABB) -> void:
-		transform = xf
-		bounds = xf * local_bounds
-		ground = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z).abs().grow(maxf(bounds.end.y, 0.0))
-
 class Batch:
-	var copies: Array[Copy] = []
+	var copies := StreetCopies.new()
 	var draw: MultiMeshInstance3D
-	var multimesh: MultiMesh
 	var stripe: int
-	var capacity := 0
-	var written := 0
-	var local_bounds: AABB
-	var transforms: Array[Transform3D] = []
 
 class Ward:
 	var bounds: Rect2
+	var home: Node3D              # the chunk's scenery; any other root is a house
 	var scenery: Array[Node3D] = []
 	var detail: Array[Node3D] = []
 	var ambient: Array[Node3D] = []
@@ -45,6 +30,7 @@ var _round: Node
 var _batches := {}
 var _wards := {}
 var _residents: Dictionary[Townsperson, String] = {}
+var _pending: Array = []         # [root, ward]: houses and scenery yet to join a batch
 var _prune_pending := false
 var _wide := false
 var _left := 0.0
@@ -61,6 +47,7 @@ func setup(district: Node) -> void:
 	get_tree().node_added.connect(_actor_entered)
 	for chunk in district.chunks.values():
 		_collect(chunk)
+	_join(1 << 40)
 	district.chunk_loaded.connect(func(_at: Vector2i, chunk: Node): _collect(chunk))
 
 func _actor_entered(node: Node) -> void:
@@ -114,6 +101,7 @@ func _collect(chunk: Node) -> void:
 	# its visual transform when its static kit parts join these batches.
 	var ward := Ward.new()
 	ward.bounds = chunk.bounds
+	ward.home = chunk.scenery
 	for child in chunk.get_children():
 		if child.get_script() in AMBIENT and child.is_processing():
 			ward.ambient.append(child)
@@ -121,20 +109,39 @@ func _collect(chunk: Node) -> void:
 			ward.detail.append(child)
 		elif child == chunk.scenery or child is GeometryInstance3D and child.visible:
 			ward.scenery.append(child)
-	for root in [chunk.scenery] + chunk._houses.map(func(h): return h.root):
+	_wards[chunk] = ward
+	for house: Dictionary in chunk._houses:
+		_pending.append([house.root, ward])
+	for child in chunk.scenery.get_children():
+		_pending.append([child, ward])
+	chunk.tree_exiting.connect(func(): _wards.erase(chunk))
+	chunk.tree_exited.connect(_queue_prune)
+
+## Until a piece has joined its batch it simply draws itself.
+func _join(budget_us: int) -> void:
+	var until := Time.get_ticks_usec() + budget_us
+	var done := 0
+	while done < _pending.size() and Time.get_ticks_usec() < until:
+		var root: Variant = _pending[done][0]
+		var ward: Ward = _pending[done][1]
+		done += 1
+		if not is_instance_valid(root) or not root.is_inside_tree():
+			continue
+		var details := ward.detail.size()
+		if root is OmniLight3D and root.visible:
+			ward.detail.append(root)
 		for lamp in root.find_children("*", "OmniLight3D", true, false):
 			if lamp.visible:
 				ward.detail.append(lamp)
-	_wards[chunk] = ward
-	for house: Dictionary in chunk._houses:
-		_parts(house.root, ward)
-	for child in chunk.scenery.get_children():
-		if child is Node3D and child.scene_file_path.begins_with("res://Assets/kit/"):
-			_parts(child, ward)
-		elif child is MeshInstance3D and child.name == &"Yard":
-			_register(child)
-	chunk.tree_exiting.connect(func(): _wards.erase(chunk))
-	chunk.tree_exited.connect(_queue_prune)
+		if root.get_parent() != ward.home:
+			_parts(root, ward)
+		elif root is Node3D and root.scene_file_path.begins_with("res://Assets/kit/"):
+			_parts(root, ward)
+		elif root is MeshInstance3D and root.name == &"Yard":
+			_register(root)
+		if ward.detail.size() > details:
+			ward.wide_applied = false
+	_pending = _pending.slice(done)
 
 func _queue_prune() -> void:
 	if not _prune_pending:
@@ -146,10 +153,7 @@ func _prune() -> void:
 	# A small Colony can walk through many wards without ever opening the view.
 	for key: Array in _batches.keys():
 		var group: Batch = _batches[key]
-		for i in range(group.copies.size() - 1, -1, -1):
-			if not is_instance_valid(group.copies[i].part) or not group.copies[i].part.is_inside_tree():
-				group.copies.remove_at(i)
-		if group.copies.is_empty():
+		if group.copies.prune():
 			group.draw.queue_free()
 			_batches.erase(key)
 
@@ -180,32 +184,30 @@ func _register(part: MeshInstance3D) -> void:
 		group = Batch.new()
 		group.stripe = _next_stripe
 		_next_stripe = (_next_stripe + 1) % STRIPES
-		group.local_bounds = mesh.get_aabb()
-		group.multimesh = MultiMesh.new()
-		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		group.draw = MultiMeshInstance3D.new()
 		if mesh.get_surface_count() == 1:
-			group.multimesh.mesh = mesh
+			multimesh.mesh = mesh
 			group.draw.material_override = key[3]
 		else:
 			var shared := mesh.duplicate() as ArrayMesh
 			for surface in shared.get_surface_count():
 				shared.surface_set_material(surface, key[3 + surface])
-			group.multimesh.mesh = shared
-		group.draw.multimesh = group.multimesh
+			multimesh.mesh = shared
+		group.draw.multimesh = multimesh
+		group.copies.setup(group.draw, mesh.get_aabb())
 		group.draw.cast_shadow = part.cast_shadow
 		group.draw.layers = part.layers
 		group.draw.hide()
 		add_child(group.draw)
 		_batches[key] = group
-	var copy := Copy.new()
-	copy.part = part
-	copy.parent = part.get_parent_node_3d()
-	copy.update(part.global_transform, group.local_bounds)
-	group.copies.append(copy)
+	group.copies.add(part)
 
 func _process(delta: float) -> void:
 	draw_us = 0
+	if _round.light_frame and not _pending.is_empty():
+		_join(JOIN_US)
 	_left -= delta
 	if _left > 0.0:
 		return
@@ -243,7 +245,7 @@ func _process(delta: float) -> void:
 	# Each piece still follows its house at twelve drawings a second.
 	for group: Batch in _batches.values():
 		if posmod(group.stripe - _stripe, STRIPES) < steps:
-			_draw(group, view)
+			group.copies.draw(view)
 	_stripe = (_stripe + steps) % STRIPES
 	if started:
 		draw_us = Time.get_ticks_usec() - started
@@ -266,45 +268,4 @@ func _switch(wide: bool) -> void:
 					if item is FireLight:
 						item.set_process(true)
 		for group: Batch in _batches.values():
-			group.draw.hide()
-			for i in group.copies.size():
-				if is_instance_valid(group.copies[i].part):
-					group.copies[i].part.show()
-
-func _draw(group: Batch, view: Rect2) -> void:
-	var count := 0
-	var hull := AABB()
-	if group.capacity < group.copies.size():
-		group.capacity = maxi(8, nearest_po2(group.copies.size()))
-		group.multimesh.instance_count = group.capacity
-		group.transforms.clear()
-		group.transforms.resize(group.capacity)
-		group.written = 0
-	for i in range(group.copies.size() - 1, -1, -1):
-		if not is_instance_valid(group.copies[i].part):
-			group.copies.remove_at(i)
-			continue
-		var copy := group.copies[i]
-		var part := copy.part
-		if part.visible:
-			part.hide()
-		if not copy.parent.is_visible_in_tree():
-			continue
-		var xf := part.global_transform
-		# A yard spans an entire cell. Its origin can leave the frame well
-		# before the market goods and the eaves at its far end do.
-		if xf != copy.transform:
-			copy.update(xf, group.local_bounds)
-		if view.intersects(copy.ground, true):
-			if count >= group.written or group.transforms[count] != xf:
-				group.multimesh.set_instance_transform(count, xf)
-				group.transforms[count] = xf
-			hull = copy.bounds if count == 0 else hull.merge(copy.bounds)
-			count += 1
-	if count and group.draw.custom_aabb != hull:
-		group.draw.custom_aabb = hull
-		group.multimesh.custom_aabb = hull
-	group.written = maxi(group.written, count)
-	if group.multimesh.visible_instance_count != count:
-		group.multimesh.visible_instance_count = count
-	group.draw.visible = count > 0
+			group.copies.release()

@@ -1,26 +1,21 @@
 #include "street_walk.h"
 
+#include <algorithm>
 #include <cmath>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
 
 void StreetWalker::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("get_side"), &StreetWalker::get_side);
-	ClassDB::bind_method(D_METHOD("set_side", "side"), &StreetWalker::set_side);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "side"), "set_side", "get_side");
-	ClassDB::bind_method(D_METHOD("get_velocity"), &StreetWalker::get_velocity);
-	ClassDB::bind_method(D_METHOD("set_velocity", "velocity"), &StreetWalker::set_velocity);
-	ClassDB::bind_method(D_METHOD("get_order"), &StreetWalker::get_order);
-	ClassDB::bind_method(D_METHOD("set_order", "order"), &StreetWalker::set_order);
-	ClassDB::bind_method(D_METHOD("get_state"), &StreetWalker::get_state);
-	ClassDB::bind_method(D_METHOD("set_state", "state"), &StreetWalker::set_state);
-	ClassDB::bind_method(D_METHOD("get_held"), &StreetWalker::get_held);
-	ClassDB::bind_method(D_METHOD("set_held", "held"), &StreetWalker::set_held);
-	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "velocity"), "set_velocity", "get_velocity");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "order"), "set_order", "get_order");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "state"), "set_state", "get_state");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "held"), "set_held", "get_held");
+#define BIND_FIELD(type, variant, name, initial) \
+	ClassDB::bind_method(D_METHOD("get_" #name), &StreetWalker::get_##name); \
+	ClassDB::bind_method(D_METHOD("set_" #name, #name), &StreetWalker::set_##name); \
+	ADD_PROPERTY(PropertyInfo(Variant::variant, #name), "set_" #name, "get_" #name);
+	WALKER_FIELDS(BIND_FIELD)
+#undef BIND_FIELD
+	ClassDB::bind_method(D_METHOD("get_meter"), &StreetWalker::get_meter);
+	ClassDB::bind_method(D_METHOD("set_meter", "meter"), &StreetWalker::set_meter);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "meter"), "set_meter", "get_meter");
 }
 
 void StreetWalk::_bind_methods() {
@@ -31,8 +26,8 @@ void StreetWalk::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("steer", "person", "goal", "speed"), &StreetWalk::steer);
 	ClassDB::bind_method(D_METHOD("refresh_cells", "people"), &StreetWalk::refresh_cells);
 	ClassDB::bind_method(D_METHOD("elbow", "person", "radius"), &StreetWalk::elbow);
-	ClassDB::bind_method(D_METHOD("advance", "snapshot", "delta", "tick", "period", "think",
-			"make_room", "redraw", "view", "draw", "draw_held"), &StreetWalk::advance);
+	ClassDB::bind_method(D_METHOD("advance", "snapshot", "tick", "calls"), &StreetWalk::advance);
+	ClassDB::bind_method(D_METHOD("set_batches", "buffers"), &StreetWalk::set_batches);
 }
 
 static uint64_t cell_id(int32_t x, int32_t z) {
@@ -194,40 +189,288 @@ Vector3 StreetWalk::elbow(StreetWalker *person, double radius) const {
 	return push.limit_length(0.5) * 5.0;
 }
 
-void StreetWalk::advance(const Array &snapshot, double delta, int64_t tick, int64_t period,
-		const Callable &think, const Callable &make_room, bool redraw,
-		const Rect2 &view, const Callable &draw, const Callable &draw_held) {
-	ERR_FAIL_COND(period <= 0);
-	const bool bosses = !make_room.is_null();
+// crowd_person.gd's states.
+enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, SHELTER, STEP, ESCORT, POST };
+
+static constexpr double ELBOW = 0.86;
+
+// What every decision begins and ends with, and those that only wait.
+void StreetWalk::decide(StreetWalker *p, const Beat &beat, const Calls &calls) {
+	const double delta = beat.interval;
+	if (p->state != STEP) {
+		const int ground = ground_state(p->get_position());
+		if (ground < 0) {
+			calls.leave.call(p);
+			return;
+		}
+		if (ground > 0) {
+			calls.unwall.call(p);
+		}
+	}
+	p->cooldown -= delta;
+	p->touch_left -= delta;
+	p->wait -= delta;
+	p->warned -= delta;
+	p->field_left -= delta;
+	p->detour_left -= delta;
+	Vector3 to_lead = beat.lead->get_position() - p->get_position();
+	to_lead.y = 0;
+	const double gap = to_lead.length();
+	switch (p->state) {
+		case STRIKE:
+		case SWING:
+		case JAB:
+			p->velocity = Vector3();
+			break;
+		case MILL:
+			if (!(gap < 8.5) && !(p->wait <= 0.0) && !(p->sick() > 20.0)) {
+				if (p->wait < 0.9) {
+					p->velocity = Vector3();
+				}
+			} else {
+				calls.act.call(p, delta, to_lead, gap);
+			}
+			break;
+		case PANIC:
+			if (p->wait <= 0.0) {
+				calls.act.call(p, delta, to_lead, gap);
+			} else if (p->velocity.length_squared() > 0.1) {
+				const double slow = 1.0 - 0.3 * p->sick() * 0.01;
+				p->velocity = p->velocity.normalized() * 3.5 * slow;
+			}
+			break;
+		default:
+			calls.act.call(p, delta, to_lead, gap);
+	}
+	if (p->state == POST && p->perch.y > 0.0) {
+		return;
+	}
+	if (beat.rooms) {
+		calls.give_way.call(p);
+	}
+	// Room between people.
+	if (p->state != STEP && p->state != SHELTER && p->state != REEL) {
+		const Vector3 push = elbow(p, ELBOW);
+		if (push != Vector3()) {
+			const Vector3 after = p->get_position() + push * 0.1;
+			if (!blocked(after.x, after.z)) {
+				p->velocity += push * (p->state == STRIKE || p->state == SWING || p->state == JAB ? 0.5 : 1.0);
+			}
+		}
+	}
+	// Headway.
+	const Vector3 at = p->get_position();
+	if (p->velocity.length_squared() < 0.16 || p->state == STEP || p->state == AWAY) {
+		p->still = 0.0;
+		p->mark = at;
+	} else if (at.distance_squared_to(p->mark) > 0.5) {
+		p->mark = at;
+		p->still = 0.0;
+		p->tries = std::max<int64_t>(0, p->tries - 1);
+	} else {
+		p->still += delta;
+		if (!(p->still < 1.0)) {
+			calls.stuck.call(p, gap);
+		}
+	}
+}
+
+StreetPoseBuffer *StreetWalk::batch(const String &key) const {
+	const auto found = batches.find(std::string(key.utf8().get_data()));
+	return found == batches.end() ? nullptr : found->second.ptr();
+}
+
+void StreetWalk::set_batches(const Dictionary &buffers) {
+	batches.clear();
+	const Array keys = buffers.keys();
+	for (int i = 0; i < keys.size(); ++i) {
+		const Ref<StreetPoseBuffer> buffer = buffers[keys[i]];
+		batches[std::string(String(keys[i]).utf8().get_data())] = buffer;
+	}
+}
+
+// crowd.gd's _draw_person, which still draws whoever has a drawing of their own.
+void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &calls) {
+	enum { WALK = 0, RUN = 6, ATTACK = 12, DEATH = 16, IDLE = 20 };
+	StreetPoseBuffer *body = batch(p->role);
+	const double sick = p->sick();
+	if (!body || p->role == String("archer") || p->kind == String("elite") || p->kind == String("crew") ||
+			(sick > 0.0 && p->bitten_at < 0.0)) {
+		calls.draw.call(p);
+		return;
+	}
+	const int64_t clock = beat.pose_clock;
+	int64_t pose = IDLE;
+	const double moving = p->velocity.length_squared();
+	double lean = 0.0;
+	double lift = 0.0;
+	const auto attack = [&](double wait, double whole) {
+		return ATTACK + std::clamp<int64_t>(int64_t((1.0 - wait / whole) * 4.0), 0, 3);
+	};
+	switch (p->state) {
+		case STRIKE:
+			pose = attack(p->wait - 0.2, 0.78);
+			break;
+		case SWING:
+			pose = attack(p->wait, 0.42);
+			lean = p->wait > 0.18 ? -0.22 : 0.3;
+			break;
+		case JAB:
+			pose = attack(p->wait, 0.34);
+			lean = p->wait > 0.14 ? -0.4 : 0.5;
+			break;
+		case REEL:
+			pose = DEATH;
+			lean = -0.5;
+			if (p->flight > 0.0 && !beat.calm) {
+				const double u = std::clamp((beat.clock - p->flown) / p->flight, 0.0, 1.0);
+				pose = DEATH + (u < 1.0 ? 1 : p->wait > 0.25 ? 3 : 0);
+				lean = u < 1.0 ? -Math_TAU * std::floor(u * p->flight * 12.0) / 12.0 / p->flight : 0.0;
+				lift = 4.0 * p->flight * 1.9 * u * (1.0 - u);
+			}
+			break;
+		case PANIC:
+		case SHELTER:
+			pose = RUN + (clock + p->order) % 6;
+			break;
+		case ARM:
+			pose = ATTACK;
+			break;
+		case STEP:
+			pose = (p->inward ? RUN : WALK) + (clock + p->order) % 6;
+			if (!p->inward && p->wait > 0.5) {
+				pose = IDLE;
+				lean = 0.25;
+			}
+			break;
+		default:
+			if (moving > 4.8) {
+				pose = RUN + (clock + p->order) % 6;
+			} else if (moving > 0.04) {
+				pose = WALK + (clock * 2 / 3 + p->order) % 6;
+			}
+	}
+	if (moving > 0.04 && p->state != REEL) {
+		p->yaw = Math::lerp_angle(p->yaw, std::atan2(double(p->velocity.x), double(p->velocity.z)), 0.2);
+	}
+	Basis basis(Vector3(0, 1, 0), p->yaw);
+	if (p->kind == String("flagellants")) {
+		lean += 0.12 + 0.26 * double((clock / 3 + p->order) % 3);
+	}
+	double plague = 0.0;
+	if (sick > 0.0) {
+		plague = std::max(0.42 + sick * 0.0055, 0.95 - (beat.clock - p->bitten_at) * 2.0);
+		lean += 0.07 * std::sin(clock * 1.3 + p->seed_value) * sick * 0.02;
+	}
+	if (lean != 0.0) {
+		basis = basis * Basis(Vector3(1, 0, 0), lean);
+	}
+	const Vector3 at = p->get_position();
+	Transform3D xf(basis.scaled(Vector3(1, 1, 1) * p->size), at + Vector3(0, 1, 0) * lift);
+	if (lift > 0.0) {
+		xf.origin += Vector3(0, 1.1, 0) - basis.get_column(1) * 1.1;
+	}
+	body->put(xf, Color(pose, plague, p->seed_value, 0.0));
+	if (sick > 0.0) {
+		if (StreetPoseBuffer *buboes = batch("buboes")) {
+			buboes->put(xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * std::ceil(sick / 34.0))), Color());
+		}
+	}
+	if (p->meter && p->meter->has_meta(StringName("plated"))) {
+		calls.plate.call(int64_t(sick >= 25.0), xf);
+	}
+	if (p->prop != String()) {
+		if (StreetPoseBuffer *prop = batch(p->prop)) {
+			prop->put(xf, Color());
+		}
+	}
+	if (p->warned > 0.0) {
+		if (StreetPoseBuffer *shout = batch("shout")) {
+			shout->put(Transform3D(Basis::from_scale(Vector3(1, 1, 1) * (clock % 4 < 2 ? 1.25 : 1.0)), at), Color());
+		}
+	}
+}
+
+Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const Dictionary &calls) {
+	Array far;
+	const int64_t number = tick["tick"], period = tick["period"];
+	const double delta = tick["delta"];
+	Beat beat;
+	beat.lead = Object::cast_to<Node3D>(tick["lead"]);
+	ERR_FAIL_COND_V(period <= 0 || !beat.lead, far);
+	beat.heading = tick["heading"];
+	beat.interval = delta * period;
+	beat.clock = tick["clock"];
+	beat.pose_clock = tick["pose_clock"];
+	beat.touch_gap = tick["touch_gap"];
+	beat.invulnerable = tick["invulnerable"];
+	beat.behind = tick["behind"];
+	beat.kept = tick["kept"];
+	beat.view = tick["view"];
+	beat.redraw = tick["redraw"];
+	beat.rooms = tick["rooms"];
+	beat.calm = tick["calm"];
+	const bool bosses = tick["bosses"];
+	const Calls call = { calls["act"], calls["leave"], calls["unwall"], calls["resolve"], calls["stuck"],
+		calls["give_way"], calls["make_room"], calls["draw"], calls["draw_held"], calls["plate"] };
 	for (int i = 0; i < snapshot.size(); ++i) {
 		auto *person = Object::cast_to<StreetWalker>(snapshot[i]);
-		if (!person || person->state == 0) { // Person.AWAY
+		if (!person || person->state == AWAY) {
 			continue;
 		}
 		if (person->held) {
-			if (redraw) {
-				draw_held.call(person);
+			if (beat.redraw) {
+				call.draw_held.call(person);
 			}
 			continue;
 		}
-		if ((tick + person->order) % period == 0) {
-			think.call(person);
-			if (person->state == 0) {
+		if ((number + person->order) % period == 0) {
+			decide(person, beat, call);
+			if (person->state == AWAY) {
 				continue;
+			}
+			bool due = false;
+			switch (person->state) {
+				case STRIKE:
+					due = true;
+					break;
+				case SWING:
+				case JAB:
+					due = person->wait <= 0.0;
+					break;
+				case MILL:
+					due = person->task != 0;
+					break;
+				case CHARGE:
+				case ESCORT:
+					// Either can only rise while the Crowd takes its turns.
+					due = person->touch_left <= 0.0 && beat.touch_gap <= 0.0 && beat.invulnerable <= 0.15;
+					break;
+			}
+			if (due) {
+				call.resolve.call(person);
+			}
+			const Vector3 at = person->get_position();
+			const Vector2 flat(at.x, at.z);
+			if (!beat.behind.has_point(flat) && person->state != STEP && person->state != ESCORT && person->state != POST) {
+				const Vector3 away = at - beat.lead->get_position();
+				if (!beat.kept.has_point(flat) || away.dot(beat.heading) < -8.0) {
+					far.append(person);
+				}
 			}
 		}
 		if (person->velocity != Vector3()) {
 			person->set_position(person->get_position() + person->velocity * delta);
 		}
 		if (bosses) {
-			make_room.call(person);
+			call.make_room.call(person);
 		}
-		if (redraw) {
+		if (beat.redraw) {
 			const Vector3 at = person->get_position();
-			if (view.has_point(Vector2(at.x, at.z))) {
-				draw.call(person);
+			if (beat.view.has_point(Vector2(at.x, at.z))) {
+				draw_person(person, beat, call);
 			}
 		}
 	}
+	return far;
 }
-

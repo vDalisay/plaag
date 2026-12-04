@@ -1,4 +1,4 @@
-extends "res://docs/work/modes/endless/playtest4/feel/film.gd"
+extends "res://scripts/vfx/vfx_film.gd"
 ## Same square, formation and refill as FEEL. Each checkpoint starts a fresh Round.
 
 var physics_start := 0
@@ -6,6 +6,9 @@ var physics_us := 0
 var idle_start := 0
 var idle_us := 0
 var walk_case := ""
+var sections := {}
+var tick_log := []             # each tick: the whole, then every section
+var logging := false
 
 func start(after: float) -> void:
 	var cases := PackedStringArray()
@@ -38,12 +41,14 @@ class Stamp extends Node:
 	var last_physics := 0
 	var last_idle := 0
 	var physics := 0
+	var cost := 0
 	var idle := 0
 
 	func _physics_process(_dt: float) -> void:
 		last_physics = Time.get_ticks_usec()
 		if before:
-			physics += last_physics - before.last_physics
+			cost = last_physics - before.last_physics
+			physics += cost
 
 	func _process(_dt: float) -> void:
 		last_idle = Time.get_ticks_usec()
@@ -63,13 +68,19 @@ func _bracket(node: Node) -> Stamp:
 
 func _physics_process(_delta: float) -> void:
 	if physics_start:
-		physics_us += Time.get_ticks_usec() - physics_start
+		var whole := Time.get_ticks_usec() - physics_start
+		physics_us += whole
+		if logging:
+			var row := [whole]
+			for key in sections:
+				row.append(sections[key].cost)
+			tick_log.append(row)
 
 func _process(_delta: float) -> void:
 	if idle_start:
 		idle_us += Time.get_ticks_usec() - idle_start
 
-func _street() -> void:
+func _street(_n := 110) -> void:
 	var game := get_tree().current_scene
 	var crowd = game.crowd
 	var stock := preload("res://scripts/modes/endless/bosses/probe.gd").new()
@@ -101,7 +112,6 @@ func _street() -> void:
 		await _wait(0.25)
 
 	var viewport := get_viewport().get_viewport_rid()
-	var sections := {}
 	for key in ["crowd", "prey", "rites", "wide_street", "_colony", "effects"]:
 		sections[key] = _bracket(game.get(key))
 	sections.hud = _bracket(game.get_node("HUD"))
@@ -127,6 +137,12 @@ func _street() -> void:
 	var rats := 0
 	var samples := 0
 	var draws := 0.0
+	var setup := 0.0
+	logging = true
+	var by_ticks := {}           # ticks in the frame -> its times, physics and idle
+	var last_ticks: int = crowd.ticks
+	var last_physics := physics_us
+	var last_idle := idle_us
 	var stream := PackedFloat64Array()
 	var reinforcements := PackedFloat64Array()
 	var peak_crowd_tick := 0
@@ -155,6 +171,14 @@ func _street() -> void:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		frames.append((now - prev) * 0.001)
+		var stepped := int(crowd.ticks) - last_ticks
+		last_ticks = crowd.ticks
+		if not by_ticks.has(stepped):
+			by_ticks[stepped] = []
+		by_ticks[stepped].append([frames[-1], (physics_us - last_physics) * 0.001, (idle_us - last_idle) * 0.001])
+		last_physics = physics_us
+		last_idle = idle_us
+		setup += RenderingServer.get_frame_setup_time_cpu()
 		prev = now
 		render.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport))
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
@@ -178,6 +202,25 @@ func _street() -> void:
 		"draws": draws / frames.size(), "visible": float(visible_people) / samples,
 		"people": float(people) / samples, "rats": float(rats) / samples,
 		"metres": game.distance - initial_distance, "viewport": str(get_viewport().get_texture().get_size())}
+	result.frames_by_ticks = {}
+	for count: int in by_ticks:
+		var rows: Array = by_ticks[count]
+		var sum := Vector3.ZERO
+		for row: Array in rows:
+			sum += Vector3(row[0], row[1], row[2])
+		sum /= rows.size()
+		rows.sort()
+		result.frames_by_ticks[count] = {"frames": rows.size(), "mean": snappedf(sum.x, 0.01), "physics": snappedf(sum.y, 0.01), "idle": snappedf(sum.z, 0.01), "p95": rows[ceili(rows.size() * 0.95) - 1]}
+	logging = false
+	tick_log.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var top := maxi(1, tick_log.size() / 20)
+	result.worst_ticks = {}
+	for k in sections.size() + 1:
+		var sum := 0.0
+		for i in top:
+			sum += tick_log[i][k]
+		result.worst_ticks["whole" if k == 0 else sections.keys()[k - 1]] = snappedf(sum * 0.001 / top, 0.01)
+	result.setup = setup / frames.size()
 	result.sections = {}
 	result.stream_mean = _average(stream)
 	stream.sort()
@@ -205,6 +248,16 @@ func _street() -> void:
 		result.ordered_targets = ids.size()
 	result.colony_digest = _colony_digest()
 	print("PACE_WALK ", JSON.stringify(result))
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join(walk_case + ".jpg"), 0.9)
+
+func _set_followers(game: Node, n: int) -> void:
+	var sim: ColonySim = game._colony.sim
+	if sim.rat_count() >= n:
+		return
+	for i in maxi(0, n - sim.rat_count()):
+		sim.add_rat(false, lead.global_position + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * sqrt(i) * 0.10)
+	game._colony._emit_counts_changed()
 
 func _average(values: PackedFloat64Array) -> float:
 	var sum := 0.0

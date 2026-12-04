@@ -25,14 +25,12 @@ enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, S
 const CAP_MARKS := 72
 const CAP_CUTS := 48
 const CAP_TELEGRAPHS := 56
-const MARGIN := 1.4
 ## Shares of the screen in solid ink (estimated, _solid_ink).
 const THIN_FROM := 0.07
 const MOST := 0.11
 ## What joins a fresh one of its kind.
 const JOINS := [Kind.WAVE, Kind.CLOUD, Kind.RUPTURE, Kind.CRATER, Kind.TOLL, Kind.TICKS, Kind.SEEP, Kind.STAR, Kind.CROSSES, Kind.FISSURE]
 const LASTS := [Kind.CLOUD, Kind.SEEP]
-const THIN := 100
 const FPS := 12.0
 ## A lasting zone (a set trap, a fire) only shows while the Colony is near it.
 const LASTING_REACH := 9.0
@@ -42,32 +40,10 @@ const BONE := Color(0.93, 0.87, 0.74)
 const SAGE := Color(0.50, 0.62, 0.38)
 
 
-class Sheet:
-	var mm: MultiMesh
-	var cap := 0
-	var limit := 0
-	var n := 0
-	var kind := PackedInt32Array()
-	var at := PackedVector3Array()
-	var yaw := PackedFloat32Array()
-	var radius := PackedFloat32Array()
-	var half := PackedFloat32Array()
-	var age := PackedFloat32Array()
-	var life := PackedFloat32Array()
-	var seed := PackedFloat32Array()
-	var ink := PackedColorArray()
-	var thin := PackedByteArray()
-	# Slot order can change on expiry or culling. Cache what was actually submitted at each index.
-	var transforms: Array[Transform3D] = []
-	var colours := PackedColorArray()
-	var custom := PackedColorArray()
-	var submitted := 0
-
-
 var full := true
-var _marks: Sheet
-var _cuts: Sheet
-var _warnings: Sheet
+var _marks: AreaSheet        # native/src/area_sheet.h
+var _cuts: AreaSheet
+var _warnings: AreaSheet
 ## Danger zone -> [its whole time, its half width when it is a lane].
 var _seen := {}
 var _held: Array[Array] = []
@@ -83,41 +59,28 @@ func _init(parent: Node3D) -> void:
 	_warnings = _sheet(parent, "Telegraphs", CAP_TELEGRAPHS, Layers.TELEGRAPH)
 
 
-func _sheet(parent: Node3D, title: String, cap: int, priority: int) -> Sheet:
-	var s := Sheet.new()
-	s.cap = cap
-	s.limit = cap
-	s.kind.resize(cap)
-	s.at.resize(cap)
-	s.yaw.resize(cap)
-	s.radius.resize(cap)
-	s.half.resize(cap)
-	s.age.resize(cap)
-	s.life.resize(cap)
-	s.seed.resize(cap)
-	s.ink.resize(cap)
-	s.thin.resize(cap)
-	s.transforms.resize(cap)
-	s.colours.resize(cap)
-	s.custom.resize(cap)
+func _sheet(parent: Node3D, title: String, cap: int, priority: int) -> AreaSheet:
 	var quad := PlaneMesh.new()
 	quad.size = Vector2.ONE
-	s.mm = MultiMesh.new()
-	s.mm.transform_format = MultiMesh.TRANSFORM_3D
-	s.mm.use_colors = true
-	s.mm.use_custom_data = true
-	s.mm.mesh = quad
-	s.mm.instance_count = cap
-	s.mm.visible_instance_count = 0
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = cap
+	mm.visible_instance_count = 0
+	var s := AreaSheet.new()
+	s.setup(mm)
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.render_priority = priority
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Areas_%s" % title
-	mmi.multimesh = s.mm
+	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-100000, -5, -100000), Vector3(200000, 10, 200000))
+	mm.custom_aabb = mmi.custom_aabb
 	mmi.ignore_occlusion_culling = true
 	parent.add_child(mmi)
 	return s
@@ -125,13 +88,12 @@ func _sheet(parent: Node3D, title: String, cap: int, priority: int) -> Sheet:
 
 func set_full(is_full: bool) -> void:
 	full = is_full
-	for s: Sheet in [_marks, _cuts]:
-		s.limit = s.cap if full else maxi(1, s.cap / 2)
-		s.n = mini(s.n, s.limit)
+	for s: AreaSheet in [_marks, _cuts]:
+		s.set_limit(s.cap if full else maxi(1, s.cap / 2))
 
 
 func count() -> int:
-	return _marks.n + _cuts.n + _warnings.n
+	return _marks.n + _cuts.n + _warnings.shown
 
 
 ## Prints a mark of `kind` with its true `radius` for `life` s. `dir` and
@@ -142,45 +104,22 @@ func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir :
 	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR or kind == Kind.SPLASH else _marks
 	if radius <= 0.0 or life <= 0.0:
 		return false
-	var solid := _solid_ink(kind, radius, half)
+	var solid := AreaSheet.solid_ink(kind, radius, half)
 	var thin := false
 	var over := 0
 	if not always:
 		if _view.has_area() and not _view.grow(radius).has_point(Vector2(pos.x, pos.z)):
 			return false
 		if kind in JOINS:
-			for i in s.n:
-				if s.kind[i] != kind:
-					continue
-				var apart := Vector2(s.at[i].x - pos.x, s.at[i].z - pos.z).length()
-				var other := s.radius[i]
-				if apart < 0.45 * maxf(radius, other) and (kind in LASTS or s.age[i] < 0.35 * s.life[i]):
-					s.radius[i] = maxf(other, minf(apart + radius, other * 1.2 + 0.1) if radius <= other * 1.5 else radius)
-					if kind in LASTS:
-						s.life[i] = maxf(s.life[i], s.age[i] + life)
-					return false
-				over += int(apart < 0.6 * (radius + other))
-			if over >= 2:
+			over = s.join(kind, pos, radius, life, kind in LASTS)
+			if over < 0 or over >= 2:
 				return false
 			thin = over > 0
 		thin = thin or _spent + solid > THIN_FROM * _view.get_area() and _view.has_area()
 	_spent += solid * (0.2 if thin else 1.0)
-	var i := s.n
-	if s.n < s.limit:
-		s.n += 1
-	else:
-		i = EffectSlots.oldest(s.age, s.life, s.n)
-	s.kind[i] = kind
-	s.at[i] = Vector3(pos.x, 0.12, pos.z)
-	s.yaw[i] = atan2(dir.x, dir.z) if dir.length_squared() > 1e-6 else 0.0
-	s.radius[i] = radius
-	s.half[i] = half
 	# Half a pose in, so the first one already shows something.
-	s.age[i] = 0.5 / FPS
-	s.life[i] = life
-	s.seed[i] = randf()
-	s.ink[i] = ink
-	s.thin[i] = 2 if always else int(thin)
+	s.print(kind, Vector3(pos.x, 0.12, pos.z), atan2(dir.x, dir.z) if dir.length_squared() > 1e-6 else 0.0, radius, half,
+			0.5 / FPS, life, randf(), ink, 2 if always else int(thin))
 	return not thin
 
 
@@ -188,22 +127,6 @@ func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir :
 ## is none (a cloud that is played every second is one cloud).
 func renew(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED) -> bool:
 	return add(kind, pos, radius, life, ink)
-
-
-## About how many m2 of solid red and black a mark prints.
-func _solid_ink(kind: int, r: float, half: float) -> float:
-	match kind:
-		Kind.WAVE: return 5.0 * r * clampf(0.075 * r, 0.30, 0.72)
-		Kind.CLOUD: return 0.15 * r * r
-		Kind.RUPTURE: return 0.8 + 1.1 * r
-		Kind.CRATER: return 0.30 * r * r
-		Kind.TOLL: return 2.2 * r
-		Kind.SEEP: return 0.35 * r * r
-		Kind.SWIPE: return 0.18 * half * r * r
-		Kind.BITE: return 0.6 * r * r
-		Kind.STAR: return 0.30 * r * r
-		Kind.SPLASH: return 0.35 * r * r
-	return 0.2 * r * r
 
 
 ## A standing mark for this frame only. A YARD: `along` is how much of it is done
@@ -214,9 +137,15 @@ func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, sty
 
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
 	_look(tree)
-	_spent = 0.0
-	_run(_marks, dt)
-	_run(_cuts, dt)
+	var endless := Run.mode == "endless"
+	for s: AreaSheet in [_marks, _cuts, _warnings]:
+		s.set_endless(endless)
+	_spent = _marks.run(dt, _view, 0.0, MOST, EnemyInk.on, _held.size())
+	for h in _held:
+		_marks.put(h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3], h[2])
+	_marks.flush()
+	_spent = _cuts.run(dt, _view, _spent, MOST, EnemyInk.on, 0)
+	_cuts.flush()
 	_telegraphs(tree, near)
 	_held.clear()
 
@@ -234,46 +163,13 @@ func _look(tree: SceneTree) -> void:
 	_view = Rect2(Vector2(eye.x, eye.z) - across * 0.5, across)
 
 
-func _run(s: Sheet, dt: float) -> void:
-	var shown := 0
-	var i := 0
-	while i < s.n:
-		s.age[i] += dt
-		if s.age[i] >= s.life[i]:
-			s.n -= 1
-			if i < s.n:
-				_move(s, s.n, i)
-			continue
-		var t := floorf(s.age[i] * FPS + 0.5) / FPS / s.life[i]
-		var visible_mark := _view.grow(s.radius[i] * MARGIN).has_point(Vector2(s.at[i].x, s.at[i].z))
-		if EnemyInk.on and _view.has_area() and not visible_mark:
-			i += 1
-			continue
-		if _view.has_area() and _view.grow(s.radius[i] * 0.5).has_point(Vector2(s.at[i].x, s.at[i].z)):
-			var solid := _solid_ink(s.kind[i], s.radius[i], s.half[i])
-			if s.thin[i] == 0 and _spent + solid > MOST * _view.get_area():
-				s.thin[i] = 1
-			_spent += solid * (0.2 if s.thin[i] == 1 else 1.0)
-		_write(s, shown, s.kind[i] + (THIN if s.thin[i] == 1 else 0), s.at[i], s.yaw[i], s.radius[i], s.half[i], clampf(t, 0.0, 1.0), s.seed[i], s.ink[i])
-		shown += 1
-		i += 1
-	if s == _marks:
-		if not _held.is_empty() and EnemyInk.on:
-			shown = mini(shown, maxi(0, s.cap - _held.size()))
-		for h in _held:
-			if shown < s.cap:
-				_write(s, shown, h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3])
-				shown += 1
-	s.mm.visible_instance_count = shown
-
-
 func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 	var ink := EnemyInk.mark_or(RED)
-	var n := 0
+	_warnings.begin()
 	var now := {}
 	for z in tree.get_nodes_in_group(DangerZone.GROUP):
 		var zone := z as DangerZone
-		if zone == null or n >= _warnings.cap:
+		if zone == null or _warnings.shown >= _warnings.cap:
 			continue
 		# Whoever made it prints its warning itself (the calamities).
 		if zone.has_meta(&"own_mark"):
@@ -295,18 +191,17 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 			zone.visible = false
 			if float(had[1]) > 0.0:
 				var ahead := zone.global_basis.z
-				_write(_warnings, n, Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
-						zone.danger_radius, float(had[1]) / zone.danger_radius, t, 0.4, ink)
-				n += 1
+				_warnings.put(Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
+						zone.danger_radius, float(had[1]) / zone.danger_radius, t, 0.4, ink, zone.danger_radius / _warning_scale)
 				continue
 		var yaw := atan2(zone.arc_dir.x, zone.arc_dir.z) if zone.arc_half > 0.0 else 0.0
 		var kind := Kind.ENEMY_RIM if EnemyInk.on and zone.has_meta(&"enemy_rim") else Kind.TELEGRAPH
-		_write(_warnings, n, kind, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,
-				zone.danger_radius, zone.arc_half, t, fposmod(float(id % 997) * 0.137, 1.0), ink)
-		n += 1
+		_warnings.put(kind, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,
+				zone.danger_radius, zone.arc_half, t, fposmod(float(id % 997) * 0.137, 1.0), ink, zone.danger_radius / _warning_scale)
 	_seen = now
-	_warnings.n = n
-	_warnings.mm.visible_instance_count = n
+	# The quad sets the actual danger boundary. The print density sets the
+	# stroke width in it. Keep the existing cuts legible as the view rises.
+	_warnings.flush()
 
 
 ## Half the width of a charge or lunge lane (they warn as a bounding circle).
@@ -318,41 +213,3 @@ func _lane_half(zone: DangerZone) -> float:
 		var box := zone.global_transform.affine_inverse() * (part.global_transform * part.get_aabb())
 		half = maxf(half, maxf(absf(box.position.x), absf(box.end.x)))
 	return clampf(half, 0.3, zone.danger_radius)
-
-
-func _write(sheet: Sheet, i: int, kind: int, at: Vector3, yaw: float, radius: float, half: float, t: float, seed: float, ink: Color) -> void:
-	var wide := radius * 2.0 * MARGIN
-	var b := Basis(Vector3.UP, yaw)
-	var xf := Transform3D(Basis(b.x * wide, b.y, b.z * wide), at)
-	var colour := Color(ink.r, ink.g, ink.b, half / PI)
-	var first := i >= sheet.submitted
-	if first or xf != sheet.transforms[i]:
-		sheet.mm.set_instance_transform(i, xf)
-		sheet.transforms[i] = xf
-	if first or colour != sheet.colours[i]:
-		sheet.mm.set_instance_color(i, colour)
-		sheet.colours[i] = colour
-	# The quad sets the actual danger boundary. The print density sets the
-	# stroke width in it. Keep the existing cuts legible as the view rises.
-	var print_radius := radius / _warning_scale if sheet == _warnings else radius
-	# Endless cuts its blood anew (spill, gnash in the shader).
-	if Run.mode == "endless" and (kind % THIN == Kind.SPLASH or kind % THIN == Kind.BITE):
-		kind += 3 if kind % THIN == Kind.SPLASH else 8
-	var pose := Color(kind, t, seed, print_radius)
-	if first or pose != sheet.custom[i]:
-		sheet.mm.set_instance_custom_data(i, pose)
-		sheet.custom[i] = pose
-	sheet.submitted = maxi(sheet.submitted, i + 1)
-
-
-func _move(s: Sheet, from: int, to: int) -> void:
-	s.kind[to] = s.kind[from]
-	s.at[to] = s.at[from]
-	s.yaw[to] = s.yaw[from]
-	s.radius[to] = s.radius[from]
-	s.half[to] = s.half[from]
-	s.age[to] = s.age[from]
-	s.life[to] = s.life[from]
-	s.seed[to] = s.seed[from]
-	s.ink[to] = s.ink[from]
-	s.thin[to] = s.thin[from]
