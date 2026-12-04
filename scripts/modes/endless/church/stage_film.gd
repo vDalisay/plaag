@@ -3,7 +3,7 @@ extends Node
 ## user loves (the Reaper, a Hellmouth), in the street, at three heights of the
 ## view. A row: people, escort, inq, reliquary, bell, angel, angel2, light.
 
-const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
+const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
 const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
@@ -97,7 +97,7 @@ func _process(delta: float) -> void:
 		_made = true
 		church._print()
 		var cast: Node = church.cast
-		cast.pool("great", Shrouds.great(cast, INK, BONE, BONE, BONE, 0.06), 4)
+		cast.pool("great", Reaper.ink(cast, Reaper.prepared(Reaper.KEYS[0])), 4)
 		cast.pool("maw", Maws.maw(cast, 0.7), 2)
 		_street = _find()
 		game._rat.position = _street + Vector3(0, 0, 9.5)
