@@ -151,6 +151,14 @@ func _ready() -> void:
 			get_tree().root.set_meta(&"menu_film", true)
 			get_tree().root.add_child.call_deferred(film)
 		return
+	if Array(args).any(func(a): return a.begins_with("--nest-film")):
+		set_process(false)
+		if not get_tree().root.has_meta(&"nest_film"):
+			var nest_film: Node = preload("res://scripts/ui/nest/nest_film.gd").new()
+			nest_film.setup(game, args)
+			get_tree().root.set_meta(&"nest_film", true)
+			get_tree().root.add_child.call_deferred(nest_film)
+		return
 	if Array(args).any(func(a): return a.begins_with("--announce-film=")):
 		set_process(false)
 		preload("res://scripts/modes/endless/announce/film.gd").new().start(self, game, args)

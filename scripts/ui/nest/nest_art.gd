@@ -15,9 +15,14 @@ static func box(piece: String) -> Rect2:
 	return Rect2(a[0], a[1], a[2], a[3])
 
 
+## The tones of the dims: full bone, a bought thing at rest, a waiting thing in the
+## light (the grey of the fourth ink), a waiting thing in the dark.
+const DIMS := ["#fff1cf", "#a8977a", "#6b6157", "#2b241f"]
+
+
 static func svg(piece: String, dim := 0) -> String:
 	var a: Array = Cuts.ART[piece]
-	var tone: String = MenuArt.DIMS[clampi(dim, 0, 3)]
+	var tone: String = DIMS[clampi(dim, 0, 3)]
 	var fill := {"k": MenuArt.INK, "b": MenuArt.BONE, "h": MenuArt.BONE, "g": MenuArt.GREY, "r": MenuArt.RED, "y": MenuArt.CROWN, "d": MenuArt.DARK}
 	if dim > 0:
 		fill["b"] = tone

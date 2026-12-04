@@ -23,6 +23,8 @@ signal shown
 const STEP := 1.0 / 12.0
 ## The words' room left of the block, at least, in page units.
 const WORDS_MIN := 330.0
+## The words' margin from the page's left edge.
+const MARGIN := 72.0
 ## A new thing's size over its first three drawings.
 const JOLT := [1.18, 0.94, 1.0]
 ## Drawings the price takes from the heap to the new thing.
@@ -33,6 +35,7 @@ const PACE := {"gallery": 7.0, "drain": 4.0, "heapL": 2.2, "heapR": 2.2}
 
 var half := 640.0
 var fx0 := -320.0          # the block's left edge on the page
+var wx := -568.0           # where the words start: the margin, or near the block on a wide page
 var reduced := false
 var step := 0
 var ready_art := false
@@ -86,6 +89,7 @@ func _layer(n: String, painter: Callable) -> Node2D:
 func layout(w: float) -> void:
 	half = w * 0.5
 	fx0 = maxf(half - Cuts.FW, -half + WORDS_MIN)
+	wx = maxf(-half + MARGIN, fx0 - WORDS_MIN - 60.0 + MARGIN)
 	_bake()
 
 

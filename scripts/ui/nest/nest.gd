@@ -86,7 +86,7 @@ func _lay_out() -> void:
 	for key: String in _buttons:
 		var r: Rect2
 		if key == "play" or key == "back":
-			r = Rect2(Vector2(-page.half + MARGIN - 40.0, (Y_PLAY if key == "play" else Y_BACK) - 36.0), Vector2(260.0, 50.0))
+			r = Rect2(Vector2(page.wx - 40.0, (Y_PLAY if key == "play" else Y_BACK) - 36.0), Vector2(260.0, 50.0))
 		else:
 			r = page.slot_rect(key)
 		var b: Button = _buttons[key]
@@ -212,7 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw_words() -> void:
 	var w: Node2D = page.words
 	var font := UiKit.body_font()
-	var x := -page.half + MARGIN
+	var x := page.wx
 	var room := page.fx0 - x - 28.0
 	# The Bones held.
 	page.draw_bone_mark(w, Vector2(x + 13.0, Y_BONES - 13.0), 0.3)
@@ -227,14 +227,14 @@ func _draw_words() -> void:
 		for l in lines:
 			w.draw_string(font, Vector2(x, y), l, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, MenuArt.GREY_COLOR)
 			y += LINE_H
-		# its ranks: one cut each, bone when bought
-		y += 16.0
+		# its ranks: a tally cut for each, bone when bought
+		y += 18.0
 		var r := Nest.rank(id)
 		for i in Nest.top(id):
-			var a := Vector2(x + 2.0 + i * 15.0, y - 16.0)
-			var b := a + Vector2(6.0, 18.0)
-			var n := (b - a).normalized().orthogonal() * 2.2
-			w.draw_colored_polygon(PackedVector2Array([a - n * 0.4, a + n, b]), MenuArt.BONE_COLOR if i < r else DIM_INK)
+			var top := Vector2(x + 3.0 + i * 13.0, y - 20.0)
+			var foot := top + Vector2(-1.5, 21.0)
+			w.draw_colored_polygon(PackedVector2Array([top + Vector2(-2.2, 0.6), top + Vector2(2.4, -0.4), foot + Vector2(1.0, 0.0), foot + Vector2(-0.6, 0.4)]),
+				MenuArt.BONE_COLOR if i < r else DIM_INK)
 		var price := Nest.cost(id)
 		if price >= 0:
 			y += 40.0

@@ -233,9 +233,13 @@ def cobbles(seed):
         y0 = 3 + R.uniform(-2, 2)
         st = S((x + 3, y0 + 2, 'c'), (x + w * .5, y0 - 1.5), (x + w - 3, y0 + 1, 'c'), (x + w - 1, y0 + h * .6), (x + w - 4, y0 + h, 'c'), (x + w * .5, y0 + h + 1.5), (x + 4, y0 + h - .5, 'c'), (x + 1, y0 + h * .5))
         stones_.append(st)
-        lids.append(gouge((x + 4, y0 + 3.2), (x + w - 5, y0 + 2.2), R.uniform(2.4, 3.8), -1.3))
-        if R.random() < .55:
-            lids.append(gouge((x + 4, y0 + 6), (x + 5, y0 + h - 5), R.uniform(1.4, 2.2), -.8))
+        # light on the crown of some, never the same twice
+        if R.random() < .7:
+            a = R.uniform(.08, .4)
+            b = min(.92, a + R.uniform(.25, .6))
+            lids.append(gouge((x + w * a, y0 + 3.4 + R.uniform(-.6, .8)), (x + w * b, y0 + 2.6 + R.uniform(-.6, .8)), R.uniform(1.6, 3.4), -1.1))
+        if R.random() < .35:
+            lids.append(gouge((x + 4, y0 + 6), (x + 5, y0 + h * R.uniform(.45, .8)), R.uniform(1.2, 2.0), -.8))
         x += w + R.uniform(3, 6)
     reseed(seed + 1)
     rub = []
@@ -593,7 +597,7 @@ def heap_items():
         v = R.uniform(0, 1) ** .7
         x = 50 + u * HEAP_W * .5
         y = 100 - v * top * HEAP_H
-        lev = max(abs(u) ** 1.2, (100 - y) / HEAP_H)
+        lev = math.hypot(u, 1.25 * (100 - y) / HEAP_H)   # the heap grows as a dome
         nm = 'skull' if R.random() < .14 else ('ribs' if R.random() < .06 else 'bone')
         s = R.uniform(.18, .3) if nm == 'bone' else R.uniform(.16, .22)
         items.append((lev, nm, x, y, s, R.uniform(0, 180) if nm == 'bone' else R.uniform(-30, 30)))
