@@ -77,7 +77,7 @@ func _title() -> void:
 		await get_tree().process_frame
 	print("MENU title art printed in %d ms, rats=%d" % [Time.get_ticks_msec() - began, page._x.size()])
 	_say("the title's art is printed", page.ready_art)
-	_say("the title offers Endless only", Run.mode == "endless" and title.get_script().ENTRIES == ENTRIES)
+	_say("the title offers the one game", title.get_script().ENTRIES == ENTRIES)
 	await _wait(0.25)
 	await _expose("title_00_eyes")
 	await _wait(0.6)

@@ -5,12 +5,3 @@
 [resource]
 script = ExtResource("1_def")
 id = "slums"
-title = "The Market Square"
-layout_style = "slums"
-requires = ""
-exterminator_scene_path = "res://scenes/game/rat_catcher.tscn"
-exterminator_title = "The Rat-catcher"
-wanderers = 25
-residents_per_house = Vector2i(0, 3)
-map_position = Vector2(-0.3, 0.35)
-outcry_deaths = 12

@@ -1,6 +1,6 @@
 ## The Nest (GLOSSARY: Nest), scenes/nest.tscn: where Bones buy lasting upgrades
 ## between Endless runs. The end of a run comes here (data/endless/config.tres
-## tree_scene) and so does the title's The Nest. The picture is nest_page.gd: the
+## nest_scene) and so does the title's The Nest. The picture is nest_page.gd: the
 ## warren in section, every upgrade a set of things in one of its five chambers.
 ## The words stand on the black at the left: the Bones held, the upgrade in focus
 ## (its chamber, its name, what the next rank gives, its ranks, its price), then
@@ -42,7 +42,6 @@ var _relayout := 0.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
-	Run.select_mode("endless")
 	page = Page.new()
 	page.name = "Page"
 	page.reduced = UiKit.reduce_motion()
@@ -187,7 +186,6 @@ func buy(id: String) -> bool:
 
 func _play() -> void:
 	leaving = true
-	Run.select_mode("endless")
 	var t := get_node_or_null("/root/Transition")
 	if t != null and t.has_method("go"):
 		t.call("go", Run.config.round_scene, true, MenuArt.INK_COLOR)

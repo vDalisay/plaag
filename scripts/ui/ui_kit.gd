@@ -1,6 +1,6 @@
 ## Shared look for every 2D screen: palette, fonts, sizes, label settings,
 ## panel boxes, the button theme and input prompts. Static only; every screen
-## uses this instead of its own copies so the HUD, Upgrade Tree, Scroll Map,
+## uses this instead of its own copies so the HUD, the results, the Nest,
 ## title and pause menus read as one manuscript.
 ##
 ## Sizes are in the 1280x720 base resolution (project stretch mode

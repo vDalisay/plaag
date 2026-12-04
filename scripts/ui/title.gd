@@ -3,8 +3,8 @@
 ## crowned Lead Rat on the top (menus/title_page.gd draws it), and four plain words
 ## on the left: Play, The Nest, Settings, Quit. The pile turns and looks as the
 ## focus moves through them. Play starts an Endless run: the pile rears into a wave
-## that swallows the screen (0.5 s) and the run comes in behind it. The title offers
-## Endless only; the Candle stays in the code, unlisted.
+## that swallows the screen (0.5 s) and the run comes in behind it. Plaag is one
+## game (docs/adr/0007).
 ##
 ## The Nest: open_nest() is the one hook for the Nest scene a later lane builds. It
 ## opens res://scenes/nest.tscn when it exists, else the between-runs Perk screen
@@ -14,7 +14,7 @@
 ## chooses, cancel moves the focus to Quit. Reduced motion holds the drawings and
 ## Play is a short fade. No animation holds input: the wave is six drawings.
 ##
-## Forwarding (keeps every District debug flag working with the title as the main
+## Forwarding (keeps every round debug flag working with the title as the main
 ## scene): when OS.get_cmdline_user_args() holds any argument other than the
 ## title's own (--screenshot=, --screenshot-delay=, --title, --settings-test,
 ## --menu-film...), the title goes straight to the round without building anything.
@@ -55,7 +55,6 @@ func _ready() -> void:
 		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
-	Run.select_mode("endless")
 	page = Page.new()
 	page.name = "Page"
 	page.reduced = UiKit.reduce_motion()
@@ -193,7 +192,6 @@ func play() -> void:
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Run.select_mode("endless")
 	if DisplayServer.get_name() == "headless":
 		Run.start_round()
 		return
@@ -213,7 +211,6 @@ func open_nest() -> void:
 	if leaving:
 		return
 	leaving = true
-	Run.select_mode("endless")
 	Run.go(NEST_SCENE if ResourceLoader.exists(NEST_SCENE) else NEST_FALLBACK)
 
 

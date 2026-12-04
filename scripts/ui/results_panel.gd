@@ -1,23 +1,15 @@
-## The end-of-Round results screen (replaces the HUD's old end panel), over an
+## The end-of-run results screen (replaces the HUD's old end panel), over an
 ## ink-dimmed backdrop. open(result, info) fills it from the RoundDirector's
 ## result and tallies it Vampire Survivors style:
-## * the title by reason ("The bells toll" / "The Lead Rat is dead" /
-##   "<Warden> has fallen");
-## * "The Round": the Outcry (deaths / needed) with the District's best Round
-##   under it, then time survived, townsfolk infected and dead, houses fallen,
-##   peak Colony, Bites and Pups born, counting up one row at a time (ROW_TIME
-##   s each);
+## * the title by reason ("The bells toll" / "The Lead Rat is dead");
+## * "The Round": time survived, townsfolk infected and dead, houses fallen,
+##   peak Colony, Bites and Pups born, then the rows the run adds (info.rows),
+##   counting up one row at a time (ROW_TIME s each);
 ## * "Earnings": Pestilence +N and Bones +N (the Exterminator bounty on its
-##   own line), then the wallet before -> after;
-## * a "Best Round" seal when the Outcry beats the District's best (then a
-##   win where the best had none; Run.is_best_round(), checked before
-##   Run.finish_round() records it);
-## * the Year block: "The Year turns: 1349 -> 1350" with Run.year_preview()
-##   on a District's first win (info.year_turns), else "The Year holds at 1349"; and the
-##   next-District note after a beaten Exterminator.
+##   own line), then the wallet before -> after.
 ## Continue (a PromptHint for ui_accept in a focusable button) first skips the
-## tally, then hands the result to Run.finish_round() and opens the Year
-## cutscene when the Year turned, else the Upgrade Tree (once). Values the Run can't give show "—".
+## tally, then hands the result to Run.finish_round() and opens the Nest.
+## Values the Run can't give show "—".
 class_name ResultsPanel
 extends Control
 
@@ -25,8 +17,8 @@ signal continued
 
 const ROW_TIME := 0.25
 const NONE := "—"
-const WAY_OPEN := "The way lies open"
-const CITY_YOURS := "The city is yours"
+## The subtitle's date, after the run's title.
+const DATE_LINE := "Year of Our Lord 1347"
 
 var _result := {}
 var _steps: Array[Callable] = []
@@ -35,8 +27,6 @@ var _running := false
 var _done := false
 var _continued := false
 var _continue: Button
-var _seal: Control
-var _best := false
 var _card: PanelContainer
 var _left: VBoxContainer
 var _right: VBoxContainer
@@ -60,7 +50,7 @@ func _process(delta: float) -> void:
 
 
 ## Fills and shows the screen. info: {title: String (the screen title),
-## district_id, district_title, year: int, year_turns: bool, next_note: String}.
+## district_title: String (the run's title), rows: Array, dead_label: String}.
 func open(result: Dictionary, info: Dictionary) -> void:
 	_result = result
 	for c in get_children():
@@ -94,9 +84,6 @@ func _apply() -> void:
 	if _t >= float(_steps.size()) * ROW_TIME and not _done:
 		_done = true
 		_running = false
-		if _best and _seal != null:
-			_seal.visible = true
-			UiKit.punch(_seal, 0.35, 0.3)
 
 
 func _on_continue_pressed() -> void:
@@ -109,16 +96,12 @@ func _on_continue_pressed() -> void:
 	continued.emit()
 	var run := get_node_or_null("/root/Run")
 	if run == null:
-		push_warning("Results: no Run autoload, restarting the Round instead")
+		push_warning("Results: no Run autoload, restarting the run instead")
 		get_tree().paused = false
 		get_tree().reload_current_scene()
 		return
 	run.call("finish_round", _result)
-	# The Year turned on this District's first win: show it full screen first.
-	if int(run.get("year_turned_from")) > 0:
-		run.call("open_year_cutscene")
-	else:
-		run.call("open_tree")
+	run.call("open_nest")
 
 
 # ---------------------------------------------------------------------- building
@@ -144,8 +127,7 @@ func _build(info: Dictionary) -> void:
 	_title = UiKit.label(str(info.get("title", "The Round is over")), UiKit.SIZE_TITLE, UiKit.INK, 0, true)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
-	var y: Variant = info.get("year")
-	_sub = UiKit.label("%s  ·  Year of Our Lord %s" % [str(info.get("district_title", NONE)), str(y) if y is int else NONE],
+	_sub = UiKit.label("%s  ·  %s" % [str(info.get("district_title", NONE)), DATE_LINE],
 		UiKit.SIZE_SMALL, UiKit.SEPIA)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_sub)
@@ -166,11 +148,9 @@ func _build(info: Dictionary) -> void:
 	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(_right)
 
-	# Left: the Round, led by the Outcry and how it stands against the best.
+	# Left: the run.
 	_left.add_child(_header("The Round"))
 	var st: Dictionary = _result.get("stats", {}) if _result.get("stats") is Dictionary else {}
-	if info.get("show_outcry", true):
-		_outcry_rows(st, info)
 	_count_row(_left, "", "Time survived", st.get("elapsed"), true)
 	_count_row(_left, "pestilence", "Townsfolk infected", st.get("infected", _result.get("pestilence")))
 	_count_row(_left, "skull", info.get("dead_label", "Townsfolk dead"), st.get("dead"))
@@ -182,7 +162,7 @@ func _build(info: Dictionary) -> void:
 	for row: Dictionary in info.get("rows", []):
 		_count_row(_left, row.get("icon", ""), row.label, row.value)
 
-	# Right: earnings, wallet, the Year.
+	# Right: earnings and the wallet.
 	_right.add_child(_header("Earnings"))
 	var bounty := int(_result.get("bounty", 0))
 	var p := int(_result.get("pestilence", 0))
@@ -199,9 +179,8 @@ func _build(info: Dictionary) -> void:
 		_count_row(_right, "bones", "Bounty", bounty, false, "+")
 	_wallet_row(p, b)
 	_right.add_child(_spacer(6))
-	_year_block(info)
 
-	# Bottom: the Best Round seal and Continue.
+	# Bottom: Continue.
 	box.add_child(_rule())
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -222,43 +201,6 @@ func _build(info: Dictionary) -> void:
 	var run := get_node_or_null("/root/Run")
 	if run != null and bool(run.get("dev_mode")):
 		bottom.add_child(UiKit.label("dev: R restarts the Round", UiKit.SIZE_SMALL, UiKit.SEPIA))
-
-	_seal = _make_seal()
-	_card.add_child(_seal)
-	_seal.visible = false
-	var did: Variant = info.get("district_id")
-	_best = run != null and run.has_method("is_best_round") and did is String \
-		and bool(run.call("is_best_round", did, st))
-
-
-## "Outcry 9 / 12" (a small bar), then "Your best: 12 / 12, Exterminator beaten".
-func _outcry_rows(st: Dictionary, info: Dictionary) -> void:
-	var count := int(st.get("outcry_count", 0))
-	var need := maxi(1, int(st.get("outcry_deaths", 1)))
-	var o := float(st.get("outcry", float(count) / float(need)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_left.add_child(row)
-	row.add_child(UiKit.label("Outcry", UiKit.SIZE_BODY))
-	var bar := _OutcryBar.new()
-	bar.value = o
-	bar.custom_minimum_size = Vector2(150, 18)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(bar)
-	row.add_child(UiKit.label("%d / %d" % [mini(count, need), need], UiKit.SIZE_BODY))
-	var run := get_node_or_null("/root/Run")
-	var did: Variant = info.get("district_id")
-	if run == null or not run.has_method("best_round") or not did is String:
-		return
-	var best: Dictionary = run.call("best_round", did)
-	if best.is_empty():
-		_left.add_child(UiKit.label("Your best: none yet", UiKit.SIZE_SMALL, UiKit.SEPIA))
-		return
-	var bo := float(best.get("outcry", 0.0))
-	var text := "Your best: %d%% Outcry" % roundi(bo * 100.0)
-	if bool(best.get("exterminator_beaten", false)):
-		text += ", Exterminator beaten"
-	_left.add_child(UiKit.label(text, UiKit.SIZE_SMALL, UiKit.SEPIA))
 
 
 func _header(text: String) -> Label:
@@ -300,7 +242,7 @@ func _count_row(parent: Control, icon: String, text: String, value: Variant, as_
 			val_l.text = prefix + str(roundi(target * k)))
 
 
-## Wallet before -> after (the Run's wallet plus this Round's earnings).
+## Wallet before -> after (the Run's wallet plus this run's earnings).
 func _wallet_row(p: int, b: int) -> void:
 	var run := get_node_or_null("/root/Run")
 	var row := HBoxContainer.new()
@@ -324,67 +266,6 @@ func _wallet_row(p: int, b: int) -> void:
 	_steps.append(func(k: float) -> void: row.modulate.a = k)
 
 
-## "The Year turns / holds" and what changes, then the next-District note.
-func _year_block(info: Dictionary) -> void:
-	var run := get_node_or_null("/root/Run")
-	var y: Variant = info.get("year")
-	var turns := bool(info.get("year_turns", false))
-	var block := VBoxContainer.new()
-	block.add_theme_constant_override("separation", 2)
-	_right.add_child(block)
-	block.add_child(_header("The Year"))
-	if not (y is int):
-		block.add_child(UiKit.label(NONE, UiKit.SIZE_BODY))
-	elif turns:
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", 6)
-		head.add_child(IconRect.make("hourglass", 18))
-		head.add_child(UiKit.label("The Year turns: %d → %d" % [y, y + 1], UiKit.SIZE_BODY))
-		block.add_child(head)
-		var lines: Variant = []
-		var did: Variant = info.get("district_id")
-		if run != null and run.has_method("year_preview") and did is String:
-			lines = run.call("year_preview", y, y + 1, did)
-		if lines is Array and not (lines as Array).is_empty():
-			for line: Variant in lines:
-				var l := UiKit.label("·  " + str(line), UiKit.SIZE_SMALL, UiKit.SEPIA)
-				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				block.add_child(l)
-		else:
-			block.add_child(UiKit.label("·  The town is much as it was", UiKit.SIZE_SMALL, UiKit.SEPIA))
-	else:
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", 6)
-		head.add_child(IconRect.make("hourglass", 18))
-		head.add_child(UiKit.label("The Year holds at %d" % y, UiKit.SIZE_BODY))
-		block.add_child(head)
-	var note := str(info.get("next_note", ""))
-	if note != "":
-		block.add_child(_spacer(4))
-		block.add_child(UiKit.label(note, UiKit.SIZE_BODY, UiKit.INK, 0, true))
-	block.modulate.a = 0.0
-	_steps.append(func(k: float) -> void: block.modulate.a = k)
-
-
-## "<next District> lies open" for the District that requires `district_id`,
-## "The city is yours" if none does, "The way lies open" without the Run data.
-static func next_district_note(run: Node, district_id: String) -> String:
-	if run == null or not run.has_method("district_defs"):
-		return WAY_OPEN
-	var defs: Variant = run.call("district_defs")
-	if not (defs is Array) or (defs as Array).is_empty():
-		return WAY_OPEN
-	for d: Variant in defs:
-		if not (d is Object):
-			continue
-		var req: Variant = (d as Object).get("requires")
-		var id: Variant = (d as Object).get("id")
-		if req is String and req == district_id and district_id != "" and id != district_id:
-			var title: Variant = (d as Object).get("title")
-			return "%s lies open" % (title if title is String and title != "" else str(id))
-	return CITY_YOURS
-
-
 func _rule() -> HSeparator:
 	var s := HSeparator.new()
 	var line := StyleBoxLine.new()
@@ -406,40 +287,3 @@ func _spacer(h: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, h)
 	return c
-
-
-## A round ink stamp "Best Round", tilted, at the card's top-right corner.
-func _make_seal() -> Control:
-	var s := _Seal.new()
-	s.size_flags_horizontal = Control.SIZE_SHRINK_END
-	s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	s.custom_minimum_size = Vector2(96, 96)
-	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return s
-
-
-class _Seal extends Control:
-	func _draw() -> void:
-		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.46
-		draw_set_transform(c, -0.22, Vector2.ONE)
-		draw_circle(Vector2.ZERO, r, Color(UiKit.PARCHMENT_LIGHT, 0.85))
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, UiKit.INK, 3.0, true)
-		draw_arc(Vector2.ZERO, r - 6.0, 0.0, TAU, 40, UiKit.INK, 1.2, true)
-		var f := UiKit.display_font()
-		for i in 2:
-			var word: String = ["Best", "Round"][i]
-			var fs := 20
-			var w := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string(f, Vector2(-w * 0.5, -3.0 + 20.0 * i), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
-
-
-## The Round's Outcry as a small red bar.
-class _OutcryBar extends Control:
-	var value := 0.0
-
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, UiKit.PARCHMENT_LIGHT)
-		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(value, 0.0, 1.0), r.size.y)), UiKit.RED)
-		draw_rect(r, UiKit.INK, false, 2.0)

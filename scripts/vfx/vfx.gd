@@ -151,7 +151,7 @@ func _build(scene: Node) -> void:
 	ink.albedo_color = Recipes.INK
 	ink.roughness = 1.0
 	puffs = Particles.new(self, "Puffs", Meshes.puff(), vc, PUFF_CAP, false)
-	strokes = Particles.new(self, "Strokes", Meshes.sliver() if Run.mode == "endless" else Meshes.stroke(), vc, STROKE_CAP, true)
+	strokes = Particles.new(self, "Strokes", Meshes.sliver(), vc, STROKE_CAP, true)
 	flames = Particles.new(self, "Flames", Meshes.flame(), fire, FLAME_CAP, false)
 	decals = Decals.new(self)
 	flies = Flies.new(self, ink, Meshes.puff())
@@ -203,15 +203,13 @@ func _apply_settings() -> void:
 
 
 ## Where the ground is paved (decals sit on the cobbles), duck-typed from the
-## District: the Merchant quarter is paved throughout, the Slums by stage.
+## town: the Slums are paved by stage.
 func _read_ground(scene: Node) -> void:
 	_paved.clear()
 	_paved_all = false
 	if scene == null:
 		return
-	if str(scene.get("layout_style")) == "merchant":
-		_paved_all = true
-	elif scene.has_method("slum_paving"):
+	if scene.has_method("slum_paving"):
 		var stage: Variant = scene.get("visual_stage")
 		var rects: Variant = scene.call("slum_paving", int(stage) if stage != null else 0)
 		if rects is Array:

@@ -1,11 +1,11 @@
 ## Small ink icons drawn with CanvasItem calls, shared by every screen so a
-## currency or a rat looks the same in the HUD, the Upgrade Tree and the map.
+## currency or a rat looks the same in the HUD, the results and the menus.
 ## UiIcons.draw(ci, kind, center, size) from any _draw(); IconRect wraps one
 ## in a Control for containers.
 ##
 ## Kinds: "pestilence" (a red plague drop), "bones" (a crossed pair of
 ## bones), "rat", "pup", "skull", "house", "eye" (Vigilance), "hourglass"
-## (time / Year), "door" (Hide), "raid" (an arrow into a house).
+## (time), "door" (Hide), "raid" (an arrow into a house).
 class_name UiIcons
 extends RefCounted
 

@@ -9,7 +9,7 @@ static var _stone: ShaderMaterial
 
 
 static func lay(chunk: Node3D, kind: String, origin: Vector3, facing: int, doors: Array, size: int) -> void:
-	# Merchant modules choose their door bay for the current Year stage.
+	# Merchant modules choose their door bay for the current look stage.
 	var layout := kind + str(chunk.visual_stage) if kind == "merchant_row" else kind
 	if not _surfaces.has(layout):
 		var paths: Array[Vector2] = []

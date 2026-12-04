@@ -31,7 +31,7 @@ const AMBER := Color(1.0, 0.55, 0.10)
 const SEPIA := Color(0.42, 0.36, 0.29)
 const REMAINS := Color(0.35, 0.29, 0.24)
 const SCORCH := Color(0.36, 0.30, 0.24)
-## Blood left on the street (a red wash in Candle Rounds, red ink in Endless).
+## Blood left on the street, in red ink.
 const BLOOD := Color(0.52, 0.085, 0.07)
 
 ## Size factors for the far game camera (see _pe).
@@ -757,13 +757,10 @@ func _lifted(color: Color) -> Color:
 	return Color(color.r, color.g, color.b, _lift / Layers.LIFT_MOST)
 
 
-## A falling droplet that comes to rest on the ground and shrinks away; in Endless a
+## A falling droplet that comes to rest on the ground and shrinks away: a
 ## teardrop, its fat end ahead.
 func _drop(pos: Vector3, vel: Vector3, size: float, life: float, color: Color) -> void:
-	if Run.mode == "endless":
-		_se(pos, vel, Vector3(0.95, 0.75, 2.3) * size, life, C.DROP, color, 9.0, 0.4, -vel, _ground(pos) + 0.03)
-		return
-	_pe(pos, vel, Vector3.ONE * size, life, C.DROP, color, 9.0, 0.4, Vector3.ZERO, _ground(pos) + 0.03)
+	_se(pos, vel, Vector3(0.95, 0.75, 2.3) * size, life, C.DROP, color, 9.0, 0.4, -vel, _ground(pos) + 0.03)
 
 
 func _n(count: int) -> int:

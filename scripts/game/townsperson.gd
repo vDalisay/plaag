@@ -9,9 +9,9 @@
 ## group "townsfolk", in group "indoors"; the Infection keeps ticking). Now and
 ## then they walk home, and in FLEE they run into a nearby door. Someone who
 ## dies indoors stays hidden inside and never joins "corpses".
-## M5: the spawner may call setup(def, year_entry) before add_child to give the
-## person a TownsfolkDef type (look, weapon, speed, Guards' always_fight) and
-## the Year's Hygiene, speed and wind-up. Without it they are a plain stomper.
+## M5: the spawner may call setup(def) before add_child to give the person a
+## TownsfolkDef type (look, weapon, speed, Guards' always_fight, Infection
+## gain). Without it they are a plain stomper.
 ## M7: with Contagion unlocked, the first person in a scene adds the scene's
 ## Contagion node (scripts/components/contagion.gd), which spreads the plague
 ## between outdoor townsfolk.
@@ -37,8 +37,8 @@ const SHIVER_TIME := 0.20
 const CORPSE_SCALE := Vector3(0.78, 0.46, 0.84)
 const SINK_TIME := 1.6
 const BLOOD_LIFE := 150.0
-const CORPSE_DECAY := 22.0
-const MAX_CORPSES := 20
+const CORPSE_DECAY := 90.0
+const MAX_CORPSES := 144
 ## The fallen body's middle, in the person's own frame (x flipped by the side it fell to).
 const BODY_MID := Vector3(-0.75, 0.0, 0.0)
 ## Cloak colour of a corpse: a dark sepia that the shader draws as heavy hatching,
@@ -187,9 +187,6 @@ var _look_left := 0.0
 var _turned := Vector3.ZERO  # the way round what stood before them
 var _contact: Contact        # Endless only
 var _probe := SphereShape3D.new()   # body-sized probe for the door steering
-var _year: YearEntry         # from setup(); null without one
-var _speed_mult := 1.0       # Year speed factor for every gait
-var _windup_base := 1.0      # Year wind-up factor
 
 @onready var _infection: InfectionComponent = $Infection
 @onready var _fear: FearComponent = $Fear
@@ -254,20 +251,16 @@ func _ready() -> void:
 	Contagion.ensure_for(self)
 
 
-## Gives the person a type and the Year's numbers. Called by the spawner before
-## add_child (safe after it too): look, weapon (null keeps the stomp), walk
-## speed * Year speed, always_fight, Infection gain = gain * (1 - Hygiene) and
-## the Year's wind-up factor. The look only applies before _ready.
-func setup(type_def: TownsfolkDef, year_entry: YearEntry) -> void:
+## Gives the person a type. Called by the spawner before add_child (safe after
+## it too): look, weapon (null keeps the stomp), walk speed, always_fight and
+## Infection gain. The look only applies before _ready.
+func setup(type_def: TownsfolkDef) -> void:
 	def = type_def
-	_year = year_entry
 	if def == null:
 		return
 	look = def.look
 	always_fight = def.always_fight
-	_speed_mult = year_entry.speed_mult if year_entry != null else 1.0
-	_windup_base = year_entry.windup_mult if year_entry != null else 1.0
-	walk_speed = def.walk_speed * _speed_mult
+	walk_speed = def.walk_speed
 	if is_node_ready():
 		_apply_setup()
 
@@ -281,15 +274,8 @@ func _apply_setup() -> void:
 		if not always_fight:
 			_fear.uneasy_at = 12
 			_fear.flee_at = 26
-	var hygiene := _year.hygiene if _year != null else 0.0
-	_infection.gain_multiplier = def.gain_multiplier * (1.0 - hygiene)
-	if Run.mode == "endless":
-		preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
-
-
-## Speed factor of every gait (the Year's speed_mult; 1 without setup()).
-func speed_multiplier() -> float:
-	return _speed_mult
+	_infection.gain_multiplier = def.gain_multiplier
+	preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
 
 
 func _physics_process(delta: float) -> void:
@@ -298,7 +284,7 @@ func _physics_process(delta: float) -> void:
 			return
 		_corpse_age += delta
 		_pose_corpse(delta)
-		if _corpse_age >= (90.0 if Run.mode == "endless" else CORPSE_DECAY):
+		if _corpse_age >= CORPSE_DECAY:
 			_remains_gone()
 		return
 	if is_indoors:
@@ -312,7 +298,7 @@ func _physics_process(delta: float) -> void:
 	var sick := _infection.is_infected()
 	var inf_val := _infection.value
 	var slow := lerpf(0.82, INFECTED_SPEED, clampf(inf_val / 75.0, 0.0, 1.0)) if sick else 1.0
-	_weapon.windup_multiplier = _windup_base * (INFECTED_WINDUP if sick else 1.0)
+	_weapon.windup_multiplier = INFECTED_WINDUP if sick else 1.0
 	_flee_left = maxf(0.0, _flee_left - delta)
 	_slam_left = maxf(0.0, _slam_left - delta)
 	_reenter_left = maxf(0.0, _reenter_left - delta)
@@ -344,7 +330,7 @@ func _physics_process(delta: float) -> void:
 	_gait_time += delta * (2.2 if sick else 1.0) * gait_rate
 	_plan_house(delta)
 	if _going != null:
-		var speed := (FLEE_SPEED * slow * _speed_mult) if _going_flee else walk_speed * slow
+		var speed := (FLEE_SPEED * slow) if _going_flee else walk_speed * slow
 		_walk_to_door(delta, speed, sick)
 		if is_indoors:
 			return
@@ -465,7 +451,7 @@ func _fight(delta: float, slow: float, sick: bool) -> void:
 		_face(to, delta * 10.0)
 		_animate(delta, sick, false)
 		return
-	_walk(_way_round(to.normalized(), delta), FIGHT_SPEED * slow * _speed_mult, delta)
+	_walk(_way_round(to.normalized(), delta), FIGHT_SPEED * slow, delta)
 	_animate(delta, sick, true)
 
 
@@ -487,7 +473,7 @@ func _uneasy(delta: float, slow: float, sick: bool) -> void:
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
 	var radial := clampf((UNEASY_KEEP - d) / 1.5, -0.6, 1.0)
 	var dir := away * radial + away.cross(Vector3.UP) * _side * 0.7
-	var speed := UNEASY_SPEED * slow * _speed_mult * clampf(dir.length(), 0.4, 1.0)
+	var speed := UNEASY_SPEED * slow * clampf(dir.length(), 0.4, 1.0)
 	var before := global_position
 	velocity = dir.normalized() * speed
 	move_and_slide()
@@ -505,7 +491,7 @@ func _flee(delta: float, slow: float, sick: bool) -> void:
 		_flee_dir = away
 	elif _flee_dir == Vector3.ZERO:
 		_flee_dir = global_basis.z
-	_walk(_way_round(_flee_dir, delta), FLEE_SPEED * slow * _speed_mult, delta)
+	_walk(_way_round(_flee_dir, delta), FLEE_SPEED * slow, delta)
 	_animate(delta, sick, true)
 
 
@@ -728,7 +714,7 @@ func _trigger_death_upgrades(run: Node) -> void:
 ## Keeps active outdoor corpses bounded so streets never turn into clutter.
 func _prune_old_corpses() -> void:
 	var all := get_tree().get_nodes_in_group("corpses")
-	if all.size() <= (144 if Run.mode == "endless" else MAX_CORPSES):
+	if all.size() <= MAX_CORPSES:
 		return
 	var oldest: Node = null
 	var max_age := -1.0

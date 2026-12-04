@@ -1,59 +1,43 @@
-## Runs one Round: counts down the timer, keeps the District's plague tally and
-## pays the currencies (Pestilence on a first infection, Bones on a death).
-## When the Round ends it pauses the world; the director itself keeps running.
-## The Round ends on the timer or when the Lead Rat (group "lead_rat") dies.
-## At the end it builds `result` for Run.finish_round():
-## {pestilence, bones, reason ("timer" | "lead_rat_died" | "exterminator_beaten"),
-## colony_size, dead_houses (the `index` of every dead house in "houses")}.
-## M6: Exterminators (group "exterminator") and the terrier (group "terrier")
-## are never counted in population, Pestilence or Bones. When an Exterminator
-## emits `beaten`, the director pays EXTERMINATOR_BONES and ends the Round
-## with "exterminator_beaten".
-## Outcry: every counted death fills it by 1 / outcry_deaths (set by the
-## District from DistrictDef.outcry_deaths_in(Year)). Full, it emits
-## `outcry_full` once and the Spawner summons the Exterminator. It never drains.
-## Vigilance (M5): the in-Round difficulty the Spawner reads. It starts at the
-## Year's start_vigilance and rises by (1 + 0.1 * (Year - 1347)) per minute.
-## It reads as four named tiers (VIGILANCE_TIERS: Calm, Wary, Alarmed, Hunting);
+## Runs one Endless run: keeps the town's plague tally and pays the currencies
+## (Pestilence on a first infection, Bones on a death). When the run ends it
+## pauses the world; the director itself keeps running. The run ends when the
+## Lead Rat (group "lead_rat") dies or the Archangel is beaten (the reasons in
+## Run.config.end_reasons). At the end it builds `result` for
+## Run.finish_round(): {pestilence, bones, reason, colony_size, dead_houses
+## (the `index` of every dead house in "houses"), bounty, stats}.
+## Exterminators (group "exterminator") and the terrier (group "terrier") are
+## never counted in population, Pestilence or Bones. When an Exterminator
+## emits `beaten`, the director pays EXTERMINATOR_BONES.
+## Vigilance: the difficulty the Spawner reads, one step per minute. It reads
+## as four named tiers (VIGILANCE_TIERS: Calm, Wary, Alarmed, Hunting);
 ## `vigilance_tier_changed` fires when the tier changes.
-## UX pass: `payout(kind, amount, world_pos)` for every currency paid ("pestilence"
-## on a first infection, "bones" on a death, the Exterminator bounty as one big
+## `payout(kind, amount, world_pos)` for every currency paid ("pestilence" on a
+## first infection, "bones" on a death, the Exterminator bounty as one big
 ## "bones" payout at the boss) so the HUD can fly icons to the wallet;
 ## `bite_landed(target, chunk)` per Bite on a counted person or an Exterminator;
 ## `house_fallen(house)` when a house dies. It also tallies `bites`,
 ## `peak_colony`, `pups_born` and `houses_fallen`, which go with `elapsed`,
-## the infected / dead counts, the District Infection and the bounty into
-## result["stats"] (the results screen and Run.best_stats).
+## the infected / dead counts, the town's Infection and the bounty into
+## result["stats"] (the results screen).
 class_name RoundDirector
 extends Node
 
 const ModeConfig := preload("res://scripts/data/mode_config.gd")
 
 signal stats_changed
-signal round_ended(reason: String)       # "timer", "lead_rat_died" or "exterminator_beaten"
+signal round_ended(reason: String)       # one of Run.config.end_reasons
 signal vigilance_changed(v: float)
 signal vigilance_tier_changed(tier: int)
 ## "pestilence" or "bones"; world_pos is where it was earned.
 signal payout(kind: String, amount: int, world_pos: Vector3)
 signal bite_landed(target: Node3D, chunk: float)
 signal house_fallen(house: Node3D)
-## The Outcry filled: the Spawner summons the District's Exterminator.
-signal outcry_full
 
-const YEAR_TABLE := "res://data/year_table.tres"
-const START_YEAR := 1347
-## Bones paid for beating the District's Exterminator.
+## Bones paid for beating an Exterminator.
 const EXTERMINATOR_BONES := 10
 ## Vigilance tiers: the upper bound of each and its name (the last has none).
 const VIGILANCE_TIERS := [[0.5, "Calm"], [1.0, "Wary"], [2.0, "Alarmed"], [INF, "Hunting"]]
 
-## The Candle: a fixed length that only the Upgrade Tree extends (via
-## Run.stat("round_length")). Nothing during a Round adds time to it.
-@export var round_length := 75.0
-## Deaths that fill the Outcry this Round (the District sets it before _ready).
-@export var outcry_deaths := 12
-
-var time_left: float
 var pestilence := 0     # +1 per townsperson on first infection
 var bones := 0          # +1 per death
 var population := 0     # townsfolk registered this Round (indoors and outdoors)
@@ -61,9 +45,8 @@ var infected_count := 0 # currently infected (alive)
 var dead_count := 0     # dead anywhere, hidden indoor corpses included
 var end_reason := ""    # set when the Round ends
 var result := {}        # for Run.finish_round(); set when the Round ends
-var vigilance := 0.0    # start_vigilance at Round start, rises over the Round (uncapped)
-var elapsed := 0.0      # s of the Round played
-var start_vigilance := 0.0
+var vigilance := 0.0    # 0 at the start, one more each minute (uncapped)
+var elapsed := 0.0      # s of the run played
 var vigilance_tier := 0 # index into VIGILANCE_TIERS
 var bites := 0          # Bites landed on counted townsfolk and Exterminators
 var peak_colony := 0    # most Adults + Pups at once
@@ -73,9 +56,6 @@ var bounty := 0         # Bones paid for beating the Exterminator
 var scraps := 0         # Scraps the Lead Rat picked up
 var scrap_pestilence := 0  # of `pestilence`, what Scraps paid
 var scrap_bones := 0       # of `bones`, what Scraps paid
-var outcry := 0.0       # 0..1: deaths / outcry_deaths; 1 summons the Exterminator
-var outcry_count := 0   # counted deaths toward the Outcry
-var _outcry_sent := false
 
 var _registered := {}   # instance id -> true
 var _ended := false
@@ -85,22 +65,16 @@ var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound sign
 var _bites_for_spawn := 0
 
 
-var config: ModeConfig = preload("res://data/candle/config.tres")
-var _streaming_round := false
+var config: ModeConfig = preload("res://data/endless/config.tres")
 
 
 func _ready() -> void:
 	var run := get_node_or_null("/root/Run")
 	if run:
 		config = run.config
-		_streaming_round = run.mode == "endless"
-	if config.outcry_deaths > 0:
-		outcry_deaths = config.outcry_deaths
 	add_to_group("round_director")
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	time_left = round_length
-	start_vigilance = _year_start_vigilance()
-	vigilance = start_vigilance
+	vigilance = vigilance_at(0.0)
 	vigilance_tier = tier_of(vigilance)
 	get_tree().node_added.connect(_on_node_added)
 	_register_existing.call_deferred()
@@ -109,8 +83,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _ended or get_tree().paused:
 		return
-	if config.candle_seconds > 0:
-		time_left = maxf(0.0, time_left - delta)
 	elapsed += delta
 	vigilance = vigilance_at(elapsed)
 	if absf(vigilance - _vigilance_sent) >= 0.005:
@@ -121,15 +93,11 @@ func _process(delta: float) -> void:
 			vigilance_tier = tier
 			vigilance_tier_changed.emit(tier)
 	_track_colony()
-	if config.candle_seconds > 0 and time_left <= 0.0:
-		end_round("timer")
 
 
-## Vigilance after `t` seconds of this Round in the current Year.
+## Vigilance after `t` seconds of the run: one step per whole minute.
 func vigilance_at(t: float) -> float:
-	if not config.minute_intervals.is_empty():
-		return floorf(t / 60.0)
-	return start_vigilance + t / 60.0 * (1.0 + 0.1 * float(year() - START_YEAR))
+	return floorf(t / 60.0)
 
 
 ## The VIGILANCE_TIERS index for Vigilance `v`.
@@ -156,29 +124,6 @@ func _track_colony() -> void:
 		if _births_at_start < 0:
 			_births_at_start = b
 		pups_born = b - _births_at_start
-
-
-## Run.year, or 1347 without the Run autoload.
-func year() -> int:
-	var run := get_node_or_null("/root/Run")
-	var y: Variant = run.get("year") if run != null else null
-	return int(y) if (y is int or y is float) else START_YEAR
-
-
-## The Year's start_vigilance from the YearTable (0 if anything is missing).
-func _year_start_vigilance() -> float:
-	if not ResourceLoader.exists(YEAR_TABLE):
-		return 0.0
-	var table := load(YEAR_TABLE) as YearTable
-	var e := table.entry_for(year(), district_id()) if table != null else null
-	return e.start_vigilance if e != null else 0.0
-
-
-## Run.current_district, or "slums" without the Run autoload (or the field).
-func district_id() -> String:
-	var run := get_node_or_null("/root/Run")
-	var d: Variant = run.get("current_district") if run != null else null
-	return d if d is String and d != "" else "slums"
 
 
 ## Share of the registered population that is infected or dead, 0..1.
@@ -218,13 +163,9 @@ func end_round(reason: String) -> void:
 			"bites": bites,
 			"pups_born": pups_born,
 			"infection": district_infection(),
-			"outcry": outcry,
 			"scraps": scraps,
 			"scrap_pestilence": scrap_pestilence,
 			"scrap_bones": scrap_bones,
-			"outcry_count": outcry_count,
-			"outcry_deaths": outcry_deaths,
-			"exterminator_beaten": reason == "exterminator_beaten",
 		},
 	}
 	round_ended.emit(reason)
@@ -272,8 +213,7 @@ func register_townsperson(t: Node3D) -> void:
 	if inf == null:
 		return
 	_registered[id] = true
-	if _streaming_round:
-		t.tree_exiting.connect(_forget_person.bind(id), CONNECT_ONE_SHOT)
+	t.tree_exiting.connect(_forget_person.bind(id), CONNECT_ONE_SHOT)
 	population += 1
 	# Someone registered late may already be sick or dead.
 	if inf.is_dead():
@@ -313,8 +253,7 @@ func _watch_house(h: Node) -> void:
 	var key := Vector2i(h.get_instance_id(), 2)
 	if not _watched.has(key):
 		_watched[key] = true
-		if _streaming_round:
-			h.tree_exiting.connect(_forget_watched.bind(key), CONNECT_ONE_SHOT)
+		h.tree_exiting.connect(_forget_watched.bind(key), CONNECT_ONE_SHOT)
 		h.connect("house_died", _on_house_died.bind(h))
 
 
@@ -326,15 +265,14 @@ func _on_house_died(h: Node) -> void:
 	house_fallen.emit(h as Node3D)
 
 
-## Ends the Round with "exterminator_beaten" when this Exterminator emits `beaten`.
+## Pays the bounty when this Exterminator emits `beaten`.
 func _watch_exterminator(n: Node) -> void:
 	if n == null or not is_instance_valid(n) or not n.has_signal("beaten"):
 		return
 	var id := n.get_instance_id()
 	if not _watched.has(Vector2i(id, 0)):
 		_watched[Vector2i(id, 0)] = true
-		if _streaming_round:
-			n.tree_exiting.connect(_forget_exterminator.bind(id), CONNECT_ONE_SHOT)
+		n.tree_exiting.connect(_forget_exterminator.bind(id), CONNECT_ONE_SHOT)
 		n.connect("beaten", _on_exterminator_beaten.bind(n))
 	# Bites on the boss count too (it is never registered as a townsperson).
 	var inf := n.get_node_or_null("Infection")
@@ -350,11 +288,10 @@ func _on_exterminator_beaten(n: Node = null) -> void:
 	bounty += EXTERMINATOR_BONES
 	stats_changed.emit()
 	payout.emit("bones", EXTERMINATOR_BONES, _where(n as Node3D))
-	end_round("exterminator_beaten")
 
 
 ## Debug (--results-test): ends the Round with `reason` as if it happened;
-## "exterminator_beaten" pays the bounty at the boss (or the Lead Rat).
+## "exterminator_beaten" only pays the bounty at the boss (or the Lead Rat).
 func debug_end(reason: String) -> void:
 	if reason == "exterminator_beaten":
 		var b: Node = get_tree().get_first_node_in_group("exterminator")
@@ -406,7 +343,6 @@ func _on_died(t: Node3D) -> void:
 	bones += gain
 	dead_count += 1
 	infected_count = maxi(0, infected_count - 1)
-	add_outcry(1)
 	stats_changed.emit()
 	payout.emit("bones", gain, _where(t))
 
@@ -425,17 +361,6 @@ func add_scrap(p: int, b: int, pos: Vector3) -> void:
 		bones += b
 		payout.emit("bones", b, pos)
 	stats_changed.emit()
-
-
-## Adds `n` deaths to the Outcry; emits outcry_full the first time it fills.
-func add_outcry(n: int) -> void:
-	if _ended or config.exterminator_period > 0.0:
-		return
-	outcry_count += n
-	outcry = clampf(float(outcry_count) / float(maxi(1, outcry_deaths)), 0.0, 1.0)
-	if outcry >= 1.0 and not _outcry_sent:
-		_outcry_sent = true
-		outcry_full.emit()
 
 
 func _on_bitten(chunk: float, t: Node3D) -> void:
