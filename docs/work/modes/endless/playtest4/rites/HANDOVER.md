@@ -64,6 +64,15 @@ In the first film the sacrificial line merged into the black mass of followers. 
 
 The first minute-20 stress run jumped past every Church arrival and both Exterminator hunts. With all four Church bosses still fighting, 998 rats on the HUD at the finish and a Crowd peak of 446, the 24 s sample measured 18.76 fps and 105.18 ms frame p95. The runner exited 0 in 167.71 s including the queue. The street-only course holds those scheduled bosses, matching the prior street benchmark's setup.
 
+Two independent boss-free runs began at minute 20 with active site quests and no hands. Both finished with 999 followers. Each measured 24 seconds starting 12 seconds into the course, while the camera widened and the town streamed. Together they presented 2,636 frames at 54.87 fps. Both missed 90 fps.
+
+| Minute-20 course | Frames | FPS | Frame p95 | GPU p95 | Crowd mean / peak | Runner time including queue |
+|---|---:|---:|---:|---:|---:|---:|
+| First | 1,343 | 55.90 | 31.71 ms | 7.05 ms | 438 / 452 | 420.22 s |
+| Repeat | 1,293 | 53.85 | 33.49 ms | 6.68 ms | 438 / 446 | 48.26 s |
+
+Use the hidden rendered Endless runner at `-Resolution 1920x1080` with `--endless-probe --god --uncapped --course=90,180,270,0 --repeatable --seed=43 --full-crowd --crowd-gates --church-rats=999 --start-at=1200 --profile-1080 --fixed-kit --street-only --profile-from=1212 --limit=1236`. The updated probe passed all 38 smoke checks with a 40 s execution budget.
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.
@@ -71,7 +80,7 @@ The first minute-20 stress run jumped past every Church arrival and both Extermi
 - `contact.gd` and `crowd.gd` guard their direct rank displacement. `church/inquisitor.gd` checks protected travel both at chain capture and during a haul.
 - `round.gd` stains a fallen Landmark immediately. The site owns the family pull, reroll and hand on collection. The ordinary hand queue honours its quiet period.
 - `picker_emblems.gd` accepts a reference to an existing emblem for a leaf. `vfx_areas.gd` reserves visible batch slots for held marks on the Endless page.
-- `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, and respects fixed hands.
+- `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, respects fixed hands and can hold scheduled hunts during street timing.
 
 The site state, reward collection and quest UI live in `rites.gd` and `rite_marks.gd`. The moves and their two matching Perks live in `movement.gd`.
 
