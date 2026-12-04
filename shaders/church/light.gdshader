@@ -160,7 +160,8 @@ void fragment() {
 	float dot_m = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	// Over rats and what else is low it lies as it does on the stones, or its edges crumble.
 	vec2 w = world.y < 1.3 ? (world - down * (world.y / down.y)).xz : world.xz;
-	if (slab_reach > 0.0 && world.y > 1.2 && abs(dot(world, slab.xyz) - slab.w) < 3.2 && abs(world.x - slab_at.x) < slab_reach) {
+	// It is drawn lifted towards the eye (cast.gd `cut`), over the highest roof.
+	if (slab_reach > 0.0 && world.y > 9.0 && dot(world, slab.xyz) - slab.w > 6.0 && abs(world.x - slab_at.x) < slab_reach) {
 		discard;
 	}
 	vec3 scene = texture(screen_texture, SCREEN_UV).rgb;
@@ -208,7 +209,7 @@ void fragment() {
 			float long = strokes(e * 0.5 + 0.25, floor(wrap * 0.5), 21.0, 0.40, i);
 			ground = step(-d, deep * 0.95 * long * (0.15 + 0.85 * fill));
 		} else {
-			ground = hatch(vec2(w.x * 0.88 + w.y * 0.47, w.y * 0.88 - w.x * 0.47), kind == JUDGE ? 2.6 : 1.5, thick, 5.0);
+			ground = hatch(vec2(w.x * 0.88 + w.y * 0.47, w.y * 0.88 - w.x * 0.47), kind == JUDGE ? 3.4 : 1.7, thick * (kind == JUDGE ? 1.8 : 1.4), 5.0);
 		}
 		ground *= step(d, -line * 0.5);
 		float core = 0.0;
