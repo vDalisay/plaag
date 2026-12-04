@@ -1,5 +1,7 @@
 # Ink model contract
 
+> **Note (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). What this contract says about the removed Candle game (Districts, Rounds, Years, the Outcry and Decay) is history; the rest still describes the code.
+
 The rules a 3D model must follow so the engine draws it in the concept-sheet style
 (`docs/concept/`, decision in `docs/adr/0002-concept-sheet-art-direction.md`). The engine adds the
 outer ink contour, the hatched shading and cast shadows, and the paper. The model supplies **shape,

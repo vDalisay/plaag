@@ -17,79 +17,42 @@ gets the style for free. The demo scene builds a town square out of primitive
 meshes ([scripts/demo_town.gd](scripts/demo_town.gd) lays it out, the props
 come from [scripts/town_props.gd](scripts/town_props.gd)); swap in real models later.
 
-## The game prototype
+## The game
 
-Plaag is a plague incremental: you are a rat Colony spreading the Black Death
-through a medieval city in short Rounds, with an Upgrade Tree between them.
-Design: [docs/game_concept.md](docs/game_concept.md) · terms:
-[GLOSSARY.md](GLOSSARY.md) · build plan and per-milestone contracts:
-[docs/prototype_build_plan.md](docs/prototype_build_plan.md), `docs/dev/`.
+Plaag is a plague roguelite with one game, Endless: you are a rat Colony
+spreading the Black Death through a medieval town that never ends, growing a
+build from Perks until the Lead Rat dies, with lasting upgrades bought with
+Bones in the Nest between runs. Terms: [GLOSSARY.md](GLOSSARY.md) · decisions:
+`docs/adr/` (the Candle and Prospect games were removed, see
+[docs/adr/0007-plaag-is-one-game.md](docs/adr/0007-plaag-is-one-game.md); the
+last version with them is the git tag `pre-one-game-removal`).
 
-Press Play: the main scene is the title screen ([scenes/ui/title.tscn](scenes/ui/title.tscn)),
-with Continue, New Plague, Settings and Quit. The loop is **Round → results →
-Upgrade Tree → Scroll Map → Round**. Esc / P / Start pauses a Round. The pause
-menu has Settings, End the Round and Quit to Title, plus a sheet of your
-Colony's stats.
+Press Play (or run `playgame.bat`): the main scene is the title screen
+([scenes/ui/title.tscn](scenes/ui/title.tscn)) with Play, The Nest, Settings
+and Quit. The loop is **title → run → results → Nest → run**. Esc / P / Start
+opens the gnawed pause menu: Resume, Settings, End the run and Quit.
 
 The shared UI look lives in [scripts/ui/ui_kit.gd](scripts/ui/ui_kit.gd):
 palette, fonts, buttons and input prompts that switch between keyboard and
 gamepad glyphs. Player settings (screen shake, damage numbers, reduce motion,
 effects, HUD size, fullscreen) are kept in `user://plaag_settings.cfg`, apart
-from the Run save. The UX pass is specified in
-[docs/dev/ux_contract.md](docs/dev/ux_contract.md).
+from the Run save (`user://plaag_endless.cfg`).
 
-Every event in a Round has a hand-drawn effect, from `scripts/vfx/`:
-- Bites spray red droplets.
-- The very sick draw flies and cough.
-- Rat deaths leave ink splats.
-- Stomps crack the ground.
-- A fallen house gets a red plague cross on its door.
+Every event in a run has a hand-drawn effect, from `scripts/vfx/`; see
+[docs/dev/vfx_contract.md](docs/dev/vfx_contract.md). All effects are pooled
+opaque geometry, so the page inks them. The Effects setting (Full / Reduced)
+halves them.
 
-The world is dressed and kept alive by `scripts/world/`:
-- ground clutter, damaged or slate roofs, chimney smoke;
-- crows that scatter;
-- laundry and swinging signs;
-- a rust stain creeping in from the page edges as the District's Infection rises.
-
-All effects are pooled opaque geometry, so the parchment shader inks them. The
-Effects setting (Full / Reduced) halves them. See
-[docs/dev/vfx_contract.md](docs/dev/vfx_contract.md).
-
-| Action | Keyboard + mouse | Gamepad |
-| --- | --- | --- |
-| Move the Lead Rat | WASD / arrows | Left stick |
-| Bite | automatic | automatic |
-| Hide (once unlocked) | walk into a house door | walk into a door |
-| Raid (once unlocked) | click a house | A (nearest house) |
-| Continue / buy / begin | click, Enter | A |
-
-Any District flag below skips the title and goes straight into a Round
-(`--title` forces the title). Useful flags (after `--`): `--fresh` wipes the save, `--dev` unlocks Hide,
-Raid, Fleas and Contagion and enables R to restart, `--year=<n>` plays a Year
-without saving it, `--district=merchant`, `--stage=<0..2>`,
-`--start-colony=<n>`, `--god`, `--bot` (the Lead Rat plays itself),
-`--force-exterminator`, `--perf`, `--screenshot=<png>`.
-
-UI test flags:
-- `--results-test=<timer|lead_rat_died|exterminator_beaten>` ends the Round after 6 s.
-- `--pause-test` opens the pause menu.
-- `--toast-test` shows every toast.
-- `--pad` shows gamepad prompts.
-- `--reduce-motion` and `--no-numbers` override those settings for the session.
-- On the Upgrade Tree: `--dev-hover=<id>` and `--dev-zoom=<z>`.
-- On the title: `--settings-test`.
-
-Effects and world test flags:
-- `--vfx-test` plays every effect around the Lead Rat in a loop.
-- `--vfx-grid` shows them all at once.
-- `--no-vfx` turns them off.
-- `--effects=reduced` uses the Reduced setting.
-- `--stain=<0..1>` fixes the plague stain.
-- `--ambient-test` puts crows by the Lead Rat and scatters them.
-
-The full list is in the headers of
-[scripts/game/district.gd](scripts/game/district.gd) and the UI scripts.
-
+Any round flag skips the title and goes straight into a run (`--title` forces
+the title). Useful flags (after `--`): `--fresh` wipes the save, `--dev`
+unlocks Hide, Raid, Fleas, Contagion and Miasma and enables R to restart,
+`--seed=<n>`, `--stage=<0..2>`, `--start-colony=<n>`, `--god`, `--bot` (the
+Lead Rat plays itself), `--perf`, `--screenshot=<png>`; HUD flags
+`--results-test=<reason>`, `--pause-test`, `--toast-test`, `--pad`,
+`--reduce-motion`, `--no-numbers`. The full list is in the headers of
+[scripts/game/district.gd](scripts/game/district.gd),
+[scripts/ui/hud.gd](scripts/ui/hud.gd) and the Endless probe. Checks and
+films run through `tests/run_tests.ps1` (see [docs/testing.md](docs/testing.md)).
 ## Running the style demo
 
 The original style test is [scenes/main.tscn](scenes/main.tscn). Open it in
@@ -174,10 +137,8 @@ All knobs are shader uniforms, grouped in the inspector:
 * **Plague** — `plague_stain` (0..1) creeps a rust-brown wash in from the
   screen edges with an ink tide line (one fbm sample, skipped at 0);
   `plague_stain_color` sets its tint, and it multiplies, so blue and green
-  washes keep their hue. In a District it follows the Round Director's district
-  infection (`--stain=<0..1>` forces it). `glow_lift` (0..1) lifts lit amber
-  windows and lanterns towards warm paper so they read as light; the District
-  sets it to 0.8.
+  washes keep their hue. `glow_lift` (0..1) lifts lit amber windows and
+  lanterns towards warm paper so they read as light.
 
 Line width and hatch spacing are in screen pixels, so they stay the same size
 on screen regardless of zoom. If you render at a different resolution scale,

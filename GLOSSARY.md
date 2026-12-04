@@ -1,6 +1,6 @@
 # Plaag
 
-A plague incremental: you play a rat colony spreading the Black Death through a medieval city, in short rounds with upgrades in between.
+A plague roguelite: you play a rat colony spreading the Black Death through a medieval town that never ends, one **Run** at a time, with lasting upgrades in the **Nest** between Runs. Plaag is one game, **Endless**.
 
 ## Language
 
@@ -11,7 +11,7 @@ The single rat the player steers directly. The rest of the Colony follows it.
 _Avoid_: Player rat, hero, avatar
 
 **Colony**:
-All of the player's rats, the Lead Rat included. Each Round it starts as a small pack and grows from kills.
+All of the player's rats, the Lead Rat included. Each **Run** it starts as a small pack and grows from kills.
 _Avoid_: Swarm, horde, pack
 
 **Adult**:
@@ -23,7 +23,7 @@ A young rat born when an Adult Feeds. It travels with the Colony but doesn't fig
 _Avoid_: Baby rat, small rat, spawn
 
 **Feed**:
-A rat eating a corpse to produce a **Pup**. At first only the **Lead Rat** Feeds, and only by standing still on the corpse; the **Upgrade Tree** lets it Feed just by touching one, and later lets the rest of the **Colony** Feed too.
+A rat eating a corpse to produce a **Pup**. The **Lead Rat** Feeds by standing still on the corpse, or tears a mouthful off one it runs over.
 _Avoid_: Eat, consume, raise
 
 **Mature**:
@@ -31,7 +31,7 @@ A Pup becoming an Adult once its maturity time runs out.
 _Avoid_: Grow up, level up
 
 **Bite**:
-An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite, except in **Endless**, where its own teeth cut a swipe in front of it.
+An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite; its own teeth cut a swipe in front of it instead.
 _Avoid_: Attack, hit
 
 **Follow**:
@@ -43,7 +43,7 @@ The **Colony** leaving its **Follow** to hunt and swarm the townsfolk around the
 _Avoid_: Charge, attack mode, offensive stance
 
 **Miasma**:
-The **Lead Rat**'s own attack, unlocked on the **Upgrade Tree**: a ring of **Infection** that pulses outward from the Lead Rat and hits everyone it reaches.
+The **Lead Rat**'s own attack, unlocked as an upgrade: a ring of **Infection** that pulses outward from the Lead Rat and hits everyone it reaches.
 _Avoid_: Aura, plague aura, Lead attack
 
 ### Plague
@@ -67,20 +67,12 @@ How frightened a townsperson is, based on how many rats are near them. It has th
 _Avoid_: Panic, morale
 
 **Vigilance**:
-How alert and organised the town is during a Round. It rises with time in the Round and starts higher in later Years. The higher it is, the more often the strongest townsfolk spawn.
+How alert and organised the town is during a **Run**. It rises with time in the Run. The higher it is, the more often the strongest townsfolk spawn.
 _Avoid_: Alarm, difficulty, threat
 
 **Exterminator**:
-A boss who appears when the **Outcry** fills and tries to wipe out the plague. Its Infection must reach 100% to end the Round and unlock the next District.
+A boss who comes for the **Colony** every few minutes of a **Run**, at a **Square**, and tries to wipe out the plague. Its Infection must reach 100% to beat it.
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
-
-**Outcry**:
-The town's alarm during a Round, shown as a bar that fills as people die. When it is full, the **Exterminator** arrives. How far you fill it is the main sign of how much stronger you have become.
-_Avoid_: Boss bar, alarm, Tocsin, Vigilance
-
-**Decay**:
-How far the District has rotted during a Round. It follows the **Outcry**: the page itself ages, as the parchment browns and stains, the ink bleeds, the colours fade, mist rises and crows gather. Every Round starts without it.
-_Avoid_: Corruption, gloom, plague stain
 
 **Infection**:
 A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it shows as dark ink blotches spreading over them; the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
@@ -98,12 +90,8 @@ _Avoid_: Body, dead townsperson
 A winding sheet sewn shut round a body, knotted over the head and stuffed with rats, whose tails and red eyes come out at the seams. Shrouds dance, ring and are hurled for the Colony in Endless; a Shroud that is struck or lands bursts, and its rats run out of the sheet. Death himself is the great Shroud with the scythe. Nothing in Plaag is drawn as a bare skeleton.
 _Avoid_: Skeleton, zombie, ghost, mummy
 
-**Hygiene**:
-A District-wide trait that makes people there harder to infect.
-_Avoid_: Cleanliness
-
 **Guard**:
-A townsperson who attacks rats whatever their Fear. Found in richer Districts.
+A townsperson who attacks rats whatever their Fear.
 _Avoid_: Soldier, watchman
 
 ### Currencies
@@ -113,7 +101,7 @@ The common currency, paid once when a person first becomes infected.
 _Avoid_: Points, infection currency
 
 **Scraps**:
-Small items lying in a District's streets that the **Lead Rat** picks up for a little **Pestilence** or **Bones**. They are worth the most early on, before kills pay well.
+Small items lying in the streets that the **Lead Rat** picks up for a little **Pestilence** or **Bones**. They are worth the most early on, before kills pay well.
 _Avoid_: Pickups, loot, drops, Gleanings
 
 **Bones**:
@@ -122,33 +110,13 @@ _Avoid_: Souls, death currency
 
 ### Structure
 
-**District**:
-One area of the city, played one Round at a time. Each District has its own Exterminator, who must be beaten to unlock the next District.
-_Avoid_: Level, zone, area
-
-**Scroll Map**:
-The parchment map of the city shown between Rounds. Here you pick a District; beaten Districts are inked over, and the houses killed in your best Round are crossed out.
-_Avoid_: World map, level select
-
-**Year**:
-The city's point in time, shared by every District, which advances by one the first time each District's **Exterminator** is beaten; beating it again later does not move the Year. The Year decides which kinds of townsfolk exist. Each Year, townsfolk are better equipped and cleaner, and the city looks more developed. There is no deadline.
-_Avoid_: Era, age, turn
-
-**Carry-over**:
-The share of the previous Round's final Colony size that the next Round starts with. It is 0% by default and raised through the Upgrade Tree.
-_Avoid_: Persistence, legacy
-
-**Upgrade Tree**:
-The branching set of permanent upgrades, drawn on parchment, that you buy between Rounds.
-_Avoid_: Skill tree, shop
-
-**Round**:
-One stretch of play in a District. It ends when the **Candle** burns out, the Lead Rat dies, or the **Exterminator** is beaten. The District's layout stays the same every Round, but who and what is in it changes each time.
-_Avoid_: Run, wave, level
-
 **Endless**:
-A prototype mode in which the **Lead Rat** wanders a town that never ends, and the **Colony** grows a build from random upgrades until the Lead Rat dies. It is played beside the standard game for comparison.
-_Avoid_: Survivors mode, infinite mode, Wander
+The game: the **Lead Rat** wanders a town that never ends, and the **Colony** grows a build from **Perks** until the Lead Rat dies or the **Archangel** is beaten. It is Plaag's only game.
+_Avoid_: Survivors mode, infinite mode, Wander, mode
+
+**Run**:
+One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet and the **Nest** last from one Run to the next.
+_Avoid_: Round, level, wave
 
 **Blight**:
 The meter in **Endless** that fills with Pestilence, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
@@ -167,7 +135,7 @@ A named ability awakened for the rest of an **Endless** run by fully stacking on
 _Avoid_: Fusion, recipe upgrade
 
 **Abomination**:
-The first compatible pair of **Evolutions** transforms the **Colony** for the rest of an **Endless** Round. Each Round can awaken one Abomination. It grows with every death after it wakes and takes a further form at set counts.
+The first compatible pair of **Evolutions** transforms the **Colony** for the rest of an **Endless** **Run**. Each Run can awaken one Abomination. It grows with every death after it wakes and takes a further form at set counts.
 
 **Plague Ship**:
 The **Abomination** of the Open Grave and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
@@ -331,10 +299,23 @@ _Avoid_: Challenge, kill rush
 **Movement ability**:
 The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap.
 _Avoid_: Dash, skill, active
+
 **Nest**:
 The rats' warren under the city, where Bones buy lasting upgrades between **Endless** runs. Each upgrade is a chamber that fills as it is bought.
 _Avoid_: Shop, meta menu, hub
 
-**Candle**:
-The Round's timer, which burns down at a fixed rate. In **Endless** it is the wait for the next **Exterminator**, and Endless does not show it: it runs unseen and the announcement tells of the arrival. Only the **Upgrade Tree** makes it last longer; nothing that happens during a Round adds time to it.
-_Avoid_: Timer, clock, bell, wax
+## Retired
+
+Words of the games Plaag no longer has. They stay here so older notes can be read; none of them names anything in **Endless**.
+
+- **Candle**: the removed timed game, and the timer of its Rounds.
+- **Round**: one stretch of play in a District of the Candle game; in Endless say **Run**.
+- **District**: one fixed area of the city in the Candle game, with its own Exterminator.
+- **Scroll Map**: the Candle game's map of the Districts between Rounds.
+- **Upgrade Tree**: the Candle game's permanent upgrades; the **Nest** holds lasting upgrades now.
+- **Year**: the Candle game's point in time, which made townsfolk stronger as Districts fell.
+- **Outcry**: the Candle game's alarm bar that summoned the Exterminator.
+- **Decay**: the ageing of the page as the Outcry filled.
+- **Carry-over**: the share of the last Round's Colony the next Round started with.
+- **Hygiene**: a District trait that made people harder to infect.
+- **Prospect**: the removed game of very short Rounds and a large upgrade tree.

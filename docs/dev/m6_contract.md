@@ -1,5 +1,7 @@
 # M6 integration contract (Exterminators + the Merchant quarter)
 
+> **Superseded (2026-12-04).** Plaag is one game, Endless (docs/adr/0007). This document describes the removed Candle game (Districts, Rounds, the Candle, Years, the Outcry, the Upgrade Tree and the Scroll Map) and is kept as history; the last code with it is the git tag `pre-one-game-removal`.
+
 This builds on the M1–M5 contracts in `docs/dev/`, which all still hold. Terms are defined in `GLOSSARY.md`.
 M6 also takes the **Merchant quarter District** from M7, so M7 is left with the Scroll Map, the Year visuals, Fleas and Contagion.
 
