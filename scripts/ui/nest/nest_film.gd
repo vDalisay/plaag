@@ -191,6 +191,8 @@ func _film() -> void:
 	var t0 := Time.get_ticks_msec()
 	while (get_tree().current_scene == null or get_tree().current_scene.scene_file_path == NEST) and Time.get_ticks_msec() - t0 < 10000:
 		await get_tree().process_frame
-	await _wait(3.0)
+	await _wait(2.0)
 	await _expose("nest_60_run")
+	await _wait(5.0)
+	await _expose("nest_61_run_later")
 	_say("Play opens the Endless round", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.config.round_scene)

@@ -25,7 +25,7 @@ func _process(delta: float) -> void:
 	if shown < _last - 0.0001:
 		_back = true
 	_last = shown
-	if _busy or _t < 3.0:
+	if _busy or _t < 3.0 or _next >= MARKS.size():
 		return
 	if _t > GIVE_UP:
 		print("DRAIN_FILM ok=false (the toll did not reach %d)" % MARKS[_next])
