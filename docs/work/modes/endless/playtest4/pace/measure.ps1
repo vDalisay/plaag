@@ -49,13 +49,13 @@ try {
     }
     $startLine=$lines -match '^PACE_START '
     if(!$startLine -or !($lines -match '^PACE_WALK ')){throw "No walk result in $folder"}
-    $results=@($lines -match '^PACE_WALK ')
-    if($results.Count -ne $Cases.Count){throw "Missing matrix rows $($results.Count) of $($Cases.Count)"}
+    $walks=@($lines -match '^PACE_WALK ')
+    if($walks.Count -ne $Cases.Count){throw "Missing matrix rows $($walks.Count) of $($Cases.Count)"}
     $allSamples=@(Receive-Job $watch)
-    for($idx=0;$idx -lt $results.Count;$idx++){
+    for($idx=0;$idx -lt $walks.Count;$idx++){
         $startSeconds=[double]($startLine[$idx].Split(' ')[1])
         $engineId=[int]($startLine[$idx].Split('=')[-1])
-        $row="$(@($results)[$idx])".Substring(10) | ConvertFrom-Json
+        $row=$walks[$idx].Substring(10) | ConvertFrom-Json
         $samples=$allSamples | Where-Object { $_.at -ge $startSeconds -and $_.start -le $row.end }
         $cpu=@{}
         $sampleTime=0
