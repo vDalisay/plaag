@@ -553,8 +553,8 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 func _clear_of_corners(tip: Vector2) -> Vector2:
 	var u := size.y
 	# In Endless the health mark and its figure stand in the first.
-	var wide := 0.27 if Run.mode == "endless" else 0.24
-	var tall := 0.17 if Run.mode == "endless" else 0.36
+	var wide := 0.41 if Run.mode == "endless" else 0.24
+	var tall := 0.36
 	for zone: Rect2 in [Rect2(0, 0, wide * u, tall * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
 		if zone.has_point(tip):
 			var left := zone.position.x <= 0.0

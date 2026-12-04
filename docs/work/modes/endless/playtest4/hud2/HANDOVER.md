@@ -69,3 +69,8 @@ The best five: `before_after_1080.jpg`, `top_720.jpg`, `corner_1080.jpg`, `hud_3
 - `round.gd` is untouched; it still feeds `meter.gd` the same way.
 
 Docs updated: `GLOSSARY.md` (Candle, Blight), `docs/guidance/woodcut-animation.md` (the health row and a new Blight tail row) and `.claude/skills/woodcut-art/ui.md` (the health icon lesson).
+
+## Afterwards: the detailed jaw back
+
+The user (2026-12-04): "i dont like the new health icon version. just use the previous detailed one for now". health_jaw.gd, health_parts.gd and hud_health.gd are back as they were at the playtest 4 merge (make() takes no flag); the corner zones in world_overlay.gd and rite_marks.gd are the large ones again; Blight's tail starts at 272 units, clear of the jaw and its figure. The icon cut stays in git history and in src/icon.py. detailed_1080.jpg, detailed_3440.jpg.
+

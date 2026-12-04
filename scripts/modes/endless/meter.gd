@@ -12,7 +12,7 @@ const FPS := 12.0
 ## The tail's middle, from the top of the page.
 const MIDDLE := 20.0
 ## Where the root lies, clear of the health mark and its whiskers.
-const LEFT := 142.0
+const LEFT := 272.0
 ## The number's right edge, from the page's right.
 const RIGHT := 18.0
 ## Thickness at the root and where a full tail would end.

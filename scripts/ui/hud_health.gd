@@ -1,6 +1,7 @@
-## The Lead Rat's health, cut in the upper left of the page, and its figure. The mark
-## (health_jaw.gd) is a puppet of cut parts (health_parts.gd), each printed once on
-## another thread; _pose() places them, a drawing at a time, 12 a second.
+## The Lead Rat's health, cut in the upper left of the page, and its figure: what every
+## cut of it shares. A mark is a puppet of cut parts (health_parts.gd), each printed once
+## on another thread; _pose() places them, a drawing at a time, 12 a second.
+## The detailed jaw (health_jaw.gd), by the user's word (2026-12-04) over the icon cut.
 extends Control
 
 const Parts := preload("res://scripts/ui/health_parts.gd")
@@ -9,8 +10,8 @@ const JAW := "res://scripts/ui/health_jaw.gd"
 
 const UNIT := 2.0 / 3.0
 const FPS := 12.0
-const PAD := 5.0
-const RIM := 4.0
+const PAD := 4.0
+const RIM := 2.7
 const STRUCK := 0.75            # seconds
 const FALL := 0.75
 ## Along the blow, a drawing each.
@@ -31,11 +32,6 @@ var origin := Vector2.ZERO
 var middle := Vector2(118, 107)
 var reach := Vector2(90, 80)
 var cracks := false
-## Which of the three gashes are cut at a blow.
-var gashes := [0, 1, 2]
-## The figure's digits, in the page's units per glyph unit over UNIT.
-var figure_big := 1.9
-var figure_small := 0.92
 
 var _shown := -1.0
 var _most := -1.0
@@ -153,8 +149,8 @@ func _pose() -> void:
 
 func _figure(at: Vector2, _s: float) -> void:
 	# The figure keeps one size on the page, whatever the block has grown to.
-	var big := UNIT * figure_big * (1.0 if calm() or _beat() != 0 else 1.13)
-	var small := UNIT * figure_small
+	var big := UNIT * (1.9 if calm() or _beat() != 0 else 2.15)
+	var small := UNIT * 0.92
 	var w := Woodcut.number(self, _now(), at, big)
 	Woodcut.number(self, _of(), at + Vector2(w + 5.0 * UNIT, 30.0 * (big - small) - 0.5), small)
 
@@ -278,7 +274,7 @@ func _crack_path(wide: float) -> String:
 	var d := -from
 	var n := d.orthogonal()
 	var out := ""
-	for i: int in gashes:
+	for i in 3:
 		var side: float = [-0.34, -0.02, 0.30][i] + 0.10 * (_rand(i, 3.0 + _blows) - 0.5)
 		var a := middle + (from * (0.86 + 0.16 * _rand(i, 5.0 + _blows)) + n * side) * reach
 		var b := a + d * reach * (float([1.05, 1.50, 0.80][i]) + 0.2 * _rand(i, 7.0 + _blows)) + n * side * 14.0
