@@ -270,7 +270,7 @@ func _process(delta: float) -> void:
 		return
 	if director.elapsed < choice_after:
 		return
-	if requests.size() and (director.elapsed >= quiet_until or rites.reward_due()):
+	if requests.size() and director.elapsed >= quiet_until:
 		var about: PackedStringArray = (requests.pop_front() as String).split(":")
 		current_offer = about[0]
 		offer_about = about[1] if about.size() > 1 else ""
@@ -325,14 +325,11 @@ func _reserve(heading: Vector3) -> void:
 
 
 ## A Landmark's keepers are dead: the street round it goes with them.
-func landmark_fell(cell: Vector2i, family: String) -> void:
+func landmark_fell(cell: Vector2i) -> void:
 	fallen[cell] = true
 	unvisited.erase(cell)
 	if chunks.has(cell):
 		_stain(chunks[cell], true)
-	lean.pull(family, LANDMARK_PULL)
-	rerolls += 1
-	requests.append("Landmark:" + family)
 
 
 const LANDMARK_PULL := 1.30
@@ -745,8 +742,6 @@ func _bring_down(chunk: Chunk) -> void:
 			effects.arms.titan.break_house(lot.house, true)
 	if DisplayServer.get_name() == "headless":
 		return
-	plates.landmark(rites.family_at(chunk.coordinate))
-	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2)
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", chunk.origin, Vector3.ZERO, 15.0)
 

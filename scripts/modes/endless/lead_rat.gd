@@ -6,6 +6,7 @@ var bulk := 1.0
 ## How much wider the page has to be for it; the camera reads this.
 var girth := 1.0
 var swallowed := 0.0
+var movement: RefCounted
 var glutton: RefCounted
 var leap_velocity := Vector3.ZERO
 var leap_left := 0.0
@@ -83,6 +84,8 @@ func set_bulk(value: float) -> void:
 func _physics_process(delta: float) -> void:
 	quiet_time = 0.0 if surging or Input.is_action_pressed("surge") else minf(2.0, quiet_time + delta)
 	burst_left = maxf(0.0, burst_left - delta)
+	if movement and movement.step(delta):
+		return
 	var multiplier := pace * street_pace()
 	max_speed *= multiplier
 	super(delta)
@@ -116,6 +119,8 @@ var wound_origin := Vector3.INF
 var wound_cause := ""
 
 func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
+	if movement and movement.untouchable():
+		return
 	if leap_left > 0.0 or god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
 		return
 	if glutton and glutton.padded():
@@ -130,3 +135,8 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 	# Endless has no Hide. The shared bot otherwise suppresses Surge after a low-health hit.
 	if bot_mode:
 		_bot_want_hide = false
+
+
+func knockback(from: Vector3, strength: float) -> void:
+	if movement == null or not movement.untouchable():
+		super(from, strength)

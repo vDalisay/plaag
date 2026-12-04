@@ -407,7 +407,9 @@ func _aim(p: Vector3) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
 	for s: RefCounted in rites.sites:
-		if s.away or not s.state in ["stands", "lit"] or tired.get(s, 0.0) > 25.0:
+		if s.state == "reward":
+			return s.prize
+		if s.away or s.state != "stands" or tired.get(s, 0.0) > 25.0:
 			continue
 		if s.kind == "altar" and (game._colony.adult_count < rites.cost() or rites.Forsaking.givable(game).is_empty()):
 			continue
@@ -578,12 +580,12 @@ func _process(delta: float) -> void:
 		var wants_redraw := threshold > 0 and best < threshold
 		if build == "scattered":
 			wants_redraw = not hand.is_empty() and hand.all(func(card): return game.stacks.has(card.id))
-		if wants_redraw and game.rerolls > 0:
+		if wants_redraw and game.rerolls > 0 and not game.picker.reroll.disabled:
 			game._reroll()
 			spent_rerolls += 1
 			choice_wait = 0.0
 			return
-		game.picker.select("" if best < 0 and not plan.is_empty() and game.skips > 0 else pick)
+		game.picker.select("" if best < 0 and not plan.is_empty() and not game.picker.skip.disabled else pick)
 		return
 	choice_wait = 0
 	if previous and d.elapsed > measure_from and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
@@ -690,6 +692,10 @@ func _process(delta: float) -> void:
 	var p: Vector3 = game._rat.position
 	var dir := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * sin(d.elapsed / 7))
 	var aim := _aim(p)
+	if _waits_at(p) and near_site.kind == "altar":
+		Input.action_press("door")
+	else:
+		Input.action_release("door")
 	if aim.is_finite():
 		var offset: Vector3 = aim - p
 		if destination != aim:

@@ -257,6 +257,8 @@ func _run(s: Sheet, dt: float) -> void:
 		shown += 1
 		i += 1
 	if s == _marks:
+		if not _held.is_empty() and EnemyInk.on:
+			shown = mini(shown, maxi(0, s.cap - _held.size()))
 		for h in _held:
 			if shown < s.cap:
 				_write(s, shown, h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], 0.0, 0.5, 0.3, h[3])

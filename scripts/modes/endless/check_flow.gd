@@ -42,6 +42,7 @@ func _ready() -> void:
 
 func revisit() -> void:
 	scene._rat.god_mode = true
+	scene.next_hand = INF  # Keeper kills feed Blight. Observe only the Landmark collection here.
 	scene._reserve(Vector3.RIGHT)
 	var cell: Vector2i = scene.unvisited.keys()[0]
 	var center := Vector3(cell.x, 0, cell.y) * 28.0
@@ -50,6 +51,9 @@ func revisit() -> void:
 	scene._rat.position = center + Vector3(0, 0, 7)
 	await wait_seconds(7)
 	check(scene.chunks.has(cell) and scene.chunks[cell].kind == kind, "Reserved chunk loaded")
+	var site: RefCounted = scene.rites.sites[0]
+	scene._rat.position = site.at + Vector3.BACK * 4
+	await wait_seconds(2.4)
 	var rerolls: int = scene.rerolls
 	var keepers := []
 	for p in scene.crowd.people:
@@ -61,6 +65,11 @@ func revisit() -> void:
 		p.infection.catch_plague(0.0, 100000.0)
 	await wait_seconds(0.6)
 	check(scene.fallen.has(cell) and not scene.unvisited.has(cell), "Landmark fell")
+	check(scene.rerolls == rerolls and not scene.picker.visible, "Reward awaits collection")
+	scene._rat.position = site.prize + Vector3.RIGHT * 3
+	await wait_seconds(0.12)
+	scene._rat.position = site.prize
+	await wait_seconds(0.4)
 	check(scene.rerolls == rerolls + 1 and scene.current_offer == "Landmark", "Landmark choice and reroll")
 	for i in 6:
 		if scene.picker.visible:
@@ -191,6 +200,11 @@ func exercise() -> void:
 	reparent(get_tree().root)
 	scene.rites.paused = true
 	await wait_seconds(1)
+	if "--rites-check" in OS.get_cmdline_user_args():
+		await preload("res://tests/rites_flow.gd").new().exercise(self)
+		print("RITES_FLOW checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--foundations-check" in OS.get_cmdline_user_args():
 		await foundations()
 		return

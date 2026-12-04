@@ -223,7 +223,7 @@ func _throw() -> void:
 		lane = null
 	thrown = 0.0
 	hooked = 0.0
-	var held: bool = _in_lane(lead.global_position) and not lead.is_dead and not lead.is_hidden
+	var held: bool = _in_lane(lead.global_position) and not lead.is_dead and not lead.is_hidden and not lead.movement.untouchable()
 	# It takes whatever it goes through, a few rats and no more.
 	sear(_in_lane, share(0.04, 2))
 	shake(0.3)
@@ -256,7 +256,7 @@ func _pyre_at() -> Vector3:
 func _haul(delta: float, off: Vector3) -> void:
 	hooked += delta
 	thrown = minf(1.0, thrown + delta * 8.0)
-	if lead.is_dead or lead.is_hidden:
+	if lead.is_dead or lead.is_hidden or lead.movement.untouchable():
 		snap()
 		return
 	end = lead.global_position

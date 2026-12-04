@@ -24,14 +24,14 @@ const AGAIN := Vector2(9.0, 15.0)
 const ALTAR_FROM := 95.0
 const BONFIRE_FROM := 135.0
 const PLACE := Vector2(-4.4, -4.6)  # off the middle of its street
-const WAKE := 9.0               # metres at which keepers come for the Lead Rat
-const REST := 25.0
-const KEEPERS := Vector2(5.0, 1.7)  # at first, and more for each minute
-const KEEPERS_MOST := 22
-const HOLD := 0.9               # seconds to stand still at an Altar
+const RADIUS := {"landmark": 8.0, "altar": 5.0, "bonfire": 9.5, "gallows": 12.0}
+const KEEPER_COUNT := 18
+const CHARGE := 18.0
+const TRIAL := 30.0
+const RARE_COUNT := 8
+const CURSED_COUNT := 18
+const HOLD := 0.9               # seconds to hold the Altar trade
 const PYRE_REACH := 9.5
-const PYRE_NEED := Vector2(12.0, 5.0)
-const PYRE_MOST := 60
 const THROWN := 24
 const PYRE_BODIES := 14
 const BURNS := 26.0
@@ -48,23 +48,26 @@ var roster := preload("res://scripts/modes/endless/elite_roster.gd").new(self)
 const BONFIRE := [["skull", 50, 50, 0.84]]
 
 class Site extends RefCounted:
-	var kind := "landmark"       # or altar, bonfire
+	var kind := "landmark"       # altar, bonfire or gallows
 	var family := ""
 	var cell := Vector2i.ZERO
 	var at := Vector3.ZERO
 	var band: RefCounted         # its keepers
 	var total := 0
-	var dead := 0                # of those sent before and since forgotten
 	var shown := 0
 	var awake := false
 	var sent := false
 	var progress := 0.0
-	var need := 0
+	var wave := 0.0
+	var tribute := ""
+	var prize := Vector3.ZERO
+	var enter := false
+	var failure := ""
 	var landed := 0
 	var fire: MeshInstance3D
 	var price := 0
 	var thrown := 0
-	var state := "stands"        # then lit, asks, pays, takes, gone
+	var state := "stands"        # stands, failed, pays, reward, takes, gone
 	var left := 0.0
 	var away := false            # the Lead Rat has to leave and come back
 	var sign_: MeshInstance3D
@@ -86,6 +89,7 @@ class Trophy extends RefCounted:
 	var tall := 3.0
 	var sign_: MeshInstance3D
 
+var movement := preload("res://scripts/modes/endless/movement.gd").new()
 var scene: Node
 var crowd: Node
 var lead: Node3D
@@ -96,9 +100,9 @@ var dice := RandomNumberGenerator.new()
 var sites: Array[Site] = []
 var trophies: Array[Trophy] = []
 var ruins := {}                  # cell -> [family, place, kind]
-var asking := ""                 # burn, give or take
+var asking := ""                 # the outstanding picker transaction
 var paused := false              # the checks place their own
-var taken := {"landmark": 0, "altar": 0, "bonfire": 0, "elite": 0, "boss": 0}
+var taken := {"landmark": 0, "altar": 0, "bonfire": 0, "gallows": 0, "elite": 0, "boss": 0}
 var _asked: Site
 var _given: Array[Dictionary] = []  # live Adult, approach and vault onto the slab
 var _gone: Array[String] = []    # families of late
@@ -106,6 +110,7 @@ var _thrown: Array[Dictionary] = []
 var _next := FIRST
 var _next_elite := ELITE_FIRST
 var _last_altar := 0.0
+var _last_gallows := -60.0
 var _last_fire := 0.0
 var _last_dead := 0
 var _clock := 0.0
@@ -118,6 +123,8 @@ func setup(owner_scene: Node) -> void:
 	crowd = scene.crowd
 	lead = scene._rat
 	colony = scene._colony
+	movement.setup(scene)
+	lead.movement = movement
 	dice.seed = hash([scene.world_seed, "rites"])
 	marks.rites = self
 	scene.director.payout.connect(_died)
@@ -208,7 +215,7 @@ func wanted() -> int:
 ## A place ahead of the player where nobody has been, as far round from the
 ## others as there is.
 func reserve(kind: String, heading := Vector3.ZERO) -> Site:
-	var family := "" if kind == "bonfire" else _family_for(kind)
+	var family := "" if kind in ["bonfire", "gallows"] else _family_for(kind)
 	if kind == "altar" and family == "":
 		return null
 	var best := Vector2i.ZERO
@@ -233,6 +240,8 @@ func reserve(kind: String, heading := Vector3.ZERO) -> Site:
 		return null
 	var s := Site.new()
 	s.kind = kind
+	if kind == "gallows":
+		_last_gallows = scene.director.elapsed
 	s.family = family
 	s.cell = best
 	s.at = Vector3(best.x, 0, best.y) * Chunk.SIZE + Vector3(0, 0, -4.6)
@@ -246,7 +255,8 @@ func reserve(kind: String, heading := Vector3.ZERO) -> Site:
 			s.fire.size = 4.7
 			s.fire.hide()
 			add_child(s.fire)
-		s.sign_ = Sign.new(Sign.print_of(kind, s.family, Sign.emblem_of(s.family) if kind != "bonfire" else BONFIRE))
+		var board := "trophy" if kind == "gallows" else kind
+		s.sign_ = Sign.new(Sign.print_of(board, s.family, Sign.emblem_of(s.family) if s.family != "" else BONFIRE))
 		s.sign_.size = 3.0 if kind == "landmark" else 2.7
 		s.sign_.hide()
 		add_child(s.sign_)
@@ -276,7 +286,9 @@ func _next_kind() -> String:
 		live[s.kind] = true
 	if not live.has("landmark"):
 		return "landmark"
-	if now > ALTAR_FROM and not live.has("altar") and now - _last_altar > 70.0 and Forsaking.givable(scene).size() >= 2:
+	if now > 65.0 and not live.has("gallows") and now - _last_gallows > 110.0:
+		return "gallows"
+	if now > ALTAR_FROM and not live.has("altar") and now - _last_altar > 70.0 and not Forsaking.givable(scene).is_empty():
 		return "altar"
 	if now > BONFIRE_FROM and not live.has("bonfire") and now - _last_fire > 95.0:
 		return "bonfire"
@@ -286,9 +298,9 @@ func _next_kind() -> String:
 ## Its street is being furnished: a wall stands where the thing will.
 func dress(chunk: Node3D) -> void:
 	for s in sites:
-		if s.cell == chunk.coordinate and s.state != "gone":
+		if s.cell == chunk.coordinate and s.state != "gone" and not ruins.has(s.cell):
 			s.at = chunk._spot(PLACE.x, PLACE.y)
-			var wide: Vector3 = {"landmark": Vector3(3.2, 2.0, 2.4), "altar": Vector3(3.0, 1.2, 1.7), "bonfire": Vector3(2.4, 1.5, 2.2)}[s.kind]
+			var wide: Vector3 = {"landmark": Vector3(3.2, 2.0, 2.4), "altar": Vector3(3.0, 1.2, 1.7), "bonfire": Vector3(2.4, 1.5, 2.2), "gallows": Vector3(3.0, 1.5, 1.0)}[s.kind]
 			chunk._add_box(Transform3D(Basis.IDENTITY, s.at), wide)
 			return
 	if ruins.has(chunk.coordinate):
@@ -373,18 +385,26 @@ func _step(s: Site, delta: float) -> void:
 			if s.away and gap > 8.0:
 				s.away = false
 			match s.kind:
-				"landmark": _keep(s, gap)
+				"landmark": _keep(s, gap, delta)
 				"altar": _hold(s, gap, delta)
-				"bonfire": _gather(s, gap)
-		"lit":
+				"bonfire", "gallows": _trial(s, gap, delta)
+		"failed":
 			if gap > FORGET:
 				_forget(s)
-			elif s.away:
-				s.away = gap < PYRE_REACH + 1.0
-			elif s.left <= 0.0 and gap < PYRE_REACH and _asked == null:
-				s.state = "asks"
-				_asked = s
-				scene.requests.append("Plague Bonfire")
+			elif s.left <= 0.0 and gap > RADIUS[s.kind]:
+				s.state = "stands"
+				s.failure = ""
+		"reward":
+			if gap > FORGET:
+				_forget(s)
+				return
+			var reach := lead.position.distance_to(s.prize)
+			if reach > TAKE:
+				s.enter = true
+			elif s.enter and s.left <= 0.0:
+				s.enter = false
+				if _can_collect():
+					_collect(s)
 		"gone":
 			if s.left <= 0.0:
 				scene.unvisited.erase(s.cell)
@@ -392,61 +412,57 @@ func _step(s: Site, delta: float) -> void:
 
 
 # ------------------------------------------------------------------ Landmarks
-func _keep(s: Site, gap: float) -> void:
+func _keep(s: Site, gap: float, delta: float) -> void:
 	if not s.sent:
-		# Only where nobody sees them come, unless the player is already there.
-		if scene.chunks.has(s.cell) and gap < 66.0 and (not crowd.in_sight(s.at, 5.0) or gap < 16.0):
-			_send(s)
+		if gap > RADIUS.landmark or not scene.chunks.has(s.cell):
+			s.progress = 0.0
+			return
+		s.progress = minf(1.0, s.progress + delta / 2.0)
+		if s.progress < 0.99999:
+			return
+		s.sent = true
+		s.awake = true
+		s.total = KEEPER_COUNT
+		s.band = _band("keepers", s, FAMILY_ROLES.get(s.family, ["carpenter"]), 0.62)
+		_recruit(s, s.total)
+	if gap > RADIUS.landmark * 3.0:
+		_fail(s, "Keepers scattered")
 		return
-	var fell := s.dead + int(s.band.dead)
-	if fell >= s.total:
-		s.progress = 1.0
+	s.shown = mini(s.total, s.band.dead)
+	s.progress = s.shown / float(s.total)
+	if s.shown == s.total:
 		_fall(s)
-		return
-	s.progress = fell / float(s.total)
-	if s.shown != fell:
-		s.shown = fell
-		if s.sign_:
-			s.sign_.rattle()
-	if gap > 74.0 or s.band.living <= 0:
-		# Out of the picture and forgotten: those who are left stand there again.
-		s.dead = fell
-		_dismiss(s.band)
-		s.sent = false
-		s.awake = false
-		return
-	var roused: bool = gap < WAKE or s.band.bitten > 0 and gap < REST
-	if roused != s.awake and (roused or gap > REST):
-		s.awake = roused
-		for p: Person in crowd.people:
-			if p.band == s.band and (p.state == Person.POST or p.state == Person.CHARGE):
-				p.state = Person.CHARGE if roused else Person.POST
-				p.task = Person.RATS if roused else Person.NOTHING
-				if roused and int(p.slot.x) % 4 == 0:
-					p.warned = 0.8
+	elif s.band.living + s.shown < s.total:
+		_recruit(s, s.total - s.shown - s.band.living)
 
 
-func _send(s: Site) -> void:
-	s.sent = true
-	if s.total == 0:
-		s.total = mini(KEEPERS_MOST, int(KEEPERS.x + KEEPERS.y * scene.director.elapsed / 60.0))
-	s.band = _band("keepers", s, FAMILY_ROLES.get(s.family, ["carpenter"]), 0.62)
-	for k in s.total - s.dead:
-		if crowd.people.size() >= crowd.CAP:
-			crowd.leave(_furthest())
+func _recruit(s: Site, count: int) -> void:
+	for i in mini(count, crowd.CAP - crowd.people.size()):
+		if not crowd.bands.has(s.band):
+			crowd.bands.append(s.band)
+		var k: int = s.band.total
+		var point := _post_of(s, k % 24)
+		if s.kind != "landmark":
+			var radial := (point - s.at).normalized()
+			point = s.at + radial * (float(RADIUS[s.kind]) + 0.8)
+			if colony.nav.is_blocked_xy(point.x, point.z):
+				point = crowd.free_spot(point)
 		s.band.waiting += 1
-		crowd.recruit(s.band, _post_of(s, k), Vector2(k, 0))
+		crowd.recruit(s.band, point, Vector2(k, 0))
 
 
-func _furthest() -> Person:
-	var out: Person = crowd.people[0]
-	var most := -1.0
-	for p: Person in crowd.people:
-		var d := p.position.distance_squared_to(lead.position)
-		if p.band.host == null and not p.held and d > most:
-			most = d
-			out = p
-	return out
+func _fail(s: Site, why: String) -> void:
+	_dismiss(s.band)
+	s.band = null
+	s.sent = false
+	s.awake = false
+	s.shown = 0
+	s.progress = 0.0
+	s.wave = 0.0
+	s.tribute = ""
+	s.state = "failed"
+	s.failure = why
+	s.left = 1.5
 
 
 func _band(kind: String, company: RefCounted, roles: Array, gain: float) -> RefCounted:
@@ -501,9 +517,10 @@ func post(p: Person, _delta: float, slow: float) -> void:
 
 
 func _fall(s: Site) -> void:
-	_done(s)
+	ruins[s.cell] = [s.family, s.at, s.kind]
+	_rise(s)
 	InkEffects.play(get_tree(), &"endless_collapse", s.at, Vector3.ZERO, 1.0)
-	scene.landmark_fell(s.cell, s.family)
+	scene.landmark_fell(s.cell)
 
 
 # ------------------------------------------------------------------ the Rat Altar
@@ -515,8 +532,9 @@ func paying() -> bool:
 	return _asked != null and _asked.state == "pays"
 
 
-func reward_due() -> bool:
-	return _asked != null and _asked.state == "takes"
+func _can_collect() -> bool:
+	return not lead.is_dead and _asked == null and scene.requests.is_empty() and not scene.picker.visible \
+			and not scene.awakening.playing() and not scene.church.holds_page() and scene.director.elapsed >= scene.quiet_until
 
 
 func _can_trade(s: Site) -> bool:
@@ -524,17 +542,26 @@ func _can_trade(s: Site) -> bool:
 
 
 func _hold(s: Site, gap: float, delta: float) -> void:
-	var at_it := gap < 3.6 and (lead.velocity as Vector3).length() < 0.7 and not s.away and _asked == null
-	if at_it and (colony.adult_count < cost() or Forsaking.givable(scene).is_empty() or not _can_trade(s)):
-		s.away = true
-		if s.sign_:
-			s.sign_.rattle()
+	if gap > RADIUS.altar or _asked != null:
+		s.progress = 0.0
 		return
-	s.progress = clampf(s.progress + (delta / HOLD if at_it else -delta * 1.5), 0.0, 1.0)
-	if s.progress >= 1.0:
-		s.state = "asks"
-		_asked = s
-		scene.requests.append("Rat Altar")
+	if s.tribute == "" or not scene.stacks.has(s.tribute):
+		var givable := Forsaking.givable(scene)
+		if not givable.is_empty():
+			s.tribute = givable[0].id
+	if s.progress == 0.0:
+		s.price = cost()
+	if not Input.is_action_pressed("door"):
+		s.progress = 0.0
+		return
+	s.progress = minf(1.0, s.progress + delta / HOLD)
+	if s.progress < 0.99999:
+		return
+	if not Forsaking.givable(scene).has(scene.perks.get(s.tribute)) or not _can_trade(s) or not _pay(s):
+		_fail(s, "Trade unpaid")
+		return
+	_asked = s
+	Forsaking.give_up(scene, s.tribute)
 
 
 ## Adults run in and die on the slab, one after another.
@@ -569,10 +596,10 @@ func _sacrifice(delta: float) -> void:
 				_given.remove_at(i)
 	s.progress = 1.0 - _given.size() / float(maxi(1, s.price))
 	if _given.is_empty():
-		s.state = "takes"
+		_asked = null
+		_rise(s)
 		InkEffects.play(get_tree(), &"gore", s.at + Vector3(0, 1.2, 0.4), Vector3.ZERO, 2.0)
 		GameFeel.shake_camera(get_tree(), 0.35)
-		scene.requests.push_front("Rat Altar:" + s.family)
 
 
 func _pay(s: Site) -> bool:
@@ -587,7 +614,7 @@ func _pay(s: Site) -> bool:
 	_given.clear()
 	for k in s.price:
 		var side := 1.0 if k % 2 else -1.0
-		var lip := s.at + Vector3(side * (2.75 + 0.18 * (k % 3)), 0, 1.55)
+		var lip := s.at + Vector3(side * (3.4 + 0.18 * (k % 3)), 0, 0.65)
 		_given.append({"id": order[k][1], "lip": lip, "time": -k * minf(0.24, 3.8 / s.price)})
 	s.state = "pays"
 	s.progress = 0
@@ -599,20 +626,27 @@ func _draw_offerings(s: Site, calm: bool) -> void:
 	for rat in _given:
 		if not rat.has("walk"):
 			continue
+		var side := signf(float(rat.lip.x) - s.at.x)
 		if rat.time < rat.walk:
 			var towards: Vector3 = (rat.lip - rat.from).slide(Vector3.UP)
 			var facing := Basis.looking_at(towards) if towards.length_squared() > 0.001 else Basis.IDENTITY
-			figures.place("offering_cloth", Transform3D(facing, colony.sim.rat_position(rat.id)))
+			var carrier := Transform3D(facing.scaled(Vector3.ONE * 1.25), colony.sim.rat_position(rat.id) + Vector3.UP * 0.48)
+			figures.place("offering%d" % (floori(rat.time * 12.0) % 4), carrier)
+			figures.place("offering_cloth", carrier)
+			if not marks.offering_heads.has(side):
+				marks.offering_heads[side] = carrier.origin
 			continue
 		var u := clampf(floorf((rat.time - rat.walk) * 12.0) / 7.0, 0.0, 1.0)
-		var end := s.at + Vector3(0, 1.27, 0.62)
+		var end := s.at + Vector3(side * 0.88, 1.27, 0.62)
 		var at: Vector3 = (rat.lip as Vector3).lerp(end, u)
 		at.y += (0.32 if calm else 1.02) * sin(u * PI)
 		var forward: Vector3 = (end - (rat.lip as Vector3)).slide(Vector3.UP).normalized()
 		var pose := Basis.looking_at(forward) * Basis(Vector3.RIGHT, lerpf(0.38, -0.22, u))
-		var lifted := Transform3D(pose.scaled(Vector3.ONE * 0.86), at)
+		var lifted := Transform3D(pose.scaled(Vector3.ONE * 1.25), at)
 		figures.place("offering%d" % (int(u * 6.0) % 4), lifted)
 		figures.place("offering_cloth", lifted)
+		if not marks.offering_heads.has(side):
+			marks.offering_heads[side] = at
 
 
 ## Perks of a family an Altar could give now.
@@ -647,19 +681,67 @@ func _altar_hand(family: String) -> Array:
 
 
 # ------------------------------------------------------------------ the Bonfire
-func _gather(s: Site, gap: float) -> void:
-	if s.need == 0 and gap < 40.0:
-		s.need = mini(PYRE_MOST, int(PYRE_NEED.x + PYRE_NEED.y * scene.director.elapsed / 60.0))
-	s.progress = s.thrown / float(maxi(1, s.need))
-	if s.need == 0 or s.thrown < s.need:
+func _trial(s: Site, gap: float, delta: float) -> void:
+	var inside := gap <= float(RADIUS[s.kind])
+	if not s.sent:
+		if not inside or not scene.chunks.has(s.cell):
+			return
+		s.sent = true
+		s.awake = true
+		s.left = TRIAL
+		s.band = _band("keepers", s, ["carpenter", "pilgrim"], 0.8)
+	if s.kind == "gallows":
+		if gap > RADIUS.gallows * 2.0:
+			_fail(s, "Gallows abandoned")
+			return
+		s.progress = clampf(1.0 - s.left / TRIAL, 0.0, 1.0)
+		if s.left <= 0.0:
+			if s.shown == 0:
+				_fail(s, "No kills")
+			else:
+				_rise(s)
+			return
+	else:
+		s.progress = clampf(s.progress + delta * (1.0 if inside else -0.5) / CHARGE, 0.0, 1.0)
+		if s.progress <= 0.0:
+			_fail(s, "Fire went out")
+			return
+		if s.progress >= 0.99999:
+			_rise(s)
+			InkEffects.play(get_tree(), &"flame", s.at + Vector3.UP, Vector3.ZERO, 3.0)
+			return
+	s.wave -= delta
+	if inside and s.wave <= 0.0:
+		s.wave = 2.5
+		_recruit(s, mini(4, 18 - s.band.living))
+
+
+func _rise(s: Site) -> void:
+	_dismiss(s.band)
+	s.band = null
+	s.state = "reward"
+	s.progress = 1.0
+	s.left = 0.6
+	# Raise the board on a walkable side, clear of the player's feet.
+	s.prize = lead.position
+	for side in [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD]:
+		var place: Vector3 = movement.landing(s.at + side * 4.5, Vector3.INF)
+		if place.is_finite() and lead.position.distance_to(place) > TAKE + 0.6:
+			s.prize = place
+			break
+	s.enter = lead.position.distance_to(s.prize) > TAKE
+
+
+func _collect(s: Site) -> void:
+	if s.kind == "landmark":
+		scene.rerolls += 1
+		scene.lean.pull(s.family, scene.LANDMARK_PULL)
+		scene.requests.append("Landmark:" + s.family)
+		_done(s)
 		return
-	s.state = "lit"
-	s.left = 0.8
-	InkEffects.play(get_tree(), &"flame", s.at + Vector3.UP * 1.2, Vector3.ZERO, 3.0)
-	InkEffects.play(get_tree(), &"endless_wave", s.at, Vector3.ZERO, PYRE_REACH)
-	GameFeel.shake_camera(get_tree(), 0.3)
-	if s.sign_:
-		s.sign_.rattle()
+	_asked = s
+	s.state = "takes"
+	scene.requests.append({"altar": "Rat Altar:", "gallows": "Gallows:", "bonfire": "Plague Bonfire:"}[s.kind] + s.family)
 
 
 func _died(_kind: String, _n: int, pos: Vector3) -> void:
@@ -667,7 +749,9 @@ func _died(_kind: String, _n: int, pos: Vector3) -> void:
 		return
 	_last_dead = scene.director.dead_count
 	for s in sites:
-		if s.kind == "bonfire" and s.state == "stands" and s.thrown < s.need and s.at.distance_squared_to(pos) < PYRE_REACH * PYRE_REACH:
+		if s.kind == "gallows" and s.sent and s.state == "stands" and s.at.distance_squared_to(pos) <= RADIUS.gallows * RADIUS.gallows:
+			s.shown += 1
+		if s.kind == "bonfire" and s.sent and s.state == "stands" and s.landed < PYRE_BODIES and s.at.distance_squared_to(pos) < PYRE_REACH * PYRE_REACH:
 			s.thrown += 1
 			if figures and _thrown.size() < THROWN and (Settings.effects_level >= 1 or s.thrown % 2):
 				_thrown.append({"site": s, "from": pos, "t": 0.0, "k": s.thrown})
@@ -678,10 +762,14 @@ func _died(_kind: String, _n: int, pos: Vector3) -> void:
 
 # ------------------------------------------------------------------ the hands
 func owns(offer_: String) -> bool:
-	return offer_ == "Rat Altar" or offer_ == "Plague Bonfire"
+	return offer_ in ["Movement", "Rat Altar", "Plague Bonfire", "Gallows"]
 
 
-func offer(reason: String, about: String) -> void:
+func offer(reason: String, _about: String) -> void:
+	if reason == "Movement":
+		asking = "movement"
+		movement.offer()
+		return
 	var s := _asked
 	if s == null:
 		return
@@ -695,27 +783,25 @@ func offer(reason: String, about: String) -> void:
 			if hand.size() == scene.CARDS:
 				break
 		terms = {"title": "Plague Bonfire: burn one for this run", "mark": "skull", "free": true}
-	elif about == "":
-		asking = "give"
-		s.price = cost()
-		hand = Forsaking.givable(scene)
-		for i in range(hand.size() - 1, 0, -1):
-			var j := dice.randi_range(0, i)
-			var other: PerkDef = hand[i]
-			hand[i] = hand[j]
-			hand[j] = other
-		hand.resize(mini(hand.size(), scene.CARDS))
-		stacks = stacks.duplicate()
-		for perk: PerkDef in hand:
-			stacks[perk.id] = int(stacks[perk.id]) - 1
-			if stacks[perk.id] == 0:
-				stacks.erase(perk.id)
-		terms = {"title": "Rat Altar: give up one, and %d Adults" % s.price, "mark": mark_of(s.family), "free": true}
+	elif reason == "Gallows":
+		asking = "gallows"
+		var tier := rarity(s)
+		for option: Array in scene.shuffled(func(p: PerkDef): return p.rarity_name() == tier):
+			hand.append(option[1])
+			if hand.size() == 3:
+				break
+		terms = {"title": "Gallows  ·  " + tier, "must": true}
 	else:
 		asking = "take"
 		hand = _altar_hand(s.family)
 		terms = {"title": "Rat Altar", "mark": mark_of(s.family), "must": true}
 	if hand.is_empty():
+		scene.director.bones += 3
+		if asking == "burn":
+			asking = ""
+			_asked = null
+			_done(s)
+			return
 		answer("")
 		return
 	if s.sign_:
@@ -731,11 +817,14 @@ func answer(id: String) -> bool:
 	var s := _asked
 	asking = ""
 	match what:
+		"movement":
+			movement.choose(id)
+			return true
 		"burn":
 			_asked = null
 			if id == "":
-				s.state = "lit"
-				s.away = true
+				s.state = "reward"
+				s.enter = false
 				return true
 			scene.burnt[id] = true
 			_last_fire = scene.director.elapsed
@@ -743,15 +832,10 @@ func answer(id: String) -> bool:
 			s.left = BURNS
 			InkEffects.play(get_tree(), &"flame", s.at + Vector3.UP * 1.5, Vector3.ZERO, 2.5)
 			return true
-		"give":
-			if id == "" or not scene.stacks.has(id) or not _can_trade(s) or not _pay(s):
-				_asked = null
-				s.state = "stands"
-				s.progress = 0.0
-				s.away = true
-				return true
-			Forsaking.give_up(scene, id)
-			return true
+		"gallows":
+			_asked = null
+			_done(s)
+			return id == ""
 		"take":
 			_asked = null
 			_last_altar = scene.director.elapsed
@@ -890,8 +974,8 @@ func _burst(t: Trophy) -> void:
 func beyond() -> Array:
 	var out := []
 	for s in sites:
-		if s.sign_ and s.state in ["stands", "lit", "asks"]:
-			out.append({"at": s.at + Vector3.UP * 3.0, "board": s.sign_, "texture": s.sign_.texture, "metres": s.at.distance_to(lead.position), "stirs": s.state == "lit"})
+		if s.sign_ and s.state in ["stands", "reward", "pays", "failed"]:
+			out.append({"at": s.at + Vector3.UP * 3.0, "board": s.sign_, "texture": s.sign_.texture, "metres": s.at.distance_to(lead.position), "stirs": s.state == "reward"})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.metres < b.metres)
 	out.resize(mini(out.size(), 3))
 	var best: Trophy
@@ -908,6 +992,8 @@ func _draw(delta: float) -> void:
 	if camera == null:
 		return
 	figures.begin()
+	marks.offering_heads.clear()
+	movement.show_travel(figures)
 	RenderingServer.global_shader_parameter_set(&"endless_lead_at", lead.position + Vector3.UP * lead._visual.position.y)
 	var beat := floori(_clock * 12.0)
 	var calm := UiKit.reduce_motion()
@@ -919,7 +1005,7 @@ func _draw(delta: float) -> void:
 		if s.sign_:
 			s.sign_.visible = near_it and (s.state != "gone" or falls)
 		if s.fire:
-			s.fire.visible = near_it and s.state != "stands"
+			s.fire.visible = near_it and s.state in ["reward", "takes", "gone"]
 			if s.fire.visible:
 				_draw_fire(s, camera, beat, calm)
 		if not near_it:
@@ -927,6 +1013,10 @@ func _draw(delta: float) -> void:
 		var tall := _draw_site(s, beat, calm)
 		if s.sign_ and s.sign_.visible:
 			s.sign_.fill = s.progress
+			if s.state in ["reward", "takes"]:
+				var rise := 1.0 if calm else clampf(floorf((0.6 - s.left) * 12.0) / 7.0, 0.0, 1.0)
+				s.sign_.stand(s.prize + Vector3.UP * (0.25 + 1.3 * zoom * rise), camera, zoom)
+				continue
 			# Smaller while the Lead Rat is where it hangs.
 			var clear := smoothstep(2.0, 5.5, lead.position.distance_to(s.at + Vector3(0, 0, -3.6)))
 			var board_at := s.at + Vector3(-3.1 if s.kind == "bonfire" else -1.65, tall + 0.5 * zoom, -2.8 * zoom)
@@ -947,7 +1037,7 @@ func _draw(delta: float) -> void:
 		if crowd.in_sight(place, 6.0) and not _burning(cell):
 			var resting := Transform3D(Basis(Vector3.UP, 0.27 * (cell.x % 5)), place)
 			figures.place("ruin", resting)
-			if not toppling.has(cell):
+			if not toppling.has(cell) and ruins[cell][2] != "gallows":
 				figures.place("broken/" + str(ruins[cell][2]) + str(ruins[cell][0]), resting)
 	for t in trophies:
 		_draw_trophy(t, camera, lerpf(1.0, zoom, 0.7), beat, calm)
@@ -964,6 +1054,57 @@ func _draw(delta: float) -> void:
 	figures.finish()
 
 
+## At its held half-time pose the existing wave crest lies at 79% of its radius.
+func _process(_delta: float) -> void:
+	if not figures or sites.is_empty() or scene.director.has_ended():
+		return
+	var vfx := InkEffects.get_vfx(get_tree())
+	if vfx == null:
+		return
+	for s in sites:
+		if s.state in ["stands", "failed", "pays"] and crowd.in_sight(s.at, RADIUS[s.kind]):
+			vfx.areas.hold(vfx.Areas.Kind.WAVE, s.at, float(RADIUS[s.kind]) / 0.79, Woodcut.BONE_COLOR)
+
+
+func rarity(s: Site) -> String:
+	return "Cursed" if s.shown >= CURSED_COUNT else "Rare" if s.shown >= RARE_COUNT else "Common"
+
+
+func quest_line() -> String:
+	var nearest_site: Site
+	var nearest_gap := 32.0
+	for s in sites:
+		var gap := s.at.distance_to(lead.position)
+		if gap < nearest_gap and s.state != "gone":
+			nearest_gap = gap
+			nearest_site = s
+	if nearest_site == null:
+		return ""
+	var s := nearest_site
+	var title: String = {"landmark": "Landmark", "altar": "Rat Altar", "bonfire": "Plague Bonfire", "gallows": "Gallows"}[s.kind]
+	if s.state == "failed":
+		return "%s   ·   %s" % [title, s.failure]
+	if s.state in ["reward", "takes"]:
+		if scene.quiet_until > scene.director.elapsed and is_finite(scene.quiet_until):
+			return "%s   ·   Reward in %d s" % [title, ceili(scene.quiet_until - scene.director.elapsed)]
+		return "%s   ·   Take the %s" % [title, rarity(s) + " reward" if s.kind == "gallows" else "reward"]
+	match s.kind:
+		"landmark":
+			if s.sent:
+				return "Kill the keepers   %d / %d" % [s.shown, KEEPER_COUNT]
+			return "Landmark   ·   Stand in the ring   %.1f / 2 s" % (2.0 * s.progress)
+		"altar":
+			if s.state == "pays":
+				return "Rat Altar   ·   Adults given   %d / %d" % [s.price - _given.size(), s.price]
+			var give: String = scene.perks[s.tribute].title if scene.perks.has(s.tribute) else "a held Perk"
+			return "Hold %s   ·   %s + %d Adults for %s   ·   %d%%" % [UiKit.prompt("door"), give, s.price if s.price else cost(), s.family, floori(100 * s.progress)]
+		"bonfire":
+			return "Plague Bonfire   ·   Hold the ring   %d%%" % floori(100 * s.progress)
+		"gallows":
+			return "Kill in the Gallows ring   ·   %d s   ·   %d kills   ·   1 Common / %d Rare / %d Cursed" % [maxi(0, ceili(s.left)) if s.sent else int(TRIAL), s.shown, RARE_COUNT, CURSED_COUNT]
+	return ""
+
+
 func _burning(cell: Vector2i) -> bool:
 	for s in sites:
 		if s.cell == cell and s.kind == "bonfire":
@@ -974,8 +1115,16 @@ func _burning(cell: Vector2i) -> bool:
 ## How tall it stands.
 func _draw_site(s: Site, beat: int, calm: bool) -> float:
 	match s.kind:
+		"gallows":
+			if s.state != "gone":
+				var cross := s.at + Vector3.UP * 3.8
+				for x in [-1.4, 1.4]:
+					figures.bar("pole", s.at + Vector3.RIGHT * x, cross + Vector3.RIGHT * x, 0.35)
+				figures.bar("pole", cross - Vector3.RIGHT * 1.8, cross + Vector3.RIGHT * 1.8, 0.42)
+				figures.place("body", Transform3D(Basis.IDENTITY, cross - Vector3.UP * 1.8))
+			return 3.8
 		"landmark":
-			if s.state == "gone":
+			if s.state in ["reward", "gone"]:
 				return 3.0
 			var key := "landmark/" + s.family
 			figures.place(key if Meshes.FAMILIES.has(s.family) else "landmark/Glutton", Transform3D(Basis.IDENTITY, s.at))
