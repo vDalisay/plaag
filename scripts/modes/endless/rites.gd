@@ -137,6 +137,7 @@ func setup(owner_scene: Node) -> void:
 	if DisplayServer.get_name() == "headless" or compare and int(Engine.get_meta("probe_run", 0)) % 2 == 1:
 		return
 	figures = Figures.new()
+	figures.hide_empty_pools = true
 	add_child(figures)
 	art.setup(self, figures)
 	figures.pool("pole", Meshes.pole(figures), 12)

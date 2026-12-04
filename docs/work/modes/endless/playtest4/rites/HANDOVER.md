@@ -1,5 +1,7 @@
 # RITES · Endless playtest 4
 
+All four quests passed their failure, retreat, retry and collection checks. The six abilities completed 1,200 town traversals with no stuck landings. The open acceptance item is the 90 fps late street at 1080p.
+
 ## Movement ability
 
 At 90 seconds the Round queues a dedicated hand of three distinct movement abilities. Right-click or RB activates the one chosen. The existing picker handles mouse, keyboard and pad selection. Each choice adds two Perks to the ordinary pool. Practice cuts the original recovery by 15% per stack, up to three stacks. A second Perk improves the held move itself, up to two stacks. The arrow beside the crown means ready. During recovery the same space shows seconds remaining.
@@ -58,13 +60,15 @@ The Landmark revisit check unloaded the fallen yard and returned to it. Its 28 c
 
 In the first film the sacrificial line merged into the black mass of followers. The two files now approach separate corners of the slab. The existing rat-count stamp tracks the foremost live Adult in each file. In the revised 1920 × 1080 film both stamps remain legible across the swarm as the Adults move from the ring edge to the slab. Reduced motion and reduced effects were enabled. The bot enrolled all 40 Adults, finished in 7.3 s including the idle check, then collected Tail Flail. All 10 checks passed in 252.46 s including the queue. Use `--endless-check --rites-check --quest-tour --site=altar --film-check --effects=reduced --reduce-motion --seed=43` with `-Rendered`.
 
+The final 1920 × 1080 film repeated all six abilities and all four quests after the empty-pool change. All 63 checks passed in 159.48 s. The Gallows counted 158 kills in 30.0 s, the Landmark recorded 18 keepers, the Bonfire charged in 18.1 s, and the Altar paid 40 Adults in 7.2 s including the idle check. The reviewed frames show all four quest lines, all three trial rings and the Altar ring, two separate rat stamps in the procession and the raised Altar reward beside the surviving swarm.
+
 [Six movement sequences](movement.jpg) · [Site quests and movement hand](sites.jpg)
 
 ### Late street at 1080p
 
 The first minute-20 stress run jumped past every Church arrival and both Exterminator hunts. With all four Church bosses still fighting, 998 rats on the HUD at the finish and a Crowd peak of 446, the 24 s sample measured 18.76 fps and 105.18 ms frame p95. The runner exited 0 in 167.71 s including the queue. The street-only course holds those scheduled bosses, matching the prior street benchmark's setup.
 
-Two independent boss-free runs began at minute 20 with active site quests and no hands. Both finished with 999 followers. Each measured 24 seconds starting 12 seconds into the course, while the camera widened and the town streamed. Together they presented 2,636 frames at 54.87 fps. Both missed 90 fps.
+Two independent boss-free runs began at minute 20 with active site quests and no hands. Both finished with 999 on the Colony counter, including the Lead Rat. Each measured 24 seconds starting 12 seconds into the course, while the camera widened and the town streamed. Together they presented 2,636 frames at 54.9 fps. Both missed 90 fps.
 
 | Minute-20 course | Frames | FPS | Frame p95 | GPU p95 | Crowd mean / peak | Runner time including queue |
 |---|---:|---:|---:|---:|---:|---:|
@@ -73,6 +77,23 @@ Two independent boss-free runs began at minute 20 with active site quests and no
 
 Use the hidden rendered Endless runner at `-Resolution 1920x1080` with `--endless-probe --god --uncapped --course=90,180,270,0 --repeatable --seed=43 --full-crowd --crowd-gates --church-rats=999 --start-at=1200 --profile-1080 --fixed-kit --street-only --profile-from=1212 --limit=1236`. The updated probe passed all 38 smoke checks with a 40 s execution budget.
 
+The site-rendering comparison allowed 35 seconds for the view and town to settle. On seed 43 with site rendering enabled it measured 67.01 fps across 1,346 frames, with 26.91 ms frame p95 and 4.90 ms GPU p95. The control kept the quests running and suppressed their geometry, signs and rings. It measured 74.61 fps across 1,493 frames, with 20.26 ms frame p95 and 5.55 ms GPU p95. Both finished with 999 on the Colony counter and averaged 439 people. The routes covered different distances, so the 7.60 fps difference alone cannot establish the cost of the sites. A separate Godot process was active on the machine during these samples. The pair took 687.31 s including the queue. Add `--church-start=999 --perf-compare-rites --runs=2` and change the sampling bounds to `--profile-from=1235 --limit=1255`.
+
+The first attempt at the older two-lap reference failed its camera and resolution precondition. Native follower counts also fell to 940 and 873 by the ends of the laps. Those timings are excluded. The reference now holds the projection through feeding, sets the 1080p render target explicitly and replenishes from the native follower count.
+
+The final site renderer hides empty batches until the next live instance appears. The fixed-view reference walked two ten-second squares in the real Round with normal street combat, sight checks, streaming, and native followers replenished to 999. It topped up the Crowd to at least 384 every half-second. The 1080p and 45 m checks passed. The control held site simulation and rendering from the outset. Both runs shared the machine with another active Godot application.
+
+| Site simulation and rendering | Lap | FPS | Frame p95 | Followers at finish | Crowd at finish | Mean people in view | Distance |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Three sites | 1 | 13.87 | 158.97 ms | 996 | 419 | 343 | 42.0 m |
+| Three sites | 2 | 35.76 | 51.99 ms | 999 | 407 | 284 | 42.7 m |
+| Disabled | 1 | 35.69 | 53.20 ms | 998 | 411 | 353 | 39.9 m |
+| Disabled | 2 | 45.15 | 39.08 ms | 999 | 414 | 321 | 31.6 m |
+
+These laps presented 497 frames in 20.03 s with sites (24.81 fps) and 810 frames in 20.04 s with sites disabled (40.42 fps). The 90 fps target remains open on this machine. Run the hidden rendered Endless check with `--endless-check --rites-check --street-laps --seed=43`. Add `--without-rites` for the control. The smoke check ran in 17.56 s, the active laps in 36.51 s and the control in 35.11 s including the queue.
+
+After the final film, a six-minute watch sampled the machine 120 times. Other Godot work continued throughout and there was no 15-second quiet interval for an uncontended repeat. The gameplay and film checks are complete. A 90 fps late-street result on the combined game is still outstanding.
+
 ## Merge hooks
 
 - `project.godot` registers `endless_movement` for RMB and RB. Only the Endless Lead Rat consumes it.
@@ -80,6 +101,7 @@ Use the hidden rendered Endless runner at `-Resolution 1920x1080` with `--endles
 - `contact.gd` and `crowd.gd` guard their direct rank displacement. `church/inquisitor.gd` checks protected travel both at chain capture and during a haul.
 - `round.gd` stains a fallen Landmark immediately. The site owns the family pull, reroll and hand on collection. The ordinary hand queue honours its quiet period.
 - `picker_emblems.gd` accepts a reference to an existing emblem for a leaf. `vfx_areas.gd` reserves visible batch slots for held marks on the Endless page.
+- `cut_figures.gd` lets the sites take empty figure pools out of the renderer until a visible instance needs one. Only the sites enable this.
 - `check_flow.gd` routes the scripted audit and walks into the reward in the older Landmark revisit check. `probe.gd` recognises physical pickups, holds the altar trade, respects fixed hands and can hold scheduled hunts during street timing.
 
 The site state, reward collection and quest UI live in `rites.gd` and `rite_marks.gd`. The moves and their two matching Perks live in `movement.gd`.
@@ -98,4 +120,3 @@ All visible elements in this branch use existing art. The following sizes are ta
 | Gallows | Standing frame, hanging body, empty frame and fallen timber. About 3.6 m across and 3.8 m high. Yard board and broken board use the existing 120 × 136 sign canvas. |
 | Rat Altar procession | Marked approach, climb and sacrifice at the existing Adult scale. The identifying cut should survive a 400-Adult crowd. Keep the two files and visible arrival on the slab. |
 | Shared quest and reward marks | A yard boundary that reads on pale stone and among rats at radii of 5–12 m. A raised collectible impression legible at 50–70 px, with a still pose for reduced motion. |
-
