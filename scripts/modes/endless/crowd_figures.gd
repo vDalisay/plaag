@@ -45,12 +45,6 @@ func _ready() -> void:
 		_bake(role, ROBED[role][0], ROBED[role][1])
 	for prop: Array in [["cross", _cross()], ["torch", _torch()], ["fork", _fork()], ["hunter", _pole(3.3, 1.05, 0.85)], ["standard", _pole(4.4, 1.5, 2.2)], ["shout", _shout()], ["buboes", _buboes()]]:
 		_live[prop[0]] = _batch(prop[1], SICK if prop[0] == "buboes" else PROPS, prop[0] != "buboes", false)
-
-
-	_prepare_buffers()
-
-
-func _prepare_buffers() -> void:
 	for key: String in _live:
 		var buffer := StreetPoseBuffer.new()
 		buffer.setup(_live[key])
@@ -330,8 +324,8 @@ func _flat(color: Color) -> StandardMaterial3D:
 
 
 func begin() -> void:
-	for buffer: StreetPoseBuffer in _buffers.values():
-		buffer.begin()
+	for key: String in _buffers:
+		_buffers[key].begin()
 
 
 func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float) -> bool:

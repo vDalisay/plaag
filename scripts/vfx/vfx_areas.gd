@@ -161,7 +161,7 @@ func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir :
 	if s.n < s.limit:
 		s.n += 1
 	else:
-		i = _oldest(s)
+		i = EffectSlots.oldest(s.age, s.life, s.n)
 	s.kind[i] = kind
 	s.at[i] = Vector3(pos.x, 0.12, pos.z)
 	s.yaw[i] = atan2(dir.x, dir.z) if dir.length_squared() > 1e-6 else 0.0
@@ -331,14 +331,3 @@ func _move(s: Sheet, from: int, to: int) -> void:
 	s.seed[to] = s.seed[from]
 	s.ink[to] = s.ink[from]
 	s.thin[to] = s.thin[from]
-
-
-func _oldest(s: Sheet) -> int:
-	var best := 0
-	var most := -1.0
-	for i in s.n:
-		var f := s.age[i] / s.life[i]
-		if f > most:
-			most = f
-			best = i
-	return best
