@@ -3,7 +3,8 @@ extends Control
 ##   exterminator  its cut head and name, slammed against the right edge
 ##   landmark      the fallen building, cracked across and dropped, on the left edge
 ##   chain         a skull per tier knocked in above the Chain's number at the big tiers
-##   death         the Lead Rat's death: the page cut three times, the crown falls
+##   death         the Lead Rat's death: the street cut, drained and drowned in ink,
+##                 the crown thrown end over end into the dark (death_plate.gd)
 ## Cut off the main thread, posed at 12 fps, drawn under the picker. Reduced motion
 ## shows them standing still; FX Reduced leaves out the splinters.
 
@@ -12,13 +13,13 @@ const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const Portraits := preload("res://scripts/modes/endless/bosses/portraits.gd")
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+const DeathPlate := preload("res://scripts/modes/endless/death_plate.gd")
 const FPS := 12.0
 const BOX := Rect2(-20, -20, 140, 140)
 const BOSS_END := 3.6
 const LANDMARK_END := 2.6
 const CHAIN_END := 1.5
 const CHAIN_FROM := 4
-const DEATH_END := 1.7
 ## Landmark kind -> the motif of the building that fell
 const RUINS := {"Carrion": "grave", "Brood": "burrow", "Contagion": "cloud", "Frenzy": "incisors", "Glutton": "maw"}
 const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top", "grave", "burrow", "cloud", "incisors", "maw"]
@@ -38,12 +39,12 @@ var _mark_t := -1.0
 var _mark := ""
 var _chain_t := -1.0
 var _tier := 0
-var _death_t := -1.0
-var _collapse := 0.0                # the Maw King falls over first, in the open
+var _death := DeathPlate.new()
 var _shown := false
-var _death_at := Vector2.ZERO
 var _frame := -1
 var _hits := 0
+## A film steps the death by this much a frame (death_film.gd); 0 is real time.
+var film_step := 0.0
 
 
 func _ready() -> void:
@@ -52,9 +53,12 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	z_index = 40
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_death.plate = self
 	if DisplayServer.get_name() != "headless":
 		Foundry.warm()
 		_task = WorkerThreadPool.add_task(_print_all)
+		_death.cut(_page_pixels())
+		get_viewport().size_changed.connect(_on_resized)
 
 
 func setup(owner_node: Node) -> void:
@@ -82,8 +86,18 @@ func _head(head: String) -> Image:
 	return Emblems.image(Emblems.svg(Portraits.BOX, Portraits.svg(head, "#" + EnemyInk.bright().to_html(false))), 6.0)
 
 
+func _on_resized() -> void:
+	_death.cut(_page_pixels())
+
+
+## How many pixels tall the page is printed.
+func _page_pixels() -> float:
+	return get_viewport().get_visible_rect().size.y * get_viewport().get_final_transform().get_scale().y
+
+
 func _exit_tree() -> void:
 	Foundry.rest()
+	_death.rest()
 	for task in [_task, _word_task]:
 		if task >= 0:
 			WorkerThreadPool.wait_for_task_completion(task)
@@ -126,9 +140,36 @@ func death() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or DisplayServer.get_name() == "headless":
 		return
-	_death_at = get_global_transform().affine_inverse() * cam.unproject_position(round_node._rat.global_position + Vector3.UP * 0.5)
-	_death_t = 0.0
-	_collapse = 1.25 if round_node.effects.arms.glutton and round_node.effects.arms.glutton.king else 0.0
+	var glutton: Object = round_node.effects.arms.glutton
+	_death.begin(1.25 if glutton != null and glutton.get("king") != null else 0.0)
+
+
+## Where the dead rat and its crown are on the page, once the Maw King has fallen:
+## called by death_plate.gd as the blow lands. His own crown goes as ours is thrown.
+func locate_death() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var seen := get_global_transform().affine_inverse()
+	var lead: Node3D = round_node._rat
+	_death.at = seen * cam.unproject_position(lead.global_position + Vector3.UP * 0.5)
+	var metre := size.y / cam.size
+	var glutton: Object = round_node.effects.arms.glutton
+	var king: Node3D = glutton.get("king") if glutton != null else null
+	if king != null:
+		var crown: Node3D = king.get("_crown")
+		if crown != null:
+			_death.head = seen * cam.unproject_position(crown.global_position) + Vector2(0.0, 0.3 * ChainMarks.CROWN_LEAST * size.y / 720.0)
+			(crown as VisualInstance3D).layers = 0
+			return
+	var figure: Node3D = round_node.get("figure")
+	if figure == null:
+		_death.head = _death.at
+		return
+	# Where chain_marks.gd wore it: its foot that far over the head.
+	var head: Node3D = figure.get("head")
+	var grown: float = lead._model.root.scale.x
+	_death.head = seen * cam.unproject_position(head.global_position) - Vector2(0.0, maxf(0.14 * grown * metre, 5.0))
 
 
 ## Returns once the Lead Rat's death has been printed (any key skips the rest).
@@ -136,13 +177,13 @@ func done() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	await get_tree().process_frame
-	while _death_t >= 0.0 and is_inside_tree():
+	while _death.running() and is_inside_tree():
 		await get_tree().process_frame
 
 
 func _input(event: InputEvent) -> void:
-	if _death_t > 0.35 and event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
-		_death_t = DEATH_END
+	if _death.running() and _death.t > 0.35 and event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
+		_death.skip()
 		get_viewport().set_input_as_handled()
 
 
@@ -159,17 +200,18 @@ func _process(delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
 		_word_print = ImageTexture.create_from_image(_word[0])
+	_death.poll()
 	if _cut.is_empty():
 		return
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)
-	var live := _boss_t >= 0.0 or _mark_t >= 0.0 or _chain_t >= 0.0 or _death_t >= 0.0
-	if _death_t >= 0.0 and _collapse > 0.0:
-		_collapse -= real
-	elif _death_t >= 0.0:
-		_death_t += real
-		if _death_t >= DEATH_END:
-			_death_t = -1.0
-	if get_tree().paused and _death_t < 0.0:
+	var dying := real
+	if film_step > 0.0 and _death.running():
+		# Half a drawing in first, so every drawing is filmed once, in its middle.
+		dying = film_step * (0.5 if _death.t == 0.0 and _death.collapse <= 0.0 else 1.0)
+		_frame = -1
+	_death.advance(dying)
+	var live := _boss_t >= 0.0 or _mark_t >= 0.0 or _chain_t >= 0.0 or _death.live()
+	if get_tree().paused and not _death.running():
 		return
 	if _boss_t >= 0.0 and _word_task < 0:
 		_boss_t += real
@@ -202,8 +244,8 @@ func _draw() -> void:
 		_draw_landmark(k)
 	if _chain_t >= 0.0 and _boss_t < 0.0:
 		_draw_chain(k)
-	if _death_t >= 0.0 and _collapse <= 0.0:
-		_draw_death(k)
+	if _death.live():
+		_death.draw(k)
 
 
 func _pose(t: float) -> float:
@@ -365,55 +407,3 @@ func _draw_chain(k: float) -> void:
 		var out := 0.0 if calm else clampf(_pose(t - (CHAIN_END - 0.34)) / 0.34, 0.0, 1.0)
 		at.y += 300.0 * k * out * out
 		_stamp("skull", at, wide, (_rand(i, 4.0) - 0.5) * 0.4 + out * (1.0 if i % 2 else -1.0))
-
-
-func _draw_death(k: float) -> void:
-	var calm := UiKit.reduce_motion()
-	var t := _death_t
-	var f := int(t * FPS)
-	var at := _death_at
-	# Two poses of the whole page in black, the rat in bone, then in red.
-	if f < 3 and not calm and _collapse == 0.0:
-		draw_rect(Rect2(-20, -20, size.x + 40, size.y + 40), Woodcut.INK_COLOR)
-		_rays(at, 70.0 * k, 260.0 * k, 26, f * 0.3)
-		_stamp("rat_top", at, 190.0 * k, 0.5 if f < 2 else 2.2)
-	# Three cuts across it.
-	for i in 3:
-		var since := t - 0.25 - i * 0.12
-		if since < 0.0 and not calm:
-			continue
-		var gone := 0.0 if calm else clampf(_pose(since - 0.5) / 0.4, 0.0, 1.0)
-		var a := -0.62 + i * 0.5
-		var dir := Vector2(cos(a), sin(a))
-		var reach := minf(1.0, (since + 1.0 / FPS) * 6.0) if not calm else 1.0
-		var long := 360.0 * k * (1.0 - 0.15 * i)
-		var from := at - dir * long
-		var to := at - dir * long + dir * long * 2.0 * reach
-		var wide := 13.0 * k * (1.0 - gone)
-		Woodcut.slash(self, from, to, wide + 5.0 * k * (1.0 - gone), Woodcut.INK_COLOR)
-		Woodcut.slash(self, from, to, wide + 2.5 * k * (1.0 - gone), Woodcut.BONE_COLOR)
-		Woodcut.slash(self, from, to, wide * 0.8, Woodcut.RED_COLOR)
-	# The crown comes off, turns over and lies still.
-	if t > 0.25:
-		var fall := clampf(_pose(t - 0.25) / 0.62, 0.0, 1.0)
-		if calm:
-			fall = 1.0
-		var hop := sin(fall * PI) * 92.0 * k
-		_crown(at + Vector2(84.0 * k * fall, 34.0 * k * fall - hop), 46.0 * k, floorf(fall * 8.0) * 0.82 if fall < 1.0 else 0.42)
-
-
-## The crown the Lead Rat wears on the page, cut in bone on a black rim.
-func _crown(at: Vector2, r: float, turn: float) -> void:
-	var shape := [Vector2(-1.0, 0.62), Vector2(-1.12, -0.52), Vector2(-0.56, 0.02), Vector2(0.0, -0.80), Vector2(0.56, 0.02), Vector2(1.12, -0.52), Vector2(1.0, 0.62)]
-	draw_set_transform(at, turn, Vector2.ONE)
-	var rim := PackedVector2Array()
-	var body := PackedVector2Array()
-	for p: Vector2 in shape:
-		body.append(p * r)
-		rim.append(p * r + p.normalized() * r * 0.22)
-	draw_colored_polygon(rim, Woodcut.INK_COLOR)
-	draw_colored_polygon(body, Woodcut.BONE_COLOR)
-	draw_colored_polygon(PackedVector2Array([Vector2(-0.96, 0.30) * r, Vector2(0.97, 0.26) * r, Vector2(0.98, 0.40) * r, Vector2(-0.97, 0.43) * r]), Woodcut.RED_COLOR)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-

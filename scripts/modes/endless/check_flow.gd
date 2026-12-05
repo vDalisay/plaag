@@ -413,10 +413,11 @@ func exercise() -> void:
 	for child in scene.get_node("HUD").get_children():
 		if child is ResultsPanel:
 			panel = child
-	# A rendered Run prints the Lead Rat's death over the street (plates.gd, 1.7 s)
-	# before the results open; headless opens them at once.
+	# A rendered Run prints the Lead Rat's death over the street (death_plate.gd,
+	# 3.4 s, after the Maw King's 1.25 s collapse when he is worn) before the
+	# results open; headless opens them at once.
 	var waited := 0.0
-	while panel and not panel.visible and waited < 4.0:
+	while panel and not panel.visible and waited < 7.0:
 		await wait_seconds(0.1)
 		waited += 0.1
 	await wait_seconds(0.2)
