@@ -52,6 +52,8 @@ class Mote extends RefCounted:
 	var phase := 0.0
 
 
+## The Nest's Magnet: scales RAT_PICKUP_RADIUS and LEAD_PULL_RADIUS; the round sets it.
+var magnet := 1.0
 var round_node: Node
 var colony: Node
 var lead: Node3D
@@ -208,7 +210,7 @@ func _physics_process(delta: float) -> void:
 
 	var lead_live := lead != null and is_instance_valid(lead) and not bool(lead.get("is_dead"))
 	var lead_pos := lead.global_position if lead_live else Vector3.ZERO
-	var pull_sq := LEAD_PULL_RADIUS * LEAD_PULL_RADIUS
+	var pull_sq := LEAD_PULL_RADIUS * magnet * LEAD_PULL_RADIUS * magnet
 	var take_sq := LEAD_TAKE_RADIUS * LEAD_TAKE_RADIUS
 	var sim: ColonySim = colony.sim if colony != null and is_instance_valid(colony) else null
 	var has_colony := sim != null and sim.rat_count() > 0
@@ -265,7 +267,7 @@ func _physics_process(delta: float) -> void:
 				continue
 
 		if not m.pulled and has_colony:
-			var q: Dictionary = sim.query_crowd(m.pos, RAT_PICKUP_RADIUS)
+			var q: Dictionary = sim.query_crowd(m.pos, RAT_PICKUP_RADIUS * magnet)
 			if int(q.get("count", 0)) > 0:
 				_collect(i, false)
 				continue

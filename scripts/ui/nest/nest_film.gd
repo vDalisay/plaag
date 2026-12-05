@@ -12,7 +12,7 @@ extends Node
 const NEST := "res://scenes/nest.tscn"
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
-const PART := {"health": 2, "speed": 1, "bite": 1, "start": 2, "litter": 1, "feed": 1, "reach": 2, "reroll": 1, "drop": 1, "unlock": 1, "weapons": 1, "bones": 1}
+const PART := {"max_health": 2, "move_speed": 1, "armour": 1, "magnet": 2, "growth": 1, "area": 1, "might": 2, "reroll": 1, "skip": 1, "curse": 1}
 
 var game: Node
 var mode := "nest"
@@ -74,6 +74,7 @@ func _open(ranks: Dictionary, bones: int, keep_last := false) -> Control:
 	if not keep_last:
 		Nest.last_bought = ""
 	Run.mode_progress = ranks.duplicate()
+	Run.mode_progress[Nest.MIGRATED] = 1
 	Run.bones = bones
 	get_tree().change_scene_to_file(NEST)
 	await get_tree().process_frame
@@ -100,24 +101,29 @@ func _full() -> Dictionary:
 
 func _film() -> void:
 	await _wait(0.5)
+	var firsts := PackedStringArray()
+	for id: String in Nest.UPGRADES:
+		if Nest.parent(id) == "":
+			firsts.append("%s=%d" % [id, Nest.price(id, 0)])
+	print("NEST_PRICES total=%d ranks=%d roots %s" % [Nest.cost_total(), Nest.ranks_total(), " ".join(firsts)])
 	# empty: after one poor run
-	var nest := await _open({}, 14)
+	var nest := await _open({}, 300)
 	if nest == null:
 		return
 	_say("the focus starts on a rank the Bones will buy", Nest.can_buy(nest.focus))
 	_say("the Nest opens zoomed on the Lead Rat's chamber", nest.page.is_in_view(Cuts.HUB) and is_equal_approx(nest.page.tree_scale(), nest.page.expected_scale()))
 	await _expose("nest_00_empty")
-	nest.choose("forms")
+	nest.choose("revival")
 	await _wait(0.3)
-	await _expose("nest_01_empty_focus_forms")
+	await _expose("nest_01_empty_focus_revival")
 	# part bought
-	nest = await _open(PART, 940)
+	nest = await _open(PART, 40000)
 	await _expose("nest_10_part")
 	await _next_drawing(nest.page)
 	await _next_drawing(nest.page)
 	await _next_drawing(nest.page)
 	await _expose("nest_11_part_b")
-	for id in ["health", "litter", "weapons", "reroll"]:
+	for id in ["max_health", "growth", "revival", "reroll"]:
 		nest._buttons[id].grab_focus()
 		await _wait(0.3)
 		await _expose("nest_12_part_focus_%s" % id)
@@ -140,15 +146,15 @@ func _film() -> void:
 	print("NEST_FRAME frames=%d p50_ms=%.2f p95_ms=%.2f worst_ms=%.2f draw_p50_ms=%.2f draw_worst_ms=%.2f" % [
 		frames.size(), frames[frames.size() / 2], frames[floori((frames.size() - 1) * 0.95)], frames[-1], draws[draws.size() / 2], draws[-1]])
 	# a purchase, drawing by drawing
-	nest._buttons["litter"].grab_focus()
+	nest._buttons["growth"].grab_focus()
 	await _wait(0.3)
 	await _expose("nest_20_buy_before")
 	var bones := Run.bones
-	var price := Nest.cost("litter")
+	var price := Nest.cost("growth")
 	var pressed := Time.get_ticks_msec()
-	nest.choose("litter")
-	_say("a purchase spends its Bones and gives the rank", Run.bones == bones - price and Nest.rank("litter") == 2)
-	_say("input is free at once after a purchase", not nest.leaving and nest.get_viewport().gui_get_focus_owner() == nest._buttons["litter"])
+	nest.choose("growth")
+	_say("a purchase spends its Bones and gives the rank", Run.bones == bones - price and Nest.rank("growth") == 2)
+	_say("input is free at once after a purchase", not nest.leaving and nest.get_viewport().gui_get_focus_owner() == nest._buttons["growth"])
 	await _expose("nest_21_buy_0")
 	for k in 8:
 		await _next_drawing(nest.page)
@@ -158,25 +164,25 @@ func _film() -> void:
 	nest.choose("reroll")
 	await _wait(0.25)
 	await _expose("nest_30_second_buy")
-	nest._buttons["gift"].grab_focus()
+	nest._buttons["revival"].grab_focus()
 	await _wait(0.3)
 	var before := Run.bones
-	nest.choose("gift")
-	_say("a rank too dear is refused", Run.bones == before and Nest.rank("gift") == 0)
+	nest.choose("revival")
+	_say("a rank too dear is refused", Run.bones == before and Nest.rank("revival") == 0)
 	await _next_drawing(nest.page)
 	await _expose("nest_31_refused")
 	# a first rank: the tunnel is dug, the chamber lights, the tunnel it opens is scratched
-	_say("a chamber shut until its parent is bought", not Nest.can_buy("hide") and not Nest.is_open("hide"))
-	nest._buttons["growth"].grab_focus()
+	_say("a chamber shut until its parent is bought", not Nest.can_buy("luck") and not Nest.is_open("luck"))
+	nest._buttons["banish"].grab_focus()
 	await _wait(0.3)
-	nest.choose("growth")
-	_say("a first rank opens what hangs from it", Nest.rank("growth") == 1 and Nest.is_open("hide"))
+	nest.choose("banish")
+	_say("a first rank opens what hangs from it", Nest.rank("banish") == 1 and Nest.is_open("luck"))
 	await _expose("nest_32_dig_0")
 	for k in 12:
 		await _next_drawing(nest.page)
 		await _expose("nest_3%d_dig_%02d" % [3, k + 1])
 	# the keys move the focus by where things stand
-	nest._buttons["start"].grab_focus()
+	nest._buttons["magnet"].grab_focus()
 	var path := [nest.focus]
 	for side in [SIDE_RIGHT, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT, SIDE_LEFT, SIDE_LEFT]:
 		var owner_: Control = nest.get_viewport().gui_get_focus_owner()
@@ -184,7 +190,7 @@ func _film() -> void:
 		if nxt != null:
 			nxt.grab_focus()
 		path.append(nest.focus)
-	print("NEST keys from start: ", path)
+	print("NEST keys from magnet: ", path)
 	# From every upgrade, left and left again comes out to Play or Back.
 	var stuck := []
 	for id: String in Nest.UPGRADES:
@@ -209,9 +215,9 @@ func _film() -> void:
 	await _next_drawing(nest.page)
 	await _next_drawing(nest.page)
 	await _expose("nest_51_full_b")
-	nest._buttons["move"].grab_focus()
+	nest._buttons["recovery"].grab_focus()
 	await _wait(0.4)
-	await _expose("nest_52_full_focus_move")
+	await _expose("nest_52_full_focus_recovery")
 	# Play
 	nest.choose("play")
 	var t0 := Time.get_ticks_msec()
@@ -308,7 +314,7 @@ func _set_stick(dir: Vector2) -> void:
 
 func _pan_film() -> void:
 	await _wait(0.5)
-	var nest := await _open(PART, 1200)
+	var nest := await _open(PART, 20000)
 	if nest == null:
 		return
 	var page: Node2D = nest.page
@@ -323,22 +329,22 @@ func _pan_film() -> void:
 	_say("street and shaft top are reachable", page.is_in_view(Vector2(26.0, Cuts.STREET)) and page.is_in_view(Vector2(26.0, 42.0)))
 	await _expose("pan_01_street_shaft")
 
-	# Brood branch (left): drag on empty ground (the Lead Rat's chamber has no button).
+	# Larder branch (left): drag on empty ground (the Lead Rat's chamber has no button).
 	var before_drag: Vector2 = page.cam
 	var hub_px: Vector2 = nest.tree_to_control(Cuts.HUB)
 	await _drag(hub_px, hub_px + Vector2(360.0, -160.0), 10)
 	_say("mouse drag on empty ground pans left and down", page.cam.x < before_drag.x - 100.0 and page.cam.y > before_drag.y + 40.0)
 	_say("empty ground drag clears chamber focus", nest.focus == "")
-	_say("Brood branch in view after drag", page.is_in_view(_node_pt("start")) and page.is_in_view(_node_pt("litter")))
-	await _expose("pan_10_brood_drag")
+	_say("Larder branch in view after drag", page.is_in_view(_node_pt("magnet")) and page.is_in_view(_node_pt("growth")))
+	await _expose("pan_10_larder_drag")
 
-	# Larder branch (bottom-left): keyboard arrows/WASD when no chamber has focus.
+	# Brood branch (bottom-left): keyboard arrows/WASD when no chamber has focus.
 	var before_keys: Vector2 = page.cam
 	await _hold_key(KEY_RIGHT, 0.20)
 	await _hold_key(KEY_S, 0.55)
 	_say("arrows and WASD pan when no chamber has focus", page.cam.x > before_keys.x + 30.0 and page.cam.y > before_keys.y + 80.0)
-	_say("Larder deep branch in view after key pan", page.is_in_view(_node_pt("stores")) and page.is_in_view(_node_pt("pups_feed")))
-	await _expose("pan_11_larder_keys")
+	_say("Brood deep branch in view after key pan", page.is_in_view(_node_pt("cooldown")) and page.is_in_view(_node_pt("amount")))
+	await _expose("pan_11_brood_keys")
 
 	# Throne branch (centre): Shift+wheel horizontal and wheel vertical.
 	var before_wheel: Vector2 = page.cam
@@ -346,7 +352,7 @@ func _pan_film() -> void:
 	await _wheel(MOUSE_BUTTON_WHEEL_UP, false, 2)
 	await _wait(0.28)
 	_say("wheel and Shift+wheel pan the tree", page.cam.x > before_wheel.x + 80.0 and page.cam.y < before_wheel.y - 40.0)
-	_say("Throne branch in view after wheel pan", page.is_in_view(_node_pt("speed")) and page.is_in_view(_node_pt("bite")))
+	_say("Throne branch in view after wheel pan", page.is_in_view(_node_pt("move_speed")) and page.is_in_view(_node_pt("armour")))
 	await _expose("pan_12_throne_wheel")
 
 	# Bone Heap branch (right-centre): gamepad right stick.
@@ -356,17 +362,17 @@ func _pan_film() -> void:
 	_set_stick(Vector2.ZERO)
 	await get_tree().process_frame
 	_say("gamepad right stick pans the tree", page.cam.x > before_stick.x + 80.0)
-	_say("Bone Heap branch in view after right stick", page.is_in_view(_node_pt("reroll")) and page.is_in_view(_node_pt("bones")))
+	_say("Bone Heap branch in view after right stick", page.is_in_view(_node_pt("reroll")) and page.is_in_view(_node_pt("luck")))
 	await _expose("pan_13_heap_stick")
 
 	# Ossuary branch (rightmost deep): focus navigation glides to keep chamber in view.
-	nest._buttons["gift"].grab_focus()
+	nest._buttons["revival"].grab_focus()
 	if reduced:
 		await get_tree().process_frame
-		_say("reduced motion focus glide is an instant jump", not page.is_gliding() and page.is_in_view(_node_pt("gift"), 20.0))
+		_say("reduced motion focus glide is an instant jump", not page.is_gliding() and page.is_in_view(_node_pt("revival"), 20.0))
 	else:
 		await _wait(0.3)
-		_say("focus change glides Ossuary chamber into view", page.is_in_view(_node_pt("gift"), 20.0))
+		_say("focus change glides Ossuary chamber into view", page.is_in_view(_node_pt("revival"), 20.0))
 	await _expose("pan_14_ossuary_focus")
 
 	# Cut-edge hit-test clipping: a chamber panned behind the words column ignores clicks.
@@ -384,13 +390,13 @@ func _pan_film() -> void:
 		await _click(nest.tree_to_control(_node_pt(hidden_id)))
 		_say("chamber behind words column is clipped from clicks (%s)" % hidden_id, Nest.rank(hidden_id) == hidden_rank)
 
-	# Panned + zoomed click hit-test: pan to "growth" and buy it with a real mouse click.
-	page.center_on_chamber("growth", true)
+	# Panned + zoomed click hit-test: pan to "greed" and buy it with a real mouse click.
+	page.center_on_chamber("greed", true)
 	await get_tree().process_frame
-	var growth_px: Vector2 = nest.tree_to_control(_node_pt("growth"))
+	var growth_px: Vector2 = nest.tree_to_control(_node_pt("greed"))
 	var bones_before := Run.bones
 	await _click(growth_px)
-	_say("mouse click buys chamber under panned and zoomed transform", Nest.rank("growth") == 1 and Run.bones < bones_before and Nest.last_bought == "growth")
+	_say("mouse click buys chamber under panned and zoomed transform", Nest.rank("greed") == 1 and Run.bones < bones_before and Nest.last_bought == "greed")
 	await _next_drawing(page)
 	await _next_drawing(page)
 	await _expose("pan_20_buy_click_dig")
@@ -398,25 +404,25 @@ func _pan_film() -> void:
 		await _next_drawing(page)
 	await _expose("pan_21_buy_click_lit")
 
-	# Purchase glide: pan away to Ossuary then buy "blight" -> glides to frame the purchase.
-	page.center_on_chamber("gift", true)
+	# Purchase glide: pan away to Ossuary then buy "duration" -> glides to frame the purchase.
+	page.center_on_chamber("revival", true)
 	await get_tree().process_frame
-	nest.buy("blight")
+	nest.buy("duration")
 	if reduced:
 		await get_tree().process_frame
 	else:
 		await _wait(0.3)
-	_say("purchase glides chamber into view", Nest.rank("blight") == 1 and page.is_in_view(_node_pt("blight"), 20.0))
+	_say("purchase glides chamber into view", Nest.rank("duration") == 1 and page.is_in_view(_node_pt("duration"), 20.0))
 	for _k in 5:
 		await _next_drawing(page)
 	await _expose("pan_22_buy_glide")
 
-	# Reopen Nest in the same session: opens centred on last chamber bought ("blight").
+	# Reopen Nest in the same session: opens centred on last chamber bought ("duration").
 	var saved_ranks := Run.mode_progress.duplicate()
 	var saved_bones := Run.bones
 	nest = await _open(saved_ranks, saved_bones, true)
 	if nest == null:
 		return
-	var blight_pt := _node_pt("blight")
-	_say("reopening Nest centres on last chamber bought this session", Nest.last_bought == "blight" and nest.page.cam.distance_to(nest.page._clamp_cam(blight_pt)) < 2.0)
+	var blight_pt := _node_pt("duration")
+	_say("reopening Nest centres on last chamber bought this session", Nest.last_bought == "duration" and nest.page.cam.distance_to(nest.page._clamp_cam(blight_pt)) < 2.0)
 	await _expose("pan_30_reopen_last_bought")

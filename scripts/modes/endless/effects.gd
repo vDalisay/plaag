@@ -1,6 +1,7 @@
 extends Node
 
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
+const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
 var round_node: Node
 var colony: Colony
@@ -23,12 +24,29 @@ var flung_left := 0.0
 const AREA_CAP := 64
 ## Areas that take effect in one physics frame; the rest wait for the next.
 const AREA_STEP := 6
+## The Nest's boosts for this Run (nest_upgrades.gd), each exactly neutral at rank 0:
+## damage and Infection, weapon and Miasma radii, weapon cooldowns, how long what the
+## weapons leave lasts, and one more of each counted thing.
+var might := 1.0
+var widen := 1.0
+var cool := 1.0
+var lasting := 1.0
+var more := 0
+## Seconds between the wounds Recovery heals (0: none), and the time towards the next.
+var recovery := 0.0
+var recovered := 0.0
 
 func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	round_node = scene
 	colony = c
 	lead = rat
 	director = d
+	might = 1.0 + Nest.boost("might")
+	widen = 1.0 + Nest.boost("area")
+	cool = 1.0 - Nest.boost("cooldown")
+	lasting = 1.0 + Nest.boost("duration")
+	more = int(Nest.boost("amount"))
+	recovery = Nest.recovery_every()
 	add_child(arms)
 	arms.setup(self)
 	colony.connect("overflow_birth", arms.overflow)
@@ -37,16 +55,12 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	d.house_fallen.connect(_house)
 	colony.connect("corpse_finished", _meal)
 	colony.connect("fourth_pup_born", _litter)
-	apply({"lead_health": 2 * scene.rank_of("health"), "bite_cooldown":-0.08 * scene.rank_of("bite"), "rat_speed": 0.25 * scene.rank_of("speed")})
-	# The rest of the Nest (nest_upgrades.gd): only what has been bought.
-	var nest := {"quiet_bonus": 0.05 * scene.rank_of("quiet"), "birth": scene.rank_of("litter"), "pup_maturity":-0.8 * scene.rank_of("growth"),
-		"rat_health": scene.rank_of("hide"), "feed_time":-0.08 * scene.rank_of("feed"), "pups_feed": scene.rank_of("pups_feed"),
-		"breed_cooldown":-0.06 * scene.rank_of("stores")}
-	for key: String in nest.keys():
-		if is_zero_approx(float(nest[key])):
-			nest.erase(key)
-	if not nest.is_empty():
-		apply(nest)
+	# The Lead Rat's body from the Nest: whole wounds, a share of its speed, Miasma.
+	apply({"lead_health": Nest.boost("max_health")})
+	lead.max_speed *= 1.0 + Nest.boost("move_speed")
+	lead.armour = Nest.boost("armour")
+	lead.miasma_might = might
+	lead.miasma_widen = widen
 
 func deepen_miasma(stack: int) -> void:
 	if stack > 1:
@@ -115,7 +129,7 @@ func apply(changes: Dictionary) -> void:
 			"scrap_radius":
 				for item in get_tree().get_nodes_in_group("scraps"):
 					item.pickup_radius += n
-	colony.set_bite_stats(1.6 + amount("bite_range"), maxf(0.25, 1.2 + amount("bite_cooldown")), round_node.bite_chunk() + amount("bite_chunk"), 0.5 + amount("breaker") * 0.6)
+	colony.set_bite_stats(1.6 + amount("bite_range"), maxf(0.25, 1.2 + amount("bite_cooldown")), (round_node.bite_chunk() + amount("bite_chunk")) * might, 0.5 + amount("breaker") * 0.6)
 
 func birth(count: int, pos := Vector3.INF) -> void:
 	for i in count:
@@ -144,6 +158,12 @@ func _queue_area(area: Dictionary) -> void:
 	if areas.size() < AREA_CAP and generation <= arms.DEPTH:
 		area.depth = generation
 		area.due = clock + randf_range(0.05, 0.35)
+		# The Nest's Might and Duration: harder, and a lasting area pulses longer
+		# (its share of a pulse won by chance, so short ones gain too).
+		area.power = float(area.power) * might
+		if lasting > 1.0 and int(area.get("life", 1)) > 1:
+			var stretched: float = float(area.life) * lasting
+			area.life = int(stretched) + int(randf() < stretched - floorf(stretched))
 		areas.append(area)
 
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
@@ -177,7 +197,7 @@ func chain_tier(tier: int, first: bool) -> void:
 				arms.graves.dig(lead.position, 16.0, 60 * tier * arms.scale_damage(), 1)
 			else:
 				arms._launch("pup", lead.position, 60 * tier * arms.scale_damage(), 1)
-		pulse(lead.position, 6 + tier, 12 * tier)
+		pulse(lead.position, 6 + tier, 12 * tier * might)
 		InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 6 + tier)
 
 ## A body thrown by a blow lands on somebody.
@@ -213,7 +233,7 @@ func _meal(pos: Vector3) -> void:
 			colony.spawn_adult_at(pos)
 	if amount("corpse"):
 		InkEffects.play(get_tree(), &"bubo_burst", pos, Vector3.ZERO, 4 + amount("corpse"))
-		pulse(pos, 4 + amount("corpse"), 32 * amount("corpse"))
+		pulse(pos, 4 + amount("corpse"), 32 * amount("corpse") * might)
 	colony.frenzy_left = maxf(colony.frenzy_left, 3 * amount("frenzy"))
 
 func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
@@ -248,7 +268,7 @@ func _pup_bites() -> void:
 			for person: Node3D in prey[cell]:
 				var inf := person.get_node_or_null("Infection") as InfectionComponent
 				if inf and not inf.is_dead() and point.distance_squared_to(Vector2(person.position.x, person.position.z)) <= REACH * REACH:
-					inf.bite(3.0 * amount("milk"), 0.0)
+					inf.bite(3.0 * amount("milk") * might, 0.0)
 					break
 
 func _physics_process(delta: float) -> void:
@@ -258,10 +278,10 @@ func _physics_process(delta: float) -> void:
 	_tick_areas()
 	if lead.surging and amount("wave") and wave_cooldown <= 0.0:
 		if not surge or amount("drum"):
-			wave_cooldown = 1.5 if amount("drum") else 3.0
+			wave_cooldown = (1.5 if amount("drum") else 3.0) * cool
 			var radius := 6 + amount("wave") + 3 * amount("drum")
 			InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, radius)
-			pulse(lead.position, radius, 24 * amount("wave"))
+			pulse(lead.position, radius, 24 * amount("wave") * might)
 	surge = lead.surging
 	second += delta
 	if second < 1.0:
@@ -282,14 +302,20 @@ func _physics_process(delta: float) -> void:
 	if amount("echo") and ticks % 2 == 0:
 		_queue_area({"pos": lead.position, "radius": 5, "power": 28, "life": 3, "cloud": true, "mend": true})
 	lead.health = minf(lead.max_health, lead.health + 0.14 * amount("regen"))
+	# The Nest's Recovery: a whole wound closes after its seconds spent wounded.
+	if recovery > 0.0:
+		recovered = recovered + 1.0 if lead.health < lead.max_health and not lead.is_dead else 0.0
+		if recovered >= recovery:
+			recovered = 0.0
+			lead.health = minf(lead.max_health, lead.health + 1.0)
 	if amount("brood") and ticks % 2 == 0:
 		birth(int(amount("brood")))
 	if amount("black") and ticks % 10 == 0:
 		InkEffects.play(get_tree(), &"miasma_pulse", lead.position, Vector3.ZERO, 15, 0.65)
-		pulse(lead.position, 15, 40 * amount("black"))
+		pulse(lead.position, 15, 40 * amount("black") * might)
 	if amount("wisp"):
 		InkEffects.play(get_tree(), &"house_miasma", lead.position, Vector3.ZERO, 3.5)
-		pulse(lead.position, 3.5, 2, amount("wisp"))
+		pulse(lead.position, 3.5, 2 * might, amount("wisp") * might)
 	if amount("milk") and colony.pup_count:
 		_pup_bites()
 	if amount("trail"):

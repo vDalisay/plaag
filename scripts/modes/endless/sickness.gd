@@ -94,7 +94,7 @@ func _fire(delta: float) -> void:
 	for id: int in burning.keys():
 		var p: Variant = instance_from_id(id) if is_instance_id_valid(id) else null
 		var inf: InfectionComponent = p.get_node("Infection") if p != null else null
-		if inf == null or inf.is_dead() or float(burning[id]) > BURN or not inf.is_infected():
+		if inf == null or inf.is_dead() or float(burning[id]) > BURN * arms.lasting() or not inf.is_infected():
 			if p != null:
 				p.position.y = 0.0
 			burning.erase(id)
@@ -133,7 +133,7 @@ func _light(p: Variant, least: float) -> void:
 # ------------------------------------------------------------------ Dead Carts
 func _carts(delta: float) -> void:
 	_cart_left -= delta
-	if _cart_left <= 0.0 and carts.size() < mini(CARTS, int(arms.effects.amount("carts"))):
+	if _cart_left <= 0.0 and carts.size() < mini(CARTS, int(arms.effects.amount("carts"))) + arms.more():
 		_cart_left = 7.0
 		var cart := Cart.new()
 		var out := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 15.0
@@ -252,7 +252,7 @@ func _quarantine(delta: float) -> void:
 	_board_left -= delta
 	if _board_left <= 0.0:
 		_board_left = 9.0 / maxf(1.0, arms.effects.amount("quarantine"))
-		if boarded.size() < QUARANTINES:
+		if boarded.size() < QUARANTINES + arms.more():
 			_board()
 	for i in range(boarded.size() - 1, -1, -1):
 		var b := boarded[i]

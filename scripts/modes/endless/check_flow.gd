@@ -423,15 +423,44 @@ func exercise() -> void:
 	var nest := get_tree().current_scene
 	check(nest.scene_file_path == "res://scenes/nest.tscn", "Continue to the Nest")
 	await capture_frame("nest")
+	# An old save's Nest becomes boosts once: the same ids kept, the rest paid back.
+	var kept: Dictionary = Run.mode_progress.duplicate()
+	var wallet := Run.bones
+	Run.mode_progress = {"health": 2, "speed": 3, "growth": 1, "weapons": 3}
+	nest.Nest.migrate()
+	var refund := 450 + 30 + 400 + 1600 + 5000
+	check(Run.mode_progress.get("max_health") == 2 and Run.mode_progress.get("move_speed") == 2 and not Run.mode_progress.has("growth") and not Run.mode_progress.has("weapons") and Run.bones == wallet + refund, "Old Nest turned into boosts")
+	nest.Nest.migrate()
+	check(Run.bones == wallet + refund, "Old Nest paid back once")
+	Run.mode_progress = kept
+	var price: int = nest.Nest.cost("max_health")
+	Run.bones = maxi(wallet, price)
 	var balance := Run.bones
-	nest.buy("start")
-	check(Run.bones == balance - 8 and Run.mode_progress.get("start") == 1, "Buy rank")
+	nest.buy("max_health")
+	check(Run.bones == balance - price and Run.mode_progress.get("max_health") == 1, "Buy rank")
 	Run.load_run()
-	check(Run.bones == balance - 8 and Run.mode_progress.get("start") == 1, "Reload rank")
+	check(Run.bones == balance - price and Run.mode_progress.get("max_health") == 1, "Reload rank")
 	nest.choose("play")
 	await wait_seconds(1.6)
 	var next := get_tree().current_scene
-	check(next.scene_file_path.ends_with("endless/round.tscn") and next._colony.start_adults == 1 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	check(next.scene_file_path.ends_with("endless/round.tscn") and next._rat.max_health == next.START_HEALTH + 1.0 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	# Revival: the blow that would end the Run is shaken off once, at half the wounds.
+	next._rat.revivals = 1
+	next._rat._invulnerable_left = 0.0
+	next._rat.leap_left = 0.0
+	next._rat.hit(10000)
+	check(not next._rat.is_dead and next._rat.health == maxf(1.0, ceilf(next._rat.max_health * 0.5)) and next._rat.revivals == 0, "Revival raises the Lead Rat once")
+	# Banish: the leaf chosen while Banish is held burns, and the hand is dealt again.
+	next.banishes = 1
+	next.current_offer = "Blight"
+	next._offer()
+	var burnt_id: String = next.picker.offers[0].id
+	next.picker._ask_banish()
+	next.picker.select(burnt_id)
+	check(next.burnt.has(burnt_id) and next.banishes == 0 and next.picker.visible and next.picker.offers.all(func(p): return p.id != burnt_id) and not next.picker.banish.visible, "Banish burns an offered Perk and deals again")
+	next.picker.select("")
+	await wait_seconds(0.4)
+	next.burnt.erase(burnt_id)
 	# Seed 6 woke both weapons out of one early hand. Leave precisely the
 	# two individually legal final stacks, one of them the reserved lean leaf.
 	next.director.elapsed = 140.0

@@ -82,6 +82,9 @@ var miasma_unlocked := false
 var miasma_radius := 3.0
 var miasma_strength := 12.0
 var miasma_interval := 2.0
+## Endless's Nest boosts to Miasma: its Infection (Might) and its radius (Area).
+var miasma_might := 1.0
+var miasma_widen := 1.0
 
 var is_pup := false
 var health: float
@@ -366,7 +369,7 @@ func _update_miasma(delta: float) -> void:
 		return
 	if _pulse_t >= 0.0:
 		_pulse_t += delta
-		var r := miasma_radius * minf(1.0, _pulse_t / MIASMA_SWEEP)
+		var r := miasma_radius * miasma_widen * minf(1.0, _pulse_t / MIASMA_SWEEP)
 		var r2 := r * r
 		for n: Node in get_tree().get_nodes_in_group("townsfolk"):
 			var t := n as Node3D
@@ -378,7 +381,7 @@ func _update_miasma(delta: float) -> void:
 			_pulse_hit[t.get_instance_id()] = true
 			var inf := t.get_node_or_null("Infection") as InfectionComponent
 			if inf != null and not inf.is_dead():
-				inf.bite(miasma_strength, 0.0)
+				inf.bite(miasma_strength * miasma_might, 0.0)
 				miasma_hits += 1
 		if _pulse_t >= MIASMA_SWEEP:
 			_pulse_t = -1.0
@@ -392,7 +395,7 @@ func _update_miasma(delta: float) -> void:
 	_pulse_hit.clear()
 	miasma_pulses += 1
 	_eye_flare = 0.28
-	Vfx.play(get_tree(), &"miasma_pulse", global_position, Vector3.ZERO, miasma_radius, MIASMA_SWEEP)
+	Vfx.play(get_tree(), &"miasma_pulse", global_position, Vector3.ZERO, miasma_radius * miasma_widen, MIASMA_SWEEP)
 
 
 ## 0..1: how far the next Miasma pulse has charged (1 when none is unlocked).

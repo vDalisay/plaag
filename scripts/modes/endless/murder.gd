@@ -484,7 +484,7 @@ func _assign_tasks(delta: float) -> void:
 	_dive_left -= delta
 	if _dive_left <= 0.0:
 		var volley := 1 + int(call_s >= 2.0) + int(effects.amount("crow_call_evolved") > 0.0) + int(is_titan)
-		volley = mini(volley, 4)
+		volley = mini(volley, 4) + arms.more()
 		var launched := 0
 		var span := 22.0 if (is_titan or effects.amount("crow_call_evolved") > 0.0) else 16.5
 		var stars_eyes: bool = effects.amount("crow_peck_evolved") > 0.0
@@ -906,7 +906,7 @@ func _consume_corpse(body: Node3D) -> void:
 
 	var feast_s: float = maxf(1.0, effects.amount("crow_feast"))
 	var base := 3.5 + 2.2 * feast_s + (2.5 if arms.form == "great_crow" else 0.0)
-	var mult: float = 1.0 + 0.15 * float(scene.rank_of("blight")) + float(effects.amount("ink"))
+	var mult: float = scene.blight_gain()
 	scene.motes.drop(at, base)
 	corpses_eaten += 1
 	blight_gained += base * mult

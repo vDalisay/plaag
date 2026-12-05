@@ -1,11 +1,13 @@
-## The Nest (GLOSSARY: Nest), scenes/nest.tscn: where Bones buy lasting upgrades
-## between Endless runs. The end of a run comes here (data/endless/config.tres
+## The Nest (GLOSSARY: Nest), scenes/nest.tscn: where Bones buy lasting stat boosts
+## between Endless runs (nest_upgrades.gd; an old save's Nest is turned into them as
+## this opens). The end of a run comes here (data/endless/config.tres
 ## nest_scene) and so does the title's The Nest. The picture is nest_page.gd: the
 ## warren under the street grown as a skill tree, five branches of tunnels from the
 ## Lead Rat's chamber, every upgrade a chamber of its own; an upgrade opens when its
 ## parent's first rank is bought (Nest.PARENTS). The words stand on the black at the
-## left: the Bones held, the upgrade in focus (its branch, its name, what the next
-## rank gives, its ranks, its price, or what opens it), then Play and Back.
+## left: the Bones held, the upgrade in focus (its branch, its name, what it does,
+## where the next rank takes it, its ranks, its price, or what opens it), then Play
+## and Back.
 ##
 ## Keys, pad and mouse: the arrows move the focus through the chambers by where they
 ## stand and out to Play and Back on the left; accept or a click buys the upgrade in
@@ -58,6 +60,7 @@ var _stick_event := Vector2.ZERO
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
+	Nest.migrate()
 	page = Page.new()
 	page.name = "Page"
 	page.reduced = UiKit.reduce_motion()
@@ -440,6 +443,10 @@ func _draw_words() -> void:
 		for l in lines:
 			w.draw_string(font, Vector2(x, y), l, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, MenuArt.GREY_COLOR)
 			y += LINE_H
+		# where the next rank takes it (the last rank's when full)
+		y += 4.0
+		w.draw_string(font, Vector2(x, y), Nest.numbers(id), HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, MenuArt.BONE_COLOR)
+		y += LINE_H
 		if not Nest.is_open(id):
 			y += 12.0
 			w.draw_string(font, Vector2(x, y), "Opens with %s" % Nest.name_of(Nest.parent(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, MenuArt.RED_COLOR)

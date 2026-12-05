@@ -20,7 +20,6 @@ var reinforcement_us := 0
 const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", "square", "well", "chapel", "granary"]
 ## The open yard a Landmark, an Altar or a Bonfire stands in (rites.gd).
 const YARD := "rite"
-const Meta := preload("res://scripts/modes/endless/meta.gd")
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
@@ -75,7 +74,7 @@ var infections := 0
 var level_times := []
 var rerolls := 2
 var skips := 2
-## Rerolls that burn the hand they throw away (the Nest's Burnt Leaves).
+## Offered Perks the player may burn for the Run (the Nest's Banish).
 var banishes := 0
 var distance := 0.0
 var last_position := Vector3.ZERO
@@ -111,7 +110,7 @@ func _enter_tree() -> void:
 			Run.save_path = slot
 			Run.reset()
 		Nest.probe_ranks(OS.get_cmdline_user_args())
-	Abominations.closed = Nest.closed_forms()
+	Nest.migrate()
 
 ## A rank bought in the Nest (nest_upgrades.gd).
 func rank_of(id: String) -> int:
@@ -158,15 +157,16 @@ func _ready() -> void:
 	director = $RoundDirector
 	last_position = _rat.position
 	rerolls += rank_of("reroll")
+	skips += rank_of("skip")
 	banishes = rank_of("banish")
-	if rank_of("gift") > 0:
-		requests.append("Gift")
-	# Starting Adults is the only opening Colony.
+	_rat.revivals = rank_of("revival")
+	_rat.risen.connect(_risen)
+	# The Lead Rat starts alone; the Nest's Max Health adds whole wounds.
 	_rat.max_health = START_HEALTH
 	_rat.health = _rat.max_health
 	_rat.invulnerable_time = 1.25
 	_colony.street_defaults()
-	_colony.start_adults = rank_of("start")
+	_colony.start_adults = 0
 	_colony.hide_unlocked = false
 	_colony.raid_unlocked = false
 	add_child(chain)
@@ -176,10 +176,12 @@ func _ready() -> void:
 	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
 	add_child(crowd)
 	crowd.setup(self)
+	crowd.curse = 1.0 + Nest.boost("curse")
 	add_child(prey)
 	prey.setup(self)
 	add_child(motes)
 	motes.setup(self)
+	motes.magnet = 1.0 + Nest.boost("magnet")
 	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
@@ -199,6 +201,7 @@ func _ready() -> void:
 	add_child(church)
 	picker.chosen.connect(_chosen.bind(true))
 	picker.rerolled.connect(_reroll)
+	picker.banished.connect(_banish)
 	_spawner.exterminator_arrived.connect(_hunt)
 	# The F9 dev menu, never in an exported release.
 	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
@@ -306,14 +309,18 @@ func _process(delta: float) -> void:
 		next_hand = director.elapsed + HAND_GAP
 		_offer()
 
-## Credit collected Blight (scaled by Nest Blight rank and Ink) and level up.
+## Credit collected Blight (scaled by the Nest's Growth and Curse, and Ink) and level up.
 func add_blight(base_amount: float) -> void:
 	if base_amount <= 0.0:
 		return
-	blight += base_amount * (1.0 + 0.15 * float(rank_of("blight")) + float(effects.amount("ink")))
+	blight += base_amount * blight_gain()
 	while blight >= threshold():
 		blight -= threshold()
 		level_up()
+
+## What a mote of Blight is worth: the Nest's Growth and Curse, and Ink.
+func blight_gain() -> float:
+	return 1.0 + Nest.boost("growth") + Nest.boost("curse") + float(effects.amount("ink"))
 
 ## One Blight level: what it births, and a Perk owed.
 func level_up() -> void:
@@ -373,7 +380,7 @@ const NEARLY := 1.85             # and it is the last thing wanting
 func offer_weight(perk: PerkDef) -> float:
 	var weight: float = lean.of(perk.archetype)
 	var maturity := smoothstep(85.0, 205.0, director.elapsed)
-	weight *= lerpf(HELD.x, HELD.y, maturity) if stacks.has(perk.id) else 1.0 + 0.6 * rank_of("luck")
+	weight *= lerpf(HELD.x, HELD.y, maturity) if stacks.has(perk.id) else 1.0
 	if perk.archetype != lean.GENERAL:
 		var kin := 0
 		for held: String in stacks:
@@ -480,8 +487,6 @@ var earliest := 150.0
 func open_perk(perk: PerkDef) -> bool:
 	if burnt.has(perk.id) or perk.max_stacks > 0 and int(stacks.get(perk.id, 0)) >= perk.max_stacks:
 		return false
-	if Meta.LOCKS.find(perk.id) >= rank_of("unlock") * 2 or not Nest.weapon_open(perk.id):
-		return false
 	if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
 		return false
 	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return stacks.has(id)):
@@ -540,25 +545,40 @@ func deal() -> Array:
 		seen[perk.archetype] = true
 		has_curse = has_curse or perk.cursed
 		hand.append(perk)
+	# The Nest's Luck: now and then a rare Perk takes a Blight hand's last free place.
+	var luck := Nest.boost("luck")
+	if luck > 0.0 and not rare and not opening and not early_bundle and hand.size() > 1 and draft_dice.randf() < luck:
+		var rares := shuffled(func(perk: PerkDef) -> bool:
+			return perk.rare and not perk.cursed and not hand.has(perk) and not (picker.visible and picker.taken.has(perk.id)))
+		for i in range(hand.size() - 1, -1, -1):
+			if not rares.is_empty() and not reserved.has(hand[i]):
+				hand[i] = rares[0][1]
+				break
 	return hand
 
 
 func _offer() -> void:
 	choice_after = director.elapsed + CHOICE_GAP
+	# Banish burns ordinary Perks only; a rite's own hand and the Movement hand keep theirs.
+	picker.burns = 0 if rites.owns(current_offer) else banishes
 	if rites.owns(current_offer):
 		rites.offer(current_offer, offer_about)
 		return
 	picker.present(deal(), stacks, current_offer, rerolls, skips, recipes, perks, hand_picks,
 		rites.reward_print(current_offer, offer_about))
 
+## Banish (the Nest's): the offered Perk burns for the Run, and the hand is dealt
+## again without it, for no reroll.
+func _banish(id: String) -> void:
+	if banishes <= 0 or not perks.has(id):
+		return
+	banishes -= 1
+	burnt[id] = true
+	_offer()
+
 func _reroll() -> void:
 	if rerolls > 0:
 		rerolls -= 1
-		if banishes > 0 and not picker.offers.is_empty():
-			banishes -= 1
-			for perk: PerkDef in picker.offers:
-				if not picker.taken.has(perk.id):
-					burnt[perk.id] = true
 		if effects.amount("rib"):
 			_rat.max_health = maxf(1, _rat.max_health - 1)
 			_rat.health = minf(_rat.health, _rat.max_health)
@@ -701,15 +721,16 @@ func _victory(boss: Node3D = null) -> void:
 	beaten += 1
 	var drop_at := boss.global_position if boss != null and is_instance_valid(boss) else _rat.position
 	motes.drop(drop_at, 10.0)
-	var bonus := rank_of("drop") * 5
-	director.bones += bonus
-	director.bounty += bonus
 	# The street saw it fall: a wave of plague goes out over the Crowd.
 	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2, GameFeel.Stop.BOSS_DEATH)
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 14.0)
-	effects.pulse(_rat.position, 14.0, 80.0)
+	effects.pulse(_rat.position, 14.0, 80.0 * effects.might)
 	crowd.rout(16.0)
+
+## The Lead Rat rose from death (the Nest's Revival): the street near it runs.
+func _risen() -> void:
+	crowd.rout(12.0)
 
 func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	squares.open(self, cell, chunk)
@@ -719,11 +740,11 @@ func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	elif director:
 		for i in mini(8 - reinforcement_queue.size(), mini(2, int(director.elapsed / 90))):
 			reinforcement_queue.append(cell)
-	if rank_of("reach") == 0 and effects.amount("scrap_radius") == 0:
+	if motes.magnet == 1.0 and effects.amount("scrap_radius") == 0:
 		return
 	for item in chunk.get_children():
 		if item is Scrap:
-			item.pickup_radius = 1.6 + rank_of("reach") + effects.amount("scrap_radius")
+			item.pickup_radius = (1.6 + effects.amount("scrap_radius")) * motes.magnet
 
 func _add_reinforcement(chunk: Chunk) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
@@ -812,7 +833,7 @@ func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.dead_label = "Death Toll"
 	info.rows.append({"label": "Longest Chain", "value": chain.longest})
 	info.rows.append({"label": "Most deaths in a second", "value": crowd.best_second})
-	result.bones = int(result.bones) + int(int(result.bones) * 0.1 * rank_of("bones"))
+	result.bones = int(result.bones) + int(int(result.bones) * (Nest.boost("greed") + Nest.boost("curse")))
 	info.rows.append({"label": "Bones earned", "value": result.bones})
 	info.rows.append({"label": "Perks", "value": ""})
 	_fill_perk_summary.call_deferred()
