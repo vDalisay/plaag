@@ -33,14 +33,16 @@ func start(scene: Node, of: PackedStringArray) -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = 1000
 	scene.add_child(self)
+	var named := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--gallery-kinds="):
 			kinds = Array(a.trim_prefix("--gallery-kinds=").split(","))
+			named = true
 		elif a.begins_with("--gallery-view="):
 			films_view = float(a.trim_prefix("--gallery-view="))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--gallery-anointed="):
-			if not OS.get_cmdline_user_args().any(func(b: String) -> bool: return b.begins_with("--gallery-kinds=")):
+			if not named:
 				kinds = []
 			for pair in a.trim_prefix("--gallery-anointed=").split(","):
 				var two := pair.split(":")
@@ -68,7 +70,10 @@ func _run() -> void:
 	var most := 0
 	for kind: String in kinds:
 		var worst := 0
-		for pose: String in Play.KINDS[kind].POSES.keys() + ["dead"]:
+		var drawings: Array = Play.KINDS[kind].POSES.keys() + ["dead"]
+		if seconds.has(kind):
+			drawings.append_array(Play.anointed(kind))
+		for pose: String in drawings:
 			var mesh := Foundry.now(kind, pose)
 			var count := 0
 			for s in mesh.get_surface_count():
@@ -136,19 +141,24 @@ func _sheets() -> void:
 	var home: Vector3 = game._rat.position + Vector3(0, 0, 26)
 	for kind: String in kinds:
 		Foundry.each(kind, "lift", 4.0)
-		var names: Array = Play.KINDS[kind].POSES.keys() + ["dead"]
-		for zoom: Array in [["near", 22.0, 8], ["middle", 34.0, 24], ["far", 70.0, 24]]:
-			var per: int = zoom[2]
-			for first in range(0, names.size(), per):
-				var across := 4 if per == 8 else 6
-				var gap: float = zoom[1] * 16.0 / 9.0 / across * (0.98 if per == 8 or zoom[0] == "middle" else 0.5)
-				var deep := 11.5 if per == 8 else 9.0
-				for i in mini(per, names.size() - first):
-					_stand(kind, names[first + i], home + Vector3((i % across - (across - 1) * 0.5) * gap, 0, (i / across - (0.5 if per == 8 else 1.5)) * deep))
-				_at = home + Vector3(0, 1.6, 0)
-				view = zoom[1] if zoom[0] != "middle" else 34.0
-				await _shot("sheet_%s_%s%d" % [kind, zoom[0], first / per])
-				_clear()
+		# An Anointed's drawings after its plain ones, with the glory on and flared.
+		var sets := [["", Play.KINDS[kind].POSES.keys() + ["dead"]]]
+		if seconds.has(kind):
+			sets.append(["_anointed", Play.anointed(kind)])
+		for set_: Array in sets:
+			var names: Array = set_[1]
+			for zoom: Array in [["near", 22.0, 8], ["middle", 34.0, 24], ["far", 70.0, 24]]:
+				var per: int = zoom[2]
+				for first in range(0, names.size(), per):
+					var across := 4 if per == 8 else 6
+					var gap: float = zoom[1] * 16.0 / 9.0 / across * (0.98 if per == 8 or zoom[0] == "middle" else 0.5)
+					var deep := 11.5 if per == 8 else 9.0
+					for i in mini(per, names.size() - first):
+						_stand(kind, names[first + i], home + Vector3((i % across - (across - 1) * 0.5) * gap, 0, (i / across - (0.5 if per == 8 else 1.5)) * deep))
+					_at = home + Vector3(0, 1.6, 0)
+					view = zoom[1] if zoom[0] != "middle" else 34.0
+					await _shot("sheet_%s%s_%s%d" % [kind, set_[0], zoom[0], first / per])
+					_clear()
 		Foundry.each(kind, "lift", 0.5)
 
 
@@ -166,7 +176,10 @@ func _beside() -> void:
 				if set_ == "hold":
 					pose = "hold0"
 				elif set_ == "strike":
-					pose = {"Butcher": "charge1", "Leper": "release", "Sexton": "raise", "Midwife": "ring", "Miller": "slam", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep"}[kind]
+					pose = Play.STRIKE[kind]
+				# An Anointed with its glory, flared in the warning.
+				if seconds.has(kind):
+					pose += "+r" if set_ == "hold" else "+a"
 				var spot := Vector3(-5.5 + 11.0 * i, 0, 2.0) if size < 20.0 else Vector3((i % 4 - 1.5) * minf(size * 0.40, 15.5), 0, -6.0 + 12.0 * (i / 4) + float(i % 2) * 2.0)
 				_stand(kind, pose, home + spot, YAWS[i])
 			for k in 3:

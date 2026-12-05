@@ -1,6 +1,7 @@
 ## Dev: --endless-probe --crow-awake --crow-dive-film saves four frames of one
-## Murder crow dive (high, mid-dive, strike, recovering) plus a 4-panel sheet to
-## PLAAG_TEST_ROOT, and prints the height/scale/parallax/shadow metrics.
+## Murder crow dive (the top of its stoop, mid-dive, strike, recovering) plus a
+## 4-panel sheet to PLAAG_TEST_ROOT, and prints the height/scale/parallax/shadow
+## metrics: the drawn scale must fall through the dive from above the flock's.
 ## --crow-big-flock: then the Murder is grown to a big flock (Carrion Call and
 ## Black Wings capped, the Feast; no Great Crow) and the same four are filmed again
 ## as crow_dive_big_*, with a sheet of their own.
@@ -84,9 +85,10 @@ func _process(delta: float) -> void:
 				_refill_left = 1.5
 				_ensure_targets()
 			var strict := _wait_dive < 3.0
-			var candidate: RefCounted = _find_diving_bird(murder, strict)
-			if candidate != null:
-				_tracked = candidate
+			if _tracked == null or _tracked.state != Murder.DIVE:
+				_tracked = _find_diving_bird(murder, strict)
+			# High is the top of the stoop, once it has climbed out of the flock.
+			if _tracked != null and _tracked.t >= Murder.PULL:
 				await _capture(0, _tracked)
 		1:
 			if _tracked == null:
@@ -166,13 +168,15 @@ func _capture(idx: int, b: RefCounted) -> void:
 	set_process(false)
 	var alt := clampf(b.alt, 0.0, 1.0)
 	var tag := TAGS[idx].replace("crow_dive_", "crow_dive_" + _set)
+	var murder: RefCounted = game.effects.arms.murder
 	var m := {
 		"tag": tag,
-		"birds": game.effects.arms.murder.birds.size(),
+		"birds": murder.birds.size(),
 		"state": b.state,
 		"t": snappedf(b.t, 0.01),
 		"alt": snappedf(alt, 0.01),
-		"scale": snappedf(Murder.height_scale(alt), 0.01),
+		"scale": snappedf(murder.drawn_scale(b), 0.01),
+		"circle": snappedf(Murder.circle_scale(murder.birds.size()), 0.01),
 		"parallax": snappedf(Murder.height_parallax(alt), 0.01),
 		"shadow_scale": snappedf(Murder.shadow_scale(alt), 0.01),
 		"shadow_tier": Murder.shadow_tier(alt),
@@ -214,7 +218,9 @@ func _finish() -> void:
 		var high_sh: float = float(_metrics[0]["shadow_scale"])
 		var strike_sh: float = float(_metrics[2]["shadow_scale"])
 		var strike_par: float = float(_metrics[2]["parallax"])
-		ok = high_s > mid_s and mid_s > strike_s and rec_s > strike_s \
+		var flock_s: float = float(_metrics[0]["circle"])
+		# The one that stoops climbs out of the flock before it drops.
+		ok = high_s > mid_s and mid_s > strike_s and rec_s > strike_s and high_s > flock_s \
 				and strike_sh > high_sh and strike_par <= 0.20
 	print("CROW_DIVE_FILM %sok=%s frames=%d metrics=%s" % [_set, ok, _metrics.size(), JSON.stringify(_metrics)])
 	if _big and _set == "":

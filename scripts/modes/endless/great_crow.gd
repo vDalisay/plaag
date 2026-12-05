@@ -22,6 +22,10 @@ const Areas := preload("res://scripts/vfx/vfx_areas.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const VEIL := preload("res://shaders/vfx_crow_veil.gdshader")
 const SHADOW := preload("res://shaders/vfx_crow_shadow.gdshader")
+const ColonyLine := preload("res://scripts/style/colony_line.gd")
+## The Colony's line round it, in page pixels: red, and the bone hair outside it.
+const LINE_RED := 3.2
+const LINE_BONE := 1.4
 
 enum { WHEEL, TELEGRAPH, DIVE, PULLUP }
 
@@ -339,8 +343,12 @@ func _ensure_drawings() -> bool:
 	_shade_mat = ShaderMaterial.new()
 	_shade_mat.shader = SHADOW
 	_shade_mat.render_priority = Layers.VEIL
+	# Ours: the Colony's red line round it, in place of a bone rim of its own.
+	var line := ColonyLine.chain(LINE_RED, LINE_BONE)
 	for pose in Cut.COUNT:
-		arms.figures.add_pool(GCROW_KEYS[pose], Cut.mesh(arms.figures, _cut[pose], 0.13), 1)
+		var crow := Cut.mesh(arms.figures, _cut[pose], 0.0)
+		ColonyLine.hang(crow, line)
+		arms.figures.add_pool(GCROW_KEYS[pose], crow, 1)
 		arms.figures.add_pool(GCROW_SHADOW_KEYS[pose], Cut.shadow(_cut[pose], _shade_mat), 5)
 	_cut.clear()
 	_veil_mat = ShaderMaterial.new()

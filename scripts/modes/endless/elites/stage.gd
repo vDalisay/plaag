@@ -37,6 +37,8 @@ class Figure extends RefCounted:
 	var flash := false
 	var under := false
 	var seen := 0.0
+	var blessed := false             # an Anointed: its glory on (anoint.gd)
+	var acting := ""                 # whose blow its last warning gave
 
 
 class Fallen extends RefCounted:
@@ -154,10 +156,13 @@ func warm(fight: RefCounted) -> void:
 	_of(fight)
 
 
-## An Anointed: its edge in the enemy's ink cut twice as wide. A stand-in until
-## its own mark is drawn (docs/work/modes/endless/director/HANDOVER.md, Art needed).
+## An Anointed: a glory of black rays about its head in every drawing but the falls,
+## flared through the warning and the blow it has from the other kind (anoint.gd,
+## Play.borrowed()). Until those are cut it is drawn plain.
 func anoint(fight: RefCounted) -> void:
-	_of(fight).block.set_instance_shader_parameter(&"edged", 2.0)
+	var f := _of(fight)
+	f.blessed = true
+	Foundry.bless(f.kind)
 
 
 func draw(p: Person) -> void:
@@ -183,16 +188,27 @@ func draw(p: Person) -> void:
 		f.phase = phase
 		f.since = _clock
 		f.tick = -1
+		if phase == "warning":
+			f.acting = fight.kind
 	if f.kind == "Houndmaster" and fight.left <= 0.0 and fight.phase == "approach":
 		f.loosed = false
 	var tick := floori(_clock * 12.0)
-	var pose := Play.pose(f.kind, phase, (tick + 0.5) / 12.0 - f.since if tick > floori(f.since * 12.0) else 0.0, moving)
+	var into := (tick + 0.5) / 12.0 - f.since if tick > floori(f.since * 12.0) else 0.0
+	var pose := ""
+	if f.blessed and f.acting != "" and f.acting != f.kind:
+		pose = Play.borrowed(f.kind, f.acting, phase, into, moving)
+	else:
+		pose = Play.pose(f.kind, phase, into, moving)
+		if pose != "" and f.blessed:
+			pose += "+a"
 	if pose == "":
 		pose = Play.step(f.kind, moving, _clock, f.loosed and f.kind == "Houndmaster")
 		if f.kind == "Houndmaster" and f.loosed and fight.phase == "approach" and fight.left < 0.5:
 			pose = "blow0"
 		if _clock - f.struck < 0.14 and not UiKit.reduce_motion():
 			pose = "flinch"
+		if f.blessed:
+			pose += "+a"
 	_leave(f, fight)
 	_stand(f, p.position, p.yaw, pose, tick)
 
@@ -204,7 +220,7 @@ func held(p: Person) -> void:
 	var f := _of(fight)
 	f.seen = _clock
 	f.block.show()
-	var mesh := Foundry.now(f.kind, "flinch")
+	var mesh := Foundry.now(f.kind, "flinch+a" if f.blessed else "flinch")
 	f.block.mesh = mesh
 	f.block.global_transform = p.held_xf
 	f.tick = -1
@@ -216,7 +232,7 @@ func gloat(p: Person) -> void:
 	if fight:
 		var f := _of(fight)
 		f.seen = _clock
-		_stand(f, p.position, p.yaw, Play.step(f.kind, false, _clock, f.loosed and f.kind == "Houndmaster"), floori(_clock * 12.0))
+		_stand(f, p.position, p.yaw, Play.step(f.kind, false, _clock, f.loosed and f.kind == "Houndmaster") + ("+a" if f.blessed else ""), floori(_clock * 12.0))
 
 
 func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void:
@@ -225,6 +241,9 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 		return
 	f.tick = tick
 	var mesh: ArrayMesh = Foundry.meshes.get(f.kind + "/" + pose)
+	if mesh == null and pose.contains("+"):
+		# An Anointed's drawing not cut yet: the plain one meanwhile.
+		mesh = Foundry.meshes.get(f.kind + "/" + pose.get_slice("+", 0))
 	if mesh:
 		f.block.mesh = mesh
 	elif f.block.mesh == null:
