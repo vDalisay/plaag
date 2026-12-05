@@ -432,7 +432,7 @@ func _draw_words() -> void:
 	var room := page.fx0 - x - 28.0
 	# The Bones held.
 	page.draw_bone_mark(w, Vector2(x + 13.0, Y_BONES - 13.0), 0.3)
-	w.draw_string(font, Vector2(x + 38.0, Y_BONES), str(Run.bones), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, MenuArt.BONE_COLOR)
+	w.draw_string(font, Vector2(x + 38.0, Y_BONES), Nest.digits(Run.bones), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, MenuArt.BONE_COLOR)
 	# The upgrade in focus.
 	if Nest.UPGRADES.has(focus):
 		var id := focus
@@ -466,7 +466,7 @@ func _draw_words() -> void:
 			var refused := page.step - _refused_at <= 4
 			var col := MenuArt.RED_COLOR if refused else (MenuArt.BONE_COLOR if Run.bones >= price else MenuArt.GREY_COLOR)
 			page.draw_bone_mark(w, Vector2(x + 10.0, y - 9.0), 0.2, Color(1, 1, 1, 1) if Run.bones >= price else Color(0.55, 0.5, 0.45, 1))
-			w.draw_string(font, Vector2(x + 28.0 + (2.0 * sin(page.step * 2.2) if refused and not page.reduced else 0.0), y), str(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, col)
+			w.draw_string(font, Vector2(x + 28.0 + (2.0 * sin(page.step * 2.2) if refused and not page.reduced else 0.0), y), Nest.digits(price), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, col)
 	_draw_play_back(w, font, x)
 
 

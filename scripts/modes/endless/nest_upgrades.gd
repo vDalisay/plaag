@@ -111,6 +111,16 @@ static func price(id: String, r: int) -> int:
 	return int(roundf(raw / step) * step)
 
 
+## A Bone count with commas between thousands, as the Nest prints it: 5,000,000.
+static func digits(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+
 ## The next rank's cost, or -1 when it is full.
 static func cost(id: String) -> int:
 	var r := rank(id)
