@@ -160,4 +160,114 @@ The most telling:
 pwsh -NoProfile -Command "& ./tests/run_tests.ps1 -Check endless -Rendered -Resolution 1920x1080 -TimeoutSeconds 400 -LockWaitSeconds 600 -Arguments @('--endless-probe','--seed=43','--rats-film')"
 ```
 
-Add `'--rats-look=motes'` (or `colony`, `lead`, `burst`) for a quick look.
+Add `'--rats-look=motes'` (or `colony`, `lead`, `burst`, `marks`) for a quick look.
+
+## Rats 2
+
+Opus art lane, branch `rats2` (from `horde` at 3b744b5), 2026-12-05.
+
+The user saw the new rats in the game and asked for two things. First, the Lead Rat's eyes and fangs looked goofy and should look mean and cool. Second, the swarm rats' markings should vary more. Behaviour, counts and poses are unchanged.
+
+### What changed
+
+**Lead Rat** (`rat_meshes.gd`, only where `lead` is set; the great rats and the little rats are untouched)
+- **Eyes:** the round bone ring and red iris are gone. Each eye is now a narrow bone slit slanting down toward the snout, with a small red glint in its front corner (`_glare`, `_lens`).
+- **Brows:** a heavy black brow stands off the skull over each eye (`BROW`). A bone cut of light runs along its top and dies out over the temple. From above, the two brows make a V down the snout, and the eyes look out from the dark under them.
+- **Fangs:** two sabre fangs replace the buck teeth (`_fangs`). They hang from each side of the snout near its tip, splay out past the jaw and hook back, and are uneven in length. From above they stand off the snout like tusks.
+- **Bite:** the V gape keeps its red floor and gums. It now also has four uneven teeth up each jaw bone into the red, with the lower fang at the front (`JAW_TEETH`).
+- **Smaller changes:**
+  - The cut along the snout now runs back into the V of the brows, and the cut over one brow is gone.
+  - Two whiskers, swept back, instead of three on each side.
+  - One cut on each ear.
+- **Kept:** the jagged ruff, the crown, the red line, the rim and every pose.
+
+**Swarm variety** (`colony_cut.gd`, `shaders/ink/colony_cut.gdshaderinc`, with small changes in `colony.gd` and `fallen_rats.gd`)
+- **The seed:** every rat has a seed, carried in the coat colour that the native sim already writes.
+  - `ColonyCut.palette()` sets the sim's coats so that the coat's blue share is the seed. A hit's red leaves that share alone.
+  - No native rebuild was needed.
+- **One mesh:** every mark a rat might carry is in the one mesh.
+  - Each corner is tagged with the trait that shows it (the rat has it, or the rat lacks it) and with the families that cut it.
+  - A torn ear, a bitten tail and the like move corners to a second place, baked in a third row of the pose texture.
+  - The vertex shader reads the seed and closes whatever a rat lacks to nothing, before any texture fetch.
+  - Still one MultiMesh per kind and one draw per pass.
+- **What the seed picks.** The odds are in `trait_of()`. Shares were measured over 4000 seeds across the whole swarm (`--rats-look=marks` prints them):
+
+| | Adult | Pup | Share of the swarm |
+|---|---|---|---|
+| Family of gouges | 6 | 3 | F0 (the old cut) 28 %, F1-F5 about 14 % each |
+| A gouge left out / cut short | 1 in 6 / 1 in 3 | cut short only | per gouge |
+| Paler hide | yes | yes | 6 % |
+| Bone splash (shoulders, right flank or rump) | yes | yes | 12 % |
+| Scar (slash, three claws, lost eye) | yes | no | about 3.5 % each |
+| Torn ear, each side | yes | no | 6 % |
+| Bitten tail (two-joint stump) | yes | no | 7 % |
+| Shaggy (seven more locks) / sleek (four fewer) | yes | yes | 21 % / 20 % |
+
+- **The Adult's six families:**
+  - F0: the old raked ridge, flank and haunch rows.
+  - F1: an eel line down the ridge, low streaks and the scruff.
+  - F2: ridge rows, a saddle off the shoulders and the scruff.
+  - F3: low streaks, a fan on the rump and haunch hooks.
+  - F4: flank rows and the eel.
+  - F5: two great slashes, haunch hooks and the scruff.
+- **The Pup's three families:** two or three gouges each, cut differently.
+- **Paler hide:** the hide is cut in WOOD, the second black. Its cuts stay bone, and its legs and tail stay black, because a mid-grey tail would be a grey line. In the four-ink page it falls in the hatched seam rather than the flat fourth ink.
+- **Bone splash:** a cluster of broad, toothed knife strokes side by side, never a clean blob.
+- **Seeds over a rat's life:**
+  - A Pup keeps its seed when it grows up.
+  - The piebald coat (one rat in five, set by the sim) and the clamped red flash of a fresh hit carry no seed. Those rats wear the plain F0 cut.
+- **The dead:** the dead in the street (`fallen_rats.gd`) now take palette coats, so their hurt tint still reads.
+- **Mesh size:**
+
+| | Vertices / indices now | Before |
+|---|---|---|
+| Adult | 700 / 1947 | 408 / 1368 |
+| Pup | 508 / 1557 | 360 / 1314 |
+
+- **Film:** `--rats-look=marks` lays out a gallery of 25 rats chosen by seed, one for each family and each trait, plus a Pup row, a plain rat and a hurt rat. It films the gallery standing, galloping and at 13 m.
+
+### Frame cost (1920x1080, hidden desktop, about 1020 followers)
+
+This used the same run as above. Other Godot runs shared the machine during this lane, so identical runs swung by up to 30 % in frame time. Before and after runs were therefore interleaved, and the ranges are given.
+
+| | Runs | fps | Frame p50 ms | Frame p95 ms | Render CPU p95 ms | GPU p95 ms |
+|---|---|---|---|---|---|---|
+| Before | 6 | 243-307 (median 280) | 2.67-3.62 | 5.65-7.31 | 1.47-1.96 | 1.77-1.79 |
+| After | 6 | 202-319 (median 272) | 2.56-4.40 | 5.50-8.16 | 1.41-2.12 | 1.94-2.00 (outliers 2.82, 3.26) |
+
+- **CPU:** no cost that can be measured. The quietest runs were 307 fps (5.65 ms p95) before and 319 fps (5.50 ms p95) after.
+- **GPU:** p95 rose by about 0.15-0.2 ms. The Adult has 1.7 times the vertices and the rim pass draws it again. Hidden vertices skip the texture fetches but are still submitted.
+
+### Films (`films2/`)
+
+- `before_*` were taken with the old art at 3b744b5, and `after_*` with the new art. Both come from `--rats-look=lead` and `--rats-look=colony`, at 1920x1080 and 3440x1440.
+- At 3440 only the key shots were kept.
+- `after_1080_marks_*` is the gallery.
+
+The most telling:
+- `after_1080_lead_gape.jpg` against `before_1080_lead_gape.jpg`: the Lead biting, close up. Slit eyes under the brows, the fangs, and teeth in the red V.
+- `after_1080_lead_sitting.jpg` and `after_1080_lead_gathered.jpg`: the Lead at rest, the fangs and glare from the side.
+- `after_1080_lead_crowd_13_gape.jpg` against the `before_` frame: the Lead in a crowd at 13 m. The swarm is no longer a field of identical stripes.
+- `after_1080_close_gathered.jpg` against the `before_` frame: about 20 rats close up.
+- `after_1080_400_13.jpg` against the `before_` frame: about 400 rats at 13 m.
+- `after_1080_marks_row1_1.jpg` to `after_1080_marks_row4_1.jpg`: the gallery, row by row.
+- `after_3440_lead_gape.jpg` and `after_3440_lead_crowd_13.jpg`: the same shots on the wide page.
+
+### Checks
+
+- `--rats-film` (`lead`, `colony`, `marks`): ok at both sizes.
+- `--endless-check`, headless: 45 checks, 0 failed on seed 43; 45 checks, 0 failed on seed 57.
+- Quick suite: 18 checks, 0 failures.
+- `--endless-check` **rendered**, seed 43: 1 of 45 checks fails ("Results": the Lead does not die under four blows through Lard). It fails the same way at 3b744b5 with this lane's changes stashed, so the failure is older than this lane.
+
+### Weak spots
+
+- **Plain rats:** piebald rats (one in five) carry no seed and wear the plain F0 cut, which is why F0 is 28 % of the swarm.
+- **The hit flash:** a fresh hit's colour is clamped to pure red for about 70 ms. During that time the seed is lost, so a torn ear, a bitten tail, a splash or a family pops back to the plain cut for those frames.
+- **Small marks:** torn ears and bitten tails only read at 4-6 m. At 13 m the variety reads through the splashes, the paler hides and the different shapes of the families.
+- **Foreshortening:** the camera's 62° pitch foreshortens marks on a rat's north flank when it faces east or west. The scars were set high on the back for this.
+- **The paler hide:** close up it is a flat dusky tone. The four-ink page hatches it only once the colour drains.
+- **The Lead at 13 m:** its face is small. The brows and fangs read as a darker, toothier head, but the crowd still finds it by its red line and crown.
+- **GPU cost:** about 0.15-0.2 ms more at p95 for 1000 rats.
+- **Headless runs** still use the old GLB, so headless checks do not exercise the cut or the seeds.
+- **Films:** a townsman walks through a few gallery cells.
