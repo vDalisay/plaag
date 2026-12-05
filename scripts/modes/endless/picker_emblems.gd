@@ -471,10 +471,33 @@ static func leaf(info: Dictionary, px: float, proof := false) -> ImageTexture:
 	return ImageTexture.create_from_image(image(leaf_svg(info, proof), px))
 
 
+## A leaf for a drop that is not a Perk (a Find, Bones): the same block and window,
+## the window left bare for its mark (drawn over it by the caller), its name cut
+## and one short line under it.
+static func item_leaf_svg(title: String, text: String, seed_value: int) -> String:
+	var block: String = PickerCuts.BLOCKS[posmod(seed_value, PickerCuts.BLOCKS.size())]
+	var frame: Array = PickerCuts.FRAMES["General"]
+	var s := PackedStringArray()
+	s.append('<path d="%s" fill="%s" stroke="%s" stroke-width="5.6" stroke-linejoin="round"/>' % [block, BONE, BONE])
+	s.append('<path d="%s" fill="%s"/>' % [block, INK])
+	s.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [frame[1], BONE])
+	s.append('<path d="%s" fill="%s"/>' % [frame[0], BONE])
+	s.append(_words(title, text, "#d9c9a6")[0])
+	return svg(LEAF_BOX, "".join(s))
+
+
 static func _lettering(perk: PerkDef, info: Dictionary) -> Array:
+	var words := _words(perk.title, short_text(perk), "#d9c9a6" if not perk.cursed else BONE)
+	if info.awakens != "":
+		return [String(words[0]) + _banner(info.awakens), words[1]]
+	return words
+
+
+## The name cut in the leaf's lettering and `text` under it in `pale`: [svg, the
+## last line's top].
+static func _words(title: String, text: String, pale: String) -> Array:
 	var s := PackedStringArray()
 	var font := title_font()
-	var title := perk.title
 	var size := 29.0
 	var lines := PackedStringArray([title])
 	var w := text_width(font, title, size)
@@ -491,17 +514,14 @@ static func _lettering(perk: PerkDef, info: Dictionary) -> Array:
 	y += 2.0 if lines.size() > 1 else 4.0
 	var body := UiKit.body_font()
 	var small := 17.0
-	var text := short_text(perk)
 	var rows := break_lines(body, text, small, 212.0, 2)
 	if lines.size() > 1 and rows.size() > 1:
 		small = 15.5
 		y -= 4.0
 	for r in rows:
 		var lw := text_width(body, r, small)
-		s.append('<path d="%s" fill="%s"/>' % [text_path(body, r, Vector2(132 - lw * 0.5, y), small), "#d9c9a6" if not perk.cursed else BONE])
+		s.append('<path d="%s" fill="%s"/>' % [text_path(body, r, Vector2(132 - lw * 0.5, y), small), pale])
 		y += small + 3.0
-	if info.awakens != "":
-		s.append(_banner(info.awakens))
 	return ["".join(s), y - small - 3.0]
 
 
