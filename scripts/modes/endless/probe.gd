@@ -61,6 +61,15 @@ var film_next := 0.0
 ## player might, to show that no key takes the page away.
 var page_fault := ""
 var tab_at := -1.0
+## Dev: --move=<id> holds that movement from the start (its Practice and Mastery may
+## then be granted with --grant); --move-every=<s> uses it that often, aimed along
+## the way the Lead Rat runs; --move-film saves drawings 2 and 5 of each use.
+var move_id := ""
+var move_every := 0.0
+var move_next := 0.0
+var move_film := false
+var move_uses := 0
+var move_frames: Array = []
 var church_start := -1
 var church_film: RefCounted
 var church_retreat: RefCounted
@@ -304,6 +313,15 @@ func _ready() -> void:
 			film_every = float(a.trim_prefix("--film-every="))
 		if a.begins_with("--tab-at="):
 			tab_at = float(a.trim_prefix("--tab-at="))
+		if a.begins_with("--move="):
+			move_id = a.trim_prefix("--move=")
+			game._rat.movement.offered = true
+			game._rat.movement.choose(move_id)
+		if a.begins_with("--move-every="):
+			move_every = float(a.trim_prefix("--move-every="))
+			move_next = move_every
+		if a == "--move-film":
+			move_film = true
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
 		if a.begins_with("--church-start="):
 			church_start = int(a.trim_prefix("--church-start="))
@@ -657,6 +675,8 @@ func _process(delta: float) -> void:
 		tab.pressed = true
 		Input.parse_input_event(tab)
 		print("PAGE_TAB t=%.1f" % d.elapsed)
+	if move_id != "":
+		_move_driver(d.elapsed)
 	if page_fault == "":
 		page_fault = game.page_fault()
 		if page_fault != "":
@@ -1167,6 +1187,26 @@ func _film(elapsed: float) -> void:
 	if game.awakened_at >= 0.0:
 		while film_awake.size() and elapsed >= game.awakened_at + film_awake[0]:
 			_expose("a%05.1f" % film_awake.pop_front())
+
+## --move-every: uses the move whenever it is ready and that long has passed, and
+## with --move-film keeps two drawings of each use.
+func _move_driver(elapsed: float) -> void:
+	var m: RefCounted = game._rat.movement
+	if not move_frames.is_empty() and elapsed >= float(move_frames[0][0]):
+		var shot_at: Array = move_frames.pop_front()
+		_expose("move_%s_%d_%s" % [move_id, move_uses, shot_at[1]])
+	if move_every <= 0.0 or elapsed < move_next or game.picker.visible:
+		return
+	var aim: Vector3 = game._colony.heading
+	if m.activate(aim):
+		move_uses += 1
+		move_next = elapsed + move_every
+		print("MOVE_USED %s t=%.1f" % [move_id, elapsed])
+		if move_film:
+			move_frames.clear()
+			for k: int in [2, 5]:
+				move_frames.append([elapsed + k / 12.0, "d%d" % k])
+
 
 func _expose(id: String, measure := false) -> void:
 	await RenderingServer.frame_post_draw
