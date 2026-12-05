@@ -54,7 +54,9 @@ const COMPANY := 20.0
 const SKIP := 6.0 * ELITE
 const PILGRIMAGE := 1.15
 const ELITE_FROM := 1.0
-const ELITE_FLOOR := 12.0
+## The least time between two Elites: 45 s at the start, closing to 25 s by Vigilance 10,
+## so Elites come oftener as the town hardens but never on each other's heels.
+const ELITE_FLOOR := Vector2(45.0, 25.0)
 const ANOINTED_FROM := 9.0
 ## The chance the chest's first pick from Vigilance 9 (with nothing bought before)
 ## is an Anointed rather than a Journeyman: from 0.25 at 9 to 0.75 at 12 and on.
@@ -261,8 +263,13 @@ func _may(card: String, v: float) -> bool:
 		"anointed":
 			return v >= ANOINTED_FROM and _anointed_alive() == 0 and _may("elite", v)
 		"elite":
-			return v >= ELITE_FROM and now - _last_elite >= ELITE_FLOOR and _elites_alive() < elite_cap(v)
+			return v >= ELITE_FROM and now - _last_elite >= elite_floor(v) and _elites_alive() < elite_cap(v)
 	return false
+
+
+## Seconds that must pass between two Elites at Vigilance `v`.
+func elite_floor(v: float) -> float:
+	return lerpf(ELITE_FLOOR.x, ELITE_FLOOR.y, clampf(v / 10.0, 0.0, 1.0))
 
 
 ## Whether the purse (or for a big card, the chest) holds `card`.

@@ -44,7 +44,8 @@ const HIT_SHAKE := 0.45
 const HITSTOP_SCALE := 0.05
 const HITSTOP_TIME := 0.06
 ## The title card's second line: the year the plague came.
-const DATE_LINE := "Year of Our Lord 1347"
+## The title card's date: the year a Run begins in (Vigilance 0).
+const DATE_LINE := "Year of Our Lord %d"
 
 ## Once per session (survives scene reloads).
 static var _hint_done := false
@@ -437,7 +438,7 @@ func show_banner(text: String, subtitle := "") -> void:
 ## The Risk of Rain stage card: the run's title and the year.
 func _show_title_card() -> void:
 	(_card_box.get_child(0) as Label).text = _round_title("The District")
-	(_card_box.get_child(1) as Label).text = DATE_LINE
+	(_card_box.get_child(1) as Label).text = DATE_LINE % RoundDirector.year_of(0)
 	var obj := _card_box.get_child(2) as Label
 	obj.text = ""
 	obj.visible = false
