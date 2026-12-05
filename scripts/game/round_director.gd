@@ -42,7 +42,10 @@ signal payout(kind: String, amount: int, world_pos: Vector3)
 signal bite_landed(target: Node3D, chunk: float)
 signal house_fallen(house: Node3D)
 
-## Bones paid for beating an Exterminator.
+## Bones paid per person killed and for beating an Exterminator. People pay their
+## higher reward inside the Run (Blight and Pups, effects.gd); the Nest's prices are
+## set against one Bone a person, so this stays 1.
+const PERSON_BONES := 1
 const EXTERMINATOR_BONES := 10
 ## Vigilance tiers: the upper bound of each and its name (the last has none).
 const VIGILANCE_TIERS := [[0.5, "Calm"], [1.0, "Wary"], [2.0, "Alarmed"], [INF, "Hunting"]]
@@ -273,7 +276,7 @@ func register_townsperson(t: Node3D) -> void:
 	# Someone registered late may already be sick or dead.
 	if inf.is_dead():
 		pestilence += 1
-		bones += 1
+		bones += PERSON_BONES
 		dead_count += 1
 	elif inf.is_infected():
 		pestilence += 1
@@ -401,7 +404,7 @@ func _on_infected(t: Node3D) -> void:
 
 
 func _on_died(t: Node3D) -> void:
-	var gain := 1
+	var gain := PERSON_BONES
 	bones += gain
 	dead_count += 1
 	infected_count = maxi(0, infected_count - 1)

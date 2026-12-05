@@ -10,3 +10,4 @@ windup = 1.0
 radius = 2.0
 cooldown = 3.5
 reach = 1.8
+damage = 2.0

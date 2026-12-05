@@ -5,4 +5,5 @@
 [resource]
 script = ExtResource("1_k8nn8")
 id = "plain"
-hp_note = "basic stomp"
+hp_note = "unarmed villager; flees sooner and faster"
+never_fight = true

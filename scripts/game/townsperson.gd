@@ -49,8 +49,13 @@ const CORPSE_PLAGUE := 0.9
 const FIGHT_SPEED := 2.75
 const UNEASY_SPEED := 1.85
 const FLEE_SPEED := 3.25
+const FLEEING_SPEED := 3.75
 ## Seconds a person keeps running once they break.
 const FLEE_MIN := 2.0
+const FLEEING_MIN := 3.5
+const FLEEING_FEAR_RADIUS := 10.5
+## Villager roles whose hands are full: they never fight and instead flee sooner, farther and faster.
+const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller"]
 ## Distance an UNEASY person tries to keep from the nearest rat.
 const UNEASY_KEEP := 5.0
 const INFECTED_SPEED := 0.55
@@ -102,6 +107,10 @@ var look := "plain"
 var def: TownsfolkDef
 ## Guards attack whatever their Fear: they never turn UNEASY or FLEE.
 var always_fight := false
+## Non-combatants (baker, water carrier, washerwoman, market seller) never attack and flee on sight.
+var never_fight := false
+## Concept-sheet trade picked for this resident (empty if fallback model).
+var role := ""
 ## The house this person lives in (set by the spawner before add_child; may be null).
 var home: House
 var is_indoors := false
@@ -251,7 +260,7 @@ func _ready() -> void:
 		var h := _start_house
 		_start_house = null
 		_enter(h, _rng.randf_range(START_STAY.x, START_STAY.y))
-	if Contact.applies(self) and (always_fight or def != null and def.weapon != null and def.weapon.kind != &"stomp"):
+	if Contact.applies(self) and not never_fight and (always_fight or def != null and def.weapon != null and def.weapon.kind != &"stomp"):
 		_contact = Contact.new(self, 1.2, 0.85 if always_fight else 0.0)
 	# M7: townsfolk pass the plague on once Contagion is unlocked.
 	Contagion.ensure_for(self)
@@ -266,6 +275,7 @@ func setup(type_def: TownsfolkDef) -> void:
 		return
 	look = def.look
 	always_fight = def.always_fight
+	never_fight = def.never_fight
 	walk_speed = def.walk_speed
 	if is_node_ready():
 		_apply_setup()
@@ -274,14 +284,22 @@ func setup(type_def: TownsfolkDef) -> void:
 ## Pushes the setup() numbers into the components (once they exist).
 func _apply_setup() -> void:
 	if def == null:
-		return
-	if def.weapon != null:
-		_weapon.weapon = def.weapon
-		if not always_fight:
-			_fear.uneasy_at = 12
-			_fear.flee_at = 26
-	_infection.gain_multiplier = def.gain_multiplier
-	preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
+		never_fight = not always_fight and (role == "" or role in FLEEING_ROLES)
+	else:
+		never_fight = def.never_fight and not always_fight
+		if def.weapon != null and not never_fight:
+			_weapon.weapon = def.weapon
+			if not always_fight:
+				_fear.uneasy_at = 12
+				_fear.flee_at = 26
+		_infection.gain_multiplier = def.gain_multiplier
+		preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
+	if never_fight:
+		_weapon.enabled = false
+		_weapon.set_physics_process(false)
+		_fear.radius = FLEEING_FEAR_RADIUS
+		_fear.uneasy_at = 1
+		_fear.flee_at = 1
 
 
 func _physics_process(delta: float) -> void:
@@ -339,6 +357,10 @@ func _physics_process(delta: float) -> void:
 	var prev := _mode
 	if always_fight:
 		_mode = Mode.FIGHT if _fear.rats_near > 0 else Mode.WANDER
+	elif never_fight:
+		if _fear.rats_near > 0:
+			_flee_left = maxf(_flee_left, FLEEING_MIN)
+		_mode = Mode.FLEE if (_fear.rats_near > 0 or _flee_left > 0.0) else Mode.WANDER
 	elif _fear.band == FearComponent.Band.FLEE or _flee_left > 0.0:
 		_mode = Mode.FLEE
 	elif _fear.rats_near > 0 and _fear.band == FearComponent.Band.UNEASY:
@@ -347,7 +369,7 @@ func _physics_process(delta: float) -> void:
 		_mode = Mode.FIGHT
 	else:
 		_mode = Mode.WANDER
-	_weapon.enabled = _mode == Mode.FIGHT
+	_weapon.enabled = _mode == Mode.FIGHT and not never_fight
 	if _mode != Mode.FIGHT and _weapon.is_winding_up():
 		_weapon.cancel()
 		_model.cancel_action(_attack_clip)
@@ -364,7 +386,8 @@ func _physics_process(delta: float) -> void:
 	_gait_time += delta * (2.2 if sick else 1.0) * gait_rate
 	_plan_house(delta)
 	if _going != null:
-		var speed := (FLEE_SPEED * slow) if _going_flee else walk_speed * slow
+		var flee_speed := FLEEING_SPEED if never_fight else FLEE_SPEED
+		var speed := (flee_speed * slow) if _going_flee else walk_speed * slow
 		_walk_to_door(delta, speed, sick)
 		if is_indoors:
 			return
@@ -540,7 +563,7 @@ func _flee(delta: float, slow: float, sick: bool) -> void:
 		_flee_dir = away
 	elif _flee_dir == Vector3.ZERO:
 		_flee_dir = global_basis.z
-	_walk(_way_round(_flee_dir, delta), FLEE_SPEED * slow, delta)
+	_walk(_way_round(_flee_dir, delta), (FLEEING_SPEED if never_fight else FLEE_SPEED) * slow, delta)
 	_animate(delta, sick, true)
 
 
@@ -600,7 +623,8 @@ func _animate(delta: float, sick: bool, walking: bool) -> void:
 			_visual.scale = Vector3.ONE
 	var moving := walking and velocity.length_squared() > 0.01
 	var fleeing := moving and (_mode == Mode.FLEE or _going_flee)
-	var pace := clampf(velocity.length() / (FLEE_SPEED if fleeing else 1.6), 0.58, 1.48) if moving else 1.0
+	var flee_speed := FLEEING_SPEED if never_fight else FLEE_SPEED
+	var pace := clampf(velocity.length() / (flee_speed if fleeing else 1.6), 0.58, 1.48) if moving else 1.0
 	_model.gait(&"run" if fleeing else &"walk" if moving else &"idle", pace)
 	if not fleeing and not _flee_pose.active:
 		return
@@ -655,7 +679,7 @@ func _on_bitten(_chunk: float) -> void:
 
 func _on_band_changed(band: int) -> void:
 	if band == FearComponent.Band.FLEE and not _dead and not always_fight:
-		_flee_left = FLEE_MIN
+		_flee_left = FLEEING_MIN if never_fight else FLEE_MIN
 
 
 func _on_struck(_point: Vector3, _hits: int) -> void:
@@ -925,6 +949,7 @@ func _role_scene(item: String) -> PackedScene:
 		return null
 	var names: Array = ROLE_MODELS[key]
 	var pick := String(names[_rng.randi() % names.size()])
+	role = pick
 	var path := "res://Assets/characters/%s/%s.glb" % [pick, pick]
 	return load(path) as PackedScene if ResourceLoader.exists(path) else null
 
@@ -1042,7 +1067,7 @@ func _cross_door(delta: float) -> void:
 	if _door_in:
 		var t := clampf(1.0 - _door_left / STEP_IN, 0.0, 1.0)
 		global_position = _door_from.lerp(within, t)
-		velocity = -n * (FLEE_SPEED if _going_flee else walk_speed)
+		velocity = -n * ((FLEEING_SPEED if never_fight else FLEE_SPEED) if _going_flee else walk_speed)
 		_face(-n, delta * 12.0)
 		_animate(delta, false, true)
 		velocity = Vector3.ZERO
@@ -1061,7 +1086,7 @@ func _cross_door(delta: float) -> void:
 		global_position = within.lerp(out, 0.42 * smoothstep(0.2, 0.36, PEEK + STEP_OUT - _door_left))
 		rotation.y = atan2(n.x, n.z) + (0.65 if int(_door_left * 5.0) % 2 else -0.65)
 		_animate(delta, false, false)
-		if not always_fight and _rats_at(_door_of(house)) >= 3:
+		if not always_fight and _rats_at(_door_of(house)) >= (1 if never_fight else 3):
 			_door_left = 0.0
 			_enter(house, _rng.randf_range(4.0, 8.0))
 			house.shut_door(true)
@@ -1094,7 +1119,7 @@ func _outside() -> void:
 	_shape.set_deferred("disabled", false)
 	_fear.set_physics_process(true)
 	_fear.update_now()
-	_weapon.set_physics_process(true)
+	_weapon.set_physics_process(not never_fight)
 	_mode = Mode.WANDER
 	_flee_left = 0.0
 	_reenter_left = REENTER_COOLDOWN

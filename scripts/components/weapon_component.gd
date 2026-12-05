@@ -476,7 +476,7 @@ class FirePatch extends DangerZone:
 			if _inside[id] > burn_delay and not _burned.has(id) and r.has_method("hit"):
 				_burned[id] = true
 				if r is LeadRat:
-					r.hit(1.5, global_position, "fire")
+					r.hit(2.0, global_position, "fire")
 				else:
 					r.call("hit", 1.0)
 		# Leaving the fire resets the count: running through is safe.

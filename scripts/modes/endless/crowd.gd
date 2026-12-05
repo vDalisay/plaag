@@ -30,16 +30,17 @@ const THINK := 6                # physics frames between one person's decisions
 const STRIKES := 6              # telegraphed blows at once; one more each late minute
 const STRIKE_REACH := 4.2
 const LATE := 4.0               # from this minute on they grow bolder
-const STRIKE_TIME := 0.78
+const STRIKE_TIME := 0.72
 const STRIKE_RADIUS := 1.15
+const STRIKE_DAMAGE := 2.0
 const STRIKE_GAP := 0.15
 const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on followers
 const SWING_REACH := 0.6
-const BLOWS := Vector2(0.4, 9.1)  # swings that may land each second, small Colony and large
+const BLOWS := Vector2(0.6, 9.5)  # swings that may land each second, small Colony and large
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
-const TOUCH := 1.5              # health
+const TOUCH := 2.0              # health
 const JAB_REACH := 1.45
-const JAB_AGAIN := 1.5
+const JAB_AGAIN := 1.3
 const RANK := 0.95              # the Lead Rat cannot come nearer to one of the Watch
 const BODY := 0.55              # nor quite this near to anyone else who fights
 const BREAK_ADULTS := 8         # a Surge with so many round it goes through a rank
@@ -529,6 +530,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.cooldown = dice.randf_range(0.3, 1.4)
 	p.touch_left = 0.0
 	p.wait = dice.randf_range(0.0, 2.0)
+	p.flee_wait = 0.0
+	if p.state == Person.MILL and p.fleeing_role():
+		p.flee_wait = p.wait
+		p.wait = 0.05
 	p.velocity = Vector3.ZERO
 	p.position = place
 	p.mark = place
@@ -872,7 +877,7 @@ func _resolve(p: Person) -> void:
 			if p.hostile():
 				p.state = Person.CHARGE
 		Person.CHARGE, Person.ESCORT:
-			if p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.damage_point(p.position)) < 1.35 and lead._invulnerable_left <= 0.15:
+			if not p.fleeing_role() and p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.damage_point(p.position)) < 1.35 and lead._invulnerable_left <= 0.15:
 				_touch_gap = 0.25
 				p.state = Person.JAB
 				p.wait = JAB_TIME
@@ -932,7 +937,12 @@ func rout(radius: float) -> void:
 	for p in people:
 		if p.position.distance_squared_to(lead.position) < radius * radius and not p.state in [Person.STRIKE, Person.STEP, Person.SHELTER]:
 			minds._run(p)
-			p.wait = dice.randf_range(2.0, 3.5)
+			var hold := dice.randf_range(2.0, 3.5)
+			if p.fleeing_role():
+				p.flee_wait = hold
+				p.wait = 0.0
+			else:
+				p.wait = hold
 
 
 ## Pecked by crows: drops a hostile weapon for a while, cancels any wind-up and stumbles.
@@ -961,7 +971,7 @@ func blind(p: Person, duration: float) -> bool:
 
 ## A swing at followers: bounded each second, whoever asks.
 func begin_swing(p: Person, at: Vector3) -> bool:
-	if _blows < 1.0:
+	if p.fleeing_role() or _blows < 1.0:
 		return false
 	_blows -= 1.0
 	p.state = Person.SWING
@@ -978,7 +988,7 @@ func late() -> float:
 
 
 func begin_strike(p: Person) -> void:
-	if _strike_gap > 0.0 or _strikes.size() >= STRIKES + int(late()):
+	if p.fleeing_role() or _strike_gap > 0.0 or _strikes.size() >= STRIKES + int(late()):
 		return
 	var zone: DangerZone = _free_zones.pop_back() if _free_zones.size() else new_zone(STRIKE_RADIUS)
 	# Some aim at where the Lead Rat is, some at where it is going.
@@ -1011,7 +1021,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, 1.5 + floorf(late() / 2.5))
+			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + floorf(late() / 2.5))
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)

@@ -3,6 +3,8 @@ extends StreetWalker
 ## moves and draws them all, and calls the same node back for someone new.
 
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
+## Villager roles whose hands are full: they never fight and flee sooner, farther and faster.
+const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller"]
 ## The fields of every tick are native (native/src/street_walk.h): velocity, order,
 ## state, held, side, task (what they are after), wait (left of what they are doing),
 ## cooldown, touch_left (until they can hurt the Lead Rat by touch again), warned
@@ -37,6 +39,7 @@ var door: House                 # on their way in or out
 var hidden_left := 0.0          # indoors until
 var blind_left := 0.0           # pecked by crows: stumbling, disarmed
 var dropped_prop := ""          # weapon dropped while blinded
+var flee_wait := 0.0            # repath / mill timer for fleeing roles (keeps native wait at 0)
 
 
 func _init() -> void:
@@ -45,5 +48,9 @@ func _init() -> void:
 	add_child(infection)
 
 
+func fleeing_role() -> bool:
+	return role in FLEEING_ROLES and (band == null or band.kind not in ["elite", "keepers"])
+
+
 func hostile() -> bool:
-	return task != NOTHING
+	return task != NOTHING and not fleeing_role()
