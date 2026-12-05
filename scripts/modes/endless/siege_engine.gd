@@ -108,12 +108,13 @@ func setup(owner_crowd: Node) -> void:
 	WeaponComponent.warm_fire_patch(1.35)
 
 
+## The town's minutes past FROM (Vigilance; the Run's own under --old-clocks).
 func late() -> float:
-	return clampf(crowd.scene.director.elapsed / 60.0 - FROM / 60.0, 0.0, 8.0)
+	return clampf(crowd.scene.director.town_minutes() - FROM / 60.0, 0.0, 8.0)
 
 
 func most() -> int:
-	return 0 if crowd.scene.director.elapsed < FROM else 1 if late() < 2.0 else MOST
+	return 0 if crowd.scene.director.town_minutes() < FROM / 60.0 else 1 if late() < 2.0 else MOST
 
 
 func alive() -> int:

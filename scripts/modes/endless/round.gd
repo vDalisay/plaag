@@ -36,6 +36,8 @@ var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
 var meter := preload("res://scripts/modes/endless/meter.gd").new()
 var director: RoundDirector
+## The Vigilance director (vigilance_director.gd): spends what Vigilance earns.
+var vigil: Node
 var dice := RandomNumberGenerator.new()
 var draft_dice := RandomNumberGenerator.new()
 var perks := {}
@@ -177,7 +179,10 @@ func _ready() -> void:
 	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
 	add_child(crowd)
 	crowd.setup(self)
-	crowd.curse = 1.0 + Nest.boost("curse")
+	# The Nest's Curse: under the Vigilance director it quickens Vigilance (once,
+	# vigilance_director.gd), which thickens and hardens the town; the old clocks
+	# thickened the Crowd and hardened each person with it directly.
+	crowd.curse = 1.0 + Nest.boost("curse") if director.old_clocks else 1.0
 	add_child(prey)
 	prey.setup(self)
 	add_child(motes)
@@ -188,6 +193,9 @@ func _ready() -> void:
 	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
+	vigil = preload("res://scripts/modes/endless/vigilance_director.gd").new()
+	add_child(vigil)
+	vigil.setup(self)
 	$HUD.news = false
 	$HUD.add_mode_control(meter)
 	$HUD.add_mode_control(rites.marks)
@@ -274,7 +282,7 @@ func _process(delta: float) -> void:
 		squares.prepare(self)
 	if director.elapsed >= escort_at and not get_tree().has_group("archangel"):
 		escort_at = INF
-		if get_tree().get_node_count_in_group("exterminator") < 2:
+		if hunters_out() < 2:
 			sending_escort = true
 			_spawner.spawn_exterminator()
 			sending_escort = false
@@ -716,10 +724,24 @@ func _hunt(boss: Node3D) -> void:
 	district_def.exterminator_scene = hunters.next(boss.dress_kind())
 
 func call_hunter(kind: String) -> Node3D:
-	if not hunters.SCENES.has(kind) or get_tree().get_node_count_in_group("exterminator") >= 2:
+	if not hunters.SCENES.has(kind) or hunters_out() >= 2:
 		return null
 	district_def.exterminator_scene = hunters.SCENES[kind]
 	return _spawner.spawn_exterminator()
+
+## Real Exterminators about (a Journeyman is not one: he gives way to them).
+func hunters_out() -> int:
+	var n := 0
+	for boss: Node in get_tree().get_nodes_in_group("exterminator"):
+		n += int(not boss.has_meta("journeyman"))
+	return n
+
+
+## The Spawner's real Exterminator needs a place a Journeyman holds.
+func make_room_for_exterminator() -> void:
+	if vigil:
+		vigil.dismiss_journeyman()
+
 
 func _victory(boss: Node3D = null) -> void:
 	beaten += 1
@@ -757,7 +779,7 @@ func _add_reinforcement(chunk: Chunk) -> void:
 	person.position = chunk.origin + Vector3(0, 0, dice.randf_range(1.5, 5.5))
 	person.wander_bounds = chunk.bounds
 	person.rng_seed = dice.randi()
-	_spawner.apply_def(person, _spawner.pick_def(director.vigilance, true))
+	_spawner.apply_def(person, _spawner.pick_def(_spawner.vigilance(), true))
 	chunk.add_child(person)
 	if in_view(person.position, 2.0):
 		# On stage nobody appears: they come out of a door.

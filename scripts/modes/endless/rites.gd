@@ -94,6 +94,8 @@ class Trophy extends RefCounted:
 	var drop := 0.0
 	var tall := 3.0
 	var sign_: MeshInstance3D
+	var anointed := false        # two Elites' attacks; leaves two Trophies' worth
+	var journeyman := false      # a lesser Exterminator's
 
 var movement := preload("res://scripts/modes/endless/movement.gd").new()
 var scene: Node
@@ -469,7 +471,7 @@ func _band(kind: String, company: RefCounted, roles: Array, gain: float) -> RefC
 	band.roles = roles
 	band.speed = 3.0
 	band.columns = 1
-	band.gain = gain / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.gain = gain / (1.0 + 0.16 * maxf(0.0, scene.director.town_minutes() - 1.0))
 	band.roused = true
 	band.anchor = company.at
 	band.home = company.at
@@ -862,6 +864,23 @@ func dress_boss(boss: Node3D) -> String:
 	return t.perk
 
 
+## A Journeyman wears a Perk as an Elite does, not a rare one (elite_roster.gd).
+func dress_journeyman(boss: Node3D) -> String:
+	var options: Array = scene.shuffled(roster.wearable)
+	if options.is_empty():
+		return ""
+	var t := Trophy.new()
+	t.perk = options[0][1].id
+	t.family = options[0][1].archetype
+	t.boss = boss
+	t.of_boss = true
+	t.journeyman = true
+	t.tall = 6.4
+	_board(t, 2.3)
+	trophies.append(t)
+	return t.perk
+
+
 func _board(t: Trophy, wide: float) -> void:
 	if not figures:
 		return
@@ -887,7 +906,8 @@ func _elites(delta: float) -> void:
 		var t := trophies[i]
 		living += int(not t.of_boss and t.state == "worn")
 		_wear(t, delta)
-	if paused:
+	# The Vigilance director buys Elites; this gap timer is the old clock's.
+	if paused or not scene.director.old_clocks:
 		return
 	var gap := elite_min_gap(now)
 	if now >= _next_elite:
@@ -926,6 +946,11 @@ func _wear(t: Trophy, delta: float) -> void:
 				taken.elite += 1
 				scene.motes.drop(t.at, 4.0)
 				scene.finds.on_elite_death(t.at)
+				if t.anointed:
+					# Two Trophies' worth: the Perk it wears, and a second Find.
+					scene.finds.on_anointed_death(t.at)
+				if scene.vigil:
+					scene.vigil.fell(t)
 				_burst(t)
 				return
 			if t.person.band != t.band or t.person.state == Person.AWAY:
@@ -934,7 +959,7 @@ func _wear(t: Trophy, delta: float) -> void:
 			t.at = t.person.position
 			if not t.named and crowd.in_sight(t.at) and t.at.distance_to(lead.position) < 18.0:
 				t.named = true
-				scene.get_node("HUD").toast("The " + t.kind)
+				scene.get_node("HUD").toast(("The Anointed " if t.anointed else "The ") + t.kind)
 			if not t.person.held and not Hourglass.held():
 				t.fight.tick(delta)
 			# A blow over, the host has them again.
@@ -948,7 +973,7 @@ func _wear(t: Trophy, delta: float) -> void:
 			if t.drop > 0.5:
 				t.state = "lies"
 				t.left = 45.0
-				taken.boss += int(t.of_boss)
+				taken.boss += int(t.of_boss and not t.journeyman)
 				InkEffects.play(get_tree(), &"stomp", t.at)
 		"lies":
 			var gap := t.at.distance_to(lead.position)

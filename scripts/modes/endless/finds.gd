@@ -4,7 +4,8 @@ extends Node3D
 ## them. Where they come from:
 ##  - deaths: about 1 in 500, a little more each minute of the Run and with the
 ##    Nest's Luck, never within DEATH_SPACING of another Find;
-##  - every Elite drops one and every Exterminator two;
+##  - every Elite drops one and every Exterminator two; an Anointed Elite two, a
+##    Journeyman one (vigilance_director.gd);
 ##  - streets: about one in STREET_ODDS newly built streets has one, on open ground;
 ##  - none before GRACE seconds; at most CAP lie at once (an Elite's or an
 ##    Exterminator's push the oldest street Find off), and one goes with its street.
@@ -74,6 +75,7 @@ var colony: Colony
 var lead: LeadRat
 
 var candle_left := 0.0
+var grace := GRACE              # no Find before this; --director-film opens it at once
 var dropped := {}               # kind -> count
 var taken := {}
 var sources := {}               # death / elite / exterminator / street / film -> count
@@ -148,6 +150,19 @@ func on_death(at: Vector3, deaths := 1) -> void:
 func on_elite_death(at: Vector3) -> void:
 	if _open() and at.is_finite():
 		drop(_pick(), at, "elite", true)
+
+
+## An Anointed Elite fell (rites.gd): beside the Find every Elite leaves, its
+## second Trophy's worth.
+func on_anointed_death(at: Vector3) -> void:
+	if _open() and at.is_finite():
+		drop(_pick(), at + Vector3(1.2, 0.0, 0.5), "anointed", true)
+
+
+## A Journeyman is beaten (vigilance_director.gd): one Find, as an Elite leaves.
+func on_journeyman_beaten(at: Vector3) -> void:
+	if _open() and at.is_finite():
+		drop(_pick(), at, "journeyman", true)
 
 
 ## An Exterminator is beaten (round.gd _victory): two Finds either side of him.
@@ -328,7 +343,7 @@ func _strong(body: Node3D, inf: InfectionComponent) -> bool:
 
 
 func _open() -> bool:
-	return game != null and not game.director.has_ended() and float(game.director.elapsed) >= GRACE
+	return game != null and not game.director.has_ended() and float(game.director.elapsed) >= grace
 
 
 func _pick() -> String:

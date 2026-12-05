@@ -17,7 +17,8 @@ uniform float lift = 0.0;
 // Where a figure opens round the Lead Rat (ink_titan), its edge is not printed.
 global uniform vec3 endless_lead_at;
 uniform float window_radius = 2.4;
-// 0 on a figure that lies dead: it no longer fights.
+// 0 on a figure that lies dead: it no longer fights. Over 1 the edge is cut that many
+// times as wide (2 on an Anointed Elite, a stand-in for its own mark).
 instance uniform float edged = 1.0;
 
 void vertex() {
@@ -34,7 +35,7 @@ void vertex() {
 	vec2 outwards = (tip.xy / tip.w - at.xy / at.w) * VIEWPORT_SIZE * 0.5;
 	float across = length(outwards);
 	outwards = across > 0.00001 ? outwards / across : vec2(0.0);
-	at.xy += outwards * width * VIEWPORT_SIZE.y / 1080.0 * 2.0 / VIEWPORT_SIZE * at.w;
+	at.xy += outwards * width * max(edged, 1.0) * VIEWPORT_SIZE.y / 1080.0 * 2.0 / VIEWPORT_SIZE * at.w;
 	POSITION = at;
 }
 

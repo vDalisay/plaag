@@ -38,8 +38,9 @@ func setup(owner_crowd: Node) -> void:
 	archers.setup(crowd)
 
 
+## The town's minute: Vigilance (the Run's own minutes under --old-clocks).
 func minute() -> float:
-	return crowd.scene.director.elapsed / 60.0
+	return crowd.scene.director.town_minutes()
 
 
 ## Seconds between volleys, with every company in its place.
@@ -90,7 +91,7 @@ func step(delta: float) -> void:
 			_stuck.pop_front()
 		_stuck.append(patch)
 		_patches.remove_at(i)
-	if crowd.scene.director.elapsed < FROM or get_tree().has_group("archangel"):
+	if minute() < FROM / 60.0 or get_tree().has_group("archangel"):
 		return
 	_left -= delta
 	if _left > 0.0:
@@ -99,8 +100,10 @@ func step(delta: float) -> void:
 	if company == null:
 		return
 	archers.order(company)
-	# Those who are missing are not shooting.
-	_left = pause() * _dice.randf_range(0.8, 1.2) * clampf(float(Archers.wanted(minute())) / maxf(1.0, archers.standing()), 1.0, 2.0)
+	# Those who are missing are not shooting (under the old clock's table; the
+	# Vigilance director's companies are all there are).
+	var want: float = float(Archers.wanted(minute())) if crowd.scene.director.old_clocks else 1.0
+	_left = pause() * _dice.randf_range(0.8, 1.2) * clampf(want / maxf(1.0, archers.standing()), 1.0, 2.0)
 
 
 ## Every arrow nails the rat it finds to the ground; from the fifth minute on the

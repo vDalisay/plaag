@@ -26,6 +26,9 @@ var origin := Vector3.ZERO
 var helpers: RefCounted
 var corpse: Node3D
 var casts := 0
+## An Anointed carries a second kind's attack: after each blow the two change
+## places, so the next is the other's. Drawn always as the first (elites/stage.gd).
+var second := ""
 
 func _init(host: Node, wearer: Person, name_: String) -> void:
 	rites = host
@@ -194,7 +197,7 @@ func _call_people(count: int, role: String) -> void:
 		helpers.roused = true
 		helpers.anchor = goal
 		helpers.home = goal
-		helpers.gain = 0.85 / (1.0 + 0.16 * maxf(0, rites.scene.director.elapsed / 60.0 - 1.0))
+		helpers.gain = 0.85 / (1.0 + 0.16 * maxf(0, rites.scene.director.town_minutes() - 1.0))
 		crowd.bands.append(helpers)
 	for i in mini(count, 5 - helpers.living):
 		if crowd.count() >= crowd.CAP:
@@ -207,6 +210,10 @@ func _call_people(count: int, role: String) -> void:
 func _recover() -> void:
 	clear()
 	phase = "approach"
+	if second != "":
+		var was := kind
+		kind = second
+		second = was
 	left = KINDS[kind][6]
 
 func clear(_retire := false) -> void:

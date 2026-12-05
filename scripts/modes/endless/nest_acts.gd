@@ -27,7 +27,8 @@ func _process(delta: float) -> void:
 			"armour": lead.armour, "revivals": lead.revivals, "recovery_every": fx.recovery,
 			"might": fx.might, "area": fx.widen, "cooldown": fx.cool, "duration": fx.lasting, "amount": fx.more,
 			"miasma_might": lead.miasma_might, "miasma_area": lead.miasma_widen,
-			"magnet": game.motes.magnet, "curse": game.crowd.curse, "blight_gain": game.blight_gain(),
+			# Curse: Vigilance's pace under the Vigilance director, the Crowd's own factor under --old-clocks.
+			"magnet": game.motes.magnet, "curse": game.crowd.curse if game.director.old_clocks else game.director.pace, "blight_gain": game.blight_gain(),
 			"luck": game.Nest.boost("luck"), "greed": game.Nest.boost("greed"),
 			"rerolls": game.rerolls, "skips": game.skips, "banishes": game.banishes,
 			"start_adults": game._colony.start_adults, "perks_held": game.stacks.keys(),

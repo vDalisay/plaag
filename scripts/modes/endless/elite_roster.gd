@@ -4,13 +4,21 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Elite := preload("res://scripts/modes/endless/elites.gd")
 var rites: Node
 var elite_order: Array = []
+var promoted := 0               # Elites made this Run, for the probe
 
 func _init(owner: Node) -> void:
 	rites = owner
 
+
+## A Perk an Elite (or a Journeyman) may wear.
+func wearable(perk: PerkDef) -> bool:
+	return not perk.cursed and (not perk.rare or rites.scene.director.elapsed > 200.0) and perk.archetype != "General"
+
+
+## The old clock's Elite: one already in the street, out of the picture, or one
+## from a street end, wears something.
 func promote() -> bool:
-	var options: Array = rites.scene.shuffled(func(perk: PerkDef) -> bool:
-		return not perk.cursed and (not perk.rare or rites.scene.director.elapsed > 200.0) and perk.archetype != "General")
+	var options: Array = rites.scene.shuffled(wearable)
 	if options.is_empty():
 		return false
 	var found: Person
@@ -29,6 +37,34 @@ func promote() -> bool:
 				at = gate
 		if not at.is_finite() or rites.crowd.count() >= rites.crowd.CAP:
 			return false
+	var kind := _next_kind()
+	wear(found, _perk_for(options, kind), kind, at)
+	return true
+
+
+## The Vigilance director's Elite: it walks in from `at` (a Band's street end).
+## `anointed`: it carries a second kind's attack too and takes three times the
+## Infection. Returns its Trophy, or null when no Perk fits or the street is full.
+func bring(at: Vector3, anointed := false) -> RefCounted:
+	var options: Array = rites.scene.shuffled(wearable)
+	if options.is_empty() or rites.crowd.count() >= rites.crowd.CAP:
+		return null
+	var kind := _next_kind()
+	var t: RefCounted = wear(null, _perk_for(options, kind), kind, at)
+	if anointed:
+		var second := _next_kind()
+		if second == kind:
+			second = _next_kind()
+		t.anointed = true
+		t.fight.second = second
+		t.person.infection.renew(t.person.infection.gain_multiplier / 3.0, t.person.infection.gain_cap / 3.0)
+		if rites.crowd.elite_art:
+			rites.crowd.elite_art.anoint(t.fight)
+	return t
+
+
+## The next of the shuffled deck of eight kinds.
+func _next_kind() -> String:
 	if elite_order.is_empty():
 		elite_order = Elite.KINDS.keys()
 		for i in range(elite_order.size() - 1, 0, -1):
@@ -36,18 +72,22 @@ func promote() -> bool:
 			var swap: String = elite_order[i]
 			elite_order[i] = elite_order[j]
 			elite_order[j] = swap
-	var kind: String = elite_order.pop_back()
+	return elite_order.pop_back()
+
+
+## The kind's own family's Perk when one is offered, else the first.
+func _perk_for(options: Array, kind: String) -> PerkDef:
 	var perk: PerkDef = options[0][1]
 	for option: Array in options:
 		if option[1].archetype == Elite.KINDS[kind][0]:
 			perk = option[1]
 			break
-	wear(found, perk, kind, at)
-	return true
+	return perk
 
 
 func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCounted:
 	rites._last_elite_at = rites.scene.director.elapsed
+	promoted += 1
 	var t: RefCounted = rites.Trophy.new()
 	t.perk = perk.id
 	t.family = perk.archetype
@@ -74,7 +114,7 @@ func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCo
 	if found.infection.has_meta("plated"):
 		found.infection.remove_meta("plated")
 	# Even a full Colony must read one cast before a fresh wearer falls.
-	found.infection.renew(0.12 / (1.0 + 0.30 * rites.scene.director.elapsed / 60.0), 26.0)
+	found.infection.renew(0.12 / (1.0 + 0.30 * rites.scene.director.town_minutes()), 26.0)
 	found.role = spec[1]
 	found.size = spec[3]
 	found.prop = spec[2]

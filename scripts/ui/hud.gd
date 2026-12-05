@@ -4,7 +4,8 @@
 ## when it matters and leaves:
 ## * the Exterminator's head and Infection gauge (top centre) while one lives;
 ## * a "+N" birth pulse, and Pestilence and Bones for a moment as they change;
-## * the bell: its eye opens with each Vigilance tier.
+## * the bell: it tolls at each step of Vigilance and the year it reached counts
+##   up beside it, holds and fades; its eye opens with each Vigilance tier.
 ## * Right edge: toasts (at most TOAST_MAX; repeats of a kind merge).
 ## * Centre: the run's title card, the Exterminator's arrival banner and the
 ##   once-a-session Surge prompt; at the run's end the ResultsPanel. The `pause`
@@ -25,7 +26,6 @@ const MARGIN := 24.0
 const HINT_TIME := 8.0
 ## Kept for callers of vigilance_word(); the tiers live in the RoundDirector.
 const VIGILANCE_TIERS := RoundDirector.VIGILANCE_TIERS
-const TIER_NEWS := ["The town is calm", "The town grows wary", "The town is alarmed", "The town is hunting you"]
 ## Banner: seconds to fade in, hold and fade out.
 const BANNER_TIMES := Vector3(0.6, 4.4, 0.9)
 ## Round title card: in, hold, out.
@@ -36,16 +36,16 @@ const TOAST_SHOW := 3.0
 const TOAST_OUT := 0.3
 const TOAST_WIDTH := 280.0
 const TOAST_TOP := 96.0
-## kind -> [icon, text for one, text for n (%d)]. "vigilance" gets its text passed in.
+## kind -> [icon, text for one, text for n (%d)].
 const TOASTS := {
-	"vigilance": ["eye", "", ""],
 	"house": ["house", "A house has fallen", "%d houses have fallen"],
 }
 const HIT_SHAKE := 0.45
 const HITSTOP_SCALE := 0.05
 const HITSTOP_TIME := 0.06
 ## The title card's second line: the year the plague came.
-const DATE_LINE := "Year of Our Lord 1347"
+## The title card's date: the year a Run begins in (Vigilance 0).
+const DATE_LINE := "Year of Our Lord %d"
 
 ## Once per session (survives scene reloads).
 static var _hint_done := false
@@ -145,7 +145,7 @@ func _find_director() -> void:
 	_director.bite_landed.connect(_overlay.add_bite)
 	_director.house_fallen.connect(func(_h: Node3D) -> void:
 		if news: toast("house"))
-	_director.vigilance_tier_changed.connect(_on_tier_changed)
+	_director.vigilance_step.connect(_on_vigilance_step)
 	_shown_p = _director.pestilence
 	_shown_b = _director.bones
 	if _director.has_ended():
@@ -296,9 +296,11 @@ static func vigilance_word(v: float) -> String:
 
 
 # ---------------------------------------------------------------------- events
-func _on_tier_changed(tier: int) -> void:
+## A step of Vigilance: the bell tolls and the year it reached shows beside it.
+## There is no bell sound in the project yet (the handover's Art needed).
+func _on_vigilance_step(step: int, year: int) -> void:
 	_marks.ring()
-	toast("vigilance", TIER_NEWS[clampi(tier, 0, TIER_NEWS.size() - 1)])
+	_marks.show_year(RoundDirector.year_of(step - 1), year)
 
 
 func _on_lead_hurt(health: float) -> void:
@@ -436,7 +438,7 @@ func show_banner(text: String, subtitle := "") -> void:
 ## The Risk of Rain stage card: the run's title and the year.
 func _show_title_card() -> void:
 	(_card_box.get_child(0) as Label).text = _round_title("The District")
-	(_card_box.get_child(1) as Label).text = DATE_LINE
+	(_card_box.get_child(1) as Label).text = DATE_LINE % RoundDirector.year_of(0)
 	var obj := _card_box.get_child(2) as Label
 	obj.text = ""
 	obj.visible = false
@@ -487,7 +489,6 @@ func _debug_pause() -> void:
 
 func _debug_toasts() -> void:
 	await get_tree().create_timer(1.0, false).timeout
-	toast("vigilance", TIER_NEWS[1])
 	toast("house")
 	toast("house")
 	toast("house")
