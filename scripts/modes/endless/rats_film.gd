@@ -6,6 +6,7 @@
 extends Node
 
 const SHEET_CELL := Vector2i(480, 270)
+const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
 
 var game: Node
 var _started := false
@@ -15,6 +16,7 @@ var _n := 0
 var _notes := PackedStringArray()
 var _ok := true
 var _hold_lunge := false
+var _hint: Control               # the once-a-session Surge prompt, kept out of the pictures
 
 
 func _ready() -> void:
@@ -40,6 +42,10 @@ func _process(_delta: float) -> void:
 		cam._cur_distance = cam.distance
 	if _hold_lunge:
 		game._rat._lunge_t = 0.01
+	if _hint == null:
+		_hint = get_tree().root.find_child("SurgeHint", true, false) as Control
+	if _hint != null:
+		_hint.visible = false
 	if _started or game.director.elapsed < 1.2:
 		return
 	_started = true
@@ -231,13 +237,14 @@ func _look(home: Vector3, what: String) -> void:
 	var lead: Node3D = game._rat
 	var colony: Colony = game._colony
 	if what == "colony":
-		for i in 8:
-			colony.spawn_adult_at(_open_near(home + Vector3(cos(i * 0.8), 0.0, sin(i * 0.8)) * (1.0 + 0.15 * i)))
+		# About twenty close up: sixteen Adults and five Pups.
+		for i in 16:
+			colony.spawn_adult_at(_open_near(home + Vector3(cos(i * 0.9), 0.0, sin(i * 0.9)) * (1.0 + 0.12 * i)))
 		colony._litter = 1000.0
-		for i in 4:
-			colony.spawn_pup(_open_near(home + Vector3(cos(i * 1.7 + 0.4), 0.0, sin(i * 1.7 + 0.4)) * 1.4))
-		_view = 4.5
-		await _wait(1.4)
+		for i in 5:
+			colony.spawn_pup(_open_near(home + Vector3(cos(i * 1.7 + 0.4), 0.0, sin(i * 1.7 + 0.4)) * 1.5))
+		_view = 5.5
+		await _wait(1.6)
 		await _save("look_close_gathered")
 		_steer(Vector3(1.0, 0.0, 0.15))
 		await _wait(0.8)
@@ -252,23 +259,35 @@ func _look(home: Vector3, what: String) -> void:
 		_steer(Vector3.ZERO)
 		await _wait(1.0)
 		await _save("look_13_gathered")
-		for i in 160:
+		# About four hundred: the twenty and three hundred Adults and eighty Pups more.
+		for i in 300:
 			colony.spawn_adult_at(_open_near(lead.global_position + Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * (1.0 + sqrt(float(i)) * 0.5)))
 		colony._litter = 1000.0
-		for i in 40:
+		for i in 80:
 			colony.spawn_pup(_open_near(lead.global_position + Vector3(cos(i * 2.1), 0.0, sin(i * 2.1)) * (1.0 + sqrt(float(i)) * 0.6)))
-		_view = 23.5
-		await _wait(1.6)
-		await _save("look_23_crowd")
+		colony.settle()
+		_view = 13.0
+		await _wait(2.0)
+		await _save("look_400_13")
 		_steer(Vector3(1.0, 0.0, 0.3))
 		await _wait(1.0)
-		await _save("look_23_crowd_running")
+		await _save("look_400_13_running")
 		_steer(Vector3.ZERO)
-		_view = 41.5
+		await _wait(1.2)
+		_view = 34.0
 		await _wait(0.3)
-		await _save("look_41_crowd")
+		await _save("look_400_34")
+		_notes.append("followers=%d" % colony.sim.rat_count())
+		for source: MultiMeshInstance3D in [colony._adult_mmi, colony._pup_mmi]:
+			var mesh: Mesh = source.multimesh.mesh
+			_notes.append("%s_verts=%d/%d" % [source.name, mesh.surface_get_array_len(0), mesh.surface_get_array_index_len(0)])
 	elif what == "lead":
-		_view = 4.0
+		# --rats-view=<m> looks closer while cutting.
+		var close := 4.0
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--rats-view="):
+				close = float(arg.get_slice("=", 1))
+		_view = close
 		_steer(Vector3(0.3, 0.0, -1.0))
 		await _wait(0.6)
 		await _save("look_lead_run_a")
@@ -280,6 +299,19 @@ func _look(home: Vector3, what: String) -> void:
 		_steer(Vector3.ZERO)
 		await _wait(0.6)
 		await _save("look_lead_gathered")
+		await _wait(2.4)
+		await _save("look_lead_sitting")
+		# Turned away up the page, then toward it, and the bite toward it.
+		_steer(Vector3(0.15, 0.0, -1.0))
+		await _wait(0.25)
+		_steer(Vector3.ZERO)
+		await _wait(0.7)
+		await _save("look_lead_away")
+		_steer(Vector3(-0.2, 0.0, 1.0))
+		await _wait(0.25)
+		_steer(Vector3.ZERO)
+		await _wait(0.7)
+		await _save("look_lead_toward")
 		Engine.time_scale = 0.1
 		_hold_lunge = true
 		await _wait(0.4)
@@ -289,17 +321,34 @@ func _look(home: Vector3, what: String) -> void:
 		await _wait(0.25)
 		await _save("look_lead_snap")
 		Engine.time_scale = 1.0
+		# Side on for the 13 m views, where the crown does not cover the face.
+		_steer(Vector3(1.0, 0.0, 0.05))
+		await _wait(0.25)
+		_steer(Vector3.ZERO)
 		_view = 13.0
-		await _wait(0.3)
+		await _wait(0.6)
 		await _save("look_lead_13")
-		for i in 160:
+		for i in 260:
 			colony.spawn_adult_at(_open_near(lead.global_position + Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * (1.0 + sqrt(float(i)) * 0.5)))
+		colony._litter = 1000.0
+		for i in 40:
+			colony.spawn_pup(_open_near(lead.global_position + Vector3(cos(i * 2.1), 0.0, sin(i * 2.1)) * (1.0 + sqrt(float(i)) * 0.6)))
+		colony.settle()
 		_view = 13.0
 		await _wait(1.6)
 		await _save("look_lead_crowd_13")
+		Engine.time_scale = 0.1
+		_hold_lunge = true
+		await _wait(0.4)
+		await _save("look_lead_crowd_13_gape")
+		_hold_lunge = false
+		Engine.time_scale = 1.0
+		await _wait(0.3)
 		_view = 23.5
 		await _wait(0.3)
 		await _save("look_lead_crowd_23")
+	elif what == "marks":
+		await _marks()
 	elif what == "motes":
 		var motes: Node = game.motes
 		var heap := home + Vector3(2.4, 0.0, 0.0)
@@ -379,6 +428,135 @@ func _look(home: Vector3, what: String) -> void:
 	_sheet()
 	print("RATS_FILM ok=%s look=%s %s" % [_ok, what, " ".join(_notes)])
 	get_tree().quit(0 if _ok else 1)
+
+
+## Every mark the Colony's rats may carry, side by side on the street, each rat
+## at a seed chosen for it: the Adult's six families of gouges; it paler,
+## splashed over the shoulders, the flank or the rump, slashed, clawed; one-eyed,
+## torn at the left ear or the right, bitten at the tail, shaggy, sleek; the
+## Pup's three families, splashed and paler; a plain rat and a hurt one.
+## Standing, at the gallop, and from 13 m.
+func _marks() -> void:
+	var colony: Colony = game._colony
+	var lead: Node3D = game._rat
+	lead.visible = false
+	var adult: Dictionary = Cut.ADULT
+	var pup: Dictionary = Cut.PUP
+	var rows: Array = [
+		[[adult, 0, 0], [adult, 1, 0], [adult, 2, 0], [adult, 3, 0], [adult, 4, 0], [adult, 5, 0]],
+		[[adult, -1, Cut.T_PALE], [adult, -1, Cut.T_SADDLE], [adult, -1, Cut.T_FLANK], [adult, -1, Cut.T_RUMP], [adult, -1, Cut.T_SCAR], [adult, -1, Cut.T_CLAWS]],
+		[[adult, -1, Cut.T_ONE_EYE], [adult, -1, Cut.T_TORN_L], [adult, -1, Cut.T_TORN_R], [adult, -1, Cut.T_DOCKED], [adult, -1, Cut.T_SHAGGY], [adult, -1, Cut.T_SLEEK]],
+		[[pup, 0, 0], [pup, 1, 0], [pup, 2, 0], [pup, -1, Cut.T_SADDLE], [pup, -1, Cut.T_PALE], [adult, -2, 0], [adult, -3, 0]],
+	]
+	var batches: Array[MultiMesh] = []
+	for source: MultiMeshInstance3D in [colony._adult_mmi, colony._pup_mmi]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = source.multimesh.mesh
+		mm.instance_count = 32
+		mm.visible_instance_count = 0
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = source.material_override
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = AABB(Vector3(-1e4, -10, -1e4), Vector3(2e4, 40, 2e4))
+		game.add_child(node)
+		batches.append(mm)
+	var middle := lead.global_position + Vector3(0.0, 0.0, 1.4)
+	var placed: Array[Array] = []
+	for r in rows.size():
+		var row: Array = rows[r]
+		for c in row.size():
+			var cell: Array = row[c]
+			var kind: Dictionary = cell[0]
+			var family: int = cell[1]
+			var h := 0.2 + 0.8 * _seed_for(kind, family, int(cell[2]))
+			var colour := Cut.coat(h, 0.0)
+			if family == -2:
+				colour = Color(0.0, 0.065, 0.585, 0.25)  # the piebald coat: no seed, the old cut
+			elif family == -3:
+				colour = Cut.coat(0.62, 0.62)  # a fresh hit
+			var mm: MultiMesh = batches[1 if kind.has("pup") else 0]
+			var at := middle + Vector3((c - 3.0) * 1.5, 0.0, (r - 1.5) * 1.1)
+			var size := 0.54 if kind.has("pup") else 0.92
+			var slot := mm.visible_instance_count
+			mm.visible_instance_count += 1
+			mm.set_instance_transform(slot, Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE * size), Vector3(at.x, 0.02, at.z)))
+			mm.set_instance_color(slot, colour)
+			placed.append([mm, slot, colour])
+	# Past the street's title.
+	_put_lead(middle)
+	_view = 6.6
+	await _wait(2.2)
+	await _save("look_marks_standing")
+	# The one-eyed rat and the two torn ears, closer still.
+	_put_lead(middle + Vector3(-3.4, 0.0, 0.55))
+	_view = 2.2
+	await _wait(0.7)
+	await _save("look_marks_heads")
+	# Each row close, in halves.
+	for r in rows.size():
+		for half in 2:
+			var x := (-2.25 + half * 5.25) if r == 3 else (-3.0 + half * 4.5)
+			_put_lead(middle + Vector3(x, 0.0, (r - 1.5) * 1.1))
+			_view = 3.3
+			await _wait(0.7)
+			await _save("look_marks_row%d_%d" % [r + 1, half + 1])
+	# At the gallop and turned about, so the other flank is seen.
+	_put_lead(middle)
+	_view = 6.6
+	await _wait(0.7)
+	for p: Array in placed:
+		var colour: Color = p[2]
+		colour.a = 0.9
+		var mm: MultiMesh = p[0]
+		var turned := mm.get_instance_transform(int(p[1]))
+		turned.basis = Basis(Vector3.UP, PI) * turned.basis
+		mm.set_instance_transform(int(p[1]), turned)
+		mm.set_instance_color(int(p[1]), colour)
+	await _wait(0.3)
+	await _save("look_marks_gallop")
+	_view = 13.0
+	await _wait(0.3)
+	await _save("look_marks_13")
+	# How often each mark comes up, over many seeds, as the shader chooses.
+	var counts := {}
+	for n in 4000:
+		var u := Cut.seed_of(randf_range(0.0, 1.0))
+		var t := Cut.traits(u, adult)
+		counts["F%d" % int(t.family)] = int(counts.get("F%d" % int(t.family), 0)) + 1
+		for g: Variant in t:
+			if g is int:
+				counts[g] = int(counts.get(g, 0)) + 1
+	var shares := PackedStringArray()
+	for key: Variant in counts:
+		shares.append("%s:%.1f%%" % [str(key), 100.0 * int(counts[key]) / 4000.0])
+	_notes.append("shares=" + ",".join(shares))
+	for source: MultiMeshInstance3D in [colony._adult_mmi, colony._pup_mmi]:
+		var mesh: Mesh = source.multimesh.mesh
+		_notes.append("%s_verts=%d/%d" % [source.name, mesh.surface_get_array_len(0), mesh.surface_get_array_index_len(0)])
+
+
+## A seed whose rat has `family` (or any, -1) and of the marks only `want`.
+func _seed_for(kind: Dictionary, family: int, want: int) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7 + family * 31 + want * 101 + (5 if kind.has("pup") else 0)
+	var marks: Array[int] = [Cut.T_PALE, Cut.T_SADDLE, Cut.T_FLANK, Cut.T_RUMP, Cut.T_SCAR, Cut.T_CLAWS, Cut.T_ONE_EYE, Cut.T_TORN_L, Cut.T_TORN_R, Cut.T_DOCKED]
+	for n in 40000:
+		var u := rng.randf_range(0.002, 0.997)
+		var t := Cut.traits(u, kind)
+		var fits := family < 0 or int(t.family) == family
+		for g: int in marks:
+			fits = fits and t.has(g) == (g == want)
+		if want == Cut.T_SHAGGY or want == Cut.T_SLEEK:
+			fits = fits and t.has(want)
+		elif want == 0:
+			fits = fits and not t.has(Cut.T_SHAGGY) and not t.has(Cut.T_SLEEK)
+		if fits and Cut.traits(u - 3e-5, kind) == t and Cut.traits(u + 3e-5, kind) == t:
+			return u
+	_check(false, "no seed for %d %d" % [family, want])
+	return 0.5
 
 
 func _put_lead(at: Vector3) -> void:
