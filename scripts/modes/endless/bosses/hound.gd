@@ -54,8 +54,11 @@ func _animate() -> void:
 	elif Vector2(velocity.x, velocity.z).length() > 0.4:
 		key = "run%d" % posmod(tick / 2, 2)
 	_block.mesh = Foundry.now("hound", key)
+	Foundry.pigment("hound")
 
 
 func _on_died() -> void:
 	super()
 	_block.mesh = Foundry.now("hound", "dead")
+	# Dead, it fights no more: no edge in the enemy's ink (enemy_edge.gd).
+	_block.set_instance_shader_parameter(&"edged", 0.0)

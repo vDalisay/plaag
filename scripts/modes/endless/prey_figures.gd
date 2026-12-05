@@ -10,6 +10,11 @@ const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
 const Cats := preload("res://scripts/modes/endless/cat_meshes.gd")
 const CUTS := preload("res://shaders/ink/ink_titan_flat.gdshader")
+const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+## What fights back, black or a rival, is edged in the enemy's ink (enemy_edge.gd),
+## each of its inks outside its own outermost rim.
+const EDGED := ["cat", "dog", "rat"]
 const BONE := Shrouds.BONE
 const LINEN := Shrouds.LINEN
 const GREY := Shrouds.GREY
@@ -46,6 +51,9 @@ var _pools := {}
 var _counts := {}
 var _feathers: Array[Dictionary] = []
 var _squeals: Array[Dictionary] = []
+## rim (metres) -> [the place kept, the edge], shared by every ink with that rim
+var _edges := {}
+var _edge_pigment := ""
 
 
 func setup(ink: Node) -> void:
@@ -86,6 +94,9 @@ func setup(ink: Node) -> void:
 	_batch("squeal", squeal_mesh, SQUEALS)
 	for pose in 10:
 		crows.append(Birds.mesh(ink, Birds.small(pose, true), 0.05, false))
+	for key: String in _pools.keys():
+		if EDGED.has(key.rstrip("0123456789!")) and not key.ends_with("!") and EnemyEdge.on():
+			_edge((_pools[key] as MultiMesh).mesh)
 	# Nothing here is ever large enough to hide the Lead Rat.
 	red.set_shader_parameter("window_radius", 0.0)
 	(red.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)
@@ -122,6 +133,28 @@ func _batch(key: String, mesh: Mesh, slots: int, over: Material = null) -> void:
 	_instances[key] = node
 	_pools[key] = mm
 	_counts[key] = 0
+
+
+## Each ink of a drawing gets, last of its passes, its place kept and then the edge,
+## both outside the widest rim it has.
+func _edge(mesh: Mesh) -> void:
+	for surface in mesh.get_surface_count():
+		var last := mesh.surface_get_material(surface) as ShaderMaterial
+		if last == null:
+			continue
+		var rim := 0.0
+		while last.next_pass:
+			last = last.next_pass as ShaderMaterial
+			var width: Variant = last.get_shader_parameter("rim_width")
+			if last.shader.resource_path.ends_with("_rim.gdshader") and width != null:
+				rim = maxf(rim, float(width))
+		var key := snappedf(rim, 0.001)
+		if not _edges.has(key):
+			var mask := EnemyEdge.mask(rim)
+			mask.next_pass = EnemyEdge.prey_edge(rim)
+			_edges[key] = [mask, mask.next_pass]
+		if last != _edges[key][1]:
+			last.next_pass = _edges[key][0]
 
 
 func begin() -> void:
@@ -192,6 +225,10 @@ func finish(delta: float) -> void:
 		if mm.visible_instance_count != _counts[key]:
 			mm.visible_instance_count = _counts[key]
 			_instances[key].visible = mm.visible_instance_count > 0
+	if _edge_pigment != EnemyInk.current:
+		_edge_pigment = EnemyInk.current
+		for pair: Array in _edges.values():
+			(pair[1] as ShaderMaterial).set_shader_parameter("edge_ink", EnemyEdge.ink())
 
 
 # ------------------------------------------------------------------ the cuts

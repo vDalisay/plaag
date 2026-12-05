@@ -1,10 +1,12 @@
 ## World feedback drawn over the 3D view and under the HUD panels: the HUD adds
 ## it as its first child, full screen and unscaled, so world points map 1:1
 ## through camera.unproject_position. Everything is drawn in one _draw:
-## * Infection bars: a 30x4 red bar in an ink frame over the head of every
+## * Infection bars: a 30x4 bar in an ink frame over the head of every
 ##   living, infected, outdoor, on-screen townsperson (group "townsfolk";
 ##   Exterminators and their pets excluded, they have the boss bar). It fades
-##   in on infection and gets a thin pulsing frame above PULSE_AT %.
+##   in on infection and gets a thin pulsing frame above PULSE_AT %. Every bar
+##   over the enemy fills in the enemy's ink (bright on the cut slot, the flat
+##   mark for what is drawn on the paper itself); red is the Colony's own.
 ## * Bite numbers (Settings.damage_numbers): add_bite() sums each target's
 ##   Bites over NUMBER_WINDOW s, then "+7" in sepia rises 20 px and fades over
 ##   0.7 s. At most NUMBER_MAX alive (the oldest is reused).
@@ -272,7 +274,7 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		draw_circle(c, r, Color(UiKit.PANEL_FILL, 0.85))
 		draw_arc(c, r, 0.0, TAU, 24, Color(UiKit.INK, 0.5), 2.0, true)
 		if pressure > 0.02:
-			var pcol := UiKit.RED if over else UiKit.INK if towering else UiKit.SAGE.lerp(UiKit.AMBER, pressure)
+			var pcol := EnemyInk.bright() if over else UiKit.INK if towering else EnemyInk.mark()
 			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(pressure, 0.0, 1.0), 24, pcol, 3.0, true)
 		var sh := PackedVector2Array([
 			c + Vector2(-5, -6), c + Vector2(5, -6),
@@ -364,16 +366,16 @@ func _draw_bars(cam: Camera3D) -> void:
 		var bsize := BAR_SIZE + (Vector2(8.0, 2.0) if tier >= 3 else (Vector2(4.0, 1.0) if tier == 2 else Vector2.ZERO))
 		var r := Rect2(p - bsize * 0.5, bsize)
 		draw_rect(r.grow(1.0), Color(UiKit.PARCHMENT, 0.85 * a))
-		var fill_col := UiKit.RED if tier < 3 else UiKit.RED.lerp(Color(1.0, 0.25, 0.16), 0.5 + 0.5 * sin(_time * 10.0))
+		var fill_col := EnemyInk.bright() if tier < 3 else EnemyInk.bright().lerp(EnemyInk.mark(), 0.5 + 0.5 * sin(_time * 10.0))
 		if struck:
-			draw_rect(r, Woodcut.RED_COLOR)
+			draw_rect(r, EnemyInk.bright())
 			fill_col = Woodcut.BONE_COLOR
 		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(val / 100.0, 0.0, 1.0), r.size.y)), Color(fill_col, a))
 		draw_rect(r.grow(1.0), Color(UiKit.INK, a), false, 1.2)
 		if val >= PULSE_AT:
 			var pulse := 0.5 + 0.5 * sin(_time * 10.0 + float(id % 7))
-			draw_rect(r.grow(2.5 + pulse * 2.0), Color(UiKit.RED, a * (0.35 + 0.55 * pulse)), false, 1.4)
-			UiIcons.draw(self, "skull", Vector2(r.end.x + 8.0, r.get_center().y), 11.0, Color(UiKit.RED, a))
+			draw_rect(r.grow(2.5 + pulse * 2.0), Color(EnemyInk.mark(), a * (0.35 + 0.55 * pulse)), false, 1.4)
+			UiIcons.draw(self, "skull", Vector2(r.end.x + 8.0, r.get_center().y), 11.0, Color(EnemyInk.mark(), a))
 	_bar_age = seen
 
 
@@ -435,7 +437,7 @@ func _draw_crowd(cam: Camera3D) -> void:
 		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until)
 		for k in range(1, 5):
 			draw_rect(Rect2(p.x - BAND_BAR.x * (0.5 - 0.2 * k) - 1.0, p.y - BAND_BAR.y * 0.5, 2.0, BAND_BAR.y), UiKit.INK)
-		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 11.0, 0.0), 15.0, UiKit.RED)
+		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 11.0, 0.0), 15.0, EnemyInk.mark())
 
 
 func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0) -> void:
@@ -446,8 +448,8 @@ func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_unti
 	draw_rect(r.grow(1.5), Color(UiKit.INK, alpha))
 	draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, alpha) if bar.y > 4.0 else Color(UiKit.INK, alpha))
 	if struck:
-		draw_rect(r, Woodcut.RED_COLOR)
-	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(Woodcut.BONE_COLOR if struck else UiKit.RED, alpha))
+		draw_rect(r, EnemyInk.bright())
+	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(Woodcut.BONE_COLOR if struck else EnemyInk.bright(), alpha))
 
 
 func _draw_numbers(cam: Camera3D) -> void:

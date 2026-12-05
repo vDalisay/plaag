@@ -192,7 +192,7 @@ func _draw_boss() -> void:
 	var b := HEAD * (0.8 + 1.0 * (1.0 if boss_open else clampf(boss_pressure, 0.0, 1.0)))
 	var neck: Vector2 = face + {"catcher": Vector2(17, 24), "doctor": Vector2(20, 30)}.get(_boss_drawn, Vector2(22, 24)) * head
 	Woodcut.draw(self, "bubo", neck - Vector2(3, 3) * b, b, tint)
-	# The Infection gauge: a cut slot that fills red.
+	# The Infection gauge: a cut slot that fills in the enemy's ink.
 	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
 	var th := 10.0 * UNIT
 	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha, struck)
@@ -207,19 +207,20 @@ func _draw_boss() -> void:
 				draw_line(g0 + Vector2(x, 2.0 * UNIT), g0 + Vector2(x - 3.0 * UNIT, th - 2.0 * UNIT), Color(Woodcut.BONE_COLOR, _boss_alpha), 1.6, true)
 
 
-## A hand-cut gauge: bone rim, ink frame, bone slot, red fill.
+## A hand-cut gauge: bone rim, ink frame, bone slot, filled in the enemy's ink.
 func _bar(at: Vector2, w: float, h: float, share: float, alpha: float, struck: bool) -> void:
 	var rim := 2.3
 	var inset := 1.6
+	# The gauge is his, so it fills in his ink; a blow flashes the slot in it.
+	var his := EnemyInk.bright()
 	if EnemyInk.on:
-		# What is his is in his ink; what the Colony has of him is red.
 		_quad(at - Vector2.ONE * rim * 1.8, w + rim * 3.6, h + rim * 3.6, Color(Woodcut.INK_COLOR, alpha))
-	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(EnemyInk.mark() if EnemyInk.on else Woodcut.BONE_COLOR, alpha))
+	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(Woodcut.BONE_COLOR, alpha))
 	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
 	if share < 1.0:
-		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(Woodcut.RED_COLOR if struck else Woodcut.BONE_COLOR, alpha))
+		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(his if struck else Woodcut.BONE_COLOR, alpha))
 	if share > 0.0:
-		_quad(at + Vector2.ONE * inset, maxf(3.0, (w - inset * 2.0) * share), h - inset * 2.0, Color(Woodcut.BONE_COLOR if struck else Woodcut.RED_COLOR, alpha))
+		_quad(at + Vector2.ONE * inset, maxf(3.0, (w - inset * 2.0) * share), h - inset * 2.0, Color(Woodcut.BONE_COLOR if struck else his, alpha))
 
 
 ## A strip with a bowed edge and a slanted end, so it never looks ruled.

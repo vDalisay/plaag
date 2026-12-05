@@ -38,12 +38,13 @@ var hud_scale := 1.0
 var effects_level := 1
 ## The pigment of everything the enemy does in Endless (EnemyInk.INKS).
 var enemy_ink := EnemyInk.FIRST
-## Live whole-screen palette targets (scripts/style/palette.gd) and opening fade.
+## Live whole-screen palette targets (scripts/style/palette.gd).
 var palette_ink: Color = PaletteScript.DEFAULT_INK
 var palette_bone: Color = PaletteScript.DEFAULT_BONE
 var palette_red: Color = PaletteScript.DEFAULT_RED
 var palette_enemy: Color = PaletteScript.DEFAULT_ENEMY
-var palette_fade_at_start := true
+## Which default look the palette targets were saved under (PaletteScript.LOOK).
+var palette_look := PaletteScript.LOOK
 
 ## A boss is announced over the whole page; off, its card alone is shown.
 var boss_announcements := true
@@ -133,7 +134,7 @@ func set_palette(ink: Color, bone: Color, red: Color, enemy: Color) -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_fade_at_start"]:
+	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_look"]:
 		cfg.set_value("settings", key, get(key))
 	cfg.save(save_path)
 
@@ -158,7 +159,20 @@ func load_settings() -> void:
 	palette_red = _load_color(cfg, "palette_red", palette_red)
 	var enemy_fallback: Color = EnemyInk.INKS[enemy_ink][3] as Color if PaletteScript.DEFAULT_ENEMY == PaletteScript.SOURCE_ENEMY else PaletteScript.DEFAULT_ENEMY
 	palette_enemy = _load_color(cfg, "palette_enemy", enemy_fallback)
-	palette_fade_at_start = bool(cfg.get_value("settings", "palette_fade_at_start", palette_fade_at_start))
+	# Targets saved under the warm look were its untouched defaults, the source
+	# inks themselves, unless moved by hand: those go on to the cold look.
+	if int(cfg.get_value("settings", "palette_look", 1)) < PaletteScript.LOOK:
+		if _near(palette_ink, PaletteScript.SOURCE_INK):
+			palette_ink = PaletteScript.DEFAULT_INK
+		if _near(palette_bone, PaletteScript.SOURCE_BONE):
+			palette_bone = PaletteScript.DEFAULT_BONE
+		if _near(palette_red, PaletteScript.SOURCE_RED):
+			palette_red = PaletteScript.DEFAULT_RED
+	palette_look = PaletteScript.LOOK
+
+
+static func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.004 and absf(a.g - b.g) < 0.004 and absf(a.b - b.b) < 0.004
 
 
 static func _load_color(cfg: ConfigFile, key: String, fallback: Color) -> Color:

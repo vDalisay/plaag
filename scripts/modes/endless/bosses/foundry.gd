@@ -11,6 +11,7 @@ const PRINT := preload("res://shaders/ink/ink_exterminator_print.gdshader")
 const PRINT_EDGE := preload("res://shaders/ink/ink_exterminator_print_rim.gdshader")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const FLAT := preload("res://shaders/ink/ink_exterminator_flat.gdshader")
+const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
 const KINDS := {
 	"catcher": preload("res://scripts/modes/endless/bosses/catcher_meshes.gd"),
 	"doctor": preload("res://scripts/modes/endless/bosses/doctor_meshes.gd"),
@@ -123,6 +124,14 @@ static func ink(kind: String) -> Array:
 		(inks[kind][1].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
 		for m: ShaderMaterial in inks[kind]:
 			_print(m)
+		# A hunter or his hound fights back: a thin line in his ink round all of him, last
+		# of all, outside each ink's own rim. A dead hound loses it (hound.gd).
+		if kind != "token" and EnemyEdge.on():
+			for i in 3:
+				var last: ShaderMaterial = inks[kind][i]
+				while last.next_pass:
+					last = last.next_pass as ShaderMaterial
+				last.next_pass = EnemyEdge.edge([rim, rim * 0.5, 0.0][i], [3.4, 1.6, 0.0][i])
 	return inks[kind]
 
 
@@ -150,6 +159,7 @@ static func pigment(kind: String) -> void:
 	if _pigment.get(kind, "") != Pigment.current:
 		_pigment[kind] = Pigment.current
 		each(kind, "pigment", Pigment.printed())
+		each(kind, "edge_ink", EnemyEdge.ink())
 
 
 ## Every ink of a kind and the lines round them.

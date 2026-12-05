@@ -90,8 +90,9 @@ var beaten := 0
 var reinforcement_queue: Array[Vector2i] = []
 var hunters := preload("res://scripts/modes/endless/bosses/roster.gd").new()
 
-## Endless draws the town in four inks only: black, cream, red and FOURTH_INK.
-const FOURTH_INK := Color("6b6157")
+## Endless draws the town in four inks only: black, cream, red and FOURTH_INK. The
+## fourth sits exactly on the black-to-bone line, so the palette moves it as a grey.
+const FOURTH_INK := Color("6b6355")
 ## A run starts in the town's full colour and drains to the four inks as the dead,
 ## people and Prey together, reach INK_DEATHS; it never comes back within the run.
 ## Our red, the crown and the enemy ink stay as they are throughout.
@@ -100,14 +101,9 @@ const INK_DEATHS := 50.0
 const INK_RATE := 0.3
 var ink_drain := 0.0
 var _ink_page: ShaderMaterial
-var _palette: Node
 
 func _enter_tree() -> void:
 	_use_four_inks()
-	_palette = get_node_or_null("/root/Palette")
-	if _palette != null:
-		_palette.call("begin_run")
-		tree_exiting.connect(Callable(_palette, "end_run"))
 	$Camera3D.swarm_view = true
 	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
 		var slot := "user://endless_probe_%d.cfg" % OS.get_process_id()
@@ -261,8 +257,6 @@ func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if profile_frames else 0
 	super(delta)
 	_drain_colour(delta)
-	if _palette != null and director != null:
-		_palette.call("set_run_elapsed", director.elapsed)
 	if streaming and DisplayServer.get_name() != "headless":
 		squares.cover_camera(self)
 	if profile_frames:
@@ -853,7 +847,8 @@ func _fill_perk_summary() -> void:
 ## Gives the run its own copy of the page material (the shared one stays
 ## untouched) and turns on the four-ink pass. Runs before district.gd grabs the
 ## material in _ready.
-## Dev flag (after `--`): --fourth-ink=RRGGBB tries another fourth ink.
+## Dev flags (after `--`): --fourth-ink=RRGGBB tries another fourth ink;
+## --early-chroma=<0..1> another share of the early street's colour.
 func _use_four_inks() -> void:
 	var overlay := get_node_or_null("Camera3D/ParchmentOverlay") as MeshInstance3D
 	if overlay == null or not overlay.material_override is ShaderMaterial:
@@ -872,6 +867,11 @@ func _use_four_inks() -> void:
 	page.set_shader_parameter("palette_mix", ink_drain)
 	page.set_shader_parameter("pal_keys", 1.0)
 	page.set_shader_parameter("pal_fourth", fourth)
+	var early := Ink.EARLY_CHROMA
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--early-chroma="):
+			early = clampf(float(arg.trim_prefix("--early-chroma=")), 0.0, 1.0)
+	page.set_shader_parameter("early_chroma", early)
 	# A weak vignette in the tone: a strong one kept a cream pool fixed on the
 	# Lead Rat with tier edges sliding through the town as it moved.
 	var edge := 0.06

@@ -1,7 +1,7 @@
 ## The settings page (scenes/ui/settings_panel.tscn), shared by the title and the
 ## ESC menu: the black page in the title's plain type, one row a setting of the
 ## Settings autoload, Back, and a Palette group on the right (Ink, Bone, Red, Enemy
-## HSV sliders with swatches, Fade at start, Reset). Opens and closes behind the
+## HSV sliders with swatches, Reset). Opens and closes behind the
 ## Transition's swarm.
 ##
 ## The row in focus is bone with the red claw at it; the rest grey. Every change
@@ -18,6 +18,7 @@ signal closed
 
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
+const PaletteScript := preload("res://scripts/style/palette.gd")
 
 const MARGIN := 72.0
 const NAME_Y := 112.0
@@ -70,7 +71,6 @@ var _pal_hsv := {}                    # palette key -> Vector3(h, s, v)
 var _back: Button
 var _reset: Button
 var _closing := false
-var _pushed_menu := false
 var _page: Node2D
 var _half := 640.0
 var _focus := 0
@@ -85,10 +85,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UiKit.theme()
 	_settings = UiKit.settings()
-	var pal := get_node_or_null("/root/Palette")
-	if pal != null and pal.has_method("push_menu"):
-		pal.call("push_menu")
-		_pushed_menu = true
 	_page = Node2D.new()
 	_page.name = "Page"
 	_page.draw.connect(_draw_page)
@@ -103,13 +99,6 @@ func _ready() -> void:
 		if not _rows.is_empty():
 			_rows[0].grab_focus()).call_deferred()
 
-
-func _exit_tree() -> void:
-	if _pushed_menu:
-		_pushed_menu = false
-		var pal := get_node_or_null("/root/Palette")
-		if pal != null and pal.has_method("pop_menu"):
-			pal.call("pop_menu")
 
 
 func _process(_delta: float) -> void:
@@ -169,8 +158,6 @@ func _build() -> void:
 		_palette_row(str(spec[0]), str(spec[1]), py)
 		py += PAL_LINE
 	py += PAL_EXTRA_GAP
-	_toggle_row("Fade at start", "palette_fade_at_start", 1, py)
-	py += LINE
 	_reset = _plain(Button.new()) as Button
 	_reset.pressed.connect(_reset_palette)
 	_add_row(_reset, "_reset", "Reset", 1, py)
@@ -208,8 +195,7 @@ func _wire_focus() -> void:
 			c.focus_previous = c.focus_neighbor_top
 			c.focus_next = c.focus_neighbor_bottom
 			if c is Button and cur_group.size() == 1:
-				var is_pal: bool = c == _reset or c == _controls.get("palette_fade_at_start")
-				if is_pal:
+				if c == _reset:
 					c.focus_neighbor_left = c.get_path_to(_back)
 					c.focus_neighbor_right = c.get_path_to(c)
 				else:
@@ -430,7 +416,7 @@ func _reset_palette() -> void:
 	if pal != null and pal.has_method("reset_to_defaults"):
 		pal.call("reset_to_defaults")
 	elif _settings != null and _settings.has_method("set_palette"):
-		_settings.call("set_palette", MenuArt.INK_COLOR, MenuArt.BONE_COLOR, MenuArt.RED_COLOR, EnemyInk.bright())
+		_settings.call("set_palette", PaletteScript.DEFAULT_INK, PaletteScript.DEFAULT_BONE, PaletteScript.DEFAULT_RED, EnemyInk.bright())
 	_sync()
 
 
