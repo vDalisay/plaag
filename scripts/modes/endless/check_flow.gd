@@ -409,11 +409,17 @@ func exercise() -> void:
 		if scene._rat.is_dead:
 			break
 		await wait_seconds(scene._rat.invulnerable_time + 0.3)
-	await wait_seconds(0.5)
 	var panel: ResultsPanel
 	for child in scene.get_node("HUD").get_children():
 		if child is ResultsPanel:
 			panel = child
+	# A rendered Run prints the Lead Rat's death over the street (plates.gd, 1.7 s)
+	# before the results open; headless opens them at once.
+	var waited := 0.0
+	while panel and not panel.visible and waited < 4.0:
+		await wait_seconds(0.1)
+		waited += 0.1
+	await wait_seconds(0.2)
 	check(panel and panel.visible and d.has_ended(), "Results")
 	panel.skip()
 	await wait_seconds(0.3)
