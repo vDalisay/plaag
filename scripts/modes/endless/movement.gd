@@ -27,6 +27,7 @@ var sim: ColonySim
 var held := ""
 var offered := false
 var cooldown := 0.0
+var cooldown_max := 0.0
 var left := 0.0
 var direction := Vector3.ZERO
 var start := Vector3.ZERO
@@ -228,6 +229,7 @@ func activate(aim: Vector3) -> bool:
 		_could_bite = lead._bite.enabled
 		lead._bite.enabled = false
 	cooldown = MOVES[held][3] * (1.0 - 0.15 * int(game.stacks.get("practice_" + held, 0))) * game.effects.cool
+	cooldown_max = cooldown
 	_bite_in = 0
 	lead._knock_left = 0
 	lead.velocity = Vector3.ZERO
@@ -270,6 +272,18 @@ func _finish() -> void:
 ## Twelve drawings a second (movement_art.gd).
 func show_travel(figures: Node3D) -> void:
 	art.draw(self, figures)
+
+
+func slot_state() -> Dictionary:
+	return {
+		"held": held,
+		"stamp": String(PRINT.get(held, "")),
+		"title": String(MOVES[held][0]) if MOVES.has(held) else "",
+		"cooldown": cooldown,
+		"cooldown_max": cooldown_max,
+		"active": left > 0.0,
+		"action": ACTION,
+	}
 
 
 func draw_mark(hud: Control, at: Vector2) -> void:

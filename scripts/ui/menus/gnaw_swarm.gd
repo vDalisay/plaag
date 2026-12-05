@@ -300,7 +300,7 @@ func _lid(i: int, step: int, state: String, drawing: int, still: bool) -> int:
 			return 2
 		if k == _eout[i]:
 			return 1
-	if still:
+	if still or state == "open":
 		return 0
 	match _eb[i]:
 		0:

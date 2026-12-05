@@ -524,11 +524,12 @@ static func _marks(info: Dictionary, y: float, field: String, tick: String) -> S
 	var partner: PerkDef = info.partner
 	var total: int = info.need if partner != null else perk.max_stacks
 	var have: int = info.have
+	var inspecting: bool = bool(info.get("inspect", false))
 	var marks := PackedInt32Array()     # 2 held, 1 this pick, 0 open
-	var shown := mini(total if total > 0 else have + 1, 8)
+	var shown := mini(total if total > 0 else (have if inspecting else have + 1), 8)
 	if total != 1 or partner != null:
 		for i in shown:
-			marks.append(2 if i < have else (1 if i == have else 0))
+			marks.append(2 if i < have else (0 if inspecting else (1 if i == have else 0)))
 	var each := 13.0
 	var own := marks.size() * each
 	if partner == null:

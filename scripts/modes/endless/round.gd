@@ -609,14 +609,20 @@ func _chosen(id: String, from_hand := false) -> void:
 			crossroads.clear()  # the first branch chosen in a banked hand
 		grant_perk(id)
 
-func grant_trophy(id: String) -> void:
+func grant_trophy(id: String, from_boss := false) -> void:
 	if not perks.has(id) or not open_perk(perks[id]):
 		director.bones += 3
-		$HUD.toast("3 Bones")
+		if from_boss:
+			$HUD.show_bones_drop(3)
+		else:
+			$HUD.toast("3 Bones")
 		return
 	grant_perk(id)
 	lean.pull(perks[id].archetype, RITE_PULL)
-	$HUD.toast(perks[id].title)
+	if from_boss:
+		$HUD.show_perk_drop(perks[id], int(stacks.get(id, 1)), recipes, perks, stacks)
+	else:
+		$HUD.toast(perks[id].title)
 
 func grant_perk(id: String) -> void:
 	stacks[id] = int(stacks.get(id, 0)) + 1
@@ -748,6 +754,9 @@ func _victory(boss: Node3D = null) -> void:
 	var drop_at := boss.global_position if boss != null and is_instance_valid(boss) else _rat.position
 	motes.drop(drop_at, 10.0)
 	finds.on_exterminator_beaten(drop_at)
+	var has_trophy := boss != null and rites.trophies.any(func(t: RefCounted) -> bool: return t.boss == boss)
+	if not has_trophy:
+		$HUD.show_bones_drop(RoundDirector.EXTERMINATOR_BONES)
 	# The street saw it fall: a wave of plague goes out over the Crowd.
 	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2, GameFeel.Stop.BOSS_DEATH)
 	GameFeel.shake_camera(get_tree(), 0.5)

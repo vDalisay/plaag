@@ -73,14 +73,31 @@ var _drawing := 0
 var _share := 0.0              # the edge as a share of its final place
 var _acc := 0.0
 var _step := 0
+var _swarm_step := 0           # advances only while sliding in/out; frozen at rest
 var _armed := -1
 var _claw_at := -10
 var _buttons: Array[Button] = []
+var _token_buttons: Array[Button] = []
 var _settings_panel: Node
 var _art := {}
 var _baking := false
 var _leaves: Array = []         # the Perks held as tokens: [id, have, texture or null]
 var _leaf_jobs := {}
+var _perks := {}
+var _stacks := {}
+var _recipes := {}
+var _run_game: Node
+var _hovered_token := -1
+var _focused_token := -1
+var _expanded_index := -1
+var _expanded_id := ""
+var _expanded_awake := false
+var _expanded_opened_frame := -1
+var _expanded_tex: ImageTexture
+var _expanded_cache := {}       # "id#have" -> ImageTexture
+var _expanded_task := -1
+var _expanded_image: Image
+var _expanded_key := ""
 var _chips: Array = []          # [pos, vel, life, spin, size]
 var _stats := {}
 var _rng := RandomNumberGenerator.new()
@@ -106,18 +123,23 @@ func _ready() -> void:
 		b.size = Vector2(250.0, LINE)
 		b.focus_entered.connect(_on_focus.bind(i))
 		b.mouse_entered.connect(func() -> void:
-			if _settings_panel == null and _state != "closing":
+			if _settings_panel == null and _state != "closing" and _expanded_id == "":
 				b.grab_focus())
 		b.pressed.connect(_choose.bind(i))
 		add_child(b)
 		_buttons.append(b)
-	for i in ENTRIES.size():
-		var b := _buttons[i]
-		b.focus_neighbor_top = b.get_path_to(_buttons[posmod(i - 1, ENTRIES.size())])
-		b.focus_neighbor_bottom = b.get_path_to(_buttons[posmod(i + 1, ENTRIES.size())])
-		b.focus_neighbor_left = b.get_path()
-		b.focus_neighbor_right = b.get_path()
+	_wire_focus()
+	resized.connect(_layout_tokens)
 	visible = false
+
+
+func _exit_tree() -> void:
+	_wait_expanded_task()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_wait_expanded_task()
 
 
 func is_open() -> bool:
@@ -133,7 +155,11 @@ func open() -> void:
 		parent.move_child(self, -1)
 	visible = true
 	_armed = -1
+	_hovered_token = -1
+	_focused_token = -1
+	_close_expanded(false)
 	_chips.clear()
+	_swarm_step = 0
 	_read_run()
 	_bake()
 	if UiKit.reduce_motion():
@@ -153,6 +179,9 @@ func open() -> void:
 func close() -> void:
 	if not visible or _state == "closing":
 		return
+	_close_expanded(false)
+	_hovered_token = -1
+	_focused_token = -1
 	_close_settings()
 	if UiKit.reduce_motion() or _state == "":
 		_closed()
@@ -162,11 +191,16 @@ func close() -> void:
 	_acc = 0.0
 	for b in _buttons:
 		b.release_focus()
+	for b in _token_buttons:
+		b.release_focus()
 
 
 func _closed() -> void:
 	visible = false
 	_state = ""
+	_close_expanded(false)
+	_hovered_token = -1
+	_focused_token = -1
 	_close_settings()
 	var ended: bool = director != null and is_instance_valid(director) and director.has_method("has_ended") \
 		and bool(director.call("has_ended"))
@@ -179,17 +213,22 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_take_leaves()
+	_take_expanded()
 	_acc += delta
 	if _acc < STEP:
 		return
 	_acc = fmod(_acc, STEP)
 	_step += 1
+	var moving := _state == "opening" or _state == "closing"
+	if moving:
+		_swarm_step += 1
 	match _state:
 		"opening":
 			_drawing += 1
 			if _drawing >= OPEN.size():
 				_state = "open"
 				_share = 1.0
+				_chips.clear()
 			else:
 				_share = OPEN[_drawing]
 		"closing":
@@ -198,9 +237,10 @@ func _process(delta: float) -> void:
 				return
 			_share = CLOSE[_drawing]
 			_drawing += 1
-	if not UiKit.reduce_motion():
+	if moving and _state != "open" and not UiKit.reduce_motion():
 		_chew()
-	queue_redraw()
+	if moving or _step - _claw_at <= 2:
+		queue_redraw()
 
 
 # ---------------------------------------------------------------------- the run so far
@@ -220,6 +260,11 @@ func _read_run() -> void:
 		_stats["chain"] = int(longest) if longest != null else (int(length) if length != null else 0)
 	var stacks: Variant = game.get("stacks") if game != null else null
 	var perks: Variant = game.get("perks") if game != null else null
+	var recipes: Variant = game.get("recipes") if game != null else null
+	_run_game = game
+	_stacks = (stacks as Dictionary).duplicate() if stacks is Dictionary else {}
+	_perks = perks as Dictionary if perks is Dictionary else {}
+	_recipes = recipes as Dictionary if recipes is Dictionary else {}
 	var held: Array = []
 	if stacks is Dictionary and perks is Dictionary:
 		for id: String in stacks:
@@ -239,6 +284,7 @@ func _read_run() -> void:
 			var job := {"image": null}
 			job["task"] = WorkerThreadPool.add_task(func() -> void: job["image"] = Emblems.image(source, px))
 			_leaf_jobs[key] = job
+	_rebuild_token_buttons()
 
 
 ## A Perk held, as a token: its leaf's window with the emblem in it (the glory behind it
@@ -330,9 +376,227 @@ func _bake() -> void:
 func _on_focus(i: int) -> void:
 	if i != _armed:
 		_armed = -1
+	_focused_token = -1
 	focus = i
 	_claw_at = _step
 	queue_redraw()
+
+
+func _on_token_focus(i: int) -> void:
+	_armed = -1
+	_focused_token = i
+	queue_redraw()
+
+
+func _on_token_blur(i: int) -> void:
+	if _focused_token == i:
+		_focused_token = -1
+		queue_redraw()
+
+
+func _on_token_hover(i: int) -> void:
+	if _settings_panel == null and _state != "closing" and _expanded_id == "":
+		_hovered_token = i
+		queue_redraw()
+
+
+func _on_token_unhover(i: int) -> void:
+	if _hovered_token == i:
+		_hovered_token = -1
+		queue_redraw()
+
+
+func _rebuild_token_buttons() -> void:
+	for b in _token_buttons:
+		remove_child(b)
+		b.queue_free()
+	_token_buttons.clear()
+	var g := _token_grid()
+	var count := mini(_leaves.size(), int(g[0]) * int(g[1]))
+	for i in count:
+		var b := Button.new()
+		b.name = "PerkToken_%d" % i
+		b.flat = true
+		b.focus_mode = Control.FOCUS_ALL
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for style in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			b.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+		b.mouse_entered.connect(_on_token_hover.bind(i))
+		b.mouse_exited.connect(_on_token_unhover.bind(i))
+		b.focus_entered.connect(_on_token_focus.bind(i))
+		b.focus_exited.connect(_on_token_blur.bind(i))
+		b.pressed.connect(_open_expanded.bind(i))
+		add_child(b)
+		_token_buttons.append(b)
+	_layout_tokens()
+	_wire_focus()
+
+
+func _layout_tokens() -> void:
+	if _token_buttons.is_empty():
+		return
+	var g := _token_grid()
+	var cols: int = g[0]
+	var w: float = g[2]
+	var h: float = g[3]
+	for i in _token_buttons.size():
+		var b := _token_buttons[i]
+		b.position = Vector2(MARGIN + (i % cols) * (w + 10.0), LEAVES_Y + (i / cols) * (h + 10.0))
+		b.size = Vector2(w, h)
+
+
+func _wire_focus() -> void:
+	var n := _token_buttons.size()
+	for i in ENTRIES.size():
+		var b := _buttons[i]
+		b.focus_neighbor_top = b.get_path_to(_buttons[posmod(i - 1, ENTRIES.size())])
+		if i == ENTRIES.size() - 1 and n > 0:
+			b.focus_neighbor_bottom = b.get_path_to(_token_buttons[0])
+		else:
+			b.focus_neighbor_bottom = b.get_path_to(_buttons[posmod(i + 1, ENTRIES.size())])
+		b.focus_neighbor_left = b.get_path()
+		b.focus_neighbor_right = b.get_path()
+	if n == 0:
+		return
+	var g := _token_grid()
+	var cols: int = maxi(1, int(g[0]))
+	var total_rows := ceili(float(n) / float(cols))
+	for i in n:
+		var b := _token_buttons[i]
+		var row := i / cols
+		var col := i % cols
+		var row_start := row * cols
+		var row_len := mini(cols, n - row_start)
+		b.focus_neighbor_left = b.get_path_to(_token_buttons[row_start + posmod(col - 1, row_len)])
+		b.focus_neighbor_right = b.get_path_to(_token_buttons[row_start + posmod(col + 1, row_len)])
+		if row > 0:
+			b.focus_neighbor_top = b.get_path_to(_token_buttons[(row - 1) * cols + col])
+		else:
+			b.focus_neighbor_top = b.get_path_to(_buttons[ENTRIES.size() - 1])
+		if row + 1 < total_rows:
+			b.focus_neighbor_bottom = b.get_path_to(_token_buttons[mini(n - 1, (row + 1) * cols + col)])
+		else:
+			b.focus_neighbor_bottom = b.get_path_to(_buttons[0])
+
+
+func _open_expanded(i: int) -> void:
+	if _state == "closing" or _settings_panel != null or i < 0 or i >= _leaves.size():
+		return
+	var id := String(_leaves[i][0])
+	if not _perks.has(id):
+		return
+	var have := int(_leaves[i][1])
+	_expanded_index = i
+	_expanded_id = id
+	_expanded_opened_frame = Engine.get_process_frames()
+	var recipe: PerkDef = _recipes.get(id)
+	_expanded_awake = recipe != null and recipe.awake(_stacks)
+	var key := "%s#%d" % [id, have]
+	_expanded_tex = _expanded_cache.get(key) as ImageTexture
+	_wait_expanded_task()
+	if _expanded_tex == null and DisplayServer.get_name() != "headless" and is_inside_tree():
+		var info := _leaf_info(id, have)
+		var perk: PerkDef = info["perk"]
+		Emblems.prime(perk.title + Emblems.short_text(perk) + String(info.get("awakens", "")))
+		var k := clampf(size.y / 720.0, 0.5, 2.0)
+		var px := Woodcut.pixel_scale(self) * 1.12 * k
+		var svg_src := Emblems.leaf_svg(info)
+		_expanded_key = key
+		_expanded_task = WorkerThreadPool.add_task(func() -> void: _expanded_image = Emblems.image(svg_src, px))
+	queue_redraw()
+
+
+func _close_expanded(restore_focus: bool) -> void:
+	if _expanded_id == "":
+		return
+	var idx := _expanded_index
+	_expanded_id = ""
+	_expanded_index = -1
+	_expanded_awake = false
+	_expanded_tex = null
+	_wait_expanded_task()
+	if restore_focus and visible and _state != "closing" and _settings_panel == null:
+		if idx >= 0 and idx < _token_buttons.size():
+			_token_buttons[idx].grab_focus()
+		else:
+			_buttons[clampi(focus, 0, _buttons.size() - 1)].grab_focus()
+	queue_redraw()
+
+
+func _wait_expanded_task() -> void:
+	if _expanded_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_expanded_task)
+		_expanded_task = -1
+	_expanded_image = null
+	_expanded_key = ""
+
+
+func _take_expanded() -> void:
+	if _expanded_task < 0 or not WorkerThreadPool.is_task_completed(_expanded_task):
+		return
+	WorkerThreadPool.wait_for_task_completion(_expanded_task)
+	_expanded_task = -1
+	if _expanded_image != null:
+		var tex := ImageTexture.create_from_image(_expanded_image)
+		_expanded_cache[_expanded_key] = tex
+		if _expanded_id != "":
+			_expanded_tex = tex
+	_expanded_image = null
+	_expanded_key = ""
+	queue_redraw()
+
+
+## Builds the picker's leaf info dictionary for an already-held Perk.
+func _leaf_info(id: String, have: int) -> Dictionary:
+	var perk: PerkDef = _perks[id]
+	var info := {
+		"perk": perk,
+		"have": have,
+		"need": perk.max_stacks,
+		"partner": null,
+		"partner_have": 0,
+		"partner_need": 0,
+		"awakens": "",
+		"inspect": true,
+	}
+	var recipe: PerkDef = _recipes.get(id)
+	if recipe != null:
+		var base := recipe.id == perk.id
+		var other_id: String = recipe.partner if base else recipe.id
+		if _perks.has(other_id):
+			var other: PerkDef = _perks[other_id]
+			info["need"] = recipe.max_stacks if base else 1
+			info["have"] = mini(have, int(info["need"]))
+			info["partner"] = other
+			info["partner_need"] = 1 if base else recipe.max_stacks
+			info["partner_have"] = mini(int(_stacks.get(other.id, 0)), int(info["partner_need"]))
+		if recipe.awake(_stacks):
+			info["awakens"] = recipe.evolution
+	return info
+
+
+## Same explanation lines the Perk picker displays for this Perk: [text, red].
+func _perk_notes(id: String) -> Array:
+	if not _perks.has(id):
+		return []
+	var perk: PerkDef = _perks[id]
+	var lines: Array = [[perk.text, false]]
+	var recipe: PerkDef = _recipes.get(id)
+	if recipe != null:
+		var base := recipe.id == perk.id
+		var other_id: String = recipe.partner if base else recipe.id
+		if recipe.awake(_stacks):
+			lines.append(["%s: %s" % [recipe.evolution, recipe.evolved_text], true])
+			if _run_game != null and is_instance_valid(_run_game) and _run_game.has_method("perk_progress"):
+				var prog: Dictionary = _run_game.call("perk_progress", id)
+				for path: Dictionary in prog.get("abominations", []):
+					if not bool(path.get("locked", false)) and int(path.get("have", 0)) >= int(path.get("need", 2)):
+						lines.append(["%s: %s" % [String(path.get("title", "")), String(path.get("text", ""))], true])
+						break
+		elif _perks.has(other_id):
+			var other: PerkDef = _perks[other_id]
+			lines.append(["With %s: %s" % [other.title, recipe.evolution], false])
+	return lines
 
 
 func _choose(i: int) -> void:
@@ -385,8 +649,14 @@ func _open_settings() -> void:
 	if not ResourceLoader.exists(SETTINGS_SCENE) or _settings_panel != null:
 		return
 	_settings_panel = self   # held while the swarm covers
+	_close_expanded(false)
+	_hovered_token = -1
+	_focused_token = -1
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_NONE
+	for b in _token_buttons:
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var open := func() -> void:
 		if _settings_panel != self:
 			return
@@ -396,10 +666,15 @@ func _open_settings() -> void:
 		if _settings_panel.has_signal("closed"):
 			_settings_panel.connect("closed", _close_settings, CONNECT_ONE_SHOT)
 		queue_redraw()
-	if not Transition.cover(true, open):
+	# The autoload by path, so the quick checks (no autoloads) can compile this script.
+	var tr := get_node_or_null("/root/Transition")
+	if tr == null or not bool(tr.call("cover", true, open)):
 		_settings_panel = null
 		for b in _buttons:
 			b.focus_mode = Control.FOCUS_ALL
+		for b in _token_buttons:
+			b.focus_mode = Control.FOCUS_ALL
+			b.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _close_settings() -> void:
@@ -410,9 +685,34 @@ func _close_settings() -> void:
 	_settings_panel = null
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_ALL
+	for b in _token_buttons:
+		b.focus_mode = Control.FOCUS_ALL
+		b.mouse_filter = Control.MOUSE_FILTER_STOP
 	if visible and _state != "closing":
 		_buttons[1].grab_focus()
 	queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _expanded_id == "":
+		return
+	if event is InputEventMouseMotion:
+		return
+	if event.is_echo():
+		get_viewport().set_input_as_handled()
+		return
+	if Engine.get_process_frames() == _expanded_opened_frame:
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close_expanded(true)
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		get_viewport().set_input_as_handled()
+		_close_expanded(true)
+		return
+	if event.is_pressed():
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -421,6 +721,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		return
 	get_viewport().set_input_as_handled()
+	if _expanded_id != "":
+		_close_expanded(true)
+		return
 	if _settings_panel != null:
 		return  # the settings panel backs out itself (its `closed`)
 	if _armed >= 0:
@@ -441,7 +744,7 @@ func _edge(x: float, grow: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var y := -24.0
 	var k := 0
-	var shake := 0 if UiKit.reduce_motion() else _step
+	var shake := 0 if UiKit.reduce_motion() else _swarm_step
 	while y < size.y + 40.0:
 		var h := hash(k * 92821 + 7)
 		var r := 12.0 + float(h % 34)
@@ -467,7 +770,7 @@ func _draw() -> void:
 		var lip := PackedVector2Array()
 		for i in edge.size():
 			var p := edge[i]
-			lip.append(p + Vector2(3.0 + float(hash(i * 13 + _step / 3) % 4), 0.0))
+			lip.append(p + Vector2(3.0 + float(hash(i * 13 + _swarm_step / 3) % 4), 0.0))
 		lip.append(Vector2(-10.0, size.y + 40.0))
 		lip.append(Vector2(-10.0, -40.0))
 		draw_colored_polygon(lip, MenuArt.BONE_COLOR)
@@ -479,14 +782,17 @@ func _draw() -> void:
 	var keep := _keep(x)
 	if x > 20.0:
 		_swarm.layout(size, full)
-		_swarm.draw_back(self, x, size.y, Woodcut.pixel_scale(self), _step, _state, _drawing, still, keep)
+		_swarm.draw_back(self, x, size.y, Woodcut.pixel_scale(self), _swarm_step, _state, _drawing, still, keep)
 	_draw_heads(x)
 	if x > 20.0:
-		_swarm.draw_front(self, x, size.y, _step, _state, still, keep)
+		_swarm.draw_front(self, x, size.y, _swarm_step, _state, still, keep)
 	_draw_chips()
 	if _settings_panel == null:
 		_draw_words(x)
 		_draw_run(x)
+		_draw_token_tooltip(x)
+		if _expanded_id != "":
+			_draw_expanded()
 
 
 func _draw_heads(x: float) -> void:
@@ -495,7 +801,7 @@ func _draw_heads(x: float) -> void:
 	var still := UiKit.reduce_motion()
 	for h: Array in HEADS:
 		var s: float = h[1]
-		var f := 0 if still else (_step + int(h[2])) % 4
+		var f := 0 if still else (_swarm_step + int(h[2])) % 4
 		var jaw := "gnaw%d" % (int(JAWS[f]) + 3 * int(h[3]))
 		var tex: Texture2D = _art[jaw]
 		var b := MenuArt.box(jaw)
@@ -510,12 +816,12 @@ func _chew() -> void:
 	# scraps of the street spat back into the dark
 	var x := _edge_full() * _share
 	for h: Array in HEADS:
-		if (_step + int(h[2])) % 4 == 2 and _rng.randf() < 0.6 and _state != "closing":
+		if (_swarm_step + int(h[2])) % 4 == 2 and _rng.randf() < 0.6 and _state != "closing":
 			var at := Vector2(x + 6.0, size.y * float(h[0])) + BITE * float(h[1]) + Vector2(0.0, _rng.randf_range(-4.0, 6.0))
 			_chips.append([at, Vector2(_rng.randf_range(-9.0, -3.0), _rng.randf_range(-7.0, -1.0)), _rng.randi_range(4, 8), _rng.randf() * TAU, _rng.randf_range(2.5, 5.0)])
 	# and the small ones' crumbs
 	if _state != "closing" and x > 20.0:
-		for b: Array in _swarm.bites(x, size.y, _step):
+		for b: Array in _swarm.bites(x, size.y, _swarm_step):
 			if _rng.randf() < 0.4:
 				var s: float = b[1]
 				_chips.append([b[0] as Vector2, Vector2(_rng.randf_range(-6.0, -2.0), _rng.randf_range(-5.0, -1.0)), _rng.randi_range(3, 6), _rng.randf() * TAU, _rng.randf_range(2.6, 4.2) * s * 1.6])
@@ -539,8 +845,9 @@ func _draw_words(edge_x: float) -> void:
 	var font := UiKit.body_font()
 	if edge_x < MARGIN + 200.0:
 		return
+	var on_entry := _focused_token < 0
 	for i in ENTRIES.size():
-		var col := MenuArt.BONE_COLOR if i == focus else MenuArt.GREY_COLOR
+		var col := MenuArt.BONE_COLOR if (on_entry and i == focus) else MenuArt.GREY_COLOR
 		var text: String = ENTRIES[i]
 		if i == _armed:
 			col = MenuArt.RED_COLOR
@@ -550,7 +857,7 @@ func _draw_words(edge_x: float) -> void:
 		var ay := FIRST_Y + LINE * _armed
 		var aw := font.get_string_size(String(ENTRIES[_armed]) + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 		MenuArt.gash(self, Vector2(MARGIN - 6.0, ay + 9.0), Vector2(MARGIN + aw + 14.0, ay + 5.0), 5.0)
-	if _state == "closing":
+	if _state == "closing" or not on_entry:
 		return
 	var cuts := 1 if _step - _claw_at < 1 and not UiKit.reduce_motion() else 3
 	MenuArt.claw(self, Vector2(MARGIN - 40.0, FIRST_Y + LINE * focus - 25.0), cuts)
@@ -633,6 +940,7 @@ func _draw_run(edge_x: float) -> void:
 	var rows_fit: int = g[1]
 	var w: float = g[2]
 	var h: float = g[3]
+	var inspected := _hovered_token if _hovered_token >= 0 else _focused_token
 	for i in mini(n, cols * rows_fit):
 		var at := Vector2(MARGIN + (i % cols) * (w + 10.0), LEAVES_Y + (i / cols) * (h + 10.0))
 		if at.x + w > edge_x - 24.0:
@@ -640,8 +948,123 @@ func _draw_run(edge_x: float) -> void:
 		var tex: Texture2D = _leaves[i][2]
 		if tex == null:
 			continue
-		var lean := deg_to_rad(float(hash(String(_leaves[i][0])) % 7) - 3.0)
-		draw_set_transform(at + Vector2(w, h) * 0.5, lean, Vector2.ONE)
+		var active := i == inspected and _state != "closing" and _expanded_id == ""
+		var lean := 0.0 if active else deg_to_rad(float(hash(String(_leaves[i][0])) % 7) - 3.0)
+		var lift := Vector2(0.0, -3.0) if active and not UiKit.reduce_motion() else Vector2.ZERO
+		var sc := 1.06 if active and not UiKit.reduce_motion() else 1.0
+		draw_set_transform(at + Vector2(w, h) * 0.5 + lift, lean, Vector2(sc, sc))
 		draw_texture_rect(tex, Rect2(-Vector2(w, h) * 0.5, Vector2(w, h)), false)
+		if active:
+			draw_rect(Rect2(-Vector2(w, h) * 0.5 - Vector2(3.0, 3.0), Vector2(w, h) + Vector2(6.0, 6.0)), MenuArt.RED_COLOR, false, 2.6)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_token_tooltip(edge_x: float) -> void:
+	if _state == "closing" or _expanded_id != "":
+		return
+	var idx := _hovered_token if _hovered_token >= 0 else _focused_token
+	if idx < 0 or idx >= _leaves.size():
+		return
+	var g := _token_grid()
+	var cols: int = g[0]
+	var rows_fit: int = g[1]
+	if idx >= cols * rows_fit:
+		return
+	var w: float = g[2]
+	var h: float = g[3]
+	var at := Vector2(MARGIN + (idx % cols) * (w + 10.0), LEAVES_Y + (idx / cols) * (h + 10.0))
+	if at.x + w > edge_x - 24.0:
+		return
+	var id := String(_leaves[idx][0])
+	var have := int(_leaves[idx][1])
+	if not _perks.has(id):
+		return
+	var perk: PerkDef = _perks[id]
+	var notes := _perk_notes(id)
+	var title_font := Emblems.title_font()
+	var body_font := UiKit.body_font()
+	var title_size := 20
+	var body_size := 15
+	var pad := 14.0
+	var max_w := 310.0
+	var title_text := perk.title
+	if perk.max_stacks > 1:
+		title_text += "  %d/%d" % [have, perk.max_stacks]
+	elif perk.max_stacks == 0 and have > 1:
+		title_text += "  x%d" % have
+	var wrapped: Array = []          # [line_text, red]
+	var content_w := title_font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+	for note: Array in notes:
+		for line: String in _wrap_text(body_font, String(note[0]), body_size, max_w):
+			wrapped.append([line, bool(note[1])])
+			content_w = maxf(content_w, body_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, body_size).x)
+	var box_w := minf(max_w, content_w) + pad * 2.0
+	var box_h := pad * 2.0 + float(title_size) + 8.0 + float(wrapped.size()) * (float(body_size) + 5.0)
+	var bx := at.x + w + 14.0
+	if bx + box_w > size.x - 16.0:
+		bx = at.x - 14.0 - box_w
+	bx = clampf(bx, 16.0, maxf(16.0, size.x - box_w - 16.0))
+	var by := clampf(at.y, 16.0, maxf(16.0, size.y - box_h - 16.0))
+	var box := Rect2(Vector2(bx, by), Vector2(box_w, box_h))
+	draw_rect(box.grow(2.2), MenuArt.RED_COLOR if perk.cursed else MenuArt.BONE_COLOR)
+	draw_rect(box, Color(MenuArt.INK_COLOR, 0.97))
+	draw_rect(box.grow(-3.5), Color(MenuArt.BONE_COLOR, 0.32), false, 1.2)
+	var ty := by + pad + float(title_size) * 0.82
+	draw_string(title_font, Vector2(bx + pad, ty), title_text, HORIZONTAL_ALIGNMENT_LEFT, box_w - pad * 2.0, title_size, MenuArt.RED_COLOR if perk.cursed else MenuArt.BONE_COLOR)
+	ty += 22.0
+	for row: Array in wrapped:
+		var col := Color("#e0664f") if bool(row[1]) else Color("#d9c9a6")
+		draw_string(body_font, Vector2(bx + pad, ty), String(row[0]), HORIZONTAL_ALIGNMENT_LEFT, box_w - pad * 2.0, body_size, col)
+		ty += float(body_size) + 5.0
+
+
+func _draw_expanded() -> void:
+	if not _perks.has(_expanded_id):
+		return
+	var perk: PerkDef = _perks[_expanded_id]
+	var k := clampf(size.y / 720.0, 0.5, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.055, 0.045, 0.038, 0.86))
+	var card_scale := 0.98 * k
+	var card_size := Emblems.LEAF_BOX.size * card_scale
+	var cx := size.x * 0.5
+	var cy := maxf(card_size.y * 0.5 + 20.0 * k, size.y * 0.37)
+	var card_rect := Rect2(Vector2(cx, cy) - card_size * 0.5, card_size)
+	if _expanded_awake and DisplayServer.get_name() != "headless":
+		var r := 290.0 * k
+		draw_texture_rect(Emblems.glory(0), Rect2(Vector2(cx, cy) - Vector2(r, r * 1.12), Vector2(r, r * 1.12) * 2.0), false)
+	if _expanded_tex != null:
+		draw_texture_rect(_expanded_tex, card_rect, false)
+	else:
+		draw_rect(card_rect.grow(3.0), MenuArt.BONE_COLOR)
+		draw_rect(card_rect, MenuArt.RED_COLOR if perk.cursed else MenuArt.INK_COLOR)
+		var tf := Emblems.title_font()
+		draw_string(tf, Vector2(card_rect.position.x + 16.0, cy), perk.title, HORIZONTAL_ALIGNMENT_CENTER, card_rect.size.x - 32.0, roundi(28.0 * k), MenuArt.BONE_COLOR)
+	var body_font := UiKit.body_font()
+	var body_size := maxi(13, roundi(19.0 * k))
+	var max_w := minf(760.0 * k, size.x - 80.0)
+	var y := card_rect.end.y + 30.0 * k
+	for note: Array in _perk_notes(_expanded_id):
+		var col := Color("#e0664f") if bool(note[1]) else MenuArt.BONE_COLOR
+		for line: String in _wrap_text(body_font, String(note[0]), body_size, max_w):
+			draw_string(body_font, Vector2((size.x - max_w) * 0.5, y), line, HORIZONTAL_ALIGNMENT_CENTER, max_w, body_size, col)
+			y += float(body_size) + 7.0 * k
+	var hint := UiKit.prompt("ui_cancel") if UiKit.is_gamepad() else (UiKit.prompt("ui_cancel") + " / Click")
+	draw_string(body_font, Vector2(0.0, size.y - 24.0 * k), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, maxi(12, roundi(14.0 * k)), MenuArt.GREY_COLOR)
+
+
+static func _wrap_text(font: Font, text: String, font_size: int, max_w: float) -> PackedStringArray:
+	var words := text.split(" ", false)
+	if words.is_empty():
+		return PackedStringArray()
+	var out := PackedStringArray()
+	var cur := words[0]
+	for i in range(1, words.size()):
+		var next := cur + " " + words[i]
+		if font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_w:
+			cur = next
+		else:
+			out.append(cur)
+			cur = words[i]
+	out.append(cur)
+	return out
 

@@ -156,7 +156,6 @@ func _draw_crown() -> void:
 	draw_set_transform(at, roundf(tilt * 12.0) / 12.0)
 	draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
 	draw_set_transform(Vector2.ZERO)
-	chain.scene.rites.movement.draw_mark(self, at + Vector2(wide * 0.62, -wide * 0.7))
 
 
 func _print(key: String, box: Vector2, layers: Array) -> void:

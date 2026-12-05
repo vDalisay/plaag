@@ -255,7 +255,7 @@ func _fallen(kind: String) -> void:
 	if kind != "archangel" and not game.director.has_ended():
 		game.motes.drop(actor.position, 15.0)
 		var gifts: Array = game.shuffled(func(p: PerkDef) -> bool: return p.rare and not p.cursed)
-		game.grant_trophy(gifts[0][1].id if gifts.size() else "")
+		game.grant_trophy(gifts[0][1].id if gifts.size() else "", true)
 
 
 ## The Archangel has finished dying.

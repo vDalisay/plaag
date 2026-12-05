@@ -7,6 +7,10 @@ const PALETTE_SCRIPT := preload("res://scripts/style/palette.gd")
 const SETTINGS_PANEL_SCENE := "res://scenes/ui/settings_panel.tscn"
 const METER_SCRIPT := preload("res://scripts/modes/endless/meter.gd")
 const STORY_SCRIPT := preload("res://scripts/ui/menus/story.gd")
+const DROP_CARD_SCRIPT := preload("res://scripts/ui/hud_drop_card.gd")
+const SKILL_SLOT_SCRIPT := preload("res://scripts/ui/hud_skill_slot.gd")
+const GNAW_MENU_SCRIPT := preload("res://scripts/ui/menus/gnaw_menu.gd")
+const GNAW_SWARM_SCRIPT := preload("res://scripts/ui/menus/gnaw_swarm.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 var failures := 0
@@ -229,6 +233,81 @@ func check_ui_bits() -> void:
 	story.call("_update_reveal")
 	check(bool(story.call("_line_revealed")) and int(story._shown_chars) == int(story._laid_chars), "reduced motion reveals the whole Telling line at once")
 	story.free()
+	await process_frame
+
+	# UI2: Boss drop card queueing and safe screen placement at 1.0x and 1.4x hud_scale.
+	var drop_card: Control = DROP_CARD_SCRIPT.new() as Control
+	drop_card.size = Vector2(1280.0, 720.0)
+	var sample_perk := PerkDef.new()
+	sample_perk.id = "tithe"
+	sample_perk.title = "Blood Tithe"
+	sample_perk.text = "Each Bone strengthens Colony Bites."
+	sample_perk.rare = true
+	drop_card.call("show_perk", sample_perk, 1)
+	drop_card.call("show_find", "censer")
+	drop_card.call("show_bones", 10)
+	check(bool(drop_card.call("is_showing")) and String(drop_card.call("current_kind")) == "perk" and int(drop_card.call("queued_count")) == 2, "boss drop card shows first drop and queues the rest")
+	var perk_r: Rect2 = drop_card.call("card_rect", "perk")
+	check(not perk_r.intersects(Rect2(0, 0, 280, 260)) and not perk_r.intersects(Rect2(960, 610, 320, 110)), "boss drop card clears health mark and Death Toll at 1.0x scale")
+	drop_card.size = Vector2(914.0, 514.0)
+	var scaled_r: Rect2 = drop_card.call("card_rect", "perk")
+	check(not scaled_r.intersects(Rect2(0, 0, 280, 260)) and scaled_r.end.y <= 514.0 - 140.0, "boss drop card clears health mark and Death Toll at 1.4x hud_scale")
+	drop_card.set("_age", float(DROP_CARD_SCRIPT.TOTAL_TIME) + 0.1)
+	drop_card.call("_process", 0.05)
+	check(String(drop_card.call("current_kind")) == "find" and int(drop_card.call("queued_count")) == 1, "boss drop card advances to queued Find after 4 s")
+	drop_card.set("_age", float(DROP_CARD_SCRIPT.TOTAL_TIME) + 0.1)
+	drop_card.call("_process", 0.05)
+	check(String(drop_card.call("current_kind")) == "bones" and int(drop_card.call("queued_count")) == 0, "boss drop card advances to queued Bones")
+	drop_card.set("_age", float(DROP_CARD_SCRIPT.TOTAL_TIME) + 0.1)
+	drop_card.call("_process", 0.05)
+	check(not bool(drop_card.call("is_showing")), "boss drop card clears after queue empties")
+	drop_card.free()
+
+	# UI2: Movement skill slot cooldown share, ready flash and bottom-centre layout.
+	var slot: Control = SKILL_SLOT_SCRIPT.new() as Control
+	slot.size = Vector2(1280.0, 720.0)
+	check(String(slot.get("held")) == "" and not bool(slot.call("is_ready_flashing")), "movement skill slot starts hidden before a move is held")
+	slot.call("apply_state", {"held": "scurry", "stamp": "move_scurry", "cooldown": 2.5, "cooldown_max": 5.0, "active": false, "action": "endless_movement"})
+	check(is_equal_approx(float(slot.call("cooldown_share")), 0.5) and not bool(slot.call("is_ready_flashing")), "movement skill slot reports cooldown share while cooling")
+	slot.call("apply_state", {"held": "scurry", "stamp": "move_scurry", "cooldown": 0.0, "cooldown_max": 5.0, "active": false, "action": "endless_movement"})
+	check(bool(slot.call("is_ready_flashing")), "movement skill slot flashes red when cooldown finishes")
+	var sr: Rect2 = slot.call("slot_rect")
+	check(absf(sr.get_center().x - 640.0) < 1.0 and sr.position.y > 550.0, "movement skill slot sits at bottom centre")
+	slot.free()
+
+	# UI2: ESC menu swarm holds still at rest, Perk tokens explain and expand full screen.
+	var menu: Control = GNAW_MENU_SCRIPT.new() as Control
+	menu.size = Vector2(1280.0, 720.0)
+	root.add_child(menu)
+	await process_frame
+	menu.visible = true
+	menu.set("_state", "open")
+	menu.set("_share", 1.0)
+	menu.set("_acc", 0.0)
+	menu.set("_swarm_step", 5)
+	menu.set("_step", 5)
+	menu.call("_process", 0.1)
+	check(int(menu.get("_step")) == 6 and int(menu.get("_swarm_step")) == 5 and (menu.get("_chips") as Array).is_empty(), "ESC swarm holds its drawing and spawns no scraps while standing still")
+	var swarm: RefCounted = GNAW_SWARM_SCRIPT.new()
+	swarm.call("layout", Vector2(1280.0, 720.0), 660.0)
+	var all_steady := true
+	for i in mini(40, (swarm.get("_ed") as PackedFloat32Array).size()):
+		if int(swarm.call("_lid", i, 17, "open", 6, false)) != 0:
+			all_steady = false
+			break
+	check(all_steady, "ESC swarm eyes hold open without blinking at rest")
+	menu.set("_perks", {sample_perk.id: sample_perk})
+	menu.set("_stacks", {sample_perk.id: 1})
+	menu.set("_recipes", {})
+	menu.set("_leaves", [[sample_perk.id, 1, null]])
+	menu.call("_rebuild_token_buttons")
+	var notes: Array = menu.call("_perk_notes", sample_perk.id)
+	check(notes.size() == 1 and String(notes[0][0]) == sample_perk.text, "ESC Perk token returns the picker explanation text")
+	menu.call("_open_expanded", 0)
+	check(String(menu.get("_expanded_id")) == sample_perk.id, "clicking a Perk token expands its card full screen")
+	menu.call("_close_expanded", false)
+	check(String(menu.get("_expanded_id")) == "" and menu.visible, "closing expanded card returns to the ESC menu")
+	menu.queue_free()
 	await process_frame
 
 
