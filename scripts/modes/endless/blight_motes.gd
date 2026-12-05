@@ -1,14 +1,13 @@
 extends Node3D
 ## Blight motes dropped where people and Prey die in Endless.
 ## Any Colony rat (Adult or Pup) touching a mote picks it up; the Lead Rat
-## pulls motes in from a wider ring (~3x rat pickup radius). Drawn in one
-## MultiMeshInstance3D using existing VFX stand-in geometry (no Node per mote).
+## pulls motes in from a wider ring (~3x rat pickup radius). Each mote is a
+## gnawed stump of the Blight's tail (cut_marks.gd), drawn with the flights of
+## the ones rats snatch in one MultiMeshInstance3D (no Node per mote).
 
-const Meshes := preload("res://scripts/vfx/vfx_meshes.gd")
-const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
+const Marks := preload("res://scripts/modes/endless/cut_marks.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
-const SOLID := preload("res://shaders/vfx_solid.gdshader")
 
 ## Maximum motes alive in the world at once; excess merges into nearby motes.
 const CAP := 150
@@ -33,14 +32,27 @@ const PULL_SPEED_MAX := 25.0
 const SCATTER_DRAG := 7.5
 ## Preferred merge distance when enforcing CAP.
 const MERGE_RADIUS := 3.5
-## Discrete stand-in sizes for small / medium / large motes.
-const SIZE_SMALL := 0.24
-const SIZE_MEDIUM := 0.35
-const SIZE_LARGE := 0.48
+## Drawn sizes of small / medium / large motes: the gnawed ring is about 0.9
+## across at a size of one, its raw face 0.7.
+const SIZE_SMALL := 0.34
+const SIZE_MEDIUM := 0.44
+const SIZE_LARGE := 0.56
 const MEDIUM_AT := 1.1
 const LARGE_AT := 2.5
 const REST_Y := 0.24
 const FLICKER_COOLDOWN := 0.06
+## A mote a rat snatches flies to its mouth in three drawings, as far along as
+## this and as big as this; this many are drawn at once.
+const FLIGHT_STEPS := [0.42, 0.78, 1.0]
+const FLIGHT_SIZES := [0.95, 0.72, 0.46]
+const FLIGHTS := 32
+
+
+class Flight extends RefCounted:
+	var from := Vector3.ZERO
+	var to := Vector3.ZERO
+	var size := 0.0
+	var age := 0.0
 
 
 class Mote extends RefCounted:
@@ -66,6 +78,7 @@ var expired_count := 0
 var merged_count := 0
 
 var _motes: Array[Mote] = []
+var _flights: Array[Flight] = []
 var _dice := RandomNumberGenerator.new()
 var _mmi: MultiMeshInstance3D
 var _mm: MultiMesh
@@ -83,21 +96,18 @@ func setup(owner_scene: Node) -> void:
 
 
 func _build_mesh() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = SOLID
-	mat.set_shader_parameter("glow", 0.12)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
-	_mm.mesh = Meshes.puff()
-	_mm.instance_count = CAP
+	_mm.mesh = Marks.mote()
+	_mm.instance_count = CAP + FLIGHTS
 	_mm.visible_instance_count = 0
 	var bounds := AABB(Vector3(-100000.0, -100.0, -100000.0), Vector3(200000.0, 200.0, 200000.0))
 	_mm.custom_aabb = bounds
 	_mmi = MultiMeshInstance3D.new()
 	_mmi.name = "BlightMotesMesh"
 	_mmi.multimesh = _mm
-	_mmi.material_override = mat
+	_mmi.material_override = Marks.ink(0.065)
 	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mmi.custom_aabb = bounds
 	add_child(_mmi)
@@ -209,8 +219,15 @@ func _physics_process(delta: float) -> void:
 		return
 	_flicker_left = maxf(0.0, _flicker_left - delta)
 	_render_clock += delta
+	for i in range(_flights.size() - 1, -1, -1):
+		_flights[i].age += delta
+		if _flights[i].age >= float(FLIGHT_STEPS.size()) / 12.0:
+			_flights[i] = _flights[_flights.size() - 1]
+			_flights.pop_back()
 	if _motes.is_empty():
-		if _mm != null and _mm.visible_instance_count != 0:
+		if _mm != null and not _flights.is_empty():
+			_upload()
+		elif _mm != null and _mm.visible_instance_count != 0:
 			_mm.visible_instance_count = 0
 		return
 
@@ -275,17 +292,19 @@ func _physics_process(delta: float) -> void:
 		if not m.pulled and has_colony:
 			var q: Dictionary = sim.query_crowd(m.pos, RAT_PICKUP_RADIUS * magnet)
 			if int(q.get("count", 0)) > 0:
-				_collect(i, false)
+				_collect(i, false, q.get("nearest", m.pos))
 				continue
 
 	if _mm != null:
 		_upload()
 
 
-func _collect(index: int, by_lead: bool) -> void:
+func _collect(index: int, by_lead: bool, mouth := Vector3.INF) -> void:
 	var m := _motes[index]
 	var at := m.pos
 	var val := m.value
+	if _mm != null and mouth.is_finite():
+		_fly(m, mouth)
 	_remove_at(index)
 	collected_count += 1
 	if by_lead:
@@ -296,6 +315,29 @@ func _collect(index: int, by_lead: bool) -> void:
 	if _flicker_left <= 0.0 and DisplayServer.get_name() != "headless":
 		_flicker_left = FLICKER_COOLDOWN
 		Vfx.play(get_tree(), &"pickup", at, Vector3.ZERO, 0.55)
+
+
+## The mote a rat snatched, drawn flying to it; the Blight is already counted.
+func _fly(m: Mote, mouth: Vector3) -> void:
+	var f: Flight
+	if _flights.size() < FLIGHTS:
+		f = Flight.new()
+		_flights.append(f)
+	else:
+		f = _flights[0]
+		for other in _flights:
+			if other.age > f.age:
+				f = other
+	f.from = Vector3(m.pos.x, 0.0, m.pos.z)
+	f.to = Vector3(mouth.x, 0.0, mouth.z)
+	f.size = _drawn_size(m.value)
+	f.age = 0.0
+
+
+func _drawn_size(value: float) -> float:
+	if value >= LARGE_AT:
+		return SIZE_LARGE
+	return SIZE_MEDIUM if value >= MEDIUM_AT else SIZE_SMALL
 
 
 func _remove_at(index: int) -> void:
@@ -310,35 +352,46 @@ func _upload() -> void:
 	var body_lift := Layers.OVER_BODIES / Layers.LIFT_MOST
 	var air_lift := Layers.OVER_CROWD / Layers.LIFT_MOST
 	var calm := UiKit.reduce_motion()
+	var tick := floori(_render_clock * 12.0)
 	for m in _motes:
+		if drawn >= CAP:
+			break
 		# Blink in the last 5 seconds before expiring.
 		if not m.pulled and m.age >= LIFETIME - BLINK_LAST:
 			var left := LIFETIME - m.age
 			var step := floori(left * 8.0)
 			if step % 2 == 1:
 				continue
-		var s := SIZE_SMALL
-		if m.value >= LARGE_AT:
-			s = SIZE_LARGE
-		elif m.value >= MEDIUM_AT:
-			s = SIZE_MEDIUM
-		# Brief pop-in arc on birth.
-		var pop := 1.0
-		var y := REST_Y
+		var s := _drawn_size(m.value)
+		var y := 0.0
+		var drawing := Marks.MOTE_LIE
+		var yaw := m.phase
 		if m.age < POP_SETTLE:
-			var u := m.age / POP_SETTLE
-			pop = lerpf(0.55, 1.15, u)
-			y += sin(u * PI) * 0.42
-		elif not calm:
-			y += sin(_render_clock * 4.5 + m.phase) * 0.05
-		if m.pulled:
-			y += 0.14
-			pop *= 1.1
-		var basis := Basis.IDENTITY.scaled(Vector3.ONE * (s * pop))
+			# Thrown out of the body in two drawings, up and then down.
+			var u := minf(1.0, floorf(m.age * 12.0 + 1.0) / 12.0 / POP_SETTLE)
+			y = sin(u * PI) * 0.42
+			s *= lerpf(0.7, 1.12, u)
+			drawing = Marks.MOTE_FLY
+		elif m.pulled:
+			# Root first to the Lead Rat, the tail streaming behind.
+			drawing = Marks.MOTE_FLY
+			y = 0.14
+			if m.vel.length_squared() > 0.01:
+				yaw = atan2(m.vel.z, -m.vel.x)
+		elif not calm and (tick + int(m.phase * 7.0)) % 13 < 2:
+			# The stump twitches, now and then, for two drawings.
+			drawing = Marks.MOTE_FLICK
+		var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s)
 		_mm.set_instance_transform(drawn, Transform3D(basis, Vector3(m.pos.x, y, m.pos.z)))
-		var base_col: Color = Recipes.RED_SOFT if m.pulled or m.value >= LARGE_AT else Recipes.RED
-		_mm.set_instance_color(drawn, Color(base_col.r, base_col.g, base_col.b, air_lift if m.pulled else body_lift))
+		_mm.set_instance_color(drawn, Marks.shows(drawing, air_lift if m.pulled else body_lift))
 		drawn += 1
-		if drawn >= CAP:
-			break
+	for f in _flights:
+		var k := mini(floori(f.age * 12.0), FLIGHT_STEPS.size() - 1)
+		var along: float = FLIGHT_STEPS[k]
+		var d := f.to - f.from
+		var yaw := atan2(d.z, -d.x) if d.length_squared() > 0.0001 else 0.0
+		var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * f.size * float(FLIGHT_SIZES[k]))
+		_mm.set_instance_transform(drawn, Transform3D(basis, f.from.lerp(f.to, along) + Vector3.UP * 0.3 * sin(PI * minf(along, 0.9))))
+		_mm.set_instance_color(drawn, Marks.shows(Marks.MOTE_FLY, air_lift))
+		drawn += 1
 	_mm.visible_instance_count = drawn

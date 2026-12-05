@@ -21,6 +21,20 @@ var step_us := 0
 func _init() -> void:
 	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
 
+## The Colony's own rats cut as the title page draws them (colony_cut.gd). Endless
+## always keeps a thrown rat on the ground in Reduced motion (round.gd).
+func _swarm_looks() -> Array:
+	if DisplayServer.get_name() == "headless":
+		return super()
+	var looks: Array = preload("res://scripts/modes/endless/colony_cut.gd").looks()
+	for k in [1, 3]:
+		var mat := looks[k] as ShaderMaterial
+		while mat != null:
+			_lay_bodies(mat)
+			mat.set_shader_parameter("ground_throws", true)
+			mat = mat.next_pass as ShaderMaterial
+	return looks
+
 func street_defaults() -> void:
 	rat_health = 2.0
 	pup_health = 1.0

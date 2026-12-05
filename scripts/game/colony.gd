@@ -225,21 +225,32 @@ func _ensure_sim() -> void:
 		"coat_light": Ink.BROWN_LIGHT, "coat_cream": Ink.CREAM, "coat_brown": Ink.BROWN,
 		"coat_dark": Ink.BROWN_DARK, "hurt_red": Color(0.72, 0.16, 0.11),
 	})
+	var looks := _swarm_looks()
+	_adult_mmi = _rat_multimesh("SwarmAdults", looks[0], looks[1])
+	_pup_mmi = _rat_multimesh("SwarmPups", looks[2], looks[3])
+	sim.set_multimeshes(_adult_mmi.multimesh, _pup_mmi.multimesh)
+	if nav != null:
+		sim.set_nav_grid(nav.grid())
+
+
+## The two batches' looks: [the Adults' mesh, their material, the Pups' mesh, theirs].
+func _swarm_looks() -> Array:
 	var mesh := _rat_mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = RAT_SHADER
 	mat.set_shader_parameter("run_offsets", RAT_VAT)
+	_lay_bodies(mat)
+	if ResourceLoader.exists(RAT_FUR):
+		mat.set_shader_parameter("albedo_texture", load(RAT_FUR))
+	return [mesh, mat, mesh, mat]
+
+
+## Where the dead lie, for a rat's material to climb over them.
+func _lay_bodies(mat: ShaderMaterial) -> void:
 	if body_field != null:
 		mat.set_shader_parameter("body_field", body_field.texture)
 		mat.set_shader_parameter("body_span", BodyField.SPAN)
 		mat.set_shader_parameter("body_most", BodyField.MOST)
-	if ResourceLoader.exists(RAT_FUR):
-		mat.set_shader_parameter("albedo_texture", load(RAT_FUR))
-	_adult_mmi = _rat_multimesh("SwarmAdults", mesh, mat)
-	_pup_mmi = _rat_multimesh("SwarmPups", mesh, mat)
-	sim.set_multimeshes(_adult_mmi.multimesh, _pup_mmi.multimesh)
-	if nav != null:
-		sim.set_nav_grid(nav.grid())
 
 
 func _rat_multimesh(node_name: String, mesh: Mesh, mat: Material) -> MultiMeshInstance3D:

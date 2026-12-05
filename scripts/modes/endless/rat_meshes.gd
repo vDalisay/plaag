@@ -120,7 +120,12 @@ static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7 + COATS.find(coat) * 31
 	var sp := Spine.new(pose, coat)
+	var lead: bool = coat.get("lead", false)
+	if lead:
+		_lead_snout(sp)
 	_body(fur, sp, coat, rng, great, not tail and great)
+	if lead:
+		_ruff(fur, sp, coat, rng)
 	_head(fur, bone, sp, coat, pose, great)
 	for flank: float in [-1.0, 1.0]:
 		var k := 0 if flank < 0.0 else 1
@@ -179,12 +184,17 @@ static func _body(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenera
 		b.tri(sp.at[0] + sp.frame[0].z * 0.03, rings[0][k], rings[0][(k + 1) % sides], fur, sp.at[1])
 		b.tri(sp.at[NOSE] - sp.frame[NOSE].z * 0.02, rings[NOSE][k], rings[NOSE][(k + 1) % sides], fur, sp.at[NOSE - 1])
 	_tufts(b, sp, coat, rng, great)
-	_nicks(b, sp, coat, rng, great)
+	if coat.get("lead", false):
+		for cut: Array in LEAD_CUTS:
+			gouge(b, sp, float(cut[0]), PI * 0.5 - float(cut[1]), float(cut[2]), float(cut[3]), float(cut[4]), coat.cut)
+	else:
+		_nicks(b, sp, coat, rng, great)
 
 
 ## The edge of the coat: locks that stand off the flanks, the rump and the ridge.
 static func _tufts(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator, great: bool) -> void:
-	var rows := 13 if great else 3
+	# The Lead Rat's coat lies smooth but for its ruff.
+	var rows := (5 if coat.get("lead", false) else 13) if great else 3
 	for row in rows:
 		var s := lerpf(1.2, 7.4, (row + rng.randf_range(0.2, 0.8)) / rows)
 		var angles := [0.10, 0.55, 2.60, 3.06] if great else [0.15, 2.99]
@@ -229,6 +239,66 @@ static func _nicks(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGener
 			_leaf(b, sp, s, PI * 0.5 - flank * rng.randf_range(0.25, 1.1), 0.10 if great else 0.12, 0.016 if great else 0.02, coat.cut, 0.0)
 
 
+# ------------------------------------------------------------ the Lead Rat's coat
+## Cut like the crowned rat of the health mark (hud_health.gd): a smooth black
+## coat with a few long cuts raked back over it, a jagged ruff, a long hard
+## snout, a bone ring round a red eye, the ear laid back, and a red mouth when it
+## bites. Along, off the ridge (+ the right flank), joints long, wide, drift.
+const LEAD_CUTS := [
+	[6.4, 0.36, 1.5, 0.020, 0.05], [5.0, 0.30, 2.3, 0.025, 0.03], [3.5, 0.44, 1.7, 0.021, 0.06],
+	[5.9, -0.42, 1.9, 0.023, -0.04], [4.3, -0.36, 2.5, 0.026, -0.03], [2.8, -0.30, 1.2, 0.019, -0.02],
+	[5.4, 1.00, 1.6, 0.021, 0.12], [3.8, 1.10, 2.1, 0.023, 0.16],
+	[4.8, -1.04, 1.9, 0.022, -0.14], [3.1, -1.16, 1.4, 0.020, -0.16],
+	[2.5, 1.44, 1.7, 0.021, 0.45], [2.3, -1.38, 1.5, 0.020, -0.42],
+	# Along the top of the snout, and over one brow.
+	[11.8, 0.16, 2.3, 0.016, 0.02], [9.7, -0.52, 1.0, 0.015, -0.10],
+]
+## The ruff's spikes, broken: no two alike.
+const RUFF := [0.62, 1.0, 0.70, 1.35, 0.55, 0.92, 1.18, 0.66, 0.84]
+
+
+## The snout drawn out long and narrow.
+static func _lead_snout(sp: Spine) -> void:
+	for i in range(10, JOINTS.size()):
+		sp.at[i] = sp.at[9] + (sp.at[i] - sp.at[9]) * 1.38
+		sp.size[i] *= Vector2(0.86, 0.92)
+
+
+## Two rows of black spikes standing off the neck, back and out, over the ridge
+## and both flanks: the ruff of the health mark, seen from above.
+static func _ruff(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator) -> void:
+	for row in 1:
+		var s := 7.5
+		var count := 9
+		for k in count:
+			var a := lerpf(-0.30, PI + 0.30, (k + 0.5 * row) / float(count - 1 + row)) + rng.randf_range(-0.07, 0.07)
+			var long := 0.27 * float(RUFF[(k + row * 4) % RUFF.size()]) * (1.0 if row == 0 else 0.78)
+			var wide := 0.052
+			var from := sp.hide(s, a, -0.015)
+			var n := sp.out(s, a)
+			var back := sp.turn_at(s).z
+			var side := n.cross(back).normalized()
+			var tip := from + back * long * 0.80 + n * long * 0.70
+			b.tri(from + side * wide, tip, from - back * wide, coat.fur, from - n)
+			b.tri(from - side * wide, tip, from - back * wide, coat.fur, from - n)
+			b.tri(from + side * wide, from - side * wide, tip, coat.fur, from + n * 0.2)
+
+
+## A gouge: the knife goes in at `s`, widest a little behind, and runs `long`
+## joints back to nothing, its tip drifting `drift` round the body.
+static func gouge(b: Block, sp: Spine, s: float, a: float, long: float, wide: float, drift: float, ink: Color) -> void:
+	var gap := 0.012
+	var back := maxf(0.5, s - long)
+	var from := sp.hide(s, a, gap)
+	var tip := sp.hide(back, a - drift, gap)
+	var at := lerpf(s, back, 0.24)
+	var widest := sp.hide(at, a - drift * 0.24, gap + 0.003)
+	var n := sp.out(at, a)
+	var side := n.cross(tip - from).normalized() * wide
+	b.tri(from, widest + side, widest - side, ink, widest - n)
+	b.tri(tip, widest + side, widest - side, ink, widest - n)
+
+
 static func _leaf(b: Block, sp: Spine, s: float, a: float, long: float, wide: float, ink: Color, drift: float) -> void:
 	var gap := 0.010
 	var from := sp.hide(s, a, gap)
@@ -246,11 +316,40 @@ static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dict
 	var ahead := -f.z
 	var fur: Color = coat.fur
 	var gape := deg_to_rad(float(pose.get("jaw", 10)))
-	# The lower jaw, hung under the skull.
+	var lead: bool = coat.get("lead", false)
+	# The lower jaw, hung under the skull: the Lead Rat's long and wide, so that
+	# from over its head the bite is a jaw and a red mouth.
 	var hinge := sp.middle(8.6) - f.y * sp.size[9].y * 0.45
 	var drop := (ahead * cos(gape) - f.y * sin(gape)).normalized()
 	var chin := hinge + drop * 0.27
-	b.tube([hinge - ahead * 0.05, hinge + drop * 0.08, hinge + drop * 0.20, chin], [0.085, 0.085, 0.052, 0.022], fur, 6 if great else 4)
+	if lead:
+		# Two jaw bones splayed in a V out to under the nose, wider than the snout,
+		# and the red inside open to the sky between them.
+		var open := clampf(gape / deg_to_rad(60.0), 0.0, 1.0)
+		var reach := (ahead * cos(gape * 0.5) - f.y * sin(gape * 0.5)).normalized()
+		chin = hinge + reach * hinge.distance_to(sp.middle(12.0)) * 0.94
+		for flank: float in [-1.0, 1.0]:
+			var back := hinge + f.x * flank * 0.12
+			var front := chin + f.x * flank * (0.035 + 0.075 * open)
+			b.tube([back - ahead * 0.05, back.lerp(front, 0.5) + f.x * flank * 0.05 * open, front], [0.062, 0.050, 0.026], fur, 5)
+		if gape > 0.3:
+			var bed := f.y * 0.035
+			b.quad(hinge + f.x * 0.13 + bed, hinge - f.x * 0.13 + bed, chin - f.x * (0.02 + 0.06 * open) + bed, chin + f.x * (0.02 + 0.06 * open) + bed, RED, hinge - f.y)
+			b.quad(hinge + f.x * 0.08 + bed * 1.6, hinge - f.x * 0.08 + bed * 1.6, chin.lerp(hinge, 0.35) - f.x * 0.03 + bed * 1.6, chin.lerp(hinge, 0.35) + f.x * 0.03 + bed * 1.6, RED, hinge - f.y)
+	else:
+		b.tube([hinge - ahead * 0.05, hinge + drop * 0.08, hinge + drop * 0.20, chin], [0.085, 0.085, 0.052, 0.022], fur, 6 if great else 4)
+	if lead and gape > 0.3:
+		# Red gums along both sides of the snout, seen from above.
+		for flank: float in [-1.0, 1.0]:
+			var a := PI * 0.5 - flank * 1.62
+			var gum: Array[Vector3] = []
+			var low: Array[Vector3] = []
+			for k in 4:
+				var s := lerpf(9.0, 11.9, k / 3.0)
+				gum.append(sp.hide(s, a, 0.014))
+				low.append(sp.hide(s, a - flank * 0.55, 0.020) - f.y * 0.02)
+			for k in 3:
+				b.quad(gum[k], gum[k + 1], low[k + 1], low[k], RED, sp.middle(10.0))
 	if gape > 0.5:
 		# The throat, red between the jaws, seen from over the snout as well.
 		var lip := sp.middle(11.4) - f.y * 0.03
@@ -263,8 +362,8 @@ static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dict
 	var root := sp.middle(11.6) - f.y * 0.035
 	for flank: float in [-1.0, 1.0]:
 		var gap := f.x * flank * 0.036
-		var long := 0.165 * (0.72 if coat.get("scar", false) and flank > 0.0 else 1.0) * (1.0 if great else 1.15)
-		var wide := 0.032 if great else 0.034
+		var long := 0.165 * (0.72 if coat.get("scar", false) and flank > 0.0 else 1.0) * (1.0 if great else 1.15) * (1.3 if lead else 1.0)
+		var wide := (0.032 if great else 0.034) * (1.25 if lead else 1.0)
 		bone.tube([root + gap * 0.9 - ahead * 0.03, root + gap * 1.1 + ahead * long * 0.55 - f.y * long * 0.20, root + gap * 1.35 + ahead * long * 0.75 - f.y * long],
 				[wide, wide * 1.05, wide * 0.42], BONE, 4)
 		if great and gape > 0.2:
@@ -276,6 +375,11 @@ static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dict
 		var look := (sp.out(9.35, up) + ahead * 0.15).normalized()
 		if coat.get("blind", false) and flank < 0.0:
 			_leaf(b, sp, 9.9, up, 0.20, 0.022, BONE, 0.35)
+		elif lead:
+			# A bone ring round a red eye, staring.
+			var stare := (sp.out(9.35, up) + Vector3.UP * 0.35 + ahead * 0.10).normalized()
+			_almond(b, eye, stare, ahead, 0.095, BONE)
+			_almond(b, eye + stare * 0.022 + ahead * 0.012, stare, ahead, 0.048, RED)
 		else:
 			b.gem(eye, look, 0.062 if great else 0.072, RED)
 		_ear(b, sp, coat, flank, great)
@@ -287,16 +391,32 @@ static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dict
 				b.tri(from - ahead * 0.010, from + ahead * 0.010, to, BONE if not coat.get("pale", false) else INK, from + Vector3.DOWN)
 
 
+## An eye cut as a knife cuts one: long toward the nose, pointed at both corners,
+## the upper lid flatter than the lower.
+static func _almond(b: Block, at: Vector3, out: Vector3, ahead: Vector3, size: float, ink: Color) -> void:
+	var across := out.cross(ahead).normalized()
+	var along := across.cross(out).normalized()
+	var ring: Array[Vector3] = []
+	for k in 8:
+		var a := TAU * k / 8.0
+		var lid := 0.62 if sin(a) > 0.0 else 0.80
+		ring.append(at + along * cos(a) * size * 1.4 + across * sin(a) * size * lid * (1.0 - 0.25 * absf(cos(a))))
+	for k in 8:
+		b.tri(at + out * size * 0.35, ring[k], ring[(k + 1) % 8], ink, at - out * size)
+
+
 ## An ear: a thick ragged dish, open to the page, black with a pale lip and the
 ## cuts of its veins.
 static func _ear(b: Block, sp: Spine, coat: Dictionary, flank: float, great: bool) -> void:
 	var f := sp.frame[8]
+	var lead: bool = coat.get("lead", false)
 	var root := sp.hide(8.1, PI * 0.5 - flank * 0.80, -0.02)
-	var face := (Vector3.UP * 0.85 - f.z * 0.55 + f.x * flank * 0.25).normalized()
-	var out := (f.x * flank * 0.86 + Vector3.UP * 0.36 + f.z * 0.46).normalized()
+	# The Lead Rat's is small and laid back along the skull.
+	var face := (Vector3.UP * 0.85 - f.z * 0.55 + f.x * flank * 0.25).normalized() if not lead else (Vector3.UP * 0.9 + f.z * 0.30 + f.x * flank * 0.35).normalized()
+	var out := (f.x * flank * 0.86 + Vector3.UP * 0.36 + f.z * 0.46).normalized() if not lead else (f.x * flank * 0.55 + f.z * 0.80).normalized()
 	out = (out - face * out.dot(face)).normalized()
 	var across := face.cross(out)
-	var r := 0.160 if great else 0.165
+	var r := (0.160 if great else 0.165) * (0.74 if lead else 1.0)
 	var torn: bool = coat.get("torn", false) and flank > 0.0
 	var n := 12 if great else 8
 	var rim: Array[Vector3] = []
@@ -314,7 +434,7 @@ static func _ear(b: Block, sp: Spine, coat: Dictionary, flank: float, great: boo
 	var pale: Color = RED if coat.get("pale", false) else BONE
 	# The hollow: cuts fanning from the root, longest in the middle.
 	var from := mid - out * r * 0.62 + face * 0.02
-	var cuts := 5 if great else 1
+	var cuts := (2 if lead else 5) if great else 1
 	for k in cuts:
 		var a := lerpf(-0.80, 0.80, k / float(maxi(1, cuts - 1))) if great else 0.0
 		var long := r * (1.42 - 0.50 * absf(a)) * (0.94 if k % 2 else 1.0)
