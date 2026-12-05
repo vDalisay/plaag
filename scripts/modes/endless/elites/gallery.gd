@@ -2,7 +2,10 @@ extends Node
 ## Dev only (--elite-gallery=<what,...>): "sheets" stands every drawing on an empty
 ## street, "beside" stands the eight among townsfolk at 13, 34, 55 and 70 m,
 ## "armour" the Watch in its states, "films" lets each Elite strike and die in a
-## crowded street, a picture for each drawing. Pictures go to PLAAG_TEST_ROOT.
+## crowded street, a picture for each drawing, and the whole page at each warning
+## and each blow. Pictures go to PLAAG_TEST_ROOT.
+## --gallery-anointed=<Kind:Second,...> adds those kinds as Anointed: in "films" each
+## strikes with its own attack and then with the second kind's before it dies.
 
 const Foundry := preload("res://scripts/modes/endless/elites/foundry.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
@@ -16,6 +19,7 @@ var kinds: Array = Play.KINDS.keys()
 var what: PackedStringArray
 var view := 34.0
 var films_view := 26.0
+var seconds := {}                   # an Anointed kind -> the kind whose attack it borrows
 var _cam: Camera3D
 var _at := Vector3.ZERO
 var _props: Array[Node3D] = []
@@ -34,6 +38,15 @@ func start(scene: Node, of: PackedStringArray) -> void:
 			kinds = Array(a.trim_prefix("--gallery-kinds=").split(","))
 		elif a.begins_with("--gallery-view="):
 			films_view = float(a.trim_prefix("--gallery-view="))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--gallery-anointed="):
+			if not OS.get_cmdline_user_args().any(func(b: String) -> bool: return b.begins_with("--gallery-kinds=")):
+				kinds = []
+			for pair in a.trim_prefix("--gallery-anointed=").split(","):
+				var two := pair.split(":")
+				seconds[two[0]] = two[1]
+				if not kinds.has(two[0]):
+					kinds.append(two[0])
 	_run()
 
 
@@ -231,23 +244,43 @@ func _films() -> void:
 		await get_tree().create_timer(0.5, false).timeout
 		lead.position = home
 		var t: RefCounted = game.rites.wear(null, game.perks[perks[kinds.find(kind) % 8]], kind, crowd.free_spot(home + Vector3(minf(6.5, float(t_range(kind)) * 0.9), 0, 0.8)))
+		# An Anointed, as elite_roster.gd bring() makes one.
+		var blows := 1
+		if seconds.has(kind):
+			blows = 2
+			t.anointed = true
+			t.fight.second = seconds[kind]
+			t.person.infection.renew(t.person.infection.gain_multiplier / 3.0, t.person.infection.gain_cap / 3.0)
+			if crowd.elite_art:
+				crowd.elite_art.anoint(t.fight)
 		var n := 0
 		var after := 0.0
 		var killed := -1.0
 		var total := 0.0
-		for frame in 900:
+		var cast := 0
+		var was := ""
+		var warned := -99
+		var struck := -99
+		var acting := kind
+		for frame in 900 * blows:
 			await get_tree().physics_frame
 			total += 1.0 / 60.0
 			if frame % 10 == 0:
 				_people(home)
+			if t.fight.casts > cast:
+				cast = t.fight.casts
+				after = 0.0
 			if t.fight.casts > 0:
 				after += 1.0 / 60.0
 			# The Lead Rat gets out of it, as a player would.
-			if killed < 0.0 and t.fight.casts == 0 and t.fight.phase == "warning" and t.fight.left < 0.55:
+			if killed < 0.0 and t.fight.casts < blows and t.fight.phase == "warning" and t.fight.left < 0.55:
 				lead.position += Vector3(-7.0, 0, 2.5) / 60.0
+			# And between an Anointed's two blows it stands where it can be reached.
+			if killed < 0.0 and blows > 1 and t.fight.casts == 1 and t.fight.phase == "approach" and after > 1.0:
+				lead.position = lead.position.move_toward(t.at + Vector3(-float(t_range(t.fight.kind)) * 0.8, 0, 0.6), 6.0 / 60.0)
 			_at = t.at.lerp(lead.position, 0.35) + Vector3(0, 1.0, 0) if killed < 0.0 else _at
 			var quiet: bool = t.fight.phase == "approach"
-			if killed < 0.0 and (t.fight.casts > 0 and quiet and after > 1.7 or total > 11.0):
+			if killed < 0.0 and (t.fight.casts >= blows and quiet and after > 1.7 or total > 11.0 * blows):
 				killed = total
 				t.person.infection.gain_cap = 0.0
 				t.person.infection.bite(60.0 / t.person.infection.gain_multiplier, 0.0)
@@ -256,9 +289,19 @@ func _films() -> void:
 			if killed > 0.0 and total > killed + 2.4:
 				break
 			if frame % 5 == 0 and (t.fight.phase != "approach" or t.fight.casts > 0):
-				await _frame(kind, n, t)
+				var phase: String = t.fight.phase if t.state == "worn" else "dead"
+				if phase != was:
+					if phase == "warning":
+						warned = n
+						acting = t.fight.kind
+					elif was == "warning":
+						struck = n
+					was = phase
+				# The whole page: into each warning, and the blow and the drawing after it.
+				var full := n == warned + 4 or n == struck or n == struck + 2
+				await _frame(kind, n, t, full, acting)
 				n += 1
-		print("GALLERY_FILM ", kind, " frames=", n, " casts=", t.fight.casts)
+		print("GALLERY_FILM ", kind, " frames=", n, " casts=", t.fight.casts, " anointed=", seconds.get(kind, ""))
 		game.rites._unwear(t)
 		for p: Node in crowd.people.duplicate():
 			crowd.leave(p)
@@ -291,23 +334,24 @@ func _people(home: Vector3) -> void:
 		at += 1
 
 
-func _frame(kind: String, n: int, t: RefCounted) -> void:
+## `acting`: whose attack this is (an Anointed's second kind for its borrowed blow).
+func _frame(kind: String, n: int, t: RefCounted, full: bool, acting: String) -> void:
 	get_tree().paused = true
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var picture := get_viewport().get_texture().get_image()
-	var full := n in [4, 10, 16, 22]
 	var root := OS.get_environment("PLAAG_TEST_ROOT")
+	var phase: String = t.fight.phase if t.state == "worn" else "dead"
+	var whose := "" if acting == kind else "_as_" + acting
 	if full:
-		picture.save_jpg(root.path_join("full_%s_%02d.jpg" % [kind, n]), 0.9)
+		picture.save_jpg(root.path_join("full_%s_%02d_%s%s.jpg" % [kind, n, phase, whose]), 0.9)
 	var to := _cam.unproject_position(t.at + Vector3(0, 1.2, 0))
 	to *= Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	var size := Vector2i(760, 600) * picture.get_height() / 1080
 	var box := Rect2i(Vector2i(to) - size / 2, size)
 	box.position = box.position.clamp(Vector2i.ZERO, picture.get_size() - size)
-	var crop := picture.get_region(box)
-	crop.resize(380, 300, Image.INTERPOLATE_BILINEAR)
-	crop.save_jpg(root.path_join("film_%s_%03d_%s.jpg" % [kind, n, t.fight.phase if t.state == "worn" else "dead"]), 0.86)
+	# At the page's own size, so a close look loses nothing.
+	picture.get_region(box).save_jpg(root.path_join("film_%s_%03d_%s%s.jpg" % [kind, n, phase, whose]), 0.86)
 	get_tree().paused = false
 
 
