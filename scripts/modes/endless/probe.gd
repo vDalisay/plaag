@@ -185,6 +185,14 @@ func _ready() -> void:
 			death_film.game = game
 			game.add_child.call_deferred(death_film)
 		return
+	if Array(args).any(func(a: String) -> bool: return a == "--beasts-film" or a.begins_with("--beasts-film=")):
+		set_process(false)
+		if not get_tree().root.has_meta(&"beasts_film"):
+			get_tree().root.set_meta(&"beasts_film", true)
+			var beasts_film: Node = preload("res://scripts/modes/endless/beasts_film.gd").new()
+			beasts_film.game = game
+			game.add_child.call_deferred(beasts_film)
+		return
 	if args.has("--finds-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"finds_film"):

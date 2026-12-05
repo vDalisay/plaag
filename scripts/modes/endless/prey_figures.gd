@@ -9,6 +9,8 @@ const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
 const Cats := preload("res://scripts/modes/endless/cat_meshes.gd")
+const Dogs := preload("res://scripts/modes/endless/dog_meshes.gd")
+const Carcasses := preload("res://scripts/modes/endless/carcass_meshes.gd")
 const CUTS := preload("res://shaders/ink/ink_titan_flat.gdshader")
 const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
@@ -22,8 +24,8 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 ## kind -> slots for each of its poses
-const POSES := {"pigeon": 10, "hen": 7, "chick": 3, "rooster": 7, "pig": 3, "dog": 4, "cat": 23}
-const SLOTS := {"pigeon": 40, "hen": 20, "chick": 30, "rooster": 5, "pig": 6, "dog": 6, "cat": 6}
+const POSES := {"pigeon": 11, "hen": 8, "chick": 4, "rooster": 8, "pig": 4, "dog": 6, "cat": 23}
+const SLOTS := {"pigeon": 40, "hen": 20, "chick": 30, "rooster": 10, "pig": 6, "dog": 6, "cat": 6}
 ## The cat's drawings, by where they start in cat_meshes.gd's ORDER.
 const CAT_SIT := 0
 const CAT_WALK := 2
@@ -37,6 +39,12 @@ const CAT_REACH := 19
 const CAT_PIN := 20
 const CAT_ARCH := 21
 const CAT_DEAD := 22
+## What each kind lies dead in: [its drawing, how high its middle lies off the
+## street at size 1, how far it is rolled over]. The cat and the dog are cut
+## standing about their middle and rolled onto their sides; the others are cut
+## lying (carcass_meshes.gd).
+const DEAD := {"cat": [CAT_DEAD, 0.16, PI * 0.5], "dog": [Dogs.DEAD, 0.17, PI * 0.5], "pig": [3, 0.58, 0.0], "chick": [3, 0.24, 0.0],
+	"pigeon": [10, 0.21, 0.0], "hen": [7, 0.29, 0.0], "rooster": [7, 0.29, 0.0]}
 const RATS := 24
 const FEATHERS := 90
 ## One struck this drawing is a red block: the same cuts, printed in one ink.
@@ -62,11 +70,11 @@ func setup(ink: Node) -> void:
 		for pose: int in POSES[kind]:
 			var mesh: ArrayMesh
 			match kind:
-				"pigeon": mesh = Birds.mesh(ink, Birds.small(pose, false), 0.045)
+				"pigeon": mesh = Birds.mesh(ink, Carcasses.pigeon() if pose == DEAD["pigeon"][0] else Birds.small(pose, false), 0.045)
 				"chick": mesh = _chick(ink, pose)
-				"rooster": mesh = Birds.mesh(ink, Birds.hen(pose, true), 0.045)
+				"rooster": mesh = Birds.mesh(ink, Carcasses.hen(true) if pose == DEAD["rooster"][0] else Birds.hen(pose, true), 0.045)
 				"cat": mesh = _cat(ink, pose)
-				"hen": mesh = Birds.mesh(ink, Birds.hen(pose, false), 0.045)
+				"hen": mesh = Birds.mesh(ink, Carcasses.hen(false) if pose == DEAD["hen"][0] else Birds.hen(pose, false), 0.045)
 				"pig": mesh = _pig(ink, pose)
 				"dog": mesh = _dog(ink, pose)
 			_batch(kind + str(pose), mesh, SLOTS[kind])
@@ -241,8 +249,11 @@ static func _finish(ink: Node, body: RefCounted, trim: RefCounted, width := 0.05
 	return mesh
 
 
-## Chicks: standing and two hops. Hardly more than a ball with a beak.
+## Chicks: standing, two hops, and dead. Hardly more than a ball with a beak.
 static func _chick(ink: Node, pose: int) -> ArrayMesh:
+	if pose == DEAD["chick"][0]:
+		var dead := Carcasses.chick()
+		return _finish(ink, dead[0], dead[1], 0.05)
 	var b := Shrouds.Block.new()
 	var trim := Shrouds.Block.new()
 	var up := 0.04 if pose == 1 else 0.0
@@ -281,8 +292,11 @@ static func _legs(b: RefCounted, spots: Array, height: float, width: float, pose
 		trim.box(at + Vector3(0, 0.05, stride + 0.04), Vector3(width * 2.0, 0.10, width * 2.4), Basis.IDENTITY, hoof)
 
 
-## Pigs: rooting, and two strides.
+## Pigs: rooting, two strides, and dead.
 static func _pig(ink: Node, pose: int) -> ArrayMesh:
+	if pose == DEAD["pig"][0]:
+		var dead := Carcasses.pig()
+		return _finish(ink, dead[0], dead[1], 0.06)
 	var b := Shrouds.Block.new()
 	var trim := Shrouds.Block.new()
 	var dip := -0.34 if pose == 0 else 0.06
@@ -297,9 +311,9 @@ static func _pig(ink: Node, pose: int) -> ArrayMesh:
 		var ear := head + Vector3(s * 0.30, 0.30, -0.02)
 		b.tri(ear + Vector3(-0.16, 0, 0), ear + Vector3(0.16, 0, 0), ear + Vector3(s * 0.16, 0.02, 0.34), INK, head)
 		b.tri(ear + Vector3(-0.16, 0.05, 0), ear + Vector3(0.16, 0.05, 0), ear + Vector3(s * 0.16, 0.16, 0.32), LINEN, head)
-	# Patches, a bristled spine and a curl of tail.
-	for patch: Array in [[0.5, -0.55, 0.30], [-0.42, 0.10, 0.34], [0.30, 0.45, 0.22]]:
-		trim.gem(Vector3(patch[0], 1.26, patch[1]), Vector3(patch[0] * 0.8, 0.8, 0).normalized(), patch[2], INK)
+	# Ragged blots, a bristled spine and a curl of tail.
+	for blot: Array in [[-0.55, 0.9, 0.26, 0.42, 0.0], [0.10, -0.85, 0.24, 0.40, 2.0], [0.45, 0.55, 0.14, 0.28, 5.0]]:
+		Carcasses._blot(trim, blot[0], blot[1], blot[2], blot[3], blot[4])
 	for k in 7:
 		trim.box(Vector3(0, 1.50 - 0.008 * k * k, -0.75 + k * 0.22), Vector3(0.06, 0.10, 0.13), Basis(Vector3.RIGHT, 0.4), FUR)
 	trim.tube([Vector3(0, 1.0, -1.10), Vector3(0.10, 1.14, -1.28), Vector3(0.18, 1.0, -1.36), Vector3(0.04, 0.94, -1.40), Vector3(0.0, 1.08, -1.50)], [0.06, 0.06, 0.05, 0.05, 0.02], LINEN, 4)
@@ -307,58 +321,15 @@ static func _pig(ink: Node, pose: int) -> ArrayMesh:
 	return _finish(ink, b, trim, 0.06)
 
 
-## Stray dogs: standing, two bounds, and crouched to spring.
+## Stray dogs are cut like the cats (dog_meshes.gd): a lean black mass with a bone
+## rim, standing, two bounds, crouched to spring, in the air, and dead.
 static func _dog(ink: Node, pose: int) -> ArrayMesh:
-	var b := Shrouds.Block.new()
-	var trim := Shrouds.Block.new()
-	var sunk := -0.26 if pose == 3 else 0.0
-	var arch := 0.10 if pose == 1 else (-0.06 if pose == 2 else 0.0)
-	b.tube([Vector3(0, 0.86 + sunk, -0.82), Vector3(0, 0.88 + sunk + arch, -0.55), Vector3(0, 0.90 + sunk + arch, -0.05), Vector3(0, 0.90 + sunk * 1.3, 0.45), Vector3(0, 0.98 + sunk * 1.4, 0.72)], [0.16, 0.30, 0.26, 0.38, 0.28], FUR, 8)
-	var head := Vector3(0, 1.22 + sunk * 2.2, 1.0)
-	b.tube([Vector3(0, 0.98 + sunk * 1.4, 0.60), head + Vector3(0, -0.04, -0.12), head + Vector3(0, 0.0, 0.10), head + Vector3(0, -0.10, 0.50)], [0.28, 0.24, 0.25, 0.11], FUR, 8)
-	trim.gem(head + Vector3(0, -0.06, 0.52), Vector3(0, 0.3, 1).normalized(), 0.09, INK)
-	trim.box(head + Vector3(0, -0.20, 0.30), Vector3(0.14, 0.05, 0.36), Basis(Vector3.RIGHT, 0.35), RED)
-	for k in 4:
-		trim.box(head + Vector3(0.09 if k % 2 else -0.09, -0.15, 0.22 + 0.10 * (k / 2)), Vector3(0.05, 0.11, 0.05), Basis.IDENTITY, BONE)
-	for s: float in [-1.0, 1.0]:
-		trim.gem(head + Vector3(s * 0.15, 0.13, 0.20), Vector3(s * 0.5, 0.8, 0.4).normalized(), 0.075, RED)
-		b.tube([head + Vector3(s * 0.16, 0.14, -0.04), head + Vector3(s * 0.28, 0.32 if pose != 3 else 0.12, -0.16), head + Vector3(s * 0.34, 0.16, -0.10)], [0.10, 0.09, 0.02], FUR, 4)
-	for k in 5:
-		trim.box(Vector3(0, 1.22 + sunk + arch - 0.02 * k, 0.34 - k * 0.22), Vector3(0.06, 0.14, 0.12), Basis(Vector3.RIGHT, 0.5), INK)
-	# Its ribs show.
-	for s: float in [-1.0, 1.0]:
-		for k in 4:
-			trim.box(Vector3(s * 0.25, 0.98 + sunk + arch, 0.18 - 0.16 * k), Vector3(0.16, 0.30, 0.04), Basis(Vector3.BACK, s * 0.75), BONE)
-	trim.tube([Vector3(0, 0.92 + sunk, -0.78), Vector3(0, 1.14 + sunk, -1.10), Vector3(0.10, 1.40 + sunk, -1.24), Vector3(0.0, 1.56 + sunk, -1.16)], [0.09, 0.07, 0.05, 0.02], FUR, 5)
-	_legs(b, [Vector3(-0.18, 0, -0.60), Vector3(0.18, 0, -0.60), Vector3(0.20, 0, 0.45), Vector3(-0.20, 0, 0.45)], 0.74 + sunk, 0.085, mini(pose, 2) if pose < 3 else 1, FUR, INK, trim)
-	return _finish(ink, b, trim, 0.055)
-
-
-## The Siege Cow, stiff as a table.
-static func cow(ink: Node) -> ArrayMesh:
-	var b := Shrouds.Block.new()
-	var trim := Shrouds.Block.new()
-	b.tube([Vector3(0, 1.32, -1.30), Vector3(0, 1.30, -1.12), Vector3(0, 1.14, -0.4), Vector3(0, 1.16, 0.4), Vector3(0, 1.30, 0.95), Vector3(0, 1.32, 1.12)], [0.24, 0.52, 0.66, 0.66, 0.50, 0.30], BONE, 10)
-	var head := Vector3(0, 1.62, 1.62)
-	b.tube([Vector3(0, 1.36, 0.95), head + Vector3(0, -0.02, -0.18), head + Vector3(0, -0.08, 0.16), head + Vector3(0, -0.30, 0.56)], [0.36, 0.34, 0.31, 0.22], BONE, 8)
-	trim.tube([head + Vector3(0, -0.28, 0.52), head + Vector3(0, -0.36, 0.68)], [0.25, 0.20], LINEN, 8)
-	for s: float in [-1.0, 1.0]:
-		trim.box(head + Vector3(s * 0.09, -0.28, 0.72), Vector3(0.07, 0.08, 0.05), Basis.IDENTITY, INK)
-		trim.tube([head + Vector3(s * 0.22, 0.22, -0.10), head + Vector3(s * 0.52, 0.34, -0.08), head + Vector3(s * 0.66, 0.66, 0.0)], [0.10, 0.08, 0.02], LINEN, 5)
-		b.tube([head + Vector3(s * 0.28, 0.10, -0.12), head + Vector3(s * 0.56, 0.10, -0.16), head + Vector3(s * 0.74, 0.0, -0.10)], [0.08, 0.13, 0.03], INK, 4)
-		# It is quite dead.
-		for k: float in [-1.0, 1.0]:
-			trim.box(head + Vector3(s * 0.28, 0.10, 0.18), Vector3(0.06, 0.06, 0.30), Basis(Vector3.RIGHT, k * 0.8), INK)
-	trim.box(head + Vector3(0.10, -0.52, 0.60), Vector3(0.14, 0.30, 0.10), Basis(Vector3.BACK, 0.3), RED)
-	for patch: Array in [[0.56, 1.36, -0.55, 0.40], [-0.52, 1.42, 0.15, 0.46], [0.50, 1.40, 0.60, 0.30], [-0.42, 1.44, -0.85, 0.28], [0.30, 0.70, 0.1, 0.36], [-0.30, 0.68, -0.4, 0.30]]:
-		var place := Vector3(patch[0], patch[1], patch[2])
-		trim.gem(place, (place - Vector3(0, 1.16, patch[2])).normalized(), patch[3], INK)
-	trim.gem(Vector3(0, 0.56, -0.62), Vector3(0, -1, 0.01).normalized(), 0.34, RED)
-	for k in 4:
-		trim.tube([Vector3(0.12 if k % 2 else -0.12, 0.42, -0.74 + 0.22 * (k / 2)), Vector3(0.14 if k % 2 else -0.14, 0.24, -0.74 + 0.22 * (k / 2))], [0.06, 0.04], RED, 4)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-0.80, 0.70]:
-			b.tube([Vector3(x * 0.34, 0.95, z), Vector3(x * 0.42, 0.45, z), Vector3(x * 0.46, 0.02, z)], [0.24, 0.13, 0.12], BONE, 6)
-			trim.box(Vector3(x * 0.46, 0.05, z), Vector3(0.28, 0.24, 0.30), Basis.IDENTITY, INK)
-	b.tube([Vector3(0, 1.50, -1.28), Vector3(0.08, 1.45, -1.60), Vector3(0.16, 1.0, -1.72), Vector3(0.10, 0.80, -1.66)], [0.06, 0.05, 0.05, 0.11], INK, 4)
-	return _finish(ink, b, trim, 0.06)
+	var k: RefCounted = Dogs.cut(Dogs.ORDER[pose])
+	var coat: ShaderMaterial = ink.ink(Color(0.5, 0.5, 0.5), BONE, Dogs.RIM)
+	var teeth: ShaderMaterial = ink.ink(Color.WHITE, INK, Dogs.RIM * 0.4)
+	for m: ShaderMaterial in [coat, teeth]:
+		m.set_shader_parameter("flat_tones", true)
+	var cuts := ShaderMaterial.new()
+	cuts.shader = CUTS
+	cuts.set_shader_parameter("tint", Color.WHITE)
+	return k.commit([coat, teeth, cuts])
