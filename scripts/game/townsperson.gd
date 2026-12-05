@@ -27,6 +27,7 @@ extends CharacterBody3D
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Contact := preload("res://scripts/components/contact.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 ## Infection (%) above which flies circle the head, and the coughing starts.
 const FLIES_AT := 75.0
 const COUGH_AT := 65.0
@@ -190,6 +191,7 @@ var _door_from := Vector3.ZERO
 var _look_left := 0.0
 var _turned := Vector3.ZERO  # the way round what stood before them
 var _contact: Contact        # Endless only
+var _held := false           # the Hourglass holds them (Endless)
 var _probe := SphereShape3D.new()   # body-sized probe for the door steering
 
 @onready var _infection: InfectionComponent = $Infection
@@ -291,6 +293,13 @@ func _physics_process(delta: float) -> void:
 		if _corpse_age >= CORPSE_DECAY:
 			_remains_gone()
 		return
+	if Hourglass.held():
+		_hold_still()
+		return
+	if _held:
+		_held = false
+		if _model != null:
+			_model.player.speed_scale = 1.0
 	if is_indoors:
 		_inside_left -= delta
 		if _inside_left <= 0.0:
@@ -363,6 +372,21 @@ func _physics_process(delta: float) -> void:
 		_act(delta, slow, sick)
 	if sick:
 		_update_sickness_fx(delta, inf_val)
+
+
+## The Hourglass holds the town: nobody walks, swings or reaches the Lead Rat,
+## and the drawing stops where it was. The Infection runs on.
+func _hold_still() -> void:
+	_held = true
+	velocity = Vector3.ZERO
+	_weapon.enabled = false
+	if _weapon.is_winding_up():
+		_weapon.cancel()
+		_model.cancel_action(_attack_clip)
+	if _contact != null:
+		_contact.cancel()
+	if _model != null:
+		_model.player.speed_scale = 0.0
 
 
 ## Escalating visual sickness cues across Tiers 2-3 (31..99%): pulsing crimson

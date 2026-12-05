@@ -16,6 +16,9 @@ const Bodies := preload("res://scripts/modes/endless/bodies.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Impact := preload("res://scripts/game/impact.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
+## While the Hourglass holds the street nobody's turn to decide comes round.
+const HELD_PERIOD := 1 << 30
 
 const CAP := 440                # alive at once
 const BORN_PER_FRAME := 5
@@ -153,6 +156,7 @@ var _bitten: Dictionary[Person, bool] = {}
 var _look_left := 0.0
 var _surge_breaks := false
 var _clock := 0.0
+var _draw_clock := 0.0          # runs on while the Hourglass stops _clock
 var _calls := {}                # what the native step leaves to the scripts
 
 
@@ -623,27 +627,32 @@ func _physics_process(delta: float) -> void:
 			_cheer()
 		return
 	var started := Time.get_ticks_usec()
-	_tick += 1
-	_clock += delta
+	# The Hourglass: nobody walks, decides, strikes or looses; arrows hang where
+	# they are. The dead still fall and the picture is still drawn.
+	var held := Hourglass.held()
+	_draw_clock += delta
 	view = scene.view_rect()
-	_look(delta)
-	_direct(delta)
-	_fill(delta)
-	# Prepare one detached pair between recruitment waves. Registration and order belong to entry.
-	if _idle.is_empty() and _reserve.size() < 16:
-		_reserve.append(Person.new())
-	for band in bands:
-		_march(band, delta)
-	_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.018 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
-	_strike_gap = maxf(0.0, _strike_gap - delta)
-	_touch_gap = maxf(0.0, _touch_gap - delta)
-	_step_strikes(delta)
-	volleys.step(delta)
-	siege.step(delta)
-	minds.tick(delta)
+	if not held:
+		_tick += 1
+		_clock += delta
+		_look(delta)
+		_direct(delta)
+		_fill(delta)
+		# Prepare one detached pair between recruitment waves. Registration and order belong to entry.
+		if _idle.is_empty() and _reserve.size() < 16:
+			_reserve.append(Person.new())
+		for band in bands:
+			_march(band, delta)
+		_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.018 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
+		_strike_gap = maxf(0.0, _strike_gap - delta)
+		_touch_gap = maxf(0.0, _touch_gap - delta)
+		_step_strikes(delta)
+		volleys.step(delta)
+		siege.step(delta)
+		minds.tick(delta)
 	# At ward scale submit the twelve authored poses. Closer views also
 	# show travel between poses. Steering, wounds and projectiles keep ticking.
-	var drawing := floori(_clock * (12.0 if scene._camera.size >= 55.0 else 24.0))
+	var drawing := floori(_draw_clock * (12.0 if scene._camera.size >= 55.0 else 24.0))
 	var redraw: bool = figures != null and (scene._camera.size < 36.0 or drawing != _last_drawing)
 	_last_drawing = drawing
 	if redraw:
@@ -659,11 +668,13 @@ func _physics_process(delta: float) -> void:
 	# Decisions may withdraw or recruit a person. Keep this tick's original order.
 	_calls.make_room = minds.make_room.bind(delta)
 	_calls.draw = _draw_person.bind(pose_clock)
-	var far := minds.walk.advance(people.duplicate(), {"delta": delta, "tick": _tick, "period": THINK, "lead": lead,
+	var far := minds.walk.advance(people.duplicate(), {"delta": 0.0 if held else delta, "tick": 1 if held else _tick,
+		"period": HELD_PERIOD if held else THINK, "lead": lead,
 		"heading": colony.heading, "clock": _clock, "pose_clock": pose_clock, "touch_gap": _touch_gap,
 		"invulnerable": lead._invulnerable_left, "behind": behind, "kept": kept, "view": drawn_view, "redraw": redraw,
-		"rooms": minds.any_room(), "calm": Settings.reduce_motion, "bosses": not bosses.is_empty()}, _calls)
-	_stand_in_the_way(delta)
+		"rooms": minds.any_room(), "calm": Settings.reduce_motion, "bosses": not held and not bosses.is_empty()}, _calls)
+	if not held:
+		_stand_in_the_way(delta)
 	for p: Person in far:
 		leave(p)
 	_step_flung(delta, redraw)

@@ -16,6 +16,7 @@ const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Chunk := preload("res://scripts/town/chunk.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 
 const FIRST := 12.0             # seconds before the first place is told of
 const MORE := 150.0             # from here on three stand at once
@@ -924,6 +925,7 @@ func _wear(t: Trophy, delta: float) -> void:
 				t.state = "falls"
 				taken.elite += 1
 				scene.motes.drop(t.at, 4.0)
+				scene.finds.on_elite_death(t.at)
 				_burst(t)
 				return
 			if t.person.band != t.band or t.person.state == Person.AWAY:
@@ -933,7 +935,7 @@ func _wear(t: Trophy, delta: float) -> void:
 			if not t.named and crowd.in_sight(t.at) and t.at.distance_to(lead.position) < 18.0:
 				t.named = true
 				scene.get_node("HUD").toast("The " + t.kind)
-			if not t.person.held:
+			if not t.person.held and not Hourglass.held():
 				t.fight.tick(delta)
 			# A blow over, the host has them again.
 			if t.person.state == Person.CHARGE:

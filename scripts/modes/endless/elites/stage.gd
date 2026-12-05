@@ -9,6 +9,7 @@ const Street := preload("res://scripts/modes/endless/elites/street_meshes.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const LEAN := 0.46
 const TURNED := 0.7
 const OVER_HOUSE := 11.0
@@ -298,7 +299,9 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_clock += delta
+	# The Hourglass stops the living where they stand; the dead and the iron go on.
+	if not Hourglass.held():
+		_clock += delta
 	if crowd == null:
 		return
 	Foundry.turn()

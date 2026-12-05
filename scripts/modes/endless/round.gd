@@ -30,6 +30,7 @@ var rites := preload("res://scripts/modes/endless/rites.gd").new()
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var motes := preload("res://scripts/modes/endless/blight_motes.gd").new()
+var finds := preload("res://scripts/modes/endless/finds.gd").new()
 var rat_burst := preload("res://scripts/modes/endless/rat_burst.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
@@ -182,6 +183,8 @@ func _ready() -> void:
 	add_child(motes)
 	motes.setup(self)
 	motes.magnet = 1.0 + Nest.boost("magnet")
+	add_child(finds)
+	finds.setup(self)
 	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
@@ -309,11 +312,12 @@ func _process(delta: float) -> void:
 		next_hand = director.elapsed + HAND_GAP
 		_offer()
 
-## Credit collected Blight (scaled by the Nest's Growth and Curse, and Ink) and level up.
+## Credit collected Blight (scaled by the Nest's Growth and Curse, and Ink, doubled
+## under a Black Candle) and level up.
 func add_blight(base_amount: float) -> void:
 	if base_amount <= 0.0:
 		return
-	blight += base_amount * blight_gain()
+	blight += base_amount * blight_gain() * finds.blight_mult()
 	while blight >= threshold():
 		blight -= threshold()
 		level_up()
@@ -721,6 +725,7 @@ func _victory(boss: Node3D = null) -> void:
 	beaten += 1
 	var drop_at := boss.global_position if boss != null and is_instance_valid(boss) else _rat.position
 	motes.drop(drop_at, 10.0)
+	finds.on_exterminator_beaten(drop_at)
 	# The street saw it fall: a wave of plague goes out over the Crowd.
 	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2, GameFeel.Stop.BOSS_DEATH)
 	GameFeel.shake_camera(get_tree(), 0.5)

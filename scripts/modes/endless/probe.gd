@@ -173,6 +173,14 @@ func _ready() -> void:
 			burst_film.game = game
 			game.add_child.call_deferred(burst_film)
 		return
+	if args.has("--finds-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"finds_film"):
+			get_tree().root.set_meta(&"finds_film", true)
+			var finds_film: Node = preload("res://scripts/modes/endless/finds_film.gd").new()
+			finds_film.game = game
+			game.add_child.call_deferred(finds_film)
+		return
 	if args.has("--nest-acts") and not get_tree().root.has_meta(&"nest_acts"):
 		get_tree().root.set_meta(&"nest_acts", true)
 		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()
@@ -228,6 +236,9 @@ func _ready() -> void:
 		church_film = preload("res://scripts/modes/endless/church/film.gd").new()
 	straight_walk = args.has("--walk")
 	read_telegraphs = args.has("--dodge")
+	# --spared: the Lead Rat cannot die, so a bot Run lasts to --limit (Finds counts).
+	if args.has("--spared"):
+		game._rat.god_mode = true
 	if god:
 		limit = 600.0
 	if args.has("--perf"):
@@ -1159,6 +1170,7 @@ func finish() -> void:
 		"distance": game.distance,
 		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
 		"motes": {"dropped": game.motes.dropped_count, "collected": game.motes.collected_count, "by_lead": game.motes.collected_by_lead, "by_colony": game.motes.collected_by_colony, "expired": game.motes.expired_count, "merged": game.motes.merged_count},
+		"finds": game.finds.summary(),
 		"rat_bursts": game.rat_burst.total_bursts,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(), "rites": game.rites.taken,

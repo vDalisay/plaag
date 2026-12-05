@@ -108,6 +108,10 @@ _Avoid_: Pickups, loot, drops, Gleanings
 The rarer currency, paid when an infected person dies.
 _Avoid_: Souls, death currency
 
+**Find**:
+A rare object lying in an Endless street or dropped by the dead, which the **Lead Rat** takes by walking over it. Every **Elite** leaves one and every **Exterminator** two. There are eight: the Knell calls all the **Blight** lying in the street to the Lead Rat; the Censer sickens everyone in sight; the Hourglass holds the town still for a few breaths; the Rind closes a wound; the Tithe Purse pays **Bones**; the Plague Cart brings **Pups**; the Black Candle doubles the **Blight** taken for a while; the Rat Bell sends the whole **Colony** into a harder **Surge** without the input.
+_Avoid_: Item, pickup, power-up, loot
+
 ### Structure
 
 **Endless**:
