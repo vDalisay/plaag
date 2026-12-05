@@ -20,20 +20,34 @@ const LEFT: float = Loop.END.x
 ## The number's right edge, from the page's right.
 const RIGHT := 18.0
 ## Thickness where the run leaves the loop and where a full tail would end.
+## Grows with Blight `level` from thin/light at level 0 up to LEVEL_CAP.
 const THICK: float = Loop.THICK
 const THIN := 5.0
+const LEVEL_CAP := 12
+const LEVEL_EXP := 0.85
+const THICK_MIN := 7.6
+const THICK_MAX := 19.6
+const THIN_MIN := 2.6
+const THIN_MAX := 9.6
+## Short blend from Loop.THICK right after the loop so every level joins cleanly.
+const COLLAR := 36.0
 ## Rim, page units, of the big and the small print: red, bone while the tail is red.
 const RIM := 1.8
-## The two prints of every part: at this many page units per part unit.
-const BIG := 0.75
-const SMALL := 0.40
+## Print scales (page units per part unit) across thin level-0 to heavy late-level tails.
+const HUGE := 1.00
+const BIG := 0.65
+const SMALL := 0.32
 const FIGURE := 1.25
 const SHED := [1.0, 1.0, 0.70, 0.40, 0.15, 0.0]
 const POP := [1.35, 1.25, 1.15, 1.07]
 const MOST_DROPS := 8
-## The track ahead: a red line with an ink heart.
-const TRACK := 3.6
-const TRACK_HEART := 1.4
+## The track ahead: a red line with an ink heart, scaling lighter at level 0.
+const TRACK_MIN := 2.2
+const TRACK_MAX := 4.4
+const TRACK_HEART_MIN := 0.8
+const TRACK_HEART_MAX := 1.7
+const WAVE_MIN := 2.7
+const WAVE_MAX := 4.8
 
 var fill := 0.0
 ## Levels waiting for the next hand: a red drop each under the number.
@@ -46,7 +60,9 @@ var level := 0:
 	set(v):
 		if v > level and _ready_done:
 			_leveled = 0.0
-		level = v
+		if level != v:
+			level = v
+			queue_redraw()
 
 var _ready_done := false
 var _leveled := 99.0
@@ -128,8 +144,9 @@ func _draw_track(from: float, to: float) -> void:
 		line.append(Vector2(x, MIDDLE + _wave(x - LEFT)))
 		x += 6.0
 	line.append(Vector2(to, MIDDLE + _wave(to - LEFT)))
-	draw_polyline(line, Woodcut.RED_COLOR, TRACK, true)
-	draw_polyline(line, Woodcut.INK_COLOR, TRACK_HEART, true)
+	var g := _level_growth()
+	draw_polyline(line, Woodcut.RED_COLOR, lerpf(TRACK_MIN, TRACK_MAX, g), true)
+	draw_polyline(line, Woodcut.INK_COLOR, lerpf(TRACK_HEART_MIN, TRACK_HEART_MAX, g), true)
 
 
 ## The loop and then the run, `length` long of a `full` one: every rim first, then
@@ -142,7 +159,7 @@ func _draw_tail(full: float, length: float, red: bool) -> void:
 			draw_texture_rect(loop, (Loop.LOOP[0] as Rect2).grow(Woodcut.PAD), false)
 		for p: Array in placed:
 			var s: float = p[2]
-			var base := BIG if s >= 0.5 else SMALL
+			var base := HUGE if s >= 0.78 else (BIG if s >= 0.42 else SMALL)
 			var tex: Texture2D = _print(p[0], base, kind)
 			if tex == null:
 				continue
@@ -179,14 +196,31 @@ func _lay(full: float, length: float) -> Array:
 	return out
 
 
+## 0..1 growth factor from Blight level (0 -> LEVEL_CAP).
+func _level_growth() -> float:
+	return pow(clampf(float(level) / float(LEVEL_CAP), 0.0, 1.0), LEVEL_EXP)
+
+
+func _root_thick() -> float:
+	return lerpf(THICK_MIN, THICK_MAX, _level_growth())
+
+
+func _tip_thick() -> float:
+	return lerpf(THIN_MIN, THIN_MAX, _level_growth())
+
+
 func _thick(x: float, full: float) -> float:
-	return lerpf(THICK, THIN, clampf(x / full, 0.0, 1.0))
+	var body := lerpf(_root_thick(), _tip_thick(), clampf(x / full, 0.0, 1.0))
+	if x < COLLAR:
+		return lerpf(Loop.THICK, body, smoothstep(0.0, COLLAR, x))
+	return body
 
 
 ## The run lies in a slow wave that runs toward its tip, still where it leaves the loop
 ## and still when motion is reduced.
 func _wave(x: float) -> float:
-	var swing := 4.2 * clampf(x / 520.0, 0.0, 1.0)
+	var amp := lerpf(WAVE_MIN, WAVE_MAX, _level_growth())
+	var swing := amp * clampf(x / 520.0, 0.0, 1.0)
 	var run := 0.0 if calm() else _frame * 0.06
 	return swing * sin(x / 55.0 - run)
 

@@ -59,6 +59,8 @@ func _early() -> void:
 
 func _late() -> void:
 	_setup()
+	# The Exterminator below would end the Run before the shots.
+	lead.set("god_mode", true)
 	await _wait(1.0)
 	_hold_still(true)
 	await _to_open()

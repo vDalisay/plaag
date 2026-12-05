@@ -30,17 +30,34 @@ const StoryCuts := preload("res://scripts/ui/menus/story_cuts.gd")
 const TITLE := "res://scenes/ui/title.tscn"
 const AFTER := &"story_after"
 
-const LINES := ["A star fell.", "Its stone was set in a crown.", "Kings knelt to the light.", "His daughter would not.",
-	"The king hanged himself.", "The crows took his eyes.", "The crown fell. A rat ate the stone.", "And the rat rose."]
+const LINES := [
+	"Out of the dreaming dark a *star* broke and fell.",
+	"Men took its *stone* in tongs and set it in a *crown*.",
+	"The Church caged the same *light*, and kings knelt before it.",
+	"One king's daughter would not kneel. Her land *burned* down to *ash*.",
+	"Under the moon, her father tied a *noose* and *hanged* himself.",
+	"At dawn the crows perched on him and took his *eyes*.",
+	"The crown fell to the grass. A starved *rat* ate the *stone*.",
+	"The old dream woke. The *rat* rose, and its *Colony* followed.",
+]
 const LINE_Y := 676.0
+const LINE_GAP := 32.0
+const LINE_MAX_W := 860.0
 const LINE_SIZE := 24
 const STEP := 1.0 / 12.0
 const FADE_IN := 0.8
 const FADE_OUT := 0.6
 const LINE_WAIT := 0.4
-const LINE_FADE := 0.7
+const CHAR_RATE := 20.0
+const REVEAL_MIN := 0.65
+const REVEAL_MAX := 1.90
+## Posed 12-FPS shiver offsets for heavy (*marked*) letters; never tweened.
+const SHIVER: Array[Vector2] = [
+	Vector2(-1.0, -0.5), Vector2(0.5, 1.0), Vector2(1.0, -1.0), Vector2(-0.5, 0.5),
+	Vector2(1.0, 0.5), Vector2(-1.0, 0.0), Vector2(0.0, -1.0), Vector2(0.5, 1.0),
+]
 ## Seconds each plate stands at full after it has faded in.
-const STAND := [3.0, 3.0, 3.0, 3.0, 3.0, 3.2, 4.2, 3.6]
+const STAND := [4.2, 4.2, 4.4, 4.6, 4.4, 4.2, 5.2, 4.8]
 const QUIET := 0.35
 const SKIP_HOLD := 0.7
 
@@ -99,6 +116,12 @@ var _age := 0.0            # seconds since the plate began to fade in
 var _phase := ""           # "wait", "in", "stand", "out"
 var _alpha := 0.0
 var _line_alpha := 0.0
+var _line_forced := false
+var _shown_chars := 0
+var _laid_plate := -1
+var _laid_width := 0.0
+var _laid_lines: Array[Dictionary] = []
+var _laid_chars := 0
 var _out_time := FADE_OUT
 var _held := -1.0          # seconds a press has been held, -1 none
 var _relayout := 0.0
@@ -121,8 +144,10 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_lay_out()
 	resized.connect(func() -> void: _relayout = 0.25)
-	if Settings.get("story_seen") != null and not bool(Settings.get("story_seen")):
-		Settings.set_value("story_seen", true)
+	# Looked up, not named: the quick checks load this script without the autoloads.
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.get("story_seen") != null and not bool(settings.get("story_seen")):
+		settings.call("set_value", "story_seen", true)
 	_go_to(0)
 
 
@@ -209,6 +234,9 @@ func _go_to(n: int) -> void:
 	_phase = "wait"
 	_alpha = 0.0
 	_line_alpha = 0.0
+	_line_forced = false
+	_shown_chars = 0
+	_laid_plate = -1
 	_age = 0.0
 	step = 0
 	page.modulate.a = 0.0
@@ -223,6 +251,9 @@ func _begin() -> void:
 	_age = 0.0
 	step = 0
 	_acc = 0.0
+	_line_forced = false
+	_ensure_line_layout()
+	_update_reveal()
 	_bake(plate + 1)
 
 
@@ -260,8 +291,7 @@ func _process(delta: float) -> void:
 				_go_to(plate + 1)
 				return
 	if _phase != "out":
-		var lw := LINE_WAIT * (0.5 if reduced else 1.0)
-		_line_alpha = clampf((_age - lw) / (LINE_FADE * (0.5 if reduced else 1.0)), 0.0, 1.0)
+		_update_reveal()
 	_acc += delta
 	if _acc >= STEP:
 		_acc = fmod(_acc, STEP)
@@ -277,11 +307,19 @@ func _fade_out(time: float) -> void:
 	_out_time = time * (0.4 if reduced else 1.0)
 
 
-## On to the next plate: the one showing fades out quicker.
+## First press during the line reveal shows the whole line at once;
+## the next press (or a press once revealed) goes on to the next plate.
 func advance() -> void:
 	if done or _phase == "out" or _phase == "wait" or plate >= LINES.size():
 		return
 	if _age < QUIET:
+		return
+	_ensure_line_layout()
+	if not _line_revealed():
+		_line_forced = true
+		_shown_chars = _laid_chars
+		_line_alpha = 1.0
+		page.queue_redraw()
 		return
 	_fade_out(FADE_OUT * 0.6)
 
@@ -305,11 +343,12 @@ func _finish() -> void:
 	if get_tree().root.has_meta(AFTER):
 		get_tree().root.remove_meta(AFTER)
 	var to_title := after == "title"
-	var path: String = TITLE if to_title else Run.config.round_scene
+	var run: Node = get_node("/root/Run")    # looked up, not named (see _ready)
+	var path: String = TITLE if to_title else str(run.get("config").get("round_scene"))
 	var t := get_node_or_null("/root/Transition")
 	while t != null and bool(t.call("is_busy")):
 		await get_tree().process_frame
-	Run.go(path, not to_title)
+	run.call("go", path, not to_title)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -378,9 +417,190 @@ func _draw_plate() -> void:
 		7:
 			_draw_rise()
 	page.draw_set_transform(Vector2.ZERO)
-	var font := UiKit.body_font()
-	page.draw_string(font, Vector2(-half, LINE_Y), LINES[plate], HORIZONTAL_ALIGNMENT_CENTER, half * 2.0, LINE_SIZE,
-		Color(MenuArt.BONE_COLOR, _line_alpha))
+	_draw_line(UiKit.body_font())
+
+
+# ---------------------------------------------------------------------- line reveal & marks
+## Splits `raw` into [{text, heavy}] runs. Text between matching `*...*` pairs
+## is marked heavy; an unmatched `*` stays literal.
+static func parse_marked(raw: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var i := 0
+	var n := raw.length()
+	var plain := ""
+	while i < n:
+		if raw[i] == "*":
+			var close := raw.find("*", i + 1)
+			var nl := raw.find("\n", i + 1)
+			if close > i + 1 and (nl == -1 or close < nl):
+				if plain != "":
+					out.append({"text": plain, "heavy": false})
+					plain = ""
+				out.append({"text": raw.substr(i + 1, close - i - 1), "heavy": true})
+				i = close + 1
+				continue
+		plain += raw[i]
+		i += 1
+	if plain != "":
+		out.append({"text": plain, "heavy": false})
+	return out
+
+
+static func _join_words(words: Array[Dictionary], from_i: int, to_i: int, font: Font, font_size: int) -> Dictionary:
+	var plain := ""
+	var heavy := PackedByteArray()
+	for i in range(from_i, to_i):
+		if i > from_i:
+			plain += " "
+			heavy.append(0)
+		var w: Dictionary = words[i]
+		plain += w["text"] as String
+		heavy.append_array(w["heavy"] as PackedByteArray)
+	var width := font.get_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x if plain != "" else 0.0
+	return {"plain": plain, "heavy": heavy, "width": width}
+
+
+## Wraps `raw` (with `*heavy*` marks and optional `\n` breaks) into centred lines
+## fitting `max_width`, preferring balanced two-line splits when wrapping.
+static func layout_lines(raw: String, font: Font, font_size: int, max_width: float) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for para: String in raw.split("\n"):
+		var runs := parse_marked(para)
+		var words: Array[Dictionary] = []
+		var cur_text := ""
+		var cur_heavy := PackedByteArray()
+		for run: Dictionary in runs:
+			var text: String = run["text"]
+			var is_heavy := 1 if bool(run["heavy"]) else 0
+			for ci in text.length():
+				var ch := text[ci]
+				if ch == " ":
+					if cur_text != "":
+						words.append({"text": cur_text, "heavy": cur_heavy})
+						cur_text = ""
+						cur_heavy = PackedByteArray()
+				else:
+					cur_text += ch
+					cur_heavy.append(is_heavy)
+		if cur_text != "":
+			words.append({"text": cur_text, "heavy": cur_heavy})
+		if words.is_empty():
+			continue
+		var whole := _join_words(words, 0, words.size(), font, font_size)
+		if float(whole["width"]) <= max_width or words.size() == 1:
+			result.append(whole)
+			continue
+		# Prefer a balanced two-line break when the paragraph fits in two lines.
+		var best_split := -1
+		var best_max := INF
+		var best_a: Dictionary = {}
+		var best_b: Dictionary = {}
+		for sp in range(1, words.size()):
+			var a := _join_words(words, 0, sp, font, font_size)
+			var b := _join_words(words, sp, words.size(), font, font_size)
+			var top_w := maxf(float(a["width"]), float(b["width"]))
+			if top_w <= max_width and top_w < best_max:
+				best_max = top_w
+				best_split = sp
+				best_a = a
+				best_b = b
+		if best_split > 0:
+			result.append(best_a)
+			result.append(best_b)
+			continue
+		# Fallback greedy wrap for longer passages.
+		var start := 0
+		while start < words.size():
+			var end := start + 1
+			var best := _join_words(words, start, end, font, font_size)
+			while end < words.size():
+				var cand := _join_words(words, start, end + 1, font, font_size)
+				if float(cand["width"]) > max_width:
+					break
+				best = cand
+				end += 1
+			result.append(best)
+			start = end
+	return result
+
+
+func _ensure_line_layout() -> void:
+	if plate < 0 or plate >= LINES.size():
+		_laid_lines.clear()
+		_laid_chars = 0
+		_laid_plate = plate
+		return
+	var max_w := minf(LINE_MAX_W, maxf(240.0, half * 2.0 - 120.0))
+	if _laid_plate == plate and is_equal_approx(_laid_width, max_w):
+		return
+	_laid_plate = plate
+	_laid_width = max_w
+	_laid_lines = layout_lines(LINES[plate], UiKit.body_font(), LINE_SIZE, max_w)
+	_laid_chars = 0
+	for line: Dictionary in _laid_lines:
+		_laid_chars += (line["plain"] as String).length()
+
+
+func _reveal_duration() -> float:
+	return clampf(float(maxi(1, _laid_chars)) / CHAR_RATE, REVEAL_MIN, REVEAL_MAX)
+
+
+func _line_revealed() -> bool:
+	return reduced or _line_forced or _laid_chars == 0 or _shown_chars >= _laid_chars
+
+
+func _update_reveal() -> void:
+	_ensure_line_layout()
+	if reduced or _line_forced:
+		_shown_chars = _laid_chars
+		_line_alpha = 1.0
+		return
+	var elapsed := _age - LINE_WAIT
+	if elapsed <= 0.0:
+		_shown_chars = 0
+		_line_alpha = 0.0
+		return
+	var frac := clampf(elapsed / _reveal_duration(), 0.0, 1.0)
+	_shown_chars = clampi(ceili(frac * float(_laid_chars)), 0, _laid_chars)
+	_line_alpha = 1.0
+
+
+func _draw_line(font: Font) -> void:
+	_ensure_line_layout()
+	if _laid_lines.is_empty() or _shown_chars <= 0 or _line_alpha <= 0.0:
+		return
+	var remaining := _shown_chars
+	var count := _laid_lines.size()
+	var bone := Color(MenuArt.BONE_COLOR, _line_alpha)
+	var red := Color(MenuArt.RED_COLOR, _line_alpha)
+	var global_ci := 0
+	for li in count:
+		if remaining <= 0:
+			break
+		var line: Dictionary = _laid_lines[li]
+		var plain: String = line["plain"]
+		var heavy: PackedByteArray = line["heavy"]
+		var line_w: float = line["width"]
+		var base_y := LINE_Y - float(count - 1) * LINE_GAP * 0.5 + float(li) * LINE_GAP
+		var start_x := -line_w * 0.5
+		var vis_len := mini(plain.length(), remaining)
+		remaining -= plain.length()
+		var ci := 0
+		while ci < vis_len:
+			if heavy[ci] == 1:
+				var ch := plain.substr(ci, 1)
+				var x := start_x + (font.get_string_size(plain.substr(0, ci), HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE).x if ci > 0 else 0.0)
+				var off := Vector2.ZERO if reduced else SHIVER[posmod(step + (global_ci + ci) * 3 + plate * 5, SHIVER.size())]
+				page.draw_string(font, Vector2(x, base_y) + off, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE, red)
+				ci += 1
+			else:
+				var run_start := ci
+				while ci < vis_len and heavy[ci] == 0:
+					ci += 1
+				var seg := plain.substr(run_start, ci - run_start)
+				var x := start_x + (font.get_string_size(plain.substr(0, run_start), HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE).x if run_start > 0 else 0.0)
+				page.draw_string(font, Vector2(x, base_y), seg, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE, bone)
+		global_ci += plain.length()
 
 
 ## The claw at the foot while a press is held: one cut, then two, then three.
