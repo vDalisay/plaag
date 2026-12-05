@@ -418,6 +418,10 @@ All for the Endless woodcut cut (black block, bone cuts, a little red), read at 
      shoulder and a short axe; walk, warning, chop, beaten.
    - **Piper's Journeyman:** a boy with a tin whistle and a patched cloak in the
      master's colours; walk, warning, play, beaten.
+
+   Drawn 2026-12-05 on branch `journeymen`. The journeymen work notes
+   (JOURNEYMEN.md) have the looks, the frame cost, and the lesser gauge heads still
+   to draw.
 4. **The year.** Nothing beyond the HUD's own type. If the year should feel cut
    rather than set, the ten digits and "AD" cut in the HUD's display face, about
    29 px high at 1080p (`YEAR_TYPE` 44 x UNIT 2/3), ink with a bone edge.
