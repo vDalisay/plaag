@@ -94,13 +94,10 @@ wider reach.
 
 ## Drawing
 
-`finds.gd` `_draw()`: a pool of quads (never more than 12), each with the
-`rite_sign.gdshader` material over a picker motif printed by `Emblems.stamp()`: Knell
-`bell`, Censer `cloud`, Hourglass `moon`, Rind `heart`, Tithe Purse `tithe`, Plague
-Cart `cart`, Black Candle `candle`, Rat Bell `rat_face`. 1.5 m boards (the motif is
-about a metre), 0.7 m up, facing the page, nodding in drawings at 6 a second, popping
-in over a quarter second; Reduce motion keeps them still. Like a rite board they
-draw over the page. Headless draws nothing.
+Each Find is its own woodcut lying in the street (`find_meshes.gd`), drawn by
+`finds.gd` `_draw()` from `CutFigures` pools; see **Finds art** below. Until
+2026-12-05 they were picker motifs on boards (`rite_sign.gdshader` quads facing the
+page). Headless draws nothing.
 
 ## Probes and checks
 
@@ -229,10 +226,9 @@ Commands (pwsh, from the worktree):
   Surging, so the door button Raids instead of Hiding (`colony.door()`,
   `can_hide()`), for up to eight seconds. A player fleeing into a house just after
   taking a Bell cannot.
-- **Boards draw over roofs**, like a rite board (the `rite_sign` material draws over
-  the page). A Find lying beside a house can show over its eaves.
-- **Stamps are cut on the main thread** the first time each kind is drawn (eight
-  small rasterisings in a Run, at most a frame each).
+- **Drawn over roofs only when a house is in the way.** A ray from each Find towards
+  the page (one Find a physics step) picks the drawing lifted over the houses; a Find
+  at a roof's edge can change lift a frame late as the camera moves. See Finds art.
 - **`--endless-check` teleports** the Lead Rat in its flow; past 45 s a street Find
   could be taken by chance. The checks do not look at Blight, Bones or health
   totals that a Find would change, and both seeds passed.
@@ -241,31 +237,148 @@ Commands (pwsh, from the worktree):
 - **No side-by-side with horde.** The bots were run on this branch only; the brief
   asks only that they do not break.
 
+## Finds art (2026-12-05, branch `finds-art`, Opus)
+
+The boards are gone. Each Find is cut with the Exterminators' knife (`knife.gd`) in
+`find_meshes.gd`: black mass inside a bone line (`dark`), bone and linen inside an
+ink line (`pale`), flat cuts and red (`marks`). Lying in the street, about a metre,
+seen from the 62 degree page. Twenty drawings: `<kind>/lie`, `<kind>/lift` and
+`flash/0` to `flash/3`.
+
+### The drawings, and why
+
+| Find | Drawing | Why |
+|---|---|---|
+| Knell | A passing bell fallen on its lip and shoulder, mouth gaping at the page, its inside inked, a broken bone lip, a forked crack up from the lip, the canons and the rope trailing off along the stones with a frayed end, the clapper rolled out like a tongue. A red spot inside. | The bell's black mouth and lip are the read; the rope and clapper make it fallen, not standing. |
+| Censer | Bowl on its foot leaned back, the lid knocked askew, one red piercing; one chain in a heap behind, the other run out to its ring; a black plume up out of the gap and off away from the page, hooked over at its end with a wisp torn off; an ember (black, red, bone heart) at the gap and one fallen. | A plume straight up read as a chess pawn from this camera: drifting along the street gives the smoke length on the page. |
+| Hourglass | Turned plates and three posts in black, the glass pale and inked round, the sand black (a heap below, what is left above the neck), the stopped thread and two grains, a crack in the upper glass, the shade hatched down the right, a red cord on the near post. Upright, leaning back. | An all-black glass read as a drum. Pale glass lets the waist show between the posts; the brief's "black block" is relaxed there. |
+| Rind | A domed heel of black loaf with three bites (two taking the back edge, one on the side to the page), the crumb pale with pores, incisor scores in pairs round each bite, the cut face pale and holed, light along the turn; beside it a curl of cheese rind lying flat, its wax edge black, one end gnawed. Red specks of mould by the cut. | Three bone slashes across the crust read as stripes on a can; one red blob read as an eye. Bites in the outline and scattered specks do not. |
+| Tithe Purse | A hide purse flopped on its side, the neck gathered with a lobed frill lit along its hem, the drawstring undone with two ends out, three finger bones spilt, and the coin propped on them, struck with a red cross. | A red cross stitched on the flank read as an eye on a bird's head. Red moved to the coin. |
+| Plague Cart | The handcart tipped on its side: a black bed, one wheel up (lit), one under, a long handle on the stones and one snapped; the load slumped out under a linen sheet with four uneven folds; in the black under the hem five red eyes and four tails. | Six even folds read as teeth; four unlike ones read as cloth. |
+| Black Candle | A fat lumpy black stub on an iron pricket (three clawed feet, a dish), wax tears down it and one hanging off the dish, leaning back; the flame three red teeth on a black ground with a bone heart, as tall again as the stub shows. | The flame is what is seen first at 13 m; a small one read as a crest. |
+| Rat Bell | A hand bell knocked over on its side, mouth to the left; its handle a rat reared on its hind legs, lying so it shows the page its whole side: long head turned up, round ears (the near one lined), a red eye, forepaws to its chest, hind feet on the yoke, the tail one and a half turns round the yoke and out along the stones. | Upright, the rat was seen from above as a blob. Laid down it is in profile; on the page it is about 0.9 x 0.7 m, not the brief's 0.6 x 0.8. |
+| Flash | `flash/0`: bone chips, each with a fatter black back dropped behind it so bone reads on the pale street, round a black splash with red in it; `flash/1`: the chips further out, smaller and turned; `flash/2`: a ring of fifteen uneven ink spikes with a gap; `flash/3`: a few specks. About 1.3, 1.8, 1.5 and 1.7 m across. | Bone alone on a pale street vanished. |
+
+The lift drawing is the lying one raised 0.12 m and tipped 0.14 rad
+(`find_meshes.gd` `_lift`). Triangles: 45 (`flash/2`) to 2,388 (Censer); a Find is
+1,100 to 2,400. All twenty cut in 42 to 53 ms.
+
+Offline ink count (`pv_finds.py` in the session scratch, 83 px/m, its rim inflated to
+4 px so bone counts high): black 40 to 53 %, bone 28 to 50 %, linen up to 23 %
+(Hourglass glass, Cart sheet, Rind crumb), red 0.4 to 2.1 %, the Candle about 10 %
+(its flame, as fire and mouths may take). In the engine the rim is 2 to 3 px and the
+page pass darkens the black, so the Finds look darker than these numbers say.
+
+### How they are drawn (`finds.gd`)
+
+- `setup()`: unless headless, a `CutFigures` node and a `WorkerThreadPool` task cut
+  and prepare all twenty (static, mutex-guarded, kept for the next Run). `_fill()`
+  commits one drawing a frame into two pools: over the rats (`OVER_RATS` 1.5 m of
+  `lift`, shadows on) and over the houses (`OVER_HOUSE` 11 m, no shadow). The flash
+  pools use `Layers.OVER_CROWD` (4.2 m) and 11 m, four slots, no shadow. Nothing is
+  drawn until all are pooled, since `CutFigures.place()` on a missing pool fails;
+  Finds cannot lie before 45 s, so this is never seen. `_exit_tree()` waits for the
+  task.
+- `_look_out()`: one Find a physics step (a new one first) casts two rays from 0.4 m
+  up, 0.45 m either side, 13 m towards the page on mask 1; a hit draws it from the
+  over-the-houses pool.
+- The nod: the `lift` drawing on the beats where `sin(beat * 0.9) > 0`, on the
+  board's own clock (`floor(clock * 6 + phase)`); the pop-in in three steps over a
+  quarter second is kept; Reduce motion keeps it lying. Each Find is turned
+  `0.35 * sin(phase * 3)` so twelve of a kind do not lie alike.
+- Taken: a `Flash` at the Find's place, its drawing `int(age * 12)`, gone after four;
+  over the houses if the Find was. Its turn comes from the Find's phase, not the
+  drop dice, so drops replay as before. `Vfx.play(&"pickup")` is no longer called for
+  Finds (scraps and motes still use it).
+- `SPECS` lost its motif column; `picker_emblems.gd` and `rite_sign.gdshader` are no
+  longer used here.
+
+Look only: drop odds, effects, `TAKE` reach and timings are untouched, and the
+film's effect checks read as before (Knell 8 motes, Censer 1 struck, Hourglass 21/21
+held, Rind 1 to 3, Tithe +26, Cart 8 Pups, Candle x2, Bell 7.5 m).
+
+### HUD
+
+The toast showed a skull for every Find. `ui_icons.gd` now has `find_<kind>`, a
+small ink silhouette for each (the Hourglass draws the existing `hourglass`), red
+only where the Find has it (Censer none, Purse's cross, Cart's eyes, Candle's
+flame, Bell's eye). `hud.gd` uses the toast's kind as its icon when `UiIcons` has
+it; `finds.gd` calls `toast("find_" + kind, word)`. The results screen shows no
+Finds and was not touched. The film's `art_icons` shows the eight at 22 px (the
+toast) and 66 px.
+
+### Films (`films2/`)
+
+`before_*` (boards) and `after_*` (drawings), each at 1920x1080 and 3440x1440, from
+`--endless-probe --finds-film --seed=43` rendered: `art_<n>_<kind>` (lying on the
+left, lifted on the right of the Lead Rat, 13 m), `art_gallery_lying` and
+`art_gallery_lifted` (all eight on bare paper), `art_flash_0_lying` and
+`art_flash_1` to `4` (the street slowed to a tenth), `art_twelve`, `art_street13`,
+and after only `art_icons`. The most telling: `after_1920x1080_art_gallery_lying`,
+`after_1920x1080_art_2_hourglass` (lying and lifted), `after_1920x1080_art_flash_2`,
+`after_1920x1080_art_street13`.
+
+### Frame cost (median over 3 s, vsync off, RTX 3070)
+
+| | Bare: wall / GPU / primitives | Twelve lying: wall / GPU / primitives |
+|---|---|---|
+| Before, 1920x1080 | 1.69 ms / 1.020 ms / 176,442 | 1.60 ms / 1.022 ms / 179,851 |
+| After, 1920x1080 | 1.75 ms / 1.031 ms / 188,612 | 1.77 ms / 1.081 ms / 357,793 |
+| Before, 3440x1440 | 2.74 ms / 2.089 ms / 248,570 | 2.93 ms / 2.385 ms / 262,207 |
+| After, 3440x1440 | 2.62 ms / 2.080 ms / 229,235 | 2.71 ms / 2.151 ms / 409,211 |
+
+Twelve Finds add about 0.05 ms of GPU at 1080 (four after runs: 0.044 to 0.063) and
+about 170,000 primitives (each Find about 1,500 triangles, drawn in the depth pass,
+the colour and rim passes and the shadow cascades). The boards cost more GPU at
+1440 (0.30 ms against 0.07). Wall time moved by -0.04 to +0.33 ms between runs of the
+same build, which is noise.
+
+### Checks (final build)
+
+- `--finds-film --seed=43`: headless `ok=true drawings_20_tris_45-2388_cut_44ms`;
+  rendered at 1920x1080 and 3440x1440 `ok=true`, `gallery_lying_8`,
+  `gallery_lifted_8`, `flash_find_taken`, `twelve_lie_12`.
+- `--endless-check` headless seeds 43 and 57, and rendered seed 43:
+  `ENDLESS_FLOW checks=45 failed=0` each.
+- Quick suite: `CHECKS_QUICK checks=18 failures=0`.
+
+### Decisions
+
+- Lift levels 1.5 m (over the rats) and 11 m (over a house), as the Elites use, with
+  the ray that picks between them; the flash at the VFX crowd layer.
+- Rim 0.035 m of bone round the black, half that of ink round the pale: thinner than
+  a figure's, these are things a metre long.
+- The Rat Bell lies on its side and the Hourglass glass is pale (above).
+- The film's gallery stands at the Lead Rat + (-220, 0, 160) with the streets hidden;
+  film Finds are tied to no street (`NOWHERE`) so an unloading street cannot take
+  them; `Find.held` holds a film Find lying or lifted.
+- No `.uid` for `find_meshes.gd` is committed: these runs made none (it is preloaded
+  by path); the editor will make one on import.
+
+### Weak spots
+
+- **The Rat Bell's rat** reads at the 13 m view only when looked for: a bell with a
+  creature on it, the ears and red eye small.
+- **The Rind** is the smallest; it reads as a dark loaf with a pale face, and its
+  cheese curl is a thin crescent.
+- **Only the 13 m view is filmed.** At 34 to 70 m (32 to 15 px a metre) a Find is 15
+  to 30 px; the silhouettes were drawn for that, but no frame shows it.
+- **Black under the loved share** in the offline count (40 to 53 % against 60 to 80):
+  the pale parts the brief asks for (glass, sheet, crumb, bones) and the bone rim
+  take the rest. A second pass could darken the Purse's bones and the Cart's sheet.
+- **The flash's first drawing** goes up under the Lead Rat's head, which draws over
+  it; the chips show from the second drawing on.
+- **Rats over a Find**: in the 13 m street frame rats at the edge of the swarm draw
+  over the Cart's handles; the rest of it shows.
+- **Primitives**: +170,000 with twelve lying. Cheap on the RTX 3070; slower GPUs are
+  not measured. Dropping the shadow, or fewer sides on the tubes, would cut it.
+- **HUD marks** are plain silhouettes in `UiIcons` like their neighbours, not Woodcut
+  stamps. At 22 px the Censer is a pot with smoke and the Cart comes close to a
+  cannon.
+
 ## Art needed
 
-Every Find is now a picker motif on a board. Each wants its own woodcut drawing in the
-Endless cut (black block, bone cuts, a little red), readable from above at the 13 m
-view, about 1 m across in the world (a 1.5 m board, the drawing filling two thirds),
-cut as two drawings: **lying** and **lift** (the same, raised a hand's breadth and
-tipped a few degrees, for the nod at 6 a second). Lying in the street, seen from the
-page's three-quarter view, never as an icon on a disc.
-
-1. **Knell:** a cracked passing bell fallen on its side, mouth to the page, its
-   clapper out and its rope trailing. About 1.0 x 0.8 m.
-2. **Censer:** a church thurible on its coiled chains, lid ajar, a black plume with a
-   red ember leaking out. About 0.8 m wide, 1.0 m with the smoke.
-3. **Hourglass:** an hourglass in a turned wooden frame, upright with a slight lean,
-   its sand stopped in mid-fall; a crack in the upper glass. About 0.6 x 0.9 m.
-4. **Rind:** a gnawed heel of black bread with a cheese rind on it, rat-tooth marks
-   cut white. About 0.8 x 0.5 m.
-5. **Tithe Purse:** a church tithe purse of hide, its drawstring open, small bones
-   and a cross-stamped coin spilling out. About 0.8 x 0.6 m.
-6. **Plague Cart:** a tipped corpse handcart, one wheel up, a sheet over its load and
-   pups' tails and red eyes showing under it. About 1.1 x 0.7 m.
-7. **Black Candle:** a black tallow candle in a pricket, wax run down, a red flame cut
-   as three teeth. About 0.4 x 0.9 m.
-8. **Rat Bell:** a hand bell whose handle is a rat standing on its hind legs, tail
-   wound round the yoke. About 0.6 x 0.8 m.
-9. **Pickup flash:** four drawings at 12 a second over the taken Find, about 1.6 m
-   across: the drawing splits into bone shards that fly out (frames 1 to 2), a ring of
-   cut ink spikes (frame 3), a few specks (frame 4). It stands in for `pickup`.
+None left from the Finds list: all eight, their lifted drawings, the flash and a HUD
+mark each were cut on 2026-12-05 (Finds art). Second-pass candidates, if a playtest
+asks: the Rat Bell's rat larger or turned more to the page; the Rind larger or with
+a paler crumb face; the Censer's and the Cart's HUD marks as Woodcut stamps.
