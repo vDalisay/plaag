@@ -114,9 +114,11 @@ func during(delta: float, _lead: Node3D) -> void:
 		for i in dogs.size():
 			var dog := dogs[i]
 			var line := leashes[i]
-			line.visible = is_instance_valid(dog) and dog.heel and not dog.is_dead()
+			# His Journeyman keeps one dog on a cord, low in his fist; the other runs at heel without.
+			var lesser := has_meta("journeyman")
+			line.visible = is_instance_valid(dog) and dog.heel and not dog.is_dead() and (i == 0 or not lesser)
 			if line.visible:
-				var a := global_position + Vector3.UP * 2.1
+				var a := global_position + Vector3.UP * (1.0 if lesser else 2.1)
 				var b := dog.global_position + Vector3.UP * 0.46
 				Marks.stroke(
 					line,
