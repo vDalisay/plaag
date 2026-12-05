@@ -11,10 +11,14 @@
 ##              to it scratched out, waiting to be dug
 ##   too dear   the same ringed in grey, its icon grey
 ##   locked     no hollow yet: the icon a shape in the earth, the tunnel a faint line
-## Rats run the dug tunnels at 12 drawings a second, more on the more bought. A
-## purchase jolts the chamber, digs the tunnel to it and lights it, scratches the
-## tunnels it opens, and sends a run of rats in. Nothing here holds input. Reduced
-## motion holds every drawing still.
+##   in focus   it lifts, its edge cuts brighter, its icon a tone up, and the way to it
+##              from the hub shows (the claw beside it, the words on the left)
+## Rats run the dug tunnels at 12 drawings a second, more on the more bought. A first
+## rank: three rats dig the tunnel open from the parent chamber in eight drawings,
+## the earth over the chamber cracks, breaks and is thrown off, the icon settles and
+## the tally is cut, then the tunnels it opens are scratched (about 1.4 s). A later
+## rank: a run of rats into the chamber and a jolt. Nothing here holds input. Reduced
+## motion cuts straight to the end and holds every drawing still.
 ##
 ## Page units: 720 to the screen's height, x = 0 at its middle (half = 360 * w / h).
 ## The tree (nest_cuts.gd) is laid in tree units, zoomed into a clipped room right of
@@ -45,18 +49,33 @@ const PAN_MARGIN_BOTTOM := 24.0
 const VIEW_PAD := 36.0
 ## Duration of a focus, wheel or purchase glide (seconds); instant in reduced motion.
 const GLIDE_TIME := 0.20
-## A chamber's size over the drawings after a purchase.
-const JOLT := [1.18, 0.94, 1.0]
-## A new tunnel dug over these drawings; then the chamber lights; then its own
-## tunnels are scratched out.
-const DIG := 4
-const LIGHT := 3
-const SCRATCH := 4
+## The first rank of a boost: three rats cut the tunnel open from the parent chamber,
+## so much of it at each drawing (DIG_F); then the earth over the chamber breaks away
+## over OPEN drawings (cracks, chunks, the chunks thrown and falling) while the icon
+## settles over POP; then the chamber's own tunnels are scratched out over SCRATCH.
+const DIG_F := [0.08, 0.2, 0.34, 0.48, 0.62, 0.76, 0.9, 1.0]
+const OPEN := 6
+const POP := [1.18, 0.94, 1.02, 1.0]
+const SCRATCH := 3
+## The earth's chunks over the opening's drawings: thrown out (chamber radii), dropped
+## (units) and shrunk.
+const CHUNK_OUT := [0.0, 0.0, 0.34, 0.72, 1.08]
+const CHUNK_DROP := [0.0, 0.0, 2.0, 7.0, 15.0]
+const CHUNK_S := [1.0, 1.0, 0.8, 0.54, 0.3]
+## A later rank: a run of rats down the dug tunnel over RUN drawings, then the chamber jolts.
+const RUN := 5
+const JOLT := [1.16, 0.95, 1.0]
+## A chamber in focus lifts over these drawings and holds.
+const LIFT := [1.04, 1.08]
 ## The icon's scale in its chamber (its box is 120 units).
 const ICON_S := 0.5
-## Rats: their size (the gallop's 130-unit box) and their pace, units a drawing.
-const RAT_S := 0.15
+## Rats: their size (100 units rump to nose), where their middle sits on the tunnel
+## line, and their pace, units a drawing.
+const RAT_S := 0.19
+const RAT_AT := Vector2(-50.0, 10.0)
 const PACE := 3.4
+## The ground's print is held at this many pixels a tree unit at most (3440x1440 is 3.5).
+const GROUND_PX := 4.2
 const DIM_BONE := Color("#a8977a")
 const SCRATCH_GREY := Color("#6b6157")
 const FAINT := Color("#3a312a")
@@ -74,6 +93,8 @@ var draw_usec := 0
 var words: Node2D
 var cam := Vector2.ZERO        # tree point at the middle of the clipped room
 var cam_target := Vector2.ZERO # target tree point for the active glide
+## The film's lens over the game's zoom (1.0 in play): the whole warren, or one tunnel close.
+var view_zoom := 1.0
 
 var _clip: Control         # clips the panned tree cleanly at fx0..half
 var _tree: Node2D          # the tree's frame inside _clip: tree units to room units
@@ -88,6 +109,7 @@ var _baked_ps := 0.0
 var _shown := false
 var _fade := 0.0
 var _focus := ""
+var _focus_at := -100      # the drawing the focus came to it
 var _cam_ready := false
 var _glide_from := Vector2.ZERO
 var _glide_t := 1.0
@@ -165,7 +187,7 @@ func layout(w: float) -> void:
 	room_w = maxf(64.0, half - fx0)
 	_clip.position = Vector2(fx0, 0.0)
 	_clip.size = Vector2(room_w, 720.0)
-	var s := expected_scale()
+	var s := expected_scale() * view_zoom
 	_tree.scale = Vector2(s, s)
 	if not _cam_ready:
 		_cam_ready = true
@@ -320,7 +342,7 @@ func ensure_visible(id: String, instant := false) -> void:
 	glide_to(t, instant)
 
 
-## Centres the purchased chamber so its dig/light/jolt animation plays in view.
+## Centres the purchased chamber so its dig and opening (or run and jolt) play in view.
 func frame_purchase(id: String, instant := false) -> void:
 	center_on_chamber(id, instant)
 
@@ -336,8 +358,13 @@ func is_in_view(tree_pt: Vector2, pad := 0.0) -> bool:
 	return vr.has_point(tree_pt)
 
 
+## The chamber in focus (hovered or reached by keys or pad): it lifts, its edge
+## brightens and the way to it from the hub shows.
 func light(id: String) -> void:
+	if id != _focus:
+		_focus_at = step
 	_focus = id
+	_tunnels.queue_redraw()
 	_rooms.queue_redraw()
 
 
@@ -346,15 +373,13 @@ func refused(id: String) -> void:
 	_rooms.queue_redraw()
 
 
-## A rank of `id` was bought (rank index `r`, for `price`): jolt, dig and light it.
+## A rank of `id` was bought (rank index `r`, for `price`). The first: the rats dig
+## the way in and the chamber breaks open. A later one: the rats run in, it jolts.
 func bought(id: String, r: int, _price: int) -> void:
 	_anim[id] = [step, r == 0]
 	_place_rats()
-	if r == 0 and not reduced:
-		# a run of rats down the new tunnel into the chamber
-		for k in 4:
-			_rats.append([id, -float(k) * 14.0 - 6.0, 1, k, step])
 	_tunnels.queue_redraw()
+	_life.queue_redraw()
 	_rooms.queue_redraw()
 
 
@@ -366,20 +391,21 @@ func _bake() -> void:
 	if ready_art and absf(ps - _baked_ps) < _baked_ps * 0.1:
 		return
 	_baking = true
-	var jobs: Array = [["ground", "ground", ps, 0, true, 0], ["hub", "hub", ps * 1.2, 0, true, 0], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true, 0]]
-	var icons := {}
+	# The ground is the size of the warren: past GROUND_PX a unit it only costs memory.
+	var jobs: Array = [["ground", "ground", minf(ps, GROUND_PX), 0, true], ["hub", "hub", ps * 1.2, 0, true], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true]]
 	for id: String in Cuts.NODES:
-		icons[_icon(id)] = true
-	for key: String in icons:
 		for d in 4:
-			jobs.append(["%s@%d" % [key, d], key, ps * ICON_S * 1.4, d, true, 0])
+			jobs.append(["%s@%d" % [_icon(id), d], _icon(id), ps * ICON_S * 1.4, d, true])
+	# the tunnel rats: four drawings of the gallop, two of the dig
 	for k in 4:
-		jobs.append(["run%d" % k, "climb%d" % k, ps * RAT_S * 2.0, 3, true, 1])
+		jobs.append(["run%d" % k, "trun%d" % k, ps * RAT_S * 2.0, 0, true])
+	for k in 2:
+		jobs.append(["dig%d" % k, "tdig%d" % k, ps * RAT_S * 2.0, 0, true])
 	var images := {}
 	var lock := Mutex.new()
 	var work := func(i: int) -> void:
 		var j: Array = jobs[i]
-		var img: Image = Art.image(j[1], j[2], j[3], j[4]) if int(j[5]) == 0 else MenuArt.image(j[1], j[2], j[3], j[4])
+		var img: Image = Art.image(j[1], j[2], j[3], j[4])
 		lock.lock()
 		images[j[0]] = img
 		lock.unlock()
@@ -419,20 +445,12 @@ func _process(delta: float) -> void:
 	step += 1
 	if reduced:
 		return
-	var moved := false
 	for r: Array in _rats:
 		r[1] = float(r[1]) + PACE
-		moved = true
-	# the run of rats after a purchase leaves when it reaches the chamber
-	for i in range(_rats.size() - 1, -1, -1):
-		var r: Array = _rats[i]
-		if r.size() > 4 and float(r[1]) > float(_len(str(r[0]))):
-			_rats.remove_at(i)
-	if moved:
-		_life.queue_redraw()
-	var busy := false
+	_life.queue_redraw()
+	var busy := step - _focus_at <= LIFT.size()
 	for id: String in _anim:
-		if step - int(_anim[id][0]) <= DIG + LIGHT + SCRATCH + 2:
+		if step - int(_anim[id][0]) <= _anim_len(id) + 1:
 			busy = true
 	for id: String in _refused:
 		if step - int(_refused[id]) <= 4:
@@ -467,38 +485,71 @@ func _rank(id: String) -> int:
 	return Nest.rank(id)
 
 
-## How far the tunnel to `id` is dug, 0..1 (a purchase digs it over DIG drawings).
+## How many drawings a purchase of `id` plays: a first rank's dig, opening and
+## scratching, or a later rank's run and jolt.
+func _anim_len(id: String) -> int:
+	return DIG_F.size() + OPEN + SCRATCH if bool(_anim[id][1]) else RUN + JOLT.size()
+
+
+## Drawings since `id` was bought, or -1 when nothing of its purchase is playing
+## (and always in reduced motion, which cuts straight to the end).
+func _since(id: String) -> int:
+	if reduced or not _anim.has(id):
+		return -1
+	var j := step - int(_anim[id][0])
+	return j if j <= _anim_len(id) + 1 else -1
+
+
+func _first(id: String) -> bool:
+	return _anim.has(id) and bool(_anim[id][1])
+
+
+## How far the tunnel to `id` is dug, 0..1: a first rank cuts it open in DIG_F's steps.
 func _dug(id: String) -> float:
 	if _rank(id) < 1:
 		return 0.0
-	if reduced or not _anim.has(id) or not bool(_anim[id][1]):
+	var j := _since(id)
+	if j < 0 or not _first(id) or j >= DIG_F.size():
 		return 1.0
-	return clampf(float(step - int(_anim[id][0]) + 1) / float(DIG), 0.0, 1.0)
+	return float(DIG_F[j])
 
 
-## How lit the chamber is, 0..1, after the tunnel reaches it.
-func _lit(id: String) -> float:
+## Where the chamber's opening is: -1 while the way in is dug, 0..OPEN-1 the drawings
+## of the earth breaking away, OPEN once it is open.
+func _opening(id: String) -> int:
 	if _rank(id) < 1:
-		return 0.0
-	if reduced or not _anim.has(id) or not bool(_anim[id][1]):
-		return 1.0
-	return clampf(float(step - int(_anim[id][0]) - DIG + 1) / float(LIGHT), 0.0, 1.0)
+		return -1
+	var j := _since(id)
+	if j < 0 or not _first(id):
+		return OPEN
+	return clampi(j - DIG_F.size(), -1, OPEN)
 
 
-## How far a tunnel opened by its parent's purchase is scratched, 0..1.
+## How far a tunnel opened by its parent's first rank is scratched, 0..1.
 func _scratched(id: String) -> float:
 	var p := Nest.parent(id)
-	if p == "" or reduced or not _anim.has(p) or not bool(_anim[p][1]):
+	if p == "":
 		return 1.0
-	return clampf(float(step - int(_anim[p][0]) - DIG - LIGHT + 1) / float(SCRATCH), 0.0, 1.0)
+	var j := _since(p)
+	if j < 0 or not _first(p):
+		return 1.0
+	return clampf(float(j - DIG_F.size() - OPEN + 1) / float(SCRATCH), 0.0, 1.0)
+
+
+## The chambers from `id` back up to the hub: the way to it.
+func _route(id: String) -> Dictionary:
+	var out := {}
+	var at := id
+	var guard := 0
+	while at != "" and Cuts.NODES.has(at) and guard < 12:
+		out[at] = true
+		at = Nest.parent(at)
+		guard += 1
+	return out
 
 
 func _place_rats() -> void:
-	var keep: Array = []
-	for r: Array in _rats:
-		if r.size() > 4:
-			keep.append(r)
-	_rats = keep
+	_rats = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	for i in 3:
@@ -543,87 +594,167 @@ func _channel(pts: PackedVector2Array, f: float, w0: float, salt: int) -> Packed
 func _draw_tunnels() -> void:
 	var t := _tunnels
 	t.draw_colored_polygon(_channel(_shaft, 1.0, 9.0, 3), MenuArt.BONE_COLOR)
+	# the way from the hub to the chamber in focus shows: dug tunnels on it wider and
+	# flecked at their lips, scratched ones cut in bone, locked ones in grey
+	var way := _route(_focus) if _focus != "" else {}
 	var salt := 0
 	for id: String in _paths:
 		salt += 1
 		var pts: PackedVector2Array = _paths[id]
+		var on := way.has(id)
 		var dug := _dug(id)
+		var from := 0.0
 		if dug > 0.0:
-			t.draw_colored_polygon(_channel(pts, dug, 7.5, salt), MenuArt.BONE_COLOR)
-			if dug < 1.0:
+			var w := 9.0 if on else 7.5
+			t.draw_colored_polygon(_channel(pts, dug, w, salt), MenuArt.BONE_COLOR)
+			if dug >= 1.0:
+				# chips in the floor
+				for i in range(3, pts.size() - 3, 5):
+					var p := pts[i] + Vector2(sin(i * 3.1 + salt) * 1.6, 1.6)
+					t.draw_colored_polygon(PackedVector2Array([p + Vector2(-2.2, 0.0), p + Vector2(1.6, -0.9), p + Vector2(2.4, 0.6)]), MenuArt.INK_COLOR)
+				if on:
+					_flecks(pts, w, salt)
 				continue
-			# chips in the floor
-			for i in range(3, pts.size() - 3, 5):
-				var p := pts[i] + Vector2(sin(i * 3.1 + salt) * 1.6, 1.6)
-				t.draw_colored_polygon(PackedVector2Array([p + Vector2(-2.2, 0.0), p + Vector2(1.6, -0.9), p + Vector2(2.4, 0.6)]), MenuArt.INK_COLOR)
-		elif Nest.is_open(id):
+			from = dug
+		if Nest.is_open(id) or dug > 0.0:
 			# scratched out: knife marks along the way, waiting to be dug
-			var f := _scratched(id)
-			var last := int(f * float(pts.size() - 1))
-			var i := 0
-			while i + 2 <= last:
-				var a := pts[i]
-				var b := pts[mini(i + 2, pts.size() - 1)]
-				var nrm := (b - a).normalized().orthogonal()
-				t.draw_colored_polygon(PackedVector2Array([a + nrm * 0.9, b + nrm * 0.5, b - nrm * 0.7, a - nrm * 0.4]), SCRATCH_GREY)
-				i += 3
+			_marks(pts, from, _scratched(id), 3, 2, MenuArt.BONE_COLOR if on else SCRATCH_GREY, 1.15 if on else 0.8)
 		else:
 			# locked: the line the rats will dig, barely there
-			var i := 0
-			while i + 1 < pts.size():
-				var a := pts[i]
-				var b := pts[i + 1]
-				var nrm := (b - a).normalized().orthogonal()
-				t.draw_colored_polygon(PackedVector2Array([a + nrm * 0.7, b + nrm * 0.5, b - nrm * 0.6, a - nrm * 0.5]), FAINT)
-				i += 4
+			_marks(pts, 0.0, 1.0, 3 if on else 4, 1, SCRATCH_GREY if on else FAINT, 0.9 if on else 0.6)
+
+
+## Knife marks along `pts` from share `f0` to `f1`: each `span` points long, one every `every`.
+func _marks(pts: PackedVector2Array, f0: float, f1: float, every: int, span: int, col: Color, w: float) -> void:
+	var n := pts.size()
+	var i := int(f0 * float(n - 1))
+	var last := int(f1 * float(n - 1))
+	while i + span <= last:
+		var a := pts[i]
+		var b := pts[mini(i + span, n - 1)]
+		var nrm := (b - a).normalized().orthogonal()
+		_tunnels.draw_colored_polygon(PackedVector2Array([a + nrm * w * 1.15, b + nrm * w * 0.65, b - nrm * w * 0.9, a - nrm * w * 0.55]), col)
+		i += every
+
+
+## Bone flecks lifted off the lips of a dug tunnel, now one side, now the other.
+func _flecks(pts: PackedVector2Array, w: float, salt: int) -> void:
+	var n := pts.size()
+	var k := 0
+	for i in range(2, n - 3, 3):
+		var a := pts[i]
+		var b := pts[i + 2]
+		var nrm := (b - a).normalized().orthogonal() * (1.0 if k % 2 == 0 else -1.0)
+		var off := w * 0.5 + 2.4 + 0.8 * sin(float(i + salt))
+		var l := 0.7 + 0.3 * absf(sin(float(i * 2 + salt)))
+		var p := a + nrm * off
+		var q := a.lerp(b, l) + nrm * (off + 0.6)
+		_tunnels.draw_colored_polygon(PackedVector2Array([p + nrm * 0.9, q, p - nrm * 0.9]), MenuArt.BONE_COLOR)
+		k += 1
 
 
 func _draw_life() -> void:
 	if not ready_art:
 		return
 	var began := Time.get_ticks_usec()
-	var b := MenuArt.box("climb0")
 	for r: Array in _rats:
 		var id: String = r[0]
-		var pts: PackedVector2Array = _shaft if id == "shaft" else _paths[id]
 		if id != "shaft" and _dug(id) < 1.0:
 			continue
-		var lens: PackedFloat32Array = _lengths[id]
-		var total := lens[lens.size() - 1]
-		var d := float(r[1])
-		var way := int(r[2])
-		var along := 0.0
-		if r.size() > 4:
-			if d < 0.0:
-				continue
-			along = d
-		else:
-			# back and forth along the tunnel, from either end
-			var m := fposmod(d, total * 2.0)
-			var out := m < total
-			along = m if out else total * 2.0 - m
-			way = 1 if out else -1
-			if int(r[2]) < 0:
-				along = total - along
-				way = -way
-		var i := lens.bsearch(along)
-		i = clampi(i, 1, pts.size() - 1)
-		var u := (along - lens[i - 1]) / maxf(0.001, lens[i] - lens[i - 1])
-		var p := pts[i - 1].lerp(pts[i], clampf(u, 0.0, 1.0))
-		var dir := (pts[i] - pts[i - 1]).normalized() * float(way)
+		# back and forth along the tunnel, from either end
+		var total := _len(id)
+		var m := fposmod(float(r[1]), total * 2.0)
+		var out := m < total
+		var along := m if out else total * 2.0 - m
+		var way := 1 if out else -1
+		if int(r[2]) < 0:
+			along = total - along
+			way = -way
 		var f := 0 if reduced else (step + int(r[3])) % 4
-		var flip := dir.x < 0.0
-		var ang := dir.angle() if not flip else (dir * -1.0).angle()
-		_draw_rat(p + Vector2(0.0, 1.5), ang, flip, f, b)
+		_rat_at(id, along, way, "run%d" % f)
+	# the rats at work after a purchase
+	for id: String in _anim:
+		var j := _since(id)
+		if j < 0:
+			continue
+		var total := _len(id)
+		if _first(id):
+			# three rats at the face, the first digging, the earth flung back past them
+			if j >= DIG_F.size():
+				continue
+			var front := float(DIG_F[j]) * total
+			for k in 3:
+				var along := front - 4.0 - float(k) * 13.0
+				if along > 0.0:
+					_rat_at(id, along, 1, ("dig%d" % ((j + k) % 2)) if k == 0 else ("run%d" % ((j + k * 2) % 4)))
+			_chips(id, front, j)
+		elif j < RUN:
+			# a later rank: a run of rats sprinting in
+			for k in 3:
+				var along := total * float(j + 1) / float(RUN) - float(k) * 15.0
+				if along > 0.0:
+					_rat_at(id, minf(along, total - 4.0), 1, "run%d" % ((j + k) % 4))
 	_life.draw_set_transform(Vector2.ZERO)
 	draw_usec = Time.get_ticks_usec() - began
 
 
-## Draws one tunnel rat (menu_cuts climb0-3, 130x130 box, scaled by RAT_S).
-## Kept in one call so redrawn tunnel rats drop in here later.
-func _draw_rat(at: Vector2, ang: float, flip: bool, frame: int, box: Rect2) -> void:
-	_life.draw_set_transform(at, ang, Vector2(-RAT_S if flip else RAT_S, RAT_S))
-	_life.draw_texture_rect(_tex["run%d" % frame], Rect2(box.position - Vector2(50.0, 70.0), box.size), false)
+## Where the first rat on tunnel `id` will be a few drawings on (the film looks at it close).
+func rat_spot(id: String) -> Vector2:
+	for r: Array in _rats:
+		if str(r[0]) != id:
+			continue
+		var total := _len(id)
+		var m := fposmod(float(r[1]) + PACE * 3.0, total * 2.0)
+		var along := m if m < total else total * 2.0 - m
+		if int(r[2]) < 0:
+			along = total - along
+		var at: Array = _on_path(id, along)
+		return at[0]
+	return Cuts.HUB
+
+
+## The point `along` units down tunnel `id` (or the shaft) and the way it runs there.
+func _on_path(id: String, along: float) -> Array:
+	var pts: PackedVector2Array = _shaft if id == "shaft" else _paths[id]
+	var lens: PackedFloat32Array = _lengths[id]
+	var i := clampi(lens.bsearch(along), 1, pts.size() - 1)
+	var u := (along - lens[i - 1]) / maxf(0.001, lens[i] - lens[i - 1])
+	return [pts[i - 1].lerp(pts[i], clampf(u, 0.0, 1.0)), (pts[i] - pts[i - 1]).normalized()]
+
+
+## Draws one tunnel rat (trun0-3 or tdig0-1, 100 units rump to nose, scaled by RAT_S)
+## `along` units down tunnel `id`, facing in (`way` 1) or out (-1).
+func _rat_at(id: String, along: float, way: int, key: String) -> void:
+	var at: Array = _on_path(id, along)
+	var p: Vector2 = at[0]
+	var dir: Vector2 = at[1]
+	dir *= float(way)
+	var flip := dir.x < 0.0
+	var ang := dir.angle() if not flip else (dir * -1.0).angle()
+	var b := Art.box("trun0")
+	_life.draw_set_transform(p, ang, Vector2(-RAT_S if flip else RAT_S, RAT_S))
+	_life.draw_texture_rect(_tex[key], Rect2(b.position + RAT_AT, b.size), false)
+
+
+## Earth flung back from the digging face: black crumbs over the dug floor, bone ones
+## over the dark earth, never in the same places twice.
+func _chips(id: String, front: float, j: int) -> void:
+	var at: Array = _on_path(id, front)
+	var p: Vector2 = at[0]
+	var dir: Vector2 = at[1]
+	var nrm := dir.orthogonal()
+	if nrm.y > 0.0:
+		nrm = -nrm
+	_life.draw_set_transform(Vector2.ZERO)
+	for k in 6:
+		var h := float(j * 7 + k * 13 + id.length())
+		var back := 2.0 + float(k) * 3.0 + 2.0 * sin(h)
+		var up := (2.5 + 6.0 * absf(sin(h * 1.7))) * (1.0 if k % 3 != 2 else -0.7)
+		var q := p - dir * back + nrm * up
+		var r := 1.9 + 1.4 * absf(sin(h * 2.3))
+		var a := h * 0.9
+		var tri := PackedVector2Array([q + Vector2(cos(a), sin(a)) * r, q + Vector2(cos(a + 2.3), sin(a + 2.3)) * r * 0.8, q + Vector2(cos(a + 4.1), sin(a + 4.1)) * r * 0.9])
+		_life.draw_colored_polygon(tri, MenuArt.BONE_COLOR if absf(up) > 3.4 else MenuArt.INK_COLOR)
 
 
 ## A chamber's hollow: ragged, a little wider than tall, never the same twice.
@@ -670,7 +801,8 @@ func _draw_rooms() -> void:
 	# the Lead Rat's chamber
 	var hb := Art.box("hub")
 	rm.draw_texture_rect(_tex["hub"], hb, false)
-	var ib := Art.box("i_health")
+	var ib := Art.box("i_might")
+	var lift_k := LIFT.size() - 1 if reduced else clampi(step - _focus_at, 0, LIFT.size() - 1)
 	var salt := 0
 	for id: String in Cuts.NODES:
 		salt += 3
@@ -681,20 +813,26 @@ func _draw_rooms() -> void:
 		var open := Nest.is_open(id)
 		var price := Nest.cost(id)
 		var afford := price >= 0 and wallet >= price
+		var hover := id == _focus
+		var o := _opening(id)
+		var j := _since(id)
+		var first := _first(id)
 		var s := 1.0
-		if _anim.has(id) and not reduced:
-			var j := step - int(_anim[id][0]) - (DIG if bool(_anim[id][1]) else 0)
-			if j >= 0 and j < JOLT.size():
-				s = JOLT[j]
+		if j >= RUN and not first and j - RUN < JOLT.size():
+			s = float(JOLT[j - RUN])
+		elif o == 0:
+			s = 1.05
 		if _refused.has(id) and step - int(_refused[id]) <= 3 and not reduced:
 			c.x += [3.0, -3.0, 2.0, -1.0][step - int(_refused[id])]
+		if hover:
+			# in focus it lifts, a drawing at a time, and holds
+			s *= float(LIFT[lift_k])
+			c.y -= 1.2 * float(lift_k + 1)
 		var R := Cuts.NODE_R * s
-		var lit := _lit(id)
 		var dim := 3
-		if lit > 0.0:
-			# dug out and lit: the hollow in bone, its floor shadowed by the knife
-			var hollow := _blob(c, R * (0.45 + 0.55 * lit), salt)
-			rm.draw_colored_polygon(hollow, MenuArt.BONE_COLOR)
+		if r > 0 and o >= 1:
+			# dug out: the hollow in bone, its floor shadowed by the knife
+			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.BONE_COLOR)
 			for k in 2:
 				var y := c.y + R * (0.6 + 0.17 * k)
 				var half_w := sqrt(maxf(0.0, 1.0 - pow((y - c.y) / (R * 0.94), 2.0))) * R * 0.72
@@ -703,52 +841,109 @@ func _draw_rooms() -> void:
 					var x1 := c.x + half_w - 2.0
 					var th := 1.0 + 0.7 * k
 					rm.draw_colored_polygon(PackedVector2Array([Vector2(x0, y), Vector2(lerpf(x0, x1, 0.4), y - th * 0.6), Vector2(x1, y - th * 0.2), Vector2(x1 - 3.0, y + th), Vector2(x0 + 4.0, y + th * 0.7)]), MenuArt.INK_COLOR)
-			dim = 0 if lit >= 1.0 else 1
-		elif open and _scratched(id) >= 1.0:
+			dim = 0
+			if hover:
+				# its knife edge: a broken bone ring cut round the hollow
+				_rim(c, R + 5.5, 2.2, salt + 5, MenuArt.BONE_COLOR)
+		elif r > 0 or (open and _scratched(id) >= 1.0):
+			# waiting (or being dug to): a dark hollow ringed in bone, in grey when too dear;
+			# in focus the ring cuts wider, the grey goes to bone, the icon a tone up
+			var lit := r > 0 or afford
 			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.INK_COLOR)
-			_rim(c, R, 3.4, salt, MenuArt.BONE_COLOR if afford else SCRATCH_GREY)
-			dim = 1 if afford else 2
+			var col := MenuArt.BONE_COLOR if lit else (DIM_BONE if hover else SCRATCH_GREY)
+			_rim(c, R, 5.0 if hover and lit else 3.4, salt, col)
+			dim = 1 if lit else 2
+			if hover:
+				dim -= 1
+		elif hover:
+			# locked: where the hollow will be, a grey edge; the icon a tone up
+			_rim(c, R * 0.92, 1.8, salt + 5, SCRATCH_GREY)
+			dim = 2
 		var key := _icon(id)
 		var isz := ICON_S * s * (0.86 if dim == 3 else 1.0)
+		if o >= 2 and o < OPEN:
+			isz *= float(POP[o - 2])
 		rm.draw_set_transform(c - Vector2(50.0, 50.0) * isz + Vector2(0.0, -2.0), 0.0, Vector2(isz, isz))
 		rm.draw_texture_rect(_tex["%s@%d" % [key, dim]], ib, false)
 		rm.draw_set_transform(Vector2.ZERO)
+		if o == 0:
+			_cracks(c, R, salt)
+		elif o >= 1 and o < OPEN - 1:
+			_chunks(c, R, salt, o)
 		# the ranks: a tally cut for each, red when held; the next one blinks in bone
-		# when the Bones will pay for it
+		# when the Bones will pay for it; the one just bought cut long
+		var fresh := (first and o >= OPEN - 2 and o < OPEN) or (not first and j >= RUN and j < RUN + 2)
 		if open or r > 0:
 			for i in top:
 				var tx := c.x - float(top - 1) * 6.0 + float(i) * 12.0 + (0.8 if i % 2 == 0 else -0.6)
 				var ty := c.y + Cuts.NODE_R + 7.0
 				var col := TALLY_OFF
+				var lh := 13.0
 				if i < r:
 					col = MenuArt.RED_COLOR
+					if fresh and i == r - 1:
+						ty -= 2.0
+						lh = 17.0
 				elif i == r and afford and (reduced or (step / 6) % 2 == 0):
 					col = MenuArt.BONE_COLOR
-				rm.draw_colored_polygon(PackedVector2Array([Vector2(tx - 1.8, ty), Vector2(tx + 2.2, ty - 0.6), Vector2(tx + 1.0, ty + 13.0), Vector2(tx - 1.6, ty + 12.4)]), col)
+				rm.draw_colored_polygon(PackedVector2Array([Vector2(tx - 1.8, ty), Vector2(tx + 2.2, ty - 0.6), Vector2(tx + 1.0, ty + lh), Vector2(tx - 1.6, ty + lh - 0.6)]), col)
 		# the claw at the chamber in focus
-		if id == _focus:
+		if hover:
 			var at := c + Vector2(-R - 22.0, -R - 2.0)
-			for j in 3:
-				var a := at + Vector2(j * 6.5, j * 1.4)
+			for q in 3:
+				var a := at + Vector2(q * 6.5, q * 1.4)
 				var b := a + Vector2(12.0, 17.0)
-				var nrm := (b - a).normalized().orthogonal() * (1.8 - j * 0.3)
+				var nrm := (b - a).normalized().orthogonal() * (1.8 - q * 0.3)
 				rm.draw_colored_polygon(PackedVector2Array([a - nrm * 0.3, a + nrm, b]), MenuArt.RED_COLOR)
 
 
-## Each boost's icon: the old chambers' icons stand in until its own is cut as
-## i_<id> (STATS.md, Art needed); then its entry here goes.
-const ICONS := {
-	"might": "i_bite", "area": "i_quiet", "duration": "i_stores", "cooldown": "i_move", "amount": "i_litter",
-	"max_health": "i_health", "armour": "i_hide", "recovery": "i_feed", "move_speed": "i_speed",
-	"magnet": "i_reach", "growth": "i_blight", "greed": "i_bones",
-	"reroll": "i_reroll", "banish": "i_banish", "skip": "i_drop", "luck": "i_luck",
-	"curse": "i_unlock", "revival": "i_start",
-}
+## A new chamber's first opening drawing: the earth over it cracks, bone splitting out
+## from the middle.
+func _cracks(c: Vector2, R: float, salt: int) -> void:
+	for k in 5:
+		var a := float(k) * TAU / 5.0 + 0.4 * sin(float(salt + k))
+		var d := Vector2(cos(a) * 1.06, sin(a) * 0.94)
+		var nrm := d.orthogonal()
+		var p0 := c + d * R * 0.1
+		var p1 := c + d * R * 0.5 + nrm * R * 0.09 * sin(float(salt * 3 + k))
+		var p2 := c + d * R * 0.98
+		var w := 2.4 - 0.25 * float(k % 3)
+		_rooms.draw_colored_polygon(PackedVector2Array([p0, p1 + nrm * w, p2, p1 - nrm * w * 0.6]), MenuArt.BONE_COLOR)
 
 
-## The icon a chamber shows: its stand-in while it has one, else its own.
+## The earth over a new chamber breaking away in five wedges between the cracks: lying
+## split over the bone (drawing 1), then thrown out and falling, bone-edged over the dark.
+func _chunks(c: Vector2, R: float, salt: int, o: int) -> void:
+	for k in 5:
+		if o >= 4 and k % 2 == 1:
+			continue
+		var a0 := float(k) * TAU / 5.0 + 0.4 * sin(float(salt + k)) + 0.09
+		var a1 := float(k + 1) * TAU / 5.0 + 0.4 * sin(float(salt + k + 1)) - 0.09
+		var mid := (a0 + a1) * 0.5
+		var dir := Vector2(cos(mid), sin(mid))
+		var wedge := PackedVector2Array([c + dir * R * 0.08])
+		for q in 6:
+			var a := lerpf(a0, a1, float(q) / 5.0)
+			var kk := 1.0 + 0.07 * sin(a * 3.0 + salt) + 0.05 * sin(a * 5.0 + salt * 1.7)
+			wedge.append(c + Vector2(cos(a) * 1.06, sin(a) * 0.94) * R * 0.96 * kk)
+		var centre := c + dir * R * 0.55
+		var off := dir * R * float(CHUNK_OUT[o]) + Vector2(0.0, float(CHUNK_DROP[o]))
+		var spin := float(o - 1) * 0.35 * (1.0 if k % 2 == 0 else -1.0)
+		var sc := float(CHUNK_S[o])
+		var ink := PackedVector2Array()
+		var edge := PackedVector2Array()
+		for v: Vector2 in wedge:
+			var rel := (v - centre).rotated(spin) * sc
+			ink.append(centre + off + rel)
+			edge.append(centre + off + rel * 1.16 + Vector2(-0.6, -0.8))
+		if o >= 2:
+			_rooms.draw_colored_polygon(edge, MenuArt.BONE_COLOR)
+		_rooms.draw_colored_polygon(ink, MenuArt.INK_COLOR)
+
+
+## The icon a chamber shows (nest_cuts.gd's i_<id>).
 func _icon(id: String) -> String:
-	return str(ICONS.get(id, "i_" + id))
+	return "i_" + id
 
 
 ## The mark beside the Bones held (nest.gd's words).

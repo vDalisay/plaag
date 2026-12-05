@@ -75,6 +75,7 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Trebuchet | `siege_engine.gd`, `trebuchet_meshes.gd` | 12 drawings a throw: mallet, slow start, whip past upright, overshoot, two small returns. Wound in nine notches, each slipping back a little; rolled in with a heave of 1.25 s and a rest of 0.25 s. Falls in three heard blows: box 0.5 s, arm 1.05, trestle 1.5 with a short hitstop, and the wheels roll off last. At most 0.5 rad off side-on or the arm stops reading. |
 | Bosses | `boss_dress.gd` | Two signs each: silhouette (tall cloak, broad sack) and where the red sits (thin lining, one big mass). Wind-up held, strike on one frame, then the hit. |
 | Doors | `crowd*.gd` | A person is inside, on the sill or out, never sliding through a wall. The sill pose is held long enough to read. |
+| The Nest's purchases | `nest_page.gd`, `nest2/src/icons.py` | First rank, 17 drawings (1.4 s): three rats cut the tunnel open from the parent in 8 stepped lengths, the first rat digging, earth flung back (bone over the dark, black over the floor); the earth over the chamber cracks (1), lies split over the bone (1), is thrown and falls in three, and the icon settles at 1.18, 0.94, 1.02, 1.0; then the new tunnels are scratched in 3. A later rank: a run of rats in over 5, a jolt over 3, the new tally cut long. Focus lifts a chamber over two drawings (1.04, 1.08) and shows the way to it from the hub. Reduced motion: the end state at once. |
 
 ## Making a figure for the street
 

@@ -166,6 +166,8 @@ These sit inside the bot's noise. Some long runs report FAIL only because of hor
 
 ## Art needed (for Opus; not drawn here)
 
+**Done in the NEST ART lane (branch `nest-art`, ART.md):** all 18 icons are cut in `src/icons.py`, and the ground is re-cut for the 18 chambers. The stand-ins below are gone.
+
 These are 18 Nest icons, one per boost. Each sits in the chamber's 120-unit icon box, in the Nest's icon language: a woodcut in bone on black, with red only for blood, heat or the one thing that changed.
 
 | Boost | Stand-in now | What to draw |

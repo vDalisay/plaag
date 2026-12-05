@@ -12,10 +12,13 @@ ground   the uncut earth under the street: cobbles in section on top, strata kni
          (the chambers and the tunnels are drawn on them at runtime, by state)
 hub      the Lead Rat's chamber under the shaft: a bone hollow, the crowned rat on
          a seat of skulls
-i_<id>   the icon of each upgrade (weapons and forms one a rank), round (50, 50)
+i_<id>   the icon of each of the eighteen boosts (cut in icons.py), round (50, 50)
+trun0-3  the tunnel rats' gallop, tdig0-1 their dig (icons.py), rump at x = 0 and
+         nose at x = 100
 
-NODES gives every upgrade its place and its parent (the prerequisite); PATHS the
-tunnel from the parent (or the hub) to it, as points."""
+NODES gives every boost its place and its parent (the prerequisite); PATHS the
+tunnel from the parent (or the hub) to it, as points. Five branches, left to right:
+the Larder (3), the Brood (5), the Throne (4), the Bone Heap (4), the Ossuary (2)."""
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'picker', 'src'))
@@ -27,6 +30,8 @@ import kit
 import rats as R_
 import things as T_
 import deep as D_
+sys.path.insert(0, HERE)
+import icons as I_
 
 ART = {}
 TW, TH = 880.0, 720.0
@@ -37,12 +42,20 @@ NODE_R = 31.0
 
 # id: (x, y, parent ("" = the hub))
 NODES = {
-    'start': (-352, 262, ''), 'litter': (-398, 384, 'start'), 'growth': (-316, 392, 'start'), 'hide': (-328, 514, 'growth'),
-    'reach': (-174, 258, ''), 'feed': (-216, 380, 'reach'), 'blight': (-132, 390, 'reach'), 'stores': (-222, 502, 'feed'), 'pups_feed': (-204, 624, 'stores'),
-    'health': (4, 254, ''), 'speed': (-42, 374, 'health'), 'bite': (46, 382, 'health'), 'move': (-50, 500, 'speed'), 'quiet': (40, 508, 'bite'),
-    'reroll': (178, 262, ''), 'banish': (134, 386, 'reroll'), 'drop': (222, 378, 'reroll'), 'luck': (128, 506, 'banish'), 'bones': (216, 500, 'drop'),
-    'unlock': (350, 258, ''), 'weapons': (384, 378, 'unlock'), 'forms': (338, 498, 'weapons'), 'gift': (376, 620, 'forms'),
+    # the Larder: Magnet, then Growth and Greed (its root high, so its tunnel runs over Might)
+    'magnet': (-366, 232, ''), 'growth': (-416, 352, 'magnet'), 'greed': (-318, 372, 'magnet'),
+    # the Brood: Might, then Area and Duration; Area, Cooldown, Amount down the deep end
+    'might': (-186, 300, ''), 'area': (-236, 420, 'might'), 'duration': (-120, 424, 'might'),
+    'cooldown': (-214, 540, 'area'), 'amount': (-248, 652, 'cooldown'),
+    # the Throne: Max Health, then Move Speed; Armour, then Recovery
+    'max_health': (2, 278, ''), 'move_speed': (-30, 402, 'max_health'), 'armour': (64, 406, 'max_health'), 'recovery': (40, 530, 'armour'),
+    # the Bone Heap: Reroll, then Banish and Skip; Banish, then Luck
+    'reroll': (188, 266, ''), 'banish': (156, 392, 'reroll'), 'skip': (250, 392, 'reroll'), 'luck': (140, 516, 'banish'),
+    # the Ossuary: Curse, then Revival
+    'curse': (364, 240, ''), 'revival': (390, 380, 'curse'),
 }
+# A tunnel's middle lifted this many units (the long root tunnels clear the chambers under them).
+LIFT = {'magnet': 14.0, 'curse': 40.0, 'reroll': 6.0}
 
 
 def clip(v, a=0.0, b=1.0):
@@ -69,8 +82,9 @@ def mot(name, x=50, y=50, s=1.0, rot=0, fl=False):
 
 
 # ------------------------------------------------------------------ the paths
-def tunnel_points(a, b, seed):
-    """From a to b, sagging and wandering a little, as rats dig: points every ~6 units."""
+def tunnel_points(a, b, seed, lift=None):
+    """From a to b, sagging and wandering a little, as rats dig: points every ~6 units.
+    `lift` replaces the random bend: the middle raised that many units."""
     reseed(seed)
     ax, ay = a
     bx, by = b
@@ -78,8 +92,10 @@ def tunnel_points(a, b, seed):
     dx, dy = bx - ax, by - ay
     L = math.hypot(dx, dy)
     nx, ny = -dy / L, dx / L
-    bend = R.uniform(-.16, .16) * L
+    bend = R.uniform(-.12, .12) * L
     c = (mx + nx * bend, my + ny * bend + L * .06)
+    if lift is not None:
+        c = (mx, my + L * .06 - lift)
     pts = []
     n = max(6, int(L / 6))
     ph = R.uniform(0, 6)
@@ -103,7 +119,7 @@ PATHS = {}
 for _i, _id in enumerate(NODES):
     a = start_of(_id)
     b = NODES[_id][:2]
-    PATHS[_id] = tunnel_points(a, b, 700 + _i)
+    PATHS[_id] = tunnel_points(a, b, 700 + _i, LIFT.get(_id))
 SHAFT = tunnel_points((26, STREET - 4), (HUB[0] + 6, HUB[1] - HUB_R + 6), 690)
 
 
@@ -288,98 +304,32 @@ def hub():
 
 
 # ------------------------------------------------------------------ the icons
-def leaf_layers(seed, torn=0.0, burn=-1):
-    reseed(seed)
-    w, h = 44, 66
-    pts = []
-    for i in range(9):
-        pts.append((28 + w * i / 8 + R.uniform(-1, 1), 17 + R.uniform(-1.6, 1.6)))
-    for i in range(1, 13):
-        pts.append((28 + w + R.uniform(-1.6, 1.6), 17 + h * i / 12))
-    for i in range(1, 9):
-        pts.append((28 + w - w * i / 8 + R.uniform(-1, 1), 17 + h + R.uniform(-1.6, 1.6)))
-    for i in range(1, 12):
-        pts.append((28 + R.uniform(-1.6, 1.6), 17 + h - h * i / 12))
-    card = poly(pts)
-    win = card.buffer(-6, join_style=2)
-    marks = G((40, 40, 48, 64, 2.2, 1), (47, 38, 55, 62, 2.4, 1), (54, 38, 62, 60, 2.2, 1))
-    L = [('k', card.buffer(1.4)), ('b', card), ('k', win), ('r', marks)]
-    if torn:
-        cut = poly([(0, 0), (100, 0), (100, 44), (76, 48), (66, 42), (56, 52), (46, 46), (36, 54), (24, 50), (0, 52)])
-        top = [(r, M(g.intersection(cut), rot=-torn * 14, o=(30, 50), dx=-torn * 4, dy=-torn * 6)) for r, g in L]
-        bot = [(r, M(g.difference(cut), rot=torn * 10, o=(70, 50), dx=torn * 3, dy=torn * 4)) for r, g in L]
-        L = top + bot
-    if burn >= 0:
-        reseed(seed + 7 + burn)
-        line = 58 + R.uniform(-2, 2)
-        char = poly([(x, line + R.uniform(-5, 5)) for x in range(20, 84, 6)] + [(84, 110), (20, 110)])
-        L = [(r, g.difference(char)) for r, g in L]
-        flames = []
-        for x in range(30, 74, 8):
-            hh = R.uniform(10, 22)
-            flames.append(S((x - 4, line + 4, 'c'), (x - 3, line - hh * .5), (x + R.uniform(-2, 2), line - hh, 'c'), (x + 3, line - hh * .4), (x + 4, line + 4, 'c')))
-        L += [('k', U(*flames).buffer(1.4)), ('r', U(*flames))]
-    return L
-
-
-def stake():
-    return [('k', taper([(50, 100), (50, 46)], 6, 4.4))] + [('b', G((49, 96, 49, 56, 1.4)))] + mot('skull', 50, 34, .5)
-
-
-# what each upgrade gives, shown plainly: [(motif, x, y, scale, degrees, flipped)]
-ICONS = {
-    'health': [('pelt', 50, 52, .98)],
-    'speed': [('speed', 20, 52, .62), ('rat_run', 58, 52, .9)],
-    'bite': [('incisors', 50, 50, 1.0)],
-    'quiet': [('moon', 30, 28, .5), ('claw_marks', 58, 60, .82)],
-    'move': [('fork', 50, 50, .96)],
-    'start': [('rat_rear', 34, 52, .78), ('rat_rear', 68, 54, .78, 0, True)],
-    'litter': [('pup', 28, 60, .58, -6), ('pup', 72, 58, .6, 8, True), ('pup', 50, 72, .64)],
-    'growth': [('pup', 24, 70, .44), ('speed', 44, 62, .36), ('rat_rear', 68, 50, .86, 0, True)],
-    'hide': [('shield', 50, 52, .96), ('rat_head', 50, 54, .5)],
-    'feed': [('corpse', 50, 66, .82), ('rat_top', 28, 34, .62, -30), ('rat_top', 74, 36, .62, 34)],
-    'pups_feed': [('bone', 52, 76, .62, 84), ('pup', 46, 46, .72)],
-    'stores': [('bundle', 50, 70, .8), ('pup', 70, 34, .46, 0, True), ('pup', 32, 34, .46)],
-    'reach': [('snout', 36, 48, .82), ('scrap', 78, 56, .46)],
-    'blight': [('bubo', 50, 50, .98)],
-    'bones': [('cart', 50, 58, .96), ('bone', 40, 30, .36, -20), ('bone', 60, 28, .34, 30)],
-    'drop': None,       # the stake with a skull on it
-    'reroll': None,     # a torn leaf
-    'banish': None,     # a burnt leaf
-    'luck': [('pilgrim', 50, 50, .9)],
-    'unlock': [('skull', 50, 60, .74), ('crown', 50, 26, .56)],
-    'weapons0': [('sores', 50, 50, .9)],
-    'weapons1': [('tentacle', 52, 36, .86), ('tentacle', 22, 48, .46, -14, True), ('wellhead', 50, 78, .62)],
-    'weapons2': [('speed', 22, 30, .5), ('rat_run', 46, 22, .5), ('rat_run', 58, 50, .62), ('rat_run', 46, 80, .5)],
-    'forms0': [('bell', 50, 46, 1.0), ('bundle', 8, 92, .4, 140), ('bundle', 50, 94, .42, 90), ('bundle', 92, 92, .4, 40)],
-    'forms1': [('ring', 50, 50, 1.2), ('bone', 50, 32, .52, -45), ('bone', 64, 58, .44, 75)],
-    'forms2': [('ship', 50, 54, .94)],
-    'gift': [('hand4', 50, 50, .9)],
-    'bonemark': [('bone', 50, 50, 1.0, -30)],
-}
-
-
-def icon(key):
-    if key == 'drop':
-        return stake()
-    if key == 'reroll':
-        return leaf_layers(930, 1.0)
-    if key == 'banish':
-        return leaf_layers(931, 0, 1)
-    out = []
-    for e in ICONS[key]:
-        n, x, y, s = e[:4]
-        rot = e[4] if len(e) > 4 else 0
-        fl = e[5] if len(e) > 5 else False
-        out += mot(n, x, y, s, -rot, fl)
-    return out
-
-
-for _k in ICONS:
-    def _mk(k=_k):
-        return icon(k)
+# One a boost, cut in icons.py; the bone mark beside the Bones held; the tunnel rats.
+for _k, _f in I_.ICONS.items():
+    def _mk(f=_f):
+        return f()
     _mk.__name__ = 'i_' + _k
     piece([-10, -10, 120, 120], True)(_mk)
+
+
+@piece([-10, -10, 120, 120], True)
+def i_bonemark():
+    return mot('bone', 50, 50, 1.0, 30)
+
+
+# The tunnel rats, the Colony Adult's build in profile: four drawings of the gallop and
+# two of the dig. Rump at x = 0, nose at x = 100, the belly on y = 0.
+RAT_BOX = [-112, -70, 232, 128]
+for _k, _p in enumerate(I_.GALLOP):
+    def _mk(p=_p, k=_k):
+        return I_.tunnel_rat(p, 41 + k)
+    _mk.__name__ = 'trun%d' % _k
+    piece(RAT_BOX, True)(_mk)
+for _k, _p in enumerate(I_.DIG):
+    def _mk(p=_p, k=_k):
+        return I_.tunnel_rat(p, 51 + k)
+    _mk.__name__ = 'tdig%d' % _k
+    piece(RAT_BOX, True)(_mk)
 
 
 # ------------------------------------------------------------------ export
@@ -435,7 +385,7 @@ def sheet(out):
     from draw import render, sheet as sh
     cells = []
     for name in ART:
-        if not name.startswith('i_') and name != 'hub':
+        if not name.startswith(('i_', 'trun', 'tdig')) and name != 'hub':
             continue
         box, layers = build(name)
         for dim in ([0, 1, 3] if name.startswith('i_') else [0]):
