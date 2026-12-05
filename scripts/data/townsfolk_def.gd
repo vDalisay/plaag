@@ -12,4 +12,5 @@ extends Resource
 @export var tier := 0                  # 0 weak … 3 strong; Vigilance favours higher tiers
 @export var base_weight := 1.0         # spawn weight before Vigilance
 @export var always_fight := false      # Guards: attack whatever their Fear
+@export var never_fight := false       # Non-combatants: never attack, flee sooner and faster
 @export var gain_multiplier := 1.0     # Infection gain

@@ -14,6 +14,7 @@ var second := 0.0
 var ticks := 0
 var last_dead := 0
 var carrion_deaths := 0
+var _human_births := 0.0
 var surge := false
 var areas: Array[Dictionary] = []
 var bite_counter := 0
@@ -24,6 +25,9 @@ var flung_left := 0.0
 const AREA_CAP := 64
 ## Areas that take effect in one physics frame; the rest wait for the next.
 const AREA_STEP := 6
+## High-reward kills: each person pays more Blight and births than Prey.
+const HUMAN_BLIGHT := 2.0
+const HUMAN_BIRTH := 0.5
 ## The Nest's boosts for this Run (nest_upgrades.gd), each exactly neutral at rank 0:
 ## damage and Infection, weapon and Miasma radii, weapon cooldowns, how long what the
 ## weapons leave lasts, and one more of each counted thing.
@@ -171,11 +175,15 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 		return
 	var delta_dead := director.dead_count - last_dead
 	last_dead = director.dead_count
-	round_node.motes.drop(pos, float(delta_dead))
+	round_node.motes.drop(pos, float(delta_dead) * HUMAN_BLIGHT)
 	round_node.finds.on_death(pos, delta_dead)
 	lead.fed_or_killed()
 	round_node.chain.add()
 	arms.on_death(pos)
+	_human_births += float(delta_dead) * HUMAN_BIRTH
+	while _human_births >= 1.0:
+		_human_births -= 1.0
+		birth(1, pos)
 	birth(int(amount("death_pups")), pos)
 	if amount("carrion_tide"):
 		carrion_deaths += 1

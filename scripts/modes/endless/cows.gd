@@ -6,8 +6,10 @@ const FALL := 1.15
 const EVERY := 9.0
 const HEIGHT := 34.0
 const RADIUS := 4.6
-const LYING := 14.0
+const LYING := 24.0
 const CAP := 14
+const MEALS := 6
+const LEAD_DAMAGE := 0.5
 
 var arms: Node
 var cows: Array[Dictionary] = []
@@ -39,7 +41,18 @@ func tick(delta: float) -> void:
 			_land(cow)
 		if cow.t < FALL and cow.zone:
 			cow.zone.danger_time_left = FALL - float(cow.t)
+		var meal := cow.get("meal") as Node3D
+		if meal != null:
+			if int(meal.get("generation")) != int(cow.get("generation", -1)) or int(meal.get("meals_left")) <= 0:
+				cow.t = maxf(float(cow.t), FALL + LYING - 0.65)
+				cow.meal = null
+			else:
+				meal.age += delta
 		if cow.t > FALL + LYING:
+			if meal != null and int(meal.get("generation")) == int(cow.get("generation", -1)) and int(meal.get("meals_left")) > 0:
+				meal.meals_left = 0
+				meal.eaten = true
+				meal.remove_from_group("corpses")
 			cows.remove_at(i)
 			continue
 		if arms.figures:
@@ -69,7 +82,7 @@ func _drop(later: float) -> void:
 func _land(cow: Dictionary) -> void:
 	var at: Vector3 = cow.at
 	if arms.lead.position.distance_to(at) < RADIUS * 0.5:
-		arms.lead.hit(1.0, at, "Siege Cow")
+		arms.lead.hit(LEAD_DAMAGE, at, "Siege Cow")
 	cow.zone.retire()
 	cow.zone = null
 	var wide: float = RADIUS * arms.reach()
@@ -94,19 +107,33 @@ func _land(cow: Dictionary) -> void:
 			arms.InkEffects.mark(arms.get_tree(), &"blood", at + out, k * 2.1, 0.5 + 0.13 * (k % 3), 16.0)
 		GameFeel.shake_camera(arms.get_tree(), 0.34 + 0.004 * struck)
 		GameFeel.hitstop(arms.get_tree(), 0.05, 0.2, 1)
-	var meal: Node3D
+	var meal: Node3D = null
+	var oldest: Node3D = null
 	for old in _meals:
-		if old.meals_left <= 0:
+		if int(old.get("meals_left")) <= 0:
 			meal = old
-	if meal == null and _meals.size() < 4:
+			break
+		if oldest == null or float(old.get("age")) > float(oldest.get("age")):
+			oldest = old
+	if meal == null and _meals.size() < CAP:
 		meal = preload("res://scripts/modes/endless/prey.gd").Meal.new()
 		arms.add_child(meal)
 		_meals.append(meal)
+	elif meal == null:
+		meal = oldest
 	if meal:
-		meal.max_meals = 6
-		meal.meals_left = 6
-		meal.position = at
-		meal.add_to_group("corpses")
+		var flat: Vector2 = arms.scene._colony.nav.resolve_xy(Vector2(at.x, at.z))
+		meal.generation += 1
+		meal.max_meals = MEALS
+		meal.meals_left = MEALS
+		meal.eaten = false
+		meal.age = 0.0
+		meal.kind = "cow"
+		meal.position = Vector3(flat.x, 0.0, flat.y)
+		if not meal.is_in_group("corpses"):
+			meal.add_to_group("corpses")
+		cow["meal"] = meal
+		cow["generation"] = meal.generation
 
 
 func _draw(cow: Dictionary) -> void:

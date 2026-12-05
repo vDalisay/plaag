@@ -7,6 +7,9 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const AT_DOORS := 14            # on their way in at once
 const INSIDE := 60              # hidden at once
 const SEEK_REACH := 11.0
+const FLEEING_SEEK_REACH := 14.0
+const SHELTER_SPEED := 3.9
+const FLEEING_SHELTER_SPEED := 4.4
 const IN_TIME := 0.42
 const PEEK_TIME := 0.75
 const OUT_TIME := 0.5
@@ -78,10 +81,12 @@ func _look() -> void:
 func seek(p: Person) -> bool:
 	if _heading_in >= AT_DOORS or inside.size() >= INSIDE or p.hostile() or p.infection.value > 55.0:
 		return false
-	if fposmod(p.seed_value * 7.3, 1.0) > 0.55:
+	var fleeing := p.fleeing_role()
+	if fposmod(p.seed_value * 7.3, 1.0) > (0.72 if fleeing else 0.55):
 		return false
+	var reach := FLEEING_SEEK_REACH if fleeing else SEEK_REACH
 	var best: House = null
-	var best_score := SEEK_REACH
+	var best_score := reach
 	var danger: Vector3 = crowd.minds.threat
 	for house in _houses:
 		if not is_instance_valid(house) or house.fallen or house.is_barred():
@@ -90,7 +95,7 @@ func seek(p: Person) -> bool:
 		var far := at.distance_to(p.position)
 		# They must be there well before the rats, and not run through them.
 		var theirs := at.distance_to(danger)
-		if far > SEEK_REACH or theirs < far * 0.9 + 1.5:
+		if far > reach or theirs < far * 0.9 + 1.5:
 			continue
 		if (at - p.position).dot(danger - p.position) > 0.35 * far * danger.distance_to(p.position):
 			continue
@@ -130,13 +135,15 @@ func approach(p: Person, slow: float) -> void:
 		p.door.open_door(IN_TIME + 0.15)
 		_crossing.append(p)
 		return
-	p.velocity = crowd.minds.steer(p, at, 3.9 * slow) if far > 1.0 else (at - p.position).normalized() * 3.0
+	var pace := FLEEING_SHELTER_SPEED if p.fleeing_role() else SHELTER_SPEED
+	p.velocity = crowd.minds.steer(p, at, pace * slow) if far > 1.0 else (at - p.position).normalized() * 3.0
 
 
 func _give_up(p: Person) -> void:
 	p.door = null
 	p.state = Person.PANIC
 	p.wait = 0.0
+	p.flee_wait = 0.0
 	p.seed_value += 0.11            # another time they may try another door
 
 
@@ -184,9 +191,13 @@ func _cross(p: Person, i: int) -> void:
 	p.door = null
 	p.spot = out + house.door_normal * 1.5
 	p.velocity = house.door_normal * 1.2
-	p.wait = 0.8
+	if p.fleeing_role():
+		p.flee_wait = 0.8
+		p.wait = 0.0
+	else:
+		p.wait = 0.8
 	p.state = Person.MILL
-	if p.prop != "":
+	if p.prop != "" and not p.fleeing_role():
 		crowd.minds.arm(p)
 
 
@@ -208,7 +219,7 @@ func _peek(p: Person, i: int) -> void:
 	p.inward = false
 	p.state = Person.STEP
 	p.wait = PEEK_TIME + OUT_TIME
-	if p.prop == "" and crowd.scene.director.elapsed > 90.0 and crowd.hostiles < crowd.hostile_cap() and crowd.dice.randf() < 0.3:
+	if p.prop == "" and not p.fleeing_role() and crowd.scene.director.elapsed > 90.0 and crowd.hostiles < crowd.hostile_cap() and crowd.dice.randf() < 0.3:
 		p.prop = "fork"
 	house.open_door(PEEK_TIME + OUT_TIME + 0.1)
 	crowd.bring_back(p)

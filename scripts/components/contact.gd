@@ -5,8 +5,8 @@
 extends RefCounted
 
 const WINDUP := 0.34
-const AGAIN := 1.5
-const DAMAGE := 1.5
+const AGAIN := 1.3
+const DAMAGE := 2.0
 const SHOVE := 1.6
 const BREAK_ADULTS := 8
 
