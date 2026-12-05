@@ -48,6 +48,7 @@ func _build() -> void:
 		figure = Figure.new()
 		_visual.add_child(figure)
 		figure.setup(kind, has_meta("journeyman"))
+		figure.infection = infection
 
 
 func _tower() -> void:

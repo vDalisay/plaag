@@ -70,6 +70,10 @@ var move_next := 0.0
 var move_film := false
 var move_uses := 0
 var move_frames: Array = []
+## Dev: --flash-film=<n> keeps n pictures, 1.5 s apart, each taken while somebody in
+## sight is printed white by a hit (InfectionComponent.flashing).
+var flash_film := 0
+var flash_next := 0.0
 var church_start := -1
 var church_film: RefCounted
 var church_retreat: RefCounted
@@ -322,6 +326,8 @@ func _ready() -> void:
 			move_next = move_every
 		if a == "--move-film":
 			move_film = true
+		if a.begins_with("--flash-film="):
+			flash_film = int(a.trim_prefix("--flash-film="))
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
 		if a.begins_with("--church-start="):
 			church_start = int(a.trim_prefix("--church-start="))
@@ -677,6 +683,8 @@ func _process(delta: float) -> void:
 		print("PAGE_TAB t=%.1f" % d.elapsed)
 	if move_id != "":
 		_move_driver(d.elapsed)
+	if flash_film > 0 and d.elapsed >= flash_next and not game.picker.visible:
+		_flash_film(d.elapsed)
 	if page_fault == "":
 		page_fault = game.page_fault()
 		if page_fault != "":
@@ -1206,6 +1214,29 @@ func _move_driver(elapsed: float) -> void:
 			move_frames.clear()
 			for k: int in [2, 5]:
 				move_frames.append([elapsed + k / 12.0, "d%d" % k])
+
+
+func _flash_film(elapsed: float) -> void:
+	var who := ""
+	var now := Time.get_ticks_msec()
+	for f: RefCounted in game.crowd.elite_art.living:
+		if f.white:
+			who = "elite"
+	for h: Node in get_tree().get_nodes_in_group("exterminator"):
+		var figure: Node = h.get("figure")
+		if who == "" and figure and figure.get("_white"):
+			who = "boss"
+	for p: Node3D in game.crowd._flashed:
+		if who == "" and p.infection.flashing(now) and game.crowd.in_sight(p.position):
+			who = "townsfolk"
+	for c: Node3D in game.prey.creatures:
+		if who == "" and c.infection.flashing(now) and game.crowd.in_sight(c.position):
+			who = "prey_" + str(c.kind)
+	if who != "":
+		flash_film -= 1
+		flash_next = elapsed + 1.5
+		print("FLASH_FILM %s t=%.1f" % [who, elapsed])
+		_expose("flash_%s_t%05.1f" % [who, elapsed])
 
 
 func _expose(id: String, measure := false) -> void:

@@ -85,7 +85,7 @@ func draw_residents(figures: Figures, beat: int) -> void:
 			&"walk": pose = Figures.WALK + (phase * 2 / 3) % 6
 			&"run": pose = Figures.RUN + phase % 6
 		var drawn := figures.draw(role, person._visual.global_transform, pose,
-			Townsperson.plague_amount(person._infection.value), model._plague_seed)
+			Townsperson.plague_amount(person._infection.value), model._plague_seed, person._infection.flashing(Time.get_ticks_msec()))
 		_show_rig(model.root, not drawn)
 
 ## A batched walk already has its pose. The hidden skeleton and its attachments

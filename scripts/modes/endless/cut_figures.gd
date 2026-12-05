@@ -79,7 +79,11 @@ func begin() -> void:
 		_counts[key] = 0
 
 
-func place(key: String, xf: Transform3D) -> void:
+## `flash`: struck, printed in paper inside an ink line this drawing (ink_titan's
+## `flash`, InfectionComponent.flashing): the same block from a pool of its own.
+func place(key: String, xf: Transform3D, flash := false) -> void:
+	if flash:
+		key = _white(key)
 	var n: int = _counts[key]
 	if n < int(_slots[key]):
 		var last: Array[Transform3D] = _drawn[key]
@@ -90,6 +94,15 @@ func place(key: String, xf: Transform3D) -> void:
 			last[n] = xf
 			(_pools[key] as MultiMesh).set_instance_transform(n, xf)
 		_counts[key] = n + 1
+
+
+func _white(key: String) -> String:
+	var white := key + "/white"
+	if not _pools.has(white) and _pools.has(key):
+		var mm: MultiMesh = _pools[key]
+		pool(white, mm.mesh, int(_slots[key]), _instances[key].cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		_instances[white].set_instance_shader_parameter(&"flash", 1.0)
+	return white if _pools.has(white) else key
 
 
 ## A bar of unit length from one point to another.
