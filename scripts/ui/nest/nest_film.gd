@@ -218,6 +218,9 @@ func _film() -> void:
 	nest._buttons["recovery"].grab_focus()
 	await _wait(0.4)
 	await _expose("nest_52_full_focus_recovery")
+	nest = await _art()
+	if nest == null:
+		return
 	# Play
 	nest.choose("play")
 	var t0 := Time.get_ticks_msec()
@@ -228,6 +231,132 @@ func _film() -> void:
 	await _wait(5.0)
 	await _expose("nest_61_run_later")
 	_say("Play opens the Endless round", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.config.round_scene)
+
+
+# ---------------------------------------------------------------------- the art
+## Sets the film's lens (1.0 the game's zoom) and waits for the print at that size.
+func _lens(nest: Control, z: float) -> void:
+	nest.page.view_zoom = z
+	nest._lay_out()
+	await get_tree().process_frame
+	var began := Time.get_ticks_msec()
+	while nest.page._baking and Time.get_ticks_msec() - began < 15000:
+		await get_tree().process_frame
+	await _wait(0.2)
+
+
+## The lens that shows the whole warren in the room.
+func _fit(nest: Control) -> float:
+	var b: Rect2 = nest.page.bounds_rect()
+	var s := minf(nest.page.room_w / b.size.x, 720.0 / b.size.y)
+	return s / nest.page.expected_scale()
+
+
+## A mouse over a chamber, as a player moves it there.
+func _hover(nest: Control, id: String) -> void:
+	var at: Vector2 = nest.tree_to_control(_node_pt(id))
+	for k in 3:
+		var mv := InputEventMouseMotion.new()
+		mv.position = at + Vector2(6.0 - 3.0 * k, 4.0 - 2.0 * k)
+		mv.global_position = mv.position
+		mv.relative = Vector2(-3.0, -2.0)
+		get_viewport().push_input(mv, true)
+		await get_tree().process_frame
+
+
+## Every drawing of what follows, the one showing now first, slowed so none is missed
+## while a frame is saved.
+func _drawings(page: Node, tag: String, count: int) -> void:
+	Engine.time_scale = 0.2
+	for k in count:
+		if k > 0:
+			var at: int = page.step
+			var guard := 0
+			while page.step == at and guard < 600:
+				await get_tree().process_frame
+				guard += 1
+		await _expose("%s_%02d" % [tag, k + 1])
+	Engine.time_scale = 1.0
+
+
+## The art shots: the whole warren, each branch, a hover, a purchase drawing by
+## drawing, a chamber opening close, the tunnel rats close. Returns the Nest it ends in.
+func _art() -> Control:
+	var nest := await _open(PART, 40000)
+	if nest == null:
+		return null
+	await _lens(nest, _fit(nest))
+	await _expose("art_00_whole_part")
+	nest = await _open(_full(), 6200)
+	await _lens(nest, _fit(nest))
+	await _expose("art_01_whole_full")
+	nest = await _open({}, 300)
+	await _lens(nest, _fit(nest))
+	await _expose("art_02_whole_empty")
+	# each branch at the game's zoom
+	nest = await _open(PART, 40000)
+	nest._clear_focus()
+	var k := 0
+	for ch: String in ["larder", "brood", "throne", "heap", "ossuary"]:
+		var mid := Vector2.ZERO
+		var n := 0
+		for id: String in Nest.UPGRADES:
+			if Nest.chamber(id) == ch:
+				mid += _node_pt(id)
+				n += 1
+		nest.page.glide_to(mid / float(maxi(1, n)), true)
+		await _wait(0.4)
+		await _expose("art_1%d_branch_%s" % [k, ch])
+		k += 1
+	# hovers: open and dear enough, bought and buyable, too dear, shut
+	k = 0
+	for id: String in ["greed", "growth", "cooldown", "amount"]:
+		nest.page.center_on_chamber(id, true)
+		await get_tree().process_frame
+		await _hover(nest, id)
+		_say("a hover focuses %s" % id, nest.focus == id)
+		await _expose("art_2%d_hover_%s_0" % [k, id])
+		await _next_drawing(nest.page)
+		await _next_drawing(nest.page)
+		await _expose("art_2%d_hover_%s_2" % [k, id])
+		await _wait(0.5)
+		await _expose("art_2%d_hover_%s_9" % [k, id])
+		k += 1
+	# a first rank bought: the rats dig the route, the chamber opens
+	nest.page.center_on_chamber("banish", true)
+	await _hover(nest, "banish")
+	await _wait(0.4)
+	await _expose("art_30_buy_00")
+	nest.choose("banish")
+	_say("the film's first rank is bought", Nest.rank("banish") == 1)
+	await _drawings(nest.page, "art_31_buy", 20)
+	# a later rank of a chamber already dug
+	nest.page.center_on_chamber("growth", true)
+	await _hover(nest, "growth")
+	await _wait(0.4)
+	await _expose("art_40_rank_00")
+	nest.choose("growth")
+	_say("the film's second rank is bought", Nest.rank("growth") == 2)
+	await _drawings(nest.page, "art_41_rank", 14)
+	# a chamber opening, close
+	nest.page.center_on_chamber("greed", true)
+	await _lens(nest, 2.2)
+	nest.page.center_on_chamber("greed", true)
+	await _hover(nest, "greed")
+	await _wait(0.4)
+	await _expose("art_50_open_00")
+	nest.choose("greed")
+	await _drawings(nest.page, "art_51_open", 20)
+	# the tunnel rats close: along the Larder's long tunnel, then the shaft
+	nest._clear_focus()
+	await _lens(nest, 3.0)
+	nest.page.glide_to(nest.page.rat_spot("magnet"), true)
+	await _drawings(nest.page, "art_60_rats", 6)
+	await _lens(nest, 1.0)
+	nest.page.center_on_hub(true)
+	await _wait(0.3)
+	await _drawings(nest.page, "art_61_rats_game", 4)
+	return nest
 
 
 # ---------------------------------------------------------------------- pan film

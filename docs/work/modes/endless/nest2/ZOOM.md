@@ -123,6 +123,8 @@ Expected: `NEST_PAN_FILM ok=true`. Frames to check:
 
 ## Art needed
 
+**Done in the NEST ART lane (ART.md):** the tunnel rats are now `trun0`-`trun3` and `tdig0`-`tdig1` in `nest_cuts.gd`, cut like the Colony Adult and drawn by `_rat_at()`. The note below describes the old stand-in.
+
 - **Tunnel rat (`run0`..`run3`) redrawn for the zoomed Nest**
   - **Current stand-in**: `MenuArt` pieces `climb0`, `climb1`, `climb2`, `climb3` (4-frame gallop cycle from `scripts/ui/menus/menu_cuts.gd`), baked at `dim = 3` (`ps * RAT_S * 2.0`).
   - **Single draw call**: `scripts/ui/nest/nest_page.gd` -> `_draw_rat(at, ang, flip, frame, box)` (called from `_draw_life()`); bake job is in `_bake()` lines 374-375.
