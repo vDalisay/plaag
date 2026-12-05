@@ -197,10 +197,36 @@ func _add_wanderer() -> void:
 
 
 func _finish_chunk() -> void:
-	chunks[active.coordinate] = active
-	chunk_loaded.emit(active.coordinate, active)
+	var at := active.coordinate
+	chunks[at] = active
+	chunk_loaded.emit(at, active)
 	active = null
 	dirty = true
+	fit_canals(at)
+
+
+## A riverside street's canal runs on into the street east or west of it when
+## that street is riverside too, faces the same way and keeps its canal; else
+## it ends at its cut stone. A street not built yet is judged by the dice it
+## will be built with, so nothing changes when it comes, unless it comes as
+## something else (a rite's yard) or a Square clears it (squares.gd).
+func canal_runs(at: Vector2i, facing: int) -> bool:
+	var next: Chunk = chunks.get(at)
+	if next == null and active != null and active.coordinate == at:
+		next = active
+	if next != null:
+		return next.kind == "riverside" and next.facing == facing and not next.has_meta("square_yard")
+	var planned := Chunk.plan(at, world_seed, themes_at(at))
+	return planned[0] == "riverside" and planned[1] == facing
+
+
+## Fits the canals of the street at `at` and its neighbours east and west.
+func fit_canals(at: Vector2i) -> void:
+	for x in [-1, 0, 1]:
+		var chunk: Chunk = chunks.get(at + Vector2i(x, 0))
+		if chunk != null and chunk.kind == "riverside":
+			chunk.fit_canal(canal_runs(chunk.coordinate + Vector2i.LEFT, chunk.facing),
+					canal_runs(chunk.coordinate + Vector2i.RIGHT, chunk.facing))
 
 
 func _index_chunks() -> void:
