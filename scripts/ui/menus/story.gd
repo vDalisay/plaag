@@ -55,6 +55,7 @@ const BOW3 := 1.5                        # the near king bows lower at this seco
 const ROPE5 := Vector2(128, 126)
 const KING5 := 1.45
 const PERCH5 := [[-14.0, 100.0, 1.05, false], [262.0, 100.0, 0.92, true]]
+const CROW5_S := 0.72                     # the crows' scale on their perches (times each perch's own)
 const SWAY := [0.0, 0.5, 0.9, 1.1, 0.9, 0.5, 0.0, -0.5, -0.9, -1.1, -0.9, -0.5]
 const RAT7 := Vector2(-170, 566)
 const RAT7_S := 1.5
@@ -75,7 +76,7 @@ const RATS8 := [[-226.0, 0.62, false, 1.2], [-150.0, 0.78, false, 1.45], [150.0,
 	[78.0, 0.55, true, 1.85], [-300.0, 0.5, false, 2.0]]
 const PEER_FEET := Vector2(52, 96)
 ## The rat rising: [from second, body, head, head's turn].
-const RAT8_POSES := [[0.0, "lead_body", "p8_head", 12.0], [1.0, "lead_body", "p8_head", -6.0], [1.6, "p8_rise0", "p8_head", -16.0],
+const RAT8_POSES := [[0.0, "p8_sit", "p8_head", 12.0], [1.0, "p8_sit", "p8_head", -6.0], [1.6, "p8_rise0", "p8_head", -16.0],
 	[2.2, "p8_rise1", "p8_head_open", -26.0]]
 const LEAD_NECK := Vector2(62, 26)
 const LEAD_FEET := Vector2(52, 120)
@@ -163,15 +164,15 @@ func _pieces(n: int) -> Array:
 		3:
 			return [["p4_ash", 1.0], ["p4_embers0", 1.0], ["p4_embers1", 1.0], ["p4_embers2", 1.0]]
 		4:
-			return [["p5_moon", 1.0], ["p5_king", KING5], ["crow_perch0", 0.66], ["crow_perch1", 0.66]]
+			return [["p5_moon", 1.0], ["p5_king", KING5], ["p5_crow0", CROW5_S * 1.06], ["p5_crow1", CROW5_S * 1.06]]
 		5:
 			return [["p6_dawn", 1.0], ["p6_crow0", 1.0], ["p6_crow1", 1.0], ["p6_crow2", 1.0]]
 		6:
 			return [["p7_ground", 1.0], ["p7_near", 1.0], ["p7_crown", 1.0], ["p7_crown_bare", 1.0], ["p7_stone_fly", 1.0],
-				["p7_stone", 1.4], ["lead_body", RAT7_S], ["lead_body2", RAT7_S], ["p7_head_shut", RAT7_S * HEAD_S],
+				["p7_stone", 1.4], ["p7_body0", RAT7_S], ["p7_body1", RAT7_S], ["p7_head_shut", RAT7_S * HEAD_S],
 				["p7_head_bite", RAT7_S * HEAD_S], ["p7_head_gulp", RAT7_S * HEAD_S]]
 		_:
-			return [["p8_moon", 1.0], ["p8_ridge", 1.0], ["peer", 0.78], ["lead_body", RAT8_S], ["p8_rise0", RAT8_S],
+			return [["p8_moon", 1.0], ["p8_ridge", 1.0], ["p8_kin", 0.78], ["p8_sit", RAT8_S], ["p8_rise0", RAT8_S],
 				["p8_rise1", RAT8_S], ["p8_head", RAT8_S * HEAD_S], ["p8_head_open", RAT8_S * HEAD_S]]
 
 
@@ -436,7 +437,7 @@ func _draw_hanged() -> void:
 	for i in PERCH5.size():
 		var p: Array = PERCH5[i]
 		var caw := not reduced and (step + i * 29) % 40 < 4
-		_put("crow_perch1" if caw else "crow_perch0", Vector2(p[0], p[1]), float(p[2]) * 0.62, 0.0, p[3], Vector2(0.0, 26.0))
+		_put("p5_crow1" if caw else "p5_crow0", Vector2(p[0], p[1]), float(p[2]) * CROW5_S, 0.0, p[3], Vector2(0.0, 26.0))
 
 
 ## The crow at his eye: in, its beak in the socket; back, the red thread drawn out;
@@ -474,7 +475,7 @@ func _draw_fall() -> void:
 	_put("p7_near", Vector2(0.0, CROWN7.y))
 	if stone_fly:
 		_put("p7_stone_fly", stone_at, 1.0, stone_turn)
-	var body := "lead_body2" if not reduced and (step / 7) % 2 == 1 else "lead_body"
+	var body := "p7_body1" if not reduced and (step / 7) % 2 == 1 else "p7_body0"
 	_put(body, RAT7, RAT7_S, 0.0, false, LEAD_FEET)
 	var pose: Array = RAT7_POSES[0]
 	for p: Array in RAT7_POSES:
@@ -504,7 +505,7 @@ func _draw_rise() -> void:
 		if since < 0.0:
 			continue
 		var up: float = [30.0, 14.0, 4.0, 0.0][mini(3, int(since * 6.0))]
-		_put("peer", Vector2(r[0], _ridge8(r[0]) + up + 8.0), float(r[1]), 0.0, r[2], PEER_FEET)
+		_put("p8_kin", Vector2(r[0], _ridge8(r[0]) + up + 8.0), float(r[1]), 0.0, r[2], PEER_FEET)
 	_put("p8_ridge", Vector2.ZERO)
 	var pose: Array = RAT8_POSES[RAT8_POSES.size() - 1] if reduced else RAT8_POSES[0]
 	if not reduced:
