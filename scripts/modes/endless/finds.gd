@@ -9,17 +9,19 @@ extends Node3D
 ##  - streets: about one in STREET_ODDS newly built streets has one, on open ground;
 ##  - none before GRACE seconds; at most CAP lie at once (an Elite's or an
 ##    Exterminator's push the oldest street Find off), and one goes with its street.
-## Drawn as pooled boards facing the page, each kind a picker emblem standing in
-## for its own drawing (see the handover's Art needed).
+## Drawn as woodcuts lying in the street (find_meshes.gd), pooled: each kind
+## lying, and lifted a hand's breadth for its nod; taken, a flash of four
+## drawings goes up where it lay.
 
-const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const NEST_PATH := "res://scripts/modes/endless/nest_upgrades.gd"
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const Chunk := preload("res://scripts/town/chunk.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
-const SHADER := preload("res://shaders/ink/rite_sign.gdshader")
+const FindMeshes := preload("res://scripts/modes/endless/find_meshes.gd")
+const CutFigures := preload("res://scripts/modes/endless/cut_figures.gd")
+const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
 
 const CAP := 12
 const GRACE := 45.0
@@ -34,9 +36,12 @@ const DEATH_SPACING := 6.0
 const STREET_ODDS := 6
 ## Walked over within this (m), from the Lead Rat's middle.
 const TAKE := 1.15
-## The board's width (m): the emblem in it is about a metre across.
-const SIZE := 1.5
-const LIFT := 0.7
+## Metres the drawings are brought towards the page (ink_titan `lift`): over the
+## rats milling on them in the open, over the house between them and the page.
+const OVER_RATS := 1.5
+const OVER_HOUSE := 11.0
+## The flash that takes a Find: its four drawings at so many a second.
+const FLASH_RATE := 12.0
 
 const CENSER := 45.0
 const CENSER_STRONG := 10.0
@@ -47,16 +52,16 @@ const CANDLE_SECONDS := 20.0
 const BELL_SECONDS := 8.0
 
 const KINDS: Array[String] = ["knell", "censer", "hourglass", "rind", "tithe_purse", "plague_cart", "black_candle", "rat_bell"]
-## kind -> [weight, the one word the page shows, the picker motif standing in for it].
+## kind -> [weight, the one word the page shows].
 const SPECS := {
-	"knell": [3, "Knell", "bell"],
-	"censer": [1, "Censer", "cloud"],
-	"hourglass": [1, "Hourglass", "moon"],
-	"rind": [3, "Rind", "heart"],
-	"tithe_purse": [2, "Tithe", "tithe"],
-	"plague_cart": [2, "Cart", "cart"],
-	"black_candle": [2, "Candle", "candle"],
-	"rat_bell": [2, "Bell", "rat_face"],
+	"knell": [3, "Knell"],
+	"censer": [1, "Censer"],
+	"hourglass": [1, "Hourglass"],
+	"rind": [3, "Rind"],
+	"tithe_purse": [2, "Tithe"],
+	"plague_cart": [2, "Cart"],
+	"black_candle": [2, "Candle"],
+	"rat_bell": [2, "Bell"],
 }
 const NOWHERE := Vector2i(2147483647, 2147483647)
 
@@ -68,6 +73,20 @@ class Find extends RefCounted:
 	var source := ""
 	var age := 0.0
 	var phase := 0.0
+	## Films only: -1 nods, 0 is held lying, 1 held lifted.
+	var held := -1
+	## A house stands between it and the page (drawn over the roofs), and
+	## whether that has been looked at yet.
+	var over := false
+	var looked := false
+
+
+## The flash going up where a Find was taken.
+class Flash extends RefCounted:
+	var pos := Vector3.ZERO
+	var age := 0.0
+	var over := false
+	var yaw := 0.0
 
 
 var game: Node
@@ -82,15 +101,23 @@ var sources := {}               # death / elite / exterminator / street / film -
 var last_effect := {}           # what the last Find taken did (probes, films)
 
 static var _nest_boost := -1    # does the Nest have boost()? -1 not looked yet
+## The drawings, cut and prepared on a worker, kept for the next Run.
+static var _knives := {}
+static var _knives_lock := Mutex.new()
 
 var _finds: Array[Find] = []
 var _rolled := {}
 var _dice := RandomNumberGenerator.new()
-var _quad: QuadMesh
-var _materials := {}
-var _pool: Array[MeshInstance3D] = []
 var _weights := 0
 var _clock := 0.0
+var _drawn := false             # headless nothing is cut or drawn
+var _figures: CutFigures
+var _names: Array[String] = []
+var _pooled := 0                # drawings put into the pools so far
+var _inks := {}                 # lift -> [body, pale, marks]
+var _task := -1
+var _flashes: Array[Flash] = []
+var _look := 0
 
 
 func setup(owner_scene: Node) -> void:
@@ -105,10 +132,19 @@ func setup(owner_scene: Node) -> void:
 	Hourglass.stop()
 	game.chunk_loaded.connect(_street)
 	game.chunk_unloading.connect(_street_gone)
+	_drawn = DisplayServer.get_name() != "headless"
+	if _drawn:
+		_figures = CutFigures.new()
+		add_child(_figures)
+		_names = FindMeshes.names()
+		_task = WorkerThreadPool.add_task(_cut_all, false, "Finds")
 
 
 func _exit_tree() -> void:
 	Hourglass.stop()
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 func count() -> int:
@@ -260,7 +296,9 @@ func _physics_process(delta: float) -> void:
 	# What a Find does can kill, and a death can drop another: take them after.
 	for f in got:
 		_take(f)
-	if DisplayServer.get_name() != "headless":
+	if _drawn:
+		for fl in _flashes:
+			fl.age += delta
 		_draw()
 
 
@@ -268,8 +306,13 @@ func _take(f: Find) -> void:
 	taken[f.kind] = int(taken[f.kind]) + 1
 	last_effect = apply(f.kind, f.pos)
 	last_effect.kind = f.kind
-	Vfx.play(get_tree(), &"pickup", f.pos, Vector3.ZERO, 1.6)
-	game.get_node("HUD").toast(String(SPECS[f.kind][1]))
+	if _drawn:
+		var fl := Flash.new()
+		fl.pos = f.pos
+		fl.over = f.over
+		fl.yaw = f.phase
+		_flashes.append(fl)
+	game.get_node("HUD").toast("find_" + f.kind, String(SPECS[f.kind][1]))
 
 
 ## What a Find does when it is taken at `at`. Returns what it did, for probes.
@@ -409,43 +452,103 @@ func _open_in(chunk: Chunk) -> Vector3:
 	return Vector3.INF
 
 
-func _material(kind: String) -> ShaderMaterial:
-	if not _materials.has(kind):
-		var m := ShaderMaterial.new()
-		m.shader = SHADER
-		m.render_priority = Layers.SIGN
-		m.set_shader_parameter("board", Emblems.stamp(String(SPECS[kind][2]), 1.4))
-		m.set_shader_parameter("red", Color(Emblems.RED))
-		_materials[kind] = m
-	return _materials[kind]
+# ------------------------------------------------------------------ drawing
+## Cuts every drawing on a worker (find_meshes.gd); kept for the next Run.
+static func _cut_all() -> void:
+	for drawing: String in FindMeshes.names():
+		_knives_lock.lock()
+		var done := _knives.has(drawing)
+		_knives_lock.unlock()
+		if done:
+			continue
+		var k: RefCounted = FindMeshes.cut(drawing)
+		k.call("prepare")
+		_knives_lock.lock()
+		_knives[drawing] = k
+		_knives_lock.unlock()
+
+
+## Puts at most one more drawing into the pools, twice: drawn over the rats and
+## drawn over the houses. True once they are all in.
+func _fill() -> bool:
+	if _pooled >= _names.size():
+		return true
+	var drawing := _names[_pooled]
+	_knives_lock.lock()
+	var k: RefCounted = _knives.get(drawing)
+	_knives_lock.unlock()
+	if k == null:
+		return false
+	var flash := drawing.begins_with("flash")
+	var near: float = Layers.OVER_CROWD if flash else OVER_RATS
+	var slots := 4 if flash else CAP
+	_figures.pool(drawing, k.call("commit", _ink(near)), slots, not flash)
+	_figures.pool(drawing + "^", k.call("commit", _ink(OVER_HOUSE)), slots, false)
+	_pooled += 1
+	return _pooled >= _names.size()
+
+
+## The three inks of a drawing, brought `lift` metres towards the page.
+func _ink(lift: float) -> Array:
+	if not _inks.has(lift):
+		var body := _figures.ink(Color.WHITE, CutFigures.BONE, FindMeshes.RIM)
+		var pale := _figures.ink(Color.WHITE, CutFigures.INK, FindMeshes.RIM * 0.5)
+		var marks := ShaderMaterial.new()
+		marks.shader = FLAT
+		marks.set_shader_parameter("tint", Color.WHITE)
+		for m: ShaderMaterial in [body, body.next_pass, pale, pale.next_pass, marks]:
+			m.set_shader_parameter("lift", lift)
+			m.set_shader_parameter("window_radius", 0.0)
+		_inks[lift] = [body, pale, marks]
+	return _inks[lift]
+
+
+## Is there a house between a Find and the page? One Find a step, a new one first.
+func _look_out(cam: Camera3D) -> void:
+	if _finds.is_empty():
+		return
+	var f: Find = null
+	for each in _finds:
+		if not each.looked:
+			f = each
+			break
+	if f == null:
+		_look = (_look + 1) % _finds.size()
+		f = _finds[_look]
+	f.looked = true
+	var space := get_world_3d().direct_space_state
+	var under := false
+	for side: float in [-0.45, 0.45]:
+		var from := f.pos + cam.global_basis.x * side + Vector3.UP * 0.4
+		var query := PhysicsRayQueryParameters3D.create(from, from + cam.global_basis.z * 13.0, 1)
+		under = under or not space.intersect_ray(query).is_empty()
+	f.over = under
 
 
 func _draw() -> void:
+	if not _fill():
+		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	if _quad == null:
-		_quad = QuadMesh.new()
-	while _pool.size() < _finds.size():
-		var m := MeshInstance3D.new()
-		m.mesh = _quad
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.ignore_occlusion_culling = true
-		m.top_level = true
-		add_child(m)
-		_pool.append(m)
-	var facing := cam.global_basis.orthonormalized()
+	_look_out(cam)
 	var calm := UiKit.reduce_motion()
-	for i in _pool.size():
-		var m := _pool[i]
-		m.visible = i < _finds.size()
-		if not m.visible:
+	_figures.begin()
+	for f in _finds:
+		# The nod: lifted on half the beats of a slow sway at 6 a second, as the
+		# board it stands for bobbed; a pop in three steps as it lands.
+		var beat := floorf(_clock * 6.0 + f.phase)
+		var up := not calm and sin(beat * 0.9) > 0.0
+		if f.held >= 0:
+			up = f.held == 1
+		var grow := 1.0 if f.age >= 0.25 or calm else lerpf(0.4, 1.0, floorf(f.age * 12.0) / 3.0)
+		var turn := Basis(Vector3.UP, 0.35 * sin(f.phase * 3.0)).scaled(Vector3.ONE * grow)
+		_figures.place(f.kind + ("/lift" if up else "/lie") + ("^" if f.over else ""), Transform3D(turn, f.pos))
+	for i in range(_flashes.size() - 1, -1, -1):
+		var fl := _flashes[i]
+		var n := int(fl.age * FLASH_RATE)
+		if n >= FindMeshes.FLASH:
+			_flashes.remove_at(i)
 			continue
-		var f := _finds[i]
-		m.material_override = _material(f.kind)
-		# A slow nod in drawings, and a pop as it lands.
-		var beat := 0.0 if calm else floorf(_clock * 6.0 + f.phase)
-		var lift := LIFT + (0.0 if calm else 0.08 * sin(beat * 0.9))
-		var turn := 0.0 if calm else 0.07 * sin(beat * 0.6 + f.phase)
-		var wide := SIZE * (1.0 if f.age >= 0.25 or calm else lerpf(0.4, 1.0, floorf(f.age * 12.0) / 3.0))
-		m.global_transform = Transform3D(facing * Basis(Vector3.BACK, turn) * Basis.from_scale(Vector3(wide, wide, 1.0)), f.pos + Vector3.UP * lift)
+		_figures.place("flash/%d" % n + ("^" if fl.over else ""), Transform3D(Basis(Vector3.UP, fl.yaw), fl.pos))
+	_figures.finish()
