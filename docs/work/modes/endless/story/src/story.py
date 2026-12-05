@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'picker', 'src'))
 from kit import *
 import kit
 import menus
+import lead
+from lead import lit_rim
 from rats import paw
 import crows as picker_crows
 
@@ -146,52 +148,6 @@ def nick_star(x, y, s, seed):
         l = s * r.uniform(.55, 1.5) * (1.6 if k == 0 else 1.0)
         arms.append(gouge((x, y), (x + math.cos(a) * l, y + math.sin(a) * l), max(.9, s * .32), r.uniform(-.3, .3)))
     return U(ell(x, y, max(.8, s * .22)), *arms)
-
-
-def lit_rim(shape, light, w, seed, min_dot=0.3, run=(24, 80), gap=(4, 12), step=2.0):
-    """Bone slivers inside `shape` along the edges that face `light` (the way to the
-    light, a direction), broken into runs that taper to nothing at both ends."""
-    r = random.Random(seed)
-    L = np.array(light, float)
-    L /= np.linalg.norm(L)
-    out = []
-    for p in polys(shape):
-        ring = p.exterior
-        ln = ring.length
-        n = max(12, int(ln / step))
-        pts = np.array([ring.interpolate(ln * i / n).coords[0] for i in range(n + 1)])
-        ok, nrms = [], []
-        for i in range(n):
-            a, b = pts[i], pts[i + 1]
-            d = b - a
-            l = np.linalg.norm(d)
-            if l < 1e-6:
-                ok.append(False)
-                nrms.append(np.zeros(2))
-                continue
-            nr = np.array([d[1], -d[0]]) / l
-            if p.contains(Point(*((a + b) / 2 + nr * 0.7))):
-                nr = -nr
-            nrms.append(nr)
-            ok.append(float(nr @ L) > min_dot)
-        i = 0
-        while i < n:
-            if not ok[i]:
-                i += 1
-                continue
-            j = i
-            while j < n and ok[j]:
-                j += 1
-            k = i
-            while k < j:
-                e = min(j, k + max(3, int(r.uniform(*run) / step)))
-                if e - k >= 3:
-                    line = [tuple(pts[q] - nrms[min(q, n - 1)] * w * .55) for q in range(k, e + 1)]
-                    out.append(taper(line, .3, .3, n=2, mid=w * r.uniform(.8, 1.1)))
-                k = e + max(1, int(r.uniform(*gap) / step))
-            i = j
-    g = U(*out) if out else Polygon()
-    return g.intersection(shape.buffer(-.5))
 
 
 def disc_ring(cx, cy, R, seed, n=120):
@@ -1237,7 +1193,7 @@ for _k in range(3):
 # ------------------------------------------------------------------ 7. the crown falls, the rat eats the stone
 MOON7 = (-50, 456, 1.3)
 HOR7 = 556                 # the ground's line
-RAT7 = (-170, 566, 1.5)    # the rat's feet and its scale (the title's Lead Rat's body)
+RAT7_AT = (-170, 566, 1.5)  # the rat's feet and its scale
 CROWN7 = (84, 530)        # where the crown comes to lie
 CROWN7_S = 3.0
 CROWN7_ROT = 34
@@ -1328,173 +1284,32 @@ def p7_stone():
     return [('b', glint), ('k', st.buffer(2.4)), ('r', st), ('b', gouge((-3, -3), (4, -4), 1.4, -.4))]
 
 
-# ------------------------------------------------------------------ the Lead Rat (PLATES4)
-# The plates' rat is the HUD's health mark (hud_health.gd, health_jaw.gd: the starved
-# plague rat): a long black wedge of a head with the nose past the lip, a jagged ruff on
-# the nape, cheek and throat, a torn leathery ear, a wild eye in a ring of bone, the
-# mouth opening on red with chisel incisors in bone, light only in long slivers along
-# the nose and brow. It keeps the title's Lead Rat's frame (head facing +x, its neck's
-# pivot at (10, 62)) and its body's outline and poses, so it pins where the old one did;
-# the title's soft fur hatching and round mouse ear are gone.
-RAT_HINGE = (54.0, 65.0)
-RAT_UP = [(-8, 56), (-7, 42), (2, 31), (16, 24), (32, 21), (46, 24), (60, 31), (74, 39), (86, 45.5), (95, 49.5), (101.5, 53, 'c'), (98.5, 58.4), (91, 59.6),
-          (80, 60.4), (68, 61.6), (57, 63.4, 'c'), (51, 71), (42, 79), (28, 87), (12, 93), (-2, 93), (-9, 78)]
-
-
-def outline_share(pts, p):
-    """Where on the closed outline `pts` the point nearest p lies, as a share of it."""
-    line = LineString(list(pts) + [pts[0]])
-    return line.project(Point(p)) / line.length
-
-
-def chisel(pts, w0, w1, bevel=0.0):
-    """A rat's incisor: a ribbon along a slight bend, w0 wide at the root and w1 at the
-    tip, its end cut flat and bevelled (the tip's one corner drawn back by `bevel`)."""
-    L = np.array(spline(pts, closed=False, n=6))
-    d = np.gradient(L, axis=0)
-    d /= np.maximum(1e-6, np.linalg.norm(d, axis=1))[:, None]
-    nrm = np.stack([-d[:, 1], d[:, 0]], axis=1)
-    w = np.linspace(w0, w1, len(L))[:, None] / 2
-    a, b = L + nrm * w, L - nrm * w
-    a[-1] = a[-1] - d[-1] * bevel
-    return poly([tuple(p) for p in a] + [tuple(p) for p in b[::-1]])
-
-
-def rat_head_layers(mouth, red, stone, gulp=False):
-    """The Lead Rat's head, hard: mouth 0 shut .. 1 wide, the eye red once it has eaten,
-    the stone held in the teeth. gulp: the stone going down, a lump in the throat, the
-    eye screwed half shut over the red."""
-    reseed(81)
-    sp = spline(RAT_UP, n=8)
-    a, b = outline_share(sp, (51, 71)), outline_share(sp, (16, 24))
-    skull = furred(sp, 5.2, 4.8, 1.0, [(a, 1.0), (0.0, b)], jitter=.7)
-    rot = lambda g: affinity.rotate(g, 30 * mouth, origin=RAT_HINGE) if mouth else g
-    rp = lambda p: turn_pt(p, 30 * mouth, RAT_HINGE)
-    jsp = spline([(55, 63.6), (66, 64.6), (78, 66.2), (87, 67.6, 'c'), (85, 72.4), (76, 76.4), (64, 78), (52, 76)], n=6)
-    jaw = rot(furred(jsp, 2.6, 3.4, .8, [(.55, .9)], jitter=.6))
-    # the ear laid back, leathery and torn once, black but for the light on its inner rim
-    ear0 = S((30, 31), (33, 21), (30, 10), (23, 3), (19, 5, 'c'), (16, 0, 'c'), (10, 4), (6, 14), (8, 25), (14, 32))
-    ear = affinity.rotate(affinity.scale(ear0, .82, .82, origin=(21, 31)), -30, origin=(21, 31))
-    skin = ear.buffer(-2.4).difference(affinity.translate(ear, -4.2, 3.4)).difference(gouge((22, 27), (14, 12), 2.2, 1))
-    whisk = G((90, 54, 126, 40, 1.3, 2), (90, 55.6, 130, 53, 1.3, 1), (89, 57, 124, 68, 1.2, -2), (86, 53, 114, 32, 1.1, 2))
-    lump = S((4, 86), (14, 95), (28, 101), (38, 99), (42, 90), (30, 84), (16, 84)) if gulp else Polygon()
-    ink = U(skull, jaw, whisk, lump)
-    L = [('k', ink)]
-    # the mouth: red between the jaws, the throat dark behind; incisors in bone, a pair
-    # above hanging from under the nose, a pair below on the jaw's tip
-    up_teeth = U(chisel([(90.2, 58.6), (89.8, 66.4), (87.8, 75.6)], 4.8, 3.2, 1.4), chisel([(85.8, 59.4), (85.2, 66.4), (83.4, 73.4)], 4.0, 2.8, 1.2))
-    if mouth > .05:
-        gape = P_(RAT_HINGE, (68, 61.6), (80, 60.4), (91, 59.6), rp((87, 67.6)), rp((78, 66.2)), rp((66, 64.6)))
-        L += [('r', gape), ('k', gape.intersection(ell(RAT_HINGE[0] + 3, RAT_HINGE[1] + 1, 11, 7)))]
-        low_teeth = rot(U(chisel([(86.4, 69.6), (87.6, 63.6), (89.6, 57.6)], 4.2, 3.0, -1.2), chisel([(82.6, 69.8), (83.6, 64.4), (85.2, 59.4)], 3.6, 2.6, -1.0)))
-        teeth = U(up_teeth, low_teeth)
-    else:
-        L.append(('k', G((58, 63.6, 86, 62.6, 1.8, -.6))))
-        teeth = up_teeth
-    L += [('k', teeth.buffer(1.5, join_style=2)), ('b', teeth), ('k', G((86.8, 60, 85.6, 71.4, .9)))]
-    # the light: long slivers along the nose bridge and brow, the sunk cheek's arch, the
-    # crown, a few on the ruff; the nose's tip caught
-    cuts = U(gouge((48, 27.6), (84, 43.4), 3.4, -1.4), gouge((84, 45.4), (97, 51), 2.2, -.4), gouge((38, 31.6), (58, 33.2), 2.6, -1.4),
-             gouge((22, 58), (48, 51), 3.6, -3), gouge((4, 38), (20, 27), 3.0, -2), gouge((-4, 60), (-3, 46), 2.4, -1),
-             gouge((18, 88), (40, 78.5), 3.2, 2), gouge((2, 90), (16, 86), 2.6, 1), gouge((95, 51), (100.5, 53.6), 1.6, .3),
-             rot(gouge((60, 76.4), (78, 73.6), 2.0, -1)))
-    if mouth > .05:
-        cuts = U(cuts, gouge((84, 52), (78, 46.4), 1.8, 1.4), gouge((78, 54), (72, 47.6), 1.6, 1.2))
-    if gulp:
-        cuts = U(cuts, gouge((10, 98), (35, 102), 2.2, 3), gouge((14, 86), (27, 84.6), 1.2, -1))
-    ball = S((43, 41, 'c'), (48.6, 35.8), (56, 34.6), (63, 38.2, 'c'), (56.4, 43.2), (48.6, 43.6))
-    cuts = cuts.difference(U(ball.buffer(3.0), ear.buffer(2.0)))
-    L.append(('b', cuts.intersection(ink.buffer(-1.0))))
-    L += [('k', ear), ('b', skin)]
-    # the eye: a wild ball of bone under a brow falling to the nose, its pupil black and
-    # glinting, or once it has eaten, a red iris round a slit
-    lid = P_((38, 30), (68, 30), (68, 39.6), (56, 36.6), (42, 37.2))
-    if gulp:
-        lid = P_((38, 30), (68, 30), (68, 41.4), (56, 40.2), (42, 40.6))
-    eye_b = ball.difference(lid)
-    L += [('k', ball.buffer(1.6)), ('b', eye_b)]
-    if red:
-        L += [('r', ell(54.4, 39.4, 3.6, 3.5).intersection(eye_b)), ('k', ell(54.6, 39.4, .9, 2.9).intersection(eye_b))]
-    else:
-        L += [('k', ell(54.4, 39.4, 2.8, 3.1).intersection(eye_b)), ('b', ell(53.4, 38.4, .9).intersection(eye_b))]
-    if stone:
-        ut, lt = (88.2, 73.0), rp((88.2, 58.6))
-        c = ((ut[0] + lt[0]) / 2 + 1.5, (ut[1] + lt[1]) / 2)
-        st = affinity.translate(P_((-8, -2), (-4, -8), (5, -7), (9, 1), (4, 8), (-6, 6)), *c)
-        L += [('k', st.buffer(2.4)), ('r', st), ('b', gouge((c[0] - 4, c[1] - 4), (c[0] + 4, c[1] - 5), 1.4, -.4))]
-    if gulp:
-        L += [('r', G((16, 90, 26, 96, 1.6, 1)))]
-    return L
-
-
-def hard_body(breath, rear=0.0):
-    """The Lead Rat's body as the title's (lead_body_layers: up on its haunches, facing
-    +x, feet on y = 120, the head pinned at LEAD_NECK; rear 1 flung up and forward), cut
-    hard: a jagged edge of fur along the back and a shaggy chest instead of soft tufts
-    all round, and in place of the fur hatching a few long slivers of the moon's light
-    along the back, the haunch and the arms. Its naked tail ringed."""
-    reseed(82)
-    b = breath * 1.6
-    hip = (36, 100)
-    Rt = lambda g: affinity.rotate(g, 16 * rear, origin=hip) if rear else g
-    pts = spline([(58, 16, 'c'), (42, 22 - b * .4), (26, 34), (12, 52), (5, 72), (5, 90), (13, 104), (28, 113), (50, 114), (66, 108), (78, 96), (84, 80 - b * .5),
-                  (85, 60 - b * .6), (81, 42 - b * .6), (75, 28), (67, 20)])
-    smooth = poly(pts)
-    body = furred(pts, 5.6, 5.2, .95, [(.02, .44), (.6, .8)], jitter=.7)
-    if rear:
-        arm = U(taper([(78, 50), (92, 36), (106, 20)], 11, 4.6), paw(107, 19, 1.15, -50))
-        arm2 = U(taper([(78, 62), (96, 54), (112, 46)], 10, 4.2), paw(113, 45, 1.1, -22))
-    else:
-        arm = U(taper([(78, 50), (92, 58), (100, 50)], 10.5, 4.4), paw(101, 49, 1.05, -46))
-        arm2 = U(taper([(78, 64), (94, 74), (104, 70)], 9.5, 4.0), paw(105, 69, 1.0, -20))
-    thigh = ell(30, 94, 22, 19, -20)
-    foot = U(taper([(40, 108), (60, 118), (80, 119)], 12, 5), paw(81, 119, 1.1, 2))
-    foot2 = U(taper([(22, 110), (32, 118), (46, 120)], 9, 4), paw(47, 120, .9, 4))
-    tail = taper([(14, 104), (0, 110), (-12, 120), (-28, 130), (-52, 134), (-76, 128), (-90, 118)], 9.5, .8)
-    ink = U(Rt(U(body, arm, arm2)), thigh, foot, foot2, tail)
-    rim_ = lit_rim(smooth, (.3, -1), 3.4, 83, .3, run=(24, 64), gap=(10, 24))
-    back = G((26, 40, 12, 64, 2.8, -3), (40, 30, 31, 42, 2.2, -1.5), (10, 72, 9, 88, 2.0, -1))
-    thigh_cut = U(gouge((14, 82), (12, 104), 2.8, -5), gouge((22, 80), (42, 84), 1.8, -2))
-    arms_cut = G((82, 50, 94, 52, 1.4, -1), (82, 64, 96, 70, 1.3, -1))
-    belly = G((78, 74, 76, 96, 1.8, 2))
-    rings = G((-4, 108, -1, 115, 1.4), (-22, 123, -19, 130, 1.2), (-44, 130, -43, 137, 1.1), (-66, 127, -67, 133, 1.0))
-    claws = G((62, 119, 76, 120, 1.0))
-    bone = U(Rt(U(rim_.difference(thigh.buffer(2)), back, arms_cut, belly)), thigh_cut, claws)
-    return [('k', ink), ('b', bone.intersection(ink.buffer(-.8))), ('b', rings.intersection(tail.buffer(-.4)))]
-
-
-@piece([-96, -6, 210, 136], True)
-def p7_body0():
-    return hard_body(0)
-
-
-@piece([-96, -6, 210, 136], True)
-def p7_body1():
-    return hard_body(1)
-
-
-@piece([-24, -28, 150, 140], True)
-def p7_head_bite():
-    return rat_head_layers(0.85, False, True)
-
-
-@piece([-24, -28, 150, 140], True)
-def p7_head_shut():
-    return rat_head_layers(0.0, False, False)
-
-
-@piece([-24, -28, 150, 140], True)
-def p7_head_gulp():
-    return rat_head_layers(0.0, True, False, True)
+# ------------------------------------------------------------------ the Lead Rat
+# The plates' rat is the title's (menus/src/lead.py): the HUD health mark's head on his
+# body, one print a drawing, the black running through the neck and one rim round the
+# whole. In plate 7 he is starved and bare-headed, watching the crown fall, looking down
+# at the stone, biting it up, and gulping it, the eye gone red round a slit.
+RAT7_SHUT = dict(open_=6.0, nod=3.0, eye='eye_look', tongue='tongue_flat', whisk='whisk1')
+RAT7_BITE = dict(open_=34.0, nod=-2.0)
+RAT7_GULP = dict(open_=4.0, nod=4.0, eye='eye_narrow', tongue='tongue_flat', whisk='whisk1')
+RAT_BOX = [-96, -44, 244, 188]
+# [name, breath, head pose, the head's turn, red eye, stone, gulp]
+RAT7 = [('p7_rat0', 0, RAT7_SHUT, -2.0, False, False, False), ('p7_rat0b', 1, RAT7_SHUT, -2.0, False, False, False),
+        ('p7_rat1', 0, RAT7_SHUT, 14.0, False, False, False), ('p7_rat1b', 1, RAT7_SHUT, 14.0, False, False, False),
+        ('p7_rat2', 0, RAT7_BITE, 4.0, False, True, False), ('p7_rat3', 0, RAT7_GULP, -12.0, True, False, True)]
+for _spec in RAT7:
+    def _mk7(sp=_spec):
+        return lead.figure(sp[1], 0.0, sp[2], sp[3], red_eye=sp[4], stone=sp[5], gulp=sp[6])
+    _mk7.__name__ = _spec[0]
+    piece(RAT_BOX, True)(_mk7)
 
 
 # ------------------------------------------------------------------ 8. the rat rises
 MOON8 = (20, 300, 1.42)
 RIDGE8 = 500               # the ridge's line, where the rats come up
-RAT8 = (-40, 512, 1.62)     # the rat's feet and its scale
+RAT8_AT = (-40, 512, 1.62)  # the rat's feet and its scale
 # the rats behind: [x on the ridge, scale, flipped, the second it comes up]
 RATS8 = [(-226, .62, False, 1.2), (-150, .78, False, 1.45), (150, .72, True, 1.3), (232, .6, True, 1.65), (78, .55, True, 1.85), (-300, .5, False, 2.0)]
-HIP = (36, 100)
 
 
 def ridge8(x):
@@ -1529,28 +1344,17 @@ def p8_ridge():
     return [('k', U(land, *blades)), ('b', edge.difference(U(*blades).buffer(1.5)))]
 
 
-def rise_body(rear):
-    """The Lead Rat's body getting up off its haunches (hard_body, leaned back on its
-    hip, its forepaws lifted): rear 0 sitting .. 1 risen."""
-    return hard_body(0, -rear)
-
-
-def neck_of(rear):
-    """Where the head pins on rise_body(rear), in the body's units."""
-    return turn_pt(menus.LEAD_NECK, -16 * rear, HIP) if rear else menus.LEAD_NECK
-
-
-@piece([-96, -6, 210, 136], True)
-def p8_sit():
-    """The rat on its haunches before it rises (hard_body at rest)."""
-    return hard_body(0)
-
-
-for _i, _r in enumerate([.45, 1.0]):
-    def _mkr(rr=_r):
-        return rise_body(rr)
-    _mkr.__name__ = 'p8_rise%d' % _i
-    piece([-96, -20, 230, 150], True)(_mkr)
+# The rat rising, red-eyed: on its haunches looking back, then round, leaning back on its
+# hip with the forepaws lifted, risen with its mouth open on the dark.
+RAT8_SHUT = dict(open_=6.0, nod=3.0, tongue='tongue_flat')
+RAT8_OPEN = dict(open_=52.0)
+# [name, how far risen, head pose, the head's turn]
+RAT8 = [('p8_rat0', 0.0, RAT8_SHUT, 12.0), ('p8_rat1', 0.0, RAT8_SHUT, -6.0), ('p8_rat2', .45, RAT8_SHUT, -16.0), ('p8_rat3', 1.0, RAT8_OPEN, -26.0)]
+for _spec in RAT8:
+    def _mk8(sp=_spec):
+        return lead.figure(0.0, -sp[1], sp[2], sp[3], red_eye=True)
+    _mk8.__name__ = _spec[0]
+    piece(RAT_BOX, True)(_mk8)
 
 
 @piece([-15, -15, 130, 130], True)
@@ -1579,18 +1383,6 @@ def p8_kin():
             ('k', U(tooth.buffer(1.3, join_style=2), eye.buffer(1.2))), ('b', U(tooth, eye)), ('k', ell(69.8, 13.4, 1.2, 1.5))]
 
 
-@piece([-24, -28, 150, 140], True)
-def p8_head():
-    """The rat's head, red-eyed now, mouth shut."""
-    return rat_head_layers(0.0, True, False)
-
-
-@piece([-24, -28, 150, 140], True)
-def p8_head_open():
-    """Its mouth open on the dark, red-eyed."""
-    return rat_head_layers(0.8, True, False)
-
-
 # ------------------------------------------------------------------ the plates over time
 # What story.gd draws at t seconds since a plate began to fade in, mirrored here for
 # look.py: (piece, x, y, scale, turn in degrees clockwise, flipped, pivot). The piece's
@@ -1603,17 +1395,13 @@ FADE_IN = 0.8
 FADE_OUT = 0.6
 STAND = [3.0, 3.0, 3.0, 3.0, 3.0, 3.2, 4.2, 3.6]
 SWAY = [0.0, 0.5, 0.9, 1.1, 0.9, 0.5, 0.0, -0.5, -0.9, -1.1, -0.9, -0.5]
-LEAD_NECK = menus.LEAD_NECK
 LEAD_FEET = menus.LEAD_FEET
-HEAD_PIVOT = (10, 62)
-HEAD_S = 0.82
 CROWN7_FALL = (0.85, 0.6)  # starts (once the plate is up), lasts (seconds into the plate)
 STONE7_FLY = 0.55          # seconds the stone flies
-# the rat's head in plate 7: [from second, head, turn]
-RAT7_POSES = [(0.0, 'p7_head_shut', -2.0), (2.05, 'p7_head_shut', 14.0), (2.9, 'p7_head_bite', 4.0), (3.65, 'p7_head_gulp', -12.0)]
-# the rat in plate 8: [from second, body, head, turn]
-RAT8_POSES = [(0.0, 'p8_sit', 'p8_head', 12.0), (1.0, 'p8_sit', 'p8_head', -6.0), (1.6, 'p8_rise0', 'p8_head', -16.0), (2.2, 'p8_rise1', 'p8_head_open', -26.0)]
-RISE_REAR = {'p8_sit': 0.0, 'p8_rise0': .45, 'p8_rise1': 1.0}
+# the rat in plate 7: [from second, drawing]; the first two breathe ('b')
+RAT7_POSES = [(0.0, 0), (2.05, 1), (2.9, 2), (3.65, 3)]
+# the rat in plate 8: [from second, drawing]
+RAT8_POSES = [(0.0, 'p8_rat0'), (1.0, 'p8_rat1'), (1.6, 'p8_rat2'), (2.2, 'p8_rat3')]
 
 
 def scene(n, t, reduced=False):
@@ -1669,19 +1457,16 @@ def scene(n, t, reduced=False):
         out.append(('p7_near', 0, CROWN7[1]))
         if stone:
             out.append(stone)
-        body = 'p7_body1' if not reduced and (step // 7) % 2 == 1 else 'p7_body0'
-        out.append((body, RAT7[0], RAT7[1], RAT7[2], 0, False, LEAD_FEET))
         pose = RAT7_POSES[0]
         for p in RAT7_POSES:
             if t >= p[0]:
                 pose = p
         if reduced and t < RAT7_POSES[1][0]:
             pose = RAT7_POSES[1]
-        neck = (RAT7[0] + (LEAD_NECK[0] - LEAD_FEET[0]) * RAT7[2], RAT7[1] + (LEAD_NECK[1] - LEAD_FEET[1]) * RAT7[2])
-        turn = pose[2] + (0 if reduced else [0, 1, 0, -1][(step // 3) % 4])
-        if pose[1] == 'p7_head_shut' and landed >= STONE7_FLY:
+        breath = not reduced and (step // 7) % 2 == 1 and pose[1] < 2
+        out.append(('p7_rat%d%s' % (pose[1], 'b' if breath else ''), RAT7_AT[0], RAT7_AT[1], RAT7_AT[2], 0, False, LEAD_FEET))
+        if pose[1] < 2 and landed >= STONE7_FLY:
             out.append(('p7_stone', STONE7[0], STONE7[1], 1.4))
-        out.append((pose[1], neck[0], neck[1], RAT7[2] * HEAD_S, turn, False, HEAD_PIVOT))
     elif n == 8:
         out += [('p8_moon', 0, 0)]
         for x, s, f, at in RATS8:
@@ -1695,11 +1480,8 @@ def scene(n, t, reduced=False):
         for p in RAT8_POSES:
             if not reduced and t >= p[0]:
                 pose = p
-        fx, fy, s = RAT8
-        nk = neck_of(RISE_REAR[pose[1]])
-        neck = (fx + (nk[0] - LEAD_FEET[0]) * s, fy + (nk[1] - LEAD_FEET[1]) * s)
+        fx, fy, s = RAT8_AT
         out.append((pose[1], fx, fy, s, 0, False, LEAD_FEET))
-        out.append((pose[2], neck[0], neck[1], s * HEAD_S, pose[3], False, HEAD_PIVOT))
     return out
 
 
@@ -1729,11 +1511,6 @@ def export():
         d += ', '.join('["%s", "%s"]' % (r, path(g)) for r, g in layers if not g.is_empty)
         L.append('\t"%s": %s]],' % (name, d))
         print(name, len(L[-1]))
-    L.append('}')
-    L += ['', '## Where the Lead Rat\'s head pins on each body plate 8 draws.', 'const NECK := {']
-    for body, rear in RISE_REAR.items():
-        nk = neck_of(rear)
-        L.append('\t"%s": Vector2(%.3f, %.3f),' % (body, nk[0], nk[1]))
     L.append('}')
     sx, sy = crown_socket(CROWN7[0], CROWN7[1], CROWN7_S, CROWN7_ROT)
     L += ['', '## Where the stone leaves the fallen crown in plate 7.', 'const SOCKET7 := Vector2(%.3f, %.3f)' % (sx, sy)]

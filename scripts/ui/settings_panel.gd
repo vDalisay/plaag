@@ -1,10 +1,15 @@
 ## The settings page (scenes/ui/settings_panel.tscn), shared by the title and the
 ## ESC menu: the black page in the title's plain type, one row a setting of the
 ## Settings autoload, Back, and a Palette group on the right (Ink, Bone, Red, Enemy
-## clickable swatches with a small plain SV/H picker, #RRGGBB hex fields, HSV sliders,
-## and Reset). Opens and closes behind the Transition's swarm.
+## clickable swatches with a small SV/H picker, #RRGGBB hex fields, HSV sliders, and
+## Reset). Opens and closes behind the Transition's swarm.
 ##
-## The row in focus is bone with the red claw at it; the rest grey. Every change
+## Cut as the menus are: a rat's paw (menus.py mark_paw) points at each heading, the
+## Palette's dipped in red; a strip is a gouge in the black up to its value with a bone
+## tooth standing at it; swatches and pigments are torn dabs; figures are the woodcut
+## digits; the picker is a torn black block with a bone line cut inside it, a cut ring
+## on the square and notches at the hue. The row in focus is bone with the red claw at
+## it, a red nick under the part of a row in focus; the rest grey. Every change
 ## goes through Settings.set_value(); Back, B or Esc emits `closed` and frees the
 ## page (under the swarm). Works while the tree is paused (process_mode always).
 ##
@@ -109,6 +114,7 @@ var _picker_hue: Control
 var _picker_key := ""
 var _drag_sv := false
 var _drag_hue := false
+var _marks := {}                      # the headings' paws, once printed
 
 
 func _ready() -> void:
@@ -124,6 +130,7 @@ func _ready() -> void:
 	_build()
 	_lay_out()
 	resized.connect(_lay_out)
+	_bake_marks()
 	_sync()
 	if _settings != null and _settings.has_signal("changed"):
 		_settings.connect("changed", _sync)
@@ -131,6 +138,16 @@ func _ready() -> void:
 		if not _rows.is_empty():
 			_rows[0].grab_focus()).call_deferred()
 
+
+
+## The headings' paws (menus.py's cut marks), printed on the worker pool.
+func _bake_marks() -> void:
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var px := Woodcut.pixel_scale(_page) * 1.25
+	MenuArt.bake(self, [["mark_paw", "mark_paw", px, 0, true], ["mark_paw_red", "mark_paw_red", px, 0, true]], func(out: Dictionary) -> void:
+		_marks = out
+		_page.queue_redraw())
 
 
 func _process(_delta: float) -> void:
@@ -829,13 +846,35 @@ func _on_hue_input(event: InputEvent) -> void:
 		_picker_hue.accept_event()
 
 
+## A black block torn round its edge, a little past the box, a bone line cut inside it
+## and broken at the corners.
 func _draw_picker_box() -> void:
 	var ink := _live_color("palette_ink", PaletteScript.DEFAULT_INK)
 	var bone := _live_color("palette_bone", PaletteScript.DEFAULT_BONE)
-	var rim := ink.lerp(bone, 0.35)
-	var r := Rect2(Vector2.ZERO, _picker_box.size)
-	_picker_box.draw_rect(r, ink, true)
-	_picker_box.draw_rect(r, rim, false, 1.0)
+	var sz := _picker_box.size
+	var k := sz.y / (PICKER_SV + PICKER_PAD * 2.0)
+	var torn := PackedVector2Array()
+	var corners := [Vector2.ZERO, Vector2(sz.x, 0.0), sz, Vector2(0.0, sz.y)]
+	var out := [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]
+	for side in 4:
+		var a: Vector2 = corners[side]
+		var b: Vector2 = corners[(side + 1) % 4]
+		var normal: Vector2 = (b - a).normalized().orthogonal()
+		var steps := 7
+		for i in steps:
+			var u := float(i) / float(steps)
+			var tear := (1.4 + 2.6 * float(posmod(side * 11 + i * 7, 5)) / 4.0) * k
+			var p := a.lerp(b, u) + normal * tear
+			if i == 0:
+				p = a + (out[side] as Vector2) * 2.6 * k
+			torn.append(p)
+	_picker_box.draw_colored_polygon(torn, ink)
+	var line := bone.lerp(ink, 0.25)
+	var e := 3.0 * k
+	Woodcut.slash(_picker_box, Vector2(e, e), Vector2(sz.x * 0.72, e - 0.6 * k), 1.1 * k, line)
+	Woodcut.slash(_picker_box, Vector2(sz.x - e, e + 3.0 * k), Vector2(sz.x - e + 0.5 * k, sz.y - e * 2.4), 1.1 * k, line)
+	Woodcut.slash(_picker_box, Vector2(sz.x - e * 1.6, sz.y - e), Vector2(sz.x * 0.22, sz.y - e + 0.6 * k), 1.1 * k, line)
+	Woodcut.slash(_picker_box, Vector2(e, sz.y - e * 2.0), Vector2(e - 0.5 * k, e * 3.2), 1.0 * k, line)
 
 
 func _draw_picker_sv() -> void:
@@ -854,11 +893,19 @@ func _draw_picker_sv() -> void:
 		_picker_sv.draw_polygon(
 			PackedVector2Array([Vector2(x0, 0.0), Vector2(x1, 0.0), Vector2(x1, sz.y), Vector2(x0, sz.y)]),
 			PackedColorArray([c0, c1, black, black]))
-	var rim := _live_color("palette_red", PaletteScript.DEFAULT_RED) if _picker_sv.has_focus() else _live_color("palette_ink", PaletteScript.DEFAULT_INK).lerp(_live_color("palette_bone", PaletteScript.DEFAULT_BONE), 0.3)
-	_picker_sv.draw_rect(Rect2(Vector2.ZERO, sz), rim, false, 1.0)
+	var k := sz.y / PICKER_SV
+	if _picker_sv.has_focus():
+		_picker_sv.draw_set_transform(Vector2(sz.x * 0.5, -2.0 * k), 0.0, Vector2(k, k))
+		MenuArt.nick(_picker_sv, Vector2.ZERO, 26.0, _live_color("palette_red", PaletteScript.DEFAULT_RED))
+		_picker_sv.draw_set_transform(Vector2.ZERO)
+	# the cursor: a ring cut by hand, black round bone, so it reads on any colour
 	var cur := Vector2(clampf(hsv.y, 0.0, 1.0) * sz.x, (1.0 - clampf(hsv.z, 0.0, 1.0)) * sz.y)
-	_picker_sv.draw_rect(Rect2(cur - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color.BLACK, false, 2.0)
-	_picker_sv.draw_rect(Rect2(cur - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color.WHITE, false, 1.0)
+	var ring := PackedVector2Array()
+	for i in 10:
+		var a := TAU * float(i % 9) / 9.0 + 0.4
+		ring.append(cur + Vector2(cos(a), sin(a)) * (5.6 + 0.9 * float(posmod(i % 9 * 5, 3)) / 2.0) * k)
+	_picker_sv.draw_polyline(ring, Color.BLACK, 3.4 * k)
+	_picker_sv.draw_polyline(ring, Color.WHITE, 1.6 * k)
 
 
 func _draw_picker_hue() -> void:
@@ -876,11 +923,21 @@ func _draw_picker_hue() -> void:
 		_picker_hue.draw_polygon(
 			PackedVector2Array([Vector2(0.0, y0), Vector2(sz.x, y0), Vector2(sz.x, y1), Vector2(0.0, y1)]),
 			PackedColorArray([c0, c0, c1, c1]))
-	var rim := _live_color("palette_red", PaletteScript.DEFAULT_RED) if _picker_hue.has_focus() else _live_color("palette_ink", PaletteScript.DEFAULT_INK).lerp(_live_color("palette_bone", PaletteScript.DEFAULT_BONE), 0.3)
-	_picker_hue.draw_rect(Rect2(Vector2.ZERO, sz), rim, false, 1.0)
+	var k := sz.y / PICKER_SV
+	if _picker_hue.has_focus():
+		_picker_hue.draw_set_transform(Vector2(sz.x * 0.5, -2.0 * k), 0.0, Vector2(k, k))
+		MenuArt.nick(_picker_hue, Vector2.ZERO, 18.0, _live_color("palette_red", PaletteScript.DEFAULT_RED))
+		_picker_hue.draw_set_transform(Vector2.ZERO)
+	# the hue: a black cut across, and a notch either side pointing in at it
 	var hy := clampf(hsv.x, 0.0, 1.0) * sz.y
-	_picker_hue.draw_line(Vector2(-1.0, hy), Vector2(sz.x + 1.0, hy), Color.BLACK, 3.0)
-	_picker_hue.draw_line(Vector2(0.0, hy), Vector2(sz.x, hy), Color.WHITE, 1.0)
+	_picker_hue.draw_line(Vector2(0.0, hy), Vector2(sz.x, hy), Color.BLACK, 2.2 * k)
+	var bone := _live_color("palette_bone", PaletteScript.DEFAULT_BONE)
+	for side: float in [-1.0, 1.0]:
+		var x0: float = -1.0 * k if side < 0.0 else sz.x + 1.0 * k
+		var out := x0 + side * 5.0 * k
+		_picker_hue.draw_colored_polygon(PackedVector2Array([Vector2(x0 - side * 1.4 * k, hy), Vector2(out + side * 1.2 * k, hy - 6.2 * k),
+			Vector2(out + side * 1.6 * k, hy + 5.4 * k)]), Color.BLACK)
+		_picker_hue.draw_colored_polygon(PackedVector2Array([Vector2(x0, hy), Vector2(out, hy - 4.4 * k), Vector2(out + side * 0.4 * k, hy + 3.8 * k)]), bone)
 
 
 func _source_swatch(key: String) -> Color:
@@ -908,6 +965,9 @@ func _draw_page() -> void:
 	var xp := x0 + PAL_X
 	p.draw_string(font, Vector2(x0, NAME_Y), "Settings", HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, MenuArt.BONE_COLOR)
 	p.draw_string(font, Vector2(xp, PAL_HEAD_Y), "Palette", HORIZONTAL_ALIGNMENT_LEFT, -1, GROUP_SIZE, MenuArt.BONE_COLOR)
+	# a paw pointing at each heading, the Palette's dipped in red
+	_draw_mark(p, "mark_paw", Vector2(x0 - 10.0, NAME_Y - 16.0), 1.0)
+	_draw_mark(p, "mark_paw_red", Vector2(xp - 8.0, PAL_HEAD_Y - 10.0), 0.8)
 	var focus_in_pal_sliders := _focus >= 0 and _focus < _keys.size() and _pal_sliders.has(_keys[_focus])
 	var hex_hc := MenuArt.BONE_COLOR if (focus_in_pal_sliders and _focus_ch == CH_HEX) else MenuArt.GREY_COLOR
 	p.draw_string(font, Vector2(xp + PAL_HEX_X, PAL_COL_Y), "#", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hex_hc)
@@ -937,7 +997,7 @@ func _draw_page() -> void:
 			var lo: float = _ranges[key][0]
 			var hi: float = _ranges[key][1]
 			_draw_strip(p, vx, y - 9.0, clampf((float(v) - lo) / (hi - lo), 0.0, 1.0), on, i, STRIP)
-			p.draw_string(font, Vector2(vx + STRIP + 18.0, y), "%d%%" % roundi(float(v) * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE - 4, col)
+			Woodcut.plain(p, "%d%%" % roundi(float(v) * 100.0), Vector2(vx + STRIP + 18.0, y - 15.0), 0.5, MenuArt.BONE if on else MenuArt.GREY)
 		else:
 			var word := "On" if bool(v) else "Off"
 			if _choices.has(key):
@@ -949,12 +1009,16 @@ func _draw_page() -> void:
 	if _focus >= 0 and _focus < _row_y.size():
 		var cuts := 1 if Time.get_ticks_msec() - _claw_at < 90 and not UiKit.reduce_motion() else 3
 		var cx := (xp if _row_col[_focus] == 1 else x0) - 40.0
-		var cy := _row_y[_focus]
-		for j in cuts:
-			var a := Vector2(cx + j * 7.0, cy - 25.0 + j * 1.5)
-			var b := a + Vector2(14.0, 19.0)
-			var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
-			p.draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)
+		MenuArt.claw(p, Vector2(cx, _row_y[_focus] - 25.0), cuts)
+
+
+## A cut mark printed by _bake_marks(), its fingertips (the box's right middle) at `tip`.
+func _draw_mark(p: Node2D, key: String, tip: Vector2, s: float) -> void:
+	if not _marks.has(key):
+		return
+	var b := MenuArt.box(key)
+	var at := tip - Vector2(b.end.x, b.position.y + b.size.y * 0.5) * s
+	p.draw_texture_rect(_marks[key], Rect2(at + b.position * s, b.size * s), false)
 
 
 ## One palette colour row: hand-cut swatch (drawn in the source ink so the
@@ -970,22 +1034,12 @@ func _draw_palette_row(p: Node2D, font: Font, x: float, y: float, key: String, o
 	var swatch_on := (on and _focus_ch == CH_SWATCH) or _picker_key == key
 	_draw_swatch(p, center, SWATCH * 0.5, _source_swatch(key), swatch_on or on, salt)
 	if swatch_on:
-		var smid := sx + SWATCH * 0.5
-		p.draw_colored_polygon(PackedVector2Array([
-			Vector2(smid - 8.0, y + 7.5),
-			Vector2(smid + 8.0, y + 6.5),
-			Vector2(smid, y + 11.5),
-		]), MenuArt.RED_COLOR)
+		MenuArt.nick(p, Vector2(sx + SWATCH * 0.5, y + 11.0), 17.0)
 	var hx := x + PAL_HEX_X
 	var hex_on := on and _focus_ch == CH_HEX
-	p.draw_line(Vector2(hx, y + 5.0), Vector2(hx + PAL_HEX_W - 8.0, y + 5.0), MenuArt.BONE_COLOR if hex_on else GROOVE, 1.5)
+	Woodcut.slash(p, Vector2(hx - 1.0, y + 5.4), Vector2(hx + PAL_HEX_W - 6.0, y + 4.6), 1.1, MenuArt.BONE_COLOR if hex_on else GROOVE)
 	if hex_on:
-		var hmid := hx + (PAL_HEX_W - 8.0) * 0.5
-		p.draw_colored_polygon(PackedVector2Array([
-			Vector2(hmid - 9.0, y + 7.5),
-			Vector2(hmid + 9.0, y + 6.5),
-			Vector2(hmid, y + 11.5),
-		]), MenuArt.RED_COLOR)
+		MenuArt.nick(p, Vector2(hx + (PAL_HEX_W - 8.0) * 0.5, y + 12.0), 19.0)
 	var hsv: Vector3 = _pal_hsv.get(key, Vector3.ZERO)
 	var vals := [hsv.x, hsv.y, hsv.z]
 	for ch in 3:
@@ -993,27 +1047,43 @@ func _draw_palette_row(p: Node2D, font: Font, x: float, y: float, key: String, o
 		var bx := x + PAL_HSV_X + ch * PAL_STRIP_GAP
 		_draw_strip(p, bx, y - 9.0, clampf(float(vals[ch]), 0.0, 1.0), ch_on, salt * 3 + ch, PAL_STRIP)
 		if ch_on:
-			var mid := bx + PAL_STRIP * 0.5
-			p.draw_colored_polygon(PackedVector2Array([
-				Vector2(mid - 10.0, y + 7.5),
-				Vector2(mid + 10.0, y + 6.5),
-				Vector2(mid, y + 11.5),
-			]), MenuArt.RED_COLOR)
+			MenuArt.nick(p, Vector2(bx + PAL_STRIP * 0.5, y + 11.0), 21.0)
 
 
-## Plain hand-cut swatch block with a thin hairline rim so the Ink swatch reads on black.
+## A swatch: a torn dab of the colour with a broken bone rim, so the Ink one reads on black.
 func _draw_swatch(p: Node2D, c: Vector2, h: float, swatch_color: Color, on: bool, salt: int) -> void:
-	var jit := [Vector2(1.1, 0.4), Vector2(-0.8, 1.0), Vector2(-1.2, -0.5), Vector2(0.8, -0.9)]
-	var corners := [Vector2(-1.0, -1.0), Vector2(1.0, -0.93), Vector2(0.96, 1.0), Vector2(-1.02, 0.97)]
-	var rim := PackedVector2Array()
-	var fill := PackedVector2Array()
+	_dab(p, c, h, swatch_color, DIM_BONE if on else MenuArt.GREY_COLOR, salt)
+
+
+## A block of colour cut with four strokes: its sides off true and bowed a little, its
+## corners chipped, `h` its half size. Under it a rim of `rim` (none when its alpha is
+## 0), nicked through in two places.
+func _dab(p: Node2D, c: Vector2, h: float, fill: Color, rim: Color, salt: int) -> void:
+	var corner: Array[Vector2] = []
 	for k in 4:
-		var jv: Vector2 = jit[(k + salt) % 4]
-		var cv: Vector2 = corners[k]
-		rim.append(c + cv * (h + 1.6) + jv)
-		fill.append(c + cv * h + jv)
-	p.draw_colored_polygon(rim, DIM_BONE if on else MenuArt.GREY_COLOR)
-	p.draw_colored_polygon(fill, swatch_color)
+		var cv := Vector2(-1.0 if k == 0 or k == 3 else 1.0, -1.0 if k < 2 else 1.0)
+		var jit := Vector2(float(posmod(salt * 7 + k * 5, 5) - 2), float(posmod(salt * 3 + k * 11, 5) - 2)) * 0.05
+		corner.append(c + (cv + jit) * h)
+	var inner := PackedVector2Array()
+	for k in 4:
+		var a := corner[k]
+		var b := corner[(k + 1) % 4]
+		var along := (b - a).normalized()
+		var chip := h * (0.18 + 0.08 * float(posmod(salt + k * 3, 3)))
+		inner.append(a + along * chip)
+		inner.append(a.lerp(b, 0.42 + 0.06 * float(posmod(salt * 5 + k, 3))) + along.orthogonal() * h * (0.03 + 0.04 * float(posmod(salt + k, 2))))
+		inner.append(b - along * chip * 0.7)
+	var outer := PackedVector2Array()
+	for k in inner.size():
+		outer.append(inner[k] + (inner[k] - c).normalized() * (1.6 + 0.5 * float(posmod(k + salt, 3))))
+	if rim.a > 0.0:
+		p.draw_colored_polygon(outer, rim)
+		for j in 2:
+			var a := float(posmod(salt * 5 + j * 3, 7)) / 7.0 * TAU + j * 2.4
+			var dir := Vector2(cos(a), sin(a))
+			var side := dir.orthogonal() * 1.3
+			p.draw_colored_polygon(PackedVector2Array([c + dir * h * 0.8, c + dir * h * 1.7 + side, c + dir * h * 1.7 - side]), MenuArt.INK_COLOR)
+	p.draw_colored_polygon(inner, fill)
 
 
 ## A strip cut in the black: a dark groove the whole way, bone gouged up to the
@@ -1032,31 +1102,42 @@ func _draw_strip(p: Node2D, x: float, y: float, t: float, on: bool, salt: int, w
 	p.draw_colored_polygon(groove, MenuArt.GREY_COLOR if on else GROOVE)
 	var end := x + width * t
 	var lit := MenuArt.BONE_COLOR if on else DIM_BONE
+	# the gouge up to the value: fat where the knife went in, thinning toward the tooth
 	if t > 0.0:
-		p.draw_colored_polygon(PackedVector2Array([Vector2(x - 1.0, y - 2.6), Vector2(lerpf(x, end, 0.5), y - 3.2), Vector2(end, y - 2.4),
-			Vector2(end + 1.5, y + 2.8), Vector2(lerpf(x, end, 0.4), y + 3.3), Vector2(x - 1.5, y + 2.5)]), lit)
-	p.draw_colored_polygon(PackedVector2Array([Vector2(end - 2.6, y - 11.0), Vector2(end + 2.2, y - 10.0), Vector2(end + 3.0, y + 10.5), Vector2(end - 1.8, y + 11.5)]), lit)
+		var top := PackedVector2Array()
+		var low := PackedVector2Array()
+		var steps := 3 + int(9.0 * t)
+		for k in steps + 1:
+			var u := float(k) / float(steps)
+			var gx := lerpf(x - 1.0, end, u)
+			var w := lerpf(4.0, 1.9, u) + 0.4 * sin(u * 19.0 + salt * 2.3)
+			top.append(Vector2(gx, y - w * 0.55))
+			low.append(Vector2(gx + 0.6, y + w * 0.45 + 0.3 * sin(u * 31.0 + salt)))
+		low.reverse()
+		top.append_array(low)
+		p.draw_colored_polygon(top, lit)
+	# the tooth standing at the value: an incisor, root down, its tip cut flat on a bevel,
+	# a black nick down its face
+	p.draw_colored_polygon(PackedVector2Array([Vector2(end - 3.4, y + 10.8), Vector2(end - 3.0, y + 1.0), Vector2(end - 2.0, y - 7.6),
+		Vector2(end - 0.6, y - 12.4), Vector2(end + 3.6, y - 10.8), Vector2(end + 3.4, y - 1.4), Vector2(end + 2.8, y + 11.6),
+		Vector2(end - 0.4, y + 12.6)]), lit)
+	p.draw_colored_polygon(PackedVector2Array([Vector2(end + 0.1, y - 8.6), Vector2(end + 1.6, y - 8.9), Vector2(end + 1.1, y + 7.6)]), MenuArt.INK_COLOR)
 
 
-## The pigments: a hand-cut block of each in its colour on black, the chosen one
-## standing on a bone sliver, the one in focus marked with a red cut under it.
+## The pigments: a torn dab of each in its colour on black, the chosen one larger and
+## standing on a bone sliver, the one in focus marked with a red nick under it.
 func _draw_inks(p: Node2D, font: Font, x: float, y: float, chosen: String, on: bool) -> void:
-	var jit := [Vector2(1.5, 0.5), Vector2(-1.0, 1.4), Vector2(-1.8, -0.6), Vector2(1.0, -1.2)]
 	var j := 0
 	for key: String in EnemyInk.INKS:
 		var bx := x + j * BLOCK_GAP
 		var s := 1.0 if key == chosen else 0.8
 		var c := Vector2(bx + BLOCK * 0.5, y - BLOCK * 0.5 + 2.0)
-		var h := BLOCK * 0.5 * s
-		var corners := [Vector2(-h, -h), Vector2(h, -h * 0.92), Vector2(h * 0.95, h), Vector2(-h * 1.03, h * 0.97)]
-		var block := PackedVector2Array()
-		for k in 4:
-			block.append(c + (corners[k] as Vector2) + (jit[(k + j) % 4] as Vector2))
-		p.draw_colored_polygon(block, EnemyInk.INKS[key][3])
+		_dab(p, c, BLOCK * 0.5 * s, EnemyInk.INKS[key][3], Color(0.0, 0.0, 0.0, 0.0), j * 3 + 1)
 		if key == chosen:
-			p.draw_colored_polygon(PackedVector2Array([Vector2(bx - 2.0, y + 6.0), Vector2(bx + BLOCK + 1.0, y + 5.0), Vector2(bx + BLOCK - 1.0, y + 8.5), Vector2(bx, y + 9.0)]), MenuArt.BONE_COLOR)
+			p.draw_colored_polygon(PackedVector2Array([Vector2(bx - 3.0, y + 6.6), Vector2(bx + BLOCK * 0.5, y + 5.0), Vector2(bx + BLOCK + 2.0, y + 6.2),
+				Vector2(bx + BLOCK * 0.6, y + 8.8)]), MenuArt.BONE_COLOR)
 		if on and key == _focus_ink:
-			p.draw_colored_polygon(PackedVector2Array([Vector2(bx + 2.0, y + 13.0), Vector2(bx + BLOCK - 2.0, y + 11.5), Vector2(bx + BLOCK * 0.5, y + 17.0)]), MenuArt.RED_COLOR)
+			MenuArt.nick(p, Vector2(bx + BLOCK * 0.5, y + 16.5), BLOCK - 6.0)
 		j += 1
 	if EnemyInk.INKS.has(chosen):
 		p.draw_string(font, Vector2(x + j * BLOCK_GAP + 10.0, y), EnemyInk.INKS[chosen][0], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE - 4, MenuArt.BONE_COLOR if on else MenuArt.GREY_COLOR)

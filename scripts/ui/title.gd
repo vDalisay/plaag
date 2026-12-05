@@ -303,11 +303,7 @@ func _draw_words() -> void:
 	# The claw at the chosen word: one cut, then three.
 	var cuts := 1 if page.step - _claw_at < 1 and not page.reduced else 3
 	var y := _entry_y(focus) + (0.0 if focus < ENTRIES.size() else 5.0)
-	for j in cuts:
-		var a := Vector2(x - 40.0 + j * 7.0, y - 25.0 + j * 1.5)
-		var b := a + Vector2(14.0, 19.0)
-		var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
-		w.draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)
+	MenuArt.claw(w, Vector2(x - 40.0, y - 25.0), cuts)
 
 
 # ---------------------------------------------------------------------- debug

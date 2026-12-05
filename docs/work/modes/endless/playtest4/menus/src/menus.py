@@ -6,12 +6,14 @@
 A piece is (box, layers): box [x, y, w, h] in its own units, layers (role, geometry) in
 order. Roles: k ink, b bone, r red, y the crown's yellow, d the second black, g grey.
 Small rats get a bone ground rim 'h' under them, as the picker's stamps do."""
-import os, sys, math
+import os, re, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'picker', 'src'))
 from kit import *
 import kit
 import rats as picker_rats
+import head as health
+import lead
 
 ART = {}
 
@@ -160,19 +162,37 @@ def eyes_half():
 
 
 # ------------------------------------------------------------------ the Lead Rat
-def crown_at(x, y, s, rot):
-    """Our crown: the chain mark's, as a block."""
-    sh = P_((0, 24), (-2.4, 4.4), (7, 11), (14, -1), (16, -1), (23, 11), (32.4, 4.4), (30, 24))
-    sh = U(sh, S((0, 24), (15, 28.6), (30, 24), (15, 22)))
-    face = P_((2.8, 21.6), (1.4, 9.4), (8, 14.8), (15, 4.2), (22, 14.8), (28.6, 9.4), (27.2, 21.6))
-    cuts = U(G((4.6, 18.2, 25.6, 18.0, 1.3, -1.6)), P_((14, 9.6), (15, 7.4), (16, 9.6), (15, 13.4)), P_((6.6, 16), (9, 16.2), (7.6, 18)))
-    gems = U(P_((13, 21), (15, 19.6), (17, 21), (15, 22.6)), ell(7, 11.8, 1.3), ell(23, 11.8, 1.3))
-    m = lambda g: affinity.translate(affinity.rotate(affinity.scale(g, s, s, origin=(15, 24)), rot, origin=(15, 24)), x - 15, y - 24)
-    return [('k', m(sh.buffer(1.8, join_style=2))), ('y', m(face)), ('k', m(cuts)), ('r', m(gems))]
+# One print a drawing (lead.py): the HUD health mark's head on his body, joined through
+# the neck, crowned, one rim round the whole. The title draws one of these at his feet.
+crown_at = lead.crown_at
+LEAD_NECK = lead.NECK     # where the neck lies on the body
+LEAD_FEET = lead.FEET
+# The head's turn toward each menu word (title_page.gd's HEAD_TURNS, drawn mirrored).
+LEAD_TURNS = [-6.0, -11.0, -16.0, -21.0]
+LEAD_REST = dict(open_=52.0)
+LEAD_HISS = dict(open_=66.0, nod=-4.0, eye='eye_narrow', whisk='whisk1')
+LEAD_BOX = [-96, -40, 242, 182]
 
 
-def lead_head_layers(mouth):
-    """The Lead Rat's head facing +x, the neck's pivot at (10, 62). mouth 0 shut .. 1 wide."""
+def lead_drawing(turn, breath=0.0, hiss=False):
+    return lead.figure(breath, 0.0, LEAD_HISS if hiss else LEAD_REST, -turn, crown=True)
+
+
+for _t, _turn in enumerate(LEAD_TURNS):
+    for _sfx, _b, _h in [('', 0.0, False), ('b', 1.0, False), ('h', 0.0, True)]:
+        def _mkl(tt=_turn, bb=_b, hh=_h):
+            return lead_drawing(tt, bb, hh)
+        _mkl.__name__ = 'lead_%d%s' % (_t, _sfx)
+        piece(LEAD_BOX, True)(_mkl)
+
+
+# The Nest (playtest4/nest/src/nest.py) still borrows the first title rat, a head pinned
+# on a body: kept here for it, not printed into menu_cuts.gd.
+BORROWED = {}
+
+
+def nest_head_layers(mouth):
+    """The first title head (playtest 4): the Nest's."""
     reseed(81)
     jaw = 10.0 * mouth
     up = [(-6, 44), (4, 34), (18, 27), (34, 25), (48, 28), (62, 35), (76, 43), (88, 49), (95, 53, 'c'), (92, 58), (84, 60), (74, 60), (64, 61)]
@@ -206,23 +226,9 @@ def lead_head_layers(mouth):
     return L
 
 
-@piece([-24, -28, 150, 140], True)
-def lead_head():
-    return lead_head_layers(0.0)
-
-
-@piece([-24, -28, 150, 140], True)
-def lead_head_open():
-    return lead_head_layers(1.0)
-
-
-LEAD_NECK = (62, 26)     # where the head's pivot sits on the body
-LEAD_FEET = (52, 120)
-
-
 def lead_body_layers(breath, rear=0.0):
-    """Up on his haunches like the picker's rearing rat, facing +x, feet on y = 120.
-    The head is a piece of its own, pinned at LEAD_NECK. rear 1: flung up and forward."""
+    """The first title body, up on his haunches like the picker's rearing rat, facing +x,
+    feet on y = 120, the head pinned at LEAD_NECK: the Nest's. rear 1: flung up and forward."""
     reseed(82)
     b = breath * 1.6
     hip = (36, 100)
@@ -256,19 +262,10 @@ def lead_body_layers(breath, rear=0.0):
     return [('k', ink), ('b', bone)]
 
 
-@piece([-96, -6, 210, 136], True)
-def lead_body():
-    return lead_body_layers(0)
-
-
-@piece([-96, -6, 210, 136], True)
-def lead_body2():
-    return lead_body_layers(1)
-
-
-@piece([-96, -6, 210, 136], True)
-def lead_rear():
-    return lead_body_layers(0, 1.0)
+BORROWED['lead_body'] = ([-96, -6, 210, 136], lambda: lead_body_layers(0), True)
+BORROWED['lead_body2'] = ([-96, -6, 210, 136], lambda: lead_body_layers(1), True)
+BORROWED['lead_head'] = ([-24, -28, 150, 140], lambda: nest_head_layers(0.0), True)
+BORROWED['lead_head_open'] = ([-24, -28, 150, 140], lambda: nest_head_layers(1.0), True)
 
 
 # ------------------------------------------------------------------ the moon
@@ -815,53 +812,179 @@ def bell_open():
 
 
 # ------------------------------------------------------------------ the ESC: heads at the torn edge
-def gnaw_head(jaw, scrap=False, seed=12):
-    """The picker's rat head (facing +x, neck to the left edge), jaw 0 shut .. 1 wide."""
-    reseed(seed)
-    j = 12.0 * jaw
-    up = [(-30, 40), (-4, 34), (10, 30), (24, 24), (40, 22), (54, 27), (68, 35), (82, 42), (93, 48), (95, 53, 'c'), (90, 57), (82, 58), (72, 58), (62, 60), (56, 64),
-          (62, 68 + j * .5), (72, 72 + j), (77, 77 + j * 1.4), (71, 82 + j * 1.2), (58, 84 + j * .7), (44, 86), (30, 94), (16, 102), (0, 106), (-30, 108)]
-    head = furred(spline(up), 4.2, 4.2, .9, [(.04, .16), (.72, .96)])
-    ear = S((22, 40), (10, 28), (8, 12), (17, 3), (30, 6), (37, 18), (37, 32), (31, 40))
-    er = S((22, 34), (15, 26), (14, 15), (20, 9), (28, 12), (31, 21), (30, 31))
-    inc = P_((86, 56.5), (82.5, 71 + j * .2), (79, 69.5 + j * .2), (78.2, 57))
-    inc2 = P_((75, 79 + j * 1.3), (79, 66.5 + j * 1.2), (75.6, 65 + j * 1.2), (70, 76 + j * 1.3))
-    lt = lambda x, y: clip((60 - y) / 34) * (1 if x < 78 else .4)
-    cuts = fur(head, lambda x, y: 180 + (40 - y) * .7 if x > 30 else 200 - (y - 40) * .9, lt, 6.0, 11, 2.0, 2.8, seed)
-    eye = S((49, 46, 'c'), (54, 41), (61, 43), (64, 47, 'c'), (57, 49))
-    keep = U(eye.buffer(3.2), ear.buffer(1.8), ell(88, 52, 8, 5))
-    cuts = cuts.difference(keep)
-    lips = G((93, 51, 88, 54, 1.6), (83, 47, 74, 50, 1.5, 1), (84, 51, 76, 54, 1.3, 1))
-    wh = G((82, 53, 108, 40, 1.3, 2), (82, 54, 110, 52, 1.3, 1), (81, 55, 106, 64, 1.3, -2))
-    L = [('k', U(head, wh)), ('b', U(cuts, lips))]
-    if jaw > .05:
-        mouth = S((57, 64, 'c'), (66, 60.5), (78, 59.5), (84, 59.5), (80, 66 + j * .6), (75, 72 + j * 1.1, 'c'), (68, 70 + j * .7), (61, 68))
-        L.append(('r', mouth))
-    L.append(('k', U(inc, inc2).buffer(1.5, join_style=2)))
-    L.append(('b', U(inc, inc2)))
-    if scrap:
-        bit = P_((80, 62 + j * .5), (98, 58), (104, 66), (96, 74), (84, 70 + j * .5))
-        L.append(('k', bit.buffer(1.6)))
-        L.append(('b', bit))
-        L.append(('k', G((88, 62, 98, 66, 1.4, .5), (86, 67, 96, 70, 1.0))))
-    L += [('k', ear), ('b', er), ('k', hatch(er, 70, 3, 1.7, 0, lambda x, y: 1 if x > 21 else 0)),
-          ('k', eye.buffer(1.2)), ('r', eye), ('k', ell(57.5, 45.4, 1.2, 2.6, 8))]
+# The HUD health mark's head (head.py, cut for cut) gnawing the street away: facing +x,
+# its point behind the ear (GNAW_RIDE_H) riding the black's edge at MOUTH (gnaw_menu.gd),
+# its rim only on the street side. Two kin of three jaws each: shut on the street, wide,
+# half open on a scrap of it. gnaw0-2 the first, gnaw3-5 the slit-eyed one with the
+# worn teeth and the scars.
+GNAW_K = 0.5
+GNAW_RIDE_H = (45.0, 95.0)
+GNAW_MOUTH = (26.0, 66.0)
+GNAW_JAWS = [dict(open_=6.0, nod=5.0, eye='eye_narrow', tongue='tongue_flat', whisk='whisk1'),
+             dict(open_=66.0, nod=-4.0),
+             dict(open_=30.0, nod=1.0)]
+GNAW_KIN = [dict(), dict(eye='eye_slit', ear='ear_low', worn={'un': 3, 'lf': 2}, scars=2)]
+GNAW_BOX = [-10, 0, 146, 134]
+
+
+def gnaw_head(jaw, kin):
+    reseed(12 + 10 * kin + jaw)
+    spec = dict(GNAW_JAWS[jaw])
+    spec.update(GNAW_KIN[kin])
+    L, rimmed = health.pose_layers(**spec)
+    k = GNAW_K
+    dx, dy = GNAW_MOUTH[0] - GNAW_RIDE_H[0] * k, GNAW_MOUTH[1] - GNAW_RIDE_H[1] * k
+    to = lambda g: affinity.translate(affinity.scale(g, k, k, origin=(0, 0)), dx, dy)
+    L = [(r, to(g)) for r, g in L]
+    rim_of = to(rimmed)
+    if jaw == 2:
+        # a scrap of the street torn off, held in the front teeth
+        c = to(Point(212, 138)).coords[0]
+        bit = affinity.translate(affinity.scale(P_((-10, -5), (4, -9), (13, -3), (9, 6), (-4, 8), (-11, 3)), .85, .85, origin=(0, 0)), *c)
+        L += [('k', bit.buffer(1.6)), ('b', bit),
+              ('k', G((c[0] - 6, c[1] - 2, c[0] + 7, c[1] + 1, 1.3, .5), (c[0] - 3, c[1] + 3.4, c[0] + 6, c[1] + 5, 1.0)))]
+        rim_of = U(rim_of, bit.buffer(1.6))
+    # no rim where the head lies over the black: left of a ragged line through MOUTH
+    mx = GNAW_MOUTH[0]
+    dark = P_((-60, -60), (mx + 6, -60), (mx + 2, 20), (mx + 9, 60), (mx + 3, 110), (mx + 7, 240), (-60, 240))
+    edge = rim_of.buffer(1.7, join_style=1).difference(dark)
+    return [('h', edge.simplify(.3))] + L
+
+
+for _kin in range(2):
+    for _j in range(3):
+        def _mkg(jj=_j, kk=_kin):
+            return gnaw_head(jj, kk)
+        _mkg.__name__ = 'gnaw%d' % (_j + 3 * _kin)
+        piece(GNAW_BOX)(_mkg)
+
+
+# ------------------------------------------------------------------ the marks on the black
+# The run so far beside the ESC menu's words, and the Settings page's section marks: cut
+# in bone on the black page with no rim (a rim would fill their counters), red in one
+# spot. Figures beside them are the woodcut digits (woodcut.gd's GLYPHS).
+def svg_rings(d, steps=8):
+    """An absolute M/L/Q/Z path (chain_marks.gd's) to rings of points."""
+    toks = re.findall(r'[MLQZ]|-?\d*\.?\d+', d)
+    rings, cur, cmd, i = [], [], None, 0
+    while i < len(toks):
+        t = toks[i]
+        if t in ('M', 'L', 'Q', 'Z'):
+            cmd = t
+            i += 1
+            if t == 'Z':
+                if len(cur) >= 3:
+                    rings.append(cur)
+                cur = []
+            continue
+        if cmd == 'M':
+            if len(cur) >= 3:
+                rings.append(cur)
+            cur = [(float(toks[i]), float(toks[i + 1]))]
+            i += 2
+            cmd = 'L'
+        elif cmd == 'L':
+            cur.append((float(toks[i]), float(toks[i + 1])))
+            i += 2
+        elif cmd == 'Q':
+            cx_, cy_, x, y = (float(v) for v in toks[i:i + 4])
+            i += 4
+            x0, y0 = cur[-1]
+            for s in range(1, steps + 1):
+                u = s / steps
+                cur.append(((1 - u) ** 2 * x0 + 2 * (1 - u) * u * cx_ + u * u * x, (1 - u) ** 2 * y0 + 2 * (1 - u) * u * cy_ + u * u * y))
+        else:
+            i += 1
+    if len(cur) >= 3:
+        rings.append(cur)
+    return rings
+
+
+def chain_mark_path(name):
+    """A path constant of the HUD's toll (scripts/modes/endless/chain_marks.gd)."""
+    src = open(os.path.join(HERE, '..', '..', '..', '..', '..', '..', '..', 'scripts', 'modes', 'endless', 'chain_marks.gd'), encoding='utf-8').read()
+    return re.search(r'^const %s := "([^"]+)"' % name, src, re.M).group(1)
+
+
+def evenodd(d):
+    g = Polygon()
+    for ring in svg_rings(d):
+        p = Polygon(ring)
+        g = g.symmetric_difference(p if p.is_valid else p.buffer(0))
+    return g
+
+
+@piece([-3, -3, 31, 38])
+def mark_toll():
+    """The Death Toll: the HUD toll's skull and jaw, in bone, its face cut out of it."""
+    reseed(301)
+    skull = evenodd(chain_mark_path('SKULL'))
+    face = evenodd(chain_mark_path('SKULL_FACE'))
+    jaw = affinity.translate(evenodd(chain_mark_path('JAW')), 0, 23.4)
+    crack = G((15.4, 0.6, 13.2, 5.6, 1.3, .4), (13.2, 5.6, 14.6, 8.2, 1.0))
+    return [('b', U(skull, jaw)), ('k', U(face, crack.intersection(skull.buffer(-.4))))]
+
+
+@piece([-3, -3, 52, 30])
+def mark_chain():
+    """The Chain: three links, the last one red."""
+    reseed(302)
+    def ring(cx, cy, rot, rx=10.0, ry=6.6, w=3.0):
+        out = ell(cx, cy, rx, ry, rot)
+        return out.difference(ell(cx, cy, rx - w, ry - w * .95, rot))
+    a = ring(10, 16, -18)
+    bar = taper([(16.5, 15.2), (24, 12.2), (31.5, 9.4)], 4.6, 4.2)
+    c = ring(37, 9, -18)
+    cut_a = G((4.6, 14.2, 9, 10.6, 1.0, -.3))
+    # the bar goes through the first link over its near side; the red one over the bar's end
+    over = ell(14, 15, 5.4, 7)
+    return [('b', a), ('k', a.intersection(cut_a)), ('k', bar.buffer(1.5).difference(a.difference(over))), ('b', bar.difference(a.difference(over).buffer(1.2))),
+            ('k', c.buffer(1.5).intersection(bar.buffer(1.0)).intersection(ell(33, 12, 5, 5))), ('r', c)]
+
+
+@piece([-3, -3, 28, 37])
+def mark_glass():
+    """The time: an hourglass in bone, the sand fallen most of the way."""
+    reseed(303)
+    top = P_((-0.6, 0.4), (21.4, -0.4), (22, 3.6), (0, 4.2))
+    bot = P_((-0.8, 27), (21.2, 26.4), (22, 30.8), (-0.2, 31.2))
+    posts = U(taper([(1.6, 3), (1.4, 28)], 2.4, 2.2), taper([(19.8, 3), (20.2, 27.4)], 2.4, 2.2))
+    glass = P_((4.4, 3.6), (17.2, 3.6), (16.2, 8.6), (11.6, 15.2), (16.4, 22.2), (17.4, 27), (4.2, 27), (5.2, 22.2), (9.8, 15.2), (5.2, 8.4))
+    hollow = glass.buffer(-2.0, join_style=2)
+    top_sand = P_((7.0, 10.6), (14.6, 10.4), (11.8, 14.6), (10.0, 14.6))
+    heap = P_((5.4, 26), (16.4, 26), (14.6, 23.4), (11.0, 19.8), (7.4, 23.2))
+    stream = taper([(10.8, 13.6), (10.7, 17.4), (10.9, 21)], 1.6, 1.2)
+    air = hollow.difference(U(top_sand, heap, stream))
+    return [('b', U(top, bot, posts, glass)), ('k', air)]
+
+
+def paw_mark(red):
+    """A section mark: a rat's forepaw pointing, as a printer's hand; dipped in red for
+    the Palette."""
+    reseed(304)
+    arm = taper([(-1, 15), (7, 13.4), (13, 12.2)], 7.0, 6.2)
+    palm = S((10, 9), (16, 7.6), (21, 9.4), (21.4, 14.4), (16, 16.6), (10.4, 16.2))
+    fingers = [taper([(19, 9.6), (26, 7.6), (32.6, 7.4)], 3.4, 1.4), taper([(20, 12.4), (27, 12.0), (31.0, 13.2)], 3.2, 1.3),
+               taper([(18.6, 15.0), (23.4, 17.6), (25.6, 20.4)], 3.0, 1.2), taper([(15.6, 8.4), (19, 4.4), (22.4, 3.4)], 2.8, 1.1)]
+    claws = [taper([(32.2, 7.4), (35.2, 8.4), (36.4, 10.2)], 1.4, .2), taper([(30.6, 13.1), (33.0, 14.6), (33.6, 16.4)], 1.3, .2),
+             taper([(25.4, 20.2), (26.0, 22.6), (25.2, 24.0)], 1.2, .2), taper([(22.2, 3.4), (24.6, 3.6), (25.8, 5.2)], 1.1, .2)]
+    hand = U(arm, palm, *fingers)
+    cuts = G((1, 14.8, 8, 13.4, 1.1, -.2), (12.6, 11.6, 17.6, 10.6, 1.0, -.3))
+    L = [('b', hand), ('k', cuts.intersection(hand.buffer(-.6)))]
+    L.append(('r' if red else 'b', U(*claws)))
+    if red:
+        L.append(('r', U(*[f.intersection(ell(e[0], e[1], 3.4, 3.4)) for f, e in zip(fingers, [(32, 7.4), (30.6, 13.1), (25.4, 20), (22.2, 3.6)])])))
     return L
 
 
-@piece([-40, -10, 160, 130])
-def gnaw0():
-    return gnaw_head(0.0)
+@piece([-3, -2, 42, 28])
+def mark_paw():
+    return paw_mark(False)
 
 
-@piece([-40, -10, 160, 130])
-def gnaw1():
-    return gnaw_head(1.0)
-
-
-@piece([-40, -10, 160, 130])
-def gnaw2():
-    return gnaw_head(0.55, True)
+@piece([-3, -2, 42, 28])
+def mark_paw_red():
+    return paw_mark(True)
 
 
 # ------------------------------------------------------------------ export
