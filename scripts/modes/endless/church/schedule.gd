@@ -10,6 +10,7 @@ const Works := preload("res://scripts/modes/endless/church/works.gd")
 const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
 const Page := preload("res://scripts/modes/endless/church/page.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const KINDS := {
 	"reliquary": preload("res://scripts/modes/endless/church/reliquary.gd"),
 	"inquisitor": preload("res://scripts/modes/endless/church/inquisitor.gd"),
@@ -121,6 +122,21 @@ func holds_page() -> bool:
 	return false
 
 
+## The Hourglass holds a Church foe for its first CHURCH_SECONDS only, and never
+## the Archangel, a Ward or its exhaustion, or a tell already begun: what is
+## scripted plays out whole.
+func _held(kind: String, e: Encounter) -> bool:
+	if not Hourglass.church_held() or kind == "archangel" or e.over or e.raid.active or e.raid.exhausted > 0.0:
+		return false
+	var foe: Node = e
+	match kind:
+		"bell":
+			return foe.state not in [foe.WINDING, foe.HANGING]
+		"inquisitor":
+			return foe.state not in [foe.CASTING, foe.HAUL, foe.OPEN]
+	return true
+
+
 func _quiet() -> bool:
 	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or game.announce.playing() or page.visible
 
@@ -170,8 +186,10 @@ func _physics_process(delta: float) -> void:
 	if game.director.has_ended():
 		return
 	bits.step(delta)
-	for e: Encounter in active.values():
-		e.tick(delta)
+	for kind: String in active.keys():
+		var e: Encounter = active.get(kind)
+		if e != null and not _held(kind, e):
+			e.tick(delta)
 	for i in range(going.size() - 1, -1, -1):
 		going[i].tick(delta)
 		if going[i].done:

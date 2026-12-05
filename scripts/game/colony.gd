@@ -99,6 +99,11 @@ const RAT_FUR := "res://Assets/characters/swarm_rat/swarm_rat_fur.png"
 @export var surge_radius := 6.0
 ## Hunting rats run this much faster than the follow pace (they outrun fleeing folk).
 @export var surge_speed_mult := 1.25
+## The Rat Bell (an Endless Find): for `bell_left` seconds the whole Colony
+## Surges without the button, this much further and this much faster.
+const BELL_REACH := 1.5
+const BELL_SPEED := 1.2
+var bell_left := 0.0
 
 ## The Follow's feel (stream, pool, momentum, crowding). Defaults live in
 ## data/colony/follow_tuning.tres; F7 in a dev build tunes them live.
@@ -276,7 +281,7 @@ func _sync_params() -> void:
 		"speed_factor": speed_factor, "bite_range": bite_range, "bite_cooldown": bite_cooldown,
 		"bite_chunk": bite_chunk, "bite_rate_bonus": bite_rate_bonus,
 		"rat_health": rat_health, "pup_health": pup_health,
-		"surge_radius": surge_radius, "surge_speed_mult": surge_speed_mult,
+		"surge_radius": surge_range(), "surge_speed_mult": surge_speed_mult * (BELL_SPEED if bell_left > 0.0 else 1.0),
 		"swarm_bite_scale": bite_scale, "pup_shelter": pup_shelter,
 	})
 	if follow_tuning != null:
@@ -1013,7 +1018,8 @@ func escape_point(here: Vector3, max_time := INF) -> Vector3:
 
 # ---------------------------------------------------------------------- Surge
 func _update_surge(delta: float) -> void:
-	var want: bool = bool(lead.get("surging")) and not is_hidden and not lead.get("is_dead") and not lead.get("is_hidden")
+	bell_left = maxf(0.0, bell_left - delta)
+	var want: bool = (bool(lead.get("surging")) or bell_left > 0.0) and not is_hidden and not lead.get("is_dead") and not lead.get("is_hidden")
 	if want != surging:
 		surging = want
 		_surge_refresh_left = 0.0
@@ -1066,7 +1072,17 @@ func _refresh_surge_targets() -> void:
 
 
 func _surge_reach(t: Node3D) -> float:
-	return maxf(surge_radius, SWARM_ENTER) if t.is_in_group("exterminator") else surge_radius
+	return maxf(surge_range(), SWARM_ENTER) if t.is_in_group("exterminator") else surge_range()
+
+
+## How far a Surge reaches now: further while the Rat Bell rings.
+func surge_range() -> float:
+	return surge_radius + (BELL_REACH if bell_left > 0.0 else 0.0)
+
+
+## The Rat Bell rings: the whole Colony Surges for `seconds`, the button or not.
+func ring_bell(seconds: float) -> void:
+	bell_left = maxf(bell_left, seconds)
 
 
 ## True when a Surge right now would find at least `n` targets (bot, HUD hint).

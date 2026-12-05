@@ -32,6 +32,9 @@ func _physics_process(delta: float) -> void:
 	if not heel or mode == Mode.DEAD or not is_instance_valid(master):
 		super(delta)
 		return
+	if Hourglass.held():
+		velocity = Vector3.ZERO
+		return
 	var dir: Vector3 = master.heading
 	var offset := master.global_position + dir * 1.6 + dir.cross(Vector3.UP) * flank * 1.3 - global_position
 	offset.y = 0.0

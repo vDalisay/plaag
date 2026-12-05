@@ -3,6 +3,9 @@ extends Exterminator
 ## listeners and retirement. Each hunter chooses its own tells and recoveries.
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
+## What the Hourglass never holds: his coming, his fall.
+const UNHELD := ["walk_in", "entrance", "death"]
 @export var kind := "catcher"
 signal presented
 var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
@@ -58,6 +61,9 @@ func _tower() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if held():
+		velocity = Vector3.ZERO
+		return
 	age += delta
 	if not is_beaten and raid.tick(delta):
 		if figure:
@@ -99,6 +105,12 @@ func _physics_process(delta: float) -> void:
 		advance(lead)
 	if figure:
 		figure.pose(global_position, heading, age, action, 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
+
+
+## The Hourglass holds him where he stands, his blow and its mark with him. A
+## Ward, its exhaustion, his entrance and his fall run on.
+func held() -> bool:
+	return Hourglass.held() and not is_beaten and not raid.active and raid.exhausted <= 0.0 and action not in UNHELD
 
 
 func enter(pose: String, seconds: float, exposed := false) -> void:

@@ -31,6 +31,7 @@ var rites := preload("res://scripts/modes/endless/rites.gd").new()
 var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var motes := preload("res://scripts/modes/endless/blight_motes.gd").new()
+var finds := preload("res://scripts/modes/endless/finds.gd").new()
 var rat_burst := preload("res://scripts/modes/endless/rat_burst.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
@@ -180,6 +181,8 @@ func _ready() -> void:
 	prey.setup(self)
 	add_child(motes)
 	motes.setup(self)
+	add_child(finds)
+	finds.setup(self)
 	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
@@ -306,11 +309,12 @@ func _process(delta: float) -> void:
 		next_hand = director.elapsed + HAND_GAP
 		_offer()
 
-## Credit collected Blight (scaled by Nest Blight rank and Ink) and level up.
+## Credit collected Blight (scaled by Nest Blight rank and Ink, doubled under a
+## Black Candle) and level up.
 func add_blight(base_amount: float) -> void:
 	if base_amount <= 0.0:
 		return
-	blight += base_amount * (1.0 + 0.15 * float(rank_of("blight")) + float(effects.amount("ink")))
+	blight += base_amount * (1.0 + 0.15 * float(rank_of("blight")) + float(effects.amount("ink"))) * finds.blight_mult()
 	while blight >= threshold():
 		blight -= threshold()
 		level_up()
@@ -701,6 +705,7 @@ func _victory(boss: Node3D = null) -> void:
 	beaten += 1
 	var drop_at := boss.global_position if boss != null and is_instance_valid(boss) else _rat.position
 	motes.drop(drop_at, 10.0)
+	finds.on_exterminator_beaten(drop_at)
 	var bonus := rank_of("drop") * 5
 	director.bones += bonus
 	director.bounty += bonus

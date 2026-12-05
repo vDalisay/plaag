@@ -14,6 +14,7 @@ extends CharacterBody3D
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 ## Run dust: a puff behind it this often while it hunts or lunges.
 const DUST_GAP := 0.08
 const MEALS := 2
@@ -142,6 +143,10 @@ func _physics_process(delta: float) -> void:
 			_corpse_age += delta
 			if _corpse_age >= CORPSE_DECAY:
 				_dissolve()
+		return
+	# The Hourglass holds the town (Endless): it stands where it is, its lunge waits.
+	if Hourglass.held():
+		velocity = Vector3.ZERO
 		return
 	_gait += delta
 	_mode_left -= delta

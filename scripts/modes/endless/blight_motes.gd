@@ -106,6 +106,12 @@ func active_count() -> int:
 	return _motes.size()
 
 
+## Pull every active Blight mote toward the Lead Rat (Knell Find).
+func pull_all() -> void:
+	for m in _motes:
+		m.pulled = true
+
+
 ## Spawn Blight motes carrying `amount` (pre-multiplier base Blight) at `at`.
 func drop(at: Vector3, amount: float) -> void:
 	if amount <= 0.0 or not at.is_finite():

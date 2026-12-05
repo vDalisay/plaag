@@ -433,17 +433,18 @@ func _climb(delta: float) -> void:
 ## over whatever stands in it, snapping open on the press.
 func _update_surge_ring(delta: float) -> void:
 	var c := _get_colony()
-	var show := surging and not is_hidden and c != null
+	# The Rat Bell (Endless) Surges the Colony without the button: the ring shows too.
+	var show := c != null and (surging or c.bell_left > 0.0) and not is_hidden
 	if not show:
 		_surge_ring_t = 0.0
 		return
 	if _surge_ring_t == 0.0:
-		Vfx.play(get_tree(), &"surge", global_position, Vector3.ZERO, c.surge_radius)
+		Vfx.play(get_tree(), &"surge", global_position, Vector3.ZERO, c.surge_range())
 	_surge_ring_t += delta
 	var open := minf(1.0, floorf(_surge_ring_t * 12.0 + 1.0) / 12.0 / 0.17)
 	var v := Vfx.get_vfx(get_tree())
 	if v != null:
-		v.areas.hold(v.Areas.Kind.SURGE, global_position, c.surge_radius * (0.6 + 0.4 * open))
+		v.areas.hold(v.Areas.Kind.SURGE, global_position, c.surge_range() * (0.6 + 0.4 * open))
 
 
 ## The ground ring: one thin near-black torus, flattened, under the rat.

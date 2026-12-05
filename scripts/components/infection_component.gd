@@ -187,6 +187,24 @@ func cleanse(amount: float) -> void:
 	_set_value(value - amount)
 
 
+## Adds an exact chunk of Infection at once (e.g. Censer Find), respecting
+## shared meters, active Wards and Ward thresholds.
+func apply_direct(amount: float) -> void:
+	if shared_meter:
+		shared_meter.apply_direct(amount)
+		return
+	if amount <= 0.0 or _dead or ward_left > 0.0:
+		return
+	_mark_hit(amount)
+	if _phase < ward_at.size() and value + amount >= ward_at[_phase]:
+		_set_value(ward_at[_phase])
+		_phase += 1
+		ward_left = ward_time
+		warded.emit(_phase)
+		return
+	_set_value(value + amount)
+
+
 func is_infected() -> bool:
 	return value > 0.0 and not _dead
 
