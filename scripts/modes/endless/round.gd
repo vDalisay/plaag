@@ -197,7 +197,7 @@ func _ready() -> void:
 	add_child(vigil)
 	vigil.setup(self)
 	$HUD.news = false
-	$HUD.add_mode_control(meter)
+	$HUD.add_mode_control(meter, true)
 	$HUD.add_mode_control(rites.marks)
 	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
 	marks.chain = chain

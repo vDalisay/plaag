@@ -70,14 +70,13 @@ func _draw() -> void:
 		draw_texture_rect(mark.texture, Rect2(at - box * 0.5, box), false)
 
 
-## Beside the counts in the corners, and under what stands at the top.
+## Beside the marks in the corners, and under what stands at the top.
 func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
 	var rim := Rect2(INSET * u + Vector2(0.0, TOP * u), size - 2.0 * INSET * u - Vector2(0.0, TOP * u))
 	var height := size.y
 	var zones := [
-		Rect2(0, 0, 0.39 * height, 0.34 * height),  # the health mark and its figure
-		Rect2(0, height * 0.80, 0.27 * height, 0.2 * height),
-		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),
+		Rect2(0, 0, 0.39 * height, 0.37 * height),  # the health mark, the Colony's count and the bell under it
+		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),  # the Death Toll
 		Rect2(size.x * 0.5 - height * 0.22, 0, height * 0.44, height * 0.12),
 	]
 	if not zones.any(func(r: Rect2): return r.grow(34.0 * u).has_point(tip)) and not taken.any(func(other: Vector2): return tip.distance_to(other) < APART * u):

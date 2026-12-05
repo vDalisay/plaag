@@ -1,8 +1,8 @@
 ## Every HUD mark, drawn in one pass from woodcut stamps: the
 ## Exterminator's head and Infection gauge (top centre, while one lives), the
 ## Lead Rat's ribs (under it, while it matters) and its health mark in the
-## upper left (hud_health.gd), the Colony (bottom left), and
-## above and below that the counts and alarm that come and go.
+## upper left (hud_health.gd), the Colony under the health mark's head and the
+## bell under that, and the counts that come and go (bottom left).
 ## The HUD writes the fields; nothing here reads the game except the camera.
 class_name HudMarks
 extends Control
@@ -68,6 +68,10 @@ var mark: Control
 var rim: WoundRim
 var _struck_at := -1000
 var _biter: Node
+## Where the health mark's head stands. Blight's tail loops round it from behind
+## (meter_loop.gd is cut for the head standing here); the Colony and the bell stand
+## under it.
+const HEAD_AT := Vector2(32, 20)
 ## Blight's tail runs along the top; what stands at the top centre stands under it.
 var top_room := 0.0
 
@@ -82,7 +86,7 @@ func _ready() -> void:
 	rim = WoundRim.new()
 	add_child(rim)
 	mark = HudHealth.make()
-	mark.position = Vector2(16, 14)
+	mark.position = HEAD_AT
 	add_child(mark)
 
 
@@ -280,15 +284,21 @@ func _draw_ribs() -> void:
 			Woodcut.draw(self, "rib_lost", at + Vector2(0, 1.5 * s), s, tint)
 
 
-# ------------------------------------------------------------------ bottom left
-func _corner() -> Vector2:
-	return Vector2(40.0 * UNIT, size.y - 160.0 * UNIT)
+# ------------------------------------------------------------------ under the head
+## The Colony's count, under the health mark's head.
+func _colony_at() -> Vector2:
+	return HEAD_AT + Vector2(4, 166)
+
+
+## The bell and the year it tolled, under the Colony's count.
+func _bell_at() -> Vector2:
+	return HEAD_AT + Vector2(10, 205)
 
 
 func _draw_colony() -> void:
 	if adults < 0:
 		return
-	var at := _corner()
+	var at := _colony_at()
 	Woodcut.draw(self, "rat", at, 1.65 * UNIT)
 	var s := 1.28 * UNIT * _pop(_adult_pop, 0.12)
 	var w := Woodcut.number(self, str(adults), at + Vector2(95, 0) * UNIT - Vector2(0, 15.0 * (s - 1.28 * UNIT)), s)
@@ -320,7 +330,7 @@ func _draw_bell() -> void:
 	if alpha <= 0.0:
 		return
 	var tint := Color(1, 1, 1, alpha)
-	var at := _corner() + Vector2(18, 52) * UNIT
+	var at := _bell_at()
 	if _bell_pop > 0.0 and not UiKit.reduce_motion():
 		at.x += sin(floorf(_t * 12.0) * 2.1) * 2.0 * _bell_pop
 	Woodcut.draw(self, "bell_%d" % clampi(tier, 0, 3), at, 1.40 * UNIT * _pop(_bell_pop, 0.25), tint)
@@ -336,7 +346,7 @@ func _draw_year() -> void:
 	var alpha := clampf(_year_t / 0.3, 0.0, 1.0) * clampf(1.0 - (_year_t - YEAR_COUNT - YEAR_HOLD) / YEAR_FADE, 0.0, 1.0)
 	if alpha <= 0.0:
 		return
-	var bell := _corner() + Vector2(18, 52) * UNIT
+	var bell := _bell_at()
 	var baseline := bell + Vector2(Woodcut.size("bell_0").x * 1.40 + 16.0, 36.0) * UNIT
 	var text := "AD %d" % year
 	var font := UiKit.display_font()
