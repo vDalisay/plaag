@@ -13,7 +13,7 @@ const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const LEAN := 0.46
 const TURNED := 0.7
 const OVER_HOUSE := 11.0
-const OVER_RATS := 1.5
+const OVER_RATS := 5.0
 const LIES := 90.0
 const SINK := 2.2
 const GNAW := 0.5
@@ -36,6 +36,7 @@ class Figure extends RefCounted:
 	var struck := -9.0
 	var flash := false
 	var under := false
+	var looked := false
 	var seen := 0.0
 	var blessed := false             # an Anointed: its glory on (anoint.gd)
 	var acting := ""                 # whose blow its last warning gave
@@ -147,6 +148,7 @@ func _of(fight: RefCounted) -> Figure:
 	f.block.hide()
 	add_child(f.block)
 	living.append(f)
+	Foundry.each(f.kind, "lift", OVER_RATS)
 	Foundry.warm(f.kind)
 	return f
 
@@ -272,7 +274,7 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 	if flash != f.flash:
 		f.flash = flash
 		Foundry.rim(f.kind, Foundry.Knife.RED if flash else Foundry.Figures.BONE)
-	if tick % 4 == 0:
+	if not f.looked or tick % 4 == 0:
 		_look_out(f, at)
 
 
@@ -287,7 +289,8 @@ func _look_out(f: Figure, at: Vector3) -> void:
 		var from := at + cam.global_basis.x * side * 1.0 + Vector3.UP * 0.6
 		var query := PhysicsRayQueryParameters3D.create(from, from + cam.global_basis.z * 13.0, 1)
 		under = under or not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-	if under != f.under or f.tick < 8:
+	if not f.looked or under != f.under:
+		f.looked = true
 		f.under = under
 		Foundry.each(f.kind, "lift", OVER_HOUSE if under else OVER_RATS)
 
@@ -317,8 +320,9 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	d.halves = [d.at + ahead * 0.4, d.at + ahead * 1.5]
 	d.block.global_transform = Transform3D(d.turn.scaled(Vector3.ONE * d.size), d.at)
 	d.block.mesh = Foundry.now(kind, "fall0")
-	# Down, he fights no more: no edge in the enemy's ink (enemy_edge.gd).
+	# Down, he fights no more: no edge in the enemy's ink (enemy_edge.gd), and down on the street for the swarm.
 	d.block.set_instance_shader_parameter(&"edged", 0.0)
+	d.block.set_instance_shader_parameter(&"lift_scale", 0.0)
 	d.block.show()
 	fallen.append(d)
 

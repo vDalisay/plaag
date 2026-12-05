@@ -38,6 +38,22 @@ class Soul extends Node3D:
 		add_child(infection)
 		add_to_group("townsfolk")
 
+	## World-space point directly above this figure's leaned head so world bars
+	## never sit inside tall Church bosses or followers.
+	func bar_anchor() -> Vector3:
+		match role:
+			"inquisitor":
+				var h := 2.45 * size
+				return global_position + Vector3(0.0, h * cos(LEAN), -h * sin(LEAN))
+			"ringer":
+				return global_position + Vector3(0.0, 5.2 * cos(0.62), -5.2 * sin(0.62))
+			"archangel":
+				return global_position + Vector3(0.0, 6.2, -3.2)
+			"link":
+				return global_position + Vector3.UP * 1.4
+		var tall := 2.6 * size
+		return global_position + Vector3(0.0, tall * cos(LEAN), -tall * sin(LEAN))
+
 
 var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
 var church: Node

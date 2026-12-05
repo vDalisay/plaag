@@ -166,18 +166,26 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 	var ink := EnemyInk.mark_or(RED)
 	_warnings.begin()
 	var now := {}
+	var priority: Array[DangerZone] = []
+	var ordinary: Array[DangerZone] = []
 	for z in tree.get_nodes_in_group(DangerZone.GROUP):
 		var zone := z as DangerZone
-		if zone == null or _warnings.shown >= _warnings.cap:
+		if zone == null or zone.has_meta(&"own_mark"):
 			continue
-		# Whoever made it prints its warning itself (the calamities).
-		if zone.has_meta(&"own_mark"):
-			continue
+		if zone.has_meta(&"priority_telegraph"):
+			priority.append(zone)
+		else:
+			ordinary.append(zone)
+	var ordered: Array[DangerZone] = priority
+	ordered.append_array(ordinary)
+	for zone: DangerZone in ordered:
+		if _warnings.shown >= _warnings.cap:
+			break
 		var id := zone.get_instance_id()
 		var left := zone.danger_time_left
 		var t := -1.0
 		if left < 0.0:
-			if Vector2(zone.danger_center.x - near.x, zone.danger_center.z - near.z).length() > LASTING_REACH:
+			if not zone.has_meta(&"priority_telegraph") and Vector2(zone.danger_center.x - near.x, zone.danger_center.z - near.z).length() > LASTING_REACH:
 				continue
 		else:
 			var had: Array = _seen.get(id, [])

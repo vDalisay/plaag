@@ -18,7 +18,10 @@ uniform float lift = 0.0;
 global uniform vec3 endless_lead_at;
 uniform float window_radius = 2.4;
 // 0 on a figure that lies dead: it no longer fights.
-instance uniform float edged = 1.0;
+// Fixed indices: the figure's own ink (ink_titan.gdshaderinc) shares lift_scale, and an instance
+// takes one index per name across its materials.
+instance uniform float edged : instance_index(0) = 1.0;
+instance uniform float lift_scale : instance_index(1) = 1.0;
 
 void vertex() {
 	float size = length(MODEL_MATRIX[1].xyz);
@@ -26,7 +29,7 @@ void vertex() {
 	float rim = max(rim_width, rim_pixels * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * 1080.0));
 	VERTEX += NORMAL * rim * (0.55 + 0.45 * min(size, axes.z)) / axes;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view.z += lift;
+	view.z += lift * lift_scale;
 	vec4 at = PROJECTION_MATRIX * view;
 	// Outwards on the screen, found by projecting a step along the normal, so that the
 	// projection's own flips need not be known.

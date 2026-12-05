@@ -4,6 +4,8 @@ extends "res://scripts/modes/endless/cut_figures.gd"
 ## the page prints it in the player's pigment.
 
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
+const EXT_BODY := preload("res://shaders/ink/ink_exterminator.gdshader")
+const EXT_RIM := preload("res://shaders/ink/ink_exterminator_rim.gdshader")
 const K_INK := INK
 const K_DARK := Color("2b241e")
 const K_GREY := Color("6b6157")
@@ -33,6 +35,11 @@ func cut(rim_key: int, width: float, lift := 1.2, _layer := 0, flat_tones := fal
 	var key := [rim_key, width, lift, flat_tones]
 	if not _cuts.has(key):
 		var body := ink(Color.WHITE, BONE if rim_key == 1 else INK, width)
+		body.shader = EXT_BODY
+		if body.next_pass:
+			var edge := body.next_pass as ShaderMaterial
+			edge.shader = EXT_RIM
+			edge.set_shader_parameter("rim_pixels", 0.0)
 		for m: ShaderMaterial in ([body, body.next_pass] if body.next_pass else [body]):
 			m.set_shader_parameter("lift", lift)
 			m.set_shader_parameter("flat_tones", flat_tones)

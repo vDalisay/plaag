@@ -27,6 +27,7 @@ extends CharacterBody3D
 
 signal hurt(health: float)
 signal died
+signal violent_bite(at: Vector3, strength: float)
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
@@ -58,6 +59,10 @@ const RING_FLASH_TIME := 0.35
 const MIASMA_SWEEP := 0.4
 ## Baked Blender scale, also used by the procedural eye details on the Head bone.
 const MODEL_SCALE := 1.54
+## Gorging on a big body (3+ meals: dog, pig, Siege Cow, Elite, Exterminator remains).
+const BIG_CORPSE_MEALS := 3
+const BIG_GORGE_DURATION := 5.0
+const BIG_GORGE_SPEED_BONUS := 0.20
 
 @export var max_speed := 6.0
 ## Units/s^2 towards the stick direction, and when letting go.
@@ -95,6 +100,10 @@ var is_hidden := false
 var surging := false
 ## The steering direction this frame (stick or bot), unit or zero.
 var wish := Vector3.ZERO
+## Remaining seconds of the +20% speed boost from gorging on a big body.
+var big_gorge_left := 0.0
+## Violent bites this Run (the probe counts them).
+var violent_bites := 0
 
 var _visual: Node3D          # yaw pivot, faces the movement direction
 const CharacterModel := preload("res://scripts/game/character_model.gd")
@@ -321,6 +330,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		surging = false
 		return
+	big_gorge_left = maxf(0.0, big_gorge_left - delta)
 	surging = _bot_wants_surge() if bot_mode else (Input.is_action_pressed("surge") and not _pointer_on_tuner())
 	if bot_mode and surging:
 		var bc := _get_colony()
@@ -682,6 +692,17 @@ func _get_colony() -> Colony:
 	return _colony
 
 
+## True when `corpse` is a big target (3+ meals: dog, pig, Siege Cow, Elite, boss remains).
+static func is_big_corpse(corpse: Node3D) -> bool:
+	if corpse == null or not is_instance_valid(corpse):
+		return false
+	if "max_meals" in corpse:
+		return int(corpse.get("max_meals")) >= BIG_CORPSE_MEALS
+	if corpse.has_meta("max_meals"):
+		return int(corpse.get_meta("max_meals")) >= BIG_CORPSE_MEALS
+	return Colony.meals_left(corpse) >= BIG_CORPSE_MEALS
+
+
 ## Standing (nearly) still within 1 u of a corpse: after `feed_time` eat one
 ## meal and breed a Pup, then wait `breed_cooldown` before the next.
 func _update_feeding(speed: float, delta: float) -> void:
@@ -704,6 +725,9 @@ func _update_feeding(speed: float, delta: float) -> void:
 		return
 	is_feeding = true
 	feeding_corpse = corpse
+	var big := is_big_corpse(corpse)
+	if big:
+		big_gorge_left = BIG_GORGE_DURATION
 	_nibble_time += delta
 	var mouth := corpse.global_position - global_position
 	if mouth.length_squared() > 0.01:
@@ -713,11 +737,15 @@ func _update_feeding(speed: float, delta: float) -> void:
 	var pull := smoothstep(0.42, 0.78, fmod(pose * 2.0, 1.0))
 	var beat := int(pose * 2.0)
 	var side := 1.0 if beat % 2 == 0 else -1.0
-	_body.rotation = Vector3(0.40 - 0.46 * pull, side * 0.34 * pull, side * 0.30 * pull)
+	var wrench := 1.35 if big and not UiKit.reduce_motion() else 1.0
+	_body.rotation = Vector3(0.40 - 0.46 * pull, side * 0.34 * pull, side * 0.30 * pull) * wrench
 	if pull > 0.5 and beat != _torn:
 		_torn = beat
 		var away := -mouth.normalized() if mouth.length_squared() > 0.01 else -_visual.global_basis.z
-		c.on_lead_tore(corpse.global_position, away.rotated(Vector3.UP, side * 0.5))
+		var tear_dir := away.rotated(Vector3.UP, side * 0.5)
+		c.on_lead_tore(corpse.global_position, tear_dir)
+		if big:
+			trigger_violent_bite(corpse.global_position, tear_dir, 1.0)
 	# Between two meals it goes on tearing, but breeds nothing.
 	if _breed_left > 0.0:
 		return
@@ -729,6 +757,10 @@ func _update_feeding(speed: float, delta: float) -> void:
 			_gorged_left = 0.7
 			if feed_on_touch:
 				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
+			if big and (feed_on_touch or Colony.meals_left(corpse) <= 0):
+				trigger_violent_bite(corpse.global_position, -_visual.global_basis.z, 1.35)
+			elif big:
+				big_gorge_left = BIG_GORGE_DURATION
 			_breed(c)
 			for meal in c.call("gorge_near", global_position, corpse):
 				_breed(c)
@@ -737,13 +769,35 @@ func _update_feeding(speed: float, delta: float) -> void:
 ## A mouthful torn off in passing: a bite, a little blood, and the litter. Only
 ## a meal it stands still for is a feast.
 func _snatch(c: Colony, corpse: Node3D) -> void:
+	var big := is_big_corpse(corpse)
 	if not Colony.take_meal(corpse):
 		return
 	_breed_left = c.breed_cooldown
 	if _recoil == INF:
 		_lunge_t = 0.0
-	c.on_lead_snatched(corpse.global_position, Vector3(velocity.x, 0.0, velocity.z))
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	c.on_lead_snatched(corpse.global_position, way)
+	if big:
+		trigger_violent_bite(corpse.global_position, way, 1.0)
 	_breed(c)
+
+
+## Violent bite on a big body: heavier hitstop/jolt (respecting Reduced motion
+## and Screen shake), refreshed 5 s +20% speed window, and signal for red glow art.
+func trigger_violent_bite(at: Vector3, pull_dir: Vector3, strength := 1.0) -> void:
+	big_gorge_left = BIG_GORGE_DURATION
+	violent_bites += 1
+	var power := clampf(strength, 0.8, 1.5)
+	var dir := pull_dir if pull_dir.length_squared() > 0.0001 else -_visual.global_basis.z
+	GameFeel.hitstop(get_tree(), 0.048 * power, 0.14, 1, GameFeel.Stop.GORGE)
+	GameFeel.shake_camera(get_tree(), 0.30 * power)
+	GameFeel.punch_camera(get_tree(), dir, 0.34 * power)
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null and cam.has_method("lunge"):
+		cam.call("lunge", 1.55 * power)
+	Vfx.play(get_tree(), &"gore", at, dir, 2.2 * power)
+	violent_bite.emit(at, strength)
 
 
 func _breed(c: Colony) -> void:
@@ -870,6 +924,7 @@ func _update_invulnerable(delta: float) -> void:
 ## pause holds the rest of the world.
 func _die() -> void:
 	is_dead = true
+	big_gorge_left = 0.0
 	remove_from_group("rats")
 	if _ring:
 		_ring.visible = false

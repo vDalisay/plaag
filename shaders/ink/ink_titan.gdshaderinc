@@ -13,6 +13,9 @@ uniform bool vertex_tones = true;
 uniform bool flat_tones = false;
 // Metres the drawing is brought towards the page, so that no roof or tree hides it.
 uniform float lift = 0.0;
+// 0 on a figure that lies dead, so rats can swarm over its body while living kin stay lifted.
+// Index 1, as in enemy_edge.gdshaderinc (index 0 there is edged).
+instance uniform float lift_scale : instance_index(1) = 1.0;
 
 #ifdef RIM_PIXELS
 uniform float rim_pixels = 3.4;
@@ -47,7 +50,7 @@ void vertex() {
 	VERTEX += NORMAL * rim * (0.55 + 0.45 * min(size, axes.z)) / axes;
 #endif
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	at.z += lift;
+	at.z += lift * lift_scale;
 #ifdef PRINTED
 	at.z += 0.014;
 #endif

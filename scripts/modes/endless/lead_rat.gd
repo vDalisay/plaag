@@ -29,7 +29,8 @@ func fed_or_killed() -> void:
 
 func street_pace() -> float:
 	var bonus := 0.35 + quiet_bonus if quiet_time >= 2.0 else 0.0
-	return (1.0 + stride) * (1.0 + bonus) * (1.0 + (burst_bonus if burst_left > 0.0 else 0.0))
+	var gorge := BIG_GORGE_SPEED_BONUS if big_gorge_left > 0.0 else 0.0
+	return (1.0 + stride) * (1.0 + bonus) * (1.0 + (burst_bonus if burst_left > 0.0 else 0.0)) * (1.0 + gorge)
 
 var incoming_damage_scale := 1.0
 ## The Nest's Armour: the share of every blow it shrugs off (0 to 0.3).
@@ -92,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	quiet_time = 0.0 if surging or Input.is_action_pressed("surge") else minf(2.0, quiet_time + delta)
 	burst_left = maxf(0.0, burst_left - delta)
 	if movement and movement.step(delta):
+		big_gorge_left = maxf(0.0, big_gorge_left - delta)
 		return
 	var multiplier := pace * street_pace()
 	max_speed *= multiplier

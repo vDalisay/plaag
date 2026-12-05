@@ -37,6 +37,9 @@ const BAR_FADE := 0.3
 const CROWD_BAR := Vector2(20, 3)
 const CROWD_BARS := 30
 const CROWD_NEAR := 9.0
+const ELITE_BAR := Vector2(44, 5)
+const ANOINTED_BAR := Vector2(54, 6)
+const JOURNEYMAN_BAR := Vector2(54, 6)
 const BAND_BAR := Vector2(74, 7)
 const BAND_BARS := 6
 const PULSE_AT := 80.0
@@ -255,17 +258,24 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		var inf := b.get_node_or_null("Infection")
 		if inf == null:
 			continue
-		var head := b.global_position + Vector3(0.0, float(b.get("crown")) if b.get("crown") is float else 3.3, 0.0)
+		var crown_h: float = float(b.get("crown")) if b.get("crown") is float else 3.3
+		var head := b.global_position + (cam.global_basis.y * (crown_h * 1.25) if b.has_method("is_exposed") else Vector3(0.0, crown_h, 0.0))
 		if cam.is_position_behind(head):
 			continue
 		var c := cam.unproject_position(head)
 		# Over the hat of one who towers, in the inks of the street.
-		var towering: bool = b.get("crown") is float and float(b.get("crown")) > 4.0
+		var towering: bool = crown_h > 4.0
 		if b.has_method("is_exposed"):
 			towering = true
-			c = cam.unproject_position(b.global_position + cam.global_basis.y * (float(b.crown)*1.25)) - Vector2(0,16)
+			c.y -= 16.0
 		elif towering:
 			c.y -= 52.0
+		if b.has_meta("journeyman"):
+			var jval: float = float(inf.get("value")) if inf.get("value") is float else 0.0
+			var jstruck: int = int(inf.get("struck_until")) if inf.get("struck_until") is int else 0
+			if jval > 0.0 or jstruck > Time.get_ticks_msec():
+				_cut_bar(c + Vector2(0.0, 4.0), JOURNEYMAN_BAR, jval * 0.01, 1.0, jstruck)
+				c.y -= 18.0
 		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
 		if b.has_method("is_exposed"):
@@ -349,10 +359,11 @@ func _draw_bars(cam: Camera3D) -> void:
 		var struck := int(inf.struck_until) > Time.get_ticks_msec()
 		if not (v is float) or float(v) <= 0.0 or (not struck and inf.has_method("is_dead") and inf.call("is_dead")):
 			continue
-		var head := body.global_position + Vector3.UP * HEAD_HEIGHT
+		var custom_head := body.has_method("bar_anchor")
+		var head: Vector3 = body.call("bar_anchor") as Vector3 if custom_head else body.global_position + Vector3.UP * HEAD_HEIGHT
 		if cam.is_position_behind(head):
 			continue
-		var p := cam.unproject_position(head)
+		var p := cam.unproject_position(head) - (Vector2(0.0, 8.0) if custom_head else Vector2.ZERO)
 		if not view.has_point(p):
 			continue
 		var id := body.get_instance_id()
@@ -422,6 +433,10 @@ func _draw_crowd(cam: Camera3D) -> void:
 		if middle.distance_squared_to(lead.global_position) < 30.0:
 			continue
 		var p := cam.unproject_position(middle + Vector3.UP * 4.2)
+		# Over the head of the one at the back, so it never cuts through the bodies in front.
+		var back: Vector3 = band.get("back")
+		if back != Vector3.ZERO and not cam.is_position_behind(back):
+			p.y = minf(p.y, cam.unproject_position(back + Vector3.UP * 3.0).y)
 		if not shown.has_point(p):
 			continue
 		# Columns that met: two bars at most, one above the other, never a wall.
@@ -438,6 +453,16 @@ func _draw_crowd(cam: Camera3D) -> void:
 		for k in range(1, 5):
 			draw_rect(Rect2(p.x - BAND_BAR.x * (0.5 - 0.2 * k) - 1.0, p.y - BAND_BAR.y * 0.5, 2.0, BAND_BAR.y), UiKit.INK)
 		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 11.0, 0.0), 15.0, EnemyInk.mark())
+	if host.has_method("elite_bars"):
+		for bar: Array in host.call("elite_bars"):
+			var head: Vector3 = bar[0]
+			if cam.is_position_behind(head):
+				continue
+			var p := cam.unproject_position(head) - Vector2(0.0, 10.0)
+			if not shown.has_point(p):
+				continue
+			var bsize := ANOINTED_BAR if bool(bar[4]) else ELITE_BAR
+			_cut_bar(p, bsize, float(bar[1]), float(bar[2]), int(bar[3]))
 
 
 func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0) -> void:

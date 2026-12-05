@@ -152,7 +152,7 @@ static func _print(m: ShaderMaterial) -> void:
 		var again := from.duplicate() as ShaderMaterial
 		again.next_pass = null
 		again.shader = PRINT_EDGE if from == edge else PRINT
-		again.render_priority = 1
+		again.render_priority = 5
 		last.next_pass = again
 		last = again
 

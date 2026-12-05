@@ -29,7 +29,7 @@ func travel(delta: float, lead: Node3D) -> void:
 		scored.append(point + Vector3.UP * 0.10)
 		if scored.size() > 12:
 			scored.remove_at(0)
-		Marks.stroke(score, scored, 0.10, Color("221c17"))
+		Marks.stroke(score, scored, 0.10, Color("221c17"), Marks.over_crowd(self))
 
 
 func advance(lead: Node3D) -> void:
@@ -92,7 +92,7 @@ func during(_delta: float, _lead: Node3D) -> void:
 						+ Vector3.UP * (0.16 + 0.75 * (1 - u))
 					)
 				)
-			Marks.stroke(edge, rim, 0.16 * (1.0 - ran) + 0.04)
+			Marks.stroke(edge, rim, 0.16 * (1.0 - ran) + 0.04, Pigment.KEY, Marks.over_crowd(self))
 	if action == "block":
 		var t := smoothstep(0.47, 0.94, 1.0 - remaining / duration)
 		global_position = leap_from.lerp(focus, t)

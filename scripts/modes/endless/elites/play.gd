@@ -15,10 +15,24 @@ const KINDS := {
 	"Houndmaster": preload("res://scripts/modes/endless/elites/houndmaster_meshes.gd"),
 	"Torchbearer": preload("res://scripts/modes/endless/elites/torchbearer_meshes.gd"),
 }
+const Anoint := preload("res://scripts/modes/endless/elites/anoint.gd")
 ## Drawn this much larger than they were cut, so that all eight stand over the Crowd.
 const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Midwife": 1.14, "Miller": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14}
+## Local top-of-head Y of each Elite before SIZE[kind], so world bars clear
+## heads, hats, sacks and coifs without sitting inside the body.
+const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Midwife": 4.90, "Miller": 5.15, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80}
+const LEAN := 0.46
 ## How far round each is ever seen: the blade or the face has to stay on the page.
 const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Midwife": 1.2, "Miller": 1.2, "Knight": 1.1, "Houndmaster": 1.4, "Torchbearer": 1.25}
+
+
+## World-space point directly above an Elite's leaned head (plus Anointed glory).
+static func head_anchor(feet: Vector3, kind: String, anointed := false) -> Vector3:
+	var scale_: float = float(SIZE.get(kind, 1.14))
+	var h: float = float(HEAD_HEIGHT.get(kind, 4.7)) * scale_
+	if anointed:
+		h += 1.15 * float(Anoint.SIZE.get(kind, 1.0)) * scale_
+	return feet + Vector3(0.0, h * cos(LEAN), -h * sin(LEAN))
 const END := 99.0
 const PLAY := {
 	"Butcher": {
