@@ -145,7 +145,9 @@ In `docs/work/modes/endless/story/films3/`, all from the engine:
 - `3440_plate3_kings.jpg`, `3440_plate6_eyes.jpg`; `reduced_plate1_star.jpg`,
   `reduced_plate7_rat_stone.jpg`.
 
-The first cut's frames stay in `films/`, the second cut's in `films2/`.
+The first cut's frames stay in `films/`, the second cut's in `films2/`. A later pass on the
+crows, the Lead Rat and the moon discs (plates 4 to 8) is written up in `PLATES4.md`, its
+frames in `films4/`.
 
 ## Critique against the first cut
 
