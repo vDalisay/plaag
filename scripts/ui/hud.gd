@@ -21,6 +21,9 @@
 ## toast after 1 s.
 extends CanvasLayer
 
+const DropCard := preload("res://scripts/ui/hud_drop_card.gd")
+const SkillSlot := preload("res://scripts/ui/hud_skill_slot.gd")
+
 const NONE := "—"
 const MARGIN := 24.0
 const HINT_TIME := 8.0
@@ -55,6 +58,8 @@ var _dev := false
 var _overlay: WorldOverlay
 var _root: Control
 var _marks: HudMarks
+var _drop_card: DropCard
+var _skill_slot: SkillSlot
 var _boss: Node3D
 var _bosses_seen := {}        # instance id -> true (one banner each)
 var _shown_p := -1
@@ -174,6 +179,7 @@ func _refresh(delta: float) -> void:
 	_refresh_alarm(d)
 	_refresh_hint(delta)
 	_refresh_boss()
+	_refresh_skill()
 	_refresh_toasts(delta)
 
 
@@ -216,6 +222,17 @@ func _refresh_colony() -> void:
 	_marks.rat = rat as Node3D
 	_marks.health = float(left) if left is float else 0.0
 	_marks.max_health = float(most) if left is float and most is float else 0.0
+
+
+func _refresh_skill() -> void:
+	if _skill_slot == null:
+		return
+	var rat := _lead if _lead != null and is_instance_valid(_lead) else null
+	var mv: Variant = rat.get("movement") if rat != null else null
+	if mv != null and mv.has_method("slot_state"):
+		_skill_slot.apply_state(mv.call("slot_state") as Dictionary)
+	else:
+		_skill_slot.clear()
 
 
 func _refresh_alarm(d: RoundDirector) -> void:
@@ -324,6 +341,11 @@ func _on_round_ended(reason: String) -> void:
 		_pause.close()
 	_hint_panel.visible = false
 	_marks.hide()
+	if _drop_card != null:
+		_drop_card.clear()
+		_drop_card.hide()
+	if _skill_slot != null:
+		_skill_slot.hide()
 	for control in _mode_controls:
 		control.hide()
 	var d := _director
@@ -350,6 +372,22 @@ func add_mode_control(control: Control, under := false) -> void:
 	if under:
 		_root.move_child(control, _marks.get_index())
 	_mode_controls.append(control)
+
+
+## Right-edge boss drop cards (queued one after another, ~4 s each).
+func show_perk_drop(perk: PerkDef, have: int, recipes := {}, perks := {}, stacks := {}) -> void:
+	if _drop_card != null:
+		_drop_card.show_perk(perk, have, recipes, perks, stacks)
+
+
+func show_find_drop(kind: String) -> void:
+	if _drop_card != null:
+		_drop_card.show_find(kind)
+
+
+func show_bones_drop(amount: int) -> void:
+	if _drop_card != null:
+		_drop_card.show_bones(amount)
 
 
 ## Shows a toast on the right edge; a repeat of a visible `kind` merges into it.
@@ -473,6 +511,12 @@ func _parse_debug_args() -> void:
 			_debug_pause()
 		elif arg == "--toast-test":
 			_debug_toasts()
+		elif arg == "--drop-card-test":
+			_debug_drop_cards()
+		elif arg == "--skill-slot-test":
+			_debug_skill_slot()
+		elif arg == "--ui2-film":
+			_debug_ui2_film()
 
 
 func _debug_results(reason: String) -> void:
@@ -497,6 +541,69 @@ func _debug_toasts() -> void:
 	toast("house")
 
 
+func _debug_drop_cards() -> void:
+	await get_tree().create_timer(1.0, false).timeout
+	var scene := get_tree().current_scene
+	if scene != null and scene.get("perks") is Dictionary:
+		var perks: Dictionary = scene.get("perks")
+		for perk: PerkDef in perks.values():
+			if perk.rare and not perk.cursed:
+				show_perk_drop(perk, 1, scene.get("recipes") if scene.get("recipes") is Dictionary else {}, perks, {perk.id: 1})
+				break
+	show_find_drop("censer")
+	show_bones_drop(10)
+
+
+func _debug_skill_slot() -> void:
+	await get_tree().create_timer(1.5, false).timeout
+	var rat := _lead if _lead != null and is_instance_valid(_lead) else get_tree().get_first_node_in_group("lead_rat")
+	var mv: Variant = rat.get("movement") if rat != null else null
+	if mv != null and mv.has_method("choose"):
+		if String(mv.get("held")) == "":
+			mv.call("choose", "scurry")
+		mv.set("cooldown", 3.0)
+		mv.set("cooldown_max", 5.0)
+
+
+## Frames of the drop card, the skill slot and the ESC Perk tokens, into the test root
+## (--ui2-film; review only). The tokens need Perks held, so a few are granted.
+func _debug_ui2_film() -> void:
+	_debug_drop_cards()
+	_debug_skill_slot()
+	var t := 0.0
+	for at: Array in [[2.6, "card_perk"], [3.2, "slot_cooling"], [4.55, "slot_ready_flash"], [7.0, "card_find"], [11.0, "card_bones"]]:
+		await get_tree().create_timer(float(at[0]) - t, false).timeout
+		t = float(at[0])
+		await _debug_grab(String(at[1]))
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method("grant_perk") and scene.get("perks") is Dictionary:
+		for id: String in ["gnaw", "lash", "tithe", "hollow"]:
+			if (scene.get("perks") as Dictionary).has(id):
+				scene.call("grant_perk", id)
+	open_pause()
+	await get_tree().create_timer(2.0, true, false, true).timeout
+	await _debug_grab("esc_rest_a")
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	await _debug_grab("esc_rest_b")
+	if _pause != null:
+		_pause.call("_on_token_hover", 0)
+		await get_tree().create_timer(0.3, true, false, true).timeout
+		await _debug_grab("esc_token_hover")
+		_pause.call("_on_token_unhover", 0)
+		_pause.call("_open_expanded", 0)
+		await get_tree().create_timer(1.5, true, false, true).timeout
+		await _debug_grab("esc_token_expanded")
+		_pause.call("_close_expanded", false)
+		_pause.call("close")
+
+
+func _debug_grab(tag: String) -> void:
+	await RenderingServer.frame_post_draw
+	var root := OS.get_environment("PLAAG_TEST_ROOT")
+	if root != "":
+		get_viewport().get_texture().get_image().save_jpg(root.path_join("ui2_%s.jpg" % tag), 0.92)
+
+
 # ---------------------------------------------------------------------- building
 func _build() -> void:
 	_overlay = WorldOverlay.new()
@@ -517,6 +624,14 @@ func _build() -> void:
 	_toast_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_toast_layer)
+
+	_drop_card = DropCard.new()
+	_drop_card.name = "DropCard"
+	_root.add_child(_drop_card)
+
+	_skill_slot = SkillSlot.new()
+	_skill_slot.name = "SkillSlot"
+	_root.add_child(_skill_slot)
 
 	# Bottom centre: the once-a-session Surge prompt.
 	_hint_panel = PanelContainer.new()

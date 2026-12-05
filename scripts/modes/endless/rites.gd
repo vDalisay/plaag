@@ -989,7 +989,7 @@ func _wear(t: Trophy, delta: float) -> void:
 func _take(t: Trophy) -> void:
 	t.state = "taken"
 	t.left = 0.30
-	scene.grant_trophy(t.perk)
+	scene.grant_trophy(t.perk, t.of_boss)
 	InkEffects.play(get_tree(), &"endless_litter", t.at)
 	GameFeel.hitstop(get_tree(), 0.06, 0.2, 1)
 
