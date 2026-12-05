@@ -72,14 +72,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6,
 }
 
 var v: Node3D
@@ -148,6 +148,9 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"swipe": areas.add(A.SWIPE, pos, scale, 0.34 if extra <= 0.0 else extra, RED, flat, deg_to_rad(72.0))
 		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
 		&"gore": _gore(pos, flat, scale)
+		# A bite into a big body: red thorns torn out round the Lead Rat's jaws,
+		# wider and more of them the harder it bit (`extra` 0..1); four drawings.
+		&"maul": areas.add(A.MAUL, pos, scale, 4.5 / Areas.FPS, RED, flat, clampf(extra, 0.0, 1.0) * PI * 0.5, true)
 		&"gnawed": _gnawed(pos, scale)
 		&"giant_land": _giant_land(pos, flat, scale)
 		&"fell": areas.add(A.STAR, pos, 0.9, 0.2)

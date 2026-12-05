@@ -74,6 +74,12 @@ var move_frames: Array = []
 ## sight is printed white by a hit (InfectionComponent.flashing).
 var flash_film := 0
 var flash_next := 0.0
+## Dev: --bite-film=<n> makes the Lead Rat bite violently n times, 3 s apart, soft and
+## hard by turns (lead_rat.gd trigger_violent_bite), and keeps every frame after each.
+var bite_film := 0
+var bite_next := 3.0
+var bite_frames := 0
+var bite_tag := ""
 var church_start := -1
 var church_film: RefCounted
 var church_retreat: RefCounted
@@ -328,6 +334,8 @@ func _ready() -> void:
 			move_film = true
 		if a.begins_with("--flash-film="):
 			flash_film = int(a.trim_prefix("--flash-film="))
+		if a.begins_with("--bite-film="):
+			bite_film = int(a.trim_prefix("--bite-film="))
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
 		if a.begins_with("--church-start="):
 			church_start = int(a.trim_prefix("--church-start="))
@@ -685,6 +693,11 @@ func _process(delta: float) -> void:
 		_move_driver(d.elapsed)
 	if flash_film > 0 and d.elapsed >= flash_next and not game.picker.visible:
 		_flash_film(d.elapsed)
+	if bite_frames > 0:
+		bite_frames -= 1
+		_expose("%s_f%02d" % [bite_tag, 14 - bite_frames])
+	elif bite_film > 0 and d.elapsed >= bite_next and not game.picker.visible:
+		_bite_film(d.elapsed)
 	if page_fault == "":
 		page_fault = game.page_fault()
 		if page_fault != "":
@@ -1237,6 +1250,23 @@ func _flash_film(elapsed: float) -> void:
 		flash_next = elapsed + 1.5
 		print("FLASH_FILM %s t=%.1f" % [who, elapsed])
 		_expose("flash_%s_t%05.1f" % [who, elapsed])
+
+
+func _bite_film(elapsed: float) -> void:
+	var rat: Node3D = game._rat
+	if rat.is_dead or game.figure == null:
+		return
+	var face: Vector3 = game.figure.head.global_position - rat.global_position
+	face.y = 0.0
+	if face.length_squared() < 0.0001:
+		face = Vector3.FORWARD
+	var hard := 1.35 if bite_film % 2 == 0 else 1.0
+	bite_film -= 1
+	bite_next = elapsed + 3.0
+	bite_tag = "bite_s%.2f_t%05.1f" % [hard, elapsed]
+	bite_frames = 14
+	print("BITE_FILM s=%.2f t=%.1f" % [hard, elapsed])
+	rat.trigger_violent_bite(rat.global_position + face.normalized() * 0.8, face, hard)
 
 
 func _expose(id: String, measure := false) -> void:

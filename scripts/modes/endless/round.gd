@@ -177,6 +177,7 @@ func _ready() -> void:
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
 	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
+	_rat.violent_bite.connect(_mauled)
 	add_child(crowd)
 	crowd.setup(self)
 	# The Nest's Curse: under the Vigilance director it quickens Vigilance (once,
@@ -767,6 +768,26 @@ func _victory(boss: Node3D = null) -> void:
 ## The Lead Rat rose from death (the Nest's Revival): the street near it runs.
 func _risen() -> void:
 	crowd.rout(12.0)
+
+## A violent bite into a big body: red thorns torn out round the Lead Rat's jaws
+## (vfx_area.gdshader, maul), larger with the rat and harder with the bite. The mark
+## lies on the street, so it is put where the jaws fall on it as the camera sees them.
+func _mauled(at: Vector3, strength: float) -> void:
+	if figure == null:
+		return
+	var head: Vector3 = figure.head.global_position
+	var face := Vector3(head.x - _rat.global_position.x, 0.0, head.z - _rat.global_position.z)
+	if face.length_squared() < 0.0001:
+		face = Vector3(at.x - head.x, 0.0, at.z - head.z)
+	var grown := clampf(figure.scale.x / 1.26, 1.0, 2.2)
+	var jaw := head + face.normalized() * 0.16 * grown - Vector3.UP * 0.10 * grown
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var look := -cam.global_basis.z
+		if look.y < -0.1:
+			jaw += look * ((0.12 - jaw.y) / look.y)
+	var hard := clampf((strength - 0.8) / 0.7, 0.0, 1.0)
+	effects.InkEffects.play(get_tree(), &"maul", jaw, face, (1.45 + 0.55 * hard) * grown, hard)
 
 func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	squares.open(self, cell, chunk)
