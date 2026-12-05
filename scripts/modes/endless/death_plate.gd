@@ -27,6 +27,8 @@ const CALM_END := 1.6
 const HOLD := 0.45
 ## Drawings from the blow to END.
 const COUNT := 41
+## The drawings in the air are cut at this much of the size they are shown at.
+const AIR_CUT := 0.75
 ## [drawing, angle, length (of 720)] of each gash.
 const SLASHES := [[2, -0.58, 430.0], [3, 0.07, 370.0], [4, 0.66, 310.0]]
 ## The street's jolt at each gash, page units of 720, a drawing apart.
@@ -84,8 +86,11 @@ func _cut_all(high: float) -> void:
 	var started := Time.get_ticks_usec()
 	var out := []
 	for view: Dictionary in Crown.cuts(_poses):
-		var px: float = float(view.wide) * high / Crown.FACE
-		var drawing := Crown.cut(view, px)
+		var shown: float = float(view.wide) * high / Crown.FACE
+		# In the air each is up a twelfth of a second: cut smaller and drawn up to size.
+		var flying := float(view.fly) >= 0.0 and float(view.fly) <= 1.5
+		var px := shown * (AIR_CUT if flying else 1.0)
+		var drawing := Crown.cut(view, px, shown)
 		out.append([Crown.image(drawing, px), {"origin": drawing.origin, "size": drawing.size, "bottom": drawing.bottom}])
 	var px_floor := Crown.LANDED * high / Crown.FACE
 	for boil in 2:

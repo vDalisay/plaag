@@ -54,19 +54,22 @@ const AIR := 18
 const STREET := 21.0 / 720.0    # chain_marks.gd CROWN_LEAST
 const PEAK := 0.80
 const LANDED := 0.36
+## It lands tipped towards us, then bounces and rocks round to stand nearly face
+## on, turned a little so that all four points stand clear against the black and
+## the front point's lozenge and the stone look at us, leaning onto its side.
 const GROUND := [
-	[0.95, 0.42, 0.16, 0.000, 0.000, 2],
-	[0.80, 0.44, 0.06, 0.012, 0.045, 0],
-	[0.55, 0.46, -0.12, 0.024, 0.062, 0],
-	[0.36, 0.47, -0.30, 0.033, 0.034, 0],
-	[0.40, 0.48, -0.54, 0.040, 0.000, 1],
-	[0.58, 0.49, -0.16, 0.045, 0.000, 0],
-	[0.44, 0.50, -0.50, 0.048, 0.000, 0],
-	[0.55, 0.50, -0.26, 0.050, 0.000, 0],
-	[0.47, 0.50, -0.45, 0.051, 0.000, 0],
-	[0.52, 0.50, -0.33, 0.052, 0.000, 0],
-	[0.49, 0.50, -0.42, 0.052, 0.000, 0],
-	[0.50, 0.50, -0.38, 0.052, 0.000, 0],
+	[0.60, 0.40, 0.20, 0.000, 0.000, 2],
+	[0.42, 0.38, 0.10, 0.012, 0.045, 0],
+	[0.24, 0.36, -0.06, 0.024, 0.062, 0],
+	[0.10, 0.35, -0.22, 0.033, 0.034, 0],
+	[-0.05, 0.34, -0.34, 0.040, 0.000, 1],
+	[0.15, 0.33, -0.04, 0.045, 0.000, 0],
+	[0.01, 0.33, -0.27, 0.048, 0.000, 0],
+	[0.11, 0.32, -0.08, 0.050, 0.000, 0],
+	[0.04, 0.32, -0.20, 0.051, 0.000, 0],
+	[0.09, 0.32, -0.12, 0.052, 0.000, 0],
+	[0.06, 0.32, -0.17, 0.052, 0.000, 0],
+	[0.07, 0.32, -0.15, 0.052, 0.000, 0],
 ]
 ## Drawings after the throw at which the stone at rest catches the light.
 const STONE_GLINT := [3, 4]
@@ -232,12 +235,14 @@ static func _hash(i: float, j: float) -> float:
 ## shape, so no seam shows between faces) and the cut edges of the sheet; then on
 ## the gold the groove, the bone lips, the ink lines that swell into the shadow,
 ## the stone and its marks, and the star where it catches the light.
-static func cut(view: Dictionary, px: float) -> Dictionary:
+static func cut(view: Dictionary, px: float, shown := 0.0) -> Dictionary:
 	var b := _basis(view)
 	_view_basis = b
 	var light := _light()
-	var edge := maxf(0.07, 1.6 / px)
-	var rim := clampf(2.0 + 0.005 * FACE * px, 2.0, 3.6) / px
+	# The rim is as many pixels wide as it is shown at, whatever it is cut at.
+	var seen_px := shown if shown > 0.0 else px
+	var edge := maxf(0.07, 1.6 / seen_px)
+	var rim := clampf(2.0 + 0.005 * FACE * seen_px, 2.0, 3.6) / seen_px
 	var profile := _profile()
 	var quads := _quads()
 	var columns := {}          # column -> [kind, shade, a0, a1] of its upper band

@@ -20,8 +20,8 @@ The plate draws at 12 drawings a second. Drawing *n* falls at *n*/12 s after the
 | 21 | 1.75 s | The crown lands in the dark. The page jolts, five bone chips fly from under its rim, and a floor of bone slivers appears under it. |
 | 22 to 24 | 1.83 to 2.0 s | It bounces once. |
 | 25 | 2.08 s | It falls again, with smaller chips. |
-| 26 to 32 | 2.17 to 2.67 s | It rocks and settles. |
-| 33 to 40 | 2.75 to 3.4 s | It lies alone in a pool of black. The stone catches the light once, at drawings 36 and 37. |
+| 26 to 32 | 2.17 to 2.67 s | It rocks and settles. It landed tipped towards us, and each rock turns it further round and up, towards face-on. |
+| 33 to 40 | 2.75 to 3.4 s | It lies alone in a pool of black, nearly face-on, turned a little and leaning onto its side. All four points stand clear against the black, and the front point's lozenge and the red stone face us. The stone catches the light once, at drawings 36 and 37. |
 | end | 3.4 s | The Results open. The last drawing stays for 0.45 s under their 0.25 s fade. |
 
 - **Skipping.** Any key after 0.35 s goes straight to the crown at rest, and then to the Results.
@@ -57,7 +57,7 @@ The plate draws at 12 drawings a second. Drawing *n* falls at *n*/12 s after the
 - face-on on the head;
 - the tumble through face, tipped back, into the ring, edge-on from above and below, back, upside down, and three-quarter views;
 - the landing, bounce and rock;
-- the rest pose, with its two stone glints.
+- the rest pose, with its two stone glints. The crown stands nearly face-on, turned 0.32 rad so that the front point is a little to the right, tipped 0.07 rad towards us and leaning 0.15 rad onto its side. The left, front and right points stand against the black, the back point shows between the left and front points, and the lozenge and stone look at us. There is no view into the ring at rest.
 
 All of them are on the contact sheet, `films/after_crown_sheet.jpg`. The street's crown sits top left for comparison.
 
@@ -66,7 +66,8 @@ All of them are on the contact sheet, `films/after_crown_sheet.jpg`. The street'
 - The drawings are cut once, at their display size, on a worker. Cutting starts when the plate is ready, and again when the window changes size by more than 8 %.
 - The finished drawings are uploaded three a frame, so the street never stutters.
 - If the Lead Rat dies before the cut has finished, the plate waits for it then, because the street has stopped anyway.
-- Measured cost: 1920×1080 takes 3.0 s of worker time and 32 MB of texture; 3440×1440 takes 3.5 s and 59 MB.
+- The in-air drawings (3 to 20) are on screen for a twelfth of a second each, so they are cut at 0.75 of their display size (`AIR_CUT` in `death_plate.gd`) and drawn up to size. Their rims and edges are measured at the size they are shown at, so the ink border stays as thick as before. The landing and rest drawings are cut at full size.
+- Measured cost: 1920×1080 takes 2.6 s of worker time and 20.0 MB of texture; 3440×1440 takes 3.0 s and 36.6 MB. Before the in-air drawings were cut smaller, it was 3.0 s and 32.2 MB, and 3.5 s and 59.0 MB.
 
 **The street crown was not recut.** Face-on, the new crown already matches it: three points with the middle one tallest, a red stone in the band under the groove, and a lozenge in the middle point, in the same yellow. It is now larger and turns in the round. The street crown still uses `chain_marks.gd` unchanged.
 
@@ -82,7 +83,7 @@ All of them are on the contact sheet, `films/after_crown_sheet.jpg`. The street'
 | `scripts/modes/endless/death_film.gd` | New. `--endless-probe --death-film[=maw]` films the death frame by frame, and `--death-sheet` prints the crown sheet headless. |
 | `scripts/modes/endless/probe.gd` | Starts the death film. |
 | `scripts/modes/endless/check_flow.gd` | The wait for the Results is raised from 4 s to 7 s: 1.25 s collapse + 3.4 s + slow frames. |
-| `docs/guidance/woodcut-animation.md` | The "Lead Rat dies" row now describes the new sequence. |
+| `docs/guidance/woodcut-animation.md` | The "Lead Rat dies" row now describes the new sequence, including the face-on rest and the 0.75 cut in the air. |
 | `*.gd.uid` | The three new scripts' uids, from the import. |
 
 ## Checks
@@ -94,6 +95,10 @@ All of them are on the contact sheet, `films/after_crown_sheet.jpg`. The street'
 | `--endless-check --seed=43`, `-Rendered` | PASS, 45/45 (Results opened within the new wait) |
 | Quick suite (`run_checks`) | PASS |
 | Import | PASS |
+| After the review fixes (face-on rest, 0.75 cut in the air): `--endless-check --seed=43`, `-Rendered` | PASS, 45/45 |
+| After the review fixes: quick suite (`run_checks`) | PASS |
+
+After the review fixes, the 1920×1080 and 3440×1440 plain films, the Maw King film, the reduced-motion film and the crown sheet were all made again, and the `after_*` frames were replaced. The headless checks on seeds 43 and 57 were not run again, because the fixes change only the crown's drawings and the size they are cut at.
 
 The films all ended with `ok=true`, the Results open, and no script errors:
 
@@ -117,7 +122,8 @@ The most telling frames:
 
 - `after_1920x1080_plain_sheet.jpg`, the whole sequence;
 - `after_1920x1080_plain_009.jpg`, the crown big, face-on, catching the light over the drained street as the black tears in;
-- `after_1920x1080_plain_036.jpg`, the crown alone in the black;
+- `after_1920x1080_plain_038.jpg`, the crown at rest alone in the black, nearly face-on with its four points clear: the last image of every Run;
+- `after_1920x1080_plain_036.jpg`, the same rest with the stone's glint;
 - `after_3440x1440_plain_013.jpg`, from behind and upside down, catching the light at 21:9;
 - `after_crown_sheet.jpg`, every drawing of the crown.
 
@@ -129,10 +135,14 @@ The most telling frames:
 - **The Maw King.** His collapse plays first, and then the full sequence, blow included. The old code skipped its black frames after the collapse.
 - **The camera.** The jolts use the camera's `h_offset` and `v_offset`, which nothing else sets, so they cannot fight follow_camera's shake. They are restored at the end.
 - **Size.** The crown peaks at 0.8 of the page height ("big and close to the camera") and lands at 0.36 of it.
+- **The rest pose.** At review, the first rest showed the crown tipped with its hollow towards the camera, and it read as a crumpled gold cup. It now ends close to the face-on drawing on the crown sheet, leaning onto its side, because that is the last image of every Run. The bounce and the rocks are kept: they swing round to that view and die away on it.
+- **Memory.** The in-air drawings are cut at 0.75 size, and the rest drawings stay at full size, because the rest is held and looked at.
 
 ## Weak spots
 
-- **Memory.** The 33 drawings are held as textures for the whole Run: 32 MB at 1080p, 59 MB at 1440p. If that matters, the in-air drawings could be cut at 0.75 size, since each is on screen for a twelfth of a second.
+- **Memory.** The 33 drawings are still held as textures for the whole Run: 20.0 MB at 1080p and 36.6 MB at 1440p. They could be cut only when the Lead Rat is low, or freed after the Results, if that matters.
+- **Soft drawings in the air.** The in-air drawings are drawn up from 0.75 size, so their fine gold lines are a little softer than at rest. At a twelfth of a second each this does not show in motion.
+- **The back point at rest.** At rest the back point shows only as a small dark point between the left and front points, and the right point is seen edge-on as a curl. All four still stand clear against the black.
 - **Ring views.** Views straight down or up the ring (drawings 4, 11, 12, 16 and 21) read as a gold ring, with the points foreshortened. They work in motion, but taken alone they look like a band.
 - **Plain gold.** The broad lit gold is plain; the engraving only lives where the band turns from the light. The ink mass and the bone rim are even in width, like the street crown's. The ink border is about 24 px at the peak at 1080p.
 - **The seam.** At some angles (drawing 12) the back seam and the bitten point show as black notches in the gold edge. They are meant, but they could be read as faults.
