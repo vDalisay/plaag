@@ -24,7 +24,7 @@ Lane: Neon code-only lane (no art created or altered; no shell/Godot execution i
    - Slightly trimmed Prey Blight and passive `_births` on smaller/medium animals so sticking to animals is safe and steady (fuelled by stopping to Gorge), while people pay substantially more per kill.
 
 3. **People are high risk, high reward** (`scripts/modes/endless/effects.gd`, `scripts/game/round_director.gd`, `scripts/modes/endless/crowd.gd`, `scripts/modes/endless/prey.gd`, `scripts/components/contact.gd`, `scripts/components/weapon_component.gd`, `data/weapons/club.tres`):
-   - **High reward per person killed:** `2.0` Blight (was `1.0`), `+0.5` immediate Pup birth via fractional accumulator (was `0.0`, on top of the Corpse's `1` Feed meal), and `2` Bones (was `1`).
+   - **High reward per person killed:** `2.0` Blight (was `1.0`), `+0.5` immediate Pup birth via fractional accumulator (was `0.0`, on top of the Corpse's `1` Feed meal). Bones per person stay at `1` (`PERSON_BONES` in `round_director.gd`): the lane doubled them, and Opus put them back so the Nest's prices, set against one Bone a person, still hold.
    - **High risk from fighting people:** kicks, Crowd jabs, Crowd strikes, resident Contact jabs, clubs, and torch fire now deal **`2.0` damage** (was `1.5`), i.e., half of the starting `4.0` HP per landed blow, with slightly snappier telegraphs/recovery and slightly higher early Crowd follower swing rate.
 
 4. **Villager role split — non-combatants flee, fighters fight** (`scripts/data/townsfolk_def.gd`, `data/townsfolk/plain.tres`, `scripts/game/townsperson.gd`, `scripts/modes/endless/crowd_person.gd`, `scripts/modes/endless/crowd_minds.gd`, `scripts/modes/endless/crowd_doors.gd`, `scripts/modes/endless/crowd.gd`, `scripts/modes/endless/prey.gd`):
