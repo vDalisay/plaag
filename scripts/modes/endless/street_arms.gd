@@ -146,19 +146,30 @@ func transform_into(key: String) -> void:
 func tier() -> int:
 	return scene.chain.tier
 
+## Radii of the street weapons: the Chain's tiers and the Nest's Area.
 func reach() -> float:
-	return 1.0 + 0.06 * tier()
+	return (1.0 + 0.06 * tier()) * effects.widen
 
+## Cooldowns of the street weapons: the Chain's tiers and the Nest's Cooldown.
 func haste() -> float:
-	return pow(0.93, tier()) / (1.0 + 0.0002 * effects.amount("shoulder") * scene._colony.sim.rat_count())
+	return pow(0.93, tier()) / (1.0 + 0.0002 * effects.amount("shoulder") * scene._colony.sim.rat_count()) * effects.cool
 
+## One more of each counted thing a weapon throws (the Nest's Amount).
+func more() -> int:
+	return effects.more
+
+## How long what the weapons leave lasts (the Nest's Duration).
+func lasting() -> float:
+	return effects.lasting
+
+## Damage of the street weapons; the Nest's Might is the last factor.
 func scale_damage() -> float:
 	var wealth: float = 1.0 + effects.amount("tithe") * scene.director.bones * 0.01
 	var pilgrim: float = 1.0 + effects.amount("relic") * scene.fallen.size() * 0.4
 	var wounded: float = 1.0 + effects.amount("runt") * (lead.max_health - lead.health) * 0.12
 	var many: float = 1.0 + 0.0005 * effects.amount("numbers") * scene._colony.sim.rat_count()
 	return wealth * pilgrim * wounded * many * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0) \
-			* scene.chain.power() * (1.0 + 0.04 * fury) * lerpf(0.4, 1.0, scene.ripeness())
+			* scene.chain.power() * (1.0 + 0.04 * fury) * lerpf(0.4, 1.0, scene.ripeness()) * effects.might
 
 ## All descendants carry the depth of the impact that caused them, including
 ## synchronous death payouts inside Infection.bite(). A fresh native Bite is 0.
@@ -430,8 +441,9 @@ func _flail_radius() -> float:
 func _flails(strike: bool) -> void:
 	var radius := _flail_radius()
 	var stacks: float = effects.amount("lash")
-	for arm in (2 if effects.amount("lash_evolved") else 1):
-		var a := phase + PI * arm
+	var lashes := (2 if effects.amount("lash_evolved") else 1) + more()
+	for arm in lashes:
+		var a := phase + TAU * arm / lashes
 		var tip := hand(a, radius)
 		if figures:
 			var links := clampi(roundi(radius / 1.9), 2, 6)
@@ -445,7 +457,7 @@ func _flails(strike: bool) -> void:
 			_sweep(tip, 2.4 * reach(), 22 * stacks * scale_damage(), "lash", 0, 6.0)
 
 func _procession(strike: bool) -> void:
-	var count := 3 if effects.amount("march_evolved") else 1
+	var count := (3 if effects.amount("march_evolved") else 1) + more()
 	for i in count:
 		var pos := along_trail(2.6 + i * 1.7)
 		var angle := phase + (PI if i % 2 else 0.0)
@@ -536,12 +548,12 @@ func _process(delta: float) -> void:
 	mortar_left -= delta
 	if effects.amount("mortar") and mortar_left <= 0 and not form in ["hellmouth", "foundry"]:
 		mortar_left = 2.4 * haste()
-		for i in 1 + tier() / 2:
+		for i in 1 + tier() / 2 + more():
 			graves.dig(lead.position, 14.0, effects.amount("mortar") * 32 * scale_damage())
 	runner_left -= delta
 	if effects.amount("runner") and runner_left <= 0:
 		runner_left = 2.0 * haste()
-		for i in 1 + tier() / 2:
+		for i in 1 + tier() / 2 + more():
 			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
 	if figures:
 		_draw_stitches()

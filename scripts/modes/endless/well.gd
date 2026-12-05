@@ -32,7 +32,7 @@ func tick(delta: float) -> void:
 	left -= delta
 	if left <= 0.0:
 		left = EVERY * arms.haste()
-		for k in 1 + int(arms.effects.amount("deep") >= 3.0) + arms.tier() / 2:
+		for k in 1 + int(arms.effects.amount("deep") >= 3.0) + arms.tier() / 2 + arms.more():
 			_take(arms.lead.position, reach(), 2 if arms.effects.amount("deep_evolved") else 0)
 	for i in range(after.size() - 1, -1, -1):
 		var hole := after[i]

@@ -51,13 +51,9 @@ static func form_of(key: String) -> String:
 static func forms() -> Array:
 	return PAIRS.keys().filter(func(key: String) -> bool: return not ":" in key)
 
-## Forms still shut in the Nest's Ossuary this run (nest_upgrades.gd): their rows
-## never wake. The Endless round sets it as a run starts.
-static var closed := {}
-
-## The rows whose Perks exist and whose form is open.
+## The rows whose Perks exist. Every form is open in every Run.
 static func rows(catalog: Dictionary) -> Array:
-	return PAIRS.keys().filter(func(key: String) -> bool: return catalog.has(PAIRS[key][0]) and catalog.has(PAIRS[key][1]) and not closed.has(form_of(key)))
+	return PAIRS.keys().filter(func(key: String) -> bool: return catalog.has(PAIRS[key][0]) and catalog.has(PAIRS[key][1]))
 
 ## The weapons whose last ingredient would wake an Abomination now.
 static func branches(catalog: Dictionary, held: Dictionary) -> Dictionary:

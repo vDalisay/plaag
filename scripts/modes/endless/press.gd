@@ -67,7 +67,7 @@ func tick(delta: float) -> void:
 	if left <= 0.0:
 		left = EVERY * arms.haste()
 		var rows := 3 if arms.effects.amount("press_evolved") else 1
-		for row in rows:
+		for row in rows + arms.more():
 			_form(0.26 * row, rows > 1)
 	for i in range(ranks.size() - 1, -1, -1):
 		if _run(ranks[i], delta):

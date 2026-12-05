@@ -110,6 +110,8 @@ var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
 var thickness := 1.0            # Perks that call more of them
+## The Nest's Curse (nest_upgrades.gd): more of them, and each harder to infect.
+var curse := 1.0
 var arrivals := 0
 var best_second := 0
 var peak := 0
@@ -253,7 +255,7 @@ func wanted() -> int:
 	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
 	var i := mini(int(minute), WANT.size() - 2)
 	var base := lerpf(WANT[i], WANT[i + 1], clampf(minute - i, 0.0, 1.0))
-	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness))
+	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness * curse))
 
 
 func _direct(delta: float) -> void:
@@ -329,7 +331,7 @@ func new_band(kind: String) -> Band:
 	band.kind = kind
 	band.columns = spec[3]
 	band.speed = spec[4]
-	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0)) / curse
 	band.roles = spec[6]
 	band.prop = spec[7]
 	return band
@@ -521,7 +523,7 @@ func _guard(boss: Node3D) -> void:
 	band.kind = "retinue"
 	band.columns = 1
 	band.speed = RETINUE_SPEC[4]
-	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0))
+	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0)) / curse
 	band.roles = RETINUE_SPEC[6]
 	band.boss = boss
 	band.waiting = RETINUE

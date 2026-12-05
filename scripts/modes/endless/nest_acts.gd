@@ -1,5 +1,5 @@
-## Opt-in proof that the Nest's ranks reach the run (--nest-acts, with the Endless
-## probe's bot playing; give --nest=full or nothing). It reads what each upgrade
+## Opt-in proof that the Nest's boosts reach the run (--nest-acts, with the Endless
+## probe's bot playing; give --nest=full or nothing). It reads what each boost
 ## changes once the run has begun, then waits for the first move hand, and prints
 ## one NEST_ACTS line to compare between the two.
 extends Node
@@ -20,17 +20,17 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _read.is_empty():
 		var fx: Node = game.effects
+		var lead: Node3D = game._rat
 		_read = {
 			"ranks": game.Nest.ranks_bought(),
-			"lead_max_health": game._rat.max_health,
-			"lead_health+": fx.amount("lead_health"), "rat_speed+": fx.amount("rat_speed"), "bite_cooldown": fx.amount("bite_cooldown"),
-			"quiet_bonus": fx.amount("quiet_bonus"), "birth": fx.amount("birth"), "pup_maturity": fx.amount("pup_maturity"),
-			"rat_health": fx.amount("rat_health"), "feed_time": fx.amount("feed_time"), "pups_feed": fx.amount("pups_feed"),
-			"breed_cooldown": fx.amount("breed_cooldown"),
-			"start_adults": game._colony.start_adults, "adults_now": game._colony.adult_count,
-			"rerolls": game.rerolls, "banishes": game.banishes, "gift_hand": game.requests.has("Gift") or game.current_offer == "Gift",
-			"weapons_open": game.Nest.WEAPONS.filter(func(w: String) -> bool: return game.Nest.weapon_open(w)),
-			"forms_closed": game.Nest.closed_forms().keys(), "perks_held": game.stacks.keys(),
+			"lead_max_health": lead.max_health, "lead_max_speed": lead.max_speed,
+			"armour": lead.armour, "revivals": lead.revivals, "recovery_every": fx.recovery,
+			"might": fx.might, "area": fx.widen, "cooldown": fx.cool, "duration": fx.lasting, "amount": fx.more,
+			"miasma_might": lead.miasma_might, "miasma_area": lead.miasma_widen,
+			"magnet": game.motes.magnet, "curse": game.crowd.curse, "blight_gain": game.blight_gain(),
+			"luck": game.Nest.boost("luck"), "greed": game.Nest.boost("greed"),
+			"rerolls": game.rerolls, "skips": game.skips, "banishes": game.banishes,
+			"start_adults": game._colony.start_adults, "perks_held": game.stacks.keys(),
 		}
 	var moves: RefCounted = game.rites.movement
 	if _offered_at < 0.0 and moves.offered:

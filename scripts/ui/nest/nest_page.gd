@@ -1,8 +1,8 @@
 ## The Nest's picture (nest.gd lays the words over it): the rats' warren under the
 ## street in section, grown as a skill tree. The street lies along the top; a shaft
-## runs down to the Lead Rat's chamber; from it five branches of tunnels (the
-## Brood, the Larder, the Throne, the Bone Heap, the Ossuary) run down to the
-## chambers, one an upgrade, each with the icon of what it gives.
+## runs down to the Lead Rat's chamber; from it five branches of tunnels (left to
+## right the Larder, the Brood, the Throne, the Bone Heap, the Ossuary) run down to
+## the chambers, one a stat boost, each with the icon of what it gives.
 ##
 ## At a glance:
 ##   bought     the chamber is dug out (bone), its icon black in it, red tallies
@@ -367,10 +367,12 @@ func _bake() -> void:
 		return
 	_baking = true
 	var jobs: Array = [["ground", "ground", ps, 0, true, 0], ["hub", "hub", ps * 1.2, 0, true, 0], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true, 0]]
-	for key: String in Cuts.ART:
-		if key.begins_with("i_") and key != "i_bonemark":
-			for d in 4:
-				jobs.append(["%s@%d" % [key, d], key, ps * ICON_S * 1.4, d, true, 0])
+	var icons := {}
+	for id: String in Cuts.NODES:
+		icons[_icon(id)] = true
+	for key: String in icons:
+		for d in 4:
+			jobs.append(["%s@%d" % [key, d], key, ps * ICON_S * 1.4, d, true, 0])
 	for k in 4:
 		jobs.append(["run%d" % k, "climb%d" % k, ps * RAT_S * 2.0, 3, true, 1])
 	var images := {}
@@ -733,11 +735,20 @@ func _draw_rooms() -> void:
 				rm.draw_colored_polygon(PackedVector2Array([a - nrm * 0.3, a + nrm, b]), MenuArt.RED_COLOR)
 
 
-## The icon a chamber shows: weapons and forms show the next rank's (the last when full).
+## Each boost's icon: the old chambers' icons stand in until its own is cut as
+## i_<id> (STATS.md, Art needed); then its entry here goes.
+const ICONS := {
+	"might": "i_bite", "area": "i_quiet", "duration": "i_stores", "cooldown": "i_move", "amount": "i_litter",
+	"max_health": "i_health", "armour": "i_hide", "recovery": "i_feed", "move_speed": "i_speed",
+	"magnet": "i_reach", "growth": "i_blight", "greed": "i_bones",
+	"reroll": "i_reroll", "banish": "i_banish", "skip": "i_drop", "luck": "i_luck",
+	"curse": "i_unlock", "revival": "i_start",
+}
+
+
+## The icon a chamber shows: its stand-in while it has one, else its own.
 func _icon(id: String) -> String:
-	if id == "weapons" or id == "forms":
-		return "i_%s%d" % [id, mini(_rank(id), Nest.top(id) - 1)]
-	return "i_" + id
+	return str(ICONS.get(id, "i_" + id))
 
 
 ## The mark beside the Bones held (nest.gd's words).

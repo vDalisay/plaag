@@ -1,5 +1,8 @@
 extends LeadRat
 
+## It rose from death (the Nest's Revival).
+signal risen
+
 ## What the Glutton (glutton.gd) makes of it: how big it is drawn and how big it
 ## counts. The shape it walks with stays an ordinary Lead Rat's.
 var bulk := 1.0
@@ -29,6 +32,10 @@ func street_pace() -> float:
 	return (1.0 + stride) * (1.0 + bonus) * (1.0 + (burst_bonus if burst_left > 0.0 else 0.0))
 
 var incoming_damage_scale := 1.0
+## The Nest's Armour: the share of every blow it shrugs off (0 to 0.3).
+var armour := 0.0
+## The Nest's Revival: deaths it rises from this Run, at half its wounds.
+var revivals := 0
 
 ## In Endless the Lead Rat's own teeth do the work of one follower's, on two at once.
 const CLEAVE := 2
@@ -131,7 +138,7 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 	wound_origin = origin
 	wound_cause = cause
 	combat()
-	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale)
+	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale * (1.0 - armour))
 	# Endless has no Hide. The shared bot otherwise suppresses Surge after a low-health hit.
 	if bot_mode:
 		_bot_want_hide = false
@@ -146,4 +153,20 @@ func _die() -> void:
 	var burst_node: Node = get_tree().get_first_node_in_group("rat_burst")
 	if burst_node != null:
 		burst_node.call("burst", global_position, 2.2)
+	if revivals > 0:
+		_rise()
+		return
 	super()
+
+
+## Revival: the blow that should have ended the Run is shaken off. It stands again
+## at half its wounds, untouchable for a moment, and the street is thrown back.
+func _rise() -> void:
+	revivals -= 1
+	health = maxf(1.0, ceilf(max_health * 0.5))
+	_invulnerable_left = 2.5
+	_model.action(&"hurt")
+	GameFeel.hitstop(get_tree(), 0.12, 0.10, 2)
+	GameFeel.shake_camera(get_tree(), 0.5)
+	Vfx.play(get_tree(), &"endless_wave", global_position, Vector3.ZERO, 8.0)
+	risen.emit()

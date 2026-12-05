@@ -232,6 +232,10 @@ _Avoid_: Trade shrine, printer, shop
 A heap in an **Endless** street that is lit by killing people beside it. Once it burns, the player throws one **Perk** into it, and that Perk is not offered again during the run.
 _Avoid_: Banish, purge
 
+**Banish**:
+Burning one **Perk** offered in a hand, so that it is not offered again during the **Run**; the hand is dealt again without it. The **Nest** gives the banishes a Run starts with.
+_Avoid_: Ban, remove, Plague Bonfire
+
 **Trophy**:
 A **Perk** worn by an **Elite** or an **Exterminator** in an **Endless** run and dropped when it dies.
 _Avoid_: Drop, loot
@@ -321,8 +325,8 @@ The one way of getting about that a **Lead Rat** takes early in an **Endless** r
 _Avoid_: Dash, skill, active
 
 **Nest**:
-The rats' warren under the city, where Bones buy lasting upgrades between **Endless** runs. Each upgrade is a chamber that fills as it is bought.
-_Avoid_: Shop, meta menu, hub
+The rats' warren under the city, where Bones buy lasting boosts to the **Lead Rat**, the **Colony** and the **Run** between **Endless** runs, rank by rank, each rank far dearer than the last. Each boost is a chamber that fills as it is bought.
+_Avoid_: Shop, meta menu, hub, unlocks
 
 ## Retired
 

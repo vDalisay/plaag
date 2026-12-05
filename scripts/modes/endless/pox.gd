@@ -398,7 +398,7 @@ func _prune() -> void:
 	for i in range(veins.size() - 1, -1, -1):
 		var v := veins[i]
 		if v.until == INF and (v.a.split >= 0.0 or v.b.split >= 0.0):
-			v.until = clock + (0.5 if bubo else 1.4)
+			v.until = clock + (0.5 if bubo else 1.4) * arms.lasting()
 		if v.until <= clock:
 			v.a.links.erase(v.b)
 			v.b.links.erase(v.a)
