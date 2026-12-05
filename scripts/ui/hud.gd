@@ -354,7 +354,7 @@ func add_mode_control(control: Control, under := false) -> void:
 
 ## Shows a toast on the right edge; a repeat of a visible `kind` merges into it.
 func toast(kind: String, text := "") -> void:
-	var spec: Array = TOASTS.get(kind, ["skull", kind, kind])
+	var spec: Array = TOASTS.get(kind, [kind if UiIcons.KINDS.has(kind) else "skull", kind, kind])
 	for t in _toasts:
 		if t["kind"] == kind and t["age"] < TOAST_IN + TOAST_SHOW:
 			t["count"] += 1
@@ -384,7 +384,7 @@ func toast(kind: String, text := "") -> void:
 
 
 func _toast_text(t: Dictionary, text: String) -> void:
-	var spec: Array = TOASTS.get(t["kind"], ["skull", t["kind"], t["kind"]])
+	var spec: Array = TOASTS.get(t["kind"], [t["kind"] if UiIcons.KINDS.has(t["kind"]) else "skull", t["kind"], t["kind"]])
 	var s := text
 	if s == "":
 		s = spec[1] if int(t["count"]) <= 1 else (spec[2] % int(t["count"]) if "%d" in spec[2] else spec[2])

@@ -312,7 +312,7 @@ func _take(f: Find) -> void:
 		fl.over = f.over
 		fl.yaw = f.phase
 		_flashes.append(fl)
-	game.get_node("HUD").toast(String(SPECS[f.kind][1]))
+	game.get_node("HUD").toast("find_" + f.kind, String(SPECS[f.kind][1]))
 
 
 ## What a Find does when it is taken at `at`. Returns what it did, for probes.

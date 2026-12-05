@@ -7,7 +7,8 @@
 ## The drawings (rendered only): each Find lying and lifted beside the Lead Rat at
 ## the 13 m view, all eight together on bare paper (lying, then lifted), the
 ## pickup flash one drawing at a time with the street slowed, the frame cost with
-## twelve lying, and one Find among the swarm at 13 m. Pictures go to
+## twelve lying, and one Find among the swarm at 13 m; and the HUD's mark of each
+## Find at the toast's size and three times it (art_icons). Pictures go to
 ## PLAAG_TEST_ROOT as art_<tag>.jpg. Every drawing is cut once more and counted,
 ## headless too.
 extends Node
@@ -154,6 +155,22 @@ func _gallery() -> void:
 		await _wait(0.5)
 		_check(finds.count() == Finds.KINDS.size(), "gallery %s %d" % [["lying", "lifted"][held], finds.count()])
 		await _shot("art_gallery_%s" % ["lying", "lifted"][held])
+	# The HUD's mark for each, at the toast's own size and three times it.
+	var strip := CanvasLayer.new()
+	var rows := VBoxContainer.new()
+	rows.position = Vector2(48.0, 48.0)
+	rows.add_theme_constant_override("separation", 24)
+	strip.add_child(rows)
+	for px: float in [22.0, 66.0]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", int(px * 0.8))
+		for kind: String in Finds.KINDS:
+			row.add_child(IconRect.make("find_" + kind, px))
+		rows.add_child(row)
+	add_child(strip)
+	await _wait(0.3)
+	await _shot("art_icons")
+	strip.queue_free()
 	cam.process_mode = Node.PROCESS_MODE_INHERIT
 	_hud(true, layers)
 	_houses(true)
