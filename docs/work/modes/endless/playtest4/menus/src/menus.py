@@ -14,6 +14,7 @@ import kit
 import rats as picker_rats
 import head as health
 import lead
+import swarm
 
 ART = {}
 
@@ -985,6 +986,48 @@ def mark_paw():
 @piece([-3, -2, 42, 28])
 def mark_paw_red():
     return paw_mark(True)
+
+
+# ------------------------------------------------------------------ the ESC: the swarm at the edge
+# swarm.py: the small rats that gnaw between the great heads (the HUD head on a low body,
+# lit only from the street) and the eyes in the black behind them. gnaw_menu.gd prints
+# them all into one atlas. swarm_bite0-2: shut on the street, wide, a scrap torn off;
+# 3-5 the slit-eyed kin. swarm_climb0-1 reared up and reaching, 2-3 the kin. dark_*: a
+# pair of eyes (front, wide-set, turned to the street), _h half shut, _lit with the
+# lit rim of an ear, a cheek, a snout.
+BITE_BOX = [-55, -13, 213, 89]
+CLIMB_BOX = [-12, -34, 142, 150]
+DARK_BOX = [-14, -5, 28, 10]
+DARK_LIT_BOX = [-14, -17, 37, 31]
+SWARM_KIN = [dict(), dict(eye='eye_slit', ear='ear_low', worn={'un': 3, 'lf': 2}, scars=2)]
+SWARM_BITES = [(0, dict(open_=6.0, nod=5.0, eye='eye_narrow', tongue='tongue_flat', whisk='whisk1'), False),
+               (1, dict(open_=62.0, nod=-4.0), False),
+               (0, dict(open_=30.0, nod=1.0), True)]
+SWARM_CLIMBS = [(0, dict(open_=44.0, nod=-2.0)), (1, dict(open_=22.0, nod=2.0, whisk='whisk1'))]
+
+for _kin in range(2):
+    for _j, (_st, _jaw, _scrap) in enumerate(SWARM_BITES):
+        def _mks(st=_st, jaw=_jaw, scrap=_scrap, kin=_kin, j=_j):
+            k = dict(SWARM_KIN[kin])
+            if kin and 'eye' in jaw:
+                k.pop('eye')
+            return swarm.figure('bite', st, jaw, k, scrap, seed=j + 3 * kin)
+        _mks.__name__ = 'swarm_bite%d' % (_j + 3 * _kin)
+        piece(BITE_BOX)(_mks)
+for _kin in range(2):
+    for _j, (_st, _jaw) in enumerate(SWARM_CLIMBS):
+        def _mkc(st=_st, jaw=_jaw, kin=_kin, j=_j):
+            return swarm.figure('climb', st, jaw, SWARM_KIN[kin], seed=10 + j + 2 * kin)
+        _mkc.__name__ = 'swarm_climb%d' % (_j + 2 * _kin)
+        piece(CLIMB_BOX)(_mkc)
+for _kind in ['front', 'wide', 'turn']:
+    for _lit in [False, True]:
+        for _lid, _sfx in [(1.0, ''), (0.45, '_h')]:
+            def _mke(kind=_kind, lit=_lit, lid=_lid):
+                reseed(200)
+                return swarm.eyes_layers(kind, lid, lit)
+            _mke.__name__ = 'dark_%s%s%s' % (_kind, '_lit' if _lit else '', _sfx)
+            piece(DARK_LIT_BOX if _lit else DARK_BOX)(_mke)
 
 
 # ------------------------------------------------------------------ export

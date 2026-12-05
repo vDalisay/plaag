@@ -245,6 +245,12 @@ func _esc() -> void:
 	await _expose("esc_11_rest_b")
 	await _wait(0.6)
 	await _expose("esc_12_rest_c")
+	# six drawings running at rest, so the swarm's eyes are seen blinking
+	for k in 6:
+		var at: int = menu._step
+		while menu._step == at:
+			await tree.process_frame
+		await _expose("esc_17_beat_%d" % k)
 	# each item in focus, unarmed
 	menu._buttons[3].grab_focus()
 	await _wait(0.35)

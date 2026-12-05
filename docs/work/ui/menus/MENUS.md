@@ -198,3 +198,166 @@ Both generators are deterministic.
   1080, and about 30 MB at 3440x1440.
 - **Red in the gnawing heads.** They carry the HUD's red mouth, five of them down the
   edge. It is more red than the old heads, but each is one spot.
+
+---
+
+## 6. The swarm at the ESC menu's edge (`escswarm`, gnaw_swarm.gd)
+
+The user's note on `after_1080_esc_10_rest_a`: more small rats along the middle, between
+the big ones, and red eyes in the black, thinning the further left they are, and a lot
+of them.
+
+### The small rats
+
+The HUD head, at 0.3 of the great heads' size, on a low body cut for the swarm. Each one
+is a single print: black body, bone rim lit from the street side only, red mouth.
+
+| Drawing | Pose | Pieces |
+|---|---|---|
+| Biter, two kin | hunched low, forepaws on the paper, jaws in it. Four drawings: shut, wide, on a scrap, wide (WORRY and TILT: back along its line and a nod, as the heads do) | `swarm_bite0-2` (kin 1), `swarm_bite3-5` (kin 2: slit eye, low ear, torn, scarred) |
+| Climber, two kin | reared on the slant, forepaws hooked, hind legs shoving, S tail. Two drawings, scrambling along its line | `swarm_climb0-1`, `swarm_climb2-3` |
+
+They are placed by hand in two tables in gnaw_swarm.gd, set round the great heads (HEADS
+at 0.08 to 0.9 of the height):
+
+- **FRONT, 12 rats in front of the heads.** In each notch between two heads there is a
+  biter in the street and a climber over it. There are small biters at the great jaws
+  and one climber over the top crown. Scales run 0.40 to 0.74 and turns -30 to +30
+  degrees. Biters work every drawing or every second one; climbers every second or
+  third.
+- **BACK, 10 rats behind the heads, half in the black.** They sit in the gaps between
+  the skulls (50 to 62 units in, MenuArt's dim 1 print) and deeper (108 to 124 in, dim
+  2). Their bone fades into the dark, so they read as more of the horde, not as sprites.
+- Each front biter throws its own crumbs of the street on its bite drawing, smaller than
+  the heads' scraps.
+- No rat may come within CLEAR of the words, the run's marks or the tokens. A rat that
+  would is not drawn at that drawing. So small rats near the words step out while the
+  black passes them on opening and on closing.
+
+### The eyes
+
+Pieces: `dark_front`, `dark_wide` and `dark_turn` (turned to the street), each open and
+half shut (`_h`). Each eye is an almond cut as two arcs meeting in points, the inner
+corner dropped.
+
+The `_lit` versions add a slit pupil and what of a face catches the street's light: an
+ear's rim, a cheek and a nose, or a snout's ridge. Each is two or three tapering slivers.
+
+- **Count.** About 310 to 360 pairs are placed for a page; EYE_MAX caps it at 900. About
+  15 to 20 of them are lit.
+- **Density curve.** Pairs are drawn at distance d in from the edge, from EYE_NEAR (34)
+  out to the black's whole width. They are accepted with probability
+  `exp(-max(0, d - 54) / (0.15 * full))`, times a packs term: 26 round packs of 44 to
+  104 units, so the crowd comes in clots with darker gaps.
+- **Per 100 units in from the edge**, roughly 100, 130, 60, 30, 5, then 0 to 2.
+- **Size and tone.** Size falls from 1.0 to 0.42 as d grows, and tone falls with it.
+  Bright pairs are common at the edge and rare inside; the rest print at 0.7 or 0.46.
+- **Lit pairs** appear only within 110 units of the edge, at most half the pairs there.
+- **Spacing.** Each pair keeps an elliptical spacing, wide rather than tall, scaled by
+  its size and its own room (0.8 to 1.7), so the crowd does not settle into rows.
+- **Clear field.** No pair comes within 18 units of a word, a mark or a token. Between
+  18 and 60 units, fewer and fewer are drawn (each pair's own lot decides). So the eyes
+  are gone behind the words and thin out round the marks and tokens.
+
+### Timing (12 fps, gnaw_menu's `_step`)
+
+- **Opening.** Each pair opens on drawing 0 to 4 (near the edge) or 1 to 5 (further
+  in): half shut first, then open, so the eyes come in with the black.
+- **At rest.** 66 % blink, half-shut-half, every 34 to 120 drawings. 28 % open and shut:
+  open 14 to 50 drawings, then shut 8 to 56. 6 % stare.
+- **Closing.** Each pair goes half shut and then shut on closing drawing 1 to 3. The
+  rats ride the edge out, worrying the other way.
+- **Reduced motion.** Eyes are open and still, every rat on its first drawing, no
+  crumbs. The menu is there at once, as before.
+
+### Cost
+
+- Every swarm print is cut on the worker pool after the heads, on the first open only
+  (gnaw_menu `_bake`), then shelf-packed into one atlas with mipmaps. The prints are
+  12 biter and 6 climber prints (the back ones in dim 1 and 2) and the 12 eye pieces.
+- **Atlas size.** About 1024 x 1400 at 1080 (about 7 MB with mips) and 1024 x 1940 at
+  3440x1440 (about 10 MB).
+- **Batches.** The eyes and back rats are one run of textured rects from that atlas,
+  drawn under the heads; the front rats are a second run, drawn over them. Nothing is
+  allocated per frame.
+- **Layout.** The eyes are placed once for each page size (seed 1349, about 5,200
+  tries); a resize places them again.
+- **Generated file.** `menu_cuts.gd` grows from 466 KB to 630 KB (22 new pieces; every
+  old piece is byte-identical).
+- **Speed.** The film's timings, before and after, are below. At 3440 the opening ends
+  less than one drawing later; the first open's cutting runs beside it on the worker pool.
+
+  | | Open, before | Open, after | Resume, before | Resume, after |
+  |---|---|---|---|---|
+  | 1080 | 560 ms | 561 ms | 433 ms | 441 ms |
+  | 3440 | 572 ms | 638 ms | 459 ms | 494 ms |
+
+### Files touched
+
+- `docs/work/modes/endless/playtest4/menus/src/swarm.py`: new. It cuts the small rats
+  (`figure`, `body_bite`, `body_climb`, `lit_edge`) and the eyes (`almond`, `eye_pair`,
+  `glint`, `eyes_layers`).
+- `docs/work/modes/endless/playtest4/menus/src/look_swarm.py`: new. It previews the swarm
+  on paper, on black and half in, and the eye pairs large and at 1080:
+  `python -B look_swarm.py out.png`.
+- `docs/work/modes/endless/playtest4/menus/src/menus.py`: registers `swarm_bite0-5`,
+  `swarm_climb0-3` and `dark_*`.
+- `scripts/ui/menus/menu_cuts.gd`: regenerated, with additions only.
+- `scripts/ui/menus/gnaw_swarm.gd`: new. It holds the atlas, the layout of the eyes, the
+  lids, the rat tables and the drawing.
+- `scripts/ui/menus/gnaw_menu.gd`: bakes the swarm's atlas, and draws the back of the
+  swarm under the heads and the front over them. It keeps the clear field (`_keep`, plus
+  `_stat_rows` and `_token_grid` factored out of `_draw_run`) and adds the small
+  biters' crumbs.
+- `scripts/ui/menus/menu_film.gd`: six consecutive drawings at rest (`esc_17_beat_0-5`).
+
+Films are in `films/`:
+
+- `before_swarm_{1080,3440}_*` and `after_swarm_{1080,3440}_*` cover opening 0 to 6,
+  rest a and c, the beats (after only), resume 1 to 4, Settings opening and closing,
+  Quit armed and Quit.
+- `after_swarm_1080_r_*` is Reduced motion: beats 0 and 3 are the same picture.
+- The most telling are `after_swarm_1080_esc_10_rest_a`, `after_swarm_3440_esc_10_rest_a`
+  and `after_swarm_1080_esc_04_open_3`.
+
+### Checks
+
+- `--endless-check`, headless, seeds 43 and 57: PASS (ENDLESS_FLOW 45 checks, 0 failed).
+- Quick suite: PASS (CHECKS_QUICK 51 checks, 0 failures).
+- `--menu-film=esc` at 1920x1080 and 3440x1440, and `esc,reduced` at 1920x1080, rendered
+  on the hidden desktop: `MENU_FILM ok=true` for all three. Every frame was looked at.
+- menus.py regenerates menu_cuts.gd byte-identically for every piece that was there.
+
+### Decisions taken without asking
+
+- The small rats are the HUD head on new low bodies, not the great heads shrunk: one
+  creature at every size. Kin 2 carries the scarred, slit-eyed variant.
+- The rats are set by hand, not scattered. A procedural back rank read as a repeated
+  stamp and crowded the top.
+- The rats behind the heads use MenuArt's dim prints. Darkening them by modulate printed
+  them darker than the page's ink, as black ghosts.
+- "A lot" was read as a few hundred pairs in the black, thickest within 200 units of the
+  edge. The packs make them clot rather than tile.
+- Unlit eyes have no pupil. At 1080 it would be under 2 px; the lit pairs carry it.
+- A rat that would touch the clear field is skipped for that drawing rather than moved,
+  so the tables stay hand-placed.
+
+### Weak spots
+
+- **First open.** The swarm's atlas is cut after the heads, so on the first open of a run
+  the small rats and eyes join one or two drawings late; the opening film shows them
+  from `open_2`. Later opens are instant.
+- **Rats stepping out.** Near the words, small rats vanish for the drawings in which the
+  edge is close to the words, on opening and on closing. It is fast, on the beat, and
+  keeps the words clear, but it is a pop rather than a move.
+- **At 1080 the band of eyes is narrow at mid height.** The marks sit 150 units from the
+  edge there, so the clear field leaves a strip of about 100 units. Above and below the
+  marks, the eyes run on to the left.
+- **Lit pairs are few** (15 to 20) and some sit under the heads' necks or the back rats.
+  The ear and snout rims show only where the black is open.
+- **The eyes are red only.** There is no bone glint in the eye itself, so at 1080 the
+  far, small pairs read as red flecks rather than eyes. That is intended for the fade,
+  but they are not drawn as eyes.
+- **No `gnaw_swarm.gd.uid`.** The headless and rendered runs did not make one, and none
+  was hand-written. The editor will add it on its next scan.
+- **Films weigh about 70 MB** (before and after, at both sizes).

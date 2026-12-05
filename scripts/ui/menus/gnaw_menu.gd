@@ -15,11 +15,16 @@
 ## Quit goes to the title and the run is lost. `pause` or cancel backs out one
 ## level: settings, then an armed word, then the menu itself.
 ##
+## The swarm (gnaw_swarm.gd) gnaws with them: small rats between and behind the heads,
+## and red eyes in pairs in the black, thickest at the edge and thinning to the left,
+## with a clear field round the words, the marks and the tokens.
+##
 ## The pause menu's face (open, close, is_open, director, resumed), which the HUD
 ## opens. Reduced motion: no gnawing, the half is there at once.
 extends Control
 
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
+const Swarm := preload("res://scripts/ui/menus/gnaw_swarm.gd")
 
 signal resumed
 
@@ -79,6 +84,7 @@ var _leaf_jobs := {}
 var _chips: Array = []          # [pos, vel, life, spin, size]
 var _stats := {}
 var _rng := RandomNumberGenerator.new()
+var _swarm := Swarm.new()
 
 
 func _ready() -> void:
@@ -286,19 +292,36 @@ func _bake() -> void:
 	_baking = true
 	var ps := Woodcut.pixel_scale(self)
 	var names := ["gnaw0", "gnaw1", "gnaw2", "gnaw3", "gnaw4", "gnaw5", "mark_toll", "mark_chain", "mark_glass"]
+	# the swarm's prints, packed into one atlas after
+	var swarm_jobs: Array = Swarm.jobs(ps)
 	var images := {}
+	var swarm_images := {}
 	var lock := Mutex.new()
 	var work := func(i: int) -> void:
-		var img := MenuArt.image(names[i], ps * (1.0 if i < 6 else 1.25), 0, true)
-		lock.lock()
-		images[names[i]] = img
-		lock.unlock()
-	var task := WorkerThreadPool.add_group_task(work, names.size())
+		if i < names.size():
+			var img := MenuArt.image(names[i], ps * (1.0 if i < 6 else 1.25), 0, true)
+			lock.lock()
+			images[names[i]] = img
+			lock.unlock()
+		else:
+			var j: Array = swarm_jobs[i - names.size()]
+			var cut := MenuArt.image(j[1], j[2], j[3], false)
+			lock.lock()
+			swarm_images[j[0]] = cut
+			lock.unlock()
+	var task := WorkerThreadPool.add_group_task(work, names.size() + swarm_jobs.size())
 	while not WorkerThreadPool.is_group_task_completed(task):
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for n: String in names:
 		_art[n] = ImageTexture.create_from_image(images[n])
+	queue_redraw()
+	var packed := {}
+	var pack_task := WorkerThreadPool.add_task(func() -> void: packed["image"] = _swarm.pack(swarm_images))
+	while not WorkerThreadPool.is_task_completed(pack_task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(pack_task)
+	_swarm.set_atlas(packed["image"])
 	_baking = false
 	queue_redraw()
 
@@ -452,7 +475,14 @@ func _draw() -> void:
 		black.append(Vector2(-10.0, size.y + 40.0))
 		black.append(Vector2(-10.0, -40.0))
 		draw_colored_polygon(black, MenuArt.INK_COLOR)
+	var still := UiKit.reduce_motion()
+	var keep := _keep(x)
+	if x > 20.0:
+		_swarm.layout(size, full)
+		_swarm.draw_back(self, x, size.y, Woodcut.pixel_scale(self), _step, _state, _drawing, still, keep)
 	_draw_heads(x)
+	if x > 20.0:
+		_swarm.draw_front(self, x, size.y, _step, _state, still, keep)
 	_draw_chips()
 	if _settings_panel == null:
 		_draw_words(x)
@@ -483,6 +513,12 @@ func _chew() -> void:
 		if (_step + int(h[2])) % 4 == 2 and _rng.randf() < 0.6 and _state != "closing":
 			var at := Vector2(x + 6.0, size.y * float(h[0])) + BITE * float(h[1]) + Vector2(0.0, _rng.randf_range(-4.0, 6.0))
 			_chips.append([at, Vector2(_rng.randf_range(-9.0, -3.0), _rng.randf_range(-7.0, -1.0)), _rng.randi_range(4, 8), _rng.randf() * TAU, _rng.randf_range(2.5, 5.0)])
+	# and the small ones' crumbs
+	if _state != "closing" and x > 20.0:
+		for b: Array in _swarm.bites(x, size.y, _step):
+			if _rng.randf() < 0.4:
+				var s: float = b[1]
+				_chips.append([b[0] as Vector2, Vector2(_rng.randf_range(-6.0, -2.0), _rng.randf_range(-5.0, -1.0)), _rng.randi_range(3, 6), _rng.randf() * TAU, _rng.randf_range(2.6, 4.2) * s * 1.6])
 	for c: Array in _chips:
 		c[0] += c[1]
 		c[1] += Vector2(0.0, 2.2)
@@ -520,10 +556,64 @@ func _draw_words(edge_x: float) -> void:
 	MenuArt.claw(self, Vector2(MARGIN - 40.0, FIRST_Y + LINE * focus - 25.0), cuts)
 
 
+func _stat_rows() -> Array:
+	var t := int(_stats.get("time", 0.0))
+	return [str(int(_stats.get("toll", 0))), str(int(_stats.get("chain", 0))), "%d:%02d" % [t / 60, t % 60]]
+
+
+## The tokens' grid: [columns, rows, width, height] for the Perks held.
+func _token_grid() -> Array:
+	var n := _leaves.size()
+	var right := _edge_full() - 70.0
+	var w := 64.0
+	var aspect := TOKEN_BOX.size.y / TOKEN_BOX.size.x
+	var cols := 1
+	var rows_fit := 1
+	while w > 26.0:
+		cols = maxi(1, floori((right - MARGIN + 10.0) / (w + 10.0)))
+		rows_fit = maxi(1, floori((size.y - 18.0 - LEAVES_Y + 10.0) / (w * aspect + 10.0)))
+		if cols * rows_fit >= n:
+			break
+		w -= 4.0
+	return [cols, rows_fit, w, w * aspect]
+
+
+## What the swarm keeps clear of, as the page shows it with the edge at `edge_x`: the
+## words with their claw and gash, the run's marks and figures, the tokens.
+func _keep(edge_x: float) -> Array:
+	var out: Array = []
+	if edge_x >= MARGIN + 200.0:
+		var font := UiKit.body_font()
+		var wide := 0.0
+		for e: String in ENTRIES:
+			wide = maxf(wide, font.get_string_size(e + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x)
+		out.append(Rect2(MARGIN - 44.0, FIRST_Y - 32.0, wide + 64.0, LINE * (ENTRIES.size() - 1) + 46.0))
+	if edge_x > FIGURES_X + 170.0:
+		var wide := 0.0
+		for r: String in _stat_rows():
+			wide = maxf(wide, Woodcut.number_width(r, FIGURE_S))
+		out.append(Rect2(STATS_X, STATS_Y - 6.0, FIGURES_X - STATS_X + wide + 6.0, STATS_LINE * 2.0 + 30.0 * FIGURE_S + 12.0))
+	var n := _leaves.size()
+	if n > 0:
+		var g := _token_grid()
+		var cols: int = g[0]
+		var w: float = g[2]
+		var h: float = g[3]
+		var shown := Rect2()
+		for i in mini(n, cols * int(g[1])):
+			var at := Vector2(MARGIN + (i % cols) * (w + 10.0), LEAVES_Y + (i / cols) * (h + 10.0))
+			if at.x + w > edge_x - 24.0:
+				continue
+			var r := Rect2(at - Vector2(3.0, 3.0), Vector2(w, h) + Vector2(6.0, 6.0))
+			shown = r if shown.size == Vector2.ZERO else shown.merge(r)
+		if shown.size != Vector2.ZERO:
+			out.append(shown)
+	return out
+
+
 func _draw_run(edge_x: float) -> void:
 	if edge_x > FIGURES_X + 170.0:
-		var t := int(_stats.get("time", 0.0))
-		var rows := [str(int(_stats.get("toll", 0))), str(int(_stats.get("chain", 0))), "%d:%02d" % [t / 60, t % 60]]
+		var rows := _stat_rows()
 		for i in rows.size():
 			var top := STATS_Y + i * STATS_LINE
 			var mid := top + 15.0 * FIGURE_S
@@ -538,18 +628,11 @@ func _draw_run(edge_x: float) -> void:
 	var n := _leaves.size()
 	if n == 0:
 		return
-	var right := _edge_full() - 70.0
-	var w := 64.0
-	var aspect := TOKEN_BOX.size.y / TOKEN_BOX.size.x
-	var cols := 1
-	var rows_fit := 1
-	while w > 26.0:
-		cols = maxi(1, floori((right - MARGIN + 10.0) / (w + 10.0)))
-		rows_fit = maxi(1, floori((size.y - 18.0 - LEAVES_Y + 10.0) / (w * aspect + 10.0)))
-		if cols * rows_fit >= n:
-			break
-		w -= 4.0
-	var h := w * aspect
+	var g := _token_grid()
+	var cols: int = g[0]
+	var rows_fit: int = g[1]
+	var w: float = g[2]
+	var h: float = g[3]
 	for i in mini(n, cols * rows_fit):
 		var at := Vector2(MARGIN + (i % cols) * (w + 10.0), LEAVES_Y + (i / cols) * (h + 10.0))
 		if at.x + w > edge_x - 24.0:
