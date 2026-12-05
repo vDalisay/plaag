@@ -94,7 +94,7 @@ func arrive(kind: String, title: String, boss: Node3D, card: Callable) -> void:
 
 func _free_page() -> bool:
 	return not game.picker.visible and not game.awakening.playing() and game.waking == 0 and not get_tree().paused \
-			and not game.director.has_ended() and not game.church.page.visible and not game.rites.paying() and game.plates._death_t < 0.0
+			and not game.director.has_ended() and not game.church.page.visible and not game.rites.paying() and not game.plates.dying()
 
 
 func _process(delta: float) -> void:
