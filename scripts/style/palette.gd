@@ -138,6 +138,20 @@ func default_color(slot: String) -> Color:
 	return default_ink
 
 
+## Live target ink currently printed for a slot.
+func target_color(slot: String) -> Color:
+	match slot:
+		"ink", "palette_ink":
+			return _dst_ink
+		"bone", "palette_bone":
+			return _dst_bone
+		"red", "palette_red":
+			return _dst_red
+		"enemy", "palette_enemy":
+			return _dst_enemy
+	return _dst_ink
+
+
 ## Resets all four target inks in Settings back to the defaults.
 func reset_to_defaults() -> void:
 	var settings := _settings()

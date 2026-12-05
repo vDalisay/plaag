@@ -175,6 +175,28 @@ static func _near(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.004 and absf(a.g - b.g) < 0.004 and absf(a.b - b.b) < 0.004
 
 
+## Parses "#RRGGBB" or "RRGGBB" (case-insensitive, surrounding whitespace ignored).
+## Returns an opaque Color, or null when the input is not a 6-digit hex colour.
+static func parse_hex(raw: String) -> Variant:
+	var s := raw.strip_edges()
+	if s.begins_with("#"):
+		s = s.substr(1)
+	if s.length() != 6:
+		return null
+	for i in 6:
+		var ch := s.unicode_at(i)
+		var ok := (ch >= 48 and ch <= 57) or (ch >= 65 and ch <= 70) or (ch >= 97 and ch <= 102)
+		if not ok:
+			return null
+	var c := Color("#" + s)
+	return Color(c.r, c.g, c.b, 1.0)
+
+
+## Formats an opaque colour as "#rrggbb".
+static func format_hex(c: Color) -> String:
+	return "#" + c.to_html(false)
+
+
 static func _load_color(cfg: ConfigFile, key: String, fallback: Color) -> Color:
 	if not cfg.has_section_key("settings", key):
 		return fallback

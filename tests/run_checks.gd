@@ -5,6 +5,8 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 const SETTINGS_SCRIPT := preload("res://scripts/ui/settings.gd")
 const PALETTE_SCRIPT := preload("res://scripts/style/palette.gd")
 const SETTINGS_PANEL_SCENE := "res://scenes/ui/settings_panel.tscn"
+const METER_SCRIPT := preload("res://scripts/modes/endless/meter.gd")
+const STORY_SCRIPT := preload("res://scripts/ui/menus/story.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 var failures := 0
@@ -19,6 +21,7 @@ func _run() -> void:
 	var started := Time.get_ticks_msec()
 	await check_main_scene_boots()
 	await check_palette()
+	await check_ui_bits()
 	print("CHECKS_QUICK checks=%d failures=%d elapsed_ms=%d" % [checks, failures, Time.get_ticks_msec() - started])
 	quit(failures)
 
@@ -101,7 +104,16 @@ func check_palette() -> void:
 	pal.call("reset_to_defaults")
 	check((settings.get("palette_red") as Color).is_equal_approx(cold_red), "reset_to_defaults restores default red")
 
-	# SettingsPanel builds and closes cleanly with the Palette group.
+	# Hex parsing / formatting contracts.
+	var parsed_hash: Variant = SETTINGS_SCRIPT.parse_hex("#12abEF")
+	var parsed_bare: Variant = SETTINGS_SCRIPT.parse_hex("12abef")
+	check(parsed_hash is Color and (parsed_hash as Color).is_equal_approx(Color("#12abef")), "parse_hex accepts #RRGGBB")
+	check(parsed_bare is Color and (parsed_bare as Color).is_equal_approx(Color("#12abef")), "parse_hex accepts RRGGBB")
+	check(SETTINGS_SCRIPT.format_hex(Color("#12abef")) == "#12abef", "format_hex prints #rrggbb")
+	for bad: String in ["", "#fff", "12345", "#gggggg", "#12345678", "nothex"]:
+		check(SETTINGS_SCRIPT.parse_hex(bad) == null, "parse_hex rejects bad input: %s" % bad)
+
+	# SettingsPanel builds, syncs hex + picker + sliders live, and closes cleanly.
 	var panel_packed := load(SETTINGS_PANEL_SCENE) as PackedScene
 	check(panel_packed != null, "settings_panel scene loads")
 	if panel_packed != null:
@@ -109,6 +121,34 @@ func check_palette() -> void:
 		root.add_child(panel)
 		await process_frame
 		check(panel.is_inside_tree(), "settings_panel enters tree cleanly")
+		var hex_red: LineEdit = panel._pal_hexes["palette_red"] as LineEdit
+		check(hex_red != null and hex_red.text == SETTINGS_SCRIPT.format_hex(cold_red), "hex field shows current palette colour")
+		# Live hex edit syncs settings, Palette target, and sliders.
+		hex_red.text = "aabbcc"
+		hex_red.text_changed.emit("aabbcc")
+		var expected_hex := Color("#aabbcc")
+		check((settings.get("palette_red") as Color).is_equal_approx(expected_hex), "valid hex edit updates setting live")
+		check((pal.call("target_color", "palette_red") as Color).is_equal_approx(expected_hex), "valid hex edit updates Palette live")
+		# Bad hex input is ignored and reverts on commit.
+		hex_red.text = "zzzzzz"
+		hex_red.text_changed.emit("zzzzzz")
+		check((settings.get("palette_red") as Color).is_equal_approx(expected_hex), "bad hex input leaves setting untouched")
+		panel.call("_on_hex_commit", "palette_red", hex_red)
+		check(hex_red.text == "#aabbcc", "bad hex input reverts to current hex on commit")
+		# Clicking the swatch opens the plain SV/H picker on Layer 130 and syncs back.
+		(panel._pal_swatches["palette_red"] as Button).pressed.emit()
+		check(str(panel._picker_key) == "palette_red" and (panel._picker_layer as CanvasLayer).visible, "swatch click opens colour picker")
+		check((panel._picker_layer as CanvasLayer).layer == PALETTE_SCRIPT.LAYER + 1, "colour picker sits above Palette remap")
+		panel.call("_apply_picker_hsv", 0.5, 0.8, 0.6)
+		var picked := Color.from_hsv(0.5, 0.8, 0.6, 1.0)
+		check((settings.get("palette_red") as Color).is_equal_approx(picked), "picker updates setting live")
+		check(hex_red.text == SETTINGS_SCRIPT.format_hex(picked), "picker syncs hex field")
+		var sliders: Array = panel._pal_sliders["palette_red"]
+		check(absf((sliders[0] as HSlider).value - 0.5) < 0.01 and absf((sliders[1] as HSlider).value - 0.8) < 0.01 and absf((sliders[2] as HSlider).value - 0.6) < 0.01, "picker syncs HSV sliders")
+		panel.call("_close_picker", false)
+		check(str(panel._picker_key) == "" and not (panel._picker_layer as CanvasLayer).visible, "picker closes cleanly")
+		pal.call("reset_to_defaults")
+		check(hex_red.text == SETTINGS_SCRIPT.format_hex(cold_red), "reset_to_defaults syncs hex field back to default")
 		panel.queue_free()
 		await process_frame
 
@@ -122,6 +162,73 @@ func check_palette() -> void:
 		pal.queue_free()
 	if own_settings and is_instance_valid(settings):
 		settings.queue_free()
+	await process_frame
+
+
+func check_ui_bits() -> void:
+	# Blight tail growth curve: thinner at level 0, grows clearly with level, caps cleanly.
+	var meter: Control = METER_SCRIPT.new() as Control
+	meter.level = 0
+	var t0: float = float(meter.call("_thick", 500.0, 1000.0))
+	meter.level = 1
+	var t1: float = float(meter.call("_thick", 500.0, 1000.0))
+	meter.level = 5
+	var t5: float = float(meter.call("_thick", 500.0, 1000.0))
+	meter.level = 11
+	var t11: float = float(meter.call("_thick", 500.0, 1000.0))
+	meter.level = 12
+	var t12: float = float(meter.call("_thick", 500.0, 1000.0))
+	meter.level = 20
+	var t20: float = float(meter.call("_thick", 500.0, 1000.0))
+	check(t0 < 6.0 and t0 < t1 and t1 < t5 and t5 < t11 and t11 < t12, "Blight tail starts thin at level 0 and grows with each level")
+	check(t12 > t0 * 2.5 and is_equal_approx(t12, t20), "Blight tail grows strongly and caps at LEVEL_CAP")
+	meter.free()
+
+	# Telling *heavy* parser and two-line wrapping.
+	var runs: Array = STORY_SCRIPT.parse_marked("The crows took his *eyes*.")
+	check(runs.size() == 3 and runs[0]["text"] == "The crows took his " and not bool(runs[0]["heavy"])
+		and runs[1]["text"] == "eyes" and bool(runs[1]["heavy"])
+		and runs[2]["text"] == "." and not bool(runs[2]["heavy"]), "parse_marked isolates *heavy* word from punctuation")
+	var unmatched: Array = STORY_SCRIPT.parse_marked("An unmatched *star")
+	check(unmatched.size() == 1 and unmatched[0]["text"] == "An unmatched *star" and not bool(unmatched[0]["heavy"]), "parse_marked keeps unmatched * literal")
+	var explicit_two: Array = STORY_SCRIPT.layout_lines("The crows came down\nand took his *eyes*.", UiKit.body_font(), STORY_SCRIPT.LINE_SIZE, 860.0)
+	check(explicit_two.size() == 2, "explicit newline splits Telling text into two lines")
+	var long_raw := "The crows came from the dark sky and took his *eyes*."
+	var long_plain := "The crows came from the dark sky and took his eyes."
+	var wrapped: Array = STORY_SCRIPT.layout_lines(long_raw, UiKit.body_font(), STORY_SCRIPT.LINE_SIZE, 400.0)
+	var measured_w: float = UiKit.body_font().get_string_size(long_plain, HORIZONTAL_ALIGNMENT_LEFT, -1, STORY_SCRIPT.LINE_SIZE).x
+	if measured_w > 400.0:
+		check(wrapped.size() == 2, "long Telling line wraps into two balanced lines")
+		var combined := str(wrapped[0]["plain"]) + " " + str(wrapped[1]["plain"])
+		check(combined == long_plain, "wrapped Telling line preserves full plain text")
+	var last_line: Dictionary = wrapped[wrapped.size() - 1]
+	var last_plain: String = last_line["plain"]
+	var last_heavy: PackedByteArray = last_line["heavy"]
+	check(last_plain.ends_with("eyes.") and last_heavy[last_plain.length() - 2] == 1 and last_heavy[last_plain.length() - 1] == 0, "wrapped line keeps heavy flags aligned with characters")
+
+	# Telling reveal: first press reveals whole line, second press advances; reduced motion shows at once.
+	var story: Control = STORY_SCRIPT.new() as Control
+	story.page = Node2D.new()
+	story.add_child(story.page)
+	story.plate = 5
+	story._phase = "stand"
+	story._age = 0.6
+	story.reduced = false
+	story.call("_update_reveal")
+	check(not bool(story.call("_line_revealed")), "Telling line is mid-reveal shortly after LINE_WAIT")
+	story.advance()
+	check(bool(story.call("_line_revealed")) and str(story._phase) == "stand", "first press during reveal shows whole line without advancing")
+	story.advance()
+	check(str(story._phase) == "out", "second press advances to the next plate")
+	story.plate = 5
+	story._phase = "stand"
+	story._age = 0.1
+	story._line_forced = false
+	story._laid_plate = -1
+	story.reduced = true
+	story.call("_update_reveal")
+	check(bool(story.call("_line_revealed")) and int(story._shown_chars) == int(story._laid_chars), "reduced motion reveals the whole Telling line at once")
+	story.free()
 	await process_frame
 
 
