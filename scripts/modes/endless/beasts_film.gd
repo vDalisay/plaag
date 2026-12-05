@@ -12,6 +12,8 @@ const Figures := preload("res://scripts/modes/endless/prey_figures.gd")
 const BossFoundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const ElitesFoundry := preload("res://scripts/modes/endless/elites/foundry.gd")
 const COW_SIZE := 1.9
+## The woodcut the cow is cut after: the Urus in Herberstein (1556).
+const REFERENCE := "res://docs/work/modes/endless/cow/reference/urus_herberstein_1556.png"
 
 var game: Node
 var _started := false
@@ -26,6 +28,10 @@ var _hint: Control
 var _staged: Array = []
 ## Cows drawn over the street every frame, as cows.gd draws them.
 var _cows: Array[Dictionary] = []
+## Street drawings held still over the street: [pool, transform].
+var _placed: Array = []
+## Full pictures kept by tag for the sheet beside the reference.
+var _kept: Dictionary = {}
 var _drawn_frame := -1
 var _cows_shown := false
 var _scenes := PackedStringArray(["costs", "lineup", "dogs", "hounds", "fight", "cow", "dead"])
@@ -79,15 +85,17 @@ func _stage() -> void:
 	# The street weapons draw every frame, and only while they run; the film's cows
 	# go on after theirs, and are wiped once when the film takes them away.
 	var arms: Node = game.effects.arms
-	if arms.figures and (not _cows.is_empty() or _cows_shown):
+	if arms.figures and (not _cows.is_empty() or not _placed.is_empty() or _cows_shown):
 		if not arms.active and arms.giants.mass <= 0:
 			arms.figures.begin(game._rat.global_position)
 		for cow: Dictionary in _cows:
 			var drawn: Array = arms.cows.pose(cow)
 			if not drawn.is_empty():
 				arms.figures.place(drawn[0], drawn[1])
+		for held: Array in _placed:
+			arms.figures.place(held[0], held[1])
 		arms.figures.finish()
-		_cows_shown = not _cows.is_empty()
+		_cows_shown = not _cows.is_empty() or not _placed.is_empty()
 	var frame := Engine.get_physics_frames()
 	if frame == _drawn_frame or _staged.is_empty():
 		return
@@ -117,9 +125,11 @@ func _run() -> void:
 			"hounds": await _hounds(home)
 		_staged.clear()
 		_cows.clear()
+		_placed.clear()
 		_focus = Vector3.INF
 		Engine.time_scale = 1.0
 	_sheet()
+	_beside_reference()
 	print("BEASTS_FILM ok=%s shots=%d %s" % [_ok, _n, " ".join(_notes)])
 	get_tree().quit(0 if _ok else 1)
 
@@ -314,6 +324,21 @@ func _cow(home: Vector3) -> void:
 	var spot := home + Vector3(3.0, 0.0, 0.0)
 	_put_lead(home + Vector3(-6.0, 0.0, 2.0))
 	await _wait(0.4)
+	# Held in the air close up at two turns of her fall, for the sheet beside the
+	# reference; turned as cows.gd turns her.
+	_view = 12.0
+	for k in 2:
+		var u: float = [0.40, 0.74][k]
+		var turn := Basis.from_euler(Vector3(4.0 * u * 2.0 + 0.4, 0.9, u * 3.0)).scaled(Vector3.ONE * COW_SIZE)
+		var held := spot + Vector3.UP * 3.0
+		_placed = [["cow_fall", Transform3D(turn, held)]]
+		var look: Vector3 = -game._camera.global_transform.basis.z
+		_focus = held + look * (held.y / maxf(0.01, -look.y))
+		await _wait(0.5)
+		await _save("cow_fall_close_%d" % k, true)
+	_placed.clear()
+	_focus = Vector3.INF
+	await _wait(0.2)
 	cows._drop(0.0)
 	var cow: Dictionary = cows.cows[-1]
 	cow.at = spot
@@ -350,6 +375,10 @@ func _cow(home: Vector3) -> void:
 	_view = 13.0
 	await _wait(0.4)
 	await _save("cow_lying_13")
+	_view = 11.0
+	await _wait(0.4)
+	await _save("cow_lying_close", true)
+	_view = 13.0
 	# The Colony at it, and the Lead Rat gorging.
 	var colony: Colony = game._colony
 	for i in 70:
@@ -489,7 +518,7 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
 
 
-func _save(tag: String) -> void:
+func _save(tag: String, keep := false) -> void:
 	_n += 1
 	if DisplayServer.get_name() == "headless":
 		return
@@ -499,6 +528,10 @@ func _save(tag: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_jpg(root.path_join("beasts_%02d_%s.jpg" % [_n, tag]), 0.92)
+	if keep:
+		var whole := img.duplicate() as Image
+		whole.convert(Image.FORMAT_RGB8)
+		_kept[tag] = whole
 	img.resize(SHEET_CELL.x, roundi(SHEET_CELL.x * float(img.get_height()) / img.get_width()), Image.INTERPOLATE_BILINEAR)
 	img.convert(Image.FORMAT_RGB8)
 	_shots.append(img)
@@ -515,3 +548,32 @@ func _sheet() -> void:
 	for i in _shots.size():
 		sheet.blit_rect(_shots[i], Rect2i(Vector2i.ZERO, cell), Vector2i(i % cols, i / cols) * cell)
 	sheet.save_jpg(root.path_join("beasts_sheet.jpg"), 0.9)
+
+## The reference beside the cow (beasts_cow_reference.jpg): the Urus on the left,
+## on the right the cow lying close up, and below it two turns of her fall.
+func _beside_reference() -> void:
+	var root := OS.get_environment("PLAAG_TEST_ROOT")
+	if root.is_empty() or not _kept.has("cow_lying_close"):
+		return
+	var ref := Image.load_from_file(ProjectSettings.globalize_path(REFERENCE))
+	if ref == null or ref.is_empty():
+		_notes.append("no_reference")
+		return
+	var h := 540
+	ref.convert(Image.FORMAT_RGB8)
+	ref.resize(roundi(ref.get_width() * 2.0 * h / ref.get_height()), 2 * h, Image.INTERPOLATE_LANCZOS)
+	var sheet := Image.create(ref.get_width() + 960, 2 * h, false, Image.FORMAT_RGB8)
+	sheet.fill(Color(0.85, 0.79, 0.64))
+	sheet.blit_rect(ref, Rect2i(Vector2i.ZERO, ref.get_size()), Vector2i.ZERO)
+	var cells := [["cow_lying_close", Vector2i(960, h), Vector2i(0, 0)], ["cow_fall_close_0", Vector2i(480, h), Vector2i(0, h)], ["cow_fall_close_1", Vector2i(480, h), Vector2i(480, h)]]
+	for cell: Array in cells:
+		if not _kept.has(cell[0]):
+			continue
+		var img: Image = _kept[cell[0]]
+		var size: Vector2i = cell[1]
+		# The middle of the picture, as wide as the cell is.
+		var wide := mini(img.get_width(), roundi(img.get_height() * float(size.x) / size.y))
+		var part := img.get_region(Rect2i((img.get_width() - wide) / 2, 0, wide, img.get_height()))
+		part.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(part, Rect2i(Vector2i.ZERO, size), Vector2i(ref.get_width(), 0) + (cell[2] as Vector2i))
+	sheet.save_jpg(root.path_join("beasts_cow_reference.jpg"), 0.92)
