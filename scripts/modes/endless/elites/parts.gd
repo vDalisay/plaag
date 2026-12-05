@@ -36,7 +36,10 @@ static func trunk(k: Knife, p: Dictionary, b: Dictionary) -> Dictionary:
 		var front: bool = b.has("front")
 		k.skin(k.dark, h, int(b.get("sides", 18)), func(u: float, a: float) -> Color:
 			return Knife.INK_FAR if front and u < 3.2 and cos(a) > 0.35 else INK)
-	return {"h": h, "pts": pts, "hip": hip, "kneel": kneel}
+	var body := {"h": h, "pts": pts, "hip": hip, "kneel": kneel}
+	# Kept on the drawing, so that what is laid on any of them finds the body (anoint.gd).
+	k.set_meta(&"body", body)
+	return body
 
 
 ## Two legs with boots. `b.leg` is [half gap, thigh, knee, ankle, length].
@@ -115,8 +118,9 @@ static func flat_to_page(axis: Vector3, edge: Vector3) -> Vector3:
 	return flat * (1.0 if flat.dot(edge) >= 0.0 else -1.0)
 
 
-## Where a head sits and how it looks: [middle, face, up, left]. The face is
-## tipped to the page whatever the back does; `tip` 0 leaves it to the neck.
+## Where a head sits and how it looks: [middle, face, up, left], kept in the body
+## as "head" too. The face is tipped to the page whatever the back does; `tip` 0
+## leaves it to the neck.
 static func head_at(body: Dictionary, reach: float, tip: float) -> Array:
 	var h: Knife.Hide = body["h"]
 	var pts: Array = body["pts"]
@@ -130,7 +134,9 @@ static func head_at(body: Dictionary, reach: float, tip: float) -> Array:
 		face = (along * 0.75 + Vector3.UP * (0.20 + tip)).normalized()
 	var up := Vector3.UP * 0.75 + along * 0.6 - f.z * 0.15
 	up = (up - face * up.dot(face)).normalized()
-	return [neck + along * reach, face, up, up.cross(face)]
+	var at := [neck + along * reach, face, up, up.cross(face)]
+	body["head"] = at
+	return at
 
 
 ## A torn hole in which nothing can be seen.

@@ -2,6 +2,8 @@ extends RefCounted
 ## What each Elite does with its hands through every phase of its fight
 ## (elites.gd): [until this many seconds into the phase, the drawings, drawings a
 ## second]. The first drawing of `charge`, `wall`, `hazard` and `after` is the blow.
+## An Anointed has its drawings again with its glory on ("+a") and flared ("+r",
+## anoint.gd) and shows its own hands for the other kind's blow (borrowed()).
 
 const KINDS := {
 	"Butcher": preload("res://scripts/modes/endless/elites/butcher_meshes.gd"),
@@ -51,6 +53,43 @@ const PLAY := {
 ## Seconds of the blow's follow-through that walking away may not cut short.
 const KEEPS := 0.42
 const FALL := [0.17, 0.33, 0.50, 1.15]
+## The drawing of each one's blow, the moment it falls.
+const STRIKE := {"Butcher": "charge1", "Leper": "release", "Sexton": "raise", "Midwife": "ring", "Miller": "slam", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep"}
+## How long an Anointed shows its own blow when it strikes with the other's.
+const BORROWED := 0.25
+
+
+## An Anointed's drawings, all but the falls (the glory goes when it goes down):
+## each "+a", with the glory; its warnings and its blow again "+r", the glory flared.
+static func anointed(kind: String) -> Array[String]:
+	var out: Array[String] = []
+	var flared: Array[String] = []
+	flared.append(STRIKE[kind])
+	for part: Array in PLAY[kind]["warning"]:
+		for drawing: String in part[1]:
+			if not flared.has(drawing):
+				flared.append(drawing)
+	for drawing: String in KINDS[kind].POSES.keys():
+		if not drawing.begins_with("fall"):
+			out.append(drawing + "+a")
+	for drawing in flared:
+		out.append(drawing + "+r")
+	return out
+
+
+## What an Anointed drawn as `kind` shows while it does `acting`'s blow (the kind
+## whose warning it gave): `phase` `since` seconds in. Its own warning, flared; at
+## the other's blow its own, flared, then its own follow-through. "" for its walk.
+static func borrowed(kind: String, acting: String, phase: String, since: float, moving: bool) -> String:
+	if phase == "warning":
+		var warn := pose(kind, "warning", since, moving)
+		return warn + "+r" if warn != "" else ""
+	var own: Dictionary = PLAY[acting]
+	var blow: bool = phase in ["charge", "wall", "hazard"] or (phase == "after" and not (own.has("charge") or own.has("wall") or own.has("hazard")))
+	if blow and since < BORROWED:
+		return STRIKE[kind] + "+r"
+	var after := pose(kind, "after", since - (BORROWED if blow else 0.0), moving)
+	return after + "+a" if after != "" else ""
 
 
 ## The drawing `since` seconds into a phase; "" once the phase has nothing left to show.

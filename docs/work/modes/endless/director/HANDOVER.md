@@ -107,9 +107,10 @@ from the deck (`elites.gd` `second`), and whose second attack follows the first
 (`_recover()` swaps the two kinds after each blow). Its Infection is renewed with a
 third of the gain multiplier and a third of the gain cap, so it takes about three
 times as long to fill.
-`elites/stage.gd` `anoint()` sets the enemy edge shader's `edged` to 2.0, so its
-outline is drawn twice as wide (`shaders/ink/enemy_edge.gdshaderinc`: width x
-max(edged, 1)). Its toast reads "The Anointed" and the kind. When it falls it drops
+`elites/stage.gd` `anoint()` gives it its mark: a glory of black rays about its head
+(`elites/anoint.gd`), flared with the enemy's ink at the ends through the warning and
+the blow it has from the second kind (the enemies lane replaced the doubled edge;
+docs/work/modes/endless/enemies/ENEMIES.md). Its toast reads "The Anointed" and the kind. When it falls it drops
 its Elite's Find and Perk as usual, and `finds.gd` `on_anointed_death()` drops a
 second Find beside it (source "anointed"): two Trophies' worth of Finds, through the
 Finds path.

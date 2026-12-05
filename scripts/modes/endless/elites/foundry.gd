@@ -6,6 +6,7 @@ extends RefCounted
 const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
+const Anoint := preload("res://scripts/modes/endless/elites/anoint.gd")
 const FLAT := preload("res://shaders/ink/ink_exterminator_flat.gdshader")
 const BODY := preload("res://shaders/ink/ink_exterminator.gdshader")
 const EDGE := preload("res://shaders/ink/ink_exterminator_rim.gdshader")
@@ -29,11 +30,20 @@ static var _halt := false
 
 ## Cut all of a kind, its walk first.
 static func warm(kind: String) -> void:
-	if _asked.has(kind) or DisplayServer.get_name() == "headless":
+	_ask(kind)
+
+
+## Cut an Anointed's drawings of a kind too (Play.anointed()), once its plain ones are.
+static func bless(kind: String) -> void:
+	_ask(kind + "+")
+
+
+static func _ask(what: String) -> void:
+	if _asked.has(what) or DisplayServer.get_name() == "headless":
 		return
-	_asked[kind] = true
+	_asked[what] = true
 	_lock.lock()
-	_wanted.append(kind)
+	_wanted.append(what)
 	_lock.unlock()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
@@ -49,27 +59,40 @@ static func rest() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	# What was not finished is asked for again.
-	for kind: String in _asked.keys():
-		if not meshes.has(kind + "/dead"):
-			_asked.erase(kind)
+	for what: String in _asked.keys():
+		if not meshes.has(_last(what)):
+			_asked.erase(what)
 	_wanted.clear()
+
+
+## The key of the last drawing cut for a kind (or its Anointed, "kind+").
+static func _last(what: String) -> String:
+	if what.ends_with("+"):
+		var kind := what.trim_suffix("+")
+		var last: String = Play.anointed(kind).back()
+		return kind + "/" + last
+	return what + "/dead"
 
 
 static func _cut_all() -> void:
 	while not _halt:
 		_lock.lock()
-		var kind: String = "" if _wanted.is_empty() else _wanted.pop_front()
+		var what: String = "" if _wanted.is_empty() else _wanted.pop_front()
 		_lock.unlock()
-		if kind == "":
+		if what == "":
 			return
-		var poses: Array = Play.KINDS[kind].POSES.keys()
+		var kind := what.trim_suffix("+")
+		var poses: Array = Play.KINDS[kind].POSES.keys() + ["dead"]
+		if what.ends_with("+"):
+			poses = Play.anointed(kind)
 		poses.sort_custom(func(a: String, b: String) -> bool: return int(a.begins_with("walk")) > int(b.begins_with("walk")))
-		for pose: String in poses + ["dead"]:
+		for pose: String in poses:
 			if _halt:
 				return
 			_make(kind, pose)
 
 
+## `pose` may end "+a" or "+r": the drawing with an Anointed's glory on it (anoint.gd).
 static func _make(kind: String, pose: String) -> void:
 	var key := kind + "/" + pose
 	_lock.lock()
@@ -77,7 +100,10 @@ static func _make(kind: String, pose: String) -> void:
 	_lock.unlock()
 	if done:
 		return
-	var k: Knife = Play.KINDS[kind].cut("fall3" if pose == "dead" else pose)
+	var plain := pose.get_slice("+", 0)
+	var k: Knife = Play.KINDS[kind].cut("fall3" if plain == "dead" else plain)
+	if plain != pose:
+		Anoint.glory(k, kind, pose.ends_with("+r"))
 	if pose == "dead":
 		for i in k.dark.colors.size():
 			k.dark.colors[i] = BLED
@@ -105,7 +131,7 @@ static func _mats(key: String) -> Array:
 	return [mats[1], mats[1], mats[2]] if key.ends_with("/dead") else mats
 
 
-## A drawing that cannot wait.
+## A drawing that cannot wait. `pose` may end "+a" or "+r" (_make()).
 static func now(kind: String, pose: String) -> ArrayMesh:
 	var key := kind + "/" + pose
 	if not meshes.has(key):

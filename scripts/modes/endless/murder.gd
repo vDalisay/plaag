@@ -14,6 +14,7 @@ const Areas := preload("res://scripts/vfx/vfx_areas.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const SHADOW_SHADER := preload("res://shaders/vfx_crow_shadow.gdshader")
+const ColonyLine := preload("res://scripts/style/colony_line.gd")
 
 const MAX_CROWS := 28
 const POOL_SLOTS := 48           # shared with the Great Crow's flock
@@ -26,9 +27,19 @@ const CORPSE_SPAN := 24.0
 const CORPSE_CAP := 12
 
 ## Height presentation in the top-down orthographic camera: high crows draw near
-## the camera (large, over roofs, shifted slightly north) and shrink smoothly
-## along an ease-in dive to true ground size as they meet their ground shadow.
-const HIGH_SCALE := 2.2          # drawn size multiplier at full circling height
+## the camera (large, over roofs, shifted slightly north). A crow that stoops first
+## climbs to the top of the sky (HIGH_SCALE), larger than the flock it leaves, then
+## shrinks through the whole dive to true ground size as it meets its ground shadow.
+## The more crows wheel overhead, the lower and smaller they wheel, so a big flock
+## does not cover the street and the one that stoops stands out of it.
+const HIGH_SCALE := 2.2          # drawn size multiplier at the top of a stoop
+const CIRCLE_FEW := 1.85         # drawn size of the wheeling flock when it is small
+const CIRCLE_MANY := 1.4         # and when it is the most there can be
+const PULL := 0.18               # share of a stoop spent climbing before it drops
+const CIRCLE_SHADOWS := 6        # wheeling crows that cast a shadow; the rest cast none
+## The Colony's line round them, in page pixels: red, and the bone hair outside it.
+const LINE_RED := 2.8
+const LINE_BONE := 1.2
 const DIVE_DUR := 0.52           # nominal stoop duration (s), clamped to 0.45..0.60 s
 const DIVE_DUR_MIN := DIVE_DUR - 0.07
 const DIVE_DUR_MAX := DIVE_DUR + 0.08
@@ -119,6 +130,8 @@ var _roof_left := 0.0
 var _feast_left := 0.0
 var _vfx_left := 0.0
 var _puff_left := 0.0
+var _circle_scale := CIRCLE_FEW
+var _circle_shadows := 0
 
 
 func _init(owner_arms: Node) -> void:
@@ -154,8 +167,12 @@ func ensure_pools() -> bool:
 	if not WorkerThreadPool.is_group_task_completed(_cut_task):
 		return false
 	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
+	# No bone rim of their own: the Colony's line is their rim.
+	var line := ColonyLine.chain(LINE_RED, LINE_BONE)
 	for pose in 10:
-		arms.figures.add_pool(CROW_KEYS[pose], Birds.mesh(arms.figures, _cut[pose], 0.075, false), POOL_SLOTS)
+		var crow := Birds.mesh(arms.figures, _cut[pose], 0.0, false)
+		ColonyLine.hang(crow, line)
+		arms.figures.add_pool(CROW_KEYS[pose], crow, POOL_SLOTS)
 	for tier in SHADOW_KEYS.size():
 		var spec: Array = SHADOW_TIERS[tier]
 		var shade := ShaderMaterial.new()
@@ -231,6 +248,27 @@ func cam_back() -> Vector3:
 
 static func height_scale(alt: float) -> float:
 	return lerpf(1.0, HIGH_SCALE, clampf(alt, 0.0, 1.0))
+
+
+## How large the wheeling flock is drawn when it is `n` crows.
+static func circle_scale(n: int) -> float:
+	return lerpf(CIRCLE_FEW, CIRCLE_MANY, clampf((n - 6) / 22.0, 0.0, 1.0))
+
+
+## A stoop `t` of the way through, begun at `from`: up to the top of the sky, then
+## down the whole way to the ground.
+static func stoop_scale(t: float, from: float) -> float:
+	if t < PULL:
+		return lerpf(from, HIGH_SCALE, smoothstep(0.0, 1.0, t / PULL))
+	var u := (t - PULL) / (1.0 - PULL)
+	return lerpf(HIGH_SCALE, 1.0, u * u * (3.0 - 2.0 * u))
+
+
+## The size a crow is drawn at against its size on the ground.
+func drawn_scale(b: Bird) -> float:
+	if b.state == DIVE or b.state == FEAST_DIVE:
+		return stoop_scale(b.t, lerpf(1.0, _circle_scale, clampf(b.start_alt, 0.0, 1.0)))
+	return lerpf(1.0, _circle_scale, clampf(b.alt, 0.0, 1.0))
 
 
 static func height_parallax(alt: float) -> float:
@@ -416,6 +454,8 @@ func tick(delta: float) -> void:
 	var drawing := floori(clock * 12.0)
 	var grow := view_scale() if can_draw else 1.0
 	var back := cam_back() if can_draw else DEFAULT_CAM_BACK
+	_circle_scale = circle_scale(birds.size())
+	_circle_shadows = 0
 	for b in birds:
 		_step_bird(b, delta)
 		if can_draw:
@@ -964,11 +1004,15 @@ func _draw_bird(b: Bird, drawing: int, grow: float, back: Vector3) -> void:
 				tilt.z = snappedf(clampf(-b.bank * 0.85, -0.75, 0.75), 0.15)
 				tilt.x = snappedf(clampf(-b.vel.y * 0.055, -0.35, 0.25), 0.1)
 
-	var draw_size := ground_size * height_scale(alt)
+	var draw_size := ground_size * drawn_scale(b)
 	var parallax := height_parallax(alt)
 	var lift := height_lift(alt, base_lift)
 	var draw_pos := b.anchor + Vector3(0.0, 0.0, -parallax - bob * 0.4 * alt) + back * lift
 	draw_crow(pose, draw_pos, b.yaw, draw_size, tilt, grounded)
+	# Only a few of those wheeling overhead throw a shadow; every one that comes down does.
+	if cast_shadow and (b.state == CIRCLE or b.state == RECOVER):
+		_circle_shadows += 1
+		cast_shadow = _circle_shadows <= CIRCLE_SHADOWS
 	if cast_shadow:
 		var s_size := ground_size * (0.68 if b.state == FEAST_PECK else 1.0)
 		draw_crow_shadow(b.anchor, b.yaw, s_size, alt)
