@@ -291,6 +291,8 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	d.halves = [d.at + ahead * 0.4, d.at + ahead * 1.5]
 	d.block.global_transform = Transform3D(d.turn.scaled(Vector3.ONE * d.size), d.at)
 	d.block.mesh = Foundry.now(kind, "fall0")
+	# Down, he fights no more: no edge in the enemy's ink (enemy_edge.gd).
+	d.block.set_instance_shader_parameter(&"edged", 0.0)
 	d.block.show()
 	fallen.append(d)
 

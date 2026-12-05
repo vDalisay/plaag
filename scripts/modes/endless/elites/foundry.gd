@@ -12,6 +12,7 @@ const EDGE := preload("res://shaders/ink/ink_exterminator_rim.gdshader")
 const PRINT := preload("res://shaders/ink/ink_exterminator_print.gdshader")
 const PRINT_EDGE := preload("res://shaders/ink/ink_exterminator_print_rim.gdshader")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
+const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
 ## The dead are the print turned over: pale, cut in black, so rats read on them.
 const BLED := Color("d6c7a3")
 
@@ -133,7 +134,20 @@ static func ink(kind: String) -> Array:
 		(inks[kind][1].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
 		for m: ShaderMaterial in inks[kind]:
 			_print(m)
+		# They fight back: a thin line in the enemy's ink round all of them, last of all,
+		# outside each ink's own rim. The fallen lose it (stage.gd).
+		for i in 3:
+			_edge(inks[kind][i], [rim, rim * 0.5, 0.0][i], [3.4, 1.6, 0.0][i])
 	return inks[kind]
+
+
+static func _edge(m: ShaderMaterial, rim: float, rim_pixels: float) -> void:
+	if not EnemyEdge.on():
+		return
+	var last := m
+	while last.next_pass:
+		last = last.next_pass as ShaderMaterial
+	last.next_pass = EnemyEdge.edge(rim, rim_pixels)
 
 
 ## From far off they are printed again over the page, as the Exterminators are.
@@ -160,6 +174,7 @@ static func pigment(kind: String) -> void:
 	if _pigment.get(kind, "") != Pigment.current:
 		_pigment[kind] = Pigment.current
 		each(kind, "pigment", Pigment.printed())
+		each(kind, "edge_ink", EnemyEdge.ink())
 
 
 ## Every ink of a kind and the lines round them.
