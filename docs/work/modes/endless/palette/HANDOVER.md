@@ -1,5 +1,12 @@
 # Handover — Live Palette Sliders & Start-of-Run Fade (`palette-sliders`)
 
+> **Partly superseded on 2026-12-05 by LOOK.md beside this file.** The whole-screen
+> start-of-Run fade is gone: no `begin_run`, `set_run_elapsed`, `end_run`, `push_menu`,
+> `pop_menu`, `--palette-fade`, `palette_fade_at_start` or "Fade at start" row. The early
+> street is faded at its source instead (`Ink.EARLY_CHROMA`). The defaults are no longer
+> the source inks: the cold look is on by default, so the remap always runs. The remap
+> maths below still holds, except that a white past the bone end now lands on the new bone.
+
 ## What is done
 
 - **Whole-screen remap & fade shader** (`shaders/palette_remap.gdshader`):

@@ -32,6 +32,11 @@ const SAGE_DARK := Color("55633a")
 const METAL := Color("a9a699")
 ## The page: the ground is drawn as bare parchment.
 const PAGE := Color("e4c49c")
+## Endless's street, before its colour drains to the four inks, is printed faded:
+## every colour that will drain keeps this share of its chroma and gives the rest
+## to the paper's hue at the same tone (the page's early_chroma). Our red, the
+## enemy's ink, black and bone are not touched.
+const EARLY_CHROMA := 0.55
 
 ## Per surface type: shader parameter overrides.
 const SURFACES := {

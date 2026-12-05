@@ -1,4 +1,4 @@
-// Whole-screen four-ink palette remap and start-of-Run fade (scripts/style/palette.gd).
+// Whole-screen four-ink palette remap (scripts/style/palette.gd).
 // Runs on CanvasLayer 129 over the 3D page, HUD, menus, story plates and Transition.
 //
 // Each pixel's display sRGB colour is projected onto the two closed barycentric
@@ -25,10 +25,6 @@ uniform vec3 dst_bone = vec3(1.0, 0.945098, 0.811765);
 uniform vec3 dst_red = vec3(0.596078, 0.160784, 0.121569);
 uniform vec3 dst_enemy = vec3(0.16, 0.66, 0.60);
 
-// Start-of-Run fade: 0 = full colour, 1 = fully faded.
-uniform float fade : hint_range(0.0, 1.0) = 0.0;
-uniform float fade_chroma_min = 0.45;
-uniform float fade_contrast_compress = 0.25;
 
 // Closest point on the closed triangle (a, b, c) to p.
 // Returns barycentric weights (wa, wb, wc) >= 0 with wa + wb + wc = 1, and squared distance.
@@ -108,15 +104,14 @@ void fragment() {
 		// Residual-preserving barycentric rebuild:
 		// inside either triangle this equals w.x*dst_ink + w.y*dst_bone + w.z*dst_red + w.w*dst_enemy;
 		// near-variants outside snap to the nearest ink weights while keeping their small offset.
-		col = clamp(col + w.x * d_ink + w.y * d_bone + w.z * d_red + w.w * d_enemy, vec3(0.0), vec3(1.0));
+		// Past the bone end of the spine (pure white and its kin, which are bluer than the
+		// source's cream bone) the offset fades out, so white lands on the new bone: kept,
+		// a white's blue offset on a cold bone clipped to a pale enemy-cyan.
+		float past = smoothstep(1.0, 1.08, uu > 1e-6 ? qu / uu : 0.0);
+		vec3 offset = col - (w.x * src_ink + w.y * src_bone + w.z * src_red + w.w * src_enemy);
+		col = clamp(w.x * dst_ink + w.y * dst_bone + w.z * dst_red + w.w * dst_enemy + offset * (1.0 - past), vec3(0.0), vec3(1.0));
 	}
 
-	if (fade > 0.0001) {
-		float lum = dot(col, vec3(0.299, 0.587, 0.114));
-		col = mix(vec3(lum), col, mix(1.0, fade_chroma_min, fade));
-		vec3 mid_grey = 0.5 * (dst_ink + dst_bone);
-		col = mix(col, mid_grey, fade * fade_contrast_compress);
-	}
 
 	COLOR = vec4(col, 1.0);
 }

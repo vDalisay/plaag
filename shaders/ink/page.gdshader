@@ -53,8 +53,14 @@ uniform float palette_mix : hint_range(0.0, 1.0) = 0.0;
 // 1: our red and the enemy ink print in their inks at any palette_mix (Endless drains
 // its colour over a run; these stay as they are).
 uniform float pal_keys : hint_range(0.0, 1.0) = 0.0;
+// The street's colour before the drain is printed faded: this share of its chroma,
+// the rest given to the paper's own hue at the same tone (Ink.EARLY_CHROMA). Our red
+// and the enemy ink are keys and keep their strength. 1 = off (other pages).
+uniform float early_chroma : hint_range(0.0, 1.0) = 1.0;
 uniform vec4 pal_black : source_color = vec4(0.071, 0.055, 0.051, 1.0);
-uniform vec4 pal_cream : source_color = vec4(0.851, 0.796, 0.678, 1.0);
+// The paper tier sits high on the black-to-bone line (0.92 of the way), so the drained
+// street prints near the bone, whitish, never white.
+uniform vec4 pal_cream : source_color = vec4(0.929, 0.875, 0.753, 1.0);
 uniform vec4 pal_red : source_color = vec4(0.561, 0.106, 0.082, 1.0);
 uniform vec4 pal_fourth : source_color = vec4(0.282, 0.251, 0.224, 1.0);
 // The enemy's ink. World meshes are cut in EnemyInk.KEY, whatever the player chose.
@@ -241,6 +247,13 @@ void fragment() {
 		float cool = max(scene.g, scene.b);
 		float is_enemy = step(0.035, cool) * step(scene.r, cool * 0.13) * step(scene.b * 0.8, scene.g) * step(ink, 0.5);
 		inked = mix(inked, pal_enemy.rgb, is_enemy);
+		if (early_chroma < 0.999) {
+			// Same luminance, toward the paper's hue: the tone tiers the drain cuts are unmoved.
+			vec3 lum_w = vec3(0.2126, 0.7152, 0.0722);
+			vec3 paper_hue = pal_cream.rgb / max(dot(pal_cream.rgb, lum_w), 0.001);
+			vec3 faded = min(paper_hue * dot(color, lum_w), vec3(1.0));
+			color = mix(faded, color, early_chroma);
+		}
 		color = mix(color, inked, max(palette_mix, max(is_red, is_enemy) * pal_keys));
 	}
 
