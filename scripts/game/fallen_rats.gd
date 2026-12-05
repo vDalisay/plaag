@@ -3,6 +3,7 @@ extends Node3D
 ## come down on their backs and lie a while; those an arrow found stay under it.
 ## One batch, a ring that forgets the oldest. Drawn with the swarm's own rat.
 
+const ColonyCut := preload("res://scripts/modes/endless/colony_cut.gd")
 const CAP := 180
 const LIE := 7.0
 const FPS := 12.0
@@ -64,6 +65,8 @@ func _add(rat: Dictionary) -> void:
 	if _rats.size() >= (CAP if Settings.effects_level else CAP / 2):
 		_rats.pop_front()
 	rat.settled_slot = -1
+	# A coat of its own, so the dead keep the swarm's many marks (colony_cut.gd).
+	rat.coat = randf_range(0.2, 1.0)
 	_rats.append(rat)
 
 
@@ -106,5 +109,5 @@ func _process(delta: float) -> void:
 			r.settled_slot = i
 		var sink := clampf(left / 0.4, 0.05, 1.0)
 		_mm.set_instance_transform(i, Transform3D(basis.scaled(Vector3(1, sink, 1) * float(r.size)), at))
-		_mm.set_instance_color(i, Color(0.42, 0.10, 0.08, 0.25) if i % 3 == 0 else Color(0.30, 0.22, 0.17, 0.25))
+		_mm.set_instance_color(i, ColonyCut.coat(float(r.coat), 0.62 if i % 3 == 0 else 0.0))
 	_mm.visible_instance_count = _rats.size()

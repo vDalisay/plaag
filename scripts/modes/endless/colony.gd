@@ -1,5 +1,7 @@
 extends Colony
 
+const ColonyCut := preload("res://scripts/modes/endless/colony_cut.gd")
+
 ## Followers the Colony can hold. Births past it feed the giants alone.
 const FOLLOWER_LIMIT := 1400
 ## From this many followers on, every birth feeds the giants as well.
@@ -21,12 +23,14 @@ var step_us := 0
 func _init() -> void:
 	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
 
-## The Colony's own rats cut as the title page draws them (colony_cut.gd). Endless
-## always keeps a thrown rat on the ground in Reduced motion (round.gd).
+## The Colony's own rats cut as the title page draws them (colony_cut.gd), each
+## with its own marks, chosen from a seed the sim carries in its coat colour.
+## Endless always keeps a thrown rat on the ground in Reduced motion (round.gd).
 func _swarm_looks() -> Array:
 	if DisplayServer.get_name() == "headless":
 		return super()
-	var looks: Array = preload("res://scripts/modes/endless/colony_cut.gd").looks()
+	sim.configure(ColonyCut.palette())
+	var looks: Array = ColonyCut.looks()
 	for k in [1, 3]:
 		var mat := looks[k] as ShaderMaterial
 		while mat != null:

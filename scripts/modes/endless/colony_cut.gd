@@ -5,8 +5,14 @@ extends RefCounted
 ## a slit, red eyes and a black tail. The Pup is the same rat young: short and
 ## round, its head as big as its haunch, ears like saucers, a stub of a tail.
 ## Every drawing the Colony uses (standing, trotting, the gallop, at a meal) is
-## baked into one texture, a row of places and a row of normals each, and
-## colony_cut.gdshader steps every rat through them at twelve drawings a second.
+## baked into one texture, a row of places, a row of normals and a row of second
+## places each, and colony_cut.gdshader steps every rat through them at twelve
+## drawings a second.
+## No two rats are cut alike. Each has a seed, carried in the coat colour the sim
+## writes (palette()), and the shader reads from it which family of gouges the
+## rat wears, which of them are left out or cut short, and whether it is paler,
+## splashed with bone, scarred, torn at the ear, bitten at the tail, shaggy or
+## sleek. Every rat carries all of it in one mesh; what it lacks closes to nothing.
 ## -Z is the nose; the size is the old swarm model's, so the sim's scales stand.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
@@ -14,21 +20,44 @@ const Block := Rats.Block
 const BODY := preload("res://shaders/ink/colony_cut.gdshader")
 const EDGE := preload("res://shaders/ink/colony_cut_rim.gdshader")
 
-## What a triangle is, for the shader (UV.x). The hide and the limbs carry the
-## bone rim; the rest lies on them.
+## What a triangle is, for the shader. The hide and the limbs carry the bone rim;
+## the rest lies on them.
 const HIDE := 0
 const LIMB := 1
 const PLAIN := 2
 const CUT := 3
 const EYE := 4
+const PATCH := 5
 const HOLLOW := 6
+
+## What a rat may carry, chosen from its seed by colony_cut.gdshaderinc trait_of()
+## (the same numbers and the odds there). A corner is shown, or pulled to its
+## second place, by one of them: + when the rat has it, - when it has not.
+const T_PALE := 7
+const T_SADDLE := 8
+const T_FLANK := 9
+const T_RUMP := 10
+const T_SCAR := 11
+const T_CLAWS := 12
+const T_ONE_EYE := 13
+const T_TORN_L := 14
+const T_TORN_R := 15
+const T_DOCKED := 16
+const T_SHAGGY := 17
+const T_SLEEK := 18
+## And per gouge, by its number: left out, or cut short.
+const T_DROP := 20
+const T_SHORT := 60
 
 ## The build: `girth`, `long` as the great rats' coats; `shape` widens each joint
 ## from the tail to the nose (a teardrop from above: the haunch widest, the head
-## a wedge); how much shorter the snout; ear, eye, tail and leg in metres.
+## a wedge); how much shorter the snout; ear, eye, tail and leg in metres. The
+## families of gouges it may wear, and how often the first, the old cut.
 const ADULT := {"girth": 0.80, "long": 0.84, "snout": 1.06, "ear": 0.105, "eye": 0.038, "tail": 0.78, "leg": 0.80, "tufts": 1.0,
+	"families": 6, "first": 0.10,
 	"shape": [0.9, 0.98, 1.10, 1.08, 1.10, 1.06, 1.02, 1.0, 0.78, 0.76, 0.84, 0.82, 0.72]}
 const PUP := {"girth": 1.04, "long": 0.62, "snout": 0.58, "ear": 0.17, "eye": 0.056, "tail": 0.40, "leg": 0.66, "tufts": 0.7, "pup": true,
+	"families": 3, "first": 0.30,
 	"shape": [1.0, 1.10, 1.08, 1.04, 1.0, 0.94, 0.90, 1.0, 1.24, 1.20, 1.04, 0.92, 0.80]}
 ## The bone rim, metres at the size of one.
 const RIM := 0.045
@@ -44,23 +73,84 @@ const MEAL := [
 ## Bone slivers raked back along the back, the knife going in at the front and
 ## running out to nothing behind: where along the spine, how far off the ridge
 ## (+ toward the right flank), how many joints long, how wide, how far the tip
-## drifts round. Two broken rows each side of the ridge, longest at the hump.
-const ADULT_CUTS := [
-	[6.3, 0.42, 1.2, 0.017, 0.04], [5.2, 0.36, 1.9, 0.021, 0.02], [3.9, 0.46, 1.6, 0.019, 0.05],
-	[5.8, -0.40, 1.5, 0.019, -0.03], [4.6, -0.44, 2.2, 0.022, -0.04], [3.3, -0.34, 1.1, 0.016, -0.02],
-	[5.5, 0.98, 1.4, 0.019, 0.10], [4.3, 1.04, 2.0, 0.021, 0.12],
-	[5.0, -0.96, 1.8, 0.020, -0.10], [3.7, -1.08, 1.3, 0.018, -0.12],
-	# The haunch: one long gouge curving down the hip.
-	[2.9, 1.40, 1.6, 0.019, 0.42], [2.7, -1.34, 1.4, 0.018, -0.40],
+## drifts round. They come in groups that each follow one form, and a family is
+## a few groups: [the families that cut this group, its gouges].
+const ADULT_GROUPS := [
+	# The ridge: two broken rows each side of it, longest at the hump.
+	[[0, 2], [[6.3, 0.42, 1.2, 0.017, 0.04], [5.2, 0.36, 1.9, 0.021, 0.02], [3.9, 0.46, 1.6, 0.019, 0.05],
+		[5.8, -0.40, 1.5, 0.019, -0.03], [4.6, -0.44, 2.2, 0.022, -0.04], [3.3, -0.34, 1.1, 0.016, -0.02]]],
+	# The flanks, a row each side lower down.
+	[[0, 4], [[5.5, 0.98, 1.4, 0.019, 0.10], [4.3, 1.04, 2.0, 0.021, 0.12], [5.0, -0.96, 1.8, 0.020, -0.10], [3.7, -1.08, 1.3, 0.018, -0.12]]],
+	# The haunch: one long gouge curving down each hip.
+	[[0, 3, 5], [[2.9, 1.40, 1.6, 0.019, 0.42], [2.7, -1.34, 1.4, 0.018, -0.40]]],
+	# The eel: one broken line straight down the ridge.
+	[[1, 4], [[7.4, 0.04, 1.6, 0.024, 0.01], [5.8, -0.05, 2.2, 0.027, -0.02], [3.6, 0.06, 1.7, 0.023, 0.03]]],
+	# Streaks low along the flanks, long and level.
+	[[1, 3], [[6.1, 1.22, 2.6, 0.020, 0.06], [4.7, 1.42, 1.9, 0.018, 0.10], [5.7, -1.28, 2.3, 0.020, -0.05], [4.1, -1.18, 1.5, 0.017, -0.08]]],
+	# The saddle: sweeps off the shoulders and down round the ribs.
+	[[2], [[6.7, 0.22, 1.5, 0.023, 0.80], [6.5, -0.28, 1.4, 0.022, -0.74], [7.0, 0.74, 0.9, 0.018, 0.40]]],
+	# The rump raked in a fan.
+	[[3], [[3.0, 0.28, 1.2, 0.021, 0.18], [2.5, 0.78, 1.3, 0.019, 0.40], [3.2, -0.52, 1.4, 0.020, -0.26], [2.2, -0.98, 1.0, 0.017, -0.46]]],
+	# The scruff standing up behind the ears.
+	[[1, 2, 5], [[8.0, 0.30, 0.8, 0.016, 0.05], [7.8, -0.24, 0.7, 0.015, -0.06], [7.6, 0.62, 0.7, 0.014, 0.12]]],
+	# Two great slashes, one each side.
+	[[5], [[6.0, 0.62, 3.2, 0.034, 0.22], [5.3, -0.72, 2.8, 0.031, -0.26]]],
 ]
-const PUP_CUTS := [
-	[4.6, 0.50, 1.8, 0.026, 0.08], [4.1, -0.58, 1.6, 0.024, -0.08],
-	[3.3, 1.20, 1.3, 0.022, 0.36],
-]## Locks that break the rim along the flanks and the rump: along, round, length.
+const PUP_GROUPS := [
+	[[0], [[4.6, 0.50, 1.8, 0.026, 0.08], [4.1, -0.58, 1.6, 0.024, -0.08], [3.3, 1.20, 1.3, 0.022, 0.36]]],
+	[[1], [[5.0, 0.04, 2.2, 0.028, 0.0], [3.2, -1.15, 1.2, 0.022, -0.34]]],
+	[[2], [[4.8, 1.02, 2.0, 0.024, 0.06], [4.3, -1.08, 1.8, 0.024, -0.06], [7.6, 0.20, 0.8, 0.020, 0.04]]],
+]
+## Locks that break the rim along the flanks and the rump: along, round, length.
 const LOCKS := [[2.0, 0.12, 1.0], [3.3, -0.10, 1.0], [4.7, 0.18, 0.8], [2.6, PI - 0.08, 1.0], [3.9, PI + 0.12, 0.9],
 	[5.3, PI - 0.20, 0.7], [1.2, PI * 0.5 + 0.9, 0.8], [1.3, PI * 0.5 - 1.1, 0.7], [7.9, -0.15, 0.6], [8.0, PI + 0.2, 0.55]]
+## The locks a sleek rat has lost, and a shaggy one's more.
+const SLEEK := [1, 4, 6, 8]
+const SHAGGY := [[2.4, 0.38, 1.2], [3.7, PI - 0.36, 1.1], [4.4, -0.22, 1.0], [5.0, PI + 0.26, 0.9], [6.0, 0.06, 0.85],
+	[6.4, PI - 0.02, 0.8], [1.7, PI * 0.5 + 0.35, 1.0]]
+## Bone splashes, cleared with a few broad strokes of the knife side by side: a
+## band over the shoulders, a patch down the right flank or one on the left of
+## the rump. Which, where along, off the ridge, how far along, how far round,
+## how many strokes.
+const SPLASHES := [[T_SADDLE, 5.4, -0.05, 0.75, 1.40, 7], [T_FLANK, 4.4, 0.95, 0.90, 0.55, 5], [T_RUMP, 2.6, -0.45, 0.70, 0.85, 6]]
+const PUP_SPLASHES := [[T_SADDLE, 5.0, -0.05, 0.70, 1.35, 6], [T_FLANK, 4.1, 0.90, 0.80, 0.60, 5], [T_RUMP, 2.6, -0.40, 0.60, 0.85, 5]]
+## Where each stroke goes in, how long it runs and how broad it is, broken.
+const STROKE_IN := [0.3, 0.9, 0.55, 1.0, 0.2, 0.75, 0.45]
+const STROKE_LONG := [0.6, 0.2, 0.9, 0.5, 1.0, 0.35, 0.7]
+const STROKE_WIDE := [0.4, 0.8, 0.6, 1.0, 0.7, 0.3, 0.5]
+## Scars, as [along, off the ridge] through the hide, kept high where the page
+## sees them: a slash across the shoulders with a kink at the ridge, three claws
+## across the right haunch, and down through a lost left eye.
+const SCAR := [[5.65, 0.90], [5.25, 0.32], [5.12, 0.05], [4.72, -0.45], [4.40, -0.88]]
+const CLAWS := [[[3.55, 0.30], [3.42, 0.85], [3.30, 1.30]], [[3.12, 0.24], [2.98, 0.80], [2.86, 1.38]], [[2.70, 0.40], [2.60, 0.85], [2.52, 1.18]]]
+const BLIND := [[9.70, -0.20], [9.36, -0.66], [9.02, -1.02]]
 
 static var _baked := {}
+
+
+## The cut, each corner with a second place a pull may take it to (by default
+## where it is).
+class Cut extends Block:
+	var alts := PackedVector3Array()
+
+	func tri(a: Vector3, b: Vector3, c: Vector3, ink: Color, heart: Vector3) -> void:
+		pulled(a, b, c, a, b, c, ink, heart)
+
+	## A triangle that a pull carries from a, b, c to a2, b2, c2.
+	func pulled(a: Vector3, b: Vector3, c: Vector3, a2: Vector3, b2: Vector3, c2: Vector3, ink: Color, heart: Vector3) -> void:
+		var away := (c - a).cross(b - a).dot((a + b + c) / 3.0 - heart) >= 0.0
+		points.append(a)
+		alts.append(a2)
+		points.append(b if away else c)
+		alts.append(b2 if away else c2)
+		points.append(c if away else b)
+		alts.append(c2 if away else b2)
+		for k in 3:
+			colors.append(ink)
+
+	func pulled_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, a2: Vector3, b2: Vector3, c2: Vector3, d2: Vector3, ink: Color, heart: Vector3) -> void:
+		pulled(a, b, c, a2, b2, c2, ink, heart)
+		pulled(a, c, d, a2, c2, d2, ink, heart)
 
 
 ## Every drawing, in the texture's order.
@@ -98,27 +188,82 @@ static func looks() -> Array:
 	for kind: Dictionary in [ADULT, PUP]:
 		var baked := bake(kind)
 		out.append(baked[0])
-		out.append(ink(baked[1] as Texture2D))
+		out.append(ink(baked[1] as Texture2D, kind))
 	return out
 
 
+## The sim's coats as seeds (ColonySim configure keys). A brown coat runs from
+## green to blue, so its blue share is where the rat falls in its run of looks;
+## a hit bleeds it toward pure red and leaves that share be. The piebald one in
+## five is pale blue, past every seed, and keeps the old cut.
+static func palette() -> Dictionary:
+	return {"coat_brown": Color(0.0, 1.0, 0.0), "coat_dark": Color(0.0, 0.0, 1.0), "coat_cream": Color(0.0, 0.0, 0.0),
+		"coat_light": Color(0.0, 0.1, 0.9), "hurt_red": Color(1.0, 0.0, 0.0)}
+
+
+## A coat in that palette for a rat drawn outside the sim: `h` as the sim's own
+## (0.2 to 1), bled `hurt` toward red; alpha the standing pose.
+static func coat(h: float, hurt: float) -> Color:
+	return Color(hurt, (1.0 - h * 0.5) * (1.0 - hurt), h * 0.5 * (1.0 - hurt), 0.25)
+
+
+## What the shader makes of seed `u` for a kind, for films and checks: {"family",
+## and each T_* the rat has: true}. It mirrors colony_cut.gdshaderinc die(),
+## family_of() and trait_of(); change them together. A pup has no scars, torn
+## ears or bitten tail.
+static func traits(u: float, kind: Dictionary) -> Dictionary:
+	var out := {"family": 0}
+	if u < 0.0:
+		return out
+	var first: float = kind.first
+	var d := die(u, 1)
+	var many: int = kind.families
+	out.family = 0 if d < first else 1 + mini(int((d - first) / (1.0 - first) * (many - 1)), many - 2)
+	var splash := die(u, 2) >= 0.08 and die(u, 3) < 0.16
+	var scar := die(u, 5) < 0.13 and not kind.has("pup")
+	var have := {T_PALE: die(u, 2) < 0.08,
+		T_SADDLE: splash and int(die(u, 4) * 3.0) == 0, T_FLANK: splash and int(die(u, 4) * 3.0) == 1, T_RUMP: splash and int(die(u, 4) * 3.0) == 2,
+		T_SCAR: scar and int(die(u, 6) * 3.0) == 0, T_CLAWS: scar and int(die(u, 6) * 3.0) == 1, T_ONE_EYE: scar and int(die(u, 6) * 3.0) == 2,
+		T_TORN_L: die(u, 7) < 0.07 and not kind.has("pup"), T_TORN_R: die(u, 8) < 0.07 and not kind.has("pup"),
+		T_DOCKED: die(u, 9) < 0.09 and not kind.has("pup"), T_SHAGGY: die(u, 10) < 0.25, T_SLEEK: die(u, 10) > 0.75}
+	for g: int in have:
+		if have[g]:
+			out[g] = true
+	return out
+
+
+## The shader's die k for seed u: a rate and an offset of its own per die.
+static func die(u: float, k: int) -> float:
+	var h := (k * 747796405 + 2891336453) & 0xFFFFFFFF
+	h = (((h >> ((h >> 28) + 4)) ^ h) * 277803737) & 0xFFFFFFFF
+	h = h ^ (h >> 22)
+	return fposmod(u * (29.0 + float(h >> 24) * 0.73) + float(h & 65535) / 65536.0, 1.0)
+
+
+## The seed a coat of the sim's `h` carries (as the shader reads it).
+static func seed_of(h: float) -> float:
+	return -1.0 if h < 0.2 else clampf((h - 0.2) / 0.8, 0.0, 0.99999)
+
+
 ## The body's ink and, after it, the bone rim round the hide and limbs.
-static func ink(poses: Texture2D) -> ShaderMaterial:
+static func ink(poses: Texture2D, kind: Dictionary) -> ShaderMaterial:
 	var body := ShaderMaterial.new()
 	body.shader = BODY
-	body.set_shader_parameter("poses", poses)
 	var edge := ShaderMaterial.new()
 	edge.shader = EDGE
-	edge.set_shader_parameter("poses", poses)
+	for m: ShaderMaterial in [body, edge]:
+		m.set_shader_parameter("poses", poses)
+		m.set_shader_parameter("families", int(kind.families))
+		m.set_shader_parameter("first_family", float(kind.first))
 	edge.set_shader_parameter("rim_width", RIM)
 	body.next_pass = edge
 	return body
 
 
-## The rat in one drawing: [hide and limbs, what lies on them], in the roles' inks.
+## The rat in one drawing, every variant in it: [hide and limbs, what lies on them].
 static func cut(kind: Dictionary, pose: Dictionary) -> Array:
-	var skin := Block.new()
-	var marks := Block.new()
+	var skin := Cut.new()
+	var marks := Cut.new()
 	var sp := spine(kind, pose)
 	_hide(skin, sp, kind)
 	_fur(marks, sp, kind)
@@ -143,11 +288,13 @@ static func spine(kind: Dictionary, pose: Dictionary) -> Rats.Spine:
 	return sp
 
 
-static func role(of: int) -> Color:
-	return Color(of / 8.0, 0.0, 0.0)
+## A triangle's role and its tags: shown by `show`, pulled by `pull` (T_* codes),
+## cut only by the families in the mask `fams` (0: every family).
+static func role(of: int, show := 0, pull := 0, fams := 0) -> Color:
+	return Color(of / 8.0, (show + 128) / 256.0, (pull + 128) / 256.0, fams / 256.0)
 
 
-static func _hide(b: Block, sp: Rats.Spine, kind: Dictionary) -> void:
+static func _hide(b: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
 	var sides := 8
 	var last: Array[Vector3] = []
 	for i in Rats.JOINTS.size():
@@ -165,33 +312,64 @@ static func _hide(b: Block, sp: Rats.Spine, kind: Dictionary) -> void:
 		var n := (k + 1) % sides
 		b.tri(sp.at[0] + sp.frame[0].z * 0.03, sp.at[0] + sp._round(0, TAU * k / sides, 0.0), sp.at[0] + sp._round(0, TAU * n / sides, 0.0), role(HIDE), sp.at[1])
 		b.tri(sp.at[nose] - sp.frame[nose].z * 0.03, last[k], last[n], role(HIDE), sp.at[nose - 1])
-	# The edge of the coat: locks standing off the flanks, the rump and the cheeks.
+	# The edge of the coat: locks standing off the flanks, the rump and the cheeks;
+	# a sleek rat has lost some, a shaggy one has more.
 	var much: float = kind.tufts
-	for lock: Array in LOCKS:
-		var s: float = lock[0]
-		var a: float = lock[1]
-		var long := 0.10 * float(lock[2]) * much
-		var wide := 0.036 * much
-		var from := sp.hide(s, a, -0.012)
-		var n := sp.out(s, a)
-		var back := sp.turn_at(s).z
-		var side := n.cross(back).normalized()
-		var tip := from + back * long + n * long * 0.5
-		var foot := from + back * long * 0.2
-		b.tri(foot + side * wide, tip, from - back * wide * 1.4, role(HIDE), from - n)
-		b.tri(foot - side * wide, tip, from - back * wide * 1.4, role(HIDE), from - n)
-		b.tri(foot + side * wide, foot - side * wide, tip, role(HIDE), from + n * 0.2)
+	for k in LOCKS.size():
+		_lock(b, sp, LOCKS[k], much, role(HIDE, -T_SLEEK if k in SLEEK else 0))
+	for lock: Array in SHAGGY:
+		_lock(b, sp, lock, much * 1.1, role(HIDE, T_SHAGGY))
 
 
-static func _fur(b: Block, sp: Rats.Spine, kind: Dictionary) -> void:
-	for sliver: Array in (PUP_CUTS if kind.has("pup") else ADULT_CUTS):
-		_sliver(b, sp, float(sliver[0]), PI * 0.5 - float(sliver[1]), float(sliver[2]), float(sliver[3]), float(sliver[4]))
+static func _lock(b: Cut, sp: Rats.Spine, lock: Array, much: float, ink: Color) -> void:
+	var s: float = lock[0]
+	var a: float = lock[1]
+	var long := 0.10 * float(lock[2]) * much
+	var wide := 0.036 * much
+	var from := sp.hide(s, a, -0.012)
+	var n := sp.out(s, a)
+	var back := sp.turn_at(s).z
+	var side := n.cross(back).normalized()
+	var tip := from + back * long + n * long * 0.5
+	var foot := from + back * long * 0.2
+	b.tri(foot + side * wide, tip, from - back * wide * 1.4, ink, from - n)
+	b.tri(foot - side * wide, tip, from - back * wide * 1.4, ink, from - n)
+	b.tri(foot + side * wide, foot - side * wide, tip, ink, from + n * 0.2)
+
+
+static func _fur(b: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
+	var pup := kind.has("pup")
+	var c := 0
+	for group: Array in (PUP_GROUPS if pup else ADULT_GROUPS):
+		var fams := 0
+		for f: int in group[0]:
+			fams |= 1 << f
+		for g: Array in group[1]:
+			# Each gouge has dice of its own: an Adult's may be left out, any cut short.
+			var ink := role(CUT, 0 if pup else -(T_DROP + c), T_SHORT + c, fams)
+			_sliver(b, sp, float(g[0]), PI * 0.5 - float(g[1]), float(g[2]), float(g[3]), float(g[4]), ink)
+			c += 1
+	for splash: Array in (PUP_SPLASHES if pup else SPLASHES):
+		_splash(b, sp, splash)
+	if pup:
+		return
+	_scar(b, sp, SCAR, 0.031, role(CUT, T_SCAR))
+	for claw: Array in CLAWS:
+		_scar(b, sp, claw, 0.017, role(CUT, T_CLAWS))
 
 
 ## A gouge: the knife goes in at `s`, widest a little behind, and runs `long`
-## joints back to nothing, its tip drifting `drift` round the body.
-static func _sliver(b: Block, sp: Rats.Spine, s: float, a: float, long: float, wide: float, drift: float) -> void:
-	var gap := 0.012
+## joints back to nothing, its tip drifting `drift` round the body. Cut short,
+## it stops at a little over half.
+static func _sliver(b: Cut, sp: Rats.Spine, s: float, a: float, long: float, wide: float, drift: float, ink: Color) -> void:
+	var full := _gouge(sp, s, a, long, wide, drift, 0.012)
+	var short := _gouge(sp, s, a, long * 0.55, wide * 0.8, drift * 0.6, 0.012)
+	b.pulled(full[0], full[1], full[2], short[0], short[1], short[2], ink, full[4])
+	b.pulled(full[3], full[1], full[2], short[3], short[1], short[2], ink, full[4])
+
+
+## A gouge's corners: [where the knife goes in, the widest two, the tip, inside].
+static func _gouge(sp: Rats.Spine, s: float, a: float, long: float, wide: float, drift: float, gap: float) -> Array[Vector3]:
 	var back := maxf(0.5, s - long)
 	var from := sp.hide(s, a, gap)
 	var tip := sp.hide(back, a - drift, gap)
@@ -199,27 +377,86 @@ static func _sliver(b: Block, sp: Rats.Spine, s: float, a: float, long: float, w
 	var widest := sp.hide(at, a - drift * 0.24, gap + 0.003)
 	var n := sp.out(at, a)
 	var side := n.cross(tip - from).normalized() * wide
-	b.tri(from, widest + side, widest - side, role(CUT), widest - n)
-	b.tri(tip, widest + side, widest - side, role(CUT), widest - n)
+	return [from, widest + side, widest - side, tip, widest - n]
 
 
-static func _head(marks: Block, sp: Rats.Spine, kind: Dictionary) -> void:
+## A bone splash, cleared as a woodcutter clears a pale patch: broad strokes side
+## by side round the body, raked back, each going in at a point and running out
+## to one, so both edges are toothed; the side strokes shorter, and three black
+## hairs left standing in it.
+static func _splash(b: Cut, sp: Rats.Spine, splash: Array) -> void:
+	var which: int = splash[0]
+	var s0: float = splash[1]
+	var off: float = splash[2]
+	var rs: float = splash[3]
+	var ra: float = splash[4]
+	var n: int = splash[5]
+	for j in n:
+		var t := j / float(n - 1)
+		var side := sin(PI * (j + 0.5) / n)
+		var s := s0 + rs * (0.55 + 0.45 * float(STROKE_IN[j]))
+		var long := rs * (1.8 + 1.2 * float(STROKE_LONG[j])) * (0.55 + 0.45 * side)
+		var wide := (0.050 + 0.020 * float(STROKE_WIDE[j])) * (0.7 + 0.3 * side)
+		var a := PI * 0.5 - (off + ra * lerpf(-0.9, 0.9, t))
+		var g := _gouge(sp, s, a, long, wide, 0.05 * (t - 0.5), 0.009)
+		b.tri(g[0], g[1], g[2], role(PATCH, which), g[4])
+		b.tri(g[3], g[1], g[2], role(PATCH, which), g[4])
+	for hair: Array in [[0.20, 0.25, 1.0, 0.013], [-0.40, -0.35, 0.8, 0.011], [0.55, -0.10, 0.9, 0.012]]:
+		var g := _gouge(sp, s0 + rs * float(hair[0]), PI * 0.5 - (off + ra * float(hair[1])), float(hair[2]), float(hair[3]), 0.04, 0.015)
+		b.tri(g[0], g[1], g[2], role(PLAIN, which), g[4])
+		b.tri(g[3], g[1], g[2], role(PLAIN, which), g[4])
+
+
+## A scar: a bone line over the hide through `path` ([along, off the ridge]),
+## `wide` at its middle and running out to nothing at both ends.
+static func _scar(b: Cut, sp: Rats.Spine, path: Array, wide: float, ink: Color) -> void:
+	var steps := 8
+	var last := path.size() - 1
+	var centre: Array[Vector3] = []
+	var outs: Array[Vector3] = []
+	for k in steps + 1:
+		var t := float(k) / steps * last
+		var i := mini(int(t), last - 1)
+		var f := t - i
+		var s := lerpf(float(path[i][0]), float(path[i + 1][0]), f)
+		var a := PI * 0.5 - lerpf(float(path[i][1]), float(path[i + 1][1]), f)
+		centre.append(sp.hide(s, a, 0.014))
+		outs.append(sp.out(s, a))
+	var left: Array[Vector3] = []
+	var right: Array[Vector3] = []
+	for k in steps + 1:
+		var along := centre[mini(k + 1, steps)] - centre[maxi(k - 1, 0)]
+		var w := wide * pow(sin(PI * k / steps), 0.7) * (0.8 if k % 3 == 1 else 1.0)
+		var side := outs[k].cross(along).normalized() * w
+		left.append(centre[k] + side)
+		right.append(centre[k] - side)
+	for k in steps:
+		b.quad(left[k], left[k + 1], right[k + 1], right[k], ink, centre[k] - outs[k] * 0.1)
+
+
+static func _head(marks: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
+	var pup := kind.has("pup")
 	var ahead := -sp.frame[9].z
 	for flank: float in [-1.0, 1.0]:
 		# Red eyes, high and wide, looking a little up so they are seen from above.
-		var up := PI * 0.5 - flank * (0.70 if not kind.has("pup") else 0.62)
+		# The one-eyed rat has lost its left; a scar runs down through where it was.
+		var up := PI * 0.5 - flank * (0.70 if not pup else 0.62)
 		var eye := sp.hide(9.3, up, 0.010)
 		var look := (sp.out(9.3, up) + Vector3.UP * 0.5 + ahead * 0.15).normalized()
-		marks.gem(eye, look, float(kind.eye), role(EYE))
+		marks.gem(eye, look, float(kind.eye), role(EYE, -T_ONE_EYE if flank < 0.0 and not pup else 0))
 		_ear(marks, sp, kind, flank)
+	if not pup:
+		_scar(marks, sp, BLIND, 0.030, role(CUT, T_ONE_EYE))
 
 
 ## A round ear standing off the skull and open to the sky: black, with a bone
 ## crescent along its far lip and a slit down to the root, so that the hollow
-## never reads as an eye.
-static func _ear(marks: Block, sp: Rats.Spine, kind: Dictionary, flank: float) -> void:
+## never reads as an eye. A torn ear (never a pup's) has lost a bite from its
+## back lip: those corners are pulled in, and the crescent breaks there.
+static func _ear(marks: Cut, sp: Rats.Spine, kind: Dictionary, flank: float) -> void:
 	var f := sp.frame[8]
 	var r: float = kind.ear
+	var torn := 0 if kind.has("pup") else (T_TORN_L if flank < 0.0 else T_TORN_R)
 	var root := sp.hide(8.2, PI * 0.5 - flank * 0.85, -0.02)
 	var face := (Vector3.UP * 0.92 + f.x * flank * 0.28 + f.z * 0.22).normalized()
 	var out := (f.x * flank * 0.78 + Vector3.UP * 0.20 + f.z * 0.58).normalized()
@@ -227,33 +464,44 @@ static func _ear(marks: Block, sp: Rats.Spine, kind: Dictionary, flank: float) -
 	var across := face.cross(out)
 	var mid := root + out * r * 0.80
 	var n := 10
+	# The bite: from the tip round toward the back (-across on the right ear).
+	var bite := {0: 0.78, (9 if flank > 0.0 else 1): 0.24, (8 if flank > 0.0 else 2): 0.42}
 	var lip: Array[Vector3] = []
+	var bitten: Array[Vector3] = []
 	for k in n:
 		var a := TAU * k / n
 		var ragged := 1.0 - 0.14 * float(k * 7 % 5 == 1) + 0.06 * float(k % 3 == 0)
-		lip.append(mid + (out * (cos(a) + 0.14 * maxf(0.0, cos(a))) + across * sin(a) * 0.86) * r * ragged)
+		var p := mid + (out * (cos(a) + 0.14 * maxf(0.0, cos(a))) + across * sin(a) * 0.86) * r * ragged
+		lip.append(p)
+		bitten.append(mid + (p - mid) * float(bite.get(k, 1.0)) if torn != 0 else p)
 	for k in n:
 		var m := (k + 1) % n
-		marks.tri(mid + face * 0.010, lip[k], lip[m], role(PLAIN), mid - face)
-		marks.tri(mid - face * 0.05, lip[k], lip[m], role(PLAIN), mid + face)
+		marks.pulled(mid + face * 0.010, lip[k], lip[m], mid + face * 0.010, bitten[k], bitten[m], role(PLAIN, 0, torn), mid - face)
+		marks.pulled(mid - face * 0.05, lip[k], lip[m], mid - face * 0.05, bitten[k], bitten[m], role(PLAIN, 0, torn), mid + face)
 	var lift := face * 0.024
 	var arc: Array[Vector3] = []
 	var inner: Array[Vector3] = []
+	var arc2: Array[Vector3] = []
+	var inner2: Array[Vector3] = []
 	for k in 5:
 		var a := lerpf(-1.70, 1.70, k / 4.0) * flank
 		var thick := sin(PI * k / 4.0)
 		var dir := out * cos(a) + across * sin(a) * 0.86
 		arc.append(mid + dir * r * 0.80 + lift)
 		inner.append(mid + dir * r * lerpf(0.78, 0.42, thick) + lift)
+		# The crescent's second corner from the back sits in the bite.
+		var gone := torn != 0 and k == 1
+		arc2.append(mid + dir * r * 0.22 + lift if gone else arc[k])
+		inner2.append(mid + dir * r * 0.22 + lift if gone else inner[k])
 	for k in 4:
-		marks.quad(arc[k], arc[k + 1], inner[k + 1], inner[k], role(HOLLOW), mid - face)
+		marks.pulled_quad(arc[k], arc[k + 1], inner[k + 1], inner[k], arc2[k], arc2[k + 1], inner2[k + 1], inner2[k], role(HOLLOW, 0, torn), mid - face)
 	var foot := mid - out * r * 0.62 + lift
 	var tip := mid + out * r * 0.18 + across * flank * r * 0.10 + lift
 	var side := across * r * 0.075
 	marks.tri(foot + side, foot - side, tip, role(HOLLOW), mid - face)
 
 
-static func _leg(skin: Block, marks: Block, sp: Rats.Spine, kind: Dictionary, flank: float, step: Array, fore: bool) -> void:
+static func _leg(skin: Cut, marks: Cut, sp: Rats.Spine, kind: Dictionary, flank: float, step: Array, fore: bool) -> void:
 	var leg: float = kind.leg
 	var s := 5.3 if fore else 2.2
 	var f := sp.turn_at(s)
@@ -271,8 +519,9 @@ static func _leg(skin: Block, marks: Block, sp: Rats.Spine, kind: Dictionary, fl
 		marks.tri(paw + side, paw - side, paw + dir * toe + Vector3.DOWN * 0.01, role(PLAIN), paw + Vector3.UP * 0.3)
 
 
-## The tail, black and alone.
-static func _tail(b: Block, sp: Rats.Spine, kind: Dictionary, sway: Array) -> void:
+## The tail, black and alone. A bitten one (never a pup's) stops a third of the
+## way: the rings past it are pulled onto that one.
+static func _tail(b: Cut, sp: Rats.Spine, kind: Dictionary, sway: Array) -> void:
 	var long: float = kind.tail
 	var root := sp.at[0] + sp.frame[0].z * 0.01
 	var path: Array[Vector3] = []
@@ -283,11 +532,33 @@ static func _tail(b: Block, sp: Rats.Spine, kind: Dictionary, sway: Array) -> vo
 		var y := maxf(0.035, lerpf(root.y, 0.035, smoothstep(0.0, 0.5, t)) + float(sway[1]) * sin(t * PI))
 		path.append(Vector3(x, y, root.z + long * t * (1.0 - 0.1 * t)))
 		widths.append(lerpf(0.040, 0.007, t) * (1.3 if kind.has("pup") else 1.0))
-	b.tube(path, widths, role(PLAIN), 4)
+	var docked := 0 if kind.has("pup") else T_DOCKED
+	var stump := 2
+	var sides := 4
+	var rings: Array = []
+	for i in path.size():
+		var along := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+		var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := side.cross(along)
+		var ring: Array[Vector3] = []
+		for k in sides:
+			var a := TAU * k / sides
+			ring.append(path[i] + (side * cos(a) + up * sin(a)) * widths[i])
+		rings.append(ring)
+	for i in range(1, path.size()):
+		var was: Array = rings[i - 1]
+		var now: Array = rings[i]
+		var was2: Array = rings[mini(i - 1, stump)] if docked != 0 else was
+		var now2: Array = rings[mini(i, stump)] if docked != 0 else now
+		for k in sides:
+			var n := (k + 1) % sides
+			b.pulled_quad(was[k], now[k], now[n], was[n], was2[k], now2[k], now2[n], was2[n], role(PLAIN, 0, docked), (path[i] + path[i - 1]) * 0.5)
 
 
-## [mesh, pose texture] of one kind, made once. Corners that are the same place
-## in every drawing are one vertex; the texture has a column per vertex.
+## [mesh, pose texture] of one kind, made once. Corners that are the same, with
+## the same tags, in every drawing are one vertex; the texture has a column per
+## vertex. The mesh's UV is (role + 8 * (pull + 128), column), UV2 (families,
+## show + 128).
 static func bake(kind: Dictionary) -> Array:
 	var key := "pup" if kind.has("pup") else "adult"
 	if _baked.has(key):
@@ -295,18 +566,21 @@ static func bake(kind: Dictionary) -> Array:
 	var poses := drawings()
 	var places: Array[PackedVector3Array] = []
 	var normals: Array[PackedVector3Array] = []
-	var roles := PackedFloat32Array()
+	var seconds: Array[PackedVector3Array] = []
+	var tags: Array[Vector4i] = []
 	for p in poses.size():
-		var whole := Block.new()
-		for part: Block in cut(kind, poses[p]):
+		var whole := Cut.new()
+		for part: Cut in cut(kind, poses[p]):
 			whole.points.append_array(part.points)
 			whole.colors.append_array(part.colors)
+			whole.alts.append_array(part.alts)
 		whole.prepare()
 		places.append(whole.points)
 		normals.append(whole._normals)
+		seconds.append(whole.alts)
 		if p == 0:
 			for c: Color in whole.colors:
-				roles.append(roundf(c.r * 8.0))
+				tags.append(Vector4i(roundi(c.r * 8.0), roundi(c.g * 256.0) - 128, roundi(c.b * 256.0) - 128, roundi(c.a * 256.0)))
 	var corners := places[0].size()
 	for p in poses.size():
 		assert(places[p].size() == corners, "every drawing of the Colony's rat has the same triangles")
@@ -314,9 +588,11 @@ static func bake(kind: Dictionary) -> Array:
 	var firsts := PackedInt32Array()
 	var order := PackedInt32Array()
 	for i in corners:
-		var id: Array = [roles[i]]
+		var id: Array = [tags[i]]
 		for p in poses.size():
 			id.append(Vector3i((places[p][i] * 2000.0).round()))
+			if tags[i].z != 0:
+				id.append(Vector3i((seconds[p][i] * 2000.0).round()))
 		var at: int = found.get(id, -1)
 		if at < 0:
 			at = firsts.size()
@@ -325,39 +601,42 @@ static func bake(kind: Dictionary) -> Array:
 		order.append(at)
 	var width := firsts.size()
 	var data := PackedFloat32Array()
-	data.resize(width * poses.size() * 8)
+	data.resize(width * poses.size() * 12)
 	for p in poses.size():
 		for v in width:
 			var i := firsts[v]
-			var at := places[p][i]
-			var n := normals[p][i]
-			var o := (p * 2 * width + v) * 4
-			data[o] = at.x
-			data[o + 1] = at.y
-			data[o + 2] = at.z
-			data[o + 3] = 1.0
-			o += width * 4
-			data[o] = n.x
-			data[o + 1] = n.y
-			data[o + 2] = n.z
-			data[o + 3] = 0.0
-	var image := Image.create_from_data(width, poses.size() * 2, false, Image.FORMAT_RGBAF, data.to_byte_array())
+			var o := (p * 3 * width + v) * 4
+			for row: Vector4 in [_w(places[p][i], 1.0), _w(normals[p][i], 0.0), _w(seconds[p][i], 1.0)]:
+				data[o] = row.x
+				data[o + 1] = row.y
+				data[o + 2] = row.z
+				data[o + 3] = row.w
+				o += width * 4
+	var image := Image.create_from_data(width, poses.size() * 3, false, Image.FORMAT_RGBAF, data.to_byte_array())
 	var texture := ImageTexture.create_from_image(image)
 	var vertices := PackedVector3Array()
 	var rest_normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
 	for v in width:
+		var tag := tags[firsts[v]]
 		vertices.append(places[0][firsts[v]])
 		rest_normals.append(normals[0][firsts[v]])
-		uvs.append(Vector2(roles[firsts[v]], v))
+		uvs.append(Vector2(tag.x + 8 * (tag.z + 128), v))
+		uv2s.append(Vector2(tag.w, tag.y + 128))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = rest_normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
 	arrays[Mesh.ARRAY_INDEX] = order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var out := [mesh, texture]
 	_baked[key] = out
 	return out
+
+
+static func _w(v: Vector3, w: float) -> Vector4:
+	return Vector4(v.x, v.y, v.z, w)
