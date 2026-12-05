@@ -1,16 +1,24 @@
 ## Bottom-centre skill slot for the Lead Rat's Movement ability (Endless).
-## Lives inside HUD._root so it scales with Settings.hud_scale. Displays the
-## ability's woodcut mark, its input prompt (live keyboard/mouse or gamepad),
-## a draining cooldown overlay with the time remaining, and a short red flash
-## when the ability comes off cooldown.
+## Lives inside HUD._root so it scales with Settings.hud_scale. A cut black block
+## (Woodcut "skill_block") with the move on it as a rat in that motion, cut in
+## bone ("skill_<move>"). While it cools the rat goes grey and the bone rises up it
+## from the feet, the whole seconds left printed beside the block; when it is ready
+## again the block prints red on drawings 0, 1 and 3 at twelve a second, the first
+## cut large. The input prompt sits under it in plain words, with no box.
 extends Control
 
-const SLOT_SIZE := 62.0
 const CAP_GAP := 6.0
 const CAP_HEIGHT := 20.0
 const BOTTOM_MARGIN := 18.0
 const READY_FLASH_TIME := 0.42
-const FLASH_RED := Color("#c4432f")
+const BLOCK := Vector2(84, 70)
+const ICON := Vector2(60, 46)
+## HUD units per stamp unit.
+const UNIT := 0.92
+## The rat while its move cools.
+const GREY := Color(0.42, 0.39, 0.36)
+## The ready flash's drawings that print red (twelve a second).
+const RED_BEATS := [0, 1, 3]
 
 var held := ""
 var stamp := ""
@@ -77,8 +85,9 @@ func apply_state(state: Dictionary) -> void:
 		_last_held = next_held
 		_was_cooling = next_cd > 0.0
 		_ready_flash = 0.0
-		if next_stamp != "" and Woodcut.STAMPS.has(next_stamp) and DisplayServer.get_name() != "headless" and is_inside_tree():
-			Woodcut.warm(self, next_stamp, 1.4)
+		if DisplayServer.get_name() != "headless" and is_inside_tree():
+			for key in ["skill_block", "skill_block_red", _icon(next_stamp)]:
+				Woodcut.warm(self, key, UNIT)
 	else:
 		if _was_cooling and next_cd <= 0.0:
 			_ready_flash = READY_FLASH_TIME
@@ -104,64 +113,50 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Screen-space rect (in HUD._root coordinates) of the icon box at bottom centre.
+## Screen-space rect (in HUD._root coordinates) of the block at bottom centre.
 func slot_rect() -> Rect2:
 	var view := size if size.x > 1.0 and size.y > 1.0 else Vector2(1280.0, 720.0)
-	var x := (view.x - SLOT_SIZE) * 0.5
-	var y := view.y - BOTTOM_MARGIN - CAP_HEIGHT - CAP_GAP - SLOT_SIZE
-	return Rect2(Vector2(x, y), Vector2(SLOT_SIZE, SLOT_SIZE))
+	var wide := BLOCK * UNIT
+	var x := (view.x - wide.x) * 0.5
+	var y := view.y - BOTTOM_MARGIN - CAP_HEIGHT - CAP_GAP - wide.y
+	return Rect2(Vector2(x, y), wide)
+
+
+## The rat cut for `print_name` (movement.gd PRINT: "move_<id>"), or the plain rat.
+static func _icon(print_name: String) -> String:
+	var key := "skill_" + print_name.trim_prefix("move_")
+	return key if Woodcut.STAMPS.has(key) else "skill_scurry"
 
 
 func _draw() -> void:
 	if held == "":
 		return
 	var calm := UiKit.reduce_motion()
-	var flash := clampf(_ready_flash / READY_FLASH_TIME, 0.0, 1.0)
-	var punch := 1.0 + (0.09 * flash * flash if not calm else 0.0)
+	# Which drawing of the ready flash this is, twelve a second.
+	var beat := floori((READY_FLASH_TIME - _ready_flash) * 12.0) if _ready_flash > 0.0 else -1
+	var red := active or (beat >= 0 and (beat <= 2 if calm else beat in RED_BEATS))
+	var big := 1.12 if beat == 0 and not calm else 1.0
 	var base_box := slot_rect()
-	var box := Rect2(base_box.get_center() - base_box.size * 0.5 * punch, base_box.size * punch)
+	var s := UNIT * big
+	var at := base_box.get_center() - BLOCK * s * 0.5
+	Woodcut.draw(self, "skill_block_red" if red else "skill_block", at, s)
+	var icon := _icon(stamp)
+	var icon_at := at + (BLOCK - ICON) * 0.5 * s
 	var cooling := cooldown > 0.0
-	var rim_col := Woodcut.BONE_COLOR.lerp(FLASH_RED, flash)
-	if active:
-		rim_col = FLASH_RED
-	# Outer woodcut rim and slot well.
-	draw_rect(box.grow(2.6), rim_col)
-	draw_rect(box, Color("#4a3e33") if cooling else Woodcut.BONE_COLOR)
-	# Movement woodcut mark (stand-in: existing Woodcut.STAMPS["move_*"] or "rat").
-	var icon_name := stamp if Woodcut.STAMPS.has(stamp) else "rat"
-	var icon_sz := Woodcut.size(icon_name)
-	var fit := minf((box.size.x * 0.76) / maxf(1.0, icon_sz.x), (box.size.y * 0.76) / maxf(1.0, icon_sz.y))
-	var icon_at := box.get_center() - icon_sz * fit * 0.5
-	var icon_tint := Color(0.76, 0.72, 0.68, 0.85) if cooling else Color.WHITE
-	Woodcut.draw(self, icon_name, icon_at, fit, icon_tint)
-	# Draining cooldown fill and remaining time.
 	if cooling:
-		var share := cooldown_share()
-		var fill_h := box.size.y * share
-		if fill_h > 0.5:
-			var top_y := box.end.y - fill_h
-			draw_rect(Rect2(Vector2(box.position.x, top_y), Vector2(box.size.x, fill_h)), Color(Woodcut.INK_COLOR, 0.76))
-			draw_line(Vector2(box.position.x, top_y), Vector2(box.end.x, top_y), Color(Woodcut.BONE_COLOR, 0.85), 1.8)
-		var text := "%.1f" % cooldown if cooldown < 1.0 else str(ceili(cooldown))
-		var num_font := UiKit.body_font()
-		var num_size := 22
-		var baseline := box.get_center().y + float(num_size) * 0.34
-		draw_string_outline(num_font, Vector2(box.position.x, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, num_size, 6, Woodcut.INK_COLOR)
-		draw_string(num_font, Vector2(box.position.x, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, num_size, Woodcut.BONE_COLOR)
-	# Inner ink border so the woodcut frame stays crisp over the cooldown fill.
-	draw_rect(box, Woodcut.INK_COLOR, false, 2.2)
-	# Short red ready flash when the ability comes off cooldown.
-	if flash > 0.0:
-		draw_rect(box, Color(FLASH_RED, 0.50 * flash))
-		var expand := 2.6 + (4.0 * (1.0 - flash) if not calm else 0.0)
-		draw_rect(box.grow(expand), Color(FLASH_RED, 0.92 * flash), false, 3.0)
-	# Input prompt badge centred below the slot.
+		# Grey, with the bone rising up it from the feet as it comes back.
+		Woodcut.draw(self, icon, icon_at, s, GREY)
+		Woodcut.draw_below(self, icon, icon_at, ICON.y * cooldown_share(), s)
+		var text := str(maxi(1, ceili(cooldown)))
+		var ns := 0.72
+		Woodcut.number(self, text, Vector2(base_box.end.x + 10.0, base_box.get_center().y - 15.0 * ns), ns)
+	else:
+		Woodcut.draw(self, icon, icon_at, s)
+	# The input prompt under it, plain words on the street.
 	var prompt := UiKit.prompt(action)
 	var cap_font := UiKit.body_font()
-	var cap_size := 13
-	var tw := cap_font.get_string_size(prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, cap_size).x
-	var cap_w := maxf(34.0, tw + 14.0)
-	var cap := Rect2(Vector2(base_box.get_center().x - cap_w * 0.5, base_box.end.y + CAP_GAP), Vector2(cap_w, CAP_HEIGHT))
-	draw_rect(cap.grow(1.5), Woodcut.BONE_COLOR)
-	draw_rect(cap, Woodcut.INK_COLOR)
-	draw_string(cap_font, Vector2(cap.position.x, cap.position.y + CAP_HEIGHT * 0.76), prompt, HORIZONTAL_ALIGNMENT_CENTER, cap_w, cap_size, Woodcut.BONE_COLOR)
+	var cap_size := 14
+	var baseline := base_box.end.y + CAP_GAP + CAP_HEIGHT * 0.72
+	var from := Vector2(base_box.position.x - 40.0, baseline)
+	draw_string_outline(cap_font, from, prompt, HORIZONTAL_ALIGNMENT_CENTER, base_box.size.x + 80.0, cap_size, 5, Woodcut.INK_COLOR)
+	draw_string(cap_font, from, prompt, HORIZONTAL_ALIGNMENT_CENTER, base_box.size.x + 80.0, cap_size, Woodcut.BONE_COLOR)
