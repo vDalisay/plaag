@@ -181,6 +181,14 @@ func _ready() -> void:
 			finds_film.game = game
 			game.add_child.call_deferred(finds_film)
 		return
+	if args.has("--rats-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"rats_film"):
+			get_tree().root.set_meta(&"rats_film", true)
+			var rats_film: Node = preload("res://scripts/modes/endless/rats_film.gd").new()
+			rats_film.game = game
+			game.add_child.call_deferred(rats_film)
+		return
 	if args.has("--nest-acts") and not get_tree().root.has_meta(&"nest_acts"):
 		get_tree().root.set_meta(&"nest_acts", true)
 		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()

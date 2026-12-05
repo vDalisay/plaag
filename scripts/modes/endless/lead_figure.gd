@@ -10,7 +10,8 @@ const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
 const MASK := preload("res://shaders/ink/lead_mask.gdshader")
 const LINE := preload("res://shaders/ink/lead_outline.gdshader")
-const COAT := {"fur": Rats.INK, "cut": Rats.BONE, "girth": 1.04, "long": 1.0, "nicks": 0.75}
+## Cut as the crowned rat of the health mark (rat_meshes.gd, "lead").
+const COAT := {"fur": Rats.INK, "cut": Rats.BONE, "girth": 1.04, "long": 1.0, "nicks": 0.75, "lead": true}
 ## Its length against the rigged model's.
 const SCALE := 1.26
 ## Metres towards the page: over rats and bodies, not over people.
@@ -44,8 +45,14 @@ static func attach(to: Node3D, ink: Node) -> Node3D:
 	var figure := new()
 	figure.name = "Figure"
 	figure.lead = to
-	for pose: Dictionary in Rats.beast_poses() + Moves.LEAD_POSES:
-		var mesh := Rats.rat(ink, pose, COAT, true, true, 0.035, LIFT)
+	var drawings: Array = Rats.beast_poses() + Moves.LEAD_POSES
+	for k in drawings.size():
+		var pose: Dictionary = drawings[k]
+		if k == SNAP:
+			# It shuts on what it bit with its mouth still red.
+			pose = pose.duplicate(true)
+			pose.jaw = 30
+		var mesh := Rats.rat(ink, pose, COAT, true, true, 0.055, LIFT)
 		for surface in mesh.get_surface_count():
 			var m := mesh.surface_get_material(surface) as ShaderMaterial
 			while m:
