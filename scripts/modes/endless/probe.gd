@@ -56,6 +56,11 @@ var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
 var film_every := 0.0
 var film_next := 0.0
+## The first reason the woodcut page stopped printing the street (round.gd
+## page_fault), or "" if it held all Run. Dev: --tab-at=<s> presses Tab then, as a
+## player might, to show that no key takes the page away.
+var page_fault := ""
+var tab_at := -1.0
 var church_start := -1
 var church_film: RefCounted
 var church_retreat: RefCounted
@@ -297,6 +302,8 @@ func _ready() -> void:
 			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
+		if a.begins_with("--tab-at="):
+			tab_at = float(a.trim_prefix("--tab-at="))
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
 		if a.begins_with("--church-start="):
 			church_start = int(a.trim_prefix("--church-start="))
@@ -642,9 +649,21 @@ func _process(delta: float) -> void:
 		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
 			finish()
 			return
+	if tab_at >= 0.0 and d.elapsed >= tab_at:
+		tab_at = -1.0
+		var tab := InputEventKey.new()
+		tab.keycode = KEY_TAB
+		tab.physical_keycode = KEY_TAB
+		tab.pressed = true
+		Input.parse_input_event(tab)
+		print("PAGE_TAB t=%.1f" % d.elapsed)
+	if page_fault == "":
+		page_fault = game.page_fault()
+		if page_fault != "":
+			print("PAGE_FAULT t=%.1f %s" % [d.elapsed, page_fault])
 	if film_every > 0.0 and d.elapsed >= film_next:
 		film_next = maxf(d.elapsed, film_next + film_every)
-		_expose("t%06.2f" % d.elapsed)
+		_expose("t%06.2f" % d.elapsed, true)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
@@ -1144,17 +1163,40 @@ func _film(elapsed: float) -> void:
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
 			_expose("p%05.2f" % plate_shots.pop_front())
 	while film.size() and elapsed >= film[0]:
-		_expose("t%05.1f" % film.pop_front())
+		_expose("t%05.1f" % film.pop_front(), true)
 	if game.awakened_at >= 0.0:
 		while film_awake.size() and elapsed >= game.awakened_at + film_awake[0]:
 			_expose("a%05.1f" % film_awake.pop_front())
 
-func _expose(id: String) -> void:
+func _expose(id: String, measure := false) -> void:
 	await RenderingServer.frame_post_draw
 	var picture := get_viewport().get_texture().get_image()
 	previous = 0
 	var path := OS.get_environment("PLAAG_TEST_ROOT").path_join(id + ".jpg")
 	picture.save_jpg(path, 0.88)
+	if measure:
+		print("PAGE_COLOUR %s drain=%.2f fault=%s %s" % [id, game.ink_drain, game.page_fault(), _street_colours(picture)])
+
+
+## How much of the street (the HUD's margins left out) is printed in colours the
+## four inks do not have: grass green, water blue, wood brown. The drained page
+## leaves next to none; a street seen without its page is full of them.
+static func _street_colours(picture: Image) -> String:
+	var size := picture.get_size()
+	var counts := [0, 0, 0]
+	var total := 0
+	for y in range(int(size.y * 0.14), int(size.y * 0.86), 6):
+		for x in range(int(size.x * 0.12), int(size.x * 0.88), 6):
+			var c := picture.get_pixel(x, y)
+			total += 1
+			if c.g > c.r + 0.12 and c.g > c.b + 0.08:
+				counts[0] += 1
+			elif c.b > c.r + 0.15 and c.b > c.g + 0.05:
+				counts[1] += 1
+			elif c.r > c.g + 0.08 and c.g > c.b + 0.06:
+				counts[2] += 1
+	var share := func(n: int) -> float: return 100.0 * n / maxf(1.0, total)
+	return "green=%.1f%% blue=%.1f%% brown=%.1f%%" % [share.call(counts[0]), share.call(counts[1]), share.call(counts[2])]
 
 func _take_portrait() -> void:
 	await RenderingServer.frame_post_draw
@@ -1234,6 +1276,7 @@ func finish() -> void:
 		"anointed": vigil.anointed, "journeymen": vigil.journeymen, "director": vigil,
 		"elites": game.rites.roster.promoted,
 		"rat_bursts": game.rat_burst.total_bursts,
+		"page_fault": page_fault,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(), "rites": game.rites.taken,
 		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,

@@ -940,6 +940,37 @@ func _use_four_inks() -> void:
 	tree_exiting.connect(EnemyInk.lift.bind(page))
 
 
+## Why the woodcut page is not printing this Round's street, or "" while it is.
+## The page is the whole look: its overlay stays shown, carries this Round's own
+## page material, keeps the four-ink keys on and holds the drain where the dead
+## took it. Only the death plate moves it after that (death_plate.gd).
+func page_fault() -> String:
+	var overlay := get_node_or_null("Camera3D/ParchmentOverlay") as MeshInstance3D
+	if overlay == null:
+		return "no page overlay"
+	if not overlay.is_visible_in_tree():
+		return "page hidden"
+	if _ink_page == null or overlay.material_override != _ink_page:
+		return "page material replaced"
+	if _ink_page.shader == null or not _ink_page.shader.resource_path.ends_with("ink/page.gdshader"):
+		return "page shader replaced"
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and (overlay.layers & cam.cull_mask) == 0:
+		return "page culled"
+	var effect: Variant = _ink_page.get_shader_parameter("effect_mix")
+	if effect != null and float(effect) < 0.999:
+		return "page effect off"
+	if director != null and director.has_ended():
+		return ""
+	var keys: Variant = _ink_page.get_shader_parameter("pal_keys")
+	if keys == null or float(keys) < 0.5:
+		return "four-ink keys off"
+	var mix: Variant = _ink_page.get_shader_parameter("palette_mix")
+	if mix == null or absf(float(mix) - ink_drain) > 0.001:
+		return "drain lost"
+	return ""
+
+
 ## The dead so far, people and Prey together: what drains the colour.
 func deaths() -> int:
 	return (director.dead_count if director != null else 0) + prey.eaten
