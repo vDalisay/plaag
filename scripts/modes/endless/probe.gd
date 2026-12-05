@@ -26,6 +26,10 @@ var from := Vector3.ZERO
 var next_input := 0.0
 var sample_colony := []
 var sample_kills := []
+## Each minute: [Crowd mean, hostile mean, heads sent, Elites, Archer companies,
+## people who left, Vigilance, credits earned, purse, chest, Finds laid so far].
+var town_by_minute := []
+var _town_sum := Vector3.ZERO
 var captures := {}
 var capture_mode := false
 var choice_wait := 0.0
@@ -181,6 +185,17 @@ func _ready() -> void:
 			finds_film.game = game
 			game.add_child.call_deferred(finds_film)
 		return
+	# The Vigilance director: the year tolled (--year-film), its late cards (--director-film).
+	for film_flag: String in ["--year-film", "--director-film"]:
+		if args.has(film_flag):
+			set_process(false)
+			var film_name := film_flag.trim_prefix("--").replace("-", "_")
+			if not get_tree().root.has_meta(film_name):
+				get_tree().root.set_meta(film_name, true)
+				var vigil_film: Node = load("res://scripts/modes/endless/%s.gd" % film_name).new()
+				vigil_film.game = game
+				game.add_child.call_deferred(vigil_film)
+			return
 	if args.has("--nest-acts") and not get_tree().root.has_meta(&"nest_acts"):
 		get_tree().root.set_meta(&"nest_acts", true)
 		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()
@@ -708,6 +723,7 @@ func _process(delta: float) -> void:
 				"weapons_us": game.effects.arms.last_us, "tests": game.effects.arms.tests,
 				"hits": game.effects.arms.hits, "flights": game.effects.arms.flights.size()}
 	previous = now
+	_town_sum += Vector3(game.crowd.count(), game.crowd.hostiles, 1.0)
 	if d.elapsed >= kill_sample:
 		kill_sample = d.elapsed + 0.5
 		kill_log.append(d.dead_count)
@@ -722,6 +738,14 @@ func _process(delta: float) -> void:
 		if OS.get_cmdline_user_args().has("--policy=follow") and sample_colony.size() in [1, 3, 6, 10]:
 			print("STREET_BUILD ", JSON.stringify([sample_colony.size(), game._colony.adult_count, game._colony.pup_count, game.level, game.stacks, game._rat.swallowed, game._rat.bulk]))
 		sample_kills.append(d.dead_count)
+		# The town each minute, for the director against --old-clocks: the
+		# Crowd and its hostiles (means over the minute), and what came.
+		town_by_minute.append([roundi(_town_sum.x / maxf(1.0, _town_sum.z)), roundi(_town_sum.y / maxf(1.0, _town_sum.z)),
+			game.crowd.heads, game.rites.roster.promoted, game.crowd.volleys.archers.mustered, game.crowd.left_count,
+			snappedf(d.vigilance, 0.01), roundi(game.vigil.earned) if game.vigil else 0,
+			roundi(game.vigil.bank) if game.vigil else 0, roundi(game.vigil.chest) if game.vigil else 0,
+			int(game.finds.summary()["dropped"]) if game.finds else 0])
+		_town_sum = Vector3.ZERO
 		fps_by_minute.append(snappedf(minute_frames * 1000.0 / maxf(1.0, minute_ms), 0.1))
 		minute_frames = 0
 		minute_ms = 0.0
@@ -1133,6 +1157,7 @@ func finish() -> void:
 		var perk: PerkDef = game.perks[held]
 		if perk.awake(game.stacks):
 			evolutions.append(perk.evolution)
+	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
 		"lead_health": game._rat.health, "church": game.church.log, "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us,
 		"evolutions": evolutions,
@@ -1145,7 +1170,7 @@ func finish() -> void:
 		"giant_mass": game.effects.arms.giants.mass, "rat_king": game.effects.arms.giants.king,
 		"midnights": game.effects.arms.titan.midnight_count, "stage": game.effects.arms.titan.stage,
 		"longest_chain": game.chain.longest, "chain_tier": game.chain.best_tier, "fury": game.effects.arms.fury,
-		"cumulative_kills_by_minute": sample_kills,
+		"cumulative_kills_by_minute": sample_kills, "town_by_minute": town_by_minute,
 		"peak_kills_second": peak_second, "peak_kills_5s": peak_five / 5.0,
 		"crowd_peak": game.crowd.peak, "bodies": game.crowd.figures.total_bodies if game.crowd.figures else 0, "flung": game.crowd._flung.size(), "crowd_bands": game.crowd.arrivals, "crowd_us": game.crowd.peak_us, "crowd_mean_us": game.crowd.total_us / maxi(1, game.crowd.ticks),
 		"weapons_mean_us": game.effects.arms.total_us / maxi(1, game.effects.arms.ticks),
@@ -1171,6 +1196,10 @@ func finish() -> void:
 		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
 		"motes": {"dropped": game.motes.dropped_count, "collected": game.motes.collected_count, "by_lead": game.motes.collected_by_lead, "by_colony": game.motes.collected_by_colony, "expired": game.motes.expired_count, "merged": game.motes.merged_count},
 		"finds": game.finds.summary(),
+		"vigilance": snappedf(game.director.vigilance, 0.01), "year": RoundDirector.year_of(game.director.step),
+		"old_clocks": game.director.old_clocks, "credits_earned": vigil.credits_earned, "spent": vigil.spent,
+		"anointed": vigil.anointed, "journeymen": vigil.journeymen, "director": vigil,
+		"elites": game.rites.roster.promoted,
 		"rat_bursts": game.rat_burst.total_bursts,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(), "rites": game.rites.taken,

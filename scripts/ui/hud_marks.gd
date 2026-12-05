@@ -14,6 +14,12 @@ const UNIT := 2.0 / 3.0
 const ROW_SHOW := 2.6
 const BIRTH_SHOW := 1.8
 const BELL_SHOW := 6.0
+## The year beside the bell at a toll: it counts up from the last over YEAR_COUNT,
+## holds YEAR_HOLD and fades over YEAR_FADE. "AD 563", plain, nothing round it.
+const YEAR_COUNT := 1.2
+const YEAR_HOLD := 2.0
+const YEAR_FADE := 1.2
+const YEAR_TYPE := 44.0
 const RIBS_SHOW := 3.5
 const FADE := 0.45
 const HEAD := 1.95 * UNIT
@@ -33,6 +39,9 @@ var rows := {}
 var tier := 0
 var _bell_left := 0.0
 var _bell_pop := 0.0
+var _year_from := 0
+var _year_to := 0
+var _year_t := -1.0             # seconds since the toll; under 0 it is not shown
 # The Lead Rat
 var health := 0.0
 var max_health := 0.0
@@ -92,6 +101,13 @@ func ring(pop := true) -> void:
 		_bell_pop = 1.0
 
 
+## A toll of Vigilance: the year counts up from `from` to `to` beside the bell.
+func show_year(from: int, to: int) -> void:
+	_year_from = from
+	_year_to = to
+	_year_t = 0.0
+
+
 func hurt() -> void:
 	_ribs_left = RIBS_SHOW
 	_ribs_pop = 1.0
@@ -129,6 +145,10 @@ func _process(delta: float) -> void:
 	_t += delta
 	_born_left = maxf(0.0, _born_left - delta)
 	_bell_left = maxf(0.0, _bell_left - delta)
+	if _year_t >= 0.0:
+		_year_t += delta
+		if _year_t > YEAR_COUNT + YEAR_HOLD + YEAR_FADE:
+			_year_t = -1.0
 	_adult_pop = maxf(0.0, _adult_pop - delta * 5.0)
 	_bell_pop = maxf(0.0, _bell_pop - delta * 3.0)
 	_ribs_pop = maxf(0.0, _ribs_pop - delta * 3.5)
@@ -163,6 +183,7 @@ func _draw() -> void:
 	_draw_colony()
 	_draw_rows()
 	_draw_bell()
+	_draw_year()
 
 
 func _pop(v: float, amount: float) -> float:
@@ -303,3 +324,22 @@ func _draw_bell() -> void:
 	if _bell_pop > 0.0 and not UiKit.reduce_motion():
 		at.x += sin(floorf(_t * 12.0) * 2.1) * 2.0 * _bell_pop
 	Woodcut.draw(self, "bell_%d" % clampi(tier, 0, 3), at, 1.40 * UNIT * _pop(_bell_pop, 0.25), tint)
+
+
+## The year the toll reached, beside the bell, in the HUD's type: ink, a bone rim.
+func _draw_year() -> void:
+	if _year_t < 0.0:
+		return
+	var k := 1.0 if UiKit.reduce_motion() else clampf(_year_t / YEAR_COUNT, 0.0, 1.0)
+	# The count slows into the new year, a whole year at a time.
+	var year := roundi(lerpf(float(_year_from), float(_year_to), 1.0 - (1.0 - k) * (1.0 - k)))
+	var alpha := clampf(_year_t / 0.3, 0.0, 1.0) * clampf(1.0 - (_year_t - YEAR_COUNT - YEAR_HOLD) / YEAR_FADE, 0.0, 1.0)
+	if alpha <= 0.0:
+		return
+	var bell := _corner() + Vector2(18, 52) * UNIT
+	var baseline := bell + Vector2(Woodcut.size("bell_0").x * 1.40 + 16.0, 36.0) * UNIT
+	var text := "AD %d" % year
+	var font := UiKit.display_font()
+	var size_px := roundi(YEAR_TYPE * UNIT)
+	draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, roundi(9 * UNIT), Color(Woodcut.BONE_COLOR, alpha))
+	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color(Woodcut.INK_COLOR, alpha))

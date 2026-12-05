@@ -154,6 +154,12 @@ func warm(fight: RefCounted) -> void:
 	_of(fight)
 
 
+## An Anointed: its edge in the enemy's ink cut twice as wide. A stand-in until
+## its own mark is drawn (docs/work/modes/endless/director/HANDOVER.md, Art needed).
+func anoint(fight: RefCounted) -> void:
+	_of(fight).block.set_instance_shader_parameter(&"edged", 2.0)
+
+
 func draw(p: Person) -> void:
 	var fight: RefCounted = p.band.company.fight
 	if fight == null:

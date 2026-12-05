@@ -67,12 +67,20 @@ How frightened a townsperson is, based on how many rats are near them. It has th
 _Avoid_: Panic, morale
 
 **Vigilance**:
-How alert and organised the town is during a **Run**. It rises with time in the Run. The higher it is, the more often the strongest townsfolk spawn.
+The one climbing measure of how hard the town fights during a **Run**, shown as the **Year** the Run has reached and tolled by a bell at each rise. It starts in the Dark Ages and passes through the Middle Ages; the higher it is, the more and the stronger the town sends.
 _Avoid_: Alarm, difficulty, threat
+
+**Year**:
+How far through history a **Run** has come, AD 476 at its start and later with each rise of **Vigilance**; the tenth toll reads 1347, the year of the Black Death. It shows beside the bell for a moment at each toll and is the only standing sign of Vigilance.
+_Avoid_: Era, age, level, date
 
 **Exterminator**:
 A boss who comes for the **Colony** every few minutes of a **Run**, at a **Square**, and tries to wipe out the plague. Its Infection must reach 100% to beat it.
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
+
+**Journeyman**:
+A lesser **Exterminator** who walks into an **Endless** street with the **Crowd** late in a **Run**, smaller than his master, with no **Ward**: the Journeyman of the Executioner, of the Piper and so on. He drops a **Trophy** as an **Elite** does, pays no bounty, and gives way when a real Exterminator comes.
+_Avoid_: Mini-boss, apprentice, lesser boss, champion
 
 **Infection**:
 A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it shows as dark ink blotches spreading over them; the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
@@ -182,7 +190,7 @@ A dead cow flung into the street from beyond the walls, by the **Perk** of that 
 _Avoid_: Meteor, cow bomb
 
 **Crowd**:
-The town coming out in numbers during an **Endless** run: more people with every minute, and more again the faster the **Colony** kills. They come in Bands.
+The town coming out in numbers during an **Endless** run: more people as **Vigilance** climbs, and more again the faster the **Colony** kills. They come in Bands.
 _Avoid_: Wave, spawn, mob (a Torch Mob is one kind of Band)
 
 **Band**:
@@ -198,7 +206,7 @@ Arrows a company of **Archers** shoots into an **Endless** street, in patches ma
 _Avoid_: Barrage, arrow rain, bolts
 
 **Archers**:
-A company of hooded bowmen in **Endless** who stand off behind shields or on a roof and shoot **Volleys** on their captain's flag. They draw knives once the **Colony** is among them. More companies come, sooner, the longer the run lasts.
+A company of hooded bowmen in **Endless** who stand off behind shields or on a roof and shoot **Volleys** on their captain's flag. They draw knives once the **Colony** is among them. More companies come, sooner, as **Vigilance** climbs.
 _Avoid_: Garrison, crossbowmen, bowmen
 
 **Trebuchet**:
@@ -312,6 +320,10 @@ An **Exterminator** in **Endless** who lures the **Colony**'s own Adults to danc
 A named person of the **Crowd** in **Endless** with one attack of their own and a **Trophy**: the Butcher, the Leper, the Sexton, the Midwife, the Miller, the Knight, the Houndmaster or the Torchbearer.
 _Avoid_: Miniboss, champion
 
+**Anointed**:
+A much harder **Elite** blessed by **The Church**, who comes only at a high **Vigilance**: it carries two Elites' attacks, using them by turns, takes far longer to sicken and leaves two Trophies' worth when it dies.
+_Avoid_: Champion, blessed elite, tier-2 elite, overloaded
+
 **Ward**:
 The stretch of a fight in **Endless** in which an **Exterminator** or a boss of **The Church** cannot be hurt and sets the player a task. When it ends the boss stands exhausted.
 _Avoid_: Invincibility phase, shield phase, immunity
@@ -341,7 +353,6 @@ Words of the games Plaag no longer has. They stay here so older notes can be rea
 - **District**: one fixed area of the city in the Candle game, with its own Exterminator.
 - **Scroll Map**: the Candle game's map of the Districts between Rounds.
 - **Upgrade Tree**: the Candle game's permanent upgrades; the **Nest** holds lasting upgrades now.
-- **Year**: the Candle game's point in time, which made townsfolk stronger as Districts fell.
 - **Outcry**: the Candle game's alarm bar that summoned the Exterminator.
 - **Decay**: the ageing of the page as the Outcry filled.
 - **Carry-over**: the share of the last Round's Colony the next Round started with.

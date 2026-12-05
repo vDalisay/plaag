@@ -107,15 +107,15 @@ func _physics_process(delta: float) -> void:
 	spawn_one()
 
 
-## Current Vigilance: the RoundDirector's, else one step per minute this
-## spawner has been running.
+## Current Vigilance by whole steps: the RoundDirector's, else one step per
+## minute this spawner has been running.
 func vigilance() -> float:
 	if _director == null or not is_instance_valid(_director):
 		_director = get_tree().get_first_node_in_group("round_director")
 	if _director:
 		var v: Variant = _director.get("vigilance")
 		if v is float:
-			return v
+			return floorf(v)
 	return floorf(_elapsed / 60.0)
 
 
@@ -192,6 +192,9 @@ func _check_exterminator(delta: float) -> void:
 ## Brings in the town's next Exterminator at a Square or a street end out of
 ## the picture. Returns it, or null with two about already or no scene.
 func spawn_exterminator() -> Node3D:
+	# A lesser one (an Endless Journeyman) gives way to the real one.
+	if get_tree().get_node_count_in_group("exterminator") >= 2 and district and district.has_method("make_room_for_exterminator"):
+		district.call("make_room_for_exterminator")
 	if get_tree().get_node_count_in_group("exterminator") >= 2:
 		return null
 	var def: DistrictDef = district.get("district_def") as DistrictDef if district else null

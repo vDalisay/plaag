@@ -27,6 +27,9 @@ var _side := 1.0
 var _under := false
 var _flash := false
 var lift_always := false
+## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd), a
+## stand-in until his own look is drawn.
+var scale_by := 1.0
 
 
 func setup(id: String) -> void:
@@ -86,7 +89,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	_yaw = want if calm else wrapf(_yaw + clampf(wrapf(want - _yaw, -PI, PI), -0.62, 0.62), -PI, PI)
 	var lean := LEAN + (float(now[3]) if now.size() > 3 else 0.0)
 	var turn := Basis(Vector3.RIGHT, -lean) * Basis(Vector3.UP, _yaw + (float(now[4]) if now.size() > 4 else 0.0))
-	var size: Vector3 = Vector3.ONE * float(SIZE[kind])
+	var size: Vector3 = Vector3.ONE * float(SIZE[kind]) * scale_by
 	if hurt and not calm:
 		turn = Basis(Vector3.BACK, 0.10 if tick % 2 else -0.07) * turn
 		size *= Vector3(1.05, 0.94, 1.05)

@@ -8,9 +8,16 @@
 ## Exterminators (group "exterminator") and the terrier (group "terrier") are
 ## never counted in population, Pestilence or Bones. When an Exterminator
 ## emits `beaten`, the director pays EXTERMINATOR_BONES.
-## Vigilance: the difficulty the Spawner reads, one step per minute. It reads
-## as four named tiers (VIGILANCE_TIERS: Calm, Wary, Alarmed, Hunting);
-## `vigilance_tier_changed` fires when the tier changes.
+## Vigilance: the one climbing measure of how hard the town fights, a float that
+## rises one a minute times `pace` (Endless sets it to the Nest's Curse times 1.15
+## for each pilgrimage) and that the Vigilance director, the Spawner, the Crowd,
+## Volleys, Trebuchets and the Lead Rat's wounds read. Each whole unit is a step:
+## `vigilance_step(step, year)` fires as it is reached, and the HUD tolls the bell
+## and shows the year (year_of()). It still reads as four named tiers
+## (VIGILANCE_TIERS: Calm, Wary, Alarmed, Hunting); `vigilance_tier_changed`
+## fires when the tier changes. --old-clocks keeps the old Vigilance (one whole
+## step a minute, no pace) and the old clocks that read the Run's minutes
+## (town_minutes()); --vigilance=N starts the Run at Vigilance N.
 ## `payout(kind, amount, world_pos)` for every currency paid ("pestilence" on a
 ## first infection, "bones" on a death, the Exterminator bounty as one big
 ## "bones" payout at the boss) so the HUD can fly icons to the wallet;
@@ -28,6 +35,8 @@ signal stats_changed
 signal round_ended(reason: String)       # one of Run.config.end_reasons
 signal vigilance_changed(v: float)
 signal vigilance_tier_changed(tier: int)
+## A whole step of Vigilance reached, and the year it stands for (year_of()).
+signal vigilance_step(step: int, year: int)
 ## "pestilence" or "bones"; world_pos is where it was earned.
 signal payout(kind: String, amount: int, world_pos: Vector3)
 signal bite_landed(target: Node3D, chunk: float)
@@ -37,6 +46,12 @@ signal house_fallen(house: Node3D)
 const EXTERMINATOR_BONES := 10
 ## Vigilance tiers: the upper bound of each and its name (the last has none).
 const VIGILANCE_TIERS := [[0.5, "Calm"], [1.0, "Wary"], [2.0, "Alarmed"], [INF, "Hunting"]]
+## Vigilance a minute before `pace`: one step a minute, as the old clock.
+const RATE := 1.0
+## The year at step k is YEAR_START + round(k * YEAR_STEP): AD 476, the fall of
+## Rome, at the start; the tenth toll reads 1347, the Black Death.
+const YEAR_START := 476
+const YEAR_STEP := 87.1
 
 var pestilence := 0     # +1 per townsperson on first infection
 var bones := 0          # +1 per death
@@ -45,9 +60,14 @@ var infected_count := 0 # currently infected (alive)
 var dead_count := 0     # dead anywhere, hidden indoor corpses included
 var end_reason := ""    # set when the Round ends
 var result := {}        # for Run.finish_round(); set when the Round ends
-var vigilance := 0.0    # 0 at the start, one more each minute (uncapped)
+var vigilance := 0.0    # 0 at the start, RATE * pace more each minute (uncapped)
 var elapsed := 0.0      # s of the run played
 var vigilance_tier := 0 # index into VIGILANCE_TIERS
+var step := 0           # whole steps of Vigilance reached (tolled)
+## --old-clocks: the old Vigilance and the old clocks, for comparison.
+var old_clocks := false
+## How much faster than RATE Vigilance climbs (Endless: Curse x pilgrimages).
+var pace := 1.0
 var bites := 0          # Bites landed on counted townsfolk and Exterminators
 var peak_colony := 0    # most Adults + Pups at once
 var pups_born := 0      # Pups born this Round (the Colony's births)
@@ -63,6 +83,10 @@ var _vigilance_sent := -1.0
 var _births_at_start := -1
 var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound signals connected once)
 var _bites_for_spawn := 0
+## Vigilance is _v_from at elapsed _t_from, and climbs at RATE * pace from there,
+## so a change of pace never makes it jump.
+var _v_from := 0.0
+var _t_from := 0.0
 
 
 var config: ModeConfig = preload("res://data/endless/config.tres")
@@ -74,8 +98,14 @@ func _ready() -> void:
 		config = run.config
 	add_to_group("round_director")
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := OS.get_cmdline_user_args()
+	old_clocks = args.has("--old-clocks")
+	for a in args:
+		if a.begins_with("--vigilance="):
+			_v_from = maxf(0.0, float(a.trim_prefix("--vigilance=")))
 	vigilance = vigilance_at(0.0)
 	vigilance_tier = tier_of(vigilance)
+	step = floori(vigilance)
 	get_tree().node_added.connect(_on_node_added)
 	_register_existing.call_deferred()
 
@@ -92,12 +122,37 @@ func _process(delta: float) -> void:
 		if tier != vigilance_tier:
 			vigilance_tier = tier
 			vigilance_tier_changed.emit(tier)
+	while floori(vigilance) > step:
+		step += 1
+		vigilance_step.emit(step, year_of(step))
 	_track_colony()
 
 
-## Vigilance after `t` seconds of the run: one step per whole minute.
+## Vigilance after `t` seconds of the run. --old-clocks: one whole step a minute.
 func vigilance_at(t: float) -> float:
-	return floorf(t / 60.0)
+	if old_clocks:
+		return _v_from + floorf(t / 60.0)
+	return _v_from + maxf(0.0, t - _t_from) / 60.0 * RATE * pace
+
+
+## A new pace from now on (a pilgrimage, the Nest's Curse); Vigilance keeps its value.
+func set_pace(p: float) -> void:
+	if old_clocks or is_equal_approx(p, pace):
+		return
+	_v_from = vigilance_at(elapsed)
+	_t_from = elapsed
+	pace = maxf(0.01, p)
+
+
+## The town's minute: what every clock of the town reads. Vigilance, or under
+## --old-clocks the Run's own minutes, as they were.
+func town_minutes() -> float:
+	return elapsed / 60.0 if old_clocks else vigilance
+
+
+## The year step `k` of Vigilance stands for.
+static func year_of(k: int) -> int:
+	return YEAR_START + roundi(k * YEAR_STEP)
 
 
 ## The VIGILANCE_TIERS index for Vigilance `v`.
@@ -230,6 +285,12 @@ func register_townsperson(t: Node3D) -> void:
 	stats_changed.emit()
 
 
+func _register_id(id: int) -> void:
+	var t := instance_from_id(id) as Node3D
+	if t != null:
+		register_townsperson(t)
+
+
 ## Everyone already in the District, outdoors or indoors (corpses too, so a
 ## late director still counts the dead).
 func _register_existing() -> void:
@@ -282,8 +343,8 @@ func _watch_exterminator(n: Node) -> void:
 
 
 func _on_exterminator_beaten(n: Node = null) -> void:
-	if _ended:
-		return
+	if _ended or (n != null and n.has_meta("journeyman")):
+		return  # a Journeyman pays no bounty
 	bones += EXTERMINATOR_BONES
 	bounty += EXTERMINATOR_BONES
 	stats_changed.emit()
@@ -316,8 +377,9 @@ func _on_lead_rat_died() -> void:
 
 func _on_node_added(n: Node) -> void:
 	if n is Node3D and (n is Townsperson or n is Exterminator or n is Terrier or n.is_in_group("townsfolk") 			or n.is_in_group("indoors")):
-		# Deferred so the node's children (the Infection) are in place.
-		register_townsperson.call_deferred(n)
+		# Deferred so the node's children (the Infection) are in place; by id, as
+		# a node may be freed before then (a Journeyman giving way at once).
+		_register_id.call_deferred(n.get_instance_id())
 	# The Lead Rat joins its group in its own _ready, after node_added: check
 	# later, by id in case the node is gone by then.
 	if n is House:

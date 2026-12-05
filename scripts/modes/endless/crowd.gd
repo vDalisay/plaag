@@ -96,6 +96,7 @@ class Band extends RefCounted:
 	var home := Vector3.ZERO    # where a Market Day stands
 	var host: Node              # that gives its people their places
 	var company: RefCounted     # and what it calls them
+	var price := 0.0            # credits a head the Vigilance director lent, paid back as each goes
 
 
 var scene: Node
@@ -116,6 +117,9 @@ var thickness := 1.0            # Perks that call more of them
 ## The Nest's Curse (nest_upgrades.gd): more of them, and each harder to infect.
 var curse := 1.0
 var arrivals := 0
+var heads := 0                  # people asked for by every Band sent, for the probe
+var _unpaid := ""               # the kind the Vigilance director could not pay for yet
+var left_count := 0             # people who walked out of the street alive
 var best_second := 0
 var peak := 0
 var _last_drawing := -1
@@ -246,7 +250,12 @@ func free_spot(p: Vector3) -> Vector3:
 
 
 func hostile_cap() -> int:
-	return clampi(int(16 + 14.0 * scene.director.elapsed / 60.0), 16, 130)
+	return clampi(int(16 + 14.0 * scene.director.town_minutes()), 16, 130)
+
+
+## The town's minute less the first, which every Band reckons by.
+func _minute() -> float:
+	return maxf(0.0, scene.director.town_minutes() - 1.0)
 
 
 ## Everyone in the street, the Crowd first.
@@ -256,7 +265,7 @@ func count() -> int:
 
 # ------------------------------------------------------------------ who comes
 func wanted() -> int:
-	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
+	var minute := _minute()
 	var i := mini(int(minute), WANT.size() - 2)
 	var base := lerpf(WANT[i], WANT[i + 1], clampf(minute - i, 0.0, 1.0))
 	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness * curse))
@@ -271,12 +280,12 @@ func _direct(delta: float) -> void:
 		best_second = maxi(best_second, dead - _last_dead + _half_before)
 		_half_before = dead - _last_dead
 		_last_dead = dead
-	if scene.director.elapsed >= _next_feast:
+	if scene.director.town_minutes() * 60.0 >= _next_feast:
 		_feast()
 	_next_band -= delta
 	if _next_band > 0.0:
 		return
-	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
+	var minute := _minute()
 	var coming := 0
 	for band in bands:
 		coming += band.waiting
@@ -284,21 +293,49 @@ func _direct(delta: float) -> void:
 	if room < 6 or minute < 0.3:
 		_next_band = 0.5
 		return
-	var kind := _pick_kind(minute)
+	# A Band the purse could not pay for yet is the one asked for again, so a dear
+	# kind is only late, never passed over.
+	var kind := _unpaid if _unpaid != "" else _pick_kind(minute)
+	_unpaid = ""
 	var least: int = KINDS[kind][2]
 	var size := clampi(int(room * dice.randf_range(0.45, 0.8)), mini(least, room), 66)
+	var vigil: Node = scene.vigil
+	if vigil and vigil.on:
+		# The Vigilance director pays for it, or buys up, or it waits.
+		var asked: Array = vigil.ask(kind, size, least)
+		if asked.is_empty():
+			_unpaid = kind
+			_next_band = 0.5
+			return
+		kind = asked[0]
+		size = asked[1]
 	if send(kind, size):
 		_next_band = clampf(6.0 - minute * 0.9 - rate * 0.35, 0.6, 6.0)
+		if vigil and vigil.on:
+			vigil.rides(bands.back())
 	else:
 		_next_band = 0.6
 
 
 ## Once a minute the whole town comes out for something: three streets at once.
+## The Vigilance director pays for it in one lump; it waits a little for the money.
 func _feast() -> void:
-	_next_feast = scene.director.elapsed + dice.randf_range(52.0, 68.0)
-	var minute := maxf(0.0, float(scene.director.elapsed) / 60.0 - 1.0)
+	var vigil: Node = scene.vigil
+	var paid: bool = vigil != null and vigil.on
+	var now: float = scene.director.town_minutes() * 60.0
+	if not paid:
+		_next_feast = now + dice.randf_range(52.0, 68.0)
+	var minute := _minute()
 	var kind := _pick_kind(minute)
 	var each := mini((CAP - people.size()) / 3, int(22 + 7 * minute))
+	if paid:
+		if each >= 8:
+			var afford: int = vigil.feast(kind, each * 3)
+			if afford < 0:
+				_next_feast = now + 1.0
+				return
+			each = afford / 3
+		_next_feast = now + dice.randf_range(52.0, 68.0)
 	if each < 8:
 		return
 	var came := 0
@@ -335,7 +372,7 @@ func new_band(kind: String) -> Band:
 	band.kind = kind
 	band.columns = spec[3]
 	band.speed = spec[4]
-	band.gain = spec[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0)) / curse
+	band.gain = spec[5] / (1.0 + 0.16 * _minute()) / curse
 	band.roles = spec[6]
 	band.prop = spec[7]
 	return band
@@ -378,7 +415,10 @@ func send(kind: String, size: int) -> bool:
 		if band.route.size():
 			band.heading = (band.route[0] - best).normalized()
 	bands.append(band)
+	if scene.vigil:
+		scene.vigil.charge(band)
 	arrivals += 1
+	heads += size
 	_last_kind = kind
 	if not seen.has(kind) and ARRIVALS.has(kind):
 		seen[kind] = scene.director.elapsed
@@ -417,6 +457,7 @@ func _fill(delta: float) -> void:
 					band.gap = 1.25 / band.speed
 					break
 		if band.waiting > 0 and (band.late > 6.0 or not in_sight(band.home, KEEP_AHEAD + 8.0)):
+			_repay(band, band.waiting)  # who never came costs nothing
 			band.waiting = 0
 
 
@@ -527,7 +568,7 @@ func _guard(boss: Node3D) -> void:
 	band.kind = "retinue"
 	band.columns = 1
 	band.speed = RETINUE_SPEC[4]
-	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * maxf(0.0, scene.director.elapsed / 60.0 - 1.0)) / curse
+	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * _minute()) / curse
 	band.roles = RETINUE_SPEC[6]
 	band.boss = boss
 	band.waiting = RETINUE
@@ -576,7 +617,15 @@ func leave(p: Person) -> void:
 		return
 	if p.infection.is_infected():
 		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
+	left_count += 1
 	_send_off(p)
+
+
+## What the Vigilance director lent for `n` of `band` comes back to it.
+func _repay(band: RefCounted, n: int) -> void:
+	var price: float = band.price
+	if price > 0.0 and n > 0 and scene.vigil:
+		scene.vigil.repay(price * n)
 
 
 func _send_off(p: Person) -> void:
@@ -585,6 +634,7 @@ func _send_off(p: Person) -> void:
 	p.blind_left = 0.0
 	p.dropped_prop = ""
 	p.band.living -= 1
+	_repay(p.band, 1)
 	p.remove_from_group("townsfolk")
 	_bitten.erase(p)
 	p.infection.set_physics_process(false)
@@ -614,6 +664,7 @@ func forget_hidden(p: Person) -> void:
 	if p.infection.is_infected():
 		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
 	p.band.living -= 1
+	_repay(p.band, 1)
 	_idle.append(p)
 
 
@@ -923,7 +974,7 @@ func begin_swing(p: Person, at: Vector3) -> bool:
 
 
 func late() -> float:
-	return clampf(scene.director.elapsed / 60.0 - LATE, 0.0, 8.0)
+	return clampf(scene.director.town_minutes() - LATE, 0.0, 8.0)
 
 
 func begin_strike(p: Person) -> void:

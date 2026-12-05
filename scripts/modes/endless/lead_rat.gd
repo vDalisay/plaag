@@ -134,7 +134,8 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 		_invulnerable_left = invulnerable_time
 		return
 	var director := get_tree().get_first_node_in_group("round_director") as RoundDirector
-	var pressure := clampf(director.vigilance - 4, 0, 12) if director else 0.0
+	# Wounds deepen by whole steps of Vigilance, past the fourth.
+	var pressure := clampf(floorf(director.vigilance) - 4, 0, 12) if director else 0.0
 	wound_origin = origin
 	wound_cause = cause
 	combat()

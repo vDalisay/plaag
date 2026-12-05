@@ -9,6 +9,7 @@ const CutFigures := preload("res://scripts/modes/endless/archer_figures.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const STREET := 11              # in a company: two ranks of five and the captain
 const ROOF := 6
+const MOST := 5                 # companies standing at once
 const COLUMNS := 5
 const FILE := 1.62              # between neighbours
 const REACH := 45.0             # they shoot this far
@@ -82,14 +83,14 @@ func standing() -> int:
 func step(delta: float) -> void:
 	var minute: float = crowd.volleys.minute()
 	_next -= delta
-	var missing := wanted(minute) - standing()
+	# The Vigilance director buys companies (call()); the minute table is the old clock's.
+	var missing: int = wanted(minute) - standing() if crowd.scene.director.old_clocks else 0
 	if missing > 0 and _next <= 0.0 and not get_tree().has_group("archangel"):
 		# Late ones come two at a time, from two sides.
 		var pair := 2 if missing > 1 and minute > 5.0 else 1
 		var came := 0
 		for k in pair:
-			var roof := _dice.randf() < clampf((minute - 4.2) * 0.25, 0.0, 0.45)
-			if roof and muster_roof() or muster():
+			if _call(minute):
 				came += 1
 		_next = 2.5 if came else 0.6
 	_look_left -= delta
@@ -107,6 +108,24 @@ func step(delta: float) -> void:
 		s.t += delta
 		if s.down and s.t > FLAT_TIME:
 			_shields.remove_at(i)
+
+
+## A company onto a roof or into a street end, as the minute has it.
+func _call(minute: float) -> bool:
+	var roof := _dice.randf() < clampf((minute - 4.2) * 0.25, 0.0, 0.45)
+	return roof and muster_roof() or muster()
+
+
+## Whether a company may be called now (the Vigilance director's card).
+func ready_for_more() -> bool:
+	return _next <= 0.0 and standing() < MOST and not get_tree().has_group("archangel")
+
+
+## The Vigilance director calls a company; false when none could come.
+func call_company() -> bool:
+	var came := _call(crowd.volleys.minute())
+	_next = 2.5 if came else 0.6
+	return came
 
 
 ## How long the street is quiet once a company is gone.

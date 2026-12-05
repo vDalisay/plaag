@@ -30,10 +30,10 @@ static func resident(person: Node3D, inf: InfectionComponent) -> void:
 	if not person.always_fight and (not person.def.weapon or person.def.weapon.kind not in [&"torch", &"club", &"fork"]):
 		return
 	var director := person.get_tree().get_first_node_in_group("round_director") as RoundDirector
-	if director and director.elapsed < SOFT and not person.always_fight:
+	if director and director.town_minutes() * 60.0 < SOFT and not person.always_fight:
 		return  # A lone Lead Rat has to be able to win its first fights.
 	if director:
-		inf.gain_multiplier /= 1.0 + 0.16 * maxf(0.0, director.elapsed / 60.0 - 1.0)
+		inf.gain_multiplier /= 1.0 + 0.16 * maxf(0.0, director.town_minutes() - 1.0)
 	equip(inf, person.always_fight)
 	if person.always_fight:
 		person.add_to_group("plated_residents")
