@@ -51,6 +51,8 @@ const LINE_WAIT := 0.4
 const CHAR_RATE := 20.0
 const REVEAL_MIN := 0.65
 const REVEAL_MAX := 1.90
+## How much a heavy letter is thickened (an outline in its own red, no halo).
+const HEAVY_WEIGHT := 3
 ## Posed 12-FPS shiver offsets for heavy (*marked*) letters; never tweened.
 const SHIVER: Array[Vector2] = [
 	Vector2(-1.0, -0.5), Vector2(0.5, 1.0), Vector2(1.0, -1.0), Vector2(-0.5, 0.5),
@@ -83,8 +85,10 @@ const CROWN7_FALL := [0.85, 0.6]         # starts (once the plate is up), lasts 
 const STONE7 := Vector2(-34, 546)
 const STONE7_FLY := 0.55
 const STONE7_G := 1500.0
-## The rat's head in plate 7: [from second, head, turn in degrees].
-const RAT7_POSES := [[0.0, "p7_head_shut", -2.0], [2.05, "p7_head_shut", 14.0], [2.9, "p7_head_bite", 4.0], [3.65, "p7_head_gulp", -12.0]]
+## The Lead Rat in plate 7, one print a drawing (story.py, lead.py): [from second, drawing].
+## Watching the crown fall, looking down at the stone, biting it up, gulping it. The
+## first two breathe ("b").
+const RAT7_POSES := [[0.0, 0], [2.05, 1], [2.9, 2], [3.65, 3]]
 const RIDGE8 := 500.0
 const RAT8 := Vector2(-40, 512)
 const RAT8_S := 1.62
@@ -92,13 +96,9 @@ const RAT8_S := 1.62
 const RATS8 := [[-226.0, 0.62, false, 1.2], [-150.0, 0.78, false, 1.45], [150.0, 0.72, true, 1.3], [232.0, 0.6, true, 1.65],
 	[78.0, 0.55, true, 1.85], [-300.0, 0.5, false, 2.0]]
 const PEER_FEET := Vector2(52, 96)
-## The rat rising: [from second, body, head, head's turn].
-const RAT8_POSES := [[0.0, "p8_sit", "p8_head", 12.0], [1.0, "p8_sit", "p8_head", -6.0], [1.6, "p8_rise0", "p8_head", -16.0],
-	[2.2, "p8_rise1", "p8_head_open", -26.0]]
-const LEAD_NECK := Vector2(62, 26)
+## The rat rising, one print a drawing: [from second, drawing].
+const RAT8_POSES := [[0.0, "p8_rat0"], [1.0, "p8_rat1"], [1.6, "p8_rat2"], [2.2, "p8_rat3"]]
 const LEAD_FEET := Vector2(52, 120)
-const HEAD_PIVOT := Vector2(10, 62)
-const HEAD_S := 0.82
 
 var plate := -1
 var reduced := false
@@ -194,11 +194,11 @@ func _pieces(n: int) -> Array:
 			return [["p6_dawn", 1.0], ["p6_crow0", 1.0], ["p6_crow1", 1.0], ["p6_crow2", 1.0]]
 		6:
 			return [["p7_ground", 1.0], ["p7_near", 1.0], ["p7_crown", 1.0], ["p7_crown_bare", 1.0], ["p7_stone_fly", 1.0],
-				["p7_stone", 1.4], ["p7_body0", RAT7_S], ["p7_body1", RAT7_S], ["p7_head_shut", RAT7_S * HEAD_S],
-				["p7_head_bite", RAT7_S * HEAD_S], ["p7_head_gulp", RAT7_S * HEAD_S]]
+				["p7_stone", 1.4], ["p7_rat0", RAT7_S], ["p7_rat0b", RAT7_S], ["p7_rat1", RAT7_S], ["p7_rat1b", RAT7_S],
+				["p7_rat2", RAT7_S], ["p7_rat3", RAT7_S]]
 		_:
-			return [["p8_moon", 1.0], ["p8_ridge", 1.0], ["p8_kin", 0.78], ["p8_sit", RAT8_S], ["p8_rise0", RAT8_S],
-				["p8_rise1", RAT8_S], ["p8_head", RAT8_S * HEAD_S], ["p8_head_open", RAT8_S * HEAD_S]]
+			return [["p8_moon", 1.0], ["p8_ridge", 1.0], ["p8_kin", 0.78], ["p8_rat0", RAT8_S], ["p8_rat1", RAT8_S],
+				["p8_rat2", RAT8_S], ["p8_rat3", RAT8_S]]
 
 
 func _bake(n: int) -> void:
@@ -591,6 +591,8 @@ func _draw_line(font: Font) -> void:
 				var ch := plain.substr(ci, 1)
 				var x := start_x + (font.get_string_size(plain.substr(0, ci), HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE).x if ci > 0 else 0.0)
 				var off := Vector2.ZERO if reduced else SHIVER[posmod(step + (global_ci + ci) * 3 + plate * 5, SHIVER.size())]
+				# heavy: the letter thickened in its own red, so the dark red holds on the black
+				page.draw_string_outline(font, Vector2(x, base_y) + off, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE, HEAVY_WEIGHT, red)
 				page.draw_string(font, Vector2(x, base_y) + off, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE, red)
 				ci += 1
 			else:
@@ -610,11 +612,7 @@ func _draw_hold() -> void:
 	var cuts := 1 + mini(2, int(_held / SKIP_HOLD * 3.0))
 	var x := half - 70.0
 	var y := LINE_Y - 18.0
-	for j in cuts:
-		var a := Vector2(x + j * 7.0, y + j * 1.5)
-		var b := a + Vector2(14.0, 19.0)
-		var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
-		mark.draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)
+	MenuArt.claw(mark, Vector2(x, y), cuts)
 
 
 func _boil(n: int) -> int:
@@ -695,21 +693,17 @@ func _draw_fall() -> void:
 	_put("p7_near", Vector2(0.0, CROWN7.y))
 	if stone_fly:
 		_put("p7_stone_fly", stone_at, 1.0, stone_turn)
-	var body := "p7_body1" if not reduced and (step / 7) % 2 == 1 else "p7_body0"
-	_put(body, RAT7, RAT7_S, 0.0, false, LEAD_FEET)
 	var pose: Array = RAT7_POSES[0]
 	for p: Array in RAT7_POSES:
 		if t >= float(p[0]):
 			pose = p
 	if reduced and t < float(RAT7_POSES[1][0]):
 		pose = RAT7_POSES[1]
-	var neck := RAT7 + (LEAD_NECK - LEAD_FEET) * RAT7_S
-	var turn := float(pose[2])
-	if not reduced:
-		turn += [0.0, 1.0, 0.0, -1.0][(step / 3) % 4]
-	if pose[1] == "p7_head_shut" and landed >= STONE7_FLY:
+	var drawing := int(pose[1])
+	var breath := not reduced and (step / 7) % 2 == 1 and drawing < 2
+	_put("p7_rat%d%s" % [drawing, "b" if breath else ""], RAT7, RAT7_S, 0.0, false, LEAD_FEET)
+	if drawing < 2 and landed >= STONE7_FLY:
 		_put("p7_stone", STONE7, 1.4)
-	_put(pose[1], neck, RAT7_S * HEAD_S, turn, false, HEAD_PIVOT)
 
 
 func _ridge8(x: float) -> float:
@@ -732,6 +726,4 @@ func _draw_rise() -> void:
 		for p: Array in RAT8_POSES:
 			if t >= float(p[0]):
 				pose = p
-	var neck: Vector2 = RAT8 + (StoryCuts.NECK[pose[1]] - LEAD_FEET) * RAT8_S
 	_put(pose[1], RAT8, RAT8_S, 0.0, false, LEAD_FEET)
-	_put(pose[2], neck, RAT8_S * HEAD_S, float(pose[3]), false, HEAD_PIVOT)

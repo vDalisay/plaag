@@ -37,10 +37,7 @@ const BELL_SWING := 11.0
 const BELL_TIE := Vector2(26.0, -2.8)
 const BELL_ROPE := 104.0
 const LEAD_S := 1.42
-const HEAD_S := 0.82
-const LEAD_NECK := Vector2(62, 26)
 const LEAD_FEET := Vector2(52, 120)
-const HEAD_PIVOT := Vector2(10, 62)
 ## The heap's drawings, in the atlas's order; each at the four dims.
 const HEAP := ["climb0", "climb1", "climb2", "climb3", "peer", "snarl", "glare", "eyes_half", "eyes_open"]
 const PEER := 4
@@ -54,7 +51,10 @@ const FRONT := [["snarl", -0.22, 706.0, 1.05, -8.0, 2], ["glare", 0.30, 712.0, 1
 ## The ridge: (fraction of the way, y) left of the peak and right of it.
 const LEFT := [[0.0, 676.0], [0.1, 660.0], [0.28, 632.0], [0.42, 600.0], [0.56, 558.0], [0.68, 514.0], [0.78, 476.0], [0.87, 448.0], [0.95, 430.0], [1.0, PEAK_Y]]
 const RIGHT := [[0.06, 425.0], [0.18, 437.0], [0.34, 452.0], [0.55, 468.0], [0.8, 486.0], [1.0, 496.0]]
-const HEAD_TURNS := [-6.0, -11.0, -16.0, -21.0]
+## The Lead Rat is one print a drawing (menus.py, lead.py): his head turned toward each
+## menu word in turn (lead_0 .. lead_3, at -6, -11, -16 and -21 degrees), each at rest,
+## breathing ("b") and hissing ("h").
+const LEAD_TURNS := 4
 ## A climber's shuffle forward and its rock, by drawing.
 const GO := [0.0, 4.0, 8.0, 3.0]
 const ROCK := [0.0, -3.0, 2.0, -1.0]
@@ -103,7 +103,7 @@ var _tree: Node2D
 var _pile: Node2D
 var _lead: Node2D
 var _fade := 0.0
-var _head_turn: float = HEAD_TURNS[0]
+var _lead_turn := 0
 var _hiss_until := -1
 var _rng := RandomNumberGenerator.new()
 var _baking := false
@@ -199,11 +199,11 @@ func _bake() -> void:
 		["bell_open", "bell_open", ps * BELL_S * 1.5, 0, true],
 		["tree", "tree", ps * 1.0, 0, true],
 		["king", "king", ps * KING_S * 1.2, 0, true],
-		["lead_body", "lead_body", ps * LEAD_S * 1.4, 0, true],
-		["lead_body2", "lead_body2", ps * LEAD_S * 1.4, 0, true],
-		["lead_head", "lead_head", ps * LEAD_S * HEAD_S * 1.4, 0, true],
-		["lead_head_open", "lead_head_open", ps * LEAD_S * HEAD_S * 1.4, 0, true],
 	]
+	for k in LEAD_TURNS:
+		for sfx in ["", "b", "h"]:
+			var n := "lead_%d%s" % [k, sfx]
+			jobs.append([n, n, ps * LEAD_S * 1.15, 0, true])
 	for n in ["crow_perch0", "crow_perch1"]:
 		jobs.append([n, n, ps * CROW_S * 1.4, 0, true])
 	for k in 4:
@@ -411,7 +411,7 @@ func _set_fade(v: float) -> void:
 
 ## Turns the pile toward the menu entry `index` standing at page point `at`.
 func look(index: int, at: Vector2) -> void:
-	_head_turn = HEAD_TURNS[clampi(index, 0, HEAD_TURNS.size() - 1)]
+	_lead_turn = clampi(index, 0, LEAD_TURNS - 1)
 	_hiss_until = step + (0 if reduced else 2)
 	var salt := index * 131 + step
 	for i in _x.size():
@@ -676,18 +676,13 @@ func _draw_lead() -> void:
 	if not ready_art:
 		return
 	var feet := Vector2(peak.x, peak.y + 4.0 + _heave(peak.x, 1.0))
-	var body := "lead_body2" if not reduced and (step / 7) % 2 == 1 else "lead_body"
-	var bb := MenuArt.box(body)
+	var sfx := ""
+	if step < _hiss_until:
+		sfx = "h"
+	elif not reduced and (step / 7) % 2 == 1:
+		sfx = "b"
+	var lead := "lead_%d%s" % [_lead_turn, sfx]
+	var bb := MenuArt.box(lead)
 	_lead.draw_set_transform(feet, 0.0, Vector2(-LEAD_S, LEAD_S))
-	_lead.draw_texture_rect(_tex[body], Rect2(bb.position - LEAD_FEET, bb.size), false)
-	var neck := feet + Vector2(-(LEAD_NECK.x - LEAD_FEET.x), LEAD_NECK.y - LEAD_FEET.y) * LEAD_S
-	var open := step < _hiss_until
-	var head := "lead_head_open" if open else "lead_head"
-	var hb := MenuArt.box(head)
-	var turn := _head_turn
-	if not reduced:
-		turn += [0.0, 1.0, 0.0, -1.0][(step / 3) % 4]
-	var hs := LEAD_S * HEAD_S
-	_lead.draw_set_transform(neck, deg_to_rad(turn), Vector2(-hs, hs))
-	_lead.draw_texture_rect(_tex[head], Rect2(hb.position - HEAD_PIVOT, hb.size), false)
+	_lead.draw_texture_rect(_tex[lead], Rect2(bb.position - LEAD_FEET, bb.size), false)
 	_lead.draw_set_transform(Vector2.ZERO)

@@ -68,6 +68,62 @@ static func image(piece: String, px: float, dim := 0, mips := true) -> Image:
 	return img
 
 
+## The red claw at the word in focus (the title's, the ESC menu's, the Settings page's):
+## `cuts` hooked gouges side by side, each bowing out and hooking at its foot, fat a
+## third of the way down and tapering to nothing at both ends, the middle one longest.
+## `at` is where the first starts, above and left of the word.
+static func claw(ci: CanvasItem, at: Vector2, cuts: int, colour := RED_COLOR, s := 1.0) -> void:
+	for j in cuts:
+		var a := at + Vector2(j * 7.4, j * 1.2) * s
+		var d := Vector2(14.0, 19.0) * float([1.0, 1.14, 0.88][j % 3]) * s
+		var wide: float = [2.9, 2.6, 2.2][j % 3] * s
+		var n := d.normalized().orthogonal()
+		var front := PackedVector2Array()
+		var back := PackedVector2Array()
+		for i in 9:
+			var u := i / 8.0
+			var p := a + d * u + n * (sin(u * PI) * 1.9 - u * u * u * 3.2) * s
+			var w := wide * sin(PI * pow(u, 0.7))
+			if i == 0 or i == 8:
+				front.append(p)
+				continue
+			front.append(p + n * w * 0.62)
+			back.append(p - n * w * 0.38)
+		back.reverse()
+		front.append_array(back)
+		ci.draw_colored_polygon(front, colour)
+
+
+## A red gash under an armed word: cut in fat at its left, ragged underneath, running
+## out to nothing past the word's end.
+static func gash(ci: CanvasItem, from: Vector2, to: Vector2, wide: float, colour := RED_COLOR) -> void:
+	var d := to - from
+	var n := d.normalized().orthogonal()
+	var top := PackedVector2Array()
+	var under := PackedVector2Array()
+	var steps := 14
+	for i in steps + 1:
+		var u := float(i) / float(steps)
+		var p := from + d * u + n * sin(u * 2.6) * wide * 0.3
+		var w := wide * minf(1.0, u * 7.0) * pow(1.0 - u, 0.8)
+		if i == steps:
+			top.append(p)
+			continue
+		top.append(p + n * w * 0.35)
+		if i > 0:
+			under.append(p - n * w * (0.65 + 0.3 * float(posmod(i * 7 + 3, 5)) / 4.0))
+	under.reverse()
+	top.append_array(under)
+	ci.draw_colored_polygon(top, colour)
+
+
+## A small red nick under something in focus inside a row (a swatch, a field, a strip):
+## a hooked wedge, `w` wide, its point at `at`.
+static func nick(ci: CanvasItem, at: Vector2, w: float, colour := RED_COLOR) -> void:
+	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-w * 0.5, -3.6), at + Vector2(w * 0.05, -4.4), at + Vector2(w * 0.5, -3.0),
+		at + Vector2(w * 0.12, -1.6), at + Vector2(-w * 0.04, 1.2), at + Vector2(-w * 0.16, -1.8)]), colour)
+
+
 ## Prints a list of jobs [key, piece, px, dim, mips] on the worker pool and calls
 ## `done` on the main thread with {key: ImageTexture}, one upload a frame so no
 ## frame holds long. Returns at once.

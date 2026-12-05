@@ -170,6 +170,8 @@ const GLYPHS := {
 	"9": [20.0, "M5 30 L2 27 Q12 22 14 15 Q9 20 4 17 Q-1 13 2 5 Q6 -1 13 0 Q20 2 20 11 Q19 23 5 30Z M14 10 Q14 4 10 4 Q6 5 6 10 Q8 14 12 13Z"],
 	"/": [13.0, "M9 -1 L13 -2 4 31 0 32 Z"],
 	"+": [18.0, "M7 6 L11 5 11 13 18 12 17 16 11 17 10 24 6 25 7 17 0 18 0 14 7 13 Z"],
+	":": [8.0, "M1 9 L6 8 7 13 2 14Z M0 22 L5 21 6 26 1 27Z"],
+	"%": [25.0, "M18 -1 L22 -1 6 31 2 31Z M5 1 Q10 0 10.5 6.5 Q10 13 5 13 Q0 12.5 0 6.5 Q0.5 1 5 1Z M5.4 4 Q3.2 4 3.2 7 Q3.4 10 5.2 10 Q7.4 9.6 7.2 6.6 Q7 4 5.4 4Z M20 17 Q25 17 25 23.5 Q24.6 30 19.6 30 Q14.6 29.6 14.8 23.4 Q15.2 17 20 17Z M20 20 Q17.8 20 17.8 23.4 Q18 27 19.8 27 Q22 26.6 21.8 23.4 Q21.8 20 20 20Z"],
 }
 const TRACKING := 4.1
 
@@ -195,6 +197,20 @@ static func number(ci: CanvasItem, text: String, at: Vector2, s := 1.0, modulate
 			continue
 		var g: Array = GLYPHS[ch]
 		_blit(ci, "#%s%s" % [ch, fill], Vector2(g[0], 30), [[g[1], fill, 2.3]], at + Vector2(x, 0), s, modulate)
+		x += (g[0] + TRACKING) * s
+	return maxf(0.0, x - TRACKING * s)
+
+
+## Digits (and : % / +) with no rim of their own, for figures on the black page: their
+## cap top at `at`, filled `fill`; returns the width drawn.
+static func plain(ci: CanvasItem, text: String, at: Vector2, s := 1.0, fill := BONE, modulate := Color.WHITE) -> float:
+	var x := 0.0
+	for ch in text:
+		if not GLYPHS.has(ch):
+			x += 10.0 * s
+			continue
+		var g: Array = GLYPHS[ch]
+		_blit(ci, "#%s%s plain" % [ch, fill], Vector2(g[0], 30), [[g[1], fill, 0.0]], at + Vector2(x, 0), s, modulate)
 		x += (g[0] + TRACKING) * s
 	return maxf(0.0, x - TRACKING * s)
 

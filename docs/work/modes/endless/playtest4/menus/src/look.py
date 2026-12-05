@@ -10,7 +10,6 @@ from menus import *
 
 COL = {'k': (25, 21, 18), 'b': (255, 241, 207), 'r': (152, 41, 31), 'y': (224, 169, 44), 'd': (43, 36, 30), 'g': (107, 97, 87), 'h': (255, 241, 207)}
 DIMS = [(255, 241, 207), (168, 151, 122), (74, 62, 51), (43, 36, 31)]
-HEAD_TURN = -10
 _cache = {}
 
 
@@ -63,8 +62,7 @@ def sheet(out, names):
 # ------------------------------------------------------------------ the title, as title.gd lays it out
 PEAK_DX = 44.0
 PEAK_Y = 404.0
-LEAD_S = 1.7
-HEAD_S = 0.78
+LEAD_S = 1.42
 
 
 def FRONT(half):
@@ -163,10 +161,7 @@ def title(out, Wpx=1920, Hpx=1080):
     # the Lead Rat on the top, looking at the menu
     ls = LEAD_S
     fx, fy = peak[0], peak[1] + 4
-    put('lead_body', fx, fy, ls, 0, True, 0, anchor=LEAD_FEET)
-    nx = fx - (LEAD_NECK[0] - LEAD_FEET[0]) * ls
-    ny = fy - (LEAD_FEET[1] - LEAD_NECK[1]) * ls
-    put('lead_head', nx, ny, ls * HEAD_S, HEAD_TURN, True, 0, anchor=(10, 62))
+    put('lead_0', fx, fy, ls, 0, True, 0, anchor=LEAD_FEET)
     font = None
     try:
         from PIL import ImageFont

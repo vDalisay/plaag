@@ -245,7 +245,13 @@ func _esc() -> void:
 	await _expose("esc_11_rest_b")
 	await _wait(0.6)
 	await _expose("esc_12_rest_c")
+	# each item in focus, unarmed
+	menu._buttons[3].grab_focus()
+	await _wait(0.35)
+	await _expose("esc_16_focus_quit")
 	menu._buttons[2].grab_focus()
+	await _wait(0.35)
+	await _expose("esc_15_focus_endrun")
 	menu._buttons[2].pressed.emit()
 	await _wait(0.3)
 	await _expose("esc_13_armed")
@@ -279,6 +285,8 @@ func _esc() -> void:
 	await _expose("esc_50_settings")
 	var panel: Node = menu._settings_panel
 	_say("Settings opens over the frozen street", panel != null and panel != menu and is_instance_valid(panel) and tree.paused)
+	if panel != null and panel != menu and is_instance_valid(panel):
+		await _film_settings(panel, "esc_5")
 	if panel != null and panel.has_method("close"):
 		panel.call("close")
 	await _film_swarm("esc_60_settings_close")
@@ -295,6 +303,47 @@ func _esc() -> void:
 	await _wait(0.6)
 	await _expose("esc_80_title")
 	_say("Quit goes back to the title", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == TITLE and not tree.paused)
+
+
+## Each part of the Settings page in focus (a slider, a toggle, the pigments, Back, a
+## Palette swatch, its hex field, a strip, Reset), then the colour picker open on the
+## Red row with each of its two fields in focus. Nothing is changed.
+func _film_settings(panel: Node, prefix: String) -> void:
+	var controls: Dictionary = panel._controls
+	var inks: Array = (panel._inks as Dictionary).values()
+	var shots: Array = [
+		["1_slider", controls.get("hud_scale")],
+		["2_toggle", controls.get("damage_numbers")],
+		["3_inks", inks[1] if inks.size() > 1 else null],
+		["4_back", panel._back],
+		["5_swatch", panel._pal_swatches.get("palette_ink")],
+		["6_hex", panel._pal_hexes.get("palette_bone")],
+		["7_strip", (panel._pal_sliders.get("palette_red", []) as Array)[1] if panel._pal_sliders.has("palette_red") else null],
+		["8_reset", panel._reset],
+	]
+	for s: Array in shots:
+		var c: Control = s[1]
+		if c == null or not is_instance_valid(c):
+			_say("Settings has its %s" % s[0], false)
+			continue
+		c.grab_focus()
+		await _wait(0.35)
+		await _expose("%s%s_settings" % [prefix, s[0]])
+	var swatch: Control = panel._pal_swatches.get("palette_red")
+	if swatch == null:
+		return
+	swatch.grab_focus()
+	await _wait(0.2)
+	panel._toggle_picker("palette_red")
+	await _wait(0.35)
+	_say("the colour picker opens on a Palette row", panel._picker_key == "palette_red" and (panel._picker_sv as Control).has_focus())
+	await _expose("%s9_picker_sv" % prefix)
+	(panel._picker_hue as Control).grab_focus()
+	await _wait(0.35)
+	await _expose("%s9_picker_hue" % prefix)
+	panel._close_picker()
+	await _wait(0.2)
+	_say("the colour picker closes to its swatch", panel._picker_key == "" and swatch.has_focus())
 
 
 # ---------------------------------------------------------------------- the loop

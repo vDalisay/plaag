@@ -1,12 +1,16 @@
 ## The Endless pause (the `pause` action; the HUD opens it, never after the run has
 ## ended). The street freezes and carved rats gnaw it away from the left until a
 ## black torn half remains (six drawings at 12 a second, 0.5 s), still chewing at
-## its edge. On the black: Resume, Settings, End the run, Quit, and beside them the
-## run so far: the Perks held as woodcut leaves, the Chain, the Death Toll and the
-## time. The hidden lean is never shown. Resume pushes the paper back (four
-## drawings) and the street runs again.
+## its edge: the HUD health mark's snarling head (menus.py gnaw0-5, two kin), worrying
+## the paper. On the black: Resume, Settings, End the run, Quit, the word in focus marked
+## by the red claw, and beside them the run so far in cut marks and woodcut figures,
+## no words: the HUD toll's skull and the Death Toll, two links (the last red) and the
+## Chain, an hourglass and the time; under them the Perks held as tokens (each leaf's
+## window and emblem and its stacks cut under it). The hidden lean is never shown.
+## Resume pushes the paper back (four drawings) and the street runs again.
 ##
-## End the run and Quit ask for a second press (the word turns red). End the run
+## End the run and Quit ask for a second press (the word turns red, a red gash cut under
+## it). End the run
 ## kills the Lead Rat, so the run ends as it always does (results, then the Bones);
 ## Quit goes to the title and the run is lost. `pause` or cancel backs out one
 ## level: settings, then an armed word, then the menu itself.
@@ -20,6 +24,7 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 signal resumed
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const PickerCuts := preload("res://scripts/modes/endless/picker_cuts.gd")
 const SETTINGS_SCENE := "res://scenes/ui/settings_panel.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const STEP := 1.0 / 12.0
@@ -31,13 +36,27 @@ const MARGIN := 84.0
 const FIRST_Y := 268.0
 const LINE := 50.0
 const SIZE := 30
-const STATS_X := 372.0
+## The run so far: its marks' column, the figures' left, the first row's cap top, the
+## rows' spacing, the figures' size (woodcut.gd's 30-unit em).
+const STATS_X := 360.0
+const FIGURES_X := 412.0
+const STATS_Y := 232.0
+const STATS_LINE := 64.0
+const FIGURE_S := 0.98
+## Each row's mark: piece, its scale, the point of it set on the row's middle.
+const MARKS := [["mark_toll", 0.86, Vector2(12.5, 16.0)], ["mark_chain", 0.74, Vector2(23.0, 12.0)], ["mark_glass", 0.86, Vector2(10.6, 15.4)]]
 const LEAVES_Y := 476.0
-const JAWS := ["gnaw0", "gnaw1", "gnaw2", "gnaw1"]
+## A token: its box in the leaf's units (picker_emblems.gd), the window with the tally under it.
+const TOKEN_BOX := Rect2(6, 6, 252, 298)
+const TOKEN_TALLY_Y := 284.0
+## The gnawing heads' jaws by drawing (gnaw0 shut, 1 wide, 2 on a scrap); the second kin's are 3 on.
+const JAWS := [0, 1, 2, 1]
 ## The point of a gnawing head that rides on the edge: behind its ear, so the head is out on the street.
 const MOUTH := Vector2(26, 66)
-## The heads at the edge: share of the height, scale, phase.
-const HEADS := [[0.08, 0.95, 0], [0.29, 1.25, 2], [0.5, 1.05, 1], [0.7, 1.3, 3], [0.9, 1.1, 2]]
+## Where its teeth meet, from MOUTH: the street's scraps fly from there.
+const BITE := Vector2(80, 20)
+## The heads at the edge: share of the height, scale, phase, kin.
+const HEADS := [[0.08, 0.95, 0, 0], [0.29, 1.25, 2, 1], [0.5, 1.05, 1, 0], [0.7, 1.3, 3, 1], [0.9, 1.1, 2, 0]]
 const WORRY := [0.0, 3.0, 5.0, 2.0]
 const TILT := [-4.0, 0.0, 3.0, 0.0]
 
@@ -55,7 +74,7 @@ var _buttons: Array[Button] = []
 var _settings_panel: Node
 var _art := {}
 var _baking := false
-var _leaves: Array = []         # [id, have, texture or null]
+var _leaves: Array = []         # the Perks held as tokens: [id, have, texture or null]
 var _leaf_jobs := {}
 var _chips: Array = []          # [pos, vel, life, spin, size]
 var _stats := {}
@@ -209,15 +228,43 @@ func _read_run() -> void:
 		_leaves.append([h[0], h[1], keep.get(key)])
 		if keep.get(key) == null and not _leaf_jobs.has(key) and DisplayServer.get_name() != "headless":
 			var perk: PerkDef = perks[h[0]]
-			var info := {"perk": perk, "have": h[1], "need": perk.max_stacks, "partner": null, "partner_have": 0, "partner_need": 0, "awakens": ""}
-			Emblems.prime(perk.title + Emblems.short_text(perk))
-			var px := Woodcut.pixel_scale(self) * 64.0 / 284.0 * 1.25
+			var source := token_svg(perk, int(h[1]))
+			var px := Woodcut.pixel_scale(self) * 64.0 / TOKEN_BOX.size.x * 1.25
 			var job := {"image": null}
-			job["task"] = WorkerThreadPool.add_task(func() -> void: job["image"] = Emblems.image(Emblems.leaf_svg(info), px))
+			job["task"] = WorkerThreadPool.add_task(func() -> void: job["image"] = Emblems.image(source, px))
 			_leaf_jobs[key] = job
 
 
-## One leaf print a frame comes off the pool.
+## A Perk held, as a token: its leaf's window with the emblem in it (the glory behind it
+## when rare; the window black and the frame red when cursed) and its stacks cut under
+## it. No words: the picker's leaf has them.
+static func token_svg(perk: PerkDef, have: int) -> String:
+	var cursed := perk.cursed
+	var ground := Emblems.INK if cursed else Emblems.BONE
+	var ink := Emblems.BONE if cursed else Emblems.INK
+	var frame: Array = PickerCuts.FRAMES.get(perk.archetype, PickerCuts.FRAMES["General"])
+	var s := PackedStringArray()
+	s.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [frame[1], Emblems.RED if cursed else Emblems.BONE])
+	s.append('<clipPath id="w"><path d="%s"/></clipPath>' % frame[0])
+	if cursed:
+		s.append('<path d="%s" fill="%s" stroke="%s" stroke-width="5" stroke-linejoin="round"/>' % [frame[0], Emblems.BONE, Emblems.BONE])
+	s.append('<path d="%s" fill="%s"/>' % [frame[0], ground])
+	s.append('<g clip-path="url(#w)">')
+	if perk.rare:
+		s.append('<g transform="translate(%.1f %.1f) scale(3.9) translate(-50 -50)"><path d="%s" fill="%s"/></g>' % [
+			Emblems.WINDOW.x, Emblems.WINDOW.y, PickerCuts.GLORY[0], Emblems.RED])
+	s.append(Emblems.figure(Emblems.recipe(perk), Emblems.WINDOW, Emblems.WINDOW_SCALE, ink, ground, Emblems.RED))
+	s.append("</g>")
+	var marks := PackedInt32Array()
+	var total := perk.max_stacks
+	if total != 1:
+		for i in mini(total if total > 0 else have, 8):
+			marks.append(2 if i < have else 0)
+	s.append(Emblems._tally(marks, 132.0 - marks.size() * 6.5, TOKEN_TALLY_Y, Emblems.INK, Emblems.RED_LIT))
+	return Emblems.svg(TOKEN_BOX, "".join(s))
+
+
+## One token print a frame comes off the pool.
 func _take_leaves() -> void:
 	for key: String in _leaf_jobs.keys():
 		var job: Dictionary = _leaf_jobs[key]
@@ -238,11 +285,11 @@ func _bake() -> void:
 		return
 	_baking = true
 	var ps := Woodcut.pixel_scale(self)
-	var names := ["gnaw0", "gnaw1", "gnaw2"]
+	var names := ["gnaw0", "gnaw1", "gnaw2", "gnaw3", "gnaw4", "gnaw5", "mark_toll", "mark_chain", "mark_glass"]
 	var images := {}
 	var lock := Mutex.new()
 	var work := func(i: int) -> void:
-		var img := MenuArt.image(names[i], ps * 1.0, 0, true)
+		var img := MenuArt.image(names[i], ps * (1.0 if i < 6 else 1.25), 0, true)
 		lock.lock()
 		images[names[i]] = img
 		lock.unlock()
@@ -419,8 +466,9 @@ func _draw_heads(x: float) -> void:
 	for h: Array in HEADS:
 		var s: float = h[1]
 		var f := 0 if still else (_step + int(h[2])) % 4
-		var tex: Texture2D = _art[JAWS[f]]
-		var b := MenuArt.box(JAWS[f])
+		var jaw := "gnaw%d" % (int(JAWS[f]) + 3 * int(h[3]))
+		var tex: Texture2D = _art[jaw]
+		var b := MenuArt.box(jaw)
 		var y: float = size.y * float(h[0])
 		var at := Vector2(x + 6.0 - (0.0 if still else WORRY[f]) * s * (1.0 if _state != "closing" else -1.0), y)
 		draw_set_transform(at, deg_to_rad(0.0 if still else TILT[f]), Vector2(s, s))
@@ -433,7 +481,7 @@ func _chew() -> void:
 	var x := _edge_full() * _share
 	for h: Array in HEADS:
 		if (_step + int(h[2])) % 4 == 2 and _rng.randf() < 0.6 and _state != "closing":
-			var at := Vector2(x + 62.0 * float(h[1]), size.y * float(h[0]) + _rng.randf_range(-4.0, 6.0))
+			var at := Vector2(x + 6.0, size.y * float(h[0])) + BITE * float(h[1]) + Vector2(0.0, _rng.randf_range(-4.0, 6.0))
 			_chips.append([at, Vector2(_rng.randf_range(-9.0, -3.0), _rng.randf_range(-7.0, -1.0)), _rng.randi_range(4, 8), _rng.randf() * TAU, _rng.randf_range(2.5, 5.0)])
 	for c: Array in _chips:
 		c[0] += c[1]
@@ -462,43 +510,46 @@ func _draw_words(edge_x: float) -> void:
 			col = MenuArt.RED_COLOR
 			text += "?"
 		draw_string(font, Vector2(MARGIN, FIRST_Y + LINE * i), text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)
+	if _armed >= 0:
+		var ay := FIRST_Y + LINE * _armed
+		var aw := font.get_string_size(String(ENTRIES[_armed]) + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+		MenuArt.gash(self, Vector2(MARGIN - 6.0, ay + 9.0), Vector2(MARGIN + aw + 14.0, ay + 5.0), 5.0)
 	if _state == "closing":
 		return
 	var cuts := 1 if _step - _claw_at < 1 and not UiKit.reduce_motion() else 3
-	var y := FIRST_Y + LINE * focus
-	for j in cuts:
-		var a := Vector2(MARGIN - 40.0 + j * 7.0, y - 25.0 + j * 1.5)
-		var b := a + Vector2(14.0, 19.0)
-		var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
-		draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)
+	MenuArt.claw(self, Vector2(MARGIN - 40.0, FIRST_Y + LINE * focus - 25.0), cuts)
 
 
 func _draw_run(edge_x: float) -> void:
-	var font := UiKit.body_font()
-	if edge_x > STATS_X + 190.0:
+	if edge_x > FIGURES_X + 170.0:
 		var t := int(_stats.get("time", 0.0))
-		var rows := [["Death Toll", _thousands(int(_stats.get("toll", 0)))], ["Chain", str(int(_stats.get("chain", 0)))],
-			["", "%d:%02d" % [t / 60, t % 60]]]
+		var rows := [str(int(_stats.get("toll", 0))), str(int(_stats.get("chain", 0))), "%d:%02d" % [t / 60, t % 60]]
 		for i in rows.size():
-			var y := FIRST_Y - 30.0 + i * 70.0
-			if rows[i][0] != "":
-				draw_string(font, Vector2(STATS_X, y), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MenuArt.GREY_COLOR)
-			draw_string(font, Vector2(STATS_X, y + 34.0), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, MenuArt.BONE_COLOR)
-	# the Perks held, as their leaves
+			var top := STATS_Y + i * STATS_LINE
+			var mid := top + 15.0 * FIGURE_S
+			var m: Array = MARKS[i]
+			if _art.has(m[0]):
+				var b := MenuArt.box(m[0])
+				var ms: float = m[1]
+				var pin: Vector2 = m[2]
+				draw_texture_rect(_art[m[0]], Rect2(Vector2(STATS_X + 20.0, mid) + (b.position - pin) * ms, b.size * ms), false)
+			Woodcut.plain(self, rows[i], Vector2(FIGURES_X, top), FIGURE_S)
+	# the Perks held, as tokens
 	var n := _leaves.size()
 	if n == 0:
 		return
 	var right := _edge_full() - 70.0
-	var w := 58.0
+	var w := 64.0
+	var aspect := TOKEN_BOX.size.y / TOKEN_BOX.size.x
 	var cols := 1
 	var rows_fit := 1
 	while w > 26.0:
 		cols = maxi(1, floori((right - MARGIN + 10.0) / (w + 10.0)))
-		rows_fit = maxi(1, floori((size.y - 18.0 - LEAVES_Y + 10.0) / (w * 450.0 / 284.0 + 10.0)))
+		rows_fit = maxi(1, floori((size.y - 18.0 - LEAVES_Y + 10.0) / (w * aspect + 10.0)))
 		if cols * rows_fit >= n:
 			break
 		w -= 4.0
-	var h := w * 450.0 / 284.0
+	var h := w * aspect
 	for i in mini(n, cols * rows_fit):
 		var at := Vector2(MARGIN + (i % cols) * (w + 10.0), LEAVES_Y + (i / cols) * (h + 10.0))
 		if at.x + w > edge_x - 24.0:
@@ -511,11 +562,3 @@ func _draw_run(edge_x: float) -> void:
 		draw_texture_rect(tex, Rect2(-Vector2(w, h) * 0.5, Vector2(w, h)), false)
 	draw_set_transform(Vector2.ZERO)
 
-
-static func _thousands(v: int) -> String:
-	var s := str(v)
-	var out := ""
-	while s.length() > 3:
-		out = "," + s.substr(s.length() - 3) + out
-		s = s.substr(0, s.length() - 3)
-	return s + out

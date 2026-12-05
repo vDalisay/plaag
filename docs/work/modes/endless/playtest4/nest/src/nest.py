@@ -343,7 +343,7 @@ def string(x, y0, y1, w=1.4):
 
 # borrowed from the title: the Lead Rat, the gallop, the gnawing heads
 for _n in ['lead_body', 'lead_body2', 'lead_head', 'lead_head_open', 'climb0', 'climb1', 'climb2', 'climb3']:
-    ART[_n] = MN.ART[_n]
+    ART[_n] = MN.ART[_n] if _n in MN.ART else MN.BORROWED[_n]
 
 BOX = [-30, -30, 160, 160]
 
