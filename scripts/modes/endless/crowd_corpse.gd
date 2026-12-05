@@ -11,9 +11,10 @@ var generation := 0
 func take_meal() -> bool:
 	if meals_left <= 0:
 		return false
-	meals_left = 0
-	eaten = true
-	remove_from_group("corpses")
+	meals_left -= 1
+	if meals_left <= 0:
+		eaten = true
+		remove_from_group("corpses")
 	var colony := get_tree().get_first_node_in_group("colony")
 	if colony:
 		colony.on_corpse_consumed(global_position)

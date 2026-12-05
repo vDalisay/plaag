@@ -14,7 +14,7 @@ const LEAN := 0.46
 const TURNED := 0.7
 const FAR := {"catcher": 1.5, "doctor": 1.45, "executioner": 1.0, "piper": 1.5}
 const OVER_HOUSE := 11.0
-const OVER_RATS := 0.5
+const OVER_RATS := 5.2
 
 var kind: String
 ## Whose drawings he wears: his own kind's, or his Journeyman's ("catcher_journeyman").
@@ -27,6 +27,7 @@ var _since := 0.0
 var _yaw := NAN
 var _side := 1.0
 var _under := false
+var _looked := false
 var _flash := false
 var lift_always := false
 ## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd).
@@ -41,6 +42,7 @@ func setup(id: String, journeyman := false) -> void:
 	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(block)
 	Foundry.now(drawn, "walk1")
+	Foundry.each(drawn, "lift", OVER_RATS)
 	Foundry.warm()
 
 
@@ -100,7 +102,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	if hurt != _flash:
 		_flash = hurt
 		Foundry.rim(drawn, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
-	if tick % 4 == 0:
+	if not _looked or tick % 4 == 0:
 		_look_out()
 
 
@@ -115,6 +117,7 @@ func _look_out() -> void:
 			var from := global_position + cam.global_basis.x * side * 1.2 + Vector3.UP * 0.6
 			var query := PhysicsRayQueryParameters3D.create(from, from + cam.global_basis.z * 13.0, 1)
 			under = under or not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-	if under != _under or _frame < 8:
+	if not _looked or under != _under:
+		_looked = true
 		_under = under
 		Foundry.each(drawn, "lift", OVER_HOUSE if under else OVER_RATS)

@@ -14,8 +14,10 @@ const MASK := preload("res://shaders/ink/enemy_mask.gdshader")
 ## Pixels on a 1080-line page: a cut, not a sticker outline.
 const WIDTH := 2.0
 ## After the page (0) and the far prints and the sky's shadow (1), with the Colony's
-## marks (vfx_layers.gd); a Prey's mask goes down just before.
+## marks (vfx_layers.gd); a Prey's mask goes down just before. Bosses and Elites draw
+## their edge above Colony cuts (4) and below telegraphs (6).
 const ORDER := 2
+const BOSS_ORDER := 5
 
 
 ## The edge for a figure in the Exterminators' inks, which keep their place in
@@ -23,6 +25,7 @@ const ORDER := 2
 ## rim that ink has (metres, and the least pixels of its RIM_PIXELS pass).
 static func edge(rim_width: float, rim_pixels := 3.4) -> ShaderMaterial:
 	var m := _edge(EDGE)
+	m.render_priority = BOSS_ORDER
 	m.set_shader_parameter("rim_width", rim_width)
 	m.set_shader_parameter("rim_pixels", rim_pixels)
 	return m

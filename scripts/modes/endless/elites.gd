@@ -47,6 +47,7 @@ func walk(slow: float) -> void:
 
 func _circle(at: Vector3, radius: float) -> void:
 	var mark := DangerZone.new()
+	mark.set_meta(&"priority_telegraph", true)
 	rites.add_child(mark)
 	mark.set_circle(at, radius, left)
 	mark.activate()
@@ -77,6 +78,7 @@ func _warn(to: Vector3) -> void:
 				_circle(origin.lerp(goal, (i + 1.0) / 4.0), 1.15)
 		"Knight":
 			var mark := DangerZone.new()
+			mark.set_meta(&"priority_telegraph", true)
 			rites.add_child(mark)
 			mark.set_arc(origin, dir, 4.3, 0.92, 0.65, left)
 			mark.activate()

@@ -17,7 +17,7 @@ func _build() -> void:
 	_block.mesh = Foundry.now("hound", "stand")
 	_block.scale = Vector3.ONE * SIZE
 	_visual.add_child(_block)
-	Foundry.each("hound", "lift", 0.4)
+	Foundry.each("hound", "lift", 2.2)
 
 
 func recall() -> void:
@@ -66,5 +66,6 @@ func _animate() -> void:
 func _on_died() -> void:
 	super()
 	_block.mesh = Foundry.now("hound", "dead")
-	# Dead, it fights no more: no edge in the enemy's ink (enemy_edge.gd).
+	# Dead, it fights no more: no edge in the enemy's ink (enemy_edge.gd), and down among the rats.
 	_block.set_instance_shader_parameter(&"edged", 0.0)
+	_block.set_instance_shader_parameter(&"lift_scale", 0.0)

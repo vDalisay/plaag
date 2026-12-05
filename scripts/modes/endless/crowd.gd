@@ -17,6 +17,7 @@ const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Impact := preload("res://scripts/game/impact.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
+const ElitePlay := preload("res://scripts/modes/endless/elites/play.gd")
 ## While the Hourglass holds the street nobody's turn to decide comes round.
 const HELD_PERIOD := 1 << 30
 
@@ -87,7 +88,8 @@ class Band extends RefCounted:
 	var held := 0.0             # seconds its line has stood before the Lead Rat
 	var front := Vector3.ZERO   # from the Lead Rat to it
 	var middle := Vector3.ZERO  # of the living
-	var boss: Node3D            # the Exterminator a retinue goes with
+	var back := Vector3.ZERO    # the living one farthest from the camera: its bar goes over his head
+	var boss: Node3D           # the Exterminator a retinue goes with
 	var late := 0.0
 	var waiting := 0            # still to come out of the street end
 	var living := 0
@@ -220,6 +222,8 @@ func bitten_near(radius: float, most: int) -> Array:
 	var r2 := radius * radius
 	var centre := lead.position
 	for p: Person in _bitten:
+		if p.band != null and p.band.kind == "elite":
+			continue
 		if p.infection.value > 0.0 and p.bitten_at >= 0.0 and p.position.distance_squared_to(centre) < r2:
 			out.append([p.position, p.infection.value * 0.01, _clock - p.bitten_at, p.infection.struck_until])
 	for f in _flung:
@@ -232,6 +236,28 @@ func bitten_near(radius: float, most: int) -> Array:
 		out.resize(most)
 		for entry: Array in out:
 			entry.resize(4)
+	return out
+
+
+## [above-head world pos, 0..1 Infection, alpha, struck_until, anointed] for
+## every living Elite that has been bitten, always above its own leaned head.
+func elite_bars() -> Array:
+	var out := []
+	if scene == null or scene.rites == null:
+		return out
+	var now := Time.get_ticks_msec()
+	for t: RefCounted in scene.rites.trophies:
+		if t.of_boss or t.state != "worn":
+			continue
+		var p := t.person as Person
+		if p == null or not is_instance_valid(p) or p.state == Person.AWAY:
+			continue
+		if p.infection.value <= 0.0 and p.infection.struck_until <= now:
+			continue
+		var feet: Vector3 = p.held_xf.origin if p.held else p.position
+		var head := ElitePlay.head_anchor(feet, str(t.kind), bool(t.anointed))
+		var alpha := minf(1.0, (_clock - p.bitten_at) / 0.12) if p.bitten_at >= 0.0 else 1.0
+		out.append([head, p.infection.value * 0.01, alpha, p.infection.struck_until, bool(t.anointed)])
 	return out
 
 
@@ -827,11 +853,22 @@ func _look(delta: float) -> void:
 		band.bitten = 0
 		band.share = 100.0 * band.dead
 	var alive := {}
+	var far := {}
+	var cam := get_viewport().get_camera_3d()
+	var away := Vector3.FORWARD
+	if cam != null:
+		away = -cam.global_basis.z
+		away.y = 0.0
+		away = away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
 	hostiles = 0
 	_near.clear()
 	for p in people:
 		alive[p.band] = int(alive.get(p.band, 0)) + 1
 		p.band.middle += p.position
+		var depth := p.position.dot(away)
+		if depth > float(far.get(p.band, -INF)):
+			far[p.band] = depth
+			p.band.back = p.position
 		if p.infection.value > 0.0:
 			p.band.bitten += 1
 			p.band.share += p.infection.value
@@ -1117,8 +1154,12 @@ func _fall(p: Person) -> void:
 			break
 		if corpse.age > meal.age:
 			meal = corpse
+	var meals := 1
+	if p.band.kind == "elite":
+		meals = 5 if p.band.company != null and bool(p.band.company.get("anointed")) else 4
 	meal.generation += 1
-	meal.meals_left = 1
+	meal.max_meals = meals
+	meal.meals_left = meals
 	meal.eaten = false
 	meal.age = 0.0
 	meal.position = at

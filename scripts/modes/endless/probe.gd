@@ -1209,7 +1209,7 @@ func finish() -> void:
 		"weapons_mean_us": game.effects.arms.total_us / maxi(1, game.effects.arms.ticks),
 		"fps_by_minute": fps_by_minute,
 		"build": build, "policy": policy, "awoke": awoke, "lean": {"liked": game.lean.liked, "spared": game.lean.spared, "pulled": game.lean.pulled},
-		"swallowed_mass": game._rat.swallowed, "girth": game._rat.girth, "bulk": game._rat.bulk, "max_health": game._rat.max_health, "gluttony": [game.effects.arms.glutton.eaten, game.effects.arms.glutton.people, game.effects.arms.glutton.moves] if game.effects.arms.glutton else [],
+		"swallowed_mass": game._rat.swallowed, "girth": game._rat.girth, "bulk": game._rat.bulk, "max_health": game._rat.max_health, "big_gorge_left": snappedf(float(game._rat.big_gorge_left), 0.01), "violent_bites": game._rat.violent_bites, "gluttony": [game.effects.arms.glutton.eaten, game.effects.arms.glutton.people, game.effects.arms.glutton.moves] if game.effects.arms.glutton else [],
 		"crow": [game.effects.arms.murder.dives, game.effects.arms.murder.blinds, game.effects.arms.murder.roof_jumps, game.effects.arms.murder.corpses_eaten, snappedf(game.effects.arms.murder.blight_gained, 0.1)] if game.effects.arms.murder else [],
 		"crow_dives": [game.effects.arms.titan.god.dives, game.effects.arms.titan.god.surge_dives, game.effects.arms.titan.god.carried_count] if game.abomination == "great_crow" and game.effects.arms.titan.god else [],
 		"rerolls_used": spent_rerolls,

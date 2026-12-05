@@ -167,11 +167,13 @@ func aim(at: Vector3) -> void:
 
 func circle(at: Vector3, radius: float) -> void:
 	zone = world_zone("Warning", at)
+	zone.set_meta(&"priority_telegraph", true)
 	zone.set_circle(at, radius, remaining)
 
 
 func arc(radius: float, half: float) -> void:
 	zone = world_zone("AxeArc", global_position)
+	zone.set_meta(&"priority_telegraph", true)
 	zone.set_arc(global_position, heading, radius, half, 0.5, remaining)
 
 

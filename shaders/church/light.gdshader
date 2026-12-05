@@ -223,7 +223,7 @@ void fragment() {
 			cut = step(mid.x, wide + hair) * step(d, -0.05) * (1.0 - core);
 			ground *= step(wide + hair + 0.12, mid.x);
 		}
-		keep = max(max(band, halo), max(max(core, cut), ground * (1.0 - high))) * (1.0 - standing);
+		keep = max(max(band, halo), max(max(core, cut), ground * (1.0 - high) * (1.0 - standing)));
 		c = mix(bright.rgb, white.rgb, max(halo, cut) * (1.0 - band));
 	} else if (mode == LIT) {
 		float dark = step(tone, 0.10) + step(0.30, scene.r - max(scene.g, scene.b));

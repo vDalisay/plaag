@@ -3,6 +3,7 @@ extends Node3D
 ## shape printed over the page (shaders/church/light.gdshader); the pool is small.
 
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const SHADER := preload("res://shaders/church/light.gdshader")
 const MOST := 34
 enum { ROUND, LANE, CONE, RING, JUDGE, CROSS }
@@ -99,14 +100,14 @@ func behind(plane: Node3D, reach: float) -> void:
 			p.ink.set_shader_parameter("slab_reach", reach)
 
 
-func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, over := 0) -> Patch:
+func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, _over := 0) -> Patch:
 	var p := Patch.new()
 	p.kind = kind
 	if DisplayServer.get_name() != "headless" and (_free.size() or patches.size() < MOST):
 		var node: MeshInstance3D = _free.pop_back() if _free.size() else _make()
 		p.node = node
 		p.ink = node.material_override
-		p.ink.render_priority = 3 + over
+		p.ink.render_priority = Layers.TELEGRAPH
 		p.ink.set_shader_parameter("kind", kind)
 		p.ink.set_shader_parameter("bright", Cast.bright())
 		p.ink.set_shader_parameter("count", 1)
