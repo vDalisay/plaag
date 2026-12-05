@@ -1,24 +1,28 @@
-## Endless's own mark: Blight as a gnawed rat's tail that grows along the top of the
-## page, ring by ring from its bitten root toward the level's number, the way a candle
-## burns down but the other way. The levels owed for the next hand hang under the
-## number as red drops. At a level the tail goes red for a drawing and is shed back to
-## its root, then grows again. Parts: meter_cuts.gd (the tail generator beside the hud2
-## work notes). Where things stand is rite_marks.gd's.
+## Endless's own mark: Blight as the Lead Rat's own tail. It comes out from behind the
+## health mark's head, loops up round the back of its skull and behind its ears, and
+## grows on along the top of the page, ring by ring, toward the level's number, the way
+## a candle burns down but the other way. Its rim is red, the HUD's, so it reads as the
+## mark and not as one more rat's tail in the street. The levels owed for the next hand
+## hang under the number as red drops. At a level the whole tail goes red for a drawing
+## and what grew is shed back to the loop, then grows again. Parts: meter_cuts.gd (the
+## run's rings, cut beside the hud2 work notes) and meter_loop.gd (the loop, cut beside
+## the hud work notes). It is drawn under the head (hud.gd add_mode_control). Where
+## things stand is rite_marks.gd's.
 extends Control
 
 const Cuts := preload("res://scripts/modes/endless/meter_cuts.gd")
+const Loop := preload("res://scripts/modes/endless/meter_loop.gd")
 const UNIT := 2.0 / 3.0
 const FPS := 12.0
-## The tail's middle, from the top of the page.
-const MIDDLE := 20.0
-## Where the root lies, clear of the health mark and its whiskers.
-const LEFT := 272.0
+## The run's middle, from the top of the page, and where it leaves the loop.
+const MIDDLE: float = Loop.END.y
+const LEFT: float = Loop.END.x
 ## The number's right edge, from the page's right.
 const RIGHT := 18.0
-## Thickness at the root and where a full tail would end.
-const THICK := 15.0
+## Thickness where the run leaves the loop and where a full tail would end.
+const THICK: float = Loop.THICK
 const THIN := 5.0
-## Bone rim, page units, of the big and the small print.
+## Rim, page units, of the big and the small print: red, bone while the tail is red.
 const RIM := 1.8
 ## The two prints of every part: at this many page units per part unit.
 const BIG := 0.75
@@ -27,6 +31,9 @@ const FIGURE := 1.25
 const SHED := [1.0, 1.0, 0.70, 0.40, 0.15, 0.0]
 const POP := [1.35, 1.25, 1.15, 1.07]
 const MOST_DROPS := 8
+## The track ahead: a red line with an ink heart.
+const TRACK := 3.6
+const TRACK_HEART := 1.4
 
 var fill := 0.0
 ## Levels waiting for the next hand: a red drop each under the number.
@@ -97,8 +104,9 @@ func _draw() -> void:
 	var number_w := Woodcut.number_width(figure, UNIT * FIGURE)
 	var end := size.x - RIGHT - number_w - 14.0
 	var full := maxf(60.0, end - LEFT)
-	_draw_track(LEFT + full * share, end)
-	_draw_tail(full, full * share, red)
+	var grown := full * share
+	_draw_track(LEFT + maxf(grown, _tip_length(grown, full) * 0.8), end)
+	_draw_tail(full, grown, red)
 	# The level's number, at the end of the way.
 	var at := Vector2(size.x - RIGHT - number_w - (big - UNIT * FIGURE) * 15.0, MIDDLE - 15.0 * big)
 	Woodcut.number(self, figure, at, big, Color.WHITE, Woodcut.RED if red else Woodcut.INK)
@@ -120,14 +128,18 @@ func _draw_track(from: float, to: float) -> void:
 		line.append(Vector2(x, MIDDLE + _wave(x - LEFT)))
 		x += 6.0
 	line.append(Vector2(to, MIDDLE + _wave(to - LEFT)))
-	draw_polyline(line, Woodcut.BONE_COLOR, 4.2, true)
-	draw_polyline(line, Woodcut.INK_COLOR, 1.6, true)
+	draw_polyline(line, Woodcut.RED_COLOR, TRACK, true)
+	draw_polyline(line, Woodcut.INK_COLOR, TRACK_HEART, true)
 
 
-## The tail, `length` long of a `full` one: every rim first, then every part.
+## The loop and then the run, `length` long of a `full` one: every rim first, then
+## every part, so no rim crosses the ink where two meet.
 func _draw_tail(full: float, length: float, red: bool) -> void:
 	var placed := _lay(full, length)
-	for kind in ["rim", "red" if red else "ink"]:
+	for kind in ["rim_bone" if red else "rim", "red" if red else "ink"]:
+		var loop := _print_loop(kind)
+		if loop != null:
+			draw_texture_rect(loop, (Loop.LOOP[0] as Rect2).grow(Woodcut.PAD), false)
 		for p: Array in placed:
 			var s: float = p[2]
 			var base := BIG if s >= 0.5 else SMALL
@@ -141,15 +153,21 @@ func _draw_tail(full: float, length: float, red: bool) -> void:
 			draw_set_transform_matrix(page)
 			var room := Rect2(Vector2.ZERO, box.end).grow(Woodcut.PAD)
 			draw_texture_rect(tex, room, false)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## [part, x along the tail, page units per part unit], root to tip.
+## The tip's length on the page when the run is `length` long.
+func _tip_length(length: float, full: float) -> float:
+	return Cuts.TIP * _thick(length, full) / Cuts.THICK
+
+
+## [part, x along the run, page units per part unit], from the loop to the tip. The
+## run leaves the loop as rings; the tip is always there, even when nothing has grown.
 func _lay(full: float, length: float) -> Array:
-	var out := [["root", 0.0, _thick(0.0, full) / Cuts.THICK]]
-	var tip := Cuts.TIP * _thick(length, full) / Cuts.THICK
+	var out := []
+	var tip := _tip_length(length, full)
 	var stop := length - tip
-	var x := Cuts.ROOT * THICK / Cuts.THICK
+	var x := 0.0
 	var k := 0
 	while x < stop:
 		var s := _thick(x, full) / Cuts.THICK
@@ -157,7 +175,7 @@ func _lay(full: float, length: float) -> Array:
 		out.append(["seg%d" % v, x, s])
 		x += float(Cuts.LENGTHS[v]) * s
 		k += 1
-	out.append(["tip", maxf(stop, Cuts.ROOT * THICK / Cuts.THICK * 0.5), _thick(maxf(0.0, stop), full) / Cuts.THICK])
+	out.append(["tip", maxf(stop, 0.0), _thick(maxf(0.0, stop), full) / Cuts.THICK])
 	return out
 
 
@@ -165,9 +183,10 @@ func _thick(x: float, full: float) -> float:
 	return lerpf(THICK, THIN, clampf(x / full, 0.0, 1.0))
 
 
-## The tail lies in a slow wave that runs toward its tip; still when motion is reduced.
+## The run lies in a slow wave that runs toward its tip, still where it leaves the loop
+## and still when motion is reduced.
 func _wave(x: float) -> float:
-	var swing := 1.2 + 3.0 * clampf(x / 800.0, 0.0, 1.0)
+	var swing := 4.2 * clampf(x / 520.0, 0.0, 1.0)
 	var run := 0.0 if calm() else _frame * 0.06
 	return swing * sin(x / 55.0 - run)
 
@@ -181,21 +200,51 @@ func _fit() -> void:
 		_prints.clear()
 
 
+## `kind`: "rim" (red), "rim_bone", "ink" or "red" (ink and red change places).
+func _layers(outline: String, layers: Array, rim: float, kind: String) -> Array:
+	var out := []
+	if kind.begins_with("rim"):
+		out.append([outline, Woodcut.BONE if kind == "rim_bone" else Woodcut.RED, rim])
+		return out
+	for l: Array in layers:
+		var colour: String = l[1]
+		if kind == "red":
+			colour = Woodcut.RED if colour == Woodcut.INK else (Woodcut.INK if colour == Woodcut.RED else colour)
+		out.append([l[0], colour, 0.0])
+	return out
+
+
 func _print(part: String, base: float, kind: String) -> Texture2D:
 	var key := "%s/%.2f/%s" % [part, base, kind]
-	if _prints.has(key):
-		return _prints[key]
-	var spec: Array = Cuts.PARTS[part]
-	var box: Vector2 = (spec[0] as Rect2).end
-	var layers := []
-	if kind == "rim":
-		layers.append([spec[1], Woodcut.BONE, RIM / base])
-	else:
-		for l: Array in spec[2]:
-			var colour: String = l[1]
-			if kind == "red":
-				colour = Woodcut.RED if colour == Woodcut.INK else (Woodcut.INK if colour == Woodcut.RED else colour)
-			layers.append([l[0], colour, 0.0])
-	var tex := Woodcut.raster(box, layers, maxf(0.25, _px * base))
-	_prints[key] = tex
-	return tex
+	if not _prints.has(key):
+		var spec: Array = Cuts.PARTS[part]
+		_prints[key] = _raster(Rect2(Vector2.ZERO, (spec[0] as Rect2).end), _layers(spec[1], spec[2], RIM / base, kind), maxf(0.25, _px * base))
+	return _prints[key]
+
+
+## The loop, printed in page units: its box is Loop.LOOP's own, not from the origin.
+func _print_loop(kind: String) -> Texture2D:
+	var key := "loop/%s" % kind
+	if not _prints.has(key):
+		_prints[key] = _raster(Loop.LOOP[0], _layers(Loop.LOOP[1], Loop.LOOP[2], RIM, kind), maxf(0.25, _px))
+	return _prints[key]
+
+
+## Layers [path, colour, rim] over `view` grown by the stamp's pad; a rim is a stroke
+## in the layer's own colour (Woodcut.raster's rims are always bone).
+static func _raster(view: Rect2, layers: Array, px: float) -> ImageTexture:
+	var room := view.grow(Woodcut.PAD)
+	var svg := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%.3f" height="%.3f" viewBox="%.3f %.3f %.3f %.3f">' % [
+			room.size.x, room.size.y, room.position.x, room.position.y, room.size.x, room.size.y]])
+	for l: Array in layers:
+		if float(l[2]) > 0.0:
+			svg.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%.3f" stroke-linejoin="round" fill-rule="evenodd"/>' % [l[0], l[1], l[1], float(l[2]) * 2.0])
+		else:
+			svg.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [l[0], l[1]])
+	svg.append("</svg>")
+	var img := Image.new()
+	if img.load_svg_from_string("".join(svg), px) != OK:
+		return null
+	img.fix_alpha_edges()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)

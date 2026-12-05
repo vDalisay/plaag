@@ -1,7 +1,7 @@
 ## The run's HUD: woodcut marks with no boxes and no standing words (HUD round 6).
-## Resident: the Colony's Adults (bottom left); the Lead Rat's health stands top
-## left (hud_health.gd), Blight along the top (meter.gd). Everything else comes
-## when it matters and leaves:
+## Resident: the Lead Rat's health stands top left (hud_health.gd), the Colony's
+## Adults under its head, Blight along the top as the head's own tail (meter.gd).
+## Everything else comes when it matters and leaves:
 ## * the Exterminator's head and Infection gauge (top centre) while one lives;
 ## * a "+N" birth pulse, and Pestilence and Bones for a moment as they change;
 ## * the bell: it tolls at each step of Vigilance and the year it reached counts
@@ -344,8 +344,11 @@ func _on_round_ended(reason: String) -> void:
 
 
 ## A mark only this mode draws; it leaves with the rest when the Round ends.
-func add_mode_control(control: Control) -> void:
+## `under`: drawn beneath the HUD's own marks (Blight's tail behind the health mark's head).
+func add_mode_control(control: Control, under := false) -> void:
 	_root.add_child(control)
+	if under:
+		_root.move_child(control, _marks.get_index())
 	_mode_controls.append(control)
 
 

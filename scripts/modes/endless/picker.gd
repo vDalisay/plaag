@@ -161,6 +161,9 @@ func _warm() -> void:
 		wanted.append(["rat_top", px * s, 0])
 	wanted.append(["drop", px * 0.432 * u, 0])
 	wanted.append(["bone", px * 0.4 * u, 0])
+	for motif: String in ACTION_MOTIFS:
+		for dim in 3:
+			wanted.append([motif, px * ACTION_PX * u, dim])
 	Emblems.warm(wanted)
 
 
@@ -1054,7 +1057,14 @@ func _blit(ci: CanvasItem, motif: String, at: Vector2, s: float, rot: float, px:
 	ci.draw_set_transform(Vector2.ZERO)
 
 
-## An action: a cut word on the heap, its count as cut marks.
+## The mark cut before each action's word (picker/src/actions.py): `ACTION_MARK` page
+## units for its 130-unit box, printed at `ACTION_PX` of that per unit.
+const ACTION_MARK := 52.0
+const ACTION_PX := 0.56
+const ACTION_MOTIFS := ["act_reroll", "act_skip", "act_banish", "act_banish_b"]
+
+
+## An action: its cut mark and a cut word on the heap, its count as cut marks.
 func _draw_action(b: Button, word: String, count: int, paid: bool, k: float) -> void:
 	var armed := b == banish and arming
 	var on := b.has_focus() or armed
@@ -1066,12 +1076,15 @@ func _draw_action(b: Button, word: String, count: int, paid: bool, k: float) -> 
 	var key := ""
 	if (b == reroll or b == banish) and not UiKit.is_gamepad() and count > 0:
 		key = "R" if b == reroll else "B"
-	var total := w + (14.0 + shown * 9.0 if shown > 0 else 0.0) * k + (46.0 * k if paid else 0.0) + (24.0 * k if key != "" else 0.0)
+	var mark_w := ACTION_MARK * 100.0 / 130.0 * k
+	var total := mark_w + 8.0 * k + w + (14.0 + shown * 9.0 if shown > 0 else 0.0) * k + (46.0 * k if paid else 0.0) + (24.0 * k if key != "" else 0.0)
 	var x := box.get_center().x - total * 0.5
 	var y := box.get_center().y + 8.0 * k
 	if key != "":
 		_letter(_words, key, Vector2(x, y), 15.0 * k, "#a8977a", false, tint, true)
 		x += 24.0 * k
+	_draw_action_mark(b, on, Vector2(x + mark_w * 0.5, y - 8.0 * k), k)
+	x += mark_w + 8.0 * k
 	_letter(_words, word, Vector2(x, y), size_, NOTE_RED if armed else Woodcut.BONE, true, tint, true)
 	if on:
 		_words.draw_colored_polygon(PackedVector2Array([Vector2(x - 4 * k, y + 9 * k), Vector2(x + w * 0.4, y + 6.5 * k), Vector2(x + w + 6 * k, y + 8.5 * k), Vector2(x + w * 0.6, y + 11 * k)]), Color(Emblems.RED_LIT))
@@ -1083,6 +1096,26 @@ func _draw_action(b: Button, word: String, count: int, paid: bool, k: float) -> 
 	for i in shown:
 		var p := Vector2(x + i * 9.0 * k, y + 1.0 * k)
 		_words.draw_colored_polygon(PackedVector2Array([p, p + Vector2(1.6, -17) * k, p + Vector2(5.4, -18.4) * k, p + Vector2(4.2, -1.2) * k]), Color(Woodcut.BONE_COLOR, tint.a))
+
+
+## Reroll's rat that runs round after its tail, Skip's that leaps a fallen leaf, Banish's
+## burning leaf: dimmed until the action has focus. With focus the rat runs round a step
+## at a time and the flame flickers (and while Banish is armed); not when motion is calm.
+func _draw_action_mark(b: Button, on: bool, centre: Vector2, k: float) -> void:
+	var calm := UiKit.reduce_motion()
+	var motif := "act_skip"
+	var turn := 0.0
+	if b == reroll:
+		motif = "act_reroll"
+		if on and not calm:
+			turn = floorf(_t * 4.0) * 0.26
+	elif b == banish:
+		motif = "act_banish_b" if on and not calm and floori(_t * 8.0) % 2 == 1 else "act_banish"
+	var dim := 2 if b.disabled else (0 if on else 1)
+	var side := ACTION_MARK * k
+	_words.draw_set_transform(centre, turn)
+	_words.draw_texture_rect(Emblems.stamp(motif, Woodcut.pixel_scale(_words) * ACTION_PX * k, dim), Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1, 1, 1, 0.5 if b.disabled else 1.0))
+	_words.draw_set_transform(Vector2.ZERO)
 
 
 # ------------------------------------------------------------------ input

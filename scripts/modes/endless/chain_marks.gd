@@ -1,29 +1,14 @@
 extends Control
-## The run in figures, cut at the bottom right. The Chain stands large: its
-## length, its name and, under it, the chain itself, a link forged for every tier
-## and the next one quarter by quarter. The wedge under the links is how long it
-## still holds, and the links pull apart as it runs out. Broken, it drops off the
-## page. Below the wedge, small and always there, the Death Toll.
+## The run in one figure, cut at the bottom right: the Death Toll, large, every death
+## of the run, a skull beside it that snaps at each. It is the one number there. The
+## Chain has no figure of its own on the page any more: the toll warms from ink to red
+## as the Chain climbs its tiers, punches at each tier reached and cools when it
+## breaks (the plates' skulls still stamp over it from the fourth tier). On the
+## hundreds it flares red and swells for a moment.
 ## Also the Lead Rat's crown, in our yellow, on its head and always in sight.
 
 const Movement := preload("res://scripts/modes/endless/movement.gd")
 const UNIT := 2.0 / 3.0
-## What the town calls it by now.
-const NAMES := ["", "A Cough", "Fever", "Buboes", "Outbreak", "Pestilence", "Murrain", "The Great Dying", "Black Death", "Judgement", "Nobody Left"]
-
-## The four quarters of a link, and the link seen on edge that joins two.
-const QUARTERS := [
-	"M0 8.4 Q-.4 .6 9.4 0 L13 -.4 12.4 4.6 10 4.8 Q5.2 5 5 8.2Z",
-	"M13 -.4 L17 .2 Q26.4 1 26 8.4 L21.2 8 Q21 4.8 16.4 4.8 L12.4 4.6Z",
-	"M26 8.4 Q26.4 16 16.6 16.4 L12.6 16.6 13.2 11.8 16.2 11.6 Q21 11.4 21.2 8Z",
-	"M13 16.6 L9.4 16.4 Q-.4 16 0 8.4 L5 8.2 Q5.2 11.4 10 11.6 L13.2 11.8Z",
-]
-const LINK := "M0 8.4 Q-.4 .6 9.4 0 L17 .2 Q26.4 1 26 8.4 Q26.4 16 16.6 16.4 L9.4 16.4 Q-.4 16 0 8.4Z M5 8.2 Q5.2 11.4 10 11.6 L16.2 11.6 Q21 11.4 21.2 8 Q21 4.8 16.4 4.8 L10 4.8 Q5.2 5 5 8.2Z"
-const BAR := "M0 2.4 L2.6 0 L14 .5 L17 2.6 L14.4 5 L3 5.2Z"
-const LINK_BOX := Vector2(26, 16.4)
-const BAR_BOX := Vector2(17, 5.2)
-const PITCH := 31.0             # link to link
-const PULL := 5.0               # what it gives before it snaps
 
 const SKULL := "M0 12 Q0 1 12 0 Q24 0 25 12 L23 17 20 18.6 19.6 22 5.6 22 5 18.8 1.6 17.4Z"
 const SKULL_FACE := "M4.6 11 Q7.6 7.4 10.4 11 L9.8 15.2 5.4 15.6Z M14.6 11 Q17.6 7.2 20.6 10.8 L20 15.4 15.6 15.4Z M12.6 15 L14.4 19 11 19Z M8.4 22 L9 19.6 9.6 22Z M15.4 22 L16 19.6 16.6 22Z"
@@ -40,26 +25,29 @@ const CROWN_LEAST := 21.0       # px of 720
 
 ## Every print this ever needs, cut once at load: key -> [texture, box].
 const PRINT := 4.5
+## The toll's ink at each Chain tier from the first: ink, two embers, red.
 const FILLS := [Woodcut.INK, "#3a1d18", "#5f241c", Woodcut.RED]
 
-## Over the lower edge of the page: the toll's caps, the wedge, the links.
-const TOLL := 50.0
-const FUSE := 63.0
-const LINKS := 69.0
-const TOLL_SIZE := UNIT
-const LINK_SIZE := UNIT * 1.12
-const GAP := 20.0               # the links, and the air over them
+## The toll's figures: their size, and their foot and right edge off the page's corner.
+const TOLL_SIZE := UNIT * 2.1
+const FOOT := 30.0
+const RIGHT := 30.0
+## The skull beside them, against the figures' size, and the air between.
+const SKULL_SIZE := 0.92
+const SKULL_GAP := 10.0
+## The most a punch or a hundred swells it, for whatever stands over it.
+const SWELL := 1.22
 
 var chain: Node
 var _crown: Texture2D
 var _cuts := {}
 var _printed := 0.0
 var _punch := 0.0
-var _jolt := 0.0
-var _seen := 0
 var _toll := 0
 var _bite := 0.0
 var _hundred := 0.0
+var _cool := 0.0
+var _was_broken := 0.0
 
 
 func _ready() -> void:
@@ -80,11 +68,6 @@ func _print_all() -> void:
 	for fill: String in FILLS:
 		for ch: String in "0123456789":
 			_print(ch + fill, Vector2(Woodcut.GLYPHS[ch][0], 30), [[Woodcut.GLYPHS[ch][1], fill, 2.3]])
-		_print("link" + fill, LINK_BOX, [[LINK, fill, 2.0]])
-		_print("bar" + fill, BAR_BOX, [[BAR, fill, 2.0]])
-	for k in 4:
-		_print("part%d" % k, LINK_BOX, [[QUARTERS[k], Woodcut.INK, 1.7]])
-	for fill: String in [Woodcut.INK, Woodcut.RED]:
 		_print("skull" + fill, Vector2(25, 22), [[SKULL, fill, 2.3], [SKULL_FACE, Woodcut.BONE, 0.0]])
 		_print("jaw" + fill, Vector2(25, 8), [[JAW, fill, 2.0]])
 	_crown = Woodcut.raster(Vector2(30, 26), [[CROWN, Woodcut.INK, 2.0], [CROWN_FACE, YELLOW, 0.0], [CROWN_CUTS, Woodcut.INK, 0.0], [CROWN_GEMS, Woodcut.RED, 0.0]], px)
@@ -93,19 +76,21 @@ func _print_all() -> void:
 	Woodcut.warm_number(self, "0123456789", 0.54)
 
 
-## How far over the page's lower edge the number and its name ever reach at a tier.
-static func height(tier: int) -> float:
-	return LINKS + GAP + 2.0 + 31.0 * UNIT * (1.5 + 0.36 * mini(tier, 8)) * 1.22 + 9.0 + 18.0 + tier * 2.0
+## How far over the page's lower edge the toll ever reaches, swollen. The plates'
+## Chain skulls stand over it. The same at every tier now.
+static func height(_tier: int) -> float:
+	return FOOT + 30.0 * TOLL_SIZE * SWELL
 
 
 func _process(delta: float) -> void:
 	_punch = maxf(0.0, _punch - delta * 4.5)
-	_jolt = maxf(0.0, _jolt - delta * 4.0)
 	_bite = maxf(0.0, _bite - delta * 4.0)
 	_hundred = maxf(0.0, _hundred - delta * 1.6)
-	if chain.length > _seen:
-		_jolt = 1.0
-	_seen = chain.length
+	_cool = maxf(0.0, _cool - delta * 2.0)
+	var broken: float = chain.broken
+	if broken > _was_broken and int(chain.broken_tier) >= 2:
+		_cool = 1.0
+	_was_broken = broken
 	var toll: int = chain.scene.director.dead_count
 	if toll != _toll:
 		_bite = 1.0
@@ -121,92 +106,35 @@ func _draw() -> void:
 	_draw_crown()
 	if _toll > 0:
 		_draw_toll()
-	if chain.length >= 3:
-		_cut(chain.length, chain.tier, 0.0)
-	if chain.broken > 0.0 and not UiKit.reduce_motion():
-		_cut(chain.broken_at, chain.broken_tier, maxf(0.1, floorf((1.0 - chain.broken / chain.BROKEN) * 8.0) / 8.0))
 
 
-func _right() -> float:
-	return size.x - 30.0
-
-
-## Every death of the run: a skull that snaps at each, red on the hundreds.
+## Every death of the run: the figures large and right-set on their foot, the skull
+## before them snapping at each death. Warmed by the Chain's tier, red on the hundreds.
 func _draw_toll() -> void:
 	var calm := UiKit.reduce_motion()
-	var fill := Woodcut.RED if _hundred > 0.0 else Woodcut.INK
-	var s := TOLL_SIZE * (1.0 if calm else 1.0 + 0.16 * floorf(_hundred * 4.0) / 4.0)
+	var fill: String = FILLS[clampi(int(chain.tier) - 1, 0, 3)]
+	if _hundred > 0.0:
+		fill = Woodcut.RED
+	var swell := 0.0
+	if not calm:
+		swell = maxf(floorf(_punch * 4.0) / 4.0 * 0.22, floorf(_hundred * 4.0) / 4.0 * 0.16)
+	var s := TOLL_SIZE * (1.0 + swell)
 	var text := str(_toll)
-	var top := size.y - TOLL
-	var x := _right() - Woodcut.number_width(text, s)
-	var skull := Vector2(x - 25.0 * s * 0.98 - 9.0, top - 2.0 * s)
+	var foot := size.y - FOOT
+	var top := foot - 30.0 * s
+	var x := size.x - RIGHT - Woodcut.number_width(text, s)
+	# A broken Chain shakes it for a moment as it cools.
+	var shake := 0.0
+	if _cool > 0.0 and not calm:
+		shake = (2.0 if floori(_cool * 10.0) % 2 else -2.0) * UNIT
+	var ss := s * SKULL_SIZE
+	var skull := Vector2(x - 25.0 * ss - SKULL_GAP * UNIT + shake, foot - 30.0 * ss)
 	for ch in text:
-		_mark(ch + fill, Vector2(x, top), s)
+		_mark(ch + fill, Vector2(x + shake, top), s)
 		x += (Woodcut.GLYPHS[ch][0] + Woodcut.TRACKING) * s
-	var open := 0.0 if calm else ceilf(_bite * 2.0) / 2.0 * 4.0 * s
-	_mark("jaw" + fill, skull + Vector2(0, 22.0 * s + 1.0 + open), s)
-	_mark("skull" + fill, skull - Vector2(0, open * 0.3), s)
-
-
-func _cut(length: int, tier: int, fall: float) -> void:
-	var fill: String = FILLS[clampi(tier - 1, 0, 3)]
-	var calm := UiKit.reduce_motion()
-	var pop := 0.0 if calm else floorf(_punch * 4.0) / 4.0 * 0.22
-	var growth := 0.10 * ceilf(_jolt * 3.0) / 3.0 if not calm and fall <= 0.0 else 0.0
-	var s := UNIT * (1.5 + 0.36 * mini(tier, 8)) * (1.0 + maxf(pop, growth))
-	var right := _right()
-	var floor_y := size.y
-	if fall > 0.0:
-		# It loses its footing, then goes.
-		draw_set_transform(Vector2(right - 60.0, floor_y + 260.0 * fall * fall), -0.5 * fall)
-		right = 60.0
-		floor_y = 0.0
-	var held: float = clampf(chain.left / chain.hold(), 0.0, 1.0) if fall <= 0.0 else 0.0
-	_draw_links(length, tier, fill, right, floor_y, held, fall)
-	var top := floor_y - LINKS - GAP - 31.0 * s
-	var text := str(length)
-	var x := right - Woodcut.number_width(text, s)
-	for i in text.length():
-		# The figure that just turned stands a little proud of the rest.
-		var up := 2.4 * s * ceilf(_jolt * 2.0) / 2.0 if i == text.length() - 1 and fall <= 0.0 and not calm else 0.0
-		_mark(text[i] + fill, Vector2(x, top - up), s)
-		x += (Woodcut.GLYPHS[text[i]][0] + Woodcut.TRACKING) * s
-	if tier > 0:
-		var font := UiKit.display_font()
-		var px := 18 + tier * 2
-		var span := font.get_string_size(NAMES[tier], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		var at := Vector2(right - span, top - 9.0)
-		draw_string_outline(font, at, NAMES[tier], HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Woodcut.BONE_COLOR)
-		draw_string(font, at, NAMES[tier], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(fill))
-	if fall <= 0.0:
-		var run := (64.0 + 14.0 * tier) * held
-		if run > 4.0:
-			_wedge(right + 2.0, floor_y - FUSE + 2.0, run + 5.0, 4.6, Woodcut.BONE_COLOR)
-			_wedge(right, floor_y - FUSE + 2.0, run, 2.2, Color(fill))
-	draw_set_transform(Vector2.ZERO)
-
-
-func _draw_links(length: int, tier: int, fill: String, right: float, floor_y: float, held: float, fall: float) -> void:
-	var s := LINK_SIZE
-	var calm := UiKit.reduce_motion()
-	var tight := clampf(1.0 - held / 0.5, 0.0, 1.0)
-	var pitch := (PITCH + (0.0 if calm else floorf(tight * 4.0) / 4.0 * PULL)) * s
-	var y := floor_y - LINKS - LINK_BOX.y * s
-	for k in tier:
-		var x := right - LINK_BOX.x * s - k * pitch
-		if k > 0:
-			_mark("bar" + fill, Vector2(x + LINK_BOX.x * s - 3.0 * s + (pitch - PITCH * s) * 0.5, y + 5.6 * s), s)
-	for k in tier:
-		var slip := 0.0 if fall <= 0.0 else fall * 16.0 * (1.0 if k % 2 else -0.6)
-		var shake := 0.0 if calm or tight < 0.75 else (1.2 if (Engine.get_process_frames() / 5 + k) % 2 else -1.2)
-		_mark("link" + fill, Vector2(right - LINK_BOX.x * s - k * pitch, y + slip + shake), s)
-	if fall > 0.0 or tier >= chain.TIERS.size():
-		return
-	# The next link, a quarter at a time.
-	var from: int = chain.TIERS[tier - 1] if tier else 0
-	var parts := clampi(int(4.99 * float(length - from) / (chain.TIERS[tier] - from)), 0, 4)
-	for q in parts:
-		_mark("part%d" % q, Vector2(right - LINK_BOX.x * s - tier * pitch, y), s)
+	var open := 0.0 if calm else ceilf(_bite * 2.0) / 2.0 * 4.0 * ss
+	_mark("jaw" + fill, skull + Vector2(0, 22.0 * ss + 1.0 + open * 0.7), ss)
+	_mark("skull" + fill, skull - Vector2(0, open * 0.3), ss)
 
 
 func _draw_crown() -> void:
@@ -229,10 +157,6 @@ func _draw_crown() -> void:
 	draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
 	draw_set_transform(Vector2.ZERO)
 	chain.scene.rites.movement.draw_mark(self, at + Vector2(wide * 0.62, -wide * 0.7))
-
-
-func _wedge(x: float, y: float, run: float, half: float, ink: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([Vector2(x, y - half), Vector2(x, y + half), Vector2(x - run, y)]), ink)
 
 
 func _print(key: String, box: Vector2, layers: Array) -> void:

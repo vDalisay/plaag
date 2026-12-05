@@ -551,13 +551,13 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		Woodcut.draw(self, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)
 
 
-## Beside the health mark and the two counts in the corners, not on them.
+## Beside the health mark and the Death Toll in the corners, not on them.
 func _clear_of_corners(tip: Vector2) -> Vector2:
 	var u := size.y
-	# The health mark and its figure stand in the first.
+	# The health mark stands in the first, the Colony's count and the bell under it.
 	var wide := 0.41
-	var tall := 0.36
-	for zone: Rect2 in [Rect2(0, 0, wide * u, tall * u), Rect2(0, size.y - 0.20 * u, 0.30 * u, 0.20 * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
+	var tall := 0.40
+	for zone: Rect2 in [Rect2(0, 0, wide * u, tall * u), Rect2(size.x - 0.30 * u, size.y - 0.30 * u, 0.30 * u, 0.30 * u)]:
 		if zone.has_point(tip):
 			var left := zone.position.x <= 0.0
 			var high := zone.position.y <= 0.0

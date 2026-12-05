@@ -580,8 +580,25 @@ CITY_W = 2400.0
 CITY_CX = 1300.0          # where the moon's middle stands in the strip
 CITY_Y = 200.0            # page y of the strip's top
 CITY_H = 380.0
-# belfries: middle x in the strip, width, page y of the body's top, of the belfry's top, of the spire's tip, lean
-TOWERS = [(CITY_CX - 262, 50, 360, 292, 178, -1.5), (CITY_CX + 300, 44, 372, 312, 214, 1.0)]
+# belfries: middle x in the strip, width, page y of the body's top, of the belfry's top, of the spire's tip, lean,
+# the belfry's width (it stands out over the body). title_page.gd's BELLS hang in their openings.
+TOWERS = [(CITY_CX - 312, 54, 398, 250, 118, -1.5, 100), (CITY_CX + 312, 48, 414, 270, 148, 1.0, 94)]
+# The opening of a belfry: half its width against the belfry's, how far under the belfry's top its point
+# stands, and the pointed arch's height against its half width. The bell's headstock rests where the
+# arch springs (bell_pivots()).
+OPENING = (0.40, 12.0, 1.4)
+
+
+def opening(cx_, bt, bel, bw):
+    """The belfry's opening: [half width, page y of the point, of the springing, of the sill]."""
+    hw = bw * OPENING[0]
+    top = bel + OPENING[1]
+    return hw, top, top + hw * OPENING[2], bt - 4
+
+
+def bell_pivots():
+    """Where title_page.gd hangs each bell: x in the strip, page y."""
+    return [(t[0], opening(t[0], t[2], t[3], t[6])[2]) for t in TOWERS]
 
 
 def city_layers():
@@ -621,17 +638,21 @@ def city_layers():
             ch = R.uniform(8, 18)
             shapes.append(P_((cx_ - 3.5, wall - roof * .3), (cx_ - 3, wall - roof * .5 - ch), (cx_ + 4, wall - roof * .5 - ch - 1), (cx_ + 4, wall - roof * .3)))
         x += w * R.uniform(.62, .95)
-    def tower(cx_, w, body_top, bel, tip, lean=0.0):
+    def tower(cx_, w, body_top, bel, tip, lean, bw):
         t = []
         t.append(P_((cx_ - w / 2 - 1, base), (cx_ - w / 2, pg(body_top)), (cx_ + w / 2, pg(body_top) - 1), (cx_ + w / 2 + 1, base)))
-        t.append(P_((cx_ - w / 2 - 4, pg(body_top) + 4), (cx_ - w / 2 - 3, pg(bel)), (cx_ + w / 2 + 3, pg(bel)), (cx_ + w / 2 + 4, pg(body_top) + 4)))
-        t.append(P_((cx_ - w / 2 - 7, pg(bel) + 1), (cx_ + lean, pg(tip)), (cx_ + w / 2 + 7, pg(bel) + 1)))
+        # the belfry, out over the body on a corbelled ledge
+        t.append(P_((cx_ - w / 2 - 1, pg(body_top) + 14), (cx_ - bw / 2 - 2, pg(body_top) + 3), (cx_ - bw / 2 - 1, pg(bel)), (cx_ + bw / 2 + 1, pg(bel) - 1), (cx_ + bw / 2 + 2, pg(body_top) + 2), (cx_ + w / 2 + 1, pg(body_top) + 14)))
+        t.append(P_((cx_ - bw / 2 - 5, pg(body_top) + 4), (cx_ - bw / 2 - 6, pg(body_top) - 1), (cx_ + bw / 2 + 6, pg(body_top) - 2), (cx_ + bw / 2 + 5, pg(body_top) + 3)))
+        # the roof: broad eaves, then the spire
+        eave = bw / 2 + 9
+        t.append(P_((cx_ - eave, pg(bel) + 2), (cx_ - bw * .26, pg(bel) - 15), (cx_ + lean, pg(tip)), (cx_ + bw * .26, pg(bel) - 15), (cx_ + eave, pg(bel) + 1)))
         t.append(taper([(cx_ + lean, pg(tip) + 4), (cx_ + lean, pg(tip) - 16)], 2.6, 2))
         t.append(taper([(cx_ + lean - 7, pg(tip) - 9), (cx_ + lean + 7, pg(tip) - 9)], 2.4, 2.4))
         return U(*t)
     towers = TOWERS
-    for cx_, w, bt, bel, tip, lean in towers:
-        shapes.append(tower(cx_, w, bt, bel, tip, lean))
+    for cx_, w, bt, bel, tip, lean, bw in towers:
+        shapes.append(tower(cx_, w, bt, bel, tip, lean, bw))
     # the cathedral beyond, its spire against the dark
     cc = CITY_CX - 380
     shapes.append(P_((cc - 120, base), (cc - 118, pg(430)), (cc - 60, pg(388)), (cc + 40, pg(386)), (cc + 70, pg(420)), (cc + 72, base)))
@@ -640,14 +661,56 @@ def city_layers():
     shapes.append(taper([(cc + 1, pg(218)), (cc + 1, pg(196))], 2.4, 1.8))
     shapes.append(taper([(cc - 7, pg(206)), (cc + 8, pg(206))], 2.2, 2.2))
     city = U(*shapes)
-    # Openings of the belfries: the moon seen through them.
+    # Openings of the belfries, pointed: the night's light seen through them, cut across in
+    # rows as the moon is, closer toward the sill. The bells hang in them (title_page.gd).
     holes = []
-    for cx_, w, bt, bel, tip, lean in towers:
-        top = pg(bel) + 8
-        bot = pg(bt) - 2
-        hw = w * .30
-        holes.append(S((cx_ - hw, bot, 'c'), (cx_ - hw, top + 10), (cx_, top), (cx_ + hw, top + 10), (cx_ + hw, bot, 'c')))
+    hole_rows = []
+    reseed(96)
+    for cx_, w, bt, bel, tip, lean, bw in towers:
+        hw, top, spring, sill = opening(cx_, bt, bel, bw)
+        top, spring, sill = pg(top), pg(spring), pg(sill)
+        ha = spring - top
+        r = (hw * hw + ha * ha) / (2 * hw)
+        a1 = math.atan2(-ha, hw - r)
+        arc = [(cx_ - hw + r + r * math.cos(a), spring + r * math.sin(a)) for a in np.linspace(-math.pi, a1, 14)]
+        pts = [(cx_ - hw, sill)] + arc + [(2 * cx_ - x, y) for x, y in arc[::-1]] + [(cx_ + hw, sill)]
+        hole = poly(pts)
+        holes.append(hole)
+        # Rows across it as across the moon: hairlines at the point, heavier toward the sill.
+        y = top + 7
+        while y < sill - 1:
+            f = (y - top) / (sill - top)
+            line = gouge((cx_ - hw - 3, y), (cx_ + hw + 3, y + R.uniform(-.5, .5)), .5 + 2.6 * f ** 1.4, R.uniform(-.4, .4), 16)
+            for _ in range(R.choice([0, 1, 1, 2])):
+                gx = cx_ + R.uniform(-hw, hw)
+                line = line.difference(P_((gx, y - 4), (gx + R.uniform(4, 11), y - 4), (gx + R.uniform(4, 11), y + 4), (gx, y + 4)))
+            hole_rows.append(line)
+            y += 6.2 - 1.6 * f + R.uniform(-.5, .5)
     holes = U(*holes)
+    hole_rows = U(*hole_rows).intersection(holes.buffer(-1.0))
+    # The moon catches each belfry's near side: a broken line of light down the spire, the
+    # eave, the belfry's corner and the ledge, so the tower stands out of the night.
+    edge = []
+    for cx_, w, bt, bel, tip, lean, bw in towers:
+        s = 1 if cx_ < CITY_CX else -1
+        eave = bw / 2 + 9
+        near = [((cx_ + lean, pg(tip) + 10), (cx_ + s * bw * .26, pg(bel) - 15)),
+                ((cx_ + s * bw * .26, pg(bel) - 15), (cx_ + s * eave, pg(bel) + 1)),
+                ((cx_ + s * (bw / 2 + 1), pg(bel) + 6), (cx_ + s * (bw / 2 + 2), pg(bt) - 2)),
+                ((cx_ + s * (bw / 2 + 5), pg(bt) + 3), (cx_ + s * (w / 2 + 1), pg(bt) + 14))]
+        for a, b in near:
+            a, b = np.array(a), np.array(b)
+            d = b - a
+            n = np.array([-d[1], d[0]]) / np.linalg.norm(d)
+            if n[0] * s < 0:
+                n = -n
+            t = 0.04
+            while t < .96:
+                l = R.uniform(.18, .42)
+                p, q = a + d * t - n * 2.0, a + d * min(.97, t + l) - n * 2.0
+                edge.append(gouge(tuple(p), tuple(q), R.uniform(1.4, 2.4), R.uniform(-.3, .3)))
+                t += l + R.uniform(.05, .14)
+    tower_light = U(*edge).intersection(city.buffer(-.6))
     # The moon's light along the roofs.
     rimcuts = []
     ext = [c for g in polys(city) for c in list(g.exterior.coords)]
@@ -700,7 +763,7 @@ def city_layers():
     streaks = U(*streaks).difference(moon).difference(city.buffer(1.2))
     # a ragged start on the menu's side, not a ruler's edge
     streaks = streaks.difference(P_((0, 0), (CITY_CX - 470, 0), (CITY_CX - 430, pg(380)), (CITY_CX - 470, pg(470)), (CITY_CX - 440, pg(560)), (CITY_CX - 470, pg(600)), (0, pg(600))))
-    return [('g', streaks), ('k', city), ('b', holes), ('b', rims), ('b', windows)]
+    return [('g', streaks), ('k', city), ('b', holes), ('k', hole_rows), ('b', U(rims, tower_light)), ('b', windows)]
 
 
 @piece([0, 0, CITY_W, CITY_H + 30])
@@ -708,15 +771,47 @@ def city():
     return city_layers()
 
 
-@piece([-30, -6, 60, 70])
-def bell():
-    """A bell on its yoke, its pivot at (0, 0)."""
+def great_bell(open_):
+    """The title's bell, cut as the HUD's bell mark is (woodcut.gd bell_0..3) but large: a
+    black bell with a rolled lip and its clapper under it, the Vigilance eye on its waist,
+    shut with its lashes at rest and open in red when the run begins. It hangs from its
+    headstock, the pivot at (0, 0); the rope is tied at the headstock's right end. The moon
+    lies to its right: the knife lifts the light on that flank. The right belfry's bell is
+    this one mirrored."""
     reseed(100)
-    sh = S((-21, 46, 'c'), (-16, 40), (-13, 27), (-11, 16), (-6, 9), (0, 7.5), (6, 9), (11, 16), (13, 27), (16, 40), (21, 46, 'c'), (15, 50), (0, 51.5), (-15, 50))
-    yoke = U(P_((-15, -3), (15, -3.5), (14, 3), (-14, 3.4)), ell(-4, 5, 3, 3.4), ell(4, 5, 3, 3.4))
-    clap = U(taper([(0, 18), (1, 52)], 2.6, 2.2), ell(1, 54, 4.6, 4.2))
-    cuts = G((-14, 43, -8, 16, 3.2, 2.6), (-7, 44, -4, 20, 1.6, 1), (-18, 46.5, 18, 46.5, 1.6, -1.8), (9, 40, 7.6, 24, 1.1, .6), (-10, 30, 10, 30, 1.2, -1.2))
-    return [('k', U(sh, yoke, clap)), ('b', cuts)]
+    sh = S((-27, 60, 'c'), (-23, 55), (-18.5, 46), (-15, 34), (-13, 22), (-10.5, 13), (-5, 8.6), (0, 7.8), (5.5, 8.4), (11, 12.6), (13.6, 21), (15.6, 33), (19, 45), (23.6, 54.5), (28, 59.4, 'c'),
+           (26.4, 63.4), (14, 66), (0, 66.6), (-14, 65.6), (-26, 63.6))
+    crown = U(S((-6, 9), (-6.6, 3.6), (-3, .6), (3, .6), (6.6, 3.4), (6, 9)), ell(-7.6, 5.2, 2.6, 3.2), ell(7.6, 5, 2.6, 3.2))
+    stock = U(P_((-25, -6.4), (24, -7.2), (26.4, -3.6), (25, 1.6), (-24, 2.4), (-26.6, -1.4)), ell(-26, -2.4, 3.4, 3.4), ell(26, -2.8, 3.4, 3.4))
+    straps = U(taper([(-9, -6), (-10, 8)], 3.2, 3.2), taper([(9, -6.6), (10, 8)], 3.2, 3.2))
+    clap = U(taper([(1.2, 56), (1.6, 69)], 3.0, 2.6), ell(1.8, 71.6, 5.4, 5.0))
+    ink = U(sh, crown, stock, straps, clap)
+    # The light off the moon on its right flank: long slivers from the shoulder that die
+    # toward the lip, one short on the dark side; the sound bow's band, broken.
+    lit = G((13.4, 18, 21.6, 54, 3.4, -2.6), (9.6, 22, 15.8, 52, 2.2, -1.6), (6.4, 30, 9.4, 49, 1.5, -.8), (-11, 28, -14.8, 44, 1.4, .8))
+    band = U(taper([(-21, 56.4), (-6, 58.4), (8, 58.2), (24, 55.6)], .6, 1.0, mid=2.6), taper([(-9, 15.2), (2, 14.2), (11.6, 15.6)], .4, .6, mid=1.8))
+    lip = taper([(4, 64.2), (16, 63.2), (25.6, 60.4)], .6, .6, mid=2.2)
+    grain = G((-20, -2.6, -4, -3.4, 1.5, -.3), (2, -3.6, 20, -4, 1.7, -.3), (-16, .2, -9, -.1, 1.0), (14, -.6, 21, -.8, 1.0))
+    bone = U(lit, band, lip, grain).intersection(ink.buffer(-1.0))
+    # The eye on the waist.
+    if open_:
+        white = S((-12, 37, 'c'), (-6, 30.6), (2, 29.4), (10, 31.6), (14, 36.6, 'c'), (8, 41.6), (0, 42.8), (-7, 41.6))
+        pupil = S((-3.6, 31.6), (2.4, 30.6), (4.6, 36), (2.6, 41.6), (-2.8, 41.4), (-4.6, 36))
+        lashes = G((-9, 32.6, -12, 28, 1.6, -.4), (-2, 30.2, -3, 25.6, 1.6, -.2), (5, 30.4, 6.4, 25.8, 1.6, .2), (11, 33.2, 14.6, 29, 1.6, .4))
+        return [('k', ink), ('b', U(bone, white.difference(pupil), lashes)), ('r', pupil), ('k', ell(.6, 36.4, 1.4, 2.4))]
+    lid = taper([(-12, 33.4), (-6, 37.4), (1, 38.6), (8, 37.2), (13.4, 33)], 1.0, 1.0, mid=2.8)
+    lashes = G((-8.4, 37.4, -10.4, 42.6, 1.7, .5), (-2.6, 38.8, -3.4, 44.6, 1.8, .2), (3.6, 38.8, 4.4, 44.4, 1.8, -.2), (9, 37, 11.6, 42, 1.6, -.5))
+    return [('k', ink), ('b', U(bone, lid, lashes))]
+
+
+@piece([-36, -14, 72, 94], True)
+def bell():
+    return great_bell(False)
+
+
+@piece([-36, -14, 72, 94], True)
+def bell_open():
+    return great_bell(True)
 
 
 # ------------------------------------------------------------------ the ESC: heads at the torn edge
