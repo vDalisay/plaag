@@ -1143,10 +1143,14 @@ func _draw(delta: float) -> void:
 				elif c.velocity != Vector3.ZERO:
 					pose = 1 + (phase / 4) % 2
 			"dog":
+				# Down on its elbows for the tell, stretched out in the air, and a
+				# bound of two drawings when it goes.
 				if c.state == STARTLE:
-					pose = 3
-				elif c.state == SPRING or c.velocity != Vector3.ZERO:
-					pose = 1 + (phase / 2) % 2
+					pose = Figures.Dogs.CROUCH
+				elif c.state == SPRING:
+					pose = Figures.Dogs.LEAP
+				elif c.velocity != Vector3.ZERO:
+					pose = Figures.Dogs.BOUND + (phase / 2) % 2
 			"rat":
 				# A gallop, or gathered where it stands.
 				pose = phase & 3 if c.velocity != Vector3.ZERO else 0
@@ -1176,17 +1180,16 @@ func _draw(delta: float) -> void:
 			continue
 		_fly(g.pos, g.vel, g.yaw, g.size, int(float(g.t) * 12.0), g.order, 0.0, false)
 	for f in _carcasses:
-		# On its back, feet up.
-		var big: bool = f.kind in ["pig", "dog", "cat"]
-		var height := (0.95 if big else 0.42) * float(f.size)
-		var roll := PI * 0.5 if big else PI
+		# Each kind has its own drawing to lie dead in, stiff, drawn about its middle.
+		var dead: Array = Figures.DEAD[f.kind]
+		var drawn: int = dead[0]
+		var rest: float = float(dead[1]) * float(f.size)
+		var roll: float = dead[2]
+		var height := (0.95 if f.kind in ["pig", "dog", "cat"] else 0.42) * float(f.size)
 		var shown: float = float(f.size) * clampf((float(f.life) - float(f.t)) * 2.0, 0.0, 1.0)
-		# A cat has its own drawing for it, stiff-legged, drawn about its middle.
-		var drawn := Figures.CAT_DEAD if f.kind == "cat" else 0
-		var rest := 0.16 * float(f.size) if f.kind == "cat" else height * (0.45 if big else 1.0)
 		if f.vel != Vector3.ZERO and not UiKit.reduce_motion():
 			# Head over heels, in red for the first drawing.
 			roll += floorf(f.t * 12.0) / 12.0 * f.spin
-			figures.draw(f.kind, drawn, f.pos + Vector3.UP * maxf(rest, height * (0.5 if f.kind == "cat" else 1.0)), f.yaw, shown, Vector3(0, 0, roll), Vector3.ONE, f.t < 0.09)
+			figures.draw(f.kind, drawn, f.pos + Vector3.UP * maxf(rest, height * 0.6), f.yaw, shown, Vector3(0, 0, roll), Vector3.ONE, f.t < 0.09)
 		else:
 			figures.draw(f.kind, drawn, f.pos + Vector3.UP * rest, f.yaw, shown, Vector3(0, 0, roll))

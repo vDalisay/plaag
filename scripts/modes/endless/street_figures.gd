@@ -8,6 +8,7 @@ const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
 const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
 const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
+const Cows := preload("res://scripts/modes/endless/cow_meshes.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
@@ -17,7 +18,7 @@ const FUR := Color("3a302a")
 ## key -> slots
 const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "rag": 48, "bell": 12, "hand": 8,
 	"stitch": 24, "beam": 720, "link": 64, "bone_bar": 320,
-	"hull": 6, "cow": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
+	"hull": 6, "cow_fall": 14, "cow_lying": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
 var counts := {}
 var _batches := {}
@@ -39,7 +40,8 @@ func _ready() -> void:
 			"hull": mesh = Ships.hull(self)
 			"mast": mesh = Ships.mast(self)
 			"main": mesh = Ships.mast(self, true)
-			"cow": mesh = Preys.cow(self)
+			"cow_fall": mesh = Cows.mesh(self, "fall")
+			"cow_lying": mesh = Cows.mesh(self, "lying")
 			"castle": mesh = Ships.castle(self)
 			"oar": mesh = Ships.oar(self)
 			"anchor": mesh = Ships.anchor(self)
@@ -52,7 +54,7 @@ func _ready() -> void:
 			"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
 			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
 			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
-		pool(key, mesh, POOLS[key], key in ["bell", "hull", "mast", "cow"])
+		pool(key, mesh, POOLS[key], key in ["bell", "hull", "mast", "cow_fall", "cow_lying"])
 	Rats.fill(self)
 	for pose in 4:
 		_running.append("rat%d" % pose)

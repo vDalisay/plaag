@@ -137,18 +137,26 @@ func _land(cow: Dictionary) -> void:
 
 
 func _draw(cow: Dictionary) -> void:
+	var drawn := pose(cow)
+	if not drawn.is_empty():
+		arms.figures.place(drawn[0], drawn[1])
+
+
+## [the drawing, where it is] of a cow at its time, or nothing before it falls.
+func pose(cow: Dictionary) -> Array:
 	var t: float = cow.t
 	if t < 0.0:
-		return
+		return []
 	if t < FALL:
+		# Thrown, legs every way, end over end about the middle of her.
 		var u := floorf(t * 12.0) / 12.0 / FALL
 		var pos: Vector3 = cow.at + (cow.from as Vector3) * (1.0 - u)
-		pos.y = HEIGHT * (1.0 - u * u)
-		arms.figures.place("cow", Transform3D(Basis.from_euler(Vector3(float(cow.spin) * u * 2.0 + 0.4, cow.yaw, u * 3.0)).scaled(Vector3.ONE * 1.9), pos))
-		return
-	# One bounce, and then on its back for good.
+		pos.y = HEIGHT * (1.0 - u * u) + 1.3
+		return ["cow_fall", Transform3D(Basis.from_euler(Vector3(float(cow.spin) * u * 2.0 + 0.4, cow.yaw, u * 3.0)).scaled(Vector3.ONE * 1.9), pos)]
+	# One bounce, and then on her back in the crater for good.
 	var b := floorf((t - FALL) * 12.0) / 12.0
-	var hop := sin(minf(1.0, b / 0.42) * PI) * 2.4
-	var lie := Basis(Vector3.RIGHT, -0.35) * Basis(Vector3.UP, float(cow.yaw)) * Basis(Vector3.BACK, PI + 0.5 * (1.0 - minf(1.0, b / 0.42)))
+	var settle := minf(1.0, b / 0.42)
+	var hop := sin(settle * PI) * 2.4
+	var lie := Basis(Vector3.RIGHT, -0.35) * Basis(Vector3.UP, float(cow.yaw)) * Basis(Vector3.BACK, 0.5 * (1.0 - settle))
 	var sink := minf(1.0, (FALL + LYING - t) * 1.5)
-	arms.figures.place("cow", Transform3D(lie.scaled(Vector3.ONE * 1.9 * sink), cow.at + Vector3.UP * (hop + 2.6 * sink)))
+	return ["cow_lying", Transform3D(lie.scaled(Vector3.ONE * 1.9 * sink), cow.at + Vector3.UP * hop)]
