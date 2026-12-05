@@ -57,6 +57,9 @@ func _animate() -> void:
 	elif Vector2(velocity.x, velocity.z).length() > 0.4:
 		key = "run%d" % posmod(tick / 2, 2)
 	_block.mesh = Foundry.now("hound", key)
+	# As large as his master is drawn: a Journeyman's dogs are small (figure.gd).
+	var figure: Node = master.get("figure") if is_instance_valid(master) else null
+	_block.scale = Vector3.ONE * SIZE * (float(figure.get("scale_by")) if figure else 1.0)
 	Foundry.pigment("hound")
 
 

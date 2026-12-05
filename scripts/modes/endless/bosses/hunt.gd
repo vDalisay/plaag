@@ -47,7 +47,7 @@ func _build() -> void:
 	if DisplayServer.get_name() != "headless":
 		figure = Figure.new()
 		_visual.add_child(figure)
-		figure.setup(kind)
+		figure.setup(kind, has_meta("journeyman"))
 
 
 func _tower() -> void:

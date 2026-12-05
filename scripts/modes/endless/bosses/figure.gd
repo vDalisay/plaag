@@ -17,6 +17,8 @@ const OVER_HOUSE := 11.0
 const OVER_RATS := 0.5
 
 var kind: String
+## Whose drawings he wears: his own kind's, or his Journeyman's ("catcher_journeyman").
+var drawn: String
 var struck := -2.0
 var block := MeshInstance3D.new()
 var _frame := -1
@@ -27,17 +29,18 @@ var _side := 1.0
 var _under := false
 var _flash := false
 var lift_always := false
-## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd), a
-## stand-in until his own look is drawn.
+## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd).
 var scale_by := 1.0
 
 
-func setup(id: String) -> void:
+## A Journeyman wears his own drawings (*_journeyman_meshes.gd) on his master's beats.
+func setup(id: String, journeyman := false) -> void:
 	kind = id
+	drawn = id + "_journeyman" if journeyman and Foundry.KINDS.has(id + "_journeyman") else id
 	top_level = true
 	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(block)
-	Foundry.now(kind, "walk1")
+	Foundry.now(drawn, "walk1")
 	Foundry.warm()
 
 
@@ -52,12 +55,12 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		return
 	_frame = tick
 	Foundry.turn()
-	Foundry.pigment(kind)
+	Foundry.pigment(drawn)
 	var calm := UiKit.reduce_motion()
 	var t := floorf(clampf(phase, 0.0, 1.0) * 24.0) / 24.0
 	# A hair of a drawing on, so that a pose that starts now is the one shown.
 	var since := (tick + 0.5) / 12.0 - _since
-	var now: Array = Foundry.KINDS[kind].drawing(action, t, since, clock, stride)
+	var now: Array = Foundry.KINDS[drawn].drawing(action, t, since, clock, stride)
 	var key: String = now[0]
 	var rise: float = now[1]
 	var keeps: float = now[2]
@@ -66,16 +69,16 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		key = "flinch" if action != "exhausted" else key
 	# A stroke goes where its mark lies, though it show the page his back.
 	var want := atan2(dir.x, dir.z)
-	var aimed: bool = keeps >= 1.0 and Foundry.KINDS[kind].AIMED.has(key)
-	if aimed and Foundry.KINDS[kind].AIMED[key]:
+	var aimed: bool = keeps >= 1.0 and Foundry.KINDS[drawn].AIMED.has(key)
+	if aimed and Foundry.KINDS[drawn].AIMED[key]:
 		var quarter := posmod(roundi(want / (PI * 0.5)), 4)
 		if quarter:
 			key += "@%d" % quarter
-	var mesh := Foundry.drawing(kind, key)
+	var mesh := Foundry.drawing(drawn, key)
 	if mesh:
 		block.mesh = mesh
 	elif block.mesh == null:
-		block.mesh = Foundry.now(kind, key)
+		block.mesh = Foundry.now(drawn, key)
 	# He turns by drawings, and shows the page his face when he has no mark.
 	# Never his back but in a stroke: whoever he hunts up the page, he is cut from the side of it.
 	var away := absf(want)
@@ -96,7 +99,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	block.transform = Transform3D(turn.scaled(size), Vector3.UP * (0.0 if calm else rise))
 	if hurt != _flash:
 		_flash = hurt
-		Foundry.rim(kind, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
+		Foundry.rim(drawn, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
 	if tick % 4 == 0:
 		_look_out()
 
@@ -114,4 +117,4 @@ func _look_out() -> void:
 			under = under or not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 	if under != _under or _frame < 8:
 		_under = under
-		Foundry.each(kind, "lift", OVER_HOUSE if under else OVER_RATS)
+		Foundry.each(drawn, "lift", OVER_HOUSE if under else OVER_RATS)

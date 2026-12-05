@@ -1,5 +1,5 @@
 extends RefCounted
-## Every drawing of the four Exterminators, cut on a worker thread and inked one
+## Every drawing of the four Exterminators and their Journeymen, cut on a worker thread and inked one
 ## a frame, long before the first of them is called (plates.gd turns the wheel).
 ## One set of inks per hunter, shared by all his drawings.
 
@@ -19,6 +19,11 @@ const KINDS := {
 	"hound": preload("res://scripts/modes/endless/bosses/hound_meshes.gd"),
 	"token": preload("res://scripts/modes/endless/bosses/token_meshes.gd"),
 	"executioner": preload("res://scripts/modes/endless/bosses/executioner_meshes.gd"),
+	# Their Journeymen, who come late in a Run (vigilance_director.gd).
+	"catcher_journeyman": preload("res://scripts/modes/endless/bosses/catcher_journeyman_meshes.gd"),
+	"doctor_journeyman": preload("res://scripts/modes/endless/bosses/doctor_journeyman_meshes.gd"),
+	"executioner_journeyman": preload("res://scripts/modes/endless/bosses/executioner_journeyman_meshes.gd"),
+	"piper_journeyman": preload("res://scripts/modes/endless/bosses/piper_journeyman_meshes.gd"),
 }
 
 static var meshes := {}             # "kind/pose" -> ArrayMesh
@@ -45,22 +50,26 @@ static func rest() -> void:
 
 
 static func _cut_all() -> void:
-	# The walk of each first: somebody may come early.
-	for first: bool in [true, false]:
-		for kind: String in KINDS:
-			for pose: String in KINDS[kind].POSES:
-				if _halt:
-					return
-				if pose.begins_with("walk") == first:
-					_make(kind, pose)
-			if not first:
-				for pose: String in KINDS[kind].AIMED:
-					if not KINDS[kind].AIMED[pose]:
-						continue
-					for q: int in [1, 2, 3]:
-						if _halt:
-							return
-						_make(kind, "%s@%d" % [pose, q])
+	# The walk of each first: somebody may come early. A Journeyman comes late in
+	# a Run, so his drawings are cut after all of his master's.
+	for lesser: bool in [false, true]:
+		for first: bool in [true, false]:
+			for kind: String in KINDS:
+				if kind.ends_with("_journeyman") != lesser:
+					continue
+				for pose: String in KINDS[kind].POSES:
+					if _halt:
+						return
+					if pose.begins_with("walk") == first:
+						_make(kind, pose)
+				if not first:
+					for pose: String in KINDS[kind].AIMED:
+						if not KINDS[kind].AIMED[pose]:
+							continue
+						for q: int in [1, 2, 3]:
+							if _halt:
+								return
+							_make(kind, "%s@%d" % [pose, q])
 
 
 static func _make(kind: String, pose: String) -> void:
