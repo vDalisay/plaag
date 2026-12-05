@@ -1,6 +1,7 @@
 extends "res://scripts/town/kit_builder.gd"
 
 const StreetGround := preload("res://scripts/town/street_ground.gd")
+const Canal := preload("res://scripts/town/canal.gd")
 const SIZE := 28
 # Keys are the public theme IDs. Values select the dominant frontage.
 const KINDS := {
@@ -21,15 +22,23 @@ static var _yard_meshes := {}
 var _yard_parts: Node3D
 var _front_stock: Array = []
 var _batch := not OS.get_cmdline_user_args().has("--no-batch")
+var _water: MeshInstance3D       # the riverside street's canal (_quay)
+
+
+## The theme and facing a street at `at` is built with: [kind, facing].
+static func plan(at: Vector2i, world_seed: int, themes: Array) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, at])
+	var theme: String = themes[rng.randi_range(0, themes.size() - 1)]
+	return [theme, 1 if rng.randi() % 2 else -1]
 
 
 func begin(at: Vector2i, world_seed: int, themes: Array) -> void:
 	coordinate = at
 	chunk_seed = hash([world_seed, at])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = chunk_seed
-	kind = themes[rng.randi_range(0, themes.size() - 1)]
-	facing = 1 if rng.randi() % 2 else -1
+	var planned := plan(at, world_seed, themes)
+	kind = planned[0]
+	facing = planned[1]
 	origin = Vector3(at.x * SIZE, 0, at.y * SIZE)
 	bounds = Rect2(Vector2(at * SIZE) - Vector2.ONE * SIZE / 2, Vector2.ONE * SIZE)
 	_k = Props.new(chunk_seed)
@@ -592,17 +601,34 @@ func _dress_yards() -> void:
 
 func _quay() -> void:
 	# Bridge over the centre opening. Its deck stays at street height.
-	var water := PlaneMesh.new()
-	water.size = Vector2(28, 4.0)
-	var surface := _k.part(self, water, Ink.PAGE, _spot(0, 6.2) + Vector3.UP * 0.035)
+	var surface := MeshInstance3D.new()
 	surface.name = "Water_Quay"
+	surface.position = _spot(0, 6.2) + Vector3.UP * Canal.LIFT
+	add_child(surface)
 	var river := StandardMaterial3D.new()
 	river.resource_name = "Water_BLUE"
 	surface.material_override = river
+	_water = surface
 	for side: int in [-1, 1]:
 		_add_box(Transform3D(Basis.IDENTITY, _spot(side * 8.1, 6.2)), Vector3(11.8, 0.8, 4.0))
+		# The kerbs stop where the end's own stone (or its last stretch of kerb) begins.
+		var length: float = 11.8 - Canal.REACH[_canal_end(side * facing > 0)]
 		for z: float in [4.1, 8.3]:
-			_k.part(scenery, _k.box(Vector3(11.8, 0.35, 0.42)), Props.STONE, _spot(side * 8.1, z) + Vector3.UP * 0.175)
+			_k.part(scenery, _k.box(Vector3(length, 0.35, 0.42)), Props.STONE, _spot(side * (2.2 + length * 0.5), z) + Vector3.UP * 0.175)
+	# Each end: its cut stone where the canal ends, or the kerbs run on.
+	for east: bool in [false, true]:
+		var end := _canal_end(east)
+		for open: bool in [false, true]:
+			var piece := MeshInstance3D.new()
+			piece.name = ("Run" if open else "End") + ("East" if east else "West")
+			piece.mesh = Canal.run(end, east) if open else Canal.stone(end, east)
+			piece.material_override = _k.mat(Props.STONE) if open else Canal.stone_material()
+			surface.add_child(piece)
+	var town := get_parent()
+	if town != null and town.has_method("canal_runs"):
+		fit_canal(town.canal_runs(coordinate + Vector2i.LEFT, facing), town.canal_runs(coordinate + Vector2i.RIGHT, facing))
+	else:
+		fit_canal(false, false)
 	for i in 15:
 		_k.part(scenery, _k.box(Vector3(4.4, 0.12, 0.31)), Props.WOOD, _spot(0, 4.0 + i * 0.33) + Vector3.UP * 0.07)
 	for x: int in [-12, -6, 5, 11]:
@@ -612,3 +638,21 @@ func _quay() -> void:
 		var a := _spot(5 + i * 0.38, 4.14) + Vector3.UP * 0.9
 		_k.strip(scenery, a, a + Vector3(0.72, -0.75, 0.18), 0.035, Props.TIMBER)
 		_k.strip(scenery, a, a + Vector3(-0.72, -0.75, 0.18), 0.035, Props.TIMBER)
+
+
+## How the canal ends on its east or west side: landing steps on the punt's
+## side (the street's own -X, whichever way it faces), a culvert on the other.
+func _canal_end(east: bool) -> Canal.End:
+	return Canal.End.STEPS if east == (facing < 0) else Canal.End.CULVERT
+
+
+## Opens the canal into the next street along at the west and the east, or
+## closes it there with its cut stone (chunk_round.gd canal_runs decides).
+func fit_canal(west_runs: bool, east_runs: bool) -> void:
+	if not is_instance_valid(_water):
+		return
+	_water.mesh = Canal.water(Canal.End.RUNS if west_runs else _canal_end(false),
+			Canal.End.RUNS if east_runs else _canal_end(true))
+	for side: Array in [["West", west_runs], ["East", east_runs]]:
+		(_water.get_node("End" + side[0]) as Node3D).visible = not side[1]
+		(_water.get_node("Run" + side[0]) as Node3D).visible = side[1]

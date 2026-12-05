@@ -3,6 +3,11 @@
 // a torn band of reflected sky, a darker middle, bits adrift, and rings round
 // whoever walks beside it (`life`). Twelve poses a second.
 // UV0 spans the whole surface; U follows the long side (the current).
+// A canal (scripts/town/canal.gd) reads its current in the town's own metres,
+// so two streets' canals meet without a seam, and carries its ends in its
+// vertex colour: COLOR.r is the metres to the nearest stone over 4 (white, the
+// default, where there is none), 1 - COLOR.g how far it is into a culvert's
+// black mouth. The bank's lip and foam then run round each end.
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://shaders/ink/ink_lib.gdshaderinc"
@@ -52,6 +57,15 @@ void fragment() {
 	float edge = deep ? (.5-r)*span.x : min(.5-abs(p.y), canal ? 1. : .5-abs(p.x)) * span.y;
 	if (!deep && !canal) {
 		edge = min((.5-abs(p.x))*span.x, (.5-abs(p.y))*span.y);
+	}
+	// Along a bank or round an end, for whatever wavers as it goes.
+	float along = m.x;
+	float mouth = 0.;
+	if (!deep && canal) {
+		m.x = world.x;
+		along = m.x + m.y;
+		edge = min(edge, COLOR.r * 4.);
+		mouth = 1. - COLOR.g;
 	}
 	float wide = deep ? span.x : min(span.x, span.y);
 	vec3 col;
@@ -117,15 +131,23 @@ void fragment() {
 		light = max(light, step(leaf, 1.6)*step(1.05, leaf)*adrift);
 		dark = max(dark*(1.-step(leaf,1.6)*adrift), step(leaf, 1.)*adrift);
 		// The bank: a black lip in its shade, then foam that comes and goes.
-		float lap = edge - .10 - .045*sin(m.x*2.3 + t*1.7) - .07*ink_noise(vec2(q.x*2.6, t*.5));
+		float drift = along - t*flow;
+		float lap = edge - .10 - .045*sin(along*2.3 + t*1.7) - .07*ink_noise(vec2(drift*2.6, t*.5));
 		float foam = pen(lap - (canal ? .16 : .06), canal ? .055 : .028);
-		light = max(light, foam * step(.27, ink_noise(vec2(q.x*3.4, 8.)))) * step(0., lap);
+		light = max(light, foam * step(.27, ink_noise(vec2(drift*3.4, 8.)))) * step(0., lap);
 		if (canal) {
 			// Where the stream comes out from under the bridge.
 			float bridge = abs(abs(p.x)*span.x - 2.45 - .16*ink_noise(vec2(m.y*3., t*1.4)));
 			light = max(light, pen(bridge, .05)*step(.35, ink_noise(vec2(m.y*4., t*2.))));
 		}
 		dark = max(dark*step(0., lap), step(lap, 0.));
+		// A culvert's mouth: the water is drawn into the black under its lintel
+		// in tongues along the ripples' rows, each pointed, boiling slowly.
+		float tongue = abs(fract(row) - .5) * 2.;
+		float hole = step(.12 + .48*ink_noise(vec2(id*1.7, floor(t*4.)*.37)) + .32*tongue, mouth);
+		dark = max(dark, hole);
+		light *= 1. - hole;
+		second *= 1. - hole;
 	}
 	// Rings round whoever is at the water.
 	for (int i = 0; i < life_count; i++) {

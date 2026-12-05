@@ -71,6 +71,8 @@ func _clear(game: Node, chunk: Node, rect: Rect2) -> void:
 			quay.reparent(yard)
 		yard.hide()
 		chunk.set_meta("square_yard", true)
+		# A canal next door no longer runs on into this street: it ends.
+		game.fit_canals(chunk.coordinate)
 	var keep: Array[Dictionary] = []
 	for b: Dictionary in chunk._blockers:
 		var p: Vector3 = b.xf.origin
