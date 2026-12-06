@@ -191,7 +191,9 @@ function Open-AllSlots {
     } catch { foreach ($handle in $held) { $handle.Dispose() }; throw }
 }
 
-function Invoke-Engine([string]$Exe, [string]$Name, [string[]]$EngineArgs, [string]$AppData, [int]$Timeout) {
+# Errors after a line matching -LateAfter are listed apart and do not fail a step; script and
+# parse errors always count.
+function Invoke-Engine([string]$Exe, [string]$Name, [string[]]$EngineArgs, [string]$AppData, [int]$Timeout, [string]$LateAfter = '') {
     $start = [Diagnostics.ProcessStartInfo]::new($Exe)
     $start.WorkingDirectory = Split-Path $Exe -Parent
     $start.UseShellExecute = $false
@@ -214,11 +216,22 @@ function Invoke-Engine([string]$Exe, [string]$Name, [string[]]$EngineArgs, [stri
         $process.WaitForExit()
         $text = $out.GetAwaiter().GetResult() + $err.GetAwaiter().GetResult()
         [IO.File]::WriteAllText((Join-Path $runDir "$Name.out.log"), $text)
-        $lines = @($text -split "`r?`n")
-        if (Test-Path -LiteralPath $log) { $lines += @(Get-Content -LiteralPath $log) }
-        $errors = @($lines | Where-Object { $_ -match '^(ERROR:|SCRIPT ERROR:)' -or $_ -match 'Parse Error' } | Select-Object -Unique)
-        $warnings = @($lines | Where-Object { $_ -match '^WARNING:' } | Select-Object -Unique)
-        return [pscustomobject]@{ Name = $Name; ExitCode = $process.ExitCode; Errors = $errors; Warnings = $warnings.Count; Seconds = $clock.Elapsed.TotalSeconds }
+        $streams = @(, @($text -split "`r?`n"))
+        if (Test-Path -LiteralPath $log) { $streams += , @(Get-Content -LiteralPath $log) }
+        $errors = [Collections.Generic.List[string]]::new(); $late = [Collections.Generic.List[string]]::new(); $warnings = @{}
+        foreach ($stream in $streams) {
+            $after = $false
+            foreach ($raw in $stream) {
+                $line = $raw -replace '\x1b\[[0-9;]*m', ''
+                if ($LateAfter -and $line -match $LateAfter) { $after = $true }
+                if ($line -match '^WARNING:') { $warnings[$line] = 1; continue }
+                if ($line -match '^SCRIPT ERROR:|Parse Error') { if (-not $errors.Contains($line)) { $errors.Add($line) }; continue }
+                if ($line -notmatch '^(ERROR:|SHADER ERROR:)') { continue }
+                if ($after) { if (-not $late.Contains($line)) { $late.Add($line) } }
+                elseif (-not $errors.Contains($line)) { $errors.Add($line) }
+            }
+        }
+        return [pscustomobject]@{ Name = $Name; ExitCode = $process.ExitCode; Errors = @($errors); Late = @($late); Warnings = $warnings.Count; Seconds = $clock.Elapsed.TotalSeconds }
     } finally {
         if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit(5000) | Out-Null }
         $process.Dispose()
@@ -229,9 +242,11 @@ function Write-Step($result, [switch]$ErrorsFail) {
     $failed = $result.ExitCode -ne 0 -or ($ErrorsFail -and $result.Errors.Count)
     $line = '{0} {1} {2:F0}s exit {3}' -f $(if ($failed) { 'FAIL' } else { 'PASS' }), $result.Name, $result.Seconds, $result.ExitCode
     if ($result.Errors.Count) { $line += " [errors: $($result.Errors.Count)]" }
+    if ($result.Late.Count) { $line += " [after the pack: $($result.Late.Count)]" }
     if ($result.Warnings) { $line += " [warnings: $($result.Warnings)]" }
     Write-Host $line
     foreach ($e in @($result.Errors | Select-Object -First 8)) { Write-Host "  $e" }
+    foreach ($e in @($result.Late | Select-Object -First 4)) { Write-Host "  (after the pack) $e" }
     if ($failed) { throw "$($result.Name) failed; logs in $runDir" }
 }
 
@@ -239,10 +254,13 @@ function Write-Step($result, [switch]$ErrorsFail) {
 $held = @(Open-AllSlots)
 try {
     # A first import can log errors before the GDExtension classes register; the export decides.
+    # The editor shuts down after writing the pack and its dummy renderer then compiles shaders
+    # whose global uniforms (ink_look) only the game's InkStyle autoload registers: those come
+    # after the pack, and the smoke test runs the real game.
     Write-Step (Invoke-Engine $Godot 'import' @('--headless', '--editor', '--import', '--path', $source) $isolated $TimeoutSeconds)
     if (Test-Path -LiteralPath $content) { Remove-Item -LiteralPath $content -Recurse -Force }
     [IO.Directory]::CreateDirectory($content) | Out-Null
-    Write-Step (Invoke-Engine $Godot 'export' @('--headless', '--path', $source, '--export-release', $preset, (Join-Path $content $exeName)) $isolated $TimeoutSeconds) -ErrorsFail
+    Write-Step (Invoke-Engine $Godot 'export' @('--headless', '--path', $source, '--export-release', $preset, (Join-Path $content $exeName)) $isolated $TimeoutSeconds '\[ DONE \].*savepack') -ErrorsFail
     foreach ($file in @($exeName, 'Plaag.pck', 'plaag_native.windows.template_release.x86_64.dll')) {
         if (-not (Test-Path -LiteralPath (Join-Path $content $file))) { throw "The export is missing $file; logs in $runDir" }
     }
