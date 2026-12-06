@@ -167,7 +167,7 @@ const SHORT := {
 	"heel": "Faster, with new Adults.", "hollow": "Savage Bites. You break easily.", "ink": "Blight fills faster.",
 	"itch": "Fleas Bite more often.", "king": "Bites double near you.", "lash": "A braid of rats sweeps round.",
 	"litters": "Each Feed births a Pup.", "long_teeth": "Bites reach farther.", "magnet": "Scraps fly to you.",
-	"march": "A Shroud dances behind.", "maturing": "Pups Mature sooner.", "miasma": "The air around you sickens.",
+	"march": "One of her young lurches behind.", "maturing": "Pups Mature sooner.", "miasma": "The air around you sickens.",
 	"milk": "Pups Bite too.", "mortar": "Graves open under the Crowd.", "nose": "Scraps drift closer.",
 	"overbite": "Bites repeat.", "reach": "Surge reaches farther.", "red": "Feed births a litter.",
 	"regen": "You heal, slowly.", "relic": "Landmarks strengthen blows.", "rend": "Harder Bites.",

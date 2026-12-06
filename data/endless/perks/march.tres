@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1")
 id = "march"
-title = "Grave Dancer"
-text = "A Shroud dances behind the Lead Rat and Bites passers-by for 24 Infection per stack."
+title = "Dark Young"
+text = "One of the Black Mother's young lurches behind the Lead Rat and Bites passers-by for 24 Infection per stack."
 archetype = "Carrion"
 partner = "heel"
-evolution = "Winding Dance"
-evolved_text = "Three Shrouds dance in your footsteps. Each strikes separately."
+evolution = "The Thousand Young"
+evolved_text = "Three of her young lurch in your footsteps. Each strikes separately."
 evolved_hook = "march_evolved"
 max_stacks = 3
 effects = {"march":1}
