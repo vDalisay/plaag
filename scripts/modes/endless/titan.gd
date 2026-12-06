@@ -9,7 +9,7 @@ const STAGES := [35, 140, 400, 900, 1800]
 const GIRTH_MAX := 7.5
 const COLLAPSES := 2            # houses coming down in the same instant
 const DIAL := 12
-const DANCERS := 46             # Shrouds in the line at once
+const DANCERS := 46             # her young in the herd at once
 const ROOM := 6.5               # street kept open round the Lead Rat
 
 var arms: Node

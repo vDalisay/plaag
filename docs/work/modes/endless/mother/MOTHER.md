@@ -106,9 +106,122 @@ Grey comes only from the engine's tone hatching, so the print shows none.
 
 ## Art still to change
 
-These are outside this lane, drawn as Death, and now wrong:
+These were outside this lane, drawn as Death:
 
-- The Awakening's `danse` emblem (`awakening.gd`: scythe, hood and two shrouds).
-- The perk picker's `death` emblem (`picker_emblems.gd`: scythe and hood).
+- The Awakening's `danse` emblem (`awakening.gd`: scythe, hood and two shrouds). Recut by the Dark Young lane below.
+- The perk picker's `death` emblem (`picker_emblems.gd`: scythe and hood). It belongs to the Black Death card, not to her, and stays Death.
 
-Each wants the Black Mother as a woodcut emblem: the heap seen from the front-left, three ropes reared over her right shoulder, the great maw low with crossing teeth, two hooves under her, and no face. It must be read at the emblem's 100-unit cell beside the shrouds.
+# Dark Young
+
+Opus art lane, branch `memblem` (from `horde` at d38667a), 2026-12-06.
+
+The user turned down the hooded, reaper-like Shrouds of the Grave Dancer Perk and the Danse's dancing line, and chose to make them the Black Mother's Dark Young, and to call the Abomination The Black Mother. Only drawings, names and texts changed. Damage, timing, counts, radii, Pups, collision, the herd's places and files, the ring and its stamping, the sweeps and their cause ("dancer") are as they were.
+
+## The figure
+
+`young_meshes.gd`, keys `young0` to `young7`, cut with the Exterminators' knife (`bosses/knife.gd`) and the Black Mother's own hooves, mouths, ropes and hooks (`mother_meshes.gd`), so they are plainly hers. It stands about a Shroud's height on the screen: the heap 0.95 to 3.05 units, the ropes above.
+
+- **The heap.** One hide on seven spine points, broad in the middle, hanging over its legs and hunched away at the top where it breaks into ropes. Its skin heaves; a ridge of rope winds round it.
+- **One great maw** slashed diagonally across its belly: mostly black throat, a band of red gum, a full row of uneven bone fangs from both lips. Shut (the lash) it is her crooked red seam. A second small mouth high on its flank was cut away: turned side on it printed as a red eye in a pointed head.
+- **Two goat legs**, hock set back, cloven bone hooves, and four short ropes it stands in, none in front so the legs show.
+- **Three lashing ropes** (two off the left shoulder and back, one low off the right flank), four crown ropes and two loops off its flanks, so the outline is all rope. Only one rope rises in each walking drawing, so no two read as ears or horns.
+- **Light.** Four cuts step down the lit front-left along the winding ridge, one lies on the far shoulder and one low on the belly, each tapering to nothing.
+- **Inks.** Black in a bone rim; bone for hooves, teeth, hooks and cuts; red only in the maw. No glow, blur or gradient.
+
+| # | Drawing | Ropes | Maw |
+|---|---|---|---|
+| 0 | lurch onto the left hoof, the heap thrown after it | one dragging | open |
+| 1 | up over the left hoof | gathering over its shoulder | half open |
+| 2 | lurch onto the right hoof | the low one thrown out right | wide open |
+| 3 | wound, bent back | one reared over it and hooked at the page, the others drawn back | gaping |
+| 4 | the lash, the heap pitched the other way | thrown down and across the street to its right, low and straight | snapped shut |
+| 5 | past it | overshoot and lie curling on the stones | open again |
+| 6 | reared on one hoof (ring) | flung up and out | gaping at the sky |
+| 7 | stamped on both hooves, squat (ring) | slammed out on the stones | half open |
+
+At 12 drawings a second: walk `[0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 1, 1]`, ring `[6, 6, 6, 6, 7, 7, 5, 5, 5, 6, 6, 6]`. `street_figures.draw_young` rocks it with each drawing's lean and lifts it off the hoof it rocks from. They are cut on the worker threads with hers and inked one a frame, 48 slots a drawing.
+
+## Where it stands in for the Shrouds
+
+- **The Perk** (`street_arms._procession`): one young, or three evolved, plus any extra, at the same points along the trail and with the same strike and sweep. Each jostles 0.2 m about its point, turns towards the Lead Rat and also a little its own way, and lurches on its own foot; sizes 0.90 to 1.04. All of that is drawing only.
+- **The Black Mother's herd** (`titan._draw_herd`): her young where the dancers were, same places, files, room round the Lead Rat and ring. Each jostles 0.28 of a size and is 0.9 to 1.1 of a dancer's size; in the ring they stamp nearly together. "The fallen join" is unchanged: the herd still grows with the dead.
+
+## Names and texts
+
+| | Before | After |
+|---|---|---|
+| Perk | Grave Dancer | Dark Young |
+| Its text | A Shroud dances behind the Lead Rat and Bites passers-by for 24 Infection per stack. | One of the Black Mother's young lurches behind the Lead Rat and Bites passers-by for 24 Infection per stack. |
+| Evolution | Winding Dance | The Thousand Young |
+| Evolved | Three Shrouds dance in your footsteps. Each strikes separately. | Three of her young lurch in your footsteps. Each strikes separately. |
+| Card line | A Shroud dances behind. | One of her young lurches behind. |
+| Abomination | Danse Macabre | The Black Mother |
+| Its text | The fallen join the line. A dancer's kill births two Pups. | Her young follow in a herd. The fallen are born among them. Each kill they make births two Pups. |
+
+Internal keys stay: the Perk `march`, the Abomination `danse`, the cause `dancer`, `dancers()`, `DANCERS`, `_danse`, `_procession`. The glossary gains The Black Mother and Dark Young; Shroud, Plague Ship and The Drowned God are brought up to date.
+
+## Emblems
+
+Two new motifs in the picker source, `brood.py`, cut by `export.py`. Only their two lines were spliced into `picker_cuts.gd`, so no other motif moved.
+
+- **`young`**, the Dark Young card: a trunk of twisted black rope lunging right on two goat legs with black cloven hooves cut in bone at the toe, its ropes rising out of it like a dead tree's and thrown forward, its belly split by a fanged red mouth opening wide to the front. The fiddle is gone.
+- **`mother`**, the Awakening plate: the same body as a hill, a forest of ropes rising, one great fanged mouth, two goat legs and the ropes she stands in curled between them. Two of her young stand at her feet in the Shrouds' place, facing her.
+- Kept: Death's hood and scythe on the Black Death card, and the `shroud` motif for the Ossuary Clock plate.
+
+Drafts turned down on the way: a round ball with spokes (a germ), small round mouths (eyes), ropes at mid height (a crab), a lens mouth set upright (an eye), jaws opening out of the flank (a slice of melon).
+
+## Cost
+
+| | Before (Shroud dancer) | After (Dark Young) |
+|---|---|---|
+| A drawing | 3420 triangles | 1807-1841 |
+| Perk, on the screen | 1 or 3 dancers | 1 or 3 young, about 46 % fewer triangles |
+| Herd at its largest (46) | about 157 000 | about 85 000 |
+| Batches | the four `shroud` pools | eight `young` pools of 48; the `shroud` pools stay for the graves and the gallery |
+
+## Shares
+
+On the offline print (`ypv.py`, 70 px a metre, eight drawings): black 59-65 %, bone 34-41 %, red 0.5-1.9 %. The bone counts the print's rim, which is wider than the engine's; the figure is mostly rope, so the rim is a large part of it.
+
+## Checks
+
+- `--endless-check` headless: seed 43 `ENDLESS_FLOW checks=49 failed=0`, seed 57 `ENDLESS_FLOW checks=49 failed=0`.
+- Quick suite: `CHECKS_QUICK checks=66 failures=0`.
+- Films, all in `films/`, before (`before_young_`) and after (`after_young_`) with the same commands at 1920x1080 and 3440x1440:
+  - `one`: `--endless-probe --grant=march --perf-adults=150 --seed=43 --art-film=march,13,15+march,34,15`
+  - `three`: the same with `--grant=march,march,march,heel` (evolved).
+  - `mother`: `--endless-probe --preview-build=danse --perf-adults=150 --seed=43 --art-film=reap,13,15,0+walk,34,15,0+ring,34,24,0+reap,34,15,900+ring,55,24,900+page,55,15,900`: small and grown, a strike and a ring.
+  - `ui`: `--endless-probe --god --seed=43 --film-hand=march,lash,runner --grant-at=11:march,march,heel,runner,runner,runner,fuse --film=14,24 --limit=28`: the picker card and the Awakening plate.
+- Every sheet was looked at, before and after.
+- The most telling: `after_young_3440_ui_p01_60.jpg` (the plate), `after_young_3440_ui_hand_march.jpg` (the card), `after_young_3440_mother_page_55_k900_page.jpg` (the herd grown), `after_young_3440_mother_reap_13_k0_page.jpg` (the herd close).
+
+## Decisions
+
+- The young are drawn as hers, from her own parts, rather than as a new kind of thing.
+- One mouth, not two (see the figure).
+- Jostle and turning are drawing only; the strike points are the old ones.
+- The plate's young face her, and stand low and out at the corners so her legs show between the glory's rays.
+- Her emblem has two legs, as she has in the street; a three-legged draft was dropped.
+- The Black Death card keeps Death.
+
+## Weak spots
+
+- **Legs are lost in the swarm.** The young stand in the Colony; their legs show only at the herd's edge and in close views.
+- **Close up the cut family can read as ribs,** and with legs and skirt ropes a young can read as a beetle. Far off it reads as a black heap with a red mouth, which is what is wanted.
+- **The one rope reared in each walking drawing** curls at its tip and can read as a scorpion's tail at 13 m.
+- **Black on black.** Over the swarm the young are carried by their rim, maw and cuts alone.
+- **A mouth seen edge-on can read as an eye.** When a young is turned away or half hidden behind another, its maw shows only as a small red spot at the tip of a black lobe (`after_young_3440_mother_reap_13_k0_page.jpg`, left). The fix, if it is wanted, is to hide the red when the maw faces more than about 70 degrees from the camera, or to let the teeth stand out past the lips so the edge shows bone, not a dot.
+- **On the plate the glory's rays run in between her legs,** which busies her lower half.
+- **Not filmed with reduced motion.** Some sheets print greyer across the whole frame, as the Mother lane saw; it is not the figure.
+
+## Still drawn as Shrouds
+
+Outside this lane, and left as they are:
+
+- The Ossuary Clock's twelve ringers round the dial, and its midnight (`titan._clock`, `titan._midnight`), and its plate (`awakening.gd` "clock").
+- The hurled Shrouds, sewn bundles (`street_arms.gd`, `bundle`), and on the Bell Foundry and Plague Ship plates.
+- The Open Grave's Shrouds (`open_graves.gd`).
+- The plague cart's ringer (`sickness.gd`).
+- The boss gallery's dancers (`bosses/gallery.gd`).
+
+No art is left to draw for this change.
