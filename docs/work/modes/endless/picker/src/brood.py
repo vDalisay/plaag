@@ -124,3 +124,22 @@ def mother():
     cuts = U(*[c for _, c in ropes], *[l for _, l, _ in legs])
     return [('k', U(body, lips.buffer(1.3))), ('b', cuts.difference(lips.buffer(1.6))), ('k', U(*[s for _, _, s in legs])),
             ('r', lips), ('k', throat), ('b', fangs)]
+
+
+@motif
+def caul():
+    """A caul of the Black Mother's, hurled: a long black birth sac swollen with her young, torn red along its back where one of them is through head first, two tails out of its far end and her bitten cord trailing."""
+    reseed(903)
+    sac = S((20, 63), (22, 53), (30, 45), (41, 40), (50, 39), (57, 35), (68, 32), (80, 31), (88, 36), (90, 45), (85, 53), (74, 58), (63, 61), (55, 66), (43, 71), (31, 73), (23, 70))
+    cord, cord_cut = rope([(22, 62), (12, 64), (5, 73), (7, 83), (15, 86), (21, 81)], 10, .6, -1, ((.10, .46),))
+    tails = [rope([(87, 38), (95, 31), (98, 22), (94, 15)], 4.6, .4, 1, ()),
+             rope([(89, 46), (98, 49), (104, 57)], 4.0, .4, -1, ())]
+    # One of her young through the tear, head first, up and out of the sac's back.
+    head = P_((52, 41), (55, 33), (61, 25), (67, 20), (71, 20), (69, 25), (66, 33), (62, 38))
+    ears = U(P_((55, 36), (50, 31), (57, 33)), P_((57, 33), (55, 27), (60, 31)))
+    paw = taper([(64, 36), (70, 33), (75, 34)], 3.0, .6, 8)
+    body = U(sac, cord, head, ears, paw, *[s for s, _ in tails])
+    tear = taper([(43, 41), (50, 41), (54, 38), (62, 38), (66, 35), (72, 34)], 3.6, 1.4, 18)
+    cuts = U(gouge((25, 57), (38, 45), 3.6, -1.4), gouge((28, 66), (45, 66), 2.6, 1.0), gouge((74, 36), (86, 39), 2.4, -.8),
+             gouge((62, 52), (78, 49), 2.0, .8), gouge((57, 33), (64, 26), 1.6, -.5), cord_cut)
+    return [('k', body), ('b', cuts.difference(tear.buffer(1.4))), ('r', tear.difference(head.buffer(.6))), ('k', U(head, ears))]
