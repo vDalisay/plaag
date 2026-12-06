@@ -85,7 +85,7 @@ func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 				p.prop = p.dropped_prop
 				p.dropped_prop = ""
 			if p.hostile() and p.state == Person.PANIC:
-				p.state = Person.ESCORT if p.band != null and p.band.kind == "retinue" else Person.CHARGE
+				p.state = crowd.return_state(p)
 		else:
 			p.cooldown = maxf(p.cooldown, 0.35)
 			p.touch_left = maxf(p.touch_left, 0.35)
@@ -152,7 +152,7 @@ func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 			if p.wait <= 0.0:
 				p.flight = 0.0
 				if p.hostile():
-					p.state = Person.CHARGE
+					p.state = crowd.return_state(p)
 				else:
 					_run(p)
 
@@ -358,7 +358,7 @@ func arm(p: Person) -> void:
 	if p.fleeing_role():
 		scare(p)
 		return
-	if p.prop not in ["fork", "torch"] and p.band.kind not in ["guards", "retinue"]:
+	if p.prop not in ["fork", "torch"] and not p.band.plated and p.band.kind not in ["guards", "retinue"]:
 		crowd.Armour.equip(p.infection, false)
 	p.prop = "fork"
 	p.task = Person.RATS
@@ -425,7 +425,10 @@ func _run(p: Person) -> void:
 # ------------------------------------------------------------------ the hostile
 func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	var late: float = crowd.late()
-	var pace: float = ((3.1 if p.band.kind == "mob" else 2.75) + 0.14 * late) * slow
+	var base_pace: float = p.band.speed if p.band != null else 2.75
+	if p.band != null and p.band.hue_and_cry:
+		base_pace *= 1.08
+	var pace: float = (base_pace + 0.14 * late) * slow
 	if _clear_of_fire(p, pace):
 		return
 	var rats: Dictionary = _colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}

@@ -208,7 +208,7 @@ func fill(game: Node, count: int) -> void:
 		street = Crowd.Band.new()
 		street.kind = "market"
 		street.speed = 1.2
-		street.roles = Crowd.KINDS.market[6]
+		street.roles = Crowd.BASE_KINDS.market[6]
 		game.crowd.bands.append(street)
 	street.home = game._rat.position
 	street.anchor = street.home

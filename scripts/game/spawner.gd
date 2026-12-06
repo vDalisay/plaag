@@ -17,6 +17,8 @@ class_name Spawner
 extends Node3D
 
 const RunState := preload("res://scripts/game/run.gd")
+const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
+const LADDER_PATH := "res://data/endless/pressure_ladder.tres"
 const CAT_SCENE := "res://scenes/game/cat.tscn"
 ## Seeds the spawn dice: 77 plus the old Year 1347, so seeded runs replay as before.
 const SEED_BASE := 1424
@@ -59,6 +61,7 @@ var _seed_next := 5000
 var _director: Node
 var _lead: Node3D
 var _cats: Array[Node3D] = []
+var _ladder: PressureLadder
 
 
 @onready var _run: RunState = get_node("/root/Run")
@@ -69,6 +72,8 @@ func _ready() -> void:
 	_next_hunt = _run.config.exterminator_period
 	for id in _run.config.minute_types:
 		_minute_defs.append(load("res://data/townsfolk/%s.tres" % id))
+	if ResourceLoader.exists(LADDER_PATH):
+		_ladder = load(LADDER_PATH) as PressureLadder
 	if ResourceLoader.exists(CAT_SCENE):
 		_cat_scene = load(CAT_SCENE) as PackedScene
 	_left = interval()
@@ -127,29 +132,47 @@ func interval() -> float:
 	return curve[mini(int(_elapsed / 60.0), curve.size() - 1)]
 
 
-## A type picked from those the street has by now (one more each minute):
-## weight base_weight * (1 + v * tier). `no_cats` leaves out the cat type.
-## Null when there is no data (plain).
+func _town_minutes() -> float:
+	if _director == null or not is_instance_valid(_director):
+		_director = get_tree().get_first_node_in_group("round_director")
+	if _director and _director.has_method("town_minutes"):
+		return float(_director.call("town_minutes"))
+	return _elapsed / 60.0
+
+
+## A type picked from those the street has by now (one more each minute, with
+## hostile types rotated by PressureLadder): weight base_weight * (1 + v * tier).
+## `no_cats` leaves out the cat type. Null when there is no data (plain).
 func pick_def(v: float, no_cats := false) -> Resource:
 	if _minute_defs.is_empty():
 		return null
-	var types: Array = _minute_defs.slice(0, int(_elapsed / 60.0) + 1)
+	var minute_cap := int(_elapsed / 60.0)
+	var town_min := _town_minutes()
 	var total := 0.0
 	var weights: Array[float] = []
-	for t: Resource in types:
+	var last_valid: Resource = null
+	for i in _minute_defs.size():
+		var t: Resource = _minute_defs[i]
 		var w := 0.0
 		if t and not (no_cats and _is_cat(t)):
-			w = maxf(0.0, float(t.get("base_weight")) * (1.0 + v * float(t.get("tier"))))
+			var factor := _ladder.spawner_factor(str(t.get("id")), town_min) if _ladder != null else -1.0
+			if factor < 0.0:
+				if i <= minute_cap:
+					w = maxf(0.0, float(t.get("base_weight")) * (1.0 + v * float(t.get("tier"))))
+			elif factor > 0.0:
+				w = maxf(0.0, float(t.get("base_weight")) * (1.0 + v * float(t.get("tier"))) * factor)
 		weights.append(w)
 		total += w
+		if w > 0.0:
+			last_valid = t
 	if total <= 0.0:
 		return null
 	var roll := _rng.randf() * total
-	for i in types.size():
+	for i in _minute_defs.size():
 		roll -= weights[i]
 		if roll <= 0.0 and weights[i] > 0.0:
-			return types[i]
-	return types[types.size() - 1]
+			return _minute_defs[i]
+	return last_valid
 
 
 ## For residents: a type (never a cat) for RESIDENT_TYPE_CHANCE of them,

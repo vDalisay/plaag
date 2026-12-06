@@ -9,6 +9,7 @@ extends Node3D
 ## batches (crowd_figures.gd). Everything is pooled and capped.
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const Stains := preload("res://scripts/modes/endless/stains.gd")
@@ -55,23 +56,32 @@ const RETINUE := 8
 const WANT := [14.0, 30.0, 64.0, 120.0, 180.0, 250.0, 310.0, 360.0, 390.0, 410.0]
 const RATE_WANT := 9.0          # more people for every kill per second
 ## kind -> [from minute, weight, least, columns, speed, Infection gain, roles, prop]
-const KINDS := {
+## Hostile baseline rungs are synced from data/endless/pressure_ladder.tres in register_ladder().
+const BASE_KINDS := {
 	"market": [0.3, 1.0, 14, 0, 1.2, 1.0, ["baker", "water_carrier", "washerwoman", "market_seller", "sweeper", "carpenter"], ""],
 	"pilgrims": [1.2, 0.8, 10, 3, 2.3, 0.9, ["pilgrim"], "cross"],
 	"flagellants": [2.6, 0.7, 12, 4, 2.6, 0.8, ["flagellant"], ""],
 	"mob": [1.6, 1.1, 8, 4, 3.2, 0.85, ["carpenter", "lantern_watchman", "sweeper", "carpenter"], "torch"],
 	"guards": [3.0, 0.9, 10, 5, 2.8, 0.6, ["town_guard"], ""],
 }
+## The kinds this Run: the base ones, plus the ladder's rungs (register_ladder).
+var KINDS: Dictionary = BASE_KINDS.duplicate(true)
 ## Comes with an Exterminator, never by itself.
 const RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["town_guard"], ""]
 ## What the HUD says the first time one comes, and when the whole town does.
-const ARRIVALS := {"market": "Market day", "pilgrims": "Pilgrims on the road", "flagellants": "The flagellants walk", "mob": "A mob with torches", "guards": "The Watch turns out"}
-const FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "flagellants": "The flagellants, hundreds of them", "mob": "The whole parish, with torches", "guards": "The garrison marches"}
-const HOSTILE := ["mob", "guards", "ratters"]
+var ARRIVALS := {"market": "Market day", "pilgrims": "Pilgrims on the road", "flagellants": "The flagellants walk", "mob": "A mob with torches", "guards": "The Watch turns out"}
+var FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "flagellants": "The flagellants, hundreds of them", "mob": "The whole parish, with torches", "guards": "The garrison marches"}
+var HOSTILE: Array[String] = ["mob", "guards", "ratters"]
 
 
 class Band extends RefCounted:
 	var kind := ""
+	var style := ""
+	var plated := false
+	var ranked := false
+	var body_scale := 1.0
+	var hue_and_cry := false
+	var cordon_active := false
 	var roles: Array = []
 	var prop := ""
 	var anchor := Vector3.ZERO
@@ -113,6 +123,7 @@ var minds := preload("res://scripts/modes/endless/crowd_minds.gd").new()
 var elite_art: Node3D            # the Elites' drawings (elites/stage.gd)
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
 var siege := preload("res://scripts/modes/endless/siege_engine.gd").new()
+var pressure := preload("res://scripts/modes/endless/pressure.gd").new()
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -179,6 +190,8 @@ func setup(owner_scene: Node) -> void:
 	volleys.setup(self)
 	add_child(siege)
 	siege.setup(self)
+	add_child(pressure)
+	pressure.setup(self)
 	minds.setup(self)
 	scene._spawner.exterminator_arrived.connect(_guard)
 	if DisplayServer.get_name() != "headless":
@@ -203,6 +216,39 @@ func setup(owner_scene: Node) -> void:
 		var corpse := Corpse.new()
 		add_child(corpse)
 		_meals.append(corpse)
+
+
+func register_ladder(ladder: PressureLadder) -> void:
+	for rung: Dictionary in ladder.rungs:
+		var id := str(rung.get("id", ""))
+		if id == "":
+			continue
+		var roles: Array = rung.get("roles", ["carpenter"])
+		KINDS[id] = [
+			maxf(0.0, float(rung.get("arrive", 1.0)) - 1.0),
+			float(rung.get("weight", 1.0)),
+			int(rung.get("least", 8)),
+			int(rung.get("columns", 4)),
+			float(rung.get("speed", 3.0)),
+			float(rung.get("gain", 0.8)),
+			roles,
+			str(rung.get("prop", "")),
+		]
+		if not HOSTILE.has(id):
+			HOSTILE.append(id)
+		if rung.has("toast"):
+			ARRIVALS[id] = str(rung["toast"])
+		if rung.has("feast"):
+			FEASTS[id] = str(rung["feast"])
+
+
+func return_state(p: Person) -> int:
+	if p.band != null:
+		if p.band.kind == "retinue":
+			return Person.ESCORT
+		if p.band.cordon_active:
+			return Person.POST
+	return Person.CHARGE
 
 
 func _exit_tree() -> void:
@@ -323,6 +369,8 @@ func _direct(delta: float) -> void:
 		return
 	# A Band the purse could not pay for yet is the one asked for again, so a dear
 	# kind is only late, never passed over.
+	if _unpaid != "" and pressure.selection_factor(_unpaid) <= 0.0:
+		_unpaid = ""
 	var kind := _unpaid if _unpaid != "" else _pick_kind(minute)
 	_unpaid = ""
 	var least: int = KINDS[kind][2]
@@ -378,13 +426,22 @@ func _pick_kind(minute: float) -> String:
 	var total := 0.0
 	var options := []
 	for kind: String in KINDS:
-		if minute < KINDS[kind][0] or kind == _last_kind and minute > 1.2:
+		if kind == _last_kind and minute > 1.2:
 			continue
-		# The first of a kind comes as soon as it can.
-		var weight: float = KINDS[kind][1] * (1.0 if seen.has(kind) else 6.0)
-		weight *= scene.lean.band(kind)
-		if kind in HOSTILE:
-			weight *= 0.75 + minute * 0.22
+		var hostile := kind in HOSTILE
+		var weight := 0.0
+		if hostile:
+			if hostiles >= hostile_cap():
+				continue
+			var factor: float = pressure.selection_factor(kind)
+			if factor <= 0.0:
+				continue
+			weight = float(KINDS[kind][1]) * factor * scene.lean.band(kind) * (0.75 + minute * 0.22)
+		else:
+			if minute < float(KINDS[kind][0]):
+				continue
+			# The first of a passive kind comes as soon as it can.
+			weight = float(KINDS[kind][1]) * (1.0 if seen.has(kind) else 6.0) * scene.lean.band(kind)
 		total += weight
 		options.append([kind, total])
 	var roll := dice.randf() * total
@@ -395,7 +452,7 @@ func _pick_kind(minute: float) -> String:
 
 
 func new_band(kind: String) -> Band:
-	var spec: Array = KINDS["mob" if kind == "ratters" else kind]
+	var spec: Array = KINDS[kind] if KINDS.has(kind) else KINDS["mob"]
 	var band := Band.new()
 	band.kind = kind
 	band.columns = spec[3]
@@ -403,6 +460,17 @@ func new_band(kind: String) -> Band:
 	band.gain = spec[5] / (1.0 + 0.16 * _minute()) / curse
 	band.roles = spec[6]
 	band.prop = spec[7]
+	var rung: Dictionary = pressure.ladder.rung_of(kind)
+	if not rung.is_empty():
+		band.style = str(rung.get("style", kind))
+		band.plated = bool(rung.get("plated", false))
+		band.ranked = bool(rung.get("ranked", false))
+		band.body_scale = float(rung.get("scale", 1.0))
+	else:
+		band.style = kind
+		band.plated = kind in ["guards", "retinue"]
+		band.ranked = kind in ["guards", "retinue"]
+		band.body_scale = 1.06 if kind in ["guards", "retinue"] else 1.0
 	return band
 
 
@@ -530,30 +598,55 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.task = Person.NOTHING
 	p.slot = slot
 	p.state = Person.MARCH
-	match band.kind:
-		"pilgrims":
-			if band.rank % 7 == 0:
-				p.prop = "cross"
-		"ratters":
-			p.task = Person.LEAD
-			p.prop = "stick"
-		"mob":
-			# Most beat at the rats; every seventh is after the Lead Rat itself.
-			p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
-			p.prop = "hunter" if p.task == Person.LEAD else "torch" if dice.randf() < 0.4 else "fork" if dice.randf() < 0.75 else ""
-		"guards":
-			p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
-			p.prop = "hunter" if p.task == Person.LEAD else ""
-		"retinue":
-			p.task = Person.RATS
-			p.prop = "standard" if band.rank % 4 == 0 else ""
-			p.state = Person.ESCORT
-		"market":
-			p.state = Person.MILL
-			p.spot = place
+	if band.hue_and_cry:
+		p.state = Person.CHARGE
+		p.task = Person.LEAD
+		match band.kind:
+			"ratters":
+				p.prop = "stick"
+			"mob":
+				p.prop = "hunter" if band.rank % 4 == 0 else "torch" if dice.randf() < 0.55 else "fork"
+			"pikemen":
+				p.prop = "hunter"
+			"firewatch":
+				p.prop = "hunter" if band.rank % 4 == 0 else "torch"
+			"men_at_arms":
+				p.prop = "standard" if band.rank % 5 == 0 else "hunter"
+			_:
+				p.prop = "hunter" if band.rank % 5 == 0 else band.prop
+	else:
+		match band.style if band.style != "" else band.kind:
+			"pilgrims":
+				if band.rank % 7 == 0:
+					p.prop = "cross"
+			"ratters":
+				p.task = Person.LEAD if band.rank % 3 == 0 else Person.RATS
+				p.prop = "stick"
+			"mob":
+				# Most beat at the rats; every seventh is after the Lead Rat itself.
+				p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
+				if band.kind == "firewatch":
+					p.prop = "hunter" if p.task == Person.LEAD else "torch"
+				else:
+					p.prop = "hunter" if p.task == Person.LEAD else "torch" if dice.randf() < 0.4 else "fork" if dice.randf() < 0.75 else ""
+			"guards":
+				p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
+				if band.kind == "pikemen":
+					p.prop = "hunter"
+				elif band.kind == "men_at_arms":
+					p.prop = "standard" if band.rank % 5 == 0 else "hunter"
+				else:
+					p.prop = "hunter" if p.task == Person.LEAD else ""
+			"retinue":
+				p.task = Person.RATS
+				p.prop = "standard" if band.rank % 4 == 0 else ""
+				p.state = Person.ESCORT
+			"market":
+				p.state = Person.MILL
+				p.spot = place
 	band.rank += 1
 	p.seed_value = dice.randf() * 10.0
-	p.size = dice.randf_range(0.94, 1.08) * (1.06 if band.kind in ["guards", "retinue"] else 1.0)
+	p.size = dice.randf_range(0.94, 1.08) * band.body_scale
 	p.cooldown = dice.randf_range(0.3, 1.4)
 	p.touch_left = 0.0
 	p.wait = dice.randf_range(0.0, 2.0)
@@ -585,7 +678,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.perch = Vector3.ZERO
 	if band.host:
 		band.host.enlist(p)
-	if band.kind in ["guards", "retinue"]:
+	if band.plated or band.kind in ["guards", "retinue"]:
 		Armour.equip(p.infection, true)
 	elif p.prop in ["fork", "torch"]:
 		Armour.equip(p.infection, false)
@@ -598,6 +691,10 @@ func _guard(boss: Node3D) -> void:
 		return
 	var band := Band.new()
 	band.kind = "retinue"
+	band.style = "retinue"
+	band.plated = true
+	band.ranked = true
+	band.body_scale = 1.06
 	band.columns = 1
 	band.speed = RETINUE_SPEC[4]
 	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * _minute()) / curse
@@ -736,6 +833,7 @@ func _physics_process(delta: float) -> void:
 		_step_strikes(delta)
 		volleys.step(delta)
 		siege.step(delta)
+		pressure.step(delta)
 		minds.tick(delta)
 	# At ward scale submit the twelve authored poses. Closer views also
 	# show travel between poses. Steering, wounds and projectiles keep ticking.
@@ -763,6 +861,8 @@ func _physics_process(delta: float) -> void:
 	if not held:
 		_stand_in_the_way(delta)
 	for p: Person in far:
+		if p.band != null and p.band.hue_and_cry and p.position.distance_squared_to(lead.position) < 58.0 * 58.0:
+			continue
 		leave(p)
 	_step_flung(delta, redraw)
 	for corpse in _meals:
@@ -826,7 +926,7 @@ func _march(band: Band, delta: float) -> void:
 	if band.kind == "market" or band.roused:
 		return
 	if band.route.is_empty():
-		if band.kind in HOSTILE:
+		if band.kind in HOSTILE and not pressure.is_retired(band.kind):
 			band.route = _route(scene.coordinate_at(band.anchor), scene.coordinate_at(lead.position))
 			if band.route.is_empty():
 				band.route.append(lead.position)
@@ -890,7 +990,7 @@ func _look(delta: float) -> void:
 		var out: Vector3 = band.middle - lead.position
 		out.y = 0.0
 		var gap := out.length()
-		if band.kind != "guards" or not band.roused or gap < 0.5:
+		if not band.ranked or not band.roused or gap < 0.5:
 			continue
 		if band.front == Vector3.ZERO or band.front.dot(out) < -0.9 * gap:
 			band.front = out / gap
@@ -906,14 +1006,14 @@ func _resolve(p: Person) -> void:
 			var to := lead.position - p.position
 			p.yaw = atan2(to.x, to.z)
 			if p.wait <= 0.0:
-				p.state = Person.CHARGE
+				p.state = return_state(p)
 		Person.SWING:
 			if p.wait <= 0.0:
-				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
+				p.state = return_state(p)
 				swings += Impact.boom(colony, p.aim, SWING_REACH, SWING_REACH * 2.0, 1.4, 0.0, 2)
 		Person.JAB:
 			if p.wait <= 0.0:
-				p.state = Person.ESCORT if p.band.kind == "retinue" else Person.CHARGE
+				p.state = return_state(p)
 				if p.position.distance_squared_to(lead.damage_point(p.position)) < JAB_REACH * JAB_REACH:
 					touch(p.position)
 		Person.MILL:
@@ -948,7 +1048,7 @@ func _stand_in_the_way(delta: float) -> void:
 	for p in _near:
 		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile():
 			continue
-		var ranked: bool = p.band.kind in ["guards", "retinue"]
+		var ranked: bool = p.band.ranked or p.band.kind in ["guards", "retinue"]
 		var keep := RANK if ranked else BODY
 		var off := at - p.position
 		off.y = 0.0
@@ -994,7 +1094,7 @@ func blind(p: Person, duration: float) -> bool:
 		return false
 	if p.band == null or p.band.kind == "elite" or p.is_in_group("exterminator"):
 		return false
-	var dur := duration * (0.65 if p.band.kind in ["guards", "retinue"] else 1.0)
+	var dur := duration * (0.65 if p.band.ranked or p.band.kind in ["guards", "retinue"] else 1.0)
 	if dur <= 0.0:
 		return false
 	var fresh := p.blind_left <= 0.0
@@ -1145,6 +1245,8 @@ func _fall(p: Person) -> void:
 		toss = out * arms.blast_force * dice.randf_range(0.6, 1.25) + Vector3.UP * arms.blast_force * dice.randf_range(0.7, 1.15)
 	var at := p.position
 	p.band.dead += 1
+	if p.band.cordon_active and pressure:
+		pressure.on_cordon_person_died(p)
 	minds.doors.inside.erase(p)
 	p.door = null
 	_send_off(p)
