@@ -35,7 +35,7 @@ void fragment() {
 	}
 	ALBEDO = mix(pigment, ink_srgb_to_linear(vec3(0.165, 0.129, 0.106)), marks.b * dirt);
 	// In the trial looks the street marks itself for the page (page.gdshader's `street`).
-	ROUGHNESS = ink_look > 0.5 ? 0.5 : 1.0;
+	ROUGHNESS = ink_look > 0.5 ? (ink_look_detail > 0.5 ? 0.25 : 0.5) : 1.0;
 	SPECULAR = 0.0;
 }
 

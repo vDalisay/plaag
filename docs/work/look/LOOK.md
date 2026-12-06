@@ -117,3 +117,33 @@ Not measured, because the lane ran out of weekly usage. No pass was added. In th
   - The foes need their inner cuts drawn darker at bone value, perhaps a hatched seam that holds under 0.88.
   - Dead prints need to drop out of the foe ink, so they stop reading as live.
   - The mid-grey ground is calm and cheap. Like quiet, it needs a frame-cost check and a crowded-fight playtest.
+
+## quiet2 and night2: quiet and night with their cuts kept
+
+The user asked for a quiet and a night that keep more of the houses' and the enemies' drawing. These are two more looks on the switch, `--look=quiet2|night2`. Each is quiet or night (`ink_look` 1 or 2) with a second global, `ink_look_detail`, set to 1 (registered in `ink_style.gd`, set by `look.gd`). Today, quiet, night and dusk are unchanged.
+
+- **quiet2**
+  - Houses and props keep their dark cuts. In `look_street`, kind 0 maps the value through `smoothstep(0.10, 0.45)` onto 0.15-0.98, so planks, timbers and windows fall to the pale grey or black and the rest stays near white.
+  - They keep their full hatching (`look_lines` 1.0, not 0.6).
+  - The ground's cast-shadow ink rises from 0.2 to 0.32 (`town_ground.gdshader`).
+  - The cool snow tint comes from the game's final palette pass, which is shared by every look and by the HUD. Warming it is not a look-only change, so it is left as it is.
+- **night2**
+  - Houses and props are cut the other way, as on a white-line block. Their light parts sit in the street's near-black ink, and their dark parts (planks, windows, shingle lines) are cut in a low grey (display 0.50 to 0.22).
+  - Their hatching strokes are drawn in that grey too, instead of black (`look_line_ink`; not on the townsfolk or the ground).
+  - The edges of what is built print in the page's fourth ink (`page.gdshader`, the `built` mask), so a house reads as a building and not as a hole. The ground marks itself apart (roughness 0.25 instead of 0.5 in `town_ground.gdshader`), so a figure's outline over the ground stays black. In a first try the whole street took the grey edge, and every figure, the swarm above all, got a grey outer line.
+  - Prop flames burn below the foes: rim `38332e`, body `665e54`, core `948c7a`.
+  - The cobbles are now a faint pattern rather than a mid-grey block. This follows from the white-line cut, since cobbles are drawn as props.
+- **Both:** a foe's cuts are drawn in black wherever its tone turns: `fwidth` of its value in `look_foe_ink`, `smoothstep(0.10, 0.30)`. The grey mass keeps its folds, face, weapon and armour.
+- **Tried and taken out:** a bone rim on the swarm from the angle of the fur to the eye (an emission term in `swarm_rat_vat.gdshader`). Together with the first try at the grey edges, the whole swarm turned into a grey web and lost its black. A firm bone rim wants a drawn silhouette line in the rat's shader, which is art work for later.
+
+Films (3440x1440, all six looks of one moment per scene, taken in one run): `films/look_quiet2_<street|fight>.jpg` and `films/look_night2_<street|fight>.jpg`. The sheets `films/sheet2_street.jpg` and `films/sheet2_fight.jpg` show quiet, quiet2 / night, night2. Their quiet and night frames come from the same new run, so each pair shows one moment. The older `look_quiet_*` and `look_night_*` frames are kept as they were. The street is the carrion bot on seed 43 at 135 s, level 10 in this run. The fight is the Plague Ship 12 s after waking.
+
+Checks after these looks: `--endless-check` seed 43 PASS (49/0), seed 57 PASS (49/0), quick suite PASS (66/0), both film runs PASS.
+
+Weak spots of the new pair:
+
+- quiet2: a tree whose crown is dark prints as a solid black silhouette, which competes with the swarm. Roof hatching on pale roofs reads as a grey stipple more than clean strokes.
+- night2:
+  - Grass tufts and small props still carry pale outlines.
+  - The swarm is as in night: a black mass with moderate bone flecks.
+  - Townsfolk keep night's values.

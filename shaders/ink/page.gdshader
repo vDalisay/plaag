@@ -127,7 +127,7 @@ vec3 ink_edges(vec2 uv, vec2 oc, vec2 on, mat4 inv_proj) {
 
 // A trial look's inks (ink_look 1-3) for a pixel of linear tone `lum` under the page's
 // lines `ink`: four tiers joined by the same hatched seams as today's three.
-vec3 look_inks(float lum, float ink, float burn, float hatch, float street) {
+vec3 look_inks(float lum, float ink, float burn, float hatch, float street, float built) {
 	float base = pow(clamp(lum, 0.0, 1.0), pal_gamma) - burn * pal_edge - decay * 0.10;
 	float tone = base * (1.0 - ink);
 	vec3 i1;
@@ -169,8 +169,10 @@ vec3 look_inks(float lum, float ink, float burn, float hatch, float street) {
 		o = mix(o, i3, step(0.25, ink) * step(base, th.x + 0.05) * (1.0 - street));
 		if (ink_look_detail > 0.5) {
 			// night2: the street's own edges (eaves, walls, a prop's outline) cut in the
-			// low grey, so a house reads as a building and not as a hole.
-			o = mix(o, i2, step(0.4, ink) * street);
+			// low grey, so a house reads as a building and not as a hole. Only on what is built:
+			// the ground marks itself apart (town_ground.gdshader), so a figure's outline
+			// over it stays black.
+			o = mix(o, i2, step(0.4, ink) * built);
 		}
 	}
 	return o;
@@ -301,7 +303,7 @@ void fragment() {
 			// looks (ink_surface_shared, town_ground); figures keep 1.
 			float rough = texture(normal_roughness_texture, uv).w;
 			rough = (rough > 0.5 ? 1.0 - rough : rough) / (127.0 / 255.0);
-			inked = look_inks(lum, ink, burn, hatch, is_sky ? 1.0 : step(rough, 0.75));
+			inked = look_inks(lum, ink, burn, hatch, is_sky ? 1.0 : step(rough, 0.75), is_sky ? 0.0 : step(0.375, rough) * step(rough, 0.75));
 		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);

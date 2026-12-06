@@ -11,8 +11,6 @@ global uniform float wind_time; // Scaled, paused scene clock.
 // down to true black, under the street's own near-black, so the page cuts its lines in
 // bone (page.gdshader).
 global uniform float ink_look;
-// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
-global uniform float ink_look_detail;
 uniform sampler2D run_offsets : filter_nearest, repeat_disable;
 uniform float cycles_per_second = 2.25;
 // Pose steps per second (0 = smooth playback).
@@ -81,10 +79,6 @@ void fragment() {
 	ALBEDO = COLOR.rgb * texture(albedo_texture, UV).rgb * tint.rgb;
 	if (ink_look > 1.5 && ink_look < 2.5) {
 		ALBEDO *= 0.3;
-		if (ink_look_detail > 0.5) {
-			// night2: a firmer bone rim where the fur turns from the eye.
-			EMISSION = ink_srgb_to_linear(vec3(0.93, 0.87, 0.74)) * 0.5 * smoothstep(0.86, 0.99, 1.0 - abs(dot(NORMAL, VIEW)));
-		}
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
