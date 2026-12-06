@@ -19,10 +19,19 @@ const KINDS := {
 }
 const ORDER := ["reliquary", "inquisitor", "bell", "archangel"]
 const TITLES := ["The Reliquary", "The Inquisitor", "The Bell of Saint Roch", "The Archangel"]
-const HOURS := [360.0, 450.0, 540.0, 720.0]
-## Seconds sooner that the Archangel comes, for each of the dead.
+## Church hours in town-time (Vigilance * 60, or elapsed under --old-clocks):
+## 7:30, 9:30, 11:30, 15:00 across the 15-minute Area.
+const HOURS := [450.0, 570.0, 690.0, 900.0]
+## Legacy constants kept for static callers; the Archangel arrives on the clock at 15:00.
 const CALLED := 0.045
 const CALLED_MOST := 135.0
+## Hue-and-Cry-style build-up immediately before the Archangel lands.
+const ARCHANGEL_WARN := 6.0
+const ARCHANGEL_TOAST := "The Archangel"
+
+## Emitted ARCHANGEL_WARN seconds before the Archangel lands at `at` (Square centre).
+## Sealed-arena code may connect here to warn or quiet the street before spawn("archangel").
+signal archangel_announced(at: Vector3, warn_seconds: float)
 
 var game: Node
 var next := 0
@@ -41,10 +50,21 @@ var bits := Bits.new()
 var log: Array = []             # [kind, seconds it took, rats it took], for the probe
 var last_us := 0
 var peak_us := 0
+var archangel_warning := false
+var archangel_announced_at := -1.0    # town-seconds when the last announcement fired
+var archangel_announcements := 0
 var _draw_left := 0.0
 var _task := -1
 var _blocks := {}
 var _angel := {}
+var _archangel_at := -1.0             # --archangel-at=<s> (elapsed seconds), for films
+var _archangel_forced := false
+var _archangel_warn_elapsed := 0.0
+var _archangel_due := 0.0
+var _archangel_spot := Vector3.INF
+var _archangel_patch: Light.Patch = null
+var _archangel_feather_left := 0.0
+var _archangel_beats := 0
 
 
 func _ready() -> void:
@@ -58,6 +78,10 @@ func _ready() -> void:
 	seraph = Cast.new()
 	add_child(seraph)
 	add_child(light)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--archangel-at="):
+			_archangel_at = maxf(0.5, float(arg.trim_prefix("--archangel-at=")))
+			next = 3
 	if DisplayServer.get_name() != "headless":
 		_task = WorkerThreadPool.add_task(_cut)
 
@@ -141,21 +165,131 @@ func _quiet() -> bool:
 	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or game.announce.playing() or page.visible
 
 
-func _process(_delta: float) -> void:
+## Seconds of town-time: Vigilance * 60 (or elapsed seconds under --old-clocks).
+func town_seconds() -> float:
+	if game == null or game.director == null:
+		return 0.0
+	return game.director.town_minutes() * 60.0
+
+
+## Town-seconds from `began` when Church hour `index` is due.
+func due_seconds(index: int) -> float:
+	var due: float = HOURS[index]
+	if pilgrimages > 0:
+		due *= maxf(0.32, 0.7 - 0.08 * float(pilgrimages))
+	return due
+
+
+func _begin_archangel_announce(forced: bool, land_at: float) -> void:
+	_print()
+	archangel_warning = true
+	_archangel_forced = forced
+	_archangel_warn_elapsed = 0.0
+	_archangel_due = land_at
+	_archangel_feather_left = 0.0
+	_archangel_beats = 0
+	archangel_announced_at = town_seconds()
+	archangel_announcements += 1
+	_archangel_spot = game.squares.prepare(game)
+	if not _archangel_spot.is_finite():
+		_archangel_spot = game._rat.global_position + Vector3(0.0, 0.0, -18.0)
+	_archangel_spot.y = 0.0
+	if _archangel_patch != null and not _archangel_patch.gone:
+		_archangel_patch.close()
+	_archangel_patch = light.open(Light.ROUND, _archangel_spot, Vector3.RIGHT, Vector2(4.5, 1.0))
+	var hud: Node = game.get_node_or_null("HUD")
+	if hud != null:
+		if hud.has_method("toast"):
+			hud.toast("eye", ARCHANGEL_TOAST)
+		var marks: Variant = hud.get("_marks")
+		if marks != null and marks.has_method("ring"):
+			marks.call("ring", true)
+	if not UiKit.reduce_motion():
+		GameFeel.shake_camera(get_tree(), 0.18)
+	archangel_announced.emit(_archangel_spot, ARCHANGEL_WARN)
+	if forced:
+		print("ARCHANGEL_ANNOUNCE t=%.1f town_s=%.1f" % [game.director.elapsed, archangel_announced_at])
+
+
+func _step_archangel_announce(delta: float) -> void:
+	if not archangel_warning or _quiet():
+		return
+	_archangel_warn_elapsed += delta
+	var span: float = maxf(0.1, ARCHANGEL_WARN)
+	var left: float = (_archangel_due - game.director.elapsed) if _archangel_forced else (_archangel_due - (town_seconds() - began))
+	var u: float = clampf(1.0 - left / span, 0.0, 1.0)
+	if _archangel_patch != null and not _archangel_patch.gone:
+		var pulse := 0.0 if UiKit.reduce_motion() else 0.7 * (0.5 + 0.5 * sin(_archangel_warn_elapsed * 9.0))
+		_archangel_patch.put(_archangel_spot, Vector3.RIGHT, Vector2(lerpf(4.5, 11.5, u) + pulse, 1.0))
+		_archangel_patch.warn(u)
+	_archangel_feather_left -= delta
+	if _archangel_feather_left <= 0.0:
+		_archangel_feather_left = lerpf(0.28, 0.10, u)
+		var lead_pos: Vector3 = game._rat.global_position
+		var anchor: Vector3 = _archangel_spot if _archangel_spot.is_finite() and game.dice.randf() < 0.35 else lead_pos
+		var off := Vector3(game.dice.randf_range(-11.0, 11.0), game.dice.randf_range(7.0, 11.0), game.dice.randf_range(-8.0, 4.0))
+		var vel := Vector3(game.dice.randf_range(-1.0, 1.0), -2.2, game.dice.randf_range(-0.6, 0.6))
+		bits.toss("feather", anchor + off, vel, 2.8, game.dice.randf_range(1.2, 2.2), game.dice.randf_range(-1.4, 1.4), 0.0)
+	if not UiKit.reduce_motion():
+		if _archangel_beats == 0 and u >= 0.45:
+			_archangel_beats = 1
+			GameFeel.shake_camera(get_tree(), 0.30)
+		elif _archangel_beats == 1 and u >= 0.82:
+			_archangel_beats = 2
+			GameFeel.shake_camera(get_tree(), 0.48)
+
+
+func _clear_archangel_announce() -> void:
+	archangel_warning = false
+	_archangel_forced = false
+	_archangel_warn_elapsed = 0.0
+	_archangel_due = 0.0
+	_archangel_feather_left = 0.0
+	_archangel_beats = 0
+	_archangel_spot = Vector3.INF
+	if _archangel_patch != null and not _archangel_patch.gone:
+		_archangel_patch.close()
+	_archangel_patch = null
+
+
+func _land_archangel() -> void:
+	var was_forced := _archangel_forced
+	_clear_archangel_announce()
+	_archangel_at = -1.0
+	next = HOURS.size()
+	if was_forced:
+		print("ARCHANGEL_LAND t=%.1f town_s=%.1f" % [game.director.elapsed, town_seconds()])
+	spawn("archangel")
+
+
+func _process(delta: float) -> void:
 	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
 		_print(false)
 	if next < HOURS.size() and not _quiet() and not active.has("archangel"):
-		var due: float = HOURS[next]
-		if next == 3:
-			due -= minf(CALLED_MOST, float(game.director.dead_count) * CALLED)
-		if pilgrimages:
-			due *= maxf(0.32, 0.7 - 0.08 * pilgrimages)
-		if game.director.elapsed - began >= due - 10.0:
-			game.squares.prepare(game)
-		if game.director.elapsed - began >= due:
-			var kind: String = ORDER[next]
-			next += 1
-			spawn(kind)
+		if _archangel_at >= 0.0 and next == 3:
+			var elapsed: float = game.director.elapsed
+			if elapsed >= maxf(0.0, _archangel_at - 10.0):
+				game.squares.prepare(game)
+			var warn_from := maxf(0.5, _archangel_at - ARCHANGEL_WARN)
+			if not archangel_warning and elapsed >= warn_from:
+				_begin_archangel_announce(true, maxf(_archangel_at, elapsed + ARCHANGEL_WARN))
+			elif archangel_warning and elapsed >= _archangel_due:
+				_land_archangel()
+		else:
+			var due := due_seconds(next)
+			var since := town_seconds() - began
+			if since >= due - 10.0:
+				game.squares.prepare(game)
+			if next == 3:
+				if not archangel_warning and since >= due - ARCHANGEL_WARN:
+					var land_at := due if since < due else since + ARCHANGEL_WARN
+					_begin_archangel_announce(false, land_at)
+				elif archangel_warning and since >= _archangel_due:
+					_land_archangel()
+			elif since >= due:
+				var kind: String = ORDER[next]
+				next += 1
+				spawn(kind)
 	if DisplayServer.get_name() == "headless":
 		return
 	var objectives := get_tree().get_nodes_in_group("raid_people")
@@ -163,7 +297,7 @@ func _process(_delta: float) -> void:
 		return
 	# Crowded streets use two travel samples per authored pose. The attack
 	# clocks, lights and deaths still advance every physics tick.
-	_draw_left -= _delta
+	_draw_left -= delta
 	if _draw_left > 0.0 and game._colony.sim.rat_count() >= 200:
 		return
 	_draw_left = 1.0 / 24.0
@@ -185,6 +319,7 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if game.director.has_ended():
 		return
+	_step_archangel_announce(delta)
 	bits.step(delta)
 	for kind: String in active.keys():
 		var e: Encounter = active.get(kind)
@@ -230,6 +365,8 @@ func spawn(kind: String) -> void:
 	var index := ORDER.find(kind)
 	if index < 0 or active.has(kind) or game.director.has_ended() or not KINDS.has(kind):
 		return
+	if kind == "archangel" and archangel_warning:
+		_clear_archangel_announce()
 	_print()
 	var actor: Encounter = KINDS[kind].new()
 	var at: Vector3 = game.squares.take(game)
@@ -275,10 +412,12 @@ func won() -> void:
 
 
 func _walk_on() -> void:
+	_clear_archangel_announce()
+	_archangel_at = -1.0
 	for actor: Node in active.values():
 		actor.queue_free()
 	active.clear()
-	began = game.director.elapsed
+	began = town_seconds()
 	next = 0
 	pilgrimages += 1
 

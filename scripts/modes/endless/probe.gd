@@ -324,7 +324,7 @@ func _ready() -> void:
 	if args.has("--spared"):
 		game._rat.god_mode = true
 	if god:
-		limit = 600.0
+		limit = 960.0
 	if args.has("--perf"):
 		limit = 8
 	for a in args:
@@ -841,7 +841,7 @@ func _process(delta: float) -> void:
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)
-		if OS.get_cmdline_user_args().has("--policy=follow") and sample_colony.size() in [1, 3, 6, 10]:
+		if OS.get_cmdline_user_args().has("--policy=follow") and sample_colony.size() in [1, 3, 6, 10, 15]:
 			print("STREET_BUILD ", JSON.stringify([sample_colony.size(), game._colony.adult_count, game._colony.pup_count, game.level, game.stacks, game._rat.swallowed, game._rat.bulk]))
 		sample_kills.append(d.dead_count)
 		# The town each minute, for the director against --old-clocks: the
@@ -856,7 +856,7 @@ func _process(delta: float) -> void:
 		minute_frames = 0
 		minute_ms = 0.0
 		print("minute ", sample_colony.size(), " distance ", roundi(game.distance), " health ", game._rat.health, " levels ", game.level_times)
-		if sample_colony.size() in [1, 5, 10]:
+		if sample_colony.size() in [1, 5, 10, 15]:
 			shot("minute_%d" % sample_colony.size())
 	if draft_runs and d.elapsed > 0.5:
 		get_tree().paused = true
@@ -1368,7 +1368,7 @@ func finish() -> void:
 			evolutions.append(perk.evolution)
 	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
-		"lead_health": game._rat.health, "church": game.church.log, "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us,
+		"lead_health": game._rat.health, "church": game.church.log, "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,

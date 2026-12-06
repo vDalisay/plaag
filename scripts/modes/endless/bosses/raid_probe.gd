@@ -2,7 +2,7 @@ extends Node
 ## Opt-in driver in the playable Round. Stages only the starting Colony and
 ## clock. From the opening of the hunt it steers through ordinary player input.
 const COUNT := {"catcher": 60, "doctor": 90, "executioner": 120, "piper": 150, "reliquary": 180, "inquisitor": 200, "bell": 230, "archangel": 250}
-const HOUR := {"catcher": 240, "doctor": 240, "executioner": 480, "piper": 480, "reliquary": 360, "inquisitor": 450, "bell": 540, "archangel": 660}
+const HOUR := {"catcher": 240, "doctor": 240, "executioner": 480, "piper": 480, "reliquary": 450, "inquisitor": 570, "bell": 690, "archangel": 900}
 var driver: Node
 var game: Node
 var foe: Node

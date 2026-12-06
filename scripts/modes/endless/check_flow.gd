@@ -263,6 +263,100 @@ func check_rage() -> void:
 	lead.god_mode = was_god
 
 
+## Church clock: stretched hours over the 15-minute Area, Hue-and-Cry-style
+## announcement ahead of 15:00, and the Archangel landing on the clock at 900 s
+## in town-time (not pulled early by kills).
+func check_clock() -> void:
+	var church: Node = scene.church
+	var d: RoundDirector = scene.director
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	check(church.HOURS == [450.0, 570.0, 690.0, 900.0], "Church hours stretched for 15-minute Area: %s" % str(church.HOURS))
+	var saved_v_from: float = d._v_from
+	var saved_t_from: float = d._t_from
+	var saved_vigilance: float = d.vigilance
+	var saved_step: int = d.step
+	var saved_dead: int = d.dead_count
+	var saved_next: int = church.next
+	var saved_began: float = church.began
+	var saved_pilgrimages: int = church.pilgrimages
+	var announced_events: Array = []
+	var on_announced := func(at: Vector3, warn_s: float) -> void:
+		announced_events.append([at, warn_s])
+	church.archangel_announced.connect(on_announced)
+	var set_town_seconds := func(target_s: float) -> void:
+		var target_v: float = target_s / 60.0
+		d._t_from = d.elapsed
+		d._v_from = target_v
+		d.vigilance = target_v
+		d.step = floori(target_v)
+	church._clear_archangel_announce()
+	church.pilgrimages = 0
+	church.began = 0.0
+	church.next = 3
+	# Even with a high Death Toll (old CALLED kill-pull), nothing fires before the warning window.
+	d.dead_count = 3000
+	var count_before: int = church.archangel_announcements
+	set_town_seconds.call(890.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not church.archangel_warning and church.archangel_announcements == count_before and not church.active.has("archangel"),
+		"Archangel waits for its 15:00 warning window in town-time")
+	# Inside [900 - ARCHANGEL_WARN, 900): announcement fires with toast before landing.
+	set_town_seconds.call(900.0 - float(church.ARCHANGEL_WARN) + 1.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hud: Node = scene.get_node("HUD")
+	var has_toast := false
+	for item: Variant in hud._toasts:
+		if item is Dictionary:
+			var label: Label = (item as Dictionary).get("label") as Label
+			if label != null and label.text == String(church.ARCHANGEL_TOAST):
+				has_toast = true
+				break
+	check(church.archangel_warning and church.archangel_announcements == count_before + 1 and announced_events.size() == 1 and has_toast and not church.active.has("archangel"),
+		"Archangel announcement and toast fire before 900 s town-time")
+	# Right at 900 s town-time: the Archangel lands and the warning clears.
+	set_town_seconds.call(900.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not church.archangel_warning and church.active.has("archangel") and church.next == church.HOURS.size(),
+		"Archangel lands at 900 s in town-time")
+	# Clean up the staged Archangel and restore clock state for the remaining flow checks.
+	if church.archangel_announced.is_connected(on_announced):
+		church.archangel_announced.disconnect(on_announced)
+	if church.active.has("archangel"):
+		var angel: Node = church.active["archangel"]
+		church.active.erase("archangel")
+		if is_instance_valid(angel):
+			angel.queue_free()
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church._clear_archangel_announce()
+	church.light.clear()
+	if DisplayServer.get_name() != "headless":
+		church.seraph.open(Vector3.ZERO)
+		church.seraph.finish()
+	d._v_from = saved_v_from
+	d._t_from = saved_t_from
+	d.vigilance = saved_vigilance
+	d.step = saved_step
+	d.dead_count = saved_dead
+	church.next = saved_next
+	church.began = saved_began
+	church.pilgrimages = saved_pilgrimages
+	lead.god_mode = was_god
+	await get_tree().process_frame
+
+
 ## Walks the Lead Rat over where a house stands: how far he got.
 func walk_over(house: House, span: float) -> float:
 	var middle: Vector3 = house.get_meta("middle")
@@ -561,6 +655,7 @@ func exercise() -> void:
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
 	await check_pressure()
 	await check_rage()
+	await check_clock()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":

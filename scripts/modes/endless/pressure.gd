@@ -233,7 +233,7 @@ func trigger_hue_and_cry(kind: String, forced := false, is_announcement := false
 	var v: float = scene.director.town_minutes()
 	var lo := int(rung.get("hue_min", 6))
 	var hi := int(rung.get("hue_max", 14))
-	var want := clampi(roundi(lerpf(float(lo), float(hi), clampf(v / 12.0, 0.0, 1.0))), 6, 20)
+	var want := clampi(roundi(lerpf(float(lo), float(hi), clampf(v / maxf(1.0, ladder.area_minutes), 0.0, 1.0))), 6, 20)
 	var room := cap_room if forced else mini(cap_room, hostile_room)
 	if room < 4:
 		return false
