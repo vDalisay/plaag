@@ -3,7 +3,7 @@ extends Node
 ## never stops: kills widen it, and at each STAGE it takes a further form. Its
 ## weapons bite through walls. What a blow does to a house is decided here.
 
-const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
+const Mother := preload("res://scripts/modes/endless/mother_meshes.gd")
 
 const STAGES := [35, 140, 400, 900, 1800]
 const GIRTH_MAX := 7.5
@@ -33,7 +33,7 @@ var dial_angle := 0.0
 var toll_radius := 4.5
 var midnight_count := 0
 var loose := 0
-var _death := Vector3.INF
+var _mother := Vector3.INF
 var ring_left := 6.0
 var ring_time := 0.0
 var _girth := 1.0
@@ -222,51 +222,116 @@ func _danse(delta: float, strike: bool) -> void:
 			arms.figures.draw_dancer(pos, sin(a * 2.0 + i) * 0.8, drawing + i * 2.0, size * 0.9 * (1.0 + 0.10 * (i % 3)))
 		if strike and (i + int(drawing)) % (1 + count / 24) == 0:
 			arms._sweep(pos, 2.6 * size * arms.reach(), power, "dancer", 0, 6.0)
-	# Death walks beside the line with his scythe, always in sight.
+	# The Black Mother walks beside the line with her ropes, always in sight.
 	var tall := 1.9 * pow(_girth, 0.7)
 	var flank := 3.5 + tall * 1.5
 	var goal: Vector3 = lead.position - scene._colony.heading * flank * 0.7 + Vector3(-signf(scene._colony.heading.x + 0.01), 0, -0.35) * flank * 0.7
-	if not _death.is_finite() or _death.distance_to(goal) > 30.0:
-		_death = goal
-	_death = _death.lerp(goal, 1.0 - exp(-2.2 * delta))
-	var keep := _death - lead.position
+	if not _mother.is_finite() or _mother.distance_to(goal) > 30.0:
+		_mother = goal
+	_mother = _mother.lerp(goal, 1.0 - exp(-2.2 * delta))
+	var keep := _mother - lead.position
 	keep.y = 0.0
 	if keep.length() < 4.0 + tall * 0.6:
-		_death = lead.position + keep.normalized() * (4.0 + tall * 0.6)
-	var at := _death
+		_mother = lead.position + keep.normalized() * (4.0 + tall * 0.6)
+	var at := _mother
 	if arms.figures:
-		_draw_death(at, tall, drawing, delta)
+		_draw_mother(at, tall, drawing, delta)
 	if strike:
 		arms._sweep(at, 3.4 * tall, power * 3.0, "dancer", 0, 8.0 + tall)
 
 
-## Death swings once in a second and a quarter, fifteen drawings. Walking it rocks
-## from one foot to the other, and what it is dressed in lies along the way it came.
-func _draw_death(at: Vector3, tall: float, drawing: float, delta: float) -> void:
+## The Black Mother lashes once in a second and a quarter, fifteen drawings.
+## Walking she rocks from one hoof to the other. Her young drop out of her and run
+## for the swarm, and her black birth lies along the way she came.
+func _draw_mother(at: Vector3, tall: float, drawing: float, delta: float) -> void:
 	_stride = _stride.lerp((at - _walked) / maxf(delta, 0.001) if at.distance_to(_walked) < 4.0 else Vector3.ZERO, 1.0 - exp(-5.0 * delta))
 	_walked = at
-	var number := Reaper.at(int(fmod(arms.clock * 0.8, 1.0) * Reaper.SWING.size()))
-	var pose: Dictionary = Reaper.POSES[number]
+	var frame := int(fmod(arms.clock * 0.8, 1.0) * Mother.SWING.size())
+	var number := Mother.at(frame)
+	var pose: Dictionary = Mother.POSES[number]
 	var lean: float = pose["lean"]
 	var pace := Vector2(_stride.x, _stride.z).length()
-	var lift := 0.15 * absf(lean)
 	var rock := lean * 0.25
+	var bob := 0.0
 	if pace > 0.8 and not UiKit.reduce_motion():
 		var foot := int(drawing / 2.0) % 4
-		lift += [0.0, 0.07, 0.02, 0.07][foot] * tall
+		bob = [0.0, 0.03, 0.0, 0.03][foot]
 		rock += [0.04, 0.02, -0.04, -0.02][foot]
 	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock)
-	at += Vector3.UP * lift
-	arms.figures.place(Reaper.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * tall), at))
-	arms.figures.place("scythe", Transform3D((stand * Basis(Vector3.BACK, pose["turn"])).scaled(Vector3.ONE * tall * 1.05), at + stand * Reaper.GRIP * tall))
-	if pace > 0.8:
-		var long := floorf(clampf(pace / 4.0, 0.35, 1.0) * 8.0) / 8.0
-		var trail := Basis(Vector3.UP, atan2(_stride.x, _stride.z)) * Basis.from_scale(Vector3(tall, tall, tall * long))
-		arms.figures.place("train%d" % (int(drawing) % 3), Transform3D(trail, _walked))
+	# Up off the hoof she rocks away from; the other stays on the stones.
+	var stood := at + Vector3.UP * (absf(rock) * 0.6 + bob) * tall
+	arms.figures.place(Mother.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * tall), stood))
+	if frame != _lashed:
+		_lashed = frame
+		var spouts: Array = Mother.DROPS.get(frame, [])
+		for spout: int in spouts:
+			var from: Vector3 = stood + stand * Mother.SPOUTS[spout] * tall
+			var out := Vector3(from.x - at.x, 0.0, from.z - at.z)
+			if out.length() < 0.1:
+				out = Vector3(cos(frame * 2.4), 0.0, sin(frame * 2.4))
+			_young.append({"from": from, "out": out.normalized().rotated(Vector3.UP, 0.5 * sin(frame * 7.1 + spout)), "age": 0.0})
+	_draw_young(tall, delta)
+	_draw_birth(at, tall)
 
 
+## Each of her young drops head first to the stones, rolls up onto its feet and
+## runs off into the swarm, where it is one of us.
+func _draw_young(tall: float, delta: float) -> void:
+	var size := 1.2 + 0.08 * tall
+	for i in range(_young.size() - 1, -1, -1):
+		var y: Dictionary = _young[i]
+		var age: float = y["age"] + delta
+		y["age"] = age
+		if age > YOUNG_FALL + YOUNG_RUN:
+			_young.remove_at(i)
+			continue
+		var from: Vector3 = y["from"]
+		var out: Vector3 = y["out"]
+		var yaw := atan2(-out.x, -out.z)
+		if age < YOUNG_FALL:
+			var f := age / YOUNG_FALL
+			var pos := from + out * f * 0.35 * tall
+			pos.y = from.y * (1.0 - f * f)
+			arms.figures.draw_body("rat", pos, yaw, 0.6 * f, size, -1.3 + 0.9 * f)
+		else:
+			var r := age - YOUNG_FALL
+			var pos := Vector3(from.x, 0.0, from.z) + out * (0.35 * tall + r * (2.0 + 1.2 * tall))
+			pos.y = absf(sin(r * 17.0)) * 0.08 * tall
+			arms.figures.draw_body("rat", pos, yaw, 0.0, size, 0.42)
+
+
+## Where she walked she leaves wet black pools with dead young and cauls in them,
+## one every so far and each lying a little its own way; while she stands in one
+## it stays wet, and once she has left it, it shrinks, breaks and dries away.
+func _draw_birth(at: Vector3, tall: float) -> void:
+	var last := _births.size() - 1
+	if last < 0 or Vector2(_births[last].x, _births[last].y).distance_to(Vector2(at.x, at.z)) > 1.5 * tall:
+		_born += 1
+		_births.append(Vector4(at.x, at.z, atan2(_stride.x, _stride.z) + 0.3 * sin(_born * 2.7), arms.clock))
+		if _births.size() > 24:
+			_births.remove_at(0)
+	else:
+		var wet := _births[last]
+		wet.w = arms.clock
+		_births[last] = wet
+	for b: Vector4 in _births:
+		var age: float = arms.clock - b.w
+		if age < BIRTH_AGES[2]:
+			var stage := 0 if age < BIRTH_AGES[0] else (1 if age < BIRTH_AGES[1] else 2)
+			arms.figures.place("birth%d" % stage, Transform3D(Basis(Vector3.UP, b.z).scaled(Vector3.ONE * tall), Vector3(b.x, 0.0, b.y)))
+
+
+const YOUNG_FALL := 0.32
+const YOUNG_RUN := 0.9
+## How long her birth lies fresh, broken, and drying, in seconds.
+const BIRTH_AGES := [1.2, 2.6, 4.0]
 var _stride := Vector3.ZERO
 var _walked := Vector3.ZERO
+var _lashed := -1
+var _young: Array[Dictionary] = []
+## Each patch of her birth: x, z, the way she was going, when she left it.
+var _births: Array[Vector4] = []
+var _born := 0
 var _dancers: Array[Vector3] = []
 var _spread_at := -1.0
 

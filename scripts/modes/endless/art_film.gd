@@ -1,10 +1,12 @@
 extends Node
-## Dev: --art-film=<scene>[,<view>[,<count>]]+... prints consecutive drawings of Death
+## Dev: --art-film=<scene>[,<view>[,<count>]]+... prints consecutive drawings of the Black Mother
 ## or of the birds in the real street, side by side, and one whole page of each.
-## Scenes: reap (standing), walk, page (Death), graze, flush, land, hens, crows, sky,
+## Scenes: reap (standing), walk, page (the Black Mother), graze, flush, land, hens, crows, sky,
 ## cats (a pair let loose on the Lead Rat: stalk, crouch, spring, struck, killed)
 ## and catposes (every drawing of the cat in rows, a page for each of four turns).
 ## `view` is how many metres of street the page is high. --art-tag=<name>.
+## A fourth number holds the Abomination at that many deaths (its girth and its
+## stage with them), so one film can show it small and grown: reap,13,15,900.
 
 const CELL := Vector2i(384, 384)
 var game: Node
@@ -27,6 +29,7 @@ var _followed: Node3D
 var _rows_at := Vector3.ZERO
 var _yaw_page := 0
 var _drawn_frame := -1
+var _kills := -1
 
 
 func setup(of: Node, args: String) -> void:
@@ -57,6 +60,7 @@ func _next() -> void:
 	_scene = row[0]
 	_view = float(row[1]) if row.size() > 1 else 20.0
 	_most = int(row[2]) if row.size() > 2 else 15
+	_kills = int(row[3]) if row.size() > 3 else -1
 	_shots.clear()
 	_page = null
 	_t = 0.0
@@ -75,10 +79,16 @@ func _process(delta: float) -> void:
 	cam.max_swarm_zoom = 0.0
 	cam.distance = _view / (2.0 * tan(deg_to_rad(cam.fov_deg) * 0.5))
 	cam._cur_distance = cam.distance
+	var titan: Node = game.effects.arms.titan
+	if _kills >= 0 and titan.form != "":
+		titan.kills = _kills
+		titan.stage = titan.STAGES.filter(func(s: int) -> bool: return s <= _kills).size()
+		if not _set:
+			titan._girth = minf(titan.GIRTH_MAX, 1.15 + 0.095 * sqrt(float(_kills)) + 0.12 * titan.stage)
 	if _scene == "land" and _followed:
 		cam.global_position += _followed.position - game._rat.position
-	if _scene in ["reap", "walk"] and game.effects.arms.titan._death.is_finite():
-		# The page is turned to Death.
+	if _scene in ["reap", "walk"] and game.effects.arms.titan._mother.is_finite():
+		# The page is turned to the Black Mother.
 		cam.global_position += (_middle() - game._rat.position) * Vector3(1, 1, 1)
 	if game.director.elapsed < 2.0 or game.picker.visible or game.awakening.playing() or _busy:
 		return
@@ -134,6 +144,16 @@ func _steer(to: Vector3) -> void:
 
 
 func _begin() -> void:
+	if _n == 1 and _scene in ["reap", "walk", "page"]:
+		# What each drawing of the Danse's great figure costs.
+		var pools: Dictionary = game.effects.arms.figures.pools
+		for key: String in pools:
+			if key.begins_with("blackmother") or key.begins_with("birth"):
+				var mesh: Mesh = (pools[key] as MultiMesh).mesh
+				var tris := 0
+				for s in mesh.get_surface_count():
+					tris += mesh.surface_get_array_len(s) / 3
+				print("ART_TRIS %s %d" % [key, tris])
 	_flock.clear()
 	_one = -1
 	_followed = null
@@ -209,7 +229,7 @@ func _begin() -> void:
 
 func _middle() -> Vector3:
 	if _scene in ["reap", "walk", "page"]:
-		var at: Vector3 = game.effects.arms.titan._death
+		var at: Vector3 = game.effects.arms.titan._mother
 		return at + Vector3.UP * 2.1 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) if at.is_finite() else game._rat.position
 	if _scene == "crows":
 		# One of them, and whoever is near it.
@@ -262,7 +282,11 @@ func _take(cam: Camera3D) -> void:
 		middle = game._rat.position
 	var at: Vector2 = cam.unproject_position(middle) * Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	# A cell shows a set share of the page, whatever the resolution.
-	var span := Vector2i.ONE * int(picture.get_height() * (0.34 if _scene == "cats" else 0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.45)))
+	var share := 0.34 if _scene == "cats" else 0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.45)
+	if _scene in ["reap", "walk"]:
+		# The whole figure, however much it has grown.
+		share = clampf(3.6 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) / _view, 0.32, 0.95)
+	var span := Vector2i.ONE * int(picture.get_height() * share)
 	var corner := (Vector2i(at) - span / 2).clamp(Vector2i.ZERO, picture.get_size() - span)
 	var cell := picture.get_region(Rect2i(corner, span))
 	if span.x > CELL.x:
@@ -328,6 +352,8 @@ func _sheet() -> void:
 		sheet.blit_rect(_shots[k], Rect2i(Vector2i.ZERO, CELL), Vector2i(k % wide, k / wide) * CELL)
 	DirAccess.make_dir_recursive_absolute("res://builds/shots")
 	var name_of := "res://builds/shots/%s_%02d_%s_%d" % [_tag, _n, _scene, int(_view)]
+	if _kills >= 0:
+		name_of += "_k%d" % _kills
 	sheet.save_jpg(name_of + "_film.jpg", 0.9)
 	if _page:
 		_page.save_jpg(name_of + "_page.jpg", 0.92)

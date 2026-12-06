@@ -7,7 +7,7 @@ const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
 const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
-const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
+const Mother := preload("res://scripts/modes/endless/mother_meshes.gd")
 const Cows := preload("res://scripts/modes/endless/cow_meshes.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
@@ -58,35 +58,35 @@ func _ready() -> void:
 	Rats.fill(self)
 	for pose in 4:
 		_running.append("rat%d" % pose)
-	# Death is cut on other threads and inked one drawing a frame.
-	for key: String in Reaper.KEYS:
-		pool(key, ArrayMesh.new(), 3, false)
-	_death = WorkerThreadPool.add_group_task(func(i: int) -> void: _cut[i] = Reaper.prepared(Reaper.KEYS[i]), Reaper.KEYS.size(), 2, false, "Death")
+	# The Black Mother is cut on other threads and inked one drawing a frame.
+	for key: String in Mother.KEYS:
+		pool(key, ArrayMesh.new(), Mother.slots(key), false)
+	_mother = WorkerThreadPool.add_group_task(func(i: int) -> void: _cut[i] = Mother.prepared(Mother.KEYS[i]), Mother.KEYS.size(), 2, false, "Black Mother")
 
-var _death := -1
+var _mother := -1
 var _cut: Array = []
 var _inked := 0
 
 func _init() -> void:
-	_cut.resize(Reaper.KEYS.size())
+	_cut.resize(Mother.KEYS.size())
 
 func _process(_delta: float) -> void:
-	if _death >= 0 and not WorkerThreadPool.is_group_task_completed(_death):
+	if _mother >= 0 and not WorkerThreadPool.is_group_task_completed(_mother):
 		return
-	if _death >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_death)
-		_death = -1
-	var key: String = Reaper.KEYS[_inked]
-	pools[key].mesh = Reaper.ink(self, _cut[_inked])
+	if _mother >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_mother)
+		_mother = -1
+	var key: String = Mother.KEYS[_inked]
+	pools[key].mesh = Mother.ink(self, _cut[_inked])
 	_inked += 1
 	if _inked == _cut.size():
 		_cut.clear()
 		set_process(false)
 
 func _exit_tree() -> void:
-	if _death >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_death)
-		_death = -1
+	if _mother >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_mother)
+		_mother = -1
 
 ## One batch of `slots` of a mesh, drawn by place() under `key` from then on.
 func pool(key: String, mesh: Mesh, slots: int, shadow: bool) -> void:
