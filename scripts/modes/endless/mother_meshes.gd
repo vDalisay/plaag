@@ -423,18 +423,118 @@ static func _young(k: Knife, at: Vector3, way: Vector3, size: float, hung: bool)
 	k.sliver(body + way * 0.06 * size + EYE * 0.10 * size, body + way * 0.30 * size + EYE * 0.09 * size, 0.022 * size, EYE, BONE)
 
 
+# ------------------------------------------------------------------ her birth
+## What she leaves behind her on the stones, drawn out towards -Z the way she
+## came, printed flat like the town's stains with one thing lying in each: 0
+## fresh, one wet black pool and a dead one of her young; 1 the pool shrunk and
+## broken in two, a shred of caul; 2 the last drops.
+static func birth(number: int) -> Knife:
+	var k := Knife.new()
+	var seed := 3.0 + number * 5.0
+	if number == 0:
+		var pool := Vector3(0.0, 0.0, -0.45)
+		_pool(k, pool, 0.46, 1.05, seed, 40)
+		for d: Array in [[0.42, -1.80, 0.10], [-0.32, -2.10, 0.07], [0.55, -0.35, 0.06], [-0.08, -2.50, 0.05]]:
+			_drop(k, Vector3(float(d[0]), 0.0, float(d[1])), float(d[2]), pool)
+		_pinkie(k, Vector3(0.14, 0.0, -0.70), 2.3, 0.34)
+		_wet(k, Vector3(-0.30, 0.0, 0.05), Vector3(-0.22, 0.0, -0.55), 0.06)
+	elif number == 1:
+		var pool := Vector3(0.04, 0.0, -0.30)
+		_pool(k, pool, 0.34, 0.70, seed, 30)
+		_pool(k, Vector3(-0.10, 0.0, -1.40), 0.18, 0.36, seed + 2.0, 18)
+		for d: Array in [[0.30, -1.95, 0.07], [-0.34, -0.95, 0.05]]:
+			_drop(k, Vector3(float(d[0]), 0.0, float(d[1])), float(d[2]), pool)
+		_caul(k, Vector3(-0.06, 0.0, -0.22), 0.17, seed)
+		_wet(k, Vector3(-0.22, 0.0, 0.02), Vector3(-0.17, 0.0, -0.36), 0.045)
+	else:
+		for d: Array in [[0.04, -0.25, 0.15], [-0.18, -0.85, 0.10], [0.16, -1.30, 0.08], [-0.04, -1.80, 0.06]]:
+			var at := Vector3(float(d[0]), 0.0, float(d[1]))
+			_drop(k, at, float(d[2]), at + Vector3(0.0, 0.0, 0.6))
+		_caul(k, Vector3(0.12, 0.0, -0.80), 0.08, seed)
+	return k
+
+
+## A wet black pool lying flat on the stones: round heads and narrow bays, and
+## drawn out behind her.
+static func _pool(k: Knife, at: Vector3, wide: float, deep: float, seed: float, n: int) -> void:
+	var middle := at + Vector3.UP * 0.02
+	var ring: Array[Vector3] = []
+	for i in n:
+		var f := TAU * i / n
+		var r := 1.0 + 0.16 * sin(3.0 * f + seed) + 0.08 * sin(5.0 * f + seed * 2.0)
+		for b in 3:
+			var bay := wrapf(f - (seed * 1.7 + b * 2.2), -PI, PI)
+			r -= 0.40 * exp(-bay * bay / 0.03)
+		r *= 1.0 + 0.30 * maxf(0.0, -cos(f))
+		ring.append(middle + Vector3(sin(f) * wide * r, 0.0, cos(f) * deep * r))
+	for i in n:
+		k.marks.tri(middle, ring[i], ring[(i + 1) % n], INK, middle + Vector3.DOWN)
+
+
+## A drop thrown off: a round head, its tail drawn back towards `from`.
+static func _drop(k: Knife, at: Vector3, size: float, from: Vector3) -> void:
+	var back := Vector3(from.x - at.x, 0.0, from.z - at.z).normalized()
+	var side := Vector3(back.z, 0.0, -back.x)
+	var middle := at + Vector3.UP * 0.021
+	var ring: Array[Vector3] = [middle + back * size * 2.4]
+	for i in 9:
+		var f := -0.78 * PI + 1.56 * PI * i / 8.0
+		ring.append(middle - back * cos(f) * size + side * sin(f) * size)
+	for i in ring.size():
+		k.marks.tri(middle, ring[i], ring[(i + 1) % ring.size()], INK, middle + Vector3.DOWN)
+
+
+## A shred of caul lying in it: torn skin, pale, bitten away on one side.
+static func _caul(k: Knife, at: Vector3, size: float, seed: float) -> void:
+	var n := 9
+	var lift := Vector3.UP * 0.05
+	var ring: Array[Vector3] = []
+	for i in n:
+		var f := TAU * i / n
+		var torn: float = JAG[(i * 2 + int(seed)) % JAG.size()]
+		var r := size * torn * (1.0 if cos(f + seed) > -0.4 else 0.5)
+		ring.append(at + Vector3(sin(f) * r * 1.3, 0.0, cos(f) * r * 0.7) + lift)
+	var middle := at + lift + Vector3.UP * 0.02
+	for i in n:
+		var j := (i + 1) % n
+		k.pale.tri(middle, ring[i], ring[j], LINEN, at)
+		k.pale.quad(ring[i], ring[j], ring[j] - lift * 0.8, ring[i] - lift * 0.8, LINEN, middle)
+
+
+## One of her young born dead: a pale curled thing with a black eye and a tail.
+static func _pinkie(k: Knife, at: Vector3, yaw: float, size: float) -> void:
+	var turn := Basis(Vector3.UP, yaw)
+	var pts := []
+	var widths := []
+	for i in 6:
+		var f := -0.2 + 3.4 * i / 5.0
+		pts.append(at + turn * Vector3(sin(f) * size * 0.34, 0.075, cos(f) * size * 0.30))
+		widths.append(size * [0.10, 0.16, 0.19, 0.17, 0.12, 0.05][i])
+	k.pale.tube(pts, widths, BONE, 4)
+	var tail_root: Vector3 = pts[5]
+	k.pale.tube([tail_root, tail_root + turn * Vector3(size * 0.12, 0.0, size * 0.26), tail_root + turn * Vector3(size * 0.32, 0.0, size * 0.30)], [size * 0.04, size * 0.03, size * 0.012], BONE, 3)
+	var head: Vector3 = pts[0]
+	k.marks.gem(head + turn * Vector3(size * 0.05, 0.0, -size * 0.02) + Vector3.UP * size * 0.12, Vector3.UP, size * 0.05, INK)
+
+
+## Light on something wet, cut in from the upper left.
+static func _wet(k: Knife, a: Vector3, b: Vector3, width: float) -> void:
+	k.sliver(a + Vector3.UP * 0.045, b + Vector3.UP * 0.045, width, Vector3.UP, BONE)
+
+
 # ------------------------------------------------------------------ into the engine
-const KEYS := ["blackmother0", "blackmother1", "blackmother2", "blackmother3", "blackmother4", "blackmother5", "blackmother6", "blackmother7"]
+const KEYS := ["blackmother0", "blackmother1", "blackmother2", "blackmother3", "blackmother4", "blackmother5", "blackmother6", "blackmother7", "birth0", "birth1", "birth2"]
 
 
-## How many of one drawing can be in the street at once.
-static func slots(_key: String) -> int:
-	return 3
+## How many of one drawing can be in the street at once: her one self, or the
+## patches of birth along the way she came.
+static func slots(key: String) -> int:
+	return 8 if key.begins_with("birth") else 3
 
 
 ## One drawing's blocks. Any thread may cut them.
 static func prepared(key: String) -> Knife:
-	var k: Knife = cut(int(key.trim_prefix("blackmother")))
+	var k: Knife = birth(int(key.trim_prefix("birth"))) if key.begins_with("birth") else cut(int(key.trim_prefix("blackmother")))
 	k.prepare()
 	return k
 
