@@ -1,9 +1,9 @@
 ## The title's picture (title.gd lays the words over it), all at 12 drawings a second:
 ## a plain bone moon; against it a bare tree on the hill with the Hanged King in it
 ## (crownless, swaying on his rope, blood dropping from his feet), crows on its
-## branches and more circling slowly; the belfries at the moon's limbs, their great
-## bells swinging on red ropes in the pointed openings, the Vigilance eye on each shut
-## until Play opens it red; below, a hill of carved rats with red eyes opening in the
+## branches and more circling slowly; the stone belfries at the moon's limbs, their
+## bronze bells swinging from the frame heads in the pointed openings, struck when Play
+## is chosen; below, a hill of carved rats with red eyes opening in the
 ## dark, rats creeping up its ridge into the moonlight, and the crowned Lead Rat on
 ## the top.
 ## look() turns the pile toward a menu entry: heads come round in a ripple from the
@@ -31,10 +31,11 @@ const BOTTOM := 770.0
 ## menus.py bell_pivots()), swing phase, which way the bell faces (the right one is
 ## mirrored, so the knife's light is on its moon side too).
 const BELLS := [[CITY_CX - 312.0, 318.0, 0.0, 1.0], [CITY_CX + 312.0, 334.6, 2.1, -1.0]]
-const BELL_S := 0.95
+const BELL_S := 0.9
 const BELL_SWING := 11.0
-## The rope, tied at the headstock's end, hangs out over the belfry's sill.
-const BELL_TIE := Vector2(26.0, -2.8)
+## The rope, tied at the end of the headstock's lever (title_cuts.py BELL_TIE), hangs
+## out over the belfry's sill, in ink.
+const BELL_TIE := Vector2(30.0, -3.0)
 const BELL_ROPE := 104.0
 const LEAD_S := 1.42
 const LEAD_FEET := Vector2(52, 120)
@@ -199,7 +200,7 @@ func _bake() -> void:
 		["moon", "moon", ps * MOON_SCALE, 0, false],
 		["city", "city", ps, 0, false],
 		["bell", "bell", ps * BELL_S * 1.5, 0, true],
-		["bell_open", "bell_open", ps * BELL_S * 1.5, 0, true],
+		["bell_struck", "bell_struck", ps * BELL_S * 1.5, 0, true],
 		["tree", "tree", ps * 1.0, 0, true],
 		["king", "king", ps * KING_S * 1.2, 0, true],
 	]
@@ -503,16 +504,15 @@ func _draw_sky() -> void:
 func _draw_bells() -> void:
 	if not ready_art:
 		return
-	# Their eyes are shut with their lashes at rest (the HUD's bell at no Vigilance) and
-	# open in red when Play is chosen.
-	var piece := "bell_open" if scatter_step >= 0 else "bell"
+	# Struck when Play is chosen: the clapper thrown against the bow.
+	var piece := "bell_struck" if scatter_step >= 0 else "bell"
 	var t: Texture2D = _tex[piece]
 	var b := MenuArt.box(piece)
 	for bell: Array in BELLS:
 		var face: float = bell[3]
 		var swing := 0.0 if reduced else deg_to_rad(BELL_SWING) * sin(float(step) * TAU / 22.0 + float(bell[2]))
 		var pivot := Vector2(cx + float(bell[0]) - CITY_CX, bell[1])
-		# the bell rope, red: tied at the headstock's end, hanging out over the sill
+		# the bell rope, in ink: tied at the lever's end, hanging out over the sill
 		var tie := pivot + Vector2(BELL_TIE.x * face, BELL_TIE.y).rotated(swing) * BELL_S
 		var sway := -swing * 26.0
 		var rope_pts := PackedVector2Array()
@@ -525,7 +525,7 @@ func _draw_bells() -> void:
 			back.append(p - Vector2(wdt, 0.0))
 		back.reverse()
 		rope_pts.append_array(back)
-		_bells.draw_colored_polygon(rope_pts, MenuArt.RED_COLOR)
+		_bells.draw_colored_polygon(rope_pts, MenuArt.INK_COLOR)
 		_bells.draw_set_transform(pivot, swing, Vector2(BELL_S * face, BELL_S))
 		_bells.draw_texture_rect(t, b, false)
 		_bells.draw_set_transform(Vector2.ZERO)

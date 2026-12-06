@@ -518,3 +518,106 @@ def crow_fly_layers(k):
     tailcut = sliver(np.array([(18, 2), (30, 3), (41, 2)]), 1.8, .5)
     bone = U(c1, c2, keel, ridge, tailcut).intersection(ink.buffer(-.8))
     return [('k', ink), ('b', bone)]
+
+
+# ------------------------------------------------------------------ the bells
+# Seen along the axle, so they swing in the picture. The pivot (0, 0) is the gudgeon on
+# the frame head (belfry_layers); the headstock is a squared timber block on the crown,
+# strapped with iron, its lever reaching out on the moon side (+x) where the rope is tied
+# (title_page.gd BELL_TIE). A bronze bell: a flat crown, a round shoulder, a long waist
+# flaring into the thick sound bow and a turned-out lip; the clapper's flight hangs in the
+# mouth. Struck (Play): the flight thrown against the bow, the bow's band lit, the bell
+# shivering.
+BELL_BOX = [-42, -14, 84, 96]
+BELL_TIE = (30.0, -3.0)
+
+
+def bell_layers(struck=False):
+    r = random.Random(930)
+    right = [(0, 9.4), (5, 9.6), (9.4, 10.4), (13.2, 12.0), (15.6, 15.6), (16.4, 21), (16.6, 28), (17.0, 35), (17.8, 41.4), (19.4, 47.2), (22.2, 52.6), (26.0, 57.4),
+             (29.0, 60.6, 'c'), (29.6, 63.8, 'c')]
+    lip = [(22, 66.2), (11, 67.5), (0, 67.9), (-11, 67.4), (-22, 66.0)]
+    left = [(-x + r.uniform(-.35, .35), y + r.uniform(-.25, .25)) + tuple(p[2:]) for p in right[1:] for x, y in [p[:2]]][::-1]
+    bell = poly(spline(right + lip + left, closed=True, n=8))
+    # the canons under the headstock, and the headstock: a beam of oak wider than the
+    # shoulder, a lever out to the rope's side, iron straps down onto the crown
+    canons = P_((-7.2, 4.0), (6.8, 3.6), (7.8, 10.8), (-7.6, 11.0))
+    stock = P_((-19.4, -5.4), (18.4, -6.4), (19.4, 4.8), (-18.8, 5.6))
+    lever = U(taper([(17, -2.8), (24, -3.6), (31, -3.4)], 5.6, 4.0, n=4), ell(31.2, -3.4, 2.8, 3.2))
+    straps = U(taper([(-5.6, 3.0), (-8.6, 7.6), (-11.4, 12.6)], 3.2, 2.4, n=3), taper([(5.4, 2.8), (8.4, 7.4), (11.2, 12.4)], 3.2, 2.4, n=3))
+    if struck:
+        flight = U(taper([(1, 58), (12, 61.6), (20.4, 63.6)], 2.4, 3.0, n=4), S((18.8, 62.2), (22.8, 61.0), (26.4, 63.6), (25.6, 68.4), (21.6, 69.4), (18.4, 66.6)))
+    else:
+        flight = U(taper([(.4, 58), (.6, 66.4)], 2.6, 2.8, n=3), S((-3.0, 68.6), (-.4, 66.0), (3.2, 66.4), (4.2, 69.8), (2.2, 73.4), (-1.8, 73.0), (-3.6, 70.6)))
+    ink = U(bell, canons, stock, lever, straps, flight)
+    # The moon's light down the bow's flank: long slivers from the shoulder that die toward
+    # the lip, one short on the dark side; a bead under the shoulder and the sound bow's
+    # band, both broken; the near lip lit where it turns out to the moon.
+    flank = U(sliver(np.array(spline([(13.2, 15.4), (14.0, 22), (14.6, 32), (15.6, 41), (18.2, 50.4)], closed=False, n=5)), 3.4, .45),
+              sliver(np.array(spline([(9.6, 19.4), (10.6, 28), (11.4, 38), (12.6, 46)], closed=False, n=5)), 2.3, .5),
+              sliver(np.array([(5.8, 26.6), (6.6, 33), (7.2, 40.4)]), 1.6, .6),
+              sliver(np.array([(-13.2, 27.4), (-13.8, 34), (-14.8, 41.6)]), 1.6, .6))
+    bead = sliver(np.array([(2, 17.4), (7.6, 17.2), (12.4, 18.0)]), 1.6, .8)
+    bow = U(sliver(np.array(spline([(-24.4, 57.6), (-16, 55.8), (-8, 55.4)], closed=False, n=4)), 1.7, .8),
+            sliver(np.array(spline([(-3, 55.2), (8, 55.0), (17, 55.6), (25.4, 57.4)], closed=False, n=5)), 2.6, .7))
+    lipc = sliver(np.array(spline([(6, 66.2), (16, 65.2), (24, 63.4), (28.6, 61.4)], closed=False, n=5)), 2.4, .6)
+    grain = U(sliver(np.array([(-15, -2.6), (-5, -3.4), (6, -3.8), (14, -4.2)]), 1.9, .6), sliver(np.array([(-12, 2.2), (-4, 1.8), (3, 1.6)]), 1.2, .7),
+              sliver(np.array([(19, -5.0), (25, -5.6), (29.6, -5.4)]), 1.5, .7))
+    strap_lit = sliver(np.array([(7.6, 5.4), (9.4, 8.4), (10.8, 11.4)]), 1.1, .8)
+    # the gudgeon, end on: a broken ring of light round the pin
+    gud = U(sliver(np.array([(-2.6, -1.8), (-.4, -3.2), (2.4, -2.4), (3.2, .2)]), 1.2, .9), sliver(np.array([(1.6, 2.6), (-.8, 3.1), (-2.8, 1.4)]), .9, .9))
+    cuts = [flank, bead, bow, lipc, grain, strap_lit, gud]
+    if struck:
+        # the bow struck: its band lit right round, and a crack of light where the flight hits
+        cuts.append(sliver(np.array([(-26, 59.6), (-20, 57.4), (-12, 56.6)]), 2.0, .8))
+        cuts.append(sliver(np.array([(20.6, 57.6), (23.8, 60.0), (25.6, 62.0)]), 2.4, .7))
+        cuts.append(sliver(np.array([(16.4, 47.6), (19.6, 52.4), (22.4, 56.2)]), 1.6, .6))
+    bone = U(*cuts).intersection(ink.buffer(-.7))
+    return [('k', ink), ('b', bone)]
+
+def belfry_layers(openings):
+    """Stone and timber for the belfries, in the city strip's units. openings: (x, half
+    width, y of the arch's point, of its springing, of the sill, the moon's side +-1).
+    Returns (frame, frame_light, stone): the frame head the gudgeons rest on, across each
+    opening just under the springing, its ends let into the jambs; the voussoirs' joints
+    round the arch, the keystone's two, a broken line along the moon side's extrados; the
+    jambs' quoins; the sill's lit edge."""
+    r = random.Random(950)
+    frame, flight, stone = [], [], []
+    for x, hw, top, spring, sill, s in openings:
+        ha = spring - top
+        R_ = (hw * hw + ha * ha) / (2 * hw)
+        by = spring + 5.2
+        frame.append(P_((x - hw - 7, by - 2.0 + r.uniform(-.3, .3)), (x + hw + 7, by - 2.2 + r.uniform(-.3, .3)), (x + hw + 7, by + 2.2), (x - hw - 7, by + 1.9)))
+        flight.append(sliver(np.array([(x + s * (hw + 4), by - 1.1), (x + s * hw * .55, by - 1.3), (x + s * hw * .2, by - 1.2)]), 1.5, .5))
+        flight.append(sliver(np.array([(x - s * hw * .45, by - 1.2), (x - s * hw * .9, by - 1.0)]), 1.1, .5))
+        for side in (-1, 1):
+            c = np.array([x - side * (R_ - hw), spring])
+            a0 = -math.pi if side < 0 else 0.0
+            a1 = math.atan2(-ha, (hw - R_)) if side < 0 else math.atan2(-ha, -(hw - R_))
+            lit = side == s
+            us = [.08, .27, .45, .62, .8, .94] if lit else [.2, .5, .78, .94]
+            for u in us:
+                u += r.uniform(-.04, .04) if u < .9 else 0
+                a = a0 + (a1 - a0) * min(u, .985)
+                d = np.array([math.cos(a), math.sin(a)])
+                l = 8.8 if lit else 8.0
+                p0 = c + d * (R_ + .6)
+                stone.append(taper([tuple(p0), tuple(p0 + d * l * .5), tuple(p0 + d * l)], (2.6 if lit else 1.8) * r.uniform(.9, 1.1), 1.0, n=2))
+            # the extrados, broken: the ring of the arch's stones
+            for u0, u1, w in ([(.04, .5, 2.2), (.56, .98, 1.8)] if lit else [(.16, .44, 1.3), (.6, .9, 1.2)]):
+                arc = [c + np.array([math.cos(a0 + (a1 - a0) * u), math.sin(a0 + (a1 - a0) * u)]) * (R_ + 9.6) for u in np.linspace(u0, u1, 8)]
+                stone.append(sliver(np.array(arc), w, .6))
+            # the jamb's quoins, long and short by turns
+            jx = x + side * hw
+            y = spring + r.uniform(9, 13)
+            k = 0
+            while y < sill - 6:
+                l = (9.0 if k % 2 == 0 else 5.4) * (1.0 if lit else .7) * r.uniform(.9, 1.1)
+                stone.append(sliver(np.array([(jx + side * .6, y), (jx + side * l * .5, y + r.uniform(-.3, .3)), (jx + side * l, y + r.uniform(-.4, .4))]), 2.0 if lit else 1.5, .3))
+                y += r.uniform(11, 16)
+                k += 1
+        # the sill: a slab under the opening, its top edge lit, broken
+        stone.append(sliver(np.array([(x - hw - 4, sill + 1.8), (x - hw * .2, sill + 1.5)]), 2.0, .6))
+        stone.append(sliver(np.array([(x + hw * .05, sill + 1.5), (x + hw + 5, sill + 1.2)]), 2.4, .6))
+    return U(*frame), U(*flight), U(*stone)

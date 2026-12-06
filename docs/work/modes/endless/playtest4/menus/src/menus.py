@@ -698,7 +698,12 @@ def city_layers():
     streaks = U(*streaks).difference(moon).difference(city.buffer(1.2))
     # a ragged start on the menu's side, not a ruler's edge
     streaks = streaks.difference(P_((0, 0), (CITY_CX - 470, 0), (CITY_CX - 430, pg(380)), (CITY_CX - 470, pg(470)), (CITY_CX - 440, pg(560)), (CITY_CX - 470, pg(600)), (0, pg(600))))
-    return [('g', streaks), ('k', city), ('b', holes), ('k', hole_rows), ('b', U(rims, tower_light)), ('b', windows)]
+    # TITLE2: the belfries in stone and the frame head the bells hang from (their own
+    # seed, so the city above keeps its own).
+    frame, frame_light, stone = title_cuts.belfry_layers([(cx_,) + tuple(pg(v) if i else v for i, v in enumerate(opening(cx_, bt, bel, bw))) + (1 if cx_ < CITY_CX else -1,)
+                                                          for cx_, w, bt, bel, tip, lean, bw in towers])
+    stone = stone.intersection(city.buffer(-.6))
+    return [('g', streaks), ('k', city), ('b', holes), ('k', hole_rows), ('b', U(rims, tower_light)), ('b', windows), ('k', frame), ('b', frame_light.intersection(frame)), ('b', stone)]
 
 
 @piece([0, 0, CITY_W, CITY_H + 30])
@@ -706,48 +711,17 @@ def city():
     return city_layers()
 
 
-def great_bell(open_):
-    """The title's bell, cut as the HUD's bell mark is (woodcut.gd bell_0..3) but large: a
-    black bell with a rolled lip and its clapper under it, the Vigilance eye on its waist,
-    shut with its lashes at rest and open in red when the run begins. It hangs from its
-    headstock, the pivot at (0, 0); the rope is tied at the headstock's right end. The moon
-    lies to its right: the knife lifts the light on that flank. The right belfry's bell is
-    this one mirrored."""
-    reseed(100)
-    sh = S((-27, 60, 'c'), (-23, 55), (-18.5, 46), (-15, 34), (-13, 22), (-10.5, 13), (-5, 8.6), (0, 7.8), (5.5, 8.4), (11, 12.6), (13.6, 21), (15.6, 33), (19, 45), (23.6, 54.5), (28, 59.4, 'c'),
-           (26.4, 63.4), (14, 66), (0, 66.6), (-14, 65.6), (-26, 63.6))
-    crown = U(S((-6, 9), (-6.6, 3.6), (-3, .6), (3, .6), (6.6, 3.4), (6, 9)), ell(-7.6, 5.2, 2.6, 3.2), ell(7.6, 5, 2.6, 3.2))
-    stock = U(P_((-25, -6.4), (24, -7.2), (26.4, -3.6), (25, 1.6), (-24, 2.4), (-26.6, -1.4)), ell(-26, -2.4, 3.4, 3.4), ell(26, -2.8, 3.4, 3.4))
-    straps = U(taper([(-9, -6), (-10, 8)], 3.2, 3.2), taper([(9, -6.6), (10, 8)], 3.2, 3.2))
-    clap = U(taper([(1.2, 56), (1.6, 69)], 3.0, 2.6), ell(1.8, 71.6, 5.4, 5.0))
-    ink = U(sh, crown, stock, straps, clap)
-    # The light off the moon on its right flank: long slivers from the shoulder that die
-    # toward the lip, one short on the dark side; the sound bow's band, broken.
-    lit = G((13.4, 18, 21.6, 54, 3.4, -2.6), (9.6, 22, 15.8, 52, 2.2, -1.6), (6.4, 30, 9.4, 49, 1.5, -.8), (-11, 28, -14.8, 44, 1.4, .8))
-    band = U(taper([(-21, 56.4), (-6, 58.4), (8, 58.2), (24, 55.6)], .6, 1.0, mid=2.6), taper([(-9, 15.2), (2, 14.2), (11.6, 15.6)], .4, .6, mid=1.8))
-    lip = taper([(4, 64.2), (16, 63.2), (25.6, 60.4)], .6, .6, mid=2.2)
-    grain = G((-20, -2.6, -4, -3.4, 1.5, -.3), (2, -3.6, 20, -4, 1.7, -.3), (-16, .2, -9, -.1, 1.0), (14, -.6, 21, -.8, 1.0))
-    bone = U(lit, band, lip, grain).intersection(ink.buffer(-1.0))
-    # The eye on the waist.
-    if open_:
-        white = S((-12, 37, 'c'), (-6, 30.6), (2, 29.4), (10, 31.6), (14, 36.6, 'c'), (8, 41.6), (0, 42.8), (-7, 41.6))
-        pupil = S((-3.6, 31.6), (2.4, 30.6), (4.6, 36), (2.6, 41.6), (-2.8, 41.4), (-4.6, 36))
-        lashes = G((-9, 32.6, -12, 28, 1.6, -.4), (-2, 30.2, -3, 25.6, 1.6, -.2), (5, 30.4, 6.4, 25.8, 1.6, .2), (11, 33.2, 14.6, 29, 1.6, .4))
-        return [('k', ink), ('b', U(bone, white.difference(pupil), lashes)), ('r', pupil), ('k', ell(.6, 36.4, 1.4, 2.4))]
-    lid = taper([(-12, 33.4), (-6, 37.4), (1, 38.6), (8, 37.2), (13.4, 33)], 1.0, 1.0, mid=2.8)
-    lashes = G((-8.4, 37.4, -10.4, 42.6, 1.7, .5), (-2.6, 38.8, -3.4, 44.6, 1.8, .2), (3.6, 38.8, 4.4, 44.4, 1.8, -.2), (9, 37, 11.6, 42, 1.6, -.5))
-    return [('k', ink), ('b', U(bone, lid, lashes))]
-
-
-@piece([-36, -14, 72, 94], True)
+# TITLE2: the bells are bronze, hung by their headstocks from the frame head across the
+# opening and swung on it (title_cuts.bell_layers); struck when Play is chosen. The eye
+# that was on their waists is gone.
+@piece(title_cuts.BELL_BOX, True)
 def bell():
-    return great_bell(False)
+    return title_cuts.bell_layers(False)
 
 
-@piece([-36, -14, 72, 94], True)
-def bell_open():
-    return great_bell(True)
-
+@piece(title_cuts.BELL_BOX, True)
+def bell_struck():
+    return title_cuts.bell_layers(True)
 
 # ------------------------------------------------------------------ the ESC: heads at the torn edge
 # The HUD health mark's head (head.py, cut for cut) gnawing the street away: facing +x,
