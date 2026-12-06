@@ -16,7 +16,7 @@ const PAIRS := {
 	"hellmouth": ["mortar", "runner", "The Hellmouth", "A jaw opens in the street and comes after you. Tongues of rats drag the Crowd in, and every death it feeds on comes back up as charging Pups."],
 	"danse": ["march", "runner", "The Black Mother", "Her young follow in a herd. The fallen are born among them. Each kill they make births two Pups."],
 	"foundry": ["lash", "mortar", "The Bell Foundry", "A swinging bell tolls graves open under the Crowd. Every grave winds it faster."],
-	"clock": ["lash", "march", "The Ossuary Clock", "Two hands of bone sweep the street. Every twelfth strike deals sixteenfold Infection. Twelve Shrouds then strike around the dial. Their kills widen the remaining blows."],
+	"clock": ["lash", "march", "The Ossuary Clock", "Two hands of bone sweep the street. Every twelfth strike deals sixteenfold Infection. Twelve Dark Young then strike around the dial. Their kills widen the remaining blows."],
 	"ship": ["mortar", "march", "The Plague Ship", "A galley sails the streets on a tide of rats, and the Lead Rat has the helm. It rams what stands in its way. Surge is full ahead, and letting go drops the anchor."],
 	"great_bubo": ["pox", "lash", "The Great Bubo", "A mother sore beats under the cobbles. Every beat splits what is ripe, and every burst seeds two more. Boils split the roofs, and the sick swell and burst."],
 	"great_bubo:2": ["pox", "mortar", "The Great Bubo", "A mother sore beats under the cobbles. Every beat splits what is ripe, and every burst seeds two more. Boils split the roofs, and the sick swell and burst."],
