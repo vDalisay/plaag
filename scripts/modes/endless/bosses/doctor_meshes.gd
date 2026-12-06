@@ -250,16 +250,24 @@ static func _hood(k: Knife, mid: Vector3, face: Vector3, up: Vector3, left: Vect
 
 
 ## A beak longer than his head, waxed leather, black near and the enemy's ink from
-## far off, the light cut along its ridge, a seam stitched down one side, and the
-## tip stained with what it has been in.
+## far off, one broad knife of light down its ridge out of the dark of the hood, a
+## seam stitched down one side, and the tip stained with what it has been in.
 static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vector3, jaw: float, size: float) -> void:
 	var gape := deg_to_rad(jaw)
 	var top := []
 	var rs := [0.31, 0.25, 0.18, 0.12, 0.065, 0.02]
+	var sizes := []
 	for i in 6:
 		var t := i / 5.0
 		top.append(at + (face * (t * 1.6) + up * (0.12 * sin(t * PI) - 0.42 * t * t + sin(gape * 0.35) * t) - left * 0.08 * t * t) * size)
-	k.dark.tube(top, rs.map(func(r): return r * size), INK_FAR, 8)
+		sizes.append(Vector2(0.94, 1.0) * float(rs[i]) * size)
+	# Round it a = 0 is the ridge, and a > 0 his right.
+	var h := Knife.Hide.new(top, sizes, 0.0, 2, Callable(), up)
+	k.skin(k.dark, h, 9, INK_FAR)
+	# The one large cut: wide where the beak leaves the hood, wrapped over the ridge
+	# and toward his right, gone before the bend. Seen beyond the lantern it is the
+	# palest thing on him; from far off the whole beak is the enemy's ink.
+	k.crest(h, 0.30, 3.85, 0.22, 0.04, 0.95, Knife.BONE_FAR)
 	if gape > 0.05:
 		var low := []
 		var way := face * cos(gape * 0.75) - up * sin(gape * 0.75)
@@ -267,10 +275,6 @@ static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vecto
 			low.append(at + (way * (i / 4.0 * 1.15 + 0.1) - up * 0.14 + up * 0.08 * sin(i / 4.0 * PI)) * size)
 		k.dark.tube(low, [0.16 * size, 0.14 * size, 0.11 * size, 0.07 * size, 0.02 * size], INK, 7)
 		k.marks.tri(at + face * 0.3 * size, top[3] - up * 0.12 * size, low[3] + up * 0.06 * size, RED, at - face)
-	# The light: one long knife down the ridge, a short one where it bends.
-	var lit := (up + face * 0.1 + left * 0.25).normalized()
-	k.sliver(at + (face * 0.10 + up * 0.25 + left * 0.07) * size, at + (face * 1.02 + up * 0.08 + left * 0.04) * size, 0.12 * size, lit, BONE, up * 0.04 * size)
-	k.sliver(at + (face * 1.10 + up * -0.10 + left * 0.02) * size, at + (face * 1.46 + up * -0.44 - left * 0.06) * size, 0.065 * size, lit, BONE)
 	# The seam, in the enemy's thread, down his left side only.
 	var side := (left * 0.9 + up * 0.4).normalized()
 	k.sliver(at + (face * 0.20 + up * 0.08 + left * 0.20) * size, at + (face * 1.0 - up * 0.10 + left * 0.13) * size, 0.05 * size, side, TRIM)
@@ -285,8 +289,8 @@ static func _beak(k: Knife, at: Vector3, face: Vector3, up: Vector3, left: Vecto
 	k.marks.tri(end + left * 0.10 * size + under * 0.04 * size, end.lerp(top[3], 0.75) + under * 0.12 * size, end - left * 0.06 * size + under * 0.06 * size, RED, end - under)
 
 
-## The staff: a crooked length of black wood, the crook over his head, a censer
-## swinging from it on a chain.
+## The staff: a crooked length of black wood, the crook over his head bound in old
+## copper gone to the enemy's green, a censer swinging from it on a chain.
 static func _staff(k: Knife, hand: Vector3, p: Dictionary) -> void:
 	var d := (p["staff"] as Vector3).normalized()
 	var below := 1.25
@@ -301,8 +305,14 @@ static func _staff(k: Knife, hand: Vector3, p: Dictionary) -> void:
 	# Not quite straight: the wood has knots.
 	var shaft := [foot, foot.lerp(top, 0.36) + across * 0.05, foot.lerp(top, 0.71) - across * 0.04, top]
 	k.dark.tube(shaft, [0.07, 0.085, 0.09, 0.09], INK, 6)
-	var crook := [top, top + d * 0.24 + hook * 0.06, top + d * 0.36 + hook * 0.30, top + d * 0.26 + hook * 0.56, top + d * 0.02 + hook * 0.64]
-	k.dark.tube(crook, [0.09, 0.09, 0.085, 0.08, 0.07], INK, 6)
+	# The crook, larger than a shepherd's, so that it is known over the crowd.
+	var crook := [top, top + d * 0.32 + hook * 0.05, top + d * 0.50 + hook * 0.36, top + d * 0.38 + hook * 0.72, top + d * 0.06 + hook * 0.84]
+	var bent := Knife.Hide.new(crook, [0.09, 0.10, 0.095, 0.09, 0.075], 0.0, 3, Callable(), -hook)
+	k.skin(k.dark, bent, 7, INK)
+	# The copper: a collar at its neck, and a strip down the back of the bend that
+	# starts after it, fattest over the top, worn away before the end.
+	k.marks.tube([top - d * 0.15, top - d * 0.02, top + d * 0.05], [0.125, 0.135, 0.12], TRIM, 7)
+	k.crest(bent, 0.75, 3.65, 0.0, 0.25, 0.95, TRIM)
 	k.sliver(foot.lerp(top, 0.80) + hook * 0.06, foot.lerp(top, 0.30) + hook * 0.06 + across * 0.02, 0.06, hook, BONE)
 	# The censer hangs plumb from the crook, or swings.
 	var hang: Vector3 = crook[4]

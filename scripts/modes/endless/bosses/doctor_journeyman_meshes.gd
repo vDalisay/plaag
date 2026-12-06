@@ -214,16 +214,21 @@ static func _hood(k: Knife, mid: Vector3, face: Vector3, up: Vector3, left: Vect
 		_mask(k, hole + face * 0.02 + up * 0.06, face, up)
 
 
+## The half-mask: two glasses, and under them the stub, his master's beak not yet
+## grown, with his master's one broad knife of light down its ridge.
 static func _mask(k: Knife, at: Vector3, face: Vector3, up: Vector3) -> void:
 	up = (up - face * up.dot(face)).normalized()
 	var left := up.cross(face)
 	k.dark.tube([at - face * 0.05, at + face * 0.08], [0.21, 0.18], INK, 9)
-	k.slits(at + face * 0.10 + up * 0.03, (face + up * 0.5).normalized(), left, 0.10, 0.15, BONE, 0.12)
-	k.dark.tube([at + face * 0.06 - up * 0.06, at + face * 0.22 - up * 0.11], [0.07, 0.025], INK, 6)
-	k.sliver(at + up * 0.16 + left * 0.15 + face * 0.08, at + up * 0.13 - left * 0.12 + face * 0.10, 0.05, (face + up).normalized())
+	k.slits(at + face * 0.10 + up * 0.05, (face + up * 0.5).normalized(), left, 0.10, 0.15, BONE, 0.12)
+	var stub := Knife.Hide.new([at + face * 0.04 - up * 0.04, at + face * 0.16 - up * 0.08, at + face * 0.28 - up * 0.15, at + face * 0.36 - up * 0.23],
+		[Vector2(0.105, 0.10), Vector2(0.085, 0.08), Vector2(0.05, 0.05), Vector2(0.014, 0.014)], 0.0, 3, Callable(), up)
+	k.skin(k.dark, stub, 8, INK)
+	k.crest(stub, 0.15, 2.35, 0.20, 0.05, 1.0, BONE)
 
 
-## The short cane: black wood with a knob for his hand, its foot in the dirt.
+## The short cane: black wood with a knob for his hand, capped in copper gone to
+## the enemy's green as his master's crook is bound, its foot in the dirt.
 static func _cane(k: Knife, hand: Vector3, way: Vector3) -> void:
 	var d := way.normalized()
 	var below := 1.15
@@ -232,7 +237,13 @@ static func _cane(k: Knife, hand: Vector3, way: Vector3) -> void:
 	var foot := hand - d * below
 	var top := hand + d * 0.10
 	k.dark.tube([foot, foot.lerp(top, 0.5) + Vector3(0.02, 0.0, 0.02), top], [0.045, 0.055, 0.055], INK, 6)
-	k.dark.tube([top - d * 0.02, top + d * 0.08, top + d * 0.16], [0.08, 0.10, 0.05], INK, 7)
+	_knob(k, top, d)
+
+
+## The knob, and its cap.
+static func _knob(k: Knife, top: Vector3, d: Vector3) -> void:
+	k.dark.tube([top - d * 0.02, top + d * 0.09, top + d * 0.20], [0.085, 0.12, 0.06], INK, 7)
+	k.marks.tube([top + d * 0.06, top + d * 0.12, top + d * 0.19, top + d * 0.245], [0.125, 0.13, 0.10, 0.035], TRIM, 7)
 
 
 static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
@@ -268,6 +279,7 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		if at.y > 0.3:
 			# Flung, in the air.
 			k.dark.tube([at, at + Vector3(0.5, 0.55, -0.3)], [0.05, 0.05], INK, 6)
+			_knob(k, at + Vector3(0.5, 0.55, -0.3), Vector3(0.5, 0.55, -0.3).normalized())
 		else:
 			k.dark.tube([at, at + Vector3(-0.35, 0.0, 1.05)], [0.05, 0.055], INK, 6)
-			k.dark.tube([at - Vector3(0.03, 0.0, 0.09), at + Vector3(0.0, 0.03, 0.06)], [0.10, 0.08], INK, 7)
+			_knob(k, at + Vector3(0.0, 0.04, 0.0), Vector3(0.32, 0.04, -0.95).normalized())
