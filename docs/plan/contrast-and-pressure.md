@@ -48,7 +48,12 @@ The decisions below were settled with the user in one grilling session. The word
     - **Fewer chores**: Feed without stopping, Rage that can fire itself when full, and Bones and Finds that fly to the Lead Rat.
 
 ### Areas
-13. **The Areas run on a fixed road:** the town, then the Harbour, the Plague Pits, the Abbey and the Countryside. Beating an Area's end boss offers "End here" or "Walk on" to the next. Each Area has its own ground, buildings, townsfolk and end boss, and is harder than the last.
+13. **The Areas run on a fixed road:** the town, then the Harbour, the Plague Pits, the Countryside and the Abbey. Beating an Area's end boss offers "End here" or "Walk on" to the next. Each Area has its own ground, buildings, townsfolk and end boss, and is harder than the last.
+14. **One end boss per Area; the Archangel ends the road** (settled 2026-12-07, after Risk of Rain 1's final boss). The Abbey moved to the end of the road for it. The town gets an end boss of its own, chosen with the Areas step.
+    - **Exterminators are Area-bound:** one or two walk in per Area, each Area with its own, instead of all four rotating every 4 minutes.
+    - **Bosses grow stronger down the road** by patterns and Wards: later bosses carry more Wards (more layers on the boss bar) and more, faster and wider patterns, and their numbers rise too.
+    - **Until the Areas step lands,** the town keeps today's bosses and the Archangel at 15:00, so the sealed fight built in step 5 carries over to the Abbey.
+    - **The Archangel's attacks** reach the whole screen and beyond, like a cross whose arms run off every edge. They are overpowered but fair: each is telegraphed in the enemy ink and leaves a dodge a moving swarm can find. Every phase escalates.
 
 ## Order and lanes
 The order is readability first. Every step is filmed and checked before it merges into horde.

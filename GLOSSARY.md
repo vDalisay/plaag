@@ -83,7 +83,7 @@ How far through history a **Run** has come, AD 476 at its start and later with e
 _Avoid_: Era, age, level, date
 
 **Exterminator**:
-A boss who comes for the **Colony** every few minutes of a **Run**, at a **Square**, and tries to wipe out the plague. Its Infection must reach 100% to beat it.
+A boss who comes for the **Colony** during an **Area**, at a **Square**, and tries to wipe out the plague. Each Area has its own one or two. Its Infection must reach 100% to beat it.
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
 
 **Journeyman**:
@@ -319,7 +319,7 @@ A man of **The Church** who lays burning crosses over the street and chains the 
 A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
 
 **Archangel**:
-The last enemy of **The Church** and the goal of an **Endless** run, bearer of the largest shard of the **Starstone**. It wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on to the next **Area**.
+The last enemy of **The Church** and the goal of an **Endless** run: the end boss of the last **Area** on the road, the Abbey. It is the bearer of the largest shard of the **Starstone**, and wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
 _Avoid_: Final boss, angel
 
 **Starstone**:
