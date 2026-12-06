@@ -168,16 +168,16 @@ func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
 		arms.figures.draw_bar("bone_bar", hub + (dir * cos(t) + up * sin(t)) * size * 0.8, hub + (dir * cos(u) + up * sin(u)) * size * 0.8, 0.8 + size * 0.3)
 
 
-# ------------------------------------------------------------------ Danse Macabre
+# ------------------------------------------------------------------ The Black Mother
+## How many of her Dark Young follow her.
 func dancers() -> int:
 	return mini(DANCERS, 5 + kills / 4)
 
 
-## The line winds back along the way the Lead Rat came, two abreast once it is
-## long, with Death himself walking at its end. They keep an arm's length from one
-## another and out of a wide ring round the Lead Rat, so the street shows between
-## them. Every few seconds it closes into
-## a ring and stamps the street flat.
+## Her young herd back along the way the Lead Rat came, two abreast once there
+## are many, with the Black Mother walking beside them. They keep an arm's length
+## from one another and out of a wide ring round the Lead Rat, so the street shows
+## between them. Every few seconds they close into a ring and stamp the street flat.
 func _danse(delta: float, strike: bool) -> void:
 	ring_left -= delta
 	ring_time = maxf(0.0, ring_time - delta)
@@ -219,7 +219,7 @@ func _danse(delta: float, strike: bool) -> void:
 		var pos := _dancers[i]
 		var a := angle * (1.0 if (i / files) % 2 == 0 else -1.0) + TAU * i / count
 		if arms.figures:
-			arms.figures.draw_dancer(pos, sin(a * 2.0 + i) * 0.8, drawing + i * 2.0, size * 0.9 * (1.0 + 0.10 * (i % 3)))
+			_draw_herd(i, pos, a, size * 0.9 * (1.0 + 0.10 * (i % 3)), int(drawing), ringing > 0.5)
 		if strike and (i + int(drawing)) % (1 + count / 24) == 0:
 			arms._sweep(pos, 2.6 * size * arms.reach(), power, "dancer", 0, 6.0)
 	# The Black Mother walks beside the line with her ropes, always in sight.
@@ -238,6 +238,17 @@ func _danse(delta: float, strike: bool) -> void:
 		_draw_mother(at, tall, drawing, delta)
 	if strike:
 		arms._sweep(at, 3.4 * tall, power * 3.0, "dancer", 0, 8.0 + tall)
+
+
+## One of her Dark Young where the herd has it, jostling about its place, turned
+## towards the Lead Rat and lurching on its own foot; in the ring they stamp
+## nearly together.
+func _draw_herd(i: int, pos: Vector3, a: float, size: float, drawing: int, ringing: bool) -> void:
+	var t: float = arms.clock
+	var jostle := Vector3(sin(t * 1.3 + i * 2.1) + 0.5 * sin(t * 3.1 + i), 0.0, cos(t * 1.1 + i * 1.7) + 0.5 * sin(t * 2.3 + i * 0.7)) * 0.28 * size
+	var to := lead.position - pos
+	var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.15 * sin(a * 2.0 + i)
+	arms.figures.draw_young(pos + jostle, yaw, drawing + (i % 3 if ringing else i * 5 + (i * i) % 7), size, ringing)
 
 
 ## The Black Mother lashes once in a second and a quarter, fifteen drawings.
