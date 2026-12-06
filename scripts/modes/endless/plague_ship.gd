@@ -2,7 +2,7 @@ extends RefCounted
 ## The Plague Ship. The Lead Rat stands at the helm of a galley that sails the
 ## streets on a tide of rats: the ram batters houses, and with Gnawed Foundations
 ## goes through them. Without, she keeps to the fairway between them. Tails for oars sweep both
-## sides, the crow's nest rains rats and Shrouds, and the tide under the
+## sides, the crow's nest rains rats and the Black Mother's cauls, and the tide under the
 ## bow carries the Crowd along and piles it up against the walls. It grows from a
 ## cog to a galley, and then a fleet follows in its wake. Surge is full ahead;
 ## letting go of it drops the anchor.

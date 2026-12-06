@@ -10,6 +10,7 @@ const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
 const Mother := preload("res://scripts/modes/endless/mother_meshes.gd")
 const Young := preload("res://scripts/modes/endless/young_meshes.gd")
 const Cows := preload("res://scripts/modes/endless/cow_meshes.gd")
+const Cauls := preload("res://scripts/modes/endless/caul_meshes.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
@@ -17,7 +18,7 @@ const OLD_BONE := Color("d9c69c")
 const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
-const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "rag": 48, "bell": 12, "hand": 8,
+const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "rag": 48, "caul": 24, "caul_torn": 48, "bell": 12, "hand": 8,
 	"stitch": 24, "beam": 720, "link": 64, "bone_bar": 320,
 	"hull": 6, "cow_fall": 14, "cow_lying": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
@@ -27,7 +28,9 @@ var _running := PackedStringArray()
 var _runs := 0
 var _drawing := 0
 var _beams := 0
-var _rags := 0
+## What lies where it fell and keeps its own count.
+const LYING := ["beam", "rag", "caul_torn"]
+var _lying := {"rag": 0, "caul_torn": 0}
 
 func _ready() -> void:
 	for key: String in POOLS:
@@ -38,6 +41,7 @@ func _ready() -> void:
 			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
 
 			"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
+			"caul", "caul_torn": mesh = Cauls.mesh(self, key)
 			"hull": mesh = Ships.hull(self)
 			"mast": mesh = Ships.mast(self)
 			"main": mesh = Ships.mast(self, true)
@@ -113,7 +117,7 @@ func pool(key: String, mesh: Mesh, slots: int, shadow: bool) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Persistent marks manage their own counts. Keep unused weapon poses out
 	# of the renderer's street-wide visibility and shadow lists.
-	node.visible = key in ["beam", "rag"]
+	node.visible = key in LYING
 	add_child(node)
 	_batches[key] = node
 	pools[key] = mm
@@ -275,12 +279,14 @@ func draw_young(pos: Vector3, yaw: float, drawing: int, size: float, ringing := 
 	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock) * Basis(Vector3.UP, yaw)
 	place(Young.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(rock) * 0.5 * size))
 
-## The sheet a burst Shroud leaves lying, until enough more have burst.
-func drop_rag(at: Vector3, size: float) -> void:
-	var mm: MultiMesh = pools["rag"]
-	mm.set_instance_transform(_rags % POOLS["rag"], Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * size), Vector3(at.x, 0.06, at.z)))
-	_rags += 1
-	mm.visible_instance_count = mini(_rags, POOLS["rag"])
+## What a burst thing leaves lying, until enough more have burst: her torn caul,
+## or ("rag") the sheet a tipped cart's dead were sewn in.
+func drop_rag(at: Vector3, size: float, key := "caul_torn") -> void:
+	var mm: MultiMesh = pools[key]
+	var n: int = _lying[key]
+	mm.set_instance_transform(n % POOLS[key], Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * size), Vector3(at.x, 0.06, at.z)))
+	_lying[key] = n + 1
+	mm.visible_instance_count = mini(n + 1, POOLS[key])
 
 ## A bar from one point to another.
 func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
@@ -292,7 +298,7 @@ func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 
 func finish() -> void:
 	for key in pools:
-		if key != "beam" and key != "rag":
+		if key not in LYING:
 			var mm: MultiMesh = pools[key]
 			if mm.visible_instance_count != counts[key]:
 				mm.visible_instance_count = counts[key]
