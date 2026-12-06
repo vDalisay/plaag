@@ -35,6 +35,10 @@ var rat_burst := preload("res://scripts/modes/endless/rat_burst.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
 var meter := preload("res://scripts/modes/endless/meter.gd").new()
+## Rage (rage.gd): its meter, its key and the Adults it enrages; its mark under the
+## Colony's count (rage_mark.gd).
+const RageMark := preload("res://scripts/modes/endless/rage_mark.gd")
+var rage := preload("res://scripts/modes/endless/rage.gd").new()
 var director: RoundDirector
 ## The Vigilance director (vigilance_director.gd): spends what Vigilance earns.
 var vigil: Node
@@ -197,8 +201,14 @@ func _ready() -> void:
 	vigil = preload("res://scripts/modes/endless/vigilance_director.gd").new()
 	add_child(vigil)
 	vigil.setup(self)
+	add_child(rage)
+	rage.setup(self)
 	$HUD.news = false
 	$HUD.add_mode_control(meter, true)
+	var rage_mark := RageMark.new()
+	rage_mark.rage = rage
+	$HUD.add_mode_control(rage_mark)
+	$HUD.make_room_under_colony(RageMark.ROOM)
 	$HUD.add_mode_control(rites.marks)
 	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
 	marks.chain = chain

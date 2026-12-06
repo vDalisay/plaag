@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/rage_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+fill_per_kill = 0.014
+fill_per_bite = 0.0005
+fill_cap_per_second = 0.022
+min_fire = 0.33333334
+burn_per_second = 0.1
+speed_mult = 1.25
+bite_mult = 1.35
+cooldown_mult = 0.8
+start_fill = 0.0
+fill_mult = 1.0
+burn_mult = 1.0
+auto_fire = false

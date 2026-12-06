@@ -104,6 +104,16 @@ const RAT_FUR := "res://Assets/characters/swarm_rat/swarm_rat_fur.png"
 const BELL_REACH := 1.5
 const BELL_SPEED := 1.2
 var bell_left := 0.0
+## Rage (Endless): the round's Rage meter (scripts/modes/endless/rage.gd), or
+## null. While it burns every Adult runs faster, Bites harder and Bites again
+## sooner; _sync_params reads its multipliers each frame.
+var rage: Node = null
+## What _sync_params last handed the sim (read by the checks and the probe).
+var synced_speed := 0.0
+var synced_chunk := 0.0
+var synced_cooldown := 0.0
+## Colony Bites that landed (on townsfolk, Prey and hidden occupants), all run.
+var bites_landed := 0
 
 ## The Follow's feel (stream, pool, momentum, crowding). Defaults live in
 ## data/colony/follow_tuning.tres; F7 in a dev build tunes them live.
@@ -284,19 +294,29 @@ func _sync_params() -> void:
 	if run != null and run.has_method("stat"):
 		bite_scale = float(run.call("stat", "swarm_bite_scale"))
 	var feast := is_feasting()
+	synced_speed = speed_factor * rage_mult("speed")
+	synced_chunk = bite_chunk * rage_mult("bite")
+	synced_cooldown = bite_cooldown * rage_mult("cooldown")
 	sim.configure({
 		"pup_maturity": pup_maturity, "feed_time": feed_time * (FEAST_SLOW if feast and not colony_feed else 1.0), "breed_cooldown": breed_cooldown,
 		"pup_feed_bonus": pup_feed_bonus if colony_feed else 0.0, "extra_pups_per_feed": extra_pups_per_feed,
 		"feed_seek_radius": maxf(feed_seek_radius, FEAST_SEEK) if feast else feed_seek_radius, "colony_feed": colony_feed or feast,
 		"feed_lead_radius": maxf(feed_lead_radius, FEAST_LEAD) if feast else feed_lead_radius,
-		"speed_factor": speed_factor, "bite_range": bite_range, "bite_cooldown": bite_cooldown,
-		"bite_chunk": bite_chunk, "bite_rate_bonus": bite_rate_bonus,
+		"speed_factor": synced_speed, "bite_range": bite_range, "bite_cooldown": synced_cooldown,
+		"bite_chunk": synced_chunk, "bite_rate_bonus": bite_rate_bonus,
 		"rat_health": rat_health, "pup_health": pup_health,
 		"surge_radius": surge_range(), "surge_speed_mult": surge_speed_mult * (BELL_SPEED if bell_left > 0.0 else 1.0),
 		"swarm_bite_scale": bite_scale, "pup_shelter": pup_shelter,
 	})
 	if follow_tuning != null:
 		sim.configure(follow_tuning.to_params())
+
+
+## Rage's multiplier for "speed", "bite" or "cooldown" (1.0 when not raging).
+func rage_mult(key: String) -> float:
+	if rage == null or not is_instance_valid(rage) or not rage.has_method("mult"):
+		return 1.0
+	return float(rage.call("mult", key))
 
 
 ## The Lead Rat is at a body (or has only just swallowed one).
@@ -464,6 +484,7 @@ func _apply_sim_events() -> bool:
 			if not is_instance_valid(inf) or (inf as InfectionComponent).is_dead():
 				continue
 			(inf as InfectionComponent).bite(chunk, rate)
+			bites_landed += 1
 			if _bite_vfx_used < BITE_VFX_CAP:
 				_bite_vfx_used += 1
 				Vfx.play(tree, &"bite", at[k], dirs[k], chunk / 3.0)
@@ -480,6 +501,7 @@ func _apply_sim_events() -> bool:
 		var inf := target.get_node_or_null("Infection") as InfectionComponent
 		if inf != null and not inf.is_dead():
 			inf.bite(chunk, rate)
+			bites_landed += 1
 			h.show_bite()
 	for handle: int in ev["meals"]:
 		var corpse := instance_from_id(handle) as Node3D

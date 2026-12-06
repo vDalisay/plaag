@@ -112,6 +112,9 @@ var _biter: Node
 const HEAD_AT := Vector2(32, 20)
 ## Blight's tail runs along the top; what stands at the top centre stands under it.
 var top_room := 0.0
+## Room a mode's own mark takes under the Colony's count (Endless: Rage's); the bell
+## and its year stand under that.
+var colony_room := 0.0
 
 
 func _init() -> void:
@@ -563,7 +566,7 @@ func _colony_at() -> Vector2:
 
 ## The bell and the year it tolled, under the Colony's count.
 func _bell_at() -> Vector2:
-	return HEAD_AT + Vector2(10, 205)
+	return HEAD_AT + Vector2(10, 205 + colony_room)
 
 
 func _draw_colony() -> void:

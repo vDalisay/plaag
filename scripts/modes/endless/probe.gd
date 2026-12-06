@@ -45,6 +45,10 @@ var both := false
 var rite_spec := []
 var tableau_wait := 0.0
 var tableau := false              # exercise a rite up close on its own street
+## The bot fires Rage when its meter is full (not with --no-rage, nor when a film
+## sets the moment with --rage-at=).
+var rage_bot := true
+var _rage_held := false
 var rite_site: RefCounted
 var rite_who: RefCounted
 var rite_from := 0.0
@@ -302,6 +306,10 @@ func _ready() -> void:
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	tableau = args.has("--rite-tableau")
+	rage_bot = not args.has("--no-rage")
+	for a in args:
+		if a.begins_with("--rage-at="):
+			rage_bot = false
 	compare_rites = args.has("--perf-compare-rites")
 	if args.has("--gpu-perf") and DisplayServer.get_name() != "headless":
 		gpu_view = get_viewport().get_viewport_rid()
@@ -780,6 +788,7 @@ func _process(delta: float) -> void:
 		game.picker.select("" if best < 0 and not plan.is_empty() and not game.picker.skip.disabled else pick)
 		return
 	choice_wait = 0
+	_press_rage()
 	if previous and d.elapsed > measure_from and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
 		var frame_ms := (now - previous) / 1000.0
 		var living: int = game.crowd.people.size()
@@ -1401,6 +1410,8 @@ func finish() -> void:
 		"anointed": vigil.anointed, "journeymen": vigil.journeymen, "director": vigil,
 		"elites": game.rites.roster.promoted,
 		"hue_and_cries": game.crowd.pressure.hue_and_cries,
+		"rage_fired": game.rage.fired, "rage_seconds": snappedf(game.rage.seconds, 0.1), "rage_peak": snappedf(game.rage.peak, 0.01),
+		"rage_fill_seconds": game.rage.fill_times, "rage_kills": game.rage.kills_seen, "rage_bites": game.rage.bites_seen,
 		"cordons": game.crowd.pressure.cordons,
 		"cordons_broken": game.crowd.pressure.cordons_broken,
 		"hostile_kinds": game.crowd.pressure.chosen_hostiles(),
@@ -1440,6 +1451,19 @@ func finish() -> void:
 		return
 	_next_run()
 
+## The bot presses the Rage key for one tick when the meter is full.
+func _press_rage() -> void:
+	if _rage_held:
+		Input.action_release("rage")
+		_rage_held = false
+		return
+	if not rage_bot or capture_mode or tableau:
+		return
+	if not game.rage.active and game.rage.level >= 1.0:
+		Input.action_press("rage")
+		_rage_held = true
+
+
 ## --runs=<n> plays so many in one launch: a seed further on each time, or with
 ## --policy=both each seed twice. The machine is asked for once.
 func _next_run() -> void:
@@ -1452,6 +1476,6 @@ func _next_run() -> void:
 	Engine.set_meta("probe_seed", index / 2 if both or compare_rites else index)
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:
+	for action in ["move_right", "move_left", "move_up", "move_down", "surge", "rage"]:
 		Input.action_release(action)
 	get_tree().reload_current_scene.call_deferred()
