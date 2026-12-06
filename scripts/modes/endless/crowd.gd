@@ -160,6 +160,7 @@ var _blows := 0.0
 var _touch_gap := 0.0
 var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
 var _bitten: Dictionary[Person, bool] = {}
+var _flashed: Dictionary[Person, bool] = {}   # struck lately: printed in paper while it lasts
 var _look_left := 0.0
 var _surge_breaks := false
 var _clock := 0.0
@@ -625,6 +626,7 @@ func _new_person() -> Person:
 
 
 func _band_struck(until: int, p: Person) -> void:
+	_flashed[p] = true
 	if p.band:
 		_bitten[p] = true
 		p.band.struck_until = until
@@ -668,6 +670,7 @@ func _send_off(p: Person) -> void:
 	_repay(p.band, 1)
 	p.remove_from_group("townsfolk")
 	_bitten.erase(p)
+	_flashed.erase(p)
 	p.infection.set_physics_process(false)
 	people.erase(p)
 	_idle.append(p)
@@ -678,6 +681,7 @@ func tuck_away(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.remove_from_group("townsfolk")
 	_bitten.erase(p)
+	_flashed.erase(p)
 	p.infection.set_physics_process(false)
 	people.erase(p)
 
@@ -709,6 +713,7 @@ func _physics_process(delta: float) -> void:
 			_cheer()
 		return
 	var started := Time.get_ticks_usec()
+	InfectionComponent.calm = Settings.reduce_motion
 	# The Hourglass: nobody walks, decides, strikes or looses; arrows hang where
 	# they are. The dead still fall and the picture is still drawn.
 	var held := Hourglass.held()
@@ -773,6 +778,7 @@ func _physics_process(delta: float) -> void:
 		volleys.archers.figures.finish()
 		if scene.wide_street:
 			scene.wide_street.draw_residents(figures, pose_clock)
+		_flash_struck(pose_clock, drawn_view)
 		figures.finish()
 	if figures:
 		siege.draw()
@@ -1174,19 +1180,22 @@ func _fall(p: Person) -> void:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "struck_until": p.infection.struck_until})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "struck_until": p.infection.struck_until, "flash_from": p.infection.flash_from})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
+	var now := Time.get_ticks_msec()
 	for i in range(_flung.size() - 1, -1, -1):
 		var f := _flung[i]
+		# The blow that killed them flashes like any other.
+		var white := InfectionComponent.lit(int(f.flash_from), now)
 		if f.throe > 0.0:
 			# Seized, black with it, before they go down.
 			f.throe -= delta
 			if redraw:
 				var beat := int(f.throe * 12.0) % 2
 				var seized := Basis.from_euler(Vector3(-0.16 + 0.3 * beat, f.yaw, 0.14 - 0.28 * beat)).scaled(Vector3(1.06, 0.95, 1.06) * f.size)
-				figures.draw(f.role, Transform3D(seized, f.pos), Figures.DEATH, 1.0, f.seed)
+				figures.draw(f.role, Transform3D(seized, f.pos), Figures.DEATH, 1.0, f.seed, white)
 				figures.draw_prop("buboes", Transform3D(seized.scaled_local(Vector3.ONE * 1.3), f.pos))
 			continue
 		f.t += delta
@@ -1211,10 +1220,10 @@ func _step_flung(delta: float, redraw: bool) -> void:
 			if Settings.reduce_motion:
 				xf.origin.y = 0.0
 			if redraw:
-				figures.draw(f.role, xf, Figures.DEATH + 1, 0.4, f.seed)
+				figures.draw(f.role, xf, Figures.DEATH + 1, 0.4, f.seed, white)
 		elif f.t < 0.36:
 			if redraw:
-				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed)
+				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed, white)
 		else:
 			_flung.remove_at(i)
 			_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null)
@@ -1224,8 +1233,27 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 	bodies.lay(role, xf, seed_value, meal)
 
 
+## Whoever a hit has just landed on is printed once more over themselves, in paper and
+## a little towards the page, while the flash lasts (InfectionComponent.flashing): the
+## native step has drawn them already and knows nothing of it. Archers and Elites flash
+## in their own figures.
+func _flash_struck(pose_clock: int, drawn_view: Rect2) -> void:
+	if _flashed.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var cam := get_viewport().get_camera_3d()
+	var toward := cam.global_basis.z * 0.12 if cam else Vector3.UP * 0.12
+	for p: Person in _flashed.keys():
+		if p.state == Person.AWAY or p.infection.is_dead() or not p.infection.flashing(now):
+			_flashed.erase(p)
+		elif not p.held and p.role != "archer" and p.band and p.band.kind != "elite" and drawn_view.has_point(Vector2(p.position.x, p.position.z)):
+			_draw_person(p, pose_clock, toward)
+
+
 ## The native step draws most of them the same way (street_walk.cpp, draw_person).
-func _draw_person(p: Person, pose_clock: int) -> void:
+## `white`: only the paper copy of a struck body, this far towards the page.
+func _draw_person(p: Person, pose_clock: int, white := Vector3.ZERO) -> void:
+	var copy := white != Vector3.ZERO
 	var pose := Figures.IDLE
 	var moving := p.velocity.length_squared()
 	var lean := 0.0
@@ -1264,12 +1292,13 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 				pose = Figures.RUN + (pose_clock + p.order) % 6
 			elif moving > 0.04:
 				pose = Figures.WALK + (pose_clock * 2 / 3 + p.order) % 6
-	if p.role == "archer":
+	if p.role == "archer" and not copy:
 		volleys.archers.draw_person(p, pose_clock)
-	elif moving > 0.04 and p.state != Person.REEL:
+	elif moving > 0.04 and p.state != Person.REEL and not copy:
 		p.yaw = lerp_angle(p.yaw, atan2(p.velocity.x, p.velocity.z), 0.2)
 	if p.band.kind == "elite":
-		elite_art.draw(p)
+		if not copy:
+			elite_art.draw(p)
 		return
 	var basis := Basis(Vector3.UP, p.yaw)
 	if p.band.kind == "flagellants":
@@ -1288,6 +1317,10 @@ func _draw_person(p: Person, pose_clock: int) -> void:
 	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position + Vector3.UP * lift)
 	if lift > 0.0:
 		xf.origin += Vector3.UP * 1.1 - basis.y * 1.1
+	if copy:
+		if p.role != "archer":
+			figures.draw(p.role, xf.translated(white), pose, plague, p.seed_value, true)
+		return
 	if p.role != "archer":
 		figures.draw(p.role, xf, pose, plague, p.seed_value)
 	if sick > 0.0:

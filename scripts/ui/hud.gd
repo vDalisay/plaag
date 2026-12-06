@@ -575,6 +575,24 @@ func _debug_ui2_film() -> void:
 		await get_tree().create_timer(float(at[0]) - t, false).timeout
 		t = float(at[0])
 		await _debug_grab(String(at[1]))
+	# The slot once for each move, cooling a third of the way back, then the ready
+	# flash drawing by drawing.
+	var rat := _lead if _lead != null and is_instance_valid(_lead) else get_tree().get_first_node_in_group("lead_rat")
+	var mv: Variant = rat.get("movement") if rat != null else null
+	if mv != null and mv.has_method("slot_state"):
+		for id: String in ["scurry", "burrow", "rooftop", "swing", "swap", "leap"]:
+			mv.set("held", id)
+			mv.set("cooldown", 4.0)
+			mv.set("cooldown_max", 6.0)
+			await get_tree().create_timer(0.15, false).timeout
+			await _debug_grab("slot_" + id)
+		mv.set("held", "scurry")
+		mv.set("cooldown", 0.4)
+		while not _skill_slot.is_ready_flashing():
+			await get_tree().process_frame
+		for k in 5:
+			await _debug_grab("slot_ready_d%d" % k)
+			await get_tree().create_timer(1.0 / 12.0, false).timeout
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method("grant_perk") and scene.get("perks") is Dictionary:
 		for id: String in ["gnaw", "lash", "tithe", "hollow"]:

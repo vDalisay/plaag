@@ -47,8 +47,9 @@ const DEAD := {"cat": [CAT_DEAD, 0.16, PI * 0.5], "dog": [Dogs.DEAD, 0.17, PI * 
 	"pigeon": [10, 0.21, 0.0], "hen": [7, 0.29, 0.0], "rooster": [7, 0.29, 0.0]}
 const RATS := 24
 const FEATHERS := 90
-## One struck this drawing is a red block: the same cuts, printed in one ink.
-const STRUCK := 5
+## One struck is printed in paper inside an ink line for two drawings: the same
+## block in one ink (ink_titan's `flash`).
+const STRUCK := 8
 const SQUEALS := 14
 const SQUEAL_TIME := 0.25
 
@@ -65,7 +66,7 @@ var _edge_pigment := ""
 
 
 func setup(ink: Node) -> void:
-	var red: ShaderMaterial = ink.ink(RED, BONE, 0.07, false)
+	var paper: ShaderMaterial = ink.ink(BONE, INK, 0.07, false)
 	for kind: String in POSES:
 		for pose: int in POSES[kind]:
 			var mesh: ArrayMesh
@@ -78,11 +79,11 @@ func setup(ink: Node) -> void:
 				"pig": mesh = _pig(ink, pose)
 				"dog": mesh = _dog(ink, pose)
 			_batch(kind + str(pose), mesh, SLOTS[kind])
-			_batch(kind + str(pose) + "!", mesh, STRUCK, red)
+			_batch(kind + str(pose) + "!", mesh, STRUCK, paper)
 	# The rivals are great rats too, pale ones.
 	for pose in Rats.RUN.size():
 		_batch("rat%d" % pose, Rats.rat(ink, Rats.RUN[pose], Rats.COATS[2], false, true, 0.07), RATS)
-		_batch("rat%d!" % pose, (_pools["rat%d" % pose] as MultiMesh).mesh, STRUCK, red)
+		_batch("rat%d!" % pose, (_pools["rat%d" % pose] as MultiMesh).mesh, STRUCK, paper)
 	var b := Shrouds.Block.new()
 	b.quad(Vector3(-0.05, 0, -0.16), Vector3(0.09, 0.02, 0), Vector3(0, 0, 0.22), Vector3(-0.10, 0.02, 0.02), BONE, Vector3(0, -1, 0))
 	var feather := ArrayMesh.new()
@@ -106,8 +107,8 @@ func setup(ink: Node) -> void:
 		if EDGED.has(key.rstrip("0123456789!")) and not key.ends_with("!") and EnemyEdge.on():
 			_edge((_pools[key] as MultiMesh).mesh)
 	# Nothing here is ever large enough to hide the Lead Rat.
-	red.set_shader_parameter("window_radius", 0.0)
-	(red.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)
+	paper.set_shader_parameter("window_radius", 0.0)
+	(paper.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)
 	var all := {}
 	for key: String in _pools:
 		all[key] = (_pools[key] as MultiMesh).mesh
@@ -133,6 +134,8 @@ func _batch(key: String, mesh: Mesh, slots: int, over: Material = null) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = over
+	if over:
+		node.set_instance_shader_parameter(&"flash", 1.0)
 	node.custom_aabb = AABB(Vector3(-1e5, -10, -1e5), Vector3(2e5, 60, 2e5))
 	mm.custom_aabb = node.custom_aabb
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key not in ["feather", "squeal"] and over == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

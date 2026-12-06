@@ -1163,10 +1163,10 @@ func _draw(delta: float) -> void:
 		# attacks, flight, injuries and the large beasts keep their own poses.
 		if wide and c.kind in ["chick", "pigeon", "hen"] and c.state in [GRAZE, FLEE] and c.hurt <= 0.0 and c.peck <= 0.0:
 			pose = 0
-		var struck := false
+		# Printed in paper for two drawings when a hit lands (InfectionComponent.flashing).
+		var struck := c.infection.flashing(Time.get_ticks_msec())
 		if c.hurt > 0.0:
 			var drawing := int((HURT - c.hurt) * 12.0)
-			struck = drawing == 0 and not UiKit.reduce_motion()
 			if not UiKit.reduce_motion():
 				squash = [Vector3(1.30, 0.62, 1.30), Vector3(0.86, 1.22, 0.86), Vector3(1.08, 0.94, 1.08)][mini(drawing, 2)]
 				tilt.z += [0.0, 0.30, -0.18][mini(drawing, 2)]

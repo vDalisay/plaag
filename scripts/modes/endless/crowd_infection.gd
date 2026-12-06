@@ -15,6 +15,7 @@ func catch_plague(rate: float, chunk := 1.0) -> void:
 
 func renew(gain: float, limit := 0.0) -> void:
 	struck_until = 0
+	flash_from = -100000
 	gain_cap = limit
 	gain_half = limit
 	_pending = 0.0

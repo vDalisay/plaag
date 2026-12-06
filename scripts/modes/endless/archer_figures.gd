@@ -32,11 +32,11 @@ static func stand(yaw: float, size: float) -> Basis:
 	return (Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)).scaled(Vector3.ONE * size * SIZE)
 
 
-func figure(key: String, at: Vector3, yaw: float, size: float, roll := 0.0) -> void:
+func figure(key: String, at: Vector3, yaw: float, size: float, roll := 0.0, flash := false) -> void:
 	var turn := stand(yaw, size)
 	if roll != 0.0:
 		turn = turn * Basis(Vector3.RIGHT, roll)
-	place(key, Transform3D(turn, at))
+	place(key, Transform3D(turn, at), flash)
 
 
 ## His flag: carried, raised before they draw, cut down when they loose.

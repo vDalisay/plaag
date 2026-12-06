@@ -1,8 +1,12 @@
 ## Drives the parchment post-process quad.
 ## Feeds the sun direction (in view space) to the shader every frame so the
-## normal-based tone bands follow the real light, and toggles the effect with Tab.
-## Also sums the camera's travel into `page_scroll`, which pins the page's
-## procedural patterns to the town (see page.gdshader).
+## normal-based tone bands follow the real light. Also sums the camera's travel
+## into `page_scroll`, which pins the page's procedural patterns to the town (see
+## page.gdshader).
+##
+## The page is the whole look and nothing a player presses takes it away: a dev
+## toggle on Tab hid this quad until 2026-12-05, and an Alt+Tab or a stray Tab
+## left the street in its raw colours for the rest of the Run.
 extends MeshInstance3D
 
 @export var sun: DirectionalLight3D
@@ -13,15 +17,11 @@ var _scroll_x := 0.0
 var _scroll_y := 0.0
 var _last_cam := Vector3.INF
 
-var _material: ShaderMaterial
-
-
-func _ready() -> void:
-	_material = material_override as ShaderMaterial
-
 
 func _process(_delta: float) -> void:
-	if _material == null:
+	# Whichever page the quad prints with now: a mode gives the Run its own copy.
+	var material := material_override as ShaderMaterial
+	if material == null:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -37,7 +37,7 @@ func _process(_delta: float) -> void:
 		_scroll_x += moved.dot(cam.global_basis.x) / view_h
 		_scroll_y -= moved.dot(cam.global_basis.y) / view_h
 	_last_cam = at
-	_material.set_shader_parameter("page_scroll", Vector2(_scroll_x, _scroll_y))
+	material.set_shader_parameter("page_scroll", Vector2(_scroll_x, _scroll_y))
 	if sun == null:
 		return
 	# Direction *towards* the light, expressed in the camera's view space,
@@ -45,9 +45,4 @@ func _process(_delta: float) -> void:
 	# A DirectionalLight3D shines along its -Z, so the light lies towards +Z.
 	var to_light := sun.global_transform.basis.z
 	var view_dir := cam.global_transform.basis.inverse() * to_light
-	_material.set_shader_parameter("light_dir_view", view_dir)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
-		visible = not visible
+	material.set_shader_parameter("light_dir_view", view_dir)

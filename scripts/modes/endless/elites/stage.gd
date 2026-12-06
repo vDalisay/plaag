@@ -35,6 +35,7 @@ class Figure extends RefCounted:
 	var sick := 0.0
 	var struck := -9.0
 	var flash := false
+	var white := false               # printed in paper: a hit has just landed
 	var under := false
 	var looked := false
 	var seen := 0.0
@@ -56,6 +57,8 @@ class Fallen extends RefCounted:
 	var meal: Node3D
 	var generation := 0
 	var halves: Array[Vector3] = []
+	var flash_from := -100000        # the blow that felled him flashes like any other
+	var white := false
 
 
 var crowd: Node
@@ -179,6 +182,7 @@ func draw(p: Person) -> void:
 	if sick > f.sick + 0.4:
 		f.struck = _clock
 	f.sick = sick
+	_whiten(f, p.infection.flashing(Time.get_ticks_msec()))
 	var phase: String = fight.phase
 	if fight.casts > f.casts:
 		f.casts = fight.casts
@@ -222,6 +226,7 @@ func held(p: Person) -> void:
 	var f := _of(fight)
 	f.seen = _clock
 	f.block.show()
+	_whiten(f, false)
 	var mesh := Foundry.now(f.kind, "flinch+a" if f.blessed else "flinch")
 	f.block.mesh = mesh
 	f.block.global_transform = p.held_xf
@@ -234,6 +239,7 @@ func gloat(p: Person) -> void:
 	if fight:
 		var f := _of(fight)
 		f.seen = _clock
+		_whiten(f, false)
 		_stand(f, p.position, p.yaw, Play.step(f.kind, false, _clock, f.loosed and f.kind == "Houndmaster") + ("+a" if f.blessed else ""), floori(_clock * 12.0))
 
 
@@ -276,6 +282,13 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 		Foundry.rim(f.kind, Foundry.Knife.RED if flash else Foundry.Figures.BONE)
 	if not f.looked or tick % 4 == 0:
 		_look_out(f, at)
+
+
+## Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
+func _whiten(f: Figure, white: bool) -> void:
+	if white != f.white:
+		f.white = white
+		f.block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)
 
 
 ## Is there a house between them and the page?
@@ -323,6 +336,9 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	# Down, he fights no more: no edge in the enemy's ink (enemy_edge.gd), and down on the street for the swarm.
 	d.block.set_instance_shader_parameter(&"edged", 0.0)
 	d.block.set_instance_shader_parameter(&"lift_scale", 0.0)
+	d.flash_from = p.infection.flash_from
+	d.white = InfectionComponent.lit(d.flash_from, Time.get_ticks_msec())
+	d.block.set_instance_shader_parameter(&"flash", 1.0 if d.white else 0.0)
 	d.block.show()
 	fallen.append(d)
 
@@ -355,6 +371,9 @@ func _physics_process(delta: float) -> void:
 func _lie(d: Fallen, delta: float) -> bool:
 	var last := d.t
 	d.t += delta
+	if d.white and not InfectionComponent.lit(d.flash_from, Time.get_ticks_msec()):
+		d.white = false
+		d.block.set_instance_shader_parameter(&"flash", 0.0)
 	var pose := "dead"
 	for n in 4:
 		if d.t < float(Play.FALL[n]):

@@ -16,6 +16,13 @@ uniform float lift = 0.0;
 // 0 on a figure that lies dead, so rats can swarm over its body while living kin stay lifted.
 // Index 1, as in enemy_edge.gdshaderinc (index 0 there is edged).
 instance uniform float lift_scale : instance_index(1) = 1.0;
+// 1 for the two drawings after a hit lands (InfectionComponent.flashing): the body is
+// printed in paper and its rim in ink, the same block knocked out. Index 2 wherever it
+// is declared. A MultiMesh whose instances flash one by one (`custom_flash`) carries it
+// in INSTANCE_CUSTOM.w instead.
+instance uniform float flash : instance_index(2) = 0.0;
+uniform bool custom_flash = false;
+varying flat float v_flash;
 
 #ifdef RIM_PIXELS
 uniform float rim_pixels = 3.4;
@@ -40,6 +47,7 @@ void vertex() {
 	}
 	float size = length(MODEL_MATRIX[1].xyz);
 	v_local = VERTEX * size;
+	v_flash = custom_flash ? max(flash, INSTANCE_CUSTOM.w) : flash;
 #ifdef RIM
 	vec3 axes = vec3(length(MODEL_MATRIX[0].xyz), size, length(MODEL_MATRIX[2].xyz));
 	float rim = rim_width;
@@ -88,13 +96,28 @@ void fragment() {
 #endif
 	ALPHA = 1.0;
 #endif
+	if (v_flash > 0.5) {
+#ifdef RIM
+		ALBEDO = vec3(0.0069, 0.0052, 0.0044);
+#else
+#ifdef PRINTED
+		// Over the finished page the palest ink is bone.
+		ALBEDO = vec3(0.85, 0.74, 0.52);
+#else
+		ALBEDO = vec3(1.0);
+#endif
+#endif
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 #ifndef RIM
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) {
+	if (v_flash > 0.5) {
+		// Paper, whichever way it faces: no shade, no hatch.
+		DIFFUSE_LIGHT += vec3(1.0);
+	} else if (LIGHT_IS_DIRECTIONAL) {
 		float lit = flat_tones ? 1.0 : smoothstep(-0.05, 0.06, dot(NORMAL, LIGHT));
 		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(0.62, 1.0, lit) * (1.0 - v_hatch * (1.0 - lit) * 0.9);
 	} else {

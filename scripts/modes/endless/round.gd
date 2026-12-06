@@ -177,6 +177,7 @@ func _ready() -> void:
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
 	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
+	_rat.violent_bite.connect(_mauled)
 	add_child(crowd)
 	crowd.setup(self)
 	# The Nest's Curse: under the Vigilance director it quickens Vigilance (once,
@@ -768,6 +769,26 @@ func _victory(boss: Node3D = null) -> void:
 func _risen() -> void:
 	crowd.rout(12.0)
 
+## A violent bite into a big body: red thorns torn out round the Lead Rat's jaws
+## (vfx_area.gdshader, maul), larger with the rat and harder with the bite. The mark
+## lies on the street, so it is put where the jaws fall on it as the camera sees them.
+func _mauled(at: Vector3, strength: float) -> void:
+	if figure == null:
+		return
+	var head: Vector3 = figure.head.global_position
+	var face := Vector3(head.x - _rat.global_position.x, 0.0, head.z - _rat.global_position.z)
+	if face.length_squared() < 0.0001:
+		face = Vector3(at.x - head.x, 0.0, at.z - head.z)
+	var grown := clampf(figure.scale.x / 1.26, 1.0, 2.2)
+	var jaw := head + face.normalized() * 0.16 * grown - Vector3.UP * 0.10 * grown
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var look := -cam.global_basis.z
+		if look.y < -0.1:
+			jaw += look * ((0.12 - jaw.y) / look.y)
+	var hard := clampf((strength - 0.8) / 0.7, 0.0, 1.0)
+	effects.InkEffects.play(get_tree(), &"maul", jaw, face, (1.45 + 0.55 * hard) * grown, hard)
+
 func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	squares.open(self, cell, chunk)
 	explored[cell] = true
@@ -938,6 +959,37 @@ func _use_four_inks() -> void:
 	page.set_shader_parameter("pal_edge", edge)
 	EnemyInk.print_on(page)
 	tree_exiting.connect(EnemyInk.lift.bind(page))
+
+
+## Why the woodcut page is not printing this Round's street, or "" while it is.
+## The page is the whole look: its overlay stays shown, carries this Round's own
+## page material, keeps the four-ink keys on and holds the drain where the dead
+## took it. Only the death plate moves it after that (death_plate.gd).
+func page_fault() -> String:
+	var overlay := get_node_or_null("Camera3D/ParchmentOverlay") as MeshInstance3D
+	if overlay == null:
+		return "no page overlay"
+	if not overlay.is_visible_in_tree():
+		return "page hidden"
+	if _ink_page == null or overlay.material_override != _ink_page:
+		return "page material replaced"
+	if _ink_page.shader == null or not _ink_page.shader.resource_path.ends_with("ink/page.gdshader"):
+		return "page shader replaced"
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and (overlay.layers & cam.cull_mask) == 0:
+		return "page culled"
+	var effect: Variant = _ink_page.get_shader_parameter("effect_mix")
+	if effect != null and float(effect) < 0.999:
+		return "page effect off"
+	if director != null and director.has_ended():
+		return ""
+	var keys: Variant = _ink_page.get_shader_parameter("pal_keys")
+	if keys == null or float(keys) < 0.5:
+		return "four-ink keys off"
+	var mix: Variant = _ink_page.get_shader_parameter("palette_mix")
+	if mix == null or absf(float(mix) - ink_drain) > 0.001:
+		return "drain lost"
+	return ""
 
 
 ## The dead so far, people and Prey together: what drains the colour.

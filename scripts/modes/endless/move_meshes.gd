@@ -48,7 +48,8 @@ const POSES := {
 	"burst0": {}, "burst1": {}, "burst2": {}, "burst3": {},
 	"tile0": {}, "tile1": {}, "tile2": {},
 	"shade0": {}, "shade1": {},
-	"link": {}, "coil": {}, "lash0": {}, "lash1": {}, "lash2": {},
+	"link": {}, "coil": {}, "coilm": {}, "coilw": {},
+	"lash0": {}, "lash1": {}, "lash2": {}, "lashm0": {}, "lashm1": {}, "lashm2": {}, "lashw0": {}, "lashw1": {}, "lashw2": {},
 	"rip0": {}, "rip1": {}, "rip2": {}, "rip3": {},
 	"slam0": {}, "slam1": {}, "slam2": {}, "slam3": {},
 }
@@ -79,10 +80,10 @@ static func cut(name: String) -> Knife:
 		_shade(k, f)
 	elif name == "link":
 		_link(k)
-	elif name == "coil":
-		_coil(k)
+	elif name.begins_with("coil"):
+		_coil(k, tail_tier(name))
 	elif name.begins_with("lash"):
-		_lash(k, f)
+		_lash(k, f, tail_tier(name))
 	elif name.begins_with("rip"):
 		_rip(k, f)
 	else:
@@ -271,35 +272,45 @@ static func _shade(k: Knife, f: int) -> void:
 		k.sliver(Vector3(-half + 0.22 * t, 0.05, t * 0.80 + 0.12), Vector3(half + 0.22 * t, 0.05, t * 0.80 - 0.12), 0.085, Vector3.UP, INK)
 
 
-## A joint of the tail, one long along Z.
+## The swung tail's thickness by its tier (movement_art.gd TAIL_TIERS): "" as thick
+## as the Lead Rat's own tail, "m" and "w" as Tail Swing is taken further.
+static func tail_tier(name: String) -> int:
+	return 1 if name.contains("m") else 2 if name.contains("w") else 0
+
+
+## A joint of the tail, one long along Z: 0.52 of its width across at the most.
 static func _link(k: Knife) -> void:
 	k.pale.tube([Vector3(0, 0, 0.5), Vector3(0, 0, 0.2), Vector3(0, 0, -0.42)], [0.46, 0.52, 0.46], BONE, 6)
 	k.marks.tube([Vector3(0, 0, -0.42), Vector3(0, 0, -0.54)], [0.52, 0.52], INK, 6)
 
 
-## Twice round whatever it caught, and the tip of it.
-static func _coil(k: Knife) -> void:
+## Twice round whatever it caught, and the tip of it: the thin end of the tail,
+## as thick as the links that reach it (placed at 1.25 the Lead Rat's size).
+static func _coil(k: Knife, tier: int) -> void:
 	var path := []
 	for i in 25:
 		var a := TAU * i / 11.0
 		path.append(Vector3(cos(a) * 0.62, 0.55 - i * 0.05, sin(a) * 0.62))
 	path.append(Vector3(1.05, -0.75, 0.35))
 	path.append(Vector3(1.25, -0.40, 0.45))
-	var w := Knife.taper(0.20, 0.06, path.size())
+	var w := Knife.taper([0.055, 0.085, 0.12][tier], [0.026, 0.034, 0.045][tier], path.size())
 	k.pale.tube(path, w, BONE, 6)
 	for i in range(2, 24, 2):
 		var along: Vector3 = ((path[i + 1] as Vector3) - path[i]).normalized()
 		k.marks.tube([path[i] - along * 0.05, path[i] + along * 0.05], [float(w[i]) * 1.12, float(w[i]) * 1.12], INK, 6)
 
 
-## The tail let go: a whip with nothing on its end.
-static func _lash(k: Knife, f: int) -> void:
+## The tail let go: a whip with nothing on its end, as thick as the Lead Rat's own
+## tail at the first tier (rat_meshes.gd cuts that 0.062-0.07 at the root).
+static func _lash(k: Knife, f: int, tier: int) -> void:
+	var root: float = [0.075, 0.11, 0.16][tier]
+	var tip: float = [0.03, 0.04, 0.05][tier]
 	if f == 0:
-		_ringed(k, [Vector3(0, 0.4, 0.4), Vector3(0.4, 1.0, 1.6), Vector3(-0.5, 1.5, 2.6), Vector3(0.5, 2.1, 3.3), Vector3(1.4, 2.0, 3.0), Vector3(1.3, 1.4, 2.7)], 0.17, 0.05)
+		_ringed(k, [Vector3(0, 0.4, 0.4), Vector3(0.4, 1.0, 1.6), Vector3(-0.5, 1.5, 2.6), Vector3(0.5, 2.1, 3.3), Vector3(1.4, 2.0, 3.0), Vector3(1.3, 1.4, 2.7)], root, tip)
 	elif f == 1:
-		_ringed(k, [Vector3(0, 0.4, 0.4), Vector3(-0.6, 0.8, 1.3), Vector3(0.3, 1.0, 2.2), Vector3(1.2, 1.5, 2.1), Vector3(1.2, 2.0, 1.5), Vector3(0.6, 1.9, 1.3)], 0.17, 0.05)
+		_ringed(k, [Vector3(0, 0.4, 0.4), Vector3(-0.6, 0.8, 1.3), Vector3(0.3, 1.0, 2.2), Vector3(1.2, 1.5, 2.1), Vector3(1.2, 2.0, 1.5), Vector3(0.6, 1.9, 1.3)], root, tip)
 	else:
-		_ringed(k, [Vector3(0, 0.35, 0.4), Vector3(0.4, 0.6, 1.1), Vector3(-0.2, 0.6, 1.9), Vector3(-0.8, 0.9, 1.9), Vector3(-0.8, 1.1, 1.5)], 0.16, 0.05)
+		_ringed(k, [Vector3(0, 0.35, 0.4), Vector3(0.4, 0.6, 1.1), Vector3(-0.2, 0.6, 1.9), Vector3(-0.8, 0.9, 1.9), Vector3(-0.8, 1.1, 1.5)], root * 0.94, tip)
 	if f < 2:
 		for i in 3:
 			var a := 0.5 * i

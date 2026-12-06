@@ -1,6 +1,6 @@
 # Plaag character assets
 
-Open `res://scenes/dev/model_gallery.tscn` to see all 54 skeletal clips and the 300-instance swarm. Tab toggles the district's parchment effect. The gallery uses the district's 62° pitch with orthographic framing so the back and front rows can be compared at the same scale.
+Open `res://scenes/dev/model_gallery.tscn` to see all 54 skeletal clips and the 300-instance swarm. The gallery uses the district's 62° pitch with orthographic framing so the back and front rows can be compared at the same scale.
 
 ![Gallery under the district parchment shader](../../docs/work/models/gallery.png)
 

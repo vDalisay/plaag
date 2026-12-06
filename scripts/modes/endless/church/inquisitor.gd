@@ -448,7 +448,7 @@ func draw() -> void:
 			cast.place("fall_cone", Transform3D(Basis(Vector3.UP, him.yaw + 2.0) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3(BIG, BIG, BIG * 0.35)), position + Vector3(0, 0.2, 0)))
 	else:
 		var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0, 0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
-		cast.place(pose, stand(position + jolt, him.yaw, BIG))
+		cast.place(pose, stand(position + jolt, him.yaw, BIG), him.infection.flashing(Time.get_ticks_msec()))
 		if state in [OPEN, REEL, HAUL] and pose != "inq_strike" and bearing() == "":
 			# The cross stands where he dropped it.
 			cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3.ONE * BIG * 0.9), position + Basis(Vector3.UP, him.yaw) * Vector3(1.7, 0, 0.5)))

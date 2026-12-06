@@ -227,6 +227,14 @@ func exercise() -> void:
 	var picker: Control = scene.picker
 	scene.next_hand = INF  # only the hands asked for below
 	check(scene._colony.sim.rat_count() == 0, "Unbought Colony starts alone")
+	# The woodcut page is the whole look: nothing a player presses or sets takes it away.
+	check(scene.page_fault() == "", "Woodcut page prints from the start: " + scene.page_fault())
+	await key(KEY_TAB)
+	await wait_seconds(0.1)
+	check(scene.page_fault() == "", "Tab leaves the woodcut page printing: " + scene.page_fault())
+	Settings.set_palette(Settings.palette_ink, Settings.palette_bone, Settings.palette_red, Settings.palette_enemy)
+	await wait_seconds(0.1)
+	check(scene.page_fault() == "", "A palette set leaves the woodcut page printing: " + scene.page_fault())
 	d.add_scrap(10, 2, Vector3.ZERO)
 	await wait_seconds(0.2)
 	check(scene.blight == 0 and scene.level == 0, "Scraps advanced Blight")
@@ -403,6 +411,7 @@ func exercise() -> void:
 	scene._chosen("itch")
 	scene._chosen("foul")
 	await wait_seconds(2.2)
+	check(scene.page_fault() == "", "Woodcut page holds with every Perk taken: " + scene.page_fault())
 	# All Perks includes Lard. Land successive blows through its protection.
 	for strike in 4:
 		scene._rat.hit(10000)

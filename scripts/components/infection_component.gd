@@ -46,10 +46,32 @@ var shared_meter: InfectionComponent  # A carried shrine is bitten through its b
 var struck_until := 0
 const HIT_MS := 167
 
+## The white flash of a struck body (ink_titan's `flash`, the Crowd's INSTANCE_CUSTOM.w):
+## two drawings at twelve a second from the hit, and never oftener than three times a
+## second however fast the Bites come. Under Reduced motion (`calm`, kept by the Crowd
+## each tick) it is a little longer and at most once a second.
+var flash_from := -100000
+static var calm := false
+const FLASH_MS := 167
+const FLASH_GAP_MS := 333
+const CALM_FLASH_MS := 250
+const CALM_GAP_MS := 1000
+
 func _mark_hit(amount: float) -> void:
 	if amount > 0.0 and ward_left <= 0.0:
-		struck_until = Time.get_ticks_msec() + HIT_MS
+		var now := Time.get_ticks_msec()
+		struck_until = now + HIT_MS
+		if now - flash_from >= (CALM_GAP_MS if calm else FLASH_GAP_MS):
+			flash_from = now
 		struck.emit(struck_until)
+
+
+func flashing(now: int) -> bool:
+	return lit(flash_from, now)
+
+
+static func lit(from: int, now: int) -> bool:
+	return now - from < (CALM_FLASH_MS if calm else FLASH_MS)
 
 var ward_left := 0.0
 var _phase := 0

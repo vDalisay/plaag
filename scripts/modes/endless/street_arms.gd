@@ -433,28 +433,47 @@ func _roll_tick(f: Dictionary, delta: float) -> bool:
 func hand(angle: float, radius: float) -> Vector3:
 	return lead.position + Vector3(cos(angle), 0, sin(angle)) * radius
 
+## How grown the Tail Flail is, 0..1: at its first stack a braid a little longer
+## than the Lead Rat, of lean rats smaller than him; at its third (and evolved) as
+## it was first cut, 4 m out with rats half again a rat's size.
+func _flail_grown() -> float:
+	if effects.amount("lash_evolved"):
+		return 1.0
+	return clampf((effects.amount("lash") - 1.0) / 2.0, 0.0, 1.0)
+
 func _flail_radius() -> float:
-	var radius := 6.0 if effects.amount("lash_evolved") else 4.0
+	var radius := 6.0 if effects.amount("lash_evolved") else lerpf(2.3, 4.0, _flail_grown())
 	return (radius + 2.0 if lead.surging and effects.amount("sinew") else radius) * reach()
 
-## Links of running rats, knotted into a head at the end of the lash.
+## Links of running rats, knotted into a head at the end of the lash. It grows
+## with its stacks (_flail_grown): reach, rats, knot and the ground it Bites.
 func _flails(strike: bool) -> void:
 	var radius := _flail_radius()
 	var stacks: float = effects.amount("lash")
+	var grown := _flail_grown()
+	var body := lerpf(0.62, 1.5, grown)
+	var lean := lerpf(0.72, 1.0, grown)
+	var knot := lerpf(0.66, 1.89, grown)
+	var ring := lerpf(0.30, 1.04, grown)
+	var head := lerpf(0.5, 0.9, grown)
 	var lashes := (2 if effects.amount("lash_evolved") else 1) + more()
 	for arm in lashes:
 		var a := phase + TAU * arm / lashes
 		var tip := hand(a, radius)
 		if figures:
-			var links := clampi(roundi(radius / 1.9), 2, 6)
+			var links := clampi(roundi(radius / (1.9 * maxf(body / 1.5, 0.45))), 2, 6)
 			for link in links:
 				var along := (link + 1.0) / links
-				figures.draw_body("rat", hand(a - 0.14 * (1.0 - along), (radius - 0.9) * along) + Vector3.UP * 0.35 * sin(along * PI), -a - PI / 2 + 0.18 * (1 - link % 2 * 2), 0, 1.5 + 0.3 * along, 0.46)
+				_braid_rat(hand(a - 0.14 * (1.0 - along), (radius - head) * along) + Vector3.UP * 0.35 * lean * sin(along * PI), -a - PI / 2 + 0.18 * (1 - link % 2 * 2), 0.0, body + lerpf(0.12, 0.3, grown) * along, lean, 0.46)
 			for k in 4:
 				var turn := TAU * k / 4 + floorf(clock * 12) * 0.5
-				figures.draw_body("rat", tip + Vector3(cos(turn), 0.5 + 0.5 * sin(turn * 2.0), sin(turn)) * (0.62 + 0.14 * stacks), turn, 0.3, 1.5 + 0.13 * stacks, 0.45)
+				_braid_rat(tip + Vector3(cos(turn), 0.5 + 0.5 * sin(turn * 2.0), sin(turn)) * ring, turn, 0.3, knot, lean, 0.45)
 		if strike:
-			_sweep(tip, 2.4 * reach(), 22 * stacks * scale_damage(), "lash", 0, 6.0)
+			_sweep(tip, lerpf(1.3, 2.4, grown) * reach(), 22 * stacks * scale_damage(), "lash", 0, 6.0)
+
+## One rat of the braid, `thin` of its width and height to its length.
+func _braid_rat(pos: Vector3, yaw: float, roll: float, size: float, thin: float, pitch: float) -> void:
+	figures.place("rat", Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)) * Basis.from_scale(Vector3(thin, thin, 1.0) * size), pos))
 
 func _procession(strike: bool) -> void:
 	var count := (3 if effects.amount("march_evolved") else 1) + more()

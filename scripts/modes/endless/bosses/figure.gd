@@ -29,6 +29,9 @@ var _side := 1.0
 var _under := false
 var _looked := false
 var _flash := false
+## Whose hits flash him white (his hunter's meter, set by hunt.gd).
+var infection: InfectionComponent
+var _white := false
 var lift_always := false
 ## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd).
 var scale_by := 1.0
@@ -53,6 +56,11 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var tick := floori(clock * 12.0)
 	# All of it: a top-level child takes its parent's turn when it enters the tree.
 	global_transform = Transform3D(Basis.IDENTITY, at)
+	# Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
+	var white := infection != null and infection.flashing(Time.get_ticks_msec())
+	if white != _white:
+		_white = white
+		block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)
 	if tick == _frame:
 		return
 	_frame = tick

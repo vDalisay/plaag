@@ -356,8 +356,9 @@ func begin() -> void:
 		_buffers[key].begin()
 
 
-func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float) -> bool:
-	return _buffers[role].put(xf, Color(pose, plague, seed_value, 0.0))
+## `flash`: printed in paper this drawing, struck (ink_crowd's INSTANCE_CUSTOM.w).
+func draw(role: String, xf: Transform3D, pose: int, plague: float, seed_value: float, flash := false) -> bool:
+	return _buffers[role].put(xf, Color(pose, plague, seed_value, 1.0 if flash else 0.0))
 
 
 func draw_prop(kind: String, xf: Transform3D) -> void:

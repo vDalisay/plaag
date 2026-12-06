@@ -172,6 +172,11 @@ func locate_death() -> void:
 	_death.head = seen * cam.unproject_position(head.global_position) - Vector2(0.0, maxf(0.14 * grown * metre, 5.0))
 
 
+## True while the Lead Rat's death is being printed over the street.
+func dying() -> bool:
+	return _death.running()
+
+
 ## Returns once the Lead Rat's death has been printed (any key skips the rest).
 func done() -> void:
 	if DisplayServer.get_name() == "headless":

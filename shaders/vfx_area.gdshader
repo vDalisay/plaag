@@ -466,6 +466,86 @@ void gnash(inout vec4 page, vec2 p, float aa, float t) {
 	lay(page, accent, inside(wet + 0.3 * gone, aa) * step(0.5, pose));
 }
 
+// Endless: the Lead Rat bites into a big body. Red thorns torn out round its jaws,
+// fat at the root and sharp at the tip, none as long as the next, on a broken ring
+// that hugs the mouth. The middle, where its head is, stays open, and so does the
+// side its neck is on (local -Z). Four drawings at twelve a second: the strike cut
+// oversized, then the thorns tear away from the jaws and let their drops fly.
+// `half_arc` carries how hard it bit (0..PI/2): more thorns, fatter.
+// A thorn, one stroke down each side: `root` wide where it leaves `from`, to a point
+// at `to`, its tip bowed `bow` aside. `back` 0..1 tapers the root too (torn off);
+// it has run out at `upto` of its length.
+float thorn(vec2 p, vec2 dir, float from, float to, float root, float bow, float back, float upto) {
+	float x = dot(p, dir);
+	float s = clamp((x - from) / max(to - from, 1e-3), 0.0, 1.0);
+	float y = dot(p, vec2(-dir.y, dir.x)) - bow * s * s;
+	float w = root * (1.0 - s) * (1.0 + 0.8 * s) * mix(1.0, clamp(s * 4.0, 0.0, 1.0), back) * (1.0 - smoothstep(upto * 0.5, upto, s));
+	return max(abs(y) - w, max(from - x, x - to));
+}
+
+void maul(inout vec4 page, vec2 p, float a, float aa, float t) {
+	float hard = clamp(half_arc / (PI * 0.5), 0.0, 1.0);
+	int pose = int(clamp(floor(t * 4.5 + 0.25) - 1.0, 0.0, 3.0));
+	float big = pose == 0 ? 1.15 : 1.0;
+	vec2 q = p / big;
+	float rq = length(q);
+	float near = float[](0.42, 0.48, 0.62, 0.80)[pose];
+	float spread = float[](1.0, 1.0, 1.05, 1.10)[pose];
+	float thick = float[](1.0, 0.88, 0.66, 0.44)[pose] * (1.0 + 0.15 * hard);
+	float torn = float[](0.0, 0.3, 1.0, 1.0)[pose];
+	int n = 10 + int(floor(3.0 * hard + 0.5));
+	// Half the gap left round the neck (rad).
+	float open = 0.80;
+	float d = 1e3;
+	float gouge = 1e3;
+	for (int i = 0; i < 13; i++) {
+		if (i >= n) {
+			break;
+		}
+		float k = float(i);
+		float h = ink_hash21(vec2(k, seed * 19.0 + 3.0));
+		float h2 = ink_hash21(vec2(seed * 41.0, k + 7.0));
+		// At the last only every other thorn is left, as slivers.
+		if (pose == 3 && h2 < 0.45) {
+			continue;
+		}
+		float way = mix(-PI + open, PI - open, (k + 0.5 + (h - 0.5) * 0.7) / float(n));
+		vec2 dir = vec2(sin(way), cos(way));
+		vec2 side = vec2(-dir.y, dir.x);
+		// Every third is a long fat one; the rest are shorter and slight.
+		bool great = i % 3 == 1;
+		float far = max(spread * mix(0.60, 1.0, h * h) * (great ? 1.0 : 0.80), near + 0.22);
+		float root = (0.036 + 0.020 * h2) * (great ? 1.55 : 1.0) * thick;
+		float bow = (h2 - 0.5) * 0.18;
+		d = min(d, thorn(q, dir, near, far, root, bow, torn, 2.0));
+		// A gouge down the long ones, dying out halfway.
+		if (great && pose >= 1 && pose <= 2) {
+			gouge = min(gouge, max(thorn(q, dir, near, far, root * 0.36, bow, 0.0, 0.55), near + 0.05 - dot(q, dir)));
+		}
+		// Drops let go off the tips, their tails behind them.
+		if (pose >= 1 && h2 > 0.40) {
+			float flown = min(far * (1.10 + 0.12 * float(pose)), 1.30 / big);
+			float drop = (0.030 + 0.020 * h2) * (pose == 3 ? 0.7 : 1.0);
+			vec2 off = q - side * bow;
+			d = min(d, min(length(off - dir * flown) - drop, thorn(off, -dir, -flown, 0.13 - flown, drop * 0.95, 0.0, 0.0, 2.0)));
+		}
+	}
+	// The broken ring round the mouth, in the first two drawings; each piece tapers.
+	if (pose <= 1) {
+		float front = clamp((PI - open - abs(atan(q.x, q.y))) * 3.0, 0.0, 1.0);
+		float keep = clamp((around(a, 4.0, seed + 9.0) - 0.38 - 0.2 * float(pose)) * 6.0, 0.0, 1.0);
+		float wide = (0.016 + 0.026 * around(a, 3.0, seed + 2.0)) * thick * front * keep;
+		if (wide > 0.002) {
+			d = meld(d, abs(rq - near + 0.02) - wide, 0.02);
+		}
+	}
+	// Which way the edge faces on the page: light from the upper left.
+	float lit = dot(normalize(vec2(dFdx(d), dFdy(d)) + vec2(1e-6)), vec2(-0.62, -0.78));
+	lay(page, black_ink.rgb, inside(d - mix(0.008, 0.024, smoothstep(-0.1, 0.8, -lit)), aa));
+	lay(page, accent, inside(d, aa));
+	lay(page, black_ink.rgb, inside(gouge, aa) * inside(d + 0.006, aa) * (1.0 - thin));
+}
+
 // Five broken seams, each changing course twice. The raised lip takes the
 // light from one side. The stone and red smear can sit in the middle.
 void fissure(inout vec4 page, float r, float a, float aa, float t) {
@@ -579,6 +659,7 @@ void fragment() {
 	else if (k == 17) { spill(page, p, r, a, aa, along); }
 	else if (k == 18) { gnash(page, p, aa, along); }
 	else if (k == 19) { yard(page, r, a, aa, along); }
+	else if (k == 20) { maul(page, p, a, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Over a roof or a Giant the mark goes on as open hatching.
 	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;

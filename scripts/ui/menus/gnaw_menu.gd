@@ -54,6 +54,8 @@ const LEAVES_Y := 476.0
 ## A token: its box in the leaf's units (picker_emblems.gd), the window with the tally under it.
 const TOKEN_BOX := Rect2(6, 6, 252, 298)
 const TOKEN_TALLY_Y := 284.0
+## Kept clear under the tokens for the words of the one looked at.
+const TIP_ROOM := 72.0
 ## The gnawing heads' jaws by drawing (gnaw0 shut, 1 wide, 2 on a scrap); the second kin's are 3 on.
 const JAWS := [0, 1, 2, 1]
 ## The point of a gnawing head that rides on the edge: behind its ear, so the head is out on the street.
@@ -878,7 +880,7 @@ func _token_grid() -> Array:
 	var rows_fit := 1
 	while w > 26.0:
 		cols = maxi(1, floori((right - MARGIN + 10.0) / (w + 10.0)))
-		rows_fit = maxi(1, floori((size.y - 18.0 - LEAVES_Y + 10.0) / (w * aspect + 10.0)))
+		rows_fit = maxi(1, floori((size.y - 18.0 - TIP_ROOM - LEAVES_Y + 10.0) / (w * aspect + 10.0)))
 		if cols * rows_fit >= n:
 			break
 		w -= 4.0
@@ -915,6 +917,9 @@ func _keep(edge_x: float) -> Array:
 			shown = r if shown.size == Vector2.ZERO else shown.merge(r)
 		if shown.size != Vector2.ZERO:
 			out.append(shown)
+			# The words of the token looked at, under them.
+			if (_hovered_token >= 0 or _focused_token >= 0) and _expanded_id == "":
+				out.append(Rect2(MARGIN - 6.0, shown.end.y, clampf(edge_x - 24.0 - MARGIN, 260.0, 640.0) + 12.0, TIP_ROOM))
 	return out
 
 
@@ -985,37 +990,28 @@ func _draw_token_tooltip(edge_x: float) -> void:
 	var body_font := UiKit.body_font()
 	var title_size := 20
 	var body_size := 15
-	var pad := 14.0
-	var max_w := 310.0
 	var title_text := perk.title
 	if perk.max_stacks > 1:
 		title_text += "  %d/%d" % [have, perk.max_stacks]
 	elif perk.max_stacks == 0 and have > 1:
 		title_text += "  x%d" % have
-	var wrapped: Array = []          # [line_text, red]
-	var content_w := title_font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+	# On the black under the tokens, in the room kept for them (TIP_ROOM): no box,
+	# and over no token.
+	var shown := mini(_leaves.size(), cols * rows_fit)
+	var rows_used := ceili(float(shown) / float(cols))
+	var x := MARGIN
+	var max_w := clampf(edge_x - 24.0 - MARGIN, 260.0, 640.0)
+	var ty := LEAVES_Y + rows_used * (h + 10.0) + 6.0 + float(title_size) * 0.82
+	var last := size.y - 8.0
+	draw_string(title_font, Vector2(x, ty), title_text, HORIZONTAL_ALIGNMENT_LEFT, max_w, title_size, MenuArt.RED_COLOR if perk.cursed else MenuArt.BONE_COLOR)
+	ty += 22.0
 	for note: Array in notes:
 		for line: String in _wrap_text(body_font, String(note[0]), body_size, max_w):
-			wrapped.append([line, bool(note[1])])
-			content_w = maxf(content_w, body_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, body_size).x)
-	var box_w := minf(max_w, content_w) + pad * 2.0
-	var box_h := pad * 2.0 + float(title_size) + 8.0 + float(wrapped.size()) * (float(body_size) + 5.0)
-	var bx := at.x + w + 14.0
-	if bx + box_w > size.x - 16.0:
-		bx = at.x - 14.0 - box_w
-	bx = clampf(bx, 16.0, maxf(16.0, size.x - box_w - 16.0))
-	var by := clampf(at.y, 16.0, maxf(16.0, size.y - box_h - 16.0))
-	var box := Rect2(Vector2(bx, by), Vector2(box_w, box_h))
-	draw_rect(box.grow(2.2), MenuArt.RED_COLOR if perk.cursed else MenuArt.BONE_COLOR)
-	draw_rect(box, Color(MenuArt.INK_COLOR, 0.97))
-	draw_rect(box.grow(-3.5), Color(MenuArt.BONE_COLOR, 0.32), false, 1.2)
-	var ty := by + pad + float(title_size) * 0.82
-	draw_string(title_font, Vector2(bx + pad, ty), title_text, HORIZONTAL_ALIGNMENT_LEFT, box_w - pad * 2.0, title_size, MenuArt.RED_COLOR if perk.cursed else MenuArt.BONE_COLOR)
-	ty += 22.0
-	for row: Array in wrapped:
-		var col := Color("#e0664f") if bool(row[1]) else Color("#d9c9a6")
-		draw_string(body_font, Vector2(bx + pad, ty), String(row[0]), HORIZONTAL_ALIGNMENT_LEFT, box_w - pad * 2.0, body_size, col)
-		ty += float(body_size) + 5.0
+			if ty > last:
+				return
+			var col := Color("#e0664f") if bool(note[1]) else Color("#d9c9a6")
+			draw_string(body_font, Vector2(x, ty), line, HORIZONTAL_ALIGNMENT_LEFT, max_w, body_size, col)
+			ty += float(body_size) + 5.0
 
 
 func _draw_expanded() -> void:

@@ -20,7 +20,7 @@ const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const SHADER := preload("res://shaders/vfx_area.gdshader")
 
-enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM, SPILL, GNASH, YARD }
+enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM, SPILL, GNASH, YARD, MAUL }
 
 const CAP_MARKS := 72
 const CAP_CUTS := 48
@@ -101,7 +101,7 @@ func count() -> int:
 ## throw up its particles), false when it joined another, is a thin outline or is
 ## out of view. `always` is for what must be seen: it is never thinned.
 func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir := Vector3.ZERO, half := 0.0, always := false) -> bool:
-	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR or kind == Kind.SPLASH else _marks
+	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR or kind == Kind.SPLASH or kind == Kind.MAUL else _marks
 	if radius <= 0.0 or life <= 0.0:
 		return false
 	var solid := AreaSheet.solid_ink(kind, radius, half)

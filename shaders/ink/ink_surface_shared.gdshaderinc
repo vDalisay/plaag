@@ -68,6 +68,8 @@ varying float v_hatch2;
 varying float crowd_plague;
 varying float crowd_seed;
 varying float crowd_textured;
+// INSTANCE_CUSTOM.w: 1 for the two drawings after a hit lands, printed in paper (crowd.gd).
+varying flat float crowd_flash;
 #endif
 
 void vertex() {
@@ -78,6 +80,7 @@ void vertex() {
 	crowd_pose(VERTEX, NORMAL, VERTEX_ID, INSTANCE_CUSTOM);
 	crowd_plague = INSTANCE_CUSTOM.y;
 	crowd_seed = INSTANCE_CUSTOM.z;
+	crowd_flash = INSTANCE_CUSTOM.w;
 	crowd_textured = COLOR.a;
 #endif
 	local_normal = NORMAL;
@@ -178,6 +181,12 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = col * glow;
+#ifdef CROWD_SURFACE
+	if (crowd_flash > 0.5) {
+		ALBEDO = vec3(1.0);
+		EMISSION = vec3(1.0);
+	}
+#endif
 
 	// Hatch strokes, computed here (derivatives are valid) and read in light().
 	vec2 dir = vec2(cos(hatch_angle), sin(hatch_angle));

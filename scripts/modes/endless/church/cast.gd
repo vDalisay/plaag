@@ -85,8 +85,8 @@ func set_blank(on: bool) -> void:
 		body.set_shader_parameter("tint", BONE if on else Color.WHITE)
 
 
-func place(key: String, xf: Transform3D) -> void:
-	super.place(key if _counts.has(key) else known(key), xf)
+func place(key: String, xf: Transform3D, flash := false) -> void:
+	super.place(key if _counts.has(key) else known(key), xf, flash)
 
 
 func known(key: String) -> String:

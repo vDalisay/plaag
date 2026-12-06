@@ -3,9 +3,10 @@
 ## with Settings.hud_scale, stays clear of the upper-left health mark and the
 ## lower-right Death Toll, and queues multiple drops one after another.
 ##
-## Perk drops reuse the Perk picker's own woodcut leaf (picker_emblems.gd),
-## scaled down; Find and Bones drops use the same dark woodcut card frame with
-## their existing UiIcons mark, GLOSSARY name and one short explanation line.
+## Every drop is a leaf of the Perk picker (picker_emblems.gd), scaled down: a Perk
+## its own; a Find or Bones the same cut block with its window bare, its existing
+## UiIcons mark printed in ink in the window, its GLOSSARY name cut under it and one
+## short line.
 extends Control
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
@@ -15,8 +16,7 @@ const MARGIN := 24.0
 const TOP_MIN := 82.0
 const BOTTOM_KEEP := 148.0
 const PERK_WIDTH := 180.0
-const ITEM_WIDTH := 214.0
-const ITEM_HEIGHT := 204.0
+const ITEM_WIDTH := 164.0
 const SLIDE_IN := 36.0
 const SLIDE_OUT := 20.0
 ## Slow fade-in, hold, slow fade-out (~4.2 s total).
@@ -160,13 +160,20 @@ func _start_next() -> void:
 		return
 	_current = _queue.pop_front()
 	self_modulate.a = 0.0
-	if _current.get("kind") == "perk" and DisplayServer.get_name() != "headless" and is_inside_tree():
-		var info: Dictionary = _current["info"]
-		var perk: PerkDef = info["perk"]
-		Emblems.prime(perk.title + Emblems.short_text(perk) + String(info.get("awakens", "")))
-		var r := card_rect("perk")
+	if DisplayServer.get_name() != "headless" and is_inside_tree():
+		var r := card_rect()
 		var px := Woodcut.pixel_scale(self) * (r.size.x / Emblems.LEAF_BOX.size.x) * 1.25
-		var svg_src := Emblems.leaf_svg(info)
+		var svg_src := ""
+		if _current.get("kind") == "perk":
+			var info: Dictionary = _current["info"]
+			var perk: PerkDef = info["perk"]
+			Emblems.prime(perk.title + Emblems.short_text(perk) + String(info.get("awakens", "")))
+			svg_src = Emblems.leaf_svg(info)
+		else:
+			var title := String(_current.get("title", ""))
+			var line := String(_current.get("line", ""))
+			Emblems.prime(title + line)
+			svg_src = Emblems.item_leaf_svg(title, line, hash(String(_current.get("icon", ""))))
 		_task = WorkerThreadPool.add_task(func() -> void: _image = Emblems.image(svg_src, px))
 	queue_redraw()
 
@@ -195,8 +202,8 @@ func _process(delta: float) -> void:
 	_poll_task()
 	if is_inside_tree() and get_tree().paused:
 		return
-	# Wait for the Perk leaf raster before starting the fade-in clock.
-	if _current.get("kind") == "perk" and _task >= 0 and DisplayServer.get_name() != "headless":
+	# Wait for the leaf raster before starting the fade-in clock.
+	if _task >= 0 and DisplayServer.get_name() != "headless":
 		return
 	_age += minf(delta, 0.05)
 	if _age >= TOTAL_TIME:
@@ -224,15 +231,10 @@ func card_rect(kind := "") -> Rect2:
 	var k := kind if kind != "" else String(_current.get("kind", "find"))
 	var view := size if size.x > 1.0 and size.y > 1.0 else Vector2(1280.0, 720.0)
 	var max_h := maxf(120.0, view.y - TOP_MIN - BOTTOM_KEEP)
-	var w := ITEM_WIDTH
-	var h := ITEM_HEIGHT
-	if k == "perk":
-		var aspect := Emblems.LEAF_BOX.size.y / Emblems.LEAF_BOX.size.x
-		h = minf(PERK_WIDTH * aspect, max_h)
-		w = h / aspect
-	else:
-		h = minf(ITEM_HEIGHT, max_h)
-		w = minf(ITEM_WIDTH, view.x * 0.34)
+	# Every kind is a leaf; a Find's or Bones' a little smaller than a Perk's.
+	var aspect := Emblems.LEAF_BOX.size.y / Emblems.LEAF_BOX.size.x
+	var h := minf((PERK_WIDTH if k == "perk" else ITEM_WIDTH) * aspect, max_h)
+	var w := h / aspect
 	var y := clampf(96.0, TOP_MIN, maxf(TOP_MIN, view.y - BOTTOM_KEEP - h))
 	var x := view.x - MARGIN - w
 	return Rect2(Vector2(x, y), Vector2(w, h))
@@ -271,6 +273,14 @@ func _draw_perk_card(box: Rect2) -> void:
 
 
 func _draw_item_card(box: Rect2) -> void:
+	if _tex != null:
+		draw_texture_rect(_tex, box, false)
+		# Its mark in ink in the leaf's bare window.
+		var k := box.size.x / Emblems.LEAF_BOX.size.x
+		var mid := box.position + (Emblems.WINDOW - Emblems.LEAF_BOX.position) * k
+		UiIcons.draw(self, String(_current.get("icon", "skull")), mid, 150.0 * k, Woodcut.INK_COLOR)
+		return
+	# Headless, or before the raster: the plain frame.
 	_draw_frame(box, false)
 	# Bone emblem window at the top of the card so every UiIcons mark keeps full contrast.
 	var win_s := minf(box.size.x - 40.0, 74.0)

@@ -7,6 +7,14 @@ const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
 const SHEAR := Basis(Vector3.RIGHT, Vector3(0, 1, -0.45), Vector3.BACK)
 ## Towards the page, past roofs; an orthographic page shows no difference.
 const OVER := 9.0
+## The swung tail's links across, root and tip, at the first level of Tail Swing:
+## the Lead Rat's own tail (rat_meshes.gd, 0.066 at the root, a link is 0.52 of
+## its width across), times his size. Each level after adds TAIL_GROWS.
+const TAIL_ROOT := 0.135
+const TAIL_TIP := 0.077
+const TAIL_GROWS := 0.25
+## Coil and whip drawings by how grown the tail is (move_meshes.gd tail_tier).
+const TAIL_TIERS := ["", "m", "w"]
 
 var pose := -1
 var tilt := 0.0
@@ -87,7 +95,7 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 						_print("tile", [1, 1, 2], Transform3D(s.scaled(Vector3.ONE * 1.35), at + Vector3.UP * lift + out))
 			"swing":
 				if not ended:
-					_put(figures, "coil", Transform3D(SHEAR * Basis(Vector3.UP, 0.7 * ((_n - _from) % 2)).scaled(Vector3.ONE * 1.25 * g), m.hook + Vector3.UP * 4.0 + out))
+					_put(figures, "coil" + TAIL_TIERS[tail_tier(m)], Transform3D(SHEAR * Basis(Vector3.UP, 0.7 * ((_n - _from) % 2)).scaled(Vector3.ONE * 1.25 * g), m.hook + Vector3.UP * 4.0 + out))
 					if not calm and (_n - _from) % 2 == 0:
 						_print("after1", [1], Transform3D(s, _was + Vector3.UP * _height(m) + out))
 			"leap":
@@ -108,7 +116,7 @@ func draw(m: RefCounted, figures: Node3D) -> void:
 				_print("rake", [2, 3, 4], Transform3D(s, at))
 			"swing":
 				if not calm:
-					_print("lash", [2, 2, 2], Transform3D(ahead.rotated(Vector3.UP, PI).scaled(Vector3.ONE * g), at + Vector3.UP * 0.3))
+					_print("lash" + TAIL_TIERS[tail_tier(m)], [2, 2, 2], Transform3D(ahead.rotated(Vector3.UP, PI).scaled(Vector3.ONE * g), at + Vector3.UP * 0.3))
 				_print("rake", [2, 3, 4], Transform3D(s, at))
 			"leap":
 				_print("slam", [1, 2, 2, 3], Transform3D(s.scaled(Vector3.ONE * 1.15), at))
@@ -164,8 +172,19 @@ func follow(m: RefCounted, figures: Node3D) -> void:
 	figures.finish()
 
 
+## Levels of Tail Swing taken after the first (Quick and Long Tail).
+static func tail_levels(m: RefCounted) -> int:
+	return int(m.game.stacks.get("practice_swing", 0)) + int(m.game.stacks.get("mastery_swing", 0))
+
+
+static func tail_tier(m: RefCounted) -> int:
+	var levels := tail_levels(m)
+	return 0 if levels < 2 else 1 if levels < 4 else 2
+
+
 ## A tail many times too long, from the rump to the house it caught: a whip on the
-## way out, taut and thrown out by the turn after.
+## way out, taut and thrown out by the turn after. As thick as the Lead Rat's own
+## at the first level, a quarter thicker with each after.
 func _tail(figures: Node3D, m: RefCounted, at: Vector3, g: float, out: Vector3) -> void:
 	var end: Vector3 = m.hook + Vector3.UP * 4.0
 	var back: Vector3 = -Vector3(m.direction) * 0.6 * g
@@ -175,10 +194,12 @@ func _tail(figures: Node3D, m: RefCounted, at: Vector3, g: float, out: Vector3) 
 	var mid := a.lerp(end, 0.5) - Vector3(m.direction) * bow * 1.6 + Vector3.UP * bow * 0.8
 	var count := clampi(ceili(a.distance_to(end) / 0.75), 6, 36)
 	var last := a
+	# From far off it is drawn a little fatter, or the page's own lines close over it.
+	var thick := g * (1.0 + TAIL_GROWS * tail_levels(m)) * (1.0 + 0.7 * smoothstep(34.0, 70.0, m.lead.get_viewport().get_camera_3d().size))
 	for i in range(1, count + 1):
 		var t := i / float(count)
 		var p := a.lerp(mid, t).lerp(mid.lerp(end, t), t)
-		var wide := lerpf(0.54, 0.34, t) * g * (1.0 + 0.7 * smoothstep(34.0, 70.0, m.lead.get_viewport().get_camera_3d().size))
+		var wide := lerpf(TAIL_ROOT, TAIL_TIP, t) * thick
 		var along := p - last
 		figures_bar(figures, last + out, p + out, wide, along.length() * 1.16)
 		last = p

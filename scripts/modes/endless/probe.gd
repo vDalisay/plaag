@@ -56,6 +56,30 @@ var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
 var film_every := 0.0
 var film_next := 0.0
+## The first reason the woodcut page stopped printing the street (round.gd
+## page_fault), or "" if it held all Run. Dev: --tab-at=<s> presses Tab then, as a
+## player might, to show that no key takes the page away.
+var page_fault := ""
+var tab_at := -1.0
+## Dev: --move=<id> holds that movement from the start (its Practice and Mastery may
+## then be granted with --grant); --move-every=<s> uses it that often, aimed along
+## the way the Lead Rat runs; --move-film saves drawings 2 and 5 of each use.
+var move_id := ""
+var move_every := 0.0
+var move_next := 0.0
+var move_film := false
+var move_uses := 0
+var move_frames: Array = []
+## Dev: --flash-film=<n> keeps n pictures, 1.5 s apart, each taken while somebody in
+## sight is printed white by a hit (InfectionComponent.flashing).
+var flash_film := 0
+var flash_next := 0.0
+## Dev: --bite-film=<n> makes the Lead Rat bite violently n times, 3 s apart, soft and
+## hard by turns (lead_rat.gd trigger_violent_bite), and keeps every frame after each.
+var bite_film := 0
+var bite_next := 3.0
+var bite_frames := 0
+var bite_tag := ""
 var church_start := -1
 var church_film: RefCounted
 var church_retreat: RefCounted
@@ -297,6 +321,21 @@ func _ready() -> void:
 			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
+		if a.begins_with("--tab-at="):
+			tab_at = float(a.trim_prefix("--tab-at="))
+		if a.begins_with("--move="):
+			move_id = a.trim_prefix("--move=")
+			game._rat.movement.offered = true
+			game._rat.movement.choose(move_id)
+		if a.begins_with("--move-every="):
+			move_every = float(a.trim_prefix("--move-every="))
+			move_next = move_every
+		if a == "--move-film":
+			move_film = true
+		if a.begins_with("--flash-film="):
+			flash_film = int(a.trim_prefix("--flash-film="))
+		if a.begins_with("--bite-film="):
+			bite_film = int(a.trim_prefix("--bite-film="))
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
 		if a.begins_with("--church-start="):
 			church_start = int(a.trim_prefix("--church-start="))
@@ -642,9 +681,30 @@ func _process(delta: float) -> void:
 		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
 			finish()
 			return
+	if tab_at >= 0.0 and d.elapsed >= tab_at:
+		tab_at = -1.0
+		var tab := InputEventKey.new()
+		tab.keycode = KEY_TAB
+		tab.physical_keycode = KEY_TAB
+		tab.pressed = true
+		Input.parse_input_event(tab)
+		print("PAGE_TAB t=%.1f" % d.elapsed)
+	if move_id != "":
+		_move_driver(d.elapsed)
+	if flash_film > 0 and d.elapsed >= flash_next and not game.picker.visible:
+		_flash_film(d.elapsed)
+	if bite_frames > 0:
+		bite_frames -= 1
+		_expose("%s_f%02d" % [bite_tag, 14 - bite_frames])
+	elif bite_film > 0 and d.elapsed >= bite_next and not game.picker.visible:
+		_bite_film(d.elapsed)
+	if page_fault == "":
+		page_fault = game.page_fault()
+		if page_fault != "":
+			print("PAGE_FAULT t=%.1f %s" % [d.elapsed, page_fault])
 	if film_every > 0.0 and d.elapsed >= film_next:
 		film_next = maxf(d.elapsed, film_next + film_every)
-		_expose("t%06.2f" % d.elapsed)
+		_expose("t%06.2f" % d.elapsed, true)
 	if hold_stage >= 0 and game.abomination != "":
 		var titan: Node = game.effects.arms.titan
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
@@ -1144,17 +1204,100 @@ func _film(elapsed: float) -> void:
 		while plate_shots.size() and game.awakening._t >= plate_shots[0]:
 			_expose("p%05.2f" % plate_shots.pop_front())
 	while film.size() and elapsed >= film[0]:
-		_expose("t%05.1f" % film.pop_front())
+		_expose("t%05.1f" % film.pop_front(), true)
 	if game.awakened_at >= 0.0:
 		while film_awake.size() and elapsed >= game.awakened_at + film_awake[0]:
 			_expose("a%05.1f" % film_awake.pop_front())
 
-func _expose(id: String) -> void:
+## --move-every: uses the move whenever it is ready and that long has passed, and
+## with --move-film keeps two drawings of each use.
+func _move_driver(elapsed: float) -> void:
+	var m: RefCounted = game._rat.movement
+	if not move_frames.is_empty() and elapsed >= float(move_frames[0][0]):
+		var shot_at: Array = move_frames.pop_front()
+		_expose("move_%s_%d_%s" % [move_id, move_uses, shot_at[1]])
+	if move_every <= 0.0 or elapsed < move_next or game.picker.visible:
+		return
+	var aim: Vector3 = game._colony.heading
+	if m.activate(aim):
+		move_uses += 1
+		move_next = elapsed + move_every
+		print("MOVE_USED %s t=%.1f" % [move_id, elapsed])
+		if move_film:
+			move_frames.clear()
+			for k: int in [2, 5]:
+				move_frames.append([elapsed + k / 12.0, "d%d" % k])
+
+
+func _flash_film(elapsed: float) -> void:
+	var who := ""
+	var now := Time.get_ticks_msec()
+	for f: RefCounted in game.crowd.elite_art.living:
+		if f.white:
+			who = "elite"
+	for h: Node in get_tree().get_nodes_in_group("exterminator"):
+		var figure: Node = h.get("figure")
+		if who == "" and figure and figure.get("_white"):
+			who = "boss"
+	for p: Node3D in game.crowd._flashed:
+		if who == "" and p.infection.flashing(now) and game.crowd.in_sight(p.position):
+			who = "townsfolk"
+	for c: Node3D in game.prey.creatures:
+		if who == "" and c.infection.flashing(now) and game.crowd.in_sight(c.position):
+			who = "prey_" + str(c.kind)
+	if who != "":
+		flash_film -= 1
+		flash_next = elapsed + 1.5
+		print("FLASH_FILM %s t=%.1f" % [who, elapsed])
+		_expose("flash_%s_t%05.1f" % [who, elapsed])
+
+
+func _bite_film(elapsed: float) -> void:
+	var rat: Node3D = game._rat
+	if rat.is_dead or game.figure == null:
+		return
+	var face: Vector3 = game.figure.head.global_position - rat.global_position
+	face.y = 0.0
+	if face.length_squared() < 0.0001:
+		face = Vector3.FORWARD
+	var hard := 1.35 if bite_film % 2 == 0 else 1.0
+	bite_film -= 1
+	bite_next = elapsed + 3.0
+	bite_tag = "bite_s%.2f_t%05.1f" % [hard, elapsed]
+	bite_frames = 14
+	print("BITE_FILM s=%.2f t=%.1f" % [hard, elapsed])
+	rat.trigger_violent_bite(rat.global_position + face.normalized() * 0.8, face, hard)
+
+
+func _expose(id: String, measure := false) -> void:
 	await RenderingServer.frame_post_draw
 	var picture := get_viewport().get_texture().get_image()
 	previous = 0
 	var path := OS.get_environment("PLAAG_TEST_ROOT").path_join(id + ".jpg")
 	picture.save_jpg(path, 0.88)
+	if measure:
+		print("PAGE_COLOUR %s drain=%.2f fault=%s %s" % [id, game.ink_drain, game.page_fault(), _street_colours(picture)])
+
+
+## How much of the street (the HUD's margins left out) is printed in colours the
+## four inks do not have: grass green, water blue, wood brown. The drained page
+## leaves next to none; a street seen without its page is full of them.
+static func _street_colours(picture: Image) -> String:
+	var size := picture.get_size()
+	var counts := [0, 0, 0]
+	var total := 0
+	for y in range(int(size.y * 0.14), int(size.y * 0.86), 6):
+		for x in range(int(size.x * 0.12), int(size.x * 0.88), 6):
+			var c := picture.get_pixel(x, y)
+			total += 1
+			if c.g > c.r + 0.12 and c.g > c.b + 0.08:
+				counts[0] += 1
+			elif c.b > c.r + 0.15 and c.b > c.g + 0.05:
+				counts[1] += 1
+			elif c.r > c.g + 0.08 and c.g > c.b + 0.06:
+				counts[2] += 1
+	var share := func(n: int) -> float: return 100.0 * n / maxf(1.0, total)
+	return "green=%.1f%% blue=%.1f%% brown=%.1f%%" % [share.call(counts[0]), share.call(counts[1]), share.call(counts[2])]
 
 func _take_portrait() -> void:
 	await RenderingServer.frame_post_draw
@@ -1234,6 +1377,7 @@ func finish() -> void:
 		"anointed": vigil.anointed, "journeymen": vigil.journeymen, "director": vigil,
 		"elites": game.rites.roster.promoted,
 		"rat_bursts": game.rat_burst.total_bursts,
+		"page_fault": page_fault,
 		"perks": game.stacks,
 		"landmarks": game.fallen.size(), "rites": game.rites.taken,
 		"met": game.hunts, "eaten": game.prey.eaten, "joined": game.prey.joined, "prey": game.prey.kinds_eaten,

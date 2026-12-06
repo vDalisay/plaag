@@ -8,6 +8,7 @@ var heel := true
 var flank := 1.0
 var _block := MeshInstance3D.new()
 var _tick := -1
+var _white := false
 
 
 func _build() -> void:
@@ -45,6 +46,11 @@ func _physics_process(delta: float) -> void:
 
 func _animate() -> void:
 	super()
+	# Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
+	var white := infection.flashing(Time.get_ticks_msec())
+	if white != _white:
+		_white = white
+		_block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)
 	var tick := floori(_gait * 12.0)
 	if tick == _tick or mode == Mode.DEAD:
 		return
@@ -69,3 +75,5 @@ func _on_died() -> void:
 	# Dead, it fights no more: no edge in the enemy's ink (enemy_edge.gd), and down among the rats.
 	_block.set_instance_shader_parameter(&"edged", 0.0)
 	_block.set_instance_shader_parameter(&"lift_scale", 0.0)
+	_block.set_instance_shader_parameter(&"flash", 0.0)
+	_white = false
