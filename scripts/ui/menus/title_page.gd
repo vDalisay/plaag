@@ -1,9 +1,9 @@
 ## The title's picture (title.gd lays the words over it), all at 12 drawings a second:
 ## a plain bone moon; against it a bare tree on the hill with the Hanged King in it
 ## (crownless, swaying on his rope, blood dropping from his feet), crows on its
-## branches and more circling slowly; the belfries at the moon's limbs, their great
-## bells swinging on red ropes in the pointed openings, the Vigilance eye on each shut
-## until Play opens it red; below, a hill of carved rats with red eyes opening in the
+## branches and more circling slowly; the stone belfries at the moon's limbs, their
+## bronze bells swinging from the frame heads in the pointed openings, struck when Play
+## is chosen; below, a hill of carved rats with red eyes opening in the
 ## dark, rats creeping up its ridge into the moonlight, and the crowned Lead Rat on
 ## the top.
 ## look() turns the pile toward a menu entry: heads come round in a ripple from the
@@ -31,13 +31,16 @@ const BOTTOM := 770.0
 ## menus.py bell_pivots()), swing phase, which way the bell faces (the right one is
 ## mirrored, so the knife's light is on its moon side too).
 const BELLS := [[CITY_CX - 312.0, 318.0, 0.0, 1.0], [CITY_CX + 312.0, 334.6, 2.1, -1.0]]
-const BELL_S := 0.95
+const BELL_S := 0.9
 const BELL_SWING := 11.0
-## The rope, tied at the headstock's end, hangs out over the belfry's sill.
-const BELL_TIE := Vector2(26.0, -2.8)
+## The rope, tied at the end of the headstock's lever (title_cuts.py BELL_TIE), hangs
+## out over the belfry's sill, in ink.
+const BELL_TIE := Vector2(30.0, -3.0)
 const BELL_ROPE := 104.0
-const LEAD_S := 1.42
-const LEAD_FEET := Vector2(52, 120)
+## The Lead Rat, lean and crouched on the peak (lead.py lean_figure): his scale, and the
+## point of the figure set on the peak, under his belly (lead.py LEAN_FEET).
+const LEAD_S := 1.38
+const LEAD_FEET := Vector2(74, 116)
 ## The heap's drawings, in the atlas's order; each at the four dims.
 const HEAP := ["climb0", "climb1", "climb2", "climb3", "peer", "snarl", "glare", "eyes_half", "eyes_open"]
 const PEER := 4
@@ -59,11 +62,14 @@ const LEAD_TURNS := 4
 const GO := [0.0, 4.0, 8.0, 3.0]
 const ROCK := [0.0, -3.0, 2.0, -1.0]
 ## The tree: its foot right of the peak; the King's rope and the crows' perches from
-## its foot (menu_cuts' TREE_ROPE and TREE_PERCHES: x, y, the crow's scale).
+## its foot (title_cuts.py TREE_ROPE and perches(): x, y, the crow's scale, its drawing
+## (0 hunched, 2 mantled over the bough), 1 if it faces +x).
 const TREE_DX := 176.0
 const TREE_ROPE := Vector2(-292, -326)
-const PERCHES := [[-150.0, -306.0, 0.92], [64.0, -238.0, 1.0], [158.0, -289.0, 0.86], [-16.0, -398.0, 0.8], [-352.0, -340.0, 0.78]]
+const PERCHES := [[-206.0, -323.1, 1.0, 0, 0], [-368.0, -368.3, 0.92, 2, 1], [-112.0, -290.3, 0.86, 0, 1], [84.0, -246.6, 0.9, 0, 0], [-66.0, -382.4, 0.8, 0, 1]]
 const CROW_S := 0.62
+## A hunched crow caws for five drawings in every this many.
+const CAW_EVERY := 90
 const KING_S := 1.06
 ## The King's feet below his rope, in the piece's units.
 const KING_FEET := 280.0
@@ -77,7 +83,18 @@ const CIRCLING := [[-60.0, 64.0, 230.0, 44.0, 290, 0.0, 0.46], [150.0, 22.0, 180
 	[-200.0, 128.0, 120.0, 30.0, 236, 4.0, 0.34], [300.0, 150.0, 150.0, 40.0, 370, 1.1, 0.42]]
 ## Rats creeping up the ridge into the moonlight: how many, drawings for the whole way.
 const CREEPERS := 7
-const CREEP_DRAWINGS := 520
+const CREEP_DRAWINGS := 1040
+## The hill's pace (TITLE2, the user: "too fast, slow it down"): drawings a climber holds
+## each of its four, a creeper each step of its gallop, a front rat each twitch; how far
+## the heave rolls on in a drawing (radians); every how many drawings eyes open by
+## themselves. Still at 12 drawings a second; the creepers, eyes and twitches half as fast
+## as before, the climbers' shuffle and the heave slower still (a third), as the dense
+## hill shimmers at any pace.
+const CLIMB_HOLD := 6
+const CREEP_HOLD := 6
+const TWITCH_HOLD := 2
+const HEAVE_RATE := 0.18
+const EYES_EVERY := 2
 
 var half := 640.0
 var cx := 170.0
@@ -196,7 +213,7 @@ func _bake() -> void:
 		["moon", "moon", ps * MOON_SCALE, 0, false],
 		["city", "city", ps, 0, false],
 		["bell", "bell", ps * BELL_S * 1.5, 0, true],
-		["bell_open", "bell_open", ps * BELL_S * 1.5, 0, true],
+		["bell_struck", "bell_struck", ps * BELL_S * 1.5, 0, true],
 		["tree", "tree", ps * 1.0, 0, true],
 		["king", "king", ps * KING_S * 1.2, 0, true],
 	]
@@ -204,7 +221,7 @@ func _bake() -> void:
 		for sfx in ["", "b", "h"]:
 			var n := "lead_%d%s" % [k, sfx]
 			jobs.append([n, n, ps * LEAD_S * 1.15, 0, true])
-	for n in ["crow_perch0", "crow_perch1"]:
+	for n in ["crow_perch0", "crow_perch1", "crow_perch2"]:
 		jobs.append([n, n, ps * CROW_S * 1.4, 0, true])
 	for k in 4:
 		jobs.append(["crow_fly%d" % k, "crow_fly%d" % k, ps * 0.62, 0, true])
@@ -364,14 +381,14 @@ func _process(delta: float) -> void:
 		if scatter_step >= 0:
 			_tree.queue_redraw()
 		return
-	# A few eyes open in the dark by themselves.
+	# A few eyes open in the dark by themselves, slowly.
 	var n := _x.size()
-	if n > 0 and not fewer:
+	if n > 0 and not fewer and step % EYES_EVERY == 0:
 		for k in 3:
 			var i := _rng.randi() % n
 			if _dim[i] == 3 and step > _eye_to[i]:
 				_eye_from[i] = step
-				_eye_to[i] = step + _rng.randi_range(14, 44)
+				_eye_to[i] = step + _rng.randi_range(28, 88)
 	_pile.queue_redraw()
 	_bells.queue_redraw()
 	_tree.queue_redraw()
@@ -419,9 +436,9 @@ func look(index: int, at: Vector2) -> void:
 		var chance := lerpf(0.5, 0.16, clampf(d / 900.0, 0.0, 1.0))
 		if posmod((i * 2654435761 + salt * 40503) >> 7, 1000) >= int(chance * 1000.0):
 			continue
-		var delay := 0 if reduced else 1 + int(d / 95.0) + (i % 2)
+		var delay := 0 if reduced else 2 + int(d / 48.0) + (i % 2) * 2
 		var from := step + delay
-		var hold := 14 + posmod(i * 37 + salt, 30)
+		var hold := 28 + posmod(i * 37 + salt, 60)
 		if _dim[i] == 3:
 			_eye_from[i] = mini(_eye_from[i], from) if step < _eye_to[i] else from
 			_eye_to[i] = maxi(_eye_to[i], from + hold)
@@ -431,10 +448,10 @@ func look(index: int, at: Vector2) -> void:
 	for k in FRONT.size():
 		var fx: float = float(FRONT[k][1]) * half
 		var d := Vector2(fx, float(FRONT[k][2])).distance_to(at)
-		var from := step + (0 if reduced else 2 + int(d / 95.0))
+		var from := step + (0 if reduced else 3 + int(d / 48.0))
 		if (index + k) % 2 == 0 or index == 0:
 			_front_look_from[k] = from
-			_front_look_to[k] = from + 20 + 6 * k
+			_front_look_to[k] = from + 40 + 12 * k
 	_lead.queue_redraw()
 	_pile.queue_redraw()
 
@@ -482,7 +499,7 @@ func _circle_at(c: Array, at_step: int) -> Vector2:
 func _heave(x: float, u: float) -> float:
 	if reduced:
 		return 0.0
-	return 3.2 * sin(x * 0.011 - float(step) * 0.55) * (0.3 + u)
+	return 3.2 * sin(x * 0.011 - float(step) * HEAVE_RATE) * (0.3 + u)
 
 
 func _draw_sky() -> void:
@@ -500,16 +517,15 @@ func _draw_sky() -> void:
 func _draw_bells() -> void:
 	if not ready_art:
 		return
-	# Their eyes are shut with their lashes at rest (the HUD's bell at no Vigilance) and
-	# open in red when Play is chosen.
-	var piece := "bell_open" if scatter_step >= 0 else "bell"
+	# Struck when Play is chosen: the clapper thrown against the bow.
+	var piece := "bell_struck" if scatter_step >= 0 else "bell"
 	var t: Texture2D = _tex[piece]
 	var b := MenuArt.box(piece)
 	for bell: Array in BELLS:
 		var face: float = bell[3]
 		var swing := 0.0 if reduced else deg_to_rad(BELL_SWING) * sin(float(step) * TAU / 22.0 + float(bell[2]))
 		var pivot := Vector2(cx + float(bell[0]) - CITY_CX, bell[1])
-		# the bell rope, red: tied at the headstock's end, hanging out over the sill
+		# the bell rope, in ink: tied at the lever's end, hanging out over the sill
 		var tie := pivot + Vector2(BELL_TIE.x * face, BELL_TIE.y).rotated(swing) * BELL_S
 		var sway := -swing * 26.0
 		var rope_pts := PackedVector2Array()
@@ -522,7 +538,7 @@ func _draw_bells() -> void:
 			back.append(p - Vector2(wdt, 0.0))
 		back.reverse()
 		rope_pts.append_array(back)
-		_bells.draw_colored_polygon(rope_pts, MenuArt.RED_COLOR)
+		_bells.draw_colored_polygon(rope_pts, MenuArt.INK_COLOR)
 		_bells.draw_set_transform(pivot, swing, Vector2(BELL_S * face, BELL_S))
 		_bells.draw_texture_rect(t, b, false)
 		_bells.draw_set_transform(Vector2.ZERO)
@@ -555,11 +571,14 @@ func _draw_tree() -> void:
 		for i in PERCHES.size():
 			var p: Array = PERCHES[i]
 			var at := foot + Vector2(float(p[0]), float(p[1]))
-			var caw := not reduced and (step + i * 37) % 90 < 5
-			var flip := i % 3 == 1
+			var pose := int(p[3])
+			# a hunched one caws now and then: thrown forward, the beak wide
+			if pose == 0 and not reduced and (step + i * 37) % CAW_EVERY < 5:
+				pose = 1
+			var flip := int(p[4]) == 1
 			var s: float = float(p[2]) * CROW_S
 			_tree.draw_set_transform(at, 0.0, Vector2(-s if flip else s, s))
-			_tree.draw_texture_rect(_tex["crow_perch1" if caw else "crow_perch0"], Rect2(pb.position - Vector2(0.0, 26.0), pb.size), false)
+			_tree.draw_texture_rect(_tex["crow_perch%d" % pose], Rect2(pb.position - Vector2(0.0, 26.0), pb.size), false)
 		for c: Array in CIRCLING:
 			var at := _circle_at(c, 0 if reduced else step)
 			var ahead := _circle_at(c, (0 if reduced else step) + 2)
@@ -619,7 +638,7 @@ func _draw_pile() -> void:
 		else:
 			var f := 0
 			if not reduced:
-				f = ((step if surging else step / 2) + _phase[i]) % 4
+				f = ((step / (CLIMB_HOLD / 2) if surging else step / CLIMB_HOLD) + _phase[i]) % 4
 			var k := PEER if _kind[i] == PEER else f
 			cell = k * 4 + _dim[i]
 			if k != PEER and not reduced:
@@ -632,7 +651,7 @@ func _draw_pile() -> void:
 		_pile.draw_texture_rect_region(_atlas, rest, _cells[cell], lit if looking else fade)
 		var eyes := step >= _eye_from[i] and step < _eye_to[i]
 		if eyes:
-			var e := EYES_HALF if step == _eye_from[i] or step == _eye_to[i] - 1 else EYES_OPEN
+			var e := EYES_HALF if step < _eye_from[i] + 2 or step >= _eye_to[i] - 2 else EYES_OPEN
 			var ex := px + (22.0 if _right[i] == 1 else -22.0) * s
 			_pile.draw_set_transform(Vector2(ex, py - 4.0 * s), 0.0, Vector2(s * 0.8, s * 0.8))
 			_pile.draw_texture_rect_region(_atlas, rest, _cells[e * 4], lit)
@@ -644,7 +663,7 @@ func _draw_pile() -> void:
 		var fy: float = float(f[2]) + _heave(fx, 0.0)
 		var on := (step >= _front_look_from[k] and step < _front_look_to[k]) or surging
 		var key := "front_%s_%d" % [f[0], 1 if on else int(f[5])]
-		var tw := 0.0 if reduced or not on else deg_to_rad([0.0, 2.0, -1.0, 1.0][step % 4])
+		var tw := 0.0 if reduced or not on else deg_to_rad([0.0, 2.0, -1.0, 1.0][(step / TWITCH_HOLD) % 4])
 		_pile.draw_set_transform(Vector2(fx, fy), deg_to_rad(float(f[4])) + tw, Vector2(-float(f[3]), float(f[3])))
 		_pile.draw_texture_rect(_tex[key], rest, false, lit if on else fade)
 	_pile.draw_set_transform(Vector2.ZERO)
@@ -653,7 +672,7 @@ func _draw_pile() -> void:
 
 ## Rats creeping up the ridge toward the Lead Rat, into the moon's light: from the
 ## moon's limbs, where they are dark on the dark, to his feet, where they slip behind
-## him. One step of a slow gallop every three drawings.
+## him. One step of a slow gallop every CREEP_HOLD drawings.
 func _draw_creepers(tint: Color) -> void:
 	var b := MenuArt.box("climb0")
 	for c: Array in _creep:
@@ -664,7 +683,7 @@ func _draw_creepers(tint: Color) -> void:
 		var x := lerpf(from, to, u)
 		var y := ridge_y(x) + 1.0 + _heave(x, 1.0)
 		var slope := atan2(ridge_y(x + 8.0) - ridge_y(x - 8.0), 16.0)
-		var f := 0 if reduced else ((step / 3) + int(c[3])) % 4
+		var f := 0 if reduced else ((step / CREEP_HOLD) + int(c[3])) % 4
 		var s: float = c[2]
 		var right := side < 0
 		_pile.draw_set_transform(Vector2(x, y), slope + deg_to_rad(ROCK[f] - (8.0 if right else -8.0)), Vector2(s if right else -s, s))

@@ -153,6 +153,10 @@ func _title() -> void:
 	await _next_drawing(page)
 	await _next_drawing(page)
 	await _expose("title_04_rest_c")
+	# eight drawings in a row, for the pace of the hill
+	for k in 8:
+		await _next_drawing(page)
+		await _expose("title_05_beat_%d" % k)
 	# moving through the menu
 	for i in [1, 2, 3]:
 		title._buttons[i].grab_focus()

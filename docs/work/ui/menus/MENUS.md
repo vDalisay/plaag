@@ -361,3 +361,162 @@ Films are in `films/`:
 - **No `gnaw_swarm.gd.uid`.** The headless and rendered runs did not make one, and none
   was hand-written. The editor will add it on its next scan.
 - **Films weigh about 70 MB** (before and after, at both sizes).
+
+---
+
+## 7. The title after playtest 4 (`title2`)
+
+The user, after the playtest: the tree and crows look goofy, the bells look bad, the sea
+of rats is too fast, and the Lead Rat looks fat instead of mean, lean and strong. The
+moon, the Hanged King, the layout and the menu words are as they were.
+
+### The tree and the crows (title_cuts.py)
+
+- **The tree** is one black oak, cut by `tree_layers()` from `oak_parts()`: a buttressed
+  trunk with three roots, crooked limbs that bend at hard elbows and taper to points or
+  break off jagged, crooked twig fingers (`twig_hand`), and the gallows limb bent under
+  the King's rope with three turns cut across it. The light is bark slivers on the
+  moonward side of each limb (`Bough.bark`), a split knot in the trunk, splinters at the
+  torn ends, and a broken rim only where an edge faces the moon and lies outside its
+  disc (`moon_rim`). Not rimmed as a piece: the moon and the night are its ground.
+- **The crows** are ravens: heavy beaks, a ragged wedge tail, scaled legs gripping the
+  bough. Perched, `crow_perch0` hunches, `crow_perch1` caws (thrown forward, the red
+  gape, five drawings in every CAW_EVERY = 90), and `crow_perch2` mantles, its wings
+  arched over the bough like a cloak with the primaries hanging in splayed fingers.
+  PERCHES now carries each crow's drawing and facing; `perches()` reads the boughs' tops
+  so the feet sit on the wood. In flight (`crow_fly0-3`), seen from below: five splayed
+  primaries, the arm to the wrist, a ragged trailing edge. The names, box and facing
+  that transition.gd uses are kept.
+
+### The bells (title_cuts.py `bell_layers`, `belfry_layers`)
+
+- A bronze bell in profile: flat crown on its canons, round shoulder, long waist flaring
+  into the thick sound bow, turned-out lip, the clapper's flight in the mouth. It hangs
+  from a squared oak headstock wider than the shoulder, strapped with iron, the gudgeon
+  end-on at the pivot, a lever out to the rope's side. The swing is in the picture, so
+  the bell is seen along its axle.
+- The Vigilance eye is gone from the waist. On Play the bells are struck
+  (`bell_struck`, was `bell_open`): the flight thrown against the bow, the band lit.
+- The rope is ink, tied at the lever's end (BELL_TIE 30, -3). BELL_S 0.95 to 0.9 so the
+  swung lip clears the jambs.
+- The belfries are stone: voussoirs and a broken extrados round each pointed arch,
+  heavier on the moon side, quoins at the jambs, a lit sill, and a frame head across
+  each opening that the bells hang from. They are cut on their own seed after the city,
+  so every roof, window and streak of the city is as before.
+
+### The hill's pace (title_page.gd)
+
+Still 12 drawings a second. New constants hold the pace:
+
+| | Before | After |
+|---|---|---|
+| A climber's drawing held (CLIMB_HOLD) | 2 (Play surge 1) | 6 (surge 3) |
+| Heave, radians a drawing (HEAVE_RATE) | 0.55 | 0.18 |
+| Eyes opening by themselves (EYES_EVERY) | 3 every drawing, open 14-44 | 3 every other drawing, open 28-88 |
+| Half-lidded drawings at each end of an open eye | 1 | 2 |
+| Creepers: whole way, gallop step (CREEP_HOLD) | 520, 3 | 1040, 6 |
+| Front rats' twitch (TWITCH_HOLD) | every drawing | every other |
+| Ripple toward a menu word | 1 + d/95 late, held 14-43 | 2 + d/48 late, held 28-87 |
+| Front rats' look | 20 + 6k | 40 + 12k |
+
+Creepers, eyes and twitches are at half. The climbers and the heave are at a third: the
+first half-speed film still shimmered, and with 2600 rats the hill shimmers at any pace.
+Reduced motion is unchanged: the hill holds still, and only state changes (an eye
+shutting, a front rat's look ending) show at its once-a-second redraw, as before.
+
+### The Lead Rat (lead.py `lean_body_layers`, `lean_figure`)
+
+- The same HUD head (head.py) and crown on a new body, long and low, crouched to spring.
+  He has a deep narrow chest and the belly drawn up under the loins. The shoulder blade
+  and the pelvis stand out of a bowed back, with the spine's knobs along it (`knobbed`).
+  Six ribs, uneven in length, spacing and width, spread with the breath; one is broken.
+  Hard haunches stand over long hind feet. The forelegs are sinewy, the far one lifted
+  and reaching. The claws are long, hooked and bone. The hackles rise higher when he
+  hisses.
+- The tail is whip-thin, about 290 units long. It runs down the back of the hill and lies
+  along it behind him; the curl that touched the right belfry is gone.
+- Twelve drawings as before: four head turns, each at rest, breathing (`b`) and hissing
+  (`h`). The head is set at LEAN_NECK, tilted 10 degrees up before the turn.
+- He stands on the peak by the point under his belly (LEAD_FEET 74, 116), so his paws
+  grip the slopes on both sides. LEAD_S went from 1.42 to 1.38 to keep the snout clear
+  of the King. LEAD_BOX is now [-154, -24, 328, 182].
+- The Telling is untouched. `lead.figure`, `menus.LEAD_FEET` and `menus.LEAD_NECK` are
+  the old body's, and story.py places its rat by them. story_cuts.gd was not
+  regenerated.
+
+### Files touched
+
+- `docs/work/modes/endless/playtest4/menus/src/title_cuts.py`: new; the tree, the crows,
+  the bells and the belfry stone.
+- `docs/work/modes/endless/playtest4/menus/src/look_title2.py`: new. It composes the
+  title from title_page.gd's constants without the engine: `python -B look_title2.py
+  title out.png [W H] [turn] [h]`, and `pieces out.png px name...`. The bells are drawn
+  unswung and without ropes, and the heap is a simplified one. Use it for cutting; the
+  film decides.
+- `docs/work/modes/endless/playtest4/menus/src/menus.py`: the tree, crows, bells and lead
+  pieces are now drawn from the above, and the city returns the belfry layers. `twig()`
+  and `king()` stay for story.py. `TREE_PERCHES` is gone.
+- `docs/work/modes/endless/playtest4/menus/src/lead.py`: adds the lean body and figure;
+  `figure()` is unchanged.
+- `scripts/ui/menus/menu_cuts.gd`: regenerated, about 630 KB to 691 KB. Only `tree`,
+  `crow_*`, `city` (layers appended), `bell`, `bell_struck` and `lead_*` changed.
+- `scripts/ui/menus/title_page.gd`: perches, caw, bells (rope, struck drawing), the
+  hill's pace constants, and the Lead's scale and anchor.
+- `scripts/ui/menus/menu_film.gd`: eight consecutive drawings at rest
+  (`title_05_beat_0-7`).
+
+Films are in `films/`:
+
+- `before_title2_*` and `after_title2_*` at 1080 and 3440: rest a to c, the eight beats,
+  focus on each word, Play before and its first three drawings.
+- `*_1080_r_*` is Reduced motion.
+- The most telling are `after_title2_3440_title_02_rest`,
+  `after_title2_1080_title_13_focus_b`, `after_title2_1080_title_21_play_00` (struck
+  bells) and `after_title2_3440_title_12_focus_b`.
+
+### Checks
+
+- `--endless-check`, headless, seeds 43 and 57: PASS.
+- Quick suite: PASS (run after each item).
+- `--menu-film=title` at 1920x1080 and 3440x1440, and `title,reduced` at 1920x1080,
+  rendered on the hidden desktop: `MENU_FILM ok=true` for all three.
+- Frame times did not change. MENU_TITLE_FRAME average 16.08 ms at 1080 and 16.12 ms at
+  3440, against 16.07 and 16.10 before. Heap draw p50 is 3.48 and 3.54 ms, against 3.50
+  and 3.61.
+- Every frame was looked at: the title frames at full size or in native-size crops, the
+  play-out and Settings frames on contact sheets. Reduced motion's eight beats are one
+  picture until the once-a-second redraw.
+
+### Decisions taken without asking
+
+- The bells lose the Vigilance eye: a drawn eye on a bell is a cartoon eye. Play now
+  strikes them instead of opening it.
+- The rope went from red to ink: red is for blood, mouths and our eyes.
+- The bells swing in the picture, seen along the axle, so the headstock and lever read
+  as one oak beam on a frame head behind them. A face-on yoke would have to swing toward
+  the viewer, which these flat prints cannot do.
+- The lean body is for the title only. The Telling's plates 7 and 8 keep the old
+  figure, because regenerating story_cuts.gd would have reached into another page.
+- The climbers and the heave went to a third, slower than the brief's half. The brief
+  allowed it if the hill still read busy.
+- The circling crows' rounds are unchanged; they pass in front of perched crows now and
+  then, as birds do.
+
+### Weak spots
+
+- **The Telling's Lead Rat is still the fat one.** If the user wants one figure
+  everywhere, plates 7 and 8 need the lean body and a regenerated story_cuts.gd.
+- **Circling crows cross the perched ones** at the crown and the gallows limb's end. The
+  cluster at the top of the tree is busy in some drawings.
+- **The struck bell is quiet.** Only the clapper moves and the band lights; at 1080 the
+  change is small. That is intended (no sound lines), but it may not read as a ring.
+- **The stone ring is regular.** The voussoirs are near-even wedges, as an arch is; one
+  stone missing or cracked would break it.
+- **Bone share.** With the 1.7 rim, the lean rat is about 28 % bone and the bells 27 %;
+  inside the rim the light is in slivers, but the rim round a long tail and thin legs
+  counts.
+- **The pace was judged from stills.** Eight consecutive drawings and a pixel count
+  (about a third less change a drawing, with the heave's drift dominating) cannot show
+  how the hill feels moving; the user's eye decides.
+- `docs/work/modes/endless/nest2/src/look_title.py` named `menus.TREE_PERCHES` and an
+  old `TOWERS` shape. It was already broken before this lane and is still broken.
