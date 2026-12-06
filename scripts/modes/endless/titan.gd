@@ -447,10 +447,11 @@ func _clock(delta: float, strike: bool) -> void:
 			arms.figures.draw_bar("link", lead.position + out * (face - (2.6 if k % 2 else 1.2)), lead.position + out * (face - 0.8), 1.6 if k % 2 else 0.9)
 		for k in DIAL:
 			var a := TAU * k / DIAL + angle * 0.12
-			var at: Vector3 = lead.position + Vector3(cos(a), 0, sin(a)) * face
 			var lit := k <= toll
 			# One of her young at every hour, turned in to the Lead Rat; the hours
-			# struck so far rear and stamp, the rest lurch where they stand.
+			# struck so far rear and stamp, the rest lurch where they stand. They
+			# stand just outside the ring of rats, black on the paper, not on them.
+			var at: Vector3 = lead.position + Vector3(cos(a), 0, sin(a)) * (face + 0.8 * tall)
 			var to := lead.position - at
 			var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.15 * sin(a * 2.0 + k)
 			arms.figures.draw_young(at, yaw, floori(arms.clock * 12.0) + k * 5 + (k * k) % 7, tall * (1.25 if lit else 0.9), lit)
