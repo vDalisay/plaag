@@ -1,0 +1,14 @@
+// SteamPipe depot "Black Death Content" (5805231): the Windows release export
+// of Plaag, everything in the content root mapped into the install folder.
+"DepotBuild"
+{
+	"DepotID" "5805231"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.console.exe"
+}
