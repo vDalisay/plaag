@@ -507,7 +507,17 @@ func _draw_layered_bar(
 	var inner_h := maxf(2.0, h - inset * 2.0)
 	if share > 0.0001 and inner_w > 0.0:
 		var fill_w := maxf(3.0, inner_w * clampf(share, 0.0, 1.0))
-		_quad(at + Vector2.ONE * inset, fill_w, inner_h, Color(Woodcut.BONE_COLOR if struck_now else his, alpha))
+		_quad(at + Vector2.ONE * inset, fill_w, inner_h, Color(his, alpha))
+		# Knife nicks across the fill at uneven places, so the strip reads cut, not ruled.
+		for f: float in [0.17, 0.43, 0.71]:
+			var nx := inner_w * f
+			if nx < fill_w - 3.0:
+				draw_line(at + Vector2(inset + nx + 1.5, inset), at + Vector2(inset + nx - 1.0, h - inset), Color(Woodcut.INK_COLOR, alpha), 2.0, true)
+		if struck_now:
+			# A hit flashes bone at the draining end only: under a long fight the bar
+			# stays in the enemy's ink (docs/adr/0008) instead of reading white.
+			var nick := minf(fill_w, maxf(6.0, inner_h * 1.8))
+			_quad(at + Vector2(inset + fill_w - nick, inset), nick, inner_h, Color(Woodcut.BONE_COLOR, alpha))
 		if net < -0.05 and not is_open and share < 0.995:
 			# Cleanse: bone nicks crawl along the fill while the boss recovers.
 			for i in 3:

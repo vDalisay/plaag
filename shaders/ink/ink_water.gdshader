@@ -11,8 +11,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://shaders/ink/ink_lib.gdshaderinc"
-// The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
-global uniform float ink_look;
 
 uniform bool deep = false;
 uniform float decay : hint_range(0., 1.) = 0.;
@@ -169,12 +167,4 @@ void fragment() {
 	float scum = smoothstep(.86-plague*.37,.93-plague*.37,ink_fbm((UV - vec2(t*.032,0.))*12.));
 	ALBEDO = mix(col, silt.rgb*.33, scum*plague*.8);
 	ROUGHNESS = 1.;
-	if ((ink_look > 0.5 && ink_look < 3.5)) {
-		// A trial look's water: grey, its waves squeezed into the street's range of the
-		// look, and marked as the street for the page (page.gdshader's `street`).
-		float v = pow(clamp(dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
-		vec2 r = ink_look < 1.5 ? vec2(0.55, 0.98) : ink_look < 2.5 ? vec2(0.18, 0.40) : vec2(0.34, 0.64);
-		ALBEDO = ink_srgb_to_linear(vec3(mix(r.x, r.y, v))) * vec3(1.02, 1.0, 0.97);
-		ROUGHNESS = 0.5;
-	}
 }

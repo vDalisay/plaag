@@ -211,3 +211,29 @@ Weak spots:
 - Houses keep today's mid-grey, so on the darker papers (4, 5) the grey roofs sit nearer the paper.
 - lantern5's edge falls to about 130, where a black foe at the very edge is found later than in the middle.
 - The vignette is centred on the screen (the camera follows the Lead Rat), not on the swarm's mass.
+
+## Step 1: lantern is Plaag's look; the trial looks are pruned
+
+The user chose lantern (the original, look 8). It is now the default, and the switch holds only `today` (0, the old parchment page, `--look=today`) and `lantern` (1). docs/adr/0008 records the decision. Every other look's code is removed from `look.gd` and the shaders: quiet, night, dusk, quiet2, night2, cold, cold2, hardsun, the `neon` placeholder and lantern1-5. The shaders that only the trial looks touched are back to horde's own: ink_titan and the Exterminators' FOE define, swarm_rat_vat, ink_water, town_ground, prey_figures' `foe` value, and district's low sun. The films and sheets above stay as the record.
+
+The removed looks live in git history:
+- `1bb2635` and `a3a4347`: today, quiet, night, dusk.
+- `4ed4d94` and `e4c6d78`: quiet2, night2.
+- `f25ce57`: cold, cold2, lantern, hardsun.
+- `71862ab`: lantern1-5.
+- `e00e910`: the last commit that holds them all.
+
+Lantern's pool is now measured on the screen round the Lead Rat's projected position: full to 0.30 of the screen height, gone by 0.70. It keeps its share of the screen at every zoom, so the pool no longer shrinks as the swarm grows and the camera pulls back.
+
+### Danger-ink pass, boss bar and bosses in lantern
+
+What changed:
+- The boss bar's fill flashed bone on every hit. Under a long fight it read white, not as the enemy's ink. Now the fill is always the enemy's ink. A hit flashes bone only at the draining end, and three uneven black knife nicks cross the fill, so the strip reads cut, not ruled (`hud_marks.gd` `_draw_layered_bar`). The name, rims and stacked layers are as they were.
+- The street drops its colour in lantern (`ink_surface_shared`). A danger ring keeps the key. Prop flames are bone and grey, and the crowd's flat key marks are grey (`look.gd` `street_flat`). Telegraphs, Cordon lines, elite and foe outlines, boss trim and marks keep the enemy's ink, laid on after the light, so they stay in it in the dark beyond the pool.
+
+Boss films, in lantern at 3440x1440 (`films/step1/sheet_bosses.jpg`: catcher, doctor, executioner, piper / inquisitor, bell, reliquary, archangel). The Exterminators were filmed walking in with `--boss=<key> --boss-rats=150`, and the Church with `--church=inquisitor,bell,reliquary --church-film`. The Archangel is from the late film, before the boss bar recut.
+- They read as distinct shapes: the Rat-catcher (cage box and trim), the Executioner (axe and hood), the Piper (pipe lines in the key), the Inquisitor (the great cross telegraph), the Bell (its cart with the key rim) and the Reliquary (the striped mass).
+
+Art needed (Opus, per the woodcut-art skill):
+- **The Doctor, walking in, at about 8 % of the view's height.** In the dark beyond the pool he is a grey mass with thin key lines and reads weakest of the Exterminators. His beak mask wants one large bone cut and a key trim on the cane's head, so he reads at 40 px in the dark.
+- **The Archangel, all poses.** It is still lace: many equal white feathers and key strokes that make a grey shimmer, which the woodcut-art skill already names. Group the wings into 7-12 large black shapes with three bone cuts, the key only on the blade and the halo's edge. It fills 12-25 % of the view.
