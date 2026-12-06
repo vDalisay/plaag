@@ -243,7 +243,7 @@ void fragment() {
 		}
 #endif
 	}
-	if (ink_look > 5.5 && ink_look < 9.5) {
+	if ((ink_look > 5.5 && ink_look < 9.5) || (ink_look > 10.5 && ink_look < 15.5)) {
 		// Looks 6-9 keep today's values and lose only colour, as every trial look does:
 		// red and the enemy's ink are meanings, never a roof's or a coat's. A danger
 		// ring, cut in the key, keeps it.

@@ -11,8 +11,10 @@ extends RefCounted
 ## quiet2 and night2 are quiet and night with the street's and the foes' cuts kept
 ## (ink_look 1 or 2 with ink_look_detail 1).
 ## cold, cold2, lantern and hardsun (6-9) are today's page re-cut; each keeps to its own
-## `ink_look == N` branches in the shaders. 10 is kept for a look made elsewhere.
-const NAMES: Array[String] = ["today", "quiet", "night", "dusk", "quiet2", "night2", "cold", "cold2", "lantern", "hardsun"]
+## `ink_look == N` branches in the shaders. 10 ("neon") is a placeholder for a look made
+## on another branch; until it lands it prints today's page. lantern1-5 (11-15) are
+## lantern lit like a vignette, on a ladder of papers.
+const NAMES: Array[String] = ["today", "quiet", "night", "dusk", "quiet2", "night2", "cold", "cold2", "lantern", "hardsun", "neon", "lantern1", "lantern2", "lantern3", "lantern4", "lantern5"]
 
 static var current := 0
 ## Flat unshaded materials the townsfolk's cut in the enemy's key (a mob's torch fire,

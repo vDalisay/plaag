@@ -184,3 +184,30 @@ Weak spots of round 3:
 - **hardsun:**
   - At 26 degrees the shadows of houses are long black wedges. Figures and swarm in them lose their silhouette (the 2 px enemy edge and the red line still show).
   - The flat bone of the HUD stands far apart from the white street.
+
+## Round 4: lantern1-5 (looks 11-15)
+
+The user liked lantern, but found the others too cold and blue. They asked for lanterns lit more like a vignette, with no detail falling away, on papers of varying whiteness in a slight yellow zone, never blue. Index 10 is a placeholder name ("neon") for the look being made on another branch, and prints today until that lands. lantern (8) is kept for reference.
+
+How the variants are made:
+- Each is today's page, so the cuts of houses, props and foes are today's. The street loses its colour, as in 6-9.
+- The paper and grey inks are set against the final palette pass's blue lift. I fitted the pass from four measured frames: R ≈ 235R − 2, G ≈ 253G, B ≈ 217B + 67G + 3, in 0-255 output from 0-1 input. The printed paper keeps R ≥ G ≥ B.
+- The light is a plain multiplicative vignette in screen space, from 0.55 to 1.3 of the half height (aspect-corrected). Every line and mark keeps its contrast. Red, the enemy's ink (telegraphs, edges, marks) and the HUD are laid on after it and never dim.
+
+Measured page sRGB of open ground (`page_rgb.py`, street frame), in the lit middle / at the left and right edges:
+
+| look | idea | vignette | lit | left / right edge |
+|---|---|---|---|---|
+| lantern1 | bright off-white, near neutral | 0.30 | 232 229 220 | 205 201 195 / 203 199 193 |
+| lantern2 | bright off-white, a touch yellow | 0.45 | 230 223 205 | 187 180 170 / 183 177 167 |
+| lantern3 | light cream-grey, cooler | 0.55 | 221 213 200 | 166 162 154 / 162 158 151 |
+| lantern4 | parchment, yellower | 0.40 | 214 201 182 | 177 168 154 / 174 164 153 |
+| lantern5 | darker parchment, strongest light fall | 0.65 | 197 180 162 | 135 127 115 / 130 123 112 |
+
+Frames are in `films/round4/`; the sheets are `films/sheet4_street.jpg` and `films/sheet4_fight.jpg` (lantern, lantern1, lantern2 / lantern3, lantern4, lantern5). Measure any frame with `python docs/work/look/page_rgb.py <frame.jpg> ...`.
+
+Weak spots:
+- The five are close cousins. At sheet size the vignette in lantern1 and lantern4 is barely seen.
+- Houses keep today's mid-grey, so on the darker papers (4, 5) the grey roofs sit nearer the paper.
+- lantern5's edge falls to about 130, where a black foe at the very edge is found later than in the middle.
+- The vignette is centred on the screen (the camera follows the Lead Rat), not on the swarm's mass.

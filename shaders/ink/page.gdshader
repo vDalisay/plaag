@@ -332,6 +332,32 @@ void fragment() {
 			night8 = mix(night8, pal_fourth.rgb, step(0.4, ink));
 			inked = mix(night8, inked, is_sky ? 1.0 : pool);
 		}
+		if (ink_look > 10.5 && ink_look < 15.5) {
+			// lantern1-5: today's page on a ladder of papers in a slight yellow, their inks
+			// set against the final palette pass's blue lift so the printed paper keeps
+			// R >= G >= B (docs/work/look/page_rgb.py measures it). Lit like a vignette:
+			// the play area round the swarm in full, falling off softly to the screen's
+			// edges. A plain darkening, so every cut, mark and line keeps its contrast;
+			// red and the enemy's ink are laid on after it and never dim.
+			vec3 p11;
+			vec3 g11;
+			float s11;
+			if (ink_look < 11.5) {
+				p11 = vec3(0.996, 0.909, 0.729); g11 = vec3(0.502, 0.447, 0.337); s11 = 0.30;
+			} else if (ink_look < 12.5) {
+				p11 = vec3(0.983, 0.889, 0.679); g11 = vec3(0.494, 0.435, 0.313); s11 = 0.45;
+			} else if (ink_look < 13.5) {
+				p11 = vec3(0.945, 0.854, 0.658); g11 = vec3(0.477, 0.423, 0.312); s11 = 0.55;
+			} else if (ink_look < 14.5) {
+				p11 = vec3(0.911, 0.810, 0.593); g11 = vec3(0.460, 0.399, 0.278); s11 = 0.40;
+			} else {
+				p11 = vec3(0.834, 0.735, 0.524); g11 = vec3(0.421, 0.364, 0.252); s11 = 0.65;
+			}
+			inked = look_tiers(tone, hatch, ink_srgb_to_linear(vec3(0.050, 0.035, 0.012)),
+					ink_srgb_to_linear(g11), ink_srgb_to_linear(p11), pal_dark, pal_light, pal_seam);
+			float d11 = length((uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0));
+			inked *= 1.0 - s11 * smoothstep(0.55, 1.3, d11);
+		}
 		if (abs(ink_look - 9.0) < 0.5) {
 			// hardsun: white paper and solid black, nothing between.
 			inked = look_tiers(tone, hatch, pal_black.rgb, pal_black.rgb,
