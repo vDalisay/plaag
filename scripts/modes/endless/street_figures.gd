@@ -8,6 +8,7 @@ const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
 const Preys := preload("res://scripts/modes/endless/prey_figures.gd")
 const Mother := preload("res://scripts/modes/endless/mother_meshes.gd")
+const Young := preload("res://scripts/modes/endless/young_meshes.gd")
 const Cows := preload("res://scripts/modes/endless/cow_meshes.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
@@ -58,17 +59,25 @@ func _ready() -> void:
 	Rats.fill(self)
 	for pose in 4:
 		_running.append("rat%d" % pose)
-	# The Black Mother is cut on other threads and inked one drawing a frame.
+	# The Black Mother and her Dark Young are cut on other threads and inked one
+	# drawing a frame.
 	for key: String in Mother.KEYS:
 		pool(key, ArrayMesh.new(), Mother.slots(key), false)
-	_mother = WorkerThreadPool.add_group_task(func(i: int) -> void: _cut[i] = Mother.prepared(Mother.KEYS[i]), Mother.KEYS.size(), 2, false, "Black Mother")
+	for key: String in Young.KEYS:
+		pool(key, ArrayMesh.new(), Young.slots(key), false)
+	_mother = WorkerThreadPool.add_group_task(_cut_one, _cut.size(), 2, false, "Black Mother")
 
 var _mother := -1
 var _cut: Array = []
 var _inked := 0
 
 func _init() -> void:
-	_cut.resize(Mother.KEYS.size())
+	_cut.resize(Mother.KEYS.size() + Young.KEYS.size())
+
+## One drawing of hers or her young's, on a worker thread.
+func _cut_one(i: int) -> void:
+	var mothers := Mother.KEYS.size()
+	_cut[i] = Mother.prepared(Mother.KEYS[i]) if i < mothers else Young.prepared(Young.KEYS[i - mothers])
 
 func _process(_delta: float) -> void:
 	if _mother >= 0 and not WorkerThreadPool.is_group_task_completed(_mother):
@@ -76,8 +85,11 @@ func _process(_delta: float) -> void:
 	if _mother >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_mother)
 		_mother = -1
-	var key: String = Mother.KEYS[_inked]
-	pools[key].mesh = Mother.ink(self, _cut[_inked])
+	var mothers := Mother.KEYS.size()
+	if _inked < mothers:
+		pools[Mother.KEYS[_inked]].mesh = Mother.ink(self, _cut[_inked])
+	else:
+		pools[Young.KEYS[_inked - mothers]].mesh = Young.ink(self, _cut[_inked])
 	_inked += 1
 	if _inked == _cut.size():
 		_cut.clear()
@@ -251,6 +263,17 @@ func draw_dancer(pos: Vector3, turn: float, beat: float, size: float, kind := "s
 	if kind == "ringer":
 		pose = posmod(floori(beat / 4.0), 2)
 	place(kind + str(pose), Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(sin(t)) * 0.34 * size * swing))
+
+## One of the Black Mother's Dark Young, at `drawing` drawings of its walk or of
+## the ring, turned `yaw` from facing the page. It rocks off one hoof onto the other
+## as the drawing says, thrown back like everything in the street so that its
+## mouth looks up at the page.
+func draw_young(pos: Vector3, yaw: float, drawing: int, size: float, ringing := false) -> void:
+	var number := Young.at(drawing, ringing)
+	var lean: float = Young.POSES[number]["lean"]
+	var rock := lean * 0.5
+	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock) * Basis(Vector3.UP, yaw)
+	place(Young.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(rock) * 0.5 * size))
 
 ## The sheet a burst Shroud leaves lying, until enough more have burst.
 func drop_rag(at: Vector3, size: float) -> void:

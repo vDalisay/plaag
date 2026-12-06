@@ -1,10 +1,10 @@
 extends RefCounted
-## The Black Mother of the Danse Macabre: a heap of black rope and wet folds as
-## tall as a house, heaved up on two shaggy goat legs, with mouths that open and
-## shut all over her and drop rats, her young. Three of her ropes are her arms:
-## she gathers them over her shoulder, holds them, lashes them out across the
-## street through the Danse's sweep and lets them fall back. Behind her lies her
-## black birth. Cut with the Exterminators' knife (bosses/knife.gd): `dark` is the
+## The Black Mother, with her Dark Young herding after her (young_meshes.gd): a
+## heap of black rope and wet folds as tall as a house, heaved up on two shaggy
+## goat legs, with mouths that open and shut all over her and drop rats. Three of
+## her ropes are her arms: she gathers them over her shoulder, holds them, lashes
+## them out across the street through her sweep and lets them fall back. Behind
+## her lies her black birth. Cut with the Exterminators' knife (bosses/knife.gd): `dark` is the
 ## mass in a bone rim, `pale` the hooves, teeth and young in an ink line, `marks`
 ## the cuts and the red of the mouths, printed flat. +Z is towards the page, +X
 ## her left (the page's right), Y 0 the street; one unit is `tall` metres.

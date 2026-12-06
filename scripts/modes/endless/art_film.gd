@@ -1,7 +1,9 @@
 extends Node
 ## Dev: --art-film=<scene>[,<view>[,<count>]]+... prints consecutive drawings of the Black Mother
 ## or of the birds in the real street, side by side, and one whole page of each.
-## Scenes: reap (standing), walk, page (the Black Mother), graze, flush, land, hens, crows, sky,
+## Scenes: reap (standing), walk, page (the Black Mother), ring (her herd closing round the
+## Lead Rat, from the moment it starts), march (the Dark Young of the Perk behind the Lead Rat,
+## with --grant=march), graze, flush, land, hens, crows, sky,
 ## cats (a pair let loose on the Lead Rat: stalk, crouch, spring, struck, killed)
 ## and catposes (every drawing of the cat in rows, a page for each of four turns).
 ## `view` is how many metres of street the page is high. --art-tag=<name>.
@@ -100,10 +102,13 @@ func _process(delta: float) -> void:
 	if not _set:
 		_set = true
 		_begin()
-	if _scene in ["reap", "walk", "page"]:
+	if _scene in ["reap", "walk", "page", "ring", "march"]:
 		game.next_hand = INF
-		if _scene != "reap":
+		if _scene in ["walk", "page", "march"]:
 			_steer(Vector3(1, 0, 0.0))
+	if _scene == "ring" and _shots.is_empty() and titan.ring_time <= 0.0:
+		# Nothing until the herd starts to close.
+		return
 	if _scene == "catposes":
 		_cat_rows()
 		return
@@ -144,11 +149,13 @@ func _steer(to: Vector3) -> void:
 
 
 func _begin() -> void:
-	if _n == 1 and _scene in ["reap", "walk", "page"]:
-		# What each drawing of the Danse's great figure costs.
+	if _scene == "ring":
+		game.effects.arms.titan.ring_left = 0.7
+	if _n == 1 and _scene in ["reap", "walk", "page", "ring", "march"]:
+		# What each drawing of the Black Mother, her young and the Shrouds costs.
 		var pools: Dictionary = game.effects.arms.figures.pools
 		for key: String in pools:
-			if key.begins_with("blackmother") or key.begins_with("birth"):
+			if key.begins_with("blackmother") or key.begins_with("birth") or key.begins_with("shroud") or key.begins_with("young"):
 				var mesh: Mesh = (pools[key] as MultiMesh).mesh
 				var tris := 0
 				for s in mesh.get_surface_count():
@@ -228,6 +235,13 @@ func _begin() -> void:
 
 
 func _middle() -> Vector3:
+	if _scene == "ring":
+		return game._rat.position
+	if _scene == "march":
+		# The middle of the Perk's line behind the Lead Rat.
+		var arms: Node = game.effects.arms
+		var count: int = (3 if game.effects.amount("march_evolved") else 1) + arms.more()
+		return arms.along_trail(2.6 + (count - 1) * 0.85) + Vector3.UP * 1.4
 	if _scene in ["reap", "walk", "page"]:
 		var at: Vector3 = game.effects.arms.titan._mother
 		return at + Vector3.UP * 2.1 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) if at.is_finite() else game._rat.position
@@ -282,7 +296,9 @@ func _take(cam: Camera3D) -> void:
 		middle = game._rat.position
 	var at: Vector2 = cam.unproject_position(middle) * Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	# A cell shows a set share of the page, whatever the resolution.
-	var share := 0.34 if _scene == "cats" else 0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.45)
+	var share := 0.34 if _scene == "cats" else 0.36 if _view > 15.0 else (0.9 if _scene == "reap" else 0.62 if _scene == "march" else 0.45)
+	if _scene == "ring":
+		share = 0.75
 	if _scene in ["reap", "walk"]:
 		# The whole figure, however much it has grown.
 		share = clampf(3.6 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) / _view, 0.32, 0.95)

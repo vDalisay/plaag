@@ -95,7 +95,7 @@ The body a person leaves in the street when their Infection reaches 100%. It hol
 _Avoid_: Body, dead townsperson
 
 **Shroud**:
-A winding sheet sewn shut round a body, knotted over the head and stuffed with rats, whose tails and red eyes come out at the seams. Shrouds dance, ring and are hurled for the Colony in Endless; a Shroud that is struck or lands bursts, and its rats run out of the sheet. Death himself is the great Shroud with the scythe. Nothing in Plaag is drawn as a bare skeleton.
+A winding sheet sewn shut round a body, knotted over the head and stuffed with rats, whose tails and red eyes come out at the seams. Shrouds come up out of open graves, ring and are hurled for the Colony in Endless; a Shroud that is struck or lands bursts, and its rats run out of the sheet. Death himself is the great Shroud with the scythe. Nothing in Plaag is drawn as a bare skeleton.
 _Avoid_: Skeleton, zombie, ghost, mummy
 
 **Guard**:
@@ -150,8 +150,16 @@ _Avoid_: Fusion, recipe upgrade
 The first compatible pair of **Evolutions** transforms the **Colony** for the rest of an **Endless** **Run**. Each Run can awaken one Abomination. It grows with every death after it wakes and takes a further form at set counts.
 
 **Plague Ship**:
-The **Abomination** of the Open Grave and the Grave Dancer: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
+The **Abomination** of the Open Grave and the Dark Young: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
 _Avoid_: Boat, ghost ship, pirate ship
+
+**The Black Mother**:
+The **Abomination** of Dark Young and Powder Pups: a hill of black rope on goat legs, all mouths and lashing ropes, who walks beside the way the **Lead Rat** came while her young follow him in a herd. Every few seconds the herd closes into a ring and stamps the street flat. Whoever falls to her young is born among them, each kill they make births two **Pups**, and her black birth lies wet along the way she walked. Her herd grows with the dead.
+_Avoid_: Danse Macabre, Death, goat god, Shub-Niggurath
+
+**Dark Young**:
+One of the **Black Mother**'s young: a heap of black rope the height of a man on two goat legs, split by a red mouth full of teeth, its ropes lashing. By the **Perk** of the same name her young lurch behind the **Lead Rat** and strike whoever they pass; under the Black Mother they follow in a herd. They are never drawn hooded or sewn in a sheet.
+_Avoid_: Shroud, dancer, spawn, tentacle monster
 
 **Hellmouth**:
 The **Abomination** of the Open Grave and the charging **Pups**: the beast's jaw of a painted doom, which opens in the street and heaves itself after the **Lead Rat**. Tongues of rats drag the **Crowd** into it, it chews houses down and it brings what it has swallowed up again as Pups. Smaller maws open round it, and in the end the street itself is a jaw that bites on a beat.
@@ -166,7 +174,7 @@ The **Abomination** of Weeping Sores and any other street weapon. A mother **Sor
 _Avoid_: Plague heart, tumour
 
 **The Drowned God**:
-The **Abomination** of What Is in the Well and any of Tail Flail, Open Grave, Grave Dancer or Powder Pups. The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
+The **Abomination** of What Is in the Well and any of Tail Flail, Open Grave, Dark Young or Powder Pups. The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
 _Avoid_: Kraken, Cthulhu, sea monster
 
 **Limb**:
