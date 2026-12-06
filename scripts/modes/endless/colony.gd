@@ -54,8 +54,22 @@ func _sync_params() -> void:
 		params.follow_stream_width = 1.8
 		params.follow_stream_length = 22.0
 	if is_instance_valid(lead):
-		params.speed_factor = speed_factor * lead.street_pace()
+		synced_speed = speed_factor * rage_mult("speed") * lead.street_pace()
+		params.speed_factor = synced_speed
 	sim.configure(params)
+
+
+## Rage's red period on the Adults (rage.gd print_value()): 0 calm, 1 while it
+## burns (cuts and eyes red, eyes swollen), 2 for the strike (ink and red
+## exchanged, the rat oversized). Pups keep their own ink.
+func print_rage(drawing: float) -> void:
+	if _adult_mmi == null:
+		return
+	var mat := _adult_mmi.material_override as ShaderMaterial
+	while mat != null:
+		if mat.shader == ColonyCut.BODY or mat.shader == ColonyCut.EDGE:
+			mat.set_shader_parameter("rage", drawing)
+		mat = mat.next_pass as ShaderMaterial
 
 func _send_corpses() -> void:
 	# The Lead Rat finds its own food. Only send the street's meals across the

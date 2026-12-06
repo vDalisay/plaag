@@ -34,6 +34,12 @@ uniform float body_span = 128.0;
 uniform float body_most = 0.5;
 // Endless Reduced motion: keep the throw's ground trajectory, omit the flip.
 uniform bool ground_throws = false;
+// Rage (scripts/modes/endless/rage.gd; Adults only): 0 calm; 1 while it burns, the
+// cuts print red and the red eyes swell, and a fresh hit flips a cut back to bone;
+// 2 the strike's drawings, ink and red exchanged and the rat oversized.
+uniform float rage = 0.0;
+uniform float eye_swell = 0.016;
+uniform float strike_size = 1.15;
 
 // The texture's rows: standing, four trotting, four galloping, two at a meal.
 const int STAND = 0;
@@ -154,16 +160,27 @@ void vertex() {
 		if (pull != 0 && has(pull, u)) {
 			VERTEX = texelFetch(poses, ivec2(id, pose * 3 + 2), 0).xyz;
 		}
-		// The sim's coat bled toward pure red by a hit: a fresh one bleeds the cuts.
+		bool raging = rage > 0.5;
+		bool strike = rage > 1.5;
+		bool eye = role > 3.5 && role < 4.5;
+		if (strike) {
+			VERTEX *= strike_size;
+		} else if (raging && eye) {
+			VERTEX += NORMAL * eye_swell;
+		}
+		// The sim's coat bled toward pure red by a hit: a fresh one bleeds the cuts
+		// (in Rage, when every cut is red, it turns them back to bone).
 		bool hurt = COLOR.r > 0.42;
 		bool cut = (role > 2.5 && role < 3.5) || role > 5.5;
 		if (role > 4.5 && role < 5.5) {
 			// A bone splash stays bone.
 			v_ink = bone_color.rgb;
-		} else if (role > 3.5 && role < 4.5) {
-			v_ink = red_color.rgb;
+		} else if (eye) {
+			v_ink = strike ? ink_color.rgb : red_color.rgb;
 		} else if (cut) {
-			v_ink = hurt ? red_color.rgb : bone_color.rgb;
+			v_ink = !strike && hurt != raging ? red_color.rgb : bone_color.rgb;
+		} else if (strike) {
+			v_ink = red_color.rgb;
 		} else {
 			// Only the hide is paler: the legs and the tail, thin things, stay black.
 			v_ink = role < 0.5 && trait_of(T_PALE, u) ? pale_color.rgb : ink_color.rgb;
