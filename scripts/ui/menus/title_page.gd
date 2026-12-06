@@ -81,7 +81,16 @@ const CIRCLING := [[-60.0, 64.0, 230.0, 44.0, 290, 0.0, 0.46], [150.0, 22.0, 180
 	[-200.0, 128.0, 120.0, 30.0, 236, 4.0, 0.34], [300.0, 150.0, 150.0, 40.0, 370, 1.1, 0.42]]
 ## Rats creeping up the ridge into the moonlight: how many, drawings for the whole way.
 const CREEPERS := 7
-const CREEP_DRAWINGS := 520
+const CREEP_DRAWINGS := 1040
+## The hill's pace (TITLE2, the user: "too fast, slow it down"): drawings a climber holds
+## each of its four, a creeper each step of its gallop, a front rat each twitch; how far
+## the heave rolls on in a drawing (radians); every how many drawings eyes open by
+## themselves. Still at 12 drawings a second, every one of them half as fast as before.
+const CLIMB_HOLD := 4
+const CREEP_HOLD := 6
+const TWITCH_HOLD := 2
+const HEAVE_RATE := 0.25
+const EYES_EVERY := 2
 
 var half := 640.0
 var cx := 170.0
@@ -368,14 +377,14 @@ func _process(delta: float) -> void:
 		if scatter_step >= 0:
 			_tree.queue_redraw()
 		return
-	# A few eyes open in the dark by themselves.
+	# A few eyes open in the dark by themselves, slowly.
 	var n := _x.size()
-	if n > 0 and not fewer:
+	if n > 0 and not fewer and step % EYES_EVERY == 0:
 		for k in 3:
 			var i := _rng.randi() % n
 			if _dim[i] == 3 and step > _eye_to[i]:
 				_eye_from[i] = step
-				_eye_to[i] = step + _rng.randi_range(14, 44)
+				_eye_to[i] = step + _rng.randi_range(28, 88)
 	_pile.queue_redraw()
 	_bells.queue_redraw()
 	_tree.queue_redraw()
@@ -423,9 +432,9 @@ func look(index: int, at: Vector2) -> void:
 		var chance := lerpf(0.5, 0.16, clampf(d / 900.0, 0.0, 1.0))
 		if posmod((i * 2654435761 + salt * 40503) >> 7, 1000) >= int(chance * 1000.0):
 			continue
-		var delay := 0 if reduced else 1 + int(d / 95.0) + (i % 2)
+		var delay := 0 if reduced else 2 + int(d / 48.0) + (i % 2) * 2
 		var from := step + delay
-		var hold := 14 + posmod(i * 37 + salt, 30)
+		var hold := 28 + posmod(i * 37 + salt, 60)
 		if _dim[i] == 3:
 			_eye_from[i] = mini(_eye_from[i], from) if step < _eye_to[i] else from
 			_eye_to[i] = maxi(_eye_to[i], from + hold)
@@ -435,10 +444,10 @@ func look(index: int, at: Vector2) -> void:
 	for k in FRONT.size():
 		var fx: float = float(FRONT[k][1]) * half
 		var d := Vector2(fx, float(FRONT[k][2])).distance_to(at)
-		var from := step + (0 if reduced else 2 + int(d / 95.0))
+		var from := step + (0 if reduced else 3 + int(d / 48.0))
 		if (index + k) % 2 == 0 or index == 0:
 			_front_look_from[k] = from
-			_front_look_to[k] = from + 20 + 6 * k
+			_front_look_to[k] = from + 40 + 12 * k
 	_lead.queue_redraw()
 	_pile.queue_redraw()
 
@@ -486,7 +495,7 @@ func _circle_at(c: Array, at_step: int) -> Vector2:
 func _heave(x: float, u: float) -> float:
 	if reduced:
 		return 0.0
-	return 3.2 * sin(x * 0.011 - float(step) * 0.55) * (0.3 + u)
+	return 3.2 * sin(x * 0.011 - float(step) * HEAVE_RATE) * (0.3 + u)
 
 
 func _draw_sky() -> void:
@@ -625,7 +634,7 @@ func _draw_pile() -> void:
 		else:
 			var f := 0
 			if not reduced:
-				f = ((step if surging else step / 2) + _phase[i]) % 4
+				f = ((step / (CLIMB_HOLD / 2) if surging else step / CLIMB_HOLD) + _phase[i]) % 4
 			var k := PEER if _kind[i] == PEER else f
 			cell = k * 4 + _dim[i]
 			if k != PEER and not reduced:
@@ -638,7 +647,7 @@ func _draw_pile() -> void:
 		_pile.draw_texture_rect_region(_atlas, rest, _cells[cell], lit if looking else fade)
 		var eyes := step >= _eye_from[i] and step < _eye_to[i]
 		if eyes:
-			var e := EYES_HALF if step == _eye_from[i] or step == _eye_to[i] - 1 else EYES_OPEN
+			var e := EYES_HALF if step < _eye_from[i] + 2 or step >= _eye_to[i] - 2 else EYES_OPEN
 			var ex := px + (22.0 if _right[i] == 1 else -22.0) * s
 			_pile.draw_set_transform(Vector2(ex, py - 4.0 * s), 0.0, Vector2(s * 0.8, s * 0.8))
 			_pile.draw_texture_rect_region(_atlas, rest, _cells[e * 4], lit)
@@ -650,7 +659,7 @@ func _draw_pile() -> void:
 		var fy: float = float(f[2]) + _heave(fx, 0.0)
 		var on := (step >= _front_look_from[k] and step < _front_look_to[k]) or surging
 		var key := "front_%s_%d" % [f[0], 1 if on else int(f[5])]
-		var tw := 0.0 if reduced or not on else deg_to_rad([0.0, 2.0, -1.0, 1.0][step % 4])
+		var tw := 0.0 if reduced or not on else deg_to_rad([0.0, 2.0, -1.0, 1.0][(step / TWITCH_HOLD) % 4])
 		_pile.draw_set_transform(Vector2(fx, fy), deg_to_rad(float(f[4])) + tw, Vector2(-float(f[3]), float(f[3])))
 		_pile.draw_texture_rect(_tex[key], rest, false, lit if on else fade)
 	_pile.draw_set_transform(Vector2.ZERO)
@@ -659,7 +668,7 @@ func _draw_pile() -> void:
 
 ## Rats creeping up the ridge toward the Lead Rat, into the moon's light: from the
 ## moon's limbs, where they are dark on the dark, to his feet, where they slip behind
-## him. One step of a slow gallop every three drawings.
+## him. One step of a slow gallop every CREEP_HOLD drawings.
 func _draw_creepers(tint: Color) -> void:
 	var b := MenuArt.box("climb0")
 	for c: Array in _creep:
@@ -670,7 +679,7 @@ func _draw_creepers(tint: Color) -> void:
 		var x := lerpf(from, to, u)
 		var y := ridge_y(x) + 1.0 + _heave(x, 1.0)
 		var slope := atan2(ridge_y(x + 8.0) - ridge_y(x - 8.0), 16.0)
-		var f := 0 if reduced else ((step / 3) + int(c[3])) % 4
+		var f := 0 if reduced else ((step / CREEP_HOLD) + int(c[3])) % 4
 		var s: float = c[2]
 		var right := side < 0
 		_pile.draw_set_transform(Vector2(x, y), slope + deg_to_rad(ROCK[f] - (8.0 if right else -8.0)), Vector2(s if right else -s, s))
