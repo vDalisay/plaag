@@ -87,11 +87,13 @@ const CREEP_DRAWINGS := 1040
 ## The hill's pace (TITLE2, the user: "too fast, slow it down"): drawings a climber holds
 ## each of its four, a creeper each step of its gallop, a front rat each twitch; how far
 ## the heave rolls on in a drawing (radians); every how many drawings eyes open by
-## themselves. Still at 12 drawings a second, every one of them half as fast as before.
-const CLIMB_HOLD := 4
+## themselves. Still at 12 drawings a second; the creepers, eyes and twitches half as fast
+## as before, the climbers' shuffle and the heave slower still (a third), as the dense
+## hill shimmers at any pace.
+const CLIMB_HOLD := 6
 const CREEP_HOLD := 6
 const TWITCH_HOLD := 2
-const HEAVE_RATE := 0.25
+const HEAVE_RATE := 0.18
 const EYES_EVERY := 2
 
 var half := 640.0
