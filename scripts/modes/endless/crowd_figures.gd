@@ -5,6 +5,7 @@ extends Node3D
 ## oldest body first. Poses step at the sheets' rate.
 
 const SHADER := preload("res://shaders/ink/ink_crowd.gdshader")
+const Look := preload("res://scripts/style/look.gd")
 const WASH := preload("res://Assets/ink/textures/wash.png")
 const ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "sweeper", "carpenter", "lantern_watchman", "town_guard"]
 const ENEMIES := ["lantern_watchman", "town_guard", "unplated"]
@@ -246,6 +247,8 @@ func _torch() -> ArrayMesh:
 	var fire := StandardMaterial3D.new()
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fire.albedo_color = EnemyInk.KEY
+	# A mob's torch is no warning: bone in the trial looks (look.gd).
+	Look.street_flat(fire, Color("ece0c4"))
 	st.set_material(fire)
 	st.commit(mesh)
 	return mesh
@@ -277,6 +280,8 @@ func _stick() -> ArrayMesh:
 	figures.free()
 	(mats[2] as StandardMaterial3D).vertex_color_use_as_albedo = true
 	(mats[2] as StandardMaterial3D).vertex_color_is_srgb = true
+	# Its ring is no warning: grey in the trial looks (look.gd).
+	Look.street_flat(mats[2] as StandardMaterial3D, Color("8a8175"))
 	return k.commit(mats)
 
 
@@ -294,7 +299,10 @@ func _pole(tall: float, wide: float, drop: float) -> ArrayMesh:
 	for i in range(1, rim.size() - 1):
 		for k: int in [0, i, i + 1]:
 			st.add_vertex(Vector3(0.38 + rim[k].x, top - rim[k].y * 0.72, 0.3 + rim[k].y * 0.7))
-	st.set_material(_flat(EnemyInk.KEY))
+	var cloth := _flat(EnemyInk.KEY)
+	# A pole's cloth is no warning: grey in the trial looks (look.gd).
+	Look.street_flat(cloth, Color("8a8175"))
+	st.set_material(cloth)
 	st.commit(mesh)
 	return mesh
 

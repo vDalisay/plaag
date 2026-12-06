@@ -56,6 +56,32 @@ uniform float plague : hint_range(0.0, 1.0) = 0.0;
 uniform float plague_scale = 2.6;
 uniform float plague_seed = 0.0;
 
+// The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
+global uniform float ink_look;
+
+// A trial look's street: no colour of its own (red and the enemy's ink are meanings,
+// never an awning's or a roof's), its tone squeezed into the look's range of display
+// values. kind 0 a house or a prop, 1 the ground, 2 a townsperson.
+vec3 look_street(vec3 col, int kind) {
+	float v = pow(clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
+	vec2 r;
+	if (ink_look < 1.5) {
+		r = kind == 1 ? vec2(0.80, 0.97) : kind == 2 ? vec2(0.40, 0.96) : vec2(0.74, 0.98);
+	} else if (ink_look < 2.5) {
+		r = kind == 1 ? vec2(0.19, 0.23) : kind == 2 ? vec2(0.27, 0.58) : vec2(0.20, 0.42);
+	} else {
+		r = kind == 1 ? vec2(0.49, 0.55) : kind == 2 ? vec2(0.30, 0.74) : vec2(0.36, 0.62);
+	}
+	return ink_srgb_to_linear(vec3(mix(r.x, r.y, v))) * vec3(1.02, 1.0, 0.97);
+}
+
+// How much of the hatching a trial look keeps. A stroke that only half darkens lands
+// on a seam of the page's tiers and breaks into specks, so quiet keeps 0.6: whole
+// strokes in its pale grey.
+float look_lines() {
+	return ink_look < 0.5 ? 1.0 : ink_look < 1.5 ? 0.6 : ink_look < 2.5 ? 1.0 : 0.6;
+}
+
 varying vec3 v_world;
 varying vec3 v_local;
 varying vec3 local_normal;
@@ -175,10 +201,28 @@ void fragment() {
 	if (ground_marks > 0.001) {
 		float rim = 1.0 - smoothstep(0.0, 0.065, abs(m - 0.39));
 		col *= 0.977 - 0.03 * rim;
-		col = mix(col, ink_color.rgb * 1.3, marks.b * ground_marks);
+		col = mix(col, ink_color.rgb * 1.3, marks.b * ground_marks * (ink_look > 0.5 && ink_look < 1.5 ? 0.35 : 1.0));
+	}
+	if (ink_look > 0.5) {
+#ifdef CROWD_SURFACE
+		col = look_street(col, 2);
+		if (COLOR.g > 0.1 && COLOR.r < 0.2 * max(COLOR.g, COLOR.b)) {
+			// The Watch's cloth, cut in the enemy's key: grey, at the value a foe has
+			// in this look (ink_titan's look_foe_ink), so it still reads as one.
+			float foe_v = ink_look < 1.5 ? 0.30 : ink_look < 2.5 ? 0.56 : 0.92;
+			col = ink_srgb_to_linear(vec3(foe_v)) * vec3(1.02, 1.0, 0.97);
+		}
+#else
+		// What is cut in the enemy's ink here is a warning (a danger ring), and keeps it.
+		vec3 key = albedo_color.rgb;
+		if (!(key.g > 0.1 && key.r < 0.2 * max(key.g, key.b))) {
+			col = look_street(col, ground_marks > 0.001 ? 1 : 0);
+		}
+#endif
 	}
 	ALBEDO = ink_hole ? ink_color.rgb * 0.2 : col;
-	ROUGHNESS = 1.0;
+	// In the trial looks the street marks itself for the page (page.gdshader's `street`).
+	ROUGHNESS = ink_look > 0.5 ? 0.5 : 1.0;
 	SPECULAR = 0.0;
 	EMISSION = col * glow;
 #ifdef CROWD_SURFACE
@@ -217,7 +261,7 @@ void light() {
 		float mid = (1.0 - smoothstep(0.24, 0.49, tone_key)) * mid_hatch;
 		float deep = shade * (1.0 - smoothstep(0.12, 0.28, pigment_value));
 		float lines = clamp(mix(sparse * mid, v_hatch1, shade) + v_hatch2 * deep, 0.0, 1.0) * hatch_strength;
-		lines = max(lines, v_hatch1 * roof_back * 0.33);
+		lines = max(lines, v_hatch1 * roof_back * 0.33) * look_lines();
 		float tone = mix(shade_tone, 1.0, lit);
 		DIFFUSE_LIGHT += lc * tone * (1.0 - lines);
 		SPECULAR_LIGHT += lc * ink_color.rgb * lines;

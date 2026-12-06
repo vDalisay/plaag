@@ -104,8 +104,11 @@ func setup(ink: Node) -> void:
 	for pose in 10:
 		crows.append(Birds.mesh(ink, Birds.small(pose, true), 0.05, false))
 	for key: String in _pools.keys():
-		if EDGED.has(key.rstrip("0123456789!")) and not key.ends_with("!") and EnemyEdge.on():
-			_edge((_pools[key] as MultiMesh).mesh)
+		if EDGED.has(key.rstrip("0123456789!")) and not key.ends_with("!"):
+			# A foe's inks in the trial looks (look.gd, ink_titan's `foe`).
+			(_instances[key] as MultiMeshInstance3D).set_instance_shader_parameter(&"foe", 1.0)
+			if EnemyEdge.on():
+				_edge((_pools[key] as MultiMesh).mesh)
 	# Nothing here is ever large enough to hide the Lead Rat.
 	paper.set_shader_parameter("window_radius", 0.0)
 	(paper.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)

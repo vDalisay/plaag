@@ -73,6 +73,10 @@ uniform float pal_light = 0.70;
 uniform float pal_seam = 0.20;
 uniform float pal_red_cut = 0.30;
 uniform float pal_edge = 0.22;
+// The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
+// The trial looks print the whole street in four tone tiers of their own, with no
+// colour but our red and the enemy's ink.
+global uniform float ink_look;
 
 group_uniforms Frenzy;
 uniform float gorge_vignette : hint_range(0.0, 1.0) = 0.0;
@@ -117,6 +121,52 @@ vec3 ink_edges(vec2 uv, vec2 oc, vec2 on, mat4 inv_proj) {
 	float nd_sum = (1.0 - dot(nl, nr)) + (1.0 - dot(nu, nd));
 	float crease = smoothstep(0.12, 0.52, nd_sum * crease_sensitivity);
 	return vec3(contour, crease, max(max(dl,dr),max(du,dd)) - dc);
+}
+
+// A trial look's inks (ink_look 1-3) for a pixel of linear tone `lum` under the page's
+// lines `ink`: four tiers joined by the same hatched seams as today's three.
+vec3 look_inks(float lum, float ink, float burn, float hatch, float street) {
+	float base = pow(clamp(lum, 0.0, 1.0), pal_gamma) - burn * pal_edge - decay * 0.10;
+	float tone = base * (1.0 - ink);
+	vec3 i1;
+	vec3 i2;
+	vec3 i3;
+	vec3 th;
+	float seam;
+	if (ink_look < 1.5) {
+		// Quiet: the parchment calmed to near white; the grey, lighter than today's
+		// fourth ink, is left to what fights.
+		i1 = ink_srgb_to_linear(vec3(0.541, 0.506, 0.459));
+		i2 = i1;
+		i3 = ink_srgb_to_linear(vec3(0.945, 0.906, 0.808));
+		th = vec3(0.24, 0.50, 0.62);
+		seam = 0.12;
+	} else if (ink_look < 2.5) {
+		// Night: a street near black; grey and bone for what moves on it.
+		i1 = ink_srgb_to_linear(vec3(0.153, 0.133, 0.118));
+		i2 = pal_fourth.rgb;
+		i3 = pal_cream.rgb;
+		th = vec3(0.13, 0.36, 0.68);
+		seam = 0.10;
+	} else {
+		// Dusk: a mid-grey street, black under it and bone over it.
+		i1 = ink_srgb_to_linear(vec3(0.290, 0.263, 0.231));
+		i2 = ink_srgb_to_linear(vec3(0.522, 0.486, 0.439));
+		i3 = pal_cream.rgb;
+		th = vec3(0.22, 0.40, 0.74);
+		seam = 0.10;
+	}
+	float a = step(hatch, (tone - (th.x - seam * 0.5)) / seam);
+	float b = step(hatch, (tone - (th.y - seam * 0.5)) / seam);
+	float c = step(hatch, (tone - (th.z - seam * 0.5)) / seam);
+	vec3 o = mix(mix(mix(pal_black.rgb, i1, a), i2, b), i3, c);
+	if (ink_look > 1.5 && ink_look < 2.5) {
+		// At night a line through a black figure is cut in bone, so the swarm and what
+		// moves keep their edge on the black street; through anything paler, and
+		// through the street itself (houses, props, townsfolk), it stays black.
+		o = mix(o, i3, step(0.3, ink) * step(base, th.x + 0.03) * (1.0 - street));
+	}
+	return o;
 }
 
 void fragment() {
@@ -239,6 +289,13 @@ void fragment() {
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		vec3 inked = mix(pal_black.rgb, pal_fourth.rgb, to_fourth);
 		inked = mix(inked, pal_cream.rgb, to_cream);
+		if (ink_look > 0.5) {
+			// The street's surfaces mark themselves with a roughness of 0.5 in the trial
+			// looks (ink_surface_shared, town_ground); figures keep 1.
+			float rough = texture(normal_roughness_texture, uv).w;
+			rough = (rough > 0.5 ? 1.0 - rough : rough) / (127.0 / 255.0);
+			inked = look_inks(lum, ink, burn, hatch, is_sky ? 1.0 : step(rough, 0.75));
+		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);
 		inked = mix(inked, pal_red.rgb, is_red);
@@ -254,7 +311,9 @@ void fragment() {
 			vec3 faded = min(paper_hue * dot(color, lum_w), vec3(1.0));
 			color = mix(faded, color, early_chroma);
 		}
-		color = mix(color, inked, max(palette_mix, max(is_red, is_enemy) * pal_keys));
+		// The trial looks print every pixel in their inks from the first second.
+		float drained = ink_look > 0.5 ? 1.0 : palette_mix;
+		color = mix(color, inked, max(drained, max(is_red, is_enemy) * pal_keys));
 	}
 
 	ALBEDO = mix(scene, color, effect_mix);
