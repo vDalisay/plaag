@@ -378,8 +378,9 @@ void fragment() {
 			vec3 faded = min(paper_hue * dot(color, lum_w), vec3(1.0));
 			color = mix(faded, color, early_chroma);
 		}
-		// The trial looks print every pixel in their inks from the first second.
-		float drained = (ink_look > 0.5 && ink_look < 3.5) ? 1.0 : palette_mix;
+		// Every look but today (0) prints every pixel in its inks from the first second;
+		// today's page drains into its inks over the run.
+		float drained = ink_look > 0.5 ? 1.0 : palette_mix;
 		color = mix(color, inked, max(drained, max(is_red, is_enemy) * pal_keys));
 	}
 
