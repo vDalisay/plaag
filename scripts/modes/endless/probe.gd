@@ -253,6 +253,9 @@ func _ready() -> void:
 			water_film.game = game
 			game.add_child.call_deferred(water_film)
 		return
+	if args.has("--boss-bar-film"):
+		set_process(false)
+		return
 	if args.has("--nest-acts") and not get_tree().root.has_meta(&"nest_acts"):
 		get_tree().root.set_meta(&"nest_acts", true)
 		var acts: Node = preload("res://scripts/modes/endless/nest_acts.gd").new()

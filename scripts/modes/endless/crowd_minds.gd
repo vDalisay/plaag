@@ -243,8 +243,12 @@ func give_way(p: Person) -> void:
 func prepare_room(delta: float) -> void:
 	_boss_cells.clear()
 	var reach: float = maxf(GIVE_WAY, CLEAR_ZONE + 9.0 * delta * crowd.bosses.size())
-	for boss: Node3D in crowd.bosses:
-		if not is_instance_valid(boss) or boss.get("is_beaten") == true:
+	# Untyped first: a boss freed this frame cannot be assigned to a typed variable.
+	for held: Variant in crowd.bosses:
+		if not is_instance_valid(held):
+			continue
+		var boss := held as Node3D
+		if boss == null or boss.get("is_beaten") == true:
 			continue
 		var at := boss.position
 		var first := Vector2i(floori((at.x - reach) / BOSS_CELL), floori((at.z - reach) / BOSS_CELL))

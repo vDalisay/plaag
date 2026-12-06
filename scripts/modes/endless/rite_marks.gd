@@ -35,7 +35,13 @@ func _draw() -> void:
 	if words != "":
 		var font := UiKit.display_font()
 		var px := maxi(13, roundi(23.0 * u))
-		var at := Vector2(0, 110.0 * u)  # under the health mark, and a boss's bar and its Ward line
+		var quest_y := 110.0 * u  # under the health mark, and a boss's bar and its Ward line
+		var hud_marks := _hud_marks()
+		if hud_marks != null and hud_marks.has_method("boss_bar_bounds"):
+			var boss_box: Rect2 = hud_marks.call("boss_bar_bounds") as Rect2
+			if boss_box.has_area():
+				quest_y = maxf(quest_y, boss_box.end.y + 24.0 * u)
+		var at := Vector2(0, quest_y)
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(6, roundi(9.0 * u)), Woodcut.BONE_COLOR)
 		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.INK_COLOR)
 	var beat := floorf(Time.get_ticks_msec() * 0.012)
@@ -70,14 +76,27 @@ func _draw() -> void:
 		draw_texture_rect(mark.texture, Rect2(at - box * 0.5, box), false)
 
 
+func _hud_marks() -> Control:
+	if rites == null or rites.scene == null:
+		return null
+	var hud: Node = rites.scene.get_node_or_null("HUD")
+	return hud.get("_marks") as Control if hud != null else null
+
+
 ## Beside the marks in the corners, and under what stands at the top.
 func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
 	var rim := Rect2(INSET * u + Vector2(0.0, TOP * u), size - 2.0 * INSET * u - Vector2(0.0, TOP * u))
 	var height := size.y
+	var top_zone := Rect2(size.x * 0.5 - height * 0.22, 0, height * 0.44, height * 0.12)
+	var hud_marks := _hud_marks()
+	if hud_marks != null and hud_marks.has_method("boss_bar_bounds"):
+		var boss_box: Rect2 = hud_marks.call("boss_bar_bounds") as Rect2
+		if boss_box.has_area():
+			top_zone = top_zone.merge(Rect2(boss_box.position.x, 0.0, boss_box.size.x, boss_box.end.y))
 	var zones := [
 		Rect2(0, 0, 0.39 * height, 0.37 * height),  # the health mark, the Colony's count and the bell under it
 		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),  # the Death Toll
-		Rect2(size.x * 0.5 - height * 0.22, 0, height * 0.44, height * 0.12),
+		top_zone,
 	]
 	if not zones.any(func(r: Rect2): return r.grow(34.0 * u).has_point(tip)) and not taken.any(func(other: Vector2): return tip.distance_to(other) < APART * u):
 		return tip

@@ -1,15 +1,18 @@
 ## Every HUD mark, drawn in one pass from woodcut stamps: the
-## Exterminator's head and Infection gauge (top centre, while one lives), the
-## Lead Rat's ribs (under it, while it matters) and its health mark in the
-## upper left (hud_health.gd), the Colony under the health mark's head and the
-## bell under that, and the counts that come and go (bottom left).
-## The HUD writes the fields; nothing here reads the game except the camera.
+## bosses' top-centre draining layered bar(s) (while an Exterminator, Church foe
+## or Area end boss lives), the Lead Rat's ribs (under it, while it matters) and
+## its health mark in the upper left (hud_health.gd), the Colony under the health
+## mark's head and the bell under that, and the counts that come and go (bottom
+## left). The HUD writes the fields; nothing here reads the game except the camera.
 class_name HudMarks
 extends Control
 
 signal wounded(current: float, maximum: float)
 
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+## ward.gd is loaded when the bar first draws a Ward, not preloaded: it pulls in
+## scripts that name autoloads, and the quick checks load this script without them.
+var _ward_script: GDScript
 const UNIT := 2.0 / 3.0
 const ROW_SHOW := 2.6
 const BIRTH_SHOW := 1.8
@@ -23,6 +26,36 @@ const YEAR_TYPE := 44.0
 const RIBS_SHOW := 3.5
 const FADE := 0.45
 const HEAD := 1.95 * UNIT
+## Top-centre boss bar layout in HUD logical units (1280x720 at 1920x1080,
+## 1720x720 at 3440x1440, hud_scale = 1.0). Sits just under the Blight tail.
+const BOSS_MAX_BARS := 2
+const BOSS_TOP_OFFSET := 30.0
+const BOSS_WIDTH_FRAC := 0.50
+const BOSS_WIDTH_MIN := 280.0
+const BOSS_WIDTH_MAX := 760.0
+const BOSS_SIDE_CLEAR := 270.0
+const BOSS_PRIMARY_H := 16.0
+const BOSS_PRIMARY_NAME_SIZE := 22
+const BOSS_PRIMARY_NAME_ASCENT := 17.0
+const BOSS_PRIMARY_NAME_GAP := 24.0
+const BOSS_PRIMARY_LAYER_STEP := 5.5
+const BOSS_PRIMARY_LAYER_INSET := 6.0
+const BOSS_PRIMARY_WARD_SIZE := 16
+const BOSS_PRIMARY_EMBLEM := 0.85
+const BOSS_PRIMARY_RIM := 2.4
+const BOSS_PRIMARY_INSET := 1.8
+const BOSS_SECONDARY_FRAC := 0.72
+const BOSS_SECONDARY_H := 9.0
+const BOSS_SECONDARY_NAME_SIZE := 15
+const BOSS_SECONDARY_NAME_ASCENT := 12.0
+const BOSS_SECONDARY_NAME_GAP := 17.0
+const BOSS_SECONDARY_LAYER_STEP := 3.5
+const BOSS_SECONDARY_LAYER_INSET := 4.5
+const BOSS_SECONDARY_WARD_SIZE := 13
+const BOSS_SECONDARY_EMBLEM := 0.55
+const BOSS_SECONDARY_RIM := 1.8
+const BOSS_SECONDARY_INSET := 1.4
+const BOSS_STACK_GAP := 10.0
 
 # The Colony
 var adults := -1:
@@ -48,17 +81,22 @@ var max_health := 0.0
 var rat: Node3D
 var _ribs_left := RIBS_SHOW
 var _ribs_pop := 0.0
-# The Exterminator
+# Bosses (up to BOSS_MAX_BARS: primary big bar + secondary thin bar)
+var boss_bars: Array[Dictionary] = []
 var ward_caption := ""
-var boss_kind := ""        # "", "catcher" or "doctor"
+var boss_kind := ""
 var boss_value := 0.0      # 0..100
 var boss_struck_until := 0
 var boss_pressure := 0.0   # 0..1
-var boss_open := false     # overwhelmed: the Infection sticks
+var boss_open := false     # overwhelmed / exposed: the Infection sticks
 var boss_net := 0.0
 var _boss_alpha := 0.0
 var _boss_drawn := "catcher"
 var _boss_pop := 0.0
+var _boss_drawn_entries: Array[Dictionary] = []
+var _slot_alphas: Array[float] = [0.0, 0.0]
+var _boss_pops := {}       # instance id -> pop 0..1
+var _boss_was_open := {}   # instance id -> bool
 var _t := 0.0
 var _last_drawing := -1
 # The Lead Rat's health mark, and the wound cut in from the page's edge.
@@ -135,6 +173,144 @@ func boss_break() -> void:
 	_boss_pop = 1.0
 
 
+## Splits Infection (0..100) into draining layers at `thresholds` (e.g. [40, 75] ->
+## 3 layers: 0-40, 40-75, 75-100). `share` drains 1 -> 0 as Infection rises within
+## the active layer; `below` is how many layers remain beneath it.
+static func layer_state(value: float, thresholds: Array) -> Dictionary:
+	var cuts: Array[float] = []
+	for raw: Variant in thresholds:
+		var t := float(raw)
+		if t > 0.0 and t < 100.0 and not cuts.has(t):
+			cuts.append(t)
+	cuts.sort()
+	var bounds: Array[float] = [0.0]
+	bounds.append_array(cuts)
+	bounds.append(100.0)
+	var v := clampf(value, 0.0, 100.0)
+	var total := bounds.size() - 1
+	var idx := total - 1
+	for i in total:
+		if v + 0.0001 < bounds[i + 1]:
+			idx = i
+			break
+	var lo := bounds[idx]
+	var hi := bounds[idx + 1]
+	var span := maxf(0.001, hi - lo)
+	return {
+		"layer": idx,
+		"total": total,
+		"below": maxi(0, total - 1 - idx),
+		"share": clampf((hi - v) / span, 0.0, 1.0),
+	}
+
+
+## Updates the active boss bar entries (up to BOSS_MAX_BARS: primary + secondary).
+func set_boss_bars(entries: Array[Dictionary]) -> void:
+	var count := mini(entries.size(), BOSS_MAX_BARS)
+	var next_bars: Array[Dictionary] = []
+	var alive_ids := {}
+	for i in count:
+		var entry := entries[i]
+		next_bars.append(entry)
+		var bid := int(entry.get("id", 0))
+		alive_ids[bid] = true
+		var is_open := bool(entry.get("open", false))
+		var was_open := bool(_boss_was_open.get(bid, false))
+		if is_open and not was_open:
+			_boss_pops[bid] = 1.0
+			if i == 0:
+				boss_break()
+		_boss_was_open[bid] = is_open
+	for bid: Variant in _boss_was_open.keys():
+		if not alive_ids.has(bid):
+			_boss_was_open.erase(bid)
+			_boss_pops.erase(bid)
+	# If the secondary boss was promoted to primary, drop its stale secondary ghost immediately.
+	if next_bars.size() == 1 and _boss_drawn_entries.size() >= 2:
+		if int(_boss_drawn_entries[1].get("id", 0)) == int(next_bars[0].get("id", -1)):
+			_slot_alphas[1] = 0.0
+			_boss_drawn_entries.resize(1)
+	boss_bars = next_bars
+	if not boss_bars.is_empty():
+		var primary := boss_bars[0]
+		boss_kind = String(primary.get("kind", ""))
+		boss_value = float(primary.get("value", 0.0))
+		boss_struck_until = int(primary.get("struck_until", 0))
+		boss_pressure = float(primary.get("pressure", 0.0))
+		boss_open = bool(primary.get("open", false))
+		boss_net = float(primary.get("net", 0.0))
+		ward_caption = String(primary.get("ward_caption", ""))
+		_boss_drawn = boss_kind if boss_kind != "" else _boss_drawn
+		if _boss_drawn_entries.is_empty():
+			_boss_drawn_entries.append(primary.duplicate(true))
+		else:
+			_boss_drawn_entries[0] = primary.duplicate(true)
+		if boss_bars.size() >= 2:
+			if _boss_drawn_entries.size() < 2:
+				_boss_drawn_entries.append(boss_bars[1].duplicate(true))
+			else:
+				_boss_drawn_entries[1] = boss_bars[1].duplicate(true)
+	else:
+		boss_kind = ""
+		ward_caption = ""
+		boss_open = false
+		boss_net = 0.0
+
+
+## Instance id of the boss currently occupying the primary big bar (0 if none).
+func primary_boss_id() -> int:
+	return int(boss_bars[0].get("id", 0)) if not boss_bars.is_empty() else 0
+
+
+## Primary boss bar track rect in HUD logical units (just under the Blight tail).
+func primary_bar_rect() -> Rect2:
+	var view := size if size.x > 1.0 and size.y > 1.0 else Vector2(1280.0, 720.0)
+	var avail := maxf(BOSS_WIDTH_MIN, view.x - BOSS_SIDE_CLEAR * 2.0)
+	var w := minf(clampf(view.x * BOSS_WIDTH_FRAC, BOSS_WIDTH_MIN, BOSS_WIDTH_MAX), avail)
+	var x := (view.x - w) * 0.5
+	var y := top_room + BOSS_TOP_OFFSET + BOSS_PRIMARY_NAME_GAP
+	return Rect2(Vector2(x, y), Vector2(w, BOSS_PRIMARY_H))
+
+
+## Secondary (thin) boss bar track rect beneath the primary boss block.
+func secondary_bar_rect(primary_bottom: float) -> Rect2:
+	var view := size if size.x > 1.0 and size.y > 1.0 else Vector2(1280.0, 720.0)
+	var pri := primary_bar_rect()
+	var w := maxf(BOSS_WIDTH_MIN * 0.72, pri.size.x * BOSS_SECONDARY_FRAC)
+	var x := (view.x - w) * 0.5
+	var y := primary_bottom + BOSS_STACK_GAP + BOSS_SECONDARY_NAME_GAP
+	return Rect2(Vector2(x, y), Vector2(w, BOSS_SECONDARY_H))
+
+
+func _slot_bottom(slot_idx: int, bar_rect: Rect2, entry: Dictionary) -> float:
+	var raw_thresholds: Variant = entry.get("thresholds", [])
+	var cuts_in: Array = raw_thresholds if raw_thresholds is Array else []
+	var state := layer_state(float(entry.get("value", 0.0)), cuts_in)
+	var below := int(state["below"])
+	var step := BOSS_PRIMARY_LAYER_STEP if slot_idx == 0 else BOSS_SECONDARY_LAYER_STEP
+	var edge_rim := BOSS_PRIMARY_RIM if slot_idx == 0 else BOSS_SECONDARY_RIM
+	var stack_bottom := bar_rect.end.y + float(below) * step + edge_rim + 1.5
+	var cap := String(entry.get("ward_caption", ""))
+	if cap != "":
+		var ward_px := BOSS_PRIMARY_WARD_SIZE if slot_idx == 0 else BOSS_SECONDARY_WARD_SIZE
+		return stack_bottom + float(ward_px) + 8.0
+	return stack_bottom
+
+
+## Bounding rect covering all visible top-centre boss bars (empty if none visible).
+func boss_bar_bounds() -> Rect2:
+	if _slot_alphas[0] <= 0.0 or _boss_drawn_entries.is_empty():
+		return Rect2()
+	var pri := primary_bar_rect()
+	var top_y := top_room + BOSS_TOP_OFFSET
+	var bottom_y := _slot_bottom(0, pri, _boss_drawn_entries[0])
+	if _slot_alphas[1] > 0.0 and _boss_drawn_entries.size() >= 2:
+		var sec := secondary_bar_rect(bottom_y)
+		bottom_y = _slot_bottom(1, sec, _boss_drawn_entries[1])
+	var left_pad := 52.0
+	return Rect2(Vector2(pri.position.x - left_pad, top_y), Vector2(pri.size.x + left_pad + 12.0, bottom_y - top_y))
+
+
 ## Where a flying payout of `kind` lands, in this control's space.
 func count_target(kind: String) -> Vector2:
 	return _row_at(kind) + Vector2(14, 16) * UNIT
@@ -142,7 +318,9 @@ func count_target(kind: String) -> Vector2:
 
 func bottom_of_top() -> float:
 	# The health mark stands there too, and Blight's tail along the top.
-	return (112.0 if _boss_alpha > 0.0 or mark != null else 24.0) * UNIT + top_room
+	var base := (112.0 if _boss_alpha > 0.0 or mark != null else 24.0) * UNIT + top_room
+	var box := boss_bar_bounds()
+	return maxf(base, box.end.y + 6.0) if box.has_area() else base
 
 
 func _process(delta: float) -> void:
@@ -157,6 +335,8 @@ func _process(delta: float) -> void:
 	_bell_pop = maxf(0.0, _bell_pop - delta * 3.0)
 	_ribs_pop = maxf(0.0, _ribs_pop - delta * 3.5)
 	_boss_pop = maxf(0.0, _boss_pop - delta * 2.5)
+	for bid: Variant in _boss_pops.keys():
+		_boss_pops[bid] = maxf(0.0, float(_boss_pops[bid]) - delta * 2.5)
 	if mark != null:
 		mark.health = health
 		mark.max_health = max_health
@@ -173,7 +353,10 @@ func _process(delta: float) -> void:
 		_ribs_left = maxf(0.0, _ribs_left - delta)
 	if boss_kind != "":
 		_boss_drawn = boss_kind
-	_boss_alpha = move_toward(_boss_alpha, 1.0 if boss_kind != "" else 0.0, delta / FADE)
+	for slot_idx in BOSS_MAX_BARS:
+		var want := 1.0 if slot_idx < boss_bars.size() else 0.0
+		_slot_alphas[slot_idx] = move_toward(_slot_alphas[slot_idx], want, delta / FADE)
+	_boss_alpha = _slot_alphas[0]
 	var camera := get_viewport().get_camera_3d()
 	var drawing := floori(Time.get_ticks_msec() * 0.024)
 	if camera == null or camera.size < 55.0 or drawing != _last_drawing:
@@ -200,52 +383,140 @@ func _fade(left: float) -> Color:
 
 # ------------------------------------------------------------------ top centre
 func _draw_boss() -> void:
-	if _boss_alpha <= 0.0:
+	if _slot_alphas[0] <= 0.0 or _boss_drawn_entries.is_empty():
 		return
-	var tint := Color(1, 1, 1, _boss_alpha)
-	var head := HEAD * _pop(_boss_pop, 0.22)
-	var w := 31.0 * HEAD
-	var track := 190.0 * UNIT
-	var gap := 18.0 * UNIT
-	var at := Vector2((size.x - w - gap - track) * 0.5, 34.0 * UNIT + top_room)
-	var face := at - Vector2(31, 35) * (head - HEAD) * 0.5
-	if boss_open and not UiKit.reduce_motion() and fmod(_t, 0.5) < 0.25:
-		face.x += 1.5
-	var struck := boss_struck_until > Time.get_ticks_msec()
-	Woodcut.draw(self, _boss_drawn, face, head, tint.lerp(Color(Woodcut.RED_COLOR, _boss_alpha), 0.32) if struck else tint)
-	# The bubo swells as the swarm presses on him, and stands open when he breaks.
-	var b := HEAD * (0.8 + 1.0 * (1.0 if boss_open else clampf(boss_pressure, 0.0, 1.0)))
-	var neck: Vector2 = face + {"catcher": Vector2(17, 24), "doctor": Vector2(20, 30)}.get(_boss_drawn, Vector2(22, 24)) * head
-	Woodcut.draw(self, "bubo", neck - Vector2(3, 3) * b, b, tint)
-	# The Infection gauge: a cut slot that fills in the enemy's ink.
-	var g0 := at + Vector2(w + gap, 40.0 * UNIT)
-	var th := 10.0 * UNIT
-	_bar(g0, track, th, clampf(boss_value / 100.0, 0.0, 1.0), _boss_alpha, struck)
-	if ward_caption != "":
-		preload("res://scripts/modes/endless/bosses/ward.gd").draw_bar(self, g0, track, th, tint)
-	if boss_net < -0.05 and not boss_open and boss_value > 0.5:
-		# Cleanse: bone nicks crawl back along the fill.
-		var fill := track * clampf(boss_value / 100.0, 0.0, 1.0)
-		for i in 3:
-			var x := fill - fmod(floorf(_t * 12.0) * 1.5 + i * 9.0, 27.0) * UNIT * 1.4
-			if x > 4.0 * UNIT:
-				draw_line(g0 + Vector2(x, 2.0 * UNIT), g0 + Vector2(x - 3.0 * UNIT, th - 2.0 * UNIT), Color(Woodcut.BONE_COLOR, _boss_alpha), 1.6, true)
+	var pri_entry := _boss_drawn_entries[0]
+	var pri_rect := primary_bar_rect()
+	var pri_bottom := _draw_boss_slot(0, pri_rect, top_room + BOSS_TOP_OFFSET, pri_entry, _slot_alphas[0])
+	if _slot_alphas[1] > 0.0 and _boss_drawn_entries.size() >= 2:
+		var sec_entry := _boss_drawn_entries[1]
+		var sec_rect := secondary_bar_rect(pri_bottom)
+		_draw_boss_slot(1, sec_rect, pri_bottom + BOSS_STACK_GAP, sec_entry, _slot_alphas[1])
 
 
-## A hand-cut gauge: bone rim, ink frame, bone slot, filled in the enemy's ink.
-func _bar(at: Vector2, w: float, h: float, share: float, alpha: float, struck: bool) -> void:
-	var rim := 2.3
-	var inset := 1.6
-	# The gauge is his, so it fills in his ink; a blow flashes the slot in it.
+func _draw_boss_slot(slot_idx: int, bar_rect: Rect2, block_top: float, entry: Dictionary, alpha: float) -> float:
+	var is_primary := slot_idx == 0
+	var tint := Color(1, 1, 1, alpha)
+	var font := UiKit.display_font()
+	var name_px := BOSS_PRIMARY_NAME_SIZE if is_primary else BOSS_SECONDARY_NAME_SIZE
+	var name_ascent := BOSS_PRIMARY_NAME_ASCENT if is_primary else BOSS_SECONDARY_NAME_ASCENT
+	var layer_step := BOSS_PRIMARY_LAYER_STEP if is_primary else BOSS_SECONDARY_LAYER_STEP
+	var layer_inset := BOSS_PRIMARY_LAYER_INSET if is_primary else BOSS_SECONDARY_LAYER_INSET
+	var edge_rim := BOSS_PRIMARY_RIM if is_primary else BOSS_SECONDARY_RIM
+	var inset := BOSS_PRIMARY_INSET if is_primary else BOSS_SECONDARY_INSET
+	var ward_px := BOSS_PRIMARY_WARD_SIZE if is_primary else BOSS_SECONDARY_WARD_SIZE
+	var emblem_base := BOSS_PRIMARY_EMBLEM if is_primary else BOSS_SECONDARY_EMBLEM
+
+	var boss_name := String(entry.get("title", ""))
+	if boss_name != "":
+		var name_outline := maxi(5, roundi(float(name_px) * 0.34))
+		var name_pos := Vector2(bar_rect.position.x, block_top + name_ascent)
+		draw_string_outline(font, name_pos, boss_name, HORIZONTAL_ALIGNMENT_CENTER, bar_rect.size.x, name_px, name_outline, Color(Woodcut.BONE_COLOR, alpha))
+		draw_string(font, name_pos, boss_name, HORIZONTAL_ALIGNMENT_CENTER, bar_rect.size.x, name_px, Color(Woodcut.INK_COLOR, alpha))
+
+	var raw_thresholds: Variant = entry.get("thresholds", [])
+	var cuts_in: Array = raw_thresholds if raw_thresholds is Array else []
+	var state := layer_state(float(entry.get("value", 0.0)), cuts_in)
+	var share := float(state["share"])
+	var below := int(state["below"])
+	var struck_now := int(entry.get("struck_until", 0)) > Time.get_ticks_msec()
+	var is_open := bool(entry.get("open", false))
+	var net := float(entry.get("net", 0.0))
+
+	_draw_layered_bar(
+		bar_rect.position,
+		bar_rect.size.x,
+		bar_rect.size.y,
+		share,
+		below,
+		layer_step,
+		layer_inset,
+		edge_rim,
+		inset,
+		alpha,
+		struck_now,
+		net,
+		is_open,
+	)
+
+	# Existing woodcut head emblem on the left end of the bar (when one exists for this kind).
+	var stamp_key := String(entry.get("kind", ""))
+	if stamp_key != "" and Woodcut.STAMPS.has(stamp_key):
+		var bid := int(entry.get("id", 0))
+		var pop_val := float(_boss_pops.get(bid, _boss_pop if is_primary else 0.0))
+		var s := emblem_base * _pop(pop_val, 0.18)
+		var box_sz := Woodcut.size(stamp_key)
+		var head_pos := Vector2(
+			bar_rect.position.x - box_sz.x * emblem_base - (12.0 if is_primary else 8.0),
+			bar_rect.position.y + bar_rect.size.y * 0.5 - box_sz.y * emblem_base * 0.54,
+		) - box_sz * (s - emblem_base) * 0.5
+		if is_open and not UiKit.reduce_motion() and fmod(_t, 0.5) < 0.25:
+			head_pos.x += 1.5
+		Woodcut.draw(self, stamp_key, head_pos, s, tint)
+
+	var stack_bottom := bar_rect.end.y + float(below) * layer_step + edge_rim + 1.5
+	var cap := String(entry.get("ward_caption", ""))
+	var is_warded := bool(entry.get("ward_active", false)) or cap != ""
+	if is_warded:
+		if _ward_script == null:
+			_ward_script = load("res://scripts/modes/endless/bosses/ward.gd") as GDScript
+		_ward_script.call("draw_bar", self, bar_rect.position, bar_rect.size.x, bar_rect.size.y, tint, cap, stack_bottom + float(ward_px) + 2.0, ward_px)
+		if cap != "":
+			return stack_bottom + float(ward_px) + 8.0
+	return stack_bottom
+
+
+## Hand-cut draining boss bar: stacked remaining layers step down behind the
+## active bar in deeper enemy ink; the active layer empties right-to-left over a
+## dark ink trough as Infection rises, flashing bone on a hit.
+func _draw_layered_bar(
+	at: Vector2,
+	w: float,
+	h: float,
+	share: float,
+	below: int,
+	layer_step: float,
+	layer_inset: float,
+	edge_rim: float,
+	inset: float,
+	alpha: float,
+	struck_now: bool,
+	net: float,
+	is_open: bool,
+) -> void:
+	var deep_ink := EnemyInk.mark()
+	for k in range(below, 0, -1):
+		var off_x := float(k) * layer_inset
+		var lw := maxf(24.0, w - off_x * 2.0)
+		var lat := Vector2(at.x + off_x, at.y + float(k) * layer_step)
+		if EnemyInk.on:
+			_quad(lat - Vector2.ONE * edge_rim * 1.4, lw + edge_rim * 2.8, h + edge_rim * 2.8, Color(Woodcut.INK_COLOR, alpha))
+		_quad(lat - Vector2.ONE * (edge_rim * 0.75), lw + edge_rim * 1.5, h + edge_rim * 1.5, Color(Woodcut.BONE_COLOR, alpha))
+		_quad(lat, lw, h, Color(Woodcut.INK_COLOR, alpha))
+		_quad(lat + Vector2.ONE * inset, maxf(2.0, lw - inset * 2.0), maxf(2.0, h - inset * 2.0), Color(deep_ink, alpha))
+
 	var his := EnemyInk.bright()
 	if EnemyInk.on:
-		_quad(at - Vector2.ONE * rim * 1.8, w + rim * 3.6, h + rim * 3.6, Color(Woodcut.INK_COLOR, alpha))
-	_quad(at - Vector2.ONE * rim, w + rim * 2.0, h + rim * 2.0, Color(Woodcut.BONE_COLOR, alpha))
+		_quad(at - Vector2.ONE * edge_rim * 1.65, w + edge_rim * 3.3, h + edge_rim * 3.3, Color(Woodcut.INK_COLOR, alpha))
+	_quad(at - Vector2.ONE * edge_rim, w + edge_rim * 2.0, h + edge_rim * 2.0, Color(Woodcut.BONE_COLOR, alpha))
 	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
-	if share < 1.0:
-		_quad(at + Vector2.ONE * inset, w - inset * 2.0, h - inset * 2.0, Color(his if struck else Woodcut.BONE_COLOR, alpha))
-	if share > 0.0:
-		_quad(at + Vector2.ONE * inset, maxf(3.0, (w - inset * 2.0) * share), h - inset * 2.0, Color(Woodcut.BONE_COLOR if struck else his, alpha))
+	var inner_w := maxf(0.0, w - inset * 2.0)
+	var inner_h := maxf(2.0, h - inset * 2.0)
+	if share > 0.0001 and inner_w > 0.0:
+		var fill_w := maxf(3.0, inner_w * clampf(share, 0.0, 1.0))
+		_quad(at + Vector2.ONE * inset, fill_w, inner_h, Color(Woodcut.BONE_COLOR if struck_now else his, alpha))
+		if net < -0.05 and not is_open and share < 0.995:
+			# Cleanse: bone nicks crawl along the fill while the boss recovers.
+			for i in 3:
+				var nx := fill_w - fmod(floorf(_t * 12.0) * 1.5 + float(i) * 9.0, 27.0) * UNIT * 1.4
+				if nx > 4.0 * UNIT:
+					draw_line(
+						at + Vector2(inset + nx, inset + 1.5),
+						at + Vector2(inset + nx - 3.0 * UNIT, h - inset - 1.5),
+						Color(Woodcut.BONE_COLOR, alpha),
+						1.6,
+						true,
+					)
 
 
 ## A strip with a bowed edge and a slanted end, so it never looks ruled.

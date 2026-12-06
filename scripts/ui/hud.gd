@@ -23,6 +23,7 @@ extends CanvasLayer
 
 const DropCard := preload("res://scripts/ui/hud_drop_card.gd")
 const SkillSlot := preload("res://scripts/ui/hud_skill_slot.gd")
+const Ward := preload("res://scripts/modes/endless/bosses/ward.gd")
 
 const NONE := "—"
 const MARGIN := 24.0
@@ -259,10 +260,12 @@ func _refresh_hint(delta: float) -> void:
 	_hint_panel.modulate.a = clampf(minf(_hint_left - 3.0, HINT_TIME + 3.0 - _hint_left) / 0.5, 0.0, 1.0)
 
 
-## Finds a new Exterminator (banner once each) and shows a living one.
+## Finds new bosses (banner once each outside Endless) and updates up to two
+## top-centre draining layered boss bars (Exterminators, Church foes, Area end
+## bosses; Journeymen keep their head bars only).
 func _refresh_boss() -> void:
 	for n: Node in get_tree().get_nodes_in_group("exterminator"):
-		if not n is Node3D:
+		if not n is Node3D or n.has_meta("journeyman"):
 			continue
 		var id := n.get_instance_id()
 		if not _bosses_seen.has(id):
@@ -272,25 +275,68 @@ func _refresh_boss() -> void:
 				show_banner(boss_title(_boss))
 		elif not _living(_boss) and _living(n):
 			_boss = n as Node3D
-	if not _round_over() and get_tree().has_group("raid_boss") and preload("res://scripts/modes/endless/bosses/ward.gd").show_bar(get_tree(), _marks):
+	if _round_over():
+		var empty_bars: Array[Dictionary] = []
+		_marks.set_boss_bars(empty_bars)
 		return
-	_marks.ward_caption = ""
-	var inf: Node = _boss.get_node_or_null("Infection") if is_instance_valid(_boss) else null
-	var final_blow := inf != null and int(inf.struck_until) > Time.get_ticks_msec()
-	if inf == null or _round_over() or (not _living(_boss) and not final_blow):
-		_marks.boss_kind = ""
-		return
-	_marks.boss_kind = _boss.dress_kind() if _boss.has_method("dress_kind") else "catcher"
-	_marks.boss_value = float(inf.get("value"))
-	_marks.boss_struck_until = inf.struck_until
-	_marks.boss_net = float(inf.call("net_rate")) if inf.has_method("net_rate") else 0.0
-	_marks.boss_pressure = float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
-	var open := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
-	if _boss.has_method("is_exposed"):
-		open = _boss.is_exposed()
-	if open and not _marks.boss_open:
-		_marks.boss_break()
-	_marks.boss_open = open
+	var current_id := _marks.primary_boss_id()
+	var entries: Array[Dictionary] = []
+	if get_tree().has_group("raid_boss"):
+		entries = Ward.collect_bars(get_tree(), current_id)
+	var seen_ids := {}
+	for entry: Dictionary in entries:
+		seen_ids[int(entry.get("id", 0))] = true
+	var now := Time.get_ticks_msec()
+	var lead_node := _lead as Node3D if _lead is Node3D and is_instance_valid(_lead) else null
+	for n: Node in get_tree().get_nodes_in_group("exterminator"):
+		if not n is Node3D or n.has_meta("journeyman"):
+			continue
+		var bid := n.get_instance_id()
+		if seen_ids.has(bid):
+			continue
+		var inf: Node = n.get_node_or_null("Infection")
+		if inf == null:
+			continue
+		var final_blow := int(inf.struck_until) > now
+		if not _living(n) and not final_blow:
+			continue
+		var dist := (n as Node3D).global_position.distance_to(lead_node.global_position) if lead_node != null else 0.0
+		var eff_dist := dist - (Ward.PRIMARY_HYSTERESIS if bid == current_id else 0.0)
+		var cuts: Array[float] = []
+		var raw_wards: Variant = inf.get("ward_at")
+		if raw_wards is Array:
+			cuts.assign(raw_wards)
+		var open := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
+		if n.has_method("is_exposed"):
+			open = bool(n.call("is_exposed"))
+		entries.append({
+			"id": bid,
+			"kind": String(n.call("dress_kind")) if n.has_method("dress_kind") else "catcher",
+			"title": boss_title(n),
+			"value": float(inf.get("value")),
+			"thresholds": cuts,
+			"ward_active": false,
+			"ward_caption": "",
+			"struck_until": int(inf.struck_until),
+			"pressure": float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0,
+			"open": open,
+			"net": float(inf.call("net_rate")) if inf.has_method("net_rate") else 0.0,
+			"_rank": 2,
+			"_dist": eff_dist,
+		})
+	if entries.size() > 1:
+		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var ra := int(a["_rank"])
+			var rb := int(b["_rank"])
+			if ra != rb:
+				return ra < rb
+			var da := float(a["_dist"])
+			var db := float(b["_dist"])
+			if not is_equal_approx(da, db):
+				return da < db
+			return int(a["id"]) < int(b["id"])
+		)
+	_marks.set_boss_bars(entries)
 
 
 func _living(b: Variant) -> bool:
@@ -517,6 +563,8 @@ func _parse_debug_args() -> void:
 			_debug_skill_slot()
 		elif arg == "--ui2-film":
 			_debug_ui2_film()
+		elif arg == "--boss-bar-film":
+			_debug_boss_bar_film()
 
 
 func _debug_results(reason: String) -> void:
@@ -615,11 +663,279 @@ func _debug_ui2_film() -> void:
 		_pause.call("close")
 
 
-func _debug_grab(tag: String) -> void:
+## Frames of the top-centre draining layered boss bar for every Exterminator,
+## the Archangel, and a two-boss stack (--boss-bar-film; review only). Saves
+## bossbar_<tag>.jpg into PLAAG_TEST_ROOT.
+func _debug_boss_bar_film() -> void:
+	await get_tree().create_timer(1.2, true, false, true).timeout
+	var scene := get_tree().current_scene
+	if scene == null or scene.get("director") == null:
+		push_error("BOSS_BAR_FILM requires the Endless round scene")
+		get_tree().quit(2)
+		return
+	_hint_done = true
+	_hint_panel.visible = false
+	_card.visible = false
+	_banner.visible = false
+	var settings := UiKit.settings()
+	if settings != null:
+		settings.set("boss_announcements", false)
+	scene._rat.god_mode = true
+	scene.next_hand = INF
+	scene.quiet_until = INF
+	scene.rites.paused = true
+	scene.church.next = scene.church.HOURS.size()
+	scene._spawner._next_hunt = INF
+	scene.escort_at = INF
+	var ok := true
+	var frames := 0
+	var notes := PackedStringArray()
+
+	for kind: String in ["catcher", "doctor", "executioner", "piper"]:
+		var boss: Node3D = scene.call_hunter(kind)
+		if boss == null:
+			ok = false
+			notes.append("FAIL:spawn_" + kind)
+			continue
+		var spot: Vector2 = scene._colony.nav.resolve_xy(Vector2(scene._rat.position.x + 5.5, scene._rat.position.z - 2.0))
+		boss.global_position = Vector3(spot.x, 0.0, spot.y)
+		boss.set("has_arrived", true)
+		if "dogs" in boss:
+			for dog: Node3D in boss.dogs:
+				if is_instance_valid(dog):
+					dog.global_position = boss.global_position + Vector3(1.5, 0.0, 0.5)
+		var res := await _boss_film_sequence(scene, boss, kind)
+		ok = ok and bool(res["ok"])
+		frames += int(res["frames"])
+		notes.append_array(res["notes"] as PackedStringArray)
+		_boss_film_remove(scene, boss, "")
+		await _boss_film_settle(3)
+
+	scene.church.spawn("archangel")
+	_boss_film_quiet(scene)
+	var angel: Node3D = scene.church.active.get("archangel") as Node3D
+	if angel == null:
+		ok = false
+		notes.append("FAIL:spawn_archangel")
+	else:
+		var aspot: Vector2 = scene._colony.nav.resolve_xy(Vector2(scene._rat.position.x + 4.5, scene._rat.position.z - 4.0))
+		angel.position = Vector3(aspot.x, 0.0, aspot.y)
+		angel.set("base_at", angel.position)
+		angel.set("state", angel.get("IDLE"))
+		angel.set("left", 99.0)
+		angel.set("hover", 2.0)
+		angel.set("want_hover", 2.0)
+		angel.set("_announced", true)
+		var blaze_patch: Variant = angel.get("blaze")
+		if blaze_patch != null:
+			blaze_patch.call("close")
+			angel.set("blaze", null)
+		var ares := await _boss_film_sequence(scene, angel, "archangel")
+		ok = ok and bool(ares["ok"])
+		frames += int(ares["frames"])
+		notes.append_array(ares["notes"] as PackedStringArray)
+		_boss_film_remove(scene, angel, "archangel")
+		await _boss_film_settle(3)
+
+	# Two bosses at once: nearest gets the big bar; the further gets a thinner one beneath.
+	var near_boss: Node3D = scene.call_hunter("catcher")
+	var far_boss: Node3D = scene.call_hunter("executioner")
+	if near_boss != null and far_boss != null:
+		var near_spot: Vector2 = scene._colony.nav.resolve_xy(Vector2(scene._rat.position.x + 3.2, scene._rat.position.z - 1.2))
+		var far_spot: Vector2 = scene._colony.nav.resolve_xy(Vector2(scene._rat.position.x - 14.0, scene._rat.position.z - 4.0))
+		near_boss.global_position = Vector3(near_spot.x, 0.0, near_spot.y)
+		far_boss.global_position = Vector3(far_spot.x, 0.0, far_spot.y)
+		near_boss.set("has_arrived", true)
+		far_boss.set("has_arrived", true)
+		if "dogs" in near_boss:
+			for dog: Node3D in near_boss.dogs:
+				if is_instance_valid(dog):
+					dog.global_position = near_boss.global_position + Vector3(1.4, 0.0, 0.4)
+		_boss_film_freeze(near_boss.raid.meter)
+		_boss_film_freeze(far_boss.raid.meter)
+		near_boss.raid.meter._phase = 0
+		near_boss.raid.meter.ward_left = 0.0
+		near_boss.raid.meter._set_value(22.0)
+		far_boss.raid.meter._phase = 1
+		far_boss.raid.meter.ward_left = 0.0
+		far_boss.raid.meter._set_value(56.0)
+		_boss_film_quiet(scene)
+		await get_tree().create_timer(0.55, true, false, true).timeout
+		near_boss.global_position = Vector3(near_spot.x, 0.0, near_spot.y)
+		far_boss.global_position = Vector3(far_spot.x, 0.0, far_spot.y)
+		_boss_film_quiet(scene)
+		_refresh_boss()
+		await _boss_film_settle(4)
+		var two_ok := _marks.boss_bars.size() == 2 and String(_marks.boss_bars[0]["kind"]) == "catcher" and String(_marks.boss_bars[1]["kind"]) == "executioner"
+		ok = ok and two_ok
+		notes.append("two_bosses" if two_ok else "FAIL:two_bosses")
+		await _debug_grab("two_bosses", "bossbar")
+		frames += 1
+		# Active Ward on the further boss promotes it to the primary big bar.
+		far_boss.raid.start_at(1)
+		_boss_film_quiet(scene)
+		_refresh_boss()
+		await _boss_film_settle(4)
+		var ward_promo_ok := _marks.boss_bars.size() == 2 and String(_marks.boss_bars[0]["kind"]) == "executioner" and _marks.ward_caption != ""
+		ok = ok and ward_promo_ok
+		notes.append("two_bosses_ward" if ward_promo_ok else "FAIL:two_bosses_ward")
+		await _debug_grab("two_bosses_ward", "bossbar")
+		frames += 1
+		_boss_film_remove(scene, near_boss, "")
+		_boss_film_remove(scene, far_boss, "")
+		await _boss_film_settle(3)
+	else:
+		ok = false
+		notes.append("FAIL:spawn_two_bosses")
+
+	# Journeyman exclusion: head bar only, never on the top HUD boss bar.
+	if scene.get("vigil") != null and scene.vigil.has_method("bring_journeyman"):
+		var jm: Node3D = scene.vigil.bring_journeyman(scene._rat.position + Vector3(5.0, 0.0, 0.0), true, "catcher")
+		_refresh_boss()
+		await _boss_film_settle(3)
+		var jm_ok := _marks.boss_bars.is_empty()
+		ok = ok and jm_ok
+		notes.append("journeyman_excluded" if jm_ok else "FAIL:journeyman_excluded")
+		if is_instance_valid(jm):
+			jm.queue_free()
+
+	print("BOSS_BAR_FILM ok=%s frames=%d %s" % [ok, frames, " ".join(notes)])
+	get_tree().quit(0 if ok else 1)
+
+
+func _boss_film_sequence(scene: Node, boss: Node3D, kind: String) -> Dictionary:
+	var ok := true
+	var frames := 0
+	var notes := PackedStringArray()
+	var ward: Node = boss.get("raid") as Node
+	var inf: InfectionComponent = ward.get("meter") as InfectionComponent
+	_boss_film_freeze(inf)
+	_boss_film_quiet(scene)
+	await get_tree().create_timer(0.55, true, false, true).timeout
+	_boss_film_quiet(scene)
+
+	# Layer 1 (0..40% Infection): 16% -> 60% remaining, 2 layers below.
+	inf._phase = 0
+	inf.ward_left = 0.0
+	inf._set_value(16.0)
+	_refresh_boss()
+	await _boss_film_settle(4)
+	var st1 := HudMarks.layer_state(inf.value, inf.ward_at)
+	var ok1 := _marks.boss_bars.size() == 1 and int(st1["below"]) == 2 and String(_marks.boss_bars[0]["title"]) != ""
+	ok = ok and ok1
+	if not ok1:
+		notes.append("FAIL:%s_layer1" % kind)
+	await _debug_grab("%s_layer1" % kind, "bossbar")
+	frames += 1
+
+	# Ward 1 (40% Infection): next layer shown beneath, sealed with Ward caption.
+	ward.start_at(1)
+	_boss_film_quiet(scene)
+	if int(Ward.STEPS.get(kind, 1)) > 1:
+		ward.steps = 1
+	_refresh_boss()
+	await _boss_film_settle(4)
+	var okw := bool(ward.active) and _marks.ward_caption != ""
+	ok = ok and okw
+	if not okw:
+		notes.append("FAIL:%s_ward1" % kind)
+	await _debug_grab("%s_ward1" % kind, "bossbar")
+	frames += 1
+
+	# Layer 2 (40..75% Infection): 58% -> ~49% remaining, 1 layer below.
+	if ward.cast != null:
+		ward.cast.close()
+		ward.cast = null
+	if ward.active:
+		ward._break_ward()
+	ward.exhausted = 0.0
+	inf._phase = 1
+	inf.ward_left = 0.0
+	inf._set_value(58.0)
+	_refresh_boss()
+	await _boss_film_settle(4)
+	var st2 := HudMarks.layer_state(inf.value, inf.ward_at)
+	var ok2 := int(st2["below"]) == 1 and _marks.ward_caption == ""
+	ok = ok and ok2
+	if not ok2:
+		notes.append("FAIL:%s_layer2" % kind)
+	await _debug_grab("%s_layer2" % kind, "bossbar")
+	frames += 1
+
+	# Layer 3 (75..100% Infection): 88% -> 48% remaining, 0 layers below.
+	inf._phase = 2
+	inf.ward_left = 0.0
+	inf._set_value(88.0)
+	_refresh_boss()
+	await _boss_film_settle(4)
+	var st3 := HudMarks.layer_state(inf.value, inf.ward_at)
+	var ok3 := int(st3["below"]) == 0
+	ok = ok and ok3
+	if not ok3:
+		notes.append("FAIL:%s_layer3" % kind)
+	await _debug_grab("%s_layer3" % kind, "bossbar")
+	frames += 1
+
+	if ok:
+		notes.append(kind + ":ok")
+	return {"ok": ok, "frames": frames, "notes": notes}
+
+
+func _boss_film_freeze(inf: InfectionComponent) -> void:
+	inf.cleanse_rate = 0.0
+	inf.base_rate = 0.0
+	inf.bonus_rate = 0.0
+	inf.slow_rate = 0.0
+
+
+func _boss_film_quiet(scene: Node) -> void:
+	if scene.get("announce") != null:
+		scene.announce._due.clear()
+		if scene.announce.playing():
+			scene.announce._finish()
+	if scene.get("church") != null and scene.church.page != null:
+		scene.church.page._due.clear()
+		if scene.church.page.visible:
+			scene.church.page._dismiss()
+	if scene.get("plates") != null:
+		scene.plates._boss_t = -1.0
+	get_tree().paused = false
+
+
+func _boss_film_remove(scene: Node, boss: Node3D, church_kind: String) -> void:
+	if not is_instance_valid(boss):
+		return
+	var ward: Node = boss.get("raid") as Node
+	if ward != null and is_instance_valid(ward):
+		if ward.get("cast") != null:
+			ward.cast.close()
+			ward.cast = null
+		if bool(ward.get("active")):
+			ward.call("_break_ward")
+		if ward.is_in_group("raid_boss"):
+			ward.remove_from_group("raid_boss")
+	if church_kind != "":
+		scene.church.active.erase(church_kind)
+		if boss.has_method("hush"):
+			boss.call("hush")
+	if boss.is_in_group("exterminator"):
+		boss.remove_from_group("exterminator")
+	boss.queue_free()
+	_refresh_boss()
+
+
+func _boss_film_settle(count := 3) -> void:
+	for _i in count:
+		await get_tree().process_frame
+
+
+func _debug_grab(tag: String, prefix := "ui2") -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await RenderingServer.frame_post_draw
 	var root := OS.get_environment("PLAAG_TEST_ROOT")
 	if root != "":
-		get_viewport().get_texture().get_image().save_jpg(root.path_join("ui2_%s.jpg" % tag), 0.92)
+		get_viewport().get_texture().get_image().save_jpg(root.path_join("%s_%s.jpg" % [prefix, tag]), 0.92)
 
 
 # ---------------------------------------------------------------------- building

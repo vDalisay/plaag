@@ -6,6 +6,9 @@ const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const THRESHOLDS: Array[float] = [40.0, 75.0]
 const STEPS := {"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3, "bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2}
+const Titles := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
+## Distance lead (m) kept by the current primary boss so two nearby bosses do not flicker-swap bars.
+const PRIMARY_HYSTERESIS := 2.5
 var game: Node
 var foe: Node3D
 var kind: String
@@ -56,55 +59,113 @@ static func aim_surge(colony: Colony) -> void:
 		colony.surge_targets.push_front(nearest)
 
 
-static func draw_bar(marks: Control, at: Vector2, width: float, height: float, tint: Color) -> void:
+static func boss_title(actor: Node, id: String) -> String:
+	return Titles.of(actor, id)
+
+
+static func caption_of(ward: Node) -> String:
+	if not ward.active:
+		return ""
+	var words := {
+		"catcher": "Gnaw bait",
+		"doctor": "Strike patients",
+		"executioner": "Axe",
+		"piper": "Silent lanes",
+		"bell": "Tolls",
+		"inquisitor": "Crosses",
+		"reliquary": "Bearers",
+		"archangel": "Choir" if ward.steps == 2 else "Great casts",
+	}
+	var progress: int = ward.steps
+	var goal: int = int(STEPS.get(ward.kind, 1))
+	if ward.kind == "archangel" and ward.steps == 2:
+		goal = 3
+		progress = 3 - ward.targets.size()
+	return "%s  %d/%d" % [String(words.get(ward.kind, "Ward")), progress, goal]
+
+
+static func draw_bar(marks: Control, at: Vector2, width: float, height: float, tint: Color, caption := "", caption_y := -1.0, font_size := 0) -> void:
 	var unit: float = marks.UNIT
-	for i in 5:
-		var middle := at + Vector2(width * (i + 0.5) / 5.0, height * 0.5)
+	var count := maxi(5, roundi(width / 72.0))
+	var tally_s := clampf(height / 10.0, 0.85, 1.35) * unit
+	for i in count:
+		var middle := at + Vector2(width * (i + 0.5) / float(count), height * 0.5)
 		for tilt: float in [0.75, -0.75]:
 			marks.draw_set_transform(middle, tilt)
-			Woodcut.draw(marks, "tally", Vector2(-2, -6) * unit, unit, tint)
+			Woodcut.draw(marks, "tally", Vector2(-2, -6) * tally_s, tally_s, tint)
 	marks.draw_set_transform(Vector2.ZERO)
-	var baseline := at + Vector2(0, 32 * unit)
-	var size := roundi(20 * unit)
+	var text := caption if caption != "" else String(marks.get("ward_caption"))
+	if text == "":
+		return
+	var px: int = font_size if font_size > 0 else roundi(20.0 * unit)
+	var baseline := Vector2(at.x, caption_y if caption_y >= 0.0 else at.y + 32.0 * unit)
 	var font := UiKit.display_font()
-	marks.draw_string_outline(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, roundi(10 * unit), Woodcut.BONE_COLOR)
-	marks.draw_string(font, baseline, marks.ward_caption, HORIZONTAL_ALIGNMENT_CENTER, width, size, Woodcut.INK_COLOR)
+	var outline := maxi(5, roundi(float(px) * 0.42))
+	marks.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, width, px, outline, Color(Woodcut.BONE_COLOR, tint.a))
+	marks.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, width, px, Color(Woodcut.INK_COLOR, tint.a))
+
+
+## Collects every living (or final-blow) boss with a Ward, skipping Journeymen,
+## ordered with the primary big-bar boss first: active Ward > Archangel > nearest
+## to the Lead Rat (with PRIMARY_HYSTERESIS on `current_primary_id`).
+static func collect_bars(tree: SceneTree, current_primary_id := 0) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var now := Time.get_ticks_msec()
+	for ward: Node in tree.get_nodes_in_group("raid_boss"):
+		# A Ward's meter or foe is freed a frame before the Ward leaves the group.
+		if not is_instance_valid(ward.meter) or not is_instance_valid(ward.foe):
+			continue
+		if ward.foe.has_meta("journeyman"):
+			continue
+		var final_blow := int(ward.meter.struck_until) > now
+		if ward.meter.is_dead() and not final_blow:
+			continue
+		var dist := 0.0
+		if is_instance_valid(ward.game) and is_instance_valid(ward.game._rat):
+			dist = ward.foe.global_position.distance_to(ward.game._rat.global_position)
+		var foe_id: int = ward.foe.get_instance_id()
+		var eff_dist := dist - (PRIMARY_HYSTERESIS if foe_id == current_primary_id else 0.0)
+		var rank := 0 if ward.active else (1 if ward.kind == "archangel" else 2)
+		var raw: float = maxf(0.0, float(ward.meter._raw))
+		var cuts: Array[float] = []
+		cuts.assign(ward.meter.ward_at)
+		var open: bool = not ward.active and (ward.exhausted > 0.0 or (ward.foe.is_exposed() if ward.foe.has_method("is_exposed") else ward.foe.raid_open()))
+		var net: float = float(ward.meter.call("net_rate")) if ward.meter.has_method("net_rate") else 0.0
+		entries.append({
+			"id": foe_id,
+			"kind": "bell_roch" if ward.kind == "bell" else String(ward.kind),
+			"title": boss_title(ward.foe, String(ward.kind)),
+			"value": float(ward.meter.value),
+			"thresholds": cuts,
+			"ward_active": bool(ward.active),
+			"ward_caption": caption_of(ward),
+			"struck_until": int(ward.meter.struck_until),
+			"pressure": raw / maxf(0.001, raw + float(ward.resistance)),
+			"open": open,
+			"net": net,
+			"_rank": rank,
+			"_dist": eff_dist,
+		})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ra := int(a["_rank"])
+		var rb := int(b["_rank"])
+		if ra != rb:
+			return ra < rb
+		var da := float(a["_dist"])
+		var db := float(b["_dist"])
+		if not is_equal_approx(da, db):
+			return da < db
+		return int(a["id"]) < int(b["id"])
+	)
+	return entries
 
 
 static func show_bar(tree: SceneTree, marks: Control) -> bool:
-	var closest: Node = null
-	var best := INF
-	for ward: Node in tree.get_nodes_in_group("raid_boss"):
-		# A Ward's meter or foe is freed a frame before the Ward leaves the group.
-		if not is_instance_valid(ward.meter) or ward.meter.is_dead() or not is_instance_valid(ward.foe):
-			continue
-		var distance: float = ward.foe.global_position.distance_squared_to(ward.game._rat.position)
-		if ward.active:
-			distance -= 1000000.0
-		if distance < best:
-			best = distance
-			closest = ward
-	marks.ward_caption = ""
-	if not closest:
-		return false
-	marks.boss_kind = "bell_roch" if closest.kind == "bell" else closest.kind
-	marks.boss_value = closest.meter.value
-	marks.boss_net = 0.0
-	var raw: float = maxf(0.0, closest.meter._raw)
-	marks.boss_pressure = raw / (raw + closest.resistance)
-	var open: bool = not closest.active and (closest.exhausted > 0.0 or (closest.foe.is_exposed() if closest.foe.has_method("is_exposed") else closest.foe.raid_open()))
-	if open and not marks.boss_open:
-		marks.boss_break()
-	marks.boss_open = open
-	if closest.active:
-		var words := {"catcher": "Gnaw bait", "doctor": "Strike patients", "executioner": "Axe", "piper": "Silent lanes", "bell": "Tolls", "inquisitor": "Crosses", "reliquary": "Bearers", "archangel": "Choir" if closest.steps == 2 else "Great casts"}
-		var progress: int = closest.steps
-		var goal: int = STEPS[closest.kind]
-		if closest.kind == "archangel" and closest.steps == 2:
-			goal = 3
-			progress = 3 - closest.targets.size()
-		marks.ward_caption = "%s  %d/%d" % [words[closest.kind], progress, goal]
-	return true
+	var current_id := int(marks.call("primary_boss_id")) if marks.has_method("primary_boss_id") else 0
+	var entries := collect_bars(tree, current_id)
+	if marks.has_method("set_boss_bars"):
+		marks.call("set_boss_bars", entries)
+	return not entries.is_empty()
 
 
 func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent, hunt: int) -> void:
