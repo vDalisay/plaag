@@ -283,9 +283,10 @@ static func _lash(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 const KEYS := ["young0", "young1", "young2", "young3", "young4", "young5", "young6", "young7"]
 
 
-## How many of one drawing can be in the street at once: the whole herd might be.
+## How many of one drawing can be in the street at once: the whole herd might be,
+## with those climbing out of the Open Graves.
 static func slots(_key: String) -> int:
-	return 48
+	return 64
 
 
 ## One drawing's blocks. Any thread may cut them.
