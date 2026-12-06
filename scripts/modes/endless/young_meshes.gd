@@ -24,9 +24,10 @@ const EYE := Vector3(0.0, 0.55, 0.83)
 ## legs and hunched away at the top, where it breaks into ropes.
 const SPINE := [Vector3(0.0, 0.95, 0.02), Vector3(0.0, 1.15, 0.05), Vector3(0.03, 1.55, 0.07), Vector3(0.06, 2.00, 0.05), Vector3(0.04, 2.45, 0.0), Vector3(-0.04, 2.82, -0.06), Vector3(-0.12, 3.05, -0.12)]
 const GIRTH := [Vector2(0.22, 0.19), Vector2(0.52, 0.44), Vector2(0.64, 0.54), Vector2(0.66, 0.56), Vector2(0.58, 0.49), Vector2(0.44, 0.38), Vector2(0.17, 0.14)]
-## Mouths, as hers: [u, a, half width, how the slit lies]. The first is the great
-## one slashed across its belly; the second gnaws on its left flank.
-const MOUTHS := [[2.05, -0.15, 0.48, 0.85], [3.60, 1.20, 0.17, -1.30]]
+## Its mouth, as hers: [u, a, half width, how the slit lies], the one great maw
+## slashed across its belly. A second, small one high on its flank was cut away:
+## turned side on it read as an eye in a head.
+const MOUTH := [2.05, -0.15, 0.48, 0.85]
 ## The three ropes it lashes with, rooted at (u, a): two high off its left
 ## shoulder and back, one low off its right flank.
 const ROOTS := [[4.80, 1.50], [5.30, 2.60], [2.40, -1.80]]
@@ -45,26 +46,26 @@ const CUTS := [[5.80, -0.80, 4.80, -0.30, 0.050, 0.04], [5.20, -1.00, 4.10, -0.4
 
 ## What it stands like at each drawing: sway (+ to its left), bow (forward), heave
 ## (how it swells), rise (up on its legs), lean (how the whole of it rocks), open
-## (each mouth, shut to gaping), skirt (where the ropes it stands in swing), hoof
+## (its mouth, shut to gaping), skirt (where the ropes it stands in swing), hoof
 ## (its left and right hooves) and ropes (five points of each, from its root).
 const POSES := [
 	# 0 Lurch onto the left hoof: the heap thrown after it, a rope dragging.
 	{"sway": 0.14, "bow": 0.10, "heave": 1.0, "rise": -0.03, "lean": 0.10, "seed": 2.0,
-		"open": [0.75, 0.20], "skirt": Vector3(-0.06, 0.0, 0.02),
+		"open": 0.75, "skirt": Vector3(-0.06, 0.0, 0.02),
 		"hoof": [Vector3(0.46, 0.0, 0.26), Vector3(-0.36, 0.10, -0.20)],
 		"ropes": [[Vector3(0.35, 0.05, 0.10), Vector3(0.70, -0.10, 0.25), Vector3(0.95, -0.40, 0.30), Vector3(1.05, -0.75, 0.20), Vector3(1.25, -0.95, 0.35)],
 				[Vector3(0.15, 0.35, -0.25), Vector3(0.30, 0.70, -0.40), Vector3(0.20, 1.00, -0.45), Vector3(-0.05, 1.15, -0.35), Vector3(-0.15, 1.05, -0.15)],
 				[Vector3(-0.30, -0.30, 0.05), Vector3(-0.55, -0.65, 0.15), Vector3(-0.70, -1.05, 0.10), Vector3(-0.95, -1.40, 0.25), Vector3(-1.20, -1.52, 0.15)]]},
 	# 1 Up over the left hoof, the ropes gathering over its shoulder.
 	{"sway": 0.02, "bow": -0.04, "heave": 0.98, "rise": 0.05, "lean": 0.02, "seed": 6.0,
-		"open": [0.45, 0.50], "skirt": Vector3(0.02, 0.0, 0.0),
+		"open": 0.45, "skirt": Vector3(0.02, 0.0, 0.0),
 		"hoof": [Vector3(0.42, 0.0, 0.12), Vector3(-0.38, 0.03, 0.0)],
 		"ropes": [[Vector3(0.30, 0.30, 0.0), Vector3(0.45, 0.65, -0.10), Vector3(0.40, 0.95, -0.05), Vector3(0.20, 1.10, 0.10), Vector3(0.05, 1.05, 0.25)],
 				[Vector3(0.30, 0.05, -0.30), Vector3(0.65, -0.10, -0.45), Vector3(0.95, -0.35, -0.45), Vector3(1.10, -0.65, -0.35), Vector3(1.30, -0.80, -0.20)],
 				[Vector3(-0.35, -0.20, 0.10), Vector3(-0.65, -0.35, 0.25), Vector3(-0.85, -0.60, 0.30), Vector3(-0.85, -0.90, 0.25), Vector3(-1.00, -1.10, 0.40)]]},
 	# 2 Lurch onto the right hoof, the low rope thrown out right.
 	{"sway": -0.16, "bow": 0.12, "heave": 1.0, "rise": -0.03, "lean": -0.12, "seed": 11.0,
-		"open": [0.85, 0.15], "skirt": Vector3(0.07, 0.0, 0.02),
+		"open": 0.85, "skirt": Vector3(0.07, 0.0, 0.02),
 		"hoof": [Vector3(0.36, 0.08, -0.18), Vector3(-0.48, 0.0, 0.28)],
 		"ropes": [[Vector3(0.30, -0.15, 0.15), Vector3(0.50, -0.45, 0.30), Vector3(0.55, -0.80, 0.25), Vector3(0.45, -1.10, 0.35), Vector3(0.60, -1.35, 0.50)],
 				[Vector3(0.05, 0.35, -0.25), Vector3(-0.10, 0.70, -0.40), Vector3(-0.40, 0.90, -0.45), Vector3(-0.65, 0.90, -0.30), Vector3(-0.80, 0.75, -0.10)],
@@ -72,7 +73,7 @@ const POSES := [
 	# 3 Wound: bent back, one rope reared over it and hooked at the page, the others
 	# drawn back behind; the great mouth gapes.
 	{"sway": -0.06, "bow": -0.16, "heave": 0.96, "rise": 0.06, "lean": -0.06, "seed": 15.0,
-		"open": [1.0, 0.40], "skirt": Vector3(0.04, 0.0, -0.02),
+		"open": 1.0, "skirt": Vector3(0.04, 0.0, -0.02),
 		"hoof": [Vector3(0.44, 0.0, 0.10), Vector3(-0.44, 0.0, 0.14)],
 		"ropes": [[Vector3(0.25, 0.35, -0.05), Vector3(0.45, 0.75, -0.20), Vector3(0.40, 1.15, -0.25), Vector3(0.15, 1.40, -0.10), Vector3(-0.15, 1.35, 0.15)],
 				[Vector3(0.15, -0.05, -0.35), Vector3(0.30, -0.30, -0.65), Vector3(0.25, -0.65, -0.85), Vector3(0.0, -0.85, -0.85), Vector3(-0.20, -0.80, -0.65)],
@@ -80,14 +81,14 @@ const POSES := [
 	# 4 The lash, on one drawing: the ropes thrown down and across the street to its
 	# right, low and straight, the heap pitched the other way; the great mouth snaps.
 	{"sway": 0.12, "bow": 0.32, "heave": 1.05, "rise": -0.06, "lean": 0.18, "seed": 19.0,
-		"open": [0.12, 0.90], "skirt": Vector3(-0.12, 0.0, -0.06),
+		"open": 0.12, "skirt": Vector3(-0.12, 0.0, -0.06),
 		"hoof": [Vector3(0.52, 0.0, 0.30), Vector3(-0.36, 0.08, -0.10)],
 		"ropes": [[Vector3(0.25, -0.30, 0.45), Vector3(0.10, -0.85, 0.95), Vector3(-0.20, -1.40, 1.30), Vector3(-0.65, -1.85, 1.45), Vector3(-1.15, -2.20, 1.40)],
 				[Vector3(-0.05, -0.25, 0.45), Vector3(-0.30, -0.80, 0.90), Vector3(-0.70, -1.30, 1.20), Vector3(-1.15, -1.80, 1.30), Vector3(-1.60, -2.20, 1.25)],
 				[Vector3(-0.40, -0.15, 0.40), Vector3(-0.85, -0.50, 0.80), Vector3(-1.30, -0.85, 1.05), Vector3(-1.75, -1.15, 1.15), Vector3(-2.15, -1.40, 1.05)]]},
 	# 5 Past it: the ropes overshoot and lie curling on the stones; the mouth opens again.
 	{"sway": 0.16, "bow": 0.24, "heave": 1.03, "rise": -0.04, "lean": 0.15, "seed": 23.0,
-		"open": [0.80, 0.30], "skirt": Vector3(0.10, 0.0, 0.04),
+		"open": 0.80, "skirt": Vector3(0.10, 0.0, 0.04),
 		"hoof": [Vector3(0.54, 0.0, 0.30), Vector3(-0.30, 0.10, -0.14)],
 		"ropes": [[Vector3(0.20, -0.45, 0.55), Vector3(-0.10, -1.10, 0.95), Vector3(-0.50, -1.75, 1.10), Vector3(-0.90, -2.30, 0.95), Vector3(-1.10, -2.50, 0.55)],
 				[Vector3(-0.10, -0.50, 0.40), Vector3(-0.45, -1.15, 0.75), Vector3(-0.90, -1.80, 0.90), Vector3(-1.35, -2.40, 0.75), Vector3(-1.55, -2.68, 0.40)],
@@ -95,14 +96,14 @@ const POSES := [
 	# 6 Reared, in the ring: up on one hoof, the ropes flung up and out, the great
 	# mouth gaping at the sky.
 	{"sway": 0.04, "bow": -0.28, "heave": 0.95, "rise": 0.12, "lean": -0.04, "seed": 27.0,
-		"open": [1.0, 0.80], "skirt": Vector3(0.0, 0.0, -0.04),
+		"open": 1.0, "skirt": Vector3(0.0, 0.0, -0.04),
 		"hoof": [Vector3(0.44, 0.0, 0.04), Vector3(-0.40, 0.22, 0.24)],
 		"ropes": [[Vector3(0.40, 0.25, 0.15), Vector3(0.80, 0.55, 0.20), Vector3(1.05, 0.95, 0.25), Vector3(1.10, 1.35, 0.40), Vector3(0.90, 1.60, 0.55)],
 				[Vector3(0.30, 0.15, -0.35), Vector3(0.60, 0.20, -0.70), Vector3(0.85, 0.0, -0.95), Vector3(1.00, -0.30, -1.05), Vector3(1.20, -0.45, -0.95)],
 				[Vector3(-0.45, 0.20, 0.10), Vector3(-0.85, 0.45, 0.15), Vector3(-1.20, 0.60, 0.25), Vector3(-1.50, 0.60, 0.40), Vector3(-1.70, 0.45, 0.55)]]},
 	# 7 Stamped, in the ring: down on both hooves, squat, the ropes slammed out on the stones.
 	{"sway": -0.04, "bow": 0.12, "heave": 1.08, "rise": -0.08, "lean": 0.0, "seed": 31.0,
-		"open": [0.35, 0.40], "skirt": Vector3(0.0, 0.0, 0.06),
+		"open": 0.35, "skirt": Vector3(0.0, 0.0, 0.06),
 		"hoof": [Vector3(0.56, 0.0, 0.18), Vector3(-0.54, 0.0, 0.16)],
 		"ropes": [[Vector3(0.45, -0.40, 0.25), Vector3(0.90, -1.05, 0.45), Vector3(1.30, -1.70, 0.65), Vector3(1.55, -2.30, 0.75), Vector3(1.70, -2.56, 0.55)],
 				[Vector3(0.30, -0.45, -0.30), Vector3(0.55, -1.10, -0.60), Vector3(0.75, -1.80, -0.85), Vector3(0.80, -2.45, -1.00), Vector3(0.60, -2.72, -1.15)],
@@ -153,9 +154,8 @@ static func cut(number: int) -> Knife:
 	_lash(k, h, p)
 	for c: Array in CUTS:
 		k.gouge(h, Vector2(float(c[0]), float(c[1])), Vector2(float(c[2]), float(c[3])), float(c[4]), BONE, float(c[5]))
-	var open: Array = p["open"]
-	_maw(k, h, MOUTHS[0], float(open[0]), seed)
-	Mother._mouth(k, h, MOUTHS[1], float(open[1]), seed + 5.0)
+	var open: float = p["open"]
+	_maw(k, h, MOUTH, open, seed)
 	return k
 
 

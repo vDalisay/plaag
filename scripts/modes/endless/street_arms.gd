@@ -484,7 +484,7 @@ func _procession(strike: bool) -> void:
 			# One of the Black Mother's young lurches after the Lead Rat, turned
 			# its way, each on its own foot and a little off the trail.
 			var to := lead.position - pos
-			var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.2 * sin(angle)
+			var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.2 * sin(angle) + 0.3 * sin(clock * 0.6 + i * 2.4)
 			var jostle := Vector3(sin(clock * 1.3 + i * 2.1), 0.0, cos(clock * 1.1 + i * 1.7)) * 0.2
 			figures.draw_young(pos + jostle, yaw, int(clock * 12.0) + i * 5 + (i * i) % 7, 0.9 + 0.07 * (i % 3))
 		if strike:
