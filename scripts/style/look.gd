@@ -22,11 +22,18 @@ static var current := 0
 static var _flats: Array = []
 
 
+## The look the game starts in: the user's pick of 2026-12-06 (docs/work/look/LOOK.md).
+const DEFAULT := "lantern"
+
+
 ## Registered with the other globals by InkStyle; the flag is read once there.
+## Without --look= the game starts in DEFAULT; --look=today brings back the old page.
 static func from_args() -> void:
+	var index := NAMES.find(DEFAULT)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--look="):
-			choose(maxi(0, NAMES.find(arg.trim_prefix("--look="))))
+			index = maxi(0, NAMES.find(arg.trim_prefix("--look=")))
+	choose(index)
 
 
 static func choose(index: int) -> void:
