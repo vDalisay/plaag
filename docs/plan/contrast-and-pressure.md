@@ -9,7 +9,7 @@ The decisions below were settled with the user in one grilling session. The word
 ## Decisions
 
 ### Look
-1. **Value ladder.** Three looks are rendered in-game behind `--look=quiet|night|dusk` (the `look` lane, docs/work/look/). The user picks one, and it becomes the default.
+1. **Value ladder.** Done (docs/adr/0008). Eleven looks were filmed (docs/work/look/LOOK.md). The user chose lantern, now the default, with `--look=today` kept as a flag. Step 1 (the look, items 1-5) is done on the `look` branch; what still needs drawing is listed in LOOK.md under "Art needed".
 2. **Red is the player's** (ADR 0005 stands). Red is kept on the HUD, the Colony's bites, blood, mouths and eyes, the Lead Rat's line and our Surge ring. It leaves the props (stalls, awnings, roofs, torch flames).
 3. **Danger is the enemy's ink**, playing the part red plays in 20 Minutes Till Dawn: boss details, telegraphs, Cordon lines, elite outlines and boss bars. Ordinary townsfolk are grey, white and black, with no teal cloth.
 4. **Bosses keep distinct silhouettes** with enemy-ink details. Review them in the look pass.
