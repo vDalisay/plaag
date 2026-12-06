@@ -48,7 +48,9 @@ func _draw() -> void:
 	var pose := floori(_t * FPS)
 	if pose >= REACH.size():
 		return
-	var held := UiKit.reduce_motion() or Settings.effects_level < 1
+	# The autoload by path, so the quick checks (no autoloads) can compile this script.
+	var settings := get_node_or_null("/root/Settings")
+	var held := UiKit.reduce_motion() or (settings != null and int(settings.get("effects_level")) < 1)
 	if held:
 		if pose < 3:
 			_rim(0.34, 0.5, 0.9)

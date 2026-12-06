@@ -11,6 +11,8 @@ const DROP_CARD_SCRIPT := preload("res://scripts/ui/hud_drop_card.gd")
 const SKILL_SLOT_SCRIPT := preload("res://scripts/ui/hud_skill_slot.gd")
 const GNAW_MENU_SCRIPT := preload("res://scripts/ui/menus/gnaw_menu.gd")
 const GNAW_SWARM_SCRIPT := preload("res://scripts/ui/menus/gnaw_swarm.gd")
+# The titles alone: ward.gd pulls in scripts that name autoloads.
+const BOSS_TITLES := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 var failures := 0
@@ -309,6 +311,59 @@ func check_ui_bits() -> void:
 	check(String(menu.get("_expanded_id")) == "" and menu.visible, "closing expanded card returns to the ESC menu")
 	menu.queue_free()
 	await process_frame
+
+	# Boss bar: draining layers split at Ward thresholds, 1080p/3440p layout, two-boss stacking and titles.
+	var s0 := HudMarks.layer_state(0.0, [40.0, 75.0])
+	var s20 := HudMarks.layer_state(20.0, [40.0, 75.0])
+	var s40 := HudMarks.layer_state(40.0, [40.0, 75.0])
+	var s57 := HudMarks.layer_state(57.5, [40.0, 75.0])
+	var s75 := HudMarks.layer_state(75.0, [40.0, 75.0])
+	var s100 := HudMarks.layer_state(100.0, [40.0, 75.0])
+	check(int(s0["total"]) == 3 and int(s0["layer"]) == 0 and int(s0["below"]) == 2 and is_equal_approx(float(s0["share"]), 1.0), "boss bar starts full on layer 1 with 2 layers beneath")
+	check(int(s20["layer"]) == 0 and int(s20["below"]) == 2 and is_equal_approx(float(s20["share"]), 0.5), "boss bar drains as Infection rises within layer 1")
+	check(int(s40["layer"]) == 1 and int(s40["below"]) == 1 and is_equal_approx(float(s40["share"]), 1.0), "boss bar steps to layer 2 at the 40% Ward threshold")
+	check(int(s57["layer"]) == 1 and int(s57["below"]) == 1 and is_equal_approx(float(s57["share"]), 0.5), "boss bar drains within layer 2 (40-75%)")
+	check(int(s75["layer"]) == 2 and int(s75["below"]) == 0 and is_equal_approx(float(s75["share"]), 1.0), "boss bar steps to final layer at the 75% Ward threshold")
+	check(int(s100["layer"]) == 2 and int(s100["below"]) == 0 and is_equal_approx(float(s100["share"]), 0.0), "boss bar empties completely at 100% Infection")
+	var single := HudMarks.layer_state(30.0, [])
+	check(int(single["total"]) == 1 and int(single["below"]) == 0 and is_equal_approx(float(single["share"]), 0.7), "boss bar without Wards drains as one layer")
+	var four := HudMarks.layer_state(50.0, [25.0, 50.0, 75.0])
+	check(int(four["total"]) == 4 and int(four["layer"]) == 2 and int(four["below"]) == 1 and is_equal_approx(float(four["share"]), 1.0), "boss bar handles 4-layer Area bosses cleanly")
+
+	var marks := HudMarks.new()
+	marks.top_room = 14.0
+	marks.size = Vector2(1280.0, 720.0)
+	var r1080 := marks.primary_bar_rect()
+	check(absf(r1080.get_center().x - 640.0) < 0.5 and r1080.position.y > 40.0 and r1080.size.x >= 600.0 and r1080.position.x > 250.0, "primary boss bar is long, centred, below Blight tail and clear of health mark at 1080p")
+	marks.size = Vector2(1720.0, 720.0)
+	var r3440 := marks.primary_bar_rect()
+	check(absf(r3440.get_center().x - 860.0) < 0.5 and r3440.size.x <= HudMarks.BOSS_WIDTH_MAX + 0.5 and r3440.size.x > r1080.size.x, "primary boss bar widens and stays centred at 3440x1440")
+	marks.size = Vector2(914.0, 514.0)
+	var r14 := marks.primary_bar_rect()
+	check(r14.position.x >= HudMarks.BOSS_SIDE_CLEAR - 1.0, "primary boss bar keeps side clearance at 1.4x hud_scale")
+	marks.size = Vector2(1280.0, 720.0)
+	var two: Array[Dictionary] = [
+		{"id": 101, "kind": "catcher", "title": "The Rat-catcher", "value": 20.0, "thresholds": [40.0, 75.0], "ward_active": false, "ward_caption": "", "struck_until": 0, "open": false, "net": 0.0},
+		{"id": 202, "kind": "executioner", "title": "The Executioner", "value": 55.0, "thresholds": [40.0, 75.0], "ward_active": false, "ward_caption": "", "struck_until": 0, "open": false, "net": 0.0},
+	]
+	marks.set_boss_bars(two)
+	marks._slot_alphas[0] = 1.0
+	marks._slot_alphas[1] = 1.0
+	var pri_bot := marks._slot_bottom(0, r1080, two[0])
+	var sec := marks.secondary_bar_rect(pri_bot)
+	check(sec.size.y < r1080.size.y and sec.size.x < r1080.size.x and sec.position.y > pri_bot, "secondary boss bar is thinner, shorter and sits below the primary bar")
+	check(marks.bottom_of_top() > sec.end.y, "bottom_of_top clears both stacked boss bars")
+	# Promoting the secondary boss clears its duplicate ghost immediately.
+	var promoted: Array[Dictionary] = [two[1]]
+	marks.set_boss_bars(promoted)
+	check(marks.primary_boss_id() == 202 and is_equal_approx(marks._slot_alphas[1], 0.0), "promoting secondary boss to primary clears the secondary slot immediately")
+	marks.free()
+
+	for pair: Array in [
+		["catcher", "The Rat-catcher"], ["doctor", "The Plague Doctor"], ["executioner", "The Executioner"], ["piper", "The Piper"],
+		["reliquary", "The Reliquary"], ["inquisitor", "The Inquisitor"], ["bell", "The Bell of Saint Roch"], ["archangel", "The Archangel"],
+	]:
+		check(BOSS_TITLES.of(null, String(pair[0])) == String(pair[1]), "boss title resolves %s" % pair[0])
 
 
 func check(condition: bool, label: String) -> void:

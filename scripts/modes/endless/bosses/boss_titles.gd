@@ -1,0 +1,22 @@
+## The names the big boss bar carries. Kept apart from ward.gd, which pulls in
+## scripts that name autoloads, so the quick checks (no autoloads) can load it.
+
+const TITLES := {
+	"catcher": "The Rat-catcher",
+	"doctor": "The Plague Doctor",
+	"executioner": "The Executioner",
+	"piper": "The Piper",
+	"reliquary": "The Reliquary",
+	"inquisitor": "The Inquisitor",
+	"bell": "The Bell of Saint Roch",
+	"archangel": "The Archangel",
+}
+
+
+## The boss's own title if it carries one (an Area end boss), else its kind's.
+static func of(actor: Node, id: String) -> String:
+	if actor != null and is_instance_valid(actor):
+		var t: Variant = actor.get("title")
+		if t is String and t != "":
+			return t
+	return String(TITLES.get(id, "The Exterminator"))
