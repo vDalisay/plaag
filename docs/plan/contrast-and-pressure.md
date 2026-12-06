@@ -19,7 +19,12 @@ The decisions below were settled with the user in one grilling session. The word
    - Every Exterminator, Church foe and Area end boss gets it.
 6. **The end boss fight is sealed.** When the end boss lands (the Archangel, for the town), its square seals, and the Crowd and the clock stop.
    - It lasts 3 to 4 minutes over 3 or 4 layered phases.
-   - Each phase has telegraphed attack patterns that make the player move, then a lull where the boss withdraws and sends its guard, so the Colony can rebuild.
+   - Each phase has telegraphed attack patterns that make the player move, then a lull where the boss withdraws, so the Colony can rebuild.
+   - Settled for the Archangel (2026-12-06):
+     - **The seal:** its feathers drive into the street in a ring round the square, in the enemy ink. The lantern's pool narrows to the ring.
+     - **The phases:** its three phases stand: I, the sword sweeps and the feathers; II, the burning wheel and the judgement that whitens the page; III, the halo breaks and it does all of that faster. A fourth follows, **the Last Light**: it rises above the page, its eyes sweep beams the swarm must keep out of, and it calls the Church's dead back. Then it falls for good.
+     - **The lulls:** it rises out of reach for about 10 s while pilgrims and penitents flee across the ring. They are food to rebuild the Colony and fill Rage.
+     - **The start:** it comes on the clock at 15:00, announced like a Hue and Cry.
 
 ### Pressure
 7. **Turnover: a new baseline, the old one out.** Each new hostile kind is announced by a **Hue and Cry** of it charging the Lead Rat, with its toast. Over the next minute or so, the weakest older kind thins out, so only about three kinds walk the street at once.
@@ -62,8 +67,6 @@ The order is readability first. Every step is filmed and checked before it merge
 | 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Grill each Area's roster and end boss when its turn comes. |
 
 ## Still open (grill when the step comes)
-- Which look (step 1).
-- The Rage key, which must be free in the input map (step 4).
-- The Archangel's phases and patterns (step 5).
+- Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5).
 - The Breeds' numbers and their Perks' names and Archetypes (step 6).
 - Each Area's townsfolk and end boss (step 8).
