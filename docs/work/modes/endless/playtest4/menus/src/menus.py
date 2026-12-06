@@ -15,6 +15,7 @@ import rats as picker_rats
 import head as health
 import lead
 import swarm
+import title_cuts
 
 ART = {}
 
@@ -425,13 +426,15 @@ def moon():
 
 
 # ------------------------------------------------------------------ the tree, the Hanged King, the crows
-# The tree's foot is its origin; page units (the title draws it at 1:1).
-TREE_ROPE = (-292, -326)          # where the King's rope is tied
-TREE_PERCHES = [(-150, -306, 0.92), (64, -238, 1.0), (158, -289, 0.86), (-16, -398, 0.8), (-352, -340, 0.78)]
+# TITLE2: the gallows oak and its ravens are cut in title_cuts.py. The tree's foot is its
+# origin, in page units (the title draws it at 1:1); title_page.gd's TREE_ROPE and
+# PERCHES come from title_cuts.TREE_ROPE and title_cuts.perches().
+TREE_ROPE = title_cuts.TREE_ROPE
 
 
 def twig(pts, w0, seed, forks=2):
-    """A branch that tapers to a ragged point, with a fork or two off it."""
+    """A branch that tapers to a ragged point, with a fork or two off it (the first
+    title tree's; the Telling's plate 5 still cuts its bough with it)."""
     reseed(seed)
     out = [taper(pts, w0, max(1.2, w0 * .18), n=10)]
     line = LineString(spline(pts, closed=False, n=10))
@@ -447,25 +450,13 @@ def twig(pts, w0, seed, forks=2):
     return U(*out)
 
 
-@piece([-420, -480, 670, 530], True)
+@piece(title_cuts.TREE_BOX)
 def tree():
-    """A bare tree on the hill, black against the moon: a leaning trunk, one long arm
-    out to the left where the King hangs, the rest clawing up into the dark."""
-    trunk = taper([(4, 30), (-4, -40), (2, -120), (-14, -200), (-30, -258)], 38, 15, n=14, mid=24)
-    roots = U(taper([(0, 20), (-34, 34), (-70, 42)], 13, 2, n=6), taper([(8, 22), (40, 30), (74, 46)], 12, 2, n=6),
-              taper([(-4, 26), (-12, 46)], 10, 2, n=4))
-    arm = twig([(-24, -248), (-90, -290), (-170, -312), (-250, -322), (-320, -330), (-372, -352), (-396, -380)], 18, 601, 2)
-    up = twig([(-30, -256), (-26, -330), (-10, -400), (12, -462)], 13, 602, 2)
-    right = twig([(-6, -170), (48, -226), (110, -262), (172, -296), (222, -344)], 13, 603, 3)
-    low = twig([(-6, -118), (-58, -146), (-104, -150), (-132, -168)], 9, 604, 1)
-    mid = twig([(-22, -228), (30, -296), (64, -350), (84, -414)], 9, 605, 2)
-    stub = taper([(4, -70), (28, -84), (40, -82)], 8, 3, n=4)
-    ink = U(trunk, roots, arm, up, right, low, mid, stub)
-    # bark: long cuts down the trunk's left, a knot, the arm's top caught
-    bark = G((-14, -206, -8, -132, 2.6, -2), (-8, -110, -14, -34, 2.2, 1.5), (-2, -20, -6, 18, 1.8, 1), (6, -160, 8, -96, 1.4, -1),
-             (-60, -282, -150, -307, 1.6, -1), (-190, -314, -270, -322, 1.2, -.6), (24, -214, 70, -244, 1.2, -1))
-    knot = ell(-4, -150, 4.2, 6, 10)
-    return [('k', ink), ('b', bark.intersection(ink.buffer(-1.2))), ('k', knot)]
+    """A dead oak on the hill, black against the moon: a squat twisted trunk on gripping
+    roots, the gallows limb thrown out level to the left for the King's rope, the crown
+    clawing up, a crooked arm out on the night. The moon's light only where it stands on
+    the dark."""
+    return title_cuts.tree_layers()
 
 
 @piece([-60, -10, 120, 300], True)
@@ -494,84 +485,30 @@ def king():
     return [('k', ink), ('b', U(folds, face).intersection(ink.buffer(-1.4)))]
 
 
-def crow_perched(caw=False):
-    """A crow on a branch facing -x, hunched on the diagonal, its feet on y = 26."""
-    head = [(-41, -24), (-26, -33, 'c'), (-17, -38), (-7, -34)]
-    if caw:
-        head = [(-40, -36), (-25, -38, 'c'), (-15, -41), (-5, -34)]
-    pts = head + [(5, -24), (15, -10), (21, 4), (26, 15), (40, 28), (44, 34, 'c'), (37, 37, 'c'), (24, 26), (12, 20), (0, 17), (-11, 9), (-19, -4), (-24, -16)]
-    if caw:
-        pts += [(-27, -27), (-39, -26, 'c'), (-27, -31)]
-    else:
-        pts += [(-26, -25), (-40, -22, 'c')]
-    body = furred(spline(pts), 2.6, 3.0, .7, [(.16, .34), (.72, .92)])
-    legs = U(taper([(-4, 15), (-6, 26)], 3.4, 2.2, n=3), taper([(4, 17), (5, 26)], 3.4, 2.2, n=3),
-             taper([(-14, 27), (2, 26)], 2.6, 1.6, n=3), taper([(-2, 27), (14, 26.5)], 2.6, 1.6, n=3))
-    ink = U(body, legs)
-    eye = (-21, -32) if not caw else (-19, -35)
-    wing_edge = G((-6, -20, 24, 20, 2.0, 4), (-2, -10, 18, 14, 1.3, 3), (-30, -30, -22, -35, 1.1, -.5) if not caw else (-28, -36, -20, -39, 1.1, -.5))
-    return [('k', ink), ('b', wing_edge.intersection(ink.buffer(-1.2))), ('k', ell(eye[0], eye[1], 2.6)), ('r', ell(eye[0], eye[1], 1.8, 1.6))]
-
-
-@piece([-60, -60, 120, 100], True)
+@piece(title_cuts.CROW_BOX, True)
 def crow_perch0():
-    reseed(630)
-    return crow_perched(False)
+    """Hunched on the bough, watching."""
+    return title_cuts.crow_layers('sit')
 
 
-@piece([-60, -60, 120, 100], True)
+@piece(title_cuts.CROW_BOX, True)
 def crow_perch1():
-    """Head thrown up: a caw, the mouth a red wedge."""
-    reseed(630)
-    L = crow_perched(False)
-    cut = P_((-60, -60), (-6, -60), (-10, -24), (-60, -10))
-    up = lambda g: affinity.rotate(g, 13, origin=(-7, -24))
-    out = []
-    for r, g in L:
-        out.append((r, U(g.difference(cut), up(g.intersection(cut)))))
-    out.append(('r', up(P_((-40, -23.4), (-26, -27.4), (-27, -25)))))
-    return out
+    """Thrown forward, the beak wide: a caw, the gape red."""
+    return title_cuts.crow_layers('caw')
 
 
-def wing_below(side, span, sweep, chord, seed):
-    """A crow's wing seen from below, off the body at x -8..8 out to y = side * span:
-    the arm, then five primaries fanned back from the hand."""
-    reseed(seed)
-    s = side
-    wrist = (-6 + sweep * .4, s * span * .52)
-    tip = (-2 + sweep, s * span)
-    arm = S((-12, s * 2, 'c'), (-10 + sweep * .2, s * span * .3), wrist, (tip[0] - 2, s * span * .88, 'c'), (tip[0] + chord * .62, s * span * .8, 'c'),
-            (chord * .6 + sweep * .3, s * span * .45), (chord * .45, s * span * .2), (14, s * 6, 'c'))
-    fingers = []
-    for i in range(5):
-        t = i / 4.0
-        a = (tip[0] - 1 + chord * .55 * t, s * span * (.9 - .1 * t))
-        ang = math.radians(-18 + 34 * t + sweep * .8) if s > 0 else -math.radians(-18 + 34 * t + sweep * .8)
-        l = span * (.36 - .08 * t) * R.uniform(.9, 1.08)
-        b = (a[0] + math.sin(ang) * l * .6, a[1] + s * math.cos(ang) * l)
-        fingers.append(taper([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), b], chord * .2, 1.2, n=5))
-    return U(arm, *fingers)
-
-
-# span, sweep (+ back), chord, for each beat of the wings: spread, raised, down, spread
-FLAPS = [(54, 6, 30), (34, 24, 26), (46, -10, 30), (50, 12, 28)]
-
-
-def crow_fly(k):
-    """A crow in the sky seen from below, flying toward -x: four beats of the wings."""
-    span, sweep, chord = FLAPS[k]
-    body = S((-36, 0, 'c'), (-28, -5), (-18, -7), (-2, -8), (12, -6), (16, -4), (16, 4), (12, 6), (-2, 8), (-18, 7), (-28, 5))
-    tail = poly([(12, -5), (30, -10), (38, -6), (40, 0), (38, 6), (30, 10), (12, 5)])
-    ink = U(body, tail, wing_below(-1, span, sweep, chord, 640 + k), wing_below(1, span * .94, sweep + 3, chord, 650 + k))
-    cut = G((-12, -2, 24, -1, 1.8, -1), (-4, -10, -2 + sweep * .4, -span * .45, 1.4, -1), (4, 3, 30, 2, 1.0, .5))
-    return [('k', ink), ('b', cut.intersection(ink.buffer(-1.2))), ('r', ell(-27, -3, 1.6, 1.3)), ('r', ell(-27, 3, 1.6, 1.3))]
+@piece(title_cuts.CROW_BOX, True)
+def crow_perch2():
+    """Bowed over the bough, wings half raised, peering down at the King."""
+    return title_cuts.crow_layers('mantle')
 
 
 for _i in range(4):
     def _mkc(i=_i):
-        return crow_fly(i)
+        return title_cuts.crow_fly_layers(i)
     _mkc.__name__ = 'crow_fly%d' % _i
-    piece([-80, -80, 160, 160], True)(_mkc)
+    piece(title_cuts.FLY_BOX, True)(_mkc)
+
 
 # ------------------------------------------------------------------ the city
 CITY_W = 2400.0

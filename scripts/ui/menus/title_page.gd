@@ -59,11 +59,14 @@ const LEAD_TURNS := 4
 const GO := [0.0, 4.0, 8.0, 3.0]
 const ROCK := [0.0, -3.0, 2.0, -1.0]
 ## The tree: its foot right of the peak; the King's rope and the crows' perches from
-## its foot (menu_cuts' TREE_ROPE and TREE_PERCHES: x, y, the crow's scale).
+## its foot (title_cuts.py TREE_ROPE and perches(): x, y, the crow's scale, its drawing
+## (0 hunched, 2 mantled over the bough), 1 if it faces +x).
 const TREE_DX := 176.0
 const TREE_ROPE := Vector2(-292, -326)
-const PERCHES := [[-150.0, -306.0, 0.92], [64.0, -238.0, 1.0], [158.0, -289.0, 0.86], [-16.0, -398.0, 0.8], [-352.0, -340.0, 0.78]]
+const PERCHES := [[-206.0, -323.1, 1.0, 0, 0], [-368.0, -368.3, 0.92, 2, 1], [-112.0, -290.3, 0.86, 0, 1], [84.0, -246.6, 0.9, 0, 0], [-66.0, -382.4, 0.8, 0, 1]]
 const CROW_S := 0.62
+## A hunched crow caws for five drawings in every this many.
+const CAW_EVERY := 90
 const KING_S := 1.06
 ## The King's feet below his rope, in the piece's units.
 const KING_FEET := 280.0
@@ -204,7 +207,7 @@ func _bake() -> void:
 		for sfx in ["", "b", "h"]:
 			var n := "lead_%d%s" % [k, sfx]
 			jobs.append([n, n, ps * LEAD_S * 1.15, 0, true])
-	for n in ["crow_perch0", "crow_perch1"]:
+	for n in ["crow_perch0", "crow_perch1", "crow_perch2"]:
 		jobs.append([n, n, ps * CROW_S * 1.4, 0, true])
 	for k in 4:
 		jobs.append(["crow_fly%d" % k, "crow_fly%d" % k, ps * 0.62, 0, true])
@@ -555,11 +558,14 @@ func _draw_tree() -> void:
 		for i in PERCHES.size():
 			var p: Array = PERCHES[i]
 			var at := foot + Vector2(float(p[0]), float(p[1]))
-			var caw := not reduced and (step + i * 37) % 90 < 5
-			var flip := i % 3 == 1
+			var pose := int(p[3])
+			# a hunched one caws now and then: thrown forward, the beak wide
+			if pose == 0 and not reduced and (step + i * 37) % CAW_EVERY < 5:
+				pose = 1
+			var flip := int(p[4]) == 1
 			var s: float = float(p[2]) * CROW_S
 			_tree.draw_set_transform(at, 0.0, Vector2(-s if flip else s, s))
-			_tree.draw_texture_rect(_tex["crow_perch1" if caw else "crow_perch0"], Rect2(pb.position - Vector2(0.0, 26.0), pb.size), false)
+			_tree.draw_texture_rect(_tex["crow_perch%d" % pose], Rect2(pb.position - Vector2(0.0, 26.0), pb.size), false)
 		for c: Array in CIRCLING:
 			var at := _circle_at(c, 0 if reduced else step)
 			var ahead := _circle_at(c, (0 if reduced else step) + 2)
