@@ -81,7 +81,7 @@ const EMBLEMS := {
 	"pup_table": [["milk_teeth", 50, 49, 0.88]],
 	"miasma": [["cloud", 50, 58, 0.98], ["skull", 50, 40, 0.46]],
 	"milk": [["pup", 50, 34, 0.74], ["incisors", 50, 76, 0.42]],
-	"mortar": [["grave", 50, 52, 0.9]],
+	"mortar": [["grave_young", 50, 52, 0.9]],
 	"pox": [["sores", 50, 50, 0.9]],
 	"lancet": [["lancet", 50, 50, 0.9]],
 	"fire": [["dancefire", 50, 50, 0.92]],

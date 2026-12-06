@@ -143,3 +143,25 @@ def caul():
     cuts = U(gouge((25, 57), (38, 45), 3.6, -1.4), gouge((28, 66), (45, 66), 2.6, 1.0), gouge((74, 36), (86, 39), 2.4, -.8),
              gouge((62, 52), (78, 49), 2.0, .8), gouge((57, 33), (64, 26), 1.6, -.5), cord_cut)
     return [('k', body), ('b', cuts.difference(tear.buffer(1.4))), ('r', tear.difference(head.buffer(.6))), ('k', U(head, ears))]
+
+@motif
+def grave_young():
+    """A grave broken open, and one of the Black Mother's young clawing up out of it: a black heap with a fanged red mouth, its ropes reaching out over the edge."""
+    reseed(904)
+    earth = furred([(-6, 92), (4, 76), (20, 68), (50, 65), (80, 68), (96, 76), (106, 92), (92, 102), (66, 106), (34, 106), (8, 102)], 5, 7, .1)
+    hole = S((16, 86), (24, 76, 'c'), (34, 78), (42, 73, 'c'), (52, 76), (60, 72, 'c'), (70, 78), (80, 76, 'c'), (84, 87), (70, 95, 'c'), (58, 92), (46, 97, 'c'), (34, 92), (22, 95, 'c'))
+    lip = hole.buffer(3.0, join_style=2)
+    stone = U(P_((84, 22), (92, 20), (90, 68), (80, 68)), P_((72, 33), (104, 28), (104, 37), (73, 42)))
+    heap = S((33, 88), (27, 74), (26, 60), (30, 49), (39, 42), (50, 41), (59, 46), (64, 57), (67, 72), (64, 88))
+    ropes = [rope([(32, 58), (22, 46), (13, 38), (5, 36), (1, 43)], 11, .6, 1, ((.18, .52),)),
+             rope([(44, 44), (44, 30), (50, 18), (60, 12), (70, 14), (74, 22)], 11, .6, -1, ((.22, .56),)),
+             rope([(56, 50), (66, 40), (76, 36), (86, 38), (90, 46)], 9, .6, -1, ((.30, .62),)),
+             rope([(31, 74), (20, 73), (12, 67)], 7, .5, 1, ()),
+             rope([(64, 70), (76, 70), (85, 63)], 6.5, .5, -1, ())]
+    above = P_((-20, -30), (130, -30), (130, 84), (70, 88), (56, 85), (44, 89), (30, 85), (-20, 86))
+    body = U(heap, *[s for s, _ in ropes]).intersection(above)
+    lips, throat, fangs = maw(47, 66, 23, 13, -32, [(.14, .8, 1), (.36, 1.3, 1), (.60, .9, 1), (.84, .7, 1), (.24, .7, 0), (.48, 1.2, 0), (.74, .8, 0)], 5)
+    cuts = hatch(earth.buffer(-3).difference(lip.buffer(2)), 22, 5.2, 2, 0, None, .6, .7)
+    light = U(*[c for _, c in ropes]).difference(lips.buffer(1.6))
+    return [('k', U(earth, stone)), ('b', U(cuts, G((87, 26, 85, 62, 2), (75, 37.4, 101, 32.4, 1.8)))), ('b', lip.difference(hole)), ('r', hole), ('k', hole.buffer(-2.6)),
+            ('b', body.buffer(2.2)), ('k', U(body, lips.buffer(1.0))), ('b', light), ('r', lips), ('k', throat), ('b', fangs)]
