@@ -175,6 +175,31 @@ func gouge(h: Hide, from: Vector2, to: Vector2, width: float, ink := BONE, bend 
 		last = now
 
 
+## A broad cut wrapped round a hide, where a gouge, being flat, would stand off a
+## narrow form (a beak, a crook): from u0 to u1, round from a0 to a1, `half`
+## radians to either side at its fattest, a third of the way along, and gone at
+## its end. Its two edges are cut by hand and are never alike.
+func crest(h: Hide, u0: float, u1: float, a0: float, a1: float, half: float, ink := BONE, grow := 0.03, b: Block = null) -> void:
+	var into := b if b else marks
+	var n := 9
+	var m := 4
+	var last: Array[Vector3] = []
+	for i in n + 1:
+		var t := i / float(n)
+		var u := lerpf(u0, u1, t)
+		var a := lerpf(a0, a1, t)
+		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t) if i < n else 0.0
+		var lo := a - w * (1.0 + 0.16 * sin(t * 11.0 + 0.7))
+		var hi := a + w * (1.0 - 0.14 * sin(t * 8.0 + 2.1))
+		var ring: Array[Vector3] = []
+		for j in m + 1:
+			ring.append(h.at(u, lerpf(lo, hi, j / float(m)), grow))
+		if i:
+			for j in m:
+				into.quad(last[j], ring[j], ring[j + 1], last[j + 1], ink, h.middle(u))
+		last = ring
+
+
 ## A free cut from one point to another, facing `face`.
 func sliver(from: Vector3, to: Vector3, width: float, face: Vector3, ink := BONE, bend := Vector3.ZERO, b: Block = null) -> void:
 	var into := b if b else marks
