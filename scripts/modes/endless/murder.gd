@@ -860,8 +860,11 @@ func _refresh_roofs() -> void:
 		if not is_instance_valid(chunk):
 			continue
 		for lot: Dictionary in chunk._houses:
+			# Checked before the typed assignment: assigning a freed house is an error.
+			if not is_instance_valid(lot.house) or not is_instance_valid(lot.root):
+				continue
 			var house: Node3D = lot.house
-			if not is_instance_valid(house) or house.has_meta("broken") or not is_instance_valid(lot.root):
+			if house.has_meta("broken"):
 				continue
 			var ground: Vector3 = lot.root.global_position
 			if origin.distance_squared_to(ground) > span2:
@@ -880,8 +883,11 @@ func _pick_roof(from: Vector3, exclude: Node3D) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := INF
 	for lot in _roofs:
+		# A house freed since the roofs were gathered: check before the typed assignment.
+		if not is_instance_valid(lot.house):
+			continue
 		var h: Node3D = lot.house
-		if not is_instance_valid(h) or h.has_meta("broken") or h == exclude:
+		if h.has_meta("broken") or h == exclude:
 			continue
 		var d: float = from.distance_squared_to(lot.roof as Vector3)
 		var score := d + randf() * 64.0
