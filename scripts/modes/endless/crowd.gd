@@ -52,8 +52,8 @@ const KEEP_AHEAD := 26.0        # metres out of the picture before someone is fo
 const KEEP_BEHIND := 9.0        # the Lead Rat outruns them; they come round ahead of it again
 const RETINUE := 8
 
-## Alive wanted by minute, before the kill rate thickens it.
-const WANT := [14.0, 30.0, 64.0, 120.0, 180.0, 250.0, 310.0, 360.0, 390.0, 410.0]
+## Alive wanted by minute, before the kill rate thickens it (stretched across the 15-minute Area).
+const WANT := [14.0, 30.0, 64.0, 120.0, 180.0, 240.0, 290.0, 330.0, 360.0, 385.0, 400.0, 410.0, 420.0]
 const RATE_WANT := 9.0          # more people for every kill per second
 ## kind -> [from minute, weight, least, columns, speed, Infection gain, roles, prop]
 ## Hostile baseline rungs are synced from data/endless/pressure_ladder.tres in register_ladder().
@@ -324,7 +324,7 @@ func free_spot(p: Vector3) -> Vector3:
 
 
 func hostile_cap() -> int:
-	return clampi(int(16 + 14.0 * scene.director.town_minutes()), 16, 130)
+	return clampi(int(16 + 11.0 * scene.director.town_minutes()), 16, 130)
 
 
 ## The town's minute less the first, which every Band reckons by.
@@ -1127,7 +1127,7 @@ func begin_swing(p: Person, at: Vector3) -> bool:
 
 
 func late() -> float:
-	return clampf(scene.director.town_minutes() - LATE, 0.0, 8.0)
+	return clampf((scene.director.town_minutes() - LATE) * (8.0 / 11.0), 0.0, 8.0)
 
 
 func begin_strike(p: Person) -> void:

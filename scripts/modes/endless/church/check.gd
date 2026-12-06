@@ -34,7 +34,7 @@ static func exercise(flow: Node) -> void:
 		church.page.choices.get_child(1 if lap == 0 else 0).pressed.emit()
 		if lap == 0:
 			flow.check(church.pilgrimages == 1 and not flow.get_tree().paused and church.next == 0, "Walk on restarted the Church")
-			game.director.elapsed = church.began + 224
+			game.director.elapsed += 280.0
 			await flow.get_tree().process_frame
 			await flow.get_tree().process_frame
 			flow.check(church.active.has("reliquary"), "Returning Reliquary came earlier")

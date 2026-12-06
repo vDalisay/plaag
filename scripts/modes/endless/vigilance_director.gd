@@ -11,12 +11,12 @@ extends Node
 ##  - the Feast: three Bands of a kind about once a minute, lent in one lump; it
 ##    waits up to FEAST_WAIT for the money, then sends what it can.
 ##  - Elite: rides in with a Band, ELITE (6 Band cards). Living Elites at most 1,
-##    2 from Vigilance 7, 3 from 11; never two within ELITE_FLOOR.
+##    2 from Vigilance 8, 3 from 12.5; never two within ELITE_FLOOR.
 ##  - Archer company: the k-th standing company from Vigilance COMPANY_FROM[k]
 ##    (the old minute table), at most 5, COMPANY * k credits.
-##  - Anointed: from Vigilance 9, ANOINTED (36 Band cards): an Elite with two
+##  - Anointed: from Vigilance 10.5, ANOINTED (36 Band cards): an Elite with two
 ##    Elites' attacks and three times the Infection, counted as an Elite.
-##  - Journeyman: from Vigilance 8, JOURNEYMAN: a lesser Exterminator who walks in
+##  - Journeyman: from Vigilance 9, JOURNEYMAN: a lesser Exterminator who walks in
 ##    with a Band (half the Infection, no Ward, a Trophy and one Find, no bounty),
 ##    one at a time, sharing the two-alive cap and giving way to a real one, never
 ##    when the real one is due (JOURNEYMAN_CLEAR).
@@ -54,24 +54,24 @@ const COMPANY := 20.0
 const SKIP := 6.0 * ELITE
 const PILGRIMAGE := 1.15
 const ELITE_FROM := 1.0
-## The least time between two Elites: 45 s at the start, closing to 25 s by Vigilance 10,
+## The least time between two Elites: 45 s at the start, closing to 25 s by Vigilance 13,
 ## so Elites come oftener as the town hardens but never on each other's heels.
 const ELITE_FLOOR := Vector2(45.0, 25.0)
-const ANOINTED_FROM := 9.0
-## The chance the chest's first pick from Vigilance 9 (with nothing bought before)
-## is an Anointed rather than a Journeyman: from 0.25 at 9 to 0.75 at 12 and on.
+const ANOINTED_FROM := 10.5
+## The chance the chest's first pick from Vigilance 10.5 (with nothing bought before)
+## is an Anointed rather than a Journeyman: from 0.25 at 10.5 to 0.75 at 15 and on.
 const ANOINTED_SAVE := Vector2(0.25, 0.75)
-## The Vigilance each standing archer company may come from: the first from 2.9,
-## the fifth from 9.
-const COMPANY_FROM := [2.9, 5.0, 6.5, 7.5, 9.0]
+## The Vigilance each standing archer company may come from: the first from 3.5,
+## the fifth from 11.5.
+const COMPANY_FROM := [3.5, 5.5, 7.5, 9.5, 11.5]
 ## The chest: CHEST_SHARE of what comes in from Vigilance CHEST_FROM, at most
 ## CHEST_MOST; what it cannot hold goes to the purse. A big card that is paid for
 ## but may not come for CHEST_WAIT seconds is given up for the other.
-const CHEST_FROM := 6.0
+const CHEST_FROM := 7.0
 const CHEST_SHARE := 0.3
 const CHEST_MOST := 1200.0
 const CHEST_WAIT := 30.0
-const JOURNEYMAN_FROM := 8.0
+const JOURNEYMAN_FROM := 9.0
 const JOURNEYMAN_GAP := 50.0
 const JOURNEYMAN_CLEAR := 30.0
 const JOURNEYMAN_SCALE := 0.8
@@ -277,7 +277,7 @@ func _may(card: String, v: float) -> bool:
 
 ## Seconds that must pass between two Elites at Vigilance `v`.
 func elite_floor(v: float) -> float:
-	return lerpf(ELITE_FLOOR.x, ELITE_FLOOR.y, clampf(v / 10.0, 0.0, 1.0))
+	return lerpf(ELITE_FLOOR.x, ELITE_FLOOR.y, clampf(v / 13.0, 0.0, 1.0))
 
 
 ## Whether the purse (or for a big card, the chest) holds `card`.
@@ -286,11 +286,11 @@ func _paid(card: String) -> bool:
 
 
 static func elite_cap(v: float) -> int:
-	return 1 if v < 7.0 else 2 if v < 11.0 else 3
+	return 1 if v < 8.0 else 2 if v < 12.5 else 3
 
 
-## The chest picks what to save for: a Journeyman from Vigilance 8; from 9 the
-## other of the two from the one it bought last (the first pick at 9 or later is
+## The chest picks what to save for: a Journeyman from Vigilance 9; from 10.5 the
+## other of the two from the one it bought last (the first pick at 10.5 or later is
 ## an Anointed by ANOINTED_SAVE). A target that is paid for but kept out for
 ## CHEST_WAIT (an Exterminator due, the Elites' places full) gives way to the
 ## other.
@@ -312,7 +312,7 @@ func _pick_target(v: float, not_this: String) -> String:
 		return "journeyman"
 	if not_this != "":
 		return "anointed" if not_this == "journeyman" else "journeyman"
-	var save := clampf((v - ANOINTED_FROM) / 6.0, ANOINTED_SAVE.x, ANOINTED_SAVE.y)
+	var save := lerpf(ANOINTED_SAVE.x, ANOINTED_SAVE.y, clampf((v - ANOINTED_FROM) / 4.5, 0.0, 1.0))
 	return "anointed" if _dice.randf() < save else "journeyman"
 
 
