@@ -35,8 +35,9 @@ uniform float body_most = 0.5;
 // Endless Reduced motion: keep the throw's ground trajectory, omit the flip.
 uniform bool ground_throws = false;
 // Rage (scripts/modes/endless/rage.gd; Adults only): 0 calm; 1 while it burns, the
-// cuts print red and the red eyes swell, and a fresh hit flips a cut back to bone;
-// 2 the strike's drawings, ink and red exchanged and the rat oversized.
+// cuts and the rim (the cut round the block) print red and the red eyes swell, and a
+// fresh hit flips them back to bone; 2 the strike's drawings, ink and red exchanged
+// and the rat oversized.
 uniform float rage = 0.0;
 uniform float eye_swell = 0.016;
 uniform float strike_size = 1.15;
@@ -191,7 +192,7 @@ void vertex() {
 		float depth = mix(max(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.1), 1.0, PROJECTION_MATRIX[3][3]);
 		float rim = max(rim_width * (0.55 + 0.45 * min(axes.y, axes.z)), rim_pixels * 2.0 * depth / (abs(PROJECTION_MATRIX[1][1]) * 1080.0));
 		VERTEX += NORMAL * rim / axes;
-		v_ink = hurt ? red_color.rgb : bone_color.rgb;
+		v_ink = !strike && hurt != raging ? red_color.rgb : bone_color.rgb;
 #endif
 		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float heap = textureLod(body_field, at.xz / body_span, 0.0).r;

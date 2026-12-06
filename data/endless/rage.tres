@@ -6,7 +6,7 @@
 script = ExtResource("1")
 fill_per_kill = 0.014
 fill_per_bite = 0.0005
-fill_cap_per_second = 0.025
+fill_cap_per_second = 0.022
 min_fire = 0.33333334
 burn_per_second = 0.1
 speed_mult = 1.25

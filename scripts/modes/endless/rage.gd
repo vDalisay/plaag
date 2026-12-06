@@ -48,6 +48,8 @@ var _kills := 0
 var _bites := 0
 var _lead_bites := 0
 var _rage_at := -1.0
+var _down := false
+var _warmed := 0
 var _empty_at := 0.0
 var _printed := -1.0
 var _start_voice: AudioStreamPlayer
@@ -172,6 +174,11 @@ func _process(delta: float) -> void:
 		if active:
 			_end()
 		return
+	# The key's own edge: a press made after this node ran in a frame (the probe's,
+	# the checks') is still seen in the next.
+	var down := Input.is_action_pressed("rage")
+	var pressed := down and not _down
+	_down = down
 	var kills := _kill_count()
 	var bites := _bite_count()
 	var new_kills := maxi(0, kills - _kills)
@@ -198,12 +205,14 @@ func _process(delta: float) -> void:
 			fill_times.append(snappedf(elapsed() - _empty_at, 0.1))
 			print("RAGE_FULL t=%.1f after=%.1f kills=%d bites=%d" % [elapsed(), elapsed() - _empty_at, kills_seen, bites_seen])
 		peak = maxf(peak, level)
+		if level >= min_fire() * 0.5:
+			_warm_sound()
 		if _rage_at >= 0.0 and elapsed() >= _rage_at:
 			_rage_at = -1.0
 			level = 1.0
 			pending = 0.0
 			fire()
-		elif Input.is_action_just_pressed("rage"):
+		elif pressed:
 			fire()
 		elif bool(tuning.get("auto_fire")) and level >= 1.0:
 			fire()
@@ -236,10 +245,21 @@ func _print_colony() -> void:
 
 
 # -------------------------------------------------------------------------- sound
+## The pipe's phrases are cut sample by sample in GDScript (tens of ms each): one a
+## frame, once the meter is half way to firing, so the start never waits on them.
+func _warm_sound() -> void:
+	if _warmed >= 3:
+		return
+	Music.phrase(_warmed == 1, _warmed == 0)
+	_warmed += 1
+
+
 ## The start: the hunters' rising pipe an octave down, the catcher's whistle a
 ## fifth under it. The burn: the falling pipe slowed to a growl, looped, fading with
 ## the meter. No new audio (see the handover's "Sound needed").
 func _sound_start() -> void:
+	while _warmed < 3:
+		_warm_sound()
 	_start_voice.stream = Music.phrase(false, true)
 	_start_voice.pitch_scale = 0.5
 	_start_voice.volume_db = -5.0

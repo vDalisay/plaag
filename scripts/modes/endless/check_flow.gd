@@ -176,6 +176,93 @@ func check_pressure() -> void:
 	check(not pressure.cordon_active() and pressure.cordons_broken == broken_before + 1 and cordon_band != null and cordon_band.host == null and survivor_normal, "Cordon breaks on a bitten gap and survivors return to normal minds")
 	scene._rat.god_mode = was_god
 
+## Someone of the Crowd still alive, or null.
+func _living_person() -> Node:
+	for p in scene.crowd.people:
+		if is_instance_valid(p) and p.infection != null and not p.infection.is_dead() and p.state != Person.AWAY:
+			return p
+	return null
+
+
+## Presses the Rage key for two frames, as a player would.
+func _press_rage() -> void:
+	Input.action_press("rage")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("rage")
+	await get_tree().process_frame
+
+
+## Rage: a kill fills it, the key does nothing under a third, fires above it and
+## enrages the Adults (the sim is handed faster, harder, sooner Bites); it burns to
+## nothing, ends, and the Colony's numbers come back. Surge works while it burns.
+func check_rage() -> void:
+	var rage: Node = scene.rage
+	var colony: Node = scene._colony
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	var started := [0]
+	var ended := [0]
+	rage.rage_started.connect(func() -> void: started[0] += 1)
+	rage.rage_ended.connect(func() -> void: ended[0] += 1)
+	# A kill fills the meter.
+	rage.level = 0.0
+	rage.pending = 0.0
+	var kills_before: int = rage.kills_seen
+	var victim := _living_person()
+	check(victim != null, "Rage: someone to kill")
+	if victim != null:
+		victim.infection.catch_plague(0.0, 100000.0)
+	await wait_seconds(0.6)
+	check(rage.kills_seen > kills_before and rage.level > 0.0, "Rage: a kill fills the meter")
+	# Under a third the key does nothing.
+	rage.level = rage.min_fire() * 0.5
+	rage.pending = 0.0
+	await _press_rage()
+	check(not rage.active and started[0] == 0, "Rage: the key does nothing under a third")
+	# Over a third it fires, and the sim is handed enraged Adults.
+	rage.level = 0.5
+	rage.pending = 0.0
+	await _press_rage()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(rage.active and started[0] == 1 and rage.fired >= 1, "Rage: the key fires it over a third")
+	var chunk_ratio: float = colony.synced_chunk / maxf(0.001, colony.bite_chunk)
+	var cooldown_ratio: float = colony.synced_cooldown / maxf(0.001, colony.bite_cooldown)
+	var speed_ratio: float = colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace())
+	check(absf(chunk_ratio - 1.35) < 0.02 and absf(cooldown_ratio - 0.8) < 0.02 and absf(speed_ratio - 1.25) < 0.03,
+		"Rage: Adults Bite harder, sooner and run faster (%.2f %.2f %.2f)" % [chunk_ratio, cooldown_ratio, speed_ratio])
+	# Surge stays free while it burns.
+	Input.action_press("surge")
+	await wait_seconds(0.3)
+	check(colony.surging and rage.active, "Rage: Surge works while it burns")
+	Input.action_release("surge")
+	# It does not fill while it burns.
+	var burning: float = rage.level
+	victim = _living_person()
+	if victim != null:
+		victim.infection.catch_plague(0.0, 100000.0)
+	await wait_seconds(0.3)
+	check(rage.level < burning and rage.pending == 0.0, "Rage: no fill while it burns")
+	# It burns out, ends, and the numbers come back.
+	var waited := 0.0
+	while rage.active and waited < 8.0:
+		await wait_seconds(0.25)
+		waited += 0.25
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	# (It fills again at once from the street's kills, a little.)
+	check(not rage.active and rage.level < 0.01 and ended[0] == 1 and waited < 6.5, "Rage: it burns out and ends (%.2f s)" % waited)
+	check(is_equal_approx(colony.synced_chunk, colony.bite_chunk) and is_equal_approx(colony.synced_cooldown, colony.bite_cooldown)
+		and absf(colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace()) - 1.0) < 0.03, "Rage: the Colony's numbers come back")
+	lead.god_mode = was_god
+
+
 ## Walks the Lead Rat over where a house stands: how far he got.
 func walk_over(house: House, span: float) -> float:
 	var middle: Vector3 = house.get_meta("middle")
@@ -473,6 +560,7 @@ func exercise() -> void:
 	doctor._finish_flask()
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
 	await check_pressure()
+	await check_rage()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":

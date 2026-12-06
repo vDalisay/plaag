@@ -12,7 +12,7 @@ extends Resource
 ## Meter gained per Bite that lands (the Colony's and the Lead Rat's).
 @export var fill_per_bite := 0.0005
 ## The most the meter rises in a second, before fill_mult.
-@export var fill_cap_per_second := 0.025
+@export var fill_cap_per_second := 0.022
 ## The least share of the meter the key fires.
 @export var min_fire := 1.0 / 3.0
 ## Meter burnt per second while Rage burns, before burn_mult.
