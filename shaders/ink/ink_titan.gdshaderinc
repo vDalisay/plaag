@@ -25,6 +25,8 @@ uniform bool custom_flash = false;
 varying flat float v_flash;
 // The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
 global uniform float ink_look;
+// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
+global uniform float ink_look_detail;
 // 1 on what fights back and is drawn here (prey_figures.gd's cats, dogs and rival
 // rats); the Exterminators' inks are a foe's whatever it says (FOE). Index 3 wherever
 // it is declared.
@@ -47,8 +49,14 @@ vec3 look_foe_ink(vec3 c) {
 	if (hi > 0.02 && hi - min(c.r, min(c.g, c.b)) > 0.5 * hi) {
 		return c;
 	}
-	float v = pow(clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
+	float v0 = pow(clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
+	float v = v0;
 	v = ink_look < 1.5 ? mix(0.46, 0.97, v) : ink_look < 2.5 ? mix(0.52, 0.97, v) : mix(0.88, 0.74, v);
+	if (ink_look_detail > 0.5) {
+		// quiet2 and night2: the foe's cuts (folds, face, weapon, armour) drawn in black
+		// wherever its tone turns, so the grey mass keeps its drawing.
+		v = mix(v, 0.03, smoothstep(0.10, 0.30, fwidth(v0)));
+	}
 	return ink_srgb_to_linear(vec3(v)) * vec3(1.03, 1.0, 0.94);
 }
 

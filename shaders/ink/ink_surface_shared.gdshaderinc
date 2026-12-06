@@ -58,6 +58,8 @@ uniform float plague_seed = 0.0;
 
 // The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
 global uniform float ink_look;
+// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
+global uniform float ink_look_detail;
 
 // A trial look's street: no colour of its own (red and the enemy's ink are meanings,
 // never an awning's or a roof's), its tone squeezed into the look's range of display
@@ -67,8 +69,20 @@ vec3 look_street(vec3 col, int kind) {
 	vec2 r;
 	if (ink_look < 1.5) {
 		r = kind == 1 ? vec2(0.80, 0.97) : kind == 2 ? vec2(0.40, 0.96) : vec2(0.74, 0.98);
+		if (kind == 0 && ink_look_detail > 0.5) {
+			// quiet2: a house or prop keeps its cuts. What is dark in it (planks,
+			// timbers, windows) falls to the pale grey or black; the rest stays near white.
+			r = vec2(0.15, 0.98);
+			v = smoothstep(0.10, 0.45, v);
+		}
 	} else if (ink_look < 2.5) {
 		r = kind == 1 ? vec2(0.19, 0.23) : kind == 2 ? vec2(0.30, 0.62) : vec2(0.20, 0.42);
+		if (kind == 0 && ink_look_detail > 0.5) {
+			// night2: cut the other way, as on a white-line block. The house or prop
+			// sits in the street's near-black ink; what is dark in it is cut in a low grey.
+			r = vec2(0.50, 0.22);
+			v = smoothstep(0.10, 0.45, v);
+		}
 	} else {
 		r = kind == 1 ? vec2(0.49, 0.55) : kind == 2 ? vec2(0.30, 0.74) : vec2(0.36, 0.62);
 	}
@@ -79,7 +93,16 @@ vec3 look_street(vec3 col, int kind) {
 // on a seam of the page's tiers and breaks into specks, so quiet keeps 0.6: whole
 // strokes in its pale grey.
 float look_lines() {
-	return ink_look < 0.5 ? 1.0 : ink_look < 1.5 ? 0.6 : ink_look < 2.5 ? 1.0 : 0.6;
+	return ink_look < 0.5 ? 1.0 : ink_look < 1.5 ? (ink_look_detail > 0.5 ? 1.0 : 0.6) : ink_look < 2.5 ? 1.0 : 0.6;
+}
+
+// night2's strokes on a house or prop: a low grey on its near-black, not black on black.
+vec3 look_line_ink(vec3 ink, bool ground) {
+#ifdef CROWD_SURFACE
+	return ink;
+#else
+	return ink_look > 1.5 && ink_look < 2.5 && ink_look_detail > 0.5 && !ground ? ink_srgb_to_linear(vec3(0.50, 0.47, 0.43)) : ink;
+#endif
 }
 
 varying vec3 v_world;
@@ -264,7 +287,7 @@ void light() {
 		lines = max(lines, v_hatch1 * roof_back * 0.33) * look_lines();
 		float tone = mix(shade_tone, 1.0, lit);
 		DIFFUSE_LIGHT += lc * tone * (1.0 - lines);
-		SPECULAR_LIGHT += lc * ink_color.rgb * lines;
+		SPECULAR_LIGHT += lc * look_line_ink(ink_color.rgb, ground_marks > 0.001) * lines;
 	} else {
 		// Firelight in woodcut steps: a bright inner ring and a dim outer one,
 		// the outer edge broken by the hatch strokes instead of a soft fade.

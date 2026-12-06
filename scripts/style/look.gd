@@ -6,9 +6,11 @@ extends RefCounted
 ## In the trial looks red is the player's and the enemy's ink marks danger, so the
 ## street's own colour (awnings, roofs, cloth, the townsfolk's tints) is printed grey.
 ##
-## Dev flag (after `--`): --look=today|quiet|night|dusk.
+## Dev flag (after `--`): --look=today|quiet|night|dusk|quiet2|night2.
 
-const NAMES: Array[String] = ["today", "quiet", "night", "dusk"]
+## quiet2 and night2 are quiet and night with the street's and the foes' cuts kept
+## (ink_look 1 or 2 with ink_look_detail 1).
+const NAMES: Array[String] = ["today", "quiet", "night", "dusk", "quiet2", "night2"]
 
 static var current := 0
 ## Flat unshaded materials the townsfolk's cut in the enemy's key (a mob's torch fire,
@@ -25,7 +27,9 @@ static func from_args() -> void:
 
 static func choose(index: int) -> void:
 	current = clampi(index, 0, NAMES.size() - 1)
-	RenderingServer.global_shader_parameter_set("ink_look", float(current))
+	var family := current if current < 4 else current - 3
+	RenderingServer.global_shader_parameter_set("ink_look", float(family))
+	RenderingServer.global_shader_parameter_set("ink_look_detail", 1.0 if current >= 4 else 0.0)
 	var live: Array = []
 	for entry: Array in _flats:
 		var m := (entry[0] as WeakRef).get_ref() as BaseMaterial3D

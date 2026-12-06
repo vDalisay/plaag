@@ -9,6 +9,8 @@ varying vec2 world_xz;
 varying float shadow_lines;
 // The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
 global uniform float ink_look;
+// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
+global uniform float ink_look_detail;
 
 void vertex() {
 	world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -41,7 +43,7 @@ void light() {
 	float cast = smoothstep(0.35, 0.65, ATTENUATION);
 	if (LIGHT_IS_DIRECTIONAL) {
 		// The cast shadow's hatching: lighter in the quiet and dusk looks.
-		float shadow_ink = ink_look < 0.5 ? 0.56 : ink_look < 1.5 ? 0.2 : ink_look < 2.5 ? 0.56 : 0.35;
+		float shadow_ink = ink_look < 0.5 ? 0.56 : ink_look < 1.5 ? (ink_look_detail > 0.5 ? 0.32 : 0.2) : ink_look < 2.5 ? 0.56 : 0.35;
 		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(0.92 * (1.0 - shadow_ink * shadow_lines), 1.0, cast);
 	} else {
 		float reach = ATTENUATION * clamp(dot(NORMAL, LIGHT) * 0.6 + 0.4, 0.0, 1.0);

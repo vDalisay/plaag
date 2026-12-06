@@ -25,6 +25,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add("endless_lead_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
 	# The street's value ladder (look.gd): 0 is today's page.
 	RenderingServer.global_shader_parameter_add("ink_look", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	RenderingServer.global_shader_parameter_add("ink_look_detail", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	Look.from_args()
 	Settings.changed.connect(_wind_settings)
 	_wind_settings()

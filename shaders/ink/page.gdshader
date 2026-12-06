@@ -77,6 +77,8 @@ uniform float pal_edge = 0.22;
 // The trial looks print the whole street in four tone tiers of their own, with no
 // colour but our red and the enemy's ink.
 global uniform float ink_look;
+// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
+global uniform float ink_look_detail;
 
 group_uniforms Frenzy;
 uniform float gorge_vignette : hint_range(0.0, 1.0) = 0.0;
@@ -165,6 +167,11 @@ vec3 look_inks(float lum, float ink, float burn, float hatch, float street) {
 		// moves keep their edge on the black street; through anything paler, and
 		// through the street itself (houses, props, townsfolk), it stays black.
 		o = mix(o, i3, step(0.25, ink) * step(base, th.x + 0.05) * (1.0 - street));
+		if (ink_look_detail > 0.5) {
+			// night2: the street's own edges (eaves, walls, a prop's outline) cut in the
+			// low grey, so a house reads as a building and not as a hole.
+			o = mix(o, i2, step(0.4, ink) * street);
+		}
 	}
 	return o;
 }
