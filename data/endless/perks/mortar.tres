@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "mortar"
 title = "Open Grave"
-text = "A grave opens under the thickest of the Crowd near you every 2.4 s. The Shrouds in it Bite for 32 Infection per stack."
+text = "A grave opens under the thickest of the Crowd near you every 2.4 s. The Black Mother's young climb out of it and Bite for 32 Infection per stack."
 archetype = "Contagion"
 partner = "shard"
 evolution = "Potter's Field"
