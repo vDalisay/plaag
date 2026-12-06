@@ -68,7 +68,7 @@ vec3 look_street(vec3 col, int kind) {
 	if (ink_look < 1.5) {
 		r = kind == 1 ? vec2(0.80, 0.97) : kind == 2 ? vec2(0.40, 0.96) : vec2(0.74, 0.98);
 	} else if (ink_look < 2.5) {
-		r = kind == 1 ? vec2(0.19, 0.23) : kind == 2 ? vec2(0.27, 0.58) : vec2(0.20, 0.42);
+		r = kind == 1 ? vec2(0.19, 0.23) : kind == 2 ? vec2(0.30, 0.62) : vec2(0.20, 0.42);
 	} else {
 		r = kind == 1 ? vec2(0.49, 0.55) : kind == 2 ? vec2(0.30, 0.74) : vec2(0.36, 0.62);
 	}

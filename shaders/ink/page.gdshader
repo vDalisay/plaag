@@ -164,7 +164,7 @@ vec3 look_inks(float lum, float ink, float burn, float hatch, float street) {
 		// At night a line through a black figure is cut in bone, so the swarm and what
 		// moves keep their edge on the black street; through anything paler, and
 		// through the street itself (houses, props, townsfolk), it stays black.
-		o = mix(o, i3, step(0.3, ink) * step(base, th.x + 0.03) * (1.0 - street));
+		o = mix(o, i3, step(0.25, ink) * step(base, th.x + 0.05) * (1.0 - street));
 	}
 	return o;
 }
