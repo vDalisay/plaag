@@ -481,7 +481,12 @@ func _procession(strike: bool) -> void:
 		var pos := along_trail(2.6 + i * 1.7)
 		var angle := phase + (PI if i % 2 else 0.0)
 		if figures:
-			figures.draw_dancer(pos, sin(angle * 2.0) * 0.7, floorf(clock * 12.0) + i * 4.0, 0.9 + 0.07 * (i % 3))
+			# One of the Black Mother's young lurches after the Lead Rat, turned
+			# its way, each on its own foot and a little off the trail.
+			var to := lead.position - pos
+			var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.2 * sin(angle)
+			var jostle := Vector3(sin(clock * 1.3 + i * 2.1), 0.0, cos(clock * 1.1 + i * 1.7)) * 0.2
+			figures.draw_young(pos + jostle, yaw, int(clock * 12.0) + i * 5 + (i * i) % 7, 0.9 + 0.07 * (i % 3))
 		if strike:
 			_sweep(pos, 2.4 * reach(), 24 * effects.amount("march") * scale_damage(), "dancer")
 
