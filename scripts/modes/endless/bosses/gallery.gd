@@ -114,7 +114,7 @@ func _beside(kind: String, home: Vector3) -> void:
 		_aim(home + Vector3(0, 1.0, 0), view)
 		for i in 2:
 			figures.begin(home + Vector3(200, 0, 0))
-			figures.place("great", Transform3D((Basis(Vector3.RIGHT, -0.5)).scaled(Vector3.ONE * 2.2), home + Vector3(0.5, 0, -2.5)))
+			figures.place("blackmother0", Transform3D((Basis(Vector3.RIGHT, -0.5)).scaled(Vector3.ONE * 2.2), home + Vector3(0.5, 0, -2.5)))
 			for k in 4:
 				figures.draw_dancer(home + Vector3(-9 + 6 * k, 0, 6.5), 0.3 * k, k * 3.0, 1.0)
 			figures.place("beast0", Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 2.6), home + Vector3(9.5, 0, -2)))

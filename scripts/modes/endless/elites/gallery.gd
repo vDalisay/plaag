@@ -190,7 +190,7 @@ func _beside() -> void:
 					crowd.figures.draw(Figures.ROLES[q % 8], Transform3D(Basis(Vector3.UP, a * 1.7), home + Vector3(cos(a) * r * 1.5, 0, sin(a) * r + 3.5)), (q * 3) % 12, 0.0, q * 0.13)
 				crowd.figures.finish()
 				arms.begin(home + Vector3(200, 0, 0))
-				arms.place("great", Transform3D((Basis(Vector3.RIGHT, -0.5)).scaled(Vector3.ONE * 2.2), home + Vector3(0.5, 0, -1.5)))
+				arms.place("blackmother0", Transform3D((Basis(Vector3.RIGHT, -0.5)).scaled(Vector3.ONE * 2.2), home + Vector3(0.5, 0, -1.5)))
 				arms.finish()
 				await get_tree().process_frame
 			await _shot("beside_%s_%02d" % [set_, int(size)])
