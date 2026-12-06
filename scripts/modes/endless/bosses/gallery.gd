@@ -116,7 +116,7 @@ func _beside(kind: String, home: Vector3) -> void:
 			figures.begin(home + Vector3(200, 0, 0))
 			figures.place("blackmother0", Transform3D((Basis(Vector3.RIGHT, -0.5)).scaled(Vector3.ONE * 2.2), home + Vector3(0.5, 0, -2.5)))
 			for k in 4:
-				figures.draw_dancer(home + Vector3(-9 + 6 * k, 0, 6.5), 0.3 * k, k * 3.0, 1.0)
+				figures.draw_young(home + Vector3(-9 + 6 * k, 0, 6.5), 0.3 * k - 0.45, k * 3, 1.0)
 			figures.place("beast0", Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 2.6), home + Vector3(9.5, 0, -2)))
 			figures.finish()
 			await get_tree().process_frame
