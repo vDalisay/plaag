@@ -310,7 +310,9 @@ $steamExit = $LASTEXITCODE
 $log = Get-Content -LiteralPath $steamLog -Raw
 if ($steamExit -ne 0 -or $log -notmatch 'Successfully finished AppID') {
     Add-ReleaseLog 'failed'
-    if ($log -match 'password|Login Failure|Invalid Password|Two-factor|Steam Guard') { throw 'steamcmd has no valid cached login: run ./tools/steam/release.ps1 -Login in your own terminal.' }
+    # steamcmd echoes '@NoPromptForPassword', so match its failure lines, not the word.
+    if ($log -match 'Login Failure|Invalid Password|[Cc]ached credentials|Steam Guard|Two-factor|password:') { throw 'steamcmd has no valid cached login: run ./tools/steam/release.ps1 -Login in your own terminal.' }
+    if ($log -match 'Access Denied') { throw "The Steam account has no SteamPipe rights for app $appId (anonymous never has); see $steamLog" }
     throw "SteamPipe failed (exit $steamExit); see $steamLog"
 }
 $buildId = if ($log -match 'BuildID (\d+)') { $Matches[1] } else { '?' }
