@@ -344,7 +344,8 @@ static func _handbell(b: Block, at: Vector3, out: Vector3) -> void:
 	b.tube([at + out * 0.50, at + out * 0.66], [0.07, 0.09], INK, 5)
 
 
-## A body trussed to be thrown: no arms, five ropes, both ends tied off.
+## One of the dead sewn into a sheet for the cart: no arms, five ropes, both ends
+## tied off, the seam stitched up over the head.
 static func bundle(figures: Node, cloth: Color, cut: Color, rope: Color, rim: Color, rim_width: float) -> ArrayMesh:
 	var sheet := Block.new()
 	var holes := Block.new()
@@ -355,13 +356,7 @@ static func bundle(figures: Node, cloth: Color, cut: Color, rope: Color, rim: Co
 	# The ropes cross over the chest.
 	for s: float in [-1.0, 1.0]:
 		holes.tube([Vector3(-s * 0.30, 1.04, 0.16), Vector3(0, 1.27, 0.40), Vector3(s * 0.36, 1.50, 0.16)], [0.05, 0.05, 0.05], rope, 4)
-	_face(holes, pose, TRUSS, 2.12, cloth)
-	_seam(holes, pose, TRUSS, 0.2, 0.95, 4, cloth, [0.75])
-	for k in 5:
-		var a := TAU * k / 5
-		var out := Vector3(cos(a), 0, sin(a))
-		_tail(holes, out * 0.30 + Vector3.UP * (0.35 + 0.42 * (k % 3)), (out + Vector3.UP * 0.3).normalized(), 0.6, 0.3, FUR)
-	_snout(holes, Vector3(0.30, 1.28, 0.22), Vector3(0.8, 0.2, 0.55).normalized(), 0.24)
+	_seam(holes, pose, TRUSS, 0.2, 2.3, 7, cloth, [])
 	return _bind(figures, sheet, holes, rim, rim_width)
 
 
