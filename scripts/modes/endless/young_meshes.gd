@@ -1,0 +1,312 @@
+extends RefCounted
+## The Black Mother's Dark Young: small kin of her in her image. A hunched heap of
+## black rope heaved up on her two shaggy goat legs and cloven bone hooves, split
+## across its front by a great mouth that gapes and snaps, with three short ropes it
+## lashes across the street as it lurches after the Lead Rat. Cut with her knife
+## (bosses/knife.gd) and her own hooves, mouths, ropes and hooks (mother_meshes.gd):
+## `dark` is the mass in a bone rim, `pale` the hooves and teeth in an ink line,
+## `marks` the cuts and the red of the mouths, printed flat. +Z is towards the
+## page, +X its left (the page's right), Y 0 the street; one unit is a metre at
+## size 1.
+
+const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+const Mother := preload("res://scripts/modes/endless/mother_meshes.gd")
+const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
+const BONE := Knife.BONE
+const INK := Knife.INK
+const RED := Knife.RED
+const RIM := 0.08
+## Where the page looks from, for a figure leaned back as it stands.
+const EYE := Vector3(0.0, 0.55, 0.83)
+
+## The heap: its middle line from the hang of its belly to its crown, and how wide
+## and deep it is there. Her shape, smaller: broad in the middle, hanging over its
+## legs and hunched away at the top, where it breaks into ropes.
+const SPINE := [Vector3(0.0, 0.95, 0.02), Vector3(0.0, 1.15, 0.05), Vector3(0.03, 1.55, 0.07), Vector3(0.06, 2.00, 0.05), Vector3(0.04, 2.45, 0.0), Vector3(-0.04, 2.82, -0.06), Vector3(-0.12, 3.05, -0.12)]
+const GIRTH := [Vector2(0.22, 0.19), Vector2(0.52, 0.44), Vector2(0.64, 0.54), Vector2(0.66, 0.56), Vector2(0.58, 0.49), Vector2(0.44, 0.38), Vector2(0.17, 0.14)]
+## Mouths, as hers: [u, a, half width, how the slit lies]. The first is the great
+## one slashed across its belly; the second gnaws on its left flank.
+const MOUTHS := [[2.05, -0.15, 0.48, 0.85], [3.60, 1.20, 0.17, -1.30]]
+## The three ropes it lashes with, rooted at (u, a): two high off its left
+## shoulder and back, one low off its right flank.
+const ROOTS := [[4.80, 1.50], [5.30, 2.60], [2.40, -1.80]]
+## The ropes it stands in: [a, share of the drop, width at the root]; none in front,
+## so that its legs show.
+const SKIRT := [[-2.30, 0.85, 0.085], [-1.45, 0.75, 0.09], [1.55, 0.80, 0.09], [2.45, 0.90, 0.085]]
+## Ropes its crown breaks into, arched up and falling: [u, a, length].
+const CROWN := [[5.85, 0.20, 0.70], [5.60, -1.10, 0.65], [5.50, 1.30, 0.55], [5.30, 2.70, 0.60]]
+## Ropes that loop off its flanks and back in: [u, a, u, a, how far out, width].
+const LOOPS := [[1.80, -1.75, 2.90, -1.55, 0.18, 0.06], [3.30, 1.85, 4.40, 1.60, 0.17, 0.055]]
+## Wet light in the twist of its rope: a family of short slivers lying along the
+## ridges and stepping down the lit side of the heap, shorter as they go, one on
+## the far shoulder and a chip low down: [u, a, u, a, width, bend].
+const CUTS := [[5.80, -0.80, 4.80, -0.30, 0.050, 0.04], [5.20, -1.00, 4.10, -0.48, 0.048, 0.03], [4.50, -1.10, 3.50, -0.62, 0.044, 0.02],
+	[3.70, -1.20, 3.05, -0.90, 0.038, 0.0], [5.20, 0.55, 4.30, 0.98, 0.045, -0.03], [1.20, -0.70, 0.40, -0.85, 0.040, 0.02]]
+
+## What it stands like at each drawing: sway (+ to its left), bow (forward), heave
+## (how it swells), rise (up on its legs), lean (how the whole of it rocks), open
+## (each mouth, shut to gaping), skirt (where the ropes it stands in swing), hoof
+## (its left and right hooves) and ropes (five points of each, from its root).
+const POSES := [
+	# 0 Lurch onto the left hoof: the heap thrown after it, a rope dragging.
+	{"sway": 0.14, "bow": 0.10, "heave": 1.0, "rise": -0.03, "lean": 0.10, "seed": 2.0,
+		"open": [0.75, 0.20], "skirt": Vector3(-0.06, 0.0, 0.02),
+		"hoof": [Vector3(0.46, 0.0, 0.26), Vector3(-0.36, 0.10, -0.20)],
+		"ropes": [[Vector3(0.35, 0.05, 0.10), Vector3(0.70, -0.10, 0.25), Vector3(0.95, -0.40, 0.30), Vector3(1.05, -0.75, 0.20), Vector3(1.25, -0.95, 0.35)],
+				[Vector3(0.15, 0.35, -0.25), Vector3(0.30, 0.70, -0.40), Vector3(0.20, 1.00, -0.45), Vector3(-0.05, 1.15, -0.35), Vector3(-0.15, 1.05, -0.15)],
+				[Vector3(-0.30, -0.30, 0.05), Vector3(-0.55, -0.65, 0.15), Vector3(-0.70, -1.05, 0.10), Vector3(-0.95, -1.40, 0.25), Vector3(-1.20, -1.52, 0.15)]]},
+	# 1 Up over the left hoof, the ropes gathering over its shoulder.
+	{"sway": 0.02, "bow": -0.04, "heave": 0.98, "rise": 0.05, "lean": 0.02, "seed": 6.0,
+		"open": [0.45, 0.50], "skirt": Vector3(0.02, 0.0, 0.0),
+		"hoof": [Vector3(0.42, 0.0, 0.12), Vector3(-0.38, 0.03, 0.0)],
+		"ropes": [[Vector3(0.30, 0.30, 0.0), Vector3(0.45, 0.65, -0.10), Vector3(0.40, 0.95, -0.05), Vector3(0.20, 1.10, 0.10), Vector3(0.05, 1.05, 0.25)],
+				[Vector3(0.30, 0.05, -0.30), Vector3(0.65, -0.10, -0.45), Vector3(0.95, -0.35, -0.45), Vector3(1.10, -0.65, -0.35), Vector3(1.30, -0.80, -0.20)],
+				[Vector3(-0.35, -0.20, 0.10), Vector3(-0.65, -0.35, 0.25), Vector3(-0.85, -0.60, 0.30), Vector3(-0.85, -0.90, 0.25), Vector3(-1.00, -1.10, 0.40)]]},
+	# 2 Lurch onto the right hoof, the low rope thrown out right.
+	{"sway": -0.16, "bow": 0.12, "heave": 1.0, "rise": -0.03, "lean": -0.12, "seed": 11.0,
+		"open": [0.85, 0.15], "skirt": Vector3(0.07, 0.0, 0.02),
+		"hoof": [Vector3(0.36, 0.08, -0.18), Vector3(-0.48, 0.0, 0.28)],
+		"ropes": [[Vector3(0.30, -0.15, 0.15), Vector3(0.50, -0.45, 0.30), Vector3(0.55, -0.80, 0.25), Vector3(0.45, -1.10, 0.35), Vector3(0.60, -1.35, 0.50)],
+				[Vector3(0.05, 0.35, -0.25), Vector3(-0.10, 0.70, -0.40), Vector3(-0.40, 0.90, -0.45), Vector3(-0.65, 0.90, -0.30), Vector3(-0.80, 0.75, -0.10)],
+				[Vector3(-0.40, 0.05, 0.15), Vector3(-0.80, 0.10, 0.30), Vector3(-1.10, -0.05, 0.40), Vector3(-1.30, -0.35, 0.35), Vector3(-1.45, -0.55, 0.50)]]},
+	# 3 Wound: bent back, one rope reared over it and hooked at the page, the others
+	# drawn back behind; the great mouth gapes.
+	{"sway": -0.06, "bow": -0.16, "heave": 0.96, "rise": 0.06, "lean": -0.06, "seed": 15.0,
+		"open": [1.0, 0.40], "skirt": Vector3(0.04, 0.0, -0.02),
+		"hoof": [Vector3(0.44, 0.0, 0.10), Vector3(-0.44, 0.0, 0.14)],
+		"ropes": [[Vector3(0.25, 0.35, -0.05), Vector3(0.45, 0.75, -0.20), Vector3(0.40, 1.15, -0.25), Vector3(0.15, 1.40, -0.10), Vector3(-0.15, 1.35, 0.15)],
+				[Vector3(0.15, -0.05, -0.35), Vector3(0.30, -0.30, -0.65), Vector3(0.25, -0.65, -0.85), Vector3(0.0, -0.85, -0.85), Vector3(-0.20, -0.80, -0.65)],
+				[Vector3(-0.35, 0.10, -0.30), Vector3(-0.65, 0.20, -0.60), Vector3(-0.80, 0.05, -0.85), Vector3(-0.75, -0.20, -1.00), Vector3(-0.55, -0.35, -1.05)]]},
+	# 4 The lash, on one drawing: the ropes thrown down and across the street to its
+	# right, low and straight, the heap pitched the other way; the great mouth snaps.
+	{"sway": 0.12, "bow": 0.32, "heave": 1.05, "rise": -0.06, "lean": 0.18, "seed": 19.0,
+		"open": [0.12, 0.90], "skirt": Vector3(-0.12, 0.0, -0.06),
+		"hoof": [Vector3(0.52, 0.0, 0.30), Vector3(-0.36, 0.08, -0.10)],
+		"ropes": [[Vector3(0.25, -0.30, 0.45), Vector3(0.10, -0.85, 0.95), Vector3(-0.20, -1.40, 1.30), Vector3(-0.65, -1.85, 1.45), Vector3(-1.15, -2.20, 1.40)],
+				[Vector3(-0.05, -0.25, 0.45), Vector3(-0.30, -0.80, 0.90), Vector3(-0.70, -1.30, 1.20), Vector3(-1.15, -1.80, 1.30), Vector3(-1.60, -2.20, 1.25)],
+				[Vector3(-0.40, -0.15, 0.40), Vector3(-0.85, -0.50, 0.80), Vector3(-1.30, -0.85, 1.05), Vector3(-1.75, -1.15, 1.15), Vector3(-2.15, -1.40, 1.05)]]},
+	# 5 Past it: the ropes overshoot and lie curling on the stones; the mouth opens again.
+	{"sway": 0.16, "bow": 0.24, "heave": 1.03, "rise": -0.04, "lean": 0.15, "seed": 23.0,
+		"open": [0.80, 0.30], "skirt": Vector3(0.10, 0.0, 0.04),
+		"hoof": [Vector3(0.54, 0.0, 0.30), Vector3(-0.30, 0.10, -0.14)],
+		"ropes": [[Vector3(0.20, -0.45, 0.55), Vector3(-0.10, -1.10, 0.95), Vector3(-0.50, -1.75, 1.10), Vector3(-0.90, -2.30, 0.95), Vector3(-1.10, -2.50, 0.55)],
+				[Vector3(-0.10, -0.50, 0.40), Vector3(-0.45, -1.15, 0.75), Vector3(-0.90, -1.80, 0.90), Vector3(-1.35, -2.40, 0.75), Vector3(-1.55, -2.68, 0.40)],
+				[Vector3(-0.45, -0.40, 0.35), Vector3(-0.95, -0.85, 0.65), Vector3(-1.40, -1.30, 0.75), Vector3(-1.75, -1.62, 0.55), Vector3(-1.85, -1.70, 0.20)]]},
+	# 6 Reared, in the ring: up on one hoof, the ropes flung up and out, the great
+	# mouth gaping at the sky.
+	{"sway": 0.04, "bow": -0.28, "heave": 0.95, "rise": 0.12, "lean": -0.04, "seed": 27.0,
+		"open": [1.0, 0.80], "skirt": Vector3(0.0, 0.0, -0.04),
+		"hoof": [Vector3(0.44, 0.0, 0.04), Vector3(-0.40, 0.22, 0.24)],
+		"ropes": [[Vector3(0.40, 0.25, 0.15), Vector3(0.80, 0.55, 0.20), Vector3(1.05, 0.95, 0.25), Vector3(1.10, 1.35, 0.40), Vector3(0.90, 1.60, 0.55)],
+				[Vector3(0.30, 0.15, -0.35), Vector3(0.60, 0.20, -0.70), Vector3(0.85, 0.0, -0.95), Vector3(1.00, -0.30, -1.05), Vector3(1.20, -0.45, -0.95)],
+				[Vector3(-0.45, 0.20, 0.10), Vector3(-0.85, 0.45, 0.15), Vector3(-1.20, 0.60, 0.25), Vector3(-1.50, 0.60, 0.40), Vector3(-1.70, 0.45, 0.55)]]},
+	# 7 Stamped, in the ring: down on both hooves, squat, the ropes slammed out on the stones.
+	{"sway": -0.04, "bow": 0.12, "heave": 1.08, "rise": -0.08, "lean": 0.0, "seed": 31.0,
+		"open": [0.35, 0.40], "skirt": Vector3(0.0, 0.0, 0.06),
+		"hoof": [Vector3(0.56, 0.0, 0.18), Vector3(-0.54, 0.0, 0.16)],
+		"ropes": [[Vector3(0.45, -0.40, 0.25), Vector3(0.90, -1.05, 0.45), Vector3(1.30, -1.70, 0.65), Vector3(1.55, -2.30, 0.75), Vector3(1.70, -2.56, 0.55)],
+				[Vector3(0.30, -0.45, -0.30), Vector3(0.55, -1.10, -0.60), Vector3(0.75, -1.80, -0.85), Vector3(0.80, -2.45, -1.00), Vector3(0.60, -2.72, -1.15)],
+				[Vector3(-0.45, -0.35, 0.25), Vector3(-0.90, -0.80, 0.50), Vector3(-1.30, -1.25, 0.70), Vector3(-1.55, -1.58, 0.80), Vector3(-1.70, -1.70, 0.60)]]},
+]
+## Its walk, twelve drawings a measure: onto the left hoof, up, onto the right,
+## wound and held, the lash on one drawing, held past it, hauled home.
+const WALK := [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 1, 1]
+## In the ring round the Lead Rat: reared and held, stamped, the ropes on the stones.
+const RING := [6, 6, 6, 6, 7, 7, 5, 5, 5, 6, 6, 6]
+
+
+## How far out the hide lies at (u, a): twisted like rope, the ridges winding round
+## it, humped on its left shoulder and swollen low on its right where it is lumpy
+## with what it has eaten.
+static func _wave(u: float, a: float, heave: float, seed: float) -> float:
+	var w := 1.0 + 0.09 * sin(a * 5.0 + u * 2.4 + seed) + 0.045 * sin(a * 3.0 - u * 1.3 + seed * 1.7)
+	w += 0.22 * Mother._bump(u, a, 4.00, 1.50, 0.90, 0.70)
+	w += (0.14 + 0.10 * heave) * Mother._bump(u, a, 1.40, -1.50, 0.70, 0.60)
+	w += 0.12 * Mother._bump(u, a, 5.20, -0.90, 0.50, 0.50)
+	return w
+
+
+## One drawing of it.
+static func cut(number: int) -> Knife:
+	var p: Dictionary = POSES[number]
+	var k := Knife.new()
+	var sway: float = p["sway"]
+	var bow: float = p["bow"]
+	var heave: float = p["heave"]
+	var rise: float = p["rise"]
+	var seed: float = p["seed"]
+	var line := []
+	var sizes := []
+	for i in SPINE.size():
+		var v: Vector3 = SPINE[i]
+		var t := clampf((v.y - 0.95) / 2.10, 0.0, 1.0)
+		line.append(v + Vector3(sway * t * t * 1.1, rise + (1.0 - heave) * 0.5 * t, bow * t * t * 0.9))
+		var g: Vector2 = GIRTH[i]
+		sizes.append(g * Vector2(heave, heave) if i > 0 and i < SPINE.size() - 1 else g)
+	var swell := (heave - 0.9) * 6.0
+	var h := Knife.Hide.new(line, sizes, 0.0, 2, func(u: float, a: float) -> float: return _wave(u, a, swell, seed * 0.3))
+	k.skin(k.dark, h, 18, INK)
+	Mother._legs(k, p, rise)
+	_skirt(k, h, p)
+	_loops(k, h)
+	_crown(k, h, seed)
+	_lash(k, h, p)
+	for c: Array in CUTS:
+		k.gouge(h, Vector2(float(c[0]), float(c[1])), Vector2(float(c[2]), float(c[3])), float(c[4]), BONE, float(c[5]))
+	var open: Array = p["open"]
+	_maw(k, h, MOUTHS[0], float(open[0]), seed)
+	Mother._mouth(k, h, MOUTHS[1], float(open[1]), seed + 5.0)
+	return k
+
+
+## The great mouth: hers, cut coarser so that it reads from far off. Fewer, longer
+## fangs that cross, more red in the gums, the black throat off to one side.
+static func _maw(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float) -> void:
+	if open < 0.16:
+		Mother._mouth(k, h, m, open, seed)
+		return
+	var u: float = m[0]
+	var a: float = m[1]
+	var wide: float = m[2]
+	var tilt: float = m[3]
+	var du := 0.1 / h.at(u + 0.05, a).distance_to(h.at(u - 0.05, a))
+	var da := 0.1 / h.at(u, a + 0.05).distance_to(h.at(u, a - 0.05))
+	var out := h.out(u, a)
+	var turn := Vector2(cos(tilt), sin(tilt))
+	var on := func(x: float, y: float, grow: float) -> Vector3: return h.at(u + (x * turn.y + y * turn.x) * du, a + (x * turn.x - y * turn.y) * da, grow)
+	var jags: Array = Mother.JAG
+	var teeth: Array = Mother.TEETH
+	var first := int(seed) % jags.size()
+	var high := wide * (0.14 + 0.46 * open)
+	var n := 12
+	var bow := func(x: float) -> float: return high * (0.30 * x / wide - 0.40 * x * x / (wide * wide))
+	var rim: Array[Vector2] = []
+	for i in n:
+		var f := TAU * i / n
+		var jag: float = jags[(i + first) % jags.size()]
+		var x := cos(f) * wide * (1.0 + 0.04 * jag)
+		rim.append(Vector2(x, sin(f) * pow(absf(sin(f)), 0.35) * high * jag + float(bow.call(x))))
+	var middle: Vector3 = on.call(0.0, -0.10 * high, 0.012)
+	var throat := Vector2(0.14 * wide * (1.0 if first % 2 else -1.0), -0.10 * high)
+	for i in n:
+		var c: Vector2 = rim[i]
+		var d: Vector2 = rim[(i + 1) % n]
+		k.marks.quad(on.call(c.x * 0.55, c.y * 0.55, 0.030), on.call(c.x, c.y, 0.042), on.call(d.x, d.y, 0.042), on.call(d.x * 0.55, d.y * 0.55, 0.030), RED, middle - out)
+		k.marks.tri(on.call(throat.x, throat.y, 0.036), on.call(throat.x + c.x * 0.62, throat.y + c.y * 0.62, 0.036), on.call(throat.x + d.x * 0.62, throat.y + d.y * 0.62, 0.036), INK, middle - out)
+		var s := absf(c.y - float(bow.call(c.x))) / maxf(high, 0.001)
+		if s > 0.25:
+			var long := clampf(float(teeth[(i + first) % teeth.size()]) * 0.75 * (0.6 + 0.4 * open), 0.40, 0.90)
+			var e := c.lerp(d, 0.5)
+			var tip := Vector2(e.x * (1.0 - long * 0.2), lerpf(e.y, float(bow.call(e.x)), long * 1.3))
+			Mother._tooth(k, on.call(lerpf(c.x, d.x, 0.06), lerpf(c.y, d.y, 0.06), 0.052), on.call(lerpf(c.x, d.x, 0.94), lerpf(c.y, d.y, 0.94), 0.052), on.call(tip.x, tip.y, 0.058), out)
+
+
+## The ropes it stands in, hanging from under the heap; the long ones lie on the
+## stones and curl.
+static func _skirt(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+	var drift: Vector3 = p["skirt"]
+	var seed: float = p["seed"]
+	for i in SKIRT.size():
+		var r: Array = SKIRT[i]
+		var a: float = r[0]
+		var root := h.at(1.05, a, -0.04)
+		var out := Vector3(sin(a), 0.0, cos(a))
+		var side := Vector3(out.z, 0.0, -out.x)
+		var drop := root.y * float(r[1]) * 1.12
+		var curl := 0.20 * sin(seed * 0.9 + i * 2.3)
+		var pts := [root]
+		for j in range(1, 5):
+			var t := j / 4.0
+			var y := maxf(0.04, root.y - drop * t)
+			var lying := maxf(0.0, drop * t - (root.y - 0.04))
+			pts.append(Vector3(root.x, y, root.z) + out * (0.08 * t + lying * 0.8) + drift * (t * t * 0.7) + side * curl * t * t)
+		Mother._rope(k, pts, float(r[2]), 4)
+
+
+## Ropes looping off its flanks and back into the heap, so that its outline is rope.
+static func _loops(k: Knife, h: Knife.Hide) -> void:
+	for l: Array in LOOPS:
+		var u0: float = l[0]
+		var a0: float = l[1]
+		var u1: float = l[2]
+		var a1: float = l[3]
+		var far: float = l[4]
+		var pts := [h.at(u0, a0, -0.05), h.at(lerpf(u0, u1, 0.28), lerpf(a0, a1, 0.28), far * 0.85), h.at(lerpf(u0, u1, 0.62), lerpf(a0, a1, 0.62), far), h.at(u1, a1, -0.05)]
+		var path := Knife.curve(pts, 2)
+		k.dark.tube(path, Knife.taper(float(l[5]), float(l[5]) * 0.8, path.size(), 0.01), INK, 4)
+
+
+## Short ropes falling over its crown, each its own way at each drawing.
+static func _crown(k: Knife, h: Knife.Hide, seed: float) -> void:
+	for i in CROWN.size():
+		var c: Array = CROWN[i]
+		var u: float = c[0]
+		var a: float = c[1]
+		var long: float = c[2]
+		var root := h.at(u, a, -0.05)
+		var out := h.out(u, a)
+		var side := out.cross(Vector3.UP).normalized()
+		var curl := sin(seed * 0.7 + i * 2.1)
+		var lift := 0.20 + 0.12 * curl
+		Mother._rope(k, [root, root + out * long * 0.35 + Vector3.UP * long * lift, root + out * long * 0.75 + Vector3.UP * long * lift * 0.6 + side * long * 0.25 * curl,
+			root + out * long * 0.95 - Vector3.UP * long * 0.20 + side * long * 0.45 * curl], 0.085 if i > 1 else 0.095, 4)
+
+
+## The three ropes it lashes with. The light runs along the top of each, and two
+## bone hooks stand on the last of it.
+static func _lash(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+	var ropes: Array = p["ropes"]
+	for i in ROOTS.size():
+		var r: Array = ROOTS[i]
+		var root := h.at(float(r[0]), float(r[1]), -0.06)
+		var pts := [root]
+		for q: Vector3 in ropes[i]:
+			var to := root + q
+			pts.append(Vector3(to.x, maxf(0.06, to.y), to.z))
+		var path := Knife.curve(pts, 2)
+		var widths := Knife.taper(0.13 if i < 2 else 0.12, 0.012, path.size(), 0.015)
+		k.dark.tube(path, widths, INK, 5)
+		var n := path.size()
+		var a: Vector3 = path[1]
+		var b: Vector3 = path[5]
+		var along := (b - a).normalized()
+		var lit := (EYE + Vector3.UP * 0.4 - along * (EYE + Vector3.UP * 0.4).dot(along)).normalized()
+		k.sliver(a + lit * float(widths[1]) * 0.8, b + lit * float(widths[5]) * 0.8, 0.035, EYE, BONE)
+		for j in [n - 7, n - 4]:
+			var at: Vector3 = path[j]
+			var way: Vector3 = (path[j + 1] - path[j - 1]).normalized()
+			var hook := way.cross(EYE).normalized() * (1.0 if (j + i) % 2 else -1.0)
+			Mother._hook(k, at + hook * float(widths[j]) * 0.7, hook, way, 0.11 + 0.02 * ((j + i) % 2))
+
+
+# ------------------------------------------------------------------ into the engine
+const KEYS := ["young0", "young1", "young2", "young3", "young4", "young5", "young6", "young7"]
+
+
+## How many of one drawing can be in the street at once: the whole herd might be.
+static func slots(_key: String) -> int:
+	return 48
+
+
+## One drawing's blocks. Any thread may cut them.
+static func prepared(key: String) -> Knife:
+	var k := cut(int(key.trim_prefix("young")))
+	k.prepare()
+	return k
+
+
+## The drawing at `drawing` drawings of its walk, or of the ring.
+static func at(drawing: int, ringing: bool) -> int:
+	var cycle: Array = RING if ringing else WALK
+	return cycle[posmod(drawing, cycle.size())]
+
+
+## The mass black in a bone rim and shaded; hooves and teeth bone in an ink line,
+## flat; the cuts and the red flat.
+static func ink(figures: Node, k: Knife) -> ArrayMesh:
+	var bone: ShaderMaterial = figures.ink(Color.WHITE, INK, RIM * 0.45)
+	bone.set_shader_parameter("flat_tones", true)
+	var cuts := ShaderMaterial.new()
+	cuts.shader = FLAT
+	cuts.set_shader_parameter("tint", Color.WHITE)
+	return k.commit([figures.ink(Color.WHITE, BONE, RIM), bone, cuts])
