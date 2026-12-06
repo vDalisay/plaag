@@ -193,10 +193,10 @@ func _begin() -> void:
 	if _scene == "ring":
 		game.effects.arms.titan.ring_left = 0.7
 	if _n == 1 and (_scene in ["reap", "walk", "page", "ring", "march"] or _scene in BROOD):
-		# What each drawing of the Black Mother, her young, her cauls and the Shrouds costs.
+		# What each drawing of the Black Mother, her young, her cauls and the cart's dead costs.
 		var pools: Dictionary = game.effects.arms.figures.pools
 		for key: String in pools:
-			if key.begins_with("blackmother") or key.begins_with("birth") or key.begins_with("shroud") or key.begins_with("young") or key.begins_with("ringer") or key.begins_with("caul") or key in ["bundle", "rag"]:
+			if key.begins_with("blackmother") or key.begins_with("birth") or key.begins_with("young") or key.begins_with("caul") or key in ["bundle", "rag"]:
 				var mesh: Mesh = (pools[key] as MultiMesh).mesh
 				var tris := 0
 				for s in mesh.get_surface_count():

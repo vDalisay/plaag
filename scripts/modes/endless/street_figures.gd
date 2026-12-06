@@ -18,7 +18,7 @@ const OLD_BONE := Color("d9c69c")
 const INK := Color("191512")
 const FUR := Color("3a302a")
 ## key -> slots
-const POOLS := {"shroud0": 44, "shroud1": 44, "shroud2": 44, "shroud3": 44, "ringer0": 28, "ringer1": 28, "bundle": 72, "rag": 48, "caul": 24, "caul_torn": 48, "bell": 12, "hand": 8,
+const POOLS := {"bundle": 72, "rag": 48, "caul": 24, "caul_torn": 48, "bell": 12, "hand": 8,
 	"stitch": 24, "beam": 720, "link": 64, "bone_bar": 320,
 	"hull": 6, "cow_fall": 14, "cow_lying": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
 var pools := {}
@@ -36,8 +36,6 @@ func _ready() -> void:
 	for key: String in POOLS:
 		var mesh: Mesh
 		match key:
-			"shroud0", "shroud1", "shroud2", "shroud3": mesh = Shrouds.dancer(self, Shrouds.poses()[int(key)], BONE, INK, INK, INK, 0.045)
-			"ringer0", "ringer1": mesh = Shrouds.dancer(self, Shrouds.ringers()[int(key)], BONE, INK, INK, INK, 0.045)
 			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
 
 			"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
@@ -257,16 +255,6 @@ func place(key: String, xf: Transform3D) -> void:
 
 func draw_body(key: String, pos: Vector3, yaw: float, lean: float, size: float, pitch := 0.0) -> void:
 	place(key, Transform3D(Basis.from_euler(Vector3(pitch, yaw, lean)).scaled(Vector3.ONE * size), pos))
-
-## A Shroud on its feet, thrown back so that what looks out of its hood looks up
-## at the page. `beat` counts drawings: four poses a measure, swung like a puppet.
-func draw_dancer(pos: Vector3, turn: float, beat: float, size: float, kind := "shroud", swing := 1.0) -> void:
-	var t := beat * PI / 6.0
-	var stand := Basis(Vector3.RIGHT, -0.52) * Basis(Vector3.BACK, sin(t) * 0.22 * swing) * Basis(Vector3.UP, turn * 0.5 + sin(t * 0.5) * 0.35)
-	var pose := posmod(floori(beat / 3.0), 4)
-	if kind == "ringer":
-		pose = posmod(floori(beat / 4.0), 2)
-	place(kind + str(pose), Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(sin(t)) * 0.34 * size * swing))
 
 ## One of the Black Mother's Dark Young, at `drawing` drawings of its walk or of
 ## the ring, turned `yaw` from facing the page. It rocks off one hoof onto the other

@@ -1,9 +1,8 @@
 extends RefCounted
-## The Shrouds: winding sheets sewn shut and stuffed with rats, cut as one block
-## each. A sheet is a ring swept up a leaning middle line: its folds are faces
-## printed black, its seam is a slit with bone stitches over it, and rat tails
-## and red eyes come out of every opening. One mesh per pose; the poses are what
-## the page steps through, twelve drawings a second.
+## Shrouds: the dead sewn into winding sheets for the Dead Carts, and the sheet a
+## tipped cart leaves lying. A sheet is a ring swept up a leaning middle line: its
+## folds are faces printed black, its seam a slit with bone stitches over it.
+## The block, the inks and the sheet's joints here are shared by most figures.
 
 const BONE := Color("f4e6c3")
 const LINEN := Color("d9c69c")
@@ -12,11 +11,7 @@ const FUR := Color("3a302a")
 const INK := Color("191512")
 const RED := Color(0.80, 0.11, 0.07)
 
-## Sheet radius and height from the hem to the tied crown, for a Shroud on its feet.
-const STAND := [[0.00, 0.64], [0.14, 0.60], [0.40, 0.50], [0.70, 0.41], [1.00, 0.33], [1.28, 0.27], [1.36, 0.22], [1.44, 0.29], [1.66, 0.36],
-	[1.90, 0.37], [2.02, 0.26], [2.09, 0.18], [2.16, 0.27], [2.30, 0.37], [2.48, 0.40], [2.66, 0.34], [2.80, 0.21], [2.90, 0.09], [2.95, 0.075],
-	[3.02, 0.11], [3.14, 0.12], [3.34, 0.07], [3.58, 0.01]]
-## The same for a body trussed from head to foot, to be thrown.
+## Sheet radius and length from the feet to the tied crown, for one of the dead sewn in.
 const TRUSS := [[-0.30, 0.05], [-0.18, 0.16], [-0.06, 0.14], [0.02, 0.07], [0.10, 0.16], [0.28, 0.24], [0.50, 0.24], [0.56, 0.17], [0.62, 0.25], [0.95, 0.33],
 	[1.02, 0.24], [1.09, 0.34], [1.42, 0.42], [1.50, 0.31], [1.58, 0.42], [1.74, 0.37], [1.82, 0.18], [1.94, 0.33], [2.12, 0.38], [2.32, 0.29],
 	[2.44, 0.12], [2.50, 0.065], [2.60, 0.12], [2.74, 0.12], [2.98, 0.01]]
@@ -183,57 +178,6 @@ static func _rope(b: Block, h: float, r: float, pose: Dictionary, ink: Color, th
 	b.tube(path, widths, ink, 4)
 
 
-## A tail, curling down and out from `at`.
-static func _tail(b: Block, at: Vector3, out: Vector3, length: float, curl: float, ink: Color, width := 0.055) -> void:
-	var path := []
-	var widths := []
-	var side := out.cross(Vector3.UP).normalized()
-	for k in 7:
-		var t := k / 6.0
-		path.append(at + out * length * t * (1.0 - 0.25 * t) + side * sin(t * PI * 1.3) * curl * length + Vector3.DOWN * length * t * t * 0.55 + Vector3.UP * sin(t * PI) * 0.06)
-		widths.append(lerpf(width, 0.012, t))
-	b.tube(path, widths, ink, 5)
-
-
-## A rat's head looking out of a hole in the sheet.
-static func _snout(b: Block, at: Vector3, out: Vector3, size: float) -> void:
-	b.tube([at - out * size * 0.5, at + out * size * 0.15, at + out * size * 0.75, at + out * size * 1.15], [size * 0.42, size * 0.46, size * 0.24, size * 0.05], FUR, 6)
-	var side := out.cross(Vector3.UP).normalized()
-	for s: float in [-1.0, 1.0]:
-		b.gem(at + out * size * 0.42 + side * s * size * 0.26 + Vector3.UP * size * 0.28, (Vector3.UP * 0.8 + out * 0.4 + side * s * 0.4).normalized(), size * 0.16, RED)
-		b.gem(at - out * size * 0.05 + side * s * size * 0.40 + Vector3.UP * size * 0.30, (out + Vector3.UP * 0.3).normalized(), size * 0.24, GREY)
-
-
-## An arm under the sheet: the cloth hangs from it, and rats come out of the cuff.
-static func _sleeve(b: Block, holes: Block, shoulder: Vector3, elbow: Vector3, wrist: Vector3, cloth: Color, cut: Color, drop := 0.5, heads := true) -> void:
-	var sides := 12
-	var path := [shoulder, shoulder.lerp(elbow, 0.55), elbow, elbow.lerp(wrist, 0.55), wrist]
-	var widths := [0.20, 0.17, 0.15, 0.15, 0.17]
-	var hang := [0.10, 0.22, 0.38, 0.52, drop]
-	var last: Array[Vector3] = []
-	for i in path.size():
-		var along: Vector3 = (path[mini(i + 1, 4)] - path[maxi(i - 1, 0)]).normalized()
-		var side := along.cross(Vector3.UP)
-		side = (side if side.length() > 0.1 else Vector3.RIGHT).normalized()
-		var up := side.cross(along).normalized()
-		var ring: Array[Vector3] = []
-		for k in sides:
-			var a := TAU * k / sides + PI * 0.5
-			var low := maxf(0.0, -sin(a))
-			var p: Vector3 = path[i] + (side * cos(a) * widths[i] * lerpf(1.0, 0.35, low) + up * maxf(sin(a), -0.4) * widths[i])
-			ring.append(p + Vector3.DOWN * hang[i] * low * (1.0 if k % 2 else 0.60))
-		for k in (sides if i else 0):
-			var face := cut if (k == 4 or k == 7 or (i == 4 and k % 2 == 0 and k > 2 and k < 9)) and i > 1 else cloth
-			b.quad(last[k], last[(k + 1) % sides], ring[(k + 1) % sides], ring[k], face, (path[i] + path[i - 1]) * 0.5 + Vector3.DOWN * hang[i] * 0.3)
-		last = ring
-	var out: Vector3 = (wrist - elbow).normalized()
-	for k in sides:
-		b.tri(wrist - out * 0.10 + Vector3.DOWN * drop * 0.2, last[k], last[(k + 1) % sides], INK, elbow)
-	if heads:
-		_snout(holes, wrist + out * 0.10, (out + Vector3.UP * 0.1).normalized(), 0.30)
-		_tail(holes, wrist + Vector3.DOWN * drop * 0.6, (out * 0.5 + Vector3.DOWN).normalized(), 0.6, 0.22, FUR, 0.05)
-
-
 ## The slit down the front, what looks out of it, and the thread that holds it.
 static func _seam(b: Block, pose: Dictionary, profile: Array, from: float, to: float, stitches: int, thread: Color, eyes: Array) -> void:
 	var left: Array[Vector3] = []
@@ -270,64 +214,6 @@ static func _radius(profile: Array, h: float) -> float:
 	return profile[-1][1]
 
 
-## The face: a black hole torn in the hood with two eyes in it, and the thread
-## that was meant to keep it shut.
-static func _face(b: Block, pose: Dictionary, profile: Array, h: float, thread: Color, size := 1.0) -> void:
-	var middle := _middle(h, pose)
-	var turn := _tilt(h, pose)
-	var r := _radius(profile, h) * 0.92
-	var rim: Array[Vector3] = []
-	for k in 12:
-		var a := TAU * k / 12
-		var ragged := 1.0 if k % 2 else 0.84
-		var x := cos(a) * 0.24 * size * ragged
-		var y := (sin(a) * 0.33 - 0.05) * size * ragged
-		rim.append(middle + turn * Vector3(x, y, sqrt(maxf(0.01, r * r - x * x * 0.8)) * lerpf(1.0, 0.86, absf(y) * 2.0) + 0.05))
-	var heart := middle + turn * Vector3(0, 0, r + 0.06)
-	for k in 12:
-		b.tri(heart, rim[(k + 1) % 12], rim[k], INK, middle)
-	# Slits, torn down towards the snout, and no two of them alike.
-	for slit: Array in [[-0.035, -0.02, -0.15, 0.052, -0.235, 0.125], [0.045, -0.045, 0.13, 0.044, 0.205, 0.145]]:
-		var spots: Array[Vector3] = []
-		for k in 3:
-			spots.append(middle + turn * Vector3(float(slit[k * 2]) * size, float(slit[k * 2 + 1]) * size, r + 0.095 - 0.10 * absf(float(slit[k * 2]))))
-		var thick := turn * Vector3(0, 0.058 * size, 0)
-		b.tri(spots[0], spots[1] + thick, spots[2], RED, middle)
-		b.tri(spots[0], spots[2], spots[1] - thick, RED, middle)
-	for k in 3:
-		b.box(middle + turn * Vector3(0.0, (-0.13 - 0.085 * k) * size, r + 0.07 - 0.02 * k), Vector3(0.40 - 0.07 * k, 0.035, 0.03) * size, turn * Basis(Vector3.BACK, 0.4 if k % 2 else -0.4), thread)
-
-
-## A Shroud on its feet. `left` and `right` are its hands, from the shoulder.
-static func dancer(figures: Node, pose: Dictionary, cloth: Color, cut: Color, rope: Color, rim: Color, rim_width: float) -> ArrayMesh:
-	var sheet := Block.new()
-	var holes := Block.new()
-	pose = pose.duplicate()
-	pose.droop = 1.0 if float(pose.sway) <= 0.0 else -1.0
-	_sheet(sheet, STAND, pose, cloth, cut, 1.0, 36, 1.0)
-	for side: float in [-1.0, 1.0]:
-		var hand: Vector3 = pose["left"] if side < 0.0 else pose["right"]
-		var shoulder := _middle(1.84, pose) + _tilt(1.84, pose) * Vector3(side * 0.24, 0, 0)
-		var wrist := shoulder + hand
-		var elbow := shoulder + hand * 0.5 + Vector3(side * 0.06, -0.16, 0.05)
-		_sleeve(sheet, holes, shoulder, elbow, wrist, cloth, cut, 0.72, pose.get("heads", true))
-		if pose.has("bell") and side > 0.0:
-			_handbell(holes, wrist + hand.normalized() * 0.2, hand.normalized())
-	_rope(holes, 1.36, 0.27, pose, rope, 0.055)
-	_rope(holes, 2.09, 0.22, pose, rope, 0.055)
-	_rope(holes, 2.94, 0.12, pose, rope, 0.05)
-	_face(holes, pose, STAND, 2.46, cloth)
-	_seam(holes, pose, STAND, 0.95, 1.95, 5, cloth, [1.66])
-	# What will not stay sewn in.
-	for k in 6:
-		var a := TAU * k / 6 + 0.5 + float(pose.get("twist", 0.0))
-		var out := Vector3(cos(a), 0, sin(a))
-		_tail(holes, _middle(0.05, pose) + out * 0.5 + Vector3.UP * 0.08, out, 0.5 + 0.12 * (k % 3), 0.25 * (1.0 if k % 2 else -1.0), FUR)
-	_tail(holes, _middle(1.6, pose) + Vector3(0.10, 0, 0.34), Vector3(0.6, 0.1, 0.7).normalized(), 0.6, 0.3, FUR, 0.045)
-	_tail(holes, _middle(1.1, pose) + Vector3(-0.1, 0, 0.30), Vector3(-0.5, 0.0, 0.8).normalized(), 0.55, -0.3, FUR, 0.045)
-	return _bind(figures, sheet, holes, rim, rim_width)
-
-
 ## The line round it, and a paler one round that, so it stands out of the swarm.
 static func _bind(figures: Node, sheet: Block, holes: Block, rim: Color, rim_width: float) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
@@ -337,11 +223,6 @@ static func _bind(figures: Node, sheet: Block, holes: Block, rim: Color, rim_wid
 	sheet.commit(mesh, body)
 	holes.commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
 	return mesh
-
-
-static func _handbell(b: Block, at: Vector3, out: Vector3) -> void:
-	b.tube([at - out * 0.25, at, at + out * 0.1, at + out * 0.42, at + out * 0.52], [0.04, 0.05, 0.17, 0.25, 0.34], BONE, 8)
-	b.tube([at + out * 0.50, at + out * 0.66], [0.07, 0.09], INK, 5)
 
 
 ## One of the dead sewn into a sheet for the cart: no arms, five ropes, both ends
@@ -378,20 +259,3 @@ static func rag(figures: Node, cloth: Color, cut: Color, rim: Color, rim_width: 
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, figures.ink(Color.WHITE, rim, rim_width))
 	return mesh
-
-
-## The drawings of the dance, in order, and the two of the bell-ringer.
-static func poses() -> Array:
-	return [
-		{"sway": 0.62, "bow": 0.05, "twist": 0.25, "flare": 1.0, "left": Vector3(-0.62, 0.62, 0.12), "right": Vector3(0.80, -0.06, 0.20)},
-		{"sway": 0.20, "bow": -0.12, "twist": 0.75, "flare": 1.25, "left": Vector3(-0.52, 0.86, 0.05), "right": Vector3(0.52, 0.86, 0.05)},
-		{"sway": -0.62, "bow": 0.05, "twist": -0.25, "flare": 1.0, "left": Vector3(-0.80, -0.06, 0.20), "right": Vector3(0.62, 0.62, 0.12)},
-		{"sway": -0.16, "bow": 0.55, "twist": -0.7, "flare": 1.12, "left": Vector3(-0.78, 0.10, 0.40), "right": Vector3(0.78, 0.10, 0.40)},
-	]
-
-
-static func ringers() -> Array:
-	return [
-		{"sway": 0.30, "bow": -0.20, "twist": 0.3, "flare": 1.1, "left": Vector3(-0.62, 0.40, 0.2), "right": Vector3(0.34, 1.02, 0.1), "bell": true, "heads": false},
-		{"sway": -0.35, "bow": 0.40, "twist": -0.3, "flare": 1.0, "left": Vector3(-0.72, 0.10, 0.2), "right": Vector3(0.55, -0.12, 0.72), "bell": true, "heads": false},
-	]
