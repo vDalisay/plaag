@@ -37,8 +37,10 @@ const BELL_SWING := 11.0
 ## out over the belfry's sill, in ink.
 const BELL_TIE := Vector2(30.0, -3.0)
 const BELL_ROPE := 104.0
-const LEAD_S := 1.42
-const LEAD_FEET := Vector2(52, 120)
+## The Lead Rat, lean and crouched on the peak (lead.py lean_figure): his scale, and the
+## point of the figure set on the peak, under his belly (lead.py LEAN_FEET).
+const LEAD_S := 1.38
+const LEAD_FEET := Vector2(74, 116)
 ## The heap's drawings, in the atlas's order; each at the four dims.
 const HEAP := ["climb0", "climb1", "climb2", "climb3", "peer", "snarl", "glare", "eyes_half", "eyes_open"]
 const PEER := 4

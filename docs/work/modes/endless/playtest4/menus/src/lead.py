@@ -14,6 +14,7 @@ from shapely import affinity
 from kit import *
 import head as health
 from rats import paw
+from title_cuts import sliver
 
 FIG_K = 0.34                    # health mark units to body units
 NECK = (62.0, 26.0)             # where the head sits on the body (the title's LEAD_NECK)
@@ -158,6 +159,153 @@ def head_layers(pose, red_eye=False, stone=False, gulp=False):
         lump = skull(S((40, 150), (62, 168), (92, 176), (112, 170), (114, 154), (90, 146), (60, 144)))
         L = [('k', lump)] + L + [('b', skull(gouge((52, 168), (96, 178), 4.4, 4))), ('r', skull(gouge((66, 160), (88, 166), 3.2, 1.5)))]
     return L
+
+
+# ------------------------------------------------------------------ the lean rat (TITLE2)
+# The title's Lead Rat after the user's playtest ("looks fat instead of mean lean and
+# strong"): the same HUD head and crown, on a long, low, hard body crouched to spring.
+# Facing +x, feet on y = 120 as before; the head sits at LEAN_NECK, tilted LEAN_TILT
+# degrees (snout up) before the turn toward the menu.
+LEAN_NECK = (93.0, 50.0)
+LEAN_FEET = (74.0, 116.0)         # under the belly: the point on the peak (title_page.gd LEAD_FEET)
+LEAN_TILT = -10.0
+LEAN_K = 0.33
+
+
+def knobbed(line, knobs, h, seed):
+    """`line` (points, the body on its right going along it) with `knobs` vertebrae
+    raised out of it, uneven in height and spacing, each a low bump."""
+    r = random.Random(seed)
+    L = np.array(line, float)
+    seg = np.linalg.norm(np.diff(L, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    tot = s[-1]
+    d = np.gradient(L, axis=0)
+    d /= np.maximum(1e-6, np.linalg.norm(d, axis=1))[:, None]
+    nr = np.stack([-d[:, 1], d[:, 0]], 1)        # out of the back (up, going nape to tail)
+    off = np.zeros(len(L))
+    at = []
+    u = r.uniform(.04, .08)
+    for k in range(knobs):
+        c = u * tot
+        wdt = r.uniform(3.0, 4.4)
+        hh = h * r.uniform(.6, 1.15)
+        off += hh * np.exp(-((s - c) / wdt) ** 2)
+        at.append((c, hh))
+        u += r.uniform(.07, .12)
+        if u > .96:
+            break
+    out = L + nr * off[:, None]
+    tops = [(float(np.interp(c, s, out[:, 0])), float(np.interp(c, s, out[:, 1]))) for c, _ in at]
+    return [tuple(p) for p in out], tops, nr
+
+
+def lean_body_layers(breath=0.0, hiss=False):
+    """Long and low, crouched to spring, facing +x, feet on y = 120: a deep narrow chest
+    and the belly drawn up under the loins; the shoulder blades and the pelvis standing
+    out of a bowed back, the spine's knobs along it; hard haunches over long hind feet;
+    sinewy forelegs, the far one lifted with its claws out; a whip of a tail.
+    Returns (ink, [(role, geometry), ...] of the light)."""
+    reseed(84)
+    b = breath
+    rr = random.Random(85)
+    # the back, nape to the root of the tail: the withers, a dip, the loins, the pelvis
+    back = spline([(95, 44), (86, 35), (77, 30 - b * .4), (66, 34), (55, 37), (44, 32), (32, 25), (20, 25), (9, 32), (2, 42)], closed=False, n=8)
+    back, knobs, _ = knobbed(back, 9, 2.6, 86)
+    under = spline([(1, 50), (-3, 60), (0, 72), (7, 84), (16, 93), (27, 96), (35, 88), (41, 76), (46, 72 - b * .4), (54, 82 + b * .8), (66, 94 + b * 1.6),
+                    (82, 100 + b * 1.4), (97, 97), (105, 84), (103, 68)], closed=False, n=8)
+    torso = poly(back + under)
+    # legs: near hind (knee, shin back to the hock, the long foot forward on the ground)
+    shin = taper([(30, 86), (20, 98), (7, 110)], 11, 6.4, n=6)
+    hfoot = taper([(6, 110), (18, 117), (34, 119.4)], 7.4, 4.6, n=6)
+    # far hind: only its foot shows, ahead of the near one
+    hfoot2 = taper([(30, 112), (42, 117), (54, 119.2)], 6, 4, n=5)
+    # near fore: shoulder to elbow (the elbow standing back), forearm down to the paw
+    arm = U(taper([(88, 64), (84, 80), (80, 94)], 16, 10, n=6), taper([(80, 94), (88, 106), (99, 115)], 9.4, 6.0, n=6),
+            taper([(98, 115), (104, 119), (110, 119.6)], 6.6, 5, n=4))
+    # far fore: lifted, reaching, the claws out
+    arm2 = U(taper([(98, 70), (100, 84), (101, 96)], 12, 8, n=6), taper([(101, 96), (110, 106), (122, 110)], 7.6, 5.0, n=6),
+             taper([(121, 110), (127, 110.6), (132, 112)], 5.4, 4.2, n=4))
+    # the tail, whip-thin, down the back of the hill and laid along it behind him
+    tail = taper([(4, 46), (-10, 55), (-22, 74), (-31, 98), (-44, 120), (-68, 133), (-96, 141), (-122, 147), (-140, 152), (-147, 150)], 7.4, .5, n=8)
+    # hackles: the fur stood up along the nape and the withers, longer when he hisses
+    tufts = []
+    hk = 1.5 if hiss else 1.0
+    for k, (f, l) in enumerate([(0, 5.0), (.13, 8.6), (.3, 6.4), (.42, 9.8), (.6, 7.0), (.77, 4.4), (.92, 6.0)]):
+        x = 94 - 34 * f + rr.uniform(-1, 1)
+        y = np.interp(x, [60, 66, 77, 86, 95], [36, 34, 30, 35, 44])
+        l *= hk * rr.uniform(.9, 1.1)
+        tufts.append(taper([(x + 2.6, y + 2.4), (x - 1, y - l * .55), (x - l * .5 - 1, y - l)], 4.4, .3, n=3))
+    # belly fur: two ragged tufts hang at the tuck
+    belly = [taper([(x, y), (x - 1.6, y + 3.6), (x - 3.2, y + 5.6 + d)], 3.4, .3, n=3) for x, y, d in [(57, 86 + b, .8), (71, 97 + b * 1.4, -.6)]]
+    # long hooked claws, three or four to a foot, the reaching paw's spread out
+    claws = []
+    for (x, y), a, n, spread, L0 in [((110, 119.4), 0.0, 3, .2, 13), ((132, 112), -.05, 4, .3, 14), ((34, 119.4), 0.05, 3, .22, 11), ((54, 119.2), 0.05, 2, .24, 10)]:
+        for j in range(n):
+            o = j - (n - 1) / 2
+            ca = a + o * spread
+            l = L0 * (1 - abs(o) * .14) * rr.uniform(.9, 1.08)
+            p0 = (x - 2, y - 1.4 + j * .9)
+            p1 = (p0[0] + math.cos(ca) * l * .6, p0[1] + math.sin(ca) * l * .6 - .8)
+            p2 = (p0[0] + math.cos(ca) * l, p0[1] + math.sin(ca) * l + 3.4)
+            claws.append(taper([p0, p1, p2], 2.1 if x > 100 else 1.7, .3, n=5))
+    claws = U(*claws)
+    ink = U(torso, shin, hfoot, hfoot2, arm, arm2, tail, *tufts, *belly)
+    # ---- the light
+    # ribs: six, uneven in length, spacing and width, fat near the spine and curving
+    # back and down across the flank, the last two short and dying into the black; the
+    # breath spreads them and drops their ends
+    ribs = []
+    for k, (x0, y0, L, w, bow) in enumerate([(89, 48, 30, 3.0, 3.0), (80, 44, 41, 3.8, 3.8), (72.5, 47, 45, 3.3, 2.6), (62, 45, 37, 2.7, 3.6), (55.5, 46, 26, 2.2, 2.0),
+                                             (47, 43, 15, 1.6, 2.4)]):
+        x0 += -k * b * .7
+        L += b * 1.6
+        pts = [(x0, y0), (x0 + bow, y0 + L * .4), (x0 + bow * .3, y0 + L * .78), (x0 - 2.4, y0 + L)]
+        r_ = sliver(np.array(spline(pts, closed=False, n=6)), w, .55)
+        if k == 3:
+            r_ = r_.difference(ell(x0 + 2.8, y0 + L * .55, 4, 1.6, 12))
+        ribs.append(r_)    # the spine: a nick of light on each knob
+    spine = [sliver(np.array([(x - 2.6, y + 2.2), (x, y + 1.4), (x + 2.6, y + 2.2)]), 2.0, 1.0) for x, y in knobs]
+    # the shoulder blade's edge and its spine; the haunch's crest and the muscle line
+    blade = U(sliver(np.array(spline([(80, 36), (84, 48), (88, 62), (90, 70)], closed=False, n=5)), 3.8, .5),
+              sliver(np.array([(73, 38), (76, 47), (80, 56)]), 2.4, .6))
+    haunch = U(sliver(np.array(spline([(4, 44), (12, 37), (24, 37), (33, 46), (37, 60), (34, 76), (29, 87)], closed=False, n=6)), 4.0, .4),
+               sliver(np.array(spline([(2, 62), (6, 74), (12, 84)], closed=False, n=5)), 2.4, .6),
+               sliver(np.array([(22, 97), (14, 103), (8, 108)]), 2.2, .6))
+    # the forelegs' sinews, the elbow's point
+    sinew = U(sliver(np.array([(84, 97), (91, 106), (97, 112)]), 2.2, .6), sliver(np.array([(86, 68), (84, 80), (82, 90)]), 2.6, .6),
+              sliver(np.array([(103, 98), (111, 105), (119, 108)]), 1.8, .6))
+    # the nape: the head's cuts running on into the shoulders
+    nape = U(sliver(np.array([(92, 46), (86, 54), (82, 64)]), 2.4, .6), sliver(np.array([(98, 52), (95, 62), (93, 70)]), 2.0, .6))
+    rings = U(*[gouge(a, b_, w) for a, b_, w in [((-10, 52), (-6, 59), 1.3), ((-25, 73), (-19, 77), 1.1), ((-35, 101), (-29, 102), 1.0), ((-57, 125), (-54, 130), .9), ((-88, 136), (-87, 142), .8)]])
+    claw_light = claws
+    bone = U(*ribs, *spine, blade, haunch, sinew, nape).intersection(ink.buffer(-.8))
+    return U(ink, claws), [('b', bone), ('b', rings.intersection(tail.buffer(-.3))), ('b', claw_light)]
+
+
+def lean_figure(breath=0.0, pose=None, turn=0.0, crown=True, hiss=False):
+    """The title's Lead Rat as one print: the lean body, the HUD head on its neck turned
+    `turn` degrees (clockwise on the page, as the figure is cut, facing +x)."""
+    ink, light = lean_body_layers(breath, hiss)
+    nk = LEAN_NECK
+    k = LEAN_K
+    ang = LEAN_TILT + turn
+    H = head_layers(pose or {})
+    to = lambda g: affinity.rotate(affinity.translate(affinity.scale(g, k, k, origin=NECK_H), nk[0] - NECK_H[0], nk[1] - NECK_H[1]), ang, origin=nk)
+    H = [(r, to(g)) for r, g in H if not g.is_empty]
+    head_ink = U(*[g for r, g in H if r == 'k'])
+    # the neck: a hard mass from the withers and the chest up into the skull
+    nape = turn_pt((nk[0] - 8, nk[1] - 5), ang, nk)
+    throat = turn_pt((nk[0] + 10, nk[1] + 6), ang, nk)
+    neck = furred(spline([(nk[0] - 16, nk[1] + 14), nape, (nk[0] + 2, nk[1] - 8), throat, (nk[0] + 12, nk[1] + 22), (nk[0] - 2, nk[1] + 26)]),
+                  3.6, 4.0, .9, [(.08, .4)], jitter=.6)
+    out = [('k', U(ink, neck))]
+    out += [(r, g.difference(head_ink.buffer(.4))) for r, g in light]
+    out += H
+    if crown:
+        cx, cy = to(Point(*CROWN_H)).coords[0]
+        out += crown_at(cx, cy, .9, -14 + ang)
+    return out
 
 
 # ------------------------------------------------------------------ the whole rat

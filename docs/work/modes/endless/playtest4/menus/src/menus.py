@@ -166,6 +166,9 @@ def eyes_half():
 # ------------------------------------------------------------------ the Lead Rat
 # One print a drawing (lead.py): the HUD health mark's head on his body, joined through
 # the neck, crowned, one rim round the whole. The title draws one of these at his feet.
+# TITLE2: the title's drawings are the lean body (lead.lean_figure), long and low, set on
+# the peak at lead.LEAN_FEET (title_page.gd LEAD_FEET). LEAD_NECK and LEAD_FEET stay the
+# old body's: the Telling (story.py) places its rat by them.
 crown_at = lead.crown_at
 LEAD_NECK = lead.NECK     # where the neck lies on the body
 LEAD_FEET = lead.FEET
@@ -173,11 +176,12 @@ LEAD_FEET = lead.FEET
 LEAD_TURNS = [-6.0, -11.0, -16.0, -21.0]
 LEAD_REST = dict(open_=52.0)
 LEAD_HISS = dict(open_=66.0, nod=-4.0, eye='eye_narrow', whisk='whisk1')
-LEAD_BOX = [-96, -40, 242, 182]
+LEAD_BOX = [-154, -24, 328, 182]
 
 
 def lead_drawing(turn, breath=0.0, hiss=False):
-    return lead.figure(breath, 0.0, LEAD_HISS if hiss else LEAD_REST, -turn, crown=True)
+    """TITLE2: the lean rat (lead.lean_figure), crouched to spring."""
+    return lead.lean_figure(breath, LEAD_HISS if hiss else LEAD_REST, -turn, crown=True, hiss=hiss)
 
 
 for _t, _turn in enumerate(LEAD_TURNS):
