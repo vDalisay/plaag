@@ -25,6 +25,7 @@ The decisions below were settled with the user in one grilling session. The word
      - **The phases:** its three phases stand: I, the sword sweeps and the feathers; II, the burning wheel and the judgement that whitens the page; III, the halo breaks and it does all of that faster. A fourth follows, **the Last Light**: it rises above the page, its eyes sweep beams the swarm must keep out of, and it calls the Church's dead back. Then it falls for good.
      - **The lulls:** it rises out of reach for about 10 s while pilgrims and penitents flee across the ring. They are food to rebuild the Colony and fill Rage.
      - **The start:** it comes on the clock at 15:00, announced like a Hue and Cry.
+     - **Its patterns are its eyes and feathers** (2026-12-07). Closed eyes are cut into the street and open after a delay to burn what stands on them, scattered round the Lead Rat, opening in lines, or a field with one closed lane. Feathers fly in fans off the screen, are driven in a cross whose arms run off every edge, and are called back, cutting on the way. The sword, wheel, judgement and halo are made of the same where they can be.
 
 ### Pressure
 7. **Turnover: a new baseline, the old one out.** Each new hostile kind is announced by a **Hue and Cry** of it charging the Lead Rat, with its toast. Over the next minute or so, the weakest older kind thins out, so only about three kinds walk the street at once.
@@ -63,6 +64,7 @@ The decisions below were settled with the user in one grilling session. The word
 
     - **The Cherub** is the new one: four faces on one neck (a man, a lion, an ox, an eagle), four wings and a flaming sword that turns every way, as at Eden's gate. Each face that turns to the swarm brings its own pattern. It shares nothing with the Archangel's six wings, wheel of eyes and sword sweeps.
     - **Each end boss seals its square with its own kit**, in the enemy ink: the Reliquary's escort and candles, the Inquisitor's stakes, the Bell's penitents chained hand to hand, the Cherub's ring of flame. The Archangel keeps its feathers.
+    - **Every pattern is made of the boss itself** (the user, 2026-12-07): its body and its kit, never a plain shape of light. The Archangel opens eyes in the street that burn after a delay and throws and drives its feathers; the Reliquary burns with its relic and candles; the Bell rings; the Inquisitor burns crosses and throws chains; the Cherub's faces each bring their own.
     - **Every end boss fights like the Archangel:** each Ward sets a task while its patterns make the swarm move; when the task is done it stands exhausted and can be bitten; then a lull of about 10 s sends its own flock fleeing across the ring as food. Earlier bosses' patterns reach the edge of their seal; only the Archangel's run off the screen.
 15. **The end bosses' fights** (settled 2026-12-07). Numbers are tuned by bot runs when each is built.
     - **The Reliquary** (town, 2 Wards).
