@@ -76,7 +76,7 @@ const EMBLEMS := {
 	"litters": [["rat_run", 50, 34, 0.86], ["pup", 27, 76, 0.4], ["pup", 52, 80, 0.4], ["pup", 76, 76, 0.4, 0, true]],
 	"long_teeth": [["rat_face", 50, 46, 0.92]],
 	"magnet": [["lure", 48, 50, 0.96]],
-	"march": [["shroud", 44, 50, 0.9], ["fiddle", 82, 74, 0.4]],
+	"march": [["young", 50, 52, 0.92]],
 	"maturing": [["pup", 48, 40, 0.8], ["scrap", 54, 80, 0.42]],
 	"pup_table": [["milk_teeth", 50, 49, 0.88]],
 	"miasma": [["cloud", 50, 58, 0.98], ["skull", 50, 40, 0.46]],
