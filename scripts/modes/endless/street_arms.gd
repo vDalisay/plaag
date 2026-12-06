@@ -24,7 +24,7 @@ const STEP_BUDGET := 10
 const TRAIL_CAP := 90
 const REACH := 46.0
 const CELL := 4.0
-const SPILLS := 26             # Shrouds bursting at once, as drawn
+const SPILLS := 26             # cauls, carts and graves bursting at once, as drawn
 const SPILL_TIME := 0.62
 const THUD_GAP := 0.07          # between two impacts that make their own marks
 
@@ -373,7 +373,7 @@ func _flight_tick(delta: float) -> void:
 				var pitch: float = floorf(float(f.t) * 10) * 0.5 * f.spin + 0.4
 				var center := pos + Vector3.UP * (1.3 + arc * 6.0)
 				var foot := center - Basis.from_euler(Vector3(pitch, yaw, 0.58)).y * size * 1.2
-				figures.draw_body("bundle", foot, yaw, 0.58, size, pitch)
+				figures.draw_body("caul", foot, yaw, 0.58, size, pitch)
 			else:
 				var pose := floori(clock * 12) % 4
 				figures.draw_body("rat", pos + Vector3.UP * (pose * 0.13 + arc * 0.6), yaw, 0, 1.9, -arc * 0.25)
@@ -386,13 +386,14 @@ func _flight_tick(delta: float) -> void:
 			burst(f.end, 1.1, 5 if f.depth == 0 else 3, f.depth < 2)
 			thud(f.end, radius, struck, 0.19)
 
-## A Shroud splits along its seam: the rats in it run out, the sheet stays.
-func burst(at: Vector3, size: float, count: int, rag := true) -> void:
+## Her caul splits: the rats in it run out, and what is left lies where it fell,
+## her torn caul unless the pool named by 'left' says otherwise.
+func burst(at: Vector3, size: float, count: int, rag := true, left := "caul_torn") -> void:
 	if not figures or spills.size() >= SPILLS:
 		return
 	spills.append({"pos": Vector3(at.x, 0.0, at.z), "t": 0.0, "n": count, "turn": randf() * TAU, "size": size})
 	if rag:
-		figures.drop_rag(at, size * 0.9)
+		figures.drop_rag(at, size * 0.9, left)
 
 func _draw_spills(delta: float) -> void:
 	for i in range(spills.size() - 1, -1, -1):

@@ -412,8 +412,8 @@ func _hands() -> Array:
 	return [[1.0, 1.0], [0.68, -2.0], [0.86, 0.5], [0.55, -3.2]].slice(0, [2, 2, 3, 3, 4, 4][stage])
 
 
-## Hands of bone over the roofs. Twelve Shrouds ring the hours round the dial,
-## and at midnight they come down on it one after another.
+## Hands of bone over the roofs. Twelve of the Black Mother's young stand at the
+## hours round the dial, and at midnight they come down on it one after another.
 func _clock(delta: float, strike: bool) -> void:
 	var length: float = 8.5 * pow(_girth, 0.62) * arms.reach()
 	angle = fmod(angle + delta * (1.7 + 0.12 * stage) / lerpf(1.0, arms.haste(), 0.5), TAU * 10.0)
@@ -447,9 +447,14 @@ func _clock(delta: float, strike: bool) -> void:
 			arms.figures.draw_bar("link", lead.position + out * (face - (2.6 if k % 2 else 1.2)), lead.position + out * (face - 0.8), 1.6 if k % 2 else 0.9)
 		for k in DIAL:
 			var a := TAU * k / DIAL + angle * 0.12
-			var at: Vector3 = lead.position + Vector3(cos(a), 0, sin(a)) * face
 			var lit := k <= toll
-			arms.figures.draw_dancer(at, sin(a * 2.0) * 0.4, floorf(arms.clock * 12.0) + k * 3.0, tall * (1.25 if lit else 0.9), "ringer", 1.3 if lit else 0.5)
+			# One of her young at every hour, turned in to the Lead Rat; the hours
+			# struck so far rear and stamp, the rest lurch where they stand. They
+			# stand just outside the ring of rats, black on the paper, not on them.
+			var at: Vector3 = lead.position + Vector3(cos(a), 0, sin(a)) * (face + 0.8 * tall)
+			var to := lead.position - at
+			var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.15 * sin(a * 2.0 + k)
+			arms.figures.draw_young(at, yaw, floori(arms.clock * 12.0) + k * 5 + (k * k) % 7, tall * (1.25 if lit else 0.9), lit)
 	if strike:
 		for k in DIAL:
 			if (k + toll) % 3 == 0:
@@ -501,7 +506,11 @@ func _midnight(delta: float) -> void:
 		for i in range(maxi(0, hour - 4), hour):
 			var a := dial_angle + TAU * i / DIAL
 			var point := dial_origin + Vector3(cos(a), 0, sin(a)) * radius
-			arms.figures.draw_dancer(point, 0.0, 4.0 if i == hour - 1 else 0.0, tall * (1.0 - 0.15 * (hour - 1 - i)), "ringer", 0.0)
+			# The hour just struck is her young's lash (walk drawing 7), the one before
+			# it past the lash (8), the older ones stamped squat on both hooves (ring 4).
+			var ago := hour - 1 - i
+			var yaw := clampf((dial_origin.x - point.x) / radius * 0.9, -0.6, 0.6)
+			arms.figures.draw_young(point, yaw, 7 if ago == 0 else 8 if ago == 1 else 4, tall * (1.0 - 0.15 * ago), ago > 1)
 
 
 # ------------------------------------------------------------------ houses

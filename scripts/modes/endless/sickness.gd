@@ -218,7 +218,7 @@ func _tip(cart: Cart) -> void:
 	for k in 5:
 		if arms.effects.amount("pox"):
 			arms.pox.sow(cart.at + Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 5.0) * randf_range(2.0, 4.5))
-	arms.burst(cart.at, 1.5, 7, true)
+	arms.burst(cart.at, 1.5, 7, true, "rag")
 	arms.pox.spurt(cart.at, 1.3)
 	if arms.figures:
 		arms.InkEffects.play(arms.get_tree(), &"endless_rupture", cart.at, Vector3.ZERO, 5.0)
@@ -238,7 +238,10 @@ func _draw_cart(cart: Cart) -> void:
 		up += 0.5 * u
 	f.place("cart", Transform3D(turn * lean * Basis(Vector3.BACK, 0.05 * sin(t * 0.9)), cart.at + Vector3.UP * up))
 	var forward := turn * Vector3.FORWARD
-	f.draw_dancer(cart.at + forward * 4.2, sin(t * 0.3) * 0.4, t, 0.95, "ringer", 0.6)
+	# One of the Black Mother's young leads it, lurching ahead and turned partly the
+	# way it goes; the dead are still laid in the back sewn in their sheets.
+	var way := clampf(wrapf(atan2(forward.x, forward.z), -PI, PI), -1.0, 1.0)
+	f.draw_young(cart.at + forward * 4.2, way, int(t) + 3, 0.95)
 	if cart.tip < 0.0:
 		# What it has so far, laid crossways.
 		for k in mini(8, int(cart.load * 8.0 / FULL + 0.5)):

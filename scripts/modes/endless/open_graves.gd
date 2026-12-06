@@ -1,6 +1,6 @@
 extends RefCounted
-## Open Grave. The street splits under the thickest knot of people, Shrouds come up
-## to the waist clawing, pull down whoever is in reach, and the earth shuts.
+## Open Grave. The street splits under the thickest knot of people, the Black Mother's
+## young claw up out of it, pull down whoever is in reach, and the earth shuts.
 
 const Meshes := preload("res://scripts/modes/endless/pox_meshes.gd")
 const CAP := 28
@@ -134,13 +134,18 @@ func _draw(g: Dictionary, size: float) -> void:
 	arms.figures.place("grave", Transform3D(lie * Basis.from_scale(Vector3(size * wide, size, size)), g.at))
 	if t < 0.12 or t > 0.88:
 		return
-	# Up past the waist, reaching; down again with what they caught.
+	# Her young claw up out of it to the hips, ropes flung up and reaching; at the
+	# strike they lash down on whoever is in reach, and sink back with them.
 	var up := smoothstep(0.12, 0.36, t) * (1.0 - smoothstep(0.60, 0.88, t))
 	var reach := 1.0 if t < STRIKE else 0.8
+	var step := floori(t * 12.0 / 2.0)
 	for k in int(g.n):
 		var a := TAU * k / int(g.n)
 		var out := lie * Vector3(sin(a) * 0.55 * wide, 0, cos(a) * 1.0) * size
 		var sway := sin(t * 34.0 + k * 2.1) * 0.35
-		var lean := Basis(Vector3.RIGHT, -0.52) * Basis(Vector3.BACK, sway - out.x * 0.28) * Basis(Vector3.UP, sway)
-		var pose := posmod(floori(t * 12.0 / 2.0) + k, 4)
-		arms.figures.place("shroud%d" % pose, Transform3D(lean.scaled(Vector3.ONE * size * 0.92 * reach), g.at + out + Vector3.UP * lerpf(-3.4, -0.75, up) * size))
+		var lean := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sway * 0.6 - out.x * 0.2) * Basis(Vector3.UP, 0.35 * sin(k * 2.3) + sway * 0.4)
+		# Drawings of hers: 6 reared, 3 wound, 1 gathering; 4 the lash, 5 past it, 7 squat.
+		var drawing: int = [6, 3, 6, 1][posmod(step + k, 4)]
+		if t >= STRIKE:
+			drawing = 4 if t < STRIKE + 0.12 else 5 if t < STRIKE + 0.26 else 7
+		arms.figures.place("young%d" % drawing, Transform3D(lean.scaled(Vector3.ONE * size * 0.92 * reach), g.at + out + Vector3.UP * lerpf(-4.2, -1.2, up) * size))

@@ -65,9 +65,45 @@ func _next() -> void:
 	_kills = int(row[3]) if row.size() > 3 else -1
 	_shots.clear()
 	_page = null
+	_subject = Vector3.INF
 	_t = 0.0
 	_set = false
 	_n += 1
+
+
+## The scenes of what the Black Mother's brood does for the other Perks and
+## Abominations: each waits for its moment and turns the page to it.
+## shell: a caul hurled by the Plague Ship, from its launch; split: one landing;
+## grave: an Open Grave from its opening; cart: a Dead Cart; midnight: the
+## Ossuary Clock's dial once its hours have begun to strike.
+const BROOD := ["shell", "split", "grave", "cart", "midnight"]
+var _subject := Vector3.INF
+
+
+func _find() -> bool:
+	var arms: Node = game.effects.arms
+	match _scene:
+		"shell", "split":
+			for f: Dictionary in arms.flights:
+				if f.kind == "shell" and (float(f.t) < 0.12 if _scene == "shell" else float(f.t) > 0.9):
+					_subject = (f.start as Vector3).lerp(f.end, 0.65 if _scene == "shell" else 1.0)
+					return true
+		"grave":
+			for g: Dictionary in arms.graves.graves:
+				if float(g.t) < 0.1:
+					_subject = g.at
+					return true
+		"cart":
+			for c: RefCounted in arms.sickness.carts:
+				if float(c.get("tip")) < 0.0:
+					_subject = c.get("at")
+					return true
+		"midnight":
+			var titan: Node = arms.titan
+			if titan.form == "clock" and int(titan.hour) >= 3 and int(titan.hour) < 8:
+				_subject = titan.dial_origin
+				return true
+	return false
 
 
 func _loose() -> void:
@@ -92,6 +128,9 @@ func _process(delta: float) -> void:
 	if _scene in ["reap", "walk"] and game.effects.arms.titan._mother.is_finite():
 		# The page is turned to the Black Mother.
 		cam.global_position += (_middle() - game._rat.position) * Vector3(1, 1, 1)
+	if _scene in BROOD and _subject.is_finite():
+		# The page is turned to what the scene waits for.
+		cam.global_position += (_subject - game._rat.position) * Vector3(1, 0, 1)
 	if game.director.elapsed < 2.0 or game.picker.visible or game.awakening.playing() or _busy:
 		return
 	if game.director.has_ended():
@@ -108,6 +147,8 @@ func _process(delta: float) -> void:
 			_steer(Vector3(1, 0, 0.0))
 	if _scene == "ring" and _shots.is_empty() and titan.ring_time <= 0.0:
 		# Nothing until the herd starts to close.
+		return
+	if _scene in BROOD and _shots.is_empty() and not _find() and _t < 40.0:
 		return
 	if _scene == "catposes":
 		_cat_rows()
@@ -151,11 +192,11 @@ func _steer(to: Vector3) -> void:
 func _begin() -> void:
 	if _scene == "ring":
 		game.effects.arms.titan.ring_left = 0.7
-	if _n == 1 and _scene in ["reap", "walk", "page", "ring", "march"]:
-		# What each drawing of the Black Mother, her young and the Shrouds costs.
+	if _n == 1 and (_scene in ["reap", "walk", "page", "ring", "march"] or _scene in BROOD):
+		# What each drawing of the Black Mother, her young, her cauls and the cart's dead costs.
 		var pools: Dictionary = game.effects.arms.figures.pools
 		for key: String in pools:
-			if key.begins_with("blackmother") or key.begins_with("birth") or key.begins_with("shroud") or key.begins_with("young"):
+			if key.begins_with("blackmother") or key.begins_with("birth") or key.begins_with("young") or key.begins_with("caul") or key in ["bundle", "rag"]:
 				var mesh: Mesh = (pools[key] as MultiMesh).mesh
 				var tris := 0
 				for s in mesh.get_surface_count():
@@ -235,6 +276,8 @@ func _begin() -> void:
 
 
 func _middle() -> Vector3:
+	if _scene in BROOD:
+		return _subject + Vector3.UP if _subject.is_finite() else game._rat.position
 	if _scene == "ring":
 		return game._rat.position
 	if _scene == "march":
