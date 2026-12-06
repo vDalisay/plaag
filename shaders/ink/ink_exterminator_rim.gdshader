@@ -5,4 +5,5 @@ render_mode unshaded, cull_front, shadows_disabled;
 stencil_mode write, 2;
 #define RIM
 #define RIM_PIXELS
+#define FOE
 #include "res://shaders/ink/ink_titan.gdshaderinc"

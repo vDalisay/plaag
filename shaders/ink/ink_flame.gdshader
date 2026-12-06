@@ -16,6 +16,11 @@ uniform float step_rate = 12.0;
 uniform float depth_pull = 0.7;
 
 varying float phase;
+// The street's value ladder (scripts/style/look.gd): in the trial looks red is a
+// meaning, so a prop's flame is bone and grey inside its black line.
+global uniform float ink_look;
+// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
+global uniform float ink_look_detail;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -57,9 +62,23 @@ void fragment() {
 	}
 	// Inner bands sit lower in the flame than its outline.
 	float heat = f * (1.15 - y * 0.85) + (ink_noise(vec2(x * 4.0, y * 5.0 - t * 4.0)) - 0.5) * 0.18;
-	vec3 col = rim_color.rgb;
-	col = mix(col, body_color.rgb, step(0.24, heat));
-	col = mix(col, core_color.rgb, step(0.55, heat));
+	vec3 rim = rim_color.rgb;
+	vec3 body = body_color.rgb;
+	vec3 core = core_color.rgb;
+	if (ink_look > 0.5 && abs(ink_look - 10.0) > 0.5) {
+		rim = ink_srgb_to_linear(vec3(0.46, 0.43, 0.39));
+		body = ink_srgb_to_linear(vec3(0.80, 0.76, 0.67));
+		core = ink_srgb_to_linear(vec3(0.96, 0.92, 0.80));
+		if (ink_look > 1.5 && ink_look < 2.5 && ink_look_detail > 0.5) {
+			// night2: a flame burns below the foes' bone.
+			rim = ink_srgb_to_linear(vec3(0.22, 0.20, 0.18));
+			body = ink_srgb_to_linear(vec3(0.40, 0.37, 0.33));
+			core = ink_srgb_to_linear(vec3(0.58, 0.55, 0.48));
+		}
+	}
+	vec3 col = rim;
+	col = mix(col, body, step(0.24, heat));
+	col = mix(col, core, step(0.55, heat));
 	// A pen outline of constant screen width.
 	float edge = fwidth(f) * 1.7;
 	col = mix(col, ink_color.rgb, 1.0 - step(edge, f));

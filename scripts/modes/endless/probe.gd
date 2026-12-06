@@ -132,6 +132,7 @@ var minute_ms := 0.0
 var policy := ""
 var until_awake := false
 var awoke: Array = []           # [kind, title, second]
+const LOOK := preload("res://scripts/style/look.gd")
 const PRIORITIES := {
 	"glutton": ["cannibal", "pounce", "belly", "haunch", "table", "bellow", "retch", "blubber"],
 	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
@@ -1273,6 +1274,11 @@ func _bite_film(elapsed: float) -> void:
 
 
 func _expose(id: String, measure := false) -> void:
+	if OS.get_cmdline_user_args().has("--film-looks"):
+		# The awakening plate's quick shots would overlap: the looks film only what was asked.
+		if not id.begins_with("p"):
+			_expose_looks(id)
+		return
 	await RenderingServer.frame_post_draw
 	var picture := get_viewport().get_texture().get_image()
 	previous = 0
@@ -1280,6 +1286,21 @@ func _expose(id: String, measure := false) -> void:
 	picture.save_jpg(path, 0.88)
 	if measure:
 		print("PAGE_COLOUR %s drain=%.2f fault=%s %s" % [id, game.ink_drain, game.page_fault(), _street_colours(picture)])
+
+
+## Dev: --film-looks takes each exposure once in every look (look.gd), the Round held
+## still meanwhile, so the four prints are of one moment: look_<look>_<id>.jpg.
+func _expose_looks(id: String) -> void:
+	var was: int = LOOK.current
+	get_tree().paused = true
+	for index in LOOK.NAMES.size():
+		LOOK.choose(index)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var picture := get_viewport().get_texture().get_image()
+		picture.save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join("look_%s_%s.jpg" % [LOOK.NAMES[index], id]), 0.85)
+	LOOK.choose(was)
+	get_tree().paused = false
 
 
 ## How much of the street (the HUD's margins left out) is printed in colours the
