@@ -186,10 +186,16 @@ func ask(kind: String, heads: int, least: int) -> Array:
 				skipped += 1
 				kind = harder
 				least = int(game.crowd.KINDS[kind][2])
-	var most := int(bank / float(HEAD.get(kind, 1.0)))
+	var most := int(bank / _head_cost(kind))
 	if most < mini(least, heads):
 		return []
 	return [kind, mini(heads, most)]
+
+
+func _head_cost(kind: String) -> float:
+	if game != null and game.crowd != null and game.crowd.pressure != null:
+		return game.crowd.pressure.head_cost(kind, float(HEAD.get(kind, 1.0)))
+	return float(HEAD.get(kind, 1.0))
 
 
 ## A hostile kind the street may have now, or "".
@@ -197,6 +203,8 @@ func _harder() -> String:
 	var crowd: Node = game.crowd
 	if crowd.hostiles >= crowd.hostile_cap():
 		return ""
+	if crowd.pressure != null:
+		return crowd.pressure.pick_hostile_kind(_dice)
 	var minute: float = crowd._minute()
 	var options: Array[String] = []
 	for kind: String in ["mob", "guards"]:
@@ -210,7 +218,7 @@ func _harder() -> String:
 func feast(kind: String, heads: int) -> int:
 	if Hourglass.held():
 		return -1
-	var afford := int(bank / float(HEAD.get(kind, 1.0)))
+	var afford := int(bank / _head_cost(kind))
 	if afford < heads and _feast_waited < FEAST_WAIT:
 		_feast_waited += 1.0
 		return -1
@@ -223,7 +231,7 @@ func feast(kind: String, heads: int) -> int:
 func charge(band: RefCounted) -> void:
 	if not on:
 		return
-	band.price = float(HEAD.get(band.kind, 1.0))
+	band.price = _head_cost(band.kind)
 	var lent: float = band.price * band.waiting
 	bank -= lent
 	_since_band = 0.0

@@ -1,6 +1,9 @@
 ## Short end-to-end check with a disposable save. Use --endless-check.
 extends Node
 
+const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
+
 var scene: Node
 var checks := 0
 var failures := 0
@@ -104,6 +107,74 @@ func check_arrow_patch() -> void:
 	check(lead.health < 100.0, "The drawn shaft wounds the Lead Rat")
 	lead.health = before
 	lead._invulnerable_left = protection
+
+
+func check_pressure() -> void:
+	var pressure: Node = scene.crowd.pressure
+	var ladder: PressureLadder = pressure.ladder
+	# Turnover ladder: 3-kind steady window over 15 minutes and 60 s fade-out.
+	check(ladder.active_kinds(0.5).is_empty(), "No hostile ladder rungs in the first minute")
+	check(",".join(ladder.active_kinds(5.0)) == "ratters,mob,guards", "Three early hostile rungs active at minute 5")
+	check(",".join(ladder.active_kinds(7.6)) == "mob,guards,pikemen" and ladder.is_retired("ratters", 7.6), "Ratters retire after 60 s once pikemen arrive")
+	check(ladder.spawner_factor("broom", 7.6) == 0.0 and ladder.spawner_factor("club_guard", 7.6) > 0.0, "Spawner broom retires with ratters")
+	check(",".join(ladder.active_kinds(10.6)) == "guards,pikemen,firewatch" and ladder.spawner_factor("club", 10.6) == 0.0, "Torch mob and club retire once firewatch arrives")
+	check(",".join(ladder.active_kinds(13.6)) == "pikemen,firewatch,men_at_arms" and ladder.is_retired("guards", 13.6), "Watch retires once men-at-arms arrive")
+	# Fairness: no Cordon during a boss fight or the first 2 minutes (Doctor is alive here).
+	check(not pressure.cordon_allowed(), "Cordon blocked during a boss fight and the first 2 minutes")
+	var was_god: bool = scene._rat.god_mode
+	scene._rat.god_mode = true
+	# Hue and Cry: spawns out of sight and chases the Lead Rat with the LEAD task.
+	var hues_before: int = pressure.hue_and_cries
+	check(pressure.trigger_hue_and_cry("mob", true, false), "Hue and Cry raised")
+	await wait_seconds(0.35)
+	var hue_band: RefCounted = null
+	for b in scene.crowd.bands:
+		if b.hue_and_cry and b.kind == "mob":
+			hue_band = b
+			break
+	var lead_chaser := false
+	for p in scene.crowd.people:
+		if p.band == hue_band and p.task == Person.LEAD and p.state == Person.CHARGE:
+			lead_chaser = true
+			break
+	check(pressure.hue_and_cries == hues_before + 1 and hue_band != null and (lead_chaser or hue_band.waiting > 0), "Hue and Cry chases the Lead Rat")
+	# Cordon: forms a ring, breaks when a gap is bitten through it, rest return to normal minds.
+	var cordons_before: int = pressure.cordons
+	var broken_before: int = pressure.cordons_broken
+	check(pressure.trigger_cordon("guards", true), "Cordon formed")
+	var cordon: RefCounted = pressure.active_cordon
+	var cordon_band: RefCounted = cordon.band if cordon != null else null
+	check(pressure.cordons == cordons_before + 1 and pressure.cordon_active() and cordon != null and cordon.spawned >= 10, "Cordon ring active")
+	if cordon != null:
+		var start := 0
+		for s in cordon.slot_count:
+			var ok := true
+			for off in 4:
+				var idx: int = (s + off) % cordon.slot_count
+				var m = cordon.slots[idx]
+				if not cordon.valid_slot[idx] or m == null or not is_instance_valid(m) or m.state == Person.AWAY:
+					ok = false
+					break
+			if ok:
+				start = s
+				break
+		var gap_killed := 0
+		for off in cordon.slot_count:
+			var idx: int = (start + off) % cordon.slot_count
+			var member = cordon.slots[idx]
+			if member != null and is_instance_valid(member) and member.state != Person.AWAY:
+				member.infection.catch_plague(0.0, 100000.0)
+				gap_killed += 1
+				if gap_killed >= 4:
+					break
+	await wait_seconds(0.25)
+	var survivor_normal := false
+	for p in scene.crowd.people:
+		if p.band == cordon_band and p.state == Person.CHARGE:
+			survivor_normal = true
+			break
+	check(not pressure.cordon_active() and pressure.cordons_broken == broken_before + 1 and cordon_band != null and cordon_band.host == null and survivor_normal, "Cordon breaks on a bitten gap and survivors return to normal minds")
+	scene._rat.god_mode = was_god
 
 ## Walks the Lead Rat over where a house stands: how far he got.
 func walk_over(house: House, span: float) -> float:
@@ -401,6 +472,7 @@ func exercise() -> void:
 	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)
 	doctor._finish_flask()
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
+	await check_pressure()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
