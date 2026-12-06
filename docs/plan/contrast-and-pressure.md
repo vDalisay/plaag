@@ -50,7 +50,42 @@ The decisions below were settled with the user in one grilling session. The word
 ### Areas
 13. **The Areas run on a fixed road:** the town, then the Harbour, the Plague Pits, the Countryside and the Abbey. Beating an Area's end boss offers "End here" or "Walk on" to the next. Each Area has its own ground, buildings, townsfolk and end boss, and is harder than the last.
 14. **One end boss per Area; the Archangel ends the road** (settled 2026-12-07, after Risk of Rain 1's final boss). The Abbey moved to the end of the road for it. The town gets an end boss of its own, chosen with the Areas step.
-    - **Exterminators are Area-bound:** one or two walk in per Area, each Area with its own, instead of all four rotating every 4 minutes.
+    - **The end bosses are the Church's.** The Reliquary, the Inquisitor and the Bell of Saint Roch become three of the four Areas' end bosses, each rebuilt as a sealed fight in phases like the Archangel's. The fourth is new: an angel of one of the orders of angels. All of them are designed now, not when their Area's turn comes.
+    - **The roster** (settled 2026-12-07):
+
+      | Area | End boss | Wards | Fight |
+      |------|----------|-------|-------|
+      | Town | the Reliquary, carried through its streets | 2 | about 2 min |
+      | Harbour | the Bell of Saint Roch, its rings running out over the water | 2 | about 2.5 min |
+      | Plague Pits | the Inquisitor among the pyres | 3 | about 3 min |
+      | Countryside | the **Cherub**, guarding the road to the Abbey | 3 | about 3 min |
+      | Abbey | the Archangel | 4 and the Last Light | 3 to 4 min |
+
+    - **The Cherub** is the new one: four faces on one neck (a man, a lion, an ox, an eagle), four wings and a flaming sword that turns every way, as at Eden's gate. Each face that turns to the swarm brings its own pattern. It shares nothing with the Archangel's six wings, wheel of eyes and sword sweeps.
+    - **Each end boss seals its square with its own kit**, in the enemy ink: the Reliquary's escort and candles, the Inquisitor's stakes, the Bell's penitents chained hand to hand, the Cherub's ring of flame. The Archangel keeps its feathers.
+    - **Every end boss fights like the Archangel:** each Ward sets a task while its patterns make the swarm move; when the task is done it stands exhausted and can be bitten; then a lull of about 10 s sends its own flock fleeing across the ring as food. Earlier bosses' patterns reach the edge of their seal; only the Archangel's run off the screen.
+15. **The end bosses' fights** (settled 2026-12-07). Numbers are tuned by bot runs when each is built.
+    - **The Reliquary** (town, 2 Wards).
+      - Ward I, *the Procession:* it is carried round the ring; it stops, its doors open and three arms of light turn out to the seal. Task: bite the four bearers, and it falls on its side.
+      - Lull: the pilgrims who walk behind relics flee across.
+      - Ward II, *the Relic bared:* set down, the saint's bones rise and burn; five arms turn one way, then the other. Task: snuff the candles the escort holds in the ring. Each one out narrows the arms; with the last, the shrine goes dark and falls.
+    - **The Bell of Saint Roch** (Harbour, 2 Wards).
+      - Ward I, *the Toll:* today's ring with gaps, shown before it is rung, now running out to the seal. The ringer hangs on the rope after each toll: bite him. Task: the team climbs up one by one; when none is left the Ward ends.
+      - Lull: penitents flee across.
+      - Ward II, *rung backward:* the bell cracks, and rings now also close in from the seal while others run out; their gaps are in different places, so the swarm moves from gap to gap. Task: the penitents of the seal take the rope one by one; bite each down at the cart.
+    - **The Inquisitor** (Plague Pits, 3 Wards).
+      - Ward I, *the Crosses:* burning crosses whose arms reach the seal, and the chain that drags the Lead Rat to his pyre. Task: outrun the chain or bite its links, and he kneels.
+      - Lulls: the condemned break from the stakes and flee.
+      - Ward II, *the Pits:* fire runs along the trenches across the square, and he throws two chains at once. Task: break both.
+      - Ward III, *the Auto-da-fé:* the stakes of the seal light and the ring steps inward; crosses fall in a lattice, gaps shown first; the chains come quicker. At the last kneel he burns on his own pyre.
+    - **The Cherub** (Countryside, 3 Wards). A face lowers after its pattern: the swarm bites out its eyes, and a face put out never turns again.
+      - Ward I, *the Ox:* furrows of light ploughed straight across the field, with gaps between. Task: put out the Ox.
+      - Lulls: pilgrims on the road to the Abbey flee across.
+      - Ward II, *the Lion and the Eagle:* the Lion roars a cone that drives the swarm back; the Eagle rises, and its shadow marks where it will stoop. Task: put out both.
+      - Ward III, *the Man and the sword:* the flaming sword turns every way, out to the ring of flame; the Man names the Lead Rat, and a mark follows it, then strikes. Task: put out the last face, and it falls.
+    - **The Archangel** (Abbey): Decision 6.
+    - **When they are built:** each with its Area in step 8. Until then the town keeps today's open-street Church foes and the Archangel at 15:00 (Decision 14).
+    - **Exterminators are Area-bound mid bosses:** one or two walk in per Area, each Area with its own, instead of all four rotating every 4 minutes. The Piper and the others stay as they are, fought in the open street before the end boss.
     - **Bosses grow stronger down the road** by patterns and Wards: later bosses carry more Wards (more layers on the boss bar) and more, faster and wider patterns, and their numbers rise too.
     - **Until the Areas step lands,** the town keeps today's bosses and the Archangel at 15:00, so the sealed fight built in step 5 carries over to the Abbey.
     - **The Archangel's attacks** reach the whole screen and beyond, like a cross whose arms run off every edge. They are overpowered but fair: each is telegraphed in the enemy ink and leaves a dodge a moving swarm can find. Every phase escalates.
@@ -69,9 +104,9 @@ The order is readability first. Every step is filmed and checked before it merge
 | 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Grill the Archangel's phases and patterns first. |
 | 6 | Breeds | Opus draws, Neon or Opus codes | A per-rat Breed in the native Colony (an ADR on the storage). Four Perks; numbers tuned by bot runs. |
 | 7 | Nest conveniences | Neon, Opus icons | Prices on the Nest's curve with cheap first ranks. |
-| 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Grill each Area's roster and end boss when its turn comes. |
+| 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. |
 
 ## Still open (grill when the step comes)
-- Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5).
+- Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5); every end boss's fight is in Decisions 14 and 15.
 - The Breeds' numbers and their Perks' names and Archetypes (step 6).
-- Each Area's townsfolk and end boss (step 8).
+- Each Area's townsfolk and Exterminators (step 8). The end bosses are settled in Decision 15.

@@ -139,8 +139,12 @@ One game of **Endless**, from the first step of the **Lead Rat** until it dies o
 _Avoid_: Round, level, wave
 
 **Area**:
-A place an **Endless** run passes through, with its own ground, buildings, townsfolk and last enemy. A run starts in the town; beating an Area's last enemy and walking on leads to the next.
+A place an **Endless** run passes through, with its own ground, buildings, townsfolk and **End boss**. A run starts in the town; beating an Area's End boss and walking on leads to the next.
 _Avoid_: Level, map, biome, stage, District (retired)
+
+**End boss**:
+The last enemy of an **Area**: a foe of **The Church** who lands in a **Square**, seals it and fights in phases until it falls. The **Archangel** is the last of them. **Exterminators** come before it.
+_Avoid_: Final boss, area boss, stage boss, mid boss (for Exterminators)
 
 **Blight**:
 The meter in **Endless** that fills from Blight the **Colony** picks up where people and **Prey** die, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
@@ -305,7 +309,7 @@ The only **Perk** with which the **Colony** brings houses down in **Endless**. A
 _Avoid_: Demolition
 
 **The Church**:
-The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch and the Archangel. Where its light falls the page is bare.
+The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch, the Cherub and the Archangel. Each is the **End boss** of an **Area**. Where its light falls the page is bare.
 _Avoid_: Holy faction, paladins, crusaders
 
 **Reliquary**:
@@ -317,6 +321,10 @@ A man of **The Church** who lays burning crosses over the street and chains the 
 
 **Bell of Saint Roch**:
 A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
+
+**Cherub**:
+An angel of **The Church** with four faces on one neck (a man, a lion, an ox and an eagle), four wings and a flaming sword that turns every way. It guards the road to the Abbey as the **End boss** of the Countryside.
+_Avoid_: Cherubim (as the singular), putto, cupid
 
 **Archangel**:
 The last enemy of **The Church** and the goal of an **Endless** run: the end boss of the last **Area** on the road, the Abbey. It is the bearer of the largest shard of the **Starstone**, and wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
