@@ -22,6 +22,10 @@ _Avoid_: Grown rat, soldier
 A young rat born when an Adult Feeds. It travels with the Colony but doesn't fight until it Matures.
 _Avoid_: Baby rat, small rat, spawn
 
+**Breed**:
+A kind of rat in the **Colony** other than the plain one, brought in by a **Perk**. A Breed looks different and fights differently, and the more the Perk stacks, the larger the share of births it takes.
+_Avoid_: Unit type, class, variant
+
 **Feed**:
 A rat eating a corpse to produce a **Pup**. The **Lead Rat** Feeds by standing still on the corpse, or tears a mouthful off one it runs over.
 _Avoid_: Eat, consume, raise
@@ -41,6 +45,10 @@ _Avoid_: Formation, flocking, swarming
 **Surge**:
 The **Colony** leaving its **Follow** to hunt and swarm the townsfolk around the **Lead Rat**, for as long as the player holds the Surge input. When it is released, the Colony flows back into its Follow.
 _Avoid_: Charge, attack mode, offensive stance
+
+**Rage**:
+A meter the **Colony** fills by killing and Biting. With enough of it the player enrages the Colony: until the meter burns out, every **Adult** Bites harder and runs faster. Unlike **Surge**, Rage is spent.
+_Avoid_: Frenzy (an Archetype), fury, berserk
 
 **Miasma**:
 The **Lead Rat**'s own attack, unlocked as an upgrade: a ring of **Infection** that pulses outward from the Lead Rat and hits everyone it reaches.
@@ -130,6 +138,10 @@ _Avoid_: Survivors mode, infinite mode, Wander, mode
 One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet and the **Nest** last from one Run to the next.
 _Avoid_: Round, level, wave
 
+**Area**:
+A place an **Endless** run passes through, with its own ground, buildings, townsfolk and last enemy. A run starts in the town; beating an Area's last enemy and walking on leads to the next.
+_Avoid_: Level, map, biome, stage, District (retired)
+
 **Blight**:
 The meter in **Endless** that fills from Blight the **Colony** picks up where people and **Prey** die, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
 _Avoid_: XP, experience, level bar
@@ -208,6 +220,14 @@ _Avoid_: Wave, spawn, mob (a Torch Mob is one kind of Band)
 **Band**:
 People of the **Crowd** who come together: a Market Day stands in a street and runs when the **Colony** reaches it, a Procession of pilgrims or flagellants walks straight through, and a Torch Mob or the Watch hunts the **Lead Rat** and strikes at it. About once a minute three Bands of one kind come at once.
 _Avoid_: Squad, pack, group
+
+**Hue and Cry**:
+A **Band** raised against the **Lead Rat**: it comes from out of sight and chases the Lead Rat until it is beaten. Each new kind of Band is first announced by a Hue and Cry of it.
+_Avoid_: Squad, hunt (the Wild Hunt is a Calamity), ambush
+
+**Cordon**:
+A ring of townsfolk that forms round the **Lead Rat** at a distance and closes in until the **Colony** bites through it. Its line is marked in the enemy's ink.
+_Avoid_: Encirclement, ring event, trap
 
 **Chain**:
 Deaths in **Endless** that follow one another without a gap. Each tier of the Chain makes the **Colony**'s street weapons stronger, wider and faster and births **Pups**, and the gap it allows grows shorter. When too few die in time it breaks and loses three tiers.
@@ -299,7 +319,7 @@ A man of **The Church** who lays burning crosses over the street and chains the 
 A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
 
 **Archangel**:
-The last enemy of **The Church** and the goal of an **Endless** run, bearer of the largest shard of the **Starstone**. It wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
+The last enemy of **The Church** and the goal of an **Endless** run, bearer of the largest shard of the **Starstone**. It wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on to the next **Area**.
 _Avoid_: Final boss, angel
 
 **Starstone**:
