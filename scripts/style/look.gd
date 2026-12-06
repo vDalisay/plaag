@@ -10,7 +10,9 @@ extends RefCounted
 
 ## quiet2 and night2 are quiet and night with the street's and the foes' cuts kept
 ## (ink_look 1 or 2 with ink_look_detail 1).
-const NAMES: Array[String] = ["today", "quiet", "night", "dusk", "quiet2", "night2"]
+## cold, cold2, lantern and hardsun (6-9) are today's page re-cut; each keeps to its own
+## `ink_look == N` branches in the shaders. 10 is kept for a look made elsewhere.
+const NAMES: Array[String] = ["today", "quiet", "night", "dusk", "quiet2", "night2", "cold", "cold2", "lantern", "hardsun"]
 
 static var current := 0
 ## Flat unshaded materials the townsfolk's cut in the enemy's key (a mob's torch fire,
@@ -27,9 +29,14 @@ static func from_args() -> void:
 
 static func choose(index: int) -> void:
 	current = clampi(index, 0, NAMES.size() - 1)
-	var family := current if current < 4 else current - 3
+	var family := current if current < 4 or current > 5 else current - 3
 	RenderingServer.global_shader_parameter_set("ink_look", float(family))
-	RenderingServer.global_shader_parameter_set("ink_look_detail", 1.0 if current >= 4 else 0.0)
+	RenderingServer.global_shader_parameter_set("ink_look_detail", 1.0 if current == 4 or current == 5 else 0.0)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		var light := tree.root.find_child("Sun", true, false) as DirectionalLight3D
+		if light != null:
+			sun(light)
 	var live: Array = []
 	for entry: Array in _flats:
 		var m := (entry[0] as WeakRef).get_ref() as BaseMaterial3D
@@ -37,6 +44,17 @@ static func choose(index: int) -> void:
 			_tint(m, entry)
 			live.append(entry)
 	_flats = live
+
+
+static var _sun_default := Vector3.INF
+
+
+## hardsun: the sun low over the street, so houses, figures and props throw long
+## shadows; every other look keeps the district's sun.
+static func sun(light: DirectionalLight3D) -> void:
+	if _sun_default == Vector3.INF:
+		_sun_default = light.rotation_degrees
+	light.rotation_degrees = Vector3(-26.0, -45.0, 0.0) if current == 9 else _sun_default
 
 
 static func named() -> String:

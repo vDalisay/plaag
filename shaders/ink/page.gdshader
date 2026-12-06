@@ -79,6 +79,8 @@ uniform float pal_edge = 0.22;
 global uniform float ink_look;
 // 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
 global uniform float ink_look_detail;
+// Where the Lead Rat is (ink_style.gd): lantern's pool of light.
+global uniform vec3 endless_lead_at;
 
 group_uniforms Frenzy;
 uniform float gorge_vignette : hint_range(0.0, 1.0) = 0.0;
@@ -123,6 +125,14 @@ vec3 ink_edges(vec2 uv, vec2 oc, vec2 on, mat4 inv_proj) {
 	float nd_sum = (1.0 - dot(nl, nr)) + (1.0 - dot(nu, nd));
 	float crease = smoothstep(0.12, 0.52, nd_sum * crease_sensitivity);
 	return vec3(contour, crease, max(max(dl,dr),max(du,dd)) - dc);
+}
+
+// Looks 6-9: today's tiers in other inks. Below `dark` k0, to `light` k1, above k2,
+// joined by the page's hatched seams.
+vec3 look_tiers(float tone, float hatch, vec3 k0, vec3 k1, vec3 k2, float dark, float light, float seam) {
+	float a = step(hatch, (tone - (dark - seam * 0.5)) / seam);
+	float b = step(hatch, (tone - (light - seam * 0.5)) / seam);
+	return mix(mix(k0, k1, a), k2, b);
 }
 
 // A trial look's inks (ink_look 1-3) for a pixel of linear tone `lum` under the page's
@@ -298,12 +308,34 @@ void fragment() {
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		vec3 inked = mix(pal_black.rgb, pal_fourth.rgb, to_fourth);
 		inked = mix(inked, pal_cream.rgb, to_cream);
-		if (ink_look > 0.5) {
+		if ((ink_look > 0.5 && ink_look < 3.5)) {
 			// The street's surfaces mark themselves with a roughness of 0.5 in the trial
 			// looks (ink_surface_shared, town_ground); figures keep 1.
 			float rough = texture(normal_roughness_texture, uv).w;
 			rough = (rough > 0.5 ? 1.0 - rough : rough) / (127.0 / 255.0);
 			inked = look_inks(lum, ink, burn, hatch, is_sky ? 1.0 : step(rough, 0.75), is_sky ? 0.0 : step(0.375, rough) * step(rough, 0.75));
+		}
+		if (abs(ink_look - 6.0) < 0.5 || abs(ink_look - 7.0) < 0.5) {
+			// cold, cold2: today's three inks moved to slate, so the paper is grey-blue and
+			// not white; the black deeper, and its split from the paper cleaner (a higher
+			// dark cut, a narrower seam).
+			inked = look_tiers(tone, hatch, ink_srgb_to_linear(vec3(0.030, 0.036, 0.048)),
+					ink_srgb_to_linear(vec3(0.41, 0.43, 0.46)), ink_srgb_to_linear(vec3(0.75, 0.77, 0.79)),
+					pal_dark + 0.04, pal_light, pal_seam * 0.6);
+		}
+		if (abs(ink_look - 8.0) < 0.5) {
+			// lantern: today's page in a pool of light round the Lead Rat, night beyond
+			// it, where the lines are cut in grey so shapes still read.
+			float pool = 1.0 - smoothstep(6.0, 15.0, distance(world.xz, endless_lead_at.xz));
+			vec3 night8 = look_tiers(tone * 0.55, hatch, pal_black.rgb,
+					ink_srgb_to_linear(vec3(0.153, 0.133, 0.118)), pal_fourth.rgb, 0.10, 0.42, 0.10);
+			night8 = mix(night8, pal_fourth.rgb, step(0.4, ink));
+			inked = mix(night8, inked, is_sky ? 1.0 : pool);
+		}
+		if (abs(ink_look - 9.0) < 0.5) {
+			// hardsun: white paper and solid black, nothing between.
+			inked = look_tiers(tone, hatch, pal_black.rgb, pal_black.rgb,
+					ink_srgb_to_linear(vec3(0.95, 0.94, 0.91)), 0.0, 0.46, 0.06);
 		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);
@@ -321,7 +353,7 @@ void fragment() {
 			color = mix(faded, color, early_chroma);
 		}
 		// The trial looks print every pixel in their inks from the first second.
-		float drained = ink_look > 0.5 ? 1.0 : palette_mix;
+		float drained = (ink_look > 0.5 && ink_look < 3.5) ? 1.0 : palette_mix;
 		color = mix(color, inked, max(drained, max(is_red, is_enemy) * pal_keys));
 	}
 

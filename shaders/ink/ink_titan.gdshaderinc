@@ -34,9 +34,9 @@ instance uniform float foe : instance_index(3) = 0.0;
 
 bool look_foe() {
 #ifdef FOE
-	return ink_look > 0.5;
+	return (ink_look > 0.5 && ink_look < 3.5);
 #else
-	return ink_look > 0.5 && foe > 0.5;
+	return (ink_look > 0.5 && ink_look < 3.5) && foe > 0.5;
 #endif
 }
 

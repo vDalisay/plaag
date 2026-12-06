@@ -169,7 +169,7 @@ void fragment() {
 	float scum = smoothstep(.86-plague*.37,.93-plague*.37,ink_fbm((UV - vec2(t*.032,0.))*12.));
 	ALBEDO = mix(col, silt.rgb*.33, scum*plague*.8);
 	ROUGHNESS = 1.;
-	if (ink_look > 0.5) {
+	if ((ink_look > 0.5 && ink_look < 3.5)) {
 		// A trial look's water: grey, its waves squeezed into the street's range of the
 		// look, and marked as the street for the page (page.gdshader's `street`).
 		float v = pow(clamp(dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);

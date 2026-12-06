@@ -147,3 +147,40 @@ Weak spots of the new pair:
   - Grass tufts and small props still carry pale outlines.
   - The swarm is as in night: a black mass with moderate bone flecks.
   - Townsfolk keep night's values.
+
+## Round 3: cold, cold2, lantern, hardsun (looks 6-9)
+
+The user liked quiet2 and night, and asked for an improved, colder today plus two high-contrast ideas unlike the others. Index 10 is kept free for a look being made on another branch. Each new look lives in its own `ink_look == N` branches. The trial-look code of 1-3 (and of quiet2 and night2) is now gated to `ink_look < 3.5`, so looks 6 and up start from today's page.
+
+Shared by 6-9:
+- Street surfaces lose their colour and keep their values (`ink_surface_shared.gdshaderinc`). Red and the enemy's ink are meanings, never a roof's or a coat's; danger rings keep the key.
+- Prop flames are bone and grey (`ink_flame.gdshader`).
+- The crowd's flat key marks are grey (`look.gd` `street_flat`).
+- Foes, the swarm, the HUD, our red and the enemy's ink are as today.
+
+The four looks:
+- **cold (6):** today's three inks moved to slate (`page.gdshader`): black `080a0d`, grey `696e75`, paper `bfc4c9`. The paper is clearly not white. The black is deeper, and its split from the paper is cleaner: the dark cut is raised by 0.04 and the seam narrowed to 0.6 of today's.
+- **cold2 (7):** cold, plus houses and props lifted toward the paper with their dark cuts kept in the grey (display 0.34-0.97). Because the darkest stops at the grey, a dark tree crown no longer prints as a black blot. Hatching is cut as whole strokes, not stipple (`smoothstep(0.30, 0.50)` on the strokes).
+- **lantern (8):** today's page in a pool of light round the Lead Rat (`endless_lead_at`, from 6 to 15 world units), with night beyond it. Out there, today's tone is put at 0.55 into black, the street ink and the fourth ink, and the lines are cut in grey so shapes still read.
+- **hardsun (9):** a white paper and solid black, nothing between: two tiers at 0.46. The district's sun drops to 26 degrees (`look.gd` `sun`, called from `district.gd`), so houses, props and figures throw long shadows, and the ground's cast shadows are solid.
+
+Sheets: `films/sheet3_street.jpg` and `films/sheet3_fight.jpg` (quiet2, night, cold / cold2, lantern, hardsun). The sheet script is `docs/work/look/sheet.py`. It takes the looks in order, two rows, and the sheet is ceil(n/2) wide.
+
+The round 3 frames are in `films/round3/` (all six from one run per scene: the street at 135 s, level 10; the Ship 12 s after waking). To rebuild a sheet with one more look added, put its `look_<name>_<scene>.jpg` in that folder and run:
+
+`python C:\Users\Home\Documents\plaag-look\docs\work\look\sheet.py C:\Users\Home\Documents\plaag-look\docs\work\look\films\round3 street C:\Users\Home\Documents\plaag-look\docs\work\look\films\sheet3_street.jpg quiet2 night cold cold2 lantern hardsun <new>`
+
+(Same for `fight`.) `--film-looks` films every look in `look.gd` `NAMES`, so a new index appears in the run's frames by itself.
+
+Weak spots of round 3:
+- **cold:**
+  - The game's final palette pass, which is shared and untouched, pushes the slate toward periwinkle.
+  - The cobbles are still a grey block, as today.
+  - A dark tree crown still prints black, as today.
+- **cold2:** the houses' pale fronts are close to the paper, so a house reads mostly by its outline and hatching.
+- **lantern:**
+  - The pool is a soft disc round the Lead Rat, so it reads partly as a vignette.
+  - A foe beyond it is a black shape with grey lines on near-black, and is found late. That is the idea, but it is a gameplay cost to playtest.
+- **hardsun:**
+  - At 26 degrees the shadows of houses are long black wedges. Figures and swarm in them lose their silhouette (the 2 px enemy edge and the red line still show).
+  - The flat bone of the HUD stands far apart from the white street.

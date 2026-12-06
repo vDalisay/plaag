@@ -93,7 +93,7 @@ vec3 look_street(vec3 col, int kind) {
 // on a seam of the page's tiers and breaks into specks, so quiet keeps 0.6: whole
 // strokes in its pale grey.
 float look_lines() {
-	return ink_look < 0.5 ? 1.0 : ink_look < 1.5 ? (ink_look_detail > 0.5 ? 1.0 : 0.6) : ink_look < 2.5 ? 1.0 : 0.6;
+	return (ink_look < 0.5 || ink_look > 3.5) ? 1.0 : ink_look < 1.5 ? (ink_look_detail > 0.5 ? 1.0 : 0.6) : ink_look < 2.5 ? 1.0 : 0.6;
 }
 
 // night2's strokes on a house or prop: a low grey on its near-black, not black on black.
@@ -224,9 +224,9 @@ void fragment() {
 	if (ground_marks > 0.001) {
 		float rim = 1.0 - smoothstep(0.0, 0.065, abs(m - 0.39));
 		col *= 0.977 - 0.03 * rim;
-		col = mix(col, ink_color.rgb * 1.3, marks.b * ground_marks * (ink_look > 0.5 && ink_look < 1.5 ? 0.35 : 1.0));
+		col = mix(col, ink_color.rgb * 1.3, marks.b * ground_marks * ((ink_look > 0.5 && ink_look < 3.5) && ink_look < 1.5 ? 0.35 : 1.0));
 	}
-	if (ink_look > 0.5) {
+	if ((ink_look > 0.5 && ink_look < 3.5)) {
 #ifdef CROWD_SURFACE
 		col = look_street(col, 2);
 		if (COLOR.g > 0.1 && COLOR.r < 0.2 * max(COLOR.g, COLOR.b)) {
@@ -243,9 +243,28 @@ void fragment() {
 		}
 #endif
 	}
+	if (ink_look > 5.5 && ink_look < 9.5) {
+		// Looks 6-9 keep today's values and lose only colour, as every trial look does:
+		// red and the enemy's ink are meanings, never a roof's or a coat's. A danger
+		// ring, cut in the key, keeps it.
+		vec3 key6 = albedo_color.rgb;
+		if (!(key6.g > 0.1 && key6.r < 0.2 * max(key6.g, key6.b))) {
+			float y6 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+			col = vec3(y6);
+#ifndef CROWD_SURFACE
+			if (abs(ink_look - 7.0) < 0.5 && ground_marks <= 0.001) {
+				// cold2: a house or prop lifted toward the paper, its dark cuts kept in
+				// the grey ink; the darkest stops at that grey, so a dark tree crown
+				// does not print as a black blot.
+				float v7 = pow(clamp(y6, 0.0, 1.0), 0.4545);
+				col = ink_srgb_to_linear(vec3(mix(0.34, 0.97, smoothstep(0.08, 0.50, v7))));
+			}
+#endif
+		}
+	}
 	ALBEDO = ink_hole ? ink_color.rgb * 0.2 : col;
 	// In the trial looks the street marks itself for the page (page.gdshader's `street`).
-	ROUGHNESS = ink_look > 0.5 ? 0.5 : 1.0;
+	ROUGHNESS = (ink_look > 0.5 && ink_look < 3.5) ? 0.5 : 1.0;
 	SPECULAR = 0.0;
 	EMISSION = col * glow;
 #ifdef CROWD_SURFACE
@@ -285,6 +304,10 @@ void light() {
 		float deep = shade * (1.0 - smoothstep(0.12, 0.28, pigment_value));
 		float lines = clamp(mix(sparse * mid, v_hatch1, shade) + v_hatch2 * deep, 0.0, 1.0) * hatch_strength;
 		lines = max(lines, v_hatch1 * roof_back * 0.33) * look_lines();
+	if (abs(ink_look - 7.0) < 0.5) {
+		// cold2: whole strokes, not a stipple of half-strength ones.
+		lines = smoothstep(0.30, 0.50, lines);
+	}
 		float tone = mix(shade_tone, 1.0, lit);
 		DIFFUSE_LIGHT += lc * tone * (1.0 - lines);
 		SPECULAR_LIGHT += lc * look_line_ink(ink_color.rgb, ground_marks > 0.001) * lines;

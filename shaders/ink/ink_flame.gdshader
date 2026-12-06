@@ -65,7 +65,7 @@ void fragment() {
 	vec3 rim = rim_color.rgb;
 	vec3 body = body_color.rgb;
 	vec3 core = core_color.rgb;
-	if (ink_look > 0.5) {
+	if (ink_look > 0.5 && abs(ink_look - 10.0) > 0.5) {
 		rim = ink_srgb_to_linear(vec3(0.46, 0.43, 0.39));
 		body = ink_srgb_to_linear(vec3(0.80, 0.76, 0.67));
 		core = ink_srgb_to_linear(vec3(0.96, 0.92, 0.80));
