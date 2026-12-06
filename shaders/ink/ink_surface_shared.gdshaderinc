@@ -56,54 +56,8 @@ uniform float plague : hint_range(0.0, 1.0) = 0.0;
 uniform float plague_scale = 2.6;
 uniform float plague_seed = 0.0;
 
-// The street's value ladder (scripts/style/look.gd): 0 today, 1 quiet, 2 night, 3 dusk.
+// The street's value ladder (look.gd, docs/adr/0008): 0 today, 1 lantern.
 global uniform float ink_look;
-// 1 in quiet2 and night2 (look.gd): the street's and the foes' cuts kept.
-global uniform float ink_look_detail;
-
-// A trial look's street: no colour of its own (red and the enemy's ink are meanings,
-// never an awning's or a roof's), its tone squeezed into the look's range of display
-// values. kind 0 a house or a prop, 1 the ground, 2 a townsperson.
-vec3 look_street(vec3 col, int kind) {
-	float v = pow(clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
-	vec2 r;
-	if (ink_look < 1.5) {
-		r = kind == 1 ? vec2(0.80, 0.97) : kind == 2 ? vec2(0.40, 0.96) : vec2(0.74, 0.98);
-		if (kind == 0 && ink_look_detail > 0.5) {
-			// quiet2: a house or prop keeps its cuts. What is dark in it (planks,
-			// timbers, windows) falls to the pale grey or black; the rest stays near white.
-			r = vec2(0.15, 0.98);
-			v = smoothstep(0.10, 0.45, v);
-		}
-	} else if (ink_look < 2.5) {
-		r = kind == 1 ? vec2(0.19, 0.23) : kind == 2 ? vec2(0.30, 0.62) : vec2(0.20, 0.42);
-		if (kind == 0 && ink_look_detail > 0.5) {
-			// night2: cut the other way, as on a white-line block. The house or prop
-			// sits in the street's near-black ink; what is dark in it is cut in a low grey.
-			r = vec2(0.50, 0.22);
-			v = smoothstep(0.10, 0.45, v);
-		}
-	} else {
-		r = kind == 1 ? vec2(0.49, 0.55) : kind == 2 ? vec2(0.30, 0.74) : vec2(0.36, 0.62);
-	}
-	return ink_srgb_to_linear(vec3(mix(r.x, r.y, v))) * vec3(1.02, 1.0, 0.97);
-}
-
-// How much of the hatching a trial look keeps. A stroke that only half darkens lands
-// on a seam of the page's tiers and breaks into specks, so quiet keeps 0.6: whole
-// strokes in its pale grey.
-float look_lines() {
-	return (ink_look < 0.5 || ink_look > 3.5) ? 1.0 : ink_look < 1.5 ? (ink_look_detail > 0.5 ? 1.0 : 0.6) : ink_look < 2.5 ? 1.0 : 0.6;
-}
-
-// night2's strokes on a house or prop: a low grey on its near-black, not black on black.
-vec3 look_line_ink(vec3 ink, bool ground) {
-#ifdef CROWD_SURFACE
-	return ink;
-#else
-	return ink_look > 1.5 && ink_look < 2.5 && ink_look_detail > 0.5 && !ground ? ink_srgb_to_linear(vec3(0.50, 0.47, 0.43)) : ink;
-#endif
-}
 
 varying vec3 v_world;
 varying vec3 v_local;
@@ -224,47 +178,19 @@ void fragment() {
 	if (ground_marks > 0.001) {
 		float rim = 1.0 - smoothstep(0.0, 0.065, abs(m - 0.39));
 		col *= 0.977 - 0.03 * rim;
-		col = mix(col, ink_color.rgb * 1.3, marks.b * ground_marks * ((ink_look > 0.5 && ink_look < 3.5) && ink_look < 1.5 ? 0.35 : 1.0));
+		col = mix(col, ink_color.rgb * 1.3, marks.b * ground_marks);
 	}
-	if ((ink_look > 0.5 && ink_look < 3.5)) {
-#ifdef CROWD_SURFACE
-		col = look_street(col, 2);
-		if (COLOR.g > 0.1 && COLOR.r < 0.2 * max(COLOR.g, COLOR.b)) {
-			// The Watch's cloth, cut in the enemy's key: grey, at the value a foe has
-			// in this look (ink_titan's look_foe_ink), so it still reads as one.
-			float foe_v = ink_look < 1.5 ? 0.30 : ink_look < 2.5 ? 0.56 : 0.92;
-			col = ink_srgb_to_linear(vec3(foe_v)) * vec3(1.02, 1.0, 0.97);
-		}
-#else
-		// What is cut in the enemy's ink here is a warning (a danger ring), and keeps it.
+	if (ink_look > 0.5) {
+		// Lantern keeps today's values and drops colour: red and the enemy's ink are
+		// meanings, never a roof's or a coat's (docs/adr/0008). A danger ring, cut in
+		// the key, keeps it.
 		vec3 key = albedo_color.rgb;
 		if (!(key.g > 0.1 && key.r < 0.2 * max(key.g, key.b))) {
-			col = look_street(col, ground_marks > 0.001 ? 1 : 0);
-		}
-#endif
-	}
-	if ((ink_look > 5.5 && ink_look < 9.5) || (ink_look > 10.5 && ink_look < 15.5)) {
-		// Looks 6-9 keep today's values and lose only colour, as every trial look does:
-		// red and the enemy's ink are meanings, never a roof's or a coat's. A danger
-		// ring, cut in the key, keeps it.
-		vec3 key6 = albedo_color.rgb;
-		if (!(key6.g > 0.1 && key6.r < 0.2 * max(key6.g, key6.b))) {
-			float y6 = dot(col, vec3(0.2126, 0.7152, 0.0722));
-			col = vec3(y6);
-#ifndef CROWD_SURFACE
-			if (abs(ink_look - 7.0) < 0.5 && ground_marks <= 0.001) {
-				// cold2: a house or prop lifted toward the paper, its dark cuts kept in
-				// the grey ink; the darkest stops at that grey, so a dark tree crown
-				// does not print as a black blot.
-				float v7 = pow(clamp(y6, 0.0, 1.0), 0.4545);
-				col = ink_srgb_to_linear(vec3(mix(0.34, 0.97, smoothstep(0.08, 0.50, v7))));
-			}
-#endif
+			col = vec3(dot(col, vec3(0.2126, 0.7152, 0.0722)));
 		}
 	}
 	ALBEDO = ink_hole ? ink_color.rgb * 0.2 : col;
-	// In the trial looks the street marks itself for the page (page.gdshader's `street`).
-	ROUGHNESS = (ink_look > 0.5 && ink_look < 3.5) ? 0.5 : 1.0;
+	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = col * glow;
 #ifdef CROWD_SURFACE
@@ -303,14 +229,10 @@ void light() {
 		float mid = (1.0 - smoothstep(0.24, 0.49, tone_key)) * mid_hatch;
 		float deep = shade * (1.0 - smoothstep(0.12, 0.28, pigment_value));
 		float lines = clamp(mix(sparse * mid, v_hatch1, shade) + v_hatch2 * deep, 0.0, 1.0) * hatch_strength;
-		lines = max(lines, v_hatch1 * roof_back * 0.33) * look_lines();
-	if (abs(ink_look - 7.0) < 0.5) {
-		// cold2: whole strokes, not a stipple of half-strength ones.
-		lines = smoothstep(0.30, 0.50, lines);
-	}
+		lines = max(lines, v_hatch1 * roof_back * 0.33);
 		float tone = mix(shade_tone, 1.0, lit);
 		DIFFUSE_LIGHT += lc * tone * (1.0 - lines);
-		SPECULAR_LIGHT += lc * look_line_ink(ink_color.rgb, ground_marks > 0.001) * lines;
+		SPECULAR_LIGHT += lc * ink_color.rgb * lines;
 	} else {
 		// Firelight in woodcut steps: a bright inner ring and a dim outer one,
 		// the outer edge broken by the hatch strokes instead of a soft fade.

@@ -211,3 +211,16 @@ Weak spots:
 - Houses keep today's mid-grey, so on the darker papers (4, 5) the grey roofs sit nearer the paper.
 - lantern5's edge falls to about 130, where a black foe at the very edge is found later than in the middle.
 - The vignette is centred on the screen (the camera follows the Lead Rat), not on the swarm's mass.
+
+## Step 1: lantern is Plaag's look; the trial looks are pruned
+
+The user chose lantern (the original, look 8). It is now the default, and the switch holds only `today` (0, the old parchment page, `--look=today`) and `lantern` (1). docs/adr/0008 records the decision. Every other look's code is removed from `look.gd` and the shaders: quiet, night, dusk, quiet2, night2, cold, cold2, hardsun, the `neon` placeholder and lantern1-5. The shaders that only the trial looks touched are back to horde's own: ink_titan and the Exterminators' FOE define, swarm_rat_vat, ink_water, town_ground, prey_figures' `foe` value, and district's low sun. The films and sheets above stay as the record.
+
+The removed looks live in git history:
+- `1bb2635` and `a3a4347`: today, quiet, night, dusk.
+- `4ed4d94` and `e4c6d78`: quiet2, night2.
+- `f25ce57`: cold, cold2, lantern, hardsun.
+- `71862ab`: lantern1-5.
+- `e00e910`: the last commit that holds them all.
+
+Lantern's pool is now measured on the screen round the Lead Rat's projected position: full to 0.30 of the screen height, gone by 0.70. It keeps its share of the screen at every zoom, so the pool no longer shrinks as the swarm grows and the camera pulls back.
