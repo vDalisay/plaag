@@ -110,7 +110,7 @@ const PARENTS := {
 	"reroll": "", "banish": "reroll", "luck": "banish",
 	"unlock_rib": "banish", "skip": "unlock_rib",
 	"wide_hand": "reroll", "grasp": "wide_hand", "unlock_glass": "wide_hand", "lock": "unlock_glass", "lean": "lock",
-	"curse": "", "unlock_danse": "curse", "unlock_hellmouth": "unlock_danse", "unlock_clock": "unlock_hellmouth",
+	"unlock_danse": "", "curse": "unlock_danse", "unlock_hellmouth": "unlock_danse", "unlock_clock": "unlock_hellmouth",
 	"unlock_ship": "unlock_clock", "unlock_great_crow": "unlock_ship", "revival": "unlock_great_crow",
 }
 

@@ -464,10 +464,10 @@ func check_arsenal() -> void:
 	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 16,
 		"All 16 Arsenal unlocks exist in the Nest with 1 rank and sit on the trunk with a child")
 	# The Black Mother is the first Abomination unlock in the Ossuary, ahead of the other four.
-	check(NEST_SCRIPT.parent("unlock_danse") == "curse" and NEST_SCRIPT.parent("unlock_hellmouth") == "unlock_danse"
+	check(NEST_SCRIPT.parent("unlock_danse") == "" and NEST_SCRIPT.parent("curse") == "unlock_danse" and NEST_SCRIPT.parent("unlock_hellmouth") == "unlock_danse"
 		and NEST_SCRIPT.parent("unlock_clock") == "unlock_hellmouth" and NEST_SCRIPT.parent("unlock_ship") == "unlock_clock"
 		and NEST_SCRIPT.parent("unlock_great_crow") == "unlock_ship" and NEST_SCRIPT.parent("revival") == "unlock_great_crow",
-		"The Black Mother sits first on the Ossuary trunk ahead of the other four Abominations and Revival")
+		"The Black Mother is the Ossuary root, ahead of the other four Abominations, Revival and the optional Curse")
 	# Open/closed table on an empty save: 6 base Abominations and 3 base moves open; 16 locked items closed.
 	var base_ok := true
 	for id: String in ARSENAL_SCRIPT.BASE_ABOMINATIONS + ARSENAL_SCRIPT.BASE_MOVES:

@@ -17,7 +17,7 @@ const PART := {
 	"magnet": 2, "unlock_bloaters": 1, "growth": 1,
 	"might": 2, "unlock_tally": 1, "area": 1, "unlock_knot": 1,
 	"reroll": 1, "wide_hand": 1,
-	"curse": 1,
+	"unlock_danse": 1, "curse": 1,
 }
 
 var game: Node
