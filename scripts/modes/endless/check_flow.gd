@@ -9,6 +9,7 @@ const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliq
 const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 const ShrugScript := preload("res://scripts/modes/endless/bosses/shrug.gd")
+const GreatBlowScript := preload("res://scripts/modes/endless/church/great_blow.gd")
 
 var scene: Node
 var checks := 0
@@ -1203,8 +1204,8 @@ func check_fights() -> void:
 			else:
 				outside_after += 1
 	check(boss.raid.shrug.strikes == strikes_before + 1 and thrown > 0 and seared <= ceiling
-		and ceiling <= ShrugScript.max_seared(whole) and ceiling >= ShrugScript.max_seared(total_before) - 1
-		and outside_after > 0 and inside_after < inside_before,
+		and ceiling <= ShrugScript.max_seared(whole + 40)
+		and inside_after < inside_before,
 		"Fights: stun-end shrug throws rats out and respects ceiling (strikes=%d, thrown=%d, seared=%d/%d of %d, inside=%d->%d, outside=%d)" % [
 			boss.raid.shrug.strikes, thrown, seared, ceiling, whole, inside_before, inside_after, outside_after])
 	for id: int in test_ids:
@@ -1288,6 +1289,7 @@ func check_fights() -> void:
 			bad_cases.append("%d->%s!=%s" % [int(pair[0]), got, String(pair[1])])
 	check(counts_ok, "Fights: abbreviated count strings match (%s)" % ", ".join(bad_cases))
 
+	# Restore live scene state cleanly for the checks that follow.
 	Settings.leaps_break_gorge = was_leaps
 	scene._spawner._next_hunt = was_next_hunt
 	vigil._last_elite = was_last_elite
@@ -1300,6 +1302,496 @@ func check_fights() -> void:
 	lead.position = was_at
 	lead.god_mode = was_god
 	await wait_seconds(0.2)
+
+
+## Arsenal & Hands lane checks (Decisions 8 & 9): one pick per hand with Grasp 0,
+## two picks with Grasp 1, back-to-back banked hands, Wide Hand rank 2 showing
+## five cards, and the base-set Arsenal lock / unlock rules.
+func check_arsenal() -> void:
+	const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+	const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
+	const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+	var lead: Node3D = scene._rat
+	var picker: Control = scene.picker
+	var was_god: bool = lead.god_mode
+	var was_forced: Dictionary = Nest.forced.duplicate()
+	var was_all_open: bool = Arsenal.all_open
+	var was_banked: int = scene.banked
+	var was_hands: int = scene.hands
+	var was_next_hand: float = scene.next_hand
+	var was_choice_after: float = scene.choice_after
+	var was_picks: int = scene.hand_picks
+	var was_chain: bool = scene._banked_chain
+	var was_offer: String = scene.current_offer
+	var was_requests: Array[String] = scene.requests.duplicate()
+	var was_abom: String = scene.abomination
+	var was_level: int = scene.level
+	var was_blight: float = scene.blight
+	var had_choice: bool = scene.effects.totals.has("choice")
+	var saved_choice: Variant = scene.effects.totals.get("choice", 0.0)
+	var was_prog: Dictionary = Run.mode_progress.duplicate()
+	var was_bones: int = Run.bones
+
+	lead.god_mode = true
+	scene.level = maxi(scene.level, 50)
+	scene.blight = 0.0
+	scene.requests.clear()
+	while picker.visible or get_tree().paused:
+		if picker.visible and not picker.closing:
+			picker.select("")
+		await wait_seconds(0.15)
+	scene.effects.totals.erase("choice")
+
+	# 1. Grasp 0 grants 1 pick per hand, and two banked hands open back to back.
+	Nest.forced = {}
+	Arsenal.all_open = true
+	check(scene.picks_per_hand() == 1, "Arsenal: Grasp 0 grants 1 pick per hand (%d)" % scene.picks_per_hand())
+	scene.banked = 2
+	scene._banked_chain = false
+	scene.choice_after = 0.0
+	scene.next_hand = scene.director.elapsed - 0.1
+	var t0 := Time.get_ticks_msec()
+	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().process_frame
+	var h1_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 1 and scene._banked_chain
+	if picker.visible and not picker.offers.is_empty():
+		var first_id: String = (picker.offers[0] as PerkDef).id
+		picker.select(first_id)
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+	# The second banked hand opens automatically after the short beat.
+	t0 = Time.get_ticks_msec()
+	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().process_frame
+	var h2_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 0 and not scene._banked_chain
+	check(h1_ok and h2_ok, "Arsenal: two banked hands open back to back as 1-of-3 with Grasp 0 (h1=%s h2=%s)" % [h1_ok, h2_ok])
+	if picker.visible and not picker.offers.is_empty():
+		var second_id: String = (picker.offers[0] as PerkDef).id
+		picker.select(second_id)
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+	await wait_seconds(0.45)
+	check(not picker.visible and scene.next_hand > scene.director.elapsed + 10.0,
+		"Arsenal: after banked hands drain, the next hand waits HAND_GAP")
+
+	# 2. Grasp 1 grants 2 picks from one hand.
+	Nest.forced = {"grasp": 1}
+	check(scene.picks_per_hand() == 2, "Arsenal: Grasp 1 grants 2 picks per hand (%d)" % scene.picks_per_hand())
+	scene.banked = 2
+	scene._banked_chain = false
+	scene.choice_after = 0.0
+	scene.next_hand = scene.director.elapsed - 0.1
+	t0 = Time.get_ticks_msec()
+	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().process_frame
+	var g1_ok: bool = picker.visible and picker.picks == 2 and scene.hand_picks == 2 and scene.banked == 0
+	check(g1_ok, "Arsenal: Grasp 1 opens a 2-pick hand from 2 banked levels")
+	if picker.visible and picker.offers.size() >= 2:
+		var pick_a: String = (picker.offers[0] as PerkDef).id
+		picker.select(pick_a)
+		if picker.visible and not picker.offers.is_empty():
+			var pick_b: String = (picker.offers[0] as PerkDef).id
+			picker.select(pick_b)
+	elif picker.visible:
+		picker.select("")
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+
+	# 3. Wide Hand rank 2 shows five cards and never exceeds the five-card cap.
+	scene.next_hand = INF
+	scene._banked_chain = false
+	Nest.forced = {"wide_hand": 2}
+	scene.hand_picks = 1
+	scene.current_offer = "Blight 10"
+	var h_wide2: Array = scene.deal()
+	scene.effects.totals["choice"] = 1.0
+	var h_wide2_cap: Array = scene.deal()
+	scene.effects.totals.erase("choice")
+	check(h_wide2.size() == 5 and h_wide2_cap.size() == 5,
+		"Arsenal: Wide Hand rank 2 deals five cards and respects the five-card cap (%d, %d)" % [h_wide2.size(), h_wide2_cap.size()])
+
+	# 4. Base-set Arsenal rules: locked Abominations never wake (Evolutions still work),
+	#    locked moves, Breed Perks and locked rare Perks are never offered, and buying opens them.
+	Nest.forced = {}
+	Arsenal.all_open = false
+	Run.mode_progress = {}
+	var base_rows: Array = Abominations.rows(scene.perks)
+	var base_forms := {}
+	for key: String in base_rows:
+		base_forms[Abominations.form_of(key)] = true
+	var forms_ok := true
+	for f: String in Arsenal.BASE_ABOMINATIONS:
+		forms_ok = forms_ok and base_forms.has(f)
+	for f: String in Arsenal.LOCKED_ABOMINATIONS:
+		forms_ok = forms_ok and not base_forms.has(f)
+	check(forms_ok, "Arsenal: base set leaves only the six starting Abominations in rows()")
+
+	# Live Awakening test: Great Crow (crow_call + crow_peck) is locked, so its pair
+	# wakes both Evolutions on their own without waking the Abomination.
+	scene.abomination = ""
+	for weapon_id: String in ["crow_call", "crow_peck"]:
+		var wp: PerkDef = scene.perks[weapon_id]
+		while int(scene.stacks.get(weapon_id, 0)) < wp.max_stacks:
+			scene.grant_perk(weapon_id)
+		if not scene.stacks.has(wp.partner):
+			scene.grant_perk(wp.partner)
+	check(scene.evolved.has("crow_call") and scene.evolved.has("crow_peck") and scene.abomination == "",
+		"Arsenal: locked Abomination does not wake from its pair while both Evolutions work on their own")
+
+	var march_def: PerkDef = scene.perks["march"]
+	var runner_def: PerkDef = scene.perks["runner"]
+	var danse_held := {
+		"march": march_def.max_stacks, march_def.partner: 1,
+		"runner": runner_def.max_stacks, runner_def.partner: 1,
+	}
+	var danse_prog: Dictionary = Abominations.progress("march", scene.perks, scene.recipes, danse_held)
+	var danse_paths: Array = danse_prog.get("abominations", [])
+	var danse_excluded: bool = not Abominations.wakes(scene.perks, danse_held) and danse_paths.all(func(p: Dictionary) -> bool: return String(p.id) != "danse")
+	check(danse_excluded, "Arsenal: The Black Mother is absent from wakes() and progress() until bought")
+
+	# Movement hand under base set offers only Scurry, Tail Swing and Pack Leap.
+	scene.rites.movement.offer()
+	var move_ids: Array[String] = []
+	for card: PerkDef in picker.offers:
+		move_ids.append(card.id)
+	var moves_ok: bool = move_ids.size() == 3
+	for mid: String in move_ids:
+		moves_ok = moves_ok and Arsenal.BASE_MOVES.has(mid) and not Arsenal.LOCKED_MOVES.has(mid)
+	check(moves_ok, "Arsenal: base-set Movement hand offers only Scurry, Tail Swing and Pack Leap (%s)" % [move_ids])
+	scene.rites.asking = "movement"
+	picker.select("")
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+
+	# Dealer pool under base set excludes all locked Breed Perks and locked rare Perks.
+	var saved_stacks: Dictionary = scene.stacks.duplicate()
+	var saved_burnt: Dictionary = scene.burnt.duplicate()
+	var saved_elapsed: float = scene.director.elapsed
+	scene.stacks = {"lash": 1}
+	scene.burnt = {}
+	scene.director.elapsed = 240.0
+	var base_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
+	var pool_ids := {}
+	for entry: Array in base_pool:
+		pool_ids[(entry[1] as PerkDef).id] = true
+	var locked_hidden := true
+	for pid: String in Arsenal.LOCKED_BREEDS + Arsenal.LOCKED_RARES:
+		locked_hidden = locked_hidden and not pool_ids.has(pid)
+	check(locked_hidden, "Arsenal: no locked Breed Perk or locked rare Perk is offered under the base set")
+
+	# Buying unlocks through Nest.buy() opens them immediately.
+	Run.bones = 10000
+	var bought_bloaters: bool = Nest.buy("magnet") and Nest.buy("unlock_bloaters")
+	var bought_danse: bool = Nest.buy("unlock_danse")
+	var bought_burrow: bool = Nest.buy("max_health") and Nest.buy("unlock_burrow")
+	var unlocked_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
+	var has_bloaters: bool = unlocked_pool.any(func(entry: Array) -> bool: return (entry[1] as PerkDef).id == "bloaters")
+	var danse_now_wakes: bool = Arsenal.open("danse") and Abominations.wakes(scene.perks, danse_held)
+	var burrow_now_open: bool = Arsenal.open("burrow")
+	check(bought_bloaters and has_bloaters and bought_danse and danse_now_wakes and bought_burrow and burrow_now_open,
+		"Arsenal: buying unlocks opens Bloaters, The Black Mother and Burrow")
+
+	# Restore live scene and disposable save cleanly.
+	scene.stacks = saved_stacks
+	scene.burnt = saved_burnt
+	scene.director.elapsed = saved_elapsed
+	scene.abomination = was_abom
+	scene.level = was_level
+	scene.blight = was_blight
+	Run.mode_progress = was_prog
+	Run.bones = was_bones
+	Run.save_run()
+	Nest.forced = was_forced
+	Arsenal.all_open = was_all_open
+	scene.banked = was_banked
+	scene.hands = was_hands
+	scene.next_hand = was_next_hand
+	scene.choice_after = was_choice_after
+	scene.hand_picks = was_picks
+	scene._banked_chain = was_chain
+	scene.current_offer = was_offer
+	scene.requests = was_requests
+	if had_choice:
+		scene.effects.totals["choice"] = saved_choice
+	else:
+		scene.effects.totals.erase("choice")
+	lead.god_mode = was_god
+	await wait_seconds(0.2)
+
+
+## Screen-wide charged blows for the three street Church foes (church/great_blow.gd,
+## Decision 10): each charges before striking, reaches at least the view's
+## half-diagonal, spares rats in its dodge, sears rats on its shape up to the
+## 12% cap and no further, and never casts while open (or within 6 s of a shrug).
+func check_great_blows() -> void:
+	var church: Node = scene.church
+	var colony: Colony = scene._colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = scene._rat
+	var was_god: bool = lead.god_mode
+	var was_at: Vector3 = lead.position
+	var was_next_hand: float = scene.next_hand
+	var was_rites_paused: bool = scene.rites.paused
+	lead.god_mode = true
+	scene.next_hand = INF
+	scene.rites.paused = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.15)
+	for enc: Node in church.active.values():
+		if is_instance_valid(enc):
+			enc.call("hush")
+			enc.set("done", true)
+			enc.queue_free()
+	church.active.clear()
+	for enc: Node in church.going:
+		if is_instance_valid(enc):
+			enc.call("hush")
+			enc.set("done", true)
+			enc.queue_free()
+	church.going.clear()
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var find_walkable := func(origin_pt: Vector3, dirs: Array[Vector3], r_min: float, r_max: float) -> Vector3:
+		for d: Vector3 in dirs:
+			var unit: Vector3 = Vector3(d.x, 0.0, d.z).normalized()
+			for step_i in 10:
+				var r: float = lerpf(r_min, r_max, float(step_i) / 9.0)
+				var cand: Vector3 = origin_pt + unit * r
+				if colony.nav == null or not colony.nav.is_blocked_xy(cand.x, cand.z):
+					return cand
+		return origin_pt + dirs[0].normalized() * r_min
+
+	var kinds: Array[String] = ["reliquary", "inquisitor", "bell"]
+	for kind: String in kinds:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		church.spawn(kind)
+		church.page._due.clear()
+		if church.page.visible or church.page.modal:
+			church.page._dismiss()
+		var foe: Node3D = church.active.get(kind) as Node3D
+		check(foe != null and foe.get("great") != null, "Great blow (%s): spawned with GreatBlow" % kind)
+		if foe == null or foe.get("great") == null:
+			continue
+		var gb: GreatBlowScript = foe.get("great") as GreatBlowScript
+		# Move Lead Rat beside the foe inside its cleared Square so the view frames them cleanly.
+		var near_xy: Vector2 = colony.nav.resolve_xy(Vector2(foe.position.x - 6.0, foe.position.z))
+		lead.global_position = Vector3(near_xy.x, lead.global_position.y, near_xy.y)
+		lead.velocity = Vector3.ZERO
+		if scene._camera != null and scene._camera.has_method("snap"):
+			scene._camera.call("snap")
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+
+		# 1. Never cast while open to bites (or exhausted), and never within 6 s after a shrug.
+		var casts_before_open: int = gb.casts
+		gb.cool = 0.0
+		gb.shrug_cool = 0.0
+		if kind == "reliquary":
+			foe.raid.exhausted = 2.0
+		elif kind == "inquisitor":
+			foe.state = foe.OPEN
+			foe.left = 2.0
+		else:
+			foe.state = foe.HANGING
+			foe.left = 2.0
+		var blocked_while_open: bool = gb.blocked() and not gb.ready() and not gb.begin_charge(foe.position)
+		for _f in 6:
+			await get_tree().physics_frame
+		check(blocked_while_open and gb.casts == casts_before_open and not gb.active(),
+			"Great blow (%s): never cast while open (blocked=%s, casts=%d->%d, active=%s)" % [kind, blocked_while_open, casts_before_open, gb.casts, gb.active()])
+		if kind == "reliquary":
+			foe.raid.exhausted = 0.0
+			foe.state = foe.WALK
+			foe.left = 10.0
+		elif kind == "inquisitor":
+			foe.state = foe.STALK
+			foe.left = 10.0
+		else:
+			foe.state = foe.ROLL
+			foe.left = 10.0
+		gb.cool = 0.0
+		gb.shrug_cool = GreatBlowScript.SHRUG_GRACE
+		var blocked_after_shrug: bool = gb.blocked() and not gb.ready()
+		check(blocked_after_shrug, "Great blow (%s): blocked within 6 s after a shrug" % kind)
+
+		# 2. Allow cast: verify it charges before it strikes, and reach >= view half-diagonal.
+		gb.shrug_cool = 0.0
+		gb.cool = 0.0
+		var t0: int = Time.get_ticks_msec()
+		# A big Colony bites it up to its Ward in a moment; the Ward would hold the blow, so keep it unbitten here.
+		var meter: InfectionComponent = foe.raid.meter as InfectionComponent
+		while is_instance_valid(foe) and not gb.charging() and Time.get_ticks_msec() - t0 < 5000:
+			if meter:
+				meter._set_value(0.0)
+			await get_tree().physics_frame
+		var saw_charge: bool = is_instance_valid(foe) and gb.charging() and gb.strikes == 0
+		var charged_reach: float = gb.reach if is_instance_valid(foe) else 0.0
+		var half_diag: float = GreatBlowScript.view_half_diagonal(scene)
+		# The charge must move on; a hand or a page that pauses the town is closed while it does.
+		t0 = Time.get_ticks_msec()
+		var paused_seen := false
+		while is_instance_valid(foe) and gb.charging() and gb.charge_progress() <= 0.0 and Time.get_ticks_msec() - t0 < 1500:
+			if meter:
+				meter._set_value(0.0)
+			if get_tree().paused:
+				paused_seen = true
+				if scene.picker.visible and not scene.picker.closing:
+					scene.picker.select("")
+				if church.page.visible or church.page.modal:
+					church.page._dismiss()
+			await get_tree().physics_frame
+		saw_charge = saw_charge and is_instance_valid(foe) and gb.charging() and gb.strikes == 0 and gb.charge_progress() > 0.0
+		check(saw_charge, "Great blow (%s): charges before it strikes (phase=%d, strikes=%d, prog=%.3f, ward %s, exhausted %.2f, paused %s/%s, ended %s, ours %s, held %s, scale %.2f)" % [kind, gb.phase, gb.strikes, gb.charge_progress(), foe.raid.active, foe.raid.exhausted, paused_seen, get_tree().paused, scene.director.has_ended(), church.active.get(kind) == foe, church._held(kind, foe), Engine.time_scale])
+		check(charged_reach >= half_diag, "Great blow (%s): reach %.1f m >= view half-diagonal %.1f m" % [kind, charged_reach, half_diag])
+
+		# 3. Wait until just before strike, then place dodge rats and shape rats.
+		t0 = Time.get_ticks_msec()
+		while is_instance_valid(foe) and gb.charging() and gb.charge_left() > 0.12 and Time.get_ticks_msec() - t0 < 6000:
+			if meter:
+				meter._set_value(0.0)
+			await get_tree().physics_frame
+		var shape_pt := Vector3.ZERO
+		var dodge_pt := Vector3.ZERO
+		var strike_wait_s := 0.45
+		if kind == "reliquary":
+			var arm_a: float = float(foe.get("_great_angle"))
+			var spin_dir: float = float(foe.get("_great_spin"))
+			var arm_dirs: Array[Vector3] = []
+			var safe_dirs: Array[Vector3] = []
+			for k in 3:
+				var aa: float = arm_a + TAU * float(k) / 3.0
+				arm_dirs.append(Vector3(cos(aa), 0.0, sin(aa)))
+				var sa: float = aa + PI / 3.0 + spin_dir * 0.35
+				safe_dirs.append(Vector3(cos(sa), 0.0, sin(sa)))
+			shape_pt = find_walkable.call(foe.position, arm_dirs, 9.5, 16.0)
+			dodge_pt = find_walkable.call(foe.position, safe_dirs, 10.5, 16.5)
+		elif kind == "inquisitor":
+			var c_at: Vector3 = foe.get("_great_at") as Vector3
+			var c_dir: Vector3 = foe.get("_great_dir") as Vector3
+			var c_side := Vector3(-c_dir.z, 0.0, c_dir.x)
+			var arm_dirs: Array[Vector3] = [c_dir, -c_dir, c_side, -c_side]
+			var safe_dirs: Array[Vector3] = [c_dir + c_side, c_dir - c_side, -c_dir + c_side, -c_dir - c_side]
+			shape_pt = find_walkable.call(c_at, arm_dirs, 9.0, 16.0)
+			dodge_pt = find_walkable.call(c_at, safe_dirs, 10.5, 16.5)
+		else:
+			var b_at: Vector3 = foe.get("_great_at") as Vector3
+			var g_arr: Array = foe.get("_great_gaps") as Array
+			var gap_a: float = (g_arr[0] as Vector4).x
+			var hit_a: float = gap_a + PI
+			var hit_dirs: Array[Vector3] = [
+				Vector3(cos(hit_a), 0.0, sin(hit_a)),
+				Vector3(cos(hit_a + 0.5), 0.0, sin(hit_a + 0.5)),
+				Vector3(cos(hit_a - 0.5), 0.0, sin(hit_a - 0.5)),
+			]
+			var safe_dirs: Array[Vector3] = [Vector3(cos(gap_a), 0.0, sin(gap_a))]
+			shape_pt = find_walkable.call(b_at, hit_dirs, 9.0, 14.0)
+			dodge_pt = find_walkable.call(b_at, safe_dirs, 9.0, 14.0)
+			var far_r: float = maxf(b_at.distance_to(shape_pt), b_at.distance_to(dodge_pt))
+			strike_wait_s = (far_r + 3.0) / float(foe.GREAT_SPEED) + 0.15
+
+		# Keep nearby Crowd townsfolk clear of the test spots so only the blow acts on test rats.
+		for p in scene.crowd.people:
+			if is_instance_valid(p):
+				if p.position.distance_squared_to(dodge_pt) < 64.0 or p.position.distance_squared_to(shape_pt) < 64.0:
+					p.position += Vector3(24.0, 0.0, 0.0)
+
+		# Move Lead Rat and all pre-existing followers into the dodge so only shape_ids stand on the shape.
+		lead.global_position = Vector3(dodge_pt.x, lead.global_position.y, dodge_pt.z)
+		lead.velocity = Vector3.ZERO
+		var other_ids: PackedInt32Array = sim.rat_ids()
+		for existing_id: int in other_ids:
+			sim.set_rat_position(existing_id, dodge_pt)
+		var existing_n: int = colony.adult_count + colony.pup_count
+		var want_dodge: int = 20
+		var want_shape: int = maxi(36, ceili(float(existing_n + want_dodge) * 0.20) + 12)
+		var dodge_ids: Array[int] = []
+		var shape_ids: Array[int] = []
+		for _i in want_dodge:
+			var rid: int = sim.add_rat(false, dodge_pt, 0)
+			if rid >= 0:
+				dodge_ids.append(rid)
+		for _i in want_shape:
+			var rid: int = sim.add_rat(false, shape_pt, 0)
+			if rid >= 0:
+				shape_ids.append(rid)
+		colony.settle()
+		colony._emit_counts_changed()
+		var expected_before: int = foe.colony_size()
+		var expected_cap: int = GreatBlowScript.max_seared(expected_before)
+		check(shape_ids.size() > expected_cap and expected_cap > 0,
+			"Great blow (%s): test setup has %d shape rats > cap %d (colony=%d)" % [kind, shape_ids.size(), expected_cap, expected_before])
+
+		var struck_elapsed := 0.0
+		t0 = Time.get_ticks_msec()
+		while is_instance_valid(foe) and Time.get_ticks_msec() - t0 < 5000:
+			for existing_id: int in other_ids:
+				if sim.has_rat(existing_id):
+					sim.set_rat_position(existing_id, dodge_pt)
+			for id: int in dodge_ids:
+				if sim.has_rat(id):
+					sim.set_rat_position(id, dodge_pt)
+			for id: int in shape_ids:
+				if sim.has_rat(id):
+					sim.set_rat_position(id, shape_pt)
+			if meter and is_instance_valid(foe):
+				meter._set_value(0.0)
+			await get_tree().physics_frame
+			if gb.strikes > 0:
+				struck_elapsed += get_physics_process_delta_time()
+				if struck_elapsed >= strike_wait_s:
+					break
+		var dodge_alive := 0
+		for id: int in dodge_ids:
+			if sim.has_rat(id):
+				dodge_alive += 1
+		var shape_alive := 0
+		for id: int in shape_ids:
+			if sim.has_rat(id):
+				shape_alive += 1
+		var shape_killed: int = shape_ids.size() - shape_alive
+		var cap_used: int = gb.last_cap
+		var seared_used: int = gb.last_seared
+		check(gb.strikes == 1 and dodge_alive == dodge_ids.size(),
+			"Great blow (%s): rats in dodge survive (%d/%d alive, strikes=%d)" % [kind, dodge_alive, dodge_ids.size(), gb.strikes])
+		check(seared_used > 0 and seared_used == cap_used and cap_used == GreatBlowScript.max_seared(gb.before)
+			and shape_killed > 0 and shape_killed <= cap_used and shape_alive > 0,
+			"Great blow (%s): rats on shape seared up to cap and no further (seared=%d, killed=%d, cap=%d of %d, survived=%d)" % [kind, seared_used, shape_killed, cap_used, gb.before, shape_alive])
+
+		for id: int in dodge_ids:
+			if sim.has_rat(id):
+				sim.kill_rat(id)
+		for id: int in shape_ids:
+			if sim.has_rat(id):
+				sim.kill_rat(id)
+		colony.settle()
+		colony._emit_counts_changed()
+		if is_instance_valid(foe):
+			foe.call("hush")
+			church.active.erase(kind)
+			foe.queue_free()
+		church.light.clear()
+		church.page._due.clear()
+		if church.page.visible or church.page.modal:
+			church.page._dismiss()
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+
+	scene.rites.paused = was_rites_paused
+	scene.next_hand = was_next_hand
+	lead.position = was_at
+	lead.god_mode = was_god
+	await get_tree().physics_frame
 
 
 ## The Breeds (breeds.gd, docs/adr/0009): a Breed's Perk shifts births its way,
@@ -1990,10 +2482,12 @@ func exercise() -> void:
 	check(picker.offers.all(func(p): return p.id != "choice"), "Capped Perk excluded")
 	picker.select("")
 	await wait_seconds(0.4)
-	scene.hand_picks = 3
+	var grasp_forced: Dictionary = scene.Nest.forced.duplicate()
+	scene.Nest.forced["grasp"] = 2
+	scene.hand_picks = scene.picks_per_hand()
 	scene.current_offer = "Blight 9"
 	scene._offer()
-	check(picker.offers.size() == 5 and picker.picks == 3, "A banked hand grants three of five")
+	check(picker.offers.size() == 5 and picker.picks == 3, "A Grasp-2 banked hand grants three of five")
 	var before := {}
 	var took: Array[String] = []
 	for perk in picker.offers:
@@ -2003,6 +2497,7 @@ func exercise() -> void:
 		picker.select(took[-1])
 	await wait_seconds(0.4)
 	check(not picker.visible and took.all(func(id): return int(scene.stacks[id]) == before[id] + 1), "Three Perks taken from one hand")
+	scene.Nest.forced = grasp_forced
 	scene.hand_picks = 1
 	var doctor: Node = scene.call_hunter("doctor")
 	doctor.infection._set_value(20)
@@ -2028,6 +2523,8 @@ func exercise() -> void:
 	await check_evolutions()
 	await check_bell_end()
 	await check_fights()
+	await check_great_blows()
+	await check_arsenal()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":

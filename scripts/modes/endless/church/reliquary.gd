@@ -18,8 +18,13 @@ const REST := 3.6
 const BEARER_CAP := 17.0
 const TAKES := 0.15             # of the Colony, in one blaze
 const TURN := 0.46
+const LEAD_DAMAGE := 0.75
+const GREAT_HALF := 0.34        # half-angle of each of the three screen-wide arms
+const GREAT_HOLE := 1.8         # inner dark ring under the shrine
+const GREAT_BURN := 4.4         # seconds to sweep a third of a turn
+const GREAT_TURN := TAU / 3.0   # one third of a turn
 
-enum { WALK, OPENING, BLAZING, SHUT }
+enum { WALK, OPENING, BLAZING, SHUT, GREAT }
 
 var relic := InfectionComponent.new()
 var state := WALK
@@ -31,6 +36,9 @@ var poles: Array = [null, null, null, null]
 var tilt := Vector2.ZERO        # pitch, roll, of what they still hold up
 var _quota := 0.0
 var _patch: Light.Patch
+var _great_patch: Light.Patch
+var _great_angle := 0.0
+var _great_spin := 1.0
 var _beat := 0.0
 var _stepped := 0.0
 var _fell := 0.0
@@ -49,6 +57,7 @@ func begin() -> void:
 	for k in mini(4, pilgrimage * 2):
 		var s := add_soul("pike", 40.0, "cone", _out(Vector3(3.0 if k % 2 else -3.0, 0, 1.6 - 3.0 * (k / 2))))
 		s.post = Vector3(3.0 if k % 2 else -3.0, 0, 1.6 - 3.0 * (k / 2))
+	init_great_blow(LEAD_DAMAGE)
 
 
 func raid_meter() -> InfectionComponent:
@@ -127,7 +136,9 @@ func step(delta: float) -> void:
 				var push := 1.0 if fmod(_beat, 0.9) < 0.6 else 0.45
 				position += dir * pace * push * delta
 				_stepped += pace * push * delta
-			if left <= 0.0 and off.length() < REACH - 4.0 and held >= 2:
+			if great != null and great.ready() and held >= 2:
+				_begin_great()
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and off.length() < REACH - 4.0 and held >= 2:
 				state = OPENING
 				left = WARN / haste()
 				spin = 1.0 if dice.randf() < 0.5 else -1.0
@@ -157,7 +168,7 @@ func step(delta: float) -> void:
 			if _sear_t <= 0.0:
 				_sear_t = 0.2
 				var most := ceili(minf(_quota, _quota * 0.2 / maxf(0.4, left) + 1.0))
-				_quota -= sear(burns, most, 0.75)
+				_quota -= sear(burns, most, LEAD_DAMAGE)
 				bless(burns, 14.0)
 			if left <= 0.0:
 				_shut()
@@ -166,6 +177,8 @@ func step(delta: float) -> void:
 			if left <= 0.0:
 				state = WALK
 				left = REST / haste()
+		GREAT:
+			_step_great(delta, held)
 	if state == BLAZING and held < 2:
 		_shut()
 	_follow(delta)
@@ -184,6 +197,92 @@ func _dir() -> Vector3:
 	return Vector3(cos(at_angle), 0, sin(at_angle))
 
 
+func _great_dir() -> Vector3:
+	return Vector3(cos(_great_angle), 0.0, sin(_great_angle))
+
+
+func _begin_great() -> void:
+	if great == null or not great.begin_charge(position, GREAT_BURN):
+		return
+	state = GREAT
+	var off := to_lead()
+	_great_spin = 1.0 if dice.randf() < 0.5 else -1.0
+	_great_angle = atan2(off.z, off.x) + PI / ARMS
+	_great_patch = light.open(Light.CONE, position, _great_dir(), Vector2(great.reach, GREAT_HALF), 4)
+	_great_patch.hole(GREAT_HOLE)
+	_great_patch.gaps(ARMS, [])
+	_great_patch.warn(0.0)
+	shake(0.15)
+
+
+func _step_great(delta: float, held: int) -> void:
+	if great == null or held < 2:
+		_end_great()
+		return
+	var ev: String = great.advance(delta)
+	if ev == "aborted":
+		_end_great()
+		return
+	if ev == "strike":
+		if _great_patch:
+			_great_patch.burn()
+		for k in 12:
+			church.bits.spear(position + Vector3(0.0, 2.6, -1.0), _great_angle + TAU * float(k) / 12.0, 5.2, 0.30)
+		great.sear_step(delta, great_contains)
+		bless(great_contains, 14.0)
+		return
+	if ev == "done":
+		_end_great()
+		return
+	if great.charging():
+		if _great_patch:
+			_great_patch.put(position, _great_dir(), Vector2(great.reach, GREAT_HALF))
+			_great_patch.warn(great.charge_progress())
+		_great_zones(maxf(0.05, great.charge_left()))
+	elif great.striking():
+		_great_angle += _great_spin * (GREAT_TURN / GREAT_BURN) * delta
+		if _great_patch:
+			_great_patch.put(position, _great_dir(), Vector2(great.reach, GREAT_HALF))
+		_great_zones(0.15)
+		if great.sear_step(delta, great_contains) > 0:
+			bless(great_contains, 14.0)
+
+
+func _end_great() -> void:
+	if _great_patch:
+		_great_patch.close()
+		_great_patch = null
+	if great != null and great.active():
+		great.cancel()
+	if state == GREAT:
+		state = SHUT
+		left = 0.5
+
+
+func _great_zones(when: float) -> void:
+	var lead_r := clampf(to_lead().length(), 4.0, 28.0)
+	var radii: Array[float] = [3.0, 6.5, 11.5, 18.0]
+	if lead_r > 18.0:
+		radii.append(lead_r)
+	for k in ARMS:
+		var a := _great_angle + TAU * float(k) / float(ARMS)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		for r: float in radii:
+			danger(position + d * r, minf(5.5, maxf(1.0, r * tan(GREAT_HALF) * 0.95)), when)
+
+
+func great_contains(p: Vector3) -> bool:
+	if great == null or not great.active():
+		return false
+	var x := p.x - position.x
+	var z := p.z - position.z
+	var r2 := x * x + z * z
+	if r2 > great.reach * great.reach or r2 < GREAT_HOLE * GREAT_HOLE:
+		return false
+	var a := fposmod(atan2(z, x) - _great_angle + PI / ARMS, TAU / ARMS) - PI / ARMS
+	return absf(a) < GREAT_HALF
+
+
 func _zones_of(when: float) -> void:
 	for k in ARMS:
 		var a := at_angle + TAU * k / ARMS
@@ -193,6 +292,8 @@ func _zones_of(when: float) -> void:
 
 
 func burns(p: Vector3) -> bool:
+	if state == GREAT and great != null and great.striking():
+		return great_contains(p)
 	var x := p.x - position.x
 	var z := p.z - position.z
 	var r2 := x * x + z * z
@@ -203,6 +304,12 @@ func burns(p: Vector3) -> bool:
 
 
 func bait() -> Vector3:
+	if state == GREAT and great != null and great.active():
+		var mine := lead.global_position - position
+		var a := atan2(mine.z, mine.x)
+		var k := roundf((a - _great_angle - PI / ARMS) / (TAU / ARMS))
+		a = _great_angle + PI / ARMS + k * TAU / ARMS + _great_spin * 0.16
+		return position + Vector3(cos(a), 0.0, sin(a)) * 4.5
 	if state == BLAZING or state == OPENING:
 		# In behind an arm, close enough to bite.
 		var mine := lead.global_position - position
@@ -238,12 +345,19 @@ func _sway(delta: float, held: int) -> void:
 
 
 func hush() -> void:
+	super.hush()
 	if _patch:
 		_patch.close()
 		_patch = null
+	if _great_patch:
+		_great_patch.close()
+		_great_patch = null
 
 
 func _come_down(delta: float) -> void:
+	if _great_patch:
+		_great_patch.close()
+		_great_patch = null
 	_fell += delta
 	if not _down and _fell > 0.85:
 		_down = true
@@ -269,6 +383,8 @@ func draw() -> void:
 		key = "shrine2"
 	elif state == SHUT:
 		key = "shrine1"
+	elif state == GREAT:
+		key = "shrine1" if (great != null and great.charging() and great.charge_progress() < 0.35) else "shrine2"
 	if bearing() != "":
 		key = "shrine_" + bearing()
 	var base := Vector3(0, POLE, 0)
@@ -286,11 +402,11 @@ func draw() -> void:
 	else:
 		var bob := (0.07 if beat % 2 else 0.0) if state == WALK else 0.0
 		var rock := 0.035 * (1.0 if beat < 2 else -1.0) if state == WALK else 0.0
-		if state == BLAZING and not UiKit.reduce_motion():
+		if (state == BLAZING or (state == GREAT and great != null and great.striking())) and not UiKit.reduce_motion():
 			rock = 0.02 * (1.0 if beat % 2 else -1.0)
 		var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
 		cast.place(key, Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG), position + base + Vector3(0, bob - sag, 0)))
-		if state == BLAZING:
+		if state == BLAZING or (state == GREAT and great != null and great.striking()):
 			for k in 3:
 				var a := dice.randf() * TAU
 				if church.bits.all.size() < 60 and dice.randf() < 0.3:
@@ -300,13 +416,14 @@ func draw() -> void:
 		if bearing() == "exhausted" and s.role != "pike" and s.role != "bearer":
 			put(s, "tired_" + s.hood)
 			continue
+		var burning_now: bool = state == BLAZING or (state == GREAT and great != null and great.striking())
 		match s.role:
 			"bearer":
-				put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1) if not (state == BLAZING or state == OPENING) else "heave%d" % (frame(clock, 2.0, 2) * 2 + 1))
+				put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1) if not (state == BLAZING or state == OPENING or state == GREAT) else "heave%d" % (frame(clock, 2.0, 2) * 2 + 1))
 			"censer":
-				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 else "kneel" if state == BLAZING else "censer%d" % n)
+				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 else "kneel" if burning_now else "censer%d" % n)
 			"candle":
-				put(s, "kneel" if state == BLAZING else "candle%d" % n)
+				put(s, "kneel" if burning_now else "candle%d" % n)
 			"pike":
 				var since := clock - s.swung
 				put(s, "pike_up" if since < 0.12 else "pike_cut" if since < 0.4 else "pike%d" % n)

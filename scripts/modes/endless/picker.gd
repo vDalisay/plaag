@@ -17,6 +17,7 @@ signal locked(id: String)
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const Leaf := preload("res://scripts/modes/endless/picker_leaf.gd")
 const Heap := preload("res://scripts/modes/endless/picker_heap.gd")
+const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
 
 const FPS := 12.0
 ## The street slows, then stands still.
@@ -269,7 +270,7 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 	if perk.max_stacks > 1:
 		spoken += " of %d" % perk.max_stacks
 	var hint := ""
-	var recipe := PerkDef.recipe_in(recipes, perk.id, stacks)
+	var recipe := _open_recipe(recipes, perk.id, stacks)
 	if recipe and not recipe.awake(stacks):
 		var base := recipe.id == perk.id
 		var other: PerkDef = perks[recipe.partner if base else recipe.id]
@@ -312,6 +313,17 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 	leaf.hide()
 	_leaves.add_child(leaf)
 	_hand.append(leaf)
+
+
+## The recipe of `perk_id` to hint, leaving out recipes whose other half is locked.
+static func _open_recipe(recipes: Dictionary, perk_id: String, stacks: Dictionary) -> PerkDef:
+	var allowed: Array = []
+	for r: PerkDef in PerkDef.recipes_in(recipes, perk_id):
+		if Arsenal.open(r.id) and Arsenal.open(r.partner):
+			allowed.append(r)
+	if allowed.is_empty():
+		return null
+	return PerkDef.recipe_in({perk_id: allowed}, perk_id, stacks)
 
 
 ## The Abomination this pick would complete, when the Round knows of such a thing.

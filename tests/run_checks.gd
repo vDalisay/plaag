@@ -16,6 +16,7 @@ const GNAW_SWARM_SCRIPT := preload("res://scripts/ui/menus/gnaw_swarm.gd")
 const BOSS_TITLES := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const NEST_SCRIPT := preload("res://scripts/modes/endless/nest_upgrades.gd")
+const ARSENAL_SCRIPT := preload("res://scripts/modes/endless/arsenal.gd")
 const NEST_CUTS := preload("res://scripts/ui/nest/nest_cuts.gd")
 
 var failures := 0
@@ -32,6 +33,7 @@ func _run() -> void:
 	await check_palette()
 	await check_ui_bits()
 	check_nest()
+	check_arsenal()
 	check_count_abbreviation()
 	await check_loading()
 	print("CHECKS_QUICK checks=%d failures=%d elapsed_ms=%d" % [checks, failures, Time.get_ticks_msec() - started])
@@ -382,17 +384,22 @@ func check_nest() -> void:
 		"rage_start": 320, "rage_fill": 400, "rage_burn": 500,
 		"running_feed": 400, "fetch": 350, "rage_auto": 600,
 	}
-	check(NEST_SCRIPT.UPGRADES.size() == 29, "Nest holds 29 upgrades (18 original + 11 conveniences)")
-	check(NEST_SCRIPT.ranks_total() == 77, "Nest holds 77 ranks total (%d)" % NEST_SCRIPT.ranks_total())
-	check(NEST_SCRIPT.cost_total() == 57799250, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
+	check(NEST_SCRIPT.UPGRADES.size() == 46, "Nest holds 46 upgrades (29 existing + Grasp + 16 Arsenal unlocks)")
+	check(NEST_SCRIPT.ranks_total() == 96, "Nest holds 96 ranks total (%d)" % NEST_SCRIPT.ranks_total())
+	check(NEST_SCRIPT.cost_total() == 57827800, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
 	check(NEST_CUTS.NODES.size() == NEST_SCRIPT.UPGRADES.size() and NEST_CUTS.PATHS.size() == NEST_SCRIPT.UPGRADES.size(),
 		"Nest cuts define a node and tunnel for every upgrade")
 	var tree_ok := true
 	var curve_ok := true
+	var roots_by_chamber := {}
+	for ch: String in NEST_SCRIPT.CHAMBERS:
+		roots_by_chamber[ch] = 0
 	for id: String in NEST_SCRIPT.UPGRADES:
 		var spec: Array = NEST_SCRIPT.UPGRADES[id]
 		var top: int = (spec[3] as Array).size()
 		var parent: String = str(NEST_SCRIPT.PARENTS.get(id, "__missing__"))
+		if parent == "":
+			roots_by_chamber[String(spec[0])] = int(roots_by_chamber.get(String(spec[0]), 0)) + 1
 		tree_ok = tree_ok and NEST_SCRIPT.CHAMBERS.has(spec[0]) and str(spec[1]) != "" and str(spec[2]) != "" and top >= 1
 		tree_ok = tree_ok and NEST_SCRIPT.PRICE.has(id) and (id == "recovery" or float(NEST_SCRIPT.STEP.get(id, 0.0)) > 0.0)
 		tree_ok = tree_ok and (parent == "" or NEST_SCRIPT.UPGRADES.has(parent))
@@ -419,6 +426,15 @@ func check_nest() -> void:
 			prev = p
 	check(tree_ok, "Every Nest upgrade has a valid chamber, step, acyclic parent, node and tunnel")
 	check(curve_ok, "Every Nest upgrade's prices rise cleanly across its ranks")
+	var one_root_each := true
+	for ch: String in NEST_SCRIPT.CHAMBERS:
+		one_root_each = one_root_each and int(roots_by_chamber[ch]) == 1
+	check(one_root_each, "Every Nest chamber has exactly one root (%s)" % [roots_by_chamber])
+	check(NEST_SCRIPT.top("wide_hand") == 2 and NEST_SCRIPT.price("wide_hand", 0) == 600 and NEST_SCRIPT.price("wide_hand", 1) == 3600,
+		"Wide Hand has two ranks at 600 and 3,600")
+	check(NEST_SCRIPT.UPGRADES.has("grasp") and NEST_SCRIPT.top("grasp") == 2 and NEST_SCRIPT.parent("grasp") == "wide_hand"
+		and NEST_SCRIPT.price("grasp", 0) == 1500 and NEST_SCRIPT.price("grasp", 1) == 9000,
+		"Grasp sits under Wide Hand with two ranks at 1,500 and 9,000")
 	var conv_prices_ok := true
 	for id in NEW_IDS:
 		conv_prices_ok = conv_prices_ok and NEST_SCRIPT.UPGRADES.has(id) and NEST_SCRIPT.price(id, 0) == int(EXPECTED_FIRST[id])
@@ -432,6 +448,56 @@ func check_nest() -> void:
 		and NEST_SCRIPT.chosen_lean() == "Carrion", "probe_ranks parses convenience ranks and --nest-lean=")
 	NEST_SCRIPT.probe_ranks(PackedStringArray())
 	check(NEST_SCRIPT.ranks_bought() == 0 and NEST_SCRIPT.chosen_lean() == "", "empty probe_ranks clears forced ranks and lean")
+
+
+func check_arsenal() -> void:
+	NEST_SCRIPT.probe_ranks(PackedStringArray())
+	ARSENAL_SCRIPT.all_open = false
+	# Every Arsenal unlock exists in Nest with 1 rank and has at least one child on the trunk.
+	var children_of := {}
+	for id: String in NEST_SCRIPT.PARENTS:
+		var p: String = String(NEST_SCRIPT.PARENTS[id])
+		if p != "":
+			children_of[p] = int(children_of.get(p, 0)) + 1
+	var trunk_ok := true
+	for item_id: String in ARSENAL_SCRIPT.LOCKS:
+		var nid: String = String(ARSENAL_SCRIPT.LOCKS[item_id])
+		trunk_ok = trunk_ok and NEST_SCRIPT.UPGRADES.has(nid) and NEST_SCRIPT.top(nid) == 1 and int(children_of.get(nid, 0)) >= 1
+	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 16,
+		"All 16 Arsenal unlocks exist in the Nest with 1 rank and sit on the trunk with a child")
+	# The Black Mother is the first Abomination unlock in the Ossuary, ahead of the other four.
+	check(NEST_SCRIPT.parent("unlock_danse") == "" and NEST_SCRIPT.parent("curse") == "unlock_danse" and NEST_SCRIPT.parent("unlock_hellmouth") == "unlock_danse"
+		and NEST_SCRIPT.parent("unlock_clock") == "unlock_hellmouth" and NEST_SCRIPT.parent("unlock_ship") == "unlock_clock"
+		and NEST_SCRIPT.parent("unlock_great_crow") == "unlock_ship" and NEST_SCRIPT.parent("revival") == "unlock_great_crow",
+		"The Black Mother is the Ossuary root, ahead of the other four Abominations, Revival and the optional Curse")
+	# Open/closed table on an empty save: 6 base Abominations and 3 base moves open; 16 locked items closed.
+	var base_ok := true
+	for id: String in ARSENAL_SCRIPT.BASE_ABOMINATIONS + ARSENAL_SCRIPT.BASE_MOVES:
+		base_ok = base_ok and ARSENAL_SCRIPT.open(id)
+	var locked_ok := true
+	for id: String in ARSENAL_SCRIPT.LOCKS:
+		locked_ok = locked_ok and not ARSENAL_SCRIPT.open(id)
+	check(base_ok and locked_ok and ARSENAL_SCRIPT.open_count() == 0,
+		"Base-set Arsenal opens starting Abominations/moves and locks all 16 unlockables")
+	# Buying/forcing each unlock opens its item and leaves the rest closed.
+	var single_ok := true
+	for id: String in ARSENAL_SCRIPT.LOCKS:
+		var nid: String = String(ARSENAL_SCRIPT.LOCKS[id])
+		NEST_SCRIPT.forced = {nid: 1}
+		single_ok = single_ok and ARSENAL_SCRIPT.open(id) and ARSENAL_SCRIPT.open_count() == 1
+	NEST_SCRIPT.forced = {}
+	check(single_ok, "Each Arsenal unlock opens its own item and nothing else")
+	# Probe mode defaults to all open, --arsenal=base enforces base set, --nest=full opens everything.
+	ARSENAL_SCRIPT.probe_mode(PackedStringArray())
+	var probe_all: bool = ARSENAL_SCRIPT.all_open and ARSENAL_SCRIPT.open("danse") and ARSENAL_SCRIPT.open("burrow") and ARSENAL_SCRIPT.open("bloaters") and ARSENAL_SCRIPT.open("glass")
+	ARSENAL_SCRIPT.probe_mode(PackedStringArray(["--arsenal=base"]))
+	var probe_base: bool = not ARSENAL_SCRIPT.all_open and not ARSENAL_SCRIPT.open("danse") and not ARSENAL_SCRIPT.open("burrow") and not ARSENAL_SCRIPT.open("bloaters") and not ARSENAL_SCRIPT.open("glass")
+	NEST_SCRIPT.probe_ranks(PackedStringArray(["--nest=full"]))
+	var full_opens: bool = ARSENAL_SCRIPT.open_count() == ARSENAL_SCRIPT.LOCKS.size()
+	NEST_SCRIPT.probe_ranks(PackedStringArray())
+	ARSENAL_SCRIPT.all_open = false
+	check(probe_all and probe_base and full_opens,
+		"probe_mode opens all by default, respects --arsenal=base, and --nest=full opens every unlock")
 
 
 func check_count_abbreviation() -> void:

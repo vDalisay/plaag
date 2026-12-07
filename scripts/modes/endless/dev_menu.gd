@@ -13,6 +13,7 @@ var _panel: PanelContainer
 var _state: Label
 var _ward := OptionButton.new()
 var _god: Button
+var _arsenal: Button
 var _perks := {}                # id -> Button
 var _wakes: Array[Button] = []
 
@@ -69,6 +70,7 @@ func give_blight(levels: int) -> void:
 func deal(rare := false) -> void:
 	scene.earliest = 0.0
 	scene.quiet_until = 0.0
+	scene.choice_after = 0.0
 	if rare:
 		scene.requests.append("Landmark")
 	else:
@@ -88,6 +90,9 @@ func grant(id: String) -> void:
 
 
 func wake(key: String) -> void:
+	var lock_id: String = scene.Arsenal.unlock_id(key)
+	if lock_id != "" and not scene.Arsenal.open(key):
+		scene.Nest.forced[lock_id] = 1
 	var pair: Array = scene.Abominations.PAIRS[key]
 	close()
 	for id: String in pair.slice(0, 2):
@@ -106,6 +111,11 @@ func add_rats(count: int) -> void:
 
 func _flip_god() -> void:
 	scene._rat.god_mode = not scene._rat.god_mode
+	_refresh()
+
+
+func _flip_arsenal() -> void:
+	scene.Arsenal.all_open = not scene.Arsenal.all_open
 	_refresh()
 
 
@@ -128,8 +138,9 @@ func _church(kind: String) -> void:
 
 
 func _refresh() -> void:
-	_state.text = "Blight %d     picks owed %d     rats %d     F9 closes" % [scene.level, scene.banked, scene._colony.sim.rat_count()]
+	_state.text = "Blight %d     picks owed %d     per hand %d     rats %d     F9 closes" % [scene.level, scene.banked, scene.picks_per_hand(), scene._colony.sim.rat_count()]
 	_god.text = "Cannot be hurt: %s" % ("on" if scene._rat.god_mode else "off")
+	_arsenal.text = "Arsenal: %s" % ("all" if scene.Arsenal.all_open else "save")
 	for id: String in _perks:
 		var perk: PerkDef = scene.perks[id]
 		var n := int(scene.stacks.get(id, 0))
@@ -164,6 +175,7 @@ func _build() -> void:
 	_button(hand, "+1 Blight", give_blight.bind(1))
 	_button(hand, "+5 Blight", give_blight.bind(5))
 	_button(hand, "+20 Blight", give_blight.bind(20))
+	_arsenal = _button(hand, "", _flip_arsenal)
 	var rat := _row(rows, "Colony")
 	_button(rat, "+20 rats", add_rats.bind(20))
 	_button(rat, "+200 rats", add_rats.bind(200))

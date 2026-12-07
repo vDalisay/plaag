@@ -7,6 +7,7 @@ extends RefCounted
 ## Abomination belongs to the Round until it ends. Two rows with the same Perks the
 ## other way round wake the form of whichever row names first the Evolution that
 ## came first. A row whose Perk does not exist is left out.
+const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
 const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "press", "cannibal", "pounce", "crow_call", "crow_peck"]
 const TIDE_TEXT := "The whole Colony rears into a breaking wave. It carries the Crowd, and each kill under its breaking lip births a Pup. The more rats, the greater the wave. Surge throws it."
 const GREAT_CROW_TEXT := "The Murder gathers into one Great Crow wheeling over the Lead Rat. It grows with the dead until its wings black the page out. Surge sends it diving down the street, carrying the Crowd along its line."
@@ -51,9 +52,9 @@ static func form_of(key: String) -> String:
 static func forms() -> Array:
 	return PAIRS.keys().filter(func(key: String) -> bool: return not ":" in key)
 
-## The rows whose Perks exist. Every form is open in every Run.
+## The rows whose Perks exist and whose form is open in the Arsenal.
 static func rows(catalog: Dictionary) -> Array:
-	return PAIRS.keys().filter(func(key: String) -> bool: return catalog.has(PAIRS[key][0]) and catalog.has(PAIRS[key][1]))
+	return PAIRS.keys().filter(func(key: String) -> bool: return catalog.has(PAIRS[key][0]) and catalog.has(PAIRS[key][1]) and Arsenal.open(form_of(key)))
 
 ## The weapons whose last ingredient would wake an Abomination now.
 static func branches(catalog: Dictionary, held: Dictionary) -> Dictionary:
@@ -72,7 +73,8 @@ static func wakes(catalog: Dictionary, held: Dictionary) -> bool:
 static func _leads(key: String, catalog: Dictionary, held: Dictionary, order: Array) -> bool:
 	var a: String = PAIRS[key][0]
 	var b: String = PAIRS[key][1]
-	if not PAIRS.values().any(func(other: Array) -> bool: return other[0] == b and other[1] == a):
+	var open_rows: Array = rows(catalog)
+	if not open_rows.any(func(other: String) -> bool: return PAIRS[other][0] == b and PAIRS[other][1] == a):
 		return true
 	if catalog[a].awake(held) and catalog[b].awake(held):
 		return order.find(a) <= order.find(b)
