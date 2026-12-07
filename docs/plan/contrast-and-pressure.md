@@ -118,7 +118,7 @@ The order is readability first. Every step is filmed and checked before it merge
 | 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Done (2026-12-07): `clock` (Neon) and `angel` (Opus) merged. Handover: docs/work/modes/endless/church/ARCHANGEL_SEALED.md, with what is weak. |
 | 6 | Breeds | Opus draws, Neon or Opus codes | Part one done (2026-12-07): the per-rat Breed in the native Colony (ADR 0009), four Perks, their cuts, numbers tuned by bot runs (reeds merged; docs/work/modes/endless/breeds/HANDOVER.md). Part two: the four Evolutions (Decision 11), lane `evolutions`. |
 | 7 | Nest conveniences | Neon, Opus icons | Done (2026-12-07): `conveniences` (Neon) merged, eleven upgrades on stand-in icons (docs/work/modes/endless/nest2/CONVENIENCES.md). Opus still draws their icons, the picker's Lock mark and the Nest ground's re-cut. |
-| 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. |
+| 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. The town's end boss, the sealed Reliquary, is built and tuned behind `--church=reliquary_end` (docs/work/modes/endless/church/RELIQUARY_END.md); it replaces the Archangel at the town's end when the Areas land. |
 
 ## Still open (grill when the step comes)
 - Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5); every end boss's fight is in Decisions 14 and 15.
