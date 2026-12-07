@@ -38,7 +38,7 @@ These were open when the pipeline was set up (2026-12-06); each is saved in the 
 
 - **Installation > General**: a launch option, executable `Plaag.exe`, operating system Windows, type "Launch (Default)".
 - **Installation > Redistributables**: "no redistributables are needed". The Godot template links only system DLLs and the Colony library links the C runtime statically.
-- **SteamPipe > Builds**: a branch named `beta`, the script's default target. Steamworks offers "Create new app branch" only once the app has a build, so the first upload runs with `-NoSetLive`; then create `beta` and release normally. Give it a password if testers outside the team should not opt in by themselves.
+- **SteamPipe > Builds**: a branch named `beta`, the script's default target. Steamworks offers "Create new app branch" only once a build is live on `default`, so the first upload runs with `-NoSetLive`, a person sets that build live on `default` (before release that reaches only the developer comp package and any handed-out keys), then creates `beta` and releases normally. Give `beta` a password if testers outside the team should not opt in by themselves. Setting a build live asks for confirmation in a browser dialog, so it is done in an ordinary browser.
 - **Publish**: Steamworks settings (launch options, depots, branches) reach the Steam client only once they are published on the Publish tab. Publishing settings does not release the game.
 
 ## Releasing
