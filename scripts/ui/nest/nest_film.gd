@@ -12,7 +12,13 @@ extends Node
 const NEST := "res://scenes/nest.tscn"
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
-const PART := {"max_health": 2, "move_speed": 1, "armour": 1, "magnet": 2, "growth": 1, "area": 1, "might": 2, "reroll": 1, "skip": 1, "curse": 1}
+const PART := {
+	"max_health": 2, "unlock_burrow": 1, "move_speed": 1, "unlock_rooftop": 1, "armour": 1,
+	"magnet": 2, "unlock_bloaters": 1, "growth": 1,
+	"might": 2, "unlock_tally": 1, "area": 1, "unlock_knot": 1,
+	"reroll": 1, "wide_hand": 1,
+	"unlock_danse": 1, "curse": 1,
+}
 
 var game: Node
 var mode := "nest"

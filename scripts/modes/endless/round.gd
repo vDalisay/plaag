@@ -21,6 +21,7 @@ const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", 
 ## The open yard a Landmark, an Altar or a Bonfire stands in (rites.gd).
 const YARD := "rite"
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
 const Effects := preload("res://scripts/modes/endless/effects.gd")
 var effects := Effects.new()
 var figure: Node3D             # the Lead Rat as drawn; none headless
@@ -61,7 +62,9 @@ const RIPE := 10               # Blight levels until it is fully grown
 const PICKS := 3                # at most in one hand
 const CARDS := 5
 const HAND_GAP := 36.0
+const HAND_BEAT := 0.35          # short beat between back-to-back banked hands
 const CHOICE_GAP := 20.0
+var _banked_chain := false
 var current_offer := ""
 ## What the hand belongs to besides its reason: a family, or a worn Perk.
 var offer_about := ""
@@ -119,11 +122,16 @@ func _enter_tree() -> void:
 			Run.save_path = slot
 			Run.reset()
 		Nest.probe_ranks(OS.get_cmdline_user_args())
+		Arsenal.probe_mode(OS.get_cmdline_user_args())
 	Nest.migrate()
 
 ## A rank bought in the Nest (nest_upgrades.gd).
 func rank_of(id: String) -> int:
 	return Nest.rank(id)
+
+## How many Perks one banked hand grants: 1 by default, up to PICKS (3) with Grasp.
+func picks_per_hand() -> int:
+	return mini(PICKS, 1 + rank_of("grasp"))
 
 func configure_town() -> void:
 	district_def = district_def.duplicate()
@@ -326,13 +334,14 @@ func _process(delta: float) -> void:
 		hand_picks = 1
 		_offer()
 	elif banked and director.elapsed >= next_hand:
-		hand_picks = mini(banked, PICKS) if hands else 1
+		hand_picks = mini(banked, picks_per_hand())
 		banked -= hand_picks
 		meter.banked = banked
 		current_offer = "Blight %d" % (level - banked)
 		offer_about = ""
 		hands += 1
-		next_hand = director.elapsed + HAND_GAP
+		_banked_chain = banked > 0
+		next_hand = director.elapsed + (HAND_BEAT if _banked_chain else HAND_GAP)
 		_offer()
 
 ## Credit collected Blight (scaled by the Nest's Growth and Curse, and Ink, doubled
@@ -414,7 +423,7 @@ func offer_weight(perk: PerkDef) -> float:
 			kin += int(held != perk.id and perks[held].archetype == perk.archetype)
 		weight *= 1.0 + KIN * mini(KIN_MOST, kin)
 	# The recipe it is nearest to finishing counts (a Perk may be half of several).
-	var recipe := PerkDef.recipe_in(recipes, perk.id, stacks)
+	var recipe := _open_recipe(perk.id)
 	if recipe and not recipe.awake(stacks):
 		if stacks.has(recipe.other_half(perk.id)):
 			weight *= lerpf(PARTNER.x, PARTNER.y, maturity)
@@ -511,8 +520,20 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 ## No Abomination is dealt before this second. The street has to matter first.
 var earliest := 150.0
 
+## The recipe of `perk_id` to score, ignoring recipes whose other half is locked.
+func _open_recipe(perk_id: String) -> PerkDef:
+	var allowed: Array = []
+	for r: PerkDef in PerkDef.recipes_in(recipes, perk_id):
+		if Arsenal.open(r.id) and Arsenal.open(r.partner):
+			allowed.append(r)
+	if allowed.is_empty():
+		return null
+	return PerkDef.recipe_in({perk_id: allowed}, perk_id, stacks)
+
 ## Whether a hand could hold it now, whatever its rarity.
 func open_perk(perk: PerkDef) -> bool:
+	if not Arsenal.open(perk.id):
+		return false
 	if burnt.has(perk.id) or perk.max_stacks > 0 and int(stacks.get(perk.id, 0)) >= perk.max_stacks:
 		return false
 	if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
@@ -591,7 +612,7 @@ func deal() -> Array:
 
 
 func _offer() -> void:
-	choice_after = director.elapsed + CHOICE_GAP
+	choice_after = director.elapsed + (HAND_BEAT if _banked_chain and current_offer.begins_with("Blight") else CHOICE_GAP)
 	# Banish burns ordinary Perks only; a rite's own hand and the Movement hand keep theirs.
 	picker.burns = 0 if rites.owns(current_offer) else banishes
 	picker.can_lock = not rites.owns(current_offer) and rank_of("lock") > 0 and current_offer.begins_with("Blight")
@@ -642,6 +663,12 @@ func _chosen(id: String, from_hand := false) -> void:
 		if id == locked_perk:
 			locked_perk = ""
 		grant_perk(id)
+	if from_hand and _banked_chain and current_offer.begins_with("Blight"):
+		if banked > 0 and is_finite(next_hand):
+			next_hand = director.elapsed + HAND_BEAT
+			choice_after = director.elapsed + HAND_BEAT
+		else:
+			_banked_chain = false
 
 func grant_trophy(id: String, from_boss := false) -> void:
 	if not perks.has(id) or not open_perk(perks[id]):

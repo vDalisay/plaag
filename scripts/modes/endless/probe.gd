@@ -589,7 +589,7 @@ func _share(recipe: PerkDef, held: Dictionary) -> float:
 
 ## The card that brings the furthest recipe on, a street weapon's before another's.
 func _follow_score(card: PerkDef) -> int:
-	var recipe := PerkDef.recipe_in(game.recipes, card.id, game.stacks)
+	var recipe: PerkDef = game._open_recipe(card.id)
 	if recipe and not recipe.awake(game.stacks) and int(game.stacks.get(card.id, 0)) < maxi(1, card.max_stacks if card.id == recipe.id else 1):
 		var weapon: bool = recipe.id in game.Abominations.WEAPONS
 		return (40 if weapon else 12) + roundi(50.0 * _share(recipe, game.stacks)) - (8 if weapon and card.id != recipe.id and not game.stacks.has(recipe.id) else 0)
@@ -1437,7 +1437,8 @@ func finish() -> void:
 		"seconds": game.director.elapsed,
 		"walk_seconds": game.director.elapsed - 1.0 if straight_walk else 0.0,
 		"distance": game.distance,
-		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "levels": game.level_times,
+		"slow": slow.slice(0, 40), "hands": game.hands, "banked": game.banked, "picks_per_hand": game.picks_per_hand(),
+		"arsenal_all": game.Arsenal.all_open, "arsenal_open": game.Arsenal.open_count(), "levels": game.level_times,
 		"motes": {"dropped": game.motes.dropped_count, "collected": game.motes.collected_count, "by_lead": game.motes.collected_by_lead, "by_colony": game.motes.collected_by_colony, "expired": game.motes.expired_count, "merged": game.motes.merged_count},
 		"finds": game.finds.summary(),
 		"vigilance": snappedf(game.director.vigilance, 0.01), "year": RoundDirector.year_of(game.director.step),

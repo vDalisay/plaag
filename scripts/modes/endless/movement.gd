@@ -10,6 +10,7 @@ const MOVES := {
 	"leap": ["Pack Leap", "Leap forward with the front rank.", 0.58, 6.0],
 }
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
 const PRINT := {"scurry": "move_scurry", "burrow": "move_burrow", "rooftop": "move_rooftop", "swing": "move_swing", "swap": "move_swap", "leap": "move_leap"}
 const Art := preload("res://scripts/modes/endless/movement_art.gd")
 const MASTERY := {
@@ -52,9 +53,9 @@ func setup(scene: Node) -> void:
 	_query.exclude = [lead.get_rid()]
 
 func offer() -> void:
-	var bag := MOVES.keys()
+	var bag: Array = MOVES.keys().filter(func(id: String) -> bool: return Arsenal.open(id))
 	var hand := []
-	for i in 3:
+	for i in mini(3, bag.size()):
 		var id: String = bag.pop_at(game.draft_dice.randi_range(0, bag.size() - 1))
 		var card := PerkDef.new()
 		card.id = id
