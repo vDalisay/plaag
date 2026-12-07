@@ -241,8 +241,11 @@ func step(delta: float) -> void:
 			if left <= 0.0:
 				_cast_done()
 		OPEN:
-			if left <= 0.0:
-				_rise()
+			if left <= 0.0 and not shrug.active:
+				if not begin_shrug(true, 1.25, func() -> void:
+					if not over and state == OPEN:
+						_rise()):
+					_rise()
 		SHIFT:
 			if left <= 0.0:
 				_rest(0.6)
@@ -1346,6 +1349,7 @@ func _zone_round(here: Vector3) -> void:
 
 
 func hush() -> void:
+	shrug.cancel()
 	for b in blows:
 		for p: Light.Patch in b.patches:
 			p.close()
@@ -1400,8 +1404,6 @@ func _open(time: float) -> void:
 
 
 func _rise() -> void:
-	# It throws them off, and they live.
-	colony.knockback_rats_in_circle(base_at, 5.0, 10.0, false, 0.0)
 	for k in 14:
 		church.bits.spear(base_at + Vector3(0, 0.4, 0), TAU * k / 14, 5.5, 0.3)
 	shake(0.4)
@@ -1409,7 +1411,7 @@ func _rise() -> void:
 
 
 func raid_open() -> bool:
-	return state == OPEN
+	return state == OPEN and not shrug.active
 
 
 func raid_meter() -> InfectionComponent:

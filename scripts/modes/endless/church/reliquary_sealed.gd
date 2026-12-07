@@ -119,6 +119,7 @@ var _flare_left := 2.6
 var _down := false
 var _lie := 1.0
 var _active_arms: Blow
+var _ward1_shrugged := false
 
 
 func begin() -> void:
@@ -161,7 +162,7 @@ func carried() -> int:
 
 # ------------------------------------------------------------------ boss bar & Ward hooks
 func raid_open() -> bool:
-	return state == WARD1_EXHAUSTED
+	return state == WARD1_EXHAUSTED and not shrug.active
 
 
 func raid_pose(warded: bool) -> void:
@@ -395,6 +396,7 @@ func _enter_ward1_exhausted() -> void:
 	hush()
 	state = WARD1_EXHAUSTED
 	left = WARD1_EXHAUSTED_TIME
+	_ward1_shrugged = false
 	_lie = signf(tilt.y) if absf(tilt.y) > 0.05 else 1.0
 	raid.exhausted = WARD1_EXHAUSTED_TIME
 	raid.tune(true)
@@ -410,6 +412,11 @@ func _step_ward1_exhausted(delta: float) -> void:
 	raid.exhausted = maxf(0.0, raid.exhausted - delta)
 	raid.tune(true)
 	if left <= 0.0:
+		if not _ward1_shrugged and not shrug.active:
+			_ward1_shrugged = true
+			begin_shrug(true, -1.0)
+		if shrug.active:
+			return
 		# Still open to be bitten if the player hung back; seal candles keep gentle pressure.
 		_ray_left -= delta
 		if _ray_left <= 0.0:

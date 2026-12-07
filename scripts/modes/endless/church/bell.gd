@@ -79,7 +79,7 @@ func begin() -> void:
 
 
 func raid_open() -> bool:
-	return state == HANGING
+	return state == HANGING and not shrug.active
 
 
 func raid_meter() -> InfectionComponent:
@@ -144,9 +144,13 @@ func step(delta: float) -> void:
 		HANGING:
 			var since := HANGS + (0.5 if tolls % 3 == 0 else 0.0) - left
 			swing = -cos(since * 5.0) * 0.94 * exp(-maxf(since, 0.0) * 0.82)
-			if left <= 0.0:
-				state = ROLL
-				left = 2.4 / haste()
+			if left <= 0.0 and not shrug.active:
+				if not begin_shrug(false, -1.0, func() -> void:
+					if not over and state == HANGING:
+						state = ROLL
+						left = 2.4 / haste()):
+					state = ROLL
+					left = 2.4 / haste()
 		CLIMBING:
 			swing = lerpf(swing, 0.0, 0.05)
 			if left <= 0.0:
@@ -298,6 +302,7 @@ func bait() -> Vector3:
 func lost(s: Soul) -> void:
 	if s != ringer or over:
 		return
+	shrug.cancel()
 	if preview:
 		preview.close()
 		preview = null
@@ -320,6 +325,7 @@ func lost(s: Soul) -> void:
 
 
 func hush() -> void:
+	shrug.cancel()
 	if preview2:
 		preview2.close()
 		preview2 = null

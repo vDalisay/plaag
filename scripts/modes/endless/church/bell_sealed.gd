@@ -134,6 +134,7 @@ var _down := Vector3.ZERO
 var _down_dir := Vector3.RIGHT
 var _rolling := 0.0
 var _clanged := false
+var _ward1_shrugged := false
 
 
 func begin() -> void:
@@ -213,7 +214,7 @@ func _crew_alive() -> int:
 
 # ------------------------------------------------------------------ boss bar & Ward hooks
 func raid_open() -> bool:
-	return state == WARD1_EXHAUSTED
+	return state == WARD1_EXHAUSTED and not shrug.active
 
 
 func raid_pose(warded: bool) -> void:
@@ -416,11 +417,15 @@ func _step_ward1_hang(delta: float) -> void:
 	swing = -cos(_hang_elapsed * 5.0) * 0.94 * exp(-maxf(_hang_elapsed, 0.0) * 0.82)
 	if ringer_mark != null:
 		ringer_mark.put(_rope_spot(), Vector3.RIGHT, Vector2(RINGER_MARK_R, 0.20))
-	if left <= 0.0:
+	if left <= 0.0 and not shrug.active:
 		_set_soul_open(ringer, false)
 		_close_ringer_mark()
-		state = WARD1_ROLL
-		left = WARD1_ROLL_TIME / haste()
+		if not begin_shrug(true, -1.0, func() -> void:
+			if not over and state == WARD1_HANG:
+				state = WARD1_ROLL
+				left = WARD1_ROLL_TIME / haste()):
+			state = WARD1_ROLL
+			left = WARD1_ROLL_TIME / haste()
 
 
 func _step_ward1_climb(_delta: float) -> void:
@@ -440,6 +445,7 @@ func _enter_ward1_exhausted() -> void:
 	_close_ringer_mark()
 	state = WARD1_EXHAUSTED
 	left = WARD1_EXHAUSTED_TIME
+	_ward1_shrugged = false
 	swing = 0.0
 	raid.exhausted = WARD1_EXHAUSTED_TIME
 	raid.tune(true)
@@ -456,6 +462,11 @@ func _step_ward1_exhausted(delta: float) -> void:
 	raid.tune(true)
 	swing = lerpf(swing, 0.0, 0.06)
 	if left <= 0.0:
+		if not _ward1_shrugged and not shrug.active:
+			_ward1_shrugged = true
+			begin_shrug(true, -1.0)
+		if shrug.active:
+			return
 		# Still open to be bitten if the player hung back; the bell tolls gently on its own.
 		_idle_toll_left -= delta
 		if _idle_toll_left <= 0.0:
@@ -821,6 +832,7 @@ func lost(s: Soul) -> void:
 
 
 func _on_ward1_ringer_down(s: Soul) -> void:
+	shrug.cancel()
 	_close_ringer_mark()
 	s.global_position.y = 1.6
 	team_bitten += 1

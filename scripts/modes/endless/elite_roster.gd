@@ -18,6 +18,8 @@ func wearable(perk: PerkDef) -> bool:
 ## The old clock's Elite: one already in the street, out of the picture, or one
 ## from a street end, wears something.
 func promote() -> bool:
+	if rites.scene.boss_fight_on():
+		return false
 	var options: Array = rites.scene.shuffled(wearable)
 	if options.is_empty():
 		return false
@@ -46,6 +48,8 @@ func promote() -> bool:
 ## `anointed`: it carries a second kind's attack too and takes three times the
 ## Infection. Returns its Trophy, or null when no Perk fits or the street is full.
 func bring(at: Vector3, anointed := false) -> RefCounted:
+	if rites.scene.boss_fight_on():
+		return null
 	var options: Array = rites.scene.shuffled(wearable)
 	if options.is_empty() or rites.crowd.count() >= rites.crowd.CAP:
 		return null

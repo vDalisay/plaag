@@ -295,14 +295,15 @@ static func size(name: String) -> Vector2:
 
 
 ## Draws `text` (digits and +) with its cap top at `at`; returns the width drawn.
-static func number(ci: CanvasItem, text: String, at: Vector2, s := 1.0, modulate := Color.WHITE, fill := INK) -> float:
+static func number(ci: CanvasItem, text: String, at: Vector2, s := 1.0, modulate := Color.WHITE, fill := INK, rim := BONE) -> float:
 	var x := 0.0
+	var tag := "" if rim == BONE else ":" + rim
 	for ch in text:
 		if not GLYPHS.has(ch):
 			x += 10.0 * s
 			continue
 		var g: Array = GLYPHS[ch]
-		_blit(ci, "#%s%s" % [ch, fill], Vector2(g[0], 30), [[g[1], fill, 2.3]], at + Vector2(x, 0), s, modulate)
+		_blit(ci, "#%s%s%s" % [ch, fill, tag], Vector2(g[0], 30), [[g[1], fill, 2.3, rim]], at + Vector2(x, 0), s, modulate)
 		x += (g[0] + TRACKING) * s
 	return maxf(0.0, x - TRACKING * s)
 
@@ -328,14 +329,37 @@ static func number_width(text: String, s := 1.0) -> float:
 	return maxf(0.0, x - TRACKING) * s
 
 
+## Abbreviates a Colony count, always rounding down so it never shows more than
+## there are: <1000 exact; 1000..9999 one decimal dropping ".0" ("1K", "1.1K",
+## "9.9K"); 10000..999999 whole ("10K", "312K"); 1M+ the same way ("1M", "1.2M").
+@warning_ignore("integer_division")
+static func abbreviate_count(n: int) -> String:
+	if n < 1000:
+		return str(maxi(0, n))
+	if n < 10000:
+		var tenths := n / 100
+		var whole := tenths / 10
+		var frac := tenths % 10
+		return "%dK" % whole if frac == 0 else "%d.%dK" % [whole, frac]
+	if n < 1000000:
+		return "%dK" % (n / 1000)
+	if n < 10000000:
+		var tenths := n / 100000
+		var whole := tenths / 10
+		var frac := tenths % 10
+		return "%dM" % whole if frac == 0 else "%d.%dM" % [whole, frac]
+	return "%dM" % (n / 1000000)
+
+
 ## A one-off stamp (not cached): the caller keeps the texture.
 static func raster(box: Vector2, layers: Array, px: float) -> ImageTexture:
 	var svg := PackedStringArray()
 	svg.append('<svg xmlns="http://www.w3.org/2000/svg" width="%.3f" height="%.3f" viewBox="%.3f %.3f %.3f %.3f">' % [
 		box.x + PAD * 2, box.y + PAD * 2, -PAD, -PAD, box.x + PAD * 2, box.y + PAD * 2])
 	for l: Array in layers:
+		var rim: String = hex(l[3]) if l.size() > 3 else BONE
 		if float(l[2]) > 0.0:
-			svg.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%.3f" stroke-linejoin="round" fill-rule="evenodd"/>' % [l[0], BONE, BONE, float(l[2]) * 2.0])
+			svg.append('<path d="%s" fill="%s" stroke="%s" stroke-width="%.3f" stroke-linejoin="round" fill-rule="evenodd"/>' % [l[0], rim, rim, float(l[2]) * 2.0])
 		svg.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [l[0], hex(l[1])])
 	svg.append("</svg>")
 	var img := Image.new()
@@ -363,12 +387,13 @@ static func warm(ci: CanvasItem, name: String, s := 1.0) -> void:
 
 
 ## Pre-rasterises the digits/glyphs in `text` into `_cache` for `ci`'s current pixel scale.
-static func warm_number(ci: CanvasItem, text: String, s := 1.0, fill := INK) -> void:
+static func warm_number(ci: CanvasItem, text: String, s := 1.0, fill := INK, rim := BONE) -> void:
+	var tag := "" if rim == BONE else ":" + rim
 	for ch in text:
 		if not GLYPHS.has(ch):
 			continue
 		var g: Array = GLYPHS[ch]
-		_fetch(ci, "#%s%s" % [ch, fill], Vector2(g[0], 30), [[g[1], fill, 2.3]], s)
+		_fetch(ci, "#%s%s%s" % [ch, fill, tag], Vector2(g[0], 30), [[g[1], fill, 2.3, rim]], s)
 
 
 static func _fetch(ci: CanvasItem, key: String, box: Vector2, layers: Array, s: float) -> Texture2D:

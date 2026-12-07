@@ -8,6 +8,7 @@ const SealedFightScript := preload("res://scripts/modes/endless/church/sealed_fi
 const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
 const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
+const ShrugScript := preload("res://scripts/modes/endless/bosses/shrug.gd")
 
 var scene: Node
 var checks := 0
@@ -1088,6 +1089,213 @@ func check_bell_end() -> void:
 	lead.god_mode = was_god
 
 
+## Fights lane checks: boss-fight Elite/Journeyman gate, boss stun-end shrug,
+## Pounce gorge toggle, and Colony count abbreviation.
+func check_fights() -> void:
+	var colony: Colony = scene._colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = scene._rat
+	var vigil: Node = scene.vigil
+	var was_god: bool = lead.god_mode
+	var was_at: Vector3 = lead.position
+	var was_rites_paused: bool = scene.rites.paused
+	var was_vigil: float = scene.director.vigilance
+	var was_bank: float = vigil.bank
+	var was_chest: float = vigil.chest
+	var was_target: String = vigil.target
+	var was_last_elite: float = vigil._last_elite
+	var was_last_jm: float = vigil._last_journeyman
+	var was_next_hunt: float = scene._spawner._next_hunt
+	var was_leaps: bool = Settings.leaps_break_gorge
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.15)
+	# Clear any lingering boss from earlier checks so the gate starts clean.
+	for enc: Node in scene.church.active.values():
+		if is_instance_valid(enc):
+			enc.set("done", true)
+			enc.queue_free()
+	scene.church.active.clear()
+	for existing: Node in get_tree().get_nodes_in_group("exterminator"):
+		if is_instance_valid(existing):
+			existing.remove_from_group("exterminator")
+			existing.queue_free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(not scene.boss_fight_on(), "Fights: boss_fight_on is false with no boss active")
+
+	# A. No Elites or Journeymen while a boss fight is on.
+	var boss: Node3D = scene.call_hunter("catcher")
+	await get_tree().physics_frame
+	check(boss != null and scene.boss_fight_on(), "Fights: living real Exterminator turns boss_fight_on on")
+	scene.rites.paused = false
+	scene.director.vigilance = 10.0
+	vigil.bank = vigil.BANK_MOST
+	vigil.chest = vigil.CHEST_MOST
+	vigil.target = "journeyman"
+	vigil._last_elite = -INF
+	vigil._last_journeyman = -INF
+	scene._spawner._next_hunt = scene._spawner._elapsed + 120.0
+	var spawn_at: Vector3 = lead.position + Vector3(8.0, 0.0, 0.0)
+	check(vigil._due(10.0) == "" and not vigil._may("elite", 10.0) and not vigil._may("journeyman", 10.0)
+		and scene.rites.roster.bring(spawn_at, false) == null and not scene.rites.roster.promote()
+		and vigil.bring_journeyman(spawn_at, true, "catcher") == null,
+		"Fights: no Elite bought and no Journeyman sent while a boss fight is on")
+
+	# B. Boss stun ending warns, then throws rats out of the radius and sears at most its ceiling.
+	var boss_xy: Vector2 = colony.nav.resolve_xy(Vector2(lead.position.x, lead.position.z))
+	var boss_at := Vector3(boss_xy.x, 0.0, boss_xy.y)
+	var shrug_r: float = ShrugScript.radius_for(boss)
+	boss.global_position = boss_at
+	var safe_xy: Vector2 = colony.nav.resolve_xy(Vector2(boss_at.x + shrug_r + 3.5, boss_at.z))
+	lead.global_position = Vector3(safe_xy.x, lead.global_position.y, safe_xy.y)
+	var test_ids: Array[int] = []
+	for k in 60:
+		var a := TAU * float(k) / 60.0
+		var ring_d := 0.5 + 0.45 * float(k % 3)
+		var pxy: Vector2 = colony.nav.resolve_xy(Vector2(boss_at.x + cos(a) * ring_d, boss_at.z + sin(a) * ring_d))
+		var rid: int = sim.add_rat(false, Vector3(pxy.x, 0.0, pxy.y))
+		if rid >= 0:
+			test_ids.append(rid)
+	colony.settle()
+	var total_before: int = colony.adult_count + colony.pup_count
+	var ceiling: int = ShrugScript.max_seared(total_before)
+	var inside_before := 0
+	for id: int in test_ids:
+		if sim.has_rat(id):
+			var rp := sim.rat_position(id)
+			if Vector2(rp.x - boss_at.x, rp.z - boss_at.z).length() <= shrug_r:
+				inside_before += 1
+	boss.infection._set_value(0.0)
+	boss.has_arrived = true
+	boss.action = "exhausted"
+	boss.raid.active = false
+	boss.raid.engaged = true
+	boss.raid.exhausted = 0.08
+	var strikes_before: int = boss.raid.shrug.strikes
+	await wait_seconds(0.16)
+	check(boss.raid.shrug.active, "Fights: stun ending begins the shrug warning")
+	var waited_ms := 0
+	var t0 := Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.raid.shrug.strikes == strikes_before and waited_ms < 2000:
+		await get_tree().physics_frame
+		waited_ms = Time.get_ticks_msec() - t0
+	var seared: int = boss.raid.shrug.last_seared
+	var thrown: int = boss.raid.shrug.last_thrown
+	ceiling = boss.raid.shrug.last_ceiling
+	var whole: int = sim.rat_count() + seared
+	await wait_seconds(0.45)
+	var inside_after := 0
+	var outside_after := 0
+	for id: int in test_ids:
+		if sim.has_rat(id):
+			var rp := sim.rat_position(id)
+			if Vector2(rp.x - boss_at.x, rp.z - boss_at.z).length() <= shrug_r:
+				inside_after += 1
+			else:
+				outside_after += 1
+	check(boss.raid.shrug.strikes == strikes_before + 1 and thrown > 0 and seared <= ceiling
+		and ceiling <= ShrugScript.max_seared(whole) and ceiling >= ShrugScript.max_seared(total_before) - 1
+		and outside_after > 0 and inside_after < inside_before,
+		"Fights: stun-end shrug throws rats out and respects ceiling (strikes=%d, thrown=%d, seared=%d/%d of %d, inside=%d->%d, outside=%d)" % [
+			boss.raid.shrug.strikes, thrown, seared, ceiling, whole, inside_before, inside_after, outside_after])
+	for id: int in test_ids:
+		if sim.has_rat(id):
+			sim.kill_rat(id)
+	colony.settle()
+
+	# A (continued). Once the boss fight ends, Elites and Journeymen can spawn again.
+	boss.raid.cancel_shrug()
+	boss.is_beaten = true
+	boss.remove_from_group("exterminator")
+	boss.queue_free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var elite_after: RefCounted = scene.rites.roster.bring(spawn_at, false)
+	var jm_after: Node3D = vigil.bring_journeyman(spawn_at + Vector3(2.0, 0.0, 0.0), true, "catcher")
+	check(not scene.boss_fight_on() and elite_after != null and jm_after != null,
+		"Fights: Elites and Journeymen spawn again once the boss fight ends (fight=%s, church=%s, hunters=%d, elite=%s, journeyman=%s)" % [
+			scene.boss_fight_on(), scene.church.active.keys(), get_tree().get_node_count_in_group("exterminator"), elite_after != null, jm_after != null])
+	if elite_after != null:
+		if elite_after.person != null and is_instance_valid(elite_after.person):
+			scene.crowd.leave(elite_after.person)
+		scene.rites.trophies.erase(elite_after)
+	if jm_after != null and is_instance_valid(jm_after):
+		jm_after.remove_from_group("exterminator")
+		jm_after.queue_free()
+	await get_tree().physics_frame
+
+	# C. Glutton Pounce skips while gorging with setting off, and fires with setting on.
+	if scene.effects.amount("pounce") <= 0.0:
+		scene._chosen("pounce")
+	var called := []
+	var target_at := lead.position + Vector3(4.0, 0.0, 0.0)
+	_market(target_at, called)
+	scene.effects.arms.tests = 0
+	scene.effects.arms.place(called)
+	var glutton: RefCounted = lead.glutton
+	lead.wish = Vector3.ZERO
+	lead.is_feeding = true
+	lead._gorged_left = 0.7
+	Settings.leaps_break_gorge = false
+	glutton.move = ""
+	glutton.drawing = -1
+	glutton._next = 0
+	glutton._choose()
+	var move_when_off: String = glutton.move
+	Settings.leaps_break_gorge = true
+	glutton.move = ""
+	glutton.drawing = -1
+	glutton._next = 0
+	scene.effects.arms.tests = 0
+	scene.effects.arms.place(called)
+	glutton._choose()
+	var move_when_on: String = glutton.move
+	check(move_when_off != "pounce" and move_when_on == "pounce",
+		"Fights: Pounce skips while gorging with setting off and fires with it on (off=%s, on=%s)" % [move_when_off, move_when_on])
+	glutton.move = ""
+	glutton.drawing = -1
+	lead.is_feeding = false
+	lead._gorged_left = 0.0
+	for p: Variant in called:
+		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
+			scene.crowd.leave(p)
+
+	# D. Abbreviated Colony count strings.
+	var count_cases := [
+		[999, "999"],
+		[1000, "1K"],
+		[1049, "1K"],
+		[1100, "1.1K"],
+		[9999, "9.9K"],
+		[10000, "10K"],
+		[1200000, "1.2M"],
+	]
+	var counts_ok := true
+	var bad_cases: Array[String] = []
+	for pair: Array in count_cases:
+		var got := Woodcut.abbreviate_count(int(pair[0]))
+		if got != String(pair[1]):
+			counts_ok = false
+			bad_cases.append("%d->%s!=%s" % [int(pair[0]), got, String(pair[1])])
+	check(counts_ok, "Fights: abbreviated count strings match (%s)" % ", ".join(bad_cases))
+
+	Settings.leaps_break_gorge = was_leaps
+	scene._spawner._next_hunt = was_next_hunt
+	vigil._last_elite = was_last_elite
+	vigil._last_journeyman = was_last_jm
+	vigil.target = was_target
+	vigil.chest = was_chest
+	vigil.bank = was_bank
+	scene.director.vigilance = was_vigil
+	scene.rites.paused = was_rites_paused
+	lead.position = was_at
+	lead.god_mode = was_god
+	await wait_seconds(0.2)
+
+
 ## The Breeds (breeds.gd, docs/adr/0009): a Breed's Perk shifts births its way,
 ## the sim rolls births to the shares, a Sewer Brute takes several blows, and each
 ## Breed does its one thing in the street.
@@ -1813,6 +2021,7 @@ func exercise() -> void:
 	await check_reliquary_end()
 	await check_evolutions()
 	await check_bell_end()
+	await check_fights()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":

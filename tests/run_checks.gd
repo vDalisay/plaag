@@ -31,6 +31,7 @@ func _run() -> void:
 	await check_palette()
 	await check_ui_bits()
 	check_nest()
+	check_count_abbreviation()
 	print("CHECKS_QUICK checks=%d failures=%d elapsed_ms=%d" % [checks, failures, Time.get_ticks_msec() - started])
 	quit(failures)
 
@@ -429,6 +430,50 @@ func check_nest() -> void:
 		and NEST_SCRIPT.chosen_lean() == "Carrion", "probe_ranks parses convenience ranks and --nest-lean=")
 	NEST_SCRIPT.probe_ranks(PackedStringArray())
 	check(NEST_SCRIPT.ranks_bought() == 0 and NEST_SCRIPT.chosen_lean() == "", "empty probe_ranks clears forced ranks and lean")
+
+
+func check_count_abbreviation() -> void:
+	var cases := [
+		[0, "0"],
+		[1, "1"],
+		[999, "999"],
+		[1000, "1K"],
+		[1049, "1K"],
+		[1099, "1K"],
+		[1100, "1.1K"],
+		[9999, "9.9K"],
+		[10000, "10K"],
+		[312999, "312K"],
+		[999999, "999K"],
+		[1000000, "1M"],
+		[1099999, "1M"],
+		[1200000, "1.2M"],
+		[9999999, "9.9M"],
+		[10000000, "10M"],
+	]
+	for pair: Array in cases:
+		var n := int(pair[0])
+		var want := String(pair[1])
+		var got := Woodcut.abbreviate_count(n)
+		check(got == want, "abbreviate_count(%d) == %s (got %s)" % [n, want, got])
+	var tmp_path := "user://plaag_fights_settings_%d.cfg" % OS.get_process_id()
+	var s: Node = SETTINGS_SCRIPT.new()
+	s.set("save_path", tmp_path)
+	check(bool(s.get("leaps_break_gorge")) == false and bool(s.get("lead_count")) == true,
+		"Settings defaults: leaps_break_gorge=false, lead_count=true")
+	s.set("leaps_break_gorge", true)
+	s.set("lead_count", false)
+	s.call("save_settings")
+	var s2: Node = SETTINGS_SCRIPT.new()
+	s2.set("save_path", tmp_path)
+	s2.call("load_settings")
+	check(bool(s2.get("leaps_break_gorge")) == true and bool(s2.get("lead_count")) == false,
+		"Settings round-trips leaps_break_gorge and lead_count")
+	s.free()
+	s2.free()
+	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
+	if FileAccess.file_exists(abs_tmp):
+		DirAccess.remove_absolute(abs_tmp)
 
 
 func check(condition: bool, label: String) -> void:

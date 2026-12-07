@@ -647,6 +647,7 @@ func burns(p: Vector3) -> bool:
 
 
 func hush() -> void:
+	shrug.cancel()
 	for b in blows:
 		for p: Light.Patch in b.patches:
 			p.close()

@@ -8,6 +8,7 @@ signal fallen
 const Impact := preload("res://scripts/game/impact.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
+const Shrug := preload("res://scripts/modes/endless/bosses/shrug.gd")
 const SIZE := 1.35
 const LEAN := 0.42
 const FAR := 44.0               # it is not outrun: it comes round another street
@@ -56,6 +57,7 @@ class Soul extends Node3D:
 
 
 var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
+var shrug := Shrug.new()
 var church: Node
 var game: Node
 var crowd: Node
@@ -136,7 +138,14 @@ func burns(_p: Vector3) -> bool:
 
 ## What it has warned of and not done yet comes to nothing.
 func hush() -> void:
-	pass
+	shrug.cancel()
+
+
+func begin_shrug(is_sealed := false, size_scale := -1.0, on_done := Callable()) -> bool:
+	if over:
+		return false
+	shrug.start(game, self, self, is_sealed, size_scale, on_done)
+	return shrug.active
 
 
 func lost(_s: Soul) -> void:
@@ -156,6 +165,8 @@ func tick(delta: float) -> void:
 			souls[i].queue_free()
 			souls.remove_at(i)
 	if over or not raid.tick(delta):
+		if not over:
+			shrug.tick(delta)
 		step(delta)
 		if not over:
 			raid.tune(raid_open())
@@ -413,6 +424,8 @@ func fall() -> void:
 	if over:
 		return
 	over = true
+	shrug.cancel()
+	raid.cancel_shrug()
 	clock = 0.0
 	for s in living():
 		s.remove_from_group("townsfolk")
@@ -432,4 +445,6 @@ func scatter(delta: float, from: Vector3, since: float) -> void:
 
 
 func _exit_tree() -> void:
+	shrug.cancel()
+	raid.cancel_shrug()
 	hush()
