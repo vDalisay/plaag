@@ -21,8 +21,12 @@ const RINGERS := 3              # that ever climb up, at most
 const TEAM := [Vector3(1.1, 0, 4.5), Vector3(-1.1, 0, 4.5), Vector3(0.45, 0, 5.9), Vector3(-0.45, 0, 5.9)]
 const RINGER_AT := Vector3(0, 1.2, -1.55)
 const ROLL_TIME := 3.4
+const LEAD_DAMAGE := 1.25       # usual toll hit on the Lead Rat
+const GREAT_THICK := 1.35       # half-thickness of the screen-wide toll ring
+const GREAT_SPEED := 16.0       # m/s outward speed of the great toll
+const GREAT_GAP_HALF := 0.44    # half-angle (rad) of the dodge gap
 
-enum { ROLL, WINDING, HANGING, CLIMBING }
+enum { ROLL, WINDING, HANGING, CLIMBING, GREAT }
 
 
 class Ring extends RefCounted:
@@ -58,6 +62,13 @@ var swing := 0.0                # angle of the bell
 var rolled := 0.0
 var preview: Light.Patch
 var preview2: Light.Patch
+var _great_preview: Light.Patch
+var _great_charge: Light.Patch
+var _great_ring: Light.Patch
+var _great_at := Vector3.ZERO
+var _great_r := 0.0
+var _great_prev_r := 0.0
+var _great_gaps: Array = []
 var _fell := 0.0
 var _split := false
 var _down := Vector3.ZERO
@@ -76,6 +87,7 @@ func begin() -> void:
 		var at := Vector3(2.9 if k % 2 else -2.9, 0, 0.6 - 2.4 * (k / 2))
 		var s := add_soul("censer" if pilgrimage == 0 else "pike", 40.0, "cowl" if pilgrimage == 0 else "cone", _out(at))
 		s.post = at
+	init_great_blow(LEAD_DAMAGE)
 
 
 func raid_open() -> bool:
@@ -125,7 +137,9 @@ func step(delta: float) -> void:
 				position += dir * pace * push * delta
 				rolled += pace * push * delta
 			swing = lerpf(swing, 0.10 * sin(clock * 4.0) * minf(1.0, pace), 0.1)
-			if left <= 0.0 and (off.length() < NEAR or team == 0 and off.length() < REACH):
+			if great != null and great.ready():
+				_begin_great()
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and (off.length() < NEAR or team == 0 and off.length() < REACH):
 				_wind()
 		WINDING:
 			var t := 1.0 - left / (WIND / haste())
@@ -156,6 +170,8 @@ func step(delta: float) -> void:
 			if left <= 0.0:
 				state = ROLL
 				left = 1.2
+		GREAT:
+			_step_great(delta)
 	if _second >= 0.0:
 		_second -= delta
 		preview2.warn(1.0 - _second / COUNTER_WAIT)
@@ -225,6 +241,142 @@ func _preview_zones(when: float) -> void:
 			danger(position + Vector3(cos(a), 0, sin(a)) * 7.5, 1.6, when)
 
 
+func _begin_great() -> void:
+	if great == null or not great.begin_charge(position, 0.0):
+		return
+	state = GREAT
+	_great_at = Vector3(position.x, 0.0, position.z)
+	var off := to_lead()
+	var mine := atan2(off.z, off.x)
+	var half := GREAT_GAP_HALF / (1.0 + 0.06 * pilgrimage)
+	var turn := dice.randf_range(0.55, 0.85) * (1.0 if dice.randf() < 0.5 else -1.0)
+	_great_gaps = [Vector4(wrapf(mine + turn, -PI, PI), half, 0.0, 0.0)]
+	_keep_gap_reachable(_great_gaps, GreatBlow.CHARGE_TIME)
+	_great_preview = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0), 4)
+	_great_preview.gaps(_great_gaps.size(), _great_gaps)
+	_great_preview.warn(0.0)
+	_great_charge = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(2.4, 0.25), 4)
+	_great_charge.gaps(_great_gaps.size(), _great_gaps)
+	_great_charge.warn(0.0)
+
+
+func _step_great(delta: float) -> void:
+	if great == null:
+		_end_great()
+		return
+	var ev: String = great.advance(delta)
+	if ev == "aborted":
+		_end_great()
+		return
+	if ev == "strike":
+		if _great_preview:
+			_great_preview.close()
+			_great_preview = null
+		if _great_charge:
+			_great_charge.close()
+			_great_charge = null
+		_great_at = Vector3(position.x, 0.0, position.z)
+		_great_r = 1.5
+		_great_prev_r = 1.5
+		_great_ring = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(_great_r, GREAT_THICK), 4)
+		_great_ring.gaps(_great_gaps.size(), _great_gaps)
+		_great_ring.burn()
+		swing = 0.95
+		for k in 12:
+			church.bits.spear(position + Vector3(0.0, 3.2, -1.6), TAU * float(k) / 12.0, 4.6, 0.30)
+		great.sear_step(delta, _great_ring_inside, 0.0, 1.5, _great_at)
+		bless(_great_ring_inside, 30.0, 12)
+		return
+	if great.charging():
+		var u := great.charge_progress()
+		swing = -0.95 * smoothstep(0.0, 0.85, u)
+		_great_at = Vector3(position.x, 0.0, position.z)
+		if _great_preview:
+			_great_preview.put(_great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0))
+			_great_preview.warn(u)
+		if _great_charge:
+			_great_charge.put(_great_at, Vector3.RIGHT, Vector2(2.4 + 0.8 * u, 0.25 + 1.15 * u))
+			_great_charge.warn(u)
+		_great_preview_zones(maxf(0.05, great.charge_left()))
+	elif great.striking():
+		swing = -cos(great.elapsed * 5.0) * 0.95 * exp(-great.elapsed * 0.75)
+		_great_prev_r = _great_r
+		_great_r += GREAT_SPEED * delta
+		if _great_ring:
+			_great_ring.put(_great_at, Vector3.RIGHT, Vector2(_great_r, GREAT_THICK))
+		great.sear_step(delta, _great_ring_inside, 0.0, 1.5, _great_at)
+		bless(_great_ring_inside, 30.0, 12)
+		for k in 12:
+			var a := TAU * float(k) / 12.0 + 0.2
+			var free := false
+			for g: Vector4 in _great_gaps:
+				free = free or absf(angle_difference(g.x, a)) < g.y + 0.08
+			if not free:
+				danger(_great_at + Vector3(cos(a), 0.0, sin(a)) * (_great_r + 1.4), 1.6, 0.15)
+		if _great_r > great.reach:
+			if _great_ring:
+				_great_ring.close()
+				_great_ring = null
+			great.finish()
+			state = HANGING
+			left = HANGS
+
+
+func _end_great() -> void:
+	if _great_preview:
+		_great_preview.close()
+		_great_preview = null
+	if _great_charge:
+		_great_charge.close()
+		_great_charge = null
+	if _great_ring:
+		_great_ring.close()
+		_great_ring = null
+	if great != null and great.active():
+		great.cancel()
+	if state == GREAT:
+		state = ROLL
+		left = 2.0 / haste()
+
+
+func _great_preview_zones(when: float) -> void:
+	for k in 24:
+		var a := TAU * float(k) / 24.0
+		var free := false
+		for g: Vector4 in _great_gaps:
+			free = free or absf(angle_difference(g.x, a)) < g.y + 0.12
+		if not free:
+			danger(_great_at + Vector3(cos(a), 0.0, sin(a)) * 8.0, 1.8, when)
+
+
+func _great_ring_inside(p: Vector3) -> bool:
+	var x := p.x - _great_at.x
+	var z := p.z - _great_at.z
+	var dist := sqrt(x * x + z * z)
+	if dist < _great_prev_r - GREAT_THICK or dist > _great_r + GREAT_THICK:
+		return false
+	var a := atan2(z, x)
+	for g: Vector4 in _great_gaps:
+		if absf(angle_difference(g.x, a)) < g.y:
+			return false
+	return true
+
+
+func great_contains(p: Vector3) -> bool:
+	if great == null or not great.active():
+		return false
+	var x := p.x - _great_at.x
+	var z := p.z - _great_at.z
+	var dist := sqrt(x * x + z * z)
+	if dist < 1.5 or dist > great.reach:
+		return false
+	var a := atan2(z, x)
+	for g: Vector4 in _great_gaps:
+		if absf(angle_difference(g.x, a)) < g.y:
+			return false
+	return true
+
+
 func _toll(open: Array) -> void:
 	if preview:
 		preview.close()
@@ -256,7 +408,7 @@ func _step_rings(delta: float) -> void:
 				return distance >= ring.felled_to and distance <= outer and not ring.gaps.any(func(g: Vector4): return absf(angle_difference(atan2(off.z, off.x), g.x)) < g.y))
 			ring.felled_to = outer
 		ring.patch.put(ring.at, Vector3.RIGHT, Vector2(ring.r, THICK))
-		ring.quota -= sear(ring.inside, ceili(minf(ring.quota, 1.0 + ring.quota * 0.14)), 0.0 if ring.hit else 1.25, 0.6)
+		ring.quota -= sear(ring.inside, ceili(minf(ring.quota, 1.0 + ring.quota * 0.14)), 0.0 if ring.hit else LEAD_DAMAGE, 0.6)
 		if not ring.hit and ring.inside(lead.global_position):
 			ring.hit = true
 			lead.knockback(ring.at, 1.2)
@@ -270,6 +422,8 @@ func _step_rings(delta: float) -> void:
 
 
 func burns(p: Vector3) -> bool:
+	if state == GREAT and great != null and great.striking() and _great_ring_inside(p):
+		return true
 	for ring in rings:
 		if ring.inside(p):
 			return true
@@ -278,6 +432,11 @@ func burns(p: Vector3) -> bool:
 
 func bait() -> Vector3:
 	var off := lead.global_position - position
+	if state == GREAT and great != null and great.active() and not _great_gaps.is_empty():
+		var mine := atan2(off.z, off.x)
+		var g: Vector4 = _great_gaps[0]
+		if absf(angle_difference(g.x, mine)) > 0.12:
+			return _great_at + Vector3(cos(g.x), 0.0, sin(g.x)) * clampf(off.length(), 4.5, 7.5)
 	if state == WINDING or not rings.is_empty():
 		var mine := atan2(off.z, off.x)
 		var which: Array = gaps
@@ -306,6 +465,17 @@ func lost(s: Soul) -> void:
 	if preview:
 		preview.close()
 		preview = null
+	if _great_preview:
+		_great_preview.close()
+		_great_preview = null
+	if _great_charge:
+		_great_charge.close()
+		_great_charge = null
+	if _great_ring:
+		_great_ring.close()
+		_great_ring = null
+	if great != null and great.active():
+		great.cancel()
 	s.global_position.y = 1.6
 	var next := nearest(position, "pull")
 	if raid.phase == 2 or next == null or climbed >= RINGERS:
@@ -325,7 +495,16 @@ func lost(s: Soul) -> void:
 
 
 func hush() -> void:
-	shrug.cancel()
+	super.hush()
+	if _great_preview:
+		_great_preview.close()
+		_great_preview = null
+	if _great_charge:
+		_great_charge.close()
+		_great_charge = null
+	if _great_ring:
+		_great_ring.close()
+		_great_ring = null
 	if preview2:
 		preview2.close()
 		preview2 = null
@@ -458,6 +637,11 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
 			pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
 		HANGING:
 			pose = "ring2" if left > HANGS * 0.75 else "ring3" if frame(clock, 2.0, 2) else "ring2"
+		GREAT:
+			if great != null and great.charging():
+				pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
+			else:
+				pose = "ring2" if frame(clock, 2.0, 2) else "ring3"
 	if bearing() == "ward":
 		pose = "ring0" if frame(clock, 2.0, 2) else "ring1"
 	elif bearing() == "exhausted":

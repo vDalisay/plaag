@@ -9,6 +9,7 @@ const Impact := preload("res://scripts/game/impact.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Shrug := preload("res://scripts/modes/endless/bosses/shrug.gd")
+const GreatBlow := preload("res://scripts/modes/endless/church/great_blow.gd")
 const SIZE := 1.35
 const LEAN := 0.42
 const FAR := 44.0               # it is not outrun: it comes round another street
@@ -58,6 +59,7 @@ class Soul extends Node3D:
 
 var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
 var shrug := Shrug.new()
+var great: GreatBlow = null
 var church: Node
 var game: Node
 var crowd: Node
@@ -139,6 +141,13 @@ func burns(_p: Vector3) -> bool:
 ## What it has warned of and not done yet comes to nothing.
 func hush() -> void:
 	shrug.cancel()
+	if great != null:
+		great.cancel()
+
+
+func init_great_blow(usual_lead_damage: float) -> void:
+	great = GreatBlow.new()
+	great.setup(self, usual_lead_damage)
 
 
 func begin_shrug(is_sealed := false, size_scale := -1.0, on_done := Callable()) -> bool:
@@ -167,9 +176,16 @@ func tick(delta: float) -> void:
 	if over or not raid.tick(delta):
 		if not over:
 			shrug.tick(delta)
+			if great != null:
+				great.sync_timers(delta)
 		step(delta)
 		if not over:
 			raid.tune(raid_open())
+	elif great != null:
+		# A Ward or its exhausted window holds the foe: a blow it was winding up comes to nothing.
+		if great.active() and has_method("_end_great"):
+			call("_end_great")
+		great.sync_timers(delta)
 	for i in _zones.size():
 		if i >= _zone_count and _zones[i].is_active():
 			_zones[i].remove_from_group(DangerZone.GROUP)
@@ -426,6 +442,8 @@ func fall() -> void:
 	over = true
 	shrug.cancel()
 	raid.cancel_shrug()
+	if great != null:
+		great.cancel()
 	clock = 0.0
 	for s in living():
 		s.remove_from_group("townsfolk")
