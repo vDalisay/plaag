@@ -13,16 +13,22 @@ const WIDE := {
 	"low": [12.0, -24.0, -48.0, -122.0, -56.0],
 	"ward": [28.0, -64.0, -128.0, -112.0, -146.0],
 	"slack": [-12.0, -40.0, -30.0, -112.0, -50.0],
+	# Struck down: the right wing laid out along the street, its blades trailing after
+	# it; the left broken at the wrist and dragged (a "_l" pose is the left's own).
+	"fallen": [-8.0, -20.0, -6.0, -34.0, -12.0],
+	"fallen_l": [21.0, -30.0, -18.0, -40.0, -9.0],
 }
 const UPPER := {
 	"veil": [58.0, 84.0, 112.0, 16.0, 78.0],
 	"open": [46.0, 30.0, 22.0, -24.0, 22.0],
 	"slack": [40.0, 10.0, -20.0, -80.0, -34.0],
+	"fallen": [70.0, 96.0, 120.0, -84.0, -100.0],
 }
 const LOWER := {
 	"veil": [-28.0, -62.0, -92.0, -82.0, -100.0],
 	"open": [-24.0, -42.0, -58.0, -92.0, -58.0],
 	"slack": [-40.0, -70.0, -70.0, -100.0, -78.0],
+	"fallen": [-6.0, -14.0, 0.0, -22.0, -6.0],
 }
 ## Where a great feather roots, how long it is, whether it has the cut.
 const GREAT := [[0.10, 0.50, false], [0.25, 0.74, true], [0.40, 0.62, false], [0.55, 0.92, false], [0.70, 0.78, true], [0.85, 1.12, false], [0.985, 0.95, true]]

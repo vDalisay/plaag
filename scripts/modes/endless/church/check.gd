@@ -43,8 +43,15 @@ static func exercise(flow: Node) -> void:
 		if lap == 0:
 			flow.check(church.pilgrimages == 1 and not flow.get_tree().paused and church.next == 0, "Walk on restarted the Church")
 			game.director.elapsed += 280.0
-			await flow.get_tree().process_frame
-			await flow.get_tree().process_frame
+			# 280 s at once carries the year over several steps, and a step can open
+			# the picker, which holds the Church's hours (schedule.gd _quiet()): answer
+			# it as above. A short wait: without the jump the hour is minutes away.
+			for i in 120:
+				await flow.get_tree().process_frame
+				if church.active.has("reliquary"):
+					break
+				if game.picker.visible and not game.picker.closing:
+					game.picker.select("")
 			flow.check(church.active.has("reliquary"), "Returning Reliquary came earlier")
 	flow.check(game.director.end_reason == "archangel_beaten" and church.wins == 2, "End here recorded the victory")
 	await flow.wait_seconds(0.5)

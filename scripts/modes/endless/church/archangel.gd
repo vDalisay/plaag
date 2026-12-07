@@ -36,6 +36,13 @@ const DYING := 7.0
 const TICK := 1.0 / 12.0
 const HALO := 3.4
 const LULL_TIME := 10.0         # out of reach between two phases
+const PILGRIMS_FROM := 12.0     # how far from the Lead Rat a lull's pilgrims come in
+const PILGRIMS_PASS := 1.5      # how close beside the Colony's middle they run through it
+const PILGRIMS_RUN := 5.5       # how fast they come: in among the Colony with most of the lull left
+const PILGRIMS_SLOW := 1.2      # and how fast once they are in among it
+const PILGRIMS_AMONG := 4.0     # how near its middle they slow
+const COLONY_PACE := 3.0        # how fast the dev bot reckons the middle of its Colony follows
+const BOT_SEES := 3.2           # how far ahead (s) the dev bot reads what is told
 const SHIFT_TIME := 1.8
 const RING_MOST := 64
 const QUILLS_MOST := 220
@@ -51,12 +58,16 @@ const PLANS := [
 	["wheel", "eyes", "fan", "judge", "eyeline", "cross"],
 	["field", "fan2", "star", "sweep2", "wheel_eyes", "eyeline"],
 ]
-## What each blow takes off the Lead Rat when it is in it.
-const WOUND := {"judge": 1.25}
-## The most of the Colony one blow takes, as a share of it when the blow fell: what is
-## in the light is struck, and the swarm loses some of it, never all.
-const TAKES := {"judge": 0.12, "field": 0.10, "cross": 0.08, "sweep": 0.08, "landing": 0.05, "fan": 0.05, "recall": 0.04}
-const TAKES_REST := 0.06
+## What each blow takes off the Lead Rat when it is in it: a Lead Rat that stands in
+## them dies; one that leads its Colony out takes a few.
+const WOUND := {"judge": 1.6}
+const WOUND_REST := 1.2
+## A blow takes every rat that stands in it when it strikes, tested against where each
+## one is: a Colony led out of it loses nothing. This is only the ceiling, the most of
+## the Colony one blow can take (a share of it when the blow fell), for the worst case:
+## one that stands where it was aimed and does not move (it should not bind sooner).
+const CEILING := {"judge": 0.40, "field": 0.40, "cross": 0.40, "sweep": 0.25, "landing": 0.12, "fan": 0.15, "recall": 0.10, "eyes": 0.30, "eyeline": 0.25}
+const CEILING_REST := 0.18
 
 enum { DESCEND, IDLE, SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, RECALL, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE, OPEN, SHIFT, DIE, LULL, LAST }
 
@@ -116,6 +127,7 @@ var hover := 16.0               # how far up the page it hangs, metres
 var want_hover := 2.0
 var body := "hover0"
 var wide: Array = Wings.WIDE.fold.duplicate()
+var wide_left: Array = Wings.WIDE.fold.duplicate()
 var upper: Array = Wings.UPPER.veil.duplicate()
 var lower: Array = Wings.LOWER.veil.duplicate()
 var want_wide := "fold"
@@ -156,6 +168,9 @@ var beams := 0
 var phases_seen: Array = []
 var rec := {}
 var naive := false              # the dev bot that does not dodge (--church-naive)
+var dodging := false            # the dev bot is leading its Colony out of something told (it holds back its surge)
+var _refuge := Vector3.INF      # where the dev bot has led the Colony to wait out a blow
+var _refuge_told := -1          # for what it chose it
 var _paced := 1.0
 var _strike_left := 0.0
 var _then_open := false
@@ -284,7 +299,8 @@ func _descend(delta: float) -> void:
 		blaze = null
 		phases_seen.append(1)
 		(rec.phases as Array).append([1, snappedf(_now(), 0.1), -1.0])
-		_rest(1.2)
+		# Long enough for the Colony it threw off to gather before the first blow.
+		_rest(2.4)
 
 
 ## The wings open; the feathers drive into the street all round, one after another
@@ -435,7 +451,8 @@ func _hastes() -> float:
 
 
 func _warn_time() -> float:
-	return [2.0, 1.8, 1.5, 1.5][mini(phase, 3)] / haste()
+	# Long enough for a Colony, not only its Lead Rat, to get out of the way.
+	return [2.4, 2.1, 1.8, 1.7][mini(phase, 3)] / haste()
 
 
 func _next() -> void:
@@ -527,10 +544,10 @@ func _blow(name: String, kind: String, warn: float, burn: float) -> Blow:
 
 
 func _wound(b: Blow) -> float:
-	return float(WOUND.get(b.name, 0.75))
+	return float(WOUND.get(b.name, WOUND_REST))
 
 
-## Like sear(), but a blow takes no more of the Colony than its share (TAKES).
+## Like sear(): every rat in it, but never more of the Colony than the blow's ceiling.
 func _burn(b: Blow, inside: Callable, rest := 0.9) -> int:
 	if _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		_lead_rest = rest
@@ -538,7 +555,7 @@ func _burn(b: Blow, inside: Callable, rest := 0.9) -> int:
 		rec.lead_hits = int(rec.lead_hits) + 1
 	if colony.sim == null:
 		return 0
-	var most := maxi(3, roundi(float(TAKES.get(b.name, TAKES_REST)) * maxf(b.before, colony_size()))) - b.taken
+	var most := maxi(3, roundi(float(CEILING.get(b.name, CEILING_REST)) * maxf(b.before, colony_size()))) - b.taken
 	if most <= 0:
 		return 0
 	var result: Vector2i = colony.sear_followers(inside, most, dice, ash)
@@ -620,11 +637,13 @@ func _cast_fan(volleys: int) -> void:
 func _cast_rain(waves: int) -> void:
 	var w := 1.9 / haste()
 	var a := dice.randf() * PI
-	var period := 9.0
+	# Wide enough between two for a whole Colony to stand.
+	var period := 11.5
 	var half := 0.9
 	var start := dice.randf() * period
 	for k in waves:
-		var b := _blow("lanes", "lanes", w + k * 0.95 / _hastes(), 0.5)
+		# They strike as they drive in; then they only stand there.
+		var b := _blow("lanes", "lanes", w + k * 0.95 / _hastes(), 0.2)
 		b.at = ring_at
 		b.angle = a
 		b.half = half
@@ -981,7 +1000,9 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 					return true
 			return false
 		"cross":
-			if b.live() and ahead <= 0.0 and r > b.reach + 1.0:
+			# Struck, it takes only where the feathers drive in now: behind them they
+			# stand in the street and burn nothing.
+			if b.live() and ahead <= 0.0 and (r > b.reach + 1.0 or r < b.was - 1.0):
 				return false
 			var d := _dir(b.angle)
 			var u := absf(off.x * d.x + off.z * d.z)
@@ -992,7 +1013,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 				return false
 			var a := atan2(off.z, off.x)
 			var step_a := TAU / b.count
-			var reach := maxf(ahead, 0.0) if b.live() else 0.0
+			var reach := maxf(ahead, 0.0) if b.live() else maxf(0.0, ahead - b.until())
 			var turn := b.angle + b.spin * reach * 0.5
 			var near := absf(fposmod(a - turn + step_a * 0.5, step_a) - step_a * 0.5)
 			return near < b.half + absf(b.spin) * reach * 0.5 + 0.9 / maxf(r, 1.0)
@@ -1086,9 +1107,9 @@ func _step_blow(b: Blow, delta: float) -> void:
 			(b.patches[1] as Light.Patch).put(b.at, _dir(a), Vector2(REACH, 1.4))
 			var rest := b.half * (1.0 - b.swept)
 			(b.patches[0] as Light.Patch).put(b.at, _dir(a + b.flank * rest), Vector2(REACH, maxf(0.02, rest)))
+			# Only what the blade crosses (it throws nobody: under its arm stays safe).
 			var crossed := func(p: Vector3) -> bool: return _hits(b, p, -1.0)
 			b.taken += _burn(b, crossed)
-			colony.sweep_rats_in_arc(b.at, _dir(a), 30.0, 0.18, 0.0, 7.0, 0.0)
 			if fmod(clock, 0.05) < delta:
 				church.bits.spear(b.at + _dir(a) * dice.randf_range(5, 16), a + b.flank * 1.2, 3.0, 0.2)
 		"wheel", "blaze":
@@ -1106,13 +1127,15 @@ func _step_blow(b: Blow, delta: float) -> void:
 		"judge":
 			(b.patches[0] as Light.Patch).cover(crowd.view)
 		"cross":
+			b.was = b.reach
 			b.reach += b.speed * delta
 		"fly":
 			_step_fly(b, delta, into)
 	if b.kind != "sweep" and b.kind != "fly":
 		b.sear_left -= delta
 		if b.sear_left <= 0.0:
-			b.sear_left = 0.05 if b.kind == "toll" or b.kind == "cross" else 0.1
+			# A cross strikes where its feathers are driving in now, every step.
+			b.sear_left = 0.0 if b.kind == "cross" else 0.05 if b.kind == "toll" else 0.1
 			var inside := func(p: Vector3) -> bool: return _hits(b, p, 0.0)
 			_sear(b, inside)
 	if into >= b.burn:
@@ -1284,19 +1307,31 @@ func _end_blow(b: Blow) -> void:
 
 
 ## The ground round the Lead Rat that something is about to take, as plain danger
-## circles: the Colony steps out of them by itself, and the dev bot reads them.
+## circles: the Colony steps out of them by itself, and the dev bot reads them. When
+## the Colony trails behind a running Lead Rat, round its middle too.
 func _zone_round_lead() -> void:
 	if blows.is_empty():
 		return
 	var here: Vector3 = lead.global_position
+	_zone_round(here)
+	var mid := _colony_middle(here)
+	if Vector2(mid.x - here.x, mid.z - here.z).length() > 3.0:
+		_zone_round(mid)
+
+
+func _zone_round(here: Vector3) -> void:
+	var cell := 2.0
+	var lead_at: Vector3 = lead.global_position
 	for x in range(-3, 4):
 		for z in range(-3, 4):
 			if x * x + z * z > 10:
 				continue
-			var p := here + Vector3(x * 3.0, 0, z * 3.0)
+			var p := here + Vector3(x * cell, 0, z * cell)
 			for b in blows:
 				var soon := b.until() if not b.live() else 0.3
-				if soon < 1.4 and _hits(b, p, soon + 0.2):
+				# The Colony steps out of what is coming only after its Lead Rat: where
+				# the Lead Rat stands in it, they crowd round it there.
+				if soon < 1.4 and _hits(b, p, soon + 0.2) and not _hits(b, lead_at, soon + 0.2):
 					danger(p, 1.9, maxf(0.05, soon), false)
 					break
 
@@ -1343,9 +1378,11 @@ func _open(time: float) -> void:
 	eyes = 0.0
 	want_hover = 0.5
 	body = "kneel0"
-	want_wide = "slack"
-	want_upper = "open"
-	want_lower = "open"
+	# Thrown down: a wing laid along the street, the other broken, the small ones
+	# over its back and flat in the dirt.
+	want_wide = "fallen"
+	want_upper = "fallen"
+	want_lower = "fallen"
 	sword_out = false
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(position.x, position.z))
 	base_at = Vector3(free.x, 0, free.y)
@@ -1404,7 +1441,8 @@ func _begin_lull() -> void:
 	want_wide = "fold"
 	want_upper = "veil"
 	want_lower = "veil"
-	colony.knockback_rats_in_circle(base_at, 8.0, 11.0, false, 0.0)
+	# It shakes them off as it rises, but not apart: the pilgrims are coming.
+	colony.knockback_rats_in_circle(base_at, 5.0, 6.0, false, 0.0)
 	shake(0.8)
 	_feathers_off(22)
 	var ring := light.open(Light.RING, base_at, Vector3.RIGHT, Vector2(1, 0.7), 4)
@@ -1415,7 +1453,8 @@ func _begin_lull() -> void:
 	tw.tween_method(func(r: float) -> void: ring.put(from, Vector3.RIGHT, Vector2(r, 0.7)), 1.0, ring_r, 0.9)
 	tw.tween_callback(ring.close)
 	_send_pilgrims()
-	(rec.lulls as Array).append([phase + 1, snappedf(_now(), 0.1), -1.0, lull_heads, 0])
+	# [phase, from, to, pilgrims sent, eaten, the Colony when it began]
+	(rec.lulls as Array).append([phase + 1, snappedf(_now(), 0.1), -1.0, lull_heads, 0, colony_size()])
 
 
 func _send_pilgrims() -> void:
@@ -1423,20 +1462,27 @@ func _send_pilgrims() -> void:
 	lull_heads = 0
 	lull_eaten = 0
 	var each := 12 + 4 * phase + 2 * pilgrimage
-	var across := _lead_angle(ring_at)
+	var here: Vector3 = lead.global_position
+	here.y = 0.0
+	var ways := _pilgrim_ways(here)
 	for k in 2:
-		# Pilgrims both ways: they run, and nobody in them strikes back.
+		# Pilgrims both ways: they come in over the ring, run through the Colony on
+		# either side of its middle, and out across the ring (_lull() steers them).
 		var kind := "pilgrims"
-		var a := across + (PI * 0.5 if k == 0 else -PI * 0.5) + dice.randf_range(-0.5, 0.5)
-		var from := ring_at + _dir(a) * (ring_r + 2.5)
-		var to := ring_at - _dir(a) * (ring_r + 14.0)
+		var u: Vector3 = ways[k]
+		var from := here + u * _to_ring_edge(here, u, ring_r + 2.5)
+		var side := Vector3(-u.z, 0, u.x) * (1.0 if k == 0 else -1.0)
+		var past := here + side * PILGRIMS_PASS
+		var to := past - u * (2.0 * ring_r + 16.0)
 		var band: RefCounted = crowd.new_band(kind)
-		band.speed = 3.2
+		band.speed = PILGRIMS_RUN
 		band.gain = 1.3
-		band.heading = (to - from).normalized()
+		band.heading = (past - from).normalized()
 		band.anchor = from
 		band.home = from
+		band.route.append(past)
 		band.route.append(to)
+		band.set_meta(&"lull_side", (1.0 if k == 0 else -1.0))
 		band.roused = false
 		band.waiting = each
 		crowd.bands.append(band)
@@ -1452,10 +1498,56 @@ func _send_pilgrims() -> void:
 		lull_heads += each
 
 
+## Two ways in for a lull's pilgrims, from the Lead Rat towards the ring: where they
+## come in about PILGRIMS_FROM from it, through the open street, far apart.
+func _pilgrim_ways(here: Vector3) -> Array:
+	var scored: Array = []
+	for k in 24:
+		var a := TAU * k / 24.0 + dice.randf_range(-0.1, 0.1)
+		var u := _dir(a)
+		var at := here + u * _to_ring_edge(here, u, ring_r + 2.5)
+		var off := absf(_to_ring_edge(here, u, ring_r + 2.5) - PILGRIMS_FROM)
+		if colony.nav.is_blocked_xy(at.x, at.z):
+			off += 30.0
+		scored.append([off, a])
+	scored.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	var first: float = scored[0][1]
+	var second := first + PI
+	for s: Array in scored:
+		if absf(angle_difference(first, float(s[1]))) > deg_to_rad(100.0):
+			second = s[1]
+			break
+	return [_dir(first), _dir(second)]
+
+
+## How far from `here` along `u` the circle of radius `r` round the ring is.
+func _to_ring_edge(here: Vector3, u: Vector3, r: float) -> float:
+	var o := here - ring_at
+	o.y = 0.0
+	var b := o.dot(u)
+	return -b + sqrt(maxf(0.0, b * b - (o.length_squared() - r * r)))
+
+
 func _lull(delta: float) -> void:
 	var eaten := 0
+	var here: Vector3 = lead.global_position
+	here.y = 0.0
+	# They run at the Colony where it is gathered round the Lead Rat, else at the Lead
+	# Rat, and slow as they come into it, so a Colony that waits for them can eat them.
+	var feast := _colony_middle(here)
+	if Vector2(feast.x - here.x, feast.z - here.z).length() > 6.0:
+		feast = here
 	for band: RefCounted in lull_bands:
 		eaten += int(band.dead)
+		var away: Vector3 = band.anchor - feast
+		away.y = 0.0
+		band.speed = PILGRIMS_SLOW if away.length() < PILGRIMS_AMONG else PILGRIMS_RUN
+		# Until they are on it, they keep running at it.
+		if band.route.size() == 2 and away.length() > 3.0:
+			var u := away.normalized()
+			var side := Vector3(-u.z, 0, u.x) * float(band.get_meta(&"lull_side", 1.0))
+			band.route[0] = feast + side * PILGRIMS_PASS
+			band.route[1] = feast + side * PILGRIMS_PASS - u * (2.0 * ring_r + 16.0)
 	lull_eaten = eaten
 	var rows: Array = rec.lulls
 	if rows.size():
@@ -1529,7 +1621,8 @@ func _end_lull() -> void:
 		for k in 18:
 			church.bits.spear(position + Vector3(0, 6.0, -2.0), TAU * k / 18, 9.0, 0.4)
 		return
-	_rest(1.0)
+	# Its landing threw the Colony off: time to gather before the next blow.
+	_rest(2.2)
 
 
 # ------------------------------------------------------------------ the Last Light
@@ -1651,8 +1744,10 @@ func bait() -> Vector3:
 		DESCEND, DIE:
 			return here
 		LULL:
+			# They run at the Colony: it waits for them, and goes into them only when
+			# they are close, so it comes along whole instead of strung out behind it.
 			goal = here
-			var least := INF
+			var least := 8.0
 			for p in crowd.people:
 				if lull_bands.has(p.band) and p.position.distance_to(ring_at) < ring_r - 1.0:
 					var d: float = p.position.distance_to(here)
@@ -1666,29 +1761,118 @@ func bait() -> Vector3:
 				if is_instance_valid(s) and s.dead < 0.0 and s.global_position.distance_to(here) < least:
 					least = s.global_position.distance_to(here)
 					goal = s.global_position
+	dodging = false
 	if naive:
 		return goal
 	var soon := false
 	for b in blows:
-		soon = soon or b.until() <= 2.4
+		soon = soon or b.until() <= BOT_SEES
 	if not soon and not _threatened(goal):
 		# Nothing coming: straight at it, as a player would.
+		_refuge = Vector3.INF
 		return goal
+	# Something is told: the Colony is kept with the Lead Rat, not let loose to hunt,
+	# unless what it would hunt and the way to it are clear (see _hold_surge()).
+	dodging = true
+	# A player leads the whole Colony out, not only the Lead Rat. When something is
+	# told he picks once: the nearest place where his Colony, as far as it can follow
+	# him before it falls, would stand clear; he goes and waits there, and only
+	# thinks again when something new is told or his place is no longer safe. A long
+	# run strings the Colony out across what is coming.
+	var told := 0
+	var soonest := INF
+	for b in blows:
+		told += b.get_instance_id() % 100003
+		soonest = minf(soonest, b.until())
+	var mid := _colony_middle(here)
+	var flock := _colony_sample(mid)
+	var follows := maxf(0.0, soonest * COLONY_PACE - 0.3)
+	if _refuge != Vector3.INF and not _threatened(_refuge):
+		# Something new told that does not reach the Colony where it waits: it stays.
+		if told == _refuge_told or _flock_hit(_refuge, mid, flock, follows) <= 0.0:
+			_refuge_told = told
+			dodging = _hold_surge(here, goal)
+			return _refuge
 	var best := here
 	var best_score := INF
-	for c in _candidates(here, goal):
-		var score := c.distance_to(goal) * 0.55 + c.distance_to(here) * 0.45
+	var all := _candidates(here, goal)
+	if _refuge != Vector3.INF:
+		all.append(_refuge)
+	for c in all:
+		# Where the Lead Rat itself would be struck is the last choice, not none: with
+		# the Last Light's blows over each other there may be nowhere quite clear.
+		var score := c.distance_to(here) + c.distance_to(goal) * 0.1 + 30.0 * _flock_hit(c, mid, flock, follows)
 		if _threatened(c):
-			score += 1000.0
+			score += 60.0
+		if c == _refuge:
+			score -= 1.0
 		if score < best_score:
 			best_score = score
 			best = c
+	_refuge = best
+	_refuge_told = told
+	dodging = _hold_surge(here, goal)
 	return best
+
+
+## Whether the dev bot holds its surge: while it is still on its way to its refuge,
+## or where the surge would send the Colony (at the Archangel, or a shade) or the
+## way there is about to be struck.
+func _hold_surge(here: Vector3, goal: Vector3) -> bool:
+	if here.distance_to(_refuge) > 2.5:
+		return true
+	var prey := goal if state == LAST else base_at
+	return _threatened(prey) or _threatened(here.lerp(prey, 0.5)) or burns(here.lerp(prey, 0.5))
+
+
+## What share of the Colony something told would take if the Lead Rat went to `c`
+## (for the bot): each rat closes on it, gathering, but goes no further than
+## `follows` before the blow, so a long run leaves the Colony strung out behind; and
+## a run across something burning now loses whoever crosses it.
+func _flock_hit(c: Vector3, mid: Vector3, flock: Array[Vector3], follows: float) -> float:
+	if flock.is_empty():
+		return 0.0
+	var n := 0
+	for o in flock:
+		var now := mid + o
+		var to := now.move_toward(c + o * 0.6, follows)
+		if _threatened(to) or burns(now.lerp(to, 0.33)) or burns(now.lerp(to, 0.67)):
+			n += 1
+	return n / float(flock.size())
+
+
+## Up to sixteen of the Colony's rats, as where they stand from its middle.
+func _colony_sample(mid: Vector3) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if colony.sim == null:
+		return out
+	var ps: PackedVector3Array = colony.sim.rat_positions(false)
+	var every := maxi(1, ps.size() / 16)
+	for i in range(0, ps.size(), every):
+		var o: Vector3 = ps[i] - mid
+		o.y = 0.0
+		out.append(o)
+	return out
+
+
+## Where the middle of the Colony's adults is.
+func _colony_middle(here: Vector3) -> Vector3:
+	if colony.sim == null:
+		return here
+	var ps: PackedVector3Array = colony.sim.rat_positions(false)
+	if ps.is_empty():
+		return here
+	var mid := Vector3.ZERO
+	for p in ps:
+		mid += p
+	mid /= ps.size()
+	mid.y = 0.0
+	return mid
 
 
 func _candidates(here: Vector3, goal: Vector3) -> Array[Vector3]:
 	var out: Array[Vector3] = [here, goal]
-	for r: float in [2.5, 5.0, 8.0, 12.0]:
+	for r: float in [1.5, 2.5, 4.0, 5.5, 7.5, 10.0, 13.0]:
 		for k in 12:
 			out.append(here + _dir(TAU * k / 12 + r * 0.3) * r)
 	for k in 8:
@@ -1704,6 +1888,23 @@ func _candidates(here: Vector3, goal: Vector3) -> Array[Vector3]:
 				var n := Vector3(-d.z, 0, d.x)
 				for k in range(-4, 5):
 					out.append(b.at + n * (b.rows.x + b.rows.y) * 0.5 * b.cell.y + d * k * 4.0)
+			"cross":
+				# Out along the middles between its arms (and between a star's eight).
+				for j in range(1, 16, 2):
+					for r: float in [5.0, 8.0, 11.0, 14.0]:
+						out.append(b.at + _dir(b.angle + j * PI / 8.0) * r)
+			"beam":
+				# Its gap passes along one line: the nearest stretch of that line.
+				var d := _dir(b.angle)
+				var n := Vector3(-d.z, 0, d.x)
+				var across := (here - b.at).dot(n)
+				for k in range(-2, 3):
+					out.append(b.at + d * b.gap + n * (across + k * 2.5))
+			"toll":
+				# Its gap runs out from the bell: the wedge, as far out as the Lead Rat is.
+				var r := maxf(4.0, Vector2(here.x - b.at.x, here.z - b.at.z).length())
+				for f: float in [0.6, 1.0, 1.4]:
+					out.append(b.at + _dir(b.gap) * r * f)
 	var kept: Array[Vector3] = []
 	for c in out:
 		c.y = 0.0
@@ -1718,9 +1919,13 @@ func _candidates(here: Vector3, goal: Vector3) -> Array[Vector3]:
 func _threatened(p: Vector3) -> bool:
 	for b in blows:
 		var soon := b.until()
-		if soon > 2.4:
+		if soon > BOT_SEES:
 			continue
-		if _hits(b, p, soon + 0.5 if not b.live() else 0.8):
+		var ahead := soon + 0.5 if not b.live() else 0.8
+		if b.kind in ["toll", "beam", "blaze"]:
+			# A front that runs on, or arms that turn: wherever it will be before it ends.
+			ahead = soon + maxf(0.0, b.burn - maxf(0.0, b.t - b.warn))
+		if _hits(b, p, ahead):
 			return true
 	return false
 
@@ -1872,6 +2077,8 @@ func draw() -> void:
 		return
 	_draw_feathers()
 	_draw_shades()
+	if state != LAST:
+		_warm_shades()
 	var b := cam.global_basis
 	# Small on a small page and large on a large one, but never less than huge.
 	var size := clampf(cam.size / 56.0, 0.3, 1.5)
@@ -1939,7 +2146,8 @@ func _draw_feathers() -> void:
 			cast.place("quill", Transform3D(flat * Basis.from_scale(Vector3.ONE * size), (f[0] as Vector3) + d * float(f[3]) + Vector3(0, 0.9, 0)))
 
 
-## The Church's dead, printed in paper inside an ink line; struck, they go black.
+## The Church's dead, printed in paper inside a heavy ink line, so they hold on the
+## lit street (cast.gd ghost()); struck, they go black.
 func _draw_shades() -> void:
 	for s in shades:
 		if not is_instance_valid(s) or s.dead > 1.2:
@@ -1954,16 +2162,32 @@ func _draw_shades() -> void:
 		match kind:
 			"reliquary":
 				var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, s.yaw)
-				cast.place("shrine2", Transform3D(turn * Basis.from_scale(Vector3.ONE * 1.72), at + Vector3(0, 1.98, 0)), white)
+				_shade_print("shrine2", Transform3D(turn * Basis.from_scale(Vector3.ONE * 1.72), at + Vector3(0, 1.98, 0)), white)
 			"inquisitor":
-				cast.place("inq_walk0" if s.moving and frame(clock, 6.0, 2) == 0 else "inq_stand", stand(at, s.yaw, 2.35), white)
+				_shade_print("inq_walk0" if s.moving and frame(clock, 6.0, 2) == 0 else "inq_stand", stand(at, s.yaw, 2.35), white)
 			"bell":
 				var turn := Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, s.yaw)
 				var swing := 0.0
 				for b in blows:
 					if b.shade == s:
 						swing = 0.6 * sin(b.t * 9.0)
-				cast.place("bell", Transform3D(turn * Basis(Vector3.RIGHT, floorf(swing * 10.0) / 10.0) * Basis.from_scale(Vector3.ONE * 1.6), at + Vector3(0, 2.6, 0)), white)
+				_shade_print("bell", Transform3D(turn * Basis(Vector3.RIGHT, floorf(swing * 10.0) / 10.0) * Basis.from_scale(Vector3.ONE * 1.6), at + Vector3(0, 2.6, 0)), white)
+
+
+const SHADE_KEYS := ["shrine2", "inq_stand", "inq_walk0", "bell"]
+
+
+func _shade_print(key: String, xf: Transform3D, ghost: bool) -> void:
+	cast.place(cast.ghost(key) if ghost else key, xf)
+
+
+## The shades' heavy prints are cut while it comes down, one a drawing, so the Last
+## Light starts without a stall.
+func _warm_shades() -> void:
+	for key: String in SHADE_KEYS:
+		if not cast.holds(key + "/ghost"):
+			cast.ghost(key)
+			return
 
 
 ## Only the drawing: it hangs so low that the whole head stays on the page. What it
@@ -1979,6 +2203,7 @@ func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
 func _pose_wings(cam: Camera3D, size: float) -> void:
 	var quick := 0.5 if state in [SWEEP, STRIKE, SHIFT] or state == DESCEND and _announced else 0.24
 	wide = Wings.towards(wide, Wings.WIDE[want_wide], quick)
+	wide_left = Wings.towards(wide_left, Wings.WIDE.get(want_wide + "_l", Wings.WIDE[want_wide]), quick)
 	upper = Wings.towards(upper, Wings.UPPER[want_upper], 0.3)
 	lower = Wings.towards(lower, Wings.LOWER[want_lower], 0.3)
 	if _stood:
@@ -1988,11 +2213,12 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 	var long := cam.size / size * 0.40
 	for f: float in [-1.0, 1.0]:
 		var n := 3 + int(f)
-		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, _ticks, shed, n)
+		var arm: Array = wide if f > 0.0 else wide_left
+		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, arm, -2.5, _ticks, shed, n)
 		Wings.mass(plane, shoulder + Vector2(-0.1, 0.4), f, 6.4, upper, -1.95, _ticks, shed, n + 8, true)
 		var under := want_lower == "veil"
 		Wings.mass(plane, Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.6, lower, 1.3 if under else -1.95, _ticks, shed, n + 18, true)
-		_eyes_of(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, _ticks, n), -2.0, n)
+		_eyes_of(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, arm, _ticks, n), -2.0, n)
 
 
 func _eyes_of(all: Array, z: float, n: int) -> void:

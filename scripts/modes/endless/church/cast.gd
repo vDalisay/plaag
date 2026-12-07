@@ -85,6 +85,32 @@ func set_blank(on: bool) -> void:
 		body.set_shader_parameter("tint", BONE if on else Color.WHITE)
 
 
+## The same block printed in paper inside an ink line `heavier` times as broad: the
+## Archangel's shades of the Church's dead, which must hold on its lit street. The
+## line round the cuts stays as it is (none), so the paper is whole inside it.
+func ghost(key: String, heavier := 2.4) -> String:
+	var named := key + "/ghost"
+	if _pools.has(named):
+		return named
+	if not _pools.has(key):
+		key = known(key)
+		if not _pools.has(key):
+			return key
+	var from: Mesh = (_pools[key] as MultiMesh).mesh
+	var mesh := ArrayMesh.new()
+	for i in from.get_surface_count():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, from.surface_get_arrays(i))
+		var m: Material = from.surface_get_material(i)
+		for k: Array in _cuts:
+			if _cuts[k] == m and float(k[1]) > 0.0:
+				m = cut(k[0], float(k[1]) * heavier, k[2], 0, k[3])
+				break
+		mesh.surface_set_material(i, m)
+	pool(named, mesh, int(_slots[key]), false)
+	_instances[named].set_instance_shader_parameter(&"flash", 1.0)
+	return named
+
+
 func place(key: String, xf: Transform3D, flash := false) -> void:
 	super.place(key if _counts.has(key) else known(key), xf, flash)
 

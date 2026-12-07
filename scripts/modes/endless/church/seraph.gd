@@ -53,17 +53,19 @@ static func _cut(s: Cut, from: Vector2, to: Vector2, width: float, z: float, ink
 ## One feather, unit long up the page. 0 a great scythe, its trailing half black; 1 one
 ## that falls: bone, an ink edge; 2 a covert, broad and round; 3 a great one cut down
 ## its shaft; 4 a flight feather, barbs torn out of it; 5 a black scythe; 6 a great
-## black blade of a wing, dagged, no cut in it; 7 the black mass over a wing's roots.
+## black blade of a wing, dagged, no cut in it; 7 the black mass over a wing's roots;
+## 8 one shed from the black wings: black, dagged, one bone cut down its shaft.
 ## `way` -1 is the mirror of it.
 static func feather(kind: int, way := 1.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var n := 9
-	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.13, 0.22][kind]
-	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.16, 0.04][kind]
+	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.13, 0.22, 0.17][kind]
+	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.16, 0.04, 0.14][kind]
 	var tear: Array = [[0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
 		[0.0, 0.0, 0.12, 0.0, 0.0, 0.40, 0.0, 0.10, 0.45, 0.0], [0.0, 0.0, 0.0, 0.38, 0.0, 0.0, 0.44, 0.0, 0.2, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0],
-		[0.0, 0.0, 0.16, 0.0, 0.52, 0.0, 0.12, 0.58, 0.0, 0.0], [0.0, 0.0, 0.30, 0.0, 0.42, 0.0, 0.0, 0.0, 0.36, 0.0]][kind]
+		[0.0, 0.0, 0.16, 0.0, 0.52, 0.0, 0.12, 0.58, 0.0, 0.0], [0.0, 0.0, 0.30, 0.0, 0.42, 0.0, 0.0, 0.0, 0.36, 0.0],
+		[0.0, 0.0, 0.0, 0.22, 0.0, 0.55, 0.0, 0.18, 0.62, 0.0]][kind]
 	var left := []
 	var right := []
 	var shaft := []
@@ -103,6 +105,11 @@ static func feather(kind: int, way := 1.0) -> Cut:
 				_cut(s, right[c[0]], shaft[c[1]].lerp(right[c[1]], 0.10), c[2], z, INK)
 		5:
 			_cut(s, shaft[8].lerp(left[8], 0.4), shaft[2].lerp(left[2], 0.6), 0.10, z)
+		8:
+			# The light along its shaft, fat near the root, gone before the tip; one
+			# short one on the leading edge's turn.
+			_cut(s, shaft[1].lerp(left[1], 0.25), shaft[8].lerp(left[8], 0.1), 0.15, z, BONE, Vector2(-0.03 * way, 0.0))
+			_cut(s, left[3].lerp(shaft[3], 0.2), left[5].lerp(shaft[5], 0.3), 0.08, z)
 	return s
 
 
@@ -121,7 +128,9 @@ static func pinion(way := 1.0) -> Cut:
 		top[k].y *= way
 		low[k].y *= way
 	_blade(s.dark, top, low, 0.06, INK)
-	_cut(s, Vector2(0.06, 0.56 * way), Vector2(0.86, 0.36 * way), 0.60, 0.075, BONE, Vector2(0, 0.10 * way))
+	# Wide enough to hold at 1080p in the widest view (a bone is ~27-44 px thick there),
+	# and inside the black, so the page's edge does not pare it to a hair.
+	_cut(s, Vector2(0.04, 0.44 * way), Vector2(0.90, 0.10 * way), 1.0, 0.075, BONE, Vector2(0, -0.04 * way))
 	return s
 
 

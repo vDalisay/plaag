@@ -26,7 +26,9 @@ Step 5 of the contrast-and-pressure plan (Decision 6), on branch `angel`. Opus d
 
 Phase III begins when its halo breaks. In the Last Light it rises out of reach (no longer townsfolk) and calls back the Church's dead as shades printed in paper inside an ink line (the cast's flash pool): the Reliquary, the Inquisitor and the Bell, the three end bosses already built (the Cherub is left out until it is built). I read "the Church's dead" as the beaten bosses because it reprises the Church's hours with silhouettes the player knows and reuses their meshes. Each shade eaten takes its share of what is left of the Archangel; with the last it falls for good.
 
-**Lulls.** Between two phases it rises out of reach for 10 s (its Ward: thresholds 25, 50, 75, the Ward never admits Infection) and two bands of pilgrims run across the ring from outside it: food to rebuild the Colony and fill Rage. It tells where it comes down (a round warning, 1.7 s) and lands, throwing the swarm back.
+**Lulls.** Between two phases it rises out of reach for 10 s (its Ward: thresholds 25, 50, 75, the Ward never admits Infection) and two bands of pilgrims come in over the ring from two ways far apart, run (5.5 m/s) at the middle of the Colony where it is gathered round the Lead Rat, slow to a walk among it (within 4 m) and pass through on either side of its middle: food to rebuild the Colony and fill Rage. It shakes the Colony off as it rises, but only a little (5 m), so the Colony is there to meet them. It tells where it comes down (a round warning, 1.7 s) and lands, throwing the Colony back; it rests 2.2 s after (2.4 s after its first landing) so the Colony can gather before the next blow.
+
+**Hits.** A blow takes every rat that stands in it when it strikes, tested against where each one is (`_hits()`); a ceiling per blow (`CEILING`, 10-40 % of the Colony) only bounds the worst case of a Colony that stands where it was aimed. Tells are 2.4, 2.1, 1.8 and 1.7 s by phase, long enough for a Colony and not only its Lead Rat. The Colony steps out of a danger circle only once its Lead Rat is out of the blow, so it is led out whole; a sweep no longer throws the Colony. A blow takes 1.2 off the Lead Rat when it stands in it, the judgement 1.6.
 
 **Its fall.** The ring's feathers fall outwards and sink, the lantern's pool opens again, the town's clock and the Crowd start again, and the old moult, blank page and burst run.
 
@@ -34,22 +36,26 @@ Phase III begins when its halo breaks. In the Last Light it rises out of reach (
 
 The lace is gone (`seraph.gd`, `wings.gd` `mass()`). A great wing is the arm's three bones, each with its one bone cut along its top (the wing's only light), one covert mass laid along the arm under them and four great black dagged blades fanned from it; the two small pairs are two blades each. Two eyes stand on each great wing and three in the halo (were nine a wing and seven). Enemy ink is on the sword's edge and the halo's inner edge only; the iris rings, circlet, girdle nicks, maw ring and the halo's rim are bone or ink now. The drawing is `cam.size / 56` (the body about 22 % of the view's height) and a wing reaches 0.4 of the view's height from the shoulder, its tips inside the page on any width (the old wings ran past both edges). Nothing to be drawn by anyone else.
 
+Polish (branch `angel2`): the kneel is a fallen angel (`wings.gd` "fallen" and "fallen_l": one great wing laid along the street, the other broken back, the small pairs over its back and flat in the dirt; the two sides no longer mirror, `wide_left`); each arm bone's cut is a full-width sliver set inside the black (`seraph.gd` `pinion()`, about 7-9 px at 1080p in the widest view, was 2-3); the feathers it sheds in its descent, lulls and fall are black like its wings, dagged, one bone cut down the shaft (`seraph.gd` feather 8, `works.gd` "feather"); the Last Light's shades are the same blocks printed in paper inside an ink line 2.4 times as broad (`cast.gd` `ghost()`), black when struck.
+
 ## Measured
 
-Probe: `--endless-probe --church=archangel --church-start=250 --church-bot [--church-naive] --limit=600`, mortal unless said. The bot dodges (it walks out of anything told within 2.4 s); `--church-naive` walks to its goal through everything.
+Probe: `--endless-probe --church=archangel --church-start=250 --church-bot [--church-naive] --limit=600`, mortal unless said. The dodging bot reads what is told 3.2 s ahead and leads its whole Colony out: it picks once the nearest place where its Colony, as far as it can follow, would stand clear, waits there, and holds back its surge while it does (`bait()`, `probe.gd`); in a lull it waits for the pilgrims and goes into them only within 8 m. `--church-naive` walks to its goal (the Archangel) through everything. Per cast is the share of the Colony one cast takes, the landing and the recall left out.
 
-| Run | Result | Fight | Phases (s from the seal) | Lulls: pilgrims eaten / sent | Lead hits | Colony seal to fall |
-|---|---|---|---|---|---|---|
-| seed 43, dodging, 250 | won | 202.1 s (3.4 min); 201.5-206.6 over runs | I 4-51, II 61-106, III 116-172, IV 182-205 | 24/24, 31/32, 37/40 (other runs 17, 5, 20) | 11-19 | 250 to 35 (other runs 4-8) |
-| seed 43, naive, 250 | won | 257 s | III took 108 s | | 26 (health 1.5 left) | |
-| seed 43, poor (60 rats) | died in III | | | | | |
-| seed 57, naive, 250 | won | 200.9-207.3 s | I 4-52, II 62-106, III 116-176, IV 186-210 | 24/24, 10/32, 19/40 (other run 24, 18, 39) | 22 (health 7 left) | 250 to 27 |
-| seed 57, dodging, 250 | died in III or IV | | | ate none | 4-12 | |
-| seed 57, poor | died in II | | | | | |
+Polish, final code (`angel2`), one run each unless said:
 
-Each lull is 10 s. What one cast takes of the swarm (a blow takes at most its share, `TAKES`): sweep about 8 %, cross 8, fan 5, field 10, judge 12, eyes 4-6, eyeline 4-6, lanes 6, wheel 0-4, recall 0-1, landing 1-5, the Last Light's bars 6-13, a shade's blow 6-20. The dodging and the naive bot lose about the same share per cast because the cap binds for both; dodging shows in the Lead Rat's wounds (god runs: 8 for the dodger, 15 for the naive one).
+| Run | Result | Fight | Phases (s from the seal) | Lulls: eaten / sent (Colony then) | Lead hits | Colony seal to fall | Per cast |
+|---|---|---|---|---|---|---|---|
+| seed 43, dodging, 250 | won, 21.7 of 28 health | 194.7 s | I 4-52, II 62-106, III 116-161, IV 171-199 | 23/24 (190), 31/32 (163), 39/40 (43) | 6 | 250 to 7 | 6.0 % |
+| seed 43, naive, 250 | died in III | | I 4-57, II 67-119 | 6/24, 6/32 | 7 | | 11.6 % |
+| seed 43, poor (60), dodging | won, 2.9 health left (died in 3 of 5 runs while tuning) | 248 s | II took 78 s | 8/24, 16/32, 14/40 | 15 | 60 to 2 | |
+| seed 57, dodging, 250 | won, 6.5 of 8 health | 200.5 s | I 4-52, II 62-107, III 117-166, IV 176-205 | 17/24 (182), 26/32 (62), 10/40 (16) | 5 | 250 to 3 | 8.2 % |
+| seed 57, naive, 250 | died in III | | | 10/24, 8/32 | 11 | | 12.5 % |
+| seed 57, poor (60), dodging | won (in all 5 runs while tuning) | 205 s | | 15/24, 14/32, 22/40 | 4 | 60 to 4 | |
 
-`check_flow` gains `check_archangel`: it comes, the seal holds (ring group, Crowd stopped, town pace under 0.05), the Lead Rat cannot leave, four phases in order, a lull sends pilgrims, the ring falls on its death and the clock starts again. `--endless-check` seeds 43 and 57: `ENDLESS_FLOW checks=76 failed=0`.
+God mode, seeds 43, 57, 44, 45, bot and naive each: the dodging bot loses 7.3 % of its Colony per cast, the naive one 12.7 % (seed 43: 6.8 against 13.0; seed 57: 6.8 against 12.5). The dodging bot ate 279 of 384 pilgrims (10 of 12 lulls more than half), the naive one 165. Its Colony at the first lull is about 190 against the naive one's 75, at the second about 115 against 27, at the third about 20 against 1; its Lead Rat is struck 4-18 times against 17-26. Before this lane both lost about 6.5 % per cast (the cap bound for both). Per kind, dodging against naive: cross 11 against 39 %, eyes 7 against 23, judge 14 against 25, field 34 against 30 (one bare lane is narrow for a great Colony), sweep and wheel 0-2 for both, fan 4 against 3, the Last Light's bars 10 against 13 and the shades' blows 18-20 against 19-30.
+
+Each lull is 10 s. `check_flow` gains `check_archangel`: it comes, the seal holds (ring group, Crowd stopped, town pace under 0.05), the Lead Rat cannot leave, four phases in order, a lull sends pilgrims, the ring falls on its death and the clock starts again. `--church-check`'s "Returning Reliquary came earlier" passes again: jumping the clock 280 s carries the year over several steps, a step opens the picker, and the picker holds the Church's hours (`schedule.gd` `_quiet()`); the check now answers the picker as its own loop does and waits up to 120 frames for the Reliquary.
 
 ## Films
 
@@ -59,17 +65,16 @@ Each lull is 10 s. What one cast takes of the swarm (a blow takes at most its sh
 - `archangel-*`: the same fight after the redraw.
 - `before_angel_*`, `after_angel_*`: the figure alone at 13, 34, 55 and 70 m of view, standing (`angel`) and kneeling (`angel2`).
 
+`docs/work/modes/endless/church/films/archangel_polish/`, the polish, 3440x1440, JPG 85, seed 43, the dodging bot, god mode: `before_*` and `after_*` for the kneel (in the fight and alone at 34 m), the bone cuts (alone at 55 and 70 m), the shed feathers (the seal) and the Last Light's shades; `dodge_*` a blow told and struck with the Colony led out of it; `lull_*` the pilgrims running into the Colony and eaten.
+
 ## For the clock lane
 
 The clock (`schedule.gd`, merged into horde as 5e3cf01) announces with `archangel_announced(at, warn_seconds)`, grows a ROUND patch and closes it just before `spawn("archangel")`. This lane does not touch `schedule.gd`. The Archangel's descent still opens its own ROUND landing patch (`blaze`, growing over its 4.4 s descent; the seal at 1.6 s left), so when the two meet the landing is told twice. When merging: if it is spawned after `archangel_announced`, start its descent short (`left` about 1.8 s, no `blaze` of its own) so the clock's patch closes straight into the seal; the seal then takes over as it does now.
 
 ## Weak
 
-- Dodging buys little of the swarm: the per-blow cap binds for both bots, so a good player's swarm melts nearly as fast as a poor one's. The cap should give way to a real hit test once someone plays it.
-- Seed 57's dodging bot died (Lead Rat killed in III or IV, having eaten nothing in its lulls); the naive one won. The lulls' pilgrims are eaten unevenly (5 to 39) and decide too much.
-- The kneeling pose reads a little as a spider: its blades hang like legs.
-- The wing's bone cuts are thin at 1080p (about 4 px before the page's lines).
-- The feathers it sheds in its fall and its descent are still the old bone feathers (`church.bits` "feather"): pale lace for a breath at the end.
-- In the Last Light the paper shades read faintly against the lit street.
-- `--church-check`'s "Returning Reliquary came earlier" fails here and fails the same on the base 521fb32: older than this lane.
+- A poor build is not killed. The 60-rat dodging bot won seed 57 in all five runs and seed 43 in two of five (2.9 health left). No tuning of the present knobs separates it from the 250-rat one: the Archangel's meter is fed nearly as hard by the Lead Rat and a few rats as by 250 (bite pressure about 100 against 300 %/s on a curve that is full by then), blows take shares and a small Colony fits the gaps (it loses about 5 % a cast to the great one's 6-7), and the Lead Rat infects a lull's pilgrims by touch, so a Colony of 12 still eats most of 40. Tried and dropped: the meter's half-pressure raised to the Lead Rat's own bite (the poor's phases ran 35 % longer and it still won seed 57; a Colony wiped out then took 600 s), the pace held back under 100 rats (the good Colony spiralled: timed out on 43, died on 57), pilgrims running through the Colony (worse lulls, no change). It needs a design call: time pressure on the seal, or the Colony shielding its Lead Rat from the light.
+- The fight still grinds a good Colony down: 250 to 3-17 at its fall, about 20 at the third lull. The field (one bare lane) takes a third of a great Colony even when it dodges, more than the naive bot loses to it.
+- The third lull is eaten unevenly (4 to 39 of 40), since by then both Colonies are small.
+- The naive bot (stands in everything) now dies on both seeds when mortal: a blow takes 1.2 off the Lead Rat (was 0.75), the judgement 1.6.
 - The descent tells its landing a second time after the clock's announcement (above).

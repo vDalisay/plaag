@@ -519,7 +519,7 @@ static func quill() -> Cut:
 
 static func list() -> Dictionary:
 	var sets := {"shrine0": shrine(0.0), "shrine1": shrine(0.5), "shrine2": shrine(1.0), "shrine_ward": shrine(0.0, true), "shrine_exhausted": shrine(0.8, false, true), "bell": bell(), "bell_split": bell(true), "cart": cart(), "wheel": wheel(),
-		"link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(1), "quill": quill()}
+		"link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(8), "quill": quill()}
 	for k in 4:
 		sets["puff%d" % k] = puff(k)
 	var staff := Cut.new()
