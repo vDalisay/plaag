@@ -44,6 +44,8 @@ var _tier := 0
 var _death := DeathPlate.new()
 ## The death's scurry: drawn over the Results (z 60) as it wipes them in.
 var _scurry := Control.new()
+## The key that skipped the death, swallowed until it is let go.
+var _skip_held := false
 var _shown := false
 var _frame := -1
 var _hits := 0
@@ -216,10 +218,20 @@ func done() -> void:
 
 
 ## The run is over the moment the Lead Rat dies: no key, button or click does
-## anything while its death runs.
+## anything while its death runs, but one pressed after its first second skips it to
+## the Results (death_plate.gd skip()). The press that skips is held here until it is
+## let go, so it reaches nothing on the Results either.
 func _input(event: InputEvent) -> void:
+	var press := event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton
 	if _death.running():
 		get_viewport().set_input_as_handled()
+		if press and event.is_pressed() and not event.is_echo() and _death.skip():
+			_skip_held = true
+		return
+	if _skip_held and press:
+		get_viewport().set_input_as_handled()
+		if not event.is_pressed():
+			_skip_held = false
 
 
 func _process(delta: float) -> void:

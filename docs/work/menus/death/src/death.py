@@ -396,7 +396,7 @@ for _k, _p in enumerate(REAR):
     piece(REAR_BOX)(_mr)
 
 
-def spatter(seed, ang, spread, reach, n_t=9, blob=19.0):
+def spatter(seed, ang, spread, reach, n_t=6, blob=20.0):
     """Blood thrown by the blow (effects.md): one lump where it hit, tongues flung out of it
     in the direction of the throw, each running thin and ending in a round drop, a few loose
     drops beyond. Flat red, no rim."""
@@ -404,8 +404,15 @@ def spatter(seed, ang, spread, reach, n_t=9, blob=19.0):
     pts = []
     for i in range(36):
         a = i / 36 * math.tau
-        pts.append((math.cos(a) * blob * (1 + rr.uniform(-.18, .18)), math.sin(a) * blob * .8 * (1 + rr.uniform(-.18, .18))))
-    parts = [poly(spline(pts, n=3))]
+        pts.append((math.cos(a) * blob * 1.5 * (1 + rr.uniform(-.14, .14)), math.sin(a) * blob * .7 * (1 + rr.uniform(-.18, .18))))
+    # the lump where it hit, stretched along the throw
+    parts = [affinity.translate(affinity.rotate(poly(spline(pts, n=3)), ang, origin=(0, 0)), math.cos(math.radians(ang)) * blob * .5, math.sin(math.radians(ang)) * blob * .5)]
+    # the loose drops flung on past the tongues, thinning out
+    for _ in range(rr.randint(7, 11)):
+        a = math.radians(ang + rr.uniform(-spread * 1.3, spread * 1.3))
+        d_ = reach * rr.uniform(.6, 1.25)
+        r_ = rr.uniform(1.4, 4.2) * (1.3 - d_ / reach * .5)
+        parts.append(ell(math.cos(a) * d_, math.sin(a) * d_, r_ * 1.3, r_, math.degrees(a)))
     for j in range(n_t):
         a = math.radians(ang + rr.uniform(-spread, spread))
         L = reach * rr.uniform(.35, 1.0)
@@ -419,14 +426,17 @@ def spatter(seed, ang, spread, reach, n_t=9, blob=19.0):
             t = rr.uniform(1.1, 1.5)
             r_ = rr.uniform(1.2, 3.4)
             parts.append(ell(math.cos(a) * L * t + rr.uniform(-4, 4), math.sin(a) * L * t + rr.uniform(-4, 4), r_, r_ * .85))
-    return [('r', U(*parts).buffer(.6).buffer(-.6))]
+    out = U(*parts).buffer(.6).buffer(-.6)
+    # centred on its box, the throw along its axis
+    x0, y0, x1, y1 = out.bounds
+    return [('r', affinity.translate(out, -(x0 + x1) / 2, -(y0 + y1) / 2))]
 
 
-for _k, (_a, _s, _r) in enumerate([(-10, 70, 100), (200, 55, 90), (80, 80, 80)]):
+for _k, (_a, _s, _r) in enumerate([(-10, 26, 112), (200, 22, 104), (75, 30, 96)]):
     def _ms(k=_k, a=_a, s=_s, r=_r):
         return spatter(880 + k, a, s, r)
     _ms.__name__ = 'death_spat%d' % _k
-    piece([-130, -130, 260, 260])(_ms)
+    piece([-84, -80, 168, 160])(_ms)
 
 
 def eyes(open_, seed):
