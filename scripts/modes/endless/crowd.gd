@@ -1259,8 +1259,12 @@ func _fall(p: Person) -> void:
 		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU)
 		toss = out * arms.blast_force * dice.randf_range(0.6, 1.25) + Vector3.UP * arms.blast_force * dice.randf_range(0.7, 1.15)
 	var at := p.position
-	# The Swollen Dead: a Bloater's burst throws its dead, to burst where they land.
+	# The Swollen Dead: a Bloater's burst throws its dead, to burst where they land,
+	# and for a breath after, those who die where it struck.
 	var swollen: bool = toss != Vector3.ZERO and effects.breeds.thrown_from(at, toss)
+	if toss == Vector3.ZERO:
+		toss = effects.breeds.thrown_near(at)
+		swollen = toss != Vector3.ZERO
 	p.band.dead += 1
 	if p.band.cordon_active and pressure:
 		pressure.on_cordon_person_died(p)

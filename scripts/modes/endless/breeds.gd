@@ -73,8 +73,17 @@ const EVOLUTIONS := {
 ## The Swollen Dead: a burst throws the dead it kills this hard (street_arms'
 ## blast_force), each thrown body bursts again where it lands, and a chain ends
 ## after SWELL_LINKS such bursts; one burst throws on at most SWELL_BODIES. The
-## bodies fly under crowd.gd's own gravity.
+## bodies fly under crowd.gd's own gravity. Few die to a burst's 24 Infection alone,
+## so for SWELL_LINGER s after it those who die where it struck (the swarm finishing
+## whom it weakened) are thrown too, from the bodies it had left to throw; at most
+## SWELL_SITES such places at once. Every Bloater's burst strikes for SWELL_POWER,
+## and the landings have SWELL_ROOM in the queue past BURST_CAP of their own, as a
+## street's mass of Bloater deaths would otherwise fill it and end every chain.
 const SWELL_FORCE := 6.0
+const SWELL_LINGER := 1.2
+const SWELL_SITES := 24
+const SWELL_POWER := 30.0
+const SWELL_ROOM := 24
 const SWELL_BODIES := 3
 const SWELL_LINKS := 4
 const GRAVITY := 26.0
@@ -110,7 +119,7 @@ const BOLT_GAP := Vector2(2.4, 0.9)
 const BOLT_HOPS := Vector2(10.0, 24.0)
 const BOLT_HOP := Vector2(4.5, 9.0)
 const BOLT_REACH := Vector2(20.0, 40.0)
-const BOLT_PER_HOP := 2
+const BOLT_PER_HOP := 3
 const BOLT_STEP := 0.045
 const BOLT_AIR := 0.2
 const BOLT_BITE := 1.0
@@ -165,6 +174,8 @@ var _clock := 0.0
 var _swell_gen := -1
 var _swell_left := 0
 var _swell_threw := false
+## Where Swollen bursts struck lately: {pos, until, gen, left, chain} (thrown_near).
+var _swell_sites: Array[Dictionary] = []
 ## Black Fog's patches: {pos, r, thick}.
 var _fog: Array[Dictionary] = []
 var _fog_due := 0.0
@@ -331,6 +342,8 @@ func _died(breed: int, at: Vector3) -> void:
 
 
 func _tick_bursts() -> void:
+	while not _swell_sites.is_empty() and float(_swell_sites[0].until) < _clock:
+		_swell_sites.pop_front()
 	var budget := BURST_STEP
 	var swollen := awake.has("swollen")
 	var arms: Node = effects.arms
@@ -361,11 +374,16 @@ func _tick_bursts() -> void:
 			_swell_threw = false
 			arms.blast_at = pos
 			arms.blast_force = SWELL_FORCE
-		if _strike(pos, BURST_RADIUS, BURST_POWER):
+		if _strike(pos, BURST_RADIUS, SWELL_POWER if swollen else BURST_POWER):
 			burst_hits += 1
 		if _swell_gen > 0:
 			arms.blast_force = 0.0
 			chains += int(gen == 0 and _swell_threw)
+			if _swell_left > 0:
+				if _swell_sites.size() >= SWELL_SITES:
+					_swell_sites.pop_front()
+				_swell_sites.append({"pos": pos, "until": _clock + SWELL_LINGER, "gen": _swell_gen, "left": _swell_left,
+					"chain": gen == 0 and not _swell_threw})
 			_swell_gen = -1
 
 
@@ -374,16 +392,45 @@ func _tick_bursts() -> void:
 func thrown_from(at: Vector3, toss: Vector3) -> bool:
 	if _swell_gen <= 0 or _swell_left <= 0 or toss.y <= 0.0:
 		return false
-	if _bursts.size() >= BURST_CAP:
+	if _bursts.size() >= BURST_CAP + SWELL_ROOM:
 		dropped += 1
 		return false
-	var air := 2.0 * toss.y / GRAVITY
-	var land := Vector3(at.x + toss.x * air, 0.0, at.z + toss.z * air)
 	_swell_left -= 1
 	_swell_threw = true
-	thrown += 1
-	_bursts.append({"pos": land, "due": _clock + air, "gen": _swell_gen, "dir": Vector3(toss.x, 0.0, toss.z)})
+	_land(at, toss, _swell_gen)
 	return true
+
+
+## The Swollen Dead: one who died where a burst struck in the last SWELL_LINGER s
+## (crowd.gd _fall, with no blast of its own). The throw, or zero if none.
+func thrown_near(at: Vector3) -> Vector3:
+	for site in _swell_sites:
+		if int(site.left) <= 0 or float(site.until) < _clock:
+			continue
+		var out: Vector3 = at - (site.pos as Vector3)
+		out.y = 0.0
+		if out.length_squared() > BURST_RADIUS * BURST_RADIUS:
+			continue
+		if _bursts.size() >= BURST_CAP + SWELL_ROOM:
+			dropped += 1
+			return Vector3.ZERO
+		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var toss := out * SWELL_FORCE * randf_range(0.6, 1.25) + Vector3.UP * SWELL_FORCE * randf_range(0.7, 1.15)
+		site.left = int(site.left) - 1
+		if site.chain:
+			site.chain = false
+			chains += 1
+		_land(at, toss, int(site.gen))
+		return toss
+	return Vector3.ZERO
+
+
+## A thrown body's own burst, queued where it will land.
+func _land(at: Vector3, toss: Vector3, gen: int) -> void:
+	var air := 2.0 * toss.y / GRAVITY
+	var land := Vector3(at.x + toss.x * air, 0.0, at.z + toss.z * air)
+	thrown += 1
+	_bursts.append({"pos": land, "due": _clock + air, "gen": gen, "dir": Vector3(toss.x, 0.0, toss.z)})
 
 
 ## Infection to everyone within `radius`, as a death burst deals it: whether it
@@ -706,7 +753,8 @@ func _bolt_path(from: Vector3, ahead: Vector3, hops: int, reach: float) -> Array
 					continue
 				score = s
 				best = p
-		if best == null or score < -0.9:
+		# Any way on rather than none: a thin street still carries the bolt.
+		if best == null:
 			break
 		used[best] = true
 		path.append(best)
