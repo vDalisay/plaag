@@ -69,7 +69,7 @@ Each lull is 10 s. `check_flow` gains `check_archangel`: it comes, the seal hold
 
 ## For the clock lane
 
-The clock (`schedule.gd`, merged into horde as 5e3cf01) announces with `archangel_announced(at, warn_seconds)`, grows a ROUND patch and closes it just before `spawn("archangel")`. This lane does not touch `schedule.gd`. The Archangel's descent still opens its own ROUND landing patch (`blaze`, growing over its 4.4 s descent; the seal at 1.6 s left), so when the two meet the landing is told twice. When merging: if it is spawned after `archangel_announced`, start its descent short (`left` about 1.8 s, no `blaze` of its own) so the clock's patch closes straight into the seal; the seal then takes over as it does now.
+The clock (`schedule.gd`, merged into horde as 5e3cf01) announces with `archangel_announced(at, warn_seconds)`, grows a ROUND patch and closes it just before `spawn("archangel")`. This lane does not touch `schedule.gd`. Joined at the merge (c2cafca): `schedule.gd` sets `archangel_heralded` around the spawn it announced, and the Archangel then starts its descent short (`left` 1.8 s) with no `blaze` of its own, so the clock's patch closes straight into the seal and the landing is told once. Filmed with `--archangel-at=14`: announced at 8 s, landed at 14 s, sealed at 16.3 s. A spawn the clock did not announce (`--church=archangel`, the checks) keeps the full 4.4 s descent and its blaze.
 
 ## Weak
 
@@ -77,5 +77,4 @@ The clock (`schedule.gd`, merged into horde as 5e3cf01) announces with `archange
 - The fight still grinds a good Colony down: 250 to 3-17 at its fall, about 20 at the third lull. The field (one bare lane) takes a third of a great Colony even when it dodges, more than the naive bot loses to it.
 - The third lull is eaten unevenly (4 to 39 of 40), since by then both Colonies are small.
 - The naive bot (stands in everything) now dies on both seeds when mortal: a blow takes 1.2 off the Lead Rat (was 0.75), the judgement 1.6.
-- The descent tells its landing a second time after the clock's announcement (above).
 - `--church-check` sometimes fails on an engine error logged while an Archangel dies (`Parameter "material" is null`, the headless renderer), its checks all passing; older than this lane, not found (Measured).
