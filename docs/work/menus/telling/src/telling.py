@@ -548,7 +548,8 @@ def lock(pts_out, pts_in, ends):
 
 def king_head(eyes='shut', seed=3400, lx=-1):
     """The head under the crown (no crown), stone's middle at (0, 0). eyes: 'shut', 'open'
-    (a glint in each), 'red' (taken: red threads down the cheeks). Returns layers."""
+    (a glint in each), 'holes' (put out: black sockets with their lower rims caught), 'red'
+    (taken: red threads down the cheeks). Returns layers."""
     cap = S((-48, -8), (-26, -16), (0, -18), (26, -16), (48, -8), (50, 14), (0, 22), (-50, 14))
     lock_l = lock([(-46, 0), (-56, 26), (-62, 64), (-68, 104), (-74, 140)], [(-50, 128), (-44, 94), (-38, 58), (-34, 26)],
                   [(-84, 170), (-70, 154), (-68, 180), (-60, 150), (-54, 162)])
@@ -569,6 +570,11 @@ def king_head(eyes='shut', seed=3400, lx=-1):
         lit += [sl([(-27, 44), (-18, 46.6), (-9, 44.6)], 2.0, .5), sl([(11, 45), (18, 46.6), (24, 45)], 1.5, .5)]
     elif eyes == 'open':
         lit += [P_((-21, 43), (-16, 40.5), (-12, 43.5), (-16, 45.5)), P_((14, 43.5), (18, 41.5), (21, 44), (18, 45.5))]
+    elif eyes == 'holes':
+        # put out: no glint, the socket a black hollow with its lower rim caught under it
+        for ex, ey, w in [(-17, 44, 2.4), (18, 44.5, 1.9)]:
+            lit += [sl([(ex - 8.5, ey + .5), (ex, ey - 4.5), (ex + 8, ey + .5)], w * .8, .5),
+                    sl([(ex - 7.5, ey + 3), (ex + .5, ey + 9), (ex + 7.5, ey + 3.5)], w, .5)]
     hair = U(sl([(-50, 24), (-56, 70), (-64, 128)], 3.4), sl([(-42, 54), (-48, 96), (-56, 146)], 2.6), sl([(46, 40), (50, 84), (56, 128)], 2.0),
              sl([(-24, 98), (-27, 134), (-20, 172)], 3.0), sl([(-9, 96), (-10, 142), (-8, 194)], 2.6), sl([(10, 100), (12, 146), (15, 200)], 2.0),
              sl([(25, 104), (27, 140)], 1.8)).intersection(ink.buffer(-1.0)).difference(face.buffer(1.5))
@@ -1153,7 +1159,7 @@ def dt_ash():
 
 @piece('dt_king', [-260, -90, 520, 580])
 def dt_king():
-    return king_figure('stand', eyes='open', seed=3400, lx=1)
+    return king_figure('stand', eyes='holes', seed=3400, lx=1)
 
 
 def beat_daughter():
