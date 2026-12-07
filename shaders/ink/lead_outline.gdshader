@@ -7,13 +7,19 @@ stencil_mode read, compare_not_equal, 1;
 uniform vec4 tint : source_color = vec4(0.6, 0.16, 0.12, 1.0);
 uniform vec2 way = vec2(1.0, 0.0);
 uniform float width = 3.6;
+// Along the tail (its tones' alpha under 1: 0.5 at the root, 0 at the tip,
+// rat_meshes.gd _lead_tail) the line is this wide at the root and runs out
+// before the tip, so the tail keeps an edge of its own instead of lying boxed
+// in the body's.
+uniform float tail_width = 1.6;
 global uniform float wind_motion;
 
 void vertex() {
 	float beat = wind_motion < 0.5 ? 0.0 : floor(TIME * 4.0);
 	float cut = sin(dot(VERTEX.xz, vec2(15.7, 18.1)) + beat);
+	float wide = COLOR.a > 0.75 ? width : tail_width * smoothstep(0.04, 0.80, COLOR.a * 2.0);
 	vec4 at = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
-	at.xy += way * width * (1.0 + 0.12 * cut)
+	at.xy += way * wide * (1.0 + 0.12 * cut)
 			* 2.0 / 1080.0 * vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0) * at.w;
 	POSITION = at;
 }
