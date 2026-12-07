@@ -1782,8 +1782,7 @@ func _moult() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or DisplayServer.get_name() == "headless":
 		return
-	var screen := get_viewport().get_visible_rect().size
-	var long: float = cam.size * screen.aspect() * 0.53 / plane.global_basis.y.length()
+	var long: float = cam.size * 0.40 / plane.global_basis.y.length()
 	for side: float in [-1.0, 1.0]:
 		var root := Wings.along(wide, long, clampf(1.0 - shed + dice.randf_range(-0.1, 0.1), 0.0, 1.0))
 		var at: Vector3 = plane.to_global(Vector3(side * (0.62 + root.x), _shoulder() + root.y, 0.0))
@@ -1871,7 +1870,7 @@ func draw() -> void:
 	_draw_shades()
 	var b := cam.global_basis
 	# Small on a small page and large on a large one, but never less than huge.
-	var size := clampf(cam.size / 31.0, 0.52, 1.52)
+	var size := clampf(cam.size / 56.0, 0.3, 1.5)
 	_sink_to_page(cam, size, b)
 	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * (hover - _sunk) + b.z * 0.6)
 	plane.global_transform = flat
@@ -1980,21 +1979,16 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 	lower = Wings.towards(lower, Wings.LOWER[want_lower], 0.3)
 	if _stood:
 		return
-	var shown := cam.get_viewport().get_visible_rect().size
-	var across := cam.size * shown.x / maxf(1.0, shown.y) / size
 	var shoulder := Vector2(0.62, _shoulder())
-	# To the edge of the page and past it.
-	var long := across * 0.53
+	# As far out as the page is high, whatever its width: the tips well inside it.
+	var long := cam.size / size * 0.40
 	for f: float in [-1.0, 1.0]:
 		var n := 3 + int(f)
-		Wings.shadow(plane, shoulder + Vector2(0.0, 0.6), f, long, wide, -3.1, _ticks, shed, n)
-		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 0.62, _ticks, shed, n)
-		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, -1.95, 0.92, _ticks, shed, n + 8)
+		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, _ticks, shed, n)
+		Wings.mass(plane, shoulder + Vector2(-0.1, 0.4), f, 6.4, upper, -1.95, _ticks, shed, n + 8, true)
 		var under := want_lower == "veil"
-		Wings.lay(plane, Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.0, lower, 1.3 if under else -1.95, 0.92, _ticks, shed, n + 18)
-		_eyes_of(Wings.eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 0.62, _ticks, n), -2.0, n)
-		_eyes_of(Wings.eyes(shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, 0.92, _ticks, n + 8), -1.5, n + 30)
-		_eyes_of(Wings.eyes(Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.0, lower, 0.92, _ticks, n + 18), 1.8 if under else -1.5, n + 40)
+		Wings.mass(plane, Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.6, lower, 1.3 if under else -1.95, _ticks, shed, n + 18, true)
+		_eyes_of(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, _ticks, n), -2.0, n)
 
 
 func _eyes_of(all: Array, z: float, n: int) -> void:
@@ -2043,9 +2037,9 @@ func _pose_body(flat: Transform3D) -> void:
 	if halo_broken < 0.0:
 		var turn := floorf(clock * 6.0) * (0.16 if state in [WHEEL, WHEEL_WARN] else 0.045)
 		plane.place("halo", Transform3D(Basis(Vector3.BACK, turn) * Basis.from_scale(Vector3(HALO, HALO, 1.0)), head))
-		for k in 7:
-			var d := Vector2.from_angle(turn + TAU * k / 7)
-			_eye(head + Vector3(d.x, d.y, 0.0) * HALO * 0.87 + Vector3(0, 0, 0.2), 0.58, k * 3 + 2, d.angle() + PI * 0.5)
+		for k in 3:
+			var d := Vector2.from_angle(turn + PI * 0.5 + TAU * k / 3 + 0.3 * k)
+			_eye(head + Vector3(d.x, d.y, 0.0) * HALO * 0.87 + Vector3(0, 0, 0.2), 0.66 - 0.08 * k, k * 3 + 2, d.angle() + PI * 0.5)
 		# The wheel in the wheel.
 		for f: float in [-1.0, 1.0]:
 			plane.place("hoop", Transform3D(Basis(Vector3.BACK, f * 0.42 + 0.06 * sin(floorf(clock * 6.0) * 0.4)) * Basis.from_scale(Vector3(6.2, 1.5 + 0.5 * sin(floorf(clock * 6.0) * 0.22 + f), 1.0)), head + Vector3(0, -0.4, -0.5 - 0.2 * f)))
