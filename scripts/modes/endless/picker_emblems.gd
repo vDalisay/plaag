@@ -131,6 +131,11 @@ const EMBLEMS := {
 	"crow_wings": [["crow_roofs", 50, 50, 1.0]],
 	"crow_peck": [["crow_peck", 46, 50, 0.92]],
 	"crow_feast": [["corpse", 50, 78, 0.80], ["crow_tear", 52, 40, 0.80]],
+	# The Breeds (breeds.gd): each its own rat, doing its one thing.
+	"bloaters": [["bubo", 56, 56, 0.9], ["rat_head", 20, 38, 0.48], ["burst", 84, 20, 0.32]],
+	"plague_bearers": [["cloud", 30, 34, 0.62], ["rat_run", 60, 62, 0.8]],
+	"sewer_brutes": [["rat_rear", 56, 46, 1.02], ["person", 18, 80, 0.36, -80]],
+	"runners": [["speed", 16, 30, 0.42], ["rat_run", 56, 36, 0.86, 10], ["person", 72, 82, 0.34, 84]],
 }
 const BY_ARCHETYPE := {
 	"Glutton": [["sovereign", 50, 50, 1.0]],
@@ -181,6 +186,8 @@ const SHORT := {
 	"pox": "The sick leave sores that burst.", "lancet": "Some Bites spray plague.", "fire": "The sick dance, and burn.",
 	"carts": "Carts gather the dead, and tip.", "quarantine": "A boarded house breaks open.",
 	"wake": "Surge leaves a spreading wake.", "wave": "Surge strikes all around.", "wisp": "Your breath sickens.",
+	"bloaters": "Swollen rats that burst.", "plague_bearers": "Their Bites leave plague.",
+	"sewer_brutes": "Great rats knock people down.", "runners": "Fast rats drag people down.",
 }
 
 static var _stamps := {}

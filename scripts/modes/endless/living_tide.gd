@@ -267,9 +267,7 @@ func _put_away() -> void:
 	if page and page.visible:
 		page.hide()
 		var colony: Colony = scene._colony
-		colony.sim.set_multimeshes(colony._adult_mmi.multimesh, colony._pup_mmi.multimesh)
-		colony._adult_mmi.show()
-		colony._pup_mmi.show()
+		colony.show_swarm(true)
 
 
 ## Files still on the ground bite where the Colony actually runs. A new
@@ -548,11 +546,9 @@ func _draw() -> void:
 	var colony: Node = scene._colony
 	if fresh:
 		page.show()
-		colony._adult_mmi.hide()
-		colony._pup_mmi.hide()
 		# The native sim keeps moving and biting. Only the Tide needs its
-		# positions while it is printed; skip the two hidden GPU uploads.
-		colony.sim.set_multimeshes(null, null)
+		# positions while it is printed; skip the hidden GPU uploads.
+		colony.show_swarm(false)
 	if fresh or crests.any(func(c: Dictionary): return c.m < 1.0):
 		page.rats(colony.sim.rat_positions(false), colony.sim.rat_positions(true))
 	_drawn = drawing

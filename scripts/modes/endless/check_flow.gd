@@ -3,6 +3,9 @@ extends Node
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
+const ArchangelScript := preload("res://scripts/modes/endless/church/archangel.gd")
+const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
+const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 
 var scene: Node
 var checks := 0
@@ -175,6 +178,868 @@ func check_pressure() -> void:
 			break
 	check(not pressure.cordon_active() and pressure.cordons_broken == broken_before + 1 and cordon_band != null and cordon_band.host == null and survivor_normal, "Cordon breaks on a bitten gap and survivors return to normal minds")
 	scene._rat.god_mode = was_god
+
+## Someone of the Crowd still alive, or null.
+func _living_person() -> Node:
+	for p in scene.crowd.people:
+		if is_instance_valid(p) and p.infection != null and not p.infection.is_dead() and p.state != Person.AWAY:
+			return p
+	return null
+
+
+## Presses the Rage key for two frames, as a player would.
+func _press_rage() -> void:
+	Input.action_press("rage")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("rage")
+	await get_tree().process_frame
+
+
+## The Archangel, sealed (church/archangel.gd): its ring holds the Lead Rat in and
+## stops the town's clock, its four phases come in order, a lull sends pilgrims across
+## the ring, and the ring falls when it does.
+func check_archangel() -> void:
+	var church: Node = scene.church
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	church.spawn("archangel")
+	var angel: Node3D = church.active.get("archangel")
+	check(angel != null, "Archangel: it comes")
+	if angel == null:
+		lead.god_mode = was_god
+		return
+	angel.lull_time = 1.5
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(angel) and not angel.sealed and Time.get_ticks_msec() - start < 40000:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		await get_tree().physics_frame
+	check(is_instance_valid(angel) and angel.sealed and get_tree().has_group("archangel_seal") and scene.director.pace < 0.05, "Archangel: its ring seals the square and stops the town's clock")
+	if not is_instance_valid(angel):
+		lead.god_mode = was_god
+		return
+	var out: Vector3 = angel.ring_at + Vector3(angel.ring_r + 8.0, 0, 0)
+	lead.global_position = Vector3(out.x, lead.global_position.y, out.z)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var off: Vector3 = lead.global_position - angel.ring_at
+	off.y = 0.0
+	check(off.length() <= angel.ring_r, "Archangel: the Lead Rat cannot leave the ring")
+	# The Colony shields its Lead Rat: packed round him a blow costs rats, not health; bare it costs health.
+	var colony: Node = scene._colony
+	var sim: ColonySim = colony.sim
+	var saved_hp: float = lead.health
+	var saved_max_hp: float = lead.max_health
+	var saved_invuln: float = lead._invulnerable_left
+	var saved_leap: float = lead.leap_left
+	var saved_fat: float = float(lead.glutton._fat_left) if lead.glutton != null else 0.0
+	var center := Vector3(angel.ring_at.x, 0.0, angel.ring_at.z)
+	lead.global_position = Vector3(center.x, lead.global_position.y, center.z)
+	lead.max_health = maxf(saved_max_hp, 100.0)
+	lead.health = 100.0
+	if lead.glutton != null:
+		lead.glutton._fat_left = 9.0
+	var only_lead := func(p: Vector3) -> bool:
+		var dx: float = p.x - center.x
+		var dz: float = p.z - center.z
+		return dx * dx + dz * dz < 0.0001
+	var test_blow: ArchangelScript.Blow = ArchangelScript.Blow.new()
+	test_blow.name = "sweep"
+	var want_pack: int = ChurchShield.SHIELD_FULL + ChurchShield.SHIELD_COST
+	for k in want_pack:
+		var a: float = TAU * float(k) / float(want_pack)
+		var rid: int = sim.add_rat(false, center)
+		if rid >= 0:
+			sim.set_rat_position(rid, center + Vector3(cos(a), 0.0, sin(a)) * 1.2)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz < 0.01:
+			sim.set_rat_position(id, center + Vector3(1.2, 0.0, 0.0))
+	colony._emit_counts_changed()
+	test_blow.before = angel.colony_size()
+	var packed_rats_before: int = sim.rat_count()
+	var blows_before: int = int(angel.rec["shield_blows"])
+	var spent_before: int = int(angel.rec["shield_rats"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	angel._lead_rest = 0.0
+	angel._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(is_equal_approx(lead.health, 100.0) and packed_rats_before - sim.rat_count() == ChurchShield.SHIELD_COST and int(angel.rec["shield_blows"]) == blows_before + 1 and int(angel.rec["shield_rats"]) == spent_before + ChurchShield.SHIELD_COST,
+		"Archangel: packed Colony shields Lead Rat (hp=%.2f, rats=%d->%d)" % [lead.health, packed_rats_before, sim.rat_count()])
+	var clear_r2: float = (ChurchShield.SHIELD_R + 0.5) * (ChurchShield.SHIELD_R + 0.5)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz <= clear_r2:
+			sim.kill_rat(id)
+	colony.settle()
+	var bare_hp_before: float = lead.health
+	var bare_rats_before: int = sim.rat_count()
+	var wounds_before: float = float(angel.rec["wounds_through"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	angel._lead_rest = 0.0
+	angel._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(lead.health < bare_hp_before and sim.rat_count() == bare_rats_before and float(angel.rec["wounds_through"]) > wounds_before,
+		"Archangel: bare Lead Rat takes health wound (hp=%.2f->%.2f, rats=%d->%d)" % [bare_hp_before, lead.health, bare_rats_before, sim.rat_count()])
+	lead.max_health = saved_max_hp
+	lead.health = saved_hp
+	lead._invulnerable_left = saved_invuln
+	lead.leap_left = saved_leap
+	if lead.glutton != null:
+		lead.glutton._fat_left = saved_fat
+	angel._lead_rest = 0.0
+	var infection: InfectionComponent = angel.heart.infection
+	var pilgrims := false
+	start = Time.get_ticks_msec()
+	while is_instance_valid(angel) and angel.state != angel.DIE and Time.get_ticks_msec() - start < 90000:
+		await get_tree().physics_frame
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if get_tree().paused:
+			continue
+		if angel.state == angel.LULL:
+			var running := 0
+			for p in angel.crowd.people:
+				if angel.lull_bands.has(p.band):
+					running += 1
+			pilgrims = pilgrims or (angel.lull_heads > 0 and running > 0)
+		elif angel.state == angel.LAST:
+			for s in angel.shades:
+				if s.dead < 0.0:
+					s.infection.apply_direct(100.0)
+					break
+		elif angel.state != angel.DESCEND and not angel.raid.active:
+			infection.apply_direct(4.0)
+	check(is_instance_valid(angel) and angel.phases_seen == [1, 2, 3, 4], "Archangel: four phases in order (%s)" % [str(angel.phases_seen) if is_instance_valid(angel) else "gone"])
+	check(pilgrims, "Archangel: a lull sends pilgrims across the ring")
+	await wait_seconds(3.6)
+	check(is_instance_valid(angel) and angel.ring_falls > 2.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05, "Archangel: its ring falls when it does")
+	if is_instance_valid(angel):
+		# No victory page in this check: it is cleared away before it would call one.
+		angel.done = true
+	await wait_seconds(0.4)
+	lead.god_mode = was_god
+
+
+## Rage: a kill fills it, the key does nothing under a third, fires above it and
+## enrages the Adults (the sim is handed faster, harder, sooner Bites); it burns to
+## nothing, ends, and the Colony's numbers come back. Surge works while it burns.
+func check_rage() -> void:
+	var rage: Node = scene.rage
+	var colony: Node = scene._colony
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	var started := [0]
+	var ended := [0]
+	rage.rage_started.connect(func() -> void: started[0] += 1)
+	rage.rage_ended.connect(func() -> void: ended[0] += 1)
+	# A kill fills the meter.
+	rage.level = 0.0
+	rage.pending = 0.0
+	var kills_before: int = rage.kills_seen
+	var victim := _living_person()
+	check(victim != null, "Rage: someone to kill")
+	if victim != null:
+		victim.infection.catch_plague(0.0, 100000.0)
+	await wait_seconds(0.6)
+	check(rage.kills_seen > kills_before and rage.level > 0.0, "Rage: a kill fills the meter")
+	# Under a third the key does nothing.
+	rage.level = rage.min_fire() * 0.5
+	rage.pending = 0.0
+	await _press_rage()
+	check(not rage.active and started[0] == 0, "Rage: the key does nothing under a third")
+	# Over a third it fires, and the sim is handed enraged Adults.
+	rage.level = 0.5
+	rage.pending = 0.0
+	await _press_rage()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(rage.active and started[0] == 1 and rage.fired >= 1, "Rage: the key fires it over a third")
+	var chunk_ratio: float = colony.synced_chunk / maxf(0.001, colony.bite_chunk)
+	var cooldown_ratio: float = colony.synced_cooldown / maxf(0.001, colony.bite_cooldown)
+	var speed_ratio: float = colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace())
+	check(absf(chunk_ratio - 1.35) < 0.02 and absf(cooldown_ratio - 0.8) < 0.02 and absf(speed_ratio - 1.25) < 0.03,
+		"Rage: Adults Bite harder, sooner and run faster (%.2f %.2f %.2f)" % [chunk_ratio, cooldown_ratio, speed_ratio])
+	# Surge stays free while it burns.
+	Input.action_press("surge")
+	await wait_seconds(0.3)
+	check(colony.surging and rage.active, "Rage: Surge works while it burns")
+	Input.action_release("surge")
+	# It does not fill while it burns.
+	var burning: float = rage.level
+	victim = _living_person()
+	if victim != null:
+		victim.infection.catch_plague(0.0, 100000.0)
+	await wait_seconds(0.3)
+	check(rage.level < burning and rage.pending == 0.0, "Rage: no fill while it burns")
+	# It burns out, ends, and the numbers come back.
+	var waited := 0.0
+	while rage.active and waited < 8.0:
+		await wait_seconds(0.25)
+		waited += 0.25
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	# (It fills again at once from the street's kills, a little.)
+	check(not rage.active and rage.level < 0.01 and ended[0] == 1 and waited < 6.5, "Rage: it burns out and ends (%.2f s)" % waited)
+	check(is_equal_approx(colony.synced_chunk, colony.bite_chunk) and is_equal_approx(colony.synced_cooldown, colony.bite_cooldown)
+		and absf(colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace()) - 1.0) < 0.03, "Rage: the Colony's numbers come back")
+	lead.god_mode = was_god
+
+
+## Church clock: stretched hours over the 15-minute Area, Hue-and-Cry-style
+## announcement ahead of 15:00, and the Archangel landing on the clock at 900 s
+## in town-time (not pulled early by kills).
+func check_clock() -> void:
+	var church: Node = scene.church
+	var d: RoundDirector = scene.director
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	check(church.HOURS == [450.0, 570.0, 690.0, 900.0], "Church hours stretched for 15-minute Area: %s" % str(church.HOURS))
+	var saved_v_from: float = d._v_from
+	var saved_t_from: float = d._t_from
+	var saved_vigilance: float = d.vigilance
+	var saved_step: int = d.step
+	var saved_dead: int = d.dead_count
+	var saved_next: int = church.next
+	var saved_began: float = church.began
+	var saved_pilgrimages: int = church.pilgrimages
+	var announced_events: Array = []
+	var on_announced := func(at: Vector3, warn_s: float) -> void:
+		announced_events.append([at, warn_s])
+	church.archangel_announced.connect(on_announced)
+	var set_town_seconds := func(target_s: float) -> void:
+		var target_v: float = target_s / 60.0
+		d._t_from = d.elapsed
+		d._v_from = target_v
+		d.vigilance = target_v
+		d.step = floori(target_v)
+	church._clear_archangel_announce()
+	church.pilgrimages = 0
+	church.began = 0.0
+	church.next = 3
+	# Even with a high Death Toll (old CALLED kill-pull), nothing fires before the warning window.
+	d.dead_count = 3000
+	var count_before: int = church.archangel_announcements
+	set_town_seconds.call(890.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not church.archangel_warning and church.archangel_announcements == count_before and not church.active.has("archangel"),
+		"Archangel waits for its 15:00 warning window in town-time")
+	# Inside [900 - ARCHANGEL_WARN, 900): announcement fires with toast before landing.
+	set_town_seconds.call(900.0 - float(church.ARCHANGEL_WARN) + 1.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hud: Node = scene.get_node("HUD")
+	var has_toast := false
+	for item: Variant in hud._toasts:
+		if item is Dictionary:
+			var label: Label = (item as Dictionary).get("label") as Label
+			if label != null and label.text == String(church.ARCHANGEL_TOAST):
+				has_toast = true
+				break
+	check(church.archangel_warning and church.archangel_announcements == count_before + 1 and announced_events.size() == 1 and has_toast and not church.active.has("archangel"),
+		"Archangel announcement and toast fire before 900 s town-time")
+	# Right at 900 s town-time: the Archangel lands and the warning clears.
+	set_town_seconds.call(900.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not church.archangel_warning and church.active.has("archangel") and church.next == church.HOURS.size(),
+		"Archangel lands at 900 s in town-time")
+	# Clean up the staged Archangel and restore clock state for the remaining flow checks.
+	if church.archangel_announced.is_connected(on_announced):
+		church.archangel_announced.disconnect(on_announced)
+	if church.active.has("archangel"):
+		var angel: Node = church.active["archangel"]
+		church.active.erase("archangel")
+		if is_instance_valid(angel):
+			angel.queue_free()
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church._clear_archangel_announce()
+	church.light.clear()
+	if DisplayServer.get_name() != "headless":
+		church.seraph.open(Vector3.ZERO)
+		church.seraph.finish()
+	d._v_from = saved_v_from
+	d._t_from = saved_t_from
+	d.vigilance = saved_vigilance
+	d.step = saved_step
+	d.dead_count = saved_dead
+	church.next = saved_next
+	church.began = saved_began
+	church.pilgrimages = saved_pilgrimages
+	lead.god_mode = was_god
+	await get_tree().process_frame
+
+
+## Decision 12 (Nest conveniences): proves every new upgrade's effect at rank 1
+## and confirms rank 0 changes nothing. Restores scene state before returning.
+func check_conveniences() -> void:
+	const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+	const Lean := preload("res://scripts/modes/endless/lean.gd")
+	var lead: Node3D = scene._rat
+	var picker: Control = scene.picker
+	var rage: Node = scene.rage
+	var was_god: bool = lead.god_mode
+	var was_forced: Dictionary = Nest.forced.duplicate()
+	var was_lean: String = Nest.forced_lean
+	var was_locked: String = scene.locked_perk
+	var was_offer: String = scene.current_offer
+	var was_picks: int = scene.hand_picks
+	var was_next_hand: float = scene.next_hand
+	var was_start_adults: int = scene._colony.start_adults
+	var was_touch: bool = lead.feed_on_touch
+	var was_rage_level: float = rage.level
+	var was_rage_active: bool = rage.active
+	var was_rage_fired: int = rage.fired
+	var was_rage_pending: float = rage.pending
+	var was_grace: float = scene.finds.grace
+	var had_choice: bool = scene.effects.totals.has("choice")
+	var saved_choice: Variant = scene.effects.totals.get("choice", 0.0)
+	lead.god_mode = true
+	while picker.visible or get_tree().paused:
+		if picker.visible:
+			picker.select("")
+		await wait_seconds(0.2)
+	Nest.forced = {}
+	Nest.forced_lean = ""
+	# Rank-0 baseline: none of the 11 conveniences changes anything when unbought.
+	var conv_ids: Array[String] = [
+		"wide_hand", "lock", "lean", "start_rats", "first_hand",
+		"rage_start", "rage_fill", "rage_burn", "running_feed", "fetch", "rage_auto",
+	]
+	var all_zero := Nest.chosen_lean() == ""
+	for id in conv_ids:
+		all_zero = all_zero and Nest.rank(id) == 0 and is_equal_approx(Nest.boost(id), 0.0)
+	check(all_zero, "Nest conveniences: rank 0 leaves every boost at zero")
+	# Wide Hand: rank 0 deals 3 ordinary Perks, rank 1 deals 4.
+	scene.effects.totals.erase("choice")
+	scene.hand_picks = 1
+	scene.current_offer = "Blight 10"
+	var h0: Array = scene.deal()
+	Nest.forced = {"wide_hand": 1}
+	var h1: Array = scene.deal()
+	if had_choice:
+		scene.effects.totals["choice"] = saved_choice
+	check(h0.size() == 3 and h1.size() == 4, "Nest Wide Hand: rank 0 deals 3, rank 1 deals 4 (%d -> %d)" % [h0.size(), h1.size()])
+	# Lock: hidden at rank 0; at rank 1 holds a Blight Perk into the next hand, hidden on Landmark hands.
+	Nest.forced = {}
+	scene.locked_perk = ""
+	scene.current_offer = "Blight 10"
+	scene._offer()
+	var lock_hidden_r0: bool = not picker.can_lock and not picker.lock_btn.visible
+	picker.select("")
+	await wait_seconds(0.4)
+	Nest.forced = {"lock": 1}
+	scene.current_offer = "Blight 10"
+	scene._offer()
+	var lock_shown_r1: bool = picker.can_lock and picker.lock_btn.visible and picker.offers.size() >= 2
+	var held_id := ""
+	var held_kept := false
+	var held_dealt := false
+	if lock_shown_r1:
+		held_id = picker.offers[0].id
+		var other_id: String = picker.offers[1].id
+		picker._ask_lock()
+		picker.select(held_id)
+		var stayed_open: bool = picker.visible and scene.locked_perk == held_id and picker.locked_id == held_id
+		picker.select(other_id)
+		await wait_seconds(0.4)
+		held_kept = stayed_open and scene.locked_perk == held_id
+		scene.current_offer = "Blight 11"
+		var next_cards: Array = scene.deal()
+		held_dealt = next_cards.any(func(p): return p.id == held_id)
+	else:
+		picker.select("")
+		await wait_seconds(0.4)
+	scene.current_offer = "Landmark"
+	scene._offer()
+	var lock_hidden_rare: bool = not picker.can_lock and not picker.lock_btn.visible
+	picker.select("")
+	await wait_seconds(0.4)
+	scene.locked_perk = ""
+	check(lock_hidden_r0 and lock_shown_r1 and held_kept and held_dealt and lock_hidden_rare,
+		"Nest Lock: hidden at rank 0 and rare hands, holds chosen Perk into the next Blight hand")
+	# Starting Lean: rank 0 rolls untouched; rank 1 pulls the chosen Archetype into liked[0] with higher weight.
+	Nest.forced = {}
+	Nest.forced_lean = ""
+	var lean0 := Lean.new()
+	lean0.roll(scene.perks, 43)
+	var lean0_b := Lean.new()
+	lean0_b.roll(scene.perks, 43)
+	var pick_fam: String = lean0.spared if lean0.spared != "" else lean0.families[-1]
+	Nest.forced = {"lean": 1}
+	Nest.forced_lean = pick_fam
+	var lean1 := Lean.new()
+	lean1.roll(scene.perks, 43)
+	check(lean0.liked == lean0_b.liked and Nest.chosen_lean() == pick_fam and lean1.liked.size() >= 1
+		and lean1.liked[0] == pick_fam and lean1.spared != pick_fam and lean1.of(pick_fam) > lean0.of(pick_fam),
+		"Nest Starting Lean: rank 0 deterministic, rank 1 favours %s (%.2f -> %.2f)" % [pick_fam, lean0.of(pick_fam), lean1.of(pick_fam)])
+	# Rage upgrades: Starting Rage, Quick Rage, Long Rage, Auto-Rage.
+	Nest.forced = {}
+	Nest.forced_lean = ""
+	var base_start: float = rage.start_fill()
+	var base_fill: float = rage.fill_mult()
+	var base_burn: float = rage.burn_mult()
+	var base_auto: bool = rage.auto_fire_enabled()
+	Nest.forced = {"rage_start": 1, "rage_fill": 1, "rage_burn": 1}
+	check(is_equal_approx(base_start, float(rage.tuning.get("start_fill"))) and is_equal_approx(rage.start_fill(), base_start + 0.25),
+		"Nest Starting Rage: rank 0 %.2f, rank 1 %.2f" % [base_start, rage.start_fill()])
+	check(is_equal_approx(base_fill, float(rage.tuning.get("fill_mult"))) and is_equal_approx(rage.fill_mult(), base_fill * 1.15),
+		"Nest Quick Rage: rank 0 %.2f, rank 1 %.2f" % [base_fill, rage.fill_mult()])
+	check(is_equal_approx(base_burn, float(rage.tuning.get("burn_mult"))) and is_equal_approx(rage.burn_mult(), base_burn * 0.88),
+		"Nest Long Rage: rank 0 %.2f, rank 1 %.2f" % [base_burn, rage.burn_mult()])
+	if rage.active:
+		rage._end()
+	Nest.forced = {}
+	rage.level = 1.0
+	rage.pending = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var no_auto_r0: bool = not base_auto and not rage.active
+	Nest.forced = {"rage_auto": 1}
+	rage.level = 1.0
+	rage.pending = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fired_auto_r1: bool = rage.auto_fire_enabled() and rage.active
+	if rage.active:
+		rage._end()
+	check(no_auto_r0 and fired_auto_r1, "Nest Auto-Rage: silent at rank 0, fires itself when full at rank 1")
+	# Head start (Starting Brood, Early Hand) and Running Feed.
+	Nest.forced = {}
+	scene._colony.start_adults = 0
+	scene.next_hand = scene.FIRST_HAND
+	lead.feed_on_touch = false
+	scene.effects.apply_nest_start()
+	var start_r0_ok: bool = scene._colony.start_adults == 0 and is_equal_approx(scene.next_hand, scene.FIRST_HAND) and not lead.feed_on_touch
+	Nest.forced = {"start_rats": 1, "first_hand": 1, "running_feed": 1}
+	scene.effects.apply_nest_start()
+	var start_r1_ok: bool = scene._colony.start_adults == 2 and is_equal_approx(scene.next_hand, scene.FIRST_HAND - 10.0) and lead.feed_on_touch
+	check(start_r0_ok and start_r1_ok,
+		"Nest Head start & Running Feed: rank 0 neutral, rank 1 adds 2 Adults, -10 s first hand, and Running Feed")
+	# Gather: Bones and Finds stay put 5 m away at rank 0, fly to the Lead Rat at rank 1.
+	Nest.forced = {}
+	scene.finds.grace = 0.0
+	lead.velocity = Vector3.ZERO
+	var spot := lead.global_position + Vector3(5.0, 0.0, 0.0)
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var cand := lead.global_position + Vector3(cos(a) * 5.0, 0.0, sin(a) * 5.0)
+		if scene._colony.nav == null or not scene._colony.nav.is_blocked_xy(cand.x, cand.z):
+			spot = cand
+			break
+	var test_find = scene.finds.drop("rind", spot, "check", true)
+	var test_bone := Scrap.new()
+	test_bone.kind = &"bone"
+	test_bone.pickup_radius = 1.6
+	test_bone.position = spot
+	scene.add_child(test_bone)
+	await wait_seconds(0.4)
+	var idle_r0: bool = test_find != null and scene.finds.all().has(test_find) and not test_find.pulling \
+		and is_instance_valid(test_bone) and not test_bone._drifting and not test_bone._taken
+	Nest.forced = {"fetch": 1}
+	var fetch_wait := 0.0
+	while fetch_wait < 1.8 and ((test_find != null and scene.finds.all().has(test_find)) or (is_instance_valid(test_bone) and not test_bone._taken)):
+		await wait_seconds(0.1)
+		fetch_wait += 0.1
+	var fetched_r1: bool = (test_find == null or not scene.finds.all().has(test_find)) and (not is_instance_valid(test_bone) or test_bone._taken)
+	if is_instance_valid(test_bone):
+		test_bone.queue_free()
+	if test_find != null and scene.finds.all().has(test_find):
+		scene.finds.all().erase(test_find)
+	check(idle_r0 and fetched_r1, "Nest Gather: Bones and Finds stay put at rank 0, fly to the Lead Rat at rank 1")
+	# Restore live scene state cleanly for the checks that follow.
+	Nest.forced = was_forced
+	Nest.forced_lean = was_lean
+	scene.locked_perk = was_locked
+	scene.current_offer = was_offer
+	scene.hand_picks = was_picks
+	scene.next_hand = was_next_hand
+	scene._colony.start_adults = was_start_adults
+	lead.feed_on_touch = was_touch
+	if rage.active and not was_rage_active:
+		rage._end()
+	rage.level = was_rage_level
+	rage.pending = was_rage_pending
+	rage.fired = was_rage_fired
+	scene.finds.grace = was_grace
+	lead.god_mode = was_god
+	await get_tree().process_frame
+
+
+## The Reliquary, sealed (church/reliquary_sealed.gd, Decisions 14 & 15):
+## seals its square, holds the Lead Rat in, uses a 2-layer boss bar, shields the
+## Lead Rat with packed followers, ends Ward I exhausted when its four bearers
+## are bitten, sends pilgrims in its lull, narrows its five arms per candle
+## snuffed in Ward II, and falls with the last candle.
+func check_reliquary_end() -> void:
+	var church: Node = scene.church
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.spawn("reliquary_end")
+	var boss: Node3D = church.active.get("reliquary_end")
+	check(boss != null, "Reliquary end: it comes")
+	if boss == null:
+		lead.god_mode = was_god
+		return
+	boss.lull_time = 1.5
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if church.page.modal:
+			church.page._dismiss()
+		await get_tree().physics_frame
+	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"]) if is_instance_valid(boss) else 0
+	check(is_instance_valid(boss) and boss.sealed and get_tree().has_group("archangel_seal") and scene.director.pace < 0.05 and layers == 2,
+		"Reliquary end: its ring seals the square, stops the clock and shows 2 bar layers (layers=%d)" % layers)
+	if not is_instance_valid(boss):
+		lead.god_mode = was_god
+		return
+	# The seal holds the Lead Rat in.
+	var out: Vector3 = boss.ring_at + Vector3(boss.ring_r + 8.0, 0.0, 0.0)
+	lead.global_position = Vector3(out.x, lead.global_position.y, out.z)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var off: Vector3 = lead.global_position - boss.ring_at
+	off.y = 0.0
+	check(off.length() <= boss.ring_r, "Reliquary end: the seal holds the Lead Rat in")
+	# The Colony shields its Lead Rat when packed in, and bare takes a wound.
+	var colony: Node = scene._colony
+	var sim: ColonySim = colony.sim
+	var saved_hp: float = lead.health
+	var saved_max_hp: float = lead.max_health
+	var saved_invuln: float = lead._invulnerable_left
+	var saved_leap: float = lead.leap_left
+	var saved_fat: float = float(lead.glutton._fat_left) if lead.glutton != null else 0.0
+	var center := Vector3(boss.ring_at.x, 0.0, boss.ring_at.z)
+	lead.global_position = Vector3(center.x, lead.global_position.y, center.z)
+	lead.max_health = maxf(saved_max_hp, 100.0)
+	lead.health = 100.0
+	if lead.glutton != null:
+		lead.glutton._fat_left = 9.0
+	var only_lead := func(p: Vector3) -> bool:
+		var dx: float = p.x - center.x
+		var dz: float = p.z - center.z
+		return dx * dx + dz * dz < 0.0001
+	var test_blow: ReliquarySealedScript.Blow = ReliquarySealedScript.Blow.new()
+	test_blow.name = "arms3"
+	var want_pack: int = ChurchShield.SHIELD_FULL + ChurchShield.SHIELD_COST
+	for k in want_pack:
+		var a: float = TAU * float(k) / float(want_pack)
+		var rid: int = sim.add_rat(false, center)
+		if rid >= 0:
+			sim.set_rat_position(rid, center + Vector3(cos(a), 0.0, sin(a)) * 1.2)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz < 0.01:
+			sim.set_rat_position(id, center + Vector3(1.2, 0.0, 0.0))
+	colony._emit_counts_changed()
+	test_blow.before = boss.colony_size()
+	var packed_rats_before: int = sim.rat_count()
+	var blows_before: int = int(boss.rec["shield_blows"])
+	var spent_before: int = int(boss.rec["shield_rats"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	boss._lead_rest = 0.0
+	boss._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(is_equal_approx(lead.health, 100.0) and packed_rats_before - sim.rat_count() == ChurchShield.SHIELD_COST
+		and int(boss.rec["shield_blows"]) == blows_before + 1 and int(boss.rec["shield_rats"]) == spent_before + ChurchShield.SHIELD_COST,
+		"Reliquary end: packed Colony shields Lead Rat (hp=%.2f, rats=%d->%d)" % [lead.health, packed_rats_before, sim.rat_count()])
+	var clear_r2: float = (ChurchShield.SHIELD_R + 0.5) * (ChurchShield.SHIELD_R + 0.5)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz <= clear_r2:
+			sim.kill_rat(id)
+	colony.settle()
+	var bare_hp_before: float = lead.health
+	var bare_rats_before: int = sim.rat_count()
+	var wounds_before: float = float(boss.rec["wounds_through"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	boss._lead_rest = 0.0
+	boss._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(lead.health < bare_hp_before and sim.rat_count() == bare_rats_before and float(boss.rec["wounds_through"]) > wounds_before,
+		"Reliquary end: bare Lead Rat takes wound (hp=%.2f->%.2f, rats=%d->%d)" % [bare_hp_before, lead.health, bare_rats_before, sim.rat_count()])
+	lead.max_health = saved_max_hp
+	lead.health = saved_hp
+	lead._invulnerable_left = saved_invuln
+	lead.leap_left = saved_leap
+	if lead.glutton != null:
+		lead.glutton._fat_left = saved_fat
+	boss._lead_rest = 0.0
+	# Ward I: biting the four bearers ends Ward I and it stands exhausted.
+	var bearers_list: Array = boss.living("bearer")
+	for bearer in bearers_list:
+		bearer.infection.apply_direct(100.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.bearers_bitten == 4 and boss.state == boss.WARD1_EXHAUSTED
+		and boss.raid_open() and boss.heart.is_in_group("townsfolk"),
+		"Reliquary end: biting the four bearers ends Ward I and it stands exhausted (bitten=%d, state=%d)" % [boss.bearers_bitten, boss.state])
+	# Finish Ward I's exhausted bar into the lull, and verify pilgrims flee across the ring.
+	var infection: InfectionComponent = boss.heart.infection
+	var pilgrims := false
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.ward == 1 and not boss.over and Time.get_ticks_msec() - start < 30000:
+		await get_tree().physics_frame
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if get_tree().paused:
+			continue
+		if boss.state == boss.LULL:
+			var running := 0
+			for p in boss.crowd.people:
+				if boss.lull_bands.has(p.band):
+					running += 1
+			pilgrims = pilgrims or (boss.lull_heads > 0 and running > 0)
+		elif boss.state == boss.WARD1_EXHAUSTED and not boss.raid.active:
+			infection.apply_direct(5.0)
+	check(pilgrims, "Reliquary end: the lull brings its pilgrims across the ring")
+	# Ward II: snuffing a candle narrows the five arms; the last candle ends Ward II and it falls.
+	var lit_candles: Array = boss.living("ring_candle") if is_instance_valid(boss) else []
+	var wide_before: float = float(boss.arm_half) if is_instance_valid(boss) else 0.0
+	if not lit_candles.is_empty():
+		lit_candles[0].infection.apply_direct(100.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.ward == 2 and boss.candles_snuffed == 1 and boss.arm_half < wide_before,
+		"Reliquary end: snuffing a candle narrows the arms (%.3f -> %.3f)" % [wide_before, boss.arm_half if is_instance_valid(boss) else 0.0])
+	if is_instance_valid(boss):
+		for candle in boss.living("ring_candle"):
+			candle.infection.apply_direct(100.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.over and boss.state == boss.DIE and boss.candles_snuffed == boss.CANDLE_COUNT
+		and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
+		"Reliquary end: the last candle ends Ward II and it falls (snuffed=%d, over=%s)" % [boss.candles_snuffed if is_instance_valid(boss) else -1, str(boss.over) if is_instance_valid(boss) else "gone"])
+	if is_instance_valid(boss):
+		boss.done = true
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	await wait_seconds(0.4)
+	lead.god_mode = was_god
+
+
+## The Breeds (breeds.gd, docs/adr/0009): a Breed's Perk shifts births its way,
+## the sim rolls births to the shares, a Sewer Brute takes several blows, and each
+## Breed does its one thing in the street.
+func check_breeds() -> void:
+	const Breeds := preload("res://scripts/modes/endless/breeds.gd")
+	var breeds: Node = scene.effects.breeds
+	var colony: Colony = scene._colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = scene._rat
+	var was_god: bool = lead.god_mode
+	var was_at: Vector3 = lead.position
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	# The shares: 15% a stack, seven at most, past a whole in proportion.
+	var one := Breeds.shares(PackedInt32Array([0, 1, 0, 0, 0]))
+	var full := Breeds.shares(PackedInt32Array([0, 0, 0, 0, 9]))
+	var two := Breeds.shares(PackedInt32Array([0, 7, 0, 0, 7]))
+	check(is_equal_approx(one[0], 0.85) and is_equal_approx(one[1], 0.15) and is_equal_approx(full[4], 1.0) and full[0] == 0.0
+		and is_equal_approx(two[1], 0.5) and is_equal_approx(two[4], 0.5), "Breeds: 15%% of births a stack, shared past a whole (%s %s %s)" % [one, full, two])
+	# The sim rolls every birth to them.
+	var lab := ColonySim.new()
+	lab.configure(Breeds.stats())
+	lab.configure({"breed_shares": Breeds.shares(PackedInt32Array([0, 2, 0, 0, 4]))})
+	for i in 2000:
+		lab.add_rat(true, Vector3(i % 50, 0, floori(i / 50.0)) * 0.4)
+	var rolled: PackedInt32Array = lab.breed_counts()
+	check(absf(rolled[0] / 2000.0 - 0.1) < 0.03 and absf(rolled[1] / 2000.0 - 0.3) < 0.04 and absf(rolled[4] / 2000.0 - 0.6) < 0.04
+		and rolled[2] == 0 and rolled[3] == 0, "Breeds: the sim rolls births to the shares (%s)" % [rolled])
+	# No Breed is born before its Perk; one stack each brings all four in.
+	var counts: PackedInt32Array = breeds.counts()
+	var unearned := false
+	for b in range(1, Breeds.COUNT):
+		unearned = unearned or (counts[b] > 0 and int(scene.stacks.get(Breeds.PERKS[b], 0)) == 0)
+	check(not unearned, "Breeds: none is born before its Perk (%s)" % [counts])
+	for b in range(1, Breeds.COUNT):
+		if not scene.stacks.has(Breeds.PERKS[b]):
+			scene._chosen(Breeds.PERKS[b])
+	var held: PackedInt32Array = breeds.stacks
+	check(held[1] >= 1 and held[2] >= 1 and held[3] >= 1 and held[4] >= 1, "Breeds: their Perks are held (%s)" % [held])
+	var born: Array[int] = []
+	for i in 120:
+		var id: int = colony.spawn_adult(lead.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
+		if id >= 0:
+			born.append(id)
+	var after: PackedInt32Array = breeds.counts()
+	var each := true
+	for b in range(1, Breeds.COUNT):
+		each = each and after[b] - counts[b] >= 4
+	check(born.size() >= 100 and each and after[0] - counts[0] < born.size() * 0.75, "Breeds: births follow their Perks (%s to %s)" % [counts, after])
+	for id in born:
+		if sim.has_rat(id):
+			sim.set_rat_breed(id, Breeds.PLAIN)
+			sim.kill_rat(id)
+	colony.settle()
+	# A Sewer Brute takes three times the blows a plain Adult does.
+	var spot := lead.position + Vector3(2, 0, 0)
+	var brute := sim.add_rat(false, spot, Breeds.BRUTE)
+	var plain := sim.add_rat(false, spot, Breeds.PLAIN)
+	var plain_blows := 0
+	while sim.has_rat(plain) and plain_blows < 20:
+		sim.damage_rat(plain, 1.0)
+		plain_blows += 1
+	var brute_blows := 0
+	while sim.has_rat(brute) and brute_blows < 40:
+		sim.damage_rat(brute, 1.0)
+		brute_blows += 1
+	check(brute_blows == 3 * plain_blows, "Breeds: a Sewer Brute takes %d blows to a plain Adult's %d" % [brute_blows, plain_blows])
+	# Each does its thing beside someone in the street.
+	var victim := _living_person() as Person
+	check(victim != null, "Breeds: someone in the street")
+	if victim == null:
+		lead.god_mode = was_god
+		return
+	lead.position = victim.position + Vector3(4, 0, 0)
+	await wait_seconds(0.4)
+	# The street can empty while the Colony feeds: then a few come to market.
+	var called := []
+	victim = _breeds_victim(lead.position, called)
+	check(victim != null, "Breeds: someone by the Lead Rat")
+	if victim == null:
+		lead.position = was_at
+		lead.god_mode = was_god
+		return
+	var shot: float = victim.infection.value
+	var bursts: int = breeds.bursts
+	var hits: int = breeds.burst_hits
+	var bloater := sim.add_rat(false, victim.position + Vector3(0.6, 0, 0), Breeds.BLOATER)
+	sim.kill_rat(bloater)
+	await wait_seconds(0.5)
+	check(breeds.bursts == bursts + 1 and breeds.burst_hits == hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
+		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %.1f to %.1f)" % [breeds.bursts - bursts, shot, victim.infection.value])
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var clouds: int = breeds.clouds
+		var cloud_hits: int = breeds.cloud_hits
+		shot = victim.infection.value
+		colony.breed_bit.emit(Breeds.BEARER, victim.get_instance_id(), victim.position, Vector3.FORWARD)
+		await wait_seconds(1.2)
+		check(breeds.clouds == clouds + 1 and breeds.cloud_hits >= cloud_hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
+			"Breeds: a Plague-bearer's Bite leaves a cloud of Infection (%d ticks reached)" % (breeds.cloud_hits - cloud_hits))
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var knocks: int = breeds.knocks
+		await get_tree().physics_frame
+		colony.breed_bit.emit(Breeds.BRUTE, victim.get_instance_id(), victim.position, Vector3.FORWARD)
+		check(breeds.knocks > knocks and victim.state == Person.REEL, "Breeds: a Sewer Brute's Bite knocks people down")
+	await wait_seconds(1.6)
+	victim = _breeds_victim(lead.position, called)
+	if victim != null and victim.state != Person.REEL:
+		var drags: int = breeds.drags
+		var was: Vector3 = victim.position
+		# Bitten from the Lead Rat's side, where the street is open: dragged that way.
+		var way := Vector3(lead.position.x - was.x, 0.0, lead.position.z - was.z)
+		way = way.normalized() if way.length_squared() > 0.01 else Vector3.BACK
+		colony.breed_bit.emit(Breeds.RUNNER, victim.get_instance_id(), victim.position, -way)
+		# Thrown toward the Runner at once (what the crowd does with them after,
+		# among the Brutes' knocks and the press of the market, is the crowd's).
+		var pull := victim.velocity.dot(way)
+		check(breeds.drags == drags + 1 and victim.state == Person.REEL and pull > 1.0,
+			"Breeds: a Runner's Bite drags its victim down toward it (%d drags, state %d, %.2f m/s)" % [breeds.drags - drags, victim.state, pull])
+		await wait_seconds(0.25)
+	# Runners dart ahead at people near the Lead Rat, and their real Bites land.
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		lead.position = victim.position + Vector3(5, 0, 0)
+	var darts: int = sim.darts()
+	var runners: Array[int] = []
+	for i in 16:
+		runners.append(sim.add_rat(false, lead.position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), Breeds.RUNNER))
+	var waited := 0.0
+	while sim.darts() == darts and waited < 4.0:
+		await wait_seconds(0.25)
+		waited += 0.25
+	check(sim.darts() > darts, "Breeds: Runners dart at people near the Lead Rat (%d darts)" % (sim.darts() - darts))
+	for id in runners:
+		if sim.has_rat(id):
+			sim.kill_rat(id)
+	colony.settle()
+	for p: Variant in called:
+		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
+			scene.crowd.leave(p)
+	lead.position = was_at
+	lead.god_mode = was_god
+	await wait_seconds(0.3)
+
+
+## Someone standing within 12 m of `at` for the Breeds' checks. When nobody is,
+## six come to market round `at`, and are kept in `called` to be sent home.
+func _breeds_victim(at: Vector3, called: Array) -> Person:
+	var p := _living_person_near(at, 12.0)
+	if p != null:
+		return p
+	var crowd: Node = scene.crowd
+	var band: RefCounted = crowd.new_band("market")
+	band.home = at
+	band.anchor = at
+	band.waiting = 6
+	crowd.bands.append(band)
+	for i in 6:
+		var a := i * 2.39996
+		called.append(crowd.recruit(band, at + Vector3(cos(a), 0.0, sin(a)) * (2.5 + 0.4 * i), Vector2.ZERO))
+	return _living_person_near(at, 12.0)
+
+
+## Someone of the Crowd still alive within `reach` of `at`, standing, or null.
+func _living_person_near(at: Vector3, reach: float) -> Person:
+	for p in scene.crowd.people:
+		if is_instance_valid(p) and p.infection != null and not p.infection.is_dead() and p.state not in [Person.AWAY, Person.STEP, Person.REEL] \
+				and not p.held and p.perch.y <= 0.0 and p.position.distance_to(at) <= reach:
+			return p
+	return null
+
 
 ## Walks the Lead Rat over where a house stands: how far he got.
 func walk_over(house: House, span: float) -> float:
@@ -472,7 +1337,13 @@ func exercise() -> void:
 	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)
 	doctor._finish_flask()
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
+	await check_breeds()
 	await check_pressure()
+	await check_rage()
+	await check_clock()
+	await check_archangel()
+	await check_conveniences()
+	await check_reliquary_end()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":

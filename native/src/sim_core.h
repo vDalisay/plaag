@@ -51,6 +51,38 @@ enum RatState : uint8_t {
 	POUR_OUT = 5,
 };
 
+// The Colony's Breeds (docs/adr/0009): what kind of rat each follower is. PLAIN
+// is the rat no Perk has touched; a Pup carries its Breed from birth and shows
+// it from Maturing.
+enum Breed : uint8_t {
+	PLAIN = 0,
+	BLOATER = 1,
+	BEARER = 2, // Plague-bearer
+	BRUTE = 3, // Sewer Brute
+	RUNNER = 4,
+};
+constexpr int BREEDS = 5;
+
+// What a Breed is, as multiples of the plain Adult (GDScript's breeds.gd hands them over).
+struct BreedStats {
+	float speed = 1.0f; // its run
+	float health = 1.0f; // the blows it takes (times rat_health)
+	float size = 1.0f; // drawn size (times ADULT_SCALE)
+	float space = 1.0f; // the room it takes in the crowd
+	float dart = 0.0f; // m: how far it darts at a person near the Lead Rat (0 = never)
+};
+
+// The rat batches the sim packs: plain Adults, Pups, then one per Breed's Adults.
+constexpr int BATCH_ADULTS = 0;
+constexpr int BATCH_PUPS = 1;
+constexpr int BATCHES = 1 + BREEDS;
+// A Runner's dart: seconds it may run at its mark, and its rest after one.
+constexpr float DART_TIME = 1.6f;
+constexpr float DART_REST = 1.4f;
+// Darts go only at people this near the Lead Rat (the Runner keeps to the fight).
+constexpr float DART_LEASH = 9.0f;
+constexpr int DART_MARKS = 48;
+
 struct Rgb {
 	float r = 0.0f;
 	float g = 0.0f;
@@ -156,6 +188,12 @@ struct Params {
 	Rgb coat_dark = { 0.369f, 0.290f, 0.227f };
 	Rgb hurt_red = { 0.72f, 0.16f, 0.11f };
 	FollowTuning follow;
+	// Each Breed's numbers, and the share of births each takes (cumulative, the
+	// last 1): a new rat rolls once against it.
+	BreedStats breed[BREEDS];
+	float breed_cumulative[BREEDS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	// The Breed's batches are drawn apart (their MultiMeshes are set).
+	bool breeds_apart = false;
 };
 
 // The Lead Rat as the Colony sees it this frame.
@@ -196,6 +234,8 @@ struct Rats {
 	std::vector<float> hp; // health left (rat_health / pup_health)
 	std::vector<float> hurt_t; // >0 = flashing red after a hit
 	std::vector<uint8_t> is_pup;
+	std::vector<uint8_t> breed; // Breed, fixed at birth
+	std::vector<float> dart_t; // Runners: >0 darting at (goal_x, goal_z), <0 resting, 0 ready
 	std::vector<uint8_t> state; // RatState
 	std::vector<uint8_t> raiding;
 	std::vector<uint8_t> escaping; // 0 = none, 1 = escape
@@ -206,6 +246,9 @@ struct Rats {
 	// id -> index, -1 once the rat is gone. Ids count up from 1.
 	std::vector<int32_t> index_of_id;
 	int32_t next_id = 1;
+	// Living rats of each Breed (Pups included), and the Adults among them.
+	int breed_count[BREEDS] = {};
+	int breed_adults[BREEDS] = {};
 
 	void grow(int new_cap);
 	// Appends a slot (fields uninitialised) and gives it a fresh id. Returns the index.
@@ -309,6 +352,7 @@ struct StreamPlan {
 struct Events {
 	std::vector<int64_t> bite_folk;
 	std::vector<int32_t> bite_rats;
+	std::vector<uint8_t> bite_breed; // the biter's Breed, per bite
 	std::vector<float> bite_at; // x, z per bite
 	std::vector<float> bite_dir; // x, z per bite
 	std::vector<int64_t> house_bites;
@@ -320,6 +364,7 @@ struct Events {
 	std::vector<int32_t> dead_rats;
 	std::vector<float> deaths; // x, z per death
 	std::vector<uint8_t> death_was_pup;
+	std::vector<uint8_t> death_breed; // the dead rat's Breed (an Adult's; PLAIN for a Pup)
 	bool counts_changed = false;
 
 	bool empty() const {
@@ -389,12 +434,32 @@ struct SimCore {
 	std::vector<float> rank_side; // at the last ranking: how far across the stream each rat ran (NaN: off the trail)
 	std::vector<float> space; // this frame's personal space per rat (u): smaller for Pups, roomier in a pool
 
-	// MultiMesh buffers (STRIDE floats per visible rat).
-	std::vector<float> adult_buf, pup_buf;
-	int adult_visible = 0;
-	int pup_visible = 0;
+	// MultiMesh buffers (STRIDE floats per visible rat), one per batch
+	// (BATCH_ADULTS, BATCH_PUPS, then 1 + Breed).
+	std::vector<float> buf[BATCHES];
+	int visible[BATCHES] = {};
+	// Runners' marks this frame: people near the Lead Rat (folk snapshot indices).
+	std::vector<int32_t> dart_marks;
+	int darts = 0; // darts begun this Round
 
 	SimCore();
+	// The Breed a new rat is born to, by the births' shares.
+	uint8_t roll_breed();
+	// The batch rat `i` is drawn in.
+	int batch_of(int i) const {
+		if (rats.is_pup[i] != 0) {
+			return BATCH_PUPS;
+		}
+		return params.breeds_apart && rats.breed[i] != PLAIN ? 1 + rats.breed[i] : BATCH_ADULTS;
+	}
+	// An Adult's full health, by its Breed; a Pup's.
+	float full_health(int i) const {
+		return rats.is_pup[i] != 0 ? params.pup_health : params.rat_health * params.breed[rats.breed[i]].health;
+	}
+	// The drawn size of rat `i`.
+	float scale_of(int i) const {
+		return rats.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE * params.breed[rats.breed[i]].size;
+	}
 	void grow(int new_cap);
 	int house_slot(int64_t handle, bool add);
 	int corpse_at(int64_t handle) const {

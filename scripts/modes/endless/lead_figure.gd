@@ -35,6 +35,7 @@ var _still := 0.0
 var _clock := 0.0
 var _seen := Vector3.ZERO
 var _wound_until := 0
+var _shield_until := 0
 var _flash_pose := -1
 var _wound_materials: Array[StandardMaterial3D] = []
 
@@ -127,11 +128,23 @@ func _process(delta: float) -> void:
 		_flash_wound()
 
 
+## Short bone flash when the Colony shields the Lead Rat from an end boss's blow
+## (reuses the existing bone wound-flash overlay material; yields to a real wound).
+func flash_shield() -> void:
+	_shield_until = Time.get_ticks_msec() + 140
+	_flash_wound()
+
+
 func _flash_wound() -> void:
+	if _wound_materials.is_empty():
+		return
 	var pose := -1
-	var remaining := _wound_until - Time.get_ticks_msec()
+	var now := Time.get_ticks_msec()
+	var remaining := _wound_until - now
 	if remaining > 0:
 		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(remaining * 0.012), 0, 2)
+	elif _shield_until > now:
+		pose = 0
 	if _flash_pose == pose:
 		return
 	_flash_pose = pose

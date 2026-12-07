@@ -31,10 +31,13 @@ void kill_at(SimCore &c, int i) {
 		return;
 	}
 	const bool was_pup = r.is_pup[i] != 0;
+	const uint8_t breed = r.breed[i];
+	r.breed_count[breed] = std::max(0, r.breed_count[breed] - 1);
 	if (was_pup) {
 		r.pup_count = std::max(0, r.pup_count - 1);
 	} else {
 		r.adult_count = std::max(0, r.adult_count - 1);
+		r.breed_adults[breed] = std::max(0, r.breed_adults[breed] - 1);
 	}
 	Events &e = c.events;
 	e.dead_rats.push_back(r.id[i]);
@@ -42,6 +45,7 @@ void kill_at(SimCore &c, int i) {
 	e.deaths.push_back(r.pos_x[i]);
 	e.deaths.push_back(r.pos_z[i]);
 	e.death_was_pup.push_back(was_pup ? 1 : 0);
+	e.death_breed.push_back(was_pup ? (uint8_t)PLAIN : breed);
 	r.remove(i);
 	c.dirty_layout = true;
 }
@@ -138,6 +142,7 @@ void try_bite_street(SimCore &c, int i, float px, float pz, float r2, float cd_b
 	Events &e = c.events;
 	e.bite_folk.push_back(c.folk_handle[best]);
 	e.bite_rats.push_back(r.id[i]);
+	e.bite_breed.push_back(r.breed[i]);
 	e.bite_at.push_back(c.folk_x[best]);
 	e.bite_at.push_back(c.folk_z[best]);
 	e.bite_dir.push_back(dx);

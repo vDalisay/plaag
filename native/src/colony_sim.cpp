@@ -50,38 +50,40 @@ P to_packed(const std::vector<T> &v) {
 } // namespace
 
 ColonySim::ColonySim() {
-	sync_capacity();
 }
 
-void ColonySim::sync_capacity() {
-	const int64_t n = (int64_t)core.rats.cap * STRIDE;
-	if (adult_upload.size() != n) {
-		adult_upload.resize(n);
-		pup_upload.resize(n);
-		std::memcpy(adult_upload.ptrw(), core.adult_buf.data(), (size_t)n * sizeof(float));
-		std::memcpy(pup_upload.ptrw(), core.pup_buf.data(), (size_t)n * sizeof(float));
-	}
-	if (adult_mm.is_valid() && adult_mm->get_instance_count() != core.rats.cap) {
-		adult_mm->set_instance_count(core.rats.cap);
-	}
-	if (pup_mm.is_valid() && pup_mm->get_instance_count() != core.rats.cap) {
-		pup_mm->set_instance_count(core.rats.cap);
+void ColonySim::set_batch(int b, const Ref<MultiMesh> &mm) {
+	Batch &B = batches[b];
+	B.mm = mm;
+	B.room = mm.is_valid() ? (int)mm->get_instance_count() : 0;
+	B.upload.resize((int64_t)B.room * STRIDE);
+	if (mm.is_valid()) {
+		mm->set_visible_instance_count(0);
 	}
 }
 
 void ColonySim::upload() {
-	if (adult_mm.is_valid()) {
-		adult_mm->set_visible_instance_count(core.adult_visible);
-		if (core.adult_visible > 0) {
-			std::memcpy(adult_upload.ptrw(), core.adult_buf.data(), (size_t)core.adult_visible * STRIDE * sizeof(float));
-			adult_mm->set_buffer(adult_upload);
+	for (int b = 0; b < BATCHES; b++) {
+		Batch &B = batches[b];
+		if (!B.mm.is_valid()) {
+			continue;
 		}
-	}
-	if (pup_mm.is_valid()) {
-		pup_mm->set_visible_instance_count(core.pup_visible);
-		if (core.pup_visible > 0) {
-			std::memcpy(pup_upload.ptrw(), core.pup_buf.data(), (size_t)core.pup_visible * STRIDE * sizeof(float));
-			pup_mm->set_buffer(pup_upload);
+		const int n = core.visible[b];
+		if (n > B.room) {
+			// Grown by doubling: a set_buffer sends the whole batch, so it is kept
+			// near what it shows rather than the Colony's whole capacity.
+			int room = std::max(64, B.room);
+			while (room < n) {
+				room *= 2;
+			}
+			B.room = room;
+			B.mm->set_instance_count(room);
+			B.upload.resize((int64_t)room * STRIDE);
+		}
+		B.mm->set_visible_instance_count(n);
+		if (n > 0) {
+			std::memcpy(B.upload.ptrw(), core.buf[b].data(), (size_t)n * STRIDE * sizeof(float));
+			B.mm->set_buffer(B.upload);
 		}
 	}
 }
@@ -158,18 +160,62 @@ void ColonySim::configure(const Dictionary &d) {
 	p.coat_brown = to_rgb(d.get("coat_brown", Variant()), p.coat_brown);
 	p.coat_dark = to_rgb(d.get("coat_dark", Variant()), p.coat_dark);
 	p.hurt_red = to_rgb(d.get("hurt_red", Variant()), p.hurt_red);
+	// The Breeds (docs/adr/0009): their numbers, PLAIN first, and the births' shares.
+	auto per_breed = [&](const char *key, float BreedStats::*field) {
+		if (!d.has(key)) {
+			return;
+		}
+		const PackedFloat32Array v = d[key];
+		for (int b = 0; b < BREEDS && b < v.size(); b++) {
+			p.breed[b].*field = v[b];
+		}
+	};
+	per_breed("breed_speed", &BreedStats::speed);
+	per_breed("breed_health", &BreedStats::health);
+	per_breed("breed_size", &BreedStats::size);
+	per_breed("breed_space", &BreedStats::space);
+	per_breed("breed_dart", &BreedStats::dart);
+	for (BreedStats &s : p.breed) {
+		s.health = std::max(0.05f, s.health);
+		s.size = std::max(0.05f, s.size);
+		s.space = std::max(0.05f, s.space);
+	}
+	if (d.has("breed_shares")) {
+		const PackedFloat32Array v = d["breed_shares"];
+		float total = 0.0f;
+		for (int b = 0; b < BREEDS && b < v.size(); b++) {
+			total += std::max(0.0f, v[b]);
+		}
+		float run = 0.0f;
+		int last = 0;
+		for (int b = 0; b < BREEDS; b++) {
+			const float w = total > 0.0f && b < v.size() ? std::max(0.0f, v[b]) / total : (b == 0 ? 1.0f : 0.0f);
+			run += w;
+			p.breed_cumulative[b] = run;
+			if (w > 0.0f) {
+				last = b;
+			}
+		}
+		// The last Breed with a share closes the roll exactly.
+		for (int b = last; b < BREEDS; b++) {
+			p.breed_cumulative[b] = 1.0f;
+		}
+	}
 }
 
 void ColonySim::set_multimeshes(const Ref<MultiMesh> &adults, const Ref<MultiMesh> &pups) {
-	adult_mm = adults;
-	pup_mm = pups;
-	sync_capacity();
-	if (adult_mm.is_valid()) {
-		adult_mm->set_visible_instance_count(0);
+	set_batch(BATCH_ADULTS, adults);
+	set_batch(BATCH_PUPS, pups);
+}
+
+void ColonySim::set_breed_multimeshes(const Array &meshes) {
+	bool all = true;
+	for (int k = 0; k < BREEDS - 1; k++) {
+		const Ref<MultiMesh> mm = k < meshes.size() ? Ref<MultiMesh>(meshes[k]) : Ref<MultiMesh>();
+		set_batch(2 + k, mm);
+		all = all && mm.is_valid();
 	}
-	if (pup_mm.is_valid()) {
-		pup_mm->set_visible_instance_count(0);
-	}
+	core.params.breeds_apart = all;
 }
 
 void ColonySim::set_nav_grid(const Dictionary &g) {
@@ -338,6 +384,7 @@ Dictionary ColonySim::flush_events() {
 	Dictionary d;
 	d["bite_folk"] = to_packed<int64_t, PackedInt64Array>(e.bite_folk);
 	d["bite_rats"] = to_packed<int32_t, PackedInt32Array>(e.bite_rats);
+	d["bite_breed"] = to_packed<uint8_t, PackedByteArray>(e.bite_breed);
 	d["bite_at"] = xz_to_vec3(e.bite_at);
 	d["bite_dir"] = xz_to_vec3(e.bite_dir);
 	d["bite_chunk"] = core.bite_chunk;
@@ -351,6 +398,7 @@ Dictionary ColonySim::flush_events() {
 	d["dead_rats"] = to_packed<int32_t, PackedInt32Array>(e.dead_rats);
 	d["deaths"] = xz_to_vec3(e.deaths);
 	d["death_was_pup"] = to_packed<uint8_t, PackedByteArray>(e.death_was_pup);
+	d["death_breed"] = to_packed<uint8_t, PackedByteArray>(e.death_breed);
 	d["counts_changed"] = e.counts_changed;
 	e.clear();
 	return d;
@@ -358,14 +406,13 @@ Dictionary ColonySim::flush_events() {
 
 // ---------------------------------------------------------------------- rats by id
 
-int ColonySim::add_rat(bool pup, const Vector3 &position) {
+int ColonySim::add_rat(bool pup, const Vector3 &position, int breed) {
 	Rats &r = core.rats;
 	if (r.count >= MAX_RATS) {
 		return -1;
 	}
 	if (r.count >= r.cap) {
 		core.grow(r.cap * 2);
-		sync_capacity();
 	}
 	float x = (float)position.x;
 	float z = (float)position.z;
@@ -401,22 +448,60 @@ int ColonySim::add_rat(bool pup, const Vector3 &position) {
 	r.lunge_t[i] = INF;
 	r.spawn_pop[i] = pup ? 0.34f : 0.24f;
 	r.phase[i] = core.rng.randf() * TAU;
-	r.hp[i] = pup ? p.pup_health : p.rat_health;
 	r.hurt_t[i] = 0.0f;
 	r.is_pup[i] = pup ? 1 : 0;
+	r.breed[i] = breed < 0 ? core.roll_breed() : (uint8_t)clampi(breed, 0, BREEDS - 1);
+	r.dart_t[i] = 0.0f;
+	r.hp[i] = core.full_health(i);
 	r.coat[i] = coat_of(core, i);
 	r.state[i] = FOLLOW;
 	r.raiding[i] = 0;
 	r.escaping[i] = 0;
 	r.house[i] = -1;
 	r.corpse[i] = 0;
+	r.breed_count[r.breed[i]]++;
 	if (pup) {
 		r.pup_count++;
 	} else {
 		r.adult_count++;
+		r.breed_adults[r.breed[i]]++;
 	}
 	core.dirty_layout = true;
 	return r.id[i];
+}
+
+int ColonySim::rat_breed(int rat_id) const {
+	const int i = index_of(rat_id);
+	ERR_FAIL_COND_V_MSG(i < 0, -1, "ColonySim: no rat with that id.");
+	return core.rats.breed[i];
+}
+
+void ColonySim::set_rat_breed(int rat_id, int breed) {
+	const int i = index_of(rat_id);
+	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
+	Rats &r = core.rats;
+	const uint8_t was = r.breed[i];
+	const uint8_t now = (uint8_t)clampi(breed, 0, BREEDS - 1);
+	const float before = core.full_health(i);
+	r.breed_count[was] = std::max(0, r.breed_count[was] - 1);
+	r.breed_count[now]++;
+	if (r.is_pup[i] == 0) {
+		r.breed_adults[was] = std::max(0, r.breed_adults[was] - 1);
+		r.breed_adults[now]++;
+	}
+	r.breed[i] = now;
+	r.dart_t[i] = 0.0f;
+	// Keeps its wounds as a share of its health.
+	r.hp[i] *= core.full_health(i) / std::max(0.001f, before);
+}
+
+PackedInt32Array ColonySim::breed_counts(bool adults_only) const {
+	PackedInt32Array out;
+	out.resize(BREEDS);
+	for (int b = 0; b < BREEDS; b++) {
+		out.set(b, adults_only ? core.rats.breed_adults[b] : core.rats.breed_count[b]);
+	}
+	return out;
 }
 
 void ColonySim::relayout() {
@@ -506,6 +591,8 @@ Dictionary ColonySim::rat_info(int rat_id) const {
 	d["hp"] = r.hp[i];
 	d["maturity"] = r.maturity[i];
 	d["is_pup"] = r.is_pup[i] != 0;
+	d["breed"] = (int)r.breed[i];
+	d["dart"] = r.dart_t[i];
 	d["state"] = (int)r.state[i];
 	d["surge_slot"] = r.tgt[i];
 	d["hurt"] = r.hurt_t[i];
@@ -707,6 +794,7 @@ Dictionary ColonySim::follow_state() const {
 void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "params"), &ColonySim::configure);
 	ClassDB::bind_method(D_METHOD("set_multimeshes", "adults", "pups"), &ColonySim::set_multimeshes);
+	ClassDB::bind_method(D_METHOD("set_breed_multimeshes", "meshes"), &ColonySim::set_breed_multimeshes);
 	ClassDB::bind_method(D_METHOD("set_nav_grid", "grid"), &ColonySim::set_nav_grid);
 	ClassDB::bind_method(D_METHOD("set_lead", "position", "velocity", "max_speed", "frenzy_mult"), &ColonySim::set_lead);
 	ClassDB::bind_method(D_METHOD("set_townsfolk", "handles", "positions"), &ColonySim::set_townsfolk);
@@ -721,7 +809,11 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("has_events"), &ColonySim::has_events);
 	ClassDB::bind_method(D_METHOD("flush_events"), &ColonySim::flush_events);
 
-	ClassDB::bind_method(D_METHOD("add_rat", "pup", "position"), &ColonySim::add_rat);
+	ClassDB::bind_method(D_METHOD("add_rat", "pup", "position", "breed"), &ColonySim::add_rat, DEFVAL(-1));
+	ClassDB::bind_method(D_METHOD("rat_breed", "id"), &ColonySim::rat_breed);
+	ClassDB::bind_method(D_METHOD("set_rat_breed", "id", "breed"), &ColonySim::set_rat_breed);
+	ClassDB::bind_method(D_METHOD("breed_counts", "adults_only"), &ColonySim::breed_counts, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("darts"), &ColonySim::darts);
 	ClassDB::bind_method(D_METHOD("relayout"), &ColonySim::relayout);
 	ClassDB::bind_method(D_METHOD("rat_count"), &ColonySim::rat_count);
 	ClassDB::bind_method(D_METHOD("adult_count"), &ColonySim::adult_count);

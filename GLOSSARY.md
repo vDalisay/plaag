@@ -23,7 +23,7 @@ A young rat born when an Adult Feeds. It travels with the Colony but doesn't fig
 _Avoid_: Baby rat, small rat, spawn
 
 **Breed**:
-A kind of rat in the **Colony** other than the plain one, brought in by a **Perk**. A Breed looks different and fights differently, and the more the Perk stacks, the larger the share of births it takes.
+A kind of rat in the **Colony** other than the plain one, brought in by a **Perk** of the same name. A Breed looks different and fights differently, and the more the Perk stacks, the larger the share of births it takes. The first four are Bloaters, Plague-bearers, Sewer Brutes and Runners.
 _Avoid_: Unit type, class, variant
 
 **Feed**:
@@ -83,7 +83,7 @@ How far through history a **Run** has come, AD 476 at its start and later with e
 _Avoid_: Era, age, level, date
 
 **Exterminator**:
-A boss who comes for the **Colony** every few minutes of a **Run**, at a **Square**, and tries to wipe out the plague. Its Infection must reach 100% to beat it.
+A boss who comes for the **Colony** during an **Area**, at a **Square**, and tries to wipe out the plague. Each Area has its own one or two. Its Infection must reach 100% to beat it.
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
 
 **Journeyman**:
@@ -139,8 +139,12 @@ One game of **Endless**, from the first step of the **Lead Rat** until it dies o
 _Avoid_: Round, level, wave
 
 **Area**:
-A place an **Endless** run passes through, with its own ground, buildings, townsfolk and last enemy. A run starts in the town; beating an Area's last enemy and walking on leads to the next.
+A place an **Endless** run passes through, with its own ground, buildings, townsfolk and **End boss**. A run starts in the town; beating an Area's End boss and walking on leads to the next.
 _Avoid_: Level, map, biome, stage, District (retired)
+
+**End boss**:
+The last enemy of an **Area**: a foe of **The Church** who lands in a **Square**, seals it and fights in phases until it falls. The **Archangel** is the last of them. **Exterminators** come before it.
+_Avoid_: Final boss, area boss, stage boss, mid boss (for Exterminators)
 
 **Blight**:
 The meter in **Endless** that fills from Blight the **Colony** picks up where people and **Prey** die, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
@@ -305,7 +309,7 @@ The only **Perk** with which the **Colony** brings houses down in **Endless**. A
 _Avoid_: Demolition
 
 **The Church**:
-The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch and the Archangel. Where its light falls the page is bare.
+The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch, the Cherub and the Archangel. Each is the **End boss** of an **Area**. Where its light falls the page is bare.
 _Avoid_: Holy faction, paladins, crusaders
 
 **Reliquary**:
@@ -318,8 +322,12 @@ A man of **The Church** who lays burning crosses over the street and chains the 
 **Bell of Saint Roch**:
 A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
 
+**Cherub**:
+An angel of **The Church** with four faces on one neck (a man, a lion, an ox and an eagle), four wings and a flaming sword that turns every way. It guards the road to the Abbey as the **End boss** of the Countryside.
+_Avoid_: Cherubim (as the singular), putto, cupid
+
 **Archangel**:
-The last enemy of **The Church** and the goal of an **Endless** run, bearer of the largest shard of the **Starstone**. It wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on to the next **Area**.
+The last enemy of **The Church** and the goal of an **Endless** run: the end boss of the last **Area** on the road, the Abbey. It is the bearer of the largest shard of the **Starstone**, and wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
 _Avoid_: Final boss, angel
 
 **Starstone**:

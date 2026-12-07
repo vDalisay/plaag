@@ -11,6 +11,8 @@ signal chosen(id: String)
 signal rerolled
 ## A Perk of the hand burnt for the Run (the Nest's Banish); the round deals again.
 signal banished(id: String)
+## A Perk of the hand held for the next hand (the Nest's Lock); "" clears it.
+signal locked(id: String)
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const Leaf := preload("res://scripts/modes/endless/picker_leaf.gd")
@@ -36,11 +38,18 @@ var actions: HBoxContainer
 var buttons: Array[Button] = []
 var reroll: Button
 var banish: Button
+var lock_btn: Button
 var skip: Button
 ## Banishes left this Run; the round sets it before each hand.
 var burns := 0
 ## True while Banish is held ready: the next leaf chosen is burnt, not taken.
 var arming := false
+## True when the Nest's Lock is bought and open on this hand (Blight hands).
+var can_lock := false
+## True while Lock is held ready: the next leaf chosen is locked or unlocked.
+var locking := false
+## The Perk id currently held for the next hand ("" when none).
+var locked_id := ""
 var closing := false
 var offers: Array = []
 
@@ -109,6 +118,10 @@ func _ready() -> void:
 	actions.add_child(banish)
 	banish.pressed.connect(_ask_banish)
 	banish.hide()
+	lock_btn = _plain_button(Vector2(190, 44))
+	actions.add_child(lock_btn)
+	lock_btn.pressed.connect(_ask_lock)
+	lock_btn.hide()
 	skip = _plain_button(Vector2(190, 44))
 	actions.add_child(skip)
 	skip.pressed.connect(select.bind(""))
@@ -210,6 +223,10 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 	banish.visible = burns > 0 and not fixed and not pool.is_empty()
 	banish.disabled = not banish.visible
 	banish.accessibility_name = "Banish, %d left" % burns
+	locking = false
+	lock_btn.visible = can_lock and not fixed and not pool.is_empty()
+	lock_btn.disabled = not lock_btn.visible
+	lock_btn.accessibility_name = "Lock, holding a Perk" if locked_id != "" else "Lock a Perk for the next hand"
 	skip.disabled = (skips == 0 or terms.get("must", false)) and not terms.get("free", false) and not pool.is_empty()
 	skip.visible = not terms.get("must", false) or pool.is_empty()
 	skip.accessibility_name = "Leave" if terms.get("free", false) else "Skip for 2 Bones, %d left" % skips if skips > 0 else "Continue"
@@ -409,8 +426,21 @@ func _ask_banish() -> void:
 	if closing or not visible or banish.disabled:
 		return
 	arming = not arming
-	if arming and not buttons.is_empty():
-		buttons[0].grab_focus()
+	if arming:
+		locking = false
+		if not buttons.is_empty():
+			buttons[0].grab_focus()
+
+
+## Lock held ready, or put down again; the leaf chosen next is locked or unlocked.
+func _ask_lock() -> void:
+	if closing or not visible or lock_btn.disabled:
+		return
+	locking = not locking
+	if locking:
+		arming = false
+		if not buttons.is_empty():
+			buttons[0].grab_focus()
 
 
 func select(id: String) -> void:
@@ -421,6 +451,12 @@ func select(id: String) -> void:
 		_burn(id)
 		return
 	arming = false
+	if locking and id != "":
+		locking = false
+		locked_id = "" if locked_id == id else id
+		locked.emit(locked_id)
+		return
+	locking = false
 	if id != "" and picks > 1 and offers.size() > 1:
 		_take(id)
 		return
@@ -467,6 +503,9 @@ func _take(id: String) -> void:
 	_settle()
 	picks -= 1
 	taken.append(id)
+	if id == locked_id:
+		locked_id = ""
+		locked.emit("")
 	for i in offers.size():
 		if offers[i].id != id:
 			continue
@@ -867,6 +906,8 @@ func _cut_lines() -> void:
 	var wanted := [[_reason, 34.0 * k, Woodcut.BONE, true], ["Leave", 23.0 * k, Woodcut.BONE, true], ["Reroll", 23.0 * k, Woodcut.BONE, true], ["Skip", 23.0 * k, Woodcut.BONE, true], ["R", 15.0 * k, "#a8977a", false]]
 	if banish.visible:
 		wanted.append_array([["Banish", 23.0 * k, Woodcut.BONE, true], ["Banish", 23.0 * k, NOTE_RED, true], ["B", 15.0 * k, "#a8977a", false]])
+	if lock_btn.visible:
+		wanted.append_array([["Lock", 23.0 * k, Woodcut.BONE, true], ["Lock", 23.0 * k, NOTE_RED, true], ["L", 15.0 * k, "#a8977a", false]])
 	for notes: Array in _notes:
 		for note: Array in notes:
 			for part in _broken(note[0], 18.0, 760.0):
@@ -924,11 +965,19 @@ func _draw_words() -> void:
 	var print_ := board if board else Emblems.stamp(mark, Woodcut.pixel_scale(_words) * s * 1.2)
 	var mark_size := Vector2(120, 136) * s if board else Vector2(130, 130) * s
 	_words.draw_texture_rect(print_, Rect2(lead + Vector2(22.0 * k - w * 0.5 - 52.0 * k, -33.0 * k), mark_size), false)
+	if locked_id != "" and _out < 0.0:
+		for leaf in _hand:
+			if leaf.visible and leaf.landed and leaf.how == "" and leaf.info.perk.id == locked_id:
+				_words.draw_set_transform(leaf.position, leaf.rotation, leaf.scale)
+				_words.draw_texture_rect(Emblems.stamp("chain", Woodcut.pixel_scale(_words) * 0.44 * leaf.unit), Rect2(Vector2(80.0, -192.0), Vector2(48.0, 48.0)), false)
+				_words.draw_set_transform(Vector2.ZERO)
 	if _t > 0.2 or _live > 0.5:
 		if reroll.visible:
 			_draw_action(reroll, "Reroll", _remaining, false, k)
 		if banish.visible:
 			_draw_action(banish, "Banish", burns, false, k)
+		if lock_btn.visible:
+			_draw_action(lock_btn, "Lock", 1 if locked_id != "" else 0, false, k)
 		if _terms.get("free", false):
 			_draw_action(skip, "Leave", 0, false, k)
 		elif skip.visible:
@@ -1061,12 +1110,12 @@ func _blit(ci: CanvasItem, motif: String, at: Vector2, s: float, rot: float, px:
 ## units for its 130-unit box, printed at `ACTION_PX` of that per unit.
 const ACTION_MARK := 52.0
 const ACTION_PX := 0.56
-const ACTION_MOTIFS := ["act_reroll", "act_skip", "act_banish", "act_banish_b"]
+const ACTION_MOTIFS := ["act_reroll", "act_skip", "act_banish", "act_banish_b", "chain"]
 
 
 ## An action: its cut mark and a cut word on the heap, its count as cut marks.
 func _draw_action(b: Button, word: String, count: int, paid: bool, k: float) -> void:
-	var armed := b == banish and arming
+	var armed := (b == banish and arming) or (b == lock_btn and locking)
 	var on := b.has_focus() or armed
 	var tint := Color(1, 1, 1, 0.3 if b.disabled else (1.0 if on else 0.78))
 	var box := b.get_global_rect()
@@ -1074,8 +1123,13 @@ func _draw_action(b: Button, word: String, count: int, paid: bool, k: float) -> 
 	var w := Emblems.text_width(Emblems.title_font(), word, size_, 0.8)
 	var shown := mini(count, 6)
 	var key := ""
-	if (b == reroll or b == banish) and not UiKit.is_gamepad() and count > 0:
-		key = "R" if b == reroll else "B"
+	if not UiKit.is_gamepad():
+		if b == reroll and count > 0:
+			key = "R"
+		elif b == banish and count > 0:
+			key = "B"
+		elif b == lock_btn:
+			key = "L"
 	var mark_w := ACTION_MARK * 100.0 / 130.0 * k
 	var total := mark_w + 8.0 * k + w + (14.0 + shown * 9.0 if shown > 0 else 0.0) * k + (46.0 * k if paid else 0.0) + (24.0 * k if key != "" else 0.0)
 	var x := box.get_center().x - total * 0.5
@@ -1111,6 +1165,8 @@ func _draw_action_mark(b: Button, on: bool, centre: Vector2, k: float) -> void:
 			turn = floorf(_t * 4.0) * 0.26
 	elif b == banish:
 		motif = "act_banish_b" if on and not calm and floori(_t * 8.0) % 2 == 1 else "act_banish"
+	elif b == lock_btn:
+		motif = "chain"
 	var dim := 2 if b.disabled else (0 if on else 1)
 	var side := ACTION_MARK * k
 	_words.draw_set_transform(centre, turn)
@@ -1126,6 +1182,8 @@ func _move_pad_focus(key: JoyButton) -> void:
 		lower.append(reroll)
 	if banish.visible and not banish.disabled:
 		lower.append(banish)
+	if lock_btn.visible and not lock_btn.disabled:
+		lower.append(lock_btn)
 	if not skip.disabled:
 		lower.append(skip)
 	if key == JOY_BUTTON_DPAD_DOWN:
@@ -1152,12 +1210,13 @@ func _input(event: InputEvent) -> void:
 	# the focus where keys and pad expect it.
 	if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
 		var at: Vector2 = get_global_transform() * make_input_local(event).position
-		for b: Button in buttons + [reroll, banish, skip] as Array[Button]:
+		for b: Button in buttons + [reroll, banish, lock_btn, skip] as Array[Button]:
 			if not b.disabled and not b.has_focus() and b.get_global_rect().has_point(at):
 				b.grab_focus()
 		return
 	if event.is_action_pressed("pause"):
 		arming = false
+		locking = false
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadButton and event.pressed:
@@ -1181,8 +1240,11 @@ func _input(event: InputEvent) -> void:
 			_ask_reroll()
 		elif event.keycode == KEY_B and banish.visible and not banish.disabled:
 			_ask_banish()
+		elif event.keycode == KEY_L and lock_btn.visible and not lock_btn.disabled:
+			_ask_lock()
 		elif event.keycode == KEY_ESCAPE:
 			arming = false
+			locking = false
 		else:
 			return
 		get_viewport().set_input_as_handled()

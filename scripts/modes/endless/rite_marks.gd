@@ -94,7 +94,7 @@ func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
 		if boss_box.has_area():
 			top_zone = top_zone.merge(Rect2(boss_box.position.x, 0.0, boss_box.size.x, boss_box.end.y))
 	var zones := [
-		Rect2(0, 0, 0.39 * height, 0.37 * height),  # the health mark, the Colony's count and the bell under it
+		Rect2(0, 0, 0.39 * height, 0.44 * height),  # the health mark, the Colony's count, Rage and the bell under them
 		Rect2(size.x - height * 0.29, height * 0.77, height * 0.29, height * 0.23),  # the Death Toll
 		top_zone,
 	]

@@ -5,7 +5,7 @@ const STATES := {
 	"reliquary": ["procession", "doors", "blaze", "shut"],
 	"inquisitor": ["stalk", "cross", "cast", "haul", "broken-chain", "prayer", "reel"],
 	"bell": ["cart", "warning", "toll", "replacement"],
-	"archangel": ["descent", "hover", "windup", "sweep", "raise", "strike", "rain", "recall", "wheel-warning", "wheel", "judgement-warning", "judgement", "opening", "choir", "death"],
+	"archangel": ["descent", "hover", "sword-warning", "sword", "raise", "strike", "feathers", "recall", "wheel-warning", "wheel", "judgement-warning", "judgement", "opening", "halo-breaks", "death", "lull", "last-light"],
 }
 var seen := {}
 var last := ""
@@ -34,16 +34,22 @@ func frame(probe: Node, game: Node) -> void:
 		return
 	var kind: String = church.active.keys()[0]
 	var foe: Node = church.active[kind]
-	var action: String = STATES[kind][foe.state]
+	var action: String
+	var wait := 0.35
+	if foe.has_method("film_key"):
+		# The Archangel names its own moments (archangel.gd), and when each is best.
+		var named: Array = foe.film_key()
+		action = String(named[0])
+		wait = float(named[1])
+	else:
+		action = STATES[kind][foe.state]
+		wait = 3.25 if action == "descent" else 1.85 if action == "rain" else 0.35
 	var key := kind + "-" + action
-	if kind == "archangel" and action == "opening":
-		key += str(foe.phase + 1)
 	if last != key:
 		since = foe.clock
 		last = key
 	if kind == "bell" and action == "toll" and foe.left < 0.8:
 		_take(probe, "bell-hanging")
-	var wait := 3.25 if action == "descent" else 1.85 if action == "rain" else 0.35
 	if action in ["procession", "cart", "stalk"] and foe.position.distance_to(game._rat.position) > 9:
 		return
 	if foe.clock - since >= wait:

@@ -174,6 +174,14 @@ class Knife:
             now=[P[i]-ac*w,P[i]+ac*w]
             if i: into.quad(last[0],now[0],now[1],last[1],ink,P[i]-O[i])
             last=now
+    def crest(s,h,u0,u1,a0,a1,half,ink=C["BONE"],grow=.03,b=None):
+        into=b or s.marks;n=9;m=4;last=None
+        for i in range(n+1):
+            t=i/n;u=lerpf(u0,u1,t);a=lerpf(a0,a1,t);w=half*sin(PI*t**.62)*(1.12-.35*t) if i<n else 0
+            lo=a-w*(1+.16*sin(t*11+.7));hi=a+w*(1-.14*sin(t*8+2.1));ring=[h.at(u,lerpf(lo,hi,j/m),grow) for j in range(m+1)]
+            if i:
+                for j in range(m): into.quad(last[j],ring[j],ring[j+1],last[j+1],ink,h.middle(u))
+            last=ring
     def sliver(s,fr,to,width,face,ink=C["BONE"],bend=V.ZERO,b=None):
         into=b or s.marks;ink=C["CLOSES"] if ink==C["BONE"] and width<.08 else ink;width*=1.4;ac=face.cross(to-fr).normalized();last=None
         for i in range(6):

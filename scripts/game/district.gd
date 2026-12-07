@@ -52,7 +52,6 @@ const SLUM_STREETS: Array[Vector2] = [Vector2(-24.0, -14.0), Vector2(-5.5, 5.5),
 
 ## The town's DistrictDef (Endless puts its own copy here).
 var district_def: DistrictDef
-const LookSwitch := preload("res://scripts/style/look.gd")
 @onready var _sun: DirectionalLight3D = $Sun
 @onready var _camera: Camera3D = $Camera3D
 @onready var _rat: Node3D = $LeadRat
@@ -92,7 +91,6 @@ func _setup_light() -> void:
 	# One sun from the lower left of the screen: the ink material hatches the
 	# shade side and casts hatched shadows up and to the right, as on the sheets.
 	_sun.rotation_degrees = Vector3(-50.0, -45.0, 0.0)
-	LookSwitch.sun(_sun)
 	_sun.light_color = Color.WHITE
 	_sun.light_energy = 1.0
 	_sun.directional_shadow_max_distance = 110.0

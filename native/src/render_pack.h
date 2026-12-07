@@ -10,20 +10,17 @@ namespace plaag {
 // piebald pale coat. Fixed per rat (from its phase) so it survives swap-removes.
 Rgb coat_of(const SimCore &c, int i);
 
-// The next free slot of the Adult or Pup buffer (and counts it as visible).
-inline float *next_slot(SimCore &c, bool pup) {
-	if (pup) {
-		return &c.pup_buf[(size_t)(c.pup_visible++) * STRIDE];
-	}
-	return &c.adult_buf[(size_t)(c.adult_visible++) * STRIDE];
+// The next free slot of rat `i`'s batch (Adults, Pups or its Breed's), counted as visible.
+inline float *next_slot(SimCore &c, int i) {
+	const int batch = c.batch_of(i);
+	return &c.buf[batch][(size_t)(c.visible[batch]++) * STRIDE];
 }
 
 // Writes the rat's colour: its cached coat, with wounds bleeding it toward red
 // (by health lost) and a fresh hit flashing it red for HURT_FLASH s.
 inline void write_colour(const SimCore &c, float *b, int i) {
 	const Rats &r = c.rats;
-	const bool pup = r.is_pup[i] != 0;
-	const float mh = pup ? c.params.pup_health : c.params.rat_health;
+	const float mh = c.full_health(i);
 	if (r.hurt_t[i] <= 0.0f && r.hp[i] >= mh) {
 		// Unhurt (nearly every rat): its cached coat, no tint maths.
 		const Rgb &cc = r.coat[i];
@@ -45,7 +42,7 @@ inline void write_colour(const SimCore &c, float *b, int i) {
 // A rat standing flat on the ground at its position and yaw, scaled by `scl`.
 inline void pack_plain(SimCore &c, int i, float scl) {
 	const Rats &r = c.rats;
-	float *b = next_slot(c, r.is_pup[i] != 0);
+	float *b = next_slot(c, i);
 	const float ca = std::cos(r.yaw[i]);
 	const float sa = std::sin(r.yaw[i]);
 	// Local half-turn for the -Z-facing mesh.

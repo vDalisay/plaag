@@ -41,8 +41,8 @@ const DISPLAY_FONTS: Array[String] = ["Old English Text MT", "UnifrakturMaguntia
 const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 5: "Guide", 6: "Start",
 	7: "LS", 8: "RS", 9: "LB", 10: "RB", 11: "Up", 12: "Down", 13: "Left", 14: "Right"}
 ## Fallbacks when an action has no event of a kind (or doesn't exist).
-const KEY_FALLBACK := {"ui_accept": "Enter", "ui_cancel": "Esc", "pause": "Esc", "surge": "Click", "door": "E", "endless_movement": "Right-click"}
-const PAD_FALLBACK := {"ui_accept": "A", "ui_cancel": "B", "pause": "Start", "surge": "RT", "door": "A", "endless_movement": "RB"}
+const KEY_FALLBACK := {"ui_accept": "Enter", "ui_cancel": "Esc", "pause": "Esc", "surge": "Click", "door": "E", "endless_movement": "Right-click", "rage": "Q"}
+const PAD_FALLBACK := {"ui_accept": "A", "ui_cancel": "B", "pause": "Start", "surge": "RT", "door": "A", "endless_movement": "RB", "rage": "LB"}
 
 static var _body: Font
 static var _display: Font

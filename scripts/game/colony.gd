@@ -13,6 +13,10 @@ extends Node3D
 
 var losses := 0                     # Followers killed, including strikes settled between ticks.
 signal changed                           # rat added/removed, Pup matured
+## A Breed's Adult Bit someone (the person's instance id, where, the way it went),
+## and a Breed's Adult died (docs/adr/0009). Plain rats send neither.
+signal breed_bit(breed: int, person: int, at: Vector3, dir: Vector3)
+signal breed_died(breed: int, at: Vector3)
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
@@ -104,6 +108,16 @@ const RAT_FUR := "res://Assets/characters/swarm_rat/swarm_rat_fur.png"
 const BELL_REACH := 1.5
 const BELL_SPEED := 1.2
 var bell_left := 0.0
+## Rage (Endless): the round's Rage meter (scripts/modes/endless/rage.gd), or
+## null. While it burns every Adult runs faster, Bites harder and Bites again
+## sooner; _sync_params reads its multipliers each frame.
+var rage: Node = null
+## What _sync_params last handed the sim (read by the checks and the probe).
+var synced_speed := 0.0
+var synced_chunk := 0.0
+var synced_cooldown := 0.0
+## Colony Bites that landed (on townsfolk, Prey and hidden occupants), all run.
+var bites_landed := 0
 
 ## The Follow's feel (stream, pool, momentum, crowding). Defaults live in
 ## data/colony/follow_tuning.tres; F7 in a dev build tunes them live.
@@ -163,6 +177,11 @@ var surges := 0
 var _dust_left := 0.0
 var _adult_mmi: MultiMeshInstance3D
 var _pup_mmi: MultiMeshInstance3D
+## The Breeds' Adults, one batch each (Bloaters, Plague-bearers, Sewer Brutes,
+## Runners), when this Colony draws them apart (_breed_looks()).
+var _breed_mmis: Array[MultiMeshInstance3D] = []
+## Each Breed's Bite as a multiple of the plain one's (PLAIN first).
+var breed_bite := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0])
 var _bite_vfx_used := 0
 var _death_vfx_used := 0
 ## Infection handles persist across snapshots and leave with their component.
@@ -205,10 +224,9 @@ func install_nav(field: NavField) -> void:
 	sim.set_nav_grid(field.grid())
 	var rect := field.bounds
 	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
-	_adult_mmi.custom_aabb = area
-	_pup_mmi.custom_aabb = area
-	_adult_mmi.multimesh.custom_aabb = area
-	_pup_mmi.multimesh.custom_aabb = area
+	for mmi in swarm_batches():
+		mmi.custom_aabb = area
+		mmi.multimesh.custom_aabb = area
 
 
 # ---------------------------------------------------------------------- the sim
@@ -229,8 +247,44 @@ func _ensure_sim() -> void:
 	_adult_mmi = _rat_multimesh("SwarmAdults", looks[0], looks[1])
 	_pup_mmi = _rat_multimesh("SwarmPups", looks[2], looks[3])
 	sim.set_multimeshes(_adult_mmi.multimesh, _pup_mmi.multimesh)
+	var breeds := _breed_looks()
+	if breeds.size() == 8:
+		for k in 4:
+			_breed_mmis.append(_rat_multimesh("Swarm" + BREED_BATCHES[k], breeds[2 * k], breeds[2 * k + 1]))
+		sim.set_breed_multimeshes(_breed_mmis.map(func(m: MultiMeshInstance3D) -> MultiMesh: return m.multimesh))
 	if nav != null:
 		sim.set_nav_grid(nav.grid())
+
+
+const BREED_BATCHES := ["Bloaters", "PlagueBearers", "SewerBrutes", "Runners"]
+
+
+## The Breeds' looks, [mesh, material] for each of the four in turn; empty draws
+## their Adults with the plain ones.
+func _breed_looks() -> Array:
+	return []
+
+
+## Every batch the sim draws: the Adults, each Breed's, then the Pups.
+func swarm_batches() -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = [_adult_mmi]
+	out.append_array(_breed_mmis)
+	out.append(_pup_mmi)
+	return out
+
+
+## Shows the swarm, or hides it and stops the sim packing it (the Living Tide
+## prints the Colony itself meanwhile).
+func show_swarm(shown: bool) -> void:
+	for mmi in swarm_batches():
+		mmi.visible = shown
+	if shown:
+		sim.set_multimeshes(_adult_mmi.multimesh, _pup_mmi.multimesh)
+		if not _breed_mmis.is_empty():
+			sim.set_breed_multimeshes(_breed_mmis.map(func(m: MultiMeshInstance3D) -> MultiMesh: return m.multimesh))
+	else:
+		sim.set_multimeshes(null, null)
+		sim.set_breed_multimeshes([])
 
 
 ## The two batches' looks: [the Adults' mesh, their material, the Pups' mesh, theirs].
@@ -284,19 +338,29 @@ func _sync_params() -> void:
 	if run != null and run.has_method("stat"):
 		bite_scale = float(run.call("stat", "swarm_bite_scale"))
 	var feast := is_feasting()
+	synced_speed = speed_factor * rage_mult("speed")
+	synced_chunk = bite_chunk * rage_mult("bite")
+	synced_cooldown = bite_cooldown * rage_mult("cooldown")
 	sim.configure({
 		"pup_maturity": pup_maturity, "feed_time": feed_time * (FEAST_SLOW if feast and not colony_feed else 1.0), "breed_cooldown": breed_cooldown,
 		"pup_feed_bonus": pup_feed_bonus if colony_feed else 0.0, "extra_pups_per_feed": extra_pups_per_feed,
 		"feed_seek_radius": maxf(feed_seek_radius, FEAST_SEEK) if feast else feed_seek_radius, "colony_feed": colony_feed or feast,
 		"feed_lead_radius": maxf(feed_lead_radius, FEAST_LEAD) if feast else feed_lead_radius,
-		"speed_factor": speed_factor, "bite_range": bite_range, "bite_cooldown": bite_cooldown,
-		"bite_chunk": bite_chunk, "bite_rate_bonus": bite_rate_bonus,
+		"speed_factor": synced_speed, "bite_range": bite_range, "bite_cooldown": synced_cooldown,
+		"bite_chunk": synced_chunk, "bite_rate_bonus": bite_rate_bonus,
 		"rat_health": rat_health, "pup_health": pup_health,
 		"surge_radius": surge_range(), "surge_speed_mult": surge_speed_mult * (BELL_SPEED if bell_left > 0.0 else 1.0),
 		"swarm_bite_scale": bite_scale, "pup_shelter": pup_shelter,
 	})
 	if follow_tuning != null:
 		sim.configure(follow_tuning.to_params())
+
+
+## Rage's multiplier for "speed", "bite" or "cooldown" (1.0 when not raging).
+func rage_mult(key: String) -> float:
+	if rage == null or not is_instance_valid(rage) or not rage.has_method("mult"):
+		return 1.0
+	return float(rage.call("mult", key))
 
 
 ## The Lead Rat is at a body (or has only just swallowed one).
@@ -459,14 +523,20 @@ func _apply_sim_events() -> bool:
 	if not folk.is_empty():
 		var at: PackedVector3Array = ev["bite_at"]
 		var dirs: PackedVector3Array = ev["bite_dir"]
+		var breeds: PackedByteArray = ev.get("bite_breed", PackedByteArray())
 		for k in folk.size():
 			var inf: Variant = _folk_infs.get(folk[k])
 			if not is_instance_valid(inf) or (inf as InfectionComponent).is_dead():
 				continue
-			(inf as InfectionComponent).bite(chunk, rate)
+			var breed := int(breeds[k]) if k < breeds.size() else 0
+			var bitten := chunk * breed_bite[breed]
+			(inf as InfectionComponent).bite(bitten, rate)
+			bites_landed += 1
+			if breed != 0:
+				breed_bit.emit(breed, folk[k], at[k], dirs[k])
 			if _bite_vfx_used < BITE_VFX_CAP:
 				_bite_vfx_used += 1
-				Vfx.play(tree, &"bite", at[k], dirs[k], chunk / 3.0)
+				Vfx.play(tree, &"bite", at[k], dirs[k], bitten / 3.0)
 				if _bite_vfx_used < BITE_MARKS:
 					Vfx.play(tree, &"bitten", at[k] + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.0)
 	for handle: int in ev["house_bites"]:
@@ -480,6 +550,7 @@ func _apply_sim_events() -> bool:
 		var inf := target.get_node_or_null("Infection") as InfectionComponent
 		if inf != null and not inf.is_dead():
 			inf.bite(chunk, rate)
+			bites_landed += 1
 			h.show_bite()
 	for handle: int in ev["meals"]:
 		var corpse := instance_from_id(handle) as Node3D
@@ -493,9 +564,12 @@ func _apply_sim_events() -> bool:
 	var dead: PackedVector3Array = ev["deaths"]
 	losses += dead.size()
 	var dead_pup: PackedByteArray = ev["death_was_pup"]
+	var dead_breed: PackedByteArray = ev.get("death_breed", PackedByteArray())
 	var burst_node: Node = tree.get_first_node_in_group("rat_burst")
 	for k in dead.size():
 		deaths += 1
+		if k < dead_breed.size() and dead_breed[k] != 0:
+			breed_died.emit(int(dead_breed[k]), dead[k])
 		# Silent teleports (e.g. Glutton feeding at 1e5) do not burst in the street.
 		if absf(dead[k].x) < 50000.0 and absf(dead[k].z) < 50000.0:
 			if burst_node != null:

@@ -80,6 +80,20 @@ const DIM_BONE := Color("#a8977a")
 const SCRATCH_GREY := Color("#6b6157")
 const FAINT := Color("#3a312a")
 const TALLY_OFF := Color("#4a3e33")
+## Stand-in art keys for new chambers until their own i_<id> pieces are cut.
+const STANDIN_ICONS := {
+	"wide_hand": "i_reroll",
+	"lock": "i_banish",
+	"lean": "i_luck",
+	"start_rats": "i_amount",
+	"first_hand": "i_cooldown",
+	"rage_start": "i_might",
+	"rage_fill": "i_move_speed",
+	"rage_burn": "i_duration",
+	"running_feed": "i_recovery",
+	"fetch": "i_magnet",
+	"rage_auto": "i_area",
+}
 
 var half := 640.0
 var fx0 := -240.0          # the tree's room starts here on the page
@@ -393,9 +407,14 @@ func _bake() -> void:
 	_baking = true
 	# The ground is the size of the warren: past GROUND_PX a unit it only costs memory.
 	var jobs: Array = [["ground", "ground", minf(ps, GROUND_PX), 0, true], ["hub", "hub", ps * 1.2, 0, true], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true]]
+	var seen_icons := {}
 	for id: String in Cuts.NODES:
+		var icon := _icon(id)
+		if seen_icons.has(icon):
+			continue
+		seen_icons[icon] = true
 		for d in 4:
-			jobs.append(["%s@%d" % [_icon(id), d], _icon(id), ps * ICON_S * 1.4, d, true])
+			jobs.append(["%s@%d" % [icon, d], icon, ps * ICON_S * 1.4, d, true])
 	# the tunnel rats: four drawings of the gallop, two of the dig
 	for k in 4:
 		jobs.append(["run%d" % k, "trun%d" % k, ps * RAT_S * 2.0, 0, true])
@@ -941,9 +960,12 @@ func _chunks(c: Vector2, R: float, salt: int, o: int) -> void:
 		_rooms.draw_colored_polygon(ink, MenuArt.INK_COLOR)
 
 
-## The icon a chamber shows (nest_cuts.gd's i_<id>).
+## The icon a chamber shows (nest_cuts.gd's i_<id>, or a stand-in until cut).
 func _icon(id: String) -> String:
-	return "i_" + id
+	var own := "i_" + id
+	if Cuts.ART.has(own):
+		return own
+	return str(STANDIN_ICONS.get(id, "i_might"))
 
 
 ## The mark beside the Bones held (nest.gd's words).

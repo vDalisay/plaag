@@ -9,7 +9,7 @@ The decisions below were settled with the user in one grilling session. The word
 ## Decisions
 
 ### Look
-1. **Value ladder.** Three looks are rendered in-game behind `--look=quiet|night|dusk` (the `look` lane, docs/work/look/). The user picks one, and it becomes the default.
+1. **Value ladder.** Done (docs/adr/0008). Eleven looks were filmed (docs/work/look/LOOK.md). The user chose lantern, now the default, with `--look=today` kept as a flag. Step 1 (the look, items 1-5) is done on the `look` branch; what still needs drawing is listed in LOOK.md under "Art needed".
 2. **Red is the player's** (ADR 0005 stands). Red is kept on the HUD, the Colony's bites, blood, mouths and eyes, the Lead Rat's line and our Surge ring. It leaves the props (stalls, awnings, roofs, torch flames).
 3. **Danger is the enemy's ink**, playing the part red plays in 20 Minutes Till Dawn: boss details, telegraphs, Cordon lines, elite outlines and boss bars. Ordinary townsfolk are grey, white and black, with no teal cloth.
 4. **Bosses keep distinct silhouettes** with enemy-ink details. Review them in the look pass.
@@ -19,7 +19,13 @@ The decisions below were settled with the user in one grilling session. The word
    - Every Exterminator, Church foe and Area end boss gets it.
 6. **The end boss fight is sealed.** When the end boss lands (the Archangel, for the town), its square seals, and the Crowd and the clock stop.
    - It lasts 3 to 4 minutes over 3 or 4 layered phases.
-   - Each phase has telegraphed attack patterns that make the player move, then a lull where the boss withdraws and sends its guard, so the Colony can rebuild.
+   - Each phase has telegraphed attack patterns that make the player move, then a lull where the boss withdraws, so the Colony can rebuild.
+   - Settled for the Archangel (2026-12-06):
+     - **The seal:** its feathers drive into the street in a ring round the square, in the enemy ink. The lantern's pool narrows to the ring.
+     - **The phases:** its three phases stand: I, the sword sweeps and the feathers; II, the burning wheel and the judgement that whitens the page; III, the halo breaks and it does all of that faster. A fourth follows, **the Last Light**: it rises above the page, its eyes sweep beams the swarm must keep out of, and it calls the Church's dead back. Then it falls for good.
+     - **The lulls:** it rises out of reach for about 10 s while pilgrims and penitents flee across the ring. They are food to rebuild the Colony and fill Rage.
+     - **The start:** it comes on the clock at 15:00, announced like a Hue and Cry.
+     - **Its patterns are its eyes and feathers** (2026-12-07). Closed eyes are cut into the street and open after a delay to burn what stands on them, scattered round the Lead Rat, opening in lines, or a field with one closed lane. Feathers fly in fans off the screen, are driven in a cross whose arms run off every edge, and are called back, cutting on the way. The sword, wheel, judgement and halo are made of the same where they can be.
 
 ### Pressure
 7. **Turnover: a new baseline, the old one out.** Each new hostile kind is announced by a **Hue and Cry** of it charging the Lead Rat, with its toast. Over the next minute or so, the weakest older kind thins out, so only about three kinds walk the street at once.
@@ -36,6 +42,17 @@ The decisions below were settled with the user in one grilling session. The word
     - **Plague-bearers**: their Bites leave a cloud of Infection.
     - **Sewer Brutes**: big and slow; they take several blows and knock people down.
     - **Runners**: fast; they dart ahead and drag people down.
+    - Settled 2026-12-07:
+      - **Archetypes:** Bloaters are Carrion, Plague-bearers Contagion, Sewer Brutes Glutton and Runners Frenzy, so every build path has a Breed.
+      - **Share:** each stack takes 15% of births, with no floor, up to 7 stacks: one Breed can take every birth. Breeds taken together share births in proportion.
+      - **Evolutions:** each Breed's Perk, fully stacked, awakens an Evolution with a partner from its Archetype:
+        - **The Swollen Dead** (Bloaters with Rain of Bodies): a Bloater's burst throws the dead it kills, and each body bursts again where it lands, so one pop can run down a street as a chain.
+        - **Black Fog** (Plague-bearers with Miasma): their clouds join into one fog that follows the swarm, and anyone inside it sickens. It must not hide the street. It is drawn as sparse diagonal hatching in the ink, like a woodcut's shading, with a soft cut edge. It thins to nothing round the Lead Rat and the swarm, so the fog reads at the edges of the pool.
+        - **Sewer Kings** (Sewer Brutes with Royal Table): Brutes Feed on bodies and grow with each one, up to great rats that knock whole bands flat.
+        - **Black Lightning** (Runners with Red Heels): every few kills the Runners leap as one, in a zigzag bolt from person to person across the whole screen, with dozens of light bites in a second. The faster the Lead Rat runs, the more often it fires and the farther it reaches. The Runner build is low damage and high speed.
+        - None of them pairs into an Abomination until they have been played.
+      - **Names:** each Perk is called by its Breed's own name, so the card teaches the Breed.
+      - **Look:** each Breed has its own silhouette, plus a small cut mark (a bone notch, a sore) so it reads in a packed swarm. Same inks as the plain rats; red stays the player's.
 12. **Nest conveniences**, with cheap first ranks:
     - **Build odds**: a fourth card in each hand, a lock to keep one card into the next hand, and a starting lean toward a chosen Archetype.
     - **Rage**: start with some, fill it faster, burn it slower.
@@ -43,7 +60,49 @@ The decisions below were settled with the user in one grilling session. The word
     - **Fewer chores**: Feed without stopping, Rage that can fire itself when full, and Bones and Finds that fly to the Lead Rat.
 
 ### Areas
-13. **The Areas run on a fixed road:** the town, then the Harbour, the Plague Pits, the Abbey and the Countryside. Beating an Area's end boss offers "End here" or "Walk on" to the next. Each Area has its own ground, buildings, townsfolk and end boss, and is harder than the last.
+13. **The Areas run on a fixed road:** the town, then the Harbour, the Plague Pits, the Countryside and the Abbey. Beating an Area's end boss offers "End here" or "Walk on" to the next. Each Area has its own ground, buildings, townsfolk and end boss, and is harder than the last.
+14. **One end boss per Area; the Archangel ends the road** (settled 2026-12-07, after Risk of Rain 1's final boss). The Abbey moved to the end of the road for it. The town gets an end boss of its own, chosen with the Areas step.
+    - **The end bosses are the Church's.** The Reliquary, the Inquisitor and the Bell of Saint Roch become three of the four Areas' end bosses, each rebuilt as a sealed fight in phases like the Archangel's. The fourth is new: an angel of one of the orders of angels. All of them are designed now, not when their Area's turn comes.
+    - **The roster** (settled 2026-12-07):
+
+      | Area | End boss | Wards | Fight |
+      |------|----------|-------|-------|
+      | Town | the Reliquary, carried through its streets | 2 | about 2 min |
+      | Harbour | the Bell of Saint Roch, its rings running out over the water | 2 | about 2.5 min |
+      | Plague Pits | the Inquisitor among the pyres | 3 | about 3 min |
+      | Countryside | the **Cherub**, guarding the road to the Abbey | 3 | about 3 min |
+      | Abbey | the Archangel | 4 and the Last Light | 3 to 4 min |
+
+    - **The Cherub** is the new one: four faces on one neck (a man, a lion, an ox, an eagle), four wings and a flaming sword that turns every way, as at Eden's gate. Each face that turns to the swarm brings its own pattern. It shares nothing with the Archangel's six wings, wheel of eyes and sword sweeps.
+    - **Each end boss seals its square with its own kit**, in the enemy ink: the Reliquary's escort and candles, the Inquisitor's stakes, the Bell's penitents chained hand to hand, the Cherub's ring of flame. The Archangel keeps its feathers.
+    - **Every pattern is made of the boss itself** (the user, 2026-12-07): its body and its kit, never a plain shape of light. The Archangel opens eyes in the street that burn after a delay and throws and drives its feathers; the Reliquary burns with its relic and candles; the Bell rings; the Inquisitor burns crosses and throws chains; the Cherub's faces each bring their own.
+    - **The Colony shields its Lead Rat** (settled 2026-12-07, after the Archangel's bot runs showed a 60-rat Colony beating it). In an end boss's fight, a blow that catches the Lead Rat is taken first by the rats packed round him. A big swarm is armour; a small one leaves him bare.
+    - **Every end boss fights like the Archangel:** each Ward sets a task while its patterns make the swarm move; when the task is done it stands exhausted and can be bitten; then a lull of about 10 s sends its own flock fleeing across the ring as food. Earlier bosses' patterns reach the edge of their seal; only the Archangel's run off the screen.
+15. **The end bosses' fights** (settled 2026-12-07). Numbers are tuned by bot runs when each is built.
+    - **The Reliquary** (town, 2 Wards).
+      - Ward I, *the Procession:* it is carried round the ring; it stops, its doors open and three arms of light turn out to the seal. Task: bite the four bearers, and it falls on its side.
+      - Lull: the pilgrims who walk behind relics flee across.
+      - Ward II, *the Relic bared:* set down, the saint's bones rise and burn; five arms turn one way, then the other. Task: snuff the candles the escort holds in the ring. Each one out narrows the arms; with the last, the shrine goes dark and falls.
+    - **The Bell of Saint Roch** (Harbour, 2 Wards).
+      - Ward I, *the Toll:* today's ring with gaps, shown before it is rung, now running out to the seal. The ringer hangs on the rope after each toll: bite him. Task: the team climbs up one by one; when none is left the Ward ends.
+      - Lull: penitents flee across.
+      - Ward II, *rung backward:* the bell cracks, and rings now also close in from the seal while others run out; their gaps are in different places, so the swarm moves from gap to gap. Task: the penitents of the seal take the rope one by one; bite each down at the cart.
+    - **The Inquisitor** (Plague Pits, 3 Wards).
+      - Ward I, *the Crosses:* burning crosses whose arms reach the seal, and the chain that drags the Lead Rat to his pyre. Task: outrun the chain or bite its links, and he kneels.
+      - Lulls: the condemned break from the stakes and flee.
+      - Ward II, *the Pits:* fire runs along the trenches across the square, and he throws two chains at once. Task: break both.
+      - Ward III, *the Auto-da-fé:* the stakes of the seal light and the ring steps inward; crosses fall in a lattice, gaps shown first; the chains come quicker. At the last kneel he burns on his own pyre.
+    - **The Cherub** (Countryside, 3 Wards). A face lowers after its pattern: the swarm bites out its eyes, and a face put out never turns again.
+      - Ward I, *the Ox:* furrows of light ploughed straight across the field, with gaps between. Task: put out the Ox.
+      - Lulls: pilgrims on the road to the Abbey flee across.
+      - Ward II, *the Lion and the Eagle:* the Lion roars a cone that drives the swarm back; the Eagle rises, and its shadow marks where it will stoop. Task: put out both.
+      - Ward III, *the Man and the sword:* the flaming sword turns every way, out to the ring of flame; the Man names the Lead Rat, and a mark follows it, then strikes. Task: put out the last face, and it falls.
+    - **The Archangel** (Abbey): Decision 6.
+    - **When they are built:** each with its Area in step 8. Until then the town keeps today's open-street Church foes and the Archangel at 15:00 (Decision 14).
+    - **Exterminators are Area-bound mid bosses:** one or two walk in per Area, each Area with its own, instead of all four rotating every 4 minutes. The Piper and the others stay as they are, fought in the open street before the end boss.
+    - **Bosses grow stronger down the road** by patterns and Wards: later bosses carry more Wards (more layers on the boss bar) and more, faster and wider patterns, and their numbers rise too.
+    - **Until the Areas step lands,** the town keeps today's bosses and the Archangel at 15:00, so the sealed fight built in step 5 carries over to the Abbey.
+    - **The Archangel's attacks** reach the whole screen and beyond, like a cross whose arms run off every edge. They are overpowered but fair: each is telegraphed in the enemy ink and leaves a dodge a moving swarm can find. Every phase escalates.
 
 ## Order and lanes
 The order is readability first. Every step is filmed and checked before it merges into horde.
@@ -56,14 +115,13 @@ The order is readability first. Every step is filmed and checked before it merge
 | 2 | Big boss bar, drained and layered by Ward, for every boss | Neon (`bossbar`) | Stand-in drawing from today's HUD gauge; Opus recuts it in the chosen look. |
 | 3 | Turnover ladder, Hue and Cry, Cordon | Neon (`pressure`) | Built over today's kinds. Art needed: the stronger baseline kinds the ladder wants later. |
 | 4 | Rage | Neon, then Opus | Neon: the meter, key, fill, burn and effect on Adults. Opus: the meter's drawing, the red period, the sound. |
-| 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Grill the Archangel's phases and patterns first. |
-| 6 | Breeds | Opus draws, Neon or Opus codes | A per-rat Breed in the native Colony (an ADR on the storage). Four Perks; numbers tuned by bot runs. |
-| 7 | Nest conveniences | Neon, Opus icons | Prices on the Nest's curve with cheap first ranks. |
-| 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Grill each Area's roster and end boss when its turn comes. |
+| 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Done (2026-12-07): `clock` (Neon) and `angel` (Opus) merged. Handover: docs/work/modes/endless/church/ARCHANGEL_SEALED.md, with what is weak. |
+| 6 | Breeds | Opus draws, Neon or Opus codes | Part one done (2026-12-07): the per-rat Breed in the native Colony (ADR 0009), four Perks, their cuts, numbers tuned by bot runs (reeds merged; docs/work/modes/endless/breeds/HANDOVER.md). Part two: the four Evolutions (Decision 11), lane `evolutions`. |
+| 7 | Nest conveniences | Neon, Opus icons | Done (2026-12-07): `conveniences` (Neon) merged, eleven upgrades on stand-in icons (docs/work/modes/endless/nest2/CONVENIENCES.md). Opus still draws their icons, the picker's Lock mark and the Nest ground's re-cut. |
+| 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. The town's end boss, the sealed Reliquary, is built and tuned behind `--church=reliquary_end` (docs/work/modes/endless/church/RELIQUARY_END.md); it replaces the Archangel at the town's end when the Areas land. |
 
 ## Still open (grill when the step comes)
-- Which look (step 1).
-- The Rage key, which must be free in the input map (step 4).
-- The Archangel's phases and patterns (step 5).
-- The Breeds' numbers and their Perks' names and Archetypes (step 6).
-- Each Area's townsfolk and end boss (step 8).
+- Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5); every end boss's fight is in Decisions 14 and 15.
+- The Breeds' numbers: first tuned by single bot runs (docs/work/modes/endless/breeds/HANDOVER.md). Their Archetypes, names, share, look and Evolutions are settled in Decision 11.
+- The Archangel's balance, after the Breeds land: every Colony is ground to a handful of rats by phase IV, so even a good one loses its shield at the end (docs/work/modes/endless/church/SHIELD.md).
+- Each Area's townsfolk and Exterminators (step 8). The end bosses are settled in Decision 15.

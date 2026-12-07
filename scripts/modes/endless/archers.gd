@@ -69,7 +69,7 @@ func setup(owner_crowd: Node) -> void:
 
 ## Companies wanted in the streets round the Lead Rat.
 static func wanted(minute: float) -> int:
-	return 0 if minute < 2.9 else 1 if minute < 5.0 else 2 if minute < 6.5 else 3 if minute < 7.5 else 4 if minute < 9.0 else 5
+	return 0 if minute < 3.5 else 1 if minute < 5.5 else 2 if minute < 7.5 else 3 if minute < 9.5 else 4 if minute < 11.5 else 5
 
 
 func standing() -> int:

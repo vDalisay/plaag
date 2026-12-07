@@ -17,18 +17,29 @@ const UPGRADES := {
 	"move_speed": ["throne", "Move Speed", "The Lead Rat runs faster.", ["+5% speed", "+10% speed"]],
 	"armour": ["throne", "Armour", "Blows land softer on the Lead Rat.", ["-10% wounds taken", "-20% wounds taken", "-30% wounds taken"]],
 	"recovery": ["throne", "Recovery", "The Lead Rat's wounds close in time.", ["A wound every 90 s", "A wound every 70 s", "A wound every 50 s"]],
+	"rage_start": ["throne", "Starting Rage", "Start each Run with Rage in the meter.", ["25% Rage", "50% Rage", "75% Rage"]],
+	"rage_fill": ["throne", "Quick Rage", "Kills and Bites fill Rage faster.", ["+15% Rage fill", "+30% Rage fill", "+45% Rage fill"]],
+	"rage_burn": ["throne", "Long Rage", "Rage burns down slower.", ["-12% Rage burn", "-24% Rage burn", "-36% Rage burn"]],
 	"might": ["brood", "Might", "Every bite cuts deeper.", ["+5% damage", "+10% damage", "+15% damage", "+20% damage", "+25% damage"]],
 	"area": ["brood", "Area", "Weapons and Miasma reach wider.", ["+6% area", "+12% area"]],
 	"duration": ["brood", "Duration", "What the weapons leave lingers.", ["+12% duration", "+24% duration"]],
 	"cooldown": ["brood", "Cooldown", "Weapons and moves come round sooner.", ["-4% cooldown", "-8% cooldown"]],
 	"amount": ["brood", "Amount", "Every weapon throws one more.", ["+1 of each"]],
+	"start_rats": ["brood", "Starting Brood", "Begin each Run with Adults beside the Lead Rat.", ["+2 Adults", "+4 Adults", "+6 Adults"]],
+	"first_hand": ["brood", "Early Hand", "The first Perk hand comes sooner.", ["-10 s to first hand", "-20 s to first hand", "-30 s to first hand"]],
 	"magnet": ["larder", "Magnet", "Blight is drawn from farther off.", ["+25% reach", "+50% reach"]],
 	"growth": ["larder", "Growth", "Blight gathers faster.", ["+3% Blight", "+6% Blight", "+9% Blight", "+12% Blight", "+15% Blight"]],
 	"greed": ["larder", "Greed", "More Bones from every Run.", ["+10% Bones", "+20% Bones", "+30% Bones", "+40% Bones", "+50% Bones"]],
+	"running_feed": ["larder", "Running Feed", "The Lead Rat Feeds on a Corpse without stopping.", ["Feed while running"]],
+	"fetch": ["larder", "Gather", "Bones and Finds fly to the Lead Rat from afar.", ["8 m pull", "16 m pull"]],
+	"rage_auto": ["larder", "Auto-Rage", "Rage fires itself when the meter is full.", ["Fires when full"]],
 	"reroll": ["heap", "Reroll", "Another hand can be thrown back.", ["+1 reroll", "+2 rerolls", "+3 rerolls"]],
 	"banish": ["heap", "Banish", "An offered Perk is burnt for the Run.", ["+1 banish", "+2 banishes", "+3 banishes"]],
 	"skip": ["heap", "Skip", "Another hand can be passed by.", ["+1 skip", "+2 skips", "+3 skips"]],
 	"luck": ["heap", "Luck", "Rare Perks turn up more often.", ["+10% luck", "+20% luck", "+30% luck"]],
+	"wide_hand": ["heap", "Wide Hand", "Each hand offers another Perk.", ["+1 Perk per hand"]],
+	"lock": ["heap", "Lock", "Hold one offered Perk for the next hand.", ["Lock 1 Perk"]],
+	"lean": ["heap", "Starting Lean", "Favour a chosen Archetype from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
 	"curse": ["ossuary", "Curse", "A thicker Crowd and a harder town, for more Bones and Blight.", ["+10% everything", "+20% everything", "+30% everything", "+40% everything", "+50% everything"]],
 	"revival": ["ossuary", "Revival", "The Lead Rat rises once from death.", ["Once, at half its wounds"]],
 }
@@ -38,6 +49,10 @@ const STEP := {
 	"duration": 0.12, "cooldown": 0.04, "amount": 1.0, "magnet": 0.25, "growth": 0.03,
 	"greed": 0.10, "reroll": 1.0, "banish": 1.0, "skip": 1.0, "luck": 0.10, "curse": 0.10,
 	"revival": 1.0,
+	"rage_start": 0.25, "rage_fill": 0.15, "rage_burn": 0.12,
+	"start_rats": 2.0, "first_hand": 10.0,
+	"running_feed": 1.0, "fetch": 8.0, "rage_auto": 1.0,
+	"wide_hand": 1.0, "lock": 1.0, "lean": 0.25,
 }
 const RECOVERY := [0.0, 90.0, 70.0, 50.0]
 ## The price curve, the one place it lives: [first rank, times dearer each rank after].
@@ -45,18 +60,26 @@ const RECOVERY := [0.0, 90.0, 70.0, 50.0]
 ## decent Run buys one; the whole Nest is about a thousand times the old one.
 const PRICE := {
 	"max_health": [200, 30.0], "move_speed": [6000, 25.0], "armour": [8000, 20.0], "recovery": [12000, 15.0],
+	"rage_start": [320, 15.0], "rage_fill": [400, 18.0], "rage_burn": [500, 18.0],
 	"might": [160, 15.0], "area": [20000, 25.0], "duration": [15000, 25.0], "cooldown": [40000, 25.0], "amount": [4000000, 1.0],
+	"start_rats": [240, 15.0], "first_hand": [320, 15.0],
 	"magnet": [160, 40.0], "growth": [2000, 8.0], "greed": [1500, 8.0],
+	"running_feed": [400, 1.0], "fetch": [350, 20.0], "rage_auto": [600, 1.0],
 	"reroll": [400, 25.0], "banish": [5000, 20.0], "skip": [3000, 20.0], "luck": [8000, 20.0],
+	"wide_hand": [600, 1.0], "lock": [800, 1.0], "lean": [500, 18.0],
 	"curse": [1600, 8.0], "revival": [5000000, 1.0],
 }
 ## The tree: each upgrade's parent, whose first rank opens it (none: a root, open from
 ## the start). Each chamber has one cheap root.
 const PARENTS := {
 	"max_health": "", "move_speed": "max_health", "armour": "max_health", "recovery": "armour",
+	"rage_start": "move_speed", "rage_fill": "rage_start", "rage_burn": "rage_start",
 	"might": "", "area": "might", "duration": "might", "cooldown": "area", "amount": "cooldown",
+	"start_rats": "might", "first_hand": "might",
 	"magnet": "", "growth": "magnet", "greed": "magnet",
+	"running_feed": "greed", "fetch": "running_feed", "rage_auto": "running_feed",
 	"reroll": "", "banish": "reroll", "skip": "reroll", "luck": "banish",
+	"wide_hand": "reroll", "lock": "wide_hand", "lean": "lock",
 	"curse": "", "revival": "curse",
 }
 
@@ -76,16 +99,36 @@ const OLD_TO_NEW := {
 }
 ## Marks a save whose old Nest has been turned into boosts.
 const MIGRATED := "nest_stats"
+## Archetypes the Starting Lean upgrade can favour (matches lean.gd).
+const ARCHETYPES: Array[String] = ["Brood", "Carrion", "Contagion", "Frenzy", "Glutton"]
+## Key in Run.mode_progress holding the chosen Starting Lean Archetype ("" = none).
+const LEAN_KEY := "lean_archetype"
 
 
 ## Ranks a probe or check run is given on top of the save (probe_ranks()).
 static var forced := {}
+## Archetype forced by --nest-lean=<Archetype> (probe_ranks()).
+static var forced_lean := ""
 ## The last chamber bought this session; the Nest opens centred on it when still held.
 static var last_bought := ""
 
 
+## The Run autoload when mounted (null under autoload-free --script checks).
+static func _run() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Run") if tree != null and tree.root != null else null
+
+
+static func _progress() -> Dictionary:
+	var run := _run()
+	if run == null:
+		return {}
+	var prog: Variant = run.get("mode_progress")
+	return prog as Dictionary if prog is Dictionary else {}
+
+
 static func rank(id: String) -> int:
-	var r := maxi(int(Run.mode_progress.get(id, 0)), int(forced.get(id, 0)))
+	var r := maxi(int(_progress().get(id, 0)), int(forced.get(id, 0)))
 	return clampi(r, 0, top(id)) if UPGRADES.has(id) else r
 
 
@@ -140,18 +183,62 @@ static func parent(id: String) -> String:
 
 static func can_buy(id: String) -> bool:
 	var c := cost(id)
-	return c >= 0 and Run.bones >= c and is_open(id)
+	var run := _run()
+	return c >= 0 and run != null and int(run.get("bones")) >= c and is_open(id)
 
 
 ## Spends the Bones and gives the rank. False when it is full or too dear.
 static func buy(id: String) -> bool:
 	if not can_buy(id):
 		return false
-	Run.bones -= cost(id)
-	Run.mode_progress[id] = rank(id) + 1
+	var run := _run()
+	if run == null:
+		return false
+	run.set("bones", int(run.get("bones")) - cost(id))
+	var prog := _progress()
+	prog[id] = rank(id) + 1
+	if id == "lean" and not prog.has(LEAN_KEY):
+		prog[LEAN_KEY] = ARCHETYPES[0]
 	last_bought = id
-	Run.save_run()
+	run.call("save_run")
 	return true
+
+
+## The Archetype favoured by Starting Lean for this Run, or "" at rank 0 / off.
+static func chosen_lean() -> String:
+	if rank("lean") <= 0:
+		return ""
+	if forced_lean != "" and ARCHETYPES.has(forced_lean):
+		return forced_lean
+	var prog := _progress()
+	if prog.has(LEAN_KEY):
+		var saved := str(prog[LEAN_KEY])
+		return saved if ARCHETYPES.has(saved) else ""
+	return ARCHETYPES[0]
+
+
+static func set_lean(archetype: String) -> void:
+	if archetype != "" and not ARCHETYPES.has(archetype):
+		return
+	forced_lean = ""
+	var run := _run()
+	if run == null:
+		return
+	var prog := _progress()
+	prog[LEAN_KEY] = archetype
+	run.call("save_run")
+
+
+## Cycles the chosen Starting Lean Archetype through ARCHETYPES and "" (off).
+static func cycle_lean(step := 1) -> String:
+	var choices: Array[String] = [""]
+	choices.append_array(ARCHETYPES)
+	var idx := choices.find(chosen_lean())
+	if idx < 0:
+		idx = 0
+	var next_pick := choices[posmod(idx + step, choices.size())]
+	set_lean(next_pick)
+	return next_pick
 
 
 ## What the upgrade does, in one plain line.
@@ -198,13 +285,17 @@ static func cost_total() -> int:
 ## Once per save: the old Nest's ranks that mean a boost become that boost (as many
 ## ranks as it has), and every other old rank is paid back at its old price.
 static func migrate() -> void:
-	if Run.mode_progress.has(MIGRATED):
+	var run := _run()
+	if run == null:
+		return
+	var prog := _progress()
+	if prog.has(MIGRATED):
 		return
 	var old := {}
 	for id: String in OLD_PRICES:
-		if Run.mode_progress.has(id):
-			old[id] = int(Run.mode_progress[id])
-			Run.mode_progress.erase(id)
+		if prog.has(id):
+			old[id] = int(prog[id])
+			prog.erase(id)
 	var refund := 0
 	for id: String in old:
 		var prices: Array = OLD_PRICES[id]
@@ -214,20 +305,26 @@ static func migrate() -> void:
 			var to: String = OLD_TO_NEW[id]
 			kept = mini(held, top(to))
 			if kept > 0:
-				Run.mode_progress[to] = kept
+				prog[to] = kept
 		for r in range(kept, held):
 			refund += int(prices[r])
-	Run.bones += refund
-	Run.mode_progress[MIGRATED] = 1
-	Run.save_run()
+	run.set("bones", int(run.get("bones")) + refund)
+	prog[MIGRATED] = 1
+	run.call("save_run")
 
 
 ## Probe and check runs: the ranks --nest= names (full: every rank), else none.
+## --nest-lean=<Archetype> chooses the Starting Lean Archetype for the probe.
 static func probe_ranks(args: PackedStringArray) -> void:
 	var given := ""
+	forced_lean = ""
 	for a in args:
 		if a.begins_with("--nest="):
 			given = a.trim_prefix("--nest=")
+		elif a.begins_with("--nest-lean="):
+			var pick := a.trim_prefix("--nest-lean=")
+			if ARCHETYPES.has(pick):
+				forced_lean = pick
 	forced = {}
 	if given == "full":
 		for id: String in UPGRADES:

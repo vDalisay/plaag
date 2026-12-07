@@ -39,13 +39,17 @@ public:
 	};
 
 private:
+	// A MultiMesh the sim packs (plaag::BATCH_*), and its own room: grown by
+	// doubling to what it shows, so each frame's upload is only as big as its batch.
+	struct Batch {
+		Ref<MultiMesh> mm;
+		PackedFloat32Array upload;
+		int room = 0;
+	};
 	plaag::SimCore core;
-	Ref<MultiMesh> adult_mm;
-	Ref<MultiMesh> pup_mm;
-	PackedFloat32Array adult_upload;
-	PackedFloat32Array pup_upload;
+	Batch batches[plaag::BATCHES];
 
-	void sync_capacity();
+	void set_batch(int b, const Ref<MultiMesh> &mm);
 	void upload();
 	int index_of(int rat_id) const { return core.rats.index(rat_id); }
 
@@ -58,6 +62,9 @@ public:
 	// ---- setup and per-frame inputs
 	void configure(const Dictionary &params);
 	void set_multimeshes(const Ref<MultiMesh> &adults, const Ref<MultiMesh> &pups);
+	// One MultiMesh per Breed (Bloaters, Plague-bearers, Sewer Brutes, Runners).
+	// Without them (empty, or nulls) Breed Adults are drawn with the plain Adults.
+	void set_breed_multimeshes(const Array &meshes);
 	void set_nav_grid(const Dictionary &grid);
 	void set_lead(const Vector3 &position, const Vector3 &velocity, float max_speed, float frenzy_mult);
 	void set_townsfolk(const PackedInt64Array &handles, const PackedVector3Array &positions);
@@ -76,7 +83,13 @@ public:
 	Dictionary flush_events();
 
 	// ---- rats by id
-	int add_rat(bool pup, const Vector3 &position);
+	// `breed` -1 rolls the rat's Breed from the births' shares (docs/adr/0009).
+	int add_rat(bool pup, const Vector3 &position, int breed);
+	int rat_breed(int rat_id) const;
+	void set_rat_breed(int rat_id, int breed);
+	// Living rats of each Breed (PLAIN first), all or Adults only.
+	PackedInt32Array breed_counts(bool adults_only) const;
+	int darts() const { return core.darts; }
 	void relayout();
 	int rat_count() const { return core.rats.count; }
 	int adult_count() const { return core.rats.adult_count; }

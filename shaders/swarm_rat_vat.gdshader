@@ -7,10 +7,6 @@ render_mode ambient_light_disabled, diffuse_lambert, specular_schlick_ggx;
 
 global uniform float wind_motion;
 global uniform float wind_time; // Scaled, paused scene clock.
-// The street's value ladder (scripts/style/look.gd): on the night street the fur goes
-// down to true black, under the street's own near-black, so the page cuts its lines in
-// bone (page.gdshader).
-global uniform float ink_look;
 uniform sampler2D run_offsets : filter_nearest, repeat_disable;
 uniform float cycles_per_second = 2.25;
 // Pose steps per second (0 = smooth playback).
@@ -77,9 +73,6 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb * texture(albedo_texture, UV).rgb * tint.rgb;
-	if (ink_look > 1.5 && ink_look < 2.5) {
-		ALBEDO *= 0.3;
-	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec2 dir = vec2(cos(hatch_angle), sin(hatch_angle));

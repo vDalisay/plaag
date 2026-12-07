@@ -29,6 +29,8 @@ var sample_kills := []
 ## Each minute: [Crowd mean, hostile mean, heads sent, Elites, Archer companies,
 ## people who left, Vigilance, credits earned, purse, chest, Finds laid so far].
 var town_by_minute := []
+## Each minute: the living rats of each Breed, plain first (breeds.gd).
+var breed_by_minute := []
 var _town_sum := Vector3.ZERO
 var captures := {}
 var capture_mode := false
@@ -45,6 +47,10 @@ var both := false
 var rite_spec := []
 var tableau_wait := 0.0
 var tableau := false              # exercise a rite up close on its own street
+## The bot fires Rage when its meter is full (not with --no-rage, nor when a film
+## sets the moment with --rage-at=).
+var rage_bot := true
+var _rage_held := false
 var rite_site: RefCounted
 var rite_who: RefCounted
 var rite_from := 0.0
@@ -54,6 +60,7 @@ var near_site: RefCounted
 var god := false
 var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
+var reliquary_end_probe := false
 var film_every := 0.0
 var film_next := 0.0
 ## The first reason the woodcut page stopped printing the street (round.gd
@@ -246,6 +253,14 @@ func _ready() -> void:
 			rats_film.game = game
 			game.add_child.call_deferred(rats_film)
 		return
+	if args.has("--breeds-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"breeds_film"):
+			get_tree().root.set_meta(&"breeds_film", true)
+			var breeds_film: Node = preload("res://scripts/modes/endless/breeds_film.gd").new()
+			breeds_film.game = game
+			game.add_child.call_deferred(breeds_film)
+		return
 	if args.has("--water-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"water_film"):
@@ -302,6 +317,10 @@ func _ready() -> void:
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
 	tableau = args.has("--rite-tableau")
+	rage_bot = not args.has("--no-rage")
+	for a in args:
+		if a.begins_with("--rage-at="):
+			rage_bot = false
 	compare_rites = args.has("--perf-compare-rites")
 	if args.has("--gpu-perf") and DisplayServer.get_name() != "headless":
 		gpu_view = get_viewport().get_viewport_rid()
@@ -316,12 +335,18 @@ func _ready() -> void:
 	if args.has("--spared"):
 		game._rat.god_mode = true
 	if god:
-		limit = 600.0
+		limit = 960.0
 	if args.has("--perf"):
 		limit = 8
+	# Dev: --breeds=bloater:7,runner:3 holds those Breeds' stacks from the start,
+	# before --perf-adults raises its rats, whatever is picked later.
+	for a in args:
+		if a.begins_with("--breeds="):
+			game.effects.breeds.force(a.trim_prefix("--breeds="))
 	for a in args:
 		if a.begins_with("--church="):
 			church_queue = Array(a.trim_prefix("--church=").split(","))
+			reliquary_end_probe = church_queue.has("reliquary_end")
 			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
@@ -685,6 +710,11 @@ func _process(delta: float) -> void:
 		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
 			finish()
 			return
+	if reliquary_end_probe and not church_film and not d.has_ended() and church_queue.is_empty() and game.church.active.is_empty():
+		var reliq_rec: Dictionary = game.church.get_meta(&"reliquary_end", {})
+		if float(reliq_rec.get("fell", -1.0)) >= 0.0 and (game.church.going.is_empty() or game.church.going[-1].clock >= 3.5):
+			finish()
+			return
 	if tab_at >= 0.0 and d.elapsed >= tab_at:
 		tab_at = -1.0
 		var tab := InputEventKey.new()
@@ -780,6 +810,7 @@ func _process(delta: float) -> void:
 		game.picker.select("" if best < 0 and not plan.is_empty() and not game.picker.skip.disabled else pick)
 		return
 	choice_wait = 0
+	_press_rage()
 	if previous and d.elapsed > measure_from and (perf_crowd == 0 or game.crowd.count() >= perf_crowd):
 		var frame_ms := (now - previous) / 1000.0
 		var living: int = game.crowd.people.size()
@@ -832,7 +863,7 @@ func _process(delta: float) -> void:
 	var walking_time := d.elapsed - (1.0 if straight_walk else 0.0)
 	if walking_time >= 60 * (sample_colony.size() + 1):
 		sample_colony.append(game._colony.adult_count + game._colony.pup_count)
-		if OS.get_cmdline_user_args().has("--policy=follow") and sample_colony.size() in [1, 3, 6, 10]:
+		if OS.get_cmdline_user_args().has("--policy=follow") and sample_colony.size() in [1, 3, 6, 10, 15]:
 			print("STREET_BUILD ", JSON.stringify([sample_colony.size(), game._colony.adult_count, game._colony.pup_count, game.level, game.stacks, game._rat.swallowed, game._rat.bulk]))
 		sample_kills.append(d.dead_count)
 		# The town each minute, for the director against --old-clocks: the
@@ -843,11 +874,12 @@ func _process(delta: float) -> void:
 			roundi(game.vigil.bank) if game.vigil else 0, roundi(game.vigil.chest) if game.vigil else 0,
 			int(game.finds.summary()["dropped"]) if game.finds else 0])
 		_town_sum = Vector3.ZERO
+		breed_by_minute.append(Array(game.effects.breeds.counts()))
 		fps_by_minute.append(snappedf(minute_frames * 1000.0 / maxf(1.0, minute_ms), 0.1))
 		minute_frames = 0
 		minute_ms = 0.0
 		print("minute ", sample_colony.size(), " distance ", roundi(game.distance), " health ", game._rat.health, " levels ", game.level_times)
-		if sample_colony.size() in [1, 5, 10]:
+		if sample_colony.size() in [1, 5, 10, 15]:
 			shot("minute_%d" % sample_colony.size())
 	if draft_runs and d.elapsed > 0.5:
 		get_tree().paused = true
@@ -955,7 +987,8 @@ func _process(delta: float) -> void:
 		var to: Vector3 = (foe.raid.bait() if foe.raid.active else foe.bait()) - p
 		to.y = 0.0
 		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
-		nearby = to.length() < 7.0
+		# While it leads its Colony out of something told it holds back the surge.
+		nearby = to.length() < 7.0 and not ("dodging" in foe and foe.dodging)
 	if church_bot and game.church.active.is_empty() and not game.church.going.is_empty() and game.church.going[-1].clock < 7.5:
 		dir = Vector3.ZERO
 		nearby = false
@@ -1359,7 +1392,7 @@ func finish() -> void:
 			evolutions.append(perk.evolution)
 	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
-		"lead_health": game._rat.health, "church": game.church.log, "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us,
+		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "reliquary_end": game.church.get_meta(&"reliquary_end", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,
@@ -1401,6 +1434,8 @@ func finish() -> void:
 		"anointed": vigil.anointed, "journeymen": vigil.journeymen, "director": vigil,
 		"elites": game.rites.roster.promoted,
 		"hue_and_cries": game.crowd.pressure.hue_and_cries,
+		"rage_fired": game.rage.fired, "rage_seconds": snappedf(game.rage.seconds, 0.1), "rage_peak": snappedf(game.rage.peak, 0.01),
+		"rage_fill_seconds": game.rage.fill_times, "rage_kills": game.rage.kills_seen, "rage_bites": game.rage.bites_seen,
 		"cordons": game.crowd.pressure.cordons,
 		"cordons_broken": game.crowd.pressure.cordons_broken,
 		"hostile_kinds": game.crowd.pressure.chosen_hostiles(),
@@ -1430,6 +1465,8 @@ func finish() -> void:
 		"p95_ms": frames[floori((frames.size() - 1) * 0.95)] if frames.size() else 0,
 		"p99_ms": frames[floori((frames.size() - 1) * 0.99)] if frames.size() else 0,
 	}
+	sample.merge(game.effects.breeds.sample())
+	sample["breed_by_minute"] = breed_by_minute
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
 	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
 	if next < pair_runs:
@@ -1439,6 +1476,19 @@ func finish() -> void:
 		get_tree().reload_current_scene.call_deferred()
 		return
 	_next_run()
+
+## The bot presses the Rage key for one tick when the meter is full.
+func _press_rage() -> void:
+	if _rage_held:
+		Input.action_release("rage")
+		_rage_held = false
+		return
+	if not rage_bot or capture_mode or tableau:
+		return
+	if not game.rage.active and game.rage.level >= 1.0:
+		Input.action_press("rage")
+		_rage_held = true
+
 
 ## --runs=<n> plays so many in one launch: a seed further on each time, or with
 ## --policy=both each seed twice. The machine is asked for once.
@@ -1452,6 +1502,6 @@ func _next_run() -> void:
 	Engine.set_meta("probe_seed", index / 2 if both or compare_rites else index)
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	for action in ["move_right", "move_left", "move_up", "move_down", "surge"]:
+	for action in ["move_right", "move_left", "move_up", "move_down", "surge", "rage"]:
 		Input.action_release(action)
 	get_tree().reload_current_scene.call_deferred()

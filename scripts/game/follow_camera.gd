@@ -62,6 +62,10 @@ var _punch := Vector3.ZERO
 var _cur_distance := 30.0
 ## The lowest the swarm's view goes, for whatever must stay in the picture.
 var least_view := 0.0
+## A point the view frames instead of its target (an end boss's seal), and how far
+## the view leans to it: 0 follows the target alone, 1 holds the point.
+var hold_at := Vector3.ZERO
+var hold := 0.0
 var _steady := NAN           # swarm_view: the view height it has eased to
 
 
@@ -90,7 +94,7 @@ func _process(delta: float) -> void:
 		_ease_steady(delta)
 	var want_dist := _target_distance()
 	_cur_distance = lerpf(_cur_distance, want_dist, 1.0 - exp(-(8.0 if want_dist < _cur_distance else 3.4) * delta))
-	var goal := _clamp_focus(_flat(_target.global_position))
+	var goal := _clamp_focus(_flat(_target.global_position).lerp(_flat(hold_at), clampf(hold, 0.0, 1.0)))
 	_focus = _focus.lerp(goal, 1.0 - exp(-damping * delta))
 	if _shake > 0.001:
 		_shake *= exp(-shake_decay * delta)
