@@ -4,6 +4,7 @@ extends Node3D
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const Shrug := preload("res://scripts/modes/endless/bosses/shrug.gd")
 const THRESHOLDS: Array[float] = [40.0, 75.0]
 ## The Archangel's sealed fight (church/archangel.gd): four phases, and between each
 ## two a lull in which it rises out of reach. Its Ward is that lull: it ends when the
@@ -37,6 +38,7 @@ var meter: InfectionComponent
 var phase := 0
 var active := false
 var exhausted := 0.0
+var shrug := Shrug.new()
 var ward_seconds := 0.0
 var checks := 0
 var reachable_checks := 0
@@ -245,6 +247,7 @@ func start_at(n: int) -> void:
 
 
 func begin(n: int) -> void:
+	shrug.cancel()
 	phase = n
 	steps = 0
 	drained = 0
@@ -401,13 +404,22 @@ func tick(delta: float) -> bool:
 	var distance := foe.global_position.distance_to(game._rat.position)
 	if distance < 14.0:
 		engaged = true
-	if exhausted <= 0.0 and (engaged or active) and distance > maxf(32.0, game.crowd.view.size.length()):
+	if exhausted <= 0.0 and not shrug.active and (engaged or active) and distance > maxf(32.0, game.crowd.view.size.length()):
 		_pursue()
+	if shrug.active:
+		return shrug.tick(delta)
 	if exhausted > 0.0:
 		exhausted = maxf(0.0, exhausted - delta)
 		if exhausted == 0.0:
-			foe.raid_resume()
 			tune()
+			if not _foe_dead():
+				var enc: Node = foe if foe.has_method("raid_meter") else null
+				shrug.start(game, foe, enc, kind in SEALED_ENDS, -1.0, func() -> void:
+					if is_instance_valid(foe) and not _foe_dead():
+						foe.raid_resume())
+			if not shrug.active and not _foe_dead():
+				foe.raid_resume()
+			return shrug.active
 		return true
 	if not active:
 		return false
@@ -506,7 +518,8 @@ func _break_ward() -> void:
 	cleared += 1
 	for t in targets.duplicate():
 		_remove(t)
-	ring.close()
+	if ring:
+		ring.close()
 	ring = null
 	meter.ward_left = 0.0
 	if drained:
@@ -521,7 +534,20 @@ func _break_ward() -> void:
 	foe.raid_pose(false)
 
 
+func cancel_shrug() -> void:
+	shrug.cancel()
+
+
+func _foe_dead() -> bool:
+	if foe == null or not is_instance_valid(foe):
+		return true
+	if foe.get("is_beaten") == true or foe.get("over") == true:
+		return true
+	return meter != null and meter.is_dead()
+
+
 func _exit_tree() -> void:
+	shrug.cancel()
 	if cast:
 		cast.close()
 	if ring:

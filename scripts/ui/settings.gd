@@ -49,6 +49,12 @@ var palette_look := PaletteScript.LOOK
 ## A boss is announced over the whole page; off, its card alone is shown.
 var boss_announcements := true
 
+## Automatic movement moves (Glutton's Pounce) break a gorge; off, they wait.
+var leaps_break_gorge := false
+
+## Show the Colony's abbreviated count over the Lead Rat's crown.
+var lead_count := true
+
 ## The telling (scenes/ui/story.tscn) has been shown: the first Play shows it once.
 var story_seen := false
 
@@ -134,7 +140,7 @@ func set_palette(ink: Color, bone: Color, red: Color, enemy: Color) -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_look"]:
+	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "leaps_break_gorge", "lead_count", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_look"]:
 		cfg.set_value("settings", key, get(key))
 	cfg.save(save_path)
 
@@ -151,6 +157,8 @@ func load_settings() -> void:
 	effects_level = clampi(int(cfg.get_value("settings", "effects_level", effects_level)), 0, 1)
 	enemy_ink = str(cfg.get_value("settings", "enemy_ink", enemy_ink))
 	boss_announcements = bool(cfg.get_value("settings", "boss_announcements", boss_announcements))
+	leaps_break_gorge = bool(cfg.get_value("settings", "leaps_break_gorge", leaps_break_gorge))
+	lead_count = bool(cfg.get_value("settings", "lead_count", lead_count))
 	story_seen = bool(cfg.get_value("settings", "story_seen", story_seen))
 	if not EnemyInk.INKS.has(enemy_ink):
 		enemy_ink = EnemyInk.FIRST

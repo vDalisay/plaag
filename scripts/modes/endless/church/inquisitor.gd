@@ -116,9 +116,17 @@ func step(delta: float) -> void:
 				_throw()
 		HAUL:
 			_haul(delta, off)
-		OPEN, REEL:
+		OPEN:
+			if left <= 0.0 and not shrug.active:
+				if not begin_shrug(false, -1.0, func() -> void:
+					if not over and state == OPEN:
+						left = 1.0 / haste()
+						state = STALK):
+					left = 1.0 / haste()
+					state = STALK
+		REEL:
 			if left <= 0.0:
-				left = (1.3 if state == REEL else 1.0) / haste()
+				left = 1.3 / haste()
 				state = STALK
 		PRAY:
 			if left <= 0.0 and him.infection.ward_left <= 0.0:
@@ -332,7 +340,7 @@ func _reel(time: float) -> void:
 
 
 func raid_open() -> bool:
-	return state == OPEN
+	return state == OPEN and not shrug.active
 
 
 func raid_meter() -> InfectionComponent:
@@ -382,6 +390,7 @@ func bait() -> Vector3:
 
 
 func hush() -> void:
+	shrug.cancel()
 	for c in crosses:
 		c.patch.close()
 	crosses.clear()

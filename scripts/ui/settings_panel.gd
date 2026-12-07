@@ -30,8 +30,8 @@ const SettingsScript := preload("res://scripts/ui/settings.gd")
 const MARGIN := 72.0
 const NAME_Y := 112.0
 const FIRST_Y := 196.0
-const LINE := 46.0
-const BACK_GAP := 30.0
+const LINE := 42.0
+const BACK_GAP := 24.0
 const SIZE := 23
 const NAME_SIZE := 44
 const GROUP_SIZE := 28
@@ -216,6 +216,10 @@ func _build() -> void:
 	_ink_row("Enemy ink", 0, y)
 	y += LINE
 	_toggle_row("Boss announcements", "boss_announcements", 0, y)
+	y += LINE
+	_toggle_row("Leaps break a gorge", "leaps_break_gorge", 0, y)
+	y += LINE
+	_toggle_row("Colony count over the Lead Rat", "lead_count", 0, y)
 	y += LINE
 	if not OS.has_feature("web"):
 		_toggle_row("Fullscreen", "fullscreen", 0, y)
@@ -446,7 +450,7 @@ func _lay_out() -> void:
 			else:
 				_place(_rows[i], Rect2(xp - 40.0, y - 30.0, 320.0, LINE), k)
 			continue
-		var r := Rect2(x0 - 40.0, y - 30.0, VALUE_X + 160.0, LINE)
+		var r := Rect2(x0 - 40.0, y - 30.0, VALUE_X + 200.0, LINE)
 		if key == "enemy_ink":
 			var j := 0
 			for ink: String in _inks:
@@ -988,6 +992,8 @@ func _draw_page() -> void:
 			_draw_palette_row(p, font, xp, y, key, on, i)
 			continue
 		var vx := (xp + PAL_TOGGLE_X) if _row_col[i] == 1 else (x0 + VALUE_X)
+		if _row_col[i] == 0 and key != "enemy_ink" and not _ranges.has(key):
+			vx = maxf(vx, x0 + font.get_string_size(_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x + 20.0)
 		var v: Variant = _value(key)
 		if v == null:
 			p.draw_string(font, Vector2(vx, y), "—", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, MenuArt.GREY_COLOR)

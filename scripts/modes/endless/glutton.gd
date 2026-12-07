@@ -408,6 +408,8 @@ func _choose() -> void:
 		var which: String = MOVES[i]
 		if not awake() and not arms.effects.amount(which):
 			continue
+		if which == "pounce" and lead.gorging() and not _leaps_break_gorge():
+			continue
 		var span: float = {"pounce": 6.0 + 1.2 * lead.bulk, "haunch": 1.5 + 1.2 * lead.bulk, "bellow": 2.5 + 1.8 * lead.bulk, "retch": 9.0 + lead.bulk}[which]
 		var target: Node3D = arms._nearest(lead.position, span * _reach())
 		if not target:
@@ -427,6 +429,11 @@ func _choose() -> void:
 		_rest = 0.0
 		_begin(which, dir)
 		return
+
+
+static func _leaps_break_gorge() -> bool:
+	var s := UiKit.settings()
+	return s != null and bool(s.get("leaps_break_gorge"))
 
 
 func _strike() -> void:

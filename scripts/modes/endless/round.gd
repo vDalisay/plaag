@@ -782,6 +782,22 @@ func hunters_out() -> int:
 	return n
 
 
+## A boss fight is on while any Church encounter is active, a real Exterminator
+## lives, or the Archangel (or its seal) stands.
+func boss_fight_on() -> bool:
+	if church != null and not church.active.is_empty():
+		return true
+	var tree := get_tree()
+	if tree == null:
+		return false
+	if tree.has_group("archangel") or tree.has_group("archangel_seal"):
+		return true
+	for boss: Node in tree.get_nodes_in_group("exterminator"):
+		if is_instance_valid(boss) and not boss.is_queued_for_deletion() and not boss.has_meta("journeyman") and boss.get("is_beaten") != true:
+			return true
+	return false
+
+
 ## The Spawner's real Exterminator needs a place a Journeyman holds.
 func make_room_for_exterminator() -> void:
 	if vigil:

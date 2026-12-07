@@ -259,7 +259,7 @@ func _book(card: String, credits: float) -> void:
 ## What should come next: the chest's card when it is paid for and may come, else
 ## an Elite when a place is open ("journeyman", "anointed", "elite" or "").
 func _due(v: float) -> String:
-	if game.rites.paused:
+	if game.rites.paused or game.boss_fight_on():
 		return ""
 	if target != "" and chest >= cost(target) and _may(target, v):
 		return target
@@ -268,6 +268,8 @@ func _due(v: float) -> String:
 
 ## Whether `card` may come now, paid for or not.
 func _may(card: String, v: float) -> bool:
+	if game.boss_fight_on():
+		return false
 	var now: float = game.director.elapsed
 	match card:
 		"journeyman":
@@ -301,6 +303,8 @@ static func elite_cap(v: float) -> int:
 func _keep_target(v: float, delta: float) -> void:
 	if target == "" and v >= JOURNEYMAN_FROM:
 		target = _pick_target(v, "")
+	if game.boss_fight_on():
+		return
 	if target == "" or chest < cost(target) or _may(target, v):
 		_target_wait = 0.0
 		return
@@ -401,7 +405,7 @@ func _companies(v: float) -> void:
 
 # ------------------------------------------------------------------ Journeymen
 func _journeyman_may(now: float) -> bool:
-	if get_tree().has_group("archangel") or now - _last_journeyman < JOURNEYMAN_GAP or not _journeymen_alive().is_empty():
+	if game.boss_fight_on() or now - _last_journeyman < JOURNEYMAN_GAP or not _journeymen_alive().is_empty():
 		return false
 	if get_tree().get_node_count_in_group("exterminator") >= 2:
 		return false
@@ -419,6 +423,8 @@ func _journeymen_alive() -> Array[Node]:
 
 ## A Journeyman of any Exterminator kind walks in from `at`; paid for unless `free`.
 func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
+	if game.boss_fight_on():
+		return null
 	if kind == "":
 		var kinds: Array = Roster.SCENES.keys()
 		kind = kinds[_dice.randi() % kinds.size()]

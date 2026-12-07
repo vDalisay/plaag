@@ -22,6 +22,9 @@ const CROWN_GEMS := "M13 21 L15 19.6 17 21 15 22.6Z"
 const YELLOW := "#e0a92c"
 ## Wide as the head it sits on, never smaller than this on the page.
 const CROWN_LEAST := 21.0       # px of 720
+## The Colony's count over the crown: small woodcut figures, bone with an ink edge.
+const COUNT_SIZE := 0.44
+const COUNT_GAP := 4.0
 
 ## Every print this ever needs, cut once at load: key -> [texture, box].
 const PRINT := 4.5
@@ -74,6 +77,7 @@ func _print_all() -> void:
 	for stamp_name: String in Movement.PRINT.values():
 		Woodcut.warm(self, stamp_name, 0.8)
 	Woodcut.warm_number(self, "0123456789", 0.54)
+	Woodcut.warm_number(self, "0123456789.KM", COUNT_SIZE, Woodcut.BONE, Woodcut.INK)
 
 
 ## How far over the page's lower edge the toll ever reaches, swollen. The plates'
@@ -156,6 +160,43 @@ func _draw_crown() -> void:
 	draw_set_transform(at, roundf(tilt * 12.0) / 12.0)
 	draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
 	draw_set_transform(Vector2.ZERO)
+	if _show_lead_count() and chain.scene._colony != null:
+		_draw_lead_count(at, s, int(chain.scene._colony.adult_count))
+
+
+static func _show_lead_count() -> bool:
+	var st := UiKit.settings()
+	return st == null or bool(st.get("lead_count"))
+
+
+func _draw_lead_count(crown_at: Vector2, crown_s: float, count: int) -> void:
+	var text := Woodcut.abbreviate_count(count)
+	var font := UiKit.display_font()
+	var font_px := maxi(10, roundi(32.0 * COUNT_SIZE))
+	var track := Woodcut.TRACKING * COUNT_SIZE
+	var total_w := 0.0
+	for i in text.length():
+		total_w += _count_advance(text[i], COUNT_SIZE, font, font_px)
+		if i + 1 < text.length():
+			total_w += track
+	var top := crown_at.y - 25.0 * crown_s - COUNT_GAP - 30.0 * COUNT_SIZE
+	var x := crown_at.x - total_w * 0.5
+	var baseline := top + 29.0 * COUNT_SIZE
+	var ink_col := Color(Woodcut.INK)
+	var bone_col := Color(Woodcut.BONE)
+	for ch in text:
+		if Woodcut.GLYPHS.has(ch):
+			Woodcut.number(self, ch, Vector2(x, top), COUNT_SIZE, Color.WHITE, Woodcut.BONE, Woodcut.INK)
+		else:
+			draw_string_outline(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, 4, ink_col)
+			draw_string(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, bone_col)
+		x += _count_advance(ch, COUNT_SIZE, font, font_px) + track
+
+
+static func _count_advance(ch: String, s: float, font: Font, font_px: int) -> float:
+	if Woodcut.GLYPHS.has(ch):
+		return float(Woodcut.GLYPHS[ch][0]) * s
+	return font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x
 
 
 func _print(key: String, box: Vector2, layers: Array) -> void:

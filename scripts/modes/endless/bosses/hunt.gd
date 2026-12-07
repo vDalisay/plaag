@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 ## The Hourglass holds him where he stands, his blow and its mark with him. A
 ## Ward, its exhaustion, his entrance and his fall run on.
 func held() -> bool:
-	return Hourglass.held() and not is_beaten and not raid.active and raid.exhausted <= 0.0 and action not in UNHELD
+	return Hourglass.held() and not is_beaten and not raid.active and raid.exhausted <= 0.0 and not raid.shrug.active and action not in UNHELD
 
 
 func enter(pose: String, seconds: float, exposed := false) -> void:
@@ -202,6 +202,7 @@ func _on_cleanse_broken() -> void:
 
 
 func _on_beaten() -> void:
+	raid.cancel_shrug()
 	enter("death", 1.3)
 	velocity = Vector3.ZERO
 
@@ -222,4 +223,5 @@ func _on_died() -> void:
 
 
 func _exit_tree() -> void:
+	raid.cancel_shrug()
 	clear_zone()
