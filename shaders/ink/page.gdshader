@@ -5,7 +5,7 @@
 //     normals, both with a slight hand-drawn wobble and pressure
 //   * the paper: grain, fibres and faint mottling over everything, and burnt page edges
 //   * Decay, the page ageing: browning, foxing and stains, ink bleed, colours fading toward sepia
-//   * the gorge frenzy (an inked tunnel vignette)
+//   * gorging: the night closes on the meal from the page's edge, cut in the page's hatching
 // Flat colour, hatching and cast shadows come from shaders/ink/ink_surface.gdshader.
 
 shader_type spatial;
@@ -75,7 +75,6 @@ uniform float pal_red_cut = 0.30;
 uniform float pal_edge = 0.22;
 
 group_uniforms Frenzy;
-uniform float gorge_vignette : hint_range(0.0, 1.0) = 0.0;
 // Camera travel along its right/up axes in view heights, summed frame by frame by
 // scripts/parchment_overlay.gd, so zooming never slides the page patterns.
 uniform vec2 page_scroll = vec2(0.0);
@@ -126,6 +125,9 @@ global uniform vec3 endless_lead_at;
 // The Archangel's seal (church/archangel.gd): x, z of its middle, its radius, and how
 // far the pool has closed on it (0 not at all, 1 the pool is the ring).
 global uniform vec4 endless_ring;
+// Gorging (gorge_mouth.gd): x how far the night has closed on the meal, 0..1; y the
+// drawing its torn edge is in (stepped, held under reduced motion).
+global uniform vec2 endless_gorge;
 
 // Lantern's dark: the page's tiers in other inks. Below `dark` k0, to `light` k1,
 // above k2, joined by the page's hatched seams.
@@ -230,13 +232,6 @@ void fragment() {
 	color = max(color, vec3(0.079, 0.043, 0.025) * (1.0 - decay));
 	color = mix(color, nib, ink);
 	color = mix(ink_color.rgb, color, smoothstep(0.006, 0.014, v));
-	// Gorge frenzy: an inked tunnel closing in.
-	if (gorge_vignette > 0.005) {
-		float dist_c = length((uv - 0.5) * vec2(1.15, 1.0)) * 1.45;
-		float gn = (ink_fbm(auv * 3.8 + vec2(TIME * 0.35, -TIME * 0.25)) - 0.5) * 0.22;
-		float gm = smoothstep(0.56 - gorge_vignette * 0.30, 0.98 - gorge_vignette * 0.16, dist_c + gn);
-		color = mix(color, ink_color.rgb, gm * clamp(gorge_vignette * 0.8, 0.0, 0.8));
-	}
 
 	// ---- four inks: tone tiers joined by world-pinned diagonal hatching
 	if (palette_mix > 0.001 || pal_keys > 0.5) {
@@ -255,6 +250,17 @@ void fragment() {
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		vec3 inked = mix(pal_black.rgb, pal_fourth.rgb, to_fourth);
 		inked = mix(inked, pal_cream.rgb, to_cream);
+		// Gorging: the night closes on the meal from the page's edge, in the page's own
+		// hatching that thickens to solid black. Its edge is torn and is cut again a few
+		// times a second; the lantern's pool draws in with it. Nothing near the middle.
+		float gorge = clamp(endless_gorge.x, 0.0, 1.2);
+		float shut = 0.0;
+		if (gorge > 0.001) {
+			vec2 seed = vec2(endless_gorge.y * 3.71, endless_gorge.y * 1.37);
+			float torn = (ink_fbm(auv * 2.2 + seed) - 0.5) * 0.34 + (ink_noise(auv * 11.0 + seed * 1.9) - 0.5) * 0.08;
+			float deep = smoothstep(1.48 - 0.78 * gorge, 1.80 - 0.72 * gorge, length((uv - 0.5) * 2.0) + torn);
+			shut = step(hatch + 0.001, deep * 1.06);
+		}
 		if (ink_look > 0.5) {
 			// Lantern: today's page in a pool of light round the Lead Rat, the night
 			// beyond it, where the lines are cut in grey so shapes still read. The pool
@@ -265,7 +271,7 @@ void fragment() {
 				vec4 lead = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(endless_lead_at, 1.0));
 				lead_uv = lead.w > 0.0 ? lead.xy / lead.w * 0.5 + 0.5 : vec2(0.5);
 			}
-			float lit = 1.0 - smoothstep(0.30, 0.70, length((uv - lead_uv) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0)));
+			float lit = 1.0 - smoothstep(0.30 - 0.06 * gorge, 0.70 - 0.16 * gorge, length((uv - lead_uv) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0)));
 			if (endless_ring.w > 0.001) {
 				// Sealed: the light is the ring on the ground and all that stands in it
 				// (what stands high is let off by its height, so the Archangel over it is lit).
@@ -298,6 +304,8 @@ void fragment() {
 		// Lantern prints every pixel in its inks from the first second; today's page drains
 		// into its inks over the run.
 		color = mix(color, inked, max(ink_look > 0.5 ? 1.0 : palette_mix, max(is_red, is_enemy) * pal_keys));
+		// The keys print over the closing night as over lantern's.
+		color = mix(color, pal_black.rgb, shut * (1.0 - max(is_red, is_enemy)));
 	}
 
 	ALBEDO = mix(scene, color, effect_mix);

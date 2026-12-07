@@ -1,7 +1,8 @@
 ## Gorging in Endless: the mouth closes round the page. Gums with their teeth are cut
 ## in gorge_cuts.gd and come in from the edges, rats push in at the sides behind them,
 ## blood hangs off the gums, stretches and tears, and every bite snaps it all inwards.
-## Printed once for a Round, on a thread; moved on 12 fps poses. Nothing reaches the
+## Printed once for a Round, on a thread; moved on 12 fps poses. Behind it the page itself
+## goes dark from its edge (page.gdshader), deeper with each bite. Nothing reaches the
 ## middle. Reduced motion holds a thin one still; FX Reduced leaves out rats and ropes.
 extends "res://scripts/vfx/gorge_vignette.gd"
 
@@ -18,12 +19,23 @@ const ROPES := [["corner_a", 2, 1.10], ["corner_b", 1, 1.0], ["corner_a", 0, 0.9
 ## [side, height, size, turn, from which strength on]
 const PACK := [[-1, 0.395, 0.80, 4.0, 0.22], [1, 0.60, 0.86, -5.0, 0.34], [-1, 0.685, 0.60, -14.0, 0.62], [1, 0.335, 0.58, 15.0, 0.74]]
 
+## The night closing on the meal from the page's edge (page.gdshader, `endless_gorge`):
+## how far at the top of a feast, under reduced motion and with effects reduced; how
+## much each bite draws it in; how often its torn edge is cut again.
+const SHUT := 0.75
+const SHUT_CALM := 0.45
+const SHUT_FEW := 0.6
+const SHUT_BITE := 0.10
+const SHUT_FPS := 4.0
+
 static var _pieces := {}         # name -> [box, Texture2D, places]
 static var _scale := 0.0
 
 var _upload: Array[String] = []
 var _since := 99                 # poses since the last bite
 var _bitten := false
+var _shut := 0.0
+var _shut_sent := Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
@@ -85,6 +97,7 @@ func follow(intensity: float, delta: float) -> void:
 	var want := clampf((intensity - 0.24) / 0.66, 0.0, 1.0)
 	var real := delta / maxf(0.05, Engine.time_scale)
 	_strength = move_toward(_strength, want, real * (3.2 if want > _strength else 1.0 / GONE))
+	_close_night(intensity, real)
 	if _strength <= 0.0:
 		if visible:
 			hide()
@@ -140,6 +153,26 @@ func _draw() -> void:
 		_gum(gum, at[gum], CORNER, k)
 	_gum("middle_up", at["middle_up"], 1.0, k)
 	_gum("middle_down", at["middle_down"], 0.92, k)
+
+
+## The page darkens from its edge while the Lead Rat eats, and every bite draws the
+## dark in a little. Reduced motion holds it thinner and still.
+func _close_night(intensity: float, real: float) -> void:
+	var calm := UiKit.reduce_motion()
+	var most := SHUT_CALM if calm else (SHUT_FEW if Settings.effects_level == 0 else SHUT)
+	var want := smoothstep(0.20, 0.85, intensity) * most
+	_shut = move_toward(_shut, want, real * (2.4 if want > _shut else 1.0 / GONE))
+	var pull := 0.0 if calm or _since >= SNAP.size() else float(SNAP[_since]) * SHUT_BITE
+	var edge := 0.0 if calm else float(floori(_clock * SHUT_FPS) % 64)
+	var sent := Vector2(_shut * (1.0 + pull), edge) if _shut > 0.002 else Vector2.ZERO
+	if sent != _shut_sent:
+		_shut_sent = sent
+		RenderingServer.global_shader_parameter_set(&"endless_gorge", sent)
+
+
+func _exit_tree() -> void:
+	super()
+	RenderingServer.global_shader_parameter_set(&"endless_gorge", Vector2.ZERO)
 
 
 func _in(g: float, from: float, to: float) -> float:

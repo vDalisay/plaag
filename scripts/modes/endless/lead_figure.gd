@@ -20,6 +20,10 @@ const STRIDE := 1.5
 ## Line and edge in pixels at 1080p at every view height.
 const LINE_WIDTH := 3.6
 const EDGE := 1.7
+## And along the tail, at its root: a thin line of its own that runs out before the tip
+## (lead_outline.gdshader), where the body's would box the tail in.
+const TAIL_LINE := 1.6
+const TAIL_EDGE := 0.9
 ## Over the telegraphs (vfx_layers.gd).
 const ORDER := 7
 const CROUCH := 4
@@ -114,6 +118,7 @@ func _chain() -> ShaderMaterial:
 			m.render_priority = ORDER + 1 + ring
 			m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
 			m.set_shader_parameter("width", LINE_WIDTH + EDGE if ring == 0 else LINE_WIDTH)
+			m.set_shader_parameter("tail_width", TAIL_LINE + TAIL_EDGE if ring == 0 else TAIL_LINE)
 			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * k / 6.0))
 			last.next_pass = m
 			last = m

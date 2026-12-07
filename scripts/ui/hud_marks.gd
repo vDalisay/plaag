@@ -56,6 +56,11 @@ const BOSS_SECONDARY_EMBLEM := 0.55
 const BOSS_SECONDARY_RIM := 1.8
 const BOSS_SECONDARY_INSET := 1.4
 const BOSS_STACK_GAP := 10.0
+## The boss bar's cuts (cut_bar.gd), in shares of its slot: slivers of light along the
+## top of the fill [from, to], gouges up from below [at, how deep].
+const BOSS_SLIVERS := [[0.04, 0.21], [0.47, 0.53], [0.66, 0.79]]
+const BOSS_GOUGES := [[0.17, 0.80], [0.43, 0.55], [0.71, 0.92]]
+const CutBar := preload("res://scripts/ui/cut_bar.gd")
 
 # The Colony
 var adults := -1:
@@ -487,55 +492,48 @@ func _draw_layered_bar(
 	net: float,
 	is_open: bool,
 ) -> void:
-	var deep_ink := EnemyInk.mark()
+	# The layers still to come: shorter blocks stacked behind, each a step lower, their
+	# slots in the enemy's deeper ink.
 	for k in range(below, 0, -1):
 		var off_x := float(k) * layer_inset
 		var lw := maxf(24.0, w - off_x * 2.0)
 		var lat := Vector2(at.x + off_x, at.y + float(k) * layer_step)
-		if EnemyInk.on:
-			_quad(lat - Vector2.ONE * edge_rim * 1.4, lw + edge_rim * 2.8, h + edge_rim * 2.8, Color(Woodcut.INK_COLOR, alpha))
-		_quad(lat - Vector2.ONE * (edge_rim * 0.75), lw + edge_rim * 1.5, h + edge_rim * 1.5, Color(Woodcut.BONE_COLOR, alpha))
-		_quad(lat, lw, h, Color(Woodcut.INK_COLOR, alpha))
-		_quad(lat + Vector2.ONE * inset, maxf(2.0, lw - inset * 2.0), maxf(2.0, h - inset * 2.0), Color(deep_ink, alpha))
+		CutBar.strip(self, lat, lw, h, edge_rim, 0.0, EnemyInk.mark(), alpha)
+		draw_colored_polygon(CutBar.fill(lat + Vector2.ONE * inset, maxf(2.0, lw - inset * 2.0), maxf(2.0, h - inset * 2.0), 1.0), Color(EnemyInk.mark(), alpha))
 
-	var his := EnemyInk.bright()
-	if EnemyInk.on:
-		_quad(at - Vector2.ONE * edge_rim * 1.65, w + edge_rim * 3.3, h + edge_rim * 3.3, Color(Woodcut.INK_COLOR, alpha))
-	_quad(at - Vector2.ONE * edge_rim, w + edge_rim * 2.0, h + edge_rim * 2.0, Color(Woodcut.BONE_COLOR, alpha))
-	_quad(at, w, h, Color(Woodcut.INK_COLOR, alpha))
+	# The block, and the fill in the slot cut into it.
+	var o := at + Vector2.ONE * inset
 	var inner_w := maxf(0.0, w - inset * 2.0)
 	var inner_h := maxf(2.0, h - inset * 2.0)
+	CutBar.strip(self, at, w, h, edge_rim, 0.0, EnemyInk.bright(), alpha)
 	if share > 0.0001 and inner_w > 0.0:
 		var fill_w := maxf(3.0, inner_w * clampf(share, 0.0, 1.0))
-		_quad(at + Vector2.ONE * inset, fill_w, inner_h, Color(his, alpha))
-		# Knife nicks across the fill at uneven places, so the strip reads cut, not ruled.
-		for f: float in [0.17, 0.43, 0.71]:
-			var nx := inner_w * f
-			if nx < fill_w - 3.0:
-				draw_line(at + Vector2(inset + nx + 1.5, inset), at + Vector2(inset + nx - 1.0, h - inset), Color(Woodcut.INK_COLOR, alpha), 2.0, true)
+		draw_colored_polygon(CutBar.fill(o, inner_w, inner_h, fill_w / inner_w), Color(EnemyInk.bright(), alpha))
+		var ink := Color(Woodcut.INK_COLOR, alpha)
+		var bone := Color(Woodcut.BONE_COLOR, alpha)
+		# The knife's light along the top of what is left, and its gouges up from below,
+		# at uneven places and lengths, so the strip reads cut, not ruled.
+		for cut: Array in BOSS_SLIVERS:
+			CutBar.sliver(self, o, inner_w * float(cut[0]), inner_w * float(cut[1]), inner_h * 0.28, maxf(1.4, inner_h * 0.24), fill_w - inner_h * 0.6, bone)
+		for cut: Array in BOSS_GOUGES:
+			var nx := inner_w * float(cut[0])
+			if nx < fill_w - inner_h:
+				CutBar.nick(self, o, nx, inner_h, inset, float(cut[1]), maxf(2.0, inner_h * 0.42), ink)
 		if struck_now:
 			# A hit flashes bone at the draining end only: under a long fight the bar
 			# stays in the enemy's ink (docs/adr/0008) instead of reading white.
 			var nick := minf(fill_w, maxf(6.0, inner_h * 1.8))
-			_quad(at + Vector2(inset + fill_w - nick, inset), nick, inner_h, Color(Woodcut.BONE_COLOR, alpha))
+			var lean := minf(inner_h * 0.45, 3.0)
+			draw_colored_polygon(PackedVector2Array([o + Vector2(fill_w - nick, 0.0), o + Vector2(minf(fill_w + lean * 0.5, inner_w), 0.0),
+				o + Vector2(maxf(fill_w - lean * 0.5, fill_w - nick + 1.0), inner_h), o + Vector2(fill_w - nick - lean, inner_h)]), bone)
 		if net < -0.05 and not is_open and share < 0.995:
-			# Cleanse: bone nicks crawl along the fill while the boss recovers.
+			# Cleanse: bone slivers crawl back along the fill while the boss recovers.
 			for i in 3:
 				var nx := fill_w - fmod(floorf(_t * 12.0) * 1.5 + float(i) * 9.0, 27.0) * UNIT * 1.4
 				if nx > 4.0 * UNIT:
-					draw_line(
-						at + Vector2(inset + nx, inset + 1.5),
-						at + Vector2(inset + nx - 3.0 * UNIT, h - inset - 1.5),
-						Color(Woodcut.BONE_COLOR, alpha),
-						1.6,
-						true,
-					)
-
-
-## A strip with a bowed edge and a slanted end, so it never looks ruled.
-func _quad(at: Vector2, w: float, h: float, c: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([at + Vector2(1.0, 0.0), at + Vector2(w * 0.5, 0.0), at + Vector2(w, 0.0),
-		at + Vector2(w - 2.0, h), at + Vector2(w * 0.45, h), at + Vector2(0.0, h)]), c)
+					Woodcut.slash(self, o + Vector2(nx, 0.5), o + Vector2(nx - 3.0 * UNIT, inner_h - 0.5), 1.1, bone)
+	# A nick of bone up into the block, under the fill or the empty slot alike.
+	CutBar.nick(self, at, w * 0.37, h, edge_rim, 0.55, maxf(2.6, h * 0.22), Color(Woodcut.BONE_COLOR, alpha))
 
 
 # ------------------------------------------------------------------ the Lead Rat

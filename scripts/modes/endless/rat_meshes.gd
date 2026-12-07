@@ -134,8 +134,22 @@ static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool
 	if great:
 		_life(fur, sp, coat, rng)
 	if tail:
+		var root := bone.colors.size()
 		_tail(bone, sp, pose.get("tail", [0.2, 0.1]), great)
+		if lead:
+			_lead_tail(bone, root)
 	return [fur, bone]
+
+
+## The Lead Rat's line is thin along its tail (lead_outline.gdshader): every tone of
+## the tail keeps in its alpha how far it is from the tip, 0.5 at the root, 0 at the
+## tip, under the 1 of the rest. The inks read no alpha.
+static func _lead_tail(b: Block, root: int) -> void:
+	var n := b.colors.size() - root
+	for i in n:
+		var tone := b.colors[root + i]
+		tone.a = 0.5 * (1.0 - float(i) / n)
+		b.colors[root + i] = tone
 
 
 static func _ink_rat(figures: Node, cut: Array, coat: Dictionary, rim: float, lift: float) -> ArrayMesh:

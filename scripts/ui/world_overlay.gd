@@ -1,12 +1,13 @@
 ## World feedback drawn over the 3D view and under the HUD panels: the HUD adds
 ## it as its first child, full screen and unscaled, so world points map 1:1
 ## through camera.unproject_position. Everything is drawn in one _draw:
-## * Infection bars: a 30x4 bar in an ink frame over the head of every
-##   living, infected, outdoor, on-screen townsperson (group "townsfolk";
+## * Infection bars: a 30x4 bar cut as a black block (cut_bar.gd) over the head
+##   of every living, infected, outdoor, on-screen townsperson (group "townsfolk";
 ##   Exterminators and their pets excluded, they have the boss bar). It fades
-##   in on infection and gets a thin pulsing frame above PULSE_AT %. Every bar
-##   over the enemy fills in the enemy's ink (bright on the cut slot, the flat
-##   mark for what is drawn on the paper itself); red is the Colony's own.
+##   in on infection; above PULSE_AT % a skull stands by it and the fill changes
+##   ink in steps. Every bar over the enemy fills in the enemy's ink (bright on the
+##   black block, the flat mark for what is drawn on the paper itself); red is the
+##   Colony's own.
 ## * Bite numbers (Settings.damage_numbers): add_bite() sums each target's
 ##   Bites over NUMBER_WINDOW s, then "+7" in sepia rises 20 px and fades over
 ##   0.7 s. At most NUMBER_MAX alive (the oldest is reused).
@@ -25,10 +26,13 @@ class_name WorldOverlay
 extends Control
 
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const CutBar := preload("res://scripts/ui/cut_bar.gd")
 
 signal landed(kind: String, amount: int)
 
 const BAR_SIZE := Vector2(30, 4)
+## The black of a bar's block round its slot.
+const BAR_RIM := 1.5
 ## Bar height above a townsperson's feet (u).
 const HEAD_HEIGHT := 2.75
 const BAR_FADE := 0.3
@@ -375,18 +379,11 @@ func _draw_bars(cam: Camera3D) -> void:
 		var val := float(v)
 		var tier := InfectionComponent.visual_tier(val)
 		var bsize := BAR_SIZE + (Vector2(8.0, 2.0) if tier >= 3 else (Vector2(4.0, 1.0) if tier == 2 else Vector2.ZERO))
-		var r := Rect2(p - bsize * 0.5, bsize)
-		draw_rect(r.grow(1.0), Color(UiKit.PARCHMENT, 0.85 * a))
-		var fill_col := EnemyInk.bright() if tier < 3 else EnemyInk.bright().lerp(EnemyInk.mark(), 0.5 + 0.5 * sin(_time * 10.0))
-		if struck:
-			draw_rect(r, EnemyInk.bright())
-			fill_col = Woodcut.BONE_COLOR
-		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(val / 100.0, 0.0, 1.0), r.size.y)), Color(fill_col, a))
-		draw_rect(r.grow(1.0), Color(UiKit.INK, a), false, 1.2)
+		# Nearly turned: the fill steps between its two inks four times a second, never fading.
+		var turning := tier >= 3 and not UiKit.reduce_motion() and (floori(_time * 4.0) + id) % 2 == 1
+		_cut_bar(p, bsize, val / 100.0, a, int(inf.struck_until), EnemyInk.mark() if turning else Color(0, 0, 0, 0))
 		if val >= PULSE_AT:
-			var pulse := 0.5 + 0.5 * sin(_time * 10.0 + float(id % 7))
-			draw_rect(r.grow(2.5 + pulse * 2.0), Color(EnemyInk.mark(), a * (0.35 + 0.55 * pulse)), false, 1.4)
-			UiIcons.draw(self, "skull", Vector2(r.end.x + 8.0, r.get_center().y), 11.0, Color(EnemyInk.mark(), a))
+			UiIcons.draw(self, "skull", Vector2(p.x + bsize.x * 0.5 + 12.0, p.y), 11.0, Color(EnemyInk.mark(), a))
 	_bar_age = seen
 
 
@@ -449,10 +446,8 @@ func _draw_crowd(cam: Camera3D) -> void:
 			continue
 		taken.append(p)
 		drawn += 1
-		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until)
-		for k in range(1, 5):
-			draw_rect(Rect2(p.x - BAND_BAR.x * (0.5 - 0.2 * k) - 1.0, p.y - BAND_BAR.y * 0.5, 2.0, BAND_BAR.y), UiKit.INK)
-		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 11.0, 0.0), 15.0, EnemyInk.mark())
+		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until, Color(0, 0, 0, 0), 5)
+		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 15.0, 0.0), 15.0, EnemyInk.mark())
 	if host.has_method("elite_bars"):
 		for bar: Array in host.call("elite_bars"):
 			var head: Vector3 = bar[0]
@@ -465,16 +460,22 @@ func _draw_crowd(cam: Camera3D) -> void:
 			_cut_bar(p, bsize, float(bar[1]), float(bar[2]), int(bar[3]))
 
 
-func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0) -> void:
+## A bar over a head, cut as the boss's is (cut_bar.gd): the fill in the enemy's ink
+## on a black block; struck, the block's slot in his ink and the fill in bone for the
+## drawings of the hit. Long bars carry a nick of bone; `marks` cuts it from above
+## into that many parts (a Band's).
+func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
 	var struck := struck_until > Time.get_ticks_msec()
 	if struck:
 		alpha = 1.0
-	var r := Rect2((at - bar * 0.5).round(), bar)
-	draw_rect(r.grow(1.5), Color(UiKit.INK, alpha))
-	draw_rect(r, Color(UiKit.PARCHMENT_LIGHT, alpha) if bar.y > 4.0 else Color(UiKit.INK, alpha))
-	if struck:
-		draw_rect(r, EnemyInk.bright())
-	draw_rect(Rect2(r.position, Vector2(maxf(2.0, bar.x * clampf(share, 0.0, 1.0)), bar.y)), Color(Woodcut.BONE_COLOR if struck else EnemyInk.bright(), alpha))
+	var o := (at - bar * 0.5).round()
+	CutBar.strip(self, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright() if ink.a <= 0.0 else ink, alpha, struck)
+	for k in range(1, marks):
+		# Black across the fill, bone across the empty black, so the parts show on both.
+		var x := bar.x * (k / float(marks) + (0.03 if k % 2 else -0.02))
+		CutBar.notch(self, o, x, bar.y, BAR_RIM, 0.78, 2.2, Color(UiKit.INK if struck or x < bar.x * share else Woodcut.BONE_COLOR, alpha))
+	if bar.x >= 40.0:
+		CutBar.nick(self, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Color(Woodcut.BONE_COLOR, alpha))
 
 
 func _draw_numbers(cam: Camera3D) -> void:
