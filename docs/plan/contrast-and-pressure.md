@@ -117,7 +117,7 @@ The order is readability first. Every step is filmed and checked before it merge
 | 4 | Rage | Neon, then Opus | Neon: the meter, key, fill, burn and effect on Adults. Opus: the meter's drawing, the red period, the sound. |
 | 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Done (2026-12-07): `clock` (Neon) and `angel` (Opus) merged. Handover: docs/work/modes/endless/church/ARCHANGEL_SEALED.md, with what is weak. |
 | 6 | Breeds | Opus draws, Neon or Opus codes | Part one done (2026-12-07): the per-rat Breed in the native Colony (ADR 0009), four Perks, their cuts, numbers tuned by bot runs (reeds merged; docs/work/modes/endless/breeds/HANDOVER.md). Part two: the four Evolutions (Decision 11), lane `evolutions`. |
-| 7 | Nest conveniences | Neon, Opus icons | Prices on the Nest's curve with cheap first ranks. |
+| 7 | Nest conveniences | Neon, Opus icons | Done (2026-12-07): `conveniences` (Neon) merged, eleven upgrades on stand-in icons (docs/work/modes/endless/nest2/CONVENIENCES.md). Opus still draws their icons, the picker's Lock mark and the Nest ground's re-cut. |
 | 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. |
 
 ## Still open (grill when the step comes)
