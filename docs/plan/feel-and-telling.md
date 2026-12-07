@@ -64,7 +64,7 @@ Lane rules are as in docs/plan/contrast-and-pressure.md: one Opus lane at a time
 | 4 | Loading screen (12) | Opus | Draws the ring of rats and the groove, and codes the threaded load. |
 | 5 | Death and results (13, 14) | Opus | |
 | 6 | The Telling and the title rat (15-17) | Opus | |
-| 7 | Lesser gnaws (11) | Opus | |
+| 7 | Lesser gnaws (11) | Opus `gnaws` | Built and merged 2026-12-07 (docs/work/modes/endless/gnaws/HANDOVER.md). |
 | 8 | The Telling cut like the cards (18) | Opus `recut` | After lesser gnaws. Also adds a section on scenes to the woodcut-art skill. |
 | 9 | A more horrifying end (19) | Opus `dread` | After the recut. |
 | 10 | Art debt | Opus | Nest icons, the Lock mark, the Nest ground, the sealed bosses' art, the Evolutions' fixes. |

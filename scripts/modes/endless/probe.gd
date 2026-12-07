@@ -242,8 +242,9 @@ func _ready() -> void:
 			game.add_child.call_deferred(finds_film)
 		return
 	# The Vigilance director: the year tolled (--year-film), its late cards
-	# (--director-film), and the Journeyman of every kind (--journeymen-film).
-	for film_flag: String in ["--year-film", "--director-film", "--journeymen-film"]:
+	# (--director-film), and the Journeyman of every kind (--journeymen-film); the
+	# Colony's three gnaws, boss, lesser and least (--gnaw-film).
+	for film_flag: String in ["--year-film", "--director-film", "--journeymen-film", "--gnaw-film"]:
 		if args.has(film_flag):
 			set_process(false)
 			var film_name := film_flag.trim_prefix("--").replace("-", "_")

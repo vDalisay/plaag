@@ -14,6 +14,7 @@ const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
 const Stains := preload("res://scripts/modes/endless/stains.gd")
 const Bodies := preload("res://scripts/modes/endless/bodies.gd")
+const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Impact := preload("res://scripts/game/impact.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
@@ -1295,16 +1296,21 @@ func _fall(p: Person) -> void:
 	if not meal.is_in_group("corpses"):
 		meal.add_to_group("corpses")
 	if not figures:
+		# The Colony piles on as the body goes down (gnaws.gd): an Elite gets the
+		# shorter pile, anyone else a handful and a quick tug. Drawn, it comes when
+		# the body lies (_rest(), stage.gd); with nothing drawn, now.
+		var elite: bool = p.band.kind == "elite"
+		Gnaws.pile(get_tree(), at, Gnaws.LESSER if elite else Gnaws.LEAST, (0.62 if elite else 0.42) * p.size, 0.12)
 		return
 	if p.band.kind == "elite":
 		elite_art.fall(p, p.band.company.kind, meal)
 		return
 	if _flung.size() >= FLUNG:
-		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
+		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal, true)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
 		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "struck_until": p.infection.struck_until, "flash_from": p.infection.flash_from,
-		"swollen": swollen})
+		"swollen": swollen, "gnaw": true})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
@@ -1353,11 +1359,17 @@ func _step_flung(delta: float, redraw: bool) -> void:
 				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed, white)
 		else:
 			_flung.remove_at(i)
-			_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null)
+			_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null, bool(f.get("gnaw", false)))
 
 
-func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null) -> void:
+func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null, gnaw := false) -> void:
 	bodies.lay(role, xf, seed_value, meal)
+	if gnaw and bodies._middle.has(role):
+		# A handful of the Colony on the body as it lies, along it (gnaws.gd).
+		var halves: Array = bodies._middle[role]
+		var head: Vector3 = xf * (halves[0] as Vector3)
+		var feet: Vector3 = xf * (halves[1] as Vector3)
+		Gnaws.pile(get_tree(), (head + feet) * 0.5, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, feet - head)
 
 
 ## Whoever a hit has just landed on is printed once more over themselves, in paper and
