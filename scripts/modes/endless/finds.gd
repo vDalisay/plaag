@@ -15,6 +15,7 @@ extends Node3D
 
 const NEST_PATH := "res://scripts/modes/endless/nest_upgrades.gd"
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const Chunk := preload("res://scripts/town/chunk.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
@@ -420,12 +421,20 @@ func _open() -> bool:
 
 
 func _pick() -> String:
-	var roll := _dice.randi_range(1, _weights)
+	var total := 0
+	var open_kinds: Array[String] = []
 	for kind in KINDS:
+		if Arsenal.open(kind):
+			open_kinds.append(kind)
+			total += int(SPECS[kind][0])
+	if open_kinds.is_empty():
+		return KINDS[0]
+	var roll := _dice.randi_range(1, total)
+	for kind in open_kinds:
 		roll -= int(SPECS[kind][0])
 		if roll <= 0:
 			return kind
-	return KINDS[0]
+	return open_kinds[0]
 
 
 func _near(at: Vector3, reach: float) -> bool:

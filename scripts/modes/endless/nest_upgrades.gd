@@ -37,11 +37,28 @@ const UPGRADES := {
 	"banish": ["heap", "Banish", "An offered Perk is burnt for the Run.", ["+1 banish", "+2 banishes", "+3 banishes"]],
 	"skip": ["heap", "Skip", "Another hand can be passed by.", ["+1 skip", "+2 skips", "+3 skips"]],
 	"luck": ["heap", "Luck", "Rare Perks turn up more often.", ["+10% luck", "+20% luck", "+30% luck"]],
-	"wide_hand": ["heap", "Wide Hand", "Each hand offers another Perk.", ["+1 Perk per hand"]],
+	"wide_hand": ["heap", "Wide Hand", "Each hand offers another Perk.", ["+1 Perk per hand", "+2 Perks per hand"]],
+	"grasp": ["heap", "Grasp", "One hand takes more Perks.", ["2 Perks from one hand", "3 Perks from one hand"]],
 	"lock": ["heap", "Lock", "Hold one offered Perk for the next hand.", ["Lock 1 Perk"]],
 	"lean": ["heap", "Starting Lean", "Favour a chosen Archetype from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
 	"curse": ["ossuary", "Curse", "A thicker Crowd and a harder town, for more Bones and Blight.", ["+10% everything", "+20% everything", "+30% everything", "+40% everything", "+50% everything"]],
 	"revival": ["ossuary", "Revival", "The Lead Rat rises once from death.", ["Once, at half its wounds"]],
+	"unlock_danse": ["ossuary", "The Black Mother", "Her herd may wake in a Run.", ["Unlocks Abomination"]],
+	"unlock_hellmouth": ["ossuary", "The Hellmouth", "The street's jaw may wake in a Run.", ["Unlocks Abomination"]],
+	"unlock_clock": ["ossuary", "The Ossuary Clock", "The bone dial may wake in a Run.", ["Unlocks Abomination"]],
+	"unlock_ship": ["ossuary", "The Plague Ship", "The galley may wake in a Run.", ["Unlocks Abomination"]],
+	"unlock_great_crow": ["ossuary", "The Great Crow", "The great bird may wake in a Run.", ["Unlocks Abomination"]],
+	"unlock_burrow": ["throne", "Burrow", "Tunnel beneath the street, untouchable.", ["Unlocks move"]],
+	"unlock_rooftop": ["throne", "Rooftop Run", "Race over roofs beyond every blow.", ["Unlocks move"]],
+	"unlock_swap": ["throne", "Swap", "Trade places with your farthest follower.", ["Unlocks move"]],
+	"unlock_bloaters": ["larder", "Bloaters", "Adds Bloaters to the Perk pool.", ["Unlocks Breed"]],
+	"unlock_plague_bearers": ["larder", "Plague-bearers", "Adds Plague-bearers to the Perk pool.", ["Unlocks Breed"]],
+	"unlock_sewer_brutes": ["brood", "Sewer Brutes", "Adds Sewer Brutes to the Perk pool.", ["Unlocks Breed"]],
+	"unlock_runners": ["brood", "Runners", "Adds Runners to the Perk pool.", ["Unlocks Breed"]],
+	"unlock_tally": ["brood", "The Reckoning", "Adds The Reckoning to the rare Perk pool.", ["Unlocks rare Perk"]],
+	"unlock_knot": ["brood", "Knotted Tails", "Adds Knotted Tails to the rare Perk pool.", ["Unlocks rare Perk"]],
+	"unlock_rib": ["heap", "Rib Cage", "Adds Rib Cage to the rare Perk pool.", ["Unlocks Cursed Perk"]],
+	"unlock_glass": ["heap", "Porcelain Teeth", "Adds Porcelain Teeth to the rare Perk pool.", ["Unlocks Cursed Perk"]],
 }
 ## What one rank adds (boost()). Recovery counts seconds instead (recovery_every()).
 const STEP := {
@@ -52,7 +69,11 @@ const STEP := {
 	"rage_start": 0.25, "rage_fill": 0.15, "rage_burn": 0.12,
 	"start_rats": 2.0, "first_hand": 10.0,
 	"running_feed": 1.0, "fetch": 8.0, "rage_auto": 1.0,
-	"wide_hand": 1.0, "lock": 1.0, "lean": 0.25,
+	"wide_hand": 1.0, "grasp": 1.0, "lock": 1.0, "lean": 0.25,
+	"unlock_danse": 1.0, "unlock_hellmouth": 1.0, "unlock_clock": 1.0, "unlock_ship": 1.0, "unlock_great_crow": 1.0,
+	"unlock_burrow": 1.0, "unlock_rooftop": 1.0, "unlock_swap": 1.0,
+	"unlock_bloaters": 1.0, "unlock_plague_bearers": 1.0, "unlock_sewer_brutes": 1.0, "unlock_runners": 1.0,
+	"unlock_tally": 1.0, "unlock_knot": 1.0, "unlock_rib": 1.0, "unlock_glass": 1.0,
 }
 const RECOVERY := [0.0, 90.0, 70.0, 50.0]
 ## The price curve, the one place it lives: [first rank, times dearer each rank after].
@@ -66,21 +87,31 @@ const PRICE := {
 	"magnet": [160, 40.0], "growth": [2000, 8.0], "greed": [1500, 8.0],
 	"running_feed": [400, 1.0], "fetch": [350, 20.0], "rage_auto": [600, 1.0],
 	"reroll": [400, 25.0], "banish": [5000, 20.0], "skip": [3000, 20.0], "luck": [8000, 20.0],
-	"wide_hand": [600, 1.0], "lock": [800, 1.0], "lean": [500, 18.0],
+	"wide_hand": [600, 6.0], "grasp": [1500, 6.0], "lock": [800, 1.0], "lean": [500, 18.0],
 	"curse": [1600, 8.0], "revival": [5000000, 1.0],
+	"unlock_danse": [400, 1.0], "unlock_hellmouth": [800, 1.0], "unlock_clock": [1500, 1.0], "unlock_ship": [2500, 1.0], "unlock_great_crow": [4000, 1.0],
+	"unlock_burrow": [250, 1.0], "unlock_rooftop": [350, 1.0], "unlock_swap": [450, 1.0],
+	"unlock_bloaters": [250, 1.0], "unlock_plague_bearers": [350, 1.0], "unlock_sewer_brutes": [300, 1.0], "unlock_runners": [300, 1.0],
+	"unlock_tally": [600, 1.0], "unlock_knot": [1200, 1.0], "unlock_rib": [500, 1.0], "unlock_glass": [700, 1.0],
 }
 ## The tree: each upgrade's parent, whose first rank opens it (none: a root, open from
-## the start). Each chamber has one cheap root.
+## the start). Each chamber has one cheap root, and every Arsenal unlock sits on the
+## trunk ahead of deeper upgrades.
 const PARENTS := {
-	"max_health": "", "move_speed": "max_health", "armour": "max_health", "recovery": "armour",
-	"rage_start": "move_speed", "rage_fill": "rage_start", "rage_burn": "rage_start",
-	"might": "", "area": "might", "duration": "might", "cooldown": "area", "amount": "cooldown",
-	"start_rats": "might", "first_hand": "might",
-	"magnet": "", "growth": "magnet", "greed": "magnet",
-	"running_feed": "greed", "fetch": "running_feed", "rage_auto": "running_feed",
-	"reroll": "", "banish": "reroll", "skip": "reroll", "luck": "banish",
-	"wide_hand": "reroll", "lock": "wide_hand", "lean": "lock",
-	"curse": "", "revival": "curse",
+	"max_health": "", "unlock_burrow": "max_health", "move_speed": "unlock_burrow",
+	"unlock_rooftop": "max_health", "armour": "unlock_rooftop", "recovery": "armour",
+	"rage_start": "move_speed", "unlock_swap": "rage_start", "rage_fill": "unlock_swap", "rage_burn": "rage_start",
+	"might": "", "unlock_sewer_brutes": "might", "start_rats": "unlock_sewer_brutes",
+	"unlock_runners": "might", "first_hand": "unlock_runners", "duration": "might",
+	"unlock_tally": "might", "area": "unlock_tally", "unlock_knot": "area", "cooldown": "unlock_knot", "amount": "cooldown",
+	"magnet": "", "unlock_bloaters": "magnet", "growth": "unlock_bloaters",
+	"greed": "magnet", "unlock_plague_bearers": "greed", "running_feed": "unlock_plague_bearers",
+	"fetch": "running_feed", "rage_auto": "running_feed",
+	"reroll": "", "banish": "reroll", "luck": "banish",
+	"unlock_rib": "banish", "skip": "unlock_rib",
+	"wide_hand": "reroll", "grasp": "wide_hand", "unlock_glass": "wide_hand", "lock": "unlock_glass", "lean": "lock",
+	"curse": "", "unlock_danse": "curse", "unlock_hellmouth": "unlock_danse", "unlock_clock": "unlock_hellmouth",
+	"unlock_ship": "unlock_clock", "unlock_great_crow": "unlock_ship", "revival": "unlock_great_crow",
 }
 
 ## The old Nest, for the one refund migrate() pays: each old id's price per rank.

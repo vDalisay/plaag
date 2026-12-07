@@ -83,6 +83,7 @@ const TALLY_OFF := Color("#4a3e33")
 ## Stand-in art keys for new chambers until their own i_<id> pieces are cut.
 const STANDIN_ICONS := {
 	"wide_hand": "i_reroll",
+	"grasp": "i_amount",
 	"lock": "i_banish",
 	"lean": "i_luck",
 	"start_rats": "i_amount",
@@ -93,6 +94,22 @@ const STANDIN_ICONS := {
 	"running_feed": "i_recovery",
 	"fetch": "i_magnet",
 	"rage_auto": "i_area",
+	"unlock_danse": "i_curse",
+	"unlock_hellmouth": "i_might",
+	"unlock_clock": "i_cooldown",
+	"unlock_ship": "i_area",
+	"unlock_great_crow": "i_revival",
+	"unlock_burrow": "i_armour",
+	"unlock_rooftop": "i_move_speed",
+	"unlock_swap": "i_skip",
+	"unlock_bloaters": "i_growth",
+	"unlock_plague_bearers": "i_area",
+	"unlock_sewer_brutes": "i_max_health",
+	"unlock_runners": "i_move_speed",
+	"unlock_tally": "i_cooldown",
+	"unlock_knot": "i_amount",
+	"unlock_rib": "i_reroll",
+	"unlock_glass": "i_banish",
 }
 
 var half := 640.0

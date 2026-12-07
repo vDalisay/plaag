@@ -1282,6 +1282,7 @@ func check_fights() -> void:
 			bad_cases.append("%d->%s!=%s" % [int(pair[0]), got, String(pair[1])])
 	check(counts_ok, "Fights: abbreviated count strings match (%s)" % ", ".join(bad_cases))
 
+	# Restore live scene state cleanly for the checks that follow.
 	Settings.leaps_break_gorge = was_leaps
 	scene._spawner._next_hunt = was_next_hunt
 	vigil._last_elite = was_last_elite
@@ -1292,6 +1293,225 @@ func check_fights() -> void:
 	scene.director.vigilance = was_vigil
 	scene.rites.paused = was_rites_paused
 	lead.position = was_at
+	lead.god_mode = was_god
+	await wait_seconds(0.2)
+
+
+## Arsenal & Hands lane checks (Decisions 8 & 9): one pick per hand with Grasp 0,
+## two picks with Grasp 1, back-to-back banked hands, Wide Hand rank 2 showing
+## five cards, and the base-set Arsenal lock / unlock rules.
+func check_arsenal() -> void:
+	const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+	const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
+	const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+	var lead: Node3D = scene._rat
+	var picker: Control = scene.picker
+	var was_god: bool = lead.god_mode
+	var was_forced: Dictionary = Nest.forced.duplicate()
+	var was_all_open: bool = Arsenal.all_open
+	var was_banked: int = scene.banked
+	var was_hands: int = scene.hands
+	var was_next_hand: float = scene.next_hand
+	var was_choice_after: float = scene.choice_after
+	var was_picks: int = scene.hand_picks
+	var was_chain: bool = scene._banked_chain
+	var was_offer: String = scene.current_offer
+	var was_requests: Array[String] = scene.requests.duplicate()
+	var was_abom: String = scene.abomination
+	var was_level: int = scene.level
+	var was_blight: float = scene.blight
+	var had_choice: bool = scene.effects.totals.has("choice")
+	var saved_choice: Variant = scene.effects.totals.get("choice", 0.0)
+	var was_prog: Dictionary = Run.mode_progress.duplicate()
+	var was_bones: int = Run.bones
+
+	lead.god_mode = true
+	scene.level = maxi(scene.level, 50)
+	scene.blight = 0.0
+	scene.requests.clear()
+	while picker.visible or get_tree().paused:
+		if picker.visible and not picker.closing:
+			picker.select("")
+		await wait_seconds(0.15)
+	scene.effects.totals.erase("choice")
+
+	# 1. Grasp 0 grants 1 pick per hand, and two banked hands open back to back.
+	Nest.forced = {}
+	Arsenal.all_open = true
+	check(scene.picks_per_hand() == 1, "Arsenal: Grasp 0 grants 1 pick per hand (%d)" % scene.picks_per_hand())
+	scene.banked = 2
+	scene._banked_chain = false
+	scene.choice_after = 0.0
+	scene.next_hand = scene.director.elapsed - 0.1
+	var t0 := Time.get_ticks_msec()
+	while not picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+	var h1_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 1 and scene._banked_chain
+	if picker.visible and not picker.offers.is_empty():
+		var first_id: String = (picker.offers[0] as PerkDef).id
+		picker.select(first_id)
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+	# The second banked hand opens automatically after the short beat.
+	t0 = Time.get_ticks_msec()
+	while not picker.visible and Time.get_ticks_msec() - t0 < 2500:
+		await get_tree().process_frame
+	var h2_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 0 and not scene._banked_chain
+	check(h1_ok and h2_ok, "Arsenal: two banked hands open back to back as 1-of-3 with Grasp 0 (h1=%s h2=%s)" % [h1_ok, h2_ok])
+	if picker.visible and not picker.offers.is_empty():
+		var second_id: String = (picker.offers[0] as PerkDef).id
+		picker.select(second_id)
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+	await wait_seconds(0.45)
+	check(not picker.visible and scene.next_hand > scene.director.elapsed + 10.0,
+		"Arsenal: after banked hands drain, the next hand waits HAND_GAP")
+
+	# 2. Grasp 1 grants 2 picks from one hand.
+	Nest.forced = {"grasp": 1}
+	check(scene.picks_per_hand() == 2, "Arsenal: Grasp 1 grants 2 picks per hand (%d)" % scene.picks_per_hand())
+	scene.banked = 2
+	scene._banked_chain = false
+	scene.choice_after = 0.0
+	scene.next_hand = scene.director.elapsed - 0.1
+	t0 = Time.get_ticks_msec()
+	while not picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+	var g1_ok: bool = picker.visible and picker.picks == 2 and scene.hand_picks == 2 and scene.banked == 0
+	check(g1_ok, "Arsenal: Grasp 1 opens a 2-pick hand from 2 banked levels")
+	if picker.visible and picker.offers.size() >= 2:
+		var pick_a: String = (picker.offers[0] as PerkDef).id
+		picker.select(pick_a)
+		if picker.visible and not picker.offers.is_empty():
+			var pick_b: String = (picker.offers[0] as PerkDef).id
+			picker.select(pick_b)
+	elif picker.visible:
+		picker.select("")
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+
+	# 3. Wide Hand rank 2 shows five cards and never exceeds the five-card cap.
+	scene.next_hand = INF
+	scene._banked_chain = false
+	Nest.forced = {"wide_hand": 2}
+	scene.hand_picks = 1
+	scene.current_offer = "Blight 10"
+	var h_wide2: Array = scene.deal()
+	scene.effects.totals["choice"] = 1.0
+	var h_wide2_cap: Array = scene.deal()
+	scene.effects.totals.erase("choice")
+	check(h_wide2.size() == 5 and h_wide2_cap.size() == 5,
+		"Arsenal: Wide Hand rank 2 deals five cards and respects the five-card cap (%d, %d)" % [h_wide2.size(), h_wide2_cap.size()])
+
+	# 4. Base-set Arsenal rules: locked Abominations never wake (Evolutions still work),
+	#    locked moves, Breed Perks and locked rare Perks are never offered, and buying opens them.
+	Nest.forced = {}
+	Arsenal.all_open = false
+	Run.mode_progress = {}
+	var base_rows: Array = Abominations.rows(scene.perks)
+	var base_forms := {}
+	for key: String in base_rows:
+		base_forms[Abominations.form_of(key)] = true
+	var forms_ok := true
+	for f: String in Arsenal.BASE_ABOMINATIONS:
+		forms_ok = forms_ok and base_forms.has(f)
+	for f: String in Arsenal.LOCKED_ABOMINATIONS:
+		forms_ok = forms_ok and not base_forms.has(f)
+	check(forms_ok, "Arsenal: base set leaves only the six starting Abominations in rows()")
+
+	# Live Awakening test: Great Crow (crow_call + crow_peck) is locked, so its pair
+	# wakes both Evolutions on their own without waking the Abomination.
+	scene.abomination = ""
+	for weapon_id: String in ["crow_call", "crow_peck"]:
+		var wp: PerkDef = scene.perks[weapon_id]
+		while int(scene.stacks.get(weapon_id, 0)) < wp.max_stacks:
+			scene.grant_perk(weapon_id)
+		if not scene.stacks.has(wp.partner):
+			scene.grant_perk(wp.partner)
+	check(scene.evolved.has("crow_call") and scene.evolved.has("crow_peck") and scene.abomination == "",
+		"Arsenal: locked Abomination does not wake from its pair while both Evolutions work on their own")
+
+	var march_def: PerkDef = scene.perks["march"]
+	var runner_def: PerkDef = scene.perks["runner"]
+	var danse_held := {
+		"march": march_def.max_stacks, march_def.partner: 1,
+		"runner": runner_def.max_stacks, runner_def.partner: 1,
+	}
+	var danse_prog: Dictionary = Abominations.progress("march", scene.perks, scene.recipes, danse_held)
+	var danse_paths: Array = danse_prog.get("abominations", [])
+	var danse_excluded: bool = not Abominations.wakes(scene.perks, danse_held) and danse_paths.all(func(p: Dictionary) -> bool: return String(p.id) != "danse")
+	check(danse_excluded, "Arsenal: The Black Mother is absent from wakes() and progress() until bought")
+
+	# Movement hand under base set offers only Scurry, Tail Swing and Pack Leap.
+	scene.rites.movement.offer()
+	var move_ids: Array[String] = []
+	for card: PerkDef in picker.offers:
+		move_ids.append(card.id)
+	var moves_ok: bool = move_ids.size() == 3
+	for mid: String in move_ids:
+		moves_ok = moves_ok and Arsenal.BASE_MOVES.has(mid) and not Arsenal.LOCKED_MOVES.has(mid)
+	check(moves_ok, "Arsenal: base-set Movement hand offers only Scurry, Tail Swing and Pack Leap (%s)" % [move_ids])
+	scene.rites.asking = "movement"
+	picker.select("")
+	t0 = Time.get_ticks_msec()
+	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+
+	# Dealer pool under base set excludes all locked Breed Perks and locked rare Perks.
+	var saved_stacks: Dictionary = scene.stacks.duplicate()
+	var saved_burnt: Dictionary = scene.burnt.duplicate()
+	var saved_elapsed: float = scene.director.elapsed
+	scene.stacks = {"lash": 1}
+	scene.burnt = {}
+	scene.director.elapsed = 240.0
+	var base_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
+	var pool_ids := {}
+	for entry: Array in base_pool:
+		pool_ids[(entry[1] as PerkDef).id] = true
+	var locked_hidden := true
+	for pid: String in Arsenal.LOCKED_BREEDS + Arsenal.LOCKED_RARES:
+		locked_hidden = locked_hidden and not pool_ids.has(pid)
+	check(locked_hidden, "Arsenal: no locked Breed Perk or locked rare Perk is offered under the base set")
+
+	# Buying unlocks through Nest.buy() opens them immediately.
+	Run.bones = 10000
+	var bought_bloaters: bool = Nest.buy("magnet") and Nest.buy("unlock_bloaters")
+	var bought_danse: bool = Nest.buy("curse") and Nest.buy("unlock_danse")
+	var bought_burrow: bool = Nest.buy("max_health") and Nest.buy("unlock_burrow")
+	var unlocked_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
+	var has_bloaters: bool = unlocked_pool.any(func(entry: Array) -> bool: return (entry[1] as PerkDef).id == "bloaters")
+	var danse_now_wakes: bool = Arsenal.open("danse") and Abominations.wakes(scene.perks, danse_held)
+	var burrow_now_open: bool = Arsenal.open("burrow")
+	check(bought_bloaters and has_bloaters and bought_danse and danse_now_wakes and bought_burrow and burrow_now_open,
+		"Arsenal: buying unlocks opens Bloaters, The Black Mother and Burrow")
+
+	# Restore live scene and disposable save cleanly.
+	scene.stacks = saved_stacks
+	scene.burnt = saved_burnt
+	scene.director.elapsed = saved_elapsed
+	scene.abomination = was_abom
+	scene.level = was_level
+	scene.blight = was_blight
+	Run.mode_progress = was_prog
+	Run.bones = was_bones
+	Run.save_run()
+	Nest.forced = was_forced
+	Arsenal.all_open = was_all_open
+	scene.banked = was_banked
+	scene.hands = was_hands
+	scene.next_hand = was_next_hand
+	scene.choice_after = was_choice_after
+	scene.hand_picks = was_picks
+	scene._banked_chain = was_chain
+	scene.current_offer = was_offer
+	scene.requests = was_requests
+	if had_choice:
+		scene.effects.totals["choice"] = saved_choice
+	else:
+		scene.effects.totals.erase("choice")
 	lead.god_mode = was_god
 	await wait_seconds(0.2)
 
@@ -1984,10 +2204,12 @@ func exercise() -> void:
 	check(picker.offers.all(func(p): return p.id != "choice"), "Capped Perk excluded")
 	picker.select("")
 	await wait_seconds(0.4)
-	scene.hand_picks = 3
+	var grasp_forced: Dictionary = scene.Nest.forced.duplicate()
+	scene.Nest.forced["grasp"] = 2
+	scene.hand_picks = scene.picks_per_hand()
 	scene.current_offer = "Blight 9"
 	scene._offer()
-	check(picker.offers.size() == 5 and picker.picks == 3, "A banked hand grants three of five")
+	check(picker.offers.size() == 5 and picker.picks == 3, "A Grasp-2 banked hand grants three of five")
 	var before := {}
 	var took: Array[String] = []
 	for perk in picker.offers:
@@ -1997,6 +2219,7 @@ func exercise() -> void:
 		picker.select(took[-1])
 	await wait_seconds(0.4)
 	check(not picker.visible and took.all(func(id): return int(scene.stacks[id]) == before[id] + 1), "Three Perks taken from one hand")
+	scene.Nest.forced = grasp_forced
 	scene.hand_picks = 1
 	var doctor: Node = scene.call_hunter("doctor")
 	doctor.infection._set_value(20)
@@ -2022,6 +2245,7 @@ func exercise() -> void:
 	await check_evolutions()
 	await check_bell_end()
 	await check_fights()
+	await check_arsenal()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
