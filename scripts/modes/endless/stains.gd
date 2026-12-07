@@ -9,20 +9,29 @@ const CELL := 0.75
 const MOST := 1.7
 const SHAPES := 5
 
+static var _blot_cache: Array[ArrayMesh] = []
+
 var _pools: Array[MultiMesh] = []
 var _next: Array[int] = []
 var _lies := {}                 # cell -> [pool, slot, size, place, turn]
 var _cell_of := {}              # pool * SLOTS + slot -> cell
 
 
+static func clear_cache() -> void:
+	_blot_cache.clear()
+
+
 func _ready() -> void:
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.albedo_color = Color(0.72, 0.10, 0.08)
+	if _blot_cache.is_empty():
+		var ink := StandardMaterial3D.new()
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.albedo_color = Color(0.72, 0.10, 0.08)
+		for k in SHAPES:
+			_blot_cache.append(_blot(k, ink))
 	for k in SHAPES:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _blot(k, ink)
+		mm.mesh = _blot_cache[k]
 		mm.instance_count = SLOTS / SHAPES
 		mm.visible_instance_count = 0
 		var node := MultiMeshInstance3D.new()

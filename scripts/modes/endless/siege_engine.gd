@@ -67,6 +67,8 @@ class Trebuchet extends RefCounted:
 	var stood := 0.0
 
 
+static var _mesh_cache := {}
+
 var crowd: Node
 var figures: CutFigures
 var engines: Array[Trebuchet] = []
@@ -86,6 +88,16 @@ var _clock := 0.0
 var _dice := RandomNumberGenerator.new()
 
 
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
+
+static func _cached_mesh(key: String, make: Callable) -> ArrayMesh:
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = make.call() as ArrayMesh
+	return _mesh_cache[key] as ArrayMesh
+
+
 func setup(owner_crowd: Node) -> void:
 	crowd = owner_crowd
 	_dice.seed = crowd.scene.world_seed + 403
@@ -93,11 +105,24 @@ func setup(owner_crowd: Node) -> void:
 		return
 	figures = CutFigures.new()
 	add_child(figures)
-	for part: Array in [["frame", Meshes.frame(figures), 4, true], ["wheel", Meshes.wheel(figures), 24, true], ["drum", Meshes.drum(figures), 4, false],
-			["arm_long", Meshes.arm(figures, true), 4, true], ["arm_short", Meshes.arm(figures, false), 4, true], ["weight", Meshes.weight(figures), 4, true],
-			["boulder", Meshes.boulder(figures), 8, true], ["barrel", Meshes.barrel(figures), 8, true], ["hive", Meshes.hive(figures), 8, true],
-			["bee", Meshes.bee(figures), 120, false], ["blot", Meshes.blot(figures), 10, false], ["rope", Meshes.rope(figures), 48, false]]:
-		figures.pool(part[0], part[1], part[2], part[3])
+	var parts: Array = [
+		["frame", func() -> ArrayMesh: return Meshes.frame(figures), 4, true],
+		["wheel", func() -> ArrayMesh: return Meshes.wheel(figures), 24, true],
+		["drum", func() -> ArrayMesh: return Meshes.drum(figures), 4, false],
+		["arm_long", func() -> ArrayMesh: return Meshes.arm(figures, true), 4, true],
+		["arm_short", func() -> ArrayMesh: return Meshes.arm(figures, false), 4, true],
+		["weight", func() -> ArrayMesh: return Meshes.weight(figures), 4, true],
+		["boulder", func() -> ArrayMesh: return Meshes.boulder(figures), 8, true],
+		["barrel", func() -> ArrayMesh: return Meshes.barrel(figures), 8, true],
+		["hive", func() -> ArrayMesh: return Meshes.hive(figures), 8, true],
+		["bee", func() -> ArrayMesh: return Meshes.bee(figures), 120, false],
+		["blot", func() -> ArrayMesh: return Meshes.blot(figures), 10, false],
+		["rope", func() -> ArrayMesh: return Meshes.rope(figures), 48, false],
+	]
+	for part: Array in parts:
+		var key: String = part[0]
+		var make: Callable = part[1]
+		figures.pool(key, _cached_mesh(key, make), part[2] as int, part[3] as bool)
 	# Pre-warm landing zones and barrel fire meshes so the first throw does not spike a physics tick.
 	for spec: Array in SHOTS.values():
 		var radius: float = spec[0]

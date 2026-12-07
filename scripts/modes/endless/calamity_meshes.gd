@@ -13,6 +13,18 @@ const RED := Shrouds.RED
 ## The camera looks down at this much; a flat thing leans back to face it.
 const PITCH := deg_to_rad(62.0)
 
+static var _cache := {}
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+
+
+static func cached(key: String, make: Callable) -> ArrayMesh:
+	if not _cache.has(key):
+		_cache[key] = make.call() as ArrayMesh
+	return _cache[key] as ArrayMesh
+
 
 ## A frame that holds a flat thing up to the page, turned `turn` in its own plane.
 static func facing(turn := 0.0) -> Basis:

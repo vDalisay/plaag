@@ -39,16 +39,21 @@ func _init(owner: RefCounted) -> void:
 
 func cut(ink: Node) -> void:
 	for k in 4:
-		var row := {"hound": [Meshes.hound(ink, k), 24], "rider": [Meshes.rider(ink, k, false), 12], "king": [Meshes.rider(ink, k, true), 4]}
+		var hound_mesh: ArrayMesh = Meshes.cached("hound%d" % k, func() -> ArrayMesh: return Meshes.hound(ink, k))
+		var rider_mesh: ArrayMesh = Meshes.cached("rider%d" % k, func() -> ArrayMesh: return Meshes.rider(ink, k, false))
+		var king_mesh: ArrayMesh = Meshes.cached("king%d" % k, func() -> ArrayMesh: return Meshes.rider(ink, k, true))
+		var row: Dictionary = {"hound": [hound_mesh, 24], "rider": [rider_mesh, 12], "king": [king_mesh, 4]}
 		for key: String in row:
-			them.figures.add("%s%d" % [key, k], row[key][0], row[key][1])
-			them.figures.add("%s%d" % [key, k + 4], Meshes.mirrored(row[key][0]), row[key][1])
-
+			var entry: Array = row[key]
+			var base_mesh: ArrayMesh = entry[0] as ArrayMesh
+			var slots: int = entry[1] as int
+			them.figures.add("%s%d" % [key, k], base_mesh, slots)
+			them.figures.add("%s%d" % [key, k + 4], Meshes.cached("%s%d" % [key, k + 4], func() -> ArrayMesh: return Meshes.mirrored(base_mesh)), slots)
 
 	for k in 4:
-		them.figures.add("lane%d" % k, Meshes.lane_edge(k), 40)
+		them.figures.add("lane%d" % k, Meshes.cached("lane%d" % k, func() -> ArrayMesh: return Meshes.lane_edge(k)), 40)
 	for k in 2:
-		them.figures.add("hoof%d" % k, Meshes.hoof(k), 48)
+		them.figures.add("hoof%d" % k, Meshes.cached("hoof%d" % k, func() -> ArrayMesh: return Meshes.hoof(k)), 48)
 
 
 func tick(delta: float, stacks: int) -> void:

@@ -39,10 +39,10 @@ func _init(owner: RefCounted) -> void:
 
 func cut(ink: Node) -> void:
 	for k in 2:
-		var mesh := Meshes.dancer(ink, k)
+		var mesh: ArrayMesh = Meshes.cached("dancer%d" % k, func() -> ArrayMesh: return Meshes.dancer(ink, k))
 		them.figures.add("dancer%d" % k, mesh, 48)
-		them.figures.add("dancer%d" % (k + 2), Meshes.mirrored(mesh), 48)
-	them.figures.add("clasp", Meshes.clasp(ink), 48)
+		them.figures.add("dancer%d" % (k + 2), Meshes.cached("dancer%d" % (k + 2), func() -> ArrayMesh: return Meshes.mirrored(mesh)), 48)
+	them.figures.add("clasp", Meshes.cached("clasp", func() -> ArrayMesh: return Meshes.clasp(ink)), 48)
 
 
 func room(stacks: int) -> int:

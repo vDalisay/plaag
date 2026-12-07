@@ -30,6 +30,12 @@ const CROUCH := 4
 const GAPE := 5
 const SNAP := 6
 
+## Cached Lead Rat pose meshes and outline chain across Runs in one session.
+## Each Run still builds its own MeshInstance3D nodes and wound overlay materials.
+static var _mesh_cache: Array[ArrayMesh] = []
+static var _line_cache: ShaderMaterial
+
+var cache_hit := false
 var lead: Node3D
 var head := Marker3D.new()      # where the crown sits
 var _poses: Array[Node3D] = []       # one drawing each, body and line; one is shown
@@ -44,25 +50,35 @@ var _flash_pose := -1
 var _wound_materials: Array[StandardMaterial3D] = []
 
 
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+	_line_cache = null
+
+
 static func attach(to: Node3D, ink: Node) -> Node3D:
 	if ink == null:
 		return null
 	var figure := new()
 	figure.name = "Figure"
 	figure.lead = to
-	var drawings: Array = Rats.beast_poses() + Moves.LEAD_POSES
-	for k in drawings.size():
-		var pose: Dictionary = drawings[k]
-		if k == SNAP:
-			# It shuts on what it bit with its mouth still red.
-			pose = pose.duplicate(true)
-			pose.jaw = 30
-		var mesh := Rats.rat(ink, pose, COAT, true, true, 0.055, LIFT)
-		for surface in mesh.get_surface_count():
-			var m := mesh.surface_get_material(surface) as ShaderMaterial
-			while m:
-				m.set_shader_parameter("window_radius", 0.0)
-				m = m.next_pass as ShaderMaterial
+	var hit := not _mesh_cache.is_empty()
+	figure.cache_hit = hit
+	if not hit:
+		var drawings: Array = Rats.beast_poses() + Moves.LEAD_POSES
+		for k in drawings.size():
+			var pose: Dictionary = drawings[k]
+			if k == SNAP:
+				# It shuts on what it bit with its mouth still red.
+				pose = pose.duplicate(true)
+				pose.jaw = 30
+			var mesh := Rats.rat(ink, pose, COAT, true, true, 0.055, LIFT)
+			for surface in mesh.get_surface_count():
+				var m := mesh.surface_get_material(surface) as ShaderMaterial
+				while m:
+					m.set_shader_parameter("window_radius", 0.0)
+					m = m.next_pass as ShaderMaterial
+			_mesh_cache.append(mesh)
+	for mesh in _mesh_cache:
 		figure._cut(mesh)
 	to._body.add_child(figure)
 	return figure
@@ -97,9 +113,10 @@ func _ready() -> void:
 		_flash_wound())
 	for part: MeshInstance3D in lead._model.root.find_children("*", "MeshInstance3D", true, false):
 		part.visible = false
-	var line := _chain()
+	if _line_cache == null:
+		_line_cache = _chain()
 	for pose in _poses:
-		(pose.get_child(1) as MeshInstance3D).material_override = line
+		(pose.get_child(1) as MeshInstance3D).material_override = _line_cache
 	add_child(head)
 	head.position = Vector3(0, 0.46, -0.62)
 	_seen = lead.global_position

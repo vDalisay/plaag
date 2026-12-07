@@ -70,14 +70,14 @@ func _init(owner: Node) -> void:
 	if f == null:
 		return
 	for i in Meshes.SORES:
-		f.add_pool("sore%d" % i, Meshes.sore(f, i), SORES)
+		f.add_pool("sore%d" % i, Meshes.cached("sore%d" % i, func() -> ArrayMesh: return Meshes.sore(f, i)), SORES)
 	for i in 3:
-		f.add_pool("spurt%d" % i, Meshes.spurt(f, i), 16)
-	f.add_pool("pox_stain", Meshes.stain(f), STAINS)
+		f.add_pool("spurt%d" % i, Meshes.cached("spurt%d" % i, func() -> ArrayMesh: return Meshes.spurt(f, i)), 16)
+	f.add_pool("pox_stain", Meshes.cached("pox_stain", func() -> ArrayMesh: return Meshes.stain(f)), STAINS)
 	for i in Meshes.MOTHERS:
-		f.add_pool("mother%d" % i, Meshes.mother(f, i), 1)
+		f.add_pool("mother%d" % i, Meshes.cached("mother%d" % i, func() -> ArrayMesh: return Meshes.mother(f, i)), 1)
 	for i in 2:
-		f.add_pool("bladder%d" % i, Meshes.bladder(f, i), 8)
+		f.add_pool("bladder%d" % i, Meshes.cached("bladder%d" % i, func() -> ArrayMesh: return Meshes.bladder(f, i)), 8)
 	_ink = ShaderMaterial.new()
 	_ink.shader = VEIN
 	_mm = MultiMesh.new()

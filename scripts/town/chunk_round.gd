@@ -4,8 +4,19 @@ const Chunk := preload("res://scripts/town/chunk.gd")
 signal chunk_loaded(coordinate: Vector2i, chunk: Node3D)
 signal chunk_unloading(coordinate: Vector2i, chunk: Node3D)
 
+## Character and town kit GLB PackedScenes kept resident across Runs in one session
+## so leaving to the title or Nest never evicts and reloads them from disk.
+static var _warm_kit: Array[PackedScene] = []
+
 @export var round_title := ""
 var warm_scenes: Array[PackedScene] = []
+var _glbs_ms := 0
+var _glbs_cached := false
+var _chunks_ms := 0
+
+
+static func clear_warm_kit() -> void:
+	_warm_kit.clear()
 var chunks := {}
 var pending: Array[Vector2i] = []
 var build_stage := 0
@@ -49,6 +60,7 @@ func _ready() -> void:
 	_spawner.person_scene = load(TOWNSPERSON_SCENE)
 	_spawner.container = self
 	_index_wait = true
+	var t_chunks := Time.get_ticks_msec()
 	while not pending.is_empty():
 		_begin_chunk(pending.pop_front())
 		while active:
@@ -57,6 +69,7 @@ func _ready() -> void:
 	_index_wait = false
 	_index_chunks()
 	_colony.install_nav(_bake(bounds, _regions()))
+	_chunks_ms = Time.get_ticks_msec() - t_chunks
 
 
 func configure_town() -> void:
@@ -76,22 +89,33 @@ func bounded_build(zone_seed: int, size: Vector2i, theme_list: Array) -> void:
 
 func streaming_build(town_seed: int, theme_list: Array) -> void:
 	streaming = true
+	var t_glbs := Time.get_ticks_msec()
 	if district_def:
 		warm_scenes.append(district_def.exterminator_packed())
-	# Character variants are selected at spawn. Hold their PackedScenes so
-	# unloading the last resident of one trade never evicts its source data.
-	for variants: Array in Townsperson.ROLE_MODELS.values():
-		for trade: String in variants:
-			var path := "res://Assets/characters/%s/%s.glb" % [trade, trade]
-			if ResourceLoader.exists(path):
-				warm_scenes.append(load(path))
-				LoadingScreen.pump()
-	for folder: String in ["buildings", "props"]:
-		var directory := KIT + folder + "/"
-		for file in ResourceLoader.list_directory(directory):
-			if file.ends_with(".glb"):
-				warm_scenes.append(load(directory + file))
-				LoadingScreen.pump()
+	_glbs_cached = not _warm_kit.is_empty()
+	if _warm_kit.is_empty():
+		# Character variants are selected at spawn. Hold their PackedScenes so
+		# unloading the last resident of one trade never evicts its source data.
+		for variants: Array in Townsperson.ROLE_MODELS.values():
+			for trade: String in variants:
+				var path := "res://Assets/characters/%s/%s.glb" % [trade, trade]
+				if ResourceLoader.exists(path):
+					var packed := load(path) as PackedScene
+					if packed != null:
+						_warm_kit.append(packed)
+					LoadingScreen.pump()
+		for folder: String in ["buildings", "props"]:
+			var directory := KIT + folder + "/"
+			for file in ResourceLoader.list_directory(directory):
+				if file.ends_with(".glb"):
+					var packed := load(directory + file) as PackedScene
+					if packed != null:
+						_warm_kit.append(packed)
+					LoadingScreen.pump()
+	else:
+		LoadingScreen.pump()
+	warm_scenes.append_array(_warm_kit)
+	_glbs_ms = Time.get_ticks_msec() - t_glbs
 	world_seed = town_seed
 	themes = theme_list
 	bounds = Rect2(Vector2.ONE * -1.5 * Chunk.SIZE, Vector2.ONE * 3 * Chunk.SIZE)

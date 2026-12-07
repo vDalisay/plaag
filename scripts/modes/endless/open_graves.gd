@@ -16,7 +16,7 @@ var opened := 0
 func _init(owner: Node) -> void:
 	arms = owner
 	if arms.figures:
-		arms.figures.add_pool("grave", Meshes.grave(arms.figures), CAP)
+		arms.figures.add_pool("grave", Meshes.cached("grave", func() -> ArrayMesh: return Meshes.grave(arms.figures)), CAP)
 
 
 ## Where people stand thickest within `span`, off the graves already open.
