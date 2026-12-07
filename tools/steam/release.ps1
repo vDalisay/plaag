@@ -9,6 +9,7 @@ Builds Plaag for Windows and uploads it to Steam with SteamPipe (App 5805230, de
   ./tools/steam/release.ps1 -NoSetLive         # upload without setting it live anywhere (the app's first build)
   ./tools/steam/release.ps1 -Live              # asks first; uploads to the beta branch, then you set it live on default by hand
 docs/guidance/steam-release.md explains the branches, the version numbers and the steps done by hand.
+Needs PowerShell 7: from Windows PowerShell 5.1 run  pwsh -NoProfile -File ./tools/steam/release.ps1 <switches>
 The build is always cut from a commit (HEAD unless -Commit is given), never from uncommitted files.
 steamcmd and its login token stay in -SteamRoot, outside the repository; nothing here stores a password.
 #>
@@ -62,7 +63,7 @@ if ($Setup) {
     # steamcmd fetches the rest of itself from Valve on its first start.
     & $steamcmd +quit
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 7) { throw "steamcmd's first start failed (exit $LASTEXITCODE)." }
-    Write-Host "steamcmd is ready in $SteamRoot. Next, in your own terminal: ./tools/steam/release.ps1 -Login"
+    Write-Host "steamcmd is ready in $SteamRoot. Next, in your own terminal: pwsh -NoProfile -File ./tools/steam/release.ps1 -Login"
     return
 }
 if ($Login) {

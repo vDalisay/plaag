@@ -24,9 +24,11 @@ steamcmd lives outside the repository, in `%LOCALAPPDATA%\Plaag\steamcmd` (`-Ste
 
 ## Once per machine
 
+The script needs PowerShell 7 (`pwsh`), like the test runner; Windows PowerShell 5.1, the default terminal on Windows, refuses it. From a 5.1 prompt, run it as `pwsh -NoProfile -File ./tools/steam/release.ps1 <switches>`.
+
 1. The Steamworks SDK sits at `C:/Users/Home/Desktop/steamworks/sdk` (`-Sdk` or `STEAMWORKS_SDK` for another place), and the Godot 4.6.3 export templates are installed.
 2. `./tools/steam/release.ps1 -Setup` copies `steamcmd.exe` out of the SDK's ContentBuilder and lets it fetch the rest of itself from Valve.
-3. In your own terminal, `./tools/steam/release.ps1 -Login`. It asks for the Steam account name, then steamcmd asks for the password and the Steam Guard code. You type them; nothing stores them. Steam keeps a login token in the steamcmd folder and later runs use it without asking. Logging in again with the password issues a new Steam Guard prompt. Agents never run `-Login` and never type a password.
+3. In your own terminal, `pwsh -NoProfile -File ./tools/steam/release.ps1 -Login`. It asks for the Steam account name, then steamcmd asks for the password and the Steam Guard code. You type them; nothing stores them. Steam keeps a login token in the steamcmd folder and later runs use it without asking. Logging in again with the password issues a new Steam Guard prompt. Agents never run `-Login` and never type a password.
 
 The account needs Steamworks rights to edit app metadata and publish changes for the app. A separate build account with only those rights is safer than the owner's account.
 
