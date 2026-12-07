@@ -40,6 +40,8 @@ void Rats::grow(int new_cap) {
 	hp.resize(cap);
 	hurt_t.resize(cap);
 	is_pup.resize(cap);
+	breed.resize(cap);
+	dart_t.resize(cap);
 	state.resize(cap);
 	raiding.resize(cap);
 	escaping.resize(cap);
@@ -103,6 +105,8 @@ void Rats::copy(int from, int to) {
 	hp[to] = hp[from];
 	hurt_t[to] = hurt_t[from];
 	is_pup[to] = is_pup[from];
+	breed[to] = breed[from];
+	dart_t[to] = dart_t[from];
 	state[to] = state[from];
 	raiding[to] = raiding[from];
 	escaping[to] = escaping[from];
@@ -123,6 +127,7 @@ void SpatialHash::build_storage(float x, float z, float w, float h) {
 void Events::clear() {
 	bite_folk.clear();
 	bite_rats.clear();
+	bite_breed.clear();
 	bite_at.clear();
 	bite_dir.clear();
 	house_bites.clear();
@@ -134,6 +139,7 @@ void Events::clear() {
 	dead_rats.clear();
 	deaths.clear();
 	death_was_pup.clear();
+	death_breed.clear();
 	counts_changed = false;
 }
 
@@ -157,13 +163,26 @@ void SimCore::grow(int new_cap) {
 	sep_z.resize(new_cap);
 	nb_vx.resize(new_cap);
 	nb_vz.resize(new_cap);
-	adult_buf.resize((size_t)new_cap * STRIDE, 0.0f);
-	pup_buf.resize((size_t)new_cap * STRIDE, 0.0f);
-	// Colour alpha is always 1: set once here, never per frame.
-	for (int k = old_cap; k < new_cap; k++) {
-		adult_buf[(size_t)k * STRIDE + 15] = 1.0f;
-		pup_buf[(size_t)k * STRIDE + 15] = 1.0f;
+	for (std::vector<float> &b : buf) {
+		b.resize((size_t)new_cap * STRIDE, 0.0f);
+		// Colour alpha is always 1: set once here, never per frame.
+		for (int k = old_cap; k < new_cap; k++) {
+			b[(size_t)k * STRIDE + 15] = 1.0f;
+		}
 	}
+}
+
+uint8_t SimCore::roll_breed() {
+	if (params.breed_cumulative[PLAIN] >= 1.0f) {
+		return PLAIN; // no Breed taken: no roll, so the stream of draws is as before
+	}
+	const float u = rng.randf();
+	for (int b = 0; b < BREEDS - 1; b++) {
+		if (u < params.breed_cumulative[b]) {
+			return (uint8_t)b;
+		}
+	}
+	return (uint8_t)(BREEDS - 1);
 }
 
 int SimCore::house_slot(int64_t handle, bool add) {

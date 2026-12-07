@@ -39,6 +39,49 @@ func _swarm_looks() -> Array:
 			mat = mat.next_pass as ShaderMaterial
 	return looks
 
+## The Breeds start in the plain Adults' look and are dressed in their own when
+## first born (dress_breed()): their cut is baked then, while the picker holds
+## the page, not at the start of every Run.
+func _breed_looks() -> Array:
+	if DisplayServer.get_name() == "headless":
+		return []
+	var out := []
+	for k in 4:
+		out.append(_adult_mmi.multimesh.mesh)
+		out.append(_adult_mmi.material_override)
+	return out
+
+
+## Each Breed's own cut, baked once and put on its batch (1..4; colony_cut.gd).
+func dress_breed(breed: int) -> void:
+	if breed < 1 or breed > _breed_mmis.size():
+		return
+	var mmi := _breed_mmis[breed - 1]
+	if mmi.has_meta(&"dressed"):
+		return
+	mmi.set_meta(&"dressed", true)
+	var kind: Dictionary = ColonyCut.BREEDS[breed]
+	var baked := ColonyCut.bake(kind)
+	mmi.multimesh.mesh = baked[0]
+	var mat := ColonyCut.ink(baked[1] as Texture2D, kind)
+	var pass_mat := mat
+	while pass_mat != null:
+		_lay_bodies(pass_mat)
+		pass_mat.set_shader_parameter("ground_throws", (_adult_mmi.material_override as ShaderMaterial).get_shader_parameter("ground_throws"))
+		pass_mat.set_shader_parameter("rage", (_adult_mmi.material_override as ShaderMaterial).get_shader_parameter("rage"))
+		pass_mat = pass_mat.next_pass as ShaderMaterial
+	mmi.material_override = mat
+
+
+## The births' shares from each Breed's Perk stacks (breeds.gd), dressing every
+## Breed that is born from now on.
+func set_breed_shares(shares: PackedFloat32Array) -> void:
+	for b in range(1, shares.size()):
+		if shares[b] > 0.0:
+			dress_breed(b)
+	sim.configure({"breed_shares": shares})
+
+
 func street_defaults() -> void:
 	rat_health = 2.0
 	pup_health = 1.0
@@ -65,11 +108,14 @@ func _sync_params() -> void:
 func print_rage(drawing: float) -> void:
 	if _adult_mmi == null:
 		return
-	var mat := _adult_mmi.material_override as ShaderMaterial
-	while mat != null:
-		if mat.shader == ColonyCut.BODY or mat.shader == ColonyCut.EDGE:
-			mat.set_shader_parameter("rage", drawing)
-		mat = mat.next_pass as ShaderMaterial
+	var adults: Array[MultiMeshInstance3D] = [_adult_mmi]
+	adults.append_array(_breed_mmis)
+	for mmi in adults:
+		var mat := mmi.material_override as ShaderMaterial
+		while mat != null:
+			if mat.shader == ColonyCut.BODY or mat.shader == ColonyCut.EDGE:
+				mat.set_shader_parameter("rage", drawing)
+			mat = mat.next_pass as ShaderMaterial
 
 func _send_corpses() -> void:
 	# The Lead Rat finds its own food. Only send the street's meals across the

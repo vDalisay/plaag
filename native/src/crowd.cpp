@@ -25,12 +25,13 @@ void crowd_pass(SimCore &c, float delta) {
 	const float pool_space = std::min(HASH_CELL / std::max(t.spacing, 0.01f), std::sqrt(std::max(1.0f, t.pool_spacing)));
 	c.space.resize(r.count);
 	for (int i = 0; i < r.count; i++) {
-		float sp = t.spacing * (r.is_pup[i] != 0 ? PUP_SPACE : 1.0f);
+		float sp = t.spacing * (r.is_pup[i] != 0 ? PUP_SPACE : c.params.breed[r.breed[i]].space);
 		const int k = r.rank[i];
 		if (!c.surging && k >= 0 && k < planned && pl.mode[k] == PLAN_POOL) {
 			sp *= pool_space;
 		}
-		c.space[i] = sp;
+		// A big Breed takes more room, but never more than a hash cell holds.
+		c.space[i] = std::fmin(sp, HASH_CELL);
 	}
 	for (int i = 0; i < r.count; i++) {
 		c.sep_x[i] = 0.0f;

@@ -29,6 +29,8 @@ var sample_kills := []
 ## Each minute: [Crowd mean, hostile mean, heads sent, Elites, Archer companies,
 ## people who left, Vigilance, credits earned, purse, chest, Finds laid so far].
 var town_by_minute := []
+## Each minute: the living rats of each Breed, plain first (breeds.gd).
+var breed_by_minute := []
 var _town_sum := Vector3.ZERO
 var captures := {}
 var capture_mode := false
@@ -327,6 +329,11 @@ func _ready() -> void:
 		limit = 960.0
 	if args.has("--perf"):
 		limit = 8
+	# Dev: --breeds=bloater:7,runner:3 holds those Breeds' stacks from the start,
+	# before --perf-adults raises its rats, whatever is picked later.
+	for a in args:
+		if a.begins_with("--breeds="):
+			game.effects.breeds.force(a.trim_prefix("--breeds="))
 	for a in args:
 		if a.begins_with("--church="):
 			church_queue = Array(a.trim_prefix("--church=").split(","))
@@ -852,6 +859,7 @@ func _process(delta: float) -> void:
 			roundi(game.vigil.bank) if game.vigil else 0, roundi(game.vigil.chest) if game.vigil else 0,
 			int(game.finds.summary()["dropped"]) if game.finds else 0])
 		_town_sum = Vector3.ZERO
+		breed_by_minute.append(Array(game.effects.breeds.counts()))
 		fps_by_minute.append(snappedf(minute_frames * 1000.0 / maxf(1.0, minute_ms), 0.1))
 		minute_frames = 0
 		minute_ms = 0.0
@@ -1442,8 +1450,10 @@ func finish() -> void:
 		"p95_ms": frames[floori((frames.size() - 1) * 0.95)] if frames.size() else 0,
 		"p99_ms": frames[floori((frames.size() - 1) * 0.99)] if frames.size() else 0,
 	}
+	sample.merge(game.effects.breeds.sample())
+	sample["breed_by_minute"] = breed_by_minute
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
-	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
+	var next :=int(get_tree().get_meta("endless_pair_index", 0)) + 1
 	if next < pair_runs:
 		get_tree().set_meta("endless_pair_index", next)
 		get_tree().paused = false
