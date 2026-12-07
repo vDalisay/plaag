@@ -26,6 +26,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 
 const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const Wings := preload("res://scripts/modes/endless/church/wings.gd")
+const Shield := preload("res://scripts/modes/endless/church/shield.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const REACH := 110.0            # every blow runs this far: past the page's edges
 const HOLE := 5.5               # close in under it nothing of its own burns
@@ -58,10 +59,11 @@ const PLANS := [
 	["wheel", "eyes", "fan", "judge", "eyeline", "cross"],
 	["field", "fan2", "star", "sweep2", "wheel_eyes", "eyeline"],
 ]
-## What each blow takes off the Lead Rat when it is in it: a Lead Rat that stands in
-## them dies; one that leads its Colony out takes a few.
-const WOUND := {"judge": 1.6}
-const WOUND_REST := 1.2
+## What each blow takes off a bare Lead Rat, as a share of his greatest health (he grows
+## in the fight by eating its pilgrims, so a flat wound would come to nothing). A packed
+## Colony takes the blow in rats instead; a bare Lead Rat dies in a few.
+const WOUND := {"judge": 0.3}
+const WOUND_REST := 0.2
 ## A blow takes every rat that stands in it when it strikes, tested against where each
 ## one is: a Colony led out of it loses nothing. This is only the ceiling, the most of
 ## the Colony one blow can take (a share of it when the blow fell), for the worst case:
@@ -202,7 +204,7 @@ func begin() -> void:
 	else:
 		blaze = light.open(Light.ROUND, position, Vector3.RIGHT, Vector2(0.6, 0))
 		blaze.burn()
-	rec = {"came": _now(), "sealed": -1.0, "fell": -1.0, "fight": -1.0, "phases": [], "lulls": [], "costs": {}, "lead_hits": 0, "colony_at_seal": 0, "colony_at_fall": 0, "taken": 0, "shades": [], "naive": naive}
+	rec = {"came": _now(), "sealed": -1.0, "fell": -1.0, "fight": -1.0, "phases": [], "lulls": [], "costs": {}, "lead_hits": 0, "shield_blows": 0, "shield_rats": 0, "wounds_through": 0.0, "colony_at_seal": 0, "colony_at_fall": 0, "taken": 0, "shades": [], "naive": naive}
 	church.set_meta(&"archangel", rec)
 
 
@@ -544,15 +546,22 @@ func _blow(name: String, kind: String, warn: float, burn: float) -> Blow:
 
 
 func _wound(b: Blow) -> float:
-	return float(WOUND.get(b.name, WOUND_REST))
+	return float(WOUND.get(b.name, WOUND_REST)) * maxf(1.0, float(lead.max_health))
 
 
 ## Like sear(): every rat in it, but never more of the Colony than the blow's ceiling.
 func _burn(b: Blow, inside: Callable, rest := 0.9) -> int:
 	if _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
-		_lead_rest = rest
-		lead.hit(_wound(b), global_position, "Church light")
-		rec.lead_hits = int(rec.lead_hits) + 1
+		var hit_res: Dictionary = Shield.strike_lead(self, _wound(b), global_position, "Church light")
+		if bool(hit_res["hit"]):
+			_lead_rest = rest
+			rec.lead_hits = int(rec.lead_hits) + 1
+			if bool(hit_res["shielded"]):
+				rec.shield_blows = int(rec.shield_blows) + 1
+				rec.shield_rats = int(rec.shield_rats) + int(hit_res["spent"])
+			var got_through: float = float(hit_res["wound"])
+			if got_through > 0.0:
+				rec.wounds_through = snappedf(float(rec.wounds_through) + got_through, 0.01)
 	if colony.sim == null:
 		return 0
 	var most := maxi(3, roundi(float(CEILING.get(b.name, CEILING_REST)) * maxf(b.before, colony_size()))) - b.taken
