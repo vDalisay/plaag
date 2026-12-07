@@ -19,7 +19,9 @@ extends RefCounted
 ## All of it inside one ink mass with a thin bone rim, so that it reads on the black.
 ##
 ## cut() makes the SVG of one drawing; poses() is the throw, one drawing a twelfth
-## of a second from the blow. Printed on a worker (plates.gd).
+## of a second from the blow. Printed on a worker (plates.gd). The landing knocks the
+## stone out (death_plate.gd throws it): from the landing on, the setting is empty,
+## an ink hollow with a bone chip at its lip.
 
 const GOLD := "#e0a92c"         # chain_marks.gd YELLOW: the crown's alone
 const INK := "#191512"
@@ -46,14 +48,16 @@ const CATCH := 0.955
 ## Where the light turns to shadow on the outside: gold above it, ink below.
 const TURN := 0.20
 
-## The throw: three drawings on the head, LAUNCH, then AIR drawings in the air, then
-## the ground. On the ground: [theta, phi, psi, dx, lift, hit] (dx and lift of the
-## page's height; hit 2 the landing, 1 the second fall).
-const LAUNCH := 3
-const AIR := 18
+## The throw: LAUNCH drawings on the head (the blow), then AIR drawings in the air,
+## turning over once as it comes at us, then the ground. On the ground: [theta, phi,
+## psi, dx, lift, hit] (dx and lift of the page's height; hit 2 the landing, 1 the
+## second fall).
+const LAUNCH := 2
+const AIR := 6
+const TURNS := 1.0
 const STREET := 21.0 / 720.0    # chain_marks.gd CROWN_LEAST
-const PEAK := 0.80
-const LANDED := 0.36
+const PEAK := 0.50
+const LANDED := 0.34
 ## It lands tipped towards us, then bounces and rocks round to stand nearly face
 ## on, turned a little so that all four points stand clear against the black and
 ## the front point's lozenge and the stone look at us, leaning onto its side.
@@ -71,19 +75,15 @@ const GROUND := [
 	[0.06, 0.32, -0.17, 0.052, 0.000, 0],
 	[0.07, 0.32, -0.15, 0.052, 0.000, 0],
 ]
-## Drawings after the throw at which the stone at rest catches the light.
-const STONE_GLINT := [3, 4]
-
-
 ## Every drawing of the death, from the blow: {theta, phi, psi, wide, fly, dx,
-## lift, hit, star, cut}. fly < 0 on the head, 0..1 along the throw, 2 on the
-## ground; star 1 lets the drawing catch the light, 2 strikes it from the stone;
+## lift, hit, star, empty, cut}. fly < 0 on the head, 0..1 along the throw, 2 on
+## the ground; star 1 lets the drawing catch the light; empty once the stone is out;
 ## cut is the index of the drawing in cuts() it uses.
 static func poses(count: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var turn := float(GROUND[0][0]) + TAU * 2.0
+	var turn := float(GROUND[0][0]) + TAU * TURNS
 	for n in count:
-		var p := {"theta": 0.0, "phi": 0.0, "psi": 0.0, "wide": STREET, "fly": -1.0, "dx": 0.0, "lift": 0.0, "hit": 0, "star": 0}
+		var p := {"theta": 0.0, "phi": 0.0, "psi": 0.0, "wide": STREET, "fly": -1.0, "dx": 0.0, "lift": 0.0, "hit": 0, "star": 0, "empty": false}
 		if n >= LAUNCH and n < LAUNCH + AIR:
 			var s := (n - LAUNCH + 0.5) / AIR
 			p.fly = s + 0.06 * sin(TAU * s)
@@ -105,14 +105,12 @@ static func poses(count: int) -> Array[Dictionary]:
 			p.hit = row[5]
 			p.fly = 2.0
 			p.wide = LANDED * (1.05 if int(row[5]) == 2 else 1.0)
-			var rest: int = n - LAUNCH - AIR - GROUND.size()
-			if rest in STONE_GLINT:
-				p.star = 2 + rest - int(STONE_GLINT[0])
+			p.empty = true
 		out.append(p)
 	# The same drawing at the same size is cut once.
 	var seen := {}
 	for p: Dictionary in out:
-		var key := "%.3f %.3f %.3f %.4f %d" % [p.theta, p.phi, p.psi, p.wide, p.star]
+		var key := "%.3f %.3f %.3f %.4f %d %d" % [p.theta, p.phi, p.psi, p.wide, p.star, int(p.empty)]
 		if not seen.has(key):
 			seen[key] = seen.size()
 		p.cut = seen[key]
@@ -227,8 +225,9 @@ static func _hash(i: float, j: float) -> float:
 
 # ------------------------------------------------------------------ one drawing
 ## One drawing: {svg, origin (the crown's middle in the image, units), size
-## (units), bottom (units below the middle its lowest point lies), caught}. px is
-## how many pixels a unit is printed at.
+## (units), bottom (units below the middle its lowest point lies), caught, stone
+## (where the stone sits from the middle, units)}. px is how many pixels a unit is
+## printed at.
 ##
 ## Printed in this order: the bone rim and the ink mass of the whole strip; gold
 ## lines on the inside where it is lit; the gold of every face turned to us (one
@@ -312,7 +311,7 @@ static func cut(view: Dictionary, px: float, shown := 0.0) -> Dictionary:
 	_lips(columns, marks)
 	_engrave(profile, marks, 1.0)
 	_edges(marks, b, light)
-	_jewels(marks)
+	_jewels(marks, bool(view.get("empty", false)))
 	if caught:
 		# The light runs along the band.
 		var a := bright_at.x
@@ -329,13 +328,9 @@ static func cut(view: Dictionary, px: float, shown := 0.0) -> Dictionary:
 	_flat(marks, b, 1.0, layers)
 
 	var stars: Array[PackedVector2Array] = []
-	var star := int(view.get("star", 0))
 	if caught:
 		var v := b * _at(bright_at.x, BAND - 0.1)
 		stars = _star(Vector2(v.x, -v.y), 0.62, float(view.theta) * 3.1)
-	elif star >= 2:
-		var v := b * _at(0.02, 0.225)
-		stars = _star(Vector2(v.x, -v.y), 0.44 if star == 2 else 0.26, 0.4 + star)
 	for ray in stars:
 		for c in ray:
 			lo = lo.min(c)
@@ -348,7 +343,8 @@ static func cut(view: Dictionary, px: float, shown := 0.0) -> Dictionary:
 	var span := hi - lo
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%.4f" height="%.4f" viewBox="%.4f %.4f %.4f %.4f">%s</svg>' % [
 		span.x, span.y, lo.x, lo.y, span.x, span.y, "".join(layers)]
-	return {"svg": svg, "origin": -lo, "size": span, "bottom": bottom + edge, "caught": caught}
+	var set_at := b * _at(0.02, 0.225)
+	return {"svg": svg, "origin": -lo, "size": span, "bottom": bottom + edge, "caught": caught, "stone": Vector2(set_at.x, -set_at.y)}
 
 
 ## Prints marks made on the strip (azimuth, height) flat, those whose middle faces
@@ -587,11 +583,15 @@ static func _edges(marks: Array, b: Basis, light: Vector3) -> void:
 		marks.append([outer, BONE])
 
 
-## The stone in its setting, the lozenge in the front point, studs, the seam.
-static func _jewels(marks: Array) -> void:
+## The stone in its setting (or, `empty`, the hollow it left and a bone chip
+## broken from its lip), the lozenge in the front point, studs, the seam.
+static func _jewels(marks: Array, empty := false) -> void:
 	marks.append([PackedVector2Array([Vector2(0.02, 0.385), Vector2(0.19, 0.225), Vector2(0.02, 0.06), Vector2(-0.16, 0.235)]), INK])
-	marks.append([PackedVector2Array([Vector2(0.02, 0.35), Vector2(0.15, 0.225), Vector2(0.025, 0.095), Vector2(-0.12, 0.232)]), RED])
-	marks.append([PackedVector2Array([Vector2(-0.085, 0.235), Vector2(0.01, 0.325), Vector2(-0.03, 0.245)]), BONE])
+	if empty:
+		marks.append([PackedVector2Array([Vector2(0.05, 0.345), Vector2(0.135, 0.262), Vector2(0.085, 0.29)]), BONE])
+	else:
+		marks.append([PackedVector2Array([Vector2(0.02, 0.35), Vector2(0.15, 0.225), Vector2(0.025, 0.095), Vector2(-0.12, 0.232)]), RED])
+		marks.append([PackedVector2Array([Vector2(-0.085, 0.235), Vector2(0.01, 0.325), Vector2(-0.03, 0.245)]), BONE])
 	marks.append([PackedVector2Array([Vector2(0.03, 1.12), Vector2(0.085, 0.95), Vector2(0.03, 0.80), Vector2(-0.03, 0.97)]), INK])
 	for s: Array in STUDS:
 		var a: float = s[0]
