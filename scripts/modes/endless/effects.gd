@@ -69,6 +69,20 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	lead.armour = Nest.boost("armour")
 	lead.miasma_might = might
 	lead.miasma_widen = widen
+	# Head start and Running Feed from the Nest: neutral at rank 0.
+	apply_nest_start()
+
+
+## Applies the Nest's Starting Brood, Early Hand and Running Feed (neutral at rank 0).
+func apply_nest_start() -> void:
+	var extra_adults := int(Nest.boost("start_rats"))
+	if extra_adults > 0:
+		colony.start_adults += extra_adults
+	var early_hand := Nest.boost("first_hand")
+	if early_hand > 0.0:
+		round_node.next_hand = maxf(5.0, float(round_node.FIRST_HAND) - early_hand)
+	if Nest.rank("running_feed") > 0:
+		lead.feed_on_touch = true
 
 func deepen_miasma(stack: int) -> void:
 	if stack > 1:

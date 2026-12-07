@@ -31,6 +31,11 @@ func _process(delta: float) -> void:
 			"magnet": game.motes.magnet, "curse": game.crowd.curse if game.director.old_clocks else game.director.pace, "blight_gain": game.blight_gain(),
 			"luck": game.Nest.boost("luck"), "greed": game.Nest.boost("greed"),
 			"rerolls": game.rerolls, "skips": game.skips, "banishes": game.banishes,
+			"wide_hand": int(game.Nest.boost("wide_hand")), "lock": game.Nest.rank("lock"),
+			"lean": game.Nest.chosen_lean(), "first_hand_at": game.next_hand,
+			"rage_start": game.rage.level, "rage_fill": game.rage.fill_mult(),
+			"rage_burn": game.rage.burn_mult(), "rage_auto": game.rage.auto_fire_enabled(),
+			"running_feed": lead.feed_on_touch, "fetch": game.Nest.boost("fetch"),
 			"start_adults": game._colony.start_adults, "perks_held": game.stacks.keys(),
 		}
 	var moves: RefCounted = game.rites.movement

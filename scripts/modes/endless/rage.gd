@@ -15,6 +15,7 @@ signal rage_ended
 
 const TUNING := preload("res://data/endless/rage.tres")
 const Music := preload("res://scripts/modes/endless/bosses/music.gd")
+const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 ## The strike: drawings (twelve a second) in which the Adults print exchanged.
 const STRIKE_DRAWINGS := 2
 ## The burn's pipe at a full meter and at an empty one, in dB.
@@ -64,7 +65,7 @@ func _ready() -> void:
 ## `owner_round`: the Endless Round (its director, prey, _colony and _rat).
 func setup(owner_round: Node) -> void:
 	game = owner_round
-	level = clampf(float(tuning.get("start_fill")), 0.0, 1.0)
+	level = start_fill()
 	peak = level
 	_kills = _kill_count()
 	_bites = _bite_count()
@@ -138,6 +139,24 @@ func min_fire() -> float:
 	return float(tuning.get("min_fire"))
 
 
+## Effective Rage tuning with the Nest's Starting / Quick / Long / Auto-Rage;
+## at rank 0 each matches `tuning` unchanged.
+func start_fill() -> float:
+	return clampf(float(tuning.get("start_fill")) + Nest.boost("rage_start"), 0.0, 1.0)
+
+
+func fill_mult() -> float:
+	return float(tuning.get("fill_mult")) * (1.0 + Nest.boost("rage_fill"))
+
+
+func burn_mult() -> float:
+	return maxf(0.1, float(tuning.get("burn_mult")) * (1.0 - Nest.boost("rage_burn")))
+
+
+func auto_fire_enabled() -> bool:
+	return bool(tuning.get("auto_fire")) or Nest.rank("rage_auto") > 0
+
+
 ## Starts Rage if the meter holds enough; true when it did.
 func fire() -> bool:
 	if active or level < min_fire() - 0.0001 or game == null or _ended():
@@ -189,15 +208,15 @@ func _process(delta: float) -> void:
 	bites_seen += new_bites
 	if active:
 		seconds += delta
-		level -= float(tuning.get("burn_per_second")) * float(tuning.get("burn_mult")) * delta
+		level -= float(tuning.get("burn_per_second")) * burn_mult() * delta
 		_burn_voice.volume_db = lerpf(BURN_SOFT, BURN_LOUD, clampf(level, 0.0, 1.0))
 		if level <= 0.0:
 			_end()
 	else:
-		var fill_mult := float(tuning.get("fill_mult"))
-		var gained := (new_kills * float(tuning.get("fill_per_kill")) + new_bites * float(tuning.get("fill_per_bite"))) * fill_mult
+		var fill_scale := fill_mult()
+		var gained := (new_kills * float(tuning.get("fill_per_kill")) + new_bites * float(tuning.get("fill_per_bite"))) * fill_scale
 		pending = minf(pending + gained, maxf(0.0, 1.0 - level))
-		var flow := minf(pending, float(tuning.get("fill_cap_per_second")) * fill_mult * delta)
+		var flow := minf(pending, float(tuning.get("fill_cap_per_second")) * fill_scale * delta)
 		var was_full := level >= 1.0
 		level = minf(1.0, level + flow)
 		pending -= flow
@@ -214,7 +233,7 @@ func _process(delta: float) -> void:
 			fire()
 		elif pressed:
 			fire()
-		elif bool(tuning.get("auto_fire")) and level >= 1.0:
+		elif auto_fire_enabled() and level >= 1.0:
 			fire()
 	_refresh()
 

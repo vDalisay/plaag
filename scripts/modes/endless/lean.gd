@@ -4,6 +4,8 @@ extends RefCounted
 ## neither. What the player takes in the street (a Landmark, an Altar, a Trophy)
 ## pulls its family a little further for the rest of the run.
 
+const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+
 const LIKED := Vector2(1.5, 1.8)
 const SPARED := Vector2(0.4, 0.7)
 const LEAST := 0.4
@@ -43,6 +45,20 @@ func roll(catalog: Dictionary, town_seed: int) -> void:
 		rolled[family] = dice.randf_range(LIKED.x, LIKED.y)
 	if spared != "":
 		rolled[spared] = dice.randf_range(SPARED.x, SPARED.y)
+	# The Nest's Starting Lean: pulls the chosen Archetype into the favoured pair
+	# and raises its starting weight; does nothing at rank 0.
+	var chosen := Nest.chosen_lean()
+	if chosen != "" and families.has(chosen):
+		if spared == chosen:
+			rolled.erase(spared)
+			spared = ""
+		if liked.has(chosen):
+			liked.erase(chosen)
+		elif liked.size() >= 2:
+			var dropped: String = liked.pop_back()
+			rolled.erase(dropped)
+		liked.insert(0, chosen)
+		rolled[chosen] = clampf(LIKED.y + Nest.boost("lean"), LIKED.x, MOST)
 
 
 func of(family: String) -> float:

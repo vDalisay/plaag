@@ -30,6 +30,7 @@ const Y_CHAMBER := 284.0
 const Y_NAME := 322.0
 const Y_LINE := 356.0
 const LINE_H := 23.0
+const Y_LEAN := 552.0
 const Y_PLAY := 606.0
 const Y_BACK := 656.0
 const SIZE := 30
@@ -78,8 +79,10 @@ func _ready() -> void:
 	add_child(_room_buttons)
 	for id: String in Nest.UPGRADES:
 		_buttons[id] = _button(id, _room_buttons)
+	_buttons["lean_pick"] = _button("lean_pick", self)
 	_buttons["play"] = _button("play", self)
 	_buttons["back"] = _button("back", self)
+	_update_lean_label()
 	_lay_out()
 	if Nest.last_bought != "" and Cuts.NODES.has(Nest.last_bought) and Nest.rank(Nest.last_bought) > 0:
 		page.center_on_chamber(Nest.last_bought, true)
@@ -147,6 +150,17 @@ func tree_to_control(tree_pt: Vector2) -> Vector2:
 	return Vector2(p.x * k + page.position.x, p.y * k)
 
 
+func _lean_open() -> bool:
+	return Nest.rank("lean") > 0
+
+
+func _update_lean_label() -> void:
+	if not _buttons.has("lean_pick"):
+		return
+	var pick := Nest.chosen_lean()
+	(_buttons["lean_pick"] as Button).accessibility_name = "Lean: %s" % (pick if pick != "" else "None")
+
+
 func _lay_out() -> void:
 	var k := _page_scale()
 	page.scale = Vector2(k, k)
@@ -155,6 +169,17 @@ func _lay_out() -> void:
 	_room_buttons.position = Vector2(page.fx0 * k + page.position.x, 0.0)
 	_room_buttons.size = Vector2(page.room_w * k, size.y)
 	var centres := {}
+	var lean_on := _lean_open()
+	var lb: Button = _buttons["lean_pick"]
+	var lr := Rect2(Vector2(page.wx - 40.0, Y_LEAN - 32.0), Vector2(260.0, 42.0))
+	lb.position = Vector2(lr.position.x * k + page.position.x, lr.position.y * k)
+	lb.size = lr.size * k
+	lb.visible = lean_on
+	lb.disabled = not lean_on
+	lb.focus_mode = Control.FOCUS_ALL if lean_on else Control.FOCUS_NONE
+	lb.mouse_filter = Control.MOUSE_FILTER_STOP if lean_on else Control.MOUSE_FILTER_IGNORE
+	if lean_on:
+		centres["lean_pick"] = lr.get_center()
 	for key: String in ["play", "back"]:
 		var r := Rect2(Vector2(page.wx - 40.0, (Y_PLAY if key == "play" else Y_BACK) - 36.0), Vector2(260.0, 50.0))
 		var b: Button = _buttons[key]
@@ -191,14 +216,14 @@ func _sync_buttons() -> void:
 ## Each way from each entry: the nearest one that lies that way.
 func _neighbours(centres: Dictionary) -> void:
 	var ways := {"top": Vector2.UP, "bottom": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
-	for key: String in _buttons:
+	for key: String in centres:
 		var b: Button = _buttons[key]
 		var c: Vector2 = centres[key]
 		for side: String in ways:
 			var dir: Vector2 = ways[side]
 			var best := ""
 			var score := INF
-			for other: String in _buttons:
+			for other: String in centres:
 				if other == key:
 					continue
 				var d: Vector2 = centres[other] - c
@@ -256,9 +281,9 @@ func _clear_focus() -> void:
 func _focus_hovered(pos: Vector2) -> void:
 	if leaving or _dragging:
 		return
-	for key: String in ["play", "back"]:
+	for key: String in ["lean_pick", "play", "back"]:
 		var b: Button = _buttons[key]
-		if b.get_global_rect().has_point(pos):
+		if b.visible and not b.disabled and b.get_global_rect().has_point(pos):
 			if focus != key:
 				b.grab_focus()
 			return
@@ -283,6 +308,11 @@ func _choose(key: String) -> void:
 	if leaving:
 		return
 	match key:
+		"lean_pick":
+			if _lean_open():
+				Nest.cycle_lean(1)
+				_update_lean_label()
+				page.words.queue_redraw()
 		"play":
 			_play()
 		"back":
@@ -304,6 +334,9 @@ func buy(id: String) -> bool:
 		return false
 	page.wallet = Run.bones
 	page.bought(id, Nest.rank(id) - 1, price)
+	if id == "lean":
+		_update_lean_label()
+		_lay_out()
 	page.frame_purchase(id)
 	page.words.queue_redraw()
 	return true
@@ -470,16 +503,20 @@ func _draw_words() -> void:
 	_draw_play_back(w, font, x)
 
 
-## Play and Back, the claw at the one in focus.
+## Starting Lean (when bought), Play and Back, the claw at the one in focus.
 func _draw_play_back(w: Node2D, font: Font, x: float) -> void:
+	if _lean_open():
+		var pick := Nest.chosen_lean()
+		var label := "Lean: " + (pick if pick != "" else "—")
+		w.draw_string(font, Vector2(x, Y_LEAN), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuArt.BONE_COLOR if focus == "lean_pick" else MenuArt.GREY_COLOR)
 	for key in ["play", "back"]:
 		var yy := Y_PLAY if key == "play" else Y_BACK
 		w.draw_string(font, Vector2(x, yy), key.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, MenuArt.BONE_COLOR if focus == key else MenuArt.GREY_COLOR)
-	if focus == "play" or focus == "back":
+	if focus == "lean_pick" or focus == "play" or focus == "back":
 		var cuts := 1 if page.step - _claw_at < 1 and not page.reduced else 3
-		var cy := Y_PLAY if focus == "play" else Y_BACK
+		var cy := Y_LEAN if focus == "lean_pick" else (Y_PLAY if focus == "play" else Y_BACK)
 		for j in cuts:
-			var a := Vector2(x - 40.0 + j * 7.0, cy - 25.0 + j * 1.5)
+			var a := Vector2(x - 40.0 + j * 7.0, cy - (21.0 if focus == "lean_pick" else 25.0) + j * 1.5)
 			var b := a + Vector2(14.0, 19.0)
 			var n := (b - a).normalized().orthogonal() * (1.9 - j * 0.3)
 			w.draw_colored_polygon(PackedVector2Array([a - n * 0.3, a + n, b]), MenuArt.RED_COLOR)

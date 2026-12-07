@@ -83,6 +83,8 @@ var rerolls := 2
 var skips := 2
 ## Offered Perks the player may burn for the Run (the Nest's Banish).
 var banishes := 0
+## Offered Perk held into the next Blight hand (the Nest's Lock).
+var locked_perk := ""
 var distance := 0.0
 var last_position := Vector3.ZERO
 var explored := {}
@@ -224,6 +226,7 @@ func _ready() -> void:
 	picker.chosen.connect(_chosen.bind(true))
 	picker.rerolled.connect(_reroll)
 	picker.banished.connect(_banish)
+	picker.locked.connect(_lock)
 	_spawner.exterminator_arrived.connect(_hunt)
 	# The F9 dev menu, never in an exported release.
 	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
@@ -542,6 +545,11 @@ func deal() -> Array:
 	# Priority changes the order, never the rules for the hand as a whole.
 	for i in range(reserved.size() - 1, -1, -1):
 		options.push_front([1.0, reserved[i]])
+	# The Nest's Lock: keep the held Perk at the front of the next Blight hand.
+	if locked_perk != "" and (not perks.has(locked_perk) or burnt.has(locked_perk) or (perks[locked_perk].max_stacks > 0 and int(stacks.get(locked_perk, 0)) >= perks[locked_perk].max_stacks)):
+		locked_perk = ""
+	if not rare and locked_perk != "" and open_perk(perks[locked_perk]) and not (picker.visible and picker.taken.has(locked_perk)):
+		options.push_front([1.0, perks[locked_perk]])
 	var hand := []
 	# A banked hand is paid all at once, including cards kept through a reroll.
 	# Two individually legal halves must not bypass the opening protection.
@@ -554,7 +562,7 @@ func deal() -> Array:
 	var has_curse := false
 	for option in options:
 		var perk: PerkDef = option[1]
-		if hand.size() >= mini(CARDS, 3 + (int(effects.amount("choice")) if not rare else 0) + hand_picks - 1):
+		if hand.size() >= mini(CARDS, 3 + int(Nest.boost("wide_hand")) + (int(effects.amount("choice")) if not rare else 0) + hand_picks - 1):
 			break
 		if hand.has(perk) or (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
 			continue
@@ -574,7 +582,7 @@ func deal() -> Array:
 		var rares := shuffled(func(perk: PerkDef) -> bool:
 			return perk.rare and not perk.cursed and not hand.has(perk) and not (picker.visible and picker.taken.has(perk.id)))
 		for i in range(hand.size() - 1, -1, -1):
-			if not rares.is_empty() and not reserved.has(hand[i]):
+			if not rares.is_empty() and not reserved.has(hand[i]) and hand[i].id != locked_perk:
 				hand[i] = rares[0][1]
 				break
 	return hand
@@ -584,6 +592,8 @@ func _offer() -> void:
 	choice_after = director.elapsed + CHOICE_GAP
 	# Banish burns ordinary Perks only; a rite's own hand and the Movement hand keep theirs.
 	picker.burns = 0 if rites.owns(current_offer) else banishes
+	picker.can_lock = not rites.owns(current_offer) and rank_of("lock") > 0 and current_offer.begins_with("Blight")
+	picker.locked_id = locked_perk if picker.can_lock else ""
 	if rites.owns(current_offer):
 		rites.offer(current_offer, offer_about)
 		return
@@ -597,7 +607,16 @@ func _banish(id: String) -> void:
 		return
 	banishes -= 1
 	burnt[id] = true
+	if id == locked_perk:
+		locked_perk = ""
 	_offer()
+
+## Lock (the Nest's): holds one offered Perk into the next Blight hand.
+func _lock(id: String) -> void:
+	if id == "":
+		locked_perk = ""
+	elif rank_of("lock") > 0 and perks.has(id) and not burnt.has(id):
+		locked_perk = id
 
 func _reroll() -> void:
 	if rerolls > 0:
@@ -618,6 +637,8 @@ func _chosen(id: String, from_hand := false) -> void:
 		if from_hand and current_offer.begins_with("Blight") and crossroads.has(id):
 			pursuing = crossroads[id]
 			crossroads.clear()  # the first branch chosen in a banked hand
+		if id == locked_perk:
+			locked_perk = ""
 		grant_perk(id)
 
 func grant_trophy(id: String, from_boss := false) -> void:
