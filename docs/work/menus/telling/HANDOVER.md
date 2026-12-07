@@ -56,7 +56,7 @@ These are as before.
 
 ## Weight
 
-`scripts/ui/menus/story_cuts.gd` went from **3,486,624 bytes to 654,565** (81 % less). Flat fields are a few large polygons where the textured pass was thousands of gouges. `lean_cuts.gd` is unchanged at 137,311 bytes.
+`scripts/ui/menus/story_cuts.gd` went from **3,486,624 bytes to 655,200** (81 % less). Flat fields are a few large polygons where the textured pass was thousands of gouges. `lean_cuts.gd` is unchanged at 137,311 bytes.
 
 ## Files
 
