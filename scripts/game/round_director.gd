@@ -278,6 +278,7 @@ func register_townsperson(t: Node3D) -> void:
 		pestilence += 1
 		bones += PERSON_BONES
 		dead_count += 1
+		_toll_marks()
 	elif inf.is_infected():
 		pestilence += 1
 		infected_count += 1
@@ -352,6 +353,21 @@ func _on_exterminator_beaten(n: Node = null) -> void:
 	bounty += EXTERMINATOR_BONES
 	stats_changed.emit()
 	payout.emit("bones", EXTERMINATOR_BONES, _where(n as Node3D))
+	_earn("kneel")
+
+
+## The Telling's beats met by the Death Toll (Run.TOLL_CROWN, Run.TOLL_ROPE), marked
+## the moment the toll reaches them.
+func _toll_marks() -> void:
+	if dead_count == 100 or dead_count == 1000:
+		_earn("crown" if dead_count == 100 else "rope")
+
+
+## Marks a Telling beat as met in the Run (quietly; see Run.earn).
+func _earn(beat: String) -> void:
+	var run := get_node_or_null("/root/Run")
+	if run != null and run.has_method("earn"):
+		run.call("earn", beat)
 
 
 ## Debug (--results-test): ends the Round with `reason` as if it happened;
@@ -407,6 +423,7 @@ func _on_died(t: Node3D) -> void:
 	var gain := PERSON_BONES
 	bones += gain
 	dead_count += 1
+	_toll_marks()
 	infected_count = maxi(0, infected_count - 1)
 	stats_changed.emit()
 	payout.emit("bones", gain, _where(t))

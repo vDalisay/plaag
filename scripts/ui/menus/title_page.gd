@@ -37,10 +37,21 @@ const BELL_SWING := 11.0
 ## out over the belfry's sill, in ink.
 const BELL_TIE := Vector2(30.0, -3.0)
 const BELL_ROPE := 104.0
-## The Lead Rat, lean and crouched on the peak (lead.py lean_figure): his scale, and the
-## point of the figure set on the peak, under his belly (lead.py LEAN_FEET).
+## The Rat King, lean and crouched on the peak, cut as a woodcut figure with its eye
+## taken by the stone (lean_cuts.gd, docs/work/menus/telling/src/telling.py): his scale,
+## and the point of the figure set on the peak, under his belly (telling.py RAT_FEET).
 const LEAD_S := 1.38
 const LEAD_FEET := Vector2(74, 116)
+## His tail is a drawing of its own under him: lean_tail0 at rest; a flick
+## (TAIL_FLICK, one drawing each) every TAIL_EVERY drawings, and lashing while he hisses.
+const TAIL_FLICK := [1, 2, 3, 2, 1]
+const TAIL_LASH := [2, 3, 1, 3]
+const TAIL_EVERY := 70
+## He breathes in for BREATH drawings and out for as many; every GLANCE_EVERY drawings
+## he looks up past the words for GLANCE drawings.
+const BREATH := 11
+const GLANCE_EVERY := 132
+const GLANCE := 20
 ## The heap's drawings, in the atlas's order; each at the four dims.
 const HEAP := ["climb0", "climb1", "climb2", "climb3", "peer", "snarl", "glare", "eyes_half", "eyes_open"]
 const PEER := 4
@@ -54,8 +65,8 @@ const FRONT := [["snarl", -0.22, 706.0, 1.05, -8.0, 2], ["glare", 0.30, 712.0, 1
 ## The ridge: (fraction of the way, y) left of the peak and right of it.
 const LEFT := [[0.0, 676.0], [0.1, 660.0], [0.28, 632.0], [0.42, 600.0], [0.56, 558.0], [0.68, 514.0], [0.78, 476.0], [0.87, 448.0], [0.95, 430.0], [1.0, PEAK_Y]]
 const RIGHT := [[0.06, 425.0], [0.18, 437.0], [0.34, 452.0], [0.55, 468.0], [0.8, 486.0], [1.0, 496.0]]
-## The Lead Rat is one print a drawing (menus.py, lead.py): his head turned toward each
-## menu word in turn (lead_0 .. lead_3, at -6, -11, -16 and -21 degrees), each at rest,
+## The Rat King is one print a drawing (telling.py): his head turned toward each menu
+## word in turn (lean_0 .. lean_3, at -4, -9, -14 and -19 degrees), each at rest,
 ## breathing ("b") and hissing ("h").
 const LEAD_TURNS := 4
 ## A climber's shuffle forward and its rock, by drawing.
@@ -219,8 +230,10 @@ func _bake() -> void:
 	]
 	for k in LEAD_TURNS:
 		for sfx in ["", "b", "h"]:
-			var n := "lead_%d%s" % [k, sfx]
+			var n := "lean_%d%s" % [k, sfx]
 			jobs.append([n, n, ps * LEAD_S * 1.15, 0, true])
+	for k in 4:
+		jobs.append(["lean_tail%d" % k, "lean_tail%d" % k, ps * LEAD_S * 1.15, 0, true])
 	for n in ["crow_perch0", "crow_perch1", "crow_perch2"]:
 		jobs.append([n, n, ps * CROW_S * 1.4, 0, true])
 	for k in 4:
@@ -696,12 +709,22 @@ func _draw_lead() -> void:
 		return
 	var feet := Vector2(peak.x, peak.y + 4.0 + _heave(peak.x, 1.0))
 	var sfx := ""
-	if step < _hiss_until:
+	var hissing := step < _hiss_until
+	if hissing:
 		sfx = "h"
-	elif not reduced and (step / 7) % 2 == 1:
+	elif not reduced and (step / BREATH) % 2 == 1:
 		sfx = "b"
-	var lead := "lead_%d%s" % [_lead_turn, sfx]
-	var bb := MenuArt.box(lead)
+	var turn := _lead_turn
+	if not reduced and not hissing and step % GLANCE_EVERY < GLANCE and step > GLANCE_EVERY:
+		turn = mini(LEAD_TURNS - 1, _lead_turn + 2)
+	var tail := 0
+	if not reduced:
+		if hissing or scatter_step >= 0:
+			tail = TAIL_LASH[(step / 2) % TAIL_LASH.size()]
+		elif step % TAIL_EVERY < TAIL_FLICK.size():
+			tail = TAIL_FLICK[step % TAIL_EVERY]
 	_lead.draw_set_transform(feet, 0.0, Vector2(-LEAD_S, LEAD_S))
-	_lead.draw_texture_rect(_tex[lead], Rect2(bb.position - LEAD_FEET, bb.size), false)
+	for lead: String in ["lean_tail%d" % tail, "lean_%d%s" % [turn, sfx]]:
+		var bb := MenuArt.box(lead)
+		_lead.draw_texture_rect(_tex[lead], Rect2(bb.position - LEAD_FEET, bb.size), false)
 	_lead.draw_set_transform(Vector2.ZERO)
