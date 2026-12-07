@@ -503,9 +503,14 @@ func check_breeds() -> void:
 		return
 	lead.position = victim.position + Vector3(4, 0, 0)
 	await wait_seconds(0.4)
-	victim = _living_person_near(lead.position, 12.0)
+	# The street can empty while the Colony feeds: then a few come to market.
+	var called := []
+	victim = _breeds_victim(lead.position, called)
+	check(victim != null, "Breeds: someone by the Lead Rat")
 	if victim == null:
-		victim = _living_person() as Person
+		lead.position = was_at
+		lead.god_mode = was_god
+		return
 	var shot: float = victim.infection.value
 	var bursts: int = breeds.bursts
 	var hits: int = breeds.burst_hits
@@ -514,7 +519,7 @@ func check_breeds() -> void:
 	await wait_seconds(0.5)
 	check(breeds.bursts == bursts + 1 and breeds.burst_hits == hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
 		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %.1f to %.1f)" % [breeds.bursts - bursts, shot, victim.infection.value])
-	victim = _living_person_near(lead.position, 12.0)
+	victim = _breeds_victim(lead.position, called)
 	if victim != null:
 		var clouds: int = breeds.clouds
 		var cloud_hits: int = breeds.cloud_hits
@@ -523,23 +528,29 @@ func check_breeds() -> void:
 		await wait_seconds(1.2)
 		check(breeds.clouds == clouds + 1 and breeds.cloud_hits >= cloud_hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
 			"Breeds: a Plague-bearer's Bite leaves a cloud of Infection (%d ticks reached)" % (breeds.cloud_hits - cloud_hits))
-	victim = _living_person_near(lead.position, 12.0)
+	victim = _breeds_victim(lead.position, called)
 	if victim != null:
 		var knocks: int = breeds.knocks
 		await get_tree().physics_frame
 		colony.breed_bit.emit(Breeds.BRUTE, victim.get_instance_id(), victim.position, Vector3.FORWARD)
 		check(breeds.knocks > knocks and victim.state == Person.REEL, "Breeds: a Sewer Brute's Bite knocks people down")
 	await wait_seconds(1.6)
-	victim = _living_person_near(lead.position, 12.0)
+	victim = _breeds_victim(lead.position, called)
 	if victim != null and victim.state != Person.REEL:
 		var drags: int = breeds.drags
 		var was: Vector3 = victim.position
-		colony.breed_bit.emit(Breeds.RUNNER, victim.get_instance_id(), victim.position, Vector3.FORWARD)
+		# Bitten from the Lead Rat's side, where the street is open: dragged that way.
+		var way := Vector3(lead.position.x - was.x, 0.0, lead.position.z - was.z)
+		way = way.normalized() if way.length_squared() > 0.01 else Vector3.BACK
+		colony.breed_bit.emit(Breeds.RUNNER, victim.get_instance_id(), victim.position, -way)
+		# Thrown toward the Runner at once (what the crowd does with them after,
+		# among the Brutes' knocks and the press of the market, is the crowd's).
+		var pull := victim.velocity.dot(way)
+		check(breeds.drags == drags + 1 and victim.state == Person.REEL and pull > 1.0,
+			"Breeds: a Runner's Bite drags its victim down toward it (%d drags, state %d, %.2f m/s)" % [breeds.drags - drags, victim.state, pull])
 		await wait_seconds(0.25)
-		check(breeds.drags == drags + 1 and victim.state == Person.REEL and (victim.position - was).dot(Vector3.BACK) > 0.1,
-			"Breeds: a Runner's Bite drags its victim down toward it")
 	# Runners dart ahead at people near the Lead Rat, and their real Bites land.
-	victim = _living_person_near(lead.position, 12.0)
+	victim = _breeds_victim(lead.position, called)
 	if victim != null:
 		lead.position = victim.position + Vector3(5, 0, 0)
 	var darts: int = sim.darts()
@@ -555,9 +566,30 @@ func check_breeds() -> void:
 		if sim.has_rat(id):
 			sim.kill_rat(id)
 	colony.settle()
+	for p: Variant in called:
+		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
+			scene.crowd.leave(p)
 	lead.position = was_at
 	lead.god_mode = was_god
 	await wait_seconds(0.3)
+
+
+## Someone standing within 12 m of `at` for the Breeds' checks. When nobody is,
+## six come to market round `at`, and are kept in `called` to be sent home.
+func _breeds_victim(at: Vector3, called: Array) -> Person:
+	var p := _living_person_near(at, 12.0)
+	if p != null:
+		return p
+	var crowd: Node = scene.crowd
+	var band: RefCounted = crowd.new_band("market")
+	band.home = at
+	band.anchor = at
+	band.waiting = 6
+	crowd.bands.append(band)
+	for i in 6:
+		var a := i * 2.39996
+		called.append(crowd.recruit(band, at + Vector3(cos(a), 0.0, sin(a)) * (2.5 + 0.4 * i), Vector2.ZERO))
+	return _living_person_near(at, 12.0)
 
 
 ## Someone of the Crowd still alive within `reach` of `at`, standing, or null.

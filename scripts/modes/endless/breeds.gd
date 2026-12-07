@@ -35,21 +35,21 @@ const MOST := 7
 const SPEED := [1.0, 0.92, 1.0, 0.78, 1.40]
 const HEALTH := [1.0, 1.0, 1.0, 3.0, 1.0]
 const BITE := [1.0, 0.9, 0.85, 1.6, 0.5]
-const SIZE := [1.0, 1.12, 1.0, 1.9, 1.0]
+const SIZE := [1.0, 1.12, 1.0, 1.6, 1.0]
 const SPACE := [1.0, 1.2, 1.0, 1.45, 0.9]
 const DART := [0.0, 0.0, 0.0, 0.0, 7.0]
 
 ## A Bloater's burst: m, Infection (times the street weapons' scale), how many
 ## fire in one frame, how many wait, and how many a second are drawn.
-const BURST_RADIUS := 2.8
-const BURST_POWER := 20.0
+const BURST_RADIUS := 3.0
+const BURST_POWER := 24.0
 const BURST_STEP := 3
 const BURST_CAP := 48
 const BURST_DRAWN := 10
 ## A Plague-bearer's cloud: m, Infection a tick, ticks (a second apart), one to a
 ## CLOUD_CELL square at once, and at most CLOUD_CAP at once.
 const CLOUD_RADIUS := 1.8
-const CLOUD_POWER := 5.0
+const CLOUD_POWER := 4.0
 const CLOUD_TICKS := 3
 const CLOUD_CELL := 2.2
 const CLOUD_CAP := 28
@@ -286,7 +286,7 @@ func sample() -> Dictionary:
 		total += n
 	var out := {"breed_stacks": Array(stacks), "breed_darts": colony.sim.darts(), "breed_bursts": bursts,
 		"breed_clouds": clouds, "breed_knocks": knocks, "breed_drags": drags, "breed_dropped": dropped,
-		"breed_burst_hits": burst_hits, "breed_cloud_hits": cloud_hits}
+		"breed_burst_hits": burst_hits, "breed_cloud_hits": cloud_hits, "breed_dress_ms": snappedf(float(colony.get("dress_ms") if colony.get("dress_ms") != null else 0.0), 0.1)}
 	for b in COUNT:
 		out["breed_%s" % NAMES[b]] = all[b]
 		out["breed_%s_share" % NAMES[b]] = snappedf(float(all[b]) / maxf(1.0, total), 0.001)

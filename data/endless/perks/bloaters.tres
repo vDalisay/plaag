@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "bloaters"
 title = "Bloaters"
-text = "Bloaters take 15% of births per stack. A Bloater bursts when it dies, for 20 Infection within 3 m."
+text = "Bloaters take 15% of births per stack. A Bloater bursts when it dies, for 24 Infection within 3 m."
 archetype = "Carrion"
 rare = false
 max_stacks = 7

@@ -252,6 +252,14 @@ func _ready() -> void:
 			rats_film.game = game
 			game.add_child.call_deferred(rats_film)
 		return
+	if args.has("--breeds-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"breeds_film"):
+			get_tree().root.set_meta(&"breeds_film", true)
+			var breeds_film: Node = preload("res://scripts/modes/endless/breeds_film.gd").new()
+			breeds_film.game = game
+			game.add_child.call_deferred(breeds_film)
+		return
 	if args.has("--water-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"water_film"):

@@ -19,6 +19,8 @@ var pups_feed := false
 var _sent_meals := false
 var _timed := false
 var step_us := 0
+## Milliseconds spent cutting the Breeds' looks (dress_breed()), for the probe.
+var dress_ms := 0.0
 
 func _init() -> void:
 	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
@@ -60,6 +62,7 @@ func dress_breed(breed: int) -> void:
 	if mmi.has_meta(&"dressed"):
 		return
 	mmi.set_meta(&"dressed", true)
+	var start := Time.get_ticks_usec()
 	var kind: Dictionary = ColonyCut.BREEDS[breed]
 	var baked := ColonyCut.bake(kind)
 	mmi.multimesh.mesh = baked[0]
@@ -71,6 +74,7 @@ func dress_breed(breed: int) -> void:
 		pass_mat.set_shader_parameter("rage", (_adult_mmi.material_override as ShaderMaterial).get_shader_parameter("rage"))
 		pass_mat = pass_mat.next_pass as ShaderMaterial
 	mmi.material_override = mat
+	dress_ms += (Time.get_ticks_usec() - start) / 1000.0
 
 
 ## The births' shares from each Breed's Perk stacks (breeds.gd), dressing every
