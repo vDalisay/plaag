@@ -16,6 +16,9 @@ const Figures := preload("res://scripts/modes/endless/prey_figures.gd")
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Birds := preload("res://scripts/modes/endless/bird_meshes.gd")
+const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
+## The beasts the Colony piles onto when they lie still: [first ring, most rats].
+const GNAWED := {"cat": [0.34, 6], "dog": [0.44, 7], "pig": [0.54, 8]}
 
 
 ## kind -> [Infection gain, Blight, births, least flock, most, size, meals]
@@ -933,6 +936,9 @@ func _step_carcasses(delta: float) -> void:
 					f.vel = Vector3.ZERO
 					var flat := colony.nav.resolve_xy(Vector2(f.pos.x, f.pos.z))
 					f.pos = Vector3(flat.x, 0.0, flat.y)
+					# A beast down for good: a handful of rats and a quick tug (gnaws.gd).
+					if meal != null and GNAWED.has(f.kind):
+						Gnaws.pile(get_tree(), f.pos, Gnaws.LEAST, float(GNAWED[f.kind][0]) * float(f.size), 0.0, int(GNAWED[f.kind][1]))
 				else:
 					f.bounced = true
 					f.vel = Vector3(f.vel.x * 0.4, 2.2, f.vel.z * 0.4)

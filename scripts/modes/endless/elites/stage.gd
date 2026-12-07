@@ -9,6 +9,7 @@ const Street := preload("res://scripts/modes/endless/elites/street_meshes.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const LEAN := 0.46
 const TURNED := 0.7
@@ -382,6 +383,10 @@ func _lie(d: Fallen, delta: float) -> bool:
 	var mesh: ArrayMesh = Foundry.meshes.get(d.kind + "/" + pose)
 	if mesh:
 		d.block.mesh = mesh
+	if last < Play.FALL[1] and d.t >= Play.FALL[1]:
+		# The Colony's shorter pile, landing on him as he hits the street (gnaws.gd),
+		# drawn over his cut, which leans up off the street and would hide them.
+		Gnaws.pile(get_tree(), d.halves[0].lerp(d.halves[1], 0.5), Gnaws.LESSER, 0.6 * d.size, 0.0, -1, (d.halves[1] - d.halves[0]) * 1.3 * d.size, 2.0)
 	if last < Play.FALL[2] and d.t >= Play.FALL[2]:
 		for at in d.halves:
 			if crowd.colony.body_field:

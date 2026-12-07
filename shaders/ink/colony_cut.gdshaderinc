@@ -2,7 +2,7 @@
 // drawing is baked into `poses`, three rows each: places, normals, and the second
 // places a pull takes a corner to. A rat steps through them at twelve drawings a
 // second, as the VAT model did (swarm_rat_vat.gdshader), and reads the sim's
-// colour for what it is: alpha its stride (0 at a meal), red a fresh hit, and the
+// colour for what it is: alpha its stride (0 at a meal, 0.12 to 0.24 at a tug), red a fresh hit, and the
 // coat's blue share its seed (colony_cut.gd palette()). The seed picks the rat's
 // family of gouges, which of them are left out or cut short, and what else it
 // carries; whatever it lacks closes to nothing. The RIM pass draws the bone rim
@@ -45,11 +45,13 @@ uniform float strike_size = 1.15;
 // what only a King wears. Never, unless this kind's material sets it.
 uniform float king_from = 1e6;
 
-// The texture's rows: standing, four trotting, four galloping, two at a meal.
+// The texture's rows: standing, four trotting, four galloping, two at a meal, two
+// at a tug.
 const int STAND = 0;
 const int TROT = 1;
 const int GALLOP = 5;
 const int MEAL = 9;
+const int TUG = 11;
 
 // What a rat may carry (colony_cut.gd T_*, the same numbers).
 const int T_PALE = 7;
@@ -163,6 +165,10 @@ void vertex() {
 		if (COLOR.a < 0.12) {
 			// In to the meal and back with a mouthful, three drawings each.
 			pose = MEAL + int(mod(floor(drawing / 3.0), 2.0));
+		} else if (COLOR.a < 0.24) {
+			// At a tug (scripts/modes/endless/gnaws.gd, which the sim never sends):
+			// braced back below 0.18, the wrench above, drawn by the pile's own beat.
+			pose = COLOR.a < 0.18 ? TUG : TUG + 1;
 		} else if (stride > 0.12) {
 			// A drawing a step: a gallop is four of them, three a second.
 			pose = (stride < 0.55 ? TROT : GALLOP) + int(mod(drawing + floor(phase * 4.0), 4.0));

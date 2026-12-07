@@ -92,11 +92,18 @@ const BREEDS := [ADULT, BLOATER, BEARER, BRUTE, RUNNER]
 const RIM := 0.045
 
 ## Rows of the pose texture: one standing drawing, four trotting, four galloping,
-## two at a meal (colony_cut.gdshaderinc counts on this order).
+## two at a meal, two at a tug (colony_cut.gdshaderinc counts on this order).
 const STAND := {"bend": [30, 6, -20, -8, -14], "fore": [[-0.04, 0.0], [0.03, 0.0]], "hind": [[0.03, 0.0], [-0.04, 0.0]], "lift": -0.04, "tail": [0.30, 0.03]}
 const MEAL := [
 	{"bend": [44, 16, -46, -40, -44], "fore": [[-0.06, 0.0], [0.0, 0.0]], "hind": [[0.06, 0.0], [0.0, 0.0]], "lift": -0.06, "tail": [0.36, 0.02]},
 	{"bend": [26, 10, -12, 6, 2], "fore": [[0.06, 0.0], [0.10, 0.0]], "hind": [[0.10, 0.0], [0.04, 0.0]], "lift": -0.04, "tail": [0.22, 0.06]},
+]
+## Two at a tug, the lesser gnaws' (gnaws.gd): the jaws set low in the body and the
+## rat braced back on its haunches, forefeet planted out in front; then the wrench,
+## the head thrown up and aside with what it tore and the forefeet skidding.
+const TUG := [
+	{"bend": [10, 0, -16, -34, -40], "turn": [0, 2, 4, 6, 8], "fore": [[-0.20, 0.0], [-0.14, 0.0]], "hind": [[-0.06, 0.0], [0.0, 0.0]], "lift": -0.10, "tail": [0.42, 0.02]},
+	{"bend": [4, -4, -2, 8, 6], "turn": [0, -4, -10, -20, -28], "fore": [[-0.28, 0.04], [-0.16, 0.0]], "hind": [[-0.10, 0.0], [-0.04, 0.0]], "lift": -0.12, "tail": [0.46, 0.05]},
 ]
 
 ## Bone slivers raked back along the back, the knife going in at the front and
@@ -193,6 +200,8 @@ static func drawings() -> Array[Dictionary]:
 		out.append(run)
 	for meal: Dictionary in MEAL:
 		out.append(meal)
+	for tug: Dictionary in TUG:
+		out.append(tug)
 	return out
 
 

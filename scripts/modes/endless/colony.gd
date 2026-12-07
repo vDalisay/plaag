@@ -23,6 +23,8 @@ var _timed := false
 var step_us := 0
 ## Milliseconds spent cutting the Breeds' looks (dress_breed()), for the probe.
 var dress_ms := 0.0
+const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
+var _gnaws: Node3D
 
 func _init() -> void:
 	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
@@ -196,6 +198,15 @@ func _physics_process(delta: float) -> void:
 func on_corpse_consumed(pos: Vector3) -> void:
 	super(pos)
 	corpse_finished.emit(pos)
+
+## The lesser gnaws' piles (gnaws.gd), made when first wanted.
+func gnaws() -> Node3D:
+	if _gnaws == null:
+		_gnaws = Gnaws.new()
+		_gnaws.name = "Gnaws"
+		add_child(_gnaws)
+		_gnaws.setup(self)
+	return _gnaws
 
 func configure_bite(bite: BiteComponent) -> void:
 	super(bite)

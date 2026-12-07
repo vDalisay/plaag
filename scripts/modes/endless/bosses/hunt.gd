@@ -4,6 +4,7 @@ extends Exterminator
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
+const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 ## What the Hourglass never holds: his coming, his fall.
 const UNHELD := ["walk_in", "entrance", "death"]
 @export var kind := "catcher"
@@ -216,7 +217,12 @@ func _on_died() -> void:
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
 	_on_beaten()
-	GameFeel.shake_camera(get_tree(), 0.34)
+	if has_meta("journeyman"):
+		# A lesser Exterminator gets the shorter pile and its smaller shake
+		# (gnaws.gd); the boss's own fall keeps the big one.
+		Gnaws.pile(get_tree(), global_position, Gnaws.LESSER, 0.55, 0.2)
+	else:
+		GameFeel.shake_camera(get_tree(), 0.34)
 	await get_tree().create_timer(duration, false).timeout
 	Vfx.play(get_tree(), &"ext_beaten", global_position)
 	beaten.emit()

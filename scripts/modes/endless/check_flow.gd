@@ -9,6 +9,7 @@ const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliq
 const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 const ShrugScript := preload("res://scripts/modes/endless/bosses/shrug.gd")
+const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 const GreatBlowScript := preload("res://scripts/modes/endless/church/great_blow.gd")
 
 var scene: Node
@@ -1304,6 +1305,176 @@ func check_fights() -> void:
 	await wait_seconds(0.2)
 
 
+## Lesser gnaws (gnaws.gd, Decision 11): a stunned boss keeps the full pile, a
+## Journeyman or an Elite gets the shorter one, a cat or a townsperson the least,
+## and many small meals at once stay under the cap.
+func check_gnaws() -> void:
+	var colony: Colony = scene._colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = scene._rat
+	var g: Node = colony.gnaws()
+	var was_god: bool = lead.god_mode
+	var was_at: Vector3 = lead.position
+	var was_paused: bool = scene.rites.paused
+	lead.god_mode = true
+	scene.rites.paused = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.15)
+	var xy: Vector2 = colony.nav.resolve_xy(Vector2(lead.position.x + 7.0, lead.position.z))
+	var at := Vector3(xy.x, 0.0, xy.y)
+	lead.global_position = Vector3(at.x - 2.5, lead.global_position.y, at.z)
+	var ids: Array[int] = []
+	for k in 48:
+		var a := k * 2.39996
+		var r := 0.6 + 0.04 * k
+		var p_xy: Vector2 = colony.nav.resolve_xy(Vector2(at.x + cos(a) * r, at.z + sin(a) * r))
+		var id: int = sim.add_rat(false, Vector3(p_xy.x, 0.0, p_xy.y))
+		if id >= 0:
+			ids.append(id)
+	colony.settle()
+	var called := []
+
+	# The least: a townsperson, then a cat once it lies still.
+	var folk := _market(at, called)
+	_gather(folk, at, true)
+	await get_tree().physics_frame
+	var before: int = g.started[Gnaws.LEAST]
+	folk[0].infection._set_value(100.0)
+	await wait_seconds(0.25)
+	var pile: Dictionary = _gnaw_near(g, folk[0].position)
+	check(int(g.started[Gnaws.LEAST]) > before and int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() >= 5 and (pile.rats as Array).size() <= 8
+		and float(Gnaws.STEPS[Gnaws.LEAST].hold) <= 0.6,
+		"Gnaws: a townsperson gets the least pile, a handful of rats and a quick tug (%d rats)" % (pile.get("rats", []) as Array).size())
+	var prey: Node = scene.prey
+	prey._flocks += 1
+	var cat: Node3D = prey._put("cat", at + Vector3(0.0, 0.0, 1.0), 0.0)
+	pile = {}
+	if cat != null:
+		cat.state = prey.AWAY
+		cat.velocity = Vector3.ZERO
+		before = g.started[Gnaws.LEAST]
+		cat.infection.bite(1000.0, 0.0)
+		var waited := 0.0
+		while waited < 2.0 and int(g.started[Gnaws.LEAST]) == before:
+			await get_tree().physics_frame
+			waited += get_physics_process_delta_time()
+		pile = g.piles.back() if int(g.started[Gnaws.LEAST]) > before and not g.piles.is_empty() else {}
+	check(int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() <= 8,
+		"Gnaws: a cat that lies still gets the least pile (%d rats)" % (pile.get("rats", []) as Array).size())
+
+	# The lesser: an Elite and a Journeyman.
+	pile = {}
+	var trophy: RefCounted = scene.rites.roster.bring(at + Vector3(0.0, 0.0, -1.0), false)
+	if trophy != null and trophy.person != null:
+		var elite: Variant = trophy.person
+		elite.infection.ward_left = INF
+		await get_tree().physics_frame
+		elite.infection._set_value(100.0)
+		await wait_seconds(0.2)
+		pile = _gnaw_near(g, elite.position)
+		scene.rites.trophies.erase(trophy)
+	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10 and float(Gnaws.STEPS[Gnaws.LESSER].hold) < Gnaws.BOSS_HOLD
+		and float(Gnaws.STEPS[Gnaws.LESSER].shake) < Gnaws.BOSS_SHAKE,
+		"Gnaws: an Elite gets the shorter pile (%d rats)" % (pile.get("rats", []) as Array).size())
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.15)
+	pile = {}
+	var jm: Node3D = scene.vigil.bring_journeyman(at + Vector3(1.0, 0.0, 0.0), true, "catcher")
+	if jm != null:
+		await get_tree().physics_frame
+		var jm_at := jm.global_position
+		var inf := jm.get_node("Infection") as InfectionComponent
+		inf.gain_cap = 0.0
+		inf.bite(100000, 1000)
+		await wait_seconds(0.3)
+		pile = _gnaw_near(g, jm_at)
+		if is_instance_valid(jm):
+			jm.remove_from_group("exterminator")
+			jm.queue_free()
+	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10,
+		"Gnaws: a Journeyman gets the shorter pile (%d rats)" % (pile.get("rats", []) as Array).size())
+
+	# Many small meals at once: a few piles, one jolt.
+	await wait_seconds(1.2)
+	var many := _market(at + Vector3(-2.0, 0.0, 0.0), called) + _market(at + Vector3(2.0, 0.0, 0.0), called)
+	_gather(many, at, true)
+	await get_tree().physics_frame
+	var jolts: int = g.jolts
+	var started: int = g.started[Gnaws.LEAST]
+	var dead := 0
+	for p: Variant in many:
+		if is_instance_valid(p) and not p.infection.is_dead():
+			p.infection._set_value(100.0)
+			dead += 1
+	var most := 0
+	var rats := 0
+	for i in 40:
+		await get_tree().physics_frame
+		most = maxi(most, g.count(Gnaws.LEAST))
+		rats = maxi(rats, g.drawn())
+	check(dead >= 10 and int(g.started[Gnaws.LEAST]) - started >= 2 and most <= int(Gnaws.STEPS[Gnaws.LEAST].most) and rats <= Gnaws.CAP and g.jolts - jolts <= 1,
+		"Gnaws: %d dying at once stay under the cap (%d piles, %d at once, %d rats, %d jolts)" % [dead, int(g.started[Gnaws.LEAST]) - started, most, rats, g.jolts - jolts])
+
+	# The big one: a stunned boss with the Surge on him.
+	var boss: Node3D = scene.call_hunter("catcher")
+	var on_him := 0
+	var lesser := 0
+	if boss != null:
+		await get_tree().physics_frame
+		boss.global_position = at
+		lead.global_position = Vector3(at.x - 2.6, lead.global_position.y, at.z)
+		boss.infection._set_value(0.0)
+		boss.has_arrived = true
+		boss.raid.engaged = true
+		boss.raid._break_ward()
+		colony.bell_left = 2.0
+		var waited := 0.0
+		while waited < 1.6 and is_instance_valid(boss):
+			await get_tree().physics_frame
+			waited += get_physics_process_delta_time()
+			boss.infection._set_value(0.0)
+			on_him = maxi(on_him, int(colony.query_crowd(at, 1.9).count))
+			lesser = maxi(lesser, g.count(Gnaws.LESSER))
+		colony.bell_left = 0.0
+		if is_instance_valid(boss):
+			boss.raid.cancel_shrug()
+			boss.is_beaten = true
+			boss.remove_from_group("exterminator")
+			boss.queue_free()
+	check(on_him > int(Gnaws.STEPS[Gnaws.LESSER].rats) and lesser == 0,
+		"Gnaws: a stunned boss still gets the full pile (%d rats on him, a lesser pile draws %d)" % [on_him, int(Gnaws.STEPS[Gnaws.LESSER].rats)])
+
+	for id: int in ids:
+		if sim.has_rat(id):
+			sim.kill_rat(id)
+	colony.settle()
+	for p: Variant in called:
+		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
+			scene.crowd.leave(p)
+	await get_tree().physics_frame
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.15)
+	scene.rites.paused = was_paused
+	lead.position = was_at
+	lead.god_mode = was_god
+	await wait_seconds(0.2)
+
+
+## The newest gnaw pile within a metre and a half of `at`, or {}.
+func _gnaw_near(g: Node, at: Vector3) -> Dictionary:
+	for i in range(g.piles.size() - 1, -1, -1):
+		var p: Dictionary = g.piles[i]
+		if Vector2((p.at as Vector3).x - at.x, (p.at as Vector3).z - at.z).length() <= 1.5:
+			return p
+	return {}
+
+
 ## Arsenal & Hands lane checks (Decisions 8 & 9): one pick per hand with Grasp 0,
 ## two picks with Grasp 1, back-to-back banked hands, Wide Hand rank 2 showing
 ## five cards, and the base-set Arsenal lock / unlock rules.
@@ -2523,6 +2694,7 @@ func exercise() -> void:
 	await check_evolutions()
 	await check_bell_end()
 	await check_fights()
+	await check_gnaws()
 	await check_great_blows()
 	await check_arsenal()
 	for id in scene.perks:
