@@ -220,31 +220,75 @@ func check_ui_bits() -> void:
 	var last_heavy: PackedByteArray = last_line["heavy"]
 	check(last_plain.ends_with("eyes.") and last_heavy[last_plain.length() - 2] == 1 and last_heavy[last_plain.length() - 1] == 0, "wrapped line keeps heavy flags aligned with characters")
 
-	# Telling reveal: first press reveals whole line, second press advances; reduced motion shows at once.
+	# Telling: the cold open alone on a new save; earned beats slot in in story order,
+	# are kept by the Run's save and come back after a reload.
+	check(STORY_SCRIPT.beats_for([]) == ["star", "mud", "bite"], "Telling's cold open is its three beats on a fresh save")
+	check(STORY_SCRIPT.beats_for(["rope", "crown"]) == ["star", "crown", "rope", "mud", "bite"], "Telling's earned beats slot in in story order")
+	var every: Array = STORY_SCRIPT.beats_for(["crows", "daughter", "kneel", "rope", "crown"])
+	check(every == STORY_SCRIPT.StoryCuts.ORDER and every.size() == 8, "Telling with every beat earned tells all eight")
+	var beats_drawn := true
+	for b: String in STORY_SCRIPT.StoryCuts.ORDER:
+		var bt: Dictionary = STORY_SCRIPT.StoryCuts.BEATS.get(b, {})
+		if bt.is_empty() or bt["frames"].is_empty() or int(bt["hold"]) >= bt["frames"].size():
+			beats_drawn = false
+		else:
+			for fr: Array in bt["frames"]:
+				for e: Array in fr:
+					if not STORY_SCRIPT.StoryCuts.ART.has(str(e[0])):
+						beats_drawn = false
+	check(beats_drawn, "every Telling beat has drawings, a telling drawing and its pieces cut")
+	var run_path := "user://plaag_telling_check_%d.cfg" % OS.get_process_id()
+	var run_a: Node = load("res://scripts/game/run.gd").new()
+	run_a.set("save_path", run_path)
+	run_a.call("reset")
+	check((run_a.get("telling") as Array).is_empty(), "a new Run has met no Telling beat")
+	var first: bool = run_a.call("earn", "rope")
+	var again: bool = run_a.call("earn", "rope")
+	check(first and not again and not bool(run_a.call("earn", "star")), "Run.earn marks a beat once and only earned beats")
+	var run_b: Node = load("res://scripts/game/run.gd").new()
+	run_b.set("save_path", run_path)
+	run_b.call("load_run")
+	check(run_b.get("telling") == ["rope"] and STORY_SCRIPT.beats_for(run_b.get("telling")) == ["star", "rope", "mud", "bite"],
+		"a met Telling beat is kept after a reload and told in its place")
+	run_b.set("bests", {"toll": 120})
+	run_b.call("save_run")
+	run_b.set("telling", [])
+	var cfg := ConfigFile.new()
+	cfg.load(run_path)
+	cfg.set_value("run", "telling", [])
+	cfg.save(run_path)
+	run_b.call("load_run")
+	check("crown" in (run_b.get("telling") as Array), "an old save's Death Toll best earns the stone set in the crown")
+	run_a.free()
+	run_b.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))
+
+	# Telling reveal: first press reveals whole line, second press cuts; reduced motion shows at once.
 	var story: Control = STORY_SCRIPT.new() as Control
 	story.page = Node2D.new()
 	story.add_child(story.page)
-	story.plate = 5
-	story._phase = "stand"
-	story._age = 0.6
+	story.beats = ["star", "daughter", "mud"]
+	story.index = 1
+	story._want = 1
+	story._age = STORY_SCRIPT.LINE_WAIT + 0.15
 	story.reduced = false
 	story.call("_update_reveal")
 	check(not bool(story.call("_line_revealed")), "Telling line is mid-reveal shortly after LINE_WAIT")
 	story.advance()
-	check(bool(story.call("_line_revealed")) and str(story._phase) == "stand", "first press during reveal shows whole line without advancing")
+	check(bool(story.call("_line_revealed")) and int(story._want) == 1, "first press during reveal shows whole line without cutting")
 	story.advance()
-	check(str(story._phase) == "out", "second press advances to the next plate")
-	story.plate = 5
-	story._phase = "stand"
+	check(int(story._want) == 2, "second press cuts to the next beat")
+	story.index = 1
+	story._want = 1
 	story._age = 0.1
 	story._line_forced = false
-	story._laid_plate = -1
+	story._laid_beat = -1
 	story.reduced = true
 	story.call("_update_reveal")
 	check(bool(story.call("_line_revealed")) and int(story._shown_chars) == int(story._laid_chars), "reduced motion reveals the whole Telling line at once")
+	check(int(story.call("drawing")) == int(STORY_SCRIPT.StoryCuts.BEATS["daughter"]["hold"]), "reduced motion holds a beat on its telling drawing")
 	story.free()
 	await process_frame
-
 	# UI2: Boss drop card queueing and safe screen placement at 1.0x and 1.4x hud_scale.
 	var drop_card: Control = DROP_CARD_SCRIPT.new() as Control
 	drop_card.size = Vector2(1280.0, 720.0)

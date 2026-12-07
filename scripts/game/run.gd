@@ -70,6 +70,15 @@ var mode_progress := {}
 ## keys the Nest reads as its ranks.
 var bests := {}
 const BEST_KEYS := ["time", "toll", "colony", "bones"]
+## The Telling's earned beats (story.gd), each met once in some run and kept: the
+## stone set in the crown (a Death Toll of TOLL_CROWN in one run), the kings kneeling
+## (an Exterminator beaten), the daughter who would not (a Church foe beaten), the
+## rope (a Death Toll of TOLL_ROPE in one run) and the crows (the Archangel beaten).
+## Saved as [run] telling; marked quietly, with no word in the run.
+const TELLING_BEATS := ["crown", "kneel", "daughter", "rope", "crows"]
+const TOLL_CROWN := 100
+const TOLL_ROPE := 1000
+var telling := []
 var config: ModeConfig = preload("res://data/endless/config.tres")
 
 var pestilence := 0             # wallet
@@ -150,6 +159,28 @@ func record_bests(values: Dictionary) -> Array:
 	return beaten
 
 
+## Marks the Telling's beat `beat` as met and saves; true when it is new. Quiet: the
+## Telling shows it the next time it is told.
+func earn(beat: String) -> bool:
+	if not beat in TELLING_BEATS or beat in telling:
+		return false
+	telling.append(beat)
+	save_run()
+	return true
+
+
+## The earned beats a save from before the Telling kept can still show: the tolls
+## from the bests, the crows from the Church's tally.
+func _derive_telling() -> void:
+	var toll := int(bests.get("toll", 0))
+	if toll >= TOLL_CROWN and not "crown" in telling:
+		telling.append("crown")
+	if toll >= TOLL_ROPE and not "rope" in telling:
+		telling.append("rope")
+	if int(mode_progress.get("archangels_beaten", 0)) > 0 and not "crows" in telling:
+		telling.append("crows")
+
+
 func start_round() -> void:
 	go(config.round_scene)
 
@@ -190,6 +221,7 @@ func save_run() -> void:
 	cfg.set_value("run", "bones", bones)
 	cfg.set_value("run", "rounds_played", rounds_played)
 	cfg.set_value("run", "bests", bests)
+	cfg.set_value("run", "telling", telling)
 	cfg.set_value("mode", "progress", mode_progress)
 	var err := cfg.save(save_path)
 	if err != OK:
@@ -219,6 +251,12 @@ func load_run() -> void:
 		for key: String in BEST_KEYS:
 			if (kept as Dictionary).has(key):
 				bests[key] = maxi(0, int(kept[key]))
+	var met: Variant = cfg.get_value("run", "telling", [])
+	if met is Array:
+		for beat: Variant in met:
+			if str(beat) in TELLING_BEATS and not str(beat) in telling:
+				telling.append(str(beat))
+	_derive_telling()
 
 
 ## Wipes the save and starts a new Run (--fresh).
@@ -234,3 +272,4 @@ func _set_defaults() -> void:
 	bones = 0
 	rounds_played = 0
 	bests = {}
+	telling = []

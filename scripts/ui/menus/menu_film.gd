@@ -6,14 +6,16 @@
 ## The loop film plays the whole game once as a player would: an older save loads,
 ## the title, Play, the run, the ESC menu, End the run, the results, Continue into
 ## the Nest (the run is counted and saved) and back to the title.
-## The story film: the first Play shows the telling's eight plates (each filmed at its
-## drawings), a press goes on a plate, the last plate leads into the run; then the
-## title's quiet entry shows it again, a held press and ESC skip it back to the title.
+## The story film: the first Play on a new save tells the cold open alone (each beat
+## filmed across its match cuts) and leads into the run; every milestone is met and
+## kept through a reload; the title's quiet entry tells all eight beats back to the
+## title; a press cuts on, a held press and ESC skip it back to the title.
 extends Node
 
 const TITLE := "res://scenes/ui/title.tscn"
 const ENTRIES := ["Play", "The Nest", "Settings", "Quit"]
 const STORY := "res://scenes/ui/story.tscn"
+const StoryCuts := preload("res://scripts/ui/menus/story_cuts.gd")
 
 var game: Node
 var what := "title"
@@ -494,24 +496,40 @@ func _story_scene() -> Node:
 	return s if s != null and s.scene_file_path == STORY else null
 
 
-## Films plate `n` of the telling: its fade-in, then a picture every `every`
-## drawings while it stands, `shots` of them.
-func _film_plate(story: Node, n: int, shots: int, every: int) -> void:
-	var tag := "story_%d" % (n + 1)
-	var began := Time.get_ticks_msec()
-	_say("plate %d prints" % (n + 1), await _until(func() -> bool: return is_instance_valid(story) and story.plate == n and story._phase != "wait", 12000))
-	print("MENU story plate %d printed in %d ms" % [n + 1, Time.get_ticks_msec() - began])
-	await _until(func() -> bool: return story._alpha >= 0.45, 4000)
-	await _expose(tag + "_0_fading")
-	await _until(func() -> bool: return story._phase == "stand", 4000)
-	for k in shots:
-		if not is_instance_valid(story) or story.plate != n or story._phase == "out":
+## Films the telling `story` from beat `from` to its end: for each beat the cut's first
+## drawing, `shots` more spread over its drawings and its last drawing before the
+## cut, so each match cut is seen from both sides. Time runs at FILM_PACE meanwhile so
+## the pictures fall on the drawings. Returns the beats seen.
+const FILM_PACE := 0.3
+
+
+func _film_telling(story: Node, prefix: String, shots: int, from := 0) -> Array:
+	var seen := []
+	Engine.time_scale = FILM_PACE
+	for i in range(from, story.beats.size()):
+		var name_: String = story.beats[i]
+		var began := Time.get_ticks_msec()
+		if not await _until(func() -> bool: return not is_instance_valid(story) or story.done or story.index >= i, 20000):
+			_say("beat %s prints" % name_, false)
 			break
-		var at: int = story.step
-		while is_instance_valid(story) and story.step < at + every and story.plate == n:
-			await get_tree().process_frame
-		if is_instance_valid(story) and story.plate == n and story._phase != "out":
-			await _expose("%s_%d_%02d" % [tag, 1, k])
+		if not is_instance_valid(story) or story.done or story.index != i:
+			break
+		print("MENU telling beat %s on the page after %d ms" % [name_, Time.get_ticks_msec() - began])
+		seen.append(name_)
+		var tag := "%s_%02d_%s" % [prefix, i, name_]
+		await _expose(tag + "_a_cut")
+		var frames: int = StoryCuts.BEATS[name_]["frames"].size()
+		for k in shots:
+			var at := int(float(frames - 1) * float(k + 1) / float(shots + 1))
+			await _until(func() -> bool: return not is_instance_valid(story) or story.index != i or story.step >= at or reduced, 8000)
+			if not is_instance_valid(story) or story.index != i:
+				break
+			await _expose("%s_b%d_%02d" % [tag, k, story.drawing()])
+		await _until(func() -> bool: return not is_instance_valid(story) or story.index != i or story.step >= frames - 1, 8000)
+		if is_instance_valid(story) and story.index == i:
+			await _expose(tag + "_z_last")
+	Engine.time_scale = 1.0
+	return seen
 
 
 func _story() -> void:
@@ -528,7 +546,8 @@ func _story() -> void:
 	_say("the quiet entry is under Quit", title.focus == 4 and title.get_script().ENTRIES == ENTRIES)
 	title._buttons[0].grab_focus()
 	await _wait(0.4)
-	# The first Play: the telling, then the run.
+	# The first Play on a new save: the cold open alone, then the run.
+	_say("a new save has met no beat", Run.telling.is_empty())
 	var t0 := Time.get_ticks_msec()
 	title.choose(0)
 	await _film_swarm("story_01_play")
@@ -538,51 +557,42 @@ func _story() -> void:
 		return
 	var saved := ConfigFile.new()
 	_say("the telling is saved as seen", saved.load(Settings.PATH) == OK and bool(saved.get_value("settings", "story_seen", false)))
-	# Each plate stands 3 to 4.2 s (36 to 50 drawings): the shots fit inside the stand.
-	await _film_plate(story, 0, 4 if not reduced else 2, 8 if not reduced else 14)
-	await _film_plate(story, 1, 3 if not reduced else 1, 10 if not reduced else 20)
-	await _film_plate(story, 2, 3 if not reduced else 1, 8 if not reduced else 20)
-	# a press goes on to the next plate
-	await _wait(0.4)
-	var pressed := Time.get_ticks_msec()
-	_press(true)
-	await get_tree().process_frame
-	_press(false)
-	_say("a press goes on to the next plate", await _until(func() -> bool: return story.plate == 3, 3000))
-	print("MENU story press to next plate %d ms" % (Time.get_ticks_msec() - pressed))
-	await _film_plate(story, 3, 4 if not reduced else 1, 7 if not reduced else 20)
-	await _film_plate(story, 4, 4 if not reduced else 1, 8 if not reduced else 20)
-	await _film_plate(story, 5, 5 if not reduced else 1, 6 if not reduced else 20)
-	await _film_plate(story, 6, 7 if not reduced else 2, 6 if not reduced else 20)
-	await _film_plate(story, 7, 6 if not reduced else 1, 6 if not reduced else 20)
+	_say("the cold open is its three beats", story.beats == ["star", "mud", "bite"])
+	var seen := await _film_telling(story, "story_1", 3 if not reduced else 1)
+	_say("the cold open is told whole", seen == ["star", "mud", "bite"])
 	await _until(func() -> bool: return story.done, 12000)
-	print("MENU story told in %d ms (one plate pressed on)" % (Time.get_ticks_msec() - t0))
-	await _film_swarm("story_60_into_run")
+	print("MENU cold open told in %d ms" % (Time.get_ticks_msec() - t0))
+	await _film_swarm("story_19_into_run")
 	_say("the telling leads into the run", await _until_scene(Run.config.round_scene))
 	await _wait(0.6)
-	await _expose("story_61_run")
-	# Again from the title's quiet entry; a held press skips it back to the title.
+	await _expose("story_19_run")
+	# Every milestone met: each earned beat is kept through a reload.
+	for b: String in Run.TELLING_BEATS:
+		Run.earn(b)
+	Run.load_run()
+	_say("every met beat is kept after a reload", Run.telling.size() == Run.TELLING_BEATS.size())
+	# The title's quiet entry tells it again with every beat earned, back to the title.
 	get_tree().change_scene_to_file(TITLE)
 	_say("back at the title", await _until_scene(TITLE))
 	title = get_tree().current_scene
 	await _until(func() -> bool: return title.page.ready_art, 8000)
 	await _wait(1.5)
+	t0 = Time.get_ticks_msec()
 	title.choose(4)
-	await _film_swarm("story_70_again")
+	await _film_swarm("story_20_again")
 	_say("the quiet entry tells it again", await _until_scene(STORY))
 	story = _story_scene()
 	if story == null:
 		return
-	await _until(func() -> bool: return story._phase == "stand", 8000)
-	_press(true)
-	await _wait(0.35)
-	await _expose("story_71_held")
-	var held_from := Time.get_ticks_msec()
-	_say("holding a press skips the telling", await _until(func() -> bool: return story.done, 3000))
-	print("MENU story hold skipped after %d ms more" % (Time.get_ticks_msec() - held_from))
-	_press(false)
-	await _film_swarm("story_72_back")
+	_say("with every beat earned it tells all eight in story order", story.beats == StoryCuts.ORDER)
+	# the first beats filmed; a press shows the mud's line whole, the next cuts
+	seen = await _film_telling(story, "story_2", 3 if not reduced else 1)
+	_say("the full telling is told whole", seen == StoryCuts.ORDER)
+	await _until(func() -> bool: return story.done, 12000)
+	print("MENU full telling told in %d ms" % (Time.get_ticks_msec() - t0))
+	await _film_swarm("story_29_back")
 	_say("the telling told again goes back to the title", await _until_scene(TITLE))
+	# Once more: a press goes on, a held press skips.
 	title = get_tree().current_scene
 	await _until(func() -> bool: return title.page.ready_art, 8000)
 	await _wait(1.0)
@@ -591,7 +601,32 @@ func _story() -> void:
 	story = _story_scene()
 	if story == null:
 		return
-	await _until(func() -> bool: return story.plate == 0 and story._phase != "wait", 8000)
+	await _until(func() -> bool: return story.index == 0, 8000)
+	await _wait(0.6)
+	_press(true)
+	await get_tree().process_frame
+	_press(false)
+	_say("a press cuts to the next beat", await _until(func() -> bool: return story.index == 1, 4000))
+	await _expose("story_30_pressed_on")
+	await _wait(0.6)
+	_press(true)
+	await _wait(0.35)
+	await _expose("story_31_held")
+	var held_from := Time.get_ticks_msec()
+	_say("holding a press skips the telling", await _until(func() -> bool: return story.done, 3000))
+	print("MENU story hold skipped after %d ms more" % (Time.get_ticks_msec() - held_from))
+	_press(false)
+	await _film_swarm("story_32_back")
+	_say("the held telling goes back to the title", await _until_scene(TITLE))
+	title = get_tree().current_scene
+	await _until(func() -> bool: return title.page.ready_art, 8000)
+	await _wait(1.0)
+	title.choose(4)
+	_say("the quiet entry opens it again", await _until_scene(STORY))
+	story = _story_scene()
+	if story == null:
+		return
+	await _until(func() -> bool: return story.index == 0, 8000)
 	await _wait(0.8)
 	await _cancel()
 	_say("ESC skips the telling", await _until(func() -> bool: return story.done, 2000))

@@ -412,6 +412,7 @@ func _fallen(kind: String) -> void:
 	going.append(actor)
 	log.append([kind, snappedf(game.director.elapsed - float(actor.get_meta(&"since")), 0.1), actor.taken])
 	if kind != "archangel" and not game.director.has_ended():
+		Run.earn("daughter")    # the Telling's daughter who would not
 		game.motes.drop(actor.position, 15.0)
 		var gifts: Array = game.shuffled(func(p: PerkDef) -> bool: return p.rare and not p.cursed)
 		game.grant_trophy(gifts[0][1].id if gifts.size() else "", true)
@@ -429,6 +430,7 @@ func won() -> void:
 		run_name = "The Thousand Graves"
 	Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1
 	Run.mode_progress["last_won_run"] = run_name
+	Run.earn("crows")    # the Telling's crows
 	Run.save_run()
 	page.victory(run_name)
 
