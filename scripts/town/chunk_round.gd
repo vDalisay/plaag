@@ -53,6 +53,7 @@ func _ready() -> void:
 		_begin_chunk(pending.pop_front())
 		while active:
 			_advance_chunk()
+			LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
 	_index_wait = false
 	_index_chunks()
 	_colony.install_nav(_bake(bounds, _regions()))
@@ -84,11 +85,13 @@ func streaming_build(town_seed: int, theme_list: Array) -> void:
 			var path := "res://Assets/characters/%s/%s.glb" % [trade, trade]
 			if ResourceLoader.exists(path):
 				warm_scenes.append(load(path))
+				LoadingScreen.pump()
 	for folder: String in ["buildings", "props"]:
 		var directory := KIT + folder + "/"
 		for file in ResourceLoader.list_directory(directory):
 			if file.ends_with(".glb"):
 				warm_scenes.append(load(directory + file))
+				LoadingScreen.pump()
 	world_seed = town_seed
 	themes = theme_list
 	bounds = Rect2(Vector2.ONE * -1.5 * Chunk.SIZE, Vector2.ONE * 3 * Chunk.SIZE)

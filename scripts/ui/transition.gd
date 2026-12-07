@@ -12,6 +12,10 @@
 ## go(path, forward) changes the scene; cover(forward, change) calls `change` under
 ## the black instead (Settings opens and closes so). A call while one is covering is
 ## ignored (returns false); a call while the swarm runs off starts a new cover.
+## The loading screen splits one crossing in two: go(path, forward, true) keeps the
+## black up after the change until lift() takes it off at once (the loading screen
+## fades its ring up under it), and uncover(forward) runs the swarm off a screen that
+## is black already (the loading screen has faded down to it over the street).
 ## Reduced motion: a plain quick fade to ink and back (0.12 s each way). Without a
 ## window (headless) the change happens at once.
 ##
@@ -49,6 +53,9 @@ var _edge := 0.0                 # front (cover) or tail (reveal), share of the 
 var _fade := 0.0
 var _path := ""
 var _change: Callable
+var _keep := false               # the black stays after this change
+var _kept := false               # it is staying, until lift()
+var _lift_asked := false         # lift() came before the change was done: no keeping
 var _veil: Control
 var _tex := {}
 var _baked_px := 0.0
@@ -112,7 +119,7 @@ func is_running() -> bool:
 
 ## Changes to the scene at `path` behind the swarm. Returns false (and does
 ## nothing) while the swarm is covering or the path does not exist.
-func go(path: String, forward := true) -> bool:
+func go(path: String, forward := true, keep := false) -> bool:
 	if _holding:
 		return false
 	if not ResourceLoader.exists(path):
@@ -126,7 +133,46 @@ func go(path: String, forward := true) -> bool:
 	_path = path
 	_change = Callable()
 	_start(forward)
+	_keep = keep
 	return true
+
+
+## Runs the swarm off a screen that is black already (the loading screen's end, over
+## the street): no cover and no change, input the new screen's at once.
+func uncover(forward := true) -> bool:
+	if _holding:
+		return false
+	if DisplayServer.get_name() == "headless":
+		finished.emit()
+		return true
+	_busy = true
+	_forward = forward
+	_keep = false
+	_kept = false
+	_lift_asked = false
+	if _baked_px < Woodcut.pixel_scale(_veil) * 0.8:
+		_bake()
+	if UiKit.reduce_motion():
+		_phase = "fade_out"
+		_fade = 1.0
+	else:
+		_phase = "reveal"
+		_drawing = 0
+		_acc = 0.0
+		_edge = REVEAL[0]
+		_shuffle()
+	_veil.queue_redraw()
+	return true
+
+
+## Takes off the black that go(path, forward, true) kept up, at once (or as soon as
+## the change under it is done, when that is still to come).
+func lift() -> void:
+	if _kept:
+		_kept = false
+		_end()
+	elif _keep:
+		_lift_asked = true
 
 
 ## Covers the screen, calls `change` under the black, and runs off again.
@@ -146,6 +192,9 @@ func cover(forward: bool, change: Callable) -> bool:
 func _start(forward: bool) -> void:
 	_busy = true
 	_holding = true
+	_keep = false
+	_kept = false
+	_lift_asked = false
 	_forward = forward
 	_drawing = 0
 	_acc = 0.0
@@ -218,6 +267,16 @@ func _swap() -> void:
 	_holding = false
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_viewport().gui_disable_input = false
+	if _keep:
+		_keep = false
+		if _lift_asked:
+			_lift_asked = false
+			_end()
+			return
+		_kept = true
+		_phase = "held"
+		_veil.queue_redraw()
+		return
 	if UiKit.reduce_motion():
 		_phase = "fade_out"
 		_fade = 1.0

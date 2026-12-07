@@ -188,6 +188,14 @@ func _ready() -> void:
 			get_tree().root.set_meta(&"menu_film", true)
 			get_tree().root.add_child.call_deferred(film)
 		return
+	if Array(args).any(func(a): return a.begins_with("--loading-film")):
+		set_process(false)
+		if not get_tree().root.has_meta(&"loading_film"):
+			var loading_film: Node = preload("res://scripts/ui/menus/loading_film.gd").new()
+			loading_film.setup(game, args)
+			get_tree().root.set_meta(&"loading_film", true)
+			get_tree().root.add_child.call_deferred(loading_film)
+		return
 	if args.has("--drain-film") and not get_tree().root.has_meta(&"drain_film"):
 		get_tree().root.set_meta(&"drain_film", true)
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()

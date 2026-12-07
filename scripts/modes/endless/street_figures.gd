@@ -58,6 +58,7 @@ func _ready() -> void:
 			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
 			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
 		pool(key, mesh, POOLS[key], key in ["bell", "hull", "mast", "cow_fall", "cow_lying"])
+		LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
 	Rats.fill(self)
 	for pose in 4:
 		_running.append("rat%d" % pose)

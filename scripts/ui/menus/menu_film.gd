@@ -191,9 +191,10 @@ func _title() -> void:
 	title.choose(0)
 	held = await _film_swarm("title_21_play")
 	_say("Play holds input no more than 0.5 s", held < 500)
-	await _wait(0.6)
+	var through := await _until_scene(Run.config.round_scene)   # through the loading screen
+	await _wait(0.3)
 	await _expose("title_32_run")
-	_say("Play opens the Endless round", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.config.round_scene)
+	_say("Play opens the Endless round", through)
 
 
 # ---------------------------------------------------------------------- the ESC menu

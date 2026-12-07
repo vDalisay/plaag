@@ -156,14 +156,17 @@ func _ready() -> void:
 	second_stage_budget_us = 1600
 	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
 	super()
+	LoadingScreen.pump()   # the loading screen's ring, while the run sets itself up
 	_rat.grow(0.0)
 	_tint_swarm()
 	if DisplayServer.get_name() != "headless":
 		_warm_furnishings()
+		LoadingScreen.pump()
 		squares.cover_camera(self, true)
 		wide_street = preload("res://scripts/modes/endless/wide_street.gd").new()
 		add_child(wide_street)
 		wide_street.setup(self)
+		LoadingScreen.pump()
 	director = $RoundDirector
 	last_position = _rat.position
 	rerolls += rank_of("reroll")
@@ -183,16 +186,19 @@ func _ready() -> void:
 	chain.setup(self)
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
+	LoadingScreen.pump()
 	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
 	_rat.violent_bite.connect(_mauled)
 	add_child(crowd)
 	crowd.setup(self)
+	LoadingScreen.pump()
 	# The Nest's Curse: under the Vigilance director it quickens Vigilance (once,
 	# vigilance_director.gd), which thickens and hardens the town; the old clocks
 	# thickened the Crowd and hardened each person with it directly.
 	crowd.curse = 1.0 + Nest.boost("curse") if director.old_clocks else 1.0
 	add_child(prey)
 	prey.setup(self)
+	LoadingScreen.pump()
 	add_child(motes)
 	motes.setup(self)
 	motes.magnet = 1.0 + Nest.boost("magnet")
@@ -201,6 +207,7 @@ func _ready() -> void:
 	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
+	LoadingScreen.pump()
 	vigil = preload("res://scripts/modes/endless/vigilance_director.gd").new()
 	add_child(vigil)
 	vigil.setup(self)
@@ -216,6 +223,7 @@ func _ready() -> void:
 	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
 	marks.chain = chain
 	$HUD.add_mode_control(marks)
+	LoadingScreen.pump()
 	$HUD.add_child(picker)
 	$HUD.add_child(plates)
 	plates.setup(self)
