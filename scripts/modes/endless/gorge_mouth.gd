@@ -22,9 +22,9 @@ const PACK := [[-1, 0.395, 0.80, 4.0, 0.22], [1, 0.60, 0.86, -5.0, 0.34], [-1, 0
 ## The night closing on the meal from the page's edge (page.gdshader, `endless_gorge`):
 ## how far at the top of a feast, under reduced motion and with effects reduced; how
 ## much each bite draws it in; how often its torn edge is cut again.
-const SHUT := 1.0
-const SHUT_CALM := 0.6
-const SHUT_FEW := 0.8
+const SHUT := 0.75
+const SHUT_CALM := 0.45
+const SHUT_FEW := 0.6
 const SHUT_BITE := 0.10
 const SHUT_FPS := 4.0
 
