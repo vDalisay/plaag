@@ -122,5 +122,6 @@ The order is readability first. Every step is filmed and checked before it merge
 
 ## Still open (grill when the step comes)
 - Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5); every end boss's fight is in Decisions 14 and 15.
-- The Breeds' numbers, tuned by bot runs (step 6). Their Archetypes, names, share, look and Evolutions are settled in Decision 11.
+- The Breeds' numbers, tuned by bot runs (step 6).
+- The Archangel's balance, after the Breeds land: every Colony is ground to a handful of rats by phase IV, so even a good one loses its shield at the end (docs/work/modes/endless/church/SHIELD.md). Their Archetypes, names, share, look and Evolutions are settled in Decision 11.
 - Each Area's townsfolk and Exterminators (step 8). The end bosses are settled in Decision 15.
