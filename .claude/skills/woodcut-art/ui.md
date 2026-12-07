@@ -60,3 +60,18 @@ Says a value by itself changing shape (ribs, teeth, drops), shown when it change
 ## A boss plate
 
 A boss plate shows what the thing does to people, close and head on, never its icon: the Bell is seen from below, its mouth gapes, the dead hang in it and hooded men pull the ropes. `_bell()` and `_angel()` in `plate_art.gd` are the pattern: three depths, one face, the enemy ink on one big shape.
+
+## A scene
+
+The Telling, the title, the loading page, the death: whole screens, full bleed. Cut them from the cards' recipe and primitives (`kit.py`, `crows.py` and `frames.carve` beside the picker's notes) so a scene and a card are plainly one hand. The Telling's generator (`telling.py` in its work notes, with `carve`, `scallops`, `saw`, `halo`) is the pattern. The user turned down the pass before it for its "textured look": it did not fit the game.
+
+- Two values in big fields. A bone field with a black figure on it, or a black field with a bone figure: a sky, a lit window, a fire, a moon, mud under a moon. A quarter to a half of the screen is bone. No grey, no second black.
+- Detail is a few placed cuts: fur along a silhouette's edge, folds, flame tongues, sawtooth on a torn edge, a cloud's lobes with their arcs, short strokes radiating round a bright field. Never an all-over texture: no wavy hatching, noise or tone filling a sky, a ground, a wall or a robe. If a field needs something, it gets three cuts, not three hundred.
+- The cards' frame strokes radiate round a compact field (a window, a moon, a fire). Cut them about twice the card's size (`CARVE`), from the field's outline with its notches filled, or they cross in the crooks. Along a long level edge they stand up like grass: leave them off.
+- A black figure on black takes the cards' thin bone rim (`halo`); on bone it needs none.
+- The subject is big and reads as a silhouette from across the room. Faces look out of black: a few slivers (brow, cheekbone, nose, a lip) on a black head, never a bone mask with a black half. Hands are drawn as hands, fingers parted by cuts; joined hands seen edge on read as a pendant.
+- Red is the stone, eyes and blood where the beat needs them, nothing else. Fire is bone tongues; on bone it is cut by its black licks or rimmed.
+- Each scene gets its own sky: a lit bank of cloud, a fire, a window, a moon going down, a sunburst. Two night skies that are both "black with streaks" look like one.
+- No frame, no card border, no moon disc round the scene. A moon is a shape in the sky, off the middle, cut by hills or cloud.
+- A camera that holds one thing across cuts holds its size too: cut the thing at one scale in every scene it crosses.
+- Look at it at the screen's size, 16:9 and 21:9, and beside a card at the same height (the Telling's `sheet_hand_3440.jpg`). Count the bone share; it should sit with the cards'.
