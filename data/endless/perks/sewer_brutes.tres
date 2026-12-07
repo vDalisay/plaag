@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "sewer_brutes"
+title = "Sewer Brutes"
+text = "Sewer Brutes take 15% of births per stack. Twice the size and slow, they take three times the blows, Bite harder and knock people down."
+archetype = "Glutton"
+rare = false
+max_stacks = 7
+effects = {"breed_brute": 1}
+prerequisite = ""

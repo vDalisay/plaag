@@ -59,6 +59,31 @@ const ADULT := {"girth": 0.80, "long": 0.84, "snout": 1.06, "ear": 0.105, "eye":
 const PUP := {"girth": 1.04, "long": 0.62, "snout": 0.58, "ear": 0.17, "eye": 0.056, "tail": 0.40, "leg": 0.66, "tufts": 0.7, "pup": true,
 	"families": 3, "first": 0.30,
 	"shape": [1.0, 1.10, 1.08, 1.04, 1.0, 0.94, 0.90, 1.0, 1.24, 1.20, 1.04, 0.92, 0.80]}
+## The Breeds (GLOSSARY: Breed; docs/adr/0009): each is the Adult with a build
+## of its own and one mark of its own, in the same two inks. `bend` and `lift` are
+## added to every drawing (a hunch, a crouch); `mark` is cut in bone that stays
+## bone in Rage, so a Breed still reads when every other cut prints red. The sim
+## draws each at its own size (breeds.gd SIZE).
+## A Bloater: a smooth black ball on stubs, buboes swollen on its back.
+const BLOATER := {"name": "bloater", "girth": 1.08, "long": 0.80, "snout": 0.90, "ear": 0.095, "eye": 0.036, "tail": 0.58, "leg": 0.62, "tufts": 0.5,
+	"families": 3, "first": 0.25, "lift": 0.05, "bend": [-4, 4, 0, 2, -2], "mark": "bubo",
+	"shape": [1.02, 1.28, 1.40, 1.44, 1.45, 1.42, 1.32, 1.12, 0.84, 0.76, 0.84, 0.82, 0.72]}
+## A Plague-bearer: thin and stooped, dragging a smear of itself behind, a sore
+## open on its shoulder.
+const BEARER := {"name": "bearer", "girth": 0.82, "long": 0.90, "snout": 1.10, "ear": 0.10, "eye": 0.038, "tail": 0.70, "leg": 0.78, "tufts": 1.25,
+	"families": 6, "first": 0.10, "lift": -0.02, "bend": [6, 6, -6, -12, -10], "mark": "smudge",
+	"shape": [0.86, 0.94, 1.02, 1.04, 1.06, 1.02, 0.98, 0.96, 0.78, 0.74, 0.80, 0.80, 0.70]}
+## A Sewer Brute: shoulders over its head, the head slung low, a notch cut in
+## the hump.
+const BRUTE := {"name": "brute", "girth": 0.96, "long": 0.90, "snout": 1.0, "ear": 0.095, "eye": 0.034, "tail": 0.70, "leg": 0.92, "tufts": 1.1,
+	"families": 6, "first": 0.10, "lift": 0.02, "bend": [14, 14, -10, -24, -16], "mark": "notch",
+	"shape": [0.84, 0.90, 0.98, 1.04, 1.18, 1.32, 1.36, 1.20, 0.88, 0.80, 0.86, 0.84, 0.74]}
+## A Runner: long and low, a thin head, a slash down its back.
+const RUNNER := {"name": "runner", "girth": 0.72, "long": 1.30, "snout": 1.22, "ear": 0.082, "eye": 0.034, "tail": 1.12, "leg": 0.98, "tufts": 0.8,
+	"families": 6, "first": 0.10, "lift": -0.07, "bend": [-14, -4, 8, 8, 10], "mark": "slash",
+	"shape": [0.86, 0.92, 1.0, 1.0, 1.0, 0.98, 0.94, 0.90, 0.76, 0.72, 0.80, 0.78, 0.70]}
+## Every Adult's kind by Breed, the plain one first (the sim's Breed numbers).
+const BREEDS := [ADULT, BLOATER, BEARER, BRUTE, RUNNER]
 ## The bone rim, metres at the size of one.
 const RIM := 0.045
 
@@ -261,9 +286,10 @@ static func ink(poses: Texture2D, kind: Dictionary) -> ShaderMaterial:
 
 
 ## The rat in one drawing, every variant in it: [hide and limbs, what lies on them].
-static func cut(kind: Dictionary, pose: Dictionary) -> Array:
+static func cut(kind: Dictionary, drawing: Dictionary) -> Array:
 	var skin := Cut.new()
 	var marks := Cut.new()
+	var pose := _posed(kind, drawing)
 	var sp := spine(kind, pose)
 	_hide(skin, sp, kind)
 	_fur(marks, sp, kind)
@@ -273,7 +299,138 @@ static func cut(kind: Dictionary, pose: Dictionary) -> Array:
 		_leg(skin, marks, sp, kind, flank, pose.fore[k], true)
 		_leg(skin, marks, sp, kind, flank, pose.hind[k], false)
 	_tail(marks, sp, kind, pose.get("tail", [0.2, 0.1]))
+	match String(kind.get("mark", "")):
+		"bubo": _buboes(marks, sp, kind)
+		"smudge": _smudge(skin, marks, sp, kind)
+		"notch": _notch(marks, sp, kind)
+		"slash": _scar(marks, sp, SLASH, 0.046, role(PATCH))
 	return [skin, marks]
+
+
+## A drawing bent and raised by the kind's own carriage.
+static func _posed(kind: Dictionary, pose: Dictionary) -> Dictionary:
+	if not kind.has("bend"):
+		return pose
+	var out: Dictionary = pose.duplicate(true)
+	var bend: Array = out.bend
+	var add: Array = kind.bend
+	for k in 5:
+		bend[k] = float(bend[k]) + float(add[k])
+	out.lift = float(out.get("lift", 0.0)) + float(kind.get("lift", 0.0))
+	return out
+
+
+## A Runner's slash: from behind the left ear, over the ridge, down the right hip
+## ([along, off the ridge]).
+const SLASH := [[7.0, -0.66], [5.7, -0.34], [4.3, 0.06], [3.0, 0.44], [2.1, 0.74]]
+
+
+## Buboes swollen on a Bloater's back, each lit as a knife lifts a dome: a thick
+## crescent of bone on its ridge side dying to nothing round its foot, the rest
+## left black. Where they sit goes by the rat's family, so no two neighbours wear
+## the same: [family mask, along, off the ridge, radius in metres]...
+const BUBOES := [
+	[1, 4.3, -0.42, 0.125], [1, 2.5, 0.66, 0.080],
+	[2, 5.5, 0.40, 0.115], [2, 3.0, -0.70, 0.090], [2, 1.9, 0.30, 0.060],
+	[4, 5.0, -0.78, 0.095], [4, 3.7, -0.86, 0.110], [4, 2.4, -0.62, 0.070], [4, 3.9, 0.50, 0.060],
+]
+static func _buboes(marks: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
+	var k := 0
+	for b: Array in BUBOES:
+		_bubo(marks, sp, kind, float(b[1]), float(b[2]), float(b[3]), int(b[0]), k)
+		k += 1
+
+
+static func _bubo(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: float, r: float, fams: int, n: int) -> void:
+	var i := clampi(roundi(s), 0, Rats.NOSE - 1)
+	var ds: float = r / (float(Rats.JOINTS[i][0]) * float(kind.long))
+	var da := r / maxf(sp.size[i].x, 0.05)
+	var a0 := PI * 0.5 - off
+	# Lit on the side toward the ridge, and a little toward the head.
+	var lit := (PI * 0.5 if off < 0.0 else -PI * 0.5) - 0.35 * signf(off)
+	var ink := role(PATCH, 0, 0, fams)
+	var outer: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	var steps := 8
+	for k in steps + 1:
+		var u := k / float(steps)
+		var t := lit + lerpf(-2.5, 2.5, u)
+		var thick := pow(sin(PI * u), 1.4) * (0.62 + 0.10 * sin(n * 2.3 + k * 1.7))
+		var wob := 1.0 + 0.07 * sin(n * 1.9 + k * 2.9)
+		outer.append(sp.hide(s + cos(t) * ds * wob, a0 + sin(t) * da * wob, 0.020))
+		inner.append(sp.hide(s + cos(t) * ds * wob * (1.0 - thick), a0 + sin(t) * da * wob * (1.0 - thick), 0.022))
+	for k in steps:
+		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], ink, sp.middle(s))
+
+
+## A Plague-bearer's smear: a low black drag lying on the street behind it, off
+## to its left of the tail, ragged, with two bone flecks; and a sore, a bone
+## crescent open toward the tail, on its right shoulder.
+const SMEAR_WIDE := [0.13, 0.17, 0.14, 0.165, 0.11, 0.075, 0.03]
+static func _smudge(skin: Cut, marks: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
+	var root := sp.at[0]
+	var path: Array[Vector3] = []
+	for k in SMEAR_WIDE.size():
+		var t := k / float(SMEAR_WIDE.size() - 1)
+		path.append(Vector3(root.x - 0.05 - 0.10 * t - 0.04 * sin(t * 6.0), 0.0, root.z - 0.06 + 0.78 * t))
+	var sides := 6
+	var rings: Array = []
+	for k in path.size():
+		var w: float = SMEAR_WIDE[k]
+		var h := minf(0.055, w * 0.42)
+		var ring: Array[Vector3] = []
+		for j in sides:
+			var a := TAU * j / sides
+			ring.append(path[k] + Vector3(cos(a) * w, maxf(0.006, 0.012 + h * (0.6 + sin(a))), 0.0))
+		rings.append(ring)
+	for k in range(1, path.size()):
+		if k == 4:
+			continue  # the drag breaks off and goes on
+		var was: Array = rings[k - 1]
+		var now: Array = rings[k]
+		var heart := (path[k] + path[k - 1]) * 0.5 + Vector3(0, 0.03, 0)
+		for j in sides:
+			var n := (j + 1) % sides
+			skin.quad(was[j], was[n], now[n], now[j], role(PLAIN), heart)
+	var cap: Array = rings[0]
+	for j in sides:
+		skin.tri(path[0] + Vector3(0, 0.03, -0.04), cap[j], cap[(j + 1) % sides], role(PLAIN), path[0] + Vector3(0, 0.03, 0.05))
+	# Two flecks lying in it, the knife drawn back along the drag.
+	for fleck: Array in [[1.4, 0.05, 0.30, 0.030], [3.6, -0.03, 0.20, 0.022]]:
+		var at := path[0].lerp(path[path.size() - 1], float(fleck[0]) / (path.size() - 1))
+		var lift := Vector3(float(fleck[1]), 0.012 + 0.055 * 1.6, 0.0)
+		var long: float = fleck[2]
+		var wide: float = fleck[3]
+		marks.tri(at + lift + Vector3(wide, 0, 0), at + lift - Vector3(wide, 0, 0.02), at + lift + Vector3(0.01, 0.0, long), role(PATCH), at)
+	# The sore on the right shoulder, open toward the tail.
+	var s := 6.2
+	var off := 0.55
+	var i := clampi(roundi(s), 0, Rats.NOSE - 1)
+	var r := 0.085
+	var ds: float = r / (float(Rats.JOINTS[i][0]) * float(kind.long))
+	var da := r / maxf(sp.size[i].x, 0.05)
+	var a0 := PI * 0.5 - off
+	var outer: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	for k in 7:
+		var t := lerpf(-2.3, 2.3, k / 6.0)
+		var thick := sin(PI * k / 6.0)
+		outer.append(sp.hide(s + cos(t) * ds, a0 + sin(t) * da, 0.016))
+		inner.append(sp.hide(s + cos(t) * ds * lerpf(0.92, 0.42, thick), a0 + sin(t) * da * lerpf(0.92, 0.42, thick), 0.018))
+	for k in 6:
+		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], role(PATCH), sp.middle(s))
+
+
+## A Sewer Brute's notch: a wedge of bone cut out of the hump, its broad end
+## toothed across the shoulders, its point running back along the ridge.
+const NOTCH_BASE := [[6.05, -0.52], [6.30, -0.30], [6.08, -0.10], [6.36, 0.12], [6.12, 0.34], [6.02, 0.44]]
+static func _notch(marks: Cut, sp: Rats.Spine, _kind: Dictionary) -> void:
+	var apex := sp.hide(4.35, PI * 0.5 - 0.10, 0.016)
+	var heart := sp.middle(5.2)
+	for k in NOTCH_BASE.size() - 1:
+		var a: Array = NOTCH_BASE[k]
+		var b: Array = NOTCH_BASE[k + 1]
+		marks.tri(apex, sp.hide(float(a[0]), PI * 0.5 - float(a[1]), 0.016), sp.hide(float(b[0]), PI * 0.5 - float(b[1]), 0.016), role(PATCH), heart)
 
 
 static func spine(kind: Dictionary, pose: Dictionary) -> Rats.Spine:
@@ -560,7 +717,7 @@ static func _tail(b: Cut, sp: Rats.Spine, kind: Dictionary, sway: Array) -> void
 ## vertex. The mesh's UV is (role + 8 * (pull + 128), column), UV2 (families,
 ## show + 128).
 static func bake(kind: Dictionary) -> Array:
-	var key := "pup" if kind.has("pup") else "adult"
+	var key: String = kind.get("name", "pup" if kind.has("pup") else "adult")
 	if _baked.has(key):
 		return _baked[key]
 	var poses := drawings()

@@ -1226,15 +1226,26 @@ func fling(at: Vector3, radius: float, strength: float) -> void:
 		if far > radius:
 			continue
 		var part := (1.0 - 0.7 * far / radius) * dice.randf_range(0.75, 1.1)
-		p.state = Person.REEL
-		p.flight = 0.35 + 0.05 * strength * part
-		p.flown = _clock
-		p.velocity = off / maxf(far, 0.1) * strength * part / p.flight
-		p.wait = p.flight + dice.randf_range(0.5, 0.9)
-		p.cooldown = maxf(p.cooldown, p.wait + 0.4)
-		p.touch_left = maxf(p.touch_left, p.wait + 0.4)
-		p.yaw = atan2(-off.x, -off.z)
-		flung += 1
+		knock_down(p, off / maxf(far, 0.1), strength * part)
+
+
+## One person knocked down: thrown `metres` along `way` (flat, about a unit long),
+## head over heels, to get up where they land. False for someone who cannot be
+## (away, in a doorway, held, on a roof).
+func knock_down(p: Person, way: Vector3, metres: float) -> bool:
+	if p.state in [Person.AWAY, Person.STEP] or p.held or p.perch.y > 0.0:
+		return false
+	way.y = 0.0
+	p.state = Person.REEL
+	p.flight = 0.35 + 0.05 * metres
+	p.flown = _clock
+	p.velocity = way * metres / p.flight
+	p.wait = p.flight + dice.randf_range(0.5, 0.9)
+	p.cooldown = maxf(p.cooldown, p.wait + 0.4)
+	p.touch_left = maxf(p.touch_left, p.wait + 0.4)
+	p.yaw = atan2(-way.x, -way.z)
+	flung += 1
+	return true
 
 
 # ------------------------------------------------------------------ how they fall

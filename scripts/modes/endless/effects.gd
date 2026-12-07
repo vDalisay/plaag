@@ -19,6 +19,8 @@ var surge := false
 var areas: Array[Dictionary] = []
 var bite_counter := 0
 var arms := preload("res://scripts/modes/endless/street_arms.gd").new()
+## The Colony's Breeds (breeds.gd): their shares of births and what they do.
+var breeds := preload("res://scripts/modes/endless/breeds.gd").new()
 var wave_cooldown := 0.0
 var clock := 0.0
 var flung_left := 0.0
@@ -53,6 +55,8 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	recovery = Nest.recovery_every()
 	add_child(arms)
 	arms.setup(self)
+	add_child(breeds)
+	breeds.setup(self, colony, scene.get("crowd"))
 	colony.connect("overflow_birth", arms.overflow)
 	d.bite_landed.connect(_bite)
 	d.payout.connect(_payout)
@@ -115,6 +119,7 @@ func apply(changes: Dictionary) -> void:
 			"surge_radius", "extra_pups_per_feed": colony.set(key, colony.get(key) + n)
 			"colony_feed": colony.colony_feed = true
 			"pup_shelter": colony.pup_shelter = true
+			"breed_bloater", "breed_bearer", "breed_brute", "breed_runner": breeds.take_stacks()
 			"contagion":
 				if not contagion:
 					contagion = Contagion.new()

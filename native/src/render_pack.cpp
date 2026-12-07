@@ -27,7 +27,7 @@ void pack_thrown(SimCore &c, int i, float scl) {
 		{ cp * sr, cp * cr, -sp },
 		{ sa * cr - ca * sp * sr, -sa * sr - ca * sp * cr, -ca * cp },
 	};
-	float *b = next_slot(c, r.is_pup[i] != 0);
+	float *b = next_slot(c, i);
 	for (int k = 0; k < 3; k++) {
 		b[k * 4 + 0] = m[k][0] * big;
 		b[k * 4 + 1] = m[k][1] * big;
@@ -45,7 +45,7 @@ void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt, bool eat
 	const float a = r.yaw[i];
 	const float ca = std::cos(a);
 	const float sa = std::sin(a);
-	float scl = r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE;
+	float scl = c.scale_of(i);
 	float bob = std::fabs(std::sin(c.time * 18.0f + r.phase[i])) * 0.05f * std::fmin((vx * vx + vz * vz) * 0.08f, 1.0f);
 	const float spop = r.spawn_pop[i];
 	if (spop > 0.0f) {
@@ -70,7 +70,7 @@ void pack_outdoor(SimCore &c, int i, float vx, float vz, float step_dt, bool eat
 	}
 	const float sx = scl / std::sqrt(stretch);
 	const float sz = scl * stretch;
-	float *b = next_slot(c, r.is_pup[i] != 0);
+	float *b = next_slot(c, i);
 	// Local half-turn for the -Z-facing mesh; lunge offsets still use movement yaw.
 	b[0] = -ca * sx;
 	b[1] = 0.0f;

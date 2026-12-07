@@ -498,6 +498,182 @@ func check_clock() -> void:
 	await get_tree().process_frame
 
 
+## The Breeds (breeds.gd, docs/adr/0009): a Breed's Perk shifts births its way,
+## the sim rolls births to the shares, a Sewer Brute takes several blows, and each
+## Breed does its one thing in the street.
+func check_breeds() -> void:
+	const Breeds := preload("res://scripts/modes/endless/breeds.gd")
+	var breeds: Node = scene.effects.breeds
+	var colony: Colony = scene._colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = scene._rat
+	var was_god: bool = lead.god_mode
+	var was_at: Vector3 = lead.position
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	# The shares: 15% a stack, seven at most, past a whole in proportion.
+	var one := Breeds.shares(PackedInt32Array([0, 1, 0, 0, 0]))
+	var full := Breeds.shares(PackedInt32Array([0, 0, 0, 0, 9]))
+	var two := Breeds.shares(PackedInt32Array([0, 7, 0, 0, 7]))
+	check(is_equal_approx(one[0], 0.85) and is_equal_approx(one[1], 0.15) and is_equal_approx(full[4], 1.0) and full[0] == 0.0
+		and is_equal_approx(two[1], 0.5) and is_equal_approx(two[4], 0.5), "Breeds: 15%% of births a stack, shared past a whole (%s %s %s)" % [one, full, two])
+	# The sim rolls every birth to them.
+	var lab := ColonySim.new()
+	lab.configure(Breeds.stats())
+	lab.configure({"breed_shares": Breeds.shares(PackedInt32Array([0, 2, 0, 0, 4]))})
+	for i in 2000:
+		lab.add_rat(true, Vector3(i % 50, 0, floori(i / 50.0)) * 0.4)
+	var rolled: PackedInt32Array = lab.breed_counts()
+	check(absf(rolled[0] / 2000.0 - 0.1) < 0.03 and absf(rolled[1] / 2000.0 - 0.3) < 0.04 and absf(rolled[4] / 2000.0 - 0.6) < 0.04
+		and rolled[2] == 0 and rolled[3] == 0, "Breeds: the sim rolls births to the shares (%s)" % [rolled])
+	# No Breed is born before its Perk; one stack each brings all four in.
+	var counts: PackedInt32Array = breeds.counts()
+	var unearned := false
+	for b in range(1, Breeds.COUNT):
+		unearned = unearned or (counts[b] > 0 and int(scene.stacks.get(Breeds.PERKS[b], 0)) == 0)
+	check(not unearned, "Breeds: none is born before its Perk (%s)" % [counts])
+	for b in range(1, Breeds.COUNT):
+		if not scene.stacks.has(Breeds.PERKS[b]):
+			scene._chosen(Breeds.PERKS[b])
+	var held: PackedInt32Array = breeds.stacks
+	check(held[1] >= 1 and held[2] >= 1 and held[3] >= 1 and held[4] >= 1, "Breeds: their Perks are held (%s)" % [held])
+	var born: Array[int] = []
+	for i in 120:
+		var id: int = colony.spawn_adult(lead.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
+		if id >= 0:
+			born.append(id)
+	var after: PackedInt32Array = breeds.counts()
+	var each := true
+	for b in range(1, Breeds.COUNT):
+		each = each and after[b] - counts[b] >= 4
+	check(born.size() >= 100 and each and after[0] - counts[0] < born.size() * 0.75, "Breeds: births follow their Perks (%s to %s)" % [counts, after])
+	for id in born:
+		if sim.has_rat(id):
+			sim.set_rat_breed(id, Breeds.PLAIN)
+			sim.kill_rat(id)
+	colony.settle()
+	# A Sewer Brute takes three times the blows a plain Adult does.
+	var spot := lead.position + Vector3(2, 0, 0)
+	var brute := sim.add_rat(false, spot, Breeds.BRUTE)
+	var plain := sim.add_rat(false, spot, Breeds.PLAIN)
+	var plain_blows := 0
+	while sim.has_rat(plain) and plain_blows < 20:
+		sim.damage_rat(plain, 1.0)
+		plain_blows += 1
+	var brute_blows := 0
+	while sim.has_rat(brute) and brute_blows < 40:
+		sim.damage_rat(brute, 1.0)
+		brute_blows += 1
+	check(brute_blows == 3 * plain_blows, "Breeds: a Sewer Brute takes %d blows to a plain Adult's %d" % [brute_blows, plain_blows])
+	# Each does its thing beside someone in the street.
+	var victim := _living_person() as Person
+	check(victim != null, "Breeds: someone in the street")
+	if victim == null:
+		lead.god_mode = was_god
+		return
+	lead.position = victim.position + Vector3(4, 0, 0)
+	await wait_seconds(0.4)
+	# The street can empty while the Colony feeds: then a few come to market.
+	var called := []
+	victim = _breeds_victim(lead.position, called)
+	check(victim != null, "Breeds: someone by the Lead Rat")
+	if victim == null:
+		lead.position = was_at
+		lead.god_mode = was_god
+		return
+	var shot: float = victim.infection.value
+	var bursts: int = breeds.bursts
+	var hits: int = breeds.burst_hits
+	var bloater := sim.add_rat(false, victim.position + Vector3(0.6, 0, 0), Breeds.BLOATER)
+	sim.kill_rat(bloater)
+	await wait_seconds(0.5)
+	check(breeds.bursts == bursts + 1 and breeds.burst_hits == hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
+		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %.1f to %.1f)" % [breeds.bursts - bursts, shot, victim.infection.value])
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var clouds: int = breeds.clouds
+		var cloud_hits: int = breeds.cloud_hits
+		shot = victim.infection.value
+		colony.breed_bit.emit(Breeds.BEARER, victim.get_instance_id(), victim.position, Vector3.FORWARD)
+		await wait_seconds(1.2)
+		check(breeds.clouds == clouds + 1 and breeds.cloud_hits >= cloud_hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
+			"Breeds: a Plague-bearer's Bite leaves a cloud of Infection (%d ticks reached)" % (breeds.cloud_hits - cloud_hits))
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var knocks: int = breeds.knocks
+		await get_tree().physics_frame
+		colony.breed_bit.emit(Breeds.BRUTE, victim.get_instance_id(), victim.position, Vector3.FORWARD)
+		check(breeds.knocks > knocks and victim.state == Person.REEL, "Breeds: a Sewer Brute's Bite knocks people down")
+	await wait_seconds(1.6)
+	victim = _breeds_victim(lead.position, called)
+	if victim != null and victim.state != Person.REEL:
+		var drags: int = breeds.drags
+		var was: Vector3 = victim.position
+		# Bitten from the Lead Rat's side, where the street is open: dragged that way.
+		var way := Vector3(lead.position.x - was.x, 0.0, lead.position.z - was.z)
+		way = way.normalized() if way.length_squared() > 0.01 else Vector3.BACK
+		colony.breed_bit.emit(Breeds.RUNNER, victim.get_instance_id(), victim.position, -way)
+		# Thrown toward the Runner at once (what the crowd does with them after,
+		# among the Brutes' knocks and the press of the market, is the crowd's).
+		var pull := victim.velocity.dot(way)
+		check(breeds.drags == drags + 1 and victim.state == Person.REEL and pull > 1.0,
+			"Breeds: a Runner's Bite drags its victim down toward it (%d drags, state %d, %.2f m/s)" % [breeds.drags - drags, victim.state, pull])
+		await wait_seconds(0.25)
+	# Runners dart ahead at people near the Lead Rat, and their real Bites land.
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		lead.position = victim.position + Vector3(5, 0, 0)
+	var darts: int = sim.darts()
+	var runners: Array[int] = []
+	for i in 16:
+		runners.append(sim.add_rat(false, lead.position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), Breeds.RUNNER))
+	var waited := 0.0
+	while sim.darts() == darts and waited < 4.0:
+		await wait_seconds(0.25)
+		waited += 0.25
+	check(sim.darts() > darts, "Breeds: Runners dart at people near the Lead Rat (%d darts)" % (sim.darts() - darts))
+	for id in runners:
+		if sim.has_rat(id):
+			sim.kill_rat(id)
+	colony.settle()
+	for p: Variant in called:
+		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
+			scene.crowd.leave(p)
+	lead.position = was_at
+	lead.god_mode = was_god
+	await wait_seconds(0.3)
+
+
+## Someone standing within 12 m of `at` for the Breeds' checks. When nobody is,
+## six come to market round `at`, and are kept in `called` to be sent home.
+func _breeds_victim(at: Vector3, called: Array) -> Person:
+	var p := _living_person_near(at, 12.0)
+	if p != null:
+		return p
+	var crowd: Node = scene.crowd
+	var band: RefCounted = crowd.new_band("market")
+	band.home = at
+	band.anchor = at
+	band.waiting = 6
+	crowd.bands.append(band)
+	for i in 6:
+		var a := i * 2.39996
+		called.append(crowd.recruit(band, at + Vector3(cos(a), 0.0, sin(a)) * (2.5 + 0.4 * i), Vector2.ZERO))
+	return _living_person_near(at, 12.0)
+
+
+## Someone of the Crowd still alive within `reach` of `at`, standing, or null.
+func _living_person_near(at: Vector3, reach: float) -> Person:
+	for p in scene.crowd.people:
+		if is_instance_valid(p) and p.infection != null and not p.infection.is_dead() and p.state not in [Person.AWAY, Person.STEP, Person.REEL] \
+				and not p.held and p.perch.y <= 0.0 and p.position.distance_to(at) <= reach:
+			return p
+	return null
+
+
 ## Walks the Lead Rat over where a house stands: how far he got.
 func walk_over(house: House, span: float) -> float:
 	var middle: Vector3 = house.get_meta("middle")
@@ -794,6 +970,7 @@ func exercise() -> void:
 	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)
 	doctor._finish_flask()
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
+	await check_breeds()
 	await check_pressure()
 	await check_rage()
 	await check_clock()

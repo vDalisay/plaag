@@ -204,7 +204,7 @@ void step_funnel_in(SimCore &c, int i, float step_dt) {
 		return;
 	}
 	const float sc = lerpf(0.2f, 1.0f, clampf(r.state_t[i] / FUNNEL_TIME, 0.0f, 1.0f));
-	pack_plain(c, i, (r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE) * sc);
+	pack_plain(c, i, c.scale_of(i) * sc);
 }
 
 void step_pour_out(SimCore &c, int i, float step_dt) {
@@ -220,7 +220,7 @@ void step_pour_out(SimCore &c, int i, float step_dt) {
 		c.dirty_layout = true;
 	}
 	const float sc = lerpf(1.0f, 0.2f, clampf(r.state_t[i] / FUNNEL_TIME, 0.0f, 1.0f));
-	pack_plain(c, i, (r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE) * sc);
+	pack_plain(c, i, c.scale_of(i) * sc);
 }
 
 int find_corpse(const SimCore &c, float px, float pz, float radius) {

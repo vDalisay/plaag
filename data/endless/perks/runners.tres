@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "runners"
+title = "Runners"
+text = "Runners take 15% of births per stack. They run fast, dart at people near the Lead Rat and drag them down, but Bite at half strength."
+archetype = "Frenzy"
+rare = false
+max_stacks = 7
+effects = {"breed_runner": 1}
+prerequisite = ""

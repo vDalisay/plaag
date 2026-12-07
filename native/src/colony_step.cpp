@@ -56,16 +56,60 @@ int zone_at(const SimCore &c, float px, float pz) {
 	return -1;
 }
 
+// The people a Runner may dart at this frame: the living near the Lead Rat.
+static void find_dart_marks(SimCore &c, float lpx, float lpz) {
+	c.dart_marks.clear();
+	bool any = false;
+	for (int b = 1; b < BREEDS; b++) {
+		any = any || (c.params.breed[b].dart > 0.0f && c.rats.breed_adults[b] > 0);
+	}
+	if (!any) {
+		return;
+	}
+	const float leash2 = DART_LEASH * DART_LEASH;
+	for (int k = 0; k < (int)c.folk_x.size() && (int)c.dart_marks.size() < DART_MARKS; k++) {
+		const float dx = c.folk_x[k] - lpx;
+		const float dz = c.folk_z[k] - lpz;
+		if (dx * dx + dz * dz <= leash2) {
+			c.dart_marks.push_back(k);
+		}
+	}
+}
+
+// The nearest dart mark within `reach` of (px, pz), or -1.
+static int nearest_mark(const SimCore &c, float px, float pz, float reach) {
+	int best = -1;
+	float best_d2 = reach * reach;
+	for (const int k : c.dart_marks) {
+		const float dx = c.folk_x[k] - px;
+		const float dz = c.folk_z[k] - pz;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 < best_d2) {
+			best_d2 = d2;
+			best = k;
+		}
+	}
+	return best;
+}
+
 void step_colony(SimCore &c, float delta) {
 	c.time += delta;
-	c.adult_visible = 0;
-	c.pup_visible = 0;
+	for (int b = 0; b < BATCHES; b++) {
+		c.visible[b] = 0;
+	}
 	Rats &r = c.rats;
 	if (r.count == 0) {
 		return;
 	}
 	const Params &p = c.params;
 	const MoveFrame f = make_move_frame(c);
+	// Each Breed's Adults run at their own pace (Pups keep the plain one).
+	MoveFrame fb[BREEDS];
+	for (int b = 0; b < BREEDS; b++) {
+		fb[b] = f;
+		fb[b].top_speed = f.top_speed * p.breed[b].speed;
+		fb[b].surge_speed = f.surge_speed * p.breed[b].speed;
+	}
 	const float lpx = f.lpx;
 	const float lpz = f.lpz;
 	const bool has_zones = !c.zones.empty();
@@ -91,6 +135,7 @@ void step_colony(SimCore &c, float delta) {
 	}
 
 	index_townsfolk(c);
+	find_dart_marks(c, lpx, lpz);
 	rebuild_spatial_hash(c);
 	// The Follow's trail and plan, then what every rat feels from its neighbours.
 	follow_begin(c, delta);
@@ -135,12 +180,14 @@ void step_colony(SimCore &c, float delta) {
 		if (r.is_pup[i] != 0) {
 			r.maturity[i] -= step_dt;
 			if (r.maturity[i] <= 0.0f) {
-				// Mature: the Pup grows into an Adult's health pool, keeping its wounds.
+				// Mature: the Pup grows into an Adult's health pool (its Breed's),
+				// keeping its wounds, and shows its Breed.
 				r.is_pup[i] = 0;
 				r.coat[i] = coat_of(c, i);
-				r.hp[i] += std::fmax(0.0f, p.rat_health - p.pup_health);
+				r.hp[i] += std::fmax(0.0f, c.full_health(i) - p.pup_health);
 				r.pup_count = std::max(0, r.pup_count - 1);
 				r.adult_count++;
+				r.breed_adults[r.breed[i]]++;
 				r.spawn_pop[i] = -0.28f;
 				c.events.matured_rats.push_back(r.id[i]);
 				c.events.maturings.push_back(r.pos_x[i]);
@@ -167,13 +214,24 @@ void step_colony(SimCore &c, float delta) {
 		// ---- Outdoor rat
 		const float px = r.pos_x[i];
 		const float pz = r.pos_z[i];
+		const MoveFrame &f = r.is_pup[i] != 0 ? fb[PLAIN] : fb[r.breed[i]];
+		// A Runner's dart: it runs out, rests, then is ready again.
+		const float dart_reach = r.is_pup[i] != 0 ? 0.0f : p.breed[r.breed[i]].dart;
+		if (r.dart_t[i] > 0.0f) {
+			r.dart_t[i] -= step_dt;
+			if (r.dart_t[i] <= 0.0f) {
+				r.dart_t[i] = -DART_REST;
+			}
+		} else if (r.dart_t[i] < 0.0f) {
+			r.dart_t[i] = std::fmin(0.0f, r.dart_t[i] + step_dt);
+		}
 
 		if (r.knock_t[i] > 0.0f) {
 			knock_slide(c, f, i, step_dt);
 			if (r.air_len[i] > 0.0f) {
-				pack_thrown(c, i, r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE);
+				pack_thrown(c, i, c.scale_of(i));
 			} else {
-				pack_plain(c, i, r.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE);
+				pack_plain(c, i, c.scale_of(i));
 			}
 			continue;
 		}
@@ -193,6 +251,7 @@ void step_colony(SimCore &c, float delta) {
 		float gz = pz;
 		bool eating = false; // standing on a corpse
 		bool hunting = false; // on a Surge target
+		bool darting = false; // a Runner off at a person ahead
 		bool following = false; // in the Follow (its place comes from follow_aim)
 		if (st == RAID_GO) {
 			r.state_t[i] -= step_dt;
@@ -277,11 +336,38 @@ void step_colony(SimCore &c, float delta) {
 					}
 				}
 			}
+			if (st == FOLLOW && !use_swarm && dart_reach > 0.0f && is_slice && r.escaping[i] == 0) {
+				if (r.dart_t[i] == 0.0f && r.bite_cd[i] <= 0.0f) {
+					// Ready: off at the nearest person by the Lead Rat, if one is in reach.
+					const int k = nearest_mark(c, px, pz, dart_reach);
+					if (k >= 0) {
+						r.dart_t[i] = DART_TIME;
+						r.goal_x[i] = c.folk_x[k];
+						r.goal_z[i] = c.folk_z[k];
+						c.darts++;
+					} else {
+						r.dart_t[i] = -0.5f; // look again in a moment
+					}
+				} else if (r.dart_t[i] > 0.0f) {
+					// Keep on whoever is nearest the mark (people run).
+					const int k = nearest_mark(c, r.goal_x[i], r.goal_z[i], 2.5f);
+					if (k >= 0) {
+						r.goal_x[i] = c.folk_x[k];
+						r.goal_z[i] = c.folk_z[k];
+					} else {
+						r.dart_t[i] = -DART_REST;
+					}
+				}
+			}
 			if (st == FOLLOW) {
 				if (use_swarm) {
 					gx = c.tg_x[k_t] + r.swarm_x[i];
 					gz = c.tg_z[k_t] + r.swarm_z[i];
 					hunting = true;
+				} else if (r.dart_t[i] > 0.0f && dart_reach > 0.0f) {
+					gx = r.goal_x[i];
+					gz = r.goal_z[i];
+					darting = true;
 				} else {
 					const bool may_feed = r.is_pup[i] ? (p.pups_feed_alone || (p.pups_feed && p.colony_feed)) : (p.colony_feed && r.breed_cd[i] <= 0.0f);
 					if (is_slice && may_feed) {
@@ -408,7 +494,7 @@ void step_colony(SimCore &c, float delta) {
 			// A Surge target, a corpse or a Raid door.
 			float dir_x, dir_z;
 			float d;
-			const bool direct = st == RAID_GO || (hunting && (px - lpx) * (px - lpx) + (pz - lpz) * (pz - lpz) <= f.surge_r2);
+			const bool direct = st == RAID_GO || darting || (hunting && (px - lpx) * (px - lpx) + (pz - lpz) * (pz - lpz) <= f.surge_r2);
 			if (direct) {
 				const float dx = gx - px;
 				const float dz = gz - pz;
@@ -419,12 +505,15 @@ void step_colony(SimCore &c, float delta) {
 				d = way_to(c, f, i, gx, gz, is_slice, dir_x, dir_z);
 			}
 			if (d * d > 0.0025f) {
-				const float sp = std::fmin(d * 3.4f, hunting ? f.surge_speed : f.top_speed * (d > 4.5f ? 1.15f : 1.0f));
+				const float sp = std::fmin(d * 3.4f, hunting || darting ? f.surge_speed : f.top_speed * (d > 4.5f ? 1.15f : 1.0f));
 				dvx = dir_x * sp;
 				dvz = dir_z * sp;
 			}
-			if (hunting) {
+			if (hunting || darting) {
 				agility = 1.5f;
+			}
+			if (darting) {
+				sep_w = 0.5f; // it slips through the crowd
 			}
 		}
 		float vx = 0.0f;
@@ -433,6 +522,9 @@ void step_colony(SimCore &c, float delta) {
 
 		if (r.is_pup[i] == 0 && r.bite_cd[i] <= 0.0f && is_slice && has_t) {
 			try_bite_street(c, i, r.pos_x[i], r.pos_z[i], bite_r2, bite_cd_base);
+			if (r.bite_cd[i] > 0.0f && r.dart_t[i] > 0.0f) {
+				r.dart_t[i] = -DART_REST; // bitten: back to the stream
+			}
 		}
 
 		pack_outdoor(c, i, vx, vz, step_dt, eating && !r.escaping[i]);
