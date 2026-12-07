@@ -55,11 +55,11 @@ $shots = [ordered]@{
 
 # ---------------------------------------------------------------- the cut
 # No words until the end: the street tells it. One rat in the quiet; the Colony pouring through the town; the
-# Church sending its hunters and its saints; the great things waking; then black, silence, and the name.
+# Church sending its hunters and its saints; the great things waking; then black, silence, and the store's capsule.
 # A clip keeps `for` seconds from `from` seconds into its shot. `on` is the score's mark on the cut into it (hit or
 # tick), `marks` are marks inside it (seconds from its start), `level` the dread (0..1) the score has reached by its
 # end, `fade` a fade from the page's ink at its start. `riser` starts the climb into the drop; `drop` is black and
-# silence; `title` is the name.
+# silence; `title` is the end card: main_capsule.png (the store's main capsule) coming up out of the black.
 $cut = @(
     # The quiet: one rat in the lantern light, then its first kill.
     @{ shot = 'still'; from = 4.5; for = 4.5; fade = 1.5; level = 0.08 }
@@ -81,9 +81,12 @@ $cut = @(
     @{ shot = 'river'; from = 8.0; for = 0.4; on = 'tick'; level = 0.99 }
     @{ shot = 'archangel'; from = 24.4; for = 0.6; on = 'tick'; level = 1.0 }
     @{ drop = 0.9 }
-    @{ title = 6.0 }
+    @{ title = 7.0 }
 )
-$ink = '0x191512'; $bone = '0xfff1cf'; $red = '0x98291f'; $grey = '0x6b6157'
+$ink = '0x191512'
+# The end card is the capsule's own black and its letters' tan, so the art has no edge against the frame.
+$night = '0x120e0b'; $tan = '0xeeb870'
+$capsule = Join-Path $PSScriptRoot 'main_capsule.png'
 $font = 'C\:/Windows/Fonts/georgia.ttf'
 
 function Invoke-Ffmpeg([string[]]$Arguments) {
@@ -144,18 +147,21 @@ foreach ($clip in $cut) {
         $keyTimes += $t + $length; $keyValues += $clip.level
     } elseif ($clip.drop) {
         $length = $clip.drop
-        Invoke-Ffmpeg (@('-f', 'lavfi', '-i', "color=c=$($ink):s=1920x1080:r=$($fps):d=$length", '-vf', 'setsar=1') + $encode + $file)
+        Invoke-Ffmpeg (@('-f', 'lavfi', '-i', "color=c=$($night):s=1920x1080:r=$($fps):d=$length", '-vf', 'setsar=1') + $encode + $file)
         $cueTimes += $t; $cueKinds += 'drop'
         if ($riserFrom -ge 0) { $riserTo = $t }
     } else {
-        # The name lands on the bell; the year and the ask come up under it, plain type on the page's ink.
+        # The bell tolls in the black; the capsule comes up slowly out of it, then the ask under its name.
         $length = $clip.title
+        if (-not (Test-Path -LiteralPath $capsule)) { throw "The end card needs the store's main capsule at $capsule." }
         $up = { param($at, $over) "alpha='if(lt(t,$at),0,if(lt(t,$($at + $over)),(t-$at)/$over,1))'" }
-        $draw = "drawtext=fontfile='$font':text='Black Death':fontsize=150:fontcolor=$($bone):x=(w-tw)/2:y=(h-th)/2-60:$(& $up 0.0 0.18)," +
-            "drawtext=fontfile='$font':text='2027':fontsize=64:fontcolor=$($red):x=(w-tw)/2:y=h/2+70:$(& $up 1.6 0.9)," +
-            "drawtext=fontfile='$font':text='Wishlist on Steam':fontsize=40:fontcolor=$($grey):x=(w-tw)/2:y=h/2+170:$(& $up 2.4 0.9)"
-        Invoke-Ffmpeg (@('-f', 'lavfi', '-i', "color=c=$($ink):s=1920x1080:r=$($fps):d=$length",
-            '-vf', "$draw,fade=t=out:st=$($length - 1.2):d=1.2:color=$ink,setsar=1") + $encode + $file)
+        # The capsule fills the frame's height; its name sits right of centre, so the ask goes under it.
+        $card = "[1:v]scale=-2:1080:flags=lanczos,format=rgba[art];[0:v][art]overlay=x=(W-w)/2:y=0:shortest=1," +
+            "fade=t=in:st=0.3:d=2.2:color=$night," +
+            "drawtext=fontfile='$font':text='Wishlist on Steam':fontsize=46:fontcolor=$($tan):x=1372-tw/2:y=884:$(& $up 3.0 1.0)," +
+            "fade=t=out:st=$($length - 1.2):d=1.2:color=$night,setsar=1"
+        Invoke-Ffmpeg (@('-f', 'lavfi', '-i', "color=c=$($night):s=1920x1080:r=$($fps):d=$length",
+            '-loop', '1', '-framerate', "$fps", '-t', "$length", '-i', $capsule, '-filter_complex', $card) + $encode + $file)
         $cueTimes += $t; $cueKinds += 'title'
     }
     $parts += $file
