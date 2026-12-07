@@ -191,3 +191,7 @@ Run from the `C:\Users\Home\Documents\plaag-blows` worktree root (after ensuring
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 240 -Arguments @('--endless-probe', '--bot', '--church-bot', '--church=reliquary,inquisitor,bell', '--church-rats=140', '--spared', '--seed=43', '--limit=240')
 ```
 **Expected:** All three street foes spawn in turn, fight normally, cast their great blows on the 40 s / 45 s cadence without crashing or leaking light patches, and never cast while open/exhausted/shrugging.
+
+## Films
+
+`films/blows/` holds contact sheets from `--church-bot --church=<kind> --church-great --church-film --church-rats=120 --seed=43` at 3440x1440, one frame every 0.5 s. The film bot stands in the gap each blow leaves (between the Reliquary's arms, in the Bell's gap wedge), so the strike lights the rest of the street around it. The Inquisitor's cross reads plainest; the Reliquary and the Bell are often struck from off the screen, so their charge shows as long edges coming in from the side.
