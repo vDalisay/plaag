@@ -2623,14 +2623,28 @@ func exercise() -> void:
 	var held := int(scene.stacks.get(trophy.perk, 0))
 	check(scene.district_def.exterminator_scene != scene.hunters.SCENES[boss.kind], "Alternating hunt")
 	await wait_seconds(0.3)
+	var boss_worn_hidden: bool = trophy.state == "worn" and not bool(scene.rites.trophy_shown(trophy)) and (trophy.sign_ == null or not trophy.sign_.visible)
+	check(boss_worn_hidden, "Worn boss Trophy is hidden while the boss lives")
+	var boss_fell_at: Vector3 = (boss as Node3D).global_position
 	boss.get_node("Infection").gain_cap = 0.0
 	boss.get_node("Infection").bite(100000, 1000)
 	await wait_seconds(2.0)
 	check(scene.beaten == 1 and d.bounty == 10 and not d.has_ended(), "Rare Exterminator drop")
 	check(not picker.visible, "Boss death leaves the street open")
+	var boss_drop_dist: float = Vector2(trophy.at.x - boss_fell_at.x, trophy.at.z - boss_fell_at.z).length()
+	check(trophy.state == "lies" and bool(scene.rites.trophy_shown(trophy)) and boss_drop_dist <= 2.0,
+		"Boss Trophy lies near where the boss fell (state=%s, dist=%.2f)" % [String(trophy.state), boss_drop_dist])
+	var drop_hud: Node = scene.get_node("HUD")
+	var drop_card: Control = drop_hud.get("_drop_card") as Control
+	if drop_card != null:
+		drop_card.call("clear")
+	var boss_toasts_before: int = (drop_hud.get("_toasts") as Array).size()
 	scene._rat.position = trophy.at
 	await wait_seconds(0.25)
-	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible, "Walk into the worn Trophy for its Perk")
+	var boss_card_shown: bool = drop_card != null and bool(drop_card.call("is_showing")) and String(drop_card.call("current_kind")) == "perk"
+	var boss_toasts_after: int = (drop_hud.get("_toasts") as Array).size()
+	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible and boss_card_shown and boss_toasts_after == boss_toasts_before,
+		"Walk into the worn Trophy for its Perk and drop card")
 	scene.current_offer = "Landmark"
 	scene._offer()
 	check(picker.visible and picker.offers.all(func(p): return p.rare), "Landmark rare pool")
@@ -2756,6 +2770,9 @@ func exercise() -> void:
 	await check_gnaws()
 	await check_great_blows()
 	await check_arsenal()
+	# Last of the staged checks: it grants an Elite's Perk and takes a Find, which
+	# would change what the checks after it measure. Every Perk is granted next anyway.
+	await check_drop_cards()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
@@ -2916,6 +2933,85 @@ func exercise() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
+
+
+## Picking up an Elite Trophy and a street Find each queue a drop card and raise no toast.
+func check_drop_cards() -> void:
+	var hud: Node = scene.get_node("HUD")
+	var card: Control = hud.get("_drop_card") as Control
+	var lead: Node3D = scene._rat
+	var was_god: bool = lead.god_mode
+	var was_grace: float = scene.finds.grace
+	lead.god_mode = true
+	scene.finds.grace = 0.0
+	if card != null:
+		card.call("clear")
+
+	# 1. Elite Trophy pickup: queues a Perk drop card and raises no toast.
+	var spot_xy: Vector2 = scene._colony.nav.resolve_xy(Vector2(lead.position.x + 4.0, lead.position.z))
+	var elite_at := Vector3(spot_xy.x, 0.0, spot_xy.y)
+	var elite_perk: PerkDef = scene.perks.get("rend") as PerkDef
+	var elite_trophy: RefCounted = scene.rites.wear(null, elite_perk, "Butcher", elite_at) if elite_perk != null else null
+	check(elite_trophy != null, "Drops: Elite Trophy staged")
+	if elite_trophy != null:
+		elite_trophy.named = true  # skip arrival toast; measure pickup notices only
+		var elite_held: int = int(scene.stacks.get(elite_trophy.perk, 0))
+		var elite_hidden: bool = elite_trophy.state == "worn" and not bool(scene.rites.trophy_shown(elite_trophy)) and (elite_trophy.sign_ == null or not elite_trophy.sign_.visible)
+		check(elite_hidden, "Drops: worn Elite Trophy is hidden while the Elite lives")
+		elite_trophy.person.infection._set_value(100.0)
+		var waited := 0.0
+		while elite_trophy.state != "lies" and waited < 2.0:
+			await get_tree().physics_frame
+			waited += get_physics_process_delta_time()
+		check(elite_trophy.state == "lies", "Drops: Elite Trophy drops to lies state (%s)" % String(elite_trophy.state))
+		# Clear the Elite's own Find so walking onto the Trophy picks up only the Trophy.
+		scene.finds.clear()
+		# The Elite's Find may already have been taken as he fell (the Lead Rat stands
+		# close); its card would sit in front of the Trophy's. Start the measure clean.
+		if card != null:
+			card.call("clear")
+		var toasts_pre_elite: int = (hud.get("_toasts") as Array).size()
+		var cards_pre_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
+		lead.position = elite_trophy.at
+		await wait_seconds(0.25)
+		var cards_post_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
+		var toasts_post_elite: int = (hud.get("_toasts") as Array).size()
+		var elite_kind: String = String(card.call("current_kind")) if card != null else ""
+		check(int(scene.stacks.get(elite_trophy.perk, 0)) == elite_held + 1
+			and cards_post_elite == cards_pre_elite + 1 and elite_kind == "perk"
+			and toasts_post_elite == toasts_pre_elite,
+			"Drops: Elite Trophy pickup queues a Perk drop card and raises no toast (cards %d->%d kind=%s toasts %d->%d)" % [
+				cards_pre_elite, cards_post_elite, elite_kind, toasts_pre_elite, toasts_post_elite])
+
+	# 2. Street Find pickup: queues a Find drop card and raises no toast.
+	var find_xy: Vector2 = scene._colony.nav.resolve_xy(Vector2(lead.position.x + 5.0, lead.position.z))
+	var find_at := Vector3(find_xy.x, 0.0, find_xy.y)
+	var street_find: RefCounted = scene.finds.drop("black_candle", find_at, "street", true)
+	var toasts_pre_find: int = (hud.get("_toasts") as Array).size()
+	var cards_pre_find: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
+	if street_find != null:
+		lead.position = street_find.pos
+	await wait_seconds(0.25)
+	var cards_post_find: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
+	var toasts_post_find: int = (hud.get("_toasts") as Array).size()
+	var queue_arr: Array = card.get("_queue") as Array if card != null else []
+	var find_in_queue := false
+	for it: Variant in queue_arr:
+		if it is Dictionary and String((it as Dictionary).get("kind", "")) == "find":
+			find_in_queue = true
+			break
+	var has_find_card: bool = (card != null and String(card.call("current_kind")) == "find") or find_in_queue
+	check(street_find != null and not scene.finds.all().has(street_find)
+		and cards_post_find >= cards_pre_find + 1 and has_find_card
+		and toasts_post_find == toasts_pre_find,
+		"Drops: street Find pickup queues a Find drop card and raises no toast (cards %d->%d has_find=%s toasts %d->%d)" % [
+			cards_pre_find, cards_post_find, has_find_card, toasts_pre_find, toasts_post_find])
+
+	if card != null:
+		card.call("clear")
+	scene.finds.candle_left = 0.0
+	scene.finds.grace = was_grace
+	lead.god_mode = was_god
 
 
 ## What, if anything, moves while the Lead Rat's death runs: the street itself, a

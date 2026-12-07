@@ -1164,24 +1164,22 @@ func _burning(cell: Vector2i) -> bool:
 	return false
 
 
+## True when a Trophy should be drawn in the street (hidden while worn, by an Elite or a boss).
+func trophy_shown(t: Trophy) -> bool:
+	return t != null and t.state != "worn"
+
+
 func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: bool) -> void:
 	if t.sign_ == null:
 		return
-	if t.state == "worn" and not t.of_boss:
+	if not trophy_shown(t):
 		t.sign_.hide()
 		return
 	t.sign_.visible = t.sign_.texture != null and crowd.in_sight(t.at, 6.0)
 	if not t.sign_.visible:
 		return
 	var swing := 0.0 if calm else 0.07 * float((beat / 2) % 3 - 1)
-	var shoulder := camera.global_basis.x * (2.9 if t.of_boss else 1.5) * zoom
-	if t.state == "worn":
-		var high := t.at + Vector3(0, t.tall, -0.1) + shoulder
-		# The boss already has a face and a Cleanse shield above the hat.
-		# Sling the hide from a staff on the outside shoulder.
-		figures.bar("pole", t.at + Vector3.UP * (t.tall * 0.52) + shoulder * 0.4, high, 0.16)
-		t.sign_.stand(high, camera, zoom, swing)
-		return
+	var shoulder := Vector3.ZERO if t.of_boss else camera.global_basis.x * 1.5 * zoom
 	if t.state == "taken":
 		var fold := 1.0 if calm else clampf(floorf((0.3 - t.left) * 12.0) / 3.0, 0.0, 1.0)
 		var home := t.at.lerp(lead.position, fold * fold) + Vector3.UP * (1.35 + sin(fold * PI) * 0.6)

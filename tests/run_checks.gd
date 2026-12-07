@@ -315,6 +315,38 @@ func check_ui_bits() -> void:
 	drop_card.set("_age", float(DROP_CARD_SCRIPT.TOTAL_TIME) + 0.1)
 	drop_card.call("_process", 0.05)
 	check(not bool(drop_card.call("is_showing")), "boss drop card clears after queue empties")
+	# Ultrawide 3440x1440 placement across hud_scale 0.8..1.4.
+	var uw_ok := true
+	for k: float in [0.8, 1.0, 1.4]:
+		var uw_view := Vector2(1720.0, 720.0) / k
+		drop_card.size = uw_view
+		for kind_name: String in ["perk", "find"]:
+			var r_uw: Rect2 = drop_card.call("card_rect", kind_name)
+			uw_ok = uw_ok and r_uw.position.x > 280.0 and r_uw.end.x <= uw_view.x - 20.0 and r_uw.position.y >= float(DROP_CARD_SCRIPT.TOP_MIN) - 0.5 and r_uw.end.y <= uw_view.y - 140.0
+	check(uw_ok, "drop card stays inside right edge and clear of HUD at 3440x1440 across hud_scale 0.8..1.4")
+	# Queue shortening: when more than two cards are waiting, each waiting card holds for HOLD_FAST (~1.5 s).
+	drop_card.size = Vector2(1280.0, 720.0)
+	drop_card.call("show_perk", sample_perk, 1)
+	drop_card.call("show_find", "censer")
+	drop_card.call("show_find", "knell")
+	drop_card.call("show_bones", 10)
+	var fast_hold: float = float(DROP_CARD_SCRIPT.HOLD_FAST)
+	var fast_total: float = float(DROP_CARD_SCRIPT.FADE_IN) + fast_hold + float(DROP_CARD_SCRIPT.FADE_OUT)
+	var fast_first: bool = int(drop_card.call("queued_count")) == 3 and is_equal_approx(float(drop_card.call("current_hold")), fast_hold)
+	drop_card.set("_age", fast_total + 0.05)
+	drop_card.call("_process", 0.05)
+	var fast_second: bool = String(drop_card.call("current_kind")) == "find" and is_equal_approx(float(drop_card.call("current_hold")), fast_hold)
+	drop_card.set("_age", fast_total + 0.05)
+	drop_card.call("_process", 0.05)
+	var fast_third: bool = String(drop_card.call("current_kind")) == "find" and is_equal_approx(float(drop_card.call("current_hold")), fast_hold)
+	drop_card.set("_age", fast_total + 0.05)
+	drop_card.call("_process", 0.05)
+	var fast_fourth: bool = String(drop_card.call("current_kind")) == "bones" and is_equal_approx(float(drop_card.call("current_hold")), fast_hold)
+	drop_card.set("_age", fast_total + 0.05)
+	drop_card.call("_process", 0.05)
+	drop_card.call("show_find", "rind")
+	var normal_again: bool = is_equal_approx(float(drop_card.call("current_hold")), float(DROP_CARD_SCRIPT.HOLD))
+	check(fast_first and fast_second and fast_third and fast_fourth and normal_again, "drop card shortens hold to 1.5 s when >2 cards wait and restores 3.0 s after")
 	drop_card.free()
 
 	# UI2: Movement skill slot cooldown share, ready flash and bottom-centre layout.

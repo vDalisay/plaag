@@ -734,20 +734,14 @@ func _chosen(id: String, from_hand := false) -> void:
 		else:
 			_banked_chain = false
 
-func grant_trophy(id: String, from_boss := false) -> void:
+func grant_trophy(id: String, _from_boss := false) -> void:
 	if not perks.has(id) or not open_perk(perks[id]):
 		director.bones += 3
-		if from_boss:
-			$HUD.show_bones_drop(3)
-		else:
-			$HUD.toast("3 Bones")
+		$HUD.show_bones_drop(3)
 		return
 	grant_perk(id)
 	lean.pull(perks[id].archetype, RITE_PULL)
-	if from_boss:
-		$HUD.show_perk_drop(perks[id], int(stacks.get(id, 1)), recipes, perks, stacks)
-	else:
-		$HUD.toast(perks[id].title)
+	$HUD.show_perk_drop(perks[id], int(stacks.get(id, 1)), recipes, perks, stacks)
 
 func grant_perk(id: String) -> void:
 	stacks[id] = int(stacks.get(id, 0)) + 1
@@ -858,7 +852,8 @@ func _hunt(boss: Node3D) -> void:
 	if abomination != "" and not sending_escort:
 		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
-	rites.dress_boss(boss)
+	if rites.dress_boss(boss) != "":
+		boss.set_meta(&"had_trophy", true)
 	boss.beaten.connect(_victory.bind(boss), CONNECT_ONE_SHOT)
 	district_def.exterminator_scene = hunters.next(boss.dress_kind())
 
@@ -903,7 +898,7 @@ func _victory(boss: Node3D = null) -> void:
 	var drop_at := boss.global_position if boss != null and is_instance_valid(boss) else _rat.position
 	motes.drop(drop_at, 10.0)
 	finds.on_exterminator_beaten(drop_at)
-	var has_trophy := boss != null and rites.trophies.any(func(t: RefCounted) -> bool: return t.boss == boss)
+	var has_trophy: bool = boss != null and (boss.has_meta(&"had_trophy") or rites.trophies.any(func(t: RefCounted) -> bool: return t.boss == boss))
 	if not has_trophy:
 		$HUD.show_bones_drop(RoundDirector.EXTERMINATOR_BONES)
 	# The street saw it fall: a wave of plague goes out over the Crowd.
