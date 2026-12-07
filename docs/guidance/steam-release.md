@@ -6,7 +6,7 @@ description: How Plaag is built for Windows and uploaded to Steam with SteamPipe
 
 # Steam release guidance
 
-Plaag is sold on Steam as App **5805230**, under the store name "Black Death". It has one depot, **5805231** ("Black Death Content"), which holds the Windows release export; the store package is 1995736. `tools/steam/release.ps1` cuts a commit into that depot. Read the Godot tooling guidance first: the release takes both engine slots while it imports, exports and smoke-tests.
+Plaag is sold on Steam as App **5805230**, under the store name "Black Death: Rise of the Ratking" (store page, Steamworks settings and package alike; Steam locks the name once the store page passes review). It has one depot, **5805231** ("Black Death Content"), which holds the Windows release export; the store package is 1995736. `tools/steam/release.ps1` cuts a commit into that depot. Read the Godot tooling guidance first: the release takes both engine slots while it imports, exports and smoke-tests.
 
 ## Files
 
