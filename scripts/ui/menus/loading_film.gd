@@ -1,18 +1,19 @@
-## Opt-in film of the loading screen (--loading-film, or --loading-film=reduced). Started
-## by the Endless probe; it lives on /root so it outlasts the scene changes. From the
-## title it presses Play three times: a, after the street was loaded once at boot and
-## left (the probe starts in it), then b and c, each straight after the run before. a
-## films the swarm covering, the ring and the groove across the load (a picture every
-## 160 ms) and the swarm running off the street; b takes a few pictures; c none, so its
-## times are a player's (pictures hold the main thread). Each prints the load's marks
-## (LOADING_TIMES). Pictures go to PLAAG_TEST_ROOT, numbers to the log.
+## Opt-in film of the loading screen (--loading-film, --loading-film=reduced, or
+## --loading-film=twice). Started by the Endless probe; it lives on /root so it
+## outlasts the scene changes. Default: from the title it presses Play three times
+## (a, b, c). With --loading-film=twice: skips screenshots, clears the street caches
+## once at the title so "first" measures an uncached Play and "second" measures the
+## cached Play right after returning to the title, printing LOADING_TIMES,
+## STREET_BUILD step lines, and a LOADING_TWICE comparison line.
 extends Node
 
 const TITLE := "res://scenes/ui/title.tscn"
 const LOADING := "res://scenes/ui/loading.tscn"
+const RoundScript := preload("res://scripts/modes/endless/round.gd")
 
 var game: Node
 var reduced := false
+var twice := false
 var _ok := true
 
 
@@ -22,6 +23,7 @@ func setup(g: Node, args: PackedStringArray) -> void:
 	for a in args:
 		if a.begins_with("--loading-film"):
 			reduced = a.contains("reduced")
+			twice = a.contains("twice")
 
 
 func _ready() -> void:
@@ -30,12 +32,28 @@ func _ready() -> void:
 	Settings.set("story_seen", true)   # Play goes straight into the run here
 	await _wait(0.5)
 	get_tree().node_added.connect(_added)
-	get_tree().change_scene_to_file(TITLE)
-	await _play("a")
-	get_tree().change_scene_to_file(TITLE)
-	await _play("b")
-	get_tree().change_scene_to_file(TITLE)
-	await _play("c")   # no pictures: the times as a player has them
+	if twice:
+		get_tree().change_scene_to_file(TITLE)
+		await _until_scene(TITLE, 8000)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		RoundScript.clear_street_caches()
+		await _play("first")
+		get_tree().change_scene_to_file(TITLE)
+		await _play("second")
+		var first_ms: int = int(_ready_ms.get("first", 0))
+		var second_ms: int = int(_ready_ms.get("second", 0))
+		var second_bt: Dictionary = _build_times.get("second", {})
+		var all_hit: bool = bool(second_bt.get("glbs_cached", false)) and bool(second_bt.get("arms_cached", false)) and bool(second_bt.get("lead_cached", false)) and bool(second_bt.get("crowd_cached", false)) and bool(second_bt.get("prey_cached", false))
+		_say("second: street caches hit", all_hit)
+		print("LOADING_TWICE first_ready_ms=%d second_ready_ms=%d saved_ms=%d" % [first_ms, second_ms, first_ms - second_ms])
+	else:
+		get_tree().change_scene_to_file(TITLE)
+		await _play("a")
+		get_tree().change_scene_to_file(TITLE)
+		await _play("b")
+		get_tree().change_scene_to_file(TITLE)
+		await _play("c")   # no pictures: the times as a player has them
 	print("LOADING_FILM ok=", _ok)
 	get_tree().quit(0 if _ok else 1)
 
@@ -50,6 +68,8 @@ func _wait(t: float) -> void:
 
 
 func _expose(id: String) -> void:
+	if twice:
+		return
 	await RenderingServer.frame_post_draw
 	var picture := get_viewport().get_texture().get_image()
 	var tag := "r_" if reduced else ""
@@ -87,6 +107,7 @@ func _play(run: String) -> void:
 	var pressed := Time.get_ticks_msec()
 	_street_in = 0
 	_street_ready = 0
+	_street_node = null
 	title.call("choose", 0)
 	# the swarm covering the title
 	var tr: Node = get_node_or_null("/root/Transition")
@@ -148,21 +169,31 @@ func _play(run: String) -> void:
 	await _wait(0.8)
 	await _expose("%s_30_street" % run)
 	var m: Dictionary = _marks.get(run, {})
+	var ready_ms := _street_ready - _street_in
+	_ready_ms[run] = ready_ms
+	if _street_node != null and is_instance_valid(_street_node):
+		var bt: Variant = _street_node.get("build_times")
+		if bt is Dictionary:
+			_build_times[run] = (bt as Dictionary).duplicate()
 	print("LOADING_TIMES run=%s reduced=%s cached_before=%s play_to_loading_ms=%d loading_to_street_ms=%d play_to_street_ms=%d play_to_swarm_off_ms=%d marks=%s worst=%s street_in_after_play_ms=%d street_ready_ms=%d" % [
 		run, reduced, cached, entered - pressed, arrived - entered, arrived - pressed, settled - pressed, m, _worst.get(run, ""),
-		_street_in - pressed, _street_ready - _street_in])
+		_street_in - pressed, ready_ms])
 
 
 var _marks := {}
 var _worst := {}
+var _ready_ms := {}
+var _build_times := {}
 ## When the street's root entered the tree and when its _ready was done (ms ticks).
 var _street_in := 0
 var _street_ready := 0
+var _street_node: Node
 
 
 func _added(node: Node) -> void:
 	if node.scene_file_path == str(Run.config.round_scene) and node.get_parent() == get_tree().root:
 		_street_in = Time.get_ticks_msec()
+		_street_node = node
 		node.ready.connect(func() -> void: _street_ready = Time.get_ticks_msec(), CONNECT_ONE_SHOT)
 
 

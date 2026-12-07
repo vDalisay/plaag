@@ -33,10 +33,10 @@ func _init(owner: RefCounted) -> void:
 
 func cut(ink: Node) -> void:
 	for k in 2:
-		them.figures.add("locust%d" % k, Meshes.locust(ink, k), SWARM)
+		them.figures.add("locust%d" % k, Meshes.cached("locust%d" % k, func() -> ArrayMesh: return Meshes.locust(ink, k)), SWARM)
 	if not them.figures.pools.has("shade"):
-		them.figures.add("shade", Meshes.shade(ink), 6)
-	them.figures.add("bare", Meshes.bare_roof(ink), ROOFS)
+		them.figures.add("shade", Meshes.cached("shade", func() -> ArrayMesh: return Meshes.shade(ink)), 6)
+	them.figures.add("bare", Meshes.cached("bare", func() -> ArrayMesh: return Meshes.bare_roof(ink)), ROOFS)
 
 
 func size(stacks: int) -> float:

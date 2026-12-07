@@ -34,6 +34,10 @@ class Body:
 	var meal: Node3D
 	var halves: Array[Vector3] = []
 
+## Bled pale meshes and lying-pose halves cached per role across Runs in one session.
+## Body materials are never mutated during play (Drowned God's wet() only touches _live).
+static var _pale_cache := {}        # role -> {"mesh": ArrayMesh, "middle": Array}
+
 var figures: Figures
 var stains: Node3D
 var colony: Colony
@@ -43,6 +47,10 @@ var _next := {}
 var _middle := {}                   # role -> [Vector3, Vector3]: the two halves of the lying pose
 var _left := 0.0
 var _gore := 0.0
+
+
+static func clear_cache() -> void:
+	_pale_cache.clear()
 
 
 func setup(of: Figures, stain: Node3D, rats: Colony) -> void:
@@ -193,42 +201,49 @@ func _write(mm: MultiMesh, n: int, body: Body) -> void:
 ## pose says where the two halves of a body are.
 func _prepare(role: String) -> void:
 	var mm: MultiMesh = figures._bodies[role]
-	var mesh := mm.mesh as ArrayMesh
-	var arrays := mesh.surface_get_arrays(0)
-	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	for i in colors.size():
-		var c := colors[i]
-		var bled := c.lerp(PALE, BLED)
-		colors[i] = Color(bled.r, bled.g, bled.b, c.a)
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var pale := ArrayMesh.new()
-	pale.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], figures.pose_lods[role])
-	pale.custom_aabb = mesh.custom_aabb
-	# Bled dry: fewer lines than the living, so a heap is a pale mass and not a knot of ink.
-	var material := (mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial
-	for setting: Array in [["line_ink", 0.16], ["hatch_strength", 0.14], ["mid_hatch", 0.0], ["shade_tone", 1.0], ["mottle", 0.02]]:
-		material.set_shader_parameter(setting[0], setting[1])
-	pale.surface_set_material(0, material)
-	mm.mesh = pale
-	# The original baked vertices are already on the CPU. Sampling the pose
-	# texture back from the GPU would stall the first death of every trade.
-	var points: PackedVector2Array = figures.lying_points[role]
-	var middle := Vector2.ZERO
-	for point in points:
-		middle += point
-	middle /= maxf(1.0, points.size())
-	var xx := 0.0
-	var zz := 0.0
-	var xz := 0.0
-	for point in points:
-		var d := point - middle
-		xx += d.x * d.x
-		zz += d.y * d.y
-		xz += d.x * d.y
-	var turn := 0.5 * atan2(2.0 * xz, xx - zz)
-	var along := Vector3(cos(turn), 0.0, sin(turn)) * 0.45
-	var centre := Vector3(middle.x, 0.0, middle.y)
-	_middle[role] = [centre - along, centre + along]
+	if _pale_cache.has(role):
+		var cached: Dictionary = _pale_cache[role]
+		mm.mesh = cached["mesh"] as ArrayMesh
+		_middle[role] = (cached["middle"] as Array).duplicate()
+	else:
+		var mesh := mm.mesh as ArrayMesh
+		var arrays := mesh.surface_get_arrays(0)
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i in colors.size():
+			var c := colors[i]
+			var bled := c.lerp(PALE, BLED)
+			colors[i] = Color(bled.r, bled.g, bled.b, c.a)
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var pale := ArrayMesh.new()
+		pale.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], figures.pose_lods[role])
+		pale.custom_aabb = mesh.custom_aabb
+		# Bled dry: fewer lines than the living, so a heap is a pale mass and not a knot of ink.
+		var material := (mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial
+		for setting: Array in [["line_ink", 0.16], ["hatch_strength", 0.14], ["mid_hatch", 0.0], ["shade_tone", 1.0], ["mottle", 0.02]]:
+			material.set_shader_parameter(setting[0], setting[1])
+		pale.surface_set_material(0, material)
+		mm.mesh = pale
+		# The original baked vertices are already on the CPU. Sampling the pose
+		# texture back from the GPU would stall the first death of every trade.
+		var points: PackedVector2Array = figures.lying_points[role]
+		var middle := Vector2.ZERO
+		for point in points:
+			middle += point
+		middle /= maxf(1.0, points.size())
+		var xx := 0.0
+		var zz := 0.0
+		var xz := 0.0
+		for point in points:
+			var d := point - middle
+			xx += d.x * d.x
+			zz += d.y * d.y
+			xz += d.x * d.y
+		var turn := 0.5 * atan2(2.0 * xz, xx - zz)
+		var along := Vector3(cos(turn), 0.0, sin(turn)) * 0.45
+		var centre := Vector3(middle.x, 0.0, middle.y)
+		var halves: Array = [centre - along, centre + along]
+		_middle[role] = halves.duplicate()
+		_pale_cache[role] = {"mesh": pale, "middle": halves}
 	var list: Array[Body] = []
 	for i in mm.instance_count:
 		list.append(Body.new())

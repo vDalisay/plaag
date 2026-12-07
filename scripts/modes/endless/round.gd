@@ -17,6 +17,27 @@ var sending_escort := false
 var profile_frames := false
 var stream_us := 0
 var reinforcement_us := 0
+## Per-step street build timings (ms) and cache-hit flags from _ready().
+var build_times := {}
+
+
+static func clear_street_caches() -> void:
+	clear_warm_kit()
+	preload("res://scripts/modes/endless/crowd_figures.gd").clear_cache()
+	preload("res://scripts/modes/endless/bodies.gd").clear_cache()
+	preload("res://scripts/modes/endless/stains.gd").clear_cache()
+	preload("res://scripts/modes/endless/archer_figures.gd").clear_cache()
+	preload("res://scripts/modes/endless/siege_engine.gd").clear_cache()
+	preload("res://scripts/modes/endless/elites/street_meshes.gd").clear_cache()
+	preload("res://scripts/modes/endless/street_figures.gd").clear_cache()
+	preload("res://scripts/modes/endless/rat_meshes.gd").clear_cache()
+	preload("res://scripts/modes/endless/maw_meshes.gd").clear_cache()
+	preload("res://scripts/modes/endless/tentacles.gd").clear_cache()
+	preload("res://scripts/modes/endless/deep_figures.gd").clear_cache()
+	preload("res://scripts/modes/endless/calamity_meshes.gd").clear_cache()
+	preload("res://scripts/modes/endless/pox_meshes.gd").clear_cache()
+	preload("res://scripts/modes/endless/lead_figure.gd").clear_cache()
+	preload("res://scripts/modes/endless/prey_figures.gd").clear_cache()
 const STREETS := ["alley", "market", "churchyard", "riverside", "merchant_row", "square", "well", "chapel", "granary"]
 ## The open yard a Landmark, an Altar or a Bonfire stands in (rites.gd).
 const YARD := "rite"
@@ -161,12 +182,14 @@ func configure_town() -> void:
 	streaming_build(town_seed, lean.streets(STREETS))
 
 func _ready() -> void:
+	var t_total := Time.get_ticks_msec()
 	second_stage_budget_us = 1600
 	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
 	super()
 	LoadingScreen.pump()   # the loading screen's ring, while the run sets itself up
 	_rat.grow(0.0)
 	_tint_swarm()
+	var t_furn := Time.get_ticks_msec()
 	if DisplayServer.get_name() != "headless":
 		_warm_furnishings()
 		LoadingScreen.pump()
@@ -175,6 +198,7 @@ func _ready() -> void:
 		add_child(wide_street)
 		wide_street.setup(self)
 		LoadingScreen.pump()
+	var furnish_ms := Time.get_ticks_msec() - t_furn
 	director = $RoundDirector
 	last_position = _rat.position
 	rerolls += rank_of("reroll")
@@ -192,20 +216,28 @@ func _ready() -> void:
 	_colony.raid_unlocked = false
 	add_child(chain)
 	chain.setup(self)
+	var t_arms := Time.get_ticks_msec()
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
+	var arms_ms := Time.get_ticks_msec() - t_arms
 	LoadingScreen.pump()
+	var t_lead := Time.get_ticks_msec()
 	figure = preload("res://scripts/modes/endless/lead_figure.gd").attach(_rat, effects.arms.figures)
+	var lead_ms := Time.get_ticks_msec() - t_lead
 	_rat.violent_bite.connect(_mauled)
+	var t_crowd := Time.get_ticks_msec()
 	add_child(crowd)
 	crowd.setup(self)
+	var crowd_ms := Time.get_ticks_msec() - t_crowd
 	LoadingScreen.pump()
 	# The Nest's Curse: under the Vigilance director it quickens Vigilance (once,
 	# vigilance_director.gd), which thickens and hardens the town; the old clocks
 	# thickened the Crowd and hardened each person with it directly.
 	crowd.curse = 1.0 + Nest.boost("curse") if director.old_clocks else 1.0
+	var t_prey := Time.get_ticks_msec()
 	add_child(prey)
 	prey.setup(self)
+	var prey_ms := Time.get_ticks_msec() - t_prey
 	LoadingScreen.pump()
 	add_child(motes)
 	motes.setup(self)
@@ -245,6 +277,30 @@ func _ready() -> void:
 	picker.banished.connect(_banish)
 	picker.locked.connect(_lock)
 	_spawner.exterminator_arrived.connect(_hunt)
+	var total_ms := Time.get_ticks_msec() - t_total
+	var rest_ms := maxi(0, total_ms - _glbs_ms - _chunks_ms - furnish_ms - arms_ms - lead_ms - crowd_ms - prey_ms)
+	var arms_cached: bool = effects.arms != null and effects.arms.figures != null and bool(effects.arms.figures.get("cache_hit"))
+	var lead_cached: bool = figure != null and bool(figure.get("cache_hit"))
+	var crowd_cached: bool = crowd.figures != null and bool(crowd.figures.get("cache_hit"))
+	var prey_cached: bool = prey.figures != null and bool(prey.figures.get("cache_hit"))
+	build_times = {
+		"total_ms": total_ms,
+		"glbs_ms": _glbs_ms, "glbs_cached": _glbs_cached,
+		"chunks_ms": _chunks_ms,
+		"furnish_ms": furnish_ms,
+		"arms_ms": arms_ms, "arms_cached": arms_cached,
+		"lead_ms": lead_ms, "lead_cached": lead_cached,
+		"crowd_ms": crowd_ms, "crowd_cached": crowd_cached,
+		"prey_ms": prey_ms, "prey_cached": prey_cached,
+		"rest_ms": rest_ms,
+	}
+	if profile_frames:
+		print("STREET_BUILD total_ms=%d chunks_ms=%d furnish_ms=%d rest_ms=%d" % [total_ms, _chunks_ms, furnish_ms, rest_ms])
+		print("STREET_BUILD step=glbs ms=%d cached=%s" % [_glbs_ms, _glbs_cached])
+		print("STREET_BUILD step=arms ms=%d cached=%s" % [arms_ms, arms_cached])
+		print("STREET_BUILD step=lead ms=%d cached=%s" % [lead_ms, lead_cached])
+		print("STREET_BUILD step=crowd ms=%d cached=%s" % [crowd_ms, crowd_cached])
+		print("STREET_BUILD step=prey ms=%d cached=%s" % [prey_ms, prey_cached])
 	# The F9 dev menu, never in an exported release.
 	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/modes/endless/dev_menu.gd").new(self))

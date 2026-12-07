@@ -11,21 +11,40 @@ const CAPTAIN := {"c_stand": [{}, Vector3(-0.18, -0.10, 0.34)], "c_up": [{"lean"
 	"c_walk1": [{"step": -0.4, "lean": 0.1, "bob": 0.08}, Vector3(-0.18, -0.06, 0.34)]}
 
 
+static var _mesh_cache := {}
+
+
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
+
+func _cached(key: String, make: Callable) -> ArrayMesh:
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = make.call() as ArrayMesh
+	return _mesh_cache[key] as ArrayMesh
+
+
 func _ready() -> void:
 	for key: String in Meshes.POSES:
-		pool(key, Meshes.archer(self, Meshes.POSES[key]), 44, true)
+		pool(key, _cached(key, func() -> ArrayMesh: return Meshes.archer(self, Meshes.POSES[key])), 44, true)
 	for key: String in CAPTAIN:
-		pool(key, Meshes.captain(self, CAPTAIN[key][0], CAPTAIN[key][1]), 8, true)
+		var spec: Array = CAPTAIN[key]
+		pool(key, _cached(key, func() -> ArrayMesh: return Meshes.captain(self, spec[0], spec[1])), 8, true)
 	for wave in 2:
-		pool("flag%d" % wave, Meshes.flag(self, wave), 10, true)
-	pool("pavise", Meshes.pavise(self), 48, true)
-	pool("arrow", Meshes.arrow(self), 360)
+		var fkey := "flag%d" % wave
+		pool(fkey, _cached(fkey, func() -> ArrayMesh: return Meshes.flag(self, wave)), 10, true)
+	pool("pavise", _cached("pavise", func() -> ArrayMesh: return Meshes.pavise(self)), 48, true)
+	pool("arrow", _cached("arrow", func() -> ArrayMesh: return Meshes.arrow(self)), 360)
+	pool("streak", _cached("streak", _streak_mesh), 120)
+
+
+func _streak_mesh() -> ArrayMesh:
 	var streak := BoxMesh.new()
 	streak.size = Vector3(0.16, 0.01, 1.0)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, streak.get_mesh_arrays())
 	mesh.surface_set_material(0, flat(Meshes.TRIM))
-	pool("streak", mesh, 120)
+	return mesh
 
 
 static func stand(yaw: float, size: float) -> Basis:

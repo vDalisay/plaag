@@ -12,6 +12,9 @@ const Crowd := preload("res://shaders/ink/ink_crowd.gdshader")
 const LIFE := 32
 const EYES := 14
 
+## Immutable meshes cached across Runs; _sea, _eye and _rims stay per-Run.
+static var _mesh_cache := {}
+
 var limbs: Tentacles
 var _water: MeshInstance3D
 var _sea: ShaderMaterial
@@ -20,15 +23,27 @@ var _gone: Array[Dictionary] = []
 var _rims: Array[ShaderMaterial] = []
 
 
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
+
 func setup(ink: Node, tentacles: Tentacles) -> void:
 	limbs = tentacles
 	add_child(limbs)
 	limbs.build()
-	add("hole", Meshes.hole(ink), 30)
+	if not _mesh_cache.has("hole"):
+		_mesh_cache["hole"] = Meshes.hole(ink)
+	add("hole", _mesh_cache["hole"] as ArrayMesh, 30)
 	for k in 3:
-		add("collar%d" % k, Meshes.collar(ink, k), 40)
+		var key := "collar%d" % k
+		if not _mesh_cache.has(key):
+			_mesh_cache[key] = Meshes.collar(ink, k)
+		add(key, _mesh_cache[key] as ArrayMesh, 40)
 	for k in 4:
-		add("cult%d" % k, Meshes.cultist(ink, k), 30, true)
+		var key := "cult%d" % k
+		if not _mesh_cache.has(key):
+			_mesh_cache[key] = Meshes.cultist(ink, k)
+		add(key, _mesh_cache[key] as ArrayMesh, 30, true)
 	_sea = ShaderMaterial.new()
 	_sea.shader = WATER
 	_water = MeshInstance3D.new()

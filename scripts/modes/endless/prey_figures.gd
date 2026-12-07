@@ -53,6 +53,12 @@ const STRUCK := 8
 const SQUEALS := 14
 const SQUEAL_TIME := 0.25
 
+## Cached across Runs in one session, keyed on EnemyEdge.on().
+## Holds meshes, crows, the struck-paper material and the shared EnemyEdge pass table
+## (whose edge_ink parameter is synced to EnemyInk.current on setup and in finish).
+static var _cache := {}
+
+var cache_hit := false
 var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 ## A crow's ten drawings, for whoever keeps crows (street_crows.gd).
 var crows: Array[ArrayMesh] = []
@@ -65,64 +71,103 @@ var _edges := {}
 var _edge_pigment := ""
 
 
+static func clear_cache() -> void:
+	_cache.clear()
+
+
 func setup(ink: Node) -> void:
-	var paper: ShaderMaterial = ink.ink(BONE, INK, 0.07, false)
+	var edged := EnemyEdge.on()
+	cache_hit = not _cache.is_empty() and bool(_cache.get("edged", false)) == edged
+	if not cache_hit:
+		var built_paper: ShaderMaterial = ink.ink(BONE, INK, 0.07, false)
+		var built_meshes := {}
+		for kind: String in POSES:
+			for pose: int in POSES[kind]:
+				var mesh: ArrayMesh
+				match kind:
+					"pigeon": mesh = Birds.mesh(ink, Carcasses.pigeon() if pose == DEAD["pigeon"][0] else Birds.small(pose, false), 0.045)
+					"chick": mesh = _chick(ink, pose)
+					"rooster": mesh = Birds.mesh(ink, Carcasses.hen(true) if pose == DEAD["rooster"][0] else Birds.hen(pose, true), 0.045)
+					"cat": mesh = _cat(ink, pose)
+					"hen": mesh = Birds.mesh(ink, Carcasses.hen(false) if pose == DEAD["hen"][0] else Birds.hen(pose, false), 0.045)
+					"pig": mesh = _pig(ink, pose)
+					"dog": mesh = _dog(ink, pose)
+				built_meshes[kind + str(pose)] = mesh
+		# The rivals are great rats too, pale ones.
+		for pose in Rats.RUN.size():
+			built_meshes["rat%d" % pose] = Rats.rat(ink, Rats.RUN[pose], Rats.COATS[2], false, true, 0.07)
+		var b := Shrouds.Block.new()
+		b.quad(Vector3(-0.05, 0, -0.16), Vector3(0.09, 0.02, 0), Vector3(0, 0, 0.22), Vector3(-0.10, 0.02, 0.02), BONE, Vector3(0, -1, 0))
+		var feather := ArrayMesh.new()
+		b.commit(feather, ink.ink(Color.WHITE, INK, 0.03))
+		built_meshes["feather"] = feather
+		# A squeal: three short cuts flung up off the head.
+		var cry := Shrouds.Block.new()
+		for k in 3:
+			var a := (k - 1) * 0.62
+			var out := Vector3(sin(a), cos(a), 0.0)
+			var across := Vector3(out.y, -out.x, 0.0)
+			var long := 0.46 if k == 1 else 0.36
+			cry.quad(out * 0.22 - across * 0.02, out * (0.22 + long * 0.75) - across * 0.085, out * (0.22 + long), out * (0.22 + long * 0.75) + across * 0.085, BONE, Vector3(0, 0, -1))
+		var squeal_mesh := ArrayMesh.new()
+		var ink_cry: ShaderMaterial = ink.ink(Color.WHITE, INK, 0.035)
+		cry.commit(squeal_mesh, ink_cry)
+		built_meshes["squeal"] = squeal_mesh
+		var built_crows: Array[ArrayMesh] = []
+		for pose in 10:
+			built_crows.append(Birds.mesh(ink, Birds.small(pose, true), 0.05, false))
+		var built_edges := {}
+		if edged:
+			for key: String in built_meshes.keys():
+				if EDGED.has(key.rstrip("0123456789!")):
+					_edge(built_meshes[key] as Mesh, built_edges)
+		# Nothing here is ever large enough to hide the Lead Rat.
+		built_paper.set_shader_parameter("window_radius", 0.0)
+		(built_paper.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)
+		var all := {}
+		for key: String in built_meshes:
+			all[key] = built_meshes[key]
+		for pose in built_crows.size():
+			all["crow%d" % pose] = built_crows[pose]
+		for key: String in all:
+			var mesh: Mesh = all[key] as Mesh
+			for surface in mesh.get_surface_count():
+				var pass_material := mesh.surface_get_material(surface) as ShaderMaterial
+				while pass_material:
+					pass_material.set_shader_parameter("window_radius", 0.0)
+					if key == "squeal":
+						pass_material.set_shader_parameter("lift", 1.5)
+					pass_material = pass_material.next_pass as ShaderMaterial
+		_cache = {
+			"edged": edged,
+			"paper": built_paper,
+			"meshes": built_meshes,
+			"crows": built_crows,
+			"edges": built_edges,
+		}
+	var paper: ShaderMaterial = _cache["paper"] as ShaderMaterial
+	var meshes: Dictionary = _cache["meshes"] as Dictionary
+	_edges = _cache["edges"] as Dictionary
+	_edge_pigment = ""
 	for kind: String in POSES:
 		for pose: int in POSES[kind]:
-			var mesh: ArrayMesh
-			match kind:
-				"pigeon": mesh = Birds.mesh(ink, Carcasses.pigeon() if pose == DEAD["pigeon"][0] else Birds.small(pose, false), 0.045)
-				"chick": mesh = _chick(ink, pose)
-				"rooster": mesh = Birds.mesh(ink, Carcasses.hen(true) if pose == DEAD["rooster"][0] else Birds.hen(pose, true), 0.045)
-				"cat": mesh = _cat(ink, pose)
-				"hen": mesh = Birds.mesh(ink, Carcasses.hen(false) if pose == DEAD["hen"][0] else Birds.hen(pose, false), 0.045)
-				"pig": mesh = _pig(ink, pose)
-				"dog": mesh = _dog(ink, pose)
-			_batch(kind + str(pose), mesh, SLOTS[kind])
-			_batch(kind + str(pose) + "!", mesh, STRUCK, paper)
-	# The rivals are great rats too, pale ones.
+			var key := kind + str(pose)
+			var mesh: ArrayMesh = meshes[key] as ArrayMesh
+			_batch(key, mesh, SLOTS[kind])
+			_batch(key + "!", mesh, STRUCK, paper)
 	for pose in Rats.RUN.size():
-		_batch("rat%d" % pose, Rats.rat(ink, Rats.RUN[pose], Rats.COATS[2], false, true, 0.07), RATS)
-		_batch("rat%d!" % pose, (_pools["rat%d" % pose] as MultiMesh).mesh, STRUCK, paper)
-	var b := Shrouds.Block.new()
-	b.quad(Vector3(-0.05, 0, -0.16), Vector3(0.09, 0.02, 0), Vector3(0, 0, 0.22), Vector3(-0.10, 0.02, 0.02), BONE, Vector3(0, -1, 0))
-	var feather := ArrayMesh.new()
-	b.commit(feather, ink.ink(Color.WHITE, INK, 0.03))
-	_batch("feather", feather, FEATHERS)
-	# A squeal: three short cuts flung up off the head.
-	var cry := Shrouds.Block.new()
-	for k in 3:
-		var a := (k - 1) * 0.62
-		var out := Vector3(sin(a), cos(a), 0.0)
-		var across := Vector3(out.y, -out.x, 0.0)
-		var long := 0.46 if k == 1 else 0.36
-		cry.quad(out * 0.22 - across * 0.02, out * (0.22 + long * 0.75) - across * 0.085, out * (0.22 + long), out * (0.22 + long * 0.75) + across * 0.085, BONE, Vector3(0, 0, -1))
-	var squeal_mesh := ArrayMesh.new()
-	var ink_cry: ShaderMaterial = ink.ink(Color.WHITE, INK, 0.035)
-	cry.commit(squeal_mesh, ink_cry)
-	_batch("squeal", squeal_mesh, SQUEALS)
-	for pose in 10:
-		crows.append(Birds.mesh(ink, Birds.small(pose, true), 0.05, false))
-	for key: String in _pools.keys():
-		if EDGED.has(key.rstrip("0123456789!")) and not key.ends_with("!") and EnemyEdge.on():
-			_edge((_pools[key] as MultiMesh).mesh)
-	# Nothing here is ever large enough to hide the Lead Rat.
-	paper.set_shader_parameter("window_radius", 0.0)
-	(paper.next_pass as ShaderMaterial).set_shader_parameter("window_radius", 0.0)
-	var all := {}
-	for key: String in _pools:
-		all[key] = (_pools[key] as MultiMesh).mesh
-	for pose in crows.size():
-		all["crow%d" % pose] = crows[pose]
-	for key: String in all:
-		var mesh: Mesh = all[key]
-		for surface in mesh.get_surface_count():
-			var pass_material := mesh.surface_get_material(surface) as ShaderMaterial
-			while pass_material:
-				pass_material.set_shader_parameter("window_radius", 0.0)
-				if key == "squeal":
-					pass_material.set_shader_parameter("lift", 1.5)
-				pass_material = pass_material.next_pass as ShaderMaterial
+		var key := "rat%d" % pose
+		var mesh: ArrayMesh = meshes[key] as ArrayMesh
+		_batch(key, mesh, RATS)
+		_batch(key + "!", mesh, STRUCK, paper)
+	_batch("feather", meshes["feather"] as ArrayMesh, FEATHERS)
+	_batch("squeal", meshes["squeal"] as ArrayMesh, SQUEALS)
+	crows.clear()
+	crows.assign(_cache["crows"] as Array)
+	if _edge_pigment != EnemyInk.current:
+		_edge_pigment = EnemyInk.current
+		for pair: Array in _edges.values():
+			(pair[1] as ShaderMaterial).set_shader_parameter("edge_ink", EnemyEdge.ink())
 
 
 func _batch(key: String, mesh: Mesh, slots: int, over: Material = null) -> void:
@@ -148,7 +193,7 @@ func _batch(key: String, mesh: Mesh, slots: int, over: Material = null) -> void:
 
 ## Each ink of a drawing gets, last of its passes, its place kept and then the edge,
 ## both outside the widest rim it has.
-func _edge(mesh: Mesh) -> void:
+func _edge(mesh: Mesh, edges: Dictionary) -> void:
 	for surface in mesh.get_surface_count():
 		var last := mesh.surface_get_material(surface) as ShaderMaterial
 		if last == null:
@@ -160,12 +205,12 @@ func _edge(mesh: Mesh) -> void:
 			if last.shader.resource_path.ends_with("_rim.gdshader") and width != null:
 				rim = maxf(rim, float(width))
 		var key := snappedf(rim, 0.001)
-		if not _edges.has(key):
+		if not edges.has(key):
 			var mask := EnemyEdge.mask(rim)
 			mask.next_pass = EnemyEdge.prey_edge(rim)
-			_edges[key] = [mask, mask.next_pass]
-		if last != _edges[key][1]:
-			last.next_pass = _edges[key][0]
+			edges[key] = [mask, mask.next_pass]
+		if last != edges[key][1]:
+			last.next_pass = edges[key][0]
 
 
 func begin() -> void:

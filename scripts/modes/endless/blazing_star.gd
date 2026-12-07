@@ -26,14 +26,14 @@ func _init(owner: RefCounted) -> void:
 
 func cut(ink: Node) -> void:
 	for k in 3:
-		them.figures.add("comet%d" % k, Meshes.comet(ink, k), 3)
-		them.figures.add("flame%d" % k, Meshes.flame(ink, k), 40)
-	them.figures.add("stone", Meshes.fallen_star(ink), 4)
+		them.figures.add("comet%d" % k, Meshes.cached("comet%d" % k, func() -> ArrayMesh: return Meshes.comet(ink, k)), 3)
+		them.figures.add("flame%d" % k, Meshes.cached("flame%d" % k, func() -> ArrayMesh: return Meshes.flame(ink, k)), 40)
+	them.figures.add("stone", Meshes.cached("stone", func() -> ArrayMesh: return Meshes.fallen_star(ink)), 4)
 	for k in 4:
-		them.figures.add("rim%d" % k, Meshes.rim_cut(HURTS, k), 24)
-		them.figures.add("hatch%d" % k, Meshes.hatch(k), 60)
+		them.figures.add("rim%d" % k, Meshes.cached("rim%d" % k, func() -> ArrayMesh: return Meshes.rim_cut(HURTS, k)), 24)
+		them.figures.add("hatch%d" % k, Meshes.cached("hatch%d" % k, func() -> ArrayMesh: return Meshes.hatch(k)), 60)
 	if not them.figures.pools.has("shade"):
-		them.figures.add("shade", Meshes.shade(ink), 6)
+		them.figures.add("shade", Meshes.cached("shade", func() -> ArrayMesh: return Meshes.shade(ink)), 6)
 
 
 func tick(delta: float, stacks: int) -> void:

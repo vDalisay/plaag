@@ -340,10 +340,28 @@ static func stones(figures: Node) -> ArrayMesh:
 	return mesh
 
 
+static var _cache := {}
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+
+
 static func pools(figures: Node) -> void:
 	for i in OPEN.size():
-		figures.add_pool("maw%d" % i, maw(figures, OPEN[i]), 9)
-	figures.add_pool("maw_eye", eye(figures), 18)
-	figures.add_pool("maw_stone", stones(figures), 9)
-	figures.add_pool("lick", lick(figures), 100)
-	figures.add_pool("fang", fang(figures), 36)
+		var key := "maw%d" % i
+		if not _cache.has(key):
+			_cache[key] = maw(figures, OPEN[i])
+		figures.add_pool(key, _cache[key] as ArrayMesh, 9)
+	if not _cache.has("maw_eye"):
+		_cache["maw_eye"] = eye(figures)
+	figures.add_pool("maw_eye", _cache["maw_eye"] as ArrayMesh, 18)
+	if not _cache.has("maw_stone"):
+		_cache["maw_stone"] = stones(figures)
+	figures.add_pool("maw_stone", _cache["maw_stone"] as ArrayMesh, 9)
+	if not _cache.has("lick"):
+		_cache["lick"] = lick(figures)
+	figures.add_pool("lick", _cache["lick"] as ArrayMesh, 100)
+	if not _cache.has("fang"):
+		_cache["fang"] = fang(figures)
+	figures.add_pool("fang", _cache["fang"] as ArrayMesh, 36)
