@@ -3,6 +3,8 @@ extends Node
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
+const ArchangelScript := preload("res://scripts/modes/endless/church/archangel.gd")
+const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 
 var scene: Node
 var checks := 0
@@ -228,6 +230,77 @@ func check_archangel() -> void:
 	var off: Vector3 = lead.global_position - angel.ring_at
 	off.y = 0.0
 	check(off.length() <= angel.ring_r, "Archangel: the Lead Rat cannot leave the ring")
+	# The Colony shields its Lead Rat: packed round him a blow costs rats, not health; bare it costs health.
+	var colony: Node = scene._colony
+	var sim: ColonySim = colony.sim
+	var saved_hp: float = lead.health
+	var saved_max_hp: float = lead.max_health
+	var saved_invuln: float = lead._invulnerable_left
+	var saved_leap: float = lead.leap_left
+	var saved_fat: float = float(lead.glutton._fat_left) if lead.glutton != null else 0.0
+	var center := Vector3(angel.ring_at.x, 0.0, angel.ring_at.z)
+	lead.global_position = Vector3(center.x, lead.global_position.y, center.z)
+	lead.max_health = maxf(saved_max_hp, 100.0)
+	lead.health = 100.0
+	if lead.glutton != null:
+		lead.glutton._fat_left = 9.0
+	var only_lead := func(p: Vector3) -> bool:
+		var dx: float = p.x - center.x
+		var dz: float = p.z - center.z
+		return dx * dx + dz * dz < 0.0001
+	var test_blow: ArchangelScript.Blow = ArchangelScript.Blow.new()
+	test_blow.name = "sweep"
+	var want_pack: int = ChurchShield.SHIELD_FULL + ChurchShield.SHIELD_COST
+	for k in want_pack:
+		var a: float = TAU * float(k) / float(want_pack)
+		var rid: int = sim.add_rat(false, center)
+		if rid >= 0:
+			sim.set_rat_position(rid, center + Vector3(cos(a), 0.0, sin(a)) * 1.2)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz < 0.01:
+			sim.set_rat_position(id, center + Vector3(1.2, 0.0, 0.0))
+	colony._emit_counts_changed()
+	test_blow.before = angel.colony_size()
+	var packed_rats_before: int = sim.rat_count()
+	var blows_before: int = int(angel.rec["shield_blows"])
+	var spent_before: int = int(angel.rec["shield_rats"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	angel._lead_rest = 0.0
+	angel._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(is_equal_approx(lead.health, 100.0) and packed_rats_before - sim.rat_count() == ChurchShield.SHIELD_COST and int(angel.rec["shield_blows"]) == blows_before + 1 and int(angel.rec["shield_rats"]) == spent_before + ChurchShield.SHIELD_COST,
+		"Archangel: packed Colony shields Lead Rat (hp=%.2f, rats=%d->%d)" % [lead.health, packed_rats_before, sim.rat_count()])
+	var clear_r2: float = (ChurchShield.SHIELD_R + 0.5) * (ChurchShield.SHIELD_R + 0.5)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz <= clear_r2:
+			sim.kill_rat(id)
+	colony.settle()
+	var bare_hp_before: float = lead.health
+	var bare_rats_before: int = sim.rat_count()
+	var wounds_before: float = float(angel.rec["wounds_through"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	angel._lead_rest = 0.0
+	angel._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(lead.health < bare_hp_before and sim.rat_count() == bare_rats_before and float(angel.rec["wounds_through"]) > wounds_before,
+		"Archangel: bare Lead Rat takes health wound (hp=%.2f->%.2f, rats=%d->%d)" % [bare_hp_before, lead.health, bare_rats_before, sim.rat_count()])
+	lead.max_health = saved_max_hp
+	lead.health = saved_hp
+	lead._invulnerable_left = saved_invuln
+	lead.leap_left = saved_leap
+	if lead.glutton != null:
+		lead.glutton._fat_left = saved_fat
+	angel._lead_rest = 0.0
 	var infection: InfectionComponent = angel.heart.infection
 	var pilgrims := false
 	start = Time.get_ticks_msec()
