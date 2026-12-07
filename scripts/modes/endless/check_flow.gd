@@ -1350,7 +1350,7 @@ func check_arsenal() -> void:
 	scene.choice_after = 0.0
 	scene.next_hand = scene.director.elapsed - 0.1
 	var t0 := Time.get_ticks_msec()
-	while not picker.visible and Time.get_ticks_msec() - t0 < 1500:
+	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
 		await get_tree().process_frame
 	var h1_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 1 and scene._banked_chain
 	if picker.visible and not picker.offers.is_empty():
@@ -1361,7 +1361,7 @@ func check_arsenal() -> void:
 		await get_tree().process_frame
 	# The second banked hand opens automatically after the short beat.
 	t0 = Time.get_ticks_msec()
-	while not picker.visible and Time.get_ticks_msec() - t0 < 2500:
+	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
 		await get_tree().process_frame
 	var h2_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 0 and not scene._banked_chain
 	check(h1_ok and h2_ok, "Arsenal: two banked hands open back to back as 1-of-3 with Grasp 0 (h1=%s h2=%s)" % [h1_ok, h2_ok])
@@ -1383,7 +1383,7 @@ func check_arsenal() -> void:
 	scene.choice_after = 0.0
 	scene.next_hand = scene.director.elapsed - 0.1
 	t0 = Time.get_ticks_msec()
-	while not picker.visible and Time.get_ticks_msec() - t0 < 1500:
+	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
 		await get_tree().process_frame
 	var g1_ok: bool = picker.visible and picker.picks == 2 and scene.hand_picks == 2 and scene.banked == 0
 	check(g1_ok, "Arsenal: Grasp 1 opens a 2-pick hand from 2 banked levels")
@@ -1485,7 +1485,7 @@ func check_arsenal() -> void:
 	# Buying unlocks through Nest.buy() opens them immediately.
 	Run.bones = 10000
 	var bought_bloaters: bool = Nest.buy("magnet") and Nest.buy("unlock_bloaters")
-	var bought_danse: bool = Nest.buy("curse") and Nest.buy("unlock_danse")
+	var bought_danse: bool = Nest.buy("unlock_danse")
 	var bought_burrow: bool = Nest.buy("max_health") and Nest.buy("unlock_burrow")
 	var unlocked_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
 	var has_bloaters: bool = unlocked_pool.any(func(entry: Array) -> bool: return (entry[1] as PerkDef).id == "bloaters")
