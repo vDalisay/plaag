@@ -6,6 +6,7 @@ Builds Plaag for Windows and uploads it to Steam with SteamPipe (App 5805230, de
   ./tools/steam/release.ps1 -Preview           # dry run: export, smoke test, SteamPipe preview; nothing is uploaded
   ./tools/steam/release.ps1                    # export, smoke test, upload, set live on the beta branch
   ./tools/steam/release.ps1 -Branch playtest   # set live on another beta branch instead
+  ./tools/steam/release.ps1 -NoSetLive         # upload without setting it live anywhere (the app's first build)
   ./tools/steam/release.ps1 -Live              # asks first; uploads to the beta branch, then you set it live on default by hand
 docs/guidance/steam-release.md explains the branches, the version numbers and the steps done by hand.
 The build is always cut from a commit (HEAD unless -Commit is given), never from uncommitted files.
@@ -16,6 +17,7 @@ param(
     [Parameter(ParameterSetName = 'Release')][switch]$Preview,
     [Parameter(ParameterSetName = 'Release')][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Branch = 'beta',
     [Parameter(ParameterSetName = 'Release')][switch]$Live,
+    [Parameter(ParameterSetName = 'Release')][switch]$NoSetLive,
     [Parameter(ParameterSetName = 'Release')][string]$Commit = 'HEAD',
     [Parameter(ParameterSetName = 'Release')][string]$Note = '',
     [Parameter(ParameterSetName = 'Release')][switch]$SkipSmoke,
@@ -79,6 +81,7 @@ if ($Login) {
 if ($Branch -in @('default', 'public')) { throw "Steam does not let a script set the default branch live. Use -Live and set it live by hand in Steamworks." }
 if ($Live -and $Preview) { throw '-Live uploads; -Preview never does. Choose one.' }
 if ($Live -and $SkipSteam) { throw '-Live needs the upload; drop -SkipSteam.' }
+if ($Live -and $NoSetLive) { throw '-Live sets the build live on a beta branch; drop -NoSetLive.' }
 if (-not $Godot) {
     $default = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3-stable_win64_console.exe'
     $Godot = if (Test-Path -LiteralPath $default) { $default } else { (Get-Command godot -CommandType Application -ErrorAction SilentlyContinue).Source }
@@ -109,7 +112,7 @@ if ($buildNumber -gt 65535) { throw 'The build number no longer fits a Windows f
 $version = "$base.$buildNumber"
 $head = (Invoke-Git rev-parse HEAD).Trim()
 if ($sha -eq $head -and (Invoke-Git status --porcelain)) { Write-Warning "Uncommitted changes are not in this build; it is cut from $short." }
-$target = if ($Preview) { 'preview' } elseif ($SkipSteam) { 'local' } else { $Branch }
+$target = if ($Preview) { 'preview' } elseif ($SkipSteam) { 'local' } elseif ($NoSetLive) { 'unset' } else { $Branch }
 $description = "Plaag $version $short $target"
 if ($Note) { $description += " - $Note" }
 Write-Host "Plaag $version from $short ($target), Godot $engineVersion"
@@ -302,14 +305,14 @@ function Set-VdfValue([string]$Text, [string]$Key, [string]$Value) {
 }
 $appVdf = Set-VdfValue $appVdf 'Desc' $description
 $appVdf = Set-VdfValue $appVdf 'Preview' $(if ($Preview) { '1' } else { '0' })
-$appVdf = Set-VdfValue $appVdf 'SetLive' $(if ($Preview) { '' } else { $Branch })
+$appVdf = Set-VdfValue $appVdf 'SetLive' $(if ($Preview -or $NoSetLive) { '' } else { $Branch })
 $appVdf = Set-VdfValue $appVdf 'ContentRoot' "$content\"
 $appVdf = Set-VdfValue $appVdf 'BuildOutput' "$output\"
 $appVdf = Set-VdfValue $appVdf $depotId (Join-Path $PSScriptRoot "depot_build_$depotId.vdf")
 $runVdf = Join-Path $runDir "app_build_$appId.vdf"
 [IO.File]::WriteAllText($runVdf, $appVdf, $utf8)
 $user = Get-SteamUser
-Write-Host "SteamPipe $(if ($Preview) { 'preview (nothing is uploaded)' } else { "upload, live on '$Branch'" })"
+Write-Host "SteamPipe $(if ($Preview) { 'preview (nothing is uploaded)' } elseif ($NoSetLive) { 'upload, not set live' } else { "upload, live on '$Branch'" })"
 $steamLog = Join-Path $runDir 'steamcmd.log'
 # The cached login only: with no token steamcmd fails instead of asking for a password.
 & $steamcmd '+@ShutdownOnFailedCommand' 1 '+@NoPromptForPassword' 1 +login $user +run_app_build $runVdf +quit 2>&1 | Tee-Object -FilePath $steamLog
@@ -331,12 +334,12 @@ if ($Preview) {
 Add-ReleaseLog "uploaded BuildID $buildId"
 # Keep what was uploaded beside the one before it; builds/steam/content is the next export's.
 $releases = Join-Path $steamBuilds 'releases'
-$kept = Join-Path $releases "$version-$Branch"
+$kept = Join-Path $releases "$version-$target"
 [IO.Directory]::CreateDirectory($releases) | Out-Null
 if (Test-Path -LiteralPath $kept) { Remove-Item -LiteralPath $kept -Recurse -Force }
 Move-Item -LiteralPath $content -Destination $kept
 Limit-Folder $releases
-Write-Host "PASS upload: BuildID $buildId, $version, live on '$Branch'. $buildsPage"
+Write-Host "PASS upload: BuildID $buildId, $version, $(if ($NoSetLive) { 'not live on any branch' } else { "live on '$Branch'" }). $buildsPage"
 if ($Live) {
     Write-Host "To make it live for everyone: open $buildsPage, find BuildID $buildId and set it live on 'default'."
     Write-Host 'Steamworks asks you to confirm there. Nobody else, script or agent, takes that step.'
