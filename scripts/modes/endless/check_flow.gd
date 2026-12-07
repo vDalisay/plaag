@@ -708,31 +708,52 @@ func check_evolutions() -> void:
 		return
 	lead.position = victim.position + Vector3(3, 0, 0)
 	await wait_seconds(0.3)
+	# Street checks that found someone to try (each needs a person standing).
+	var ran := 0
 	# The Swollen Dead: a Bloater's burst throws whom it kills, and the body bursts again where it lands.
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
+		await get_tree().physics_frame
+		if not is_instance_valid(victim) or victim.infection.is_dead():
+			victim = _breeds_victim(lead.position, called)
+	if victim != null:
 		var links: int = breeds.links
 		var thrown: int = breeds.thrown
-		await get_tree().physics_frame
+		# In the weapons' reach at once (one just come to market is not yet).
+		scene.effects.arms.place([victim])
 		# A Bloater's burst beside them, first in the queue (the street's own may be long).
+		# It fires at once, before any Bite of the swarm's can take the victim first.
 		victim.infection._set_value(99.5)
 		breeds._bursts.push_front({"pos": victim.position + Vector3(0.5, 0, 0), "due": 0.0, "gen": 0})
+		breeds._tick_bursts()
 		await wait_seconds(1.5)
+		ran += 1
 		check(breeds.thrown > thrown and breeds.links > links and breeds.longest <= Breeds.SWELL_LINKS,
 			"Evolutions: the Swollen Dead are thrown and burst where they land (%d thrown, %d bursts, longest %d)" % [breeds.thrown - thrown, breeds.links - links, breeds.longest])
 	# Black Fog: the Bearers' Bites join into one fog, and whoever stands in it sickens.
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
+		# A band come to market round the bitten, in the weapons' reach at once.
+		var folk := _market(victim.position, called)
+		await get_tree().physics_frame
+		scene.effects.arms.place(folk)
+		if is_instance_valid(victim) and not victim.infection.is_dead():
+			folk.append(victim)
+		else:
+			victim = folk[0]
 		var ticks: int = breeds.fog_ticks
 		var clouds: int = breeds.clouds
-		var shot: float = victim.infection.value
+		var shot: float = victim.infection.value if not victim.infection.is_dead() else 0.0
 		var patches: int = breeds.fog().size()
 		for i in 4:
 			colony.breed_bit.emit(Breeds.BEARER, victim.get_instance_id(), victim.position + Vector3(0.3 * i, 0, 0), Vector3.FORWARD)
 		var grown: bool = breeds.fog().size() <= patches + 1 and breeds.fog().any(func(p: Dictionary) -> bool: return float(p.r) > Breeds.FOG_FIRST)
-		await wait_seconds(1.3)
-		check(grown and breeds.clouds == clouds and breeds.fog_ticks > ticks and (victim.infection.value > shot or victim.infection.is_dead()),
-			"Evolutions: Black Fog joins the Bites into one fog that sickens (%d patches, %d ticks, %.1f to %.1f)" % [breeds.fog().size(), breeds.fog_ticks - ticks, shot, victim.infection.value])
+		var people: int = breeds.fog_people
+		# Held standing (the swarm's own Bites would take them), so the fog finds them.
+		await _hold(folk, 1.3, minf(shot, 40.0))
+		ran += 1
+		check(grown and breeds.clouds == clouds and breeds.fog_ticks > ticks and breeds.fog_people > people,
+			"Evolutions: Black Fog joins the Bites into one fog that sickens (%d patches, %d ticks, %d sickened)" % [breeds.fog().size(), breeds.fog_ticks - ticks, breeds.fog_people - people])
 	# Sewer Kings: a Brute Feeds on a body and grows with it (a lab sim), and a grown
 	# King's Bite knocks down a whole band round its victim.
 	var lab := ColonySim.new()
@@ -752,22 +773,31 @@ func check_evolutions() -> void:
 		"Evolutions: a Sewer Brute Feeds and grows into a King (%s -> %s)" % [small, big])
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
-		_market(victim.position, called)
-		await wait_seconds(0.6)
-		victim = _living_person_near(lead.position, 12.0)
+		# A band come to market round the bitten, in the weapons' reach at once.
+		var band := _market(victim.position, called)
+		await get_tree().physics_frame
+		scene.effects.arms.place(band)
+		victim = band[0] if is_instance_valid(band[0]) and not band[0].infection.is_dead() else _living_person_near(lead.position, 12.0)
 	if victim != null:
 		var flung: int = scene.crowd.flung
-		await get_tree().physics_frame
 		breeds._knock_left = Breeds.KNOCK_RATE
 		colony.bit_grown = Breeds.KING_MOST
 		colony.breed_bit.emit(Breeds.BRUTE, victim.get_instance_id(), victim.position, Vector3.FORWARD)
 		colony.bit_grown = 0
+		ran += 1
 		check(int(scene.crowd.flung) - flung >= 3, "Evolutions: a grown King's Bite knocks a whole band flat (%d down)" % (int(scene.crowd.flung) - flung))
 	await wait_seconds(1.6)
 	# Black Lightning: after enough kills the Runners leap along a zigzag of people and Bite each.
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
-		var near := _market(lead.position + Vector3(0, 0, 5), called)
+		var near := _market(lead.position + Vector3(0, 0, 6), called)
+		# Whole and warded (the swarm round them is thick by now: a frame's Bites and
+		# bursts can take one from nothing), so a bolt finds them standing; a warded
+		# person still takes a Bite, and Infection none.
+		for p: Variant in near:
+			if is_instance_valid(p) and not p.infection.is_dead():
+				p.infection._set_value(0.0)
+				p.infection.ward_left = INF
 		await wait_seconds(0.4)
 		var runners: Array[int] = []
 		for i in 14:
@@ -780,18 +810,29 @@ func check_evolutions() -> void:
 		var reachable: int = scene.effects.arms.around(lead.position, Breeds.BOLT_HOP.y).size()
 		breeds._kills = 99
 		breeds._bolt_after = 0.0
+		# Watched through the bolt and its Bites. Any
+		# Runner near may be sent (the nearest to each hop), not only those just made;
+		# taken now, as one in the air is no longer among the nearest.
+		var watch := Array(sim.nearest_of_breed(Breeds.RUNNER, lead.position, 40.0, 64))
+		watch.append_array(runners)
 		var leaping := false
-		for i in 20:
+		var until := Time.get_ticks_msec() + 1200
+		while Time.get_ticks_msec() < until:
 			await get_tree().physics_frame
-			for id in runners:
+			for id: int in watch:
 				leaping = leaping or (sim.has_rat(id) and bool(sim.rat_info(id).get("leaping", false)))
-		await wait_seconds(0.8)
+		ran += 1
 		check(breeds.bolts > bolts and sim.leaps() > leaps and leaping and breeds.bolt_bites > bites,
-			"Evolutions: Black Lightning leaps the Runners from person to person, Biting (%d bolts, %d leaps, %d Bites; %d near, %d Runners)" % [breeds.bolts - bolts,
-			sim.leaps() - leaps, breeds.bolt_bites - bites, reachable, sim.breed_counts(true)[Breeds.RUNNER]])
+			"Evolutions: Black Lightning leaps the Runners from person to person, Biting (%d bolts, %d leaps, %s leaping, %d Bites; %d near, %d Runners; kills %d, after %.2f, path %d, speed %.1f)" % [breeds.bolts - bolts,
+			sim.leaps() - leaps, leaping, breeds.bolt_bites - bites, reachable, sim.breed_counts(true)[Breeds.RUNNER], breeds._kills, breeds._bolt_after - breeds._clock,
+			breeds._bolt_path(lead.position, Vector3.FORWARD, 10, 20.0).size(), Vector3(lead.velocity.x, 0, lead.velocity.z).length()])
 		for id in runners:
 			if sim.has_rat(id):
 				sim.kill_rat(id)
+		for p: Variant in near:
+			if is_instance_valid(p):
+				p.infection.ward_left = 0.0
+	check(ran == 4, "Evolutions: all four were tried in the street (%d of 4)" % ran)
 	colony.settle()
 	for p: Variant in called:
 		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
@@ -799,6 +840,17 @@ func check_evolutions() -> void:
 	lead.position = was_at
 	lead.god_mode = was_god
 	await wait_seconds(0.3)
+
+
+## Those of `people` still standing held at `value` Infection for `seconds`, so the
+## swarm's own Bites cannot take them before an Evolution's reach them.
+func _hold(people: Array, seconds: float, value: float) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
+		for p: Variant in people:
+			if is_instance_valid(p) and not p.infection.is_dead():
+				p.infection._set_value(value)
 
 
 ## Six people come to market round `at` (kept in `called` to be sent home).

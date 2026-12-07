@@ -371,26 +371,33 @@ static func _bubo(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: f
 		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], ink, sp.middle(s))
 
 
-## A Plague-bearer's sores, cut in bone: a great one open over its left loin, a
-## ragged lip round a black pit, broken toward the head, weeping two drips down and
-## back along the flank that swell to a drop as they run; and a small crescent on
-## its right shoulder, open toward the tail, with one short drip.
-## [along, off the ridge] from the lip to the drop, and the drop's half width.
-const DRIPS := [[[[3.62, -0.86], [3.28, -1.12], [2.88, -1.44]], 0.034], [[[4.26, -0.88], [4.06, -1.08], [3.82, -1.28]], 0.026],
-	[[[6.08, 1.04], [5.92, 1.22], [5.70, 1.40]], 0.022]]
+## A Plague-bearer's sores, cut in bone: a great one open over its loin, a ragged
+## lip round a black pit, weeping drips down and back along the flank that swell
+## to a drop as they run; and a small crescent on a shoulder, open toward the tail,
+## with one short drip. Where they sit goes by the rat's family, so the swarm is
+## not printed with one stamp: [family mask, along, off the ridge, radius, where
+## the lip breaks (0 toward the head, PI/2 down the left side) and by how much
+## either way, [[a drip's path [along, off the ridge] from the lip, the drop's
+## half width]...]].
+const SORES := [
+	[21, 3.95, -0.36, 0.150, -PI * 0.25, 0.35, [[[[3.62, -0.95], [3.25, -1.22], [2.80, -1.58]], 0.040], [[[4.26, -0.97], [4.05, -1.18], [3.78, -1.40]], 0.030]]],
+	[42, 4.55, 0.30, 0.130, PI * 0.75, 0.35, [[[[4.40, 0.95], [4.05, 1.25], [3.60, 1.55]], 0.038], [[[4.92, 0.98], [4.76, 1.20], [4.55, 1.38]], 0.028]]],
+	[11, 6.20, 0.55, 0.085, PI, 0.85, [[[[6.08, 1.04], [5.92, 1.22], [5.70, 1.42]], 0.024]]],
+	[52, 6.10, -0.62, 0.075, PI, 0.90, [[[[5.98, -1.08], [5.82, -1.26], [5.62, -1.44]], 0.022]]],
+]
 ## The lip's thickness round the pit, a share of its radius: never even.
-const LIP := [0.50, 0.64, 0.42, 0.72, 0.56, 0.36, 0.66, 0.52, 0.70, 0.46, 0.60, 0.40, 0.58]
+const LIP := [0.42, 0.70, 0.34, 0.76, 0.52, 0.30, 0.68, 0.48, 0.74, 0.40, 0.62, 0.36, 0.56]
 static func _sore(marks: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
-	_pit(marks, sp, kind, 3.95, -0.36, 0.135, -PI * 0.25, 0.45)
-	_pit(marks, sp, kind, 6.2, 0.55, 0.085, PI, 0.85)
-	for drip: Array in DRIPS:
-		_drip(marks, sp, drip[0], float(drip[1]))
+	for sore: Array in SORES:
+		var fams: int = sore[0]
+		_pit(marks, sp, kind, float(sore[1]), float(sore[2]), float(sore[3]), float(sore[4]), float(sore[5]), fams)
+		for drip: Array in sore[6]:
+			_drip(marks, sp, drip[0], float(drip[1]), fams)
 
 
-## A sore at `s`, `off`: a lip of bone `r` round, broken at `gap_at` (0 toward
-## the head, PI/2 down the left side) by `gap` radians either way, each end running
-## out to a point.
-static func _pit(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: float, r: float, gap_at: float, gap: float) -> void:
+## A sore at `s`, `off`: a lip of bone `r` round, broken at `gap_at` by `gap`
+## radians either way, each end running out to a point.
+static func _pit(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: float, r: float, gap_at: float, gap: float, fams: int) -> void:
 	var i := clampi(roundi(s), 0, Rats.NOSE - 1)
 	var ds: float = r / (float(Rats.JOINTS[i][0]) * float(kind.long))
 	var da := r / maxf(sp.size[i].x, 0.05)
@@ -406,12 +413,12 @@ static func _pit(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: fl
 		outer.append(sp.hide(s + cos(t) * ds * wob, a0 + sin(t) * da * wob, 0.020))
 		inner.append(sp.hide(s + cos(t) * ds * wob * (1.0 - thick), a0 + sin(t) * da * wob * (1.0 - thick), 0.022))
 	for k in steps:
-		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], role(PATCH), sp.middle(s))
+		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], role(PATCH, 0, 0, fams), sp.middle(s))
 
 
 ## A drip of bone over the hide through `path` ([along, off the ridge]): thin from
 ## the lip, swelling as it runs to a drop `drop` wide, rounded at its foot.
-static func _drip(marks: Cut, sp: Rats.Spine, path: Array, drop: float) -> void:
+static func _drip(marks: Cut, sp: Rats.Spine, path: Array, drop: float, fams: int) -> void:
 	var steps := 10
 	var last := path.size() - 1
 	var centre: Array[Vector3] = []
@@ -436,7 +443,7 @@ static func _drip(marks: Cut, sp: Rats.Spine, path: Array, drop: float) -> void:
 		left.append(centre[k] + side)
 		right.append(centre[k] - side)
 	for k in steps:
-		marks.quad(left[k], left[k + 1], right[k + 1], right[k], role(PATCH), centre[k] - outs[k] * 0.1)
+		marks.quad(left[k], left[k + 1], right[k + 1], right[k], role(PATCH, 0, 0, fams), centre[k] - outs[k] * 0.1)
 
 ## A Sewer Brute's notch: a wedge of bone cut out of the hump, its broad end
 ## toothed across the shoulders, its point running back along the ridge.
@@ -450,13 +457,14 @@ static func _notch(marks: Cut, sp: Rats.Spine, _kind: Dictionary) -> void:
 		marks.tri(apex, sp.hide(float(a[0]), PI * 0.5 - float(a[1]), 0.016), sp.hide(float(b[0]), PI * 0.5 - float(b[1]), 0.016), role(PATCH), heart)
 
 
-## A Sewer King's crown: the ribs of its meals worn through its hide round the
-## notch, curved horns of bone rising off the shoulders and raking back in a
-## broken ring, one snapped short behind the notch. Shown on a King alone
-## (T_KING); bone, so it stays bone in Rage. [along, off the ridge, length, half
-## width at the root, snapped].
-const CROWN := [[5.55, -0.95, 0.30, 0.040, 0], [4.55, -1.12, 0.21, 0.034, 0], [3.85, 0.10, 0.11, 0.040, 1],
-	[4.80, 0.96, 0.26, 0.038, 0], [5.80, 0.80, 0.17, 0.032, 0]]
+## A Sewer King's crown: the ribs of its meals worn through its hide across the
+## shoulders, curved horns of bone that stand out from the hump on every side and
+## curl back at their tips, a broken ring that reads from the roofs as a spiked
+## collar; the one on the ridge snapped short. Shown on a King alone (T_KING);
+## bone, so it stays bone in Rage. [along, off the ridge, length, half width at
+## the root, snapped].
+const CROWN := [[5.05, -1.28, 0.44, 0.062, 0], [5.55, -0.78, 0.56, 0.068, 0], [5.85, -0.12, 0.20, 0.064, 1],
+	[5.65, 0.50, 0.58, 0.070, 0], [5.20, 1.00, 0.40, 0.060, 0], [4.70, 1.34, 0.26, 0.052, 0]]
 static func _crown(marks: Cut, sp: Rats.Spine, _kind: Dictionary) -> void:
 	var ink := role(PATCH, T_KING)
 	for spike: Array in CROWN:
@@ -467,8 +475,8 @@ static func _crown(marks: Cut, sp: Rats.Spine, _kind: Dictionary) -> void:
 		var f := sp.turn_at(s)
 		var out := sp.out(s, a)
 		var root := sp.hide(s, a, -0.012)
-		var rise := (out * 0.8 + f.y * 0.55 + f.z * 0.3).normalized()
-		var curl := (out * 0.45 + f.y * 0.25 + f.z * 0.85).normalized()
+		var rise := (out * 0.9 + f.y * 0.5 + f.z * 0.08).normalized()
+		var curl := (out * 0.7 + f.y * 0.05 + f.z * 0.55).normalized()
 		var knee := root + rise * long * 0.55
 		var p := rise.cross(f.z).normalized()
 		var q := rise.cross(p).normalized()

@@ -58,8 +58,13 @@ func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF, was_wet
 		return
 	var start := randi() % options.size()
 	for i in options.size():
-		var who: Node3D = options[(start + i) % options.size()]
-		if not is_instance_valid(who) or not who.is_in_group("townsfolk") or who.get_node("Infection").is_dead():
+		# Checked before it is typed: one freed since the weapons' cells were filled
+		# cannot be assigned to a Node3D.
+		var found: Variant = options[(start + i) % options.size()]
+		if not is_instance_valid(found):
+			continue
+		var who: Node3D = found
+		if not who.is_in_group("townsfolk") or who.get_node("Infection").is_dead():
 			continue
 		var at := who.global_position
 		var gap := lead.distance_to(at)

@@ -17,6 +17,13 @@ func _ready() -> void:
 			_parts = arg.get_slice("=", 1).split(",")
 
 
+func _process(delta: float) -> void:
+	super(delta)
+	# The Lead Rat kept whole, so the low-health jaws stay off the pictures.
+	if game != null and is_instance_valid(game._rat):
+		game._rat.health = game._rat.max_health
+
+
 func _run() -> void:
 	var lead: Node3D = game._rat
 	_clear_street()
@@ -77,30 +84,53 @@ func _swollen(home: Vector3) -> void:
 	_swarm(90)
 	_view = 13.0
 	await _wait(1.0)
-	var town := _crowd_at(home + Vector3(5.5, 0.0, 0.0), 26, 4.5)
-	await _wait(1.2)
-	for p: Variant in town:
-		if is_instance_valid(p) and not p.infection.is_dead():
-			p.infection._set_value(92.0)
-	var at := _thickest(_town_near(game._rat.global_position, 8.0), 3.0)
-	Engine.time_scale = 0.12
-	colony.kill_followers_in_circle(at, 2.0)
+	var breeds: Node = game.effects.breeds
+	var town := _crowd_at(home + Vector3(3.0, 0.0, 0.0), 34, 6.0)
+	await _wait(0.6)
+	Engine.time_scale = 0.25
+	_sicken(town)
+	var killed := colony.kill_followers_in_circle(_thickest(_town_near(game._rat.global_position, 8.0), 3.0), 2.2).size()
+	var thrown: int = breeds.thrown
+	var links: int = breeds.links
+	await _until(func() -> bool: return breeds.thrown > thrown, 3.0)
 	await _wait(0.5)
 	await _save("swollen_thrown_13")
-	await _wait(0.5)
+	await _until(func() -> bool: return breeds.links > links, 4.0)
+	await _wait(0.12)
 	await _save("swollen_land_13")
-	await _wait(0.6)
+	_sicken(town)
+	await _until(func() -> bool: return breeds.longest >= 2, 4.0)
+	await _wait(0.2)
 	await _save("swollen_chain_13")
 	Engine.time_scale = 1.0
 	_view = 7.0
+	await _wait(0.3)
+	Engine.time_scale = 0.25
+	_sicken(town)
+	links = breeds.links
+	colony.kill_followers_in_circle(_thickest(_town_near(game._rat.global_position, 6.0), 3.0), 2.2)
+	await _until(func() -> bool: return breeds.links > links, 4.0)
 	await _wait(0.1)
-	Engine.time_scale = 0.12
-	colony.kill_followers_in_circle(_thickest(game._rat.global_position, 6.0), 2.0)
-	await _wait(0.55)
 	await _save("swollen_7")
 	Engine.time_scale = 1.0
-	_check(game.effects.breeds.links > 0, "swollen_links=%d" % game.effects.breeds.links)
+	_notes.append("swollen_killed=%d bursts=%d hits=%d" % [killed, breeds.bursts, breeds.burst_hits])
+	_check(breeds.links > 0, "swollen_links=%d" % breeds.links)
 	_dismiss(town)
+
+
+## Everyone of `town` still standing a breath from death, so a burst kills them.
+func _sicken(town: Array) -> void:
+	for p: Variant in town:
+		if is_instance_valid(p) and not p.infection.is_dead():
+			p.infection._set_value(92.0)
+
+
+## Waits (real time) until `done` holds, `most` seconds at most.
+func _until(done: Callable, most: float) -> void:
+	var waited := 0.0
+	while not done.call() and waited < most:
+		await _wait(0.03)
+		waited += 0.03
 
 
 ## Plague-bearers at seven stacks among a market: their Bites feed one fog that
@@ -110,20 +140,21 @@ func _fog(home: Vector3) -> void:
 	game.effects.breeds.force("bearer:7")
 	_put_lead(home)
 	await _wait(0.2)
-	_swarm(260)
+	_swarm(140)
 	_view = 13.0
 	await _wait(0.6)
-	var town := _crowd_at(home + Vector3(0.0, 0.0, 0.0), 40, 11.0)
+	var town := _crowd_at(home + Vector3(0.0, 0.0, 0.0), 50, 12.0)
 	await _wait(4.0)
 	await _save("fog_13")
-	_view = 34.0
-	_swarm(700)
-	_mob_at(home + Vector3(12.0, 0.0, 2.0), 24)
-	await _wait(3.0)
-	await _save("fog_34")
 	_view = 7.0
-	await _wait(0.3)
+	await _wait(0.4)
 	await _save("fog_7")
+	# A packed swarm: the fog over its edges, the pool and the street open.
+	_view = 34.0
+	_swarm(800)
+	town.append_array(_crowd_at(home + Vector3(4.0, 0.0, 0.0), 60, 18.0))
+	await _wait(4.0)
+	await _save("fog_34")
 	_check(game.effects.breeds.fog().size() > 0, "fog_patches=%d" % game.effects.breeds.fog().size())
 	_dismiss(town)
 
@@ -187,12 +218,12 @@ func _lightning(home: Vector3) -> void:
 	while breeds.bolts == bolts and waited < 1.0:
 		await _wait(0.02)
 		waited += 0.02
-	await _wait(0.07)
+	# A hop each 0.045 s of the street: a fifth of that here.
+	await _wait(1.2)
 	await _save("bolt_34_a")
-	await _wait(0.07)
+	await _wait(1.2)
 	await _save("bolt_34_b")
 	Engine.time_scale = 1.0
-	_steer(Vector3.ZERO)
 	_view = 13.0
 	await _wait(0.6)
 	bolts = breeds.bolts
@@ -203,9 +234,12 @@ func _lightning(home: Vector3) -> void:
 	while breeds.bolts == bolts and waited < 1.0:
 		await _wait(0.02)
 		waited += 0.02
-	await _wait(0.06)
+	await _wait(0.6)
 	await _save("bolt_13")
+	await _wait(0.6)
+	await _save("bolt_13_b")
 	Engine.time_scale = 1.0
+	_steer(Vector3.ZERO)
 	_check(breeds.bolts > 0 and breeds.bolt_bites > 0, "bolts=%d bites=%d" % [breeds.bolts, breeds.bolt_bites])
 	_dismiss(town)
 

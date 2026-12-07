@@ -4,14 +4,15 @@ extends MeshInstance3D
 ## leap pose, render_pack.cpp). This adds only the knife's line behind each one,
 ## a long stroke and a short one tapering along its arc, printed after the page
 ## (shaders/vfx_bolt.gdshader) and stepped at twelve drawings a second. The
-## stroke runs a little behind the rat and is cut back from its tail for two
-## drawings after it lands, so a bolt reads as a zigzag of leaping rats.
+## stroke runs a little behind the rat and is cut back from its tail for five
+## drawings after it lands, so the hops before stay on the page for a breath and
+## a bolt reads as one zigzag of leaping rats.
 
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const SHADER := preload("res://shaders/vfx_bolt.gdshader")
 const FPS := 12.0
 ## Seconds a stroke stays after its rat lands, and the most at once.
-const AFTER := 2.0 / FPS
+const AFTER := 5.0 / FPS
 const MOST := 96
 ## Strokes' widest (m) and how far behind the rat's body each ends (share of the leap).
 const WIDE := 0.17
@@ -61,7 +62,7 @@ func _process(delta: float) -> void:
 		var air := float(leap.air)
 		var t := floorf((_clock - float(leap.t0)) * FPS) / FPS
 		var head := clampf(t / air - LAG, 0.0, 1.0)
-		var tail := maxf(0.0, head - 0.7)
+		var tail := maxf(0.0, head - 0.85)
 		if t > air:
 			tail = lerpf(tail, head, clampf((t - air) / AFTER, 0.0, 1.0))
 		if head - tail < 0.06:

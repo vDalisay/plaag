@@ -19,10 +19,12 @@ uniform vec4 black_ink : source_color = vec4(0.071, 0.055, 0.051, 1.0);
 uniform sampler2D swarm : filter_linear, repeat_disable;
 uniform vec2 swarm_origin = vec2(-52.8, -52.8);
 uniform float swarm_size = 105.6;
-// Rats in a square that clear the fog there.
-uniform float packed = 2.5;
+// Rats in a square from which the fog thins, and those that clear it: it lies over
+// the swarm's thin edges and is gone where the pool is packed.
+uniform float thinning = 3.0;
+uniform float packed = 9.0;
 // Metres of paper kept round the Lead Rat.
-uniform float paper = 5.0;
+uniform float paper = 3.5;
 // Pixels (at 1080 lines) from one hatch line to the next, and the most of one in ink.
 uniform float spacing = 10.0;
 uniform float ink_width = 2.6;
@@ -48,20 +50,21 @@ void fragment() {
 	// The swarm clears it where it is packed.
 	vec2 suv = (world.xz - swarm_origin) / swarm_size;
 	float rats = texture(swarm, suv).r * 255.0;
-	fog *= 1.0 - smoothstep(0.35, packed, rats);
+	fog *= 1.0 - smoothstep(thinning, packed, rats);
 	// Paper round the Lead Rat, torn.
 	vec2 off = world.xz - endless_lead_at.xz;
 	float la = atan(off.y, off.x);
 	float torn = paper * (0.85 + 0.35 * ink_noise(vec2(cos(la), sin(la)) * 2.1 + 5.0));
-	fog *= smoothstep(torn, torn + 3.5, length(off));
+	fog *= smoothstep(torn, torn + 2.5, length(off));
 	if (fog < 0.04) {
 		discard;
 	}
-	// Hatching held to the page, against the page's own diagonal.
+	// Hatching held to the page, crossing the page's own diagonal (the lantern's night
+	// and the Crow's shadow run the other way), so the fog reads as a thing in the street.
 	vec2 px = FRAGCOORD.xy * 1080.0 / VIEWPORT_SIZE.y;
-	float line_no = floor((px.x - px.y) / spacing);
-	float across = mod(px.x - px.y, spacing);
-	float along = (px.x + px.y) * 0.7071;
+	float line_no = floor((px.x + px.y) / spacing);
+	float across = mod(px.x + px.y, spacing);
+	float along = (px.x - px.y) * 0.7071;
 	// Each line is cut into strokes along it: a stroke stands where the noise is under
 	// the fog's thickness, and tapers to a point at both ends.
 	float n = ink_noise(vec2(along / 26.0 + line_no * 3.1, line_no * 0.71));
