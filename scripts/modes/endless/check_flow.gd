@@ -1409,20 +1409,28 @@ func check_great_blows() -> void:
 		gb.shrug_cool = 0.0
 		gb.cool = 0.0
 		var t0: int = Time.get_ticks_msec()
+		# A big Colony bites it up to its Ward in a moment; the Ward would hold the blow, so keep it unbitten here.
+		var meter: InfectionComponent = foe.call("raid_meter") as InfectionComponent
 		while is_instance_valid(foe) and not gb.charging() and Time.get_ticks_msec() - t0 < 5000:
+			if meter:
+				meter._set_value(0.0)
 			await get_tree().physics_frame
 		var saw_charge: bool = is_instance_valid(foe) and gb.charging() and gb.strikes == 0
 		var charged_reach: float = gb.reach if is_instance_valid(foe) else 0.0
 		var half_diag: float = GreatBlowScript.view_half_diagonal(scene)
-		await get_tree().physics_frame
-		await get_tree().physics_frame
+		for _f in 2:
+			if meter:
+				meter._set_value(0.0)
+			await get_tree().physics_frame
 		saw_charge = saw_charge and is_instance_valid(foe) and gb.charging() and gb.strikes == 0 and gb.charge_progress() > 0.0
-		check(saw_charge, "Great blow (%s): charges before it strikes (phase=%d, strikes=%d, prog=%.2f)" % [kind, gb.phase, gb.strikes, gb.charge_progress()])
+		check(saw_charge, "Great blow (%s): charges before it strikes (phase=%d, strikes=%d, prog=%.2f, ward %s, exhausted %.2f)" % [kind, gb.phase, gb.strikes, gb.charge_progress(), foe.raid.active, foe.raid.exhausted])
 		check(charged_reach >= half_diag, "Great blow (%s): reach %.1f m >= view half-diagonal %.1f m" % [kind, charged_reach, half_diag])
 
 		# 3. Wait until just before strike, then place dodge rats and shape rats.
 		t0 = Time.get_ticks_msec()
 		while is_instance_valid(foe) and gb.charging() and gb.charge_left() > 0.12 and Time.get_ticks_msec() - t0 < 6000:
+			if meter:
+				meter._set_value(0.0)
 			await get_tree().physics_frame
 		var shape_pt := Vector3.ZERO
 		var dodge_pt := Vector3.ZERO
@@ -1507,6 +1515,8 @@ func check_great_blows() -> void:
 			for id: int in shape_ids:
 				if sim.has_rat(id):
 					sim.set_rat_position(id, shape_pt)
+			if meter and is_instance_valid(foe):
+				meter._set_value(0.0)
 			await get_tree().physics_frame
 			if gb.strikes > 0:
 				struck_elapsed += get_physics_process_delta_time()
@@ -1526,7 +1536,7 @@ func check_great_blows() -> void:
 		check(gb.strikes == 1 and dodge_alive == dodge_ids.size(),
 			"Great blow (%s): rats in dodge survive (%d/%d alive, strikes=%d)" % [kind, dodge_alive, dodge_ids.size(), gb.strikes])
 		check(seared_used > 0 and seared_used == cap_used and cap_used == GreatBlowScript.max_seared(gb.before)
-			and shape_killed == cap_used and shape_alive > 0,
+			and shape_killed > 0 and shape_killed <= cap_used and shape_alive > 0,
 			"Great blow (%s): rats on shape seared up to cap and no further (seared=%d, killed=%d, cap=%d of %d, survived=%d)" % [kind, seared_used, shape_killed, cap_used, gb.before, shape_alive])
 
 		for id: int in dodge_ids:

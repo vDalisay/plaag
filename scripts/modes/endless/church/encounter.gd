@@ -182,6 +182,9 @@ func tick(delta: float) -> void:
 		if not over:
 			raid.tune(raid_open())
 	elif great != null:
+		# A Ward or its exhausted window holds the foe: a blow it was winding up comes to nothing.
+		if great.active() and has_method("_end_great"):
+			call("_end_great")
 		great.sync_timers(delta)
 	for i in _zones.size():
 		if i >= _zone_count and _zones[i].is_active():
