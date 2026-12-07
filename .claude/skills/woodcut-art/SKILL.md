@@ -18,6 +18,7 @@ Only Opus. An agent of any other model builds behaviour with meshes, area marks 
 | A figure, animal, boss, elite, engine, prop, or a pose of one | `figures.md`, then `examples.md` |
 | An area mark, telegraph, blood, gore, debris, a death | `effects.md` |
 | An emblem, plate, portrait, HUD mark, bar, number, the gorging mouth | `ui.md` |
+| A scene or story plate: the Telling, the title, loading, the death | "A scene" in `ui.md` |
 | Anything, before you show it or call it done | `review.md` |
 | Motion: timing, poses, boil, what each thing in the game does | the woodcut animation guidance in the documentation's guidance area |
 | Where a layer is drawn and why it vanishes | "Draw layers" in the VFX contract |
