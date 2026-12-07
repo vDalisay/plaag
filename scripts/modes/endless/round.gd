@@ -737,8 +737,11 @@ func _awaken_plate(key: String, title: String) -> void:
 		if director.has_ended():
 			waking -= 1
 			return
-	awakening.play.call_deferred(key, title)
-	(func() -> void: waking -= 1).call_deferred()
+	# Nothing comes up over the Lead Rat's death, not even in the frame it dies.
+	(func() -> void:
+		waking -= 1
+		if not director.has_ended():
+			awakening.play(key, title)).call_deferred()
 
 ## The street is there again, and something stands in it.
 func _woke() -> void:
