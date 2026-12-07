@@ -1410,7 +1410,7 @@ func check_great_blows() -> void:
 		gb.cool = 0.0
 		var t0: int = Time.get_ticks_msec()
 		# A big Colony bites it up to its Ward in a moment; the Ward would hold the blow, so keep it unbitten here.
-		var meter: InfectionComponent = foe.call("raid_meter") as InfectionComponent
+		var meter: InfectionComponent = foe.raid.meter as InfectionComponent
 		while is_instance_valid(foe) and not gb.charging() and Time.get_ticks_msec() - t0 < 5000:
 			if meter:
 				meter._set_value(0.0)
