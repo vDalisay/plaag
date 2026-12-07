@@ -1368,7 +1368,7 @@ func finish() -> void:
 			evolutions.append(perk.evolution)
 	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
-		"lead_health": game._rat.health, "church": game.church.log, "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us,
+		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us,
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,

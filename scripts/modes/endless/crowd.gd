@@ -354,6 +354,10 @@ func _direct(delta: float) -> void:
 		best_second = maxi(best_second, dead - _last_dead + _half_before)
 		_half_before = dead - _last_dead
 		_last_dead = dead
+	# The Archangel's seal (church/archangel.gd): nobody comes while its ring stands.
+	if get_tree().has_group("archangel_seal"):
+		_next_band = maxf(_next_band, 2.0)
+		return
 	if scene.director.town_minutes() * 60.0 >= _next_feast:
 		_feast()
 	_next_band -= delta

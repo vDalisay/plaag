@@ -5,6 +5,14 @@ const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const THRESHOLDS: Array[float] = [40.0, 75.0]
+## The Archangel's sealed fight (church/archangel.gd): four phases, and between each
+## two a lull in which it rises out of reach. Its Ward is that lull: it ends when the
+## Archangel comes down again (lift()), never by a rule of the Ward's own.
+const ANGEL_THRESHOLDS: Array[float] = [25.0, 50.0, 75.0]
+## Its Infection's ceiling, %/s, and how much Bite pressure reaches half of it (times
+## the hunt's resistance): tuned so a good Colony takes each phase in about 40 s.
+const ANGEL_PACE := 0.62
+const ANGEL_RESISTANCE := 1.6
 const STEPS := {"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3, "bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2}
 const Titles := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 ## Distance lead (m) kept by the current primary boss so two nearby bosses do not flicker-swap bars.
@@ -74,13 +82,14 @@ static func caption_of(ward: Node) -> String:
 		"bell": "Tolls",
 		"inquisitor": "Crosses",
 		"reliquary": "Bearers",
-		"archangel": "Choir" if ward.steps == 2 else "Great casts",
+		"archangel": "Pilgrims",
 	}
 	var progress: int = ward.steps
 	var goal: int = int(STEPS.get(ward.kind, 1))
-	if ward.kind == "archangel" and ward.steps == 2:
-		goal = 3
-		progress = 3 - ward.targets.size()
+	if ward.kind == "archangel":
+		# Out of reach: what there is to eat meanwhile.
+		progress = int(ward.foe.get("lull_eaten"))
+		goal = maxi(1, int(ward.foe.get("lull_heads")))
 	return "%s  %d/%d" % [String(words.get(ward.kind, "Ward")), progress, goal]
 
 
@@ -176,7 +185,7 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	name = "Ward"
 	foe.add_child(self)
 	add_to_group("raid_boss")
-	meter.ward_at = THRESHOLDS.duplicate()
+	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else THRESHOLDS).duplicate()
 	meter.ward_time = INF
 	meter.warded.connect(begin)
 	if meter.get_parent() is Node3D:
@@ -190,8 +199,8 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	elif kind == "reliquary":
 		pace = 1.55
 	elif kind == "archangel":
-		pace = 2.18
-		resistance *= 0.25
+		pace = ANGEL_PACE
+		resistance *= ANGEL_RESISTANCE
 	tune()
 
 
@@ -201,14 +210,14 @@ func tune(open := false) -> void:
 
 
 func start_at(n: int) -> void:
-	if active or n not in [1, 2]:
+	if active or n < 1 or n > meter.ward_at.size():
 		return
 	# F9 can start this from the far side of the district. Bring the actors
 	# into view before laying the refuges around the player's actual feet.
-	if foe.global_position.distance_to(game._rat.position) > 16.0:
+	if kind != "archangel" and foe.global_position.distance_to(game._rat.position) > 16.0:
 		_pursue()
 	meter._phase = n
-	meter._set_value(THRESHOLDS[n - 1])
+	meter._set_value(meter.ward_at[n - 1])
 	meter.ward_left = INF
 	begin(n)
 
@@ -222,6 +231,9 @@ func begin(n: int) -> void:
 	meter._raw = 0.0
 	meter._pending = 0.0
 	foe.raid_pose(true)
+	if kind == "archangel":
+		# Its lull is its own (archangel.gd), and it ends it with lift().
+		return
 	if foe.global_position.distance_to(game._rat.position) < 18.0:
 		game.crowd.rout(12.0)
 	ring = game.church.light.open(Light.RING, foe.global_position, Vector3.RIGHT, Vector2(2.8, 0.24), 3)
@@ -341,6 +353,8 @@ func _next_cast() -> void:
 
 
 func bait() -> Vector3:
+	if kind == "archangel":
+		return foe.bait()
 	if cast:
 		return cast.safe
 	var host := meter.get_parent() as Node3D
@@ -356,6 +370,12 @@ func bait() -> Vector3:
 
 ## True while the normal attack clock and locomotion are suspended.
 func tick(delta: float) -> bool:
+	if kind == "archangel":
+		# Sealed in its ring: nothing to pursue, and its lull runs in its own step.
+		engaged = true
+		if active:
+			ward_seconds += delta
+		return false
 	var distance := foe.global_position.distance_to(game._rat.position)
 	if distance < 14.0:
 		engaged = true
@@ -437,6 +457,24 @@ func _pursue() -> void:
 		target.global_position = Cast.reachable(game, lead, i * 2.4, 7.0)
 		glyphs[target].put(target.global_position)
 		_record_walk(lead, target.global_position)
+
+
+## The Archangel comes down out of its lull: its Ward is over and it can be bitten.
+func lift() -> void:
+	if not active:
+		return
+	active = false
+	cleared += 1
+	if ring:
+		ring.close()
+		ring = null
+	meter.ward_left = 0.0
+	meter._pending = 0.0
+	meter._raw = 0.0
+	meter.bonus_rate = 0.0
+	exhausted = 0.0
+	tune()
+	foe.raid_pose(false)
 
 
 func _break_ward() -> void:

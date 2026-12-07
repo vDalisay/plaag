@@ -193,6 +193,74 @@ func _press_rage() -> void:
 	await get_tree().process_frame
 
 
+## The Archangel, sealed (church/archangel.gd): its ring holds the Lead Rat in and
+## stops the town's clock, its four phases come in order, a lull sends pilgrims across
+## the ring, and the ring falls when it does.
+func check_archangel() -> void:
+	var church: Node = scene.church
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	church.spawn("archangel")
+	var angel: Node3D = church.active.get("archangel")
+	check(angel != null, "Archangel: it comes")
+	if angel == null:
+		lead.god_mode = was_god
+		return
+	angel.lull_time = 1.5
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(angel) and not angel.sealed and Time.get_ticks_msec() - start < 40000:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		await get_tree().physics_frame
+	check(is_instance_valid(angel) and angel.sealed and get_tree().has_group("archangel_seal") and scene.director.pace < 0.05, "Archangel: its ring seals the square and stops the town's clock")
+	if not is_instance_valid(angel):
+		lead.god_mode = was_god
+		return
+	var out: Vector3 = angel.ring_at + Vector3(angel.ring_r + 8.0, 0, 0)
+	lead.global_position = Vector3(out.x, lead.global_position.y, out.z)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var off: Vector3 = lead.global_position - angel.ring_at
+	off.y = 0.0
+	check(off.length() <= angel.ring_r, "Archangel: the Lead Rat cannot leave the ring")
+	var infection: InfectionComponent = angel.heart.infection
+	var pilgrims := false
+	start = Time.get_ticks_msec()
+	while is_instance_valid(angel) and angel.state != angel.DIE and Time.get_ticks_msec() - start < 90000:
+		await get_tree().physics_frame
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if get_tree().paused:
+			continue
+		if angel.state == angel.LULL:
+			var running := 0
+			for p in angel.crowd.people:
+				if angel.lull_bands.has(p.band):
+					running += 1
+			pilgrims = pilgrims or (angel.lull_heads > 0 and running > 0)
+		elif angel.state == angel.LAST:
+			for s in angel.shades:
+				if s.dead < 0.0:
+					s.infection.apply_direct(100.0)
+					break
+		elif angel.state != angel.DESCEND and not angel.raid.active:
+			infection.apply_direct(4.0)
+	check(is_instance_valid(angel) and angel.phases_seen == [1, 2, 3, 4], "Archangel: four phases in order (%s)" % [str(angel.phases_seen) if is_instance_valid(angel) else "gone"])
+	check(pilgrims, "Archangel: a lull sends pilgrims across the ring")
+	await wait_seconds(3.6)
+	check(is_instance_valid(angel) and angel.ring_falls > 2.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05, "Archangel: its ring falls when it does")
+	if is_instance_valid(angel):
+		# No victory page in this check: it is cleared away before it would call one.
+		angel.done = true
+	await wait_seconds(0.4)
+	lead.god_mode = was_god
+
+
 ## Rage: a kill fills it, the key does nothing under a third, fires above it and
 ## enrages the Adults (the sim is handed faster, harder, sooner Bites); it burns to
 ## nothing, ends, and the Colony's numbers come back. Surge works while it burns.
@@ -561,6 +629,7 @@ func exercise() -> void:
 	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
 	await check_pressure()
 	await check_rage()
+	await check_archangel()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
