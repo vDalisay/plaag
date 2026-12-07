@@ -462,8 +462,8 @@ func _draw_crowd(cam: Camera3D) -> void:
 
 ## A bar over a head, cut as the boss's is (cut_bar.gd): the fill in the enemy's ink
 ## on a black block; struck, the block's slot in his ink and the fill in bone for the
-## drawings of the hit. Long bars carry a nick of bone; `marks` cuts that many
-## parts of ink across it from above (a Band's).
+## drawings of the hit. Long bars carry a nick of bone; `marks` cuts it from above
+## into that many parts (a Band's).
 func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
 	var struck := struck_until > Time.get_ticks_msec()
 	if struck:
@@ -471,7 +471,9 @@ func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_unti
 	var o := (at - bar * 0.5).round()
 	CutBar.strip(self, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright() if ink.a <= 0.0 else ink, alpha, struck)
 	for k in range(1, marks):
-		CutBar.notch(self, o, bar.x * (k / float(marks) + (0.03 if k % 2 else -0.02)), bar.y, BAR_RIM, 0.78, 2.2, Color(UiKit.INK, alpha))
+		# Black across the fill, bone across the empty black, so the parts show on both.
+		var x := bar.x * (k / float(marks) + (0.03 if k % 2 else -0.02))
+		CutBar.notch(self, o, x, bar.y, BAR_RIM, 0.78, 2.2, Color(UiKit.INK if struck or x < bar.x * share else Woodcut.BONE_COLOR, alpha))
 	if bar.x >= 40.0:
 		CutBar.nick(self, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Color(Woodcut.BONE_COLOR, alpha))
 
