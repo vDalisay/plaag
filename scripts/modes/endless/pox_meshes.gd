@@ -15,6 +15,18 @@ const SORES := 5                # blister, swollen, ripe, split, withered
 const MOTHERS := 3              # drawn in, at rest, swollen
 const SIDES := 28
 
+static var _cache := {}
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+
+
+static func cached(key: String, make: Callable) -> ArrayMesh:
+	if not _cache.has(key):
+		_cache[key] = make.call() as ArrayMesh
+	return _cache[key] as ArrayMesh
+
 
 ## A place on a swelling one wide: `t` 0 at the ground, 1 at its head.
 static func _swell(a: float, t: float, high: float, seed_value: float, fat := 0.72) -> Vector3:

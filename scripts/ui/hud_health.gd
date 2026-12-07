@@ -58,6 +58,7 @@ static func make() -> Control:
 
 
 func _init() -> void:
+	add_to_group(&"printing")
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var swap := ShaderMaterial.new()
@@ -337,6 +338,17 @@ func _fit(s: float) -> void:
 
 func _has(name: String) -> bool:
 	return _prints.get(name) != null
+
+
+## Every part printed at the page's size: the loading screen holds the street back
+## until the head can be shown whole (loading.gd).
+func printed() -> bool:
+	if _px <= 0.0 or cut.is_empty():
+		return false
+	for name: String in cut:
+		if _prints.get(name) == null:
+			return false
+	return true
 
 
 ## One print more, made for the moment: spec is [box, has a rim, layers].

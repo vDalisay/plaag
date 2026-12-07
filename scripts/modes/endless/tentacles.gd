@@ -52,7 +52,15 @@ class Limb extends RefCounted:
 		return Vector3(sin(yaw), 0, cos(yaw))
 
 
+## Cached base geometry arrays for the tentacle mesh; each Run wraps them in its own
+## ArrayMesh and per-Run ShaderMaterials bound to that Run's spine ImageTexture.
+static var _mesh_arrays: Array = []
+
 var drawn := true
+
+
+static func clear_cache() -> void:
+	_mesh_arrays.clear()
 var _limbs: Array[Limb] = []
 var _data := PackedFloat32Array()
 var _image: Image
@@ -278,23 +286,27 @@ func flush() -> void:
 ## Straight up, as long as 1, as thick at the foot as 1. Suckers stand on the side
 ## that faces +X, two rows of bone rings.
 func _mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 16
-	var rings := 72
-	for i in rings:
-		var s0 := _ring(i / float(rings))
-		var s1 := _ring((i + 1) / float(rings))
-		for k in sides:
-			for c: Array in [[s0, k], [s0, k + 1], [s1, k + 1], [s0, k], [s1, k + 1], [s1, k]]:
-				_skin(st, c[0], c[1] / float(sides))
-	for n in 26:
-		var s := 0.07 + 0.87 * pow(n / 25.0, 0.86)
-		for row: float in [-1.0, 1.0]:
-			_sucker(st, s + (0.012 if row > 0.0 else -0.004), row * (0.40 + 0.05 * sin(n * 2.3)), n)
-	# A third of the corners, where each is laid along the spine on its own.
-	st.index()
-	return st.commit()
+	if _mesh_arrays.is_empty():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var sides := 16
+		var rings := 72
+		for i in rings:
+			var s0 := _ring(i / float(rings))
+			var s1 := _ring((i + 1) / float(rings))
+			for k in sides:
+				for c: Array in [[s0, k], [s0, k + 1], [s1, k + 1], [s0, k], [s1, k + 1], [s1, k]]:
+					_skin(st, c[0], c[1] / float(sides))
+		for n in 26:
+			var s := 0.07 + 0.87 * pow(n / 25.0, 0.86)
+			for row: float in [-1.0, 1.0]:
+				_sucker(st, s + (0.012 if row > 0.0 else -0.004), row * (0.40 + 0.05 * sin(n * 2.3)), n)
+		# A third of the corners, where each is laid along the spine on its own.
+		st.index()
+		_mesh_arrays = st.commit_to_arrays()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _mesh_arrays)
+	return mesh
 
 
 ## Rings closer together where the limb is thinner.

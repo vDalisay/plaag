@@ -17,18 +17,38 @@ const WHOLE := [Vector2(-0.46, 0.62), Vector2(0.0, 0.72), Vector2(0.46, 0.62), V
 const BITTEN := [Vector2(-0.46, 0.62), Vector2(-0.10, 0.70), Vector2(0.02, 0.40), Vector2(0.16, 0.50), Vector2(0.28, 0.24), Vector2(0.45, 0.20), Vector2(0.43, 0.0), Vector2(0.28, -0.40), Vector2(0.0, -0.78), Vector2(-0.28, -0.40), Vector2(-0.44, 0.05)]
 
 
+static var _mesh_cache := {}
+
+
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
+
 static func pools(into: Figures) -> void:
-	var rim := 0.085
-	var mats := [into.ink(Color.WHITE, Figures.BONE, rim), into.ink(Color.WHITE, Figures.INK, rim * 0.5), ShaderMaterial.new()]
-	mats[2].shader = FLAT
-	mats[2].set_shader_parameter("tint", Color.WHITE)
+	if _mesh_cache.is_empty():
+		var rim := 0.085
+		var flat_mat := ShaderMaterial.new()
+		flat_mat.shader = FLAT
+		flat_mat.set_shader_parameter("tint", Color.WHITE)
+		var mats: Array = [into.ink(Color.WHITE, Figures.BONE, rim), into.ink(Color.WHITE, Figures.INK, rim * 0.5), flat_mat]
+		for state in 2:
+			_mesh_cache["plate%d" % state] = plate(state).commit(mats)
+		for n in SHARDS:
+			_mesh_cache["shard%d" % n] = shard(n).commit(mats)
+		for beat in 3:
+			_mesh_cache["blaze%d" % beat] = blaze(beat).commit(mats)
+			_mesh_cache["breath%d" % beat] = breath(beat).commit(mats)
 	for state in 2:
-		into.pool("plate%d" % state, plate(state).commit(mats), 48, true)
+		var key := "plate%d" % state
+		into.pool(key, _mesh_cache[key] as ArrayMesh, 48, true)
 	for n in SHARDS:
-		into.pool("shard%d" % n, shard(n).commit(mats), 24)
+		var key := "shard%d" % n
+		into.pool(key, _mesh_cache[key] as ArrayMesh, 24)
 	for beat in 3:
-		into.pool("blaze%d" % beat, blaze(beat).commit(mats), 32)
-		into.pool("breath%d" % beat, breath(beat).commit(mats), 24)
+		var bkey := "blaze%d" % beat
+		var rkey := "breath%d" % beat
+		into.pool(bkey, _mesh_cache[bkey] as ArrayMesh, 32)
+		into.pool(rkey, _mesh_cache[rkey] as ArrayMesh, 24)
 
 
 static func cut(name: String) -> Knife:

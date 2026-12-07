@@ -47,6 +47,9 @@ const READ_SHARE := 0.35
 static var build_guess := 5.0
 ## If the art has not printed by then, the black lifts anyway, s.
 const ART_WAIT := 2.0
+## The street is ready, but the HUD's head is still printing on its thread: the ring runs on
+## until it is whole, at most this long, s (hud_health.gd printed()).
+const SETTLE_MAX := 2.5
 
 ## The ring, in page units (720 to the screen's height, x = 0 at its middle): seven
 ## runners, each in its own drawing of the gallop (PHASES), of two kin, a little apart in
@@ -70,7 +73,7 @@ var forward := true
 ## How far the load is (0..1: the read, then the setting up) and what the groove shows.
 var progress := 0.0
 var shown := 0.0
-## "reading", "building", "leaving", "gone".
+## "reading", "building", "settling", "leaving", "gone".
 var state := "reading"
 var threaded := true
 ## For the film: ms marks since the screen came up (art, read, built, left), the longest
@@ -99,6 +102,7 @@ var _ci := RID()
 var _build_began := 0
 var _last_draw_us := 0
 var _drawn_3d := false
+var _settle_began := 0
 
 
 ## Called by the street at its steps while it sets itself up: draws the ring when a
@@ -223,6 +227,9 @@ func _process(delta: float) -> void:
 	if state == "reading" and _packed != null and (_headless() or (_lifted and _t >= HOLD * 0.5 and shown >= READ_SHARE - 0.001)):
 		_build()
 		return
+	if state == "settling" and (_settled() or Time.get_ticks_msec() - _settle_began > int(SETTLE_MAX * 1000.0)):
+		_mark("settled")
+		state = "leaving"
 	if state == "leaving" and (_fade <= 0.0 or _headless()):
 		_leave()
 		return
@@ -315,9 +322,20 @@ func _built() -> void:
 	build_guess = clampf((Time.get_ticks_msec() - _build_began) / 1000.0, 0.5, 30.0)
 	progress = 1.0
 	_mark("built")
-	state = "leaving"
 	if _headless():
+		state = "leaving"
 		_leave()
+		return
+	state = "settling"
+	_settle_began = Time.get_ticks_msec()
+
+
+## Whatever the street prints on other threads to be shown at once (the HUD's head) is in.
+func _settled() -> bool:
+	for n: Node in get_tree().get_nodes_in_group(&"printing"):
+		if n.has_method(&"printed") and not bool(n.call(&"printed")):
+			return false
+	return true
 
 
 func _pump() -> void:

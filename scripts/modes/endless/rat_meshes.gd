@@ -722,15 +722,30 @@ static func beast_poses() -> Array:
 	return RUN + LUNGE + [SIT, CLIMB]
 
 
+static var _pool_cache := {}
+
+
+static func clear_cache() -> void:
+	_pool_cache.clear()
+
+
 ## What runs by the hundred, and the Giants. The Rat King is cut when it is near
 ## (cut_king), one drawing a frame.
 static func fill(figures: Node) -> void:
 	for k in RUN.size():
-		figures.pool("rat%d" % k, little(figures, RUN[k], 1.0 if k % 2 else -1.0), LIGHT_SLOTS, true)
+		var key := "rat%d" % k
+		if not _pool_cache.has(key):
+			_pool_cache[key] = little(figures, RUN[k], 1.0 if k % 2 else -1.0)
+		figures.pool(key, _pool_cache[key] as ArrayMesh, LIGHT_SLOTS, true)
 	var poses := beast_poses()
 	for k in poses.size():
-		figures.pool("beast%d" % k, rat(figures, poses[k], COATS[0], true, true, 0.085, LIFT), 8, true)
-	figures.pool("carried", limp(figures), 10, false)
+		var key := "beast%d" % k
+		if not _pool_cache.has(key):
+			_pool_cache[key] = rat(figures, poses[k], COATS[0], true, true, 0.085, LIFT)
+		figures.pool(key, _pool_cache[key] as ArrayMesh, 8, true)
+	if not _pool_cache.has("carried"):
+		_pool_cache["carried"] = limp(figures)
+	figures.pool("carried", _pool_cache["carried"] as ArrayMesh, 10, false)
 
 
 ## Heavy enough to part the wheel from a thousand black backs.

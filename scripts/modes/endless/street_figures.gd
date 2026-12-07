@@ -21,6 +21,11 @@ const FUR := Color("3a302a")
 const POOLS := {"bundle": 72, "rag": 48, "caul": 24, "caul_torn": 48, "bell": 12, "hand": 8,
 	"stitch": 24, "beam": 720, "link": 64, "bone_bar": 320,
 	"hull": 6, "cow_fall": 14, "cow_lying": 14, "mast": 8, "main": 2, "castle": 6, "oar": 64, "anchor": 1, "wave0": 6, "wave1": 6, "wave2": 6, "swell0": 24, "swell1": 24, "swell2": 24}
+## Immutable figure meshes cached across Runs in one session (POOLS + Mother + Young).
+## Each Run still builds its own MultiMesh instances and counts.
+static var _mesh_cache := {}
+var cache_hit := false
+
 var pools := {}
 var counts := {}
 var _batches := {}
@@ -32,55 +37,79 @@ var _beams := 0
 const LYING := ["beam", "rag", "caul_torn"]
 var _lying := {"rag": 0, "caul_torn": 0}
 
+
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
+
 func _ready() -> void:
+	var all_cached := true
 	for key: String in POOLS:
-		var mesh: Mesh
-		match key:
-			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
+		var mesh: Mesh = _mesh_cache.get(key) as Mesh
+		if mesh == null:
+			all_cached = false
+			match key:
+				"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
 
-			"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
-			"caul", "caul_torn": mesh = Cauls.mesh(self, key)
-			"hull": mesh = Ships.hull(self)
-			"mast": mesh = Ships.mast(self)
-			"main": mesh = Ships.mast(self, true)
-			"cow_fall": mesh = Cows.mesh(self, "fall")
-			"cow_lying": mesh = Cows.mesh(self, "lying")
-			"castle": mesh = Ships.castle(self)
-			"oar": mesh = Ships.oar(self)
-			"anchor": mesh = Ships.anchor(self)
-			"wave0", "wave1", "wave2": mesh = Ships.wave(self, int(key))
-			"swell0", "swell1", "swell2": mesh = Ships.swell(self, int(key))
-			"bell": mesh = _bell()
-			"hand": mesh = _clock_hand()
-			"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
+				"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
+				"caul", "caul_torn": mesh = Cauls.mesh(self, key)
+				"hull": mesh = Ships.hull(self)
+				"mast": mesh = Ships.mast(self)
+				"main": mesh = Ships.mast(self, true)
+				"cow_fall": mesh = Cows.mesh(self, "fall")
+				"cow_lying": mesh = Cows.mesh(self, "lying")
+				"castle": mesh = Ships.castle(self)
+				"oar": mesh = Ships.oar(self)
+				"anchor": mesh = Ships.anchor(self)
+				"wave0", "wave1", "wave2": mesh = Ships.wave(self, int(key))
+				"swell0", "swell1", "swell2": mesh = Ships.swell(self, int(key))
+				"bell": mesh = _bell()
+				"hand": mesh = _clock_hand()
+				"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
 
-			"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
-			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
-			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
+				"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
+				"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
+				"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
+			_mesh_cache[key] = mesh
 		pool(key, mesh, POOLS[key], key in ["bell", "hull", "mast", "cow_fall", "cow_lying"])
 		LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
+	cache_hit = all_cached
 	Rats.fill(self)
 	for pose in 4:
 		_running.append("rat%d" % pose)
 	# The Black Mother and her Dark Young are cut on other threads and inked one
-	# drawing a frame.
+	# drawing a frame; any already inked in an earlier Run are reused directly.
+	_pending_keys.clear()
+	_pending_mother.clear()
 	for key: String in Mother.KEYS:
-		pool(key, ArrayMesh.new(), Mother.slots(key), false)
+		if _mesh_cache.has(key):
+			pool(key, _mesh_cache[key] as Mesh, Mother.slots(key), false)
+		else:
+			pool(key, ArrayMesh.new(), Mother.slots(key), false)
+			_pending_keys.append(key)
+			_pending_mother.append(true)
 	for key: String in Young.KEYS:
-		pool(key, ArrayMesh.new(), Young.slots(key), false)
-	_mother = WorkerThreadPool.add_group_task(_cut_one, _cut.size(), 2, false, "Black Mother")
+		if _mesh_cache.has(key):
+			pool(key, _mesh_cache[key] as Mesh, Young.slots(key), false)
+		else:
+			pool(key, ArrayMesh.new(), Young.slots(key), false)
+			_pending_keys.append(key)
+			_pending_mother.append(false)
+	if _pending_keys.is_empty():
+		set_process(false)
+	else:
+		_cut.resize(_pending_keys.size())
+		_mother = WorkerThreadPool.add_group_task(_cut_one, _cut.size(), 2, false, "Black Mother")
 
 var _mother := -1
 var _cut: Array = []
+var _pending_keys: Array[String] = []
+var _pending_mother: Array[bool] = []
 var _inked := 0
-
-func _init() -> void:
-	_cut.resize(Mother.KEYS.size() + Young.KEYS.size())
 
 ## One drawing of hers or her young's, on a worker thread.
 func _cut_one(i: int) -> void:
-	var mothers := Mother.KEYS.size()
-	_cut[i] = Mother.prepared(Mother.KEYS[i]) if i < mothers else Young.prepared(Young.KEYS[i - mothers])
+	_cut[i] = Mother.prepared(_pending_keys[i]) if _pending_mother[i] else Young.prepared(_pending_keys[i])
 
 func _process(_delta: float) -> void:
 	if _mother >= 0 and not WorkerThreadPool.is_group_task_completed(_mother):
@@ -88,14 +117,15 @@ func _process(_delta: float) -> void:
 	if _mother >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_mother)
 		_mother = -1
-	var mothers := Mother.KEYS.size()
-	if _inked < mothers:
-		pools[Mother.KEYS[_inked]].mesh = Mother.ink(self, _cut[_inked])
-	else:
-		pools[Young.KEYS[_inked - mothers]].mesh = Young.ink(self, _cut[_inked])
+	var key := _pending_keys[_inked]
+	var mesh: Mesh = Mother.ink(self, _cut[_inked]) if _pending_mother[_inked] else Young.ink(self, _cut[_inked])
+	_mesh_cache[key] = mesh
+	(pools[key] as MultiMesh).mesh = mesh
 	_inked += 1
 	if _inked == _cut.size():
 		_cut.clear()
+		_pending_keys.clear()
+		_pending_mother.clear()
 		set_process(false)
 
 func _exit_tree() -> void:

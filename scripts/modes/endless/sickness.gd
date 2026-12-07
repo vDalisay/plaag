@@ -42,9 +42,9 @@ func _init(owner: Node) -> void:
 	var f: Node = arms.figures
 	if f:
 		for i in 3:
-			f.add_pool("fire%d" % i, Meshes.fire(f, i), BURNING + 12)
-		f.add_pool("cart", Meshes.cart(f), CARTS)
-		f.add_pool("boards", Meshes.boards(f), QUARANTINES * 2)
+			f.add_pool("fire%d" % i, Meshes.cached("fire%d" % i, func() -> ArrayMesh: return Meshes.fire(f, i)), BURNING + 12)
+		f.add_pool("cart", Meshes.cached("cart", func() -> ArrayMesh: return Meshes.cart(f)), CARTS)
+		f.add_pool("boards", Meshes.cached("boards", func() -> ArrayMesh: return Meshes.boards(f)), QUARANTINES * 2)
 
 
 func on_bite(target: Node3D) -> void:
