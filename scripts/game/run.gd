@@ -16,6 +16,7 @@ extends Node
 
 const ModeConfig := preload("res://scripts/data/mode_config.gd")
 const SAVE_PATH := "user://plaag_endless.cfg"
+const LOADING_SCENE := "res://scenes/ui/loading.tscn"
 ## Bumped when the save layout changes; a save without this version is wiped
 ## on load. It stays 2 so the Nest's ranks in saves from before the one game
 ## carry over.
@@ -128,11 +129,22 @@ func open_nest() -> void:
 	go(config.nest_scene)
 
 
-## Changes scene behind the Transition autoload's swarm when it exists (orward:
+## Changes scene behind the Transition autoload's swarm when it exists (forward:
 ## it runs left to right, else right to left), else straight away. Unpauses the
-## tree either way.
+## tree either way. The street (config.round_scene) is reached through the loading
+## screen (scenes/ui/loading.tscn): the swarm covers and its black stays, the ring
+## runs while the street loads, the swarm runs off the street.
 func go(path: String, forward := true) -> void:
 	var t := get_node_or_null("/root/Transition")
+	if path == config.round_scene and ResourceLoader.exists(LOADING_SCENE):
+		get_tree().root.set_meta(&"loading_to", path)
+		get_tree().root.set_meta(&"loading_forward", forward)
+		if t != null and t.has_method("go"):
+			t.call("go", LOADING_SCENE, forward, true)
+		else:
+			get_tree().paused = false
+			get_tree().change_scene_to_file(LOADING_SCENE)
+		return
 	if t != null and t.has_method("go"):
 		t.call("go", path, forward)   # unpauses when the scene changes, under the black
 	else:

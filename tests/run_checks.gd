@@ -2,6 +2,7 @@ extends SceneTree
 ## Quick contracts: boots the main scene and checks small real-state invariants.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
+const LOADING_SCENE := "res://scenes/ui/loading.tscn"
 const SETTINGS_SCRIPT := preload("res://scripts/ui/settings.gd")
 const PALETTE_SCRIPT := preload("res://scripts/style/palette.gd")
 const SETTINGS_PANEL_SCENE := "res://scenes/ui/settings_panel.tscn"
@@ -34,6 +35,7 @@ func _run() -> void:
 	check_nest()
 	check_arsenal()
 	check_count_abbreviation()
+	await check_loading()
 	print("CHECKS_QUICK checks=%d failures=%d elapsed_ms=%d" % [checks, failures, Time.get_ticks_msec() - started])
 	quit(failures)
 
@@ -540,6 +542,32 @@ func check_count_abbreviation() -> void:
 	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
 	if FileAccess.file_exists(abs_tmp):
 		DirAccess.remove_absolute(abs_tmp)
+
+
+## The loading screen loads the scene on the root's meta "loading_to" on its threads,
+## changes to it and is freed by the change. No autoloads here, so no street and no
+## swarm: the main scene stands in for the street.
+func check_loading() -> void:
+	var packed := load(LOADING_SCENE) as PackedScene
+	check(packed != null, "the loading screen loads")
+	if packed == null:
+		return
+	root.set_meta(&"loading_to", MAIN_SCENE)
+	var loading := packed.instantiate()
+	root.add_child(loading)
+	current_scene = loading
+	var gone: WeakRef = weakref(loading)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 10000 and (gone.get_ref() != null or current_scene == null):
+		await process_frame
+	var to := current_scene
+	check(not root.has_meta(&"loading_to"), "the loading screen takes its target off the root")
+	check(gone.get_ref() == null, "the loading screen is freed once its scene is in")
+	check(to != null and to.scene_file_path == MAIN_SCENE, "the loading screen changes to the scene it loaded")
+	print("CHECKS_LOADING ms=%d" % (Time.get_ticks_msec() - t0))
+	if to != null:
+		to.queue_free()
+		await process_frame
 
 
 func check(condition: bool, label: String) -> void:

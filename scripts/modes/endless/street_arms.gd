@@ -101,11 +101,14 @@ func setup(owner_effects: Node) -> void:
 		figures = Figures.new()
 		add_child(figures)
 		Maws.pools(figures)
+		LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
 		deep = preload("res://scripts/modes/endless/deep_figures.gd").new()
 		figures.add_child(deep)
 		deep.setup(figures, limbs)
+		LoadingScreen.pump()
 		grabs.deep = deep
 		calamities.setup(figures)
+		LoadingScreen.pump()
 	else:
 		add_child(limbs)
 	graves = Graves.new(self)

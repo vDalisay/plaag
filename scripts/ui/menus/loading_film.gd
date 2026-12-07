@@ -1,0 +1,171 @@
+## Opt-in film of the loading screen (--loading-film, or --loading-film=reduced). Started
+## by the Endless probe; it lives on /root so it outlasts the scene changes. From the
+## title it presses Play three times: a, after the street was loaded once at boot and
+## left (the probe starts in it), then b and c, each straight after the run before. a
+## films the swarm covering, the ring and the groove across the load (a picture every
+## 160 ms) and the swarm running off the street; b takes a few pictures; c none, so its
+## times are a player's (pictures hold the main thread). Each prints the load's marks
+## (LOADING_TIMES). Pictures go to PLAAG_TEST_ROOT, numbers to the log.
+extends Node
+
+const TITLE := "res://scenes/ui/title.tscn"
+const LOADING := "res://scenes/ui/loading.tscn"
+
+var game: Node
+var reduced := false
+var _ok := true
+
+
+func setup(g: Node, args: PackedStringArray) -> void:
+	game = g
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in args:
+		if a.begins_with("--loading-film"):
+			reduced = a.contains("reduced")
+
+
+func _ready() -> void:
+	if reduced:
+		Settings.set("reduce_motion", true)
+	Settings.set("story_seen", true)   # Play goes straight into the run here
+	await _wait(0.5)
+	get_tree().node_added.connect(_added)
+	get_tree().change_scene_to_file(TITLE)
+	await _play("a")
+	get_tree().change_scene_to_file(TITLE)
+	await _play("b")
+	get_tree().change_scene_to_file(TITLE)
+	await _play("c")   # no pictures: the times as a player has them
+	print("LOADING_FILM ok=", _ok)
+	get_tree().quit(0 if _ok else 1)
+
+
+func _say(what_: String, good: bool) -> void:
+	_ok = _ok and good
+	print("LOADING ", "ok   " if good else "FAIL ", what_)
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+
+
+func _expose(id: String) -> void:
+	await RenderingServer.frame_post_draw
+	var picture := get_viewport().get_texture().get_image()
+	var tag := "r_" if reduced else ""
+	picture.save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join("%sloading_%s_%dx%d.jpg" % [tag, id, picture.get_width(), picture.get_height()]), 0.9)
+
+
+func _scene_is(path: String) -> bool:
+	return get_tree().current_scene != null and get_tree().current_scene.scene_file_path == path
+
+
+func _until_scene(path: String, limit_ms := 20000) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not _scene_is(path) and Time.get_ticks_msec() - t0 < limit_ms:
+		await get_tree().process_frame
+	return _scene_is(path)
+
+
+## The title, Play, the loading screen filmed across the load, the street.
+func _play(run: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not await _until_scene(TITLE, 8000):
+		_say("%s: the title is the scene" % run, false)
+		return
+	var title: Control = get_tree().current_scene
+	var page: Node = title.get("page")
+	var began := Time.get_ticks_msec()
+	while page != null and not bool(page.get("ready_art")) and Time.get_ticks_msec() - began < 8000:
+		await get_tree().process_frame
+	await _wait(1.6)
+	var round_path := str(Run.config.round_scene)
+	var cached := ResourceLoader.has_cached(round_path)
+	print("LOADING %s: the street cached before Play=%s" % [run, cached])
+	await _expose("%s_00_title" % run)
+	var pressed := Time.get_ticks_msec()
+	_street_in = 0
+	_street_ready = 0
+	title.call("choose", 0)
+	# the swarm covering the title
+	var tr: Node = get_node_or_null("/root/Transition")
+	var k := 0
+	var last := ""
+	while not _scene_is(LOADING) and Time.get_ticks_msec() - pressed < 3000:
+		var now := "%s %d" % [tr._phase, tr._drawing] if tr != null else ""
+		if now != last and k < 4 and run == "a" and tr != null:
+			last = now
+			await _expose("%s_01_cover_%d" % [run, k])
+			k += 1
+		else:
+			await get_tree().process_frame
+	_say("%s: Play opens the loading screen" % run, _scene_is(LOADING))
+	if not _scene_is(LOADING):
+		return
+	var loading: Node = get_tree().current_scene
+	var gone: WeakRef = weakref(loading)
+	var entered := Time.get_ticks_msec()
+	loading.tree_exiting.connect(func() -> void: _record(loading, run))
+	# the ring and the groove across the load: a picture every few drawings, and one at
+	# each change of its state
+	var n := 0
+	var seen_state := ""
+	var next_at := 0
+	var budget: int = {"a": 40, "b": 12}.get(run, 0)
+	while gone.get_ref() != null:
+		var l: Node = gone.get_ref()
+		var st := str(l.get("state"))
+		var at := Time.get_ticks_msec() - entered
+		if (at >= next_at or st != seen_state) and n < budget:
+			seen_state = st
+			next_at = at + (160 if run == "a" else 400)
+			await _expose("%s_1%02d_%s_%03d" % [run, n, st, int(100.0 * float(l.get("shown")))])
+			n += 1
+			if gone.get_ref() != null:
+				print("LOADING %s: picture %d at %d ms state=%s progress=%.2f shown=%.2f step=%d" % [run, n, at, st, float(l.get("progress")), float(l.get("shown")), int(l.get("step"))])
+		else:
+			await RenderingServer.frame_post_draw   # also the ring's drawings while the street sets itself up
+		if Time.get_ticks_msec() - entered > 30000:
+			break
+	var arrived := Time.get_ticks_msec()
+	_say("%s: the loading screen reaches the street" % run, _scene_is(round_path))
+	await get_tree().process_frame
+	_say("%s: the loading screen is freed" % run, gone.get_ref() == null and get_tree().root.find_child("Loading", false, false) == null)
+	# the swarm running off the street
+	var j := 0
+	last = ""
+	var t0 := Time.get_ticks_msec()
+	while tr != null and tr.is_running() and Time.get_ticks_msec() - t0 < 3000:
+		var now := "%s %d" % [tr._phase, tr._drawing]
+		if now != last and j < 6 and run == "a":
+			last = now
+			await _expose("%s_20_reveal_%d" % [run, j])
+			j += 1
+		else:
+			await get_tree().process_frame
+	var settled := Time.get_ticks_msec()
+	await _wait(0.8)
+	await _expose("%s_30_street" % run)
+	var m: Dictionary = _marks.get(run, {})
+	print("LOADING_TIMES run=%s reduced=%s cached_before=%s play_to_loading_ms=%d loading_to_street_ms=%d play_to_street_ms=%d play_to_swarm_off_ms=%d marks=%s worst=%s street_in_after_play_ms=%d street_ready_ms=%d" % [
+		run, reduced, cached, entered - pressed, arrived - entered, arrived - pressed, settled - pressed, m, _worst.get(run, ""),
+		_street_in - pressed, _street_ready - _street_in])
+
+
+var _marks := {}
+var _worst := {}
+## When the street's root entered the tree and when its _ready was done (ms ticks).
+var _street_in := 0
+var _street_ready := 0
+
+
+func _added(node: Node) -> void:
+	if node.scene_file_path == str(Run.config.round_scene) and node.get_parent() == get_tree().root:
+		_street_in = Time.get_ticks_msec()
+		node.ready.connect(func() -> void: _street_ready = Time.get_ticks_msec(), CONNECT_ONE_SHOT)
+
+
+func _record(l: Node, run: String) -> void:
+	_marks[run] = (l.get("marks") as Dictionary).duplicate()
+	_worst[run] = "reading %.0f ms, building: held at most %.0f ms, %d drawings" % [float(l.get("worst_frame_ms")), float(l.get("worst_hold_ms")), int(l.get("built_drawings"))]

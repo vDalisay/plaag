@@ -230,7 +230,8 @@ func _film() -> void:
 	# Play
 	nest.choose("play")
 	var t0 := Time.get_ticks_msec()
-	while (get_tree().current_scene == null or get_tree().current_scene.scene_file_path == NEST) and Time.get_ticks_msec() - t0 < 10000:
+	# through the loading screen to the street
+	while (get_tree().current_scene == null or get_tree().current_scene.scene_file_path != Run.config.round_scene) and Time.get_ticks_msec() - t0 < 20000:
 		await get_tree().process_frame
 	await _wait(2.0)
 	await _expose("nest_60_run")

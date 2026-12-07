@@ -136,6 +136,7 @@ func _bake(role: String, model: String, cloth: Color) -> void:
 			turned.resize(rows * WIDTH)
 			at.append_array(posed)
 			facing.append_array(turned)
+			LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
 	# All parts now occupy their places on the same standing figure. Simplify
 	# its indices only: the shader still finds every limb by its original vertex ID.
 	var fallen := PackedVector2Array()

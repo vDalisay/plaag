@@ -98,7 +98,7 @@ static func _should_forward() -> bool:
 		if a.ends_with("scenes/ui/title.tscn"):
 			return false
 	for a in args:
-		if a.begins_with("--menu-film"):
+		if a.begins_with("--menu-film") or a.begins_with("--loading-film"):
 			return false
 	for a in args:
 		if a in OWN_FLAGS:
