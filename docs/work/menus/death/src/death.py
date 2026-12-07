@@ -184,13 +184,13 @@ def torso_of(pose, kin):
     return posed_g(pose, poly(back + under)), knobs
 
 
-def runner(k, kin=0, carry=False, gape=None):
+def runner(k, kin=0, carry=False, gape=None, pose=None, tongue='tongue_up', seed=0):
     """Drawing k of the gallop of kin `kin`; with the stone shut in its teeth when `carry`.
     Returns the layers, rim first."""
-    pose = POSES[k]
+    pose = POSES[k] if pose is None else pose
     K = KIN[kin]
-    reseed(500 + 10 * kin + k + (40 if carry else 0))
-    rr = random.Random(510 + 10 * kin + k)
+    reseed(500 + 10 * kin + k + (40 if carry else 0) + seed)
+    rr = random.Random(510 + 10 * kin + k + seed)
     torso, knobs = torso_of(pose, kin)
     hip = posed(pose, *HIP)
     sho = posed(pose, *SHOULDER)
@@ -204,6 +204,16 @@ def runner(k, kin=0, carry=False, gape=None):
     fk = [(sho[0] + j[0] - SHOULDER[0], sho[1] + j[1] - SHOULDER[1] + drop * (i + 1) / 3) for i, j in enumerate(pose['fore'])]
     hk2 = [(hip[0] + j[0] - HIP[0] + 3, hip[1] + j[1] - HIP[1] - 2 + drop * (i + 1) / 3) for i, j in enumerate(pose['far_hind'])]
     fk2 = [(sho[0] + j[0] - SHOULDER[0] - 3, sho[1] + j[1] - SHOULDER[1] - 2 + drop * (i + 1) / 3) for i, j in enumerate(pose['far_fore'])]
+    if 'ground' in pose:
+        # paws on the ground: each standing leg bent down or up by as much as the pose's
+        # pitch lifted its root, its last joint set on the ground line
+        G = pose['ground']
+        def plant(ks, far=0.0):
+            dy = G + far - ks[-1][1]
+            return [(x, y + dy * (i + 1) / len(ks)) for i, (x, y) in enumerate(ks)]
+        hk, hk2 = plant(hk), plant(hk2, -2.0)
+        if not pose.get('rear'):
+            fk, fk2 = plant(fk), plant(fk2, -2.0)
     hind, _ = leg(hip, hk, [13 * g, 9.6, 6.0, 4.4], 520 + k)
     fore, _ = leg(sho, fk, [13 * g, 8.6, 5.6, 4.0], 530 + k)
     hind2, _ = leg((hip[0] + 4, hip[1] - 2), hk2, [10 * g, 7.4, 5.0, 3.8], 540 + k)
@@ -215,6 +225,9 @@ def runner(k, kin=0, carry=False, gape=None):
     upper_arm = ell(sho[0] + (fk[0][0] - sho[0]) * .3, sho[1] + (fk[0][1] - sho[1]) * .3, 12 * g, 9 * g,
                     math.degrees(math.atan2(fk[0][1] - sho[1], fk[0][0] - sho[0])))
     tail_pts = [root] + [(root[0] + (x - ROOT_T[0]) * (K['tail'] if i > 2 else 1.0), root[1] + y - ROOT_T[1]) for i, (x, y) in enumerate(pose['tail'])]
+    if 'ground' in pose:
+        # the tail lies along the ground once it reaches it
+        tail_pts = [(x, min(y, pose['ground'] - 2.0)) for x, y in tail_pts]
     if K['tail'] < 1.0:
         tail_pts = tail_pts[:4]
     tail = taper(tail_pts, 7.0 * g, .6 if K['tail'] >= 1.0 else 3.2, n=8)
@@ -225,7 +238,7 @@ def runner(k, kin=0, carry=False, gape=None):
     mass = U(torso, thigh, upper_arm, neck_m)
     # ---- the head on its neck: the health mark's snarl, the mouth open red
     spec = dict(open_=K['gape'][k] if gape is None else gape, nod=pose['head']['nod'], eye=K['eye'], ear=K['ear'], whisk=K['whisk'], scars=K['scars'],
-                tongue='tongue_up')
+                tongue=pose['head'].get('tongue', tongue) if 'ground' in pose else tongue)
     if K['worn']:
         spec['worn'] = K['worn']
     if carry:
@@ -283,7 +296,9 @@ def runner(k, kin=0, carry=False, gape=None):
     scars = U(sl([posed(pose, 60, 46), posed(pose, 52, 56), posed(pose, 46, 68)], 2.2), sl([posed(pose, 70, 50), posed(pose, 64, 58)], 1.6)) if kin == 2 else Polygon()
     rings = U(*[gouge(tail_pts[j], (tail_pts[j][0] + 1.5, tail_pts[j][1] + 6.0), 1.3 - .1 * j) for j in range(1, min(5, len(tail_pts)))])
     light = U(cuts.difference(crest.buffer(1.4)), crest, blade, sinews, spine, scars).intersection(body.buffer(-.7)).difference(head_all.buffer(.6))
-    light = U(light, rings.intersection(tail.buffer(-.4)))
+    leg_l = U(limb_light([hip] + hk, [13 * g, 9.6, 6.0, 4.4], 590 + k + 7 * kin).intersection(hind.buffer(-.8)),
+              limb_light([sho] + fk, [13 * g, 8.6, 5.6, 4.0], 595 + k + 7 * kin).intersection(fore.buffer(-.8))).difference(body.buffer(.8))
+    light = U(light, rings.intersection(tail.buffer(-.4)), leg_l.difference(head_all.buffer(.6)))
     whole = U(ink, head_all)
     # one black mass: the neck run up under the head so no light shows between them
     fill = U(ink, head_ink).buffer(2.0).buffer(-2.0)
@@ -319,6 +334,129 @@ for _k in range(len(POSES)):
         return runner(k, 0, True)
     _mc.__name__ = 'death_carry%d' % _k
     piece(RUN_BOX)(_mc)
+# The great one near the glass: the heavy kin's gallop with its jaw thrown wide, shown so
+# big that only its head and shoulders pass across the screen.
+for _k, _g in enumerate((76.0, 60.0, 82.0)):
+    def _mm(k=_k + 1, g=_g):
+        return runner(k, 1, gape=g, seed=90)
+    _mm.__name__ = 'death_maw%d' % _k
+    piece(RUN_BOX)(_mm)
+
+
+# A feeder stands over its meat, four paws on the ground, its back hunched, its head down
+# in the bones: it bites, tugs back with the meat in its teeth, chews, bites again.
+GROUND = 104.0
+
+
+def stand(**kw):
+    p = dict(stretch=1.0, arch=.55, lift=-7.0, pitch=16.0, ground=GROUND,
+             hind=[(42, 80), (26, 94), (46, 104)], far_hind=[(48, 80), (33, 94), (53, 104)],
+             fore=[(82, 80), (90, 94), (102, 104)], far_fore=[(88, 80), (97, 94), (109, 104)],
+             tail=[(-10, 62), (-20, 84), (-36, 104), (-60, 118), (-90, 124), (-120, 122)],
+             head=dict(open_=40.0, nod=8.0, tongue='tongue_up'), tilt=44.0)
+    for k_, v in kw.items():
+        if k_ == 'head':
+            p['head'] = dict(p['head'], **v)
+        else:
+            p[k_] = v
+    return p
+
+
+FEED = [stand(pitch=19.0, tilt=52.0, head=dict(open_=60.0)),
+        stand(pitch=6.0, tilt=24.0, stretch=.96, arch=.4, head=dict(open_=20.0, tongue='tongue_flat'),
+              fore=[(80, 80), (84, 94), (96, 104)], far_fore=[(86, 80), (91, 94), (103, 104)]),
+        stand(pitch=13.0, tilt=38.0, head=dict(open_=36.0)),
+        stand(pitch=21.0, tilt=58.0, arch=.7, head=dict(open_=70.0),
+              hind=[(44, 80), (30, 94), (50, 104)], fore=[(84, 80), (94, 94), (106, 104)])]
+FEED_KIN = (2, 1)
+for _i, _kin in enumerate(FEED_KIN):
+    for _k, _p in enumerate(FEED):
+        def _mf(k=_k, kin=_kin, p=_p, i=_i):
+            return runner(k, kin, gape=p['head']['open_'], pose=p, seed=60 + 7 * i)
+        _mf.__name__ = 'death_feed%d_%d' % (_i, _k)
+        piece(RUN_BOX)(_mf)
+
+
+# A fighter reared on its hind legs over the stone: its forepaws up, its claws out, its
+# jaw wide; it slashes down; it is thrown back.
+REAR_BOX = [-170, -150, 330, 220]
+REAR = [stand(pitch=-50.0, tilt=34.0, arch=.3, stretch=1.04, rear=True, hind=[(40, 74), (22, 84), (42, 88)], far_hind=[(46, 74), (30, 84), (50, 88)],
+              fore=[(100, 84), (118, 86), (134, 76)], far_fore=[(96, 82), (112, 80), (126, 70)],
+              tail=[(-14, 58), (-36, 62), (-60, 64), (-84, 62), (-104, 58)], head=dict(open_=72.0, tongue='tongue_up')),
+        stand(pitch=-40.0, tilt=36.0, arch=.35, stretch=1.06, rear=True, hind=[(40, 76), (24, 86), (44, 90)], far_hind=[(46, 76), (32, 86), (52, 90)],
+              fore=[(104, 86), (124, 96), (132, 112)], far_fore=[(100, 84), (118, 90), (128, 104)],
+              tail=[(-14, 58), (-38, 60), (-62, 66), (-86, 66), (-108, 62)], head=dict(open_=80.0, tongue='tongue_up')),
+        stand(pitch=-58.0, tilt=22.0, arch=.2, stretch=1.02, rear=True, hind=[(38, 74), (20, 82), (40, 86)], far_hind=[(44, 74), (28, 82), (48, 86)],
+              fore=[(98, 82), (114, 74), (124, 60)], far_fore=[(94, 80), (106, 70), (112, 56)],
+              tail=[(-14, 58), (-34, 64), (-58, 66), (-80, 60), (-100, 52)], head=dict(open_=58.0, tongue='tongue_up'))]
+for _k, _p in enumerate(REAR):
+    def _mr(k=_k, p=_p):
+        return runner(k, k % 3, gape=p['head']['open_'], pose=p, seed=70)
+    _mr.__name__ = 'death_rear%d' % _k
+    piece(REAR_BOX)(_mr)
+
+
+def spatter(seed, ang, spread, reach, n_t=9, blob=19.0):
+    """Blood thrown by the blow (effects.md): one lump where it hit, tongues flung out of it
+    in the direction of the throw, each running thin and ending in a round drop, a few loose
+    drops beyond. Flat red, no rim."""
+    rr = random.Random(seed)
+    pts = []
+    for i in range(36):
+        a = i / 36 * math.tau
+        pts.append((math.cos(a) * blob * (1 + rr.uniform(-.18, .18)), math.sin(a) * blob * .8 * (1 + rr.uniform(-.18, .18))))
+    parts = [poly(spline(pts, n=3))]
+    for j in range(n_t):
+        a = math.radians(ang + rr.uniform(-spread, spread))
+        L = reach * rr.uniform(.35, 1.0)
+        w = rr.uniform(9.0, 17.0) * (1.25 - L / reach * .45)
+        bend = rr.uniform(-.25, .25)
+        line = [(math.cos(a + bend * t * t) * L * t, math.sin(a + bend * t * t) * L * t) for t in np.linspace(0, 1, 7)]
+        parts.append(taper(line, w * 1.5, w * .3, n=6))
+        end = line[-1]
+        parts.append(ell(end[0], end[1], w * .42 + 1.2, w * .36 + 1.0, math.degrees(a)))
+        for _ in range(rr.randint(1, 3)):
+            t = rr.uniform(1.1, 1.5)
+            r_ = rr.uniform(1.2, 3.4)
+            parts.append(ell(math.cos(a) * L * t + rr.uniform(-4, 4), math.sin(a) * L * t + rr.uniform(-4, 4), r_, r_ * .85))
+    return [('r', U(*parts).buffer(.6).buffer(-.6))]
+
+
+for _k, (_a, _s, _r) in enumerate([(-10, 70, 100), (200, 55, 90), (80, 80, 80)]):
+    def _ms(k=_k, a=_a, s=_s, r=_r):
+        return spatter(880 + k, a, s, r)
+    _ms.__name__ = 'death_spat%d' % _k
+    piece([-130, -130, 260, 260])(_ms)
+
+
+def eyes(open_, seed):
+    """A pair of eyes opening in the dark: a black furred brow over them, its fur lit along
+    the top, the eyes red almonds with a black slit, a bone lid cut over each."""
+    rr = random.Random(seed)
+    brow = poly(spline([(-34, 6), (-30, -8), (-14, -16), (0, -14), (14, -16), (30, -8), (34, 6), (20, 14), (0, 10), (-20, 14)], n=6))
+    ink = U(brow, fur_edge(brow, lambda p, n: n[1] < .2, L=6.0, step=3.6, lean=rr.uniform(-.5, .5), seed=seed, jitter=.8))
+    out = [('k', ink)]
+    lids, reds, slits = [], [], []
+    for sx in (-1, 1):
+        cx, cy = sx * 14 + rr.uniform(-1, 1), -1 + rr.uniform(-1, 1)
+        h = 6.5 * open_ + .8
+        eye = Point(cx, cy - 10 + h).buffer(12).intersection(Point(cx, cy + 10 - h).buffer(12)) if open_ < 1 else ell(cx, cy, 10.5, 6.4, sx * -12)
+        eye = affinity.rotate(eye, sx * -12, origin=(cx, cy))
+        reds.append(eye)
+        slits.append(ell(cx + sx * .8, cy, 1.4, max(.6, h * .8)))
+        lids.append(sliver(np.array([(cx - sx * 10, cy - h - 1), (cx, cy - h - 3.4), (cx + sx * 10, cy - h - 1.4)]), 2.4, .6))
+    fur_ = body_fur(brow, lambda x, y: 180 + x * .8, lambda x, y: clip(1 - (y + 14) / 9), 3.4, 6.0, 1.5, seed + 1)
+    out.append(('b', U(fur_.difference(U(*reds).buffer(3)), *lids).intersection(brow.buffer(-.6))))
+    out.append(('r', U(*reds)))
+    out.append(('k', U(*slits).intersection(U(*reds))))
+    return out
+
+
+for _k, _o in enumerate((.12, .5, 1.0)):
+    def _me(o=_o, k=_k):
+        return eyes(o, 890 + k)
+    _me.__name__ = 'death_eyes%d' % _k
+    piece([-48, -36, 96, 62])(_me)
 
 
 # ------------------------------------------------------------------ the Lead Rat dead
@@ -327,7 +465,7 @@ for _k in range(len(POSES)):
 # put out, the jaw dropped, the tongue out) lolled at the end of his neck; the horde tears
 # into him; and what it leaves is his bones. Cut on his back, head to the right, the
 # ground at y = 0 under his spine. Light from above: the lit side is his belly, now up.
-CORPSE_BOX = [-150, -150, 330, 200]
+CORPSE_BOX = [-150, -150, 345, 200]
 C_HEAD_K = 0.27
 
 
@@ -465,12 +603,35 @@ def limb_light(pts, widths, seed):
             mid = (t0 + t1) / 2 + rr.uniform(-.05, .05)
             line = [a_ + d * t0 + n_ * off * .7, a_ + d * mid + n_ * (off + w * .06), a_ + d * t1 + n_ * off * .5]
             cuts.append(sliver(np.array(line), max(1.2, w * (.24 - k * .06)), .5))
-        if i == 0:
-            for k in range(5):
-                t = .12 + k * .15 + rr.uniform(-.04, .04)
-                p0 = a_ + d * t + n_ * w * .52
-                cuts.append(sliver(np.array([p0, p0 - n_ * w * rr.uniform(.22, .4) + u * rr.uniform(1.0, 2.6)]), rr.uniform(1.3, 2.0), .4))
-    return U(*cuts)
+    # the fur down the limb, as the cards lay it: rows of gouges following each bone toward
+    # the paw, fat along the lit edge and gone into the black past the middle
+    segs = [(pts[i], pts[i + 1], widths[i], widths[i + 1]) for i in range(len(pts) - 1) if np.linalg.norm(pts[i + 1] - pts[i]) > 3]
+
+    def near(x, y):
+        q = np.array([x, y])
+        best = None
+        for a_, b_, w0, w1 in segs:
+            d = b_ - a_
+            t = clip(float(np.dot(q - a_, d) / np.dot(d, d)))
+            dist = np.linalg.norm(q - (a_ + d * t))
+            if best is None or dist < best[0]:
+                u = d / np.linalg.norm(d)
+                n_ = np.array([-u[1], u[0]])
+                if n_[1] > .15 or (abs(n_[1]) <= .15 and n_[0] > 0):
+                    n_ = -n_
+                best = (dist, u, float(np.dot(q - (a_ + d * t), n_)), (w0 + (w1 - w0) * t) * .5)
+        return best
+
+    def flow(x, y):
+        _, u, s, hw = near(x, y)
+        return math.degrees(math.atan2(u[1], u[0])) - 14 * clip(s / max(hw, 1), -1, 1)
+
+    def lit(x, y):
+        _, u, s, hw = near(x, y)
+        return clip((s / max(hw, 1) + .15) / .95) ** .9
+    shape = U(*[taper([tuple(a_), tuple(b_)], w0, w1, n=3) for a_, b_, w0, w1 in segs])
+    fur_ = body_fur(shape, flow, lit, 3.3, 5.8, 1.5, seed + 50, inset=1.0)
+    return U(*cuts, fur_)
 
 
 def blood_pool(cx, cy, rx, ry, seed, drops=(), n=48):
@@ -526,6 +687,24 @@ TAILS = {
 }
 
 
+def tear(cx, cy, rx, ry, seed, bays=2, n=56):
+    """A wound torn in a body: a lumpy mouth, never an oval; wider where it ripped, with
+    a bay or two bitten into its lip and a tongue of skin hanging into it."""
+    rr = random.Random(seed)
+    ph = [rr.uniform(0, 6.3) for _ in range(4)]
+    bay_at = [rr.uniform(0, 6.3) for _ in range(bays)]
+    pts = []
+    for i in range(n):
+        a = i / n * math.tau
+        r = 1 + .13 * math.sin(3 * a + ph[0]) + .07 * math.sin(5 * a + ph[1]) + .05 * math.sin(9 * a + ph[2]) + rr.uniform(-.04, .04)
+        for b in bay_at:
+            dd = (a - b + math.pi) % math.tau - math.pi
+            r -= .28 * math.exp(-(dd / .16) ** 2)
+        sk = 1 + .18 * math.cos(a + ph[3])
+        pts.append((cx + math.cos(a) * rx * r * sk, cy + math.sin(a) * ry * r))
+    return poly(spline(pts, n=2))
+
+
 def corpse(state):
     """The Lead Rat's body: 'torn' flung open in the air, 'body0' on his back, 'body1' the
     same as a hind leg kicks, 'gnawed' with the horde at him. Returns the layers."""
@@ -557,11 +736,11 @@ def corpse(state):
     tail = taper(tail_pts, 7.4, .6, n=8)
     # the belly torn open: a ragged mouth in it, red inside, its skin edges cut into teeth
     if gnawed:
-        gash = poly(spline([(18, -44), (34, -60), (56, -64), (78, -62), (98, -52), (104, -40), (92, -30), (70, -24), (46, -24), (26, -30)], n=6))
+        gash = tear(61, -43, 44, 20, 711, bays=3)
     elif torn:
-        gash = poly(spline([(28, -46), (42, -60), (60, -64), (78, -60), (92, -50), (94, -40), (80, -34), (60, -32), (42, -34), (30, -40)], n=6))
+        gash = tear(62, -48, 33, 16, 712, bays=2)
     else:
-        gash = poly(spline([(32, -46), (44, -56), (60, -59), (76, -56), (88, -48), (90, -41), (78, -37), (60, -36), (44, -38), (34, -41)], n=6))
+        gash = tear(61, -47, 29, 12, 713, bays=2)
     # bites out of him where the horde has been: hollows in his outline, sawn
     bites = Polygon()
     if gnawed:
@@ -604,9 +783,9 @@ def corpse(state):
     inside = gash
     ribs = []
     # [root x, lean toward the head, height, width]: uneven, as a cage pulled open
-    rib_at = [(41, 7, 15, 2.8), (49, 13, 27, 3.8), (59, 9, 31, 4.2), (66, 15, 24, 3.4), (77, 5, 22, 3.4), (85, 9, 11, 2.6)]
+    rib_at = [(40, -3, 15, 2.8), (48, 14, 27, 3.8), (57, 4, 32, 4.2), (65, 21, 22, 3.4), (76, -5, 24, 3.6), (85, 10, 12, 2.6)]
     if gnawed:
-        rib_at = [(30, 8, 17, 3.0), (38, 13, 28, 3.8), (49, 10, 33, 4.4), (56, 17, 30, 3.8), (67, 9, 35, 4.2), (75, 14, 25, 3.6), (86, 6, 22, 3.4), (93, 10, 12, 2.6)]
+        rib_at = [(29, -4, 17, 3.0), (37, 14, 29, 3.8), (48, 3, 34, 4.4), (56, 17, 26, 3.8), (67, 4, 36, 4.2), (76, 16, 22, 3.6), (86, 1, 25, 3.4), (94, 12, 12, 2.6)]
     for j, (x, lean_, h, w) in enumerate(rib_at):
         y0 = (-30 if gnawed else -37) + rr.uniform(-1.5, 1.5)
         tipx = x + lean_ + rr.uniform(-1.5, 1.5)
@@ -621,7 +800,7 @@ def corpse(state):
         rib = rib.intersection(P_((x - 20, y0 - 2.5), (x + 30, y0 - 2.5), (x + 30, y0 - 80), (x - 20, y0 - 80)))
         ribs.append(rib)
     gut = Polygon()
-    spine_knobs = U(*[ell(x + rr.uniform(-1.5, 1.5), -27 + rr.uniform(-1, 1), 3.6 * s_, 2.6 * s_) for x, s_ in [(31, 1.1), (42, .9), (50, 1.15), (61, .8), (69, 1.05), (83, .9), (91, 1.0)]]) if gnawed else Polygon()
+    spine_knobs = U(*[ell(x + rr.uniform(-1.5, 1.5), -27 + rr.uniform(-1, 1), 3.6 * s_, 2.6 * s_) for x, s_ in [(33, .8), (47, .7), (58, .85), (73, .65), (88, .75)]]) if gnawed else Polygon()
     # strips of flesh hanging off the ribs and the rim
     tatters = []
     for x, y, L in ([(46, -58, 9), (66, -63, 7), (84, -56, 8)] if gnawed else [(52, -57, 6), (74, -56, 5)]):
@@ -644,7 +823,7 @@ def corpse(state):
     layers.append(('k', ink_mass))
     layers.append(('b', light))
     layers.append(('r', inside))
-    layers.append(('k', U(*[fur_edge(inside, lambda p, n: True, L=4.2, step=3.6, lean=.2, seed=780 + j, jitter=.6, out=False) for j in range(1)]).intersection(inside.buffer(-.2))))
+    layers.append(('k', fur_edge(inside, lambda p, n: True, L=5.6, step=3.2, lean=.2, seed=780, jitter=.95, out=False).intersection(inside.buffer(-.2))))
     if gnawed:
         layers.append(('k', inside.buffer(-5).intersection(P_((20, -30), (110, -30), (110, -20), (20, -20)))))
         layers += boned([spine_knobs], 1.0, 781)
@@ -708,12 +887,14 @@ def skeleton():
     pelvis_hole = ell(7, -19, 3.2, 2.2, -40)
     # the ribs, sprung open: off the thoracic spine, curving up and over toward the head
     ribs = []
-    for j, (x0, lean_, h, w) in enumerate([(40, 9, 30, 3.2), (47, 13, 42, 3.8), (55, 10, 50, 4.0), (62, 16, 47, 3.8), (70, 11, 52, 4.0), (77, 14, 44, 3.6),
-                                          (84, 8, 36, 3.2), (91, 10, 24, 2.8)]):
+    for j, (x0, lean_, h, w) in enumerate([(40, -14, 30, 3.2), (47, -9, 42, 3.8), (55, -5, 50, 4.0), (62, 1, 47, 3.8), (70, 4, 52, 4.0), (77, 9, 44, 3.6),
+                                          (84, 14, 36, 3.2), (91, 17, 24, 2.8)]):
         if j == 5:
             continue                      # one torn out
         y0 = -7 + rr.uniform(-1, 1)
-        pts = [(x0, y0), (x0 + lean_ * .1, y0 - h * .5), (x0 + lean_ * .5, y0 - h * .88), (x0 + lean_ * 1.05, y0 - h * .98)]
+        bow_ = h * .2 + rr.uniform(-1.5, 1.5)
+        back_ = h * .3 - lean_ * .4
+        pts = [(x0, y0), (x0 + bow_ * .8, y0 - h * .3), (x0 + bow_ * .9, y0 - h * .62), (x0 + bow_ * .2 - back_ * .3, y0 - h * .9), (x0 - back_, y0 - h)]
         rib = taper(pts, w, w * .6, n=6)
         if j in (2, 6):
             cut_y = y0 - h * (.62 if j == 2 else .7)
@@ -742,7 +923,7 @@ def skeleton():
     blade_ridge = sl([(88, -16), (96, -24), (100, -32)], 1.8)
     # the skull at the end of the neck, lolled as the head lay
     sk, sk_holes, sk_teeth = rat_skull(28)
-    place = lambda g: affinity.rotate(affinity.translate(g, 108, -8), 34, origin=(108, -8))
+    place = lambda g: affinity.rotate(affinity.translate(affinity.scale(g, .66, .66, origin=(0, 0)), 110, -8), 14, origin=(110, -8))
     sk = [place(g) for g in sk]
     sk_holes = place(sk_holes)
     sk_teeth = [place(g) for g in sk_teeth]
