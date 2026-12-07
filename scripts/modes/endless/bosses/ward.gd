@@ -19,6 +19,13 @@ const ANGEL_RESISTANCE := 1.6
 const RELIQUARY_END_THRESHOLDS: Array[float] = [50.0]
 const RELIQUARY_END_PACE := 1.4
 const RELIQUARY_END_RESISTANCE := 2.2
+## The Bell of Saint Roch, sealed (church/bell_sealed.gd): two Wards -> two layers on the
+## big boss bar, split at 50%. Ward I's team brings it exhausted to finish layer 1;
+## the lull runs at 50%; Ward II's seal penitents drain layer 2 and end the fight at 100%.
+const BELL_END_THRESHOLDS: Array[float] = [50.0]
+const BELL_END_PACE := 1.2
+const BELL_END_RESISTANCE := 2.4
+const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end"]
 const STEPS := {"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3, "bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2}
 const Titles := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 ## Distance lead (m) kept by the current primary boss so two nearby bosses do not flicker-swap bars.
@@ -140,13 +147,13 @@ static func collect_bars(tree: SceneTree, current_primary_id := 0) -> Array[Dict
 			dist = ward.foe.global_position.distance_to(ward.game._rat.global_position)
 		var foe_id: int = ward.foe.get_instance_id()
 		var eff_dist := dist - (PRIMARY_HYSTERESIS if foe_id == current_primary_id else 0.0)
-		var rank := 0 if ward.active else (1 if ward.kind in ["archangel", "reliquary_end"] else 2)
+		var rank := 0 if ward.active else (1 if ward.kind in SEALED_ENDS else 2)
 		var raw: float = maxf(0.0, float(ward.meter._raw))
 		var cuts: Array[float] = []
 		cuts.assign(ward.meter.ward_at)
 		var open: bool = not ward.active and (ward.exhausted > 0.0 or (ward.foe.is_exposed() if ward.foe.has_method("is_exposed") else ward.foe.raid_open()))
 		var net: float = float(ward.meter.call("net_rate")) if ward.meter.has_method("net_rate") else 0.0
-		var bar_kind := "reliquary" if ward.kind == "reliquary_end" else ("bell_roch" if ward.kind == "bell" else String(ward.kind))
+		var bar_kind := "reliquary" if ward.kind == "reliquary_end" else ("bell_roch" if ward.kind in ["bell", "bell_end"] else String(ward.kind))
 		var bar_warded: bool = bool(ward.foe.call("bar_warded")) if ward.foe.has_method("bar_warded") else bool(ward.active)
 		var bar_caption: String = String(ward.foe.call("bar_caption")) if ward.foe.has_method("bar_caption") else caption_of(ward)
 		entries.append({
@@ -194,7 +201,7 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	name = "Ward"
 	foe.add_child(self)
 	add_to_group("raid_boss")
-	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else RELIQUARY_END_THRESHOLDS if kind == "reliquary_end" else THRESHOLDS).duplicate()
+	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else RELIQUARY_END_THRESHOLDS if kind == "reliquary_end" else BELL_END_THRESHOLDS if kind == "bell_end" else THRESHOLDS).duplicate()
 	meter.ward_time = INF
 	meter.warded.connect(begin)
 	if meter.get_parent() is Node3D:
@@ -210,6 +217,9 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	elif kind == "reliquary_end":
 		pace = RELIQUARY_END_PACE
 		resistance *= RELIQUARY_END_RESISTANCE
+	elif kind == "bell_end":
+		pace = BELL_END_PACE
+		resistance *= BELL_END_RESISTANCE
 	elif kind == "archangel":
 		pace = ANGEL_PACE
 		resistance *= ANGEL_RESISTANCE
@@ -226,7 +236,7 @@ func start_at(n: int) -> void:
 		return
 	# F9 can start this from the far side of the district. Bring the actors
 	# into view before laying the refuges around the player's actual feet.
-	if kind not in ["archangel", "reliquary_end"] and foe.global_position.distance_to(game._rat.position) > 16.0:
+	if kind not in SEALED_ENDS and foe.global_position.distance_to(game._rat.position) > 16.0:
 		_pursue()
 	meter._phase = n
 	meter._set_value(meter.ward_at[n - 1])
@@ -243,8 +253,8 @@ func begin(n: int) -> void:
 	meter._raw = 0.0
 	meter._pending = 0.0
 	foe.raid_pose(true)
-	if kind in ["archangel", "reliquary_end"]:
-		# Its lull is its own (archangel.gd / reliquary_sealed.gd), and it ends it with lift().
+	if kind in SEALED_ENDS:
+		# Its lull is its own (archangel.gd / sealed_fight.gd), and it ends it with lift().
 		return
 	if foe.global_position.distance_to(game._rat.position) < 18.0:
 		game.crowd.rout(12.0)
@@ -365,7 +375,7 @@ func _next_cast() -> void:
 
 
 func bait() -> Vector3:
-	if kind in ["archangel", "reliquary_end"]:
+	if kind in SEALED_ENDS:
 		return foe.bait()
 	if cast:
 		return cast.safe
@@ -382,7 +392,7 @@ func bait() -> Vector3:
 
 ## True while the normal attack clock and locomotion are suspended.
 func tick(delta: float) -> bool:
-	if kind in ["archangel", "reliquary_end"]:
+	if kind in SEALED_ENDS:
 		# Sealed in its ring: nothing to pursue, and its lull runs in its own step.
 		engaged = true
 		if active:

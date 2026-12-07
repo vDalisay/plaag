@@ -60,7 +60,7 @@ var near_site: RefCounted
 var god := false
 var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
-var reliquary_end_probe := false
+var sealed_end_probe := ""
 var film_every := 0.0
 var film_next := 0.0
 ## The first reason the woodcut page stopped printing the street (round.gd
@@ -354,7 +354,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--church="):
 			church_queue = Array(a.trim_prefix("--church=").split(","))
-			reliquary_end_probe = church_queue.has("reliquary_end")
+			sealed_end_probe = "reliquary_end" if church_queue.has("reliquary_end") else ("bell_end" if church_queue.has("bell_end") else "")
 			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
@@ -721,9 +721,9 @@ func _process(delta: float) -> void:
 		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
 			finish()
 			return
-	if reliquary_end_probe and not church_film and not d.has_ended() and church_queue.is_empty() and game.church.active.is_empty():
-		var reliq_rec: Dictionary = game.church.get_meta(&"reliquary_end", {})
-		if float(reliq_rec.get("fell", -1.0)) >= 0.0 and (game.church.going.is_empty() or game.church.going[-1].clock >= 3.5):
+	if sealed_end_probe != "" and not church_film and not d.has_ended() and church_queue.is_empty() and game.church.active.is_empty():
+		var end_rec: Dictionary = game.church.get_meta(StringName(sealed_end_probe), {})
+		if float(end_rec.get("fell", -1.0)) >= 0.0 and (game.church.going.is_empty() or game.church.going[-1].clock >= 3.5):
 			finish()
 			return
 	if tab_at >= 0.0 and d.elapsed >= tab_at:
@@ -1403,7 +1403,7 @@ func finish() -> void:
 			evolutions.append(perk.evolution)
 	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
-		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "reliquary_end": game.church.get_meta(&"reliquary_end", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
+		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "reliquary_end": game.church.get_meta(&"reliquary_end", {}), "bell_end": game.church.get_meta(&"bell_end", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,
 		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,

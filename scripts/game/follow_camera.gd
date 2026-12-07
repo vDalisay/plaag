@@ -47,6 +47,10 @@ const GIRTH_RATS := 60.0
 const SWARM_EASE := 0.30
 const SWARM_OUT := 1.6
 const SWARM_IN := 0.45
+## While a point is held (an end boss's seal), the view eases out to it this much
+## faster and no faster than HOLD_OUT, so the whole seal is in the picture as it closes.
+const HOLD_EASE := 2.4
+const HOLD_OUT := 16.0
 ## A gorging Lead Rat takes this share of the view, but never below GORGE_LEAST.
 const GORGE_SHARE := 0.22
 const GORGE_LEAST := 10.5
@@ -188,7 +192,9 @@ func _ease_steady(delta: float) -> void:
 	var want := _swarm_height()
 	if is_nan(_steady):
 		_steady = want
-	_steady += clampf((want - _steady) * SWARM_EASE, -SWARM_IN, SWARM_OUT) * delta
+	var held := clampf(hold, 0.0, 1.0)
+	var rate := lerpf(SWARM_EASE, HOLD_EASE, held)
+	_steady += clampf((want - _steady) * rate, -SWARM_IN, lerpf(SWARM_OUT, HOLD_OUT, held)) * delta
 
 
 func _swarm_distance() -> float:
