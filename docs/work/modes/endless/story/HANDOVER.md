@@ -1,5 +1,9 @@
 # The Telling and the daughter's circlet: handover
 
+> Superseded for the Telling: the follow-the-stone cut (decisions 15-17) replaced these
+> plates, and its generator and handover sit with the menus' telling work. The plates'
+> generator (src/story.py, src/look.py) is gone from the tree and kept in git history.
+
 Branch `story3` (worktree `plaag-town`, cut from `horde` at f6fc001), cut by Opus. The
 **Telling** is in its third cut: eight plates in the first cut's manner. The **Archangel**'s
 circlet is from the first cut and unchanged (below).

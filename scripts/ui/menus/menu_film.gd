@@ -633,4 +633,5 @@ func _story() -> void:
 	_say("ESC goes back to the title", await _until_scene(TITLE))
 	title = get_tree().current_scene
 	await _wait(1.2)
-	await _expose("story_80_title")	_say("Play now goes straight into the run", not bool(title.get("leaving")) and bool(Settings.get("story_seen")))
+	await _expose("story_80_title")
+	_say("Play now goes straight into the run", not bool(title.get("leaving")) and bool(Settings.get("story_seen")))

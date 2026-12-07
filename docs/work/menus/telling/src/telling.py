@@ -691,13 +691,14 @@ def king_crowned(light, lean=0.0, eyes='glint', mouth=0.0, empty=False, seed=340
     return moved(out, 1.0, lean) if lean else out
 
 
-def ermine(y0, half, deep, seed):
-    """The ermine collar over the shoulders: a bone band sagging at the front, its edge
-    torn, black tails set in it in staggered rows. Returns (bone band, black tails)."""
+def ermine(y0, half, deep, seed, slope=0.0):
+    """The ermine collar over the shoulders: a bone band sagging at the front and falling
+    with the shoulders (`slope`), its edge torn, black tails set in it in staggered rows.
+    Returns (bone band, black tails)."""
     r = random.Random(seed)
     xs = np.linspace(-half, half, 30)
-    up = [(x, y0 + deep * (1 - (x / half) ** 2) * .55 + r.uniform(-1.5, 1.5)) for x in xs]
-    dn = [(x, y0 + 34 + deep * (1 - (x / half) ** 2) + r.uniform(-3, 3) * (1 if abs(x) < half * .9 else 0)) for x in xs[::-1]]
+    up = [(x, y0 + slope * abs(x) + deep * (1 - (x / half) ** 2) * .55 + r.uniform(-1.5, 1.5)) for x in xs]
+    dn = [(x, y0 + slope * abs(x) + 34 + deep * (1 - (x / half) ** 2) + r.uniform(-3, 3) * (1 if abs(x) < half * .9 else 0)) for x in xs[::-1]]
     band = poly(up + dn)
     tails = []
     for row in range(2):
@@ -705,7 +706,7 @@ def ermine(y0, half, deep, seed):
             x = -half * .85 + j * half * .21 + (row * half * .1) + r.uniform(-3, 3)
             if abs(x) > half * .92:
                 continue
-            y = y0 + deep * (1 - (x / half) ** 2) * (.6 + .3 * row) + 10 + row * 12
+            y = y0 + slope * abs(x) + deep * (1 - (x / half) ** 2) * (.6 + .3 * row) + 10 + row * 12
             tails.append(P_((x - 2.2, y), (x + 2.2, y), (x + 1, y + 7), (x, y + 10), (x - 1, y + 7)))
     return band, U(*tails).intersection(band.buffer(-1.5))
 
@@ -719,16 +720,19 @@ def king_body(kind, light, seed=3600):
     (the shoulders dropped, the arms hanging, the hands open at the sides)."""
     r = random.Random(seed)
     if kind == 'kneel':
-        mantle = S((-110, 112), (-150, 158), (-176, 250), (-214, 350), (-300, 436), (300, 436), (222, 350), (180, 250), (150, 156), (108, 112), (0, 104))
-        y0, half = 104.0, 124.0
+        mantle = S((-60, 112), (-128, 160), (-160, 220), (-190, 300), (-230, 370), (-310, 440), (310, 440), (230, 370), (190, 300), (160, 220), (128, 160), (60, 112), (0, 106))
+        y0, half = 100.0, 132.0
     elif kind == 'stand':
-        mantle = S((-112, 112), (-152, 150), (-170, 240), (-182, 340), (-190, 450), (190, 450), (182, 340), (170, 240), (152, 150), (110, 112), (0, 104))
-        y0, half = 104.0, 126.0
+        mantle = S((-60, 112), (-130, 162), (-160, 240), (-172, 340), (-180, 450), (180, 450), (172, 340), (160, 240), (130, 162), (60, 112), (0, 106))
+        y0, half = 100.0, 134.0
     else:
-        mantle = S((-92, 120), (-118, 160), (-122, 250), (-114, 350), (-106, 470), (106, 470), (114, 350), (122, 250), (118, 160), (92, 120), (0, 112))
-        y0, half = 110.0, 102.0
-    band, tails = ermine(y0, half, 24, seed + 1)
-    band = band.intersection(mantle.buffer(6))
+        mantle = S((-50, 116), (-108, 170), (-118, 250), (-112, 350), (-120, 430), (-96, 476), (-70, 452), (-40, 480), (-6, 456), (30, 484), (62, 454), (96, 480),
+                   (116, 430), (110, 350), (116, 250), (106, 170), (50, 116), (0, 110))
+        y0, half = 104.0, 112.0
+    band, tails = ermine(y0, half, 24, seed + 1, slope=.42)
+    band = band.intersection(mantle.buffer(4))
+    if kind == 'hang':
+        band, tails = Polygon(), Polygon()
     lit = lambert((0, 280), (170, 220), light, .5, cylinder=True)
     body = mantle.difference(band.buffer(1.5))
     cuts = [model(body.buffer(-2), lit, 88, 7.2, 3.4, seed + 2, thr=.5, gamma=1.2)]
@@ -740,11 +744,11 @@ def king_body(kind, light, seed=3600):
     arms = []
     if kind == 'kneel':
         for sx in (-1, 1):
-            arms.append(taper([(sx * 118, 150), (sx * 92, 226), (sx * 34, 268)], 44, 30, n=6))
+            arms.append(taper([(sx * 104, 176), (sx * 88, 230), (sx * 34, 268)], 40, 30, n=6))
         hands = S((-15, 286), (-18, 254), (-9, 214), (0, 204), (9, 214), (18, 254), (15, 286))
     elif kind == 'hang':
         for sx in (-1, 1):
-            arms.append(taper([(sx * 102, 146), (sx * 112, 240), (sx * 108, 320)], 36, 28, n=6))
+            arms.append(taper([(sx * 88, 172), (sx * 104, 240), (sx * 106, 320)], 32, 26, n=6))
         hands = U(*[S((sx * 108 - 12, 318), (sx * 108 + 12, 318), (sx * 112 + 10, 352), (sx * 106, 372), (sx * 100 - 6, 350)) for sx in (-1, 1)])
     arm_lit = [engrave(a, light, 3.2, seed + 10 + i, rows=2, gap=2.2, run=(20, 60)) for i, a in enumerate(arms)]
     ink = U(mantle, *arms)
@@ -752,7 +756,19 @@ def king_body(kind, light, seed=3600):
     fingers = U(*[gouge((x, 222 + abs(x) * 2), (x * 1.2, 282), 1.4, .2) for x in (-5, 5)]) if kind == 'kneel' else Polygon()
     rim_ = lit_rim(ink, light, 3.2, seed + 30, .35, run=(30, 90), gap=(10, 30))
     bone = U(*cuts, *arm_lit, rim_).intersection(ink.buffer(-.8)).difference(band.buffer(2))
-    fur_lines = tone(band, -8, lambda x, y: 1.3 + 1.6 * clip(.5 - .5 * (x * light[0]) / half), 4.4, seed + 40)
+    # the fur in short black flicks falling down the band, thick on the shadow side
+    fr = random.Random(seed + 40)
+    flicks = []
+    if not band.is_empty:
+        bx0, by0, bx1, by1 = band.bounds
+        for _ in range(int((bx1 - bx0) * 1.1)):
+            x, y = fr.uniform(bx0, bx1), fr.uniform(by0, by1)
+            shade = clip(.5 - .5 * (x * light[0]) / half)
+            if fr.random() > .25 + .6 * shade:
+                continue
+            ln = fr.uniform(4, 8)
+            flicks.append(gouge((x, y), (x + fr.uniform(-1.5, 1.5) + x * .02, y + ln), 1.1 + .9 * shade, .3))
+    fur_lines = U(*flicks).intersection(band.buffer(-1.0)) if flicks else Polygon()
     out = [('k', U(ink, band.buffer(2))), ('b', bone), ('b', band.difference(fur_lines)), ('k', tails)]
     if not hands.is_empty:
         out += [('b', hands.difference(U(hand_dark, fingers)))]
@@ -776,17 +792,17 @@ def crow(pose, seed=7000):
     'perch' hunched; 'peck' leaning down and forward, the beak driven in; 'pull' drawing
     back with its head up; 'land' its wings flung up over it, the feet reaching."""
     r = random.Random(seed)
-    lean = {'perch': 0.0, 'peck': 34.0, 'pull': -14.0, 'land': -8.0}[pose]
+    lean = {'perch': 0.0, 'peck': 34.0, 'pull': -14.0, 'land': -8.0, 'reach': -28.0, 'tear': -40.0}[pose]
     body = S((-30, -34), (-12, -46), (14, -44), (34, -30), (56, -18), (70, -10), (62, -6), (36, -12), (12, -6), (-10, -10), (-26, -20))
     tail = P_((40, -20), (84, -8), (88, -2), (78, 0), (36, -10))
-    head_c = (-34, -50) if pose != 'peck' else (-46, -26)
+    head_c = {'peck': (-46, -26), 'reach': (-40, -56), 'tear': (-30, -58)}.get(pose, (-34, -50))
     hx, hy = head_c
     head = U(ell(hx, hy, 12, 10), S((hx + 4, hy - 8), (hx + 14, hy + 4), (hx + 2, hy + 12), (hx - 6, hy + 6)))
-    bdir = {'perch': (-1, .2), 'peck': (-.55, .85), 'pull': (-1, -.25), 'land': (-1, .1)}[pose]
+    bdir = {'perch': (-1, .2), 'peck': (-.55, .85), 'pull': (-1, -.25), 'land': (-1, .1), 'reach': (-1, -.3), 'tear': (-1, .5)}[pose]
     bd = np.array(bdir) / np.linalg.norm(bdir)
     bn = np.array([-bd[1], bd[0]])
-    tip = np.array([hx, hy]) + bd * 34
-    beak = P_(tuple(np.array([hx, hy]) + bd * 6 + bn * 6), tuple(tip + bn * .6), tuple(tip - bn * .6), tuple(np.array([hx, hy]) + bd * 6 - bn * 5))
+    tip = np.array([hx, hy]) + bd * 28
+    beak = P_(tuple(np.array([hx, hy]) + bd * 4 + bn * 7.5), tuple(tip + bn * 1.4 + bd * -3), tuple(tip), tuple(tip - bn * 1.2), tuple(np.array([hx, hy]) + bd * 4 - bn * 6.5))
     neck = S((hx + 6, hy - 6), (-14, -46), (-6, -30), (hx + 6, hy + 10))
     legs = U(taper([(2, -10), (0, -2), (-2, 2)], 3.4, 2.4, n=3), taper([(12, -10), (10, -2), (8, 2)], 3.2, 2.2, n=3),
              *[gouge((x, 1.5), (x + d, 2.5), 1.6, .3) for x, d in [(-2, -9), (-2, 6), (8, -8), (8, 6)]])
@@ -803,18 +819,22 @@ def crow(pose, seed=7000):
                 wing_cuts.append(gouge(p0, (p0[0] + 10, p0[1] + 14), 2.0, .4))
     ink = affinity.rotate(U(*parts), lean, origin=(4, -10))
     feathers = []
-    for k in range(9):
-        x = r.uniform(-16, 50)
-        y = -40 + (x + 16) * .45 + r.uniform(-4, 4)
-        feathers.append(gouge((x, y), (x + r.uniform(8, 14), y + r.uniform(2, 5)), r.uniform(1.8, 2.8), .5))
+    for row in range(3):
+        for k in range(6):
+            x = -18 + k * 12 + row * 6 + r.uniform(-2, 2)
+            y = -42 + row * 8 + (x + 16) * .42 + r.uniform(-1.5, 1.5)
+            if not body.buffer(-2).contains(Point(x, y)) and not tail.contains(Point(x, y)):
+                continue
+            feathers.append(gouge((x, y), (x + r.uniform(9, 14), y + r.uniform(2, 4)), r.uniform(2.0, 3.0) * (1 - row * .15), .8))
+    feathers += [gouge((hx + 6 + j * 3, hy + 8 + j * 2), (hx + 2 + j * 3, hy + 16 + j * 3), 1.8, .3) for j in range(3)]
     feathers = affinity.rotate(U(*feathers, *wing_cuts), lean, origin=(4, -10))
     eye = affinity.rotate(gouge((hx - 4, hy - 2), (hx + 1, hy - 3), 1.8, .2), lean, origin=(4, -10))
     beak_lit = affinity.rotate(sl([tuple(np.array([hx, hy]) + bd * 8 + bn * 3.4), tuple(tip + bn * .3)], 1.8, .5), lean, origin=(4, -10))
-    rim_ = lit_rim(ink, (.3, -1), 2.2, seed + 3, .45, run=(12, 36), gap=(6, 14))
+    rim_ = lit_rim(ink, (.3, -1), 2.8, seed + 3, .3, run=(12, 40), gap=(4, 10))
     return [('k', ink), ('b', U(feathers, eye, beak_lit, rim_).intersection(ink.buffer(-.5)))]
 
 
-for _p in ['perch', 'peck', 'pull', 'land']:
+for _p in ['perch', 'reach', 'tear', 'land']:
     register('cw_crow_%s' % _p, [-70, -170, 180, 180], (lambda p=_p: crow(p)))
 
 
@@ -1191,13 +1211,31 @@ HANG_OFF = (40.0, 24.0)
 
 @piece('rp_king', [-260, -300, 520, 780])
 def rp_king():
+    """The rope is lit bone with its lay cut black, so it reads on the night: it comes
+    down behind the head to the hangman's coil at the side of the neck, the turns of the
+    coil banded, and the noose's end goes under the beard."""
     fig = king_figure('hang', (-.5, -1.0), lean=HANG_LEAN, eyes='shut', mouth=4, seed=3400, body_off=HANG_OFF)
-    knot = np.array([-24.0, 104.0])
-    rope = taper([tuple(knot), (-14, 20), (30, -120), tuple(ROPE_B)], 9.0, 7.4, n=6)
-    noose = taper([(-30, 96), (0, 124), (40, 126), (64, 112)], 5.0, 4.4, n=5)
-    head_ink = U(*[g for r_, g in fig if r_ == 'k'])
-    twist = U(*[gouge((x - 3, y + 4), (x + 3.5, y - 3), 2.2, .2) for x, y in [tuple(knot + (ROPE_B - knot) * f) for f in np.linspace(.06, .97, 26)]])
-    return fig + [('k', U(rope, noose)), ('b', twist.intersection(rope.buffer(-.8)).difference(head_ink.buffer(1)))]
+    fig_ink = U(*[g for r_, g in fig if r_ == 'k'])
+    COIL0, COIL1 = np.array([60.0, 6.0]), np.array([66.0, 70.0])
+    line = [tuple(COIL0), (64, -90), (68, -190), tuple(ROPE_B)]
+    rope = taper(line, 10.0, 8.0, n=8)
+    pts = np.array(spline(line, closed=False, n=8))
+    seg = np.cumsum(np.r_[0, np.hypot(*np.diff(pts, axis=0).T)])
+    lay = []
+    for s_ in np.arange(6.0, seg[-1] - 4, 7.0):
+        x, y = np.interp(s_, seg, pts[:, 0]), np.interp(s_, seg, pts[:, 1])
+        lay.append(gouge((x - 5.5, y + 3.0), (x + 5.5, y - 3.5), 1.8, .25))
+    rope_lit = rope.difference(U(*lay)).difference(fig_ink.buffer(1.2))
+    # the coil: a barrel of turns at the side of the neck, over the head
+    ax = (COIL1 - COIL0) / np.linalg.norm(COIL1 - COIL0)
+    nx = np.array([ax[1], -ax[0]])
+    coil = P_(*[tuple(p) for p in (COIL0 + nx * 10, COIL1 + nx * 11, COIL1 - nx * 11, COIL0 - nx * 10)]).buffer(2.5)
+    turns = U(*[gouge(tuple(COIL0 + ax * t - nx * 12), tuple(COIL0 + ax * (t + 3.5) + nx * 12), 2.4, .5)
+                for t in np.arange(7.0, 64.0, 7.5)])
+    noose = taper([tuple(COIL1 - ax * 4), (40, 104), (6, 120), (-26, 108)], 8.0, 6.0, n=6)
+    noose_lay = U(*[gouge((x - 4, y - 3), (x + 4, y + 3.5), 1.6, .2) for x, y in [(50, 92), (36, 107), (22, 114), (8, 118), (-8, 116)]])
+    return ([('k', rope.buffer(1.5).difference(fig_ink)), ('b', rope_lit)] + fig +
+            [('k', U(coil.buffer(1.5), noose.buffer(1.5))), ('b', coil.difference(turns)), ('b', noose.difference(noose_lay))])
 
 
 @piece('rp_bough', [-1000, -420, 2000, 300])
@@ -1295,8 +1333,8 @@ def cw_eyes():
     return [('r', affinity.rotate(U(*out), HANG_LEAN, origin=(0, 0)))]
 
 
-CROW_PERCH = (-70.0, 6.0)
-CROW_S = 1.5
+CROW_PERCH = (-88.0, 74.0)
+CROW_S = 1.05
 
 
 def beat_crows():
@@ -1314,9 +1352,9 @@ def beat_crows():
         elif i < 14:
             c = ('cw_crow_perch', CROW_PERCH[0], CROW_PERCH[1])
         elif i < 30:
-            c = ('cw_crow_peck' if (i - 14) % 6 < 3 else 'cw_crow_perch', CROW_PERCH[0], CROW_PERCH[1])
+            c = ('cw_crow_reach' if (i - 14) % 6 < 3 else 'cw_crow_perch', CROW_PERCH[0], CROW_PERCH[1])
         else:
-            c = ('cw_crow_pull', CROW_PERCH[0], CROW_PERCH[1])
+            c = ('cw_crow_tear', CROW_PERCH[0], CROW_PERCH[1])
         p = turn_pt((c[1], c[2]), th)
         f.append((c[0], p[0], p[1], CROW_S, th, True))
         f.append(('t_stone', 0, 0))

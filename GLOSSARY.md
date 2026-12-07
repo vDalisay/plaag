@@ -343,7 +343,7 @@ The last king to wear the **Starstone** crown. After **The Church** let his daug
 _Avoid_: Dead king, old king
 
 **Telling**:
-The eight woodcut plates shown before the first run, each one emblem on the black page, with one short line under it: the **Starstone** falls, it is set in a crown, kings kneel to the Church's light, the daughter will not (only her burnt land and her circlet are seen), the **Hanged King** hangs, the crows take his eyes, the crown falls and a rat eats the stone, the rat rises. Shown once by itself; "The Starstone" on the title shows it again. The daughter is never shown.
+The story told in woodcut before the first run, following the **Starstone**: one camera stays on the red stone while the world changes round it in match cuts. The cold open is three beats: the stone falls burning, the crown lands in the mud, a lean rat bites the stone and its eye takes the red. Five earned beats slot in between, each once its milestone is met in a run: the stone set in the crown, the kings kneeling, the **Hanged King** before his daughter's burning land, the rope, the crows. Words come on three beats only. Shown once by itself on the first Play; "The Starstone" on the title tells it again with every beat earned since. The daughter is never shown.
 _Avoid_: Intro, cutscene, story mode
 
 **Murder**:

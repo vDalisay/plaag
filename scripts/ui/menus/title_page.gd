@@ -720,7 +720,7 @@ func _draw_lead() -> void:
 	var tail := 0
 	if not reduced:
 		if hissing or scatter_step >= 0:
-			tail = TAIL_LASH[(step / 2) % TAIL_LASH.size()]
+			tail = TAIL_LASH[step % TAIL_LASH.size()]
 		elif step % TAIL_EVERY < TAIL_FLICK.size():
 			tail = TAIL_FLICK[step % TAIL_EVERY]
 	_lead.draw_set_transform(feet, 0.0, Vector2(-LEAD_S, LEAD_S))
