@@ -9,8 +9,44 @@ Rgb coat_of(const SimCore &c, int i) {
 	return c.rats.is_pup[i] != 0 ? lerp_rgb(col, p.coat_cream, 0.25f) : col;
 }
 
+// A leap (Black Lightning; air_h below 0): no tumble. The rat flies nose first
+// along its yaw, stretched out at the gallop, off its haunches with the nose up
+// and down onto its forepaws, in drawings stepped at twelve a second.
+static void pack_leap(SimCore &c, int i, float scl) {
+	const Rats &r = c.rats;
+	const float len = std::fmax(r.air_len[i], 0.01f);
+	const float u = clampf(r.air_t[i] / len, 0.0f, 1.0f);
+	const float posed = std::fmin(1.0f, std::floor(r.air_t[i] * 12.0f + 0.5f) / 12.0f / len);
+	const float pitch = (0.5f - posed) * 0.9f;
+	const float ca = std::cos(r.yaw[i]), sa = std::sin(r.yaw[i]);
+	const float cp = std::cos(pitch), sp = std::sin(pitch);
+	const float m[3][3] = {
+		{ -ca, -sa * sp, -sa * cp },
+		{ 0.0f, cp, -sp },
+		{ sa, -ca * sp, -ca * cp },
+	};
+	// Long and thin in the air, longest at the top of the arc.
+	const float stretch = 1.18f + 0.22f * std::sin(u * PI);
+	const float axis[3] = { scl * 0.88f, scl * 0.88f, scl * stretch };
+	float *b = next_slot(c, i);
+	for (int k = 0; k < 3; k++) {
+		b[k * 4 + 0] = m[k][0] * axis[0];
+		b[k * 4 + 1] = m[k][1] * axis[1];
+		b[k * 4 + 2] = m[k][2] * axis[2];
+	}
+	b[3] = r.pos_x[i];
+	b[7] = 0.05f + 4.0f * (-r.air_h[i]) * u * (1.0f - u);
+	b[11] = r.pos_z[i];
+	write_colour(c, b, i);
+	b[15] = 1.0f;
+}
+
 void pack_thrown(SimCore &c, int i, float scl) {
 	const Rats &r = c.rats;
+	if (r.air_h[i] < 0.0f) {
+		pack_leap(c, i, scl);
+		return;
+	}
 	const float len = std::fmax(r.air_len[i], 0.01f);
 	const float u = clampf(r.air_t[i] / len, 0.0f, 1.0f);
 	const float posed = std::floor(r.air_t[i] * 12.0f) / 12.0f / len;

@@ -45,6 +45,8 @@ const T_TORN_R := 15
 const T_DOCKED := 16
 const T_SHAGGY := 17
 const T_SLEEK := 18
+## A Sewer King's (breeds.gd): shown by size, not by seed (the shader's king_from).
+const T_KING := 19
 ## And per gouge, by its number: left out, or cut short.
 const T_DROP := 20
 const T_SHORT := 60
@@ -68,15 +70,17 @@ const PUP := {"girth": 1.04, "long": 0.62, "snout": 0.58, "ear": 0.17, "eye": 0.
 const BLOATER := {"name": "bloater", "girth": 1.08, "long": 0.80, "snout": 0.90, "ear": 0.095, "eye": 0.036, "tail": 0.58, "leg": 0.62, "tufts": 0.5,
 	"families": 3, "first": 0.25, "lift": 0.05, "bend": [-4, 4, 0, 2, -2], "mark": "bubo",
 	"shape": [1.02, 1.28, 1.40, 1.44, 1.45, 1.42, 1.32, 1.12, 0.84, 0.76, 0.84, 0.82, 0.72]}
-## A Plague-bearer: thin and stooped, dragging a smear of itself behind, a sore
-## open on its shoulder.
+## A Plague-bearer: thin and stooped, a great sore open over its loin weeping two
+## drips down its flank, and a small one on its shoulder.
 const BEARER := {"name": "bearer", "girth": 0.82, "long": 0.90, "snout": 1.10, "ear": 0.10, "eye": 0.038, "tail": 0.70, "leg": 0.78, "tufts": 1.25,
-	"families": 6, "first": 0.10, "lift": -0.02, "bend": [6, 6, -6, -12, -10], "mark": "smudge",
+	"families": 6, "first": 0.10, "lift": -0.02, "bend": [6, 6, -6, -12, -10], "mark": "sore",
 	"shape": [0.86, 0.94, 1.02, 1.04, 1.06, 1.02, 0.98, 0.96, 0.78, 0.74, 0.80, 0.80, 0.70]}
 ## A Sewer Brute: shoulders over its head, the head slung low, a notch cut in
-## the hump.
+## the hump. Grown into a Sewer King (breeds.gd), it wears a crown of its meals'
+## ribs: shown from `king_from`, its drawn size (0.92 x 1.6) grown by one and a
+## half meals (breeds.gd KING_SIZE 0.16).
 const BRUTE := {"name": "brute", "girth": 0.96, "long": 0.90, "snout": 1.0, "ear": 0.095, "eye": 0.034, "tail": 0.70, "leg": 0.92, "tufts": 1.1,
-	"families": 6, "first": 0.10, "lift": 0.02, "bend": [14, 14, -10, -24, -16], "mark": "notch",
+	"families": 6, "first": 0.10, "lift": 0.02, "bend": [14, 14, -10, -24, -16], "mark": "notch", "king_from": 1.83,
 	"shape": [0.84, 0.90, 0.98, 1.04, 1.18, 1.32, 1.36, 1.20, 0.88, 0.80, 0.86, 0.84, 0.74]}
 ## A Runner: long and low, a thin head, a slash down its back.
 const RUNNER := {"name": "runner", "girth": 0.72, "long": 1.30, "snout": 1.22, "ear": 0.082, "eye": 0.034, "tail": 1.12, "leg": 0.98, "tufts": 0.8,
@@ -281,6 +285,8 @@ static func ink(poses: Texture2D, kind: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter("families", int(kind.families))
 		m.set_shader_parameter("first_family", float(kind.first))
 	edge.set_shader_parameter("rim_width", RIM)
+	if kind.has("king_from"):
+		body.set_shader_parameter("king_from", float(kind.king_from))
 	body.next_pass = edge
 	return body
 
@@ -301,9 +307,11 @@ static func cut(kind: Dictionary, drawing: Dictionary) -> Array:
 	_tail(marks, sp, kind, pose.get("tail", [0.2, 0.1]))
 	match String(kind.get("mark", "")):
 		"bubo": _buboes(marks, sp, kind)
-		"smudge": _smudge(skin, marks, sp, kind)
+		"sore": _sore(marks, sp, kind)
 		"notch": _notch(marks, sp, kind)
 		"slash": _scar(marks, sp, SLASH, 0.046, role(PATCH))
+	if kind.has("king_from"):
+		_crown(marks, sp, kind)
 	return [skin, marks]
 
 
@@ -363,63 +371,79 @@ static func _bubo(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: f
 		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], ink, sp.middle(s))
 
 
-## A Plague-bearer's smear: a low black drag lying on the street behind it, off
-## to its left of the tail, ragged, with two bone flecks; and a sore, a bone
-## crescent open toward the tail, on its right shoulder.
-const SMEAR_WIDE := [0.13, 0.17, 0.14, 0.165, 0.11, 0.075, 0.03]
-static func _smudge(skin: Cut, marks: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
-	var root := sp.at[0]
-	var path: Array[Vector3] = []
-	for k in SMEAR_WIDE.size():
-		var t := k / float(SMEAR_WIDE.size() - 1)
-		path.append(Vector3(root.x - 0.05 - 0.10 * t - 0.04 * sin(t * 6.0), 0.0, root.z - 0.06 + 0.78 * t))
-	var sides := 6
-	var rings: Array = []
-	for k in path.size():
-		var w: float = SMEAR_WIDE[k]
-		var h := minf(0.055, w * 0.42)
-		var ring: Array[Vector3] = []
-		for j in sides:
-			var a := TAU * j / sides
-			ring.append(path[k] + Vector3(cos(a) * w, maxf(0.006, 0.012 + h * (0.6 + sin(a))), 0.0))
-		rings.append(ring)
-	for k in range(1, path.size()):
-		if k == 4:
-			continue  # the drag breaks off and goes on
-		var was: Array = rings[k - 1]
-		var now: Array = rings[k]
-		var heart := (path[k] + path[k - 1]) * 0.5 + Vector3(0, 0.03, 0)
-		for j in sides:
-			var n := (j + 1) % sides
-			skin.quad(was[j], was[n], now[n], now[j], role(PLAIN), heart)
-	var cap: Array = rings[0]
-	for j in sides:
-		skin.tri(path[0] + Vector3(0, 0.03, -0.04), cap[j], cap[(j + 1) % sides], role(PLAIN), path[0] + Vector3(0, 0.03, 0.05))
-	# Two flecks lying in it, the knife drawn back along the drag.
-	for fleck: Array in [[1.4, 0.05, 0.30, 0.030], [3.6, -0.03, 0.20, 0.022]]:
-		var at := path[0].lerp(path[path.size() - 1], float(fleck[0]) / (path.size() - 1))
-		var lift := Vector3(float(fleck[1]), 0.012 + 0.055 * 1.6, 0.0)
-		var long: float = fleck[2]
-		var wide: float = fleck[3]
-		marks.tri(at + lift + Vector3(wide, 0, 0), at + lift - Vector3(wide, 0, 0.02), at + lift + Vector3(0.01, 0.0, long), role(PATCH), at)
-	# The sore on the right shoulder, open toward the tail.
-	var s := 6.2
-	var off := 0.55
+## A Plague-bearer's sores, cut in bone: a great one open over its loin, a ragged
+## lip round a black pit, weeping drips down and back along the flank that swell
+## to a drop as they run; and a small crescent on a shoulder, open toward the tail,
+## with one short drip. Where they sit goes by the rat's family, so the swarm is
+## not printed with one stamp: [family mask, along, off the ridge, radius, where
+## the lip breaks (0 toward the head, PI/2 down the left side) and by how much
+## either way, [[a drip's path [along, off the ridge] from the lip, the drop's
+## half width]...]].
+const SORES := [
+	[21, 3.95, -0.36, 0.150, -PI * 0.25, 0.35, [[[[3.62, -0.95], [3.25, -1.22], [2.80, -1.58]], 0.040], [[[4.26, -0.97], [4.05, -1.18], [3.78, -1.40]], 0.030]]],
+	[42, 4.55, 0.30, 0.130, PI * 0.75, 0.35, [[[[4.40, 0.95], [4.05, 1.25], [3.60, 1.55]], 0.038], [[[4.92, 0.98], [4.76, 1.20], [4.55, 1.38]], 0.028]]],
+	[11, 6.20, 0.55, 0.085, PI, 0.85, [[[[6.08, 1.04], [5.92, 1.22], [5.70, 1.42]], 0.024]]],
+	[52, 6.10, -0.62, 0.075, PI, 0.90, [[[[5.98, -1.08], [5.82, -1.26], [5.62, -1.44]], 0.022]]],
+]
+## The lip's thickness round the pit, a share of its radius: never even.
+const LIP := [0.42, 0.70, 0.34, 0.76, 0.52, 0.30, 0.68, 0.48, 0.74, 0.40, 0.62, 0.36, 0.56]
+static func _sore(marks: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
+	for sore: Array in SORES:
+		var fams: int = sore[0]
+		_pit(marks, sp, kind, float(sore[1]), float(sore[2]), float(sore[3]), float(sore[4]), float(sore[5]), fams)
+		for drip: Array in sore[6]:
+			_drip(marks, sp, drip[0], float(drip[1]), fams)
+
+
+## A sore at `s`, `off`: a lip of bone `r` round, broken at `gap_at` by `gap`
+## radians either way, each end running out to a point.
+static func _pit(marks: Cut, sp: Rats.Spine, kind: Dictionary, s: float, off: float, r: float, gap_at: float, gap: float, fams: int) -> void:
 	var i := clampi(roundi(s), 0, Rats.NOSE - 1)
-	var r := 0.085
 	var ds: float = r / (float(Rats.JOINTS[i][0]) * float(kind.long))
 	var da := r / maxf(sp.size[i].x, 0.05)
 	var a0 := PI * 0.5 - off
+	var steps := LIP.size() - 1
 	var outer: Array[Vector3] = []
 	var inner: Array[Vector3] = []
-	for k in 7:
-		var t := lerpf(-2.3, 2.3, k / 6.0)
-		var thick := sin(PI * k / 6.0)
-		outer.append(sp.hide(s + cos(t) * ds, a0 + sin(t) * da, 0.016))
-		inner.append(sp.hide(s + cos(t) * ds * lerpf(0.92, 0.42, thick), a0 + sin(t) * da * lerpf(0.92, 0.42, thick), 0.018))
-	for k in 6:
-		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], role(PATCH), sp.middle(s))
+	for k in steps + 1:
+		var u := k / float(steps)
+		var t := gap_at + lerpf(gap, TAU - gap, u)
+		var thick := float(LIP[k]) * pow(sin(PI * u), 0.4)
+		var wob := 1.0 + 0.08 * sin(k * 2.7 + s)
+		outer.append(sp.hide(s + cos(t) * ds * wob, a0 + sin(t) * da * wob, 0.020))
+		inner.append(sp.hide(s + cos(t) * ds * wob * (1.0 - thick), a0 + sin(t) * da * wob * (1.0 - thick), 0.022))
+	for k in steps:
+		marks.quad(outer[k], outer[k + 1], inner[k + 1], inner[k], role(PATCH, 0, 0, fams), sp.middle(s))
 
+
+## A drip of bone over the hide through `path` ([along, off the ridge]): thin from
+## the lip, swelling as it runs to a drop `drop` wide, rounded at its foot.
+static func _drip(marks: Cut, sp: Rats.Spine, path: Array, drop: float, fams: int) -> void:
+	var steps := 10
+	var last := path.size() - 1
+	var centre: Array[Vector3] = []
+	var outs: Array[Vector3] = []
+	for k in steps + 1:
+		var t := float(k) / steps * last
+		var i := mini(int(t), last - 1)
+		var f := t - i
+		var s := lerpf(float(path[i][0]), float(path[i + 1][0]), f)
+		var a := PI * 0.5 - lerpf(float(path[i][1]), float(path[i + 1][1]), f)
+		centre.append(sp.hide(s, a, 0.019))
+		outs.append(sp.out(s, a))
+	var left: Array[Vector3] = []
+	var right: Array[Vector3] = []
+	for k in steps + 1:
+		var u := float(k) / steps
+		var along := centre[mini(k + 1, steps)] - centre[maxi(k - 1, 0)]
+		var w := drop * (0.30 + 0.70 * pow(u, 1.6))
+		if u > 0.72:
+			w *= sqrt(maxf(0.0, 1.0 - pow((u - 0.72) / 0.28, 2.0)))
+		var side := outs[k].cross(along).normalized() * w
+		left.append(centre[k] + side)
+		right.append(centre[k] - side)
+	for k in steps:
+		marks.quad(left[k], left[k + 1], right[k + 1], right[k], role(PATCH, 0, 0, fams), centre[k] - outs[k] * 0.1)
 
 ## A Sewer Brute's notch: a wedge of bone cut out of the hump, its broad end
 ## toothed across the shoulders, its point running back along the ridge.
@@ -432,6 +456,51 @@ static func _notch(marks: Cut, sp: Rats.Spine, _kind: Dictionary) -> void:
 		var b: Array = NOTCH_BASE[k + 1]
 		marks.tri(apex, sp.hide(float(a[0]), PI * 0.5 - float(a[1]), 0.016), sp.hide(float(b[0]), PI * 0.5 - float(b[1]), 0.016), role(PATCH), heart)
 
+
+## A Sewer King's crown: the ribs of its meals worn through its hide across the
+## shoulders, curved horns of bone that stand out from the hump on every side and
+## curl back at their tips, a broken ring that reads from the roofs as a spiked
+## collar; the one on the ridge snapped short. Shown on a King alone (T_KING);
+## bone, so it stays bone in Rage. [along, off the ridge, length, half width at
+## the root, snapped].
+const CROWN := [[5.05, -1.28, 0.44, 0.062, 0], [5.55, -0.78, 0.56, 0.068, 0], [5.85, -0.12, 0.20, 0.064, 1],
+	[5.65, 0.50, 0.58, 0.070, 0], [5.20, 1.00, 0.40, 0.060, 0], [4.70, 1.34, 0.26, 0.052, 0]]
+static func _crown(marks: Cut, sp: Rats.Spine, _kind: Dictionary) -> void:
+	var ink := role(PATCH, T_KING)
+	for spike: Array in CROWN:
+		var s: float = spike[0]
+		var a := PI * 0.5 - float(spike[1])
+		var long: float = spike[2]
+		var wide: float = spike[3]
+		var f := sp.turn_at(s)
+		var out := sp.out(s, a)
+		var root := sp.hide(s, a, -0.012)
+		var rise := (out * 0.9 + f.y * 0.5 + f.z * 0.08).normalized()
+		var curl := (out * 0.7 + f.y * 0.05 + f.z * 0.55).normalized()
+		var knee := root + rise * long * 0.55
+		var p := rise.cross(f.z).normalized()
+		var q := rise.cross(p).normalized()
+		var base: Array[Vector3] = []
+		var mid: Array[Vector3] = []
+		for k in 3:
+			var t := PI * 0.5 + TAU * k / 3.0
+			var ring := p * cos(t) + q * sin(t)
+			base.append(root + ring * wide)
+			mid.append(knee + ring * wide * 0.6)
+		for k in 3:
+			marks.quad(base[k], base[(k + 1) % 3], mid[(k + 1) % 3], mid[k], ink, (root + knee) * 0.5)
+		if int(spike[4]) == 1:
+			# Broken off: a splintered stump, one corner standing above the rest.
+			var cap: Array[Vector3] = []
+			for k in 3:
+				cap.append(mid[k] + curl * long * (0.42 if k == 1 else 0.10))
+			for k in 3:
+				marks.quad(mid[k], mid[(k + 1) % 3], cap[(k + 1) % 3], cap[k], ink, knee + curl * long * 0.05)
+			marks.tri(cap[0], cap[1], cap[2], ink, knee)
+		else:
+			var tip := knee + curl * long * 0.45
+			for k in 3:
+				marks.tri(mid[k], mid[(k + 1) % 3], tip, ink, knee.lerp(tip, 0.3))
 
 static func spine(kind: Dictionary, pose: Dictionary) -> Rats.Spine:
 	var sp := Rats.Spine.new(pose, kind)

@@ -146,8 +146,9 @@ func configure_town() -> void:
 			var perk = load("res://data/endless/perks/" + file)
 			perks[perk.id] = perk
 			if perk.partner != "":
-				recipes[perk.id] = perk
-				recipes[perk.partner] = perk
+				# Each Perk keeps every recipe it is half of, its own first (PerkDef.recipes_in).
+				recipes[perk.id] = [perk] + PerkDef.recipes_in(recipes, perk.id)
+				recipes[perk.partner] = PerkDef.recipes_in(recipes, perk.partner) + [perk]
 	lean.roll(perks, town_seed)
 	streaming_build(town_seed, lean.streets(STREETS))
 
@@ -412,9 +413,10 @@ func offer_weight(perk: PerkDef) -> float:
 		for held: String in stacks:
 			kin += int(held != perk.id and perks[held].archetype == perk.archetype)
 		weight *= 1.0 + KIN * mini(KIN_MOST, kin)
-	var recipe: PerkDef = recipes.get(perk.id)
+	# The recipe it is nearest to finishing counts (a Perk may be half of several).
+	var recipe := PerkDef.recipe_in(recipes, perk.id, stacks)
 	if recipe and not recipe.awake(stacks):
-		if stacks.has(recipe.partner if recipe.id == perk.id else recipe.id):
+		if stacks.has(recipe.other_half(perk.id)):
 			weight *= lerpf(PARTNER.x, PARTNER.y, maturity)
 			var then := stacks.duplicate()
 			then[perk.id] = int(then.get(perk.id, 0)) + 1
@@ -456,8 +458,8 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	var roads := {}
 	for option in options:
 		var card: PerkDef = option[1]
-		var recipe: PerkDef = recipes.get(card.id)
-		if not recipe or not recipe.id in Abominations.WEAPONS or recipe.awake(stacks) or roads.has(recipe.id):
+		var recipe := PerkDef.recipe_among(recipes, card.id, Abominations.WEAPONS)
+		if not recipe or recipe.awake(stacks) or roads.has(recipe.id):
 			continue
 		if card.id != recipe.partner or not stacks.has(card.id):
 			roads[recipe.id] = card
@@ -662,10 +664,14 @@ func grant_perk(id: String) -> void:
 	effects.apply(perk.effects)
 	if perk.custom_hook != "":
 		effects.call(perk.custom_hook, int(stacks[id]))
-	var recipe: PerkDef = recipes.get(id)
-	if recipe and recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
-		effects.apply({recipe.evolved_hook: 1})
-		evolved.append(recipe.id)
+	# A stack can finish more than one recipe at once (Miasma is half of two).
+	var woke := []
+	for recipe: PerkDef in PerkDef.recipes_in(recipes, id):
+		if recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
+			effects.apply({recipe.evolved_hook: 1})
+			evolved.append(recipe.id)
+			woke.append(recipe)
+	if not woke.is_empty():
 		var progress := perk_progress(id)
 		var arrived := false
 		if abomination == "":
@@ -676,7 +682,8 @@ func grant_perk(id: String) -> void:
 					effects.arms.transform_into(abomination)
 					arrived = true
 					break
-		awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
+		for recipe: PerkDef in woke:
+			awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
 		if arrived:
 			var entry: Array = Abominations.PAIRS[abomination]
 			awakened.emit("Abomination", entry[2], entry[3])

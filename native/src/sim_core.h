@@ -194,6 +194,13 @@ struct Params {
 	float breed_cumulative[BREEDS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 	// The Breed's batches are drawn apart (their MultiMeshes are set).
 	bool breeds_apart = false;
+	// Sewer Kings (the Brutes' Evolution): a Brute Feeds on bodies by itself and
+	// grows by each meal, up to king_most, each meal adding king_size to its drawn
+	// size and room and king_health to its blows (shares of its Breed's own).
+	bool king_feeds = false;
+	int king_most = 6;
+	float king_size = 0.16f;
+	float king_health = 0.5f;
 };
 
 // The Lead Rat as the Colony sees it this frame.
@@ -235,6 +242,7 @@ struct Rats {
 	std::vector<float> hurt_t; // >0 = flashing red after a hit
 	std::vector<uint8_t> is_pup;
 	std::vector<uint8_t> breed; // Breed, fixed at birth
+	std::vector<uint8_t> grown; // Sewer Kings: the meals a Brute has grown by (0 for every other rat)
 	std::vector<float> dart_t; // Runners: >0 darting at (goal_x, goal_z), <0 resting, 0 ready
 	std::vector<uint8_t> state; // RatState
 	std::vector<uint8_t> raiding;
@@ -353,6 +361,7 @@ struct Events {
 	std::vector<int64_t> bite_folk;
 	std::vector<int32_t> bite_rats;
 	std::vector<uint8_t> bite_breed; // the biter's Breed, per bite
+	std::vector<uint8_t> bite_grown; // the biter's growth (Sewer Kings), per bite
 	std::vector<float> bite_at; // x, z per bite
 	std::vector<float> bite_dir; // x, z per bite
 	std::vector<int64_t> house_bites;
@@ -365,6 +374,7 @@ struct Events {
 	std::vector<float> deaths; // x, z per death
 	std::vector<uint8_t> death_was_pup;
 	std::vector<uint8_t> death_breed; // the dead rat's Breed (an Adult's; PLAIN for a Pup)
+	std::vector<float> grew; // x, z, meals so far per Brute a meal has grown (Sewer Kings)
 	bool counts_changed = false;
 
 	bool empty() const {
@@ -441,6 +451,8 @@ struct SimCore {
 	// Runners' marks this frame: people near the Lead Rat (folk snapshot indices).
 	std::vector<int32_t> dart_marks;
 	int darts = 0; // darts begun this Round
+	int leaps = 0; // leaps begun this Round (Black Lightning)
+	int king_meals = 0; // meals that grew a Brute this Round (Sewer Kings)
 
 	SimCore();
 	// The Breed a new rat is born to, by the births' shares.
@@ -452,13 +464,18 @@ struct SimCore {
 		}
 		return params.breeds_apart && rats.breed[i] != PLAIN ? 1 + rats.breed[i] : BATCH_ADULTS;
 	}
-	// An Adult's full health, by its Breed; a Pup's.
+	// How much a King's meals have added to its Breed's size (1 for every other rat).
+	float grown_size(int i) const {
+		return 1.0f + params.king_size * (float)rats.grown[i];
+	}
+	// An Adult's full health, by its Breed and its growth; a Pup's.
 	float full_health(int i) const {
-		return rats.is_pup[i] != 0 ? params.pup_health : params.rat_health * params.breed[rats.breed[i]].health;
+		return rats.is_pup[i] != 0 ? params.pup_health
+								   : params.rat_health * params.breed[rats.breed[i]].health * (1.0f + params.king_health * (float)rats.grown[i]);
 	}
 	// The drawn size of rat `i`.
 	float scale_of(int i) const {
-		return rats.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE * params.breed[rats.breed[i]].size;
+		return rats.is_pup[i] != 0 ? PUP_SCALE : ADULT_SCALE * params.breed[rats.breed[i]].size * grown_size(i);
 	}
 	void grow(int new_cap);
 	int house_slot(int64_t handle, bool add);

@@ -16,8 +16,7 @@ static func givable(scene: Node) -> Array:
 		var perk: PerkDef = scene.perks.get(id)
 		if perk == null or perk.cursed or perk.custom_hook != "" or id in Abominations.WEAPONS or perk.archetype == "Glutton":
 			continue
-		var recipe: PerkDef = scene.recipes.get(id)
-		if recipe and scene.evolved.has(recipe.id):
+		if PerkDef.recipes_in(scene.recipes, id).any(func(recipe: PerkDef) -> bool: return scene.evolved.has(recipe.id)):
 			continue
 		if int(scene.stacks[id]) == 1 and scene.stacks.keys().any(func(other: String) -> bool: return scene.perks[other].prerequisite == id):
 			continue

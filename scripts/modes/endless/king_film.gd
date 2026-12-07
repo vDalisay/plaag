@@ -155,7 +155,7 @@ func _leaves() -> void:
 	var i := 0
 	for id in ["cannibal", "belly", "pounce", "haunch", "bellow", "retch", "blubber", "table"]:
 		var p: PerkDef = game.perks[id]
-		var recipe: PerkDef = game.recipes.get(id)
+		var recipe := PerkDef.recipe_in(game.recipes, id)
 		var other: PerkDef = game.perks[recipe.partner if recipe.id == id else recipe.id] if recipe else null
 		var info := {"perk": p, "have": 0, "need": p.max_stacks, "partner": other, "partner_have": 0,
 			"partner_need": (1 if recipe.id == id else recipe.max_stacks) if recipe else 0, "awakens": ""}

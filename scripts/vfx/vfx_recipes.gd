@@ -46,7 +46,7 @@ const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 
 ## How far each kind is brought towards the camera (vfx_layers.gd); everything
 ## else lies over the dead and the rats.
 const LIFT := {
-	&"endless_rupture": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS, &"foe_blow": Layers.OVER_ROOFS, &"foe_ward": Layers.OVER_ROOFS,
+	&"endless_rupture": Layers.OVER_ROOFS, &"swollen_land": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS, &"foe_blow": Layers.OVER_ROOFS, &"foe_ward": Layers.OVER_ROOFS,
 	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
 	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
 	&"incense": Layers.OVER_ROOFS, &"house_miasma": Layers.OVER_CROWD, &"ext_beaten": Layers.OVER_ROOFS,
@@ -72,14 +72,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0,
 }
 
 var v: Node3D
@@ -109,6 +109,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 			if areas.add(A.RUPTURE, pos, scale if scale > 1.2 else 2.6, 0.42):
 				for i in _n(4):
 					_puff(pos + Vector3.UP * 0.16, _rand_flat() * 2.4, 0.13, 0.36, RED_SOFT, 0.0, 1.0)
+		&"swollen_land": _swollen_land(pos, flat, scale)
 		&"endless_litter":
 			if areas.add(A.TICKS, pos, scale if scale > 1.2 else 3.0, 0.45):
 				_ink_ring(pos, 0.3, 4.0, _n(10), 0.32, 0.25)
@@ -427,6 +428,20 @@ func _gore(pos: Vector3, pull: Vector3, scale: float) -> void:
 		_drop(jaw, out * randf_range(1.2, 3.4) * sqrt(scale) + Vector3.UP * randf_range(1.2, 2.6),
 			randf_range(0.06, 0.13), randf_range(0.32, 0.52), BLOOD if i % 3 else INK)
 	_pe(jaw, pull * 1.6 + Vector3.UP * 2.4, Vector3(0.10, 0.05, 0.05), 0.5, C.DROP, PALE, 9.0, 0.4, Vector3.ZERO, _ground(pos) + 0.03)
+
+
+## The Swollen Dead (breeds.gd): a body thrown by a Bloater's burst comes down
+## and bursts in its turn. The street goes out in a black sheet the way it fell,
+## the burst's red spikes over it, never thinned so every link of a chain shows,
+## and a red blot stays where it lay, so a chain leaves its line down the street.
+func _swollen_land(pos: Vector3, fwd: Vector3, scale: float) -> void:
+	areas.add(A.SPLASH, pos, scale * 0.55, 0.42, INK, fwd, 0.0, true)
+	areas.add(A.RUPTURE, pos, scale, 0.42, Areas.RED, Vector3.ZERO, 0.0, true)
+	areas.add(A.STAR, pos, scale * 0.32, 0.2)
+	mark(&"blood", pos, 0.0, 0.5, 9.0)
+	for i in _n(4):
+		var out := fwd.rotated(Vector3.UP, randf_range(-1.2, 1.2))
+		_drop(Vector3(pos.x, 0.3, pos.z), out * randf_range(1.6, 3.6) + Vector3.UP * randf_range(1.4, 2.6), randf_range(0.07, 0.13), randf_range(0.34, 0.5), BLOOD if i % 2 else INK)
 
 
 ## Half a ton of cow: the street goes out in a black sheet with a red one over it, and

@@ -25,7 +25,7 @@ void crowd_pass(SimCore &c, float delta) {
 	const float pool_space = std::min(HASH_CELL / std::max(t.spacing, 0.01f), std::sqrt(std::max(1.0f, t.pool_spacing)));
 	c.space.resize(r.count);
 	for (int i = 0; i < r.count; i++) {
-		float sp = t.spacing * (r.is_pup[i] != 0 ? PUP_SPACE : c.params.breed[r.breed[i]].space);
+		float sp = t.spacing * (r.is_pup[i] != 0 ? PUP_SPACE : c.params.breed[r.breed[i]].space * c.grown_size(i));
 		const int k = r.rank[i];
 		if (!c.surging && k >= 0 && k < planned && pl.mode[k] == PLAN_POOL) {
 			sp *= pool_space;
@@ -114,6 +114,79 @@ void crowd_pass(SimCore &c, float delta) {
 			c.nb_vx[i] = avx / (float)an;
 			c.nb_vz[i] = avz / (float)an;
 		}
+	}
+}
+
+namespace {
+// A King's body round its middle, as a share of its room in the crowd.
+constexpr float KING_BODY = 1.15f;
+// Rats a King looks at in one frame.
+constexpr int KING_SCAN = 160;
+} // namespace
+
+void king_push(SimCore &c, float delta) {
+	const Params &p = c.params;
+	Rats &r = c.rats;
+	if (!p.king_feeds || r.breed_adults[BRUTE] == 0) {
+		return;
+	}
+	const SpatialHash &h = c.hash;
+	const FollowTuning &t = p.follow;
+	const float share = 1.0f - std::exp(-std::max(0.0f, t.separation) * delta);
+	const float inv_cell = 1.0f / HASH_CELL;
+	for (int i = 0; i < r.count; i++) {
+		if (r.grown[i] == 0 || r.is_pup[i] != 0 || r.state[i] >= FUNNEL_IN) {
+			continue;
+		}
+		const float px = r.pos_x[i];
+		const float pz = r.pos_z[i];
+		const float rk = 0.5f * KING_BODY * t.spacing * p.breed[BRUTE].space * c.grown_size(i);
+		const float reach = rk + 0.5f * HASH_CELL;
+		const int c0 = clampi(floori((px - reach - h.bx) * inv_cell), 0, h.cols - 1);
+		const int c1 = clampi(floori((px + reach - h.bx) * inv_cell), 0, h.cols - 1);
+		const int r0 = clampi(floori((pz - reach - h.bz) * inv_cell), 0, h.rows - 1);
+		const int r1 = clampi(floori((pz + reach - h.bz) * inv_cell), 0, h.rows - 1);
+		int seen = 0;
+		float back_x = 0.0f;
+		float back_z = 0.0f;
+		for (int rr = r0; rr <= r1 && seen < KING_SCAN; rr++) {
+			for (int cc = c0; cc <= c1 && seen < KING_SCAN; cc++) {
+				for (int j = h.head[(size_t)rr * h.cols + cc]; j >= 0 && seen < KING_SCAN; j = h.next[j]) {
+					if (j == i || j >= r.count) {
+						continue;
+					}
+					seen++;
+					const float dx = r.pos_x[j] - px;
+					const float dz = r.pos_z[j] - pz;
+					const float rad = rk + 0.5f * c.space[j];
+					const float d2 = dx * dx + dz * dz;
+					if (d2 >= rad * rad) {
+						continue;
+					}
+					const float d = std::sqrt(d2);
+					float nx = std::sin(r.phase[j] * 3.7f);
+					float nz = std::cos(r.phase[j] * 3.7f);
+					if (d > 1e-4f) {
+						nx = dx / d;
+						nz = dz / d;
+					}
+					// The smaller gives way: it takes nine parts of the overlap, the King one.
+					const float over = std::fmin(rad - d, 0.5f * rad) * share;
+					c.sep_x[j] += nx * over * 0.9f;
+					c.sep_z[j] += nz * over * 0.9f;
+					back_x -= nx * over * 0.1f;
+					back_z -= nz * over * 0.1f;
+				}
+			}
+		}
+		const float bl = std::sqrt(back_x * back_x + back_z * back_z);
+		const float most = 0.25f * rk;
+		if (bl > most) {
+			back_x *= most / bl;
+			back_z *= most / bl;
+		}
+		c.sep_x[i] += back_x;
+		c.sep_z[i] += back_z;
 	}
 }
 

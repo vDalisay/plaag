@@ -15,6 +15,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
@@ -90,6 +91,23 @@ public:
 	// Living rats of each Breed (PLAIN first), all or Adults only.
 	PackedInt32Array breed_counts(bool adults_only) const;
 	int darts() const { return core.darts; }
+	// Black Lightning: leaps begun this Round, and one rat's leap from `from` (or
+	// where it stands, if `from` is not finite) to `to` in `time` s, `height` m
+	// high at the top, nose first. It lands where it leapt to.
+	int leaps() const { return core.leaps; }
+	void leap(int rat_id, const Vector3 &from, const Vector3 &to, float time, float height);
+	// The ids of the nearest outdoor Adults of `breed` within `reach` of `at` that
+	// are on their feet (not thrown, leaping or knocked), `most` at most, nearest first.
+	PackedInt32Array nearest_of_breed(int breed, const Vector3 &at, float reach, int most) const;
+	// Outdoor rats in a `size` x `size` grid of `cell` m squares centred on
+	// `center` (row-major, z rows), each count held at 255 (Black Fog's clearing).
+	PackedByteArray rat_density(const Vector3 &center, float cell, int size) const;
+	// Sewer Kings: living Brute Adults by the meals they have grown by (0 first),
+	// and the meals that grew one this Round.
+	PackedInt32Array grown_counts() const;
+	int king_meals() const { return core.king_meals; }
+	// Dev and films: a Brute Adult grown by `meals` at once (its wounds kept).
+	void set_rat_grown(int rat_id, int meals);
 	void relayout();
 	int rat_count() const { return core.rats.count; }
 	int adult_count() const { return core.rats.adult_count; }

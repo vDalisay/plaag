@@ -491,7 +491,7 @@ func _open_expanded(i: int) -> void:
 	_expanded_index = i
 	_expanded_id = id
 	_expanded_opened_frame = Engine.get_process_frames()
-	var recipe: PerkDef = _recipes.get(id)
+	var recipe := PerkDef.recipe_in(_recipes, id, _stacks, true)
 	_expanded_awake = recipe != null and recipe.awake(_stacks)
 	var key := "%s#%d" % [id, have]
 	_expanded_tex = _expanded_cache.get(key) as ImageTexture
@@ -561,7 +561,7 @@ func _leaf_info(id: String, have: int) -> Dictionary:
 		"awakens": "",
 		"inspect": true,
 	}
-	var recipe: PerkDef = _recipes.get(id)
+	var recipe := PerkDef.recipe_in(_recipes, id, _stacks, true)
 	if recipe != null:
 		var base := recipe.id == perk.id
 		var other_id: String = recipe.partner if base else recipe.id
@@ -583,7 +583,7 @@ func _perk_notes(id: String) -> Array:
 		return []
 	var perk: PerkDef = _perks[id]
 	var lines: Array = [[perk.text, false]]
-	var recipe: PerkDef = _recipes.get(id)
+	var recipe := PerkDef.recipe_in(_recipes, id, _stacks, true)
 	if recipe != null:
 		var base := recipe.id == perk.id
 		var other_id: String = recipe.partner if base else recipe.id

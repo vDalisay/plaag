@@ -16,6 +16,8 @@ signal fourth_pup_born(at: Vector3)
 var _litter := LITTER
 
 var pups_feed := false
+## Sewer Kings (breeds.gd): the Brutes Feed on the street's dead to grow.
+var kings_feed := false
 var _sent_meals := false
 var _timed := false
 var step_us := 0
@@ -124,7 +126,7 @@ func print_rage(drawing: float) -> void:
 func _send_corpses() -> void:
 	# The Lead Rat finds its own food. Only send the street's meals across the
 	# native boundary when a follower can use them.
-	if colony_feed or pups_feed:
+	if colony_feed or pups_feed or kings_feed:
 		super()
 		_sent_meals = true
 	elif _sent_meals:
