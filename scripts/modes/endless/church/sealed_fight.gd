@@ -118,6 +118,8 @@ var _beat := 0.0
 var _held := 0.0
 var _fell := 0.0
 var _least_before := -1.0
+var _entering := false
+var _framed := false
 
 
 func _now() -> float:
@@ -229,6 +231,7 @@ func _ring_aim() -> Vector3:
 
 
 func _hold_enter(delta: float) -> void:
+	_entering = true
 	var waiting: bool = church.page.modal or game.announce.playing() or not game.announce._due.is_empty()
 	if waiting and left < 1.2 and _held < 12.0:
 		_held += delta
@@ -302,13 +305,13 @@ func _drop_ring() -> void:
 
 
 func _process(delta: float) -> void:
+	_frame_ring(delta)
 	if not sealed and ring_w <= 0.0:
 		return
 	if sealed and ring_falls < 0.0:
 		ring_w = minf(1.0, ring_w + delta / 1.4)
 	else:
 		ring_w = maxf(0.0, ring_w - delta / 1.8)
-	_frame_ring(delta)
 	RenderingServer.global_shader_parameter_set(&"endless_ring", Vector4(ring_at.x, ring_at.z, ring_r, ring_w))
 	if sealed and ring_falls < 0.0 and DisplayServer.get_name() != "headless":
 		var vfx := InkEffects.get_vfx(get_tree())
@@ -316,13 +319,16 @@ func _process(delta: float) -> void:
 			vfx.areas.hold(vfx.Areas.Kind.ENEMY_RIM, ring_at, ring_r, EnemyInk.mark_or(vfx.Areas.RED), -1.0)
 
 
-## While the seal holds, the view frames the whole ring, so every pattern is seen to
-## end at the seal; when it falls the view goes back to the Lead Rat.
+## From the boss's entrance until the seal falls, the view frames the whole ring, so
+## every pattern is seen to end at the seal; then the view goes back to the Lead Rat.
 func _frame_ring(delta: float) -> void:
-	var cam: Camera3D = game._camera
+	var framing := (sealed or _entering) and ring_falls < 0.0 and not over
+	if not framing and _least_before < 0.0 and not _framed:
+		return
+	var cam: Camera3D = game._camera if game != null else null
 	if cam == null or not is_instance_valid(cam) or cam.get("hold") == null:
 		return
-	var framing := sealed and ring_falls < 0.0 and not over
+	_framed = framing or float(cam.get("hold")) > 0.0
 	if framing and _least_before < 0.0:
 		_least_before = float(cam.get("least_view"))
 	var hold := float(cam.get("hold"))

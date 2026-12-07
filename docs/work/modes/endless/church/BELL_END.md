@@ -228,3 +228,27 @@ Drawings needed for Opus's art pass (in `church/works.gd` / `church/people.gd`):
    - **Proposed pose:** `penitent_down` (`SLOTS = 6`).
    - **Current stand-in:** Generic `fall_cone` tumble + `puff0..3` burst (`put()` / `_on_ward2_penitent_down()`).
    - **Pose & size:** Same `PENITENT_SIZE = 1.48` scale, crumpled on the cobbles behind the cart (`~2.4` m long × `~0.9` m high), cone hood bent sideways and broken chain spilled beside the slack bell rope so each bitten penitent reads as torn off the rope.
+
+---
+
+## 9. Opus review (2026-12-07)
+
+**Part A held.** The refactor keeps every function, the order of events and every `dice` draw of the sealed Reliquary. Its bot runs are not deterministic: unchanged horde gave 152 s and 96 s on seeds 43 and 57, against section 9 of RELIQUARY_END.md's 158 s and 111 s. On this branch it won all three seeds at 250 rats in 186, 106 and 122 s, inside that spread, and Ward I ended at the same second as on horde.
+
+**Tuning.** Neon's first numbers made the Bell too easy: 250 rats won in 98-105 s and 60 rats won all three seeds, with 0-2 Lead Rat hits. Note that `*_CAP` is the most a soul's meter rises per second (`gain_cap`), so a lower cap means a longer fight. Changed:
+- `WARD1_GAP_HALF` 0.40 -> 0.29, `WARD2_GAP_HALF` and `WARD2_IN_GAP_HALF` 0.38 -> 0.28;
+- `RINGER_CAP` 18 -> 12, `PULL_CAP` 11 -> 8, `PENITENT_CAP` 13 -> 9;
+- `WARD2_REST` 2.4 -> 2.0, `WARD2_REST_MIN` 1.6 -> 1.3.
+
+Bot runs after tuning (`--church-bot --limit=300`):
+
+| Colony | Seed 43 | Seed 57 | Seed 71 |
+|---|---|---|---|
+| 250 rats | won, 172.5 s, 11 rats left | won, 134.6 s, 35 left | won, 137.3 s, 34 left |
+| 60 rats | lost in Ward I | won, 182.5 s, 4 left | lost in Ward I |
+
+The big Colony wins in about 2:30; it is a little harder than the Reliquary, as asked.
+
+**Framing.** The view only began to widen when the seal closed, and `follow_camera.gd` widens by at most 1.6 m of view height a second, so the ring stood larger than the screen for most of Ward I. Now the base frames the ring from the boss's entrance (`_entering`), and while a point is held the camera eases out at `HOLD_EASE` 2.4 up to `HOLD_OUT` 16 m/s. The refilms (`films/bell_end/`, `films/reliquary_end/`) show the whole ring from Ward I on.
+
+**Checks.** 124 checks, 0 failed on seeds 43 and 57; quick 97. One seed 57 run failed "Archangel announcement and toast fire before 900 s town-time" and passed twice on rerun: a flake, not from this lane.
