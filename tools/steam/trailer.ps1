@@ -1,19 +1,22 @@
 #requires -Version 7.2
 <#
 Cuts the Steam trailer from the real game.
-  ./tools/steam/trailer.ps1                # film every shot, then cut
-  ./tools/steam/trailer.ps1 -Only swarm    # film only these shots again, then cut
-  ./tools/steam/trailer.ps1 -CutOnly       # cut again from the shots already filmed
-Each shot is a rendered Endless run on the hidden desktop through tests/run_tests.ps1 -FixedFps, the probe
-saving every frame of a fixed 30 fps step (--film-every), so a slow frame never shows. The cards and the score are made here
-with ffmpeg (FFMPEG or -Ffmpeg names it). Everything lands in builds/trailer/, which git ignores:
+  ./tools/steam/trailer.ps1                    # film every shot, then cut
+  ./tools/steam/trailer.ps1 -Only bell,ship    # film only these shots again, then cut
+  ./tools/steam/trailer.ps1 -FilmOnly -Only x  # film without cutting
+  ./tools/steam/trailer.ps1 -CutOnly           # cut again from the shots already filmed
+Each shot is a rendered Endless run on the hidden desktop through tests/run_tests.ps1 -FixedFps. The probe's
+--frames recorder (scripts/modes/endless/frame_film.gd) saves every frame of a fixed 30 fps step, so a slow
+frame never shows, and --frames-slow gives slow motion. The cut and its score are made here with ffmpeg
+(FFMPEG or -Ffmpeg names it) and trailer_score.cs. Everything lands in builds/trailer/, which git ignores:
 shots/<name>.mp4 are the filmed shots, trailer.mp4 is the cut (1920x1080, 30 fps, H.264 and AAC).
 #>
 [CmdletBinding()]
 param(
     [string]$Ffmpeg = $env:FFMPEG,
     [string[]]$Only,
-    [switch]$CutOnly
+    [switch]$CutOnly,
+    [switch]$FilmOnly
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -28,28 +31,57 @@ if (-not $Ffmpeg) {
 }
 if (-not $Ffmpeg) { throw 'Install ffmpeg (winget install Gyan.FFmpeg.Essentials) or pass -Ffmpeg <ffmpeg.exe>.' }
 
-# ---------------------------------------------------------------- the cut
-# Shots are Endless runs, each filmed whole into shots/<name>.mp4; the cut keeps `for` seconds from `from` seconds in.
-# --perf-adults=<n> sets the Colony's Adults (--start-colony does not reach Endless). --limit and the --town- times count from the Round's start, so they include --start-at. Early in a Round the
-# street holds one threat at a time; by ten minutes the town's marks bury the picture, so no shot starts late.
-# Cards are plain type on the page's ink.
+# ---------------------------------------------------------------- the shots
+# Each shot is one Endless run filmed whole for `seconds` into shots/<name>.mp4; the cut picks moments from it.
+# --perf-adults=<n> sets the Colony's Adults (--start-colony does not reach Endless); --start-at and --limit count
+# Round seconds. Early in a Round the street holds one threat at a time; by ten minutes the town's marks bury the
+# picture. --raid=<hunter>:<build>:<rats> stages a fight with an Exterminator or a Church boss in its square; a
+# boss fight holds the view wide on its square, so --frames-zoom draws it closer (and pushes in on the first shot).
 $fps = 30
 $shots = [ordered]@{
-    alone  = @{ args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=43', '--limit=12'); from = 4.0; for = 5.0 }
-    colony = @{ args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=7', '--perf-adults=180', '--full-crowd', '--start-at=90', '--limit=108'); from = 0.8; for = 6.0 }
-    town   = @{ args = @('--endless-probe', '--town-probe', '--bot', '--god', '--no-hud', '--seed=19', '--start-at=120', '--town-send=archers:1@121', '--limit=144'); from = 6.0; for = 6.0 }
-    ship   = @{ args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=43', '--preview-build=ship', '--hold-stage=1', '--limit=22'); from = 2.0; for = 7.0 }
+    still       = @{ seconds = 9; args = @('--endless-probe', '--god', '--no-hud', '--seed=43', '--frames-zoom=0.85:0.45') }
+    alone       = @{ seconds = 12; args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=43', '--frames-zoom=0.6') }
+    colony      = @{ seconds = 14; args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=7', '--perf-adults=120', '--full-crowd', '--start-at=30', '--frames-zoom=0.7') }
+    river       = @{ seconds = 20; args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=11', '--perf-adults=520', '--full-crowd', '--start-at=60') }
+    town        = @{ seconds = 24; args = @('--endless-probe', '--town-probe', '--bot', '--god', '--no-hud', '--seed=19', '--start-at=120', '--town-send=archers:1@121', '--frames-zoom=0.75') }
+    catcher     = @{ seconds = 30; args = @('--endless-probe', '--god', '--no-hud', '--seed=5', '--raid=catcher:typical:140', '--raid-endurance', '--frames-zoom=0.5') }
+    executioner = @{ seconds = 30; args = @('--endless-probe', '--god', '--no-hud', '--seed=9', '--raid=executioner:strong:240', '--raid-endurance', '--frames-zoom=0.5') }
+    inquisitor  = @{ seconds = 30; args = @('--endless-probe', '--god', '--no-hud', '--seed=13', '--raid=inquisitor:strong:380', '--raid-endurance', '--frames-zoom=0.5') }
+    bell        = @{ seconds = 30; args = @('--endless-probe', '--god', '--no-hud', '--seed=17', '--raid=bell:strong:480', '--raid-endurance', '--frames-zoom=0.55') }
+    archangel   = @{ seconds = 35; args = @('--endless-probe', '--god', '--no-hud', '--seed=23', '--raid=archangel:strong:900', '--raid-endurance', '--frames-zoom=0.6') }
+    hellmouth   = @{ seconds = 20; args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=21', '--preview-build=hellmouth', '--perf-adults=350') }
+    ship        = @{ seconds = 22; args = @('--endless-probe', '--bot', '--god', '--no-hud', '--seed=43', '--preview-build=ship', '--hold-stage=1') }
 }
-# Steam's own advice: a store trailer reaches gameplay at once, so it opens on the street.
+
+# ---------------------------------------------------------------- the cut
+# No words until the end: the street tells it. One rat in the quiet; the Colony pouring through the town; the
+# Church sending its hunters and its saints; the great things waking; then black, silence, and the name.
+# A clip keeps `for` seconds from `from` seconds into its shot. `on` is the score's mark on the cut into it (hit or
+# tick), `marks` are marks inside it (seconds from its start), `level` the dread (0..1) the score has reached by its
+# end, `fade` a fade from the page's ink at its start. `riser` starts the climb into the drop; `drop` is black and
+# silence; `title` is the name.
 $cut = @(
-    @{ shot = 'alone' }
-    @{ card = 'One rat ate the Starstone.'; for = 2.2 }
-    @{ shot = 'colony' }
-    @{ card = 'The town fights back.'; for = 1.8 }
-    @{ shot = 'town' }
-    @{ card = 'It will not be enough.'; for = 1.8 }
-    @{ shot = 'ship' }
-    @{ end = $true; for = 5.0 }
+    # The quiet: one rat in the lantern light, then its first kill.
+    @{ shot = 'still'; from = 4.5; for = 4.5; fade = 1.5; level = 0.08 }
+    @{ shot = 'alone'; from = 1.2; for = 2.6; level = 0.2; marks = @(, @(1.1, 'sting')) }
+    # The Colony grows, each cut wider than the last.
+    @{ shot = 'colony'; from = 2.0; for = 3.4; on = 'hit'; level = 0.4 }
+    @{ shot = 'river'; from = 1.6; for = 4.0; on = 'hit'; level = 0.55 }
+    # The Church answers, faster and faster.
+    @{ shot = 'catcher'; from = 24.8; for = 2.2; on = 'hit'; level = 0.62 }
+    @{ shot = 'inquisitor'; from = 11.5; for = 2.2; on = 'tick'; level = 0.68 }
+    @{ shot = 'executioner'; from = 27.4; for = 2.2; on = 'hit'; level = 0.74 }
+    @{ shot = 'bell'; from = 11.0; for = 2.2; on = 'tick'; level = 0.8 }
+    # The great things wake, and the Archangel comes down.
+    @{ shot = 'hellmouth'; from = 6.0; for = 3.0; on = 'hit'; level = 0.86; riser = $true }
+    @{ shot = 'ship'; from = 2.0; for = 2.6; on = 'hit'; level = 0.9 }
+    @{ shot = 'archangel'; from = 9.0; for = 4.0; on = 'hit'; level = 0.95 }
+    @{ shot = 'inquisitor'; from = 27.0; for = 0.45; on = 'tick'; level = 0.97 }
+    @{ shot = 'executioner'; from = 28.4; for = 0.4; on = 'tick'; level = 0.98 }
+    @{ shot = 'river'; from = 8.0; for = 0.4; on = 'tick'; level = 0.99 }
+    @{ shot = 'archangel'; from = 24.4; for = 0.6; on = 'tick'; level = 1.0 }
+    @{ drop = 0.9 }
+    @{ title = 6.0 }
 )
 $ink = '0x191512'; $bone = '0xfff1cf'; $red = '0x98291f'; $grey = '0x6b6157'
 $font = 'C\:/Windows/Fonts/georgia.ttf'
@@ -68,90 +100,81 @@ if (-not $CutOnly) {
         $shot = $shots[$name]
         # A fixed step and a picture every step: every frame is kept however slowly it renders.
         # A rendered run takes the machine alone; other checkouts' runs may hold it for a while.
+        $frameArgs = @($shot.args) + "--frames=$([int]($shot.seconds * $fps))"
         for ($try = 1; $try -le 12; $try++) {
-            $log = & $runner -Check endless -Rendered -Resolution 1920x1080 -FixedFps -TimeoutSeconds 1800 -LockWaitSeconds 600 -Arguments (@($shot.args) + '--film-every=0.0333') *>&1 | Out-String
+            $log = & $runner -Check endless -Rendered -Resolution 1920x1080 -FixedFps -TimeoutSeconds 1800 -LockWaitSeconds 600 -Arguments $frameArgs *>&1 | Out-String
             if ($log -notmatch 'Timed out waiting for \d+ Godot slot') { break }
             Write-Host "   the Godot slots are busy; waiting again ($try)"
         }
         $runFolder = if ($log -match 'Logs and isolated user data: (\S+)') { Join-Path $Matches[1] 'endless' }
-        $frames = @(if ($runFolder) {
-            Get-ChildItem -LiteralPath $runFolder -Filter 't*.jpg' | ForEach-Object { [pscustomobject]@{ File = $_; At = [double]$_.BaseName.Substring(1) } } | Sort-Object At })
-        if (-not $frames) { Write-Host $log; throw "Shot $name was not filmed." }
-        if ($log -notmatch 'PASS endless') { Write-Warning "The run of $name did not pass; its frames are used anyway. Logs: $runFolder" }
-        $sequence = Join-Path $out "frames-$name"
-        if (Test-Path -LiteralPath $sequence) { Remove-Item -LiteralPath $sequence -Recurse -Force }
-        [IO.Directory]::CreateDirectory($sequence) | Out-Null
-        for ($i = 0; $i -lt $frames.Count; $i++) { Move-Item -LiteralPath $frames[$i].File.FullName -Destination (Join-Path $sequence ('f{0:d5}.jpg' -f $i)) }
-        Invoke-Ffmpeg @('-framerate', "$fps", '-i', (Join-Path $sequence 'f%05d.jpg'), '-vf', 'scale=1920:1080:flags=lanczos,setsar=1',
-            '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', '-pix_fmt', 'yuv420p', (Join-Path $shotsDir "$name.mp4"))
+        if (-not $runFolder -or -not (Test-Path -LiteralPath (Join-Path $runFolder 'f000000.jpg'))) { Write-Host $log; throw "Shot $name was not filmed." }
+        $count = @(Get-ChildItem -LiteralPath $runFolder -Filter 'f*.jpg').Count
+        if ($log -notmatch 'PASS endless') { Write-Warning "The run of $name did not pass ($count frames); its frames are used anyway. Logs: $runFolder" }
+        Invoke-Ffmpeg @('-framerate', "$fps", '-i', (Join-Path $runFolder 'f%06d.jpg'), '-vf', 'scale=1920:1080:flags=lanczos,setsar=1',
+            '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', (Join-Path $shotsDir "$name.mp4"))
+        Write-Host ("   {0}: {1} frames, {2:n1} s" -f $name, $count, ($count / $fps))
         # The pictures are large; the encoded shot and the run's logs stay.
-        Remove-Item -LiteralPath $sequence -Recurse -Force
-        Get-ChildItem -LiteralPath $runFolder -Filter 't*.jpg' | Remove-Item -Force
+        Get-ChildItem -LiteralPath $runFolder -Filter 'f*.jpg' | Remove-Item -Force
     }
 }
+if ($FilmOnly) { return }
 
 # ---------------------------------------------------------------- cutting
+$ffprobe = $Ffmpeg -replace 'ffmpeg(\.exe)?$', 'ffprobe$1'
 $parts = @()
 $t = 0.0
-$bells = @()
-foreach ($step in $cut) {
+$cueTimes = @(); $cueKinds = @()
+$keyTimes = @(0.0); $keyValues = @(0.0)
+$riserFrom = -1.0; $riserTo = -1.0
+$encode = @('-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-maxrate', '16M', '-bufsize', '32M', '-pix_fmt', 'yuv420p')
+foreach ($clip in $cut) {
     $file = Join-Path $out ('part{0:d2}.mp4' -f $parts.Count)
-    if ($step.shot) {
-        $shot = $shots[$step.shot]
-        $length = $shot.for
-        $source = Join-Path $shotsDir "$($step.shot).mp4"
-        if (-not (Test-Path -LiteralPath $source)) { throw "Shot $($step.shot) has not been filmed yet." }
-        $fadeOut = $length - 0.35
-        $have = [double](& ($Ffmpeg -replace 'ffmpeg(\.exe)?$', 'ffprobe$1') -v error -show_entries format=duration -of csv=p=0 $source)
-        if ($have -lt $shot.from + $length) { throw "Shot $($step.shot) is $have s long; it needs $($shot.from + $length) s (raise its --limit)." }
-        Invoke-Ffmpeg @('-ss', "$($shot.from)", '-t', "$length", '-i', $source,
-            '-vf', "fps=$fps,scale=1920:1080:flags=lanczos,setsar=1,fade=t=in:st=0:d=0.35:color=$ink,fade=t=out:st=$($fadeOut):d=0.35:color=$ink",
-            '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-maxrate', '24M', '-bufsize', '48M', '-pix_fmt', 'yuv420p', $file)
+    if ($clip.shot) {
+        $length = $clip.for
+        $source = Join-Path $shotsDir "$($clip.shot).mp4"
+        if (-not (Test-Path -LiteralPath $source)) { throw "Shot $($clip.shot) has not been filmed yet." }
+        $have = [double](& $ffprobe -v error -show_entries format=duration -of csv=p=0 $source)
+        if ($have -lt $clip.from + $length) { throw "Shot $($clip.shot) is $have s long; the cut needs $($clip.from + $length) s of it." }
+        $vf = "fps=$fps,scale=1920:1080:flags=lanczos,setsar=1"
+        if ($clip.fade) { $vf += ",fade=t=in:st=0:d=$($clip.fade):color=$ink" }
+        Invoke-Ffmpeg (@('-ss', "$($clip.from)", '-t', "$length", '-i', $source, '-vf', $vf) + $encode + $file)
+        if ($clip.on) { $cueTimes += $t; $cueKinds += $clip.on }
+        foreach ($mark in @($clip.marks)) { if ($mark) { $cueTimes += $t + $mark[0]; $cueKinds += $mark[1] } }
+        if ($clip.riser) { $riserFrom = $t }
+        $keyTimes += $t + $length; $keyValues += $clip.level
+    } elseif ($clip.drop) {
+        $length = $clip.drop
+        Invoke-Ffmpeg (@('-f', 'lavfi', '-i', "color=c=$($ink):s=1920x1080:r=$($fps):d=$length", '-vf', 'setsar=1') + $encode + $file)
+        $cueTimes += $t; $cueKinds += 'drop'
+        if ($riserFrom -ge 0) { $riserTo = $t }
     } else {
-        $length = $step.for
-        if ($step.end) {
-            $draw = "drawtext=fontfile='$font':text='Black Death':fontsize=150:fontcolor=$($bone):x=(w-tw)/2:y=(h-th)/2-60," +
-                "drawtext=fontfile='$font':text='2027':fontsize=64:fontcolor=$($red):x=(w-tw)/2:y=h/2+70," +
-                "drawtext=fontfile='$font':text='Wishlist on Steam':fontsize=40:fontcolor=$($grey):x=(w-tw)/2:y=h/2+170"
-            $fades = "fade=t=in:st=0:d=1.2:color=$ink,fade=t=out:st=$($length - 1.0):d=1.0:color=$ink"
-        } else {
-            $draw = "drawtext=fontfile='$font':text='$($step.card)':fontsize=84:fontcolor=$($bone):x=(w-tw)/2:y=(h-th)/2"
-            $fades = "fade=t=in:st=0.15:d=0.6:color=$ink,fade=t=out:st=$($length - 0.6):d=0.55:color=$ink"
-        }
-        $bells += [math]::Round($t * 1000)
-        Invoke-Ffmpeg @('-f', 'lavfi', '-i', "color=c=$($ink):s=1920x1080:r=$($fps):d=$length", '-vf', "$draw,$fades,setsar=1",
-            '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', $file)
+        # The name lands on the bell; the year and the ask come up under it, plain type on the page's ink.
+        $length = $clip.title
+        $up = { param($at, $over) "alpha='if(lt(t,$at),0,if(lt(t,$($at + $over)),(t-$at)/$over,1))'" }
+        $draw = "drawtext=fontfile='$font':text='Black Death':fontsize=150:fontcolor=$($bone):x=(w-tw)/2:y=(h-th)/2-60:$(& $up 0.0 0.18)," +
+            "drawtext=fontfile='$font':text='2027':fontsize=64:fontcolor=$($red):x=(w-tw)/2:y=h/2+70:$(& $up 1.6 0.9)," +
+            "drawtext=fontfile='$font':text='Wishlist on Steam':fontsize=40:fontcolor=$($grey):x=(w-tw)/2:y=h/2+170:$(& $up 2.4 0.9)"
+        Invoke-Ffmpeg (@('-f', 'lavfi', '-i', "color=c=$($ink):s=1920x1080:r=$($fps):d=$length",
+            '-vf', "$draw,fade=t=out:st=$($length - 1.2):d=1.2:color=$ink,setsar=1") + $encode + $file)
+        $cueTimes += $t; $cueKinds += 'title'
     }
     $parts += $file
     $t += $length
 }
 $total = $t
+$keyTimes += $total; $keyValues += 1.0
 $list = Join-Path $out 'parts.txt'
 [IO.File]::WriteAllLines($list, @($parts | ForEach-Object { "file '$($_ -replace '\\', '/')'" }))
 $silent = Join-Path $out 'picture.mp4'
 Invoke-Ffmpeg @('-f', 'concat', '-safe', '0', '-i', $list, '-c', 'copy', $silent)
 
-# The score: a low drone, a rumble that swells as the Colony grows, and a bell on every card.
-$bell = Join-Path $out 'bell.wav'
-Invoke-Ffmpeg @('-f', 'lavfi', '-i',
-    "aevalsrc='0.30*sin(2*PI*49*t)*exp(-t/5)+0.42*sin(2*PI*98*t)*exp(-t/3.6)+0.30*sin(2*PI*117.6*t)*exp(-t/2.8)+0.22*sin(2*PI*147.3*t)*exp(-t/2.2)+0.30*sin(2*PI*196.4*t)*exp(-t/1.9)+0.14*sin(2*PI*251*t)*exp(-t/1.2)+0.10*sin(2*PI*322*t)*exp(-t/0.8)+0.07*sin(2*PI*411*t)*exp(-t/0.5)+0.25*(random(0)*2-1)*exp(-t/0.012)':s=48000:d=7",
-    '-af', 'lowpass=f=3000', '-ac', '2', $bell)
+# The score is made from the cut: its marks, its dread and its drop (trailer_score.cs).
+if (-not ('TrailerScore' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'trailer_score.cs') }
 $score = Join-Path $out 'score.wav'
-$inputs = @('-f', 'lavfi', '-i', "aevalsrc='0.20*sin(2*PI*55*t)*(0.7+0.3*sin(2*PI*0.13*t))+0.13*sin(2*PI*82.4*t)*(0.6+0.4*sin(2*PI*0.21*t+1))+0.06*sin(2*PI*110.3*t)':s=48000:d=$($total)",
-    '-f', 'lavfi', '-i', "anoisesrc=color=brown:amplitude=0.9:sample_rate=48000:duration=$($total)")
-$graph = "[0:a]aformat=channel_layouts=stereo,volume=0.8[drone];[1:a]aformat=channel_layouts=stereo,lowpass=f=320,volume='0.05+1.3*pow(t/$($total),1.5)':eval=frame[rumble]"
-$mix = '[drone][rumble]'
-for ($i = 0; $i -lt $bells.Count; $i++) {
-    $inputs += @('-i', $bell)
-    $gain = if ($i -eq $bells.Count - 1) { 1.0 } else { 0.7 }
-    $graph += ";[$($i + 2):a]adelay=$($bells[$i])|$($bells[$i]),volume=$gain[b$i]"
-    $mix += "[b$i]"
-}
-$graph += ";$($mix)amix=inputs=$($bells.Count + 2):normalize=0:duration=first,afade=t=in:st=0:d=0.8,afade=t=out:st=$($total - 2.0):d=2.0,alimiter=limit=0.8,volume=0.95[score]"
-Invoke-Ffmpeg (@($inputs) + @('-filter_complex', $graph, '-map', '[score]', '-t', "$total", $score))
+[TrailerScore]::Render($score, $total, [double[]]$cueTimes, [string[]]$cueKinds, [double[]]$keyTimes, [double[]]$keyValues, $riserFrom, $riserTo, 7)
 
 $final = Join-Path $out 'trailer.mp4'
-Invoke-Ffmpeg @('-i', $silent, '-i', $score, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', $final)
+Invoke-Ffmpeg @('-i', $silent, '-i', $score, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', $final)
 Get-ChildItem -LiteralPath $out -Filter 'part*.mp4' | Remove-Item -Force
 Remove-Item -LiteralPath $list, $silent -Force
 Write-Host ("Trailer: {0} ({1:n1} s)" -f $final, $total)
