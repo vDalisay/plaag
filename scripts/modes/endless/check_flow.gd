@@ -4,7 +4,9 @@ extends Node
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const ArchangelScript := preload("res://scripts/modes/endless/church/archangel.gd")
+const SealedFightScript := preload("res://scripts/modes/endless/church/sealed_fight.gd")
 const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
+const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 
 var scene: Node
@@ -757,7 +759,7 @@ func check_reliquary_end() -> void:
 		var dx: float = p.x - center.x
 		var dz: float = p.z - center.z
 		return dx * dx + dz * dz < 0.0001
-	var test_blow: ReliquarySealedScript.Blow = ReliquarySealedScript.Blow.new()
+	var test_blow: SealedFightScript.Blow = SealedFightScript.Blow.new()
 	test_blow.name = "arms3"
 	var want_pack: int = ChurchShield.SHIELD_FULL + ChurchShield.SHIELD_COST
 	for k in want_pack:
@@ -856,6 +858,224 @@ func check_reliquary_end() -> void:
 	check(is_instance_valid(boss) and boss.over and boss.state == boss.DIE and boss.candles_snuffed == boss.CANDLE_COUNT
 		and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
 		"Reliquary end: the last candle ends Ward II and it falls (snuffed=%d, over=%s)" % [boss.candles_snuffed if is_instance_valid(boss) else -1, str(boss.over) if is_instance_valid(boss) else "gone"])
+	if is_instance_valid(boss):
+		boss.done = true
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	await wait_seconds(0.4)
+	lead.god_mode = was_god
+
+
+## The Bell of Saint Roch, sealed (church/bell_sealed.gd, Decisions 14 & 15):
+## seals its square with chained penitents, holds the Lead Rat in, uses a 2-layer
+## boss bar, shields the Lead Rat when packed in, runs tolls out to the seal and
+## stops there, ends Ward I exhausted when its team is bitten, sends penitents in
+## its lull, rings both ways in Ward II, and ends the fight when the last seal
+## penitent is bitten down at the cart.
+func check_bell_end() -> void:
+	var church: Node = scene.church
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.spawn("bell_end")
+	var boss: Node3D = church.active.get("bell_end")
+	check(boss != null, "Bell end: it comes")
+	if boss == null:
+		lead.god_mode = was_god
+		return
+	boss.lull_time = 1.5
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if church.page.modal:
+			church.page._dismiss()
+		await get_tree().physics_frame
+	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"]) if is_instance_valid(boss) else 0
+	check(is_instance_valid(boss) and boss.sealed and get_tree().has_group("archangel_seal") and scene.director.pace < 0.05 and layers == 2,
+		"Bell end: its ring seals the square, stops the clock and shows 2 bar layers (layers=%d)" % layers)
+	if not is_instance_valid(boss):
+		lead.god_mode = was_god
+		return
+	# The seal holds the Lead Rat in.
+	var out: Vector3 = boss.ring_at + Vector3(boss.ring_r + 8.0, 0.0, 0.0)
+	lead.global_position = Vector3(out.x, lead.global_position.y, out.z)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var off: Vector3 = lead.global_position - boss.ring_at
+	off.y = 0.0
+	check(off.length() <= boss.ring_r, "Bell end: the seal holds the Lead Rat in")
+	# The Colony shields its Lead Rat when packed in, and bare takes a wound.
+	var colony: Node = scene._colony
+	var sim: ColonySim = colony.sim
+	var saved_hp: float = lead.health
+	var saved_max_hp: float = lead.max_health
+	var saved_invuln: float = lead._invulnerable_left
+	var saved_leap: float = lead.leap_left
+	var saved_fat: float = float(lead.glutton._fat_left) if lead.glutton != null else 0.0
+	var center := Vector3(boss.ring_at.x, 0.0, boss.ring_at.z)
+	lead.global_position = Vector3(center.x, lead.global_position.y, center.z)
+	lead.max_health = maxf(saved_max_hp, 100.0)
+	lead.health = 100.0
+	if lead.glutton != null:
+		lead.glutton._fat_left = 9.0
+	var only_lead := func(p: Vector3) -> bool:
+		var dx: float = p.x - center.x
+		var dz: float = p.z - center.z
+		return dx * dx + dz * dz < 0.0001
+	var test_blow: SealedFightScript.Blow = SealedFightScript.Blow.new()
+	test_blow.name = "toll_out"
+	var want_pack: int = ChurchShield.SHIELD_FULL + ChurchShield.SHIELD_COST
+	for k in want_pack:
+		var a: float = TAU * float(k) / float(want_pack)
+		var rid: int = sim.add_rat(false, center)
+		if rid >= 0:
+			sim.set_rat_position(rid, center + Vector3(cos(a), 0.0, sin(a)) * 1.2)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz < 0.01:
+			sim.set_rat_position(id, center + Vector3(1.2, 0.0, 0.0))
+	colony._emit_counts_changed()
+	test_blow.before = boss.colony_size()
+	var packed_rats_before: int = sim.rat_count()
+	var blows_before: int = int(boss.rec["shield_blows"])
+	var spent_before: int = int(boss.rec["shield_rats"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	boss._lead_rest = 0.0
+	boss._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(is_equal_approx(lead.health, 100.0) and packed_rats_before - sim.rat_count() == ChurchShield.SHIELD_COST
+		and int(boss.rec["shield_blows"]) == blows_before + 1 and int(boss.rec["shield_rats"]) == spent_before + ChurchShield.SHIELD_COST,
+		"Bell end: packed Colony shields Lead Rat (hp=%.2f, rats=%d->%d)" % [lead.health, packed_rats_before, sim.rat_count()])
+	var clear_r2: float = (ChurchShield.SHIELD_R + 0.5) * (ChurchShield.SHIELD_R + 0.5)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz <= clear_r2:
+			sim.kill_rat(id)
+	colony.settle()
+	var bare_hp_before: float = lead.health
+	var bare_rats_before: int = sim.rat_count()
+	var wounds_before: float = float(boss.rec["wounds_through"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	boss._lead_rest = 0.0
+	boss._burn(test_blow, only_lead)
+	lead.god_mode = true
+	check(lead.health < bare_hp_before and sim.rat_count() == bare_rats_before and float(boss.rec["wounds_through"]) > wounds_before,
+		"Bell end: bare Lead Rat takes wound (hp=%.2f->%.2f, rats=%d->%d)" % [bare_hp_before, lead.health, bare_rats_before, sim.rat_count()])
+	lead.max_health = saved_max_hp
+	lead.health = saved_hp
+	lead._invulnerable_left = saved_invuln
+	lead.leap_left = saved_leap
+	if lead.glutton != null:
+		lead.glutton._fat_left = saved_fat
+	boss._lead_rest = 0.0
+	# Ward I: tolls run out to the seal and stop there (never past the seal).
+	var stand_off: Vector2 = colony.nav.resolve_xy(Vector2(boss.ring_at.x + boss.ring_r - 3.0, boss.ring_at.z))
+	lead.global_position = Vector3(stand_off.x, lead.global_position.y, stand_off.y)
+	var toll_blow: SealedFightScript.Blow = null
+	var peak_r := 0.0
+	var hit_inside := false
+	var outside_safe := true
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and Time.get_ticks_msec() - start < 20000:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if get_tree().paused:
+			await get_tree().physics_frame
+			continue
+		if toll_blow == null:
+			for b: SealedFightScript.Blow in boss.blows:
+				if b.kind == "ring_out":
+					toll_blow = b
+					break
+		if toll_blow != null:
+			if toll_blow.live():
+				peak_r = maxf(peak_r, toll_blow.r)
+				if not hit_inside and toll_blow.r > 3.0 and toll_blow.r < boss.ring_r - 2.0:
+					for k in 8:
+						var a: float = TAU * float(k) / 8.0
+						if boss._hits(toll_blow, toll_blow.at + Vector3(cos(a), 0.0, sin(a)) * toll_blow.r, 0.0):
+							hit_inside = true
+							break
+				for k in 8:
+					var a: float = TAU * float(k) / 8.0
+					if boss._hits(toll_blow, boss.ring_at + Vector3(cos(a), 0.0, sin(a)) * (boss.ring_r + 2.0), 0.0):
+						outside_safe = false
+			if toll_blow.done:
+				break
+		await get_tree().physics_frame
+	check(is_instance_valid(boss) and toll_blow != null and toll_blow.done and hit_inside and outside_safe
+		and toll_blow.r_to <= boss.ring_r + 0.05 and peak_r >= boss.ring_r - 0.5 and peak_r <= boss.ring_r + 0.05,
+		"Bell end: tolls run out to the seal and stop there (peak=%.2f, ring_r=%.2f, done=%s)" % [peak_r, boss.ring_r if is_instance_valid(boss) else 0.0, str(toll_blow.done) if toll_blow != null else "none"])
+	# Ward I: biting the team ends Ward I and it stands exhausted.
+	var crew_kills := 0
+	while is_instance_valid(boss) and boss.ward == 1 and boss.state != boss.WARD1_EXHAUSTED and crew_kills < 20:
+		var pullers: Array = boss.living("pull")
+		if not pullers.is_empty():
+			pullers[0].infection.apply_direct(100.0)
+		elif boss.ringer != null and is_instance_valid(boss.ringer) and boss.ringer.dead < 0.0:
+			boss.ringer.infection.apply_direct(100.0)
+		await get_tree().physics_frame
+		crew_kills += 1
+	await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.team_bitten == boss.WARD1_CREW and boss.state == boss.WARD1_EXHAUSTED
+		and boss.raid_open() and boss.heart.is_in_group("townsfolk"),
+		"Bell end: biting the team ends Ward I and it stands exhausted (bitten=%d, state=%d)" % [boss.team_bitten if is_instance_valid(boss) else -1, boss.state if is_instance_valid(boss) else -1])
+	# Finish Ward I's exhausted bar into the lull, and verify penitents flee across the ring.
+	var infection: InfectionComponent = boss.heart.infection
+	var penitents := false
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.ward == 1 and not boss.over and Time.get_ticks_msec() - start < 30000:
+		await get_tree().physics_frame
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		if get_tree().paused:
+			continue
+		if boss.state == boss.LULL:
+			var running := 0
+			for p in boss.crowd.people:
+				if boss.lull_bands.has(p.band):
+					running += 1
+			penitents = penitents or (boss.lull_heads > 0 and running > 0)
+		elif boss.state == boss.WARD1_EXHAUSTED and not boss.raid.active:
+			infection.apply_direct(5.0)
+	check(penitents, "Bell end: the lull brings its penitents across the ring")
+	# Ward II: the bell cracks and rings run both ways (outward and inward from the seal).
+	var w2_stand: Vector2 = colony.nav.resolve_xy(Vector2(boss.ring_at.x + boss.ring_r - 3.0, boss.ring_at.z))
+	lead.global_position = Vector3(w2_stand.x, lead.global_position.y, w2_stand.y)
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.ward == 2 and not boss.over and not (boss.ward2_saw_out and boss.ward2_saw_in) and Time.get_ticks_msec() - start < 30000:
+		if scene.picker.visible and not scene.picker.closing:
+			scene.picker.select("")
+		await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.ward == 2 and boss.cracked and boss.ward2_saw_out and boss.ward2_saw_in,
+		"Bell end: in Ward II rings run both ways (out=%s, in=%s)" % [str(boss.ward2_saw_out) if is_instance_valid(boss) else "gone", str(boss.ward2_saw_in) if is_instance_valid(boss) else "gone"])
+	# Ward II: biting each seal penitent down ends the fight with the last one.
+	var pen_kills := 0
+	while is_instance_valid(boss) and not boss.over and pen_kills < 30:
+		if boss.active_penitent != null and is_instance_valid(boss.active_penitent) and boss.active_penitent.dead < 0.0:
+			boss.active_penitent.infection.apply_direct(100.0)
+		await get_tree().physics_frame
+		pen_kills += 1
+	await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.over and boss.state == boss.DIE and boss.penitents_bitten == boss.WARD2_PENITENTS
+		and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
+		"Bell end: biting the last penitent ends the fight (bitten=%d, over=%s)" % [boss.penitents_bitten if is_instance_valid(boss) else -1, str(boss.over) if is_instance_valid(boss) else "gone"])
 	if is_instance_valid(boss):
 		boss.done = true
 	church.page._due.clear()
@@ -1344,6 +1564,7 @@ func exercise() -> void:
 	await check_archangel()
 	await check_conveniences()
 	await check_reliquary_end()
+	await check_bell_end()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
