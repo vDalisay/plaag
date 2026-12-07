@@ -176,3 +176,10 @@ All files modified in this lane:
 ## Art needed
 
 None. Code-only caching lane; all existing art and shaders are unchanged.
+
+## Measured (Opus, 2026-12-07, 3440x1440, hidden desktop)
+
+- `--loading-film=twice`: the street's build went from 3980 ms (first Play, caches empty) to 504 ms (second Play); the five cached steps fell to 0-8 ms each. Play to the swarm off: 5.7 s, then 1.9 s.
+- That fast street showed before the HUD's head had printed on its thread, so later Plays opened without the head for a second or two. The loading screen now waits in a `settling` state until everything in the `printing` group (hud_health.gd `printed()`) is in, at most 2.5 s. With that, `--loading-film` Plays b and c reach the street in 2.6 s (horde: 5.1-5.6 s), with the head whole; the head's print is about 1.1 s of it.
+- Checks: seeds 43 and 57 181/181, quick 127/127 (only the known engine noise).
+
