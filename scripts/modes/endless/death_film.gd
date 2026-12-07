@@ -1,7 +1,9 @@
-## Opt-in film of the Lead Rat's death (--endless-probe --death-film): a live
-## street with the Colony gathered round the Lead Rat and the Crowd walking in,
-## the Lead Rat killed, and every drawing of the death printed, one a frame (the
-## plate is stepped a twelfth of a second a frame), until the Results are up.
+## Opt-in film of the Lead Rat's death (--endless-probe --death-film): a short run
+## with the Lead Rat on the bot (and a Colony to it, the Crowd walking in), the
+## Lead Rat killed, and every drawing of the death printed, one a frame (the plate
+## is stepped a twelfth of a second a frame), then the Results counting in real
+## time, a frame each, until they have settled. The Run's bests are set so that the
+## time and the Colony beat theirs and the Death Toll and the Bones do not.
 ## --death-film=maw wears the Glutton first, so his collapse comes before it; add
 ## --reduce-motion for the reduced death. Each frame (death_NNN.jpg), a contact
 ## sheet (death_sheet.jpg) and the frame before the blow go to PLAAG_TEST_ROOT.
@@ -10,7 +12,9 @@ extends Node
 const STEP := 1.0 / 12.0
 const COLUMNS := 8
 ## The most frames filmed after the blow, whatever happens.
-const MOST := 160
+const MOST := 200
+## How long the bot runs the street before the blow.
+const BOT_RUN := 8.0
 
 var game: Node
 var _started := false
@@ -56,12 +60,14 @@ func _run() -> void:
 	var colony: Colony = game._colony
 	if _variant == "maw" and not game.effects.arms.glutton:
 		game._chosen("cannibal")
-	for i in 80:
+	for i in 40:
 		var a := i * 2.399
 		var r := 1.6 + 0.11 * i
 		colony.spawn_adult_at(_open_near(lead.global_position + Vector3(cos(a), 0.0, sin(a)) * r))
 	var sent: bool = game.crowd.send("pilgrims", 20)
-	await _wait(4.0)
+	lead.bot_mode = true
+	await _wait(BOT_RUN)
+	Run.bests = {"time": 1, "toll": 999999999, "colony": 1, "bones": 999999999}
 	var size := get_viewport().get_visible_rect().size
 	_cell = Vector2i(480, roundi(480.0 * size.y / size.x))
 	await _save("death_before", false)
@@ -77,17 +83,25 @@ func _run() -> void:
 			panel = child
 	var frames := 0
 	var after := 0
-	# On until the Results have faded fully in, and a frame more.
-	while frames < MOST and after < 2:
+	var opened := -1
+	var gone := -1
+	# Through the death a drawing a frame, then the Results counting, until they
+	# have settled, and a few frames more.
+	while frames < MOST and after < 4:
 		await _save("death_%03d" % frames, true)
+		if opened < 0 and panel != null and panel.visible:
+			opened = frames
+		if gone < 0 and opened >= 0 and not plates.call("dying"):
+			gone = frames
 		frames += 1
-		if panel != null and panel.visible and panel.modulate.a > 0.99:
+		if gone >= 0 and not panel.is_tallying():
 			after += 1
 	_sheet()
-	var ok: bool = lead.is_dead and game.director.has_ended() and panel != null and panel.visible
+	var ok: bool = lead.is_dead and game.director.has_ended() and panel != null and panel.visible and not panel.is_tallying()
 	var death: RefCounted = plates.get("_death")
-	print("DEATH_FILM ok=%s variant=%s frames=%d crowd_sent=%s rats=%d reduced=%s glutton=%s cut_ms=%.0f cut_mb=%.1f" % [
-		ok, _variant, frames, sent, colony.sim.rat_count(), UiKit.reduce_motion(), game.effects.arms.glutton != null,
+	print("DEATH_FILM ok=%s variant=%s frames=%d results_from=%d scurry_gone=%d stages=%s values=%s beaten=%s crowd_sent=%s rats=%d reduced=%s glutton=%s cut_ms=%.0f cut_mb=%.1f" % [
+		ok, _variant, frames, opened, gone, plates.call("death_stages"), panel.values if panel else {}, panel.beaten if panel else [],
+		sent, colony.sim.rat_count(), UiKit.reduce_motion(), game.effects.arms.glutton != null,
 		death.get("cut_ms"), int(death.get("cut_bytes")) / 1048576.0])
 	get_tree().quit(0 if ok else 1)
 

@@ -135,7 +135,7 @@ The game: the **Lead Rat** wanders a town that never ends, and the **Colony** gr
 _Avoid_: Survivors mode, infinite mode, Wander, mode
 
 **Run**:
-One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet and the **Nest** last from one Run to the next.
+One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet, the **Nest** and the **Bests** last from one Run to the next.
 _Avoid_: Round, level, wave
 
 **Area**:
@@ -267,6 +267,10 @@ _Avoid_: Checkpoint, shrine, waypoint
 **Death Toll**:
 Everyone killed since the start of an **Endless** run. It never falls.
 _Avoid_: Kill count, score, kills
+
+**Best**:
+The most any **Run** has come to in time, **Death Toll**, **Colony** at its height and **Bones** banked, each kept from one Run to the next. The Results mark a Best that a Run beats.
+_Avoid_: High score, record
 
 **Lean**:
 What an **Endless** run secretly favours: two **Archetypes** come more often and one less often, differently each run. It is never shown.

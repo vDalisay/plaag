@@ -2,7 +2,7 @@
 ## the black page, four numbers and almost no words. Each row is a cut mark and a
 ## number in the woodcut's plain digits:
 ##   time      the hourglass (menu_cuts.gd mark_glass)      how long the run lasted
-##   kills     the toll's skull (mark_toll)                 the Death Toll
+##   toll      the toll's skull (mark_toll)                 the Death Toll
 ##   colony    the Colony's rat (death_cuts.gd)             the most the Colony held
 ##   bones     the Nest's bone (nest_cuts.gd i_bonemark)    the Bones banked
 ## The numbers count up one after another (COUNT_TIME s each, quick, slowing into
@@ -25,13 +25,13 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 const NestArt := preload("res://scripts/ui/nest/nest_art.gd")
 const DeathCuts := preload("res://scripts/ui/menus/death_cuts.gd")
 
-const ROWS := ["time", "kills", "colony", "bones"]
+const ROWS := ["time", "toll", "colony", "bones"]
 ## Each row's mark, and how big it is drawn (page units of 720, the larger side).
-const ICONS := {"time": ["mark_glass", 58.0], "kills": ["mark_toll", 58.0], "colony": ["death_mark_colony", 74.0], "bones": ["i_bonemark", 92.0]}
+const ICONS := {"time": ["mark_glass", 64.0], "toll": ["mark_toll", 62.0], "colony": ["death_mark_colony", 104.0], "bones": ["i_bonemark", 84.0]}
 ## The rows' middles down the page.
 const ROW_Y := [214.0, 318.0, 422.0, 526.0]
 ## The marks' column, and the gap from it to the numbers.
-const ICON_W := 76.0
+const ICON_W := 100.0
 const GAP := 34.0
 ## The digits' scale (30-unit em): 54 units tall.
 const DIGITS := 1.8
@@ -54,6 +54,7 @@ var _continue: Button
 var _page: Node2D
 var _half := 640.0
 var _tex := {}
+var _baked_ps := 0.0
 var _knock: AudioStreamPlayer
 var _knocked := -1
 ## The four values shown, by row key, and the rows that beat the Run's best.
@@ -89,6 +90,8 @@ func _ready() -> void:
 	_knock.stream = _knock_sound()
 	add_child(_knock)
 	resized.connect(_lay_out)
+	# Laid out (and its marks printed) now, not first when it opens.
+	_lay_out.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -121,7 +124,6 @@ func open(result: Dictionary, info: Dictionary, wiped := false) -> void:
 		modulate.a = 0.0
 		var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		tw.tween_property(self, "modulate:a", 1.0, 0.25)
-	_bake()
 	_apply()
 	_continue.grab_focus.call_deferred()
 
@@ -142,9 +144,10 @@ func is_tallying() -> bool:
 	return _running and not _done
 
 
-## Seconds from the first number starting to count to the last one settling.
+## Seconds from the first number starting to count to the last one at rest, its
+## punch and its mark done.
 func tally_time() -> float:
-	return ROWS.size() * (COUNT_TIME + GAP_TIME)
+	return _row_start(ROWS.size() - 1) + COUNT_TIME + 0.32
 
 
 func _apply() -> void:
@@ -198,7 +201,7 @@ func _build() -> void:
 	var st: Dictionary = _result.get("stats", {}) if _result.get("stats") is Dictionary else {}
 	values = {
 		"time": int(floor(float(st.get("elapsed", 0.0)))),
-		"kills": int(st.get("dead", 0)),
+		"toll": int(st.get("dead", 0)),
 		"colony": int(st.get("peak_colony", 0)),
 		"bones": int(_result.get("bones", 0)),
 	}
@@ -208,9 +211,13 @@ func _build() -> void:
 		beaten = run.call("record_bests", values)
 
 
-## The marks, printed for the page's size.
+## The marks, printed for the page's size: as soon as it has one, so that they are
+## there when the page cuts in, and again when the window changes size.
 func _bake() -> void:
 	var ps := Woodcut.pixel_scale(_page)
+	if absf(ps - _baked_ps) < 0.02 * ps:
+		return
+	_baked_ps = ps
 	var jobs: Array = []
 	for key: String in ROWS:
 		var piece: String = ICONS[key][0]
@@ -220,8 +227,7 @@ func _bake() -> void:
 		jobs.append([piece, piece, ps * float(ICONS[key][1]) / maxf(b.size.x, b.size.y), 0, true])
 	jobs.append(["death_stone", "death_stone", ps * 1.6, 0, true])
 	jobs.append(["death_stone_lit", "death_stone_lit", ps * 1.6, 0, true])
-	if not _tex.has("i_bonemark"):
-		_tex["i_bonemark"] = ImageTexture.create_from_image(NestArt.image("i_bonemark", ps * float(ICONS.bones[1]) / 120.0))
+	_tex["i_bonemark"] = ImageTexture.create_from_image(NestArt.image("i_bonemark", ps * float(ICONS.bones[1]) / 120.0))
 	MenuArt.bake(self, jobs, func(out: Dictionary) -> void:
 		_tex.merge(out, true)
 		_page.queue_redraw())
@@ -236,6 +242,8 @@ func _lay_out() -> void:
 	_continue.position = Vector2((-w * 0.5 - 30.0) * k + size.x * 0.5, (CONTINUE_Y - 36.0) * k)
 	_continue.size = Vector2(w + 60.0, 52.0) * k
 	_page.queue_redraw()
+	if size.y > 0.0 and is_inside_tree():
+		_bake.call_deferred()
 
 
 # ---------------------------------------------------------------------- the page

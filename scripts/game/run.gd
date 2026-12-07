@@ -64,12 +64,12 @@ const DEV_UNLOCKS := ["unlock_hide", "unlock_raid", "unlock_fleas", "unlock_cont
 ## Lasting progress between runs: the Nest's ranks by upgrade id, and the
 ## Church's tally (archangels_beaten, last_won_run). Saved as [mode] progress.
 var mode_progress := {}
-## The Results' personal bests, across runs: time (whole seconds survived), kills
-## (the Death Toll), colony (the most the Colony held) and bones (banked). A key
+## The Results' bests, across runs: time (whole seconds survived), toll (the Death
+## Toll), colony (the most the Colony held) and bones (banked). A key
 ## not yet set has no best. Saved as [run] bests, apart from mode_progress, whose
 ## keys the Nest reads as its ranks.
 var bests := {}
-const BEST_KEYS := ["time", "kills", "colony", "bones"]
+const BEST_KEYS := ["time", "toll", "colony", "bones"]
 var config: ModeConfig = preload("res://data/endless/config.tres")
 
 var pestilence := 0             # wallet
@@ -127,19 +127,25 @@ func round_seed() -> int:
 	return absi(hash(rounds_played)) % 1000003
 
 
-## Keeps the run's numbers ({time, kills, colony, bones}) as bests where they beat
-## the ones kept, saves, and returns the keys that were beaten. A first run beats
-## nothing it scored 0 in. A key it lacks is left alone.
+## Keeps the run's numbers ({time, toll, colony, bones}) as bests where they beat
+## the ones kept, saves, and returns the keys whose kept best was beaten. The first
+## number kept for a key is its best quietly: nothing was beaten. A key the run
+## lacks is left alone.
 func record_bests(values: Dictionary) -> Array:
 	var beaten := []
+	var changed := false
 	for key: String in BEST_KEYS:
 		if not values.has(key):
 			continue
 		var v := int(values[key])
-		if v > int(bests.get(key, 0)):
+		if not bests.has(key):
+			bests[key] = v
+			changed = true
+		elif v > int(bests[key]):
 			bests[key] = v
 			beaten.append(key)
-	if not beaten.is_empty():
+			changed = true
+	if changed:
 		save_run()
 	return beaten
 

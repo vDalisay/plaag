@@ -2541,6 +2541,9 @@ func exercise() -> void:
 	var blows := 0
 	var rat: Node = scene._rat
 	var held_by := ""
+	# Bests this run will beat (time, the Colony) and two it will not (the Death Toll, Bones).
+	var unbeaten := 999999999
+	Run.bests = {"time": 1, "toll": unbeaten, "colony": 1, "bones": unbeaten}
 	rat.god_mode = false
 	while not rat.is_dead and blows < 12:
 		# A hand that every Perk taken has opened holds the street still: close it first.
@@ -2561,16 +2564,62 @@ func exercise() -> void:
 	for child in scene.get_node("HUD").get_children():
 		if child is ResultsPanel:
 			panel = child
-	# A rendered Run prints the Lead Rat's death over the street (death_plate.gd,
-	# 3.4 s, after the Maw King's 1.25 s collapse when he is worn) before the
-	# results open; headless opens them at once.
+	# The Lead Rat's death runs over the street (death_plate.gd: the crown, the
+	# stone, the scurry; after the Maw King's 1.25 s collapse when he is worn), with
+	# or without a window. The Results open under the scurry once it covers the
+	# street and count once it has run off them. Nothing else moves meanwhile.
+	var plates: Node = scene.plates
 	var waited := 0.0
+	var stirred := ""
 	while panel and not panel.visible and waited < 7.0:
+		stirred += _stir(scene)
 		await wait_seconds(0.1)
 		waited += 0.1
-	await wait_seconds(0.2)
+	var opened: Array[String] = plates.death_stages().duplicate()
 	check(panel and panel.visible and d.has_ended(), "Results (dead %s after %d blows, last held by [%s], health %.1f, panel %s, shown %s, ended %s, waited %.1f s)" % [
 		scene._rat.is_dead, blows, held_by, float(scene._rat.health), panel != null, panel != null and panel.visible, d.has_ended(), waited])
+	check(opened == ["blow", "crown_landed", "stone_out", "scurry", "stone_taken", "covered"] and plates.dying() and panel._held and panel.is_tallying(),
+		"Death: the crown falls, the stone pops out, the scurry takes it and covers the street before the Results open beneath, and they wait (%s, dying %s, held %s)" % [
+		opened, plates.dying(), panel._held])
+	# A key while the scurry runs off them does nothing: not even Continue's skip.
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.physical_keycode = KEY_ENTER
+	key.pressed = true
+	get_viewport().push_input(key)
+	var up := key.duplicate()
+	up.pressed = false
+	get_viewport().push_input(up)
+	var gone := 0.0
+	while plates.dying() and gone < 4.0:
+		stirred += _stir(scene)
+		await wait_seconds(0.1)
+		gone += 0.1
+	var stages: Array[String] = plates.death_stages()
+	check(stages.size() == 7 and stages[6] == "clear" and not plates.dying() and stirred == "",
+		"Death runs off the Results with the world held: no key, hand, Church page or Awakening (%s, %.1f s more, stirred [%s])" % [stages, gone, stirred])
+	await wait_seconds(0.1)
+	check(not panel._held and panel.is_tallying() and not panel._continued, "Results count once the scurry has gone, and the key in it did nothing (held %s, tallying %s)" % [panel._held, panel.is_tallying()])
+	# Four values, each the run's own; the beaten bests kept and marked, the others left.
+	var st: Dictionary = d.result.stats
+	var want := {"time": int(floor(float(st.elapsed))), "toll": int(st.dead), "colony": int(st.peak_colony), "bones": int(d.result.bones)}
+	check(panel.values == want and int(st.peak_colony) > 1, "Results show the four values: time, Death Toll, Colony at its height, Bones (%s, want %s)" % [panel.values, want])
+	var beat := panel.beaten.duplicate()
+	beat.sort()
+	check(beat == ["colony", "time"] and Run.bests.time == want.time and Run.bests.colony == want.colony and Run.bests.toll == unbeaten and Run.bests.bones == unbeaten,
+		"New bests kept and marked, the others left (beaten %s, bests %s)" % [panel.beaten, Run.bests])
+	var kept_bests: Dictionary = Run.bests.duplicate()
+	var lower: Array = Run.record_bests({"time": want.time - 1, "toll": 0, "colony": want.colony, "bones": 0})
+	check(lower.is_empty() and Run.bests == kept_bests, "A lower score leaves the bests alone (%s)" % [lower])
+	Run.bests = {}
+	var first: Array = Run.record_bests(want)
+	check(first.is_empty() and Run.bests == want, "A first run keeps its numbers as bests without marking them (%s, %s)" % [first, Run.bests])
+	Run.bests = kept_bests.duplicate()
+	Run.save_run()
+	Run.load_run()
+	check(Run.bests == kept_bests, "Bests survive a save reload (%s)" % [Run.bests])
+	await wait_seconds(panel.tally_time() * 0.5)
+	await capture_frame("results_counting")
 	panel.skip()
 	await wait_seconds(0.3)
 	await capture_frame("results")
@@ -2636,3 +2685,22 @@ func exercise() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
+
+
+## What, if anything, moves while the Lead Rat's death runs: the street itself, a
+## hand (the picker), the Church's page, an Awakening, an arrival or the ESC menu.
+func _stir(scene: Node) -> String:
+	var out := ""
+	if not get_tree().paused:
+		out += "street "
+	if scene.picker.visible:
+		out += "hand "
+	if scene.church.page.visible:
+		out += "church "
+	if scene.awakening.playing():
+		out += "awakening "
+	if scene.announce.playing():
+		out += "arrival "
+	if scene.get_node("HUD")._pause.is_open():
+		out += "pause "
+	return out

@@ -50,8 +50,8 @@ const CHIPS := [[-2.78, 1.0], [-2.42, 0.82], [-0.64, 0.9], [-0.30, 1.12], [-2.98
 const STONE_AIR := 5
 const STONE_LAND := LANDING + STONE_AIR
 ## Where it comes to lie, right of the crown, and how high its arc goes; of the page's height.
-const STONE_DX := 0.25
-const STONE_PEAK := 0.16
+const STONE_DX := 0.30
+const STONE_PEAK := 0.26
 ## Its lift and drift (of the height) the drawings from its landing: a hop, then still.
 const HOP := [0.0, 0.028, 0.017, 0.0]
 const HOP_DX := [0.0, 0.010, 0.017, 0.020]
@@ -74,11 +74,13 @@ const CARRY_STONE := [Vector2(100.0, -21.7), Vector2(94.7, -2.8), Vector2(89.8, 
 const SNATCH_POSE := 1
 ## The stone's lowest point below its middle, runner units.
 const STONE_FOOT := 10.0
-## How many runners there are and where they run: along the front, in the body, at the tail.
+## How many runners there are and where they run: a few out ahead, along the front,
+## in the body, at the tail.
+const SCOUTS := 3
 const FRONT_RATS := 13
-const BODY_RATS := 26
+const BODY_RATS := 40
 const TAIL_RATS := 12
-const EYES := 34
+const EYES := 44
 ## What the street drains to; what the death has come to, in order, for the checks.
 const STAGES := ["blow", "crown_landed", "stone_out", "scurry", "stone_taken", "covered", "clear"]
 
@@ -149,7 +151,7 @@ func _cut_all(high: float) -> void:
 	for piece: String in ["death_stone", "death_stone_lit"]:
 		out[piece] = [MenuArt.image(piece, carry_px * 1.3), {}]
 	for piece: String in ["eyes_open", "eyes_half"]:
-		out[piece] = [MenuArt.image(piece, 0.10 * high / 130.0), {}]
+		out[piece] = [MenuArt.image(piece, 0.13 * high / 130.0), {}]
 	cut_ms = (Time.get_ticks_usec() - started) / 1000.0
 	cut_bytes = 0
 	for pair: Array in out.values():
@@ -257,6 +259,8 @@ func advance(real: float) -> void:
 		_feel(n)
 		_drawn = n
 	t += real
+	if t >= cover_time():
+		_reach("covered")
 	if t >= end_time():
 		_reach("clear")
 		t = -1.0
@@ -277,8 +281,6 @@ func _feel(n: int) -> void:
 	if n >= (CALM_FALL if calm else LANDING):
 		_reach("crown_landed")
 	if calm:
-		if n >= int(cover_time() * FPS):
-			_reach("covered")
 		_drain(n)
 		return
 	if n >= LANDING:
@@ -287,8 +289,6 @@ func _feel(n: int) -> void:
 		_reach("scurry")
 	if n >= _snatch:
 		_reach("stone_taken")
-	if n >= COVER:
-		_reach("covered")
 	if n == 0:
 		GameFeel.hitstop(plate.get_tree(), 0.30, 0.05, 3, GameFeel.Stop.WOUND)
 	_drain(n)
@@ -302,8 +302,9 @@ func _feel(n: int) -> void:
 
 ## The street drains: its colour, then its greys, to a print in black and bone.
 func _drain(n: int) -> void:
-	var step := n - (1 if UiKit.reduce_motion() else DRAIN_FROM)
-	if step < 0 or step >= DRAIN.size():
+	# A step a drawing, the last kept: a drawing skipped by a slow frame skips none.
+	var step := mini(n - (1 if UiKit.reduce_motion() else DRAIN_FROM), DRAIN.size() - 1)
+	if step < 0:
 		return
 	var page: ShaderMaterial = plate.round_node.get("_ink_page") if plate.round_node != null else null
 	if page != null:
@@ -326,12 +327,17 @@ func _lay() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1313
 	_rats.clear()
+	for i in SCOUTS:
+		var feet := lerpf(0.25, 0.95, (float(i) + rng.randf_range(-0.3, 0.3)) / float(SCOUTS - 1))
+		_rats.append([rng.randf_range(-0.17, -0.10), feet, rng.randf_range(0.11, 0.17), i % 2, rng.randi() % 4, rng.randf_range(-0.06, 0.05)])
 	for i in FRONT_RATS:
 		var feet := lerpf(0.10, 1.08, (float(i) + rng.randf_range(-0.35, 0.35)) / float(FRONT_RATS - 1))
-		_rats.append([rng.randf_range(-0.07, 0.05), feet, lerpf(0.15, 0.30, feet) * rng.randf_range(0.85, 1.12), i % 2, rng.randi() % 4, rng.randf_range(-0.06, 0.05)])
+		_rats.append([rng.randf_range(-0.09, 0.07), feet, lerpf(0.15, 0.30, feet) * rng.randf_range(0.85, 1.12), i % 2, rng.randi() % 4, rng.randf_range(-0.06, 0.05)])
 	for i in BODY_RATS:
+		# Spread evenly along the band, so it has no holes, at any height.
+		var behind := lerpf(0.10, BAND - 0.12, (float(i) + rng.randf()) / float(BODY_RATS))
 		var feet := rng.randf_range(0.04, 1.12)
-		_rats.append([rng.randf_range(0.10, BAND - 0.12), feet, lerpf(0.11, 0.26, feet) * rng.randf_range(0.85, 1.15), rng.randi() % 2, rng.randi() % 4, rng.randf_range(-0.08, 0.06)])
+		_rats.append([behind, feet, lerpf(0.11, 0.26, feet) * rng.randf_range(0.85, 1.15), rng.randi() % 2, rng.randi() % 4, rng.randf_range(-0.08, 0.06)])
 	for i in TAIL_RATS:
 		var feet := lerpf(0.12, 1.08, (float(i) + rng.randf_range(-0.4, 0.4)) / float(TAIL_RATS - 1))
 		_rats.append([BAND + rng.randf_range(-0.12, 0.0), feet, lerpf(0.12, 0.24, feet) * rng.randf_range(0.85, 1.12), (i + 1) % 2, rng.randi() % 4, rng.randf_range(-0.06, 0.05)])
@@ -402,7 +408,7 @@ func draw_scurry(canvas: Control, k: float) -> void:
 		if ph == 0:
 			continue
 		var key := "eyes_half" if ph == 1 or ph == 8 else "eyes_open"
-		var size := 0.10 * h * float(e[2])
+		var size := 0.13 * h * float(e[2])
 		canvas.draw_texture_rect(_tex[key], Rect2(Vector2(x, float(e[1]) * h) - Vector2(0.5, 0.5) * size, Vector2(size, size)), false)
 	# The rats: those at an edge cut in full, those deep in the black dark.
 	for r: Array in _rats:
