@@ -18,7 +18,7 @@ Plaag is sold on Steam as App **5805230**, under the store name "Black Death". I
 | `tools/steam/version.txt` | `MAJOR.MINOR.PATCH` of the next release |
 | `export_presets.cfg` | The "Windows Desktop" preset beside the Web one |
 
-Everything a run makes lives below `builds/steam/` (ignored by git and the editor): `source/` (the commit's game files and their import cache), `content/` (the export SteamPipe uploads), `output/` (SteamPipe's cache and logs), `runs/<time>-<version>-<branch>/` (every log of one run) and `releases.log` (one line per run).
+Everything a run makes lives below `builds/steam/` (ignored by git and the editor): `source/` (the commit's game files and their import cache), `content/` (the latest export, which SteamPipe reads), `output/` (SteamPipe's cache and logs), `runs/<time>-<version>-<branch>/` (every log of one run), `releases/<version>-<branch>/` (an uploaded build) and `releases.log` (one line per run). Only the current and the last are kept: a run deletes all but the newest two run folders, and an upload moves `content/` into `releases/` and deletes all but the newest two releases there. Older builds stay on Steam's Builds page, which keeps every upload.
 
 steamcmd lives outside the repository, in `%LOCALAPPDATA%\Plaag\steamcmd` (`-SteamRoot` or `PLAAG_STEAMCMD_ROOT` moves it), so every checkout and worktree shares one login. The origin is public and the Steamworks SDK licence forbids passing its binaries on: never commit steamcmd, anything from the SDK, `config/config.vdf` or a password.
 

@@ -130,6 +130,13 @@ $isolated = Join-Path $steamBuilds 'appdata'
 foreach ($dir in @((Join-Path $repo 'builds'), $source, $output, $runDir, $isolated)) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
 $marker = Join-Path $repo 'builds/.gdignore'
 if (-not (Test-Path -LiteralPath $marker)) { [IO.File]::WriteAllText($marker, '') }
+# Only the current and the last of anything stay on disk: releases and run logs alike.
+function Limit-Folder([string]$Dir, [int]$Keep = 2) {
+    if (-not (Test-Path -LiteralPath $Dir)) { return }
+    Get-ChildItem -LiteralPath $Dir -Directory | Sort-Object CreationTimeUtc -Descending | Select-Object -Skip $Keep |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+}
+Limit-Folder (Join-Path $steamBuilds 'runs')
 
 # 1. A clean source: exactly the commit's game files, plus the reusable import cache.
 $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -322,6 +329,13 @@ if ($Preview) {
     return
 }
 Add-ReleaseLog "uploaded BuildID $buildId"
+# Keep what was uploaded beside the one before it; builds/steam/content is the next export's.
+$releases = Join-Path $steamBuilds 'releases'
+$kept = Join-Path $releases "$version-$Branch"
+[IO.Directory]::CreateDirectory($releases) | Out-Null
+if (Test-Path -LiteralPath $kept) { Remove-Item -LiteralPath $kept -Recurse -Force }
+Move-Item -LiteralPath $content -Destination $kept
+Limit-Folder $releases
 Write-Host "PASS upload: BuildID $buildId, $version, live on '$Branch'. $buildsPage"
 if ($Live) {
     Write-Host "To make it live for everyone: open $buildsPage, find BuildID $buildId and set it live on 'default'."
