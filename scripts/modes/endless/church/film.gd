@@ -2,9 +2,9 @@ extends RefCounted
 ## Opt-in probe film. Take the first readable exposure of each action, including
 ## modal pages whose clock keeps running while the Round clock is stopped.
 const STATES := {
-	"reliquary": ["procession", "doors", "blaze", "shut"],
-	"inquisitor": ["stalk", "cross", "cast", "haul", "broken-chain", "prayer", "reel"],
-	"bell": ["cart", "warning", "toll", "replacement"],
+	"reliquary": ["procession", "doors", "blaze", "shut", "great"],
+	"inquisitor": ["stalk", "cross", "cast", "haul", "broken-chain", "prayer", "reel", "great"],
+	"bell": ["cart", "warning", "toll", "replacement", "great"],
 	"archangel": ["descent", "hover", "sword-warning", "sword", "raise", "strike", "feathers", "recall", "wheel-warning", "wheel", "judgement-warning", "judgement", "opening", "halo-breaks", "death", "lull", "last-light"],
 }
 var seen := {}
@@ -41,6 +41,10 @@ func frame(probe: Node, game: Node) -> void:
 		var named: Array = foe.film_key()
 		action = String(named[0])
 		wait = float(named[1])
+	elif foe.get("great") != null and bool(foe.get("great").call("active")):
+		var charging: bool = bool(foe.get("great").call("charging"))
+		action = "great-charge" if charging else "great-strike"
+		wait = 1.1 if charging else 0.45
 	else:
 		action = STATES[kind][foe.state]
 		wait = 3.25 if action == "descent" else 1.85 if action == "rain" else 0.35

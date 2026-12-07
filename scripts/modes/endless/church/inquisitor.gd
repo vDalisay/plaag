@@ -20,8 +20,11 @@ const DRAG := 3.7               # metres a second
 const PYRE := 3.1
 const PYRE_AT := 3.4            # in front of him
 const LINKS := 3
+const LEAD_DAMAGE := 1.0        # usual cross strike hit on the Lead Rat
+const GREAT_HALF := 1.45        # half-width of each arm of the great cross
+const GREAT_BURN := 2.6         # seconds the great cross burns across the street
 
-enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL }
+enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL, GREAT }
 
 ## What his Infection may climb by, in a second.
 
@@ -56,6 +59,9 @@ var end := Vector3.ZERO         # where it ends
 var links: Array[Soul] = []
 var pyre: Light.Patch
 var lane: Light.Patch
+var _great_patch: Light.Patch
+var _great_at := Vector3.ZERO
+var _great_dir := Vector3.RIGHT
 var _burnt := -1.0
 var _fell := 0.0
 var _broken: Array = []         # links flying apart are bits; this is the slack left
@@ -72,6 +78,7 @@ func begin() -> void:
 		var s := add_soul("pike", 34.0, "cone", position + Vector3(dice.randf_range(-2, 2), 0, dice.randf_range(-2, 2)))
 		var a := TAU * k / (3 + pilgrimage) + 0.5
 		s.post = Vector3(cos(a), 0, sin(a)) * 3.0
+	init_great_blow(LEAD_DAMAGE)
 
 
 func step(delta: float) -> void:
@@ -95,7 +102,9 @@ func step(delta: float) -> void:
 				_strides += pace * delta
 			else:
 				him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
-			if left <= 0.0 and off.length() < 13.5:
+			if great != null and great.ready():
+				_begin_great()
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and off.length() < 13.5:
 				turns += 1
 				if turns % 3 == 0:
 					_aim_chain()
@@ -131,6 +140,8 @@ func step(delta: float) -> void:
 		PRAY:
 			if left <= 0.0 and him.infection.ward_left <= 0.0:
 				_reel(1.2)
+		GREAT:
+			_step_great(delta, face)
 	him.global_position = position
 	_escort(delta, face)
 	if thrown >= 0.0 and state != HAUL and state != CASTING:
@@ -181,7 +192,7 @@ func _step_crosses(delta: float) -> void:
 				c.quota = float(share(TAKES, 3))
 				c.patch.burn()
 				colony.knockback_rats_in_circle(c.at, 3.4, 8.0, false, 0.0)
-				c.quota -= sear(c.inside, ceili(c.quota * 0.6), 1.0)
+				c.quota -= sear(c.inside, ceili(c.quota * 0.6), LEAD_DAMAGE)
 				for k in 4:
 					church.bits.spear(c.at + Vector3(0, 0.4, 0), atan2(c.dir.z, c.dir.x) + PI * 0.5 * k, 6.0, 0.34)
 				shake(0.4)
@@ -203,7 +214,82 @@ func _cross_zones(c: Cross, when: float) -> void:
 			danger(c.at + d * r, HALF * 1.2, when)
 
 
+func _begin_great() -> void:
+	var vel: Vector3 = lead.velocity as Vector3
+	var center := Vector3(lead.global_position.x, 0.0, lead.global_position.z) + Vector3(vel.x, 0.0, vel.z).limit_length(4.0) * 0.35
+	if great == null or not great.begin_charge(center, GREAT_BURN):
+		return
+	state = GREAT
+	_great_at = great.origin
+	var turn := 0.0 if (great.casts % 2 == 1) else PI * 0.25
+	_great_dir = Vector3(cos(turn), 0.0, sin(turn))
+	_great_patch = light.open(Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF), 4)
+	_great_patch.warn(0.0)
+
+
+func _step_great(delta: float, face: float) -> void:
+	if great == null:
+		_end_great()
+		return
+	him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
+	var ev: String = great.advance(delta)
+	if ev == "aborted":
+		_end_great()
+		return
+	if ev == "strike":
+		if _great_patch:
+			_great_patch.burn()
+		great.sear_step(delta, great_contains)
+		bless(great_contains, 12.0, 14)
+		colony.knockback_rats_in_circle(_great_at, 3.4, 8.0, false, 0.0)
+		var base_a := atan2(_great_dir.z, _great_dir.x)
+		for k in 4:
+			church.bits.spear(_great_at + Vector3(0.0, 0.4, 0.0), base_a + PI * 0.5 * float(k), 12.0, 0.38)
+		return
+	if ev == "done":
+		_end_great()
+		return
+	if great.charging():
+		if _great_patch:
+			_great_patch.warn(great.charge_progress())
+		_great_cross_zones(maxf(0.05, great.charge_left()))
+	elif great.striking():
+		_great_cross_zones(-1.0)
+		if great.sear_step(delta, great_contains) > 0:
+			bless(great_contains, 8.0, 10)
+
+
+func _end_great() -> void:
+	if _great_patch:
+		_great_patch.close()
+		_great_patch = null
+	if great != null and great.active():
+		great.cancel()
+	if state == GREAT:
+		_reel(1.2)
+
+
+func _great_cross_zones(when: float) -> void:
+	var side := Vector3(-_great_dir.z, 0.0, _great_dir.x)
+	danger(_great_at, GREAT_HALF * 1.2, when)
+	for d: Vector3 in [_great_dir, -_great_dir, side, -side]:
+		for r: float in [3.0, 6.5, 11.0, 16.5, 23.0]:
+			danger(_great_at + d * r, GREAT_HALF * 1.2, when)
+
+
+func great_contains(p: Vector3) -> bool:
+	if great == null or not great.active():
+		return false
+	var x := p.x - _great_at.x
+	var z := p.z - _great_at.z
+	var u := absf(x * _great_dir.x + z * _great_dir.z)
+	var v := absf(z * _great_dir.x - x * _great_dir.z)
+	return (u <= great.reach and v <= GREAT_HALF) or (v <= great.reach and u <= GREAT_HALF)
+
+
 func burns(p: Vector3) -> bool:
+	if state == GREAT and great != null and great.striking() and great_contains(p):
+		return true
 	for c in crosses:
 		if c.inside(p):
 			return true
@@ -371,6 +457,17 @@ func _escort(delta: float, face: float) -> void:
 
 
 func bait() -> Vector3:
+	if state == GREAT and great != null and great.active():
+		var side := Vector3(-_great_dir.z, 0.0, _great_dir.x)
+		var best := _great_at + (_great_dir + side).normalized() * 5.5
+		var distance := INF
+		for diag: Vector3 in [_great_dir + side, _great_dir - side, -_great_dir + side, -_great_dir - side]:
+			var cand := _great_at + diag.normalized() * 5.5
+			var far := cand.distance_squared_to(lead.global_position)
+			if far < distance and not colony.nav.is_blocked_xy(cand.x, cand.z):
+				best = cand
+				distance = far
+		return best
 	if state == HAUL:
 		return lead.global_position + to_lead().normalized() * 6.0
 	if state == CASTING or state == STALK and turns % 3 == 2:
@@ -390,7 +487,10 @@ func bait() -> Vector3:
 
 
 func hush() -> void:
-	shrug.cancel()
+	super.hush()
+	if _great_patch:
+		_great_patch.close()
+		_great_patch = null
 	for c in crosses:
 		c.patch.close()
 	crosses.clear()
@@ -444,6 +544,13 @@ func draw() -> void:
 			pose = "inq_strike" if left > 1.2 else "inq_stagger1" if left > 0.35 else "inq_stand"
 		PRAY:
 			pose = "inq_pray%d" % frame(clock, 2.0, 2)
+		GREAT:
+			if great != null and great.charging():
+				pose = "inq_raise0" if great.charge_progress() < 0.2 else "inq_raise1"
+			elif great != null and great.striking():
+				pose = "inq_strike" if great.elapsed < 0.55 else "inq_pray%d" % frame(clock, 2.0, 2)
+			else:
+				pose = "inq_raise1"
 	if bearing() != "":
 		pose = "inq_%s%d" % [bearing(), frame(clock, 2.0, 2)]
 	if over:

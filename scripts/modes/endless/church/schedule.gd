@@ -135,6 +135,9 @@ func holds_page() -> bool:
 	# A hand earned during a tell or its opening is dealt between attacks.
 	for kind: String in active:
 		var foe: Node = active[kind]
+		var enc := foe as Encounter
+		if enc != null and enc.great != null and enc.great.active():
+			return true
 		match kind:
 			"bell":
 				if foe.state in [foe.WINDING, foe.HANGING]:
@@ -162,6 +165,8 @@ func holds_page() -> bool:
 ## scripted plays out whole.
 func _held(kind: String, e: Encounter) -> bool:
 	if not Hourglass.church_held() or kind in ["archangel", "reliquary_end", "bell_end"] or e.over or e.raid.active or e.raid.exhausted > 0.0:
+		return false
+	if e.great != null and e.great.active():
 		return false
 	var foe: Node = e
 	match kind:

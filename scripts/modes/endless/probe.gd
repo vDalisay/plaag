@@ -374,6 +374,7 @@ func _ready() -> void:
 		if a.begins_with("--bite-film="):
 			bite_film = int(a.trim_prefix("--bite-film="))
 		# Dev: --church-rats=<n> is what the Colony is made up to all along.
+		# Dev: --church-great casts each street Church foe's screen-wide blow 3 s after arrival (church/great_blow.gd).
 		if a.begins_with("--church-start="):
 			church_start = int(a.trim_prefix("--church-start="))
 		if a.begins_with("--church-rats="):
