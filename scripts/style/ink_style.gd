@@ -28,6 +28,9 @@ func _ready() -> void:
 	# The Archangel's seal (church/archangel.gd): lantern's pool narrows to its ring.
 	# x, z the middle on the ground, then the radius, then how far it has closed, 0..1.
 	RenderingServer.global_shader_parameter_add("endless_ring", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+	# Gorging (gorge_mouth.gd): how far the night has closed on the meal, 0..1, and the
+	# drawing its torn edge is in.
+	RenderingServer.global_shader_parameter_add("endless_gorge", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
 	Look.from_args()
 	Settings.changed.connect(_wind_settings)
 	_wind_settings()
