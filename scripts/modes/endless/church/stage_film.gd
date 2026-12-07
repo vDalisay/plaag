@@ -218,19 +218,22 @@ func _angel(church: Node, cam: Camera3D) -> void:
 	var down := _row == "angel2"
 	var key := "kneel0" if down else "right"
 	var shoulder := Vector2(0.62, 3.4 if down else 5.4)
-	var wide: Array = Wings.WIDE["low" if down else "high"]
-	var upper: Array = Wings.UPPER["slack" if down else "open"]
-	var lower: Array = Wings.LOWER["slack" if down else "open"]
+	# Kneeling, as the game holds it (archangel.gd _open()).
+	var wide: Array = Wings.WIDE["fallen" if down else "high"]
+	var wide_left: Array = Wings.WIDE["fallen_l" if down else "high"]
+	var upper: Array = Wings.UPPER["fallen" if down else "open"]
+	var lower: Array = Wings.LOWER["fallen" if down else "open"]
 	var eye := func(all: Array, z: float) -> void:
 		for e: Array in all:
 			plane.place("eye0" if down else "eye1", Transform3D(Basis(Vector3.BACK, e[2]) * Basis.from_scale(Vector3(e[1], e[1], 1)), Vector3(e[0].x, e[0].y, z)))
 			if not down:
 				plane.place("iris", Transform3D(Basis.from_scale(Vector3(e[1] * 0.4, e[1] * 0.4, 1)), Vector3(e[0].x - 0.2 * e[1], e[0].y - 0.1, z + 0.12)))
 	for f: float in [-1.0, 1.0]:
-		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 3, 0.0, 3 + int(f))
+		var arm: Array = wide if f > 0.0 else wide_left
+		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, arm, -2.5, 3, 0.0, 3 + int(f))
 		Wings.mass(plane, shoulder + Vector2(-0.1, 0.4), f, 6.4, upper, -1.95, 3, 0.0, 11 + int(f), true)
 		Wings.mass(plane, Vector2(0.45, shoulder.y - 2.0), f, 5.6, lower, -1.95, 3, 0.0, 21 + int(f), true)
-		eye.call(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 3, 3 + int(f)), -2.0)
+		eye.call(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, arm, 3, 3 + int(f)), -2.0)
 	var head: Vector3 = Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
 	if down:
 		plane.place("maw0", Transform3D(Basis.from_scale(Vector3(1.35, 1.35, 1)), Seraph.head_at(key) + Vector3(0, -1.55, -0.3)))

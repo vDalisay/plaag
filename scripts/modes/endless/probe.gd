@@ -964,7 +964,8 @@ func _process(delta: float) -> void:
 		var to: Vector3 = (foe.raid.bait() if foe.raid.active else foe.bait()) - p
 		to.y = 0.0
 		dir = to.normalized() if to.length() > 0.7 else Vector3.ZERO
-		nearby = to.length() < 7.0
+		# While it leads its Colony out of something told it holds back the surge.
+		nearby = to.length() < 7.0 and not ("dodging" in foe and foe.dodging)
 	if church_bot and game.church.active.is_empty() and not game.church.going.is_empty() and game.church.going[-1].clock < 7.5:
 		dir = Vector3.ZERO
 		nearby = false
