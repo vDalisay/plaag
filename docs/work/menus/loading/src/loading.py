@@ -116,7 +116,7 @@ POSES = [
          tail=[(-16, 50), (-38, 60), (-62, 66), (-88, 68), (-110, 64)], head=dict(open_=4.0, nod=5.0, tongue='tongue_flat'), tilt=14.0),
     # 2 gather: the back bowed high, all four feet bunched under it, the hind ahead of the fore
     dict(stretch=0.88, arch=0.7, lift=-3.0, pitch=-3.0,
-         hind=[(46, 82), (31, 98), (55, 110)], far_hind=[(41, 84), (26, 101), (48, 114)],
+         hind=[(52, 80), (40, 90), (62, 100)], far_hind=[(47, 82), (35, 94), (55, 106)],
          fore=[(88, 86), (88, 103), (75, 114)], far_fore=[(92, 84), (95, 100), (84, 111)],
          tail=[(-14, 38), (-36, 40), (-58, 50), (-80, 62), (-100, 70)], head=dict(open_=12.0, nod=-2.0, tongue='tongue_flat'), tilt=2.0),
     # 3 push: the hind legs driving back off the line, the forepaws folded up to the chest
