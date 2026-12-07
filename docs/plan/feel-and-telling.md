@@ -49,6 +49,10 @@ Plan of 2026-12-07. It follows docs/plan/contrast-and-pressure.md and replaces n
     - Words come on three or four beats only, and never say what the picture already shows.
 17. **The title's Rat King moves better.** Its animation is redone with the new figure.
 
+### After the Telling was merged
+18. **The Telling is cut like the cards.** The user turned down the merged pass's textured look ("it doesnt fit the style we have right now in game"). It is redrawn like the hand's Perk art, improved: big flat bone-white and black shapes, a few placed gouges, no texture filling grounds, skies or robes. The story, camera, beats and milestones stay.
+19. **The end is more horrifying and over the top.** The death and the Results stay as built, but go further. The Lead Rat is torn apart. The scurry is huge and hungry, picks his body to bone and fights over the stone. The dark it leaves fills with eyes. The Results sit on a plate of the aftermath. All of it is in the cards' cut, with no glows or effects.
+
 ## Order and lanes
 Lane rules are as in docs/plan/contrast-and-pressure.md: one Opus lane at a time, and up to two Neon lanes, which code with art that already exists.
 
@@ -61,4 +65,6 @@ Lane rules are as in docs/plan/contrast-and-pressure.md: one Opus lane at a time
 | 5 | Death and results (13, 14) | Opus | |
 | 6 | The Telling and the title rat (15-17) | Opus | |
 | 7 | Lesser gnaws (11) | Opus | |
-| 8 | Art debt | Opus | Nest icons, the Lock mark, the Nest ground, the sealed bosses' art, the Evolutions' fixes. |
+| 8 | The Telling cut like the cards (18) | Opus `recut` | After lesser gnaws. Also adds a section on scenes to the woodcut-art skill. |
+| 9 | A more horrifying end (19) | Opus `dread` | After the recut. |
+| 10 | Art debt | Opus | Nest icons, the Lock mark, the Nest ground, the sealed bosses' art, the Evolutions' fixes. |
