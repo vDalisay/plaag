@@ -14,6 +14,8 @@ const GNAW_SWARM_SCRIPT := preload("res://scripts/ui/menus/gnaw_swarm.gd")
 # The titles alone: ward.gd pulls in scripts that name autoloads.
 const BOSS_TITLES := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const NEST_SCRIPT := preload("res://scripts/modes/endless/nest_upgrades.gd")
+const NEST_CUTS := preload("res://scripts/ui/nest/nest_cuts.gd")
 
 var failures := 0
 var checks := 0
@@ -28,6 +30,7 @@ func _run() -> void:
 	await check_main_scene_boots()
 	await check_palette()
 	await check_ui_bits()
+	check_nest()
 	print("CHECKS_QUICK checks=%d failures=%d elapsed_ms=%d" % [checks, failures, Time.get_ticks_msec() - started])
 	quit(failures)
 
@@ -364,6 +367,68 @@ func check_ui_bits() -> void:
 		["reliquary", "The Reliquary"], ["inquisitor", "The Inquisitor"], ["bell", "The Bell of Saint Roch"], ["archangel", "The Archangel"],
 	]:
 		check(BOSS_TITLES.of(null, String(pair[0])) == String(pair[1]), "boss title resolves %s" % pair[0])
+
+
+func check_nest() -> void:
+	const NEW_IDS: Array[String] = [
+		"wide_hand", "lock", "lean", "start_rats", "first_hand",
+		"rage_start", "rage_fill", "rage_burn", "running_feed", "fetch", "rage_auto",
+	]
+	const EXPECTED_FIRST := {
+		"wide_hand": 600, "lock": 800, "lean": 500, "start_rats": 240, "first_hand": 320,
+		"rage_start": 320, "rage_fill": 400, "rage_burn": 500,
+		"running_feed": 400, "fetch": 350, "rage_auto": 600,
+	}
+	check(NEST_SCRIPT.UPGRADES.size() == 29, "Nest holds 29 upgrades (18 original + 11 conveniences)")
+	check(NEST_SCRIPT.ranks_total() == 77, "Nest holds 77 ranks total (%d)" % NEST_SCRIPT.ranks_total())
+	check(NEST_SCRIPT.cost_total() == 57799250, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
+	check(NEST_CUTS.NODES.size() == NEST_SCRIPT.UPGRADES.size() and NEST_CUTS.PATHS.size() == NEST_SCRIPT.UPGRADES.size(),
+		"Nest cuts define a node and tunnel for every upgrade")
+	var tree_ok := true
+	var curve_ok := true
+	for id: String in NEST_SCRIPT.UPGRADES:
+		var spec: Array = NEST_SCRIPT.UPGRADES[id]
+		var top: int = (spec[3] as Array).size()
+		var parent: String = str(NEST_SCRIPT.PARENTS.get(id, "__missing__"))
+		tree_ok = tree_ok and NEST_SCRIPT.CHAMBERS.has(spec[0]) and str(spec[1]) != "" and str(spec[2]) != "" and top >= 1
+		tree_ok = tree_ok and NEST_SCRIPT.PRICE.has(id) and (id == "recovery" or float(NEST_SCRIPT.STEP.get(id, 0.0)) > 0.0)
+		tree_ok = tree_ok and (parent == "" or NEST_SCRIPT.UPGRADES.has(parent))
+		tree_ok = tree_ok and NEST_CUTS.NODES.has(id) and NEST_CUTS.PATHS.has(id) and str(NEST_CUTS.NODES[id][2]) == parent
+		var path: Array = NEST_CUTS.PATHS[id]
+		var node: Array = NEST_CUTS.NODES[id]
+		var from_pt: Vector2 = NEST_CUTS.HUB if parent == "" else Vector2(float(NEST_CUTS.NODES[parent][0]), float(NEST_CUTS.NODES[parent][1]))
+		var to_pt := Vector2(float(node[0]), float(node[1]))
+		tree_ok = tree_ok and path.size() >= 4 and path.size() % 2 == 0
+		tree_ok = tree_ok and Vector2(float(path[0]), float(path[1])).is_equal_approx(from_pt)
+		tree_ok = tree_ok and Vector2(float(path[path.size() - 2]), float(path[path.size() - 1])).is_equal_approx(to_pt)
+		# No cycles in PARENTS.
+		var cur := parent
+		var hops := 0
+		while cur != "" and hops < 12:
+			cur = str(NEST_SCRIPT.PARENTS.get(cur, ""))
+			hops += 1
+		tree_ok = tree_ok and cur == ""
+		# Strictly rising prices across multi-rank upgrades.
+		var prev := 0
+		for r in top:
+			var p: int = NEST_SCRIPT.price(id, r)
+			curve_ok = curve_ok and p > prev
+			prev = p
+	check(tree_ok, "Every Nest upgrade has a valid chamber, step, acyclic parent, node and tunnel")
+	check(curve_ok, "Every Nest upgrade's prices rise cleanly across its ranks")
+	var conv_prices_ok := true
+	for id in NEW_IDS:
+		conv_prices_ok = conv_prices_ok and NEST_SCRIPT.UPGRADES.has(id) and NEST_SCRIPT.price(id, 0) == int(EXPECTED_FIRST[id])
+		conv_prices_ok = conv_prices_ok and NEST_SCRIPT.price(id, 0) <= 800
+		conv_prices_ok = conv_prices_ok and NEST_SCRIPT.rank(id) == 0 and is_equal_approx(NEST_SCRIPT.boost(id), 0.0)
+	check(conv_prices_ok and NEST_SCRIPT.chosen_lean() == "", "All 11 conveniences have cheap first ranks and are neutral at rank 0")
+	# Probe flag parsing for new ids and --nest-lean=.
+	NEST_SCRIPT.probe_ranks(PackedStringArray(["--nest=wide_hand:1,lock:1,lean:2,fetch:2", "--nest-lean=Carrion"]))
+	check(NEST_SCRIPT.rank("wide_hand") == 1 and NEST_SCRIPT.rank("lock") == 1 and NEST_SCRIPT.rank("lean") == 2
+		and is_equal_approx(NEST_SCRIPT.boost("lean"), 0.5) and is_equal_approx(NEST_SCRIPT.boost("fetch"), 16.0)
+		and NEST_SCRIPT.chosen_lean() == "Carrion", "probe_ranks parses convenience ranks and --nest-lean=")
+	NEST_SCRIPT.probe_ranks(PackedStringArray())
+	check(NEST_SCRIPT.ranks_bought() == 0 and NEST_SCRIPT.chosen_lean() == "", "empty probe_ranks clears forced ranks and lean")
 
 
 func check(condition: bool, label: String) -> void:

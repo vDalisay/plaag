@@ -9,6 +9,7 @@ class_name Scrap
 extends Node3D
 
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
 ## kind -> {pestilence, bones}
 const VALUES := {
@@ -64,9 +65,11 @@ func _process(delta: float) -> void:
 	if d <= TAKE_DIST:
 		_take()
 		return
-	if not _drifting and d <= pickup_radius:
+	var extra_pull := Nest.boost("fetch")
+	var reach := pickup_radius + extra_pull
+	if not _drifting and d <= reach:
 		_drifting = true
-		_speed = DRIFT_SPEED
+		_speed = maxf(DRIFT_SPEED, 7.0) if extra_pull > 0.0 else DRIFT_SPEED
 	if _drifting:
 		_speed += DRIFT_ACCEL * delta
 		global_position += to / d * minf(_speed * delta, d)

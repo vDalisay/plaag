@@ -36,6 +36,11 @@ const DEATH_SPACING := 6.0
 const STREET_ODDS := 6
 ## Walked over within this (m), from the Lead Rat's middle.
 const TAKE := 1.15
+## Gather (Nest): pull speed (m/s), acceleration, cap, and settle time before flying.
+const PULL_SPEED := 7.0
+const PULL_ACCEL := 26.0
+const PULL_MAX := 24.0
+const PULL_SETTLE := 0.25
 ## Metres the drawings are brought towards the page (ink_titan `lift`): over the
 ## rats milling on them in the open, over the house between them and the page.
 const OVER_RATS := 1.5
@@ -79,6 +84,9 @@ class Find extends RefCounted:
 	## whether that has been looked at yet.
 	var over := false
 	var looked := false
+	## Gather (Nest): flying towards the Lead Rat.
+	var pulling := false
+	var speed := 0.0
 
 
 ## The flash going up where a Find was taken.
@@ -270,7 +278,7 @@ func _street(cell: Vector2i, chunk: Node3D) -> void:
 
 func _street_gone(cell: Vector2i, _chunk: Node3D) -> void:
 	for i in range(_finds.size() - 1, -1, -1):
-		if _finds[i].cell == cell:
+		if _finds[i].cell == cell and not _finds[i].pulling:
 			_finds.remove_at(i)
 
 
@@ -286,13 +294,32 @@ func _physics_process(delta: float) -> void:
 	candle_left = maxf(0.0, candle_left - delta)
 	var can_take := is_instance_valid(lead) and not lead.is_dead and not lead.is_hidden
 	var at := lead.global_position if can_take else Vector3.INF
+	var pull_reach := Nest.boost("fetch")
 	var got: Array[Find] = []
 	for i in range(_finds.size() - 1, -1, -1):
 		var f := _finds[i]
 		f.age += delta
-		if can_take and Vector2(at.x - f.pos.x, at.z - f.pos.z).length_squared() <= TAKE * TAKE:
-			_finds.remove_at(i)
-			got.append(f)
+		if can_take:
+			var delta_xz := Vector2(at.x - f.pos.x, at.z - f.pos.z)
+			var d2 := delta_xz.length_squared()
+			if pull_reach > 0.0 and not f.pulling and f.age >= PULL_SETTLE and d2 <= pull_reach * pull_reach:
+				f.pulling = true
+				f.speed = PULL_SPEED
+			if f.pulling and d2 > 0.0001:
+				f.speed = minf(PULL_MAX, f.speed + PULL_ACCEL * delta)
+				var d := sqrt(d2)
+				var step := minf(f.speed * delta, d)
+				var dir := delta_xz / d
+				f.pos.x += dir.x * step
+				f.pos.z += dir.y * step
+				d -= step
+				d2 = d * d
+			if d2 <= TAKE * TAKE:
+				_finds.remove_at(i)
+				got.append(f)
+		elif f.pulling:
+			f.pulling = false
+			f.speed = 0.0
 	# What a Find does can kill, and a death can drop another: take them after.
 	for f in got:
 		_take(f)

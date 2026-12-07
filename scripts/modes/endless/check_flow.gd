@@ -498,6 +498,202 @@ func check_clock() -> void:
 	await get_tree().process_frame
 
 
+## Decision 12 (Nest conveniences): proves every new upgrade's effect at rank 1
+## and confirms rank 0 changes nothing. Restores scene state before returning.
+func check_conveniences() -> void:
+	const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+	const Lean := preload("res://scripts/modes/endless/lean.gd")
+	var lead: Node3D = scene._rat
+	var picker: Control = scene.picker
+	var rage: Node = scene.rage
+	var was_god: bool = lead.god_mode
+	var was_forced: Dictionary = Nest.forced.duplicate()
+	var was_lean: String = Nest.forced_lean
+	var was_locked: String = scene.locked_perk
+	var was_offer: String = scene.current_offer
+	var was_picks: int = scene.hand_picks
+	var was_next_hand: float = scene.next_hand
+	var was_start_adults: int = scene._colony.start_adults
+	var was_touch: bool = lead.feed_on_touch
+	var was_rage_level: float = rage.level
+	var was_rage_active: bool = rage.active
+	var was_rage_fired: int = rage.fired
+	var was_rage_pending: float = rage.pending
+	var was_grace: float = scene.finds.grace
+	var had_choice: bool = scene.effects.totals.has("choice")
+	var saved_choice: Variant = scene.effects.totals.get("choice", 0.0)
+	lead.god_mode = true
+	while picker.visible or get_tree().paused:
+		if picker.visible:
+			picker.select("")
+		await wait_seconds(0.2)
+	Nest.forced = {}
+	Nest.forced_lean = ""
+	# Rank-0 baseline: none of the 11 conveniences changes anything when unbought.
+	var conv_ids: Array[String] = [
+		"wide_hand", "lock", "lean", "start_rats", "first_hand",
+		"rage_start", "rage_fill", "rage_burn", "running_feed", "fetch", "rage_auto",
+	]
+	var all_zero := Nest.chosen_lean() == ""
+	for id in conv_ids:
+		all_zero = all_zero and Nest.rank(id) == 0 and is_equal_approx(Nest.boost(id), 0.0)
+	check(all_zero, "Nest conveniences: rank 0 leaves every boost at zero")
+	# Wide Hand: rank 0 deals 3 ordinary Perks, rank 1 deals 4.
+	scene.effects.totals.erase("choice")
+	scene.hand_picks = 1
+	scene.current_offer = "Blight 10"
+	var h0: Array = scene.deal()
+	Nest.forced = {"wide_hand": 1}
+	var h1: Array = scene.deal()
+	if had_choice:
+		scene.effects.totals["choice"] = saved_choice
+	check(h0.size() == 3 and h1.size() == 4, "Nest Wide Hand: rank 0 deals 3, rank 1 deals 4 (%d -> %d)" % [h0.size(), h1.size()])
+	# Lock: hidden at rank 0; at rank 1 holds a Blight Perk into the next hand, hidden on Landmark hands.
+	Nest.forced = {}
+	scene.locked_perk = ""
+	scene.current_offer = "Blight 10"
+	scene._offer()
+	var lock_hidden_r0: bool = not picker.can_lock and not picker.lock_btn.visible
+	picker.select("")
+	await wait_seconds(0.4)
+	Nest.forced = {"lock": 1}
+	scene.current_offer = "Blight 10"
+	scene._offer()
+	var lock_shown_r1: bool = picker.can_lock and picker.lock_btn.visible and picker.offers.size() >= 2
+	var held_id := ""
+	var held_kept := false
+	var held_dealt := false
+	if lock_shown_r1:
+		held_id = picker.offers[0].id
+		var other_id: String = picker.offers[1].id
+		picker._ask_lock()
+		picker.select(held_id)
+		var stayed_open: bool = picker.visible and scene.locked_perk == held_id and picker.locked_id == held_id
+		picker.select(other_id)
+		await wait_seconds(0.4)
+		held_kept = stayed_open and scene.locked_perk == held_id
+		scene.current_offer = "Blight 11"
+		var next_cards: Array = scene.deal()
+		held_dealt = next_cards.any(func(p): return p.id == held_id)
+	else:
+		picker.select("")
+		await wait_seconds(0.4)
+	scene.current_offer = "Landmark"
+	scene._offer()
+	var lock_hidden_rare: bool = not picker.can_lock and not picker.lock_btn.visible
+	picker.select("")
+	await wait_seconds(0.4)
+	scene.locked_perk = ""
+	check(lock_hidden_r0 and lock_shown_r1 and held_kept and held_dealt and lock_hidden_rare,
+		"Nest Lock: hidden at rank 0 and rare hands, holds chosen Perk into the next Blight hand")
+	# Starting Lean: rank 0 rolls untouched; rank 1 pulls the chosen Archetype into liked[0] with higher weight.
+	Nest.forced = {}
+	Nest.forced_lean = ""
+	var lean0 := Lean.new()
+	lean0.roll(scene.perks, 43)
+	var lean0_b := Lean.new()
+	lean0_b.roll(scene.perks, 43)
+	var pick_fam: String = lean0.spared if lean0.spared != "" else lean0.families[-1]
+	Nest.forced = {"lean": 1}
+	Nest.forced_lean = pick_fam
+	var lean1 := Lean.new()
+	lean1.roll(scene.perks, 43)
+	check(lean0.liked == lean0_b.liked and Nest.chosen_lean() == pick_fam and lean1.liked.size() >= 1
+		and lean1.liked[0] == pick_fam and lean1.spared != pick_fam and lean1.of(pick_fam) > lean0.of(pick_fam),
+		"Nest Starting Lean: rank 0 deterministic, rank 1 favours %s (%.2f -> %.2f)" % [pick_fam, lean0.of(pick_fam), lean1.of(pick_fam)])
+	# Rage upgrades: Starting Rage, Quick Rage, Long Rage, Auto-Rage.
+	Nest.forced = {}
+	Nest.forced_lean = ""
+	var base_start: float = rage.start_fill()
+	var base_fill: float = rage.fill_mult()
+	var base_burn: float = rage.burn_mult()
+	var base_auto: bool = rage.auto_fire_enabled()
+	Nest.forced = {"rage_start": 1, "rage_fill": 1, "rage_burn": 1}
+	check(is_equal_approx(base_start, float(rage.tuning.get("start_fill"))) and is_equal_approx(rage.start_fill(), base_start + 0.25),
+		"Nest Starting Rage: rank 0 %.2f, rank 1 %.2f" % [base_start, rage.start_fill()])
+	check(is_equal_approx(base_fill, float(rage.tuning.get("fill_mult"))) and is_equal_approx(rage.fill_mult(), base_fill * 1.15),
+		"Nest Quick Rage: rank 0 %.2f, rank 1 %.2f" % [base_fill, rage.fill_mult()])
+	check(is_equal_approx(base_burn, float(rage.tuning.get("burn_mult"))) and is_equal_approx(rage.burn_mult(), base_burn * 0.88),
+		"Nest Long Rage: rank 0 %.2f, rank 1 %.2f" % [base_burn, rage.burn_mult()])
+	if rage.active:
+		rage._end()
+	Nest.forced = {}
+	rage.level = 1.0
+	rage.pending = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var no_auto_r0: bool = not base_auto and not rage.active
+	Nest.forced = {"rage_auto": 1}
+	rage.level = 1.0
+	rage.pending = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fired_auto_r1: bool = rage.auto_fire_enabled() and rage.active
+	if rage.active:
+		rage._end()
+	check(no_auto_r0 and fired_auto_r1, "Nest Auto-Rage: silent at rank 0, fires itself when full at rank 1")
+	# Head start (Starting Brood, Early Hand) and Running Feed.
+	Nest.forced = {}
+	scene._colony.start_adults = 0
+	scene.next_hand = scene.FIRST_HAND
+	lead.feed_on_touch = false
+	scene.effects.apply_nest_start()
+	var start_r0_ok: bool = scene._colony.start_adults == 0 and is_equal_approx(scene.next_hand, scene.FIRST_HAND) and not lead.feed_on_touch
+	Nest.forced = {"start_rats": 1, "first_hand": 1, "running_feed": 1}
+	scene.effects.apply_nest_start()
+	var start_r1_ok: bool = scene._colony.start_adults == 2 and is_equal_approx(scene.next_hand, scene.FIRST_HAND - 10.0) and lead.feed_on_touch
+	check(start_r0_ok and start_r1_ok,
+		"Nest Head start & Running Feed: rank 0 neutral, rank 1 adds 2 Adults, -10 s first hand, and Running Feed")
+	# Gather: Bones and Finds stay put 5 m away at rank 0, fly to the Lead Rat at rank 1.
+	Nest.forced = {}
+	scene.finds.grace = 0.0
+	lead.velocity = Vector3.ZERO
+	var spot := lead.global_position + Vector3(5.0, 0.0, 0.0)
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var cand := lead.global_position + Vector3(cos(a) * 5.0, 0.0, sin(a) * 5.0)
+		if scene._colony.nav == null or not scene._colony.nav.is_blocked_xy(cand.x, cand.z):
+			spot = cand
+			break
+	var test_find = scene.finds.drop("rind", spot, "check", true)
+	var test_bone := Scrap.new()
+	test_bone.kind = &"bone"
+	test_bone.pickup_radius = 1.6
+	test_bone.position = spot
+	scene.add_child(test_bone)
+	await wait_seconds(0.4)
+	var idle_r0: bool = test_find != null and scene.finds.all().has(test_find) and not test_find.pulling \
+		and is_instance_valid(test_bone) and not test_bone._drifting and not test_bone._taken
+	Nest.forced = {"fetch": 1}
+	var fetch_wait := 0.0
+	while fetch_wait < 1.8 and ((test_find != null and scene.finds.all().has(test_find)) or (is_instance_valid(test_bone) and not test_bone._taken)):
+		await wait_seconds(0.1)
+		fetch_wait += 0.1
+	var fetched_r1: bool = (test_find == null or not scene.finds.all().has(test_find)) and (not is_instance_valid(test_bone) or test_bone._taken)
+	if is_instance_valid(test_bone):
+		test_bone.queue_free()
+	if test_find != null and scene.finds.all().has(test_find):
+		scene.finds.all().erase(test_find)
+	check(idle_r0 and fetched_r1, "Nest Gather: Bones and Finds stay put at rank 0, fly to the Lead Rat at rank 1")
+	# Restore live scene state cleanly for the checks that follow.
+	Nest.forced = was_forced
+	Nest.forced_lean = was_lean
+	scene.locked_perk = was_locked
+	scene.current_offer = was_offer
+	scene.hand_picks = was_picks
+	scene.next_hand = was_next_hand
+	scene._colony.start_adults = was_start_adults
+	lead.feed_on_touch = was_touch
+	if rage.active and not was_rage_active:
+		rage._end()
+	rage.level = was_rage_level
+	rage.pending = was_rage_pending
+	rage.fired = was_rage_fired
+	scene.finds.grace = was_grace
+	lead.god_mode = was_god
+	await get_tree().process_frame
+
+
 ## The Breeds (breeds.gd, docs/adr/0009): a Breed's Perk shifts births its way,
 ## the sim rolls births to the shares, a Sewer Brute takes several blows, and each
 ## Breed does its one thing in the street.
@@ -975,6 +1171,7 @@ func exercise() -> void:
 	await check_rage()
 	await check_clock()
 	await check_archangel()
+	await check_conveniences()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
