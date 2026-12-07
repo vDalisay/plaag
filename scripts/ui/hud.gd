@@ -403,12 +403,20 @@ func _on_round_ended(reason: String) -> void:
 		"district_title": _round_title(NONE),
 	}
 	var scene := get_tree().current_scene
+	var plates: Node = scene.get("plates") if scene != null else null
+	# The plates hear of the death from the same signal (plates.gd death()).
+	var dying := plates != null and reason == "lead_rat_died"
 	if scene and scene.has_method("configure_results"):
-		# Endless prints the Lead Rat's death over the street first.
-		if scene.get("plates") != null:
-			await scene.plates.done()
+		# Endless prints the Lead Rat's death over the street first: the Results
+		# open under the scurry once it covers the street, and tally once it has
+		# run off them (reduced motion: they cut in as the crown lies).
+		if dying:
+			await plates.covered()
 		scene.call("configure_results", d.result, info)
-	_results.open(d.result, info)
+	_results.open(d.result, info, dying)
+	if dying:
+		await plates.done()
+		_results.release()
 
 
 ## A mark only this mode draws; it leaves with the rest when the Round ends.

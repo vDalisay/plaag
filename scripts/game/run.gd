@@ -1,6 +1,7 @@
 ## The Run (autoload `Run`): everything that lasts between Endless runs. Holds
 ## the wallet (Pestilence, Bones), the Nest's ranks and the Church's tally
-## (mode_progress) and how many runs were played; gives the Colony's base stats
+## (mode_progress), the Results' personal bests (bests, record_bests()) and how
+## many runs were played; gives the Colony's base stats
 ## (stat()) and saves to a ConfigFile after every change.
 ## Command-line user args (after `--`): --fresh wipes the save on boot, --dev
 ## turns on developer shortcuts (dev_mode: the HUD's R restart; Hide, Raid,
@@ -63,6 +64,12 @@ const DEV_UNLOCKS := ["unlock_hide", "unlock_raid", "unlock_fleas", "unlock_cont
 ## Lasting progress between runs: the Nest's ranks by upgrade id, and the
 ## Church's tally (archangels_beaten, last_won_run). Saved as [mode] progress.
 var mode_progress := {}
+## The Results' bests, across runs: time (whole seconds survived), toll (the Death
+## Toll), colony (the most the Colony held) and bones (banked). A key
+## not yet set has no best. Saved as [run] bests, apart from mode_progress, whose
+## keys the Nest reads as its ranks.
+var bests := {}
+const BEST_KEYS := ["time", "toll", "colony", "bones"]
 var config: ModeConfig = preload("res://data/endless/config.tres")
 
 var pestilence := 0             # wallet
@@ -120,6 +127,29 @@ func round_seed() -> int:
 	return absi(hash(rounds_played)) % 1000003
 
 
+## Keeps the run's numbers ({time, toll, colony, bones}) as bests where they beat
+## the ones kept, saves, and returns the keys whose kept best was beaten. The first
+## number kept for a key is its best quietly: nothing was beaten. A key the run
+## lacks is left alone.
+func record_bests(values: Dictionary) -> Array:
+	var beaten := []
+	var changed := false
+	for key: String in BEST_KEYS:
+		if not values.has(key):
+			continue
+		var v := int(values[key])
+		if not bests.has(key):
+			bests[key] = v
+			changed = true
+		elif v > int(bests[key]):
+			bests[key] = v
+			beaten.append(key)
+			changed = true
+	if changed:
+		save_run()
+	return beaten
+
+
 func start_round() -> void:
 	go(config.round_scene)
 
@@ -159,6 +189,7 @@ func save_run() -> void:
 	cfg.set_value("run", "pestilence", pestilence)
 	cfg.set_value("run", "bones", bones)
 	cfg.set_value("run", "rounds_played", rounds_played)
+	cfg.set_value("run", "bests", bests)
 	cfg.set_value("mode", "progress", mode_progress)
 	var err := cfg.save(save_path)
 	if err != OK:
@@ -183,6 +214,11 @@ func load_run() -> void:
 	pestilence = maxi(0, int(cfg.get_value("run", "pestilence", 0)))
 	bones = maxi(0, int(cfg.get_value("run", "bones", 0)))
 	rounds_played = maxi(0, int(cfg.get_value("run", "rounds_played", 0)))
+	var kept: Variant = cfg.get_value("run", "bests", {})
+	if kept is Dictionary:
+		for key: String in BEST_KEYS:
+			if (kept as Dictionary).has(key):
+				bests[key] = maxi(0, int(kept[key]))
 
 
 ## Wipes the save and starts a new Run (--fresh).
@@ -197,3 +233,4 @@ func _set_defaults() -> void:
 	pestilence = 0
 	bones = 0
 	rounds_played = 0
+	bests = {}

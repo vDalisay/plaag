@@ -3,8 +3,10 @@ extends Control
 ##   exterminator  its cut head and name, slammed against the right edge
 ##   landmark      the fallen building, cracked across and dropped, on the left edge
 ##   chain         a skull per tier knocked in above the Chain's number at the big tiers
-##   death         the Lead Rat's death: the street cut, drained and drowned in ink,
-##                 the crown thrown end over end into the dark (death_plate.gd)
+##   death         the Lead Rat's death: the crown knocked off and landing, the stone
+##                 struck out of it, a scurry of rats across the street that takes the
+##                 stone and wipes in the Results (death_plate.gd); its rats run on the
+##                 Scurry child, over the Results
 ## Cut off the main thread, posed at 12 fps, drawn under the picker. Reduced motion
 ## shows them standing still; FX Reduced leaves out the splinters.
 
@@ -40,6 +42,8 @@ var _mark := ""
 var _chain_t := -1.0
 var _tier := 0
 var _death := DeathPlate.new()
+## The death's scurry: drawn over the Results (z 60) as it wipes them in.
+var _scurry := Control.new()
 var _shown := false
 var _frame := -1
 var _hits := 0
@@ -54,6 +58,13 @@ func _ready() -> void:
 	z_index = 40
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_death.plate = self
+	_scurry.name = "Scurry"
+	_scurry.mouse_filter = MOUSE_FILTER_IGNORE
+	_scurry.z_index = 30
+	_scurry.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_scurry)
+	_scurry.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_scurry.draw.connect(func() -> void: _death.draw_scurry(_scurry, size.y / 720.0))
 	if DisplayServer.get_name() != "headless":
 		Foundry.warm()
 		_task = WorkerThreadPool.add_task(_print_all)
@@ -136,10 +147,12 @@ func chain(tier: int) -> void:
 	GameFeel.shake_camera(get_tree(), 0.06 * (tier - 2))
 
 
+## The Lead Rat is dead. The other plates go; the death runs even without a window
+## (nothing is drawn then), so the checks wait on it as the game does.
 func death() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null or DisplayServer.get_name() == "headless":
-		return
+	_boss_t = -1.0
+	_mark_t = -1.0
+	_chain_t = -1.0
 	var glutton: Object = round_node.effects.arms.glutton
 	_death.begin(1.25 if glutton != null and glutton.get("king") != null else 0.0)
 
@@ -177,18 +190,35 @@ func dying() -> bool:
 	return _death.running()
 
 
-## Returns once the Lead Rat's death has been printed (any key skips the rest).
+## The stages the last death came to, in order (death_plate.gd STAGES), for the checks.
+func death_stages() -> Array[String]:
+	return _death.seen
+
+
+## True when the Results come in behind the scurry rather than cutting in.
+func wipes() -> bool:
+	return _death.wipes()
+
+
+## Returns once the street is covered and the Results may open beneath it (at once
+## when there is no death).
+func covered() -> void:
+	await get_tree().process_frame
+	while _death.running() and not _death.is_covered() and is_inside_tree():
+		await get_tree().process_frame
+
+
+## Returns once the Lead Rat's death is over: the scurry has run off the Results.
 func done() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
 	await get_tree().process_frame
 	while _death.running() and is_inside_tree():
 		await get_tree().process_frame
 
 
+## The run is over the moment the Lead Rat dies: no key, button or click does
+## anything while its death runs.
 func _input(event: InputEvent) -> void:
-	if _death.running() and _death.t > 0.35 and event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
-		_death.skip()
+	if _death.running():
 		get_viewport().set_input_as_handled()
 
 
@@ -206,8 +236,6 @@ func _process(delta: float) -> void:
 		_word_task = -1
 		_word_print = ImageTexture.create_from_image(_word[0])
 	_death.poll()
-	if _cut.is_empty():
-		return
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)
 	var dying := real
 	if film_step > 0.0 and _death.running():
@@ -215,6 +243,8 @@ func _process(delta: float) -> void:
 		dying = film_step * (0.5 if _death.t == 0.0 and _death.collapse <= 0.0 else 1.0)
 		_frame = -1
 	_death.advance(dying)
+	if _cut.is_empty():
+		return
 	var live := _boss_t >= 0.0 or _mark_t >= 0.0 or _chain_t >= 0.0 or _death.live()
 	if get_tree().paused and not _death.running():
 		return
@@ -239,6 +269,7 @@ func _process(delta: float) -> void:
 		_shown = live
 		_frame = frame
 		queue_redraw()
+		_scurry.queue_redraw()
 
 
 func _draw() -> void:
