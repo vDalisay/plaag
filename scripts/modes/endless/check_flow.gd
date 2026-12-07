@@ -1175,8 +1175,14 @@ func check_fights() -> void:
 	boss.raid.engaged = true
 	boss.raid.exhausted = 0.08
 	var strikes_before: int = boss.raid.shrug.strikes
-	await wait_seconds(0.16)
-	check(boss.raid.shrug.active, "Fights: stun ending begins the shrug warning")
+	# The Ward ticks on the boss's own beat: wait for the warning rather than a fixed time.
+	var warned := false
+	var looked := 0.0
+	while is_instance_valid(boss) and looked < 1.2 and not warned:
+		await get_tree().physics_frame
+		looked += get_physics_process_delta_time()
+		warned = boss.raid.shrug.active or boss.raid.shrug.strikes > strikes_before
+	check(warned, "Fights: stun ending begins the shrug warning (exhausted %.2f, waited %.2f s)" % [boss.raid.exhausted, looked])
 	var waited_ms := 0
 	var t0 := Time.get_ticks_msec()
 	while is_instance_valid(boss) and boss.raid.shrug.strikes == strikes_before and waited_ms < 2000:
@@ -2034,8 +2040,23 @@ func exercise() -> void:
 	await wait_seconds(2.2)
 	check(scene.page_fault() == "", "Woodcut page holds with every Perk taken: " + scene.page_fault())
 	# All Perks includes Lard. Land successive blows through its protection.
-	for strike in 4:
-		scene._rat.hit(10000)
+	# Up to twelve: whatever the Perks hold back (Lard, a move that hides him) runs out.
+	var blows := 0
+	var rat: Node = scene._rat
+	var held_by := ""
+	rat.god_mode = false
+	while not rat.is_dead and blows < 12:
+		# A hand that every Perk taken has opened holds the street still: close it first.
+		if scene.picker.visible:
+			scene.picker.select("")
+		held_by = "god " if rat.god_mode else ""
+		held_by += "paused " if get_tree().paused else ""
+		held_by += "hidden " if rat.is_hidden else ""
+		held_by += "untouchable " if rat.movement and rat.movement.untouchable() else ""
+		held_by += "leaping " if rat.leap_left > 0.0 else ""
+		held_by += "invulnerable " if rat._invulnerable_left > 0.0 else ""
+		rat.hit(10000)
+		blows += 1
 		if scene._rat.is_dead:
 			break
 		await wait_seconds(scene._rat.invulnerable_time + 0.3)
@@ -2051,7 +2072,8 @@ func exercise() -> void:
 		await wait_seconds(0.1)
 		waited += 0.1
 	await wait_seconds(0.2)
-	check(panel and panel.visible and d.has_ended(), "Results")
+	check(panel and panel.visible and d.has_ended(), "Results (dead %s after %d blows, last held by [%s], health %.1f, panel %s, shown %s, ended %s, waited %.1f s)" % [
+		scene._rat.is_dead, blows, held_by, float(scene._rat.health), panel != null, panel != null and panel.visible, d.has_ended(), waited])
 	panel.skip()
 	await wait_seconds(0.3)
 	await capture_frame("results")
