@@ -2,4 +2,5 @@
 
 Plans record requirements, architecture and owner decisions. Name each plan with a two-digit sequence number and a short subject, for example `01-requirements.md`, and state at the top which earlier plans or decisions it supersedes. Owner decisions are binding; values marked **default** are proposals.
 
-No plans exist yet.
+- contrast-and-pressure.md (2026-12-06): the look, bosses, pressure, the Colony and the Areas, after 20 Minutes Till Dawn and Be My Horde.
+- feel-and-telling.md (2026-12-07): hands, the arsenal, Church blows, the loading, death and results screens, and the Telling.

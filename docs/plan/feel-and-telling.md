@@ -1,0 +1,64 @@
+# Feel and telling
+
+Plan of 2026-12-07. It follows docs/plan/contrast-and-pressure.md and replaces none of it. The user sent fifteen notes after playing horde. They were settled in two rounds of questions on the same day. The words are in GLOSSARY.md.
+
+## Decisions
+
+### Already built (merging 2026-12-07)
+1. **The tail is not caught under the Lead Rat's outline.** The red line now runs thin along the tail (lane `look`).
+2. **Enemy bars are cut as blocks.** They have slanted ends and a bone lip instead of flat rectangles (lane `look`). If a nearly empty bar reads too black, give the empty slot a dark grey.
+3. **Gorging closes the night in from the page's edge,** under the mouth, and each bite pulls it in a step (lane `look`). The user asked for "a bit": it is set to three quarters of the filmed strength.
+4. **No Elites or Journeymen during a boss fight.** A boss fight is any active Church foe, a living Exterminator or the Archangel. Those already in the street stay (lane `fights`).
+5. **A boss shrugs off its gnawers when its stun ends.** Its ring warns for 0.6 s in the enemy ink. Then it throws the rats out, sears at most 6% of the Colony and shoves the Lead Rat if he is inside. Exterminators and Church bosses both do it (lane `fights`).
+6. **Automatic leaps don't break a gorge.** The Pounce waits while the Lead Rat eats. The setting "Leaps break a gorge" turns this back on, and is off by default. Movement moves the player chooses still end a gorge (lane `fights`).
+7. **The Colony's count shows over the crown,** shortened: 999, 1K, 1.1K, 10K, 1.2M. It rounds down. The setting "Colony count over the Lead Rat" is on by default (lane `fights`).
+
+### Hands
+8. **One pick at a time.** A Run starts with one pick per hand. Banked hands come back to back, each a 1-of-3 hand, instead of one hand with several picks.
+   - A new two-rank Nest upgrade lets one hand take 2 picks, then 3.
+   - **Wide Hand** gets two ranks: a hand shows 4, then 5 cards. The default is 3.
+   - The Perk "Choice" stays.
+
+### The arsenal
+9. **A new save starts with a base arsenal, and the Nest grows it.** The locks sit on the Nest's trunk, so a player has to buy them to go deeper. Locked things never turn up in a hand.
+   - **Abominations:** a new save has six: the Rat Wheel, the Maw King, the Great Bubo, the Living Tide, the Drowned God and the Bell Foundry. Each of the other five is its own purchase, the Black Mother first: the Black Mother, the Hellmouth, the Ossuary Clock, the Plague Ship and the Great Crow. A locked form never wakes. Its two Evolutions still work on their own.
+   - **Movement:** start with Scurry, Tail Swing and Pack Leap. Burrow, Rooftop Run and Swap are bought.
+   - **The Breeds:** each Breed's Perk is bought.
+   - **Rare Perks:** some rare Perks are bought. Which ones is settled when the lane starts, from what a first Run needs to learn.
+
+### Bosses
+10. **Screen-wide blows belong to the Church.** The three street Church foes each get one charged blow that reaches the whole screen: the Reliquary, the Inquisitor and the Bell of Saint Roch. It is telegraphed in the enemy ink and leaves a dodge. Exterminators keep local blows. Until now only the Archangel's reached the screen.
+11. **Lesser gnaws.** The swarm piling onto a stunned boss stays the big one. Smaller, plainer versions mark the lesser meals:
+    - a Journeyman or Elite: a shorter pile;
+    - a cat or a townsperson: a handful of rats and a quick tug.
+
+    Each still satisfies, but is clearly less than a boss.
+
+### The screens
+12. **Loading.** Play goes to a loading screen. In the middle, a ring of rats runs nose to tail round the red stone. Under it, a cut groove fills left to right as the street loads (a threaded load, so the ring keeps moving).
+13. **Death.** The crown falls. The stone pops out of it, and a scurry of rats crosses the screen left to right, covering it, and carries the stone off. The scurry wipes in the results.
+14. **Results.** The numbers count up, with a cut icon for each: time, kills, Colony at its height, Bones. Personal bests are kept, and a new best is marked.
+
+### The Telling
+15. **Grim, dark medieval fantasy, no cartoon figures.** The user: the art should have "a more grim look to it all".
+    - The kings, the king, the crow and the rat are cut as figures from a period woodcut, not drawn in outline.
+    - The fat round-eared rat goes. The Rat King is the lean one from the title.
+16. **Follow the stone.** One continuous camera. The stone holds the same place on the screen, and the world changes round it in match cuts, not fades. Scenes run full bleed, with no moon disc framing them. The stone stays one colour, red.
+    - **Cold open,** three beats: a star falls, burning. The crown lands in the mud. A lean rat bites down on the stone, and its eyes take the red.
+    - **Earned beats** slot in between, one per milestone: the stone set in the crown, kings kneeling, the daughter who would not, the rope, the crows.
+    - Words come on three or four beats only, and never say what the picture already shows.
+17. **The title's Rat King moves better.** Its animation is redone with the new figure.
+
+## Order and lanes
+Lane rules are as in docs/plan/contrast-and-pressure.md: one Opus lane at a time, and up to two Neon lanes, which code with art that already exists.
+
+| # | Step | Lane | Notes |
+|---|------|------|-------|
+| 1 | Decisions 1-7 | `look` (Opus), `fights` (Neon) | Built; review and merge 2026-12-07. |
+| 2 | Hands and the arsenal (8, 9) | Neon `arsenal` | Both touch the Nest tree and the picker. List the icons needed for the new Nest nodes. |
+| 3 | Church screen-wide blows (10) | Neon `blows` | Uses the bosses' own kit. List the art needed. |
+| 4 | Loading screen (12) | Opus | Draws the ring of rats and the groove, and codes the threaded load. |
+| 5 | Death and results (13, 14) | Opus | |
+| 6 | The Telling and the title rat (15-17) | Opus | |
+| 7 | Lesser gnaws (11) | Opus | |
+| 8 | Art debt | Opus | Nest icons, the Lock mark, the Nest ground, the sealed bosses' art, the Evolutions' fixes. |
