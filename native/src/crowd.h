@@ -13,4 +13,9 @@ namespace plaag {
 // c.crowding (summed overlap, so a evenly packed rat reads as crowded too).
 void crowd_pass(SimCore &c, float delta);
 
+// Sewer Kings: a grown Brute is wider than a hash cell, so after the crowd pass
+// each one shoves the rats under its own body out of the way (and is shoved a
+// little back). Only grown Brutes are looked at; each sees a bounded number.
+void king_push(SimCore &c, float delta);
+
 } // namespace plaag

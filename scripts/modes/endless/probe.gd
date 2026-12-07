@@ -260,6 +260,14 @@ func _ready() -> void:
 			breeds_film.game = game
 			game.add_child.call_deferred(breeds_film)
 		return
+	if args.has("--evolutions-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"evolutions_film"):
+			get_tree().root.set_meta(&"evolutions_film", true)
+			var evolutions_film: Node = preload("res://scripts/modes/endless/evolutions_film.gd").new()
+			evolutions_film.game = game
+			game.add_child.call_deferred(evolutions_film)
+		return
 	if args.has("--water-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"water_film"):
@@ -475,6 +483,10 @@ func _ready() -> void:
 		if a.begins_with("--grant="):
 			for id in a.trim_prefix("--grant=").split(","):
 				game._chosen(id)
+		# Dev: --evolve=swollen,fog,kings,lightning holds those Breeds' Evolutions from
+		# the start (each Breed at 7 with its partner; breeds.gd evolve()).
+		if a.begins_with("--evolve="):
+			game.effects.breeds.evolve(a.trim_prefix("--evolve="), game)
 		if a.begins_with("--king-mass=") and game.effects.arms.glutton:
 			game._rat.swallowed = maxf(0.0, float(a.trim_prefix("--king-mass=")))
 			game.effects.arms.glutton._grow()
@@ -554,8 +566,7 @@ func _pick_score(card: PerkDef) -> int:
 			return 100 - index
 		if card.cursed:
 			return -30
-		var other: PerkDef = game.recipes.get(card.id)
-		if other and other.id in game.Abominations.WEAPONS:
+		if PerkDef.recipe_among(game.recipes, card.id, game.Abominations.WEAPONS):
 			return -10
 		return 4 if card.id in ["heart", "skin", "regen", "tithe", "heel"] else 0
 	if build == "scattered":
@@ -576,7 +587,7 @@ func _share(recipe: PerkDef, held: Dictionary) -> float:
 
 ## The card that brings the furthest recipe on, a street weapon's before another's.
 func _follow_score(card: PerkDef) -> int:
-	var recipe: PerkDef = game.recipes.get(card.id)
+	var recipe := PerkDef.recipe_in(game.recipes, card.id, game.stacks)
 	if recipe and not recipe.awake(game.stacks) and int(game.stacks.get(card.id, 0)) < maxi(1, card.max_stacks if card.id == recipe.id else 1):
 		var weapon: bool = recipe.id in game.Abominations.WEAPONS
 		return (40 if weapon else 12) + roundi(50.0 * _share(recipe, game.stacks)) - (8 if weapon and card.id != recipe.id and not game.stacks.has(recipe.id) else 0)
@@ -633,7 +644,7 @@ func _rite_pick(hand: Array, action: String) -> String:
 	for card: PerkDef in hand:
 		var score := _pick_score(card)
 		if action == "give" and int(game.stacks.get(card.id, 0)) == 1:
-			var recipe: PerkDef = game.recipes.get(card.id)
+			var recipe := PerkDef.recipe_in(game.recipes, card.id, game.stacks)
 			if plan.has(card.id):
 				score = 100
 			elif policy == "follow" and recipe and recipe.partner == card.id and game.stacks.has(recipe.id):

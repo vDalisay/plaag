@@ -96,7 +96,10 @@ func show_perk(perk: PerkDef, have: int, recipes := {}, perks := {}, stacks := {
 		"partner_need": 0,
 		"awakens": "",
 	}
-	var recipe: PerkDef = recipes.get(perk.id)
+	# The recipe this stack woke, else the one it is nearest to (stacks before it).
+	var before := stacks.duplicate()
+	before[perk.id] = prior
+	var recipe := PerkDef.recipe_in(recipes, perk.id, before)
 	if recipe != null:
 		var base := recipe.id == perk.id
 		var other_id: String = recipe.partner if base else recipe.id

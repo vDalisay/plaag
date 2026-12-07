@@ -647,6 +647,177 @@ func check_breeds() -> void:
 	await wait_seconds(0.3)
 
 
+## The Breeds' Evolutions (breeds.gd, Decision 11): each is offered when its pair
+## is held (a leaf that wakes it says so, and Miasma still wakes Second Breath),
+## wakes through the hand, and does its one thing.
+func check_evolutions() -> void:
+	const Breeds := preload("res://scripts/modes/endless/breeds.gd")
+	var breeds: Node = scene.effects.breeds
+	var colony: Colony = scene._colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = scene._rat
+	var was_god: bool = lead.god_mode
+	var was_at: Vector3 = lead.position
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	# Offered: a leaf whose next stack wakes it says so, from either half. Miasma is
+	# half of two recipes, and wakes the one whose other half is held.
+	var wakes := func(id: String, held: Dictionary) -> String:
+		scene.picker.present([scene.perks[id]], held, "Blight", 0, 0, scene.recipes, scene.perks)
+		var said: String = scene.picker.buttons[0].accessibility_name if not scene.picker.buttons.is_empty() else ""
+		scene.picker.select("")
+		return said
+	var titles := {}
+	for name: String in Breeds.EVOLUTIONS:
+		var entry: Array = Breeds.EVOLUTIONS[name]
+		var base: PerkDef = scene.perks[Breeds.PERKS[int(entry[0])]]
+		titles[name] = base.evolution
+		var from_base: String = wakes.call(base.id, {base.id: base.max_stacks - 1, entry[1]: 1})
+		var from_partner: String = wakes.call(entry[1], {base.id: base.max_stacks})
+		check(base.partner == entry[1] and base.evolved_hook == entry[2] and ("Awakens " + base.evolution) in from_base and ("Awakens " + base.evolution) in from_partner,
+			"Evolutions: %s is offered from either half (%s | %s)" % [base.evolution, from_base.right(60), from_partner.right(60)])
+	await wait_seconds(0.3)
+	check(("Awakens " + scene.perks.miasma.evolution) in wakes.call("miasma", {"miasma": 1, "wisp": 1})
+		and PerkDef.recipes_in(scene.recipes, "miasma").size() == 2, "Evolutions: Miasma still wakes Second Breath, and is half of Black Fog too")
+	await wait_seconds(0.3)
+	# They wake through the hand, as any Evolution does.
+	var seen := []
+	var heard := func(kind: String, title: String, _text: String) -> void: seen.append([kind, title])
+	scene.awakened.connect(heard)
+	for name: String in Breeds.EVOLUTIONS:
+		var entry: Array = Breeds.EVOLUTIONS[name]
+		var base: String = Breeds.PERKS[int(entry[0])]
+		while int(scene.stacks.get(base, 0)) < Breeds.MOST:
+			scene._chosen(base)
+		if not scene.stacks.has(entry[1]):
+			scene._chosen(entry[1])
+	scene.awakened.disconnect(heard)
+	var woke := true
+	for name: String in Breeds.EVOLUTIONS:
+		woke = woke and breeds.awake.has(Breeds.EVOLUTIONS[name][2]) and seen.has(["Evolution", titles[name]])
+	check(woke, "Evolutions: all four wake when their pairs are held (%s; %s)" % [breeds.awake.keys(), seen])
+	var called := []
+	var market := lead.position + Vector3(0, 0, 3)
+	var victim := _breeds_victim(market, called)
+	check(victim != null, "Evolutions: someone in the street")
+	if victim == null:
+		lead.god_mode = was_god
+		return
+	lead.position = victim.position + Vector3(3, 0, 0)
+	await wait_seconds(0.3)
+	# The Swollen Dead: a Bloater's burst throws whom it kills, and the body bursts again where it lands.
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var links: int = breeds.links
+		var thrown: int = breeds.thrown
+		await get_tree().physics_frame
+		# A Bloater's burst beside them, first in the queue (the street's own may be long).
+		victim.infection._set_value(99.5)
+		breeds._bursts.push_front({"pos": victim.position + Vector3(0.5, 0, 0), "due": 0.0, "gen": 0})
+		await wait_seconds(1.5)
+		check(breeds.thrown > thrown and breeds.links > links and breeds.longest <= Breeds.SWELL_LINKS,
+			"Evolutions: the Swollen Dead are thrown and burst where they land (%d thrown, %d bursts, longest %d)" % [breeds.thrown - thrown, breeds.links - links, breeds.longest])
+	# Black Fog: the Bearers' Bites join into one fog, and whoever stands in it sickens.
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var ticks: int = breeds.fog_ticks
+		var clouds: int = breeds.clouds
+		var shot: float = victim.infection.value
+		var patches: int = breeds.fog().size()
+		for i in 4:
+			colony.breed_bit.emit(Breeds.BEARER, victim.get_instance_id(), victim.position + Vector3(0.3 * i, 0, 0), Vector3.FORWARD)
+		var grown: bool = breeds.fog().size() <= patches + 1 and breeds.fog().any(func(p: Dictionary) -> bool: return float(p.r) > Breeds.FOG_FIRST)
+		await wait_seconds(1.3)
+		check(grown and breeds.clouds == clouds and breeds.fog_ticks > ticks and (victim.infection.value > shot or victim.infection.is_dead()),
+			"Evolutions: Black Fog joins the Bites into one fog that sickens (%d patches, %d ticks, %.1f to %.1f)" % [breeds.fog().size(), breeds.fog_ticks - ticks, shot, victim.infection.value])
+	# Sewer Kings: a Brute Feeds on a body and grows with it (a lab sim), and a grown
+	# King's Bite knocks down a whole band round its victim.
+	var lab := ColonySim.new()
+	lab.configure(Breeds.stats())
+	lab.configure({"king_feeds": true, "king_size": Breeds.KING_SIZE, "king_health": Breeds.KING_HEALTH, "king_most": Breeds.KING_MOST})
+	var body := Vector3(4, 0, 4)
+	var king := lab.add_rat(false, body + Vector3(0.6, 0, 0), Breeds.BRUTE)
+	var small: Dictionary = lab.rat_info(king)
+	for frame in 600:
+		lab.set_lead(body + Vector3(1.5, 0, 0), Vector3.ZERO, 6.0, 1.0)
+		lab.set_corpses(PackedInt64Array([7]), PackedVector3Array([body]), PackedInt32Array([6]), PackedInt32Array([6]))
+		lab.step(1.0 / 60.0)
+		if lab.king_meals() >= 2:
+			break
+	var big: Dictionary = lab.rat_info(king) if lab.has_rat(king) else {}
+	check(int(big.get("grown", 0)) >= 1 and float(big.get("size", 0.0)) > float(small.get("size", 0.0)) and float(big.get("hp", 0.0)) > float(small.get("hp", 0.0)),
+		"Evolutions: a Sewer Brute Feeds and grows into a King (%s -> %s)" % [small, big])
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		_market(victim.position, called)
+		await wait_seconds(0.6)
+		victim = _living_person_near(lead.position, 12.0)
+	if victim != null:
+		var flung: int = scene.crowd.flung
+		await get_tree().physics_frame
+		breeds._knock_left = Breeds.KNOCK_RATE
+		colony.bit_grown = Breeds.KING_MOST
+		colony.breed_bit.emit(Breeds.BRUTE, victim.get_instance_id(), victim.position, Vector3.FORWARD)
+		colony.bit_grown = 0
+		check(int(scene.crowd.flung) - flung >= 3, "Evolutions: a grown King's Bite knocks a whole band flat (%d down)" % (int(scene.crowd.flung) - flung))
+	await wait_seconds(1.6)
+	# Black Lightning: after enough kills the Runners leap along a zigzag of people and Bite each.
+	victim = _breeds_victim(lead.position, called)
+	if victim != null:
+		var near := _market(lead.position + Vector3(0, 0, 5), called)
+		await wait_seconds(0.4)
+		var runners: Array[int] = []
+		for i in 14:
+			runners.append(sim.add_rat(false, lead.position + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), Breeds.RUNNER))
+		var bolts: int = breeds.bolts
+		var bites: int = breeds.bolt_bites
+		var leaps: int = sim.leaps()
+		# Those just come are in the weapons' reach at once.
+		scene.effects.arms.place(near)
+		var reachable: int = scene.effects.arms.around(lead.position, Breeds.BOLT_HOP.y).size()
+		breeds._kills = 99
+		breeds._bolt_after = 0.0
+		var leaping := false
+		for i in 20:
+			await get_tree().physics_frame
+			for id in runners:
+				leaping = leaping or (sim.has_rat(id) and bool(sim.rat_info(id).get("leaping", false)))
+		await wait_seconds(0.8)
+		check(breeds.bolts > bolts and sim.leaps() > leaps and leaping and breeds.bolt_bites > bites,
+			"Evolutions: Black Lightning leaps the Runners from person to person, Biting (%d bolts, %d leaps, %d Bites; %d near, %d Runners)" % [breeds.bolts - bolts,
+			sim.leaps() - leaps, breeds.bolt_bites - bites, reachable, sim.breed_counts(true)[Breeds.RUNNER]])
+		for id in runners:
+			if sim.has_rat(id):
+				sim.kill_rat(id)
+	colony.settle()
+	for p: Variant in called:
+		if is_instance_valid(p) and scene.crowd.people.has(p) and not p.infection.is_dead():
+			scene.crowd.leave(p)
+	lead.position = was_at
+	lead.god_mode = was_god
+	await wait_seconds(0.3)
+
+
+## Six people come to market round `at` (kept in `called` to be sent home).
+func _market(at: Vector3, called: Array) -> Array:
+	var crowd: Node = scene.crowd
+	var band: RefCounted = crowd.new_band("market")
+	band.home = at
+	band.anchor = at
+	band.waiting = 6
+	crowd.bands.append(band)
+	var out := []
+	for i in 6:
+		var a := i * 2.39996
+		var p: Variant = crowd.recruit(band, at + Vector3(cos(a), 0.0, sin(a)) * (1.2 + 0.35 * i), Vector2.ZERO)
+		called.append(p)
+		out.append(p)
+	return out
+
+
 ## Someone standing within 12 m of `at` for the Breeds' checks. When nobody is,
 ## six come to market round `at`, and are kept in `called` to be sent home.
 func _breeds_victim(at: Vector3, called: Array) -> Person:
@@ -975,6 +1146,7 @@ func exercise() -> void:
 	await check_rage()
 	await check_clock()
 	await check_archangel()
+	await check_evolutions()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":

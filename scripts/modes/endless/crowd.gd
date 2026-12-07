@@ -1259,6 +1259,8 @@ func _fall(p: Person) -> void:
 		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU)
 		toss = out * arms.blast_force * dice.randf_range(0.6, 1.25) + Vector3.UP * arms.blast_force * dice.randf_range(0.7, 1.15)
 	var at := p.position
+	# The Swollen Dead: a Bloater's burst throws its dead, to burst where they land.
+	var swollen: bool = toss != Vector3.ZERO and effects.breeds.thrown_from(at, toss)
 	p.band.dead += 1
 	if p.band.cordon_active and pressure:
 		pressure.on_cordon_person_died(p)
@@ -1297,7 +1299,8 @@ func _fall(p: Person) -> void:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal)
 		return
 	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "struck_until": p.infection.struck_until, "flash_from": p.infection.flash_from})
+		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "struck_until": p.infection.struck_until, "flash_from": p.infection.flash_from,
+		"swollen": swollen})
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
@@ -1338,6 +1341,9 @@ func _step_flung(delta: float, redraw: bool) -> void:
 				xf.origin.y = 0.0
 			if redraw:
 				figures.draw(f.role, xf, Figures.DEATH + 1, 0.4, f.seed, white)
+				if f.get("swollen", false):
+					# The Swollen Dead fly swollen with it, the buboes ripe to burst.
+					figures.draw_prop("buboes", Transform3D(xf.basis.scaled_local(Vector3.ONE * 1.3), xf.origin))
 		elif f.t < 0.36:
 			if redraw:
 				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed, white)

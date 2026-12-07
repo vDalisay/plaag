@@ -92,6 +92,25 @@ static int nearest_mark(const SimCore &c, float px, float pz, float reach) {
 	return best;
 }
 
+// Sewer Kings: a Brute's meal grows it by one, up to king_most, keeping its
+// wounds as they were. False for any other rat, a King grown full, or before
+// the Evolution.
+static bool king_grows(SimCore &c, int i) {
+	Rats &r = c.rats;
+	const Params &p = c.params;
+	if (!p.king_feeds || r.breed[i] != BRUTE || r.grown[i] >= p.king_most) {
+		return false;
+	}
+	const float before = c.full_health(i);
+	r.grown[i]++;
+	r.hp[i] += c.full_health(i) - before;
+	c.king_meals++;
+	c.events.grew.push_back(r.pos_x[i]);
+	c.events.grew.push_back(r.pos_z[i]);
+	c.events.grew.push_back((float)r.grown[i]);
+	return true;
+}
+
 void step_colony(SimCore &c, float delta) {
 	c.time += delta;
 	for (int b = 0; b < BATCHES; b++) {
@@ -140,6 +159,7 @@ void step_colony(SimCore &c, float delta) {
 	// The Follow's trail and plan, then what every rat feels from its neighbours.
 	follow_begin(c, delta);
 	crowd_pass(c, delta);
+	king_push(c, delta);
 
 	const float bite_r2 = p.bite_range * p.bite_range;
 	const float bite_cd_base = p.bite_cooldown / c.lead.frenzy_mult;
@@ -321,6 +341,9 @@ void step_colony(SimCore &c, float delta) {
 								if (take_meal(c, i, ci)) {
 									if (r.is_pup[i] != 0) {
 										r.maturity[i] -= p.pup_feed_bonus;
+									} else if (king_grows(c, i)) {
+										// A Sewer King's meal goes into the King: no litter.
+										r.breed_cd[i] = p.breed_cooldown;
 									} else {
 										r.breed_cd[i] = p.breed_cooldown;
 										const int litter = 1 + p.extra_pups_per_feed;
@@ -369,7 +392,8 @@ void step_colony(SimCore &c, float delta) {
 					gz = r.goal_z[i];
 					darting = true;
 				} else {
-					const bool may_feed = r.is_pup[i] ? (p.pups_feed_alone || (p.pups_feed && p.colony_feed)) : (p.colony_feed && r.breed_cd[i] <= 0.0f);
+					const bool king = p.king_feeds && r.breed[i] == BRUTE && r.grown[i] < p.king_most;
+					const bool may_feed = r.is_pup[i] ? (p.pups_feed_alone || (p.pups_feed && p.colony_feed)) : ((p.colony_feed || king) && r.breed_cd[i] <= 0.0f);
 					if (is_slice && may_feed) {
 						const float dl2 = (px - lpx) * (px - lpx) + (pz - lpz) * (pz - lpz);
 						if (dl2 < feed_lead_r2) {

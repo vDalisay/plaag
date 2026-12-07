@@ -143,6 +143,7 @@ void try_bite_street(SimCore &c, int i, float px, float pz, float r2, float cd_b
 	e.bite_folk.push_back(c.folk_handle[best]);
 	e.bite_rats.push_back(r.id[i]);
 	e.bite_breed.push_back(r.breed[i]);
+	e.bite_grown.push_back(r.grown[i]);
 	e.bite_at.push_back(c.folk_x[best]);
 	e.bite_at.push_back(c.folk_z[best]);
 	e.bite_dir.push_back(dx);

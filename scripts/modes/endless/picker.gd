@@ -252,7 +252,7 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 	if perk.max_stacks > 1:
 		spoken += " of %d" % perk.max_stacks
 	var hint := ""
-	var recipe: PerkDef = recipes.get(perk.id)
+	var recipe := PerkDef.recipe_in(recipes, perk.id, stacks)
 	if recipe and not recipe.awake(stacks):
 		var base := recipe.id == perk.id
 		var other: PerkDef = perks[recipe.partner if base else recipe.id]

@@ -173,10 +173,13 @@ func _take(perk: PerkDef, out: Dictionary, t: int, from_hand := false) -> void:
 		game.pursuing = game.crossroads[id]
 		game.crossroads.clear()  # the first branch chosen in a banked hand
 	game.stacks[id] = int(game.stacks.get(id, 0)) + 1
-	var recipe: PerkDef = game.recipes.get(id)
-	if recipe == null or not recipe.awake(game.stacks) or game.evolved.has(recipe.id):
+	var woke := false
+	for recipe: PerkDef in PerkDef.recipes_in(game.recipes, id):
+		if recipe.awake(game.stacks) and not game.evolved.has(recipe.id):
+			game.evolved.append(recipe.id)
+			woke = true
+	if not woke:
 		return
-	game.evolved.append(recipe.id)
 	if out.evolved == 0.0:
 		out.evolved = float(t)
 	for path: Dictionary in game.perk_progress(id).abominations:

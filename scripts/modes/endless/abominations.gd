@@ -82,7 +82,8 @@ static func _leads(key: String, catalog: Dictionary, held: Dictionary, order: Ar
 ## Each Abomination row counts completed Evolutions; locked means another won.
 ## `order` lists the Evolutions as they awoke.
 static func progress(id: String, catalog: Dictionary, recipes: Dictionary, held: Dictionary, winner := "", order := []) -> Dictionary:
-	var recipe: PerkDef = recipes.get(id)
+	# Of a Perk's recipes, one already awake, else the one it is nearest to.
+	var recipe := PerkDef.recipe_in(recipes, id, held, true)
 	if not recipe:
 		return {}
 	var paths := []

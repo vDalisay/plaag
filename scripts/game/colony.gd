@@ -17,6 +17,8 @@ signal changed                           # rat added/removed, Pup matured
 ## and a Breed's Adult died (docs/adr/0009). Plain rats send neither.
 signal breed_bit(breed: int, person: int, at: Vector3, dir: Vector3)
 signal breed_died(breed: int, at: Vector3)
+## A Sewer King (a Brute grown by its meals) Fed and grew; `meals` it has grown by.
+signal breed_grew(at: Vector3, meals: int)
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
@@ -182,6 +184,10 @@ var _pup_mmi: MultiMeshInstance3D
 var _breed_mmis: Array[MultiMeshInstance3D] = []
 ## Each Breed's Bite as a multiple of the plain one's (PLAIN first).
 var breed_bite := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0])
+## Sewer Kings: what each meal a Brute has grown by adds to its Bite, and the
+## meals of the rat whose Bite breed_bit is sending now.
+var grown_bite := 0.0
+var bit_grown := 0
 var _bite_vfx_used := 0
 var _death_vfx_used := 0
 ## Infection handles persist across snapshots and leave with their component.
@@ -524,16 +530,19 @@ func _apply_sim_events() -> bool:
 		var at: PackedVector3Array = ev["bite_at"]
 		var dirs: PackedVector3Array = ev["bite_dir"]
 		var breeds: PackedByteArray = ev.get("bite_breed", PackedByteArray())
+		var grown: PackedByteArray = ev.get("bite_grown", PackedByteArray())
 		for k in folk.size():
 			var inf: Variant = _folk_infs.get(folk[k])
 			if not is_instance_valid(inf) or (inf as InfectionComponent).is_dead():
 				continue
 			var breed := int(breeds[k]) if k < breeds.size() else 0
-			var bitten := chunk * breed_bite[breed]
+			bit_grown = int(grown[k]) if k < grown.size() else 0
+			var bitten := chunk * breed_bite[breed] * (1.0 + grown_bite * bit_grown)
 			(inf as InfectionComponent).bite(bitten, rate)
 			bites_landed += 1
 			if breed != 0:
 				breed_bit.emit(breed, folk[k], at[k], dirs[k])
+			bit_grown = 0
 			if _bite_vfx_used < BITE_VFX_CAP:
 				_bite_vfx_used += 1
 				Vfx.play(tree, &"bite", at[k], dirs[k], bitten / 3.0)
@@ -557,6 +566,9 @@ func _apply_sim_events() -> bool:
 		# The Colony gnaws every body it reaches away.
 		if corpse != null:
 			Colony.take_meal(corpse)
+	var grew: PackedVector3Array = ev.get("grew", PackedVector3Array())
+	for g: Vector3 in grew:
+		breed_grew.emit(Vector3(g.x, 0.0, g.z), int(g.y))
 	for p: Vector3 in ev["maturings"]:
 		maturings += 1
 		if maturings % 3 == 1 or sim.rat_count() < 80:

@@ -664,8 +664,8 @@ func _altar_hand(family: String) -> Array:
 	var first: PerkDef
 	for option: Array in options:
 		var p: PerkDef = option[1]
-		var recipe: PerkDef = scene.recipes.get(p.id)
-		if not recipe or not recipe.id in scene.Abominations.WEAPONS or recipe.awake(scene.stacks):
+		var recipe := PerkDef.recipe_among(scene.recipes, p.id, scene.Abominations.WEAPONS)
+		if not recipe or recipe.awake(scene.stacks):
 			continue
 		if p.id == recipe.partner and scene.stacks.has(p.id):
 			continue

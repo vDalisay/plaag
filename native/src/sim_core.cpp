@@ -41,6 +41,7 @@ void Rats::grow(int new_cap) {
 	hurt_t.resize(cap);
 	is_pup.resize(cap);
 	breed.resize(cap);
+	grown.resize(cap);
 	dart_t.resize(cap);
 	state.resize(cap);
 	raiding.resize(cap);
@@ -106,6 +107,7 @@ void Rats::copy(int from, int to) {
 	hurt_t[to] = hurt_t[from];
 	is_pup[to] = is_pup[from];
 	breed[to] = breed[from];
+	grown[to] = grown[from];
 	dart_t[to] = dart_t[from];
 	state[to] = state[from];
 	raiding[to] = raiding[from];
@@ -128,6 +130,7 @@ void Events::clear() {
 	bite_folk.clear();
 	bite_rats.clear();
 	bite_breed.clear();
+	bite_grown.clear();
 	bite_at.clear();
 	bite_dir.clear();
 	house_bites.clear();
@@ -140,6 +143,7 @@ void Events::clear() {
 	deaths.clear();
 	death_was_pup.clear();
 	death_breed.clear();
+	grew.clear();
 	counts_changed = false;
 }
 

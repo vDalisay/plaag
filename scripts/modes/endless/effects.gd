@@ -120,6 +120,7 @@ func apply(changes: Dictionary) -> void:
 			"colony_feed": colony.colony_feed = true
 			"pup_shelter": colony.pup_shelter = true
 			"breed_bloater", "breed_bearer", "breed_brute", "breed_runner": breeds.take_stacks()
+			"swollen", "black_fog", "kings", "lightning": breeds.awaken(key)
 			"contagion":
 				if not contagion:
 					contagion = Contagion.new()

@@ -180,6 +180,15 @@ void ColonySim::configure(const Dictionary &d) {
 		s.size = std::max(0.05f, s.size);
 		s.space = std::max(0.05f, s.space);
 	}
+	// Sewer Kings: Brutes Feed by themselves and grow by each meal.
+	if (d.has("king_feeds")) {
+		p.king_feeds = (bool)d["king_feeds"];
+	}
+	if (d.has("king_most")) {
+		p.king_most = clampi((int)d["king_most"], 0, 250);
+	}
+	f("king_size", p.king_size);
+	f("king_health", p.king_health);
 	if (d.has("breed_shares")) {
 		const PackedFloat32Array v = d["breed_shares"];
 		float total = 0.0f;
@@ -385,6 +394,7 @@ Dictionary ColonySim::flush_events() {
 	d["bite_folk"] = to_packed<int64_t, PackedInt64Array>(e.bite_folk);
 	d["bite_rats"] = to_packed<int32_t, PackedInt32Array>(e.bite_rats);
 	d["bite_breed"] = to_packed<uint8_t, PackedByteArray>(e.bite_breed);
+	d["bite_grown"] = to_packed<uint8_t, PackedByteArray>(e.bite_grown);
 	d["bite_at"] = xz_to_vec3(e.bite_at);
 	d["bite_dir"] = xz_to_vec3(e.bite_dir);
 	d["bite_chunk"] = core.bite_chunk;
@@ -399,6 +409,13 @@ Dictionary ColonySim::flush_events() {
 	d["deaths"] = xz_to_vec3(e.deaths);
 	d["death_was_pup"] = to_packed<uint8_t, PackedByteArray>(e.death_was_pup);
 	d["death_breed"] = to_packed<uint8_t, PackedByteArray>(e.death_breed);
+	// Kings grown by a meal: where, and the meals in it so far (as y).
+	PackedVector3Array grew;
+	grew.resize((int64_t)(e.grew.size() / 3));
+	for (int k = 0; k < (int)grew.size(); k++) {
+		grew.set(k, Vector3(e.grew[3 * k], e.grew[3 * k + 2], e.grew[3 * k + 1]));
+	}
+	d["grew"] = grew;
 	d["counts_changed"] = e.counts_changed;
 	e.clear();
 	return d;
@@ -451,6 +468,7 @@ int ColonySim::add_rat(bool pup, const Vector3 &position, int breed) {
 	r.hurt_t[i] = 0.0f;
 	r.is_pup[i] = pup ? 1 : 0;
 	r.breed[i] = breed < 0 ? core.roll_breed() : (uint8_t)clampi(breed, 0, BREEDS - 1);
+	r.grown[i] = 0;
 	r.dart_t[i] = 0.0f;
 	r.hp[i] = core.full_health(i);
 	r.coat[i] = coat_of(core, i);
@@ -491,6 +509,9 @@ void ColonySim::set_rat_breed(int rat_id, int breed) {
 	}
 	r.breed[i] = now;
 	r.dart_t[i] = 0.0f;
+	if (now != BRUTE) {
+		r.grown[i] = 0; // only a Brute grows
+	}
 	// Keeps its wounds as a share of its health.
 	r.hp[i] *= core.full_health(i) / std::max(0.001f, before);
 }
@@ -500,6 +521,122 @@ PackedInt32Array ColonySim::breed_counts(bool adults_only) const {
 	out.resize(BREEDS);
 	for (int b = 0; b < BREEDS; b++) {
 		out.set(b, adults_only ? core.rats.breed_adults[b] : core.rats.breed_count[b]);
+	}
+	return out;
+}
+
+void ColonySim::leap(int rat_id, const Vector3 &from, const Vector3 &to, float time, float height) {
+	const int i = index_of(rat_id);
+	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
+	Rats &r = core.rats;
+	if (r.state[i] >= FUNNEL_IN || r.state[i] == RAID_GO) {
+		return;
+	}
+	float fx = (float)from.x;
+	float fz = (float)from.z;
+	if (std::isfinite(fx) && std::isfinite(fz)) {
+		core.nav.resolve(fx, fz);
+		r.pos_x[i] = fx;
+		r.pos_z[i] = fz;
+	}
+	const float t = std::max(0.05f, time);
+	const float dx = (float)to.x - r.pos_x[i];
+	const float dz = (float)to.z - r.pos_z[i];
+	r.air_t[i] = 0.0f;
+	r.air_len[i] = t;
+	r.air_h[i] = -std::max(0.05f, height);
+	r.knock_t[i] = t;
+	r.knock_vx[i] = dx / t;
+	r.knock_vz[i] = dz / t;
+	if (dx * dx + dz * dz > 1e-6f) {
+		r.yaw[i] = std::atan2(dx, dz);
+	}
+	r.lunge_t[i] = INF;
+	r.dart_t[i] = -DART_REST;
+	r.tgt[i] = -1;
+	if (r.state[i] == FEED) {
+		r.state[i] = FOLLOW;
+		r.corpse[i] = 0;
+	}
+	core.leaps++;
+}
+
+PackedInt32Array ColonySim::nearest_of_breed(int breed, const Vector3 &at, float reach, int most) const {
+	const Rats &r = core.rats;
+	const float ax = (float)at.x;
+	const float az = (float)at.z;
+	const float r2 = reach * reach;
+	std::vector<std::pair<float, int32_t>> near;
+	for (int i = 0; i < r.count; i++) {
+		if (r.breed[i] != breed || r.is_pup[i] != 0 || r.state[i] >= RAID_GO || r.knock_t[i] > 0.0f) {
+			continue;
+		}
+		const float dx = r.pos_x[i] - ax;
+		const float dz = r.pos_z[i] - az;
+		const float d2 = dx * dx + dz * dz;
+		if (d2 <= r2) {
+			near.emplace_back(d2, r.id[i]);
+		}
+	}
+	const int n = std::min((int)near.size(), std::max(0, most));
+	std::partial_sort(near.begin(), near.begin() + n, near.end());
+	PackedInt32Array out;
+	out.resize(n);
+	for (int k = 0; k < n; k++) {
+		out.set(k, near[k].second);
+	}
+	return out;
+}
+
+PackedByteArray ColonySim::rat_density(const Vector3 &center, float cell, int size) const {
+	PackedByteArray out;
+	size = clampi(size, 1, 256);
+	out.resize((int64_t)size * size);
+	out.fill(0);
+	uint8_t *o = out.ptrw();
+	const Rats &r = core.rats;
+	const float inv = 1.0f / std::max(0.05f, cell);
+	const float half = 0.5f * (float)size;
+	for (int i = 0; i < r.count; i++) {
+		if (r.state[i] >= FUNNEL_IN) {
+			continue;
+		}
+		const int cx = floori(((r.pos_x[i] - (float)center.x) * inv) + half);
+		const int cz = floori(((r.pos_z[i] - (float)center.z) * inv) + half);
+		if (cx < 0 || cz < 0 || cx >= size || cz >= size) {
+			continue;
+		}
+		uint8_t &v = o[cz * size + cx];
+		if (v < 255) {
+			v++;
+		}
+	}
+	return out;
+}
+
+void ColonySim::set_rat_grown(int rat_id, int meals) {
+	const int i = index_of(rat_id);
+	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
+	Rats &r = core.rats;
+	if (r.breed[i] != BRUTE || r.is_pup[i] != 0) {
+		return;
+	}
+	const float before = core.full_health(i);
+	r.grown[i] = (uint8_t)clampi(meals, 0, std::max(0, core.params.king_most));
+	r.hp[i] = std::fmax(0.01f, r.hp[i] + core.full_health(i) - before);
+}
+
+PackedInt32Array ColonySim::grown_counts() const {
+	PackedInt32Array out;
+	const int most = core.params.king_most;
+	out.resize(most + 1);
+	out.fill(0);
+	const Rats &r = core.rats;
+	for (int i = 0; i < r.count; i++) {
+		if (r.breed[i] == BRUTE && r.is_pup[i] == 0) {
+			const int g = std::min((int)r.grown[i], most);
+			out.set(g, out[g] + 1);
+		}
 	}
 	return out;
 }
@@ -592,6 +729,9 @@ Dictionary ColonySim::rat_info(int rat_id) const {
 	d["maturity"] = r.maturity[i];
 	d["is_pup"] = r.is_pup[i] != 0;
 	d["breed"] = (int)r.breed[i];
+	d["grown"] = (int)r.grown[i];
+	d["size"] = core.scale_of(i);
+	d["leaping"] = r.air_h[i] < 0.0f && r.air_len[i] > 0.0f;
 	d["dart"] = r.dart_t[i];
 	d["state"] = (int)r.state[i];
 	d["surge_slot"] = r.tgt[i];
@@ -814,6 +954,13 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_rat_breed", "id", "breed"), &ColonySim::set_rat_breed);
 	ClassDB::bind_method(D_METHOD("breed_counts", "adults_only"), &ColonySim::breed_counts, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("darts"), &ColonySim::darts);
+	ClassDB::bind_method(D_METHOD("leaps"), &ColonySim::leaps);
+	ClassDB::bind_method(D_METHOD("king_meals"), &ColonySim::king_meals);
+	ClassDB::bind_method(D_METHOD("leap", "id", "from", "to", "time", "height"), &ColonySim::leap);
+	ClassDB::bind_method(D_METHOD("nearest_of_breed", "breed", "at", "reach", "most"), &ColonySim::nearest_of_breed);
+	ClassDB::bind_method(D_METHOD("rat_density", "center", "cell", "size"), &ColonySim::rat_density);
+	ClassDB::bind_method(D_METHOD("grown_counts"), &ColonySim::grown_counts);
+	ClassDB::bind_method(D_METHOD("set_rat_grown", "id", "meals"), &ColonySim::set_rat_grown);
 	ClassDB::bind_method(D_METHOD("relayout"), &ColonySim::relayout);
 	ClassDB::bind_method(D_METHOD("rat_count"), &ColonySim::rat_count);
 	ClassDB::bind_method(D_METHOD("adult_count"), &ColonySim::adult_count);

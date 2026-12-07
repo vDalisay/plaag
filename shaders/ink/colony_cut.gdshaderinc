@@ -41,6 +41,9 @@ uniform bool ground_throws = false;
 uniform float rage = 0.0;
 uniform float eye_swell = 0.016;
 uniform float strike_size = 1.15;
+// Sewer Kings: the drawn size (the instance's height axis) from which a rat wears
+// what only a King wears. Never, unless this kind's material sets it.
+uniform float king_from = 1e6;
 
 // The texture's rows: standing, four trotting, four galloping, two at a meal.
 const int STAND = 0;
@@ -59,6 +62,9 @@ const int T_TORN_R = 15;
 const int T_DOCKED = 16;
 const int T_SHAGGY = 17;
 const int T_SLEEK = 18;
+// A Sewer King's (scripts/modes/endless/breeds.gd): shown on a rat drawn at king_from
+// or more, a Brute grown by its meals (the sim's scale_of).
+const int T_KING = 19;
 const int T_SHORT = 60;
 
 varying flat vec3 v_ink;
@@ -127,8 +133,12 @@ bool trait_of(int g, float u) {
 	return die(u, g) < (g >= T_SHORT ? 0.33 : 0.16);
 }
 
-// A tag: 0 always, +g when the rat has trait g, -g when it has not.
-bool has(int code, float u) {
+// A tag: 0 always, +g when the rat has trait g, -g when it has not. A King's tag
+// goes by its size, not its seed.
+bool has(int code, float u, bool king) {
+	if (abs(code) == T_KING) {
+		return (code > 0) == king;
+	}
 	return code == 0 || (code > 0) == trait_of(abs(code), u);
 }
 
@@ -139,7 +149,8 @@ void vertex() {
 	int fams = int(UV2.x + 0.5);
 	int show = int(UV2.y + 0.5) - 128;
 	float u = seed_of(COLOR.rgb);
-	bool here = has(show, u) && (fams == 0 || ((fams >> family_of(u)) & 1) != 0);
+	bool king = length(MODEL_MATRIX[1].xyz) >= king_from;
+	bool here = has(show, u, king) && (fams == 0 || ((fams >> family_of(u)) & 1) != 0);
 #ifdef RIM
 	// What lies on the hide has no rim.
 	here = here && role < 1.5;
@@ -158,7 +169,7 @@ void vertex() {
 		}
 		VERTEX = texelFetch(poses, ivec2(id, pose * 3), 0).xyz;
 		NORMAL = texelFetch(poses, ivec2(id, pose * 3 + 1), 0).xyz;
-		if (pull != 0 && has(pull, u)) {
+		if (pull != 0 && has(pull, u, king)) {
 			VERTEX = texelFetch(poses, ivec2(id, pose * 3 + 2), 0).xyz;
 		}
 		bool raging = rage > 0.5;
