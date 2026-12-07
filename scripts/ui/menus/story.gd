@@ -507,19 +507,11 @@ func _update_reveal() -> void:
 
 func _draw_line(font: Font) -> void:
 	_ensure_line_layout()
-	if _laid_lines.is_empty():
+	# the words are cut where the picture is already dark (the beats keep the foot of the
+	# page black under them), so nothing is cleared for them
+	if _laid_lines.is_empty() or _shown_chars <= 0 or _line_alpha <= 0.0:
 		return
 	var count := _laid_lines.size()
-	# the block is cleared where the words will be cut, from the beat's first drawing,
-	# so no hatching runs through a letter
-	var widest := 0.0
-	for line: Dictionary in _laid_lines:
-		widest = maxf(widest, float(line["width"]))
-	var top := LINE_Y - float(count - 1) * LINE_GAP * 0.5 - float(LINE_SIZE) - 12.0
-	var bottom := LINE_Y + float(count - 1) * LINE_GAP * 0.5 + 14.0
-	page.draw_rect(Rect2(-widest * 0.5 - 30.0, top, widest + 60.0, bottom - top), MenuArt.INK_COLOR)
-	if _shown_chars <= 0 or _line_alpha <= 0.0:
-		return
 	var remaining := _shown_chars
 	var bone := Color(MenuArt.BONE_COLOR, _line_alpha)
 	var red := Color(MenuArt.RED_COLOR, _line_alpha)

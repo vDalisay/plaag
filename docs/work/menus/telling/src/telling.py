@@ -248,6 +248,67 @@ def model(region, lit, angle, spacing, wmax, seed, thr=.45, gamma=1.3, least=.5,
     return tone(region, angle, width, spacing, seed, least, 3.0, breaks, vary)
 
 
+def lens(cx, cy, ang, L, w, bow=0.0):
+    """One gouge: a lens of a cut L long and w wide at its middle, pointed at both ends,
+    laid at `ang` radians, bowed sideways by `bow` of its length."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    top, bot = [], []
+    for t in (-1.0, -.55, 0.0, .55, 1.0):
+        hw = w * .5 * max(0.0, 1 - t * t) ** .6
+        b = bow * L * (1 - t * t)
+        x, y = cx + ca * t * L * .5 - sa * b, cy + sa * t * L * .5 + ca * b
+        top.append((x - sa * hw, y + ca * hw))
+        bot.append((x + sa * hw, y - ca * hw))
+    return Polygon(top + bot[::-1][1:-1])
+
+
+def gouges(region, width, seed, angle=0.0, spacing=7.0, length=(12.0, 40.0), gap=(2.0, 10.0), least=.5, wobble=4.0, bow=.05, turn=None, scale=None, dither=.6):
+    """A worked tone: short gouges in staggered rows across `region`, laid at `angle`
+    degrees (clockwise from +x) or at `turn(x, y)` degrees where given, each `width(x, y)`
+    wide at its middle and left out where that falls under `least`; `scale(x, y)` grows
+    the rows' spacing and the cuts' length (the near ground is cut coarser than the far).
+    Thin where it is dark, fat and running together where the light is, to the edges;
+    each cut's threshold is shaken by dither so a tone thins out with no hard edge."""
+    if region.is_empty:
+        return Polygon()
+    from shapely.prepared import prep
+    a = math.radians(angle)
+    ca, sa = math.cos(a), math.sin(a)
+    rot = affinity.rotate(region, -angle, origin=(0, 0))
+    inside = prep(rot.buffer(4))
+    x0, y0, x1, y1 = rot.bounds
+    r = random.Random(seed)
+    out = []
+    y = y0 + r.uniform(0, spacing)
+    while y < y1:
+        k = 1.0
+        x = x0 - r.uniform(0, length[1])
+        while x < x1:
+            px0, py0 = x * ca - y * sa, x * sa + y * ca
+            k = scale(px0, py0) if scale else 1.0
+            L = r.uniform(*length) * k
+            cxr, cyr = x + L * .5, y + r.uniform(-.2, .2) * spacing * k
+            px, py = cxr * ca - cyr * sa, cxr * sa + cyr * ca
+            w = width(px, py)
+            if w >= least * (1 + dither * (2 * r.random() - 1)) and inside.contains(Point(cxr, cyr)):
+                t = (turn(px, py) if turn else angle) + r.uniform(-wobble, wobble)
+                out.append(lens(px, py, math.radians(t), L, w * r.uniform(.8, 1.15), bow * r.uniform(-1, 1)))
+            x += L + r.uniform(*gap) * k
+        y += spacing * r.uniform(.85, 1.2) * (scale(x0 * ca - y * sa, x0 * sa + y * ca) if scale else 1.0)
+    return U(*out).intersection(region) if out else Polygon()
+
+
+def night(region, glow, seed, spacing=6.5, wmax=2.6, base=.25, cross=True, angle=0.0):
+    """A night sky worked to its edges: gouges across it, fat in the light `glow(x, y)`
+    (0..1) and thinning to nothing in the black; where the light is strongest a second
+    cut crosses the first."""
+    first = gouges(region, lambda x, y: base + wmax * glow(x, y) ** 1.3, seed, angle, spacing, (14, 46), (3, 12), least=.45, wobble=3.0)
+    if not cross:
+        return first
+    second = gouges(region, lambda x, y: 1.6 * clip((glow(x, y) - .55) / .45), seed + 1, angle - 24, spacing * 1.3, (10, 26), (6, 18), least=.5, wobble=5.0)
+    return U(first, second)
+
+
 def nick_star(x, y, s, seed):
     """A star cut with four uneven strokes, never a cross of equal arms."""
     r = random.Random(seed)
@@ -270,6 +331,19 @@ def flame(x, y, h, w, lean, seed, rim=2.4):
     body = poly(spline(left + right[1:], closed=False, n=6) + [(x, y + w * .15)])
     heart = sl([(x + r.uniform(-1, 1) * w * .1, y - h * .08), (x + lean * h * .3, y - h * .4), (x + lean * h * .55, y - h * .62)], w * .32, .4)
     return body.buffer(rim), body, heart.intersection(body.buffer(-1.0))
+
+
+def tongue(x, y, h, w, lean, curl, phase, seed):
+    """A tongue of fire standing on (x, y), h high: a body that sways as it climbs and
+    thins to a point, a smaller tongue torn off its side. Returns the body."""
+    r = random.Random(seed)
+    line = [(x + lean * h * t + curl * w * math.sin(t * math.pi * 1.4 + phase), y - h * t) for t in np.linspace(0, 1, 8)]
+    body = taper(line, w, .4, n=6)
+    t0 = r.uniform(.3, .5)
+    bx, by = x + lean * h * t0 + curl * w * math.sin(t0 * math.pi * 1.4 + phase), y - h * t0
+    side = 1 if r.random() < .5 else -1
+    twig = taper([(bx, by), (bx + side * w * .5, by - h * .18), (bx + side * w * .7 + lean * h * .2, by - h * .42)], w * .38, .3, n=5)
+    return U(body, twig, ell(x, y, w * .55, w * .2))
 
 
 def fur_edge(line, length, seed, lean=.8, every=(5, 9), w=4.0):
@@ -387,14 +461,16 @@ def t_star_land():
     # the town on the right hill: roofs crowded under the church and its spire
     hx = 430.0
     hy = ground1(hx)
-    town = []
+    town, roofs = [], []
     r = random.Random(2103)
     x = hx - 250
     while x < hx + 250:
         w = r.uniform(26, 46)
         h = r.uniform(26, 52) * (1.25 - abs(x - hx) / 400)
         gy = ground1(x + w / 2) + 8
-        town.append(P_((x, gy), (x, gy - h), (x + w * .5 + r.uniform(-4, 4), gy - h - w * .7), (x + w, gy - h), (x + w, gy)))
+        ridge = x + w * .5 + r.uniform(-4, 4)
+        town.append(P_((x, gy), (x, gy - h), (ridge, gy - h - w * .7), (x + w, gy - h), (x + w, gy)))
+        roofs.append(P_((x - 2, gy - h + 2), (ridge, gy - h - w * .7), (x + w + 2, gy - h + 2)))
         x += w * r.uniform(.6, .9)
     church = U(P_((hx - 30, hy + 4), (hx - 30, hy - 104), (hx + 40, hy - 104), (hx + 40, hy + 4)),
                P_((hx - 38, hy - 98), (hx + 5, hy - 142), (hx + 48, hy - 98)),
@@ -419,7 +495,22 @@ def t_star_land():
         far = abs(x - L0[0]) / 760
         return (0.25 + 5.2 * (1 - up) ** 2.8) * clip(1.1 - far) ** 1.2 * clip((y + 160) / 40)
     low = P_((-1260, -200), (1160, -200), (1160, 200), (-1260, 200)).difference(land.buffer(1.5)).difference(dark.buffer(3.0))
-    low_sky = knife_lines(low, sky_w, -150, 120, 7.4, 2117, vary=(.75, 1.6))
+    low_sky = night(low, lambda x, y: clip(sky_w(x, y) / 5.4), 2117, spacing=5.4, wmax=3.0, base=.12)
+    # the land worked along its slopes: the ridges caught, fields in furrows, the near
+    # ground going into the black
+    slope = lambda x, y: math.degrees(math.atan((ground1(x + 4) - ground1(x - 4)) / 8))
+
+    def land_w(x, y):
+        d = y - ground1(x)
+        far = abs(x - L0[0]) / 800
+        q = .5 + d / 200
+        field = clip(.5 * math.sin(x / q * .02 + 2 * math.sin(d * .02)) + .5 * math.sin(d * .09 + x * .004) + .1)
+        return (2.4 * clip(1 - d / 70) ** 1.6 * clip(1.1 - far) + 1.3 * field ** 1.4 * clip(1 - d / 300) * clip(1.15 - far)) * clip(d / 5)
+    fields = gouges(land.difference(dark.buffer(3)), land_w, 2118, 0.0, 4.6, (8, 30), (2, 8), least=.5, wobble=4, turn=slope,
+                    scale=lambda x, y: .6 + clip((y - ground1(x)) / 260))
+    roof = U(*roofs).intersection(U(*town))
+    walls = U(gouges(U(*town, church).buffer(-2.2).difference(roof.buffer(1.5)), lambda x, y: .6 + .9 * clip((hx + 60 - x) / 260), 2119, 90.0, 3.4, (4, 12), (2, 6), least=.5, wobble=3),
+              gouges(roof.buffer(-1.5), lambda x, y: .9, 2120, 32.0, 3.0, (5, 12), (3, 7), least=.5, wobble=6))
     rim_cuts = []
     r = random.Random(2123)
     x = -1200
@@ -431,7 +522,7 @@ def t_star_land():
         x += l + r.uniform(8, 60)
     rims = U(*rim_cuts).difference(dark.buffer(2))
     lit = U(engrave(church, (-1, -.5), 3.0, 2131, rows=2), engrave(gib, (-1, -.6), 2.6, 2133, rows=1), engrave(U(*town), (-1, -.8), 2.4, 2135, rows=1))
-    return [('k', U(land, dark)), ('b', low_sky), ('b', rims), ('b', lit), ('b', bars), ('r', windows)]
+    return [('k', U(land, dark)), ('b', low_sky), ('b', fields), ('b', walls.difference(windows.buffer(2))), ('b', rims), ('b', lit), ('b', bars), ('b', windows)]
 
 
 @piece('t_star_sky', [-1100, -420, 2200, 760])
@@ -454,24 +545,20 @@ def t_star_sky():
             continue
         stars.append((x, y, r.uniform(2.0, 4.6) * (1.8 if r.random() < .1 else 1.0)))
     sky = U(*[nick_star(x, y, s, 2210 + i) for i, (x, y, s) in enumerate(stars)])
-    # long torn streaks of cloud, each a few strands lying along the wind, frayed at the
-    # ends, their undersides caught by the star
-    clouds = []
-    cuts = []
-    for i, (cx, cy, wd, ht, tilt) in enumerate([(-600, -250, 760, 30, -4), (560, -160, 820, 36, 3), (-420, 110, 620, 24, -2), (760, 200, 480, 20, 2)]):
-        rr = random.Random(2220 + i)
-        strands = []
-        for j in range(rr.randint(3, 5)):
-            y0 = cy + rr.uniform(-ht, ht) * .9
-            x0 = cx - wd / 2 + rr.uniform(0, wd * .3)
-            x1 = cx + wd / 2 - rr.uniform(0, wd * .3)
-            pts = [(x0 + (x1 - x0) * f, y0 + math.sin(f * 5 + j) * ht * .25 + rr.uniform(-3, 3)) for f in np.linspace(0, 1, 7)]
-            strands.append(taper(pts, 1.0, .6, n=6, mid=ht * rr.uniform(.5, 1.1)))
-        c = affinity.rotate(U(*strands), tilt, origin=(cx, cy)).buffer(2).buffer(-2)
-        clouds.append(c)
-        cuts.append(engrave(c, (.2, 1), 3.0, 2230 + i, rows=2, gap=2.0, min_dot=.35, run=(30, 110)))
-        sky = sky.difference(c.buffer(8))
-    return [('b', sky), ('d', U(*clouds)), ('b', U(*cuts))]
+    # long torn banks of cloud lying along the wind, their bellies caught by the star,
+    # worked to the page's edges in gouges that follow them and die into the black
+    banks = [(-600, -250, 760, 44, -4), (560, -160, 820, 50, 3), (-420, 110, 620, 36, -2), (760, 200, 480, 30, 2)]
+
+    def glow(x, y):
+        g = .12 * clip(1 - (300 - y) / 500)
+        for cx, cy, wd, ht, tilt in banks:
+            yy = y - cy - (x - cx) * math.tan(math.radians(tilt)) + 7 * math.sin(x * .017 + cy)
+            g += clip(1 - abs(yy) / ht) ** .8 * clip(1.25 - abs(x - cx) / (wd * .5)) * (.7 + .3 * math.sin(x * .011 + cy * .1))
+        return clip(g)
+    whole = P_((-1100, -420), (1100, -420), (1100, 340), (-1100, 340))
+    sky = U(*[nick_star(x, y, s, 2210 + i) for i, (x, y, s) in enumerate(stars) if glow(x, y) < .15])
+    worked = night(whole.difference(sky.buffer(6)), glow, 2230, spacing=6.2, wmax=2.8, base=.12)
+    return [('b', U(sky, worked))]
 
 
 def star_fire(k):
@@ -733,13 +820,16 @@ def king_body(kind, light, seed=3600):
     band = band.intersection(mantle.buffer(4))
     if kind == 'hang':
         band, tails = Polygon(), Polygon()
-    lit = lambert((0, 280), (170, 220), light, .5, cylinder=True)
+    lit0 = lambert((0, 280), (170, 220), light, .5, cylinder=True)
+    # standing, the mantle goes dark toward the foot of the page, where the words are cut
+    lit = (lambda x, y: lit0(x, y) * clip((330 - y) / 70)) if kind == 'stand' else lit0
     body = mantle.difference(band.buffer(1.5))
     cuts = [model(body.buffer(-2), lit, 88, 7.2, 3.4, seed + 2, thr=.5, gamma=1.2)]
     for x0, x1, l in [(-120, -150, .9), (-70, -84, .75), (-16, -20, .8), (40, 52, .7), (96, 118, .85)]:
         if kind == 'hang':
             x0, x1 = x0 * .75, x1 * .75
-        cuts.append(sl([(x0, 150 + r.uniform(0, 30)), ((x0 + x1) / 2 + r.uniform(-6, 6), 280), (x1, 150 + 300 * l)], r.uniform(3.4, 5.2), .45))
+        end = 150 + 300 * l if kind != 'stand' or abs(x1) > 150 else min(150 + 300 * l, 310)
+        cuts.append(sl([(x0, 150 + r.uniform(0, 30)), ((x0 + x1) / 2 + r.uniform(-6, 6), (150 + end) / 2), (x1, end)], r.uniform(3.4, 5.2), .45))
     hands = Polygon()
     arms = []
     if kind == 'kneel':
@@ -819,10 +909,10 @@ def crow(pose, seed=7000):
                 wing_cuts.append(gouge(p0, (p0[0] + 10, p0[1] + 14), 2.0, .4))
     ink = affinity.rotate(U(*parts), lean, origin=(4, -10))
     feathers = []
-    for row in range(3):
-        for k in range(6):
-            x = -18 + k * 12 + row * 6 + r.uniform(-2, 2)
-            y = -42 + row * 8 + (x + 16) * .42 + r.uniform(-1.5, 1.5)
+    for row in range(5):
+        for k in range(7):
+            x = -20 + k * 10 + row * 5 + r.uniform(-2, 2)
+            y = -44 + row * 7 + (x + 16) * .42 + r.uniform(-1.5, 1.5)
             if not body.buffer(-2).contains(Point(x, y)) and not tail.contains(Point(x, y)):
                 continue
             feathers.append(gouge((x, y), (x + r.uniform(9, 14), y + r.uniform(2, 4)), r.uniform(2.0, 3.0) * (1 - row * .15), .8))
@@ -830,7 +920,7 @@ def crow(pose, seed=7000):
     feathers = affinity.rotate(U(*feathers, *wing_cuts), lean, origin=(4, -10))
     eye = affinity.rotate(gouge((hx - 4, hy - 2), (hx + 1, hy - 3), 1.8, .2), lean, origin=(4, -10))
     beak_lit = affinity.rotate(sl([tuple(np.array([hx, hy]) + bd * 8 + bn * 3.4), tuple(tip + bn * .3)], 1.8, .5), lean, origin=(4, -10))
-    rim_ = lit_rim(ink, (.3, -1), 2.8, seed + 3, .3, run=(12, 40), gap=(4, 10))
+    rim_ = U(lit_rim(ink, (.3, -1), 3.4, seed + 3, .15, run=(14, 44), gap=(3, 8)), lit_rim(ink, (-.2, 1), 2.0, seed + 4, -.3, run=(8, 26), gap=(4, 10)))
     return [('k', ink), ('b', U(feathers, eye, beak_lit, rim_).intersection(ink.buffer(-.5)))]
 
 
@@ -842,15 +932,18 @@ for _p in ['perch', 'reach', 'tear', 'land']:
 # The stone held in tongs over the anvil, where an iron crown waits: the world comes up
 # under it (the camera goes down with the stone), the collet meets it, sparks; a hammer
 # closes the prongs; the tongs open and go.
+MOUTH = S((280, 210), (300, 110), (440, 84), (580, 112), (600, 210))
+
+
 @piece('cr_world', [-1000, -300, 2000, 760])
 def cr_world():
     reseed(8101)
     r = random.Random(8102)
     floor_y = 300.0
     wall = P_((-1000, -300), (1000, -300), (1000, floor_y), (-1000, floor_y))
-    hood = P_((300, -300), (760, -300), (760, -60), (840, 40), (280, 40), (340, -60))
-    hearth = P_((290, 40), (830, 40), (830, 260), (290, 260))
-    mouth = S((400, 210), (420, 110), (560, 84), (700, 112), (720, 210))
+    hood = P_((180, -300), (640, -300), (640, -60), (720, 40), (160, 40), (220, -60))
+    hearth = P_((170, 40), (710, 40), (710, 260), (170, 260))
+    mouth = MOUTH
     stones = []
     for row in range(11):
         y = -290 + row * 52
@@ -859,18 +952,25 @@ def cr_world():
             w = r.uniform(90, 150)
             stones.append(P_((x + 4, y + 4), (x + w - 4, y + 4 + r.uniform(-2, 2)), (x + w - 5, y + 48), (x + 5, y + 47)))
             x += w
-    near_fire = lambda x, y: clip(1.25 - math.hypot((x - 560) / 520, (y - 150) / 420))
+    near_fire = lambda x, y: clip(1.25 - math.hypot((x - 440) / 520, (y - 150) / 420))
     stone_lit = []
     for i, s in enumerate(stones):
         c = s.centroid
         k = near_fire(c.x, c.y)
         if k > .08:
-            stone_lit.append(engrave(s, (.9 if c.x < 560 else -.9, .2), 2.4 * (.4 + k), 8110 + i, rows=1 if k < .5 else 2, min_dot=.3, run=(20, 60)))
+            stone_lit.append(engrave(s, (.9 if c.x < 440 else -.9, .2), 2.4 * (.4 + k), 8110 + i, rows=1 if k < .5 else 2, min_dot=.3, run=(20, 60)))
+    faces = U(*stones).buffer(-3)
+    stone_lit.append(gouges(faces, lambda x, y: .2 + .4 * clip(1 - abs(x + 60) / 420) + 2.0 * near_fire(x, y) ** 1.2, 8111, 0.0, 4.2, (6, 22), (2, 8), least=.5, wobble=8))
+    stone_lit.append(gouges(faces, lambda x, y: 1.6 * clip((near_fire(x, y) - .5) / .5), 8112, -35.0, 5.0, (5, 14), (4, 10), least=.5, wobble=6))
     anvil = U(P_((-150, 40), (150, 40), (150, 74), (96, 84), (70, 150), (130, 210), (150, 300), (-150, 300), (-130, 210), (-70, 150), (-96, 84), (-150, 74)),
               S((-150, 42), (-240, 50), (-300, 62), (-232, 70), (-150, 74)))
-    anvil_lit = U(sl([(-286, 60), (-200, 46), (-60, 41.5), (90, 42)], 4.4, .4), engrave(anvil, (.8, -.4), 3.0, 8120, rows=2, run=(20, 70)))
+    anvil = affinity.scale(anvil, ANVIL_S, ANVIL_S, origin=(0, 40))
+    anvil_lit = U(affinity.scale(sl([(-286, 60), (-200, 46), (-60, 41.5), (90, 42)], 4.4, .4), ANVIL_S, ANVIL_S, origin=(0, 40)),
+                  engrave(anvil, (.8, -.4), 3.0, 8120, rows=2, run=(20, 70)),
+                  gouges(anvil.buffer(-3), lambda x, y: 2.2 * clip((x + 60) / 300) ** 1.2, 8121, 90.0, 4.0, (6, 20), (3, 8), least=.5, wobble=3))
     floor = P_((-1000, floor_y), (1000, floor_y), (1000, 480), (-1000, 480))
-    flags = knife_lines(floor, lambda x, y: 2.6 * near_fire(x, y) ** 1.4 + .1, floor_y + 6, 470, 8.0, 8130)
+    flags = gouges(floor.difference(anvil.buffer(3)), lambda x, y: .3 + 2.6 * near_fire(x, y) ** 1.3, 8130, 0.0, 5.0, (10, 36), (2, 9), least=.5, wobble=3,
+                   scale=lambda x, y: .6 + (y - floor_y) / 180)
     tools = []
     for x, kind in [(-560, 'tongs'), (-480, 'hammer'), (-420, 'hammer'), (-660, 'rasp')]:
         if kind == 'tongs':
@@ -883,8 +983,8 @@ def cr_world():
     tools_lit = engrave(U(*tools), (1, -.2), 2.2, 8140, rows=1, run=(16, 50))
     dark = U(hood, hearth)
     near = [s for s in stones if near_fire(s.centroid.x, s.centroid.y) > .12]
-    return [('k', wall), ('d', U(*near).difference(dark.buffer(4))), ('b', U(*stone_lit).difference(dark.buffer(4))),
-            ('k', U(dark.difference(mouth), anvil, *tools, pegs)), ('d', mouth), ('b', U(anvil_lit, tools_lit)), ('b', flags)]
+    return [('k', wall), ('b', U(*stone_lit).difference(dark.buffer(4)).difference(anvil.buffer(3))),
+            ('k', U(dark, anvil, *tools, pegs)), ('b', flags), ('b', U(anvil_lit, tools_lit))]
 
 
 def forge_fire(k):
@@ -892,25 +992,28 @@ def forge_fire(k):
     bone hearts, black rimmed, coals, sparks going up the hood."""
     rims, reds, hearts = [], [], []
     r = random.Random(8200 + k)
-    for j in range(9):
-        x = 420 + j * 36 + r.uniform(-8, 8)
-        h = r.uniform(50, 120) * (1.3 - abs(j - 4) / 6)
-        rim_, red, bone = flame(x, 212, h, r.uniform(24, 34), r.uniform(-.15, .15), 8210 + k * 20 + j, 2.6)
-        rims.append(rim_)
-        reds.append(red)
-        hearts.append(bone)
-    coals = U(*[ell(410 + j * 26 + r.uniform(-6, 6), 214 + r.uniform(-4, 4), r.uniform(9, 15), r.uniform(5, 8)) for j in range(13)])
-    sparks_ = U(*[gouge((x, y), (x + r.uniform(-4, 4), y - r.uniform(6, 14)), 1.8, .3) for x, y in [(r.uniform(420, 700), r.uniform(-20, 90)) for _ in range(16)]])
-    return [('k', U(*rims)), ('r', U(*reds)), ('b', U(*hearts)), ('k', coals), ('r', coals.buffer(-2.5)), ('b', sparks_)]
+    for j in range(7):
+        x = 310 + j * 44 + r.uniform(-10, 10)
+        h = r.uniform(70, 150) * (1.25 - abs(j - 3) / 6)
+        body = tongue(x, 214, h, r.uniform(26, 40), r.uniform(-.25, .25), r.uniform(.4, .9), k * 2.1 + j, 8210 + k * 20 + j)
+        rims.append(body.buffer(2.6))
+        reds.append(body)
+    coals = U(*[ell(290 + j * 26 + r.uniform(-6, 6), 214 + r.uniform(-4, 4), r.uniform(9, 15), r.uniform(5, 8)) for j in range(13)])
+    sparks_ = U(*[gouge((x, y), (x + r.uniform(-4, 4), y - r.uniform(6, 14)), 1.8, .3) for x, y in [(r.uniform(300, 580), r.uniform(-20, 90)) for _ in range(16)]])
+    body = U(*reds, *hearts)
+    licks = gouges(body.buffer(-3), lambda x, y: 2.4 * clip((212 - y) / 70) ** .7, 8230 + k, -90.0, 6.0, (10, 30), (6, 16), least=.6, wobble=14, bow=.15)
+    cracks = U(*[gouge((290 + j * 26 - 6, 214 + (j % 3) - 2), (290 + j * 26 + 5, 212 - (j % 2) * 2), 1.6, .3) for j in range(13)])
+    glow = gouges(MOUTH, lambda x, y: .4 + 2.4 * clip((y - 60) / 150) ** 1.2, 8240, 0.0, 4.4, (8, 24), (3, 8), least=.5, wobble=5)
+    return [('b', glow.difference(U(*rims).buffer(2))), ('k', U(*rims)), ('b', body.difference(licks)), ('k', coals), ('b', coals.buffer(-2.2).difference(cracks)), ('b', sparks_)]
 
 
 for _k in range(3):
-    register('cr_fire%d' % _k, [380, -40, 380, 280], (lambda k=_k: forge_fire(k)))
+    register('cr_fire%d' % _k, [260, -40, 380, 280], (lambda k=_k: forge_fire(k)))
 
 
 @piece('cr_crown', [-80, -100, 160, 140])
 def cr_crown():
-    return crown_layers(inside=True, light=(.8, -.6), seed=8300)
+    return crown_layers(inside=True, light=(.8, -.6), seed=8300, bone=1.5)
 
 
 def tongs(open_):
@@ -953,8 +1056,8 @@ def sparks(k):
         l = r.uniform(10, 26) * (1.2 - k * .25)
         p0 = (math.cos(a) * d0, math.sin(a) * d0 + 10 * k * k)
         p1 = (p0[0] + math.cos(a) * l, p0[1] + math.sin(a) * l + 4 * k)
-        (red if j % 5 == 0 else out).append(gouge(p0, p1, r.uniform(1.6, 3.0), r.uniform(-1, 1)))
-    return [('b', U(*out).difference(ell(0, 0, 18, 16))), ('r', U(*red).difference(ell(0, 0, 18, 16)))]
+        out.append(gouge(p0, p1, r.uniform(1.6, 3.0), r.uniform(-1, 1)))
+    return [('b', U(*out).difference(ell(0, 0, 18, 16)))]
 
 
 for _k in range(3):
@@ -962,6 +1065,8 @@ for _k in range(3):
 
 
 CROWN_ON_ANVIL = -25.0      # the anvil's face under the crown's foot, from the stone
+ANVIL_S = 1.8               # the anvil cut up to take the crown at FORGE_S
+FORGE_S = 1.8               # the crown, tongs, hammer and stone come up to this with the anvil
 
 
 def beat_crown():
@@ -971,20 +1076,22 @@ def beat_crown():
         u = min(1.0, i / 13)
         oy = 200 * (1 - u) ** 2
         fire = 'cr_fire%d' % ((i // 2) % 3)
-        f = [('cr_world', 0, oy + CROWN_ON_ANVIL), (fire, 0, oy + CROWN_ON_ANVIL), ('cr_crown', 0, oy)]
+        sc = 1 + (FORGE_S - 1) * u * u
+        wy = oy + (CROWN_ON_ANVIL + 40) * sc - 40
+        f = [('cr_world', 0, wy), (fire, 0, wy), ('cr_crown', 0, oy, sc)]
         if i in (14, 15, 16):
-            f.append(('cr_spark%d' % (i - 14), -40, 0))
+            f.append(('cr_spark%d' % (i - 14), -40 * sc, 0, sc))
         hammer = {17: (-250, -150, -34), 18: (-240, -140, -34), 19: (-170, -80, -12), 20: (-66, -6, 6), 21: (-120, -50, -6), 22: (-220, -130, -28)}.get(i)
         if hammer:
-            f.append(('cr_hammer', hammer[0], hammer[1], 1.0, hammer[2]))
+            f.append(('cr_hammer', hammer[0] * sc, hammer[1] * sc, sc, hammer[2]))
         if i in (20, 21, 22):
-            f.append(('cr_spark%d' % (i - 20), -62, -2))
+            f.append(('cr_spark%d' % (i - 20), -62 * sc, -2 * sc, sc))
         if i < 26:
-            f.append(('cr_tongs0', 0, 0))
+            f.append(('cr_tongs0', 0, 0, sc))
         elif i < 35:
             k = i - 26
-            f.append(('cr_tongs1', 26 * k, -34 * k))
-        f.append(('t_stone', 0, 0))
+            f.append(('cr_tongs1', 26 * k * sc, -34 * k * sc, sc))
+        f.append(('t_stone', 0, 0, sc))
         frames.append(f)
     BEATS['crown'] = dict(len=n / 12.0, hold=14, frames=frames)
 
@@ -1002,18 +1109,27 @@ def kn_king():
 
 
 def far_king(bow, seed):
-    """A king kneeling far off, in profile facing -x: a black shape, crowned, the crown's
-    points and the robe's back caught. Knees' line at y = 0, 100 high upright."""
+    """A king kneeling far off, in profile facing -x: a black mass of mantle over his
+    heels, the back bowed, the hands joined before the face, crowned; the window's light
+    on his shoulders and down the mantle's folds, cut in gouges that follow its fall."""
     b = 1.0 if bow else 0.0
-    head = (-12 - 14 * b, -88 + 14 * b)
-    robe = S((-26, -66 + 8 * b), (-34, -30), (-40, 0), (44, 0), (38, -20), (20, -56), (2, -72))
-    head_g = ell(head[0], head[1], 11, 13, 20 * b)
-    crown = affinity.rotate(affinity.scale(P_((-12, -10), (-10, -22), (-6, -13), (-1, -25), (3, -13), (8, -22), (10, -10)).buffer(.6), 1.5, 1.5, origin=(0, -10)), -30 * b, origin=(0, 0))
-    crown = affinity.translate(crown, head[0], head[1] - 6)
-    hands = taper([(-24, -52 + 6 * b), (-34 - 4 * b, -46 + 8 * b)], 6, 4, n=3)
-    ink = U(robe, head_g, crown, hands)
-    lit = U(sl([(-24, -66 + 8 * b), (-4, -70), (18, -58)], 3.0, .5), crown.buffer(-1.2), lit_rim(robe, (-.4, -1), 2.2, seed, .4, run=(16, 40)))
-    return [('k', ink), ('b', lit.intersection(ink.buffer(-.4)))]
+    hip = (8.0, -34.0)
+    up = lambda p: turn_pt(p, -24 * b, hip)
+    upper = [up(q) for q in [(-34, -40), (-26, -66), (-14, -80), (4, -82), (18, -70), (28, -48)]]
+    mantle = S((-40, -2), (-46, -18), *upper, (34, -24), (52, -8), (72, 0), (10, 4))
+    hc = up((-8, -94))
+    head = ell(hc[0], hc[1], 10, 12, -24 * b)
+    crown = P_((-11, -6), (-10, -18), (-6, -10), (-1, -21), (3, -10), (8, -18), (10, -6)).buffer(.8)
+    crown = affinity.translate(affinity.rotate(crown, -24 * b, origin=(0, 0)), hc[0], hc[1] - 8)
+    h0, h1 = up((-26, -60)), up((-40, -74))
+    hands = taper([h0, h1], 7, 5, n=3)
+    ink = U(mantle, head, crown, hands)
+    lit = lambert((-6, -50), (44, 50), (-.6, -1), .5)
+    folds = gouges(mantle.buffer(-1.5), lambda x, y: 2.0 * clip((lit(x, y) - .35) / .65) ** .9, seed, 0.0, 3.0, (6, 16), (1.5, 4),
+                   least=.45, wobble=5, turn=lambda x, y: 96 + 18 * clip((x - 10) / 50), bow=.08)
+    cut_ = U(folds, lit_rim(ink, (-.6, -1), 2.4, seed + 1, .25, run=(12, 40), gap=(3, 8)), crown.buffer(-1.0), hands.buffer(-1.4),
+             gouge((hc[0] - 6, hc[1] - 2), (hc[0] - 2, hc[1] + 6), 1.6, .3))
+    return [('k', ink), ('b', cut_.intersection(ink.buffer(-.4)))]
 
 
 KN_FAR = [(-420, 250, .95, 8701), (-600, 196, .78, 8702), (-760, 160, .64, 8703), (430, 246, .92, 8704), (610, 192, .76, 8705), (770, 158, .62, 8706)]
@@ -1044,12 +1160,17 @@ def kn_nave():
         w = 80 if abs(x) < 700 else 110
         p = P_((x - w / 2, -320), (x + w / 2, -320), (x + w / 2, 300), (x - w / 2, 300))
         pillars.append(p)
+        sg = 1 if x < -300 else -1
         lit.append(engrave(p, (-1, -.1) if x > 0 else (1, -.1), 3.0, 8810 + i, rows=2, run=(40, 120)))
+        lit.append(gouges(p.buffer(-3), lambda X, Y, px=x, w=w, sg=sg: .35 + 1.9 * clip(1 - abs(X - (px + sg * w * .3)) / (w * .45)), 8815 + i, 90.0, 4.0,
+                          (10, 34), (3, 9), least=.5, wobble=2))
     floor = P_((-1000, 220), (1000, 220), (1000, 460), (-1000, 460))
     pool = lambda x, y: clip(1.2 - math.hypot((x + 40) / 520, (y - 300) / 90))
-    flags = knife_lines(floor, lambda x, y: .2 + 2.8 * pool(x, y) ** 1.2, 226, 460, 7.0, 8820)
+    wall = P_((-1000, -320), (1000, -320), (1000, 220), (-1000, 220)).difference(U(*pillars).buffer(2))
+    courses = gouges(wall, lambda x, y: .3 + 1.5 * clip(1.1 - math.hypot((x + 120) / 700, (y - 120) / 330)) ** 1.4, 8819, 0.0, 5.2, (10, 40), (2, 8), least=.5, wobble=2)
+    flags = gouges(floor, lambda x, y: .3 + 2.8 * pool(x, y) ** 1.2, 8820, 0.0, 5.0, (12, 40), (2, 8), least=.5, wobble=3, scale=lambda x, y: .6 + (y - 220) / 200)
     joints = U(*[gouge((x0, 226), (x0 * 1.9, 460), 1.6 * clip(pool(x0, 300) + .2), .3) for x0 in range(-900, 901, 150)])
-    return [('d', U(*pillars)), ('b', U(*lit)), ('b', flags.difference(joints.buffer(1.5)))]
+    return [('k', U(*pillars)), ('b', U(*lit, courses)), ('b', flags.difference(joints.buffer(1.5)))]
 
 
 def kn_light(k):
@@ -1115,13 +1236,24 @@ def dt_land():
              P_((kx + 40, 34), (kx + 40, -40), (kx + 110, -40), (kx + 110, 34)))
     broken = P_((kx + 70, -40), (kx + 84, -62), (kx + 96, -46), (kx + 110, -58), (kx + 110, -40))
     windows = U(*[P_((kx + dx, dy), (kx + dx + 8, dy), (kx + dx + 8, dy + 16), (kx + dx, dy + 16)) for dx, dy in [(-30, -90), (2, -90), (-14, -40), (66, -18)]])
-    smoke = []
-    for j in range(7):
-        cx = kx - 10 - j * 90 - j * j * 8
-        cy = -150 - j * 26 + r.uniform(-10, 10)
-        smoke.append(ell(cx, cy, 50 + j * 16, 28 + j * 6, r.uniform(-10, 10)))
-    smoke = U(*smoke).buffer(6).buffer(-6)
-    smoke_lit = engrave(smoke, (.4, 1), 3.0, 9110, rows=3, gap=2.4, min_dot=.3, run=(30, 100))
+    # the smoke: a long black river going over to the left, rolling, cut in long gouges
+    # that swirl with it, its belly caught by the fire under it
+    sx0 = kx - 10
+    s_t = lambda x: clip((sx0 - x) / 1500)
+    s_cy = lambda x: -160 - 230 * s_t(x) + 50 * math.sin(s_t(x) * 5)
+    s_hw = lambda x: 40 + 120 * s_t(x) ** .8
+    spts = [(sx0 - 1500 * t, s_cy(sx0 - 1500 * t)) for t in np.linspace(0, 1, 16)]
+    smoke = taper(spts, 70, 280, n=6).union(ell(sx0, -150, 40, 30)).buffer(14).buffer(-14)
+
+    def s_turn(x, y):
+        t = s_t(x)
+        dy = (s_cy(x - 6) - s_cy(x + 6)) / 12
+        return 180 + math.degrees(math.atan(dy)) + 38 * math.sin(x * .016 + y * .028)
+
+    def s_w(x, y):
+        under = clip((y - s_cy(x)) / (2 * s_hw(x)) + .5)
+        return (.3 + 2.6 * under ** 1.6) * clip(1.15 - s_t(x)) * (.8 + .2 * math.sin(x * .03))
+    smoke_lit = gouges(smoke.buffer(-2), s_w, 9110, 180.0, 4.6, (18, 60), (3, 10), least=.45, wobble=6, turn=s_turn, bow=.2)
     trees = []
     for j, (x, h) in enumerate([(-700, 120), (-560, 90), (-330, 70), (240, 60), (800, 100)]):
         y = hz(x) + 4
@@ -1132,7 +1264,11 @@ def dt_land():
     pole = U(taper([(-200, py + 4), (-196, py - 84)], 5, 3.4, n=3), taper([(-196, py - 84), (-160, py - 60)], 3.4, 2.4, n=3))
     cloth = S((-196, py - 80), (-186, py - 40), (-178, py - 20), (-190, py - 10), (-200, py - 34))
     glow = lambda x, y: clip(1.25 - math.hypot((x - kx) / 900, (y - 140) / 260))
-    fields = knife_lines(land, lambda x, y: .1 + 2.2 * glow(x, y) ** 2.2 * clip((y - hz(x)) / 30) * clip(1 - (y - hz(x)) / 200), 156, 420, 7.4, 9120, least=.6)
+    fields = gouges(land, lambda x, y: (.3 + 2.4 * glow(x, y) ** 2.0 * clip(1 - (y - hz(x)) / 240)) * clip((y - hz(x)) / 8), 9120, 0.0, 4.4, (8, 30), (2, 8),
+                    least=.5, wobble=4, scale=lambda x, y: .55 + clip((y - hz(x)) / 260))
+    air = P_((-1000, -320), (1000, -320), (1000, 200), (-1000, 200)).difference(land.buffer(1.5)).difference(smoke.buffer(3))
+    sky_glow = lambda x, y: clip(1.15 - math.hypot((x - kx) / 620, (y + 40) / 300)) ** 1.4 * .95 + .12 * clip((y + 120) / 300)
+    sky = night(air, sky_glow, 9121, spacing=6.0, wmax=2.6, base=.12)
     rims = []
     x = -980
     while x < 980:
@@ -1142,8 +1278,8 @@ def dt_land():
         x += l + r.uniform(10, 60)
     keep_lit = engrave(U(keep, crag), (-1, .3), 2.8, 9130, rows=2, run=(16, 60))
     dark = U(crag, keep, *trees, pole, cloth)
-    return [('d', smoke), ('b', smoke_lit), ('k', U(land, dark)), ('b', U(fields, *rims).difference(dark.buffer(2))),
-            ('b', keep_lit.difference(broken.buffer(1))), ('k', broken), ('r', windows)]
+    return [('b', sky.difference(dark.buffer(3))), ('k', smoke), ('b', smoke_lit), ('k', U(land, dark)), ('b', U(fields, *rims).difference(dark.buffer(2))),
+            ('b', keep_lit.difference(broken.buffer(1))), ('k', broken), ('b', windows)]
 
 
 def dt_fire(k):
@@ -1153,17 +1289,17 @@ def dt_fire(k):
     rims, reds, hearts = [], [], []
     for j in range(6):
         x = kx - 46 + j * 18 + r.uniform(-4, 4)
-        rim_, red, bone = flame(x, -130, r.uniform(40, 90), r.uniform(18, 26), r.uniform(-.3, -.05), 9210 + k * 10 + j, 2.4)
-        rims.append(rim_)
-        reds.append(red)
-        hearts.append(bone)
+        body = tongue(x, -130, r.uniform(50, 110), r.uniform(18, 26), r.uniform(-.35, -.1), r.uniform(.4, .8), k * 2.1 + j, 9210 + k * 10 + j)
+        rims.append(body.buffer(2.4))
+        reds.append(body)
     for j in range(3):
         x = kx + 74 + j * 14
-        rim_, red, bone = flame(x, -44, r.uniform(30, 50), 16, -.2, 9250 + k * 10 + j, 2.2)
-        rims.append(rim_)
-        reds.append(red)
-        hearts.append(bone)
-    return [('k', U(*rims)), ('r', U(*reds)), ('b', U(*hearts))]
+        body = tongue(x, -44, r.uniform(34, 56), 16, -.25, .6, k * 2.1 + j, 9250 + k * 10 + j)
+        rims.append(body.buffer(2.2))
+        reds.append(body)
+    body = U(*reds)
+    licks = gouges(body.buffer(-2.4), lambda x, y: 1.6, 9260 + k, -90.0, 5.0, (8, 22), (5, 12), least=.6, wobble=14, bow=.15)
+    return [('k', U(*rims)), ('b', body.difference(licks))]
 
 
 for _k in range(3):
@@ -1184,7 +1320,7 @@ def dt_ash():
         a = r.uniform(0, math.pi)
         g = gouge((x, y), (x + math.cos(a) * s * 2, y + math.sin(a) * s), s * .8, .3)
         (emb if j % 6 == 0 else ash).append(g)
-    return [('b', U(*ash)), ('r', U(*emb))]
+    return [('b', U(*ash, *emb))]
 
 
 def beat_daughter():
@@ -1264,9 +1400,10 @@ def rp_sky():
     reseed(9501)
     r = random.Random(9502)
     reg = P_((-1100, -500), (1100, -500), (1100, 500), (-1100, 500))
-    lines = knife_lines(reg, lambda x, y: (.1 + 1.3 * clip((y - 120) / 380) ** 2.0) * clip(1.15 - abs(x) / 1100), 0, 500, 8.0, 9503, least=.55, vary=(.8, 1.7))
-    stars = U(*[nick_star(r.uniform(-1080, 1080), r.uniform(-480, 40), r.uniform(1.8, 3.4), 9510 + j) for j in range(28)])
-    return [('b', U(lines, stars))]
+    stars = U(*[nick_star(r.uniform(-1080, 1080), r.uniform(-480, -40), r.uniform(1.8, 3.4), 9510 + j) for j in range(28)])
+    glow = lambda x, y: clip((y + 60) / 520) ** 1.6 * clip(1.2 - abs(x) / 1100) * (.8 + .2 * math.sin(x * .01 + y * .02))
+    worked = night(reg.difference(stars.buffer(6)), glow, 9503, spacing=6.0, wmax=2.6, base=.1)
+    return [('b', U(worked, stars))]
 
 
 @piece('rp_crows', [-1000, -460, 2000, 260])
@@ -1321,8 +1458,10 @@ def cw_sky():
     hz = lambda x: 300 + 10 * math.sin(x * .007)
     land = poly([(x, hz(x)) for x in np.linspace(-1100, 1100, 100)] + [(1100, 500), (-1100, 500)])
     band = P_((-1100, 230), (1100, 230), (1100, 320), (-1100, 320)).difference(land)
-    lines = knife_lines(reg.difference(land.buffer(2)), lambda x, y: (.1 + 2.6 * clip((y - 60) / 240) ** 2.2), -100, 320, 6.4, 9603, least=.55, vary=(.8, 1.6))
-    return [('k', land), ('b', lines)]
+    glow = lambda x, y: clip((y + 140) / 440) ** 1.7 * (.85 + .15 * math.sin(x * .008))
+    worked = night(reg.difference(land.buffer(2)), glow, 9603, spacing=5.6, wmax=2.8, base=.15)
+    ground = gouges(land.buffer(-2), lambda x, y: .35 + 1.4 * clip(1 - (y - hz(x)) / 60) ** 1.5, 9604, 0.0, 4.0, (8, 26), (3, 9), least=.5, wobble=4)
+    return [('k', land), ('b', U(worked, ground))]
 
 
 @piece('cw_eyes', [-60, -20, 120, 140])
@@ -1333,8 +1472,8 @@ def cw_eyes():
     return [('r', affinity.rotate(U(*out), HANG_LEAN, origin=(0, 0)))]
 
 
-CROW_PERCH = (-88.0, 74.0)
-CROW_S = 1.05
+CROW_PERCH = (-104.0, 96.0)
+CROW_S = 1.6
 
 
 def beat_crows():
@@ -1392,7 +1531,7 @@ def tail_pts(swing=0.0, wave=0.0, phase=0.0):
     return out
 
 
-def rat_body(breath=0.0, hiss=False, swing=0.0, wave=0.0, phase=0.0, light=(-.5, -1.0), with_tail=True):
+def rat_body(breath=0.0, hiss=False, swing=0.0, wave=0.0, phase=0.0, light=(-.5, -1.0), with_tail=True, fur=False):
     """The lean body (after lead.lean_body_layers): a deep narrow chest, the belly drawn
     up, the shoulder blades and the pelvis standing out of a bowed back with the spine's
     knobs along it, hard haunches, sinewy forelegs, the far one lifted with the claws
@@ -1470,9 +1609,30 @@ def rat_body(breath=0.0, hiss=False, swing=0.0, wave=0.0, phase=0.0, light=(-.5,
         rings = U(rings, gouge(tuple(c - nrm * 3), tuple(c + nrm * 3 + d * 1.5), 1.2 - i * .05))
     rim_ = lit_rim(ink, light, 2.6, 89, .4, run=(14, 40), gap=(6, 16))
     bone = U(*ribs, *spine, blade, haunch, sinew, hatch_h, hatch_f, rim_).intersection(ink.buffer(-.8))
+    if fur:
+        bone = U(rat_fur(torso, light), *spine, sinew, rim_).intersection(ink.buffer(-.8))
     if not with_tail:
         rings = Polygon()
     return U(ink, claws), [('b', bone), ('b', rings.intersection(tail.buffer(-.3))), ('b', claws)]
+
+
+def rat_fur(torso, light, seed=91):
+    """The body's fur in gouges that follow the form, fat where the light strikes and
+    gone into the black where it does not: along the flank from the shoulder back, round
+    the haunch, down over the belly; never a rib."""
+    flank_lit = lambert((60, 62), (46, 30), light, .45)
+    haunch_lit = lambert((20, 64), (20, 26), light, .6)
+    hz = ell(20, 64, 21, 28, -14)
+
+    def lit(x, y):
+        return max(haunch_lit(x, y), flank_lit(x, y) * .9) if hz.contains(Point(x, y)) else flank_lit(x, y)
+
+    def turn(x, y):
+        if hz.contains(Point(x, y)):    # round the haunch
+            return math.degrees(math.atan2(y - 64, x - 20)) + 90
+        return 190 - 30 * clip((y - 58) / 34)   # back along the flank, falling at the belly
+    w = lambda x, y: 1.6 * clip((lit(x, y) - .3) / .7) ** .8
+    return gouges(torso.buffer(-1.2), w, seed, 0.0, 2.3, (3.5, 8.0), (1.0, 3.0), least=.32, wobble=7, turn=turn, bow=.12)
 
 
 def rat_tail(swing=0.0, wave=0.0, phase=0.0, light=(-.5, -1.0)):
@@ -1490,7 +1650,7 @@ def rat_tail(swing=0.0, wave=0.0, phase=0.0, light=(-.5, -1.0)):
     return [('k', tail), ('b', U(rings, rim_).intersection(tail.buffer(-.3)))]
 
 
-def rat_head(jaw=0.0, eye='bone', light=(-.5, -1.0), seed=5200):
+def rat_head(jaw=0.0, eye='bone', light=(-.5, -1.0), seed=5200, fur=False):
     """The head, facing +x, unturned: a long wedge of a skull, the masseter's bulge, a
     torn ear laid back, a small eye under the brow; the lower jaw dropped `jaw` degrees
     about the hinge; chisel teeth. eye: 'bone' a glint, 'red' taken by the stone, 'shut'.
@@ -1509,7 +1669,9 @@ def rat_head(jaw=0.0, eye='bone', light=(-.5, -1.0), seed=5200):
     lit = lambert((114, 40), (32, 15), light, .5)
     eye_c = (110.5, 38.2)
     socket = ell(eye_c[0], eye_c[1], 6.4, 4.6, -10)
-    cuts = [model(skull.difference(socket.buffer(1.5)).buffer(-1.2), lit, -62, 3.1, 1.9, seed + 1, thr=.42)]
+    face = skull.difference(socket.buffer(1.5)).buffer(-1.2)
+    cuts = [model(face, lit, -62, 3.1, 1.9, seed + 1, thr=.42) if not fur else
+            gouges(face, lambda x, y: 1.5 * clip((lit(x, y) - .35) / .65) ** .9, seed + 1, 20.0, 2.0, (2.4, 5.0), (.8, 2.2), least=.3, wobble=8, turn=lambda x, y: 18 + 14 * clip((y - 44) / 14))]
     cuts.append(sl([(99, 31.5), (106, 32.2), (114, 34.4), (119, 37.4)], 2.8, .45))
     cuts.append(sl([(98, 50), (106, 53.5), (117, 55)], 2.2, .5))
     cuts.append(sl([(118, 44.5), (129, 48), (138, 52.4)], 1.9, .5))
@@ -1532,10 +1694,10 @@ def rat_head(jaw=0.0, eye='bone', light=(-.5, -1.0), seed=5200):
     return ink, [('b', bone)] + out_eye + [('b', teeth)], [('b', whisk)]
 
 
-def rat(breath=0.0, turn=0.0, jaw=0.0, eye='bone', swing=0.0, wave=0.0, phase=0.0, crown=False, hiss=False, light=(-.5, -1.0), seed=5200, with_tail=True):
+def rat(breath=0.0, turn=0.0, jaw=0.0, eye='bone', swing=0.0, wave=0.0, phase=0.0, crown=False, hiss=False, light=(-.5, -1.0), seed=5200, with_tail=True, fur=False):
     """The Rat King as one print, the head turned `turn` degrees about its neck."""
-    body_ink, body_light = rat_body(breath, hiss, swing, wave, phase, light, with_tail)
-    hink, hlight, hout = rat_head(jaw, eye, light, seed)
+    body_ink, body_light = rat_body(breath, hiss, swing, wave, phase, light, with_tail, fur)
+    hink, hlight, hout = rat_head(jaw, eye, light, seed, fur)
     T_ = lambda g: affinity.rotate(g, turn, origin=RAT_NECK) if turn else g
     hink = T_(hink)
     nk = RAT_NECK
@@ -1594,34 +1756,79 @@ def md_ground():
         grass.append(taper([(x, y), (x + lean * .4, y - h * .6), (x + lean, y - h)], r.uniform(2.0, 3.4), .2, n=3))
         x += r.uniform(5, 16)
     stakes = U(*[taper([(x, bank_y(x) + 4), (x + l, bank_y(x) - h)], 5.0, 2.6, n=3) for x, h, l in [(-760, 58, -8), (-720, 44, 5), (410, 64, 10), (448, 40, -4), (880, 52, 6)]])
-    # the low sky over the bank, a little light left in it, dying upward
-    def sky_w(x, y):
-        up = clip((bank_y(x) - y) / 90)
-        return (0.2 + 2.2 * (1 - up) ** 3.2) * clip(1.15 - abs(x + 120) / 900)
     low = P_((-1000, -150), (1000, -150), (1000, 40), (-1000, 40)).difference(bank.buffer(1.5)).difference(U(*grass, stakes).buffer(2.5))
-    sky = knife_lines(low, sky_w, -140, 40, 6.6, 6103, vary=(.8, 1.6))
-    # the mud: lines across it that open out toward us; the ruts running into the dark,
-    # water standing in them and in the hollows, caught bright
+    # the low sky over the bank, the last light lying along it, worked to the edges
+    sky = night(low, lambda x, y: clip(1 - (bank_y(x) - y) / 110) ** 1.8 * clip(1.2 - abs(x + 120) / 1000), 6103, spacing=5.2, wmax=2.6, base=.1)
+    # the mud, worked to the edges: furrows of gouges across it, fine far off and coarse
+    # near, wet where the low light lies on it; two ruts running away into the dark with
+    # water standing in them; puddles holding the light; hoof and boot prints trodden in;
+    # churned where the crown comes down; the foreground in shadow where the words go
     ruts = []
-    for x0, x1, w0, ph in [(-150, -640, 10, .3), (70, 420, 11, 1.9)]:
-        pts = [(x0 + (x1 - x0) * f + 18 * math.sin(f * 7 + ph) * f, mud_y(x0) + 3 + 440 * f) for f in np.linspace(0, 1, 10)]
-        ruts.append(taper(pts, w0 * .4, w0 * 2.6, n=6).difference(U(*[P_((-1000, y), (1000, y), (1000, y + g), (-1000, y + g)) for y, g in [(60 + 50 * ph, 14), (190 + 30 * ph, 26)]])))
+    for x0, x1, w0, ph in [(-120, -700, 16, .3), (110, 560, 18, 1.9)]:
+        pts = [(x0 + (x1 - x0) * f + 22 * math.sin(f * 6 + ph) * f, mud_y(x0) + 4 + 460 * f) for f in np.linspace(0, 1, 12)]
+        ruts.append(taper(pts, w0 * .5, w0 * 5.0, n=6))
     rut = U(*ruts)
-    pools = U(ell(-260, 120, 120, 16, 2), ell(240, 64, 90, 9, -1), ell(-60, 260, 170, 26, 3), ell(520, 300, 140, 22, -2), ell(-620, 210, 110, 18))
+    pools = [(-470, 150, 150, 20, 2), (250, 70, 110, 10, -1), (-170, 250, 120, 18, 3), (620, 250, 170, 26, -2), (-820, 300, 150, 26, 1)]
+    pool = U(*[ell(x, y, a, b, t) for x, y, a, b, t in pools])
+    prints = []
+    pr = random.Random(6120)
+    for j in range(30):
+        x, y = pr.uniform(-940, 940), pr.uniform(40, 330)
+        if abs(x) < 260 and y < 110 or abs(x) < 320 and y > 300:
+            continue
+        s = .6 + y / 300
+        if pr.random() < .55:   # a hoof: a horseshoe's crescent, open toward us
+            c = ell(x, y, 13 * s, 7 * s, pr.uniform(-12, 12)).difference(ell(x, y + 4 * s, 7 * s, 4.4 * s))
+        else:                   # a boot: sole and heel
+            ang = pr.uniform(-30, 30)
+            c = affinity.rotate(U(ell(x, y, 6 * s, 15 * s), ell(x, y + 20 * s, 5 * s, 7 * s)), ang, origin=(x, y))
+        prints.append(c)
+    prints = U(*prints).difference(rut.buffer(6)).difference(pool.buffer(6))
+    hollow = U(rut, pool, prints)
 
-    def mud_w(x, y):
+    fine = lambda x, y: .45 + 1.6 * clip((y - mud_y(x)) / 420) ** .9
+
+    def hush(x, y):
+        """The foreground's shadow, where the words are cut."""
+        return clip((math.hypot(x / 330, (y - 370) / 70) - .8) / .5)
+
+    def wet(x, y):
         d = y - mud_y(x)
-        patch = clip(.75 + .25 * math.sin(x * .006 + y * .011) + .15 * math.sin(x * .017 - y * .007 + 1.3))
-        pool = 2.4 * clip(1.2 - math.hypot((x + 260) / 120, (y - 120) / 16)) + 2.0 * clip(1.2 - math.hypot((x - 240) / 90, (y - 64) / 9)) \
-            + 2.6 * clip(1.2 - math.hypot((x + 60) / 170, (y - 260) / 26)) + 2.2 * clip(1.2 - math.hypot((x - 520) / 140, (y - 300) / 22))
-        base = (0.1 + 1.25 * clip(d / 420) ** 1.4) * patch + pool
-        return base * clip(1.1 - abs(x) / 1100) * clip(d / 10)
-    hatch = U(knife_lines(mass.difference(rut.buffer(2)), mud_w, mud_y(0) + 6, 120, 6.4, 6105, least=.55, vary=(.8, 1.6)),
-              knife_lines(mass.difference(rut.buffer(2)), mud_w, 120, 460, 11.0, 6106, least=.55, vary=(.8, 1.7)))
-    rut_lit = []
-    for rp in polys(rut):
-        rut_lit.append(lit_rim(rp, (0, -1), 3.0, 6107, .3, run=(20, 70), gap=(10, 30)))
-    rim = []
+        sheen = clip(1 - d / 120) ** 1.6 * clip(1.25 - abs(x + 120) / 900)
+        q = fine(x, y)
+        lump = clip(.5 * math.sin(x / q * .04 + 1.7 * math.sin(y / q * .05)) + .5 * math.sin(y / q * .1 + x / q * .012 + .7) + .05)
+        return (.2 + 2.2 * sheen + 1.7 * lump ** 1.6) * clip(d / 8) * clip(1.35 - d / 420) * hush(x, y)
+
+    # the ridges the wheels threw up along each rut, cut along it, light on their crests
+    ridges = []
+    for i, (rp, ang) in enumerate(zip(ruts, (141.6, 45.6))):
+        zone = rp.buffer(20).difference(rp.buffer(1.5)).intersection(mass).difference(pool.buffer(3))
+        ridges.append(gouges(zone, lambda x, y: (.45 + 1.1 * clip(1 - (y - 13) / 300) ** 1.5) * hush(x, y), 6160 + i, ang, 4.4, (10, 34), (2, 7), least=.5, wobble=3,
+                             scale=lambda x, y: .5 + 1.2 * clip((y - 13) / 420)))
+    hollow = U(hollow, *[r_.buffer(20) for r_ in ruts])
+    furrow = U(gouges(mass.difference(hollow.buffer(2.5)), wet, 6105, 0.0, 4.2, (8, 30), (2, 9), least=.5, wobble=5, scale=fine), *ridges)
+    churn_zone = ell(-90, 40, 360, 70)
+    churn = gouges(mass.intersection(churn_zone).difference(hollow.buffer(2.5)), lambda x, y: (1.4 + .8 * clip(1 - math.hypot((x + 90) / 360, (y - 40) / 70))) * hush(x, y),
+                   6106, -28.0, 5.0, (6, 16), (4, 12), least=.6, wobble=30)
+    # the water: the low light lying in long bars across the puddles and the ruts' floors
+    water = gouges(pool.buffer(-2.5), lambda x, y: 3.6, 6107, 0.0, 4.4, (20, 70), (2, 6), least=.5, wobble=1.5, scale=fine)
+    rut_water = gouges(rut.buffer(-3), lambda x, y: 2.6 * clip(1 - (y - 13) / 360), 6108, 0.0, 6.0, (6, 18), (6, 20), least=.6, wobble=2)
+    lips = [lit_rim(p, (0, 1), 3.0, 6109 + i, .3, run=(16, 60), gap=(6, 20)) for i, p in enumerate(polys(U(rut, pool)))]
+    heel = [lit_rim(p.buffer(2.2), (0, 1), 2.2, 6140 + i, .2, run=(8, 30), gap=(2, 6)).difference(p) for i, p in enumerate(polys(prints))]
+    clods = []
+    cr = random.Random(6150)
+    for j in range(40):
+        x, y = cr.uniform(-380, 200), cr.uniform(8, 70)
+        if abs(x) < 40 and y < 30:
+            continue
+        s = cr.uniform(4, 10)
+        c = affinity.rotate(S((x - s, y), (x - s * .3, y - s * .8), (x + s * .9, y - s * .4), (x + s * .6, y + s * .5), (x - s * .4, y + s * .6)), cr.uniform(0, 90), origin=(x, y))
+        clods.append((c, gouge((x - s * .6, y - s * .45), (x + s * .5, y - s * .6), s * .35, .4)))
+    clod_ink = U(*[c for c, _ in clods])
+    clod_lit = U(*[l for _, l in clods]).intersection(clod_ink.buffer(-.4))
+    rut_lit = [U(*lips), U(*heel), rut_water]
+    hatch = U(furrow, churn.difference(clod_ink.buffer(1.5)), water).difference(clod_ink.buffer(1.5))
+    rim = [clod_lit]
     x = -980
     while x < 980:
         l = r.uniform(30, 110)
@@ -1654,7 +1861,8 @@ def md_ground():
     ribs = U(*ribs).difference(rut.buffer(1))
     rib_dark = tone(ribs, 70, lambda x, y: 1.6, 5.0, 6111)
     light = U(hatch, *rut_lit, *rim, *straws).difference(cran.buffer(3)).intersection(mass)
-    return [('d', U(bank, *grass, stakes)), ('b', sky), ('k', mass), ('b', light), ('b', skull), ('b', ribs.difference(rib_dark))]
+    far = gouges(bank, lambda x, y: .5 + .5 * clip(1 - (y - bank_y(x)) / 40) * clip(1.2 - abs(x + 120) / 900), 6104, 0.0, 3.0, (5, 16), (3, 10), least=.5, wobble=3)
+    return [('k', U(bank, *grass, stakes)), ('b', sky), ('b', far), ('k', mass), ('b', light), ('b', skull), ('b', ribs.difference(rib_dark))]
 
 
 @piece('md_sky', [-1000, -520, 2000, 620])
@@ -1669,22 +1877,19 @@ def md_sky():
         if any(math.hypot(x - a, y - b) < 90 for a, b in stars):
             continue
         stars.append((x, y))
+    banks = [(-520, -380, 820, 46, -3), (480, -260, 760, 40, 2), (-260, -40, 700, 34, -2), (640, 40, 560, 30, 3)]
+
+    def glow(x, y):
+        g = .25 * clip(1 - (80 - y) / 420)
+        for cx, cy, wd, ht, tilt in banks:
+            yy = y - cy - (x - cx) * math.tan(math.radians(tilt)) + 6 * math.sin(x * .02)
+            g += clip(1 - abs(yy) / ht) ** .8 * clip(1.2 - abs(x - cx) / (wd * .5)) * (.75 + .25 * math.sin(x * .013 + cy))
+        return clip(g)
+    whole = P_((-1000, -520), (1000, -520), (1000, 100), (-1000, 100))
+    stars = [(x, y) for x, y in stars if glow(x, y) < .15]
     sky = U(*[nick_star(x, y, r.uniform(1.8, 3.8), 6210 + i) for i, (x, y) in enumerate(stars)])
-    clouds, cuts = [], []
-    for i, (cx, cy, wd, ht, tilt) in enumerate([(-520, -380, 820, 34, -3), (480, -260, 760, 30, 2), (-260, -40, 700, 26, -2), (640, 40, 560, 22, 3)]):
-        rr = random.Random(6220 + i)
-        strands = []
-        for j in range(rr.randint(3, 5)):
-            y0 = cy + rr.uniform(-ht, ht) * .9
-            x0 = cx - wd / 2 + rr.uniform(0, wd * .3)
-            x1 = cx + wd / 2 - rr.uniform(0, wd * .3)
-            pts = [(x0 + (x1 - x0) * f, y0 + math.sin(f * 5 + j) * ht * .25 + rr.uniform(-3, 3)) for f in np.linspace(0, 1, 7)]
-            strands.append(taper(pts, 1.0, .6, n=6, mid=ht * rr.uniform(.5, 1.1)))
-        c = affinity.rotate(U(*strands), tilt, origin=(cx, cy)).buffer(2).buffer(-2)
-        clouds.append(c)
-        cuts.append(engrave(c, (.2, 1), 2.8, 6230 + i, rows=2, gap=2.0, min_dot=.35, run=(30, 110)))
-        sky = sky.difference(c.buffer(8))
-    return [('b', sky), ('d', U(*clouds)), ('b', U(*cuts))]
+    worked = night(whole.difference(sky.buffer(6)), glow, 6220, spacing=6.0, wmax=2.8, base=.15)
+    return [('b', U(sky, worked))]
 
 
 @piece('md_feather', [-40, -12, 80, 24])
@@ -1746,7 +1951,8 @@ def md_crown_empty():
 
 MUD_LEN = 3.8
 MUD_HIT = 12
-CROWN_REST = (-300.0, -26.0, -32.0)
+MUD_S = 1.6                 # the stone and the crown come down to this size with the ground
+CROWN_REST = (-178.0, -20.0, -24.0)
 
 
 def mud_feathers(i):
@@ -1771,23 +1977,24 @@ def beat_mud():
         if i < MUD_HIT:
             u = (i + 1) / MUD_HIT
             oy = 600 * (1 - u * u)
-            f = [('md_sky', 0, oy * .25), ('md_ground', 0, oy)] + mud_feathers(i) + [('md_crown', 0, 0, 1.0, 7 * math.sin(i * .8)), ('t_stone', 0, 0)]
+            sc = 1 + (MUD_S - 1) * u * u
+            f = [('md_sky', 0, oy * .25), ('md_ground', 0, oy)] + mud_feathers(i) + [('md_crown', 0, 0, sc, 7 * math.sin(i * .8)), ('t_stone', 0, 0, sc)]
         else:
             k = i - MUD_HIT
             f = [('md_sky', 0, 0), ('md_ground', 0, 0)] + mud_feathers(i)
             if k <= T:
                 v = k / T
                 cx = CROWN_REST[0] * v
-                cy = CROWN_REST[1] * v - 120 * 4 * v * (1 - v)
+                cy = CROWN_REST[1] * v - 70 * 4 * v * (1 - v)
                 rot = CROWN_REST[2] * v ** .8
-                f.append(('md_crown_empty' if k else 'md_crown', cx, cy, 1.0, rot))
+                f.append(('md_crown_empty' if k else 'md_crown', cx, cy, MUD_S, rot))
             else:
-                wob = {T + 1: 10, T + 2: -5, T + 3: 2}.get(k, 0)
-                f.append(('md_crown_empty', CROWN_REST[0], CROWN_REST[1], 1.0, CROWN_REST[2] + wob))
-                f.append(('md_lip', -336, mud_y(-336) - 13, 1.7))
+                wob = {T + 1: 8, T + 2: -4, T + 3: 2}.get(k, 0)
+                f.append(('md_crown_empty', CROWN_REST[0], CROWN_REST[1], MUD_S, CROWN_REST[2] + wob))
+                f.append(('md_lip', CROWN_REST[0] - 20, mud_y(CROWN_REST[0]) - 6, 2.6))
             if k < 3:
-                f.append(('md_splash%d' % k, 0, 0))
-            f += [('t_stone', 0, 0), ('md_lip', 0, 0)]
+                f.append(('md_splash%d' % k, 0, 0, MUD_S))
+            f += [('t_stone', 0, 0, MUD_S), ('md_lip', 0, 0, MUD_S)]
         frames.append(f)
     BEATS['mud'] = dict(len=MUD_LEN, hold=MUD_HIT + T + 6, frames=frames)
 
@@ -1799,8 +2006,9 @@ beat_mud()
 # The same mud, later: the crown lies where it fell. The lean rat is there, crouched by
 # the stone; it lifts its head, scents, lowers it, opens its jaws over the stone and bites
 # down; its eye takes the red; its tail lashes. Facing left, cut at BITE_S of its units.
-BITE_S = 4.0
+BITE_S = 2.7
 BITE_TURN = 30.0
+TAIL_DOWN = -22.0          # the tail laid down along the mud, inside a 16:9 page
 BITE_POSES = {
     'bt_rat0': dict(turn=-14),
     'bt_rat1': dict(turn=-17, breath=.8, swing=3),
@@ -1812,7 +2020,7 @@ BITE_POSES = {
     'bt_rat7': dict(turn=BITE_TURN, jaw=8, eye='red', swing=-4, wave=-5, phase=.6, breath=.2),
 }
 for _n, _kw in BITE_POSES.items():
-    register(_n, [-160, 0, 340, 160], (lambda kw=_kw: rat(light=(.5, -1.0), **kw)))
+    register(_n, [-160, 0, 340, 220], (lambda kw=_kw: rat(light=(.5, -1.0), fur=True, **dict(kw, swing=kw.get('swing', 0) + TAIL_DOWN))))
 
 
 def bite_at():
@@ -1833,8 +2041,8 @@ def beat_bite():
     while len(seq) < n:
         seq.append('bt_rat5')
     for i in range(n):
-        f = [('md_sky', 0, 0), ('md_ground', 0, 0), ('md_crown_empty', CROWN_REST[0], CROWN_REST[1], 1.0, CROWN_REST[2]), ('md_lip', -336, mud_y(-336) - 13, 1.7),
-             ('md_lip', 0, 0), (seq[i], ox, oy, BITE_S, 0.0, True), ('t_stone', 0, 0)]
+        f = [('md_sky', 0, 0), ('md_ground', 0, 0), ('md_crown_empty', CROWN_REST[0], CROWN_REST[1], MUD_S, CROWN_REST[2]),
+             ('md_lip', CROWN_REST[0] - 20, mud_y(CROWN_REST[0]) - 6, 2.6), ('md_lip', 0, 0, MUD_S), (seq[i], ox, oy, BITE_S, 0.0, True), ('t_stone', 0, 0, MUD_S)]
         frames.append(f)
     BEATS['bite'] = dict(len=BITE_LEN, hold=seq.index('bt_rat5') + 2, frames=frames)
 

@@ -26,7 +26,65 @@ Branch `telling` (from `horde`). Decisions 15 to 17 in `docs/plan/feel-and-telli
   - A 0.7 s hold, or ESC, skips the rest.
 - The root meta `story_after` and `Settings.story_seen` are kept as they were.
 
-**Words.** Three beats carry a line (daughter, mud, bite). None says what the picture shows. A line comes in after 0.6 s and stays readable for at least 2 s before the beat can end. Its heavy word shivers in red. The block where the words sit is cleared of hatching from the beat's first drawing, so no line of the picture runs through a letter.
+**Words.** Three beats carry a line (daughter, mud, bite). None says what the picture shows. A line comes in after 0.6 s and stays readable for at least 2 s before the beat can end. Its heavy word shivers in red. Nothing is cleared for the words. Instead, those beats keep the foot of the page dark under them:
+- the mud's foreground lies in shadow
+- the standing King's mantle goes black toward its foot
+
+## The art pass (after review)
+
+The first cut was mostly empty black crossed by thin dashed lines. Every beat is now worked to the edges in the manner of a period woodcut:
+- large black masses carved by white
+- tone built from gouges that follow the form
+- cross-cuts where the light is strongest
+
+**Tools.** `telling.py` gains three:
+- **`lens`**: one gouge, pointed at both ends.
+- **`gouges(region, width, ...)`** fills a region with staggered rows of short gouges.
+  - Each cut's width comes from a light function. Its angle is either fixed or follows the form (`turn`). The cuts grow coarser toward us (`scale`).
+  - The threshold where a cut drops out is dithered, so a tone thins away with no hard edge.
+- **`night(region, glow, ...)`** works a sky the same way: gouges fat in the glow, a second cut crossing them where it is brightest.
+
+Every sky, ground, wall and floor is cut with these in place of the old ruled knife lines.
+
+**Per beat.**
+- **mud**:
+  - The crown is big: 1.6 times its old size, about a quarter of the page high. It lies tipped in the mud right beside the stone, its collet empty.
+  - The stone and the crown grow from 1.0 to 1.6 as the ground comes up during the fall (`MUD_S`), so the star-to-mud cut still matches.
+  - The mud:
+    - furrows of gouges, fine far off and coarse near
+    - lit clumps and black hollows
+    - two ruts with thrown-up ridges and water in them
+    - puddles holding the low light in long bars
+    - hoof and boot prints
+    - churned clods round where the crown came down
+    - the skull and ribs as before
+- **bite**:
+  - The rat is a black mass. Its fur is cut by `rat_fur`, in gouges that follow the form: back along the flank, round the haunch, falling at the belly, short along the face. It has no ribs.
+  - It is cut at 2.7 (was 4.0), with its tail laid down along the mud (`TAIL_DOWN`). Haunch and tail stay inside a 16:9 page.
+  - The stone is at 1.6, as in the mud. The eyes take the red as before.
+  - The title's Rat King is untouched; `fur=False` keeps its ribs.
+- **star**:
+  - The low sky and the cloud banks are worked to the edges.
+  - The hills are cut along their slopes, with fields.
+  - The town's walls are hatched upright and its roofs cut across them. The church tower stands out.
+  - The windows are bone, not red.
+- **crown (forge)**:
+  - The fire is tongues of bone, swaying and torn, with black licks, over coals of bone. Nothing in it is red, and the sparks are bone too.
+  - The crown, tongs, hammer and stone grow to 1.8 as the anvil comes up (`FORGE_S`). The anvil is cut 1.8 times larger to take the crown.
+  - The hearth is drawn in by 120 so the fire stays on a 16:9 page.
+  - The wall's stones are worked, lit by the fire and dark away from it.
+- **kneel**:
+  - The far kings are figures. Each is a black mass of mantle over the heels, the back bowing at 1.2 s, the hands joined, crowned. The window's light is cut down their folds.
+  - The pillars are cut upright and lit on the side toward the light. The nave wall and floor are worked.
+- **daughter**:
+  - The smoke is a long black river rolling off to the left, cut in long swirling gouges, its belly lit from the fire under it.
+  - The keep's fire is bone tongues; its windows and the embers are bone.
+  - The sky round the keep glows in worked gouges.
+- **rope and crows**:
+  - Both nights are worked to the edges, darkest above.
+  - The crow is 1.6 times the old size. A bone rim is cut round it, with more rows of feathers, so it reads against the King.
+
+**Red** is now the stone, the Rat King's eyes and the threads at the hanged King's eyes, and nothing else. That includes the stone's own fire as it falls.
 
 **Reduced motion** holds each beat's telling drawing (its `hold`) and cuts hard. The words show whole, at once.
 
@@ -73,18 +131,24 @@ Each mapping comes from data the game already records. The first comes early in 
 
 ## Frames to look at first
 
-The frames are in `films/`: chosen frames in `3440/` and `1920/`, and contact sheets beside them.
+The frames are in `films/`: chosen frames in `3440/` and `1920/`, and contact sheets beside them. Everything but `sheet_title.jpg` is from the art pass's films.
 
-1. `3440/story_1_02_bite_z_last.jpg`: the end of the cold open. The Rat King has the stone in its jaws and its eyes have taken the red.
-2. `sheet_cold_3440.jpg`: the cold open on a fresh save. For each beat it shows the cut's first drawing, three drawings across the beat and its last drawing, so both cuts (star to mud, mud to bite) are seen from each side with the stone in one place.
-3. `3440/story_2_04_rope_b1_22.jpg`: the hanged King, the rope lit and the coil at his neck.
-4. `sheet_earned_3440.jpg`: the full Telling with every beat earned, all eight beats across every cut.
-5. `sheet_title.jpg`, `title_05_beat_*` row: the title's new Rat King.
-6. `sheet_1920.jpg` (the full Telling at 16:9), `sheet_reduced.jpg` (reduced motion, both tellings plus the press and the hold) and `sheet_flow_3440.jpg` (the title, the run it leads into, a press and a hold).
+1. `sheet_cold_3440.jpg`: the cold open on a fresh save. For each beat it shows the cut's first drawing, three drawings across the beat and its last drawing, so both cuts (star to mud, mud to bite) are seen from each side with the stone in one place.
+2. `3440/story_1_01_mud_z_last.jpg`: the crown, about a fifth of the page high, tipped in the ruts beside the thrown stone, and *A king fell.* on the dark foot of the page.
+3. `3440/story_1_02_bite_z_last.jpg`: the end of the cold open. The furred Rat King has the stone in its jaws and its eyes have taken the red.
+4. `sheet_earned_3440.jpg`: the full Telling with every beat earned, all eight beats across every cut. It shows the forge's bone fire, the bowed far kings, the daughter's smoke and the big crow.
+5. `sheet_1920.jpg`: the full Telling at 16:9. Check the rat's haunch and tail and the forge's fire inside the frame.
+6. `sheet_reduced.jpg`: reduced motion, both tellings plus the press and the hold. `sheet_flow_3440.jpg`: the title, the run it leads into, a press and a hold.
+7. `sheet_title.jpg`, `title_05_beat_*` row: the title's Rat King, from the first round. The title is unchanged since.
 
 ## Checks
 
+These are the art pass's runs, made after the last change to the art.
+
 - **`--menu-film=story` at 3440x1440** on the hidden desktop: PASS, 22 MENU ok, no MENU FAIL.
+  - The star is on the page 260 ms after Play.
+  - Mud and bite follow 1706 and 1676 ms after the beat before them was filmed. That is the beat's tail at film pace, not a wait for the bake.
+  - The cold open is told in 46.8 s at film pace.
   - Cold open on a fresh save:
     - a new save has met no beat
     - the first Play tells the three beats whole
@@ -97,17 +161,14 @@ The frames are in `films/`: chosen frames in `3440/` and `1920/`, and contact sh
     - a held press skips at the 0.7 s mark
     - ESC skips and goes back to the title
     - Play then goes straight into the run
-- **The same at 1920x1080**: PASS, 22 ok.
-- **`--menu-film=story,reduced`** at 1920x1080: PASS, 22 ok.
-- **`--menu-film=title`** at 3440x1440: PASS, 12 ok. Title frame average 6.1 ms, worst 14.1 ms.
+- **The same at 1920x1080**: PASS, 22 ok. The star is on the page in 23 ms; mud and bite follow in 1741 and 1848 ms.
+- **`--menu-film=story,reduced`** at 1920x1080: PASS, 22 ok. Each beat holds its telling drawing, so mud and bite follow in about 6.1 s.
+- **`--menu-film=title`** at 3440x1440, first round only (the title is unchanged since): PASS, 12 ok. Title frame average 6.1 ms, worst 14.1 ms.
 - **Quick suite** (`./tests/run_tests.ps1`): PASS, `CHECKS_QUICK checks=136 failures=0`.
 - **Endless checks**:
   - **Seed 43**: `ENDLESS_FLOW checks=189 failed=0`. The run is marked FAIL only for the known "2 resources still in use at exit".
-  - **Seed 57**: the first run had 2 of 189 failing:
-    - Evolutions (known flaky)
-    - Rage, where the Colony's chunk came back 42.692 against 42.710
-
-    The rerun had `checks=189 failed=0`, marked FAIL only for the known 'Parameter "material" is null'.
+  - **Seed 57**: `checks=189 failed=0`. The run is marked FAIL only for the known 'Parameter "material" is null'.
+  - In the first round, seed 57 had 2 failures (Evolutions, and Rage at 42.692 against 42.710) that passed on the rerun.
 - **New checks in `tests/run_checks.gd`**:
   - the cold open alone on no milestones
   - earned beats in story order
@@ -121,20 +182,18 @@ The films run at a quarter of real pace or so (`Engine.time_scale` 0.3) so the p
 
 ## Weak or unfinished
 
-- **The earned beats' figures are the weakest art here.**
-  - The forge's crown and stone are small on the anvil, its fire reads as a row of red teeth, and the chimney's bricks are flat grey blocks.
-  - The kneeling kings behind the King are small crowns over outline arcs. That is the outline look decision 15 rules out.
-  - The daughter's smoke is a scalloped cartoon bank.
-  - The crow is small beside the King's head and black on black; only its bone feather cuts make it read.
-  - The kneel's joined hands read as a pendant.
-- **The bite's rat.** Its bone hatching reads like ribs. Its body is ink on the ink of the mud, so the figure is carried by its white cuts alone. At 16:9 its haunch and tail run off the right.
-- **The mud.** The empty crown lies small, well left of the stone. On a small 16:9 screen it may not read as a crown.
-- **The words are my choice and want the user's ear**: *His daughter would not.* / *A king fell.* / *The stone wanted a king.* Each sits on a block cleared of hatching. On the mud that block shows as a slightly darker plate.
+- **The stone's size steps at two cuts.**
+  - It grows during the forge (to 1.8) and the mud (to 1.6) as the world comes up, so the cuts into those beats match.
+  - The cut out of the forge into the kneel steps it back to 1.0 at once, a cut to a wider shot. In the full Telling that is the one cut where the stone changes size.
+- **The earned beats' figures are still the plainest work here.**
+  - The kneeling King's joined hands read as a pendant.
+  - The far kings are small at 16:9, where only the nearest two show at the edges.
+  - The forge's tools on the wall are thin uprights.
+- **The skies are of a family.** Every night is horizontal gouges with a glow. They differ in where the light lies, not in how they are cut.
+- **The words are my choice and want the user's ear**: *His daughter would not.* / *A king fell.* / *The stone wanted a king.*
 - **Old saves.** kneel and daughter have no record in old saves, so a veteran sees only crown, rope and crows until they meet those milestones again.
-- **Bake size.** `story.gd` bakes one beat ahead and caps each piece at 6.5 million pixels. At 1440p four pieces print a little under full size and are slightly soft:
-  - the star's sky at 99 %
-  - the daughter's ash at 95 %
-  - the rope's and crows' skies at 86 %
-
-  Above 1440p more pieces will be capped.
+- **Weight.**
+  - `story_cuts.gd` is now about 3.5 MB (was 0.64 MB), because the worked grounds and skies are many small cuts. The heaviest pieces are the mud's ground (0.6 MB) and the dawn sky (0.5 MB).
+  - `story.gd` bakes one beat ahead and caps each piece at 6.5 million pixels, so at 1440p the widest skies print a little under full size.
+  - The films give the timings as "on the page after" (see Checks). In the films no beat waited on its bake.
 - **Dead art.** `menu_cuts.gd` still holds the old fat rat's `lead_*` pieces, which nothing draws now. They are generated by the playtest4 `menus.py`, and removing them belongs to a recut of that file.
