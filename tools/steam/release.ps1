@@ -134,13 +134,18 @@ $isolated = Join-Path $steamBuilds 'appdata'
 foreach ($dir in @((Join-Path $repo 'builds'), $source, $output, $runDir, $isolated)) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
 $marker = Join-Path $repo 'builds/.gdignore'
 if (-not (Test-Path -LiteralPath $marker)) { [IO.File]::WriteAllText($marker, '') }
-# Only the current and the last of anything stay on disk: releases and run logs alike.
-function Limit-Folder([string]$Dir, [int]$Keep = 2) {
+# The user's rule: only the current and the last version stay on disk, for run logs and
+# releases alike. Every folder named with a version that is neither this run's nor the newest
+# other one is deleted (folders without a version are left alone).
+function Limit-Versions([string]$Dir) {
     if (-not (Test-Path -LiteralPath $Dir)) { return }
-    Get-ChildItem -LiteralPath $Dir -Directory | Sort-Object CreationTimeUtc -Descending | Select-Object -Skip $Keep |
-        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+    $folders = @(Get-ChildItem -LiteralPath $Dir -Directory | ForEach-Object {
+        if ($_.Name -match '(?:^|-)(\d+\.\d+\.\d+\.\d+)(?:-|$)') { [pscustomobject]@{ Dir = $_; Version = [version]$Matches[1] } } })
+    $last = $folders.Version | Where-Object { $_ -ne [version]$version } | Sort-Object -Descending -Unique | Select-Object -First 1
+    $folders | Where-Object { $_.Version -ne [version]$version -and $_.Version -ne $last } |
+        ForEach-Object { Remove-Item -LiteralPath $_.Dir.FullName -Recurse -Force }
 }
-Limit-Folder (Join-Path $steamBuilds 'runs')
+Limit-Versions (Join-Path $steamBuilds 'runs')
 
 # 1. A clean source: exactly the commit's game files, plus the reusable import cache.
 $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -333,13 +338,14 @@ if ($Preview) {
     return
 }
 Add-ReleaseLog "uploaded BuildID $buildId"
-# Keep what was uploaded beside the one before it; builds/steam/content is the next export's.
+# Keep what was uploaded beside the version before it; builds/steam/content is the next export's.
+# One folder per version: uploading the same version to another branch replaces it.
 $releases = Join-Path $steamBuilds 'releases'
-$kept = Join-Path $releases "$version-$target"
+$kept = Join-Path $releases $version
 [IO.Directory]::CreateDirectory($releases) | Out-Null
 if (Test-Path -LiteralPath $kept) { Remove-Item -LiteralPath $kept -Recurse -Force }
 Move-Item -LiteralPath $content -Destination $kept
-Limit-Folder $releases
+Limit-Versions $releases
 Write-Host "PASS upload: BuildID $buildId, $version, $(if ($NoSetLive) { 'not live on any branch' } else { "live on '$Branch'" }). $buildsPage"
 if ($Live) {
     Write-Host "To make it live for everyone: open $buildsPage, find BuildID $buildId and set it live on 'default'."
