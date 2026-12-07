@@ -7,6 +7,7 @@ const TITLES := {
 	"executioner": "The Executioner",
 	"piper": "The Piper",
 	"reliquary": "The Reliquary",
+	"reliquary_end": "The Reliquary",
 	"inquisitor": "The Inquisitor",
 	"bell": "The Bell of Saint Roch",
 	"archangel": "The Archangel",
