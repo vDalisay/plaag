@@ -13,6 +13,7 @@ const Page := preload("res://scripts/modes/endless/church/page.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const KINDS := {
 	"reliquary": preload("res://scripts/modes/endless/church/reliquary.gd"),
+	"reliquary_end": preload("res://scripts/modes/endless/church/reliquary_sealed.gd"),
 	"inquisitor": preload("res://scripts/modes/endless/church/inquisitor.gd"),
 	"bell": preload("res://scripts/modes/endless/church/bell.gd"),
 	"archangel": preload("res://scripts/modes/endless/church/archangel.gd"),
@@ -140,11 +141,14 @@ func holds_page() -> bool:
 			"inquisitor":
 				if foe.state in [foe.CASTING, foe.HAUL, foe.OPEN]:
 					return true
+			"reliquary_end":
+				if foe.state in [foe.WARD1_OPENING, foe.WARD1_BLAZING, foe.WARD1_EXHAUSTED, foe.WARD2_INTRO_STATE, foe.WARD2_BLAZE]:
+					return true
 			"archangel":
 				if foe.state in [foe.STRIKE_WARN, foe.STRIKE, foe.JUDGE_WARN, foe.JUDGE, foe.OPEN, foe.SHIFT]:
 					return true
 	for actor in going:
-		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 2.8):
+		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 4.2 if actor.get_script() == KINDS.reliquary_end else 2.8):
 			return true
 	return false
 
@@ -153,7 +157,7 @@ func holds_page() -> bool:
 ## the Archangel, a Ward or its exhaustion, or a tell already begun: what is
 ## scripted plays out whole.
 func _held(kind: String, e: Encounter) -> bool:
-	if not Hourglass.church_held() or kind == "archangel" or e.over or e.raid.active or e.raid.exhausted > 0.0:
+	if not Hourglass.church_held() or kind in ["archangel", "reliquary_end"] or e.over or e.raid.active or e.raid.exhausted > 0.0:
 		return false
 	var foe: Node = e
 	match kind:
@@ -362,14 +366,15 @@ func unseen() -> Array:
 	var marks := []
 	for kind: String in active:
 		var actor: Encounter = active[kind]
-		marks.append([actor.position + Vector3.UP, "bell_roch" if kind == "bell" else kind, actor.burns(game._rat.position)])
+		var stamp := "reliquary" if kind == "reliquary_end" else ("bell_roch" if kind == "bell" else kind)
+		marks.append([actor.position + Vector3.UP, stamp, actor.burns(game._rat.position)])
 	return marks
 
 
 func spawn(kind: String) -> void:
-	var index := ORDER.find(kind)
-	if index < 0 or active.has(kind) or game.director.has_ended() or not KINDS.has(kind):
+	if active.has(kind) or game.director.has_ended() or not KINDS.has(kind):
 		return
+	var index := ORDER.find(kind)
 	if kind == "archangel" and archangel_warning:
 		_clear_archangel_announce()
 	_print()
@@ -384,8 +389,11 @@ func spawn(kind: String) -> void:
 	actor.set_meta(&"since", game.director.elapsed)
 	add_child(actor)
 	actor.setup(self, at)
-	actor.raid.setup(game, actor, kind, actor.raid_meter(), maxi(1, game.hunts + index + 1))
-	game.announce.arrive(kind, TITLES[index], actor, page.arrival.bind(kind, TITLES[index]))
+	var hunt := maxi(1, game.hunts + maxi(0, index) + 1)
+	actor.raid.setup(game, actor, kind, actor.raid_meter(), hunt)
+	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else kind.capitalize())
+	var plate_kind := "reliquary" if kind == "reliquary_end" else kind
+	game.announce.arrive(kind, title, actor, page.arrival.bind(plate_kind, title))
 
 
 func _fallen(kind: String) -> void:
