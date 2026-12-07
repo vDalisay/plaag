@@ -103,7 +103,7 @@ The order is readability first. Every step is filmed and checked before it merge
 | 2 | Big boss bar, drained and layered by Ward, for every boss | Neon (`bossbar`) | Stand-in drawing from today's HUD gauge; Opus recuts it in the chosen look. |
 | 3 | Turnover ladder, Hue and Cry, Cordon | Neon (`pressure`) | Built over today's kinds. Art needed: the stronger baseline kinds the ladder wants later. |
 | 4 | Rage | Neon, then Opus | Neon: the meter, key, fill, burn and effect on Adults. Opus: the meter's drawing, the red period, the sound. |
-| 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Grill the Archangel's phases and patterns first. |
+| 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Done (2026-12-07): `clock` (Neon) and `angel` (Opus) merged. Handover: docs/work/modes/endless/church/ARCHANGEL_SEALED.md, with what is weak. |
 | 6 | Breeds | Opus draws, Neon or Opus codes | A per-rat Breed in the native Colony (an ADR on the storage). Four Perks; numbers tuned by bot runs. |
 | 7 | Nest conveniences | Neon, Opus icons | Prices on the Nest's curve with cheap first ranks. |
 | 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. |
