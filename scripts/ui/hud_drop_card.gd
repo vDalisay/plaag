@@ -1,7 +1,9 @@
-## Right-edge notification card for boss drops (Exterminator / Church Perks,
-## boss-dropped Finds, and Bones fallbacks). Sits inside HUD._root so it scales
-## with Settings.hud_scale, stays clear of the upper-left health mark and the
-## lower-right Death Toll, and queues multiple drops one after another.
+## Right-edge notification card for Trophy and Find pickups (Exterminator,
+## Journeyman, Elite, Anointed, Church Perk grants, all Finds, and Bones
+## fallbacks). Sits inside HUD._root so it scales with Settings.hud_scale,
+## stays clear of the upper-left health mark and lower-right Death Toll, draws
+## above mode edge marks and toasts, and queues multiple drops one after another
+## (shortening hold to HOLD_FAST when more than QUEUE_FAST_AT cards are waiting).
 ##
 ## Every drop is a leaf of the Perk picker (picker_emblems.gd), scaled down: a Perk
 ## its own; a Find or Bones the same cut block with its window bare, its existing
@@ -19,9 +21,11 @@ const PERK_WIDTH := 180.0
 const ITEM_WIDTH := 164.0
 const SLIDE_IN := 36.0
 const SLIDE_OUT := 20.0
-## Slow fade-in, hold, slow fade-out (~4.2 s total).
+## Slow fade-in, hold, slow fade-out (~4.2 s total; ~2.7 s when >2 cards wait).
 const FADE_IN := 0.55
 const HOLD := 3.0
+const HOLD_FAST := 1.5
+const QUEUE_FAST_AT := 2
 const FADE_OUT := 0.65
 const TOTAL_TIME := FADE_IN + HOLD + FADE_OUT
 
@@ -40,6 +44,7 @@ const FIND_INFO := {
 var _queue: Array[Dictionary] = []
 var _current: Dictionary = {}
 var _age := 0.0
+var _hold := HOLD
 var _tex: ImageTexture
 var _task := -1
 var _image: Image
@@ -49,6 +54,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	z_index = 10
+	resized.connect(_on_resized)
+
+
+func _on_resized() -> void:
+	if not _current.is_empty():
+		queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -72,12 +84,21 @@ func current_kind() -> String:
 	return String(_current.get("kind", ""))
 
 
+func current_hold() -> float:
+	return _hold
+
+
+func current_total_time() -> float:
+	return FADE_IN + _hold + FADE_OUT
+
+
 func clear() -> void:
 	_wait_task()
 	_queue.clear()
 	_current.clear()
 	_tex = null
 	_age = 0.0
+	_hold = HOLD
 	self_modulate.a = 0.0
 	queue_redraw()
 
@@ -110,7 +131,7 @@ func show_perk(perk: PerkDef, have: int, recipes := {}, perks := {}, stacks := {
 			info["partner"] = other
 			info["partner_need"] = 1 if base else recipe.max_stacks
 			info["partner_have"] = mini(int(stacks.get(other.id, 0)), int(info["partner_need"]))
-			if recipe.awake(stacks):
+			if not recipe.awake(before) and recipe.awake(stacks):
 				info["awakens"] = recipe.evolution
 	_enqueue({
 		"kind": "perk",
@@ -149,6 +170,11 @@ func _enqueue(item: Dictionary) -> void:
 	_queue.append(item)
 	if _current.is_empty():
 		_start_next()
+	elif _queue.size() > QUEUE_FAST_AT:
+		for waiting: Dictionary in _queue:
+			waiting["fast"] = true
+		if _age < FADE_IN + _hold:
+			_hold = minf(_hold, maxf(HOLD_FAST, _age - FADE_IN))
 
 
 func _start_next() -> void:
@@ -158,10 +184,12 @@ func _start_next() -> void:
 	_age = 0.0
 	if _queue.is_empty():
 		_current.clear()
+		_hold = HOLD
 		self_modulate.a = 0.0
 		queue_redraw()
 		return
 	_current = _queue.pop_front()
+	_hold = HOLD_FAST if bool(_current.get("fast", false)) or _queue.size() > QUEUE_FAST_AT else HOLD
 	self_modulate.a = 0.0
 	if DisplayServer.get_name() != "headless" and is_inside_tree():
 		var r := card_rect()
@@ -209,7 +237,7 @@ func _process(delta: float) -> void:
 	if _task >= 0 and DisplayServer.get_name() != "headless":
 		return
 	_age += minf(delta, 0.05)
-	if _age >= TOTAL_TIME:
+	if _age >= FADE_IN + _hold + FADE_OUT:
 		_start_next()
 		return
 	self_modulate.a = _current_alpha()
@@ -222,8 +250,8 @@ func _current_alpha() -> float:
 	if _age < FADE_IN:
 		var u := clampf(_age / FADE_IN, 0.0, 1.0)
 		return u * u * (3.0 - 2.0 * u)
-	if _age > FADE_IN + HOLD:
-		var u := clampf((_age - FADE_IN - HOLD) / FADE_OUT, 0.0, 1.0)
+	if _age > FADE_IN + _hold:
+		var u := clampf((_age - FADE_IN - _hold) / FADE_OUT, 0.0, 1.0)
 		return 1.0 - u * u * (3.0 - 2.0 * u)
 	return 1.0
 
@@ -255,8 +283,8 @@ func _draw() -> void:
 		if _age < FADE_IN:
 			var u := clampf(_age / FADE_IN, 0.0, 1.0)
 			offset_x = pow(1.0 - u, 3.0) * SLIDE_IN
-		elif _age > FADE_IN + HOLD:
-			var u := clampf((_age - FADE_IN - HOLD) / FADE_OUT, 0.0, 1.0)
+		elif _age > FADE_IN + _hold:
+			var u := clampf((_age - FADE_IN - _hold) / FADE_OUT, 0.0, 1.0)
 			offset_x = u * u * SLIDE_OUT
 	var box := card_rect()
 	box.position.x += offset_x

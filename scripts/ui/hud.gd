@@ -434,7 +434,7 @@ func make_room_under_colony(units: float) -> void:
 	_marks.colony_room = units
 
 
-## Right-edge boss drop cards (queued one after another, ~4 s each).
+## Right-edge pickup cards for Trophies, Finds and Bones (queued one after another).
 func show_perk_drop(perk: PerkDef, have: int, recipes := {}, perks := {}, stacks := {}) -> void:
 	if _drop_card != null:
 		_drop_card.show_perk(perk, have, recipes, perks, stacks)

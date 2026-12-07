@@ -241,6 +241,14 @@ func _ready() -> void:
 			finds_film.game = game
 			game.add_child.call_deferred(finds_film)
 		return
+	if args.has("--drop-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"drop_film"):
+			get_tree().root.set_meta(&"drop_film", true)
+			var drop_film: Node = preload("res://scripts/modes/endless/drop_film.gd").new()
+			drop_film.game = game
+			game.add_child.call_deferred(drop_film)
+		return
 	# The Vigilance director: the year tolled (--year-film), its late cards
 	# (--director-film), and the Journeyman of every kind (--journeymen-film); the
 	# Colony's three gnaws, boss, lesser and least (--gnaw-film).
