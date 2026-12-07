@@ -123,6 +123,9 @@ vec3 ink_edges(vec2 uv, vec2 oc, vec2 on, mat4 inv_proj) {
 global uniform float ink_look;
 // Where the Lead Rat is (ink_style.gd): the centre of lantern's pool of light.
 global uniform vec3 endless_lead_at;
+// The Archangel's seal (church/archangel.gd): x, z of its middle, its radius, and how
+// far the pool has closed on it (0 not at all, 1 the pool is the ring).
+global uniform vec4 endless_ring;
 
 // Lantern's dark: the page's tiers in other inks. Below `dark` k0, to `light` k1,
 // above k2, joined by the page's hatched seams.
@@ -263,6 +266,15 @@ void fragment() {
 				lead_uv = lead.w > 0.0 ? lead.xy / lead.w * 0.5 + 0.5 : vec2(0.5);
 			}
 			float lit = 1.0 - smoothstep(0.30, 0.70, length((uv - lead_uv) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0)));
+			if (endless_ring.w > 0.001) {
+				// Sealed: the light is the ring on the ground and all that stands in it
+				// (what stands high is let off by its height, so the Archangel over it is lit).
+				float out_m = length(world.xz - endless_ring.xy) - endless_ring.z - max(world.y, 0.0) * 0.9;
+				// Torn, never a true circle.
+				out_m += (ink_noise(world.xz * 0.31) - 0.5) * 2.2 + (ink_noise(world.xz * 1.3) - 0.5) * 0.5;
+				float ring_lit = 1.0 - smoothstep(-0.5, 0.35, out_m);
+				lit = mix(lit, is_sky ? lit : ring_lit, endless_ring.w);
+			}
 			vec3 dark = look_tiers(tone * 0.55, hatch, pal_black.rgb,
 					ink_srgb_to_linear(vec3(0.153, 0.133, 0.118)), pal_fourth.rgb, 0.10, 0.42, 0.10);
 			dark = mix(dark, pal_fourth.rgb, step(0.4, ink));

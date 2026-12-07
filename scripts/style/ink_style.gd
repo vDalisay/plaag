@@ -25,6 +25,9 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add("endless_lead_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
 	# The street's value ladder (look.gd, docs/adr/0008): 0 today, 1 lantern.
 	RenderingServer.global_shader_parameter_add("ink_look", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	# The Archangel's seal (church/archangel.gd): lantern's pool narrows to its ring.
+	# x, z the middle on the ground, then the radius, then how far it has closed, 0..1.
+	RenderingServer.global_shader_parameter_add("endless_ring", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 	Look.from_args()
 	Settings.changed.connect(_wind_settings)
 	_wind_settings()

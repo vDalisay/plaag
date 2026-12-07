@@ -5,8 +5,8 @@ extends Node3D
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
 const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const SHADER := preload("res://shaders/church/light.gdshader")
-const MOST := 34
-enum { ROUND, LANE, CONE, RING, JUDGE, CROSS }
+const MOST := 96
+enum { ROUND, LANE, CONE, RING, JUDGE, CROSS, EYE, EYES }
 enum { WARN, LIT, ASH }
 
 
@@ -54,6 +54,12 @@ class Patch extends RefCounted:
 			while four.size() < 4:
 				four.append(Vector4.ZERO)
 			ink.set_shader_parameter("gaps", four)
+
+	## The Archangel's eyes in it, all looking at `target` (shaders/church/light.gdshader).
+	func stare(target: Vector3, eyed := true) -> void:
+		if ink:
+			ink.set_shader_parameter("look", Vector2(target.x, target.z))
+			ink.set_shader_parameter("eyed", 1.0 if eyed else 0.0)
 
 	func hole(r: float) -> void:
 		if ink:
@@ -114,6 +120,7 @@ func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, _over := 0) -> Pa
 		p.ink.set_shader_parameter("seed", 0.0)
 		p.ink.set_shader_parameter("hole", 1.2)
 		p.ink.set_shader_parameter("slab_reach", 0.0)
+		p.ink.set_shader_parameter("eyed", 0.0)
 		node.show()
 	p.put(at, dir, size)
 	p.warn(0.0)

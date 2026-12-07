@@ -212,10 +212,9 @@ func _angel(church: Node, cam: Camera3D) -> void:
 	var Seraph: GDScript = preload("res://scripts/modes/endless/church/seraph.gd")
 	var plane: Node = church.seraph
 	var b := cam.global_basis
-	var size := clampf(cam.size / 31.0, 0.52, 1.52)
+	var size := clampf(cam.size / 56.0, 0.3, 1.5)
 	plane.global_transform = Transform3D(b.scaled_local(Vector3.ONE * size), _street + Vector3(0, 0, 4) + b.y * 2.0 + b.z * 0.6)
-	var shown := get_viewport().get_visible_rect().size
-	var long := cam.size * shown.x / shown.y / size * 0.53
+	var long := cam.size / size * 0.40
 	var down := _row == "angel2"
 	var key := "kneel0" if down else "right"
 	var shoulder := Vector2(0.62, 3.4 if down else 5.4)
@@ -228,20 +227,17 @@ func _angel(church: Node, cam: Camera3D) -> void:
 			if not down:
 				plane.place("iris", Transform3D(Basis.from_scale(Vector3(e[1] * 0.4, e[1] * 0.4, 1)), Vector3(e[0].x - 0.2 * e[1], e[0].y - 0.1, z + 0.12)))
 	for f: float in [-1.0, 1.0]:
-		Wings.shadow(plane, shoulder + Vector2(0.0, 0.6), f, long, wide, -3.1, 3, 0.0, 3 + int(f))
-		Wings.lay(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 0.62, 3, 0.0, 3 + int(f))
-		Wings.lay(plane, shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, -1.95, 0.92, 3, 0.0, 11 + int(f))
-		Wings.lay(plane, Vector2(0.45, shoulder.y - 2.0), f, 5.0, lower, -1.95, 0.92, 3, 0.0, 21 + int(f))
-		eye.call(Wings.eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 0.62, 3, 3 + int(f)), -2.0)
-		eye.call(Wings.eyes(shoulder + Vector2(-0.1, 0.4), f, 5.4, upper, 0.92, 3, 11 + int(f)), -1.5)
-		eye.call(Wings.eyes(Vector2(0.45, shoulder.y - 2.0), f, 5.0, lower, 0.92, 3, 21 + int(f)), -1.5)
+		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, wide, -2.5, 3, 0.0, 3 + int(f))
+		Wings.mass(plane, shoulder + Vector2(-0.1, 0.4), f, 6.4, upper, -1.95, 3, 0.0, 11 + int(f), true)
+		Wings.mass(plane, Vector2(0.45, shoulder.y - 2.0), f, 5.6, lower, -1.95, 3, 0.0, 21 + int(f), true)
+		eye.call(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, wide, 3, 3 + int(f)), -2.0)
 	var head: Vector3 = Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
 	if down:
 		plane.place("maw0", Transform3D(Basis.from_scale(Vector3(1.35, 1.35, 1)), Seraph.head_at(key) + Vector3(0, -1.55, -0.3)))
 	else:
-		for k in 7:
-			var d := Vector2.from_angle(TAU * k / 7)
-			eye.call([[Vector2(head.x, head.y) + d * 2.96, 0.58, d.angle() + PI * 0.5]], head.z + 0.2)
+		for k in 3:
+			var d := Vector2.from_angle(PI * 0.5 + TAU * k / 3 + 0.3 * k)
+			eye.call([[Vector2(head.x, head.y) + d * 2.96, 0.66 - 0.08 * k, d.angle() + PI * 0.5]], head.z + 0.2)
 		for f: float in [-1.0, 1.0]:
 			plane.place("hoop", Transform3D(Basis(Vector3.BACK, f * 0.42) * Basis.from_scale(Vector3(6.2, 1.5, 1.0)), head + Vector3(0, -0.4, -0.5 - 0.2 * f)))
 	plane.place("angel_" + key, Transform3D.IDENTITY)

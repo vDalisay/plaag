@@ -53,6 +53,9 @@ var peak_us := 0
 var archangel_warning := false
 var archangel_announced_at := -1.0    # town-seconds when the last announcement fired
 var archangel_announcements := 0
+## True from the announcement's end until the Archangel it heralded reads it: it then
+## comes down short, without a landing light of its own, so the landing is told once.
+var archangel_heralded := false
 var _draw_left := 0.0
 var _task := -1
 var _blocks := {}
@@ -259,7 +262,9 @@ func _land_archangel() -> void:
 	next = HOURS.size()
 	if was_forced:
 		print("ARCHANGEL_LAND t=%.1f town_s=%.1f" % [game.director.elapsed, town_seconds()])
+	archangel_heralded = true
 	spawn("archangel")
+	archangel_heralded = false
 
 
 func _process(delta: float) -> void:

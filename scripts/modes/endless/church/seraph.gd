@@ -1,9 +1,10 @@
 extends RefCounted
 ## The Archangel's pieces, flat to the page: X to the right, Y up the page, Z out of
-## it. An angel out of the old books: bone wings in four rows, black only in the cuts
-## and in the pair behind, eyes open all through them; a calm fair mask, a wheel of
-## eyes behind it, a white robe. What is wrong with it is in the count: too many eyes,
-## limbs too long, claws, and a mouth under the mask.
+## it. Black: wings of a few great dagged blades on arms of bone-cut black, a black
+## robe with one strip of bone down it, a black wheel behind its head with the Church's
+## ink round the inside. Bone: a calm fair mask, the claws, the sword's leaf. What is
+## wrong with it is in the count: eyes where there should be none, limbs too long,
+## claws, and a mouth under the mask.
 
 const People := preload("res://scripts/modes/endless/church/people.gd")
 const Knife := People.Knife
@@ -50,17 +51,19 @@ static func _cut(s: Cut, from: Vector2, to: Vector2, width: float, z: float, ink
 
 # ------------------------------------------------------------------ the wings
 ## One feather, unit long up the page. 0 a great scythe, its trailing half black; 1 one
-## that falls: white, the Church's ink in its edge; 2 a covert, broad and round; 3 a
-## great one cut down its shaft; 4 a flight feather, barbs torn out of it; 5 a black
-## scythe of the pair behind. `way` -1 is the mirror of it.
+## that falls: bone, an ink edge; 2 a covert, broad and round; 3 a great one cut down
+## its shaft; 4 a flight feather, barbs torn out of it; 5 a black scythe; 6 a great
+## black blade of a wing, dagged, no cut in it; 7 the black mass over a wing's roots.
+## `way` -1 is the mirror of it.
 static func feather(kind: int, way := 1.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var n := 9
-	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135][kind]
-	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22][kind]
+	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.13, 0.22][kind]
+	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.16, 0.04][kind]
 	var tear: Array = [[0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
-		[0.0, 0.0, 0.12, 0.0, 0.0, 0.40, 0.0, 0.10, 0.45, 0.0], [0.0, 0.0, 0.0, 0.38, 0.0, 0.0, 0.44, 0.0, 0.2, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0]][kind]
+		[0.0, 0.0, 0.12, 0.0, 0.0, 0.40, 0.0, 0.10, 0.45, 0.0], [0.0, 0.0, 0.0, 0.38, 0.0, 0.0, 0.44, 0.0, 0.2, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0],
+		[0.0, 0.0, 0.16, 0.0, 0.52, 0.0, 0.12, 0.58, 0.0, 0.0], [0.0, 0.0, 0.30, 0.0, 0.42, 0.0, 0.0, 0.0, 0.36, 0.0]][kind]
 	var left := []
 	var right := []
 	var shaft := []
@@ -73,7 +76,7 @@ static func feather(kind: int, way := 1.0) -> Cut:
 		left.append(Vector2((x - w) * way, t))
 		right.append(Vector2((x + w * (1.0 - float(tear[i]))) * way, t - float(tear[i]) * 0.05))
 		shaft.append(Vector2(x * way, t))
-	_blade(s.dark if kind == 5 else s.pale, left, right, 0.05, INK if kind == 5 else BONE)
+	_blade(s.dark if kind >= 5 else s.pale, left, right, 0.05, INK if kind >= 5 else BONE)
 	var z := 0.066
 	match kind:
 		0:
@@ -83,7 +86,7 @@ static func feather(kind: int, way := 1.0) -> Cut:
 			_cut(s, shaft[5].lerp(right[5], 0.55), shaft[2].lerp(right[2], 0.7), 0.05, z + 0.01)
 		1:
 			for i in range(0, n):
-				s.trim.quad(_at(right[i].lerp(shaft[i], 0.45), z), _at(right[i + 1].lerp(shaft[i + 1], 0.30), z), _at(right[i + 1], z), _at(right[i], z), FOE, Vector3(0, 0.5, -9))
+				s.trim.quad(_at(right[i].lerp(shaft[i], 0.45), z), _at(right[i + 1].lerp(shaft[i + 1], 0.30), z), _at(right[i + 1], z), _at(right[i], z), INK, Vector3(0, 0.5, -9))
 			_cut(s, shaft[8], shaft[0], 0.05, z, INK)
 		2:
 			# The root lies in the dark of the row over it; one long cut, one bitten barb.
@@ -118,7 +121,7 @@ static func pinion(way := 1.0) -> Cut:
 		top[k].y *= way
 		low[k].y *= way
 	_blade(s.dark, top, low, 0.06, INK)
-	_cut(s, Vector2(0.06, 0.56 * way), Vector2(0.86, 0.36 * way), 0.26, 0.075, BONE, Vector2(0, 0.10 * way))
+	_cut(s, Vector2(0.06, 0.56 * way), Vector2(0.86, 0.36 * way), 0.60, 0.075, BONE, Vector2(0, 0.10 * way))
 	return s
 
 
@@ -156,7 +159,7 @@ static func eye(open: int) -> Cut:
 static func iris() -> Cut:
 	var s := Cut.new()
 	s.throws = false
-	for ring: Array in [[1.16, 1.16, INK, 0.0], [1.0, 1.0, FOE, 0.02], [0.30, 0.74, INK, 0.04]]:
+	for ring: Array in [[1.16, 1.16, INK, 0.0], [1.0, 1.0, BONE, 0.02], [0.30, 0.74, INK, 0.04]]:
 		var dots := []
 		for k in 12:
 			var a := TAU * k / 12
@@ -170,8 +173,8 @@ static func iris() -> Cut:
 const RAYS := [1.34, 1.16, 1.26, 1.14, 1.46, 1.18, 1.30, 1.12, 0.0, 1.22, 1.42, 1.15, 1.28, 1.17, 1.52, 0.0, 1.16, 1.34, 1.14, 1.24]
 
 
-## A wheel: a broad bone rim cut across, the Church's ink round the inside of it, and
-## black flames off it, two of them gone. The eyes that stand on it are their own.
+## A wheel: a broad black rim, a few bone nicks in it, the Church's ink round the inside
+## of it, and black flames off it, two of them gone. The eyes on it are their own.
 static func halo(side := 0.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
@@ -188,12 +191,10 @@ static func halo(side := 0.0) -> Cut:
 			var a1 := a0 + TAU * 0.5 / n
 			var d0 := Vector2.from_angle(a0)
 			var d1 := Vector2.from_angle(a1)
-			s.pale.quad(_at(d0 * 0.74, 0.05), _at(d0 * 1.0, 0.05), _at(d1 * 1.0, 0.05), _at(d1 * 0.74, 0.05), BONE, Vector3(0, 0, -9))
+			s.dark.quad(_at(d0 * 0.74, 0.05), _at(d0 * 1.0, 0.05), _at(d1 * 1.0, 0.05), _at(d1 * 0.74, 0.05), INK, Vector3(0, 0, -9))
 			s.trim.quad(_at(d0 * (0.64 + 0.02 * (k % 2)), 0.06), _at(d0 * 0.75, 0.06), _at(d1 * 0.75, 0.06), _at(d1 * 0.65, 0.06), FOE, Vector3(0, 0, -9))
-		if k % 2:
-			_cut(s, d * 0.74, d * (0.93 + 0.05 * (k % 3)), 0.06, 0.075, INK)
-		else:
-			_cut(s, d * 1.0, d * 0.84, 0.07, 0.075, INK, e * 0.02)
+		if k % 5 == 1:
+			_cut(s, d * 1.0, d * (0.80 + 0.04 * (k % 3)), 0.07, 0.075, BONE, e * 0.02)
 		var long: float = RAYS[k]
 		if long <= 0.0:
 			continue
@@ -213,9 +214,8 @@ static func hoop() -> Cut:
 	for k in 40:
 		var d0 := Vector2.from_angle(TAU * k / 40)
 		var d1 := Vector2.from_angle(TAU * (k + 1) / 40)
-		s.pale.quad(_at(d0 * 0.90, 0.0), _at(d0, 0.0), _at(d1, 0.0), _at(d1 * 0.90, 0.0), BONE, Vector3(0, 0, -9))
-		if k % 4 == 1:
-			s.trim.tri(_at(d0 * 0.91, 0.02), _at(d1 * 0.91, 0.02), _at(d0 * 1.0, 0.02), INK, Vector3(0, 0, -9))
+		var thin := 0.90 - 0.04 * float(k % 3)
+		s.dark.quad(_at(d0 * thin, 0.0), _at(d0, 0.0), _at(d1, 0.0), _at(d1 * thin, 0.0), INK, Vector3(0, 0, -9))
 		if k % 5 == 2:
 			_plate(s.dark, [d0 * 0.98, d0.lerp(d1, 0.5) * (1.10 + 0.03 * (k % 3)), d1 * 0.98], d0.lerp(d1, 0.5) * 1.0, 0.02, INK)
 	return s
@@ -327,7 +327,8 @@ static func body(pose: Dictionary) -> Cut:
 	var gown := []
 	var low := 0.1 if kneel > 0.5 else -0.4
 	for k in 11:
-		var u := lerpf(-0.92, 0.86, k / 10.0)
+		# Narrow: the black of the robe is the most of it.
+		var u := lerpf(-0.30, 0.20, k / 10.0)
 		var hem: float = low + [0.9, 0.2, 1.1, -0.5, 0.5, -1.0, 0.3, 1.2, -0.2, 0.7, 1.5][k] * (0.45 if kneel > 0.5 else 1.0)
 		var column := []
 		for i in 9:
@@ -337,7 +338,7 @@ static func body(pose: Dictionary) -> Cut:
 		for i in 8:
 			s.trim.quad(gown[k][i], gown[k + 1][i], gown[k + 1][i + 1], gown[k][i + 1], BONE, f.at(3.0) - Vector3(0, 0, 9))
 	# Its folds, up from the hem: one family, no two as long; and a girdle.
-	for c: Array in [[-0.6, 0.04, 3.2, -0.08, 0.17, 0.08], [0.4, 0.46, 2.6, 0.36, 0.16, 0.06], [0.5, -0.50, 2.0, -0.46, 0.13, 0.0]]:
+	for c: Array in [[-0.6, 0.04, 3.2, -0.08, 0.13, 0.04]]:
 		var path := []
 		var outs := []
 		for i in 9:
@@ -345,14 +346,7 @@ static func body(pose: Dictionary) -> Cut:
 			path.append(on.call(lerpf(c[0], c[2], t), lerpf(c[1], c[3], t) + c[5] * sin(t * PI), 0.08))
 			outs.append(Vector3.BACK)
 		Knife.sliver(s.trim, path, outs, c[4], INK, 0.02)
-	for k in 4:
-		# Hatched by hand where it turns from the light.
-		var h := 4.5 - 0.72 * k
-		var from: Vector3 = on.call(h, 0.82, 0.09)
-		var to: Vector3 = on.call(h - 0.22, [0.34, 0.48, 0.28, 0.52, 0.40, 0.56, 0.36, 0.50][k], 0.09)
-		Knife.nick(s.trim, from, to, Vector3.BACK, 0.10 + 0.03 * (k % 3), INK)
-	for c: Array in [[3.10, 0.20], [2.86, 0.11]]:
-		Knife.nick(s.trim, on.call(c[0], -0.74, 0.10), on.call(c[0] + 0.12, 0.72, 0.10), Vector3.BACK, c[1], FOE if c[1] > 0.15 else INK, Vector3(0, -0.14, 0.10))
+
 	# Legs too long for it, and claws, hang out of the hem or reach before it.
 	for side: float in [-1.0, 1.0]:
 		var hip: Vector3 = f.at(0.9) + Vector3(side * 0.30, 0, 0.1)
@@ -366,20 +360,17 @@ static func body(pose: Dictionary) -> Cut:
 		for k in 4:
 			var way := Vector3([-0.48, -0.10, 0.26, 0.55][k] * side, [-0.62, -0.86, -0.78, -0.48][k], 0.12)
 			s.pale.tube([foot + Vector3(0, 0.05, 0), foot + way * 0.55 + Vector3(0, 0.10, 0.12), foot + way * 1.05], [0.15, 0.13, 0.015], BONE, 5)
-	# A cape of feathers over the shoulders, under the mask.
+	# A cape over the shoulders, under the mask: three black dagged shapes, none as long
+	# as the next.
 	var chest := f.at(5.35)
-	for row in 2:
-		for k in 9:
-			var a := lerpf(-2.86, -0.28, k / 8.0) + 0.05 * sin(k * 3.1 + row)
-			var d := Vector2.from_angle(a)
-			var e := Vector2(-d.y, d.x)
-			var at := Vector2(chest.x, chest.y + 0.35) + d * (0.35 + 0.55 * absf(cos(a)))
-			var long: float = ([1.5, 1.8, 1.45, 1.9, 1.6, 1.75, 1.5, 1.95, 1.55][k] if row == 0 else [0.9, 1.1, 0.95, 1.2, 1.0, 0.9, 1.15, 0.95, 1.05][k])
-			var zz := chest.z + 0.55 + 0.14 * row
-			_blade(s.pale, [at - e * 0.20, at - e * 0.26 + d * long * 0.5, at + d * long], [at + e * 0.20, at + e * 0.26 + d * long * 0.5, at + d * long], 0.06, BONE, zz)
-			_cut(s, at + d * 0.2, at + d * long * 0.86, 0.10 if k % 2 else 0.06, zz + 0.08, INK)
-			if (k + row) % 2:
-				_cut(s, at + e * 0.24 + d * long * 0.6, at + e * 0.05 + d * long * 0.25, 0.11, zz + 0.08, INK)
+	for k in 3:
+		var a: float = [-2.55, -1.62, -0.62][k]
+		var d := Vector2.from_angle(a)
+		var e := Vector2(-d.y, d.x)
+		var at := Vector2(chest.x, chest.y + 0.35) + d * 0.4
+		var long: float = [1.9, 1.35, 2.25][k]
+		var wide: float = [0.62, 0.78, 0.55][k]
+		_blade(s.dark, [at - e * wide, at - e * wide * 1.1 + d * long * 0.45, at - e * wide * 0.3 + d * long * 0.8, at + d * long], [at + e * wide, at + e * wide * 0.9 + d * long * 0.5, at + e * wide * 0.15 + d * long * 0.7, at + d * long], 0.08, INK, chest.z + 0.55 + 0.05 * k)
 	for side: float in [-1.0, 1.0]:
 		var shoulder := f.at(5.45) + Vector3(side * 1.05, 0.0, 0.1)
 		_limb(s, shoulder, shoulder - Vector3(side * 0.17, -0.06, 0.05) + Vector3(pose["left" if side > 0.0 else "right"]) * ARM, side)
@@ -470,7 +461,7 @@ static func mask(kind: int) -> Cut:
 	if whole:
 		_plate(s.trim, [Vector2(0.19, 0.93), Vector2(0.232, 1.02), Vector2(0.27, 0.92)], Vector2(0.23, 0.95), 0.0, INK, z + 0.02)
 		_plate(s.trim, [Vector2(0, 1.13), Vector2(0.085, 1.01), Vector2(0, 0.89), Vector2(-0.085, 1.01)], Vector2(0, 1.01), 0.0, INK, z + 0.02)
-		_plate(s.trim, [Vector2(0, 1.075), Vector2(0.045, 1.01), Vector2(0, 0.945), Vector2(-0.045, 1.01)], Vector2(0, 1.01), 0.0, FOE, z + 0.04)
+		_plate(s.trim, [Vector2(0, 1.075), Vector2(0.045, 1.01), Vector2(0, 0.945), Vector2(-0.045, 1.01)], Vector2(0, 1.01), 0.0, BONE, z + 0.04)
 	for side: float in [-1.0, 1.0]:
 		if kind == 2 and side > 0.0:
 			continue
@@ -487,7 +478,7 @@ static func mask(kind: int) -> Cut:
 			for k in 8:
 				var a := TAU * k / 8
 				iris_dots.append(c + Vector2(cos(a) * 0.115, sin(a) * 0.11))
-			_plate(s.trim, iris_dots, c, 0.0, FOE, z + 0.03)
+			_plate(s.trim, iris_dots, c, 0.0, BONE, z + 0.03)
 			_cut(s, c + Vector2(0.0, -0.09), c + Vector2(0.0, 0.10), 0.07, z + 0.05, INK)
 			_cut(s, c + Vector2(-0.28, 0.06), c + Vector2(0.28, 0.06), 0.08, z + 0.05, INK, Vector2(0, 0.13))
 		else:
@@ -495,13 +486,8 @@ static func mask(kind: int) -> Cut:
 			_cut(s, c + Vector2(-0.26, 0.04), c + Vector2(0.26, 0.04), 0.10, z, INK, Vector2(0, -0.14))
 			_cut(s, c + Vector2(-0.20, 0.12), c + Vector2(0.20, 0.12), 0.045, z, INK, Vector2(0, 0.08))
 		# What it has wept since it was made.
-		_cut(s, c + Vector2(side * 0.02, -0.12), c + Vector2(side * 0.05, -0.72 + 0.16 * side), 0.075 if side < 0.0 else 0.06, z - 0.02, INK if kind != 1 else FOE, Vector2(side * 0.03, 0))
-	# The nose is one long line, and its shadow under it.
-	_cut(s, Vector2(0.10, 0.34), Vector2(0.09, -0.26), 0.07, z + 0.02, INK, Vector2(-0.05, 0))
-	_cut(s, Vector2(-0.12, -0.34), Vector2(0.14, -0.32), 0.065, z, INK, Vector2(0, -0.05))
-	# A small shut mouth, a little sad.
-	_cut(s, Vector2(-0.24, -0.66), Vector2(0.24, -0.66), 0.075, z, INK, Vector2(0, 0.07))
-	_cut(s, Vector2(-0.10, -0.82), Vector2(0.13, -0.82), 0.06, z, INK, Vector2(0, -0.03))
+		_cut(s, c + Vector2(side * 0.02, -0.12), c + Vector2(side * 0.05, -0.72 + 0.16 * side), 0.075 if side < 0.0 else 0.06, z - 0.02, INK, Vector2(side * 0.03, 0))
+	# No nose and no mouth are drawn on it: the face is bone and the dark of its eyes.
 	if whole:
 		# The cheek turned from the light, hatched by hand.
 		for c: Array in [[0.70, 0.02, 0.50, -0.06, 0.06], [0.67, -0.18, 0.40, -0.28, 0.075], [0.61, -0.38, 0.34, -0.48, 0.06], [0.54, -0.58, 0.36, -0.66, 0.065], [0.44, -0.78, 0.22, -0.88, 0.05]]:
@@ -512,7 +498,7 @@ static func mask(kind: int) -> Cut:
 			_cut(s, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], z - 0.04, INK)
 		# In the hole: things that look.
 		for e: Array in [[0.44, 0.60, 0.15], [0.60, 0.22, 0.19], [0.50, -0.14, 0.12], [0.68, -0.40, 0.14]]:
-			for ring: Array in [[1.0, BONE, 0.14], [0.62, FOE, 0.16], [0.26, INK, 0.18]]:
+			for ring: Array in [[1.0, BONE, 0.14], [0.62, INK, 0.16], [0.26, BONE, 0.18]]:
 				var dots := []
 				for k in 9:
 					var a := TAU * k / 9
@@ -537,7 +523,7 @@ static func maw(wide: int) -> Cut:
 			var edge := -0.25 * drop + row * sqrt(1.0 - u * u) * drop * (0.72 if row < 0.0 else 0.36)
 			var long: float = [0.36, 0.52, 0.40, 0.60, 0.44, 0.62, 0.38, 0.46][(k + (3 if row < 0.0 else 0)) % 8] * (0.75 + 0.35 * wide)
 			s.pale.tri(Vector3(u - 0.11, edge, 0.14), Vector3(u + 0.11, edge + 0.03, 0.14), Vector3(u * 0.86 + 0.02, edge - row * long, 0.20), BONE, Vector3(u, edge, -9))
-	for ring: Array in [[0.30, BONE, 0.15], [0.20, FOE, 0.17], [0.08, INK, 0.19]]:
+	for ring: Array in [[0.30, BONE, 0.15], [0.20, INK, 0.17], [0.08, BONE, 0.19]]:
 		var dots := []
 		for k in 10:
 			var a := TAU * k / 10
@@ -583,7 +569,7 @@ static func list() -> Dictionary:
 	for k in 3:
 		sets["eye%d" % k] = eye(k)
 		sets["mask%d" % k] = mask(k)
-	for k in 6:
+	for k in 8:
 		sets["feather%d" % k] = feather(k)
 		sets["feather%dm" % k] = feather(k, -1.0)
 	for key: String in POSES:
@@ -593,4 +579,4 @@ static func list() -> Dictionary:
 
 ## What lies flat to the page, and has no shade on it.
 const FLAT := ["pinion", "feather", "eye", "iris", "halo", "hoop", "sword", "mask", "maw"]
-const SLOTS := {"pinion": 14, "pinionm": 14, "feather0": 14, "feather0m": 14, "feather1": 40, "feather1m": 1, "feather2": 48, "feather2m": 48, "feather3": 14, "feather3m": 14, "feather4": 34, "feather4m": 34, "feather5": 12, "feather5m": 12, "eye0": 40, "eye1": 40, "eye2": 40, "iris": 40, "hoop": 2, "maw0": 1, "maw1": 1, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3, "mask0": 1, "mask1": 1, "mask2": 1}
+const SLOTS := {"pinion": 14, "pinionm": 14, "feather0": 14, "feather0m": 14, "feather1": 40, "feather1m": 1, "feather2": 48, "feather2m": 48, "feather3": 14, "feather3m": 14, "feather4": 34, "feather4m": 34, "feather5": 12, "feather5m": 12, "feather6": 12, "feather6m": 12, "feather7": 2, "feather7m": 2, "eye0": 40, "eye1": 40, "eye2": 40, "iris": 40, "hoop": 2, "maw0": 1, "maw1": 1, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3, "mask0": 1, "mask1": 1, "mask2": 1}

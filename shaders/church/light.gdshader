@@ -23,6 +23,8 @@ const int CONE = 2;
 const int RING = 3;
 const int JUDGE = 4;
 const int CROSS = 5;
+const int EYE = 6;
+const int EYES = 7;
 const int WARN = 0;
 const int LIT = 1;
 const int ASH = 2;
@@ -42,6 +44,10 @@ uniform vec2 slab_at;
 uniform float slab_reach = 0.0;
 uniform float fill = 0.0;
 uniform float seed = 0.0;
+// The Archangel's eyes: open ones in its light along a lane, a cone or the judgement.
+uniform float eyed = 0.0;
+// Where every eye looks, on the ground (the Lead Rat).
+uniform vec2 look = vec2(0.0);
 
 float turned(float a) {
 	return abs(mod(a + PI, TAU) - PI);
@@ -85,6 +91,18 @@ float shape(vec2 p, vec2 w, out float e, out float wrap, out float deep) {
 		deep = max(0.4, size.y * r);
 		e = side > r - size.x ? r / 0.62 + which * 60.0 + (near > 0.0 ? 1000.0 : 2000.0) : near * size.x / 0.45 + which * 40.0 + 3000.0;
 		return d;
+	}
+	if (kind == EYE) {
+		// One eye cut into the street: half its length, half its height.
+		deep = size.y;
+		e = 0.0;
+		return max(abs(q.x) - size.x * 1.3, abs(q.y) - size.y * 1.6);
+	}
+	if (kind == EYES) {
+		// A field of them, as far as the radius.
+		deep = 1.0;
+		e = 0.0;
+		return r - size.x - 3.0;
 	}
 	if (kind == RING) {
 		float d = abs(r - size.x) - size.y;
@@ -151,6 +169,93 @@ float hatch(vec2 along, float gap, float half_wide, float salt) {
 	return step(off, half_wide * swell) * broken;
 }
 
+float seg(vec2 p, vec2 from, vec2 to, out float h) {
+	vec2 pa = p - from;
+	vec2 ba = to - from;
+	h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+
+// One of the Archangel's eyes cut into the street. `l` is metres in its own frame,
+// up the page; `a` half its length, `b` half its height; `open` 0 shut .. 1 wide;
+// `grow` how far its time has gone; `seen` which way it looks. Gives the ink there:
+// 1 the Church's, 2 white, 3 black, 0 none.
+int an_eye(vec2 l, float a, float b, float open, float grow, float dot_m, vec2 seen) {
+	float u = l.x / a;
+	if (abs(u) > 1.3 || abs(l.y) > b * 1.7) {
+		return 0;
+	}
+	float bow = max(0.0, 1.0 - u * u);
+	float hair = max(0.10, dot_m * 2.0);
+	float taper = 0.40 + 0.60 * bow;
+	float shut = -0.32 * b * bow;
+	float up = mix(shut, b * bow * 0.92, open);
+	float lo = mix(shut, -0.70 * b * bow, open);
+	int got = 0;
+	float h;
+	if (open < 0.04) {
+		// Shut: one lid sagging and its lashes hanging, the Church's ink, white round
+		// it so that it shows on a black crowd; the lid thickens as the time goes.
+		float t = max(dot_m * 2.2, (0.11 + 0.20 * grow) * taper);
+		float off = abs(l.y - shut);
+		if (abs(u) <= 1.0 && off < t) {
+			return 1;
+		}
+		for (int k = 0; k < 5; k++) {
+			float uk = -0.62 + 0.31 * float(k) + 0.06 * sin(float(k) * 7.1);
+			float y0 = -0.32 * b * (1.0 - uk * uk);
+			float len = b * (0.36 + 0.22 * fract(float(k) * 0.618 + 0.3));
+			float dd = seg(l, vec2(uk * a, y0), vec2(uk * a + uk * b * 0.5, y0 - len), h);
+			float w = max(dot_m * 1.6, (0.06 + 0.09 * grow) * (1.0 - h * 0.75));
+			if (dd < w) {
+				return 1;
+			}
+			if (dd < w + hair) {
+				got = 2;
+			}
+		}
+		if (abs(u) <= 1.06 && off < t + hair) {
+			got = 2;
+		}
+		return got;
+	}
+	float rim = max(dot_m * 2.4, (0.13 + 0.05 * b) * taper);
+	float edge = max(0.08, dot_m * 1.4);
+	if (abs(u) < 1.0 && l.y < up && l.y > lo) {
+		// The iris looks at the Lead Rat, as far as the lids let it.
+		float ri = 0.62 * b * min(1.0, open * 1.3);
+		vec2 ic = vec2(seen.x * a * 0.30, seen.y * b * 0.14 - 0.08 * b);
+		float di = length(l - ic);
+		if (di < ri * 0.50) {
+			return 3;
+		}
+		if (di < ri) {
+			return 1;
+		}
+		if (di < ri + edge) {
+			return 3;
+		}
+		if (up - l.y < rim || l.y - lo < rim * 0.7) {
+			return 1;
+		}
+		return 2;
+	}
+	if (abs(u) < 1.1 && ((l.y >= up && l.y - up < edge * 1.6) || (l.y <= lo && lo - l.y < edge))) {
+		return 3;
+	}
+	// Lashes up off the upper lid, none as long as the next.
+	for (int k = 0; k < 6; k++) {
+		float uk = -0.70 + 0.28 * float(k) + 0.05 * sin(float(k) * 5.3);
+		float y0 = mix(-0.32 * b * (1.0 - uk * uk), b * (1.0 - uk * uk) * 0.92, open);
+		float len = b * open * (0.32 + 0.30 * fract(float(k) * 0.618));
+		float dd = seg(l, vec2(uk * a, y0), vec2(uk * a * 1.12, y0 + len), h);
+		if (dd < max(dot_m * 1.6, 0.10 * (1.0 - h * 0.8))) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 void fragment() {
 	float depth = texture(depth_texture, SCREEN_UV).r;
 	vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
@@ -190,7 +295,39 @@ void fragment() {
 	vec2 arm = kind == CROSS && abs(q.y) > abs(q.x) ? q.yx : q;
 	vec3 c = bright.rgb;
 	float keep = 0.0;
-	if (mode == WARN) {
+	if (kind == EYE || kind == EYES) {
+		// Its eyes: shut in the street while they wait, open when they burn.
+		vec2 l = q;
+		float ea = size.x;
+		float eb = size.y;
+		vec2 mid = origin;
+		bool there = true;
+		if (kind == EYES) {
+			// gaps[0]: a cell's length and height, the rows left shut (from, to);
+			// gaps[1]: an eye's half length and half height.
+			float j = floor(q.y / gaps[0].y + 0.5);
+			float off = mod(j, 2.0) * 0.5 * gaps[0].x;
+			float ii = floor((q.x - off) / gaps[0].x + 0.5);
+			vec2 cc = vec2(ii * gaps[0].x + off, j * gaps[0].y);
+			float sz = 0.86 + 0.07 * mod(ii * 7.0 + j * 13.0, 4.0);
+			there = (j < gaps[0].z || j > gaps[0].w) && length(cc) < size.x;
+			ea = gaps[1].x * sz;
+			eb = gaps[1].y * sz;
+			l = q - cc;
+			mid = origin + dir * cc.x + vec2(-dir.y, dir.x) * cc.y;
+		}
+		l.y = -l.y;
+		vec2 to = look - mid;
+		vec2 seen = length(to) > 0.01 ? normalize(vec2(dot(to, dir), -dot(to, vec2(-dir.y, dir.x)))) : vec2(0.0);
+		float open = mode == WARN ? smoothstep(0.84, 1.0, fill) * 0.28 : 1.0;
+		int got = there ? an_eye(l, ea, eb, open, fill, dot_m, seen) : 0;
+		if (mode == ASH) {
+			// Burnt out: its lids in black, breaking up as it goes.
+			got = (got == 1 || got == 3) && step(fill, 0.2 + 0.8 * ink_hash21(floor(l * 2.5) + 3.0)) > 0.5 ? 3 : 0;
+		}
+		keep = got > 0 ? 1.0 - high : 0.0;
+		c = got == 1 ? bright.rgb : got == 2 ? white.rgb : ink.rgb;
+	} else if (mode == WARN) {
 		// A whole line of the Church's ink, white outside it so that it shows on a
 		// black crowd, a few teeth driven in.
 		float line = max(strap ? 0.20 : 0.26, dot_m * 4.0);
@@ -275,6 +412,48 @@ void fragment() {
 		if (high > 0.5) {
 			// On walls and roofs it is only cut in.
 			keep *= max(step(abs(t + rim * 0.4), rim * 0.6), step(abs(fract(dot(w, vec2(0.6, -0.8)) / 0.62 + 0.7 * ink_noise(w * 0.5)) - 0.5), 0.14 + 0.36 * ink_noise(w * 0.8 + 5.0)));
+		}
+		if (eyed > 0.5 && keep > 0.5 && high < 0.5) {
+			// Its light is full of its eyes, all on the Lead Rat.
+			vec2 l = vec2(0.0);
+			vec2 mid = origin;
+			vec2 way = dir;
+			float ea = 2.2;
+			float eb = 1.1;
+			if (kind == CONE) {
+				float step_a = TAU / float(count);
+				float ang = atan(q.y, q.x);
+				float which = floor((ang + step_a * 0.5) / step_a);
+				float turn = which * step_a;
+				way = vec2(dir.x * cos(turn) - dir.y * sin(turn), dir.x * sin(turn) + dir.y * cos(turn));
+				float along = dot(p, way);
+				float cc = (floor(along / 5.6) + 0.5) * 5.6;
+				l = vec2(along - cc, dot(p, vec2(-way.y, way.x)));
+				eb = min(1.15, size.y * cc * 0.8);
+				mid = origin + way * cc;
+			} else if (kind == LANE) {
+				float cc = (floor(q.x / 5.4) + 0.5) * 5.4;
+				l = vec2(q.x - cc, q.y);
+				eb = min(1.15, size.y * 0.72);
+				mid = origin + dir * cc;
+			} else if (kind == JUDGE) {
+				way = vec2(1.0, 0.0);
+				float j = floor(w.y / 7.6 + 0.5);
+				float cx = (floor((w.x - mod(j, 2.0) * 5.0) / 10.0 + 0.5)) * 10.0 + mod(j, 2.0) * 5.0;
+				mid = vec2(cx, j * 7.6);
+				l = w - mid;
+				ea = 2.7;
+				eb = 1.35;
+			}
+			if (kind == CONE || kind == LANE || kind == JUDGE) {
+				l.y = -l.y;
+				vec2 to = look - mid;
+				vec2 seen = length(to) > 0.01 ? normalize(vec2(dot(to, way), -dot(to, vec2(-way.y, way.x)))) : vec2(0.0);
+				int got = an_eye(l, ea, eb, 1.0, 1.0, dot_m, seen);
+				if (got == 1 || got == 3) {
+					c = got == 1 ? bright.rgb : ink.rgb;
+				}
+			}
 		}
 	} else {
 		// Burnt out: a charred, broken edge and a few cuts, going.

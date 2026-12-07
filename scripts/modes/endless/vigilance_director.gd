@@ -154,7 +154,7 @@ func _physics_process(delta: float) -> void:
 	_since_band += delta
 	_keep_target(v, delta)
 	_companies(v)
-	if _since_band > ALONE:
+	if _since_band > ALONE and not get_tree().has_group("archangel_seal"):
 		var card := _due(v)
 		if card != "" and bank >= BAND_CARD and _paid(card):
 			# Nothing has gone out for a while: the card brings a Band of its own.
@@ -166,7 +166,11 @@ func _physics_process(delta: float) -> void:
 
 
 ## Vigilance climbs at the Nest's Curse times PILGRIMAGE for each pilgrimage.
+## While the Archangel's ring stands (church/archangel.gd) the year stops.
 func _pace() -> void:
+	if get_tree().has_group("archangel_seal"):
+		game.director.set_pace(0.01)
+		return
 	game.director.set_pace(_curse * pow(PILGRIMAGE, float(game.church.pilgrimages)))
 
 

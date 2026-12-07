@@ -480,9 +480,46 @@ static func spear() -> Cut:
 	return s
 
 
+## One of the Archangel's seal (archangel.gd): a great flight feather driven into the
+## street, 2.6 m of it standing. A black blade, its section a flat diamond so it reads
+## from every side; the Church's ink only down its cutting edge; one bone cut along
+## its ridge. Its broad side is X, its edge +X; a little of it is under the stones.
+static func quill() -> Cut:
+	var s := Cut.new()
+	var n := 9
+	var rings := []
+	for i in n + 1:
+		var t := i / float(n)
+		var w := 0.32 * (0.55 + 0.6 * sin(PI * minf(1.0, 0.1 + t * 0.75))) * pow(maxf(0.0, 1.0 - pow(t, 4.0)), 0.7)
+		if i == n:
+			w = 0.004
+		rings.append([Vector3(0.46 * t * t, -0.3 + 2.9 * t, 0.0), Vector3.RIGHT, Vector3.BACK, w, w * 0.36 + 0.012])
+	var out := Knife.loft(s.dark, rings, INK, 4)
+	# The edge: a band of the Church's ink on both faces, broad at the belly.
+	for i in n:
+		for f: int in [1, 3]:
+			var lift := Vector3(0.008, 0.0, 0.014 * (1.0 if f == 1 else -1.0))
+			var part := 0.30 + 0.10 * sin(PI * i / float(n))
+			var a: Vector3 = out[i][0] + lift
+			var b: Vector3 = out[i + 1][0] + lift
+			var c: Vector3 = (out[i + 1][0] as Vector3).lerp(out[i + 1][f], part) + lift
+			var d: Vector3 = (out[i][0] as Vector3).lerp(out[i][f], part) + lift
+			var mid: Vector3 = rings[i][0]
+			s.trim.quad(a, b, c, d, FOE, Vector3(mid.x, mid.y, -9.0 if f == 1 else 9.0))
+	# One cut down the ridge of the face, dying out towards the tip.
+	var path := []
+	var outs := []
+	for i in range(1, 8):
+		var r: Array = rings[i]
+		path.append((r[0] as Vector3) + Vector3(-float(r[3]) * 0.18, 0.0, float(r[4]) + 0.016))
+		outs.append(Vector3.BACK)
+	Knife.sliver(s.trim, path, outs, 0.10, BONE, 0.004)
+	return s
+
+
 static func list() -> Dictionary:
 	var sets := {"shrine0": shrine(0.0), "shrine1": shrine(0.5), "shrine2": shrine(1.0), "shrine_ward": shrine(0.0, true), "shrine_exhausted": shrine(0.8, false, true), "bell": bell(), "bell_split": bell(true), "cart": cart(), "wheel": wheel(),
-		"link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(1)}
+		"link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(1), "quill": quill()}
 	for k in 4:
 		sets["puff%d" % k] = puff(k)
 	var staff := Cut.new()
@@ -491,4 +528,4 @@ static func list() -> Dictionary:
 	return sets
 
 
-const SLOTS := {"link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 8, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_split": 2, "cart": 2}
+const SLOTS := {"link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 8, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_split": 2, "cart": 2}
