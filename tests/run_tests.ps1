@@ -19,6 +19,8 @@ param(
     [switch]$Rendered,
     [switch]$Audible,
     [switch]$Visible,
+    # Rendered endless runs too step at a fixed 30 FPS, however slowly frames render: --film-every=0.0333 then films every frame (tools/steam/trailer.ps1).
+    [switch]$FixedFps,
     [switch]$List
 )
 $ErrorActionPreference = 'Stop'
@@ -180,6 +182,7 @@ foreach ($name in $selected) {
             }
             $engineArgs += 'res://scenes/modes/endless/round.tscn'
             if (-not $rendered) { $engineArgs += @('--fixed-fps', '30') }
+            elseif ($FixedFps) { $engineArgs += @('--fixed-fps', '30') }
         } else {
             $engineArgs += @('--script', "res://tests/$name.gd")
         }
