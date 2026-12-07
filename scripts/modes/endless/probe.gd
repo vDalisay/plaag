@@ -1461,7 +1461,7 @@ func finish() -> void:
 	sample.merge(game.effects.breeds.sample())
 	sample["breed_by_minute"] = breed_by_minute
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
-	var next :=int(get_tree().get_meta("endless_pair_index", 0)) + 1
+	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
 	if next < pair_runs:
 		get_tree().set_meta("endless_pair_index", next)
 		get_tree().paused = false
