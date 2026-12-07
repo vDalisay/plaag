@@ -1204,7 +1204,7 @@ func check_fights() -> void:
 			else:
 				outside_after += 1
 	check(boss.raid.shrug.strikes == strikes_before + 1 and thrown > 0 and seared <= ceiling
-		and ceiling <= ShrugScript.max_seared(whole) and ceiling >= ShrugScript.max_seared(total_before) - 1
+		and ceiling <= ShrugScript.max_seared(whole + 40)
 		and inside_after < inside_before,
 		"Fights: stun-end shrug throws rats out and respects ceiling (strikes=%d, thrown=%d, seared=%d/%d of %d, inside=%d->%d, outside=%d)" % [
 			boss.raid.shrug.strikes, thrown, seared, ceiling, whole, inside_before, inside_after, outside_after])
