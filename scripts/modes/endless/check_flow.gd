@@ -1418,12 +1418,21 @@ func check_great_blows() -> void:
 		var saw_charge: bool = is_instance_valid(foe) and gb.charging() and gb.strikes == 0
 		var charged_reach: float = gb.reach if is_instance_valid(foe) else 0.0
 		var half_diag: float = GreatBlowScript.view_half_diagonal(scene)
-		for _f in 2:
+		# The charge must move on; a hand or a page that pauses the town is closed while it does.
+		t0 = Time.get_ticks_msec()
+		var paused_seen := false
+		while is_instance_valid(foe) and gb.charging() and gb.charge_progress() <= 0.0 and Time.get_ticks_msec() - t0 < 1500:
 			if meter:
 				meter._set_value(0.0)
+			if get_tree().paused:
+				paused_seen = true
+				if scene.picker.visible and not scene.picker.closing:
+					scene.picker.select("")
+				if church.page.visible or church.page.modal:
+					church.page._dismiss()
 			await get_tree().physics_frame
 		saw_charge = saw_charge and is_instance_valid(foe) and gb.charging() and gb.strikes == 0 and gb.charge_progress() > 0.0
-		check(saw_charge, "Great blow (%s): charges before it strikes (phase=%d, strikes=%d, prog=%.2f, ward %s, exhausted %.2f)" % [kind, gb.phase, gb.strikes, gb.charge_progress(), foe.raid.active, foe.raid.exhausted])
+		check(saw_charge, "Great blow (%s): charges before it strikes (phase=%d, strikes=%d, prog=%.3f, ward %s, exhausted %.2f, paused %s/%s, ended %s, ours %s, held %s, scale %.2f)" % [kind, gb.phase, gb.strikes, gb.charge_progress(), foe.raid.active, foe.raid.exhausted, paused_seen, get_tree().paused, scene.director.has_ended(), church.active.get(kind) == foe, church._held(kind, foe), Engine.time_scale])
 		check(charged_reach >= half_diag, "Great blow (%s): reach %.1f m >= view half-diagonal %.1f m" % [kind, charged_reach, half_diag])
 
 		# 3. Wait until just before strike, then place dodge rats and shape rats.
