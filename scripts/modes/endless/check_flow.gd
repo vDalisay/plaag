@@ -400,7 +400,10 @@ func check_rage() -> void:
 	# (It fills again at once from the street's kills, a little.)
 	check(not rage.active and rage.level < 0.01 and ended[0] == 1 and waited < 6.5, "Rage: it burns out and ends (%.2f s)" % waited)
 	check(is_equal_approx(colony.synced_chunk, colony.bite_chunk) and is_equal_approx(colony.synced_cooldown, colony.bite_cooldown)
-		and absf(colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace()) - 1.0) < 0.03, "Rage: the Colony's numbers come back")
+		and absf(colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace()) - 1.0) < 0.03,
+		"Rage: the Colony's numbers come back (chunk %.3f/%.3f, cooldown %.3f/%.3f, speed %.3f/%.3f; quiet %.2f, burst %.2f, gorge %.2f)" % [colony.synced_chunk,
+		colony.bite_chunk, colony.synced_cooldown, colony.bite_cooldown, colony.synced_speed, colony.speed_factor * lead.street_pace(), lead.quiet_time,
+		lead.burst_left, lead.big_gorge_left])
 	lead.god_mode = was_god
 
 
@@ -736,11 +739,11 @@ func check_evolutions() -> void:
 		# A band come to market round the bitten, in the weapons' reach at once.
 		var folk := _market(victim.position, called)
 		await get_tree().physics_frame
-		scene.effects.arms.place(folk)
 		if is_instance_valid(victim) and not victim.infection.is_dead():
 			folk.append(victim)
 		else:
 			victim = folk[0]
+		_gather(folk, victim.position, false)
 		var ticks: int = breeds.fog_ticks
 		var clouds: int = breeds.clouds
 		var shot: float = victim.infection.value if not victim.infection.is_dead() else 0.0
@@ -772,13 +775,17 @@ func check_evolutions() -> void:
 	check(int(big.get("grown", 0)) >= 1 and float(big.get("size", 0.0)) > float(small.get("size", 0.0)) and float(big.get("hp", 0.0)) > float(small.get("hp", 0.0)),
 		"Evolutions: a Sewer Brute Feeds and grows into a King (%s -> %s)" % [small, big])
 	victim = _breeds_victim(lead.position, called)
+	var band: Array = []
 	if victim != null:
-		# A band come to market round the bitten, in the weapons' reach at once.
-		var band := _market(victim.position, called)
+		# A band come to market, stood close round the bitten (those called walk in
+		# from their doors) and warded, as the street round them is thick by now.
+		band = _market(victim.position, called)
 		await get_tree().physics_frame
-		scene.effects.arms.place(band)
-		victim = band[0] if is_instance_valid(band[0]) and not band[0].infection.is_dead() else _living_person_near(lead.position, 12.0)
+		if not is_instance_valid(victim) or victim.infection.is_dead():
+			victim = _living_person_near(lead.position, 12.0)
 	if victim != null:
+		band.append(victim)
+		_gather(band, victim.position, true)
 		var flung: int = scene.crowd.flung
 		breeds._knock_left = Breeds.KNOCK_RATE
 		colony.bit_grown = Breeds.KING_MOST
@@ -786,18 +793,21 @@ func check_evolutions() -> void:
 		colony.bit_grown = 0
 		ran += 1
 		check(int(scene.crowd.flung) - flung >= 3, "Evolutions: a grown King's Bite knocks a whole band flat (%d down)" % (int(scene.crowd.flung) - flung))
+	for p: Variant in band:
+		if is_instance_valid(p):
+			p.infection.ward_left = 0.0
 	await wait_seconds(1.6)
 	# Black Lightning: after enough kills the Runners leap along a zigzag of people and Bite each.
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
 		var near := _market(lead.position + Vector3(0, 0, 6), called)
-		# Whole and warded (the swarm round them is thick by now: a frame's Bites and
-		# bursts can take one from nothing), so a bolt finds them standing; a warded
-		# person still takes a Bite, and Infection none.
+		# Stood a hop off, whole and warded (the swarm round them is thick by now: a
+		# frame's Bites and bursts can take one from nothing), so a bolt finds them
+		# standing; a warded person still takes a Bite, and Infection none.
 		for p: Variant in near:
 			if is_instance_valid(p) and not p.infection.is_dead():
 				p.infection._set_value(0.0)
-				p.infection.ward_left = INF
+		_gather(near, lead.position + Vector3(0, 0, 5), true)
 		await wait_seconds(0.4)
 		var runners: Array[int] = []
 		for i in 14:
@@ -840,6 +850,20 @@ func check_evolutions() -> void:
 	lead.position = was_at
 	lead.god_mode = was_god
 	await wait_seconds(0.3)
+
+
+## Those of `people` still standing, stood in a ring round `at` (0.9 to 2.2 m out) and put
+## in the weapons' reach at once; `ward` keeps Infection off them until it is lifted.
+func _gather(people: Array, at: Vector3, ward: bool) -> void:
+	for i in people.size():
+		var p: Variant = people[i]
+		if not is_instance_valid(p) or p.infection.is_dead():
+			continue
+		if p.position.distance_to(at) > 0.5:
+			p.position = at + Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * (0.9 + 0.22 * i)
+		if ward:
+			p.infection.ward_left = INF
+	scene.effects.arms.place(people)
 
 
 ## Those of `people` still standing held at `value` Infection for `seconds`, so the
