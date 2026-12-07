@@ -181,3 +181,7 @@ All 17 new Nest chamber icons below need original woodcut cuts in the **Nest ico
 
 **Nest ground plate re-cut (optional polish):**
 - `ground` in `nest_cuts.gd` (1000x720) was originally cut around the 29-node warren; re-running `docs/work/modes/endless/nest2/src/nest2.py` with the 46-node coordinates will align the soil hatching and chamber recesses cleanly around all 46 chambers.
+
+## Films
+
+`films/` holds the whole warren and each branch from `--nest-film --seed=43` at 3440x1440, after the Black Mother became the Ossuary's root. The 17 new nodes still wear stand-in icons.
