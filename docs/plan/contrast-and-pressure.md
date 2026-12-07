@@ -42,6 +42,17 @@ The decisions below were settled with the user in one grilling session. The word
     - **Plague-bearers**: their Bites leave a cloud of Infection.
     - **Sewer Brutes**: big and slow; they take several blows and knock people down.
     - **Runners**: fast; they dart ahead and drag people down.
+    - Settled 2026-12-07:
+      - **Archetypes:** Bloaters are Carrion, Plague-bearers Contagion, Sewer Brutes Glutton and Runners Frenzy, so every build path has a Breed.
+      - **Share:** each stack takes 15% of births, with no floor, up to 7 stacks: one Breed can take every birth. Breeds taken together share births in proportion.
+      - **Evolutions:** each Breed's Perk, fully stacked, awakens an Evolution with a partner from its Archetype:
+        - **The Swollen Dead** (Bloaters with Rain of Bodies): a Bloater's burst throws the dead it kills, and each body bursts again where it lands, so one pop can run down a street as a chain.
+        - **Black Fog** (Plague-bearers with Miasma): their clouds join into one fog that follows the swarm, and anyone inside it sickens. It must not hide the street. It is drawn as sparse diagonal hatching in the ink, like a woodcut's shading, with a soft cut edge. It thins to nothing round the Lead Rat and the swarm, so the fog reads at the edges of the pool.
+        - **Sewer Kings** (Sewer Brutes with Royal Table): Brutes Feed on bodies and grow with each one, up to great rats that knock whole bands flat.
+        - **Black Lightning** (Runners with Red Heels): every few kills the Runners leap as one, in a zigzag bolt from person to person across the whole screen, with dozens of light bites in a second. The faster the Lead Rat runs, the more often it fires and the farther it reaches. The Runner build is low damage and high speed.
+        - None of them pairs into an Abomination until they have been played.
+      - **Names:** each Perk is called by its Breed's own name, so the card teaches the Breed.
+      - **Look:** each Breed has its own silhouette, plus a small cut mark (a bone notch, a sore) so it reads in a packed swarm. Same inks as the plain rats; red stays the player's.
 12. **Nest conveniences**, with cheap first ranks:
     - **Build odds**: a fourth card in each hand, a lock to keep one card into the next hand, and a starting lean toward a chosen Archetype.
     - **Rage**: start with some, fill it faster, burn it slower.
@@ -65,6 +76,7 @@ The decisions below were settled with the user in one grilling session. The word
     - **The Cherub** is the new one: four faces on one neck (a man, a lion, an ox, an eagle), four wings and a flaming sword that turns every way, as at Eden's gate. Each face that turns to the swarm brings its own pattern. It shares nothing with the Archangel's six wings, wheel of eyes and sword sweeps.
     - **Each end boss seals its square with its own kit**, in the enemy ink: the Reliquary's escort and candles, the Inquisitor's stakes, the Bell's penitents chained hand to hand, the Cherub's ring of flame. The Archangel keeps its feathers.
     - **Every pattern is made of the boss itself** (the user, 2026-12-07): its body and its kit, never a plain shape of light. The Archangel opens eyes in the street that burn after a delay and throws and drives its feathers; the Reliquary burns with its relic and candles; the Bell rings; the Inquisitor burns crosses and throws chains; the Cherub's faces each bring their own.
+    - **The Colony shields its Lead Rat** (settled 2026-12-07, after the Archangel's bot runs showed a 60-rat Colony beating it). In an end boss's fight, a blow that catches the Lead Rat is taken first by the rats packed round him. A big swarm is armour; a small one leaves him bare.
     - **Every end boss fights like the Archangel:** each Ward sets a task while its patterns make the swarm move; when the task is done it stands exhausted and can be bitten; then a lull of about 10 s sends its own flock fleeing across the ring as food. Earlier bosses' patterns reach the edge of their seal; only the Archangel's run off the screen.
 15. **The end bosses' fights** (settled 2026-12-07). Numbers are tuned by bot runs when each is built.
     - **The Reliquary** (town, 2 Wards).
@@ -104,11 +116,11 @@ The order is readability first. Every step is filmed and checked before it merge
 | 3 | Turnover ladder, Hue and Cry, Cordon | Neon (`pressure`) | Built over today's kinds. Art needed: the stronger baseline kinds the ladder wants later. |
 | 4 | Rage | Neon, then Opus | Neon: the meter, key, fill, burn and effect on Adults. Opus: the meter's drawing, the red period, the sound. |
 | 5 | The sealed Archangel fight; 15-minute Area; Church hours stretched | Opus designs and draws, Neon implements | Done (2026-12-07): `clock` (Neon) and `angel` (Opus) merged. Handover: docs/work/modes/endless/church/ARCHANGEL_SEALED.md, with what is weak. |
-| 6 | Breeds | Opus draws, Neon or Opus codes | A per-rat Breed in the native Colony (an ADR on the storage). Four Perks; numbers tuned by bot runs. |
+| 6 | Breeds | Opus draws, Neon or Opus codes | A per-rat Breed in the native Colony (an ADR on the storage). Four Perks, then their four Evolutions (Decision 11); numbers tuned by bot runs. |
 | 7 | Nest conveniences | Neon, Opus icons | Prices on the Nest's curve with cheap first ranks. |
 | 8 | Areas, the Harbour first | Opus, with Neon for Walk-on flow | Each Area builds its end boss from Decision 15. Grill its townsfolk and Exterminators when its turn comes. |
 
 ## Still open (grill when the step comes)
 - Settled: the look is lantern (step 1, ADR 0008); Rage is on Q and the left shoulder (step 4); the Archangel's fight is in Decision 6 (step 5); every end boss's fight is in Decisions 14 and 15.
-- The Breeds' numbers and their Perks' names and Archetypes (step 6).
+- The Breeds' numbers, tuned by bot runs (step 6). Their Archetypes, names, share, look and Evolutions are settled in Decision 11.
 - Each Area's townsfolk and Exterminators (step 8). The end bosses are settled in Decision 15.

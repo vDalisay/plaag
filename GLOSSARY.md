@@ -23,7 +23,7 @@ A young rat born when an Adult Feeds. It travels with the Colony but doesn't fig
 _Avoid_: Baby rat, small rat, spawn
 
 **Breed**:
-A kind of rat in the **Colony** other than the plain one, brought in by a **Perk**. A Breed looks different and fights differently, and the more the Perk stacks, the larger the share of births it takes.
+A kind of rat in the **Colony** other than the plain one, brought in by a **Perk** of the same name. A Breed looks different and fights differently, and the more the Perk stacks, the larger the share of births it takes. The first four are Bloaters, Plague-bearers, Sewer Brutes and Runners.
 _Avoid_: Unit type, class, variant
 
 **Feed**:
