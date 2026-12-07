@@ -348,14 +348,6 @@ func _people(at: Vector3, n: int) -> Array:
 	return out
 
 
-## Adults about `at` until the Colony has `n` within six metres of it.
-func _top_up(at: Vector3, n: int) -> void:
-	var colony: Colony = game._colony
-	var have: int = int(colony.query_crowd(at, 6.0).count)
-	for i in maxi(0, n - have):
-		colony.spawn_adult_at(_open(at + Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * (1.0 + sqrt(float(i)) * 0.42)))
-
-
 func _aim(at: Vector3, view: float) -> void:
 	var cam: Camera3D = game._camera
 	_focus = Vector3(at.x, 0.0, at.z)

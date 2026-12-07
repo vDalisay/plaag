@@ -1335,45 +1335,63 @@ func check_gnaws() -> void:
 			ids.append(id)
 	colony.settle()
 	var called := []
+	# The fights before may have left their own small piles at the most the street keeps.
+	_clear_street(at)
+	await _gnaws_settle(g)
 
 	# The least: a townsperson, then a cat once it lies still.
 	var folk := _market(at, called)
 	_gather(folk, at, true)
+	_clear_street(at, folk)
 	await get_tree().physics_frame
 	var before: int = g.started[Gnaws.LEAST]
+	var dropped: int = g.dropped
+	# Where they fall: once down, a townsperson goes back to the pool.
+	var fell_at: Vector3 = folk[0].position
 	folk[0].infection._set_value(100.0)
 	await wait_seconds(0.25)
-	var pile: Dictionary = _gnaw_near(g, folk[0].position)
+	var pile: Dictionary = _gnaw_near(g, fell_at, Gnaws.LEAST)
 	check(int(g.started[Gnaws.LEAST]) > before and int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() >= 5 and (pile.rats as Array).size() <= 8
 		and float(Gnaws.STEPS[Gnaws.LEAST].hold) <= 0.6,
-		"Gnaws: a townsperson gets the least pile, a handful of rats and a quick tug (%d rats)" % (pile.get("rats", []) as Array).size())
+		"Gnaws: a townsperson gets the least pile, a handful of rats and a quick tug (%d rats; %d piled, %d dropped: %s)" % [(pile.get("rats", []) as Array).size(), int(g.started[Gnaws.LEAST]) - before, g.dropped - dropped, g.why_dropped])
 	var prey: Node = scene.prey
 	prey._flocks += 1
+	await _gnaws_settle(g)
+	_clear_street(at, folk)
 	var cat: Node3D = prey._put("cat", at + Vector3(0.0, 0.0, 1.0), 0.0)
 	pile = {}
+	dropped = g.dropped
+	var carcass: Dictionary = {}
 	if cat != null:
 		cat.state = prey.AWAY
 		cat.velocity = Vector3.ZERO
-		before = g.started[Gnaws.LEAST]
 		cat.infection.bite(1000.0, 0.0)
+		for f: Dictionary in prey._carcasses:
+			if f.kind == "cat" and f.t == 0.0:
+				carcass = f
+		# Tossed, it bounces once and lies still: then the rats come.
 		var waited := 0.0
-		while waited < 2.0 and int(g.started[Gnaws.LEAST]) == before:
+		while waited < 2.0 and pile.is_empty():
+			_unpick()
 			await get_tree().physics_frame
 			waited += get_physics_process_delta_time()
-		pile = g.piles.back() if int(g.started[Gnaws.LEAST]) > before and not g.piles.is_empty() else {}
+			if not carcass.is_empty() and carcass.vel == Vector3.ZERO:
+				pile = _gnaw_near(g, carcass.pos, Gnaws.LEAST)
 	check(int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() <= 8,
-		"Gnaws: a cat that lies still gets the least pile (%d rats)" % (pile.get("rats", []) as Array).size())
+		"Gnaws: a cat that lies still gets the least pile (%d rats; carcass %s, %d dropped: %s)" % [(pile.get("rats", []) as Array).size(), not carcass.is_empty(), g.dropped - dropped, g.why_dropped])
 
 	# The lesser: an Elite and a Journeyman.
 	pile = {}
+	_clear_street(at, folk)
 	var trophy: RefCounted = scene.rites.roster.bring(at + Vector3(0.0, 0.0, -1.0), false)
 	if trophy != null and trophy.person != null:
 		var elite: Variant = trophy.person
 		elite.infection.ward_left = INF
 		await get_tree().physics_frame
+		var elite_at: Vector3 = elite.position
 		elite.infection._set_value(100.0)
 		await wait_seconds(0.2)
-		pile = _gnaw_near(g, elite.position)
+		pile = _gnaw_near(g, elite_at, Gnaws.LESSER)
 		scene.rites.trophies.erase(trophy)
 	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10 and float(Gnaws.STEPS[Gnaws.LESSER].hold) < Gnaws.BOSS_HOLD
 		and float(Gnaws.STEPS[Gnaws.LESSER].shake) < Gnaws.BOSS_SHAKE,
@@ -1391,15 +1409,27 @@ func check_gnaws() -> void:
 		inf.gain_cap = 0.0
 		inf.bite(100000, 1000)
 		await wait_seconds(0.3)
-		pile = _gnaw_near(g, jm_at)
+		pile = _gnaw_near(g, jm_at, Gnaws.LESSER)
 		if is_instance_valid(jm):
 			jm.remove_from_group("exterminator")
 			jm.queue_free()
 	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10,
 		"Gnaws: a Journeyman gets the shorter pile (%d rats)" % (pile.get("rats", []) as Array).size())
 
+	# Reduced motion: the pile still comes, and lands without a shake.
+	await _gnaws_settle(g)
+	var was_calm: bool = Settings.reduce_motion
+	Settings.reduce_motion = true
+	var calm_jolts: int = g.jolts
+	var calm_rats: int = g.gnaw(at, Gnaws.LESSER, 0.5)
+	await wait_seconds(0.3)
+	check(calm_rats >= 10 and g.jolts == calm_jolts and not _gnaw_near(g, at, Gnaws.LESSER).is_empty(),
+		"Gnaws: in Reduced motion the pile still shows and lands without a shake (%d rats, %d jolts)" % [calm_rats, g.jolts - calm_jolts])
+	Settings.reduce_motion = was_calm
+
 	# Many small meals at once: a few piles, one jolt.
-	await wait_seconds(1.2)
+	_clear_street(at)
+	await _gnaws_settle(g)
 	var many := _market(at + Vector3(-2.0, 0.0, 0.0), called) + _market(at + Vector3(2.0, 0.0, 0.0), called)
 	_gather(many, at, true)
 	await get_tree().physics_frame
@@ -1413,13 +1443,17 @@ func check_gnaws() -> void:
 	var most := 0
 	var rats := 0
 	for i in 40:
+		_unpick()
 		await get_tree().physics_frame
 		most = maxi(most, g.count(Gnaws.LEAST))
 		rats = maxi(rats, g.drawn())
 	check(dead >= 10 and int(g.started[Gnaws.LEAST]) - started >= 2 and most <= int(Gnaws.STEPS[Gnaws.LEAST].most) and rats <= Gnaws.CAP and g.jolts - jolts <= 1,
 		"Gnaws: %d dying at once stay under the cap (%d piles, %d at once, %d rats, %d jolts)" % [dead, int(g.started[Gnaws.LEAST]) - started, most, rats, g.jolts - jolts])
 
-	# The big one: a stunned boss with the Surge on him.
+	# The big one: a stunned boss with the Surge on him, the street about him cleared
+	# (the Elite's band, the market's stragglers) so whatever piles there is his.
+	_clear_street(at)
+	await _gnaws_settle(g)
 	var boss: Node3D = scene.call_hunter("catcher")
 	var on_him := 0
 	var lesser := 0
@@ -1434,11 +1468,13 @@ func check_gnaws() -> void:
 		colony.bell_left = 2.0
 		var waited := 0.0
 		while waited < 1.6 and is_instance_valid(boss):
+			_unpick()
 			await get_tree().physics_frame
 			waited += get_physics_process_delta_time()
 			boss.infection._set_value(0.0)
 			on_him = maxi(on_him, int(colony.query_crowd(at, 1.9).count))
-			lesser = maxi(lesser, g.count(Gnaws.LESSER))
+			if not _gnaw_near(g, at, Gnaws.LESSER).is_empty():
+				lesser += 1
 		colony.bell_left = 0.0
 		if is_instance_valid(boss):
 			boss.raid.cancel_shrug()
@@ -1446,7 +1482,7 @@ func check_gnaws() -> void:
 			boss.remove_from_group("exterminator")
 			boss.queue_free()
 	check(on_him > int(Gnaws.STEPS[Gnaws.LESSER].rats) and lesser == 0,
-		"Gnaws: a stunned boss still gets the full pile (%d rats on him, a lesser pile draws %d)" % [on_him, int(Gnaws.STEPS[Gnaws.LESSER].rats)])
+		"Gnaws: a stunned boss still gets the full pile (%d rats on him, a lesser pile draws %d; %d frames with a lesser pile on him)" % [on_him, int(Gnaws.STEPS[Gnaws.LESSER].rats), lesser])
 
 	for id: int in ids:
 		if sim.has_rat(id):
@@ -1466,13 +1502,36 @@ func check_gnaws() -> void:
 	await wait_seconds(0.2)
 
 
-## The newest gnaw pile within a metre and a half of `at`, or {}.
-func _gnaw_near(g: Node, at: Vector3) -> Dictionary:
+## The street's piles run out (at most three seconds), no Perk pick holding them.
+func _gnaws_settle(g: Node) -> void:
+	var settling := 0.0
+	while settling < 3.0 and (g.count(Gnaws.LEAST) + g.count(Gnaws.LESSER) > 0 or get_tree().paused):
+		_unpick()
+		await get_tree().physics_frame
+		settling += get_physics_process_delta_time()
+
+
+## A Perk pick that came up mid-check is waved away: a paused street holds its piles.
+func _unpick() -> void:
+	if scene.picker.visible:
+		scene.picker.select("")
+
+
+## The newest gnaw pile within a metre and a half of `at` (of `step`, -1 any), or {}.
+func _gnaw_near(g: Node, at: Vector3, step := -1) -> Dictionary:
 	for i in range(g.piles.size() - 1, -1, -1):
 		var p: Dictionary = g.piles[i]
-		if Vector2((p.at as Vector3).x - at.x, (p.at as Vector3).z - at.z).length() <= 1.5:
+		if (step < 0 or int(p.step) == step) and Vector2((p.at as Vector3).x - at.x, (p.at as Vector3).z - at.z).length() <= 1.5:
 			return p
 	return {}
+
+
+## Passers-by within twelve metres of `at` sent home, but `keep`: the swarm here
+## would eat them, and their piles are not the check's.
+func _clear_street(at: Vector3, keep: Array = []) -> void:
+	for p: Variant in scene.crowd.people.duplicate():
+		if is_instance_valid(p) and not keep.has(p) and p.position.distance_to(at) < 12.0 and not p.infection.is_dead():
+			scene.crowd.leave(p)
 
 
 ## Arsenal & Hands lane checks (Decisions 8 & 9): one pick per hand with Grasp 0,

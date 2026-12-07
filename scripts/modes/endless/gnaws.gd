@@ -42,6 +42,7 @@ const FPS := 12.0
 var piles: Array[Dictionary] = []
 var started := {LESSER: 0, LEAST: 0}
 var dropped := 0
+var why_dropped := ""
 var jolts := 0
 var peak_rats := 0
 var peak_piles := {LESSER: 0, LEAST: 0}
@@ -107,6 +108,7 @@ func gnaw(at: Vector3, step: int, reach: float, delay := 0.0, most := -1, along 
 	n = mini(n, (CAP if Settings.effects_level else CAP >> 1) - drawn())
 	if near < 2 or n < 3 or count(step) >= int(s.most):
 		dropped += 1
+		why_dropped = "%d near, %d piles of it, %d drawn" % [near, count(step), drawn()]
 		return 0
 	var mid := Vector3(at.x, 0.0, at.z)
 	along.y = 0.0

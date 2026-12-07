@@ -60,5 +60,5 @@ Lane rules are as in docs/plan/contrast-and-pressure.md: one Opus lane at a time
 | 4 | Loading screen (12) | Opus | Draws the ring of rats and the groove, and codes the threaded load. |
 | 5 | Death and results (13, 14) | Opus | |
 | 6 | The Telling and the title rat (15-17) | Opus | |
-| 7 | Lesser gnaws (11) | Opus | |
+| 7 | Lesser gnaws (11) | Opus | Built on `gnaws` 2026-12-07; awaits review and merge (docs/work/modes/endless/gnaws/HANDOVER.md). |
 | 8 | Art debt | Opus | Nest icons, the Lock mark, the Nest ground, the sealed bosses' art, the Evolutions' fixes. |
