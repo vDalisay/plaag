@@ -1811,8 +1811,8 @@ func exercise() -> void:
 	await check_archangel()
 	await check_conveniences()
 	await check_reliquary_end()
-	await check_bell_end()
 	await check_evolutions()
+	await check_bell_end()
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
