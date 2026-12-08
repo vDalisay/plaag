@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "champions_sword"
+title = "The Champion's Sword"
+text = "Surge drags a greatsword cut 16 m down the street the Lead Rat faces, biting all it passes for 90 Infection; the cut burns 3 s. Every 4 s."
+archetype = "General"
+rare = true
+max_stacks = 1
+effects = {"greatsword": 1}
+prerequisite = ""
+only_from = "forsworn"

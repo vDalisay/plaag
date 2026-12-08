@@ -18,6 +18,9 @@ extends Resource
 @export var prerequisite := ""
 @export var needs_street_arm := false
 @export var custom_hook := ""
+## Given only by this foe, never dealt in a hand or drawn at random (round.gd
+## shuffled): "forsworn" for the Champion's Sword.
+@export var only_from := ""
 
 func awake(stacks: Dictionary) -> bool:
 	return partner != "" and int(stacks.get(id, 0)) >= max_stacks and int(stacks.get(partner, 0)) > 0

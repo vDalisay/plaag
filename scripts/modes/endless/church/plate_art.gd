@@ -7,6 +7,7 @@ const Cast := preload("res://scripts/modes/endless/church/cast.gd")
 const INK := "#171310"
 const BONE := "#efe2c2"
 const OLD := "#d3c19a"
+const RED := "#98291f"
 const SMALL := Rect2(0, 0, 240, 260)
 const WHOLE := Rect2(0, 0, 320, 180)
 
@@ -20,6 +21,7 @@ static func list() -> Dictionary:
 		"inquisitor": Emblems.image(Emblems.svg(SMALL, _inquisitor()), 4.2),
 		"bell": Emblems.image(Emblems.svg(SMALL, _bell()), 4.2),
 		"cherub": Emblems.image(Emblems.svg(SMALL, _cherub()), 4.2),
+		"forsworn": Emblems.image(Emblems.svg(SMALL, _forsworn()), 4.2),
 		"angel0": Emblems.image(Emblems.svg(WHOLE, _angel(0)), 6.0),
 		"angel1": Emblems.image(Emblems.svg(WHOLE, _angel(1)), 6.0),
 		"angel2": Emblems.image(Emblems.svg(WHOLE, _angel(2)), 6.0),
@@ -209,6 +211,88 @@ static func _bell() -> String:
 		out += _p("M-40 44C-40 22 -34 8 -22 2C-28 -16 -16 -32 -2 -28C8 -24 10 -10 4 2C14 8 24 22 26 44Z", INK, BONE, 3.4)
 		out += _cut(Vector2(-30, 42), Vector2(-20, 8), 7.0, BONE, 2.0) + _cut(Vector2(-10, 42), Vector2(-8, 14), 3.4) + _cut(Vector2(14, 42), Vector2(4, 16), 4.0) + _cut(Vector2(-21, -2), Vector2(-4, -26), 5.4, BONE, 5.0)
 		out += _cut(Vector2(-12, -8), Vector2(-4, -5), 4.4, foe) + _cut(Vector2(6, -9), Vector2(0, -5), 4.0, foe) + "</g>"
+	return out
+
+
+# ------------------------------------------------------------------ under the tree
+## The Forsworn, seen from below as the pilgrims at his feet see him: the King's bough
+## over him, the rope from it to his neck, his ring of hooks against the light, his
+## helm split, his great pauldrons, and his sword coming down at us in the enemy's ink.
+static func _forsworn() -> String:
+	var out := _glory(Vector2(120, 80), 66, 250, 27, 47, PI * 0.94, TAU + PI * 0.06)
+	# The bough, and the rope off it.
+	out += _p("M-6 30L30 18L78 23L120 12L170 16L214 5L248 9L248 30L206 31L168 37L122 30L80 41L34 38L-6 48Z", INK, BONE, 3.0)
+	out += _cut(Vector2(8, 30), Vector2(70, 22), 3.4) + _cut(Vector2(150, 22), Vector2(232, 11), 3.0, BONE, 1.5)
+	out += _poly([Vector2(120, 27), Vector2(127, 27), Vector2(131, 120), Vector2(124, 120)], BONE, INK, 2.2)
+	for k in 8:
+		var at := Vector2(123.5, 27).lerp(Vector2(127.5, 120), (k + 0.4 + 0.3 * _roll(k, 61)) / 8.0)
+		out += _cut(at + Vector2(-3.2, -2.6), at + Vector2(3.2, 2.6), 1.5, INK)
+	# His ring of hooks, broken, behind the helm.
+	# One black too, under one bone line: rims first, then the blacks.
+	var hc := Vector2(120, 92)
+	var iron: Array = []
+	for arc: Vector2 in [Vector2(PI * 1.06, PI * 1.6), Vector2(PI * 1.68, PI * 1.95)]:
+		var ring: Array = []
+		for k in 7:
+			ring.append(hc + Vector2.from_angle(lerpf(arc.x, arc.y, k / 6.0)) * 66.0)
+		for k in 7:
+			ring.append(hc + Vector2.from_angle(lerpf(arc.y, arc.x, k / 6.0)) * 56.0)
+		iron.append(ring)
+	for h: Array in [[PI * 1.12, 18.0, -1.0], [PI * 1.31, 24.0, -1.0], [PI * 1.5, 20.0, 1.0], [PI * 1.76, 23.0, 1.0], [PI * 1.92, 16.0, 1.0]]:
+		var d := Vector2.from_angle(h[0])
+		var s: Vector2 = d.orthogonal() * float(h[2])
+		var root := hc + d * 61.0
+		var long: float = h[1] + 3.0
+		iron.append([root - s * 3.4, root + d * long + s * -2.6, root + d * (long + 5.0) + s * 3.0, root + d * (long - 1.0) + s * 10.0, root + d * (long - 7.0) + s * 11.0, root + d * (long - 4.0) + s * 7.0, root + d * (long - 1.0) + s * 3.6, root + d * 2.0 + s * 3.4])
+	for piece: Array in iron:
+		out += _poly(piece, BONE, BONE, 5.0)
+	for piece: Array in iron:
+		out += _poly(piece, INK)
+	# One black: the body, the helm sunk in it, the pauldrons over both. All their rims
+	# are printed first and all their blacks over them, so one bone line runs round the
+	# whole and none round a part; the lames part by the light cut along their tops.
+	var parts := ["M84 116L156 112L164 200L174 266L66 266L76 200Z", "M90 62L95 50L146 46L153 57L155 124L122 131L87 126Z",
+		"M-6 106L18 90L62 82L94 95L98 122L60 117L22 126L-6 140Z", "M-6 134L24 120L62 113L96 119L98 146L58 141L20 152L-6 168Z", "M-6 162L22 148L58 139L94 145L92 172L54 167L16 180L-6 196Z",
+		"M246 112L224 98L184 92L152 102L148 126L182 121L218 130L246 141Z", "M246 140L220 126L184 119L150 126L150 150L186 145L220 156L246 172Z", "M246 168L222 154L190 147L152 152L154 176L176 169L190 182L204 171L226 184L246 198Z"]
+	for l: String in parts:
+		out += _p(l, BONE, BONE, 6.0)
+	for l: String in parts:
+		out += _p(l, INK)
+	out += _p("M108 176L134 175L142 266L100 266Z", OLD)
+	out += _p("M111 196L113 236L119 236L118 203L133 202L133 196Z", INK) + _poly([Vector2(127.5, 202), Vector2(130.5, 202), Vector2(130.5, 214), Vector2(127.5, 214)], INK) + _p("M129 213L134 219L129 225L124 219Z", INK)
+	out += _cut(Vector2(97, 54), Vector2(145, 50), 3.6) + _cut(Vector2(130, 56), Vector2(124, 94), 9.0, BONE, 2.0) + _cut(Vector2(124, 92), Vector2(127, 124), 5.0, BONE, -1.6)
+	# Through the split, the eye: bone, its heart red, a slit of black down it.
+	out += _p("M118 76L127 68L135 77L132 92L122 95Z", BONE, INK, 2.0) + _p("M122 82L127 77L131 82L128 89L123 89Z", RED) + _cut(Vector2(127, 74), Vector2(126, 92), 1.6, INK)
+	# The noose: the knot under his helm, the loop slack down his chest.
+	out += _poly([Vector2(96, 128), Vector2(103, 126), Vector2(124, 170), Vector2(119, 175)], BONE) + _poly([Vector2(156, 124), Vector2(162, 127), Vector2(124, 175), Vector2(119, 171)], BONE)
+	out += _p("M120 118L134 116L137 134L121 136Z", BONE) + _cut(Vector2(121, 123), Vector2(135, 121), 1.6, INK) + _cut(Vector2(122, 129), Vector2(136, 127), 1.6, INK)
+	out += _cut(Vector2(-2, 106), Vector2(70, 85), 5.0, BONE, -2.4) + _cut(Vector2(4, 134), Vector2(66, 115), 3.4, BONE, -1.4) + _cut(Vector2(10, 163), Vector2(52, 145), 2.6) + _cut(Vector2(60, 118), Vector2(92, 121), 2.2)
+	out += _cut(Vector2(244, 112), Vector2(184, 95), 3.4, BONE, 1.6) + _cut(Vector2(240, 141), Vector2(190, 122), 2.4) + _cut(Vector2(236, 169), Vector2(206, 154), 1.8)
+	# The sword, heaved over his left shoulder and coming down at us.
+	var hilt := Vector2(200, 84)
+	var tip := Vector2(14, 262)
+	var along := (tip - hilt).normalized()
+	var side := along.orthogonal()
+	# Black iron under one bone line; the light lifted along its back, and the enemy's ink
+	# only on the edge that is coming at us.
+	out += _poly([hilt + side * 13.0, hilt - side * 13.0, tip - side * 3.0 - along * 16.0, tip, tip + side * 4.0 - along * 18.0], INK, BONE, 2.6)
+	out += _poly([hilt - side * 13.0 + along * 12.0, hilt - side * 7.5 + along * 12.0, tip - side * 0.5 - along * 22.0, tip, tip - side * 3.0 - along * 16.0], foe)
+	out += _cut(hilt + side * 7.0 + along * 26.0, tip + side * 1.5 - along * 70.0, 4.2, BONE, 1.4)
+	for k in 4:
+		var at := hilt.lerp(tip, 0.2 + 0.19 * k + 0.05 * _roll(k, 67))
+		var s := 1.0 if k % 2 == 0 else -1.0
+		out += _poly([at + side * s * 13.5, at + side * s * (6.0 + 3.0 * _roll(k, 71)) + along * 4.0, at + side * s * 13.5 + along * 9.0], INK)
+	out += _poly([hilt - side * 30 + along * 3, hilt + side * 30 + along * 1, hilt + side * 28 - along * 6, hilt - side * 32 - along * 4], INK, BONE, 2.2)
+	out += _poly([hilt - side * 5 - along * 4, hilt + side * 5 - along * 4, hilt + side * 5 - along * 28, hilt - side * 5 - along * 28], INK, BONE, 1.8)
+	var fist := hilt - along * 16.0
+	out += _p("M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fZ" % [fist.x - 15, fist.y - 2, fist.x - 9, fist.y - 15, fist.x + 9, fist.y - 13, fist.x + 15, fist.y + 1, fist.x + 9, fist.y + 13, fist.x - 11, fist.y + 11], INK, BONE, 2.4)
+	for k in 3:
+		out += _cut(fist + Vector2(-11, -7 + k * 6.0), fist + Vector2(4, -8 + k * 6.0), 1.8)
+	# The pilgrims under it: hoods with no face, bowed, one looking up.
+	for r: Array in [[44.0, 236.0, 1.0, 1.05, -6.0], [104.0, 250.0, -1.0, 0.9, 12.0], [206.0, 240.0, -1.0, 1.0, -16.0]]:
+		out += '<g transform="translate(%.0f %.0f) rotate(%.0f) scale(%.2f %.2f)">' % [r[0], r[1], r[4], r[2] * r[3], r[3]]
+		out += _p("M-40 44C-40 22 -34 8 -22 2C-28 -16 -16 -32 -2 -28C8 -24 10 -10 4 2C14 8 24 22 26 44Z", INK, BONE, 3.4)
+		out += _cut(Vector2(-30, 42), Vector2(-20, 8), 7.0, BONE, 2.0) + _cut(Vector2(-21, -2), Vector2(-4, -26), 5.4, BONE, 5.0) + "</g>"
 	return out
 
 

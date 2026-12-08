@@ -443,7 +443,10 @@ func elite_bars() -> Array:
 
 ## [where, stamp, whether it is about to strike] of what shoots from beyond the picture.
 func edge_marks() -> Array:
-	return volleys.archers.unseen() + siege.unseen() + scene.church.unseen()
+	var out: Array = volleys.archers.unseen() + siege.unseen() + scene.church.unseen()
+	if scene.get("hanged") != null:
+		out.append_array(scene.hanged.unseen())
+	return out
 
 
 ## Somewhere near `p` that a person can stand and walk away from.

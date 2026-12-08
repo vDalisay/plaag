@@ -22,6 +22,7 @@ const TITLES := {
 	"bell_end": "The Bell of Saint Roch",
 	"cherub_end": "The Cherub",
 	"archangel": "The Archangel",
+	"forsworn": "The Forsworn",
 }
 
 

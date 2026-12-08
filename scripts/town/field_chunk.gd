@@ -14,7 +14,10 @@
 ## its own +x side, so every field is shut in with a gate or a gap in each side.
 ## Where the lattice puts one (green_of), four streets round a back-to-back seam
 ## are a village green with no hedges between them, its cottages round it with
-## their backs to the road: an Exterminators' Square takes it whole.
+## their backs to the road: an Exterminators' Square takes it whole. Once a run
+## (hanged_of), four more round another seam are the Hanged King's lea: one
+## pasture with no house and no hedge inside it, the dead tree where the four
+## meet (church/hanged_tree.gd); round.gd reserves its four streets.
 ##
 ## Hedges, walls and hurdles are walls to the Colony, the Lead Rat and the Crowd
 ## (blockers laid down when the street is furnished, so a Square takes them away
@@ -30,9 +33,15 @@ const PK := preload("res://scripts/town/pits_kit.gd")
 ## The Countryside's street kinds (areas.gd COUNTRYSIDE_STREETS), its green and its rite's yard.
 const KINDS_OF := ["stubble", "ploughed", "sheepfold", "farmstead", "orchard", "mill", "shrine", "crossroads"]
 const GREEN := "green"
+const HANGED := "hanged"
 const RITE := "field_rite"
 ## One green to so many blocks of four streets, along x and z.
 const GREEN_EVERY := Vector2i(3, 2)
+## The Hanged King's lea lies this far from the start (its middle, metres).
+const HANGED_NEAR := 70.0
+const HANGED_FAR := 130.0
+## A quarter of the tree's trunk stands in each of its four streets, solid.
+const TRUNK_QUARTER := 0.9
 
 const FRONT_Z := 9.9             # the hedge behind the road
 const BACK_Z := -13.2            # the hedge along a back-to-back seam (the even row's)
@@ -60,7 +69,7 @@ static func field_plan(at: Vector2i, world_seed: int, themes: Array) -> Array:
 	if themes.size() == 1:
 		var only: String = themes[0]
 		var k := RITE if only == "rite" else only
-		return [k, facing, green_variant(at, facing) if k == GREEN else 0]
+		return [k, facing, green_variant(at, facing) if k == GREEN or k == HANGED else 0]
 	if green_of(at, world_seed) != Vector2i.MAX:
 		return [GREEN, facing, green_variant(at, facing)]
 	var rng := RandomNumberGenerator.new()
@@ -109,6 +118,26 @@ static func greens_near(p: Vector3, world_seed: int) -> Array[Vector2i]:
 ## The middle of a green from its top-left cell, on the ground (x, z).
 static func green_middle(top_left: Vector2i) -> Vector2:
 	return Vector2(top_left * SIZE) + Vector2(SIZE, SIZE) * 0.5
+
+
+## The top-left cell of the Hanged King's lea for a run of `world_seed` (four
+## streets round a back-to-back seam, as a green's are), by its own die among
+## the blocks whose middle lies HANGED_NEAR to HANGED_FAR from the start and
+## that are not a green; Vector2i.MAX if none is.
+static func hanged_of(world_seed: int) -> Vector2i:
+	var blocks: Array[Vector2i] = []
+	for by in range(-4, 4):
+		for bx in range(-4, 4):
+			var top := Vector2i(2 * bx, 2 * by + 1)
+			var d := green_middle(top).length()
+			if d < HANGED_NEAR or d > HANGED_FAR or green_of(top, world_seed) == top:
+				continue
+			blocks.append(top)
+	if blocks.is_empty():
+		return Vector2i.MAX
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, "hanged_tree"])
+	return blocks[rng.randi_range(0, blocks.size() - 1)]
 
 
 ## Where an Exterminators' Square may straddle four streets: on a back-to-back
@@ -234,7 +263,7 @@ func _cam() -> float:
 
 
 func _has_back() -> bool:
-	return facing > 0 and kind != GREEN
+	return facing > 0 and kind != GREEN and kind != HANGED
 
 
 func _lay_ground() -> void:
@@ -555,6 +584,21 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.sheep = [[2.0 * u, -6.0, 0.4, true], [5.4 * u, -2.2, 2.2, true], [-4.0 * u, -10.4, -0.8, false]]
 			d.tracks = [[Vector2(0.2 * u, 11.0), Vector2(14.0 * u, -14.0), 1.5]]
 			d.tussocks = [[Rect2(-13.6, -13.6, 4.0, 18.0), 4]]
+		HANGED:
+			# A quarter of the Hanged King's lea: one pasture to the dead tree where
+			# the four streets meet, no house and no hedge inside it; a gate from the
+			# road and, on its outer side, one from the next field; a trodden way to
+			# the tree. `variant`: the side the tree lies.
+			var u := float(variant)
+			d.green = true
+			d.front = [["hedge", -14.0, -2.4], ["hedge", 2.4, 14.0]]
+			d.gates = [["front", 0.0]]
+			if variant < 0:
+				d.side = [["hedge", -14.0, -3.4], ["hedge", 1.0, 9.9]]
+				d.gates.append(["side", -1.2])
+			d.fields = [["pasture", whole]]
+			d.tracks = [[Vector2(0.0, 11.0), Vector2(12.6 * u, -12.6), 1.3]]
+			d.tussocks = [[Rect2(-13.6, 0.0, 26.0, 8.0), 6], [Rect2(-13.6, -12.0, 8.0, 10.0), 3]]
 		_:
 			# A rite's yard: a quiet paddock, its middle left open for what will stand there.
 			d.houses = [["cottage", 8.6, -9.8, 0.0]]
@@ -591,7 +635,11 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 	var solid: Array = []
 	var lines: Array = []
 	var gates: Array = []
-	var back := cam > 0.0 and street != GREEN
+	var back := cam > 0.0 and street != GREEN and street != HANGED
+	# The Hanged King's tree: a quarter of its trunk in each of its four streets.
+	if street == HANGED:
+		var q := TRUNK_QUARTER * 0.5
+		solid.append([Vector2((SIZE * 0.5 - q) * float(variant), -(SIZE * 0.5 - q)), Vector2(TRUNK_QUARTER, TRUNK_QUARTER), 0.0, 3.0])
 	# The boundaries.
 	var runs: Array = []    # [kind, a, b, flat_a, flat_b, laid]
 	for p: Array in d.front:

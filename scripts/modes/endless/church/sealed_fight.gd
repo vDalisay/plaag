@@ -334,12 +334,23 @@ func _frame_ring(delta: float) -> void:
 	var hold := float(cam.get("hold"))
 	cam.set("hold", move_toward(hold, 1.0 if framing else 0.0, delta / VIEW_EASE))
 	if framing:
-		cam.set("hold_at", ring_at)
 		var pitch := deg_to_rad(float(cam.get("pitch_deg")))
-		cam.set("least_view", maxf(_least_before, 2.0 * ring_r * VIEW_ROOM * sin(pitch)))
+		cam.set("hold_at", _view_at(pitch))
+		cam.set("least_view", maxf(_least_before, _view_height(pitch)))
 	elif _least_before >= 0.0:
 		cam.set("least_view", _least_before)
 		_least_before = -1.0
+
+
+## Where the view is held while it frames the ring: on its middle. A fight may hold
+## it elsewhere (forsworn_sealed.gd frames its boss and the Lead Rat nearer).
+func _view_at(_pitch: float) -> Vector3:
+	return ring_at
+
+
+## How high the page is while the ring is framed: all of it, with room round it.
+func _view_height(pitch: float) -> float:
+	return 2.0 * ring_r * VIEW_ROOM * sin(pitch)
 
 
 func _let_view_go() -> void:
