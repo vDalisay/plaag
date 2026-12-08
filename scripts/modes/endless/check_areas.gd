@@ -348,8 +348,9 @@ static func _check_pits_streets(flow: Node, pits: Node) -> void:
 	var ring_r: float = float(boss.get("ring_r"))
 	var ring: Array = boss.get("ring_kit") as Array
 	var in_pits := 0
-	for link: Variant in ring:
-		var at: Vector3 = (link as Array)[0]
+	for stake: Variant in ring:
+		# Each stake is [angle, lands_at, bound] round his ring.
+		var at: Vector3 = ring_at + (boss.call("_dir", float((stake as Array)[0])) as Vector3) * ring_r
 		if pits.is_in_pit(at):
 			in_pits += 1
 	var square: Vector3 = boss.get("square")

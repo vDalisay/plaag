@@ -284,3 +284,23 @@ Nothing was drawn here. Every piece of the fight is made of the open-street Inqu
 - **An iron collar round the Lead Rat's neck**, about 0.6 m across.
 - **A hooked ring round a knot of the Colony**, about 2.4 m across.
 - The stand-in is a ring of six `link` meshes in both cases.
+
+
+## Opus review (2026-12-08)
+
+Merged horde (the Pits' own streets) into this branch and fought him again in the Pits (`--area=pits`, bot, seeds 43 and 57).
+
+| Colony | Seed 43 | Seed 57 |
+|---|---|---|
+| 250 rats | won in 157 s, 211 left, 307 taken | won in 194 s, 56 left, 268 taken |
+| 60 rats | lost (4 Lead Rat hits: trench 2, cross 1, lattice 1) | **won** in 177 s, 34 left, 93 taken |
+
+- **The Pits' trenches never reach his seal.** All four fights used his own three trenches (`trenches_given 0`). The trenches the streets lane cut are short (about 9 m), they lie only in the pits' square street, and they sit on one side of it. His seal lands on the Exterminators' Square, which is cleared ground where four streets meet. So his own trenches are the Pits' trenches in practice, and that is how it stays: the fallback is the fight. The art lane should cut them as trenches in the Pits' earth (his "trench-edge mark"), not as bare ink lanes.
+- **A thin Colony won once, in the Pits.** It lost half its rats doing it. On the town square every 60-rat fight was lost. Watch this at playtest before tuning him again: whether a thin Colony is in danger or walled off is the question for the playtest.
+- **Walk on.** The Harbour's Bell now offers Walk on to the Pits (`areas.gd`, the Harbour's `next`). The Pits end the road until the Countryside's streets and the Cherub exist.
+- **Checks fixed here.**
+  - The Pits areas check now brings the Inquisitor, not the Bell, and checks that his stakes stand on the earth.
+  - The chain drag check now watches the nearest the Lead Rat comes to the pyre over two grips. Before, it read a single 0.6 s sample, which caught a pause between hauls on seed 43.
+- **Art (later, Opus).**
+  - The trench fire reads as live ground; the pyre as a black rack; the Ward I crosses as a busy star.
+  - The list in section 6 stands.
