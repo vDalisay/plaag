@@ -84,8 +84,8 @@ const ROAD: Array[Dictionary] = [
 		# Stand-ins: the Fumigator, the Gravedigger Captain and the Bone-Burner replace these when built.
 		"exterminators": ["fumigator", "gravedigger_captain", "bone_burner"],
 		# Stand-in: the Inquisitor replaces this when built.
-		"end_boss": "bell_end",
-		"end_boss_title": "The Bell of Saint Roch",
+		"end_boss": "inquisitor_end",
+		"end_boss_title": "The Inquisitor",
 		"step": 2,
 		"next": "",                 # the Countryside, once built
 	},

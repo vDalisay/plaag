@@ -7,6 +7,7 @@ const ArchangelScript := preload("res://scripts/modes/endless/church/archangel.g
 const SealedFightScript := preload("res://scripts/modes/endless/church/sealed_fight.gd")
 const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
 const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
+const InquisitorSealedScript := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 const ShrugScript := preload("res://scripts/modes/endless/bosses/shrug.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
@@ -1094,6 +1095,488 @@ func check_bell_end() -> void:
 		church.page._dismiss()
 	await wait_seconds(0.4)
 	lead.god_mode = was_god
+
+
+## The Inquisitor, sealed (church/inquisitor_sealed.gd), the Plague Pits' end boss:
+## his stakes seal the square and stop the clock under a 3-layer bar; the Colony
+## shields its Lead Rat from his fire and his light; Ward I's crosses reach the
+## seal and stop there; his chain drags the Lead Rat to his pyre, and biting a link
+## or outrunning it breaks it, two breaks leaving him exhausted; the condemned flee
+## across the ring in the lull; Ward II's fire runs along the trenches, his own when
+## the square has none, and he throws two chains at once; Ward III's ring steps in
+## and its lattice shows its gaps first and spares them; at the last kneel he burns
+## on his own pyre and the Area is won.
+func check_inquisitor_end() -> void:
+	var church: Node = scene.church
+	var lead: Node = scene._rat
+	var colony: Node = scene._colony
+	var sim: ColonySim = colony.sim
+	var was_god: bool = lead.god_mode
+	var was_run_name: String = church.run_name
+	var was_beaten: String = church.end_boss_beaten
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.spawn("inquisitor_end")
+	var boss: Node3D = church.active.get("inquisitor_end")
+	check(boss != null, "Inquisitor end: he comes")
+	if boss == null:
+		lead.god_mode = was_god
+		return
+	boss.lull_time = 1.5
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+		_inquisitor_tend()
+		await get_tree().physics_frame
+	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"]) if is_instance_valid(boss) else 0
+	check(is_instance_valid(boss) and boss.sealed and get_tree().has_group("archangel_seal") and get_tree().has_group("inquisitor_end")
+		and scene.director.pace < 0.05 and layers == 3 and boss.ring_kit.size() == InquisitorSealedScript.STAKES,
+		"Inquisitor end: his stakes seal the square, stop the clock and show 3 bar layers (layers=%d)" % layers)
+	if not is_instance_valid(boss) or not boss.sealed:
+		lead.god_mode = was_god
+		return
+	# The seal holds the Lead Rat in.
+	var out: Vector3 = boss.ring_at + Vector3(boss.ring_r + 8.0, 0.0, 0.0)
+	lead.global_position = Vector3(out.x, lead.global_position.y, out.z)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(boss._ring_dist(lead.global_position) <= boss.ring_r, "Inquisitor end: the seal holds the Lead Rat in")
+	# The Colony shields its Lead Rat from his fire when packed in; bare, his light wounds it.
+	var saved_hp: float = lead.health
+	var saved_max_hp: float = lead.max_health
+	var saved_invuln: float = lead._invulnerable_left
+	var saved_leap: float = lead.leap_left
+	var saved_fat: float = float(lead.glutton._fat_left) if lead.glutton != null else 0.0
+	var center := Vector3(boss.ring_at.x, 0.0, boss.ring_at.z)
+	lead.global_position = Vector3(center.x, lead.global_position.y, center.z)
+	lead.max_health = maxf(saved_max_hp, 100.0)
+	lead.health = 100.0
+	if lead.glutton != null:
+		lead.glutton._fat_left = 9.0
+	var only_lead := func(p: Vector3) -> bool:
+		var dx: float = p.x - center.x
+		var dz: float = p.z - center.z
+		return dx * dx + dz * dz < 0.0001
+	var fire_blow: SealedFightScript.Blow = SealedFightScript.Blow.new()
+	fire_blow.name = "trench"
+	fire_blow.kind = "trench"
+	var want_pack: int = ChurchShield.SHIELD_FULL + ChurchShield.SHIELD_COST
+	for k in want_pack:
+		var a: float = TAU * float(k) / float(want_pack)
+		var rid: int = sim.add_rat(false, center)
+		if rid >= 0:
+			sim.set_rat_position(rid, center + Vector3(cos(a), 0.0, sin(a)) * 1.2)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz < 0.01:
+			sim.set_rat_position(id, center + Vector3(1.2, 0.0, 0.0))
+	colony._emit_counts_changed()
+	var packed_rats_before: int = sim.rat_count()
+	var blows_before: int = int(boss.rec["shield_blows"])
+	var spent_before: int = int(boss.rec["shield_rats"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	boss._lead_rest = 0.0
+	boss._burn(fire_blow, only_lead)
+	lead.god_mode = true
+	check(is_equal_approx(lead.health, 100.0) and packed_rats_before - sim.rat_count() == ChurchShield.SHIELD_COST
+		and int(boss.rec["shield_blows"]) == blows_before + 1 and int(boss.rec["shield_rats"]) == spent_before + ChurchShield.SHIELD_COST,
+		"Inquisitor end: a packed Colony shields its Lead Rat from his fire (hp=%.2f, rats=%d->%d)" % [lead.health, packed_rats_before, sim.rat_count()])
+	var clear_r2: float = (ChurchShield.SHIELD_R + 0.5) * (ChurchShield.SHIELD_R + 0.5)
+	for id: int in sim.rat_ids():
+		var rp: Vector3 = sim.rat_position(id)
+		var dx: float = rp.x - center.x
+		var dz: float = rp.z - center.z
+		if dx * dx + dz * dz <= clear_r2:
+			sim.kill_rat(id)
+	colony.settle()
+	var light_blow: SealedFightScript.Blow = SealedFightScript.Blow.new()
+	light_blow.name = "cross"
+	light_blow.kind = "cross"
+	light_blow.before = boss.colony_size()
+	var bare_hp_before: float = lead.health
+	var bare_rats_before: int = sim.rat_count()
+	var wounds_before: float = float(boss.rec["wounds_through"])
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.leap_left = 0.0
+	boss._lead_rest = 0.0
+	boss._burn(light_blow, only_lead)
+	lead.god_mode = true
+	check(lead.health < bare_hp_before and sim.rat_count() == bare_rats_before and float(boss.rec["wounds_through"]) > wounds_before,
+		"Inquisitor end: bare, the Lead Rat takes his light's wound (hp=%.2f->%.2f)" % [bare_hp_before, lead.health])
+	lead.max_health = saved_max_hp
+	lead.health = saved_hp
+	lead._invulnerable_left = saved_invuln
+	lead.leap_left = saved_leap
+	if lead.glutton != null:
+		lead.glutton._fat_left = saved_fat
+	boss._lead_rest = 0.0
+	# Ward I: his crosses' arms run out to the seal and stop there.
+	_inquisitor_put_lead(boss.ring_at + _inquisitor_away(boss) * (boss.ring_r * 0.5))
+	var cross: SealedFightScript.Blow = null
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and cross == null and Time.get_ticks_msec() - start < 15000:
+		_inquisitor_tend()
+		for b: SealedFightScript.Blow in boss.blows:
+			if b.kind == "cross":
+				cross = b
+				break
+		await get_tree().physics_frame
+	var arms_reach := cross != null and cross.lanes.size() == 4
+	var arms_burn := cross != null
+	var past_seal := false
+	if cross != null:
+		for lane: Array in cross.lanes:
+			var from: Vector3 = lane[0]
+			var u: Vector3 = lane[1]
+			var reach: float = lane[2]
+			arms_reach = arms_reach and absf(boss._ring_dist(from + u * reach) - boss.ring_r) < 0.35
+			arms_burn = arms_burn and boss._hits(cross, from + u * maxf(0.0, reach - 0.6), 0.0)
+			past_seal = past_seal or boss._hits(cross, from + u * (reach + 2.0), 0.0)
+	check(arms_reach and arms_burn and not past_seal, "Inquisitor end: his crosses' arms reach the seal and stop there")
+	# Ward I: his chain catches the Lead Rat and drags it to his pyre.
+	_inquisitor_put_lead(boss.ring_at + _inquisitor_away(boss) * (boss.ring_r * 0.5))
+	var chain: InquisitorSealedScript.Chain = await _inquisitor_hooked(boss, true, 15.0)
+	var d0: float = boss._ring_dist(lead.global_position) if is_instance_valid(boss) else 0.0
+	await _inquisitor_wait(1.0)
+	var d1: float = boss._ring_dist(lead.global_position) if is_instance_valid(boss) else d0
+	check(chain != null and not chain.over and chain.broke == "" and chain.links.size() == InquisitorSealedScript.LINKS and d1 < d0 - 0.8,
+		"Inquisitor end: his chain catches the Lead Rat and drags it to his pyre (%.1f->%.1f m)" % [d0, d1])
+	# Ward I: biting through a link breaks the chain, and he kneels.
+	var bar_before: float = boss.heart.infection.value
+	if chain != null and not chain.over and not chain.links.is_empty():
+		chain.links[0].infection.apply_direct(100.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.chains_broken == 1 and int(boss.rec["chains_bitten"]) == 1 and boss.state == boss.KNEEL
+		and boss.heart.infection.value > bar_before and chain != null and chain.over,
+		"Inquisitor end: biting through a link breaks his chain and he kneels (broken=%d, state=%d)" % [boss.chains_broken, boss.state])
+	# Ward I: outrunning the chain breaks it too, and the second break leaves him exhausted.
+	_inquisitor_put_lead(boss.ring_at + _inquisitor_away(boss) * (boss.ring_r * 0.35))
+	chain = await _inquisitor_hooked(boss, true, 15.0)
+	if chain != null:
+		while is_instance_valid(boss) and not chain.over and chain.hooked < InquisitorSealedScript.HELD_AT_LEAST + 0.15:
+			await get_tree().physics_frame
+		var flee: Vector3 = lead.global_position - boss._hand()
+		flee.y = 0.0
+		_inquisitor_put_lead(boss.ring_at + flee.normalized() * (boss.ring_r - 2.0))
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+	check(is_instance_valid(boss) and int(boss.rec["chains_outrun"]) == 1 and boss.chains_broken == InquisitorSealedScript.WARD1_CHAINS
+		and boss.state == boss.EXHAUSTED and boss.raid_open() and boss.heart.is_in_group("townsfolk"),
+		"Inquisitor end: outrunning his chain breaks it, and Ward I's task leaves him exhausted (outrun=%d, state=%d)" % [int(boss.rec["chains_outrun"]), boss.state])
+	# The exhausted bar fills into the lull, where the condemned flee across the ring.
+	var condemned: bool = await _inquisitor_fill(boss, 1)
+	check(condemned and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.FIGHT,
+		"Inquisitor end: Ward I empties, and in its lull the condemned flee across the ring")
+	if not is_instance_valid(boss) or boss.ward != 2:
+		await _inquisitor_done(boss, was_god, was_run_name, was_beaten)
+		return
+	# Ward II: the fire runs along the trenches; his own when the square has none.
+	check(boss.trenches.size() >= 2 and boss.fallback_used != boss.trenches_given and (scene.has_method("pits_trenches") or boss.fallback_used),
+		"Inquisitor end: Ward II lays its trenches (%d, %s)" % [boss.trenches.size(), "the Pits'" if boss.trenches_given else "his own"])
+	boss.lay_trenches([{"a": boss.ring_at + Vector3(boss.ring_r + 40.0, 0.0, 0.0), "b": boss.ring_at + Vector3(boss.ring_r + 60.0, 0.0, 5.0), "width": 1.4}])
+	var own_inside: bool = boss.trenches.size() >= 2
+	for t: Array in boss.trenches:
+		var a: Vector3 = t[0]
+		var e: Vector3 = t[1]
+		own_inside = own_inside and boss._ring_dist(a) <= boss.ring_r and boss._ring_dist(e) <= boss.ring_r and a.distance_to(e) >= InquisitorSealedScript.TRENCH_LEAST
+	check(boss.fallback_used and not boss.trenches_given and own_inside and boss._trench_marks.size() == boss.trenches.size(),
+		"Inquisitor end: with no trenches across the seal he lays his own, marked in the enemy ink (%d)" % boss.trenches.size())
+	var row_z: float = boss.ring_at.z - 4.0
+	var col_x: float = boss.ring_at.x + 5.0
+	boss.lay_trenches([
+		{"a": Vector3(boss.ring_at.x - 40.0, 0.0, row_z), "b": Vector3(boss.ring_at.x + 40.0, 0.0, row_z), "width": 1.4},
+		{"a": Vector3(col_x, 0.0, boss.ring_at.z - 40.0), "b": Vector3(col_x, 0.0, boss.ring_at.z + 40.0), "width": 1.4},
+		{"a": boss.ring_at + Vector3(boss.ring_r + 30.0, 0.0, 0.0), "b": boss.ring_at + Vector3(boss.ring_r + 50.0, 0.0, 0.0), "width": 1.4},
+	])
+	var on_lines: bool = boss.trenches.size() == 2 and boss.trenches_given and not boss.fallback_used
+	for t: Array in boss.trenches:
+		var a: Vector3 = t[0]
+		var e: Vector3 = t[1]
+		var on_row := absf(a.z - row_z) < 0.05 and absf(e.z - row_z) < 0.05
+		var on_col := absf(a.x - col_x) < 0.05 and absf(e.x - col_x) < 0.05
+		on_lines = on_lines and (on_row or on_col) and boss._ring_dist(a) <= boss.ring_r and boss._ring_dist(e) <= boss.ring_r
+	check(on_lines, "Inquisitor end: he takes the square's own trenches where they cross the seal (%d)" % boss.trenches.size())
+	var run: SealedFightScript.Blow = boss._cast_trench(boss.trenches[0], 0.4)
+	var run_lane: Array = run.lanes[0]
+	var run_from: Vector3 = run_lane[0]
+	var run_u: Vector3 = run_lane[1]
+	var run_span: float = run_lane[2]
+	var near_p: Vector3 = run_from + run_u * 1.0
+	var far_p: Vector3 = run_from + run_u * (run_span - 1.0)
+	var near_first := false
+	var far_early := false
+	var far_late := false
+	# A rat held in the fire's path takes whole wounds by dwell.
+	var dweller: int = sim.add_rat(false, near_p)
+	colony._emit_counts_changed()
+	var fire_wounds_before: int = int(boss.rec["fire_wounds"])
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not run.done and Time.get_ticks_msec() - start < 12000:
+		_inquisitor_tend()
+		if not get_tree().paused:
+			if dweller >= 0 and sim.has_rat(dweller):
+				sim.set_rat_position(dweller, near_p)
+			if run.live():
+				var into: float = run.t - run.warn
+				var hits_near: bool = boss._hits(run, near_p, 0.0)
+				var hits_far: bool = boss._hits(run, far_p, 0.0)
+				var front_at_far: float = (run_span - 1.0) / maxf(run.speed, 0.1)
+				near_first = near_first or (hits_near and not hits_far and into < front_at_far)
+				far_early = far_early or (hits_far and into < front_at_far - 0.1)
+				far_late = far_late or hits_far
+		await get_tree().physics_frame
+	var fire_wounds: int = int(boss.rec["fire_wounds"]) - fire_wounds_before
+	check(near_first and far_late and not far_early and fire_wounds >= 1,
+		"Inquisitor end: the fire runs along the trench and wounds by dwell (near=%s, far=%s, early=%s, wounds=%d)" % [str(near_first), str(far_late), str(far_early), fire_wounds])
+	if is_instance_valid(boss):
+		boss.lay_trenches()
+	# Ward II: two chains at once, one at the Lead Rat, one into a knot of the Colony.
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and not (boss.state == boss.FIGHT and boss.chains.is_empty()) and Time.get_ticks_msec() - start < 20000:
+		_inquisitor_tend()
+		await get_tree().physics_frame
+	var side: Vector3 = _inquisitor_away(boss)
+	var across := Vector3(-side.z, 0.0, side.x)
+	var knot_at: Vector3 = boss.ring_at + (side * 0.2 + across).normalized() * (boss.ring_r * 0.55)
+	var kp: Vector2 = colony.nav.resolve_xy(Vector2(knot_at.x, knot_at.z))
+	knot_at = Vector3(kp.x, 0.0, kp.y)
+	_inquisitor_put_lead(boss.ring_at + side * (boss.ring_r * 0.5))
+	var stock: Array[int] = []
+	for k in 24:
+		var rid: int = sim.add_rat(false, knot_at)
+		if rid >= 0:
+			stock.append(rid)
+	colony._emit_counts_changed()
+	boss.saw_two = false
+	boss._thrown_open = false
+	boss._chain_t = 0.0
+	var knot: InquisitorSealedScript.Chain = null
+	var knot_from := INF
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < 12000:
+		_inquisitor_tend()
+		if not get_tree().paused:
+			for c: InquisitorSealedScript.Chain in boss.chains:
+				if not c.on_lead and not c.over:
+					knot = c
+			if knot == null or knot.hooked < 0.0:
+				var aim: Vector3 = knot.aim if knot != null else knot_at
+				for k in stock.size():
+					if sim.has_rat(stock[k]):
+						var a: float = TAU * float(k) / float(stock.size())
+						sim.set_rat_position(stock[k], aim + Vector3(cos(a), 0.0, sin(a)) * 0.9)
+			elif knot_from == INF:
+				knot_from = boss._ring_dist(knot.end)
+			if knot != null and knot.hooked >= 0.9:
+				break
+		await get_tree().physics_frame
+	var knot_to: float = boss._ring_dist(knot.end) if knot != null and is_instance_valid(boss) else INF
+	check(is_instance_valid(boss) and boss.saw_two and knot != null and not knot.over and not knot.lured.is_empty() and knot_to < knot_from - 0.5,
+		"Inquisitor end: in Ward II he throws two chains at once and drags a knot of the Colony to his pyre (%.1f->%.1f m)" % [knot_from, knot_to])
+	# Ward II: four chains broken leave him exhausted.
+	var ward2_done: bool = await _inquisitor_bite_until(boss, func() -> bool: return not is_instance_valid(boss) or boss.state == boss.EXHAUSTED or boss.ward != 2, 60.0)
+	check(ward2_done and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.EXHAUSTED and boss.progress == InquisitorSealedScript.WARD2_BREAKS and boss.raid_open(),
+		"Inquisitor end: breaking four chains leaves him exhausted in Ward II (progress=%d)" % (boss.progress if is_instance_valid(boss) else -1))
+	condemned = await _inquisitor_fill(boss, 2)
+	check(condemned and is_instance_valid(boss) and boss.ward == 3 and boss.state == boss.FIGHT,
+		"Inquisitor end: Ward II empties through its lull into Ward III")
+	if not is_instance_valid(boss) or boss.ward != 3:
+		await _inquisitor_done(boss, was_god, was_run_name, was_beaten)
+		return
+	# Ward III: the stakes of the seal light and the ring steps inward.
+	var r_before: float = boss.ring_r
+	boss._step_t = minf(boss._step_t, 0.0)
+	var band: SealedFightScript.Blow = null
+	var band_burns := false
+	var band_spares_middle := true
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and (boss.ring_steps < 1 or boss._ring_to >= 0.0) and Time.get_ticks_msec() - start < 15000:
+		_inquisitor_tend()
+		if not get_tree().paused:
+			if band == null:
+				for b: SealedFightScript.Blow in boss.blows:
+					if b.kind == "ring_band":
+						band = b
+			elif band.live() and not band.done:
+				band_burns = band_burns or boss._hits(band, boss.ring_at + Vector3(band.r_from - 0.5, 0.0, 0.0), 0.0)
+				band_spares_middle = band_spares_middle and not boss._hits(band, boss.ring_at + Vector3(0.0, 0.0, band.r_to - 2.0), 0.0)
+		await get_tree().physics_frame
+	var stride: float = boss.ring_start * (1.0 - InquisitorSealedScript.RING_STEP_TO) / float(InquisitorSealedScript.RING_STEPS)
+	check(band != null and band_burns and band_spares_middle and boss.ring_steps >= 1 and absf(boss.ring_r - (r_before - stride)) < 0.05
+		and boss._ring_dist(lead.global_position) <= boss.ring_r,
+		"Inquisitor end: in Ward III the stakes light and the ring steps inward (%.1f->%.1f m)" % [r_before, boss.ring_r])
+	# Ward III: crosses fall in a lattice, its gaps shown first, and the gaps are spared.
+	var lat: SealedFightScript.Blow = null
+	var gaps_first := false
+	var crosses_after := false
+	var gaps_spared := true
+	var nodes_burn := false
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < 15000:
+		_inquisitor_tend()
+		if not get_tree().paused:
+			if lat == null:
+				if boss.state == boss.FIGHT and not boss._has_blow("ring_band"):
+					boss._lattice_t = minf(boss._lattice_t, 0.0)
+				for b: SealedFightScript.Blow in boss.blows:
+					if b.kind == "lattice":
+						lat = b
+						gaps_first = b.patches.is_empty() and not b.gaps.is_empty() and boss._gap_rings.has(b.get_instance_id())
+						break
+			elif lat.done:
+				break
+			else:
+				crosses_after = crosses_after or (not lat.patches.is_empty() and not lat.live())
+				if lat.live():
+					for g: Variant in lat.gaps:
+						gaps_spared = gaps_spared and not boss._hits(lat, g as Vector3, 0.0)
+					for node: Variant in lat.lanes:
+						nodes_burn = nodes_burn or boss._hits(lat, node as Vector3, 0.0)
+		await get_tree().physics_frame
+	var gaps_inside: bool = lat != null and lat.gaps.size() >= 2
+	if lat != null:
+		for g: Variant in lat.gaps:
+			gaps_inside = gaps_inside and boss._ring_dist(g as Vector3) < boss.ring_r
+	check(lat != null and gaps_first and crosses_after and gaps_spared and nodes_burn and gaps_inside,
+		"Inquisitor end: his lattice shows its gaps first and spares them (gaps=%d)" % (lat.gaps.size() if lat != null else 0))
+	# Ward III: the last kneel; he burns on his own pyre, and the Area is won.
+	var fell: bool = await _inquisitor_bite_until(boss, func() -> bool: return not is_instance_valid(boss) or boss.over, 60.0)
+	check(fell and is_instance_valid(boss) and boss.over and boss.state == boss.DIE and boss.progress == InquisitorSealedScript.WARD3_BREAKS
+		and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
+		"Inquisitor end: the last chain broken, he kneels for the last time (broken=%d)" % (boss.chains_broken if is_instance_valid(boss) else -1))
+	var on_pyre := false
+	start = Time.get_ticks_msec()
+	while not church.page.won and Time.get_ticks_msec() - start < 15000:
+		_inquisitor_tend()
+		if is_instance_valid(boss) and boss._burnt:
+			on_pyre = on_pyre or boss._ring_dist(boss.position) < 0.3
+		await get_tree().physics_frame
+	check(on_pyre and church.page.won and church.end_boss_beaten == "inquisitor_end",
+		"Inquisitor end: he burns on his own pyre and the Area is won (won=%s)" % str(church.page.won))
+	await _inquisitor_done(boss, was_god, was_run_name, was_beaten)
+
+
+func _inquisitor_tend() -> void:
+	if scene.picker.visible and not scene.picker.closing:
+		scene.picker.select("")
+	if scene.church.page.modal and not scene.church.page.won:
+		scene.church.page._dismiss()
+
+
+## Waits `seconds` of unpaused play, tending the picker and pages.
+func _inquisitor_wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0:
+		_inquisitor_tend()
+		await get_tree().physics_frame
+		if not get_tree().paused:
+			left -= get_physics_process_delta_time()
+
+
+func _inquisitor_away(boss: Node3D) -> Vector3:
+	if not is_instance_valid(boss):
+		return Vector3.RIGHT
+	var off: Vector3 = boss.ring_at - boss.position
+	off.y = 0.0
+	return off.normalized() if off.length() > 0.5 else Vector3.RIGHT
+
+
+func _inquisitor_put_lead(at: Vector3) -> void:
+	var free: Vector2 = scene._colony.nav.resolve_xy(Vector2(at.x, at.z))
+	scene._rat.global_position = Vector3(free.x, scene._rat.global_position.y, free.y)
+	scene._rat.velocity = Vector3.ZERO
+
+
+## Hurries the Inquisitor's next throw and waits for a chain (at the Lead Rat or
+## into the Colony) to catch; returns it, or null.
+func _inquisitor_hooked(boss: Node3D, on_lead: bool, seconds: float) -> InquisitorSealedScript.Chain:
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+		_inquisitor_tend()
+		if not get_tree().paused:
+			if boss.state == boss.FIGHT and boss.chains.is_empty() and not boss._thrown_open:
+				boss._chain_t = minf(boss._chain_t, 0.0)
+			for c: InquisitorSealedScript.Chain in boss.chains:
+				if c.on_lead == on_lead and c.hooked >= 0.0 and not c.over and c.broke == "" and c.burning < 0.0:
+					return c
+		await get_tree().physics_frame
+	return null
+
+
+## Bites through the first link of each chain the Inquisitor has hooked, hurrying
+## his throws, until `done_when` holds; returns whether it did.
+func _inquisitor_bite_until(boss: Node3D, done_when: Callable, seconds: float) -> bool:
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not done_when.call() and Time.get_ticks_msec() - start < seconds * 1000.0:
+		_inquisitor_tend()
+		if not get_tree().paused:
+			if boss.state == boss.FIGHT and boss.chains.is_empty() and not boss._thrown_open:
+				boss._chain_t = minf(boss._chain_t, 0.0)
+			for c: InquisitorSealedScript.Chain in boss.chains:
+				if c.hooked >= 0.1 and c.broke == "" and not c.over and c.burning < 0.0:
+					for s: Node3D in c.links:
+						if is_instance_valid(s) and s.dead < 0.0:
+							s.infection.apply_direct(100.0)
+							break
+					break
+		await get_tree().physics_frame
+	return done_when.call()
+
+
+## Bites the exhausted Inquisitor's bar up to its Ward and waits out the lull;
+## returns whether the condemned ran across the ring in it.
+func _inquisitor_fill(boss: Node3D, from_ward: int) -> bool:
+	if not is_instance_valid(boss):
+		return false
+	var infection: InfectionComponent = boss.heart.infection
+	var condemned := false
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.ward == from_ward and not boss.over and Time.get_ticks_msec() - start < 30000:
+		await get_tree().physics_frame
+		_inquisitor_tend()
+		if get_tree().paused:
+			continue
+		if boss.state == boss.LULL:
+			var running := 0
+			for p in boss.crowd.people:
+				if boss.lull_bands.has(p.band):
+					running += 1
+			condemned = condemned or (boss.lull_heads > 0 and running > 0)
+		elif boss.state == boss.EXHAUSTED and not boss.raid.active:
+			infection.apply_direct(5.0)
+	return condemned
+
+
+func _inquisitor_done(boss: Node3D, was_god: bool, was_run_name: String, was_beaten: String) -> void:
+	var church: Node = scene.church
+	if is_instance_valid(boss) and not boss.over:
+		# A failed run of the check: lift his seal so the checks after it run in the open.
+		boss.hush()
+		boss._drop_ring()
+		church.active.erase("inquisitor_end")
+		boss.queue_free()
+	elif is_instance_valid(boss):
+		boss.done = true
+	if church.page.won:
+		church.page.won = false
+		church.page.choices.hide()
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.end_boss_beaten = was_beaten
+	church.run_name = was_run_name
+	await wait_seconds(0.4)
+	scene._rat.god_mode = was_god
 
 
 ## Fights lane checks: boss-fight Elite/Journeyman gate, boss stun-end shrug,
@@ -2813,6 +3296,7 @@ func exercise() -> void:
 	await check_reliquary_end()
 	await check_evolutions()
 	await check_bell_end()
+	await check_inquisitor_end()
 	await check_fights()
 	await check_gnaws()
 	await check_great_blows()

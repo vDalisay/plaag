@@ -28,9 +28,9 @@ static func exercise(flow: Node, town: Node) -> void:
 		and Areas.is_last("countryside") and Areas.is_last("abbey"),
 		"Areas: the town walks on to the Harbour, and the Harbour still offers only End here")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
-		and Areas.end_boss_of("pits") == "bell_end" and Areas.end_boss_of("countryside") == "bell_end"
+		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "bell_end"
 		and Areas.end_boss_of("abbey") == "archangel",
-		"Areas: end bosses match town=reliquary_end, harbour=bell_end, pits=bell_end, countryside=bell_end, abbey=archangel")
+		"Areas: end bosses match town=reliquary_end, harbour=bell_end, pits=inquisitor_end, countryside=bell_end, abbey=archangel")
 	flow.check(Areas.from_args(PackedStringArray(["--area=pits"])) == "pits"
 		and Areas.step_of("pits") == 2 and Areas.name_of("pits") == "The Plague Pits"
 		and str(Areas.of("pits").get("townsfolk", "")) == "pits",
