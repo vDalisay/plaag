@@ -86,3 +86,122 @@ A rare Perk (General, one stack) that nothing else offers: it is kept out of eve
 ### The Telling
 
 The Telling's beat for his first fall (the champion standing by as the land burns) is settled but not built: story panels are on hold.
+
+## 2. What was built
+
+Commits on `forsworn`: 0814d1ea and c1eda248 (the behaviour), d24d8edb (horde merged in), 1782a620 (the art), and the commit holding this section (the tuning, the crown taken out of the tree, the films and sheets).
+
+- **The sealed fight** (`church/forsworn_sealed.gd`, on `sealed_fight.gd` as the Cherub's is): the arena of 40 hooks, three Wards and their patterns as in section 1, the bites on seals, ropes and eye (`_task_soul`), the exhausted stand and the spent scythe, the lulls, the fall, the Perk. It faces by `heart.yaw`. The drawing alone turns him to the page (`_shown_yaw`, below), so nothing he aims moves.
+- **The tree** (`church/hanged_tree.gd`): the lea, its solid trunk, the call under it, the crows' perches along the bough and limbs, the arrow at the page's edge while the signet is carried. `town/field_chunk.gd` and `town/chunk_round.gd` reserve its block.
+- **The signet** (`church/signet.gd`, `church/signet_mark.gd`): its own die, the drop, the take, the HUD mark, the snapshot through Walk on (`round.gd`).
+- **The Champion's Sword** (`data/endless/perks/champions_sword.tres`, `effects.gd`, `perk_def.gd only_from`).
+- **The Church's hours** wait while he is fought (`church/schedule.gd`, `church/encounter.gd`).
+- **Probe flags** as in section 1, and `stage_film.gd`'s `--church-stage=plates+forsworn` and `--signet-drop`.
+- **Checks:** `check_flow.gd check_forsworn` (46 checks on the Countryside's streets, run by `--areas-check --area=countryside`), and in `check_areas.gd` the signet carried through Walk on.
+
+## 3. What was drawn
+
+All of it was cut by Opus with the Exterminators' knife and inked as the street's engines are. Nothing was drawn as a sprite or a flat board.
+
+- **The Forsworn** (`bosses/forsworn_meshes.gd`, about 1,700 to 2,100 blocks a pose, 5 to 6 thousand triangles with the sword): poses stand0/1, walk0/1, climb, heave, drag, cut, plant, kneel, hang0/1, split, gaze, reach, bow, spent0/1 and fall0 to fall3. His plate is one black mass with its light cut along the tops of the pauldrons' lames. His helm is shut by a broken crack of bone until Ward III, then torn open round the eye (bone, red heart). His halo is a broken ring of iron hooks of three sizes, one missing. The greatsword is black iron with a bone fuller and the enemy's ink on its edge only. In Ward III the limbs from inside reach across the arena, each with a bone cut along its top and a hook at its end. The crows ride him while he hangs.
+- **Turned to the page.** Facing away he shows no more than a three-quarter turn (`forsworn_sealed.gd _shown_yaw`, `SHOWN_FAR` 1.35 rad), so the hook crown and the dragged blade never go edge-on. While he aims (plant, kneel, cut, heave, gaze, reach, bow) he shows his true facing.
+- **Nearer than the tree.** He and his held kit print 5 m nearer the eye than the tree (`forsworn_cast.gd NEARER`). The great bough is 14.5 m up, nearer the camera than his head, and his black would otherwise sink into it.
+- **The Hanged King's tree** (`forsworn_meshes.gd tree`, about 1,200 blocks): a fluted dead trunk split at its head, the great bough he hangs from, a reaching limb, a back limb, a broken stub, five roots sunk in the furrows, the King's rope wound three times round the trunk and over the bough with its end frayed. An iron crown lay in the grass under it; it was taken out because at the arena's camera it printed as a small ring, the signet's own shape.
+- **The King's signet** (`forsworn_meshes.gd signet`, 127 blocks): a black band, an octagonal bezel, a bone face with the gallows cut in it. It lies tilted up to the page so the eye sees through its band, rolled in its own plane so the seal stands up to one side (`signet.gd TILT`, `ROLL`). With the seal square on top it read as a padlock; stood on its band it printed as a black puck, the camera looking down through it.
+- **HUD stamps** (`ui/woodcut.gd`, made by `forsworn/stamps.py`): `forsworn` (the helm, the shoulders, the ring of hooks with the enemy's ink on their barbs), `hanged_tree`, `signet` (a low ring with its seal standing off the middle; an upright pair of loops read as an 8 at the HUD's size).
+- **His plate** (`plate_art.gd _forsworn`): seen from below by three pilgrims, the bough and the rope, the broken ring of hooks, one black body under one bone line, the eye through the split helm, the tabard with the gallows, the sword coming down at us in black iron with the enemy's ink only on its edge.
+- **The Champion's Sword emblem** (`picker/src/things.py greatsword`): the greatsword with chips in its edge, the noose knotted on its grip, blood at its point.
+
+Sheets in `forsworn/`: `silhouettes.png` (row 1, the knife's blocks all in ink at the gameplay camera's tilt, the Forsworn's poses face-on and turned, the Cherub's; row 2, film frames made flat black: the Archangel, the Cherub, the Forsworn hoisted by the tree and reaching), `light_masses.png`, `stamps_sheet.png`, `emblem_sheet.png`, and the tools that made them.
+
+## 4. Where the tuning ended
+
+Changed from section 1: the seal's meter `SEAL_CAP` 30 %/s over `SEAL_TIME` 8.0 s, the rope's `ROPE_CAP` 18, the eye's `EYE_CAP` 22, all at `TASK_HALF` 50 bite pressure (it was 40: at 40 a 60-rat Colony won seed 71 with 2 left). The drag runs at 10 m/s and the cross burns 1.8 s. The saltire lights 0.9 s after the cross. The cut's ceiling is 0.07 and its fire wounds 0.45. The rest is as in section 1.
+
+The dodging bot, one run each: `forsworn/fsw_bot.ps1`, that is `--endless-probe --seed=N --area=countryside --forsworn-start --church-start=R --church-bot --limit=420`.
+
+| Seed | 250 rats | 60 rats |
+|---|---|---|
+| 43 | won, 208.8 s; 30 left; 1 Lead hit | lost in Ward I at 44 s (a cross and a cut) |
+| 57 | won, 198.7 s; 34 left; 1 hit | lost in Ward I at 70 s (two cuts) |
+| 71 | won, 213.2 s; 24 left; 3 hits | lost in Ward I at 70 s (two cuts) |
+| 89 | won, 381.6 s; 2 left; 4 hits, the eye lowered 13 times | lost in Ward I at 70 s (two cuts) |
+| 101 | won, 201.9 s; 32 left; 1 hit | lost in Ward I at 44 s (a cross and a cut) |
+
+Beside them, from their own notes, with the same bot:
+
+- **The Archangel** (ARCHANGEL_SEALED.md): 250 rats won in 194.7 s with 7 left and 200.5 s with 3 left. 60 rats won both seeds, with 2 and 4 left.
+- **The Cherub** (CHERUB_END.md): 250 rats won in 154 to 183 s with 27 to 97 left. 60 rats won two seeds of three.
+
+So he lasts as long as the Archangel or longer, and he is the only one of the three no thin Colony beats. A good Colony wins every seed but comes out with 34 of its 250 rats at most. Runs vary a lot: on seed 43 the same build came out with 4 left at `TASK_HALF` 40 and 30 at 50. The rendered film (seed 57, 250 rats, the bot) won at 209.2 s with 25 left; at `TASK_HALF` 40, before the crown came out, it had won at 228.4 s with 7 left.
+
+## 5. The signet: how often a run sees it
+
+Each named Elite that falls (a rite's trial, plain or Anointed, in any Area) rolls the signet's own die once: 3.5 % (`signet.gd CHANCE`). Nothing else in the run moves with it.
+
+Measured with the probe's own bot (`--endless-probe --seed=N --area=town --limit=900`), which loses the town before its end:
+
+| Run | Lasted | Named Elites fallen | Signets |
+|---|---|---|---|
+| town, seed 43 | 484 s | 9 | none |
+| town, seed 57 | 524 s | 7 | one, at the 3rd Elite; the Lead Rat took it at 211 s |
+
+From the rites' schedule (first trial at 62 s, the gap shrinking from 45 to 25 s by 13:00, two at once after 9:00), a whole Area gives 15 or more. The chance of at least one signet is 1 - 0.965^n:
+
+| Named Elites fallen | Chance of a signet |
+|---|---|
+| 8 (half an Area, as measured) | 25 % |
+| 15 (a whole Area) | 41 % |
+| 24 (the town, the Harbour and the Pits at 8 each) | 57 % |
+| 45 (those three Areas whole) | 80 % |
+
+The Countryside is the road's fourth Area and the signet rides through Walk on. So a run that reaches the tree has more often than not carried a signet there, and a run that dies in the town sees one about a time in four, without the tree to spend it at. Whether that is too often for a secret is for the playtest. A run started in the Countryside (as in the Countryside probes) died at 80 and 98 s with no Elite fallen, so those runs say nothing about the odds.
+
+## 6. Checks
+
+Run on `forsworn` at the art and tuning commit, with horde (e1963d5d, holding c0897f77 and 9a5561d1) merged in. Each endless run is marked FAIL by the runner for its `Parameter "material" is null` lines, so the counts are what was read.
+
+| Check | Result |
+|---|---|
+| `--endless-check --seed=43` | 293 checks, run twice: 2 failed (Gnaws; the bell's great-blow dodge, 18 of 20 alive), then 0 failed. |
+| `--endless-check --seed=57` | 293 checks, run three times: 1 failed each time. Black Lightning failed once, then the Inquisitor's great-blow sear cap twice (killed = seared + 1, then + 2). All three are known older flakes (CHERUB_END.md, INQUISITOR_END.md). |
+| quick suite (`run_checks`) | PASS |
+| `--endless-check --areas-check --seed=43` | 50 checks, 0 failed (the road from the town through Walk on, the signet carried). |
+| `--endless-check --areas-check --area=countryside`, seeds 43 and 57 | 46 checks, 0 failed, on each seed (`check_forsworn` and the Countryside's streets). |
+| `--endless-check --field-folk-check --area=countryside --seed=43` | 15 checks, 0 failed. |
+| `--endless-check --field-hunt-check --area=countryside --seed=43` | 32 checks, 0 failed. |
+| `-Check import` | PASS |
+| the rendered film and the stage | PASS, no script error |
+
+**The town, the Harbour and the Pits are unchanged** on seeds 43 and 57 until a signet drops. Every new line outside the Countryside is behind `field_ground`, the `forsworn` kind or the signet:
+
+- The signet's die is its own.
+- The Champion's Sword is skipped in `shuffled()` before the draft's die is drawn. It is General, so the lean's roll never sees it.
+- The no-house street path in `chunk_round.gd` is new: a street with no house could not finish building before.
+- `crowd.edge_marks` adds nothing without the tree.
+
+This was read from the diff against horde, not measured with a layout dump. The main checkout is horde and was not to be touched.
+
+## 7. Films
+
+`films/forsworn/` holds the whole fight in 32 frames at 3440x1440, rendered on the hidden desktop from seed 57 with 250 rats by a run that won, and `sheet.jpg`, a contact sheet of every frame:
+`tests/run_tests.ps1 -Check endless -Rendered -Resolution 3440x1440 -Arguments @('--endless-probe','--seed=57','--area=countryside','--forsworn-start','--church-start=250','--church-bot','--church-film','--limit=420')`
+
+Frames: the plate and the seal, Ward I (idle, the drag, the cut and the plant with their warnings, a seal low, a seal out, exhausted), the first lull, Ward II (the hoist, idle, the nooses, the crows, a rope out, exhausted), the second lull, Ward III (the split, the gaze, the reach and the haul, the eye low), and the fall at 0.50, 1.45 and 2.70 s with the Champion's Sword given.
+
+`films/forsworn/stage/` holds him beside the Cherub and a great rat at 13, 34, 55 and 70 m, the signet lying in the street, his plate and the Church's HUD stamps: `--endless-probe --seed=43 --area=countryside --signet --signet-drop --church-stage=plates+forsworn --limit=200`.
+
+## 8. What reads weakest, what wants playtest, what is still to be drawn
+
+**Weakest, worst first:**
+
+1. **Hanging does not read as hanging.** From the gameplay camera his 3.5 m off the ground shows only as a gap to his shadow. The rope to his neck is short on the page, so in Ward II he looks as if he stands beside the trunk. Wanted: his feet visibly clear of the ground, a longer, heavier rope from the bough to his neck, perhaps his legs hanging slack.
+2. **At 55 m the hook crown and the Cherub's wings are both spiky.** The two bosses part there by the dragged blade and his square shoulders. They are never on the same page, but the hooks could stand further apart and fewer.
+3. **The tree's split head echoes his hooks** in silhouette. When he stands at the trunk the two blacks are parted only by his bone line.
+4. **His plate** is the Church's outline style (as the Cherub's is), and its pilgrims' heads are rimmed like stickers.
+5. **The cut seen from the front** folds him into a ball with the blade behind him (row 1 of `silhouettes.png`, cut). It is shown for 0.25 s.
+6. **The signet in the street** is about 1.1 m across. It reads as a ring with its seal at 13, 34 and 55 m (`films/forsworn/stage`). Beside the swarm it is small, and it does not shine: a player finds it by walking over it.
+
+**Wants playtest:** whether a thin Colony dying in Ward I (44 to 70 s, two cuts) is a fair answer to an optional boss or a wall; whether a good Colony's 24 to 34 rats left (2 on one seed) feels earned; whether 3.5 % a named Elite makes the signet too rare or too common (section 5); whether players find the tree without being told; whether the eye's 13 lowerings on seed 89 are a grind.
+
+**Still to be drawn:** the Telling's beat for his first fall (the champion standing by while the land burns), held with the story panels. Polish: the hanging (above), a broader blade tip for the drag's furrow, and a pose for the crows coming down on him in the fall.

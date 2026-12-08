@@ -48,7 +48,7 @@ const RING_OUT := 0.45            # the hooks stand this far out past the seal's
 const RING_BAND := 0.45           # rats this near the seal's line or past it are torn by dwell
 const RING_WOUND_EVERY := 1.0
 
-const TASK_HALF := 40.0
+const TASK_HALF := 50.0
 const TASK_CLEANSE := 0.4
 const SEAL_CAP := 30.0
 const ROPE_CAP := 18.0

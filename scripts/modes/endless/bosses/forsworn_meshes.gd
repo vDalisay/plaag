@@ -753,21 +753,6 @@ static func tree(k: Knife) -> void:
 	for j in 3:
 		var s := float(j) - 1.0
 		k.whip(k.pale, [end, end + Vector3(s * 0.12, -0.3, 0.03 * s), end + Vector3(s * 0.22, -0.55 - 0.12 * absf(s), 0.05)], 0.08, 0.02, LINEN, 4)
-	# His crown in the roots, iron, fallen when the rope was cut.
-	var crown_at := Vector3(-1.95, 0.2, 1.75)
-	var tilt := Basis(Vector3(0.6, 0.0, 0.8), 0.5)
-	var ring := []
-	var rw := []
-	for i in 13:
-		var a := TAU * float(i) / 12.0
-		ring.append(crown_at + tilt * Vector3(cos(a) * 0.4, 0.0, sin(a) * 0.4))
-		rw.append(0.07)
-	k.pale.tube(ring, rw, GREY, 5)
-	var tines := [0.3, 1.5, 2.6, 3.7, 4.9]
-	for i in 5:
-		var a := float(tines[i])
-		var foot := crown_at + tilt * Vector3(cos(a) * 0.4, 0.0, sin(a) * 0.4)
-		k.pale.tube([foot, foot + tilt * Vector3(cos(a) * 0.05, 0.26 + 0.06 * float(i % 2), sin(a) * 0.05)], [0.06, 0.015], GREY, 4)
 
 
 ## The King's signet as it lies in the street (church/signet.gd), larger than life so

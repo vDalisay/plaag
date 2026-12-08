@@ -11,11 +11,13 @@ const Mark := preload("res://scripts/modes/endless/church/signet_mark.gd")
 const Meshes := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const CutFigures := preload("res://scripts/modes/endless/cut_figures.gd")
-## Its bone line. It stands on its band, leaning a little to the eye, so the band is a
-## low ellipse and the seal's face is up (seen face-on it is a padlock).
+## Its bone line; its tilt up to the page from where it lies, so the eye sees through the
+## band (stood on its band it shows a black puck from above); and its roll in its own
+## plane, which puts the seal up to one side (square on top it is a padlock).
 const RIM := 0.06
-const LEAN := 0.1
-const LIFT := 0.66
+const TILT := 1.08
+const ROLL := 0.6
+const LIFT := 0.42
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 ## The chance a named Elite's death drops it.
 const CHANCE := 0.035
@@ -76,8 +78,8 @@ func drop(at: Vector3) -> Node3D:
 	return ring
 
 
-## The ring as the knife cut it, inked as the street's engines are, stood on its band
-## and held a little off the stones so it bobs.
+## The ring as the knife cut it, inked as the street's engines are, tilted up to the
+## page, rolled, and held a little off the stones so it bobs.
 func _cut(ring: Node3D) -> void:
 	if _mesh == null:
 		var k := Knife.new()
@@ -89,7 +91,7 @@ func _cut(ring: Node3D) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = _mesh
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	m.basis = Basis(Vector3.RIGHT, LEAN)
+	m.basis = Basis(Vector3.RIGHT, -TILT) * Basis(Vector3.BACK, ROLL)
 	m.position = Vector3(0.0, LIFT, 0.0)
 	ring.add_child(m)
 
