@@ -212,3 +212,20 @@ Run from `C:\Users\Home\Documents\plaag-pitsfolk` using the isolated runner (`do
      - `pits_folk_04_flagellants_lash_3440x1440.jpg` (Flagellant procession lashing Followers back and spreading frenzy)
      - `pits_folk_05_watch_hue_3440x1440.jpg` (Pit Watch Hue and Cry rushing in with torches)
      - `pits_folk_06_watch_fire_cordon_3440x1440.jpg` (Pit Watch Cordon closing its enemy-ink ring of fire)
+
+
+## Opus review (2026-12-08)
+
+- **Fixed.** check_pits_folk.gd and pits_folk_film.gd assigned an untyped array literal to the typed `Band.route` (`Array[Vector3]`). This is a script error that stopped the check at 8 of 14. Both now `clear()` and `append()`.
+- **Results.**
+  - ENDLESS_PITS_FOLK: 14/14.
+  - ENDLESS_HARBOUR_FOLK: 14/14.
+  - ENDLESS_AREAS: 37/37.
+  - ENDLESS_FLOW: 241/241 on seeds 43 and 57. Seed 57 hit the known great-blow dodge flake once, then passed on rerun.
+  - Quick: 138/138.
+- **Film.** The film is `ok=true`, with frames in `films/`.
+  - In the film, earth landed once but buried no one, and no rat touched the fire ring. The check covers both.
+- **What reads weakly on screen, for the art pass.**
+  - The ring of fire looks like an ordinary Cordon: no flame line shows along it.
+  - The earth mark is a plain ring.
+  - The dropped corpses lie as the town's fallen figures.

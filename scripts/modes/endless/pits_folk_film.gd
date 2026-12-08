@@ -142,7 +142,8 @@ func _ready() -> void:
 	flag_band.anchor = base_pos + Vector3(12.0, 0.0, 0.0)
 	flag_band.home = base_pos
 	flag_band.heading = Vector3.RIGHT
-	flag_band.route = [base_pos + Vector3(36.0, 0.0, 0.0)]
+	flag_band.route.clear()
+	flag_band.route.append(base_pos + Vector3(36.0, 0.0, 0.0))
 	flag_band.waiting = 8
 	crowd.bands.append(flag_band)
 	var flagellants: Array[Person] = []

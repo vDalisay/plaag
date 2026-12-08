@@ -284,7 +284,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	flag_band.anchor = base_pos + Vector3(14.0, 0.0, 0.0)
 	flag_band.home = base_pos
 	flag_band.heading = Vector3.RIGHT
-	flag_band.route = [base_pos + Vector3(36.0, 0.0, 0.0)]
+	flag_band.route.clear()
+	flag_band.route.append(base_pos + Vector3(36.0, 0.0, 0.0))
 	flag_band.waiting = 3
 	crowd.bands.append(flag_band)
 	staged_bands.append(flag_band)
