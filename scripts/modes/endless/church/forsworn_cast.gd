@@ -12,19 +12,25 @@ const CherubCast := preload("res://scripts/modes/endless/church/cherub_cast.gd")
 const SLOTS := {"forsworn_hook": 44, "forsworn_chain": 44, "forsworn_flame0": 80, "forsworn_flame1": 80, "forsworn_flame2": 80,
 	"forsworn_rope": 8, "forsworn_stake": 4, "forsworn_noose": 8, "forsworn_crow": 24, "forsworn_limb": 6, "forsworn_claw": 6,
 	"forsworn_seal": 4, "forsworn_eye": 2, "forsworn_sword": 3}
-const RIM := 0.065
+const RIM := Meshes.RIM
 const RIM_KIT := 0.06
 const BACK := 2.0
+## He and what he holds are printed nearer than the kit on the ground by about the
+## height of his tree's great bough over his helm, so where he stands under it his
+## black and its bone line stay over the tree's black (the bough is nearer the eye
+## than his head is). The ropes go with him: they are read over the tree too.
+const NEARER := 5.0
+const HELD := ["sword", "seal", "eye", "rope"]
 
 
 static func list() -> Dictionary:
 	var all := {}
-	for pose: String in Meshes.POSES:
-		all["forsworn_" + pose] = CherubCast.Cut.new(Meshes.body(pose), true, RIM, BACK)
+	for pose: String in Meshes.BODY:
+		all["forsworn_" + pose] = CherubCast.Cut.new(Meshes.body(pose), true, RIM, BACK, NEARER)
 	for what: String in Meshes.KIT:
 		var k := Knife.new()
 		Meshes.kit(k, what)
-		all["forsworn_" + what] = CherubCast.Cut.new(k, Meshes.THROWS.has(what), RIM_KIT)
+		all["forsworn_" + what] = CherubCast.Cut.new(k, Meshes.THROWS.has(what), RIM_KIT, 0.0, NEARER if HELD.has(what) else 0.0)
 	return all
 
 

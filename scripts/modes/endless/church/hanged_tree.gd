@@ -9,6 +9,11 @@ extends Node3D
 ## to it when it is out of sight.
 
 const Crows := preload("res://scripts/modes/endless/street_crows.gd")
+const Meshes := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
+const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+const CutFigures := preload("res://scripts/modes/endless/cut_figures.gd")
+## The bone line round its black, as the street's engines have theirs.
+const RIM := 0.09
 ## The Lead Rat within this of the trunk calls him.
 const CALL_R := 3.0
 ## The great bough he is hoisted from (forsworn_sealed.gd Ward II): its way out
@@ -26,6 +31,8 @@ var crows: Node3D = null
 ## Times he was called from it this run.
 var calls := 0
 var _parts: Array[MeshInstance3D] = []
+## Cut once a session: one tree stands in a run.
+static var _mesh: ArrayMesh = null
 
 
 func setup(scene: Node, top_left: Vector2i) -> void:
@@ -35,7 +42,7 @@ func setup(scene: Node, top_left: Vector2i) -> void:
 	middle = Vector3(top.x * 28 + 14, 0.0, top.y * 28 + 14)
 	position = middle
 	if DisplayServer.get_name() != "headless":
-		_stand_in()
+		_cut()
 	_gather_crows()
 
 
@@ -49,36 +56,19 @@ func hang_at() -> Vector3:
 	return middle + BOUGH * BOUGH_OUT
 
 
-## Stand-in until it is cut in the field kit (FORSWORN.md, to be drawn): a black
-## trunk, a great bough out over the lea, three lesser dead limbs.
-func _stand_in() -> void:
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.albedo_color = Color("16120f")
-	_limb(Vector3.ZERO, Vector3(0.2, TALL, -0.1), TRUNK_R, 0.35, ink)
-	_limb(Vector3(0.1, 9.0, 0.0), bough_at() - middle + Vector3(1.2, 0.4, 0.0), 0.45, 0.16, ink)
-	_limb(Vector3(0.0, 7.5, 0.0), Vector3(-4.2, 11.0, 1.6), 0.35, 0.1, ink)
-	_limb(Vector3(0.1, 10.5, 0.0), Vector3(-1.6, 14.2, -2.4), 0.28, 0.08, ink)
-	_limb(Vector3(0.0, 5.5, 0.0), Vector3(2.4, 8.0, 3.4), 0.3, 0.08, ink)
-	for k in 5:
-		var a := TAU * float(k) / 5.0 + 0.4
-		_limb(Vector3(0.0, 0.6, 0.0), Vector3(cos(a) * 2.6, 0.0, sin(a) * 2.6), 0.4, 0.12, ink)
-
-
-func _limb(a: Vector3, b: Vector3, r0: float, r1: float, mat: Material) -> void:
+## Cut with the Exterminators' knife (bosses/forsworn_meshes.gd tree) and inked as
+## the street's engines are: black in a bone line, the rope linen in an ink one.
+func _cut() -> void:
+	if _mesh == null:
+		var k := Knife.new()
+		Meshes.tree(k)
+		k.prepare()
+		var figures := CutFigures.new()
+		_mesh = k.commit([figures.ink(Color.WHITE, CutFigures.BONE, RIM), figures.ink(Color.WHITE, CutFigures.INK, RIM * 0.5), figures.flat(Color.WHITE)])
+		figures.free()
 	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.bottom_radius = r0
-	c.top_radius = r1
-	c.height = a.distance_to(b)
-	c.radial_segments = 6
-	c.rings = 1
-	m.mesh = c
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var y := (b - a).normalized()
-	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	m.transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+	m.mesh = _mesh
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(m)
 	_parts.append(m)
 
@@ -95,13 +85,16 @@ func _gather_crows() -> void:
 	crows.top_level = true
 	crows.base_count = 7
 	crows.setup(game._k, Rect2(Vector2(middle.x, middle.z) - Vector2.ONE * 30.0, Vector2.ONE * 60.0), hash([int(game.world_seed), "hanged_crows"]))
-	var b := bough_at()
-	for k in 5:
-		crows.add_perch(null, middle + Vector3(0.0, 9.0, 0.0) + (b - middle - Vector3(0.0, 9.0, 0.0)) * (0.35 + 0.15 * float(k)), PI * 0.5 + float(k))
-	crows.add_perch(null, middle + Vector3(-3.0, 10.2, 1.2), 0.3)
-	crows.add_perch(null, middle + Vector3(-1.2, 13.4, -1.8), 2.0)
-	crows.add_perch(null, middle + Vector3(1.8, 7.6, 2.6), 1.1)
-	crows.add_perch(null, middle + Vector3(0.2, TALL, -0.1), 0.0)
+	# Along the top of the great bough (its curve as the knife cuts it), on the ends of
+	# the lesser limbs and on its split head.
+	var bough := Knife.curve(Meshes.GREAT_BOUGH, 4)
+	for i: int in [4, 6, 9, 11, 14]:
+		var r := lerpf(0.68, 0.15, float(i) / float(bough.size() - 1))
+		crows.add_perch(null, middle + (bough[i] as Vector3) + Vector3.UP * (r + 0.04), PI * 0.5 + float(i))
+	crows.add_perch(null, middle + Vector3(-3.0, 10.45, 1.2), 0.3)
+	crows.add_perch(null, middle + Vector3(-1.2, 13.62, -1.8), 2.0)
+	crows.add_perch(null, middle + Vector3(2.12, 8.28, 2.98), 1.1)
+	crows.add_perch(null, middle + Vector3(1.2, 17.36, 0.1), 0.0)
 	for k in 4:
 		var a := TAU * float(k) / 4.0 + 0.8
 		crows.add_perch(null, middle + Vector3(cos(a), 0.0, sin(a)) * 3.4 + Vector3(0.0, 0.1, 0.0), a)

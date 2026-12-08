@@ -1608,9 +1608,26 @@ func film_key() -> Array:
 	return ["w%d-idle" % ward, 1.2]
 
 
-# ------------------------------------------------------------------ drawn (stand-ins)
-func _body_xf() -> Transform3D:
-	return stand(position + Vector3.UP * lift, heart.yaw if heart != null and is_instance_valid(heart) else 0.0, BIG)
+# ------------------------------------------------------------------ drawn
+## Poses that face what they strike; the rest turn no further from the page than his
+## shoulder (SHOWN_FAR), so his hook crown and the dragged blade never go edge-on.
+const SHOWN_AIMED := {"plant": true, "kneel": true, "cut": true, "heave": true, "gaze": true, "reach": true, "bow": true}
+const SHOWN_FAR := 1.35
+
+
+func _shown_yaw(pose: String) -> float:
+	var yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
+	if SHOWN_AIMED.has(pose):
+		return yaw
+	yaw = wrapf(yaw, -PI, PI)
+	var a := absf(yaw)
+	if a > 0.7:
+		a = 0.7 + (a - 0.7) / (PI - 0.7) * (SHOWN_FAR - 0.7)
+	return a if yaw >= 0.0 else -a
+
+
+func _body_xf(pose := "stand0") -> Transform3D:
+	return stand(position + Vector3.UP * lift, _shown_yaw(pose), BIG)
 
 
 func _pose() -> String:
@@ -1681,7 +1698,7 @@ func _draw_ring_kit() -> void:
 func _draw_boss() -> void:
 	_draw_kit()
 	var pose := _pose()
-	var body := _body_xf()
+	var body := _body_xf(pose)
 	var now := Time.get_ticks_msec()
 	var flash := heart.infection.flashing(now) if heart != null and is_instance_valid(heart) else false
 	if over or state == DIE:
@@ -1692,7 +1709,7 @@ func _draw_boss() -> void:
 	cast.place("forsworn_" + pose, body, flash)
 	_draw_seals(pose, body, now)
 	_draw_sword(pose, body)
-	_draw_ropes(body)
+	_draw_ropes(pose, body)
 	if task == eye and state == LOWERED:
 		cast.place("forsworn_eye", Transform3D(Basis(Vector3.UP, heart.yaw), _flat(eye.global_position)), eye.infection.flashing(now))
 
@@ -1708,16 +1725,18 @@ func _draw_seals(pose: String, body: Transform3D, now: int) -> void:
 		if s == task and state == LOWERED:
 			cast.place("forsworn_seal", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * 1.6), _flat(s.global_position) + Vector3.UP * 0.1), s.infection.flashing(now))
 			continue
-		cast.place("forsworn_seal", Transform3D(body.basis, body * Meshes.seal_at(pose, k)))
+		cast.place("forsworn_seal", body * Meshes.seal_xf(pose, k))
 
 
 ## The greatsword: dragged behind him, heaved over, brought down along the cut, stood
 ## in the street as the cross he kneels at, hanging from his hand on the rope.
 func _draw_sword(pose: String, body: Transform3D) -> void:
 	var hand := body * Meshes.hand(pose)
-	var yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
+	var yaw := _shown_yaw(pose)
 	var ahead := Vector3(sin(yaw), 0.0, cos(yaw))
-	var tip := _flat(hand) - ahead * 5.5 + Vector3.UP * 0.1
+	var left := Vector3(cos(yaw), 0.0, -sin(yaw))
+	# Dragged out behind his sword side, so the page sees it however he faces.
+	var tip := _flat(hand) - ahead * 4.6 - left * 3.0 + Vector3.UP * 0.1
 	if over or state == DIE or state == EXHAUSTED:
 		tip = _flat(hand) + Vector3(cos(yaw + 1.2), 0.0, sin(yaw + 1.2)) * 6.5
 		hand = _flat(hand) + Vector3.UP * 0.3
@@ -1737,17 +1756,14 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 
 
 func _place_sword(hilt: Vector3, tip: Vector3) -> void:
-	var down := (tip - hilt)
-	if down.length() < 0.1:
+	if (tip - hilt).length() < 0.1:
 		return
-	var y := -down.normalized()
-	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(y)
-	cast.place("forsworn_sword", Transform3D(Basis(x, y, z), hilt))
+	# Its flat turned to the page, so the blade reads its whole length.
+	cast.place("forsworn_sword", Meshes.sword_xf(hilt, tip))
 
 
 ## Ward II: his rope over the bough, and the ropes from it down to the stakes.
-func _draw_ropes(body: Transform3D) -> void:
+func _draw_ropes(pose: String, body: Transform3D) -> void:
 	if ward != 2 or stakes.is_empty() or state == DIE:
 		return
 	var bough := _bough_at()
@@ -1758,7 +1774,7 @@ func _draw_ropes(body: Transform3D) -> void:
 			continue
 		_rope(bough, stakes[k] + Vector3.UP * 1.2)
 	if state == FIGHT and act != "drop":
-		_rope(body * Vector3(0.0, 8.2, 0.4), bough)
+		_rope(body * Meshes.neck_at(pose), bough)
 
 
 func _rope(a: Vector3, b: Vector3) -> void:

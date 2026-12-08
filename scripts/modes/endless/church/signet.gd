@@ -8,6 +8,14 @@ extends Node3D
 ## is carried, and none drops once he is beaten in the run.
 
 const Mark := preload("res://scripts/modes/endless/church/signet_mark.gd")
+const Meshes := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
+const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+const CutFigures := preload("res://scripts/modes/endless/cut_figures.gd")
+## Its bone line. It stands on its band, leaning a little to the eye, so the band is a
+## low ellipse and the seal's face is up (seen face-on it is a padlock).
+const RIM := 0.06
+const LEAN := 0.1
+const LIFT := 0.66
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 ## The chance a named Elite's death drops it.
 const CHANCE := 0.035
@@ -27,6 +35,8 @@ var dice := RandomNumberGenerator.new()
 var chance := CHANCE
 var mark := Mark.new()
 var _t := 0.0
+## Cut once a session (bosses/forsworn_meshes.gd signet).
+static var _mesh: ArrayMesh = null
 
 
 func setup(scene: Node) -> void:
@@ -60,37 +70,28 @@ func drop(at: Vector3) -> Node3D:
 	add_child(ring)
 	ring.global_position = Vector3(at.x, 0.0, at.z)
 	if DisplayServer.get_name() != "headless":
-		_stand_in(ring)
+		_cut(ring)
 	lying.append(ring)
 	print("SIGNET_DROP at=(%.1f, %.1f) roll=%d" % [at.x, at.z, rolls])
 	return ring
 
 
-## Stand-in until it is cut (FORSWORN.md, to be drawn): a black ring, a red bezel.
-func _stand_in(ring: Node3D) -> void:
-	var black := StandardMaterial3D.new()
-	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	black.albedo_color = Color("16120f")
-	var red := StandardMaterial3D.new()
-	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	red.albedo_color = Color("a3201b")
-	var band := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.2
-	torus.outer_radius = 0.34
-	band.mesh = torus
-	band.material_override = black
-	band.rotation = Vector3(-0.9, 0.0, 0.0)
-	band.position = Vector3(0.0, 0.42, 0.0)
-	ring.add_child(band)
-	var bezel := MeshInstance3D.new()
-	var gem := SphereMesh.new()
-	gem.radius = 0.11
-	gem.height = 0.2
-	bezel.mesh = gem
-	bezel.material_override = red
-	bezel.position = Vector3(0.0, 0.72, -0.15)
-	ring.add_child(bezel)
+## The ring as the knife cut it, inked as the street's engines are, stood on its band
+## and held a little off the stones so it bobs.
+func _cut(ring: Node3D) -> void:
+	if _mesh == null:
+		var k := Knife.new()
+		Meshes.signet(k)
+		k.prepare()
+		var figures := CutFigures.new()
+		_mesh = k.commit([figures.ink(Color.WHITE, CutFigures.BONE, RIM), figures.ink(Color.WHITE, CutFigures.INK, RIM * 0.5), figures.flat(Color.WHITE)])
+		figures.free()
+	var m := MeshInstance3D.new()
+	m.mesh = _mesh
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	m.basis = Basis(Vector3.RIGHT, LEAN)
+	m.position = Vector3(0.0, LIFT, 0.0)
+	ring.add_child(m)
 
 
 func _process(delta: float) -> void:
@@ -104,7 +105,7 @@ func _process(delta: float) -> void:
 			lying.remove_at(i)
 			continue
 		if ring.get_child_count() > 0 and not UiKit.reduce_motion():
-			(ring.get_child(0) as Node3D).position.y = 0.42 + BOB * sin(_t * 3.0)
+			(ring.get_child(0) as Node3D).position.y = LIFT + BOB * sin(_t * 3.0)
 		var off := lead.global_position - ring.global_position
 		off.y = 0.0
 		if off.length() < TAKE and not lead.is_dead and not carried and not game.picker.visible:

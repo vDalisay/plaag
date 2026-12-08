@@ -1,13 +1,14 @@
 extends Node
 ## Dev: --church-stage=<row>+<row>... prints the Church's drawings beside what the
 ## user loves (the Reaper, a Hellmouth), in the street, at three heights of the
-## view. A row: people, escort, inq, reliquary, bell, angel, angel2, light.
+## view. A row: people, escort, inq, reliquary, bell, angel, angel2, light, forsworn.
 
 const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
 const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
+const Forsworn := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
 const INK := Color("191512")
 const BONE := Color("f4e6c3")
 ## key, x, z, turn in degrees, size
@@ -21,6 +22,9 @@ const ROWS := {
 	"angel": [["great", -9.0, 6.0, 0, 1.75]],
 	"angel2": [["great", -9.0, 6.0, 0, 1.75]],
 	"maw": [["maw", -6.0, 2.0, 0, 1.0], ["inq_stand", 0.0, 1.0, 0, 2.35], ["great", 4.0, 2.0, 0, 1.75], ["shrine0", 8.5, 2.0, 30, 1.72, 1.98]],
+	# The Forsworn (his sword dragged, his seals on) facing the page and turned away
+	# as far as he is shown, the Cherub beside him, a great rat for scale.
+	"forsworn": [["forsworn_stand0", -8.5, 2.0, 0, 1.0], ["forsworn_walk0", -0.5, 2.0, 65, 1.0], ["cherub_stand0", 8.0, 2.0, 0, 1.35], ["great", 3.6, 7.0, 0, 1.75]],
 }
 const VIEWS := [13.0, 34.0, 55.0, 70.0]
 var game: Node
@@ -101,6 +105,9 @@ func _process(delta: float) -> void:
 		cast.pool("maw", Maws.maw(cast, 0.7), 2)
 		_street = _find()
 		game._rat.position = _street + Vector3(0, 0, 9.5)
+		# --signet-drop: the King's signet lies in the street too, as an Elite drops it.
+		if "--signet-drop" in OS.get_cmdline_user_args() and game.get("signet") != null:
+			game.signet.drop(_street + Vector3(-2.6, 0.0, 6.6))
 	_t += delta
 	# The view's middle, as far down the page as the lead will let it be.
 	game._rat.position = _street + (Vector3(0, 0, 5.0) if _view == 0 else Vector3(0, 0, 9.0))
@@ -158,6 +165,19 @@ func _place(church: Node, cam: Camera3D) -> void:
 			cast.place("bell", xf * Transform3D(Basis(Vector3.RIGHT, 0.2 if r[1] < 0.0 else -0.5), Works.BELL_AT))
 			cast.place("ring1", xf * Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, 1.3, -1.9)))
 			continue
+		if (r[0] as String).begins_with("forsworn_"):
+			# As his fight draws him (forsworn_sealed.gd): the blade dragged out behind his
+			# sword side, the three seals on his plate.
+			var pose := (r[0] as String).trim_prefix("forsworn_")
+			var yaw := deg_to_rad(r[3])
+			var body := Encounter.stand(at, yaw, r[4], lean)
+			cast.place(r[0], body)
+			var hand := body * Forsworn.hand(pose)
+			var tip := Vector3(hand.x, 0.0, hand.z) - Vector3(sin(yaw), 0.0, cos(yaw)) * 4.6 - Vector3(cos(yaw), 0.0, -sin(yaw)) * 3.0 + Vector3.UP * 0.1
+			cast.place("forsworn_sword", Forsworn.sword_xf(hand, tip))
+			for k in 3:
+				cast.place("forsworn_seal", body * Forsworn.seal_xf(pose, k))
+			continue
 		cast.place(r[0], Encounter.stand(at, deg_to_rad(r[3]), r[4], 0.0 if r[0] == "maw" else lean))
 	cast.finish()
 	church.seraph.start()
@@ -194,10 +214,10 @@ func _plates() -> void:
 		print_of.convert(Image.FORMAT_RGBA8)
 		ground.blend_rect(print_of, Rect2i(Vector2i.ZERO, print_of.get_size()), Vector2i.ZERO)
 		ground.save_png(OS.get_environment("PLAAG_TEST_ROOT").path_join("plate_%s.png" % key))
-	var sheet := Image.create_empty(1200, 420, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create_empty(1900, 420, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color("b9a98a"))
 	var x := 10
-	for key in ["reliquary", "inquisitor", "bell_roch", "archangel", "executioner"]:
+	for key in ["reliquary", "inquisitor", "bell_roch", "archangel", "executioner", "forsworn", "hanged_tree", "signet"]:
 		for px: float in [1.0, 4.5]:
 			var stamp: Image = Woodcut.raster(Woodcut.STAMPS[key][0], Woodcut.STAMPS[key][1], px).get_image()
 			stamp.convert(Image.FORMAT_RGBA8)

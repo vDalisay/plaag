@@ -36,6 +36,7 @@ const EMBLEMS := {
 	"table": [["corpse", 50, 72, 0.96], ["rat_head", 42, 38, 0.7], ["crown", 46, 8, 0.3, -10]],
 	"retch": [["rat_head", 29, 32, 0.61], ["pup", 56, 60, 0.4, 42], ["bone", 82, 80, 0.34]],
 	"bell": [["bell", 50, 49, 0.84]],
+	"champions_sword": [["greatsword", 50, 50, 1.0]],
 	"bile": [["cloud", 50, 28, 0.8], ["drop", 50, 73, 0.44], ["drop", 27, 68, 0.22], ["drop", 73, 71, 0.27]],
 	"birth": [["pup", 50, 30, 0.7], ["pup", 30, 70, 0.54], ["pup", 70, 72, 0.54, 0, true]],
 	"breaker": [["cross", 50, 50, 0.9], ["claw_marks", 50, 42, 0.62, 14]],
@@ -149,6 +150,7 @@ const BY_ARCHETYPE := {
 ## The line under a title: what it does, no numbers.
 const SHORT := {
 	"cannibal": "Eat your own and grow.",
+	"champions_sword": "Surge drags a burning cut.",
 	"pounce": "Land teeth first.",
 	"belly": "Every meal mends you.",
 	"haunch": "Sweep the Crowd aside.",
