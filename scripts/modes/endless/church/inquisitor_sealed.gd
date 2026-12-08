@@ -4,8 +4,8 @@ extends "res://scripts/modes/endless/church/sealed_fight.gd"
 ## stakes in the enemy ink, round his pyre at the middle of the seal.
 ##   Ward I, the Crosses: crosses burn across the seal, their arms out to the stakes,
 ##     and he throws his chain at the Lead Rat and hauls it to his pyre. Outrun the
-##     chain or bite through its links and he goes down on his knees; twice, and he
-##     stands exhausted to be bitten until Ward I empties.
+##     chain or bite through its links and he goes down on his knees; three times,
+##     and he stands exhausted to be bitten until Ward I empties.
 ##   Lull (~10 s): the condemned break from the stakes and flee across the ring.
 ##   Ward II, the Pits: fire runs along the trenches across the square (the Pits'
 ##     own, or two or three he lays himself, marked in the enemy ink), and he throws
@@ -38,7 +38,7 @@ const PYRE_STAKE := 1.25
 ## The chain (per Ward).
 const CHAIN_WARN := [1.45, 1.3, 1.0]
 const CHAIN_FIRST := [4.2, 3.0, 3.4]
-const CHAIN_GAP := [5.0, 5.5, 3.6]
+const CHAIN_GAP := [5.5, 6.0, 4.2]
 const DRAG := [4.1, 4.4, 4.8]     # metres a second, hand over hand
 const STRETCH := [4.2, 4.6, 5.0]  # metres past its length before it breaks
 const GRIP := 0.75                # one pull and a new grip
@@ -46,7 +46,7 @@ const PULL := 0.56
 const HELD_AT_LEAST := 0.6
 const HAUL_MOST := 9.0
 const LINKS := 3
-const LINK_CAP := 44.0
+const LINK_CAP := 28.0
 const LINK_CLEANSE := 4.0
 const LANE_HALF := 0.8
 const KNOT_R := 2.6
@@ -60,8 +60,8 @@ const KNEEL_SHORT := 1.1
 const REEL_TIME := 1.4
 
 ## Ward I: the Crosses.
-const WARD1_CHAINS := 2
-const WARD1_SHARE := 9.0          # % of the bar per chain broken; the rest of layer 1 exhausted
+const WARD1_CHAINS := 3
+const WARD1_SHARE := 7.0          # % of the bar per chain broken; the rest of layer 1 exhausted
 const CROSS_EVERY := 4.6
 const CROSS_WARN := 1.9
 const CROSS_BURN := 1.1
@@ -165,6 +165,8 @@ var _pyre_on := false
 var _burnt := false
 var _strides := 0.0
 var _hit := 0.0
+var _trace := "--church-trace" in OS.get_cmdline_user_args()
+var _trace_t := 0.0
 
 
 func begin() -> void:
@@ -290,6 +292,18 @@ func step(delta: float) -> void:
 	heart.global_position = position
 	_mark_pyre()
 	_flames(delta)
+	_trace_t -= delta
+	if _trace and _trace_t <= 0.0:
+		_trace_t = 2.0
+		var near := 0
+		if colony.sim != null:
+			for p: Vector3 in colony.sim.rat_positions(false):
+				if _flat(p).distance_to(position) < 4.0:
+					near += 1
+		print("INQ_TRACE t=%.1f ward=%d state=%d act=%s progress=%d bar=%.1f open=%s shrug=%s boss=(%.1f,%.1f) lead=(%.1f,%.1f) d=%.1f ring=%.1f colony=%d near=%d chains=%d blows=%d dodging=%s blocked=%s" % [
+			_now(), ward, state, act, progress, heart.infection.value, str(raid_open()), str(shrug.active), position.x, position.z,
+			lead.global_position.x, lead.global_position.z, _flat(lead.global_position).distance_to(position), ring_r,
+			colony_size(), near, chains.size(), blows.size(), str(dodging), str(colony.nav.is_blocked_xy(position.x, position.z))])
 
 
 func _walk(delta: float) -> void:
@@ -1228,7 +1242,10 @@ func _on_blow_strike(b: Blow) -> void:
 		"cross":
 			for p: Light.Patch in b.patches:
 				p.burn()
-			colony.knockback_rats_in_circle(b.at, 3.0, 7.0, false, 0.0)
+			# The staff's foot throws back what stands on it; never a chained Lead Rat
+			# (a push would snap the chain for nothing).
+			if _hooked_count() == 0:
+				colony.knockback_rats_in_circle(b.at, 2.4, 4.0, false, 0.0)
 			for k in 4:
 				church.bits.spear(b.at + Vector3(0.0, 0.4, 0.0), b.angle + PI * 0.5 * float(k), 7.0, 0.34)
 			act = "strike"
@@ -1393,7 +1410,56 @@ func _flames(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ dev bot hooks
+## His fire keeps to its trenches and his lattice shows its gaps, so a blow
+## elsewhere in the seal is no reason to stand still: when nothing reaches the way
+## to the goal, the bot walks there; otherwise it dodges as the base bot does.
+func bait() -> Vector3:
+	if naive or blows.is_empty():
+		return super.bait()
+	var here := _flat(lead.global_position)
+	var goal := _bait_goal(here)
+	if not goal.is_finite():
+		return super.bait()
+	goal = _flat(goal)
+	var steps := clampi(ceili(here.distance_to(goal) / 1.5), 1, 16)
+	for k in steps + 1:
+		if _threatened(here.lerp(goal, float(k) / float(steps))):
+			return super.bait()
+	dodging = false
+	_refuge = Vector3.INF
+	return goal
+
+
+## The bot walks in straight lines; round a wall or a well in the square it takes
+## the nearest point from which both legs are clear.
 func _bait_goal(here: Vector3) -> Vector3:
+	var goal := _bait_target(here)
+	if not goal.is_finite() or _clear_way(here, goal):
+		return goal
+	var best := goal
+	var best_cost := INF
+	for r: float in [2.5, 4.5, 7.0]:
+		for k in 12:
+			var p := goal + _dir(TAU * float(k) / 12.0) * r
+			if not _inside_ring(p, 1.5) or not _clear_way(here, p):
+				continue
+			var cost := here.distance_to(p) + p.distance_to(goal) * (1.0 if _clear_way(p, goal) else 3.0)
+			if cost < best_cost:
+				best_cost = cost
+				best = p
+	return best
+
+
+func _clear_way(a: Vector3, b: Vector3) -> bool:
+	var steps := clampi(ceili(_flat(a).distance_to(_flat(b)) / 0.75), 1, 40)
+	for k in range(1, steps + 1):
+		var p := a.lerp(b, float(k) / float(steps))
+		if colony.nav.is_blocked_xy(p.x, p.z):
+			return false
+	return true
+
+
+func _bait_target(here: Vector3) -> Vector3:
 	match state:
 		ENTER, DIE:
 			return Vector3.INF
@@ -1429,7 +1495,7 @@ func _escape_goal(c: Chain, here: Vector3) -> Vector3:
 	var away := _flat(here - hand)
 	away = away.normalized() if away.length() > 0.1 else _dir(dice.randf() * TAU)
 	var room := _to_ring_edge(here, away, ring_r - 2.2)
-	if room > 3.5:
+	if room > 3.5 and _clear_way(here, here + away * 4.0):
 		return here + away * minf(room, 8.0)
 	var link := _nearest_link(c, here)
 	return link if link.is_finite() else here + away * room
