@@ -12,7 +12,7 @@ extends RefCounted
 ##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster; step 1)
 ##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
 ##                    Bone-Burner; step 2)
-##   The Countryside (bell_end standing in for the Cherub; the Field-Burner, the
+##   The Countryside (cherub_end, the Cherub; the Field-Burner, the
 ##                    Mother of Cats and the Rat-Knotter; step 3)
 ##   The Abbey       (archangel; no Exterminators, the Church hunts; step 4)
 ##
@@ -116,8 +116,8 @@ const ROAD: Array[Dictionary] = [
 		# The Countryside's own Exterminators (field_burner.gd, mother_of_cats.gd, rat_knotter.gd).
 		"exterminators": ["field_burner", "mother_of_cats", "rat_knotter"],
 		# Stand-in: the Cherub replaces this when built.
-		"end_boss": "bell_end",
-		"end_boss_title": "The Bell of Saint Roch",
+		"end_boss": "cherub_end",
+		"end_boss_title": "The Cherub",
 		"step": 3,
 		"next": "",                 # the Abbey, once built
 	},

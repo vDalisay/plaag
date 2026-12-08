@@ -15,6 +15,7 @@ const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
 const ReliquarySealed := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
 const BellSealed := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const InquisitorSealed := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
+const CherubSealed := preload("res://scripts/modes/endless/church/cherub_sealed.gd")
 
 
 static func exercise(flow: Node, town: Node) -> void:
@@ -29,9 +30,9 @@ static func exercise(flow: Node, town: Node) -> void:
 		and Areas.is_last("countryside") and Areas.is_last("abbey"),
 		"Areas: the town walks on to the Harbour, the Harbour to the Pits, and the Pits still offer only End here")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
-		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "bell_end"
+		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "cherub_end"
 		and Areas.end_boss_of("abbey") == "archangel",
-		"Areas: end bosses match town=reliquary_end, harbour=bell_end, pits=inquisitor_end, countryside=bell_end, abbey=archangel")
+		"Areas: end bosses match town=reliquary_end, harbour=bell_end, pits=inquisitor_end, countryside=cherub_end, abbey=archangel")
 	flow.check(Areas.from_args(PackedStringArray(["--area=pits"])) == "pits"
 		and Areas.step_of("pits") == 2 and Areas.name_of("pits") == "The Plague Pits"
 		and str(Areas.of("pits").get("townsfolk", "")) == "pits",
@@ -550,7 +551,7 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 		"Field streets: a Square ahead of the green opens on the green (at %.1f, %.1f; street %s; blocked=%s; hedges within 8 m=%d)" % [
 			sq.x, sq.z, str(fields.street_kind_at(sq_top)), str(sq_blocked), hedge_near])
 
-	# The Countryside's end boss: the Bell lands on its Square and seals on open
+	# The Countryside's end boss: the Cherub lands on its Square and seals on open
 	# ground, the Lead Rat back on the green's row heading for it.
 	lead.global_position = Vector3(stand.x, lead.global_position.y, stand.y)
 	lead.velocity = Vector3.ZERO
@@ -559,39 +560,39 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 		await flow.get_tree().physics_frame
 	await _settle_streets(flow, fields)
 	fields._colony.set("heading", Vector3.RIGHT)
-	await _bring_end_boss(flow, fields, "bell_end")
-	var bell: Node3D = fields.church.active.get("bell_end") as Node3D
-	flow.check(bell != null and not fields.church.active.has("archangel"),
-		"Field streets: the Countryside's end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(fields.church.active.keys()))
-	if bell == null:
+	await _bring_end_boss(flow, fields, "cherub_end")
+	var cherub: Node3D = fields.church.active.get("cherub_end") as Node3D
+	flow.check(cherub != null and not fields.church.active.has("archangel"),
+		"Field streets: the Countryside's end boss at 15:00 is the sealed Cherub (active=%s)" % str(fields.church.active.keys()))
+	if cherub == null:
 		return
 	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	while is_instance_valid(cherub) and not bool(cherub.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
 		_clear_interrupts(fields)
 		await flow.get_tree().physics_frame
-	if not is_instance_valid(bell):
-		flow.check(false, "Field streets: the Bell's seal finds its Square (the Bell is gone)")
+	if not is_instance_valid(cherub):
+		flow.check(false, "Field streets: the Cherub's seal finds its Square (the Cherub is gone)")
 		return
 	nav = fields._colony.nav
-	var ring_at: Vector3 = bell.get("ring_at")
-	var ring_r: float = float(bell.get("ring_r"))
-	var ring: Array = bell.get("ring_kit") as Array
-	var square: Vector3 = bell.get("square")
+	var ring_at: Vector3 = cherub.get("ring_at")
+	var ring_r: float = float(cherub.get("ring_r"))
+	var ring: Array = cherub.get("ring_kit") as Array
+	var square: Vector3 = cherub.get("square")
 	var in_hedge := 0
 	for link: Variant in ring:
 		var at: Vector3 = (link as Array)[0]
 		if nav.bounds.has_point(Vector2(at.x, at.z)) and nav.is_blocked_xy(at.x, at.z):
 			in_hedge += 1
-	var bell_top := Vector2i(roundi((square.x - 14.0) / 28.0), roundi((square.z - 14.0) / 28.0))
-	flow.check(bool(bell.get("sealed")) and not nav.is_blocked_xy(ring_at.x, ring_at.z) and str(fields.street_kind_at(bell_top)) == "green",
-		"Field streets: the Bell's seal closes on the green (square %.1f, %.1f on %s; ring at %.1f, %.1f)" % [
-			square.x, square.z, str(fields.street_kind_at(bell_top)), ring_at.x, ring_at.z])
-	flow.check(ring.size() * 3 >= BellSealed.RING_PENITENTS and in_hedge == 0,
-		"Field streets: the Bell's penitents chain its ring on open ground (%d of %d stand, %d in a hedge, r=%.1f)" % [
-			ring.size(), BellSealed.RING_PENITENTS, in_hedge, ring_r])
-	print("FIELD_BELL square=(%.1f, %.1f) street=%s ring=(%.1f, %.1f) r=%.1f penitents=%d/%d in_hedge=%d" % [
-		square.x, square.z, str(fields.street_kind_at(bell_top)), ring_at.x, ring_at.z, ring_r, ring.size(),
-		BellSealed.RING_PENITENTS, in_hedge])
+	var cherub_top := Vector2i(roundi((square.x - 14.0) / 28.0), roundi((square.z - 14.0) / 28.0))
+	flow.check(bool(cherub.get("sealed")) and not nav.is_blocked_xy(ring_at.x, ring_at.z) and str(fields.street_kind_at(cherub_top)) == "green",
+		"Field streets: the Cherub's seal closes on the green (square %.1f, %.1f on %s; ring at %.1f, %.1f)" % [
+			square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z])
+	flow.check(ring.size() * 3 >= CherubSealed.RING_FLAMES and in_hedge == 0,
+		"Field streets: the Cherub's ring of flame stands on open ground (%d of %d stand, %d in a hedge, r=%.1f)" % [
+			ring.size(), CherubSealed.RING_FLAMES, in_hedge, ring_r])
+	print("FIELD_CHERUB square=(%.1f, %.1f) street=%s ring=(%.1f, %.1f) r=%.1f flames=%d/%d in_hedge=%d" % [
+		square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z, ring_r, ring.size(),
+		CherubSealed.RING_FLAMES, in_hedge])
 
 
 ## The Gravedigger Captain beside a pit, the Lead Rat on the nearest plank: a

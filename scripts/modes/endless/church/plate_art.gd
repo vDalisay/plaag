@@ -19,6 +19,7 @@ static func list() -> Dictionary:
 		"reliquary": Emblems.image(Emblems.svg(SMALL, _reliquary()), 4.2),
 		"inquisitor": Emblems.image(Emblems.svg(SMALL, _inquisitor()), 4.2),
 		"bell": Emblems.image(Emblems.svg(SMALL, _bell()), 4.2),
+		"cherub": Emblems.image(Emblems.svg(SMALL, _cherub()), 4.2),
 		"angel0": Emblems.image(Emblems.svg(WHOLE, _angel(0)), 6.0),
 		"angel1": Emblems.image(Emblems.svg(WHOLE, _angel(1)), 6.0),
 		"angel2": Emblems.image(Emblems.svg(WHOLE, _angel(2)), 6.0),
@@ -208,6 +209,169 @@ static func _bell() -> String:
 		out += _p("M-40 44C-40 22 -34 8 -22 2C-28 -16 -16 -32 -2 -28C8 -24 10 -10 4 2C14 8 24 22 26 44Z", INK, BONE, 3.4)
 		out += _cut(Vector2(-30, 42), Vector2(-20, 8), 7.0, BONE, 2.0) + _cut(Vector2(-10, 42), Vector2(-8, 14), 3.4) + _cut(Vector2(14, 42), Vector2(4, 16), 4.0) + _cut(Vector2(-21, -2), Vector2(-4, -26), 5.4, BONE, 5.0)
 		out += _cut(Vector2(-12, -8), Vector2(-4, -5), 4.4, foe) + _cut(Vector2(6, -9), Vector2(0, -5), 4.0, foe) + "</g>"
+	return out
+
+
+# ------------------------------------------------------------------ the Countryside's
+## The Cherub at the gate: four faces on one neck, each to its own quarter (the Man
+## to us, the Lion and the Ox to either side, the Eagle over them), two wings raised
+## and two drawn down over its body, and in its hand the sword that turns every way,
+## alight; the ring of its fire along the foot.
+static func _cherub() -> String:
+	var c := Vector2(120, 104)
+	var out := _glory(c, 60, 232, 26, 21, PI * 0.96, TAU + PI * 0.04)
+	# The sword's turning: its fire run round the whole of it.
+	for a: Array in [[-2.7, -1.9, 104.0, 3.2], [-1.5, -0.6, 110.0, 2.4], [-0.3, 0.5, 100.0, 3.0], [2.4, 3.2, 96.0, 2.0]]:
+		var from: Vector2 = c + Vector2.from_angle(a[0]) * float(a[2])
+		var to: Vector2 = c + Vector2.from_angle(a[1]) * float(a[2])
+		out += _cut(from, to, a[3], foe, (to - from).length() * 0.16)
+	for side: float in [-1.0, 1.0]:
+		out += _cherub_wing_up(side)
+	for side: float in [-1.0, 1.0]:
+		out += _cherub_wing_down(side)
+	# The neck they all come out of.
+	out += _p("M104 116C104 130 100 146 96 156L144 156C140 146 136 130 136 116Z", INK, BONE, 2.6)
+	out += _cut(Vector2(110, 152), Vector2(112, 124), 2.4, BONE) + _cut(Vector2(130, 150), Vector2(128, 126), 1.6, BONE)
+	out += _cherub_eagle(Vector2(120, 54))
+	out += _cherub_lion(Vector2(80, 104))
+	out += _cherub_ox(Vector2(160, 102))
+	out += _cherub_man(Vector2(120, 104))
+	out += _cherub_sword(Vector2(178, 190), Vector2(228, 66))
+	# The ring of its fire, along the foot.
+	for k in 14:
+		var x := -6.0 + k * 18.6 + 4.0 * _roll(k, 23)
+		var tall := 20.0 + 14.0 * _roll(k, 29)
+		var sway := (_roll(k, 31) - 0.5) * 10.0
+		out += _poly([Vector2(x - 9, 262), Vector2(x - 5, 250), Vector2(x - 7 + sway * 0.5, 242), Vector2(x + sway, 262 - tall), Vector2(x + 3 + sway * 0.4, 246), Vector2(x + 2, 252), Vector2(x + 9, 262)], foe, INK, 1.8)
+		out += _cut(Vector2(x - 2, 260), Vector2(x + sway * 0.7, 262 - tall * 0.7), 1.2, INK)
+	return out
+
+
+static func _cherub_wing_up(s: float) -> String:
+	var root := Vector2(120 + s * 12, 124)
+	var tip := Vector2(120 + s * 116, 8)
+	var back := Vector2(120 + s * 30, 160)
+	var pts: Array = [root, Vector2(120 + s * 20, 76), Vector2(120 + s * 52, 34), tip]
+	for k in range(1, 8):
+		var t := float(k) / 8.0
+		pts.append(tip.lerp(back, t - 0.5 / 8.0) + Vector2(s * (4.0 + 2.0 * _roll(k, 41)), 15.0 + 6.0 * _roll(k, 43)))
+		pts.append(tip.lerp(back, t))
+	var out := _poly(pts, INK, BONE, 2.6)
+	# The quills, cut from the arm of the wing out to each feather's point.
+	for k in range(1, 8):
+		var t := float(k) / 8.0
+		var on_arm := Vector2(120 + s * 20, 80).lerp(tip, 1.0 - t * 0.86)
+		var point: Vector2 = tip.lerp(back, t - 0.5 / 8.0) + Vector2(s * 4.0, 12.0)
+		out += _cut(on_arm, point, 1.4 + 0.8 * _roll(k, 47), BONE, s * 3.0)
+	out += _cut(Vector2(120 + s * 22, 80), Vector2(120 + s * 98, 20), 2.6, BONE, -s * 6.0)
+	return out
+
+
+static func _cherub_wing_down(s: float) -> String:
+	var pts: Array = [Vector2(120 + s * 6, 136), Vector2(120 + s * 42, 140), Vector2(120 + s * 74, 168), Vector2(120 + s * 86, 212), Vector2(120 + s * 76, 250)]
+	for k in range(1, 6):
+		var x := 120 + s * (76.0 - 14.0 * k)
+		pts.append(Vector2(x + s * 6.0, 258.0 - 4.0 * _roll(k, 53)))
+		pts.append(Vector2(x, 244.0 + 2.0 * _roll(k, 59)))
+	pts.append(Vector2(120 + s * 4, 250))
+	var out := _poly(pts, INK, BONE, 2.6)
+	for k in 5:
+		var x := 120 + s * (12.0 + 14.0 * k)
+		out += _cut(Vector2(x + s * 4.0, 148 + k * 4.0), Vector2(x + s * 4.0, 246), 1.2 + 0.9 * _roll(k, 61), BONE, s * 2.0)
+	return out
+
+
+## The Eagle over them, looking up and away, its beak hooked.
+static func _cherub_eagle(at: Vector2) -> String:
+	var out := '<g transform="translate(%.1f %.1f)">' % [at.x, at.y]
+	out += _p("M-18 18C-22 0 -14 -16 2 -18C14 -18 22 -10 24 0L34 4C42 8 42 18 36 22L26 18C22 24 12 28 2 28C-8 28 -16 24 -18 18Z", INK, BONE, 2.4)
+	out += _p("M22 -2C32 -4 42 2 42 12C42 20 36 22 32 20C34 14 30 8 22 8Z", BONE, INK, 2.0)
+	out += _cut(Vector2(24, 8), Vector2(38, 14), 1.2, INK)
+	out += '<circle cx="10" cy="0" r="4.6" fill="%s"/><circle cx="11" cy="0" r="2.0" fill="%s"/>' % [BONE, INK]
+	out += _cut(Vector2(2, -6), Vector2(18, -6), 1.6, BONE, -2.0)
+	for f: Array in [[-14, 2, -4, 20, 2.4], [-8, -8, 2, 14, 2.0], [-16, 14, -6, 26, 1.6], [0, 12, 10, 24, 1.4]]:
+		out += _cut(Vector2(f[0], f[1]), Vector2(f[2], f[3]), f[4], BONE)
+	return out + "</g>"
+
+
+## The Lion to the left, side on, its mane a black blaze.
+static func _cherub_lion(at: Vector2) -> String:
+	var out := '<g transform="translate(%.1f %.1f) scale(1.14)">' % [at.x, at.y]
+	var mane: Array = []
+	for k in 18:
+		var a := TAU * float(k) / 18.0
+		mane.append(Vector2.from_angle(a) * ((28.0 + 6.0 * _roll(k, 67)) if k % 2 == 0 else 19.0))
+	out += _poly(mane, INK, BONE, 2.0)
+	for k in 9:
+		var a := TAU * (float(k) + 0.5) / 9.0
+		out += _cut(Vector2.from_angle(a) * 12.0, Vector2.from_angle(a) * 25.0, 1.6, BONE)
+	# Its face, side on to the left: a broad brow, a long muzzle, the jaw open.
+	out += _p("M12 -16C0 -20 -14 -16 -22 -8C-28 -4 -32 0 -32 6C-32 10 -28 12 -24 12L-26 18C-20 24 -10 24 -4 20C4 16 12 8 12 -4Z", BONE, INK, 2.2)
+	out += _p("M-33 0C-35 2 -35 8 -32 10L-26 8L-26 1Z", INK)
+	out += _poly([Vector2(-30, 13), Vector2(-10, 14), Vector2(-24, 18)], INK)
+	out += _wedge(Vector2(-26, 13), Vector2(-25, 17), 2.4, BONE) + _wedge(Vector2(-18, 14), Vector2(-17, 17), 2.0, BONE)
+	out += _p("M-14 -9C-9 -12 -4 -10 -2 -5C-7 -4 -11 -5 -14 -9Z", INK) + '<circle cx="-7" cy="-7" r="1.1" fill="%s"/>' % BONE
+	out += _cut(Vector2(-18, -13), Vector2(-1, -12), 1.6, INK, -2.0)
+	out += _cut(Vector2(-26, 2), Vector2(-12, 6), 1.0, INK, 1.0) + _cut(Vector2(-4, -2), Vector2(4, 10), 1.4, INK)
+	return out + "</g>"
+
+
+## The Ox to the right, side on, horned.
+static func _cherub_ox(at: Vector2) -> String:
+	var out := '<g transform="translate(%.1f %.1f) scale(1.08)">' % [at.x, at.y]
+	# Its horns: long, out and up, the far one behind.
+	out += _p("M6 -14C14 -24 26 -30 40 -30C46 -32 48 -40 46 -48C52 -40 52 -28 42 -22C30 -18 20 -14 14 -8Z", BONE, INK, 2.2)
+	out += _p("M-6 -12C-14 -22 -26 -26 -34 -26C-40 -28 -42 -36 -40 -42C-46 -36 -46 -24 -36 -18C-26 -14 -16 -10 -10 -4Z", BONE, INK, 2.2)
+	out += _cut(Vector2(12, -14), Vector2(40, -26), 1.2, INK, -2.0)
+	# An ear out behind; the head long, square at the muzzle, going down to the right.
+	out += _p("M-10 -6C-20 -12 -30 -10 -34 -4C-28 0 -18 2 -10 0Z", BONE, INK, 1.8)
+	out += _p("M-12 -10C-6 -18 6 -20 16 -16C24 -12 30 -2 34 8C38 18 38 28 32 32C26 36 16 34 12 28L2 20C-8 14 -14 4 -12 -10Z", INK, BONE, 2.4)
+	out += _p("M22 16C30 14 38 20 37 28C36 34 28 35 22 31Z", BONE)
+	out += '<circle cx="27" cy="25" r="2.0" fill="%s"/><circle cx="33" cy="24" r="1.6" fill="%s"/>' % [INK, INK]
+	out += _cut(Vector2(24, 32), Vector2(34, 32), 1.0, INK)
+	out += '<circle cx="8" cy="-4" r="3.8" fill="%s"/><circle cx="9" cy="-4" r="1.7" fill="%s"/>' % [BONE, INK]
+	out += _cut(Vector2(2, -9), Vector2(14, -9), 1.4, BONE, -1.6)
+	for f: Array in [[-6, -12, 4, -14, 1.4], [-4, 6, 16, 18, 2.0], [0, 0, 8, 8, 1.2], [14, 6, 20, 14, 1.2]]:
+		out += _cut(Vector2(f[0], f[1]), Vector2(f[2], f[3]), f[4], BONE)
+	return out + "</g>"
+
+
+## The Man, to us: grave, his hair black, his eyes open.
+static func _cherub_man(at: Vector2) -> String:
+	var out := '<g transform="translate(%.1f %.1f)">' % [at.x, at.y]
+	out += _p("M0 -22C12 -22 20 -12 20 2C20 18 12 30 0 32C-12 30 -20 18 -20 2C-20 -12 -12 -22 0 -22Z", BONE, INK, 2.6)
+	out += _p("M-22 0C-24 -20 -12 -30 0 -30C12 -30 24 -20 22 0C18 -12 10 -16 0 -16C-10 -16 -18 -12 -22 0Z", INK, BONE, 1.4)
+	for side: float in [-1.0, 1.0]:
+		var e := Vector2(side * 8.0, 0.0)
+		out += _cut(Vector2(side * 2.0, -6), Vector2(side * 15.0, -6), 1.6, INK, 2.0 * -side)
+		out += _p("M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1fZ" % [e.x - 6, e.y, e.x, e.y - 4.2, e.x + 6, e.y, e.x, e.y + 3.0, e.x - 6, e.y], INK)
+		out += '<circle cx="%.1f" cy="%.1f" r="1.3" fill="%s"/>' % [e.x, e.y - 0.4, BONE]
+	out += _cut(Vector2(1.4, 0), Vector2(2.0, 12), 1.2, INK, 0.8)
+	out += _cut(Vector2(-6, 20), Vector2(6, 20), 1.5, INK, 1.2)
+	out += _cut(Vector2(14, 6), Vector2(10, 24), 1.2, INK)
+	return out + "</g>"
+
+
+## The sword, raised: a bone blade with the enemy's fire off both edges, in a black fist.
+static func _cherub_sword(hilt: Vector2, tip: Vector2) -> String:
+	var along := (tip - hilt).normalized()
+	var side := along.orthogonal()
+	var out := ""
+	for k in 9:
+		var t := (float(k) + 0.4) / 9.0
+		var p := hilt.lerp(tip, t * 0.96)
+		for s: float in [-1.0, 1.0]:
+			var reach := 9.0 + 9.0 * _roll(k * 2 + int(s > 0.0), 71)
+			out += _wedge(p + side * s * 3.0, p + side * s * reach + along * (8.0 + 4.0 * _roll(k, 73)), 6.0, foe)
+	out += _poly([hilt - side * 4.6, hilt + side * 4.6, tip + side * 1.0 - along * 6.0, tip, tip - side * 1.0 - along * 6.0], BONE, INK, 2.2)
+	out += _cut(hilt + along * 6.0, tip - along * 14.0, 1.2, INK)
+	out += _poly([hilt - side * 14 + along * 2, hilt + side * 14 + along * 2, hilt + side * 14 - along * 4, hilt - side * 14 - along * 4], INK, BONE, 1.8)
+	out += _poly([hilt - side * 3.4 - along * 4, hilt + side * 3.4 - along * 4, hilt + side * 3.4 - along * 20, hilt - side * 3.4 - along * 20], INK, BONE, 1.4)
+	# The fist round the grip.
+	var fist := hilt - along * 12.0
+	out += _p("M%.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1fC%.1f %.1f %.1f %.1f %.1f %.1fZ" % [fist.x - 10, fist.y - 4, fist.x - 10, fist.y - 14, fist.x + 10, fist.y - 14, fist.x + 10, fist.y - 2, fist.x + 10, fist.y + 10, fist.x - 10, fist.y + 10, fist.x - 10, fist.y - 4], INK, BONE, 2.0)
+	for k in 3:
+		out += _cut(fist + Vector2(-7, -6 + k * 5.0), fist + Vector2(4, -7 + k * 5.0), 1.4, BONE)
 	return out
 
 
