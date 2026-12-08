@@ -1252,10 +1252,17 @@ func check_inquisitor_end() -> void:
 	_inquisitor_put_lead(boss.ring_at + _inquisitor_away(boss) * (boss.ring_r * 0.75))
 	var chain: InquisitorSealedScript.Chain = await _inquisitor_hooked(boss, true, 15.0)
 	var d0: float = boss._ring_dist(lead.global_position) if is_instance_valid(boss) else 0.0
-	await _inquisitor_wait(0.6)
-	var d1: float = boss._ring_dist(lead.global_position) if is_instance_valid(boss) else d0
-	check(chain != null and chain.links.size() == InquisitorSealedScript.LINKS and chain.broke == "" and d1 < d0 - 0.8,
-		"Inquisitor end: his chain catches the Lead Rat and drags it to his pyre (%.1f->%.1f m)" % [d0, d1])
+	# Two grips' hauls (hand over hand, with a pause to take a new grip between):
+	# the nearest the Lead Rat comes to his pyre while the chain holds.
+	var d1: float = d0
+	var held_for := 0.0
+	while held_for < InquisitorSealedScript.GRIP * 2.0 and chain != null and not chain.over and chain.broke == "" and is_instance_valid(boss):
+		await _inquisitor_wait(0.05)
+		held_for += 0.05
+		d1 = minf(d1, boss._ring_dist(lead.global_position))
+	check(chain != null and chain.links.size() == InquisitorSealedScript.LINKS and d1 < d0 - 0.8,
+		"Inquisitor end: his chain catches the Lead Rat and drags it to his pyre (%.1f->%.1f m, broke=%s, state=%d)" % [
+			d0, d1, chain.broke if chain != null else "-", int(boss.state) if is_instance_valid(boss) else -1])
 	# Ward I: biting through a link breaks the chain, and he kneels.
 	if chain == null or chain.over or chain.broke != "":
 		await _inquisitor_quiet(boss)

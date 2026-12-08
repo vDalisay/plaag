@@ -14,6 +14,7 @@ const Areas := preload("res://scripts/modes/endless/areas.gd")
 const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
 const ReliquarySealed := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
 const BellSealed := preload("res://scripts/modes/endless/church/bell_sealed.gd")
+const InquisitorSealed := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
 
 
 static func exercise(flow: Node, town: Node) -> void:
@@ -21,12 +22,12 @@ static func exercise(flow: Node, town: Node) -> void:
 	var road_ids: Array[String] = Areas.ids()
 	var expected_road: Array[String] = ["town", "harbour", "pits", "countryside", "abbey"]
 	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> pits -> countryside -> abbey (%s)" % str(road_ids))
-	# Walk on never skips ahead: the Harbour, the Pits and the Countryside end the road until their next Area is built.
-	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "" and Areas.next_of("pits") == ""
+	# Walk on never skips ahead: the Pits and the Countryside end the road until their next Area is built.
+	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "pits" and Areas.next_of("pits") == ""
 		and Areas.next_of("countryside") == "" and Areas.next_of("abbey") == ""
-		and not Areas.is_last("town") and Areas.is_last("harbour") and Areas.is_last("pits")
+		and not Areas.is_last("town") and not Areas.is_last("harbour") and Areas.is_last("pits")
 		and Areas.is_last("countryside") and Areas.is_last("abbey"),
-		"Areas: the town walks on to the Harbour, and the Harbour still offers only End here")
+		"Areas: the town walks on to the Harbour, the Harbour to the Pits, and the Pits still offer only End here")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
 		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "bell_end"
 		and Areas.end_boss_of("abbey") == "archangel",
@@ -168,13 +169,13 @@ static func exercise(flow: Node, town: Node) -> void:
 		return
 	await _check_bell_square(flow, harbour, bell)
 
-	# 6. Beating Harbour's Bell and choosing End here reaches Results as a win and records furthest Area.
+	# 6. Beating Harbour's Bell offers Walk on too; choosing End here reaches Results as a win and records furthest Area.
 	await _defeat_bell_end(flow, harbour, bell)
 	var h_page: Control = h_church.page as Control
 	var h_end_btn: Button = h_page.choices.get_child(0) as Button
 	var h_walk_btn: Button = h_page.choices.get_child(1) as Button
-	flow.check(bool(h_page.get("won")) and h_end_btn.visible and not h_walk_btn.visible,
-		"Areas: beating the Harbour's Bell offers only End here")
+	flow.check(bool(h_page.get("won")) and h_end_btn.visible and h_walk_btn.visible,
+		"Areas: beating the Harbour's Bell offers End here and Walk on to the Pits")
 	if not bool(h_page.get("won")):
 		return
 	Run.furthest_area = ""
@@ -200,8 +201,8 @@ static func exercise(flow: Node, town: Node) -> void:
 ## the banks between the pits carry the swarm across the pit band; the
 ## Gravedigger Captain may cut a trench across a plank's one end but never the
 ## second that would shut the Lead Rat on it; a Square opened over the Pits lies
-## on open ground and leaves the pits' walls; the Bell lands on it and seals on
-## open ground, no penitent in a pit.
+## on open ground and leaves the pits' walls; the Inquisitor lands on it and seals
+## on open ground, no stake in a pit.
 static func _check_pits_streets(flow: Node, pits: Node) -> void:
 	var lead: Node3D = pits._rat
 	lead.god_mode = true
@@ -328,41 +329,41 @@ static func _check_pits_streets(flow: Node, pits: Node) -> void:
 	flow.check(near >= 1 and kept == near,
 		"Pits streets: a Square leaves the pits by it standing (%d of %d still shut)" % [kept, near])
 
-	# The Pits' end boss: the Bell of Saint Roch lands on its Square and seals on open ground.
-	await _bring_end_boss(flow, pits, "bell_end")
-	var bell: Node3D = pits.church.active.get("bell_end") as Node3D
-	flow.check(bell != null and not pits.church.active.has("archangel"),
-		"Pits streets: the Pits' end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(pits.church.active.keys()))
-	if bell == null:
+	# The Pits' end boss: the Inquisitor lands on its Square and seals it with his stakes on open ground.
+	var end_kind: String = Areas.end_boss_of("pits")
+	await _bring_end_boss(flow, pits, end_kind)
+	var boss: Node3D = pits.church.active.get(end_kind) as Node3D
+	flow.check(end_kind == "inquisitor_end" and boss != null and not pits.church.active.has("archangel"),
+		"Pits streets: the Pits' end boss at 15:00 is the sealed Inquisitor (active=%s)" % str(pits.church.active.keys()))
+	if boss == null:
 		return
 	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
 		_clear_interrupts(pits)
 		await flow.get_tree().physics_frame
-	if not is_instance_valid(bell):
-		flow.check(false, "Pits streets: the Bell's seal finds its Square (the Bell is gone)")
+	if not is_instance_valid(boss):
+		flow.check(false, "Pits streets: the Inquisitor's seal finds its Square (he is gone)")
 		return
-	var ring_at: Vector3 = bell.get("ring_at")
-	var ring_r: float = float(bell.get("ring_r"))
-	var ring: Array = bell.get("ring_kit") as Array
+	var ring_at: Vector3 = boss.get("ring_at")
+	var ring_r: float = float(boss.get("ring_r"))
+	var ring: Array = boss.get("ring_kit") as Array
 	var in_pits := 0
 	for link: Variant in ring:
 		var at: Vector3 = (link as Array)[0]
 		if pits.is_in_pit(at):
 			in_pits += 1
-	var square: Vector3 = bell.get("square")
+	var square: Vector3 = boss.get("square")
 	var ring_edge: Dictionary = pits.pit_edge(ring_at)
-	flow.check(bool(bell.get("sealed")) and not pits.is_in_pit(ring_at) and not pits.is_in_pit(square)
+	flow.check(bool(boss.get("sealed")) and not pits.is_in_pit(ring_at) and not pits.is_in_pit(square)
 			and not pits._colony.nav.is_blocked_xy(ring_at.x, ring_at.z),
-		"Pits streets: the Bell's seal closes on open ground (at %.1f, %.1f; pit %.1f m off)" % [
+		"Pits streets: the Inquisitor's seal closes on open ground (at %.1f, %.1f; pit %.1f m off)" % [
 			ring_at.x, ring_at.z, float(ring_edge.get("distance", -1.0))])
-	flow.check(ring.size() * 3 >= BellSealed.RING_PENITENTS and in_pits == 0,
-		"Pits streets: the Bell's penitents chain its ring on the earth (%d of %d stand, %d in a pit, r=%.1f)" % [
-			ring.size(), BellSealed.RING_PENITENTS, in_pits, ring_r])
-	print("PITS_BELL square=(%.1f, %.1f) ring=(%.1f, %.1f) r=%.1f ring_pit=%.1f penitents=%d/%d in_pits=%d" % [
+	flow.check(ring.size() * 3 >= InquisitorSealed.STAKES and in_pits == 0,
+		"Pits streets: the Inquisitor's stakes ring his seal on the earth (%d of %d stand, %d in a pit, r=%.1f)" % [
+			ring.size(), InquisitorSealed.STAKES, in_pits, ring_r])
+	print("PITS_INQUISITOR square=(%.1f, %.1f) ring=(%.1f, %.1f) r=%.1f ring_pit=%.1f stakes=%d/%d in_pits=%d" % [
 		square.x, square.z, ring_at.x, ring_at.z, ring_r, float(ring_edge.get("distance", -1.0)), ring.size(),
-		BellSealed.RING_PENITENTS, in_pits])
-
+		InquisitorSealed.STAKES, in_pits])
 
 ## The Gravedigger Captain beside a pit, the Lead Rat on the nearest plank: a
 ## trench across the plank's lane end is his to cut; the one across its far end

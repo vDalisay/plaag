@@ -4,15 +4,14 @@ extends RefCounted
 ## The whole road runs the town, the Harbour, the Plague Pits, the Countryside and
 ## the Abbey (step 0 to 4). Walk on never skips ahead (the user, 2026-12-08): an
 ## Area's "next" is the next Area only once that one is built, and until then its
-## end boss offers only End here. Today the town walks on to the Harbour, and the
-## Harbour ends the road; the Plague Pits (--area=pits) and the Abbey (--area=abbey)
-## are reached by flag until their streets and end bosses exist.
+## end boss offers only End here. Today the town walks on to the Harbour and the
+## Harbour to the Plague Pits, and the Pits end the road; the Countryside
+## (--area=countryside) and the Abbey (--area=abbey) are reached by flag until their
+## streets and end bosses exist.
 ##   The Town        (reliquary_end; all four of today's Exterminators; step 0)
-##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster, with the
-##                    town's four standing in until they are built; step 1)
-##   The Plague Pits (bell_end standing in for the Inquisitor; the Fumigator, the
-##                    Gravedigger Captain and the Bone-Burner, with the town's four
-##                    standing in until they are built; step 2)
+##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster; step 1)
+##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
+##                    Bone-Burner; step 2)
 ##   The Countryside (bell_end standing in for the Cherub; the Field-Burner, the
 ##                    Mother of Cats and the Rat-Knotter, with the town's four
 ##                    standing in until they are built; step 3)
@@ -80,7 +79,7 @@ const ROAD: Array[Dictionary] = [
 		"end_boss": "bell_end",
 		"end_boss_title": "The Bell of Saint Roch",
 		"step": 1,
-		"next": "",                 # the Plague Pits, once built
+		"next": "pits",
 	},
 	{
 		"id": "pits",
@@ -89,9 +88,9 @@ const ROAD: Array[Dictionary] = [
 		"building_kit": "town",     # stand-in; Plague Pits art needed
 		"streets": PITS_STREETS,
 		"townsfolk": "pits",        # Corpse-bearers, Gravediggers, Flagellants, the Pit Watch (town figures stand in)
-		# Stand-ins: the Fumigator, the Gravedigger Captain and the Bone-Burner replace these when built.
+		# The Pits' own Exterminators (fumigator.gd, gravedigger_captain.gd, bone_burner.gd).
 		"exterminators": ["fumigator", "gravedigger_captain", "bone_burner"],
-		# Stand-in: the Inquisitor replaces this when built.
+		# The sealed Inquisitor (church/inquisitor_sealed.gd).
 		"end_boss": "inquisitor_end",
 		"end_boss_title": "The Inquisitor",
 		"step": 2,
