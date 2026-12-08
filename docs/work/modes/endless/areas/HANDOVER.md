@@ -188,3 +188,33 @@ Run from `C:\Users\Home\Documents\plaag-areas` using the isolated runner (`docs/
      - `walk_on_03_load_*` (`LoadingScreen` reading / building / leaving states)
      - `walk_on_04_uncover_*` (swarm running off the Harbour street)
      - `walk_on_05_harbour_0..3_3440x1440.jpg` (first seconds of Harbour with the carried 40-rat Colony following the Lead Rat).
+
+---
+
+## 7. Opus review (2026-12-08)
+
+Changed to the user's grill answers (docs/plan/contrast-and-pressure.md, the Areas bullets):
+- The town keeps all four of today's Exterminators. The Harbour's are the Quarantine Master and the Net-Caster; the town's four stand in until those are built. The roster keeps SCENES' order whatever the road lists, so a seed's Exterminators are unchanged.
+- Walk on never skips ahead. Each Area names its `next`. The town walks on to the Harbour, and the Harbour's Bell offers only End here until the Plague Pits are built. The Abbey sits at step 4 (the end of the whole road) and is reached only by `--area=abbey`.
+- **So the Archangel is out of normal play** until the Plague Pits and the Countryside exist. The town's 15:00 boss is now the sealed Reliquary, which still has stand-in art (church/RELIQUARY_END.md).
+- The Results name the Area reached only past the town, in grey where a win's title would stand.
+
+Fixed after running:
+- Two parse errors: `lean.spared` is a String.
+- A carried run no longer gets the new street's start brood.
+- The Areas checks bring each end boss in through its warning window, clearing the picker, the arrival card and pages.
+- The carried Colony is counted as Walk on is chosen.
+- The drop-card checks count only a pickup's own toasts.
+
+Results:
+- ENDLESS_AREAS 21/21.
+- ENDLESS_FLOW 225/225 on seeds 43 and 57, with the Areas section at the end.
+- ENDLESS_CHURCH 6/6.
+- Quick 138/138.
+- `--area=harbour` and `--area=abbey` probes are clean, with no Exterminator warning in the Abbey.
+- The Walk on film at 3440x1440 is ok: 72 rats, Perks, Bones, Death Toll and time carried, and the Harbour clock reset (films/walk_on_sheet_3440.jpg).
+
+Weak:
+- The Walk-on page is words on black with no plate (won_town and won_harbour are to be drawn).
+- The Harbour is still the town.
+- No bot run has tuned the step multipliers yet.
