@@ -642,7 +642,9 @@ static func timber_stack(cut: Cut, at: Vector2, length: float, layers: int, rng:
 ## The basin's water from x0 to x1, its colour carrying the metres to the
 ## nearest hull, pile or stone (`solids` outlines, `ends` the x of a closed
 ## end) for the shader's lip and foam; its blue says it is the Harbour's.
-static func water(x0: float, x1: float, solids: Array[PackedVector2Array], ends: Array[float]) -> ArrayMesh:
+## `rings` are the waterlines of hulls going down: the water foams along them,
+## inside as well as out, and is open water within.
+static func water(x0: float, x1: float, solids: Array[PackedVector2Array], ends: Array[float], rings: Array[PackedVector2Array] = []) -> ArrayMesh:
 	var xs: Array[float] = []
 	var x := x0
 	while x < x1 - 0.01:
@@ -656,7 +658,9 @@ static func water(x0: float, x1: float, solids: Array[PackedVector2Array], ends:
 	# Each outline thinned to every other point, and only asked where it is near.
 	var shapes: Array[PackedVector2Array] = []
 	var boxes: Array[Rect2] = []
-	for outline in solids:
+	var whole: Array[bool] = []
+	for k in solids.size() + rings.size():
+		var outline := solids[k] if k < solids.size() else rings[k - solids.size()]
 		var thin := PackedVector2Array()
 		for i in range(0, outline.size(), 2):
 			thin.append(outline[i])
@@ -665,6 +669,7 @@ static func water(x0: float, x1: float, solids: Array[PackedVector2Array], ends:
 			box = box.expand(q)
 		shapes.append(thin)
 		boxes.append(box.grow(FAR))
+		whole.append(k < solids.size())
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -677,7 +682,7 @@ static func water(x0: float, x1: float, solids: Array[PackedVector2Array], ends:
 				near = minf(near, absf(cx - e))
 			for k in shapes.size():
 				if boxes[k].has_point(p):
-					near = minf(near, _to_outline(p, shapes[k]))
+					near = minf(near, _to_outline(p, shapes[k], whole[k]))
 			points.append(Vector3(cx, WATER_Y, cz))
 			normals.append(Vector3.UP)
 			uvs.append(Vector2((cx + HALF) / (2.0 * HALF), (cz - LIP) / (MOLE - LIP)))
@@ -700,8 +705,8 @@ static func water(x0: float, x1: float, solids: Array[PackedVector2Array], ends:
 	return mesh
 
 
-static func _to_outline(p: Vector2, outline: PackedVector2Array) -> float:
-	if Geometry2D.is_point_in_polygon(p, outline):
+static func _to_outline(p: Vector2, outline: PackedVector2Array, whole := true) -> float:
+	if whole and Geometry2D.is_point_in_polygon(p, outline):
 		return 0.0
 	var best := FAR
 	for i in outline.size():

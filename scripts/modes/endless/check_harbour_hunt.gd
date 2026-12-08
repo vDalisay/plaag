@@ -17,9 +17,19 @@ extends RefCounted
 ##      - biting the Net-Caster also frees caught rats;
 ##      - netted rats hauled into open water (water_edge.at + out * 1.5) drown;
 ##      - Ward nets break his Ward; beaten at 100% Infection and drops his Trophy.
+##   4. The boats and the announcements (docs/work/modes/endless/harbour_hunt/HULL.md):
+##      - every moored boat is a node of its own, where it lies;
+##      - a burning boat's hull chars; burnt out, it lists, goes under and stays
+##        gone, never to be set alight again;
+##      - its deck and planks stay in the nav as they were (the fire never closed
+##        them), and a rat on the deck as it goes down is unharmed;
+##      - every Area's Exterminator has an announce page, and the Harbour's two
+##        arrive to theirs.
 
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
+const Announcer := preload("res://scripts/modes/endless/announce/announcer.gd")
+const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")
 
 const HARBOUR_HUNTERS: Array[String] = ["quarantine_master", "net_caster"]
 const TOWN_ORDER: Array[String] = ["catcher", "doctor", "executioner", "piper"]
@@ -47,6 +57,13 @@ static func exercise(flow: Node, harbour_scene: Node) -> void:
 	harbour_scene.church.next = harbour_scene.church.HOURS.size()
 	_clear_interrupts(harbour_scene)
 	await _wait_harbour_ready(flow, harbour_scene)
+
+	# 0. Each moored boat is a node of its own; who arrives is noted for 4.
+	_check_boat_nodes(flow, harbour_scene)
+	var arrived: Array[String] = []
+	var on_arrived := func(boss: Node3D) -> void:
+		arrived.append(str(boss.call("dress_kind")))
+	harbour_scene._spawner.exterminator_arrived.connect(on_arrived)
 
 	# 1. Roster & Journeymen checks.
 	var live_pool: Array[String] = harbour_scene.hunters.pool()
@@ -91,6 +108,10 @@ static func exercise(flow: Node, harbour_scene: Node) -> void:
 
 	# 3. The Net-Caster.
 	await _check_net_caster(flow, harbour_scene)
+
+	# 4. Every Area's Exterminator has his announce page.
+	harbour_scene._spawner.exterminator_arrived.disconnect(on_arrived)
+	_check_announce_pages(flow, arrived)
 
 	lead.god_mode = was_god
 	harbour_scene.next_hand = was_next_hand
@@ -212,6 +233,8 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 		sim.set_rat_hp(rat_shore, 3.0)
 		await flow.get_tree().physics_frame
 
+		# How the nav stands over the deck and its planks before the fire.
+		var open_before: Array[bool] = _deck_open(harbour_scene, colony.nav, boat)
 		var picked_boat: Dictionary = boss.call("find_target_boat", lead.global_position, true) as Dictionary
 		var zones_b0: int = flow.get_tree().get_node_count_in_group("danger_zones")
 		var boat_started: bool = bool(boss.call("begin_burn_boat", boat, false))
@@ -265,6 +288,8 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 			await flow.get_tree().physics_frame
 		var escaped_ok: bool = sim.has_rat(rat_leave) and not (boss.get("boat_burned_ids") as Dictionary).has(rat_leave)
 		flow.check(escaped_ok, "Quarantine Master: rat that leaves a burning boat escapes unburned")
+
+		await _check_boat_goes_down(flow, harbour_scene, boss, boat, open_before)
 
 	# Ward I: breaking Ward posts ends his Ward.
 	var raid: Node = boss.get("raid") as Node
@@ -485,6 +510,150 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 		"Net-Caster: biting through Ward nets breaks his Ward (steps=%d/%d)" % [int(raid.get("steps")), goal_w1])
 
 	await _beat_and_verify_trophy(flow, harbour_scene, boss, trophy, "Net-Caster")
+
+
+## Every boat of the streets that stand is a node of its own (harbour_boat.gd),
+## turned as its street is, its hull where the boat lies.
+static func _check_boat_nodes(flow: Node, harbour_scene: Node) -> void:
+	var boats: Array[Dictionary] = harbour_scene.boats()
+	var nodes := 0
+	var placed := 0
+	for b: Dictionary in boats:
+		var node: Node3D = harbour_scene.boat_node(b)
+		if node == null or not node.is_inside_tree() or str(node.get("stage")) != "moored":
+			continue
+		nodes += 1
+		var hull: MeshInstance3D = node.call("hull") as MeshInstance3D
+		if hull == null or hull.mesh == null:
+			continue
+		var at: Vector3 = b["at"] as Vector3
+		var box: AABB = hull.global_transform * hull.mesh.get_aabb()
+		var yaw: float = float(b["yaw"])
+		var turned: bool = node.global_basis.x.dot(Vector3(cos(yaw), 0.0, -sin(yaw))) > 0.99
+		if turned and box.grow(0.05).has_point(Vector3(at.x, box.get_center().y, at.z)) and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() < 0.05:
+			placed += 1
+	print("HARBOUR_BOATS boats=%d nodes=%d in_place=%d" % [boats.size(), nodes, placed])
+	flow.check(boats.size() >= 2 and nodes == boats.size() and placed == nodes,
+		"Harbour boats: every moored boat is a node of its own, where it lies (boats=%d, nodes=%d, in place=%d)" % [
+			boats.size(), nodes, placed])
+
+
+## The burning boat chars; burnt out it lists, goes under where it burned and
+## stays gone; the nav over its deck and planks stays as it was.
+static func _check_boat_goes_down(flow: Node, harbour_scene: Node, boss: Node3D, boat: Dictionary, open_before: Array[bool]) -> void:
+	var colony: Colony = harbour_scene._colony as Colony
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = harbour_scene._rat
+	var node: Node3D = harbour_scene.boat_node(boat)
+	var charred: float = float(node.get("charred")) if node != null else 0.0
+	flow.check(node != null and str(node.get("stage")) == "moored" and charred > 0.05,
+		"Quarantine Master: the burning boat's hull chars as it burns (charred=%.2f)" % charred)
+	if node == null:
+		return
+
+	var deck: Rect2 = boat["deck"] as Rect2
+	var deck_mid := Vector3(deck.get_center().x, 0.0, deck.get_center().y)
+	var rat_stays: int = sim.add_rat(false, deck_mid, 0)
+	sim.set_rat_hp(rat_stays, 3.0)
+	# The fire burns out now rather than in its own time.
+	for b_v: Variant in boss.get("burning_boats") as Array:
+		var burn: Dictionary = b_v as Dictionary
+		if (burn["at"] as Vector3).distance_to(boat["at"] as Vector3) < 0.5:
+			burn["left"] = 0.05
+	var seen: Array[String] = []
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 8000:
+		boss.set("remaining", 99.0)
+		if sim.has_rat(rat_stays):
+			sim.set_rat_position(rat_stays, deck_mid)
+		_clear_interrupts(harbour_scene)
+		await flow.get_tree().physics_frame
+		if not is_instance_valid(node):
+			break
+		var stage: String = str(node.get("stage"))
+		if seen.is_empty() or seen.back() != stage:
+			seen.append(stage)
+		if bool(node.get("under")):
+			break
+	var listed := "?"
+	var gone_entry: Dictionary = {}
+	for b: Dictionary in harbour_scene.boats():
+		if b["cell"] == boat["cell"] and int(b["index"]) == int(boat["index"]):
+			listed = str(b["stage"])
+			gone_entry = b
+	var fate: Dictionary = (harbour_scene.boat_fates_of(boat["cell"]) as Dictionary).get(int(boat["index"]), {})
+	var in_order: bool = seen.has("list") and seen.has("gone") and seen.find("list") < seen.find("gone") and seen.back() == "gone"
+	var under: bool = is_instance_valid(node) and bool(node.get("under")) and not node.visible
+	flow.check(in_order and under and listed == "gone" and str(fate.get("stage", "")) == "gone" and int(boss.get("boats_sunk")) == 1
+		and (boss.get("burning_boats") as Array).is_empty(),
+		"Quarantine Master: burnt out, the boat lists, then goes under where it burned and stays gone (stages=%s, listed=%s, sunk=%d)" % [
+			str(seen), listed, int(boss.get("boats_sunk"))])
+
+	# What has gone down is never set alight again.
+	var again: bool = not gone_entry.is_empty() and bool(boss.call("begin_burn_boat", gone_entry, true))
+	var picked: Dictionary = boss.call("find_target_boat", deck_mid, false) as Dictionary
+	var picked_it: bool = not picked.is_empty() and picked["cell"] == boat["cell"] and int(picked["index"]) == int(boat["index"])
+	flow.check(not again and not picked_it,
+		"Quarantine Master: a boat gone down is never set alight again (refused=%s, picked=%s)" % [str(not again), str(picked_it)])
+
+	# The fire never closed the deck, so neither does the sinking: it stays as it was.
+	var open_after: Array[bool] = _deck_open(harbour_scene, colony.nav, boat)
+	var rat_ok: bool = sim.has_rat(rat_stays) and not (boss.get("boat_burned_ids") as Dictionary).has(rat_stays)
+	flow.check(open_before == open_after and not open_after.has(false) and rat_ok,
+		"Quarantine Master: the burnt deck and its planks stay open as before, the hull a picture only; a rat on it as it goes down is unharmed (before=%s, after=%s, rat=%s)" % [
+			str(open_before), str(open_after), str(rat_ok)])
+	print("HARBOUR_HULL charred_mid_burn=%.2f stages=%s listed=%s fate=%s sunk=%d refused_again=%s deck_before=%s deck_after=%s rat_on_deck_unharmed=%s" % [
+		charred, str(seen), listed, str(fate.get("stage", "")), int(boss.get("boats_sunk")), str(not again), str(open_before), str(open_after), str(rat_ok)])
+	if sim.has_rat(rat_stays):
+		sim.kill_rat(rat_stays)
+	lead.velocity = Vector3.ZERO
+
+
+## Whether the deck's middle and each gangplank's middle can be walked.
+static func _deck_open(harbour_scene: Node, nav: NavField, boat: Dictionary) -> Array[bool]:
+	var out: Array[bool] = []
+	var deck: Rect2 = boat["deck"] as Rect2
+	var mid := deck.get_center()
+	out.append(not nav.is_blocked_xy(mid.x, mid.y) and not bool(harbour_scene.is_open_water(Vector3(mid.x, 0.0, mid.y))))
+	for p_v: Variant in boat["gangplanks"] as Array:
+		var plank: Dictionary = p_v as Dictionary
+		var m: Vector3 = ((plank["a"] as Vector3) + (plank["b"] as Vector3)) * 0.5
+		out.append(not nav.is_blocked_xy(m.x, m.z) and not bool(harbour_scene.is_open_water(m)))
+	return out
+
+
+## Every Area's Exterminator has an announce page that cuts, his name on it; the
+## Harbour's two (who arrived during this check) arrive to theirs.
+static func _check_announce_pages(flow: Node, arrived: Array[String]) -> void:
+	var kinds: Array[String] = []
+	var missing: Array[String] = []
+	var blank: Array[String] = []
+	for area: String in Areas.ids():
+		for kind: String in Areas.exterminators_of(area):
+			if kinds.has(kind):
+				continue
+			kinds.append(kind)
+			if not Announcer.PLATES.has(kind):
+				missing.append(kind)
+				continue
+			var art: GDScript = Announcer.PLATES[kind]
+			var k := Cutter.new()
+			k.half = 640.0
+			var still: float = float(art.get("STILL"))
+			art.call("draw", k, still, floori(still * 12.0 + 0.01))
+			var pieces: Array = art.call("pieces", 640.0) as Array
+			if k.faces.size() < 300 or k.word.is_empty() or pieces.size() < 2:
+				blank.append(kind)
+	flow.check(kinds.size() >= 12 and missing.is_empty() and blank.is_empty(),
+		"Announce: every Area's Exterminator has an announce page that cuts, his name on it (kinds=%d, missing=%s, blank=%s)" % [
+			kinds.size(), str(missing), str(blank)])
+	print("ANNOUNCE_PAGES kinds=%d missing=%s blank=%s arrived=%s" % [kinds.size(), str(missing), str(blank), str(arrived)])
+	var unpaged: Array[String] = []
+	for kind: String in arrived:
+		if not Announcer.PLATES.has(kind):
+			unpaged.append(kind)
+	flow.check(arrived.has("quarantine_master") and arrived.has("net_caster") and unpaged.is_empty(),
+		"Announce: the Harbour's Exterminators arrive to their own announce page (arrived=%s, without=%s)" % [str(arrived), str(unpaged)])
 
 
 static func _beat_and_verify_trophy(flow: Node, scene_node: Node, boss: Node3D, trophy: RefCounted, label: String) -> void:

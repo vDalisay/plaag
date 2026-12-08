@@ -17,6 +17,10 @@ var area_damage_mult := 1.0
 var area_pressure_mult := 1.0
 ## Built of the Harbour's own streets (harbour_chunk.gd): quays, basins, moles.
 var harbour := false
+## What became of the Harbour's boats this Area, Vector3i(street x, street y,
+## boat) -> {"stage", "char"}: a boat burnt through stays gone when its street is
+## built again.
+var boat_fates := {}
 ## Built of the Plague Pits' own streets (pits_chunk.gd): open pits, pyres, graves.
 var pits_ground := false
 ## Built of the Countryside's own streets (field_chunk.gd): fields, hedges, the road.
@@ -735,13 +739,62 @@ func quays() -> Array[Dictionary]:
 ## The boats moored in the streets that stand: {"at", "yaw", "half" (half its
 ## length and beam), "kind" ("lighter", "cog", "fisher", "rowing"), "deck"
 ## (Rect2 of deck one may stand on; only for boats one may board), "gangplanks"
-## ([{"a" on the stone, "b" on the deck, "to" "lip"/"mole"}]), "cell"}.
+## ([{"a" on the stone, "b" on the deck, "to" "lip"/"mole"}]), "cell", "index",
+## "stage" ("moored", "list" or "gone": a burnt boat goes down where it burned)}.
 func boats() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for chunk: Chunk in chunks.values():
 		if chunk.has_method("boat_list"):
 			out.append_array(chunk.boat_list())
 	return out
+
+
+## The node of a boat from boats(), or null where its street is not built or it
+## lies under the water.
+func boat_node(boat: Dictionary) -> Node3D:
+	var found: Variant = chunks.get(boat.get("cell"))
+	if not is_instance_valid(found) or not (found as Node).has_method("boat_node"):
+		return null
+	return (found as Node).call("boat_node", int(boat.get("index", -1))) as Node3D
+
+
+## What became of the boats of the street at `cell` this Area: index -> {"stage", "char"}.
+func boat_fates_of(cell: Vector2i) -> Dictionary:
+	var out := {}
+	for key: Vector3i in boat_fates:
+		if key.x == cell.x and key.y == cell.y:
+			out[key.z] = boat_fates[key]
+	return out
+
+
+## A fire on its deck chars a boat over `seconds`.
+func char_boat(boat: Dictionary, seconds: float) -> void:
+	var node := boat_node(boat)
+	if node != null:
+		node.call("char_over", seconds)
+
+
+## The fire on its deck was put out before it burned through: the boat stays,
+## as charred as it got.
+func quench_boat(boat: Dictionary) -> void:
+	var node := boat_node(boat)
+	var key := Vector3i(boat["cell"].x, boat["cell"].y, int(boat.get("index", -1)))
+	if node != null:
+		node.call("quench")
+		boat_fates[key] = {"stage": "moored", "char": float(node.get("charred"))}
+
+
+## The fire on its deck has burnt out: the boat goes down where it burned and
+## stays gone for the rest of the Area. False if it had already gone.
+func sink_boat(boat: Dictionary) -> bool:
+	var key := Vector3i(boat["cell"].x, boat["cell"].y, int(boat.get("index", -1)))
+	if str(boat_fates.get(key, {}).get("stage", "")) == "gone":
+		return false
+	boat_fates[key] = {"stage": "gone", "char": 1.0}
+	var node := boat_node(boat)
+	if node != null:
+		node.call("sink")
+	return true
 
 
 ## True if `p` is over the Harbour's open water (not a deck, plank or jetty).
