@@ -48,7 +48,7 @@ const ROAD: Array[Dictionary] = [
 		"ground_kit": "town",       # stand-in; Harbour art needed
 		"building_kit": "town",     # stand-in; Harbour art needed
 		"streets": TOWN_STREETS,
-		"townsfolk": "town",        # stand-in; Harbour townsfolk art needed
+		"townsfolk": "harbour",     # Dockers, Sailors, Fishwives, the Harbour Watch (town figures stand in)
 		# Stand-ins: the Quarantine Master and the Net-Caster replace these when built.
 		"exterminators": ["piper", "catcher", "doctor", "executioner"],
 		"end_boss": "bell_end",

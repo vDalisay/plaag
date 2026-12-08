@@ -950,7 +950,7 @@ func snapshot_run() -> Dictionary:
 		"movement_offered": rites.movement.offered,
 		"lean": {
 			"liked": lean.liked.duplicate(),
-			"spared": lean.spared.duplicate(),
+			"spared": lean.spared,
 			"rolled": lean.rolled.duplicate(),
 			"pulled": lean.pulled.duplicate(),
 		},
@@ -1045,8 +1045,8 @@ func _restore_run(data: Dictionary) -> void:
 		var ld: Dictionary = lean_data as Dictionary
 		if ld.has("liked") and ld["liked"] is Array:
 			lean.liked.assign(ld["liked"])
-		if ld.has("spared") and ld["spared"] is Array:
-			lean.spared.assign(ld["spared"])
+		if ld.has("spared"):
+			lean.spared = str(ld["spared"])
 		if ld.has("rolled") and ld["rolled"] is Dictionary:
 			lean.rolled = (ld["rolled"] as Dictionary).duplicate()
 		if ld.has("pulled") and ld["pulled"] is Dictionary:
@@ -1115,6 +1115,10 @@ func _restore_run(data: Dictionary) -> void:
 	effects.apply({})
 
 	var sim: ColonySim = _colony.sim
+	# The carried Colony is the whole Colony: no start brood (the Colony spawns it
+	# deferred, after this) and none of the new street's own.
+	_colony.start_adults = 0
+	_colony.start_pups = 0
 	for existing_id: int in sim.rat_ids():
 		sim.kill_rat(existing_id)
 	sim.flush_events()

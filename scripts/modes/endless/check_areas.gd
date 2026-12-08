@@ -70,19 +70,8 @@ static func exercise(flow: Node, town: Node) -> void:
 	var expected_elapsed: float = float(town.director.elapsed)
 
 	# 3. At 900 s town-time in Town, the sealed Reliquary arrives (not the Archangel).
-	_clear_interrupts(town)
 	var t_church: Node = town.church
-	if t_church.page.visible:
-		t_church.page._dismiss()
-	_set_town_seconds(town.director, 900.0 - float(t_church.ARCHANGEL_WARN) + 0.5)
-	t_church.began = 0.0
-	t_church.next = 3
-	t_church._clear_archangel_announce()
-	await flow.get_tree().process_frame
-	await flow.get_tree().process_frame
-	_set_town_seconds(town.director, 900.0)
-	await flow.get_tree().process_frame
-	await flow.get_tree().process_frame
+	await _bring_end_boss(flow, town, "reliquary_end")
 	var reliquary: Node3D = t_church.active.get("reliquary_end") as Node3D
 	flow.check(reliquary != null and not t_church.active.has("archangel"),
 		"Areas: Town's end boss at 15:00 is the sealed Reliquary (active=%s)" % str(t_church.active.keys()))
@@ -101,6 +90,8 @@ static func exercise(flow: Node, town: Node) -> void:
 
 	# 4. Walk on carries Perks, Colony, Bones, Death Toll and elapsed time into Harbour and resets Harbour's clock.
 	var round_path: String = str(Run.config.round_scene)
+	# The Colony bred and fed through the fight: carry-over is measured as Walk on is chosen.
+	expected_rats = town._colony.sim.rat_count()
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
 	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
@@ -136,19 +127,8 @@ static func exercise(flow: Node, town: Node) -> void:
 	flow.check(harbour_ok, "Areas: only the Harbour's Exterminators walk in")
 
 	# 5. At 900 s town-time in Harbour, the sealed Bell of Saint Roch arrives (not the Archangel).
-	_clear_interrupts(harbour)
 	var h_church: Node = harbour.church
-	if h_church.page.visible:
-		h_church.page._dismiss()
-	_set_town_seconds(harbour.director, 900.0 - float(h_church.ARCHANGEL_WARN) + 0.5)
-	h_church.began = 0.0
-	h_church.next = 3
-	h_church._clear_archangel_announce()
-	await flow.get_tree().process_frame
-	await flow.get_tree().process_frame
-	_set_town_seconds(harbour.director, 900.0)
-	await flow.get_tree().process_frame
-	await flow.get_tree().process_frame
+	await _bring_end_boss(flow, harbour, "bell_end")
 	var bell: Node3D = h_church.active.get("bell_end") as Node3D
 	flow.check(bell != null and not h_church.active.has("archangel"),
 		"Areas: Harbour's end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(h_church.active.keys()))
@@ -201,6 +181,30 @@ static func _check_roster_only(roster: Roster, expected: Array[String]) -> bool:
 				last = k
 				break
 	return true
+
+
+## Runs the Area's clock into the 15:00 warning window, then to 15:00, and waits
+## (clearing the picker, the arrival card and pages, which hold the Church's
+## hours) until `kind` has landed or two seconds pass.
+static func _bring_end_boss(flow: Node, scene_node: Node, kind: String) -> void:
+	var church: Node = scene_node.church
+	_clear_interrupts(scene_node)
+	if church.page.visible:
+		church.page._dismiss()
+	_set_town_seconds(scene_node.director, 900.0 - float(church.ARCHANGEL_WARN) + 0.5)
+	church.began = 0.0
+	church.next = 3
+	church._clear_archangel_announce()
+	for _f in 30:
+		_clear_interrupts(scene_node)
+		await flow.get_tree().process_frame
+		if bool(church.archangel_warning):
+			break
+	_set_town_seconds(scene_node.director, 900.0)
+	var t0: int = Time.get_ticks_msec()
+	while not church.active.has(kind) and Time.get_ticks_msec() - t0 < 2000:
+		_clear_interrupts(scene_node)
+		await flow.get_tree().process_frame
 
 
 static func _set_town_seconds(d: RoundDirector, target_s: float) -> void:
@@ -299,6 +303,8 @@ static func _defeat_bell_end(flow: Node, scene_node: Node, boss: Node3D) -> void
 static func _clear_interrupts(scene_node: Node) -> void:
 	if scene_node.picker.visible and not scene_node.picker.closing:
 		scene_node.picker.select("")
+	if scene_node.announce != null and bool(scene_node.announce.call("playing")):
+		scene_node.announce.call("leave")
 	if scene_node.church.page.modal and not bool(scene_node.church.page.get("won")):
 		scene_node.church.page._dismiss()
 

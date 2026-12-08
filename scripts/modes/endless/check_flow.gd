@@ -2956,6 +2956,17 @@ func exercise() -> void:
 	get_tree().quit(int(failures > 0))
 
 
+## The toasts a pickup used to raise (its Perk's title, "3 Bones", a Find's "find_"
+## kind), counted with repeats. The street may raise others in the same moment.
+func _pickup_toasts(hud: Node, perk_title: String) -> int:
+	var n := 0
+	for t: Variant in hud.get("_toasts") as Array:
+		var k: String = str((t as Dictionary).get("kind", ""))
+		if k == perk_title or k == "3 Bones" or k.begins_with("find_"):
+			n += int((t as Dictionary).get("count", 1))
+	return n
+
+
 ## Picking up an Elite Trophy and a street Find each queue a drop card and raise no toast.
 func check_drop_cards() -> void:
 	var hud: Node = scene.get_node("HUD")
@@ -2991,12 +3002,12 @@ func check_drop_cards() -> void:
 		# close); its card would sit in front of the Trophy's. Start the measure clean.
 		if card != null:
 			card.call("clear")
-		var toasts_pre_elite: int = (hud.get("_toasts") as Array).size()
+		var toasts_pre_elite: int = _pickup_toasts(hud, elite_perk.title)
 		var cards_pre_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
 		lead.position = elite_trophy.at
 		await wait_seconds(0.25)
 		var cards_post_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
-		var toasts_post_elite: int = (hud.get("_toasts") as Array).size()
+		var toasts_post_elite: int = _pickup_toasts(hud, elite_perk.title)
 		var elite_kind: String = String(card.call("current_kind")) if card != null else ""
 		check(int(scene.stacks.get(elite_trophy.perk, 0)) == elite_held + 1
 			and cards_post_elite >= cards_pre_elite + 1 and elite_kind == "perk"
@@ -3008,13 +3019,13 @@ func check_drop_cards() -> void:
 	var find_xy: Vector2 = scene._colony.nav.resolve_xy(Vector2(lead.position.x + 5.0, lead.position.z))
 	var find_at := Vector3(find_xy.x, 0.0, find_xy.y)
 	var street_find: RefCounted = scene.finds.drop("black_candle", find_at, "street", true)
-	var toasts_pre_find: int = (hud.get("_toasts") as Array).size()
+	var toasts_pre_find: int = _pickup_toasts(hud, "")
 	var cards_pre_find: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
 	if street_find != null:
 		lead.position = street_find.pos
 	await wait_seconds(0.25)
 	var cards_post_find: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
-	var toasts_post_find: int = (hud.get("_toasts") as Array).size()
+	var toasts_post_find: int = _pickup_toasts(hud, "")
 	var queue_arr: Array = card.get("_queue") as Array if card != null else []
 	var find_in_queue := false
 	for it: Variant in queue_arr:
