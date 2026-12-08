@@ -48,6 +48,7 @@ var _walk: Array[Rect2] = []     # local, open over the water
 var _wet: Array[Rect2] = []      # local, open water
 var _boats: Array[HarbourBoat] = []   # by the design's order; null where one went down before this was built
 var _gone: Array[int] = []       # the boats the water has closed over
+var _sinking: Array[int] = []    # the boats going down, the water open within their waterlines
 var _basin: MeshInstance3D        # its Water
 
 static var _cuts := {}
@@ -238,6 +239,7 @@ func _build_waterside() -> void:
 	# The boats, each a node of its own; one gone down this Area is not built again.
 	_boats.clear()
 	_gone.clear()
+	_sinking.clear()
 	var fates := _fates()
 	var boats: Array[Dictionary] = cut["boats"]
 	for i in boats.size():
@@ -255,6 +257,7 @@ func _build_waterside() -> void:
 		node.setup(boat["mesh"], boat["at"], boat["length"], boat["beam"], _cam())
 		_harbour.add_child(node)
 		node.set_char(float(fate.get("char", 0.0)))
+		node.sinking.connect(_on_boat_sinking.bind(i))
 		node.closed.connect(_on_boat_closed.bind(i))
 		_boats.append(node)
 	if not has_water:
@@ -324,13 +327,16 @@ static func open_water(x0: float, x1: float, walk: Array[Rect2]) -> Array[Rect2]
 	return out
 
 
-## The basin's water; the boats in `gone` (by index) no longer in it to foam round.
-static func _water_of(street: String, west: bool, east: bool, gone: Array[int] = []) -> ArrayMesh:
+## The basin's water; the boats in `gone` (by index) no longer in it to foam
+## round, those `sinking` only as a ring of foam where their waterline was.
+static func _water_of(street: String, west: bool, east: bool, gone: Array[int] = [], sinking: Array[int] = []) -> ArrayMesh:
 	var key := "%s|%s|%s" % [street, west, east]
-	if not gone.is_empty():
+	if not gone.is_empty() or not sinking.is_empty():
 		var sunk := gone.duplicate()
 		sunk.sort()
-		key += "|%s" % [sunk]
+		var going := sinking.duplicate()
+		going.sort()
+		key += "|%s|%s" % [sunk, going]
 	if not _waters.has(key):
 		var cut := _cut_of(street, 1.0)
 		var ends: Array[float] = []
@@ -345,10 +351,13 @@ static func _water_of(street: String, west: bool, east: bool, gone: Array[int] =
 		var solids: Array[PackedVector2Array] = []
 		solids.assign(cut["solids"])
 		var boats: Array[Dictionary] = cut["boats"]
-		for i in gone:
+		var rings: Array[PackedVector2Array] = []
+		for i in gone + sinking:
 			if i >= 0 and i < boats.size():
 				solids.erase(boats[i]["line"])
-		_waters[key] = Kit.water(x0, x1, solids, ends)
+				if sinking.has(i) and not gone.has(i):
+					rings.append(boats[i]["line"])
+		_waters[key] = Kit.water(x0, x1, solids, ends, rings)
 	return _waters[key]
 
 
@@ -491,13 +500,25 @@ func _fates() -> Dictionary:
 	return {}
 
 
+## A boat has begun to go down: the water within its waterline is open water,
+## foaming along the line.
+func _on_boat_sinking(index: int) -> void:
+	if not _sinking.has(index) and not _gone.has(index):
+		_sinking.append(index)
+		_refresh_basin()
+
+
 ## The water has closed over a boat: its waterline leaves the water.
 func _on_boat_closed(index: int) -> void:
-	if _gone.has(index):
-		return
-	_gone.append(index)
+	_sinking.erase(index)
+	if not _gone.has(index):
+		_gone.append(index)
+	_refresh_basin()
+
+
+func _refresh_basin() -> void:
 	if _basin != null and is_instance_valid(_basin):
-		_basin.mesh = _water_of(kind, runs_west, runs_east, _gone)
+		_basin.mesh = _water_of(kind, runs_west, runs_east, _gone, _sinking)
 
 
 ## True if p stands over open water in this street.

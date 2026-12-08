@@ -9,6 +9,8 @@
 ## as it fills; "gone", going under until the water closes over the place.
 extends Node3D
 
+## It has begun to go down: the water within its waterline is open water.
+signal sinking
 ## The water has closed over it: its waterline may leave the water's foam.
 signal closed
 ## It lies under the water and is hidden.
@@ -21,10 +23,10 @@ const Areas := preload("res://scripts/vfx/vfx_areas.gd")
 const LIST_TIME := 1.5
 const GONE_TIME := 2.0
 const HEEL := 15.0               # degrees by the end of its list, the near side down
-const TRIM := 5.0                # degrees by the end of its list, the stern (+x) down
-const LIST_DROP := 0.38          # metres it settles while it lists
-const GONE_HEEL := 24.0
-const GONE_TRIM := 13.0
+const TRIM := 8.0                # degrees by the end of its list, the stern (+x) down
+const LIST_DROP := 0.45          # metres it settles while it lists
+const GONE_HEEL := 26.0
+const GONE_TRIM := 16.0
 const CLOSE_AT := 0.78           # of the way under when the ring of water closes over it
 ## The stand-in char: the ink surface's blotches grown over the wood, and the
 ## wood itself darkened.
@@ -108,6 +110,7 @@ func sink() -> bool:
 	set_char(1.0)
 	# Moving, the object's own wash would flicker with its origin.
 	_material.set_shader_parameter("mottle", 0.0)
+	sinking.emit()
 	if DisplayServer.get_name() != "headless":
 		var mid := global_position + Vector3.UP * 0.4
 		var along := global_basis.x
