@@ -2868,6 +2868,10 @@ func check_gnaws() -> void:
 		if id >= 0:
 			ids.append(id)
 	colony.settle()
+	# Who stands round a body is read from the sim's last step: let it step with
+	# these rats before anything falls (with no piles to wait out, nothing else does).
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	var called := []
 	# The fights before may have left their own small piles at the most the street keeps.
 	_clear_street(at)
@@ -2892,6 +2896,13 @@ func check_gnaws() -> void:
 	prey._flocks += 1
 	await _gnaws_settle(g)
 	_clear_street(at, folk)
+	# The street keeps so many least piles at once: while the cat falls nobody else may
+	# die of the plague and take the last of them first (anywhere in the street).
+	var warded := {}
+	for p: Variant in scene.crowd.people:
+		if is_instance_valid(p) and not p.infection.is_dead():
+			warded[p] = p.infection.ward_left
+			p.infection.ward_left = INF
 	var cat: Node3D = prey._put("cat", at + Vector3(0.0, 0.0, 1.0), 0.0)
 	pile = {}
 	dropped = g.dropped
@@ -2913,6 +2924,9 @@ func check_gnaws() -> void:
 				pile = _gnaw_near(g, carcass.pos, Gnaws.LEAST)
 	check(int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() <= 8,
 		"Gnaws: a cat that lies still gets the least pile (%d rats; carcass %s, %d dropped: %s)" % [(pile.get("rats", []) as Array).size(), not carcass.is_empty(), g.dropped - dropped, g.why_dropped])
+	for p: Variant in warded:
+		if is_instance_valid(p):
+			p.infection.ward_left = warded[p]
 
 	# The lesser: an Elite and a Journeyman.
 	pile = {}
@@ -3473,6 +3487,13 @@ func check_great_blows() -> void:
 		# Move Lead Rat and all pre-existing followers into the dodge so only shape_ids stand on the shape.
 		lead.global_position = Vector3(dodge_pt.x, lead.global_position.y, dodge_pt.z)
 		lead.velocity = Vector3.ZERO
+		# Sewer Kings grown earlier in the run would stand in that pile too. A King shoves
+		# each smaller rat in its body a good part of the way out of it every frame, and
+		# with all the Colony's Kings held on the one spot the shoves add up to metres: the
+		# dodge's rats are thrown out of it, into the blow. So the Kings go before the blow.
+		for existing_id: int in sim.rat_ids():
+			if int(sim.rat_info(existing_id).get("grown", 0)) > 0:
+				sim.kill_rat(existing_id)
 		var other_ids: PackedInt32Array = sim.rat_ids()
 		for existing_id: int in other_ids:
 			sim.set_rat_position(existing_id, dodge_pt)
@@ -3872,6 +3893,9 @@ func check_evolutions() -> void:
 				p.infection._set_value(0.0)
 		_gather(near, lead.position + Vector3(0, 0, 5), true)
 		await wait_seconds(0.4)
+		# A fire thrown at the Lead Rat earlier (it stands in the street, unhurt) burns
+		# every Follower on it each frame: its Runners would be the fire's before they leapt.
+		_put_out_fires()
 		var runners: Array[int] = []
 		for i in 14:
 			runners.append(sim.add_rat(false, lead.position + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), Breeds.RUNNER))
@@ -3892,6 +3916,7 @@ func check_evolutions() -> void:
 		var leaping := false
 		var until := Run.now_ms() + 1200
 		while Run.now_ms() < until:
+			_put_out_fires()
 			await get_tree().physics_frame
 			for id: int in watch:
 				leaping = leaping or (sim.has_rat(id) and bool(sim.rat_info(id).get("leaping", false)))
@@ -3930,15 +3955,34 @@ func _gather(people: Array, at: Vector3, ward: bool) -> void:
 	scene.effects.arms.place(people)
 
 
+## The street's burning patches put out (as the game does when one burns down).
+func _put_out_fires() -> void:
+	for patch: Node in get_tree().get_nodes_in_group("fire_patches"):
+		if patch.has_method(&"retire"):
+			patch.call(&"retire")
+
+
 ## Those of `people` still standing held at `value` Infection for `seconds`, so the
-## swarm's own Bites cannot take them before an Evolution's reach them.
+## swarm's own Bites cannot take them before an Evolution's reach them. Late in a run
+## the Bites landing on one person in a single frame can come to more than 100 (a
+## grown King's alone can), so holding the meter between frames is not enough: the
+## Bites' chunks count for nothing while held. Whatever else reaches them (a fog's
+## plague, a Ward, a Cleanse) lands as it would.
 func _hold(people: Array, seconds: float, value: float) -> void:
+	var chunks := {}
+	for p: Variant in people:
+		if is_instance_valid(p):
+			chunks[p] = p.infection.chunk_multiplier
+			p.infection.chunk_multiplier = 0.0
 	var until := Run.now_ms() + int(seconds * 1000.0)
 	while Run.now_ms() < until:
 		await get_tree().physics_frame
 		for p: Variant in people:
 			if is_instance_valid(p) and not p.infection.is_dead():
 				p.infection._set_value(value)
+	for p: Variant in chunks:
+		if is_instance_valid(p):
+			p.infection.chunk_multiplier = chunks[p]
 
 
 ## Six people come to market round `at` (kept in `called` to be sent home).

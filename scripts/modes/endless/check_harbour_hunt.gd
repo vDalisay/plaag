@@ -561,8 +561,8 @@ static func _check_boat_goes_down(flow: Node, harbour_scene: Node, boss: Node3D,
 		if (burn["at"] as Vector3).distance_to(boat["at"] as Vector3) < 0.5:
 			burn["left"] = 0.05
 	var seen: Array[String] = []
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 8000:
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 8000:
 		boss.set("remaining", 99.0)
 		if sim.has_rat(rat_stays):
 			sim.set_rat_position(rat_stays, deck_mid)

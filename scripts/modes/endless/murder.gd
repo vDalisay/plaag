@@ -918,7 +918,8 @@ func _refresh_corpses() -> void:
 
 func _take_corpse() -> Node3D:
 	while not _corpses.is_empty():
-		var body: Node3D = _corpses.pop_back()
+		# One gathered a moment ago may since have been freed: read it as it is.
+		var body: Variant = _corpses.pop_back()
 		if _corpse_alive(body) and not _claimed.has(body.get_instance_id()):
 			return body
 	return null
@@ -929,7 +930,9 @@ static func _is_blinded(who: Node3D) -> bool:
 	return bl != null and float(bl) > 0.0
 
 
-static func _corpse_alive(body: Node3D) -> bool:
+## Untyped: a Corpse a bird is diving at or pecking may be freed under it (its
+## remains taken), and a freed object cannot be passed as a Node3D.
+static func _corpse_alive(body: Variant) -> bool:
 	if not is_instance_valid(body) or not body.is_in_group("corpses"):
 		return false
 	var meals: Variant = body.get("meals_left")
