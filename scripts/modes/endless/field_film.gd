@@ -6,7 +6,7 @@
 ## field hooks yet (the town's stand-in) the swarm runs along the street, the
 ## fire line burns and the folk work there. --field-tour adds each street kind
 ## at 23 m. --field-perf instead holds 60 Adults at the game's own view and
-## measures the frame. Pictures go to PLAAG_TEST_ROOT as field_NN_<tag>.jpg; a
+## measures the frame (add --uncapped to lift vsync). Pictures go to PLAAG_TEST_ROOT as field_NN_<tag>.jpg; a
 ## headless run only reports what it found.
 extends Node
 
@@ -308,6 +308,12 @@ func _square() -> void:
 
 
 func _run_perf() -> void:
+	# --uncapped: no vsync, so the GPU runs flat out at its own clocks and
+	# frame_ms is the frame's real cost, not the display's interval.
+	if _has_arg("--uncapped"):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		_notes.append("uncapped")
 	var start: Vector3 = game._rat.global_position
 	await _go(start)
 	_swarm(start, 60)
