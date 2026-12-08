@@ -61,6 +61,9 @@ var god := false
 var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
 var sealed_end_probe := ""
+var church_walk_on := false     # --church-walk-on: choose Walk on when an end boss is won
+var walked_on := false          # this round was reached by that Walk on
+var walked_for := 0.0
 var film_every := 0.0
 var film_next := 0.0
 ## The first reason the woodcut page stopped printing the street (round.gd
@@ -176,6 +179,16 @@ func _ready() -> void:
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
 	street_laps = args.has("--street-laps")
+	# --church-walk-on with a sealed end boss (--church=<id>_end): the bot walks on
+	# from the won end boss, and the round it reaches (not the Area the run began
+	# in) reports where it landed and ends the probe. Whole-run bots keep playing.
+	var began_in := "town"
+	for a: String in args:
+		if a.begins_with("--area="):
+			began_in = a.trim_prefix("--area=")
+		if a.begins_with("--church=") and a.contains("_end"):
+			church_walk_on = args.has("--church-walk-on")
+	walked_on = church_walk_on and str(game.area_id) != began_in
 	if Array(args).any(func(a): return a.begins_with("--raid=")):
 		set_process(false)
 		preload("res://scripts/modes/endless/bosses/raid_probe.gd").new().setup(self, args)
@@ -770,6 +783,15 @@ func redraw_below() -> int:
 
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if walked_on:
+		walked_for += delta
+		if walked_for >= 3.0:
+			var at: Vector3 = game._rat.global_position
+			print("WALK_ON_PROBE area=%s step=%d rats=%d lead_blocked=%s bones=%d elapsed=%.1f" % [
+				game.area_id, game.area_step, game._colony.sim.rat_count(),
+				str(game._colony.nav.is_blocked_xy(at.x, at.z)), Run.bones, d.elapsed])
+			finish()
+		return
 	if first_follower < 0.0 and game._colony.sim.rat_count() > 0:
 		first_follower = d.elapsed
 	if game.hands > hand_times.size():
@@ -822,7 +844,7 @@ func _process(delta: float) -> void:
 		if last.clock > 5.2 and last.get_script() != game.church.KINDS.archangel:
 			finish()
 			return
-	if sealed_end_probe != "" and not church_film and not d.has_ended() and church_queue.is_empty() and game.church.active.is_empty():
+	if sealed_end_probe != "" and not church_film and not church_walk_on and not d.has_ended() and church_queue.is_empty() and game.church.active.is_empty():
 		var end_rec: Dictionary = game.church.get_meta(StringName(sealed_end_probe), {})
 		if float(end_rec.get("fell", -1.0)) >= 0.0 and (game.church.going.is_empty() or game.church.going[-1].clock >= 3.5):
 			finish()

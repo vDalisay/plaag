@@ -23,12 +23,12 @@ static func exercise(flow: Node, town: Node) -> void:
 	var road_ids: Array[String] = Areas.ids()
 	var expected_road: Array[String] = ["town", "harbour", "pits", "countryside", "abbey"]
 	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> pits -> countryside -> abbey (%s)" % str(road_ids))
-	# Walk on never skips ahead: the Pits and the Countryside end the road until their next Area is built.
-	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "pits" and Areas.next_of("pits") == ""
+	# Walk on never skips ahead: the Countryside ends the road until the Abbey is built.
+	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "pits" and Areas.next_of("pits") == "countryside"
 		and Areas.next_of("countryside") == "" and Areas.next_of("abbey") == ""
-		and not Areas.is_last("town") and not Areas.is_last("harbour") and Areas.is_last("pits")
+		and not Areas.is_last("town") and not Areas.is_last("harbour") and not Areas.is_last("pits")
 		and Areas.is_last("countryside") and Areas.is_last("abbey"),
-		"Areas: the town walks on to the Harbour, the Harbour to the Pits, and the Pits still offer only End here")
+		"Areas: the town walks on to the Harbour, the Harbour to the Pits, the Pits to the Countryside, and the Countryside still offers only End here")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
 		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "cherub_end"
 		and Areas.end_boss_of("abbey") == "archangel",
