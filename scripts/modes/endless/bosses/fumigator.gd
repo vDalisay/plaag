@@ -8,6 +8,7 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
+const Wind := preload("res://scripts/modes/endless/bosses/wind.gd")
 
 const POT_MARK_TIME := 1.15
 const POT_MARK_RADIUS := 1.55
@@ -52,8 +53,7 @@ var _ward_pots_live := false
 
 func _ready() -> void:
 	super()
-	var angle: float = _rng.randf_range(0.0, TAU)
-	wind_dir = Vector3(cos(angle), 0.0, sin(angle)).normalized()
+	wind_dir = Wind.pick_dir(_rng)
 
 
 func runs_during_ward() -> bool:
@@ -77,10 +77,7 @@ func ward_goal(phase_num: int) -> int:
 
 ## Turns the wind to a noticeably different heading (used between Wards).
 func turn_wind(angle_delta := 0.0) -> void:
-	var turn: float = angle_delta if absf(angle_delta) > 0.01 else _rng.randf_range(PI * 0.55, PI * 0.90)
-	wind_dir = wind_dir.rotated(Vector3.UP, turn)
-	wind_dir.y = 0.0
-	wind_dir = wind_dir.normalized()
+	wind_dir = Wind.turn_dir(wind_dir, _rng, angle_delta)
 	wind_turns += 1
 	for p: Dictionary in pots:
 		var lane: Light.Patch = p.get("lane") as Light.Patch
@@ -253,10 +250,7 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 		token = Marks.token(self, "bottle", 0.095 if is_ward else 0.082)
 		token.global_position = spot + Vector3.UP * 0.42
 		var fume_count: int = 2 if Settings.effects_level == 0 else 4
-		for _i in fume_count:
-			var f := Marks.token(self, "fume", 0.048)
-			f.global_position = spot + Vector3.UP * 0.5
-			fume_nodes.append(f)
+		fume_nodes = Wind.spawn_wisps(self, spot, fume_count, 0.048)
 	var target: Node3D = null
 	if is_ward:
 		target = Node3D.new()
@@ -331,9 +325,7 @@ func _retire_pot(idx: int) -> void:
 		token.queue_free()
 	var fume_list: Variant = p.get("fumes")
 	if fume_list is Array:
-		for f: Variant in fume_list as Array:
-			if f is Node3D and is_instance_valid(f):
-				(f as Node3D).queue_free()
+		Wind.free_wisps(fume_list as Array)
 	var target: Node3D = p.get("target") as Node3D
 	if target != null and is_instance_valid(target):
 		if target.is_in_group("townsfolk"):
@@ -413,19 +405,9 @@ func _step_pots(delta: float, lead: Node3D) -> void:
 			lane.warn(0.55 if bool(p["ward"]) else 0.42)
 		var fume_list: Variant = p.get("fumes")
 		if fume_list is Array:
-			var arr: Array = fume_list as Array
-			var side: Vector3 = wind_dir.cross(Vector3.UP).normalized()
-			for k in arr.size():
-				var f: Node3D = arr[k] as Node3D
-				if f == null or not is_instance_valid(f):
-					continue
-				var u: float = fposmod(float(p["age"]) * 0.55 + float(k) / float(maxi(1, arr.size())), 1.0)
-				var sway: float = sin(u * TAU + float(k) * 1.7) * rad * 0.38
-				f.global_position = pos + wind_dir * (u * length) + side * sway + Vector3.UP * (0.35 + 0.65 * sin(u * PI))
-				f.scale = Vector3.ONE * (0.55 + 0.75 * sin(u * PI))
-		if emit_vfx and DisplayServer.get_name() != "headless":
-			var drift_pt: Vector3 = pos + wind_dir * (length * _rng.randf_range(0.15, 0.88))
-			Vfx.play(get_tree(), &"herb", drift_pt, wind_dir, rad * 0.75)
+			Wind.step_wisps(fume_list as Array, pos, wind_dir, length, rad, float(p["age"]), 0.55)
+		if emit_vfx:
+			Wind.emit_drift_vfx(get_tree(), pos, wind_dir, length, rad * 0.75, _rng, &"herb")
 	_step_smoke_health(delta, lead)
 
 

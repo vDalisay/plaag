@@ -244,6 +244,14 @@ func _ready() -> void:
 			harbour_hunt_film.game = game
 			game.add_child.call_deferred(harbour_hunt_film)
 		return
+	if args.has("--field-hunt-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"field_hunt_film"):
+			get_tree().root.set_meta(&"field_hunt_film", true)
+			var field_hunt_film: Node = preload("res://scripts/modes/endless/field_hunt_film.gd").new()
+			field_hunt_film.game = game
+			game.add_child.call_deferred(field_hunt_film)
+		return
 	if args.has("--drain-film") and not get_tree().root.has_meta(&"drain_film"):
 		get_tree().root.set_meta(&"drain_film", true)
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()

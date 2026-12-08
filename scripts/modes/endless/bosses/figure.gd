@@ -12,18 +12,23 @@ const STAND_IN := {
 	"bone_burner": "catcher",
 	"quarantine_master": "doctor",
 	"net_caster": "catcher",
+	"field_burner": "executioner",
+	"mother_of_cats": "doctor",
+	"rat_knotter": "catcher",
 }
 ## Height over 83, which is how his hunter reckons it.
 const SCALE := {
 	"catcher": 0.050, "doctor": 0.060, "executioner": 0.058, "piper": 0.052,
 	"fumigator": 0.060, "gravedigger_captain": 0.058, "bone_burner": 0.050,
 	"quarantine_master": 0.060, "net_caster": 0.050,
+	"field_burner": 0.058, "mother_of_cats": 0.060, "rat_knotter": 0.050,
 }
 ## The two that are small of build are drawn a little larger than they were cut.
 const SIZE := {
 	"catcher": 1.12, "doctor": 1.0, "executioner": 1.0, "piper": 1.18,
 	"fumigator": 1.0, "gravedigger_captain": 1.0, "bone_burner": 1.12,
 	"quarantine_master": 1.0, "net_caster": 1.12,
+	"field_burner": 1.0, "mother_of_cats": 1.0, "rat_knotter": 1.12,
 }
 const LEAN := 0.46
 ## How far round he is ever seen. The blade is turned to the page in the cutting.
@@ -32,6 +37,7 @@ const FAR := {
 	"catcher": 1.5, "doctor": 1.45, "executioner": 1.0, "piper": 1.5,
 	"fumigator": 1.45, "gravedigger_captain": 1.0, "bone_burner": 1.5,
 	"quarantine_master": 1.45, "net_caster": 1.5,
+	"field_burner": 1.0, "mother_of_cats": 1.45, "rat_knotter": 1.5,
 }
 const OVER_HOUSE := 11.0
 const OVER_RATS := 5.2
