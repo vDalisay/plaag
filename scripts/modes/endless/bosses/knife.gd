@@ -28,6 +28,9 @@ const DARK_TO_BONE := Color(INK, 0.75)
 const CLOSES := Color(BONE, 0.25)
 ## A bone cut narrower than this closes up from far off.
 const THIN := 0.08
+## The Quarantine Master's flag: the one colour beyond the house inks, kept small. A sick
+## yellow, never the crown's; printed over the page as it is (foundry.gd).
+const FLAG := Color("c8b03a")
 
 ## A block whose tubes are shut at their ends.
 class Block extends Shrouds.Block:
@@ -47,6 +50,8 @@ class Block extends Shrouds.Block:
 var dark := Block.new()
 var pale := Block.new()
 var marks := Block.new()
+## The flag's cloth, its own block so the page does not take its colour (foundry.gd).
+var flag := Block.new()
 
 
 class Hide extends RefCounted:
@@ -376,14 +381,16 @@ static func set_to(origin: Vector3, along: Vector3, toward: Vector3) -> Transfor
 
 
 func prepare() -> void:
-	for b: Block in [dark, pale, marks]:
+	for b: Block in [dark, pale, marks, flag]:
 		b.prepare()
 
 
-## Body, pale and marks, always in that order.
+## Body, pale and marks, always in that order, and a flag's cloth after them if there is one.
 func commit(mats: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	dark.commit(mesh, mats[0])
 	pale.commit(mesh, mats[1])
 	marks.commit(mesh, mats[2])
+	if mats.size() > 3:
+		flag.commit(mesh, mats[3])
 	return mesh

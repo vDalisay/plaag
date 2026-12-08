@@ -116,8 +116,8 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 	lead.velocity = Vector3.ZERO
 
 	var boss: Node3D = harbour_scene.call_hunter("quarantine_master")
-	flow.check(boss != null and str(boss.get("kind")) == "quarantine_master" and str(boss.call("art_kind")) == "doctor",
-		"Quarantine Master: spawned via Roster with Plague Doctor stand-in")
+	flow.check(boss != null and str(boss.get("kind")) == "quarantine_master" and str(boss.call("art_kind")) == "quarantine_master",
+		"Quarantine Master: spawned via Roster in his own woodcut")
 	if boss == null:
 		return
 	var trophy: RefCounted = harbour_scene.rites.trophies.back()
@@ -315,8 +315,8 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 	lead.velocity = Vector3.ZERO
 
 	var boss: Node3D = harbour_scene.call_hunter("net_caster")
-	flow.check(boss != null and str(boss.get("kind")) == "net_caster" and str(boss.call("art_kind")) == "catcher",
-		"Net-Caster: spawned via Roster with Rat-catcher stand-in")
+	flow.check(boss != null and str(boss.get("kind")) == "net_caster" and str(boss.call("art_kind")) == "net_caster",
+		"Net-Caster: spawned via Roster in his own woodcut")
 	if boss == null:
 		return
 	var trophy: RefCounted = harbour_scene.rites.trophies.back()

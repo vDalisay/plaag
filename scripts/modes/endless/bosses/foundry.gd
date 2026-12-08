@@ -19,6 +19,9 @@ const KINDS := {
 	"hound": preload("res://scripts/modes/endless/bosses/hound_meshes.gd"),
 	"token": preload("res://scripts/modes/endless/bosses/token_meshes.gd"),
 	"executioner": preload("res://scripts/modes/endless/bosses/executioner_meshes.gd"),
+	# The Harbour's own.
+	"quarantine_master": preload("res://scripts/modes/endless/bosses/quarantine_master_meshes.gd"),
+	"net_caster": preload("res://scripts/modes/endless/bosses/net_caster_meshes.gd"),
 	# Their Journeymen, who come late in a Run (vigilance_director.gd).
 	"catcher_journeyman": preload("res://scripts/modes/endless/bosses/catcher_journeyman_meshes.gd"),
 	"doctor_journeyman": preload("res://scripts/modes/endless/bosses/doctor_journeyman_meshes.gd"),
@@ -27,7 +30,7 @@ const KINDS := {
 }
 
 static var meshes := {}             # "kind/pose" -> ArrayMesh
-static var inks := {}               # kind -> [body, pale, marks]
+static var inks := {}               # kind -> [body, pale, marks, flag]
 static var _pigment := {}           # kind -> the ink it was last printed in
 static var _cut := {}               # "kind/pose" -> Knife, still to be inked
 static var _lock := Mutex.new()
@@ -124,15 +127,20 @@ static func ink(kind: String) -> Array:
 		var marks := ShaderMaterial.new()
 		marks.shader = FLAT
 		marks.set_shader_parameter("tint", Color.WHITE)
-		inks[kind] = [figures.ink(Color.WHITE, Figures.BONE, rim), figures.ink(Color.WHITE, Figures.INK, rim * 0.5), marks]
+		inks[kind] = [figures.ink(Color.WHITE, Figures.BONE, rim), figures.ink(Color.WHITE, Figures.INK, rim * 0.5), marks,
+			figures.ink(Color.WHITE, Figures.INK, rim * 0.5)]
 		figures.free()
-		for m: ShaderMaterial in inks[kind].slice(0, 2):
+		for m: ShaderMaterial in [inks[kind][0], inks[kind][1], inks[kind][3]]:
 			m.shader = BODY
 			(m.next_pass as ShaderMaterial).shader = EDGE
-		# The line round what is pale is half as wide.
-		(inks[kind][1].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
+		# The line round what is pale is half as wide, and round a flag.
+		for i: int in [1, 3]:
+			(inks[kind][i].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
 		for m: ShaderMaterial in inks[kind]:
 			_print(m)
+		# A flag's cloth (knife.gd) is printed over the page near as well as far, so that
+		# its yellow stays: the one colour the page would not keep. Nobody else has one.
+		(inks[kind][3].next_pass.next_pass as ShaderMaterial).set_shader_parameter("print_from", 0.0)
 		# A hunter or his hound fights back: a thin line in his ink round all of him, last
 		# of all, outside each ink's own rim. A dead hound loses it (hound.gd).
 		if kind != "token" and EnemyEdge.on():

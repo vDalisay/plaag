@@ -67,17 +67,6 @@ func runs_during_ward() -> bool:
 	return true
 
 
-func pose_action() -> String:
-	match action:
-		"mark_pen":
-			return "vapour"
-		"mark_boat":
-			return "flask"
-		"recover":
-			return "bow"
-	return action
-
-
 func ward_goal(phase_num: int) -> int:
 	return 3 if phase_num >= 2 else 2
 
