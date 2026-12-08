@@ -11,8 +11,9 @@ extends RefCounted
 ##                 town's four standing in until they are built; step 1)
 ##   The Abbey    (archangel; no Exterminators, the Church hunts; step 4)
 ##
-## The Harbour and the Abbey use the town's ground, building kit and townsfolk as
-## stand-ins until their own art is cut. Changing an Area's Exterminators, kit,
+## The Harbour has its own streets and ground (harbour_chunk.gd) and dresses the
+## town's buildings; the Abbey uses the town's ground, building kit and
+## townsfolk as stand-ins until its own art is cut. Changing an Area's Exterminators, kit,
 ## townsfolk, end boss or next Area is a one-line edit in ROAD below.
 
 ## Per-Area difficulty step multipliers applied as pow(step_mult, area.step):
@@ -26,6 +27,14 @@ const PRESSURE_STEP := 1.20
 const TOWN_STREETS: Array[String] = [
 	"alley", "market", "churchyard", "riverside", "merchant_row",
 	"square", "well", "chapel", "granary",
+]
+
+## The Harbour's own streets (scripts/town/harbour_chunk.gd): quays along open
+## water, a timber wharf with a cog moored, warehouses with their crane, a
+## boatyard, the fish market by the tavern, the net lofts and the chandler's,
+## and the harbour square where a basin ends.
+const HARBOUR_STREETS: Array[String] = [
+	"quay", "wharf", "warehouses", "boatyard", "fish_market", "net_lofts", "harbour_square",
 ]
 
 const ROAD: Array[Dictionary] = [
@@ -45,10 +54,10 @@ const ROAD: Array[Dictionary] = [
 	{
 		"id": "harbour",
 		"name": "The Harbour",
-		"ground_kit": "town",       # stand-in; Harbour art needed
-		"building_kit": "town",     # stand-in; Harbour art needed
-		"streets": TOWN_STREETS,
-		"townsfolk": "harbour",     # Dockers, Sailors, Fishwives, the Harbour Watch (town figures stand in)
+		"ground_kit": "harbour",    # quays, basins, moles (harbour_chunk.gd)
+		"building_kit": "town",     # the town's kit buildings, dressed as warehouses, lofts, a tavern
+		"streets": HARBOUR_STREETS,
+		"townsfolk": "harbour",    # Dockers, Sailors, Fishwives, the Harbour Watch (town figures stand in)
 		# Stand-ins: the Quarantine Master and the Net-Caster replace these when built.
 		"exterminators": ["piper", "catcher", "doctor", "executioner"],
 		"end_boss": "bell_end",
@@ -137,6 +146,11 @@ static func streets_of(id: String) -> Array[String]:
 		for item: Variant in raw as Array:
 			out.append(str(item))
 	return out if not out.is_empty() else TOWN_STREETS.duplicate()
+
+
+## Whose streets and ground an Area is built of: "town" or "harbour".
+static func ground_kit_of(id: String) -> String:
+	return str(of(id).get("ground_kit", "town"))
 
 
 static func end_boss_of(id: String) -> String:

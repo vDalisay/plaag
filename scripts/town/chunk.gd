@@ -71,6 +71,11 @@ func house_count() -> int:
 	return frontage.size()
 
 
+## Where the street's wanderer first stands.
+func wander_spot() -> Vector3:
+	return origin + Vector3(0, 0, 5)
+
+
 func build_house(slot: int) -> void:
 	var lot := frontage[slot]
 	var model: String = KINDS[kind]

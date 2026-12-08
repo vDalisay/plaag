@@ -168,12 +168,17 @@ func _rest_far() -> void:
 
 func _begin_chunk(at: Vector2i) -> void:
 	build_stage = 0
-	active = Chunk.new()
+	active = _new_chunk()
 	add_child(active)
 	active.visual_stage = visual_stage
 	active.begin(at, world_seed, themes_at(at))
 	if streaming and at == Vector2i.ZERO:
 		active.warm_merchant_front()
+
+
+## The street to build next: the town's, or an Area's own (round.gd).
+func _new_chunk() -> Chunk:
+	return Chunk.new()
 
 
 ## Override for Zone themes or deterministic Landmark spacing.
@@ -213,7 +218,7 @@ func _advance_chunk() -> void:
 func _add_wanderer() -> void:
 	var h: House = active._houses[0]["house"]
 	var p := _spawner.person_scene.instantiate() as Townsperson
-	p.position = active.origin + Vector3(0, 0, 5)
+	p.position = active.wander_spot()
 	p.wander_bounds = active.bounds.grow(4.0)
 	if not streaming:
 		p.wander_bounds = p.wander_bounds.intersection(bounds.grow(-1.0))

@@ -83,6 +83,31 @@ void fragment() {
 		light = max(light, step(length(sky*vec2(1.,1.9)) + .16*(ink_noise(sky*9. + t*.8)-.5), .16*wide));
 		col = mix(shaft.rgb, silt.rgb*.12, decay);
 		light *= step(.05, edge);
+	} else if (canal && COLOR.b < .5) {
+		// A Harbour basin (scripts/town/harbour_kit.gd says so in COLOR.b): black
+		// water under a slow tide, cut with a few long slivers that swell and
+		// taper to nothing, one row in three grey; a broken lap of bone a hand
+		// out from every wall and hull, a finer one further out, and the slivers
+		// dying away as they come near a hull.
+		float flow = .16;
+		vec2 q = vec2(m.x - t*flow, m.y);
+		col = mix(ink.rgb, silt.rgb*.4, decay);
+		float bend = .34*ink_noise(q*vec2(.21, .6)) + .12*sin(q.x*.7 + m.y*1.1);
+		float row = (m.y + bend)*1.25;
+		float id = floor(row);
+		float offset = ink_hash21(vec2(id, 3.7));
+		float run = q.x*(.24 + .14*offset) - t*(offset - .5)*.05;
+		float body = smoothstep(.55, .80, ink_noise(vec2(run*1.6, id*5.3)));
+		float stroke = pen(fract(row) - .5, .17*body*smoothstep(.7, 1.4, edge)) * step(.02, body);
+		float grey = step(.66, offset);
+		light = stroke*(1. - grey);
+		second = stroke*grey;
+		float drift = along - t*flow;
+		float lap = edge - .17 - .05*sin(along*1.7 + t*1.3) - .06*ink_noise(vec2(drift*2.2, t*.4));
+		float lip = pen(lap, .045 + .035*ink_noise(vec2(drift*1.3, 3.))) * step(.30, ink_noise(vec2(drift*2.4, 8.)));
+		float far = edge - .62 - .08*sin(along*1.1 - t*.9) - .10*ink_noise(vec2(drift*1.4, 2.));
+		float rim = pen(far, .032) * step(.52, ink_noise(vec2(drift*1.7, 13.)));
+		light = max(light, max(lip, rim)) * step(.05, edge);
 	} else {
 		float flow = canal ? .55 : .12;
 		vec2 q = vec2(m.x - t*flow, m.y);

@@ -22,6 +22,8 @@ func prepare(game: Node) -> Vector3:
 		var ahead := lead + dir * (32.0 + 14.0 * floori(turn / 8.0))
 		turn += 1
 		var cell := Vector2i((Vector2(ahead.x, ahead.z) / 28.0).floor())
+		if game.has_method("square_cell"):
+			cell = game.square_cell(cell, ahead)
 		var middle := Vector2(cell * 28) + Vector2(14, 14)
 		if (middle - Vector2(lead.x, lead.z)).dot(Vector2(dir.x, dir.z)) < 12.0:
 			continue
@@ -76,7 +78,8 @@ func _clear(game: Node, chunk: Node, rect: Rect2) -> void:
 	var keep: Array[Dictionary] = []
 	for b: Dictionary in chunk._blockers:
 		var p: Vector3 = b.xf.origin
-		if not b.get("yard", false) and not rect.has_point(Vector2(p.x, p.z)):
+		# The Harbour's open water stays a wall (harbour_chunk.gd).
+		if b.get("water", false) or not b.get("yard", false) and not rect.has_point(Vector2(p.x, p.z)):
 			keep.append(b)
 		else:
 			for shape: Node3D in chunk._collision.get_children():

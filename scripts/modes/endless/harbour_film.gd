@@ -76,6 +76,8 @@ func _run() -> void:
 		await _boat(start)
 		await _crossing(start)
 		await _harbour_square(start)
+		if OS.get_cmdline_user_args().has("--harbour-tour") or OS.get_cmdline_args().has("--harbour-tour"):
+			await _tour(start)
 	else:
 		await _canal_edge()
 		await _street_run(start)
@@ -177,6 +179,35 @@ func _harbour_square(from: Vector3) -> void:
 	_notes.append("harbour_square=%s" % [cell])
 	await _shot("harbour_square23", middle, 23.5)
 	await _shot("harbour_square34", middle, 34.0)
+
+
+## Each kind of Harbour street near the start: its quay and basin at 23 m, and
+## what it is known by at 13 m (in the street's own frame, x along the quay, z
+## out over the water).
+const TOUR := {"quay": Vector2(2.2, 7.3), "wharf": Vector2(3.7, 7.3), "warehouses": Vector2(-5.6, 2.6),
+		"boatyard": Vector2(-5.6, -2.0), "fish_market": Vector2(-4.6, 5.6), "net_lofts": Vector2(-6.0, -4.0), "quay_rite": Vector2(1.6, 7.3)}
+
+
+func _tour(from: Vector3) -> void:
+	if not game.has_method("street_kind_at"):
+		return
+	var seen := PackedStringArray()
+	for street: String in TOUR:
+		var cell := Vector2i.MAX
+		for at: Vector2i in _cells_near(game.coordinate_at(from), 5):
+			if game.street_kind_at(at) == street:
+				cell = at
+				break
+		if cell == Vector2i.MAX:
+			continue
+		seen.append("%s@%s" % [street, cell])
+		var facing := 1.0 if posmod(cell.y, 2) == 0 else -1.0
+		var origin := Vector3(cell.x * SIZE, 0.0, cell.y * SIZE)
+		var mark: Vector2 = TOUR[street]
+		await _go(origin + Vector3(0.0, 0.0, -2.0 * facing))
+		await _shot("street_%s" % street, origin + Vector3(0.0, 0.0, 0.5 * facing), 23.5)
+		await _shot("mark_%s" % street, origin + Vector3(mark.x, 0.0, mark.y) * facing, 13.0)
+	_notes.append("tour=%s" % ",".join(seen))
 
 
 ## Before the Harbour had water of its own: the town's nearest canal.
@@ -314,6 +345,11 @@ func _aim(at: Vector3, view: float) -> void:
 func _shot(tag: String, at: Vector3, view: float) -> void:
 	_aim(at, view)
 	await _wait(0.45)
+	# A still view waits for the streets it shows to stand; a running swarm doesn't.
+	for i in 150:
+		if tag.begins_with("swarm") or game.pending.is_empty() and game.active == null:
+			break
+		await _wait(0.1)
 	_n += 1
 	if DisplayServer.get_name() == "headless":
 		return
