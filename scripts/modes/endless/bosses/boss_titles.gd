@@ -9,6 +9,8 @@ const TITLES := {
 	"fumigator": "The Fumigator",
 	"gravedigger_captain": "The Gravedigger Captain",
 	"bone_burner": "The Bone-Burner",
+	"quarantine_master": "The Quarantine Master",
+	"net_caster": "The Net-Caster",
 	"reliquary": "The Reliquary",
 	"reliquary_end": "The Reliquary",
 	"inquisitor": "The Inquisitor",

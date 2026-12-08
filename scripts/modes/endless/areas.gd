@@ -67,8 +67,8 @@ const ROAD: Array[Dictionary] = [
 		"building_kit": "town",     # the town's kit buildings, dressed as warehouses, lofts, a tavern
 		"streets": HARBOUR_STREETS,
 		"townsfolk": "harbour",    # Dockers, Sailors, Fishwives, the Harbour Watch (town figures stand in)
-		# Stand-ins: the Quarantine Master and the Net-Caster replace these when built.
-		"exterminators": ["piper", "catcher", "doctor", "executioner"],
+		# The Harbour's own Exterminators (quarantine_master.gd, net_caster.gd).
+		"exterminators": ["quarantine_master", "net_caster"],
 		"end_boss": "bell_end",
 		"end_boss_title": "The Bell of Saint Roch",
 		"step": 1,
