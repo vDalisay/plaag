@@ -3,7 +3,7 @@
 Branch `harbourhunt` (worktree `C:\Users\Home\Documents\plaag-harbourhunt`, cut from `horde` after the Harbour's streets landed).
 A Neon code lane built the Quarantine Master and the Net-Caster, their check and their film. Neon's quota ran out before it wrote this handover. Opus (the director) then reviewed the work, ran it, fixed the film, merged `horde` in, and wrote this.
 
-No art was made in that lane: both wore stand-in figures and stand-in tokens. Opus has since cut their own; see "Art (Opus, 2026-12-08)" at the end.
+No art was made in that lane: both wore stand-in figures and stand-in tokens. Opus has since cut their own; see "Art (Opus, 2026-12-08)". The user found that cut did not read, so the two figures were cut again; see "Recut (Opus, 2026-12-08)" at the end.
 
 ## What a player meets
 
@@ -123,6 +123,8 @@ Sizes are in metres at the game's scale. The figures are cut by `foundry.gd` fro
 ## Art (Opus, 2026-12-08)
 
 Branch `harbourart` (worktree `C:\Users\Home\Documents\plaag-harbourart`). Both Exterminators now wear their own woodcut, and every stand-in token is replaced. Behaviour, timings, radii and the checks' counts are unchanged.
+
+This section records that first cut. Its figures, heads, stamps and thrown net have since been recut (see "Recut" below). What it says of the props, the hooks and the hull still stands.
 
 ### The figures
 
@@ -260,3 +262,109 @@ The runner marked the seed-43 town run FAIL for "2 resources still in use at exi
   - Two frames, `list` and `gone`, follow the burn's end where the burning deck was.
   - It needs the boat to be a mesh of its own, not baked into the street.
 - **An announce page** (`announce` PLATES) for each Harbour Exterminator. Today their arrival prints only the head plate.
+
+## Recut (Opus, 2026-12-08)
+
+Branch `harbourcut` (worktree `C:\Users\Home\Documents\plaag-harbourcut`, cut from `horde` at `c0897f77`). The user's word on the first cut: "No it doesnt read well. No clear characteristics in the art. Improve it". Both figures were cut again from the start, so that what tells each one sits in his outline and in a few big pale masses that live through the game's camera. Before, those cues were thin rims and detail cut inside black.
+
+It is art only. Pose names, actions, AIMED and SHOWN keep their roles, and SCALE, SIZE, FAR and all behaviour are unchanged. No check was touched.
+
+### What changed
+
+**The Quarantine Master** (`quarantine_master_meshes.gd`, the same 26 poses). He is a pompous official, upright with his chest out.
+- **Walk.** He struts with one fist on his hip and his knees thrown up.
+- **Hat.** A black tricorn as wide as his shoulders. Each of its three points is edged in a thick bone band, so they show from above.
+- **Wig and face.** Under the hat is a powdered periwig whose big curls frame a pale face: lids, nose and a set mouth.
+- **At his throat and belly.** White bands at his throat. A heavy pale chain of office sags to his belly, with the harbour's big padlock on it in the enemy's teal.
+- **Keys and stockings.** A ring of gaoler's keys and white stockings.
+- **Staff.** His staff of office is 6.5 m (`STAFF`) and carries the yellow flag above his hat. It is held at his side and a little behind him, so the flag flies clear of his face.
+- **Proclaiming.** In `proclaim0` and `proclaim1` he reads a pale order unrolled from his left fist.
+
+**The Net-Caster** (`net_caster_meshes.gd`, the same 28 poses). He is a hunched, heavy fisherman in black oilskins, legs set wide in thigh boots.
+- **Hat.** A wide sou'wester with a pale edge all round its brim and a long back flap that runs down his back.
+- **Beard.** A big pale bushy beard spills over his chest.
+- **The net.** A big pale rope grid in diamonds, with the teal leads on its hem. It is never on his back:
+  - in the walk, the glare, `flinch` and `fall0` it swings from his left fist;
+  - in `shake0`, `shake1`, `ward0` and `ward1` it is held out spread before him by its top;
+  - in `measure0` and `measure1` it is swung back from his right fist to cast;
+  - in the blown, spent and later fall poses it is dropped in a heap.
+- **Haul rope.** It is coiled on his right arm, and runs out of his fist in the throw and the haul.
+
+**Both figures.** A figure's script may set `FLAT_PALE`, and both do. The hook is four lines in `foundry.gd`: a figure with `FLAT_PALE` sets its pale ink's `flat_tones`. Under the lantern, outside its pool, a shaded bone sank to black and took his likeness with it; now his pale masses print flat. No other figure sets it.
+
+**Heads and stamps.** `portraits.gd` HEADS and `woodcut.gd` STAMPS have new `quarantine_master` and `net_caster` drawings, made to match the figures.
+- **The Master:** a tricorn with thick lace bands, three curls a side, a pale face, stock and bands, the chain links and a teal padlock with its keyhole.
+- **The Caster:** a sou'wester with a wet pale edge, glinting eyes, the big beard, rope coils, the net's lattice over his shoulders, its hem rope and teal leads.
+
+**The thrown net** (`token_meshes.gd`). `net_fly` and `net_open` used to be black with seven thin cords. They now carry the same pale diamond lattice as the net he walks with (eight cords each way) and a pale rope round the rim. `net_full` gets four more cord gouges. The flags, posts, chain, brand, deck fire and drag marks are untouched.
+
+### Commits
+
+- `ca357c30`: the Quarantine Master, and the `FLAT_PALE` hook.
+- `512d630e`: the Net-Caster.
+- `10a6eedd`: the heads and stamps.
+- `7b1cdfd5`: the thrown net.
+- `1139e0ea`: the staff at the Master's side; the sou'wester reads as a hat from behind.
+- `2b272a6a`: the crops.
+
+### Crops (`films/art/recut_*`, 3440x1440, seed 43)
+
+The figures come from the boss gallery (`--boss-gallery=quarantine_master,net_caster`, rendered, run `20261208-175408`). The hunt film is run `20261208-175431` after the recut and run `20261208-175632` before it; for the before, the six files were checked out at `c0897f77`.
+
+| Crop | What it shows |
+|---|---|
+| `recut_qm_view13_3440x1440.jpg`, `recut_nc_view13_3440x1440.jpg` | The gameplay camera's view, whole. |
+| `recut_qm_far_34_55_70.jpg`, `recut_nc_far_34_55_70.jpg` | The far zooms, stacked. |
+| `recut_qm_poses_1`-`3.jpg`, `recut_nc_poses_1`-`3.jpg` | Every pose at full size, in POSES order, ten to a sheet, cut from the gallery's sheets at native pixels. |
+| `recut_silhouettes.png` | Four poses each of the Master, the Caster, the Rat-catcher, the Plague Doctor, the Executioner and the Piper, filled flat black, each at his own SIZE. Left: at 60 px a metre. Right: at 26 px a metre, about the far view's size. |
+| `recut_light_masses.png` | The same figures with only their pale, teal, red and yellow masses lit, the rest black. |
+| `recut_qm_before_after.jpg`, `recut_nc_before_after.jpg` | Before against after: the gameplay camera, far at 55 m, two frames from the hunt film, the cut (paper, lantern dark, flat black), and the head and stamps. |
+| `recut_portraits_qm_nc.png` | The new heads at plate, HUD and stamp sizes. |
+
+### Checks (on `harbourcut`, after the last cut)
+
+| Command | Result |
+|---|---|
+| `--endless-check --area=harbour --harbour-hunt-check --seed=43` | `ENDLESS_HARBOUR_HUNT checks=28 failed=0` (`20261208-175504`) |
+| `--endless-check --area=harbour --harbour-folk-check --seed=43` | `ENDLESS_HARBOUR_FOLK checks=14 failed=0` (`20261208-175514`) |
+| `-Check import` | PASS (`20261208-175523`) |
+| `--endless-probe --area=harbour --harbour-hunt-film --seed=43` (3440x1440) | `HARBOUR_HUNT_FILM ok=true`, all 10 lines ok (`20261208-175431`) |
+| boss gallery, both kinds (3440x1440) | PASS, with no script errors (`20261208-175408`) |
+
+### How they read now
+
+- **In flat black.**
+  - **The Master** is the only tall, narrow Exterminator with a pole and a flag above him and the three points of a hat. He is told from everyone at every size.
+  - **The Caster** is low and wide, with a round brim. Walking, his net makes a big lump at his side. Spread, it shows a lattice even in silhouette. He can still be taken for the Executioner's bulk when he is neither carrying nor spreading the net.
+- **In light masses.**
+  - **The Master:** a yellow flag at the top; a pale face and curls under a pale-edged hat; white bands; the chain's arc to a teal lock. None of the others has this pattern.
+  - **The Caster:** a striped pale beard under a pale ring of brim, and a pale lattice with a row of teal leads.
+- **In the game.**
+  - At 3440 and in the lit pool both read at once.
+  - From 34 to 55 m the flag and the staff tell the Master. The ring, the beard and the net tell the Caster.
+  - At 70 m:
+    - the Master is still a staff and a flag over a pale face;
+    - the Caster is still a pale brim ring, a beard and a net at his side.
+
+### What reads weakest, honestly
+
+- **The Master turned three-quarters** (yaw near +0.7, the far side of the turn):
+  - his head is small and less clear, and the staff passes close to his cheek;
+  - the flag stays above the hat.
+- **The Master in lantern's dark.**
+  - Out of the pool his pale prints grey and flat. The face, wig and bands hold up, but the chain thins to a faint line.
+  - The grey of his pale is close to the grey of the hatched quay.
+- **His strut.** The thrown-up knee barely shows under the skirts of his coat from the game's camera. The walk reads as upright and proud more than as strutting.
+- **The Caster from behind.** In the haul (aimed, so he turns his back) he is a black back under a hat ring with a rope. Only the brim, the flap and the rope tell him there; the beard and net are hidden.
+- **His net in flat black.** Carried, it is a solid lump. It reads as a net by its pale cords and teal leads, not by its outline.
+- **His cast.** Once the net has left him, in `throw0`, `throw1` and `payout`, he is the hat, the beard and a rope out of his fist. The thrown net token carries the moment, not the figure.
+
+### Still to draw
+
+- Everything listed under "Still to draw" above is still to draw: the hull going down, and the announce pages.
+- **The props.**
+  - The deck fire's tongues still read a little as spikes far off.
+  - The drag marks are four straight scores.
+  - Both were optional here and were not touched.
+- **A clearer three-quarter head for the Master.** The hat brim could be tilted up on the far side, with the curls widened, so his face keeps its pale mass when he turns away.
+- **A pale mark for the Caster's back.** For example the net's cork line or a pale sou'wester flap across his shoulders, so the haul from behind is his alone.
