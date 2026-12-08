@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TownsfolkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/townsfolk_def.gd" id="1_def"]
+[ext_resource type="Resource" path="res://data/weapons/spade.tres" id="2_wpn"]
+
+[resource]
+script = ExtResource("1_def")
+id = "pits_gravedigger"
+look = "club"
+weapon = ExtResource("2_wpn")
+walk_speed = 1.6
+hp_note = "Plague Pits gravedigger with spade and mattock"
+tier = 2
+base_weight = 0.75
+gain_multiplier = 0.85

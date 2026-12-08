@@ -129,6 +129,7 @@ const GUARD := preload("res://Assets/characters/guard/guard.glb")
 ## Each carries its own tool and has an "attack" clip; missing files fall
 ## back to the old peasant models.
 const HARBOUR_DOCKER_ROLES := ["baker", "water_carrier", "market_seller", "sweeper", "carpenter"]
+const PITS_CORPSE_BEARER_ROLES := ["baker", "water_carrier", "market_seller", "washerwoman"]
 const ROLE_MODELS := {
 	"plain": ["baker", "water_carrier", "washerwoman", "market_seller"],
 	"broom": ["sweeper"],
@@ -575,6 +576,12 @@ func _flee(delta: float, slow: float, sick: bool) -> void:
 			var harbour_node: Node = host.get("harbour") as Node
 			if harbour_node != null:
 				harbour_node.call("try_fling_gut_resident", self, _flee_dir)
+	elif def != null and def.id == "pits_corpse_bearer":
+		var host: Node = get_tree().get_first_node_in_group("crowd_host")
+		if host != null and host.get("pits") != null:
+			var pits_node: Node = host.get("pits") as Node
+			if pits_node != null:
+				pits_node.call("try_drop_corpse_resident", self)
 	_walk(_way_round(_flee_dir, delta), (FLEEING_SPEED if never_fight else FLEE_SPEED) * slow, delta)
 	_animate(delta, sick, true)
 
@@ -971,6 +978,23 @@ func _role_scene(item: String) -> PackedScene:
 			role = h_pick
 			var h_path := "res://Assets/characters/%s/%s.glb" % [h_pick, h_pick]
 			return load(h_path) as PackedScene if ResourceLoader.exists(h_path) else null
+	if def != null and def.id.begins_with("pits_"):
+		var p_pick := ""
+		match def.id:
+			"pits_corpse_bearer":
+				p_pick = String(PITS_CORPSE_BEARER_ROLES[_rng.randi() % PITS_CORPSE_BEARER_ROLES.size()])
+			"pits_flagellant":
+				p_pick = "washerwoman"
+			"pits_gravedigger":
+				p_pick = "carpenter" if (_rng.randi() & 1) == 0 else "sweeper"
+			"pits_watch":
+				p_pick = "lantern_watchman"
+			"pits_pyre_keeper":
+				p_pick = "town_guard" if (_rng.randi() & 1) == 0 else "lantern_watchman"
+		if p_pick != "":
+			role = p_pick
+			var p_path := "res://Assets/characters/%s/%s.glb" % [p_pick, p_pick]
+			return load(p_path) as PackedScene if ResourceLoader.exists(p_path) else null
 	var key := item
 	if look == "guard":
 		key = "guard_torch" if item == "torch" else "guard_club"

@@ -5,20 +5,25 @@ extends RefCounted
 ## the Abbey (step 0 to 4). Walk on never skips ahead (the user, 2026-12-08): an
 ## Area's "next" is the next Area only once that one is built, and until then its
 ## end boss offers only End here. Today the town walks on to the Harbour, and the
-## Harbour ends the road; the Abbey is reached only by --area=abbey.
-##   The Town     (reliquary_end; all four of today's Exterminators; step 0)
-##   The Harbour  (bell_end; the Quarantine Master and the Net-Caster, with the
-##                 town's four standing in until they are built; step 1)
-##   The Abbey    (archangel; no Exterminators, the Church hunts; step 4)
+## Harbour ends the road; the Plague Pits (--area=pits) and the Abbey (--area=abbey)
+## are reached by flag until their streets and end bosses exist.
+##   The Town        (reliquary_end; all four of today's Exterminators; step 0)
+##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster, with the
+##                    town's four standing in until they are built; step 1)
+##   The Plague Pits (bell_end standing in for the Inquisitor; the Fumigator, the
+##                    Gravedigger Captain and the Bone-Burner, with the town's four
+##                    standing in until they are built; step 2)
+##   The Abbey       (archangel; no Exterminators, the Church hunts; step 4)
 ##
-## The Harbour and the Abbey use the town's ground, building kit and townsfolk as
-## stand-ins until their own art is cut. Changing an Area's Exterminators, kit,
+## The Harbour, the Plague Pits and the Abbey use the town's ground and building kit
+## as stand-ins until their own art is cut. Changing an Area's Exterminators, kit,
 ## townsfolk, end boss or next Area is a one-line edit in ROAD below.
 
 ## Per-Area difficulty step multipliers applied as pow(step_mult, area.step):
-##   step 0 (Town):    health x1.00, damage x1.00, pressure x1.00
-##   step 1 (Harbour): health x1.35, damage x1.15, pressure x1.20
-##   step 4 (Abbey):   health x3.32, damage x1.75, pressure x2.07
+##   step 0 (Town):        health x1.00, damage x1.00, pressure x1.00
+##   step 1 (Harbour):     health x1.35, damage x1.15, pressure x1.20
+##   step 2 (Plague Pits): health x1.82, damage x1.32, pressure x1.44
+##   step 4 (Abbey):       health x3.32, damage x1.75, pressure x2.07
 const HEALTH_STEP := 1.35
 const DAMAGE_STEP := 1.15
 const PRESSURE_STEP := 1.20
@@ -55,6 +60,21 @@ const ROAD: Array[Dictionary] = [
 		"end_boss_title": "The Bell of Saint Roch",
 		"step": 1,
 		"next": "",                 # the Plague Pits, once built
+	},
+	{
+		"id": "pits",
+		"name": "The Plague Pits",
+		"ground_kit": "town",       # stand-in; Plague Pits art needed
+		"building_kit": "town",     # stand-in; Plague Pits art needed
+		"streets": TOWN_STREETS,
+		"townsfolk": "pits",        # Corpse-bearers, Gravediggers, Flagellants, the Pit Watch (town figures stand in)
+		# Stand-ins: the Fumigator, the Gravedigger Captain and the Bone-Burner replace these when built.
+		"exterminators": ["piper", "catcher", "doctor", "executioner"],
+		# Stand-in: the Inquisitor replaces this when built.
+		"end_boss": "bell_end",
+		"end_boss_title": "The Bell of Saint Roch",
+		"step": 2,
+		"next": "",                 # the Countryside, once built
 	},
 	{
 		"id": "abbey",
