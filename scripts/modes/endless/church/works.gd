@@ -528,4 +528,4 @@ static func list() -> Dictionary:
 	return sets
 
 
-const SLOTS := {"link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 8, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_split": 2, "cart": 2}
+const SLOTS := {"link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 48, "staff": 80, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_split": 2, "cart": 2}

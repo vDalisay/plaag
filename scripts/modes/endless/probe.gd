@@ -445,7 +445,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--church="):
 			church_queue = Array(a.trim_prefix("--church=").split(","))
-			sealed_end_probe = "reliquary_end" if church_queue.has("reliquary_end") else ("bell_end" if church_queue.has("bell_end") else "")
+			sealed_end_probe = "reliquary_end" if church_queue.has("reliquary_end") else ("bell_end" if church_queue.has("bell_end") else ("inquisitor_end" if church_queue.has("inquisitor_end") else ""))
 			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
@@ -1575,6 +1575,9 @@ func finish() -> void:
 	}
 	sample.merge(game.effects.breeds.sample())
 	sample["breed_by_minute"] = breed_by_minute
+	if game.church.has_meta(&"inquisitor_end"):
+		# Only where he was fought, so the town's and the Harbour's samples read as before.
+		sample["inquisitor_end"] = game.church.get_meta(&"inquisitor_end")
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
 	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
 	if next < pair_runs:
