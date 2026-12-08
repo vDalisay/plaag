@@ -1,19 +1,24 @@
 extends RefCounted
 ## The Road of Areas (docs/plan/contrast-and-pressure.md, Decisions 9, 13, 14, 15;
-## GLOSSARY.md: Area): one ordered table of the built Areas and their difficulty
-## step. Until the Plague Pits and the Countryside are built, the road runs:
-##   1. The Town     (reliquary_end; Piper, Rat Catcher; step 0)
-##   2. The Harbour  (bell_end; Plague Doctor, Executioner; step 1)
-##   3. The Abbey    (archangel; no Exterminators; step 2 — end of the road)
+## GLOSSARY.md: Area): one table of the built Areas and their difficulty step.
+## The whole road runs the town, the Harbour, the Plague Pits, the Countryside and
+## the Abbey (step 0 to 4). Walk on never skips ahead (the user, 2026-12-08): an
+## Area's "next" is the next Area only once that one is built, and until then its
+## end boss offers only End here. Today the town walks on to the Harbour, and the
+## Harbour ends the road; the Abbey is reached only by --area=abbey.
+##   The Town     (reliquary_end; all four of today's Exterminators; step 0)
+##   The Harbour  (bell_end; the Quarantine Master and the Net-Caster, with the
+##                 town's four standing in until they are built; step 1)
+##   The Abbey    (archangel; no Exterminators, the Church hunts; step 4)
 ##
-## Harbour and Abbey use the town's ground, building kit and townsfolk as stand-ins
-## until their own art is cut. Changing an Area's Exterminators, kit, townsfolk or
-## end boss is a one-line edit in ROAD below.
+## The Harbour and the Abbey use the town's ground, building kit and townsfolk as
+## stand-ins until their own art is cut. Changing an Area's Exterminators, kit,
+## townsfolk, end boss or next Area is a one-line edit in ROAD below.
 
 ## Per-Area difficulty step multipliers applied as pow(step_mult, area.step):
 ##   step 0 (Town):    health x1.00, damage x1.00, pressure x1.00
 ##   step 1 (Harbour): health x1.35, damage x1.15, pressure x1.20
-##   step 2 (Abbey):   health x1.82, damage x1.32, pressure x1.44
+##   step 4 (Abbey):   health x3.32, damage x1.75, pressure x2.07
 const HEALTH_STEP := 1.35
 const DAMAGE_STEP := 1.15
 const PRESSURE_STEP := 1.20
@@ -31,10 +36,11 @@ const ROAD: Array[Dictionary] = [
 		"building_kit": "town",
 		"streets": TOWN_STREETS,
 		"townsfolk": "town",
-		"exterminators": ["piper", "catcher"],
+		"exterminators": ["piper", "catcher", "doctor", "executioner"],
 		"end_boss": "reliquary_end",
 		"end_boss_title": "The Reliquary",
 		"step": 0,
+		"next": "harbour",
 	},
 	{
 		"id": "harbour",
@@ -43,10 +49,12 @@ const ROAD: Array[Dictionary] = [
 		"building_kit": "town",     # stand-in; Harbour art needed
 		"streets": TOWN_STREETS,
 		"townsfolk": "town",        # stand-in; Harbour townsfolk art needed
-		"exterminators": ["doctor", "executioner"],
+		# Stand-ins: the Quarantine Master and the Net-Caster replace these when built.
+		"exterminators": ["piper", "catcher", "doctor", "executioner"],
 		"end_boss": "bell_end",
 		"end_boss_title": "The Bell of Saint Roch",
 		"step": 1,
+		"next": "",                 # the Plague Pits, once built
 	},
 	{
 		"id": "abbey",
@@ -58,7 +66,8 @@ const ROAD: Array[Dictionary] = [
 		"exterminators": [],
 		"end_boss": "archangel",
 		"end_boss_title": "The Archangel",
-		"step": 2,
+		"step": 4,
+		"next": "",                 # the end of the road
 	},
 ]
 
@@ -95,16 +104,17 @@ static func name_of(id: String) -> String:
 	return str(ROAD[idx]["name"]) if idx >= 0 else ""
 
 
+## The Area Walk on leads to from `id`, or "" when its end boss offers only End here.
 static func next_of(id: String) -> String:
 	var idx: int = index_of(id)
-	if idx < 0 or idx + 1 >= ROAD.size():
+	if idx < 0:
 		return ""
-	return str(ROAD[idx + 1]["id"])
+	var nxt := str(ROAD[idx].get("next", ""))
+	return nxt if has_id(nxt) else ""
 
 
 static func is_last(id: String) -> bool:
-	var idx: int = index_of(id)
-	return idx >= 0 and idx == ROAD.size() - 1
+	return has_id(id) and next_of(id) == ""
 
 
 static func step_of(id: String) -> int:

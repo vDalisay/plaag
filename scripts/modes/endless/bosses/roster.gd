@@ -17,9 +17,14 @@ var _restricted := false
 func set_allowed(kinds: Array) -> void:
 	_restricted = true
 	allowed.clear()
+	# In SCENES' order, whatever order the road lists them in: the town's four then
+	# shuffle exactly as they did before Areas, and a seed keeps its Exterminators.
+	var wanted: Array[String] = []
 	for raw: Variant in kinds:
+		wanted.append(str(raw))
+	for raw: Variant in SCENES.keys():
 		var k: String = str(raw)
-		if SCENES.has(k) and not allowed.has(k):
+		if wanted.has(k):
 			allowed.append(k)
 	bag.clear()
 

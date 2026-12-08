@@ -21,8 +21,10 @@ static func exercise(flow: Node, town: Node) -> void:
 	var road_ids: Array[String] = Areas.ids()
 	var expected_road: Array[String] = ["town", "harbour", "abbey"]
 	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> abbey (%s)" % str(road_ids))
-	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "abbey" and Areas.next_of("abbey") == "" and Areas.is_last("abbey"),
-		"Areas: next_of and is_last follow the road")
+	# Walk on never skips ahead: the Harbour ends the road until the Plague Pits are built.
+	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "" and Areas.next_of("abbey") == ""
+		and not Areas.is_last("town") and Areas.is_last("harbour") and Areas.is_last("abbey"),
+		"Areas: the town walks on to the Harbour, and the Harbour ends the road until the next Area is built")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end" and Areas.end_boss_of("abbey") == "archangel",
 		"Areas: end bosses match town=reliquary_end, harbour=bell_end, abbey=archangel")
 	flow.check(Areas.health_mult("town") < Areas.health_mult("harbour") and Areas.health_mult("harbour") < Areas.health_mult("abbey")
@@ -32,8 +34,8 @@ static func exercise(flow: Node, town: Node) -> void:
 
 	# 2. Only an Area's own Exterminators walk in (Town & Abbey checked here; Harbour checked after Walk on).
 	flow.check(str(town.get("area_id")) == "town", "Areas: fresh run begins in the town (%s)" % str(town.get("area_id")))
-	var town_ok: bool = _check_roster_only(town.hunters, ["piper", "catcher"])
-	flow.check(town_ok, "Areas: only Town's Exterminators (piper, catcher) walk in")
+	var town_ok: bool = _check_roster_only(town.hunters, ["piper", "catcher", "doctor", "executioner"])
+	flow.check(town_ok, "Areas: the town keeps all four of today's Exterminators")
 	var abbey_roster := Roster.new()
 	abbey_roster.set_allowed(Areas.exterminators_of("abbey"))
 	flow.check(abbey_roster.pool().is_empty() and abbey_roster.next() == null, "Areas: Abbey has no Exterminators")
@@ -129,9 +131,9 @@ static func exercise(flow: Node, town: Node) -> void:
 		"Areas: Harbour applies step-1 difficulty scaling (hp=%.2f, dmg=%.2f, pres=%.2f)" % [
 			float(harbour.get("area_health_mult")), float(harbour.get("area_damage_mult")), float(harbour.get("area_pressure_mult"))])
 
-	# Harbour's Exterminators: only Plague Doctor and Executioner.
-	var harbour_ok: bool = _check_roster_only(harbour.hunters, ["doctor", "executioner"])
-	flow.check(harbour_ok, "Areas: only Harbour's Exterminators (doctor, executioner) walk in")
+	# Harbour's Exterminators: the road table's (the town's four stand in until its own are built).
+	var harbour_ok: bool = _check_roster_only(harbour.hunters, Areas.exterminators_of("harbour"))
+	flow.check(harbour_ok, "Areas: only the Harbour's Exterminators walk in")
 
 	# 5. At 900 s town-time in Harbour, the sealed Bell of Saint Roch arrives (not the Archangel).
 	_clear_interrupts(harbour)
@@ -158,8 +160,8 @@ static func exercise(flow: Node, town: Node) -> void:
 	var h_page: Control = h_church.page as Control
 	var h_end_btn: Button = h_page.choices.get_child(0) as Button
 	var h_walk_btn: Button = h_page.choices.get_child(1) as Button
-	flow.check(bool(h_page.get("won")) and h_end_btn.visible and h_walk_btn.visible,
-		"Areas: beating Harbour's Bell offers End here and Walk on")
+	flow.check(bool(h_page.get("won")) and h_end_btn.visible and not h_walk_btn.visible,
+		"Areas: beating the Harbour's Bell offers only End here")
 	if not bool(h_page.get("won")):
 		return
 	Run.furthest_area = ""
