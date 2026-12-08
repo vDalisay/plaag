@@ -237,6 +237,8 @@ func _ready() -> void:
 	profile_frames = "--endless-probe" in OS.get_cmdline_user_args()
 	super()
 	LoadingScreen.pump()   # the loading screen's ring, while the run sets itself up
+	if field_ground:
+		_start_clear_of_hedges()
 	_rat.grow(0.0)
 	_tint_swarm()
 	var t_furn := Time.get_ticks_msec()
@@ -586,6 +588,18 @@ func hedges() -> Array[Dictionary]:
 		if chunk.has_method("hedge_list"):
 			out.append_array(chunk.hedge_list())
 	return out
+
+
+## The Lead Rat's start lies in the middle of the first street, which in the
+## Countryside is a field and may be a hedge between two: there it is set down
+## on the nearest open ground, or it would start walled in.
+func _start_clear_of_hedges() -> void:
+	var nav: NavField = _colony.nav
+	if nav == null or not nav.is_blocked_xy(_rat.position.x, _rat.position.z):
+		return
+	var to := nav.resolve_xy(Vector2(_rat.position.x, _rat.position.z))
+	_rat.position = Vector3(to.x, _rat.position.y, to.y)
+	last_position = _rat.position
 
 
 ## The ways through those hedges, walls and hurdles: {"at" (the middle of the

@@ -46,8 +46,8 @@ const OUT_DROOP := 0.95
 const WARD_FACES := {1: ["ox"], 2: ["lion", "eagle"], 3: ["man"]}
 
 ## A face set down to be bitten.
-const FACE_CAP := 22.0            # the most its meter climbs in a second
-const FACE_HALF := 14.0           # half of it at this bite rate
+const FACE_CAP := 13.0            # the most its meter climbs in a second
+const FACE_HALF := 40.0           # half of it at this bite rate
 const FACE_CLEANSE := 0.4
 const LOWER_TIME := [7.0, 6.2, 6.0]
 const FACE_SHARE := [20.0, 12.0]  # % of the bar a face put out gives, Wards I and II
@@ -56,7 +56,9 @@ const PATTERN_GAP := 1.1          # between a face raised (or put out) and the n
 const FIRST_PATTERN := 1.6
 
 ## Ward I: the Ox at the plough.
-const FURROWS := 3
+const FURROWS := 3                # the first time; one more each time it ploughs again, to FURROWS_MOST
+const FURROWS_MOST := 4
+const FURROW_TIGHT := 5.0          # the nearest furrows lie, to keep them in a narrow field
 const FURROW_SPACE := 6.2
 const FURROW_HALF := 1.05
 const FURROW_GAPS := 2
@@ -74,16 +76,19 @@ const ROAR_BURN := 1.5
 const ROAR_HALF := 0.46           # radians either side of its way
 const ROAR_HOLE := 1.4
 const ROAR_PUSH := 7.5            # metres a second it drives the swarm back
-const ROAR_NEXT := 0.45           # the second roar follows the first by this
+const ROAR_NEXT := 0.45           # each roar follows the last by this
+const ROARS_MOST := 3              # two the first time, then three
 const RISE_TIME := 1.0
 const RISE_HEIGHT := 7.5
 const HUNT_TIME := 2.5
-const LOCK_TIME := 0.7
+const LOCK_TIME := 0.55
 const STOOP_TIME := 0.35
 const STOOP_BURN := 0.3
 const SHADOW_CHASE := 0.78        # of the Lead Rat's best speed
-const STOOP_R := 3.8
+const STOOP_R := 4.2
 const STOOP_FIRE := 1.6
+const STOOPS_MOST := 2             # one the first time, then two, the second risen to at once
+const RERISE := 0.55               # of RISE_TIME, for the second
 const SHADOW_SIZE := 1.15
 
 ## Ward III: the sword that turns every way, and the Man's mark.
@@ -93,10 +98,12 @@ const SWEEP_HALF := 0.85          # metres either side of the blade
 const SWEEP_HOLE := 2.2
 const SWEEP_GAP := 3.2            # the band it leaves
 const MARK_FOLLOW := 2.8
-const MARK_LOCK := 0.7
+const MARK_LOCK := 0.55
 const MARK_BURN := 0.35
-const MARK_R := 2.6
+const MARK_R := 3.0
 const MARK_CHASE := 0.8
+const MARK_CHASE_MORE := 0.08       # faster each time the Man is raised again
+const SWEEPS_MOST := 3
 const MARK_STUCK := 1.4           # the sword stands in the street this long after
 
 ## Exhausted.
@@ -107,11 +114,13 @@ const SPENT_R := 4.4
 
 ## Fire by dwell, whole wounds.
 const FIRE_TICK := 0.15
-const FIRE_WOUND_EVERY := 0.4
+const FIRE_WOUND_EVERY := 0.5
+const ROAR_WOUND_EVERY := 0.8      # the roar's breath drives the swarm back more than it burns it
+const RING_WOUND_EVERY := 1.0      # the seal's flames, to what of the swarm spills onto them
 
 ## Damage & attrition (shares of the Lead Rat's max_health, shielded by church/shield.gd).
 ## Harder than the Inquisitor's (inquisitor_sealed.gd): more, faster and wider.
-const WOUND := {"furrow": 0.42, "roar": 0.40, "stoop": 0.56, "stoop_fire": 0.36, "sweep": 0.54, "mark": 0.58, "spent": 0.42}
+const WOUND := {"furrow": 0.48, "roar": 0.46, "stoop": 0.62, "stoop_fire": 0.40, "sweep": 0.60, "mark": 0.64, "spent": 0.42}
 const CEILING := {"stoop": 0.08, "sweep": 0.08, "mark": 0.075, "spent": 0.05}
 const FIRE := ["furrow", "roar", "stoop_fire"]
 
@@ -131,6 +140,8 @@ var furrows: Array = []           # [a: Vector3, b: Vector3] the furrows last la
 var field_given := false
 var field_rect := Rect2()
 var sweeps := 0
+var stoops := 0                   # the Eagle's stoops still to come this time
+var _furrow_n := FURROWS
 var _pattern_t := 0.0
 var _next_face := 0
 var _cycles := 0
@@ -506,15 +517,23 @@ func _begin_pattern() -> void:
 	var kind: String = left_now[_next_face % left_now.size()]
 	_next_face += 1
 	_cycles += 1
+	# Each time a face is raised again its pattern comes back more, faster and wider.
 	match kind:
 		"ox":
+			_furrow_n = mini(FURROWS_MOST, FURROWS + _again("ox"))
 			_plough()
 		"lion":
 			_roar()
 		"eagle":
+			stoops = mini(STOOPS_MOST, 1 + _again("eagle"))
 			_rise()
 		_:
 			_man()
+
+
+## How many times this face has been set down already.
+func _again(kind: String) -> int:
+	return int((rec["lowered"] as Dictionary).get(kind, 0))
 
 
 func _has_blow(kind: String) -> bool:
@@ -552,11 +571,25 @@ func lay_furrows(given: Array = []) -> Array:
 		var n1 := Vector3(-u.z, 0.0, u.x)
 		mid_off = _flat(here - ring_at).dot(n1)
 	var n := Vector3(-u.z, 0.0, u.x)
-	var room := ring_r - 1.0 - FURROW_SPACE * float(FURROWS - 1) * 0.5 - 4.0
+	var count := _furrow_n
+	var space := FURROW_SPACE
+	if field_given:
+		# Drawn in as near as they may lie, to keep them in the field.
+		var width := field_rect.size.y if u == Vector3.RIGHT else field_rect.size.x
+		space = clampf((width - 2.0) / float(maxi(1, count - 1)), FURROW_TIGHT, FURROW_SPACE)
+		var c2 := Vector3(field_rect.get_center().x, 0.0, field_rect.get_center().y)
+		var off2 := _flat(c2 - ring_at).dot(n)
+		var spread := space * float(count - 1) * 0.5
+		var w2 := width * 0.5 - 1.0
+		if spread <= w2:
+			mid_off = clampf(mid_off, off2 - w2 + spread, off2 + w2 - spread)
+		else:
+			mid_off = off2
+	var room := ring_r - 1.0 - space * float(count - 1) * 0.5 - 4.0
 	mid_off = clampf(mid_off, -room, room)
 	var lines: Array = []
-	for i in FURROWS:
-		var off := mid_off + (float(i) - float(FURROWS - 1) * 0.5) * FURROW_SPACE
+	for i in count:
+		var off := mid_off + (float(i) - float(count - 1) * 0.5) * space
 		var d := absf(off)
 		var r := ring_r - 0.3
 		if d >= r - 2.0:
@@ -714,7 +747,11 @@ func _roar() -> void:
 	var second := first + (0.95 if dice.randf() < 0.5 else -0.95)
 	if off.length() > 3.0 and absf(angle_difference(first, atan2(off.z, off.x))) > ROAR_HALF * 1.4:
 		second = atan2(off.z, off.x)
-	_cast_roar(second, w + ROAR_BURN + ROAR_NEXT / haste())
+	var step := ROAR_BURN + ROAR_NEXT / haste()
+	_cast_roar(second, w + step)
+	# Raised again, a third: back at the Lead Rat, from the other side of the first.
+	if mini(ROARS_MOST, 2 + _again("lion")) >= 3:
+		_cast_roar(first - angle_difference(first, second) * 0.5, w + step * 2.0)
 	rec["roars"] = int(rec["roars"]) + 1
 
 
@@ -758,7 +795,7 @@ func _hunt() -> void:
 # ------------------------------------------------------------------ Ward III: the Man and the sword
 func _man() -> void:
 	act = "sweep"
-	sweeps = 1 if _cycles <= 1 else 2
+	sweeps = mini(SWEEPS_MOST, 1 + _again("man"))
 	_sweep(SWEEP_WARN / haste())
 
 
@@ -774,8 +811,16 @@ func _sweep(warn: float) -> Blow:
 	var lo := SWEEP_HOLE + 1.5
 	var hi := near_edge - SWEEP_GAP - 1.0
 	# The band it leaves lies away from where the Lead Rat stands: it has to go there.
-	var mid := lead_r + (5.5 if lead_r < (lo + hi + SWEEP_GAP) * 0.5 else -5.5)
-	b.r_from = clampf(mid - SWEEP_GAP * 0.5, lo, maxf(lo, hi))
+	# Of the two sides, the one that keeps the band furthest from it once it fits.
+	var best_from := lo
+	var best_off := -1.0
+	for side: float in [5.5, -5.5]:
+		var from := clampf(lead_r + side - SWEEP_GAP * 0.5, lo, maxf(lo, hi))
+		var off := absf(from + SWEEP_GAP * 0.5 - lead_r)
+		if off > best_off:
+			best_off = off
+			best_from = from
+	b.r_from = best_from
 	b.r_to = b.r_from + SWEEP_GAP
 	var turn_way := 1.0 if dice.randf() < 0.5 else -1.0
 	b.angle = _lead_angle(at) + PI
@@ -830,7 +875,8 @@ func _steer_blows(delta: float) -> void:
 			"mark":
 				if b.until() > MARK_LOCK / haste():
 					var to := _flat(lead.global_position)
-					b.at = _inside(b.at.move_toward(to, MARK_CHASE * float(lead.max_speed) * delta), 1.5)
+					var chase := MARK_CHASE + MARK_CHASE_MORE * float(_again("man"))
+					b.at = _inside(b.at.move_toward(to, chase * float(lead.max_speed) * delta), 1.5)
 				elif not b.reversed:
 					b.reversed = true
 					(rec["mark_late"] as Array).append([snappedf(b.at.distance_to(_flat(lead.global_position)), 0.1)])
@@ -1135,9 +1181,10 @@ func _step_fire(delta: float) -> void:
 		var on_ring := in_fire == null and ring_on and _ring_burns(rp)
 		if in_fire == null and not on_ring:
 			continue
+		var every := FIRE_WOUND_EVERY if in_fire != null and in_fire.kind != "roar" else (ROAR_WOUND_EVERY if in_fire != null else RING_WOUND_EVERY)
 		var dwell := float(_fire_dwell.get(rid, 0.0)) + FIRE_TICK
-		if dwell >= FIRE_WOUND_EVERY:
-			dwell -= FIRE_WOUND_EVERY
+		if dwell >= every:
+			dwell -= every
 			sim.damage_rat(rid, 1.0)
 			hurt = true
 			rec["fire_wounds"] = int(rec["fire_wounds"]) + 1
@@ -1275,6 +1322,8 @@ func _on_blow_strike(b: Blow) -> void:
 			GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
 			shake(0.7)
 		"sweep":
+			# The band it spares, and where the Lead Rat stood as it began.
+			(rec["sweep_gap"] as Array).append([snappedf(b.r_from, 0.1), snappedf(b.r_to, 0.1), snappedf(_flat(lead.global_position - b.at).length(), 0.1)])
 			shake(0.45)
 		"mark":
 			_struck_at = _flat(b.at)
@@ -1352,9 +1401,11 @@ func _push_roar(b: Blow, delta: float) -> void:
 		if out.length() < 0.05:
 			out = _dir(b.angle)
 		var to := rp + out.normalized() * ROAR_PUSH * delta
+		# Driven back to the seal's edge, not into its fire.
 		var off := _flat(to - ring_at)
-		if off.length() > ring_r - 0.3:
-			to = Vector3(ring_at.x, rp.y, ring_at.z) + off.normalized() * (ring_r - 0.3)
+		var edge := ring_r - RING_BAND - 0.5
+		if off.length() > edge:
+			to = Vector3(ring_at.x, rp.y, ring_at.z) + off.normalized() * edge
 		if nav != null:
 			var safe: Vector2 = nav.resolve_xy(Vector2(to.x, to.z))
 			to = Vector3(safe.x, rp.y, safe.y)
@@ -1368,7 +1419,13 @@ func _on_blow_end(b: Blow) -> void:
 				_lower("lion")
 		"stoop":
 			if state == FIGHT:
-				_lower("eagle")
+				stoops -= 1
+				if stoops > 0:
+					# Up again at once from where it struck, for the second.
+					act = "rise"
+					act_left = RISE_TIME * RERISE / haste()
+				else:
+					_lower("eagle")
 		"sweep":
 			sweeps -= 1
 			if state == FIGHT and act == "sweep":
