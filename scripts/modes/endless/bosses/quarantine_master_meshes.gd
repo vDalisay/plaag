@@ -17,8 +17,9 @@ const TRIM := Knife.TRIM
 const FLAG := Knife.FLAG
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.13
-## The staff, from its iron foot to its knob.
-const STAFF := 5.9
+## The staff, from its iron foot to its knob: long enough that the flag flies above
+## his hat, never across his face when he turns.
+const STAFF := 6.5
 ## Strokes that go where their mark is; none is cut again for each quarter.
 const AIMED := {"hurl": false, "after": false}
 const SHOWN := ["walk0", "proclaim1", "raise0", "thump", "hurl", "stoop0", "ward1", "spent0"]
@@ -333,12 +334,15 @@ static func _staff(k: Knife, p: Dictionary) -> Array:
 	var face := side.cross(d).normalized()
 	if face.z < 0.0:
 		face = -face
-	k.dark.tube([foot, foot.lerp(top, 0.5) + side * 0.02, top], [0.075, 0.08, 0.07], INK, 6)
-	k.dark.tube([foot - d * 0.02, foot + d * 0.34], [0.085, 0.095], GREY, 6)
-	k.dark.tube([top - d * 0.04, top + d * 0.10, top + d * 0.22, top + d * 0.30], [0.09, 0.15, 0.13, 0.03], GREY, 7)
-	k.sliver(top + d * 0.06 + face * 0.12 + side * 0.04, top + d * 0.24 + face * 0.10 + side * 0.03, 0.05, face)
-	k.sliver(foot.lerp(top, 0.80) + face * 0.07, foot.lerp(top, 0.46) + face * 0.07, 0.05, face)
-	_flag(k, top - d * 0.06, d, p.get("fly", Vector3(-1.0, 0.0, -0.3)), float(p.get("wave", 0.0)), float(p.get("limp", 0.0)))
+	# Thick as a mace: a thinner staff is all rim and reads as a white stick from far off.
+	k.dark.tube([foot, foot.lerp(top, 0.5) + side * 0.02, top], [0.105, 0.115, 0.10], INK, 6)
+	k.dark.tube([foot - d * 0.02, foot + d * 0.34], [0.115, 0.125], GREY, 6)
+	k.dark.tube([top - d * 0.04, top + d * 0.10, top + d * 0.22, top + d * 0.30], [0.12, 0.18, 0.16, 0.04], GREY, 7)
+	k.sliver(top + d * 0.06 + face * 0.18 + side * 0.04, top + d * 0.24 + face * 0.15 + side * 0.03, 0.05, face)
+	# Its light at one edge only: down the middle it made a white stick over the black coat.
+	k.sliver(foot.lerp(top, 0.78) + face * 0.07 + side * 0.08, foot.lerp(top, 0.56) + face * 0.07 + side * 0.08, 0.03, face)
+	if not p.get("bare", false):
+		_flag(k, top - d * 0.06, d, p.get("fly", Vector3(-1.0, 0.0, -0.3)), float(p.get("wave", 0.0)), float(p.get("limp", 0.0)))
 	return [foot, top, d]
 
 
@@ -500,7 +504,8 @@ static func _fallen(k: Knife, p: Dictionary) -> void:
 	elif not p.get("drape", false):
 		_staff(k, {"foot": Vector3(2.3, 0.08, -1.30), "lie": Vector3(-1.0, 0.0, -0.08), "fly": Vector3(0.0, 0.0, 1.0), "wave": 0.15})
 	else:
-		_staff(k, {"foot": Vector3(2.6, 0.08, -0.95), "lie": Vector3(-1.0, 0.0, -0.10), "fly": Vector3(0.0, 0.0, 1.0), "wave": 0.1, "limp": 0.0})
+		# The flag is off the staff and over him: one yellow, not two.
+		_staff(k, {"foot": Vector3(2.6, 0.08, -0.95), "lie": Vector3(-1.0, 0.0, -0.10), "bare": true})
 		_shroud(k, body)
 
 
