@@ -6,6 +6,7 @@ extends RefCounted
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
+const PitsFolk := preload("res://scripts/modes/endless/pits_folk.gd")
 const Paths := preload("res://scripts/modes/endless/crowd_paths.gd")
 const Doors := preload("res://scripts/modes/endless/crowd_doors.gd")
 const WARN_REACH := 6.5
@@ -129,6 +130,8 @@ func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 				p.wait = 0.0
 			if crowd.harbour != null and HarbourFolk.is_fishwife(p):
 				crowd.harbour.try_fling_gut(p)
+			if crowd.pits != null and PitsFolk.is_corpse_bearer(p):
+				crowd.pits.try_drop_corpse(p)
 			var due := p.flee_wait <= 0.0 if fleeing else p.wait <= 0.0
 			if due:
 				if gap > far:
@@ -303,6 +306,14 @@ func _march(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	if _colony.nav.is_blocked_xy(goal.x, goal.z):
 		goal = line + across * p.slot.x * 0.4
 	p.velocity = steer(p, goal, p.band.speed * 1.45 * slow)
+	if crowd.pits != null and PitsFolk.is_flagellant(p):
+		var f_mult: float = crowd.pits.flagellant_speed_mult(p)
+		if f_mult > 1.0:
+			var rush_goal: Vector3 = goal + ahead * 3.5
+			if _colony.nav.is_blocked_xy(rush_goal.x, rush_goal.z):
+				rush_goal = goal
+			p.velocity = steer(p, rush_goal, p.band.speed * 1.45 * f_mult * slow)
+		crowd.pits.try_flagellant_lash(p)
 	if p.band.kind == "pilgrims" and p.infection.is_infected() and gap < 7.0:
 		startle(p, true)
 	elif p.band.kind == "fishwives" and (gap < FLEEING_ALARM or p.infection.is_infected()):
@@ -376,6 +387,9 @@ func scare(p: Person) -> void:
 	# A Fishwife flings her guts as she breaks, whether she runs for a door or the street.
 	if crowd.harbour != null and HarbourFolk.is_fishwife(p):
 		crowd.harbour.try_fling_gut(p)
+	# A Corpse-bearer drops their carried corpse as they break, leaving food behind.
+	if crowd.pits != null and PitsFolk.is_corpse_bearer(p):
+		crowd.pits.try_drop_corpse(p)
 	if not doors.seek(p):
 		_run(p)
 
@@ -441,6 +455,9 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 		return
 	if crowd.harbour != null and HarbourFolk.is_sailor(p):
 		if crowd.harbour.steer_sailor(p, to_lead, gap, pace):
+			return
+	if crowd.pits != null and PitsFolk.is_gravedigger(p):
+		if crowd.pits.steer_gravedigger(p, to_lead, gap, pace):
 			return
 	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
 	var rats: Dictionary = _colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}

@@ -24,6 +24,11 @@ const HARBOUR_MINUTE_TYPES: Array[String] = [
 	"harbour_docker", "harbour_fishwife", "harbour_sailor",
 	"harbour_watch_lantern", "harbour_watch_pike", "harbour_sailor",
 ]
+const PITS_LADDER_PATH := "res://data/endless/pits_pressure_ladder.tres"
+const PITS_MINUTE_TYPES: Array[String] = [
+	"pits_corpse_bearer", "pits_flagellant", "pits_gravedigger",
+	"pits_watch", "pits_pyre_keeper", "pits_gravedigger",
+]
 const CAT_SCENE := "res://scenes/game/cat.tscn"
 ## Seeds the spawn dice: 77 plus the old Year 1347, so seeded runs replay as before.
 const SEED_BASE := 1424
@@ -99,6 +104,13 @@ func configure_area(folk_set: String) -> void:
 			_minute_defs.append(load("res://data/townsfolk/%s.tres" % id))
 		if ResourceLoader.exists(HARBOUR_LADDER_PATH):
 			_ladder = load(HARBOUR_LADDER_PATH) as PressureLadder
+	elif folk_set == "pits":
+		townsfolk_set = "pits"
+		_minute_defs.clear()
+		for id: String in PITS_MINUTE_TYPES:
+			_minute_defs.append(load("res://data/townsfolk/%s.tres" % id))
+		if ResourceLoader.exists(PITS_LADDER_PATH):
+			_ladder = load(PITS_LADDER_PATH) as PressureLadder
 
 
 ## Positions of the Marker3D children (gates placed in the scene).
@@ -199,7 +211,7 @@ func pick_def(v: float, no_cats := false) -> Resource:
 ## else null (the person keeps its plain look; in the Harbour, a Docker).
 func resident_def(rng: RandomNumberGenerator) -> Resource:
 	if rng.randf() >= RESIDENT_TYPE_CHANCE:
-		if townsfolk_set == "harbour" and not _minute_defs.is_empty():
+		if (townsfolk_set == "harbour" or townsfolk_set == "pits") and not _minute_defs.is_empty():
 			return _minute_defs[0]
 		return null
 	return pick_def(vigilance(), true)

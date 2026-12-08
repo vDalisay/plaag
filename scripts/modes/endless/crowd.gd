@@ -11,6 +11,7 @@ extends Node3D
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
+const PitsFolk := preload("res://scripts/modes/endless/pits_folk.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
@@ -82,6 +83,21 @@ const HARBOUR_FEASTS := {
 	"dockers": "A ship unloads",
 	"fishwives": "The fish market breaks",
 }
+## The Plague Pits' passive Bands (hostile rungs come from data/endless/pits_pressure_ladder.tres).
+## Stand-in figures: Corpse-bearers as market folk, Flagellants as the town's flagellant.
+const PITS_BASE_KINDS := {
+	"corpse_bearers": [0.3, 1.15, 14, 0, 1.2, 1.0, ["baker", "water_carrier", "market_seller", "washerwoman"], ""],
+	"flagellants": [0.8, 0.9, 12, 4, 2.6, 0.8, ["flagellant"], ""],
+}
+const PITS_RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["lantern_watchman", "town_guard"], "torch"]
+const PITS_ARRIVALS := {
+	"corpse_bearers": "Corpse-bearers",
+	"flagellants": "Flagellants",
+}
+const PITS_FEASTS := {
+	"corpse_bearers": "Dead carts at the pits",
+	"flagellants": "The flagellants walk",
+}
 ## The kinds this Run: the base ones, plus the ladder's rungs (register_ladder).
 var KINDS: Dictionary = BASE_KINDS.duplicate(true)
 ## Comes with an Exterminator, never by itself.
@@ -144,6 +160,7 @@ var siege := preload("res://scripts/modes/endless/siege_engine.gd").new()
 var pressure := preload("res://scripts/modes/endless/pressure.gd").new()
 var folk_set := "town"
 var harbour: HarbourFolk
+var pits: PitsFolk
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -216,6 +233,14 @@ func setup(owner_scene: Node) -> void:
 		harbour = HarbourFolk.new()
 		add_child(harbour)
 		harbour.setup(self)
+	elif folk_set == "pits":
+		KINDS = PITS_BASE_KINDS.duplicate(true)
+		ARRIVALS = PITS_ARRIVALS.duplicate()
+		FEASTS = PITS_FEASTS.duplicate()
+		HOSTILE = []
+		pits = PitsFolk.new()
+		add_child(pits)
+		pits.setup(self)
 	add_child(volleys)
 	volleys.setup(self)
 	add_child(siege)
@@ -260,17 +285,31 @@ func is_harbour() -> bool:
 	return folk_set == "harbour"
 
 
+func is_pits() -> bool:
+	return folk_set == "pits"
+
+
 func default_passive_kind() -> String:
-	return "dockers" if is_harbour() else "market"
+	if is_harbour():
+		return "dockers"
+	if is_pits():
+		return "corpse_bearers"
+	return "market"
 
 
 func default_hostile_kind() -> String:
-	return "sailors" if is_harbour() else "mob"
+	if is_harbour():
+		return "sailors"
+	if is_pits():
+		return "gravediggers"
+	return "mob"
 
 
 func escort_band_kind(v: float) -> String:
 	if is_harbour():
 		return "fishwives" if v >= 2.2 else "dockers"
+	if is_pits():
+		return "flagellants" if v >= 2.2 else "corpse_bearers"
 	return "pilgrims" if v >= 2.2 else "market"
 
 
@@ -557,6 +596,11 @@ func new_band(kind: String) -> Band:
 		band.plated = false
 		band.ranked = false
 		band.body_scale = 1.0
+	elif kind == "corpse_bearers":
+		band.style = "market"
+		band.plated = false
+		band.ranked = false
+		band.body_scale = 1.0
 	else:
 		band.style = kind
 		band.plated = kind in ["guards", "retinue"]
@@ -707,6 +751,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.prop = "fork"
 			"harbour_watch", "harbour_pikemen", "harbour_wardens":
 				p.prop = "standard" if band.kind == "harbour_wardens" and band.rank % 5 == 0 else "torch" if p.role == "lantern_watchman" else "hunter"
+			"gravediggers", "mattock_men":
+				p.prop = "fork"
+			"pit_watch", "pyre_keepers", "pit_wardens":
+				p.prop = "standard" if band.kind == "pit_wardens" and band.rank % 5 == 0 else "torch"
 			_:
 				p.prop = "hunter" if band.rank % 5 == 0 else band.prop
 	else:
@@ -722,6 +770,12 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 			"harbour_watch":
 				p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
 				p.prop = "standard" if band.kind == "harbour_wardens" and band.rank % 5 == 0 else "torch" if p.role == "lantern_watchman" else "hunter"
+			"gravediggers":
+				p.task = Person.LEAD if band.rank % 5 == 2 else Person.RATS
+				p.prop = "fork"
+			"pit_watch":
+				p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
+				p.prop = "standard" if band.kind == "pit_wardens" and band.rank % 5 == 0 else "torch"
 			"ratters":
 				p.task = Person.LEAD if band.rank % 3 == 0 else Person.RATS
 				p.prop = "stick"
@@ -742,7 +796,12 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 					p.prop = "hunter" if p.task == Person.LEAD else ""
 			"retinue":
 				p.task = Person.RATS
-				p.prop = "standard" if band.rank % 4 == 0 else ("torch" if is_harbour() and p.role == "lantern_watchman" else "hunter" if is_harbour() else "")
+				if is_harbour():
+					p.prop = "standard" if band.rank % 4 == 0 else ("torch" if p.role == "lantern_watchman" else "hunter")
+				elif is_pits():
+					p.prop = "standard" if band.rank % 4 == 0 else "torch"
+				else:
+					p.prop = "standard" if band.rank % 4 == 0 else ""
 				p.state = Person.ESCORT
 			"market":
 				p.state = Person.MILL
@@ -787,6 +846,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		Armour.equip(p.infection, false)
 	if harbour != null:
 		harbour.on_recruit(p)
+	if pits != null:
+		pits.on_recruit(p)
 	return p
 
 
@@ -794,7 +855,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 func _guard(boss: Node3D) -> void:
 	if not boss.is_in_group("exterminator"):
 		return
-	var rspec: Array = HARBOUR_RETINUE_SPEC if is_harbour() else RETINUE_SPEC
+	var rspec: Array = HARBOUR_RETINUE_SPEC if is_harbour() else (PITS_RETINUE_SPEC if is_pits() else RETINUE_SPEC)
 	var band := Band.new()
 	band.kind = "retinue"
 	band.style = "retinue"
@@ -868,6 +929,8 @@ func _repay(band: RefCounted, n: int) -> void:
 func _send_off(p: Person) -> void:
 	if harbour != null:
 		harbour.on_remove(p)
+	if pits != null:
+		pits.on_remove(p)
 	p.state = Person.AWAY
 	p.velocity = Vector3.ZERO
 	p.blind_left = 0.0
@@ -904,6 +967,8 @@ func bring_back(p: Person) -> void:
 func forget_hidden(p: Person) -> void:
 	if harbour != null:
 		harbour.on_remove(p)
+	if pits != null:
+		pits.on_remove(p)
 	if p.infection.is_infected():
 		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
 	p.band.living -= 1
@@ -947,6 +1012,8 @@ func _physics_process(delta: float) -> void:
 		pressure.step(delta)
 		if harbour != null:
 			harbour.step(delta)
+		if pits != null:
+			pits.step(delta)
 		minds.tick(delta)
 	# At ward scale submit the twelve authored poses. Closer views also
 	# show travel between poses. Steering, wounds and projectiles keep ticking.
@@ -1051,7 +1118,10 @@ func _march(band: Band, delta: float) -> void:
 		band.route.pop_front()
 		return
 	band.heading = to.normalized()
-	band.anchor += band.heading * band.speed * delta
+	var march_speed: float = band.speed
+	if pits != null and band.kind == "flagellants" and pits.band_has_frenzy(band):
+		march_speed *= 1.35
+	band.anchor += band.heading * march_speed * delta
 	if band.kind in HOSTILE and band.anchor.distance_squared_to(lead.position) < 15.0 * 15.0:
 		band.roused = true
 
@@ -1384,6 +1454,33 @@ func knock_down(p: Person, way: Vector3, metres: float) -> bool:
 	p.yaw = atan2(-way.x, -way.z)
 	flung += 1
 	return true
+
+
+## Leaves a dropped corpse (e.g. from a fleeing Pits Corpse-bearer) in the
+## existing _meals / "corpses" pool and Bodies batch so the Colony Feeds on it
+## identically to a fallen townsperson.
+func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_value := 0.0) -> Corpse:
+	var meal: Corpse = _meals[0]
+	for corpse in _meals:
+		if corpse.meals_left == 0:
+			meal = corpse
+			break
+		if corpse.age > meal.age:
+			meal = corpse
+	var flat_at := Vector3(at.x, 0.0, at.z)
+	meal.generation += 1
+	meal.max_meals = 1
+	meal.meals_left = 1
+	meal.eaten = false
+	meal.age = 0.0
+	meal.position = flat_at
+	if not meal.is_in_group("corpses"):
+		meal.add_to_group("corpses")
+	if bodies != null:
+		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), flat_at)
+		bodies.lay(role, xf, seed_value, meal)
+		InkEffects.play(get_tree(), &"topple", flat_at, Vector3.ZERO, 0.7)
+	return meal
 
 
 # ------------------------------------------------------------------ how they fall

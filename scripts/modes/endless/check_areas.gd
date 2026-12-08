@@ -19,23 +19,31 @@ const BellSealed := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 static func exercise(flow: Node, town: Node) -> void:
 	# 1. Road table order, bosses, Exterminators and difficulty step.
 	var road_ids: Array[String] = Areas.ids()
-	var expected_road: Array[String] = ["town", "harbour", "abbey"]
-	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> abbey (%s)" % str(road_ids))
-	# Walk on never skips ahead: the Harbour ends the road until the Plague Pits are built.
-	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "" and Areas.next_of("abbey") == ""
-		and not Areas.is_last("town") and Areas.is_last("harbour") and Areas.is_last("abbey"),
-		"Areas: the town walks on to the Harbour, and the Harbour ends the road until the next Area is built")
-	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end" and Areas.end_boss_of("abbey") == "archangel",
-		"Areas: end bosses match town=reliquary_end, harbour=bell_end, abbey=archangel")
-	flow.check(Areas.health_mult("town") < Areas.health_mult("harbour") and Areas.health_mult("harbour") < Areas.health_mult("abbey")
-		and Areas.damage_mult("town") < Areas.damage_mult("harbour") and Areas.damage_mult("harbour") < Areas.damage_mult("abbey")
-		and Areas.pressure_mult("town") < Areas.pressure_mult("harbour") and Areas.pressure_mult("harbour") < Areas.pressure_mult("abbey"),
-		"Areas: health, damage and pressure step up each Area")
+	var expected_road: Array[String] = ["town", "harbour", "pits", "abbey"]
+	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> pits -> abbey (%s)" % str(road_ids))
+	# Walk on never skips ahead: the Harbour and the Pits end the road until their next Area is built.
+	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "" and Areas.next_of("pits") == "" and Areas.next_of("abbey") == ""
+		and not Areas.is_last("town") and Areas.is_last("harbour") and Areas.is_last("pits") and Areas.is_last("abbey"),
+		"Areas: the town walks on to the Harbour, and the Harbour still offers only End here")
+	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
+		and Areas.end_boss_of("pits") == "bell_end" and Areas.end_boss_of("abbey") == "archangel",
+		"Areas: end bosses match town=reliquary_end, harbour=bell_end, pits=bell_end, abbey=archangel")
+	flow.check(Areas.from_args(PackedStringArray(["--area=pits"])) == "pits"
+		and Areas.step_of("pits") == 2 and Areas.name_of("pits") == "The Plague Pits"
+		and str(Areas.of("pits").get("townsfolk", "")) == "pits",
+		"Areas: --area=pits is known to the road at step 2 with Pits townsfolk")
+	flow.check(Areas.health_mult("town") < Areas.health_mult("harbour") and Areas.health_mult("harbour") < Areas.health_mult("pits") and Areas.health_mult("pits") < Areas.health_mult("abbey")
+		and Areas.damage_mult("town") < Areas.damage_mult("harbour") and Areas.damage_mult("harbour") < Areas.damage_mult("pits") and Areas.damage_mult("pits") < Areas.damage_mult("abbey")
+		and Areas.pressure_mult("town") < Areas.pressure_mult("harbour") and Areas.pressure_mult("harbour") < Areas.pressure_mult("pits") and Areas.pressure_mult("pits") < Areas.pressure_mult("abbey"),
+		"Areas: health, damage and pressure step up town < harbour < pits < abbey")
 
-	# 2. Only an Area's own Exterminators walk in (Town & Abbey checked here; Harbour checked after Walk on).
+	# 2. Only an Area's own Exterminators walk in (Town, Pits & Abbey checked here; Harbour checked after Walk on).
 	flow.check(str(town.get("area_id")) == "town", "Areas: fresh run begins in the town (%s)" % str(town.get("area_id")))
 	var town_ok: bool = _check_roster_only(town.hunters, ["piper", "catcher", "doctor", "executioner"])
 	flow.check(town_ok, "Areas: the town keeps all four of today's Exterminators")
+	var pits_roster := Roster.new()
+	pits_roster.set_allowed(Areas.exterminators_of("pits"))
+	flow.check(_check_roster_only(pits_roster, Areas.exterminators_of("pits")), "Areas: Plague Pits uses the road table's Exterminators")
 	var abbey_roster := Roster.new()
 	abbey_roster.set_allowed(Areas.exterminators_of("abbey"))
 	flow.check(abbey_roster.pool().is_empty() and abbey_roster.next() == null, "Areas: Abbey has no Exterminators")

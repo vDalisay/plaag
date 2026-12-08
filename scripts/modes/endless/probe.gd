@@ -212,6 +212,14 @@ func _ready() -> void:
 			harbour_film.game = game
 			game.add_child.call_deferred(harbour_film)
 		return
+	if args.has("--pits-folk-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"pits_folk_film"):
+			get_tree().root.set_meta(&"pits_folk_film", true)
+			var pits_film: Node = preload("res://scripts/modes/endless/pits_folk_film.gd").new()
+			pits_film.game = game
+			game.add_child.call_deferred(pits_film)
+		return
 	if args.has("--drain-film") and not get_tree().root.has_meta(&"drain_film"):
 		get_tree().root.set_meta(&"drain_film", true)
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()
@@ -1487,6 +1495,7 @@ func finish() -> void:
 		"cordons_broken": game.crowd.pressure.cordons_broken,
 		"hostile_kinds": game.crowd.pressure.chosen_hostiles(),
 		"harbour_folk": game.crowd.harbour.summary() if game.crowd.harbour != null else {},
+		"pits_folk": game.crowd.pits.summary() if game.crowd.pits != null else {},
 		"rat_bursts": game.rat_burst.total_bursts,
 		"page_fault": page_fault,
 		"perks": game.stacks,

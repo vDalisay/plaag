@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/pressure_ladder.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+area_minutes = 15.0
+max_active = 3
+retire_seconds = 60.0
+hue_base_seconds = 90.0
+hue_min_seconds = 48.0
+cordon_base_seconds = 180.0
+cordon_min_seconds = 110.0
+cordon_from_seconds = 120.0
+rungs = [
+{"id": "gravediggers", "arrive": 1.0, "weight": 1.05, "least": 8, "columns": 4, "speed": 2.95, "gain": 0.85, "roles": ["carpenter", "sweeper"], "prop": "fork", "style": "gravediggers", "plated": false, "ranked": false, "scale": 1.03, "head_cost": 1.2, "spawner_type": "pits_gravedigger", "toast": "Gravediggers", "feast": "Spades in the mud", "hue_min": 6, "hue_max": 14},
+{"id": "pit_watch", "arrive": 2.6, "weight": 1.0, "least": 10, "columns": 5, "speed": 2.85, "gain": 0.58, "roles": ["lantern_watchman", "town_guard"], "prop": "torch", "style": "pit_watch", "plated": true, "ranked": true, "scale": 1.07, "head_cost": 1.35, "spawner_type": "pits_watch", "toast": "The Pit Watch", "feast": "Torches round the pits", "hue_min": 8, "hue_max": 16},
+{"id": "mattock_men", "arrive": 5.5, "weight": 1.05, "least": 10, "columns": 4, "speed": 3.1, "gain": 0.62, "roles": ["carpenter", "sweeper"], "prop": "fork", "style": "gravediggers", "plated": false, "ranked": false, "scale": 1.08, "head_cost": 1.4, "spawner_type": "pits_gravedigger", "toast": "Mattock-men", "feast": "The pit-gangs come", "hue_min": 8, "hue_max": 16},
+{"id": "pyre_keepers", "arrive": 9.0, "weight": 1.05, "least": 12, "columns": 5, "speed": 2.95, "gain": 0.45, "roles": ["lantern_watchman", "town_guard"], "prop": "torch", "style": "pit_watch", "plated": true, "ranked": true, "scale": 1.1, "head_cost": 1.5, "spawner_type": "pits_pyre_keeper", "toast": "Pyre-keepers", "feast": "The pyres turn out", "hue_min": 9, "hue_max": 18},
+{"id": "pit_wardens", "arrive": 12.2, "weight": 1.1, "least": 14, "columns": 5, "speed": 3.05, "gain": 0.35, "roles": ["town_guard", "lantern_watchman"], "prop": "standard", "style": "pit_watch", "plated": true, "ranked": true, "scale": 1.14, "head_cost": 1.65, "spawner_type": "pits_pyre_keeper", "toast": "Pit Wardens", "feast": "The Pit Watch closes ranks", "hue_min": 10, "hue_max": 20}
+]
