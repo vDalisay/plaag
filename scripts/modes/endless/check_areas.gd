@@ -126,6 +126,9 @@ static func exercise(flow: Node, town: Node) -> void:
 	var harbour_ok: bool = _check_roster_only(harbour.hunters, Areas.exterminators_of("harbour"))
 	flow.check(harbour_ok, "Areas: only the Harbour's Exterminators walk in")
 
+	# The Harbour's own streets: open water stops the swarm; planks and decks carry it.
+	await _check_harbour_streets(flow, harbour)
+
 	# 5. At 900 s town-time in Harbour, the sealed Bell of Saint Roch arrives (not the Archangel).
 	var h_church: Node = harbour.church
 	await _bring_end_boss(flow, harbour, "bell_end")
@@ -134,6 +137,7 @@ static func exercise(flow: Node, town: Node) -> void:
 		"Areas: Harbour's end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(h_church.active.keys()))
 	if bell == null:
 		return
+	await _check_bell_square(flow, harbour, bell)
 
 	# 6. Beating Harbour's Bell and choosing End here reaches Results as a win and records furthest Area.
 	await _defeat_bell_end(flow, harbour, bell)
@@ -159,6 +163,126 @@ static func exercise(flow: Node, town: Node) -> void:
 	flow.check(Run.furthest_area == "harbour", "Areas: Run recorded furthest Area reached (%s)" % Run.furthest_area)
 	Run.load_run()
 	flow.check(Run.furthest_area == "harbour", "Areas: furthest Area survived a save reload (%s)" % Run.furthest_area)
+
+
+## The Harbour's streets stand on its own kinds; the Colony's field is shut over
+## open water a pace off the quay, open on the quay behind it, and open on the
+## gangplanks and the decks of the boats one may board.
+static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 15000 and not (harbour.pending.is_empty() and harbour.active == null
+			and not bool(harbour.needs_field) and not (harbour.worker as Thread).is_started()):
+		await flow.get_tree().physics_frame
+	for _f in 3:
+		await flow.get_tree().physics_frame
+	var kinds: Array[String] = []
+	var strays: Array[String] = []
+	for street: Variant in harbour.chunks.values():
+		var kind: String = str(street.get("kind"))
+		kinds.append(kind)
+		if not Areas.HARBOUR_STREETS.has(kind):
+			strays.append(kind)
+	flow.check(bool(harbour.get("harbour")) and not kinds.is_empty() and strays.is_empty(),
+		"Areas: the Harbour stands on its own streets (%d streets, strays=%s)" % [kinds.size(), str(strays)])
+
+	var nav: NavField = harbour._colony.nav
+	var lines: Array[Dictionary] = harbour.quays()
+	var wet := 0
+	var shut := 0
+	var saved := 0
+	var dry := 0
+	var open := 0
+	for line: Dictionary in lines:
+		var a: Vector3 = line["a"]
+		var b: Vector3 = line["b"]
+		var out: Vector3 = line["out"]
+		for t: float in [0.12, 0.31, 0.5, 0.69, 0.88]:
+			var on: Vector3 = a.lerp(b, t)
+			var water: Vector3 = on + out * 1.6
+			if harbour.is_open_water(water):
+				wet += 1
+				if nav.is_blocked_xy(water.x, water.z):
+					shut += 1
+				var back: Vector2 = nav.resolve_xy(Vector2(water.x, water.z))
+				if not harbour.is_open_water(Vector3(back.x, 0.0, back.y)):
+					saved += 1
+			var land: Vector3 = on - out * 1.6
+			if str(line["kind"]) != "end" and not harbour.is_open_water(land):
+				dry += 1
+				if not nav.is_blocked_xy(land.x, land.z):
+					open += 1
+	flow.check(lines.size() >= 4 and wet >= 8 and shut == wet,
+		"Areas: open water shuts the Colony's field a pace off the quay (%d of %d points shut, %d edges)" % [shut, wet, lines.size()])
+	flow.check(wet > 0 and saved * 10 >= wet * 9,
+		"Areas: a rat pushed onto open water is put back on land or deck (%d of %d)" % [saved, wet])
+	flow.check(dry >= 8 and open * 2 >= dry,
+		"Areas: the quays behind the water stay open to the swarm (%d of %d points open)" % [open, dry])
+
+	var decks := 0
+	var decks_open := 0
+	var planks := 0
+	var planks_open := 0
+	for boat: Dictionary in harbour.boats():
+		if boat.has("deck"):
+			var deck: Rect2 = boat["deck"]
+			decks += 1
+			var mid: Vector2 = deck.get_center()
+			if not nav.is_blocked_xy(mid.x, mid.y) and not harbour.is_open_water(Vector3(mid.x, 0.0, mid.y)):
+				decks_open += 1
+		for plank: Dictionary in boat["gangplanks"]:
+			var pa: Vector3 = plank["a"]
+			var pb: Vector3 = plank["b"]
+			planks += 1
+			var whole := true
+			for t: float in [0.25, 0.5, 0.75]:
+				var on: Vector3 = pa.lerp(pb, t)
+				whole = whole and not nav.is_blocked_xy(on.x, on.z) and not harbour.is_open_water(on)
+			if whole:
+				planks_open += 1
+	flow.check(decks >= 1 and decks_open == decks,
+		"Areas: the swarm may stand on the moored decks (%d of %d open)" % [decks_open, decks])
+	flow.check(planks >= 1 and planks_open == planks,
+		"Areas: the swarm may cross the gangplanks (%d of %d open end to end)" % [planks_open, planks])
+	print("HARBOUR_STREETS streets=%d edges=%d water=%d/%d back=%d quay=%d/%d decks=%d/%d planks=%d/%d" % [
+		kinds.size(), lines.size(), shut, wet, saved, open, dry, decks_open, decks, planks_open, planks])
+
+
+## The Bell lands on its Square on land, and seals it: its middle is dry and a
+## third or more of its penitents find stone (where the ring runs out over the
+## basins the water itself is the seal, and no penitent stands on it).
+static func _check_bell_square(flow: Node, harbour: Node, bell: Node3D) -> void:
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+		_clear_interrupts(harbour)
+		await flow.get_tree().physics_frame
+	if not is_instance_valid(bell):
+		flow.check(false, "Areas: the Bell's seal finds its Square (the Bell is gone)")
+		return
+	var ring_at: Vector3 = bell.get("ring_at")
+	var ring_r: float = float(bell.get("ring_r"))
+	var kit: Array = bell.get("ring_kit") as Array
+	var nav: NavField = harbour._colony.nav
+	var wet := 0
+	for link: Variant in kit:
+		var at: Vector3 = (link as Array)[0]
+		if harbour.is_open_water(at):
+			wet += 1
+	var square: Vector3 = bell.get("square")
+	var edge: Dictionary = harbour.water_edge(ring_at)
+	var square_edge: Dictionary = harbour.water_edge(square)
+	# The Square lies where two quays meet back to back: some 17 m of stone each way.
+	flow.check(not harbour.is_open_water(square) and float(square_edge.get("distance", 0.0)) >= 12.0,
+		"Areas: the Bell's Square lies on the land between two basins (at %.1f, %.1f; water %.1f m off)" % [
+			square.x, square.z, float(square_edge.get("distance", -1.0))])
+	flow.check(bool(bell.get("sealed")) and not harbour.is_open_water(ring_at) and not nav.is_blocked_xy(ring_at.x, ring_at.z),
+		"Areas: the Bell's seal closes on dry stone (at %.1f, %.1f; water %.1f m off)" % [
+			ring_at.x, ring_at.z, float(edge.get("distance", -1.0))])
+	flow.check(kit.size() * 3 >= BellSealed.RING_PENITENTS and wet == 0,
+		"Areas: the Bell's penitents chain its ring on stone (%d of %d stand, %d on water, r=%.1f)" % [
+			kit.size(), BellSealed.RING_PENITENTS, wet, ring_r])
+	print("HARBOUR_BELL square=(%.1f, %.1f) square_water=%.1f ring=(%.1f, %.1f) r=%.1f ring_water=%.1f penitents=%d/%d" % [
+		square.x, square.z, float(square_edge.get("distance", -1.0)), ring_at.x, ring_at.z, ring_r,
+		float(edge.get("distance", -1.0)), kit.size(), BellSealed.RING_PENITENTS])
 
 
 static func _check_roster_only(roster: Roster, expected: Array[String]) -> bool:

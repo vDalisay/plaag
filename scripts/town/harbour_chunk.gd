@@ -261,6 +261,7 @@ func _add_water_walls() -> void:
 	for r: Rect2 in _wet:
 		_add_box(Transform3D(Basis.IDENTITY, _spot(r.get_center().x, r.get_center().y)), Vector3(r.size.x, 0.8, r.size.y))
 		_blockers.back()["water"] = true
+		_blockers.back()["push_z"] = true
 	for p: Vector2 in cut["posts"]:
 		_add_box(Transform3D(Basis.IDENTITY, _spot(p.x, p.y)), Vector3(0.44, 0.8, 0.44))
 		_blockers.back()["water"] = true
