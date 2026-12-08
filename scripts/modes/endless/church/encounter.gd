@@ -53,6 +53,12 @@ class Soul extends Node3D:
 				return global_position + Vector3(0.0, 6.2, -3.2)
 			"link":
 				return global_position + Vector3.UP * 1.4
+			"face":
+				# A Cherub's face set down (cherub_sealed.gd): just over the face itself.
+				return (post if post != Vector3.ZERO else global_position) + Vector3.UP * 1.1
+			"cherub":
+				var c := 3.6 * size
+				return global_position + Vector3(0.0, c * cos(LEAN), -c * sin(LEAN))
 		var tall := 2.6 * size
 		return global_position + Vector3(0.0, tall * cos(LEAN), -tall * sin(LEAN))
 

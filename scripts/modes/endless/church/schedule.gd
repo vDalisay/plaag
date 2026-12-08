@@ -8,6 +8,7 @@ const Bits := preload("res://scripts/modes/endless/church/bits.gd")
 const People := preload("res://scripts/modes/endless/church/people.gd")
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
+const CherubCast := preload("res://scripts/modes/endless/church/cherub_cast.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
 const Page := preload("res://scripts/modes/endless/church/page.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
@@ -19,6 +20,7 @@ const KINDS := {
 	"bell": preload("res://scripts/modes/endless/church/bell.gd"),
 	"bell_end": preload("res://scripts/modes/endless/church/bell_sealed.gd"),
 	"inquisitor_end": preload("res://scripts/modes/endless/church/inquisitor_sealed.gd"),
+	"cherub_end": preload("res://scripts/modes/endless/church/cherub_sealed.gd"),
 	"archangel": preload("res://scripts/modes/endless/church/archangel.gd"),
 }
 const ORDER := ["reliquary", "inquisitor", "bell", "archangel"]
@@ -98,6 +100,7 @@ func _ready() -> void:
 func _cut() -> void:
 	var all := People.list()
 	all.merge(Works.list())
+	all.merge(CherubCast.list())
 	var angel := Seraph.list()
 	for sets: Dictionary in [all, angel]:
 		for key: String in sets:
@@ -115,7 +118,7 @@ func _print(all_now := true) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	for key: String in _blocks.keys():
-		cast.pool(key, _blocks[key].mesh(cast), Works.SLOTS.get(key, 12), _blocks[key].throws)
+		cast.pool(key, _blocks[key].mesh(cast), CherubCast.slots(key, Works.SLOTS.get(key, 12)), _blocks[key].throws)
 		_blocks.erase(key)
 		if not all_now:
 			return
@@ -158,11 +161,14 @@ func holds_page() -> bool:
 			"inquisitor_end":
 				if foe.state in [foe.KNEEL, foe.EXHAUSTED] or foe.state == foe.FIGHT and not (foe.blows.is_empty() and foe.chains.is_empty()):
 					return true
+			"cherub_end":
+				if foe.state in [foe.LOWERED, foe.EXHAUSTED] or foe.state == foe.FIGHT and not foe.blows.is_empty():
+					return true
 			"archangel":
 				if foe.state in [foe.STRIKE_WARN, foe.STRIKE, foe.JUDGE_WARN, foe.JUDGE, foe.OPEN, foe.SHIFT]:
 					return true
 	for actor in going:
-		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 4.2 if actor.get_script() in [KINDS.reliquary_end, KINDS.bell_end, KINDS.inquisitor_end] else 2.8):
+		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 4.2 if actor.get_script() in [KINDS.reliquary_end, KINDS.bell_end, KINDS.inquisitor_end, KINDS.cherub_end] else 2.8):
 			return true
 	return false
 
@@ -171,7 +177,7 @@ func holds_page() -> bool:
 ## the Archangel, a Ward or its exhaustion, or a tell already begun: what is
 ## scripted plays out whole.
 func _held(kind: String, e: Encounter) -> bool:
-	if not Hourglass.church_held() or kind in ["archangel", "reliquary_end", "bell_end", "inquisitor_end"] or e.over or e.raid.active or e.raid.exhausted > 0.0:
+	if not Hourglass.church_held() or kind in ["archangel", "reliquary_end", "bell_end", "inquisitor_end", "cherub_end"] or e.over or e.raid.active or e.raid.exhausted > 0.0:
 		return false
 	if e.great != null and e.great.active():
 		return false
@@ -399,7 +405,7 @@ func unseen() -> Array:
 	var marks := []
 	for kind: String in active:
 		var actor: Encounter = active[kind]
-		var stamp := "reliquary" if kind == "reliquary_end" else ("bell_roch" if kind in ["bell", "bell_end"] else ("inquisitor" if kind == "inquisitor_end" else kind))
+		var stamp := "reliquary" if kind == "reliquary_end" else ("bell_roch" if kind in ["bell", "bell_end"] else ("inquisitor" if kind == "inquisitor_end" else ("cherub" if kind == "cherub_end" else kind)))
 		marks.append([actor.position + Vector3.UP, stamp, actor.burns(game._rat.position)])
 	return marks
 
@@ -424,8 +430,8 @@ func spawn(kind: String) -> void:
 	actor.setup(self, at)
 	var hunt := maxi(1, game.hunts + maxi(0, index) + 1)
 	actor.raid.setup(game, actor, kind, actor.raid_meter(), hunt)
-	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else kind.capitalize())))
-	var plate_kind := "reliquary" if kind == "reliquary_end" else ("bell" if kind == "bell_end" else ("inquisitor" if kind == "inquisitor_end" else kind))
+	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else kind.capitalize()))))
+	var plate_kind := "reliquary" if kind == "reliquary_end" else ("bell" if kind == "bell_end" else ("inquisitor" if kind == "inquisitor_end" else ("cherub" if kind == "cherub_end" else kind)))
 	game.announce.arrive(kind, title, actor, page.arrival.bind(plate_kind, title))
 
 
@@ -464,7 +470,7 @@ func won(kind := "archangel") -> void:
 		page.victory(run_name, false, true)
 		return
 	var boss_title: String = Areas.end_boss_title_of(cur_area) if kind == Areas.end_boss_of(cur_area) else (
-		"The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else kind.capitalize()))
+		"The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else kind.capitalize())))
 	)
 	run_name = boss_title
 	var page_title: String = Areas.name_of(cur_area)
