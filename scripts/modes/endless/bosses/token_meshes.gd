@@ -342,17 +342,28 @@ static func _net(k: Knife, dome: float, droop: float, crumple: float) -> void:
 		var a: Vector3 = grid[rings][s]
 		var b: Vector3 = grid[rings][(s + 1) % spokes]
 		k.dark.quad(a + Vector3.UP * 0.035, b + Vector3.UP * 0.035, b - Vector3.UP * 0.035, a - Vector3.UP * 0.035, INK_FAR, Vector3(0.0, a.y, 0.0))
-	# Cords two ways across it, never evenly spaced, stopping short of the rim.
-	for c: Array in [[0.70, -0.58, 0.045], [0.70, -0.18, 0.05], [0.70, 0.18, 0.045], [0.70, 0.62, 0.035], [-0.75, -0.42, 0.045], [-0.75, 0.06, 0.05], [-0.75, 0.48, 0.04]]:
-		var u := Vector2(cos(c[0]), sin(c[0]))
-		var o := Vector2(-u.y, u.x) * float(c[1])
-		var reach := sqrt(maxf(0.05, 0.86 - float(c[1]) * float(c[1])))
-		var p0 := o - u * reach
-		var p1 := o + u * reach * 0.90
-		var a := _net_at(p0.x, p0.y, dome, droop, crumple)
-		var b := _net_at(p1.x, p1.y, dome, droop, crumple)
-		var m := _net_at((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, dome, droop, crumple)
-		k.sliver(a, b, c[2], Vector3.UP, BONE, Vector3.UP * (m.y - (a.y + b.y) * 0.5))
+	# Its mesh: pale cords two ways across it in big diamonds, as on the net he carries,
+	# each cut in two so that it rides the billow; a rope round the rim.
+	for fam: float in [0.72, -0.72]:
+		for i in 8:
+			var off := -0.84 + i * 0.24 + 0.03 * sin(i * 2.3 + fam)
+			var u := Vector2(cos(fam), sin(fam))
+			var o := Vector2(-u.y, u.x) * off
+			var reach := sqrt(maxf(0.02, 0.90 - off * off))
+			var p0 := o - u * reach
+			var p1 := o + u * reach
+			var pm := (p0 + p1) * 0.5
+			for half: Array in [[p0, pm], [pm, p1]]:
+				var q0: Vector2 = half[0]
+				var q1: Vector2 = half[1]
+				var a := _net_at(q0.x, q0.y, dome, droop, crumple)
+				var b := _net_at(q1.x, q1.y, dome, droop, crumple)
+				var m := _net_at((q0.x + q1.x) * 0.5, (q0.y + q1.y) * 0.5, dome, droop, crumple)
+				k.sliver(a, b, 0.036 + 0.006 * sin(i * 1.7 + fam), Vector3.UP, BONE, Vector3.UP * (m.y - (a.y + b.y) * 0.5))
+	var rim := []
+	for s in spokes + 1:
+		rim.append(_on_net(TAU * s / spokes, 0.97, dome, droop, crumple) + Vector3.UP * 0.05)
+	k.pale.tube(rim, Knife.taper(0.05, 0.05, spokes + 1), BONE, 5)
 	var leads := [0.12, 0.09, 0.13, 0.08, 0.11, 0.10, 0.0, 0.13, 0.10]
 	for i in leads.size():
 		if float(leads[i]) <= 0.0:
@@ -386,7 +397,8 @@ static func _bundle(k: Knife) -> void:
 		[Vector2(0.95, 0.80), Vector2(0.86, 0.74), Vector2(0.52, 0.46), Vector2(0.14, 0.13), Vector2(0.03, 0.03)], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + 0.20 * maxf(0.0, cos(a * 4.0 + 0.6 + u * 0.9)) + 0.06 * cos(a * 9.0 + u), Vector3.BACK)
 	k.skin(k.dark, h, 16, INK_FAR)
-	for c: Array in [[0.15, -0.85, 2.90, -0.25, 0.05], [0.12, 0.05, 2.95, 0.12, 0.055], [0.18, 0.95, 2.85, 0.45, 0.045], [0.70, -1.50, 0.90, 1.40, 0.05], [1.50, -1.10, 1.60, 0.90, 0.045]]:
+	for c: Array in [[0.15, -0.85, 2.90, -0.25, 0.05], [0.12, 0.05, 2.95, 0.12, 0.055], [0.18, 0.95, 2.85, 0.45, 0.045], [0.70, -1.50, 0.90, 1.40, 0.05], [1.50, -1.10, 1.60, 0.90, 0.045],
+			[0.15, -0.30, 2.85, -1.10, 0.045], [0.15, 0.60, 2.85, -0.20, 0.045], [0.15, 1.40, 2.85, 0.70, 0.04], [2.20, -0.90, 2.25, 0.80, 0.04]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.04)
 	# Gathered at the neck and knotted.
 	var neck := h.middle(3.0)
