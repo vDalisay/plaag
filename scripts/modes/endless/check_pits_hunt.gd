@@ -72,11 +72,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 
 	var town_r := Roster.new()
 	town_r.set_allowed(Areas.exterminators_of("town"))
-	var harbour_r := Roster.new()
-	harbour_r.set_allowed(Areas.exterminators_of("harbour"))
-	flow.check(town_r.pool() == TOWN_ORDER and harbour_r.pool() == TOWN_ORDER,
-		"Pits hunt: Town and Harbour keep exact SCENES key order (town=%s, harbour=%s)" % [
-			str(town_r.pool()), str(harbour_r.pool())])
+	flow.check(town_r.pool() == TOWN_ORDER,
+		"Pits hunt: Town keeps exact SCENES key order (town=%s)" % str(town_r.pool()))
 
 	var j_pool: Array[String] = pits_scene.vigil._journeyman_pool()
 	flow.check(j_pool.is_empty(), "Pits hunt: no Journeymen for Pits Exterminators (pool=%s)" % str(j_pool))

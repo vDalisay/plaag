@@ -31,6 +31,7 @@ const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end"]
 const STEPS := {
 	"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3,
 	"fumigator": 3, "gravedigger_captain": 2, "bone_burner": 1,
+	"quarantine_master": 2, "net_caster": 2,
 	"field_burner": 2, "mother_of_cats": 4, "rat_knotter": 2,
 	"bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2,
 }
@@ -103,6 +104,8 @@ static func caption_of(ward: Node) -> String:
 		"fumigator": "Pots",
 		"gravedigger_captain": "Trenches",
 		"bone_burner": "Pyre",
+		"quarantine_master": "Posts",
+		"net_caster": "Nets",
 		"field_burner": "Fire lines",
 		"mother_of_cats": "Cats",
 		"rat_knotter": "Knot",
@@ -236,6 +239,8 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 		pace = 1.75 if kind == "doctor" else 1.85
 	elif kind in ["fumigator", "gravedigger_captain", "bone_burner", "field_burner", "mother_of_cats", "rat_knotter"]:
 		pace = 1.80
+	elif kind in ["quarantine_master", "net_caster"]:
+		pace = 1.80 if kind == "quarantine_master" else 1.90
 	elif kind == "reliquary":
 		pace = 1.55
 	elif kind == "reliquary_end":

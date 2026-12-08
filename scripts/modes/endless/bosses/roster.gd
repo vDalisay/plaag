@@ -10,6 +10,8 @@ const SCENES := {
 	"field_burner": preload("res://scenes/modes/endless/bosses/field_burner.tscn"),
 	"mother_of_cats": preload("res://scenes/modes/endless/bosses/mother_of_cats.tscn"),
 	"rat_knotter": preload("res://scenes/modes/endless/bosses/rat_knotter.tscn"),
+	"quarantine_master": preload("res://scenes/modes/endless/bosses/quarantine_master.tscn"),
+	"net_caster": preload("res://scenes/modes/endless/bosses/net_caster.tscn"),
 }
 const NAMES := {
 	"catcher": "Rat-catcher",
@@ -22,6 +24,8 @@ const NAMES := {
 	"field_burner": "Field-Burner",
 	"mother_of_cats": "Mother of Cats",
 	"rat_knotter": "Rat-Knotter",
+	"quarantine_master": "Quarantine Master",
+	"net_caster": "Net-Caster",
 }
 var dice := RandomNumberGenerator.new()
 var bag: Array = []
@@ -60,7 +64,9 @@ static func key(title: String) -> String:
 		"plague-doctor", "doctor"
 	).replace("gravedigger-captain", "gravedigger_captain").replace("bone-burner", "bone_burner").replace(
 		"field-burner", "field_burner"
-	).replace("mother-of-cats", "mother_of_cats").replace("rat-knotter", "rat_knotter")
+	).replace("mother-of-cats", "mother_of_cats").replace("rat-knotter", "rat_knotter").replace(
+		"quarantine-master", "quarantine_master"
+	).replace("net-caster", "net_caster")
 
 
 func next(last := "") -> PackedScene:

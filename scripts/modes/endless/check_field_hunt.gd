@@ -24,6 +24,7 @@ const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
 const FIELD_HUNTERS: Array[String] = ["field_burner", "mother_of_cats", "rat_knotter"]
 const TOWN_ORDER: Array[String] = ["catcher", "doctor", "executioner", "piper"]
 const PITS_ORDER: Array[String] = ["fumigator", "gravedigger_captain", "bone_burner"]
+const HARBOUR_ORDER: Array[String] = ["quarantine_master", "net_caster"]
 
 
 static func exercise(flow: Node, field_scene: Node) -> void:
@@ -78,7 +79,7 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 	harbour_r.set_allowed(Areas.exterminators_of("harbour"))
 	var pits_r := Roster.new()
 	pits_r.set_allowed(Areas.exterminators_of("pits"))
-	flow.check(town_r.pool() == TOWN_ORDER and harbour_r.pool() == TOWN_ORDER and pits_r.pool() == PITS_ORDER,
+	flow.check(town_r.pool() == TOWN_ORDER and harbour_r.pool() == HARBOUR_ORDER and pits_r.pool() == PITS_ORDER,
 		"Field hunt: Town, Harbour and Pits keep exact SCENES key order (town=%s, harbour=%s, pits=%s)" % [
 			str(town_r.pool()), str(harbour_r.pool()), str(pits_r.pool())])
 
