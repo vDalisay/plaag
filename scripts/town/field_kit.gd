@@ -345,16 +345,18 @@ static func wall(cut: HK.Cut, s0: float, s1: float, at: float, along_z: bool, ca
 	var s := s0 + 0.05
 	var k := 0
 	while s < s1 - 0.1:
-		var th := rng.randf_range(0.11, 0.16)
 		var cock := k % rng.randi_range(3, 4) == 0
-		var hh := rng.randf_range(0.3, 0.38) if cock else rng.randf_range(0.17, 0.24)
-		var lean := rng.randf_range(-0.03, 0.03)
-		var a: Vector2 = p.call(s, -ht * 1.05)
-		var b: Vector2 = p.call(minf(s + th, s1), ht * 1.05)
+		var th := rng.randf_range(0.16, 0.24) if cock else rng.randf_range(0.08, 0.2)
+		var hh := rng.randf_range(0.3, 0.38) if cock else rng.randf_range(0.15, 0.25)
+		# Each stone its own width across the wall, set a little off the line.
+		var shift := rng.randf_range(-0.05, 0.05)
+		var a: Vector2 = p.call(s, -ht * rng.randf_range(0.8, 1.12) + shift)
+		var b: Vector2 = p.call(minf(s + th, s1), ht * rng.randf_range(0.8, 1.12) + shift)
 		var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
 		var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
-		cut.block(lo.x + lean, hi.x + lean, lo.y, hi.y, top, top + hh, BONE, TAR, 0.015)
-		s += th + rng.randf_range(0.035, 0.07)
+		cut.block(lo.x, hi.x, lo.y, hi.y, top, top + hh, BONE, TAR, 0.015)
+		# Now and then a stone is gone from the coping.
+		s += th + (rng.randf_range(0.2, 0.38) if rng.randf() < 0.08 else rng.randf_range(0.03, 0.1))
 		k += 1
 	# The sun's face: which side of the wall faces it.
 	var face := 1.0
@@ -453,8 +455,9 @@ static func hurdles(cut: HK.Cut, s0: float, s1: float, at: float, along_z: bool,
 ## the gap) `width` wide: the hanging post and the shutting post black, the
 ## leaf of five bone rails on its black heel and head with its brace, swung
 ## `swing` radians open into the field toward `into`.
-static func gate(cut: HK.Cut, hinge: Vector2, across: Vector2, width: float, into: Vector2, swing: float, cam: float, rng: RandomNumberGenerator) -> void:
-	var shut := hinge + across * width
+static func gate(cut: HK.Cut, hinge: Vector2, across: Vector2, width: float, into: Vector2, swing: float, cam: float, rng: RandomNumberGenerator,
+		shut_at := Vector2.INF) -> void:
+	var shut := hinge + across * width if shut_at == Vector2.INF else shut_at
 	cut.beam(_v3(hinge, -0.3), _v3(hinge, 1.55), 0.24, 0.24, TAR, BONE)
 	cut.beam(_v3(shut, -0.3), _v3(shut, 1.38), 0.2, 0.2, TAR, BONE)
 	# The leaf, swung open.
@@ -496,8 +499,9 @@ static func stook(cut: HK.Cut, at: Vector2, yaw: float, pairs: int, cam: float, 
 		sheaf(cut, foot, top, light, rng)
 
 
-## One sheaf from its butt at `foot` to its ears' top: black, splayed at the butt,
-## bound at the waist, the ears flaring; the sun's side lit as stook() tells.
+## One sheaf from its butt at `foot` to its ears' top, splayed at the butt,
+## bound at the waist, the ears flaring: its straw bone on the faces the sun
+## finds, black in the shade and at the band.
 static func sheaf(cut: HK.Cut, foot: Vector3, top: Vector3, light: Vector3, rng: RandomNumberGenerator) -> void:
 	var axis := top - foot
 	var length := axis.length()
@@ -520,10 +524,19 @@ static func sheaf(cut: HK.Cut, foot: Vector3, top: Vector3, light: Vector3, rng:
 		var c := foot + axis * (levels[i].x + levels[i + 1].x) * 0.5
 		for j in sides:
 			var j1 := (j + 1) % sides
-			cut.quad(r0[j], r0[j1], r1[j1], r1[j], (r0[j] + r1[j1]) * 0.5 - c, TAR)
+			# The straw bone where the sun finds it, black in its shade and at the band.
+			var out := (r0[j] + r1[j1]) * 0.5 - c
+			if i in [1, 2] or out.normalized().dot(light) < 0.2:
+				cut.quad(r0[j], r0[j1], r1[j1], r1[j], out, TAR)
+			else:
+				PK.lit_quad(cut, r0[j], r0[j1], r1[j1], r1[j], out, light, BONE)
 	var crown: Array[Vector3] = rings[levels.size() - 1]
 	for j in sides:
-		cut.tri(crown[j], crown[(j + 1) % sides], top + up * 0.02, Vector3.UP, TAR)
+		var n := (crown[j] + crown[(j + 1) % sides]) * 0.5 - foot - axis
+		if (n + up * 0.15).normalized().dot(light) > 0.2:
+			PK.lit_tri(cut, crown[j], crown[(j + 1) % sides], top + up * 0.02, Vector3.UP, light, BONE)
+		else:
+			cut.tri(crown[j], crown[(j + 1) % sides], top + up * 0.02, Vector3.UP, TAR)
 	# Ragged ears: a crest of spikes off the crown, bone where the sun finds
 	# them, black on the far side.
 	var ears := 6
@@ -537,28 +550,6 @@ static func sheaf(cut: HK.Cut, foot: Vector3, top: Vector3, light: Vector3, rng:
 			PK.lit_tri(cut, base - side, base + side, tip, out + Vector3.UP * 0.4, light, BONE)
 		else:
 			cut.tri(base - side, base + side, tip, out + Vector3.UP * 0.4, TAR)
-	if d.dot(sun) < 0.2:
-		return
-	# The straw's light below the band, the ears' above it.
-	var face := 1.03
-	for run: Vector2 in [Vector2(0.06, 0.4), Vector2(0.6, 0.97)]:
-		var prev_l := Vector3.ZERO
-		var prev_r := Vector3.ZERO
-		var steps := 4
-		for s in steps + 1:
-			var f := float(s) / steps
-			var v := lerpf(run.x, run.y, f)
-			var r := _radius_at(levels, v) * face
-			var half := r * 0.85 * sqrt(sin(PI * clampf(f, 0.0, 1.0))) + 0.004
-			var c := foot + axis * v + d * r
-			if run.x > 0.5 and s == steps:
-				half *= 2.0   # the ears end ragged, not in a point
-			var l := c + e * half
-			var rr := c - e * half
-			if s > 0:
-				PK.lit_quad(cut, prev_l, l, rr, prev_r, d, light, BONE)
-			prev_l = l
-			prev_r = rr
 
 
 static func _radius_at(levels: Array[Vector2], v: float) -> float:

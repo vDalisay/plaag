@@ -655,7 +655,13 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 			if hung:
 				var across := Vector2(0.0, 1.0) if where == "side" else Vector2(1.0, 0.0)
 				var hinge := at - across * ((g1 - g0) * 0.5 - 0.25)
-				Kit.gate(land, hinge, across, g1 - g0 - 0.5, into, rng.randf_range(1.75, 2.15), cam, rng)
+				if where == "side":
+					Kit.gate(land, hinge, across, g1 - g0 - 0.5, into, rng.randf_range(1.75, 2.15), cam, rng)
+				else:
+					# Swung right back against the hedge's face toward the eye, so
+					# its rails show against the black, hung on a post before it.
+					var eye := Vector2(0.0, cam)
+					Kit.gate(land, hinge + eye * 0.8, across, g1 - g0 - 0.5, eye, rng.randf_range(2.5, 2.7), cam, rng, at + across * ((g1 - g0) * 0.5 - 0.25))
 			gates.append([at, into, g1 - g0, hung])
 	# The ground: stubble, ploughland, the corn standing, rough grass.
 	for r: Rect2 in d.stubble:
