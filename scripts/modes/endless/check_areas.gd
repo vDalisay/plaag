@@ -126,6 +126,9 @@ static func exercise(flow: Node, town: Node) -> void:
 	var harbour_ok: bool = _check_roster_only(harbour.hunters, Areas.exterminators_of("harbour"))
 	flow.check(harbour_ok, "Areas: only the Harbour's Exterminators walk in")
 
+	# Harbour's townsfolk: Dockers, Fishwives with fish guts, Sailors in knots, Harbour Watch.
+	await preload("res://scripts/modes/endless/check_harbour_folk.gd").exercise(flow, harbour)
+
 	# 5. At 900 s town-time in Harbour, the sealed Bell of Saint Roch arrives (not the Archangel).
 	var h_church: Node = harbour.church
 	await _bring_end_boss(flow, harbour, "bell_end")

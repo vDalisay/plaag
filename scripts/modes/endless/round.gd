@@ -181,6 +181,9 @@ func configure_town() -> void:
 	area_health_mult = Areas.health_mult(area_id)
 	area_damage_mult = Areas.damage_mult(area_id)
 	area_pressure_mult = Areas.pressure_mult(area_id)
+	var folk_set: String = str(area_def.get("townsfolk", "town"))
+	if folk_set != "town" and _spawner != null and _spawner.has_method("configure_area"):
+		_spawner.call("configure_area", folk_set)
 	round_title = str(area_def["name"])
 	district_def = district_def.duplicate()
 	chunk_loaded.connect(_loaded)

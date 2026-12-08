@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TownsfolkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/townsfolk_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "harbour_docker"
+look = "plain"
+walk_speed = 1.6
+hp_note = "Harbour docker carrying sacks and crates; flees sooner and faster"
+tier = 0
+base_weight = 1.2
+never_fight = true
+gain_multiplier = 1.0

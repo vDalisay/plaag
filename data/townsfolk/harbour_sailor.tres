@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TownsfolkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/townsfolk_def.gd" id="1_def"]
+[ext_resource type="Resource" path="res://data/weapons/boathook.tres" id="2_wpn"]
+
+[resource]
+script = ExtResource("1_def")
+id = "harbour_sailor"
+look = "club"
+weapon = ExtResource("2_wpn")
+walk_speed = 1.65
+hp_note = "Sailor with boathook; reaches further than a club"
+tier = 2
+base_weight = 0.75
+gain_multiplier = 0.85

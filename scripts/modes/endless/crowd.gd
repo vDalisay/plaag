@@ -9,6 +9,8 @@ extends Node3D
 ## batches (crowd_figures.gd). Everything is pooled and capped.
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
+const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
@@ -64,6 +66,21 @@ const BASE_KINDS := {
 	"flagellants": [2.6, 0.7, 12, 4, 2.6, 0.8, ["flagellant"], ""],
 	"mob": [1.6, 1.1, 8, 4, 3.2, 0.85, ["carpenter", "lantern_watchman", "sweeper", "carpenter"], "torch"],
 	"guards": [3.0, 0.9, 10, 5, 2.8, 0.6, ["town_guard"], ""],
+}
+## The Harbour's passive Bands (the hostile rungs come from data/endless/harbour_pressure_ladder.tres).
+## Stand-in figures: Dockers as market folk, Fishwives as washerwomen.
+const HARBOUR_BASE_KINDS := {
+	"dockers": [0.3, 1.15, 14, 0, 1.25, 1.0, ["baker", "water_carrier", "market_seller", "sweeper", "carpenter"], ""],
+	"fishwives": [0.8, 0.9, 10, 3, 2.4, 0.95, ["washerwoman"], ""],
+}
+const HARBOUR_RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["town_guard", "lantern_watchman"], "hunter"]
+const HARBOUR_ARRIVALS := {
+	"dockers": "Dockers on the quay",
+	"fishwives": "Fishwives at the stalls",
+}
+const HARBOUR_FEASTS := {
+	"dockers": "A ship unloads",
+	"fishwives": "The fish market breaks",
 }
 ## The kinds this Run: the base ones, plus the ladder's rungs (register_ladder).
 var KINDS: Dictionary = BASE_KINDS.duplicate(true)
@@ -125,6 +142,8 @@ var elite_art: Node3D            # the Elites' drawings (elites/stage.gd)
 var volleys := preload("res://scripts/modes/endless/volleys.gd").new()
 var siege := preload("res://scripts/modes/endless/siege_engine.gd").new()
 var pressure := preload("res://scripts/modes/endless/pressure.gd").new()
+var folk_set := "town"
+var harbour: HarbourFolk
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -175,6 +194,7 @@ var _bitten: Dictionary[Person, bool] = {}
 var _flashed: Dictionary[Person, bool] = {}   # struck lately: printed in paper while it lasts
 var _look_left := 0.0
 var _surge_breaks := false
+var _pike_breaks := false
 var _clock := 0.0
 var _draw_clock := 0.0          # runs on while the Hourglass stops _clock
 var _calls := {}                # what the native step leaves to the scripts
@@ -187,6 +207,15 @@ func setup(owner_scene: Node) -> void:
 	colony = scene._colony
 	add_to_group("crowd_host")
 	dice.seed = scene.world_seed + 77
+	folk_set = _read_folk_set()
+	if folk_set == "harbour":
+		KINDS = HARBOUR_BASE_KINDS.duplicate(true)
+		ARRIVALS = HARBOUR_ARRIVALS.duplicate()
+		FEASTS = HARBOUR_FEASTS.duplicate()
+		HOSTILE = []
+		harbour = HarbourFolk.new()
+		add_child(harbour)
+		harbour.setup(self)
 	add_child(volleys)
 	volleys.setup(self)
 	add_child(siege)
@@ -217,6 +246,32 @@ func setup(owner_scene: Node) -> void:
 		var corpse := Corpse.new()
 		add_child(corpse)
 		_meals.append(corpse)
+
+
+func _read_folk_set() -> String:
+	if scene == null:
+		return "town"
+	var raw_id: Variant = scene.get("area_id")
+	var aid: String = str(raw_id) if raw_id != null and str(raw_id) != "" else Areas.first_id()
+	return str(Areas.of(aid).get("townsfolk", "town"))
+
+
+func is_harbour() -> bool:
+	return folk_set == "harbour"
+
+
+func default_passive_kind() -> String:
+	return "dockers" if is_harbour() else "market"
+
+
+func default_hostile_kind() -> String:
+	return "sailors" if is_harbour() else "mob"
+
+
+func escort_band_kind(v: float) -> String:
+	if is_harbour():
+		return "fishwives" if v >= 2.2 else "dockers"
+	return "pilgrims" if v >= 2.2 else "market"
 
 
 func register_ladder(ladder: PressureLadder) -> void:
@@ -468,11 +523,17 @@ func _pick_kind(minute: float) -> String:
 	for option: Array in options:
 		if roll <= option[1]:
 			return option[0]
-	return "market"
+	return default_passive_kind()
 
 
 func new_band(kind: String) -> Band:
-	var spec: Array = KINDS[kind] if KINDS.has(kind) else KINDS["mob"]
+	var spec: Array
+	if KINDS.has(kind):
+		spec = KINDS[kind]
+	elif BASE_KINDS.has(kind):
+		spec = BASE_KINDS[kind]
+	else:
+		spec = KINDS[default_hostile_kind()]
 	var band := Band.new()
 	band.kind = kind
 	band.columns = spec[3]
@@ -486,6 +547,16 @@ func new_band(kind: String) -> Band:
 		band.plated = bool(rung.get("plated", false))
 		band.ranked = bool(rung.get("ranked", false))
 		band.body_scale = float(rung.get("scale", 1.0))
+	elif kind == "dockers":
+		band.style = "market"
+		band.plated = false
+		band.ranked = false
+		band.body_scale = 1.0
+	elif kind == "fishwives":
+		band.style = "fishwives"
+		band.plated = false
+		band.ranked = false
+		band.body_scale = 1.0
 	else:
 		band.style = kind
 		band.plated = kind in ["guards", "retinue"]
@@ -522,9 +593,9 @@ func send(kind: String, size: int) -> bool:
 	band.home = best
 	var cell: Vector2i = scene.coordinate_at(best)
 	var here: Vector2i = scene.coordinate_at(p)
-	if kind != "market":
+	if band.style != "market":
 		band.route = _route(cell, here)
-		if kind in ["pilgrims", "flagellants"]:
+		if kind in ["pilgrims", "flagellants", "fishwives"]:
 			# Straight on past the Lead Rat and out on the other side.
 			var on := here - cell
 			band.route.append_array(_route(here, here + Vector2i(clampi(on.x, -1, 1), clampi(on.y, -1, 1))))
@@ -562,13 +633,13 @@ func _fill(delta: float) -> void:
 			bands.remove_at(i)
 			continue
 		band.gap -= delta
-		while band.waiting > 0 and made < BORN_PER_FRAME and people.size() < CAP and (band.gap <= 0.0 or band.kind == "market"):
+		while band.waiting > 0 and made < BORN_PER_FRAME and people.size() < CAP and (band.gap <= 0.0 or band.style == "market"):
 			if not _enter(band):
 				band.gap = 0.3
 				band.late += 0.3
 				break
 			made += 1
-			if band.kind != "market":
+			if band.style != "market":
 				if band.rank % band.columns == 0:
 					band.gap = 1.25 / band.speed
 					break
@@ -581,7 +652,7 @@ func _fill(delta: float) -> void:
 func _enter(band: Band) -> bool:
 	var place := band.home
 	var slot := Vector2.ZERO
-	if band.kind == "market":
+	if band.style == "market":
 		# A long press of people along the street, thickest in the middle.
 		var spread := sqrt(dice.randf()) * (4.0 + 0.14 * band.living)
 		place += Vector3(dice.randf_range(-1.0, 1.0) * spread * 1.6, 0, dice.randf_range(-1.0, 1.0) * minf(spread, 3.6))
@@ -632,6 +703,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.prop = "hunter" if band.rank % 4 == 0 else "torch"
 			"men_at_arms":
 				p.prop = "standard" if band.rank % 5 == 0 else "hunter"
+			"sailors", "press_gang":
+				p.prop = "fork"
+			"harbour_watch", "harbour_pikemen", "harbour_wardens":
+				p.prop = "standard" if band.kind == "harbour_wardens" and band.rank % 5 == 0 else "torch" if p.role == "lantern_watchman" else "hunter"
 			_:
 				p.prop = "hunter" if band.rank % 5 == 0 else band.prop
 	else:
@@ -639,6 +714,14 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 			"pilgrims":
 				if band.rank % 7 == 0:
 					p.prop = "cross"
+			"fishwives":
+				p.prop = ""
+			"sailors":
+				p.task = Person.LEAD if band.rank % 5 == 2 else Person.RATS
+				p.prop = "fork"
+			"harbour_watch":
+				p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
+				p.prop = "standard" if band.kind == "harbour_wardens" and band.rank % 5 == 0 else "torch" if p.role == "lantern_watchman" else "hunter"
 			"ratters":
 				p.task = Person.LEAD if band.rank % 3 == 0 else Person.RATS
 				p.prop = "stick"
@@ -659,7 +742,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 					p.prop = "hunter" if p.task == Person.LEAD else ""
 			"retinue":
 				p.task = Person.RATS
-				p.prop = "standard" if band.rank % 4 == 0 else ""
+				p.prop = "standard" if band.rank % 4 == 0 else ("torch" if is_harbour() and p.role == "lantern_watchman" else "hunter" if is_harbour() else "")
 				p.state = Person.ESCORT
 			"market":
 				p.state = Person.MILL
@@ -702,6 +785,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		Armour.equip(p.infection, true)
 	elif p.prop in ["fork", "torch"]:
 		Armour.equip(p.infection, false)
+	if harbour != null:
+		harbour.on_recruit(p)
 	return p
 
 
@@ -709,6 +794,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 func _guard(boss: Node3D) -> void:
 	if not boss.is_in_group("exterminator"):
 		return
+	var rspec: Array = HARBOUR_RETINUE_SPEC if is_harbour() else RETINUE_SPEC
 	var band := Band.new()
 	band.kind = "retinue"
 	band.style = "retinue"
@@ -716,9 +802,10 @@ func _guard(boss: Node3D) -> void:
 	band.ranked = true
 	band.body_scale = 1.06
 	band.columns = 1
-	band.speed = RETINUE_SPEC[4]
-	band.gain = RETINUE_SPEC[5] / (1.0 + 0.16 * _minute()) / curse
-	band.roles = RETINUE_SPEC[6]
+	band.speed = float(rspec[4])
+	band.gain = float(rspec[5]) / (1.0 + 0.16 * _minute()) / curse / _area_health_mult()
+	band.roles = rspec[6]
+	band.prop = str(rspec[7])
 	band.boss = boss
 	band.waiting = RETINUE
 	band.roused = true
@@ -779,6 +866,8 @@ func _repay(band: RefCounted, n: int) -> void:
 
 
 func _send_off(p: Person) -> void:
+	if harbour != null:
+		harbour.on_remove(p)
 	p.state = Person.AWAY
 	p.velocity = Vector3.ZERO
 	p.blind_left = 0.0
@@ -813,6 +902,8 @@ func bring_back(p: Person) -> void:
 
 
 func forget_hidden(p: Person) -> void:
+	if harbour != null:
+		harbour.on_remove(p)
 	if p.infection.is_infected():
 		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
 	p.band.living -= 1
@@ -854,6 +945,8 @@ func _physics_process(delta: float) -> void:
 		volleys.step(delta)
 		siege.step(delta)
 		pressure.step(delta)
+		if harbour != null:
+			harbour.step(delta)
 		minds.tick(delta)
 	# At ward scale submit the twelve authored poses. Closer views also
 	# show travel between poses. Steering, wounds and projectiles keep ticking.
@@ -943,7 +1036,7 @@ func _cheer() -> void:
 
 
 func _march(band: Band, delta: float) -> void:
-	if band.kind == "market" or band.roused:
+	if band.style == "market" or band.roused:
 		return
 	if band.route.is_empty():
 		if band.kind in HOSTILE and not pressure.is_retired(band.kind):
@@ -1016,7 +1109,9 @@ func _look(delta: float) -> void:
 			band.front = out / gap
 		band.front = band.front.lerp(out / gap, 0.06).normalized()
 		band.held = band.held + 0.2 if gap < 13.0 else maxf(0.0, band.held - 0.1)
-	_surge_breaks = lead.bulk >= 2.1 or (colony.surging and int(colony.query_crowd(lead.position, 3.2).count) - 1 >= BREAK_ADULTS)
+	var near_lead: int = int(colony.query_crowd(lead.position, 3.2).count) - 1
+	_surge_breaks = lead.bulk >= 2.1 or (colony.surging and near_lead >= BREAK_ADULTS)
+	_pike_breaks = lead.bulk >= 2.1 or (colony.surging and near_lead >= BREAK_ADULTS + 2)
 
 
 ## Asked by the native step when its time has come: a swing or a jab comes down; who stood idle with a task takes it up again.
@@ -1030,17 +1125,28 @@ func _resolve(p: Person) -> void:
 		Person.SWING:
 			if p.wait <= 0.0:
 				p.state = return_state(p)
-				swings += Impact.boom(colony, p.aim, SWING_REACH, SWING_REACH * 2.0, 1.4, 0.0, 2)
+				var swing_r: float = SWING_REACH
+				var swing_most: int = 2
+				if harbour != null:
+					if HarbourFolk.is_watch(p):
+						swing_r = SWING_REACH * 1.35
+						swing_most = 3
+					elif HarbourFolk.is_sailor(p):
+						swing_r = SWING_REACH * 1.25
+						swing_most = 3 if harbour.in_active_knot(p) else 2
+				swings += Impact.boom(colony, p.aim, swing_r, swing_r * 2.0, 1.4, 0.0, swing_most)
 		Person.JAB:
 			if p.wait <= 0.0:
 				p.state = return_state(p)
-				if p.position.distance_squared_to(lead.damage_point(p.position)) < JAB_REACH * JAB_REACH:
+				var jab_r: float = HarbourFolk.PIKE_JAB_REACH if harbour != null and HarbourFolk.is_watch(p) else JAB_REACH
+				if p.position.distance_squared_to(lead.damage_point(p.position)) < jab_r * jab_r:
 					touch(p.position)
 		Person.MILL:
 			if p.hostile():
 				p.state = Person.CHARGE
 		Person.CHARGE, Person.ESCORT:
-			if not p.fleeing_role() and p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.damage_point(p.position)) < 1.35 and lead._invulnerable_left <= 0.15:
+			var jab_trig_sq: float = 4.0 if harbour != null and HarbourFolk.is_watch(p) else 1.35
+			if not p.fleeing_role() and p.touch_left <= 0.0 and _touch_gap <= 0.0 and p.position.distance_squared_to(lead.damage_point(p.position)) < jab_trig_sq and lead._invulnerable_left <= 0.15:
 				_touch_gap = 0.25
 				p.state = Person.JAB
 				p.wait = JAB_TIME
@@ -1068,14 +1174,16 @@ func _stand_in_the_way(delta: float) -> void:
 	for p in _near:
 		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile():
 			continue
+		var is_harbour_watch: bool = harbour != null and HarbourFolk.is_watch(p)
 		var ranked: bool = p.band.ranked or p.band.kind in ["guards", "retinue"]
-		var keep := RANK if ranked else BODY
+		var keep: float = HarbourFolk.PIKE_RANK if is_harbour_watch else (RANK if ranked else BODY)
 		var off := at - p.position
 		off.y = 0.0
 		var d := off.length()
 		if d >= keep:
 			continue
-		if _surge_breaks:
+		var breaks_now: bool = _pike_breaks if is_harbour_watch else _surge_breaks
+		if breaks_now:
 			p.state = Person.REEL
 			p.wait = 0.9
 			p.cooldown = maxf(p.cooldown, 1.2)
@@ -1139,7 +1247,10 @@ func begin_swing(p: Person, at: Vector3) -> bool:
 	_blows -= 1.0
 	p.state = Person.SWING
 	p.wait = SWING_TIME
-	p.cooldown = dice.randf_range(0.85, 1.55)
+	var cd: float = dice.randf_range(0.85, 1.55)
+	if harbour != null and harbour.in_active_knot(p):
+		cd *= HarbourFolk.KNOT_CD_MULT
+	p.cooldown = cd
 	p.velocity = Vector3.ZERO
 	p.aim = Vector3(at.x, 0, at.z)
 	p.yaw = atan2(at.x - p.position.x, at.z - p.position.z)
@@ -1154,19 +1265,30 @@ func begin_strike(p: Person) -> void:
 	if p.fleeing_role() or _strike_gap > 0.0 or _strikes.size() >= STRIKES + int(late()):
 		return
 	var zone: DangerZone = _free_zones.pop_back() if _free_zones.size() else new_zone(STRIKE_RADIUS)
+	var reach: float = STRIKE_REACH
+	var dmg_bonus := 0.0
+	var cd_mult := 1.0
+	if harbour != null:
+		if HarbourFolk.is_watch(p):
+			reach = HarbourFolk.PIKE_STRIKE_REACH
+		elif HarbourFolk.is_sailor(p):
+			reach = HarbourFolk.BOATHOOK_STRIKE_REACH
+			if harbour.in_active_knot(p):
+				dmg_bonus = 1.0
+				cd_mult = HarbourFolk.KNOT_CD_MULT
 	# Some aim at where the Lead Rat is, some at where it is going.
 	var at: Vector3 = lead.position + (lead.velocity as Vector3) * STRIKE_TIME * dice.randf_range(0.15, 0.95)
-	at = p.position + (at - p.position).limit_length(STRIKE_REACH)
+	at = p.position + (at - p.position).limit_length(reach)
 	at.y = 0.0
 	zone.set_circle(at, STRIKE_RADIUS, STRIKE_TIME)
 	zone.position = at
 	zone.show()
 	zone.activate()
-	_strikes.append({"zone": zone, "left": STRIKE_TIME, "person": p})
+	_strikes.append({"zone": zone, "left": STRIKE_TIME, "person": p, "dmg_bonus": dmg_bonus})
 	_strike_gap = STRIKE_GAP / (1.0 + 0.2 * late())
 	p.state = Person.STRIKE
 	p.wait = STRIKE_TIME + 0.2
-	p.cooldown = dice.randf_range(1.4, 2.3)
+	p.cooldown = dice.randf_range(1.4, 2.3) * cd_mult
 	p.velocity = Vector3.ZERO
 
 
@@ -1184,7 +1306,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + floorf(late() / 2.5))
+			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + float(s.get("dmg_bonus", 0.0)) + floorf(late() / 2.5))
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)

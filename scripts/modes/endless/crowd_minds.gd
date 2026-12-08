@@ -5,6 +5,7 @@ extends RefCounted
 ## its line until the Lead Rat stands exposed, and then closes the ring.
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
 const Paths := preload("res://scripts/modes/endless/crowd_paths.gd")
 const Doors := preload("res://scripts/modes/endless/crowd_doors.gd")
 const WARN_REACH := 6.5
@@ -126,6 +127,8 @@ func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 			if fleeing:
 				p.flee_wait -= delta
 				p.wait = 0.0
+			if crowd.harbour != null and HarbourFolk.is_fishwife(p):
+				crowd.harbour.try_fling_gut(p)
 			var due := p.flee_wait <= 0.0 if fleeing else p.wait <= 0.0
 			if due:
 				if gap > far:
@@ -302,6 +305,8 @@ func _march(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	p.velocity = steer(p, goal, p.band.speed * 1.45 * slow)
 	if p.band.kind == "pilgrims" and p.infection.is_infected() and gap < 7.0:
 		startle(p, true)
+	elif p.band.kind == "fishwives" and (gap < FLEEING_ALARM or p.infection.is_infected()):
+		startle(p, true)
 
 
 # ------------------------------------------------------------------ the market
@@ -348,7 +353,7 @@ func startle(p: Person, call: bool) -> void:
 
 
 func _brave(p: Person) -> bool:
-	if p.fleeing_role() or p.band.kind != "market" or crowd.scene.director.elapsed < 75.0 or p.infection.value > 40.0:
+	if p.fleeing_role() or p.band.style != "market" or crowd.scene.director.elapsed < 75.0 or p.infection.value > 40.0:
 		return false
 	return fposmod(p.seed_value * 13.7, 1.0) < BRAVE and crowd.hostiles < crowd.hostile_cap()
 
@@ -431,10 +436,15 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	var pace: float = (base_pace + 0.14 * late) * slow
 	if _clear_of_fire(p, pace):
 		return
+	if crowd.harbour != null and HarbourFolk.is_sailor(p):
+		if crowd.harbour.steer_sailor(p, to_lead, gap, pace):
+			return
+	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
 	var rats: Dictionary = _colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}
 	var nearest: Vector3 = rats.nearest if int(rats.count) > 0 else Vector3.INF
+	var swing_d2: float = HarbourFolk.PIKE_SWING_REACH * HarbourFolk.PIKE_SWING_REACH if is_harbour_watch else 1.7
 	# Whatever they came for, rats round their own feet come first.
-	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < 1.7 and gap > 1.2:
+	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < swing_d2 and gap > 1.2:
 		if crowd.begin_swing(p, nearest):
 			return
 	match p.task:
@@ -451,7 +461,8 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 			var angle := p.order * 2.399963
 			var ring := 1.5 + (p.order % 4) * 0.7
 			p.velocity = _approach(p, _lead.position + Vector3(cos(angle), 0, sin(angle)) * ring, gap, pace * 1.08)
-			if gap < 3.6 and p.cooldown <= 0.0:
+			var lead_strike_gap: float = HarbourFolk.PIKE_TRIGGER_GAP if is_harbour_watch else 3.6
+			if gap < lead_strike_gap and p.cooldown <= 0.0:
 				crowd.begin_strike(p)
 		Person.LINE, Person.FLANK:
 			_hold(p, to_lead, gap, pace)
@@ -461,7 +472,9 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 ## ring closes when the Lead Rat stands without its rats, or their patience ends.
 func _hold(p: Person, to_lead: Vector3, gap: float, pace: float) -> void:
 	var band: RefCounted = p.band
-	var closing: bool = exposed_for > 0.3 or band.held > LINE_TIME + 3.0
+	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
+	var hold_limit: float = LINE_TIME + 5.0 if is_harbour_watch else LINE_TIME + 3.0
+	var closing: bool = exposed_for > 0.3 or band.held > hold_limit
 	var lead: Vector3 = _lead.position
 	if gap > 16.0:
 		p.velocity = _approach(p, lead, gap, pace)
@@ -486,7 +499,8 @@ func _hold(p: Person, to_lead: Vector3, gap: float, pace: float) -> void:
 		p.yaw = lerp_angle(p.yaw, atan2(to_lead.x, to_lead.z), 0.4)
 	else:
 		p.velocity = _approach(p, goal, to.length(), pace)
-	if gap < 3.4 and p.cooldown <= 0.0:
+	var strike_gap: float = HarbourFolk.PIKE_TRIGGER_GAP if is_harbour_watch else 3.4
+	if gap < strike_gap and p.cooldown <= 0.0:
 		crowd.begin_strike(p)
 
 

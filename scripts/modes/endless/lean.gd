@@ -12,7 +12,11 @@ const LEAST := 0.4
 const MOST := 2.6
 const GENERAL := "General"
 ## A family's people come out more often where the run leans its way.
-const BANDS := {"market": "Brood", "pilgrims": "Contagion", "flagellants": "Carrion", "mob": "Frenzy", "guards": "Glutton"}
+const BANDS := {
+	"market": "Brood", "pilgrims": "Contagion", "flagellants": "Carrion", "mob": "Frenzy", "guards": "Glutton",
+	"dockers": "Brood", "fishwives": "Contagion", "sailors": "Frenzy", "press_gang": "Frenzy",
+	"harbour_watch": "Glutton", "harbour_pikemen": "Glutton", "harbour_wardens": "Glutton",
+}
 ## And its streets stand more often.
 const STREETS := {"Brood": "alley", "Carrion": "churchyard", "Contagion": "riverside", "Frenzy": "market", "Glutton": "granary"}
 

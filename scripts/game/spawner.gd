@@ -19,6 +19,11 @@ extends Node3D
 const RunState := preload("res://scripts/game/run.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const LADDER_PATH := "res://data/endless/pressure_ladder.tres"
+const HARBOUR_LADDER_PATH := "res://data/endless/harbour_pressure_ladder.tres"
+const HARBOUR_MINUTE_TYPES: Array[String] = [
+	"harbour_docker", "harbour_fishwife", "harbour_sailor",
+	"harbour_watch_lantern", "harbour_watch_pike", "harbour_sailor",
+]
 const CAT_SCENE := "res://scenes/game/cat.tscn"
 ## Seeds the spawn dice: 77 plus the old Year 1347, so seeded runs replay as before.
 const SEED_BASE := 1424
@@ -62,6 +67,7 @@ var _director: Node
 var _lead: Node3D
 var _cats: Array[Node3D] = []
 var _ladder: PressureLadder
+var townsfolk_set := "town"
 
 
 @onready var _run: RunState = get_node("/root/Run")
@@ -79,6 +85,20 @@ func _ready() -> void:
 	_left = interval()
 	if OS.get_cmdline_user_args().has("--force-exterminator"):
 		_force_exterminator = FORCE_EXTERMINATOR_AFTER
+
+
+## Switches resident/spawner types and hostile ladder to an Area's townsfolk set.
+## Leaving it uncalled (or passing "town") keeps the town's tables bit-for-bit.
+func configure_area(folk_set: String) -> void:
+	if folk_set == "" or folk_set == "town" or folk_set == townsfolk_set:
+		return
+	if folk_set == "harbour":
+		townsfolk_set = "harbour"
+		_minute_defs.clear()
+		for id: String in HARBOUR_MINUTE_TYPES:
+			_minute_defs.append(load("res://data/townsfolk/%s.tres" % id))
+		if ResourceLoader.exists(HARBOUR_LADDER_PATH):
+			_ladder = load(HARBOUR_LADDER_PATH) as PressureLadder
 
 
 ## Positions of the Marker3D children (gates placed in the scene).
@@ -176,9 +196,11 @@ func pick_def(v: float, no_cats := false) -> Resource:
 
 
 ## For residents: a type (never a cat) for RESIDENT_TYPE_CHANCE of them,
-## else null (the person keeps its plain look).
+## else null (the person keeps its plain look; in the Harbour, a Docker).
 func resident_def(rng: RandomNumberGenerator) -> Resource:
 	if rng.randf() >= RESIDENT_TYPE_CHANCE:
+		if townsfolk_set == "harbour" and not _minute_defs.is_empty():
+			return _minute_defs[0]
 		return null
 	return pick_def(vigilance(), true)
 

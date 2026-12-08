@@ -44,7 +44,10 @@ const K := 0.25
 const P := 2.8
 const BANK_MOST := 1500.0
 ## Credits a head, by kind of Band.
-const HEAD := {"market": 1.0, "pilgrims": 1.0, "flagellants": 1.0, "mob": 1.2, "guards": 1.3, "ratters": 1.2}
+const HEAD := {
+	"market": 1.0, "pilgrims": 1.0, "flagellants": 1.0, "mob": 1.2, "guards": 1.3, "ratters": 1.2,
+	"dockers": 1.0, "fishwives": 1.0, "sailors": 1.2, "harbour_watch": 1.35, "press_gang": 1.4, "harbour_pikemen": 1.5, "harbour_wardens": 1.65,
+}
 ## A Band card: a dozen heads of a Market Day.
 const BAND_CARD := 12.0
 const ELITE := 6.0 * BAND_CARD
@@ -166,7 +169,7 @@ func _physics_process(delta: float) -> void:
 		var card := _due(v)
 		if card != "" and bank >= BAND_CARD and _paid(card):
 			# Nothing has gone out for a while: the card brings a Band of its own.
-			var kind := "pilgrims" if v >= 2.2 else "market"
+			var kind: String = game.crowd.escort_band_kind(v)
 			if game.crowd.send(kind, int(game.crowd.KINDS[kind][2])):
 				rides(game.crowd.bands.back())
 			else:

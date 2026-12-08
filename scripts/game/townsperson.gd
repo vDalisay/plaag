@@ -128,6 +128,7 @@ const GUARD := preload("res://Assets/characters/guard/guard.glb")
 ## Concept-sheet role models (docs/adr/0002), by what the person carries.
 ## Each carries its own tool and has an "attack" clip; missing files fall
 ## back to the old peasant models.
+const HARBOUR_DOCKER_ROLES := ["baker", "water_carrier", "market_seller", "sweeper", "carpenter"]
 const ROLE_MODELS := {
 	"plain": ["baker", "water_carrier", "washerwoman", "market_seller"],
 	"broom": ["sweeper"],
@@ -568,6 +569,12 @@ func _flee(delta: float, slow: float, sick: bool) -> void:
 		_flee_dir = away
 	elif _flee_dir == Vector3.ZERO:
 		_flee_dir = global_basis.z
+	if def != null and def.id == "harbour_fishwife":
+		var host: Node = get_tree().get_first_node_in_group("crowd_host")
+		if host != null and host.get("harbour") != null:
+			var harbour_node: Node = host.get("harbour") as Node
+			if harbour_node != null:
+				harbour_node.call("try_fling_gut_resident", self, _flee_dir)
 	_walk(_way_round(_flee_dir, delta), (FLEEING_SPEED if never_fight else FLEE_SPEED) * slow, delta)
 	_animate(delta, sick, true)
 
@@ -947,6 +954,23 @@ func _remains_gone() -> void:
 
 ## The concept-sheet model for what this person carries, or null.
 func _role_scene(item: String) -> PackedScene:
+	if def != null and def.id.begins_with("harbour_"):
+		var h_pick := ""
+		match def.id:
+			"harbour_docker":
+				h_pick = String(HARBOUR_DOCKER_ROLES[_rng.randi() % HARBOUR_DOCKER_ROLES.size()])
+			"harbour_fishwife":
+				h_pick = "washerwoman"
+			"harbour_sailor":
+				h_pick = "carpenter"
+			"harbour_watch_pike":
+				h_pick = "town_guard"
+			"harbour_watch_lantern":
+				h_pick = "lantern_watchman"
+		if h_pick != "":
+			role = h_pick
+			var h_path := "res://Assets/characters/%s/%s.glb" % [h_pick, h_pick]
+			return load(h_path) as PackedScene if ResourceLoader.exists(h_path) else null
 	var key := item
 	if look == "guard":
 		key = "guard_torch" if item == "torch" else "guard_club"
