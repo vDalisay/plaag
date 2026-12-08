@@ -949,6 +949,8 @@ func _wear(t: Trophy, delta: float) -> void:
 				if t.anointed:
 					# Two Trophies' worth: the Perk it wears, and a second Find.
 					scene.finds.on_anointed_death(t.at)
+				# Now and then the King's signet, on its own die (church/signet.gd).
+				scene.signet.on_elite_death(t.at)
 				if scene.vigil:
 					scene.vigil.fell(t)
 				_burst(t)

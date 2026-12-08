@@ -589,6 +589,31 @@ def scythe():
 
 
 @motif
+def greatsword():
+    """The Champion's Sword: the Forsworn's blade, chipped, his noose still round its grip."""
+    reseed(181)
+    ax, ay = -0.66, 0.751          # down the blade
+    sx, sy = 0.751, 0.66           # across it
+    gx, gy = 67.0, 31.0            # the guard
+    at = lambda t, s: (gx + ax * t + sx * s, gy + ay * t + sy * s)
+    blade = P_(at(0, -11), at(0, 11), at(30, 9.8), at(58, 7.4), at(74, 4.6), at(86, 0), at(76, -5.2), at(58, -8.4), at(28, -10.4))
+    chips = U(P_(at(18, 10.6), at(23, 5.4), at(27, 10.4)), P_(at(44, -9.6), at(49, -4.6), at(54, -9.2)), P_(at(64, 6.8), at(67.5, 3.2), at(71, 5.8)))
+    blade = blade.difference(chips)
+    guard = taper([at(1, -27), at(-3, -13), at(-5, 0), at(-3, 13), at(2, 28)], 7.0, 5.6, mid=9.6)
+    grip = taper([at(-5, 0), at(-16, 0.6), at(-27, 0)], 9.4, 8.2)
+    pommel = S(at(-26, -9), at(-33, -10), at(-39, -3), at(-38, 4), at(-32, 9.6), at(-26, 8.6))
+    # The noose round the grip, its loop hanging, black with its lay cut in bone.
+    knot = ell(*at(-17, 1.4), 6.4, 5.6)
+    rope = taper([at(-17, 4.6), at(-12, 12), at(-6, 18)], 4.6, 4.0)
+    loop = ell(*at(-1, 26), 9.6, 11.0).difference(ell(*at(-1, 26), 5.8, 7.2))
+    k = U(blade, guard, grip, pommel, knot, rope, loop)
+    cuts = G((*at(5, 1.6), *at(60, 0.8), 3.4, 0.5), (*at(3, -8.4), *at(34, -7.6), 2.2), (*at(38, -6.8), *at(62, -5.6), 1.6),
+             (*at(-35, -6), *at(-30, 4), 2.4, 1.2), (*at(-2, -23), *at(-5, -9), 2.2), (*at(-19, -2), *at(-14, 4.6), 1.6), (*at(-13, 15.5), *at(-8, 17.4), 1.5))
+    blood = S(at(68, -5.2), at(80, -2.6), at(86, 0), at(83, 3.2), at(71, 4.6)).intersection(blade)
+    drop = S((9, 92), (13, 99), (9, 103), (5, 99))
+    return [('k', k), ('b', cuts.intersection(k)), ('r', U(blood, drop))]
+
+@motif
 def fork():
     """A forked bite: one jaw line splitting in two."""
     a = taper([(2, 50), (30, 50), (48, 40), (70, 22), (92, 12)], 12, 2.4)

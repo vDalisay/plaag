@@ -78,6 +78,13 @@ var crowd := preload("res://scripts/modes/endless/crowd.gd").new()
 var prey := preload("res://scripts/modes/endless/prey.gd").new()
 var motes := preload("res://scripts/modes/endless/blight_motes.gd").new()
 var finds := preload("res://scripts/modes/endless/finds.gd").new()
+## The King's signet (church/signet.gd): a named Elite's rare drop, carried across
+## Walk on; under the Hanged King's tree it calls the Forsworn.
+var signet := preload("res://scripts/modes/endless/church/signet.gd").new()
+## The Hanged King's tree (church/hanged_tree.gd), in the Countryside only; its
+## lea's four streets from `hanged_top` (Vector2i.MAX where there is none).
+var hanged: Node3D = null
+var hanged_top := Vector2i.MAX
 var rat_burst := preload("res://scripts/modes/endless/rat_burst.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
@@ -229,6 +236,13 @@ func configure_town() -> void:
 				recipes[perk.partner] = PerkDef.recipes_in(recipes, perk.partner) + [perk]
 	lean.roll(perks, town_seed)
 	var area_streets: Array[String] = Areas.streets_of(area_id)
+	if field_ground:
+		# The Hanged King's lea, every Countryside run: its four streets are its own,
+		# so no rite, Square or green takes them.
+		hanged_top = FieldChunk.hanged_of(town_seed)
+		if hanged_top != Vector2i.MAX:
+			for c: Vector2i in [hanged_top, hanged_top + Vector2i.RIGHT, hanged_top + Vector2i.DOWN, hanged_top + Vector2i.ONE]:
+				reservations[c] = FieldChunk.HANGED
 	streaming_build(town_seed, lean.streets(area_streets))
 
 
@@ -303,6 +317,12 @@ func _ready() -> void:
 	add_child(rat_burst)
 	add_child(rites)
 	rites.setup(self)
+	add_child(signet)
+	signet.setup(self)
+	if field_ground and hanged_top != Vector2i.MAX:
+		hanged = preload("res://scripts/modes/endless/church/hanged_tree.gd").new()
+		add_child(hanged)
+		hanged.setup(self, hanged_top)
 	LoadingScreen.pump()
 	vigil = preload("res://scripts/modes/endless/vigilance_director.gd").new()
 	add_child(vigil)
@@ -316,6 +336,7 @@ func _ready() -> void:
 	$HUD.add_mode_control(rage_mark)
 	$HUD.make_room_under_colony(RageMark.ROOM)
 	$HUD.add_mode_control(rites.marks)
+	$HUD.add_mode_control(signet.mark)
 	var marks := preload("res://scripts/modes/endless/chain_marks.gd").new()
 	marks.chain = chain
 	$HUD.add_mode_control(marks)
@@ -388,12 +409,12 @@ func _warm_furnishings() -> void:
 			for cam: float in [1.0, -1.0]:
 				PitsChunk._cut_of(PitsChunk.RITE if kind == YARD else kind, cam)
 	elif field_ground:
-		kinds = Areas.streets_of(area_id) + [FieldChunk.GREEN, YARD]
+		kinds = Areas.streets_of(area_id) + [FieldChunk.GREEN, FieldChunk.HANGED, YARD]
 		# Each street's hedges and fields are cut once for either way a row
-		# faces (and a green's for either side its middle lies).
+		# faces (and a green's or the lea's for either side its middle lies).
 		for kind: String in kinds:
 			for cam: float in [1.0, -1.0]:
-				for variant: int in ([1, -1] if kind == FieldChunk.GREEN else [0]):
+				for variant: int in ([1, -1] if kind == FieldChunk.GREEN or kind == FieldChunk.HANGED else [0]):
 					FieldChunk._cut_of(FieldChunk.RITE if kind == YARD else kind, cam, variant)
 	for kind in kinds:
 		if present.has(kind) or harbour and kind == YARD and present.has(HarbourChunk.RITE):
@@ -1045,11 +1066,12 @@ func open_perk(perk: PerkDef) -> bool:
 	return director.elapsed >= earliest or not _would_awaken(perk)
 
 
-## `allowed` by the odds, best first. `favour` multiplies a family.
+## `allowed` by the odds, best first. `favour` multiplies a family. A Perk only one
+## foe gives (PerkDef.only_from: the Forsworn's Champion's Sword) is never drawn.
 func shuffled(allowed: Callable, favour := "", by := 1.0) -> Array:
 	var options := []
 	for perk: PerkDef in perks.values():
-		if not open_perk(perk) or not allowed.call(perk):
+		if perk.only_from != "" or not open_perk(perk) or not allowed.call(perk):
 			continue
 		var weight := offer_weight(perk) * (by if perk.archetype == favour else 1.0)
 		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
@@ -1384,6 +1406,8 @@ func snapshot_run() -> Dictionary:
 		"grown_counts": grown_counts,
 		"church_wins": church.wins,
 		"church_log": church.log.duplicate(true),
+		"signet": signet.carried,
+		"forsworn_beaten": signet.beaten,
 	}
 
 
@@ -1459,6 +1483,8 @@ func _restore_run(data: Dictionary) -> void:
 	var carried_log: Variant = data.get("church_log", [])
 	if carried_log is Array:
 		church.log = (carried_log as Array).duplicate(true)
+	signet.carried = bool(data.get("signet", false))
+	signet.beaten = bool(data.get("forsworn_beaten", false))
 
 	# Restore Movement ability before replaying Perks so Practice / Mastery PerkDefs exist.
 	var move_held: String = str(data.get("movement_held", ""))

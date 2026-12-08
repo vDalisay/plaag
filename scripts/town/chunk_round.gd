@@ -204,7 +204,11 @@ func _advance_chunk() -> void:
 	elif build_stage == houses + 4:
 		active.stock()
 	elif build_stage == houses + 5:
-		_add_wanderer()
+		if houses == 0:
+			# A street with no house (the Countryside's Hanged King's lea): nobody lives there.
+			_finish_chunk()
+		else:
+			_add_wanderer()
 	else:
 		var slot := build_stage - houses - 6
 		var h: House = active._houses[slot]["house"]

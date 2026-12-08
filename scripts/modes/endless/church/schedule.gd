@@ -9,6 +9,7 @@ const People := preload("res://scripts/modes/endless/church/people.gd")
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const CherubCast := preload("res://scripts/modes/endless/church/cherub_cast.gd")
+const ForswornCast := preload("res://scripts/modes/endless/church/forsworn_cast.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
 const Page := preload("res://scripts/modes/endless/church/page.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
@@ -22,6 +23,8 @@ const KINDS := {
 	"inquisitor_end": preload("res://scripts/modes/endless/church/inquisitor_sealed.gd"),
 	"cherub_end": preload("res://scripts/modes/endless/church/cherub_sealed.gd"),
 	"archangel": preload("res://scripts/modes/endless/church/archangel.gd"),
+	# Not an end boss: called under the Hanged King's tree with the King's signet.
+	"forsworn": preload("res://scripts/modes/endless/church/forsworn_sealed.gd"),
 }
 const ORDER := ["reliquary", "inquisitor", "bell", "archangel"]
 const TITLES := ["The Reliquary", "The Inquisitor", "The Bell of Saint Roch", "The Archangel"]
@@ -101,6 +104,7 @@ func _cut() -> void:
 	var all := People.list()
 	all.merge(Works.list())
 	all.merge(CherubCast.list())
+	all.merge(ForswornCast.list())
 	var angel := Seraph.list()
 	for sets: Dictionary in [all, angel]:
 		for key: String in sets:
@@ -118,7 +122,7 @@ func _print(all_now := true) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	for key: String in _blocks.keys():
-		cast.pool(key, _blocks[key].mesh(cast), CherubCast.slots(key, Works.SLOTS.get(key, 12)), _blocks[key].throws)
+		cast.pool(key, _blocks[key].mesh(cast), ForswornCast.slots(key, CherubCast.slots(key, Works.SLOTS.get(key, 12))), _blocks[key].throws)
 		_blocks.erase(key)
 		if not all_now:
 			return
@@ -164,11 +168,14 @@ func holds_page() -> bool:
 			"cherub_end":
 				if foe.state in [foe.LOWERED, foe.EXHAUSTED] or foe.state == foe.FIGHT and not foe.blows.is_empty():
 					return true
+			"forsworn":
+				if foe.state in [foe.LOWERED, foe.EXHAUSTED] or foe.state == foe.FIGHT and not foe.blows.is_empty():
+					return true
 			"archangel":
 				if foe.state in [foe.STRIKE_WARN, foe.STRIKE, foe.JUDGE_WARN, foe.JUDGE, foe.OPEN, foe.SHIFT]:
 					return true
 	for actor in going:
-		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 4.2 if actor.get_script() in [KINDS.reliquary_end, KINDS.bell_end, KINDS.inquisitor_end, KINDS.cherub_end] else 2.8):
+		if actor.clock < (7.0 if actor.get_script() == KINDS.archangel else 4.2 if actor.get_script() in [KINDS.reliquary_end, KINDS.bell_end, KINDS.inquisitor_end, KINDS.cherub_end, KINDS.forsworn] else 2.8):
 			return true
 	return false
 
@@ -177,7 +184,7 @@ func holds_page() -> bool:
 ## the Archangel, a Ward or its exhaustion, or a tell already begun: what is
 ## scripted plays out whole.
 func _held(kind: String, e: Encounter) -> bool:
-	if not Hourglass.church_held() or kind in ["archangel", "reliquary_end", "bell_end", "inquisitor_end", "cherub_end"] or e.over or e.raid.active or e.raid.exhausted > 0.0:
+	if not Hourglass.church_held() or kind in ["archangel", "reliquary_end", "bell_end", "inquisitor_end", "cherub_end", "forsworn"] or e.over or e.raid.active or e.raid.exhausted > 0.0:
 		return false
 	if e.great != null and e.great.active():
 		return false
@@ -313,7 +320,8 @@ func _process(delta: float) -> void:
 	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
 		_print(false)
 	var final_kind: String = "archangel" if _archangel_at >= 0.0 else end_boss_kind()
-	if next < HOURS.size() and not _quiet() and not active.has(final_kind):
+	# The Church's hours wait while the Forsworn is fought under his tree.
+	if next < HOURS.size() and not _quiet() and not active.has(final_kind) and not active.has("forsworn"):
 		if _archangel_at >= 0.0 and next == 3:
 			var elapsed: float = game.director.elapsed
 			if elapsed >= maxf(0.0, _archangel_at - 10.0):
@@ -406,6 +414,8 @@ func unseen() -> Array:
 	for kind: String in active:
 		var actor: Encounter = active[kind]
 		var stamp := "reliquary" if kind == "reliquary_end" else ("bell_roch" if kind in ["bell", "bell_end"] else ("inquisitor" if kind == "inquisitor_end" else ("cherub" if kind == "cherub_end" else kind)))
+		if not Woodcut.STAMPS.has(stamp):
+			continue
 		marks.append([actor.position + Vector3.UP, stamp, actor.burns(game._rat.position)])
 	return marks
 
@@ -418,7 +428,12 @@ func spawn(kind: String) -> void:
 		_clear_archangel_announce()
 	_print()
 	var actor: Encounter = KINDS[kind].new()
-	var at: Vector3 = game.squares.take(game)
+	var at := Vector3.INF
+	if kind == "forsworn" and game.get("hanged") != null:
+		# He climbs out of the roots of the Hanged King's tree, and seals the lea round it.
+		at = game.hanged.middle
+	else:
+		at = game.squares.take(game)
 	if not at.is_finite():
 		at = game._rat.global_position + Vector3(0, 0, -18)
 	at.y = 0.0
@@ -430,7 +445,7 @@ func spawn(kind: String) -> void:
 	actor.setup(self, at)
 	var hunt := maxi(1, game.hunts + maxi(0, index) + 1)
 	actor.raid.setup(game, actor, kind, actor.raid_meter(), hunt)
-	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else kind.capitalize()))))
+	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else ("The Forsworn" if kind == "forsworn" else kind.capitalize())))))
 	var plate_kind := "reliquary" if kind == "reliquary_end" else ("bell" if kind == "bell_end" else ("inquisitor" if kind == "inquisitor_end" else ("cherub" if kind == "cherub_end" else kind)))
 	game.announce.arrive(kind, title, actor, page.arrival.bind(plate_kind, title))
 
@@ -441,6 +456,14 @@ func _fallen(kind: String) -> void:
 	active.erase(kind)
 	going.append(actor)
 	log.append([kind, snappedf(game.director.elapsed - float(actor.get_meta(&"since")), 0.1), actor.taken])
+	if kind == "forsworn":
+		# Not the Area's end: the Countryside goes on. He gives the Champion's Sword,
+		# which nothing else gives, and no more signets drop this run.
+		game.signet.beaten = true
+		if not game.director.has_ended():
+			game.motes.drop(actor.position, 15.0)
+			game.grant_trophy("champions_sword", true)
+		return
 	if kind != "archangel" and not game.director.has_ended():
 		Run.earn("daughter")    # the Telling's daughter who would not
 		game.motes.drop(actor.position, 15.0)

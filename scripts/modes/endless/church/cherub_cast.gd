@@ -42,6 +42,8 @@ class Cut extends RefCounted:
 	var back := 0.0
 	var nearer := 0.0
 	var window := -1.0
+	## Printed once more over the page from far off (cast.gd `cut`): the Forsworn's.
+	var printed := false
 
 	func _init(knife: RefCounted, shadow := true, line := RIM_KIT, line_back := 0.0, up := 0.0, opens := -1.0) -> void:
 		k = knife
@@ -58,9 +60,12 @@ class Cut extends RefCounted:
 		if width < 0.0:
 			width = rim
 		lift += nearer
-		var inks: Array[ShaderMaterial] = [cast.cut(1, width, lift, layer, flat), cast.cut(0, width * 0.55, lift + 0.006, layer, true), cast.cut(0, 0.0, lift + 0.01, layer, true)]
+		var inks: Array[ShaderMaterial] = [cast.cut(1, width, lift, layer, flat, printed), cast.cut(0, width * 0.55, lift + 0.006, layer, true, printed), cast.cut(0, 0.0, lift + 0.01, layer, true, printed)]
 		if back > 0.0 and inks[0].next_pass != null:
 			(inks[0].next_pass as ShaderMaterial).set_shader_parameter("lift", lift - back)
+			# And its print's line (cast.gd `_print`), two passes on.
+			if printed and inks[0].next_pass.next_pass and inks[0].next_pass.next_pass.next_pass:
+				(inks[0].next_pass.next_pass.next_pass as ShaderMaterial).set_shader_parameter("lift", lift - back)
 		if window >= 0.0:
 			for ink: ShaderMaterial in inks:
 				var m := ink
