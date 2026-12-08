@@ -1839,28 +1839,54 @@ func check_cherub_end() -> void:
 	# Ward II: the Eagle rises; its shadow follows the Lead Rat, locks, and it stoops there.
 	var stoop: SealedFightScript.Blow = await _cherub_blow(boss, "stoop", 15.0)
 	var followed := false
+	var closed := 0.0
 	var lock_at := Vector3.INF
 	var landed := INF
-	if stoop != null:
+	# The shadow must still be hunting, with a second of its hunt left, when the Lead
+	# Rat is moved: one found near its lock has nothing left to follow; wait for the next.
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < 30000:
+		var lock_t: float = (CherubSealedScript.LOCK_TIME + CherubSealedScript.STOOP_TIME) / float(boss.haste())
+		if stoop != null and not stoop.done and not stoop.reversed and stoop.until() > lock_t + 1.0:
+			break
+		_cherub_tend()
+		if not get_tree().paused:
+			_cherub_hurry(boss)
+			stoop = null
+			for b: SealedFightScript.Blow in boss.blows:
+				if b.kind == "stoop" and not b.done and not b.reversed and b.until() > lock_t + 1.0:
+					stoop = b
+		await get_tree().physics_frame
+	if stoop != null and is_instance_valid(boss) and not stoop.done and not stoop.reversed:
+		# Off to one side of it; where that ground is walled and he is set down near the
+		# shadow, the other side.
 		var side: Vector3 = Vector3(-away.z, 0.0, away.x)
-		_inquisitor_put_lead(stoop.at + side * 7.0)
-		var d0: float = stoop.at.distance_to(boss._flat(lead.global_position))
-		await _cherub_wait(0.5)
-		followed = stoop.at.distance_to(boss._flat(lead.global_position)) < d0 - 1.0
+		for s: float in [1.0, -1.0]:
+			side = Vector3(-away.z, 0.0, away.x) * s
+			_inquisitor_put_lead(stoop.at + side * 7.0)
+			if stoop.at.distance_to(boss._flat(lead.global_position)) > 4.5:
+				break
+		# How far the shadow closes on him over the whole of its hunt, frame by frame.
+		var was: float = stoop.at.distance_to(boss._flat(lead.global_position))
 		start = Time.get_ticks_msec()
 		while is_instance_valid(boss) and not stoop.reversed and not stoop.done and Time.get_ticks_msec() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
+			var now_d: float = stoop.at.distance_to(boss._flat(lead.global_position))
+			closed += maxf(0.0, was - now_d)
+			was = now_d
+		followed = closed > 1.0
 		lock_at = stoop.at
 		_inquisitor_put_lead(lock_at - side * 7.0)
+		start = Time.get_ticks_msec()
 		while is_instance_valid(boss) and not stoop.live() and not stoop.done and Time.get_ticks_msec() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
 		if is_instance_valid(boss):
 			landed = boss._flat(boss.position).distance_to(lock_at)
 	check(stoop != null and followed and stoop.at.distance_to(lock_at) < 0.01 and landed < 0.3 and float(boss.rec["stoop_miss"]) < 0.3,
-		"Cherub end: the Eagle's shadow follows the Lead Rat, locks, and it stoops where its shadow showed (followed=%s, landed %.2f m off)" % [
-			str(followed), landed])
+		"Cherub end: the Eagle's shadow follows the Lead Rat, locks, and it stoops where its shadow showed (followed=%s, closed %.1f m, landed %.2f m off)" % [
+			str(followed), closed, landed])
 	var eagle: Dictionary = await _cherub_put_out(boss, "eagle", 30.0)
 	check(bool(eagle["open"]) and bool(eagle["out"]) and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.EXHAUSTED and boss.raid_open(),
 		"Cherub end: the Eagle put out too ends Ward II: the Cherub is exhausted (state=%d)" % (boss.state if is_instance_valid(boss) else -1))
