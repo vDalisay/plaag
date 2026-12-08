@@ -6,7 +6,7 @@
 ## gouged by the spades and run with lime from its lip, the dead on its floor as
 ## a row of shrouded bone shapes bound with black cord. Lime lies spilt on a lip
 ## here and there, clods of earth by it; the thrown earth is black with the light
-## along its crest; timber is black with its end grain bone. Nothing is shaded
+## on the turn of its foot toward the sun; timber is black with its end grain bone. Nothing is shaded
 ## smooth: a form is black, and the light is cut out of it where a knife would
 ## lift it (lit(): a cut lit by its own normal, whatever it lies on).
 ##
@@ -227,7 +227,7 @@ static func _wall_cuts(cut: HK.Cut, wall: Wall, depth: float, cam: float, rng: R
 				var run := rng.randf_range(0.3, wall.slant - hy - 0.05)
 				lit_tri(cut, wall.at(dx - dw, hy - 0.02), wall.at(dx + dw, hy - 0.02),
 						wall.at(dx + rng.randf_range(-0.04, 0.04), hy + run), face, light, LIME)
-				if run > wall.slant * 0.55 and pooled < 2:
+				if run > wall.slant * 0.55 and pooled < 1:
 					pooled += 1
 					_pool(cut, wall.at(dx, wall.slant) - wall.normal * 0.014, depth, cam, rng)
 		a = b + rng.randf_range(0.0, 0.35)
@@ -537,7 +537,7 @@ static func _heap_light(cut: HK.Cut, at: Vector2, foot: Array[Vector2], size: Ve
 			worst = facing
 			start = i
 	for i in reach.size():
-		reach[i] *= pow((toward[i] - near) / maxf(far - near, 0.01), 1.6)
+		reach[i] *= pow((toward[i] - near) / maxf(far - near, 0.01), 2.2)
 	# The lit run, from the sample facing furthest away round to it again.
 	var run: Array[int] = []
 	for j in n * split:
@@ -594,8 +594,8 @@ static func mound(cut: HK.Cut, at: Vector2, size: Vector2, yaw: float, cam: floa
 	var yaw2 := yaw + rng.randf_range(-0.45, 0.45)
 	var h2 := h * rng.randf_range(0.58, 0.75)
 	var foot2 := heap(cut, at2, s2, yaw2, h2, TAR, EARTH, rng)
-	_heap_light(cut, at, foot, size, yaw, h, cam, 2, rng.randf_range(0.5, 0.58), rng)
-	_heap_light(cut, at2, foot2, s2, yaw2, h2, cam, 1, rng.randf_range(0.34, 0.42), rng)
+	_heap_light(cut, at, foot, size, yaw, h, cam, 2, rng.randf_range(0.3, 0.36), rng)
+	_heap_light(cut, at2, foot2, s2, yaw2, h2, cam, 1, rng.randf_range(0.28, 0.34), rng)
 	_clods(cut, at, size, yaw, rng.randi_range(4, 7), rng)
 	if with_spade:
 		var x := size.x * rng.randf_range(0.12, 0.25) * -end
@@ -752,8 +752,8 @@ static func cross(cut: HK.Cut, base: Vector3, h: float, rng: RandomNumberGenerat
 
 ## A grave: a heap of earth along the dead, blunt at its ends and lumpy, its
 ## cross or its stake at the head. A fresh one high, clods by it, the light
-## along its crest and lower on its shoulder; an old one sunk low, its light
-## short, its cross sometimes gone to a stump.
+## on the turn of its foot toward the sun (_heap_light); an old one sunk low,
+## its light short, its cross sometimes gone to a stump.
 static func grave(cut: HK.Cut, at: Vector2, yaw: float, fresh: bool, cam: float, rng: RandomNumberGenerator) -> void:
 	var turn := Transform2D(yaw, at)
 	var size := Vector2(rng.randf_range(1.7, 2.1), rng.randf_range(0.7, 0.9))
@@ -1088,5 +1088,5 @@ static func trench(cut: HK.Cut, a: Vector2, b: Vector2, width: float, cam: float
 		var h := rng.randf_range(0.22, 0.3)
 		var turn := yaw + rng.randf_range(-0.08, 0.08)
 		var foot := heap(cut, c, size, turn, h, TAR, EARTH, rng)
-		_heap_light(cut, c, foot, size, turn, h, cam, 1, rng.randf_range(0.48, 0.56), rng)
+		_heap_light(cut, c, foot, size, turn, h, cam, 1, rng.randf_range(0.36, 0.42), rng)
 		s += l + rng.randf_range(0.5, 1.2)
