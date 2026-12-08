@@ -196,6 +196,14 @@ func _ready() -> void:
 			get_tree().root.set_meta(&"loading_film", true)
 			get_tree().root.add_child.call_deferred(loading_film)
 		return
+	if args.has("--walk-on-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"walk_on_film"):
+			var walk_on_film: Node = preload("res://scripts/modes/endless/walk_on_film.gd").new()
+			walk_on_film.setup(game, args)
+			get_tree().root.set_meta(&"walk_on_film", true)
+			get_tree().root.add_child.call_deferred(walk_on_film)
+		return
 	if args.has("--drain-film") and not get_tree().root.has_meta(&"drain_film"):
 		get_tree().root.set_meta(&"drain_film", true)
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()
@@ -1421,6 +1429,7 @@ func finish() -> void:
 			evolutions.append(perk.evolution)
 	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
+		"area": game.area_id, "area_step": game.area_step,
 		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "reliquary_end": game.church.get_meta(&"reliquary_end", {}), "bell_end": game.church.get_meta(&"bell_end", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
 		"evolutions": evolutions,
 		"abomination": game.abomination, "awakened_at": game.awakened_at,

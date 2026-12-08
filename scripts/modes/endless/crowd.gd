@@ -324,8 +324,23 @@ func free_spot(p: Vector3) -> Vector3:
 	return p
 
 
+func _area_health_mult() -> float:
+	if scene == null:
+		return 1.0
+	var raw: Variant = scene.get("area_health_mult")
+	return float(raw) if (raw is float or raw is int) and float(raw) > 0.0 else 1.0
+
+
+func _area_pressure_mult() -> float:
+	if scene == null:
+		return 1.0
+	var raw: Variant = scene.get("area_pressure_mult")
+	return float(raw) if (raw is float or raw is int) and float(raw) > 0.0 else 1.0
+
+
 func hostile_cap() -> int:
-	return clampi(int(16 + 11.0 * scene.director.town_minutes()), 16, 130)
+	var raw_cap: int = int((16.0 + 11.0 * scene.director.town_minutes()) * _area_pressure_mult())
+	return clampi(raw_cap, 16, 180)
 
 
 ## The town's minute less the first, which every Band reckons by.
@@ -343,7 +358,7 @@ func wanted() -> int:
 	var minute := _minute()
 	var i := mini(int(minute), WANT.size() - 2)
 	var base := lerpf(WANT[i], WANT[i + 1], clampf(minute - i, 0.0, 1.0))
-	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness * curse))
+	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness * curse * _area_pressure_mult()))
 
 
 func _direct(delta: float) -> void:
@@ -462,7 +477,7 @@ func new_band(kind: String) -> Band:
 	band.kind = kind
 	band.columns = spec[3]
 	band.speed = spec[4]
-	band.gain = spec[5] / (1.0 + 0.16 * _minute()) / curse
+	band.gain = spec[5] / (1.0 + 0.16 * _minute()) / curse / _area_health_mult()
 	band.roles = spec[6]
 	band.prop = spec[7]
 	var rung: Dictionary = pressure.ladder.rung_of(kind)

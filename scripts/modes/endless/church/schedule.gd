@@ -11,6 +11,7 @@ const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
 const Page := preload("res://scripts/modes/endless/church/page.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
 const KINDS := {
 	"reliquary": preload("res://scripts/modes/endless/church/reliquary.gd"),
 	"reliquary_end": preload("res://scripts/modes/endless/church/reliquary_sealed.gd"),
@@ -42,6 +43,7 @@ var pilgrimages := 0
 var wins := 0
 var arrived := 0
 var run_name := ""
+var end_boss_beaten := ""
 var active := {}                # kind -> who is fought now
 var going: Array[Encounter] = []   # beaten, and still falling
 var page := Page.new()
@@ -64,6 +66,7 @@ var _blocks := {}
 var _angel := {}
 var _archangel_at := -1.0             # --archangel-at=<s> (elapsed seconds), for films
 var _archangel_forced := false
+var _archangel_kind := "archangel"
 var _archangel_warn_elapsed := 0.0
 var _archangel_due := 0.0
 var _archangel_spot := Vector3.INF
@@ -196,10 +199,25 @@ func due_seconds(index: int) -> float:
 	return due
 
 
+## Current Area's end boss id and display title from the road table (areas.gd).
+func end_boss_kind() -> String:
+	if game != null and game.get("area_id") != null:
+		return Areas.end_boss_of(str(game.get("area_id")))
+	return "reliquary_end"
+
+
+func end_boss_title() -> String:
+	if game != null and game.get("area_id") != null:
+		return Areas.end_boss_title_of(str(game.get("area_id")))
+	return "The Reliquary"
+
+
 func _begin_archangel_announce(forced: bool, land_at: float) -> void:
 	_print()
 	archangel_warning = true
 	_archangel_forced = forced
+	_archangel_kind = "archangel" if forced else end_boss_kind()
+	var toast_title: String = ARCHANGEL_TOAST if forced else end_boss_title()
 	_archangel_warn_elapsed = 0.0
 	_archangel_due = land_at
 	_archangel_feather_left = 0.0
@@ -216,7 +234,7 @@ func _begin_archangel_announce(forced: bool, land_at: float) -> void:
 	var hud: Node = game.get_node_or_null("HUD")
 	if hud != null:
 		if hud.has_method("toast"):
-			hud.toast("eye", ARCHANGEL_TOAST)
+			hud.toast("eye", toast_title)
 		var marks: Variant = hud.get("_marks")
 		if marks != null and marks.has_method("ring"):
 			marks.call("ring", true)
@@ -239,7 +257,7 @@ func _step_archangel_announce(delta: float) -> void:
 		_archangel_patch.put(_archangel_spot, Vector3.RIGHT, Vector2(lerpf(4.5, 11.5, u) + pulse, 1.0))
 		_archangel_patch.warn(u)
 	_archangel_feather_left -= delta
-	if _archangel_feather_left <= 0.0:
+	if _archangel_kind == "archangel" and _archangel_feather_left <= 0.0:
 		_archangel_feather_left = lerpf(0.28, 0.10, u)
 		var lead_pos: Vector3 = game._rat.global_position
 		var anchor: Vector3 = _archangel_spot if _archangel_spot.is_finite() and game.dice.randf() < 0.35 else lead_pos
@@ -270,20 +288,22 @@ func _clear_archangel_announce() -> void:
 
 func _land_archangel() -> void:
 	var was_forced := _archangel_forced
+	var land_kind: String = _archangel_kind if _archangel_kind != "" else end_boss_kind()
 	_clear_archangel_announce()
 	_archangel_at = -1.0
 	next = HOURS.size()
 	if was_forced:
 		print("ARCHANGEL_LAND t=%.1f town_s=%.1f" % [game.director.elapsed, town_seconds()])
-	archangel_heralded = true
-	spawn("archangel")
+	archangel_heralded = land_kind == "archangel"
+	spawn(land_kind)
 	archangel_heralded = false
 
 
 func _process(delta: float) -> void:
 	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
 		_print(false)
-	if next < HOURS.size() and not _quiet() and not active.has("archangel"):
+	var final_kind: String = "archangel" if _archangel_at >= 0.0 else end_boss_kind()
+	if next < HOURS.size() and not _quiet() and not active.has(final_kind):
 		if _archangel_at >= 0.0 and next == 3:
 			var elapsed: float = game.director.elapsed
 			if elapsed >= maxf(0.0, _archangel_at - 10.0):
@@ -384,7 +404,7 @@ func spawn(kind: String) -> void:
 	if active.has(kind) or game.director.has_ended() or not KINDS.has(kind):
 		return
 	var index := ORDER.find(kind)
-	if kind == "archangel" and archangel_warning:
+	if (kind == "archangel" or kind == end_boss_kind()) and archangel_warning:
 		_clear_archangel_announce()
 	_print()
 	var actor: Encounter = KINDS[kind].new()
@@ -418,26 +438,46 @@ func _fallen(kind: String) -> void:
 		game.grant_trophy(gifts[0][1].id if gifts.size() else "", true)
 
 
-## The Archangel has finished dying.
-func won() -> void:
-	if game.director.has_ended():
+## An Area's end boss has finished dying: offer End here / Walk on, or only
+## the win at the end of the road (the Archangel).
+func won(kind := "archangel") -> void:
+	if game.director.has_ended() or page.won:
 		return
-	wins += 1
-	run_name = "The Broken Halo"
-	if game.abomination != "" and game.Abominations.PAIRS.has(game.abomination):
-		run_name = "%s and the Broken Halo" % game.Abominations.PAIRS[game.abomination][2]
-	elif game.director.dead_count > 1000:
-		run_name = "The Thousand Graves"
-	Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1
-	Run.mode_progress["last_won_run"] = run_name
-	Run.earn("crows")    # the Telling's crows
-	Run.save_run()
-	page.victory(run_name)
+	end_boss_beaten = kind
+	var cur_area: String = str(game.get("area_id")) if game != null and game.get("area_id") != null else Areas.first_id()
+	var next_area: String = Areas.next_of(cur_area)
+	if kind == "archangel":
+		wins += 1
+		run_name = "The Broken Halo"
+		if game.abomination != "" and game.Abominations.PAIRS.has(game.abomination):
+			run_name = "%s and the Broken Halo" % game.Abominations.PAIRS[game.abomination][2]
+		elif game.director.dead_count > 1000:
+			run_name = "The Thousand Graves"
+		Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1
+		Run.mode_progress["last_won_run"] = run_name
+		Run.earn("crows")    # the Telling's crows
+		Run.save_run()
+		page.victory(run_name, false, true)
+		return
+	var boss_title: String = Areas.end_boss_title_of(cur_area) if kind == Areas.end_boss_of(cur_area) else (
+		"The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else kind.capitalize())
+	)
+	run_name = boss_title
+	var page_title: String = Areas.name_of(cur_area)
+	if page_title == "":
+		page_title = boss_title
+	page.victory(page_title, next_area != "", false)
 
 
 func _walk_on() -> void:
 	_clear_archangel_announce()
 	_archangel_at = -1.0
+	var cur_area: String = str(game.get("area_id")) if game != null and game.get("area_id") != null else Areas.first_id()
+	var next_area: String = Areas.next_of(cur_area)
+	if next_area != "" and game != null and game.has_method("snapshot_run"):
+		var snap: Dictionary = game.call("snapshot_run") as Dictionary
+		Run.walk_on_to(next_area, snap)
+		return
 	for actor: Node in active.values():
 		actor.queue_free()
 	active.clear()
@@ -447,12 +487,18 @@ func _walk_on() -> void:
 
 
 func _end_here() -> void:
-	game.director.end_round("archangel_beaten")
+	if end_boss_beaten == "archangel":
+		game.director.end_round("archangel_beaten")
+	else:
+		game.director.end_round("area_beaten")
 
 
 func record(result: Dictionary, info: Dictionary) -> void:
 	if wins > 0:
 		result.stats["archangels_beaten"] = wins
+	if run_name != "":
 		result.stats["run_name"] = run_name
-		if result.reason == "archangel_beaten":
-			info.title = run_name
+	if result.reason == "archangel_beaten" and run_name != "":
+		info.title = run_name
+	elif result.reason == "area_beaten" and run_name != "":
+		info.title = run_name

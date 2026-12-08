@@ -65,6 +65,8 @@ var end_reason := ""    # set when the Round ends
 var result := {}        # for Run.finish_round(); set when the Round ends
 var vigilance := 0.0    # 0 at the start, RATE * pace more each minute (uncapped)
 var elapsed := 0.0      # s of the run played
+## Total run `elapsed` when the current Area began (0.0 for the first Area).
+var area_started_at := 0.0
 var vigilance_tier := 0 # index into VIGILANCE_TIERS
 var step := 0           # whole steps of Vigilance reached (tolled)
 ## --old-clocks: the old Vigilance and the old clocks, for comparison.
@@ -84,6 +86,7 @@ var _registered := {}   # instance id -> true
 var _ended := false
 var _vigilance_sent := -1.0
 var _births_at_start := -1
+var _pups_born_base := 0
 var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound signals connected once)
 var _bites_for_spawn := 0
 ## Vigilance is _v_from at elapsed _t_from, and climbs at RATE * pace from there,
@@ -131,10 +134,26 @@ func _process(delta: float) -> void:
 	_track_colony()
 
 
+## Seconds played in the current Area (resets to 0 on Walk on while `elapsed` keeps total run time).
+func area_elapsed() -> float:
+	return maxf(0.0, elapsed - area_started_at)
+
+
+## Resets the current Area's Vigilance / 15-minute clock while preserving total `elapsed`.
+func start_area_clock(start_vigilance := 0.0) -> void:
+	area_started_at = elapsed
+	_t_from = elapsed
+	_v_from = maxf(0.0, start_vigilance)
+	vigilance = _v_from
+	vigilance_tier = tier_of(vigilance)
+	step = floori(vigilance)
+	_vigilance_sent = -1.0
+
+
 ## Vigilance after `t` seconds of the run. --old-clocks: one whole step a minute.
 func vigilance_at(t: float) -> float:
 	if old_clocks:
-		return _v_from + floorf(t / 60.0)
+		return _v_from + floorf(maxf(0.0, t - area_started_at) / 60.0)
 	return _v_from + maxf(0.0, t - _t_from) / 60.0 * RATE * pace
 
 
@@ -148,9 +167,9 @@ func set_pace(p: float) -> void:
 
 
 ## The town's minute: what every clock of the town reads. Vigilance, or under
-## --old-clocks the Run's own minutes, as they were.
+## --old-clocks the current Area's own minutes, as they were.
 func town_minutes() -> float:
-	return elapsed / 60.0 if old_clocks else vigilance
+	return area_elapsed() / 60.0 if old_clocks else vigilance
 
 
 ## The year step `k` of Vigilance stands for.
@@ -181,7 +200,7 @@ func _track_colony() -> void:
 	if b is int:
 		if _births_at_start < 0:
 			_births_at_start = b
-		pups_born = b - _births_at_start
+		pups_born = _pups_born_base + (b - _births_at_start)
 
 
 ## Share of the registered population that is infected or dead, 0..1.

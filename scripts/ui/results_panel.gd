@@ -40,6 +40,8 @@ const SETTLE := 0.18
 const GAP_TIME := 0.08
 const TITLE_Y := 112.0
 const TITLE_SIZE := 40
+const AREA_Y := 156.0
+const AREA_SIZE := 22
 const CONTINUE_Y := 648.0
 const NONE := "—"
 
@@ -60,6 +62,10 @@ var _knocked := -1
 ## The four values shown, by row key, and the rows that beat the Run's best.
 var values := {}
 var beaten: Array = []
+## Area reached in this run (shown quietly over the four rows; furthest kept on Run).
+var area_id := ""
+var area_name := ""
+var area_best := false
 var _claw_at := 0
 
 
@@ -206,9 +212,14 @@ func _build() -> void:
 		"bones": int(_result.get("bones", 0)),
 	}
 	beaten = []
+	area_id = str(_info.get("area_id", st.get("area_id", "")))
+	area_name = str(_info.get("area_name", st.get("area_name", "")))
+	area_best = false
 	var run := get_node_or_null("/root/Run")
 	if run != null and run.has_method("record_bests"):
 		beaten = run.call("record_bests", values)
+	if run != null and run.has_method("record_area") and area_id != "":
+		area_best = bool(run.call("record_area", area_id))
 
 
 ## The marks, printed for the page's size: as soon as it has one, so that they are
@@ -252,8 +263,11 @@ func _draw_page() -> void:
 	var font := UiKit.body_font()
 	p.draw_rect(Rect2(-_half - 20.0, -20.0, _half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
 	var title := str(_info.get("title", ""))
-	if _result.get("reason") == "archangel_beaten" and title != "":
+	var reason_str: String = str(_result.get("reason", ""))
+	if (reason_str == "archangel_beaten" or reason_str == "area_beaten") and title != "":
 		p.draw_string(font, Vector2(-_half, TITLE_Y), title, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, TITLE_SIZE, MenuArt.BONE_COLOR)
+	if area_name != "" and area_name != title:
+		p.draw_string(font, Vector2(-_half, AREA_Y), area_name, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, AREA_SIZE, MenuArt.GREY_COLOR)
 	# The block of rows, centred on the widest number it will come to.
 	var widest := 0.0
 	for key: String in ROWS:

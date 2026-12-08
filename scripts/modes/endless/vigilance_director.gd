@@ -117,8 +117,16 @@ func setup(owner_scene: Node) -> void:
 		# --vigilance=N: a minute's income at N to start with, to try late cards early.
 		var v: float = game.director.vigilance
 		if v > 0.0:
-			bank = minf(BANK_MOST, 60.0 * rate(v))
-			chest = minf(CHEST_MOST, 60.0 * rate(v)) if v >= CHEST_FROM else 0.0
+			var p_mult: float = _pressure_mult()
+			bank = minf(BANK_MOST, 60.0 * rate(v) * p_mult)
+			chest = minf(CHEST_MOST, 60.0 * rate(v) * p_mult) if v >= CHEST_FROM else 0.0
+
+
+func _pressure_mult() -> float:
+	if game == null:
+		return 1.0
+	var raw: Variant = game.get("area_pressure_mult")
+	return float(raw) if (raw is float or raw is int) and float(raw) > 0.0 else 1.0
 
 
 ## Credits a second at Vigilance `v`.
@@ -144,7 +152,7 @@ func _physics_process(delta: float) -> void:
 	if Hourglass.held():
 		return
 	var v: float = game.director.vigilance
-	var gain := rate(v) * delta
+	var gain := rate(v) * _pressure_mult() * delta
 	earned += gain
 	if v >= CHEST_FROM:
 		var saved := minf(gain * CHEST_SHARE, CHEST_MOST - chest)
@@ -316,6 +324,9 @@ func _keep_target(v: float, delta: float) -> void:
 
 ## The big card to save for next; `not_this` is the one just bought or given up.
 func _pick_target(v: float, not_this: String) -> String:
+	var has_hunters: bool = not game.hunters.pool().is_empty()
+	if not has_hunters:
+		return "anointed" if v >= ANOINTED_FROM else ""
 	if v < ANOINTED_FROM:
 		return "journeyman"
 	if not_this != "":
@@ -405,6 +416,8 @@ func _companies(v: float) -> void:
 
 # ------------------------------------------------------------------ Journeymen
 func _journeyman_may(now: float) -> bool:
+	if game.hunters.pool().is_empty():
+		return false
 	if game.boss_fight_on() or now - _last_journeyman < JOURNEYMAN_GAP or not _journeymen_alive().is_empty():
 		return false
 	if get_tree().get_node_count_in_group("exterminator") >= 2:
@@ -426,7 +439,9 @@ func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
 	if game.boss_fight_on():
 		return null
 	if kind == "":
-		var kinds: Array = Roster.SCENES.keys()
+		var kinds: Array[String] = game.hunters.pool()
+		if kinds.is_empty():
+			return null
 		kind = kinds[_dice.randi() % kinds.size()]
 	var j := (Roster.SCENES[kind] as PackedScene).instantiate() as Node3D
 	j.set_meta("journeyman", true)

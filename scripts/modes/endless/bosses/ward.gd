@@ -211,7 +211,12 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	meter.cleanse_rate = 0.0
 	# Later hunts expect a riper Colony. Never sample this player's actual
 	# damage to scale it away: two builds at the same hunt face the same boss.
-	resistance = (5.0 + 3.5 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages)
+	var area_health := 1.0
+	if game != null:
+		var hm: Variant = game.get("area_health_mult")
+		if (hm is float or hm is int) and float(hm) > 0.0:
+			area_health = float(hm)
+	resistance = (5.0 + 3.5 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages) * area_health
 	if kind in ["catcher", "doctor"]:
 		pace = 1.75 if kind == "doctor" else 1.85
 	elif kind == "reliquary":

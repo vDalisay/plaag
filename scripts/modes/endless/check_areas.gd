@@ -1,0 +1,311 @@
+extends RefCounted
+## Areas checks (called from check_flow.gd on --endless-check, or standalone via
+## --endless-check --areas-check):
+##   1. The road's order, end bosses, Exterminators and difficulty step multipliers.
+##   2. Only an Area's own Exterminators walk in (Town, Harbour, Abbey).
+##   3. The town's end boss at 900 s town-time is the sealed Reliquary.
+##   4. Walk on carries Perks, Colony, Bones, Death Toll and run time into Harbour
+##      through LoadingScreen and starts Harbour's own 15-minute clock.
+##   5. The Harbour's end boss at 900 s town-time is the sealed Bell of Saint Roch.
+##   6. End here reaches the Results as a win, shows the Area reached, and records
+##      the furthest Area reached on Run (surviving a save reload).
+
+const Areas := preload("res://scripts/modes/endless/areas.gd")
+const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
+const ReliquarySealed := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
+const BellSealed := preload("res://scripts/modes/endless/church/bell_sealed.gd")
+
+
+static func exercise(flow: Node, town: Node) -> void:
+	# 1. Road table order, bosses, Exterminators and difficulty step.
+	var road_ids: Array[String] = Areas.ids()
+	var expected_road: Array[String] = ["town", "harbour", "abbey"]
+	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> abbey (%s)" % str(road_ids))
+	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "abbey" and Areas.next_of("abbey") == "" and Areas.is_last("abbey"),
+		"Areas: next_of and is_last follow the road")
+	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end" and Areas.end_boss_of("abbey") == "archangel",
+		"Areas: end bosses match town=reliquary_end, harbour=bell_end, abbey=archangel")
+	flow.check(Areas.health_mult("town") < Areas.health_mult("harbour") and Areas.health_mult("harbour") < Areas.health_mult("abbey")
+		and Areas.damage_mult("town") < Areas.damage_mult("harbour") and Areas.damage_mult("harbour") < Areas.damage_mult("abbey")
+		and Areas.pressure_mult("town") < Areas.pressure_mult("harbour") and Areas.pressure_mult("harbour") < Areas.pressure_mult("abbey"),
+		"Areas: health, damage and pressure step up each Area")
+
+	# 2. Only an Area's own Exterminators walk in (Town & Abbey checked here; Harbour checked after Walk on).
+	flow.check(str(town.get("area_id")) == "town", "Areas: fresh run begins in the town (%s)" % str(town.get("area_id")))
+	var town_ok: bool = _check_roster_only(town.hunters, ["piper", "catcher"])
+	flow.check(town_ok, "Areas: only Town's Exterminators (piper, catcher) walk in")
+	var abbey_roster := Roster.new()
+	abbey_roster.set_allowed(Areas.exterminators_of("abbey"))
+	flow.check(abbey_roster.pool().is_empty() and abbey_roster.next() == null, "Areas: Abbey has no Exterminators")
+
+	# Stage clean Perks, Colony, Bones, Death Toll and elapsed time in Town.
+	town._rat.god_mode = true
+	town.next_hand = INF
+	town.rites.paused = true
+	town.burnt.clear()
+	town.stacks.clear()
+	town.perk_order.clear()
+	for pid: String in ["rend", "gnaw"]:
+		if town.perks.has(pid):
+			town.grant_perk(pid)
+	var sim: ColonySim = town._colony.sim
+	for existing_id: int in sim.rat_ids():
+		sim.kill_rat(existing_id)
+	sim.flush_events()
+	var origin: Vector3 = town._rat.global_position
+	for k in 24:
+		var a: float = TAU * float(k) / 24.0
+		var flat: Vector2 = town._colony.nav.resolve_xy(Vector2(origin.x + cos(a) * 1.5, origin.z + sin(a) * 1.5))
+		sim.add_rat(false, Vector3(flat.x, 0.0, flat.y), 0)
+	town._colony.sim.relayout()
+	town._colony._emit_counts_changed()
+	town.director.elapsed = maxf(float(town.director.elapsed), 185.0)
+	town.director.bones += 17
+	town.director.dead_count += 23
+	var expected_rats: int = sim.rat_count()
+	var expected_bones: int = int(town.director.bones)
+	var expected_toll: int = int(town.director.dead_count)
+	var expected_elapsed: float = float(town.director.elapsed)
+
+	# 3. At 900 s town-time in Town, the sealed Reliquary arrives (not the Archangel).
+	_clear_interrupts(town)
+	var t_church: Node = town.church
+	if t_church.page.visible:
+		t_church.page._dismiss()
+	_set_town_seconds(town.director, 900.0 - float(t_church.ARCHANGEL_WARN) + 0.5)
+	t_church.began = 0.0
+	t_church.next = 3
+	t_church._clear_archangel_announce()
+	await flow.get_tree().process_frame
+	await flow.get_tree().process_frame
+	_set_town_seconds(town.director, 900.0)
+	await flow.get_tree().process_frame
+	await flow.get_tree().process_frame
+	var reliquary: Node3D = t_church.active.get("reliquary_end") as Node3D
+	flow.check(reliquary != null and not t_church.active.has("archangel"),
+		"Areas: Town's end boss at 15:00 is the sealed Reliquary (active=%s)" % str(t_church.active.keys()))
+	if reliquary == null:
+		return
+
+	# Defeat Town's Reliquary and verify the End here / Walk on page opens with both choices.
+	await _defeat_reliquary_end(flow, town, reliquary)
+	var t_page: Control = t_church.page as Control
+	var t_end_btn: Button = t_page.choices.get_child(0) as Button
+	var t_walk_btn: Button = t_page.choices.get_child(1) as Button
+	flow.check(bool(t_page.get("won")) and t_end_btn.visible and t_walk_btn.visible,
+		"Areas: beating Town's Reliquary offers End here and Walk on")
+	if not bool(t_page.get("won")):
+		return
+
+	# 4. Walk on carries Perks, Colony, Bones, Death Toll and elapsed time into Harbour and resets Harbour's clock.
+	var round_path: String = str(Run.config.round_scene)
+	t_walk_btn.pressed.emit()
+	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
+	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
+		"Areas: Walk on loads the Harbour through LoadingScreen (area=%s)" % (str(harbour.get("area_id")) if harbour != null else "null"))
+	if harbour == null or harbour == town:
+		return
+	harbour._rat.god_mode = true
+	harbour.next_hand = INF
+	harbour.rites.paused = true
+	await flow.get_tree().physics_frame
+	await flow.get_tree().physics_frame
+
+	var h_rats: int = harbour._colony.sim.rat_count()
+	var h_rend: int = int(harbour.stacks.get("rend", 0))
+	var h_gnaw: int = int(harbour.stacks.get("gnaw", 0))
+	var h_vigil: float = float(harbour.director.vigilance)
+	var h_area_t: float = float(harbour.director.area_elapsed())
+	var h_elapsed: float = float(harbour.director.elapsed)
+	flow.check(h_rend >= 1 and h_gnaw >= 1 and h_rats == expected_rats,
+		"Areas: Walk on carries Perks and Colony (rend=%d, gnaw=%d, rats=%d/%d)" % [h_rend, h_gnaw, h_rats, expected_rats])
+	flow.check(int(harbour.director.bones) >= expected_bones and int(harbour.director.dead_count) >= expected_toll and h_elapsed >= expected_elapsed,
+		"Areas: Walk on carries Bones, Death Toll and run time (bones=%d/%d, toll=%d/%d, elapsed=%.1f/%.1f)" % [
+			int(harbour.director.bones), expected_bones, int(harbour.director.dead_count), expected_toll, h_elapsed, expected_elapsed])
+	flow.check(h_vigil < 0.5 and h_area_t < 5.0 and int(harbour.church.next) == 0 and is_equal_approx(float(harbour.church.began), 0.0),
+		"Areas: Walk on starts Harbour's fresh 15-minute clock and Church hours (vigil=%.2f, area_t=%.2f, church.next=%d)" % [
+			h_vigil, h_area_t, int(harbour.church.next)])
+	flow.check(float(harbour.get("area_health_mult")) > 1.3 and float(harbour.get("area_damage_mult")) > 1.1 and float(harbour.get("area_pressure_mult")) > 1.15,
+		"Areas: Harbour applies step-1 difficulty scaling (hp=%.2f, dmg=%.2f, pres=%.2f)" % [
+			float(harbour.get("area_health_mult")), float(harbour.get("area_damage_mult")), float(harbour.get("area_pressure_mult"))])
+
+	# Harbour's Exterminators: only Plague Doctor and Executioner.
+	var harbour_ok: bool = _check_roster_only(harbour.hunters, ["doctor", "executioner"])
+	flow.check(harbour_ok, "Areas: only Harbour's Exterminators (doctor, executioner) walk in")
+
+	# 5. At 900 s town-time in Harbour, the sealed Bell of Saint Roch arrives (not the Archangel).
+	_clear_interrupts(harbour)
+	var h_church: Node = harbour.church
+	if h_church.page.visible:
+		h_church.page._dismiss()
+	_set_town_seconds(harbour.director, 900.0 - float(h_church.ARCHANGEL_WARN) + 0.5)
+	h_church.began = 0.0
+	h_church.next = 3
+	h_church._clear_archangel_announce()
+	await flow.get_tree().process_frame
+	await flow.get_tree().process_frame
+	_set_town_seconds(harbour.director, 900.0)
+	await flow.get_tree().process_frame
+	await flow.get_tree().process_frame
+	var bell: Node3D = h_church.active.get("bell_end") as Node3D
+	flow.check(bell != null and not h_church.active.has("archangel"),
+		"Areas: Harbour's end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(h_church.active.keys()))
+	if bell == null:
+		return
+
+	# 6. Beating Harbour's Bell and choosing End here reaches Results as a win and records furthest Area.
+	await _defeat_bell_end(flow, harbour, bell)
+	var h_page: Control = h_church.page as Control
+	var h_end_btn: Button = h_page.choices.get_child(0) as Button
+	var h_walk_btn: Button = h_page.choices.get_child(1) as Button
+	flow.check(bool(h_page.get("won")) and h_end_btn.visible and h_walk_btn.visible,
+		"Areas: beating Harbour's Bell offers End here and Walk on")
+	if not bool(h_page.get("won")):
+		return
+	Run.furthest_area = ""
+	h_end_btn.pressed.emit()
+	await flow.wait_seconds(0.4)
+	var panel: ResultsPanel = harbour.get_node("HUD").get("_results") as ResultsPanel
+	flow.check(harbour.director.has_ended() and str(harbour.director.end_reason) == "area_beaten"
+		and panel != null and panel.is_visible_in_tree(),
+		"Areas: End here reaches Results as a win (reason=%s, shown=%s)" % [
+			str(harbour.director.end_reason), str(panel != null and panel.is_visible_in_tree())])
+	flow.check(panel != null and panel.area_id == "harbour" and panel.area_name == "The Harbour"
+		and panel.values.size() == 4,
+		"Areas: Results show the Area reached while keeping the four rows (area=%s/%s, rows=%d)" % [
+			panel.area_id if panel != null else "", panel.area_name if panel != null else "", panel.values.size() if panel != null else -1])
+	flow.check(Run.furthest_area == "harbour", "Areas: Run recorded furthest Area reached (%s)" % Run.furthest_area)
+	Run.load_run()
+	flow.check(Run.furthest_area == "harbour", "Areas: furthest Area survived a save reload (%s)" % Run.furthest_area)
+
+
+static func _check_roster_only(roster: Roster, expected: Array[String]) -> bool:
+	var pool: Array[String] = roster.pool()
+	if pool.size() != expected.size():
+		return false
+	for k: String in expected:
+		if not pool.has(k):
+			return false
+	var allowed_scenes: Array = []
+	for k: String in expected:
+		allowed_scenes.append(Roster.SCENES[k])
+	var last := ""
+	for _i in 6:
+		var picked: PackedScene = roster.next(last)
+		if picked == null or not allowed_scenes.has(picked):
+			return false
+		for k: String in expected:
+			if Roster.SCENES[k] == picked:
+				last = k
+				break
+	return true
+
+
+static func _set_town_seconds(d: RoundDirector, target_s: float) -> void:
+	var target_v: float = target_s / 60.0
+	d._t_from = d.elapsed
+	d._v_from = target_v
+	d.vigilance = target_v
+	d.step = floori(target_v)
+
+
+static func _defeat_reliquary_end(flow: Node, scene_node: Node, boss: Node3D) -> void:
+	boss.set("lull_time", 0.5)
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+		_clear_interrupts(scene_node)
+		await flow.get_tree().physics_frame
+	t0 = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not bool(boss.get("over")) and Time.get_ticks_msec() - t0 < 30000:
+		_clear_interrupts(scene_node)
+		if not flow.get_tree().paused:
+			var ward_num: int = int(boss.get("ward"))
+			var st: int = int(boss.get("state"))
+			if ward_num == 1:
+				var bearers: Array = boss.call("living", "bearer") as Array
+				if not bearers.is_empty():
+					for bearer: Variant in bearers:
+						var inf: InfectionComponent = bearer.get("infection") as InfectionComponent
+						if inf != null:
+							inf.apply_direct(100.0)
+				elif st == ReliquarySealed.WARD1_EXHAUSTED and not bool(boss.raid.active):
+					var heart: Variant = boss.get("heart")
+					if heart != null:
+						var hinf: InfectionComponent = heart.get("infection") as InfectionComponent
+						if hinf != null:
+							hinf.apply_direct(10.0)
+			elif ward_num == 2:
+				var candles: Array = boss.call("living", "ring_candle") as Array
+				for candle: Variant in candles:
+					var cinf: InfectionComponent = candle.get("infection") as InfectionComponent
+					if cinf != null:
+						cinf.apply_direct(100.0)
+		await flow.get_tree().physics_frame
+	if is_instance_valid(boss):
+		boss.set("_fell", ReliquarySealed.DYING + 0.1)
+	for _f in 6:
+		if bool(scene_node.church.page.get("won")):
+			break
+		await flow.get_tree().physics_frame
+
+
+static func _defeat_bell_end(flow: Node, scene_node: Node, boss: Node3D) -> void:
+	boss.set("lull_time", 0.5)
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+		_clear_interrupts(scene_node)
+		await flow.get_tree().physics_frame
+	t0 = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not bool(boss.get("over")) and Time.get_ticks_msec() - t0 < 35000:
+		_clear_interrupts(scene_node)
+		if not flow.get_tree().paused:
+			var ward_num: int = int(boss.get("ward"))
+			var st: int = int(boss.get("state"))
+			if ward_num == 1:
+				var pullers: Array = boss.call("living", "pull") as Array
+				if not pullers.is_empty():
+					var pinf: InfectionComponent = pullers[0].get("infection") as InfectionComponent
+					if pinf != null:
+						pinf.apply_direct(100.0)
+				else:
+					var ringer: Variant = boss.get("ringer")
+					if ringer != null and is_instance_valid(ringer) and float(ringer.get("dead")) < 0.0:
+						var rinf: InfectionComponent = ringer.get("infection") as InfectionComponent
+						if rinf != null:
+							rinf.apply_direct(100.0)
+					elif st == BellSealed.WARD1_EXHAUSTED and not bool(boss.raid.active):
+						var heart: Variant = boss.get("heart")
+						if heart != null:
+							var hinf: InfectionComponent = heart.get("infection") as InfectionComponent
+							if hinf != null:
+								hinf.apply_direct(10.0)
+			elif ward_num == 2:
+				var pen: Variant = boss.get("active_penitent")
+				if pen != null and is_instance_valid(pen) and float(pen.get("dead")) < 0.0:
+					var peinf: InfectionComponent = pen.get("infection") as InfectionComponent
+					if peinf != null:
+						peinf.apply_direct(100.0)
+		await flow.get_tree().physics_frame
+	if is_instance_valid(boss):
+		boss.set("_fell", BellSealed.DYING + 0.1)
+	for _f in 6:
+		if bool(scene_node.church.page.get("won")):
+			break
+		await flow.get_tree().physics_frame
+
+
+static func _clear_interrupts(scene_node: Node) -> void:
+	if scene_node.picker.visible and not scene_node.picker.closing:
+		scene_node.picker.select("")
+	if scene_node.church.page.modal and not bool(scene_node.church.page.get("won")):
+		scene_node.church.page._dismiss()
+
+
+static func _wait_for_new_round(flow: Node, round_path: String, old_scene: Node, limit_ms: int) -> Node:
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < limit_ms:
+		var cur: Node = flow.get_tree().current_scene
+		if cur != null and cur != old_scene and cur.scene_file_path == round_path:
+			return cur
+		await flow.get_tree().process_frame
+	return null

@@ -69,8 +69,9 @@ func setup(owner_crowd: Node) -> void:
 		if start_min >= float(rung.get("arrive", 0.0)):
 			announced[id] = true
 			crowd.seen[id] = 0.0
-	_next_hue = ladder.hue_interval(start_min)
-	_next_cordon = ladder.cordon_interval(start_min)
+	var p_mult: float = _pressure_mult()
+	_next_hue = ladder.hue_interval(start_min) / p_mult
+	_next_cordon = ladder.cordon_interval(start_min) / p_mult
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hue-at="):
 			for t: float in arg.trim_prefix("--hue-at=").split_floats(","):
@@ -93,9 +94,17 @@ func _process(_delta: float) -> void:
 	vfx.areas.hold(vfx.Areas.Kind.ENEMY_RIM, active_cordon.center, active_cordon.radius, EnemyInk.mark_or(vfx.Areas.RED), -1.0)
 
 
+func _pressure_mult() -> float:
+	if scene == null:
+		return 1.0
+	var raw: Variant = scene.get("area_pressure_mult")
+	return float(raw) if (raw is float or raw is int) and float(raw) > 0.0 else 1.0
+
+
 func step(delta: float) -> void:
-	var now: float = scene.director.elapsed
+	var now: float = scene.director.area_elapsed()
 	var town_min: float = scene.director.town_minutes()
+	var p_mult: float = _pressure_mult()
 	_step_cordon(delta, town_min)
 	# Forced film triggers (--hue-at, --cordon-at).
 	if not _forced_hue.is_empty() and now >= _forced_hue[0]:
@@ -104,12 +113,12 @@ func step(delta: float) -> void:
 			forced_kind = "mob"
 		if trigger_hue_and_cry(forced_kind, true, false):
 			_forced_hue.pop_front()
-			_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5)
+			_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5 / p_mult)
 	if not _forced_cordon.is_empty() and now >= _forced_cordon[0] and not cordon_active():
 		var forced_cordon_kind := "guards" if town_min >= 4.0 else "mob"
 		if trigger_cordon(forced_cordon_kind, true):
 			_forced_cordon.pop_front()
-			_next_cordon = maxf(_next_cordon, now + ladder.cordon_interval(town_min) * 0.5)
+			_next_cordon = maxf(_next_cordon, now + ladder.cordon_interval(town_min) * 0.5 / p_mult)
 	# New hostile ladder rungs arrive announced by a Hue and Cry of them.
 	for rung: Dictionary in ladder.rungs:
 		var id := str(rung.get("id", ""))
@@ -121,22 +130,22 @@ func step(delta: float) -> void:
 			var next_id := _pending_rungs[0]
 			if trigger_hue_and_cry(next_id, false, true):
 				_pending_rungs.pop_front()
-				_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5)
+				_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5 / p_mult)
 			else:
 				_retry_announce = 0.5
-	# Timed Hue and Cry: about every 90 s, scaled by Vigilance.
+	# Timed Hue and Cry: about every 90 s, scaled by Vigilance and Area pressure.
 	if now >= _next_hue and _pending_rungs.is_empty() and not get_tree().has_group("archangel"):
 		var hue_kind := _pick_hue_kind()
 		if hue_kind != "" and trigger_hue_and_cry(hue_kind, false, false):
-			_next_hue = now + ladder.hue_interval(town_min) * _dice.randf_range(0.92, 1.08)
+			_next_hue = now + ladder.hue_interval(town_min) * _dice.randf_range(0.92, 1.08) / p_mult
 		else:
 			_next_hue = now + 2.0
-	# Timed Cordon: about every 3 minutes, scaled by Vigilance.
+	# Timed Cordon: about every 3 minutes, scaled by Vigilance and Area pressure.
 	if now >= _next_cordon:
 		if cordon_allowed():
 			var cordon_kind := _pick_cordon_kind(town_min)
 			if trigger_cordon(cordon_kind, false):
-				_next_cordon = now + ladder.cordon_interval(town_min) * _dice.randf_range(0.94, 1.06)
+				_next_cordon = now + ladder.cordon_interval(town_min) * _dice.randf_range(0.94, 1.06) / p_mult
 			else:
 				_next_cordon = now + 3.0
 		else:
@@ -311,7 +320,7 @@ func cordon_active() -> bool:
 func cordon_allowed() -> bool:
 	if cordon_active():
 		return false
-	if scene.director.elapsed < ladder.cordon_from_seconds:
+	if scene.director.area_elapsed() < ladder.cordon_from_seconds:
 		return false
 	if get_tree().has_group("archangel"):
 		return false

@@ -203,7 +203,7 @@ func muster() -> bool:
 	band.company = e
 	band.columns = 2
 	band.speed = 4.0
-	band.gain = 0.9 / (1.0 + 0.16 * maxf(0.0, crowd.volleys.minute() - 1.0))
+	band.gain = 0.9 / (1.0 + 0.16 * maxf(0.0, crowd.volleys.minute() - 1.0)) / _area_health_mult()
 	band.roles = ["carpenter", "lantern_watchman"]
 	band.roused = true
 	band.waiting = CREW
@@ -536,7 +536,7 @@ func _look(e: Trebuchet) -> void:
 			e.shaken = 0.35
 			e.gnawed += minf(GNAW_MOST, 1.3 * teeth) * 0.2
 	e.shaken = maxf(0.0, e.shaken - 0.2)
-	if e.gnawed >= TOUGH * (1.0 + 0.12 * late()):
+	if e.gnawed >= TOUGH * (1.0 + 0.12 * late()) * _area_health_mult():
 		_wreck(e)
 		return
 	var gone: bool = far > 74.0 or far > 44.0 and not crowd.in_sight(e.at, 14.0) and (e.at - lead).normalized().dot(crowd.colony.heading) < -0.4
@@ -547,7 +547,14 @@ func _look(e: Trebuchet) -> void:
 
 
 func worn(e: Trebuchet) -> float:
-	return clampf(e.gnawed / (TOUGH * (1.0 + 0.12 * late())), 0.0, 1.0)
+	return clampf(e.gnawed / (TOUGH * (1.0 + 0.12 * late()) * _area_health_mult()), 0.0, 1.0)
+
+
+func _area_health_mult() -> float:
+	if crowd == null or crowd.scene == null:
+		return 1.0
+	var raw: Variant = crowd.scene.get("area_health_mult")
+	return float(raw) if (raw is float or raw is int) and float(raw) > 0.0 else 1.0
 
 
 ## A weapon of the Colony swept past.

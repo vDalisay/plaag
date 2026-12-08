@@ -20,6 +20,8 @@ var title := ""
 var note := ""
 var won := false
 var modal := false
+var can_walk_on := true
+var show_art := true
 var age := 0.0
 var choices := HBoxContainer.new()
 var game: Node
@@ -93,20 +95,25 @@ func _show(which: String, name_on_plate: String) -> void:
 	show()
 
 
-func victory(name_of_run: String) -> void:
+func victory(name_of_run: String, allow_walk_on := true, show_halo := true) -> void:
 	kind = "won"
 	title = name_of_run
 	age = 0.0
 	modal = true
 	won = true
+	can_walk_on = allow_walk_on
+	show_art = show_halo
 	var seconds := int(game.director.elapsed) if game else 0
 	note = "%d:%02d     /     Death Toll %d" % [seconds / 60, seconds % 60, game.director.dead_count if game else 0]
 	get_tree().paused = true
 	mouse_filter = MOUSE_FILTER_STOP
 	_letter(title)
+	var walk_btn := choices.get_child(1) as Control
+	walk_btn.visible = allow_walk_on
+	choices.reset_size()
 	choices.show()
 	show()
-	(choices.get_child(1) as Control).grab_focus()
+	(choices.get_child(1 if allow_walk_on else 0) as Control).grab_focus()
 
 
 func _letter(text: String) -> void:
@@ -257,15 +264,22 @@ func _draw_whole() -> void:
 	if won:
 		var up := 1.0 if still else clampf(age / 0.9, 0.0, 1.0)
 		var tint := Color(up, up, up)
-		if _art.has("won"):
+		if show_art and _art.has("won"):
 			draw_texture_rect(_art["won"], Rect2(Vector2(size.x * 0.5 - shown.x * 0.5, size.y * 0.02), shown), false, tint)
+		var title_y: float = size.y * (0.70 if show_art else 0.40)
+		var note_y: float = size.y * (0.785 if show_art else 0.51)
+		var choices_y: float = size.y * (0.86 if show_art else 0.64)
 		if age > 0.5 or still:
-			_word_at(Vector2(size.x * 0.5, size.y * 0.70), size.y * 0.085, size.x * 0.8)
+			_word_at(Vector2(size.x * 0.5, title_y), size.y * 0.085, size.x * 0.8)
 			var font := UiKit.display_font()
-			draw_string(font, Vector2(0, size.y * 0.785), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(size.y * 0.032), Woodcut.BONE_COLOR)
-		choices.position = Vector2(size.x * 0.5 - choices.size.x * 0.5, size.y * 0.86)
+			draw_string(font, Vector2(0, note_y), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(size.y * 0.032), Woodcut.BONE_COLOR)
+		var row_w: float = choices.get_combined_minimum_size().x
+		choices.size = Vector2(row_w, choices.get_combined_minimum_size().y)
+		choices.position = Vector2(size.x * 0.5 - row_w * 0.5, choices_y)
 		choices.modulate.a = 1.0 if still else clampf((age - 0.8) / 0.4, 0.0, 1.0)
 		for button: Button in choices.get_children():
+			if not button.visible:
+				continue
 			button.add_theme_font_size_override("font_size", roundi(size.y * 0.042))
 			if button.has_focus() and choices.modulate.a > 0.9:
 				var r := Rect2(choices.position + button.position, button.size)
