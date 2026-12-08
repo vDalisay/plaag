@@ -16,6 +16,7 @@
 extends Node
 
 const ModeConfig := preload("res://scripts/data/mode_config.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
 const SAVE_PATH := "user://plaag_endless.cfg"
 const LOADING_SCENE := "res://scenes/ui/loading.tscn"
 ## Bumped when the save layout changes; a save without this version is wiped
@@ -70,6 +71,10 @@ var mode_progress := {}
 ## keys the Nest reads as its ranks.
 var bests := {}
 const BEST_KEYS := ["time", "toll", "colony", "bones"]
+## Furthest Area reached along the road (areas.gd), saved under [run] furthest_area.
+var furthest_area := ""
+## Transient in-memory state carried across LoadingScreen on Walk on (never saved).
+var carry: Dictionary = {}
 ## The Telling's earned beats (story.gd), each met once in some run and kept: the
 ## stone set in the crown (a Death Toll of TOLL_CROWN in one run), the kings kneeling
 ## (an Exterminator beaten), the daughter who would not (a Church foe beaten), the
@@ -121,6 +126,7 @@ func start_colony_size() -> int:
 ## result: {pestilence: int, bones: int, ...} from the RoundDirector. Adds the
 ## earnings, counts the run and saves.
 func finish_round(result: Dictionary) -> void:
+	clear_carry()
 	pestilence += int(result.get("pestilence", 0))
 	bones += int(result.get("bones", 0))
 	rounds_played += 1
@@ -159,6 +165,42 @@ func record_bests(values: Dictionary) -> Array:
 	return beaten
 
 
+## Keeps the furthest Area reached along the road. Returns true only when this
+## run reached further than the previously saved Area (first run records quietly).
+func record_area(area_id: String) -> bool:
+	if not Areas.has_id(area_id):
+		return false
+	if furthest_area == "":
+		furthest_area = area_id
+		save_run()
+		return false
+	if Areas.index_of(area_id) > Areas.index_of(furthest_area):
+		furthest_area = area_id
+		save_run()
+		return true
+	return false
+
+
+## Stages carried run state and opens the next Area through the loading screen.
+func walk_on_to(area_id: String, snapshot: Dictionary) -> void:
+	if not Areas.has_id(area_id):
+		return
+	carry = snapshot.duplicate(true)
+	carry["area_id"] = area_id
+	go(config.round_scene, true)
+
+
+## Consumes and returns the carried Walk-on state (empty for a fresh run).
+func take_carry() -> Dictionary:
+	var out: Dictionary = carry
+	carry = {}
+	return out
+
+
+func clear_carry() -> void:
+	carry = {}
+
+
 ## Marks the Telling's beat `beat` as met and saves; true when it is new. Quiet: the
 ## Telling shows it the next time it is told.
 func earn(beat: String) -> bool:
@@ -182,11 +224,13 @@ func _derive_telling() -> void:
 
 
 func start_round() -> void:
+	clear_carry()
 	go(config.round_scene)
 
 
 ## The Nest, between runs.
 func open_nest() -> void:
+	clear_carry()
 	go(config.nest_scene)
 
 
@@ -196,6 +240,8 @@ func open_nest() -> void:
 ## screen (scenes/ui/loading.tscn): the swarm covers and its black stays, the ring
 ## runs while the street loads, the swarm runs off the street.
 func go(path: String, forward := true) -> void:
+	if path != config.round_scene:
+		clear_carry()
 	var t := get_node_or_null("/root/Transition")
 	if path == config.round_scene and ResourceLoader.exists(LOADING_SCENE):
 		get_tree().root.set_meta(&"loading_to", path)
@@ -221,6 +267,7 @@ func save_run() -> void:
 	cfg.set_value("run", "bones", bones)
 	cfg.set_value("run", "rounds_played", rounds_played)
 	cfg.set_value("run", "bests", bests)
+	cfg.set_value("run", "furthest_area", furthest_area)
 	cfg.set_value("run", "telling", telling)
 	cfg.set_value("mode", "progress", mode_progress)
 	var err := cfg.save(save_path)
@@ -251,6 +298,9 @@ func load_run() -> void:
 		for key: String in BEST_KEYS:
 			if (kept as Dictionary).has(key):
 				bests[key] = maxi(0, int(kept[key]))
+	var kept_area: String = str(cfg.get_value("run", "furthest_area", ""))
+	if Areas.has_id(kept_area):
+		furthest_area = kept_area
 	var met: Variant = cfg.get_value("run", "telling", [])
 	if met is Array:
 		for beat: Variant in met:
@@ -272,4 +322,6 @@ func _set_defaults() -> void:
 	bones = 0
 	rounds_played = 0
 	bests = {}
+	furthest_area = ""
+	carry = {}
 	telling = []

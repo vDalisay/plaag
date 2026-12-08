@@ -30,6 +30,7 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 const NestArt := preload("res://scripts/ui/nest/nest_art.gd")
 const DeathCuts := preload("res://scripts/ui/menus/death_cuts.gd")
 const Crown := preload("res://scripts/modes/endless/death_crown.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
 
 const ROWS := ["time", "toll", "colony", "bones"]
 ## Each row's mark, and how big it is drawn (page units of 720, the larger side).
@@ -47,6 +48,8 @@ const GAP_TIME := 0.08
 const TITLE_Y := 112.0
 const TITLE_SIZE := 40
 const CONTINUE_Y := 668.0
+## The Area reached, quiet in grey where a win's title would stand; never in the town.
+const AREA_SIZE := 26
 const NONE := "—"
 ## The aftermath: the skeleton's box (death.py CORPSE_BOX) this wide (of the half
 ## page), at most so many units; its ground; the left of its box from the page's edge.
@@ -89,6 +92,10 @@ var _feed_frame := -1
 ## The four values shown, by row key, and the rows that beat the Run's best.
 var values := {}
 var beaten: Array = []
+## Area reached in this run (shown quietly over the four rows; furthest kept on Run).
+var area_id := ""
+var area_name := ""
+var area_best := false
 var _claw_at := 0
 
 
@@ -247,9 +254,14 @@ func _build() -> void:
 		"bones": int(_result.get("bones", 0)),
 	}
 	beaten = []
+	area_id = str(_info.get("area_id", st.get("area_id", "")))
+	area_name = str(_info.get("area_name", st.get("area_name", "")))
+	area_best = false
 	var run := get_node_or_null("/root/Run")
 	if run != null and run.has_method("record_bests"):
 		beaten = run.call("record_bests", values)
+	if run != null and run.has_method("record_area") and area_id != "":
+		area_best = bool(run.call("record_area", area_id))
 
 
 ## The marks and the aftermath, printed for the page's size: as soon as it has one,
@@ -340,8 +352,11 @@ func _draw_page() -> void:
 	p.draw_rect(Rect2(-_half - 20.0, -20.0, _half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
 	_aftermath()
 	var title := str(_info.get("title", ""))
-	if _result.get("reason") == "archangel_beaten" and title != "":
+	var reason_str: String = str(_result.get("reason", ""))
+	if (reason_str == "archangel_beaten" or reason_str == "area_beaten") and title != "":
 		p.draw_string(font, Vector2(-_half, TITLE_Y), title, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, TITLE_SIZE, MenuArt.BONE_COLOR)
+	elif area_name != "" and area_id != Areas.first_id():
+		p.draw_string(font, Vector2(-_half, TITLE_Y), area_name, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, AREA_SIZE, MenuArt.GREY_COLOR)
 	var left := _block_left()
 	var calm := UiKit.reduce_motion()
 	for i in ROWS.size():

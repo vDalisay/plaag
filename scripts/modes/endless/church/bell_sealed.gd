@@ -934,7 +934,9 @@ func _come_down(delta: float) -> void:
 				InkEffects.mark(get_tree(), &"crack", _down, _rolling * 3.0, 2.2, 14.0)
 				church.bits.toss("puff3", _down, Vector3(dice.randf_range(-1.0, 1.0), 0.6, dice.randf_range(-1.0, 1.0)), 0.6, 1.2, 0.0)
 				shake(0.16)
-	done = _fell > DYING
+	if _fell > DYING and not done:
+		done = true
+		church.won("bell_end")
 
 
 func _clang() -> void:

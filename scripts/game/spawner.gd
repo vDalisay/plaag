@@ -223,6 +223,8 @@ func spawn_exterminator() -> Node3D:
 	var def: DistrictDef = district.get("district_def") as DistrictDef if district else null
 	var scene := def.exterminator_packed() if def else null
 	if scene == null:
+		if district != null and district.has_method("allows_exterminators") and not bool(district.call("allows_exterminators")):
+			return null
 		push_warning("Spawner: no Exterminator scene")
 		return null
 	var gate: Vector3 = district.squares.take(district) if district and "squares" in district else farthest_gate()

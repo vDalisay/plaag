@@ -294,6 +294,11 @@ func _apply_setup() -> void:
 				_fear.flee_at = 26
 		_infection.gain_multiplier = def.gain_multiplier
 		preload("res://scripts/modes/endless/street_armour.gd").resident(self, _infection)
+	var cur: Node = get_tree().current_scene if is_inside_tree() else null
+	if cur != null:
+		var hm: Variant = cur.get("area_health_mult")
+		if (hm is float or hm is int) and float(hm) > 0.0:
+			_infection.gain_multiplier /= float(hm)
 	if never_fight:
 		_weapon.enabled = false
 		_weapon.set_physics_process(false)

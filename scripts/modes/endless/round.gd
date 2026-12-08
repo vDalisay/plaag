@@ -3,7 +3,19 @@ extends "res://scripts/town/chunk_round.gd"
 signal awakened(kind: String, title: String, text: String)
 
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+## Current Area on the Road (areas.gd) and its per-Area difficulty multipliers.
+var area_id := "town"
+var area_def: Dictionary = {}
+var area_step := 0
+var area_health_mult := 1.0
+var area_damage_mult := 1.0
+var area_pressure_mult := 1.0
+## Exact acquisition order of Perks so Walk on replays Evolutions & Abominations cleanly.
+var perk_order: Array[String] = []
+var _carry: Dictionary = {}
+var _restoring := false
 var abomination := ""
 var pursuing := ""
 var evolved: Array[String] = []    # Evolutions as they awoke
@@ -155,6 +167,21 @@ func picks_per_hand() -> int:
 	return mini(PICKS, 1 + rank_of("grasp"))
 
 func configure_town() -> void:
+	_carry = Run.take_carry()
+	var carried_area: String = str(_carry.get("area_id", "")) if not _carry.is_empty() else ""
+	var flag_area: String = Areas.from_args(OS.get_cmdline_user_args())
+	if carried_area != "" and Areas.has_id(carried_area):
+		area_id = carried_area
+	elif flag_area != "":
+		area_id = flag_area
+	else:
+		area_id = Areas.first_id()
+	area_def = Areas.of(area_id)
+	area_step = Areas.step_of(area_id)
+	area_health_mult = Areas.health_mult(area_id)
+	area_damage_mult = Areas.damage_mult(area_id)
+	area_pressure_mult = Areas.pressure_mult(area_id)
+	round_title = str(area_def["name"])
 	district_def = district_def.duplicate()
 	chunk_loaded.connect(_loaded)
 	var town_seed := randi()
@@ -166,8 +193,11 @@ func configure_town() -> void:
 	if get_tree().has_meta("endless_pair_index"):
 		town_seed += int(get_tree().get_meta("endless_pair_index")) / 2
 		seed(town_seed)
+	if area_step > 0:
+		town_seed += area_step * 9973
 	dice.seed = town_seed
 	hunters.dice.seed = town_seed
+	hunters.set_allowed(Areas.exterminators_of(area_id))
 	district_def.exterminator_scene = hunters.next()
 	draft_dice.seed = town_seed
 	for file in ResourceLoader.list_directory("res://data/endless/perks"):
@@ -179,7 +209,12 @@ func configure_town() -> void:
 				recipes[perk.id] = [perk] + PerkDef.recipes_in(recipes, perk.id)
 				recipes[perk.partner] = PerkDef.recipes_in(recipes, perk.partner) + [perk]
 	lean.roll(perks, town_seed)
-	streaming_build(town_seed, lean.streets(STREETS))
+	var area_streets: Array[String] = Areas.streets_of(area_id)
+	streaming_build(town_seed, lean.streets(area_streets))
+
+
+func allows_exterminators() -> bool:
+	return not hunters.pool().is_empty()
 
 func _ready() -> void:
 	var t_total := Time.get_ticks_msec()
@@ -277,6 +312,9 @@ func _ready() -> void:
 	picker.banished.connect(_banish)
 	picker.locked.connect(_lock)
 	_spawner.exterminator_arrived.connect(_hunt)
+	if not _carry.is_empty():
+		_restore_run(_carry)
+		_carry = {}
 	var total_ms := Time.get_ticks_msec() - t_total
 	var rest_ms := maxi(0, total_ms - _glbs_ms - _chunks_ms - furnish_ms - arms_ms - lead_ms - crowd_ms - prey_ms)
 	var arms_cached: bool = effects.arms != null and effects.arms.figures != null and bool(effects.arms.figures.get("cache_hit"))
@@ -745,6 +783,7 @@ func grant_trophy(id: String, _from_boss := false) -> void:
 
 func grant_perk(id: String) -> void:
 	stacks[id] = int(stacks.get(id, 0)) + 1
+	perk_order.append(id)
 	var perk = perks[id]
 	effects.apply(perk.effects)
 	if perk.custom_hook != "":
@@ -767,14 +806,15 @@ func grant_perk(id: String) -> void:
 					effects.arms.transform_into(abomination)
 					arrived = true
 					break
-		for recipe: PerkDef in woke:
-			awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
-		if arrived:
-			var entry: Array = Abominations.PAIRS[abomination]
-			awakened.emit("Abomination", entry[2], entry[3])
-		_arrival(arrived)
-		if arrived:
-			_awaken_plate(abomination, Abominations.PAIRS[abomination][2])
+		if not _restoring:
+			for recipe: PerkDef in woke:
+				awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
+			if arrived:
+				var entry: Array = Abominations.PAIRS[abomination]
+				awakened.emit("Abomination", entry[2], entry[3])
+			_arrival(arrived)
+			if arrived:
+				_awaken_plate(abomination, Abominations.PAIRS[abomination][2])
 
 ## The block that comes down over the street. A check or a headless run has no page.
 func _awaken_plate(key: String, title: String) -> void:
@@ -841,11 +881,286 @@ func _kept_in_view() -> Array[Vector3]:
 
 ## The giants knotted their tails.
 func crown_rat_king() -> void:
+	if _restoring:
+		return
 	awakened.emit("Rat King", "The Rat King", "")
 	_awaken_plate("rat_king", "The Rat King")
 	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2, GameFeel.Stop.AWAKENING)
 	GameFeel.shake_camera(get_tree(), 0.45)
 	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 12.0)
+
+
+## Snapshots everything that carries into the next Area on Walk on:
+## the Colony, Perks, Evolutions, Abominations, Bones, Death Toll and run time.
+func snapshot_run() -> Dictionary:
+	var sim: ColonySim = _colony.sim
+	var rats: Array = []
+	for id: int in sim.rat_ids():
+		var is_pup: bool = sim.rat_is_pup(id)
+		rats.append([
+			is_pup,
+			sim.rat_breed(id),
+			sim.rat_hp(id),
+			sim.rat_maturity(id) if is_pup else 0.0,
+		])
+	var grown_counts: Array = []
+	for c: int in sim.grown_counts():
+		grown_counts.append(c)
+	var order_out: Array[String] = perk_order.duplicate()
+	var accounted := {}
+	for pid: String in order_out:
+		accounted[pid] = int(accounted.get(pid, 0)) + 1
+	for raw_id: Variant in stacks.keys():
+		var pid: String = str(raw_id)
+		var missing: int = int(stacks[raw_id]) - int(accounted.get(pid, 0))
+		for _i in maxi(0, missing):
+			order_out.append(pid)
+	return {
+		"elapsed": director.elapsed,
+		"pestilence": director.pestilence,
+		"bones": director.bones,
+		"dead_count": director.dead_count,
+		"peak_colony": maxi(director.peak_colony, _colony.adult_count + _colony.pup_count),
+		"bites": director.bites,
+		"pups_born": director.pups_born,
+		"houses_fallen": director.houses_fallen,
+		"bounty": director.bounty,
+		"scraps": director.scraps,
+		"scrap_pestilence": director.scrap_pestilence,
+		"scrap_bones": director.scrap_bones,
+		"level": level,
+		"blight": blight,
+		"infections": infections,
+		"level_times": level_times.duplicate(),
+		"banked": banked,
+		"hands": hands,
+		"rerolls": rerolls,
+		"skips": skips,
+		"banishes": banishes,
+		"locked_perk": locked_perk,
+		"burnt": burnt.duplicate(),
+		"pursuing": pursuing,
+		"distance": distance,
+		"hunts": hunts,
+		"beaten": beaten,
+		"ink_drain": ink_drain,
+		"perk_order": order_out,
+		"awakened_at": awakened_at,
+		"movement_held": rites.movement.held,
+		"movement_offered": rites.movement.offered,
+		"lean": {
+			"liked": lean.liked.duplicate(),
+			"spared": lean.spared,
+			"rolled": lean.rolled.duplicate(),
+			"pulled": lean.pulled.duplicate(),
+		},
+		"titan": {
+			"kills": effects.arms.titan.kills,
+			"stage": effects.arms.titan.stage,
+			"since": effects.arms.titan.since,
+			"midnight_count": effects.arms.titan.midnight_count,
+			"girth": effects.arms.titan._girth,
+		},
+		"giants_mass": effects.arms.giants.mass,
+		"arms_fury": effects.arms.fury,
+		"chain_longest": chain.longest,
+		"chain_best_tier": chain.best_tier,
+		"rage": {
+			"level": rage.level,
+			"fired": rage.fired,
+			"seconds": rage.seconds,
+			"peak": rage.peak,
+			"kills_seen": rage.kills_seen,
+			"bites_seen": rage.bites_seen,
+		},
+		"lead": {
+			"max_health": _rat.max_health,
+			"health": _rat.health,
+			"revivals": _rat.revivals,
+			"swallowed": _rat.swallowed,
+			"bulk": _rat.bulk,
+		},
+		"rats": rats,
+		"grown_counts": grown_counts,
+		"church_wins": church.wins,
+		"church_log": church.log.duplicate(true),
+	}
+
+
+func _restore_run(data: Dictionary) -> void:
+	_restoring = true
+	director.elapsed = float(data.get("elapsed", 0.0))
+	var start_v := 0.0
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--vigilance="):
+			start_v = maxf(0.0, float(arg.trim_prefix("--vigilance=")))
+	director.start_area_clock(start_v)
+	director.pestilence = int(data.get("pestilence", 0))
+	director.bones = int(data.get("bones", 0))
+	director.dead_count = int(data.get("dead_count", 0))
+	director.peak_colony = int(data.get("peak_colony", 0))
+	director.bites = int(data.get("bites", 0))
+	director._pups_born_base = int(data.get("pups_born", 0))
+	director.pups_born = director._pups_born_base
+	director.houses_fallen = int(data.get("houses_fallen", 0))
+	director.bounty = int(data.get("bounty", 0))
+	director.scraps = int(data.get("scraps", 0))
+	director.scrap_pestilence = int(data.get("scrap_pestilence", 0))
+	director.scrap_bones = int(data.get("scrap_bones", 0))
+	effects.last_dead = director.dead_count
+	crowd._last_dead = director.dead_count
+	rites._last_dead = director.dead_count
+	director.stats_changed.emit()
+
+	level = int(data.get("level", 0))
+	blight = float(data.get("blight", 0.0))
+	infections = int(data.get("infections", 0))
+	var carried_lt: Variant = data.get("level_times", [])
+	if carried_lt is Array:
+		level_times = (carried_lt as Array).duplicate()
+	banked = int(data.get("banked", 0))
+	hands = int(data.get("hands", 0))
+	rerolls = int(data.get("rerolls", rerolls))
+	skips = int(data.get("skips", skips))
+	banishes = int(data.get("banishes", banishes))
+	locked_perk = str(data.get("locked_perk", ""))
+	var carried_burnt: Variant = data.get("burnt", {})
+	if carried_burnt is Dictionary:
+		burnt = (carried_burnt as Dictionary).duplicate()
+	pursuing = str(data.get("pursuing", ""))
+	distance = float(data.get("distance", 0.0))
+	hunts = int(data.get("hunts", 0))
+	beaten = int(data.get("beaten", 0))
+	ink_drain = clampf(float(data.get("ink_drain", ink_drain)), 0.0, 1.0)
+	if _ink_page != null:
+		_ink_page.set_shader_parameter("palette_mix", ink_drain)
+	next_hand = director.elapsed + (HAND_BEAT if banked > 0 else HAND_GAP)
+	choice_after = director.elapsed + 2.0
+	quiet_until = director.elapsed + 2.0
+	rites._next = director.elapsed + rites.FIRST
+	rites._next_elite = director.elapsed + rites.ELITE_FIRST
+
+	var lean_data: Variant = data.get("lean", {})
+	if lean_data is Dictionary:
+		var ld: Dictionary = lean_data as Dictionary
+		if ld.has("liked") and ld["liked"] is Array:
+			lean.liked.assign(ld["liked"])
+		if ld.has("spared"):
+			lean.spared = str(ld["spared"])
+		if ld.has("rolled") and ld["rolled"] is Dictionary:
+			lean.rolled = (ld["rolled"] as Dictionary).duplicate()
+		if ld.has("pulled") and ld["pulled"] is Dictionary:
+			lean.pulled = (ld["pulled"] as Dictionary).duplicate()
+
+	church.began = 0.0
+	church.next = 0
+	church.pilgrimages = 0
+	church.wins = int(data.get("church_wins", 0))
+	var carried_log: Variant = data.get("church_log", [])
+	if carried_log is Array:
+		church.log = (carried_log as Array).duplicate(true)
+
+	# Restore Movement ability before replaying Perks so Practice / Mastery PerkDefs exist.
+	var move_held: String = str(data.get("movement_held", ""))
+	rites.movement.offered = bool(data.get("movement_offered", false))
+	if move_held != "":
+		rites.movement.choose(move_held)
+		rites.movement.offered = true
+
+	var order_var: Variant = data.get("perk_order", [])
+	if order_var is Array:
+		for raw_id: Variant in order_var as Array:
+			var pid: String = str(raw_id)
+			if perks.has(pid):
+				grant_perk(pid)
+
+	awakened_at = float(data.get("awakened_at", awakened_at))
+	var titan_var: Variant = data.get("titan", {})
+	if abomination != "" and titan_var is Dictionary:
+		var td: Dictionary = titan_var as Dictionary
+		effects.arms.titan.kills = int(td.get("kills", 0))
+		effects.arms.titan.stage = int(td.get("stage", 0))
+		effects.arms.titan.since = float(td.get("since", 0.0))
+		effects.arms.titan.midnight_count = int(td.get("midnight_count", 0))
+		effects.arms.titan._girth = float(td.get("girth", 1.0))
+
+	var giant_mass: int = int(data.get("giants_mass", 0))
+	if giant_mass > 0:
+		effects.arms.giants.feed(giant_mass)
+	effects.arms.fury = float(data.get("arms_fury", 0.0))
+	chain.longest = int(data.get("chain_longest", 0))
+	chain.best_tier = int(data.get("chain_best_tier", 0))
+
+	var rage_var: Variant = data.get("rage", {})
+	if rage_var is Dictionary:
+		var rd: Dictionary = rage_var as Dictionary
+		rage.level = float(rd.get("level", 0.0))
+		rage.fired = int(rd.get("fired", 0))
+		rage.seconds = float(rd.get("seconds", 0.0))
+		rage.peak = float(rd.get("peak", 0.0))
+		rage.kills_seen = int(rd.get("kills_seen", 0))
+		rage.bites_seen = int(rd.get("bites_seen", 0))
+
+	_rat.grow(minf(1.0, float(level) / float(RIPE)))
+	var lead_var: Variant = data.get("lead", {})
+	if lead_var is Dictionary:
+		var ldata: Dictionary = lead_var as Dictionary
+		_rat.max_health = maxf(1.0, float(ldata.get("max_health", _rat.max_health)))
+		_rat.health = clampf(float(ldata.get("health", _rat.max_health)), 1.0, _rat.max_health)
+		_rat.revivals = int(ldata.get("revivals", _rat.revivals))
+		_rat.swallowed = float(ldata.get("swallowed", 0.0))
+		var carried_bulk: float = float(ldata.get("bulk", 1.0))
+		if carried_bulk > 1.0:
+			_rat.set_bulk(carried_bulk)
+	effects.apply({})
+
+	var sim: ColonySim = _colony.sim
+	# The carried Colony is the whole Colony: no start brood (the Colony spawns it
+	# deferred, after this) and none of the new street's own.
+	_colony.start_adults = 0
+	_colony.start_pups = 0
+	for existing_id: int in sim.rat_ids():
+		sim.kill_rat(existing_id)
+	sim.flush_events()
+	var rats_var: Variant = data.get("rats", [])
+	var brute_adult_ids: Array[int] = []
+	if rats_var is Array:
+		var rats_arr: Array = rats_var as Array
+		var origin := Vector3(_rat.global_position.x, 0.0, _rat.global_position.z)
+		var total_rats: int = maxi(1, rats_arr.size())
+		var spread: float = minf(4.5, 0.45 * sqrt(float(total_rats)))
+		for k in rats_arr.size():
+			var entry: Array = rats_arr[k] as Array
+			var is_pup: bool = bool(entry[0])
+			var breed: int = int(entry[1])
+			var hp: float = float(entry[2])
+			var mat: float = float(entry[3])
+			var a: float = TAU * float(k) / float(total_rats)
+			var r: float = spread * sqrt(float(k + 1) / float(total_rats))
+			var raw_pos := origin + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var flat: Vector2 = _colony.nav.resolve_xy(Vector2(raw_pos.x, raw_pos.z))
+			var rid: int = sim.add_rat(is_pup, Vector3(flat.x, 0.0, flat.y), breed)
+			if rid >= 0:
+				sim.set_rat_hp(rid, maxf(0.1, hp))
+				if is_pup:
+					sim.set_rat_maturity(rid, mat)
+				elif breed == effects.breeds.BRUTE:
+					brute_adult_ids.append(rid)
+	var grown_var: Variant = data.get("grown_counts", [])
+	if grown_var is Array:
+		var grown_arr: Array = grown_var as Array
+		var bi := 0
+		for g in range(1, grown_arr.size()):
+			var cnt: int = int(grown_arr[g])
+			for _m in cnt:
+				if bi >= brute_adult_ids.size():
+					break
+				sim.set_rat_grown(brute_adult_ids[bi], g)
+				bi += 1
+	sim.relayout()
+	_colony._emit_counts_changed()
+	director.peak_colony = maxi(director.peak_colony, _colony.adult_count + _colony.pup_count)
+	_restoring = false
 
 func _hunt(boss: Node3D) -> void:
 	hunts += 1
@@ -1028,7 +1343,9 @@ func _gather_crows(chunk: Chunk) -> void:
 func configure_results(result: Dictionary, info: Dictionary) -> void:
 	church.record(result, info)
 	info.district_title = "Endless"
-	result.stats.merge({"abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
+	info.area_id = area_id
+	info.area_name = str(area_def.get("name", Areas.name_of(area_id)))
+	result.stats.merge({"area_id": area_id, "area_name": info.area_name, "abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
 	info.dead_label = "Death Toll"
 	info.rows.append({"label": "Longest Chain", "value": chain.longest})

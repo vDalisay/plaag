@@ -198,7 +198,12 @@ func haste() -> float:
 
 # ------------------------------------------------------------------ the people
 func add_soul(role: String, cap: float, hood := "cowl", at := Vector3.INF) -> Soul:
-	var s := Soul.new(role, cap / (1.0 + 0.12 * pilgrimage), hood)
+	var health_mult := 1.0
+	if game != null:
+		var hm: Variant = game.get("area_health_mult")
+		if (hm is float or hm is int) and float(hm) > 0.0:
+			health_mult = float(hm)
+	var s := Soul.new(role, cap / (1.0 + 0.12 * pilgrimage) / health_mult, hood)
 	souls.append(s)
 	s.top_level = true
 	add_child(s)

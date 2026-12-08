@@ -138,10 +138,16 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 	var director := get_tree().get_first_node_in_group("round_director") as RoundDirector
 	# Wounds deepen by whole steps of Vigilance, past the fourth.
 	var pressure := clampf(floorf(director.vigilance) - 4, 0, 12) if director else 0.0
+	var area_damage := 1.0
+	var cur: Node = get_tree().current_scene if is_inside_tree() else null
+	if cur != null:
+		var dm: Variant = cur.get("area_damage_mult")
+		if (dm is float or dm is int) and float(dm) > 0.0:
+			area_damage = float(dm)
 	wound_origin = origin
 	wound_cause = cause
 	combat()
-	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale * (1.0 - armour))
+	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale * area_damage * (1.0 - armour))
 	# Endless has no Hide. The shared bot otherwise suppresses Surge after a low-health hit.
 	if bot_mode:
 		_bot_want_hide = false

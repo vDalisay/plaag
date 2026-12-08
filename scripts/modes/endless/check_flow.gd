@@ -452,13 +452,17 @@ func check_clock() -> void:
 	church.began = 0.0
 	church.next = 3
 	# Even with a high Death Toll (old CALLED kill-pull), nothing fires before the warning window.
+	var end_kind: String = church.end_boss_kind()
+	var end_title: String = church.end_boss_title()
+	check(end_kind == "reliquary_end" and end_title == "The Reliquary",
+		"Town's 15:00 end boss is the sealed Reliquary (%s / %s)" % [end_kind, end_title])
 	d.dead_count = 3000
 	var count_before: int = church.archangel_announcements
 	set_town_seconds.call(890.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(not church.archangel_warning and church.archangel_announcements == count_before and not church.active.has("archangel"),
-		"Archangel waits for its 15:00 warning window in town-time")
+	check(not church.archangel_warning and church.archangel_announcements == count_before and not church.active.has(end_kind),
+		"Area end boss waits for its 15:00 warning window in town-time")
 	# Inside [900 - ARCHANGEL_WARN, 900): announcement fires with toast before landing.
 	set_town_seconds.call(900.0 - float(church.ARCHANGEL_WARN) + 1.0)
 	await get_tree().process_frame
@@ -468,25 +472,26 @@ func check_clock() -> void:
 	for item: Variant in hud._toasts:
 		if item is Dictionary:
 			var label: Label = (item as Dictionary).get("label") as Label
-			if label != null and label.text == String(church.ARCHANGEL_TOAST):
+			if label != null and label.text == end_title:
 				has_toast = true
 				break
-	check(church.archangel_warning and church.archangel_announcements == count_before + 1 and announced_events.size() == 1 and has_toast and not church.active.has("archangel"),
-		"Archangel announcement and toast fire before 900 s town-time")
-	# Right at 900 s town-time: the Archangel lands and the warning clears.
+	check(church.archangel_warning and church.archangel_announcements == count_before + 1 and announced_events.size() == 1 and has_toast and not church.active.has(end_kind),
+		"Area end boss announcement and toast fire before 900 s town-time")
+	# Right at 900 s town-time: the town's end boss (sealed Reliquary) lands and the warning clears.
 	set_town_seconds.call(900.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(not church.archangel_warning and church.active.has("archangel") and church.next == church.HOURS.size(),
-		"Archangel lands at 900 s in town-time")
-	# Clean up the staged Archangel and restore clock state for the remaining flow checks.
+	check(not church.archangel_warning and church.active.has(end_kind) and not church.active.has("archangel") and church.next == church.HOURS.size(),
+		"Town's end boss lands at 900 s in town-time")
+	# Clean up the staged end boss and restore clock state for the remaining flow checks.
 	if church.archangel_announced.is_connected(on_announced):
 		church.archangel_announced.disconnect(on_announced)
-	if church.active.has("archangel"):
-		var angel: Node = church.active["archangel"]
-		church.active.erase("archangel")
-		if is_instance_valid(angel):
-			angel.queue_free()
+	if church.active.has(end_kind):
+		var staged: Node = church.active[end_kind]
+		church.active.erase(end_kind)
+		if is_instance_valid(staged):
+			staged.set("done", true)
+			staged.queue_free()
 	church.page._due.clear()
 	if church.page.visible or church.page.modal:
 		church.page._dismiss()
@@ -2554,6 +2559,12 @@ func exercise() -> void:
 	if "--church-check" in OS.get_cmdline_user_args():
 		await preload("res://scripts/modes/endless/church/check.gd").exercise(self)
 		return
+	if "--areas-check" in OS.get_cmdline_user_args():
+		await preload("res://scripts/modes/endless/check_areas.gd").exercise(self, scene)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
+		print("ENDLESS_AREAS checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--glutton-check" in OS.get_cmdline_user_args():
 		await preload("res://tests/glutton_flow.gd").exercise(self)
 		print("ENDLESS_GLUTTON checks=", checks, " failed=", failures)
@@ -2939,9 +2950,21 @@ func exercise() -> void:
 	check(next.deal().size() == 1, "The lean leaf counts towards the early Abomination floor")
 	next.director.elapsed = next.earliest
 	check(next.deal().size() == 2, "Both invested weapons open at the floor")
+	await preload("res://scripts/modes/endless/check_areas.gd").exercise(self, next)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)
 	get_tree().quit(int(failures > 0))
+
+
+## The toasts a pickup used to raise (its Perk's title, "3 Bones", a Find's "find_"
+## kind), counted with repeats. The street may raise others in the same moment.
+func _pickup_toasts(hud: Node, perk_title: String) -> int:
+	var n := 0
+	for t: Variant in hud.get("_toasts") as Array:
+		var k: String = str((t as Dictionary).get("kind", ""))
+		if k == perk_title or k == "3 Bones" or k.begins_with("find_"):
+			n += int((t as Dictionary).get("count", 1))
+	return n
 
 
 ## Picking up an Elite Trophy and a street Find each queue a drop card and raise no toast.
@@ -2979,12 +3002,12 @@ func check_drop_cards() -> void:
 		# close); its card would sit in front of the Trophy's. Start the measure clean.
 		if card != null:
 			card.call("clear")
-		var toasts_pre_elite: int = (hud.get("_toasts") as Array).size()
+		var toasts_pre_elite: int = _pickup_toasts(hud, elite_perk.title)
 		var cards_pre_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
 		lead.position = elite_trophy.at
 		await wait_seconds(0.25)
 		var cards_post_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
-		var toasts_post_elite: int = (hud.get("_toasts") as Array).size()
+		var toasts_post_elite: int = _pickup_toasts(hud, elite_perk.title)
 		var elite_kind: String = String(card.call("current_kind")) if card != null else ""
 		check(int(scene.stacks.get(elite_trophy.perk, 0)) == elite_held + 1
 			and cards_post_elite >= cards_pre_elite + 1 and elite_kind == "perk"
@@ -2996,13 +3019,13 @@ func check_drop_cards() -> void:
 	var find_xy: Vector2 = scene._colony.nav.resolve_xy(Vector2(lead.position.x + 5.0, lead.position.z))
 	var find_at := Vector3(find_xy.x, 0.0, find_xy.y)
 	var street_find: RefCounted = scene.finds.drop("black_candle", find_at, "street", true)
-	var toasts_pre_find: int = (hud.get("_toasts") as Array).size()
+	var toasts_pre_find: int = _pickup_toasts(hud, "")
 	var cards_pre_find: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
 	if street_find != null:
 		lead.position = street_find.pos
 	await wait_seconds(0.25)
 	var cards_post_find: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
-	var toasts_post_find: int = (hud.get("_toasts") as Array).size()
+	var toasts_post_find: int = _pickup_toasts(hud, "")
 	var queue_arr: Array = card.get("_queue") as Array if card != null else []
 	var find_in_queue := false
 	for it: Variant in queue_arr:

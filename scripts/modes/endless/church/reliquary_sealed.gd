@@ -760,7 +760,9 @@ func _come_down(delta: float) -> void:
 		InkEffects.mark(get_tree(), &"crack", position, 0.4, 6.5, 22.0)
 		crowd.rout(22.0)
 	scatter(delta, position, _fell)
-	done = _fell > DYING
+	if _fell > DYING and not done:
+		done = true
+		church.won("reliquary_end")
 
 
 # ------------------------------------------------------------------ dev bot hooks
