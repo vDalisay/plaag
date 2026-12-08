@@ -133,6 +133,10 @@ static func ink(kind: String) -> Array:
 		for m: ShaderMaterial in [inks[kind][0], inks[kind][1], inks[kind][3]]:
 			m.shader = BODY
 			(m.next_pass as ShaderMaterial).shader = EDGE
+		# A hunter known by his pale (the Harbour's two) prints it flat: in lantern's dark
+		# a shaded bone sinks to black and takes his likeness with it.
+		if (KINDS[kind] as Script).get_script_constant_map().get("FLAT_PALE", false):
+			(inks[kind][1] as ShaderMaterial).set_shader_parameter("flat_tones", true)
 		# The line round what is pale is half as wide, and round a flag.
 		for i: int in [1, 3]:
 			(inks[kind][i].next_pass as ShaderMaterial).set_shader_parameter("rim_pixels", 1.6)
