@@ -54,6 +54,16 @@ const PITS_STREETS: Array[String] = [
 	"lime_pits", "great_pit", "pyre_ground", "charnel_row", "dead_carts", "pest_house", "pits_square",
 ]
 
+## The Countryside's own streets (scripts/town/field_chunk.gd), each a field
+## behind its hedge on the road to the Abbey: stubble with its stooks and the
+## corn not yet reaped, ploughland with the plough left in it, the sheepfold,
+## the farmstead, the orchard, the mill on its pond and race, the wayside
+## shrine, and the crossroads with its hollow lane and gibbet. Village greens
+## stand among them where the lattice puts them.
+const COUNTRYSIDE_STREETS: Array[String] = [
+	"stubble", "ploughed", "sheepfold", "farmstead", "orchard", "mill", "shrine", "crossroads",
+]
+
 const ROAD: Array[Dictionary] = [
 	{
 		"id": "town",
@@ -100,9 +110,9 @@ const ROAD: Array[Dictionary] = [
 	{
 		"id": "countryside",
 		"name": "The Countryside",
-		"ground_kit": "town",       # stand-in; Countryside art needed
+		"ground_kit": "fields",     # fields, hedges, the road to the Abbey (field_chunk.gd)
 		"building_kit": "town",     # stand-in; Countryside art needed
-		"streets": TOWN_STREETS,
+		"streets": COUNTRYSIDE_STREETS,
 		"townsfolk": "countryside", # Peasants, Reapers, Shepherds with dogs, Pilgrims (town figures & hound stand in)
 		# Stand-ins: the Field-Burner, the Mother of Cats and the Rat-Knotter replace these when built.
 		"exterminators": ["field_burner", "mother_of_cats", "rat_knotter"],
