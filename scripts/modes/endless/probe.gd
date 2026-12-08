@@ -61,6 +61,11 @@ var god := false
 var church_rats := 0
 var church_queue: Array = []    # --church=<kind,kind,...>, one after the other
 var sealed_end_probe := ""
+## Dev: --forsworn-start: the Countryside run starts with the King's signet, the Lead
+## Rat is put down near the Hanged King's tree at once and under it after 1.5 s, so the
+## Forsworn is called and his hooks seal the lea (church/forsworn_sealed.gd).
+var forsworn_start := false
+var forsworn_step := 0
 var church_walk_on := false     # --church-walk-on: choose Walk on when an end boss is won
 var walked_on := false          # this round was reached by that Walk on
 var walked_for := 0.0
@@ -467,7 +472,13 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--church="):
 			church_queue = Array(a.trim_prefix("--church=").split(","))
-			sealed_end_probe = "reliquary_end" if church_queue.has("reliquary_end") else ("bell_end" if church_queue.has("bell_end") else ("inquisitor_end" if church_queue.has("inquisitor_end") else ("cherub_end" if church_queue.has("cherub_end") else "")))
+			sealed_end_probe = "reliquary_end" if church_queue.has("reliquary_end") else ("bell_end" if church_queue.has("bell_end") else ("inquisitor_end" if church_queue.has("inquisitor_end") else ("cherub_end" if church_queue.has("cherub_end") else ("forsworn" if church_queue.has("forsworn") else ""))))
+			game.church.next = game.church.ORDER.size()
+			# He seals round the Hanged King's tree: the Lead Rat is put down by it first.
+			forsworn_start = forsworn_start or church_queue.has("forsworn")
+		if a == "--forsworn-start":
+			forsworn_start = true
+			sealed_end_probe = "forsworn"
 			game.church.next = game.church.ORDER.size()
 		if a.begins_with("--film-every="):
 			film_every = float(a.trim_prefix("--film-every="))
@@ -831,6 +842,13 @@ func _process(delta: float) -> void:
 			for id in sim.rat_ids().slice(0, excess):
 				sim.kill_rat(id)
 	_stage_rite(d)
+	if forsworn_start and game.get("hanged") != null:
+		if forsworn_step == 0:
+			forsworn_step = 1
+			_put_by_tree(6.5, false)
+		elif forsworn_step == 1 and d.elapsed >= 1.5 and not game.dirty and game._colony.nav.bounds.grow(-3.0).has_point(Vector2(game.hanged.middle.x - 2.0, game.hanged.middle.z)):
+			forsworn_step = 2
+			_put_by_tree(2.0, true)
 	if church_start >= 0:
 		_stock(church_start, 0.5)
 		print("CHURCH_START colony=", game._colony.adult_count + game._colony.pup_count, " health=", game._rat.health)
@@ -1145,6 +1163,28 @@ func _process(delta: float) -> void:
 			Input.action_press(pair[0], pair[1])
 		else:
 			Input.action_release(pair[0])
+
+## --forsworn-start: the Lead Rat, and its Colony with it, `r` metres from the
+## Hanged King's trunk, on the side away from the great bough.
+func _put_by_tree(r: float, resolve: bool) -> void:
+	var middle: Vector3 = game.hanged.middle
+	# The first time the field standing may not reach the tree yet: resolving through
+	# it would hold the Colony at its edge.
+	var free := Vector2(middle.x - r, middle.z)
+	if resolve:
+		free = game._colony.nav.resolve_xy(free)
+	var at := Vector3(free.x, game._rat.global_position.y, free.y)
+	game._rat.global_position = at
+	game._rat.velocity = Vector3.ZERO
+	var sim: ColonySim = game._colony.sim
+	for id: int in sim.rat_ids():
+		var off := Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5))
+		var p := Vector2(at.x + off.x, at.z + off.z)
+		if resolve:
+			p = game._colony.nav.resolve_xy(p)
+		sim.set_rat_position(id, Vector3(p.x, sim.rat_position(id).y, p.y))
+	print("FORSWORN_START t=%.1f lead=(%.1f, %.1f) trunk=(%.1f, %.1f)" % [game.director.elapsed, at.x, at.z, middle.x, middle.z])
+
 
 ## Use the same single notification as the initial Colony. A synthetic refill
 ## must not charge the measured frame for hundreds of HUD changes.
@@ -1611,6 +1651,8 @@ func finish() -> void:
 		sample["inquisitor_end"] = game.church.get_meta(&"inquisitor_end")
 	if game.church.has_meta(&"cherub_end"):
 		sample["cherub_end"] = game.church.get_meta(&"cherub_end")
+	if game.church.has_meta(&"forsworn"):
+		sample["forsworn"] = game.church.get_meta(&"forsworn")
 	print("ENDLESS_SAMPLE ", JSON.stringify(sample))
 	var next := int(get_tree().get_meta("endless_pair_index", 0)) + 1
 	if next < pair_runs:

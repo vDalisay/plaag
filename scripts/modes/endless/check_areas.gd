@@ -16,6 +16,7 @@ const ReliquarySealed := preload("res://scripts/modes/endless/church/reliquary_s
 const BellSealed := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const InquisitorSealed := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
 const CherubSealed := preload("res://scripts/modes/endless/church/cherub_sealed.gd")
+const FieldChunk := preload("res://scripts/town/field_chunk.gd")
 
 
 static func exercise(flow: Node, town: Node) -> void:
@@ -59,6 +60,8 @@ static func exercise(flow: Node, town: Node) -> void:
 		return
 	# The Countryside begun alone (--area=countryside): its fields, hedges, gates and green.
 	if str(town.get("area_id")) == "countryside":
+		# The Forsworn under the Hanged King's tree, the optional boss (FORSWORN.md).
+		await flow.check_forsworn()
 		await _check_field_streets(flow, town)
 		return
 
@@ -128,12 +131,17 @@ static func exercise(flow: Node, town: Node) -> void:
 	var round_path: String = str(Run.config.round_scene)
 	# The Colony bred and fed through the fight: carry-over is measured as Walk on is chosen.
 	expected_rats = town._colony.sim.rat_count()
+	# The King's signet, once taken, rides with the run until the Hanged King's tree.
+	town.signet.carried = true
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
 	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
 		"Areas: Walk on loads the Harbour through LoadingScreen (area=%s)" % (str(harbour.get("area_id")) if harbour != null else "null"))
 	if harbour == null or harbour == town:
 		return
+	flow.check(bool(harbour.signet.carried) and not bool(harbour.signet.beaten),
+		"Areas: the King's signet rides through Walk on (carried=%s)" % str(harbour.signet.carried))
+	harbour.signet.carried = false
 	harbour._rat.god_mode = true
 	harbour.next_hand = INF
 	harbour.rites.paused = true
@@ -395,7 +403,7 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 	for street: Variant in fields.chunks.values():
 		var kind: String = str(street.get("kind"))
 		kinds.append(kind)
-		if not Areas.COUNTRYSIDE_STREETS.has(kind) and kind != "green" and kind != "field_rite":
+		if not Areas.COUNTRYSIDE_STREETS.has(kind) and kind != "green" and kind != "field_rite" and kind != FieldChunk.HANGED:
 			strays.append(kind)
 	flow.check(bool(fields.get("field_ground")) and not kinds.is_empty() and strays.is_empty(),
 		"Field streets: the Countryside stands on its own streets (%d streets, strays=%s)" % [kinds.size(), str(strays)])

@@ -59,6 +59,12 @@ class Soul extends Node3D:
 			"cherub":
 				var c := 3.6 * size
 				return global_position + Vector3(0.0, c * cos(LEAN), -c * sin(LEAN))
+			"forsworn":
+				var f := 9.6 * size
+				return global_position + Vector3(0.0, f * cos(LEAN), -f * sin(LEAN))
+			"seal", "rope", "eye":
+				# The Forsworn's tasks (forsworn_sealed.gd): just over where each lies.
+				return (post if post != Vector3.ZERO else global_position) + Vector3.UP * 1.1
 		var tall := 2.6 * size
 		return global_position + Vector3(0.0, tall * cos(LEAN), -tall * sin(LEAN))
 

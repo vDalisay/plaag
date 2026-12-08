@@ -9,6 +9,9 @@ const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliq
 const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const InquisitorSealedScript := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
 const CherubSealedScript := preload("res://scripts/modes/endless/church/cherub_sealed.gd")
+const ForswornScript := preload("res://scripts/modes/endless/church/forsworn_sealed.gd")
+const SignetScript := preload("res://scripts/modes/endless/church/signet.gd")
+const FieldChunk := preload("res://scripts/town/field_chunk.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 const ShrugScript := preload("res://scripts/modes/endless/bosses/shrug.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
@@ -22,6 +25,7 @@ var capture := false
 var _inq_boss: Node3D = null   # check_inquisitor_end's foe, kept by _inquisitor_tend()
 var _inq_was_at := Vector3.ZERO  # where the Lead Rat stood before it, given back after
 var _cher_was_at := Vector3.ZERO  # the same for check_cherub_end
+var _fsw_was_at := Vector3.ZERO   # and for check_forsworn
 
 func check(ok: bool, message: String) -> void:
 	checks += 1
@@ -2086,6 +2090,534 @@ func _cherub_done(boss: Variant, was_god: bool, was_run_name: String, was_beaten
 	# The checks after this one find the Lead Rat where it stood before the fight.
 	_inquisitor_put_lead(_cher_was_at)
 	await wait_seconds(0.4)
+	scene._rat.god_mode = was_god
+
+
+## The Forsworn (docs/work/modes/endless/church/FORSWORN.md), on the Countryside's
+## streets (check_areas.gd, --areas-check --area=countryside, before the field
+## streets): the Hanged King's tree stands on its lea and is only a tree without the
+## King's signet; the signet drops on its own die where a named Elite fell, is taken
+## and rides in the run's snapshot; with it the Lead Rat under the tree calls him and
+## his hooks seal the lea round the tree on open ground; each Ward's task ends it and
+## his patterns burn where they were marked; blinded he falls, gives the Champion's
+## Sword (never offered at random) and the Countryside goes on.
+func check_forsworn() -> void:
+	var church: Node = scene.church
+	var lead: Node3D = scene._rat
+	var tree: Node3D = scene.get("hanged") as Node3D
+	var top: Vector2i = scene.hanged_top
+	var again: Vector2i = FieldChunk.hanged_of(int(scene.world_seed))
+	var middle: Vector3 = tree.middle if tree != null else Vector3.ZERO
+	var from_start := Vector2(middle.x, middle.z).length()
+	check(tree != null and top == again and from_start >= FieldChunk.HANGED_NEAR and from_start <= FieldChunk.HANGED_FAR,
+		"Forsworn: the Hanged King's tree stands on its lea, chosen the same for the same seed, %.0f m from the start (top=%s)" % [from_start, str(top)])
+	if tree == null:
+		return
+	_fsw_was_at = lead.global_position
+	var was_god: bool = lead.god_mode
+	var was_beaten: String = church.end_boss_beaten
+	lead.god_mode = true
+	await _fsw_put(middle + Vector3(-8.0, 0.0, 0.0))
+	var nav: NavField = scene._colony.nav
+	var lea := 0
+	for c: Vector2i in [top, top + Vector2i.RIGHT, top + Vector2i.DOWN, top + Vector2i.ONE]:
+		lea += int(str(scene.street_kind_at(c)) == FieldChunk.HANGED)
+	var hedge_near := INF
+	for h: Dictionary in scene.hedges():
+		var a: Vector3 = h["a"]
+		var b: Vector3 = h["b"]
+		var q := Geometry2D.get_closest_point_to_segment(Vector2(middle.x, middle.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+		hedge_near = minf(hedge_near, q.distance_to(Vector2(middle.x, middle.z)))
+	var trunk_solid: bool = nav.is_blocked_xy(middle.x, middle.z)
+	var beside_open: bool = not nav.is_blocked_xy(middle.x - 2.0, middle.z)
+	check(lea == 4 and trunk_solid and beside_open and hedge_near > ForswornScript.RING_R + 1.0,
+		"Forsworn: the tree's lea is four open streets round its solid trunk, no hedge inside his ring (lea=%d, trunk solid=%s, open beside=%s, nearest hedge %.1f m, nav %s)" % [
+			lea, str(trunk_solid), str(beside_open), hedge_near, str(nav.bounds)])
+
+	# Without the King's signet the tree is only a tree.
+	var sig: Node = scene.signet
+	sig.carried = false
+	await _fsw_put(middle + Vector3(-2.0, 0.0, 0.0))
+	await _cherub_wait(1.0)
+	check(not church.active.has("forsworn") and int(tree.calls) == 0,
+		"Forsworn: without the King's signet the Lead Rat under the tree calls nothing (calls=%d)" % int(tree.calls))
+
+	# The signet: its own die, a drop where a named Elite fell, one at a time, taken over.
+	var dice_was: int = scene.dice.state
+	var draft_was: int = scene.draft_dice.state
+	var rolls_was: int = sig.rolls
+	sig.chance = 0.0
+	sig.on_elite_death(middle + Vector3(-12.0, 0.0, 0.0))
+	var none: bool = sig.lying.is_empty()
+	sig.chance = 1.0
+	var spot := _fsw_open(middle + Vector3(-13.0, 0.0, 5.0))
+	sig.on_elite_death(spot)
+	var one: bool = sig.lying.size() == 1 and (sig.lying[0] as Node3D).global_position.distance_to(spot) < 0.01
+	sig.on_elite_death(spot + Vector3(2.0, 0.0, 0.0))
+	var only_one: bool = sig.lying.size() == 1
+	sig.chance = SignetScript.CHANCE
+	check(none and one and only_one and int(sig.rolls) == rolls_was + 3 and scene.dice.state == dice_was and scene.draft_dice.state == draft_was,
+		"Forsworn: a named Elite's death rolls the signet's own die, and it drops where the Elite fell, one at a time, no other die moved (rolls=%d)" % (int(sig.rolls) - rolls_was))
+	await _fsw_put(spot)
+	await _cherub_wait(0.4)
+	var snap: Dictionary = scene.snapshot_run()
+	check(bool(sig.carried) and sig.lying.is_empty() and bool(snap.get("signet", false)) and not bool(snap.get("forsworn_beaten", true)),
+		"Forsworn: the Lead Rat takes the signet up, and the run's snapshot carries it through Walk on (carried=%s, in snapshot=%s)" % [
+			str(sig.carried), str(snap.get("signet"))])
+
+	# With it, under the tree, he is called, and his hooks seal the lea round the tree.
+	await _fsw_put(middle + Vector3(-2.0, 0.0, 0.0))
+	var start := Time.get_ticks_msec()
+	while not church.active.has("forsworn") and Time.get_ticks_msec() - start < 4000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	var boss: Node3D = church.active.get("forsworn")
+	check(boss != null and not bool(sig.carried) and int(tree.calls) == 1,
+		"Forsworn: with the signet the Lead Rat under the tree calls him, and the signet is spent (calls=%d)" % int(tree.calls))
+	if boss == null:
+		await _fsw_done(boss, was_god, was_beaten)
+		return
+	boss.lull_time = 1.5
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 25000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	if not is_instance_valid(boss) or not boss.sealed:
+		check(false, "Forsworn: his hooks seal the lea (sealed=false)")
+		await _fsw_done(boss, was_god, was_beaten)
+		return
+	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"])
+	var on_line := 0
+	for k: Array in boss.ring_kit:
+		if absf(boss._ring_dist(k[0] as Vector3) - (boss.ring_r + ForswornScript.RING_OUT)) < 0.05:
+			on_line += 1
+	check(boss.ring_at.distance_to(middle) < 0.1 and is_equal_approx(boss.ring_r, ForswornScript.RING_R) and on_line == ForswornScript.RING_HOOKS
+		and int(boss.rec["hooks_blocked"]) == 0 and int(boss.rec["hook_hedges"]) == 0 and get_tree().has_group("archangel_seal")
+		and get_tree().has_group("forsworn") and scene.director.pace < 0.05 and layers == 3,
+		"Forsworn: his hooks seal the lea round the tree on open ground, stop the clock and show 3 bar layers (hooks=%d on the line, in a hedge=%d, r=%.1f, layers=%d)" % [
+			on_line, int(boss.rec["hook_hedges"]), boss.ring_r, layers])
+	# The Church's hours wait while he is fought.
+	var next_was: int = church.next
+	var began_was: float = church.began
+	church.next = 0
+	church.began = -100000.0
+	await _cherub_wait(0.5)
+	var held: bool = church.active.size() == 1 and church.next == 0
+	church.next = next_was
+	church.began = began_was
+	check(held, "Forsworn: the Church's hours wait while he is fought (active=%s)" % str(church.active.keys()))
+	var shut: bool = not boss.heart.is_in_group("raid_quarry")
+	for s: Node3D in boss._tasks():
+		shut = shut and not s.is_in_group("townsfolk") and not s.is_in_group("raid_quarry")
+	check(shut, "Forsworn: neither he, his seals, his ropes nor his eye can be bitten until each is laid down")
+
+	# Ward I: the drag runs through where the Lead Rat stands, out to his hooks, and
+	# burns behind his point, not before it.
+	var drag: SealedFightScript.Blow = await _fsw_blow(boss, "drag", 15.0)
+	var through := false
+	var reaches := false
+	var lit := false
+	var dark_ahead := true
+	if drag != null:
+		var lane: Array = drag.lanes[0]
+		var from: Vector3 = lane[0]
+		var u: Vector3 = lane[1]
+		var span: float = lane[2]
+		var q: Vector3 = boss._flat(lead.global_position) - from
+		through = q.dot(u) > 0.0 and absf(q.x * u.z - q.z * u.x) < 1.0
+		reaches = absf(boss._ring_dist(from + u * span) - (boss.ring_r - 1.2)) < 0.2
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and boss._drag == drag and not drag.done and Time.get_ticks_msec() - start < 15000:
+			_cherub_tend()
+			if not get_tree().paused and drag.live():
+				var head: float = drag.speed * (drag.t - drag.warn)
+				if head > 2.0 and head < span - 3.0:
+					lit = lit or boss._hits(drag, from + u * (head - 1.0), 0.0)
+					dark_ahead = dark_ahead and not boss._hits(drag, from + u * (head + 2.0), 0.0)
+			await get_tree().physics_frame
+	check(drag != null and through and reaches and lit and dark_ahead,
+		"Forsworn: Ward I's drag runs through where the Lead Rat stands, out to his hooks, and burns behind his point (through=%s, reaches=%s, lit=%s, dark ahead=%s)" % [
+			str(through), str(reaches), str(lit), str(dark_ahead)])
+	# The cut comes down the lane marked at the Lead Rat, and the lane burns after.
+	var cut: SealedFightScript.Blow = await _fsw_blow(boss, "cut", 15.0)
+	var aimed := false
+	var cut_on := false
+	var cut_off := true
+	var burned := false
+	if cut != null:
+		aimed = absf(angle_difference(cut.angle, boss._lead_angle(cut.at))) < 0.1
+		var u := Vector3(cos(cut.angle), 0.0, sin(cut.angle))
+		var n := Vector3(-u.z, 0.0, u.x)
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not cut.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			if not get_tree().paused and cut.live():
+				cut_on = cut_on or boss._hits(cut, cut.at + u * 6.0, 0.0)
+				cut_off = cut_off and not boss._hits(cut, cut.at + u * 6.0 + n * (ForswornScript.CUT_HALF + 0.8), 0.0)
+			await get_tree().physics_frame
+		for _f in 8:
+			await get_tree().physics_frame
+		var standing: Array = boss.blows if is_instance_valid(boss) else []
+		for b: SealedFightScript.Blow in standing:
+			if b.kind == "cut_fire" and b.at.distance_to(cut.at) < 0.01:
+				burned = boss._hits(b, cut.at + u * 6.0, 0.0)
+	check(cut != null and aimed and cut_on and cut_off and burned,
+		"Forsworn: Ward I's cut comes down the lane marked at the Lead Rat, spares beside it, and the lane burns after (aimed=%s, on=%s, beside spared=%s, burns=%s)" % [
+			str(aimed), str(cut_on), str(cut_off), str(burned)])
+	# The plant: a cross whose fire runs out along its four arms to the hooks, the
+	# quarters between them spared.
+	var cross: SealedFightScript.Blow = await _fsw_blow(boss, "cross", 15.0)
+	var arms_out := 0
+	var arm_lit := false
+	var quarter_dark := true
+	if cross != null:
+		for lane: Array in cross.lanes:
+			if absf(boss._ring_dist((lane[0] as Vector3) + (lane[1] as Vector3) * float(lane[2])) - (boss.ring_r - 0.3)) < 0.2:
+				arms_out += 1
+		var arm := Vector3(cos(cross.angle), 0.0, sin(cross.angle))
+		var mid := Vector3(cos(cross.angle + PI * 0.25), 0.0, sin(cross.angle + PI * 0.25))
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not cross.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			if not get_tree().paused and cross.live() and cross.t - cross.warn > 0.5:
+				arm_lit = arm_lit or boss._hits(cross, cross.at + arm * 4.0, 0.0)
+				quarter_dark = quarter_dark and not boss._hits(cross, cross.at + mid * 6.0, 0.0)
+			await get_tree().physics_frame
+	check(cross != null and arms_out == 4 and arm_lit and quarter_dark,
+		"Forsworn: Ward I's plant burns out along four arms to his hooks and spares the quarters between (arms=%d, lit=%s, quarter spared=%s)" % [
+			arms_out, str(arm_lit), str(quarter_dark)])
+	# He kneels at the sword: the first seal lies on the street to be bitten out.
+	var seal1: Dictionary = await _fsw_task(boss, "seal", 20.0)
+	check(bool(seal1["open"]) and bool(seal1["out"]) and boss.seals_out == 1 and absf(boss.heart.infection.value - ForswornScript.SEAL_SHARE) < 0.6
+		and boss.state == boss.FIGHT and boss.ward == 1,
+		"Forsworn: after the plant he kneels, an oath seal lies on the street, and bitten out it gives its share of the bar (seals=%d, bar=%.1f)" % [
+			boss.seals_out, boss.heart.infection.value])
+	# Each round grows: the cut comes twice and the saltire follows the cross once it
+	# has burned out; from the third round the drag drags twice.
+	var cut_twice := false
+	var saltire: SealedFightScript.Blow = null
+	var cross2: SealedFightScript.Blow = null
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and saltire == null and boss.state == boss.FIGHT and Time.get_ticks_msec() - start < 30000:
+		_cherub_tend()
+		if not get_tree().paused:
+			_fsw_hurry(boss)
+			for b: SealedFightScript.Blow in boss.blows:
+				cut_twice = cut_twice or (b.kind == "cut" and b.count == 1)
+				if b.kind == "cross":
+					if b.name == "saltire":
+						saltire = b
+					else:
+						cross2 = b
+		await get_tree().physics_frame
+	var after_out: bool = saltire != null and cross2 != null and saltire.warn > cross2.warn + cross2.burn + 0.1
+	check(cut_twice and after_out, "Forsworn: the second round of Ward I grows: the cut comes twice, and the saltire lights after the cross has burned out (cut twice=%s, saltire after=%s)" % [
+		str(cut_twice), str(after_out)])
+	var seal2: Dictionary = await _fsw_task(boss, "seal", 30.0)
+	var drag3: SealedFightScript.Blow = await _fsw_blow(boss, "drag", 20.0)
+	var drags_twice: bool = drag3 != null and is_instance_valid(boss) and boss._drags_left == 2
+	var seal3: Dictionary = await _fsw_task(boss, "seal", 60.0)
+	check(drags_twice, "Forsworn: in the third round of Ward I the drag drags twice")
+	check(bool(seal2["out"]) and bool(seal3["out"]) and is_instance_valid(boss) and boss.seals_out == 3 and boss.state == boss.EXHAUSTED and boss.raid_open(),
+		"Forsworn: the third oath seal bitten out ends Ward I: he is exhausted (seals=%d, state=%d)" % [boss.seals_out, boss.state])
+	if not is_instance_valid(boss) or boss.state != boss.EXHAUSTED:
+		await _fsw_done(boss, was_god, was_beaten)
+		return
+	var ran: bool = await _cherub_fill(boss, 1)
+	check(ran and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.FIGHT,
+		"Forsworn: Ward I empties, and in its lull the pilgrims flee across the ring")
+	if not is_instance_valid(boss) or boss.ward != 2:
+		await _fsw_done(boss, was_god, was_beaten)
+		return
+
+	# Ward II: hoisted under the bough, three ropes to three stakes, bitable at once.
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.act == "hoist" and Time.get_ticks_msec() - start < 6000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	var hung: bool = boss._flat(boss.position).distance_to(boss._hang_at()) < 0.6 and absf(boss.lift - ForswornScript.HANG_LIFT) < 0.4
+	var stakes_ok: bool = boss.stakes.size() == 3
+	var ropes_open := true
+	var stake_rows: Array[String] = []
+	# The Colony's nav is baked again as streets come and go: read the one standing now.
+	nav = scene._colony.nav
+	for k in boss.stakes.size():
+		var p: Vector3 = boss.stakes[k]
+		var r: float = boss._ring_dist(p)
+		stake_rows.append("%.1f%s" % [r, " blocked" if nav.is_blocked_xy(p.x, p.z) else ""])
+		stakes_ok = stakes_ok and r > ForswornScript.STAKE_NEAR - 1.0 and r < ForswornScript.STAKE_FAR + 1.0 and not nav.is_blocked_xy(p.x, p.z)
+		var rope: Node3D = boss.ropes[k]
+		ropes_open = ropes_open and rope.is_in_group("townsfolk") and rope.is_in_group("raid_quarry")
+	check(hung and stakes_ok and ropes_open and not boss.heart.is_in_group("raid_quarry"),
+		"Forsworn: Ward II hoists him under the great bough, and his three ropes run to three stakes where they can be bitten (hung=%s, stakes %s, open=%s)" % [
+			str(hung), ", ".join(PackedStringArray(stake_rows)), str(ropes_open)])
+	# The nooses: on the Lead Rat and on the stake most bitten.
+	(boss.ropes[1] as Node3D).infection.apply_direct(40.0)
+	var nooses: Array = await _fsw_blows(boss, "noose", 15.0)
+	var on_lead := false
+	var on_stake := false
+	for b: SealedFightScript.Blow in nooses:
+		on_lead = on_lead or b.at.distance_to(boss._flat(lead.global_position)) < 1.6
+		on_stake = on_stake or b.at.distance_to(boss._flat(boss.stakes[1])) < 1.6
+	check(nooses.size() >= 3 and on_lead and on_stake,
+		"Forsworn: the tree lets down its nooses on the Lead Rat and on the stake most bitten (%d nooses, on lead=%s, on stake=%s)" % [
+			nooses.size(), str(on_lead), str(on_stake)])
+	# The crows: six lanes from the ring's edge in to him; between two lanes is spared.
+	var crows: SealedFightScript.Blow = await _fsw_blow(boss, "crows", 15.0)
+	var crow_lanes: int = crows.lanes.size() if crows != null else 0
+	var crow_on := false
+	var crow_off := true
+	if crows != null:
+		var at: Vector3 = crows.at
+		var u := Vector3(cos(crows.angle), 0.0, sin(crows.angle))
+		var between := Vector3(cos(crows.angle + PI / float(crow_lanes)), 0.0, sin(crows.angle + PI / float(crow_lanes)))
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not crows.done and Time.get_ticks_msec() - start < 8000:
+			_cherub_tend()
+			if not get_tree().paused and crows.live():
+				crow_on = crow_on or boss._hits(crows, at + u * 7.0, 0.0)
+				crow_off = crow_off and not boss._hits(crows, at + between * 7.0, 0.0)
+			await get_tree().physics_frame
+	check(crows != null and crow_lanes == ForswornScript.CROW_LANES and crow_on and crow_off,
+		"Forsworn: the crows dive down six lanes to him and spare between them (lanes=%d, on=%s, between spared=%s)" % [
+			crow_lanes, str(crow_on), str(crow_off)])
+	# A rope bitten through lets him down and gives its share; the crows come more.
+	var bar_was: float = boss.heart.infection.value
+	(boss.ropes[0] as Node3D).infection.apply_direct(100.0)
+	await _cherub_wait(0.2)
+	var cut_through: bool = boss.ropes_cut.has(0) and absf(boss.heart.infection.value - bar_was - ForswornScript.ROPE_SHARE) < 0.6
+	var volleys: Array = await _fsw_blows(boss, "crows", 15.0)
+	var more: bool = volleys.size() == 2 and (volleys[0] as SealedFightScript.Blow).lanes.size() == ForswornScript.CROW_LANES + 1
+	check(cut_through and more and boss.lift < ForswornScript.HANG_LIFT - 0.3,
+		"Forsworn: a rope bitten through lets him down and gives its share, and the crows come in two volleys, a lane more (cut=%s, volleys=%d, lift=%.1f)" % [
+			str(cut_through), volleys.size(), boss.lift])
+	(boss.ropes[1] as Node3D).infection.apply_direct(100.0)
+	(boss.ropes[2] as Node3D).infection.apply_direct(100.0)
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.state != boss.EXHAUSTED and Time.get_ticks_msec() - start < 5000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	check(is_instance_valid(boss) and boss.ropes_cut.size() == 3 and boss.state == boss.EXHAUSTED and boss.lift < 0.05 and boss.raid_open(),
+		"Forsworn: the last rope through drops him out of the tree, exhausted (ropes=%d, state=%d)" % [boss.ropes_cut.size(), boss.state])
+	if not is_instance_valid(boss) or boss.state != boss.EXHAUSTED:
+		await _fsw_done(boss, was_god, was_beaten)
+		return
+	ran = await _cherub_fill(boss, 2)
+	check(ran and is_instance_valid(boss) and boss.ward == 3, "Forsworn: Ward II empties through its lull into Ward III")
+	if not is_instance_valid(boss) or boss.ward != 3:
+		await _fsw_done(boss, was_god, was_beaten)
+		return
+
+	# Ward III: the eye's gaze burns down the lane through the Lead Rat and turns.
+	var gaze: SealedFightScript.Blow = await _fsw_blow(boss, "gaze", 15.0)
+	var looked := false
+	var beam := false
+	var turned := 0.0
+	if gaze != null:
+		looked = absf(angle_difference(gaze.angle, boss._lead_angle(gaze.at))) < 0.1
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not gaze.done and Time.get_ticks_msec() - start < 8000:
+			_cherub_tend()
+			if not get_tree().paused and gaze.live():
+				var into: float = gaze.t - gaze.warn
+				var a: float = boss._gaze_angle(gaze, into)
+				beam = beam or boss._hits(gaze, gaze.at + Vector3(cos(a), 0.0, sin(a)) * 8.0, 0.0)
+				turned = maxf(turned, absf(angle_difference(gaze.angle, a)))
+			await get_tree().physics_frame
+	check(gaze != null and looked and beam and absf(turned - ForswornScript.GAZE_TURN) < 0.08 and not boss.eye.is_in_group("raid_quarry"),
+		"Forsworn: Ward III's gaze burns down the lane through the Lead Rat and turns as its prints showed (looked=%s, burns=%s, turned %.2f rad)" % [
+			str(looked), str(beam), turned])
+	# The reach: three limbs one after another, each hauled back along its lane.
+	var reach: Array = await _fsw_blows(boss, "reach", 15.0)
+	var apart := reach.size() == 3
+	if apart:
+		var warns: Array[float] = []
+		for b: SealedFightScript.Blow in reach:
+			warns.append(b.warn)
+		warns.sort()
+		apart = absf(warns[1] - warns[0] - ForswornScript.REACH_APART / float(boss.haste())) < 0.02 and absf(warns[2] - warns[1] - ForswornScript.REACH_APART / float(boss.haste())) < 0.02
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.state == boss.FIGHT and Time.get_ticks_msec() - start < 10000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	check(apart and int(boss.rec["hauls"]) == 3,
+		"Forsworn: what is inside reaches down three lanes one after another, and each limb is hauled back (reaches=%d, hauls=%d)" % [reach.size(), int(boss.rec["hauls"])])
+	# He bows and the eye comes down; blinded, he falls, and his hooks come out.
+	var eye: Dictionary = await _fsw_task(boss, "eye", 20.0)
+	var fell: bool = is_instance_valid(boss) and boss.over and boss.state == boss.DIE
+	check(bool(eye["open"]) and bool(eye["out"]) and fell and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0
+		and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
+		"Forsworn: he bows, the eye comes down and is bitten out, and blinded he falls and his hooks come out of the street (fell=%s)" % str(fell))
+	await _cherub_wait(0.6)
+	var stacks: int = int(scene.stacks.get("champions_sword", 0))
+	check(stacks == 1 and bool(sig.beaten) and not bool(church.page.won) and church.end_boss_beaten == was_beaten and not scene.director.has_ended()
+		and not church.active.has("forsworn"),
+		"Forsworn: his fall gives the Champion's Sword, wins nothing, and the Countryside goes on (sword=%d, won page=%s)" % [stacks, str(church.page.won)])
+
+	# The Champion's Sword: never offered at random; Surge drags its cut, which bites;
+	# a second kill gives Bones.
+	var offered := false
+	for row: Array in scene.shuffled(func(_p: PerkDef) -> bool: return true):
+		offered = offered or (row[1] as PerkDef).id == "champions_sword"
+	check(not offered, "Forsworn: the Champion's Sword is never offered at random")
+	await _fsw_put(middle + Vector3(-12.0, 0.0, 0.0))
+	var fx: Node = scene.effects
+	fx.sword_cooldown = 0.0
+	var cuts_was: int = fx.sword_cuts.size()
+	Input.action_press("surge")
+	await _cherub_wait(0.1)
+	Input.action_release("surge")
+	var dragged: bool = fx.sword_cuts.size() == cuts_was + 1 and float(fx.sword_cooldown) > 1.0
+	const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
+	var victim := Encounter.Soul.new("victim", 0.0)
+	var bites: InfectionComponent = victim.infection
+	victim.top_level = true
+	scene.add_child(victim)
+	var cut_d: Dictionary = fx.drag_sword()
+	var a_at: Vector3 = cut_d["from"]
+	var b_at: Vector3 = cut_d["to"]
+	victim.global_position = a_at.lerp(b_at, 0.6)
+	await _cherub_wait(0.7)
+	var bitten: float = bites.value
+	victim.queue_free()
+	var long: float = a_at.distance_to(b_at)
+	var bones_was: int = int(scene.director.bones)
+	scene.grant_trophy("champions_sword", true)
+	check(dragged and bitten > 50.0 and long <= fx.SWORD_REACH + 0.01 and int(scene.stacks.get("champions_sword", 0)) == 1 and int(scene.director.bones) == bones_was + 3,
+		"Forsworn: with the Champion's Sword, Surge drags a cut that bites whoever it passes, and a second kill gives Bones (dragged=%s, bitten %.0f, %.1f m)" % [
+			str(dragged), bitten, long])
+	print("FORSWORN_CHECK tree=(%.1f, %.1f) top=%s hedge=%.1f hooks=%d lead_hits=%d fell=%.1f" % [
+		middle.x, middle.z, str(top), hedge_near, boss.ring_kit.size() if is_instance_valid(boss) else -1,
+		int(boss.rec["lead_hits"]) if is_instance_valid(boss) else -1, float(boss.rec["fell"]) if is_instance_valid(boss) else -1.0])
+	await _fsw_done(boss, was_god, was_beaten)
+
+
+## Puts the Lead Rat, and its Colony with it, at `at`, and waits for the streets.
+func _fsw_put(at: Vector3) -> void:
+	const CheckAreas := preload("res://scripts/modes/endless/check_areas.gd")
+	# Put down as it is first: the field standing now may not reach `at` yet, and
+	# resolving through it would hold the Colony at its edge.
+	_fsw_place(at, false)
+	for _f in 20:
+		_cherub_tend()
+		await get_tree().physics_frame
+	# The streets about it stand and the Colony's field is baked again over them (a
+	# street just finished leaves the round `dirty` until its field is asked for).
+	# Half a second quiet: the camera has come round and nothing more is coming.
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 20000:
+		await CheckAreas._settle_streets(self, scene)
+		for _f in 30:
+			_cherub_tend()
+			await get_tree().physics_frame
+		var field: NavField = scene._colony.nav
+		var quiet: bool = (scene.pending.is_empty() and scene.active == null and not bool(scene.dirty) and not bool(scene.needs_field)
+				and not (scene.worker as Thread).is_started())
+		if quiet and field != null and field.bounds.grow(-2.0).has_point(Vector2(at.x, at.z)):
+			break
+	_fsw_place(at, true)
+	for _f in 6:
+		_cherub_tend()
+		await get_tree().physics_frame
+
+
+## The Lead Rat at `at` and its Colony packed round it, out of walls if `resolve`.
+func _fsw_place(at: Vector3, resolve: bool) -> void:
+	var nav: NavField = scene._colony.nav
+	var lead: Node3D = scene._rat
+	var here := Vector3(at.x, lead.global_position.y, at.z)
+	if resolve:
+		var free: Vector2 = nav.resolve_xy(Vector2(at.x, at.z))
+		here = Vector3(free.x, here.y, free.y)
+	lead.global_position = here
+	lead.velocity = Vector3.ZERO
+	scene._camera.call("snap")
+	var sim: ColonySim = scene._colony.sim
+	var ids: Variant = sim.rat_ids()
+	for id: int in ids:
+		var p: Vector3 = here + Vector3.RIGHT.rotated(Vector3.UP, id * 2.4) * sqrt(id % maxi(1, ids.size())) * 0.17
+		if resolve:
+			var free: Vector2 = nav.resolve_xy(Vector2(p.x, p.z))
+			p = Vector3(free.x, 0.0, free.y)
+		sim.set_rat_position(id, Vector3(p.x, 0.0, p.z))
+	sim.relayout()
+
+
+func _fsw_open(at: Vector3) -> Vector3:
+	var free: Vector2 = scene._colony.nav.resolve_xy(Vector2(at.x, at.z))
+	return Vector3(free.x, 0.0, free.y)
+
+
+## Hurries his next pattern while he stands between them (never in Ward II, where
+## they come on their own beat).
+func _fsw_hurry(boss: Variant) -> void:
+	if is_instance_valid(boss) and not boss.over and boss.state == boss.FIGHT and boss.act == "" and boss.ward != 2:
+		boss._pattern_t = minf(float(boss._pattern_t), 0.0)
+
+
+func _fsw_blow(boss: Variant, kind: String, seconds: float) -> SealedFightScript.Blow:
+	var all: Array = await _fsw_blows(boss, kind, seconds)
+	return all[0] if not all.is_empty() else null
+
+
+## Waits for blows of `kind` and returns all of them standing in that frame.
+func _fsw_blows(boss: Variant, kind: String, seconds: float) -> Array:
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+		_cherub_tend()
+		if not get_tree().paused:
+			_fsw_hurry(boss)
+			var found: Array = []
+			for b: SealedFightScript.Blow in boss.blows:
+				if b.kind == kind and not b.done and b.t < 0.2:
+					found.append(b)
+			if not found.is_empty():
+				return found
+		await get_tree().physics_frame
+	return []
+
+
+## Waits for the seal or the eye to be laid on the street, then bites it out:
+## {"open": it could be bitten laid down, "out": it was bitten out}.
+func _fsw_task(boss: Variant, what: String, seconds: float) -> Dictionary:
+	var open := false
+	var out := false
+	var start := Time.get_ticks_msec()
+	var seals_was: int = boss.seals_out if is_instance_valid(boss) else 0
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+		_cherub_tend()
+		if not get_tree().paused:
+			_fsw_hurry(boss)
+			var t: Node3D = boss.task
+			if boss.state == boss.LOWERED and t != null and (t == boss.eye) == (what == "eye"):
+				open = t.is_in_group("townsfolk") and t.is_in_group("raid_quarry")
+				t.infection.apply_direct(100.0)
+			out = boss.eye_out if what == "eye" else boss.seals_out > seals_was
+			if out:
+				break
+		await get_tree().physics_frame
+	for _f in 3:
+		await get_tree().physics_frame
+	return {"open": open, "out": out}
+
+
+func _fsw_done(boss: Variant, was_god: bool, was_beaten: String) -> void:
+	var church: Node = scene.church
+	if is_instance_valid(boss) and not boss.over:
+		# A failed run of the check: lift his seal so the checks after it run in the open.
+		boss.hush()
+		boss._drop_ring()
+		church.active.erase("forsworn")
+		boss.queue_free()
+	elif is_instance_valid(boss):
+		boss.done = true
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.end_boss_beaten = was_beaten
+	scene.signet.carried = false
+	# The field streets' checks after this one find the Lead Rat where it began.
+	await _fsw_put(_fsw_was_at)
 	scene._rat.god_mode = was_god
 
 ## Fights lane checks: boss-fight Elite/Journeyman gate, boss stun-end shrug,

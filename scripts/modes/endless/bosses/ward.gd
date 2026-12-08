@@ -39,7 +39,14 @@ const INQUISITOR_END_RESISTANCE := 2.4
 const CHERUB_END_THRESHOLDS: Array[float] = [33.0, 66.0]
 const CHERUB_END_PACE := 1.25
 const CHERUB_END_RESISTANCE := 2.4
-const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end", "inquisitor_end", "cherub_end"]
+## The Forsworn, sealed under the Hanged King's tree (church/forsworn_sealed.gd): not an
+## end boss, but fought as one, harder than any: three Wards -> three layers, split at
+## 33% and 66%; Wards I and II end exhausted when their seals or ropes are bitten
+## through; a lull follows each; the eye blinded in Ward III brings him down at 100%.
+const FORSWORN_THRESHOLDS: Array[float] = [33.0, 66.0]
+const FORSWORN_PACE := 1.25
+const FORSWORN_RESISTANCE := 2.6
+const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end", "inquisitor_end", "cherub_end", "forsworn"]
 const STEPS := {
 	"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3,
 	"fumigator": 3, "gravedigger_captain": 2, "bone_burner": 1,
@@ -233,7 +240,7 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	name = "Ward"
 	foe.add_child(self)
 	add_to_group("raid_boss")
-	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else RELIQUARY_END_THRESHOLDS if kind == "reliquary_end" else BELL_END_THRESHOLDS if kind == "bell_end" else INQUISITOR_END_THRESHOLDS if kind == "inquisitor_end" else CHERUB_END_THRESHOLDS if kind == "cherub_end" else THRESHOLDS).duplicate()
+	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else RELIQUARY_END_THRESHOLDS if kind == "reliquary_end" else BELL_END_THRESHOLDS if kind == "bell_end" else INQUISITOR_END_THRESHOLDS if kind == "inquisitor_end" else CHERUB_END_THRESHOLDS if kind == "cherub_end" else FORSWORN_THRESHOLDS if kind == "forsworn" else THRESHOLDS).duplicate()
 	meter.ward_time = INF
 	meter.warded.connect(begin)
 	if meter.get_parent() is Node3D:
@@ -267,6 +274,9 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	elif kind == "cherub_end":
 		pace = CHERUB_END_PACE
 		resistance *= CHERUB_END_RESISTANCE
+	elif kind == "forsworn":
+		pace = FORSWORN_PACE
+		resistance *= FORSWORN_RESISTANCE
 	elif kind == "archangel":
 		pace = ANGEL_PACE
 		resistance *= ANGEL_RESISTANCE

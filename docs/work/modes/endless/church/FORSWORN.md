@@ -21,7 +21,7 @@ The Hanged King's champion, who took the Church's oath and stood by while the da
 
 ### Finding him
 
-- **The King's signet.** Any named Elite, in any Area, plain or Anointed, rolls once on its death: 3.5 % (`SIGNET_CHANCE`, hanged_tree.gd) to drop the signet where it fell. The roll is on the signet's own `RandomNumberGenerator` (seeded `hash([world_seed, "signet"])`), so no other die in the game moves. It lies where it fell until the Lead Rat walks over it (1.4 m), and never times out. Taken, it is carried: a small black ring on the HUD under the Colony's count says so, and it rides through Walk on in the run's snapshot (`has_signet`). Only one is carried; none drops while one is carried or once he is beaten in the run.
+- **The King's signet.** Any named Elite, in any Area, plain or Anointed, rolls once on its death: 3.5 % (`CHANCE`, church/signet.gd) to drop the signet where it fell. The roll is on the signet's own `RandomNumberGenerator` (seeded `hash([world_seed, "signet"])`), so no other die in the game moves. It lies where it fell until the Lead Rat walks over it (1.4 m), and never times out. Taken, it is carried: a small black ring on the HUD under the Colony's count says so, and it rides through Walk on in the run's snapshot (`signet`). Only one is carried; none drops while one is carried or once he is beaten in the run.
 - **The Hanged King's tree.** Every Countryside run, a block of four streets round one back-to-back seam is the tree's lea: one open pasture shut in by hedges only along its roads and its outer sides (gates in each), no houses, no hedge inside, the dead tree standing where the four meet with the crows on it. The block is chosen by its own die (`hash([world_seed, "hanged_tree"])`) among the blocks 70 to 130 m from the start that are not a village green, and its four cells are reserved, so no rite, Square or green takes them and the same seed always puts it in the same place. The nearest hedge stands about 24 m from the trunk, so a ring of 21 m seals on open ground with nothing to clear.
 - **Under the tree.** With the signet, the Lead Rat walking within 3 m of the trunk calls him, if no Church foe is fought and none is being announced. The signet is spent. Without it the tree is only a tree. While the signet is carried in the Countryside, an arrow at the page's edge points to the tree when it is out of sight.
 
@@ -54,7 +54,7 @@ He is hoisted on the tree's ropes as his king was, his feet 3.5 m off the ground
 | nooses | the tree's ropes let down nooses | a rope ring 2.4 m round on the Lead Rat, on the Colony's middle and on the stake most bitten, 1.7 s | the noose drops and hauls up what is in it (a blow; the Lead Rat is struck, the rats in it are taken) | out of the ring |
 | crows | the crows dive on him from the ring's edge | six lanes from the ring to him, 1.1 m either side, 1.5 s | the crows rake down each lane (a blow) | between two lanes |
 
-They come by turns, a pattern every 3.4 s. Each rope cut adds a noose and a lane; a second volley of crows follows the first, turned half a lane.
+They come by turns, a pattern every 3.4 s. Each rope cut adds a noose and a lane; once a rope is through, a second volley of crows follows the first 0.9 s later, turned half a lane. The great bough is 14.5 m up and reaches 4.8 m out from the trunk, so he hangs clear of it.
 
 **Ward III, the Split.** Task: blind the eye.
 

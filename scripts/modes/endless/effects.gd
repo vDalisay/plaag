@@ -22,6 +22,18 @@ var arms := preload("res://scripts/modes/endless/street_arms.gd").new()
 ## The Colony's Breeds (breeds.gd): their shares of births and what they do.
 var breeds := preload("res://scripts/modes/endless/breeds.gd").new()
 var wave_cooldown := 0.0
+## The Champion's Sword (the Forsworn's Perk, "greatsword"): Surge drags a cut
+## down the street the Lead Rat faces. Each cut: {"from", "to", "t", "bit", "next"}.
+const SWORD_REACH := 16.0
+const SWORD_HALF := 1.2
+const SWORD_DRAG := 0.4
+const SWORD_BURN := 3.0
+const SWORD_BITE := 90.0
+const SWORD_FIRE := 12.0
+const SWORD_FIRE_EVERY := 0.35
+const SWORD_EVERY := 4.0
+var sword_cooldown := 0.0
+var sword_cuts: Array[Dictionary] = []
 var clock := 0.0
 var flung_left := 0.0
 const AREA_CAP := 64
@@ -275,6 +287,71 @@ func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
 				infection.catch_plague(rate, power)
 	return reached
 
+## The Champion's Sword: a greatsword cut dragged from the Lead Rat down the street
+## it faces, stopped by a wall or hedge; returns the cut.
+func drag_sword() -> Dictionary:
+	var way := colony.heading
+	way.y = 0.0
+	way = way.normalized() if way.length_squared() > 0.01 else Vector3.FORWARD
+	var from := lead.position + way * 0.8
+	from.y = 0.0
+	var reach := 0.0
+	var nav: NavField = colony.nav
+	while reach < SWORD_REACH:
+		var p := from + way * (reach + 0.5)
+		if nav != null and nav.is_blocked_xy(p.x, p.z):
+			break
+		reach += 0.5
+	var cut := {"from": from, "to": from + way * reach, "way": way, "t": 0.0, "bit": {}, "next": SWORD_DRAG}
+	sword_cuts.append(cut)
+	InkEffects.play(get_tree(), &"stomp", from)
+	GameFeel.shake_camera(get_tree(), 0.22)
+	return cut
+
+
+## Whether `p` lies on the cut as far as it has been dragged.
+static func on_sword_cut(cut: Dictionary, p: Vector3, head := 1.0) -> bool:
+	var a: Vector3 = cut["from"]
+	var b: Vector3 = (cut["from"] as Vector3).lerp(cut["to"], clampf(head, 0.0, 1.0))
+	var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+	return q.distance_to(Vector2(p.x, p.z)) <= SWORD_HALF
+
+
+func _step_sword_cuts(delta: float) -> void:
+	for i in range(sword_cuts.size() - 1, -1, -1):
+		var cut := sword_cuts[i]
+		var t: float = float(cut["t"]) + delta
+		cut["t"] = t
+		var a: Vector3 = cut["from"]
+		var b: Vector3 = cut["to"]
+		var mid := (a + b) * 0.5
+		var r := a.distance_to(b) * 0.5 + SWORD_HALF + 0.5
+		if t <= SWORD_DRAG + delta:
+			# Dragged: everyone the blade passes is bitten hard, once.
+			var head := t / SWORD_DRAG
+			var bit: Dictionary = cut["bit"]
+			for p in arms.around(mid, r):
+				if not is_instance_valid(p) or not p.is_in_group("townsfolk") or bit.has(p.get_instance_id()):
+					continue
+				if on_sword_cut(cut, p.position, head):
+					bit[p.get_instance_id()] = true
+					var infection := p.get_node_or_null("Infection") as InfectionComponent
+					if infection and not infection.is_dead():
+						infection.catch_plague(0.0, SWORD_BITE * might)
+			if DisplayServer.get_name() != "headless":
+				InkEffects.play(get_tree(), &"flame", a.lerp(b, clampf(head, 0.0, 1.0)) + Vector3.UP * 0.3, cut["way"], 1.0)
+		elif t >= float(cut["next"]):
+			# Then the line burns, biting again whoever stands in it.
+			cut["next"] = t + SWORD_FIRE_EVERY
+			for p in arms.around(mid, r):
+				if is_instance_valid(p) and p.is_in_group("townsfolk") and on_sword_cut(cut, p.position):
+					var infection := p.get_node_or_null("Infection") as InfectionComponent
+					if infection and not infection.is_dead():
+						infection.catch_plague(0.0, SWORD_FIRE * might)
+		if t > SWORD_DRAG + SWORD_BURN:
+			sword_cuts.remove_at(i)
+
+
 # Index each person into the cells from which a Pup could reach them.
 # An individual Pup only needs one lookup even when the Colony fills the street.
 func _pup_bites() -> void:
@@ -311,6 +388,12 @@ func _physics_process(delta: float) -> void:
 			var radius := 6 + amount("wave") + 3 * amount("drum")
 			InkEffects.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, radius)
 			pulse(lead.position, radius, 24 * amount("wave") * might)
+	sword_cooldown = maxf(0.0, sword_cooldown - delta)
+	if lead.surging and not surge and amount("greatsword") and sword_cooldown <= 0.0:
+		sword_cooldown = SWORD_EVERY * cool
+		drag_sword()
+	if not sword_cuts.is_empty():
+		_step_sword_cuts(delta)
 	surge = lead.surging
 	second += delta
 	if second < 1.0:
