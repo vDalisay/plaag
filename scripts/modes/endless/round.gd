@@ -5,6 +5,7 @@ signal awakened(kind: String, title: String, text: String)
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourChunk := preload("res://scripts/town/harbour_chunk.gd")
+const PitsChunk := preload("res://scripts/town/pits_chunk.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 ## Current Area on the Road (areas.gd) and its per-Area difficulty multipliers.
 var area_id := "town"
@@ -15,6 +16,8 @@ var area_damage_mult := 1.0
 var area_pressure_mult := 1.0
 ## Built of the Harbour's own streets (harbour_chunk.gd): quays, basins, moles.
 var harbour := false
+## Built of the Plague Pits' own streets (pits_chunk.gd): open pits, pyres, graves.
+var pits_ground := false
 ## Exact acquisition order of Perks so Walk on replays Evolutions & Abominations cleanly.
 var perk_order: Array[String] = []
 var _carry: Dictionary = {}
@@ -188,6 +191,7 @@ func configure_town() -> void:
 	if folk_set != "town" and _spawner != null and _spawner.has_method("configure_area"):
 		_spawner.call("configure_area", folk_set)
 	harbour = Areas.ground_kit_of(area_id) == "harbour"
+	pits_ground = Areas.ground_kit_of(area_id) == "pits"
 	round_title = str(area_def["name"])
 	district_def = district_def.duplicate()
 	chunk_loaded.connect(_loaded)
@@ -367,8 +371,16 @@ func _warm_furnishings() -> void:
 		for kind: String in kinds:
 			for cam: float in [1.0, -1.0]:
 				HarbourChunk._cut_of(HarbourChunk.RITE if kind == YARD else kind, cam)
+	elif pits_ground:
+		kinds = Areas.streets_of(area_id) + [YARD]
+		# Each street's pits and timber are cut once for either way a row faces.
+		for kind: String in kinds:
+			for cam: float in [1.0, -1.0]:
+				PitsChunk._cut_of(PitsChunk.RITE if kind == YARD else kind, cam)
 	for kind in kinds:
 		if present.has(kind) or harbour and kind == YARD and present.has(HarbourChunk.RITE):
+			continue
+		if pits_ground and kind == YARD and present.has(PitsChunk.RITE):
 			continue
 		var sample := _new_chunk()
 		sample.visible = false
@@ -395,6 +407,8 @@ func themes_at(at: Vector2i) -> Array:
 
 
 func _new_chunk() -> Chunk:
+	if pits_ground:
+		return PitsChunk.new()
 	return HarbourChunk.new() if harbour else Chunk.new()
 
 
@@ -412,9 +426,11 @@ func harbour_runs(to: Vector2i, from: Vector2i) -> bool:
 
 ## Where an Exterminators' Square may straddle four streets: in the Harbour
 ## only where two quays meet back to back (an odd row above an even one), so
-## it is whole land with the basins at its north and south.
+## it is whole land with the basins at its north and south. The Plague Pits'
+## rows meet the same way, so there it is whole ground with the pits at its
+## north and south.
 func square_cell(cell: Vector2i, ahead: Vector3) -> Vector2i:
-	if not harbour or posmod(cell.y, 2) == 1:
+	if not (harbour or pits_ground) or posmod(cell.y, 2) == 1:
 		return cell
 	return cell + (Vector2i.UP if ahead.z - cell.y * Chunk.SIZE < Chunk.SIZE * 0.5 else Vector2i.DOWN)
 
@@ -425,7 +441,107 @@ func street_kind_at(cell: Vector2i) -> String:
 		return (chunks[cell] as Chunk).kind
 	if harbour:
 		return HarbourChunk.harbour_plan(cell, world_seed, themes_at(cell))[0]
+	if pits_ground:
+		return PitsChunk.pits_plan(cell, world_seed, themes_at(cell))[0]
 	return Chunk.plan(cell, world_seed, themes_at(cell))[0]
+
+
+# ---------------------------------------------------------------- the Plague Pits' ground
+## The open pits in the streets that stand: {"rect" (Rect2, the whole pit),
+## "poly" (the ragged mouth the eye sees, inside the rect), "open" (Rect2s of
+## the rect less its planks),
+## "planks" ([{"a" on the lane's side, "b" on the far bank}]), "depth",
+## "street", "cell"}. Empty out of the Pits.
+func pits() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("pit_list"):
+			out.append_array(chunk.pit_list())
+	return out
+
+
+## The point of a pit's lip nearest `p` over the streets that stand: {"at",
+## "out" (unit, from the lip into the pit), "distance", "inside" (p is over the
+## pit's rect, planks included), "cell"}; empty where no pit stands.
+func pit_edge(p: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	var q := Vector2(p.x, p.z)
+	for pit: Dictionary in pits():
+		var r: Rect2 = pit["rect"]
+		var at := Vector2(clampf(q.x, r.position.x, r.end.x), clampf(q.y, r.position.y, r.end.y))
+		var out := Vector2.ZERO
+		var inside := r.has_point(q)
+		if inside:
+			# The nearest of the four lips.
+			var gaps := [q.x - r.position.x, r.end.x - q.x, q.y - r.position.y, r.end.y - q.y]
+			var k := gaps.find(gaps.min())
+			var normals := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]
+			out = normals[k]
+			at = q - out * float(gaps[k])
+		else:
+			var dx := maxf(r.position.x - q.x, q.x - r.end.x)
+			var dz := maxf(r.position.y - q.y, q.y - r.end.y)
+			if dx >= dz:
+				out = Vector2.RIGHT if q.x < r.position.x else Vector2.LEFT
+			else:
+				out = Vector2.DOWN if q.y < r.position.y else Vector2.UP
+		var d := q.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = {"at": Vector3(at.x, 0.0, at.y), "out": Vector3(out.x, 0.0, out.y), "distance": d, "inside": inside, "cell": pit["cell"]}
+	return best
+
+
+## True if `p` is over an open pit (not a plank or a bank).
+func is_in_pit(p: Vector3) -> bool:
+	var chunk: Node = chunks.get(coordinate_at(p))
+	return chunk != null and chunk.has_method("in_pit") and chunk.in_pit(p)
+
+
+## The pyres standing in the streets that stand, burning or cold, as
+## positions on the ground. Empty out of the Pits.
+func pyres() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for pyre: Dictionary in pyre_info():
+		out.append(pyre["at"])
+	return out
+
+
+## The same pyres told whole: {"at", "burning", "radius" (of the ash round
+## it), "cell"}.
+func pyre_info() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("pyre_list"):
+			out.append_array(chunk.pyre_list())
+	return out
+
+
+## The trenches cut across the pits' square(s) that stand, as segments at
+## ground level: {"a", "b", "width", "cell"}. Walkable; they are not the
+## Gravedigger Captain's. Empty out of the Pits.
+func pits_trenches() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("trench_list"):
+			out.append_array(chunk.trench_list())
+	return out
+
+
+## The cell of the pits' square street standing nearest `p`, or null where
+## none stands.
+func pits_square_cell(p: Vector3) -> Variant:
+	var best: Variant = null
+	var best_d := INF
+	for cell: Vector2i in chunks.keys():
+		if (chunks[cell] as Chunk).kind != "pits_square":
+			continue
+		var d := Vector2(p.x, p.z).distance_squared_to(Vector2(cell * Chunk.SIZE))
+		if d < best_d:
+			best_d = d
+			best = cell
+	return best
 
 
 ## The point of the Harbour's water's edge nearest `p` over the streets that
