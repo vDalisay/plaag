@@ -8,6 +8,7 @@ const SealedFightScript := preload("res://scripts/modes/endless/church/sealed_fi
 const ReliquarySealedScript := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
 const BellSealedScript := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const InquisitorSealedScript := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
+const CherubSealedScript := preload("res://scripts/modes/endless/church/cherub_sealed.gd")
 const ChurchShield := preload("res://scripts/modes/endless/church/shield.gd")
 const ShrugScript := preload("res://scripts/modes/endless/bosses/shrug.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
@@ -20,6 +21,7 @@ var folder := "res://docs/work/modes/endless/"
 var capture := false
 var _inq_boss: Node3D = null   # check_inquisitor_end's foe, kept by _inquisitor_tend()
 var _inq_was_at := Vector3.ZERO  # where the Lead Rat stood before it, given back after
+var _cher_was_at := Vector3.ZERO  # the same for check_cherub_end
 
 func check(ok: bool, message: String) -> void:
 	checks += 1
@@ -1649,6 +1651,414 @@ func _inquisitor_done(boss: Variant, was_god: bool, was_run_name: String, was_be
 	await wait_seconds(0.4)
 	scene._rat.god_mode = was_god
 
+
+## The Cherub, sealed (church/cherub_sealed.gd), the Countryside's end boss: its
+## ring of flame seals the square under a 3-layer bar, and its faces cannot be
+## bitten until one is set down after its pattern; Ward I's furrows lie along a
+## field where one lies in the seal and straight across it where none does, and
+## burn behind the plough out to the ring, sparing their gaps; putting out the Ox
+## ends Ward I, and in its lull the pilgrims flee across the ring; in Ward II the
+## Lion turns to its roar, whose cone drives the swarm back, the Ward goes on until
+## the Eagle is out too, and the Eagle stoops where its shadow showed; in Ward III
+## the sword turns every way and spares its band, and the Man's mark follows the
+## Lead Rat and strikes late; a face put out never turns again; at the last face
+## the Cherub falls and the Area is won.
+func check_cherub_end() -> void:
+	var church: Node = scene.church
+	var lead: Node = scene._rat
+	var colony: Node = scene._colony
+	var sim: ColonySim = colony.sim
+	var was_god: bool = lead.god_mode
+	var was_run_name: String = church.run_name
+	var was_beaten: String = church.end_boss_beaten
+	_cher_was_at = lead.global_position
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.2)
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.spawn("cherub_end")
+	var boss: Node3D = church.active.get("cherub_end")
+	check(boss != null, "Cherub end: it comes")
+	if boss == null:
+		lead.god_mode = was_god
+		return
+	boss.lull_time = 1.5
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	# The ring forms: tongues of its fire stood on the seal's line.
+	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"]) if is_instance_valid(boss) else 0
+	var on_line := 0
+	var flames := 0
+	if is_instance_valid(boss):
+		flames = boss.ring_kit.size()
+		for k: Array in boss.ring_kit:
+			if absf(boss._ring_dist(k[0] as Vector3) - (boss.ring_r + CherubSealedScript.RING_OUT)) < 0.05:
+				on_line += 1
+	check(is_instance_valid(boss) and boss.sealed and get_tree().has_group("archangel_seal") and get_tree().has_group("cherub_end")
+		and scene.director.pace < 0.05 and layers == 3 and flames >= CherubSealedScript.RING_FLAMES / 2 and on_line == flames,
+		"Cherub end: its ring of flame forms round the square, stops the clock and shows 3 bar layers (flames=%d of %d on the line, layers=%d)" % [
+			on_line, CherubSealedScript.RING_FLAMES, layers])
+	if not is_instance_valid(boss) or not boss.sealed:
+		await _cherub_done(boss, was_god, was_run_name, was_beaten)
+		return
+	var shut := true
+	for kind: String in boss.faces:
+		var s: Node3D = boss.faces[kind]
+		shut = shut and not s.is_in_group("townsfolk") and not s.is_in_group("raid_quarry")
+	check(shut and boss.faces.size() == 4, "Cherub end: none of its four faces can be bitten until one is set down")
+	# Ward I: the furrows lie along a field in the seal, the ploughland first...
+	var away: Vector3 = _cherub_away(boss)
+	var fc: Vector3 = boss.ring_at + away * (boss.ring_r * 0.2)
+	var field := Rect2(Vector2(fc.x - 10.0, fc.z - 7.0), Vector2(20.0, 14.0))
+	var far_field := Rect2(Vector2(boss.ring_at.x + boss.ring_r + 20.0, boss.ring_at.z), Vector2(30.0, 20.0))
+	var lines: Array = boss.lay_furrows([{"rect": far_field, "kind": "ploughed"}, {"rect": field, "kind": "stubble"}])
+	var along: bool = boss.field_given and lines.size() == CherubSealedScript.FURROWS
+	for line: Array in lines:
+		var a: Vector3 = line[0]
+		var e: Vector3 = line[1]
+		along = along and absf(a.z - e.z) < 0.01 and a.z > field.position.y and a.z < field.end.y
+		along = along and absf(boss._ring_dist(a) - (boss.ring_r - 0.3)) < 0.05 and absf(boss._ring_dist(e) - (boss.ring_r - 0.3)) < 0.05
+	check(along, "Cherub end: where a field lies in the seal the Ox's furrows run along it, out to the ring (%d furrows)" % lines.size())
+	# ...and straight across the seal where none does.
+	var round_fields: Array = scene.fields() if scene.has_method("fields") else []
+	if round_fields.is_empty():
+		lines = boss.lay_furrows([])
+		var across: bool = not boss.field_given and lines.size() == CherubSealedScript.FURROWS
+		for line: Array in lines:
+			var a: Vector3 = line[0]
+			var e: Vector3 = line[1]
+			across = across and a.distance_to(e) > boss.ring_r
+			across = across and absf(boss._ring_dist(a) - (boss.ring_r - 0.3)) < 0.05 and absf(boss._ring_dist(e) - (boss.ring_r - 0.3)) < 0.05
+		check(across, "Cherub end: where no field lies in the seal its furrows run straight across it (%d furrows)" % lines.size())
+	# The plough: its furrow burns behind it, out to the ring, and spares its gaps.
+	var furrow: SealedFightScript.Blow = null
+	start = Time.get_ticks_msec()
+	while is_instance_valid(boss) and furrow == null and Time.get_ticks_msec() - start < 15000:
+		_cherub_tend()
+		if not get_tree().paused:
+			_cherub_hurry(boss)
+			if boss._mid_furrow != null and not boss._mid_furrow.done:
+				furrow = boss._mid_furrow
+		await get_tree().physics_frame
+	var gap_n := 0
+	var gap_spared := true
+	var lit := false
+	var reaches := false
+	if furrow != null:
+		var lane: Array = furrow.lanes[0]
+		var from: Vector3 = lane[0]
+		var u: Vector3 = lane[1]
+		var span: float = lane[2]
+		gap_n = furrow.gaps.size()
+		reaches = absf(boss._ring_dist(from) - (boss.ring_r - 0.3)) < 0.1 and absf(boss._ring_dist(from + u * span) - (boss.ring_r - 0.3)) < 0.1
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not furrow.done and Time.get_ticks_msec() - start < 15000:
+			_cherub_tend()
+			if not get_tree().paused and furrow.live():
+				for g: Variant in furrow.gaps:
+					var gv: Vector2 = g
+					gap_spared = gap_spared and not boss._hits(furrow, from + u * ((gv.x + gv.y) * 0.5), 0.0)
+				var behind: float = boss._furrow_head(furrow, furrow.t - furrow.warn) - 0.5
+				if behind > furrow.r_from and behind < span and not boss._in_gap(furrow, behind):
+					lit = lit or boss._hits(furrow, from + u * behind, 0.0)
+			await get_tree().physics_frame
+	check(furrow != null and gap_n >= 1 and gap_spared and lit and reaches,
+		"Cherub end: the Ox's furrow burns behind the plough, out to the ring, and spares its gaps (gaps=%d, lit=%s, spared=%s, reaches=%s)" % [
+			gap_n, str(lit), str(gap_spared), str(reaches)])
+	# Ward I's task: the Ox, set down after its plough, has its eyes bitten out.
+	var ox: Dictionary = await _cherub_put_out(boss, "ox", 30.0)
+	check(bool(ox["open"]) and bool(ox["out"]) and is_instance_valid(boss) and boss.ward == 1 and boss.state == boss.EXHAUSTED and boss.raid_open(),
+		"Cherub end: the Ox, set down after its plough, is bitten out, and that ends Ward I: the Cherub is exhausted (open=%s, out=%s, state=%d)" % [
+			str(ox["open"]), str(ox["out"]), boss.state if is_instance_valid(boss) else -1])
+	if not is_instance_valid(boss) or boss.state != boss.EXHAUSTED:
+		await _cherub_done(boss, was_god, was_run_name, was_beaten)
+		return
+	var ox_yaw: float = boss.face_yaw("ox")
+	var ran: bool = await _cherub_fill(boss, 1)
+	check(ran and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.FIGHT,
+		"Cherub end: Ward I empties, and in its lull the pilgrims flee across the ring")
+	if not is_instance_valid(boss) or boss.ward != 2:
+		await _cherub_done(boss, was_god, was_run_name, was_beaten)
+		return
+	# Ward II: the Lion turns to its roar, and the roar's cone drives the swarm back.
+	_inquisitor_put_lead(boss.ring_at + away * (boss.ring_r * 0.45))
+	var roar: SealedFightScript.Blow = await _cherub_blow(boss, "roar", 15.0)
+	var turned := INF
+	var driven := 0
+	var driven_off := 0
+	var stood := 0
+	var cone_n := 0
+	if roar != null:
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not roar.live() and not roar.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			await get_tree().physics_frame
+		turned = absf(angle_difference(boss.face_yaw("lion"), boss._yaw_of_angle(roar.angle)))
+		var way: Vector3 = Vector3(cos(roar.angle), 0.0, sin(roar.angle))
+		var put: Array[int] = []
+		var was: Array[Vector3] = []
+		for k in 6:
+			var p: Vector3 = roar.at + way.rotated(Vector3.UP, (float(k) - 2.5) * 0.08) * 4.5
+			var rid: int = sim.add_rat(false, p)
+			if rid >= 0:
+				sim.set_rat_position(rid, p)
+				put.append(rid)
+				was.append(p)
+		# One beside the cone, which it leaves be.
+		var beside: Vector3 = roar.at + way.rotated(Vector3.UP, PI * 0.5) * 4.5
+		var aside: int = sim.add_rat(false, beside)
+		if aside >= 0:
+			sim.set_rat_position(aside, beside)
+		colony._emit_counts_changed()
+		if roar.live():
+			boss._push_roar(roar, 0.2)
+		for k in put.size():
+			if not sim.has_rat(put[k]):
+				continue
+			if boss._hits(roar, was[k], 0.0):
+				cone_n += 1
+				var moved: float = sim.rat_position(put[k]).distance_to(roar.at) - was[k].distance_to(roar.at)
+				if moved > 1.0:
+					driven += 1
+				if boss._ring_dist(sim.rat_position(put[k])) > boss.ring_r - CherubSealedScript.RING_BAND:
+					driven_off += 1
+		if aside >= 0 and sim.has_rat(aside) and sim.rat_position(aside).distance_to(beside) < 0.01:
+			stood = 1
+	check(roar != null and turned < 0.5 and cone_n >= 4 and driven == cone_n and driven_off == 0 and stood == 1,
+		"Cherub end: the Lion turns to its roar, and the roar's cone drives the swarm back to the seal's edge (turned off by %.2f rad, driven %d of %d)" % [
+			turned, driven, cone_n])
+	var lion: Dictionary = await _cherub_put_out(boss, "lion", 30.0)
+	check(bool(lion["open"]) and bool(lion["out"]) and is_instance_valid(boss) and boss.ward == 2 and boss.state != boss.EXHAUSTED and boss.state != boss.LULL,
+		"Cherub end: the Lion set down and put out, Ward II goes on until the Eagle is too (state=%d)" % (boss.state if is_instance_valid(boss) else -1))
+	var lion_yaw: float = boss.face_yaw("lion") if is_instance_valid(boss) else 0.0
+	# Ward II: the Eagle rises; its shadow follows the Lead Rat, locks, and it stoops there.
+	var stoop: SealedFightScript.Blow = await _cherub_blow(boss, "stoop", 15.0)
+	var followed := false
+	var lock_at := Vector3.INF
+	var landed := INF
+	if stoop != null:
+		var side: Vector3 = Vector3(-away.z, 0.0, away.x)
+		_inquisitor_put_lead(stoop.at + side * 7.0)
+		var d0: float = stoop.at.distance_to(boss._flat(lead.global_position))
+		await _cherub_wait(0.5)
+		followed = stoop.at.distance_to(boss._flat(lead.global_position)) < d0 - 1.0
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not stoop.reversed and not stoop.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			await get_tree().physics_frame
+		lock_at = stoop.at
+		_inquisitor_put_lead(lock_at - side * 7.0)
+		while is_instance_valid(boss) and not stoop.live() and not stoop.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			await get_tree().physics_frame
+		if is_instance_valid(boss):
+			landed = boss._flat(boss.position).distance_to(lock_at)
+	check(stoop != null and followed and stoop.at.distance_to(lock_at) < 0.01 and landed < 0.3 and float(boss.rec["stoop_miss"]) < 0.3,
+		"Cherub end: the Eagle's shadow follows the Lead Rat, locks, and it stoops where its shadow showed (followed=%s, landed %.2f m off)" % [
+			str(followed), landed])
+	var eagle: Dictionary = await _cherub_put_out(boss, "eagle", 30.0)
+	check(bool(eagle["open"]) and bool(eagle["out"]) and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.EXHAUSTED and boss.raid_open(),
+		"Cherub end: the Eagle put out too ends Ward II: the Cherub is exhausted (state=%d)" % (boss.state if is_instance_valid(boss) else -1))
+	if not is_instance_valid(boss) or boss.state != boss.EXHAUSTED:
+		await _cherub_done(boss, was_god, was_run_name, was_beaten)
+		return
+	var eagle_yaw: float = boss.face_yaw("eagle")
+	ran = await _cherub_fill(boss, 2)
+	check(ran and is_instance_valid(boss) and boss.ward == 3 and boss.state == boss.FIGHT,
+		"Cherub end: Ward II empties through its lull into Ward III")
+	if not is_instance_valid(boss) or boss.ward != 3:
+		await _cherub_done(boss, was_god, was_run_name, was_beaten)
+		return
+	# Ward III: the sword turns every way out to the ring and spares the band it leaves.
+	var sweep: SealedFightScript.Blow = await _cherub_blow(boss, "sweep", 15.0)
+	var gap_hit := false
+	var cut: Array[bool] = []
+	cut.resize(16)
+	cut.fill(false)
+	var edge_cut := 0
+	if sweep != null:
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not sweep.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			if not get_tree().paused and sweep.live():
+				for k in 16:
+					var dir := Vector3(cos(TAU * float(k) / 16.0), 0.0, sin(TAU * float(k) / 16.0))
+					gap_hit = gap_hit or boss._hits(sweep, sweep.at + dir * ((sweep.r_from + sweep.r_to) * 0.5), 0.0)
+					if boss._hits(sweep, sweep.at + dir * (sweep.r_from - 0.8), 0.0):
+						cut[k] = true
+					var edge: Vector3 = boss.ring_at + dir * (boss.ring_r - 1.0)
+					var er: float = boss._flat(edge - sweep.at).length()
+					if (er < sweep.r_from or er > sweep.r_to) and boss._hits(sweep, edge, 0.0):
+						edge_cut += 1
+			await get_tree().physics_frame
+	check(sweep != null and not gap_hit and not cut.has(false) and edge_cut > 0,
+		"Cherub end: the sword turns every way, out to the ring, and spares the band it leaves (band %.1f-%.1f m, all ways cut=%s, edge=%d)" % [
+			sweep.r_from if sweep != null else 0.0, sweep.r_to if sweep != null else 0.0, str(not cut.has(false)), edge_cut])
+	# Ward III: the Man's mark follows the Lead Rat, locks, and strikes late where it was.
+	var mark: SealedFightScript.Blow = await _cherub_blow(boss, "mark", 20.0)
+	var chased := false
+	var mark_lock := Vector3.INF
+	var late := 0.0
+	var man_turned := INF
+	var left_behind := 0.0
+	if mark != null:
+		var side: Vector3 = Vector3(-away.z, 0.0, away.x)
+		_inquisitor_put_lead(mark.at + side * 6.0)
+		var d0: float = mark.at.distance_to(boss._flat(lead.global_position))
+		await _cherub_wait(0.4)
+		chased = mark.at.distance_to(boss._flat(lead.global_position)) < d0 - 1.0
+		start = Time.get_ticks_msec()
+		while is_instance_valid(boss) and not mark.reversed and not mark.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			await get_tree().physics_frame
+		mark_lock = mark.at
+		man_turned = absf(angle_difference(boss.face_yaw("man"), boss._yaw_of_angle(boss._lead_angle_to(mark_lock))))
+		_inquisitor_put_lead(mark_lock - side * 6.0)
+		while is_instance_valid(boss) and not mark.live() and not mark.done and Time.get_ticks_msec() - start < 10000:
+			_cherub_tend()
+			await get_tree().physics_frame
+			if not get_tree().paused:
+				late += get_physics_process_delta_time()
+		left_behind = boss._flat(lead.global_position).distance_to(mark_lock)
+	check(mark != null and chased and mark.at.distance_to(mark_lock) < 0.01 and late >= CherubSealedScript.MARK_LOCK / boss.haste() * 0.8
+		and left_behind > CherubSealedScript.MARK_R and man_turned < 0.5,
+		"Cherub end: the Man looks to his mark, which follows the Lead Rat, locks, and strikes late where it was (chased=%s, %.2f s late, %.1f m behind)" % [
+			str(chased), late, left_behind])
+	# The last face put out, the Cherub falls, and the Area is won.
+	var man: Dictionary = await _cherub_put_out(boss, "man", 30.0)
+	var fell: bool = is_instance_valid(boss) and boss.over and boss.state == boss.DIE
+	check(bool(man["open"]) and bool(man["out"]) and fell and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0
+		and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
+		"Cherub end: the Man, its last face, put out, the Cherub falls and its ring goes out (fell=%s)" % str(fell))
+	var out_still := 0.0
+	if is_instance_valid(boss):
+		out_still = maxf(absf(angle_difference(ox_yaw, boss.face_yaw("ox"))), maxf(absf(angle_difference(lion_yaw, boss.face_yaw("lion"))), absf(angle_difference(eagle_yaw, boss.face_yaw("eagle")))))
+	check(is_instance_valid(boss) and out_still < 0.001 and float(boss.rec["out_turned"]) < 0.001,
+		"Cherub end: a face put out hangs dark and never turns again (turned %.4f rad)" % (float(boss.rec["out_turned"]) if is_instance_valid(boss) else -1.0))
+	start = Time.get_ticks_msec()
+	while not church.page.won and Time.get_ticks_msec() - start < 15000:
+		_cherub_tend()
+		await get_tree().physics_frame
+	check(church.page.won and church.end_boss_beaten == "cherub_end",
+		"Cherub end: it lies fallen and the Area is won (won=%s)" % str(church.page.won))
+	await _cherub_done(boss, was_god, was_run_name, was_beaten)
+
+
+func _cherub_tend() -> void:
+	if scene.picker.visible and not scene.picker.closing:
+		scene.picker.select("")
+	if scene.church.page.modal and not scene.church.page.won:
+		scene.church.page._dismiss()
+
+
+## Hurries the Cherub's next pattern while it stands between them.
+func _cherub_hurry(boss: Variant) -> void:
+	if is_instance_valid(boss) and not boss.over and boss.state == boss.FIGHT and boss.act == "":
+		boss._pattern_t = minf(float(boss._pattern_t), 0.0)
+
+
+func _cherub_away(boss: Variant) -> Vector3:
+	if not is_instance_valid(boss):
+		return Vector3.RIGHT
+	var off: Vector3 = boss.ring_at - boss.position
+	off.y = 0.0
+	return off.normalized() if off.length() > 0.5 else Vector3.RIGHT
+
+
+## Waits `seconds` of unpaused play, tending the picker and pages.
+func _cherub_wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0:
+		_cherub_tend()
+		await get_tree().physics_frame
+		if not get_tree().paused:
+			left -= get_physics_process_delta_time()
+
+
+## Hurries the Cherub's patterns and waits for a blow of `kind`; returns it, or null.
+func _cherub_blow(boss: Variant, kind: String, seconds: float) -> SealedFightScript.Blow:
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+		_cherub_tend()
+		if not get_tree().paused:
+			_cherub_hurry(boss)
+			for b: SealedFightScript.Blow in boss.blows:
+				if b.kind == kind and not b.done:
+					return b
+		await get_tree().physics_frame
+	return null
+
+
+## Waits for the face to be set down after its pattern, then bites out its eyes:
+## {"open": it could be bitten set down, "out": it was put out}.
+func _cherub_put_out(boss: Variant, kind: String, seconds: float) -> Dictionary:
+	var open := false
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and not boss.over and not boss.put_out.has(kind) and Time.get_ticks_msec() - start < seconds * 1000.0:
+		_cherub_tend()
+		if not get_tree().paused:
+			_cherub_hurry(boss)
+			if boss.state == boss.LOWERED and boss.lowered == kind:
+				var face: Node3D = boss.faces[kind]
+				open = face.is_in_group("townsfolk") and face.is_in_group("raid_quarry")
+				face.infection.apply_direct(100.0)
+		await get_tree().physics_frame
+	for k in 3:
+		await get_tree().physics_frame
+	return {"open": open, "out": is_instance_valid(boss) and boss.put_out.has(kind)}
+
+
+## Bites the exhausted Cherub's bar up to its Ward and waits out the lull;
+## returns whether the pilgrims ran across the ring in it.
+func _cherub_fill(boss: Variant, from_ward: int) -> bool:
+	if not is_instance_valid(boss):
+		return false
+	var infection: InfectionComponent = boss.heart.infection
+	var ran := false
+	var start := Time.get_ticks_msec()
+	while is_instance_valid(boss) and boss.ward == from_ward and not boss.over and Time.get_ticks_msec() - start < 30000:
+		await get_tree().physics_frame
+		_cherub_tend()
+		if get_tree().paused:
+			continue
+		if boss.state == boss.LULL:
+			var running := 0
+			for p in boss.crowd.people:
+				if boss.lull_bands.has(p.band):
+					running += 1
+			ran = ran or (boss.lull_heads > 0 and running > 0)
+		elif boss.state == boss.EXHAUSTED and not boss.raid.active:
+			infection.apply_direct(5.0)
+	return ran
+
+
+func _cherub_done(boss: Variant, was_god: bool, was_run_name: String, was_beaten: String) -> void:
+	var church: Node = scene.church
+	if is_instance_valid(boss) and not boss.over:
+		# A failed run of the check: lift its seal so the checks after it run in the open.
+		boss.hush()
+		boss._drop_ring()
+		church.active.erase("cherub_end")
+		boss.queue_free()
+	elif is_instance_valid(boss):
+		boss.done = true
+	if church.page.won:
+		church.page.won = false
+		church.page.choices.hide()
+	church.page._due.clear()
+	if church.page.visible or church.page.modal:
+		church.page._dismiss()
+	church.end_boss_beaten = was_beaten
+	church.run_name = was_run_name
+	# The checks after this one find the Lead Rat where it stood before the fight.
+	_inquisitor_put_lead(_cher_was_at)
+	await wait_seconds(0.4)
+	scene._rat.god_mode = was_god
 
 ## Fights lane checks: boss-fight Elite/Journeyman gate, boss stun-end shrug,
 ## Pounce gorge toggle, and Colony count abbreviation.
@@ -3368,6 +3778,7 @@ func exercise() -> void:
 	await check_evolutions()
 	await check_bell_end()
 	await check_inquisitor_end()
+	await check_cherub_end()
 	await check_fights()
 	await check_gnaws()
 	await check_great_blows()

@@ -133,6 +133,7 @@ var act_left := 0.0
 var faces := {}                   # face -> its Soul (the meter the swarm bites)
 var put_out: Array[String] = []
 var out_yaw := {}                 # face -> the way it hangs, frozen when it was put out
+var _out_seen := {}               # face -> the way it was first seen hanging dark
 var lowered := ""
 var head_yaw := 0.0               # the Man's face's yaw; the rest are round the neck from it
 var lift := 0.0                   # metres above the street
@@ -327,6 +328,7 @@ func step(delta: float) -> void:
 	_turn_faces(delta)
 	heart.global_position = position
 	_place_faces()
+	_watch_out_faces()
 	_flames(delta)
 	_trace_t -= delta
 	if _trace and _trace_t <= 0.0:
@@ -965,6 +967,15 @@ func _on_face_out(kind: String) -> void:
 	state = FIGHT
 	act = ""
 	_pattern_t = PATTERN_GAP / haste()
+
+
+## A face put out never turns again: the most any has turned since, kept.
+func _watch_out_faces() -> void:
+	for kind: String in put_out:
+		var y := face_yaw(kind)
+		if not _out_seen.has(kind):
+			_out_seen[kind] = y
+		rec["out_turned"] = maxf(float(rec["out_turned"]), snappedf(absf(angle_difference(float(_out_seen[kind]), y)), 0.0001))
 
 
 ## The way a face looks, as drawn (radians, as stand() turns a figure).
