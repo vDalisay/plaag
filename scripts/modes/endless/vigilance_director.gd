@@ -79,6 +79,8 @@ const JOURNEYMAN_FROM := 9.0
 const JOURNEYMAN_GAP := 50.0
 const JOURNEYMAN_CLEAR := 30.0
 const JOURNEYMAN_SCALE := 0.8
+## Only the four town Exterminators have Journeymen today; Pits Exterminators do not.
+const JOURNEYMAN_KINDS := ["catcher", "doctor", "executioner", "piper"]
 const FEAST_WAIT := 15.0
 ## A card that is due and paid for waits so long for a Band to ride with, then
 ## brings the smallest Band of its own.
@@ -328,7 +330,7 @@ func _keep_target(v: float, delta: float) -> void:
 
 ## The big card to save for next; `not_this` is the one just bought or given up.
 func _pick_target(v: float, not_this: String) -> String:
-	var has_hunters: bool = not game.hunters.pool().is_empty()
+	var has_hunters: bool = not _journeyman_pool().is_empty()
 	if not has_hunters:
 		return "anointed" if v >= ANOINTED_FROM else ""
 	if v < ANOINTED_FROM:
@@ -419,8 +421,16 @@ func _companies(v: float) -> void:
 
 
 # ------------------------------------------------------------------ Journeymen
+func _journeyman_pool() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in game.hunters.pool():
+		if k in JOURNEYMAN_KINDS:
+			out.append(k)
+	return out
+
+
 func _journeyman_may(now: float) -> bool:
-	if game.hunters.pool().is_empty():
+	if _journeyman_pool().is_empty():
 		return false
 	if game.boss_fight_on() or now - _last_journeyman < JOURNEYMAN_GAP or not _journeymen_alive().is_empty():
 		return false
@@ -443,7 +453,7 @@ func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
 	if game.boss_fight_on():
 		return null
 	if kind == "":
-		var kinds: Array[String] = game.hunters.pool()
+		var kinds: Array[String] = _journeyman_pool()
 		if kinds.is_empty():
 			return null
 		kind = kinds[_dice.randi() % kinds.size()]

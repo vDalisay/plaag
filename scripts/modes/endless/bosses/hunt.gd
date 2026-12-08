@@ -39,6 +39,18 @@ func dress_kind() -> String:
 	return kind
 
 
+func art_kind() -> String:
+	return str(Figure.STAND_IN.get(kind, kind))
+
+
+func pose_action() -> String:
+	return action
+
+
+func runs_during_ward() -> bool:
+	return kind == "doctor"
+
+
 func is_exposed() -> bool:
 	return weak
 
@@ -69,8 +81,8 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	if not is_beaten and raid.tick(delta):
 		if figure:
-			figure.pose(global_position, heading, age, action, 0.55, 0.0)
-		if kind == "doctor" and raid.active:
+			figure.pose(global_position, heading, age, pose_action(), 0.55, 0.0)
+		if runs_during_ward():
 			during(delta, lead_rat())
 		return
 	var lead := lead_rat()
@@ -106,7 +118,7 @@ func _physics_process(delta: float) -> void:
 			arrived.emit()
 		advance(lead)
 	if figure:
-		figure.pose(global_position, heading, age, action, 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
+		figure.pose(global_position, heading, age, pose_action(), 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
 
 
 ## The Hourglass holds him where he stands, his blow and its mark with him. A

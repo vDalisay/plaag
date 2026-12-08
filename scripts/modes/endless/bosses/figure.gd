@@ -5,14 +5,29 @@ extends Node3D
 ## once and pose() every frame; an action nobody drew is his walk.
 
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+## Stand-in art mappings for Exterminators whose woodcut figures are not yet cut.
+const STAND_IN := {
+	"fumigator": "doctor",
+	"gravedigger_captain": "executioner",
+	"bone_burner": "catcher",
+}
 ## Height over 83, which is how his hunter reckons it.
-const SCALE := {"catcher": 0.050, "doctor": 0.060, "executioner": 0.058, "piper": 0.052}
+const SCALE := {
+	"catcher": 0.050, "doctor": 0.060, "executioner": 0.058, "piper": 0.052,
+	"fumigator": 0.060, "gravedigger_captain": 0.058, "bone_burner": 0.050,
+}
 ## The two that are small of build are drawn a little larger than they were cut.
-const SIZE := {"catcher": 1.12, "doctor": 1.0, "executioner": 1.0, "piper": 1.18}
+const SIZE := {
+	"catcher": 1.12, "doctor": 1.0, "executioner": 1.0, "piper": 1.18,
+	"fumigator": 1.0, "gravedigger_captain": 1.0, "bone_burner": 1.12,
+}
 const LEAN := 0.46
 ## How far round he is ever seen. The blade is turned to the page in the cutting.
 const TURNED := 0.7
-const FAR := {"catcher": 1.5, "doctor": 1.45, "executioner": 1.0, "piper": 1.5}
+const FAR := {
+	"catcher": 1.5, "doctor": 1.45, "executioner": 1.0, "piper": 1.5,
+	"fumigator": 1.45, "gravedigger_captain": 1.0, "bone_burner": 1.5,
+}
 const OVER_HOUSE := 11.0
 const OVER_RATS := 5.2
 
@@ -40,7 +55,8 @@ var scale_by := 1.0
 ## A Journeyman wears his own drawings (*_journeyman_meshes.gd) on his master's beats.
 func setup(id: String, journeyman := false) -> void:
 	kind = id
-	drawn = id + "_journeyman" if journeyman and Foundry.KINDS.has(id + "_journeyman") else id
+	var base_id: String = str(STAND_IN.get(id, id))
+	drawn = base_id + "_journeyman" if journeyman and Foundry.KINDS.has(base_id + "_journeyman") else base_id
 	top_level = true
 	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(block)

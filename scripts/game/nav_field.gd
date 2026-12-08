@@ -76,6 +76,154 @@ func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 	_last_goal_cell = Vector2i(-9999, -9999)
 
 
+## Returns a copy of this baked obstacle grid (with fresh BFS working buffers).
+func clone() -> NavField:
+	var copy := NavField.new()
+	copy._allocate(bounds)
+	copy._solid = _solid.duplicate()
+	copy._push_x = _push_x.duplicate()
+	copy._push_z = _push_z.duplicate()
+	copy._f_solid = _f_solid.duplicate()
+	return copy
+
+
+## Stamps extra dynamic blockers (same {"xf": Transform3D, "half": Vector2} format
+## as bake()) onto the existing obstacle and flow grids.
+func apply_blockers(extra: Array[Dictionary], rat_margin := 0.28) -> void:
+	if w_cols <= 0 or f_cols <= 0 or extra.is_empty():
+		return
+	for b: Dictionary in extra:
+		var xf: Transform3D = b["xf"]
+		var inv := xf.affine_inverse()
+		var half: Vector2 = b["half"]
+		var hx := half.x + rat_margin
+		var hz := half.y + rat_margin
+		var rad := sqrt(hx * hx + hz * hz) + WALL_CELL
+		var c0 := clampi(floori((xf.origin.x - rad - bounds.position.x) / WALL_CELL), 0, w_cols - 1)
+		var c1 := clampi(ceili((xf.origin.x + rad - bounds.position.x) / WALL_CELL), 0, w_cols - 1)
+		var r0 := clampi(floori((xf.origin.z - rad - bounds.position.y) / WALL_CELL), 0, w_rows - 1)
+		var r1 := clampi(ceili((xf.origin.z + rad - bounds.position.y) / WALL_CELL), 0, w_rows - 1)
+		for r in range(r0, r1 + 1):
+			var wz := bounds.position.y + (float(r) + 0.5) * WALL_CELL
+			for c in range(c0, c1 + 1):
+				var wx := bounds.position.x + (float(c) + 0.5) * WALL_CELL
+				var l := inv * Vector3(wx, 0.0, wz)
+				if absf(l.x) <= hx and absf(l.z) <= hz:
+					var idx := r * w_cols + c
+					_solid[idx] = 1
+					var ox := hx - absf(l.x)
+					var oz := hz - absf(l.z)
+					var local_out := Vector3.ZERO
+					if ox < oz:
+						local_out.x = (1.0 if l.x >= 0.0 else -1.0) * (ox + WALL_CELL * 0.75)
+					else:
+						local_out.z = (1.0 if l.z >= 0.0 else -1.0) * (oz + WALL_CELL * 0.75)
+					var world_out := xf.basis * local_out
+					_push_x[idx] = world_out.x
+					_push_z[idx] = world_out.z
+					var fc := clampi(floori((wx - bounds.position.x) / FLOW_CELL), 0, f_cols - 1)
+					var fr := clampi(floori((wz - bounds.position.y) / FLOW_CELL), 0, f_rows - 1)
+					_f_solid[fr * f_cols + fc] = 1
+	_last_goal_cell = Vector2i(-9999, -9999)
+
+
+## True if stamping `extra` onto this field would cover `lead_xy` or seal the
+## Lead Rat inside a closed pocket with no way out.
+func would_seal_pocket(
+	lead_xy: Vector2, extra: Array[Dictionary], min_open_cells := 80, min_reach := 12.0, rat_margin := 0.28
+) -> bool:
+	if f_cols <= 0 or extra.is_empty():
+		return false
+	var test := clone()
+	test.apply_blockers(extra, rat_margin)
+	if test.is_blocked_xy(lead_xy.x, lead_xy.y):
+		return true
+	var after := test._flood_stats(lead_xy, min_open_cells + 64)
+	var open_after: int = int(after["cells"])
+	var reach_after: float = float(after["reach"])
+	if open_after >= min_open_cells and reach_after >= min_reach:
+		return false
+	var before := _flood_stats(lead_xy, min_open_cells + 64)
+	var open_before: int = int(before["cells"])
+	var reach_before: float = float(before["reach"])
+	if open_before <= 1:
+		return false
+	return open_after < mini(min_open_cells, int(float(open_before) * 0.65)) or reach_after < minf(min_reach, reach_before * 0.60)
+
+
+func _flood_stats(origin_xy: Vector2, cap_cells: int) -> Dictionary:
+	var gc := clampi(floori((origin_xy.x - bounds.position.x) / FLOW_CELL), 0, f_cols - 1)
+	var gr := clampi(floori((origin_xy.y - bounds.position.y) / FLOW_CELL), 0, f_rows - 1)
+	var start_idx := gr * f_cols + gc
+	if _f_solid[start_idx] != 0:
+		var found := -1
+		for rad in range(1, 3):
+			for dr in range(-rad, rad + 1):
+				for dc in range(-rad, rad + 1):
+					var nr := gr + dr
+					var nc := gc + dc
+					if nr >= 0 and nr < f_rows and nc >= 0 and nc < f_cols:
+						var ni := nr * f_cols + nc
+						if _f_solid[ni] == 0:
+							found = ni
+							break
+				if found >= 0:
+					break
+			if found >= 0:
+				break
+		if found < 0:
+			return {"cells": 0, "reach": 0.0}
+		start_idx = found
+	var seen := PackedByteArray()
+	seen.resize(f_cols * f_rows)
+	seen.fill(0)
+	var q := PackedInt32Array()
+	q.resize(f_cols * f_rows)
+	var head := 0
+	var tail := 0
+	seen[start_idx] = 1
+	q[tail] = start_idx
+	tail += 1
+	var max_d2 := 0.0
+	while head < tail and tail < cap_cells:
+		var cur := q[head]
+		head += 1
+		var cr := cur / f_cols
+		var cc := cur - cr * f_cols
+		var wx := bounds.position.x + (float(cc) + 0.5) * FLOW_CELL
+		var wz := bounds.position.y + (float(cr) + 0.5) * FLOW_CELL
+		var dx := wx - origin_xy.x
+		var dz := wz - origin_xy.y
+		var d2 := dx * dx + dz * dz
+		if d2 > max_d2:
+			max_d2 = d2
+		if cc > 0:
+			var ni := cur - 1
+			if seen[ni] == 0 and _f_solid[ni] == 0:
+				seen[ni] = 1
+				q[tail] = ni
+				tail += 1
+		if cc + 1 < f_cols and tail < cap_cells:
+			var ni := cur + 1
+			if seen[ni] == 0 and _f_solid[ni] == 0:
+				seen[ni] = 1
+				q[tail] = ni
+				tail += 1
+		if cr > 0 and tail < cap_cells:
+			var ni := cur - f_cols
+			if seen[ni] == 0 and _f_solid[ni] == 0:
+				seen[ni] = 1
+				q[tail] = ni
+				tail += 1
+		if cr + 1 < f_rows and tail < cap_cells:
+			var ni := cur + f_cols
+			if seen[ni] == 0 and _f_solid[ni] == 0:
+				seen[ni] = 1
+				q[tail] = ni
+				tail += 1
+	return {"cells": tail, "reach": sqrt(max_d2)}
+
+
 ## The baked wall and flow grids as plain data for the Colony sim
 ## (ColonySim.set_nav_grid), which runs its own flow-field BFS toward the Lead Rat.
 func grid() -> Dictionary:

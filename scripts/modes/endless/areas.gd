@@ -69,7 +69,7 @@ const ROAD: Array[Dictionary] = [
 		"streets": TOWN_STREETS,
 		"townsfolk": "pits",        # Corpse-bearers, Gravediggers, Flagellants, the Pit Watch (town figures stand in)
 		# Stand-ins: the Fumigator, the Gravedigger Captain and the Bone-Burner replace these when built.
-		"exterminators": ["piper", "catcher", "doctor", "executioner"],
+		"exterminators": ["fumigator", "gravedigger_captain", "bone_burner"],
 		# Stand-in: the Inquisitor replaces this when built.
 		"end_boss": "bell_end",
 		"end_boss_title": "The Bell of Saint Roch",

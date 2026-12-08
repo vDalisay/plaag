@@ -154,6 +154,8 @@ var lead: Node3D
 var heading := Vector3(1, 0, 0)
 var gather := 1.0
 var nav: NavField
+var _base_nav: NavField
+var _dynamic_blockers: Dictionary = {}
 var sim: ColonySim
 var debug_print := false
 
@@ -225,14 +227,56 @@ func setup_nav(rect: Rect2, blockers: Array[Dictionary]) -> void:
 
 
 func install_nav(field: NavField) -> void:
-	nav = field
+	_base_nav = field
+	nav = field if _dynamic_blockers.is_empty() else _build_nav_with_blockers(field)
 	_ensure_sim()
-	sim.set_nav_grid(field.grid())
-	var rect := field.bounds
+	sim.set_nav_grid(nav.grid())
+	var rect := nav.bounds
 	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
 	for mmi in swarm_batches():
 		mmi.custom_aabb = area
 		mmi.multimesh.custom_aabb = area
+
+
+## Registers dynamic obstacle blockers (e.g., Gravedigger Captain trenches)
+## overlaid on the baked NavField without touching static chunk geometry.
+func set_dynamic_blockers(owner_id: int, blockers: Array[Dictionary]) -> void:
+	if blockers.is_empty():
+		clear_dynamic_blockers(owner_id)
+		return
+	var copy: Array[Dictionary] = []
+	for b: Dictionary in blockers:
+		copy.append(b)
+	_dynamic_blockers[owner_id] = copy
+	_refresh_dynamic_nav()
+
+
+func clear_dynamic_blockers(owner_id: int) -> void:
+	if not _dynamic_blockers.has(owner_id):
+		return
+	_dynamic_blockers.erase(owner_id)
+	_refresh_dynamic_nav()
+
+
+func _build_nav_with_blockers(base: NavField) -> NavField:
+	var combined := base.clone()
+	var all: Array[Dictionary] = []
+	for raw_list: Variant in _dynamic_blockers.values():
+		if raw_list is Array:
+			for b: Variant in raw_list as Array:
+				if b is Dictionary:
+					all.append(b as Dictionary)
+	if not all.is_empty():
+		combined.apply_blockers(all)
+	return combined
+
+
+func _refresh_dynamic_nav() -> void:
+	if _base_nav == null:
+		return
+	nav = _base_nav if _dynamic_blockers.is_empty() else _build_nav_with_blockers(_base_nav)
+	if sim != null:
+		sim.set_nav_grid(nav.grid())
 
 
 # ---------------------------------------------------------------------- the sim
