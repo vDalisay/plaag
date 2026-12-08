@@ -102,7 +102,8 @@ func _hedge(from: Vector3) -> void:
 		if str(h["kind"]) != "hedge":
 			continue
 		var mid: Vector3 = (h["a"] + h["b"]) * 0.5
-		if (h["b"] - h["a"]).length() < 6.0:
+		var run: Vector3 = h["b"] - h["a"]
+		if run.length() < 6.0 or absf(run.z) > absf(run.x):
 			continue
 		var d := from.distance_squared_to(mid)
 		if d < best_d:
@@ -138,6 +139,8 @@ func _gate(from: Vector3) -> void:
 	var gate := {}
 	var best_d := INF
 	for g: Dictionary in game.field_gates():
+		if not bool(g.get("gate", false)):
+			continue
 		var d := from.distance_squared_to(g["at"])
 		if d < best_d:
 			best_d = d
@@ -174,7 +177,7 @@ func _green(from: Vector3) -> void:
 	var c: Vector2i = cell
 	var middle := Vector3(c.x * SIZE + SIZE * 0.5, 0.0, c.y * SIZE + SIZE * 0.5)
 	_path = PackedVector3Array()
-	await _go(_open_near(middle), 2)
+	await _go(middle)
 	_notes.append("green=%s" % [c])
 	await _shot("green23", middle, 23.5)
 	await _shot("green34", middle, 34.0)
@@ -195,7 +198,7 @@ func _tour(from: Vector3) -> void:
 		var facing := 1.0 if posmod(cell.y, 2) == 0 else -1.0
 		var origin := Vector3(cell.x * SIZE, 0.0, cell.y * SIZE)
 		_path = PackedVector3Array()
-		await _go(_open_near(origin + Vector3(0.0, 0.0, 2.0 * facing)))
+		await _go(origin + Vector3(0.0, 0.0, 2.0 * facing))
 		await _shot("street_%s" % street, origin, 23.5)
 	_notes.append("tour=%s" % ",".join(seen))
 
@@ -380,7 +383,10 @@ func _go(stand: Vector3, rings := 1) -> void:
 	var missing := need.filter(func(c: Vector2i) -> bool: return not game.chunks.has(c))
 	if not missing.is_empty():
 		_notes.append("unbuilt=%s" % [missing])
-	await _wait(0.8)
+	# The way only knows a street once it stands: find the open ground again.
+	await _wait(0.3)
+	_put_lead(_open_near(stand))
+	await _wait(0.5)
 
 
 func _aim(at: Vector3, view: float) -> void:

@@ -51,6 +51,10 @@ static func exercise(flow: Node, town: Node) -> void:
 	if str(town.get("area_id")) == "pits":
 		await _check_pits_streets(flow, town)
 		return
+	# The Countryside begun alone (--area=countryside): its fields, hedges, gates and green.
+	if str(town.get("area_id")) == "countryside":
+		await _check_field_streets(flow, town)
+		return
 
 	# 2. Only an Area's own Exterminators walk in (Town, Pits, Countryside & Abbey checked here; Harbour checked after Walk on).
 	flow.check(str(town.get("area_id")) == "town", "Areas: fresh run begins in the town (%s)" % str(town.get("area_id")))
@@ -362,6 +366,230 @@ static func _check_pits_streets(flow: Node, pits: Node) -> void:
 	print("PITS_BELL square=(%.1f, %.1f) ring=(%.1f, %.1f) r=%.1f ring_pit=%.1f penitents=%d/%d in_pits=%d" % [
 		square.x, square.z, ring_at.x, ring_at.z, ring_r, float(ring_edge.get("distance", -1.0)), ring.size(),
 		BellSealed.RING_PENITENTS, in_pits])
+
+
+## The Countryside's own streets (--area=countryside): every street stands on
+## the Countryside's kinds; the round's hooks know its fields, hedges, road and
+## green; a hedge, wall or hurdle shuts the Colony's field and walls off the Lead
+## Rat, a gate or gap through one is open both ways; no open ground in any street
+## is cut off from the Lead Rat (each street is crossable, water by its ford and
+## bridge); a Square ahead of the green opens on it, and the Bell lands there and
+## seals on open ground.
+static func _check_field_streets(flow: Node, fields: Node) -> void:
+	const KINDS := ["stubble", "pasture", "ploughed", "orchard"]
+	var lead: Node3D = fields._rat
+	lead.god_mode = true
+	fields.next_hand = INF
+	fields.rites.paused = true
+	fields._spawner._next_hunt = INF
+	await _settle_streets(flow, fields)
+	var kinds: Array[String] = []
+	var strays: Array[String] = []
+	for street: Variant in fields.chunks.values():
+		var kind: String = str(street.get("kind"))
+		kinds.append(kind)
+		if not Areas.COUNTRYSIDE_STREETS.has(kind) and kind != "green" and kind != "field_rite":
+			strays.append(kind)
+	flow.check(bool(fields.get("field_ground")) and not kinds.is_empty() and strays.is_empty(),
+		"Field streets: the Countryside stands on its own streets (%d streets, strays=%s)" % [kinds.size(), str(strays)])
+
+	# The hooks.
+	var list: Array[Dictionary] = fields.fields()
+	var lines: Array[Dictionary] = fields.hedges()
+	var road: PackedVector3Array = fields.road_points()
+	var green: Variant = fields.green_cell(lead.global_position)
+	var odd := 0
+	for f: Dictionary in list:
+		if not KINDS.has(str(f.get("kind"))) or not (f.get("rect") is Rect2) or not (f.get("cell") is Vector2i):
+			odd += 1
+	for h: Dictionary in lines:
+		if not ["hedge", "wall", "hurdle"].has(str(h.get("kind"))) or not (h.get("a") is Vector3) or not (h.get("b") is Vector3):
+			odd += 1
+	var green_ok: bool = green is Vector2i and str(fields.street_kind_at(green)) == "green"
+	flow.check(list.size() >= 4 and lines.size() >= 10 and road.size() >= 5 and green_ok and odd == 0,
+		"Field streets: the hooks know the fields, hedges, road and green (fields=%d hedges=%d road=%d green=%s odd=%d)" % [
+			list.size(), lines.size(), road.size(), str(green), odd])
+
+	# Hedges, walls and hurdles shut the field and wall off the Lead Rat.
+	var nav: NavField = fields._colony.nav
+	var space: PhysicsDirectSpaceState3D = fields.get_viewport().find_world_3d().direct_space_state
+	var probe := PhysicsPointQueryParameters3D.new()
+	var inner := nav.bounds.grow(-2.0)
+	var points := 0
+	var shut := 0
+	var walled := 0
+	var by_kind := {"hedge": 0, "wall": 0, "hurdle": 0}
+	for h: Dictionary in lines:
+		var a: Vector3 = h["a"]
+		var b: Vector3 = h["b"]
+		if not inner.has_point(Vector2(a.x, a.z)) or not inner.has_point(Vector2(b.x, b.z)) or a.distance_to(b) < 1.0:
+			continue
+		by_kind[str(h["kind"])] += 1
+		for t: float in [0.3, 0.5, 0.7]:
+			var p := a.lerp(b, t)
+			points += 1
+			if nav.is_blocked_xy(p.x, p.z):
+				shut += 1
+			probe.position = Vector3(p.x, 0.5, p.z)
+			if not space.intersect_point(probe, 1).is_empty():
+				walled += 1
+	flow.check(points >= 30 and shut == points,
+		"Field streets: a hedge, wall or hurdle shuts the Colony's field (%d of %d points; hedges=%d walls=%d hurdles=%d)" % [
+			shut, points, by_kind["hedge"], by_kind["wall"], by_kind["hurdle"]])
+	flow.check(points > 0 and walled == points,
+		"Field streets: a hedge, wall or hurdle walls off the Lead Rat and the townsfolk (%d of %d points)" % [walled, points])
+
+	# The ways through: open in the field and to the Lead Rat, both ways across.
+	var ways := 0
+	var ways_open := 0
+	var hung := 0
+	var stuck: Array[String] = []
+	for g: Dictionary in fields.field_gates():
+		var at: Vector3 = g["at"]
+		var across: Vector3 = g["across"]
+		if not inner.has_point(Vector2(at.x, at.z)):
+			continue
+		ways += 1
+		if bool(g.get("gate", false)):
+			hung += 1
+		var a := at - across * 2.0
+		var b := at + across * 2.0
+		probe.position = Vector3(at.x, 0.5, at.z)
+		if not nav.is_blocked_xy(at.x, at.z) and nav.clear_line_xy(Vector2(a.x, a.z), Vector2(b.x, b.z)) and space.intersect_point(probe, 1).is_empty():
+			ways_open += 1
+		elif stuck.size() < 4:
+			stuck.append("(%.1f,%.1f)" % [at.x, at.z])
+	flow.check(ways >= 6 and hung >= 2 and ways_open == ways,
+		"Field streets: every gate and gap through a hedge is open both ways (%d of %d open, %d gates hung, shut at %s)" % [
+			ways_open, ways, hung, ",".join(stuck)])
+
+	# Every street crossable: the Lead Rat set down in each street round the
+	# start in turn, no open ground in it is cut off from it.
+	var start := lead.global_position
+	var start_cell: Vector2i = fields.coordinate_at(start)
+	var whole := 0
+	var open_n := 0
+	var reached := 0
+	var pockets: Array[String] = []
+	var crossed: Array[String] = []
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			var cell := start_cell + Vector2i(dx, dz)
+			var r := Rect2(Vector2(cell * 28) - Vector2(14.0, 14.0), Vector2(28.0, 28.0))
+			lead.global_position = Vector3(cell.x * 28, lead.global_position.y, cell.y * 28)
+			lead.velocity = Vector3.ZERO
+			for _f in 20:
+				_clear_interrupts(fields)
+				await flow.get_tree().physics_frame
+			await _settle_streets(flow, fields)
+			nav = fields._colony.nav
+			var from := nav.resolve_xy(Vector2(cell * 28))
+			lead.global_position = Vector3(from.x, lead.global_position.y, from.y)
+			if not nav.bounds.grow(-0.5).encloses(r):
+				continue
+			whole += 1
+			crossed.append(str(fields.street_kind_at(cell)))
+			var reach := nav.clone()
+			reach.update_flow(from)
+			for i in 18:
+				for j in 18:
+					var p := r.position + Vector2(0.8 + i * 1.54, 0.8 + j * 1.54)
+					var c := floori((p.x - reach.bounds.position.x) / NavField.FLOW_CELL)
+					var row := floori((p.y - reach.bounds.position.y) / NavField.FLOW_CELL)
+					var idx := row * reach.f_cols + c
+					if nav.is_blocked_xy(p.x, p.y) or reach._f_solid[idx] != 0:
+						continue
+					open_n += 1
+					if reach._dist[idx] >= 0:
+						reached += 1
+					elif pockets.size() < 6:
+						pockets.append("%s@(%.1f,%.1f)" % [str(fields.street_kind_at(cell)), p.x, p.y])
+	flow.check(whole >= 20 and open_n > 0 and reached == open_n,
+		"Field streets: every street is crossable, no open ground cut off (%d of %d points in %d streets: %s; cut off: %s)" % [
+			reached, open_n, whole, ",".join(crossed), ",".join(pockets)])
+	print("FIELD_STREETS streets=%d fields=%d hedges=%d road=%d green=%s points=%d shut=%d walled=%d ways=%d/%d hung=%d reached=%d/%d whole=%d field=%s crossed=%s" % [
+		kinds.size(), list.size(), lines.size(), road.size(), str(green), points, shut, walled, ways_open, ways, hung, reached, open_n, whole,
+		str(nav.bounds.size), ",".join(crossed)])
+
+	# The Square: the Lead Rat on the green's row, heading for it, finds the green.
+	if not (green is Vector2i):
+		return
+	var g_cell: Vector2i = green
+	var middle := Vector3(g_cell.x * 28 + 14, 0.0, g_cell.y * 28 + 14)
+	var stand := nav.resolve_xy(Vector2(middle.x - 32.0, middle.z))
+	lead.global_position = Vector3(stand.x, lead.global_position.y, stand.y)
+	lead.velocity = Vector3.ZERO
+	for _f in 30:
+		_clear_interrupts(fields)
+		await flow.get_tree().physics_frame
+	await _settle_streets(flow, fields)
+	stand = fields._colony.nav.resolve_xy(Vector2(middle.x - 32.0, middle.z))
+	lead.global_position = Vector3(stand.x, lead.global_position.y, stand.y)
+	fields._colony.set("heading", Vector3.RIGHT)
+	var sq: Vector3 = fields.squares.take(fields)
+	# The Lead Rat set down at it so its four streets stand in the field.
+	lead.global_position = Vector3(sq.x, lead.global_position.y, sq.z)
+	lead.velocity = Vector3.ZERO
+	for _f in 30:
+		_clear_interrupts(fields)
+		await flow.get_tree().physics_frame
+	await _settle_streets(flow, fields)
+	nav = fields._colony.nav
+	var sq_top := Vector2i(roundi((sq.x - 14.0) / 28.0), roundi((sq.z - 14.0) / 28.0))
+	var sq_blocked: bool = nav.is_blocked_xy(sq.x, sq.z)
+	var hedge_near := 0
+	for h: Dictionary in fields.hedges():
+		var a: Vector3 = h["a"]
+		var b: Vector3 = h["b"]
+		var q := Geometry2D.get_closest_point_to_segment(Vector2(sq.x, sq.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if q.distance_to(Vector2(sq.x, sq.z)) < 8.0:
+			hedge_near += 1
+	flow.check(sq.is_finite() and str(fields.street_kind_at(sq_top)) == "green" and not sq_blocked and hedge_near == 0,
+		"Field streets: a Square ahead of the green opens on the green (at %.1f, %.1f; street %s; blocked=%s; hedges within 8 m=%d)" % [
+			sq.x, sq.z, str(fields.street_kind_at(sq_top)), str(sq_blocked), hedge_near])
+
+	# The Countryside's end boss: the Bell lands on its Square and seals on open
+	# ground, the Lead Rat back on the green's row heading for it.
+	lead.global_position = Vector3(stand.x, lead.global_position.y, stand.y)
+	lead.velocity = Vector3.ZERO
+	for _f in 30:
+		_clear_interrupts(fields)
+		await flow.get_tree().physics_frame
+	await _settle_streets(flow, fields)
+	fields._colony.set("heading", Vector3.RIGHT)
+	await _bring_end_boss(flow, fields, "bell_end")
+	var bell: Node3D = fields.church.active.get("bell_end") as Node3D
+	flow.check(bell != null and not fields.church.active.has("archangel"),
+		"Field streets: the Countryside's end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(fields.church.active.keys()))
+	if bell == null:
+		return
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+		_clear_interrupts(fields)
+		await flow.get_tree().physics_frame
+	if not is_instance_valid(bell):
+		flow.check(false, "Field streets: the Bell's seal finds its Square (the Bell is gone)")
+		return
+	nav = fields._colony.nav
+	var ring_at: Vector3 = bell.get("ring_at")
+	var ring_r: float = float(bell.get("ring_r"))
+	var ring: Array = bell.get("ring_kit") as Array
+	var square: Vector3 = bell.get("square")
+	var in_hedge := 0
+	for link: Variant in ring:
+		var at: Vector3 = (link as Array)[0]
+		if nav.bounds.has_point(Vector2(at.x, at.z)) and nav.is_blocked_xy(at.x, at.z):
+			in_hedge += 1
+	var bell_top := Vector2i(roundi((square.x - 14.0) / 28.0), roundi((square.z - 14.0) / 28.0))
+	flow.check(bool(bell.get("sealed")) and not nav.is_blocked_xy(ring_at.x, ring_at.z) and str(fields.street_kind_at(bell_top)) == "green",
+		"Field streets: the Bell's seal closes on the green (square %.1f, %.1f on %s; ring at %.1f, %.1f)" % [
+			square.x, square.z, str(fields.street_kind_at(bell_top)), ring_at.x, ring_at.z])
+	flow.check(ring.size() * 3 >= BellSealed.RING_PENITENTS and in_hedge == 0,
+		"Field streets: the Bell's penitents chain its ring on open ground (%d of %d stand, %d in a hedge, r=%.1f)" % [
+			ring.size(), BellSealed.RING_PENITENTS, in_hedge, ring_r])
+	print("FIELD_BELL square=(%.1f, %.1f) street=%s ring=(%.1f, %.1f) r=%.1f penitents=%d/%d in_hedge=%d" % [
+		square.x, square.z, str(fields.street_kind_at(bell_top)), ring_at.x, ring_at.z, ring_r, ring.size(),
+		BellSealed.RING_PENITENTS, in_hedge])
 
 
 ## The Gravedigger Captain beside a pit, the Lead Rat on the nearest plank: a

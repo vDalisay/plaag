@@ -392,15 +392,15 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.tracks = [[Vector2(6.0, 9.6), Vector2(-5.2, -7.2), 2.2]]
 			d.trees = [["tree_b", -11.2, FRONT_Z, 1.2], ["tree_b", 10.0, BACK_Z, 1.25]]
 		"ploughed":
-			# Ploughland half turned: the black earth from the headland back to
-			# where the plough was left in its last furrow, the stubble beyond.
+			# Ploughland nearly turned: furrow on furrow from the road back to
+			# the plough, left standing in its last furrow, the stubble beyond.
 			d.houses = [["cottage", 8.4, -9.6, 0.0]]
 			d.front = [["hedge", -14.0, -9.2], ["hedge", -4.8, 14.0, true]]
 			d.back = [["hedge", -14.0, -5.2], ["hedge", -0.8, 14.0]]
 			d.side = [["hedge", -14.0, -0.2], ["hedge", 4.2, 9.9]]
 			d.gates = [["front", -7.0], ["back", -3.0], ["side", 2.0]]
 			d.fields = [["ploughed", Rect2(-12.0, -4.2, 23.0, 11.4)], ["stubble", Rect2(-13.6, -12.3, 18.0, 7.6)]]
-			d.plough = [[Rect2(-12.0, -4.2, 23.0, 11.4), -1]]
+			d.plough = [[Rect2(-12.0, -4.2, 23.0, 11.4), -1, -2.2]]
 			d.stubble = [Rect2(-13.6, -12.0, 18.0, 7.2)]
 			d.ploughs = [[-2.6, -4.0, 0.0]]
 			d.scarecrows = [Vector2(-7.4, 2.6)]
@@ -438,7 +438,8 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.ricks = [[8.6, -3.2, 0.0, Vector2(4.0, 2.6)]]
 			d.carts = [[-7.6, -2.6, 0.42, false]]
 			d.sacks = [[2.6, -6.4, 3]]
-			d.pens = [[-12.6, -9.0, 2.4, false], [-12.6, -9.0, 5.8, false], [2.4, 5.8, -9.0, true], [2.4, 5.8, -12.6, true]]
+			# The sty, its hurdle gate on the yard side left open.
+			d.pens = [[-12.6, -11.0, 2.4, false], [-12.6, -9.0, 5.8, false], [2.4, 5.8, -9.0, true], [2.4, 5.8, -12.6, true]]
 			d.sheep = [[5.2, 4.4, 0.6, true], [8.6, 6.4, -2.0, true], [10.6, 3.6, 1.4, false]]
 			d.kit = [["pig", -11.0, 4.0, 30.0, 1.15, false], ["pig", -10.0, 3.2, -120.0, 1.15, false], ["trough", -10.6, 6.8, 0.0, 1.0, true],
 					["dovecote", 11.6, -5.6, 0.0, 1.0, true], ["hen", -5.6, -2.0, 40.0, 1.0, false], ["hen", -4.4, -1.2, 200.0, 1.0, false],
@@ -462,30 +463,41 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.tussocks = [[Rect2(-13.6, -9.0, 26.0, 18.0), 16]]
 			d.tracks = [[Vector2(-3.0, 9.6), Vector2(-3.0, -7.0), 1.6]]
 		"mill":
-			# The mill: its pond held at the back, the race down past the wheel
-			# on the mill's gable, the footbridge and the ford, the tail pool.
-			d.houses = [["gabled_house_1", 9.2, -2.6, 0.0]]
+			# The mill: its pond held at the end of the street, the race along
+			# the mill's long wall to the tail pool, the wheel standing in it
+			# with its face to the eye, the footbridge and the ford across.
+			# Laid out for the eye on +z and turned over for the other rows.
+			var m := cam
+			d.houses = [["gabled_house_1", 8.4, -5.4 * m, 180.0 if m > 0.0 else 0.0]]
 			d.front = [["hedge", -14.0, -1.6], ["hedge", 2.8, 14.0]]
 			d.back = [["hedge", -14.0, -12.8], ["hedge", -8.4, 14.0]]
-			d.side = [["hedge", -14.0, 2.4], ["hedge", 6.8, 9.9]]
+			d.side = [["hedge", -14.0, 2.4], ["hedge", 6.8, 9.9]] if m > 0.0 else [["hedge", -14.0, -6.8], ["hedge", -2.4, 9.9]]
 			d.gates = [["front", 0.6], ["back", -10.6]]
-			d.fields = [["pasture", Rect2(-13.6, -7.4, 17.8, 16.6)]]
-			d.ponds = [PackedVector2Array([Vector2(-8.4, -9.4), Vector2(-7.2, -11.6), Vector2(-4.0, -12.3), Vector2(0.4, -12.2), Vector2(4.2, -12.0),
-					Vector2(6.0, -10.8), Vector2(6.1, -8.6), Vector2(5.8, -7.6), Vector2(4.4, -7.6), Vector2(1.6, -8.0), Vector2(-2.4, -7.7),
-					Vector2(-6.0, -8.0)]),
-					PackedVector2Array([Vector2(2.6, 6.4), Vector2(3.4, 5.4), Vector2(4.4, 5.4), Vector2(5.8, 5.4), Vector2(7.6, 5.7), Vector2(8.3, 6.9),
-					Vector2(7.6, 8.3), Vector2(5.6, 8.7), Vector2(3.6, 8.4)])]
-			d.races = [[5.1, -7.8, 5.6, 1.4]]
-			d.bridges = [[3.9, 6.3, -6.0]]
-			d.fords = [[4.3, 5.9, 2.6]]
-			d.wheel = [Vector3(5.1, 1.1, -2.6), 1.55, 6.2]
-			d.water = [Rect2(-8.2, -12.1, 14.0, 4.2), Rect2(4.45, -7.9, 1.3, 0.8), Rect2(4.45, -4.9, 1.3, 6.3), Rect2(4.45, 3.8, 1.3, 1.6),
-					Rect2(2.8, 5.5, 5.2, 2.9)]
-			d.sacks = [[10.8, 0.8, 3]]
-			d.millstone = Vector2(7.4, 1.0)
-			d.tracks = [[Vector2(0.6, 9.6), Vector2(3.6, 2.6), 2.0], [Vector2(6.2, 2.6), Vector2(8.6, 0.4), 2.0]]
-			d.trees = [["tree_a", -10.4, -6.2, 1.1], ["tree_b", -6.0, FRONT_Z, 1.2]]
-			d.tussocks = [[Rect2(-13.6, -6.6, 16.0, 14.4), 8]]
+			d.fields = [["pasture", _mz(Rect2(-13.6, 1.0, 26.8, 8.4), m)]]
+			var pond := PackedVector2Array()
+			for q: Vector2 in [Vector2(-12.4, -5.2), Vector2(-11.0, -6.6), Vector2(-8.4, -6.9), Vector2(-5.8, -6.3), Vector2(-4.4, -4.8),
+					Vector2(-3.9, -3.0), Vector2(-4.0, -1.6), Vector2(-4.6, -0.2), Vector2(-6.4, 0.7), Vector2(-9.2, 0.9), Vector2(-11.6, 0.2),
+					Vector2(-12.7, -1.6), Vector2(-12.8, -3.6)]:
+				pond.append(Vector2(q.x, q.y * m))
+			var tail := PackedVector2Array()
+			for q: Vector2 in [Vector2(10.6, -3.4), Vector2(11.4, -4.1), Vector2(12.6, -4.0), Vector2(13.1, -3.0), Vector2(13.0, -1.4),
+					Vector2(12.2, -0.7), Vector2(11.0, -0.9), Vector2(10.6, -1.6)]:
+				tail.append(Vector2(q.x, q.y * m))
+			d.ponds = [pond, tail]
+			d.races = [[Vector2(-4.6, -2.4 * m), Vector2(11.0, -2.4 * m), 1.4]]
+			d.bridges = [[Vector2(-1.6, -3.45 * m), Vector2(-1.6, -1.35 * m)]]
+			d.fords = [[Vector2(2.6, -3.35 * m), Vector2(2.6, -1.45 * m)]]
+			d.wheel = [Vector3(7.6, 1.0, -2.4 * m), 1.4, Vector3(0.0, 0.0, 1.0), -1.0 * m]
+			d.water = [_mz(Rect2(-12.6, -6.6, 8.4, 7.2), m), _mz(Rect2(-4.2, -3.1, 1.7, 1.4), m), _mz(Rect2(-0.7, -3.1, 2.4, 1.4), m),
+					_mz(Rect2(3.5, -3.1, 7.3, 1.4), m), _mz(Rect2(10.8, -4.0, 2.3, 3.2), m)]
+			d.sacks = [[12.3, -6.4 * m, 3]]
+			d.millstone = Vector2(4.3, -6.6 * m)
+			if m > 0.0:
+				d.tracks = [[Vector2(0.6, 9.6), Vector2(2.6, -1.2), 2.0], [Vector2(2.6, -3.5), Vector2(4.8, -6.0), 1.6]]
+			else:
+				d.tracks = [[Vector2(0.6, 9.6), Vector2(2.6, 3.6), 2.0], [Vector2(2.6, 1.2), Vector2(0.0, -6.0), 1.6]]
+			d.trees = [["tree_a", -10.4, -9.8 * m, 1.1], ["tree_b", -6.0, FRONT_Z, 1.2]]
+			d.tussocks = [[_mz(Rect2(-13.6, 1.4, 26.0, 7.6), m), 8]]
 		"shrine":
 			# The wayside shrine: the calvary inside the wall by the road, the
 			# plague dead buried by it, the votive niche, the yew.
@@ -510,7 +522,7 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.back = [["hedge", -14.0, -2.2], ["hedge", 2.2, 14.0]]
 			d.side = [["hedge", -14.0, -11.8], ["hedge", -7.4, 9.9]]
 			d.gates = [["back", 0.0], ["side", -9.6]]
-			d.inner = [[Vector2(-3.6, FRONT_Z), Vector2(-3.6, -6.6), true, false], [Vector2(3.6, FRONT_Z), Vector2(3.6, -6.6), true, false]]
+			d.inner = [[Vector2(-3.6, FRONT_Z), Vector2(-3.6, -6.6), false, false], [Vector2(3.6, FRONT_Z), Vector2(3.6, -6.6), false, false]]
 			d.fields = [["stubble", Rect2(-13.6, -6.6, 9.2, 15.8)], ["ploughed", Rect2(4.8, -5.6, 7.0, 12.8)], ["pasture", Rect2(-13.6, -12.3, 26.0, 5.4)]]
 			d.stubble = [Rect2(-13.6, -6.2, 9.0, 15.0)]
 			d.plough = [[Rect2(5.0, -5.4, 6.8, 12.6), 0]]
@@ -535,8 +547,8 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 				d.houses.append([h[0], float(h[1]) * u, 8.7, 180.0])
 			d.front = [["hedge", -14.0, -11.0], ["hedge", 11.0, 14.0]]
 			if variant < 0:
-				d.side = [["hedge", -14.0, -5.2], ["hedge", -0.8, 9.9]]
-				d.gates = [["side", -3.0]]
+				d.side = [["hedge", -14.0, -8.4], ["hedge", -4.0, 9.9]]
+				d.gates = [["side", -6.2]]
 			d.trees = [["tree_b", -10.2 * u, -8.6, 1.6]]
 			d.kit = [["well", -9.0 * u, 2.2, 0.0, 1.5, true], ["stocks", -11.4 * u, -2.6, 90.0, 1.25, true]]
 			d.calvary = [Vector2(-11.2 * u, 5.4)]
@@ -554,6 +566,11 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.tussocks = [[Rect2(4.0, -6.0, 8.0, 14.0), 5]]
 			d.tracks = [[Vector2(-4.4, 9.6), Vector2(-4.4, -2.0), 1.6]]
 	return d
+
+
+## `r` turned over in z when `m` is -1.
+static func _mz(r: Rect2, m: float) -> Rect2:
+	return r if m > 0.0 else Rect2(r.position.x, -r.end.y, r.size.x, r.size.y)
 
 
 ## The street's land cut once per kind, side and variant: the ground's marks
@@ -611,8 +628,8 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 	for h: Array in d.inner:
 		var a: Vector2 = h[0]
 		var b: Vector2 = h[1]
-		Kit.hedge(land, a, b, cam, rng, h[2], h[3], 2.45, 1.45, false, 0.45)
-		solid.append([(a + b) * 0.5, Vector2(a.distance_to(b), 1.7), PI * 0.5 if absf(a.x - b.x) < 0.01 else 0.0, 2.6])
+		Kit.hedge(land, a, b, cam, rng, h[2], h[3], 2.05, 1.4, false, 0.3)
+		solid.append([(a + b) * 0.5, Vector2(a.distance_to(b), 1.6), PI * 0.5 if absf(a.x - b.x) < 0.01 else 0.0, 2.3])
 		lines.append([a, b, "hedge"])
 	# The ways through: every gap in a boundary, a gate hung in some.
 	for where: String in ["front", "back", "side"]:
@@ -644,7 +661,7 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 	for r: Rect2 in d.stubble:
 		Kit.stubble(kept, r, cam, rng)
 	for p: Array in d.plough:
-		Kit.ploughland(kept, p[0], p[1], cam, rng)
+		Kit.ploughland(kept, p[0], p[1], cam, rng, p[2] if p.size() > 2 else INF)
 	for c: Array in d.corn:
 		var r: Rect2 = c[0]
 		Kit.standing_corn(land, r, c[1], cam, rng)
@@ -656,19 +673,19 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 	# The road's half: the rut, a puddle in it, the verge's edge broken.
 	_road(kept, cam, rng)
 	for r: Array in d.ruts:
-		Kit.dashes(kept, r[0], r[1], 0.16, 0.7, 0.6, 2.0, BLACK, Vector3.ZERO, rng, 0.05)
+		Kit.rut(kept, r[0], r[1], rng)
 	# Water.
 	var water: Array[Rect2] = []
 	for p: PackedVector2Array in d.ponds:
 		Kit.water(kept, p, cam, rng, 3, 2)
 	for r: Array in d.races:
-		Kit.race(kept, r[0], r[1], r[2], r[3], cam, rng)
+		Kit.race(kept, r[0], r[1], r[2], cam, rng)
 	for b: Array in d.bridges:
-		Kit.footbridge(kept, b[0], b[1], b[2], cam, rng)
+		Kit.footbridge(kept, b[0], b[1], cam, rng)
 	for f: Array in d.fords:
-		Kit.ford(kept, f[0], f[1], f[2], cam, rng)
+		Kit.ford(kept, f[0], f[1], cam, rng)
 	if not d.wheel.is_empty():
-		Kit.waterwheel(land, d.wheel[0], d.wheel[1], d.wheel[2], cam, rng)
+		Kit.waterwheel(land, d.wheel[0], d.wheel[1], d.wheel[2], d.wheel[3], cam, rng)
 	for r: Rect2 in d.water:
 		water.append(r)
 	# What stands in the fields.
@@ -706,7 +723,7 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 		PK.grave(land, Vector2(g[0], g[1]), g[2], g[3], cam, rng)
 	for c: Vector2 in d.calvary:
 		Kit.calvary(land, c, cam, rng)
-		solid.append([c, Vector2(1.7, 1.7), 0.0, 1.0])
+		solid.append([c, Vector2(1.9, 1.9), 0.0, 1.0])
 	if d.millstone != Vector2.INF:
 		Kit.millstone(land, d.millstone, cam)
 	if d.milestone != Vector2.INF:
@@ -729,14 +746,26 @@ const BLACK := HK.BLACK
 ## The street's half of the road: its rut broken in lengths along the road's
 ## line, a puddle or two lying in it, the verge's edge cut here and there.
 static func _road(cut: HK.Cut, cam: float, rng: RandomNumberGenerator) -> void:
-	var s := -14.0 + rng.randf_range(0.0, 0.5)
-	while s < 13.8:
-		var e := minf(s + rng.randf_range(0.8, 2.6), 14.0)
-		if rng.randf() < 0.8:
-			var j0 := rng.randf_range(-0.06, 0.06)
-			var j1 := rng.randf_range(-0.06, 0.06)
-			Kit.sliver(cut, Vector2(s, road_z(s, cam) - RUT + j0), Vector2(e, road_z(e, cam) - RUT + j1), rng.randf_range(0.15, 0.21), 0.012, BLACK, Vector3.ZERO, 0.18, 4)
-		s = e + rng.randf_range(0.25, 1.1)
+	# The rut in long runs worn by the wheels, broken where the road's stones
+	# come up; square at the street's ends, where the next street's runs on.
+	var s := -14.0
+	var zs := road_z(s, cam) - RUT
+	var w := rng.randf_range(0.17, 0.21)
+	var open := false
+	while s < 13.99:
+		var e := minf(s + rng.randf_range(1.2, 2.2), 14.0)
+		if 14.0 - e < 0.8:
+			e = 14.0
+		var ze := road_z(e, cam) - RUT + (0.0 if e >= 14.0 else rng.randf_range(-0.05, 0.05))
+		var breaks := e < 13.0 and rng.randf() < 0.2
+		Kit.strip(cut, Vector2(s, zs), Vector2(e, ze), w, 0.012, BLACK, 0.35 if open else 0.0, 0.35 if breaks else 0.0)
+		open = breaks
+		s = e
+		zs = ze
+		if breaks:
+			s += rng.randf_range(0.3, 1.0)
+			zs = road_z(s, cam) - RUT + rng.randf_range(-0.05, 0.05)
+			w = rng.randf_range(0.17, 0.21)
 	for k in rng.randi_range(1, 2):
 		var x := rng.randf_range(-11.0, 11.0)
 		Kit.puddle(cut, Vector2(x, road_z(x, cam) - RUT + 0.1), Vector2(rng.randf_range(1.0, 1.6), rng.randf_range(0.5, 0.7)), cam, rng)

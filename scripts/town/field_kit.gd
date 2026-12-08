@@ -73,6 +73,47 @@ static func sliver(cut: HK.Cut, a: Vector2, b: Vector2, w: float, y: float, colo
 		prev_r = r
 
 
+## A band lying flat from a to b, `w` across, full width along its length; an
+## end given a length (`end_a`, `end_b`) closes to a point over it, an end of 0
+## stays square to meet the next band.
+static func strip(cut: HK.Cut, a: Vector2, b: Vector2, w: float, y: float, colour: Color, end_a: float, end_b: float) -> void:
+	var along := b - a
+	var length := along.length()
+	if length < 0.05:
+		return
+	var t := along / length
+	var side := Vector2(-t.y, t.x) * w * 0.5
+	var p0 := a + t * minf(end_a, length * 0.4)
+	var p1 := b - t * minf(end_b, length * 0.4)
+	if end_a > 0.0:
+		cut.tri(_v3(a, y), _v3(p0 - side, y), _v3(p0 + side, y), Vector3.UP, colour)
+	cut.quad(_v3(p0 + side, y), _v3(p1 + side, y), _v3(p1 - side, y), _v3(p0 - side, y), Vector3.UP, colour)
+	if end_b > 0.0:
+		cut.tri(_v3(b, y), _v3(p1 + side, y), _v3(p1 - side, y), Vector3.UP, colour)
+
+
+## A wheel rut from a to b: long black runs, broken now and then, each run
+## pointed where it breaks off.
+static func rut(cut: HK.Cut, a: Vector2, b: Vector2, rng: RandomNumberGenerator) -> void:
+	var length := a.distance_to(b)
+	var t := (b - a) / length
+	var p := Vector2(-t.y, t.x)
+	var s := rng.randf_range(0.0, 0.4)
+	var o := 0.0
+	var open := true
+	var w := rng.randf_range(0.16, 0.2)
+	while s < length - 0.6:
+		var e := minf(s + rng.randf_range(1.2, 2.2), length)
+		var oe := rng.randf_range(-0.05, 0.05)
+		var breaks := e >= length - 0.6 or rng.randf() < 0.25
+		strip(cut, a + t * s + p * o, a + t * e + p * oe, w, 0.012, BLACK, 0.35 if open else 0.0, 0.35 if breaks else 0.0)
+		open = breaks
+		s = e + (rng.randf_range(0.3, 1.0) if breaks else 0.0)
+		o = oe
+		if breaks:
+			w = rng.randf_range(0.16, 0.2)
+
+
 ## A row of cuts along a to b: dashes `min_len` to `max_len` long, `fill` of the
 ## way inked, each tapering at its ends; the row wanders `wave` across.
 static func dashes(cut: HK.Cut, a: Vector2, b: Vector2, w: float, fill: float, min_len: float, max_len: float, colour: Color,
@@ -173,29 +214,33 @@ static func hedge(cut: HK.Cut, a: Vector2, b: Vector2, cam: float, rng: RandomNu
 		for k in HEDGE_PROFILE.size() - 1:
 			cut.tri(row[k], row[k + 1], tip, _v3(out, 0.0) * (1.0 if flat else 0.6) + Vector3.UP * 0.3, TAR)
 		cut.tri(row[HEDGE_PROFILE.size() - 1], row[0], tip, _v3(out, 0.0), TAR)
-	# The light along the top shoulder the sun finds, in broken lengths.
+	# The light: tongues of leaf in bone fanned out from the crown toward the
+	# sun, over the shoulder and past it, in clusters where the hedge swells,
+	# few in its hollows and on the laid length.
 	var mean := 0.0
 	for hh in hs:
 		mean += hh
 	mean /= hs.size()
-	var i0 := rng.randi_range(0, 2)
-	while i0 < n - 2:
-		var run := mini(rng.randi_range(3, 8), n - i0)
-		var prev_o := Vector3.ZERO
-		var prev_i := Vector3.ZERO
-		for j in run + 1:
-			var i := i0 + j
-			var row: Array[Vector3] = rows[i]
-			var tt := float(j) / run
-			var swell := clampf(0.55 + (hs[i] - mean) / maxf(mean, 0.1) * 3.0, 0.25, 1.0)
-			var reach := 0.72 * swell * pow(sin(PI * tt), 0.6) * rng.randf_range(0.85, 1.1) * (1.0 - 0.6 * lays[i])
-			var o := row[4].lerp(row[3], 0.04) + Vector3.UP * 0.02
-			var inn := row[4].lerp(row[3], 0.04 + reach) + Vector3.UP * 0.02
-			if j > 0:
-				PK.lit_quad(cut, prev_o, o, inn, prev_i, Vector3.UP, light, BONE)
-			prev_o = o
-			prev_i = inn
-		i0 += run + rng.randi_range(1, 4)
+	var s_l := rng.randf_range(0.1, 0.5)
+	while s_l < length - 0.15:
+		var i := clampi(roundi(s_l / length * n), 0, n)
+		var row: Array[Vector3] = rows[i]
+		var swell := clampf(0.5 + (hs[i] - mean) / maxf(mean, 0.1) * 4.0, 0.0, 1.0) * (1.0 - 0.8 * lays[i])
+		if rng.randf() < 0.25 + 0.7 * swell:
+			var count := 3 + int(swell * 2.5) + rng.randi_range(0, 1)
+			var root := row[3].lerp(row[4], rng.randf_range(0.05, 0.35))
+			var spread := rng.randf_range(0.9, 1.3)
+			for k in count:
+				var phi := lerpf(-spread, spread, (float(k) + 0.5) / count) + rng.randf_range(-0.18, 0.18)
+				var dir := nrm * cos(phi) + t * sin(phi)
+				var reach := rng.randf_range(0.36, 0.62) * (0.7 + 0.5 * swell) * (1.0 - 0.3 * absf(phi))
+				var half := Vector2(-dir.y, dir.x) * rng.randf_range(0.07, 0.1)
+				var base := Vector2(root.x, root.z) + dir * 0.04
+				var tip := base + dir * reach
+				var y := root.y + 0.03
+				PK.lit_tri(cut, Vector3(base.x + half.x, y, base.y + half.y), Vector3(base.x - half.x, y, base.y - half.y),
+						Vector3(tip.x, y - reach * 0.4 * cos(phi), tip.y), Vector3.UP, light, BONE)
+		s_l += rng.randf_range(0.55, 1.05)
 	# Twigs breaking the top.
 	var s_t := rng.randf_range(0.3, 1.0)
 	while s_t < length - 0.3:
@@ -479,11 +524,19 @@ static func sheaf(cut: HK.Cut, foot: Vector3, top: Vector3, light: Vector3, rng:
 	var crown: Array[Vector3] = rings[levels.size() - 1]
 	for j in sides:
 		cut.tri(crown[j], crown[(j + 1) % sides], top + up * 0.02, Vector3.UP, TAR)
-	# Ragged ears: spikes off the crown.
-	for j in 3:
-		var a := rng.randf_range(0.0, TAU)
-		var base := foot + axis * 0.94 + (d * cos(a) + e * sin(a)) * 0.13
-		cut.tri(base - e * 0.05, base + e * 0.05, base + up * rng.randf_range(0.12, 0.2) + (d * cos(a) + e * sin(a)) * 0.08, d + Vector3.UP * 0.4, TAR)
+	# Ragged ears: a crest of spikes off the crown, bone where the sun finds
+	# them, black on the far side.
+	var ears := 6
+	for j in ears:
+		var a := TAU * (float(j) + rng.randf_range(-0.3, 0.3)) / ears
+		var out := d * cos(a) + e * sin(a)
+		var base := foot + axis * 0.93 + out * 0.12
+		var tip := base + up * rng.randf_range(0.14, 0.26) + out * rng.randf_range(0.1, 0.2)
+		var side := up.cross(out).normalized() * 0.055
+		if cos(a) > -0.2 and d.dot(sun) > 0.0:
+			PK.lit_tri(cut, base - side, base + side, tip, out + Vector3.UP * 0.4, light, BONE)
+		else:
+			cut.tri(base - side, base + side, tip, out + Vector3.UP * 0.4, TAR)
 	if d.dot(sun) < 0.2:
 		return
 	# The straw's light below the band, the ears' above it.
@@ -496,7 +549,7 @@ static func sheaf(cut: HK.Cut, foot: Vector3, top: Vector3, light: Vector3, rng:
 			var f := float(s) / steps
 			var v := lerpf(run.x, run.y, f)
 			var r := _radius_at(levels, v) * face
-			var half := r * 0.55 * sqrt(sin(PI * clampf(f, 0.0, 1.0))) + 0.004
+			var half := r * 0.85 * sqrt(sin(PI * clampf(f, 0.0, 1.0))) + 0.004
 			var c := foot + axis * v + d * r
 			if run.x > 0.5 and s == steps:
 				half *= 2.0   # the ears end ragged, not in a point
@@ -569,40 +622,55 @@ static func stubble(cut: HK.Cut, r: Rect2, cam: float, rng: RandomNumberGenerato
 		z += gap * rng.randf_range(0.85, 1.2)
 
 
-## Ploughland over `r`: one black shape, its edges a little ragged, the last
-## furrow (on the z0 side if `ragged` is -1, z1 if +1) in teeth where the
-## ploughman stopped; the ridges lifted out of it in long broken slivers along x.
-static func ploughland(cut: HK.Cut, r: Rect2, ragged: int, cam: float, rng: RandomNumberGenerator) -> void:
-	var light := lit(cam)
-	var z0 := r.position.y
-	var z1 := r.end.y
-	var outline := PackedVector2Array()
-	var x := r.position.x
-	var k := 0
-	while x < r.end.x - 0.3:
-		var bite := -rng.randf_range(0.18, 0.4) if ragged == -1 and k % 2 == 1 else rng.randf_range(-0.1, 0.1)
-		outline.append(Vector2(x, z0 - bite))
-		x += rng.randf_range(0.3, 0.6) if ragged == -1 else rng.randf_range(0.8, 1.6)
-		k += 1
-	outline.append(Vector2(r.end.x, z0))
-	outline.append(Vector2(r.end.x, z1))
-	x = r.end.x - rng.randf_range(0.2, 0.6)
-	k = 0
-	while x > r.position.x + 0.3:
-		outline.append(Vector2(x, z1 + (rng.randf_range(0.18, 0.4) if ragged == 1 and k % 2 == 1 else rng.randf_range(-0.1, 0.1))))
-		x -= rng.randf_range(0.3, 0.6) if ragged == 1 else rng.randf_range(0.8, 1.6)
-		k += 1
-	outline.append(Vector2(r.position.x, z1))
-	cut.floor_at(outline, 0.013, EARTH)
-	var z := z0 + rng.randf_range(0.5, 1.0)
-	while z < z1 - 0.4:
-		var a := r.position.x + rng.randf_range(0.2, 1.2)
-		while a < r.end.x - 1.0:
-			var l := minf(rng.randf_range(2.5, 7.0), r.end.x - 0.3 - a)
-			if rng.randf() < 0.8:
-				sliver(cut, Vector2(a, z + rng.randf_range(-0.05, 0.05)), Vector2(a + l, z + rng.randf_range(-0.12, 0.12)), rng.randf_range(0.15, 0.22), 0.022, BONE, light, 0.22, 6)
-			a += l + rng.randf_range(0.6, 2.2)
-		z += rng.randf_range(1.45, 1.95)
+## Ploughland over `r`, cut as the furrows themselves, no floor: the paper is
+## the ridges' crests, each furrow a long black cut along x with the ridge's
+## shaded flank a grey band on its far side from the sun. The furrows start and
+## stop raggedly at the headlands, so the field's edge is their ends, not a
+## line, and a turning furrow runs across each headland. All of them bow a
+## little together. The last furrow on the `ragged` side (-1 z0, +1 z1) stops
+## at `stop` (an x), where the plough was left; the one before it runs on.
+static func ploughland(cut: HK.Cut, r: Rect2, ragged: int, cam: float, rng: RandomNumberGenerator, stop := INF) -> void:
+	const PITCH := 0.8
+	var n := maxi(2, int(r.size.y / PITCH))
+	var z := r.position.y + (r.size.y - (n - 1) * PITCH) * 0.5
+	var bow := rng.randf_range(0.2, 0.4) * (1.0 if rng.randf() < 0.5 else -1.0)
+	var shade := 0.2 * cam  # the shaded flank lies on the far side of the furrow from the sun
+	var heads := Vector2(INF, -INF)
+	for k in n:
+		var x0 := r.position.x + rng.randf_range(0.1, 0.9)
+		var x1 := r.end.x - rng.randf_range(0.1, 0.9)
+		var from_edge := k if ragged == -1 else n - 1 - k
+		if ragged != 0 and from_edge == 0 and stop < INF:
+			x1 = clampf(stop, x0 + 1.5, x1)
+		heads = Vector2(minf(heads.x, x0), maxf(heads.y, x1))
+		var a := x0
+		var grey_w := rng.randf_range(0.26, 0.34)
+		var black_w := rng.randf_range(0.14, 0.17)
+		var za := z + bow * sin(PI * (a - r.position.x) / r.size.x)
+		var fresh := true
+		while a < x1 - 0.5:
+			var l := minf(rng.randf_range(2.5, 4.5), x1 - a)
+			if x1 - (a + l) < 0.6:
+				l = x1 - a
+			var b := a + l
+			var zb := z + bow * sin(PI * (b - r.position.x) / r.size.x) + rng.randf_range(-0.04, 0.04)
+			# A furrow breaks where a stone turned the share, now and then.
+			var breaks := rng.randf() < 0.3 or b >= x1 - 0.01
+			strip(cut, Vector2(a, za + shade), Vector2(b, zb + shade), grey_w, 0.012, GREY, 0.5 if fresh else 0.0, 0.5 if breaks else 0.0)
+			strip(cut, Vector2(a, za), Vector2(b, zb), black_w, 0.016, BLACK, 0.3 if fresh else 0.0, 0.3 if breaks else 0.0)
+			fresh = breaks
+			a = b + (rng.randf_range(0.3, 0.8) if breaks else 0.0)
+			za = zb if not breaks else z + bow * sin(PI * (a - r.position.x) / r.size.x)
+		z += PITCH * rng.randf_range(0.94, 1.06)
+	# The turning furrows across the headlands.
+	for x: float in [heads.x - 0.45, heads.y + 0.45]:
+		if absf(x) > 13.6:
+			continue
+		var c := r.position.y + 0.3
+		while c < r.end.y - 0.8:
+			var l := minf(rng.randf_range(2.0, 4.5), r.end.y - 0.3 - c)
+			sliver(cut, Vector2(x + rng.randf_range(-0.08, 0.08), c), Vector2(x + rng.randf_range(-0.08, 0.08), c + l), 0.15, 0.016, BLACK, Vector3.ZERO, 0.25, 4)
+			c += l + rng.randf_range(0.4, 1.4)
 
 
 ## A tussock of rough grass: a fan of black blades.
@@ -811,25 +879,29 @@ static func calvary(cut: HK.Cut, at: Vector2, cam: float, rng: RandomNumberGener
 	var x := at.x
 	var z := at.y
 	for k in 3:
-		var hw := 0.85 - k * 0.24
-		cut.block(x - hw, x + hw, z - hw, z + hw, k * 0.2, k * 0.2 + 0.2, STONE, TAR, 0.03)
-	var base := Vector3(x, 0.6, z)
+		var hw := 0.95 - k * 0.3
+		cut.block(x - hw, x + hw, z - hw, z + hw, k * 0.26, k * 0.26 + 0.26, STONE, TAR, 0.03)
+	var base := Vector3(x, 0.78, z)
 	var top := base + Vector3.UP * 3.0
-	cut.beam(base, top, 0.18, 0.18, TAR)
-	var bar := base + Vector3.UP * 2.25
-	cut.beam(bar + Vector3(-0.62, 0.0, 0.0), bar + Vector3(0.62, 0.0, 0.0), 0.15, 0.15, TAR)
-	# The hood.
-	var ridge := top + Vector3.UP * 0.32
+	cut.beam(base, top, 0.22, 0.22, TAR)
+	var bar := base + Vector3.UP * 2.2
+	cut.beam(bar + Vector3(-0.82, 0.0, 0.0), bar + Vector3(0.82, 0.0, 0.0), 0.18, 0.18, TAR)
+	# A little pent of boards over the head only, so the arms show from above.
+	var ridge := top + Vector3.UP * 0.22
 	for side: float in [-1.0, 1.0]:
-		PK._roof(cut, ridge + Vector3(0.0, 0.0, -0.25), ridge + Vector3(0.0, 0.0, 0.32), Vector3(side * 0.85, -0.5, 0.0), side * cam < 0.0, cam, rng)
-	# The figure, on the face toward the camera.
-	var f := Vector3(0.0, 0.0, cam * 0.1)
+		PK._roof(cut, ridge + Vector3(0.0, 0.0, -0.18), ridge + Vector3(0.0, 0.0, 0.24), Vector3(side * 0.3, -0.2, 0.0), side * cam < 0.0, cam, rng)
+	# The figure, on the face toward the camera, and the light along the
+	# cross's top.
+	var f := Vector3(0.0, 0.0, cam * 0.12)
 	var toward := Vector3(0.0, 0.0, cam)
-	PK.lit_quad(cut, bar + f + Vector3(-0.07, 0.12, 0.0), bar + f + Vector3(0.07, 0.12, 0.0), bar + f + Vector3(0.04, -0.82, 0.0), bar + f + Vector3(-0.05, -0.8, 0.0), toward, light, BONE)
+	PK.lit_quad(cut, bar + f + Vector3(-0.08, 0.12, 0.0), bar + f + Vector3(0.08, 0.12, 0.0), bar + f + Vector3(0.05, -0.9, 0.0), bar + f + Vector3(-0.06, -0.88, 0.0), toward, light, BONE)
 	for side: float in [-1.0, 1.0]:
-		PK.lit_quad(cut, bar + f + Vector3(side * 0.06, 0.06, 0.0), bar + f + Vector3(side * 0.56, 0.1, 0.0), bar + f + Vector3(side * 0.56, 0.0, 0.0),
-				bar + f + Vector3(side * 0.06, -0.06, 0.0), toward, light, BONE)
-	PK.lit_quad(cut, bar + f + Vector3(-0.08, 0.17, 0.0), bar + f + Vector3(0.08, 0.17, 0.0), bar + f + Vector3(0.07, 0.36, 0.0), bar + f + Vector3(-0.07, 0.35, 0.0), toward, light, BONE)
+		PK.lit_quad(cut, bar + f + Vector3(side * 0.07, 0.07, 0.0), bar + f + Vector3(side * 0.74, 0.12, 0.0), bar + f + Vector3(side * 0.74, 0.0, 0.0),
+				bar + f + Vector3(side * 0.07, -0.07, 0.0), toward, light, BONE)
+	PK.lit_quad(cut, bar + f + Vector3(-0.09, 0.17, 0.0), bar + f + Vector3(0.09, 0.17, 0.0), bar + f + Vector3(0.08, 0.38, 0.0), bar + f + Vector3(-0.08, 0.37, 0.0), toward, light, BONE)
+	var sun := -cam * 0.05
+	PK.lit_quad(cut, bar + Vector3(-0.8, 0.095, sun - 0.07), bar + Vector3(0.8, 0.095, sun - 0.07), bar + Vector3(0.8, 0.095, sun + 0.07), bar + Vector3(-0.8, 0.095, sun + 0.07),
+			Vector3.UP, light, BONE)
 
 
 ## A milestone by the road: a pale stone with a round head, the miles to the
@@ -891,8 +963,20 @@ static func fingerpost(cut: HK.Cut, at: Vector2, cam: float, rng: RandomNumberGe
 # ---------------------------------------------------------------- water and the mill
 ## Still water over `outline`: black, a few bone glints lying along x, the far
 ## bank's lip lit where it faces the camera, reeds at its edges.
-static func water(cut: HK.Cut, outline: PackedVector2Array, cam: float, rng: RandomNumberGenerator, reeds := 3, glints := 2) -> void:
+static func water(cut: HK.Cut, given: PackedVector2Array, cam: float, rng: RandomNumberGenerator, reeds := 3, glints := 2) -> void:
 	var light := lit(cam)
+	# The bank rounded off the given corners, and a little uneven.
+	var outline := given
+	for pass_n in 2:
+		var soft := PackedVector2Array()
+		for i in outline.size():
+			var a := outline[i]
+			var b := outline[(i + 1) % outline.size()]
+			soft.append(a.lerp(b, 0.25))
+			soft.append(a.lerp(b, 0.75))
+		outline = soft
+	for i in outline.size():
+		outline[i] += Vector2(rng.randf_range(-0.1, 0.1), rng.randf_range(-0.1, 0.1))
 	cut.floor_at(outline, 0.016, BLACK)
 	var n := outline.size()
 	var area := 0.0
@@ -915,12 +999,27 @@ static func water(cut: HK.Cut, outline: PackedVector2Array, cam: float, rng: Ran
 	for q in outline:
 		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
 		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	# The ripples: rows of short bone cuts along x, thickest toward the sun's
+	# side, sparse in the middle, `glints` the long ones the light lies on.
+	var z := lo.y + rng.randf_range(0.25, 0.45)
+	while z < hi.y - 0.2:
+		var sunward := clampf(inverse_lerp(hi.y, lo.y, z) if cam < 0.0 else inverse_lerp(lo.y, hi.y, z), 0.0, 1.0)
+		var x := lo.x + rng.randf_range(0.1, 1.2)
+		while x < hi.x - 0.4:
+			var l := rng.randf_range(0.9, 2.6) * (0.6 + 0.6 * sunward)
+			var p0 := Vector2(x, z + rng.randf_range(-0.04, 0.04))
+			var p1 := Vector2(x + l, z + rng.randf_range(-0.06, 0.06))
+			if rng.randf() < 0.15 + 0.55 * sunward * sunward and Geometry2D.is_point_in_polygon(p0, outline) \
+					and Geometry2D.is_point_in_polygon(p1, outline) and Geometry2D.is_point_in_polygon((p0 + p1) * 0.5, outline):
+				sliver(cut, p0, p1, 0.13 + 0.03 * sunward, 0.026, BONE, Vector3.ZERO, 0.4, 4)
+			x += l + rng.randf_range(0.6, 2.2)
+		z += rng.randf_range(0.42, 0.62)
 	for k in glints:
 		var at := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
 		if not Geometry2D.is_point_in_polygon(at, outline):
 			at = c + (at - c) * 0.3
 		var l := rng.randf_range(0.8, 1.8)
-		sliver(cut, at - Vector2(l * 0.5, 0.0), at + Vector2(l * 0.5, rng.randf_range(-0.1, 0.1)), rng.randf_range(0.12, 0.16), 0.03, BONE, light, 0.4, 4)
+		sliver(cut, at - Vector2(l * 0.5, 0.0), at + Vector2(l * 0.5, rng.randf_range(-0.1, 0.1)), rng.randf_range(0.14, 0.18), 0.03, BONE, light, 0.4, 4)
 	for k in reeds:
 		var i := rng.randi_range(0, n - 1)
 		var at := outline[i].lerp(outline[(i + 1) % n], rng.randf())
@@ -930,107 +1029,126 @@ static func water(cut: HK.Cut, outline: PackedVector2Array, cam: float, rng: Ran
 			cut.tri(_v3(base + Vector2(-0.05, 0.0), 0.0), _v3(base + Vector2(0.05, 0.0), 0.0), tip, Vector3(0.0, 0.3, cam), TAR)
 
 
-## A mill race along z from z0 to z1 at x, `w` wide: black water between boarded
-## sides, their tops bone.
-static func race(cut: HK.Cut, x: float, z0: float, z1: float, w: float, cam: float, rng: RandomNumberGenerator) -> void:
+## A mill race from a to b (square to x or z), `w` wide: black water between
+## boarded sides, their tops bone, two lanes of streaks along the run.
+static func race(cut: HK.Cut, a: Vector2, b: Vector2, w: float, cam: float, rng: RandomNumberGenerator) -> void:
 	var light := lit(cam)
-	cut.floor_at(PackedVector2Array([Vector2(x - w * 0.5, z0), Vector2(x + w * 0.5, z0), Vector2(x + w * 0.5, z1), Vector2(x - w * 0.5, z1)]), 0.016, BLACK)
+	var length := a.distance_to(b)
+	var t := (b - a) / length
+	var p := Vector2(-t.y, t.x)
+	var h := p * w * 0.5
+	cut.floor_at(PackedVector2Array([a - h, b - h, b + h, a + h]), 0.016, BLACK)
 	for side: float in [-1.0, 1.0]:
-		var bx := x + side * (w * 0.5 + 0.07)
-		cut.block(bx - 0.08, bx + 0.08, z0, z1, 0.0, 0.16, PLANK, TAR)
-	var z := z0 + rng.randf_range(0.3, 1.0)
-	while z < z1 - 0.6:
-		var l := rng.randf_range(0.6, 1.2)
-		sliver(cut, Vector2(x + rng.randf_range(-0.2, 0.2), z), Vector2(x + rng.randf_range(-0.2, 0.2), minf(z + l, z1 - 0.1)), 0.13, 0.03, BONE, light, 0.45, 3)
-		z += l + rng.randf_range(0.8, 2.0)
+		var e0 := a + p * side * (w * 0.5 + 0.07)
+		var e1 := b + p * side * (w * 0.5 + 0.07)
+		cut.block(minf(e0.x, e1.x) - 0.08, maxf(e0.x, e1.x) + 0.08, minf(e0.y, e1.y) - 0.08, maxf(e0.y, e1.y) + 0.08, 0.0, 0.16, PLANK, TAR)
+	for lane: float in [-0.25, 0.25]:
+		var s := rng.randf_range(0.2, 0.9)
+		while s < length - 0.5:
+			var l := minf(rng.randf_range(0.6, 1.4), length - 0.1 - s)
+			var o := p * (lane * w * 0.8 + rng.randf_range(-0.08, 0.08))
+			sliver(cut, a + t * s + o, a + t * (s + l) + o + p * rng.randf_range(-0.1, 0.1), 0.13, 0.03, BONE, light, 0.45, 3)
+			s += l + rng.randf_range(0.4, 1.3)
 
 
-## An undershot wheel standing in a race along z, its hub at `c` and its axle
-## along x into the mill's gable toward `gable` (x of the wall): two black rims
-## and their spokes, the floats between them bone, the light on the near rim, and
-## where the floats meet the water the race broken white in tongues.
-static func waterwheel(cut: HK.Cut, c: Vector3, r: float, gable: float, cam: float, rng: RandomNumberGenerator) -> void:
+## An undershot wheel standing in a race, its hub at `c` and its axle along
+## `axis` (level) to the mill's wall `wall` along it from the hub: two black
+## rims and their spokes, the floats between them bone, the light on the rim
+## nearer the eye, and where the floats bite the race broken white in tongues.
+static func waterwheel(cut: HK.Cut, c: Vector3, r: float, axis: Vector3, wall: float, cam: float, rng: RandomNumberGenerator) -> void:
 	var light := lit(cam)
-	var into := signf(gable - c.x)
+	var flow := Vector3.UP.cross(axis).normalized()
+	var into := signf(wall)
+	var at := func(s: float, a: float, rr: float) -> Vector3:
+		return c + axis * s + Vector3.UP * sin(a) * rr + flow * cos(a) * rr
 	var n := 16
 	for side: float in [-0.32, 0.32]:
-		var cx := c.x + side
 		for k in n:
 			var a0 := TAU * float(k) / n
 			var a1 := TAU * float(k + 1) / n
-			cut.beam(Vector3(cx, c.y + sin(a0) * r, c.z + cos(a0) * r), Vector3(cx, c.y + sin(a1) * r, c.z + cos(a1) * r), 0.09, r * 0.1, TAR)
+			cut.beam(at.call(side, a0, r), at.call(side, a1, r), 0.09, r * 0.1, TAR)
 		for k in 6:
 			var a := TAU * float(k) / 6.0 + 0.2
-			cut.beam(Vector3(cx, c.y, c.z), Vector3(cx, c.y + sin(a) * r * 0.95, c.z + cos(a) * r * 0.95), 0.07, 0.07, TAR)
+			cut.beam(at.call(side, 0.0, 0.0), at.call(side, a, r * 0.95), 0.07, 0.07, TAR)
 	for k in n:
 		var a := TAU * (float(k) + 0.5) / n
-		var radial := Vector3(0.0, sin(a), cos(a))
-		var tang := Vector3(0.0, cos(a), -sin(a))
-		var mid := Vector3(c.x, c.y, c.z) + radial * r * 0.9
-		var ax := Vector3(0.36, 0.0, 0.0)
+		var radial := Vector3.UP * sin(a) + flow * cos(a)
+		var tang := Vector3.UP * cos(a) - flow * sin(a)
+		var mid := c + radial * r * 0.9
+		var ax := axis * 0.36
 		var rd := radial * 0.17
 		cut.quad(mid - ax - rd, mid + ax - rd, mid + ax + rd, mid - ax + rd, tang, PLANK)
 		cut.quad(mid - ax - rd - tang * 0.04, mid + ax - rd - tang * 0.04, mid + ax + rd - tang * 0.04, mid - ax + rd - tang * 0.04, -tang, TAR)
-	cut.beam(Vector3(c.x - 0.55, c.y, c.z), Vector3(gable + into * 0.2, c.y, c.z), 0.2, 0.2, TAR, BONE)
-	# The light on the near rim.
-	var near := c.x - 0.32 * into
+	cut.beam(c - axis * 0.55 * into, c + axis * (wall + into * 0.2), 0.2, 0.2, TAR, BONE)
+	# The light on the rim nearer the eye, on its top toward the sun.
+	var eye := Vector3(0.0, 0.0, cam)
+	var near := 0.32 * (signf(axis.dot(eye)) if absf(axis.dot(eye)) > 0.1 else -into)
+	var out := axis * signf(near)
+	var sun := 1.0 if flow.dot(light) >= 0.0 else -1.0
 	var m := 8
 	for k in m:
 		var t0 := float(k) / m
 		var t1 := float(k + 1) / m
-		var a0 := lerpf(0.6, 2.4, t0)
-		var a1 := lerpf(0.6, 2.4, t1)
-		var w0 := sin(t0 * PI) * r * 0.08
-		var w1 := sin(t1 * PI) * r * 0.08
-		var o := Vector3(-into * 0.05, 0.0, 0.0)
-		var d0 := Vector3(0.0, sin(a0), cos(a0) * cam)
-		var d1 := Vector3(0.0, sin(a1), cos(a1) * cam)
-		PK.lit_quad(cut, Vector3(near, c.y, c.z) + o + d0 * (r + 0.02), Vector3(near, c.y, c.z) + o + d1 * (r + 0.02), Vector3(near, c.y, c.z) + o + d1 * (r + 0.02 - w1),
-				Vector3(near, c.y, c.z) + o + d0 * (r + 0.02 - w0), Vector3(-into, 0.0, 0.0), light, BONE)
+		var a0 := lerpf(0.2, 2.5, t0)
+		var a1 := lerpf(0.2, 2.5, t1)
+		var w0 := sin(t0 * PI) * r * 0.12
+		var w1 := sin(t1 * PI) * r * 0.12
+		var hub := c + axis * near + out * 0.05
+		var d0 := Vector3.UP * sin(a0) + flow * cos(a0) * sun
+		var d1 := Vector3.UP * sin(a1) + flow * cos(a1) * sun
+		PK.lit_quad(cut, hub + d0 * (r + 0.02), hub + d1 * (r + 0.02), hub + d1 * (r + 0.02 - w1), hub + d0 * (r + 0.02 - w0), out, light, BONE)
 	# White water where the floats bite.
 	var reach := sqrt(maxf(r * r - c.y * c.y, 0.0))
+	var f2 := Vector2(flow.x, flow.z)
+	var a2 := Vector2(axis.x, axis.z)
 	for side: float in [-1.0, 1.0]:
-		var z := c.z + side * reach
+		var bite := Vector2(c.x, c.z) + f2 * side * reach
 		for k in 3:
-			var x := c.x + rng.randf_range(-0.35, 0.35)
+			var p := bite + a2 * rng.randf_range(-0.35, 0.35)
 			var l := rng.randf_range(0.4, 0.8)
-			sliver(cut, Vector2(x, z), Vector2(x + rng.randf_range(-0.1, 0.1), z + side * l), rng.randf_range(0.13, 0.18), 0.035, BONE, light, 0.45, 3)
-	for k in 2:
-		var x := c.x + rng.randf_range(-0.25, 0.25)
-		var z := c.z + reach * 0.9 * cam
-		PK.lit_tri(cut, Vector3(x - 0.08, 0.03, z), Vector3(x + 0.08, 0.03, z), Vector3(x + rng.randf_range(-0.05, 0.05), rng.randf_range(0.25, 0.4), z + cam * 0.08),
+			sliver(cut, p, p + f2 * side * l + a2 * rng.randf_range(-0.1, 0.1), rng.randf_range(0.13, 0.18), 0.035, BONE, light, 0.45, 3)
+	for k in 3:
+		var p := Vector2(c.x, c.z) + f2 * reach * 0.9 + a2 * rng.randf_range(-0.3, 0.3)
+		PK.lit_tri(cut, _v3(p - a2 * 0.08, 0.03), _v3(p + a2 * 0.08, 0.03), _v3(p + f2 * 0.1, rng.randf_range(0.25, 0.42)),
 				Vector3(0.0, 0.2, cam), light, BONE)
 
 
-## A footbridge across a race along z, from x0 to x1 at z: planks bone on two
-## black sleepers, a rail on the far side.
-static func footbridge(cut: HK.Cut, x0: float, x1: float, z: float, cam: float, rng: RandomNumberGenerator) -> void:
-	for sx: float in [x0 + 0.15, x1 - 0.15]:
-		cut.beam(Vector3(sx, 0.1, z - 0.75), Vector3(sx, 0.1, z + 0.75), 0.18, 0.18, TAR)
+## A footbridge from bank a to bank b: long planks bone spanning the water on
+## a black sleeper at each bank, a rail on the side away from the eye.
+static func footbridge(cut: HK.Cut, a: Vector2, b: Vector2, cam: float, rng: RandomNumberGenerator) -> void:
+	var t := (b - a).normalized()
+	var p := Vector2(-t.y, t.x)
+	for e: Vector2 in [a + t * 0.15, b - t * 0.15]:
+		cut.beam(_v3(e - p * 0.75, 0.1), _v3(e + p * 0.75, 0.1), 0.18, 0.18, TAR)
 	for k in 3:
-		var pz := z + (float(k) - 1.0) * 0.4
-		cut.beam(Vector3(x0 - rng.randf_range(0.0, 0.1), 0.25, pz), Vector3(x1 + rng.randf_range(0.0, 0.1), 0.25, pz + rng.randf_range(-0.03, 0.03)), 0.36, 0.06, PLANK, TAR)
-	var rz := z - cam * 0.72
-	for px: float in [x0 + 0.1, (x0 + x1) * 0.5, x1 - 0.1]:
-		cut.beam(Vector3(px, 0.1, rz), Vector3(px, 1.05, rz), 0.08, 0.08, TAR)
-	cut.beam(Vector3(x0, 1.0, rz), Vector3(x1, 1.02, rz), 0.07, 0.07, PLANK, TAR)
+		var o := p * (float(k) - 1.0) * 0.4
+		cut.beam(_v3(a - t * rng.randf_range(0.0, 0.1) + o, 0.25), _v3(b + t * rng.randf_range(0.0, 0.1) + o + p * rng.randf_range(-0.03, 0.03), 0.25), 0.36, 0.06, PLANK, TAR)
+	var away := -1.0 if p.y * cam > 0.01 else 1.0
+	if absf(p.y) < 0.01:
+		away = -1.0
+	var rail := p * away * 0.72
+	for e: Vector2 in [a + t * 0.1, (a + b) * 0.5, b - t * 0.1]:
+		cut.beam(_v3(e + rail, 0.1), _v3(e + rail, 1.05), 0.08, 0.08, TAR)
+	cut.beam(_v3(a + rail, 1.0), _v3(b + rail, 1.02), 0.07, 0.07, PLANK, TAR)
 
 
-## Stepping stones across water along x from x0 to x1 at z: flat stones, bone
+## Stepping stones across water from a to b: flat stones in three rows, bone
 ## tops, black sides.
-static func ford(cut: HK.Cut, x0: float, x1: float, z: float, cam: float, rng: RandomNumberGenerator) -> void:
+static func ford(cut: HK.Cut, a: Vector2, b: Vector2, cam: float, rng: RandomNumberGenerator) -> void:
+	var length := a.distance_to(b)
+	var t := (b - a) / length
+	var p := Vector2(-t.y, t.x)
 	for row: float in [-0.7, 0.0, 0.7]:
-		var x := x0 + rng.randf_range(0.05, 0.2)
-		while x < x1 - 0.2:
-			var s := rng.randf_range(0.2, 0.28)
-			var c := Vector2(x + s, z + row + rng.randf_range(-0.1, 0.1))
+		var s := rng.randf_range(0.05, 0.2)
+		while s < length - 0.2:
+			var size := rng.randf_range(0.2, 0.28)
+			var c := a + t * (s + size) + p * (row + rng.randf_range(-0.1, 0.1))
 			var pts := PackedVector2Array()
 			for k in 6:
-				var a := TAU * float(k) / 6.0 + rng.randf_range(-0.2, 0.2)
-				pts.append(c + Vector2(cos(a), sin(a) * 0.8) * s * rng.randf_range(0.85, 1.1))
+				var ang := TAU * float(k) / 6.0 + rng.randf_range(-0.2, 0.2)
+				pts.append(c + (t * cos(ang) + p * sin(ang) * 0.8) * size * rng.randf_range(0.85, 1.1))
 			cut.prism(pts, 0.0, 0.1, 0.03, BONE, TAR)
-			x += s * 2.0 + rng.randf_range(0.08, 0.2)
-
+			s += size * 2.0 + rng.randf_range(0.08, 0.2)
 
 ## A millstone laid flat by the door: a pale disc with its black eye.
 static func millstone(cut: HK.Cut, at: Vector2, cam: float) -> void:
