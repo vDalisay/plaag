@@ -302,6 +302,15 @@ func _ready() -> void:
 			water_film.game = game
 			game.add_child.call_deferred(water_film)
 		return
+	if args.has("--harbour-film") or args.has("--harbour-perf"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"harbour_film"):
+			get_tree().root.set_meta(&"harbour_film", true)
+			var harbour_film: Node = preload("res://scripts/modes/endless/harbour_film.gd").new()
+			harbour_film.game = game
+			harbour_film.perf = args.has("--harbour-perf")
+			game.add_child.call_deferred(harbour_film)
+		return
 	if args.has("--boss-bar-film"):
 		set_process(false)
 		return
