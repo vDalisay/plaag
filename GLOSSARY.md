@@ -331,7 +331,7 @@ An angel of **The Church** with four faces on one neck (a man, a lion, an ox and
 _Avoid_: Cherubim (as the singular), putto, cupid
 
 **Archangel**:
-The last enemy of **The Church** and the goal of an **Endless** run: the end boss of the last **Area** on the road, the Abbey. It is the bearer of the largest shard of the **Starstone**, and wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
+The last enemy of **The Church** and the goal of an **Endless** run: it ends the road, as the end boss of the Abbey, or after the last **Area** built so far. It is the bearer of the largest shard of the **Starstone**, and wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
 _Avoid_: Final boss, angel
 
 **Starstone**:
@@ -341,6 +341,14 @@ _Avoid_: Meteorite, gem, artifact
 **Hanged King**:
 The last king to wear the **Starstone** crown. After **The Church** let his daughter's land be overrun because she would not kneel to it, he hanged himself from a tree; animals and crows fed on him, the crown fell and the stone came loose, and a rat ate it and became the **Lead Rat**.
 _Avoid_: Dead king, old king
+
+**Forsworn**:
+The **Hanged King**'s champion, who swore to the King and to **The Church** and broke both, standing by while the daughter's land burned. The **Starstone**'s dream fills what the broken oath left: a towering knight split open, with an eye where his face should be. An optional boss of **Endless**, met only under the Hanged King's tree with the **King's signet**, and harder than the **Archangel**.
+_Avoid_: Knight (a person of the Crowd), Oathbreaker, Champion, black knight
+
+**King's signet**:
+The **Hanged King**'s ring, a rare drop from an **Elite**. Carried to the Hanged King's tree in the Countryside, it calls the **Forsworn**.
+_Avoid_: Key, ring, relic
 
 **Telling**:
 The story told in woodcut before the first run, following the **Starstone**: one camera stays on the red stone while the world changes round it in match cuts. The cold open is three beats: the stone falls burning, the crown lands in the mud, a lean rat bites the stone and its eye takes the red. Five earned beats slot in between, each once its milestone is met in a run: the stone set in the crown, the kings kneeling, the **Hanged King** before his daughter's burning land, the rope, the crows. Words come on three beats only. Shown once by itself on the first Play; "The Starstone" on the title tells it again with every beat earned since. The daughter is never shown.
