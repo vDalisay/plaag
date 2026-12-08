@@ -187,8 +187,11 @@ static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
 
 	var nav: NavField = harbour._colony.nav
 	var lines: Array[Dictionary] = harbour.quays()
+	var space: PhysicsDirectSpaceState3D = harbour.get_viewport().find_world_3d().direct_space_state
+	var probe := PhysicsPointQueryParameters3D.new()
 	var wet := 0
 	var shut := 0
+	var walled := 0
 	var saved := 0
 	var dry := 0
 	var open := 0
@@ -203,6 +206,10 @@ static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
 				wet += 1
 				if nav.is_blocked_xy(water.x, water.z):
 					shut += 1
+				# The Lead Rat and the townsfolk walk by physics: a wall stands there too.
+				probe.position = Vector3(water.x, 0.4, water.z)
+				if not space.intersect_point(probe, 1).is_empty():
+					walled += 1
 				var back: Vector2 = nav.resolve_xy(Vector2(water.x, water.z))
 				if not harbour.is_open_water(Vector3(back.x, 0.0, back.y)):
 					saved += 1
@@ -213,6 +220,8 @@ static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
 					open += 1
 	flow.check(lines.size() >= 4 and wet >= 8 and shut == wet,
 		"Areas: open water shuts the Colony's field a pace off the quay (%d of %d points shut, %d edges)" % [shut, wet, lines.size()])
+	flow.check(wet > 0 and walled == wet,
+		"Areas: open water walls off the Lead Rat and the townsfolk (%d of %d points walled)" % [walled, wet])
 	flow.check(wet > 0 and saved * 10 >= wet * 9,
 		"Areas: a rat pushed onto open water is put back on land or deck (%d of %d)" % [saved, wet])
 	flow.check(dry >= 8 and open * 2 >= dry,
@@ -243,8 +252,8 @@ static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
 		"Areas: the swarm may stand on the moored decks (%d of %d open)" % [decks_open, decks])
 	flow.check(planks >= 1 and planks_open == planks,
 		"Areas: the swarm may cross the gangplanks (%d of %d open end to end)" % [planks_open, planks])
-	print("HARBOUR_STREETS streets=%d edges=%d water=%d/%d back=%d quay=%d/%d decks=%d/%d planks=%d/%d" % [
-		kinds.size(), lines.size(), shut, wet, saved, open, dry, decks_open, decks, planks_open, planks])
+	print("HARBOUR_STREETS streets=%d edges=%d water=%d/%d walled=%d back=%d quay=%d/%d decks=%d/%d planks=%d/%d" % [
+		kinds.size(), lines.size(), shut, wet, walled, saved, open, dry, decks_open, decks, planks_open, planks])
 
 
 ## The Bell lands on its Square on land, and seals it: its middle is dry and a

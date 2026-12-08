@@ -808,9 +808,9 @@ static func _landing_steps(cut: Kit.Cut, x0: float, x1: float) -> void:
 
 
 ## A hull being built on stocks: the planked hull black with its bone laps,
-## its inside open to the sky, the frames standing up across it in bone from
-## the keelson to the rail and bare over the sheer at the bow, the stem post,
-## keel blocks and the shores that hold it up.
+## its inside open to the sky, the stern ceiled black, the frames standing up
+## across the rest in bone pairs from the keelson to the rail and bare over the
+## sheer at the bow, the stem post, keel blocks and the shores that hold it up.
 static func _on_stocks(cut: Kit.Cut, at: Vector2, length: float, beam: float, cam: float, rng: RandomNumberGenerator) -> void:
 	for f: float in [-0.32, 0.0, 0.32]:
 		cut.block(at.x + f * length - 0.3, at.x + f * length + 0.3, at.y - 0.45, at.y + 0.45, 0.0, 0.42, Kit.TAR, Kit.BLACK, 0.02)
@@ -820,15 +820,39 @@ static func _on_stocks(cut: Kit.Cut, at: Vector2, length: float, beam: float, ca
 	Kit.hull(cut, at, length, beam, STOCKS, floor_y, 0.4, cam, rng, false, [], rail, 3, sheer)
 	var inner_l := length - 0.5
 	var inner_h := (beam - 0.36) * 0.5
-	cut.beam(Vector3(at.x - inner_l * 0.46, floor_y + 0.05, at.y), Vector3(at.x + inner_l * 0.46, floor_y + 0.05, at.y), 0.22, 0.1, Kit.PLANK, Kit.TAR)
-	var x := at.x - inner_l * 0.42
+	var low := floor_y + 0.08
+	# The stern's ceiling is in: black inside, one or two of its seams catching
+	# the light and running out where the frames begin.
+	var ceiled := at.x - inner_l * rng.randf_range(0.16, 0.24)
+	cut.beam(Vector3(ceiled - 0.35, floor_y + 0.05, at.y), Vector3(at.x + inner_l * 0.46, floor_y + 0.05, at.y), 0.22, 0.1, Kit.PLANK, Kit.TAR)
+	for side: float in [-1.0, 1.0]:
+		for lift: float in [0.32, 0.62]:
+			if lift > 0.5 and side < 0.0:
+				continue
+			var seam: Array[Vector3] = []
+			for k in 4:
+				var sx := lerpf(at.x - inner_l * 0.4, ceiled - 0.2, float(k) / 3.0)
+				var sb := inner_h * Kit.half(clampf((sx - at.x) / (inner_l * 0.5), -1.0, 1.0), STOCKS) * (0.55 + lift * 0.5)
+				seam.append(Vector3(sx, low + lift * (rail - 0.1), at.y + side * sb))
+			for k in 3:
+				cut.beam(seam[k], seam[k + 1], 0.07 - 0.015 * k, 0.04, Kit.PLANK)
+	# The frames, doubled, the gaps between the pairs uneven; here and there a
+	# futtock not yet up on one side.
+	var x := ceiled
+	var pair := false
 	while x < at.x + inner_l * 0.44:
 		var t := (x - at.x) / (length * 0.5)
 		var hb := inner_h * Kit.half(clampf((x - at.x) / (inner_l * 0.5), -1.0, 1.0), STOCKS) - 0.05
 		var top := floor_y + rail + (sheer.x if t < 0.0 else sheer.y) * pow(absf(t), 2.4) - 0.04
-		var low := floor_y + 0.08
-		var path: Array[Vector3] = [Vector3(x, top, at.y - hb), Vector3(x, low + 0.25, at.y - hb * 0.62), Vector3(x, low, at.y - hb * 0.2),
-				Vector3(x, low, at.y + hb * 0.2), Vector3(x, low + 0.25, at.y + hb * 0.62), Vector3(x, top, at.y + hb)]
+		var tops := Vector2(top, top)
+		if rng.randf() < 0.24 and t < 0.3:
+			if rng.randf() < 0.5:
+				tops.x = lerpf(low + 0.25, top, 0.45)
+			else:
+				tops.y = lerpf(low + 0.25, top, 0.45)
+		var path: Array[Vector3] = [Vector3(x, tops.x, at.y - hb * (0.8 if tops.x < top else 1.0)), Vector3(x, low + 0.25, at.y - hb * 0.62),
+				Vector3(x, low, at.y - hb * 0.2), Vector3(x, low, at.y + hb * 0.2), Vector3(x, low + 0.25, at.y + hb * 0.62),
+				Vector3(x, tops.y, at.y + hb * (0.8 if tops.y < top else 1.0))]
 		for k in path.size() - 1:
 			cut.beam(path[k], path[k + 1], 0.13, 0.11, Kit.PLANK, Kit.TAR)
 		# Towards the bow they stand bare above the rail, the planking not up yet.
@@ -836,7 +860,8 @@ static func _on_stocks(cut: Kit.Cut, at: Vector2, length: float, beam: float, ca
 			for side: float in [-1.0, 1.0]:
 				var foot := Vector3(x, top, at.y + side * hb)
 				cut.beam(foot, foot + Vector3(0.04, 0.55 - (t - 0.3) * 0.5, side * 0.06), 0.13, 0.13, Kit.PLANK, Kit.TAR)
-		x += rng.randf_range(0.5, 0.62)
+		x += rng.randf_range(0.2, 0.26) if not pair else rng.randf_range(0.55, 0.95)
+		pair = not pair
 	cut.beam(Vector3(at.x + length * 0.5 - 0.1, 0.5, at.y), Vector3(at.x + length * 0.5 + 0.35, 2.9, at.y), 0.2, 0.2, Kit.TAR)
 	for f: float in [-0.25, 0.1]:
 		for side: float in [-1.0, 1.0]:
