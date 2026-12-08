@@ -84,7 +84,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	# Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
 	# Not before his first drawing is on: a parameter set on an empty block is lost,
 	# and the renderer complains when the drawing arrives (no material yet).
-	var white := infection != null and infection.flashing(Time.get_ticks_msec()) and block.mesh != null
+	var white := infection != null and infection.flashing(Run.now_ms()) and block.mesh != null
 	if white != _white:
 		_white = white
 		block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)

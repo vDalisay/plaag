@@ -157,8 +157,8 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 		"Quarantine Master: pen is telegraphed first (flags & enemy-ink mark) before chain closes")
 
 	# Wait for chain to close.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("pens_closed")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while int(boss.get("pens_closed")) < 1 and Run.now_ms() - t0 < 3500:
 		_clear_interrupts(harbour_scene)
 		await flow.get_tree().physics_frame
 	boss.set("remaining", 99.0)
@@ -220,8 +220,8 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 			"Quarantine Master: moored boat with rats aboard is detected and marked in enemy ink before ignition")
 
 		# Wait for boat ignition.
-		t0 = Time.get_ticks_msec()
-		while int(boss.get("boats_ignited")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+		t0 = Run.now_ms()
+		while int(boss.get("boats_ignited")) < 1 and Run.now_ms() - t0 < 3500:
 			if sim.has_rat(rat_aboard):
 				sim.set_rat_position(rat_aboard, deck_mid)
 			if sim.has_rat(rat_shore):
@@ -269,8 +269,8 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 	# Ward I: breaking Ward posts ends his Ward.
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 1)
-	t0 = Time.get_ticks_msec()
-	while not bool(boss.get("_ward_pens_live")) and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while not bool(boss.get("_ward_pens_live")) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(harbour_scene)
 		await flow.get_tree().physics_frame
 	var ward_pens_n: int = int(boss.call("_active_ward_pens"))
@@ -346,8 +346,8 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 		"Net-Caster: net landing patch is marked in enemy ink before it falls")
 
 	# Hold staged rats in the patch until the net lands.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("nets_landed")) < 1 and Time.get_ticks_msec() - t0 < 2500:
+	var t0: int = Run.now_ms()
+	while int(boss.get("nets_landed")) < 1 and Run.now_ms() - t0 < 2500:
 		for k in caught_group.size():
 			if sim.has_rat(caught_group[k]):
 				var ang: float = TAU * float(k) / float(maxi(1, caught_group.size()))
@@ -413,8 +413,8 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 
 	# Biting the Net-Caster also frees caught rats.
 	boss.call("begin_cast_net", patch_pos, false, 0.40)
-	t0 = Time.get_ticks_msec()
-	while (boss.get("active_nets") as Array).is_empty() and Time.get_ticks_msec() - t0 < 2000:
+	t0 = Run.now_ms()
+	while (boss.get("active_nets") as Array).is_empty() and Run.now_ms() - t0 < 2000:
 		for k in caught_group.size():
 			if sim.has_rat(caught_group[k]):
 				var ang: float = TAU * float(k) / float(maxi(1, caught_group.size()))
@@ -440,16 +440,16 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 			drown_rats.append(rid)
 	var drowned_before: int = int(boss.get("rats_drowned"))
 	boss.call("begin_cast_net", lip_patch, false, 0.40)
-	t0 = Time.get_ticks_msec()
-	while (boss.get("active_nets") as Array).is_empty() and Time.get_ticks_msec() - t0 < 2000:
+	t0 = Run.now_ms()
+	while (boss.get("active_nets") as Array).is_empty() and Run.now_ms() - t0 < 2000:
 		for k in drown_rats.size():
 			if sim.has_rat(drown_rats[k]):
 				sim.set_rat_position(drown_rats[k], lip_patch + along * (float(k - 1) * 0.45))
 		_clear_interrupts(harbour_scene)
 		await flow.get_tree().physics_frame
 	# Let the net haul them over the lip to water_edge.at + out * 1.5 and drown them.
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("rats_drowned")) <= drowned_before and Time.get_ticks_msec() - t0 < 5000:
+	t0 = Run.now_ms()
+	while int(boss.get("rats_drowned")) <= drowned_before and Run.now_ms() - t0 < 5000:
 		boss.set("remaining", 99.0)
 		_clear_interrupts(harbour_scene)
 		await flow.get_tree().physics_frame
@@ -467,8 +467,8 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 1)
 	var goal_w1: int = int(boss.call("ward_goal", 1))
-	t0 = Time.get_ticks_msec()
-	while bool(raid.get("active")) and Time.get_ticks_msec() - t0 < 6000:
+	t0 = Run.now_ms()
+	while bool(raid.get("active")) and Run.now_ms() - t0 < 6000:
 		var active_copy: Array = (boss.get("active_nets") as Array).duplicate()
 		for n_v: Variant in active_copy:
 			var n: Dictionary = n_v as Dictionary
@@ -500,9 +500,9 @@ static func _beat_and_verify_trophy(flow: Node, scene_node: Node, boss: Node3D, 
 	inf.gain_cap = 0.0
 	var beaten_before: int = int(scene_node.beaten)
 	inf.bite(100000.0, 1000.0)
-	var t0: int = Time.get_ticks_msec()
+	var t0: int = Run.now_ms()
 	var was_beaten := false
-	while (int(scene_node.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Time.get_ticks_msec() - t0 < 3500:
+	while (int(scene_node.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Run.now_ms() - t0 < 3500:
 		if is_instance_valid(boss) and bool(boss.get("is_beaten")):
 			was_beaten = true
 		_clear_interrupts(scene_node)
@@ -521,8 +521,8 @@ static func _beat_and_verify_trophy(flow: Node, scene_node: Node, boss: Node3D, 
 
 
 static func _wait_harbour_ready(flow: Node, harbour_scene: Node) -> void:
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 12000:
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 12000:
 		_clear_interrupts(harbour_scene)
 		await flow.get_tree().physics_frame
 		var worker: Thread = harbour_scene.worker as Thread

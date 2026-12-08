@@ -170,7 +170,7 @@ static func draw_bar(marks: Control, at: Vector2, width: float, height: float, t
 ## to the Lead Rat (with PRIMARY_HYSTERESIS on `current_primary_id`).
 static func collect_bars(tree: SceneTree, current_primary_id := 0) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	for ward: Node in tree.get_nodes_in_group("raid_boss"):
 		# A Ward's meter or foe is freed a frame before the Ward leaves the group.
 		if not is_instance_valid(ward.meter) or not is_instance_valid(ward.foe):

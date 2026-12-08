@@ -223,7 +223,7 @@ func _cut_all(high: float) -> void:
 ## catches on the street.
 func poll(budget := 3) -> void:
 	if _task >= 0:
-		if not WorkerThreadPool.is_task_completed(_task):
+		if not Run.task_done(_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1

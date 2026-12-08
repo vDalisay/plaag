@@ -67,7 +67,7 @@ func follow(intensity: float, delta: float) -> void:
 	var real := delta / maxf(0.05, Engine.time_scale)
 	_strength = move_toward(_strength, want, real * (3.2 if want > _strength else 1.0 / GONE))
 	_snap = maxf(0.0, _snap - real * 5.0)
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+	if _task >= 0 and Run.task_done(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		for motif: String in _prints:

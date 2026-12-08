@@ -1088,7 +1088,7 @@ func _draw_boss() -> void:
 		tip = 0.28 if _split else 0.10 * sin(at12 * 40.0)
 	elif state == WARD1_EXHAUSTED:
 		tip = 0.18
-	var hit_flash := heart != null and is_instance_valid(heart) and heart.infection.flashing(Time.get_ticks_msec())
+	var hit_flash := heart != null and is_instance_valid(heart) and heart.infection.flashing(Run.now_ms())
 	var frame_xf := Transform3D(turn * Basis(Vector3.BACK, tip) * scale_by, position + bob)
 	cast.place("cart", frame_xf, state == WARD1_EXHAUSTED and hit_flash)
 	for k in 4:
@@ -1128,7 +1128,7 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
 	if over or ward > 1:
 		return
 	var rope_top := xf * (Works.BELL_AT + Vector3(0.0, -0.2 - 0.3 * shown, -1.15))
-	var flash := s.infection.flashing(Time.get_ticks_msec())
+	var flash := s.infection.flashing(Run.now_ms())
 	if state == WARD1_CLIMB:
 		var t := 1.0 - clampf(left / maxf(0.1, WARD1_CLIMB_TIME / haste()), 0.0, 1.0)
 		if t < 0.35:
@@ -1159,7 +1159,7 @@ func _draw_seal_penitent(s: Soul, xf: Transform3D, shown: float) -> void:
 	if s == active_penitent and penitent_at_cart:
 		var rope_top := xf * (Works.BELL_AT + Vector3(0.0, -0.2 - 0.3 * shown, -1.15))
 		var pose := "ring2" if frame(clock, 3.0, 2) else "ring1"
-		var flash := s.infection.flashing(Time.get_ticks_msec())
+		var flash := s.infection.flashing(Run.now_ms())
 		var at := Vector3(0.0, 0.0, RINGER_AT.z)
 		cast.place(pose, xf * Transform3D(Basis.from_scale(Vector3.ONE * PENITENT_SIZE / BIG), at), flash)
 		cast.bar("rope", rope_top, xf * (at + Vector3(0.0, 1.35, 0.5)), 0.10)

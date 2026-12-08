@@ -151,9 +151,9 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 		pp.wait = 0.0
 		staged.append(pp)
 		big_peasants.append(pp)
-	var t0: int = Time.get_ticks_msec()
+	var t0: int = Run.now_ms()
 	var big_fighting := 0
-	while Time.get_ticks_msec() - t0 < 2500:
+	while Run.now_ms() - t0 < 2500:
 		_clear_interrupts(field_scene)
 		big_fighting = 0
 		for pp: Person in big_peasants:
@@ -175,10 +175,10 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 			pp.infection.ward_left = 0.0
 			pp.infection.catch_plague(0.0, 100000.0)
 			killed_big += 1
-	t0 = Time.get_ticks_msec()
+	t0 = Run.now_ms()
 	var survivors_fleeing := 0
 	var survivors_fighting := 0
-	while Time.get_ticks_msec() - t0 < 2000:
+	while Run.now_ms() - t0 < 2000:
 		_clear_interrupts(field_scene)
 		survivors_fleeing = 0
 		survivors_fighting = 0
@@ -218,10 +218,10 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 		pp.wait = 0.0
 		staged.append(pp)
 		small_peasants.append(pp)
-	t0 = Time.get_ticks_msec()
+	t0 = Run.now_ms()
 	var small_fleeing := 0
 	var small_fighting := 0
-	while Time.get_ticks_msec() - t0 < 2000:
+	while Run.now_ms() - t0 < 2000:
 		_clear_interrupts(field_scene)
 		small_fleeing = 0
 		small_fighting = 0
@@ -275,8 +275,8 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 	var landed_before: int = int(folk.sweeps_landed)
 	var kills_before: int = int(folk.sweep_kills)
 	var lead_hits_before: int = int(folk.sweep_lead_hits)
-	t0 = Time.get_ticks_msec()
-	while (int(folk.sweeps_started) <= started_before or folk.active_sweeps.is_empty()) and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while (int(folk.sweeps_started) <= started_before or folk.active_sweeps.is_empty()) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(field_scene)
 		await flow.get_tree().physics_frame
 
@@ -316,8 +316,8 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 		lead.position = Vector3(inside_pt.x, lead.position.y, inside_pt.z)
 		lead.velocity = Vector3.ZERO
 
-		t0 = Time.get_ticks_msec()
-		while int(folk.sweeps_landed) <= landed_before and Time.get_ticks_msec() - t0 < 2500:
+		t0 = Run.now_ms()
+		while int(folk.sweeps_landed) <= landed_before and Run.now_ms() - t0 < 2500:
 			_clear_interrupts(field_scene)
 			if not folk.active_sweeps.is_empty() and int(folk.sweep_kills) > kills_before:
 				premature_cut = true
@@ -403,8 +403,8 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 	var dog_kills_before: int = int(folk.dog_kills)
 	var dog_scatters_before: int = int(folk.dog_scatters)
 	var returned_before: int = int(folk.dogs_returned)
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 4000:
+	t0 = Run.now_ms()
+	while Run.now_ms() - t0 < 4000:
 		_clear_interrupts(field_scene)
 		if int(folk.dogs_harried) > harried_before and int(folk.dogs_returned) > returned_before:
 			break
@@ -454,10 +454,10 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 		pp.infection.ward_left = 12.0
 		staged.append(pp)
 		pilgrims.append(pp)
-	t0 = Time.get_ticks_msec()
+	t0 = Run.now_ms()
 	var pil_fleeing := 0
 	var pil_fighting := 0
-	while Time.get_ticks_msec() - t0 < 2500:
+	while Run.now_ms() - t0 < 2500:
 		_clear_interrupts(field_scene)
 		pil_fleeing = 0
 		pil_fighting = 0

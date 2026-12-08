@@ -164,7 +164,7 @@ func ensure_pools() -> bool:
 		_cut.resize(11)
 		_cut_task = WorkerThreadPool.add_group_task(_cut_one, 11, 2, false, "Murder")
 		return false
-	if not WorkerThreadPool.is_group_task_completed(_cut_task):
+	if not Run.group_done(_cut_task):
 		return false
 	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
 	# No bone rim of their own: the Colony's line is their rim.

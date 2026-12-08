@@ -425,7 +425,7 @@ func elite_bars() -> Array:
 	var out := []
 	if scene == null or scene.rites == null:
 		return out
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	for t: RefCounted in scene.rites.trophies:
 		if t.of_boss or t.state != "worn":
 			continue
@@ -1624,7 +1624,7 @@ func _fall(p: Person) -> void:
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	for i in range(_flung.size() - 1, -1, -1):
 		var f := _flung[i]
 		# The blow that killed them flashes like any other.
@@ -1689,7 +1689,7 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 func _flash_struck(pose_clock: int, drawn_view: Rect2) -> void:
 	if _flashed.is_empty():
 		return
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	var cam := get_viewport().get_camera_3d()
 	var toward := cam.global_basis.z * 0.12 if cam else Vector3.UP * 0.12
 	for p: Person in _flashed.keys():

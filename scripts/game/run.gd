@@ -93,15 +93,48 @@ var rounds_played := 0
 var save_path := SAVE_PATH
 ## True with --dev (developer shortcuts such as R to restart a run).
 var dev_mode := false
+## True under --endless-check: the run keeps to its seed and to the frames' own
+## time, never to the wall clock or to how fast the machine is, so one seed plays
+## out the same way every time (docs/work/tests/STEADY.md).
+var pinned := false
+var _frames_s := 0.0
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	dev_mode = args.has("--dev")
+	pinned = args.has("--endless-check")
+	if pinned:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		seed(round_seed())
+	set_process(pinned)
 	if args.has("--fresh"):
 		reset()
 	else:
 		load_run()
+
+
+func _process(delta: float) -> void:
+	_frames_s += delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.0
+
+
+## Milliseconds since start, for what keeps time by the clock on the wall
+## (hit flashes, rate limits, a check's patience). When `pinned` it is the
+## frames' own unscaled time instead, the same on every run of a seed.
+func now_ms() -> int:
+	return int(_frames_s * 1000.0) if pinned else Time.get_ticks_msec()
+
+
+## Whether a worker task is done, for a caller that waits on it once it is. When
+## `pinned` it is done at the first asking (the caller's wait then finishes it), so
+## what the worker makes arrives on the same frame whatever the machine's speed.
+func task_done(task: int) -> bool:
+	return pinned or WorkerThreadPool.is_task_completed(task)
+
+
+## task_done() for a group task.
+func group_done(task: int) -> bool:
+	return pinned or WorkerThreadPool.is_group_task_completed(task)
 
 
 # ---------------------------------------------------------------------- stats

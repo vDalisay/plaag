@@ -139,8 +139,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 		cp.flee_wait = 0.0
 		staged.append(cp)
 		bearers.append(cp)
-	var t0: int = Time.get_ticks_msec()
-	while int(folk.corpses_dropped) <= drops_before and Time.get_ticks_msec() - t0 < 3000:
+	var t0: int = Run.now_ms()
+	while int(folk.corpses_dropped) <= drops_before and Run.now_ms() - t0 < 3000:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var dropped: Node3D = folk.last_dropped_corpse as Node3D
@@ -163,8 +163,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 		_ensure_ring_followers(sim, nav, drop_pos, 10, 0.9)
 		colony.sim.relayout()
 		colony._emit_counts_changed()
-		t0 = Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < 3500:
+		t0 = Run.now_ms()
+		while Run.now_ms() - t0 < 3500:
 			_clear_interrupts(pits_scene)
 			lead.velocity = Vector3.ZERO
 			if bool(dropped.get("eaten")) or int(dropped.get("meals_left")) <= 0:
@@ -225,8 +225,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	lead._invulnerable_left = 0.0
 	lead.god_mode = false
 
-	t0 = Time.get_ticks_msec()
-	while (int(folk.earth_thrown) <= thrown_before or folk.earth_flights.is_empty()) and Time.get_ticks_msec() - t0 < 3000:
+	t0 = Run.now_ms()
+	while (int(folk.earth_thrown) <= thrown_before or folk.earth_flights.is_empty()) and Run.now_ms() - t0 < 3000:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var marked_before_land := false
@@ -241,8 +241,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 		lead.position = Vector3(earth_target.x, lead.position.y, earth_target.z)
 		lead.velocity = Vector3.ZERO
 		var placed_earth_rats: Array[int] = _ensure_ring_followers(sim, nav, earth_target, 12, 0.7)
-		t0 = Time.get_ticks_msec()
-		while int(folk.earth_landed) <= landed_before and Time.get_ticks_msec() - t0 < 2500:
+		t0 = Run.now_ms()
+		while int(folk.earth_landed) <= landed_before and Run.now_ms() - t0 < 2500:
 			_clear_interrupts(pits_scene)
 			if not folk.earth_flights.is_empty() and int(folk.earth_kills) > kills_before:
 				premature_kill = true
@@ -318,8 +318,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	var spreads_before: int = int(folk.frenzy_spreads)
 	var lash_origin := f_lasher.position
 	var d_lash_before: float = _mean_rat_dist(sim, lash_rat_ids, lash_origin)
-	t0 = Time.get_ticks_msec()
-	while int(folk.lashes_landed) <= lashes_before and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while int(folk.lashes_landed) <= lashes_before and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(pits_scene)
 		lash_origin = f_lasher.position
 		d_lash_before = _mean_rat_dist(sim, lash_rat_ids, lash_origin)
@@ -410,8 +410,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 			if test_rat >= 0:
 				var start_rat_hp: float = sim.rat_hp(test_rat)
 				var burns_before: int = int(folk.fire_ring_burns)
-				t0 = Time.get_ticks_msec()
-				while Time.get_ticks_msec() - t0 < 1200:
+				t0 = Run.now_ms()
+				while Run.now_ms() - t0 < 1200:
 					_clear_interrupts(pits_scene)
 					if not bool(cordon.active):
 						break

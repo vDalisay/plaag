@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 
 
 func _start_hitstop(duration: float, scale: float, priority: int) -> void:
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	if priority <= 0 and now - _last_low_ms < LOW_PRIORITY_GAP_MS:
 		return
 	if _hitstop_left > 0.0 and priority < _hitstop_priority:

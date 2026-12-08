@@ -183,7 +183,7 @@ func draw(p: Person) -> void:
 	if sick > f.sick + 0.4:
 		f.struck = _clock
 	f.sick = sick
-	_whiten(f, p.infection.flashing(Time.get_ticks_msec()))
+	_whiten(f, p.infection.flashing(Run.now_ms()))
 	var phase: String = fight.phase
 	if fight.casts > f.casts:
 		f.casts = fight.casts
@@ -338,7 +338,7 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	d.block.set_instance_shader_parameter(&"edged", 0.0)
 	d.block.set_instance_shader_parameter(&"lift_scale", 0.0)
 	d.flash_from = p.infection.flash_from
-	d.white = InfectionComponent.lit(d.flash_from, Time.get_ticks_msec())
+	d.white = InfectionComponent.lit(d.flash_from, Run.now_ms())
 	d.block.set_instance_shader_parameter(&"flash", 1.0 if d.white else 0.0)
 	d.block.show()
 	fallen.append(d)
@@ -372,7 +372,7 @@ func _physics_process(delta: float) -> void:
 func _lie(d: Fallen, delta: float) -> bool:
 	var last := d.t
 	d.t += delta
-	if d.white and not InfectionComponent.lit(d.flash_from, Time.get_ticks_msec()):
+	if d.white and not InfectionComponent.lit(d.flash_from, Run.now_ms()):
 		d.white = false
 		d.block.set_instance_shader_parameter(&"flash", 0.0)
 	var pose := "dead"

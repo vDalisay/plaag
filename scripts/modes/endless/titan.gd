@@ -47,6 +47,7 @@ func setup(owner_arms: Node) -> void:
 	arms = owner_arms
 	scene = arms.scene
 	lead = arms.lead
+	_blows.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	scene.chunk_loaded.connect(_rebuilt)
 	set_process(false)
 

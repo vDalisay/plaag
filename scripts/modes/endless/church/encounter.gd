@@ -314,7 +314,7 @@ static func stand(at: Vector3, yaw: float, size: float, lean := LEAN) -> Transfo
 ## A living soul in a pose, or a dead one in the air or on the stones.
 func put(s: Soul, pose: String) -> void:
 	if s.dead < 0.0:
-		cast.place(pose, stand(s.global_position, s.yaw, s.size), s.infection.flashing(Time.get_ticks_msec()))
+		cast.place(pose, stand(s.global_position, s.yaw, s.size), s.infection.flashing(Run.now_ms()))
 		return
 	if s.dead > 12.0 and fmod(s.dead, 0.3) > 0.15:
 		return

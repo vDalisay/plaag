@@ -214,7 +214,7 @@ var _probe := SphereShape3D.new()   # body-sized probe for the door steering
 
 func _ready() -> void:
 	if rng_seed == 0:
-		_rng.randomize()
+		_rng.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	else:
 		_rng.seed = rng_seed
 	var woman := (_rng.randi() & 1) == 1

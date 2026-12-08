@@ -161,7 +161,7 @@ func show_year(from: int, to: int) -> void:
 func hurt() -> void:
 	_ribs_left = RIBS_SHOW
 	_ribs_pop = 1.0
-	if mark != null and Time.get_ticks_msec() - _struck_at > 120:
+	if mark != null and Run.now_ms() - _struck_at > 120:
 		struck()
 
 
@@ -172,7 +172,7 @@ func hurt() -> void:
 func struck(from_dir := Vector2.ZERO) -> void:
 	if mark == null:
 		return
-	_struck_at = Time.get_ticks_msec()
+	_struck_at = Run.now_ms()
 	rim.struck(from_dir)
 	mark.struck(from_dir)
 
@@ -366,7 +366,7 @@ func _process(delta: float) -> void:
 		_slot_alphas[slot_idx] = move_toward(_slot_alphas[slot_idx], want, delta / FADE)
 	_boss_alpha = _slot_alphas[0]
 	var camera := get_viewport().get_camera_3d()
-	var drawing := floori(Time.get_ticks_msec() * 0.024)
+	var drawing := floori(Run.now_ms() * 0.024)
 	if camera == null or camera.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
@@ -427,7 +427,7 @@ func _draw_boss_slot(slot_idx: int, bar_rect: Rect2, block_top: float, entry: Di
 	var state := layer_state(float(entry.get("value", 0.0)), cuts_in)
 	var share := float(state["share"])
 	var below := int(state["below"])
-	var struck_now := int(entry.get("struck_until", 0)) > Time.get_ticks_msec()
+	var struck_now := int(entry.get("struck_until", 0)) > Run.now_ms()
 	var is_open := bool(entry.get("open", false))
 	var net := float(entry.get("net", 0.0))
 

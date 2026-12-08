@@ -62,6 +62,8 @@ var _contact: Contact
 var _beat := 0
 var _beat_left := 1.6
 var _jab_left := 0.0
+static var _made := 0
+var _order := _count_made()       # which one he is, in the order they came; parts two who stand on one spot
 
 @onready var infection: InfectionComponent = $Infection
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -71,7 +73,7 @@ func _ready() -> void:
 	add_to_group("exterminator")
 	add_to_group("townsfolk")
 	if rng_seed == 0:
-		_rng.randomize()
+		_rng.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	else:
 		_rng.seed = rng_seed
 	_props = Props.new(_rng.randi())
@@ -269,6 +271,11 @@ func walk(dir: Vector3, speed: float, delta: float) -> void:
 	face(d, delta * 6.0)
 
 
+static func _count_made() -> int:
+	_made += 1
+	return _made
+
+
 ## Two who tower keep a cloak's width between them, so that each is seen.
 func _apart() -> Vector3:
 	var push := Vector3.ZERO
@@ -279,7 +286,7 @@ func _apart() -> Vector3:
 		off.y = 0.0
 		var near := APART - off.length()
 		if near > 0.0:
-			push += (off.normalized() if off.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, float(get_instance_id() % 7))) * near
+			push += (off.normalized() if off.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, float(_order % 7))) * near
 	return (push * 2.0).limit_length(5.0)
 
 
@@ -328,7 +335,7 @@ func _on_bitten(_chunk: float) -> void:
 		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.45, 0.35), 0.08)
 	else:
 		# Rate-limited deflect feedback so the player sees why weak solo bites drain back.
-		var now := Time.get_ticks_msec()
+		var now := Run.now_ms()
 		if now - _last_deflect_ms >= 320:
 			_last_deflect_ms = now
 			GameFeel.flash(get_tree(), _visual, Color(0.68, 0.85, 0.62), 0.07)

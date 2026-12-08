@@ -353,7 +353,7 @@ func adopt(cat: Node3D) -> void:
 
 ## [over its head, 0..1 bitten, size] for the larger ones, while they are fought.
 func bars() -> Array:
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	var out := []
 	for i in range(_last_bars.size() - 1, -1, -1):
 		if _last_bars[i][3] > now:
@@ -847,7 +847,7 @@ func _fall(c: Creature) -> void:
 	away.y = 0.0
 	away = away.normalized() if away.length_squared() > 0.01 else Vector3.RIGHT
 	var large: bool = BARS.has(c.kind)
-	if large and figures and c.infection.struck_until > Time.get_ticks_msec():
+	if large and figures and c.infection.struck_until > Run.now_ms():
 		# The creature can return to the pool before the HUD draws the blow.
 		var head := at + Vector3.UP * (1.7 if c.kind == "pig" else 1.9) * c.size
 		_last_bars.append([head, 1.0, BARS[c.kind], c.infection.struck_until])
@@ -1171,7 +1171,7 @@ func _draw(delta: float) -> void:
 		if wide and c.kind in ["chick", "pigeon", "hen"] and c.state in [GRAZE, FLEE] and c.hurt <= 0.0 and c.peck <= 0.0:
 			pose = 0
 		# Printed in paper for two drawings when a hit lands (InfectionComponent.flashing).
-		var struck := c.infection.flashing(Time.get_ticks_msec())
+		var struck := c.infection.flashing(Run.now_ms())
 		if c.hurt > 0.0:
 			var drawing := int((HURT - c.hurt) * 12.0)
 			if not UiKit.reduce_motion():

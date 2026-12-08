@@ -1795,7 +1795,7 @@ func _draw_boss() -> void:
 		return
 	var pose := _pose()
 	var body := _body_xf()
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	var flash := heart.infection.flashing(now) if heart != null and is_instance_valid(heart) else false
 	var beat := floori(clock * 12.0)
 	if _hit > 0.0 and not UiKit.reduce_motion() and not over:

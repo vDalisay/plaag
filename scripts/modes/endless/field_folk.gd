@@ -721,7 +721,7 @@ func _step_dogs(delta: float) -> void:
 func _animate_dog(dog: Dog) -> void:
 	if dog.block == null or not is_instance_valid(dog.block):
 		return
-	var white: bool = dog.infection.flashing(Time.get_ticks_msec())
+	var white: bool = dog.infection.flashing(Run.now_ms())
 	if white != dog.white:
 		dog.white = white
 		dog.block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)

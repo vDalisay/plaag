@@ -299,7 +299,7 @@ static func _cut_all(jobs: Dictionary) -> void:
 
 ## Takes over what `warm` has cut, waiting for it if `wait`.
 static func take_warm(wait: bool) -> void:
-	if _warm_task < 0 or not (wait or WorkerThreadPool.is_task_completed(_warm_task)):
+	if _warm_task < 0 or not (wait or Run.task_done(_warm_task)):
 		return
 	WorkerThreadPool.wait_for_task_completion(_warm_task)
 	_warm_task = -1

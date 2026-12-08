@@ -81,7 +81,7 @@ static func flush(wait := false) -> void:
 static func _finish(id: String, wait: bool) -> bool:
 	var job: Dictionary = _pending[id]
 	var task: int = job.task
-	if not wait and not WorkerThreadPool.is_task_completed(task):
+	if not wait and not Run.task_done(task):
 		return false
 	WorkerThreadPool.wait_for_task_completion(task)
 	_pending.erase(id)
@@ -134,13 +134,13 @@ func set_board(print_: Texture2D) -> void:
 
 
 func rattle() -> void:
-	_shake_until = Time.get_ticks_msec() + 500
+	_shake_until = Run.now_ms() + 500
 
 
 ## Stands at `at`, facing the page. `zoom` keeps it readable when the page widens.
 func stand(at: Vector3, camera: Camera3D, zoom := 1.0, swing := 0.0) -> void:
-	var t := floorf(Time.get_ticks_msec() * 0.012)
-	if Time.get_ticks_msec() < _shake_until:
+	var t := floorf(Run.now_ms() * 0.012)
+	if Run.now_ms() < _shake_until:
 		swing += (0.16 if int(t) % 2 else -0.16) * (0.0 if UiKit.reduce_motion() else 1.0)
 	var wide := size * zoom
 	global_transform = Transform3D(camera.global_basis.orthonormalized() * Basis(Vector3.BACK, swing) * Basis.from_scale(Vector3(wide, wide * BOX.size.y / BOX.size.x, 1.0)), at)

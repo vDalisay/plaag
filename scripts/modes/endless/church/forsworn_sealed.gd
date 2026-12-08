@@ -1771,7 +1771,7 @@ func _draw_boss() -> void:
 	_draw_kit()
 	var pose := _pose()
 	var body := _body_xf(pose)
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	var flash := heart.infection.flashing(now) if heart != null and is_instance_valid(heart) else false
 	if over or state == DIE:
 		flash = _fell < 0.4 and floori(_fell * 12.0) % 2 == 0

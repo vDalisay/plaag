@@ -36,7 +36,7 @@ var _specks: Array[Array] = []
 
 func _ready() -> void:
 	name = "Fleas"
-	rng.randomize()
+	rng.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	_left = interval
 	_build_specks()
 

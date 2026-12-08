@@ -357,7 +357,7 @@ func _ask(name: String, spec: Array) -> void:
 		return
 	_prints[name] = null
 	_tasks.append(WorkerThreadPool.add_task(_print_all.bind({name: spec}, [name], _px)))
-	if _tasks.size() > 8 and WorkerThreadPool.is_task_completed(_tasks[0]):
+	if _tasks.size() > 8 and Run.task_done(_tasks[0]):
 		WorkerThreadPool.wait_for_task_completion(_tasks.pop_front())
 
 

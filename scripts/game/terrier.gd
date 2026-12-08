@@ -118,7 +118,7 @@ func _ready() -> void:
 	add_to_group("terrier")
 	add_to_group("exterminator_pets")
 	if rng_seed == 0:
-		_rng.randomize()
+		_rng.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	else:
 		_rng.seed = rng_seed
 	_props = Props.new(_rng.randi())

@@ -229,8 +229,8 @@ func check_archangel() -> void:
 		lead.god_mode = was_god
 		return
 	angel.lull_time = 1.5
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(angel) and not angel.sealed and Time.get_ticks_msec() - start < 40000:
+	var start := Run.now_ms()
+	while is_instance_valid(angel) and not angel.sealed and Run.now_ms() - start < 40000:
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
 		await get_tree().physics_frame
@@ -318,8 +318,8 @@ func check_archangel() -> void:
 	angel._lead_rest = 0.0
 	var infection: InfectionComponent = angel.heart.infection
 	var pilgrims := false
-	start = Time.get_ticks_msec()
-	while is_instance_valid(angel) and angel.state != angel.DIE and Time.get_ticks_msec() - start < 90000:
+	start = Run.now_ms()
+	while is_instance_valid(angel) and angel.state != angel.DIE and Run.now_ms() - start < 90000:
 		await get_tree().physics_frame
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
@@ -388,6 +388,9 @@ func check_rage() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	check(rage.active and started[0] == 1 and rage.fired >= 1, "Rage: the key fires it over a third")
+	# What the sim is handed is synced at the start of each sim step, from the numbers of
+	# the frame before; sync now so both sides of each ratio are from the same frame.
+	colony._sync_params()
 	var chunk_ratio: float = colony.synced_chunk / maxf(0.001, colony.bite_chunk)
 	var cooldown_ratio: float = colony.synced_cooldown / maxf(0.001, colony.bite_cooldown)
 	var speed_ratio: float = colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace())
@@ -414,6 +417,7 @@ func check_rage() -> void:
 	await get_tree().physics_frame
 	# (It fills again at once from the street's kills, a little.)
 	check(not rage.active and rage.level < 0.01 and ended[0] == 1 and waited < 6.5, "Rage: it burns out and ends (%.2f s)" % waited)
+	colony._sync_params()
 	check(is_equal_approx(colony.synced_chunk, colony.bite_chunk) and is_equal_approx(colony.synced_cooldown, colony.bite_cooldown)
 		and absf(colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace()) - 1.0) < 0.03,
 		"Rage: the Colony's numbers come back (chunk %.3f/%.3f, cooldown %.3f/%.3f, speed %.3f/%.3f; quiet %.2f, burst %.2f, gorge %.2f)" % [colony.synced_chunk,
@@ -740,8 +744,8 @@ func check_reliquary_end() -> void:
 		lead.god_mode = was_god
 		return
 	boss.lull_time = 1.5
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.sealed and Run.now_ms() - start < 40000:
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
 		if church.page.modal:
@@ -845,8 +849,8 @@ func check_reliquary_end() -> void:
 	# Finish Ward I's exhausted bar into the lull, and verify pilgrims flee across the ring.
 	var infection: InfectionComponent = boss.heart.infection
 	var pilgrims := false
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.ward == 1 and not boss.over and Time.get_ticks_msec() - start < 30000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and boss.ward == 1 and not boss.over and Run.now_ms() - start < 30000:
 		await get_tree().physics_frame
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
@@ -911,8 +915,8 @@ func check_bell_end() -> void:
 		lead.god_mode = was_god
 		return
 	boss.lull_time = 1.5
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.sealed and Run.now_ms() - start < 40000:
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
 		if church.page.modal:
@@ -1011,8 +1015,8 @@ func check_bell_end() -> void:
 	var peak_r := 0.0
 	var hit_inside := false
 	var outside_safe := true
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and Time.get_ticks_msec() - start < 20000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and Run.now_ms() - start < 20000:
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
 		if get_tree().paused:
@@ -1059,8 +1063,8 @@ func check_bell_end() -> void:
 	# Finish Ward I's exhausted bar into the lull, and verify penitents flee across the ring.
 	var infection: InfectionComponent = boss.heart.infection
 	var penitents := false
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.ward == 1 and not boss.over and Time.get_ticks_msec() - start < 30000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and boss.ward == 1 and not boss.over and Run.now_ms() - start < 30000:
 		await get_tree().physics_frame
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
@@ -1078,8 +1082,8 @@ func check_bell_end() -> void:
 	# Ward II: the bell cracks and rings run both ways (outward and inward from the seal).
 	var w2_stand: Vector2 = colony.nav.resolve_xy(Vector2(boss.ring_at.x + boss.ring_r - 3.0, boss.ring_at.z))
 	lead.global_position = Vector3(w2_stand.x, lead.global_position.y, w2_stand.y)
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.ward == 2 and not boss.over and not (boss.ward2_saw_out and boss.ward2_saw_in) and Time.get_ticks_msec() - start < 30000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and boss.ward == 2 and not boss.over and not (boss.ward2_saw_out and boss.ward2_saw_in) and Run.now_ms() - start < 30000:
 		if scene.picker.visible and not scene.picker.closing:
 			scene.picker.select("")
 		await get_tree().physics_frame
@@ -1138,8 +1142,8 @@ func check_inquisitor_end() -> void:
 		return
 	_inq_boss = boss
 	boss.lull_time = 1.5
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.sealed and Run.now_ms() - start < 40000:
 		_inquisitor_tend()
 		await get_tree().physics_frame
 	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"]) if is_instance_valid(boss) else 0
@@ -1232,8 +1236,8 @@ func check_inquisitor_end() -> void:
 	# Ward I: his crosses' arms run out to the seal and stop there.
 	_inquisitor_put_lead(boss.ring_at + _inquisitor_away(boss) * (boss.ring_r * 0.5))
 	var cross: SealedFightScript.Blow = null
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and cross == null and Time.get_ticks_msec() - start < 15000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and cross == null and Run.now_ms() - start < 15000:
 		_inquisitor_tend()
 		for b: SealedFightScript.Blow in boss.blows:
 			if b.kind == "cross":
@@ -1359,8 +1363,8 @@ func check_inquisitor_end() -> void:
 	var dweller: int = sim.add_rat(false, near_p)
 	colony._emit_counts_changed()
 	var fire_wounds_before: int = int(boss.rec["fire_wounds"])
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not run.done and Time.get_ticks_msec() - start < 12000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and not run.done and Run.now_ms() - start < 12000:
 		_inquisitor_tend()
 		if not get_tree().paused:
 			if dweller >= 0 and sim.has_rat(dweller):
@@ -1398,8 +1402,8 @@ func check_inquisitor_end() -> void:
 	boss._chain_t = 0.0
 	var knot: InquisitorSealedScript.Chain = null
 	var knot_from := INF
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < 12000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < 12000:
 		_inquisitor_tend()
 		if not get_tree().paused:
 			for c: InquisitorSealedScript.Chain in boss.chains:
@@ -1435,8 +1439,8 @@ func check_inquisitor_end() -> void:
 	var band: SealedFightScript.Blow = null
 	var band_burns := false
 	var band_spares_middle := true
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and (boss.ring_steps < 1 or boss._ring_to >= 0.0) and Time.get_ticks_msec() - start < 15000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and (boss.ring_steps < 1 or boss._ring_to >= 0.0) and Run.now_ms() - start < 15000:
 		_inquisitor_tend()
 		if not get_tree().paused:
 			if band == null:
@@ -1457,8 +1461,8 @@ func check_inquisitor_end() -> void:
 	var crosses_after := false
 	var gaps_spared := true
 	var nodes_burn := false
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < 15000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < 15000:
 		_inquisitor_tend()
 		if not get_tree().paused:
 			if lat == null:
@@ -1491,8 +1495,8 @@ func check_inquisitor_end() -> void:
 		and float(boss.rec["fell"]) >= 0.0 and boss.ring_falls >= 0.0 and not get_tree().has_group("archangel_seal") and scene.director.pace > 0.05,
 		"Inquisitor end: the last chain broken, he kneels for the last time (broken=%d)" % (boss.chains_broken if is_instance_valid(boss) else -1))
 	var on_pyre := false
-	start = Time.get_ticks_msec()
-	while not church.page.won and Time.get_ticks_msec() - start < 15000:
+	start = Run.now_ms()
+	while not church.page.won and Run.now_ms() - start < 15000:
 		_inquisitor_tend()
 		if is_instance_valid(boss) and boss._burnt:
 			on_pyre = on_pyre or boss._ring_dist(boss.position) < 0.3
@@ -1530,8 +1534,8 @@ func _inquisitor_tend() -> void:
 ## Waits for him to stand fighting (not kneeling), then hushes his blows and chains,
 ## so a test can place the Lead Rat without breaking a chain that holds it.
 func _inquisitor_quiet(boss: Variant) -> void:
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and boss.state != boss.FIGHT and Time.get_ticks_msec() - start < 10000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and boss.state != boss.FIGHT and Run.now_ms() - start < 10000:
 		_inquisitor_tend()
 		await get_tree().physics_frame
 	if is_instance_valid(boss) and not boss.over:
@@ -1568,8 +1572,8 @@ func _inquisitor_put_lead(at: Vector3) -> void:
 ## Hurries the Inquisitor's next throw and waits for a chain (at the Lead Rat or
 ## into the Colony) to catch; returns it, or null.
 func _inquisitor_hooked(boss: Variant, on_lead: bool, seconds: float) -> InquisitorSealedScript.Chain:
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < seconds * 1000.0:
 		_inquisitor_tend()
 		if not get_tree().paused:
 			if boss.state == boss.FIGHT and boss.chains.is_empty() and not boss._thrown_open:
@@ -1584,8 +1588,8 @@ func _inquisitor_hooked(boss: Variant, on_lead: bool, seconds: float) -> Inquisi
 ## Bites through the first link of each chain the Inquisitor has hooked, hurrying
 ## his throws, until `done_when` holds; returns whether it did.
 func _inquisitor_bite_until(boss: Variant, done_when: Callable, seconds: float) -> bool:
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not done_when.call() and Time.get_ticks_msec() - start < seconds * 1000.0:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not done_when.call() and Run.now_ms() - start < seconds * 1000.0:
 		_inquisitor_tend()
 		if not get_tree().paused:
 			_inquisitor_bite_one(boss)
@@ -1613,8 +1617,8 @@ func _inquisitor_fill(boss: Variant, from_ward: int) -> bool:
 		return false
 	var infection: InfectionComponent = boss.heart.infection
 	var condemned := false
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.ward == from_ward and not boss.over and Time.get_ticks_msec() - start < 30000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and boss.ward == from_ward and not boss.over and Run.now_ms() - start < 30000:
 		await get_tree().physics_frame
 		_inquisitor_tend()
 		if get_tree().paused:
@@ -1692,8 +1696,8 @@ func check_cherub_end() -> void:
 		lead.god_mode = was_god
 		return
 	boss.lull_time = 1.5
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 40000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.sealed and Run.now_ms() - start < 40000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	# The ring forms: tongues of its fire stood on the seal's line.
@@ -1743,8 +1747,8 @@ func check_cherub_end() -> void:
 		check(across, "Cherub end: where no field lies in the seal its furrows run straight across it (%d furrows)" % lines.size())
 	# The plough: its furrow burns behind it, out to the ring, and spares its gaps.
 	var furrow: SealedFightScript.Blow = null
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and furrow == null and Time.get_ticks_msec() - start < 15000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and furrow == null and Run.now_ms() - start < 15000:
 		_cherub_tend()
 		if not get_tree().paused:
 			_cherub_hurry(boss)
@@ -1762,8 +1766,8 @@ func check_cherub_end() -> void:
 		var span: float = lane[2]
 		gap_n = furrow.gaps.size()
 		reaches = absf(boss._ring_dist(from) - (boss.ring_r - 0.3)) < 0.1 and absf(boss._ring_dist(from + u * span) - (boss.ring_r - 0.3)) < 0.1
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not furrow.done and Time.get_ticks_msec() - start < 15000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not furrow.done and Run.now_ms() - start < 15000:
 			_cherub_tend()
 			if not get_tree().paused and furrow.live():
 				for g: Variant in furrow.gaps:
@@ -1800,8 +1804,8 @@ func check_cherub_end() -> void:
 	var stood := 0
 	var cone_n := 0
 	if roar != null:
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not roar.live() and not roar.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not roar.live() and not roar.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
 		turned = absf(angle_difference(boss.face_yaw("lion"), boss._yaw_of_angle(roar.angle)))
@@ -1850,8 +1854,8 @@ func check_cherub_end() -> void:
 	var landed := INF
 	# The shadow must still be hunting, with a second of its hunt left, when the Lead
 	# Rat is moved: one found near its lock has nothing left to follow; wait for the next.
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < 30000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < 30000:
 		var lock_t: float = (CherubSealedScript.LOCK_TIME + CherubSealedScript.STOOP_TIME) / float(boss.haste())
 		if stoop != null and not stoop.done and not stoop.reversed and stoop.until() > lock_t + 1.0:
 			break
@@ -1874,8 +1878,8 @@ func check_cherub_end() -> void:
 				break
 		# How far the shadow closes on him over the whole of its hunt, frame by frame.
 		var was: float = stoop.at.distance_to(boss._flat(lead.global_position))
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not stoop.reversed and not stoop.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not stoop.reversed and not stoop.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
 			var now_d: float = stoop.at.distance_to(boss._flat(lead.global_position))
@@ -1884,8 +1888,8 @@ func check_cherub_end() -> void:
 		followed = closed > 1.0
 		lock_at = stoop.at
 		_inquisitor_put_lead(lock_at - side * 7.0)
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not stoop.live() and not stoop.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not stoop.live() and not stoop.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
 		if is_instance_valid(boss):
@@ -1914,8 +1918,8 @@ func check_cherub_end() -> void:
 	cut.fill(false)
 	var edge_cut := 0
 	if sweep != null:
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not sweep.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not sweep.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			if not get_tree().paused and sweep.live():
 				for k in 16:
@@ -1944,14 +1948,14 @@ func check_cherub_end() -> void:
 		var d0: float = mark.at.distance_to(boss._flat(lead.global_position))
 		await _cherub_wait(0.4)
 		chased = mark.at.distance_to(boss._flat(lead.global_position)) < d0 - 1.0
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not mark.reversed and not mark.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not mark.reversed and not mark.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
 		mark_lock = mark.at
 		man_turned = absf(angle_difference(boss.face_yaw("man"), boss._yaw_of_angle(boss._lead_angle_to(mark_lock))))
 		_inquisitor_put_lead(mark_lock - side * 6.0)
-		while is_instance_valid(boss) and not mark.live() and not mark.done and Time.get_ticks_msec() - start < 10000:
+		while is_instance_valid(boss) and not mark.live() and not mark.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			await get_tree().physics_frame
 			if not get_tree().paused:
@@ -1972,8 +1976,8 @@ func check_cherub_end() -> void:
 		out_still = maxf(absf(angle_difference(ox_yaw, boss.face_yaw("ox"))), maxf(absf(angle_difference(lion_yaw, boss.face_yaw("lion"))), absf(angle_difference(eagle_yaw, boss.face_yaw("eagle")))))
 	check(is_instance_valid(boss) and out_still < 0.001 and float(boss.rec["out_turned"]) < 0.001,
 		"Cherub end: a face put out hangs dark and never turns again (turned %.4f rad)" % (float(boss.rec["out_turned"]) if is_instance_valid(boss) else -1.0))
-	start = Time.get_ticks_msec()
-	while not church.page.won and Time.get_ticks_msec() - start < 15000:
+	start = Run.now_ms()
+	while not church.page.won and Run.now_ms() - start < 15000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	check(church.page.won and church.end_boss_beaten == "cherub_end",
@@ -2014,8 +2018,8 @@ func _cherub_wait(seconds: float) -> void:
 
 ## Hurries the Cherub's patterns and waits for a blow of `kind`; returns it, or null.
 func _cherub_blow(boss: Variant, kind: String, seconds: float) -> SealedFightScript.Blow:
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < seconds * 1000.0:
 		_cherub_tend()
 		if not get_tree().paused:
 			_cherub_hurry(boss)
@@ -2030,8 +2034,8 @@ func _cherub_blow(boss: Variant, kind: String, seconds: float) -> SealedFightScr
 ## {"open": it could be bitten set down, "out": it was put out}.
 func _cherub_put_out(boss: Variant, kind: String, seconds: float) -> Dictionary:
 	var open := false
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and not boss.put_out.has(kind) and Time.get_ticks_msec() - start < seconds * 1000.0:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and not boss.put_out.has(kind) and Run.now_ms() - start < seconds * 1000.0:
 		_cherub_tend()
 		if not get_tree().paused:
 			_cherub_hurry(boss)
@@ -2052,8 +2056,8 @@ func _cherub_fill(boss: Variant, from_ward: int) -> bool:
 		return false
 	var infection: InfectionComponent = boss.heart.infection
 	var ran := false
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.ward == from_ward and not boss.over and Time.get_ticks_msec() - start < 30000:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and boss.ward == from_ward and not boss.over and Run.now_ms() - start < 30000:
 		await get_tree().physics_frame
 		_cherub_tend()
 		if get_tree().paused:
@@ -2167,8 +2171,8 @@ func check_forsworn() -> void:
 
 	# With it, under the tree, he is called, and his hooks seal the lea round the tree.
 	await _fsw_put(middle + Vector3(-2.0, 0.0, 0.0))
-	var start := Time.get_ticks_msec()
-	while not church.active.has("forsworn") and Time.get_ticks_msec() - start < 4000:
+	var start := Run.now_ms()
+	while not church.active.has("forsworn") and Run.now_ms() - start < 4000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	var boss: Node3D = church.active.get("forsworn")
@@ -2178,8 +2182,8 @@ func check_forsworn() -> void:
 		await _fsw_done(boss, was_god, was_beaten)
 		return
 	boss.lull_time = 1.5
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.sealed and Time.get_ticks_msec() - start < 25000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and not boss.sealed and Run.now_ms() - start < 25000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	if not is_instance_valid(boss) or not boss.sealed:
@@ -2226,8 +2230,8 @@ func check_forsworn() -> void:
 		var q: Vector3 = boss._flat(lead.global_position) - from
 		through = q.dot(u) > 0.0 and absf(q.x * u.z - q.z * u.x) < 1.0
 		reaches = absf(boss._ring_dist(from + u * span) - (boss.ring_r - 1.2)) < 0.2
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and boss._drag == drag and not drag.done and Time.get_ticks_msec() - start < 15000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and boss._drag == drag and not drag.done and Run.now_ms() - start < 15000:
 			_cherub_tend()
 			if not get_tree().paused and drag.live():
 				var head: float = drag.speed * (drag.t - drag.warn)
@@ -2248,8 +2252,8 @@ func check_forsworn() -> void:
 		aimed = absf(angle_difference(cut.angle, boss._lead_angle(cut.at))) < 0.1
 		var u := Vector3(cos(cut.angle), 0.0, sin(cut.angle))
 		var n := Vector3(-u.z, 0.0, u.x)
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not cut.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not cut.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			if not get_tree().paused and cut.live():
 				cut_on = cut_on or boss._hits(cut, cut.at + u * 6.0, 0.0)
@@ -2276,8 +2280,8 @@ func check_forsworn() -> void:
 				arms_out += 1
 		var arm := Vector3(cos(cross.angle), 0.0, sin(cross.angle))
 		var mid := Vector3(cos(cross.angle + PI * 0.25), 0.0, sin(cross.angle + PI * 0.25))
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not cross.done and Time.get_ticks_msec() - start < 10000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not cross.done and Run.now_ms() - start < 10000:
 			_cherub_tend()
 			if not get_tree().paused and cross.live() and cross.t - cross.warn > 0.5:
 				arm_lit = arm_lit or boss._hits(cross, cross.at + arm * 4.0, 0.0)
@@ -2297,8 +2301,8 @@ func check_forsworn() -> void:
 	var cut_twice := false
 	var saltire: SealedFightScript.Blow = null
 	var cross2: SealedFightScript.Blow = null
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and saltire == null and boss.state == boss.FIGHT and Time.get_ticks_msec() - start < 30000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and saltire == null and boss.state == boss.FIGHT and Run.now_ms() - start < 30000:
 		_cherub_tend()
 		if not get_tree().paused:
 			_fsw_hurry(boss)
@@ -2331,8 +2335,8 @@ func check_forsworn() -> void:
 		return
 
 	# Ward II: hoisted under the bough, three ropes to three stakes, bitable at once.
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.act == "hoist" and Time.get_ticks_msec() - start < 6000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and boss.act == "hoist" and Run.now_ms() - start < 6000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	var hung: bool = boss._flat(boss.position).distance_to(boss._hang_at()) < 0.6 and absf(boss.lift - ForswornScript.HANG_LIFT) < 0.4
@@ -2371,8 +2375,8 @@ func check_forsworn() -> void:
 		var at: Vector3 = crows.at
 		var u := Vector3(cos(crows.angle), 0.0, sin(crows.angle))
 		var between := Vector3(cos(crows.angle + PI / float(crow_lanes)), 0.0, sin(crows.angle + PI / float(crow_lanes)))
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not crows.done and Time.get_ticks_msec() - start < 8000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not crows.done and Run.now_ms() - start < 8000:
 			_cherub_tend()
 			if not get_tree().paused and crows.live():
 				crow_on = crow_on or boss._hits(crows, at + u * 7.0, 0.0)
@@ -2393,8 +2397,8 @@ func check_forsworn() -> void:
 			str(cut_through), volleys.size(), boss.lift])
 	(boss.ropes[1] as Node3D).infection.apply_direct(100.0)
 	(boss.ropes[2] as Node3D).infection.apply_direct(100.0)
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.state != boss.EXHAUSTED and Time.get_ticks_msec() - start < 5000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and boss.state != boss.EXHAUSTED and Run.now_ms() - start < 5000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	check(is_instance_valid(boss) and boss.ropes_cut.size() == 3 and boss.state == boss.EXHAUSTED and boss.lift < 0.05 and boss.raid_open(),
@@ -2415,8 +2419,8 @@ func check_forsworn() -> void:
 	var turned := 0.0
 	if gaze != null:
 		looked = absf(angle_difference(gaze.angle, boss._lead_angle(gaze.at))) < 0.1
-		start = Time.get_ticks_msec()
-		while is_instance_valid(boss) and not gaze.done and Time.get_ticks_msec() - start < 8000:
+		start = Run.now_ms()
+		while is_instance_valid(boss) and not gaze.done and Run.now_ms() - start < 8000:
 			_cherub_tend()
 			if not get_tree().paused and gaze.live():
 				var into: float = gaze.t - gaze.warn
@@ -2436,8 +2440,8 @@ func check_forsworn() -> void:
 			warns.append(b.warn)
 		warns.sort()
 		apart = absf(warns[1] - warns[0] - ForswornScript.REACH_APART / float(boss.haste())) < 0.02 and absf(warns[2] - warns[1] - ForswornScript.REACH_APART / float(boss.haste())) < 0.02
-	start = Time.get_ticks_msec()
-	while is_instance_valid(boss) and boss.state == boss.FIGHT and Time.get_ticks_msec() - start < 10000:
+	start = Run.now_ms()
+	while is_instance_valid(boss) and boss.state == boss.FIGHT and Run.now_ms() - start < 10000:
 		_cherub_tend()
 		await get_tree().physics_frame
 	check(apart and int(boss.rec["hauls"]) == 3,
@@ -2504,8 +2508,8 @@ func _fsw_put(at: Vector3) -> void:
 	# The streets about it stand and the Colony's field is baked again over them (a
 	# street just finished leaves the round `dirty` until its field is asked for).
 	# Half a second quiet: the camera has come round and nothing more is coming.
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 20000:
+	var start := Run.now_ms()
+	while Run.now_ms() - start < 20000:
 		await CheckAreas._settle_streets(self, scene)
 		for _f in 30:
 			_cherub_tend()
@@ -2562,8 +2566,8 @@ func _fsw_blow(boss: Variant, kind: String, seconds: float) -> SealedFightScript
 
 ## Waits for blows of `kind` and returns all of them standing in that frame.
 func _fsw_blows(boss: Variant, kind: String, seconds: float) -> Array:
-	var start := Time.get_ticks_msec()
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+	var start := Run.now_ms()
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < seconds * 1000.0:
 		_cherub_tend()
 		if not get_tree().paused:
 			_fsw_hurry(boss)
@@ -2582,9 +2586,9 @@ func _fsw_blows(boss: Variant, kind: String, seconds: float) -> Array:
 func _fsw_task(boss: Variant, what: String, seconds: float) -> Dictionary:
 	var open := false
 	var out := false
-	var start := Time.get_ticks_msec()
+	var start := Run.now_ms()
 	var seals_was: int = boss.seals_out if is_instance_valid(boss) else 0
-	while is_instance_valid(boss) and not boss.over and Time.get_ticks_msec() - start < seconds * 1000.0:
+	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < seconds * 1000.0:
 		_cherub_tend()
 		if not get_tree().paused:
 			_fsw_hurry(boss)
@@ -2715,10 +2719,10 @@ func check_fights() -> void:
 		warned = boss.raid.shrug.active or boss.raid.shrug.strikes > strikes_before
 	check(warned, "Fights: stun ending begins the shrug warning (exhausted %.2f, waited %.2f s)" % [boss.raid.exhausted, looked])
 	var waited_ms := 0
-	var t0 := Time.get_ticks_msec()
+	var t0 := Run.now_ms()
 	while is_instance_valid(boss) and boss.raid.shrug.strikes == strikes_before and waited_ms < 2000:
 		await get_tree().physics_frame
-		waited_ms = Time.get_ticks_msec() - t0
+		waited_ms = Run.now_ms() - t0
 	var seared: int = boss.raid.shrug.last_seared
 	var thrown: int = boss.raid.shrug.last_thrown
 	ceiling = boss.raid.shrug.last_ceiling
@@ -2758,7 +2762,8 @@ func check_fights() -> void:
 	if elite_after != null:
 		if elite_after.person != null and is_instance_valid(elite_after.person):
 			scene.crowd.leave(elite_after.person)
-		scene.rites.trophies.erase(elite_after)
+		# Taken off the way the game does it, so the Trophy lets go of its Band and Sign.
+		scene.rites._unwear(elite_after)
 	if jm_after != null and is_instance_valid(jm_after):
 		jm_after.remove_from_group("exterminator")
 		jm_after.queue_free()
@@ -2921,7 +2926,7 @@ func check_gnaws() -> void:
 		elite.infection._set_value(100.0)
 		await wait_seconds(0.2)
 		pile = _gnaw_near(g, elite_at, Gnaws.LESSER)
-		scene.rites.trophies.erase(trophy)
+		scene.rites._unwear(trophy)
 	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10 and float(Gnaws.STEPS[Gnaws.LESSER].hold) < Gnaws.BOSS_HOLD
 		and float(Gnaws.STEPS[Gnaws.LESSER].shake) < Gnaws.BOSS_SHAKE,
 		"Gnaws: an Elite gets the shorter pile (%d rats)" % (pile.get("rats", []) as Array).size())
@@ -3109,27 +3114,27 @@ func check_arsenal() -> void:
 	scene._banked_chain = false
 	scene.choice_after = 0.0
 	scene.next_hand = scene.director.elapsed - 0.1
-	var t0 := Time.get_ticks_msec()
-	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
+	var t0 := Run.now_ms()
+	while not picker.visible and Run.now_ms() - t0 < 8000:
 		await get_tree().process_frame
 	var h1_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 1 and scene._banked_chain
 	if picker.visible and not picker.offers.is_empty():
 		var first_id: String = (picker.offers[0] as PerkDef).id
 		picker.select(first_id)
-	t0 = Time.get_ticks_msec()
-	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+	t0 = Run.now_ms()
+	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
 	# The second banked hand opens automatically after the short beat.
-	t0 = Time.get_ticks_msec()
-	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
+	t0 = Run.now_ms()
+	while not picker.visible and Run.now_ms() - t0 < 8000:
 		await get_tree().process_frame
 	var h2_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 0 and not scene._banked_chain
 	check(h1_ok and h2_ok, "Arsenal: two banked hands open back to back as 1-of-3 with Grasp 0 (h1=%s h2=%s)" % [h1_ok, h2_ok])
 	if picker.visible and not picker.offers.is_empty():
 		var second_id: String = (picker.offers[0] as PerkDef).id
 		picker.select(second_id)
-	t0 = Time.get_ticks_msec()
-	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+	t0 = Run.now_ms()
+	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
 	await wait_seconds(0.45)
 	check(not picker.visible and scene.next_hand > scene.director.elapsed + 10.0,
@@ -3142,8 +3147,8 @@ func check_arsenal() -> void:
 	scene._banked_chain = false
 	scene.choice_after = 0.0
 	scene.next_hand = scene.director.elapsed - 0.1
-	t0 = Time.get_ticks_msec()
-	while not picker.visible and Time.get_ticks_msec() - t0 < 8000:
+	t0 = Run.now_ms()
+	while not picker.visible and Run.now_ms() - t0 < 8000:
 		await get_tree().process_frame
 	var g1_ok: bool = picker.visible and picker.picks == 2 and scene.hand_picks == 2 and scene.banked == 0
 	check(g1_ok, "Arsenal: Grasp 1 opens a 2-pick hand from 2 banked levels")
@@ -3155,8 +3160,8 @@ func check_arsenal() -> void:
 			picker.select(pick_b)
 	elif picker.visible:
 		picker.select("")
-	t0 = Time.get_ticks_msec()
-	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+	t0 = Run.now_ms()
+	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
 
 	# 3. Wide Hand rank 2 shows five cards and never exceeds the five-card cap.
@@ -3222,8 +3227,8 @@ func check_arsenal() -> void:
 	check(moves_ok, "Arsenal: base-set Movement hand offers only Scurry, Tail Swing and Pack Leap (%s)" % [move_ids])
 	scene.rites.asking = "movement"
 	picker.select("")
-	t0 = Time.get_ticks_msec()
-	while picker.visible and Time.get_ticks_msec() - t0 < 1500:
+	t0 = Run.now_ms()
+	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
 
 	# Dealer pool under base set excludes all locked Breed Perks and locked rare Perks.
@@ -3387,10 +3392,10 @@ func check_great_blows() -> void:
 		# 2. Allow cast: verify it charges before it strikes, and reach >= view half-diagonal.
 		gb.shrug_cool = 0.0
 		gb.cool = 0.0
-		var t0: int = Time.get_ticks_msec()
+		var t0: int = Run.now_ms()
 		# A big Colony bites it up to its Ward in a moment; the Ward would hold the blow, so keep it unbitten here.
 		var meter: InfectionComponent = foe.raid.meter as InfectionComponent
-		while is_instance_valid(foe) and not gb.charging() and Time.get_ticks_msec() - t0 < 5000:
+		while is_instance_valid(foe) and not gb.charging() and Run.now_ms() - t0 < 5000:
 			if meter:
 				meter._set_value(0.0)
 			await get_tree().physics_frame
@@ -3398,9 +3403,9 @@ func check_great_blows() -> void:
 		var charged_reach: float = gb.reach if is_instance_valid(foe) else 0.0
 		var half_diag: float = GreatBlowScript.view_half_diagonal(scene)
 		# The charge must move on; a hand or a page that pauses the town is closed while it does.
-		t0 = Time.get_ticks_msec()
+		t0 = Run.now_ms()
 		var paused_seen := false
-		while is_instance_valid(foe) and gb.charging() and gb.charge_progress() <= 0.0 and Time.get_ticks_msec() - t0 < 1500:
+		while is_instance_valid(foe) and gb.charging() and gb.charge_progress() <= 0.0 and Run.now_ms() - t0 < 1500:
 			if meter:
 				meter._set_value(0.0)
 			if get_tree().paused:
@@ -3415,8 +3420,8 @@ func check_great_blows() -> void:
 		check(charged_reach >= half_diag, "Great blow (%s): reach %.1f m >= view half-diagonal %.1f m" % [kind, charged_reach, half_diag])
 
 		# 3. Wait until just before strike, then place dodge rats and shape rats.
-		t0 = Time.get_ticks_msec()
-		while is_instance_valid(foe) and gb.charging() and gb.charge_left() > 0.12 and Time.get_ticks_msec() - t0 < 6000:
+		t0 = Run.now_ms()
+		while is_instance_valid(foe) and gb.charging() and gb.charge_left() > 0.12 and Run.now_ms() - t0 < 6000:
 			if meter:
 				meter._set_value(0.0)
 			await get_tree().physics_frame
@@ -3492,8 +3497,8 @@ func check_great_blows() -> void:
 			"Great blow (%s): test setup has %d shape rats > cap %d (colony=%d)" % [kind, shape_ids.size(), expected_cap, expected_before])
 
 		var struck_elapsed := 0.0
-		t0 = Time.get_ticks_msec()
-		while is_instance_valid(foe) and Time.get_ticks_msec() - t0 < 5000:
+		t0 = Run.now_ms()
+		while is_instance_valid(foe) and Run.now_ms() - t0 < 5000:
 			for existing_id: int in other_ids:
 				if sim.has_rat(existing_id):
 					sim.set_rat_position(existing_id, dodge_pt)
@@ -3505,6 +3510,12 @@ func check_great_blows() -> void:
 					sim.set_rat_position(id, shape_pt)
 			if meter and is_instance_valid(foe):
 				meter._set_value(0.0)
+			# Only the blow may act on the test rats: the Crowd is kept clear above, and
+			# the escort's pikes and censers hold their swings (each one kills a rat at his hem).
+			if is_instance_valid(foe):
+				for s: Node3D in foe.get("souls"):
+					if is_instance_valid(s):
+						s.set("t", 0.0)
 			await get_tree().physics_frame
 			if gb.strikes > 0:
 				struck_elapsed += get_physics_process_delta_time()
@@ -3873,13 +3884,14 @@ func check_evolutions() -> void:
 		breeds._kills = 99
 		breeds._bolt_after = 0.0
 		# Watched through the bolt and its Bites. Any
-		# Runner near may be sent (the nearest to each hop), not only those just made;
+		# Runner may be sent (the nearest to each hop, and a later hop is far from the
+		# Lead Rat), not only those just made: so every Runner in the Colony is watched,
 		# taken now, as one in the air is no longer among the nearest.
-		var watch := Array(sim.nearest_of_breed(Breeds.RUNNER, lead.position, 40.0, 64))
+		var watch := Array(sim.nearest_of_breed(Breeds.RUNNER, lead.position, 100000.0, 1 << 20))
 		watch.append_array(runners)
 		var leaping := false
-		var until := Time.get_ticks_msec() + 1200
-		while Time.get_ticks_msec() < until:
+		var until := Run.now_ms() + 1200
+		while Run.now_ms() < until:
 			await get_tree().physics_frame
 			for id: int in watch:
 				leaping = leaping or (sim.has_rat(id) and bool(sim.rat_info(id).get("leaping", false)))
@@ -3921,8 +3933,8 @@ func _gather(people: Array, at: Vector3, ward: bool) -> void:
 ## Those of `people` still standing held at `value` Infection for `seconds`, so the
 ## swarm's own Bites cannot take them before an Evolution's reach them.
 func _hold(people: Array, seconds: float, value: float) -> void:
-	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
-	while Time.get_ticks_msec() < until:
+	var until := Run.now_ms() + int(seconds * 1000.0)
+	while Run.now_ms() < until:
 		await get_tree().physics_frame
 		for p: Variant in people:
 			if is_instance_valid(p) and not p.infection.is_dead():

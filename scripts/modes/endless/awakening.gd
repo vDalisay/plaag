@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 	if not playing():
 		return
 	_t += minf(delta / maxf(0.01, Engine.time_scale), 0.05)
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+	if _task >= 0 and Run.task_done(_task):
 		_collect()
 	# The emblem waits for its print; nothing is struck on an empty block.
 	if _plate == null:

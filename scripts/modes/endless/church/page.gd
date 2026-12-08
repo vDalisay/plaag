@@ -166,13 +166,13 @@ func _free_page() -> bool:
 
 
 func _process(delta: float) -> void:
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+	if _task >= 0 and Run.task_done(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		for key: String in _prints:
 			_art[key] = ImageTexture.create_from_image(_prints[key])
 		_prints.clear()
-	if _word_task >= 0 and WorkerThreadPool.is_task_completed(_word_task):
+	if _word_task >= 0 and Run.task_done(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
 		_word_print = ImageTexture.create_from_image(_word[0])

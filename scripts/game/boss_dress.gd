@@ -28,7 +28,9 @@ var _turn := 0.0
 
 
 ## What is red on his model is in his own ink here.
+## The dyed inks are kept on `model` as well, so they outlive its meshes (see Ink.apply).
 static func dye(model: Node) -> void:
+	var dyed: Array[Material] = []
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count() if part.mesh else 0:
 			var was := part.get_active_material(i)
@@ -36,6 +38,9 @@ static func dye(model: Node) -> void:
 				var now := Ink.convert_material(was).duplicate() as Material
 				Ink.set_color(now, TRIM)
 				part.set_surface_override_material(i, now)
+				dyed.append(now)
+	if not dyed.is_empty():
+		model.set_meta(&"_dyed", dyed)
 
 
 func setup(of: String, size: float) -> void:
