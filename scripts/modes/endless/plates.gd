@@ -236,7 +236,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+	if _task >= 0 and Run.task_done(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		for key: String in _prints:
@@ -244,7 +244,7 @@ func _process(delta: float) -> void:
 		_prints.clear()
 	if _task < 0:
 		Foundry.turn()
-	if _word_task >= 0 and WorkerThreadPool.is_task_completed(_word_task):
+	if _word_task >= 0 and Run.task_done(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
 		_word_print = ImageTexture.create_from_image(_word[0])
@@ -276,7 +276,7 @@ func _process(delta: float) -> void:
 		_chain_t += real
 		if _chain_t >= CHAIN_END:
 			_chain_t = -1.0
-	var frame := floori(Time.get_ticks_msec() * 0.001 * FPS)
+	var frame := floori(Run.now_ms() * 0.001 * FPS)
 	# The frame after the last one is drawn too: it wipes the plate off.
 	if (live and frame != _frame) or live != _shown:
 		_shown = live

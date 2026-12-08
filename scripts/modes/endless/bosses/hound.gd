@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 func _animate() -> void:
 	super()
 	# Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
-	var white := infection.flashing(Time.get_ticks_msec())
+	var white := infection.flashing(Run.now_ms())
 	if white != _white:
 		_white = white
 		_block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)

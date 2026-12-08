@@ -69,7 +69,7 @@ func _ready() -> void:
 		return
 	add_to_group("cats")
 	if rng_seed == 0:
-		_rng.randomize()
+		_rng.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	else:
 		_rng.seed = rng_seed
 	_rng.randi()  # Preserve the seeded wander sequence after the visual swap.

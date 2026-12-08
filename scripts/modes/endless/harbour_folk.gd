@@ -529,6 +529,10 @@ func _pick_gut_landing(from_pos: Vector3, away_dir: Vector3, forced: bool) -> Ve
 		var cand := Vector3(flat.x, 0.0, flat.y)
 		if not safe_bounds.has_point(flat) or nav.is_blocked_xy(flat.x, flat.y):
 			continue
+		# Lured Followers run straight at the pile: one over a wall from the swarm round
+		# the Lead Rat would only hold them pressed against that wall.
+		if not nav.clear_line_xy(Vector2(lead_pos.x, lead_pos.z), flat):
+			continue
 		if not forced and _too_close_to_lure(cand):
 			continue
 		return cand

@@ -24,6 +24,7 @@
 extends Control
 
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const Swarm := preload("res://scripts/ui/menus/gnaw_swarm.gd")
 
 signal resumed
@@ -322,7 +323,7 @@ static func token_svg(perk: PerkDef, have: int) -> String:
 func _take_leaves() -> void:
 	for key: String in _leaf_jobs.keys():
 		var job: Dictionary = _leaf_jobs[key]
-		if not WorkerThreadPool.is_task_completed(job["task"]):
+		if not RunClock.task_done(job["task"]):
 			continue
 		WorkerThreadPool.wait_for_task_completion(job["task"])
 		_leaf_jobs.erase(key)
@@ -534,7 +535,7 @@ func _wait_expanded_task() -> void:
 
 
 func _take_expanded() -> void:
-	if _expanded_task < 0 or not WorkerThreadPool.is_task_completed(_expanded_task):
+	if _expanded_task < 0 or not RunClock.task_done(_expanded_task):
 		return
 	WorkerThreadPool.wait_for_task_completion(_expanded_task)
 	_expanded_task = -1

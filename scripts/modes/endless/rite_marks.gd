@@ -44,7 +44,7 @@ func _draw() -> void:
 		var at := Vector2(0, quest_y)
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(6, roundi(9.0 * u)), Woodcut.BONE_COLOR)
 		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.INK_COLOR)
-	var beat := floorf(Time.get_ticks_msec() * 0.012)
+	var beat := floorf(Run.now_ms() * 0.012)
 	for mark: Dictionary in rites.beyond():
 		var p := local * cam.unproject_position(mark.at)
 		var board: MeshInstance3D = mark.board

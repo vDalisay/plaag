@@ -6,6 +6,7 @@
 class_name FireLight
 extends OmniLight3D
 
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const COLOR := Color("ffb466")
 const STEP_RATE := 12.0
 
@@ -70,7 +71,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var step := int(floor(Time.get_ticks_msec() * 0.001 * STEP_RATE + _phase))
+	var step := int(floor(RunClock.now_ms() * 0.001 * STEP_RATE + _phase))
 	if step == _step:
 		return
 	_step = step

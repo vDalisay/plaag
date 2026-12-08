@@ -69,8 +69,10 @@ var _perf_max_ph := 0.0
 var _perf_frames := 0
 var _perf_left := 2.0
 var _spawn_log_left := 15.0
-## Picks the types of residents (own RNG, never the town's).
+## Picks the types of residents (own RNG, never the town's), seeded from the
+## common dice at the first resident: random in play, a pinned check's own seed.
 var _def_rng := RandomNumberGenerator.new()
+var _def_rng_seeded := false
 var _fleas: Node3D
 
 ## Loads the town's DistrictDef (Endless swaps in its own copy).
@@ -301,6 +303,9 @@ func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_v
 	person.set("rng_seed", seed_value)
 	person.set("home", house)
 	person.position = p
+	if not _def_rng_seeded:
+		_def_rng_seeded = true
+		_def_rng.seed = randi()
 	_spawner.apply_def(person, _spawner.resident_def(_def_rng))
 	container.add_child(person)
 	house.add_resident(person)

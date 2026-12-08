@@ -1630,7 +1630,7 @@ func _draw_boss() -> void:
 	var beat := floori(clock * 12.0)
 	var pose := _pose()
 	var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0.0, 0.0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
-	cast.place(pose, stand(position + jolt, heart.yaw, BIG), heart.infection.flashing(Time.get_ticks_msec()))
+	cast.place(pose, stand(position + jolt, heart.yaw, BIG), heart.infection.flashing(Run.now_ms()))
 	if not pose.begins_with("inq_walk") and not pose.begins_with("inq_stand") and not pose.begins_with("inq_raise") and not pose.begins_with("inq_strike") \
 			and not pose.begins_with("inq_cast") and not pose.begins_with("inq_ward") and not pose.begins_with("inq_exhausted"):
 		# The cross stands where he dropped it.

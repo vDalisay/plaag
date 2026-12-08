@@ -219,6 +219,8 @@ func configure_town() -> void:
 	if get_tree().has_meta("endless_pair_index"):
 		town_seed += int(get_tree().get_meta("endless_pair_index")) / 2
 		seed(town_seed)
+	elif Run.pinned:
+		seed(town_seed)   # a pinned check's every throw of the common dice follows its seed
 	if area_step > 0:
 		town_seed += area_step * 9973
 	dice.seed = town_seed
@@ -1278,7 +1280,7 @@ func _play_arrival() -> void:
 	var transformed := arrival_large
 	arrival_pending = false
 	arrival_large = false
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	if now < next_feel and not transformed:
 		return
 	next_feel = now + 1000

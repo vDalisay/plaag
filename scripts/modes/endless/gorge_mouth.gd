@@ -85,7 +85,7 @@ func wound() -> void:
 
 
 func follow(intensity: float, delta: float) -> void:
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+	if _task >= 0 and Run.task_done(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_upload.assign(_prints.keys())

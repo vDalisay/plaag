@@ -286,7 +286,7 @@ func _refresh_boss() -> void:
 	var seen_ids := {}
 	for entry: Dictionary in entries:
 		seen_ids[int(entry.get("id", 0))] = true
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	var lead_node := _lead as Node3D if _lead is Node3D and is_instance_valid(_lead) else null
 	for n: Node in get_tree().get_nodes_in_group("exterminator"):
 		if not n is Node3D or n.has_meta("journeyman"):

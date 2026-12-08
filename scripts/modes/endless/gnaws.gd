@@ -69,6 +69,7 @@ static func pile(tree: SceneTree, at: Vector3, step: int, reach: float, delay :=
 func setup(colony: Node) -> void:
 	_colony = colony
 	top_level = true
+	_dice.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	var like := colony.get_node_or_null("SwarmAdults") as MultiMeshInstance3D
 	if like == null or like.multimesh == null or like.material_override == null or DisplayServer.get_name() == "headless":
 		return

@@ -19,7 +19,8 @@ var _left := 0.0
 func refresh(nav: NavField, lead: Vector3, delta: float) -> void:
 	_left -= delta
 	if _task >= 0:
-		if not WorkerThreadPool.is_task_completed(_task):
+		# A pinned check takes the fill on the next refresh, whatever the machine's speed.
+		if not Run.pinned and not WorkerThreadPool.is_task_completed(_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1

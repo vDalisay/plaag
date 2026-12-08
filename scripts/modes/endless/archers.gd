@@ -571,7 +571,7 @@ func draw_person(p: Person, beat: int) -> bool:
 	var at := p.position + p.perch
 	if walking and p.state != Person.REEL:
 		p.yaw = lerp_angle(p.yaw, atan2(p.velocity.x, p.velocity.z), 0.2)
-	figures.figure(pose if not (boss and not pose.begins_with("c_")) else "c_walk%d" % ((beat / 3) % 2) if walking else "c_stand", at, p.yaw, p.size, roll, p.infection.flashing(Time.get_ticks_msec()))
+	figures.figure(pose if not (boss and not pose.begins_with("c_")) else "c_walk%d" % ((beat / 3) % 2) if walking else "c_stand", at, p.yaw, p.size, roll, p.infection.flashing(Run.now_ms()))
 	if boss and p.state == Person.POST:
 		figures.banner(pose, at, p.yaw, p.size, beat)
 	return true

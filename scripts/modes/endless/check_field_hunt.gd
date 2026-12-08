@@ -186,8 +186,8 @@ static func _check_field_burner(flow: Node, field_scene: Node, sq: Vector3) -> v
 	sim.set_rat_hp(rat_gap, 4.0)
 
 	# Wait for the line to ignite with WeaponComponent.FirePatch nodes.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("lines_lit")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while int(boss.get("lines_lit")) < 1 and Run.now_ms() - t0 < 3500:
 		if sim.has_rat(rat_burn):
 			sim.set_rat_position(rat_burn, burn_pos)
 		if sim.has_rat(rat_gap):
@@ -298,8 +298,8 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 		"Mother of Cats: skirt-pour marked in enemy ink before cats pour out (zones=%d->%d)" % [zones_before, zones_after])
 
 	# Wait for cats to pour out.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("cats_spawned")) < 2 and Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while int(boss.get("cats_spawned")) < 2 and Run.now_ms() - t0 < 3500:
 		_clear_interrupts(field_scene)
 		await flow.get_tree().physics_frame
 	boss.set("action", "walk")
@@ -327,8 +327,8 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 
 	var saw_pounce_mark := false
 	var saw_carry := false
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("rats_fed")) <= fed_before and Time.get_ticks_msec() - t0 < 6000:
+	t0 = Run.now_ms()
+	while int(boss.get("rats_fed")) <= fed_before and Run.now_ms() - t0 < 6000:
 		boss.set("remaining", 99.0)
 		boss.global_position = sq + Vector3(5.0, 0.0, 0.0)
 		if sim.has_rat(edge_rat):
@@ -369,8 +369,8 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 		if rid >= 0:
 			biters.append(rid)
 	colony.ring_bell(3.0)
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("cats_killed")) <= killed_before and Time.get_ticks_msec() - t0 < 4000:
+	t0 = Run.now_ms()
+	while int(boss.get("cats_killed")) <= killed_before and Run.now_ms() - t0 < 4000:
 		boss.set("remaining", 99.0)
 		if is_instance_valid(prey_cat) and not bool(prey_cat.call("is_dead")):
 			prey_cat.global_position = kill_spot + Vector3(0.4, 0.0, 0.0)
@@ -384,8 +384,8 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 
 	# Harder Wards pour out more cats at once (4 in Ward I, 6 in Ward II).
 	raid.call("start_at", 1)
-	t0 = Time.get_ticks_msec()
-	while not bool(boss.get("_ward_cats_live")) and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while not bool(boss.get("_ward_cats_live")) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(field_scene)
 		await flow.get_tree().physics_frame
 	var w1_cats: int = int(boss.call("living_cats", true))
@@ -394,8 +394,8 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 	await flow.wait_seconds(0.15)
 	raid.set("exhausted", 0.0)
 	raid.call("start_at", 2)
-	t0 = Time.get_ticks_msec()
-	while not bool(boss.get("_ward_cats_live")) and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while not bool(boss.get("_ward_cats_live")) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(field_scene)
 		await flow.get_tree().physics_frame
 	var w2_cats: int = int(boss.call("living_cats", true))
@@ -455,8 +455,8 @@ static func _check_rat_knotter(flow: Node, field_scene: Node, sq: Vector3) -> vo
 		"Rat-Knotter: snatch marked in enemy ink before catching rats (zones=%d->%d)" % [zones_before, zones_snatch])
 
 	# Wait for snatch to land and knot the two rats.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.call("knot_size")) < 2 and Time.get_ticks_msec() - t0 < 2500:
+	var t0: int = Run.now_ms()
+	while int(boss.call("knot_size")) < 2 and Run.now_ms() - t0 < 2500:
 		if sim.has_rat(r1):
 			sim.set_rat_position(r1, snatch_spot + Vector3(0.2, 0.0, 0.0))
 		if sim.has_rat(r2):
@@ -496,8 +496,8 @@ static func _check_rat_knotter(flow: Node, field_scene: Node, sq: Vector3) -> vo
 	flow.check(not pending_sw.is_empty() and zones_sw > zones_before and int(boss.get("swings_landed")) == 0,
 		"Rat-Knotter: flail swing arc marked in enemy ink before landing (zones=%d->%d)" % [zones_before, zones_sw])
 
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("swings_landed")) < 1 and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while int(boss.get("swings_landed")) < 1 and Run.now_ms() - t0 < 2500:
 		if sim.has_rat(rat_far):
 			sim.set_rat_position(rat_far, far_spot)
 		if sim.has_rat(rat_back):
@@ -542,9 +542,9 @@ static func _beat_and_verify_trophy(
 	inf.gain_cap = 0.0
 	var beaten_before: int = int(field_scene.beaten)
 	inf.bite(100000.0, 1000.0)
-	var t0: int = Time.get_ticks_msec()
+	var t0: int = Run.now_ms()
 	var was_beaten := false
-	while (int(field_scene.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Time.get_ticks_msec() - t0 < 3500:
+	while (int(field_scene.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Run.now_ms() - t0 < 3500:
 		if is_instance_valid(boss) and bool(boss.get("is_beaten")):
 			was_beaten = true
 		_clear_interrupts(field_scene)
@@ -569,8 +569,8 @@ static func _stage_square(flow: Node, field_scene: Node) -> Vector3:
 	var sq: Vector3 = field_scene.squares.take(field_scene)
 	lead.position = Vector3(sq.x, lead.position.y, sq.z)
 	lead.velocity = Vector3.ZERO
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 3500:
 		_clear_interrupts(field_scene)
 		await flow.get_tree().physics_frame
 		if colony.nav != null and not bool(field_scene.dirty) and colony.nav.bounds.grow(-8.0).has_point(Vector2(sq.x, sq.z)) and not colony.nav.is_blocked_xy(sq.x, sq.z):

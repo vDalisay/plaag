@@ -442,7 +442,7 @@ func _clear_pounce_mark() -> void:
 func _animate() -> void:
 	if _block == null or not is_instance_valid(_block):
 		return
-	var white: bool = infection != null and infection.flashing(Time.get_ticks_msec())
+	var white: bool = infection != null and infection.flashing(Run.now_ms())
 	if white != _white:
 		_white = white
 		_block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)

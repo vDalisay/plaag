@@ -2164,7 +2164,7 @@ func _draw_shades() -> void:
 		if not is_instance_valid(s) or s.dead > 1.2:
 			continue
 		var kind := String(s.get_meta(&"shade"))
-		var white := not s.infection.flashing(Time.get_ticks_msec())
+		var white := not s.infection.flashing(Run.now_ms())
 		var at := s.global_position + Vector3(0, 0.15 * sin(clock * 3.0 + s.t), 0)
 		if s.dead >= 0.0:
 			if fmod(s.dead, 0.16) > 0.08:

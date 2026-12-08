@@ -117,7 +117,7 @@ func _cut() -> void:
 ## still ask for the whole edition on the first frame of the Round.
 func _print(all_now := true) -> void:
 	if _task >= 0:
-		if not all_now and not WorkerThreadPool.is_task_completed(_task):
+		if not all_now and not Run.task_done(_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
