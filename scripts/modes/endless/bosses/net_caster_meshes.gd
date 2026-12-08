@@ -228,8 +228,8 @@ static func _hat(k: Knife, at: Vector3, up: Vector3, ahead: Vector3, left: Vecto
 			var a := TAU * i / float(n)
 			var behind := pow(maxf(0.0, -cos(a)), 1.5)
 			var before := maxf(0.0, cos(a))
-			var reach := 0.40 + t * (0.42 + 0.10 * before + 0.85 * behind)
-			var drop := t * (0.20 * before * before - 0.16 * (1.0 - before) - 0.90 * behind) + t * t * 0.10 * before
+			var reach := 0.40 + t * (0.42 + 0.10 * before + 0.50 * behind)
+			var drop := t * (0.20 * before * before - 0.16 * (1.0 - before) - 0.62 * behind) + t * t * 0.10 * before
 			line.append(at + (ahead * cos(a) + left * sin(a)) * reach + up * (0.02 + drop))
 		grid.append(line)
 	for r in rings:
@@ -239,13 +239,13 @@ static func _hat(k: Knife, at: Vector3, up: Vector3, ahead: Vector3, left: Vecto
 				k.dark.quad(grid[r][i] + up * d, grid[r + 1][i] + up * d, grid[r + 1][i + 1] + up * d, grid[r][i + 1] + up * d, INK, mid - up * d * 10.0)
 	for i in n:
 		k.dark.quad(grid[rings][i] + up * 0.035, grid[rings][i + 1] + up * 0.035, grid[rings][i + 1] - up * 0.035, grid[rings][i] - up * 0.035, INK, at)
-	# The wet light: a thick wet edge round the brim, broad before where it turns up and
-	# thinning to nothing down the flap; a crescent over the crown, a streak down the flap.
+	# The wet light: a thick wet edge all round the brim, broadest before where it turns
+	# up, so that it is a hat from behind too; a crescent over the crown, a streak down the flap.
 	var edge := []
 	var widths := []
-	for j in 15:
-		var i := (13 + j) % n
-		var a := TAU * (13 + j) / float(n)
+	for j in n + 1:
+		var i := j % n
+		var a := TAU * j / float(n)
 		var before := maxf(0.0, cos(a))
 		edge.append((grid[rings][i] as Vector3) + up * 0.04)
 		widths.append(0.045 + 0.050 * before * before)
