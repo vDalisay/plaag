@@ -3,9 +3,20 @@ const SCENES := {
 	"catcher": preload("res://scenes/modes/endless/bosses/catcher.tscn"),
 	"doctor": preload("res://scenes/modes/endless/doctor.tscn"),
 	"executioner": preload("res://scenes/modes/endless/bosses/executioner.tscn"),
-	"piper": preload("res://scenes/modes/endless/bosses/piper.tscn")
+	"piper": preload("res://scenes/modes/endless/bosses/piper.tscn"),
+	"fumigator": preload("res://scenes/modes/endless/bosses/fumigator.tscn"),
+	"gravedigger_captain": preload("res://scenes/modes/endless/bosses/gravedigger_captain.tscn"),
+	"bone_burner": preload("res://scenes/modes/endless/bosses/bone_burner.tscn"),
 }
-const NAMES := {"catcher": "Rat-catcher", "doctor": "Plague Doctor", "executioner": "Executioner", "piper": "Piper"}
+const NAMES := {
+	"catcher": "Rat-catcher",
+	"doctor": "Plague Doctor",
+	"executioner": "Executioner",
+	"piper": "Piper",
+	"fumigator": "Fumigator",
+	"gravedigger_captain": "Gravedigger Captain",
+	"bone_burner": "Bone-Burner",
+}
 var dice := RandomNumberGenerator.new()
 var bag: Array = []
 ## Area-bound Exterminator ids (areas.gd). When `_restricted` is true, only
@@ -41,7 +52,7 @@ func pool() -> Array[String]:
 static func key(title: String) -> String:
 	return title.to_lower().strip_edges().replace("_", "-").replace(" ", "-").replace("rat-catcher", "catcher").replace(
 		"plague-doctor", "doctor"
-	)
+	).replace("gravedigger-captain", "gravedigger_captain").replace("bone-burner", "bone_burner")
 
 
 func next(last := "") -> PackedScene:

@@ -2,6 +2,7 @@ extends Node3D
 ## The Infection threshold closes once. Only finishing the boss's rule
 ## reopens it. All damage routes go through the same Infection component.
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
+const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Shrug := preload("res://scripts/modes/endless/bosses/shrug.gd")
@@ -27,7 +28,11 @@ const BELL_END_THRESHOLDS: Array[float] = [50.0]
 const BELL_END_PACE := 1.2
 const BELL_END_RESISTANCE := 2.4
 const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end"]
-const STEPS := {"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3, "bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2}
+const STEPS := {
+	"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3,
+	"fumigator": 3, "gravedigger_captain": 2, "bone_burner": 1,
+	"bell": 2, "inquisitor": 2, "reliquary": 2, "archangel": 2,
+}
 const Titles := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 ## Distance lead (m) kept by the current primary boss so two nearby bosses do not flicker-swap bars.
 const PRIMARY_HYSTERESIS := 2.5
@@ -94,6 +99,9 @@ static func caption_of(ward: Node) -> String:
 		"doctor": "Strike patients",
 		"executioner": "Axe",
 		"piper": "Silent lanes",
+		"fumigator": "Pots",
+		"gravedigger_captain": "Trenches",
+		"bone_burner": "Pyre",
 		"bell": "Tolls",
 		"inquisitor": "Crosses",
 		"reliquary": "Bearers",
@@ -101,6 +109,8 @@ static func caption_of(ward: Node) -> String:
 	}
 	var progress: int = ward.steps
 	var goal: int = int(STEPS.get(ward.kind, 1))
+	if ward.foe != null and is_instance_valid(ward.foe) and ward.foe.has_method("ward_goal"):
+		goal = maxi(1, int(ward.foe.call("ward_goal", ward.phase)))
 	if ward.kind == "archangel":
 		# Out of reach: what there is to eat meanwhile.
 		progress = int(ward.foe.get("lull_eaten"))
@@ -155,7 +165,8 @@ static func collect_bars(tree: SceneTree, current_primary_id := 0) -> Array[Dict
 		cuts.assign(ward.meter.ward_at)
 		var open: bool = not ward.active and (ward.exhausted > 0.0 or (ward.foe.is_exposed() if ward.foe.has_method("is_exposed") else ward.foe.raid_open()))
 		var net: float = float(ward.meter.call("net_rate")) if ward.meter.has_method("net_rate") else 0.0
-		var bar_kind := "reliquary" if ward.kind == "reliquary_end" else ("bell_roch" if ward.kind in ["bell", "bell_end"] else String(ward.kind))
+		var raw_kind: String = str(Figure.STAND_IN.get(ward.kind, ward.kind))
+		var bar_kind := "reliquary" if raw_kind == "reliquary_end" else ("bell_roch" if raw_kind in ["bell", "bell_end"] else raw_kind)
 		var bar_warded: bool = bool(ward.foe.call("bar_warded")) if ward.foe.has_method("bar_warded") else bool(ward.active)
 		var bar_caption: String = String(ward.foe.call("bar_caption")) if ward.foe.has_method("bar_caption") else caption_of(ward)
 		entries.append({
@@ -219,6 +230,8 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	resistance = (5.0 + 3.5 * maxi(0, hunt - 1)) * (1.0 + 0.18 * game.church.pilgrimages) * area_health
 	if kind in ["catcher", "doctor"]:
 		pace = 1.75 if kind == "doctor" else 1.85
+	elif kind in ["fumigator", "gravedigger_captain", "bone_burner"]:
+		pace = 1.80
 	elif kind == "reliquary":
 		pace = 1.55
 	elif kind == "reliquary_end":
@@ -269,6 +282,9 @@ func begin(n: int) -> void:
 	ring = game.church.light.open(Light.RING, foe.global_position, Vector3.RIGHT, Vector2(2.8, 0.24), 3)
 	ring.gaps(0, [])
 	ring.warn(1.0)
+	if foe.has_method("ward_begin"):
+		foe.call("ward_begin", n)
+		return
 	match kind:
 		"catcher", "doctor", "reliquary":
 			var count: int = 6 if kind == "catcher" else STEPS[kind]
@@ -385,6 +401,8 @@ func _next_cast() -> void:
 func bait() -> Vector3:
 	if kind in SEALED_ENDS:
 		return foe.bait()
+	if foe != null and is_instance_valid(foe) and foe.has_method("ward_bait"):
+		return foe.call("ward_bait") as Vector3
 	if cast:
 		return cast.safe
 	var host := meter.get_parent() as Node3D
@@ -429,6 +447,10 @@ func tick(delta: float) -> bool:
 	if not active:
 		return false
 	ward_seconds += delta
+	if foe.has_method("ward_tick"):
+		if bool(foe.call("ward_tick", delta)):
+			_break_ward()
+		return true
 	if waiting_for_cast:
 		retry_cast -= delta
 		if retry_cast <= 0.0:
@@ -487,6 +509,8 @@ func _pursue() -> void:
 		foe.raid_resume()
 	if ring:
 		ring.put(next)
+	if foe.has_method("ward_pursue"):
+		foe.call("ward_pursue", next, shift)
 	if cast:
 		cast.close()
 		cast = null
@@ -516,6 +540,11 @@ func lift() -> void:
 	foe.raid_pose(false)
 
 
+func finish_ward() -> void:
+	if active:
+		_break_ward()
+
+
 func _break_ward() -> void:
 	active = false
 	if is_in_group("raid_people"):
@@ -523,6 +552,8 @@ func _break_ward() -> void:
 	cleared += 1
 	for t in targets.duplicate():
 		_remove(t)
+	if foe != null and is_instance_valid(foe) and foe.has_method("ward_end"):
+		foe.call("ward_end", false)
 	if ring:
 		ring.close()
 	ring = null
@@ -553,6 +584,8 @@ func _foe_dead() -> bool:
 
 func _exit_tree() -> void:
 	shrug.cancel()
+	if foe != null and is_instance_valid(foe) and foe.has_method("ward_end"):
+		foe.call("ward_end", true)
 	if cast:
 		cast.close()
 	if ring:

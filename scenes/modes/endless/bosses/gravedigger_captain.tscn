@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/modes/endless/bosses/hunt.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/modes/endless/bosses/gravedigger_captain.gd" id="2"]
+
+[node name="GravediggerCaptain" instance=ExtResource("1")]
+script = ExtResource("2")
+kind = "gravedigger_captain"
+title = "The Gravedigger Captain"
+walk_speed = 2.85
