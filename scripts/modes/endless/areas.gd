@@ -4,10 +4,10 @@ extends RefCounted
 ## The whole road runs the town, the Harbour, the Plague Pits, the Countryside and
 ## the Abbey (step 0 to 4). Walk on never skips ahead (the user, 2026-12-08): an
 ## Area's "next" is the next Area only once that one is built, and until then its
-## end boss offers only End here. Today the town walks on to the Harbour and the
-## Harbour to the Plague Pits, and the Pits end the road; the Countryside
-## (--area=countryside) and the Abbey (--area=abbey) are reached by flag until their
-## streets and end bosses exist.
+## end boss offers only End here. Today the town walks on to the Harbour, the
+## Harbour to the Plague Pits and the Pits to the Countryside, and the Countryside
+## ends the road; the Abbey (--area=abbey) is reached by flag until its streets
+## exist.
 ##   The Town        (reliquary_end; all four of today's Exterminators; step 0)
 ##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster; step 1)
 ##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
@@ -104,7 +104,7 @@ const ROAD: Array[Dictionary] = [
 		"end_boss": "inquisitor_end",
 		"end_boss_title": "The Inquisitor",
 		"step": 2,
-		"next": "",                 # the Countryside, once built
+		"next": "countryside",
 	},
 	{
 		"id": "countryside",
@@ -115,7 +115,7 @@ const ROAD: Array[Dictionary] = [
 		"townsfolk": "countryside", # Peasants, Reapers, Shepherds with dogs, Pilgrims (town figures & hound stand in)
 		# The Countryside's own Exterminators (field_burner.gd, mother_of_cats.gd, rat_knotter.gd).
 		"exterminators": ["field_burner", "mother_of_cats", "rat_knotter"],
-		# Stand-in: the Cherub replaces this when built.
+		# The sealed Cherub (church/cherub_sealed.gd).
 		"end_boss": "cherub_end",
 		"end_boss_title": "The Cherub",
 		"step": 3,
