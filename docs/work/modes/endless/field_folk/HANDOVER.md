@@ -217,3 +217,18 @@ Run from `C:\Users\Home\Documents\plaag-fieldfolk` using the isolated runner (`d
      - `field_folk_04_shepherds_dogs_3440x1440.jpg` (Shepherds walking with dogs harrying the swarm's edge)
      - `field_folk_05_pilgrims_flee_3440x1440.jpg` (Pilgrims on the road to the Abbey fleeing from the swarm)
      - `field_folk_06_countryside_cordon_3440x1440.jpg` (Countryside Hue and Cry and ring-of-pitchforks Cordon closing in enemy ink)
+
+
+## Opus review (2026-12-08)
+
+- **Results.** Passed on the first run:
+  - ENDLESS_FIELD_FOLK: 15/15.
+  - ENDLESS_PITS_FOLK: 14/14.
+  - ENDLESS_HARBOUR_FOLK: 14/14.
+  - ENDLESS_AREAS: 39/39.
+  - ENDLESS_FLOW: 243/243 on seeds 43 and 57 (only the known 'material is null' noise).
+  - Quick: 138/138.
+- **Film.** The film is `ok=true`, with frames in `films/`.
+- **What reads weakly on screen, for the art pass.**
+  - Four Reapers' arcs drawn at once overlap into a tangle of outlines round the Lead Rat. The film stages four together, which play rarely does, but the arc mark wants a cut of its own.
+  - The dogs are lost in the swarm in the hound stand-in.
