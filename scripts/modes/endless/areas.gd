@@ -46,6 +46,14 @@ const HARBOUR_STREETS: Array[String] = [
 	"quay", "wharf", "warehouses", "boatyard", "fish_market", "net_lofts", "harbour_square",
 ]
 
+## The Plague Pits' own streets (scripts/town/pits_chunk.gd): lime pits and the
+## gravediggers' yard, the great pit, the pyre ground, the charnel row, the
+## dead-carts' lane, the pest-house and its graves, and the pits' square with
+## its trenches, the great pyre, the gibbet and the bell.
+const PITS_STREETS: Array[String] = [
+	"lime_pits", "great_pit", "pyre_ground", "charnel_row", "dead_carts", "pest_house", "pits_square",
+]
+
 const ROAD: Array[Dictionary] = [
 	{
 		"id": "town",
@@ -77,9 +85,9 @@ const ROAD: Array[Dictionary] = [
 	{
 		"id": "pits",
 		"name": "The Plague Pits",
-		"ground_kit": "town",       # stand-in; Plague Pits art needed
+		"ground_kit": "pits",       # open pits, pyres, graves (pits_chunk.gd)
 		"building_kit": "town",     # stand-in; Plague Pits art needed
-		"streets": TOWN_STREETS,
+		"streets": PITS_STREETS,
 		"townsfolk": "pits",        # Corpse-bearers, Gravediggers, Flagellants, the Pit Watch (town figures stand in)
 		# Stand-ins: the Fumigator, the Gravedigger Captain and the Bone-Burner replace these when built.
 		"exterminators": ["fumigator", "gravedigger_captain", "bone_burner"],

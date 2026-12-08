@@ -47,6 +47,11 @@ static func exercise(flow: Node, town: Node) -> void:
 		and Areas.pressure_mult("pits") < Areas.pressure_mult("countryside") and Areas.pressure_mult("countryside") < Areas.pressure_mult("abbey"),
 		"Areas: health, damage and pressure step up town < harbour < pits < countryside < abbey")
 
+	# The Plague Pits begun alone (--area=pits): its own streets, pits, planks and banks.
+	if str(town.get("area_id")) == "pits":
+		await _check_pits_streets(flow, town)
+		return
+
 	# 2. Only an Area's own Exterminators walk in (Town, Pits, Countryside & Abbey checked here; Harbour checked after Walk on).
 	flow.check(str(town.get("area_id")) == "town", "Areas: fresh run begins in the town (%s)" % str(town.get("area_id")))
 	var town_ok: bool = _check_roster_only(town.hunters, ["piper", "catcher", "doctor", "executioner"])
@@ -187,6 +192,256 @@ static func exercise(flow: Node, town: Node) -> void:
 	flow.check(Run.furthest_area == "harbour", "Areas: Run recorded furthest Area reached (%s)" % Run.furthest_area)
 	Run.load_run()
 	flow.check(Run.furthest_area == "harbour", "Areas: furthest Area survived a save reload (%s)" % Run.furthest_area)
+
+
+## The Plague Pits' own streets (--area=pits): every street stands on the Pits'
+## kinds; an open pit shuts the Colony's field and walls off the Lead Rat and the
+## townsfolk, and a rat pushed into one is put back on its lip; the planks and
+## the banks between the pits carry the swarm across the pit band; the
+## Gravedigger Captain may cut a trench across a plank's one end but never the
+## second that would shut the Lead Rat on it; a Square opened over the Pits lies
+## on open ground and leaves the pits' walls; the Bell lands on it and seals on
+## open ground, no penitent in a pit.
+static func _check_pits_streets(flow: Node, pits: Node) -> void:
+	var lead: Node3D = pits._rat
+	lead.god_mode = true
+	pits.next_hand = INF
+	pits.rites.paused = true
+	pits._spawner._next_hunt = INF
+	await _settle_streets(flow, pits)
+	var kinds: Array[String] = []
+	var strays: Array[String] = []
+	for street: Variant in pits.chunks.values():
+		var kind: String = str(street.get("kind"))
+		kinds.append(kind)
+		if not Areas.PITS_STREETS.has(kind) and kind != "pits_rite":
+			strays.append(kind)
+	flow.check(bool(pits.get("pits_ground")) and not kinds.is_empty() and strays.is_empty(),
+		"Pits streets: the Plague Pits stand on their own streets (%d streets, strays=%s)" % [kinds.size(), str(strays)])
+
+	var nav: NavField = pits._colony.nav
+	var space: PhysicsDirectSpaceState3D = pits.get_viewport().find_world_3d().direct_space_state
+	var probe := PhysicsPointQueryParameters3D.new()
+	var list: Array[Dictionary] = pits.pits()
+	var seen := 0
+	var mouths := 0
+	var holes := 0
+	var shut := 0
+	var walled := 0
+	var known := 0
+	var saved := 0
+	var planks := 0
+	var planks_open := 0
+	var banks := 0
+	var banks_open := 0
+	for pit: Dictionary in list:
+		var r: Rect2 = pit["rect"]
+		if not nav.bounds.grow(-2.0).encloses(r):
+			continue
+		seen += 1
+		var poly: PackedVector2Array = pit["poly"]
+		var inside := poly.size() >= 8 and Geometry2D.is_point_in_polygon(r.get_center(), poly)
+		for q: Vector2 in poly:
+			inside = inside and r.grow(0.01).has_point(q)
+		if inside:
+			mouths += 1
+		for o: Rect2 in pit["open"]:
+			var inner := o.grow(-0.7)
+			if inner.size.x <= 0.0 or inner.size.y <= 0.0:
+				continue
+			for t: Vector2 in [Vector2(0.5, 0.5), Vector2(0.15, 0.2), Vector2(0.85, 0.8)]:
+				var q: Vector2 = inner.position + inner.size * t
+				holes += 1
+				if nav.is_blocked_xy(q.x, q.y):
+					shut += 1
+				probe.position = Vector3(q.x, 0.4, q.y)
+				if not space.intersect_point(probe, 1).is_empty():
+					walled += 1
+				if pits.is_in_pit(Vector3(q.x, 0.0, q.y)):
+					known += 1
+				var back: Vector2 = nav.resolve_xy(q)
+				if not pits.is_in_pit(Vector3(back.x, 0.0, back.y)) and not nav.is_blocked_xy(back.x, back.y):
+					saved += 1
+		for plank: Dictionary in pit["planks"]:
+			var a: Vector3 = plank["a"]
+			var b: Vector3 = plank["b"]
+			planks += 1
+			var whole: bool = nav.clear_line_xy(Vector2(a.x, a.z), Vector2(b.x, b.z))
+			for t: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+				var on: Vector3 = a.lerp(b, t)
+				whole = whole and not nav.is_blocked_xy(on.x, on.z) and not pits.is_in_pit(on)
+			if whole:
+				planks_open += 1
+		# The banks beside the pit's ends cross the pit band from the lane to the far bank.
+		for x: float in [r.position.x - 0.8, r.end.x + 0.8]:
+			banks += 1
+			if nav.clear_line_xy(Vector2(x, r.position.y + 0.3), Vector2(x, r.end.y - 0.3)) \
+					and not pits.is_in_pit(Vector3(x, 0.0, r.get_center().y)):
+				banks_open += 1
+	flow.check(seen >= 3 and mouths == seen,
+		"Pits streets: every pit's ragged mouth lies inside its walls' rect (%d of %d)" % [mouths, seen])
+	flow.check(holes >= 6 and shut == holes,
+		"Pits streets: an open pit shuts the Colony's field (%d of %d points shut, %d pits)" % [shut, holes, seen])
+	flow.check(holes > 0 and walled == holes,
+		"Pits streets: an open pit walls off the Lead Rat and the townsfolk (%d of %d points walled)" % [walled, holes])
+	flow.check(holes > 0 and known == holes and saved * 10 >= holes * 9,
+		"Pits streets: the round knows its pits, and a rat pushed into one is put back on its lip (%d of %d known, %d back)" % [
+			known, holes, saved])
+	flow.check(planks >= 2 and planks_open == planks,
+		"Pits streets: the swarm may cross every plank end to end (%d of %d open)" % [planks_open, planks])
+	flow.check(banks >= 4 and banks_open == banks,
+		"Pits streets: the banks beside the pits cross the pit band (%d of %d open)" % [banks_open, banks])
+	print("PITS_STREETS streets=%d pits=%d/%d mouths=%d holes=%d shut=%d walled=%d known=%d back=%d planks=%d/%d banks=%d/%d" % [
+		kinds.size(), seen, list.size(), mouths, holes, shut, walled, known, saved, planks_open, planks, banks_open, banks])
+
+	await _check_pits_trenches(flow, pits, list)
+
+	# A Square opened over the Pits: on open ground, the pits' walls left standing.
+	var sq: Vector3 = pits.squares.take(pits)
+	for _f in 4:
+		await flow.get_tree().physics_frame
+	var edge: Dictionary = pits.pit_edge(sq)
+	var kept := 0
+	var near := 0
+	for pit: Dictionary in pits.pits():
+		var r: Rect2 = pit["rect"]
+		if r.get_center().distance_to(Vector2(sq.x, sq.z)) > 34.0 or not nav.bounds.grow(-2.0).encloses(r):
+			continue
+		for o: Rect2 in pit["open"]:
+			if o.size.x < 1.6 or o.size.y < 1.6:
+				continue
+			near += 1
+			if pits._colony.nav.is_blocked_xy(o.get_center().x, o.get_center().y):
+				kept += 1
+	flow.check(sq.is_finite() and not pits._colony.nav.is_blocked_xy(sq.x, sq.z) and not pits.is_in_pit(sq)
+			and float(edge.get("distance", INF)) >= 6.0,
+		"Pits streets: a Square opens on open ground (at %.1f, %.1f; pit %.1f m off)" % [sq.x, sq.z, float(edge.get("distance", -1.0))])
+	flow.check(near >= 1 and kept == near,
+		"Pits streets: a Square leaves the pits by it standing (%d of %d still shut)" % [kept, near])
+
+	# The Pits' end boss: the Bell of Saint Roch lands on its Square and seals on open ground.
+	await _bring_end_boss(flow, pits, "bell_end")
+	var bell: Node3D = pits.church.active.get("bell_end") as Node3D
+	flow.check(bell != null and not pits.church.active.has("archangel"),
+		"Pits streets: the Pits' end boss at 15:00 is the sealed Bell of Saint Roch (active=%s)" % str(pits.church.active.keys()))
+	if bell == null:
+		return
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+		_clear_interrupts(pits)
+		await flow.get_tree().physics_frame
+	if not is_instance_valid(bell):
+		flow.check(false, "Pits streets: the Bell's seal finds its Square (the Bell is gone)")
+		return
+	var ring_at: Vector3 = bell.get("ring_at")
+	var ring_r: float = float(bell.get("ring_r"))
+	var ring: Array = bell.get("ring_kit") as Array
+	var in_pits := 0
+	for link: Variant in ring:
+		var at: Vector3 = (link as Array)[0]
+		if pits.is_in_pit(at):
+			in_pits += 1
+	var square: Vector3 = bell.get("square")
+	var ring_edge: Dictionary = pits.pit_edge(ring_at)
+	flow.check(bool(bell.get("sealed")) and not pits.is_in_pit(ring_at) and not pits.is_in_pit(square)
+			and not pits._colony.nav.is_blocked_xy(ring_at.x, ring_at.z),
+		"Pits streets: the Bell's seal closes on open ground (at %.1f, %.1f; pit %.1f m off)" % [
+			ring_at.x, ring_at.z, float(ring_edge.get("distance", -1.0))])
+	flow.check(ring.size() * 3 >= BellSealed.RING_PENITENTS and in_pits == 0,
+		"Pits streets: the Bell's penitents chain its ring on the earth (%d of %d stand, %d in a pit, r=%.1f)" % [
+			ring.size(), BellSealed.RING_PENITENTS, in_pits, ring_r])
+	print("PITS_BELL square=(%.1f, %.1f) ring=(%.1f, %.1f) r=%.1f ring_pit=%.1f penitents=%d/%d in_pits=%d" % [
+		square.x, square.z, ring_at.x, ring_at.z, ring_r, float(ring_edge.get("distance", -1.0)), ring.size(),
+		BellSealed.RING_PENITENTS, in_pits])
+
+
+## The Gravedigger Captain beside a pit, the Lead Rat on the nearest plank: a
+## trench across the plank's lane end is his to cut; the one across its far end
+## would shut the Lead Rat on the plank, and he may not; what he chooses next
+## from there never shuts the Lead Rat in.
+static func _check_pits_trenches(flow: Node, pits: Node, list: Array[Dictionary]) -> void:
+	var lead: Node3D = pits._rat
+	var nav: NavField = pits._colony.nav
+	var chosen := {}
+	var best := INF
+	for pit: Dictionary in list:
+		for plank: Dictionary in pit["planks"]:
+			var mid: Vector3 = (plank["a"] as Vector3).lerp(plank["b"], 0.5)
+			var d := Vector2(mid.x, mid.z).distance_to(Vector2(lead.global_position.x, lead.global_position.z))
+			if d < best and nav.bounds.grow(-8.0).has_point(Vector2(mid.x, mid.z)):
+				best = d
+				chosen = plank
+	if chosen.is_empty():
+		flow.check(false, "Gravedigger Captain beside a pit: a plank stands in the Colony's field")
+		return
+	var a: Vector3 = chosen["a"]
+	var b: Vector3 = chosen["b"]
+	var mid := a.lerp(b, 0.5)
+	var d := signf(b.z - a.z)
+	lead.global_position = Vector3(mid.x, lead.global_position.y, mid.z)
+	lead.velocity = Vector3.ZERO
+	await _settle_streets(flow, pits)
+	var boss: Node3D = pits.call_hunter("gravedigger_captain")
+	flow.check(boss != null and str(boss.get("kind")) == "gravedigger_captain", "Gravedigger Captain beside a pit: he comes to the Pits")
+	if boss == null:
+		return
+	boss.global_position = a - Vector3(0.0, 0.0, d * 3.0)
+	boss.set("action", "walk")
+	boss.set("remaining", 99.0)
+	boss.set("duration", 99.0)
+	boss.set("has_arrived", true)
+	await flow.get_tree().physics_frame
+	var lead_pos: Vector3 = lead.global_position
+	var near_edge := Vector3(mid.x, 0.0, a.z + d * 0.6)
+	var far_edge := Vector3(mid.x, 0.0, b.z - d * 0.6)
+	var first_ok: bool = bool(boss.call("can_place_trench", near_edge, Vector3.RIGHT, 6.0, lead_pos))
+	var opened: Dictionary = boss.call("open_trench", near_edge, Vector3.RIGHT, 6.0, false) if first_ok else {}
+	await flow.get_tree().physics_frame
+	var refused_before: int = int(boss.get("pocket_rejections"))
+	var second_ok: bool = bool(boss.call("can_place_trench", far_edge, Vector3.RIGHT, 6.0, lead_pos))
+	flow.check(first_ok and not opened.is_empty() and not second_ok and int(boss.get("pocket_rejections")) > refused_before,
+		"Gravedigger Captain beside a pit: he cuts across a plank's lane end, never across its far end too (first=%s, opened=%s, second=%s)" % [
+			str(first_ok), str(not opened.is_empty()), str(second_ok)])
+	var spec: Dictionary = boss.call("choose_safe_trench", lead_pos, (b - a).normalized(), 9.2)
+	var sealed := false
+	if not spec.is_empty():
+		var extra: Array[Dictionary] = boss.call("_collect_blockers", boss.call("_make_blocker", spec["origin"], spec["axis"], spec["length"]))
+		var base: NavField = boss.call("_base_nav")
+		sealed = base.would_seal_pocket(Vector2(lead_pos.x, lead_pos.z), extra, 80, 12.0)
+	flow.check(not sealed,
+		"Gravedigger Captain beside a pit: the trench he chooses next never shuts the Lead Rat in (chosen=%s)" % str(not spec.is_empty()))
+	print("PITS_TRENCH plank=(%.1f, %.1f)>(%.1f, %.1f) first=%s second=%s next=%s sealed=%s" % [
+		a.x, a.z, b.x, b.z, str(first_ok), str(second_ok), str(not spec.is_empty()), str(sealed)])
+	# He has had his say: his trenches shut and he is beaten, so nothing he digs stands in the Square's way.
+	boss.call("_close_all_trenches")
+	var raid: Node = boss.get("raid") as Node
+	if raid != null:
+		if bool(raid.get("active")):
+			raid.call("finish_ward")
+		raid.set("exhausted", 0.0)
+		raid.call("cancel_shrug")
+	var inf: InfectionComponent = boss.get_node("Infection") as InfectionComponent
+	inf.ward_at.clear()
+	inf.ward_left = 0.0
+	inf.gain_cap = 0.0
+	inf.bite(100000.0, 1000.0)
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(boss) and not bool(boss.get("is_beaten")) and Time.get_ticks_msec() - t0 < 3000:
+		_clear_interrupts(pits)
+		await flow.get_tree().physics_frame
+	for _f in 3:
+		await flow.get_tree().physics_frame
+
+
+## Waits for the streets about the Lead Rat to stand and the Colony's field to settle.
+static func _settle_streets(flow: Node, round_node: Node) -> void:
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 15000 and not (round_node.pending.is_empty() and round_node.active == null
+			and not bool(round_node.needs_field) and not (round_node.worker as Thread).is_started()):
+		_clear_interrupts(round_node)
+		await flow.get_tree().physics_frame
+	for _f in 3:
+		await flow.get_tree().physics_frame
 
 
 ## The Harbour's streets stand on its own kinds; the Colony's field is shut over

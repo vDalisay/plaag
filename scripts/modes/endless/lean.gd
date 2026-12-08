@@ -26,6 +26,8 @@ const BANDS := {
 const STREETS := {"Brood": "alley", "Carrion": "churchyard", "Contagion": "riverside", "Frenzy": "market", "Glutton": "granary"}
 ## The same in the Harbour's streets (areas.gd HARBOUR_STREETS).
 const HARBOUR_STREETS := {"Brood": "net_lofts", "Carrion": "fish_market", "Contagion": "wharf", "Frenzy": "quay", "Glutton": "warehouses"}
+## The same in the Plague Pits' streets (areas.gd PITS_STREETS).
+const PITS_STREETS := {"Brood": "charnel_row", "Carrion": "great_pit", "Contagion": "pest_house", "Frenzy": "pyre_ground", "Glutton": "dead_carts"}
 
 var families: Array[String] = []
 var liked: Array[String] = []
@@ -94,6 +96,8 @@ func streets(all: Array) -> Array:
 			out.append(STREETS[family])
 		elif HARBOUR_STREETS.has(family) and all.has(HARBOUR_STREETS[family]):
 			out.append(HARBOUR_STREETS[family])
+		elif PITS_STREETS.has(family) and all.has(PITS_STREETS[family]):
+			out.append(PITS_STREETS[family])
 	return out
 
 
