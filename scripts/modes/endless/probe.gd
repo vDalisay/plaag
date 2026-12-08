@@ -806,7 +806,7 @@ func _process(delta: float) -> void:
 	if game.church.page.won:
 		if church_film and game.church.page.age < 2.3:
 			return
-		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args())
+		game.church.page._choose("--church-walk-on" in OS.get_cmdline_user_args() and game.church.page.can_walk_on)
 		return
 	if not hunt.gallery.is_empty() and d.elapsed > 2.0:
 		preload("res://scripts/modes/endless/bosses/gallery.gd").new().start(game, hunt, hunt.gallery)

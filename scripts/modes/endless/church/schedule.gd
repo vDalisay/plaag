@@ -476,7 +476,13 @@ func won(kind := "archangel") -> void:
 	var page_title: String = Areas.name_of(cur_area)
 	if page_title == "":
 		page_title = boss_title
-	page.victory(page_title, next_area != "", false)
+	page.victory(page_title, next_area != "" or archangel_beyond(cur_area, kind), false)
+
+
+## The Archangel ends the road built so far: past the end boss of the last Area
+## built, until the Abbey is, Walk on brings it on that Area's own streets.
+static func archangel_beyond(area: String, beaten: String) -> bool:
+	return Areas.is_last(area) and Areas.end_boss_of(area) != "archangel" and beaten == Areas.end_boss_of(area)
 
 
 func _walk_on() -> void:
@@ -487,6 +493,11 @@ func _walk_on() -> void:
 	if next_area != "" and game != null and game.has_method("snapshot_run"):
 		var snap: Dictionary = game.call("snapshot_run") as Dictionary
 		Run.walk_on_to(next_area, snap)
+		return
+	if archangel_beyond(cur_area, end_boss_beaten):
+		# It is heralded at once, as at 15:00, and lands on a Square of these streets.
+		_archangel_at = game.director.elapsed + ARCHANGEL_WARN
+		next = 3
 		return
 	for actor: Node in active.values():
 		actor.queue_free()

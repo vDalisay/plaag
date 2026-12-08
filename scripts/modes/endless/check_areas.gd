@@ -23,12 +23,16 @@ static func exercise(flow: Node, town: Node) -> void:
 	var road_ids: Array[String] = Areas.ids()
 	var expected_road: Array[String] = ["town", "harbour", "pits", "countryside", "abbey"]
 	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> pits -> countryside -> abbey (%s)" % str(road_ids))
-	# Walk on never skips ahead: the Countryside ends the road until the Abbey is built.
+	# Walk on never skips ahead: the Countryside ends the road until the Abbey is built,
+	# and there Walk on past the Cherub brings the Archangel; nowhere else, and never twice.
+	var Sched := preload("res://scripts/modes/endless/church/schedule.gd")
 	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "pits" and Areas.next_of("pits") == "countryside"
 		and Areas.next_of("countryside") == "" and Areas.next_of("abbey") == ""
 		and not Areas.is_last("town") and not Areas.is_last("harbour") and not Areas.is_last("pits")
-		and Areas.is_last("countryside") and Areas.is_last("abbey"),
-		"Areas: the town walks on to the Harbour, the Harbour to the Pits, the Pits to the Countryside, and the Countryside still offers only End here")
+		and Areas.is_last("countryside") and Areas.is_last("abbey")
+		and Sched.archangel_beyond("countryside", "cherub_end") and not Sched.archangel_beyond("countryside", "archangel")
+		and not Sched.archangel_beyond("pits", "inquisitor_end") and not Sched.archangel_beyond("abbey", "archangel"),
+		"Areas: the town walks on to the Harbour, the Harbour to the Pits, the Pits to the Countryside, and past the Countryside's Cherub Walk on brings the Archangel")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
 		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "cherub_end"
 		and Areas.end_boss_of("abbey") == "archangel",
@@ -593,6 +597,35 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 	print("FIELD_CHERUB square=(%.1f, %.1f) street=%s ring=(%.1f, %.1f) r=%.1f flames=%d/%d in_hedge=%d" % [
 		square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z, ring_r, ring.size(),
 		CherubSealed.RING_FLAMES, in_hedge])
+
+	# The road ends here until the Abbey is built: the Cherub's won page offers Walk
+	# on, and Walk on brings the Archangel, heralded, onto the Countryside's own streets.
+	var church: Node = fields.church
+	cherub.call("hush")
+	cherub.call("_drop_ring")
+	church.active.erase("cherub_end")
+	cherub.queue_free()
+	await flow.get_tree().physics_frame
+	church.won("cherub_end")
+	var walk_btn: Button = church.page.choices.get_child(1) as Button
+	var offered: bool = bool(church.page.get("won")) and walk_btn.visible and bool(church.page.get("can_walk_on"))
+	church.page._choose(true)
+	var heralded := false
+	t0 = Time.get_ticks_msec()
+	while not church.active.has("archangel") and Time.get_ticks_msec() - t0 < 30000:
+		_clear_interrupts(fields)
+		heralded = heralded or bool(church.archangel_warning)
+		await flow.get_tree().physics_frame
+	var angel: Node3D = church.active.get("archangel") as Node3D
+	flow.check(offered and heralded and angel != null and str(fields.get("area_id")) == "countryside"
+		and fields.get_tree().current_scene == fields,
+		"Field streets: past the Cherub, Walk on brings the Archangel, heralded, onto the Countryside's streets (offered=%s, heralded=%s, archangel=%s, area=%s)" % [
+			str(offered), str(heralded), str(angel != null), str(fields.get("area_id"))])
+	if angel != null:
+		angel.call("hush")
+		angel.call("_drop_ring")
+		church.active.erase("archangel")
+		angel.queue_free()
 
 
 ## The Gravedigger Captain beside a pit, the Lead Rat on the nearest plank: a

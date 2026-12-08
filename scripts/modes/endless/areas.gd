@@ -6,8 +6,9 @@ extends RefCounted
 ## Area's "next" is the next Area only once that one is built, and until then its
 ## end boss offers only End here. Today the town walks on to the Harbour, the
 ## Harbour to the Plague Pits and the Pits to the Countryside, and the Countryside
-## ends the road; the Abbey (--area=abbey) is reached by flag until its streets
-## exist.
+## ends the road: there Walk on past the Cherub brings the Archangel on its own
+## streets (schedule.gd archangel_beyond; the user, 2026-12-08). The Abbey
+## (--area=abbey) is reached by flag until its streets exist.
 ##   The Town        (reliquary_end; all four of today's Exterminators; step 0)
 ##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster; step 1)
 ##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
@@ -119,7 +120,7 @@ const ROAD: Array[Dictionary] = [
 		"end_boss": "cherub_end",
 		"end_boss_title": "The Cherub",
 		"step": 3,
-		"next": "",                 # the Abbey, once built
+		"next": "",                 # the Abbey, once built; until then Walk on brings the Archangel here
 	},
 	{
 		"id": "abbey",
