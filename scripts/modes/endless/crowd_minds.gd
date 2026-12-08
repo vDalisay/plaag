@@ -373,6 +373,9 @@ func arm(p: Person) -> void:
 
 func scare(p: Person) -> void:
 	p.state = Person.PANIC
+	# A Fishwife flings her guts as she breaks, whether she runs for a door or the street.
+	if crowd.harbour != null and HarbourFolk.is_fishwife(p):
+		crowd.harbour.try_fling_gut(p)
 	if not doors.seek(p):
 		_run(p)
 

@@ -158,6 +158,8 @@ func _ready() -> void:
 	d._v_from = 3.5
 	d.vigilance = 3.5
 	d.step = 3
+	# The staged clock skips the Watch's announcement.
+	pressure.announced["harbour_watch"] = true
 	var hue_kind: String = pressure._pick_hue_kind()
 	var hue_ok: bool = pressure.trigger_hue_and_cry(hue_kind, true, true)
 	await _wait(1.6)

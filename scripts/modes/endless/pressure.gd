@@ -586,7 +586,7 @@ func _release_cordon(cordon: CordonState, broken: bool) -> void:
 func _return_to_crowd(p: Person) -> void:
 	if p.band == null:
 		return
-	if p.band.kind == "guards" or p.band.ranked or HarbourFolk.is_watch(p):
+	if p.band.kind == "guards" or HarbourFolk.is_watch(p):
 		var k := int(p.slot.x)
 		p.task = Person.LEAD if k % 9 == 3 else Person.FLANK if k % 5 == 0 else Person.LINE
 	else:

@@ -209,6 +209,12 @@ static func exercise(flow: Node, harbour: Node) -> void:
 				crowd.leave(fp)
 
 	# 4. Sailors with boathooks: form an active knot (3..5), fight harder in knot, hook a Follower.
+	# Sailors already about would take the staged six into their own knot; send them off first.
+	for p0: Person in crowd.people.duplicate():
+		if HarbourFolk.is_sailor(p0):
+			crowd.leave(p0)
+	for _f in 14:
+		await flow.get_tree().physics_frame
 	var knots_before: int = int(folk.knots_formed)
 	var hooks_before: int = int(folk.hooks_landed)
 	var sailor_center: Vector3 = _open_spot_near(nav, base_pos, 6.0)
@@ -279,23 +285,26 @@ static func exercise(flow: Node, harbour: Node) -> void:
 		and HarbourFolk.PIKE_RANK > crowd.RANK,
 		"Harbour folk: Harbour Watch pikes reach further and hold firmer ranks than the town's Watch")
 	_set_town_minutes(d, 3.5)
+	# At 3.5 minutes the Watch is due; the staged clock skips its announcement.
+	pressure.announced["harbour_watch"] = true
 	var hue_kind: String = pressure._pick_hue_kind()
 	var hues_before: int = int(pressure.hue_and_cries)
 	var hue_raised: bool = pressure.trigger_hue_and_cry(hue_kind, true, false)
+	# Counted at once: the staged clock may let the director raise another while we wait.
+	var hues_raised: int = int(pressure.hue_and_cries) - hues_before
+	var hue_band: RefCounted = crowd.bands[-1] if hue_raised and not crowd.bands.is_empty() else null
+	if hue_band != null and not (hue_band.hue_and_cry and str(hue_band.kind) == hue_kind):
+		hue_band = null
 	await flow.wait_seconds(0.35)
-	var hue_band: RefCounted = null
-	for b in crowd.bands:
-		if b.hue_and_cry and str(b.kind) == hue_kind:
-			hue_band = b
 	var watch_chasing := false
 	for p in crowd.people:
-		if p.band == hue_band and p.task == Person.LEAD and p.state == Person.CHARGE:
+		if hue_band != null and p.band == hue_band and p.task == Person.LEAD and p.state == Person.CHARGE:
 			watch_chasing = true
 			break
-	flow.check(HARBOUR_WATCH_KINDS.has(hue_kind) and hue_raised and int(pressure.hue_and_cries) == hues_before + 1
+	flow.check(HARBOUR_WATCH_KINDS.has(hue_kind) and hue_raised and hues_raised == 1
 		and hue_band != null and (watch_chasing or hue_band.waiting > 0),
-		"Harbour folk: Harbour Watch raises the Hue and Cry (kind=%s, raised=%s, chasing=%s)" % [
-			hue_kind, str(hue_raised), str(watch_chasing)])
+		"Harbour folk: Harbour Watch raises the Hue and Cry (kind=%s, raised=%s, count=%d, band=%s, chasing=%s)" % [
+			hue_kind, str(hue_raised), hues_raised, str(hue_band != null), str(watch_chasing)])
 
 	if pressure.active_cordon != null:
 		pressure._release_cordon(pressure.active_cordon, false)

@@ -177,3 +177,20 @@ Run from `C:\Users\Home\Documents\plaag-dockers` using the isolated runner (`doc
      - `harbour_folk_04_sailors_hook_3440x1440.jpg` (Sailors swinging and hooking a Follower out of the swarm)
      - `harbour_folk_05_watch_hue_3440x1440.jpg` (Harbour Watch Hue and Cry rushing in with lanterns & pikes)
      - `harbour_folk_06_watch_cordon_3440x1440.jpg` (Harbour Watch Cordon closing in enemy ink)
+
+
+## Opus review (2026-12-08)
+
+- **Town regression reverted.** `pressure.gd _return_to_crowd` had gained `or p.band.ranked`, which changed how ranked town Bands rejoin the Crowd. It is back to `guards` plus the Harbour Watch only.
+- **Fishwives throw as they break.** `crowd_minds.scare` now calls `try_fling_gut` for a Fishwife. Before, she only threw while in the PANIC state, and many Fishwives run for a door (SHELTER) instead, so none threw.
+- **Check staging fixed.**
+  - Sailors already in the street are sent off before the knot check, so the staged six must knot afresh.
+  - The Hue and Cry check and the film mark `harbour_watch` as announced, because the staged 3.5-minute clock skips the announcement.
+  - The Hue and Cry count is read straight after the trigger.
+- **Results.**
+  - ENDLESS_HARBOUR_FOLK: 14/14.
+  - ENDLESS_AREAS: 35/35.
+  - ENDLESS_FLOW: 239/239 on seeds 43 and 57 (only the known 'material is null' noise).
+  - Quick: 138/138.
+  - The film is `ok=true`, with frames in `films/`.
+- **Still to draw (Opus).** Dockers and Fishwives use the town's market-seller and washerwoman figures. Sailors and the Harbour Watch use town stand-ins too. The fish-gut pile and the boathook and pike props are not drawn yet either.
