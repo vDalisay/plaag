@@ -360,6 +360,31 @@ An **Exterminator** in **Endless**: slow, hooded, with an axe whose arcs cut thr
 **Piper**:
 An **Exterminator** in **Endless** who lures the **Colony**'s own Adults to dance behind him. Striking him frees them.
 
+**Quarantine Master**:
+An **Exterminator** of the Harbour who hangs yellow flags and chains off the quays into pens that cut the **Colony** apart, and has moored boats with rats aboard set alight.
+
+**Net-Caster**:
+An **Exterminator** of the Harbour who casts weighted nets over the **Colony** and hauls what they hold to the water to drown, until the rats bite through.
+
+**Fumigator**:
+An **Exterminator** of the Plague Pits whose smoking pots of sulphur and herbs send a choking smoke drifting with the wind.
+
+**Gravedigger Captain**:
+An **Exterminator** of the Plague Pits who digs trenches across the ground and caves the earth in on the rats caught in them.
+
+**Bone-Burner**:
+An **Exterminator** of the Plague Pits who keeps a pyre of the dead and hurls burning bones that land as rings of fire.
+
+**Field-Burner**:
+An **Exterminator** of the Countryside who sets the stubble alight in lines of fire that spread downwind and close round the **Colony**.
+
+**Mother of Cats**:
+An **Exterminator** of the Countryside, a crone whose skirts pour out feral cats that hunt the **Colony**'s edges; she grows fatter with every rat they bring her.
+
+**Rat-Knotter**:
+An **Exterminator** of the Countryside who knots the tails of the rats he catches into a living knot and swings it as a flail; it grows with every rat he catches.
+_Avoid_: calling his knot a **Rat King** (that is the **Colony**'s own Giants)
+
 **Elite**:
 A named person of the **Crowd** in **Endless** with one attack of their own and a **Trophy**: the Butcher, the Leper, the Sexton, the Midwife, the Miller, the Knight, the Houndmaster or the Torchbearer.
 _Avoid_: Miniboss, champion
