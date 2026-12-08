@@ -1559,6 +1559,14 @@ func film_key() -> Array:
 			return ["lull%d" % ward, 3.5]
 		DIE:
 			return ["fall", 1.0]
+	# The lattice is Ward III's own sight, so it is taken before a chain's haul.
+	for b in blows:
+		if b.kind == "lattice":
+			if b.live():
+				return ["w3-lattice", 0.25]
+			if b.patches.is_empty():
+				return ["w3-lattice-gaps", 0.35]
+			return ["w3-lattice-warn", 0.7]
 	var hooked := _hooked_count()
 	if hooked >= 2:
 		return ["w2-two-chains", 0.5]
@@ -1569,12 +1577,6 @@ func film_key() -> Array:
 		return ["w%d-haul" % ward, 0.7]
 	for b in blows:
 		match b.kind:
-			"lattice":
-				if b.live():
-					return ["w3-lattice", 0.25]
-				if b.patches.is_empty():
-					return ["w3-lattice-gaps", 0.35]
-				return ["w3-lattice-warn", 0.7]
 			"ring_band":
 				return ["w3-ring-step" if b.live() else "w3-ring-warn", 0.4 if b.live() else 1.2]
 			"trench":

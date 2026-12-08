@@ -1521,6 +1521,9 @@ func _inquisitor_quiet(boss: Variant) -> void:
 		await get_tree().physics_frame
 	if is_instance_valid(boss) and not boss.over:
 		boss.hush()
+		# And holds his next crosses off a while: a cross's shove on the Lead Rat
+		# while the chain flies would carry it on past the hook.
+		boss._cross_t = maxf(float(boss._cross_t), 8.0)
 
 
 ## Waits `seconds` of unpaused play, tending the picker and pages.
