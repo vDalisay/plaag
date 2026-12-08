@@ -17,6 +17,7 @@ const TITLES := {
 	"reliquary": "The Reliquary",
 	"reliquary_end": "The Reliquary",
 	"inquisitor": "The Inquisitor",
+	"inquisitor_end": "The Inquisitor",
 	"bell": "The Bell of Saint Roch",
 	"bell_end": "The Bell of Saint Roch",
 	"archangel": "The Archangel",

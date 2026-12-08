@@ -193,3 +193,11 @@ The town's kit houses stand in for these. Each should keep the kit's door, roof 
 - The gravediggers' hut: about 5 x 4 m, boarded, a turf roof, spades and a ladder against it, a lime bin by the door (`lime_pits`, today a cottage and a workshop).
 - A tall lime kiln or bone-house chimney (one per few streets) to give the wide shot one high mark of its own.
 - The Inquisitor's fire along the square's trenches (his lane), and the Corpse-bearers tipping a body into a pit (their lane), as drawings of those figures.
+
+
+## Opus review (2026-12-08)
+
+Merged into horde as is, after looking at the films at full size and rerunning the checks there.
+- **What works.** The pits read as the burial ground at once: big black mouths with lime lips, shrouded dead on the floor, planks resting on both banks, graves with their crosses. The wide shot is unlike the town and unlike the Harbour.
+- **Weakest piece: the pyres' flames.** They are smooth bone teardrops, and at 13 m they look like bulbs rather than fire. Recut them as tongues with ink between them, with the shared enemy fire (`FirePatch`), which has the opposite fault: black tongues that read as stones.
+- **Next.** The Pits' end boss (the sealed Inquisitor) is being built now on `pits_trenches()`. Walk on from the Harbour to the Pits waits for him.

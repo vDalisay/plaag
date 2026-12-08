@@ -27,7 +27,13 @@ const RELIQUARY_END_RESISTANCE := 2.2
 const BELL_END_THRESHOLDS: Array[float] = [50.0]
 const BELL_END_PACE := 1.2
 const BELL_END_RESISTANCE := 2.4
-const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end"]
+## The Inquisitor, sealed (church/inquisitor_sealed.gd): three Wards -> three layers on the
+## big boss bar, split at 33% and 66%. Wards I and II end exhausted when their chains are
+## broken; a lull follows each; Ward III's last chain broken burns him at 100%.
+const INQUISITOR_END_THRESHOLDS: Array[float] = [33.0, 66.0]
+const INQUISITOR_END_PACE := 1.25
+const INQUISITOR_END_RESISTANCE := 2.4
+const SEALED_ENDS := ["archangel", "reliquary_end", "bell_end", "inquisitor_end"]
 const STEPS := {
 	"catcher": 4, "doctor": 3, "executioner": 1, "piper": 3,
 	"fumigator": 3, "gravedigger_captain": 2, "bone_burner": 1,
@@ -173,7 +179,7 @@ static func collect_bars(tree: SceneTree, current_primary_id := 0) -> Array[Dict
 		var open: bool = not ward.active and (ward.exhausted > 0.0 or (ward.foe.is_exposed() if ward.foe.has_method("is_exposed") else ward.foe.raid_open()))
 		var net: float = float(ward.meter.call("net_rate")) if ward.meter.has_method("net_rate") else 0.0
 		var raw_kind: String = str(Figure.STAND_IN.get(ward.kind, ward.kind))
-		var bar_kind := "reliquary" if raw_kind == "reliquary_end" else ("bell_roch" if raw_kind in ["bell", "bell_end"] else raw_kind)
+		var bar_kind := "reliquary" if raw_kind == "reliquary_end" else ("bell_roch" if raw_kind in ["bell", "bell_end"] else ("inquisitor" if raw_kind == "inquisitor_end" else raw_kind))
 		var bar_warded: bool = bool(ward.foe.call("bar_warded")) if ward.foe.has_method("bar_warded") else bool(ward.active)
 		var bar_caption: String = String(ward.foe.call("bar_caption")) if ward.foe.has_method("bar_caption") else caption_of(ward)
 		entries.append({
@@ -221,7 +227,7 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	name = "Ward"
 	foe.add_child(self)
 	add_to_group("raid_boss")
-	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else RELIQUARY_END_THRESHOLDS if kind == "reliquary_end" else BELL_END_THRESHOLDS if kind == "bell_end" else THRESHOLDS).duplicate()
+	meter.ward_at = (ANGEL_THRESHOLDS if kind == "archangel" else RELIQUARY_END_THRESHOLDS if kind == "reliquary_end" else BELL_END_THRESHOLDS if kind == "bell_end" else INQUISITOR_END_THRESHOLDS if kind == "inquisitor_end" else THRESHOLDS).duplicate()
 	meter.ward_time = INF
 	meter.warded.connect(begin)
 	if meter.get_parent() is Node3D:
@@ -249,6 +255,9 @@ func setup(scene: Node, actor: Node3D, id: String, infection: InfectionComponent
 	elif kind == "bell_end":
 		pace = BELL_END_PACE
 		resistance *= BELL_END_RESISTANCE
+	elif kind == "inquisitor_end":
+		pace = INQUISITOR_END_PACE
+		resistance *= INQUISITOR_END_RESISTANCE
 	elif kind == "archangel":
 		pace = ANGEL_PACE
 		resistance *= ANGEL_RESISTANCE
