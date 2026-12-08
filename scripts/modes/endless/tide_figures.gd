@@ -56,7 +56,7 @@ func ready_to_print() -> bool:
 	if _inked == 2 * PRINTS:
 		return true
 	if _task >= 0:
-		if not WorkerThreadPool.is_group_task_completed(_task):
+		if not Run.group_done(_task):
 			return false
 		WorkerThreadPool.wait_for_group_task_completion(_task)
 		_task = -1

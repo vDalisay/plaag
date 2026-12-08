@@ -941,7 +941,7 @@ func _cut_line_images(jobs: Dictionary, px: float) -> void:
 
 
 func _take_lines(wait: bool) -> void:
-	if _lines_task < 0 or not (wait or WorkerThreadPool.is_task_completed(_lines_task)):
+	if _lines_task < 0 or not (wait or Run.task_done(_lines_task)):
 		return
 	WorkerThreadPool.wait_for_task_completion(_lines_task)
 	_lines_task = -1

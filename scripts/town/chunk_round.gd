@@ -198,7 +198,7 @@ func _advance_chunk() -> void:
 		active.furnish()
 	elif build_stage == houses + 3:
 		# The first streets stand before the Round starts; later ones wait their turn.
-		if not active.scenery_joined(not streaming or _index_wait):
+		if not active.scenery_joined(not streaming or _index_wait or Run.pinned):
 			return
 		active.place_scenery()
 	elif build_stage == houses + 4:
@@ -293,12 +293,14 @@ func _index_chunks() -> void:
 
 ## Above the physics rate some frames carry no physics step. Building waits for
 ## one of those, two frames at the most, so that the two never share a frame.
+## A pinned check reads no frame rate (the machine's speed), and builds as at a low one.
 func _is_light() -> bool:
 	var tick := Engine.get_physics_frames()
 	var stepped := tick != _last_tick
 	_last_tick = tick
-	_spare = not stepped and Engine.get_frames_per_second() > 1.2 * Engine.physics_ticks_per_second
-	if stepped and _held_frames < 2 and Engine.get_frames_per_second() > 1.2 * Engine.physics_ticks_per_second:
+	var fast := not Run.pinned and Engine.get_frames_per_second() > 1.2 * Engine.physics_ticks_per_second
+	_spare = not stepped and fast
+	if stepped and _held_frames < 2 and fast:
 		_held_frames += 1
 		return false
 	_held_frames = 0
@@ -324,14 +326,16 @@ func _process(delta: float) -> void:
 			if not pending.is_empty():
 				_begin_chunk(pending.pop_front())
 		else:
-			var began := Time.get_ticks_usec() if second_stage_budget_us else 0
+			# A pinned check counts steps, never microseconds: always the second, never a third.
+			var budget := second_stage_budget_us if not Run.pinned else 0
+			var began := Time.get_ticks_usec() if budget else 0
 			_advance_chunk()
 			# An approaching street can take a second step in a light frame.
-			if active and (not second_stage_budget_us or Time.get_ticks_usec() - began < second_stage_budget_us):
+			if active and (not budget or Time.get_ticks_usec() - began < budget):
 				if view_rect(6.0).intersects(active.bounds):
 					_advance_chunk()
 					# A frame without a physics step has room for a third.
-					if active and _spare and Time.get_ticks_usec() - began < 2 * second_stage_budget_us:
+					if active and _spare and Time.get_ticks_usec() - began < 2 * budget:
 						_advance_chunk()
 		if worker.is_started() and not worker.is_alive():
 			var field: NavField = worker.wait_to_finish()
@@ -341,7 +345,8 @@ func _process(delta: float) -> void:
 			needs_field = true
 		if needs_field and not worker.is_started():
 			var regions := _regions()
-			if OS.has_feature("web") or worker.start(_bake.bind(bounds, regions)) != OK:
+			# A pinned check bakes at once: a worker would finish on whichever frame the machine allows.
+			if OS.has_feature("web") or Run.pinned or worker.start(_bake.bind(bounds, regions)) != OK:
 				_colony.install_nav(_bake(bounds, regions))
 			needs_field = false
 	super(delta)

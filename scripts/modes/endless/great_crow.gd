@@ -337,7 +337,7 @@ func _ensure_drawings() -> bool:
 		_cut.resize(Cut.COUNT)
 		_cut_task = WorkerThreadPool.add_group_task(_cut_one, Cut.COUNT, 3, false, "Great Crow")
 		return false
-	if not WorkerThreadPool.is_group_task_completed(_cut_task):
+	if not Run.group_done(_cut_task):
 		return false
 	WorkerThreadPool.wait_for_group_task_completion(_cut_task)
 	_shade_mat = ShaderMaterial.new()

@@ -865,7 +865,7 @@ func _draw_shrine() -> void:
 	var yaw := atan2(heading.x, heading.z)
 	var beat := frame(_beat)
 	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
-	var hit_flash := heart != null and is_instance_valid(heart) and heart.infection.flashing(Time.get_ticks_msec())
+	var hit_flash := heart != null and is_instance_valid(heart) and heart.infection.flashing(Run.now_ms())
 	if over or state == DIE:
 		var t := floorf(minf(_fell, 1.05) * 12.0) / 12.0
 		var down := clampf(t / 0.75, 0.0, 1.0)

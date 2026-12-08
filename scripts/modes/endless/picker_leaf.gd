@@ -45,7 +45,7 @@ func _rasterise(px: float, proof: bool) -> void:
 
 
 func ready_to_show() -> bool:
-	return _task < 0 or WorkerThreadPool.is_task_completed(_task)
+	return _task < 0 or Run.task_done(_task)
 
 
 ## Takes the finished raster (waiting for it if need be).

@@ -12,6 +12,7 @@
 extends Control
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 
 const MARGIN := 24.0
@@ -217,7 +218,7 @@ func _wait_task() -> void:
 
 
 func _poll_task() -> void:
-	if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+	if _task < 0 or not RunClock.task_done(_task):
 		return
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1

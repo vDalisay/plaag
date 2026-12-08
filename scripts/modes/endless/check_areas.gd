@@ -354,8 +354,8 @@ static func _check_pits_streets(flow: Node, pits: Node) -> void:
 		"Pits streets: the Pits' end boss at 15:00 is the sealed Inquisitor (active=%s)" % str(pits.church.active.keys()))
 	if boss == null:
 		return
-	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	var t0: int = Run.now_ms()
+	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Run.now_ms() - t0 < 25000:
 		_clear_interrupts(pits)
 		await flow.get_tree().physics_frame
 	if not is_instance_valid(boss):
@@ -578,8 +578,8 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 		"Field streets: the Countryside's end boss at 15:00 is the sealed Cherub (active=%s)" % str(fields.church.active.keys()))
 	if cherub == null:
 		return
-	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(cherub) and not bool(cherub.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	var t0: int = Run.now_ms()
+	while is_instance_valid(cherub) and not bool(cherub.get("sealed")) and Run.now_ms() - t0 < 25000:
 		_clear_interrupts(fields)
 		await flow.get_tree().physics_frame
 	if not is_instance_valid(cherub):
@@ -619,8 +619,8 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 	var offered: bool = bool(church.page.get("won")) and walk_btn.visible and bool(church.page.get("can_walk_on"))
 	church.page._choose(true)
 	var heralded := false
-	t0 = Time.get_ticks_msec()
-	while not church.active.has("archangel") and Time.get_ticks_msec() - t0 < 30000:
+	t0 = Run.now_ms()
+	while not church.active.has("archangel") and Run.now_ms() - t0 < 30000:
 		_clear_interrupts(fields)
 		heralded = heralded or bool(church.archangel_warning)
 		await flow.get_tree().physics_frame
@@ -706,8 +706,8 @@ static func _check_pits_trenches(flow: Node, pits: Node, list: Array[Dictionary]
 	inf.ward_left = 0.0
 	inf.gain_cap = 0.0
 	inf.bite(100000.0, 1000.0)
-	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not bool(boss.get("is_beaten")) and Time.get_ticks_msec() - t0 < 3000:
+	var t0: int = Run.now_ms()
+	while is_instance_valid(boss) and not bool(boss.get("is_beaten")) and Run.now_ms() - t0 < 3000:
 		_clear_interrupts(pits)
 		await flow.get_tree().physics_frame
 	for _f in 3:
@@ -716,8 +716,8 @@ static func _check_pits_trenches(flow: Node, pits: Node, list: Array[Dictionary]
 
 ## Waits for the streets about the Lead Rat to stand and the Colony's field to settle.
 static func _settle_streets(flow: Node, round_node: Node) -> void:
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 15000 and not (round_node.pending.is_empty() and round_node.active == null
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 15000 and not (round_node.pending.is_empty() and round_node.active == null
 			and not bool(round_node.needs_field) and not (round_node.worker as Thread).is_started()):
 		_clear_interrupts(round_node)
 		await flow.get_tree().physics_frame
@@ -729,8 +729,8 @@ static func _settle_streets(flow: Node, round_node: Node) -> void:
 ## open water a pace off the quay, open on the quay behind it, and open on the
 ## gangplanks and the decks of the boats one may board.
 static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 15000 and not (harbour.pending.is_empty() and harbour.active == null
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 15000 and not (harbour.pending.is_empty() and harbour.active == null
 			and not bool(harbour.needs_field) and not (harbour.worker as Thread).is_started()):
 		await flow.get_tree().physics_frame
 	for _f in 3:
@@ -820,8 +820,8 @@ static func _check_harbour_streets(flow: Node, harbour: Node) -> void:
 ## third or more of its penitents find stone (where the ring runs out over the
 ## basins the water itself is the seal, and no penitent stands on it).
 static func _check_bell_square(flow: Node, harbour: Node, bell: Node3D) -> void:
-	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	var t0: int = Run.now_ms()
+	while is_instance_valid(bell) and not bool(bell.get("sealed")) and Run.now_ms() - t0 < 25000:
 		_clear_interrupts(harbour)
 		await flow.get_tree().physics_frame
 	if not is_instance_valid(bell):
@@ -894,8 +894,8 @@ static func _bring_end_boss(flow: Node, scene_node: Node, kind: String) -> void:
 		if bool(church.archangel_warning):
 			break
 	_set_town_seconds(scene_node.director, 900.0)
-	var t0: int = Time.get_ticks_msec()
-	while not church.active.has(kind) and Time.get_ticks_msec() - t0 < 2000:
+	var t0: int = Run.now_ms()
+	while not church.active.has(kind) and Run.now_ms() - t0 < 2000:
 		_clear_interrupts(scene_node)
 		await flow.get_tree().process_frame
 
@@ -910,12 +910,12 @@ static func _set_town_seconds(d: RoundDirector, target_s: float) -> void:
 
 static func _defeat_reliquary_end(flow: Node, scene_node: Node, boss: Node3D) -> void:
 	boss.set("lull_time", 0.5)
-	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	var t0: int = Run.now_ms()
+	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Run.now_ms() - t0 < 25000:
 		_clear_interrupts(scene_node)
 		await flow.get_tree().physics_frame
-	t0 = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not bool(boss.get("over")) and Time.get_ticks_msec() - t0 < 30000:
+	t0 = Run.now_ms()
+	while is_instance_valid(boss) and not bool(boss.get("over")) and Run.now_ms() - t0 < 30000:
 		_clear_interrupts(scene_node)
 		if not flow.get_tree().paused:
 			var ward_num: int = int(boss.get("ward"))
@@ -950,12 +950,12 @@ static func _defeat_reliquary_end(flow: Node, scene_node: Node, boss: Node3D) ->
 
 static func _defeat_bell_end(flow: Node, scene_node: Node, boss: Node3D) -> void:
 	boss.set("lull_time", 0.5)
-	var t0: int = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Time.get_ticks_msec() - t0 < 25000:
+	var t0: int = Run.now_ms()
+	while is_instance_valid(boss) and not bool(boss.get("sealed")) and Run.now_ms() - t0 < 25000:
 		_clear_interrupts(scene_node)
 		await flow.get_tree().physics_frame
-	t0 = Time.get_ticks_msec()
-	while is_instance_valid(boss) and not bool(boss.get("over")) and Time.get_ticks_msec() - t0 < 35000:
+	t0 = Run.now_ms()
+	while is_instance_valid(boss) and not bool(boss.get("over")) and Run.now_ms() - t0 < 35000:
 		_clear_interrupts(scene_node)
 		if not flow.get_tree().paused:
 			var ward_num: int = int(boss.get("ward"))
@@ -1003,8 +1003,8 @@ static func _clear_interrupts(scene_node: Node) -> void:
 
 
 static func _wait_for_new_round(flow: Node, round_path: String, old_scene: Node, limit_ms: int) -> Node:
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < limit_ms:
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < limit_ms:
 		var cur: Node = flow.get_tree().current_scene
 		if cur != null and cur != old_scene and cur.scene_file_path == round_path:
 			return cur

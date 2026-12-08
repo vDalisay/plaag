@@ -128,16 +128,16 @@ static func _check_fumigator(flow: Node, pits_scene: Node, sq: Vector3) -> void:
 			pending.size(), zones_before, zones_marked])
 
 	# Wait for mark to finish and pot to land + smoke to drift downwind.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("pots_placed")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while int(boss.get("pots_placed")) < 1 and Run.now_ms() - t0 < 3500:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var pots: Array = boss.get("pots") as Array
 	flow.check(int(boss.get("pots_placed")) >= 1 and pots.size() >= 1, "Fumigator: smoking pot placed after mark")
 
 	# Wait until smoke plume has drifted at least 4.5 m downwind.
-	t0 = Time.get_ticks_msec()
-	while pots.size() >= 1 and float((pots[0] as Dictionary)["length"]) < 4.5 and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while pots.size() >= 1 and float((pots[0] as Dictionary)["length"]) < 4.5 and Run.now_ms() - t0 < 2500:
 		boss.set("remaining", 99.0)
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
@@ -190,8 +190,8 @@ static func _check_fumigator(flow: Node, pits_scene: Node, sq: Vector3) -> void:
 	var wind_before: Vector3 = boss.get("wind_dir") as Vector3
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 1)
-	t0 = Time.get_ticks_msec()
-	while not bool(boss.get("_ward_pots_live")) and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while not bool(boss.get("_ward_pots_live")) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var wind_w1: Vector3 = boss.get("wind_dir") as Vector3
@@ -203,8 +203,8 @@ static func _check_fumigator(flow: Node, pits_scene: Node, sq: Vector3) -> void:
 	await flow.wait_seconds(0.15)
 	raid.set("exhausted", 0.0)
 	raid.call("start_at", 2)
-	t0 = Time.get_ticks_msec()
-	while not bool(boss.get("_ward_pots_live")) and Time.get_ticks_msec() - t0 < 2500:
+	t0 = Run.now_ms()
+	while not bool(boss.get("_ward_pots_live")) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var w2_pots: int = int(boss.call("_active_ward_pots"))
@@ -283,8 +283,8 @@ static func _check_gravedigger_captain(flow: Node, pits_scene: Node, sq: Vector3
 		"Gravedigger Captain: trench marked in enemy ink before cutting ground")
 
 	# Wait for trench to open.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("trenches_dug")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while int(boss.get("trenches_dug")) < 1 and Run.now_ms() - t0 < 3500:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var trenches: Array = boss.get("trenches") as Array
@@ -303,8 +303,8 @@ static func _check_gravedigger_captain(flow: Node, pits_scene: Node, sq: Vector3
 	var rat_out: int = sim.add_rat(false, outside_pos, 0)
 
 	# Wait for cave-in warning mark before earth falls.
-	t0 = Time.get_ticks_msec()
-	while str(trench0["state"]) == "open" and Time.get_ticks_msec() - t0 < 6500:
+	t0 = Run.now_ms()
+	while str(trench0["state"]) == "open" and Run.now_ms() - t0 < 6500:
 		boss.set("remaining", 99.0)
 		if sim.has_rat(rat_in):
 			sim.set_rat_position(rat_in, inside_pos)
@@ -317,8 +317,8 @@ static func _check_gravedigger_captain(flow: Node, pits_scene: Node, sq: Vector3
 		"Gravedigger Captain: cave-in marked in enemy ink before collapsing (state=%s)" % str(trench0["state"]))
 
 	# Wait for cave-in collapse.
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("cave_ins")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+	t0 = Run.now_ms()
+	while int(boss.get("cave_ins")) < 1 and Run.now_ms() - t0 < 3500:
 		boss.set("remaining", 99.0)
 		if sim.has_rat(rat_in):
 			sim.set_rat_position(rat_in, inside_pos)
@@ -331,8 +331,8 @@ static func _check_gravedigger_captain(flow: Node, pits_scene: Node, sq: Vector3
 			str(sim.has_rat(rat_in)), str(sim.has_rat(rat_out))])
 
 	# Wait for trench to close and reopen the street.
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("trenches_closed")) < 1 and Time.get_ticks_msec() - t0 < 3500:
+	t0 = Run.now_ms()
+	while int(boss.get("trenches_closed")) < 1 and Run.now_ms() - t0 < 3500:
 		boss.set("remaining", 99.0)
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
@@ -367,8 +367,8 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 	boss.global_position = sq + Vector3(1.0, 0.0, 3.0)
 	boss.call("enter", "return_pyre", 4.5)
 	var returns_before: int = int(boss.get("pyre_returns"))
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("pyre_returns")) <= returns_before and Time.get_ticks_msec() - t0 < 4000:
+	var t0: int = Run.now_ms()
+	while int(boss.get("pyre_returns")) <= returns_before and Run.now_ms() - t0 < 4000:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var dist_to_pyre: float = Vector2(boss.global_position.x - (boss.get("pyre_pos") as Vector3).x,
@@ -406,8 +406,8 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 	var hp_in_0: float = sim.rat_hp(rat_in)
 	var hp_out_0: float = sim.rat_hp(rat_out)
 
-	t0 = Time.get_ticks_msec()
-	while int(boss.get("fire_rings_spawned")) < 1 and Time.get_ticks_msec() - t0 < 3000:
+	t0 = Run.now_ms()
+	while int(boss.get("fire_rings_spawned")) < 1 and Run.now_ms() - t0 < 3000:
 		boss.set("remaining", 99.0)
 		if sim.has_rat(rat_in):
 			sim.set_rat_position(rat_in, on_ring_pos)
@@ -473,10 +473,10 @@ static func _beat_and_verify_trophy(flow: Node, pits_scene: Node, boss: Node3D, 
 	inf.gain_cap = 0.0
 	var beaten_before: int = int(pits_scene.beaten)
 	inf.bite(100000.0, 1000.0)
-	var t0: int = Time.get_ticks_msec()
+	var t0: int = Run.now_ms()
 	# A beaten Exterminator may be freed by the round before the wait ends: note it while he stands.
 	var was_beaten := false
-	while (int(pits_scene.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Time.get_ticks_msec() - t0 < 3500:
+	while (int(pits_scene.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Run.now_ms() - t0 < 3500:
 		if is_instance_valid(boss) and bool(boss.get("is_beaten")):
 			was_beaten = true
 		_clear_interrupts(pits_scene)
@@ -501,8 +501,8 @@ static func _stage_square(flow: Node, pits_scene: Node) -> Vector3:
 	var sq: Vector3 = pits_scene.squares.take(pits_scene)
 	lead.position = Vector3(sq.x, lead.position.y, sq.z)
 	lead.velocity = Vector3.ZERO
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 3500:
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 		if colony.nav != null and not bool(pits_scene.dirty) and colony.nav.bounds.grow(-8.0).has_point(Vector2(sq.x, sq.z)) and not colony.nav.is_blocked_xy(sq.x, sq.z):

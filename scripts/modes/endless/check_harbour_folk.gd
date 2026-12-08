@@ -168,8 +168,8 @@ static func exercise(flow: Node, harbour: Node) -> void:
 
 	# Wait for fleeing Fishwives to naturally fling guts and for at least one gut lure to land.
 	var landed_lure: Dictionary = {}
-	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3500:
+	var t0: int = Run.now_ms()
+	while Run.now_ms() - t0 < 3500:
 		_clear_interrupts(harbour)
 		if not folk.lures.is_empty():
 			var first_lure: Dictionary = folk.lures[0]
@@ -249,8 +249,8 @@ static func exercise(flow: Node, harbour: Node) -> void:
 	var knot_active_seen := false
 	var knot_size_ok := false
 	var knot_harder := false
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3500:
+	t0 = Run.now_ms()
+	while Run.now_ms() - t0 < 3500:
 		_clear_interrupts(harbour)
 		if int(folk.active_knot_count()) >= 1:
 			for k: HarbourFolk.Knot in folk.knots:

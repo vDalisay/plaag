@@ -85,7 +85,7 @@ func draw_residents(figures: Figures, beat: int) -> void:
 			&"walk": pose = Figures.WALK + (phase * 2 / 3) % 6
 			&"run": pose = Figures.RUN + phase % 6
 		var drawn := figures.draw(role, person._visual.global_transform, pose,
-			Townsperson.plague_amount(person._infection.value), model._plague_seed, person._infection.flashing(Time.get_ticks_msec()))
+			Townsperson.plague_amount(person._infection.value), model._plague_seed, person._infection.flashing(Run.now_ms()))
 		_show_rig(model.root, not drawn)
 
 ## A batched walk already has its pose. The hidden skeleton and its attachments
@@ -119,7 +119,8 @@ func _collect(chunk: Node) -> void:
 
 ## Until a piece has joined its batch it simply draws itself.
 func _join(budget_us: int) -> void:
-	var until := Time.get_ticks_usec() + budget_us
+	# A pinned check joins all that waits, never as much as the machine's speed allows.
+	var until := Time.get_ticks_usec() + (budget_us if not Run.pinned else 1 << 40)
 	var done := 0
 	while done < _pending.size() and Time.get_ticks_usec() < until:
 		var root: Variant = _pending[done][0]

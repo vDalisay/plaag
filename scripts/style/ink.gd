@@ -221,21 +221,30 @@ static func wind_material(source: Material, kind: int, hanging := false) -> Shad
 
 
 ## Converts every MeshInstance3D / MultiMeshInstance3D under `root` (inclusive).
+## The inks it hands out are kept on `root` too. A converted ink is cached only
+## weakly, so otherwise its meshes are its only holders, and a skinned mesh lets
+## go of its materials before its skin: the skin's release asks the renderer
+## for the freed inks once more (headless: `Parameter "material" is null`).
+## `root` is freed after everything under it, so the inks outlive every mesh.
 static func apply(root: Node) -> void:
 	if root == null:
 		return
-	convert_node(root)
+	var inks: Array[Material] = []
+	convert_node(root, inks)
 	for c in root.find_children("*", "GeometryInstance3D", true, false):
-		convert_node(c)
+		convert_node(c, inks)
+	if not inks.is_empty():
+		root.set_meta(&"_inks", inks)
 
 
-static func convert_node(n: Node) -> void:
+## Converts one node's materials; each ink handed out is added to `kept` once.
+static func convert_node(n: Node, kept: Array[Material] = []) -> void:
 	if n.has_meta(&"no_ink"):
 		return
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		if mi.material_override:
-			mi.material_override = convert_material(mi.material_override)
+			mi.material_override = _kept(convert_material(mi.material_override), kept)
 			return
 		if mi.mesh == null:
 			return
@@ -244,11 +253,17 @@ static func convert_node(n: Node) -> void:
 			var src := cur if cur else mi.mesh.surface_get_material(i)
 			var out := convert_material(src)
 			if out != src:
-				mi.set_surface_override_material(i, out)
+				mi.set_surface_override_material(i, _kept(out, kept))
 	elif n is MultiMeshInstance3D or n is CSGShape3D:
 		var g := n as GeometryInstance3D
 		if g.material_override:
-			g.material_override = convert_material(g.material_override)
+			g.material_override = _kept(convert_material(g.material_override), kept)
+
+
+static func _kept(m: Material, kept: Array[Material]) -> Material:
+	if m != null and not kept.has(m):
+		kept.append(m)
+	return m
 
 
 ## Sets the base colour on either an ink or a standard material.

@@ -109,7 +109,7 @@ func _ready() -> void:
 		mat.albedo_color = colour
 		_wound_materials.append(mat)
 	lead.hurt.connect(func(_hp: float) -> void:
-		_wound_until = Time.get_ticks_msec() + 250
+		_wound_until = Run.now_ms() + 250
 		_flash_wound())
 	for part: MeshInstance3D in lead._model.root.find_children("*", "MeshInstance3D", true, false):
 		part.visible = false
@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 ## Short bone flash when the Colony shields the Lead Rat from an end boss's blow
 ## (reuses the existing bone wound-flash overlay material; yields to a real wound).
 func flash_shield() -> void:
-	_shield_until = Time.get_ticks_msec() + 140
+	_shield_until = Run.now_ms() + 140
 	_flash_wound()
 
 
@@ -161,7 +161,7 @@ func _flash_wound() -> void:
 	if _wound_materials.is_empty():
 		return
 	var pose := -1
-	var now := Time.get_ticks_msec()
+	var now := Run.now_ms()
 	var remaining := _wound_until - now
 	if remaining > 0:
 		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(remaining * 0.012), 0, 2)

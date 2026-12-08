@@ -119,7 +119,7 @@ func _ready() -> void:
 	for style in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		_continue.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	_continue.pressed.connect(_on_continue_pressed)
-	_continue.focus_entered.connect(func() -> void: _claw_at = Time.get_ticks_msec())
+	_continue.focus_entered.connect(func() -> void: _claw_at = Run.now_ms())
 	add_child(_continue)
 	_knock = AudioStreamPlayer.new()
 	_knock.volume_db = -16.0
@@ -136,7 +136,7 @@ func _process(delta: float) -> void:
 	if _running and not _held:
 		_t += delta
 		_apply()
-	elif _running or Time.get_ticks_msec() - _claw_at < 200:
+	elif _running or Run.now_ms() - _claw_at < 200:
 		_page.queue_redraw()
 	# The feeders, at twelve drawings a second.
 	var frame := _feeding()
@@ -222,7 +222,7 @@ func _k(i: int) -> float:
 func _feeding() -> int:
 	if UiKit.reduce_motion():
 		return 0
-	return int(Time.get_ticks_msec() * 0.012) % 4
+	return int(Run.now_ms() * 0.012) % 4
 
 
 func _on_continue_pressed() -> void:
@@ -386,7 +386,7 @@ func _draw_page() -> void:
 	var cx := left + (ICON_W + GAP) * 0.5 + 60.0 - cw * 0.5
 	p.draw_string(font, Vector2(cx, CONTINUE_Y), "Continue", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, MenuArt.BONE_COLOR if focused and _done else MenuArt.GREY_COLOR)
 	if focused and _done:
-		var cuts := 1 if Time.get_ticks_msec() - _claw_at < 90 and not calm else 3
+		var cuts := 1 if Run.now_ms() - _claw_at < 90 and not calm else 3
 		MenuArt.claw(p, Vector2(cx - 40.0, CONTINUE_Y - 26.0), cuts)
 	var run := get_node_or_null("/root/Run")
 	if run != null and bool(run.get("dev_mode")):

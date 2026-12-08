@@ -72,7 +72,7 @@ func _ready() -> void:
 	add_to_group("contagion")
 	if not is_instance_valid(_instance):
 		_instance = self
-	rng.randomize()
+	rng.seed = randi()   # the common dice: random in play, a pinned check's own seed
 	var run := get_node_or_null("/root/Run")
 	if run != null and run.has_method("stat"):
 		radius = _stat_or(run, "contagion_radius", DEFAULT_RADIUS)

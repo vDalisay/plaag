@@ -26,6 +26,7 @@ class_name WorldOverlay
 extends Control
 
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const CutBar := preload("res://scripts/ui/cut_bar.gd")
 
 signal landed(kind: String, amount: int)
@@ -119,7 +120,7 @@ func _process(delta: float) -> void:
 		else:
 			i += 1
 	var cam := get_viewport().get_camera_3d()
-	var drawing := floori(Time.get_ticks_msec() * 0.024)
+	var drawing := floori(RunClock.now_ms() * 0.024)
 	if cam == null or cam.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
@@ -277,7 +278,7 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		if b.has_meta("journeyman"):
 			var jval: float = float(inf.get("value")) if inf.get("value") is float else 0.0
 			var jstruck: int = int(inf.get("struck_until")) if inf.get("struck_until") is int else 0
-			if jval > 0.0 or jstruck > Time.get_ticks_msec():
+			if jval > 0.0 or jstruck > RunClock.now_ms():
 				_cut_bar(c + Vector2(0.0, 4.0), JOURNEYMAN_BAR, jval * 0.01, 1.0, jstruck)
 				c.y -= 18.0
 		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
@@ -360,7 +361,7 @@ func _draw_bars(cam: Camera3D) -> void:
 		if inf == null:
 			continue
 		var v: Variant = inf.get("value")
-		var struck := int(inf.struck_until) > Time.get_ticks_msec()
+		var struck := int(inf.struck_until) > RunClock.now_ms()
 		if not (v is float) or float(v) <= 0.0 or (not struck and inf.has_method("is_dead") and inf.call("is_dead")):
 			continue
 		var custom_head := body.has_method("bar_anchor")
@@ -465,7 +466,7 @@ func _draw_crowd(cam: Camera3D) -> void:
 ## drawings of the hit. Long bars carry a nick of bone; `marks` cuts it from above
 ## into that many parts (a Band's).
 func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
-	var struck := struck_until > Time.get_ticks_msec()
+	var struck := struck_until > RunClock.now_ms()
 	if struck:
 		alpha = 1.0
 	var o := (at - bar * 0.5).round()

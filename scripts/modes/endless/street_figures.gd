@@ -112,7 +112,7 @@ func _cut_one(i: int) -> void:
 	_cut[i] = Mother.prepared(_pending_keys[i]) if _pending_mother[i] else Young.prepared(_pending_keys[i])
 
 func _process(_delta: float) -> void:
-	if _mother >= 0 and not WorkerThreadPool.is_group_task_completed(_mother):
+	if _mother >= 0 and not Run.group_done(_mother):
 		return
 	if _mother >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_mother)
@@ -270,7 +270,7 @@ func begin(lead: Vector3) -> void:
 	for key in counts:
 		counts[key] = 0
 	_runs = 0
-	_drawing = floori(Time.get_ticks_msec() * 0.012)
+	_drawing = floori(Run.now_ms() * 0.012)
 	RenderingServer.global_shader_parameter_set("endless_lead_at", lead)
 
 ## "rat" is whichever drawing of the gallop the next rat is at.
