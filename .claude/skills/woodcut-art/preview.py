@@ -78,7 +78,7 @@ class RandomNumberGenerator: pass
 def Callable(): return None
 BONE="b";
 def hx(h): return tuple(int(h[i:i+2],16) for i in (0,2,4))
-C=dict(BONE=hx("fff1cf"),LINEN=hx("d8c8a0"),GREY=hx("6f6559"),FUR=hx("2b241e"),INK=hx("191512"),RED=hx("98291f"),DARK=hx("2b241e"),WOOD=hx("4a3f35"),TRIM=hx("3f9aa0"))
+C=dict(BONE=hx("fff1cf"),LINEN=hx("d8c8a0"),GREY=hx("6f6559"),FUR=hx("2b241e"),INK=hx("191512"),RED=hx("98291f"),DARK=hx("2b241e"),WOOD=hx("4a3f35"),TRIM=hx("3f9aa0"),FLAG=hx("c8b03a"))
 C.update(INK_FAR=C["INK"]+(128,),BONE_FAR=C["BONE"]+(128,),LINEN_FAR=C["LINEN"]+(128,),DARK_TO_BONE=C["INK"]+(190,),CLOSES=C["BONE"]+(64,))
 class Block:
     def __init__(s): s.p=[];s.c=[]
@@ -148,7 +148,7 @@ def tripoly(pts):
     out.append(tuple(idx[:3])); return out
 class Knife:
     Hide=Hide;BOLD=1.4
-    def __init__(s): s.dark,s.pale,s.marks=Block(),Block(),Block()
+    def __init__(s): s.dark,s.pale,s.marks,s.flag=Block(),Block(),Block(),Block()
     def skin(s,b,h,sides,tone,closed=True):
         L=[[h.row(i,TAU*k/sides) for k in range(sides)] for i in range(len(h.mid))]
         for i in range(len(h.mid)-1):
@@ -352,7 +352,7 @@ def figure(img,zb,k,rim,ox,oy,s,yaw=0,lean=.46,size=1.0):
     b=Basis(V.RIGHT,-lean)*Basis(V.UP,yaw)
     T=np.array([[b.x.x,b.y.x,b.z.x],[b.x.y,b.y.y,b.z.y],[b.x.z,b.y.z,b.z.z]])*size
     M=cam@T
-    for blk,r,col in ((k.dark,rim,C["BONE"]),(k.pale,rim*.5,C["INK"])):
+    for blk,r,col in ((k.dark,rim,C["BONE"]),(k.pale,rim*.5,C["INK"]),(k.flag,rim*.5,C["INK"])):
         P,Cc=arr(blk)
         if not len(P): continue
         r=max(r,(4.0 if blk is k.dark else 1.6)/s)
@@ -369,7 +369,7 @@ if __name__=="__main__":
     img=np.zeros((rows*ch,across*cw,3),np.uint8);img[:]=hx("d9c9a3")
     tri=0
     for i,n in enumerate(names):
-        k=g["cut"](n,q) if q else g["cut"](n);tri=max(tri,len(k.dark.p)+len(k.pale.p)+len(k.marks.p))
+        k=g["cut"](n,q) if q else g["cut"](n);tri=max(tri,len(k.dark.p)+len(k.pale.p)+len(k.marks.p)+len(k.flag.p))
         sub=img[(i//across)*ch:(i//across+1)*ch,(i%across)*cw:(i%across+1)*cw];zb=np.full(sub.shape[:2],-1e9)
         figure(sub,zb,k,g["RIM"],cw/2,ch*.66,s,yaw)
     im=Image.fromarray(img);d=ImageDraw.Draw(im)

@@ -3,21 +3,33 @@ extends RefCounted
 ## Those that fly or drift face the page; those that lie are the things they are.
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+const Master := preload("res://scripts/modes/endless/bosses/quarantine_master_meshes.gd")
 const BONE := Knife.BONE
 const LINEN := Knife.LINEN
+const GREY := Knife.GREY
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.075
-const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "fume": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {}}
+const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "fume": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {},
+	"flag": {}, "flag_limp": {}, "post": {}, "post_tip": {}, "post_down": {}, "link": {}, "link_edge": {}, "link_ward": {}, "link_ward_edge": {},
+	"brand": {}, "fire0": {}, "fire1": {}, "fire2": {}, "net_fly": {}, "net_open": {}, "net_full": {}, "drag": {}}
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
-const ASKED := {"trap": 0.062, "bottle": 0.085, "fume": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062}
-## How far each leans back to the page.
-const LEANS := {"bottle": 0.9, "fume": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12}
+const ASKED := {"trap": 0.062, "bottle": 0.085, "fume": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0}
+## How far each leans back to the page. The links lean as the chain they hang in is turned.
+const LEANS := {"bottle": 0.9, "fume": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30}
+## Fire on a deck, three drawings so it boils: its tongues (from x, so wide, so high,
+## leaning, curling, so far ahead) and its bone heart, in metres.
+const FIRES := [
+	[[0.05, 0.72, 1.45, 0.08, -0.5, 0.0], [-0.30, 0.56, 0.98, -0.22, 0.45, 0.05], [0.40, 0.50, 1.08, 0.28, 0.55, 0.05], [-0.60, 0.36, 0.60, -0.38, 0.30, 0.09], [0.66, 0.30, 0.52, 0.30, -0.35, 0.09]],
+	[[0.02, 0.70, 1.30, 0.22, 0.4, 0.0], [-0.32, 0.56, 1.10, -0.10, -0.45, 0.05], [0.42, 0.50, 0.92, 0.40, 0.30, 0.05], [-0.62, 0.34, 0.70, -0.28, -0.30, 0.09], [0.64, 0.32, 0.58, 0.18, 0.40, 0.09]],
+	[[0.06, 0.74, 1.52, -0.12, 0.55, 0.0], [-0.28, 0.54, 0.90, -0.34, 0.30, 0.05], [0.38, 0.52, 1.18, 0.16, -0.50, 0.05], [-0.58, 0.36, 0.56, -0.44, 0.40, 0.09], [0.68, 0.28, 0.62, 0.36, -0.20, 0.09]],
+]
+const HEARTS := [[0.02, 0.40, 0.66, 0.05, -0.3], [0.04, 0.38, 0.58, 0.18, 0.3], [0.0, 0.42, 0.72, -0.08, 0.35]]
 
 
 static func drawing(_action: String, _t: float, _since: float, _clock: float, _stride: float) -> Array:
@@ -39,6 +51,23 @@ static func cut(name: String, _quarter := 0) -> Knife:
 			k.sliver(Vector3(-0.3, -0.02, 0.1), Vector3(0.2, 0.08, 0.1), 0.05, Vector3.BACK)
 		"lantern": _lantern(k, false)
 		"gnawed": _lantern(k, true)
+		"flag": _flag_pole(k, 0.0, 0.15)
+		"flag_limp": _flag_pole(k, 0.85, 0.0)
+		"post": _post(k, 0)
+		"post_tip": _post(k, 1)
+		"post_down": _post(k, 2)
+		"link": _link(k, false, false)
+		"link_edge": _link(k, false, true)
+		"link_ward": _link(k, true, false)
+		"link_ward_edge": _link(k, true, true)
+		"brand": Master._brand(k, Vector3.ZERO, Vector3(0.3, 1.0, 0.0).normalized())
+		"fire0": _fire(k, 0)
+		"fire1": _fire(k, 1)
+		"fire2": _fire(k, 2)
+		"net_fly": _net(k, 0.34, 0.26, 0.5)
+		"net_open": _net(k, 0.08, 0.04, 1.0)
+		"net_full": _bundle(k)
+		"drag": _drag(k)
 	return k
 
 
@@ -144,3 +173,239 @@ static func _lantern(k: Knife, down: bool) -> void:
 	k.dark.tube([lamp + Vector3.DOWN * 0.36, bait], [0.03, 0.03], INK, 4)
 	k.plate(k.pale, [Vector2(-0.24, -0.16), Vector2(0.28, -0.12), Vector2(0.22, 0.08), Vector2(0.0, 0.22), Vector2(-0.16, 0.14)], Transform3D(Basis.IDENTITY, bait), 0.24, LINEN, BONE)
 	k.marks.gem(bait + Vector3(0.06, 0.0, 0.13), Vector3.BACK, 0.06, INK)
+
+
+## A quarantine flag at a pen's corner: a black pole wedged in a heap of stones, the
+## Master's yellow at its head. Limp while it goes up, flying once the chain is shut.
+static func _flag_pole(k: Knife, limp: float, wave: float) -> void:
+	var top := Vector3(0.05, 1.62, -0.02)
+	var d := top.normalized()
+	k.dark.tube([Vector3(0.0, -0.02, 0.0), Vector3(0.01, 0.80, 0.0), top], [0.055, 0.05, 0.045], INK, 6)
+	k.dark.tube([top - d * 0.02, top + d * 0.08, top + d * 0.15], [0.06, 0.09, 0.02], GREY, 6)
+	k.sliver(Vector3(-0.02, 1.30, 0.05), Vector3(-0.01, 0.55, 0.05), 0.04, Vector3.BACK)
+	for c: Array in [[-0.17, 0.08, 0.16, 0.12], [0.15, 0.05, 0.13, 0.10], [0.03, -0.15, 0.14, 0.09], [-0.04, 0.20, 0.10, 0.07]]:
+		var at := Vector3(c[0], 0.0, c[1])
+		k.dark.tube([at, at + Vector3(0.01, c[3], 0.0)], [c[2], float(c[2]) * 0.62], INK, 6)
+	k.sliver(Vector3(-0.28, 0.13, 0.12), Vector3(-0.08, 0.15, 0.16), 0.045, Vector3(0.0, 1.0, 0.5).normalized())
+	Master._flag(k, top - d * 0.04, d, Vector3(1.0, 0.0, 0.25), wave, limp)
+
+
+## A mooring post at a pen's inland corner, worn at the waist where the ropes ran, the
+## pen's chain wound on it and the Master's padlock hung on the chain: what the swarm
+## must bite. Bitten, it tips (1) and lies (2) by its gnawed stump, the chain slack on
+## the stone and the lock sprung.
+static func _post(k: Knife, fall: int) -> void:
+	var base := Vector3(0.0, -0.02, 0.0)
+	var d := Vector3.UP
+	var long := 1.24
+	var ahead := Vector3.BACK
+	if fall > 0:
+		_stump(k)
+		long = 0.94
+		base = Vector3(0.06, 0.28, 0.02) if fall == 1 else Vector3(0.36, 0.20, 0.10)
+		d = Vector3(0.64, 0.76, 0.10).normalized() if fall == 1 else Vector3(0.95, 0.05, 0.30).normalized()
+		ahead = Vector3.BACK if fall == 1 else Vector3.UP
+	var top := base + d * long
+	var h := Knife.Hide.new([base, base + d * long * 0.35, base + d * long * 0.70, top], [0.235, 0.228, 0.218, 0.205], 0.0, 2,
+		func(u: float, a: float) -> float: return 1.0 + 0.05 * cos(a * 5.0 + u) + 0.03 * cos(a * 9.0 + 0.5), ahead)
+	k.skin(k.dark, h, 12, INK)
+	# The grain, long and thin down its lit side.
+	for c: Array in [[0.15, -0.55, 2.85, -0.48, 0.045], [0.60, 0.15, 2.40, 0.22, 0.04], [1.90, -0.95, 2.90, -0.88, 0.035]]:
+		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+	# Its head sawn a little aslant: the end grain, split.
+	var x := d.cross(Vector3.BACK if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
+	var y := d.cross(x)
+	var sawn := Basis(x, y, d).rotated(x, 0.22)
+	var grain := []
+	for i in 9:
+		var a := TAU * i / 9.0
+		grain.append(Vector2(cos(a), sin(a)) * (0.185 + 0.02 * sin(a * 3.0 + 0.5)))
+	k.plate(k.pale, grain, Transform3D(sawn, top + d * 0.01), 0.03, LINEN)
+	k.sliver(top + sawn.z * 0.03 - sawn.x * 0.13 + sawn.y * 0.03, top + sawn.z * 0.03 + sawn.x * 0.08 - sawn.y * 0.05, 0.035, sawn.z, INK)
+	if fall > 0:
+		# Splinters where it broke, the chain slack on the stone, the lock sprung.
+		for c: Array in [[-0.10, 0.20, 0.05], [0.09, 0.14, 0.06], [0.02, 0.26, 0.045]]:
+			var root := base + x * float(c[0]) + y * float(c[0]) * 0.5
+			k.pale.tube([root + d * 0.06, root - d * float(c[1])], [c[2], 0.005], LINEN, 4)
+		var path := Knife.curve([Vector3(-0.60, 0.05, 0.22), Vector3(-0.32, 0.05, 0.50), Vector3(0.12, 0.05, 0.40), Vector3(0.50, 0.05, 0.62), Vector3(0.98, 0.05, 0.52)], 2)
+		for i in path.size() - 1:
+			var at: Vector3 = path[i]
+			var along: Vector3 = ((path[i + 1] as Vector3) - at).normalized()
+			var side := Vector3.UP if i % 2 else along.cross(Vector3.UP).normalized()
+			var ring := []
+			for j in 9:
+				var th := TAU * j / 8.0
+				ring.append(at + along * cos(th) * 0.15 + side * sin(th) * 0.09)
+			k.marks.tube(ring, Knife.taper(0.045, 0.045, 9), GREY, 4)
+		var sprung := Vector3(0.22, 0.08, 0.74)
+		k.plate(k.marks, [Vector2(-0.23, -0.20), Vector2(0.21, -0.22), Vector2(0.26, 0.01), Vector2(0.21, 0.17), Vector2(-0.20, 0.18), Vector2(-0.26, 0.03)], Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), sprung), 0.12, TRIM)
+		k.marks.tube([sprung + Vector3(-0.12, 0.04, -0.16), sprung + Vector3(-0.13, 0.10, -0.34), sprung + Vector3(0.02, 0.14, -0.42), sprung + Vector3(0.12, 0.16, -0.32)], [0.045, 0.05, 0.05, 0.045], GREY, 4)
+		k.sliver(sprung + Vector3(0.0, 0.08, -0.06), sprung + Vector3(0.0, 0.08, 0.12), 0.05, Vector3.UP, INK)
+		return
+	# The chain once round it, big links, and the lock hung from it.
+	for i in 8:
+		var a := -2.6 + 0.78 * i
+		var link := h.at(1.5 - 0.03 * i, a, 0.07)
+		var along := (h.at(1.5 - 0.03 * i, a + 0.1, 0.07) - link).normalized()
+		var out := h.out(1.5, a)
+		var ring := []
+		for j in 9:
+			var th := TAU * j / 8.0
+			ring.append(link + along * cos(th) * 0.19 + (Vector3.UP if i % 2 == 0 else out) * sin(th) * 0.11)
+		k.marks.tube(ring, Knife.taper(0.05, 0.05, 9), GREY, 4)
+	var lock := h.at(0.80, 0.30, 0.22)
+	var lock_out := h.out(0.80, 0.30)
+	var lock_up := (Vector3.UP - lock_out * lock_out.y).normalized()
+	var lock_across := lock_up.cross(lock_out).normalized()
+	k.marks.tube([lock + lock_up * 0.14 - lock_across * 0.12, lock + lock_up * 0.36 - lock_across * 0.10, lock + lock_up * 0.40 + lock_across * 0.06, lock + lock_up * 0.14 + lock_across * 0.12], [0.045, 0.05, 0.05, 0.045], GREY, 4)
+	k.plate(k.marks, [Vector2(-0.23, -0.20), Vector2(0.21, -0.22), Vector2(0.26, 0.01), Vector2(0.21, 0.17), Vector2(-0.20, 0.18), Vector2(-0.26, 0.03)], Transform3D(Basis(lock_across, lock_up, lock_out), lock), 0.12, TRIM)
+	k.sliver(lock + lock_out * 0.08 + lock_up * 0.05, lock + lock_out * 0.08 - lock_up * 0.13, 0.05, lock_out, INK)
+
+
+## What the swarm leaves of a post: a stump, its top bitten to splinters.
+static func _stump(k: Knife) -> void:
+	var h := Knife.Hide.new([Vector3(0.0, -0.02, 0.0), Vector3(0.0, 0.16, 0.0), Vector3(0.01, 0.30, 0.0)], [0.25, 0.245, 0.235], 0.0, 2)
+	k.skin(k.dark, h, 12, INK)
+	var bite := [Vector2(-0.22, 0.02), Vector2(-0.12, -0.17), Vector2(-0.02, -0.10), Vector2(0.08, -0.21), Vector2(0.20, -0.10), Vector2(0.15, 0.0), Vector2(0.23, 0.08), Vector2(0.10, 0.20), Vector2(0.0, 0.12), Vector2(-0.12, 0.21)]
+	k.plate(k.pale, bite, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.01, 0.31, 0.0)), 0.03, LINEN)
+	for c: Array in [[-0.6, 0.06], [-0.1, 0.07], [0.5, 0.055], [1.1, 0.06]]:
+		k.gouge(h, Vector2(1.45, c[0]), Vector2(1.95, float(c[0]) + 0.08), c[1])
+	for c: Array in [[-0.14, 0.10, 0.14], [0.10, 0.06, 0.18], [0.02, -0.12, 0.12]]:
+		var root := Vector3(c[0], 0.30, c[1])
+		k.pale.tube([root, root + Vector3(float(c[0]) * 0.3, c[2], 0.02)], [0.05, 0.005], LINEN, 4)
+
+
+## One link of the heavy chain a pen is hung with, 0.85 long: black iron lit along its
+## top; in a ward pen the enemy's. Edge-on, it lies across the next one.
+static func _link(k: Knife, ward: bool, edge: bool) -> void:
+	var across := Vector3.BACK if edge else Vector3.UP
+	var ring := []
+	for i in 17:
+		var a := TAU * i / 16.0
+		var r := 1.0 + 0.04 * sin(a * 3.0 + 1.0)
+		ring.append(Vector3.RIGHT * signf(cos(a)) * pow(absf(cos(a)), 0.6) * 0.35 * r + across * signf(sin(a)) * pow(absf(sin(a)), 0.8) * 0.15 * r)
+	k.dark.tube(ring, Knife.taper(0.075, 0.075, 17), INK_FAR if ward else INK, 6)
+	var lit := Vector3.UP if edge else Vector3(0.0, 0.6, 0.8)
+	var top := across * 0.15 + lit * 0.06
+	k.sliver(top - Vector3.RIGHT * 0.22, top + Vector3.RIGHT * 0.18, 0.035, lit, TRIM if ward else BONE)
+
+
+## Fire on a burning deck: tongues of red each in its ink line, round a bone heart, never
+## white, on the black of the planks it is eating.
+static func _fire(k: Knife, n: int) -> void:
+	for c: Array in FIRES[n]:
+		k.plate(k.pale, _tongue(c[0], c[1], c[2], c[3], c[4]), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.04, c[5])), 0.05, RED, RED)
+	var heart: Array = HEARTS[n]
+	k.plate(k.marks, _tongue(heart[0], heart[1], heart[2], heart[3], heart[4]), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 0.13)), 0.02, BONE, BONE)
+	for c: Array in [[-0.80, 0.05, 0.25, 0.70, 0.02, -0.20, 0.09], [-0.55, 0.04, -0.30, 0.78, 0.05, 0.28, 0.075], [0.20, 0.05, 0.32, 0.86, 0.03, -0.05, 0.08]]:
+		k.dark.tube([Vector3(c[0], c[1], c[2]), Vector3(c[3], c[4], c[5])], [c[6], float(c[6]) * 0.85], INK, 6)
+	k.sliver(Vector3(-0.62, 0.13, 0.30), Vector3(0.40, 0.11, 0.10), 0.04, Vector3.UP)
+	k.marks.gem(Vector3(0.52, 0.10, 0.12), Vector3(0.0, 0.6, 0.8).normalized(), 0.06, RED)
+
+
+## One tongue of fire: from a foot `w` wide at `x` it licks up `h`, leaning and curling,
+## to a point.
+static func _tongue(x: float, w: float, h: float, lean: float, curl: float) -> Array:
+	var left := []
+	var right := []
+	for i in 7:
+		var t := i / 6.0
+		var mid := x + lean * h * t * t + curl * sin(t * PI * 1.2) * 0.12
+		var half := w * 0.5 * pow(1.0 - t, 0.75) * (1.0 + 0.25 * sin(t * PI))
+		left.append(Vector2(mid - half, h * t))
+		if i < 6:
+			right.append(Vector2(mid + half, h * t))
+	right.reverse()
+	return left + right
+
+
+## The cast-net, 2.6 across: one black sheet, billowing (`dome`) in the air and flat on
+## the stone, its rim drawn out to a point at each lead and slack between (`droop`); a
+## few cords cut in it crosswise, and the lead in the enemy's ink, one weight gone.
+static func _net(k: Knife, dome: float, droop: float, crumple: float) -> void:
+	var rings := 4
+	var spokes := 27
+	var grid := []
+	for r in rings + 1:
+		var line := []
+		for s in spokes:
+			line.append(_on_net(TAU * s / spokes, r / float(rings), dome, droop, crumple))
+		grid.append(line)
+	for r in rings:
+		for s in spokes:
+			var n := (s + 1) % spokes
+			var mid: Vector3 = (grid[r][s] + grid[r + 1][n]) * 0.5
+			for d: float in [0.035, -0.035]:
+				var lift := Vector3.UP * d
+				k.dark.quad(grid[r][s] + lift, grid[r][n] + lift, grid[r + 1][n] + lift, grid[r + 1][s] + lift, INK_FAR, mid - lift * 10.0)
+	for s in spokes:
+		var a: Vector3 = grid[rings][s]
+		var b: Vector3 = grid[rings][(s + 1) % spokes]
+		k.dark.quad(a + Vector3.UP * 0.035, b + Vector3.UP * 0.035, b - Vector3.UP * 0.035, a - Vector3.UP * 0.035, INK_FAR, Vector3(0.0, a.y, 0.0))
+	# Cords two ways across it, never evenly spaced, stopping short of the rim.
+	for c: Array in [[0.70, -0.58, 0.045], [0.70, -0.18, 0.05], [0.70, 0.18, 0.045], [0.70, 0.62, 0.035], [-0.75, -0.42, 0.045], [-0.75, 0.06, 0.05], [-0.75, 0.48, 0.04]]:
+		var u := Vector2(cos(c[0]), sin(c[0]))
+		var o := Vector2(-u.y, u.x) * float(c[1])
+		var reach := sqrt(maxf(0.05, 0.86 - float(c[1]) * float(c[1])))
+		var p0 := o - u * reach
+		var p1 := o + u * reach * 0.90
+		var a := _net_at(p0.x, p0.y, dome, droop, crumple)
+		var b := _net_at(p1.x, p1.y, dome, droop, crumple)
+		var m := _net_at((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, dome, droop, crumple)
+		k.sliver(a, b, c[2], Vector3.UP, BONE, Vector3.UP * (m.y - (a.y + b.y) * 0.5))
+	var leads := [0.12, 0.09, 0.13, 0.08, 0.11, 0.10, 0.0, 0.13, 0.10]
+	for i in leads.size():
+		if float(leads[i]) <= 0.0:
+			continue
+		var a := TAU * i / leads.size()
+		var at := _on_net(a, 1.0, dome, droop, crumple) + Vector3.UP * 0.02
+		var along := (_on_net(a + 0.05, 1.0, dome, droop, crumple) - _on_net(a - 0.05, 1.0, dome, droop, crumple)).normalized()
+		k.marks.tube([at - along * float(leads[i]), at, at + along * float(leads[i])], [0.06, 0.09, 0.06], TRIM, 6)
+	var knot := _on_net(0.0, 0.0, dome, droop, crumple)
+	k.dark.tube([knot, knot + Vector3(0.02, 0.14, 0.0)], [0.13, 0.06], INK, 6)
+
+
+## A point of the net by its angle and its share of the way out: the rim pulled out to a
+## point and down at each of the nine leads.
+static func _on_net(a: float, f: float, dome: float, droop: float, crumple: float) -> Vector3:
+	var points := 0.11 * cos(a * 9.0) + crumple * 0.05 * sin(a * 4.0 + 1.1)
+	var rad := 1.3 * f * (1.0 + points * f * f)
+	var y := 0.06 + dome * (1.0 - f * f) - droop * f * f * (0.55 + 0.45 * cos(a * 9.0))
+	return Vector3(cos(a) * rad, y, sin(a) * rad)
+
+
+## A point of the net by where it lies across (x and z from -1 to 1), a little over it.
+static func _net_at(x: float, z: float, dome: float, droop: float, crumple: float) -> Vector3:
+	return _on_net(atan2(z, x), minf(1.0, sqrt(x * x + z * z)), dome, droop, crumple) + Vector3.UP * 0.05
+
+
+## Rats caught: the net drawn up round them in a bundle, humped where they kick, the lead
+## round its foot, two heads out through the mesh and a tail out under it.
+static func _bundle(k: Knife) -> void:
+	var h := Knife.Hide.new([Vector3(0.0, 0.02, 0.0), Vector3(0.02, 0.30, 0.0), Vector3(0.05, 0.58, -0.02), Vector3(0.09, 0.82, -0.03), Vector3(0.11, 0.98, -0.03)],
+		[Vector2(0.95, 0.80), Vector2(0.86, 0.74), Vector2(0.52, 0.46), Vector2(0.14, 0.13), Vector2(0.03, 0.03)], 0.0, 3,
+		func(u: float, a: float) -> float: return 1.0 + 0.20 * maxf(0.0, cos(a * 4.0 + 0.6 + u * 0.9)) + 0.06 * cos(a * 9.0 + u), Vector3.BACK)
+	k.skin(k.dark, h, 16, INK_FAR)
+	for c: Array in [[0.15, -0.85, 2.90, -0.25, 0.05], [0.12, 0.05, 2.95, 0.12, 0.055], [0.18, 0.95, 2.85, 0.45, 0.045], [0.70, -1.50, 0.90, 1.40, 0.05], [1.50, -1.10, 1.60, 0.90, 0.045]]:
+		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.04)
+	# Gathered at the neck and knotted.
+	var neck := h.middle(3.0)
+	k.dark.tube([neck - Vector3(0.0, 0.06, 0.0), neck + Vector3(0.02, 0.10, 0.0), neck + Vector3(0.10, 0.22, 0.02)], [0.12, 0.10, 0.04], INK, 6)
+	for c: Array in [[0.3, 0.10], [1.0, 0.08], [1.7, 0.12], [2.5, 0.09], [3.3, 0.11], [4.1, 0.08], [5.0, 0.12], [5.7, 0.09]]:
+		var p := h.at(0.12, c[0], 0.05)
+		var o := h.out(0.12, c[0])
+		var along := Vector3.UP.cross(o).normalized()
+		k.marks.tube([p - along * float(c[1]), p, p + along * float(c[1])], [0.06, 0.085, 0.06], TRIM, 6)
+	for c: Array in [[-0.65, 0.35, 0.30, 0.15], [0.95, 0.55, 0.26, 0.30]]:
+		var o := h.out(c[1], c[0])
+		o = (Vector3(o.x, 0.0, o.z).normalized() + Vector3.UP * float(c[3])).normalized()
+		k.rat(k.dark, h.at(c[1], c[0], 0.16), o, c[2])
+	var tail_out := h.out(0.1, 0.55)
+	tail_out = Vector3(tail_out.x, 0.0, tail_out.z).normalized()
+	k.tail(k.dark, h.at(0.1, 0.55, -0.04) + Vector3.UP * 0.03, tail_out, 0.95, 0.45, INK, 0.07, 0.35)
+
+
+## Where a net was hauled: scratches on the stone, uneven, all one way.
+static func _drag(k: Knife) -> void:
+	for c: Array in [[-0.80, -0.28, 0.75, -0.20, 0.05], [-0.95, -0.02, 0.60, 0.06, 0.065], [-0.50, 0.24, 0.85, 0.30, 0.045], [-0.20, -0.48, 0.40, -0.44, 0.035]]:
+		k.sliver(Vector3(c[0], 0.02, c[1]), Vector3(c[2], 0.02, c[3]), c[4], Vector3.UP, INK, Vector3(0.0, 0.0, 0.05))

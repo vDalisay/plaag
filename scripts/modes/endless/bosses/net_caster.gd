@@ -5,8 +5,9 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## the nearest open-water edge (water_edge(p).at + out * 1.5) to drown.
 ## Biting through the net (or biting the Net-Caster) frees caught rats and puts
 ## them safely back on stone via NavField.resolve_xy.
-## Stand-in art: Rat-catcher figure/portrait, trap net token, Marks.band haul
-## ropes & net cords, Light.RING / Light.LANE telegraphs.
+## His own woodcut (net_caster_meshes.gd); the cast-net in the air, on the stone and
+## drawn up round what it caught, and the drag marks, are tokens (token_meshes.gd), the
+## haul rope a Marks.band, the marks Light.RING / Light.LANE telegraphs.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -48,19 +49,6 @@ var _band_tick := 0.0
 
 func runs_during_ward() -> bool:
 	return true
-
-
-func pose_action() -> String:
-	match action:
-		"cast_mark":
-			return "whistle"
-		"cast_throw":
-			return "rage"
-		"haul":
-			return "bait"
-		"recover":
-			return "taunt"
-	return action
 
 
 func ward_goal(phase_num: int) -> int:
@@ -247,8 +235,9 @@ func begin_cast_net(target_pos: Vector3, is_ward := false, mark_time := -1.0) ->
 	dz.set_circle(target, NET_RADIUS, dur)
 	var fly_tok: Node3D = null
 	if figure != null:
-		fly_tok = Marks.token(self, "trap", 0.088)
+		fly_tok = Marks.token(self, "net_fly", 1.0)
 		fly_tok.global_position = Vector3(global_position.x, 1.75, global_position.z)
+		fly_tok.visible = false
 	var cast_data := {
 		"from": Vector3(global_position.x, 1.75, global_position.z),
 		"to": target,
@@ -400,14 +389,10 @@ func _land_net(c: Dictionary) -> Dictionary:
 
 	var token: Node3D = null
 	var haul_rope: MeshInstance3D = null
-	var cord_a: MeshInstance3D = null
-	var cord_b: MeshInstance3D = null
 	if figure != null:
-		token = Marks.token(self, "trap", 0.082)
-		token.global_position = at + Vector3.UP * 0.25
+		token = Marks.token(self, "net_full" if caught_count > 0 else "net_open", 1.15 if is_ward else 1.0)
+		token.global_position = at
 		haul_rope = Marks.band(self)
-		cord_a = Marks.band(self)
-		cord_b = Marks.band(self)
 
 	var net_data := {
 		"pos": at,
@@ -425,8 +410,7 @@ func _land_net(c: Dictionary) -> Dictionary:
 		"haul_lane": haul_lane,
 		"token": token,
 		"rope": haul_rope,
-		"cord_a": cord_a,
-		"cord_b": cord_b,
+		"drag_from": at,
 		"age": 0.0,
 		"speed": NET_WARD2_HAUL_SPEED if (is_ward and _ward_phase_active >= 2) else NET_HAUL_SPEED,
 	}
@@ -525,7 +509,7 @@ func _retire_net(idx: int, release_rats: bool) -> void:
 	var hl: Light.Patch = net.get("haul_lane") as Light.Patch
 	if hl != null:
 		hl.close()
-	for node_key: String in ["token", "rope", "cord_a", "cord_b"]:
+	for node_key: String in ["token", "rope"]:
 		var n: Node3D = net.get(node_key) as Node3D
 		if n != null and is_instance_valid(n):
 			n.queue_free()
@@ -596,6 +580,9 @@ func _step_pending_casts(delta: float) -> void:
 			pos.y = lerpf(from_p.y, 0.22, u) + 4.0 * NET_ARC_HEIGHT * u * (1.0 - u)
 			tok.global_position = pos
 			tok.rotation.y = u * TAU * 2.0
+			# It opens as it flies, to the net that lies on the stone as it lands.
+			tok.scale = Vector3.ONE * lerpf(0.45, 1.15 if bool(c["ward"]) else 1.0, u * u)
+			tok.visible = frac >= 0.35
 		if t >= dur and (bool(c["ward"]) or action != "cast_mark"):
 			pending_casts.remove_at(i)
 			_dispose_pending_cast(c)
@@ -718,7 +705,9 @@ func _step_active_nets(delta: float) -> void:
 				hl.put(pos, to_dr / hlen, Vector2(hlen, 0.48))
 		var tok: Node3D = net.get("token") as Node3D
 		if tok != null and is_instance_valid(tok):
-			tok.global_position = pos + Vector3.UP * 0.22
+			tok.global_position = pos
+			if phase == "land_haul":
+				_drag_marks(net, pos)
 		if redraw_bands:
 			_draw_net_bands(net)
 
@@ -736,19 +725,22 @@ func _draw_net_bands(net: Dictionary) -> void:
 		if flat_dist(anchor, end_pt) < 0.25:
 			anchor = edge_at + Vector3.UP * 0.45
 		var mid: Vector3 = anchor.lerp(end_pt, 0.5) - Vector3.UP * 0.16
-		Marks.stroke(rope, PackedVector3Array([anchor, mid, end_pt]), 0.11, Pigment.KEY, lift)
-	var cord_a: MeshInstance3D = net.get("cord_a") as MeshInstance3D
-	if cord_a != null and is_instance_valid(cord_a):
-		var a0 := pos + Vector3(-1.45, 0.30, -1.45)
-		var a1 := pos + Vector3(0.0, 0.52, 0.0)
-		var a2 := pos + Vector3(1.45, 0.30, 1.45)
-		Marks.stroke(cord_a, PackedVector3Array([a0, a1, a2]), 0.09, Color("191512"), lift)
-	var cord_b: MeshInstance3D = net.get("cord_b") as MeshInstance3D
-	if cord_b != null and is_instance_valid(cord_b):
-		var b0 := pos + Vector3(-1.45, 0.30, 1.45)
-		var b1 := pos + Vector3(0.0, 0.52, 0.0)
-		var b2 := pos + Vector3(1.45, 0.30, -1.45)
-		Marks.stroke(cord_b, PackedVector3Array([b0, b1, b2]), 0.09, Color("191512"), lift)
+		Marks.stroke(rope, PackedVector3Array([anchor, mid, end_pt]), 0.11, Color("191512"), lift)
+
+
+## Scratches on the stone behind a net he hauls, each lying where it was dragged a while.
+func _drag_marks(net: Dictionary, pos: Vector3) -> void:
+	var from: Vector3 = net["drag_from"] as Vector3
+	var step: Vector3 = flat(pos - from)
+	if step.length() < 1.1:
+		return
+	net["drag_from"] = pos
+	var dir: Vector3 = step.normalized()
+	var mark := Marks.token(self, "drag", 1.0)
+	mark.global_transform = Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP)), flat(from.lerp(pos, 0.5)))
+	var wear := mark.create_tween()
+	wear.tween_interval(3.2)
+	wear.tween_callback(mark.queue_free)
 
 
 # ------------------------------------------------------------------ Ward hooks

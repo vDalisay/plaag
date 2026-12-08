@@ -5,8 +5,9 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## the Lead Rat in. Sets moored boats with rats aboard alight after marking
 ## their deck in enemy ink; rats staying aboard take whole wounds on a dwell
 ## period while rats that leave the deck escape.
-## Stand-in art: Plague Doctor figure/portrait, block/lantern post & flag tokens,
-## Marks.band chains, bottle firebrand, Light.LANE / Light.RING telegraphs.
+## His own woodcut (quarantine_master_meshes.gd); the yellow flags, mooring posts,
+## heavy chain links, firebrand and deck fire are tokens (token_meshes.gd), the marks
+## Light.LANE / Light.RING telegraphs.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -65,17 +66,6 @@ var _ward_boat_cd := 0.0
 
 func runs_during_ward() -> bool:
 	return true
-
-
-func pose_action() -> String:
-	match action:
-		"mark_pen":
-			return "vapour"
-		"mark_boat":
-			return "flask"
-		"recover":
-			return "bow"
-	return action
 
 
 func ward_goal(phase_num: int) -> int:
@@ -448,14 +438,13 @@ func begin_pen_mark(target_pos: Vector3, lead_pos: Vector3, is_ward := false, fo
 	var dz := world_zone("QuarantinePenMark", center)
 	dz.set_meta(&"priority_telegraph", true)
 	dz.set_circle(center, maxf(float(spec["half_w"]), float(spec["depth"]) * 0.5), mark_time)
-	# Stand-in yellow quarantine flags going up at the corners before the chain closes.
+	# Yellow quarantine flags go up at the corners before the chain closes: limp while
+	# they are raised, flying once they are up.
 	var flag_tokens: Array[Node3D] = []
 	if figure != null:
-		var flags: Array = spec["flags"] as Array
-		for f_v: Variant in flags:
-			var fp: Vector3 = f_v as Vector3
-			var tok := Marks.token(self, "lantern", 0.85)
-			tok.global_position = fp + Vector3.UP * 0.1
+		for fp: Vector3 in _flag_spots(spec, is_ward):
+			var tok := Marks.token(self, "flag_limp", 1.0)
+			tok.global_position = fp
 			flag_tokens.append(tok)
 	pending_pens.append({
 		"spec": spec,
@@ -533,7 +522,7 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 
 	var blockers: Array[Dictionary] = []
 	var bodies: Array[StaticBody3D] = []
-	var chain_bands: Array[MeshInstance3D] = []
+	var chain_links: Array[Node3D] = []
 	var chain_patches: Array[Light.Patch] = []
 	var lm := _light_mgr()
 	var segs: Array = spec["segments"] as Array
@@ -570,14 +559,7 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 			chain_patches.append(cp)
 
 		if figure != null:
-			var band := Marks.band(self)
-			var pts := PackedVector3Array([
-				a + Vector3.UP * 0.58,
-				mid + Vector3.UP * 0.34,
-				b + Vector3.UP * 0.58,
-			])
-			Marks.stroke(band, pts, 0.14, Pigment.KEY if is_ward else Color("191512"), Marks.over_crowd(self))
-			chain_bands.append(band)
+			_hang_chain(a, b, is_ward, chain_links)
 
 	# Destructible Quarantine Posts at the inland corners: biting a post down opens the pen.
 	var post_nodes: Array[Node3D] = []
@@ -612,11 +594,15 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 			post_rings.append(ring_p)
 
 		if figure != null:
-			var blk := Marks.token(self, "block", 0.088 if is_ward else 0.078)
-			blk.global_position = spot + Vector3.UP * 0.25
-			post_tokens.append(blk)
-			var flag_tok := Marks.token(self, "lantern", 1.05 if is_ward else 0.92)
-			flag_tok.global_position = spot + Vector3.UP * 0.45
+			# Larger than life, so the swarm sees what to bite past the chain.
+			var post_tok := Marks.token(self, "post", 1.5 if is_ward else 1.35)
+			post_tok.global_position = spot
+			post_tokens.append(post_tok)
+
+	if figure != null:
+		for fp: Vector3 in _flag_spots(spec, is_ward):
+			var flag_tok := Marks.token(self, "flag", 1.0)
+			flag_tok.global_position = fp
 			post_tokens.append(flag_tok)
 
 	var pen := {
@@ -626,7 +612,7 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 		"blocking": true,
 		"blockers": blockers,
 		"bodies": bodies,
-		"bands": chain_bands,
+		"links": chain_links,
 		"patches": chain_patches,
 		"posts": post_nodes,
 		"post_rings": post_rings,
@@ -649,6 +635,8 @@ func _on_post_bitten_down(post: Node3D) -> void:
 			var was_ward: bool = bool(pens[i]["ward"])
 			var at: Vector3 = post.global_position if is_instance_valid(post) else (pens[i]["center"] as Vector3)
 			_open_pen(i, true, false)
+			if figure != null:
+				_topple_post(at)
 			if DisplayServer.get_name() != "headless":
 				Vfx.play(get_tree(), &"topple", at, Vector3.ZERO, 1.4)
 			if was_ward and raid != null and raid.active:
@@ -656,6 +644,62 @@ func _on_post_bitten_down(post: Node3D) -> void:
 				if _ward_pens_live and _active_ward_pens() == 0:
 					raid.finish_ward()
 			break
+
+
+## Where a pen's yellow flags stand: at its corners, beside the post where one stands.
+func _flag_spots(spec: Dictionary, is_ward: bool) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	var posts: Array = spec["posts"] as Array
+	var with_post: int = mini(1 if is_ward else posts.size(), posts.size())
+	var center: Vector3 = spec["center"] as Vector3
+	for f_v: Variant in spec["flags"] as Array:
+		var at: Vector3 = flat(f_v as Vector3)
+		for p_idx in with_post:
+			if flat_dist(at, posts[p_idx] as Vector3) < 0.05:
+				at += flat(at - center).normalized() * 0.55
+				break
+		spots.append(at)
+	return spots
+
+
+## The heavy chain hung between two corners of a pen, sagging between them: its links
+## one upright and one lying, black, or in a ward pen the enemy's ink.
+func _hang_chain(a: Vector3, b: Vector3, is_ward: bool, into: Array[Node3D]) -> void:
+	var span: Vector3 = flat(b - a)
+	var length: float = span.length()
+	if length < 0.3:
+		return
+	# It stops short of the corners, so the posts and flags there stand clear of it.
+	var inset: float = minf(0.45, length * 0.2)
+	var from: Vector3 = flat(a) + span / length * inset
+	var to: Vector3 = flat(b) - span / length * inset
+	var count: int = maxi(2, roundi((length - inset * 2.0) / 0.62))
+	var key: String = "link_ward" if is_ward else "link"
+	for i in count:
+		var t: float = (i + 0.5) / float(count)
+		var at: Vector3 = from.lerp(to, t) + Vector3.UP * _chain_height(t)
+		var ahead: Vector3 = from.lerp(to, t + 0.02) + Vector3.UP * _chain_height(t + 0.02)
+		var dir: Vector3 = (ahead - at).normalized()
+		var up: Vector3 = (Vector3.UP - dir * dir.y).normalized()
+		var link := Marks.token(self, key if i % 2 == 0 else key + "_edge", 1.0)
+		link.global_transform = Transform3D(Basis(dir, up, dir.cross(up)), at)
+		into.append(link)
+
+
+## How high the chain hangs a share `t` of the way along a side: from the corners down.
+static func _chain_height(t: float) -> float:
+	return 0.30 + 0.62 * pow(2.0 * t - 1.0, 2.0)
+
+
+## A post bitten down tips, then lies by its gnawed stump a while.
+func _topple_post(at: Vector3) -> void:
+	var tok := Marks.token(self, "post_tip", 1.0)
+	tok.global_position = flat(at)
+	var fall := tok.create_tween()
+	fall.tween_interval(0.16)
+	fall.tween_callback(func() -> void: Marks.redraw(tok, "post_down"))
+	fall.tween_interval(2.4)
+	fall.tween_callback(tok.queue_free)
 
 
 func _open_pen(idx: int, broken: bool, timed_out: bool) -> void:
@@ -670,9 +714,9 @@ func _open_pen(idx: int, broken: bool, timed_out: bool) -> void:
 	for body: Variant in pen["bodies"] as Array:
 		if body is StaticBody3D and is_instance_valid(body):
 			(body as StaticBody3D).queue_free()
-	for band: Variant in pen["bands"] as Array:
-		if band is MeshInstance3D and is_instance_valid(band):
-			(band as MeshInstance3D).queue_free()
+	for link: Variant in pen["links"] as Array:
+		if is_instance_valid(link):
+			(link as Node3D).queue_free()
 	for cp: Variant in pen["patches"] as Array:
 		if cp is Light.Patch:
 			(cp as Light.Patch).close()
@@ -798,8 +842,9 @@ func begin_burn_boat(forced_boat: Dictionary = {}, is_ward := false) -> bool:
 	dz.set_circle(center, maxf(length * 0.52, 2.2), BOAT_MARK_TIME)
 	var brand_tok: Node3D = null
 	if figure != null:
-		brand_tok = Marks.token(self, "bottle", 0.078)
+		brand_tok = Marks.token(self, "brand", 1.25)
 		brand_tok.global_position = Vector3(global_position.x, 1.8, global_position.z)
+		brand_tok.visible = false
 	pending_boats.append({
 		"at": at,
 		"deck": deck,
@@ -861,9 +906,23 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 	if lm != null:
 		burn_lane = lm.open(Light.LANE, start_pt, axis, Vector2(length, half_w + 0.2), 3)
 		burn_lane.gaps(0, [])
-		burn_lane.burn()
+		burn_lane.warn(1.0)
 	var dz := world_zone("BurningBoat", center)
 	dz.set_circle(center, maxf(length * 0.52, 2.2), -1.0)
+	var fires: Array[Node3D] = []
+	if figure != null:
+		var across: Vector3 = axis.cross(Vector3.UP).normalized()
+		var places: Array[Vector3] = []
+		# One blaze with a tall heart, not a row of even flames: x along the deck, y the
+		# size, z across it.
+		places.append(Vector3(-0.36, 0.85, 0.25))
+		places.append(Vector3(-0.10, 1.5, -0.20))
+		places.append(Vector3(0.14, 1.05, 0.30))
+		places.append(Vector3(0.38, 0.7, -0.10))
+		for j in places.size():
+			var fire := Marks.token(self, "fire%d" % (j % 3), places[j].y * clampf(half_w / 1.1, 0.8, 1.3))
+			fire.global_position = center + axis * (length * places[j].x) + across * (half_w * places[j].z)
+			fires.append(fire)
 	var fire_light: FireLight = null
 	if DisplayServer.get_name() != "headless":
 		fire_light = FireLight.fire(maxf(2.4, length * 0.45))
@@ -884,6 +943,8 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 		"lane": burn_lane,
 		"zone": dz,
 		"light": fire_light,
+		"fires": fires,
+		"beat": 0,
 		"fx_left": 0.0,
 	}
 	burning_boats.append(burn)
@@ -905,6 +966,9 @@ func _retire_burning_boat(idx: int) -> void:
 	var fl: FireLight = b.get("light") as FireLight
 	if fl != null and is_instance_valid(fl):
 		fl.queue_free()
+	for fire: Variant in b.get("fires", []) as Array:
+		if is_instance_valid(fire):
+			(fire as Node3D).queue_free()
 
 
 func _clear_all_burning_boats() -> void:
@@ -942,14 +1006,11 @@ func _step_pending_pens(delta: float) -> void:
 		var dz: DangerZone = m.get("zone") as DangerZone
 		if dz != null and is_instance_valid(dz):
 			dz.danger_time_left = maxf(0.01, dur - float(m["t"]))
-		var flags: Array = m["flags"] as Array
-		var spec: Dictionary = m["spec"] as Dictionary
-		var flag_spots: Array = spec["flags"] as Array
-		for k in mini(flags.size(), flag_spots.size()):
-			var tok: Node3D = flags[k] as Node3D
-			if tok != null and is_instance_valid(tok):
-				var fp: Vector3 = flag_spots[k] as Vector3
-				tok.global_position = fp + Vector3.UP * lerpf(0.05, 0.55, frac)
+		if frac >= 0.45 and not bool(m.get("raised", false)):
+			m["raised"] = true
+			for tok: Variant in m["flags"] as Array:
+				if is_instance_valid(tok):
+					Marks.redraw(tok as Marks.Token, "flag")
 
 
 func _step_pens(delta: float) -> void:
@@ -983,6 +1044,7 @@ func _step_pending_boats(delta: float) -> void:
 			pos.y = lerpf(from_p.y, 0.18, u) + 4.0 * BOAT_ARC_HEIGHT * u * (1.0 - u)
 			tok.global_position = pos
 			tok.rotation.z = u * TAU * 1.4
+			tok.visible = frac >= 0.35
 		if t >= dur and action != "mark_boat":
 			pending_boats.remove_at(i)
 			_dispose_pending_boat(pb)
@@ -1000,6 +1062,14 @@ func _step_burning_boats(delta: float, lead: Node3D) -> void:
 		var fl: FireLight = b.get("light") as FireLight
 		if fl != null and is_instance_valid(fl):
 			fl.base_energy = 0.8 * clampf(left / 0.8, 0.0, 1.0)
+		# The fire boils: each tongue to its next drawing, eight times a second.
+		var beat: int = int((BOAT_BURN_DURATION - left) * 8.0)
+		if beat != int(b["beat"]):
+			b["beat"] = beat
+			var fires: Array = b["fires"] as Array
+			for j in fires.size():
+				if is_instance_valid(fires[j]):
+					Marks.redraw(fires[j] as Marks.Token, "fire%d" % ((beat + j) % 3))
 		var fx_left: float = float(b["fx_left"]) - delta
 		if fx_left <= 0.0:
 			fx_left = 0.20 if Settings.effects_level > 0 else 0.42

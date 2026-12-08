@@ -10,8 +10,6 @@ const STAND_IN := {
 	"fumigator": "doctor",
 	"gravedigger_captain": "executioner",
 	"bone_burner": "catcher",
-	"quarantine_master": "doctor",
-	"net_caster": "catcher",
 	"field_burner": "executioner",
 	"mother_of_cats": "doctor",
 	"rat_knotter": "catcher",
