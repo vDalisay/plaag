@@ -368,6 +368,15 @@ func _ready() -> void:
 			pits_film.perf = args.has("--pits-perf")
 			game.add_child.call_deferred(pits_film)
 		return
+	if args.has("--field-film") or args.has("--field-perf"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"field_film"):
+			get_tree().root.set_meta(&"field_film", true)
+			var field_film: Node = preload("res://scripts/modes/endless/field_film.gd").new()
+			field_film.game = game
+			field_film.perf = args.has("--field-perf")
+			game.add_child.call_deferred(field_film)
+		return
 	if args.has("--boss-bar-film"):
 		set_process(false)
 		return

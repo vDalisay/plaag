@@ -6,6 +6,7 @@ const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourChunk := preload("res://scripts/town/harbour_chunk.gd")
 const PitsChunk := preload("res://scripts/town/pits_chunk.gd")
+const FieldChunk := preload("res://scripts/town/field_chunk.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 ## Current Area on the Road (areas.gd) and its per-Area difficulty multipliers.
 var area_id := "town"
@@ -18,6 +19,8 @@ var area_pressure_mult := 1.0
 var harbour := false
 ## Built of the Plague Pits' own streets (pits_chunk.gd): open pits, pyres, graves.
 var pits_ground := false
+## Built of the Countryside's own streets (field_chunk.gd): fields, hedges, the road.
+var field_ground := false
 ## Exact acquisition order of Perks so Walk on replays Evolutions & Abominations cleanly.
 var perk_order: Array[String] = []
 var _carry: Dictionary = {}
@@ -192,6 +195,7 @@ func configure_town() -> void:
 		_spawner.call("configure_area", folk_set)
 	harbour = Areas.ground_kit_of(area_id) == "harbour"
 	pits_ground = Areas.ground_kit_of(area_id) == "pits"
+	field_ground = Areas.ground_kit_of(area_id) == "fields"
 	round_title = str(area_def["name"])
 	district_def = district_def.duplicate()
 	chunk_loaded.connect(_loaded)
@@ -377,10 +381,20 @@ func _warm_furnishings() -> void:
 		for kind: String in kinds:
 			for cam: float in [1.0, -1.0]:
 				PitsChunk._cut_of(PitsChunk.RITE if kind == YARD else kind, cam)
+	elif field_ground:
+		kinds = Areas.streets_of(area_id) + [FieldChunk.GREEN, YARD]
+		# Each street's hedges and fields are cut once for either way a row
+		# faces (and a green's for either side its middle lies).
+		for kind: String in kinds:
+			for cam: float in [1.0, -1.0]:
+				for variant: int in ([1, -1] if kind == FieldChunk.GREEN else [0]):
+					FieldChunk._cut_of(FieldChunk.RITE if kind == YARD else kind, cam, variant)
 	for kind in kinds:
 		if present.has(kind) or harbour and kind == YARD and present.has(HarbourChunk.RITE):
 			continue
 		if pits_ground and kind == YARD and present.has(PitsChunk.RITE):
+			continue
+		if field_ground and kind == YARD and present.has(FieldChunk.RITE):
 			continue
 		var sample := _new_chunk()
 		sample.visible = false
@@ -409,6 +423,8 @@ func themes_at(at: Vector2i) -> Array:
 func _new_chunk() -> Chunk:
 	if pits_ground:
 		return PitsChunk.new()
+	if field_ground:
+		return FieldChunk.new()
 	return HarbourChunk.new() if harbour else Chunk.new()
 
 
@@ -428,8 +444,11 @@ func harbour_runs(to: Vector2i, from: Vector2i) -> bool:
 ## only where two quays meet back to back (an odd row above an even one), so
 ## it is whole land with the basins at its north and south. The Plague Pits'
 ## rows meet the same way, so there it is whole ground with the pits at its
-## north and south.
+## north and south. The Countryside's rows meet the same way, and there a
+## Square takes a village green where one lies near (field_chunk.gd).
 func square_cell(cell: Vector2i, ahead: Vector3) -> Vector2i:
+	if field_ground:
+		return FieldChunk.square_cell(cell, ahead, world_seed)
 	if not (harbour or pits_ground) or posmod(cell.y, 2) == 1:
 		return cell
 	return cell + (Vector2i.UP if ahead.z - cell.y * Chunk.SIZE < Chunk.SIZE * 0.5 else Vector2i.DOWN)
@@ -443,6 +462,8 @@ func street_kind_at(cell: Vector2i) -> String:
 		return HarbourChunk.harbour_plan(cell, world_seed, themes_at(cell))[0]
 	if pits_ground:
 		return PitsChunk.pits_plan(cell, world_seed, themes_at(cell))[0]
+	if field_ground:
+		return FieldChunk.field_plan(cell, world_seed, themes_at(cell))[0]
 	return Chunk.plan(cell, world_seed, themes_at(cell))[0]
 
 
@@ -542,6 +563,106 @@ func pits_square_cell(p: Vector3) -> Variant:
 			best_d = d
 			best = cell
 	return best
+
+
+# ---------------------------------------------------------------- the Countryside's ground
+## The fields in the streets that stand: {"rect" (Rect2), "kind" ("stubble",
+## "pasture", "ploughed" or "orchard"), "cell"}. Empty out of the Countryside.
+func fields() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("field_list"):
+			out.append_array(chunk.field_list())
+	return out
+
+
+## The hedges, dry-stone walls and hurdles standing in the streets that stand,
+## as straight runs on the ground: {"a", "b", "kind" ("hedge", "wall" or
+## "hurdle"), "cell"}. Walls to the Colony, the Lead Rat and the Crowd. Empty
+## out of the Countryside and in streets a Square has cleared.
+func hedges() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("hedge_list"):
+			out.append_array(chunk.hedge_list())
+	return out
+
+
+## The ways through those hedges, walls and hurdles: {"at" (the middle of the
+## opening), "across" (unit, the way into the field it opens on), "width",
+## "gate" (a gate hangs open there), "cell"}. Empty out of the Countryside.
+func field_gates() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("gate_list"):
+			out.append_array(chunk.gate_list())
+	return out
+
+
+## Each road through the streets that stand, as the middle of the road in
+## points 4 m apart west to east; the roads north to south, one where the
+## streets standing along it run unbroken. Empty out of the Countryside.
+func roads() -> Array[PackedVector3Array]:
+	var by_seam := {}
+	for cell: Vector2i in chunks.keys():
+		var chunk: Chunk = chunks[cell]
+		if not chunk.has_method("road_line"):
+			continue
+		# A road runs where an even row meets the odd row under it.
+		var seam := cell.y if posmod(cell.y, 2) == 0 else cell.y - 1
+		if not by_seam.has(seam):
+			by_seam[seam] = {}
+		var row: Dictionary = by_seam[seam]
+		if not row.has(cell.x) or posmod(cell.y, 2) == 0:
+			row[cell.x] = chunk.road_line()
+	var seams := by_seam.keys()
+	seams.sort()
+	var out: Array[PackedVector3Array] = []
+	for seam: int in seams:
+		var row: Dictionary = by_seam[seam]
+		var xs := row.keys()
+		xs.sort()
+		var line := PackedVector3Array()
+		var last := 0
+		for x: int in xs:
+			if not line.is_empty() and x != last + 1:
+				out.append(line)
+				line = PackedVector3Array()
+			line.append_array(row[x])
+			last = x
+		if not line.is_empty():
+			out.append(line)
+	return out
+
+
+## The road to the Abbey through the streets that stand, the one nearest the
+## Lead Rat, west to east: where Pilgrims walk. Empty out of the Countryside.
+func road_points() -> PackedVector3Array:
+	var best := PackedVector3Array()
+	var best_d := INF
+	var at: Vector3 = _rat.global_position if _rat != null else Vector3.ZERO
+	for line: PackedVector3Array in roads():
+		for p: Vector3 in line:
+			var d := Vector2(p.x - at.x, p.z - at.z).length_squared()
+			if d < best_d:
+				best_d = d
+				best = line
+	return best
+
+
+## The village green nearest `p`, as the streets are planned whether they
+## stand yet or not, passing over any a rite has taken a street of: its top-left
+## street (Vector2i); its middle, where its four streets meet, lies at
+## cell * 28 + (14, 14). Null out of the Countryside.
+func green_cell(p: Vector3) -> Variant:
+	if not field_ground:
+		return null
+	for top: Vector2i in FieldChunk.greens_near(p, world_seed):
+		var cells: Array[Vector2i] = [top, top + Vector2i.RIGHT, top + Vector2i.DOWN, top + Vector2i.ONE]
+		if cells.any(func(c: Vector2i) -> bool: return reservations.has(c)):
+			continue
+		return top
+	return null
 
 
 ## The point of the Harbour's water's edge nearest `p` over the streets that
