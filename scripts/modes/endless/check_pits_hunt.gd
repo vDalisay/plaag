@@ -161,7 +161,8 @@ static func _check_fumigator(flow: Node, pits_scene: Node, sq: Vector3) -> void:
 	sim.set_rat_hp(rat_out, 3.0)
 	var hp_in_start: float = sim.rat_hp(rat_in)
 	var hp_out_start: float = sim.rat_hp(rat_out)
-	for _f in 40:
+	# One wound for each second in the smoke: stay long enough for the first.
+	for _f in 80:
 		boss.set("remaining", 99.0)
 		if sim.has_rat(rat_in):
 			sim.set_rat_position(rat_in, downwind_pos)
@@ -433,10 +434,12 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
 	var in_burned: bool = not sim.has_rat(rat_in) or sim.rat_hp(rat_in) < hp_in_0 - 0.3
-	var out_safe: bool = sim.has_rat(rat_out) and is_equal_approx(sim.rat_hp(rat_out), hp_out_0)
+	# Only the ring's own burns count: other things in a live street (townsfolk) may wound a rat.
+	var ring_burned: Dictionary = boss.get("ring_burned_ids") as Dictionary
+	var out_safe: bool = sim.has_rat(rat_out) and not ring_burned.has(rat_out) and not bool(boss.call("is_in_fire_ring", off_ring_pos))
 	flow.check(in_burned and out_safe,
-		"Bone-Burner: ringed fire burns rats in it and spares rats outside (in_burned=%s, out_safe=%s)" % [
-			str(in_burned), str(out_safe)])
+		"Bone-Burner: ringed fire burns rats in it and spares rats outside (in_burned=%s, out_safe=%s, out_alive=%s, out_hp=%.2f->%.2f, smoke_left=%d)" % [
+			str(in_burned), str(out_safe), str(sim.has_rat(rat_out)), hp_out_0, sim.rat_hp(rat_out) if sim.has_rat(rat_out) else -1.0, flow.get_tree().get_node_count_in_group("danger_zones")])
 
 	# Ward I: breaking his blazing pyre breaks his Ward.
 	var raid: Node = boss.get("raid") as Node
@@ -474,12 +477,20 @@ static func _beat_and_verify_trophy(flow: Node, pits_scene: Node, boss: Node3D, 
 	var beaten_before: int = int(pits_scene.beaten)
 	inf.bite(100000.0, 1000.0)
 	var t0: int = Time.get_ticks_msec()
-	while (int(pits_scene.beaten) <= beaten_before or str(trophy.state) != "lies") and Time.get_ticks_msec() - t0 < 3500:
+	# A beaten Exterminator may be freed by the round before the wait ends: note it while he stands.
+	var was_beaten := false
+	while (int(pits_scene.beaten) <= beaten_before or str(trophy.state) not in ["lies", "taken"]) and Time.get_ticks_msec() - t0 < 3500:
+		if is_instance_valid(boss) and bool(boss.get("is_beaten")):
+			was_beaten = true
 		_clear_interrupts(pits_scene)
 		await flow.get_tree().physics_frame
-	flow.check(bool(boss.get("is_beaten")) and int(pits_scene.beaten) > beaten_before and str(trophy.state) == "lies",
+	if is_instance_valid(boss) and bool(boss.get("is_beaten")):
+		was_beaten = true
+	was_beaten = was_beaten or (not is_instance_valid(boss) and int(pits_scene.beaten) > beaten_before)
+	# Dropped: it lies, or the Lead Rat stood on it and took it at once.
+	flow.check(was_beaten and int(pits_scene.beaten) > beaten_before and str(trophy.state) in ["lies", "taken"],
 		"%s: beaten at 100%% Infection and drops Trophy (beaten=%s, trophy=%s)" % [
-			label, str(boss.get("is_beaten")), str(trophy.state)])
+			label, str(was_beaten), str(trophy.state)])
 	if is_instance_valid(boss):
 		if boss.is_in_group("exterminator"):
 			boss.remove_from_group("exterminator")

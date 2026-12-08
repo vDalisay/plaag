@@ -188,3 +188,22 @@ Run from `C:\Users\Home\Documents\plaag-pitshunt` using the isolated runner (`do
      - `pits_hunt_07_bone_burner_bone_mark_3440x1440.jpg`
      - `pits_hunt_08_bone_burner_fire_ring_3440x1440.jpg`
      - `pits_hunt_09_bone_burner_ward_pyres_3440x1440.jpg`
+
+
+## Opus review (2026-12-08)
+
+- **Fixed.**
+  - **Gravedigger Captain scene.** `gravedigger_captain.tscn` was written under scripts/, but roster.gd preloads it from scenes/. It is moved.
+  - **The town's Plague Doctor.** `hunt.gd runs_during_ward()` had lost `raid.active`, which would change him. It is back: `kind == "doctor" and raid.active`.
+  - **Off-screen boss arrow.** `world_overlay._draw_boss_arrow` looked up a woodcut stamp by the new kinds' names, a script error every frame. It now falls back to `art_kind()`, the stand-in's head.
+  - **Fumigator's smoke.** It dealt `damage_rat` every 0.25 s, but Colony wounds are whole (colony.gd `single_wounds`), so every tick was a full wound and a Follower died almost on touching the smoke. It now deals one wound for each `SMOKE_WOUND_EVERY` (1.0 s) a rat stays in the smoke. The check waits long enough for the first wound.
+  - **Bone-Burner check.** The ring is now judged on its own burns (`ring_burned_ids`), because other things in a live street can wound a rat placed outside it.
+  - **Trophy check.** It notes "beaten" before the round frees the boss, and accepts a Trophy that is `taken` as well as one that `lies`.
+- **Results.**
+  - ENDLESS_PITS_HUNT: 30/30.
+  - ENDLESS_PITS_FOLK: 14/14.
+  - ENDLESS_AREAS: 37/37.
+  - ENDLESS_FLOW: 241/241 on seed 43. On seed 57 the known flakes (great-blow dodge, then Gnaws) came and went between runs on a loaded machine.
+  - Quick: 138/138.
+- **Film.** The film is `ok=true`, with frames in `films/`.
+- **Not tuned.** The Bone-Burner's ring fire also deals a whole wound per burn tick (0.30 s), which is right for fire. The Fumigator's Lead Rat smoke hit (1.0 each 0.95 s after a 0.85 s grace) wants a playtest.

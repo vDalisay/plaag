@@ -540,6 +540,11 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	Woodcut.draw(self, "enemy_arrow" if EnemyInk.on else "arrow", Vector2(-13, -11) * 1.1, 1.1)
 	draw_set_transform(Vector2.ZERO)
 	var head: String = boss.dress_kind() if boss.has_method("dress_kind") else "catcher"
+	# An Exterminator not yet cut wears his stand-in's head (figure.gd STAND_IN).
+	if not Woodcut.STAMPS.has(head):
+		head = str(boss.call("art_kind")) if boss.has_method("art_kind") else "catcher"
+		if not Woodcut.STAMPS.has(head):
+			head = "catcher"
 	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
 
 

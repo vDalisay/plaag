@@ -33,6 +33,8 @@ var fire_rings: Array[Dictionary] = []
 var ward_pyres: Array[Dictionary] = []
 
 var pyre_returns := 0
+## Rat ids the ring of fire has burned (telemetry for the checks).
+var ring_burned_ids: Dictionary = {}
 var bones_thrown := 0
 var fire_rings_spawned := 0
 var ring_burns := 0
@@ -420,6 +422,7 @@ func _step_fire_rings(delta: float) -> void:
 			var rp: Vector3 = sim.rat_position(rid)
 			if is_in_fire_ring(rp):
 				sim.damage_rat(rid, FIRE_RING_DAMAGE)
+				ring_burned_ids[rid] = true
 				burned = true
 				ring_burns += 1
 		if burned:

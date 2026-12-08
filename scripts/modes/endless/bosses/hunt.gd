@@ -48,7 +48,7 @@ func pose_action() -> String:
 
 
 func runs_during_ward() -> bool:
-	return kind == "doctor"
+	return kind == "doctor" and raid.active
 
 
 func is_exposed() -> bool:

@@ -21,7 +21,9 @@ const SMOKE_WARD1_RAD := 2.15
 const SMOKE_WARD2_LEN := 10.5
 const SMOKE_WARD2_RAD := 2.60
 const SMOKE_TICK := 0.25
-const SMOKE_DPS := 1.65
+## Colony wounds are whole (colony.gd single_wounds): a rat takes one wound for each
+## SMOKE_WOUND_EVERY seconds it stays in the smoke, so a swarm moving through gets out.
+const SMOKE_WOUND_EVERY := 1.0
 const SMOKE_RECOVER_RATE := 1.50
 const LEAD_SMOKE_GRACE := 0.85
 const LEAD_SMOKE_TICK := 0.95
@@ -37,6 +39,7 @@ var smoke_recoveries := 0
 var ward_pots_smashed := 0
 
 var _smoke_hurt: Dictionary = {}
+var _smoke_dwell: Dictionary = {}  # rat id -> seconds in the smoke since its last wound
 var _smoke_tick_left := 0.0
 var _vfx_tick_left := 0.0
 var _lead_smoke_dwell := 0.0
@@ -442,12 +445,19 @@ func _step_smoke_health(delta: float, lead: Node3D) -> void:
 				if is_in_smoke(rp):
 					if not _smoke_hurt.has(rid):
 						_smoke_hurt[rid] = sim.rat_hp(rid)
-					sim.damage_rat(rid, SMOKE_DPS * SMOKE_TICK)
-					smoke_damage_ticks += 1
-					damaged_any = true
-					if not sim.has_rat(rid):
+					var dwell: float = float(_smoke_dwell.get(rid, 0.0)) + SMOKE_TICK
+					if dwell >= SMOKE_WOUND_EVERY:
+						dwell -= SMOKE_WOUND_EVERY
+						sim.damage_rat(rid, 1.0)
+						smoke_damage_ticks += 1
+						damaged_any = true
+					if sim.has_rat(rid):
+						_smoke_dwell[rid] = dwell
+					else:
 						_smoke_hurt.erase(rid)
+						_smoke_dwell.erase(rid)
 				elif _smoke_hurt.has(rid):
+					_smoke_dwell.erase(rid)
 					var cap_hp: float = float(_smoke_hurt[rid])
 					var cur_hp: float = sim.rat_hp(rid)
 					var next_hp: float = minf(cap_hp, cur_hp + SMOKE_RECOVER_RATE * SMOKE_TICK)
@@ -460,6 +470,7 @@ func _step_smoke_health(delta: float, lead: Node3D) -> void:
 				var old_id: int = int(old_id_v)
 				if not alive_ids.has(old_id):
 					_smoke_hurt.erase(old_id)
+					_smoke_dwell.erase(old_id)
 			if damaged_any:
 				colony.settle()
 	_lead_smoke_cd = maxf(0.0, _lead_smoke_cd - delta)
