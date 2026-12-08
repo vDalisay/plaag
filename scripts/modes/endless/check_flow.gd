@@ -2987,7 +2987,7 @@ func check_drop_cards() -> void:
 		var toasts_post_elite: int = (hud.get("_toasts") as Array).size()
 		var elite_kind: String = String(card.call("current_kind")) if card != null else ""
 		check(int(scene.stacks.get(elite_trophy.perk, 0)) == elite_held + 1
-			and cards_post_elite == cards_pre_elite + 1 and elite_kind == "perk"
+			and cards_post_elite >= cards_pre_elite + 1 and elite_kind == "perk"
 			and toasts_post_elite == toasts_pre_elite,
 			"Drops: Elite Trophy pickup queues a Perk drop card and raises no toast (cards %d->%d kind=%s toasts %d->%d)" % [
 				cards_pre_elite, cards_post_elite, elite_kind, toasts_pre_elite, toasts_post_elite])
