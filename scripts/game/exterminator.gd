@@ -13,6 +13,7 @@ class_name Exterminator
 extends CharacterBody3D
 
 const Props := preload("res://scripts/town_props.gd")
+const RunClock := preload("res://scripts/game/run_clock.gd")
 ## Pooled event effects (subclasses use it too).
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Contact := preload("res://scripts/components/contact.gd")
@@ -335,7 +336,7 @@ func _on_bitten(_chunk: float) -> void:
 		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.45, 0.35), 0.08)
 	else:
 		# Rate-limited deflect feedback so the player sees why weak solo bites drain back.
-		var now := Run.now_ms()
+		var now := RunClock.now_ms()
 		if now - _last_deflect_ms >= 320:
 			_last_deflect_ms = now
 			GameFeel.flash(get_tree(), _visual, Color(0.68, 0.85, 0.62), 0.07)

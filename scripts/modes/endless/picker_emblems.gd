@@ -5,6 +5,7 @@
 extends RefCounted
 
 const PickerCuts := preload("res://scripts/modes/endless/picker_cuts.gd")
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const BLOCK := Vector2(264, 430)
 ## Room round a leaf for its rim (units).
 const PAD := 10.0
@@ -299,7 +300,7 @@ static func _cut_all(jobs: Dictionary) -> void:
 
 ## Takes over what `warm` has cut, waiting for it if `wait`.
 static func take_warm(wait: bool) -> void:
-	if _warm_task < 0 or not (wait or Run.task_done(_warm_task)):
+	if _warm_task < 0 or not (wait or RunClock.task_done(_warm_task)):
 		return
 	WorkerThreadPool.wait_for_task_completion(_warm_task)
 	_warm_task = -1

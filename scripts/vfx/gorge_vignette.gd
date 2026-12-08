@@ -8,6 +8,7 @@ extends Control
 ## Reduced leaves the rats out.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const FPS := 12.0
 const GONE := 0.45
 ## [motif, side (-1 left, 1 right), height 0..1, size, turn, from which strength on]
@@ -67,7 +68,7 @@ func follow(intensity: float, delta: float) -> void:
 	var real := delta / maxf(0.05, Engine.time_scale)
 	_strength = move_toward(_strength, want, real * (3.2 if want > _strength else 1.0 / GONE))
 	_snap = maxf(0.0, _snap - real * 5.0)
-	if _task >= 0 and Run.task_done(_task):
+	if _task >= 0 and RunClock.task_done(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		for motif: String in _prints:
