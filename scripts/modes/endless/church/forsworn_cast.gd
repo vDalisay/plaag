@@ -21,6 +21,10 @@ const BACK := 2.0
 ## than his head is). The ropes go with him: they are read over the tree too.
 const NEARER := 5.0
 const HELD := ["sword", "seal", "eye", "rope"]
+## The eye in his helm is nearer again than he is (it is set out before the helm and
+## must lie over it and over his ring of hooks); its heart nearer than its white.
+const GAZE_NEARER := 6.5
+const IRIS_NEARER := 7.0
 
 
 static func list() -> Dictionary:
@@ -30,7 +34,16 @@ static func list() -> Dictionary:
 	for what: String in Meshes.KIT:
 		var k := Knife.new()
 		Meshes.kit(k, what)
-		all["forsworn_" + what] = CherubCast.Cut.new(k, Meshes.THROWS.has(what), RIM_KIT, 0.0, NEARER if HELD.has(what) else 0.0)
+		var up := NEARER if HELD.has(what) else 0.0
+		if what.begins_with("gaze_"):
+			up = GAZE_NEARER
+		elif what == "iris":
+			up = IRIS_NEARER
+		all["forsworn_" + what] = CherubCast.Cut.new(k, Meshes.THROWS.has(what), RIM_KIT, 0.0, up)
+	# All of him is printed again over the page from far off (cast.gd cut), so that his
+	# bone is bone there: the eye, the split, the edge of his blade, his ring of hooks.
+	for key: String in all:
+		(all[key] as CherubCast.Cut).printed = true
 	return all
 
 

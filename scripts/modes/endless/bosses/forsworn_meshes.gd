@@ -30,11 +30,12 @@ const LENS := [1.15, 1.25, 1.05, 0.5]
 ## LEAN), and from the street: a long blade is turned flat to it.
 const EYE := Vector3(0.0, 0.59, 0.81)
 const EYE_WORLD := Vector3(0.0, 0.883, 0.469)
-## The oath seals on his breastplate: across, and up from the chest's middle.
-const SEALS := [Vector2(-0.82, 0.48), Vector2(0.92, 0.78), Vector2(-0.22, -0.52)]
+## The oath seals on his breastplate: across, and up from the chest's middle (off the
+## split down its middle).
+const SEALS := [Vector2(-1.0, 0.52), Vector2(1.02, 0.8), Vector2(-1.04, -0.4)]
 ## The King's tabard, torn to strips at his belt: [round the body, half width,
 ## length, which way it swings].
-const TABARD := [[-0.52, 0.3, 2.2, 1.0], [-0.02, 0.34, 2.85, -0.7], [0.47, 0.29, 1.85, 0.8], [PI - 0.4, 0.3, 2.55, 0.6], [PI + 0.36, 0.27, 2.0, -0.5]]
+const TABARD := [[-0.55, 0.22, 2.2, 1.0], [-0.02, 0.27, 2.85, -0.7], [0.5, 0.21, 1.85, 0.8], [PI - 0.4, 0.24, 2.55, 0.6], [PI + 0.36, 0.21, 2.0, -0.5]]
 ## The ring of hooks behind his helm: [where round it, how long]; one broken short,
 ## and a gap where one is gone.
 const HOOKS := [[0.62, 1.25], [1.4, 1.65], [2.12, 0.95], [2.9, 1.45], [3.68, 0.5], [4.4, 1.55], [5.22, 1.05]]
@@ -96,7 +97,8 @@ const POSES := {
 }
 ## His kit: the blade, what the oath and the rope are made of, the hooks of his
 ## seal, what is inside him, the crows that know him and his fire.
-const KIT := ["sword", "seal", "hook", "chain", "stake", "rope", "noose", "crow", "limb", "claw", "eye", "flame0", "flame1", "flame2"]
+const KIT := ["sword", "seal", "hook", "chain", "stake", "rope", "noose", "crow", "limb", "claw", "eye", "flame0", "flame1", "flame2",
+	"gaze_lid", "gaze_open", "gaze_dead", "iris"]
 const THROWS := ["sword", "hook", "stake", "crow", "limb", "claw", "eye"]
 
 
@@ -178,6 +180,18 @@ static func seal_at(pose: String, k: int) -> Vector3:
 	return seal_xf(pose, k).origin
 
 
+## Where the eye (gaze) is set over his helm for a body placed at `body` (encounter.gd
+## stand: leaned to the page, as large as he is drawn), in the world: on the helm's
+## face side, out before it and turned square to the page, whichever way he looks.
+static func gaze_xf(body: Transform3D, pose: String) -> Transform3D:
+	var p: Dictionary = POSES.get(pose, POSES["stand0"])
+	var hx := helm_of(p, spine_of(p))
+	var size := body.basis.y.length()
+	var face := (body.basis * hx.basis.z).normalized()
+	var at := body * (hx.origin - hx.basis.y * 0.1) + face * 0.4 * size + EYE_WORLD * size
+	return Transform3D(Basis(Vector3.RIGHT, -1.08) * Basis.from_scale(Vector3.ONE * size * GAZE_SIZE), at)
+
+
 ## The sword laid from its grip to its point, its flat turned to `eye`.
 static func sword_xf(hilt: Vector3, tip: Vector3, eye := EYE_WORLD) -> Transform3D:
 	var y := (hilt - tip).normalized()
@@ -210,13 +224,8 @@ static func _body(k: Knife, p: Dictionary) -> void:
 	k.gouge(h, Vector2(3.75, -0.82), Vector2(2.25, -0.55), 0.15, BONE, 0.1)
 	k.gouge(h, Vector2(3.4, 0.98), Vector2(2.8, 0.88), 0.09, BONE)
 	k.gouge(h, Vector2(1.55, -0.7), Vector2(0.75, -0.62), 0.08, BONE)
-	if open < 0.5:
-		# The split, shut: a crack down the plate from his gorget to his belt.
-		var crack := [Vector2(4.3, 0.05), Vector2(3.65, -0.12), Vector2(3.0, 0.14), Vector2(2.3, -0.06), Vector2(1.55, 0.1)]
-		var wide := [0.07, 0.12, 0.1, 0.06]
-		for i in 4:
-			k.gouge(h, crack[i], crack[i + 1], wide[i], BONE)
-	else:
+	_rift(k, h, tf, open)
+	if open >= 0.5:
 		_split(k, h, tf)
 	_legs(k, p, hip)
 	_tabard(k, p, h)
@@ -241,14 +250,45 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		_crow(k, Transform3D(Basis(Vector3.UP, -2.2), sh + tf * Vector3(1.55, 0.85, -0.2)), true)
 
 
+## His sign with the eye: the plate split from his gorget to his belt and stood open
+## on what is inside, a long pale wound with its ribs across it in black; burst wide
+## in Ward III, a hollow down its middle where his limbs come out. His backplate is
+## split down his spine too, its knuckles black, so he is known from behind.
+const RIFT_TOP := 4.3
+const RIFT_LOW := 1.6
+
+
+static func _rift_half(u: float, half: float) -> float:
+	var t := clampf((RIFT_TOP - u) / (RIFT_TOP - RIFT_LOW), 0.0, 1.0)
+	return half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t)
+
+
+static func _rift(k: Knife, h: Knife.Hide, tf: Basis, open: float) -> void:
+	var half := 0.62 if open >= 0.5 else 0.42
+	k.crest(h, RIFT_TOP, RIFT_LOW, -0.04, 0.03, half, BONE, 0.05, k.pale)
+	if open >= 0.5:
+		# The hollow down its middle (the ribs across it are _split's).
+		k.crest(h, RIFT_TOP - 0.3, RIFT_LOW + 0.45, 0.02, -0.03, 0.24, INK, 0.075, k.pale)
+	else:
+		# The gaps between its ribs, bowed down at their middles.
+		for u: float in [3.62, 3.05, 2.5]:
+			var w := _rift_half(u, half) * 0.84
+			k.sliver(h.at(u, -w, 0.085), h.at(u + 0.06, w, 0.085), 0.048, h.out(u, 0.0), INK, -tf.y * 0.13, k.pale)
+	k.crest(h, 4.05, 2.05, PI + 0.03, PI - 0.02, 0.19, BONE, 0.05, k.pale)
+	for j in 3:
+		var u := 3.55 - 0.42 * float(j)
+		var w := 0.1
+		k.sliver(h.at(u, PI - w, 0.085), h.at(u - 0.04, PI + w, 0.085), 0.05, h.out(u, PI), INK, Vector3.ZERO, k.pale)
+
+
 ## The plate burst from within: its two halves pried apart, the quilted linen under
 ## it torn, ribs of something in the dark between.
 static func _split(k: Knife, h: Knife.Hide, tf: Basis) -> void:
 	var torn := [0.14, 0.24, 0.11, 0.28, 0.16, 0.22, 0.06]
 	for s: float in [-1.0, 1.0]:
 		# A shard of breastplate bent out on its hinge.
-		var root := h.at(3.0, s * 0.5, 0.02)
-		var out := (h.out(3.0, s * 0.5) + tf.x * s * 0.9).normalized()
+		var root := h.at(3.0, s * 0.78, 0.02)
+		var out := (h.out(3.0, s * 0.78) + tf.x * s * 0.9).normalized()
 		var xf := Knife.set_to(root, tf.y, out)
 		k.plate(k.dark, [Vector2(-0.05, -1.25), Vector2(0.55, -1.0), Vector2(0.78, -0.2), Vector2(0.62, 0.55), Vector2(0.7, 0.95), Vector2(0.2, 1.3), Vector2(-0.05, 1.1)], xf, 0.12, INK)
 		k.sliver(xf * Vector3(0.12, 1.05, 0.08), xf * Vector3(0.66, -0.15, 0.08), 0.1, xf.basis.z)
@@ -257,13 +297,13 @@ static func _split(k: Knife, h: Knife.Hide, tf: Basis) -> void:
 		var widths := []
 		for i in 7:
 			var u := 4.2 - 2.55 * float(i) / 6.0
-			edge.append(h.at(u, s * (0.3 + 0.07 * sin(float(i) * 2.3 + s)), 0.06))
+			edge.append(h.at(u, s * (_rift_half(u, 0.62) + 0.06 + 0.06 * sin(float(i) * 2.3 + s)), 0.06))
 			widths.append(torn[i])
 		k.strap(k.pale, edge, widths, 0.06, h.out(3.0, 0.0), LINEN)
-	# What is inside: ribs of bone across the dark.
+	# What is inside: ribs of bone across the hollow.
 	for j in 3:
-		var u := 2.35 + 0.6 * float(j)
-		k.sliver(h.at(u, -0.28, 0.04), h.at(u + 0.1, 0.3, 0.04), 0.1 - 0.015 * float(j), h.out(u, 0.0), BONE, tf.y * -0.12)
+		var u := 2.45 + 0.55 * float(j)
+		k.sliver(h.at(u, -0.3, 0.11), h.at(u + 0.1, 0.31, 0.11), 0.11 - 0.012 * float(j), h.out(u, 0.0), BONE, tf.y * -0.12)
 
 
 static func _legs(k: Knife, p: Dictionary, hip: Vector3) -> void:
@@ -288,8 +328,9 @@ static func _legs(k: Knife, p: Dictionary, hip: Vector3) -> void:
 			# The other foot planted before him, its knee up.
 			foot = Vector3(s * 0.95, 0.0, hip.z + 1.75)
 		if hang > 0.5:
-			foot = top + Vector3(s * 0.15, -3.3, 0.3 - 0.2 * s)
-			ahead = Vector3(0.0, -0.75, 0.66).normalized()
+			# Slack: straight down from the hip, a little apart, the toes dropped.
+			foot = top + Vector3(s * 0.22, -3.42, 0.12 - 0.22 * s)
+			ahead = Vector3(0.04 * s, -0.92, 0.38).normalized()
 		var knee := k.limb(k.dark, top, foot + Vector3(0.0, 0.26, 0.0), Vector2(1.8, 1.7), Vector3.BACK, [0.74, 0.66, 0.52, 0.5, 0.37], INK, 9)
 		_poleyn(k, knee, (Vector3.BACK + Vector3.UP * 0.3).normalized())
 		_sabaton(k, foot, ahead)
@@ -415,7 +456,8 @@ static func _gorget(k: Knife, p: Dictionary, pts: Array) -> void:
 		return
 	var tf := _torso(pts)
 	var chest: Vector3 = pts[2]
-	var knot := chest + tf.y * 0.12 + tf.x * 0.26 + tf.z * 1.1
+	# The knot hangs to his left, off the split down his plate.
+	var knot := chest + tf.y * 0.12 + tf.x * 0.96 + tf.z * 0.86
 	var back := top - d * 0.05 - f * 0.78
 	var left := top - d * 0.22 + x * 1.0 + f * 0.12
 	var right := top - d * 0.22 - x * 1.0 + f * 0.12
@@ -426,7 +468,7 @@ static func _gorget(k: Knife, p: Dictionary, pts: Array) -> void:
 	k.pale.tube(path, widths, LINEN, 6)
 	_coils(k, knot, tf.y, tf.x, tf.z)
 	# Its cut end down to his belt, frayed.
-	var tail := [knot - tf.y * 0.42, knot - tf.y * 0.95 + tf.z * 0.12 + tf.x * 0.06, knot - tf.y * 1.55 + tf.z * 0.18 + tf.x * 0.02, knot - tf.y * 2.1 + tf.z * 0.12 + tf.x * 0.12]
+	var tail := [knot - tf.y * 0.42, knot - tf.y * 0.95 - tf.z * 0.04 - tf.x * 0.1, knot - tf.y * 1.55 - tf.z * 0.12 - tf.x * 0.22, knot - tf.y * 2.1 - tf.z * 0.2 - tf.x * 0.28]
 	k.whip(k.pale, tail, 0.2, 0.14, LINEN, 6)
 	var end: Vector3 = tail[3]
 	var frays := [0.32, 0.42, 0.26]
@@ -442,7 +484,9 @@ static func _coils(k: Knife, knot: Vector3, up: Vector3, x: Vector3, f: Vector3)
 		var c := knot + up * (-0.27 + 0.22 * float(j))
 		k.sliver(c - x * 0.24 + f * 0.1, c + x * 0.2 + f * 0.2, 0.045, f, INK, Vector3.ZERO, k.pale)
 
-## The bucket helm, with no face; torn open in Ward III on the eye.
+## The bucket helm, with no face: what looks out of it is the eye, cut apart (gaze)
+## and set over it turned to the page. In Ward III its plate is torn open round the
+## eye, its lips curled out.
 static func _helm(k: Knife, p: Dictionary, hx: Transform3D) -> void:
 	var b := hx.basis
 	var c := hx.origin
@@ -451,19 +495,107 @@ static func _helm(k: Knife, p: Dictionary, hx: Transform3D) -> void:
 	# The light round its crown, long where it turns to the page.
 	k.gouge(h, Vector2(2.9, -1.5), Vector2(2.95, 0.6), 0.14, BONE, 0.0, 0.03)
 	if float(p.get("open", 0.0)) < 0.5:
-		# Where the face should be, a split down the plate off his middle, the light in its lip.
-		k.gouge(h, Vector2(2.8, 0.34), Vector2(1.75, 0.14), 0.13, BONE, 0.04)
-		k.gouge(h, Vector2(1.75, 0.14), Vector2(0.35, 0.3), 0.11, BONE, -0.05)
 		return
-	# Torn open: its lips curl out round a ragged hole, and the eye is in it.
+	# Torn open: its lips curl out round a ragged hole about the eye.
 	var face := c + b.z * 0.82 - b.y * 0.05
 	var shards := [0.22, 0.36, 0.16, 0.3, 0.2, 0.38, 0.14, 0.28, 0.24]
 	for i in 9:
 		var a := TAU * float(i) / 9.0 + 0.3
-		var r0 := 0.44 + 0.06 * sin(float(i) * 2.3)
-		var dir := b.x * cos(a) + b.y * sin(a) * 0.95
-		k.sliver(face + dir * r0, face + dir * (r0 + float(shards[i])) + b.z * 0.14, 0.08 + 0.03 * float(i % 3), b.z)
-	_eye(k, face - b.z * 0.25, b.z, b.y, 0.5, p.get("dead", false))
+		var r0 := 0.62 + 0.06 * sin(float(i) * 2.3)
+		var dir := b.x * cos(a) * 1.25 + b.y * sin(a) * 0.95
+		k.sliver(face + dir * r0, face + dir * (r0 + float(shards[i])) + b.z * 0.14, 0.09 + 0.03 * float(i % 3), b.z)
+
+
+## The eye in his helm, his sign (church/forsworn_sealed.gd sets it over the helm,
+## turned to the page whichever way he looks): the helm's sight torn wide and a great
+## eye filling it, bone, its heart ours. lid: Wards I and II, the brow of plate down
+## over it; open: Ward III, its heart cut apart (iris) so it can follow; dead: put
+## out, ash. In `xf`: across x, up y, out toward the page +z; a metre is his metre.
+const GAZE := {"lid": [0.8, 0.42, 0.3], "open": [0.82, 0.6, 0.48], "dead": [0.8, 0.22, 0.18]}
+## The outer corner raised.
+const GAZE_TILT := 0.07
+## Vast: set over the helm larger than the helm is cut, its torn lips past its sides.
+const GAZE_SIZE := 1.2
+
+
+static func _lid(x: float, half: float, high: float) -> float:
+	var t := clampf((x + half) / (2.0 * half), 0.0, 1.0)
+	return high * pow(sin(PI * t), 0.75)
+
+
+static func gaze(k: Knife, state: String, xf: Transform3D) -> void:
+	var g: Array = GAZE[state]
+	var hw: float = g[0]
+	var up: float = g[1]
+	var dn: float = g[2]
+	var n := 14
+	var white := []
+	var frame := []
+	var ragged := [0.2, 0.3, 0.17, 0.27, 0.34, 0.2, 0.29, 0.22, 0.36, 0.18, 0.28, 0.24, 0.33, 0.19, 0.26]
+	for i in n + 1:
+		var x := lerpf(-hw, hw, float(i) / float(n))
+		var y := _lid(x, hw, up) + GAZE_TILT * x / hw
+		white.append(Vector2(x, y))
+		frame.append(Vector2(x * (1.0 + float(ragged[i]) * 0.32), y + float(ragged[i]) * (0.6 + 0.4 * _lid(x, hw, 1.0))))
+	for i in range(n - 1, 0, -1):
+		var x := lerpf(-hw, hw, float(i) / float(n))
+		var y := -_lid(x, hw, dn) + GAZE_TILT * x / hw
+		white.append(Vector2(x, y))
+		frame.append(Vector2(x * (1.0 + float(ragged[n - i]) * 0.2), y - float(ragged[n - i]) * (0.5 + 0.5 * _lid(x, hw, 1.0))))
+	# The sight's lips, black and torn ragged round it: they run into the helm's black.
+	k.plate(k.marks, frame, Transform3D(xf.basis, xf * Vector3(0.0, 0.0, -0.05)), 0.02, INK, INK)
+	k.plate(k.pale, white, xf, 0.06, GREY if state == "dead" else BONE)
+	var front := Transform3D(xf.basis, xf * Vector3(0.0, 0.0, 0.04))
+	if state == "dead":
+		# Put out: three cuts across the ash.
+		for j in 3:
+			var x := -0.4 + 0.4 * float(j)
+			k.sliver(xf * Vector3(x - 0.13, 0.18, 0.05), xf * Vector3(x + 0.15, -0.15, 0.05), 0.06, xf.basis.z, INK, Vector3.ZERO, k.pale)
+		return
+	if state == "lid":
+		# Its heart under the brow, looking down at what is before him.
+		iris(k, Transform3D(xf.basis, xf * Vector3(0.0, 0.01, 0.0)), 0.86)
+		# The brow: the plate pressed down over the top of it, its lower edge torn.
+		var brow := []
+		for i in n + 1:
+			var x := lerpf(-hw, hw, float(i) / float(n))
+			brow.append(Vector2(x * 1.04, _lid(x, hw, up) + GAZE_TILT * x / hw + 0.06))
+		for i in range(n, -1, -1):
+			var x := lerpf(-hw, hw, float(i) / float(n)) * 0.98
+			var torn := 0.05 * float(i % 2) + (0.04 if i % 3 == 0 else 0.0)
+			var low := minf(0.25 - torn, _lid(x, hw, up) - 0.02)
+			brow.append(Vector2(x, low + GAZE_TILT * x / hw))
+		k.plate(k.marks, brow, Transform3D(xf.basis, xf * Vector3(0.0, 0.0, 0.085)), 0.01, INK, INK)
+		# The light along the brow's fold, from the upper left.
+		k.sliver(xf * Vector3(-0.68, 0.17, 0.1), xf * Vector3(-0.12, 0.43, 0.1), 0.085, xf.basis.z)
+		return
+	# Open: teeth of torn plate along both lips, the light on the upper's.
+	for t: Array in [[-0.55, 0.12], [-0.22, 0.16], [0.12, 0.11], [0.45, 0.15]]:
+		var x: float = t[0]
+		var y := _lid(x, hw, up) + GAZE_TILT * x / hw
+		k.plate(k.marks, [Vector2(x - 0.08, y + 0.06), Vector2(x + 0.07, y + 0.06), Vector2(x + 0.015, y - float(t[1]))], front, 0.01, INK, INK)
+	for t: Array in [[-0.36, 0.1], [0.02, 0.13], [0.38, 0.09]]:
+		var x: float = t[0]
+		var y := -_lid(x, hw, dn) + GAZE_TILT * x / hw
+		k.plate(k.marks, [Vector2(x - 0.07, y - 0.06), Vector2(x + 0.015, y + float(t[1])), Vector2(x + 0.075, y - 0.06)], front, 0.01, INK, INK)
+	k.sliver(xf * Vector3(-0.78, up * 0.55 + 0.12, 0.06), xf * Vector3(-0.1, up + 0.14, 0.06), 0.09, xf.basis.z)
+
+
+## The eye's heart: a disc of our red in a ring of black, its pupil a black slot, a
+## fleck of the light on it; `size` of the open eye's.
+static func iris(k: Knife, xf: Transform3D, size := 1.0) -> void:
+	var ring := []
+	var red := []
+	var pupil := []
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		ring.append(Vector2(cos(a), sin(a)) * 0.35 * size)
+		red.append(Vector2(cos(a), sin(a)) * 0.29 * size)
+		pupil.append(Vector2(cos(a) * 0.075, sin(a) * 0.17) * size)
+	k.plate(k.marks, ring, Transform3D(xf.basis, xf * Vector3(0.0, 0.0, 0.045)), 0.01, INK, INK)
+	k.plate(k.marks, red, Transform3D(xf.basis, xf * Vector3(0.0, 0.0, 0.055)), 0.01, RED, RED)
+	k.plate(k.marks, pupil, Transform3D(xf.basis, xf * Vector3(0.0, 0.0, 0.065)), 0.01, INK, INK)
+	k.marks.gem(xf * (Vector3(-0.12, 0.13, 0.075) * size), xf.basis.z, 0.05 * size, BONE)
 
 
 ## An eye: a ball of bone, its heart ours, a slit of black down it. Put out, ash.
@@ -491,15 +623,15 @@ static func _halo(k: Knife, rc: Vector3, cx: Vector3, cy: Vector3, face: Vector3
 		ring.append(rc + (cx * cos(a) + cy * sin(a)) * rr * (1.0 + 0.03 * sin(a * 3.0)))
 		widths.append(0.14)
 	k.dark.tube(ring, widths, INK, 6)
-	# The light along its top, on the side the light comes from.
+	# The light all along its outer edge, broken where the hooks stand on it.
 	var arc := []
-	for i in 5:
-		var a := 1.65 + 0.28 * float(i)
-		arc.append(rc + (cx * cos(a) + cy * sin(a)) * (rr + 0.04) + face * 0.1)
-	for i in 2:
+	for i in 13:
+		var a := 0.42 + (TAU - 1.2) * float(i) / 12.0
+		arc.append(rc + (cx * cos(a) + cy * sin(a)) * (rr + 0.06) + face * 0.1)
+	for i in 6:
 		var a0: Vector3 = arc[i * 2]
 		var a1: Vector3 = arc[i * 2 + 2]
-		k.sliver(a0, a1, 0.08, face, BONE, (a0 + a1 - rc * 2.0).normalized() * 0.06)
+		k.sliver(a0, a1, 0.1 if i % 2 == 0 else 0.085, face, BONE, (a0 + a1 - rc * 2.0).normalized() * 0.07)
 	for row: Array in HOOKS:
 		var a: float = row[0]
 		var long: float = row[1]
@@ -508,12 +640,19 @@ static func _halo(k: Knife, rc: Vector3, cx: Vector3, cy: Vector3, face: Vector3
 		var at := rc + o * rr
 		k.dark.gem(at, face, 0.2, INK)
 		if long < 0.7:
-			# One snapped at the shank.
+			# One snapped at the shank, its break pale.
 			k.dark.tube([at, at + o * long + t * 0.05], [0.19, 0.12], INK, 6)
+			k.marks.gem(at + o * long + t * 0.05 + face * 0.08, face, 0.11, BONE)
 			continue
-		k.dark.tube([at - o * 0.08, at + o * long * 0.55, at + o * long * 0.95 + t * long * 0.1, at + o * long * 0.98 + t * long * 0.42, at + o * long * 0.74 + t * long * 0.56, at + o * long * 0.6 + t * long * 0.46], [0.19, 0.16, 0.14, 0.11, 0.07, 0.02], INK, 6)
-		if long > 1.3:
-			k.sliver(at + o * 0.15 + t * 0.12, at + o * long * 0.85 + t * 0.1, 0.07, face)
+		var hook := [at - o * 0.08, at + o * long * 0.55, at + o * long * 0.95 + t * long * 0.1, at + o * long * 0.98 + t * long * 0.42, at + o * long * 0.74 + t * long * 0.56, at + o * long * 0.6 + t * long * 0.46]
+		k.dark.tube(hook, [0.19, 0.16, 0.14, 0.11, 0.07, 0.02], INK, 6)
+		# The light down its shank and round the outside of its crook to the point.
+		var p1: Vector3 = hook[1]
+		var p2: Vector3 = hook[2]
+		var p3: Vector3 = hook[3]
+		var p4: Vector3 = hook[4]
+		k.sliver(at + o * 0.15 - t * 0.12 + face * 0.1, p2 - t * 0.1 + face * 0.1, 0.1, face)
+		k.sliver(p2 + o * 0.08 + face * 0.1, p4 + o * 0.06 + face * 0.08, 0.085, face, BONE, (p3 - p1.lerp(p4, 0.5)).normalized() * 0.08)
 	if worn:
 		# It stands on a post from his back.
 		k.dark.tube([rc - cy * rr * 0.92, neck - face * 0.55], [0.15, 0.2], INK, 6)
@@ -584,6 +723,10 @@ static func kit(k: Knife, what: String) -> void:
 		claw(k, Vector3.ZERO)
 	elif what == "eye":
 		eye(k, Vector3.ZERO)
+	elif what.begins_with("gaze_"):
+		gaze(k, what.trim_prefix("gaze_"), Transform3D.IDENTITY)
+	elif what == "iris":
+		iris(k, Transform3D.IDENTITY)
 	else:
 		flame(k, int(what.trim_prefix("flame")), Transform3D.IDENTITY)
 
@@ -602,9 +745,10 @@ static func sword(k: Knife, xf: Transform3D) -> void:
 		var side := Transform3D(xf.basis, xf * Vector3(0.0, 0.0, z))
 		# The fuller, fat below the guard and gone two-thirds down.
 		k.plate(k.marks, [Vector2(-0.085, -0.82), Vector2(0.085, -0.82), Vector2(0.075, -3.4), Vector2(0.0, -5.0), Vector2(-0.065, -3.4)], side, 0.01, BONE, BONE)
-		# The edges, the enemy's ink, broken where it is chipped.
-		k.plate(k.marks, [Vector2(0.21, -0.75), Vector2(0.3, -0.75), Vector2(0.29, -2.0), Vector2(0.2, -2.02)], side, 0.01, TRIM, TRIM)
-		k.plate(k.marks, [Vector2(0.18, -2.62), Vector2(0.27, -2.55), Vector2(0.25, -4.6), Vector2(0.17, -6.05), Vector2(0.0, -SWORD_LONG + 0.05), Vector2(0.11, -5.95), Vector2(0.16, -4.55)], side, 0.01, TRIM, TRIM)
+		# His edge: bone, whetted bright its whole length, notched where it bit.
+		k.plate(k.marks, [Vector2(0.16, -0.75), Vector2(0.3, -0.75), Vector2(0.29, -2.0), Vector2(0.15, -2.02)], side, 0.01, BONE, BONE)
+		k.plate(k.marks, [Vector2(0.13, -2.62), Vector2(0.27, -2.55), Vector2(0.25, -4.6), Vector2(0.17, -6.05), Vector2(0.0, -SWORD_LONG + 0.05), Vector2(0.07, -5.95), Vector2(0.11, -4.55)], side, 0.01, BONE, BONE)
+		# The other, the enemy's ink, broken where it is chipped.
 		k.plate(k.marks, [Vector2(-0.28, -0.75), Vector2(-0.2, -0.75), Vector2(-0.19, -4.45), Vector2(-0.27, -4.4)], side, 0.01, TRIM, TRIM)
 		k.plate(k.marks, [Vector2(-0.21, -4.98), Vector2(-0.15, -5.0), Vector2(-0.1, -6.0), Vector2(0.0, -SWORD_LONG + 0.05), Vector2(-0.16, -6.08)], side, 0.01, TRIM, TRIM)
 
@@ -782,11 +926,11 @@ static func signet(k: Knife) -> void:
 	k.marks.gem(Vector3(0.095, 0.51, 0.105), Vector3.BACK, 0.045, INK)
 
 
-## A rope from 0 to (0, 1, 0), stretched to its length: linen, its lay in black.
+## A rope from 0 to (0, 1, 0), stretched to its length: heavy linen, its lay in black.
 static func rope(k: Knife) -> void:
-	k.pale.tube([Vector3.ZERO, Vector3(0.0, 1.0, 0.0)], [0.075, 0.075], LINEN, 5)
-	for t: float in [0.13, 0.29, 0.52, 0.71, 0.88]:
-		k.pale.tube([Vector3(0.0, t, 0.0), Vector3(0.0, t + 0.006, 0.0)], [0.08, 0.08], INK, 5)
+	k.pale.tube([Vector3.ZERO, Vector3(0.0, 1.0, 0.0)], [0.12, 0.12], LINEN, 6)
+	for t: float in [0.08, 0.19, 0.3, 0.41, 0.52, 0.63, 0.74, 0.85, 0.94]:
+		k.pale.tube([Vector3(0.0, t, 0.0), Vector3(0.0, t + 0.007, 0.0)], [0.128, 0.128], INK, 6)
 
 
 ## A noose let down from the bough: its loop round (1 across, stretched to its size)
@@ -879,6 +1023,10 @@ static func eye(k: Knife, at: Vector3) -> void:
 	k.dark.tube([c - Vector3(0.0, 0.3, 0.45), at + Vector3(0.25, 0.45, -1.4), at + Vector3(-0.1, 0.65, -2.3)], [0.5, 0.38, 0.32], INK, 8)
 	k.sliver(at + Vector3(-0.2, 0.75, -0.6), at + Vector3(0.0, 1.0, -2.0), 0.08, Vector3(-0.3, 1.0, 0.0).normalized())
 	_eye(k, c, Vector3(0.0, 0.85, 0.53).normalized(), Vector3(0.0, -0.53, 0.85).normalized(), 0.8, false)
+	# Its heart turned up to the page, the helm's own (iris).
+	var up := Vector3(0.0, 0.85, 0.53).normalized()
+	var across := Vector3(0.0, -0.53, 0.85).normalized()
+	iris(k, Transform3D(Basis(across.cross(up), across, up), c + up * 0.74), 1.15)
 
 
 ## A tongue of his fire: the enemy's ink, a bone heart, a black line round it.
@@ -951,6 +1099,14 @@ static func cut(name: String, _quarter := 0) -> Knife:
 			flame(k, i, Transform3D(Basis.IDENTITY, Vector3(-2.0 + 2.0 * float(i), 0.0, 0.0)))
 		return k
 	_body(k, p)
+	if name != "bow":
+		# The eye as the fight sets it over his helm, seen from straight before him.
+		var hx := helm_of(p, spine_of(p))
+		var state := "dead" if p.get("dead", false) else ("open" if float(p.get("open", 0.0)) > 0.5 else "lid")
+		var gx := Transform3D(Basis(Vector3.RIGHT, -0.66) * Basis(Vector3.RIGHT * GAZE_SIZE, Vector3.UP * GAZE_SIZE, Vector3.BACK * GAZE_SIZE), hx.origin - hx.basis.y * 0.1 + hx.basis.z * 0.4 + EYE)
+		gaze(k, state, gx)
+		if state == "open":
+			iris(k, Transform3D(gx.basis, gx * Vector3(0.0, -0.08, 0.06)))
 	var hand_at: Vector3 = p.get("right", Vector3(-2.0, 2.5, 0.3))
 	var flat := Vector3(hand_at.x, 0.0, hand_at.z)
 	var tip := flat + Vector3(-3.0, 0.1, -4.6)

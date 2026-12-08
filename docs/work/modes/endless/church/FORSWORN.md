@@ -13,7 +13,7 @@ The Hanged King's champion, who took the Church's oath and stood by while the da
 - **One sentence, with a verb:** a knight bowed under his own greatsword, dragging it behind him through the furrows, his plate split down the front where something too big for it pushes out.
 - **Silhouette at 40 px:** a tall wedge of plate with shoulders much broader than the hips, a hunched back, a ring of hooks standing round a helm that has no face, and a blade nearly as long as he is trailing from one hand along the ground. Nothing else in the game has the dragged blade or the hook halo. He shares nothing with the Archangel (wings, wheel of eyes) or the Cherub (four faces, four wings).
 - **Masses:** 70 % black plate (the mass), the split down the breastplate and the helm (the counter-mass: the dark inside, cut with a few bone ribs of whatever is in there), one spark: the eye, bone with a red heart, and the enemy ink only on the sword's edge and the three oath seals.
-- **The helm:** a great bucket helm with no slit; where the face should be the plate is torn open round a vast eye that looks out of the dark. Shut until Ward III (a crack of bone across it), open in Ward III.
+- **The helm:** a great bucket helm with no slit; where the face should be the plate is torn open round a vast eye that looks out of the dark. Lidded until Ward III, open in Ward III (section 9: the eye is seen from the first frame).
 - **The halo of hooks:** seven to nine black iron meat-hooks of three sizes on a broken ring behind the helm, uneven, one missing.
 - **The greatsword:** a long black blade with a bone fuller cut down it and its edge in the enemy ink; its point drags a furrow. In the cut it is the line of action.
 - **What is inside:** never seen whole. Through the split plate, black limbs of several joints with hooked ends; in Ward III they come out and reach across the arena (three, then four, then five), each a long tapering black limb with a bone cut along its top and a hook at its end. The eye looks down from among them.
@@ -27,7 +27,7 @@ The Hanged King's champion, who took the Church's oath and stood by while the da
 
 ### The arena
 
-- He climbs out of the roots (2.8 s). His halo throws its hooks out round the tree, one after another from where he faces: 40 iron hooks driven into the ground at 21.45 m, in the enemy ink, linked by a sagging chain. That is the seal: the base's ring holds the Lead Rat in and the Crowd out, stops the Countryside's clock and the Vigilance director, and frames the whole ring. Rats that spill onto the hooks' band are torn, one whole wound per 1.0 s of dwell (not during a lull).
+- He climbs out of the roots (2.8 s). His halo throws its hooks out round the tree, one after another from where he faces: 40 iron hooks driven into the ground at 21.45 m, in the enemy ink, linked by a sagging chain. That is the seal: the base's ring holds the Lead Rat in and the Crowd out, stops the Countryside's clock and the Vigilance director, and holds the view. Since the art pass the view is nearer than the whole ring: it holds the Lead Rat's swarm and the whole of him (section 9). Rats that spill onto the hooks' band are torn, one whole wound per 1.0 s of dwell (not during a lull).
 - The ring is centred on the trunk (not drawn toward the Lead Rat as a Square's is). The trunk is solid.
 - The Church's hours wait while he is fought: no end boss is announced until he falls.
 
@@ -103,16 +103,16 @@ Commits on `forsworn`: 0814d1ea and c1eda248 (the behaviour), d24d8edb (horde me
 
 All of it was cut by Opus with the Exterminators' knife and inked as the street's engines are. Nothing was drawn as a sprite or a flat board.
 
-- **The Forsworn** (`bosses/forsworn_meshes.gd`, about 1,700 to 2,100 blocks a pose, 5 to 6 thousand triangles with the sword): poses stand0/1, walk0/1, climb, heave, drag, cut, plant, kneel, hang0/1, split, gaze, reach, bow, spent0/1 and fall0 to fall3. His plate is one black mass with its light cut along the tops of the pauldrons' lames. His helm is shut by a broken crack of bone until Ward III, then torn open round the eye (bone, red heart). His halo is a broken ring of iron hooks of three sizes, one missing. The greatsword is black iron with a bone fuller and the enemy's ink on its edge only. In Ward III the limbs from inside reach across the arena, each with a bone cut along its top and a hook at its end. The crows ride him while he hangs.
-- **Turned to the page.** Facing away he shows no more than a three-quarter turn (`forsworn_sealed.gd _shown_yaw`, `SHOWN_FAR` 1.35 rad), so the hook crown and the dragged blade never go edge-on. While he aims (plant, kneel, cut, heave, gaze, reach, bow) he shows his true facing.
-- **Nearer than the tree.** He and his held kit print 5 m nearer the eye than the tree (`forsworn_cast.gd NEARER`). The great bough is 14.5 m up, nearer the camera than his head, and his black would otherwise sink into it.
+- **The Forsworn** (`bosses/forsworn_meshes.gd`, about 1,700 to 2,100 blocks a pose, 5 to 6 thousand triangles with the sword): poses stand0/1, walk0/1, climb, heave, drag, cut, plant, kneel, hang0/1, split, gaze, reach, bow, spent0/1 and fall0 to fall3. His plate is one black mass with its light cut along the tops of the pauldrons' lames, split down the front by a broad bone rift (section 9). The eye fills the split helm from the first frame: lidded in Wards I and II, open and tracking in Ward III (section 9). His halo is a broken ring of iron hooks of three sizes, one missing. The greatsword is black iron with a bone fuller and the enemy's ink on its edge only. In Ward III the limbs from inside reach across the arena, each with a bone cut along its top and a hook at its end. The crows ride him while he hangs.
+- **Turned to the page.** Facing away he is drawn turned no more than 1.0 rad from the page (`forsworn_sealed.gd _shown_yaw`, `SHOWN_FAR`; 1.35 before the art pass), so the eye, the hook crown and the dragged blade never go edge-on. While he aims (plant, kneel, cut, heave, gaze, reach, bow) he shows his true facing.
+- **Nearer than the tree.** He and his held kit print 5 m nearer the eye than the tree (`forsworn_cast.gd NEARER`), the eye 6.5 m and its iris 7 m (`GAZE_NEARER`, `IRIS_NEARER`). The great bough is 14.5 m up, nearer the camera than his head, and his black would otherwise sink into it.
 - **The Hanged King's tree** (`forsworn_meshes.gd tree`, about 1,200 blocks): a fluted dead trunk split at its head, the great bough he hangs from, a reaching limb, a back limb, a broken stub, five roots sunk in the furrows, the King's rope wound three times round the trunk and over the bough with its end frayed. An iron crown lay in the grass under it; it was taken out because at the arena's camera it printed as a small ring, the signet's own shape.
 - **The King's signet** (`forsworn_meshes.gd signet`, 127 blocks): a black band, an octagonal bezel, a bone face with the gallows cut in it. It lies tilted up to the page so the eye sees through its band, rolled in its own plane so the seal stands up to one side (`signet.gd TILT`, `ROLL`). With the seal square on top it read as a padlock; stood on its band it printed as a black puck, the camera looking down through it.
 - **HUD stamps** (`ui/woodcut.gd`, made by `forsworn/stamps.py`): `forsworn` (the helm, the shoulders, the ring of hooks with the enemy's ink on their barbs), `hanged_tree`, `signet` (a low ring with its seal standing off the middle; an upright pair of loops read as an 8 at the HUD's size).
 - **His plate** (`plate_art.gd _forsworn`): seen from below by three pilgrims, the bough and the rope, the broken ring of hooks, one black body under one bone line, the eye through the split helm, the tabard with the gallows, the sword coming down at us in black iron with the enemy's ink only on its edge.
 - **The Champion's Sword emblem** (`picker/src/things.py greatsword`): the greatsword with chips in its edge, the noose knotted on its grip, blood at its point.
 
-Sheets in `forsworn/`: `silhouettes.png` (row 1, the knife's blocks all in ink at the gameplay camera's tilt, the Forsworn's poses face-on and turned, the Cherub's; row 2, film frames made flat black: the Archangel, the Cherub, the Forsworn hoisted by the tree and reaching), `light_masses.png`, `stamps_sheet.png`, `emblem_sheet.png`, and the tools that made them.
+Sheets in `forsworn/`: `silhouettes.png` and `light_masses.png` (redone in the art pass, section 9), `before_after_arena.jpg`, `before_after_34_55.jpg`, `stamps_sheet.png`, `emblem_sheet.png`, and the tools that made them (`masses.py`, `ba.py`, `fpv.py`, `contact.py`, `stamps.py`).
 
 ## 4. Where the tuning ended
 
@@ -189,19 +189,58 @@ This was read from the diff against horde, not measured with a layout dump. The 
 
 Frames: the plate and the seal, Ward I (idle, the drag, the cut and the plant with their warnings, a seal low, a seal out, exhausted), the first lull, Ward II (the hoist, idle, the nooses, the crows, a rope out, exhausted), the second lull, Ward III (the split, the gaze, the reach and the haul, the eye low), and the fall at 0.50, 1.45 and 2.70 s with the Champion's Sword given.
 
-`films/forsworn/stage/` holds him beside the Cherub and a great rat at 13, 34, 55 and 70 m, the signet lying in the street, his plate and the Church's HUD stamps: `--endless-probe --seed=43 --area=countryside --signet --signet-drop --church-stage=plates+forsworn --limit=200`.
+`films/forsworn/stage/` holds him beside the Cherub and a great rat at 13, 34, 55 and 70 m, the signet lying in the street, his plate and the Church's HUD stamps: `--endless-probe --seed=43 --area=countryside --signet --signet-drop --church-stage=plates+forsworn --limit=200`. Since the art pass the frames are the art pass's (the stage alone, `--church-stage=forsworn`); the plates are as before.
 
 ## 8. What reads weakest, what wants playtest, what is still to be drawn
 
-**Weakest, worst first:**
+**Weakest, worst first** (after the art pass, section 9, which answers the hanging and the likeness to the Cherub at 55 m that led this list before):
 
-1. **Hanging does not read as hanging.** From the gameplay camera his 3.5 m off the ground shows only as a gap to his shadow. The rope to his neck is short on the page, so in Ward II he looks as if he stands beside the trunk. Wanted: his feet visibly clear of the ground, a longer, heavier rope from the bough to his neck, perhaps his legs hanging slack.
-2. **At 55 m the hook crown and the Cherub's wings are both spiky.** The two bosses part there by the dragged blade and his square shoulders. They are never on the same page, but the hooks could stand further apart and fewer.
-3. **The tree's split head echoes his hooks** in silhouette. When he stands at the trunk the two blacks are parted only by his bone line.
+1. **He fights in front of the tree.** The tree is drawn larger and taller so that he can hang from it, and in Wards I and III his home is beside the trunk, so his black stands on its black. His printed bone line and the pale eye part them; the trunk and its reaching limb still crowd his ring of hooks.
+2. **The Colony's swarm is drawn over him** where it stands under him on the page. In Ward II, when the Lead Rat stands under the hang, the swarm covers his chest.
+3. **The rift is a pale seam in Wards I and II, not a gaping wound.** From the arena's camera he leans to the page and the eye sits over his breastplate, so the rift shows as a pale column under the eye, with the tabard's strips beside it. It opens into a broad pale wound with ribs only in Ward III.
 4. **His plate** is the Church's outline style (as the Cherub's is), and its pilgrims' heads are rimmed like stickers.
 5. **The cut seen from the front** folds him into a ball with the blade behind him (row 1 of `silhouettes.png`, cut). It is shown for 0.25 s.
 6. **The signet in the street** is about 1.1 m across. It reads as a ring with its seal at 13, 34 and 55 m (`films/forsworn/stage`). Beside the swarm it is small, and it does not shine: a player finds it by walking over it.
 
 **Wants playtest:** whether a thin Colony dying in Ward I (44 to 70 s, two cuts) is a fair answer to an optional boss or a wall; whether a good Colony's 24 to 34 rats left (2 on one seed) feels earned; whether 3.5 % a named Elite makes the signet too rare or too common (section 5); whether players find the tree without being told; whether the eye's 13 lowerings on seed 89 are a grind.
 
-**Still to be drawn:** the Telling's beat for his first fall (the champion standing by while the land burns), held with the story panels. Polish: the hanging (above), a broader blade tip for the drag's furrow, and a pose for the crows coming down on him in the fall.
+**Still to be drawn:** the Telling's beat for his first fall (the champion standing by while the land burns), held with the story panels. Polish: a broader blade tip for the drag's furrow, and a pose for the crows coming down on him in the fall.
+
+## 9. The art pass: the eye, the rift, his pale, his size, the hanging
+
+The director's review rejected the first cut as the Harbour's Exterminators were rejected: at the arena's camera he was a black hulk with a halo of hooks. The vast eye and the split plate could not be seen at all, the pale on the light-mass sheet printed near-black in the game, and beside the Cherub he was the same size and the same black. This pass answers it, in the review's order. Gameplay, tuning and checks are unchanged: every change below is in the drawing or the camera.
+
+**1. The eye is his sign** (`forsworn_meshes.gd gaze`, `iris`, `gaze_xf`; `forsworn_sealed.gd _draw_gaze`). A great pale almond with a red heart fills the split in his helm from the first frame, cut as its own kit so it is the same size in every pose: a ragged black frame in the marks block, the white almond in the pale block (bone), the iris an ink ring round red with an ink slit and a bone fleck. In Wards I and II it is lidded by a torn black brow, and the iris shows under it. In Ward III it opens, with teeth of plate round it, and its heart turns toward the Lead Rat (or down the lane the gaze burns). Put out, it is grey with three cuts. It prints 6.5 m nearer the eye than him and its heart 7 m nearer, so it is never sunk in his own black. Red is the eye's alone.
+
+**2. The split plate** (`forsworn_meshes.gd _rift`, `_split`). A broad bone rift runs down his breastplate from under the gorget to the hip, fattest a third of the way down: 0.42 m either side shut, 0.62 m open. Shut, it is crossed by three ink gaps between pale ribs; open (Ward III), its middle is black and the bone ribs of `_split` stand in it. A narrower rift runs down his back. The old thin crack lines are gone. The tabard's strips were narrowed, and the seals and the gorget's knot moved out, so they do not cover it.
+
+**3. His pale prints pale** (`church/cast.gd cut(... printed)`, `_print`; `cherub_cast.gd Cut.printed`; `forsworn_cast.gd`). The Church's cast now prints a figure a second time over the finished page, as the foundry prints the Exterminators (`foundry.gd _print`, the same PRINT and PRINT_EDGE passes at render priority 5, from 22 m up). Only the Forsworn's cuts are printed (`printed = true`); every other Church figure's cut is as it was. So his bone is bone on the Countryside's streets and in the arena, and his printed bone line fattens with distance a third as much as an unprinted one does (`zoom`), or it printed like a sticker. The ring of hooks has bone slivers along its outer edge and down each long hook's shank, the snapped hook a bone gem at its break, and the greatsword's right edge is bone, with the enemy's ink on the left only.
+
+**4. Scale.** He is drawn 1.45 times as large as he is cut (`forsworn_sealed.gd BIG`; the bar's anchor and the sword with him), about 13 m with his hooks. His ring is framed nearer than the other seals frame theirs (`_view_at`, `_view_height` over `sealed_fight.gd _frame_ring`): the view holds the Lead Rat's swarm (5 m round the Lead Rat) and the whole of him to the tips of his hooks (`VIEW_TALL` 10.8 m x BIG on the page), and in Ward II the bough he hangs from, under the top 15 % of the page the boss's bar covers (`VIEW_BAR`). It is never nearer than 0.65 of the ring's own framing, and never wider than all of it. Measured from the films at 3440x1440: before, he stood about 22 % of the view's height at a 44 m page; now 44 % standing in Ward I, 53 % hanging in Ward II and 46 % split in Ward III, at a page of about 29 m. The Archangel stands about 58 % of its own view, wings and all (`films/road_end/archangel_lands_in_countryside.jpg`), and the Cherub about 36 % of its own (`films/cherub_end/cherub_end-w1-idle.jpg`). The trade: the whole ring is no longer always on the page; its hooks show at the page's edges.
+
+**5. Hanging** (`hanged_tree.gd drawn`, `bough_over(out)`; `forsworn_sealed.gd _body_xf`, `_hung_out`, `_draw_sword`, `_draw_ropes`). The tree is drawn leaned to the page as the figures are, 1.35 times as wide and 1.65 times as tall as it is cut (its trunk's foot and its solid ring are where they were), so its great bough stands clear over his ring of hooks. Hoisted, he is drawn up the way he leans and 1.6 m further out along the bough than he hangs (`HANG_DRAWN`; only the drawing moves, and nothing bites him in Ward II), so his black clears the trunk's. His rope from the knot at his neck to the bough is drawn 1.75 times as thick as the stakes' ropes; his legs hang slack. His greatsword falls from his hand as he is hoisted and lies in the street under his feet, so the page sees the gap between them (held down his side, it stood him on its point).
+
+**6. Apart from the Cherub.** At 34 and 55 m (`films/forsworn/stage`, `before_after_34_55.jpg`) the eye is the first thing seen on each of the three Forsworn, and the pale column of rift and tabard and the bone-edged hooks part him from the Cherub's dark wings with their pale tips; in flat black (`silhouettes.png`, row 1) his square shoulders, hook crown and long blade part from the Cherub's horns and wings. `light_masses.png` shows the same frames in three tones (black, grey, paper, with the eye's red kept): his eye and his rift print paper.
+
+**Turned less.** Facing away he is drawn turned no more than 1.0 rad from the page (`SHOWN_FAR`, was 1.35), so the eye is never edge-on.
+
+**Sheets.** `forsworn/before_after_arena.jpg` (Wards I, II and III at the arena's camera, the middle two thirds of the whole page, before and after), `forsworn/before_after_34_55.jpg` (the stage at 34 and 55 m, the same crop before and after), `silhouettes.png` and `light_masses.png` (row 1, the knife's blocks at the gameplay camera's tilt, the Forsworn at 1.45 and the Cherub at 1.35, in flat black and in light masses; row 2, whole fight-camera frames at one height: the Archangel, the Cherub, the Forsworn in each Ward, and the 55 m stage with the Cherub beside him). `films/forsworn/` and its `sheet.jpg` are the new film; `films/forsworn/stage/` the new stage.
+
+**Checks.** Horde (e1963d5d) was already merged into `forsworn`; nothing newer is on horde.
+
+| Check | Result |
+|---|---|
+| `--endless-check --areas-check --area=countryside`, seeds 43 and 57 | 46 checks, 0 failed, on each (`check_forsworn` and the Countryside's streets). |
+| quick suite (`run_checks`), `-Check import` | PASS, PASS. |
+| the rendered film, four times during the pass (seed 57, 250 rats, the bot) | PASS, no script error; won each time, the last at 212.9 s with 13 left and no Lead hit. |
+| the stage | PASS, no script error. |
+
+**The bot at seed 57** (`forsworn/fsw_bot.ps1`), run twice on this pass and once on the commit before it (498cee37, the pass's edits stashed):
+
+| Build | 250 rats | 60 rats |
+|---|---|---|
+| the art pass, run 1 | won, 231.8 s; 14 left; 4 Lead hits | lost in Ward I at 44.5 s (a cross and a cut) |
+| the art pass, run 2 | won, 219.4 s; 11 left; 3 hits | lost in Ward I at 44.5 s (a cross and a cut) |
+| 498cee37, before the pass, today | won, 231.4 s; 5 left; 3 hits | lost in Ward I at 44.5 s (a cross and a cut) |
+
+The pass moves nothing in the fight: the build before it gives the same, and 60 rats die the same death at the same second on both. The bot's 250-rat runs vary from run to run (5 to 14 left here). Section 4's seed-57 row (198.7 s with 34 left; 60 rats dead at 70 s) no longer comes out on either build. Whatever moved it came in before this pass, and it was not looked for. So the shape holds (a good Colony wins, a thin one dies in Ward I), but a good Colony's margin at seed 57 is now 5 to 14 rats, not 34.

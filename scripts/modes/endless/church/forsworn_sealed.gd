@@ -32,7 +32,7 @@ const HangedTree := preload("res://scripts/modes/endless/church/hanged_tree.gd")
 
 # ------------------------------------------------------------------ tuning
 ## He, his seal and his tasks.
-const BIG := 1.0                  # the stand-ins are cut at his full size (about 9 m)
+const BIG := 1.45                 # drawn half as large again as he is cut (about 13 m): he towers on his ring's page
 const ENTER_TIME := 2.8
 const ENTER_SINK := 7.0           # he climbs out of the roots from this far down
 const DYING := 6.0
@@ -257,10 +257,12 @@ func _hang_at() -> Vector3:
 	return _free(square + HangedTree.BOUGH * HangedTree.BOUGH_OUT)
 
 
+## Over where he is drawn hanging (HANG_DRAWN), not over where he hangs.
 func _bough_at() -> Vector3:
+	var out := HangedTree.BOUGH_OUT + HANG_DRAWN
 	if tree != null and is_instance_valid(tree):
-		return tree.call("bough_at")
-	return square + HangedTree.BOUGH * HangedTree.BOUGH_OUT + Vector3.UP * HangedTree.BOUGH_Y
+		return tree.call("bough_at", out)
+	return square + HangedTree.bough_over(out)
 
 
 func _home() -> Vector3:
@@ -1608,11 +1610,68 @@ func film_key() -> Array:
 	return ["w%d-idle" % ward, 1.2]
 
 
+# ------------------------------------------------------------------ framed
+## His ring is framed nearer than the other seals frame theirs (sealed_fight.gd
+## VIEW_ROOM), so that he towers on the page: the view holds the Lead Rat's swarm and
+## the whole of him (helm, ring of hooks, what hangs from the bough) and as much of
+## the ring round them as that leaves; never nearer than VIEW_NEAR of the ring's own
+## framing, never wider than all of it.
+const VIEW_NEAR := 0.65
+const VIEW_SWARM := 5.0           # page metres kept round the Lead Rat for the swarm
+const VIEW_EDGE := 1.5            # and round the both of them
+## His height on the page over his feet as he is drawn, to the tips of his hooks (as
+## measured in the film: his ring of hooks stands high over his helm), and his reach
+## to either side, sword and all.
+const VIEW_TALL := 10.8 * BIG
+const VIEW_WIDE := 5.0 * BIG
+## The top of the page the boss's bar and its task's line cover: he is framed under it.
+const VIEW_BAR := 0.15
+var _view_h := 0.0
+
+
+func _view_at(pitch: float) -> Vector3:
+	var s := sin(pitch)
+	var room := get_viewport().get_visible_rect().size
+	var aspect := room.x / maxf(1.0, room.y)
+	var ring_h := 2.0 * ring_r * VIEW_ROOM * s
+	# Each on the page: across it, and down it (a metre of street south is s of it).
+	var l := _flat(lead.global_position) if lead != null and is_instance_valid(lead) else ring_at
+	var b := _flat(position + _hung_out())
+	var head := b.z * s - VIEW_TALL - maxf(0.0, lift) * LEAN_UP.dot(PAGE_UP)
+	if ward == 2 and lift > 0.0:
+		# The bough he hangs from, and a little over it.
+		var bough := _bough_at()
+		head = minf(head, bough.z * s - bough.y * cos(pitch) - 1.0)
+	var lo :=Vector2(minf(l.x - VIEW_SWARM, b.x - VIEW_WIDE), minf(l.z * s - VIEW_SWARM, head)) - Vector2.ONE * VIEW_EDGE
+	var hi := Vector2(maxf(l.x + VIEW_SWARM, b.x + VIEW_WIDE), maxf(l.z * s + VIEW_SWARM, b.z * s + 1.5)) + Vector2.ONE * VIEW_EDGE
+	_view_h = clampf(maxf((hi.y - lo.y) / (1.0 - VIEW_BAR), (hi.x - lo.x) / aspect), ring_h * VIEW_NEAR, ring_h)
+	lo.y -= _view_h * VIEW_BAR
+	# Its middle as near the ring's as keeps the both of them on the page.
+	var half := Vector2(_view_h * aspect, _view_h) * 0.5
+	var mid := Vector2(ring_at.x, ring_at.z * s)
+	var at := (lo + hi) * 0.5
+	for i in 2:
+		if hi[i] - half[i] <= lo[i] + half[i]:
+			at[i] = clampf(mid[i], hi[i] - half[i], lo[i] + half[i])
+	return Vector3(at.x, 0.0, at.y / s)
+
+
+func _view_height(_pitch: float) -> float:
+	return _view_h
+
+
 # ------------------------------------------------------------------ drawn
 ## Poses that face what they strike; the rest turn no further from the page than his
 ## shoulder (SHOWN_FAR), so his hook crown and the dragged blade never go edge-on.
 const SHOWN_AIMED := {"plant": true, "kneel": true, "cut": true, "heave": true, "gaze": true, "reach": true, "bow": true}
-const SHOWN_FAR := 1.35
+const SHOWN_FAR := 1.0
+## Hoisted, he is drawn up the way he leans (encounter.gd stand), as the tree is
+## (hanged_tree.gd), so his feet hang clear of the street under the bough.
+const LEAN_UP := Vector3(0.0, 0.9131, -0.4078)
+## The page's up, for the eye's heart to look along.
+const PAGE_UP := Vector3(0.0, 0.4695, -0.8829)
+## How far the eye's heart goes from its middle, as cut (forsworn_meshes.gd GAZE open).
+const IRIS_ROOM := Vector2(0.3, 0.09)
 
 
 func _shown_yaw(pose: String) -> float:
@@ -1627,7 +1686,20 @@ func _shown_yaw(pose: String) -> float:
 
 
 func _body_xf(pose := "stand0") -> Transform3D:
-	return stand(position + Vector3.UP * lift, _shown_yaw(pose), BIG)
+	var up := LEAN_UP * lift if lift > 0.0 else Vector3.UP * lift * BIG
+	return stand(position + up + _hung_out(), _shown_yaw(pose), BIG)
+
+
+## Hoisted, he is drawn HANG_DRAWN further out along the bough than he hangs, so
+## that as large as he is drawn his black clears the trunk's. Only the drawing moves:
+## nothing is aimed from it, and in Ward II nothing bites him.
+const HANG_DRAWN := 1.6
+
+
+func _hung_out() -> Vector3:
+	if ward != 2 or lift <= 0.0:
+		return Vector3.ZERO
+	return HangedTree.BOUGH * HANG_DRAWN * clampf(lift, 0.0, 1.0)
 
 
 func _pose() -> String:
@@ -1707,11 +1779,42 @@ func _draw_boss() -> void:
 	if _hit > 0.0 and not UiKit.reduce_motion() and not over:
 		body.origin += Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0.0, 0.0)
 	cast.place("forsworn_" + pose, body, flash)
+	_draw_gaze(pose, body, flash)
 	_draw_seals(pose, body, now)
 	_draw_sword(pose, body)
 	_draw_ropes(pose, body)
 	if task == eye and state == LOWERED:
-		cast.place("forsworn_eye", Transform3D(Basis(Vector3.UP, heart.yaw), _flat(eye.global_position)), eye.infection.flashing(now))
+		cast.place("forsworn_eye", Transform3D(Basis(Vector3.UP, heart.yaw) * Basis.from_scale(Vector3.ONE * BIG), _flat(eye.global_position)), eye.infection.flashing(now))
+
+
+## The eye over his helm (forsworn_meshes.gd gaze), his sign: lidded in Wards I and
+## II, open in III with its heart on the Lead Rat (or down the lane its gaze burns),
+## ash once put out. When he bows it is on the stones before him (the kit's eye).
+func _draw_gaze(pose: String, body: Transform3D, flash: bool) -> void:
+	if pose == "bow":
+		return
+	var p: Dictionary = Meshes.POSES.get(pose, {})
+	var xf := Meshes.gaze_xf(body, pose)
+	if p.get("dead", false):
+		cast.place("forsworn_gaze_dead", xf, flash)
+		return
+	if float(p.get("open", 0.0)) < 0.5:
+		cast.place("forsworn_gaze_lid", xf, flash)
+		return
+	cast.place("forsworn_gaze_open", xf, flash)
+	var look := Vector2.ZERO
+	var far := 0.0
+	for b in blows:
+		if b.kind == "gaze" and b.live():
+			var u := _dir(_gaze_angle(b, b.t - b.warn))
+			look = Vector2(u.x, u.dot(PAGE_UP))
+			far = 1.0
+	if far <= 0.0 and lead != null and is_instance_valid(lead):
+		var d := lead.global_position - xf.origin
+		look = Vector2(d.x, d.dot(PAGE_UP))
+		far = clampf(look.length() / 6.0, 0.0, 1.0)
+	var off := look.normalized() * far if look.length_squared() > 0.0001 else Vector2.ZERO
+	cast.place("forsworn_iris", xf * Transform3D(Basis.IDENTITY, Vector3(off.x * IRIS_ROOM.x, off.y * IRIS_ROOM.y, 0.07)), flash)
 
 
 ## The oath seals on his breastplate; the one laid down lies on the street.
@@ -1736,30 +1839,38 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 	var ahead := Vector3(sin(yaw), 0.0, cos(yaw))
 	var left := Vector3(cos(yaw), 0.0, -sin(yaw))
 	# Dragged out behind his sword side, so the page sees it however he faces.
-	var tip := _flat(hand) - ahead * 4.6 - left * 3.0 + Vector3.UP * 0.1
+	var tip := _flat(hand) - (ahead * 4.6 + left * 3.0) * BIG + Vector3.UP * 0.1
 	if over or state == DIE or state == EXHAUSTED:
-		tip = _flat(hand) + Vector3(cos(yaw + 1.2), 0.0, sin(yaw + 1.2)) * 6.5
-		hand = _flat(hand) + Vector3.UP * 0.3
+		tip = _flat(hand) + Vector3(cos(yaw + 1.2), 0.0, sin(yaw + 1.2)) * 6.5 * BIG
+		hand = _flat(hand) + Vector3.UP * 0.3 * BIG
 	elif _plant_at.is_finite() and (act == "plant" or state == LOWERED and ward == 1):
-		hand = _plant_at + Vector3.UP * 6.2
-		tip = _plant_at + Vector3.DOWN * 0.6
+		# Stood in the street before him as a cross, his fists on its grip: straight
+		# down his drawing, as he leans to the page.
+		hand = body * Vector3(0.0, 6.2, 2.4)
+		tip = body * Vector3(0.0, -0.6, 2.4)
 	elif pose == "heave":
-		tip = hand + Vector3.UP * 5.5 - ahead * 3.2
+		tip = hand + (Vector3.UP * 5.5 - ahead * 3.2) * BIG
 	elif pose == "cut":
 		for b in blows:
 			if b.kind == "cut":
-				tip = _flat(hand) + _dir(b.angle) * 6.8
+				tip = _flat(hand) + _dir(b.angle) * 6.8 * BIG
 				break
+	elif ward == 2 and state == FIGHT and lift > 1.0:
+		# Let fall as he was hoisted: it lies in the street under his feet, so the
+		# page sees how far over the street he hangs (held down his side, it stood
+		# him on its point).
+		hand = _flat(position + _hung_out()) + Vector3(-1.2, 0.12, 1.0) * BIG
+		tip = hand + Vector3(0.88, 0.0, 0.47) * 6.8 * BIG
 	elif ward == 2 and state == FIGHT:
-		tip = hand + Vector3.DOWN * 6.8
+		tip = hand + Vector3.DOWN * 6.8 * BIG
 	_place_sword(hand, tip)
 
 
 func _place_sword(hilt: Vector3, tip: Vector3) -> void:
 	if (tip - hilt).length() < 0.1:
 		return
-	# Its flat turned to the page, so the blade reads its whole length.
-	cast.place("forsworn_sword", Meshes.sword_xf(hilt, tip))
+	# Its flat turned to the page, so the blade reads its whole length; as large as he is.
+	cast.place("forsworn_sword", Meshes.sword_xf(hilt, tip).scaled_local(Vector3.ONE * BIG))
 
 
 ## Ward II: his rope over the bough, and the ropes from it down to the stakes.
@@ -1774,17 +1885,18 @@ func _draw_ropes(pose: String, body: Transform3D) -> void:
 			continue
 		_rope(bough, stakes[k] + Vector3.UP * 1.2)
 	if state == FIGHT and act != "drop":
-		_rope(body * Meshes.neck_at(pose), bough)
+		# His own, from the knot at his neck: heavier, as large as he is.
+		_rope(body * Meshes.neck_at(pose), bough, BIG * 1.2)
 
 
-func _rope(a: Vector3, b: Vector3) -> void:
+func _rope(a: Vector3, b: Vector3, heavy := 1.0) -> void:
 	var d := b - a
 	if d.length() < 0.1:
 		return
 	var y := d.normalized()
 	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 	var z := x.cross(y)
-	cast.place("forsworn_rope", Transform3D(Basis(x, y * d.length(), z), a))
+	cast.place("forsworn_rope", Transform3D(Basis(x * heavy, y * d.length(), z * heavy), a))
 
 
 func _draw_kit() -> void:

@@ -23,6 +23,14 @@ const BOUGH_OUT := 4.8
 const BOUGH_Y := 14.5
 const TALL := 16.0
 const TRUNK_R := 0.85
+## It is drawn as the figures are (encounter.gd stand): leaned back to the page and
+## larger than it is cut, so it stands over him as his gallows and he hangs from it
+## clear of the street. Its trunk's foot keeps its place.
+const LEAN := 0.42
+const DRAWN := 1.35
+## And taller than that, so the great bough stands clear over his ring of hooks as he
+## hangs and the rope shows between them.
+const DRAWN_TALL := 1.65
 
 var game: Node
 var top := Vector2i.MAX
@@ -46,9 +54,32 @@ func setup(scene: Node, top_left: Vector2i) -> void:
 	_gather_crows()
 
 
-## Where the ropes go over the great bough, in the world.
-func bough_at() -> Vector3:
-	return middle + BOUGH * BOUGH_OUT + Vector3.UP * BOUGH_Y
+## Where the ropes go over the great bough, in the world, as it is drawn: on its top,
+## `out` across from the trunk (over where he hangs, hang_at, unless he is drawn
+## further out than that).
+func bough_at(out := BOUGH_OUT) -> Vector3:
+	return middle + bough_over(out)
+
+
+## The tree as drawn, from its own frame (forsworn_meshes.gd tree) about its foot.
+static func drawn() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis.from_scale(Vector3(DRAWN, DRAWN_TALL, DRAWN)), Vector3.ZERO)
+
+
+## The top of the great bough `out` across from the trunk, as drawn.
+static func bough_over(out := BOUGH_OUT) -> Vector3:
+	var x := out / DRAWN
+	var bough := Knife.curve(Meshes.GREAT_BOUGH, 4)
+	var widths := Knife.taper(0.68, 0.15, bough.size(), 0.05)
+	var top := Vector3(x, BOUGH_Y, 0.0)
+	for i in bough.size() - 1:
+		var a: Vector3 = bough[i]
+		var b: Vector3 = bough[i + 1]
+		if a.x <= x and b.x >= x:
+			var t := (x - a.x) / maxf(0.001, b.x - a.x)
+			top = a.lerp(b, t) + Vector3.UP * lerpf(float(widths[i]), float(widths[i + 1]), t)
+			break
+	return drawn() * top
 
 
 ## Under the bough, on the ground: where he hangs.
@@ -68,6 +99,7 @@ func _cut() -> void:
 		figures.free()
 	var m := MeshInstance3D.new()
 	m.mesh = _mesh
+	m.transform = drawn()
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(m)
 	_parts.append(m)
@@ -88,13 +120,14 @@ func _gather_crows() -> void:
 	# Along the top of the great bough (its curve as the knife cuts it), on the ends of
 	# the lesser limbs and on its split head.
 	var bough := Knife.curve(Meshes.GREAT_BOUGH, 4)
+	var xf := drawn()
 	for i: int in [4, 6, 9, 11, 14]:
 		var r := lerpf(0.68, 0.15, float(i) / float(bough.size() - 1))
-		crows.add_perch(null, middle + (bough[i] as Vector3) + Vector3.UP * (r + 0.04), PI * 0.5 + float(i))
-	crows.add_perch(null, middle + Vector3(-3.0, 10.45, 1.2), 0.3)
-	crows.add_perch(null, middle + Vector3(-1.2, 13.62, -1.8), 2.0)
-	crows.add_perch(null, middle + Vector3(2.12, 8.28, 2.98), 1.1)
-	crows.add_perch(null, middle + Vector3(1.2, 17.36, 0.1), 0.0)
+		crows.add_perch(null, middle + xf * ((bough[i] as Vector3) + Vector3.UP * (r + 0.04)), PI * 0.5 + float(i))
+	crows.add_perch(null, middle + xf * Vector3(-3.0, 10.45, 1.2), 0.3)
+	crows.add_perch(null, middle + xf * Vector3(-1.2, 13.62, -1.8), 2.0)
+	crows.add_perch(null, middle + xf * Vector3(2.12, 8.28, 2.98), 1.1)
+	crows.add_perch(null, middle + xf * Vector3(1.2, 17.36, 0.1), 0.0)
 	for k in 4:
 		var a := TAU * float(k) / 4.0 + 0.8
 		crows.add_perch(null, middle + Vector3(cos(a), 0.0, sin(a)) * 3.4 + Vector3(0.0, 0.1, 0.0), a)

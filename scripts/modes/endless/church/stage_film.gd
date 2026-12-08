@@ -22,9 +22,10 @@ const ROWS := {
 	"angel": [["great", -9.0, 6.0, 0, 1.75]],
 	"angel2": [["great", -9.0, 6.0, 0, 1.75]],
 	"maw": [["maw", -6.0, 2.0, 0, 1.0], ["inq_stand", 0.0, 1.0, 0, 2.35], ["great", 4.0, 2.0, 0, 1.75], ["shrine0", 8.5, 2.0, 30, 1.72, 1.98]],
-	# The Forsworn (his sword dragged, his seals on) facing the page and turned away
-	# as far as he is shown, the Cherub beside him, a great rat for scale.
-	"forsworn": [["forsworn_stand0", -8.5, 2.0, 0, 1.0], ["forsworn_walk0", -0.5, 2.0, 65, 1.0], ["cherub_stand0", 8.0, 2.0, 0, 1.35], ["great", 3.6, 7.0, 0, 1.75]],
+	# The Forsworn as his fight draws him (forsworn_sealed.gd BIG; his sword dragged,
+	# his seals on, the eye over his helm) facing the page, turned away as far as he is
+	# shown, and split open in Ward III; the Cherub beside him, a great rat for scale.
+	"forsworn": [["forsworn_stand0", -14.0, 7.0, 0, 1.45], ["forsworn_walk0", -4.5, 7.0, 57, 1.45], ["forsworn_split", 5.0, 7.0, -20, 1.45], ["cherub_stand0", 13.5, 7.0, 0, 1.35], ["great", 0.5, 11.0, 0, 1.75]],
 }
 const VIEWS := [13.0, 34.0, 55.0, 70.0]
 var game: Node
@@ -170,13 +171,20 @@ func _place(church: Node, cam: Camera3D) -> void:
 			# sword side, the three seals on his plate.
 			var pose := (r[0] as String).trim_prefix("forsworn_")
 			var yaw := deg_to_rad(r[3])
-			var body := Encounter.stand(at, yaw, r[4], lean)
+			var big: float = r[4]
+			var body := Encounter.stand(at, yaw, big, lean)
 			cast.place(r[0], body)
+			var open := float((Forsworn.POSES[pose] as Dictionary).get("open", 0.0)) > 0.5
+			var gaze := Forsworn.gaze_xf(body, pose)
+			cast.place("forsworn_gaze_open" if open else "forsworn_gaze_lid", gaze)
+			if open:
+				cast.place("forsworn_iris", gaze * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.09, 0.07)))
 			var hand := body * Forsworn.hand(pose)
-			var tip := Vector3(hand.x, 0.0, hand.z) - Vector3(sin(yaw), 0.0, cos(yaw)) * 4.6 - Vector3(cos(yaw), 0.0, -sin(yaw)) * 3.0 + Vector3.UP * 0.1
-			cast.place("forsworn_sword", Forsworn.sword_xf(hand, tip))
-			for k in 3:
-				cast.place("forsworn_seal", body * Forsworn.seal_xf(pose, k))
+			var tip := Vector3(hand.x, 0.0, hand.z) - (Vector3(sin(yaw), 0.0, cos(yaw)) * 4.6 + Vector3(cos(yaw), 0.0, -sin(yaw)) * 3.0) * big + Vector3.UP * 0.1
+			cast.place("forsworn_sword", Forsworn.sword_xf(hand, tip).scaled_local(Vector3.ONE * big))
+			if not open:
+				for k in 3:
+					cast.place("forsworn_seal", body * Forsworn.seal_xf(pose, k))
 			continue
 		cast.place(r[0], Encounter.stand(at, deg_to_rad(r[3]), r[4], 0.0 if r[0] == "maw" else lean))
 	cast.finish()
