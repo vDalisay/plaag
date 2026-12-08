@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/pressure_ladder.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+area_minutes = 15.0
+max_active = 3
+retire_seconds = 60.0
+hue_base_seconds = 90.0
+hue_min_seconds = 48.0
+cordon_base_seconds = 180.0
+cordon_min_seconds = 110.0
+cordon_from_seconds = 120.0
+rungs = [
+{"id": "sailors", "arrive": 1.0, "weight": 1.05, "least": 8, "columns": 4, "speed": 3.05, "gain": 0.85, "roles": ["carpenter"], "prop": "fork", "style": "sailors", "plated": false, "ranked": false, "scale": 1.03, "head_cost": 1.2, "spawner_type": "harbour_sailor", "toast": "Sailors with boathooks", "feast": "Every crew off the ships", "hue_min": 6, "hue_max": 14},
+{"id": "harbour_watch", "arrive": 2.6, "weight": 1.0, "least": 10, "columns": 5, "speed": 2.8, "gain": 0.58, "roles": ["town_guard", "lantern_watchman"], "prop": "hunter", "style": "harbour_watch", "plated": true, "ranked": true, "scale": 1.07, "head_cost": 1.35, "spawner_type": "harbour_watch_pike", "toast": "The Harbour Watch turns out", "feast": "The Harbour Watch marches", "hue_min": 8, "hue_max": 16},
+{"id": "press_gang", "arrive": 5.5, "weight": 1.05, "least": 10, "columns": 4, "speed": 3.2, "gain": 0.62, "roles": ["carpenter"], "prop": "fork", "style": "sailors", "plated": false, "ranked": false, "scale": 1.08, "head_cost": 1.4, "spawner_type": "harbour_sailor", "toast": "A press-gang in the lanes", "feast": "Press-gangs sweep the quays", "hue_min": 8, "hue_max": 16},
+{"id": "harbour_pikemen", "arrive": 9.0, "weight": 1.05, "least": 10, "columns": 5, "speed": 2.85, "gain": 0.45, "roles": ["town_guard", "lantern_watchman"], "prop": "hunter", "style": "harbour_watch", "plated": true, "ranked": true, "scale": 1.1, "head_cost": 1.5, "spawner_type": "harbour_watch_lantern", "toast": "Harbour pikemen hold the quay", "feast": "The quay garrison turns out", "hue_min": 9, "hue_max": 18},
+{"id": "harbour_wardens", "arrive": 12.2, "weight": 1.1, "least": 12, "columns": 5, "speed": 3.0, "gain": 0.35, "roles": ["town_guard", "lantern_watchman"], "prop": "standard", "style": "harbour_watch", "plated": true, "ranked": true, "scale": 1.14, "head_cost": 1.65, "spawner_type": "harbour_watch_pike", "toast": "The Harbour Watch closes ranks", "feast": "All lanterns on the water", "hue_min": 10, "hue_max": 20}
+]

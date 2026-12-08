@@ -5,11 +5,13 @@ extends Node
 ## ground ring in _process.
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
+const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 
 const LADDER_PATH := "res://data/endless/pressure_ladder.tres"
+const HARBOUR_LADDER_PATH := "res://data/endless/harbour_pressure_ladder.tres"
 const CORDON_LOCK_RADIUS := 14.0
 const CORDON_MIN_RADIUS := 3.2
 const CORDON_BASE_CLOSE := 1.55
@@ -59,7 +61,8 @@ func setup(owner_crowd: Node) -> void:
 	scene = crowd.scene
 	name = "Pressure"
 	_dice.seed = hash([int(scene.world_seed), "pressure"])
-	ladder = load(LADDER_PATH) as PressureLadder
+	var ladder_path: String = HARBOUR_LADDER_PATH if crowd.is_harbour() else LADDER_PATH
+	ladder = load(ladder_path) as PressureLadder
 	if ladder == null:
 		ladder = PressureLadder.new()
 	crowd.register_ladder(ladder)
@@ -110,12 +113,12 @@ func step(delta: float) -> void:
 	if not _forced_hue.is_empty() and now >= _forced_hue[0]:
 		var forced_kind := ladder.newest_arrived(town_min)
 		if forced_kind == "":
-			forced_kind = "mob"
+			forced_kind = "harbour_watch" if crowd.is_harbour() else "mob"
 		if trigger_hue_and_cry(forced_kind, true, false):
 			_forced_hue.pop_front()
 			_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5 / p_mult)
 	if not _forced_cordon.is_empty() and now >= _forced_cordon[0] and not cordon_active():
-		var forced_cordon_kind := "guards" if town_min >= 4.0 else "mob"
+		var forced_cordon_kind: String = _pick_cordon_kind(town_min) if crowd.is_harbour() else ("guards" if town_min >= 4.0 else "mob")
 		if trigger_cordon(forced_cordon_kind, true):
 			_forced_cordon.pop_front()
 			_next_cordon = maxf(_next_cordon, now + ladder.cordon_interval(town_min) * 0.5 / p_mult)
@@ -209,6 +212,11 @@ func _pick_hue_kind() -> String:
 	var active := chosen_hostiles()
 	if active.is_empty():
 		return ""
+	if crowd.is_harbour():
+		for watch_kind: String in ["harbour_wardens", "harbour_pikemen", "harbour_watch"]:
+			if active.has(watch_kind):
+				return watch_kind
+		return active[-1]
 	# Often the newest rung (65%), else weighted toward newer active rungs.
 	if active.size() == 1 or _dice.randf() < 0.65:
 		return active[-1]
@@ -333,20 +341,29 @@ func cordon_allowed() -> bool:
 
 
 func _pick_cordon_kind(town_min: float) -> String:
+	if crowd.is_harbour():
+		for watch_kind: String in ["harbour_wardens", "harbour_pikemen", "harbour_watch"]:
+			if announced.has(watch_kind) and crowd.KINDS.has(watch_kind):
+				return watch_kind
+		return "harbour_watch"
 	if town_min < 4.0 or not announced.has("guards"):
 		return "mob"
 	return "guards" if _dice.randf() < 0.6 else "mob"
 
 
-## Forms a Cordon ring of the Watch ("guards") or a torch mob ("mob") just off
-## screen round the Lead Rat and begins closing in at walking pace.
+## Forms a Cordon ring of the Watch ("guards") or a torch mob ("mob") — or the
+## Harbour Watch in the Harbour — just off screen round the Lead Rat and closes in.
 func trigger_cordon(kind := "", forced := false) -> bool:
 	if cordon_active():
 		return false
 	if not forced and not cordon_allowed():
 		return false
-	if kind != "guards" and kind != "mob":
-		kind = _pick_cordon_kind(scene.director.town_minutes())
+	if crowd.is_harbour():
+		if kind == "" or not crowd.KINDS.has(kind):
+			kind = _pick_cordon_kind(scene.director.town_minutes())
+	else:
+		if kind != "guards" and kind != "mob":
+			kind = _pick_cordon_kind(scene.director.town_minutes())
 	var v: float = scene.director.town_minutes()
 	var want := clampi(roundi(18.0 + 1.2 * v), 18, 32)
 	var cap_room: int = crowd.CAP - crowd.people.size()
@@ -436,6 +453,8 @@ func enlist(p: Person) -> void:
 		p.prop = "torch" if int(p.slot.x) % 2 == 0 else "fork"
 	elif p.band.kind == "guards":
 		p.prop = "hunter" if int(p.slot.x) % 4 == 0 else ""
+	elif HarbourFolk.is_watch(p):
+		p.prop = "torch" if p.role == "lantern_watchman" else "hunter"
 	var face: Vector3 = crowd.lead.position - p.position
 	if face.length_squared() > 0.001:
 		p.yaw = atan2(face.x, face.z)
@@ -459,9 +478,12 @@ func post(p: Person, _delta: float, slow: float) -> void:
 	var pace: float = p.band.speed * (1.25 if far > 2.8 else 0.85) * slow
 	if crowd.minds._clear_of_fire(p, pace):
 		return
-	var rats: Dictionary = crowd.colony.query_crowd(p.position, 2.2)
+	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
+	var query_r: float = 2.6 if is_harbour_watch else 2.2
+	var swing_d2: float = HarbourFolk.PIKE_SWING_REACH * HarbourFolk.PIKE_SWING_REACH if is_harbour_watch else 1.8
+	var rats: Dictionary = crowd.colony.query_crowd(p.position, query_r)
 	var nearest: Vector3 = rats.nearest if int(rats.count) > 0 else Vector3.INF
-	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < 1.8:
+	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < swing_d2:
 		if crowd.begin_swing(p, nearest):
 			return
 	if far < 0.45:
@@ -472,7 +494,8 @@ func post(p: Person, _delta: float, slow: float) -> void:
 	else:
 		p.velocity = crowd.minds._approach(p, goal, far, pace)
 	var lead_gap := p.position.distance_to(crowd.lead.position)
-	if lead_gap < 3.0 and p.cooldown <= 0.0:
+	var strike_gap: float = HarbourFolk.PIKE_CORDON_GAP if is_harbour_watch else 3.0
+	if lead_gap < strike_gap and p.cooldown <= 0.0:
 		crowd.begin_strike(p)
 
 
@@ -563,7 +586,7 @@ func _release_cordon(cordon: CordonState, broken: bool) -> void:
 func _return_to_crowd(p: Person) -> void:
 	if p.band == null:
 		return
-	if p.band.kind == "guards":
+	if p.band.kind == "guards" or HarbourFolk.is_watch(p):
 		var k := int(p.slot.x)
 		p.task = Person.LEAD if k % 9 == 3 else Person.FLANK if k % 5 == 0 else Person.LINE
 	else:
