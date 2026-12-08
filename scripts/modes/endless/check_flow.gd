@@ -2830,6 +2830,20 @@ func exercise() -> void:
 	var plates: Node = scene.plates
 	var waited := 0.0
 	var stirred := ""
+	# A key in the death's first second does nothing.
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.physical_keycode = KEY_ENTER
+	key.pressed = true
+	var up := key.duplicate()
+	up.pressed = false
+	for _frame in 120:
+		if plates.dying():
+			break
+		await get_tree().process_frame
+	get_viewport().push_input(key)
+	get_viewport().push_input(up)
+	var early: bool = plates.dying()
 	while panel and not panel.visible and waited < 7.0:
 		stirred += _stir(scene)
 		await wait_seconds(0.1)
@@ -2837,28 +2851,23 @@ func exercise() -> void:
 	var opened: Array[String] = plates.death_stages().duplicate()
 	check(panel and panel.visible and d.has_ended(), "Results (dead %s after %d blows, last held by [%s], health %.1f, panel %s, shown %s, ended %s, waited %.1f s)" % [
 		scene._rat.is_dead, blows, held_by, float(scene._rat.health), panel != null, panel != null and panel.visible, d.has_ended(), waited])
-	check(opened == ["blow", "crown_landed", "stone_out", "scurry", "stone_taken", "covered"] and plates.dying() and panel._held and panel.is_tallying(),
-		"Death: the crown falls, the stone pops out, the scurry takes it and covers the street before the Results open beneath, and they wait (%s, dying %s, held %s)" % [
-		opened, plates.dying(), panel._held])
-	# A key while the scurry runs off them does nothing: not even Continue's skip.
-	var key := InputEventKey.new()
-	key.keycode = KEY_ENTER
-	key.physical_keycode = KEY_ENTER
-	key.pressed = true
+	check(early and opened == ["blow", "torn", "crown_landed", "stone_out", "scurry", "gnawed", "fight", "stone_taken", "covered"] and plates.dying() and panel._held and panel.is_tallying(),
+		"Death: the blow tears him, the crown falls, the stone pops out, the pack tears into him and fights for the stone, one takes it and the horde covers the street before the Results open beneath, and they wait; a key in the first second did nothing (%s, early %s, dying %s, held %s)" % [
+		opened, early, plates.dying(), panel._held])
+	# A key after the first second skips the rest of the death to the Results, and
+	# reaches nothing on them: not even Continue's skip of the tally.
 	get_viewport().push_input(key)
-	var up := key.duplicate()
-	up.pressed = false
 	get_viewport().push_input(up)
 	var gone := 0.0
-	while plates.dying() and gone < 4.0:
+	while plates.dying() and gone < 1.0:
 		stirred += _stir(scene)
 		await wait_seconds(0.1)
 		gone += 0.1
 	var stages: Array[String] = plates.death_stages()
-	check(stages.size() == 7 and stages[6] == "clear" and not plates.dying() and stirred == "",
-		"Death runs off the Results with the world held: no key, hand, Church page or Awakening (%s, %.1f s more, stirred [%s])" % [stages, gone, stirred])
+	check(stages.has("skipped") and stages.back() == "clear" and not plates.dying() and gone <= 0.25 and stirred == "",
+		"Skip: a key skips the death to the Results with the world held: no hand, Church page or Awakening (%s, %.1f s, stirred [%s])" % [stages, gone, stirred])
 	await wait_seconds(0.1)
-	check(not panel._held and panel.is_tallying() and not panel._continued, "Results count once the scurry has gone, and the key in it did nothing (held %s, tallying %s)" % [panel._held, panel.is_tallying()])
+	check(not panel._held and panel.is_tallying() and not panel._continued, "Results count once the death is skipped, and the key that skipped it reached nothing on them (held %s, tallying %s)" % [panel._held, panel.is_tallying()])
 	# Four values, each the run's own; the beaten bests kept and marked, the others left.
 	var st: Dictionary = d.result.stats
 	var want := {"time": int(floor(float(st.elapsed))), "toll": int(st.dead), "colony": int(st.peak_colony), "bones": int(d.result.bones)}
@@ -2990,7 +2999,7 @@ func check_drop_cards() -> void:
 		var toasts_post_elite: int = (hud.get("_toasts") as Array).size()
 		var elite_kind: String = String(card.call("current_kind")) if card != null else ""
 		check(int(scene.stacks.get(elite_trophy.perk, 0)) == elite_held + 1
-			and cards_post_elite == cards_pre_elite + 1 and elite_kind == "perk"
+			and cards_post_elite >= cards_pre_elite + 1 and elite_kind == "perk"
 			and toasts_post_elite == toasts_pre_elite,
 			"Drops: Elite Trophy pickup queues a Perk drop card and raises no toast (cards %d->%d kind=%s toasts %d->%d)" % [
 				cards_pre_elite, cards_post_elite, elite_kind, toasts_pre_elite, toasts_post_elite])

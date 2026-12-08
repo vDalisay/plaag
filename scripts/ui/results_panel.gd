@@ -1,21 +1,26 @@
 ## The end of a run (the HUD opens it; decision 14 of docs/plan/feel-and-telling.md):
-## the black page, four numbers and almost no words. Each row is a cut mark and a
-## number in the woodcut's plain digits:
+## the black page, four numbers and almost no words, beside what the horde left. Each
+## row is a cut mark and a number in the woodcut's plain digits:
 ##   time      the hourglass (menu_cuts.gd mark_glass)      how long the run lasted
 ##   toll      the toll's skull (mark_toll)                 the Death Toll
 ##   colony    the Colony's rat (death_cuts.gd)             the most the Colony held
 ##   bones     the Nest's bone (nest_cuts.gd i_bonemark)    the Bones banked
-## The numbers count up one after another (COUNT_TIME s each, quick, slowing into
-## the last), and each settles with a small knock and a punch. The Run keeps a best
-## for each (Run.record_bests(), across runs); a row that beats its best is marked
-## as it settles with the red stone struck beside it and one grey word.
+## The rows stand on the right; on the left lies the aftermath, cut large: the Lead
+## Rat picked to his bones (death_cuts.gd death_bones) in the dirt with his crown
+## fallen by him (death_crown.gd), two of the horde still at him, feeding at twelve
+## drawings a second. The numbers count up one after another (COUNT_TIME s each, quick,
+## slowing into the last), and each lands like a bite: the row jolts and a spatter of
+## red is cut behind its number. The Run keeps a best for each (Run.record_bests(),
+## across runs); a row that beats its best is clawed across in red as it settles,
+## with the one word.
 ## A win puts the run's name (from the Church) over the rows; a death puts nothing.
 ## Continue (accept, a click) first skips the tally, then hands the result to
 ## Run.finish_round() and opens the Nest behind the swarm.
 ##
 ## open(result, info, wiped): wiped, the page comes in whole under the death's scurry
 ## and waits for release() (the scurry has run off it) to count; else it fades up and
-## counts at once. Reduced motion: the numbers still count, with no punch.
+## counts at once. Reduced motion: the numbers still count, with no jolt; the feeders
+## hold still and the claw is cut whole.
 class_name ResultsPanel
 extends Control
 
@@ -24,26 +29,47 @@ signal continued
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 const NestArt := preload("res://scripts/ui/nest/nest_art.gd")
 const DeathCuts := preload("res://scripts/ui/menus/death_cuts.gd")
+const Crown := preload("res://scripts/modes/endless/death_crown.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
 
 const ROWS := ["time", "toll", "colony", "bones"]
 ## Each row's mark, and how big it is drawn (page units of 720, the larger side).
-const ICONS := {"time": ["mark_glass", 64.0], "toll": ["mark_toll", 62.0], "colony": ["death_mark_colony", 104.0], "bones": ["i_bonemark", 84.0]}
+const ICONS := {"time": ["mark_glass", 84.0], "toll": ["mark_toll", 80.0], "colony": ["death_mark_colony", 136.0], "bones": ["i_bonemark", 110.0]}
 ## The rows' middles down the page.
-const ROW_Y := [214.0, 318.0, 422.0, 526.0]
+const ROW_Y := [196.0, 312.0, 428.0, 544.0]
 ## The marks' column, and the gap from it to the numbers.
-const ICON_W := 100.0
-const GAP := 34.0
-## The digits' scale (30-unit em): 54 units tall.
-const DIGITS := 1.8
+const ICON_W := 136.0
+const GAP := 40.0
+## The digits' scale (30-unit em): 69 units tall.
+const DIGITS := 2.3
 const COUNT_TIME := 0.5
 const SETTLE := 0.18
 const GAP_TIME := 0.08
 const TITLE_Y := 112.0
 const TITLE_SIZE := 40
-const AREA_Y := 156.0
-const AREA_SIZE := 22
-const CONTINUE_Y := 648.0
+const CONTINUE_Y := 668.0
+## The Area reached, quiet in grey where a win's title would stand; never in the town.
+const AREA_SIZE := 26
 const NONE := "—"
+## The aftermath: the skeleton's box (death.py CORPSE_BOX) this wide (of the half
+## page), at most so many units; its ground; the left of its box from the page's edge.
+const BONES_W := 1.05
+const BONES_MAX := 900.0
+const BONES_GROUND := 600.0
+const BONES_LEFT := 0.97
+## The feeders' unit against the skeleton's; [kin set, feet x, feet y (skeleton units),
+## flipped, phase, in front].
+const FEED_K := 0.62
+const FEED := [[1, 132.0, -10.0, true, 2, false], [0, -54.0, 8.0, false, 0, true]]
+## The crown fallen in the dirt (skeleton units), printed so many page units a unit;
+## the dirt so many a unit, under his middle and under the crown.
+const CROWN_AT := Vector2(-74.0, 20.0)
+const CROWN_UNIT := 46.0
+const DIRT_UNIT := 96.0
+## The bite's spatter: so many page units across; the claw's three gouges.
+const SPAT := 132.0
+const CLAW := [[-10.0, -30.0, 22.0, 6.5], [0.0, 0.0, 6.0, 7.5], [8.0, 26.0, -10.0, 6.0]]
+const CLAW_TIME := 0.1
 
 var _result := {}
 var _info := {}
@@ -56,9 +82,13 @@ var _continue: Button
 var _page: Node2D
 var _half := 640.0
 var _tex := {}
+var _crown_info := {}
 var _baked_ps := 0.0
+var _baked_s := 0.0
+var _s := 1.0                   # page units a skeleton unit
 var _knock: AudioStreamPlayer
 var _knocked := -1
+var _feed_frame := -1
 ## The four values shown, by row key, and the rows that beat the Run's best.
 var values := {}
 var beaten: Array = []
@@ -108,6 +138,11 @@ func _process(delta: float) -> void:
 		_apply()
 	elif _running or Time.get_ticks_msec() - _claw_at < 200:
 		_page.queue_redraw()
+	# The feeders, at twelve drawings a second.
+	var frame := _feeding()
+	if frame != _feed_frame:
+		_feed_frame = frame
+		_page.queue_redraw()
 
 
 ## Fills and shows the page. info: {title: String (shown only for a win, when the
@@ -151,7 +186,7 @@ func is_tallying() -> bool:
 
 
 ## Seconds from the first number starting to count to the last one at rest, its
-## punch and its mark done.
+## bite and its claw done.
 func tally_time() -> float:
 	return _row_start(ROWS.size() - 1) + COUNT_TIME + 0.32
 
@@ -160,14 +195,14 @@ func _apply() -> void:
 	if _t >= tally_time() and not _done:
 		_done = true
 		_running = false
-	# The knock as each row settles; heavier where it beats its best.
+	# The knock as each row lands; heavier where it beats its best.
 	var settled := -1
 	for i in ROWS.size():
 		if _t >= _row_start(i) + COUNT_TIME:
 			settled = i
 	if settled > _knocked:
 		if _t < tally_time() + 0.5 and _knock != null and _knock.is_inside_tree():
-			_knock.pitch_scale = 0.78 if beaten.has(ROWS[settled]) else 1.0
+			_knock.pitch_scale = 0.72 if beaten.has(ROWS[settled]) else 0.9
 			_knock.play()
 		_knocked = settled
 	_page.queue_redraw()
@@ -181,6 +216,13 @@ func _row_start(i: int) -> float:
 func _k(i: int) -> float:
 	var s := clampf((_t - _row_start(i)) / COUNT_TIME, 0.0, 1.0)
 	return 1.0 - pow(1.0 - s, 3.0)
+
+
+## The feeders' drawing: one of four, twelve a second; still when motion is reduced.
+func _feeding() -> int:
+	if UiKit.reduce_motion():
+		return 0
+	return int(Time.get_ticks_msec() * 0.012) % 4
 
 
 func _on_continue_pressed() -> void:
@@ -222,13 +264,14 @@ func _build() -> void:
 		area_best = bool(run.call("record_area", area_id))
 
 
-## The marks, printed for the page's size: as soon as it has one, so that they are
-## there when the page cuts in, and again when the window changes size.
+## The marks and the aftermath, printed for the page's size: as soon as it has one,
+## so that they are there when the page cuts in, and again when the window changes size.
 func _bake() -> void:
 	var ps := Woodcut.pixel_scale(_page)
-	if absf(ps - _baked_ps) < 0.02 * ps:
+	if absf(ps - _baked_ps) < 0.02 * ps and absf(_s - _baked_s) < 0.02 * _s:
 		return
 	_baked_ps = ps
+	_baked_s = _s
 	var jobs: Array = []
 	for key: String in ROWS:
 		var piece: String = ICONS[key][0]
@@ -236,12 +279,45 @@ func _bake() -> void:
 			continue
 		var b := MenuArt.box(piece)
 		jobs.append([piece, piece, ps * float(ICONS[key][1]) / maxf(b.size.x, b.size.y), 0, true])
-	jobs.append(["death_stone", "death_stone", ps * 1.6, 0, true])
-	jobs.append(["death_stone_lit", "death_stone_lit", ps * 1.6, 0, true])
+	for k in 3:
+		jobs.append(["death_spat%d" % k, "death_spat%d" % k, ps * SPAT / MenuArt.box("death_spat%d" % k).size.x, 0, true])
+	jobs.append(["death_bones", "death_bones", ps * _s, 0, false])
+	for f: Array in FEED:
+		for k in 4:
+			var piece := "death_feed%d_%d" % [int(f[0]), k]
+			jobs.append([piece, piece, ps * _s * FEED_K, 0, false])
 	_tex["i_bonemark"] = ImageTexture.create_from_image(NestArt.image("i_bonemark", ps * float(ICONS.bones[1]) / 120.0))
 	MenuArt.bake(self, jobs, func(out: Dictionary) -> void:
 		_tex.merge(out, true)
 		_page.queue_redraw())
+	_bake_crown(ps)
+
+
+## The crown as it came to lie, and the dirt, printed on a worker.
+func _bake_crown(ps: float) -> void:
+	var poses := Crown.poses(40)
+	var rest: Dictionary = poses[poses.size() - 1]
+	var view: Dictionary = Crown.cuts(poses)[int(rest.cut)]
+	var made := []
+	var task := WorkerThreadPool.add_task(func() -> void:
+		var crown := Crown.cut(view, ps * CROWN_UNIT, ps * CROWN_UNIT)
+		var dirt := Crown.floor_cut(1, ps * DIRT_UNIT)
+		made.append_array([Crown.image(crown, ps * CROWN_UNIT), crown, Crown.image(dirt, ps * DIRT_UNIT), dirt]))
+	var tree := get_tree()
+	while not WorkerThreadPool.is_task_completed(task):
+		await tree.process_frame
+		if not is_instance_valid(self):
+			WorkerThreadPool.wait_for_task_completion(task)
+			return
+	WorkerThreadPool.wait_for_task_completion(task)
+	if made.size() < 4 or made[0] == null or made[2] == null:
+		return
+	_tex["crown"] = ImageTexture.create_from_image(made[0])
+	_tex["dirt"] = ImageTexture.create_from_image(made[2])
+	var crown_d: Dictionary = made[1]
+	var dirt_d: Dictionary = made[3]
+	_crown_info = {"origin": crown_d.origin, "size": crown_d.size, "bottom": crown_d.bottom, "dirt_origin": dirt_d.origin, "dirt_size": dirt_d.size}
+	_page.queue_redraw()
 
 
 func _lay_out() -> void:
@@ -249,12 +325,24 @@ func _lay_out() -> void:
 	_page.scale = Vector2(k, k)
 	_page.position = Vector2(size.x * 0.5, 0.0)
 	_half = size.x * 0.5 / k
+	_s = minf(BONES_W * _half, BONES_MAX) / MenuArt.box("death_bones").size.x
 	var w := 220.0
-	_continue.position = Vector2((-w * 0.5 - 30.0) * k + size.x * 0.5, (CONTINUE_Y - 36.0) * k)
+	var cx := _block_left() + (ICON_W + GAP) * 0.5 + 60.0
+	_continue.position = Vector2((cx - w * 0.5 - 30.0) * k + size.x * 0.5, (CONTINUE_Y - 36.0) * k)
 	_continue.size = Vector2(w + 60.0, 52.0) * k
 	_page.queue_redraw()
 	if size.y > 0.0 and is_inside_tree():
 		_bake.call_deferred()
+
+
+## The rows' left edge: their block centred in the right half, on the widest number it
+## will come to.
+func _block_left() -> float:
+	var widest := 0.0
+	for key: String in ROWS:
+		widest = maxf(widest, Woodcut.number_width(_text(key, 1.0), DIGITS))
+	var block := ICON_W + GAP + maxf(widest, 160.0)
+	return maxf(_half * 0.5 - block * 0.5, 40.0)
 
 
 # ---------------------------------------------------------------------- the page
@@ -262,47 +350,90 @@ func _draw_page() -> void:
 	var p := _page
 	var font := UiKit.body_font()
 	p.draw_rect(Rect2(-_half - 20.0, -20.0, _half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
+	_aftermath()
 	var title := str(_info.get("title", ""))
 	var reason_str: String = str(_result.get("reason", ""))
 	if (reason_str == "archangel_beaten" or reason_str == "area_beaten") and title != "":
 		p.draw_string(font, Vector2(-_half, TITLE_Y), title, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, TITLE_SIZE, MenuArt.BONE_COLOR)
-	if area_name != "" and area_name != title:
-		p.draw_string(font, Vector2(-_half, AREA_Y), area_name, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, AREA_SIZE, MenuArt.GREY_COLOR)
-	# The block of rows, centred on the widest number it will come to.
-	var widest := 0.0
-	for key: String in ROWS:
-		widest = maxf(widest, Woodcut.number_width(_text(key, 1.0), DIGITS))
-	var left := -(ICON_W + GAP + widest) * 0.5
+	elif area_name != "" and area_id != Areas.first_id():
+		p.draw_string(font, Vector2(-_half, TITLE_Y), area_name, HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, AREA_SIZE, MenuArt.GREY_COLOR)
+	var left := _block_left()
 	var calm := UiKit.reduce_motion()
 	for i in ROWS.size():
 		var key: String = ROWS[i]
 		var y: float = ROW_Y[i]
-		_icon(key, Vector2(left + ICON_W * 0.5, y))
 		var k := _k(i)
-		if _t < _row_start(i) or (_held and _t <= 0.0):
-			continue
+		var counting := not (_t < _row_start(i) or (_held and _t <= 0.0))
 		var since := _t - _row_start(i) - COUNT_TIME
-		var punch := 1.0
+		# The bite: the row knocked down and back as its number lands.
+		var jolt := Vector2.ZERO
 		if since >= 0.0 and since < SETTLE and not calm:
-			punch = 1.0 + 0.16 * sin(PI * since / SETTLE) * (1.0 - since / SETTLE)
-		var text := _text(key, k)
-		var s := DIGITS * punch
+			var d := 1.0 - since / SETTLE
+			jolt = Vector2(5.0 * sin(since * 90.0) * d, 12.0 * sin(PI * since / SETTLE) * d)
+		_icon(key, Vector2(left + ICON_W * 0.5, y) + jolt)
+		if not counting:
+			continue
 		var x := left + ICON_W + GAP
-		var top := y - 15.0 * s
-		Woodcut.plain(p, text, Vector2(x, top), s)
+		var full := Woodcut.number_width(_text(key, 1.0), DIGITS)
+		if since >= 0.0:
+			_spatter(i, Vector2(x + full * 0.62, y + 6.0) + jolt, since)
+		Woodcut.plain(p, _text(key, k), Vector2(x, y - 15.0 * DIGITS) + jolt, DIGITS)
 		if since >= 0.0 and beaten.has(key):
-			_best(Vector2(x + Woodcut.number_width(_text(key, 1.0), DIGITS) + 34.0, y), since, font)
+			_best(Vector2(x, y) + jolt, full, since, font)
 	# Continue, with the claw
 	var focused := _continue.has_focus()
 	var cw := font.get_string_size("Continue", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	var cx := -cw * 0.5
+	var cx := left + (ICON_W + GAP) * 0.5 + 60.0 - cw * 0.5
 	p.draw_string(font, Vector2(cx, CONTINUE_Y), "Continue", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, MenuArt.BONE_COLOR if focused and _done else MenuArt.GREY_COLOR)
 	if focused and _done:
 		var cuts := 1 if Time.get_ticks_msec() - _claw_at < 90 and not calm else 3
 		MenuArt.claw(p, Vector2(cx - 40.0, CONTINUE_Y - 26.0), cuts)
 	var run := get_node_or_null("/root/Run")
 	if run != null and bool(run.get("dev_mode")):
-		p.draw_string(font, Vector2(-_half, CONTINUE_Y + 40.0), "dev: R restarts the Run", HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, 14, MenuArt.GREY_COLOR)
+		p.draw_string(font, Vector2(-_half, CONTINUE_Y + 36.0), "dev: R restarts the Run", HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, 14, MenuArt.GREY_COLOR)
+
+
+## What the horde left, on the left of the page: the dirt, his bones, his crown, and
+## the two still feeding (the one behind him first, the one before him last).
+func _aftermath() -> void:
+	var box := MenuArt.box("death_bones")
+	var o := Vector2(-_half * BONES_LEFT - box.position.x * _s, BONES_GROUND)
+	var dirt: Texture2D = _tex.get("dirt")
+	if dirt != null:
+		var dsize: Vector2 = _crown_info.dirt_size
+		var dorigin: Vector2 = _crown_info.dirt_origin
+		for spot: Vector2 in [o + Vector2(60.0 * _s, 4.0), o + Vector2(CROWN_AT.x * _s, CROWN_AT.y * _s + 2.0)]:
+			_page.draw_texture_rect(dirt, Rect2(spot - dorigin * DIRT_UNIT, dsize * DIRT_UNIT), false)
+	var frame := _feeding()
+	for f: Array in FEED:
+		if not bool(f[5]):
+			_feeder(o, f, frame)
+	_put("death_bones", o, _s)
+	var crown: Texture2D = _tex.get("crown")
+	if crown != null:
+		var corigin: Vector2 = _crown_info.origin
+		var csize: Vector2 = _crown_info.size
+		var centre := o + CROWN_AT * _s - Vector2(0.0, float(_crown_info.bottom) * CROWN_UNIT)
+		_page.draw_texture_rect(crown, Rect2(centre - corigin * CROWN_UNIT, csize * CROWN_UNIT), false)
+	for f: Array in FEED:
+		if bool(f[5]):
+			_feeder(o, f, frame)
+
+
+func _feeder(o: Vector2, f: Array, frame: int) -> void:
+	var u := _s * FEED_K
+	var feet := o + Vector2(float(f[1]), float(f[2])) * _s
+	# death.py GROUND less MID: its feet are that far below its box's middle.
+	_put("death_feed%d_%d" % [int(f[0]), (frame + int(f[4])) % 4], feet - Vector2(0.0, 32.0 * u), u, bool(f[3]))
+
+
+func _put(key: String, at: Vector2, u: float, flip := false, turn := 0.0) -> void:
+	var tex: Texture2D = _tex.get(key)
+	if tex == null:
+		return
+	_page.draw_set_transform(at, turn, Vector2(-u if flip else u, u))
+	_page.draw_texture_rect(tex, MenuArt.box(key), false)
+	_page.draw_set_transform(Vector2.ZERO)
 
 
 ## A row's mark, its middle at `at`.
@@ -322,20 +453,27 @@ func _icon(key: String, at: Vector2) -> void:
 	_page.draw_set_transform(Vector2.ZERO)
 
 
-## The mark of a new best, struck as the row settles: the red stone, its star of bone
-## for the first drawings, and the one word.
-func _best(at: Vector2, since: float, font: Font) -> void:
-	var lit := since < 0.25 and not UiKit.reduce_motion()
-	var key := "death_stone_lit" if lit else "death_stone"
-	var tex: Texture2D = _tex.get(key)
-	var s := 1.5 * (1.0 + (0.35 * maxf(0.0, 1.0 - since / 0.12) if not UiKit.reduce_motion() else 0.0))
-	if tex != null:
-		var b := MenuArt.box(key)
-		_page.draw_set_transform(at, 0.0, Vector2(s, s))
-		_page.draw_texture_rect(tex, b, false)
-		_page.draw_set_transform(Vector2.ZERO)
-	var a := clampf((since - 0.08) / 0.2, 0.0, 1.0)
-	_page.draw_string(font, at + Vector2(24.0, 7.0), "best", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(MenuArt.GREY_COLOR, a))
+## The bite's red, cut behind row `i`'s number as it lands: thrown a little larger on
+## its first drawing, then lying.
+func _spatter(i: int, at: Vector2, since: float) -> void:
+	var key := "death_spat%d" % (i % 3)
+	var b := MenuArt.box(key)
+	var grow := 1.0 + (0.22 if since < 1.0 / 12.0 and not UiKit.reduce_motion() else 0.0)
+	_put(key, at, SPAT / b.size.x * grow, i % 2 == 1, -0.5 + 0.9 * float(i))
+
+
+## A new best, struck as the row settles: three red gouges clawed across it, quick,
+## and the one word after its number.
+func _best(at: Vector2, full: float, since: float, font: Font) -> void:
+	var reach := clampf(since / CLAW_TIME, 0.0, 1.0) if not UiKit.reduce_motion() else 1.0
+	var from_x := at.x - ICON_W * 0.4
+	var to_x := at.x + full + 30.0
+	for c: Array in CLAW if reach > 0.05 else []:
+		var a := Vector2(from_x + float(c[0]), at.y + float(c[1]) + float(c[2]))
+		var b := Vector2(to_x + float(c[0]), at.y + float(c[1]) - float(c[2]))
+		MenuArt.gash(_page, a, a.lerp(b, reach), float(c[3]))
+	var shown := clampf((since - CLAW_TIME) / 0.12, 0.0, 1.0)
+	_page.draw_string(font, Vector2(to_x + 18.0, at.y + 9.0), "best", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(MenuArt.BONE_COLOR, shown))
 
 
 ## A row's number, counted `k` of the way up.
