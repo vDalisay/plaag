@@ -12,6 +12,12 @@
 ##      - 06_nc_net_hauling: weighted net holding & dragging rats toward the water
 ##      - 07_nc_net_drowning: net hauling trapped rats over the quay edge into open water
 ##      - 08_nc_ward_nets: Ward II weighted nets active along the quay
+##
+## With --harbour-sink-film instead, a burnt boat going down (HULL.md), as
+## harbour_hunt_sink_<id>_<w>x<h>.jpg:
+##   s0_moored, s1_burning, s2_charred (the fire about to burn out), s3_list_early,
+##   s4_list, s5_gone_early, s6_gone_late, s7_ring (the water closing over it),
+##   s8_after (rats standing on the deck that stays), s9_wide (from higher up).
 extends Node
 
 var game: Node
@@ -45,6 +51,12 @@ func _ready() -> void:
 		hint.visible = false
 
 	await _wait_harbour_ready()
+
+	if "--harbour-sink-film" in OS.get_cmdline_user_args():
+		await _film_sink(colony)
+		print("HARBOUR_HUNT_FILM ok=", _ok)
+		get_tree().quit(0 if _ok else 1)
+		return
 
 	# 1. The Quarantine Master.
 	await _film_quarantine_master(colony)
@@ -228,6 +240,118 @@ func _film_net_caster(colony: Colony) -> void:
 
 	_retire_boss(boss)
 	await _wait(0.25)
+
+
+## A boardable boat set alight by the Quarantine Master, burning its whole time
+## through, listing and going under, the water closing over it, and its deck
+## left standing in the nav with rats on it. The view holds on the boat.
+func _film_sink(colony: Colony) -> void:
+	var lead: Node3D = game._rat
+	var sim: ColonySim = colony.sim
+	var boat: Dictionary = _find_boardable_boat()
+	if boat.is_empty():
+		_say("sink: boardable boat found", false)
+		return
+	var deck: Rect2 = boat["deck"] as Rect2
+	var deck_mid := Vector3(deck.get_center().x, 0.0, deck.get_center().y)
+	var at: Vector3 = boat["at"] as Vector3
+	var planks: Array = boat["gangplanks"] as Array
+	var shore_pt: Vector3 = (planks[0] as Dictionary)["a"] as Vector3 if not planks.is_empty() else (deck_mid + Vector3(0.0, 0.0, -5.0))
+	var shore_stand: Vector3 = _open(colony.nav, shore_pt + (shore_pt - deck_mid).normalized() * 2.5)
+	lead.position = Vector3(shore_stand.x, lead.position.y, shore_stand.z)
+	lead.velocity = Vector3.ZERO
+	_ensure_followers(sim, colony.nav, shore_stand, 30, 2.0)
+	sim.relayout()
+	colony._emit_counts_changed()
+	var cam: Node = game._camera
+	if cam != null:
+		cam.set("hold_at", at)
+		cam.set("hold", 0.8)
+		if cam.has_method("snap"):
+			cam.call("snap")
+	var node: Node3D = game.boat_node(boat)
+	_say("sink: the boat is a node of its own (%s)" % [boat["kind"]], node != null)
+	if node == null:
+		return
+	await _wait(1.0)
+	await _shot(node, "s0_moored")
+
+	var boss: Node3D = game.call_hunter("quarantine_master")
+	if boss == null:
+		_say("sink: Quarantine Master spawned", false)
+		return
+	boss.global_position = _open(colony.nav, shore_stand + (shore_stand - deck_mid).normalized() * 1.5 + Vector3(4.0, 0.0, 0.0))
+	boss.set("action", "walk")
+	boss.set("remaining", 99.0)
+	boss.set("duration", 99.0)
+	boss.set("has_arrived", true)
+	(boss.get_node("Infection") as InfectionComponent).ward_left = 0.0
+	await _wait(0.3)
+	boss.call("begin_burn_boat", boat, false)
+	var t0: int = Time.get_ticks_msec()
+	while int(boss.get("boats_ignited")) < 1 and Time.get_ticks_msec() - t0 < 3000:
+		_clear_interrupts()
+		await get_tree().physics_frame
+	_say("sink: the boat is alight", int(boss.get("boats_ignited")) >= 1)
+	await _wait(2.0)
+	boss.set("remaining", 99.0)
+	await _shot(node, "s1_burning")
+	# Its whole burn, to the last of it.
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 9000:
+		boss.set("remaining", 99.0)
+		var burns: Array = boss.get("burning_boats") as Array
+		if burns.is_empty() or float((burns[0] as Dictionary)["left"]) < 0.45:
+			break
+		_clear_interrupts()
+		await get_tree().physics_frame
+	await _shot(node, "s2_charred")
+	# Burnt out: it lists, and goes under.
+	for step: Array in [["list", 0.35, "s3_list_early"], ["list", 1.3, "s4_list"], ["gone", 0.7, "s5_gone_early"],
+			["gone", 1.35, "s6_gone_late"]]:
+		t0 = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 12000:
+			boss.set("remaining", 99.0)
+			var stage: String = str(node.get("stage"))
+			if stage == step[0] and float(node.get("_t")) >= float(step[1]) or stage == "gone" and step[0] == "list":
+				break
+			_clear_interrupts()
+			await get_tree().physics_frame
+		await _shot(node, step[2])
+	t0 = Time.get_ticks_msec()
+	while not bool(node.get("_rang")) and Time.get_ticks_msec() - t0 < 4000:
+		await get_tree().physics_frame
+	await _wait(0.2)
+	await _shot(node, "s7_ring")
+	t0 = Time.get_ticks_msec()
+	while not bool(node.get("under")) and Time.get_ticks_msec() - t0 < 4000:
+		await get_tree().physics_frame
+	_say("sink: it lies under the water, hidden", bool(node.get("under")) and not node.visible)
+	_say("sink: the deck stays in the nav", not colony.nav.is_blocked_xy(deck_mid.x, deck_mid.z) and not bool(game.is_open_water(deck_mid)))
+	_place_followers_on(sim, deck_mid, 10, 1.0)
+	await _wait(0.15)
+	_place_followers_on(sim, deck_mid, 10, 1.0)
+	await _wait(0.6)
+	await _shot(node, "s8_after")
+	if cam != null:
+		cam.set("least_view", 46.0)
+	await _wait(2.5)
+	await _shot(node, "s9_wide")
+	if cam != null:
+		cam.set("least_view", 0.0)
+		cam.set("hold", 0.0)
+	_retire_boss(boss)
+	await _wait(0.3)
+
+
+## A picture with the boat held still while it is taken, and where it was.
+func _shot(node: Node3D, id: String) -> void:
+	var moving: bool = node.is_processing()
+	node.set_process(false)
+	print("HARBOUR_SINK_SHOT %s stage=%s t=%.2f charred=%.2f heel=%.1f trim=%.1f drop=%.2f" % [id, node.get("stage"), float(node.get("_t")),
+			float(node.get("charred")), rad_to_deg(node.rotation.x), rad_to_deg(node.rotation.z), float(node.get("_rest").y) - node.position.y])
+	await _expose("sink_" + id)
+	node.set_process(moving)
 
 
 func _retire_boss(boss: Node3D) -> void:

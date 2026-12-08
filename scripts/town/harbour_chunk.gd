@@ -17,6 +17,7 @@
 extends "res://scripts/town/chunk.gd"
 
 const Kit := preload("res://scripts/town/harbour_kit.gd")
+const HarbourBoat := preload("res://scripts/town/harbour_boat.gd")
 const LIP := Kit.LIP
 const MOLE := Kit.MOLE
 const HOUSE_Z := -9.2            # the buildings' middles; their fronts look out over the quay
@@ -45,6 +46,9 @@ var _models: Array[String] = []
 var _harbour: Node3D             # the waterside: water, stone edges, boats; a Square leaves it
 var _walk: Array[Rect2] = []     # local, open over the water
 var _wet: Array[Rect2] = []      # local, open water
+var _boats: Array[HarbourBoat] = []   # by the design's order; null where one went down before this was built
+var _gone: Array[int] = []       # the boats the water has closed over
+var _basin: MeshInstance3D        # its Water
 
 static var _cuts := {}
 static var _waters := {}
@@ -231,14 +235,37 @@ func _build_waterside() -> void:
 	side.mesh = cut["waterside"]
 	side.material_override = Kit.material()
 	_harbour.add_child(side)
+	# The boats, each a node of its own; one gone down this Area is not built again.
+	_boats.clear()
+	_gone.clear()
+	var fates := _fates()
+	var boats: Array[Dictionary] = cut["boats"]
+	for i in boats.size():
+		var fate: Dictionary = fates.get(i, {})
+		if str(fate.get("stage", "moored")) == "gone":
+			_boats.append(null)
+			_gone.append(i)
+			continue
+		var boat := boats[i]
+		var node := HarbourBoat.new()
+		node.name = "Boat%d" % i
+		node.index = i
+		node.kind = boat["type"]
+		node.cell = coordinate
+		node.setup(boat["mesh"], boat["at"], boat["length"], boat["beam"], _cam())
+		_harbour.add_child(node)
+		node.set_char(float(fate.get("char", 0.0)))
+		node.closed.connect(_on_boat_closed.bind(i))
+		_boats.append(node)
 	if not has_water:
 		return
 	var water := MeshInstance3D.new()
 	water.name = "Water"
-	water.mesh = _water_of(kind, runs_west, runs_east)
+	water.mesh = _water_of(kind, runs_west, runs_east, _gone)
 	water.material_override = Ink.water_material(false)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_harbour.add_child(water)
+	_basin = water
 	for east: bool in [false, true]:
 		var runs := runs_east if east else runs_west
 		var piece := MeshInstance3D.new()
@@ -297,8 +324,13 @@ static func open_water(x0: float, x1: float, walk: Array[Rect2]) -> Array[Rect2]
 	return out
 
 
-static func _water_of(street: String, west: bool, east: bool) -> ArrayMesh:
+## The basin's water; the boats in `gone` (by index) no longer in it to foam round.
+static func _water_of(street: String, west: bool, east: bool, gone: Array[int] = []) -> ArrayMesh:
 	var key := "%s|%s|%s" % [street, west, east]
+	if not gone.is_empty():
+		var sunk := gone.duplicate()
+		sunk.sort()
+		key += "|%s" % [sunk]
 	if not _waters.has(key):
 		var cut := _cut_of(street, 1.0)
 		var ends: Array[float] = []
@@ -312,6 +344,10 @@ static func _water_of(street: String, west: bool, east: bool) -> ArrayMesh:
 			ends.append(x1)
 		var solids: Array[PackedVector2Array] = []
 		solids.assign(cut["solids"])
+		var boats: Array[Dictionary] = cut["boats"]
+		for i in gone:
+			if i >= 0 and i < boats.size():
+				solids.erase(boats[i]["line"])
 		_waters[key] = Kit.water(x0, x1, solids, ends)
 	return _waters[key]
 
@@ -409,10 +445,14 @@ func quay_lines() -> Array[Dictionary]:
 
 ## Moored boats in world terms: {"at", "yaw", "half" (along, across),
 ## "kind", "deck" (Rect2 one may stand in, or none), "gangplanks" ([{"a" on
-## the stone, "b" on the deck, "to" "lip"/"mole"}]), "cell"}.
+## the stone, "b" on the deck, "to" "lip"/"mole"}]), "cell", "index" (its
+## place in the street), "stage" ("moored", "list" or "gone")}. A boat that
+## went down is still listed: its deck and planks stay in the nav (HULL.md).
 func boat_list() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for boat: Dictionary in _cut_of(kind, _cam())["boats"]:
+	var boats: Array[Dictionary] = _cut_of(kind, _cam())["boats"]
+	for i in boats.size():
+		var boat := boats[i]
 		var at: Vector2 = boat["at"]
 		var planks: Array[Dictionary] = []
 		for plank: Dictionary in boat["planks"]:
@@ -420,11 +460,44 @@ func boat_list() -> Array[Dictionary]:
 			var deck: Vector2 = plank["deck"]
 			planks.append({"a": _spot(land.x, land.y), "b": _spot(deck.x, deck.y), "to": plank["to"]})
 		var entry := {"at": _spot(at.x, at.y), "yaw": 0.0 if facing > 0 else PI, "half": Vector2(boat["length"], boat["beam"]) * 0.5,
-				"kind": boat["type"], "gangplanks": planks, "cell": coordinate}
+				"kind": boat["type"], "gangplanks": planks, "cell": coordinate, "index": i, "stage": boat_stage(i)}
 		if boat.has("walk"):
 			entry["deck"] = _world_rect(boat["walk"])
 		out.append(entry)
 	return out
+
+
+## The boat at `index` as a node, or null (not built yet, or gone down before
+## this street was built).
+func boat_node(index: int) -> HarbourBoat:
+	if index < 0 or index >= _boats.size():
+		return null
+	return _boats[index]
+
+
+func boat_stage(index: int) -> String:
+	if index < _boats.size():
+		var node := _boats[index]
+		return "gone" if node == null else node.stage
+	var fate: Dictionary = _fates().get(index, {})
+	return str(fate.get("stage", "moored"))
+
+
+## What became of this street's boats before it was built: index -> {"stage", "char"}.
+func _fates() -> Dictionary:
+	var town := get_parent()
+	if town != null and town.has_method("boat_fates_of"):
+		return town.boat_fates_of(coordinate)
+	return {}
+
+
+## The water has closed over a boat: its waterline leaves the water.
+func _on_boat_closed(index: int) -> void:
+	if _gone.has(index):
+		return
+	_gone.append(index)
+	if _basin != null and is_instance_valid(_basin):
+		_basin.mesh = _water_of(kind, runs_west, runs_east, _gone)
 
 
 ## True if p stands over open water in this street.
@@ -563,8 +636,9 @@ static func design(street: String) -> Dictionary:
 
 ## The street's stone, timber and boats, cut once per kind and side: the
 ## waterside mesh (kept by a Square), the quayside one (in the scenery a Square
-## clears), what may be walked over the water, the boats, the solid footprints
-## on the quay, the bollards, and the outlines the water foams round.
+## clears), what may be walked over the water, the boats (each with its own
+## mesh, "mesh", and waterline, "line"), the solid footprints on the quay, the
+## bollards, and the outlines the water foams round.
 static func _cut_of(street: String, cam: float) -> Dictionary:
 	var key := "%s|%d" % [street, int(cam)]
 	if _cuts.has(key):
@@ -598,10 +672,15 @@ static func _cut_of(street: String, cam: float) -> Dictionary:
 		Kit.jetty(side, x0, x1, LIP - 0.35, MOLE + 0.35, rng, j[2], cam)
 		walk.append(Rect2(x0 + 0.1, LIP - 0.7, x1 - x0 - 0.2, MOLE - LIP + 1.4))
 		solids.append(Kit.rect_outline(Rect2(x0, LIP, x1 - x0, MOLE - LIP)))
+	# Each boat is cut on its own (harbour_boat.gd), its planks into the stone's.
+	var own: Array[Kit.Cut] = []
 	for boat: Dictionary in d.boats:
-		boats.append(_boat(side, boat, cam, rng, walk, solids, posts))
-	# Mooring lines from the bow and stern of each walkable boat to the nearest bollards.
-	for boat: Dictionary in boats:
+		own.append(Kit.Cut.new())
+		boats.append(_boat(own.back(), side, boat, cam, rng, walk, solids, posts))
+	# Mooring lines from the bow and stern of each boat to the nearest bollards:
+	# they go with the boat.
+	for i in boats.size():
+		var boat := boats[i]
 		var at: Vector2 = boat["at"]
 		var half: float = boat["length"] * 0.5
 		for end: float in [-1.0, 1.0]:
@@ -611,7 +690,8 @@ static func _cut_of(street: String, cam: float) -> Dictionary:
 				if absf(p.x - tip.x) < 4.5 and (best == Vector2.INF or p.distance_to(tip) < best.distance_to(tip)):
 					best = p
 			if best != Vector2.INF:
-				Kit.rope(side, Vector3(best.x, 0.45, best.y), Vector3(tip.x, 0.16, tip.y + signf(best.y - tip.y) * boat["beam"] * 0.3), 0.3)
+				Kit.rope(own[i], Vector3(best.x, 0.45, best.y), Vector3(tip.x, 0.16, tip.y + signf(best.y - tip.y) * boat["beam"] * 0.3), 0.3)
+		boat["mesh"] = own[i].commit()
 	if d.crane != Vector3.INF:
 		var crane: Vector3 = d.crane
 		Kit.crane(land, Vector2(crane.x, crane.y), crane.z, 1.3)
@@ -652,9 +732,10 @@ static func _cut_of(street: String, cam: float) -> Dictionary:
 	return out
 
 
-## One boat cut into `cut`, its planks to the stone, what may be walked of it
-## added to `walk` and its waterline to `solids`; returns it as the hooks tell it.
-static func _boat(cut: Kit.Cut, boat: Dictionary, cam: float, rng: RandomNumberGenerator, walk: Array[Rect2],
+## One boat cut into `cut`, its planks into `stone`, what may be
+## walked of it added to `walk` and its waterline to `solids`; returns it as the
+## hooks tell it, with its waterline ("line").
+static func _boat(cut: Kit.Cut, stone: Kit.Cut, boat: Dictionary, cam: float, rng: RandomNumberGenerator, walk: Array[Rect2],
 		solids: Array[PackedVector2Array], posts: Array[Vector2]) -> Dictionary:
 	var build: Dictionary = BOATS[boat["type"]]
 	var at: Vector2 = boat["at"]
@@ -668,7 +749,7 @@ static func _boat(cut: Kit.Cut, boat: Dictionary, cam: float, rng: RandomNumberG
 	var line := Kit.hull(cut, at, length, beam, plan, deck, Kit.WATER_Y - 0.06, cam, rng, build["decked"], openings, build["rail"],
 			3 if boat["type"] == "cog" else 2, build["sheer"])
 	solids.append(line)
-	var out := {"type": boat["type"], "at": at, "length": length, "beam": beam, "planks": []}
+	var out := {"type": boat["type"], "at": at, "length": length, "beam": beam, "planks": [], "line": line}
 	if build["walk"]:
 		# The waist, where the deck keeps nine tenths of its breadth.
 		var inner_l := length - 0.5
@@ -685,12 +766,12 @@ static func _boat(cut: Kit.Cut, boat: Dictionary, cam: float, rng: RandomNumberG
 			var hb := Kit.half_beam(at, length, beam, plan, x)
 			if plank[1] == "lip":
 				var on := at.y - hb + 0.35
-				Kit.gangplank(cut, x, LIP - 0.45, on, 0.12, deck + 0.05, PLANK - 0.3, rng)
+				Kit.gangplank(stone, x, LIP - 0.45, on, 0.12, deck + 0.05, PLANK - 0.3, rng)
 				walk.append(Rect2(x - PLANK * 0.5, LIP - 0.7, PLANK, r.position.y + 0.4 - (LIP - 0.7)))
 				out["planks"].append({"land": Vector2(x, LIP - 0.45), "deck": Vector2(x, on), "to": "lip"})
 			else:
 				var on := at.y + hb - 0.35
-				Kit.gangplank(cut, x, on, MOLE + 0.45, deck + 0.05, 0.12, PLANK - 0.3, rng)
+				Kit.gangplank(stone, x, on, MOLE + 0.45, deck + 0.05, 0.12, PLANK - 0.3, rng)
 				walk.append(Rect2(x - PLANK * 0.5, r.end.y - 0.4, PLANK, MOLE + 0.7 - (r.end.y - 0.4)))
 				out["planks"].append({"land": Vector2(x, MOLE + 0.45), "deck": Vector2(x, on), "to": "mole"})
 	match boat["type"]:

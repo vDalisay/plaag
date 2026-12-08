@@ -249,7 +249,7 @@ func _ready() -> void:
 			pits_hunt_film.game = game
 			game.add_child.call_deferred(pits_hunt_film)
 		return
-	if args.has("--harbour-hunt-film"):
+	if args.has("--harbour-hunt-film") or args.has("--harbour-sink-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"harbour_hunt_film"):
 			get_tree().root.set_meta(&"harbour_hunt_film", true)
