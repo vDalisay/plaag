@@ -115,7 +115,7 @@ const SPENT_R := 4.4
 ## Fire by dwell, whole wounds.
 const FIRE_TICK := 0.15
 const FIRE_WOUND_EVERY := 0.5
-const ROAR_WOUND_EVERY := 0.8      # the roar's breath drives the swarm back more than it burns it
+const ROAR_WOUND_EVERY := 1.0      # the roar's breath drives the swarm back more than it burns it: one wound a roar at most
 const RING_WOUND_EVERY := 1.0      # the seal's flames, to what of the swarm spills onto them
 
 ## Damage & attrition (shares of the Lead Rat's max_health, shielded by church/shield.gd).
