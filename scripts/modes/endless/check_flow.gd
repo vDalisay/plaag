@@ -19,6 +19,7 @@ var failures := 0
 var folder := "res://docs/work/modes/endless/"
 var capture := false
 var _inq_boss: Node3D = null   # check_inquisitor_end's foe, kept by _inquisitor_tend()
+var _inq_was_at := Vector3.ZERO  # where the Lead Rat stood before it, given back after
 
 func check(ok: bool, message: String) -> void:
 	checks += 1
@@ -1115,6 +1116,7 @@ func check_inquisitor_end() -> void:
 	var was_god: bool = lead.god_mode
 	var was_run_name: String = church.run_name
 	var was_beaten: String = church.end_boss_beaten
+	_inq_was_at = lead.global_position
 	lead.god_mode = true
 	while scene.picker.visible or get_tree().paused:
 		if scene.picker.visible:
@@ -1402,10 +1404,10 @@ func check_inquisitor_end() -> void:
 	var knot_to: float = boss._ring_dist(knot.end) if knot != null and is_instance_valid(boss) else INF
 	check(is_instance_valid(boss) and boss.saw_two and knot != null and not knot.over and not knot.lured.is_empty() and knot_to < knot_from - 0.5,
 		"Inquisitor end: in Ward II he throws two chains at once and drags a knot of the Colony to his pyre (%.1f->%.1f m)" % [knot_from, knot_to])
-	# Ward II: four chains broken leave him exhausted.
+	# Ward II: its chains broken (WARD2_BREAKS) leave him exhausted.
 	var ward2_done: bool = await _inquisitor_bite_until(boss, func() -> bool: return not is_instance_valid(boss) or boss.state == boss.EXHAUSTED or boss.ward != 2, 60.0)
 	check(ward2_done and is_instance_valid(boss) and boss.ward == 2 and boss.state == boss.EXHAUSTED and boss.progress == InquisitorSealedScript.WARD2_BREAKS and boss.raid_open(),
-		"Inquisitor end: breaking four chains leaves him exhausted in Ward II (progress=%d)" % (boss.progress if is_instance_valid(boss) else -1))
+		"Inquisitor end: breaking his chains leaves him exhausted in Ward II (progress=%d of %d)" % [boss.progress if is_instance_valid(boss) else -1, InquisitorSealedScript.WARD2_BREAKS])
 	condemned = await _inquisitor_fill(boss, 2)
 	check(condemned and is_instance_valid(boss) and boss.ward == 3 and boss.state == boss.FIGHT,
 		"Inquisitor end: Ward II empties through its lull into Ward III")
@@ -1632,6 +1634,8 @@ func _inquisitor_done(boss: Variant, was_god: bool, was_run_name: String, was_be
 		church.page._dismiss()
 	church.end_boss_beaten = was_beaten
 	church.run_name = was_run_name
+	# The checks after this one find the Lead Rat where it stood before the fight.
+	_inquisitor_put_lead(_inq_was_at)
 	await wait_seconds(0.4)
 	scene._rat.god_mode = was_god
 

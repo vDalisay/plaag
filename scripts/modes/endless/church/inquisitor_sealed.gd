@@ -10,11 +10,11 @@ extends "res://scripts/modes/endless/church/sealed_fight.gd"
 ##   Ward II, the Pits: fire runs along the trenches across the square (the Pits'
 ##     own, or two or three he lays himself, marked in the enemy ink), and he throws
 ##     two chains at once, one at the Lead Rat and one into a knot of the Colony,
-##     which he drags to the pyre to burn. Break four chains: exhausted again.
+##     which he drags to the pyre to burn. Break five chains: exhausted again.
 ##   Lull: the condemned flee again.
 ##   Ward III, the Auto-da-fe: the stakes of the seal light and the ring steps
 ##     inward; crosses fall in a lattice, the gaps shown first; the chains come
-##     quicker. At the last kneel he burns on his own pyre.
+##     quicker. At the fourth and last kneel he burns on his own pyre.
 ## Fire (trenches, the stepping ring, the pyre) wounds by dwell, one whole wound a
 ## tick (colony.gd single_wounds); the crosses are Church light, as the other
 ## sealed fights' blows. Built on church/sealed_fight.gd (seal, framing view,
@@ -33,20 +33,22 @@ const BOUND := [8, 6, 0]          # condemned bound to the stakes in each Ward
 const PYRE_R := 3.1
 const PYRE_REACH := 1.9           # dragged this near the pyre, it takes
 const PYRE_BURN := 2.4
+const PYRE_FLING := 3.5           # metres the flare throws the swarm as the pyre takes
 const PYRE_STAKE := 1.25
 
 ## The chain (per Ward).
 const CHAIN_WARN := [1.45, 1.3, 1.0]
 const CHAIN_FIRST := [4.2, 3.0, 3.4]
 const CHAIN_GAP := [5.5, 6.0, 4.2]
-const DRAG := [4.1, 4.4, 4.8]     # metres a second, hand over hand
+const DRAG := [3.8, 4.1, 4.5]     # metres a second, hand over hand
 const STRETCH := [4.2, 4.6, 5.0]  # metres past its length before it breaks
 const GRIP := 0.75                # one pull and a new grip
-const PULL := 0.56
+const PULL := 0.48
 const HELD_AT_LEAST := 0.6
 const HAUL_MOST := 9.0
 const LINKS := 3
-const LINK_CAP := 28.0
+const LINK_CAP := 40.0           # the most a link's meter climbs in a second
+const LINK_HALF := 12.0           # half of it at this bite rate: a thin Colony bites slower
 const LINK_CLEANSE := 4.0
 const LANE_HALF := 0.8
 const KNOT_R := 2.6
@@ -69,8 +71,8 @@ const CROSS_HALF := 1.2
 const CROSS_STAFF := 1.7
 
 ## Ward II: the Pits.
-const WARD2_BREAKS := 4
-const WARD2_SHARE := 5.0
+const WARD2_BREAKS := 5
+const WARD2_SHARE := 4.6
 const TRENCH_EVERY := 6.4
 const TRENCH_WARN := 1.9
 const FIRE_RUN := 9.0             # metres a second the fire runs along a trench
@@ -79,7 +81,7 @@ const TRENCH_LEAST := 6.0
 const TRENCH_HALF := 1.1
 
 ## Ward III: the Auto-da-fe.
-const WARD3_BREAKS := 3
+const WARD3_BREAKS := 4
 const RING_STEPS := 3
 const RING_STEP_TO := 0.62        # of the seal he began with
 const STEP_EVERY := 8.5
@@ -104,8 +106,8 @@ const FIRE_TICK := 0.15
 const FIRE_WOUND_EVERY := 0.4
 
 ## Damage & attrition (shares of Lead Rat max_health, shielded by church/shield.gd).
-const WOUND := {"cross": 0.40, "lattice": 0.42, "chain_lane": 0.0, "trench": 0.30, "ring_band": 0.34, "pyre": 0.5}
-const CEILING := {"cross": 0.07, "lattice": 0.08, "chain_lane": 0.04}
+const WOUND := {"cross": 0.48, "lattice": 0.50, "chain_lane": 0.0, "trench": 0.36, "ring_band": 0.40, "pyre": 0.38}
+const CEILING := {"cross": 0.055, "lattice": 0.07, "chain_lane": 0.04}
 const FIRE := ["trench", "ring_band", "pyre"]
 
 enum { ENTER, FIGHT, KNEEL, EXHAUSTED, LULL, DIE }
@@ -185,7 +187,7 @@ func begin() -> void:
 	_init_sealed_rec(&"inquisitor_end", {
 		"chains_thrown": 0, "chains_hooked": 0, "chains_broken": 0, "chains_outrun": 0, "chains_bitten": 0,
 		"chains_burned": 0, "knots": 0, "pyre_burns": 0, "trenches_given": 0, "trenches_laid": 0,
-		"trench_runs": 0, "ring_steps": 0, "lattices": 0, "fire_wounds": 0, "fire_kills": 0,
+		"trench_runs": 0, "ring_steps": 0, "lattices": 0, "fire_wounds": 0, "fire_kills": 0, "lead_by": {}, "bite_secs": 0.0,
 	})
 
 
@@ -826,6 +828,7 @@ func _make_links(c: Chain) -> void:
 	for k in LINKS:
 		var s := Soul.new("link", LINK_CAP / (1.0 + 0.12 * pilgrimage) / sqrt(health_mult))
 		s.infection.cleanse_rate = LINK_CLEANSE
+		s.infection.gain_half = LINK_HALF
 		s.top_level = true
 		add_child(s)
 		s.global_position = _flat(_hand()).lerp(c.end, (float(k) + 1.0) / float(LINKS + 1))
@@ -888,7 +891,7 @@ func _haul_lead(c: Chain, delta: float) -> void:
 		c.over = true
 		rec["chains_burned"] = int(rec["chains_burned"]) + 1
 		_light_pyre()
-		lead.knockback(ring_at, 0.55)
+		lead.knockback(ring_at, 1.6)
 		act = "reel"
 		act_left = REEL_TIME / haste()
 
@@ -990,6 +993,7 @@ func _chain_broken(c: Chain) -> void:
 		rec["chains_outrun"] = int(rec["chains_outrun"]) + 1
 	else:
 		rec["chains_bitten"] = int(rec["chains_bitten"]) + 1
+		rec["bite_secs"] = snappedf(float(rec["bite_secs"]) + c.hooked, 0.1)
 	var goal := _ward_goal()
 	var meter := heart.infection
 	if ward == 3:
@@ -1020,6 +1024,10 @@ func _light_pyre() -> void:
 	b.at = _flat(ring_at)
 	b.radius = PYRE_R
 	b.patches.append(light.open(Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R, 0.0), 3))
+	# The flare throws the swarm off the faggots; what walks back in burns by dwell.
+	# (The Lead Rat is thrown by its haul, after the flare has had it.)
+	if colony.sim != null:
+		colony.sim.knockback_circle(ring_at, PYRE_R + 0.6, PYRE_FLING, false, 0.0)
 	for k in 10:
 		church.bits.spear(ring_at + Vector3(0.0, 0.4, 0.0), TAU * float(k) / 10.0, PYRE_R * 1.4, 0.3)
 	shake(0.5)
@@ -1070,14 +1078,16 @@ func _step_exhausted(delta: float) -> void:
 		begin_shrug(true, -1.0)
 	if shrug.active:
 		return
-	# Still open to be bitten if the swarm hung back; he burns on, slower.
+	# Still open to be bitten if the swarm hung back; he burns on, slower: a single
+	# cross planted at his own feet, its arms turned off the Lead Rat's way to him,
+	# so whoever bites him pays and the way in stays open. Never the trenches, whose
+	# long fires would keep the swarm off him.
 	_idle_t -= delta
 	if _idle_t <= 0.0:
 		_idle_t = IDLE_GAP / haste()
-		if ward == 2 and not trenches.is_empty():
-			_fire_trenches(1)
-		else:
-			_cross_volley(1)
+		act = "raise"
+		act_left = CROSS_WARN / haste()
+		_cast_cross(_inside(position, 1.0), _lead_angle() + PI * 0.25, CROSS_WARN / haste())
 
 
 func _begin_lull() -> void:
@@ -1104,10 +1114,16 @@ func _ceiling_share(b: Blow) -> float:
 
 
 func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
+	var hits_before := int(rec["lead_hits"])
+	var got := 0
 	if FIRE.has(b.kind):
 		_strike_lead(b, inside, rest)
-		return 0
-	return super._burn(b, inside, rest)
+	else:
+		got = super._burn(b, inside, rest)
+	if int(rec["lead_hits"]) > hits_before:
+		var by: Dictionary = rec["lead_by"]
+		by[b.name] = int(by.get(b.name, 0)) + 1
+	return got
 
 
 ## The Lead Rat in his fire: the Colony shields it, as from his light (church/shield.gd).
