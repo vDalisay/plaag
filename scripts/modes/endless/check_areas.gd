@@ -297,9 +297,16 @@ static func _check_pits_streets(flow: Node, pits: Node) -> void:
 	await _check_pits_trenches(flow, pits, list)
 
 	# A Square opened over the Pits: on open ground, the pits' walls left standing.
+	# The Lead Rat is set down at it so its four streets stand in the field.
 	var sq: Vector3 = pits.squares.take(pits)
-	for _f in 4:
+	lead.global_position = Vector3(sq.x, lead.global_position.y, sq.z)
+	lead.velocity = Vector3.ZERO
+	# Long enough for the round to see the Lead Rat in another street and move its field.
+	for _f in 30:
+		_clear_interrupts(pits)
 		await flow.get_tree().physics_frame
+	await _settle_streets(flow, pits)
+	nav = pits._colony.nav
 	var edge: Dictionary = pits.pit_edge(sq)
 	var kept := 0
 	var near := 0
@@ -313,9 +320,11 @@ static func _check_pits_streets(flow: Node, pits: Node) -> void:
 			near += 1
 			if pits._colony.nav.is_blocked_xy(o.get_center().x, o.get_center().y):
 				kept += 1
-	flow.check(sq.is_finite() and not pits._colony.nav.is_blocked_xy(sq.x, sq.z) and not pits.is_in_pit(sq)
+	var sq_blocked: bool = nav.is_blocked_xy(sq.x, sq.z)
+	flow.check(sq.is_finite() and nav.bounds.has_point(Vector2(sq.x, sq.z)) and not sq_blocked and not pits.is_in_pit(sq)
 			and float(edge.get("distance", INF)) >= 6.0,
-		"Pits streets: a Square opens on open ground (at %.1f, %.1f; pit %.1f m off)" % [sq.x, sq.z, float(edge.get("distance", -1.0))])
+		"Pits streets: a Square opens on open ground (at %.1f, %.1f; pit %.1f m off; blocked=%s)" % [
+			sq.x, sq.z, float(edge.get("distance", -1.0)), str(sq_blocked)])
 	flow.check(near >= 1 and kept == near,
 		"Pits streets: a Square leaves the pits by it standing (%d of %d still shut)" % [kept, near])
 
