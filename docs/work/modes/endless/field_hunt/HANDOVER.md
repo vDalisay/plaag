@@ -198,3 +198,34 @@ Run from `C:\Users\Home\Documents\plaag-fieldhunt` using the isolated runner (`d
      - `field_hunt_07_rat_knotter_snatch_mark_3440x1440.jpg`
      - `field_hunt_08_rat_knotter_knot_swing_mark_3440x1440.jpg`
      - `field_hunt_09_rat_knotter_knot_swing_land_3440x1440.jpg`
+
+
+---
+
+## Opus review (2026-12-08)
+
+Reviewed the code and ran the checks on `fieldhunt`, then filmed it at 3440x1440 on the hidden desktop.
+
+**Checks**
+- `--endless-check --area=countryside --field-hunt-check --seed=43`: `ENDLESS_FIELD_HUNT checks=32 failed=0`.
+- `--pits-hunt-check` (`--area=pits`): 30/30. The Fumigator's move to `wind.gd` keeps its dice: the drift still draws from the rng only when rendered, as before.
+- `--field-folk-check`: 15/15. `--areas-check`: 39/39 on this branch's base.
+- The town on seeds 43 and 57 and the quick suite run on horde after the merge.
+
+**Film:** `FIELD_HUNT_FILM ok=true`, 10 frames in `films/`. All three read in play: the pincer marks with their gap, the creeping line, the skirt ring and pounce circles, and the swing sector with its open rear.
+
+**What I accepted, and why**
+- **The fire lines kill on contact.** `WeaponComponent.FirePatch` hits every follower it touches each physics frame. With whole wounds (`single_wounds`), that kills in two frames once a patch is 0.25 s old. Every enemy fire in Endless already works this way (the Bone-Burner's rings, the Pit Watch's rings, the Doctor's fire), so the Field-Burner's lines are deadly walls, marked 1.1 s ahead and creeping at 2.8 to 3.3 m/s with a 3.4 m gap. The lane's own dwell counter (`FIRE_WOUND_EVERY`) adds nothing to the damage; it stays as telemetry (`line_burned_ids`) for the check.
+- **Taking rats out of the Colony.** The Rat-Knotter and the cats move a rat to `Colony.FAR_OFF` and `kill_rat` it, as the Glutton already does. Knotted rats come back with their Breed, wounds and age when he is beaten.
+- **Cats as quarry.** The cats join `townsfolk` (and `raid_quarry` in Wards) with an `InfectionComponent`, as the Fumigator's Ward targets do, so the swarm bites them.
+
+**Wants a playtest**
+- **Lights.** Each fire line is about 8 `FirePatch` nodes, each with its own `FireLight`, so a pincer is about 16 moving lights. Watch the frame cost in a pincer with the Pit Watch's or the Bone-Burner's fire on screen.
+- **Pressure.** Whether the creeping lines are too harsh. The tuning knobs are `CREEP_SPEED`, `LINE_MARK_TIME` and `GAP_WIDTH`.
+- **The Mother of Cats.** Whether she grows too hard to beat after many deliveries (cap 3.0x).
+- **The Rat-Knotter's reach.** At 14 rats he reaches 8 m and sweeps 151 degrees.
+
+**Art debt (Opus).**
+- All of section 5.
+- Enemy fire is still cut as black tongues, which at 3440 read as a row of black stones rather than burning stubble. That is the same weak spot as the fire Cordon and the Bone-Burner's rings: one recut of `FirePatch` fixes all of them.
+- The Mother of Cats at full growth is taller than the frame at the game's zoom. Her growth should go into width, not height, when she is drawn.
