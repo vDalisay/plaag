@@ -1,0 +1,21 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/pressure_ladder.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+area_minutes = 15.0
+max_active = 3
+retire_seconds = 60.0
+hue_base_seconds = 90.0
+hue_min_seconds = 48.0
+cordon_base_seconds = 180.0
+cordon_min_seconds = 110.0
+cordon_from_seconds = 120.0
+rungs = [
+{"id": "pitchfork_levy", "arrive": 1.0, "weight": 1.05, "least": 12, "columns": 4, "speed": 2.95, "gain": 0.85, "roles": ["carpenter", "sweeper", "baker", "market_seller"], "prop": "fork", "style": "peasant_levy", "plated": false, "ranked": true, "scale": 1.02, "head_cost": 1.15, "spawner_type": "countryside_levy", "toast": "Pitchfork levy", "feast": "Pitchforks in the lanes", "hue_min": 10, "hue_max": 16},
+{"id": "reapers", "arrive": 2.6, "weight": 1.0, "least": 6, "columns": 3, "speed": 2.85, "gain": 0.62, "roles": ["carpenter", "sweeper"], "prop": "fork", "style": "reapers", "plated": false, "ranked": false, "scale": 1.06, "head_cost": 1.35, "spawner_type": "countryside_reaper", "toast": "Reapers", "feast": "Scythes in the wheat", "hue_min": 6, "hue_max": 14},
+{"id": "flail_men", "arrive": 5.5, "weight": 1.05, "least": 14, "columns": 5, "speed": 3.05, "gain": 0.58, "roles": ["carpenter", "sweeper", "baker", "market_seller"], "prop": "fork", "style": "peasant_levy", "plated": false, "ranked": true, "scale": 1.07, "head_cost": 1.4, "spawner_type": "countryside_levy", "toast": "Flail-men", "feast": "Flails and forks", "hue_min": 10, "hue_max": 18},
+{"id": "harvest_reapers", "arrive": 9.0, "weight": 1.05, "least": 8, "columns": 4, "speed": 2.95, "gain": 0.45, "roles": ["carpenter", "sweeper"], "prop": "fork", "style": "reapers", "plated": true, "ranked": false, "scale": 1.11, "head_cost": 1.55, "spawner_type": "countryside_reaper", "toast": "Harvest Reapers", "feast": "The harvest turns out", "hue_min": 8, "hue_max": 16},
+{"id": "shire_muster", "arrive": 12.2, "weight": 1.1, "least": 16, "columns": 5, "speed": 3.1, "gain": 0.36, "roles": ["carpenter", "sweeper", "town_guard"], "prop": "standard", "style": "peasant_levy", "plated": true, "ranked": true, "scale": 1.14, "head_cost": 1.65, "spawner_type": "countryside_levy", "toast": "Shire muster", "feast": "The shire rises", "hue_min": 12, "hue_max": 20}
+]

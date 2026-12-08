@@ -18,6 +18,9 @@ const BANDS := {
 	"harbour_watch": "Glutton", "harbour_pikemen": "Glutton", "harbour_wardens": "Glutton",
 	"corpse_bearers": "Brood", "gravediggers": "Frenzy", "mattock_men": "Frenzy",
 	"pit_watch": "Glutton", "pyre_keepers": "Glutton", "pit_wardens": "Glutton",
+	"peasants": "Brood", "shepherds": "Carrion",
+	"pitchfork_levy": "Frenzy", "reapers": "Frenzy",
+	"flail_men": "Glutton", "harvest_reapers": "Frenzy", "shire_muster": "Glutton",
 }
 ## And its streets stand more often.
 const STREETS := {"Brood": "alley", "Carrion": "churchyard", "Contagion": "riverside", "Frenzy": "market", "Glutton": "granary"}

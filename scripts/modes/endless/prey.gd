@@ -229,7 +229,8 @@ func _population(delta: float) -> void:
 	# The first people come by the handful.
 	if now >= _next_band and now < EARLY and scene.crowd.has_method("send"):
 		_next_band = now + dice.randf_range(25.0, 34.0)
-		scene.crowd.send("ratters", dice.randi_range(2, 3))
+		var early_kind: String = "pitchfork_levy" if scene.crowd.has_method("is_countryside") and bool(scene.crowd.call("is_countryside")) else "ratters"
+		scene.crowd.send(early_kind, dice.randi_range(2, 3))
 
 
 ## Puts a flock down in a street out of sight, before the Lead Rat if it can.

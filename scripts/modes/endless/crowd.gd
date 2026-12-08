@@ -12,6 +12,7 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
 const PitsFolk := preload("res://scripts/modes/endless/pits_folk.gd")
+const FieldFolk := preload("res://scripts/modes/endless/field_folk.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
@@ -98,6 +99,24 @@ const PITS_FEASTS := {
 	"corpse_bearers": "Dead carts at the pits",
 	"flagellants": "The flagellants walk",
 }
+## The Countryside's passive/patrol Bands (hostile rungs come from data/endless/countryside_pressure_ladder.tres).
+## Stand-in figures: Peasants as market folk with forks, Pilgrims as the town's pilgrims, Shepherds as water carriers.
+const COUNTRYSIDE_BASE_KINDS := {
+	"peasants": [0.3, 1.15, 14, 0, 1.25, 1.0, ["baker", "water_carrier", "market_seller", "sweeper", "carpenter"], "fork"],
+	"pilgrims": [0.8, 0.85, 10, 3, 2.3, 0.9, ["pilgrim"], "cross"],
+	"shepherds": [1.4, 0.7, 4, 2, 2.2, 0.9, ["water_carrier"], "stick"],
+}
+const COUNTRYSIDE_RETINUE_SPEC := [0.0, 0.0, 8, 0, 3.6, 0.22, ["carpenter", "sweeper"], "fork"]
+const COUNTRYSIDE_ARRIVALS := {
+	"peasants": "Peasants",
+	"pilgrims": "Pilgrims",
+	"shepherds": "Shepherds",
+}
+const COUNTRYSIDE_FEASTS := {
+	"peasants": "The fields empty",
+	"pilgrims": "The abbey road",
+	"shepherds": "Dogs in the fields",
+}
 ## The kinds this Run: the base ones, plus the ladder's rungs (register_ladder).
 var KINDS: Dictionary = BASE_KINDS.duplicate(true)
 ## Comes with an Exterminator, never by itself.
@@ -161,6 +180,7 @@ var pressure := preload("res://scripts/modes/endless/pressure.gd").new()
 var folk_set := "town"
 var harbour: HarbourFolk
 var pits: PitsFolk
+var fields: FieldFolk
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -241,6 +261,14 @@ func setup(owner_scene: Node) -> void:
 		pits = PitsFolk.new()
 		add_child(pits)
 		pits.setup(self)
+	elif folk_set == "countryside":
+		KINDS = COUNTRYSIDE_BASE_KINDS.duplicate(true)
+		ARRIVALS = COUNTRYSIDE_ARRIVALS.duplicate()
+		FEASTS = COUNTRYSIDE_FEASTS.duplicate()
+		HOSTILE = []
+		fields = FieldFolk.new()
+		add_child(fields)
+		fields.setup(self)
 	add_child(volleys)
 	volleys.setup(self)
 	add_child(siege)
@@ -289,11 +317,17 @@ func is_pits() -> bool:
 	return folk_set == "pits"
 
 
+func is_countryside() -> bool:
+	return folk_set == "countryside"
+
+
 func default_passive_kind() -> String:
 	if is_harbour():
 		return "dockers"
 	if is_pits():
 		return "corpse_bearers"
+	if is_countryside():
+		return "peasants"
 	return "market"
 
 
@@ -302,6 +336,8 @@ func default_hostile_kind() -> String:
 		return "sailors"
 	if is_pits():
 		return "gravediggers"
+	if is_countryside():
+		return "pitchfork_levy"
 	return "mob"
 
 
@@ -310,6 +346,8 @@ func escort_band_kind(v: float) -> String:
 		return "fishwives" if v >= 2.2 else "dockers"
 	if is_pits():
 		return "flagellants" if v >= 2.2 else "corpse_bearers"
+	if is_countryside():
+		return "pilgrims" if v >= 2.2 else "peasants"
 	return "pilgrims" if v >= 2.2 else "market"
 
 
@@ -601,6 +639,16 @@ func new_band(kind: String) -> Band:
 		band.plated = false
 		band.ranked = false
 		band.body_scale = 1.0
+	elif kind == "peasants":
+		band.style = "market"
+		band.plated = false
+		band.ranked = false
+		band.body_scale = 1.0
+	elif kind == "shepherds":
+		band.style = "shepherds"
+		band.plated = false
+		band.ranked = false
+		band.body_scale = 1.0
 	else:
 		band.style = kind
 		band.plated = kind in ["guards", "retinue"]
@@ -639,7 +687,7 @@ func send(kind: String, size: int) -> bool:
 	var here: Vector2i = scene.coordinate_at(p)
 	if band.style != "market":
 		band.route = _route(cell, here)
-		if kind in ["pilgrims", "flagellants", "fishwives"]:
+		if kind in ["pilgrims", "flagellants", "fishwives", "shepherds"]:
 			# Straight on past the Lead Rat and out on the other side.
 			var on := here - cell
 			band.route.append_array(_route(here, here + Vector2i(clampi(on.x, -1, 1), clampi(on.y, -1, 1))))
@@ -755,6 +803,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.prop = "fork"
 			"pit_watch", "pyre_keepers", "pit_wardens":
 				p.prop = "standard" if band.kind == "pit_wardens" and band.rank % 5 == 0 else "torch"
+			"pitchfork_levy", "flail_men", "shire_muster":
+				p.prop = "standard" if band.kind == "shire_muster" and band.rank % 5 == 0 else "fork"
+			"reapers", "harvest_reapers":
+				p.prop = "fork"
 			_:
 				p.prop = "hunter" if band.rank % 5 == 0 else band.prop
 	else:
@@ -776,6 +828,15 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 			"pit_watch":
 				p.task = Person.LEAD if band.rank % 9 == 3 else Person.FLANK if absf(slot.x) > 1.9 else Person.LINE
 				p.prop = "standard" if band.kind == "pit_wardens" and band.rank % 5 == 0 else "torch"
+			"peasant_levy":
+				p.task = Person.LEAD if band.rank % 7 == 2 else Person.RATS
+				p.prop = "standard" if band.kind == "shire_muster" and band.rank % 5 == 0 else "fork"
+			"reapers":
+				p.task = Person.LEAD if band.rank % 4 == 1 else Person.RATS
+				p.prop = "fork"
+			"shepherds":
+				p.task = Person.NOTHING
+				p.prop = "stick"
 			"ratters":
 				p.task = Person.LEAD if band.rank % 3 == 0 else Person.RATS
 				p.prop = "stick"
@@ -800,12 +861,16 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 					p.prop = "standard" if band.rank % 4 == 0 else ("torch" if p.role == "lantern_watchman" else "hunter")
 				elif is_pits():
 					p.prop = "standard" if band.rank % 4 == 0 else "torch"
+				elif is_countryside():
+					p.prop = "standard" if band.rank % 4 == 0 else "fork"
 				else:
 					p.prop = "standard" if band.rank % 4 == 0 else ""
 				p.state = Person.ESCORT
 			"market":
 				p.state = Person.MILL
 				p.spot = place
+				if is_countryside() and band.kind == "peasants" and band.rank % 2 == 0:
+					p.prop = "fork"
 	band.rank += 1
 	p.seed_value = dice.randf() * 10.0
 	p.size = dice.randf_range(0.94, 1.08) * band.body_scale
@@ -842,12 +907,14 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		band.host.enlist(p)
 	if band.plated or band.kind in ["guards", "retinue"]:
 		Armour.equip(p.infection, true)
-	elif p.prop in ["fork", "torch"]:
+	elif p.prop in ["fork", "torch"] and band.kind != "peasants":
 		Armour.equip(p.infection, false)
 	if harbour != null:
 		harbour.on_recruit(p)
 	if pits != null:
 		pits.on_recruit(p)
+	if fields != null:
+		fields.on_recruit(p)
 	return p
 
 
@@ -855,7 +922,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 func _guard(boss: Node3D) -> void:
 	if not boss.is_in_group("exterminator"):
 		return
-	var rspec: Array = HARBOUR_RETINUE_SPEC if is_harbour() else (PITS_RETINUE_SPEC if is_pits() else RETINUE_SPEC)
+	var rspec: Array = HARBOUR_RETINUE_SPEC if is_harbour() else (PITS_RETINUE_SPEC if is_pits() else (COUNTRYSIDE_RETINUE_SPEC if is_countryside() else RETINUE_SPEC))
 	var band := Band.new()
 	band.kind = "retinue"
 	band.style = "retinue"
@@ -931,6 +998,8 @@ func _send_off(p: Person) -> void:
 		harbour.on_remove(p)
 	if pits != null:
 		pits.on_remove(p)
+	if fields != null:
+		fields.on_remove(p)
 	p.state = Person.AWAY
 	p.velocity = Vector3.ZERO
 	p.blind_left = 0.0
@@ -969,6 +1038,8 @@ func forget_hidden(p: Person) -> void:
 		harbour.on_remove(p)
 	if pits != null:
 		pits.on_remove(p)
+	if fields != null:
+		fields.on_remove(p)
 	if p.infection.is_infected():
 		scene.director.infected_count = maxi(0, scene.director.infected_count - 1)
 	p.band.living -= 1
@@ -1014,6 +1085,8 @@ func _physics_process(delta: float) -> void:
 			harbour.step(delta)
 		if pits != null:
 			pits.step(delta)
+		if fields != null:
+			fields.step(delta)
 		minds.tick(delta)
 	# At ward scale submit the twelve authored poses. Closer views also
 	# show travel between poses. Steering, wounds and projectiles keep ticking.

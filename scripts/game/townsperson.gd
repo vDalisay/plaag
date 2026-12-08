@@ -130,6 +130,7 @@ const GUARD := preload("res://Assets/characters/guard/guard.glb")
 ## back to the old peasant models.
 const HARBOUR_DOCKER_ROLES := ["baker", "water_carrier", "market_seller", "sweeper", "carpenter"]
 const PITS_CORPSE_BEARER_ROLES := ["baker", "water_carrier", "market_seller", "washerwoman"]
+const COUNTRYSIDE_PEASANT_ROLES := ["baker", "water_carrier", "market_seller", "sweeper", "carpenter"]
 const ROLE_MODELS := {
 	"plain": ["baker", "water_carrier", "washerwoman", "market_seller"],
 	"broom": ["sweeper"],
@@ -995,6 +996,23 @@ func _role_scene(item: String) -> PackedScene:
 			role = p_pick
 			var p_path := "res://Assets/characters/%s/%s.glb" % [p_pick, p_pick]
 			return load(p_path) as PackedScene if ResourceLoader.exists(p_path) else null
+	if def != null and def.id.begins_with("countryside_"):
+		var c_pick := ""
+		match def.id:
+			"countryside_peasant":
+				c_pick = String(COUNTRYSIDE_PEASANT_ROLES[_rng.randi() % COUNTRYSIDE_PEASANT_ROLES.size()])
+			"countryside_pilgrim":
+				c_pick = "water_carrier"
+			"countryside_shepherd":
+				c_pick = "water_carrier"
+			"countryside_reaper":
+				c_pick = "carpenter" if (_rng.randi() & 1) == 0 else "sweeper"
+			"countryside_levy":
+				c_pick = "carpenter" if (_rng.randi() & 1) == 0 else "sweeper"
+		if c_pick != "":
+			role = c_pick
+			var c_path := "res://Assets/characters/%s/%s.glb" % [c_pick, c_pick]
+			return load(c_path) as PackedScene if ResourceLoader.exists(c_path) else null
 	var key := item
 	if look == "guard":
 		key = "guard_torch" if item == "torch" else "guard_club"

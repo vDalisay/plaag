@@ -13,16 +13,20 @@ extends RefCounted
 ##   The Plague Pits (bell_end standing in for the Inquisitor; the Fumigator, the
 ##                    Gravedigger Captain and the Bone-Burner, with the town's four
 ##                    standing in until they are built; step 2)
+##   The Countryside (bell_end standing in for the Cherub; the Field-Burner, the
+##                    Mother of Cats and the Rat-Knotter, with the town's four
+##                    standing in until they are built; step 3)
 ##   The Abbey       (archangel; no Exterminators, the Church hunts; step 4)
 ##
-## The Harbour, the Plague Pits and the Abbey use the town's ground and building kit
-## as stand-ins until their own art is cut. Changing an Area's Exterminators, kit,
-## townsfolk, end boss or next Area is a one-line edit in ROAD below.
+## The Harbour, the Plague Pits, the Countryside and the Abbey use the town's ground
+## and building kit as stand-ins until their own art is cut. Changing an Area's
+## Exterminators, kit, townsfolk, end boss or next Area is a one-line edit in ROAD below.
 
 ## Per-Area difficulty step multipliers applied as pow(step_mult, area.step):
 ##   step 0 (Town):        health x1.00, damage x1.00, pressure x1.00
 ##   step 1 (Harbour):     health x1.35, damage x1.15, pressure x1.20
 ##   step 2 (Plague Pits): health x1.82, damage x1.32, pressure x1.44
+##   step 3 (Countryside): health x2.46, damage x1.52, pressure x1.73
 ##   step 4 (Abbey):       health x3.32, damage x1.75, pressure x2.07
 const HEALTH_STEP := 1.35
 const DAMAGE_STEP := 1.15
@@ -75,6 +79,21 @@ const ROAD: Array[Dictionary] = [
 		"end_boss_title": "The Bell of Saint Roch",
 		"step": 2,
 		"next": "",                 # the Countryside, once built
+	},
+	{
+		"id": "countryside",
+		"name": "The Countryside",
+		"ground_kit": "town",       # stand-in; Countryside art needed
+		"building_kit": "town",     # stand-in; Countryside art needed
+		"streets": TOWN_STREETS,
+		"townsfolk": "countryside", # Peasants, Reapers, Shepherds with dogs, Pilgrims (town figures & hound stand in)
+		# Stand-ins: the Field-Burner, the Mother of Cats and the Rat-Knotter replace these when built.
+		"exterminators": ["piper", "catcher", "doctor", "executioner"],
+		# Stand-in: the Cherub replaces this when built.
+		"end_boss": "bell_end",
+		"end_boss_title": "The Bell of Saint Roch",
+		"step": 3,
+		"next": "",                 # the Abbey, once built
 	},
 	{
 		"id": "abbey",

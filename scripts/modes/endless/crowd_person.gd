@@ -5,6 +5,8 @@ extends StreetWalker
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
 ## Villager roles whose hands are full: they never fight and flee sooner, farther and faster.
 const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller"]
+## Band kinds that keep their own fight/march behaviour even when wearing stand-in villager roles.
+const NON_FLEEING_KINDS := ["elite", "keepers", "peasants", "pitchfork_levy", "flail_men", "shire_muster", "shepherds"]
 ## The fields of every tick are native (native/src/street_walk.h): velocity, order,
 ## state, held, side, task (what they are after), wait (left of what they are doing),
 ## cooldown, touch_left (until they can hurt the Lead Rat by touch again), warned
@@ -49,7 +51,7 @@ func _init() -> void:
 
 
 func fleeing_role() -> bool:
-	return role in FLEEING_ROLES and (band == null or band.kind not in ["elite", "keepers"])
+	return role in FLEEING_ROLES and (band == null or band.kind not in NON_FLEEING_KINDS)
 
 
 func hostile() -> bool:
