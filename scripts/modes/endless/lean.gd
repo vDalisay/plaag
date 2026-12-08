@@ -24,6 +24,8 @@ const BANDS := {
 }
 ## And its streets stand more often.
 const STREETS := {"Brood": "alley", "Carrion": "churchyard", "Contagion": "riverside", "Frenzy": "market", "Glutton": "granary"}
+## The same in the Harbour's streets (areas.gd HARBOUR_STREETS).
+const HARBOUR_STREETS := {"Brood": "net_lofts", "Carrion": "fish_market", "Contagion": "wharf", "Frenzy": "quay", "Glutton": "warehouses"}
 
 var families: Array[String] = []
 var liked: Array[String] = []
@@ -83,12 +85,15 @@ func band(kind: String) -> float:
 	return sqrt(of(BANDS.get(kind, GENERAL)))
 
 
-## The streets this run is built of: a liked family's own twice over.
+## The streets this run is built of: a liked family's own twice over, from
+## whichever Area's streets `all` are.
 func streets(all: Array) -> Array:
 	var out := all.duplicate()
 	for family in liked:
-		if STREETS.has(family):
+		if STREETS.has(family) and all.has(STREETS[family]):
 			out.append(STREETS[family])
+		elif HARBOUR_STREETS.has(family) and all.has(HARBOUR_STREETS[family]):
+			out.append(HARBOUR_STREETS[family])
 	return out
 
 

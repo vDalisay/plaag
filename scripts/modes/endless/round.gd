@@ -4,6 +4,7 @@ signal awakened(kind: String, title: String, text: String)
 
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
+const HarbourChunk := preload("res://scripts/town/harbour_chunk.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 ## Current Area on the Road (areas.gd) and its per-Area difficulty multipliers.
 var area_id := "town"
@@ -12,6 +13,8 @@ var area_step := 0
 var area_health_mult := 1.0
 var area_damage_mult := 1.0
 var area_pressure_mult := 1.0
+## Built of the Harbour's own streets (harbour_chunk.gd): quays, basins, moles.
+var harbour := false
 ## Exact acquisition order of Perks so Walk on replays Evolutions & Abominations cleanly.
 var perk_order: Array[String] = []
 var _carry: Dictionary = {}
@@ -184,6 +187,7 @@ func configure_town() -> void:
 	var folk_set: String = str(area_def.get("townsfolk", "town"))
 	if folk_set != "town" and _spawner != null and _spawner.has_method("configure_area"):
 		_spawner.call("configure_area", folk_set)
+	harbour = Areas.ground_kit_of(area_id) == "harbour"
 	round_title = str(area_def["name"])
 	district_def = district_def.duplicate()
 	chunk_loaded.connect(_loaded)
@@ -356,10 +360,17 @@ func _warm_furnishings() -> void:
 	var present := {}
 	for chunk: Chunk in chunks.values():
 		present[chunk.kind] = true
-	for kind in STREETS + [YARD]:
-		if present.has(kind):
+	var kinds: Array = STREETS + [YARD]
+	if harbour:
+		kinds = Areas.streets_of(area_id) + [YARD]
+		# Each street's stone and boats are cut once for either way a row faces.
+		for kind: String in kinds:
+			for cam: float in [1.0, -1.0]:
+				HarbourChunk._cut_of(HarbourChunk.RITE if kind == YARD else kind, cam)
+	for kind in kinds:
+		if present.has(kind) or harbour and kind == YARD and present.has(HarbourChunk.RITE):
 			continue
-		var sample := Chunk.new()
+		var sample := _new_chunk()
 		sample.visible = false
 		add_child(sample)
 		sample.visual_stage = visual_stage
@@ -381,6 +392,88 @@ func _schedule(cell: Vector2i) -> void:
 
 func themes_at(at: Vector2i) -> Array:
 	return [reservations[at]] if reservations.has(at) else themes
+
+
+func _new_chunk() -> Chunk:
+	return HarbourChunk.new() if harbour else Chunk.new()
+
+
+# ---------------------------------------------------------------- the Harbour's water
+## Whether the street at `to` carries its basin on into `from`, the street next
+## to it along its row: as built, or as its dice will build it.
+func harbour_runs(to: Vector2i, from: Vector2i) -> bool:
+	var next: Chunk = chunks.get(to)
+	if next == null and active != null and active.coordinate == to:
+		next = active
+	if next != null:
+		return next.has_method("water_toward") and next.water_toward(from)
+	return HarbourChunk.harbour_plan(to, world_seed, themes_at(to))[0] != "harbour_square"
+
+
+## Where an Exterminators' Square may straddle four streets: in the Harbour
+## only where two quays meet back to back (an odd row above an even one), so
+## it is whole land with the basins at its north and south.
+func square_cell(cell: Vector2i, ahead: Vector3) -> Vector2i:
+	if not harbour or posmod(cell.y, 2) == 1:
+		return cell
+	return cell + (Vector2i.UP if ahead.z - cell.y * Chunk.SIZE < Chunk.SIZE * 0.5 else Vector2i.DOWN)
+
+
+## The street's kind at `cell`: as built, or as its dice will build it.
+func street_kind_at(cell: Vector2i) -> String:
+	if chunks.has(cell):
+		return (chunks[cell] as Chunk).kind
+	if harbour:
+		return HarbourChunk.harbour_plan(cell, world_seed, themes_at(cell))[0]
+	return Chunk.plan(cell, world_seed, themes_at(cell))[0]
+
+
+## The point of the Harbour's water's edge nearest `p` over the streets that
+## stand: {"at", "out" (unit, towards the water), "distance", "kind" ("lip",
+## "mole" or "end"), "cell"}; empty where no water stands.
+func water_edge(p: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for line: Dictionary in quays():
+		var a: Vector3 = line["a"]
+		var b: Vector3 = line["b"]
+		var ab := b - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var at := a + ab * t
+		var d := Vector2(p.x - at.x, p.z - at.z).length()
+		if d < best_d:
+			best_d = d
+			best = {"at": Vector3(at.x, 0.0, at.z), "out": line["out"], "distance": d, "kind": line["kind"], "cell": line["cell"]}
+	return best
+
+
+## The Harbour's quay edges over the streets that stand, as segments: {"a",
+## "b", "out" (unit, towards the water), "kind" ("lip" the quay's wall, "mole"
+## the mole's, "end" where a basin ends), "cell"}. Empty out of the Harbour.
+func quays() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("quay_lines"):
+			out.append_array(chunk.quay_lines())
+	return out
+
+
+## The boats moored in the streets that stand: {"at", "yaw", "half" (half its
+## length and beam), "kind" ("lighter", "cog", "fisher", "rowing"), "deck"
+## (Rect2 of deck one may stand on; only for boats one may board), "gangplanks"
+## ([{"a" on the stone, "b" on the deck, "to" "lip"/"mole"}]), "cell"}.
+func boats() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chunk: Chunk in chunks.values():
+		if chunk.has_method("boat_list"):
+			out.append_array(chunk.boat_list())
+	return out
+
+
+## True if `p` is over the Harbour's open water (not a deck, plank or jetty).
+func is_open_water(p: Vector3) -> bool:
+	var chunk: Node = chunks.get(coordinate_at(p))
+	return chunk != null and chunk.has_method("in_open_water") and chunk.in_open_water(p)
 
 
 ## The yard of a rite is dressed before its walls are baked.

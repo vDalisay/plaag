@@ -40,8 +40,9 @@ static func open_ground(scene: Node, house: House) -> void:
 	var stay: Array[Dictionary] = []
 	for b: Dictionary in chunk._blockers:
 		var at: Vector3 = into * (b.xf as Transform3D).origin
-		# Its own walls, its wing, and the counter under its window.
-		if absf(at.x) < half.x + 1.6 and at.z > -half.y - 1.4 and at.z < half.y + 1.1:
+		# Its own walls, its wing, and the counter under its window; never the
+		# Harbour's water (harbour_chunk.gd).
+		if not b.get("water", false) and absf(at.x) < half.x + 1.6 and at.z > -half.y - 1.4 and at.z < half.y + 1.1:
 			for shape: Node in chunk._collision.get_children():
 				if shape is CollisionShape3D and Vector2(shape.transform.origin.x - b.xf.origin.x, shape.transform.origin.z - b.xf.origin.z).length_squared() < 0.0004:
 					shape.set_deferred("disabled", true)

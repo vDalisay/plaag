@@ -31,7 +31,10 @@ var _last_goal_cell := Vector2i(-9999, -9999)
 
 
 ## Bakes the static obstacle grid from District bounds and blockers
-## ([{"xf": Transform3D, "half": Vector2}, ...]).
+## ([{"xf": Transform3D, "half": Vector2}, ...]). A blocker flagged "push_z"
+## pushes out along its own z only: the Harbour's open water, cut in strips
+## between its decks and planks, sends a rat back to the stone or the deck at
+## the strip's ends rather than sideways into the next strip of water.
 func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 	_allocate(rect)
 	# Rasterize every blocker into the 0.5u grid and precompute outward escape normals.
@@ -39,6 +42,7 @@ func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 		var xf: Transform3D = b["xf"]
 		var inv := xf.affine_inverse()
 		var half: Vector2 = b["half"]
+		var along_z: bool = b.get("push_z", false)
 		var hx := half.x + rat_margin
 		var hz := half.y + rat_margin
 		var rad := sqrt(hx * hx + hz * hz) + WALL_CELL
@@ -58,7 +62,7 @@ func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 					var ox := hx - absf(l.x)
 					var oz := hz - absf(l.z)
 					var local_out := Vector3.ZERO
-					if ox < oz:
+					if ox < oz and not along_z:
 						local_out.x = (1.0 if l.x >= 0.0 else -1.0) * (ox + WALL_CELL * 0.75)
 					else:
 						local_out.z = (1.0 if l.z >= 0.0 else -1.0) * (oz + WALL_CELL * 0.75)
