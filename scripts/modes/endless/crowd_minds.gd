@@ -7,6 +7,7 @@ extends RefCounted
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
 const PitsFolk := preload("res://scripts/modes/endless/pits_folk.gd")
+const FieldFolk := preload("res://scripts/modes/endless/field_folk.gd")
 const Paths := preload("res://scripts/modes/endless/crowd_paths.gd")
 const Doors := preload("res://scripts/modes/endless/crowd_doors.gd")
 const WARN_REACH := 6.5
@@ -314,14 +315,21 @@ func _march(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 				rush_goal = goal
 			p.velocity = steer(p, rush_goal, p.band.speed * 1.45 * f_mult * slow)
 		crowd.pits.try_flagellant_lash(p)
-	if p.band.kind == "pilgrims" and p.infection.is_infected() and gap < 7.0:
-		startle(p, true)
+	if p.band.kind == "pilgrims":
+		if crowd.fields != null:
+			if gap < FLEEING_ALARM or p.infection.is_infected():
+				startle(p, true)
+		elif p.infection.is_infected() and gap < 7.0:
+			startle(p, true)
 	elif p.band.kind == "fishwives" and (gap < FLEEING_ALARM or p.infection.is_infected()):
 		startle(p, true)
 
 
 # ------------------------------------------------------------------ the market
 func _mill(p: Person, delta: float, gap: float) -> void:
+	if crowd.fields != null and FieldFolk.is_peasant(p):
+		if crowd.fields.steer_milling_peasant(p, gap):
+			return
 	var fleeing := p.fleeing_role()
 	var alarm_gap := FLEEING_ALARM if fleeing else MILL_ALARM
 	if gap < alarm_gap or p.infection.value > (0.0 if fleeing else 20.0):
@@ -364,6 +372,8 @@ func startle(p: Person, call: bool) -> void:
 
 
 func _brave(p: Person) -> bool:
+	if crowd.fields != null and FieldFolk.is_peasant(p):
+		return false
 	if p.fleeing_role() or p.band.style != "market" or crowd.scene.director.elapsed < 75.0 or p.infection.value > 40.0:
 		return false
 	return fposmod(p.seed_value * 13.7, 1.0) < BRAVE and crowd.hostiles < crowd.hostile_cap()
@@ -459,6 +469,13 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	if crowd.pits != null and PitsFolk.is_gravedigger(p):
 		if crowd.pits.steer_gravedigger(p, to_lead, gap, pace):
 			return
+	if crowd.fields != null:
+		if FieldFolk.is_peasant(p) and not crowd.fields.peasant_stands(p.band):
+			crowd.fields.break_peasant(p)
+			return
+		if FieldFolk.is_reaper(p):
+			if crowd.fields.steer_reaper(p, to_lead, gap, pace):
+				return
 	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
 	var rats: Dictionary = _colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}
 	var nearest: Vector3 = rats.nearest if int(rats.count) > 0 else Vector3.INF

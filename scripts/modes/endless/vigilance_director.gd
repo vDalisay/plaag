@@ -48,6 +48,7 @@ const HEAD := {
 	"market": 1.0, "pilgrims": 1.0, "flagellants": 1.0, "mob": 1.2, "guards": 1.3, "ratters": 1.2,
 	"dockers": 1.0, "fishwives": 1.0, "sailors": 1.2, "harbour_watch": 1.35, "press_gang": 1.4, "harbour_pikemen": 1.5, "harbour_wardens": 1.65,
 	"corpse_bearers": 1.0, "gravediggers": 1.2, "pit_watch": 1.35, "mattock_men": 1.4, "pyre_keepers": 1.5, "pit_wardens": 1.65,
+	"peasants": 1.0, "shepherds": 1.15, "pitchfork_levy": 1.15, "reapers": 1.35, "flail_men": 1.4, "harvest_reapers": 1.55, "shire_muster": 1.65,
 }
 ## A Band card: a dozen heads of a Market Day.
 const BAND_CARD := 12.0

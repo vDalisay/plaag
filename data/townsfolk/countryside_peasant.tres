@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TownsfolkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/townsfolk_def.gd" id="1_def"]
+[ext_resource type="Resource" path="res://data/weapons/pitchfork.tres" id="2_wpn"]
+
+[resource]
+script = ExtResource("1_def")
+id = "countryside_peasant"
+look = "plain"
+weapon = ExtResource("2_wpn")
+walk_speed = 1.65
+hp_note = "Countryside peasant with pitchfork or flail; stands when many, flees when few"
+tier = 0
+base_weight = 1.2
+gain_multiplier = 1.0

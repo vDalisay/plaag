@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"scythe"
+kind = &"club"
+windup = 0.9
+radius = 2.6
+cooldown = 3.0
+reach = 2.8
+damage = 2.0
