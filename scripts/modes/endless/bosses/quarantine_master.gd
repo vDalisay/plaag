@@ -53,6 +53,7 @@ var boats_ignited := 0
 var boat_burn_wounds := 0
 var boat_burn_kills := 0
 var boat_burned_ids: Dictionary = {}
+var boats_sunk := 0
 
 var _boat_dwell: Dictionary = {}  # rat id -> seconds spent on a burning boat since last wound
 var _boat_tick_left := 0.0
@@ -795,7 +796,7 @@ func find_target_boat(lead_pos: Vector3, require_rats := true) -> Dictionary:
 		if not (b_v is Dictionary):
 			continue
 		var boat: Dictionary = b_v as Dictionary
-		if not boat.has("deck"):
+		if not boat.has("deck") or str(boat.get("stage", "moored")) != "moored":
 			continue
 		var at: Vector3 = boat["at"] as Vector3
 		if _boat_already_targeted(at):
@@ -821,7 +822,8 @@ func begin_burn_boat(forced_boat: Dictionary = {}, is_ward := false) -> bool:
 	var lead := lead_rat()
 	var lead_pos: Vector3 = lead.global_position if lead != null else global_position
 	var boat: Dictionary = forced_boat if not forced_boat.is_empty() else find_target_boat(lead_pos, true)
-	if boat.is_empty() or not boat.has("deck"):
+	# A boat that has burnt through has gone down: there is nothing left to set alight.
+	if boat.is_empty() or not boat.has("deck") or str(boat.get("stage", "moored")) != "moored":
 		return false
 	var deck: Rect2 = boat["deck"] as Rect2
 	var at: Vector3 = boat["at"] as Vector3
@@ -846,6 +848,7 @@ func begin_burn_boat(forced_boat: Dictionary = {}, is_ward := false) -> bool:
 		brand_tok.global_position = Vector3(global_position.x, 1.8, global_position.z)
 		brand_tok.visible = false
 	pending_boats.append({
+		"boat": boat,
 		"at": at,
 		"deck": deck,
 		"center": center,
@@ -932,7 +935,13 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 		Vfx.play(get_tree(), &"torch_impact", center, Vector3.ZERO, 1.8)
 		for u: float in [-0.35, 0.0, 0.35]:
 			Vfx.play(get_tree(), &"flame", center + axis * (length * u), Vector3.UP, 1.2)
+	# The hull chars black as the fire burns (harbour_boat.gd).
+	var boat: Dictionary = pb.get("boat", {}) as Dictionary
+	var game_node := get_parent()
+	if not boat.is_empty() and game_node != null and game_node.has_method("char_boat"):
+		game_node.call("char_boat", boat, BOAT_BURN_DURATION)
 	var burn := {
+		"boat": boat,
 		"at": at,
 		"deck": deck,
 		"center": center,
@@ -952,11 +961,22 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 	return burn
 
 
-func _retire_burning_boat(idx: int) -> void:
+## A fire that `burnt_out` sends its boat down where it burned; one put out
+## sooner (he is beaten, or gone) leaves the boat as charred as it got. The
+## deck stays in the nav either way, as it always has: the hull is a picture.
+func _retire_burning_boat(idx: int, burnt_out := false) -> void:
 	if idx < 0 or idx >= burning_boats.size():
 		return
 	var b: Dictionary = burning_boats[idx]
 	burning_boats.remove_at(idx)
+	var boat: Dictionary = b.get("boat", {}) as Dictionary
+	var game_node := get_parent()
+	if not boat.is_empty() and game_node != null and game_node.has_method("sink_boat"):
+		if burnt_out:
+			if bool(game_node.call("sink_boat", boat)):
+				boats_sunk += 1
+		else:
+			game_node.call("quench_boat", boat)
 	var lane: Light.Patch = b.get("lane") as Light.Patch
 	if lane != null:
 		lane.close()
@@ -1057,7 +1077,7 @@ func _step_burning_boats(delta: float, lead: Node3D) -> void:
 		var left: float = float(b["left"]) - delta
 		b["left"] = left
 		if left <= 0.0:
-			_retire_burning_boat(i)
+			_retire_burning_boat(i, true)
 			continue
 		var fl: FireLight = b.get("light") as FireLight
 		if fl != null and is_instance_valid(fl):

@@ -3,7 +3,10 @@ extends RefCounted
 ## posed at fixed seconds, or `flow` for the corner mark, the cards, the queue and the
 ## settings row). Pictures go to PLAAG_TEST_ROOT, what was found to the log.
 
-const TITLES := {"catcher": "The Rat-catcher", "doctor": "The Plague Doctor", "executioner": "The Executioner", "piper": "The Piper"}
+const TITLES := {"catcher": "The Rat-catcher", "doctor": "The Plague Doctor", "executioner": "The Executioner", "piper": "The Piper",
+		"quarantine_master": "The Quarantine Master", "net_caster": "The Net-Caster", "fumigator": "The Fumigator",
+		"gravedigger_captain": "The Gravedigger Captain", "bone_burner": "The Bone-Burner", "field_burner": "The Field-Burner",
+		"mother_of_cats": "The Mother of Cats", "rat_knotter": "The Rat-Knotter"}
 
 var probe: Node
 var game: Node
@@ -82,7 +85,9 @@ func _expose(id: String) -> void:
 func _raise(kind: String) -> void:
 	game.requests.clear()
 	if TITLES.has(kind):
-		announce.arrive(kind, TITLES[kind], game._rat, game.plates.exterminator.bind(kind, TITLES[kind]))
+		# The card's head is the one his figure wears (figure.gd STAND_IN).
+		var head: String = str(announce.PLATES[kind].get("HEAD")) if announce.PLATES.has(kind) and announce.PLATES[kind].get("HEAD") != null else kind
+		announce.arrive(kind, TITLES[kind], game._rat, game.plates.exterminator.bind(head, TITLES[kind]))
 	else:
 		game.church.spawn(kind)
 	if announce._due.size():
