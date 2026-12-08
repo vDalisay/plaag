@@ -294,47 +294,67 @@ static func _cherub_eagle(at: Vector2) -> String:
 	return out + "</g>"
 
 
-## The Lion to the left, side on, its mane a black blaze.
+## The Lion to the left, turned to us: a broad face of bone with the black nose on its
+## short muzzle, frowning, in a great ruff of mane like flames.
 static func _cherub_lion(at: Vector2) -> String:
-	var out := '<g transform="translate(%.1f %.1f) scale(1.14)">' % [at.x, at.y]
+	var out := '<g transform="translate(%.1f %.1f) scale(1.18)">' % [at.x, at.y]
 	var mane: Array = []
-	for k in 18:
-		var a := TAU * float(k) / 18.0
-		mane.append(Vector2.from_angle(a) * ((28.0 + 6.0 * _roll(k, 67)) if k % 2 == 0 else 19.0))
+	for k in 22:
+		var a := TAU * float(k) / 22.0 - PI * 0.5
+		if k % 2 == 0:
+			# A tongue of it, curled to the side as a flame is.
+			var r := 33.0 + 8.0 * _roll(k, 67) + (5.0 if sin(a) > 0.3 else 0.0)
+			mane.append(Vector2.from_angle(a + 0.10 * (1.0 if cos(a) > 0.0 else -1.0)) * Vector2(r * 0.92, r))
+		else:
+			mane.append(Vector2.from_angle(a) * Vector2(21.0, 23.0))
 	out += _poly(mane, INK, BONE, 2.0)
-	for k in 9:
-		var a := TAU * (float(k) + 0.5) / 9.0
-		out += _cut(Vector2.from_angle(a) * 12.0, Vector2.from_angle(a) * 25.0, 1.6, BONE)
-	# Its face, side on to the left: a broad brow, a long muzzle, the jaw open.
-	out += _p("M12 -16C0 -20 -14 -16 -22 -8C-28 -4 -32 0 -32 6C-32 10 -28 12 -24 12L-26 18C-20 24 -10 24 -4 20C4 16 12 8 12 -4Z", BONE, INK, 2.2)
-	out += _p("M-33 0C-35 2 -35 8 -32 10L-26 8L-26 1Z", INK)
-	out += _poly([Vector2(-30, 13), Vector2(-10, 14), Vector2(-24, 18)], INK)
-	out += _wedge(Vector2(-26, 13), Vector2(-25, 17), 2.4, BONE) + _wedge(Vector2(-18, 14), Vector2(-17, 17), 2.0, BONE)
-	out += _p("M-14 -9C-9 -12 -4 -10 -2 -5C-7 -4 -11 -5 -14 -9Z", INK) + '<circle cx="-7" cy="-7" r="1.1" fill="%s"/>' % BONE
-	out += _cut(Vector2(-18, -13), Vector2(-1, -12), 1.6, INK, -2.0)
-	out += _cut(Vector2(-26, 2), Vector2(-12, 6), 1.0, INK, 1.0) + _cut(Vector2(-4, -2), Vector2(4, 10), 1.4, INK)
+	for k in 7:
+		var a := TAU * (float(k) + 0.3) / 7.0 - PI * 0.3
+		out += _cut(Vector2.from_angle(a) * 20.0, Vector2.from_angle(a + 0.16) * 33.0, 1.7 + 0.6 * _roll(k, 69), BONE, 3.0)
+	# The ears, round, in the ruff.
+	for s: float in [-1.0, 1.0]:
+		out += '<circle cx="%.1f" cy="-20" r="4.6" fill="%s" stroke="%s" stroke-width="1.6"/>' % [s * 13.0, INK, BONE]
+	out += _p("M-17 -15C-11 -22 11 -22 17 -15C21 -7 21 3 17 9C15 17 9 23 0 25C-9 23 -15 17 -17 9C-21 3 -21 -7 -17 -15Z", BONE, INK, 2.2)
+	for side: float in [-1.0, 1.0]:
+		# The frown, and the eye under it.
+		out += _cut(Vector2(side * 2.0, -7), Vector2(side * 15.0, -11), 2.6, INK, -1.4 * side)
+		var e := Vector2(side * 8.0, -2.0)
+		out += _p("M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1fZ" % [e.x - 5, e.y, e.x, e.y - 3.4, e.x + 5, e.y, e.x, e.y + 2.6, e.x - 5, e.y], INK)
+		out += '<circle cx="%.1f" cy="%.1f" r="1.1" fill="%s"/>' % [e.x, e.y - 0.3, BONE]
+		# The mouth drawn back from the nose, and the whisker spots.
+		out += _cut(Vector2(0, 15), Vector2(side * 9.0, 18.5), 1.3, INK, 1.2)
+		for j in 3:
+			out += '<circle cx="%.1f" cy="%.1f" r="0.9" fill="%s"/>' % [side * (5.0 + 2.6 * j), 12.0 - 1.2 * (j % 2), INK]
+	out += _cut(Vector2(0, -6), Vector2(0, 4), 1.4, INK)
+	out += _poly([Vector2(-7.5, 4), Vector2(7.5, 4), Vector2(1.5, 11), Vector2(-1.5, 11)], INK)
+	out += _cut(Vector2(0, 10), Vector2(0, 15), 1.2, INK)
 	return out + "</g>"
 
 
-## The Ox to the right, side on, horned.
+## The Ox to the right, turned to us: horns out and up, a brow as broad as a door with
+## the forelock curled on it, the long face, and the square muzzle of bone.
 static func _cherub_ox(at: Vector2) -> String:
-	var out := '<g transform="translate(%.1f %.1f) scale(1.08)">' % [at.x, at.y]
-	# Its horns: long, out and up, the far one behind.
-	out += _p("M6 -14C14 -24 26 -30 40 -30C46 -32 48 -40 46 -48C52 -40 52 -28 42 -22C30 -18 20 -14 14 -8Z", BONE, INK, 2.2)
-	out += _p("M-6 -12C-14 -22 -26 -26 -34 -26C-40 -28 -42 -36 -40 -42C-46 -36 -46 -24 -36 -18C-26 -14 -16 -10 -10 -4Z", BONE, INK, 2.2)
-	out += _cut(Vector2(12, -14), Vector2(40, -26), 1.2, INK, -2.0)
-	# An ear out behind; the head long, square at the muzzle, going down to the right.
-	out += _p("M-10 -6C-20 -12 -30 -10 -34 -4C-28 0 -18 2 -10 0Z", BONE, INK, 1.8)
-	out += _p("M-12 -10C-6 -18 6 -20 16 -16C24 -12 30 -2 34 8C38 18 38 28 32 32C26 36 16 34 12 28L2 20C-8 14 -14 4 -12 -10Z", INK, BONE, 2.4)
-	out += _p("M22 16C30 14 38 20 37 28C36 34 28 35 22 31Z", BONE)
-	out += '<circle cx="27" cy="25" r="2.0" fill="%s"/><circle cx="33" cy="24" r="1.6" fill="%s"/>' % [INK, INK]
-	out += _cut(Vector2(24, 32), Vector2(34, 32), 1.0, INK)
-	out += '<circle cx="8" cy="-4" r="3.8" fill="%s"/><circle cx="9" cy="-4" r="1.7" fill="%s"/>' % [BONE, INK]
-	out += _cut(Vector2(2, -9), Vector2(14, -9), 1.4, BONE, -1.6)
-	for f: Array in [[-6, -12, 4, -14, 1.4], [-4, 6, 16, 18, 2.0], [0, 0, 8, 8, 1.2], [14, 6, 20, 14, 1.2]]:
-		out += _cut(Vector2(f[0], f[1]), Vector2(f[2], f[3]), f[4], BONE)
+	var out := '<g transform="translate(%.1f %.1f) scale(1.1)">' % [at.x, at.y]
+	for s: float in [-1.0, 1.0]:
+		# A horn out from the poll and up; an ear under it like a leaf.
+		out += _p("M%.1f -18C%.1f -24 %.1f -24 %.1f -30C%.1f -36 %.1f -44 %.1f -50C%.1f -42 %.1f -30 %.1f -22C%.1f -16 %.1f -14 %.1f -12Z" % [
+			s * 10.0, s * 22.0, s * 34.0, s * 40.0, s * 44.0, s * 44.0, s * 40.0, s * 50.0, s * 50.0, s * 42.0, s * 30.0, s * 20.0, s * 12.0], BONE, INK, 2.2)
+		out += _p("M%.1f -12C%.1f -16 %.1f -16 %.1f -10C%.1f -6 %.1f -4 %.1f -6Z" % [s * 18.0, s * 26.0, s * 34.0, s * 38.0, s * 30.0, s * 22.0, s * 18.0], INK, BONE, 1.6)
+	out += _p("M-20 -20C-10 -26 10 -26 20 -20C22 -12 16 0 13 10C16 16 17 24 14 30C8 36 -8 36 -14 30C-17 24 -16 16 -13 10C-16 0 -22 -12 -20 -20Z", INK, BONE, 2.4)
+	# The forelock: curls of light on the brow.
+	for c: Array in [[-12, -21, -6, -15, 1.6], [-4, -23, 2, -16, 1.9], [5, -22, 11, -15, 1.6], [-8, -16, -3, -11, 1.2], [3, -16, 8, -11, 1.3]]:
+		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 2.2)
+	# The light down the long face.
+	out += _wedge(Vector2(0, -9), Vector2(1.0, 12), 3.4, BONE)
+	for side: float in [-1.0, 1.0]:
+		var e := Vector2(side * 14.5, -7.0)
+		out += '<circle cx="%.1f" cy="%.1f" r="3.4" fill="%s"/><circle cx="%.1f" cy="%.1f" r="1.5" fill="%s"/>' % [e.x, e.y, BONE, e.x + side * 0.8, e.y, INK]
+		out += _cut(e + Vector2(-side * 5.0, -5.0), e + Vector2(side * 4.0, -5.5), 1.3, BONE, -1.0)
+	out += _p("M-14 18C-8 15 8 15 14 18C16 24 15 30 12 33C6 37 -6 37 -12 33C-15 30 -16 24 -14 18Z", BONE, INK, 2.0)
+	for side: float in [-1.0, 1.0]:
+		out += _cut(Vector2(side * 3.0, 23), Vector2(side * 9.0, 28), 2.0, INK, 1.2 * side)
+	out += _cut(Vector2(-8, 33), Vector2(8, 33), 1.1, INK)
 	return out + "</g>"
-
 
 ## The Man, to us: grave, his hair black, his eyes open.
 static func _cherub_man(at: Vector2) -> String:

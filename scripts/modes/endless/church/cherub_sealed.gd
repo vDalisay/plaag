@@ -1713,6 +1713,15 @@ func _face_xf(kind: String, pose: String, body: Transform3D) -> Transform3D:
 	return Meshes.face_at(cluster, turn, Meshes.TILT, 0.0)
 
 
+## Where a face is printed: where it hangs, or on the stones when the neck is bowed to
+## them (cherub_meshes.on_stones). Its Soul stays where it hangs.
+func _printed_xf(kind: String, pose: String, body: Transform3D) -> Transform3D:
+	var xf := _face_xf(kind, pose, body)
+	if Meshes.ON_STONES.has(pose):
+		xf = Meshes.on_stones(kind, xf, state == LOWERED and kind == lowered, Meshes.FACES.find(kind))
+	return xf
+
+
 func _face_state(kind: String) -> String:
 	if put_out.has(kind):
 		return "out"
@@ -1795,7 +1804,11 @@ func _draw_boss() -> void:
 	for kind: String in Meshes.FACES:
 		var s: Soul = faces[kind]
 		var lit := flash or (s != null and is_instance_valid(s) and s.infection.flashing(now))
-		cast.place("cherub_%s_%s" % [kind, _face_state(kind)], _face_xf(kind, pose, body), lit)
+		# Only a face at work is printed in paper when the body is struck. One set down is
+		# not, or on the paper street it would be gone half the time it is bitten (its bar
+		# and its biters show the bites), nor one put out, which stays dark.
+		lit = lit and _face_state(kind) in ["up", "roar"]
+		cast.place("cherub_%s_%s" % [kind, _face_state(kind)], _printed_xf(kind, pose, body), lit)
 	_draw_sword(pose, body)
 
 
@@ -1820,7 +1833,10 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 			var y := d
 			var z := Vector3.UP
 			var x := y.cross(z)
-			cast.place("cherub_sword%d" % f, Transform3D(Basis(x, y, z) * Basis.from_scale(Vector3.ONE * SWORD * BIG * 1.15), at))
+			# Its own drawing, the fire torn off the edge that trails: cut moving to +x,
+			# turned over along the blade when it turns the other way.
+			var over := Basis.IDENTITY if b.spin >= 0.0 else Basis(Vector3.UP, PI)
+			cast.place("cherub_sweep%d" % f, Transform3D(Basis(x, y, z) * over * Basis.from_scale(Vector3.ONE * SWORD * BIG * 1.15), at))
 			return
 	if state in [LOWERED, EXHAUSTED] or pose == "bow" or pose.begins_with("spent"):
 		var at := _flat(body * hand) + Vector3(0.0, 0.15, 0.0)
@@ -1933,5 +1949,5 @@ func _draw_fall() -> void:
 	var body := _body_xf()
 	cast.place("cherub_" + pose, body, _fell < 0.4 and floori(_fell * 12.0) % 2 == 0)
 	for kind: String in Meshes.FACES:
-		cast.place("cherub_%s_out" % kind, _face_xf(kind, pose, body))
+		cast.place("cherub_%s_out" % kind, _printed_xf(kind, pose, body))
 	_draw_sword(pose, body)

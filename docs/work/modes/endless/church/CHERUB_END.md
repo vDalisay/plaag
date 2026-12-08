@@ -162,7 +162,7 @@ No sample diff was taken, because the bot runs are not deterministic.
 
 `tests/run_tests.ps1 -Check endless -Rendered -Resolution 3440x1440 -Arguments @('--endless-probe','--seed=57','--area=countryside','--church=cherub_end','--church-start=250','--church-bot','--church-film','--limit=400')`
 
-`cherub-plate.jpg` is from a short later run made after the plate was cut.
+They were filmed again after the figure was recut (section 9), and `cherub-plate.jpg` is now from the same run. The bot's runs differ, so this set has `w2-lion-out` where the first had `w2-eagle-out`.
 
 ## 6. The weakest art
 
@@ -190,3 +190,67 @@ No sample diff was taken, because the bot runs are not deterministic.
   - `scripts/modes/endless/field_film.gd.uid`
   - `scripts/town/field_chunk.gd.uid`
   - `scripts/town/field_kit.gd.uid`
+
+## 9. The recut
+
+The figure was recut so that it reads in play, against the wants in section 6. The fight's behaviour and numbers are unchanged. The drawing changed in `cherub_meshes.gd`, `cherub_cast.gd` and the Cherub's faces in `plate_art.gd`. `cherub_sealed.gd` gained three hooks: where a face is printed, which faces flash, and which drawing the sweep uses. No Soul moved.
+
+### What changed
+
+- **The line.** Every part carried a 0.10 m bone rim, so the figure printed pale, as a stack of outlined pieces.
+  - The rim is now 0.065 m, and it is pushed 2 m behind the block's black (`cherub_cast.gd`, `BACK`).
+  - So it shows only where the figure meets the street: one line round the whole, none round each wing or lock inside it.
+  - The body is black again, and its outline holds under the swarm without a glow.
+- **The faces.** Each was recut with more bone and one great feature:
+  - the Ox: a brow as broad as a door, a square muzzle with its nostrils, and the horns first;
+  - the Lion: a bone muzzle in a ruff of flame-shaped locks;
+  - the Eagle: a hooked bill under a black brow;
+  - the Man: a grave face, the hair long, the beard forked.
+- **A face set down** is cut 1.3 times larger. It is bone where the face at work is black, and its bone rim is heavier (0.08).
+  - The Lion's inner ruff is lit on every other lock.
+  - The Man's face is 1.3 times broader, and his hair comes down over the brow.
+- **On the stones.** In `bow`, `spent0-1` and `fall2-3` the neck bends 104 to 152 degrees forward. A face hung from it was turned over and sank into the street, so it printed little or not at all.
+  - There the faces now lie on the stones, face up, the crown turned toward the top of the page (`cherub_meshes.on_stones`).
+  - The Eagle lies on its cheek, so that its bill is seen whole.
+- **Found under the swarm.** A face set down is printed 3.5 m nearer the page than the body (`LOW_LIFT`), so the bowed back and wings never cover it.
+  - It is drawn 0.9 of its size down the page from its Soul. So the biters stand at its brow, and the Lead Rat's crown and count print above it when the Lead Rat bites at the Soul.
+  - The Lead Rat's window opens only 0.45 m in it; the body's opens 2.4 m.
+- **Flashes.** On the paper street a face set down that printed in paper when bitten was gone half the time. Only a face at work flashes now. Its bar and its biters show the bites. A face put out stays dark in `spent` and `fall0-3`.
+- **The Eagle aloft.** In `rise0` and `rise1` the wings were membranes seen edge-on from above.
+  - The span is wider: the tips reach 4.65 and 5.05 m out to the side, where they reached 1.10 and 3.45.
+  - The feathers trail back, and the leading edges carry a long cut of bone.
+- **The blade** is broader. The sweep has its own drawing, `cherub_sweep0-2`, with the fire torn off the edge that trails; it is turned over when the sweep turns the other way.
+- **The plate.** The Lion and the Ox were recut to match (`_cherub_lion`, `_cherub_ox`): a lion's face in its mane, and an ox with a broad brow and a square muzzle.
+
+### Before and after
+
+`films/cherub_end/recut/` holds full-size crops side by side, with the first film on the left and the recut on the right:
+
+- `idle.jpg`
+- `ox-low.jpg`
+- `lion-low.jpg`
+- `eagle-low.jpg`
+- `man-low.jpg`
+- `eagle-rise.jpg`
+- `sweep.jpg`
+- `exhausted.jpg`
+- `fall.jpg`
+- `plate.jpg`
+
+The right half of `sweep.jpg` is from the run before the last, which had the same sword. In the last run the blade lay under the body when the frame was taken.
+
+### Checks
+
+| Run | Result |
+|---|---|
+| `--endless-check --seed=43` | 292 checks, 0 failed. The runner still reports FAIL for `ERROR: Parameter "material" is null` from the headless renderer when a RatCatcher arrives. That error is older than the recut: the same run on the branch without it shows it, and so does every flow run since the lane's first checks. |
+| `--endless-check --areas-check --area=countryside --seed=43` | 16 checks, 0 failed. |
+| quick suite | PASS `run_checks` |
+
+### What still reads weakest
+
+1. **The Man set down.** He is the narrowest of the four. In the film the Lead Rat stands on his face to bite, and its crown, count and window cover most of it. The fix lies outside the art: print the crown and count beside the Lead Rat while it stands on a face set down.
+2. **The Eagle set down** reads as a hooked bill. Its bone head is small beside the Lead Rat's crown.
+3. **The Eagle aloft** opens its span only when it faces across the page. Seen along the page, its wings fold behind the body, and it reads as a dark figure with a bone beak.
+4. **The fall** is dark, with all four faces put out. It reads by its silhouette and its wings.
+5. **The sword in the hand** is still thin at 250 rats, outside the sweep.
