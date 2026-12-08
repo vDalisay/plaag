@@ -2589,6 +2589,12 @@ func exercise() -> void:
 		print("ENDLESS_PITS_HUNT checks=", checks, " failed=", failures)
 		get_tree().quit(int(failures > 0))
 		return
+	if "--field-hunt-check" in OS.get_cmdline_user_args():
+		await preload("res://scripts/modes/endless/check_field_hunt.gd").exercise(self, scene)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
+		print("ENDLESS_FIELD_HUNT checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--glutton-check" in OS.get_cmdline_user_args():
 		await preload("res://tests/glutton_flow.gd").exercise(self)
 		print("ENDLESS_GLUTTON checks=", checks, " failed=", failures)

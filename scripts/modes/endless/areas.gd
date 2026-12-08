@@ -88,7 +88,7 @@ const ROAD: Array[Dictionary] = [
 		"streets": TOWN_STREETS,
 		"townsfolk": "countryside", # Peasants, Reapers, Shepherds with dogs, Pilgrims (town figures & hound stand in)
 		# Stand-ins: the Field-Burner, the Mother of Cats and the Rat-Knotter replace these when built.
-		"exterminators": ["piper", "catcher", "doctor", "executioner"],
+		"exterminators": ["field_burner", "mother_of_cats", "rat_knotter"],
 		# Stand-in: the Cherub replaces this when built.
 		"end_boss": "bell_end",
 		"end_boss_title": "The Bell of Saint Roch",
