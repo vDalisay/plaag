@@ -13,13 +13,13 @@ extends RefCounted
 ##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
 ##                    Bone-Burner; step 2)
 ##   The Countryside (bell_end standing in for the Cherub; the Field-Burner, the
-##                    Mother of Cats and the Rat-Knotter, with the town's four
-##                    standing in until they are built; step 3)
+##                    Mother of Cats and the Rat-Knotter; step 3)
 ##   The Abbey       (archangel; no Exterminators, the Church hunts; step 4)
 ##
-## The Harbour has its own streets and ground (harbour_chunk.gd) and dresses the
-## town's buildings. The Plague Pits, the Countryside and the Abbey use the town's ground
-## and building kit as stand-ins until their own art is cut. Changing an Area's
+## The Harbour, the Plague Pits and the Countryside have their own streets and
+## ground (harbour_chunk.gd, pits_chunk.gd, field_chunk.gd) and dress the town's
+## buildings until their own are cut. The Abbey uses the town's ground and building
+## kit as stand-ins until its art is cut. Changing an Area's
 ## Exterminators, kit, townsfolk, end boss or next Area is a one-line edit in ROAD below.
 
 ## Per-Area difficulty step multipliers applied as pow(step_mult, area.step):
@@ -113,7 +113,7 @@ const ROAD: Array[Dictionary] = [
 		"building_kit": "town",     # stand-in; Countryside art needed
 		"streets": COUNTRYSIDE_STREETS,
 		"townsfolk": "countryside", # Peasants, Reapers, Shepherds with dogs, Pilgrims (town figures & hound stand in)
-		# Stand-ins: the Field-Burner, the Mother of Cats and the Rat-Knotter replace these when built.
+		# The Countryside's own Exterminators (field_burner.gd, mother_of_cats.gd, rat_knotter.gd).
 		"exterminators": ["field_burner", "mother_of_cats", "rat_knotter"],
 		# Stand-in: the Cherub replaces this when built.
 		"end_boss": "bell_end",
