@@ -183,14 +183,20 @@ func _film_net_caster(colony: Colony) -> void:
 	await _wait(0.30)
 
 	# 05: Weighted net landing patch & haul lane marked in enemy ink.
+	# The followers are held under the mark until the net falls, as a swarm caught standing would be
+	# (a moving swarm runs clear of it, and an empty net retires).
 	boss.call("begin_cast_net", patch_pos, false, 1.15)
-	await _wait(0.60)
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 600:
+		_place_followers_on(sim, patch_pos, 16, 1.1)
+		await get_tree().physics_frame
 	_say("Net-Caster net mark shown", (boss.get("pending_casts") as Array).size() >= 1)
 	await _expose("05_nc_net_mark")
 
 	# 06: Landed net holding & hauling rats toward the water's edge.
-	var t0: int = Time.get_ticks_msec()
+	t0 = Time.get_ticks_msec()
 	while int(boss.get("nets_landed")) < 1 and Time.get_ticks_msec() - t0 < 2500:
+		_place_followers_on(sim, patch_pos, 16, 1.1)
 		_clear_interrupts()
 		await get_tree().physics_frame
 	boss.set("remaining", 99.0)
