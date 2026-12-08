@@ -40,14 +40,14 @@ const SHOWN := ["walk0", "proclaim1", "raise0", "thump", "hurl", "stoop0", "ward
 ## far he shouts. keys: their swing. swing: the skirts' hem, pushed by his knees.
 const POSES := {
 	# The strut: chest out, the staff planted at every other step, a knee thrown high.
-	"walk0": {"bend": [-10, -16, -8, 2], "sway": [-5, -3, 0, 0], "twist": -8, "rf": Vector3(-0.38, 0.0, 0.72), "lf": Vector3(0.40, 0.12, -0.55), "right": Vector3(-1.30, 2.95, 0.00), "foot": Vector3(-1.46, 0.00, 0.30), "akimbo": true, "fly": Vector3(-1.0, 0.05, -0.35), "wave": 0.0, "keys": 0.35, "swing": Vector3(0.06, 0.0, 0.22), "chin": -16},
-	"walk1": {"bend": [-14, -20, -10, 0], "sway": [6, 4, 0, 0], "twist": -2, "bob": 0.14, "rf": Vector3(-0.36, 0.0, 0.05), "lf": Vector3(0.40, 0.78, 0.66), "right": Vector3(-1.32, 3.10, -0.27), "foot": Vector3(-1.48, 0.34, -0.15), "akimbo": true, "fly": Vector3(-1.0, 0.0, -0.45), "wave": 0.25, "keys": 0.0, "swing": Vector3(0.0, 0.0, 0.30), "chin": -20},
-	"walk2": {"bend": [-10, -16, -8, 2], "sway": [5, 3, 0, 0], "twist": 8, "rf": Vector3(-0.40, 0.12, -0.55), "lf": Vector3(0.38, 0.0, 0.72), "right": Vector3(-1.34, 2.88, -0.40), "foot": Vector3(-1.48, 0.00, -0.67), "akimbo": true, "fly": Vector3(-1.0, 0.05, -0.40), "wave": 0.5, "keys": -0.35, "swing": Vector3(-0.06, 0.0, 0.22), "chin": -16},
-	"walk3": {"bend": [-14, -20, -10, 0], "sway": [-6, -4, 0, 0], "twist": 2, "bob": 0.14, "rf": Vector3(-0.40, 0.78, 0.66), "lf": Vector3(0.36, 0.0, 0.05), "right": Vector3(-1.28, 3.12, -0.12), "foot": Vector3(-1.44, 0.40, 0.01), "akimbo": true, "fly": Vector3(-1.0, 0.0, -0.50), "wave": 0.75, "keys": 0.0, "swing": Vector3(0.0, 0.0, 0.30), "chin": -20},
+	"walk0": {"bend": [-10, -16, -8, 2], "sway": [-5, -3, 0, 0], "twist": -8, "rf": Vector3(-0.38, 0.0, 0.72), "lf": Vector3(0.40, 0.12, -0.55), "right": Vector3(-1.46, 2.95, 0.00), "foot": Vector3(-1.62, 0.00, 0.30), "akimbo": true, "fly": Vector3(-1.0, 0.05, -0.35), "wave": 0.0, "keys": 0.35, "swing": Vector3(0.06, 0.0, 0.22), "chin": -16},
+	"walk1": {"bend": [-14, -20, -10, 0], "sway": [6, 4, 0, 0], "twist": -2, "bob": 0.14, "rf": Vector3(-0.36, 0.0, 0.05), "lf": Vector3(0.40, 0.78, 0.66), "right": Vector3(-1.48, 3.10, -0.27), "foot": Vector3(-1.64, 0.34, -0.15), "akimbo": true, "fly": Vector3(-1.0, 0.0, -0.45), "wave": 0.25, "keys": 0.0, "swing": Vector3(0.0, 0.0, 0.30), "chin": -20},
+	"walk2": {"bend": [-10, -16, -8, 2], "sway": [5, 3, 0, 0], "twist": 8, "rf": Vector3(-0.40, 0.12, -0.55), "lf": Vector3(0.38, 0.0, 0.72), "right": Vector3(-1.50, 2.88, -0.40), "foot": Vector3(-1.64, 0.00, -0.67), "akimbo": true, "fly": Vector3(-1.0, 0.05, -0.40), "wave": 0.5, "keys": -0.35, "swing": Vector3(-0.06, 0.0, 0.22), "chin": -16},
+	"walk3": {"bend": [-14, -20, -10, 0], "sway": [-6, -4, 0, 0], "twist": 2, "bob": 0.14, "rf": Vector3(-0.40, 0.78, 0.66), "lf": Vector3(0.36, 0.0, 0.05), "right": Vector3(-1.44, 3.12, -0.12), "foot": Vector3(-1.60, 0.40, 0.01), "akimbo": true, "fly": Vector3(-1.0, 0.0, -0.50), "wave": 0.75, "keys": 0.0, "swing": Vector3(0.0, 0.0, 0.30), "chin": -20},
 	# He comes in: the staff struck down, a hand up for the street to stop, and the order read.
-	"halt": {"bend": [-10, -14, -6, 2], "rf": Vector3(-0.44, 0.0, 0.30), "lf": Vector3(0.44, 0.0, -0.10), "right": Vector3(-1.28, 3.00, 0.10), "foot": Vector3(-1.40, 0.00, 0.30), "left": Vector3(1.00, 4.35, 1.05), "open": 0.05, "fly": Vector3(-1.0, 0.10, -0.20), "wave": 0.1, "chin": -18, "keys": 0.45},
-	"proclaim0": {"bend": [-12, -16, -8, -2], "rf": Vector3(-0.44, 0.0, 0.30), "lf": Vector3(0.44, 0.0, -0.10), "right": Vector3(-1.28, 3.00, 0.10), "foot": Vector3(-1.40, 0.00, 0.30), "left": Vector3(1.05, 4.15, 1.25), "scroll": true, "jaw": 0.7, "chin": -20, "fly": Vector3(-1.0, 0.15, -0.25), "wave": 0.4, "keys": 0.1},
-	"proclaim1": {"bend": [-10, -14, -6, 0], "rf": Vector3(-0.44, 0.0, 0.30), "lf": Vector3(0.44, 0.0, -0.10), "right": Vector3(-1.28, 3.00, 0.10), "foot": Vector3(-1.40, 0.00, 0.30), "left": Vector3(1.20, 4.30, 1.10), "scroll": true, "jaw": 1.0, "chin": -16, "fly": Vector3(-1.0, 0.10, -0.30), "wave": 0.9, "keys": -0.1},
+	"halt": {"bend": [-10, -14, -6, 2], "rf": Vector3(-0.44, 0.0, 0.30), "lf": Vector3(0.44, 0.0, -0.10), "right": Vector3(-1.44, 3.00, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.00, 4.35, 1.05), "open": 0.05, "fly": Vector3(-1.0, 0.10, -0.20), "wave": 0.1, "chin": -18, "keys": 0.45},
+	"proclaim0": {"bend": [-12, -16, -8, -2], "rf": Vector3(-0.44, 0.0, 0.30), "lf": Vector3(0.44, 0.0, -0.10), "right": Vector3(-1.44, 3.00, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.05, 4.15, 1.25), "scroll": true, "jaw": 0.7, "chin": -20, "fly": Vector3(-1.0, 0.15, -0.25), "wave": 0.4, "keys": 0.1},
+	"proclaim1": {"bend": [-10, -14, -6, 0], "rf": Vector3(-0.44, 0.0, 0.30), "lf": Vector3(0.44, 0.0, -0.10), "right": Vector3(-1.44, 3.00, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.20, 4.30, 1.10), "scroll": true, "jaw": 1.0, "chin": -16, "fly": Vector3(-1.0, 0.10, -0.30), "wave": 0.9, "keys": -0.1},
 	# A pen: the staff gathered up in both hands, raised over the crowd with the flag
 	# streaming, and driven down on the stone where the pen is to be.
 	"gather": {"bend": [6, 10, 12, 10], "sink": 0.12, "rf": Vector3(-0.46, 0.0, 0.25), "lf": Vector3(0.46, 0.0, -0.20), "right": Vector3(-0.75, 2.55, 0.85), "foot": Vector3(-0.85, 0.55, 0.95), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.45, "wave": 0.2, "chin": 0},
@@ -55,16 +55,16 @@ const POSES := {
 	"raise1": {"bend": [-13, -17, -11, -8], "bob": 0.06, "rf": Vector3(-0.48, 0.0, 0.20), "lf": Vector3(0.48, 0.0, -0.15), "right": Vector3(-0.58, 3.78, 0.55), "foot": Vector3(-0.66, 1.58, 0.72), "both": true, "fly": Vector3(-1.0, 0.25, -0.1), "wave": 0.5, "jaw": 1.0, "chin": -24, "keys": -0.2},
 	"thump": {"bend": [18, 24, 20, 14], "sink": 0.18, "rf": Vector3(-0.50, 0.0, 0.75), "lf": Vector3(0.50, 0.0, -0.45), "right": Vector3(-0.50, 2.35, 1.25), "foot": Vector3(-0.42, 0.0, 1.85), "both": true, "fly": Vector3(-0.7, 0.3, 0.7), "wave": 0.3, "jaw": 0.5, "keys": 0.6, "swing": Vector3(0.0, 0.0, 0.25), "chin": -6},
 	# A boat: a brand from his belt, lit, held back, and thrown.
-	"brand": {"bend": [-2, -4, 0, 6], "twist": 10, "rf": Vector3(-0.42, 0.0, 0.40), "lf": Vector3(0.42, 0.0, -0.25), "right": Vector3(-1.28, 2.80, -0.20), "foot": Vector3(-1.45, 0.00, -0.05), "left": Vector3(1.05, 2.45, 0.85), "brand": Vector3(0.25, 1.0, 0.35), "fly": Vector3(-1.0, 0.05, -0.35), "wave": 0.2, "chin": -4, "look": 20},
-	"aloft": {"bend": [-10, -14, -6, 0], "twist": 30, "rf": Vector3(-0.46, 0.0, 0.55), "lf": Vector3(0.46, 0.0, -0.45), "right": Vector3(-1.28, 2.85, -0.10), "foot": Vector3(-1.45, 0.00, 0.15), "left": Vector3(1.55, 4.05, -0.85), "brand": Vector3(-0.1, 0.75, 0.9), "fly": Vector3(-1.0, 0.1, -0.3), "wave": 0.6, "jaw": 0.4, "chin": -14},
-	"hurl": {"bend": [16, 22, 16, 10], "twist": -28, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.30, 2.70, -0.35), "foot": Vector3(-1.48, 0.00, -0.30), "left": Vector3(0.50, 3.00, 2.05), "open": 0.25, "fly": Vector3(-0.9, 0.1, 0.4), "wave": 0.1, "jaw": 0.8, "keys": 0.5, "swing": Vector3(0.08, 0.0, 0.22), "chin": -8},
-	"after": {"bend": [22, 28, 20, 14], "twist": -40, "sink": 0.1, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.30, 2.60, -0.40), "foot": Vector3(-1.48, 0.00, -0.35), "left": Vector3(-0.35, 1.95, 1.75), "open": 0.35, "fly": Vector3(-0.9, 0.0, 0.5), "wave": 0.4, "jaw": 0.3, "keys": 0.7, "swing": Vector3(0.0, 0.0, 0.25), "chin": -4},
+	"brand": {"bend": [-2, -4, 0, 6], "twist": 10, "rf": Vector3(-0.42, 0.0, 0.40), "lf": Vector3(0.42, 0.0, -0.25), "right": Vector3(-1.44, 2.80, -0.20), "foot": Vector3(-1.61, 0.00, -0.05), "left": Vector3(1.05, 2.45, 0.85), "brand": Vector3(0.25, 1.0, 0.35), "fly": Vector3(-1.0, 0.05, -0.35), "wave": 0.2, "chin": -4, "look": 20},
+	"aloft": {"bend": [-10, -14, -6, 0], "twist": 30, "rf": Vector3(-0.46, 0.0, 0.55), "lf": Vector3(0.46, 0.0, -0.45), "right": Vector3(-1.44, 2.85, -0.10), "foot": Vector3(-1.61, 0.00, 0.15), "left": Vector3(1.55, 4.05, -0.85), "brand": Vector3(-0.1, 0.75, 0.9), "fly": Vector3(-1.0, 0.1, -0.3), "wave": 0.6, "jaw": 0.4, "chin": -14},
+	"hurl": {"bend": [16, 22, 16, 10], "twist": -28, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.70, -0.35), "foot": Vector3(-1.64, 0.00, -0.30), "left": Vector3(0.50, 3.00, 2.05), "open": 0.25, "fly": Vector3(-0.9, 0.1, 0.4), "wave": 0.1, "jaw": 0.8, "keys": 0.5, "swing": Vector3(0.08, 0.0, 0.22), "chin": -8},
+	"after": {"bend": [22, 28, 20, 14], "twist": -40, "sink": 0.1, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.60, -0.40), "foot": Vector3(-1.64, 0.00, -0.35), "left": Vector3(-0.35, 1.95, 1.75), "open": 0.35, "fly": Vector3(-0.9, 0.0, 0.5), "wave": 0.4, "jaw": 0.3, "keys": 0.7, "swing": Vector3(0.0, 0.0, 0.25), "chin": -4},
 	# Winded: both hands on the staff, the belly hanging, the hat gone over one ear.
 	"stoop0": {"bend": [24, 30, 24, 16], "sink": 0.22, "rf": Vector3(-0.50, 0.0, 0.35), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-0.55, 2.45, 1.15), "foot": Vector3(-0.68, 0.0, 1.50), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.85, "wave": 0.2, "jaw": 0.7, "chin": -2, "tilt": 16, "keys": 0.1},
 	"stoop1": {"bend": [27, 33, 27, 20], "sink": 0.26, "rf": Vector3(-0.50, 0.0, 0.35), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-0.55, 2.40, 1.15), "foot": Vector3(-0.68, 0.0, 1.50), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.9, "wave": 0.4, "jaw": 0.25, "chin": 4, "tilt": 16, "keys": 0.0},
 	# Warded: planted, the chest out, the flag standing out from the staff.
-	"ward0": {"bend": [-12, -17, -7, 2], "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-1.30, 2.95, -0.20), "foot": Vector3(-1.45, 0.00, -0.13), "akimbo": true, "fly": Vector3(-1.0, 0.1, -0.30), "wave": 0.0, "chin": -22},
-	"ward1": {"bend": [-13, -18, -8, 1], "bob": 0.03, "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-1.30, 2.97, -0.20), "foot": Vector3(-1.45, 0.00, -0.13), "akimbo": true, "fly": Vector3(-1.0, 0.15, -0.20), "wave": 0.5, "chin": -24},
+	"ward0": {"bend": [-12, -17, -7, 2], "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-1.46, 2.95, -0.20), "foot": Vector3(-1.61, 0.00, -0.13), "akimbo": true, "fly": Vector3(-1.0, 0.1, -0.30), "wave": 0.0, "chin": -22},
+	"ward1": {"bend": [-13, -18, -8, 1], "bob": 0.03, "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-1.46, 2.97, -0.20), "foot": Vector3(-1.61, 0.00, -0.13), "akimbo": true, "fly": Vector3(-1.0, 0.15, -0.20), "wave": 0.5, "chin": -24},
 	# Spent: down on the stone with his legs out, the staff fallen, the flag in the dirt.
 	"spent0": {"seat": true, "bend": [24, 22, 18, 20], "rf": Vector3(-0.58, 0.0, 1.80), "lf": Vector3(0.62, 0.0, 1.55), "right": Vector3(-0.62, 1.05, 1.05), "left": Vector3(1.25, 0.20, 0.45), "open": 0.3, "foot": Vector3(-2.2, 0.08, 1.9), "lie": Vector3(0.12, 0.0, -1.0), "fly": Vector3(-1.0, 0.0, 0.0), "wave": 0.1, "jaw": 0.6, "chin": 6, "tilt": -14},
 	"spent1": {"seat": true, "bend": [28, 26, 22, 24], "rf": Vector3(-0.58, 0.0, 1.80), "lf": Vector3(0.62, 0.0, 1.55), "right": Vector3(-0.62, 1.00, 1.05), "left": Vector3(1.25, 0.20, 0.45), "open": 0.3, "foot": Vector3(-2.2, 0.08, 1.9), "lie": Vector3(0.12, 0.0, -1.0), "fly": Vector3(-1.0, 0.0, 0.0), "wave": 0.1, "jaw": 0.15, "chin": 12, "tilt": -14},
@@ -313,7 +313,7 @@ static func _skull(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vecto
 		func(u: float, a: float) -> float: return 1.0 + 0.12 * (1.0 - smoothstep(0.0, 1.6, u)) * maxf(0.0, cos(a)) - 0.06 * smoothstep(1.5, 3.0, u) * absf(sin(a)), face)
 	k.skin(k.dark, head, 14, INK)
 	# The powder: the whole front of the face, wide at the jowls, under the hat's brim.
-	_patch(k.marks, head, 0.10, 2.55, func(u: float) -> float: return 0.55 + 0.52 * sin(PI * clampf((u - 0.05) / 2.6, 0.0, 1.0)), BONE, 0.03, 9, 8)
+	_patch(k.marks, head, 0.10, 2.55, func(u: float) -> float: return 0.62 + 0.62 * sin(PI * clampf((u - 0.05) / 2.6, 0.0, 1.0)), BONE, 0.03, 9, 10)
 	var g := 0.05
 	for s: float in [-1.0, 1.0]:
 		# The brows, heavy, thick by the nose and lifted at their ends.
@@ -347,20 +347,21 @@ static func _head(k: Knife, pts: Array, h: Knife.Hide, p: Dictionary) -> void:
 	var c := neck + up * 0.32 + face * 0.04
 	_skull(k, c, face, up, left, float(p.get("jaw", 0.0)))
 	_wig(k, c, face, up, left)
-	# Set high on the wig and level, whatever his chin does, so that the page looks down
-	# into its three corners; a little over his left brow, as a man wears it who is never
-	# told no.
+	# Set high on the wig, whatever his chin does, so that the page looks down into its
+	# three corners; cocked down over his left brow and up off his right, as a man wears it
+	# who is never told no. Turned away, that lifted brim and the big curls keep his face
+	# a pale mass beside the staff.
 	var body_up := h.turn(4.0).y
 	var hat_at: Vector3 = c + body_up * 0.46 - flat * 0.06 + p.get("hat", Vector3.ZERO)
-	var hat_up := body_up.lerp(Vector3.UP, 0.5).normalized().rotated(left, 0.10).rotated(flat, deg_to_rad(float(p.get("tilt", 0.0))))
-	_hat(k, hat_at, hat_up, flat.rotated(Vector3.UP, 0.22))
+	var hat_up := body_up.lerp(Vector3.UP, 0.5).normalized().rotated(left, 0.10).rotated(flat, deg_to_rad(float(p.get("tilt", 0.0)) - 10.0))
+	_hat(k, hat_at, hat_up, flat.rotated(Vector3.UP, 0.06))
 
 
 ## A full-bottomed periwig, powdered: three great curls a side from under the brim to his
 ## shoulders, standing off the face so the dark shows between; a mass behind.
 static func _wig(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vector3) -> void:
 	for s: float in [-1.0, 1.0]:
-		var curls := [[0.10, 0.44, -0.06, 0.165], [-0.20, 0.53, -0.02, 0.19], [-0.52, 0.58, 0.05, 0.20], [-0.80, 0.54, 0.12, 0.17]]
+		var curls := [[0.10, 0.50, -0.02, 0.19], [-0.20, 0.62, 0.03, 0.22], [-0.52, 0.68, 0.10, 0.23], [-0.82, 0.62, 0.16, 0.19]]
 		for i in curls.size():
 			var r: Array = curls[i]
 			var at: Vector3 = c + up * float(r[0]) + left * s * float(r[1]) + face * float(r[2])
@@ -377,7 +378,7 @@ static func _wig(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vector3
 ## point over his nose, the two behind; its sides fall in a little between them.
 const CORNERS := [Vector2(0.66, 0.0), Vector2(-0.50, 1.04), Vector2(-0.58, -1.00)]
 ## How high each corner is cocked.
-const COCKED := [0.17, 0.06, 0.08]
+const COCKED := [0.30, 0.06, 0.08]
 
 
 ## The three-cornered hat: a low crown, the brim cocked up into three walls that meet in

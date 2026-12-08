@@ -368,3 +368,91 @@ The figures come from the boss gallery (`--boss-gallery=quarantine_master,net_ca
   - Both were optional here and were not touched.
 - **A clearer three-quarter head for the Master.** The hat brim could be tilted up on the far side, with the curls widened, so his face keeps its pale mass when he turns away.
 - **A pale mark for the Caster's back.** For example the net's cork line or a pale sou'wester flap across his shoulders, so the haul from behind is his alone.
+
+## Second pass (Opus, 2026-12-08)
+
+The director's word on the recut, merged as `539ec77b`: the Master now reads; the Net-Caster still reads by his pale marks alone. In flat black he was a low, wide blob, and from behind, in the haul, he was plain. This pass gives him one feature of his own outline, and gives the Master the clearer three-quarter head proposed above. `horde` was merged in first (a fast-forward to `539ec77b`, which holds `9a5561d1`).
+
+It is art only. Pose names, actions, AIMED, SHOWN, SCALE, SIZE, FAR and all behaviour are unchanged. No check was touched. The deck fire, the drag marks, the hull and the announce pages were left out, as asked.
+
+### What changed
+
+**The Net-Caster's cork line** (`net_caster_meshes.gd`, `_corks`).
+- **What it is.** A heavy rope coiled twice into a hoop, threaded with six big pale corks, each a little different, one split. It hangs from his left shoulder beside the hat and clear of it.
+- **How it reads.**
+  - In flat black it is a ring with a hole, standing out of his outline by the hat. No other Exterminator has one: the Master has a pole and flag, the Executioner an axe head, and the Rat-catcher a box.
+  - In light masses it is a beaded ring of pale corks.
+- **Why not a creel or a lobster pot.** A box on his back would be the Rat-catcher's cage again, and the sou'wester's flap covers most of his back from behind.
+- **Where it sits.** On the hide's shoulder ring (`h.at(3.6, PI, 0.42)`), moved 1.20 m out to his left and 0.30 m down, tilted -30 degrees.
+- **Per-pose keys.** Two new keys, documented in the POSES comment, move it:
+  - `corks` moves the coil by (out to his left, up, back);
+  - `slant` sets its tilt.
+- **In the haul.** `haul0`, `haul1` and `haul2` swing it further out and back (`corks` (1.15, -0.30, 0.25), `slant` -38). Seen from behind, it hangs at his left side as a whole ring of corks instead of hiding under the brim.
+- **Fallen.** In `fall` it has slid off and lies in its hoop on the stone by his right hip, clear of the net heap.
+- **Head and stamp.** The `net_caster` head in `portraits.gd` has the coil behind him, at his left: two dark rope bands and three big pale corks. The stamp in `woodcut.gd` is derived from it. Five small corks read as a cog, so there are three.
+
+**The Master's three-quarter head** (`quarantine_master_meshes.gd`).
+- **Curls.** The wig's curls are bigger, lower and set further out (radius 0.19 to 0.23, was 0.165 to 0.20). From the far side they still frame his face.
+- **Powder.** The powder on the skull is wider (0.62 + 0.62 sin, ten columns, was 0.55 + 0.52 sin, eight).
+- **Hat.**
+  - `COCKED[0]` is 0.30 (was 0.17), and the hat is rolled -10 degrees on its fore-and-aft axis. It sits down over his left brow and lifts its far brim off his right.
+  - It is also turned 0.06 rad about the vertical, so the lifted corner stands off the face.
+- **Staff.** It stands 0.16 m further out to his right in every pose that holds it at his side: the walk, `halt`, `proclaim0` and `proclaim1`, `brand`, `aloft`, `hurl`, `after`, `ward0` and `ward1`. It no longer crosses his cheek when he turns.
+
+### Commits
+
+- `986ece26`: the cork line, the coil on the Caster's head and stamp, and the Master's three-quarter head.
+- The crops and this section, in the commits that follow it.
+
+### Crops (`films/art/recut2_*`, beside the `recut_*` ones, 3440x1440, seed 43)
+
+The figures come from the boss gallery (rendered, run `20261208-182226`, shots `cut3_*`). The before is the first recut's gallery (`final_*`, run `20261208-175408`). The hunt film is run `20261208-182248` after this pass and run `20261208-175431` before it.
+
+| Crop | What it shows |
+|---|---|
+| `recut2_qm_view13_3440x1440.jpg`, `recut2_nc_view13_3440x1440.jpg` | The gameplay camera's view, whole. |
+| `recut2_qm_far_55.jpg`, `recut2_nc_far_55.jpg` | 55 m at native pixels: the first recut above, this pass below. |
+| `recut2_nc_haul_from_behind.jpg` | The haul from behind. Top: the hunt film's frame 06, first recut against now. Bottom: the gallery's 55 m view of the haul from behind, doubled. |
+| `recut2_qm_three_quarter_head.jpg` | The Master turned 0.7 on the gameplay camera, first recut against now, at native pixels. |
+| `recut2_nc_poses_1`-`3.jpg` | Every Net-Caster pose at full size, each with the cork line. |
+| `recut2_silhouettes.png` | Flat black, beside the Rat-catcher, Doctor, Executioner and Piper, as in `recut_silhouettes.png`. The Master: `walk0`, `walk0` turned, `proclaim1`, `raise0`. The Caster: `walk0`, `shake0` turned, `measure0`, `haul0` from behind. |
+| `recut2_light_masses.png` | The same cells with only their pale, teal, red and yellow masses lit. |
+| `recut2_portraits_qm_nc.png` | The heads at plate, HUD and stamp sizes. |
+
+### Checks (on `harbourcut`, on the committed code)
+
+| Command | Result |
+|---|---|
+| `--endless-check --area=harbour --harbour-hunt-check --seed=43` | `ENDLESS_HARBOUR_HUNT checks=28 failed=0` (`20261208-182857`) |
+| `--endless-check --area=harbour --harbour-folk-check --seed=43` | `ENDLESS_HARBOUR_FOLK checks=14 failed=0` (`20261208-182906`) |
+| `-Check import` | PASS (`20261208-182853`) |
+| `--endless-probe --area=harbour --harbour-hunt-film --seed=43` (3440x1440) | `HARBOUR_HUNT_FILM ok=true` (`20261208-182248`) |
+| boss gallery, both kinds (3440x1440) | PASS, with no script errors (`20261208-182226`) |
+
+### How they read now
+
+**The Net-Caster.**
+- **In flat black.** The ring by his hat is his alone at both sizes in the silhouette sheet. Walking, measuring and turned he is a low blob with a hooped handle at his shoulder; from behind in the haul the ring hangs at his left side.
+- **At the gameplay camera and at 55 m.** The pale ring of corks shows at once beside the brim.
+- **From behind, in the haul.** He was a plain black back. Now a pale ring of corks hangs at his left, in the film and at 55 m.
+
+**The Master turned away.** At yaw 0.7 the curls frame both sides of his face, and the staff stands clear of his cheek. The pale mass of his face is larger than in the first recut.
+
+### What reads weakest, honestly
+
+- **The Caster from the front, in flat black.** A ring over one shoulder of a low, wide blob can read as the handle of a bag or a kettle. It is his own, but it is not yet a fisherman's shape.
+- **The Caster's ring at small size.** At the smallest silhouette size it sits near the Plague Doctor's crook. The Doctor's loop is on a long stick and the Caster's is on his shoulder, so they part, but not by much.
+- **The Caster in lantern's dark.** The corks print grey and can look like blocks or chunky chain links rather than cork.
+- **The Caster in `flinch` and `fall0`.** The coil swings mostly behind him and is largely hidden.
+- **The Master's hat turned away.** It still shows as a tall dark wall in the turned view. The gain on his face is moderate, not dramatic.
+- **The Master in lantern's dark.** As before, everything of his prints grey.
+
+### Still to draw
+
+- **Left out of this pass:**
+  - the deck fire;
+  - the drag marks;
+  - the hull going down;
+  - the announce pages.
+- **The cork coil as a fisherman's shape.** If the coil should read less like a bag handle, it could be hung lower and flatter, as a looped float line over the shoulder.
+- **The Master's hat from behind.** A pale underside on the far brim would break the dark wall of the hat when he turns.
