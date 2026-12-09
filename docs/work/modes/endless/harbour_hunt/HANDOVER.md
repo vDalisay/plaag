@@ -456,3 +456,96 @@ The figures come from the boss gallery (rendered, run `20261208-182226`, shots `
   - the announce pages.
 - **The cork coil as a fisherman's shape.** If the coil should read less like a bag handle, it could be hung lower and flatter, as a looped float line over the shoulder.
 - **The Master's hat from behind.** A pale underside on the far brim would break the dark wall of the hat when he turns.
+
+## Art: the Harbour pages (Opus, 2026-12-09)
+
+The two arrival pages that were still stand-ins are now drawn:
+- `announce/quarantine_master.gd`;
+- `announce/net_caster.gd`.
+
+Each keeps `bone_burner.gd`'s contract and beats unchanged: rise 0.42, catch 0.92, draw 2.17, hurl 2.33, strike 2.5, tear 2.84, end 3.2. The heads and stamps in `portraits.gd` were not redrawn. Branch `pages`, commit `d1de9f7a` plus the follow-up.
+
+### What each page shows, and his act
+
+**The Quarantine Master.**
+- **Entry.** His flag comes down over the street as a black curtain, its folds rising in bone. The light of his proclamation breaks out behind it as rays from behind the hat. These rays are the page's only ground.
+- **The bust.** He rises chest first:
+  - a great tricorn, its brim laced in bone, over three periwig rolls a side;
+  - a dark face looking down its nose, with level lids, a nose ridge and a set mouth, closed by a lit jowl and a thinner far cheek;
+  - the bands at his throat and the chain of office.
+- **The hand.** His fist, at the end of a lace-cuffed arm, holds up the harbour's padlock, open. The lock is the one teal thing on the page.
+- **His act.** At 2.17 he draws back, and at 2.33 he throws. The lock flies, and at 2.5 it claps shut on the page at (440, 250), right of his face and well off it. The blow is a bone frame with the black lock in the middle. The page then cracks out from the lock like a pane, 17 plates. The lock drops through the hole and the shards fall after it.
+
+**The Net-Caster.**
+- **Entry.** The sea comes up over the street, black with a bone foam edge. The street shows above it until 0.25 s. Then it breaks at the page's corners: a big curling wave at his near side and a smaller, lower one at his far side. These waves are the page's only ground.
+- **The bust.** He rises shoulders first, in a low oilskin smock:
+  - a sou'wester, long down his neck and dipped in front, its brim lit along the edge;
+  - two glints of eye in the shadow, a lit nose ridge;
+  - the great bone beard. A moustache line parts the beard, a few long grooves run down it, and it ends in ragged locks.
+  - a coil of line hung from his near shoulder, with a frayed tail.
+- **The hand.** He holds up his net, gathered in his fist and hanging in front of him. It is a black bag of diamond mesh, and its leads are the one teal thing on the page.
+- **His act.** At 2.17 he swings it back, and at 2.33 he casts. It flies open, flat at first and then round. At 2.5 it lands at (470, 290), right of him and off his face. The blow is a bone frame with the black net and rays.
+- **The tear.** The net lies on the page, and the hand-line runs back to his fist. The page tears along the mesh (88 pieces): the meshes are hauled into his hand, smallest last. The rest of the page falls after them.
+
+**Same man.** Each bust is the man of his street figure and HUD head.
+- **The Master.** He has the same tricorn, rolls, bands and chain. On the page the street figure's staff is swapped for the lock, because the lock is his act.
+- **The Caster.** He has the same sou'wester with its long back flap, the same beard, and something hung at the shoulder.
+- **One difference: the Caster's coil.** In the HUD head and on the street it is a ring of corks by his far cheek. On the page it is a coil of line on his near shoulder. At page size a cork ring read as a broken bracelet. Redraw the head only if the user wants the two to match exactly.
+
+### Crops (`films/art/`, 3440x1440, seed 43, run `20261209-013907`)
+
+| File | What |
+|---|---|
+| `quarantine_master_page_still_1900_3440x1440.jpg`, `net_caster_page_still_1900_3440x1440.jpg` | The still. |
+| `*_page_strike_blow_2500_*`, `*_strike_cracks_2600/2750_*`, `*_strike_net_2600/2750_*` | The blow frame, then the strike lying on the page. |
+| `*_page_tear_through_2920_*`, `*_page_tear_thrown_3000_*` | The tear going through, and thrown. |
+| `quarantine_master_page_film_sheet.jpg`, `net_caster_page_film_sheet.jpg` | Twelve moments, 0.1 s to 3.0 s. |
+| `quarantine_master_page_before_after.jpg`, `net_caster_page_before_after.jpg` | The stand-in beside the page, the still and the face at full size. The stand-in frames are from run `20261209-005212`. |
+| `harbour_pages_beside_doctor_bone_burner.jpg` | Both pages beside the Doctor's and the Bone-Burner's at 0.5, 1.9, 2.4, 2.5, 2.75 and 3.0 s. |
+
+At 16:9 (2560x1440, run `20261209-013200`), both names stay clear. The waves shrink to fit, the net and the lock land inside the page, and the film is ok.
+
+### Ink of the still (1.9 s, 3440x1440)
+
+| Page | Bone | Teal | Black |
+|---|---|---|---|
+| Plague Doctor | 13.5% | 0.66% | 81.3% |
+| Bone-Burner | 11.8% | 0.94% | 83.9% |
+| **Quarantine Master** | **12.7%** | **0.46%** (the lock) | 83.7% |
+| **Net-Caster** | **12.5%** | **0.22%** (the leads) | 84.9% |
+| QM stand-in | 6.6% | 12.3% | 79.9% |
+| NC stand-in | 6.6% | 12.5% | 79.8% |
+
+### Cost (`--announce-film=cut`, run `20261209-013907`)
+
+| Page | Worst drawing, half 640 / 860 | Triangles | Tear pieces | Worst play frame |
+|---|---|---|---|---|
+| Plague Doctor | 9.9 / 8.2 ms | 8300 | 2 | 60.6 ms |
+| Bone-Burner | 6.7 / 9.9 ms | 8108 / 8600 | 9 | 48.9 ms |
+| **Quarantine Master** | **2.6 / 2.4 ms** | **3235** | 17 | 49–61 ms |
+| **Net-Caster** | **2.6 / 2.6 ms** | **5048** | 88 | 49–56 ms |
+
+Both pages cost well under the Doctor's. The worst play frame swings 49–64 ms from run to run for every page, the Doctor's included. That frame is the screen capture at the tear, not the drawing.
+
+### Checks (on `pages`, after the last cut; horde had not moved from `66ae5e77`)
+
+| Command | Result |
+|---|---|
+| `-Check import` | PASS (`20261209-014013`) |
+| `--endless-check --area=harbour --harbour-hunt-check --seed=43` | `ENDLESS_HARBOUR_HUNT checks=35 failed=0` (`20261209-014021`) |
+| quick suite | `CHECKS_QUICK checks=138 failures=0` (`20261209-014037`) |
+| rendered film of both pages, 3440x1440 | `ANNOUNCE_FILM ok=true`, no script errors (`20261209-014043`) |
+
+### What reads weakest, honestly
+
+- **The Master's face.** It is a dark face drawn only with slivers: lids, nose, mouth and two cheek lines. It reads as a stern face under the hat, but it is quieter than the Bone-Burner's grille, which is one strong idea. The two cheek lines with the mouth between them make a bowl.
+- **The Master's bands.** The two bone tabs at his throat, under the chain, can be taken for buck teeth when the sheet is small.
+- **The Master's ground.** His rays are the Bone-Burner's device of light behind the head. Side by side, the two pages share a ground; only the flag entry is his alone.
+- **The Caster's face.** It is nearly all beard. His look comes only from two eye glints and the moustache line. Without the sou'wester the bone beard could read as any old man, a wizard or a Father Christmas. The sou'wester's crown is a plain black dome.
+- **The Caster's coil.** At small size the three loops of line can still read as bangles.
+- **The Caster's tear at 3.0 s.** The hauled hole reads as a burst star with the net in it, more than as meshes pulled in. The haul shows best in motion.
+
+### Still to draw
+
+- If the head and the page should match exactly, the Caster's HUD head could carry the coil of line in place of the cork ring.
+- From before: the deck fire, the drag marks and the hull going down.

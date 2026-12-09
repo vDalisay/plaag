@@ -3,8 +3,8 @@ extends RefCounted
 ## his proclamation breaks out behind it. He rises into it chest first: the great
 ## three-cornered hat with its brim laced in bone, over the rolled curls of a periwig
 ## and a face that looks down its nose; the bands at his throat and the chain of office
-## on his chest. He holds up the harbour's lock, open,
-## in the hunter's ink, and claps it shut on us. The page cracks out from it like a pane;
+## on his chest. He holds up the harbour's lock, open, in the hunter's ink, and claps
+## it shut on us. The page cracks out from it like a pane;
 ## the lock drops through and the shards fall after it.
 
 const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")

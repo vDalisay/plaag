@@ -2,8 +2,8 @@ extends RefCounted
 ## The Net-Caster: the sea comes up over the street, black, and breaks at the corners of
 ## the page. He rises out of it shoulders first: the sou'wester with its brim lit along
 ## its edge, two glints of eye under it and the great beard; a coil of line over his
-## near shoulder. He holds up his net gathered, its
-## leads in the hunter's ink, swings it back and casts it over us. It falls open across
+## near shoulder. He holds up his net gathered, its leads in the hunter's ink, swings
+## it back and casts it over us. It falls open across
 ## the page, and the page tears along its mesh: he hauls the meshes in, and the rest
 ## of the page falls after them.
 
