@@ -32,12 +32,16 @@ const CLOUD := 262.0
 const BURST := [[Vector2(0.55, -0.2), 0.42], [Vector2(0.3, -0.56), 0.4], [Vector2(-0.26, -0.58), 0.38], [Vector2(-0.6, -0.14), 0.4], [Vector2(-0.5, 0.4), 0.36], [Vector2(0.04, 0.6), 0.38], [Vector2(0.56, 0.36), 0.4], [Vector2(0.0, 0.0), 0.5]]
 ## The black kept round the name: out to this far either side, down from this high.
 const NAME := Vector2(400, 525)
-## The smoke heaped in the corners, a heap to a row, the back row first: each billow
-## [in from the edge, down, how big, how broad its light].
-const LEFT_HEAP := [[110, 722, 150, 24], [96, 584, 108, 22]]
-const RIGHT_HEAP := [[300, 744, 170, 36], [116, 704, 150, 34], [150, 548, 118, 30]]
+## The smoke heaped in the corners, one cloud to a side, its bumps from the corner up to
+## its top: each [in from the edge, down, how big]. The left is the smaller.
+const LEFT_CLOUD := [[120, 772, 170], [150, 664, 120], [300, 712, 80], [252, 640, 78], [192, 586, 84], [112, 546, 90]]
+const RIGHT_CLOUD := [[130, 792, 200], [140, 622, 140], [52, 520, 84], [362, 732, 95], [332, 652, 85], [282, 582, 90], [222, 522, 82], [152, 472, 92], [100, 440, 88]]
+## How broad the light along each cloud's rim, and how many curls inside it.
+const RIM := [[36.0, 2], [48.0, 3]]
+## How many steps round a cloud's rim.
+const STEPS := 96
 ## The wisps peeling off the top of each column: [which puff, how big].
-const WISPS := [[1, 0.7], [2, 1.0]]
+const WISPS := [[1, 0.7], [2, 0.56]]
 
 ## His shoulders, hunched, under the skirt of the hood.
 const SHOULDERS := "M-760 720 Q-744 470 -580 352 Q-480 282 -340 266 L-200 300 L210 300 L336 262 Q470 270 580 352 Q742 466 760 720Z"
@@ -63,8 +67,9 @@ const SHARD := "M-34 -10 Q0 -30 38 -16 L20 4 Q-4 -6 -26 14Z"
 const FLAME := "M0 0 Q-40 -6 -40 -40 Q-40 -70 -20 -98 Q-24 -66 -8 -54 Q-6 -98 14 -138 Q20 -98 30 -82 Q36 -106 52 -118 Q46 -82 48 -50 Q50 -14 26 -2 Q14 2 0 0Z"
 ## A hole in the lid, the fire in it.
 const HOLE := "M0 -22 L10 10 L0 17 L-10 10Z"
-## The smoke off the censer, out from its lid in page units: [where, how big].
-const PLUME := [[Vector2(400, -300), 124.0], [Vector2(250, -168), 88.0], [Vector2(124, -62), 56.0]]
+## The smoke off the censer, out from its lid in page units, a small cloud trailing up
+## off it on the wind: [where, how big].
+const PLUME := [[Vector2(93, -91), 56.0], [Vector2(155, -181), 74.0], [Vector2(235, -279), 94.0], [Vector2(319, -389), 110.0]]
 
 
 static func draw(k: Cutter, t: float, f: int) -> void:
@@ -123,73 +128,187 @@ static func _rolls(k: Cutter, came: float, f: int) -> void:
 		_billow(k, c, r, -0.3, 16.0 + 8.0 * k.roll(i, 9.0))
 
 
-## The smoke rising in the corners of the street behind him, kept down under the name: a
-## heap of big puffs on each side rising to a top, the front ones first in the list,
-## each lit along its upper half where no puff before it hides it, the light pinched
-## where it runs under one, the undersides sinking into black; a wisp curling off the
-## top. The left column is the lower and quieter.
+## The smoke rising in the corners of the street behind him: one cloud on each side, the
+## left the smaller, a wisp curling off its top downwind. Under the name it fades into the
+## black.
 static func _bank(k: Cutter, up: float, b: int) -> void:
 	var sink := (1.0 - up) * 320.0 + (b % 2) * 4.0
+	# On a narrower page the clouds draw in toward its edges, clear of the name.
+	var squeeze := clampf((k.half - 400.0) / 460.0, 0.6, 1.0)
+	var shrink := lerpf(0.82, 1.0, (squeeze - 0.6) / 0.4)
 	for s: float in [-1.0, 1.0]:
-		var rows: Array = LEFT_HEAP if s < 0.0 else RIGHT_HEAP
+		var bumps: Array = LEFT_CLOUD if s < 0.0 else RIGHT_CLOUD
 		var cs := []
 		var rs := []
-		var ws := []
-		for bump: Array in rows:
-			var c := Vector2(s * (k.half - float(bump[0])), float(bump[1]) + sink)
-			if _in_name(c, float(bump[2]) + 8.0):
-				continue
-			cs.append(c)
-			rs.append(float(bump[2]))
-			ws.append(float(bump[3]) * 2.05)
-		if cs.size() == 0:
-			continue
+		for bump: Array in bumps:
+			cs.append(Vector2(s * (k.half - float(bump[0]) * squeeze), 720.0 - (720.0 - float(bump[1])) * shrink + sink))
+			rs.append(float(bump[2]) * shrink)
+		var rim: Array = RIM[0] if s < 0.0 else RIM[1]
 		var wisp: Array = WISPS[0] if s < 0.0 else WISPS[1]
 		var top: Vector2 = cs[cs.size() - 1]
 		var tr: float = rs[rs.size() - 1]
-		_wisp(k, top + Vector2(s * tr * 0.2, -tr * 0.96), s, float(wisp[1]), b)
-		_heap(k, cs, rs, ws, -PI * 0.5 - s * 0.3)
+		_wisp(k, top + Vector2(-tr * 0.2, -tr * 0.96), -1.0, float(wisp[1]), b)
+		_cloud(k, cs, rs, s, float(rim[0]), int(rim[1]), k.half, 9.0, 0.36)
 
 
-## Puffs heaped, the front ones first in the lists: their black lobes, the back ones
-## first, then each lit along its upper half (`lit` the way it faces) where no puff
-## before it hides it.
-static func _heap(k: Cutter, cs: Array, rs: Array, ws: Array, lit: float) -> void:
-	for i in range(cs.size() - 1, -1, -1):
+## One cloud of smoke as a woodcut cuts it: the black of its bumps run together into one
+## lumpy cloud, its upper rim lit in one line from end to end, pinched where two bumps
+## join and fading open into black at its lower end; a few curls inside it where a bump in
+## front runs on over the one behind. `s` is the way it lifts toward its outer end: the
+## rim runs from there over the top and down the other side until it faces down past
+## `down`. `half` above 0 keeps it on the page and off the black round the name.
+static func _cloud(k: Cutter, cs: Array, rs: Array, s: float, w: float, curls: int, half: float, step: float, down: float) -> void:
+	var top := 0
+	for i in cs.size():
 		var ci: Vector2 = cs[i]
 		var ri: float = rs[i]
-		k.round(ci, ri, Cutter.INK, 6.0, Cutter.INK, ci.x * 0.01 + ci.y * 0.003, 1.0, 20)
-	for i in cs.size():
+		k.round(ci, ri, Cutter.INK, 6.0, Cutter.INK, ci.x * 0.01 + ci.y * 0.003, 1.0, 24)
+		var ct: Vector2 = cs[top]
+		if ci.y - ri < ct.y - float(rs[top]):
+			top = i
+	# Round the outside from its top, outward and then inward, as one line.
+	var out: Array = _walk(cs, rs, top, s, step, 0.3, half)
+	var inward: Array = _walk(cs, rs, top, -s, step, down, half)
+	var edge := []
+	var whose := []
+	var out_pts: Array = out[0]
+	var out_on: Array = out[1]
+	for q in range(out_pts.size() - 1, 0, -1):
+		edge.append(out_pts[q])
+		whose.append(out_on[q])
+	var in_pts: Array = inward[0]
+	var in_on: Array = inward[1]
+	for q in in_pts.size():
+		edge.append(in_pts[q])
+		whose.append(in_on[q])
+	# The light just inside it, its corners at the joins rounded so it runs on through.
+	var line := []
+	var joins := []
+	for j in edge.size():
+		var e: Vector2 = edge[j]
+		var c: Vector2 = cs[int(whose[j])]
+		line.append(e - (e - c).normalized() * w * 0.5)
+		if j > 0 and whose[j] != whose[j - 1]:
+			joins.append(j)
+	for sweep in 2:
+		var soft := [line[0]]
+		for j in range(1, line.size() - 1):
+			var a: Vector2 = line[j - 1]
+			var m: Vector2 = line[j]
+			var z: Vector2 = line[j + 1]
+			soft.append(a * 0.25 + m * 0.5 + z * 0.25)
+		soft.append(line[line.size() - 1])
+		line = soft
+	var n := line.size()
+	var widths := []
+	for j in n:
+		var near := 99.0
+		for q: int in joins:
+			near = minf(near, absf(float(j) - float(q) + 0.5))
+		var ends := minf(minf(1.0, float(j) / 3.0), minf(1.0, float(n - 1 - j) / 10.0))
+		widths.append(w * lerpf(0.34, 1.0, clampf((near - 0.5) / 3.5, 0.0, 1.0)) * ends)
+	if n >= 3:
+		k.band(line, widths, Cutter.WHITE)
+	# The curls, at the joins highest up first.
+	var used := []
+	for c in curls:
+		var best := -1
+		for q: int in joins:
+			var eq: Vector2 = edge[q]
+			if q in used or q < 4 or q > n - 12 or (half > 0.0 and absf(eq.x) > half - 40.0):
+				continue
+			var eb: Vector2 = edge[best] if best >= 0 else Vector2(0, 9999)
+			if eq.y < eb.y:
+				best = q
+		if best < 0:
+			break
+		used.append(best)
+		_curl(k, cs, rs, int(whose[best - 1]), int(whose[best]), edge[best - 1], w, half)
+
+
+## The walk round the outside of round bumps from the top of bump `at`, turning the way
+## `sense` says (+1 clockwise on the page), `step` apart, from bump to bump where their
+## edges cross, until the edge faces down past `down`, runs off the page or comes to the
+## name: [the points, the bump each is on].
+static func _walk(cs: Array, rs: Array, at: int, sense: float, step: float, down: float, half: float) -> Array:
+	var pts := []
+	var on := []
+	var cur := at
+	var phi := -PI * 0.5
+	for count in 300:
+		var c: Vector2 = cs[cur]
+		var r: float = rs[cur]
+		var p := c + Vector2.from_angle(phi) * r
+		pts.append(p)
+		on.append(cur)
+		if Vector2.from_angle(phi).y > down or (half > 0.0 and (absf(p.x) > half + 40.0 or _in_name(p, 70.0))):
+			break
+		var next := phi + sense * step / r
+		var q := c + Vector2.from_angle(next) * r
+		var into := -1
+		for i in cs.size():
 			var ci: Vector2 = cs[i]
 			var ri: float = rs[i]
-			var wi: float = ws[i]
-			var run := []
-			for j in 25:
-				var p := ci + Vector2.from_angle(lit + lerpf(-1.5, 1.5, j / 24.0)) * (ri - wi * 0.45)
-				var hidden := false
-				for o in cs.size():
-					var co: Vector2 = cs[o]
-					var ro: float = rs[o]
-					if o < i and p.distance_to(co) < ro + 4.0:
-						hidden = true
-				if not hidden:
-					run.append(p)
-				if hidden or j == 24:
-					if run.size() >= 3:
-						_lit_run(k, run, wi)
-					run = []
+			if i != cur and q.distance_to(ci) < ri - 0.5:
+				into = i
+		if into < 0:
+			phi = next
+			continue
+		# Where the two edges cross, found by halving; then on round the next bump.
+		var cn: Vector2 = cs[into]
+		var rn: float = rs[into]
+		var lo := phi
+		var hi := next
+		for h in 12:
+			var m := (lo + hi) * 0.5
+			if (c + Vector2.from_angle(m) * r).distance_to(cn) < rn:
+				hi = m
+			else:
+				lo = m
+		var cross := c + Vector2.from_angle(lo) * r
+		pts.append(cross)
+		on.append(cur)
+		cur = into
+		phi = (cross - cn).angle() + sense * step * 0.5 / rn
+	return [pts, on]
 
-
-## A run of a puff's lit edge, even along its middle and pinched to nothing at both ends.
-static func _lit_run(k: Cutter, run: Array, w: float) -> void:
-	var widths := []
+## A run of the rim's light, tapered off over its first and last few steps.
+static func _lit_run(k: Cutter, run: Array, ws: Array) -> void:
 	var n := run.size()
+	if n < 3:
+		return
+	var widths := []
 	for q in n:
-		var u := float(q) / (n - 1)
-		widths.append(w * minf(1.0, 7.0 * minf(u, 1.0 - u)))
+		var end := minf(float(q), float(n - 1 - q))
+		widths.append(float(ws[q]) * minf(1.0, end / 3.0))
 	k.band(run, widths, Cutter.WHITE)
 
-## A wisp peeling up off a column and curling back over toward the middle of the page.
+
+## A curl inside the cloud: the edge of the bump in front (the lower) running on over the
+## one behind from where they join, curling in on itself.
+static func _curl(k: Cutter, cs: Array, rs: Array, a: int, z: int, at: Vector2, w: float, half: float) -> void:
+	if a < 0 or z < 0:
+		return
+	var ca: Vector2 = cs[a]
+	var cz: Vector2 = cs[z]
+	var front := a if ca.y > cz.y else z
+	var back := z if front == a else a
+	var cf: Vector2 = cs[front]
+	var rf: float = rs[front]
+	var cb: Vector2 = cs[back]
+	var rb: float = rs[back]
+	var from_at := (at - cf).angle()
+	var turn := 1.0 if (cf + Vector2.from_angle(from_at + 0.2) * rf).distance_to(cb) < rb else -1.0
+	var pts := []
+	for q in 9:
+		var u := q / 8.0
+		pts.append(cf + Vector2.from_angle(from_at + turn * lerpf(0.14, 1.0, u)) * rf * lerpf(0.93, 0.8, u) * lerpf(1.0, 0.86, u * u * u))
+	for p: Vector2 in pts:
+		if half > 0.0 and _in_name(p, w):
+			return
+	k.band(pts, [0.0, w * 0.38, w * 0.46, w * 0.44, w * 0.38, w * 0.3, w * 0.22, w * 0.12, 0.0], Cutter.WHITE)
+
+## A wisp peeling up off a cloud and curling over (s -1 curls it to our right).
 static func _wisp(k: Cutter, foot: Vector2, s: float, size: float, b: int) -> void:
 	var sway := (b % 2) * 6.0
 	var pts := []
@@ -398,20 +517,17 @@ static func _chain(k: Cutter, a: Vector2, z: Vector2) -> void:
 			k.pop()
 
 
-## The smoke off the censer: puffs going off its lid on the wind, growing as they go,
-## the nearest before the rest, lit along their tops.
+## The smoke off the censer: a small cloud going off its lid on the wind, growing as it
+## goes, lit along its top.
 static func _plume(k: Cutter, lid: Vector2, b: int) -> void:
 	var cs := []
 	var rs := []
-	var ws := []
-	for i in range(PLUME.size() - 1, -1, -1):
-		var p: Array = PLUME[i]
+	for p: Array in PLUME:
 		var at: Vector2 = p[0]
 		var r: float = p[1]
 		cs.append(lid + (at + Vector2(b % 2 * 6.0, 0)) / SIZE)
 		rs.append(r / SIZE)
-		ws.append((20.0 + r * 0.3) / SIZE)
-	_heap(k, cs, rs, ws, -2.0)
+	_cloud(k, cs, rs, 1.0, 32.0 / SIZE, 0, 0.0, 9.0 / SIZE, 0.3)
 
 
 # ------------------------------------------------------------------ the censer thrown

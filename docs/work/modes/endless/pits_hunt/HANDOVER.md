@@ -459,7 +459,7 @@ His page and head set his features. Cut him to match:
 ### Design note for the Gravedigger Captain's street figure (`gravedigger_captain_meshes.gd`)
 
 - **Build.** Broad and heavy (~4.8 m), a thick neck, square shoulders, a buff coat to the knee with a high collar, boots.
-- **Morion.** The defining feature, cut as a conquistador's or a halberdier's helmet, never a hat. The brim is a boat: flat under the brow, swept up to a sharp point before the face and an upright horn behind the head, its rolled edge in a thick bone rim. The skull under it is low and round. On the skull stands the comb, one crescent fin narrower than the skull and nearly as tall again, its edge rimmed thick in bone and roped. No rivet band round the skull (it reads as a hatband); at most a few rivets at the comb's foot. A wide flat brim, or a crown as broad as the skull, reads as a cowboy hat.
+- **Morion.** The defining feature, cut as a conquistador's or a halberdier's helmet, never a hat: in profile a crescent boat with a fin on top. The brim is narrow and hugs the skull, then turns up sharply into two thin pointed horns before and behind, rising well above the skull; its rolled edge is a thick bone rim. The skull is a low dome barely above the brim, with no crown of its own. The comb grows straight out of it, one solid half-moon (bone, or black with a thick bone edge), nearly the skull's length and taller than it, its feet flared into the skull, roped along its outer edge only. No rivet band round the skull (it reads as a hatband). A wide flat brim, short upturns, or a comb that sits on a rounded crown read as a cowboy hat or a bowler.
 - **Face.** In the brim's shadow: a hooked nose lit down its line, a heavy brow, a handlebar moustache turned up at both ends, and a broad spade beard grown from the whole jaw line, ear to chin, down to a point, with grooves cut in it. Keep the beard wider at the top than any tooth could be: a narrow wedge under the chin reads as a fang. The moustache must hang clear of the mouth line or it reads as a grin.
 - **Gorget.** A steel crescent plate hung at the throat, rimmed in bone, with one lame under it. A flat strip reads as a collar strap.
 - **Spade.** Long (~3.4 m), iron-shod, with a D grip. The blade is black with a bone rim and a lit face; its edge is in the hunter's ink, the only colour on him.
@@ -559,3 +559,42 @@ The review found the Fumigator close, and the Gravedigger Captain in need of a r
   - **The right of the Gravedigger's page** is empty but for the spade and his arm. It is quieter than the Fumigator's right.
   - **The Fumigator's puffs.** With only their upper halves lit, each still shows as a lit arc on black. Heaped and overlapping they read as a column, but less roundly than a full rim would.
   - **The hurl at 2.33 s** still crowds the brim's front point for one drawing, as in the first pass.
+
+### Third pass (after the director's second review)
+
+The second review accepted the beard, the gorget, the grave mound and the right side. It found two things still wrong at full size, and only those were changed.
+
+- **The Gravedigger's morion** now reads as a crescent boat with a fin on top.
+  - **The brim** is a narrow crescent hugging the skull, with half the old reach. It turns up sharply into two thin pointed horns before and behind.
+  - **The horns** rise above the low skull, about a third of the way up the comb. At the skull's height they read as a hat's curled brim.
+  - **The skull** is a low dome barely above the brim. The old rounded crown is gone.
+  - **The comb** grows straight out of the skull as one solid half-moon of bone, nearly the skull's length and taller than it, its feet flared into the skull. Its rolled edge is a rope cut slantwise into the outer edge only, and an ink shade runs down its back.
+  - **The HUD head and stamp** are recut from these outlines. On the head the rope is a fine rolled-edge line with nicks.
+- **The Fumigator's smoke.**
+  - Each corner now holds one cloud: the black of its bumps runs together into one lumpy outline. Its upper rim is lit in one continuous line, pinched where bumps join and fading open into black at its inner foot.
+  - The right cloud has three curls inside it, where a bump in front runs over the one behind, and the left cloud has two. The left cloud is the smaller.
+  - Each cloud has a single wisp off its top, curling downwind.
+  - The censer's plume is cut the same way, as one small cloud, tilted 14° up off the lid so the right cloud's wisp shows under it.
+  - On a 16:9 page the clouds draw in toward the edges.
+
+- **Ink**, engine frames at 3440x1440 (run `20261209-042823-21488-19c125e3`):
+
+  | Frame | Bone | Teal |
+  | --- | --- | --- |
+  | Gravedigger still, 1.9 s | 12.6 % | 0.30 % |
+  | Gravedigger trench, 2.75 s | 13.2 % | 0.37 % |
+  | Fumigator still, 1.9 s | 8.0 % | 0.13 % |
+  | Fumigator burst, 2.75 s | 9.6 % | 0.57 % |
+
+  - The solid comb brings the Gravedigger back into the 12–18 % target.
+  - The Fumigator is now further under it, since one thin continuous rim carries much less bone than the thick crescents did.
+- **Cost:** the worst drawing is 3.7 ms at 21:9 (4,765 triangles) for the Fumigator and 4.0 ms (4,793 triangles) for the Gravedigger. Both are inside budget.
+
+- **Checks:**
+  - Rendered `--announce-film` (3440x1440, hidden desktop): ANNOUNCE_FILM ok=true, no script errors (`20261209-042823-21488-19c125e3`).
+  - `--boss-bar-film --boss-bar-kinds=fumigator,gravedigger_captain,bone_burner`: BOSS_BAR_FILM ok=true frames=15 (`20261209-042917-21488-49111eb9`).
+  - Pits hunt: ENDLESS_PITS_HUNT checks=30 failed=0 (`20261209-042947-21488-d2819626`).
+  - On the final tree (after a header-comment edit), import PASS (`20261209-043046-27472-34884b5a`) and CHECKS_QUICK checks=138 failures=0 (`20261209-043051-27472-175fbcdd`).
+  - Previewer: no invalid shape in any drawing at 21:9 or 16:9, and the name is clear at every beat.
+- **Regenerated:**
+  - In `films/art/`: both stills and every page film, the film sheets, both before/after sheets, the beside and faces sheets, `pits_heads_and_stamps.jpg` and `pits_card_and_bar.jpg`.

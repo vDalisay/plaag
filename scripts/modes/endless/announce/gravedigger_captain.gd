@@ -1,10 +1,10 @@
 extends RefCounted
 ## The Gravedigger Captain: he rises from behind a grave mound, its cross leaning in its
-## top, his face turned to his work. A morion in profile on his head, its comb a roped fin
-## on a low skull and its brim a boat swept up to a point fore and aft; under it the hook
-## of his nose, a handlebar moustache and a spade beard grown from the whole jaw; a gorget
-## hung at his throat over his buff coat. In his far fist he holds his spade up like a
-## halberd, its iron edge in the hunter's ink.
+## top, his face turned to his work. A morion in profile on his head: its brim a narrow
+## crescent turned up into a thin horn fore and aft, its comb one solid roped half-moon
+## growing out of a low skull; under it the hook of his nose, a handlebar moustache and a
+## spade beard grown from the whole jaw; a gorget hung at his throat over his buff coat. In
+## his far fist he holds his spade up like a halberd, its iron edge in the hunter's ink.
 ## He heaves it up over his shoulder and drives it down into the page; the page splits
 ## where it bites, a trench opens out of it to the edge, and the page caves in, the
 ## trench first, the rest tipping into it after.
@@ -32,10 +32,15 @@ const GAPE := 70.0
 
 ## His shoulders, broad and square in a buff coat.
 const SHOULDERS := "M-800 740 Q-790 430 -660 340 Q-540 286 -360 266 L-170 256 L210 256 L360 266 Q540 286 660 340 Q790 430 800 740Z"
-## The morion in profile, as his face is: the brim seen edge on, a boat flat under his
-## brow and swept up to a sharp point before and behind him; the skull low and round; the
-## comb rising out of it in one crescent fin.
-const MORION := "M-350 -420 Q-380 -200 -220 -146 L200 -128 Q400 -136 490 -300 Q420 -216 330 -200 L262 -196 Q262 -290 200 -326 L150 -342 Q226 -450 140 -556 Q60 -624 -60 -600 Q-160 -566 -180 -444 Q-188 -380 -150 -338 L-180 -334 Q-270 -310 -290 -230 L-296 -214 Q-310 -300 -350 -420Z"
+## The morion in profile, as his face is: the brim seen edge on, a narrow boat hugging
+## the skull and turned up sharp into a point before and behind him, the points nearly as
+## high as the skull; the skull a low dome barely above the brim.
+const MORION := "M-300 -396 Q-330 -200 -250 -156 Q0 -104 250 -148 Q382 -196 352 -390 Q330 -240 252 -178 Q236 -206 120 -212 Q0 -220 -120 -214 Q-232 -206 -246 -182 Q-290 -240 -300 -396Z"
+## The comb growing straight out of the skull, one solid half-moon of steel nearly the
+## skull's length and taller than it, its feet flared into the skull.
+const COMB := "M-244 -188 Q-200 -200 -198 -290 Q-196 -470 -90 -566 Q0 -612 90 -566 Q196 -470 198 -290 Q200 -200 244 -186 Q130 -206 0 -210 Q-130 -208 -244 -188Z"
+## Along the comb's outer edge from its back foot over to its front.
+const COMB_EDGE := [Vector2(-244, -188), Vector2(-225, -199), Vector2(-210, -220), Vector2(-202, -250), Vector2(-198, -290), Vector2(-190, -375), Vector2(-170, -449), Vector2(-136, -513), Vector2(-90, -566), Vector2(-45, -583), Vector2(0, -589), Vector2(45, -583), Vector2(90, -566), Vector2(136, -513), Vector2(170, -449), Vector2(190, -375), Vector2(198, -290), Vector2(202, -250), Vector2(210, -219), Vector2(225, -198), Vector2(244, -186)]
 ## His face under the brim, turned to our right: the jut of the brow, the hook of the
 ## nose, the jaw.
 const FACE := "M-214 -150 L232 -164 Q244 -112 240 -72 Q266 -30 300 16 Q310 42 280 52 L244 60 Q252 116 246 150 L254 270 Q200 250 150 230 Q40 240 -80 214 Q-180 180 -216 100Z"
@@ -200,6 +205,7 @@ static func _him(k: Cutter, at: Vector2, t: float, b: int) -> void:
 	k.push(at, 0.0, Vector2(SIZE, SIZE))
 	k.path(SHOULDERS, Cutter.INK, MARGIN, Cutter.INK)
 	k.path(MORION, Cutter.INK, MARGIN, Cutter.INK)
+	k.path(COMB, Cutter.INK, MARGIN, Cutter.INK)
 	k.path(FACE, Cutter.INK, MARGIN, Cutter.INK)
 	_coat(k)
 	_face(k)
@@ -247,28 +253,28 @@ static func _face(k: Cutter) -> void:
 	k.cut(Vector2(288, 104), Vector2(350, 70), 5.0, Cutter.INK, -6.0)
 
 
-## The morion in profile: the brim's rolled edge cut thick under him from point to point,
-## its top caught at both points so it reads as a plate seen edge on; the skull's crown lit
-## before and behind the comb; the comb a fin standing on it, its edge lit thick and roped
-## all along its crescent, a shine down its face.
+## The morion in profile: the brim's rolled edge cut thick under him and up both points,
+## the top of each point caught so it reads as a plate seen edge on; the comb one solid fin
+## of steel in the light, roped along its outer edge, a shade cut down its back.
 static func _morion(k: Cutter) -> void:
 	k.path(MORION, Cutter.INK)
-	k.band(k.through([Vector2(-354, -404), Vector2(-364, -260), Vector2(-300, -170), Vector2(-200, -146), Vector2(0, -138), Vector2(200, -134), Vector2(380, -150), Vector2(482, -292)], 5), [0.0, 26.0, 40.0, 48.0, 52.0, 48.0, 36.0, 0.0], Cutter.WHITE, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(482, -290), Vector2(424, -226), Vector2(336, -208)], 4), [0.0, 16.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(-344, -404), Vector2(-318, -300), Vector2(-300, -226)], 4), [0.0, 12.0, 0.0], Cutter.WHITE)
-	# The skull, low and round, lit along its crown before and behind the comb.
-	k.band(k.through([Vector2(262, -206), Vector2(254, -282), Vector2(204, -326), Vector2(160, -342)], 4), [0.0, 22.0, 18.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(-288, -222), Vector2(-262, -294), Vector2(-208, -330), Vector2(-170, -338)], 4), [0.0, 16.0, 12.0, 0.0], Cutter.WHITE)
-	# The comb standing on it, one crescent fin: its edge lit thick and roped all along,
-	# a shine down its face.
-	var ridge := k.through([Vector2(-152, -346), Vector2(-170, -440), Vector2(-150, -530), Vector2(-60, -584), Vector2(40, -596), Vector2(120, -552), Vector2(196, -456), Vector2(150, -350)], 5)
-	k.band(ridge, [0.0, 22.0, 30.0, 34.0, 36.0, 34.0, 28.0, 0.0], Cutter.WHITE, 6.0, Cutter.INK)
-	for i in 13:
-		var u := 0.12 + 0.063 * i
-		var p := Cutter.along(ridge, u)
-		var n := Cutter.way(ridge, u).orthogonal()
-		k.cut(p - n * 16.0, p + n * 4.0, 7.0, Cutter.INK)
-	k.band(k.through([Vector2(0, -548), Vector2(80, -530), Vector2(132, -466), Vector2(130, -390)], 5), [0.0, 30.0, 34.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-302, -384), Vector2(-312, -260), Vector2(-282, -180), Vector2(-200, -150), Vector2(0, -134), Vector2(200, -146), Vector2(300, -170), Vector2(356, -250), Vector2(352, -378)], 5), [0.0, 22.0, 34.0, 46.0, 52.0, 46.0, 34.0, 22.0, 0.0], Cutter.WHITE, 6.0, Cutter.INK)
+	k.band(k.through([Vector2(350, -384), Vector2(334, -270), Vector2(270, -190)], 4), [0.0, 12.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-298, -390), Vector2(-288, -272), Vector2(-254, -194)], 4), [0.0, 10.0, 0.0], Cutter.WHITE)
+	# The comb: solid, its rolled edge a rope cut slantwise all along it, a shade down its back.
+	k.path(COMB, Cutter.WHITE)
+	var inner := []
+	for i in 21:
+		var u := 0.13 + 0.037 * i
+		inner.append(Cutter.along(COMB_EDGE, u) - Cutter.way(COMB_EDGE, u).orthogonal() * 34.0)
+	k.band(inner, [0.0, 7.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 7.0, 0.0], Cutter.INK)
+	for i in 20:
+		var u := 0.14 + 0.0379 * i
+		var p := Cutter.along(COMB_EDGE, u)
+		var d := Cutter.way(COMB_EDGE, u)
+		var n := d.orthogonal()
+		k.cut(p + n * 8.0 + d * 8.0, p - n * 34.0 - d * 8.0, 6.0, Cutter.INK)
+	k.band(k.through([Vector2(-158, -280), Vector2(-166, -380), Vector2(-142, -456), Vector2(-96, -505)], 4), [0.0, 12.0, 10.0, 0.0], Cutter.INK)
 
 ## Where his fist is on the haft, by the clock.
 static func _fist(t: float) -> Vector2:
