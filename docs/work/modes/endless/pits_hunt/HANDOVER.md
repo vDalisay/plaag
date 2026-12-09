@@ -211,7 +211,7 @@ Run from `C:\Users\Home\Documents\plaag-pitshunt` using the isolated runner (`do
 
 ## Art: the Bone-Burner's page and head
 
-Opus, 2026-12-09, branch `boneburner`. Only the Bone-Burner was drawn. His street figure is still the Rat-catcher stand-in (`figure.gd STAND_IN`).
+Opus, 2026-12-09, branch `boneburner`. Only the Bone-Burner was drawn. His street figure is still the Rat-catcher stand-in (`figure.gd STAND_IN`). The second pass (below) replaces the page's cowl, fire, fist and burn as first described here.
 
 ### What was drawn
 
@@ -277,17 +277,60 @@ Opus, 2026-12-09, branch `boneburner`. Only the Bone-Burner was drawn. His stree
 - **The teal.** At ~0.9 % it is lower than the Inquisitor's, but it is the one accent and it sits on the thing he throws.
 - **The head at 1 px a unit.** It is a black lump with a light grid and a teal flick. It reads as his head beside the others, but the femur is lost at that size.
 
+### Second pass (after the director's review)
+
+The page only was recut; the timing beats, the colours, the HUD head and the stamp are unchanged.
+
+- **The cowl.**
+  - It is now a slumped hood whose peak folds forward over his brow and hangs off to his left, past his outline.
+  - Its outline is lit in bone all the way round, broken twice, and the fold's edge is cut across the hood.
+  - The opening is a pointed almond under the fold. Its lip is one thick bone edge, thickest on the lit side, with the two edges crossing at the throat.
+  - The cage (four straps, two crossbars, three rivets, two glints) is set back inside it with black all round.
+  - The long strands and the grey strokes are gone. Nothing on the page is GREY now.
+- **The ground.**
+  - The rays are kept, a little broader. The pyre is cut to a low band of short, hollow tongues along the bottom, tallest in the corners and clear of the name, with no sparks.
+  - 50 units (~62 px at 3440) of black are kept round the cowl, shoulders, rake, arm, fist and bones.
+- **The fist.** It has a rag cuff, three bone knuckle notches, a lit near edge, and a thumb wrapped up over the femur shafts with a nail.
+- **The burn.**
+  - It starts where the femur strikes: `_hit(half)` = (min(500, half − 190), 370). That is clear of his face and below the rake's hook.
+  - Over four drawings it grows 55 → 105 → 135 → 150 (`BURNT`). The edge is ragged, with a black scorch, a charred bone lip with curls, and teal tongues only on the side it eats towards. The tear cuts on the same edge.
+- **Small things.** The chain is lifted in the middle, so the skull clears the "B" by ~80 px at 3440. The rake moved out to h = (560, −210).
+- **Ink** on the engine frames at 3440x1440:
+
+  | Frame | Black | Bone | Teal |
+  | --- | --- | --- | --- |
+  | Still, 1.9 s | 86.8 % | 12.2 % | 1.0 % |
+  | Burn, 2.75 s | 85.8 % | 12.7 % | 1.6 % |
+  | Pass 1 still, for comparison | 77.0 % | 22.1 % | 1.0 % |
+
+- **Cost.** ~8,780 triangles. `ANNOUNCE_PLAY` gives 3.25 s with a worst frame of 48.3 ms.
+- **Checks.**
+  - `-Check import`: PASS.
+  - The pits hunt check: ENDLESS_PITS_HUNT checks=30 failed=0.
+  - The quick suite: CHECKS_QUICK checks=138 failures=0.
+  - The rendered film: ANNOUNCE_FILM ok=true.
+- **Crops (`films/art/`).**
+  - The page films, the film sheet, the before/after and the comparison sheet are regenerated. `strike_ring_2750` is new.
+  - The before/after is three columns: the stand-in, pass 1 and pass 2, each with the still, the face at full size and the burn.
+  - The comparison sheet shows his page beside the Plague Doctor's and the Inquisitor's at 1.9 s and 2.75 s.
+  - The head sheets are unchanged.
+- **Still weakest.**
+  - The opening is a large, very regular almond.
+  - The fold reads more as a flap at small sizes.
+  - The thumb is small.
+  - Bone sits at the low edge of the 12–18 % target.
+
 ### Design note for the street figure (`bone_burner_meshes.gd`, for the Pits art lane)
 
 His announce page and head set his features. Cut his figure to match them:
 
 - **Build.** Gaunt and tall (~4.6 m at figure scale), stooped at the neck, long arms.
 - **Cowl.**
-  - Soot-black, rounded and slumped, with a burnt, notched crown.
-  - It hangs past the face like a hood over a furnace door, never a point. The steeple is the Inquisitor's.
+  - Soot-black and slumped, its peak folded forward over the brow and hanging off to his left.
+  - The face opening is a deep black almond under the fold, edged with one thick lip. It is a soft fold, never a steeple: the steeple is the Inquisitor's.
 - **Face.**
-  - An iron strap grate set in the cowl's opening, face-shaped and taller than wide.
-  - Three uprights and two crossbars, riveted where they cross, the near side lit.
+  - An iron strap grate set back in the cowl's opening, face-shaped and taller than wide.
+  - Four uprights and two crossbars, riveted where they cross, the near side lit.
   - No eyes but two small glints behind the bars. No teeth, and no light from below: lit from below, the grate reads as a grin.
 - **Mantle.** A chain of bone links across the shoulders, hung with five to eight thigh bones and one skull at the breastbone.
 - **Apron.** Charred, to the shins, its hem burnt ragged.
