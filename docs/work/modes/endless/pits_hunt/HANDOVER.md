@@ -122,7 +122,7 @@ All Exterminator figures are cut by `foundry.gd` from `scripts/modes/endless/bos
      - `hurl_bone` (currently `rage` — full overhand arc throw)
      - `recover` (currently `taunt` — shaking soot/sparks off iron gauntlet, exposed)
      - `ward` (stoking blazing pyres with fire-rake), `exhausted`, `flinch`, `death`
-   - **Portrait & boss-bar emblem**: Soot-cowl with iron grill and crossed burning bones (`portraits.gd`, `woodcut.gd` `"bone_burner"`).
+   - **Portrait & boss-bar emblem**: Soot-cowl with iron grill and crossed burning bones (`portraits.gd`, `woodcut.gd` `"bone_burner"`). **Drawn** with his announce page; see "Art: the Bone-Burner's page and head" below.
 
 ### Props, tokens & ground/effect marks (`token_meshes.gd`, `vfx`, `light.gdshader`)
 
@@ -207,3 +207,96 @@ Run from `C:\Users\Home\Documents\plaag-pitshunt` using the isolated runner (`do
   - Quick: 138/138.
 - **Film.** The film is `ok=true`, with frames in `films/`.
 - **Not tuned.** The Bone-Burner's ring fire also deals a whole wound per burn tick (0.30 s), which is right for fire. The Fumigator's Lead Rat smoke hit (1.0 each 0.95 s after a 0.85 s grace) wants a playtest.
+
+
+## Art: the Bone-Burner's page and head
+
+Opus, 2026-12-09, branch `boneburner`. Only the Bone-Burner was drawn. His street figure is still the Rat-catcher stand-in (`figure.gd STAND_IN`).
+
+### What was drawn
+
+- **The announce page** (`scripts/modes/endless/announce/bone_burner.gd`) replaces the stand-in, which was the Rat-catcher's head blown up pale with flat rays. It runs 3.2 s and holds its still at 1.9 s.
+  - 0 to 0.25 s: a wall of soot comes up the street, its top edge cut as fire.
+  - 0.25 to 0.9 s: his pyre takes behind him. The tongues are tallest behind his head and run off the top of the page. Out from his head they are hollowed to a lit edge, so the fire is cut in lines and the page stays dark. A thin glare of rays fills the upper corners.
+  - 0.42 s on: he rises out of it with an overshoot.
+    - A black, slumped soot cowl with a burnt-notched crown.
+    - For a face, an iron strap grate: three straps and two crossbars, riveted, lit from his left and dying to his right, with two glints for eyes behind it.
+    - A chain mantle of bone links, hung with thigh bones and one skull.
+    - A hooked iron fire-rake over his right shoulder.
+  - 0.92 s on: his near fist comes up shut on three femurs. Their heads catch in the hunter's ink. This is the one accent on the page.
+  - 1.5 s: the name.
+  - 2.17 to 2.5 s: he draws back and hurls one. It turns over, coming at us across his hood.
+  - 2.5 s: the blow. One drawing goes over to bone with black rays and the black bone.
+  - 2.58 s on: the page burns in a ring of teal fire off his right shoulder. His face stays clear.
+  - The tear (2.84 s on): the burnt middle drops through first and the street shows in the ring. A drawing later, the rest is thrown off it in eight pieces.
+- **The HUD head** (`portraits.gd HEADS["bone_burner"]`): the cowl and grate, with the burning femur held up beside the cowl in his fist and three bones hung on his chest.
+- **The boss-bar stamp** (`woodcut.gd STAMPS["bone_burner"]`): the same head at 0.42, as for the other heads. Each layer's loops are merged, so nonzero (the head) and even-odd (the stamp) print the same.
+  - The boss bar (`hud_marks.gd`) and the off-screen arrow (`world_overlay.gd`) look up the stamp by dress kind, so both now wear his own head.
+- **Wiring** (`plates.gd`):
+  - `bone_burner` is in `HEADS`, so the arrival card's head is cut.
+  - The card now uses a dress kind's own head when `Portraits.HEADS` has one, and the stand-in's (`art_kind()`) only when it has not.
+  - The Fumigator and the Gravedigger Captain still wear the doctor's and the executioner's heads.
+
+### Ink, cost
+
+- Measured on the 1.9 s still at 3440x1440:
+
+  | Page | Black | Bone | Teal |
+  | --- | --- | --- | --- |
+  | The Bone-Burner | ~77 % | ~22 % | ~0.9 % |
+  | The Plague Doctor | ~85 % | ~14 % | ~0.7 % |
+  | The Inquisitor | ~78 % | ~17 % | ~4.6 % |
+
+- The skill wants bone at 8 to 20 %. He is a little over, because his ground is fire.
+- Cost: `ANNOUNCE_CUT bone_burner` gives 8.5 ms worst drawing and ~8,900 triangles at 21:9, against the doctor's 8.2 ms and 8,300. `ANNOUNCE_PLAY` gives a 3.25 s run and its worst frame was 64.5 ms on the hidden desktop; the doctor's and the inquisitor's were 49 to 65 ms in the same run.
+
+### Crops (`films/art/`)
+
+- `bone_burner_page_still_1900_3440x1440.jpg`: the still.
+- `bone_burner_page_strike_blow_2500_3440x1440.jpg` and `bone_burner_page_strike_ring_2600_3440x1440.jpg`: the strike.
+- `bone_burner_page_tear_through_2920_3440x1440.jpg` and `bone_burner_page_tear_thrown_3000_3440x1440.jpg`: the tear.
+- `bone_burner_page_film_sheet.jpg`: 13 moments from 0.15 to 3.1 s.
+- `bone_burner_page_before_after.jpg`: the stand-in against his page.
+- `bone_burner_page_beside_doctor_inquisitor.jpg`: his page against the Plague Doctor's and the Inquisitor's, at the same size and the same moments (1.9 s and 2.6 s).
+- `bone_burner_head_beside_exterminators.jpg`: his head at plate size (6 px a unit) beside the six other Exterminators' heads, and every stamp at 1, 2 and 3 px a unit.
+- `bone_burner_head_sizes.jpg`: his head and stamp alone at their sizes, 1:1.
+
+### Checks (after merging horde at 1f333c01)
+
+- `-Check import`: PASS.
+- `--endless-check --area=pits --pits-hunt-check --seed=43`: ENDLESS_PITS_HUNT checks=30 failed=0.
+- The quick suite: CHECKS_QUICK checks=138 failures=0.
+- `--endless-probe --god --seed=43 --announce-film=bone_burner,doctor,inquisitor` (rendered, 3440x1440): ANNOUNCE_FILM ok=true, with no script errors in the log.
+- One run hung while the page did not compile (a variable declared twice in one loop). When a page fails to preload, the probe waits until the runner's timeout rather than failing, so a page edit needs a film run before it is trusted.
+
+### What reads weakest
+
+- **The fist.** It has knuckles now, but it is still a plain black mitt. It reads as a fist because of the bones in it, not on its own.
+- **The cowl.** It is a fairly generic rounded hood. The grate makes him; the hood alone would not.
+- **The fire.** It is busy at the bottom corners, and bone runs a little over the skill's range. The Plague Doctor's page is quieter and stronger for it.
+- **The teal.** At ~0.9 % it is lower than the Inquisitor's, but it is the one accent and it sits on the thing he throws.
+- **The head at 1 px a unit.** It is a black lump with a light grid and a teal flick. It reads as his head beside the others, but the femur is lost at that size.
+
+### Design note for the street figure (`bone_burner_meshes.gd`, for the Pits art lane)
+
+His announce page and head set his features. Cut his figure to match them:
+
+- **Build.** Gaunt and tall (~4.6 m at figure scale), stooped at the neck, long arms.
+- **Cowl.**
+  - Soot-black, rounded and slumped, with a burnt, notched crown.
+  - It hangs past the face like a hood over a furnace door, never a point. The steeple is the Inquisitor's.
+- **Face.**
+  - An iron strap grate set in the cowl's opening, face-shaped and taller than wide.
+  - Three uprights and two crossbars, riveted where they cross, the near side lit.
+  - No eyes but two small glints behind the bars. No teeth, and no light from below: lit from below, the grate reads as a grin.
+- **Mantle.** A chain of bone links across the shoulders, hung with five to eight thigh bones and one skull at the breastbone.
+- **Apron.** Charred, to the shins, its hem burnt ragged.
+- **Rake.** A hooked iron fire-rake (~2.7 m) over his far shoulder.
+  - The iron head is a spike with a hook curling back from it, and a barb.
+  - Iron in black with a bone rim, as the executioner's axe is cut.
+- **Throwing hand.** A fistful of two or three femurs held up, their heads burning in enemy ink, the only colour on him. Keep the ink on the bones and their fire.
+- **Poses** (names as in section 5):
+  - `entrance`: the fist going up and the bones catching (as at 0.92 s on the page).
+  - `draw_bone`: stooped at the pyre.
+  - `hurl_bone`: drawn back and over-arm, as at 2.17 to 2.33 s.
+  - `ward`: raking the pyres.
