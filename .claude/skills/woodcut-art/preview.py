@@ -268,7 +268,7 @@ def conv(src):
     # drop drawing()
     src=re.sub(r'(?ms)^static func drawing\(.*?(?=^static func|^## |\Z)','',src)
     src=re.sub(r'(?ms)^static func cut\(name: String, _quarter := 0\) -> Knife:\n\tvar k := Knife.new\(\)\n\tmatch name:.*?(?=^## )','',src)
-    L=[l for l in src.split("\n") if not l.lstrip().startswith("#") and not l.startswith(("extends","class_name","const Knife","const Token","const SHOWN","const AIMED","const ASKED","const LEANS"))]
+    L=[l for l in src.split("\n") if not l.lstrip().startswith("#") and "preload(" not in l and not l.startswith(("extends","class_name","const Knife","const Token","const SHOWN","const AIMED","const ASKED","const LEANS"))]
     out=[];i=0;depth=0;start=0;n=0
     def types(a): return ", ".join(re.sub(r'\s*:\s*[A-Za-z_][\w\.\[\]]*(\s*=)?',lambda m:"=" if m.group(1) else "",x.replace(":=","=")).strip() for x in a.split(","))
     while i<len(L):
