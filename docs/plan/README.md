@@ -4,3 +4,4 @@ Plans record requirements, architecture and owner decisions. Name each plan with
 
 - contrast-and-pressure.md (2026-12-06): the look, bosses, pressure, the Colony and the Areas, after 20 Minutes Till Dawn and Be My Horde.
 - feel-and-telling.md (2026-12-07): hands, the arsenal, Church blows, the loading, death and results screens, and the Telling.
+- shire.md (2026-12-09): the Shire, the open land between runs where the Colony bites into an Area to start a run there.

@@ -139,7 +139,7 @@ One game of **Endless**, from the first step of the **Lead Rat** until it dies o
 _Avoid_: Round, level, wave
 
 **Area**:
-A place an **Endless** run passes through, with its own ground, buildings, townsfolk and **End boss**. A run starts in the town; beating an Area's End boss and walking on leads to the next.
+A place an **Endless** run passes through, with its own ground, buildings, townsfolk and **End boss**. A run starts in the town, or in any Area a run has reached before, chosen on the **Shire**; beating an Area's End boss and walking on leads to the next.
 _Avoid_: Level, map, biome, stage, District (retired)
 
 **End boss**:
@@ -420,6 +420,10 @@ _Avoid_: Dash, skill, active
 **Nest**:
 The rats' warren under the city, where Bones buy lasting boosts to the **Lead Rat**, the **Colony** and the **Run** between **Endless** runs, rank by rank, each rank far dearer than the last. Each boost is a chamber that fills as it is bought.
 _Avoid_: Shop, meta menu, hub, unlocks
+
+**Shire**:
+The open land between **Runs**, seen from high up in woodcut, where the **Lead Rat** walks with a small **Colony** at its heels. Each **Area** a run has reached has its own threshold there (the Town's gatehouse door, the Harbour's net-shed door, the Pits' lych-gate, the Countryside's field gate); the land of an Area not yet reached lies under black page until a run reaches it. The **Colony** bites through a threshold in a **Surge** to start a Run in that Area, and bites its way into the **Nest** and to the **Starstone** in the same way. Play on the title leads to it.
+_Avoid_: Overworld, map, world map, level select, hub
 
 ## Retired
 
