@@ -1,7 +1,7 @@
 ## The Nest (GLOSSARY: Nest), scenes/nest.tscn: where Bones buy lasting stat boosts
 ## between Endless runs (nest_upgrades.gd; an old save's Nest is turned into them as
-## this opens). The end of a run comes here (data/endless/config.tres
-## nest_scene) and so does the title's The Nest. The picture is nest_page.gd: the
+## this opens). The Shire's burrow is bitten through to come here (Run.open_nest),
+## and Play and Back both lead back out onto the Shire (docs/adr/0011). The picture is nest_page.gd: the
 ## warren under the street grown as a skill tree, five branches of tunnels from the
 ## Lead Rat's chamber, every upgrade a chamber of its own; an upgrade opens when its
 ## parent's first rank is bought (Nest.PARENTS). The words stand on the black at the
@@ -11,7 +11,7 @@
 ##
 ## Keys, pad and mouse: the arrows move the focus through the chambers by where they
 ## stand and out to Play and Back on the left; accept or a click buys the upgrade in
-## focus; cancel goes back to the title. Left-dragging empty ground, the wheel
+## focus; cancel goes back to the Shire. Left-dragging empty ground, the wheel
 ## (vertical / shift+wheel horizontal), the gamepad right stick, or arrows/WASD when
 ## no chamber has focus pan the zoomed tree within its clipped room. Play runs forward
 ## behind the swarm, Back and cancel back. Nothing holds input: a purchase digs while
@@ -342,16 +342,16 @@ func buy(id: String) -> bool:
 	return true
 
 
-## Play: forward into a run behind the swarm.
+## Play: forward onto the Shire behind the swarm, to bite a threshold.
 func _play() -> void:
 	leaving = true
-	Run.go(Run.config.round_scene, true)
+	Run.open_shire(true)
 
 
-## Back: to the title, the swarm running right to left.
+## Back: to the Shire, the swarm running right to left.
 func _back() -> void:
 	leaving = true
-	Run.go(TITLE_SCENE, false)
+	Run.open_shire(false)
 
 
 func _gui_input(event: InputEvent) -> void:

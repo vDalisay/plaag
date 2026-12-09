@@ -15,7 +15,10 @@
 ## with the one word.
 ## A win puts the run's name (from the Church) over the rows; a death puts nothing.
 ## Continue (accept, a click) first skips the tally, then hands the result to
-## Run.finish_round() and opens the Nest behind the swarm.
+## Run.finish_round() and goes back to the Shire behind the swarm, where the Lead
+## Rat stands before the threshold the run left from (docs/adr/0011). The time
+## is kept as the best of every Area the run started in or passed through
+## (Run.record_area_bests), for the thresholds' plates.
 ##
 ## open(result, info, wiped): wiped, the page comes in whole under the death's scurry
 ## and waits for release() (the scurry has run off it) to count; else it fades up and
@@ -240,7 +243,7 @@ func _on_continue_pressed() -> void:
 		get_tree().reload_current_scene()
 		return
 	run.call("finish_round", _result)
-	run.call("open_nest")
+	run.call("open_shire")
 
 
 # ---------------------------------------------------------------------- building
@@ -262,6 +265,9 @@ func _build() -> void:
 		beaten = run.call("record_bests", values)
 	if run != null and run.has_method("record_area") and area_id != "":
 		area_best = bool(run.call("record_area", area_id))
+	if run != null and run.has_method("record_area_bests"):
+		var from := str(run.get("started_in"))
+		run.call("record_area_bests", from if from != "" else Areas.first_id(), area_id if area_id != "" else from, int(values.time))
 
 
 ## The marks and the aftermath, printed for the page's size: as soon as it has one,

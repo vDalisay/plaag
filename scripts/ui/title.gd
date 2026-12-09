@@ -1,19 +1,16 @@
 ## The title screen (scenes/ui/title.tscn, the project's main scene). A black page:
 ## a heaving hill of carved rats under a plain bone moon, a bare tree on it with the
 ## Hanged King in it and crows, the crowned Lead Rat on the top (menus/title_page.gd
-## draws it), and four plain words on the left: Play, The Nest, Settings, Quit. The
-## pile turns and looks as the focus moves through them. Play starts an Endless run:
-## the crows burst up and away and the Transition's swarm crosses the screen left
-## to right with the run behind it. Plaag is one game (docs/adr/0007).
+## draws it), and three plain words on the left: Play, Settings, Quit. The pile
+## turns and looks as the focus moves through them. Play: the crows burst up and
+## away and the Transition's swarm crosses the screen left to right with the Shire
+## behind it (docs/adr/0011), where the Lead Rat walks to a threshold and bites
+## through it to start a run. Plaag is one game (docs/adr/0007).
 ##
-## The first Play shows the telling first (scenes/ui/story.tscn: eight plates, how the
-## Lead Rat came to be) and goes on into the run from it; after that Play goes straight
-## in. A quiet fifth entry under Quit, small and grey, "The Starstone", shows the
-## telling again and comes back here.
-##
-## The Nest: open_nest() is the one hook for the Nest scene a later lane builds. It
-## opens res://scenes/nest.tscn when it exists, else the between-runs Perk screen
-## (res://scenes/modes/endless/meta.tscn).
+## The first Play ever shows the telling first (scenes/ui/story.tscn: eight plates,
+## how the Lead Rat came to be) and goes on from it into a run in the Town; every
+## later Play goes to the Shire. The Nest and the Starstone (the telling again) are
+## places on the Shire now, bitten into like the thresholds.
 ##
 ## Keys, pad and mouse: up / down or the mouse move the focus, accept or a click
 ## chooses, cancel moves the focus to Quit. Reduced motion holds the drawings and
@@ -22,7 +19,8 @@
 ## Forwarding (keeps every round debug flag working with the title as the main
 ## scene): when OS.get_cmdline_user_args() holds any argument other than the
 ## title's own (--screenshot=, --screenshot-delay=, --title, --settings-test,
-## --menu-film...), the title goes straight to the round without building anything.
+## --menu-film...), the title goes straight to the round without building anything;
+## --shire (and the Shire's own --shire-* flags) open the Shire instead.
 ## Launching res://scenes/ui/title.tscn explicitly (the path is in
 ## OS.get_cmdline_args()) or passing --title always shows the title.
 extends Control
@@ -31,16 +29,12 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 
 const Page := preload("res://scripts/ui/menus/title_page.gd")
 const SETTINGS_SCENE := "res://scenes/ui/settings_panel.tscn"
-const NEST_SCENE := "res://scenes/nest.tscn"
-const NEST_FALLBACK := "res://scenes/modes/endless/meta.tscn"
 const STORY_SCENE := "res://scenes/ui/story.tscn"
 const OWN_FLAGS := ["--title", "--settings-test"]
 const OWN_PREFIXES := ["--screenshot=", "--screenshot-delay=", "--menu-film"]
-const ENTRIES := ["Play", "The Nest", "Settings", "Quit"]
-## The quiet entry under them: the telling again.
-const TELLING := "The Starstone"
-const TELLING_GAP := 64.0
-const TELLING_SIZE := 20
+const ENTRIES := ["Play", "Settings", "Quit"]
+const SETTINGS := 1
+const QUIT := 2
 const MARGIN := 84.0
 const NAME_Y := 236.0
 const FIRST_Y := 336.0
@@ -60,6 +54,10 @@ var _relayout := 0.0
 
 
 func _ready() -> void:
+	if _wants_shire():
+		set_process(false)
+		(func() -> void: get_tree().change_scene_to_file(Run.SHIRE_SCENE)).call_deferred()
+		return
 	if _should_forward():
 		set_process(false)
 		(func() -> void: get_tree().change_scene_to_file(Run.config.round_scene)).call_deferred()
@@ -73,7 +71,7 @@ func _ready() -> void:
 	add_child(page)
 	page.words.draw.connect(_draw_words)
 	page.shown.connect(_on_shown)
-	for i in ENTRIES.size() + 1:
+	for i in ENTRIES.size():
 		_buttons.append(_entry_button(i))
 	var n := _buttons.size()
 	for i in n:
@@ -86,6 +84,19 @@ func _ready() -> void:
 	resized.connect(func() -> void: _relayout = 0.25)
 	_buttons[0].grab_focus()
 	_apply_debug_args()
+
+
+## True when the Shire is asked for from the command line (--shire, --shire-*), and
+## no flag that starts a run straight away (--area=, a probe) is given with it.
+static func _wants_shire() -> bool:
+	var args := OS.get_cmdline_user_args()
+	var shire := false
+	for a in args:
+		if a == "--shire" or a.begins_with("--shire-"):
+			shire = true
+		elif a.begins_with("--area=") or a.begins_with("--endless-"):
+			return false
+	return shire
 
 
 ## True when a user argument is not one of the title's own and the title was
@@ -134,15 +145,13 @@ func _lay_out() -> void:
 	page.layout(w)
 	for i in _buttons.size():
 		var b := _buttons[i]
-		b.position = Vector2(MARGIN - 40.0, _entry_y(i) - (36.0 if i < ENTRIES.size() else 28.0)) * k
-		b.size = Vector2(300.0, LINE if i < ENTRIES.size() else 36.0) * k
+		b.position = Vector2(MARGIN - 40.0, _entry_y(i) - 36.0) * k
+		b.size = Vector2(300.0, LINE) * k
 
 
-## The baseline of entry i: the four, then the quiet one a gap below Quit.
+## The baseline of entry i.
 func _entry_y(i: int) -> float:
-	if i < ENTRIES.size():
-		return FIRST_Y + LINE * i
-	return FIRST_Y + LINE * (ENTRIES.size() - 1) + TELLING_GAP
+	return FIRST_Y + LINE * i
 
 
 func _on_shown() -> void:
@@ -162,7 +171,7 @@ func _on_shown() -> void:
 # ---------------------------------------------------------------------- the menu
 func _entry_button(i: int) -> Button:
 	var b := Button.new()
-	b.name = (ENTRIES[i] if i < ENTRIES.size() else TELLING).replace(" ", "")
+	b.name = ENTRIES[i].replace(" ", "")
 	b.flat = true
 	b.text = ""
 	b.focus_mode = Control.FOCUS_ALL
@@ -205,17 +214,14 @@ func _choose(i: int) -> void:
 	match i:
 		0:
 			play()
-		1:
-			open_nest()
-		2:
+		SETTINGS:
 			_open_settings()
-		3:
+		QUIT:
 			get_tree().quit()
-		4:
-			tell()
 
 
-## Play: the crows burst up and away and the swarm brings the run in behind it.
+## Play: the crows burst up and away and the swarm brings the Shire in behind it;
+## the very first Play brings the telling and then a run in the Town.
 func play() -> void:
 	if leaving:
 		return
@@ -231,27 +237,7 @@ func play() -> void:
 		get_tree().root.set_meta(&"story_after", "round")
 		Run.go(STORY_SCENE, true)
 		return
-	Run.go(Run.config.round_scene, true)
-
-
-## The quiet entry: the telling again, then back to the title.
-func tell() -> void:
-	if leaving or not ResourceLoader.exists(STORY_SCENE):
-		return
-	leaving = true
-	for b in _buttons:
-		b.focus_mode = Control.FOCUS_NONE
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_tree().root.set_meta(&"story_after", "title")
-	Run.go(STORY_SCENE, true)
-
-
-## The Nest's one hook: the Nest scene when it exists, else the between-runs Perks.
-func open_nest() -> void:
-	if leaving:
-		return
-	leaving = true
-	Run.go(NEST_SCENE if ResourceLoader.exists(NEST_SCENE) else NEST_FALLBACK, true)
+	Run.open_shire(true)
 
 
 func _open_settings() -> void:
@@ -277,7 +263,7 @@ func _on_settings_closed() -> void:
 	for b in _buttons:
 		b.focus_mode = Control.FOCUS_ALL
 	page.reduced = UiKit.reduce_motion()
-	_buttons[2].grab_focus()
+	_buttons[SETTINGS].grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -285,7 +271,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_buttons[3].grab_focus()
+		_buttons[QUIT].grab_focus()
 
 
 # ---------------------------------------------------------------------- the words
@@ -298,11 +284,9 @@ func _draw_words() -> void:
 	for i in ENTRIES.size():
 		var col := MenuArt.BONE_COLOR if i == focus else MenuArt.GREY_COLOR
 		w.draw_string(font, Vector2(x, FIRST_Y + LINE * i), ENTRIES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)
-	# the quiet one: small, and grey even when chosen (the claw shows it is)
-	w.draw_string(font, Vector2(x, _entry_y(ENTRIES.size())), TELLING, HORIZONTAL_ALIGNMENT_LEFT, -1, TELLING_SIZE, MenuArt.GREY_COLOR)
 	# The claw at the chosen word: one cut, then three.
 	var cuts := 1 if page.step - _claw_at < 1 and not page.reduced else 3
-	var y := _entry_y(focus) + (0.0 if focus < ENTRIES.size() else 5.0)
+	var y := _entry_y(focus)
 	MenuArt.claw(w, Vector2(x - 40.0, y - 25.0), cuts)
 
 

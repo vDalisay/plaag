@@ -23,14 +23,16 @@
 ## the rest at once. Presses in a beat's first moments are ignored so one press does
 ## not skip two.
 ##
-## Where it goes after: the root's meta "story_after" ("round", the default, or
-## "title"); the title sets it. Settings.story_seen is set when it starts.
+## Where it goes after: the root's meta "story_after" ("round", the default,
+## "title", or "shire": the Starstone bitten on the Shire tells it and the Lead Rat
+## comes back to the stones); the title and the Shire set it. Settings.story_seen is set when it starts.
 extends Control
 
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 ## Loaded here so the worker threads find it cached.
 const StoryCuts := preload("res://scripts/ui/menus/story_cuts.gd")
 const TITLE := "res://scenes/ui/title.tscn"
+const SHIRE := "res://scenes/modes/endless/shire.tscn"
 const AFTER := &"story_after"
 
 ## The words, by beat.
@@ -299,6 +301,8 @@ func _finish() -> void:
 	var to_title := after == "title"
 	var run: Node = get_node("/root/Run")    # looked up, not named (see _ready)
 	var path: String = TITLE if to_title else str(run.get("config").get("round_scene"))
+	if after == "shire":
+		path = SHIRE
 	var t := get_node_or_null("/root/Transition")
 	while t != null and bool(t.call("is_busy")):
 		await get_tree().process_frame

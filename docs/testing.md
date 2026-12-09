@@ -14,6 +14,8 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 ./tests/run_tests.ps1 -Check run_checks -Rendered  # same check with a window
 ./tests/run_tests.ps1 -Check endless -Arguments @('--endless-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 340 -Arguments @('--endless-probe', '--bot', '--build=carrion', '--seed=43', '--limit=315')
+./tests/run_tests.ps1 -Check shire -Arguments @('--shire-check', '--shire-reached=pits', '--shire-reveal')
+./tests/run_tests.ps1 -Check shire -Rendered -Resolution 3440x1440 -Arguments @('--shire-film=start,land,plate,bite', '--shire-reached=pits')
 ./tests/run_tests.ps1 -List
 ```
 
@@ -22,6 +24,8 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 | `quick` (default) | Small real-state contracts and a boot of the main scene | Normal edit feedback |
 | A named `-Check` | One affected component or diagnostic route | Changes with a specific risk; use `-List` for names |
 | `-Rendered` | The same check in a window at `-Resolution` (default 1920x1080) | Presentation checks; takes the machine alone |
+
+The opt-in `shire` route opens the Shire (scenes/modes/endless/shire.tscn) and needs `--shire-check` or `--shire-film=<names>` (scripts/modes/endless/shire/shire_check.gd says what each does). `--shire-reached=<id>` makes that Area the furthest reached for the launch, and `--shire-reveal` plays its reveal again. The check bites through the furthest Area's threshold with the real Surge, follows the run it starts, comes back through the results' way home and bites into the Nest.
 
 The opt-in `endless` route runs the actual Endless Round. Its headless probes use fixed 30 FPS and take both runner slots.
 

@@ -6,8 +6,16 @@
 ## Command-line user args (after `--`): --fresh wipes the save on boot, --dev
 ## turns on developer shortcuts (dev_mode: the HUD's R restart; Hide, Raid,
 ## Fleas, Contagion, Feeding on touch, Colony Feeding and Miasma unlocked).
-## start_round(), open_nest() and go() change the scene behind the Transition
-## autoload's swarm of rats when it exists.
+## start_round(), open_nest(), open_shire() and go() change the scene behind the
+## Transition autoload's swarm of rats when it exists.
+##
+## The Shire (docs/adr/0011, scenes/modes/endless/shire.tscn) is the land between
+## runs. What it keeps: the Areas whose black page has been cut away
+## (shire_revealed, [run] shire_revealed), the threshold the last run left from
+## (shire_at, [run] shire_at) and a best time for each Area (area_bests, [run]
+## area_bests: the most seconds survived in a run started in it or passed through
+## it). start_in() starts a fresh run in any Area reached; started_in says where
+## the run under way began (in memory only).
 ##
 ## Plaag is one game (docs/adr/0007). Saves of the removed Candle and Prospect
 ## games (user://plaag_run.cfg, user://plaag_prospect.cfg) are never read, and
@@ -75,6 +83,17 @@ const BEST_KEYS := ["time", "toll", "colony", "bones"]
 var furthest_area := ""
 ## Transient in-memory state carried across LoadingScreen on Walk on (never saved).
 var carry: Dictionary = {}
+const SHIRE_SCENE := "res://scenes/modes/endless/shire.tscn"
+## The Areas the Shire has shown cut free of the black page, in road order.
+var shire_revealed: Array[String] = []
+## The threshold the last run left from (an Area's id, "nest" or "starstone"):
+## after a run the Lead Rat lands in front of it.
+var shire_at := ""
+## The best time (whole seconds) survived in a run started in or passed through each
+## Area, by its id: the threshold's plate shows it.
+var area_bests := {}
+## Where the run under way began (round.gd sets it on a fresh start).
+var started_in := ""
 ## The Telling's earned beats (story.gd), each met once in some run and kept: the
 ## stone set in the crown (a Death Toll of TOLL_CROWN in one run), the kings kneeling
 ## (an Exterminator beaten), the daughter who would not (a Church foe beaten), the
@@ -214,6 +233,70 @@ func record_area(area_id: String) -> bool:
 	return false
 
 
+## Whether the Area `area_id` has been reached by some run: it, and every Area
+## before it on the road, up to furthest_area. The Town always is.
+func is_reached(area_id: String) -> bool:
+	var i := Areas.index_of(area_id)
+	if i < 0:
+		return false
+	return i == 0 or i <= Areas.index_of(furthest_area)
+
+
+## The reached Areas whose black page the Shire has not yet cut away, in road
+## order. The Town never waits for one.
+func pending_reveals() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Areas.ids():
+		if Areas.index_of(id) > 0 and is_reached(id) and not id in shire_revealed:
+			out.append(id)
+	return out
+
+
+## The Shire has cut the black page away from `area_id`: it is never cut again.
+func mark_revealed(area_id: String) -> void:
+	if Areas.has_id(area_id) and not area_id in shire_revealed:
+		shire_revealed.append(area_id)
+		save_run()
+
+
+## Keeps `seconds` as the best time for every Area a run started in `from` and
+## reached `to` passed through. Returns the ids whose best it beat.
+func record_area_bests(from: String, to: String, seconds: int) -> Array:
+	var a := Areas.index_of(from)
+	var b := Areas.index_of(to)
+	if a < 0:
+		a = 0
+	if b < a:
+		b = a
+	var beaten := []
+	for i in range(a, b + 1):
+		var id := str(Areas.ROAD[i]["id"])
+		if seconds > int(area_bests.get(id, -1)):
+			area_bests[id] = seconds
+			beaten.append(id)
+	if not beaten.is_empty():
+		save_run()
+	return beaten
+
+
+## A fresh run in the reached Area `area_id` (the Shire's threshold bitten through):
+## a new Colony with only the Nest's boosts, at that Area's step. The Shire keeps
+## the threshold to land in front of after the run.
+func start_in(area_id: String) -> void:
+	if not is_reached(area_id):
+		return
+	shire_at = area_id
+	save_run()
+	carry = {"area_id": area_id, "fresh": true}
+	go(config.round_scene, true)
+
+
+## The Shire, between runs (`forward`: the swarm runs left to right).
+func open_shire(forward := true) -> void:
+	clear_carry()
+	go(SHIRE_SCENE, forward)
+
+
 ## Stages carried run state and opens the next Area through the loading screen.
 func walk_on_to(area_id: String, snapshot: Dictionary) -> void:
 	if not Areas.has_id(area_id):
@@ -302,6 +385,9 @@ func save_run() -> void:
 	cfg.set_value("run", "bests", bests)
 	cfg.set_value("run", "furthest_area", furthest_area)
 	cfg.set_value("run", "telling", telling)
+	cfg.set_value("run", "shire_revealed", shire_revealed)
+	cfg.set_value("run", "shire_at", shire_at)
+	cfg.set_value("run", "area_bests", area_bests)
 	cfg.set_value("mode", "progress", mode_progress)
 	var err := cfg.save(save_path)
 	if err != OK:
@@ -339,6 +425,17 @@ func load_run() -> void:
 		for beat: Variant in met:
 			if str(beat) in TELLING_BEATS and not str(beat) in telling:
 				telling.append(str(beat))
+	var shown: Variant = cfg.get_value("run", "shire_revealed", [])
+	if shown is Array:
+		for id: Variant in shown:
+			if Areas.has_id(str(id)) and not str(id) in shire_revealed:
+				shire_revealed.append(str(id))
+	shire_at = str(cfg.get_value("run", "shire_at", ""))
+	var kept_bests: Variant = cfg.get_value("run", "area_bests", {})
+	if kept_bests is Dictionary:
+		for id: Variant in kept_bests:
+			if Areas.has_id(str(id)):
+				area_bests[str(id)] = maxi(0, int(kept_bests[id]))
 	_derive_telling()
 
 
@@ -358,3 +455,7 @@ func _set_defaults() -> void:
 	furthest_area = ""
 	carry = {}
 	telling = []
+	shire_revealed = []
+	shire_at = ""
+	area_bests = {}
+	started_in = ""

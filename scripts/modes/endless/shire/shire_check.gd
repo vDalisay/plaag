@@ -1,0 +1,248 @@
+extends Node
+## The Shire's check and film (docs/plan/shire.md), driven through the real game:
+## the real Shire scene, the real Lead Rat and Colony, the run's own Surge action,
+## the real round behind the bite and the real way back. It lives on /root so it
+## rides the scene changes. Run through tests/run_tests.ps1 -Check shire only.
+##
+##   --shire-check   with --shire-reached=<id> (and --shire-reveal): what is shown
+##                   and covered; the reveal plays once and is saved; Surge on the
+##                   furthest Area's threshold gnaws it through in GNAW_TIME and
+##                   starts that Area at its step; the run's way back lands on the
+##                   Shire in front of it; the Nest's burrow opens the Nest, and its
+##                   way back lands in front of the burrow. Prints one SHIRE line and
+##                   quits with the number of failures.
+##   --shire-film=<name>[,...]  stills to PLAAG_TEST_ROOT/shire/ (rendered only):
+##                   land (the whole land from high up), start (where the Lead Rat
+##                   stands), reveal (the cut, frame by frame), plate (each place's
+##                   plate up), bite (the gnaw, frame by frame), back (the land after
+##                   a run).
+
+const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
+const Areas := preload("res://scripts/modes/endless/areas.gd")
+const SHIRE := "res://scenes/modes/endless/shire.tscn"
+
+var failures: Array[String] = []
+var _shot := 0
+var _out := ""
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_out = OS.get_environment("PLAAG_TEST_ROOT").path_join("shire")
+	if OS.get_environment("PLAAG_TEST_ROOT") != "":
+		DirAccess.make_dir_recursive_absolute(_out)
+	# A hidden run keeps the asked size (the hidden desktop would shrink it).
+	var requested := OS.get_environment("PLAAG_TEST_RESOLUTION").split("x")
+	if DisplayServer.get_name() != "headless" and requested.size() == 2:
+		var pixels := Vector2i(int(requested[0]), int(requested[1]))
+		if pixels.x > 0 and pixels.y > 0:
+			get_window().min_size = pixels
+			get_window().size = pixels
+	var film := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shire-film="):
+			film = arg.trim_prefix("--shire-film=")
+	if film != "":
+		await _film(film.split(","))
+	else:
+		await _check()
+	print("SHIRE %s %d failure(s)%s" % ["PASS" if failures.is_empty() else "FAIL", failures.size(),
+			"" if failures.is_empty() else ": " + "; ".join(failures)])
+	get_tree().quit(failures.size())
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		failures.append(what)
+		print("  failed: ", what)
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, true, false, true).timeout
+
+
+## Until the current scene is `path` and has run a few frames (or `limit` s).
+func _await_scene(path: String, limit := 40.0) -> Node:
+	var left := limit
+	while left > 0.0:
+		var cur := get_tree().current_scene
+		if cur != null and cur.scene_file_path == path and cur.is_node_ready():
+			for i in 3:
+				await get_tree().process_frame
+			return cur
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	_expect(false, "never reached " + path)
+	return null
+
+
+func _shire() -> Node:
+	return await _await_scene(SHIRE)
+
+
+## The Lead Rat set down just in front of `id`'s door (in its bite reach), and the swarm given time to come.
+func _stand_at(shire: Node, id: String, settle := 1.5) -> void:
+	var rat: Node3D = shire.get("_rat")
+	rat.global_position = Land.door(id) + Vector3(0, 0, 2.4)
+	# The swarm comes too (a walk across the land, in short).
+	var colony: Node = shire.get("_colony")
+	var sim: Variant = colony.get("sim")
+	if sim != null:
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 5
+		for rid: int in sim.rat_ids():
+			sim.set_rat_position(rid, rat.global_position + Vector3(dice.randf_range(-2.2, 2.2), 0, dice.randf_range(0.6, 4.0)))
+	(shire.get("_camera") as Node).call("snap")
+	await _wait(settle)
+
+
+# ---------------------------------------------------------------- the check
+func _check() -> void:
+	var shire := await _shire()
+	if shire == null:
+		return
+	var far: String = Run.furthest_area if Run.furthest_area != "" else Areas.first_id()
+	var reached: Array[String] = []
+	for id: String in Areas.ids():
+		if Run.is_reached(id):
+			reached.append(id)
+	print("  reached: ", reached, "  revealed: ", Run.shire_revealed, "  pending: ", Run.pending_reveals())
+	# What shows and what lies under the page.
+	var places: Dictionary = shire.get("places")
+	for id: String in Land.threshold_areas():
+		var shown := (places[id]["holder"] as Node3D).visible
+		_expect(shown == Run.is_reached(id), "%s threshold shown=%s, reached=%s" % [id, shown, Run.is_reached(id)])
+	var page: Node = shire.get("page")
+	for id: String in Areas.ids():
+		if Land.patch(id).has_area() and not Run.is_reached(id):
+			_expect(bool(page.call("covers", id)), id + " should lie under the page")
+	# The reveal, once.
+	if "--shire-reveal" in OS.get_cmdline_user_args():
+		_expect(String(shire.get("revealing")) == far or Run.pending_reveals() == [far], "the reveal of " + far + " should be playing")
+		_expect(bool(page.call("covers", far)), far + " should be covered until its reveal")
+		await _wait(1.0)
+		var skip := InputEventKey.new()
+		skip.keycode = KEY_SPACE
+		skip.pressed = true
+		Input.parse_input_event(skip)
+		var left := 6.0
+		while String(shire.get("revealing")) != "" and left > 0.0:
+			await get_tree().process_frame
+			left -= get_process_delta_time()
+		_expect(String(shire.get("revealing")) == "", "the reveal should end once skipped")
+		_expect(far in Run.shire_revealed, far + " should be saved as revealed")
+		_expect(not bool(page.call("covers", far)), far + " should be uncovered after its reveal")
+	_expect(Run.pending_reveals().is_empty(), "no reveal should be left")
+	for id: String in Areas.ids():
+		if Land.patch(id).has_area() and Run.is_reached(id):
+			_expect(not bool(page.call("covers", id)), id + " is reached and should not be covered")
+	# Out of reach of every door, Surge gnaws nothing.
+	await _stand_at(shire, "starstone", 0.5)
+	(shire.get("_rat") as Node3D).global_position = Vector3(Land.START.x, 0, Land.START.y)
+	Input.action_press("surge")
+	await _wait(0.6)
+	_expect(String(shire.get("gnawing")) == "", "Surge in the open should gnaw nothing")
+	Input.action_release("surge")
+	# The bite: Surge held on the furthest Area's threshold.
+	await _stand_at(shire, far)
+	var plate_want := String(shire.call("_nearest", Land.PLATE_NEAR))
+	_expect(plate_want == far, "the plate near %s's door should be %s's, was '%s'" % [far, far, plate_want])
+	Input.action_press("surge")
+	var took := 0.0
+	while String(shire.get("broke")) == "" and took < 5.0:
+		await get_tree().process_frame
+		took += get_process_delta_time()
+	Input.action_release("surge")
+	print("  gnawed %s through in %.2f s" % [far, took])
+	_expect(String(shire.get("broke")) == far, far + " should be gnawed through")
+	_expect(took >= 1.3 and took <= 2.4, "the gnaw took %.2f s, wants about 1.5" % took)
+	var round := await _await_scene(Run.config.round_scene, 90.0)
+	_expect(Run.shire_at == far, "shire_at should be " + far)
+	if round != null:
+		_expect(String(round.get("area_id")) == far, "the run should start in %s, started in %s" % [far, round.get("area_id")])
+		_expect(int(round.get("area_step")) == Areas.step_of(far), "the run should start at %s's step %d, was %d" % [far, Areas.step_of(far), int(round.get("area_step"))])
+		_expect(Run.started_in == far, "Run.started_in should be " + far)
+		print("  run started in %s at step %d" % [round.get("area_id"), int(round.get("area_step"))])
+	# The way back from a run (results_panel's Continue).
+	await _wait(1.0)
+	Run.open_shire()
+	shire = await _shire()
+	if shire == null:
+		return
+	var at: Vector3 = (shire.get("_rat") as Node3D).global_position
+	_expect(Vector2(at.x, at.z).distance_to(Vector2(Land.stand(far).x, Land.stand(far).z)) < 1.0, "back on the Shire in front of %s, was at %s" % [far, at])
+	_expect(Run.pending_reveals().is_empty() and String(shire.get("revealing")) == "", "the reveal should not play twice")
+	# The Nest's burrow.
+	await _stand_at(shire, "nest")
+	Input.action_press("surge")
+	var nest := await _await_scene(Run.config.nest_scene, 8.0)
+	Input.action_release("surge")
+	_expect(nest != null, "the burrow should open the Nest")
+	if nest != null:
+		await _wait(0.6)
+		nest.call("_back")
+		shire = await _shire()
+		if shire != null:
+			var n: Vector3 = (shire.get("_rat") as Node3D).global_position
+			_expect(Vector2(n.x, n.z).distance_to(Vector2(Land.stand("nest").x, Land.stand("nest").z)) < 1.0, "back from the Nest in front of the burrow, was at %s" % n)
+
+
+# ---------------------------------------------------------------- the film
+func _film(names: PackedStringArray) -> void:
+	var shire := await _shire()
+	if shire == null:
+		return
+	await _wait(1.2)
+	var cam: Camera3D = shire.get("_camera")
+	for name: String in names:
+		match name:
+			"land":
+				cam.set("least_view", 96.0)
+				cam.set("hold_at", Vector3(0, 0, 0))
+				cam.set("hold", 1.0)
+				await _wait(3.5)
+				await _still("land")
+				cam.set("least_view", 34.0)
+				cam.set("hold", 0.0)
+				cam.call("snap")
+				await _wait(0.5)
+			"start":
+				await _still("start")
+			"reveal":
+				var left := 3.0
+				while String(shire.get("revealing")) == "" and left > 0.0:
+					await get_tree().process_frame
+					left -= get_process_delta_time()
+				for k in 14:
+					await _still("reveal_%02d" % k)
+					await _wait(0.2)
+				while String(shire.get("revealing")) != "":
+					await get_tree().process_frame
+				await _wait(0.6)
+				await _still("revealed")
+			"plate":
+				for id: String in Land.open_places(Run):
+					await _stand_at(shire, id, 4.5)
+					await _still("plate_" + id)
+			"bite":
+				var id: String = Run.furthest_area if Run.furthest_area != "" else Areas.first_id()
+				await _stand_at(shire, id, 2.0)
+				Input.action_press("surge")
+				for k in 8:
+					await _wait(0.19)
+					await _still("bite_%s_%02d" % [id, k])
+				Input.action_release("surge")
+				return
+			"back":
+				var id2: String = Run.shire_at
+				await _still("back_" + (id2 if id2 != "" else "start"))
+
+
+func _still(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var size := DisplayServer.window_get_size()
+	var path := _out.path_join("%02d_%s_%dx%d.jpg" % [_shot, name, size.x, size.y])
+	_shot += 1
+	img.save_jpg(path, 0.9)
+	print("  still ", path)

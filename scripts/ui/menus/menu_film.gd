@@ -4,8 +4,8 @@
 ## The ESC film poses a run (Perks granted, a Death Toll, a Chain, a time) so the
 ## half has something to show; nothing is saved.
 ## The loop film plays the whole game once as a player would: an older save loads,
-## the title, Play, the run, the ESC menu, End the run, the results, Continue into
-## the Nest (the run is counted and saved) and back to the title.
+## the title, Play, the run, the ESC menu, End the run, the results, Continue onto
+## the Shire (the run is counted and saved) and back to the title.
 ## The story film: the first Play on a new save tells the cold open alone (each beat
 ## filmed across its match cuts) and leads into the run; every milestone is met and
 ## kept through a reload; the title's quiet entry tells all eight beats back to the
@@ -13,7 +13,7 @@
 extends Node
 
 const TITLE := "res://scenes/ui/title.tscn"
-const ENTRIES := ["Play", "The Nest", "Settings", "Quit"]
+const ENTRIES := ["Play", "Settings", "Quit"]
 const STORY := "res://scenes/ui/story.tscn"
 const StoryCuts := preload("res://scripts/ui/menus/story_cuts.gd")
 
@@ -105,7 +105,7 @@ func _film_swarm(prefix: String) -> int:
 
 # ---------------------------------------------------------------------- the title
 func _title() -> void:
-	Settings.set("story_seen", true)   # Play goes straight into the run here
+	Settings.set("story_seen", true)   # Play goes straight onto the Shire here
 	await _wait(0.5)
 	get_tree().change_scene_to_file(TITLE)
 	await get_tree().process_frame
@@ -160,7 +160,7 @@ func _title() -> void:
 		await _next_drawing(page)
 		await _expose("title_05_beat_%d" % k)
 	# moving through the menu
-	for i in [1, 2, 3]:
+	for i in range(1, title._buttons.size()):
 		title._buttons[i].grab_focus()
 		_say("focus on %s" % ENTRIES[i], title.focus == i)
 		await _next_drawing(page)
@@ -171,9 +171,9 @@ func _title() -> void:
 		await _wait(0.8)
 		await _expose("title_1%d_focus_c" % i)
 	# Settings, forward behind the swarm and back again
-	title._buttons[2].grab_focus()
+	title._buttons[1].grab_focus()
 	await _wait(0.3)
-	title.choose(2)
+	title.choose(1)
 	var held := await _film_swarm("title_40_settings_open")
 	_say("opening Settings holds input no more than 0.5 s", held < 500)
 	await _wait(0.6)
@@ -185,18 +185,20 @@ func _title() -> void:
 	held = await _film_swarm("title_60_settings_close")
 	_say("closing Settings holds input no more than 0.5 s", held < 500)
 	await _wait(0.4)
-	_say("Settings closes to the title", title._settings_panel == null and title.focus == 2)
+	_say("Settings closes to the title", title._settings_panel == null and title.focus == 1)
 	title._buttons[0].grab_focus()
 	await _wait(1.4)
 	await _expose("title_20_play_before")
-	# Play: the crows go up and the swarm brings the run in
+	# Play: the crows go up and the swarm brings the Shire in (story_seen is set
+	# above, so it is not the first Play)
 	title.choose(0)
 	held = await _film_swarm("title_21_play")
 	_say("Play holds input no more than 0.5 s", held < 500)
-	var through := await _until_scene(Run.config.round_scene)   # through the loading screen
+	var shire: String = Run.SHIRE_SCENE
+	var through: bool = await _until_scene(shire)
 	await _wait(0.3)
-	await _expose("title_32_run")
-	_say("Play opens the Endless round", through)
+	await _expose("title_32_shire")
+	_say("Play opens the Shire", through)
 
 
 # ---------------------------------------------------------------------- the ESC menu
@@ -360,6 +362,13 @@ func _film_settings(panel: Node, prefix: String) -> void:
 
 
 # ---------------------------------------------------------------------- the loop
+## The telling again, as the Starstone on the Shire tells it (the title's quiet
+## entry went there, docs/adr/0011), but back to the title for this film.
+func _tell_again() -> void:
+	get_tree().root.set_meta(&"story_after", "title")
+	Run.go(STORY, true)
+
+
 func _scene_is(path: String) -> bool:
 	return get_tree().current_scene != null and get_tree().current_scene.scene_file_path == path
 
@@ -448,16 +457,15 @@ func _loop() -> void:
 	await _wait(0.5)
 	await _expose("loop_05_results_tallied")
 	results._on_continue_pressed()
-	await _film_swarm("loop_051_to_nest")
-	_say("Continue opens the Nest", await _until_scene(Run.config.nest_scene))
+	await _film_swarm("loop_051_to_shire")
+	_say("Continue goes back to the Shire", await _until_scene(Run.SHIRE_SCENE))
 	_say("the run is counted", Run.rounds_played == played + 1)
 	var saved := ConfigFile.new()
 	_say("the run is saved", saved.load(Run.save_path) == OK and int(saved.get_value("run", "rounds_played", -1)) == played + 1 and not saved.has_section_key("run", "year"))
 	await _wait(1.5)
-	await _expose("loop_06_nest")
-	get_tree().current_scene.choose("back")
-	await _film_swarm("loop_061_to_title")
-	_say("the Nest goes back to the title", await _until_scene(TITLE))
+	await _expose("loop_06_shire")
+	get_tree().change_scene_to_file(TITLE)
+	_say("back at the title", await _until_scene(TITLE))
 	await _wait(1.5)
 	await _expose("loop_07_title_again")
 
@@ -540,10 +548,7 @@ func _story() -> void:
 	var title: Control = get_tree().current_scene
 	await _until(func() -> bool: return title.page.ready_art, 8000)
 	await _wait(2.2)
-	title._buttons[4].grab_focus()
-	await _wait(0.6)
-	await _expose("story_00_title_quiet_entry")
-	_say("the quiet entry is under Quit", title.focus == 4 and title.get_script().ENTRIES == ENTRIES)
+	_say("the title offers Play, Settings and Quit", title.get_script().ENTRIES == ENTRIES)
 	title._buttons[0].grab_focus()
 	await _wait(0.4)
 	# The first Play on a new save: the cold open alone, then the run.
@@ -578,7 +583,7 @@ func _story() -> void:
 	await _until(func() -> bool: return title.page.ready_art, 8000)
 	await _wait(1.5)
 	t0 = Time.get_ticks_msec()
-	title.choose(4)
+	_tell_again()
 	await _film_swarm("story_20_again")
 	_say("the quiet entry tells it again", await _until_scene(STORY))
 	story = _story_scene()
@@ -596,7 +601,7 @@ func _story() -> void:
 	title = get_tree().current_scene
 	await _until(func() -> bool: return title.page.ready_art, 8000)
 	await _wait(1.0)
-	title.choose(4)
+	_tell_again()
 	_say("the quiet entry opens it once more", await _until_scene(STORY))
 	story = _story_scene()
 	if story == null:
@@ -621,7 +626,7 @@ func _story() -> void:
 	title = get_tree().current_scene
 	await _until(func() -> bool: return title.page.ready_art, 8000)
 	await _wait(1.0)
-	title.choose(4)
+	_tell_again()
 	_say("the quiet entry opens it again", await _until_scene(STORY))
 	story = _story_scene()
 	if story == null:

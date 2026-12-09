@@ -27,7 +27,7 @@ $suites = @{
     quick = @('run_checks')
 }
 # Deliberately explicit opt-in checks; this is not filesystem discovery.
-$extra = @('endless', 'import')
+$extra = @('endless', 'shire', 'import')
 $allowed = @($suites.quick + $extra | Select-Object -Unique)
 if ($List) {
     foreach ($name in $suites.Keys) { Write-Host "$name`: $($suites[$name] -join ', ')" }
@@ -151,7 +151,7 @@ foreach ($name in $selected) {
     $rendered = [bool]$Rendered
     if ($Audible -and -not $rendered) { throw '-Audible requires -Rendered.' }
     # Rendered runs take both slots, so they never share the machine.
-    $slots = if ($rendered -or $name -in @('endless', 'import')) { 2 } else { 1 }
+    $slots = if ($rendered -or $name -in @('endless', 'shire', 'import')) { 2 } else { 1 }
     $held = @(); $job = $null; $process = $null
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $reason = ''; $stdout = $null; $stderr = $null; $outText = ''; $errText = ''
@@ -179,6 +179,12 @@ foreach ($name in $selected) {
                 throw 'Endless requires --endless-check or --endless-probe.'
             }
             $engineArgs += 'res://scenes/modes/endless/round.tscn'
+            if (-not $rendered) { $engineArgs += @('--fixed-fps', '30') }
+        } elseif ($name -eq 'shire') {
+            if (-not ($Arguments | Where-Object { $_ -eq '--shire-check' -or $_ -like '--shire-film=*' })) {
+                throw 'Shire requires --shire-check or --shire-film=<names>.'
+            }
+            $engineArgs += 'res://scenes/modes/endless/shire.tscn'
             if (-not $rendered) { $engineArgs += @('--fixed-fps', '30') }
         } else {
             $engineArgs += @('--script', "res://tests/$name.gd")

@@ -196,6 +196,12 @@ func configure_town() -> void:
 		area_id = flag_area
 	else:
 		area_id = Areas.first_id()
+	# A threshold bitten on the Shire (Run.start_in) carries only where to start:
+	# a fresh run there, with nothing of a run to restore.
+	if bool(_carry.get("fresh", false)):
+		_carry = {}
+	if _carry.is_empty():
+		Run.started_in = area_id
 	area_def = Areas.of(area_id)
 	area_step = Areas.step_of(area_id)
 	area_health_mult = Areas.health_mult(area_id)
