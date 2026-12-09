@@ -108,12 +108,12 @@ static func _him(k: Cutter, at: Vector2, t: float, b: int) -> void:
 	k.path(COAT, Cutter.INK)
 	_coat(k)
 	_chain(k)
+	_bands(k)
 	k.path(WIG, Cutter.INK)
 	_face(k)
 	_curls(k)
 	k.path(HAT, Cutter.INK)
 	_hat(k)
-	_bands(k)
 	if t >= CATCH:
 		_arm(k, t)
 	k.pop()
@@ -131,7 +131,7 @@ static func _coat(k: Cutter) -> void:
 
 ## His chain of office, sagging to his belly: plates and rings in bone.
 static func _chain(k: Cutter) -> void:
-	var chain := k.through([Vector2(-300, 10), Vector2(-196, 72), Vector2(-80, 110), Vector2(40, 116), Vector2(160, 88), Vector2(262, 34), Vector2(300, 8)], 8)
+	var chain := k.through([Vector2(-300, 10), Vector2(-196, 72), Vector2(-80, 98), Vector2(40, 102), Vector2(160, 78), Vector2(262, 34), Vector2(300, 8)], 8)
 	for i in 15:
 		var u := (i + 0.5) / 15.0
 		k.push(k.along(chain, u), k.way(chain, u).angle() + 0.12 * (k.roll(i, 4.0) - 0.5))
@@ -185,11 +185,11 @@ static func _hat(k: Cutter) -> void:
 	k.cut(Vector2(-150, -334), Vector2(-96, -398), 8.0, Cutter.WHITE, 6.0)
 
 
-## The bands at his throat, under the stock.
+## His falling bands: two long tabs hung from the collar well below his chin, split
+## down the middle and flaring a little, down his chest past the chain.
 static func _bands(k: Cutter) -> void:
-	k.band(k.through([Vector2(-58, 22), Vector2(0, 30), Vector2(56, 20)], 4), [8.0, 14.0, 8.0], Cutter.WHITE, 5.0, Cutter.INK)
-	k.path("M-32 31 L-5 34 L-9 98 L-40 91Z M5 34 L31 31 L40 89 L8 97Z", Cutter.WHITE, 5.0, Cutter.INK)
-	k.cut(Vector2(-20, 44), Vector2(-26, 88), 6.0, Cutter.INK)
+	k.path("M-42 54 L-7 57 L-9 158 L-54 152Z M7 57 L42 54 L54 152 L9 158Z", Cutter.WHITE, 5.0, Cutter.INK)
+	k.cut(Vector2(-24, 70), Vector2(-31, 142), 6.0, Cutter.INK, 1.0)
 
 
 ## Where his far fist is and how it leans, by the clock; whether it has the lock.

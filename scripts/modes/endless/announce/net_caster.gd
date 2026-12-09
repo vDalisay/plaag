@@ -1,9 +1,9 @@
 extends RefCounted
 ## The Net-Caster: the sea comes up over the street, black, and breaks at the corners of
-## the page. He rises out of it shoulders first: the sou'wester with its brim lit along
-## its edge, two glints of eye under it and the great beard; a coil of line over his
-## near shoulder. He holds up his net gathered, its leads in the hunter's ink, swings
-## it back and casts it over us. It falls open across
+## the page, a swell running low between the waves. He rises out of it shoulders first:
+## the sou'wester, its back brim flaring down over his neck, two glints of eye under it
+## and the great beard. His arm up in its oilskin sleeve, he holds up his net gathered,
+## its leads in the hunter's ink, swings it back and casts it over us. It falls open across
 ## the page, and the page tears along its mesh: he hauls the meshes in, and the rest
 ## of the page falls after them.
 
@@ -30,9 +30,11 @@ const MESH := PI * 0.25
 
 ## His oilskin smock on hunched shoulders.
 const COAT := "M-580 560 Q-570 380 -500 290 Q-440 210 -320 160 L-150 120 L160 120 L230 160 Q340 190 430 290 Q510 390 530 560Z"
-## The sou'wester, its brim sloping all round, long down the back of his neck and
-## short and dipped in front.
-const HAT := "M-330 170 Q-346 60 -300 -30 Q-262 -96 -200 -116 Q-196 -196 -110 -222 Q-10 -246 76 -214 Q130 -192 136 -130 Q186 -118 214 -86 Q232 -62 222 -40 Q150 -64 60 -70 Q-120 -66 -220 -10 Q-282 50 -300 168Z"
+## The sou'wester: a round crown, the brim short and dipped in front, and behind it
+## the long back brim flaring out and down over his neck and near shoulder.
+const HAT := "M-300 168 Q-282 50 -220 -10 Q-120 -66 60 -70 Q150 -64 222 -40 Q232 -62 214 -86 Q186 -118 136 -130 Q130 -192 76 -214 Q-10 -246 -110 -222 Q-196 -196 -206 -116 Q-300 -80 -330 -10 Q-370 90 -474 196 Q-420 204 -360 188Z"
+## His far shoulder, where the sleeve comes out of the smock.
+const SHOULDER := Vector2(310, 236)
 ## His face in the shadow of the brim, the nose standing out of it.
 const FACE := "M-160 -66 L130 -70 Q154 -30 156 12 L178 44 L150 58 L150 120 L-150 120 Q-170 40 -160 -66Z"
 ## The beard, from under the brim down over his chest, ending in uneven locks.
@@ -44,13 +46,16 @@ const BAG := "M-22 30 L22 30 Q50 110 100 190 Q150 270 150 330 Q120 356 86 340 Q5
 const HEM := [Vector2(-106, 330), Vector2(-46, 344), Vector2(22, 346), Vector2(86, 340), Vector2(150, 330)]
 ## A lead.
 const LEAD := "M-14 -9 Q-14 -12 -10 -12 L10 -12 Q14 -12 14 -8 L14 8 Q14 12 10 12 L-10 12 Q-14 12 -14 8Z"
-## The big wave at a corner and the small one before it, x in from the edge and y up
-## from the foot of the page: the crest over to its lip, then the hollow under the lip
-## and the face down to the foot.
-const CRESTS := [[Vector2(-40, -570), Vector2(40, -604), Vector2(130, -582), Vector2(210, -550), Vector2(250, -490), Vector2(258, -458), Vector2(236, -436)],
-		[Vector2(-40, -300), Vector2(30, -326), Vector2(100, -310), Vector2(160, -290), Vector2(186, -244), Vector2(190, -222), Vector2(172, -210)]]
-const FACES := [[Vector2(236, -436), Vector2(216, -466), Vector2(180, -470), Vector2(146, -452), Vector2(140, -420), Vector2(146, -340), Vector2(220, -270), Vector2(320, -180), Vector2(400, -40), Vector2(420, 40)],
-		[Vector2(172, -210), Vector2(158, -234), Vector2(128, -230), Vector2(104, -224), Vector2(112, -180), Vector2(130, -100), Vector2(200, -20), Vector2(210, 40)]]
+## A wave breaking at a corner of the page, x in from the edge and y up from its foot:
+## its back, the crest over to the lip curling in under itself, and its face down to
+## the foot.
+const WAVE := [Vector2(-40, 40), Vector2(-40, -430), Vector2(0, -500), Vector2(80, -544), Vector2(180, -542), Vector2(260, -502), Vector2(300, -442), Vector2(296, -392), Vector2(270, -370), Vector2(250, -350), Vector2(262, -300), Vector2(300, -220), Vector2(360, -130), Vector2(410, -40), Vector2(430, 40)]
+## Its crest, lit broad, from the back over to the end of the curl.
+const CREST := [Vector2(-40, -430), Vector2(0, -500), Vector2(80, -544), Vector2(180, -542), Vector2(260, -502), Vector2(300, -442), Vector2(296, -392), Vector2(270, -370), Vector2(242, -380), Vector2(234, -404)]
+## The lines of the water inside it, each following the curl in.
+const INNER := [[Vector2(-40, -350), Vector2(30, -420), Vector2(110, -458), Vector2(180, -452), Vector2(224, -420), Vector2(232, -384)],
+		[Vector2(-40, -270), Vector2(40, -340), Vector2(120, -372), Vector2(180, -360), Vector2(206, -322)],
+		[Vector2(-40, -190), Vector2(50, -250), Vector2(130, -272), Vector2(178, -252)]]
 
 static var _made := {}
 static var _guard := Mutex.new()
@@ -104,6 +109,15 @@ static func _rises(k: Cutter, up: float, f: int) -> void:
 static func _sea(k: Cutter, t: float, b: int) -> void:
 	var lift: float = k.pose(t, 0.25, [300.0, 120.0, 30.0, 0.0])
 	var room := clampf((k.half - 420.0) / 440.0, 0.5, 1.0)
+	# The swell low along the page, running from one wave to the other behind him.
+	var swell := []
+	for i in 15:
+		var x := lerpf(-k.half - 40.0, k.half + 40.0, i / 14.0)
+		swell.append(Vector2(x, 558.0 + lift * 0.6 + 14.0 * sin(i * 1.9 + b * 0.5)))
+	k.band(k.through(swell, 3), [3.0, 10.0, 12.0, 9.0, 12.0, 10.0, 12.0, 9.0, 12.0, 10.0, 3.0], Cutter.WHITE)
+	for i in range(1, 14, 2):
+		var p: Vector2 = swell[i]
+		k.cut(p + Vector2(-6, 2), p + Vector2(30, -14), 7.0, Cutter.WHITE, 6.0)
 	k.push(Vector2(-k.half, 720.0 + lift), 0.0, Vector2(room, room * 1.25))
 	_waves(k, b)
 	k.pop()
@@ -112,28 +126,38 @@ static func _sea(k: Cutter, t: float, b: int) -> void:
 	k.pop()
 
 
+## The big wave at the corner, and a small one breaking lower in front of it.
 static func _waves(k: Cutter, b: int) -> void:
-	var sway := 5.0 if b % 2 else -5.0
-	for w in 2:
-		var crest: Array = CRESTS[w]
-		var face: Array = FACES[w]
-		var ring := [Vector2(-40, 40)]
-		ring.append_array(crest)
-		ring.append_array(face.slice(1))
-		k.mass(ring, Cutter.INK)
-		var big := 1.0 if w == 0 else 0.75
-		k.band(k.through(crest, 4), [3.0, 13.0 * big, 20.0 * big, 26.0 * big, 23.0 * big, 15.0 * big, 4.0], Cutter.WHITE)
-		k.band(k.through(face, 3), [3.0, 9.0, 13.0, 11.0, 15.0, 11.0, 8.0, 5.0, 2.0], Cutter.WHITE)
-	# The lip of the big one thrown over in claws of foam, the water lines in its face.
-	var lip := [Vector2(150, -578), Vector2(214, -546), Vector2(250, -500), Vector2(258, -462)]
+	_wave(k, b)
+	k.push(Vector2(-20, 0), 0.0, Vector2(0.55, 0.55))
+	_wave(k, b + 1)
+	k.pop()
+
+
+## A wave: black water, its crest lit broad over to the curl with the spray breaking
+## off it, the lines of the water inside following the curl in, its face lit in two.
+static func _wave(k: Cutter, b: int) -> void:
+	var sway := 4.0 if b % 2 else -4.0
+	k.mass(WAVE, Cutter.INK)
+	var thick := [[2.0, 10.0, 13.0, 12.0, 8.0, 2.0], [2.0, 8.0, 10.0, 7.0, 2.0], [2.0, 6.0, 7.0, 2.0]]
+	for i in INNER.size():
+		k.band(k.through(INNER[i], 4), thick[i], Cutter.WHITE)
+	k.band(k.through([Vector2(254, -336), Vector2(280, -270), Vector2(320, -196), Vector2(360, -140)], 4), [2.0, 10.0, 12.0, 4.0], Cutter.WHITE)
+	k.band(k.through([Vector2(374, -112), Vector2(404, -50), Vector2(424, 16)], 4), [2.0, 8.0, 2.0], Cutter.WHITE)
+	var crest := k.through(CREST, 4)
+	k.band(crest, [4.0, 22.0, 36.0, 42.0, 40.0, 34.0, 26.0, 16.0, 8.0, 2.0], Cutter.WHITE)
+	# The spray: a row of notches breaking off the crest, and drops flung beyond them.
+	for i in 7:
+		var u := 0.16 + 0.07 * i
+		var p: Vector2 = k.along(crest, u)
+		var way: Vector2 = k.way(crest, u)
+		var out := way.orthogonal()
+		k.cut(p + out * 8.0, p + out * (30.0 + 16.0 * k.roll(i, 5.0)) + way * (14.0 + sway), 11.0 - i * 0.6, Cutter.WHITE, 4.0)
 	for i in 4:
-		var p: Vector2 = lip[i]
-		k.cut(p, p + Vector2(10 + sway - i * 4.0, 34 + i * 6.0), 12.0 - i, Cutter.WHITE, 8.0)
-	k.cut(Vector2(150, -400), Vector2(300, -230), 10.0, Cutter.WHITE, -26.0)
-	k.cut(Vector2(186, -440), Vector2(258, -350), 6.0, Cutter.WHITE, -10.0)
-	# And the small one's.
-	k.cut(Vector2(160, -300), Vector2(196 + sway, -262), 9.0, Cutter.WHITE, 6.0)
-	k.cut(Vector2(120, -150), Vector2(210, -88), 7.0, Cutter.WHITE, -10.0)
+		var u := 0.22 + 0.1 * i
+		var p: Vector2 = k.along(crest, u)
+		var way: Vector2 = k.way(crest, u)
+		k.round(p + way.orthogonal() * (64.0 + 14.0 * k.roll(i, 8.0)) + way * (26.0 + sway), 7.0 - i * 0.8, Cutter.WHITE, 0.0, Cutter.INK, i + 2.0, 1.0, 7)
 
 # ------------------------------------------------------------------ him
 static func _him(k: Cutter, at: Vector2, t: float, b: int) -> void:
@@ -154,31 +178,13 @@ static func _him(k: Cutter, at: Vector2, t: float, b: int) -> void:
 	k.pop()
 
 
-## The smock wet along its shoulders; the line coiled over his near shoulder.
+## The smock wet along its shoulders, out from under the hat's back brim on the near
+## side; a crease down the near side of his chest.
 static func _coat(k: Cutter) -> void:
-	k.band(k.through([Vector2(-560, 330), Vector2(-500, 262), Vector2(-420, 214), Vector2(-340, 176)], 5), [0.0, 12.0, 14.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(232, 164), Vector2(330, 196), Vector2(410, 262)], 5), [0.0, 11.0, 0.0], Cutter.WHITE)
-	var peg := Vector2(-330, 168)
-	for i in 3:
-		var tilt := -0.55 + 0.26 * i
-		var tall := 150.0 + 10.0 * i
-		var wide := 44.0 + 6.0 * i
-		var loop := []
-		for j in 15:
-			var a := lerpf(-PI * 0.5 + 0.5, PI * 1.5 - 0.3, j / 14.0)
-			loop.append(peg + (Vector2(cos(a) * wide, (sin(a) + 1.0) * tall * 0.5)).rotated(tilt))
-		k.band(loop, [6.0, 15.0, 16.0, 15.0, 6.0], Cutter.WHITE, 4.0, Cutter.INK)
-		for j in range(2, 14, 2):
-			var p: Vector2 = loop[j]
-			var q: Vector2 = loop[j + 1]
-			var along := (q - p).normalized()
-			k.cut(p - along.orthogonal() * 9.0 - along * 4.0, p + along.orthogonal() * 9.0 + along * 6.0, 4.0, Cutter.INK)
-	# Its end hanging out of the coil, frayed.
-	var tail := k.through([peg + Vector2(-30, 120), peg + Vector2(-96, 150), peg + Vector2(-150, 140)], 4)
-	k.band(tail, [14.0, 14.0, 12.0, 6.0], Cutter.WHITE, 4.0, Cutter.INK)
-	for i in 3:
-		var end: Vector2 = tail[tail.size() - 1]
-		k.cut(end, end + Vector2(-26, -12 + i * 12), 5.0, Cutter.WHITE)
+	k.band(k.through([Vector2(-584, 360), Vector2(-548, 296), Vector2(-500, 246), Vector2(-452, 214)], 5), [0.0, 12.0, 14.0, 0.0], Cutter.WHITE)
+	k.cut(Vector2(-592, 450), Vector2(-552, 340), 8.0, Cutter.WHITE, 6.0)
+	k.cut(Vector2(-244, 214), Vector2(-282, 326), 8.0, Cutter.WHITE, -5.0)
+	k.band(k.through([Vector2(432, 292), Vector2(462, 336), Vector2(478, 378)], 4), [0.0, 11.0, 0.0], Cutter.WHITE)
 
 ## The face in the shadow of the brim: a glint of each eye, the ridge of the nose.
 static func _face(k: Cutter) -> void:
@@ -209,49 +215,54 @@ static func _beard(k: Cutter) -> void:
 		var wide := 6.0 + 2.0 * k.roll(i, 9.0)
 		k.band(k.through(run, 4), [0.0, wide, wide * 0.8, 0.0], Cutter.INK)
 
-## The brim lit along its edge from the back of his neck round to the front; the
+## The back brim lit thick along its flare from the crown down to its tip, its hem
+## and a row of stitching; the brim's edge lit round his face to the short front; the
 ## crown lit along its back.
 static func _hat(k: Cutter) -> void:
-	k.band(k.through([Vector2(-304, 164), Vector2(-292, 60), Vector2(-236, -6), Vector2(-150, -50), Vector2(0, -66), Vector2(120, -62), Vector2(200, -46), Vector2(224, -40)], 6), [6.0, 18.0, 22.0, 24.0, 22.0, 18.0, 12.0, 4.0], Cutter.WHITE)
-	k.band(k.through([Vector2(-196, -124), Vector2(-178, -186), Vector2(-120, -218), Vector2(-40, -236)], 5), [0.0, 17.0, 19.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(-338, 140), Vector2(-344, 50), Vector2(-304, -34)], 4), [0.0, 10.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-212, -114), Vector2(-272, -92), Vector2(-322, -36), Vector2(-352, 30), Vector2(-392, 110), Vector2(-440, 170), Vector2(-474, 194)], 5), [0.0, 14.0, 22.0, 26.0, 26.0, 20.0, 8.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-468, 204), Vector2(-420, 208), Vector2(-360, 194), Vector2(-312, 178)], 4), [6.0, 12.0, 9.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-254, -74), Vector2(-298, -24), Vector2(-326, 40), Vector2(-364, 118), Vector2(-414, 166)], 4), [0.0, 5.0, 6.0, 5.0, 0.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-292, 120), Vector2(-262, 40), Vector2(-226, -6), Vector2(-150, -50), Vector2(0, -66), Vector2(120, -62), Vector2(200, -46), Vector2(224, -40)], 6), [0.0, 12.0, 20.0, 24.0, 22.0, 18.0, 12.0, 4.0], Cutter.WHITE)
+	k.band(k.through([Vector2(-200, -124), Vector2(-184, -186), Vector2(-120, -218), Vector2(-40, -236)], 5), [0.0, 17.0, 19.0, 0.0], Cutter.WHITE)
 	k.band(k.through([Vector2(-16, -246), Vector2(74, -220), Vector2(128, -170)], 4), [0.0, 13.0, 9.0, 0.0], Cutter.WHITE)
 	k.band(k.through([Vector2(142, -128), Vector2(196, -104), Vector2(222, -60)], 4), [0.0, 10.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(-260, 20), Vector2(-226, -60), 7.0, Cutter.WHITE, 4.0)
 
 
-## Where his far fist is and how it leans, by the clock; whether it has the net.
+## Where his far fist and elbow are and how the fist leans, by the clock; whether it
+## has the net.
 static func _grip(t: float) -> Array:
 	if t < CATCH + 0.25:
 		var up: float = Cutter.pose(t, CATCH, [480.0, 200.0, -30.0, 0.0])
-		return [Vector2(440, -110 + up), 0.25, true]
+		return [Vector2(440, -110 + up), 0.25, true, Vector2(330, 50 + up * 0.5)]
 	if t < DRAW:
-		return [Vector2(440, -110), 0.25, true]
+		return [Vector2(440, -110), 0.25, true, Vector2(330, 50)]
 	if t < HURL:
-		var back: Array = Cutter.pose(t, DRAW, [[Vector2(500, -140), 0.45], [Vector2(540, -170), 0.65]])
-		return [back[0], back[1], true]
-	return [Vector2(330, 170), -0.4, false]
+		var back: Array = Cutter.pose(t, DRAW, [[Vector2(500, -140), 0.45, Vector2(360, 36)], [Vector2(540, -170), 0.65, Vector2(386, 26)]])
+		return [back[0], back[1], true, back[2]]
+	return [Vector2(330, -150), -0.15, false, Vector2(300, 50)]
 
 
-## His far arm up, the elbow in, the net hanging gathered from his fist, its leads
+## His far arm up out of the smock in its oilskin sleeve, lit down its inner side, the
+## cuff turned back under the fist; the net hanging gathered from the fist, its leads
 ## swinging.
 static func _arm(k: Cutter, t: float, b: int) -> void:
 	var g := _grip(t)
 	var fist: Vector2 = g[0]
 	var lean: float = g[1]
 	var holding: bool = g[2]
-	var elbow := fist + Vector2(-110, 150).rotated(lean - 0.25)
-	var wrist := fist + (elbow - fist).normalized() * 50.0
-	var arm := k.through([Vector2(250, 200), elbow, wrist], 8)
-	var d := (wrist - elbow).normalized()
+	var elbow: Vector2 = g[3]
+	var d := (fist - elbow).normalized()
 	var n := d.orthogonal()
-	k.band(arm, [150.0, 124.0, 100.0], Cutter.INK, MARGIN, Cutter.INK)
-	k.band(arm, [150.0, 124.0, 100.0], Cutter.INK)
-	# The sleeve wet down its inside from the shoulder, and up the forearm to the wrist.
-	k.band(k.through([Vector2(196, 210), elbow + Vector2(-70, 30), elbow + Vector2(-60, -10)], 4), [0.0, 12.0, 0.0], Cutter.WHITE)
-	k.cut(elbow + n * 52.0 + d * 20.0, wrist - d * 30.0 + n * 44.0, 10.0, Cutter.WHITE, 3.0)
-	k.band([wrist - d * 22.0 + n * 52.0, wrist - d * 22.0 - n * 52.0], [10.0, 12.0], Cutter.WHITE)
-	var hang := fist + Vector2(0, 26)
+	var wrist := fist - d * 62.0
+	var arm := k.through([SHOULDER, elbow, wrist], 8)
+	var widths := [168.0, 128.0, 104.0]
+	k.band(arm, widths, Cutter.INK, MARGIN, Cutter.INK)
+	k.band(arm, widths, Cutter.INK)
+	# The sleeve lit down its inner side from the smock to the cuff, and a crease at the
+	# crook of the elbow.
+	k.band(_side(arm, widths, 12.0), [0.0, 12.0, 15.0, 13.0, 9.0, 12.0, 14.0, 10.0, 0.0], Cutter.WHITE)
+	k.cut(elbow + n * 36.0 - d * 10.0, elbow - n * 6.0 + d * 12.0, 8.0, Cutter.WHITE, 3.0)
+	var hang := fist + Vector2(50, 26)
 	if holding:
 		k.push(hang)
 		k.path(BAG, Cutter.INK, MARGIN, Cutter.INK)
@@ -259,6 +270,9 @@ static func _arm(k: Cutter, t: float, b: int) -> void:
 	k.push(fist, lean, Vector2(0.8, 0.8))
 	k.path(FIST, Cutter.INK, MARGIN / 0.8, Cutter.INK)
 	k.pop()
+	# The cuff, turned back where the sleeve meets the fist.
+	k.band([wrist + n * 60.0, wrist - n * 60.0], [26.0, 30.0], Cutter.WHITE, 5.0, Cutter.INK)
+	k.cut(wrist + n * 48.0 - d * 3.0, wrist - n * 48.0 - d * 3.0, 5.0, Cutter.INK, 2.0)
 	if holding:
 		_bag(k, hang, b)
 	k.push(fist, lean, Vector2(0.8, 0.8))
@@ -275,6 +289,22 @@ static func _arm(k: Cutter, t: float, b: int) -> void:
 	k.band(k.through([Vector2(-92, -20), Vector2(-84, -66), Vector2(-46, -104), Vector2(6, -116)], 5), [0.0, 10.0, 11.0, 0.0], Cutter.WHITE)
 	k.cut(Vector2(26, -102), Vector2(52, -94), 9.0, Cutter.WHITE, 2.0)
 	k.pop()
+
+
+## A line along a band's left side as it runs, `inset` in from its edge; the widths
+## spread over it as `band` spreads them.
+static func _side(line: Array, widths: Array, inset: float) -> Array:
+	var out := []
+	var n := line.size()
+	for i in n:
+		var ahead: Vector2 = line[mini(i + 1, n - 1)]
+		var behind_it: Vector2 = line[maxi(i - 1, 0)]
+		var at: Vector2 = line[i]
+		var f := float(i) / (n - 1) * (widths.size() - 1)
+		var j := mini(floori(f), widths.size() - 2)
+		var w: float = lerpf(widths[j], widths[j + 1], f - j)
+		out.append(at + (ahead - behind_it).normalized().orthogonal() * (w * 0.5 - inset))
+	return out
 
 
 ## The gathered net hanging: its mesh drawn long, its leads on the hem in the
@@ -349,9 +379,11 @@ static func _flying(k: Cutter, t: float) -> void:
 	var r: float = k.pose(t, HURL, [0.75 * R, 1.0 * R])
 	var squash: float = k.pose(t, HURL, [0.62, 0.86])
 	var turn: float = k.pose(t, HURL, [0.5, 0.2])
+	# Streaks back up the way it came, from where he swung it.
+	var back := Vector2(0.2, -1.0).normalized()
 	for i in 3:
-		var side := Vector2(-0.7, 0.7) * (i - 1) * 40.0
-		k.cut(at + Vector2(-0.7, -0.7) * r * 0.9 + side, at + Vector2(-0.7, -0.7) * (r + 90.0 + 30.0 * i) + side, 9.0, Cutter.WHITE)
+		var side := back.orthogonal() * (i - 1) * 40.0
+		k.cut(at + back * r * squash * 0.9 + side, at + back * (r * squash + 90.0 + 30.0 * i) + side, 9.0, Cutter.WHITE)
 	_net(k, at, r, turn, squash, Cutter.WHITE, 6.0, Cutter.FOE)
 
 
@@ -386,12 +418,12 @@ static func _lying(k: Cutter, t: float) -> void:
 # ------------------------------------------------------------------ how it goes
 ## Where the net falls: off his face, over his far side.
 static func _hit(half: float) -> Vector2:
-	return Vector2(minf(470.0, half - 200.0), 290.0)
+	return Vector2(minf(500.0, half - 180.0), 300.0)
 
 
 ## Where his fist is when the net has gone: the meshes are hauled to it.
 static func _hauled() -> Vector2:
-	return AT + Vector2(330, 170) * SIZE
+	return AT + Vector2(330, -150) * SIZE
 
 
 ## The meshes of the net cut out of the page, the middle of each, and the rest of the

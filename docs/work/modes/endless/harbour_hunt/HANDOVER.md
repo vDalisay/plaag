@@ -549,3 +549,56 @@ Both pages cost well under the Doctor's. The worst play frame swings 49–64 ms 
 
 - If the head and the page should match exactly, the Caster's HUD head could carry the coil of line in place of the cork ring.
 - From before: the deck fire, the drag marks and the hull going down.
+
+### Second pass (Opus, 2026-12-09, after the director's review)
+
+**The Quarantine Master.**
+- His bands are now falling bands. Each tab is about 2.6 times as long as it is wide, with a split between the two.
+- They hang from below the collar, well clear of the mouth, and run down his chest over the chain and past it.
+- The chain's sag is lifted a little so more of the tabs shows below it.
+- The bottom of the tabs keeps 30 units clear of the name, at 21:9 and at 16:9.
+
+**The Net-Caster.**
+- **The coil is gone.** It read as bangles on a wrist, and a sling across the chest would have run under the beard into the name. His near shoulder now carries the sou'wester's back brim and two lit folds.
+- **The sleeve.** His raised arm now comes out of the smock at the far shoulder. It is lit down its inner side to a turned-back bone cuff under the fist, with a crease at the elbow. The net hangs from the front of the fist, clear of the cuff.
+- **The fist after the throw.** It now stays raised, holding the hand-line, above and to the left of the net rather than inside it. The flying net's streaks now point back up the way it came.
+- **The landing.** The net lands at (500, 300) at 21:9 and at (460, 300) at 16:9, to give the fist room.
+- **The waves are water.** At each corner a big wave and a small one breaking in front of it:
+  - a broad crest lit up to 42 units, curling in at the lip;
+  - a row of spray notches breaking off the crest, with drops flung beyond;
+  - three inner lines following the curl;
+  - the face lit in two strokes.
+  A low swell line runs across the foot of the page at about y 558 and passes behind him, tying the corners together. It stays outside the name.
+- **The sou'wester.** It now has a long back brim flaring out and down over his neck and near shoulder, much longer than the short dipped front brim. The brim's outline is concave and lit thick, with a hem and a row of stitching. The hat names him without the beard.
+
+**Ink of the still at 1.9 s:**
+
+| Page | Bone | Teal | Black |
+|---|---|---|---|
+| Quarantine Master | 12.8% | 0.46% | 83.6% |
+| Net-Caster | 14.5% | 0.22% | 82.9% |
+
+**Cost** (worst drawing at half 640 / 860, triangles, tear pieces):
+
+| Page | Worst drawing | Triangles | Tear pieces |
+|---|---|---|---|
+| Quarantine Master | 3.2 / 2.6 ms | 3203 | 17 |
+| Net-Caster | 3.9 / 3.7 ms | 5604 | 88 |
+
+**Films and checks:**
+- The sheets in `films/art/` are remade from run `20261209-015851`: stills, strikes, tears, film sheets, both before/afters and the four-page sheet.
+- The 16:9 run is `20261209-015758`.
+- Checks:
+
+| Check | Result | Run |
+|---|---|---|
+| `-Check import` | PASS | `20261209-020003` |
+| Harbour hunt check | `ENDLESS_HARBOUR_HUNT checks=35 failed=0` | `20261209-020007` |
+| Quick suite | `CHECKS_QUICK checks=138 failures=0` | `20261209-020018` |
+| Rendered film of both pages | `ANNOUNCE_FILM ok=true`, no script errors | `20261209-015851` |
+
+**What reads weakest now:**
+- **The Caster's waves.** Their crests curl into a thick hook ending in a knob. They read as Hokusai water, but they are stylised. At 16:9 they shrink to half and sit low in the corners.
+- **The Caster's back brim.** With the brim's lit inner edge and the stitching beside it, the flare is three long parallel lines on the near side. It can read as a cape over the shoulder as much as a brim.
+- **The Caster's fist after the throw.** At 16:9 it sits close to the net's rim.
+- **The Master's bands.** They now read as bands, but they are short of the chest's foot, because the name sits there.
