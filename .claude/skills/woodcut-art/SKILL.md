@@ -25,6 +25,17 @@ Only Opus. An agent of any other model builds behaviour with meshes, area marks 
 
 Open the loved files while you work, not only these notes: `shroud_meshes`, `maw_meshes`, `rat_meshes`, `archer_meshes`, `pox_meshes`, `trebuchet_meshes`, `prey_figures` in `scripts/modes/endless/`, and `scripts/ui/woodcut.gd`. Look at their sheets in the playtest 1 and 2 work notes. Where another model has since touched a file, use the version before it: `git log --format='%h %(trailers:key=Co-Authored-By,valueonly)' -- <file>`; `git show 2454247:<path>` is before all of playtest 3.
 
+## Two grounds (ADR 0010, 2026-12-09)
+
+Before anything else, decide whose side a picture is on.
+
+- **The rat's side** (Perks, Breeds, the Lead Rat, its marks): a black figure on a bone window, as on the Perk picker cards and the Breed leaves.
+- **The enemy's side** (Exterminators, the Church, their pages, heads and stamps): a black page, the light cut out of the black figure in bone.
+- **Both are cut as densely as the cards and the HUD rat.** A few big lit planes, then families of fine tapering slivers that follow the form (a hood's weave, a coat's folds, a beak's seams, a glove's knuckles, fur along an edge). The pages of 2026-12-04 to 12-09, cut with a few thick strokes, were judged worse than before: simplistic. All-over texture is still wrong.
+- **Teal** is on the enemy's danger only, about 2 % of a page.
+- **An Exterminator's HUD head** is cut like his page, and his stamp is that head resized, not made bolder.
+- References: `docs/reference/woodcut/` (README there). Compare a new page at full size with a Perk card and the HUD rat before showing it.
+
 ## The style in numbers
 
 The four shares were counted inside hand-drawn outlines on the sheets (Hellmouth, Reaper, two great rats; Executioner, Rat-catcher, Doctor), good to about 5 points. The rest is judged by eye. The comparison sheet `hand_against_hand` is in the playtest 4 skill work notes: top row rejected, bottom row loved.

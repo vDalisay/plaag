@@ -22,7 +22,7 @@ Drawn as SVG layers `[path, colour, rim]` in `Woodcut` units, rasterised once pe
 
 ## A portrait
 
-`catcher`, `doctor`, `executioner`, `piper`, `inquisitor` in `STAMPS` are 30-40 units wide. A head is half of it: hat, hood, beak first; face a wedge of bone with a black eye hole; one enemy-ink sign. A profile cut as one mass. No line-drawn mouth. The loved plate is a black hat over one bone profile with three cuts (the Rat-catcher of playtest 1), not a full dressed bust.
+Since ADR 0010 (2026-12-09) an Exterminator's head (`portraits.gd HEADS`) is cut like his announce page: the black head on the black card, a few big lit planes and families of fine bone slivers along the form, one enemy-ink sign on his danger. His boss-bar stamp (`woodcut.gd STAMPS`) is that head resized to 0.42, not a bolder recut. A profile cut as one mass, no line-drawn mouth. The older recipe here (a black hat over one bone profile with three cuts, the Rat-catcher of playtest 1) still holds for the small marks that are not a boss's head.
 
 ## A plate
 

@@ -1,0 +1,14 @@
+# Woodcut references
+
+Gathered by the user on 2026-12-09 for the style reset, which begins with the Plague Doctor. They are for study only and do not ship with the game. Read them with the woodcut-art skill and with the in-game guidelines: the Perk picker cards, the Breed leaves and the HUD Lead Rat.
+
+| File | What it is | What to take from it |
+|---|---|---|
+| `wolf_skull_arrows_flash.webp` | A modern flash drawing: a wolf with a skull, a rope and arrows | Fur cut in families of strokes that follow the form; claws and teeth drawn as anatomy |
+| `titurus_melibeus_grueninger_1502.webp` | Grüninger's Virgil, Strassburg 1502 (a woodcut) | A far town cut in fine lines; landscape behind figures; line economy |
+| `dance_of_death_landsknecht.webp` | A Dance of Death landsknecht and skeleton (a woodcut, reprinted) | Action, plate, folds and a skeleton's anatomy |
+| `doctor_schnabel_von_rom_fuerst_1656.png` | Paul Fürst, Der Doctor Schnabel von Rom, 1656 (an engraving) | The Doctor's beak, glass eyes, waxed coat, gloves and staff; a town small behind him |
+| `plague_doctor_woodcut_framed.webp` | A plague doctor as a framed woodcut | Coat folds cut as long vertical lines; the hands; the staff |
+| `plague_doctor_tophat_bust.webp` | A modern plague doctor bust, top hat and goggle (stock, watermarked) | The beak's stitched seams and rivets; the glass eye |
+
+The house rule settled from these (docs/adr/0010-two-grounds.md): anything of the rat's side is a black figure on a bone window, like the Perk cards. Enemies are a black page with bone cuts, cut as densely as the cards.
