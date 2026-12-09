@@ -229,3 +229,84 @@ Reviewed the code and ran the checks on `fieldhunt`, then filmed it at 3440x1440
 - All of section 5.
 - Enemy fire is still cut as black tongues, which at 3440 read as a row of black stones rather than burning stubble. That is the same weak spot as the fire Cordon and the Bone-Burner's rings: one recut of `FirePatch` fixes all of them.
 - The Mother of Cats at full growth is taller than the frame at the game's zoom. Her growth should go into width, not height, when she is drawn.
+## Art: the Countryside pages and heads (Opus, 2026-12-09)
+
+The three announce pages, the three HUD heads and their boss-bar stamps are cut to the house standard, after the Doctor and the Bone-Burner. Only the art changed; the timing beats (`RISE` 0.42, `CATCH` 0.92, `DRAW` 2.17, `HURL` 2.33, `STRIKE` 2.5, `TEAR` 2.84, `END` 3.2) and the bosses' behaviour are unchanged.
+
+### The pages
+
+Each is one big black bust read by its silhouette, on one ground, with the light cut where a knife would lift it.
+
+- **The Field-Burner** (`announce/field_burner.gd`). A farmhand under a sagging straw hat. The brim is wide and its crown is bitten away by fire, with a straw hanging off each burnt end. His face is a lit plane under the brim, with a stalk in his teeth. His fist holds up the basket brand: bowed bars converging on a socket, under a lit hoop, with the fire (the enemy's ink) in it. The stubble field burns along the horizon behind him.
+  - The strike is his own act. The brand is thrown, and the line of fire runs across the page: tongues as clumps with bone hearts, and lips broken into three ragged runs.
+  - Sent back on the way and fixed: plait rings that read as a gouge bank, lip straws that read as teeth, a crown read first as a bowler and then as two lobes, the cage's claws read as a crown and its lower hoop as a sword hilt, an arm that did not show, and tongues read as leaves on a stalk.
+- **The Mother of Cats** (`announce/mother_of_cats.gd`). An old countrywoman, not a witch.
+  - What she is: a kerchief knotted under the chin and lit broad down its near side; a heavy face with a lidded eye and a jowl; a shawl over a broad lit near shoulder; a cat lying round her neck like a stole, its eyes waking teal at `CATCH`.
+  - What she is not: no hat, no crone's nose, no broom.
+  - The dark round her holds twelve eyes, grouped and uneven: a big near pair, small far ones, some heavy-lidded, one alone. They open one by one.
+  - The strike is the stole leaping off her: a bone cat with an ink rim, claws out. Three gashes tear the page, leaning down and to the right, so at 16:9 they stay clear of the name.
+  - Sent back and fixed: sticker outline rims, a front-on cartoon face, a kerchief read as a helmet, a paw read as a tag, a tide read as a sawtooth, and eyes in an even lace.
+- **The Rat-Knotter** (`announce/rat_knotter.gd`). A rat-catcher in a flat cap with its peak jutting over a long nose, twine bound round his coat. He whirls the knot over his head: six rats tied by their tails, cut in bone at uneven angles, sizes and writhes, each with its eye ours and its tail kinked into the knot, with the cord and twine in the enemy's ink.
+  - The swing is five short spiral strokes that open as they go, stopped short of the name.
+  - The strike is the knot flung at us: a curved torn strip with the cord along it.
+  - Sent back and fixed:
+    - the rats did not show, until they were cut in bone;
+    - the cap read as a bowler;
+    - the knot read as a flower (identical rats spaced evenly);
+    - the whirl read as stacked bars;
+    - the stubble read as teeth;
+    - the forearm read as a stick;
+    - the twine ran under the name like an underscore.
+
+### The HUD heads and stamps
+
+- The three entries in `portraits.gd HEADS`, the three in `woodcut.gd STAMPS`, and the three kinds added to `plates.gd HEADS`.
+  - They are cut by `docs/work/modes/endless/field_hunt/heads.py` (shapely and Pillow), which prints both and renders the sheet.
+  - Each stamp is its head at 0.42 + (20.2, 18), with every layer one union wound so that nonzero and even-odd print the same.
+- **The Field-Burner:** a wide straw hat with its burnt bite, a profile under the brim with the straw, and the brand raised with teal fire.
+- **The Mother of Cats:** the kerchief and the lit face plane, with the cat on her shoulder and its teal eyes.
+- **The Rat-Knotter:** the cap and nose, and one rat hung by its tail from his raised fist, head down, with the teal cord at the fist.
+  - At this size one rat says what the knot says on the page.
+  - Six, four or three small rats read as a flower, then as a pinwheel, then as a bunch of bananas.
+
+### Numbers
+
+All from the engine at 3440x1440, run `20261209-093410-2040-48cbef0c`.
+
+| Page | Still bone | Still teal | Strike teal (2.75 s) | Triangles | Worst frame |
+|---|---|---|---|---|---|
+| Field-Burner | 8.2 % | 0.94 % | 2.78 % | 7701 | 7.8 ms |
+| Mother of Cats | 6.9 % (8.5 % at 16:9) | 0.07 % | 0.46 % | 2875 | 8.1 ms |
+| Rat-Knotter | 8.5 % | 0.19 % | 0.47 % | 4915 | 8.1 ms |
+
+The bone shares are of the whole frame. The Mother of Cats is just under 8 % at 21:9 because her ground is wider there; at 16:9 she is 8.5 %. The Field-Burner's fire line at the strike is the one place teal passes 2 %: it is his act, and it is gone by the tear.
+
+### Checks
+
+| Check | Result | Run |
+|---|---|---|
+| `-Check import` | pass | |
+| `--field-hunt-check --area=countryside --seed=43` | `ENDLESS_FIELD_HUNT checks=32 failed=0` | `20261209-093307-18612-7576e66f` |
+| Quick suite | `CHECKS_QUICK checks=138 failures=0` | `20261209-093358-28464-d16b874e` |
+| Rendered `--announce-film=cut,field_burner,mother_of_cats,rat_knotter,doctor,bone_burner` | `ANNOUNCE_FILM ok=true`, no script errors | `20261209-093410-2040-48cbef0c` |
+| `--boss-bar-film --boss-bar-kinds=field_burner,mother_of_cats,rat_knotter` | `BOSS_BAR_FILM ok=true frames=15` | `20261209-093328-27772-6f9c4d67` |
+
+- The film's `ANNOUNCE_CUT` lines put the pieces at 6, 7 and 3 for both page widths.
+- All three pages were also filmed at 1920x1080. The names stay clear there, and the gashes and the swing keep off them.
+
+### Sheets (`films/art/`)
+
+- For each page:
+  - `<kind>_page_still_1900`;
+  - the blow at 2500 and the strike at 2600 and 2750 (`line`, `claws`, `swing`);
+  - `tear_through_2920`, `tear_thrown_3000`;
+  - `_film_sheet` (all ten beats);
+  - `_before_after` (the handover's frame against this one).
+- `countryside_pages_beside_doctor_bone_burner.jpg`: the three stills beside the Doctor's and the Bone-Burner's.
+- `countryside_heads_and_stamps.jpg`: the three heads at plate size beside the Pits heads, and every stamp at 1, 2 and 3 px a unit.
+- `countryside_card_and_bar.jpg`: each arrival card and boss bar at 1:1, with the bar's stamp at four times size.
+
+### Left for the playtest
+
+- Whether the Mother of Cats' eyes in the dark read as cats or as a pattern at full speed.
+- Whether the hung rat on the Rat-Knotter's head reads at bar size, where it is about 14 px tall.
