@@ -238,12 +238,13 @@ static func _bust(k: Cutter) -> void:
 	# Two short creases down the cheek turned from us.
 	k.cut(Vector2(206, -170), Vector2(240, -50), 9.0, Cutter.WHITE, 8.0)
 	k.cut(Vector2(226, 70), Vector2(250, 180), 6.0, Cutter.WHITE, 5.0)
-	# The lip round the face: drawn to a point under the fold, the two edges crossing
-	# at his throat, the near one thick with the light on it, over the far.
-	var far_lip := k.through([Vector2(-30, -256), Vector2(44, -190), Vector2(84, -90), Vector2(94, 10), Vector2(74, 106), Vector2(22, 180), Vector2(-56, 226), Vector2(-136, 262), Vector2(-196, 300)], 6)
-	k.band(far_lip, [6.0, 22.0, 26.0, 26.0, 22.0, 18.0, 14.0, 8.0, 0.0], Cutter.WHITE, 6.0, Cutter.INK)
-	var near_lip := k.through([Vector2(-30, -256), Vector2(-124, -206), Vector2(-206, -116), Vector2(-246, -6), Vector2(-236, 94), Vector2(-182, 172), Vector2(-100, 218), Vector2(-10, 250), Vector2(80, 300)], 6)
-	k.band(near_lip, [6.0, 30.0, 40.0, 44.0, 42.0, 38.0, 32.0, 22.0, 0.0], Cutter.WHITE, 6.0, Cutter.INK)
+	# The lip round the face: high on the near side, pressed lower and flatter on the
+	# far side where the fold hangs over his brow, the near edge swelling with the
+	# light on it; the two meet in a point at his throat, just above the chain.
+	var far_lip := k.through([Vector2(-96, -254), Vector2(-40, -240), Vector2(18, -222), Vector2(64, -196), Vector2(88, -138), Vector2(94, -50), Vector2(86, 40), Vector2(66, 124), Vector2(24, 192), Vector2(-56, 242)], 3)
+	k.band(far_lip, [4.0, 14.0, 18.0, 22.0, 24.0, 24.0, 22.0, 18.0, 12.0, 2.0], Cutter.WHITE, 6.0, Cutter.INK)
+	var near_lip := k.through([Vector2(-96, -254), Vector2(-164, -214), Vector2(-226, -138), Vector2(-258, -44), Vector2(-264, 34), Vector2(-250, 116), Vector2(-206, 186), Vector2(-136, 230), Vector2(-56, 242)], 3)
+	k.band(near_lip, [4.0, 30.0, 42.0, 50.0, 54.0, 50.0, 40.0, 24.0, 2.0], Cutter.WHITE, 6.0, Cutter.INK)
 	# Shoulders: the soot on them lit in long knives from the fire behind.
 	k.cut(Vector2(-660, 470), Vector2(-430, 262), 18.0, Cutter.WHITE, 18.0)
 	k.cut(Vector2(-600, 560), Vector2(-420, 340), 9.0, Cutter.WHITE, 12.0)

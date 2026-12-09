@@ -284,7 +284,9 @@ The page only was recut; the timing beats, the colours, the HUD head and the sta
 - **The cowl.**
   - It is now a slumped hood whose peak folds forward over his brow and hangs off to his left, past his outline.
   - Its outline is lit in bone all the way round, broken twice, and the fold's edge is cut across the hood.
-  - The opening is a pointed almond under the fold. Its lip is one thick bone edge, thickest on the lit side, with the two edges crossing at the throat.
+  - The opening sits under the fold and is lopsided: high and pointed on the near side, lower and flatter on the far side where the fold hangs over his brow.
+  - Its lip is one thick, slightly faceted bone edge that swells on the lit side. The two edges meet in a point just above the chain and stop.
+  - In the first cut of this pass the two edges crossed at the throat, and the opening read as a "Q".
   - The cage (four straps, two crossbars, three rivets, two glints) is set back inside it with black all round.
   - The long strands and the grey strokes are gone. Nothing on the page is GREY now.
 - **The ground.**
@@ -299,11 +301,11 @@ The page only was recut; the timing beats, the colours, the HUD head and the sta
 
   | Frame | Black | Bone | Teal |
   | --- | --- | --- | --- |
-  | Still, 1.9 s | 86.8 % | 12.2 % | 1.0 % |
-  | Burn, 2.75 s | 85.8 % | 12.7 % | 1.6 % |
+  | Still, 1.9 s | 86.9 % | 12.2 % | 1.0 % |
+  | Burn, 2.75 s | 85.8 % | 12.6 % | 1.6 % |
   | Pass 1 still, for comparison | 77.0 % | 22.1 % | 1.0 % |
 
-- **Cost.** ~8,780 triangles. `ANNOUNCE_PLAY` gives 3.25 s with a worst frame of 48.3 ms.
+- **Cost.** ~8,600 triangles. `ANNOUNCE_PLAY` gives 3.20 s with a worst frame of 49.1 ms.
 - **Checks.**
   - `-Check import`: PASS.
   - The pits hunt check: ENDLESS_PITS_HUNT checks=30 failed=0.
@@ -314,8 +316,8 @@ The page only was recut; the timing beats, the colours, the HUD head and the sta
   - The before/after is three columns: the stand-in, pass 1 and pass 2, each with the still, the face at full size and the burn.
   - The comparison sheet shows his page beside the Plague Doctor's and the Inquisitor's at 1.9 s and 2.75 s.
   - The head sheets are unchanged.
+  - After the opening fix, only the still, the 2.75 s burn, the before/after and the comparison sheet were filmed again. The film sheet still shows the first cut's opening at 1.9 s and 2.75 s.
 - **Still weakest.**
-  - The opening is a large, very regular almond.
   - The fold reads more as a flap at small sizes.
   - The thumb is small.
   - Bone sits at the low edge of the 12–18 % target.
@@ -327,7 +329,7 @@ His announce page and head set his features. Cut his figure to match them:
 - **Build.** Gaunt and tall (~4.6 m at figure scale), stooped at the neck, long arms.
 - **Cowl.**
   - Soot-black and slumped, its peak folded forward over the brow and hanging off to his left.
-  - The face opening is a deep black almond under the fold, edged with one thick lip. It is a soft fold, never a steeple: the steeple is the Inquisitor's.
+  - The face opening is deep black and lopsided under the fold, edged with one thick lip whose two edges meet at the throat and never cross. It is a soft fold, never a steeple: the steeple is the Inquisitor's.
 - **Face.**
   - An iron strap grate set back in the cowl's opening, face-shaped and taller than wide.
   - Four uprights and two crossbars, riveted where they cross, the near side lit.
