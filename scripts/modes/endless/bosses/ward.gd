@@ -191,7 +191,8 @@ static func collect_bars(tree: SceneTree, current_primary_id := 0) -> Array[Dict
 		cuts.assign(ward.meter.ward_at)
 		var open: bool = not ward.active and (ward.exhausted > 0.0 or (ward.foe.is_exposed() if ward.foe.has_method("is_exposed") else ward.foe.raid_open()))
 		var net: float = float(ward.meter.call("net_rate")) if ward.meter.has_method("net_rate") else 0.0
-		var raw_kind: String = str(Figure.STAND_IN.get(ward.kind, ward.kind))
+		# The bar wears his own stamp once it is cut, else his figure's stand-in's.
+		var raw_kind: String = String(ward.kind) if Woodcut.STAMPS.has(String(ward.kind)) else str(Figure.STAND_IN.get(ward.kind, ward.kind))
 		var bar_kind := "reliquary" if raw_kind == "reliquary_end" else ("bell_roch" if raw_kind in ["bell", "bell_end"] else ("inquisitor" if raw_kind == "inquisitor_end" else ("cherub" if raw_kind == "cherub_end" else raw_kind)))
 		var bar_warded: bool = bool(ward.foe.call("bar_warded")) if ward.foe.has_method("bar_warded") else bool(ward.active)
 		var bar_caption: String = String(ward.foe.call("bar_caption")) if ward.foe.has_method("bar_caption") else caption_of(ward)
