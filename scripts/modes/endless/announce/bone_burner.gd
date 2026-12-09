@@ -124,12 +124,12 @@ static func _flames(k: Cutter, far: float, b: int) -> void:
 		# to a lit edge, so the fire is cut in lines and the dark keeps the page.
 		var hollow := smoothstep(0.08, 0.34, c)
 		var reach := lerpf(0.56, 0.84, hollow)
-		var off := lerpf(0.2, 0.07, hollow)
+		var aside := lerpf(0.2, 0.07, hollow)
 		var h := lerpf(0.5, 0.7, hollow)
 		var inner := []
 		for j in 6:
 			var v := j / 5.0 * reach
-			inner.append(k.along(line, v) + k.way(line, v).orthogonal() * w * (off if sway > 0.0 else -off) * (1.0 - v))
+			inner.append(k.along(line, v) + k.way(line, v).orthogonal() * w * (aside if sway > 0.0 else -aside) * (1.0 - v))
 		k.band(inner, [w * 0.8 * h, w * 0.98 * h, w * 0.86 * h, w * 0.56 * h, w * 0.22 * h, 0.0], Cutter.INK)
 		# Now and then a spark gone off the end of it.
 		if k.roll(i, 6.0) > 0.55:
