@@ -12,7 +12,7 @@ extends Node
 ##                   way back lands in front of the burrow. Prints one SHIRE line and
 ##                   quits with the number of failures.
 ##   --shire-film=<name>[,...]  stills to PLAAG_TEST_ROOT/shire/ (rendered only):
-##                   land (the whole land from high up), start (where the Lead Rat
+##                   land (the whole scroll), start (where the Lead Rat
 ##                   stands), reveal (the cut, frame by frame), plate (each place's
 ##                   plate up), bite (the gnaw, frame by frame), back (the land after
 ##                   a run).
@@ -197,12 +197,12 @@ func _film(names: PackedStringArray) -> void:
 	for name: String in names:
 		match name:
 			"land":
-				cam.set("least_view", 96.0)
+				cam.set("least_view", 66.0)
 				cam.set("hold_at", Vector3(0, 0, 0))
 				cam.set("hold", 1.0)
 				await _wait(3.5)
 				await _still("land")
-				cam.set("least_view", 34.0)
+				cam.set("least_view", float(shire.get_script().get_script_constant_map()["VIEW"]))
 				cam.set("hold", 0.0)
 				cam.call("snap")
 				await _wait(0.5)

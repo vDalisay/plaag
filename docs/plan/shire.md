@@ -2,6 +2,8 @@
 
 The decision is in docs/adr/0011, and the word is in GLOSSARY.md (Shire, Area). This plan is the brief for the lane that builds it. Owner decisions are binding; values marked **default** are proposals the builder may tune and must report.
 
+**Look changed, 2026-12-09:** the user asked for a printed scroll map after seeing the first build (docs/adr/0011, "The look"). Where this plan describes a 3D field, 3D thresholds or black page lifted over hedges, the scroll's landmarks, roads and ink now stand in; the behaviour below is unchanged.
+
 It supersedes the title's The Nest and The Starstone entries (scripts/ui/title.gd). It changes where Play and the end of a run lead.
 
 ## What the player does

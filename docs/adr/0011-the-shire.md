@@ -15,13 +15,21 @@ Every run started in the Town and walked the whole road of Areas, so reaching th
 - The land of an Area not yet reached is hidden under black page. The first time the Shire is shown after a run reached a new Area, the black page is cut away from it once.
 - The very first Play still shows the Telling and then a Town run. The Shire is reached from the next Play on. After a run the player lands on the Shire in front of the threshold they left from.
 
-## Considered options
+## The look: a printed scroll (the user's decision, 2026-12-09)
+
+After seeing the first build the user asked for the Shire to look like a map: "some sort of scroll map but then in our style", with map parts popping up a plate when the rat comes near, as in Thronefall. Their reference is `docs/reference/woodcut/shire_scroll_map_by_the_user.png`.
+
+- The Shire is one flat printed scroll laid on the ground: cold pale paper (about 224, 239, 251), rolled at both ends, torn black along its top and foot.
+- Each Area is a small black woodcut vignette of its buildings standing on the paper (the Town a walled city with its gate and spire, the Harbour a quay with a warehouse and a moored boat, the Plague Pits a church with our red cross and its graves, the Countryside a farmstead with a bare tree). The Nest is a burrow in a bank, and the Starstone is a red stone in a ring of black stones. White roads edged in black join them, with one teal river, its bridges, pine woods, ploughland and mountains between.
+- The behaviour stays the same: the real Lead Rat and Colony walk the scroll, a plate rises near a landmark, Surge gnaws its door through, ink covers an unreached Area until its reveal, and after a run the rat lands back at the last landmark. The camera is close and pans over a scroll larger than the screen.
+
+
 
 - Separate, finite levels like Thronefall's were rejected: Endless is one long road (docs/adr/0006).
 - Keeping the Town as the only start with the Shire as a hub was rejected, because it changes nothing about replaying the early road.
 - Catch-up Perk hands or a Bones multiplier for a later start were rejected by the user: the Nest is the carry between runs.
 - One winding road of Areas in order was rejected for open land with the Areas set about it.
-- A flat printed map was rejected for a small real 3D field under the same page pass, so the Lead Rat, the Colony and Surge are the real ones.
+- A small real 3D field (the Countryside's field streets with 3D thresholds) was built first and set aside: the user saw it and wanted a map. A flat printed map had been rejected for it at first; see the look below.
 
 ## Consequences
 

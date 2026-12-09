@@ -23,7 +23,7 @@ const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 const BLACK := HK.BLACK
 const BONE := HK.BONE
 ## The page's height over the ground, and the camera's pitch it is laid against.
-const LIFT := 7.0
+const LIFT := 0.06
 const PITCH_DEG := 65.0
 ## A chip's spacing, and how ragged it is.
 const CHIP := 2.3
@@ -68,7 +68,7 @@ func lay(ids: Array[String], reduced: bool) -> void:
 	_flying.clear()
 	_cells.clear()
 	_rng.seed = 1351
-	_lay_rim()
+
 	for id: String in ids:
 		_lay_patch(id)
 	_build()

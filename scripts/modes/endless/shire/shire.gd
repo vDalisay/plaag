@@ -1,15 +1,17 @@
 extends Node3D
-## The Shire (GLOSSARY: Shire; docs/adr/0011, docs/plan/shire.md): the open land
-## between runs, seen from high up in woodcut. The Lead Rat walks it with a small
-## Colony at its heels (the real Lead Rat and the real Colony sim, with the run's
-## own controls: move, and hold Surge) to a threshold and bites through it.
+## The Shire (GLOSSARY: Shire; docs/adr/0011, docs/plan/shire.md): the land
+## between runs, a printed scroll map. The Lead Rat walks it with a small Colony at
+## its heels (the real Lead Rat and the real Colony sim, with the run's own
+## controls: move, and hold Surge) to a landmark and bites through its door.
 ##
-##   - The land is the Countryside's field streets (shire_land.gd), under the page
-##     pass and the lantern look, the camera at the run's 100-rat view.
-##   - Each reached Area has its threshold (shire_marks.gd); an Area not reached
-##     lies under black page (shire_page.gd) and cannot be walked into. The first
+##   - The scroll (shire_scroll.gd, laid out by shire_land.gd) is one flat sheet
+##     of cold paper on the ground, under the page pass: each Area a small black
+##     vignette joined by white roads, the river, woods and fields; the camera
+##     close, panning over it.
+##   - Each reached Area has its landmark on the scroll; an Area not reached
+##     lies under ink (shire_page.gd) and cannot be walked into. The first
 ##     time the Shire is shown after a run reached a new Area, the camera turns to
-##     it and the page is cut away from it once (Run.shire_revealed). Any input
+##     it and the ink is cut away from it once (Run.shire_revealed). Any input
 ##     cuts the rest away at once.
 ##   - Near a threshold its plate rises (shire_plate.gd). Hold Surge on it and the
 ##     Colony swarms it and gnaws it through in GNAW_TIME seconds, bites and
@@ -27,15 +29,18 @@ extends Node3D
 ## (shire_check.gd). --rats=<n> sets the swarm (default START_RATS).
 
 const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
-const Marks := preload("res://scripts/modes/endless/shire/shire_marks.gd")
+const Scroll := preload("res://scripts/modes/endless/shire/shire_scroll.gd")
 const Page := preload("res://scripts/modes/endless/shire/shire_page.gd")
 const Plate := preload("res://scripts/modes/endless/shire/shire_plate.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
-const FieldChunk := preload("res://scripts/town/field_chunk.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const LeadFigure := preload("res://scripts/modes/endless/lead_figure.gd")
 const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+## Not drawn here: preloaded so the street scripts (and the cycles among them) are
+## first loaded on the main thread. Loaded first on the loading screen's thread,
+## going from here into a run, Godot leaks them at exit (the check fails on it).
+const _STREETS := preload("res://scripts/town/field_chunk.gd")
 const STORY_SCENE := "res://scenes/ui/story.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 
@@ -49,19 +54,18 @@ const HEAL_TIME := 1.0
 const BITE_GAP := 0.09
 ## After the last drawing of the break, this long before the scene goes.
 const BREAK_HOLD := 0.35
-## The run's 100-rat view (follow_camera.gd SWARM_HEIGHTS: 34 m at 400 rats; the
-## plan's "100-rat view" is the 34 m the swarm reads at).
-const VIEW := 34.0
-## How far past the land's edge the view may go (three times as far to the north).
-const VIEW_PAST := 4.0
+## The view's least height: close enough that the Lead Rat and its swarm read on
+## the scroll, which is larger than the screen and is panned over.
+const VIEW := 28.0
+## The paper's colour, a cold pale bone, as the page pass prints it.
+const PAPER := Color8(224, 239, 251)
 ## The reveal: the camera turns to the patch, the page is cut, the camera holds,
 ## then turns back (seconds).
 const TURN := 0.6
 const HOLD_AFTER := 0.3
 const FOURTH_INK := Color("6b6355")
 
-var places := {}              # id -> {"frame", "leaf", "marker", "stage", "open"}
-var chunks: Array = []
+var places := {}              # id -> {"holder", "bites", "marker", "stage", "prints"}
 var page: Page
 var plate: Plate
 ## The place being gnawed, how far through (0..1), and whether it broke.
@@ -79,7 +83,6 @@ var _walls := {}              # patch id -> CollisionShape3D
 var _crown: Texture2D
 var _crown_layer: Control
 var _page_mat: ShaderMaterial
-var _smoke: Node3D
 var _figure: Node3D
 var _rng := RandomNumberGenerator.new()
 
@@ -129,9 +132,8 @@ func _ready() -> void:
 	_rat.rotation.y = PI
 	_colony.lead = _rat
 	_colony.street_defaults()
-	# The view may go past the land's edge so a threshold on it stands mid-picture,
-	# its back to the black.
-	_camera.set("bounds", Land.LAND.grow_individual(VIEW_PAST, VIEW_PAST * 3.0, VIEW_PAST, VIEW_PAST))
+	# The view may go out to the rolls and the torn edge.
+	_camera.set("bounds", Land.PAPER.grow_individual(6.0, 3.0, 6.0, 3.0))
 	_camera.call("snap")
 	if DisplayServer.get_name() != "headless":
 		_figure = LeadFigure.attach(_rat, _Ink.new())
@@ -148,7 +150,6 @@ func _ready() -> void:
 		plate.name = "Plate"
 		ui.add_child(plate)
 		_print_crown()
-	_light_pyre()
 	set_process(true)
 	set_process_unhandled_input(true)
 	if not reveals.is_empty():
@@ -201,88 +202,69 @@ func _use_four_inks() -> void:
 	_page_mat.set_shader_parameter("pal_fourth", FOURTH_INK)
 	_page_mat.set_shader_parameter("early_chroma", Ink.EARLY_CHROMA)
 	_page_mat.set_shader_parameter("pal_edge", 0.06)
+	# The scroll's paper is cold, and it is not burnt round the picture's edge.
+	_page_mat.set_shader_parameter("pal_cream", PAPER)
+	_page_mat.set_shader_parameter("edge_burn", 0.0)
+	var env := ($WorldEnvironment as WorldEnvironment).environment.duplicate() as Environment
+	env.background_color = Color.BLACK
+	($WorldEnvironment as WorldEnvironment).environment = env
 	EnemyInk.print_on(_page_mat)
 	tree_exiting.connect(EnemyInk.lift.bind(_page_mat))
 
 
-# ---------------------------------------------------------------- the land
-## The field streets, laid at once: each street begun, its ground dressed and, if it
-## is not open, furnished with its hedges, trees and stooks. No house, nobody.
+# ---------------------------------------------------------------- the scroll
+## The printed sheet, in tiles laid flat and unshaded on the ground (none headless).
 func _lay_land() -> void:
-	for cell: Vector2i in Land.CELLS:
-		var spec: Array = Land.CELLS[cell]
-		var c := FieldChunk.new()
-		c.name = "Field_%d_%d" % [cell.x, cell.y]
-		add_child(c)
-		c.begin(cell, Land.SEED, [spec[0]])
-		c.dress_ground()
-		if not bool(spec[1]):
-			c.furnish()
-			c.place_scenery()
-		c.region.bake(c.bounds, c._blockers)
-		chunks.append(c)
+	if DisplayServer.get_name() == "headless":
+		return
+	for t: Array in Scroll.tiles(Scroll.new().svg()):
+		var r: Rect2 = t[0]
+		var tile := MeshInstance3D.new()
+		tile.name = "Sheet"
+		var plane := PlaneMesh.new()
+		plane.size = r.size
+		tile.mesh = plane
+		tile.position = Vector3(r.get_center().x, 0.0, r.get_center().y)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = t[1]
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		tile.material_override = mat
+		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(tile)
 
 
+## Each place: the marker its Surge goes for, the bites printed over its door
+## while it is gnawed, and the ground its picture covers made solid.
 func _lay_places() -> void:
+	var box := Scroll.GNAW_BOX
 	for id: String in Land.places():
 		var holder := Node3D.new()
 		holder.name = "Place_" + id
 		add_child(holder)
-		var frame := MeshInstance3D.new()
-		frame.name = "Frame"
-		frame.mesh = Marks.frame(id)
-		frame.material_override = Marks.material()
-		holder.add_child(frame)
-		var leaf := MeshInstance3D.new()
-		leaf.name = "Leaf"
-		leaf.mesh = Marks.leaf(id, 0.0)
-		leaf.material_override = Marks.material()
-		holder.add_child(leaf)
-		if id == "starstone":
-			var red := MeshInstance3D.new()
-			red.name = "RedFace"
-			red.mesh = Marks.red_face()
-			red.material_override = Marks.red_material()
-			red.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(red)
+		var bites := MeshInstance3D.new()
+		bites.name = "Bites"
+		var plane := PlaneMesh.new()
+		plane.size = box.size
+		bites.mesh = plane
+		bites.position = Land.door(id) + Vector3(box.get_center().x, 0.03, box.get_center().y)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bites.material_override = mat
+		bites.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bites.visible = false
+		holder.add_child(bites)
 		var marker := Node3D.new()
 		marker.name = "GnawAt"
 		marker.position = Land.door(id) + Vector3(0.0, 0.0, 0.9)
 		holder.add_child(marker)
-		var shown := not Land.is_area(id) or Run.is_reached(id)
-		holder.visible = shown
-		places[id] = {"holder": holder, "leaf": leaf, "marker": marker, "stage": 0, "leaves": {}}
-		for b: Array in _solids(id):
-			_box(b[0], b[1])
-
-
-## What stands solid at a place, [centre, size] boxes on the ground: the wall and
-## towers, the shed, the lych-gate's wall, the hedge, the bank, the stones. The
-## door itself is solid too until it is through.
-func _solids(id: String) -> Array:
-	var d := Land.door(id)
-	match id:
-		"town":
-			return [[Vector3(-50.5, 0, d.z - 1.65), Vector3(43.0, 4.4, 1.7)], [Vector3(d.x - 3.15, 0, d.z - 0.9), Vector3(3.5, 7.0, 3.2)],
-					[Vector3(d.x + 3.15, 0, d.z - 0.9), Vector3(3.5, 7.0, 3.2)], [Vector3(d.x, 0, d.z - 1.6), Vector3(2.8, 3.3, 1.6)]]
-		"harbour":
-			return [[Vector3(d.x, 0, d.z - 2.5), Vector3(6.4, 4.0, 5.0)], [Vector3(-9.0, 0, d.z - 8.6), Vector3(44.0, 1.0, 6.0)],
-					[Vector3(d.x - 6.6, 0, d.z - 0.6), Vector3(3.8, 3.0, 0.5)], [Vector3(d.x + 6.4, 0, d.z - 1.4), Vector3(3.2, 3.0, 0.5)]]
-		"pits":
-			return [[Vector3((21.0 + d.x - 1.45) * 0.5, 0, d.z - 0.15), Vector3(d.x - 1.45 - 21.0, 1.4, 0.9)],
-					[Vector3((d.x + 1.45 + Land.LAND.end.x + 2.0) * 0.5, 0, d.z - 0.15), Vector3(Land.LAND.end.x + 2.0 - d.x - 1.45, 1.4, 0.9)],
-					[Vector3(d.x, 0, d.z + 0.68), Vector3(2.6, 1.3, 0.3)]]
-		"countryside":
-			var p := Land.patch("countryside")
-			return [[Vector3((p.position.x + d.x - 1.55) * 0.5, 0, d.z), Vector3(d.x - 1.55 - p.position.x + 1.0, 1.85, 1.3)],
-					[Vector3((d.x + 1.55 + Land.LAND.end.x + 1.5) * 0.5, 0, d.z), Vector3(Land.LAND.end.x + 1.5 - d.x - 1.55, 1.85, 1.3)],
-					[Vector3(p.position.x, 0, (p.position.y + d.z) * 0.5), Vector3(1.3, 1.85, d.z - p.position.y)],
-					[Vector3(d.x, 0, d.z + 0.1), Vector3(2.8, 1.3, 0.3)]]
-		"nest":
-			return [[Vector3(d.x, 0, d.z - 1.6), Vector3(15.0, 2.0, 3.2)]]
-		"starstone":
-			return [[Vector3(d.x, 0, d.z - 2.6), Vector3(2.5, 1.1, 1.9)]]
-	return []
+		holder.visible = not Land.is_area(id) or Run.is_reached(id)
+		places[id] = {"holder": holder, "bites": bites, "marker": marker, "stage": 0, "prints": {}}
+	for id: String in Land.PLACES:
+		var f := Land.foot(id)
+		if f.has_area():
+			_box(Vector3(f.get_center().x, 0.0, f.get_center().y), Vector3(f.size.x, 2.0, f.size.y))
 
 
 func _box(centre: Vector3, size: Vector3) -> void:
@@ -321,15 +303,11 @@ func _wall(id: String, shut: bool) -> void:
 	_install_blockers()
 
 
-## The Colony's ground: the streets' regions joined, the places' solids and the
-## walled patches laid over them.
+## The Colony's ground: the paper, the pictures' feet and the inked patches laid
+## over it.
 func _install_nav() -> void:
-	var regions: Array[NavField] = []
-	for c: Node in chunks:
-		regions.append(c.region)
-	var field := NavField.new()
-	field.join_regions(Land.LAND.grow(2.0), regions)
-	_colony.install_nav(field)
+	var none: Array[Dictionary] = []
+	_colony.setup_nav(Land.LAND.grow(2.0), none)
 	_install_blockers()
 
 
@@ -344,26 +322,6 @@ func _install_blockers() -> void:
 		var p: Vector3 = (cs as CollisionShape3D).position
 		list.append({"xf": Transform3D(Basis.IDENTITY, Vector3(p.x, 0, p.z)), "half": Vector2(shape.size.x, shape.size.z) * 0.5})
 	_colony.set_dynamic_blockers(get_instance_id(), list)
-
-
-## The pits' pyre burns with its smoke going up, once the Pits are reached.
-func _light_pyre() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var holder: Node3D = places["pits"]["holder"]
-	var node := Node3D.new()
-	node.name = "Pyre"
-	node.position = Marks.pyre_at()
-	holder.add_child(node)
-	FireProps.flame(node, Vector3(0.0, 1.6, 0.0), Vector2(2.1, 2.9), 1.35, 0.55)
-	FireProps.flame(node, Vector3(-0.6, 1.3, 0.3), Vector2(1.1, 1.7), 0.0, 0.8)
-	var light := FireLight.fire(2.4)
-	light.position = Vector3(0.0, 2.9, 0.0)
-	node.add_child(light)
-	_smoke = preload("res://scripts/world/chimney_smoke.gd").new()
-	holder.add_child(_smoke)
-	_smoke.call("setup", null, 24, 7)
-	_smoke.call("add_vents", holder)
 
 
 # ---------------------------------------------------------------- each frame
@@ -436,15 +394,22 @@ func _nearest(reach: float) -> String:
 
 
 func _show_leaf(id: String, share: float) -> void:
-	var stage := Marks.stage_of(share)
+	var stage := clampi(int(floor(share * Scroll.STAGES + 0.0001)), 0, Scroll.STAGES)
 	var p: Dictionary = places[id]
 	if int(p["stage"]) == stage:
 		return
 	p["stage"] = stage
-	var cache: Dictionary = p["leaves"]
-	if not cache.has(stage):
-		cache[stage] = Marks.leaf(id, float(stage) / Marks.STAGES)
-	(p["leaf"] as MeshInstance3D).mesh = cache[stage]
+	var bites: MeshInstance3D = p["bites"]
+	bites.visible = stage > 0 and DisplayServer.get_name() != "headless"
+	if not bites.visible:
+		return
+	var prints: Dictionary = p["prints"]
+	if not prints.has(stage):
+		var img := Image.new()
+		img.load_svg_from_string(Scroll.gnaw_svg(id, stage), 1.0)
+		img.generate_mipmaps()
+		prints[stage] = ImageTexture.create_from_image(img)
+	(bites.material_override as StandardMaterial3D).albedo_texture = prints[stage]
 
 
 ## Teeth on the door: a bite's red and its splinters thrown, at a spot on it.
