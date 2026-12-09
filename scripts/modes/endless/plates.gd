@@ -25,7 +25,7 @@ const CHAIN_FROM := 4
 ## Landmark kind -> the motif of the building that fell
 const RUINS := {"Carrion": "grave", "Brood": "burrow", "Contagion": "cloud", "Frenzy": "incisors", "Glutton": "maw"}
 const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top", "grave", "burrow", "cloud", "incisors", "maw"]
-const HEADS := ["catcher", "doctor", "executioner", "piper", "quarantine_master", "net_caster", "bone_burner", "fumigator", "gravedigger_captain"]
+const HEADS := ["catcher", "doctor", "executioner", "piper", "quarantine_master", "net_caster", "bone_burner", "fumigator", "gravedigger_captain", "field_burner", "mother_of_cats", "rat_knotter"]
 
 var round_node: Node
 var _prints := {}
