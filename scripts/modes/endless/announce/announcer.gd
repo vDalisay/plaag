@@ -15,7 +15,8 @@ const PLATES := {
 	"doctor": preload("res://scripts/modes/endless/announce/doctor.gd"),
 	"executioner": preload("res://scripts/modes/endless/announce/executioner.gd"),
 	"piper": preload("res://scripts/modes/endless/announce/piper.gd"),
-	# The other Areas' Exterminators: stand-ins until their own pages are cut (stand_in.gd).
+	# The other Areas' Exterminators: the Harbour's and the Pits' have their own pages; the
+	# Countryside's three are stand-ins until theirs are cut (stand_in.gd).
 	"quarantine_master": preload("res://scripts/modes/endless/announce/quarantine_master.gd"),
 	"net_caster": preload("res://scripts/modes/endless/announce/net_caster.gd"),
 	"fumigator": preload("res://scripts/modes/endless/announce/fumigator.gd"),

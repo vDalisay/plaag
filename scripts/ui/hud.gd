@@ -679,7 +679,8 @@ func _debug_ui2_film() -> void:
 
 ## Frames of the top-centre draining layered boss bar for every Exterminator,
 ## the Archangel, and a two-boss stack (--boss-bar-film; review only). Saves
-## bossbar_<tag>.jpg into PLAAG_TEST_ROOT.
+## bossbar_<tag>.jpg into PLAAG_TEST_ROOT. --boss-bar-kinds=a,b films only those, each
+## with its arrival card (bossbar_card_<kind>.jpg) first.
 func _debug_boss_bar_film() -> void:
 	await get_tree().create_timer(1.2, true, false, true).timeout
 	var scene := get_tree().current_scene
@@ -705,7 +706,12 @@ func _debug_boss_bar_film() -> void:
 	var frames := 0
 	var notes := PackedStringArray()
 
-	for kind: String in ["catcher", "doctor", "executioner", "piper"]:
+	# --boss-bar-kinds=a,b films only those, each with its arrival card first.
+	var only := PackedStringArray()
+	for a: String in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if a.begins_with("--boss-bar-kinds="):
+			only = a.trim_prefix("--boss-bar-kinds=").split(",", false)
+	for kind: String in (only if not only.is_empty() else PackedStringArray(["catcher", "doctor", "executioner", "piper"])):
 		var boss: Node3D = scene.call_hunter(kind)
 		if boss == null:
 			ok = false
@@ -718,12 +724,26 @@ func _debug_boss_bar_film() -> void:
 			for dog: Node3D in boss.dogs:
 				if is_instance_valid(dog):
 					dog.global_position = boss.global_position + Vector3(1.5, 0.0, 0.5)
+		if not only.is_empty() and scene.get("plates") != null:
+			_boss_film_quiet(scene)
+			scene.plates.exterminator(kind, "The " + kind.capitalize())
+			# The card's clock starts once its heads and name are cut; film it 0.9 s in.
+			var waited := 0.0
+			while float(scene.plates.get("_boss_t")) < 0.9 and waited < 8.0:
+				await get_tree().process_frame
+				waited += get_process_delta_time()
+			await _debug_grab("card_" + kind, "bossbar")
+			frames += 1
 		var res := await _boss_film_sequence(scene, boss, kind)
 		ok = ok and bool(res["ok"])
 		frames += int(res["frames"])
 		notes.append_array(res["notes"] as PackedStringArray)
 		_boss_film_remove(scene, boss, "")
 		await _boss_film_settle(3)
+	if not only.is_empty():
+		print("BOSS_BAR_FILM ok=%s frames=%d %s" % [ok, frames, " ".join(notes)])
+		get_tree().quit(0 if ok else 1)
+		return
 
 	scene.church.spawn("archangel")
 	_boss_film_quiet(scene)
