@@ -221,7 +221,8 @@ def load(kind):
     if kind not in MODS:
         g = dict(globals()); exec(compile(conv(open(B + kind + ".gd", encoding="utf8").read()), kind, "exec"), g); MODS[kind] = Mod(g)
     return MODS[kind]
-TITLES = dict(catcher="The Rat-catcher", doctor="The Plague Doctor", executioner="The Executioner", piper="The Piper", reliquary="The Reliquary", inquisitor="The Inquisitor", bell="The Bell of Saint Roch", archangel="The Archangel")
+TITLES = dict(catcher="The Rat-catcher", doctor="The Plague Doctor", executioner="The Executioner", piper="The Piper", reliquary="The Reliquary", inquisitor="The Inquisitor", bell="The Bell of Saint Roch", archangel="The Archangel",
+              bone_burner="The Bone-Burner")
 def font(px): return ImageFont.truetype("C:/Windows/Fonts/palab.ttf", max(4, int(px)))
 def drawing(kind, t, half, sc, ss=2):
     m = load(kind); k = K(half, sc * ss)

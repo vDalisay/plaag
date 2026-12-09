@@ -25,7 +25,7 @@ const CHAIN_FROM := 4
 ## Landmark kind -> the motif of the building that fell
 const RUINS := {"Carrion": "grave", "Brood": "burrow", "Contagion": "cloud", "Frenzy": "incisors", "Glutton": "maw"}
 const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top", "grave", "burrow", "cloud", "incisors", "maw"]
-const HEADS := ["catcher", "doctor", "executioner", "piper", "quarantine_master", "net_caster"]
+const HEADS := ["catcher", "doctor", "executioner", "piper", "quarantine_master", "net_caster", "bone_burner"]
 
 var round_node: Node
 var _prints := {}
@@ -79,7 +79,8 @@ func setup(owner_node: Node) -> void:
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		var title: String = round_node.get_node("HUD").boss_title(boss)
 		var kind: String = boss.dress_kind()
-		var head: String = str(boss.call("art_kind")) if boss.has_method("art_kind") else kind
+		# An Exterminator with his own head wears it; one not yet cut wears his stand-in's.
+		var head: String = kind if Portraits.HEADS.has(kind) or not boss.has_method("art_kind") else str(boss.call("art_kind"))
 		boss.presented.connect(func() -> void:
 			round_node.announce.arrive(kind, title, boss, exterminator.bind(head, title)), CONNECT_ONE_SHOT))
 	owner_node.chain.tier_reached.connect(chain)
