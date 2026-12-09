@@ -1,8 +1,8 @@
 extends RefCounted
-## The Fumigator: a bank of smoke rolls over the street on the wind. He rises out of it,
-## his face turned into the wind: a close tarred hood, its point blown back off his
-## crown, the round glasses of his smoke-mask under its brow and the drum of the mask
-## jutting out of the dark, its end a pierced disc. Up in his far fist he swings a censer
+## The Fumigator: a bank of smoke rolls over the street on the wind, and heaps of it rise
+## in the corners behind him. He rises out of it, his face turned into the wind: a close
+## tarred hood, its point blown back off his crown, the round glasses of his smoke-mask
+## under its brow and the drum of the mask jutting out of the dark, its end a pierced disc. Up in his far fist he swings a censer
 ## on its chains, the sulphur in it burning in the hunter's ink through the holes in its
 ## lid, its smoke going off on the wind. He swings it back and hurls it at us; it bursts
 ## where it strikes, the smoke boils out over the page, and the page comes apart in the
@@ -34,14 +34,10 @@ const BURST := [[Vector2(0.55, -0.2), 0.42], [Vector2(0.3, -0.56), 0.4], [Vector
 const NAME := Vector2(400, 525)
 ## The smoke heaped in the corners, a heap to a row, the back row first: each billow
 ## [in from the edge, down, how big, how broad its light].
-const LEFT_HEAP := [
-	[[200, 40, 104, 25], [262, 170, 92, 23], [-30, 70, 170, 30], [30, 230, 165, 30], [110, 390, 150, 28], [225, 520, 130, 26], [340, 640, 110, 23], [425, 750, 92, 20]],
-	[[-40, 480, 150, 28], [80, 620, 135, 26], [220, 750, 115, 23]],
-]
-const RIGHT_HEAP := [
-	[[-14, 440, 124, 26], [-10, 560, 136, 28], [120, 616, 118, 25], [232, 694, 102, 22]],
-	[[-24, 724, 124, 26], [110, 790, 108, 23]],
-]
+const LEFT_HEAP := [[110, 722, 150, 24], [96, 584, 108, 22]]
+const RIGHT_HEAP := [[300, 744, 170, 36], [116, 704, 150, 34], [150, 548, 118, 30]]
+## The wisps peeling off the top of each column: [which puff, how big].
+const WISPS := [[1, 0.7], [2, 1.0]]
 
 ## His shoulders, hunched, under the skirt of the hood.
 const SHOULDERS := "M-760 720 Q-744 470 -580 352 Q-480 282 -340 266 L-200 300 L210 300 L336 262 Q470 270 580 352 Q742 466 760 720Z"
@@ -68,7 +64,7 @@ const FLAME := "M0 0 Q-40 -6 -40 -40 Q-40 -70 -20 -98 Q-24 -66 -8 -54 Q-6 -98 14
 ## A hole in the lid, the fire in it.
 const HOLE := "M0 -22 L10 10 L0 17 L-10 10Z"
 ## The smoke off the censer, out from its lid in page units: [where, how big].
-const PLUME := [[Vector2(420, -310), 110.0], [Vector2(300, -200), 86.0], [Vector2(200, -116), 66.0], [Vector2(120, -56), 48.0], [Vector2(60, -18), 32.0]]
+const PLUME := [[Vector2(400, -300), 124.0], [Vector2(250, -168), 88.0], [Vector2(124, -62), 56.0]]
 
 
 static func draw(k: Cutter, t: float, f: int) -> void:
@@ -127,20 +123,81 @@ static func _rolls(k: Cutter, came: float, f: int) -> void:
 		_billow(k, c, r, -0.3, 16.0 + 8.0 * k.roll(i, 9.0))
 
 
-## The smoke lying low in the corners of the street behind him and kept down under
-## the name: heaps of billows, each lit along its top, the back heap first.
+## The smoke rising in the corners of the street behind him, kept down under the name: a
+## heap of big puffs on each side rising to a top, the front ones first in the list,
+## each lit along its upper half where no puff before it hides it, the light pinched
+## where it runs under one, the undersides sinking into black; a wisp curling off the
+## top. The left column is the lower and quieter.
 static func _bank(k: Cutter, up: float, b: int) -> void:
 	var sink := (1.0 - up) * 320.0 + (b % 2) * 4.0
 	for s: float in [-1.0, 1.0]:
 		var rows: Array = LEFT_HEAP if s < 0.0 else RIGHT_HEAP
-		for row: Array in rows:
-			for bump: Array in row:
-				var c := Vector2(s * (k.half - float(bump[0])), float(bump[1]) + sink)
-				var r: float = bump[2]
-				if _in_name(c, r + 8.0):
-					continue
-				_billow(k, c, r, -PI * 0.5 - s * 0.55, float(bump[3]) * 1.14)
+		var cs := []
+		var rs := []
+		var ws := []
+		for bump: Array in rows:
+			var c := Vector2(s * (k.half - float(bump[0])), float(bump[1]) + sink)
+			if _in_name(c, float(bump[2]) + 8.0):
+				continue
+			cs.append(c)
+			rs.append(float(bump[2]))
+			ws.append(float(bump[3]) * 2.05)
+		if cs.size() == 0:
+			continue
+		var wisp: Array = WISPS[0] if s < 0.0 else WISPS[1]
+		var top: Vector2 = cs[cs.size() - 1]
+		var tr: float = rs[rs.size() - 1]
+		_wisp(k, top + Vector2(s * tr * 0.2, -tr * 0.96), s, float(wisp[1]), b)
+		_heap(k, cs, rs, ws, -PI * 0.5 - s * 0.3)
 
+
+## Puffs heaped, the front ones first in the lists: their black lobes, the back ones
+## first, then each lit along its upper half (`lit` the way it faces) where no puff
+## before it hides it.
+static func _heap(k: Cutter, cs: Array, rs: Array, ws: Array, lit: float) -> void:
+	for i in range(cs.size() - 1, -1, -1):
+		var ci: Vector2 = cs[i]
+		var ri: float = rs[i]
+		k.round(ci, ri, Cutter.INK, 6.0, Cutter.INK, ci.x * 0.01 + ci.y * 0.003, 1.0, 20)
+	for i in cs.size():
+			var ci: Vector2 = cs[i]
+			var ri: float = rs[i]
+			var wi: float = ws[i]
+			var run := []
+			for j in 25:
+				var p := ci + Vector2.from_angle(lit + lerpf(-1.5, 1.5, j / 24.0)) * (ri - wi * 0.45)
+				var hidden := false
+				for o in cs.size():
+					var co: Vector2 = cs[o]
+					var ro: float = rs[o]
+					if o < i and p.distance_to(co) < ro + 4.0:
+						hidden = true
+				if not hidden:
+					run.append(p)
+				if hidden or j == 24:
+					if run.size() >= 3:
+						_lit_run(k, run, wi)
+					run = []
+
+
+## A run of a puff's lit edge, even along its middle and pinched to nothing at both ends.
+static func _lit_run(k: Cutter, run: Array, w: float) -> void:
+	var widths := []
+	var n := run.size()
+	for q in n:
+		var u := float(q) / (n - 1)
+		widths.append(w * minf(1.0, 7.0 * minf(u, 1.0 - u)))
+	k.band(run, widths, Cutter.WHITE)
+
+## A wisp peeling up off a column and curling back over toward the middle of the page.
+static func _wisp(k: Cutter, foot: Vector2, s: float, size: float, b: int) -> void:
+	var sway := (b % 2) * 6.0
+	var pts := []
+	for q: Vector2 in [Vector2(0, 0), Vector2(-14, -70), Vector2(-56, -130), Vector2(-120, -160), Vector2(-170, -146), Vector2(-182, -112), Vector2(-160, -94)]:
+		pts.append(foot + Vector2(s * (q.x + sway) * size, q.y * size))
+	var line := k.through(pts, 4)
+	k.band(line, [0.0, 26.0 * size, 34.0 * size, 30.0 * size, 22.0 * size, 12.0 * size, 0.0], Cutter.INK, 6.0, Cutter.INK)
+	k.band(line, [0.0, 12.0 * size, 16.0 * size, 14.0 * size, 10.0 * size, 5.0 * size, 0.0], Cutter.WHITE)
 
 ## Whether a billow at `c` this big would come within the black kept round the name.
 static func _in_name(c: Vector2, r: float) -> bool:
@@ -341,13 +398,20 @@ static func _chain(k: Cutter, a: Vector2, z: Vector2) -> void:
 			k.pop()
 
 
-## The smoke off the censer: billows going off its lid on the wind, growing as they go,
-## lit along their tops.
+## The smoke off the censer: puffs going off its lid on the wind, growing as they go,
+## the nearest before the rest, lit along their tops.
 static func _plume(k: Cutter, lid: Vector2, b: int) -> void:
-	for p: Array in PLUME:
+	var cs := []
+	var rs := []
+	var ws := []
+	for i in range(PLUME.size() - 1, -1, -1):
+		var p: Array = PLUME[i]
 		var at: Vector2 = p[0]
 		var r: float = p[1]
-		_billow(k, lid + (at + Vector2(b % 2 * 6.0, 0)) / SIZE, r / SIZE, -2.0, (12.0 + r * 0.16) / SIZE)
+		cs.append(lid + (at + Vector2(b % 2 * 6.0, 0)) / SIZE)
+		rs.append(r / SIZE)
+		ws.append((20.0 + r * 0.3) / SIZE)
+	_heap(k, cs, rs, ws, -2.0)
 
 
 # ------------------------------------------------------------------ the censer thrown

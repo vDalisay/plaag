@@ -348,7 +348,7 @@ His announce page and head set his features. Cut his figure to match them:
 
 ## Art: the Fumigator's and the Gravedigger Captain's pages and heads (Opus, 2026-12-09)
 
-Opus, 2026-12-09, branch `pitspages` (cut from horde at 90d357e8). Only these two were drawn. Both pages replace `stand_in.gd`, which blew up a borrowed head (the Plague Doctor's for the Fumigator, the Executioner's for the Gravedigger Captain) over flat rays. Their street figures are still the stand-ins (`figure.gd STAND_IN`); the design notes below are for the lane that cuts them.
+Opus, 2026-12-09, branch `pitspages` (cut from horde at 90d357e8). Only these two were drawn. Both pages replace `stand_in.gd`, which blew up a borrowed head (the Plague Doctor's for the Fumigator, the Executioner's for the Gravedigger Captain) over flat rays. Their street figures are still the stand-ins (`figure.gd STAND_IN`); the design notes below are for the lane that cuts them. A second pass after the director's review follows at the end of this section; where the two differ, the second pass holds (the design notes are already brought up to it).
 
 ### What was drawn
 
@@ -380,7 +380,7 @@ Opus, 2026-12-09, branch `pitspages` (cut from horde at 90d357e8). Only these tw
   - The tear (2.84 s on): the trench drops into the dark first, then the five wedges between the cracks tip into it, nearest first, each turning down about the bite. The pieces are fans from the bite, rounded far out, so they tile the page at any width.
 - **The HUD heads** (`portraits.gd HEADS`).
   - `"fumigator"`: the hood and its blown point, the one great glass in the hunter's ink with a glint, the bound drum and its pierced disc.
-  - `"gravedigger_captain"`: the morion (thick-edged brim; skull and roped comb in one, rivets round its foot), the face with nose, brow, moustache and broad beard, the gorget, and the spade standing on its blade beside him, the D of its grip up, its edge in the hunter's ink.
+  - `"gravedigger_captain"`: the morion in profile (boat brim, low skull, roped crescent comb), the face with nose, brow, moustache and spade beard, the gorget and its lame, and the spade standing on its blade beside him, the D of its grip up, its edge in the hunter's ink. The second pass recut it from the page's own outlines.
 - **The boss-bar stamps** (`woodcut.gd STAMPS`): the same heads at 0.42, each layer's loops merged so nonzero (the head) and even-odd (the stamp) print the same.
 - **Wiring.**
   - `plates.gd HEADS` has both, so the arrival card cuts their own heads.
@@ -459,9 +459,9 @@ His page and head set his features. Cut him to match:
 ### Design note for the Gravedigger Captain's street figure (`gravedigger_captain_meshes.gd`)
 
 - **Build.** Broad and heavy (~4.8 m), a thick neck, square shoulders, a buff coat to the knee with a high collar, boots.
-- **Morion.** The defining feature. A deep brim swept up to a point fore and aft, its rolled edge in a thick bone rim; a low round skull; a comb standing on it taller than the skull, its edge roped, a band of rivets at its foot. Keep the brim deep and the points high: a wide flat brim with a crown reads as a cowboy hat.
-- **Face.** In the brim's shadow: a hooked nose lit down its line, a heavy brow, a handlebar moustache turned up at both ends, a pointed beard. The moustache must hang clear of the mouth line or it reads as a grin.
-- **Gorget.** A steel crescent at the throat.
+- **Morion.** The defining feature, cut as a conquistador's or a halberdier's helmet, never a hat. The brim is a boat: flat under the brow, swept up to a sharp point before the face and an upright horn behind the head, its rolled edge in a thick bone rim. The skull under it is low and round. On the skull stands the comb, one crescent fin narrower than the skull and nearly as tall again, its edge rimmed thick in bone and roped. No rivet band round the skull (it reads as a hatband); at most a few rivets at the comb's foot. A wide flat brim, or a crown as broad as the skull, reads as a cowboy hat.
+- **Face.** In the brim's shadow: a hooked nose lit down its line, a heavy brow, a handlebar moustache turned up at both ends, and a broad spade beard grown from the whole jaw line, ear to chin, down to a point, with grooves cut in it. Keep the beard wider at the top than any tooth could be: a narrow wedge under the chin reads as a fang. The moustache must hang clear of the mouth line or it reads as a grin.
+- **Gorget.** A steel crescent plate hung at the throat, rimmed in bone, with one lame under it. A flat strip reads as a collar strap.
 - **Spade.** Long (~3.4 m), iron-shod, with a D grip. The blade is black with a bone rim and a lit face; its edge is in the hunter's ink, the only colour on him.
 - **Hands.** Gauntlets with flared cuffs.
 - **Poses:**
@@ -482,3 +482,80 @@ His page and head set his features. Cut him to match:
 - **The Gravedigger's HUD head.** The face is small in the box. At 1 px a unit the head is a hat, a moustache and a spade.
 - **The hurl at 2.33 s.** The spade's blade passes close to the brim's front point and crowds it for one drawing.
 - **The before/after crop.** For the Gravedigger, the face crop holds the brim and the face but cuts the top of the comb.
+
+### Second pass (after the director's review)
+
+The review found the Fumigator close, and the Gravedigger Captain in need of a real second pass. The spade, its teal edge, the fist, the drive into the page and the trench are unchanged, and so are the beats and the ward.gd fix.
+
+- **The Gravedigger's morion is now drawn in profile, as his face is.**
+  - The brim is seen edge on: a boat, flat under his brow, swept up to a sharp point before his face and an upright horn behind his head. Its rolled edge is cut thick in bone from point to point, and its top catches the light at both points.
+  - The skull is low and round, its crown lit before and behind the comb.
+  - The comb stands on the skull as one crescent fin, narrower than the skull. Its edge is rimmed thick in bone with 13 rope notches, and a shine runs down its face.
+  - The row of rivets that read as a hatband is gone. So is the light where the brim met the dome.
+  - The comb's top had run off the page. It now sits about 14 page units (28 px at 3440) below the top edge.
+- **The beard** is a spade beard in six locks. They grow from the whole jaw line, ear to chin, the front ones longest, down to a point, with black grooves between them. The handlebar moustache is unchanged over it.
+- **The body.**
+  - He is drawn a little smaller (SIZE 0.56, AT (-110, 352)), so more of the bust shows above the name.
+  - Both shoulders of the buff coat are lit along their tops, with a fold cut in the back one. The sleeve's underside is lit too.
+  - The gorget is a crescent plate hung at the throat, rimmed in bone, lit along its lower edge, with a rivet in each horn and a lame under it.
+- **The ground.**
+  - The sods are gone. The left is one broad grave mound with a lit ridge line that runs down its near flank until the dark under the name takes it. There are two spade-cut ledges in its face, three stones in it and three clods tumbling off it, and the cross leans in its top.
+  - The right is left empty; the spade fills it.
+- **The HUD head and stamp** are now cut from the page's own outlines: the page's man at 0.072, built by the scratch `heads2.py`. So the morion, the beard locks, the gorget and the lame match the page. On the head the comb's rope is seven nicks into the outer half of its rim, so the rim stays whole at stamp size. Cut right across the rim, they made it a dotted ring.
+- **The Fumigator's smoke.**
+  - Each bank is a heap of a few big round puffs: three on the right, two on the left. The front puffs come first. Each is lit along its upper half where no puff before it hides it, with an even line pinched only where it runs under the next, and its underside sinks into black.
+  - A wisp curls off the top of each heap. The left heap is lower and lit thinner.
+  - The censer's plume is cut the same way: three puffs instead of five crescents. The burst at the strike is unchanged.
+- **The engine film of the card and the bar.**
+  - `hud.gd`'s review-only `--boss-bar-film` now takes `--boss-bar-kinds=a,b`. It films only those kinds, each with its arrival card first (`bossbar_card_<kind>.jpg`), then the bar's layers.
+  - The card is filmed 0.9 s into its own clock. The clock starts only once its heads and name are cut, so the first card of a run would otherwise be missed.
+  - `pits_card_and_bar.jpg` shows the Fumigator's, the Gravedigger's and the Bone-Burner's arrival cards and boss bars at 1:1 from that film, with each bar's stamp at four times size.
+
+- **Ink**, on the engine frames at 3440x1440 (run `20261209-035340-4976-f5d7c432`), measured as in the first pass:
+
+  | Frame | Black | Bone | Teal |
+  | --- | --- | --- | --- |
+  | The Fumigator, still 1.9 s | 86.7 % | 11.4 % | 0.13 % |
+  | The Fumigator, burst 2.75 s | 85.5 % | 12.1 % | 0.57 % |
+  | The Gravedigger Captain, still 1.9 s | 86.9 % | 10.4 % | 0.30 % |
+  | The Gravedigger Captain, trench 2.75 s | 86.2 % | 11.0 % | 0.37 % |
+  | The Plague Doctor, still 1.9 s (same run) | 81.3 % | 13.5 % | 0.66 % |
+  | The Bone-Burner, still 1.9 s (same run) | 83.9 % | 11.8 % | 0.94 % |
+
+  - Both stills are now under the 12–18 % bone target (the Gravedigger's by 1.6 points). The bone that went was the sods' and the stacked crescents', which were the parts that read wrong.
+  - In the previewer the name is clear by 30 units of every mark from 1.6 s on, at 3440 and at 16:9, and no drawing has an invalid shape at either width.
+- **Cost** (`ANNOUNCE_CUT`, the same run):
+
+  | Page | Worst drawing, 21:9 | Triangles, 21:9 | Worst drawing, 16:9 | Triangles, 16:9 |
+  | --- | --- | --- | --- | --- |
+  | The Fumigator | 2.6 ms | 4,057 | 2.3 ms | 3,633 |
+  | The Gravedigger Captain | 2.6 ms | 4,674 | 2.6 ms | 4,674 |
+
+  `ANNOUNCE_PLAY` on the hidden desktop:
+
+  | Page | Seconds | Worst frame |
+  | --- | --- | --- |
+  | The Fumigator | 3.21 s | 49.3 ms |
+  | The Gravedigger Captain | 3.21 s | 51.0 ms |
+  | The Plague Doctor | | 55.2 ms |
+  | The Bone-Burner | | 61.4 ms |
+
+- **Checks**, on the final tree:
+  - `-Check import`: PASS (`20261209-040012-27472-c4643581`).
+  - `--pits-hunt-check`: ENDLESS_PITS_HUNT checks=30 failed=0 (`20261209-040016-27472-f471bd3e`).
+  - The quick suite: CHECKS_QUICK checks=138 failures=0 (`20261209-040027-27472-9b5d2c1e`).
+  - `--announce-film=cut,fumigator,gravedigger_captain,doctor,bone_burner` (rendered, 3440x1440, hidden desktop): ANNOUNCE_FILM ok=true, no script errors (`20261209-035340-4976-f5d7c432`).
+  - `--boss-bar-film --boss-bar-kinds=fumigator,gravedigger_captain,bone_burner` (rendered, 3440x1440, hidden desktop): BOSS_BAR_FILM ok=true frames=15 (`20261209-035658-7624-4dd1aed1`), with the final head.
+  - After those films only the two pages' header comments changed.
+- **Crops, regenerated** (`films/art/`):
+  - Every page film and the film sheets.
+  - Both before/after sheets.
+  - `pits_pages_beside_doctor_bone_burner.jpg` and `pits_pages_faces_beside_bone_burner.jpg`. The face crops are now 1100 px high, so the comb and the beard both fit.
+  - `pits_heads_and_stamps.jpg`.
+  - `pits_card_and_bar.jpg`, which is new.
+- **What reads weakest now.**
+  - **Bone** is under target on both stills, as above. More light on the mound or the coat would raise it, but it would compete with the face.
+  - **The comb.** At full size it reads as a fin. On the card and in the stamp it is a roped arch over a dark skull, and the brim's two points do most of the work. At 1 px a unit the stamp is a brim with points, a beard and a spade.
+  - **The right of the Gravedigger's page** is empty but for the spade and his arm. It is quieter than the Fumigator's right.
+  - **The Fumigator's puffs.** With only their upper halves lit, each still shows as a lit arc on black. Heaped and overlapping they read as a column, but less roundly than a full rim would.
+  - **The hurl at 2.33 s** still crowds the brim's front point for one drawing, as in the first pass.
