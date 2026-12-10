@@ -24,11 +24,24 @@ Built from docs/plan/shire.md (decision docs/adr/0011). Branch `claude/shire-30a
     - Mountains with snow on their west faces and their feet ragged.
     - Grass tufts.
   - The gnawing is printed over the door: a torn hole of paper with a black rim, tooth notches and splinters, in 4 stages (`Scroll.gnaw_svg`), on a small quad over the door.
-- **The tiles** are clamped (`texture_repeat = false`); repeated, the filter showed a seam where two tiles meet.
-- **The layout**, `shire_land.gd`: the paper (112 × 54 m), the walkable land (110 × 50 m), every place's picture foot (solid for the rat and the Colony), door, landing spot and ink patch, and the roads, river, bridges, fields, woods, mountains and tufts. Names, steps, Exterminators and order still come only from `areas.gd` ROAD. The Colony's ground is a NavField baked over the land, with the feet and inked patches as blockers.
+- **The tiles** are clamped (the print shader's `repeat_disable`); repeated, the filter showed a seam where two tiles meet.
+- **A map on a desk, alive** (the user's ask of 2026-12-10: the landmark should grow when the rat walks on it, a popup should offer to enter, and the map should feel alive, lying on a desk lit from outside):
+  - **Standing on a landmark.** The Lead Rat now walks onto the pictures; their feet are no longer solid or nav blockers. `Land.zone(id)` is the picture's foot plus the ground before its door (3.5 m either side, 4 m out). Standing in it, the landmark grows about its foot in drawings at 12 fps (1.0, 1.05, 1.1, 1.145, then settling at 1.12), and shrinks back the same way when the rat leaves (`GROW`, `SHRINK`). The plate is up, and Surge gnaws that door. This replaces the plan's 6 m plate reach and the 3.4 m bite reach. Under reduced motion a landmark takes its size at once.
+  - **The landmarks are printed apart** (`svg(true)`, `prints`). Each threshold's landmark (Town, Harbour, Pits, Countryside, Nest, Starstone) is its own transparent print at 66 px/m, the size it grows to, on a pivot at its foot. The bites print and the anims of that landmark ride the same pivot. The sheet keeps everything else, the Abbey included. The dice are thrown in the same order as before, so the drawings are the ones the user saw.
+  - **The plate** stands in the middle under the Lead Rat. Under the card, on a torn black band, bone type reads "Hold [Click] to enter", with the Surge binding in a bone key cap (`UiKit.prompt`, so a pad shows RT). While the Colony gnaws, our red runs along the band's foot as far as the door has given. The grey hint is gone.
+  - **The desk.** The sheet's margin is bare, and under it lie dark planks drawn in the shader: grain in black, the north lip of each plank lit, butt joints. The scroll throws a black shadow south-east. On the desk: an inkwell with its quill, a candle in its dish with its flame burning, dividers lying open, and three coins, one stack milled (`PROPS`). The camera may go out 12 m past the paper at the sides and 10 m at the head and foot.
+  - **Light from outside** (`shaders/ink/shire_light.gdshaderinc`, used by `shire_print.gdshader` for every print and the desk). Day falls through a window to the north-west in slanting panes. Two mullions and a transom throw their shadows across the scroll, laid between the landmarks so none is barred. The room is in shade at the scroll's north-east and south-west corners. Clouds drift over the panes in poses at 12 fps and stand still under reduced motion. Shade is a darker print, so the page pass cuts it in its own hatching: the room a grey hatch, a mullion half and half, a cloud a light hatch. Our red and the enemy's teal never dim.
+  - **What moves**, in drawings at 12 fps; nothing moves under reduced motion:
+    - The river's glints run downstream on a ribbon (`shire_glints.gdshader`) that breaks at the bridges; the sheet no longer prints them.
+    - Smoke rises from every chimney: one column of puffs that swells, bends east and breaks off, in 3 drawings at 4 a second.
+    - Black pennants stream from the Town's keep and spire and the Harbour's tower (3 drawings, 6 a second).
+    - The boat rocks at the jetty (4 poses a second).
+    - Three crows wheel over the Plague Pits' church, wings up and down (2 drawings).
+    - The candle's flame burns: red tongues in a black rim with a bone heart, 4 drawings in an uneven order.
+- **The layout**, `shire_land.gd`: the paper (112 × 54 m), the walkable land (110 × 50 m), every place's picture foot (walked on since 2026-12-10), door, landing spot and ink patch, and the roads, river, bridges, fields, woods, mountains and tufts. Names, steps, Exterminators and order still come only from `areas.gd` ROAD. The Colony's ground is a NavField baked over the land, with the inked patches as blockers.
 - **The ink**, `shire_page.gd`: the same torn black chips, now flat on the paper (lift 0.06 m, no rim; the scroll has its own torn edge), over every unreached patch. The reveal cuts one patch away chip by chip as before. Unreached patches are walled.
-- **The plate**, `shire_plate.gd`: the picker's bone-window leaf. It shows the name, "Step N   Best m:ss" and the Exterminators' stamps in the window. The Nest shows Bones, the Starstone the Telling. Under it, in plain grey, "hold Surge to gnaw through". It rises in 4 drawings, sinks the same way and jolts with each bite.
-- **Bite**: hold Surge within reach of a door. The Colony packs round it, door dust and nibbles fly, the leaf breaks in stages, and after 1.5 s it bursts (boss break, camera shake). Let go or walk off and the damage heals over 1 s. Through an Area, `Run.start_in(id)` starts a fresh run there through the loading screen (`carry = {area_id, fresh}`, so round.gd starts that Area at its step with only the Nest's boosts). Through the burrow, `Run.open_nest()`. Through the Starstone, the Telling with `story_after = "shire"`.
+- **The plate**, `shire_plate.gd`: the picker's bone-window leaf. It shows the name, "Step N   Best m:ss" and the Exterminators' stamps in the window. The Nest shows Bones, the Starstone the Telling. Under it is the black band with "Hold [Click] to enter" (above). It rises in 4 drawings, sinks the same way and jolts with each bite.
+- **Bite**: hold Surge standing on a landmark (`Land.zone`). The Colony packs round it, door dust and nibbles fly, the leaf breaks in stages, and after 1.5 s it bursts (boss break, camera shake). Let go or walk off and the damage heals over 1 s. Through an Area, `Run.start_in(id)` starts a fresh run there through the loading screen (`carry = {area_id, fresh}`, so round.gd starts that Area at its step with only the Nest's boosts). Through the burrow, `Run.open_nest()`. Through the Starstone, the Telling with `story_after = "shire"`.
 - **Flow changes**:
   - The title is now Play, Settings and Quit. The first Play ever is still the Telling, then a Town run; every later Play opens the Shire.
   - The results' Continue and the Nest's Play/Back go to the Shire.
@@ -51,10 +64,11 @@ Built from docs/plan/shire.md (decision docs/adr/0011). Branch `claude/shire-30a
 | What | Plan default | Built |
 |---|---|---|
 | Land | about 120 × 80 m | a scroll of 112 × 54 m of paper, plus its rolls |
-| Camera | the run's 100-rat view, 34 m | 28 m (`VIEW`, the `least_view`): close enough that the rat and swarm read, panning over a scroll larger than the screen. The view may go out to the rolls and the torn edge. The whole scroll is the film's `land` still (66 m) |
+| Camera | the run's 100-rat view, 34 m | 28 m (`VIEW`, the `least_view`): close enough that the rat and swarm read, panning over a scroll larger than the screen. The view may go out past the rolls and the torn edge onto the desk. The whole scroll on its desk is the film's `land` still (84 m) |
 | Swarm | 30 rats | 30 (`START_RATS`, `--rats=`) |
-| Plate near | 6 m | 6 m (`PLATE_NEAR`) |
-| Bite reach | none given | 3.4 m from the door (`BITE_NEAR`) |
+| Plate near | 6 m | standing on the landmark: its picture's foot and 3.5 m either side of the door, 4 m out (`Land.zone`) |
+| Bite reach | none given | the same zone |
+| Landmark grows | not in the plan | to 1.12, in 4 drawings at 12 fps, overshooting to 1.145 |
 | Gnaw | 1.5 s (owner) | 1.5 s; heals over 1 s; measured 1.53 s at 30 fps |
 | Reveal | about 2.5 s, skippable | 0.6 s camera turn + 1.6 s cut + 0.3 s hold + 0.6 s turn back, about 3.1 s. Any key, mouse or pad press finishes it |
 | Save keys | as named | `[run] shire_revealed`, `[run] shire_at`, `[run] area_bests` |
@@ -68,11 +82,17 @@ All runs used `tests/run_tests.ps1` with Godot 4.6.3 console, `-LockWaitSeconds 
   - Thresholds are shown exactly for the reached Areas, and the unreached patches lie under the ink.
   - The Pits reveal plays, a key press finishes it, and it is saved; no reveal is left over, and none plays on the next visit.
   - Surge in the open gnaws nothing.
-  - The plate near the Pits door is the Pits'.
+  - In the open no landmark is stood on or grown. On the Town's picture the Town is stood on and grows past 1.08. Off it, it shrinks back to 1.
+  - Before the furthest Area's door, that Area is the place stood on.
   - Surge on the door gnaws it through in 1.53 s, then the round opens in that Area at its step, and `shire_at` is set.
   - `Run.open_shire()` (the results' way home) lands the rat in front of the door.
   - Biting the burrow opens the Nest, and the Nest's Back lands the rat in front of the burrow.
 - Films, `--shire-film=land,start,reveal,plate,bite,back --shire-reached=pits --shire-reveal`, rendered at 1920x1080 and 3440x1440: PASS, no errors (`back` printed nothing: the bite before it leaves the Shire). Sheets and key stills are in `docs/work/shire/`: `sheet_*.jpg` (whole scroll, close view, plates, bite), `sheet_reveal_*.jpg` (the ink cut away), `land_*.jpg` (the whole scroll), `start_*.jpg` (the close view at the Town gate), and `first_whole_1920.jpg` (the first still sent to the user). After the 2026-12-10 redraw: the same checks and films PASS again, and the stills and sheets were replaced. `pictograms.jpg` shows the landmarks at full size, and `scroll_printed.jpg` the sheet as printed.
+- The desk, light and growing (2026-12-10): the three `--shire-check` runs PASS again (0 failures, gnaw 1.53 s) with the new hover check, and the quick suite PASSes. Films `prints,land,start,reveal,plate,desk,alive,bite --shire-reached=pits` PASS with no errors at 1920x1080 and 3440x1440, and `plate,alive --reduce-motion` PASSes with nothing moving. New film names:
+  - `prints` writes `sheet_apart.png`, every landmark and prop print, and every drawing of what moves. It works headless.
+  - `desk` holds the camera over each prop on the desk.
+  - `alive` takes 5 stills 0.2 s apart over the Town, the Harbour and the Pits.
+  - In `docs/work/shire/`: `prints.jpg` (the prints and drawings on grey, so their clear ground shows), `sheet_desk_1920.jpg` (whole scroll, the Pits stood on with its plate, the inkwell, the candle, the Harbour alive, the bite), `sheet_desk_3440.jpg`, `alive_harbour_frames.jpg`, and new `land_*` and `start_*` stills.
 - `--shire-film=scroll` writes the printed sheet alone (`scroll.png` at 10 px/m, `scroll_close.png` at 40). It also works headless, in about 3 s, for working on the drawing.
 - Menu films `loop` and `title` (`-Check endless -Rendered --endless-probe --menu-film=<name> --seed=43`): `MENU_FILM ok=true`. `story` was not rerun; its path does not pass through the Shire's look.
 - A leak found on the way: once the Shire no longer loaded the field streets, the round's street scripts were first loaded on the loading screen's thread, and Godot leaked them at exit (the check failed on it). `shire.gd` now preloads `field_chunk.gd` on the main thread (`_STREETS`), with a comment saying why.
@@ -80,11 +100,15 @@ All runs used `tests/run_tests.ps1` with Godot 4.6.3 console, `-LockWaitSeconds 
 ## What is left
 
 - **The user's look and playtest of the scroll.** The pictograms were redrawn on 2026-12-10, and I have checked them only against the concept. The rolls and ink are first cuts.
+- **The user's look at the desk, the light and what moves** (2026-12-10). The things to watch for:
+  - The mullions' and the room's hatching is a strong pattern over the map. `SHIRE_BAR`, `SHIRE_ROOM` and `SHIRE_CLOUD` set how dark each is, and `SHIRE_MULLIONS` and `SHIRE_TRANSOM` where they fall.
+  - The lantern look's vignette darkens the desk at the screen's edges. There the dividers and the coins read only by their bone cuts.
+  - The props are drawn larger than life against the map, as things on a desk would be.
+  - The crows, smoke, flags and flame are new drawings, cut to the woodcut skill and checked at full size in `prints.jpg`. They were not set beside a loved sheet: they are map marks, not figures.
 - Nano Banana (Gemini image generation) is installed as a Gemini CLI extension and as a Claude Code MCP server. Its key's project is on the free tier, which allows no image requests, so nothing here was made with it.
   - The rolls read only in the whole view; at the close view the screen edge shows paper and roads.
   - The lantern look's vignette greys the paper toward the screen edges.
   - At the door, the swarm covers most of the gnawed hole; the Surge ring and the swarm carry the bite.
-  - The hint under the plate is grey on grey paper and hard to read.
 - The **Abbey** stays under ink with no door until its streets exist (plan).
 - The **Countryside** landmark was only seen through its ink and in a headless check (`--shire-reached=countryside`), not filmed open.
 - The **Starstone → Telling → Shire** path was not filmed.

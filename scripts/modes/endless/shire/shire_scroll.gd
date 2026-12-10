@@ -13,6 +13,14 @@ extends RefCounted
 ##
 ## The gnawing is printed apart: bites torn out of a landmark's door, in stages
 ## (gnaw_svg()), laid over it while the Colony is at it.
+##
+## In the game the scroll lies on a desk (svg(true)): its margin is left bare for
+## the desk's planks, and what moves or grows is printed apart (`prints`): each
+## threshold's landmark, which grows while the Lead Rat stands on it, the boat at
+## the jetty, and the things on the desk; and, drawn about their own origin, the
+## drawings that play in turn (`anims`): chimney smoke, flags, crows, a candle's
+## flame. The river's glints run on a ribbon in the game instead
+## (shaders/ink/shire_glints.gdshader).
 
 const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 
@@ -29,16 +37,46 @@ const RED := "#b3170f"
 const TEAL := "#0d7a66"
 const GLINT := "#7cc4b6"
 
+## Pixels a metre of the prints apart: a landmark is printed at the size it grows
+## to, and drawn smaller while it stands.
+const PRINT_PX := 66.0
+## The landmarks printed apart in the game, by the place they are the threshold of.
+const MARKS := ["countryside", "harbour", "pits", "town", "nest", "starstone"]
+## The things on the desk, by name: where each lies (metres on the ground).
+const PROPS := {"inkwell": Vector2(30.0, -28.4), "candle": Vector2(-40.0, -28.6), "dividers": Vector2(-24.0, 31.2), "coins": Vector2(40.0, 30.6)}
+
+## Printed apart by svg(true): name -> {"rect": Rect2 (metres), "svg": String,
+## "in": the landmark it belongs to or "", "pivot": Vector2 (metres)}. The
+## landmarks by their place's id, then "boat" and the PROPS.
+var prints := {}
+## Drawn about their own origin by svg(true): name -> {"rect": Rect2, "frames":
+## [String]}: "smoke", "flag", "crow", "flame".
+var anims := {}
+## Where the anims stand: [name, the landmark they belong to or "", Vector2].
+var spots: Array = []
+
 var _rng := RandomNumberGenerator.new()
 var _out := PackedStringArray()
+var _apart := false
+var _owner := ""
+var _seen := Rect2()
+var _seen_any := false
 
 
 # ---------------------------------------------------------------- the sheet
-## The whole sheet as SVG (viewBox in decimetres over SHEET).
-func svg() -> String:
+## The whole sheet as SVG (viewBox in decimetres over SHEET). `apart`: the game's
+## sheet, its margin bare, with `prints`, `anims` and `spots` filled.
+func svg(apart := false) -> String:
 	_rng.seed = 1351
 	_out.clear()
-	_add('<rect x="0" y="0" width="%d" height="%d" fill="%s"/>' % [int(SHEET.size.x * 10), int(SHEET.size.y * 10), INK])
+	_apart = apart
+	prints.clear()
+	anims.clear()
+	spots.clear()
+	if apart:
+		_shadow()
+	else:
+		_add('<rect x="0" y="0" width="%d" height="%d" fill="%s"/>' % [int(SHEET.size.x * 10), int(SHEET.size.y * 10), INK])
 	_paper()
 	for f: Array in Land.FIELDS:
 		_field(f[0], f[1], f[2])
@@ -61,16 +99,95 @@ func svg() -> String:
 		_mountains(m[0], float(m[1]))
 	for t: Vector2 in Land.TUFTS:
 		_tuft(t)
-	_farmstead(Land.base("countryside"))
-	_harbour(Land.base("harbour"))
-	_church(Land.base("pits"))
-	_city(Land.base("town"))
-	_ruins(Land.base("abbey"))
-	_burrow(Land.base("nest"))
-	_ring(Land.base("starstone"))
+	for pair: Array in [["countryside", _farmstead], ["harbour", _harbour], ["pits", _church], ["town", _city],
+			["abbey", _ruins], ["nest", _burrow], ["starstone", _ring]]:
+		var id: String = pair[0]
+		var keep := _push(id if id in MARKS else "")
+		(pair[1] as Callable).call(Land.base(id))
+		_pop(keep, id, "", Land.base(id))
 	_rolls()
-	return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">%s</svg>' % [
+	var whole := '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">%s</svg>' % [
 		int(SHEET.size.x * 10), int(SHEET.size.y * 10), int(SHEET.size.x * 10), int(SHEET.size.y * 10), "".join(_out)]
+	if apart:
+		for name: String in PROPS:
+			var keep := _push(name)
+			call("_" + name, PROPS[name])
+			_pop(keep, name, "", PROPS[name])
+		_anim("smoke", 3, _smoke)
+		_anim("flag", 3, _flag)
+		_anim("crow", 2, _crow)
+		_anim("flame", 4, _flame)
+	_apart = false
+	return whole
+
+
+## Starts printing apart under `name` ("" prints on the sheet as before, or into
+## the print being made); returns what to give back to _pop().
+func _push(name: String) -> Array:
+	if not _apart or name == "":
+		return []
+	var keep := [_out, _seen, _seen_any, _owner]
+	_out = PackedStringArray()
+	_seen_any = false
+	if _owner == "":
+		_owner = name
+	return keep
+
+
+## Ends what _push() began: keeps the print as `name`, inside landmark `inside`,
+## turning on `pivot`.
+func _pop(keep: Array, name: String, inside: String, pivot: Vector2) -> void:
+	if keep.is_empty():
+		return
+	if _seen_any:
+		var r := _seen.grow(0.25)
+		prints[name] = {"rect": r, "svg": _wrap(_out, r), "in": inside, "pivot": pivot}
+	_out = keep[0]
+	_seen = keep[1]
+	_seen_any = keep[2]
+	_owner = keep[3]
+
+
+## An anim's `n` drawings, each drawn about the origin by `draw.call(k)`, all on one
+## rect.
+func _anim(name: String, n: int, draw: Callable) -> void:
+	var outs: Array = []
+	var r := Rect2()
+	for k in n:
+		var keep := _push(name)
+		draw.call(k)
+		outs.append(_out)
+		r = _seen if k == 0 else r.merge(_seen)
+		_out = keep[0]
+		_seen = keep[1]
+		_seen_any = keep[2]
+		_owner = keep[3]
+	r = r.grow(0.15)
+	var frames: Array = []
+	for o: PackedStringArray in outs:
+		frames.append(_wrap(o, r))
+	anims[name] = {"rect": r, "frames": frames}
+
+
+## `parts` as an SVG whose viewBox is `r` (metres), PRINT_PX pixels a metre.
+static func _wrap(parts: PackedStringArray, r: Rect2) -> String:
+	var a := _s(r.position)
+	return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="%.1f %.1f %.1f %.1f" width="%d" height="%d">%s</svg>' % [
+		a.x, a.y, r.size.x * 10.0, r.size.y * 10.0, maxi(4, int(r.size.x * PRINT_PX)), maxi(4, int(r.size.y * PRINT_PX)), "".join(parts)]
+
+
+## Where an anim stands, in the landmark being printed.
+func _spot(name: String, at: Vector2) -> void:
+	if _apart:
+		spots.append([name, _owner, at])
+
+
+## An SVG printed, mipmapped, as a texture.
+static func texture(svg_text: String) -> ImageTexture:
+	var img := Image.new()
+	img.load_svg_from_string(svg_text, 1.0)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## The sheet's tiles, [Rect2 world, ImageTexture], rasterized from svg()'s `whole`.
@@ -100,10 +217,18 @@ static func _s(p: Vector2) -> Vector2:
 	return (p - SHEET.position) * 10.0
 
 
+## Widens the print being made to take in `p` and `pad` round it.
+func _see(p: Vector2, pad: float) -> void:
+	var r := Rect2(p - Vector2(pad, pad), Vector2(pad, pad) * 2.0)
+	_seen = r if not _seen_any else _seen.merge(r)
+	_seen_any = true
+
+
 func _poly(pts: Array, fill: String, stroke := "", width := 0.0) -> void:
 	var d := PackedStringArray()
 	for k in pts.size():
 		var q := _s(pts[k])
+		_see(pts[k], width * 0.5)
 		d.append("%s%.1f %.1f" % ["M" if k == 0 else "L", q.x, q.y])
 	var extra := ' stroke="%s" stroke-width="%.1f" stroke-linejoin="round"' % [stroke, width * 10.0] if stroke != "" else ""
 	_add('<path d="%sZ" fill="%s"%s/>' % [" ".join(d), fill, extra])
@@ -113,6 +238,7 @@ func _line(pts: Array, stroke: String, width: float, cap := "round") -> void:
 	var d := PackedStringArray()
 	for k in pts.size():
 		var q := _s(pts[k])
+		_see(pts[k], width * 0.5)
 		d.append("%s%.1f %.1f" % ["M" if k == 0 else "L", q.x, q.y])
 	_add('<path d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="%s" stroke-linejoin="round"/>' % [" ".join(d), stroke, width * 10.0, cap])
 
@@ -134,6 +260,11 @@ func _smooth(pts: Array, step := 0.6, wobble := 0.0) -> Array:
 			out.append(q + Vector2(_rng.randf_range(-wobble, wobble), _rng.randf_range(-wobble, wobble)))
 	out.append(pts[-1])
 	return out
+
+
+## `pts` smoothed every `step` metres (as the sheet draws the river).
+func smooth(pts: Array, step := 0.6) -> Array:
+	return _smooth(pts, step, 0.0)
 
 
 func _j(v: float) -> float:
@@ -212,6 +343,256 @@ func _rolls() -> void:
 				var rr := 2.4 - float(i) * 0.048
 				spiral.append(c + Vector2(cos(a) * rr, sin(a) * rr * 0.7))
 			_line(spiral, INK, 0.28)
+
+
+# ---------------------------------------------------------------- the desk
+## The scroll's shadow on the desk, thrown south-east by the window's light. Its
+## own dice, so the sheet's are thrown as before.
+func _shadow() -> void:
+	var r := Land.PAPER
+	var off := Vector2(0.8, 1.1)
+	_poly(_box(r.position.x + off.x, r.position.y + 0.8 + off.y, r.end.x + off.x, r.end.y + off.y), INK)
+	for side: float in [-1.0, 1.0]:
+		var inner := r.position.x if side < 0 else r.end.x
+		var x0 := minf(inner, inner + side * 5.6)
+		_poly(_box(x0 + off.x, r.position.y - 2.4 + off.y, x0 + 5.6 + off.x, r.end.y + 2.0 + off.y), INK)
+
+
+## An ellipse about `c`, `rx` by `rz`, as points (from east, turning south).
+func _oval(c: Vector2, rx: float, rz: float, n := 20) -> Array:
+	var pts: Array = []
+	for i in n:
+		var a := TAU * i / n
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * rz))
+	return pts
+
+
+## A thing's shadow on the desk, an oval thrown south-east.
+func _cast(c: Vector2, rx: float, rz: float) -> void:
+	_poly(_rough(_oval(c + Vector2(rx * 0.35, rz * 0.3), rx, rz), 0.06), INK)
+
+
+## The inkwell, its quill standing in it: a squat black pot, the light cut down its
+## west belly and along its shoulder, its lip in paper; the quill leaning out of
+## it, its vane cut in barbs.
+func _inkwell(b: Vector2) -> void:
+	_cast(b + Vector2(1.2, -0.2), 4.0, 1.3)
+	var body := [Vector2(-2.3, 0.1), Vector2(-2.65, -0.6), Vector2(-2.8, -1.5), Vector2(-2.45, -2.35), Vector2(-1.45, -2.95),
+			Vector2(-1.1, -3.3), Vector2(-1.4, -3.55), Vector2(-1.3, -3.9), Vector2(1.25, -3.9), Vector2(1.45, -3.55),
+			Vector2(1.15, -3.28), Vector2(1.55, -2.98), Vector2(2.55, -2.4), Vector2(2.9, -1.45), Vector2(2.6, -0.55),
+			Vector2(2.3, 0.1), Vector2(0.0, 0.38)]
+	var pot: Array = []
+	for p: Vector2 in body:
+		pot.append(b + p)
+	_cut(pot, INK, 0.05)
+	# The light on it, from the north-west: down the belly, along the shoulder.
+	_sliver(b + Vector2(-2.45, -0.25), b + Vector2(-2.55, -2.0), 0.3)
+	_sliver(b + Vector2(-2.15, -2.3), b + Vector2(-0.85, -3.0), 0.24)
+	_sliver(b + Vector2(-1.9, -0.15), b + Vector2(-2.1, -1.3), 0.14)
+	_sliver(b + Vector2(-0.55, -2.86), b + Vector2(0.5, -3.06), 0.1)
+	_sliver(b + Vector2(-2.0, 0.08), b + Vector2(-0.5, 0.32), 0.14)
+	# A family round the belly, dying into the black toward the east.
+	for f: Array in [[-1.55, 0.2, 1.7, 0.16], [-1.05, 0.25, 1.3, 0.13], [-0.55, 0.3, 0.9, 0.1], [0.05, 0.32, 0.55, 0.08]]:
+		var x: float = f[0]
+		_sliver(b + Vector2(x, -2.6 + float(f[1])), b + Vector2(x - 0.12, -2.6 + float(f[1]) + float(f[2])), float(f[3]))
+	_sliver(b + Vector2(1.9, -2.2), b + Vector2(2.45, -1.2), 0.08)
+	# Its lip, and the ink in it.
+	_cut(_oval(b + Vector2(0.0, -3.86), 1.28, 0.4, 16), PAPER, 0.03)
+	_cut(_oval(b + Vector2(0.05, -3.84), 0.98, 0.26, 14), INK, 0.02)
+	# The quill: its shaft leaning east out of the ink, its vane along the top.
+	var foot := b + Vector2(0.15, -3.8)
+	var tip := b + Vector2(3.3, -10.8)
+	var dir := (tip - foot).normalized()
+	var nrm := dir.orthogonal()        # toward the west side of the shaft
+	_line([foot, foot.lerp(tip, 0.5) + nrm * 0.06, tip], INK, 0.18)
+	var left: Array = []
+	var right: Array = []
+	var shaft: Array = []
+	for i in 15:
+		var s := lerpf(0.3, 1.0, i / 14.0)
+		var at := foot.lerp(tip, s) + nrm * (sin(s * 3.0) * 0.12)
+		var swell := pow(maxf(sin((s - 0.3) / 0.72 * PI), 0.0), 0.7)
+		shaft.append(at)
+		left.append(at + nrm * (1.05 * swell + 0.05) + dir * 0.25 * swell)
+		right.append(at - nrm * (0.55 * swell + 0.04) + dir * 0.15 * swell)
+	right.reverse()
+	_cut(left + right, INK, 0.05)
+	# Its barbs, cut from the shaft up and out, in a family of uneven lengths.
+	var lens := [0.55, 0.8, 0.62, 0.9, 0.7, 0.5, 0.85, 0.6, 0.75]
+	for i in lens.size():
+		var s := 0.36 + i * 0.065
+		var at := foot.lerp(tip, s) + nrm * (sin(s * 3.0) * 0.12 + 0.12)
+		var swell := pow(maxf(sin((s - 0.3) / 0.72 * PI), 0.0), 0.7)
+		_sliver(at, at + nrm * swell * float(lens[i]) + dir * 0.55, 0.13)
+	for s: float in [0.5, 0.68, 0.84]:
+		var at := foot.lerp(tip, s) - nrm * 0.1
+		_sliver(at, at - nrm * 0.4 + dir * 0.4, 0.1)
+	_sliver(foot.lerp(tip, 0.04) + nrm * 0.03, foot.lerp(tip, 0.3) + nrm * 0.03, 0.1)
+
+
+## A candle in its dish: the dish black, its rim lit; the candle pale wax, its east
+## side in shade, wax run down its front; the wick, where the flame stands.
+func _candle(b: Vector2) -> void:
+	_cast(b + Vector2(1.0, -0.2), 3.6, 1.1)
+	# The dish and its ring handle.
+	_line(_oval(b + Vector2(3.4, -0.55), 0.95, 0.6, 14) + [b + Vector2(4.35, -0.55)], INK, 0.32)
+	_cut(_oval(b + Vector2(0.0, -0.4), 3.1, 1.0, 22), INK, 0.05)
+	_sliver(b + Vector2(-2.4, -0.7), b + Vector2(-0.9, -1.2), 0.18)
+	_sliver(b + Vector2(-2.3, 0.05), b + Vector2(-0.9, 0.42), 0.12)
+	_sliver(b + Vector2(1.0, -1.15), b + Vector2(2.2, -0.85), 0.08)
+	# The candle.
+	var x0 := b.x - 0.8
+	var x1 := b.x + 0.8
+	var top := b.y - 6.0
+	_poly(_rough([Vector2(x0, b.y - 0.55), Vector2(x0, top), Vector2(x1, top), Vector2(x1, b.y - 0.55)], 0.03), ROAD, INK, 0.2)
+	_cut([Vector2(b.x + 0.22, top + 0.1), Vector2(x1, top + 0.05), Vector2(x1, b.y - 0.6), Vector2(b.x + 0.32, b.y - 0.6)], INK, 0.03)
+	for f: Array in [[0.12, 0.4, 0.12], [0.42, 0.45, 0.1], [0.7, 0.5, 0.08]]:
+		var x := b.x + 0.22 + 0.58 * float(f[0])
+		_sliver(Vector2(x, top + 0.5 + float(f[1]) * 2.0), Vector2(x, b.y - 1.0 - float(f[1]) * 1.5), float(f[2]))
+	# Wax run down the front, and its top lit.
+	_poly(_rough([Vector2(x0 - 0.05, top + 0.1), Vector2(x0 - 0.12, top + 1.6), Vector2(x0 + 0.1, top + 1.9), Vector2(x0 + 0.25, top + 0.7),
+			Vector2(x0 + 0.45, top + 0.2)], 0.02), ROAD, INK, 0.12)
+	_cut(_oval(Vector2(b.x, top), 0.8, 0.26, 14), INK, 0.02)
+	_cut(_oval(Vector2(b.x - 0.08, top + 0.02), 0.55, 0.15, 12), ROAD, 0.01)
+	var wick := Vector2(b.x + 0.04, top - 0.5)
+	_line([Vector2(b.x, top), wick], INK, 0.14)
+	_spot("flame", wick)
+
+
+## Dividers lying open on the desk, one point on the scroll: two black legs, their
+## north edges lit, the hinge with its ring.
+func _dividers(b: Vector2) -> void:
+	var legs := [Vector2(0.84, -0.54), Vector2(0.997, -0.08)]
+	for d: Vector2 in legs:
+		var n := d.orthogonal()
+		var tip := b + d * 11.5
+		_cut([b + n * 0.42, b + d * 6.0 + n * 0.3, tip, b + d * 6.0 - n * 0.28, b - n * 0.4], INK, 0.03)
+		_sliver(b + d * 1.4 + n * 0.22, b + d * 9.0 + n * 0.08, 0.16)
+		_sliver(b + d * 2.6 + n * 0.12, b + d * 5.2 + n * 0.06, 0.08)
+	# The grip above the hinge, and the hinge.
+	_cut([b + Vector2(-0.35, -0.2), b + Vector2(-1.9, 0.9), b + Vector2(-2.2, 1.5), b + Vector2(-1.4, 1.3), b + Vector2(0.3, 0.35)], INK, 0.03)
+	_sliver(b + Vector2(-0.4, -0.05), b + Vector2(-1.8, 0.95), 0.12)
+	_cut(_oval(b, 0.95, 0.85, 16), INK, 0.03)
+	_line(_oval(b, 0.55, 0.48, 12).slice(6, 12) + _oval(b, 0.55, 0.48, 12).slice(0, 2), PAPER, 0.14)
+	_cut(_oval(b, 0.2, 0.18, 8), PAPER, 0.01)
+
+
+## A few coins: one on its own, two in a stack, each a black disc with the light
+## cut round its north-west rim and a cross struck in it.
+func _coins(b: Vector2) -> void:
+	_cast(b + Vector2(1.6, 0.4), 3.6, 1.4)
+	for c: Array in [[Vector2(2.7, 0.7), 1, 0.4], [Vector2(0.0, 0.0), 3, -0.3], [Vector2(-2.4, 1.2), 1, 0.9]]:
+		var at: Vector2 = b + (c[0] as Vector2)
+		var n: int = c[1]
+		var rx := 1.5
+		var rz := 1.12
+		# The stack's edge, milled.
+		if n > 1:
+			var h := 0.32 * (n - 1)
+			_cut(_oval(at, rx, rz, 20).slice(0, 11) + _oval(at + Vector2(0.0, -h), rx, rz, 20).slice(10, 20) + [at + Vector2(rx, -h)], INK, 0.03)
+			for i in 7:
+				var x := at.x - rx * 0.8 + i * rx * 0.27
+				_sliver(Vector2(x, at.y + rz * 0.75 - h * 0.1), Vector2(x + 0.02, at.y + rz * 0.5 - h * 0.9), 0.09)
+			at += Vector2(0.0, -h)
+		_cut(_oval(at, rx, rz, 20), INK, 0.03)
+		var rim := _oval(at, rx * 0.8, rz * 0.78, 20)
+		_line(rim.slice(9, 17), PAPER, 0.13)
+		_line(rim.slice(17, 20) + rim.slice(0, 2), PAPER, 0.1)
+		var turn := float(c[2])
+		var a := Vector2(cos(turn), sin(turn) * 0.75)
+		var p := a.orthogonal()
+		_sliver(at - a * 0.55, at + a * 0.55, 0.13)
+		_sliver(at - p * 0.45, at + p * 0.5, 0.11)
+
+
+# ---------------------------------------------------------------- what moves
+## Chimney smoke rising from the origin and bending east in the wind: one column of
+## overlapping puffs that swells as it climbs, its last puffs breaking off and
+## shrinking away; each drawing has them a third of a puff further up. The light
+## is cut along the column's west side in a few curls.
+func _smoke(k: int) -> void:
+	var n := 6
+	var col: Array = []
+	for i in n:
+		var s := (i + k / 3.0) / n
+		var c := Vector2(pow(s, 1.5) * 1.9 + sin(s * 5.0 + 0.6) * 0.12, -0.3 - s * 3.6)
+		var r := (0.24 + 0.36 * s) * clampf((1.0 - s) / 0.28, 0.0, 1.0)
+		col.append([c, r, s])
+	# The column's spine, so the puffs hang together.
+	var spine: Array = [Vector2(0.0, 0.05)]
+	for p: Array in col:
+		if float(p[2]) < 0.72:
+			spine.append(p[0])
+	_brush(spine, 0.42, INK, true)
+	for p: Array in col:
+		var c: Vector2 = p[0]
+		var r: float = p[1]
+		if r < 0.09:
+			continue
+		var pts: Array = []
+		for j in 11:
+			var a := TAU * j / 11.0
+			pts.append(c + Vector2(cos(a), sin(a) * 0.8) * r * _rng.randf_range(0.82, 1.1))
+		_poly(pts, INK)
+	for p: Array in col:
+		var c: Vector2 = p[0]
+		var r: float = p[1]
+		if r > 0.34:
+			_sliver(c + Vector2(-0.85, 0.1) * r, c + Vector2(-0.05, -0.72) * r, 0.12)
+
+
+## A pennant on its pole, standing at the origin, streaming east in the wind.
+func _flag(k: int) -> void:
+	_line([Vector2(0.0, 0.1), Vector2(0.0, -1.95)], INK, 0.13)
+	var up: Array = []
+	var down: Array = []
+	for i in 11:
+		var t := i / 10.0
+		var y := -1.62 + sin(t * 5.2 - k * 2.1) * 0.18 * t
+		var h := 0.28 * (1.0 - 0.5 * t)
+		up.append(Vector2(t * 2.0, y - h))
+		down.append(Vector2(t * 2.0, y + h))
+	var notch := Vector2(1.62, -1.62 + sin(5.2 * 0.81 - k * 2.1) * 0.15)
+	down.reverse()
+	_poly(up + [notch] + down, INK)
+	_sliver(Vector2(0.1, (up[0] as Vector2).y + 0.08), (up[5] as Vector2) + Vector2(0.0, 0.06), 0.09)
+
+
+## A crow seen as the map draws one: two wings in an M, up (0) or down (1).
+func _crow(k: int) -> void:
+	var s := 1.6
+	var lift := -0.42 if k == 0 else 0.16
+	var bend := -0.3 if k == 0 else -0.1
+	_brush([Vector2(0.06, 0.02) * s, Vector2(-0.3, bend) * s, Vector2(-0.74, lift) * s], 0.24 * s, INK, true)
+	_brush([Vector2(-0.04, 0.02) * s, Vector2(0.32, bend + 0.02) * s, Vector2(0.78, lift + 0.05) * s], 0.24 * s, INK, true)
+	_blob(Vector2(0.0, 0.02) * s, 0.16 * s)
+	_blob(Vector2(0.05, -0.14) * s, 0.08 * s)
+	_poly([Vector2(-0.1, 0.1) * s, Vector2(0.0, 0.34) * s, Vector2(0.12, 0.1) * s], INK)
+
+
+## A candle's flame standing on the origin: red tongues in a black rim, a bone heart.
+func _flame(k: int) -> void:
+	var h: float = [1.25, 1.45, 1.1, 1.35][k]
+	var lean: float = [0.05, -0.14, 0.16, -0.04][k]
+	var pts: Array = []
+	for i in 7:
+		var a := PI * i / 6.0
+		pts.append(Vector2(cos(a) * 0.27, -0.26 + sin(a) * 0.26))
+	pts.append(Vector2(-0.32, -0.55))
+	if k == 1 or k == 3:
+		pts.append(Vector2(-0.34, -0.8))
+		pts.append(Vector2(-0.52, -1.0 + lean))
+		pts.append(Vector2(-0.22, -0.85))
+	pts.append(Vector2(-0.16 + lean * 0.5, -h * 0.72))
+	pts.append(Vector2(lean, -h))
+	pts.append(Vector2(0.18 + lean * 0.6, -h * 0.68))
+	if k == 2:
+		pts.append(Vector2(0.3, -0.85))
+		pts.append(Vector2(0.48, -1.05))
+		pts.append(Vector2(0.36, -0.7))
+	pts.append(Vector2(0.32, -0.5))
+	_poly(_rough(pts, 0.02, 0.2), RED, INK, 0.12)
+	_poly([Vector2(-0.1, -0.14), Vector2(-0.12, -0.36), Vector2(lean * 0.3, -0.62), Vector2(0.11, -0.34), Vector2(0.09, -0.12)], PAPER)
 
 
 # ---------------------------------------------------------------- strokes
@@ -371,7 +752,12 @@ func _field(c: Vector2, size: Vector2, lean: float) -> void:
 
 func _river() -> void:
 	var pts := _smooth(Land.RIVER, 0.5, 0.0)
-	_line(pts, TEAL, 1.9)
+	# It runs off the paper at its torn head and foot, not onto the desk.
+	var on: Array = []
+	for p: Vector2 in pts:
+		if p.y > Land.PAPER.position.y + 0.9 and p.y < Land.PAPER.end.y - 0.9:
+			on.append(p)
+	_line(on if _apart else pts, TEAL, 1.9)
 	# Its glints: broken pale lines running with the water.
 	var k := 2
 	while k < pts.size() - 4:
@@ -380,7 +766,10 @@ func _river() -> void:
 		var off := Vector2(_j(0.35), 0.0)
 		for i in l:
 			seg.append((pts[mini(k + i, pts.size() - 1)] as Vector2) + off)
-		_line(seg, GLINT, 0.18)
+		# In the game they run on their own ribbon (the same dice thrown, so the rest
+		# of the sheet is drawn alike).
+		if not _apart:
+			_line(seg, GLINT, 0.18)
 		k += l + _rng.randi_range(2, 6)
 
 
@@ -572,6 +961,7 @@ func _house3(base: Vector2, w: float, h: float, roof: float, depth: float, side:
 	if o.get("chimney", false):
 		var ch := a2 + back * 0.68 + slope * 0.22
 		_cut(_box(ch.x - 0.24, ch.y - 0.95, ch.x + 0.24, ch.y + 0.3), INK, 0.02)
+		_spot("smoke", ch + Vector2(0.0, -0.95))
 	# The gable end, its eaves black and heavy.
 	var x0 := base.x - hw
 	var x1 := base.x + hw
@@ -639,6 +1029,12 @@ func _tower3(base: Vector2, w: float, h: float, side: float, head := "crenels", 
 				for x: float in [x0, x1]:
 					_poly([Vector2(x - 0.17, top + 0.1), Vector2(x, top - 1.0), Vector2(x + 0.17, top + 0.1)], INK)
 				_line([tip, tip + Vector2(0.0, -0.7)], INK, 0.12)
+
+
+## Where a flag stands on a _tower3(): its roof's tip, or the middle of its leads.
+static func _tower_top(base: Vector2, w: float, h: float, side: float, cap := 0.0) -> Vector2:
+	var back := Vector2(side * w * 0.42, -w * 0.3)
+	return Vector2(base.x + back.x * 0.5, base.y - h - cap + back.y * 0.5)
 
 
 ## A stretch of town wall from `p` to `q` on the ground, `h` high: its face black,
@@ -745,13 +1141,17 @@ func _harbour(b: Vector2) -> void:
 	for i in 7:
 		_line([b + Vector2(3.4 + i * 0.5, -0.1), b + Vector2(3.4 + i * 0.5, 0.7)], INK, 0.16)
 	_line([b + Vector2(3.2, -0.1), b + Vector2(6.6, -0.1)], INK, 0.2)
+	_spot("flag", _tower_top(b + Vector2(-3.4, -3.8), 1.8, 5.4, 1.0, 2.2))
+	# The boat, printed apart in the game: it rocks at the jetty.
 	var hull := b + Vector2(6.8, -0.7)
+	var keep := _push("boat")
 	_cut([hull + Vector2(-2.0, -1.0), hull + Vector2(-1.3, -0.5), hull + Vector2(1.2, -0.5), hull + Vector2(2.1, -1.1),
 			hull + Vector2(1.5, 0.25), hull + Vector2(-1.4, 0.3)], INK, 0.03)
 	_sliver(hull + Vector2(-1.2, -0.3), hull + Vector2(1.3, -0.32), 0.12)
 	_line([hull + Vector2(0.0, -0.5), hull + Vector2(0.0, -4.6)], INK, 0.18)
 	_poly(_rough([hull + Vector2(0.15, -4.4), hull + Vector2(1.7, -1.0), hull + Vector2(0.15, -0.95)], 0.03), ROAD, INK, 0.16)
 	_poly([hull + Vector2(0.0, -4.6), hull + Vector2(-0.9, -4.35), hull + Vector2(0.0, -4.15)], INK)
+	_pop(keep, "boat", "harbour", hull)
 
 
 ## The Plague Pits: the church with our cross bleeding on its front, its nave lit
@@ -797,6 +1197,8 @@ func _city(b: Vector2) -> void:
 	_tower3(k + Vector2(1.0, -2.4), 3.2, 6.4, -1.0, "crenels")
 	_tower3(b + Vector2(-8.6, -2.2), 1.6, 5.6, -1.0, "roof", 2.4)
 	_tower3(b + Vector2(6.8, -2.8), 1.8, 7.8, -1.0, "spire", 6.0)
+	_spot("flag", _tower_top(k + Vector2(1.0, -2.4), 3.2, 6.4, -1.0))
+	_spot("flag", _tower_top(b + Vector2(6.8, -2.8), 1.8, 7.8, -1.0, 6.0) + Vector2(0.0, -0.7))
 	# Roofs crowded behind the wall.
 	_house3(b + Vector2(-1.8, -3.0), 2.8, 2.2, 1.8, 2.4, -1.0)
 	_house3(b + Vector2(3.4, -2.6), 3.0, 2.4, 1.9, 3.0, 1.0, {"chimney": true})

@@ -7,13 +7,23 @@ extends Node3D
 ##   - The scroll (shire_scroll.gd, laid out by shire_land.gd) is one flat sheet
 ##     of cold paper on the ground, under the page pass: each Area a small black
 ##     vignette joined by white roads, the river, woods and fields; the camera
-##     close, panning over it.
+##     close, panning over it. It lies on a desk of dark planks with an inkwell,
+##     a candle, dividers and coins about it, in the light of a window to the
+##     north-west: panes of sun with the mullions' shadows across them, the room's
+##     shade round them and clouds drifting over (shire_print.gdshader; the page
+##     pass hatches the shade).
+##   - The map lives: the river's glints run, smoke rises from the chimneys, flags
+##     stream from the towers, the boat rocks at the jetty, crows wheel over the
+##     Plague Pits and the candle burns, all in drawings twelve a second (still
+##     under reduced motion).
+##   - A landmark grows a little while the Lead Rat stands on it (on its picture
+##     or before its door, Land.zone()), and its plate rises with the one verb.
 ##   - Each reached Area has its landmark on the scroll; an Area not reached
 ##     lies under ink (shire_page.gd) and cannot be walked into. The first
 ##     time the Shire is shown after a run reached a new Area, the camera turns to
 ##     it and the ink is cut away from it once (Run.shire_revealed). Any input
 ##     cuts the rest away at once.
-##   - Near a threshold its plate rises (shire_plate.gd). Hold Surge on it and the
+##   - On a threshold its plate rises (shire_plate.gd). Hold Surge on it and the
 ##     Colony swarms it and gnaws it through in GNAW_TIME seconds, bites and
 ##     splinters flying, the door breaking in stages; let go or walk off and the
 ##     damage heals back over HEAL_TIME. Through an Area's, a fresh run starts there
@@ -43,6 +53,31 @@ const Vfx := preload("res://scripts/vfx/vfx.gd")
 const _STREETS := preload("res://scripts/town/field_chunk.gd")
 const STORY_SCENE := "res://scenes/ui/story.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
+const PRINT := preload("res://shaders/ink/shire_print.gdshader")
+const GLINTS := preload("res://shaders/ink/shire_glints.gdshader")
+
+## The heights the prints lie at over the sheet (all under the black page's 0.06).
+const DESK_Y := -0.03
+const RIVER_Y := 0.005
+const MARK_Y := 0.012
+const ANIM_Y := 0.016
+const BITES_Y := 0.022
+const CROW_Y := 0.03
+## Drawings a second of everything that moves.
+const FPS := 12.0
+## A landmark's sizes, drawing by drawing, while it grows under the Lead Rat (it
+## overshoots a little and settles) and while it shrinks back.
+const GROW := [1.0, 1.05, 1.1, 1.145, 1.12]
+const SHRINK := [1.0, 1.03, 1.07, 1.12, 1.12]
+## The boat's rocking, a pose every quarter second (radians).
+const ROCK := [0.0, 0.045, 0.0, -0.045]
+## The anims' drawings a second, and the candle's flame in its uneven order.
+const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0}
+const FLAME_ORDER := [0, 1, 2, 1, 3, 0, 2, 3]
+## The crows over the Plague Pits: [middle offset from its base, radius x, radius z,
+## radians a second, start].
+const CROWS := [[Vector2(0.5, -9.5), 6.0, 2.6, 0.32, 0.0], [Vector2(0.5, -9.5), 4.6, 2.0, 0.32, 2.4],
+		[Vector2(-1.0, -8.0), 7.2, 3.0, -0.24, 4.1]]
 
 ## The swarm at the Lead Rat's heel (the plan's default 30).
 const START_RATS := 30
@@ -65,7 +100,9 @@ const TURN := 0.6
 const HOLD_AFTER := 0.3
 const FOURTH_INK := Color("6b6355")
 
-var places := {}              # id -> {"holder", "bites", "marker", "stage", "prints"}
+var places := {}              # id -> {"holder", "pivot", "pose", "bites", "marker", "stage", "prints"}
+## The open place the Lead Rat stands on ("" for none).
+var over := ""
 var page: Page
 var plate: Plate
 ## The place being gnawed, how far through (0..1), and whether it broke.
@@ -85,6 +122,13 @@ var _crown_layer: Control
 var _page_mat: ShaderMaterial
 var _figure: Node3D
 var _rng := RandomNumberGenerator.new()
+var _scroll: Scroll
+var _reduced := false
+var _clock := 0.0
+var _ticks := 0
+var _anims: Array = []        # {"mesh", "frames", "fps", "phase"}
+var _crows: Array = []        # {"node", "middle", "rx", "rz", "speed", "start"}
+var _boat: Node3D
 
 @onready var _rat: Node3D = $LeadRat
 @onready var _colony: Node3D = $Colony
@@ -110,6 +154,7 @@ func _ready() -> void:
 		await Run.ready
 	_apply_flags()
 	_rng.seed = 1351
+	_reduced = UiKit.reduce_motion()
 	_setup_light()
 	_body = StaticBody3D.new()
 	_body.name = "Bounds"
@@ -132,8 +177,8 @@ func _ready() -> void:
 	_rat.rotation.y = PI
 	_colony.lead = _rat
 	_colony.street_defaults()
-	# The view may go out to the rolls and the torn edge.
-	_camera.set("bounds", Land.PAPER.grow_individual(6.0, 3.0, 6.0, 3.0))
+	# The view may go out past the rolls and the torn edge onto the desk.
+	_camera.set("bounds", Land.PAPER.grow_individual(12.0, 10.0, 12.0, 10.0))
 	_camera.call("snap")
 	if DisplayServer.get_name() != "headless":
 		_figure = LeadFigure.attach(_rat, _Ink.new())
@@ -213,61 +258,189 @@ func _use_four_inks() -> void:
 
 
 # ---------------------------------------------------------------- the scroll
-## The printed sheet, in tiles laid flat and unshaded on the ground (none headless).
+## The desk, the printed sheet on it in tiles laid flat and unshaded, and the
+## river's glints (none headless: nothing is printed there).
 func _lay_land() -> void:
+	_scroll = Scroll.new()
 	if DisplayServer.get_name() == "headless":
 		return
-	for t: Array in Scroll.tiles(Scroll.new().svg()):
+	var whole := _scroll.svg(true)
+	var desk := MeshInstance3D.new()
+	desk.name = "Desk"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(320.0, 200.0)
+	desk.mesh = plane
+	desk.position = Vector3(0.0, DESK_Y, 0.0)
+	var desk_mat := _print_mat(null)
+	desk_mat.set_shader_parameter("desk", true)
+	desk.material_override = desk_mat
+	desk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(desk)
+	for t: Array in Scroll.tiles(whole):
 		var r: Rect2 = t[0]
-		var tile := MeshInstance3D.new()
+		var tile := _quad(self, r, t[1], 0.0)
 		tile.name = "Sheet"
-		var plane := PlaneMesh.new()
-		plane.size = r.size
-		tile.mesh = plane
-		tile.position = Vector3(r.get_center().x, 0.0, r.get_center().y)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_texture = t[1]
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		# Clamped, or the filter reaches round to the tile's far edge and a seam shows
-		# where two tiles meet.
-		mat.texture_repeat = false
-		tile.material_override = mat
-		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(tile)
+	_lay_river()
 
 
-## Each place: the marker its Surge goes for, the bites printed over its door
-## while it is gnawed, and the ground its picture covers made solid.
+## A print's material: the window's light on it, cut out where it is bare. The
+## texture is clamped, or the filter reaches round to its far edge and a seam shows
+## where two tiles meet.
+func _print_mat(tex: Texture2D) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = PRINT
+	if tex != null:
+		mat.set_shader_parameter("print_tex", tex)
+	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
+	return mat
+
+
+## A print laid flat over world `r` (metres) at height `y`, under `parent` (whose
+## own place is taken off).
+func _quad(parent: Node3D, r: Rect2, tex: Texture2D, y: float) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = r.size
+	m.mesh = plane
+	var at := Vector3(r.get_center().x, y, r.get_center().y)
+	m.position = at - (parent.global_position if parent.is_inside_tree() else parent.position)
+	m.material_override = _print_mat(tex)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+
+## The river's glints: a ribbon along it, broken at the bridges, its slivers
+## running downstream.
+func _lay_river() -> void:
+	var path: Array = _scroll.smooth(Land.RIVER, 0.5)
+	var mat := ShaderMaterial.new()
+	mat.shader = GLINTS
+	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := 0.75
+	var along := 0.0
+	var last_l := Vector3.ZERO
+	var last_r := Vector3.ZERO
+	var last_u := 0.0
+	var open := false
+	for i in path.size():
+		var p: Vector2 = path[i]
+		if i > 0:
+			along += p.distance_to(path[i - 1])
+		var a: Vector2 = path[maxi(i - 1, 0)]
+		var b: Vector2 = path[mini(i + 1, path.size() - 1)]
+		var n := (b - a).normalized().orthogonal() * half
+		var l := Vector3(p.x + n.x, RIVER_Y, p.y + n.y)
+		var r := Vector3(p.x - n.x, RIVER_Y, p.y - n.y)
+		var under := false
+		for br: Vector2 in Land.BRIDGES:
+			under = under or p.distance_to(br) < 2.4
+		if under or not Land.PAPER.grow(-1.2).has_point(p):
+			open = false
+			continue
+		if open:
+			for v: Array in [[last_l, Vector2(last_u, 0)], [l, Vector2(along, 0)], [last_r, Vector2(last_u, 1)],
+					[last_r, Vector2(last_u, 1)], [l, Vector2(along, 0)], [r, Vector2(along, 1)]]:
+				st.set_uv(v[1])
+				st.add_vertex(v[0])
+		last_l = l
+		last_r = r
+		last_u = along
+		open = true
+	var m := MeshInstance3D.new()
+	m.name = "Glints"
+	m.mesh = st.commit()
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+
+## Each place: its landmark printed apart on a pivot at its foot (it grows from
+## there), the bites printed over its door while it is gnawed, and the marker its
+## Surge goes for. Then the boat, the things on the desk, and what moves.
 func _lay_places() -> void:
 	var box := Scroll.GNAW_BOX
+	var shown := DisplayServer.get_name() != "headless"
 	for id: String in Land.places():
 		var holder := Node3D.new()
 		holder.name = "Place_" + id
 		add_child(holder)
+		var pivot := Node3D.new()
+		pivot.name = "Mark"
+		var base := Land.base(id)
+		pivot.position = Vector3(base.x, 0.0, base.y)
+		holder.add_child(pivot)
+		if _scroll.prints.has(id):
+			var pr: Dictionary = _scroll.prints[id]
+			_quad(pivot, pr["rect"], Scroll.texture(pr["svg"]), MARK_Y).name = "Picture"
 		var bites := MeshInstance3D.new()
 		bites.name = "Bites"
 		var plane := PlaneMesh.new()
 		plane.size = box.size
 		bites.mesh = plane
-		bites.position = Land.door(id) + Vector3(box.get_center().x, 0.03, box.get_center().y)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bites.material_override = mat
+		bites.position = Land.door(id) + Vector3(box.get_center().x, BITES_Y, box.get_center().y) - pivot.position
+		bites.material_override = _print_mat(null)
 		bites.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bites.visible = false
-		holder.add_child(bites)
+		pivot.add_child(bites)
 		var marker := Node3D.new()
 		marker.name = "GnawAt"
 		marker.position = Land.door(id) + Vector3(0.0, 0.0, 0.9)
 		holder.add_child(marker)
 		holder.visible = not Land.is_area(id) or Run.is_reached(id)
-		places[id] = {"holder": holder, "bites": bites, "marker": marker, "stage": 0, "prints": {}}
-	for id: String in Land.PLACES:
-		var f := Land.foot(id)
-		if f.has_area():
-			_box(Vector3(f.get_center().x, 0.0, f.get_center().y), Vector3(f.size.x, 2.0, f.size.y))
+		places[id] = {"holder": holder, "pivot": pivot, "pose": 0, "bites": bites, "marker": marker, "stage": 0, "prints": {}}
+	if not shown:
+		return
+	for what: String in _scroll.prints:
+		if places.has(what):
+			continue
+		var pr: Dictionary = _scroll.prints[what]
+		var inside: String = pr["in"]
+		var parent: Node3D = places[inside]["pivot"] if places.has(inside) else self
+		if what == "boat":
+			var pv: Vector2 = pr["pivot"]
+			_boat = Node3D.new()
+			_boat.name = "Boat"
+			parent.add_child(_boat)
+			_boat.global_position = Vector3(pv.x, 0.0, pv.y)
+			_quad(_boat, pr["rect"], Scroll.texture(pr["svg"]), ANIM_Y)
+		else:
+			_quad(parent, pr["rect"], Scroll.texture(pr["svg"]), MARK_Y).name = what.capitalize()
+	var frames := {}
+	for what: String in _scroll.anims:
+		var list: Array[Texture2D] = []
+		for svg_text: String in _scroll.anims[what]["frames"]:
+			list.append(Scroll.texture(svg_text))
+		frames[what] = list
+	for k in _scroll.spots.size():
+		var s: Array = _scroll.spots[k]
+		var inside: String = s[1]
+		var parent: Node3D = places[inside]["pivot"] if places.has(inside) else self
+		var at: Vector2 = s[2]
+		var holder := _add_anim(parent, s[0], frames[s[0]], k * 0.37, ANIM_Y)
+		holder.global_position = Vector3(at.x, 0.0, at.y)
+	if places.has("pits"):
+		var pits: Node3D = places["pits"]["holder"]
+		for k in CROWS.size():
+			var c: Array = CROWS[k]
+			var crow := _add_anim(pits, "crow", frames["crow"], k * 0.5, CROW_Y)
+			_crows.append({"node": crow, "middle": Land.base("pits") + (c[0] as Vector2), "rx": c[1], "rz": c[2], "speed": c[3], "start": c[4]})
+		_step_crows()
+
+
+## One of the drawings that play in turn, under `parent`, on a node of its own
+## (returned) that stands where the drawing's origin is.
+func _add_anim(parent: Node3D, kind: String, frames: Array[Texture2D], phase: float, y: float) -> Node3D:
+	var r: Rect2 = _scroll.anims[kind]["rect"]
+	var holder := Node3D.new()
+	holder.name = kind.capitalize()
+	parent.add_child(holder)
+	var m := _quad(holder, r, frames[0], y)
+	m.position = Vector3(r.get_center().x, y, r.get_center().y)
+	_anims.append({"mesh": m, "frames": frames, "fps": ANIM_FPS.get(kind, 6.0), "phase": phase, "flame": kind == "flame"})
+	return holder
 
 
 func _box(centre: Vector3, size: Vector3) -> void:
@@ -331,15 +504,20 @@ func _install_blockers() -> void:
 func _process(delta: float) -> void:
 	if _crown_layer != null:
 		_crown_layer.queue_redraw()
+	_clock += delta
+	while _clock >= 1.0 / FPS:
+		_clock -= 1.0 / FPS
+		_tick()
 	if revealing != "":
 		_step_reveal(delta)
 		return
 	if leaving:
 		return
-	var near := _nearest(Land.PLATE_NEAR)
+	over = _over()
 	if plate != null:
-		plate.want(near)
-	var at := _nearest(Land.BITE_NEAR)
+		plate.want(over)
+		plate.progress(gnawed if gnawing != "" and gnawing == over else 0.0)
+	var at := over
 	var surging := bool(_rat.get("surging"))
 	if at != "" and surging and broke == "":
 		if at != gnawing:
@@ -381,16 +559,57 @@ static func _is_press(event: InputEvent) -> bool:
 	return false
 
 
-## The open place nearest the Lead Rat within `reach` of its door, or "".
-func _nearest(reach: float) -> String:
+## A drawing's worth of time (twelve a second): the landmark under the Lead Rat
+## grows a size and the others shrink one, and what moves takes its next drawing.
+## Under reduced motion a landmark takes its size at once and nothing moves.
+func _tick() -> void:
+	_ticks += 1
+	for id: String in places:
+		var p: Dictionary = places[id]
+		var want := id == over and revealing == ""
+		var pose: int = p["pose"]
+		if _reduced:
+			pose = GROW.size() - 1 if want else 0
+		else:
+			pose = mini(pose + 1, GROW.size() - 1) if want else maxi(pose - 1, 0)
+		p["pose"] = pose
+		var s: float = GROW[pose] if want else SHRINK[pose]
+		(p["pivot"] as Node3D).scale = Vector3(s, 1.0, s)
+	if _reduced:
+		return
+	var t := _ticks / FPS
+	for a: Dictionary in _anims:
+		var frames: Array[Texture2D] = a["frames"]
+		var k := int(floor(t * float(a["fps"]) + float(a["phase"]) * frames.size()))
+		var f: int = FLAME_ORDER[k % FLAME_ORDER.size()] if a["flame"] else k % frames.size()
+		((a["mesh"] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("print_tex", frames[f])
+	_step_crows()
+	if _boat != null:
+		_boat.rotation.y = ROCK[int(t * 4.0) % ROCK.size()]
+
+
+## The crows where they are on their rounds, at this drawing's time.
+func _step_crows() -> void:
+	var t := _ticks / FPS
+	for c: Dictionary in _crows:
+		var a := float(c["start"]) + float(c["speed"]) * t
+		var m: Vector2 = c["middle"]
+		(c["node"] as Node3D).position = Vector3(m.x + cos(a) * float(c["rx"]), 0.0, m.y + sin(a) * float(c["rz"])) - (c["node"] as Node3D).get_parent().global_position
+
+
+## The open place whose landmark the Lead Rat stands on (Land.zone()), the nearest
+## door's if two, or "".
+func _over() -> String:
 	var best := ""
-	var best_d := reach
-	var p := Vector3(_rat.global_position.x, 0, _rat.global_position.z)
+	var best_d := INF
+	var p := Vector2(_rat.global_position.x, _rat.global_position.z)
 	for id: String in Land.open_places(Run):
 		if not places.has(id) or not (places[id]["holder"] as Node3D).visible:
 			continue
-		var d := p.distance_to(Land.door(id) + Vector3(0, 0, 0.6))
-		if d <= best_d:
+		if not Land.zone(id).has_point(p):
+			continue
+		var d := p.distance_to(Vector2(Land.door(id).x, Land.door(id).z))
+		if d < best_d:
 			best_d = d
 			best = id
 	return best
@@ -408,11 +627,8 @@ func _show_leaf(id: String, share: float) -> void:
 		return
 	var prints: Dictionary = p["prints"]
 	if not prints.has(stage):
-		var img := Image.new()
-		img.load_svg_from_string(Scroll.gnaw_svg(id, stage), 1.0)
-		img.generate_mipmaps()
-		prints[stage] = ImageTexture.create_from_image(img)
-	(bites.material_override as StandardMaterial3D).albedo_texture = prints[stage]
+		prints[stage] = Scroll.texture(Scroll.gnaw_svg(id, stage))
+	(bites.material_override as ShaderMaterial).set_shader_parameter("print_tex", prints[stage])
 
 
 ## Teeth on the door: a bite's red and its splinters thrown, at a spot on it.

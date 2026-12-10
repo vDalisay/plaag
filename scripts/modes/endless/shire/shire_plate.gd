@@ -1,31 +1,38 @@
 extends Control
-## The plate that rises when the Lead Rat comes near a threshold on the Shire
-## (docs/plan/shire.md, step 7): a bone window like the Perk cards' (the picker's
-## item leaf, picker_emblems.gd), the place's name cut under it and one line: an
-## Area's step on the road and the best time survived there; in the window the
-## stamps of its Exterminators' heads (woodcut.gd STAMPS), as they are on the boss
-## bar. The Nest shows the Bones held, the Starstone the Telling. Under the card,
-## in plain grey type, the one verb: hold Surge.
+## The plate that rises when the Lead Rat stands on a threshold's landmark on the
+## Shire (docs/plan/shire.md, step 7): a bone window like the Perk cards' (the
+## picker's item leaf, picker_emblems.gd), the place's name cut under it and one
+## line: an Area's step on the road and the best time survived there; in the
+## window the stamps of its Exterminators' heads (woodcut.gd STAMPS), as they are
+## on the boss bar. The Nest shows the Bones held, the Starstone the Telling.
 ##
-## It rises from under the screen's foot in a few drawings (twelve a second) and
-## sinks the same way; while the Colony gnaws it jolts with each bite. Reduced
-## motion puts it up and takes it down in one drawing, and it does not jolt.
+## Under the card, on a torn black band, the one verb with the key that does it:
+## "Hold [Click] to enter" (the Surge binding, as the device last used shows it).
+## While the Colony gnaws, our red runs along the band's foot as far as it is through.
+##
+## It rises from under the screen's foot, in the middle under the Lead Rat, in a
+## few drawings (twelve a second) and sinks the same way; while the Colony gnaws it
+## jolts with each bite. Reduced motion puts it up and takes it down in one
+## drawing, and it does not jolt.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 
-## The card's height against the screen's, its margin from the right and foot.
-const HEIGHT := 0.36
-const MARGIN := 0.035
+## The card's height against the screen's, and its margin from the foot.
+const HEIGHT := 0.32
+const MARGIN := 0.03
 const FPS := 12.0
 const RISE := 4               # drawings to rise or sink
-const HINT := "hold Surge to gnaw through"
+const VERB := ["Hold", "to enter"]
 const ROMAN := ["I", "II", "III", "IV", "V", "VI"]
 
 var shown := ""               # the place whose plate is up (or rising)
+## How far the Colony is through the shown place's door (0..1), drawn a drawing late.
+var gnawed := 0.0
 var _want := ""
+var _progress := 0.0
 var _up := 0.0                # 0 down .. RISE up, in drawings
 var _clock := 0.0
 var _jolt := 0
@@ -52,6 +59,11 @@ func want(id: String) -> void:
 	_want = id
 
 
+## How far through the door the Colony is (0..1).
+func progress(v: float) -> void:
+	_progress = clampf(v, 0.0, 1.0)
+
+
 ## A bite landed while gnawing: the card jolts.
 func bite() -> void:
 	if not _reduced:
@@ -72,6 +84,7 @@ func _process(delta: float) -> void:
 func _tick() -> void:
 	if _jolt > 0:
 		_jolt -= 1
+	gnawed = _progress
 	var full := 1.0 if _reduced else float(RISE)
 	if _want != shown:
 		if _up > 0.0:
@@ -96,8 +109,8 @@ func _card_size() -> Vector2:
 
 func _home() -> Vector2:
 	var cs := _card_size()
-	# Room under it for the verb.
-	return Vector2(size.x - cs.x - size.y * MARGIN, size.y - cs.y - size.y * MARGIN - _hint_px() * 2.2)
+	# In the middle, room under it for the band.
+	return Vector2((size.x - cs.x) * 0.5, size.y - cs.y - size.y * MARGIN - _band_h())
 
 
 ## How far under its home the card stands, for the drawing it is on.
@@ -108,8 +121,13 @@ func _drop() -> float:
 	return (1.0 - eased) * (_card_size().y + size.y * MARGIN * 2.0)
 
 
-func _hint_px() -> int:
-	return int(round(16.0 * size.y / 1080.0))
+func _verb_px() -> int:
+	return int(round(24.0 * size.y / 1080.0))
+
+
+## The band's height under the card.
+func _band_h() -> float:
+	return _verb_px() * 2.3
 
 
 # ---------------------------------------------------------------- the prints
@@ -176,8 +194,47 @@ func _draw_card() -> void:
 			var box: Vector2 = Woodcut.size(heads[k])
 			var mid := origin + Vector2((float(c) - (in_row - 1) * 0.5) * 46.0 * s, (float(r) - (rows - 1) * 0.5) * 42.0 * s)
 			Woodcut.draw(_card, heads[k], (mid - box * s * 0.5) * u, s * u)
-	# The verb, plain and grey, under the card.
+	_draw_band(cs)
+
+
+## The band under the card: torn black, "Hold [key] to enter" in bone with the key
+## in a bone cap, and our red along its foot as far as the Colony is through.
+func _draw_band(cs: Vector2) -> void:
 	var font := UiKit.body_font()
-	var fs := _hint_px()
-	var tw := font.get_string_size(HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	_card.draw_string(font, Vector2(cs.x * 0.5 - tw * 0.5, cs.y + fs * 1.5), HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MenuArt.GREY_COLOR)
+	var fs := _verb_px()
+	var key := UiKit.prompt("surge")
+	var gap := fs * 0.45
+	var pad := fs * 0.42
+	var w0 := font.get_string_size(VERB[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var wk := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + pad * 2.0
+	var w1 := font.get_string_size(VERB[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var line := w0 + gap + wk + gap + w1
+	var bw := maxf(cs.x * 0.92, line + fs * 2.4)
+	var bh := _band_h() * 0.82
+	var top := cs.y + _band_h() * 0.1
+	var left := (cs.x - bw) * 0.5
+	# Torn top and foot: the same tears every time for one width.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(bw)
+	var up := PackedVector2Array()
+	var down := PackedVector2Array()
+	var n := 14
+	for i in n + 1:
+		var x := left + bw * i / n
+		up.append(Vector2(x, top + rng.randf_range(0.0, fs * 0.16)))
+		down.append(Vector2(x, top + bh - rng.randf_range(0.0, fs * 0.16)))
+	down.reverse()
+	var band := up + down
+	_card.draw_colored_polygon(band, MenuArt.INK_COLOR)
+	# Our red along its foot as the door gives.
+	if gnawed > 0.0:
+		var rw := bw * gnawed
+		var rh := maxf(4.0, fs * 0.3)
+		_card.draw_rect(Rect2(left, top + bh - rh - fs * 0.12, rw, rh), MenuArt.RED_COLOR)
+	var x0 := cs.x * 0.5 - line * 0.5
+	var base := top + bh * 0.5 + fs * 0.36
+	_card.draw_string(font, Vector2(x0, base), VERB[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MenuArt.BONE_COLOR)
+	var cap := Rect2(x0 + w0 + gap, top + bh * 0.5 - fs * 0.72, wk, fs * 1.44)
+	_card.draw_rect(cap, MenuArt.BONE_COLOR)
+	_card.draw_string(font, Vector2(cap.position.x + pad, base), key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MenuArt.INK_COLOR)
+	_card.draw_string(font, Vector2(cap.end.x + gap, base), VERB[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MenuArt.BONE_COLOR)

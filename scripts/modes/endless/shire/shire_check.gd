@@ -13,7 +13,11 @@ extends Node
 ##                   quits with the number of failures.
 ##   --shire-film=<name>[,...]  stills to PLAAG_TEST_ROOT/shire/ (rendered only):
 ##                   scroll (the printed sheet alone, as PNG; headless too),
-##                   land (the whole scroll), start (where the Lead Rat
+##                   prints (what the game prints apart: landmarks, boat, the desk's
+##                   things, each drawing of what moves; PNG, headless too),
+##                   desk (the camera over each thing on the desk), alive (stills a
+##                   fifth of a second apart over the Town, Harbour and Pits),
+##                   land (the whole scroll on its desk), start (where the Lead Rat
 ##                   stands), reveal (the cut, frame by frame), plate (each place's
 ##                   plate up), bite (the gnaw, frame by frame), back (the land after
 ##                   a run).
@@ -144,10 +148,24 @@ func _check() -> void:
 	await _wait(0.6)
 	_expect(String(shire.get("gnawing")) == "", "Surge in the open should gnaw nothing")
 	Input.action_release("surge")
+	# Standing on a landmark's picture: it is the place stood on, and it grows; off
+	# it, it shrinks back.
+	var town_pivot: Node3D = places["town"]["pivot"]
+	_expect(String(shire.get("over")) == "" and is_equal_approx(town_pivot.scale.x, 1.0), "in the open no landmark should be stood on or grown")
+	var on := Land.foot("town").get_center()
+	(shire.get("_rat") as Node3D).global_position = Vector3(on.x, 0, on.y)
+	await _wait(0.6)
+	var at_on: Vector3 = (shire.get("_rat") as Node3D).global_position
+	_expect(Land.zone("town").has_point(Vector2(at_on.x, at_on.z)), "the Lead Rat should stand on the Town's picture, was at %s" % at_on)
+	_expect(String(shire.get("over")) == "town", "on the Town's picture the Town should be stood on, was '%s'" % shire.get("over"))
+	_expect(town_pivot.scale.x > 1.08, "the Town should grow under the Lead Rat, its size %.3f" % town_pivot.scale.x)
+	(shire.get("_rat") as Node3D).global_position = Vector3(Land.START.x, 0, Land.START.y)
+	await _wait(0.6)
+	_expect(is_equal_approx(town_pivot.scale.x, 1.0), "off it the Town should shrink back, its size %.3f" % town_pivot.scale.x)
 	# The bite: Surge held on the furthest Area's threshold.
 	await _stand_at(shire, far)
-	var plate_want := String(shire.call("_nearest", Land.PLATE_NEAR))
-	_expect(plate_want == far, "the plate near %s's door should be %s's, was '%s'" % [far, far, plate_want])
+	var stood := String(shire.get("over"))
+	_expect(stood == far, "before %s's door the Lead Rat should stand on %s, stood on '%s'" % [far, far, stood])
 	Input.action_press("surge")
 	var took := 0.0
 	while String(shire.get("broke")) == "" and took < 5.0:
@@ -206,8 +224,50 @@ func _film(names: PackedStringArray) -> void:
 					img.load_svg_from_string(whole, pair[1])
 					img.save_png(_out.path_join("%s.png" % pair[0]))
 				print("  still: scroll")
+			"prints":
+				# What the game prints apart, at 40 px a metre: print_<name>.png and
+				# anim_<name>_<k>.png; the game's sheet at 10 (sheet_apart.png).
+				var scroll: Object = preload("res://scripts/modes/endless/shire/shire_scroll.gd").new()
+				var sheet: String = scroll.call("svg", true)
+				var px: float = scroll.get_script().get_script_constant_map()["PRINT_PX"]
+				var img := Image.new()
+				img.load_svg_from_string(sheet, 1.0)
+				img.save_png(_out.path_join("sheet_apart.png"))
+				for what: String in scroll.get("prints"):
+					img.load_svg_from_string(scroll.get("prints")[what]["svg"], 40.0 / px)
+					img.save_png(_out.path_join("print_%s.png" % what))
+				for what: String in scroll.get("anims"):
+					var frames: Array = scroll.get("anims")[what]["frames"]
+					for k in frames.size():
+						img.load_svg_from_string(frames[k], 80.0 / px)
+						img.save_png(_out.path_join("anim_%s_%d.png" % [what, k]))
+				print("  still: prints")
+			"desk":
+				# The things on the desk, the camera held over each (the Lead Rat off every
+				# landmark, so no plate stands over them).
+				(shire.get("_rat") as Node3D).global_position = Vector3(Land.START.x, 0, Land.START.y)
+				for what: String in ["inkwell", "candle", "dividers", "coins"]:
+					var at: Vector2 = preload("res://scripts/modes/endless/shire/shire_scroll.gd").PROPS[what]
+					cam.set("hold_at", Vector3(at.x, 0, at.y - 1.5))
+					cam.set("hold", 1.0)
+					await _wait(1.2)
+					await _still("desk_" + what)
+				cam.set("hold", 0.0)
+				await _wait(0.6)
+			"alive":
+				# What moves, a still every fifth of a second over the Town and the Harbour.
+				for id: String in ["town", "harbour", "pits"]:
+					var b := Land.base(id)
+					cam.set("hold_at", Vector3(b.x, 0, b.y - 5.0))
+					cam.set("hold", 1.0)
+					await _wait(1.2)
+					for k in 5:
+						await _still("alive_%s_%d" % [id, k])
+						await _wait(0.2)
+				cam.set("hold", 0.0)
+				await _wait(0.6)
 			"land":
-				cam.set("least_view", 66.0)
+				cam.set("least_view", 84.0)
 				cam.set("hold_at", Vector3(0, 0, 0))
 				cam.set("hold", 1.0)
 				await _wait(3.5)

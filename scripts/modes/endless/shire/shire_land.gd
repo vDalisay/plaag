@@ -19,7 +19,8 @@ const LAND := Rect2(-55.0, -25.0, 110.0, 50.0)
 ## The places, by id (an Area's id, "nest", "starstone"):
 ## - `base`: the foot of the landmark's picture.
 ## - `door`: the foot of the thing bitten.
-## - `foot`: the ground the picture covers, which nobody walks on.
+## - `foot`: the ground the picture covers. The Lead Rat walks onto it: standing on
+##   it, or on the ground just before the door (zone()), it stands on the landmark.
 ## - `patch`: for an Area, the land that lies under ink until a run reaches it (an
 ##   empty Rect2 for the Town, which is always reached).
 ## The Abbey has a patch and its ruins, but no door until its streets exist.
@@ -38,10 +39,13 @@ const OTHERS: Array[String] = ["nest", "starstone"]
 const STAND := 2.8
 ## Where the Lead Rat stands when it has left from nowhere yet: on the Town's road.
 const START := Vector2(30.0, 15.0)
-## A landmark's plate rises this near its door (metres; the plan's default 6).
-const PLATE_NEAR := 6.0
-## The Lead Rat bites a door this near.
-const BITE_NEAR := 3.4
+## The ground before a door that counts as standing on its landmark (metres): to
+## either side of the door, and out in front of it. Standing on a landmark, its
+## plate is up and Surge gnaws its door (the plan's 6 m plate and bite reach gave
+## way to this on 2026-12-10, when the user asked for the rat to walk on the
+## landmarks).
+const ZONE_SIDE := 3.5
+const ZONE_FRONT := 4.0
 
 ## The roads, each a line through these points (they pass each door's landing).
 const ROADS := [
@@ -104,6 +108,17 @@ static func stand(id: String) -> Vector3:
 ## The ground a landmark's picture covers.
 static func foot(id: String) -> Rect2:
 	return (PLACES.get(id, {}) as Dictionary).get("foot", Rect2())
+
+
+## Where the Lead Rat stands on the landmark of `id`: its picture's foot and the
+## ground before its door (an empty Rect2 for a place without a door).
+static func zone(id: String) -> Rect2:
+	if not PLACES.has(id) or not (PLACES[id] as Dictionary).has("door"):
+		return Rect2()
+	var d := door(id)
+	var front := Rect2(d.x - ZONE_SIDE, d.z - 1.0, ZONE_SIDE * 2.0, ZONE_FRONT + 1.0)
+	var f := foot(id)
+	return f.merge(front) if f.has_area() else front
 
 
 ## The patch an Area's land lies on (an empty Rect2 for the Town).
