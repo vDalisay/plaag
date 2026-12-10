@@ -98,6 +98,14 @@ const GLOW_REACH := 7.5
 const GLOW_FLICKER := 0.07
 ## The flicker's poses a second.
 const FLICKER_FPS := 8.0
+## The fires' light (the user's ask of 2026-12-10): how far a great fire's reaches on
+## the black, where it is cut along the edges facing it (metres; a small one's by its
+## size), and on the paper, where it is hatched; the middle of its light from the
+## fire's foot, in its flames; and how much it swells and sinks as it flickers.
+const FIRE_REACH := 8.5
+const FIRE_HATCH := 4.5
+const FIRE_MIDDLE := Vector2(0.15, -1.8)
+const FIRE_FLICKER := 0.15
 ## The crows over the Plague Pits: [middle offset from its base, radius x, radius z,
 ## radians a second, start].
 const CROWS := [[Vector2(0.5, -9.5), 6.0, 2.6, 0.32, 0.0], [Vector2(0.5, -9.5), 4.6, 2.0, 0.32, 2.4],
@@ -114,8 +122,9 @@ const BURN_END := 1.34
 const BURN_BAND := 1.8
 const BURN_STRIKE := 2.2
 
-## The swarm at the Lead Rat's heel (the plan's default 30).
-const START_RATS := 30
+## The rats at the Lead Rat's heel, in a conga line (shire_colony.gd; the user's ask
+## of 2026-12-10: ten at the most, where the plan had a swarm of 30).
+const START_RATS := 10
 ## Owner decision: a threshold is gnawed through in 1.5 s of Surge.
 const GNAW_TIME := 1.5
 ## Let go, the damage heals back over this long.
@@ -177,6 +186,8 @@ var _crows: Array = []        # {"node", "middle", "rx", "rz", "speed", "start"}
 var _boat: Node3D
 var _glints: ShaderMaterial
 var _flicker := 0
+var _fires: Array = []        # {"node", "size"}: the fires burning in the ruins
+var _lit_mats: Array[ShaderMaterial] = []   # every print the fires may light
 
 @onready var _rat: Node3D = $LeadRat
 @onready var _colony: Node3D = $Colony
@@ -190,7 +201,7 @@ func _enter_tree() -> void:
 	var rats := START_RATS
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--rats="):
-			rats = maxi(0, int(arg.trim_prefix("--rats=")))
+			rats = clampi(int(arg.trim_prefix("--rats=")), 0, START_RATS)
 	$Colony.start_adults = rats
 
 
@@ -363,6 +374,7 @@ func _print_mat(tex: Texture2D) -> ShaderMaterial:
 		mat.set_shader_parameter("print_tex", tex)
 	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
 	mat.set_shader_parameter("candle_at", _candle_at())
+	_lit_mats.append(mat)
 	return mat
 
 
@@ -544,6 +556,10 @@ func _lay_places() -> void:
 		# A fire's smoke lies under its flames.
 		var holder := _add_anim(parent, s[0], frames[s[0]], k * 0.37, ANIM_Y - (0.001 if s[0] == "plume" else 0.0))
 		holder.global_position = Vector3(at.x, 0.0, at.y)
+		if s[0] == "blaze" or s[0] == "blaze_s":
+			_fires.append({"node": holder, "size": 1.0 if s[0] == "blaze" else 0.6})
+			# A fire's own drawing is not lit by the fires.
+			((holder.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("fire_lit", false)
 		if _burning.has(of):
 			var of_ruin := inside.ends_with("@ruin")
 			holder.visible = not of_ruin
@@ -756,6 +772,7 @@ func _tick() -> void:
 		p["pose"] = pose
 		var s: float = GROW[pose] if want else SHRINK[pose]
 		(p["pivot"] as Node3D).scale = Vector3(s, 1.0, s)
+	_fire_light()
 	if _reduced:
 		return
 	var t := _ticks / FPS
@@ -779,6 +796,36 @@ func _light() -> void:
 		return
 	var at := _rat.global_position
 	_page_mat.set_shader_parameter("glow_at", Vector4(at.x, at.z, GLOW_REACH * (1.0 + GLOW_FLICKER * _flick(0)), 1.0))
+
+
+## The fires' light in this pose (shire_print.gdshader `fires`, page.gdshader
+## `fires_at`): every fire that is drawn now, its light swelling and sinking with its
+## flicker (steady under reduced motion).
+func _fire_light() -> void:
+	if _fires.is_empty():
+		return
+	var on_black := PackedVector4Array()
+	var on_paper := PackedVector4Array()
+	for i in _fires.size():
+		var f: Dictionary = _fires[i]
+		var node: Node3D = f["node"]
+		if on_black.size() >= 12 or not node.is_visible_in_tree():
+			continue
+		var z: float = f["size"]
+		var p := node.global_position
+		var flick := _flick(i + 1)
+		var at := Vector2(p.x, p.z) + FIRE_MIDDLE * z
+		on_black.append(Vector4(at.x, at.y, FIRE_REACH * z * (1.0 + 0.5 * FIRE_FLICKER * flick), 0.85 + FIRE_FLICKER * flick))
+		on_paper.append(Vector4(at.x, at.y, FIRE_HATCH * z * (1.0 + FIRE_FLICKER * flick), 1.0))
+	var n := on_black.size()
+	on_black.resize(12)
+	on_paper.resize(12)
+	for m: ShaderMaterial in _lit_mats:
+		m.set_shader_parameter("fires", on_black)
+		m.set_shader_parameter("fires_n", n)
+	if _page_mat != null:
+		_page_mat.set_shader_parameter("fires_at", on_paper)
+		_page_mat.set_shader_parameter("fires_n", n)
 
 
 ## The flicker of light `i` in this pose, -1..1.

@@ -10,6 +10,14 @@
 // second). `burn_side` 1, a standing print, is gone behind the front; 2, a ruin's,
 // is there behind it; 3 draws the front itself over both: a black rim, red tongues
 // with a bone heart, black char behind. 0: no ravage.
+//
+// The fires burning in the ruins light what stands near them (the user's ask of
+// 2026-12-10). A print has no normals, so the print itself is read as one: where
+// its black meets paper or bare ground on the side facing a fire, that edge of the
+// mass catches the fire's light, and the light is cut into the black along it as a
+// knife lifts it off the block. The cut is our red, bone at the very edge when the
+// fire is near; it is as wide as the light is strong and changes with the fire's
+// flicker. The page pass hatches the same light on the paper round each fire.
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
@@ -27,11 +35,50 @@ uniform float burn = -1.0;
 uniform float burn_step = 0.0;
 // The fire's depth behind its front, metres.
 uniform float burn_band = 1.3;
+// The fires (shire.gd _fire_light()): the middle of each one's light (x, z), its
+// reach (metres) and its strength in this pose; the first fires_n of them. A fire's
+// own drawings are not lit (fire_lit false).
+uniform vec4 fires[12];
+uniform int fires_n = 0;
+uniform bool fire_lit = true;
 
 varying vec3 world;
+// The print's size in metres: its quad's corners are its only vertices.
+varying vec2 span;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	span = max(abs(VERTEX.xz) * 2.0 * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), vec2(0.01));
+}
+
+const vec3 LUM = vec3(0.299, 0.587, 0.114);
+
+// How the fires light the black at `uv` (world `p`): 0 not at all, 1 red, 2 bone.
+float fire_cut(vec2 uv, vec2 p) {
+	float best = 0.0;
+	for (int i = 0; i < min(fires_n, 12); i++) {
+		vec4 f = fires[i];
+		vec2 to = f.xy - p;
+		float d = length(to);
+		float k = f.w * (1.0 - smoothstep(f.z * 0.2, f.z, d));
+		if (k < 0.04 || d < 0.05) {
+			continue;
+		}
+		// A metre toward the fire, in the print's UV (u east, v south).
+		vec2 toward = (to / d) / span;
+		float w = mix(0.05, 0.3, k);
+		for (int s = 1; s <= 4; s++) {
+			vec4 q = textureLod(print_tex, uv + toward * (w * float(s) / 4.0), 0.0);
+			if (q.a < 0.5 || dot(q.rgb, LUM) > 0.45) {
+				best = max(best, (s == 1 && k > 0.5) ? 2.0 : 1.0);
+				break;
+			}
+		}
+		if (best > 1.5) {
+			break;
+		}
+	}
+	return best;
 }
 
 // The desk: dark planks running east-west, their grain in black, the north edge of
@@ -110,6 +157,15 @@ void fragment() {
 		float k = shire_light(world.xz, TIME, motion, fps);
 		ALBEDO = c.rgb * mix(k, 1.0, shire_is_key(c.rgb));
 		ALPHA = c.a;
+		if (fire_lit && !desk && fires_n > 0 && c.a > 0.5 && dot(c.rgb, LUM) < 0.12) {
+			float cut = fire_cut(UV, world.xz);
+			if (cut > 1.5) {
+				ALBEDO = vec3(0.86, 0.80, 0.62);
+			} else if (cut > 0.5) {
+				// Our red: the light never dims it.
+				ALBEDO = vec3(0.451, 0.009, 0.005);
+			}
+		}
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

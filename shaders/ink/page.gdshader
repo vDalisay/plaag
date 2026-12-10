@@ -82,6 +82,12 @@ uniform vec4 warm_at = vec4(0.0);
 // its falloff is hatched in our red on the paper, as a flame's light goes warm at its
 // edge; the hatch thins to nothing at its reach.
 uniform vec4 glow_at = vec4(0.0);
+// The fires burning in the Shire's ruins, the same way (the first fires_n): their
+// light hatched in our red on the paper and the pale walls round each, thickest by
+// the fire and thinning to nothing at its reach. On the black it is cut along the
+// edges that face the fire instead (shire_print.gdshader).
+uniform vec4 fires_at[12];
+uniform int fires_n = 0;
 uniform vec4 warm_cream : source_color = vec4(0.957, 0.890, 0.741, 1.0);
 uniform vec4 warm_fourth : source_color = vec4(0.471, 0.373, 0.275, 1.0);
 
@@ -320,6 +326,14 @@ void fragment() {
 		// The Lead Rat's light going warm at its edge: our red hatched on the paper,
 		// thickest partway out, none at the rat nor at its reach.
 		float fringe = 0.24 * sin(3.14159 * clamp((0.85 - glow) / 0.75, 0.0, 1.0)) * step(0.02, glow);
+		if (!is_sky) {
+			for (int i = 0; i < min(fires_n, 12); i++) {
+				vec4 f = fires_at[i];
+				float fd = length(world.xz - f.xy) + (ink_noise(world.xz * 0.9 + f.xy) - 0.5) * 1.2;
+				float fk = f.w * (1.0 - smoothstep(0.0, f.z, fd));
+				fringe = max(fringe, 0.3 * fk * fk);
+			}
+		}
 		is_red = max(is_red, step(hatch, fringe) * to_cream * step(ink, 0.3));
 		inked = mix(inked, pal_red.rgb, is_red);
 		// The key has next to no red in it, which nothing else in the street has. Read from the
