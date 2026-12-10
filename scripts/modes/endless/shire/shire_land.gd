@@ -68,8 +68,15 @@ const RIVER := [Vector2(3.0, -32.0), Vector2(5.0, -24.0), Vector2(0.0, -16.0), V
 		Vector2(-2.0, 10.0), Vector2(-4.0, 17.0), Vector2(-8.0, 24.0), Vector2(-5.0, 32.0)]
 const BRIDGES := [Vector2(-1.0, -7.6), Vector2(-4.0, 17.3)]
 ## Where the river bleeds below a ravaged Area on its banks (the user's ask of
-## 2026-12-10), down its course by z (metres): red from x to y, threads of it to z.
-const BLEEDS := {"harbour": Vector3(-18.5, -2.0, 10.5)}
+## 2026-12-10), down its course by z (metres): it comes in at x, runs whole to y,
+## and thins and breaks up to z, by the paper's foot (as in the user's concept, the
+## river runs red to the edge of the map).
+const BLEEDS := {"harbour": Vector3(-12.0, 8.0, 25.0)}
+## The blood's run off a ravaged Area into the river (x-z, from the ruin to the
+## river's west bank where it comes in).
+## It runs out from the hall's foot along the ground below the broken jetty and
+## comes in above the bridge, where the river runs red out from under the burning boat.
+const TRICKLES := {"harbour": [Vector2(-4.4, -10.3), Vector2(-3.3, -10.05), Vector2(-2.2, -10.0), Vector2(-1.3, -10.2)]}
 ## Ploughland [middle, size, lean], pine woods [middle, trees, spread], mountains
 ## [foot, size] and tufts of grass.
 const FIELDS := [[Vector2(-26.0, 2.0), Vector2(12.0, 6.0), 0.3], [Vector2(24.0, 3.0), Vector2(10.0, 5.0), -0.3],

@@ -160,13 +160,16 @@ func _check() -> void:
 		for id: String in to_burn:
 			_expect(id in Run.shire_ravaged, id + " should be saved as shown ravaged")
 	_expect(Run.pending_ravages().is_empty(), "no ravage should be left")
-	# Below a ravaged Area by the water the river bleeds: its blood's particles run
-	# (rendered only: headless, nothing is printed and there is no river).
+	# Below a ravaged Area by the water the river bleeds: a strand of it runs red, and
+	# the blood runs into it off the ruin (rendered only: headless, nothing is printed
+	# and there is no river).
 	var bled: Dictionary = shire.get("_bled")
 	for id: String in Land.BLEEDS if DisplayServer.get_name() != "headless" else []:
 		if Run.is_ravaged(id):
-			var parts: GPUParticles3D = bled.get(id)
-			_expect(parts != null and parts.emitting and parts.amount > 0, "the river should bleed below " + id)
+			var water: ShaderMaterial = shire.get("_water")
+			var on: Vector4 = water.get_shader_parameter("blood")
+			_expect(bled.has(id) and on.w > 0.5, "the river should bleed below " + id)
+			_expect(not Land.TRICKLES.has(id) or shire.get_node_or_null("Trickle_" + id) != null, "the blood should run off " + id + " into the river")
 		else:
 			_expect(not bled.has(id), "the river should not bleed below " + id + " while it stands")
 	# The reveal, once.
@@ -416,11 +419,11 @@ func _film(names: PackedStringArray) -> void:
 				Input.action_release("surge")
 				return
 			"blood":
-				# The river bleeding below the Harbour, close: where it pours in off the bank,
-				# and down to where it breaks into tongues.
+				# The river close below the Harbour: where the blood runs in off the ruin, below
+				# the bridge, and on down (on a save where it stands, the water alone).
 				var bled: Dictionary = shire.get("_bled")
 				print("  blood: ", bled)
-				for z: float in [-11.0, -3.0]:
+				for z: float in [-13.0, -2.0, 12.0]:
 					var near := Vector2.ZERO
 					for p: Vector2 in Land.RIVER:
 						if absf(p.y - z) < absf(near.y - z) or near == Vector2.ZERO:
@@ -431,7 +434,7 @@ func _film(names: PackedStringArray) -> void:
 					cam.call("snap")
 					await _wait(2.6)
 					for k in 4:
-						await _still("blood_%d_%d" % [int(-z), k])
+						await _still("blood_%d_%d" % [int(z), k])
 						await _wait(0.25)
 				cam.set("least_view", 28.0)
 				cam.set("hold", 0.0)

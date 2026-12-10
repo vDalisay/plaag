@@ -12,7 +12,7 @@ extends Node3D
 ##     north-west: panes of sun with the mullions' shadows across them, the room's
 ##     shade round them and clouds drifting over (shire_print.gdshader; the page
 ##     pass hatches the shade).
-##   - The map lives: the river's glints run, smoke rises from the chimneys, flags
+##   - The map lives: the river runs, smoke rises from the chimneys, flags
 ##     stream from the towers, the boat rocks at the jetty, crows wheel over the
 ##     Plague Pits and the candle burns, all in drawings twelve a second (still
 ##     under reduced motion).
@@ -65,9 +65,7 @@ const _STREETS := preload("res://scripts/town/field_chunk.gd")
 const STORY_SCENE := "res://scenes/ui/story.tscn"
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const PRINT := preload("res://shaders/ink/shire_print.gdshader")
-const GLINTS := preload("res://shaders/ink/shire_glints.gdshader")
-const BLOOD_RUN := preload("res://shaders/ink/shire_blood_run.gdshader")
-const BLOOD_DROP := preload("res://shaders/ink/shire_blood_drop.gdshader")
+const RIVER := preload("res://shaders/ink/shire_river.gdshader")
 
 ## The heights the prints lie at over the sheet (all under the black page's 0.06).
 const DESK_Y := -0.03
@@ -100,17 +98,13 @@ const GLOW_REACH := 7.5
 const GLOW_FLICKER := 0.07
 ## The flicker's poses a second.
 const FLICKER_FPS := 8.0
-## The blood in the river (the user's ask of 2026-12-10, later: it streams down the
-## river as an effect): how many tongues and clots the stream carries at once, the
-## stream's pace (the glints'), and how fast the stain in the water first runs down
-## from the ruin (metres a second).
-const BLOOD_DROPS := 110
+## The river is drawn whole on its ribbon, this many metres each side of its line
+## (shire_river.gdshader), its current running this many metres a second.
+const RIVER_HALF := 1.3
 const STREAM := 0.8
+## How fast the blood first runs down from the ruin, metres a second: off the ruin
+## down its trickle, then down the river.
 const BLOOD_FRONT := 3.0
-## When the river first bleeds, this many tongues gush out at once, this many times
-## the stream's pace.
-const BLOOD_GUSH := 40
-const GUSH_PACE := 2.4
 ## The fires' light (the user's ask of 2026-12-10): how far a great fire's reaches on
 ## the black, where it is cut along the edges facing it (metres; a small one's by its
 ## size), and on the paper, where it is hatched; the middle of its light from the
@@ -200,11 +194,10 @@ var _ticks := 0
 var _anims: Array = []        # {"mesh", "frames", "fps", "phase"}
 var _crows: Array = []        # {"node", "middle", "rx", "rz", "speed", "start"}
 var _boat: Node3D
-var _glints: ShaderMaterial
-var _bled := {}               # id: the blood's particles, for each Area the river bleeds below
-var _blood_front := 1.0e6     # metres below the head the stain has run to yet
-var _course: ImageTexture     # the river's course for the blood's particles
-var _course_len := 1.0
+var _water: ShaderMaterial    # the river's
+var _trickles: Array[ShaderMaterial] = []   # the blood's runs off the ruins into it
+var _bled := {}               # id: true for each Area the river bleeds below
+var _blood_front := 1.0e6     # metres below the head the blood has run to yet
 var _flicker := 0
 var _fires: Array = []        # {"node", "size"}: the fires burning in the ruins
 var _lit_mats: Array[ShaderMaterial] = []   # every print the fires may light
@@ -356,7 +349,7 @@ func _use_four_inks() -> void:
 
 # ---------------------------------------------------------------- the scroll
 ## The desk, the printed sheet on it in tiles laid flat and unshaded, and the
-## river's glints (none headless: nothing is printed there).
+## river (none headless: nothing is printed there).
 func _lay_land() -> void:
 	_scroll = Scroll.new()
 	for id: String in Areas.ids():
@@ -419,29 +412,43 @@ func _quad(parent: Node3D, r: Rect2, tex: Texture2D, y: float) -> MeshInstance3D
 	return m
 
 
-## The river's glints: a ribbon along it, broken at the bridges, its slivers
-## running downstream; a little wider than the river, so that where it bleeds below
-## a ravaged Area (Land.BLEEDS) the blood can lap over its banks.
+## The river, drawn whole on a ribbon laid along it (shire_river.gdshader): braided
+## strands of teal, its banks peeling, cuts running down with the current, a wake
+## below each bridge; left out where the bridges are drawn over it, and frayed where
+## it runs off the torn paper (the sheet prints none of it). Where it bleeds below a
+## ravaged Area (Land.BLEEDS) one of its strands runs red.
 func _lay_river() -> void:
+	_water = _river_mat()
+	var bridges := PackedVector2Array(Land.BRIDGES)
+	_water.set_shader_parameter("bridges", bridges)
+	_water.set_shader_parameter("bridges_n", bridges.size())
 	var path: Array = _scroll.smooth(Land.RIVER, 0.5)
-	var mat := ShaderMaterial.new()
-	mat.shader = GLINTS
-	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
-	mat.set_shader_parameter("candle_at", _candle_at())
-	mat.set_shader_parameter("wide", 1.4)
-	mat.set_shader_parameter("bridges", PackedVector2Array(Land.BRIDGES))
-	_glints = mat
+	add_child(_ribbon("River", path, RIVER_HALF, _water, true))
 	for id: String in Land.BLEEDS:
 		if Run.is_ravaged(id) and not id in ravages:
 			_bleed(id)
+
+
+func _river_mat() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = RIVER
+	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
+	mat.set_shader_parameter("speed", STREAM)
+	return mat
+
+
+## A ribbon `half` metres each side of `path`, UV.x metres along it and UV.y across
+## (0 on its east side, as the river runs south); `on_paper` leaves out what runs off
+## the torn paper (as the sheet drew the river), and tells the shader its `reach`.
+func _ribbon(node_name: String, path: Array, half: float, mat: ShaderMaterial, on_paper: bool) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := 0.75 * 1.4
 	var along := 0.0
 	var last_l := Vector3.ZERO
 	var last_r := Vector3.ZERO
 	var last_u := 0.0
 	var open := false
+	var reach := Vector2(INF, -INF)
 	for i in path.size():
 		var p: Vector2 = path[i]
 		if i > 0:
@@ -451,12 +458,10 @@ func _lay_river() -> void:
 		var n := (b - a).normalized().orthogonal() * half
 		var l := Vector3(p.x + n.x, RIVER_Y, p.y + n.y)
 		var r := Vector3(p.x - n.x, RIVER_Y, p.y - n.y)
-		var under := false
-		for br: Vector2 in Land.BRIDGES:
-			under = under or p.distance_to(br) < 2.4
-		if under or not Land.PAPER.grow(-1.2).has_point(p):
+		if on_paper and (p.y < Land.PAPER.position.y + 0.9 or p.y > Land.PAPER.end.y - 0.9):
 			open = false
 			continue
+		reach = Vector2(minf(reach.x, along), maxf(reach.y, along))
 		if open:
 			for v: Array in [[last_l, Vector2(last_u, 0)], [l, Vector2(along, 0)], [last_r, Vector2(last_u, 1)],
 					[last_r, Vector2(last_u, 1)], [l, Vector2(along, 0)], [r, Vector2(along, 1)]]:
@@ -466,116 +471,54 @@ func _lay_river() -> void:
 		last_r = r
 		last_u = along
 		open = true
+	if on_paper:
+		mat.set_shader_parameter("reach", reach)
 	var m := MeshInstance3D.new()
-	m.name = "Glints"
+	m.name = node_name
 	m.mesh = st.commit()
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
+	return m
 
 
-## The river bleeds below `id` (Land.BLEEDS). The stain in the water is the glints'
-## ribbon's; the tongues and clots the stream carries are particles (a particles
-## shader, shire_blood_run.gdshader, moving them down the river's course, each cut as
-## a tongue of blood by shire_blood_drop.gdshader). `fresh`: it begins now (the fire
-## has reached the water), so the blood runs down from the ruin; otherwise it bled
-## before and the river is red down to its end already.
+## The river bleeds below `id` (Land.BLEEDS): its west strand runs red from where
+## the blood comes in, and the blood runs into it off the ruin down its trickle
+## (Land.TRICKLES). `fresh`: it begins now (the fire has reached the water), so the
+## blood runs down from the ruin; otherwise it bled before and runs red to its end.
 func _bleed(id: String, fresh := false) -> void:
-	if _glints == null or _bled.has(id):
+	if _water == null or _bled.has(id):
 		return
-	_lay_course()
 	var span: Vector3 = Land.BLEEDS[id]
 	var head := _along_at(span.x)
 	var breaks := _along_at(span.y)
 	var ends := _along_at(span.z)
 	var running := fresh and not _reduced
-	_glints.set_shader_parameter("blood", Vector4(head, breaks, ends, 1.0))
-	_blood_front = 0.0 if running else 1.0e6
-	_glints.set_shader_parameter("blood_run", _blood_front)
-	var box := AABB(Vector3(Land.RIVER[0].x, 0.0, span.x), Vector3.ZERO)
-	for p: Vector2 in _scroll.smooth(Land.RIVER, 0.5):
-		if p.y >= span.x - 1.0 and p.y <= span.z + 1.0:
-			box = box.expand(Vector3(p.x, 0.0, p.y))
-	box = box.grow(3.0)
-	var stream := _blood_parts(id, Vector3(head, breaks, ends), box, BLOOD_DROPS, STREAM)
-	stream.preprocess = 0.0 if running else stream.lifetime
-	add_child(stream)
-	_bled[id] = stream
-	if running:
-		# The first of it gushes out of the ruin at once and races down ahead of the
-		# stream; then it bleeds on steadily.
-		var gush := _blood_parts(id, Vector3(head, breaks, ends), box, BLOOD_GUSH, STREAM * GUSH_PACE)
-		gush.name += "_gush"
-		gush.one_shot = true
-		gush.explosiveness = 0.8
-		gush.finished.connect(gush.queue_free)
-		add_child(gush)
-	if _reduced:
-		# Held still once the stream has filled the river.
-		var run := stream.process_material as ShaderMaterial
-		get_tree().create_timer(0.25).timeout.connect(func() -> void: run.set_shader_parameter("motion", 0.0))
-
-
-## The blood's particles for `id`: `along` is where it comes in, breaks and ends
-## (metres along the river), `pace` the stream's for them.
-func _blood_parts(id: String, along: Vector3, box: AABB, amount: int, pace: float) -> GPUParticles3D:
-	var run := ShaderMaterial.new()
-	run.shader = BLOOD_RUN
-	run.set_shader_parameter("river", _course)
-	run.set_shader_parameter("river_len", _course_len)
-	run.set_shader_parameter("head", along.x)
-	run.set_shader_parameter("breaks", along.y)
-	run.set_shader_parameter("ends", along.z)
-	run.set_shader_parameter("speed", pace)
-	run.set_shader_parameter("half_w", 0.75)
-	run.set_shader_parameter("y", RIVER_Y + 0.002)
-	run.set_shader_parameter("bridges", PackedVector2Array(Land.BRIDGES))
-	var drop := PlaneMesh.new()
-	drop.size = Vector2.ONE
-	var cut := ShaderMaterial.new()
-	cut.shader = BLOOD_DROP
-	drop.material = cut
-	var parts := GPUParticles3D.new()
-	parts.name = "Blood_" + id
-	parts.amount = amount
-	# The slowest tongue's way from the head to the end.
-	parts.lifetime = (along.z - along.x) / (pace * 0.5) + 2.0
-	parts.fixed_fps = int(FPS)
-	parts.interpolate = false
-	parts.local_coords = false
-	parts.process_material = run
-	parts.draw_pass_1 = drop
-	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parts.visibility_aabb = box
-	return parts
-
-
-## The river's course for the blood's particles: a texel every so far along it, as
-## the glints' ribbon measures it (x, z, its direction's x, z).
-func _lay_course() -> void:
-	if _course != null:
-		return
-	var path: Array = _scroll.smooth(Land.RIVER, 0.5)
-	var along := PackedFloat32Array([0.0])
+	var path: Array = _scroll.smooth(Land.TRICKLES.get(id, []), 0.25) if Land.TRICKLES.has(id) else []
+	var run_len := 0.0
 	for i in range(1, path.size()):
-		along.append(along[i - 1] + (path[i] as Vector2).distance_to(path[i - 1]))
-	_course_len = along[along.size() - 1]
-	var n := 512
-	var img := Image.create(n, 1, false, Image.FORMAT_RGBAF)
-	var j := 0
-	for k in n:
-		var a := _course_len * k / (n - 1)
-		while j < path.size() - 2 and along[j + 1] < a:
-			j += 1
-		var p0: Vector2 = path[j]
-		var p1: Vector2 = path[j + 1]
-		var at := p0.lerp(p1, clampf((a - along[j]) / maxf(along[j + 1] - along[j], 0.0001), 0.0, 1.0))
-		var dir := (p1 - p0).normalized()
-		img.set_pixel(k, 0, Color(at.x, at.y, dir.x, dir.y))
-	_course = ImageTexture.create_from_image(img)
+		run_len += (path[i] as Vector2).distance_to(path[i - 1])
+	_water.set_shader_parameter("blood", Vector4(head, breaks, ends, 1.0))
+	if path.size() >= 2:
+		var mat := _river_mat()
+		mat.set_shader_parameter("trickle", true)
+		mat.set_shader_parameter("trickle_len", run_len)
+		mat.set_shader_parameter("half_m", 0.3)
+		mat.set_shader_parameter("blood", Vector4(head, breaks, ends, 1.0))
+		add_child(_ribbon("Trickle_" + id, path, 0.3, mat, false))
+		_trickles.append(mat)
+	# The front starts at the trickle's head, off the ruin, and runs down into the river.
+	_blood_front = -run_len if running else 1.0e6
+	_set_blood_front()
+	_bled[id] = true
 
 
-## Metres along the river (the glints' ribbon's measure) where it first comes down to `z`.
+func _set_blood_front() -> void:
+	_water.set_shader_parameter("blood_run", _blood_front)
+	for m: ShaderMaterial in _trickles:
+		m.set_shader_parameter("blood_run", _blood_front)
+
+
+## Metres along the river (its ribbon's measure) where it first comes down to `z`.
 func _along_at(z: float) -> float:
 	var path: Array = _scroll.smooth(Land.RIVER, 0.5)
 	var along := 0.0
@@ -590,6 +533,9 @@ func _along_at(z: float) -> float:
 
 ## How far the water that bleeds below `id` lies from its landmark (metres).
 func _water_from(id: String) -> float:
+	# The blood starts off the ruin down its trickle once the fire is at its head.
+	if Land.TRICKLES.has(id):
+		return (Land.TRICKLES[id][0] as Vector2).distance_to(Land.base(id))
 	var span: Vector3 = Land.BLEEDS[id]
 	var most := INF
 	for p: Vector2 in _scroll.smooth(Land.RIVER, 0.5):
@@ -900,9 +846,9 @@ func _tick() -> void:
 		var s: float = GROW[pose] if want else SHRINK[pose]
 		(p["pivot"] as Node3D).scale = Vector3(s, 1.0, s)
 	_fire_light()
-	if _blood_front < 1.0e5 and _glints != null:
+	if _blood_front < 1.0e5 and _water != null:
 		_blood_front += BLOOD_FRONT / FPS
-		_glints.set_shader_parameter("blood_run", _blood_front)
+		_set_blood_front()
 	if _reduced:
 		return
 	var t := _ticks / FPS

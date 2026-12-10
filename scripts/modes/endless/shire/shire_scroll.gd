@@ -20,8 +20,8 @@ extends RefCounted
 ## the jetty, and the things on the desk; and, drawn about their own origin, the
 ## drawings that play in turn (`anims`): chimney smoke, flags, crows, a candle's
 ## flame, the fires in the ruins. The things on the desk are drawn as the camera sees
-## them over the desk, their heights shortened and their shadows thrown on it. The river's glints run on a ribbon in the game instead
-## (shaders/ink/shire_glints.gdshader).
+## them over the desk, their heights shortened and their shadows thrown on it. The river is drawn
+## whole on a ribbon in the game instead (shaders/ink/shire_river.gdshader).
 ##
 ## The Areas a run has passed lie ravaged (`ravaged`; Run.is_ravaged(), the user's
 ## ask of 2026-12-10, their reference docs/reference/woodcut/shire_ravaged_by_the_user.png):
@@ -30,8 +30,7 @@ extends RefCounted
 ## paper wears with every one (burns bitten into its edges, an ink spill, a cup's
 ## ring); fires burn on in the ruins, their smoke billowing over them (the "blaze",
 ## "blaze_s" and "plume" anims, after the user's concept of 2026-12-10), and below the Harbour the river
-## runs red (Land.BLEEDS; in the game, a stain on the glints' ribbon and tongues of
-## blood carried down it as particles). A ruin and its waste
+## runs red (Land.BLEEDS; in the game, one of the river's own strands). A ruin and its waste
 ## are drawn from the dice the standing ones would have
 ## thrown, and the dice are put back after, so the rest of the sheet is the same
 ## drawing whatever has burnt. An Area whose ravage is to play (`ravaging`) is
@@ -1500,7 +1499,10 @@ func _river() -> void:
 	for p: Vector2 in pts:
 		if p.y > Land.PAPER.position.y + 0.9 and p.y < Land.PAPER.end.y - 0.9:
 			on.append(p)
-	_line(on if _apart else pts, TEAL, 1.9)
+	# In the game the river is drawn whole on its ribbon instead (shire_river.gdshader),
+	# over the same stretch.
+	if not _apart:
+		_line(pts, TEAL, 1.9)
 	# Its glints: broken pale lines running with the water.
 	var k := 2
 	while k < pts.size() - 4:
@@ -1509,8 +1511,8 @@ func _river() -> void:
 		var off := Vector2(_j(0.35), 0.0)
 		for i in l:
 			seg.append((pts[mini(k + i, pts.size() - 1)] as Vector2) + off)
-		# In the game they run on their own ribbon (the same dice thrown, so the rest
-		# of the sheet is drawn alike).
+		# In the game the river's own cuts run instead (the same dice thrown, so the
+		# rest of the sheet is drawn alike).
 		if not _apart:
 			_line(seg, GLINT, 0.18)
 		k += l + _rng.randi_range(2, 6)
@@ -1519,8 +1521,8 @@ func _river() -> void:
 ## Below a ravaged Area by the water the river runs red (Land.BLEEDS), on the whole
 ## sheet alone and on its own dice: red from where it seeps up against the stream to
 ## where it breaks, then red threads drawn out down the stream, fewer as they go,
-## clots black in the red. In the game it runs instead: a stain on the glints' ribbon
-## (shire_glints.gdshader) and tongues the stream carries (shire_blood_run.gdshader).
+## clots black in the red. In the game it runs instead, as one of the river's own
+## strands (shire_river.gdshader).
 func _bleed() -> void:
 	if _apart:
 		return
