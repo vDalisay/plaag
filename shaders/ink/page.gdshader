@@ -73,6 +73,12 @@ uniform float pal_light = 0.70;
 uniform float pal_seam = 0.20;
 uniform float pal_red_cut = 0.30;
 uniform float pal_edge = 0.22;
+// A warm light in the world (the Shire's candle): its foot (x, z), its reach (metres)
+// and strength (0: none). Within it the paper and the fourth ink print warm, the
+// change hatched in like the tiers, and lantern's night does not fall there.
+uniform vec4 warm_at = vec4(0.0);
+uniform vec4 warm_cream : source_color = vec4(0.957, 0.890, 0.741, 1.0);
+uniform vec4 warm_fourth : source_color = vec4(0.471, 0.373, 0.275, 1.0);
 
 group_uniforms Frenzy;
 // Camera travel along its right/up axes in view heights, summed frame by frame by
@@ -248,8 +254,15 @@ void fragment() {
 		float hatch = fract((hp.x + hp.y) / 5.0);
 		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
-		vec3 inked = mix(pal_black.rgb, pal_fourth.rgb, to_fourth);
-		inked = mix(inked, pal_cream.rgb, to_cream);
+		float warm_lit = 0.0;
+		float warm_on = 0.0;
+		if (warm_at.w > 0.001 && !is_sky) {
+			float wd = length(world.xz - warm_at.xy) + (ink_noise(world.xz * 0.27) - 0.5) * 3.0 + (ink_noise(world.xz * 1.1) - 0.5) * 0.8;
+			warm_lit = warm_at.w * (1.0 - smoothstep(warm_at.z * 0.55, warm_at.z, wd));
+			warm_on = step(hatch, (warm_lit - 0.5) / 0.3 + 0.5);
+		}
+		vec3 inked = mix(pal_black.rgb, mix(pal_fourth.rgb, warm_fourth.rgb, warm_on), to_fourth);
+		inked = mix(inked, mix(pal_cream.rgb, warm_cream.rgb, warm_on), to_cream);
 		// Gorging: the night closes on the meal from the page's edge, in the page's own
 		// hatching that thickens to solid black. Its edge is torn and is cut again a few
 		// times a second; the lantern's pool draws in with it. Nothing near the middle.
@@ -284,7 +297,7 @@ void fragment() {
 			vec3 dark = look_tiers(tone * 0.55, hatch, pal_black.rgb,
 					ink_srgb_to_linear(vec3(0.153, 0.133, 0.118)), pal_fourth.rgb, 0.10, 0.42, 0.10);
 			dark = mix(dark, pal_fourth.rgb, step(0.4, ink));
-			inked = mix(dark, inked, is_sky ? 1.0 : lit);
+			inked = mix(dark, inked, is_sky ? 1.0 : max(lit, warm_lit));
 		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);

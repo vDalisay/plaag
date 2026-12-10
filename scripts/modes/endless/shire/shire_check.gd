@@ -323,8 +323,9 @@ func _film(names: PackedStringArray) -> void:
 				# The things on the desk, the camera held over each (the Lead Rat off every
 				# landmark, so no plate stands over them).
 				(shire.get("_rat") as Node3D).global_position = Vector3(Land.START.x, 0, Land.START.y)
-				for what: String in ["inkwell", "candle", "dividers", "coins"]:
-					var at: Vector2 = preload("res://scripts/modes/endless/shire/shire_scroll.gd").PROPS[what]
+				var props: Dictionary = preload("res://scripts/modes/endless/shire/shire_scroll.gd").PROPS
+				for what: String in props:
+					var at: Vector2 = props[what]
 					cam.set("hold_at", Vector3(at.x, 0, at.y - 1.5))
 					cam.set("hold", 1.0)
 					await _wait(1.2)

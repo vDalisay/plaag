@@ -1,7 +1,9 @@
 // The light on the Shire's desk (scripts/modes/endless/shire/shire.gd): day comes in
 // through a window to the north-west and falls slanting across the desk and the
 // scroll in panes, the mullions' shadows between them; round the panes the room
-// is in shade; clouds drift over the sun. Ground metres: x east, z south.
+// is in shade; clouds drift over the sun. Ground metres: x east, z south. A candle
+// burns on the desk in the room's dark north-east corner and lights what is round
+// it, flickering (the user's ask of 2026-12-10).
 //
 // It returns how bright a print is to be laid (1 in the sun). A darker print is
 // cut by the page pass in its own hatching (the tone gate's seams), so the shade
@@ -26,6 +28,28 @@ const float SHIRE_TRANSOM = -4.5;
 const float SHIRE_ROOM = 0.42;
 const float SHIRE_BAR = 0.6;
 const float SHIRE_CLOUD = 0.64;
+
+// The candle on the desk (shire_scroll.gd PROPS "candle"): the foot of its flame (x,
+// z) and the flame's height over the desk (y); no candle while y is 0. Set on every
+// print by shire.gd.
+uniform vec3 candle_at = vec3(0.0);
+// How bright the candle lays the desk straight under its flame, against the sun.
+const float SHIRE_CANDLE = 2.4;
+
+// The candle's light at `p`: falling off as a flame's does over a table (with the cube
+// of how far it slants), its edge torn, flickering and swaying in uneven poses eight a
+// second (steady when `motion` is 0).
+float shire_candle(vec2 p, float time, float motion) {
+	if (candle_at.y <= 0.0) {
+		return 0.0;
+	}
+	float pose = floor(time * 8.0);
+	float flick = mix(1.0, 0.84 + 0.24 * ink_hash21(vec2(pose, 5.1)), motion);
+	vec2 sway = (vec2(ink_hash21(vec2(pose, 1.3)), ink_hash21(vec2(pose, 2.7))) - 0.5) * 0.8 * motion;
+	float r = length(p - candle_at.xz - sway) + (ink_noise(p * 0.21) - 0.5) * 2.4 + (ink_noise(p * 0.9) - 0.5) * 0.6;
+	float h = candle_at.y;
+	return SHIRE_CANDLE * flick * pow(h * h / (max(r, 0.0) * max(r, 0.0) + h * h), 1.5);
+}
 
 // 1 inside the window's light, 0 out of it; the edge ragged (a knife's, not a ruler's).
 float shire_panes(vec2 p) {
@@ -61,7 +85,7 @@ float shire_light(vec2 p, float time, float motion, float fps) {
 	float k = mix(SHIRE_ROOM, 1.0, pane);
 	k *= mix(1.0, SHIRE_BAR, shire_bars(p) * pane);
 	k *= mix(1.0, SHIRE_CLOUD, shire_cloud(p, t) * pane);
-	return k;
+	return k + shire_candle(p, time, motion);
 }
 
 // Our red and the enemy's teal are keys: the light never dims them.

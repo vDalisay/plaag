@@ -19,7 +19,8 @@ extends RefCounted
 ## threshold's landmark, which grows while the Lead Rat stands on it, the boat at
 ## the jetty, and the things on the desk; and, drawn about their own origin, the
 ## drawings that play in turn (`anims`): chimney smoke, flags, crows, a candle's
-## flame. The river's glints run on a ribbon in the game instead
+## flame, the fires in the ruins. The things on the desk are drawn as the camera sees
+## them over the desk, their heights shortened and their shadows thrown on it. The river's glints run on a ribbon in the game instead
 ## (shaders/ink/shire_glints.gdshader).
 ##
 ## The Areas a run has passed lie ravaged (`ravaged`; Run.is_ravaged(), the user's
@@ -27,7 +28,9 @@ extends RefCounted
 ## each landmark is drawn in ruins, its land laid waste (Land.waste(): dead trees and
 ## snags for the firs, cracked fields, burnt stubble, the ground scorched), and the
 ## paper wears with every one (burns bitten into its edges, an ink spill, a cup's
-## ring). A ruin and its waste are drawn from the dice the standing ones would have
+## ring); fires burn on in the ruins (the "blaze" anim), and below the Harbour the river
+## runs red (Land.BLEEDS; in the game, on the glints' ribbon). A ruin and its waste
+## are drawn from the dice the standing ones would have
 ## thrown, and the dice are put back after, so the rest of the sheet is the same
 ## drawing whatever has burnt. An Area whose ravage is to play (`ravaging`) is
 ## printed apart both ways, "<id>" and "<id>@ruin", "<id>@land" and "<id>@waste",
@@ -53,15 +56,25 @@ const GLINT := "#7cc4b6"
 const PRINT_PX := 66.0
 ## The landmarks printed apart in the game, by the place they are the threshold of.
 const MARKS := ["countryside", "harbour", "pits", "town", "nest", "starstone"]
-## The things on the desk, by name: where each lies (metres on the ground).
-const PROPS := {"inkwell": Vector2(30.0, -28.4), "candle": Vector2(-40.0, -28.6), "dividers": Vector2(-24.0, 31.2), "coins": Vector2(40.0, 30.6)}
+## The things on the desk, by name: where each stands (metres on the ground). They are
+## drawn as the camera sees them from over the desk (_stand()), not as the map's
+## pictograms are; the candle burns in the room's dark north-east corner, where its
+## light shows (shire_light.gdshaderinc).
+const PROPS := {"books": Vector2(-50.0, -32.0), "letters": Vector2(-27.0, -31.6), "inkwell": Vector2(30.0, -29.4),
+		"candle": Vector2(47.0, -30.6), "skull": Vector2(57.6, -32.4), "lens": Vector2(-38.0, 31.8),
+		"dividers": Vector2(-24.0, 31.2), "trap": Vector2(10.0, 32.4), "coins": Vector2(40.0, 30.6), "crust": Vector2(55.0, 32.2)}
+## The candle's flame, metres over the desk: where its light comes from.
+const CANDLE_H := 7.4
+## The window's light: a thing's shadow lies this far south-east on the desk for each
+## metre of its height.
+const SUN := Vector2(0.5, 0.58)
 
 ## Printed apart by svg(true): name -> {"rect": Rect2 (metres), "svg": String,
 ## "in": the landmark it belongs to or "", "pivot": Vector2 (metres)}. The
 ## landmarks by their place's id, then "boat" and the PROPS.
 var prints := {}
 ## Drawn about their own origin by svg(true): name -> {"rect": Rect2, "frames":
-## [String]}: "smoke", "flag", "crow", "flame".
+## [String]}: "smoke", "flag", "crow", "flame", "blaze".
 var anims := {}
 ## Where the anims stand: [name, the landmark they belong to or "", Vector2]. One
 ## standing on a ruin printed apart belongs to "<id>@ruin".
@@ -81,6 +94,9 @@ var _seen_any := false
 var _quiet := 0
 ## The waste printed apart, gathered over the sheet: name -> [PackedStringArray, Rect2].
 var _regions := {}
+## How the camera sees the thing on the desk being drawn (_stand()).
+var _up := Vector2(0.0, -0.47)
+var _sq := 1.0
 
 
 # ---------------------------------------------------------------- the sheet
@@ -103,6 +119,7 @@ func svg(apart := false) -> String:
 	for f: Array in Land.FIELDS:
 		_land(f[0], _field.bind(f[0], f[1], f[2]), _waste_field.bind(f[0], f[1], f[2]))
 	_river()
+	_bleed()
 	# Every road's black edge first, then every road's white, so where they meet
 	# they run into each other.
 	var paths: Array = []
@@ -139,6 +156,7 @@ func svg(apart := false) -> String:
 		_anim("flag", 3, _flag)
 		_anim("crow", 2, _crow)
 		_anim("flame", 4, _flame)
+		_anim("blaze", 6, _blaze)
 		for name: String in _regions:
 			var r: Rect2 = (_regions[name][1] as Rect2).grow(0.25)
 			prints[name] = {"rect": r, "svg": _wrap(_regions[name][0], r), "in": "", "pivot": r.get_center()}
@@ -488,96 +506,233 @@ func _cast(c: Vector2, rx: float, rz: float) -> void:
 	_poly(_rough(_oval(c + Vector2(rx * 0.35, rz * 0.3), rx, rz), 0.06), INK)
 
 
-## The inkwell, its quill standing in it: a squat black pot, the light cut down its
-## west belly and along its shoulder, its lip in paper; the quill leaning out of
-## it, its vane cut in barbs.
+## How the camera sees a thing standing on the desk at `at`, set for the drawing
+## that follows: `_up`, where a metre of its height lies on the desk, and `_sq`, how
+## round a level circle is drawn (1 round; under 1, flattened north to south). The
+## camera looks down 65 degrees on the middle of its view. The head of the desk is
+## mostly seen near the top of the view, from lower (about 56 degrees), and its foot
+## near the bottom, from higher (about 72). At the desk's far ends, where the camera
+## never stands over them, a height leans a little out from the middle.
+func _stand(at: Vector2) -> void:
+	var tilt := deg_to_rad(lerpf(56.0, 72.0, clampf((at.y + 31.0) / 62.0, 0.0, 1.0)))
+	var s := sin(deg_to_rad(65.0))
+	_up = Vector2((at.x - clampf(at.x, -36.0, 36.0)) / 74.0, -cos(tilt) / s)
+	_sq = minf(sin(tilt) / s, 1.0)
+
+
+## `p` on the desk raised `h` metres, where the camera sees it.
+func _hi(p: Vector2, h: float) -> Vector2:
+	return p + _up * h
+
+
+## A level ellipse about `c`, `rx` by `rz` turned `a`, raised `h`: points from its
+## east turning south, `from` to `to` of a turn (0 east, 0.25 south, 0.5 west, 0.75
+## north). A whole turn gives `n` points, a part of one `n` + 1.
+func _ell(c: Vector2, rx: float, rz: float, a: float, h: float, n := 24, from := 0.0, to := 1.0) -> Array:
+	var pts: Array = []
+	var o := _hi(c, h)
+	var whole := to - from >= 1.0
+	for i in (n if whole else n + 1):
+		var t := TAU * lerpf(from, to, float(i) / n)
+		var p := Vector2(cos(t) * rx, sin(t) * rz).rotated(a)
+		pts.append(o + Vector2(p.x, p.y * _sq))
+	return pts
+
+
+## A level circle about `c`, `r` across, raised `h` (as _ell()).
+func _level(c: Vector2, r: float, h: float, n := 24, from := 0.0, to := 1.0) -> Array:
+	return _ell(c, r, r, 0.0, h, n, from, to)
+
+
+## The point `turn` round a level circle about `c`, `r` across, raised `h`.
+func _round_at(c: Vector2, r: float, turn: float, h: float) -> Vector2:
+	return _hi(c, h) + Vector2(cos(turn * TAU) * r, sin(turn * TAU) * r * _sq)
+
+
+## An upright drum about `c`, `r` across, from `h0` to `h1`: its outline, the near
+## half of its foot and the far half of its head.
+func _drum(c: Vector2, r: float, h0: float, h1: float, n := 24) -> Array:
+	return _level(c, r, h0, n >> 1, 0.0, 0.5) + _level(c, r, h1, n >> 1, 0.5, 1.0)
+
+
+## The corners of a block on the desk about `c`, `size` (east-west by north-south)
+## turned `a`: north-west, north-east, south-east, south-west before it is turned.
+func _corners(c: Vector2, size: Vector2, a: float) -> Array:
+	var out: Array = []
+	for k: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		out.append(c + (k * size).rotated(a))
+	return out
+
+
+## A block standing on the corners `foot` from `h0` to `h1`: [its sides that face the
+## camera, each [quad, the heading it faces], its head].
+func _block(foot: Array, h0: float, h1: float) -> Array:
+	var mid := Vector2.ZERO
+	for p: Vector2 in foot:
+		mid += p / foot.size()
+	var sides: Array = []
+	for i in foot.size():
+		var p: Vector2 = foot[i]
+		var q: Vector2 = foot[(i + 1) % foot.size()]
+		var out := (q - p).orthogonal().normalized()
+		if out.dot((p + q) * 0.5 - mid) < 0.0:
+			out = -out
+		if out.y > 0.05:
+			sides.append([[_hi(p, h0), _hi(q, h0), _hi(q, h1), _hi(p, h1)], out])
+	var head: Array = []
+	for p: Vector2 in foot:
+		head.append(_hi(p, h1))
+	return [sides, head]
+
+
+## The outline round `pts`: their convex hull.
+func _hull(pts: Array) -> Array:
+	var s := pts.duplicate()
+	s.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	var lower: Array = []
+	for p: Vector2 in s:
+		while lower.size() >= 2 and ((lower[-1] as Vector2) - (lower[-2] as Vector2)).cross(p - (lower[-2] as Vector2)) <= 0.0:
+			lower.pop_back()
+		lower.append(p)
+	var upper: Array = []
+	for i in range(s.size() - 1, -1, -1):
+		var p: Vector2 = s[i]
+		while upper.size() >= 2 and ((upper[-1] as Vector2) - (upper[-2] as Vector2)).cross(p - (upper[-2] as Vector2)) <= 0.0:
+			upper.pop_back()
+		upper.append(p)
+	lower.pop_back()
+	upper.pop_back()
+	return lower + upper
+
+
+## A thing's shadow on the desk: its footprint `foot` and the same carried `dir` (the
+## shadow of its head, `h` up), as one black shape.
+func _shade(foot: Array, dir: Vector2) -> void:
+	var pts: Array = foot.duplicate()
+	for p: Vector2 in foot:
+		pts.append(p + dir)
+	_cut(_hull(pts), INK, 0.06)
+
+
+## Where the shadow of a head `h` up of a thing at `at` falls from it, in the candle's
+## light (away from the flame, longer the nearer the head is to the flame's height).
+func _from_candle(at: Vector2, h: float) -> Vector2:
+	var c: Vector2 = PROPS["candle"]
+	return (at - c).normalized() * minf(at.distance_to(c) * h / maxf(CANDLE_H - h, 0.6), 7.0)
+
+
+## The inkwell, squat and round: a black pot, its shoulder caught by the window's
+## light in a family of cuts that follow it round, its belly lit down its west flank,
+## its lip lit, the ink black in its mouth with a glint on it; the quill laid down by
+## it on the desk, its nib still wet, its vane cut in barbs.
 func _inkwell(b: Vector2) -> void:
-	_cast(b + Vector2(1.2, -0.2), 4.0, 1.3)
-	var body := [Vector2(-2.3, 0.1), Vector2(-2.65, -0.6), Vector2(-2.8, -1.5), Vector2(-2.45, -2.35), Vector2(-1.45, -2.95),
-			Vector2(-1.1, -3.3), Vector2(-1.4, -3.55), Vector2(-1.3, -3.9), Vector2(1.25, -3.9), Vector2(1.45, -3.55),
-			Vector2(1.15, -3.28), Vector2(1.55, -2.98), Vector2(2.55, -2.4), Vector2(2.9, -1.45), Vector2(2.6, -0.55),
-			Vector2(2.3, 0.1), Vector2(0.0, 0.38)]
-	var pot: Array = []
-	for p: Vector2 in body:
-		pot.append(b + p)
-	_cut(pot, INK, 0.05)
-	# The light on it, from the north-west: down the belly, along the shoulder.
-	_sliver(b + Vector2(-2.45, -0.25), b + Vector2(-2.55, -2.0), 0.3)
-	_sliver(b + Vector2(-2.15, -2.3), b + Vector2(-0.85, -3.0), 0.24)
-	_sliver(b + Vector2(-1.9, -0.15), b + Vector2(-2.1, -1.3), 0.14)
-	_sliver(b + Vector2(-0.55, -2.86), b + Vector2(0.5, -3.06), 0.1)
-	_sliver(b + Vector2(-2.0, 0.08), b + Vector2(-0.5, 0.32), 0.14)
-	# A family round the belly, dying into the black toward the east.
-	for f: Array in [[-1.55, 0.2, 1.7, 0.16], [-1.05, 0.25, 1.3, 0.13], [-0.55, 0.3, 0.9, 0.1], [0.05, 0.32, 0.55, 0.08]]:
-		var x: float = f[0]
-		_sliver(b + Vector2(x, -2.6 + float(f[1])), b + Vector2(x - 0.12, -2.6 + float(f[1]) + float(f[2])), float(f[3]))
-	_sliver(b + Vector2(1.9, -2.2), b + Vector2(2.45, -1.2), 0.08)
-	# Its lip, and the ink in it.
-	_cut(_oval(b + Vector2(0.0, -3.86), 1.28, 0.4, 16), PAPER, 0.03)
-	_cut(_oval(b + Vector2(0.05, -3.84), 0.98, 0.26, 14), INK, 0.02)
-	# The quill: its shaft leaning east out of the ink, its vane along the top.
-	var foot := b + Vector2(0.15, -3.8)
-	var tip := b + Vector2(3.3, -10.8)
-	var dir := (tip - foot).normalized()
-	var nrm := dir.orthogonal()        # toward the west side of the shaft
-	_line([foot, foot.lerp(tip, 0.5) + nrm * 0.06, tip], INK, 0.18)
+	_stand(b)
+	_shade(_level(b, 2.6, 0.0, 20), SUN * 2.7)
+	var nib := b + Vector2(-2.7, 1.9)
+	var tip := b + Vector2(-12.6, -1.4)
+	_shade(_rough([nib, tip + Vector2(-0.3, -0.6), tip + Vector2(0.4, 0.9)], 0.05), SUN * 0.35)
+	var all: Array = []
+	for r: Array in [[2.6, 0.0], [2.8, 0.5], [2.66, 1.0], [2.15, 1.5], [1.4, 1.85], [1.08, 2.0], [1.08, 2.3], [1.36, 2.4], [1.36, 2.64]]:
+		all.append_array(_level(b, float(r[0]), float(r[1]), 28))
+	_cut(_hull(all), INK, 0.03)
+	# The shoulder, lit from the north-west: arcs round it, longest at the turn,
+	# thinning toward the shaded east.
+	for f: Array in [[2.46, 1.08, 0.34, 0.92, 0.3], [2.2, 1.34, 0.37, 0.86, 0.24], [1.9, 1.58, 0.41, 0.8, 0.18], [1.6, 1.78, 0.46, 0.74, 0.12]]:
+		_brush(_level(b, float(f[0]), float(f[1]), 12, float(f[2]), float(f[3])), float(f[4]), PAPER)
+	# The belly's west flank, a second cut beside it, and the desk's light thrown back
+	# along its shaded foot.
+	_sliver(_round_at(b, 2.7, 0.47, 0.15), _round_at(b, 2.78, 0.5, 0.9), 0.34)
+	_sliver(_round_at(b, 2.6, 0.41, 0.2), _round_at(b, 2.7, 0.44, 0.8), 0.16)
+	_line(_level(b, 2.66, 0.22, 8, 0.03, 0.24), PAPER, 0.08)
+	# Its lip, and the ink in its mouth with the window in it.
+	_line(_level(b, 1.22, 2.64, 14, 0.42, 1.02), PAPER, 0.22)
+	_line(_level(b, 1.24, 2.64, 6, 0.1, 0.3), PAPER, 0.08)
+	_cut(_level(b, 0.96, 2.6, 16), INK, 0.02)
+	_sliver(_round_at(b, 0.62, 0.6, 2.6), _round_at(b, 0.5, 0.78, 2.6), 0.16)
+	# The quill laid on the desk: its shaft from the wet nib, its vane swelling along
+	# it and curling up a little toward its tip.
+	_brush([nib + Vector2(0.35, -0.1), nib], 0.3, INK, true)
+	var dir := (tip - nib).normalized()
+	var nrm := dir.orthogonal()
+	if nrm.y > 0.0:
+		nrm = -nrm
+	_line([nib, nib.lerp(tip, 0.5) + nrm * 0.08, tip], INK, 0.18)
 	var left: Array = []
 	var right: Array = []
-	var shaft: Array = []
 	for i in 15:
-		var s := lerpf(0.3, 1.0, i / 14.0)
-		var at := foot.lerp(tip, s) + nrm * (sin(s * 3.0) * 0.12)
-		var swell := pow(maxf(sin((s - 0.3) / 0.72 * PI), 0.0), 0.7)
-		shaft.append(at)
-		left.append(at + nrm * (1.05 * swell + 0.05) + dir * 0.25 * swell)
-		right.append(at - nrm * (0.55 * swell + 0.04) + dir * 0.15 * swell)
+		var s := lerpf(0.28, 1.0, i / 14.0)
+		var at := _hi(nib.lerp(tip, s) + nrm * (sin(s * 3.0) * 0.14), s * s * 0.35)
+		var swell := pow(maxf(sin((s - 0.28) / 0.74 * PI), 0.0), 0.7)
+		left.append(at + nrm * (1.1 * swell + 0.05) + dir * 0.25 * swell)
+		right.append(at - nrm * (0.6 * swell + 0.04) + dir * 0.15 * swell)
 	right.reverse()
 	_cut(left + right, INK, 0.05)
-	# Its barbs, cut from the shaft up and out, in a family of uneven lengths.
 	var lens := [0.55, 0.8, 0.62, 0.9, 0.7, 0.5, 0.85, 0.6, 0.75]
 	for i in lens.size():
-		var s := 0.36 + i * 0.065
-		var at := foot.lerp(tip, s) + nrm * (sin(s * 3.0) * 0.12 + 0.12)
-		var swell := pow(maxf(sin((s - 0.3) / 0.72 * PI), 0.0), 0.7)
+		var s := 0.34 + i * 0.066
+		var at := _hi(nib.lerp(tip, s) + nrm * (sin(s * 3.0) * 0.14 + 0.12), s * s * 0.35)
+		var swell := pow(maxf(sin((s - 0.28) / 0.74 * PI), 0.0), 0.7)
 		_sliver(at, at + nrm * swell * float(lens[i]) + dir * 0.55, 0.13)
 	for s: float in [0.5, 0.68, 0.84]:
-		var at := foot.lerp(tip, s) - nrm * 0.1
-		_sliver(at, at - nrm * 0.4 + dir * 0.4, 0.1)
-	_sliver(foot.lerp(tip, 0.04) + nrm * 0.03, foot.lerp(tip, 0.3) + nrm * 0.03, 0.1)
+		var at := _hi(nib.lerp(tip, s) - nrm * 0.1, s * s * 0.35)
+		_sliver(at, at - nrm * 0.42 + dir * 0.4, 0.1)
+	_sliver(nib.lerp(tip, 0.06) + nrm * 0.04, nib.lerp(tip, 0.3) + nrm * 0.04, 0.1)
 
 
-## A candle in its dish: the dish black, its rim lit; the candle pale wax, its east
-## side in shade, wax run down its front; the wick, where the flame stands.
+## A candle burning in its dish in the room's dark corner, its own light on it all:
+## a black pewter dish, the light round its far inner rim and on the wax pooled in
+## it, its ring handle; the candle pale wax, shaded down its east side and toward its
+## foot, wax run down its front, its head melted into a cup round the wick, where
+## the flame (an anim) stands.
 func _candle(b: Vector2) -> void:
-	_cast(b + Vector2(1.0, -0.2), 3.6, 1.1)
-	# The dish and its ring handle.
-	_line(_oval(b + Vector2(3.4, -0.55), 0.95, 0.6, 14) + [b + Vector2(4.35, -0.55)], INK, 0.32)
-	_cut(_oval(b + Vector2(0.0, -0.4), 3.1, 1.0, 22), INK, 0.05)
-	_sliver(b + Vector2(-2.4, -0.7), b + Vector2(-0.9, -1.2), 0.18)
-	_sliver(b + Vector2(-2.3, 0.05), b + Vector2(-0.9, 0.42), 0.12)
-	_sliver(b + Vector2(1.0, -1.15), b + Vector2(2.2, -0.85), 0.08)
+	_stand(b)
+	var rim := 3.0
+	_cut(_drum(b, rim, 0.0, 0.42, 28), INK, 0.03)
+	_cut(_level(b, rim, 0.42, 28), INK, 0.02)
+	# The far inner wall of the dish faces the flame and the camera: lit, broken.
+	_brush(_level(b, rim - 0.2, 0.42, 14, 0.53, 0.97), 0.26, PAPER)
+	_line(_level(b, rim - 0.08, 0.42, 6, 0.1, 0.24), PAPER, 0.08)
+	_line(_level(b, rim - 0.08, 0.42, 5, 0.29, 0.41), PAPER, 0.08)
+	# Wax pooled on the dish round the candle's foot.
+	_poly(_rough(_ell(b + Vector2(0.5, 0.35), 1.7, 1.15, 0.3, 0.44, 16), 0.12, 0.3), PAPER, INK, 0.1)
+	_poly(_rough(_ell(b + Vector2(-1.4, 0.9), 0.55, 0.38, -0.4, 0.44, 10), 0.06, 0.25), PAPER, INK, 0.08)
+	# The ring handle on its east, lying flat, its top caught.
+	var ring := b + Vector2(rim + 0.75, 0.15)
+	_line(_level(ring, 0.8, 0.32, 18), INK, 0.4)
+	_line(_level(ring, 0.8, 0.36, 8, 0.55, 0.9), PAPER, 0.1)
 	# The candle.
-	var x0 := b.x - 0.8
-	var x1 := b.x + 0.8
-	var top := b.y - 6.0
-	_poly(_rough([Vector2(x0, b.y - 0.55), Vector2(x0, top), Vector2(x1, top), Vector2(x1, b.y - 0.55)], 0.03), ROAD, INK, 0.2)
-	_cut([Vector2(b.x + 0.22, top + 0.1), Vector2(x1, top + 0.05), Vector2(x1, b.y - 0.6), Vector2(b.x + 0.32, b.y - 0.6)], INK, 0.03)
-	for f: Array in [[0.12, 0.4, 0.12], [0.42, 0.45, 0.1], [0.7, 0.5, 0.08]]:
-		var x := b.x + 0.22 + 0.58 * float(f[0])
-		_sliver(Vector2(x, top + 0.5 + float(f[1]) * 2.0), Vector2(x, b.y - 1.0 - float(f[1]) * 1.5), float(f[2]))
-	# Wax run down the front, and its top lit.
-	_poly(_rough([Vector2(x0 - 0.05, top + 0.1), Vector2(x0 - 0.12, top + 1.6), Vector2(x0 + 0.1, top + 1.9), Vector2(x0 + 0.25, top + 0.7),
-			Vector2(x0 + 0.45, top + 0.2)], 0.02), ROAD, INK, 0.12)
-	_cut(_oval(Vector2(b.x, top), 0.8, 0.26, 14), INK, 0.02)
-	_cut(_oval(Vector2(b.x - 0.08, top + 0.02), 0.55, 0.15, 12), ROAD, 0.01)
-	var wick := Vector2(b.x + 0.04, top - 0.5)
-	_line([Vector2(b.x, top), wick], INK, 0.14)
+	var r := 0.86
+	var top := 6.2
+	_poly(_rough(_drum(b, r, 0.3, top, 24), 0.02), ROAD, INK, 0.2)
+	# Its east side in shade, slivers of the wax's glow left in it.
+	_cut([_round_at(b, r, 0.0, top), _round_at(b, r * 0.45, 0.1, top - 0.1), _round_at(b, r * 0.5, 0.1, 0.5),
+			_round_at(b, r, 0.06, 0.3), _round_at(b, r, 0.0, 0.3)], INK, 0.02)
+	for f: Array in [[0.08, 0.3, 0.12], [0.05, 0.45, 0.09]]:
+		_sliver(_round_at(b, r * 0.8, float(f[0]), top - 0.8), _round_at(b, r * 0.85, float(f[0]), top - 0.8 - float(f[1]) * 8.0), float(f[2]))
+	# The shade of the room creeping up from its foot in strokes.
+	for f: Array in [[0.32, 2.4, 0.2], [0.27, 1.5, 0.16], [0.38, 1.1, 0.12], [0.44, 1.9, 0.12]]:
+		_sliver(_round_at(b, r, float(f[0]), 0.35), _round_at(b, r * 0.95, float(f[0]), 0.35 + float(f[1])), float(f[2]), INK)
+	# Wax run down its front over its west side.
+	var run := [[0.36, 2.2, 0.36], [0.3, 1.2, 0.24], [0.44, 3.1, 0.3]]
+	for f: Array in run:
+		var at := _round_at(b, r + 0.02, float(f[0]), top)
+		var to := _round_at(b, r + 0.06, float(f[0]) + 0.01, top - float(f[1]))
+		_poly(_rough([at + Vector2(-float(f[2]) * 0.5, 0.0), at + Vector2(float(f[2]) * 0.5, 0.0), to + Vector2(float(f[2]) * 0.3, 0.0),
+				to + Vector2(0.0, 0.18), to + Vector2(-float(f[2]) * 0.4, 0.0)], 0.02, 0.3), ROAD, INK, 0.08)
+	# Its head melted into a cup, the wax in it pale, its lip lit; the wick.
+	_cut(_level(b, r, top, 20), INK, 0.02)
+	_cut(_level(b, r - 0.18, top - 0.05, 18), ROAD, 0.02)
+	_line(_level(b, r - 0.2, top - 0.05, 8, 0.05, 0.45), INK, 0.06)
+	var wick := _hi(b, top + 0.45)
+	_line([_hi(b, top - 0.05), wick], INK, 0.16)
 	_spot("flame", wick)
 
 
 ## Dividers lying open on the desk, one point on the scroll: two black legs, their
 ## north edges lit, the hinge with its ring.
 func _dividers(b: Vector2) -> void:
+	_stand(b)
+	_shade(_level(b, 0.95, 0.0, 12), SUN * 0.6)
 	var legs := [Vector2(0.84, -0.54), Vector2(0.997, -0.08)]
 	for d: Vector2 in legs:
 		var n := d.orthogonal()
@@ -588,37 +743,359 @@ func _dividers(b: Vector2) -> void:
 	# The grip above the hinge, and the hinge.
 	_cut([b + Vector2(-0.35, -0.2), b + Vector2(-1.9, 0.9), b + Vector2(-2.2, 1.5), b + Vector2(-1.4, 1.3), b + Vector2(0.3, 0.35)], INK, 0.03)
 	_sliver(b + Vector2(-0.4, -0.05), b + Vector2(-1.8, 0.95), 0.12)
-	_cut(_oval(b, 0.95, 0.85, 16), INK, 0.03)
-	_line(_oval(b, 0.55, 0.48, 12).slice(6, 12) + _oval(b, 0.55, 0.48, 12).slice(0, 2), PAPER, 0.14)
-	_cut(_oval(b, 0.2, 0.18, 8), PAPER, 0.01)
+	_cut(_level(b, 0.95, 0.3, 16), INK, 0.03)
+	_line(_level(b, 0.55, 0.3, 8, 0.45, 0.95), PAPER, 0.14)
+	_cut(_level(b, 0.2, 0.3, 8), PAPER, 0.01)
 
 
-## A few coins: one on its own, two in a stack, each a black disc with the light
-## cut round its north-west rim and a cross struck in it.
+## A few coins: a stack of silver, one lying apart, and a black one worn with
+## handling. Silver: pale, its milled edge ticked black down the stack's front, a
+## rim and a cross struck in its face, the lettering round it in nicks; the black
+## one with the light cut round its rim instead.
 func _coins(b: Vector2) -> void:
-	_cast(b + Vector2(1.6, 0.4), 3.6, 1.4)
-	for c: Array in [[Vector2(2.7, 0.7), 1, 0.4], [Vector2(0.0, 0.0), 3, -0.3], [Vector2(-2.4, 1.2), 1, 0.9]]:
+	_stand(b)
+	var each := 0.24
+	for c: Array in [[Vector2(2.8, 0.9), 1, true, 0.4], [Vector2(0.0, 0.0), 4, true, -0.3], [Vector2(-2.6, 1.3), 1, false, 0.9]]:
+		var at: Vector2 = b + (c[0] as Vector2)
+		_shade(_level(at, 1.5, 0.0, 16), SUN * each * float(c[1]))
+	for c: Array in [[Vector2(-2.6, 1.3), 1, false, 0.9], [Vector2(2.8, 0.9), 1, true, 0.4], [Vector2(0.0, 0.0), 4, true, -0.3]]:
 		var at: Vector2 = b + (c[0] as Vector2)
 		var n: int = c[1]
-		var rx := 1.5
-		var rz := 1.12
-		# The stack's edge, milled.
-		if n > 1:
-			var h := 0.32 * (n - 1)
-			_cut(_oval(at, rx, rz, 20).slice(0, 11) + _oval(at + Vector2(0.0, -h), rx, rz, 20).slice(10, 20) + [at + Vector2(rx, -h)], INK, 0.03)
-			for i in 7:
-				var x := at.x - rx * 0.8 + i * rx * 0.27
-				_sliver(Vector2(x, at.y + rz * 0.75 - h * 0.1), Vector2(x + 0.02, at.y + rz * 0.5 - h * 0.9), 0.09)
-			at += Vector2(0.0, -h)
-		_cut(_oval(at, rx, rz, 20), INK, 0.03)
-		var rim := _oval(at, rx * 0.8, rz * 0.78, 20)
-		_line(rim.slice(9, 17), PAPER, 0.13)
-		_line(rim.slice(17, 20) + rim.slice(0, 2), PAPER, 0.1)
-		var turn := float(c[2])
-		var a := Vector2(cos(turn), sin(turn) * 0.75)
-		var p := a.orthogonal()
-		_sliver(at - a * 0.55, at + a * 0.55, 0.13)
-		_sliver(at - p * 0.45, at + p * 0.5, 0.11)
+		var silver: bool = c[2]
+		var h := each * n
+		var r := 1.5
+		if silver:
+			_poly(_rough(_drum(at, r, 0.0, h, 28), 0.02), PAPER, INK, 0.14)
+			# The milled edge, and the line between each coin of the stack.
+			var ticks := 9
+			for i in ticks:
+				var t := 0.04 + 0.42 * i / (ticks - 1)
+				_line([_round_at(at, r, t, 0.03), _round_at(at, r, t, h - 0.04)], INK, 0.07)
+			for k in range(1, n):
+				_line(_level(at, r, each * k, 10, 0.02, 0.48), INK, 0.06)
+			_line(_level(at, r * 0.82, h, 22), INK, 0.09)
+			# Its shaded south-east quarter, and the lettering in nicks.
+			_brush(_level(at, r * 0.92, h, 8, 0.02, 0.26), 0.2, INK)
+			for i in 11:
+				var t := 0.3 + i * 0.062 + _j(0.01)
+				_line([_round_at(at, r * 0.86, t, h), _round_at(at, r * 0.95, t + 0.012, h)], INK, 0.07)
+		else:
+			_cut(_drum(at, r, 0.0, h, 24), INK, 0.03)
+			_cut(_level(at, r, h, 24), INK, 0.03)
+			_line(_level(at, r * 0.8, h, 9, 0.45, 0.78), PAPER, 0.14)
+			_line(_level(at, r * 0.8, h, 4, 0.82, 0.92), PAPER, 0.09)
+		var turn := float(c[3])
+		var o := _hi(at, h)
+		var a := Vector2(cos(turn), sin(turn) * _sq)
+		var p := Vector2(-a.y, a.x)
+		var ink := INK if silver else PAPER
+		_sliver(o - a * 0.55, o + a * 0.55, 0.14, ink)
+		_sliver(o - p * 0.45, o + p * 0.5, 0.12, ink)
+
+
+## Two books, one on the other, each turned its own way: black leather boards, a
+## tooled border cut round the upper cover with its light along the north-west, the
+## page edges facing the camera pale and ruled, the spine's raised bands caught.
+func _books(b: Vector2) -> void:
+	_stand(b)
+	_shade(_corners(b, Vector2(7.8, 5.4), -0.16), SUN * 3.3)
+	_book(b, Vector2(7.8, 5.4), -0.16, 0.0, 1.8, -1.0)
+	_book(b + Vector2(0.7, -0.45), Vector2(6.6, 4.6), 0.12, 1.8, 3.3, 1.0)
+
+
+## One book of _books(): about `c`, `size`, turned `a`, from `h0` to `h1`, its spine
+## toward `spine` (-1 its west, 1 its east, before it is turned).
+func _book(c: Vector2, size: Vector2, a: float, h0: float, h1: float, spine: float) -> void:
+	var board := 0.17
+	var sp := Vector2(spine, 0.0).rotated(a)
+	var foot := _corners(c, size, a)
+	var pages := _corners(c - sp * 0.16, size - Vector2(0.32, 0.5), a)
+	var low: Array = _block(foot, h0, h0 + board)
+	for s: Array in low[0]:
+		_cut(s[0], INK, 0.01)
+	_cut(low[1], INK, 0.01)
+	for s: Array in (_block(pages, h0 + board, h1 - board)[0] as Array):
+		var q: Array = s[0]
+		_poly(_rough(q, 0.015), PAPER, INK, 0.1)
+		for k in 3:
+			var t := (k + 1) / 4.0 + _j(0.04)
+			var p0: Vector2 = (q[0] as Vector2).lerp(q[3], t)
+			var p1: Vector2 = (q[1] as Vector2).lerp(q[2], t)
+			_line([p0.lerp(p1, _rng.randf_range(0.02, 0.2)), p0.lerp(p1, _rng.randf_range(0.7, 0.98))], INK, 0.05)
+	# The spine over the pages, black, its bands lit.
+	for s: Array in (_block(foot, h0, h1)[0] as Array):
+		if (s[1] as Vector2).dot(sp) > 0.7:
+			var q: Array = s[0]
+			_cut(q, INK, 0.01)
+			for t: float in [0.2, 0.42, 0.66, 0.86]:
+				_sliver((q[0] as Vector2).lerp(q[1], t), (q[3] as Vector2).lerp(q[2], t + 0.01), 0.14)
+	var up: Array = _block(foot, h1 - board, h1)
+	for s: Array in up[0]:
+		_cut(s[0], INK, 0.01)
+	var head: Array = up[1]
+	_cut(head, INK, 0.02)
+	# The tooled border, broken, and the light along the cover's north and west.
+	var inner := _corners(c, size - Vector2(1.1, 1.1), a)
+	for i in 4:
+		var p: Vector2 = _hi(inner[i], h1)
+		var q: Vector2 = _hi(inner[(i + 1) % 4], h1)
+		var from := _rng.randf_range(0.0, 0.12)
+		var to := _rng.randf_range(0.78, 1.0)
+		_line([p.lerp(q, from), p.lerp(q, to)], PAPER, 0.07 if i < 2 else 0.05)
+	_sliver((head[3] as Vector2).lerp(head[0], 0.1), (head[3] as Vector2).lerp(head[0], 0.95), 0.16)
+	_sliver((head[0] as Vector2).lerp(head[1], 0.04), (head[0] as Vector2).lerp(head[1], 0.7), 0.18)
+	# A boss in the middle of the cover.
+	var mid := _hi(c, h1)
+	_cut(_ell(c, 0.7, 0.7, a, h1, 10), PAPER, 0.03)
+	_cut(_ell(c, 0.42, 0.42, a, h1, 8), INK, 0.02)
+	_sliver(mid + Vector2(-0.6, -0.1), mid + Vector2(-0.2, -0.5), 0.1)
+
+
+## Letters laid on the desk, one across another: folded paper edged in black, its
+## folds creased, the upper written on in a few lines and sealed in our red with
+## the rat pressed in it.
+func _letters(b: Vector2) -> void:
+	_stand(b)
+	var sheets := [[b + Vector2(-0.7, 0.35), Vector2(6.4, 4.0), 0.34], [b + Vector2(0.5, -0.25), Vector2(6.0, 3.7), -0.12]]
+	for l: Array in sheets:
+		var c: Vector2 = l[0]
+		var s: Vector2 = l[1]
+		var a: float = l[2]
+		var f := _corners(c, s, a)
+		_shade(f, SUN * 0.3)
+		_poly(_rough(f, 0.04), PAPER, INK, 0.14)
+		for t: float in [-1.0 / 6.0, 1.0 / 6.0]:
+			_line(_rough([c + Vector2(s.x * t, -s.y * 0.5).rotated(a), c + Vector2(s.x * t, s.y * 0.5).rotated(a)], 0.03, 0.6, false), INK, 0.06)
+	# The writing on the upper: a few lines of a hand, broken.
+	var c2: Vector2 = sheets[1][0]
+	var a2: float = sheets[1][2]
+	for row in 4:
+		var y := -1.15 + row * 0.62
+		var x := -2.4 + _rng.randf_range(0.0, 0.3)
+		var end := 2.3 - (1.6 if row == 3 else _rng.randf_range(0.0, 0.6))
+		while x < end:
+			var l := _rng.randf_range(0.3, 0.9)
+			var pts: Array = []
+			for k in 5:
+				pts.append(c2 + Vector2(x + l * k / 4.0, y + (0.08 if k % 2 == 0 else -0.06)).rotated(a2))
+			_line(pts, INK, 0.07)
+			x += l + _rng.randf_range(0.2, 0.35)
+	# The seal: our red, its edge run, the rat pressed in it.
+	var seal := c2 + Vector2(1.7, 1.0).rotated(a2)
+	_cut(_rough(_level(seal, 0.95, 0.1, 14), 0.09, 0.3), RED, 0.04)
+	_line(_level(seal, 0.62, 0.14, 16), INK, 0.07)
+	var o := _hi(seal, 0.14)
+	var rat := [Vector2(0.5, 0.05), Vector2(0.36, -0.08), Vector2(0.26, -0.12), Vector2(0.24, -0.27), Vector2(0.12, -0.2),
+			Vector2(-0.08, -0.22), Vector2(-0.3, -0.13), Vector2(-0.4, 0.04), Vector2(-0.3, 0.13), Vector2(-0.22, 0.2),
+			Vector2(-0.16, 0.13), Vector2(0.12, 0.13), Vector2(0.18, 0.2), Vector2(0.24, 0.12), Vector2(0.36, 0.1)]
+	var body: Array = []
+	for p: Vector2 in rat:
+		body.append(o + p * 1.05)
+	_poly(body, INK)
+	_line([o + Vector2(-0.4, 0.06), o + Vector2(-0.58, 0.02), o + Vector2(-0.66, -0.2), o + Vector2(-0.56, -0.38)], INK, 0.06)
+
+
+## A skull by the candle, its face to the room, seen from over the desk: bone where
+## the flame reaches it (its crown and the west of its face, the brow over each eye,
+## its cheekbone, its teeth), black where it does not (its east side, under its brow
+## and cheekbone); the sockets and the nose black holes; its sutures and a crack cut
+## across its crown; its shadow thrown away from the flame.
+func _skull(b: Vector2) -> void:
+	_stand(b)
+	var a := 0.22
+	var k := 1.05
+	var to := func(p: Vector2) -> Vector2:
+		return b + Vector2(p.x, p.y * _sq).rotated(a) * k
+	_shade(_ell(b + Vector2(0.0, 0.6), 2.0, 2.2, a, 0.0, 16), _from_candle(b, 2.4))
+	var outline := [Vector2(0.0, -2.7), Vector2(1.2, -2.5), Vector2(1.9, -1.9), Vector2(2.15, -0.9), Vector2(2.1, 0.0),
+			Vector2(1.92, 0.55), Vector2(2.02, 1.0), Vector2(1.6, 1.36), Vector2(1.25, 1.5), Vector2(1.16, 1.95),
+			Vector2(0.6, 2.15), Vector2(0.0, 2.22), Vector2(-0.6, 2.15), Vector2(-1.16, 1.95), Vector2(-1.25, 1.5),
+			Vector2(-1.6, 1.36), Vector2(-2.02, 1.0), Vector2(-1.92, 0.55), Vector2(-2.1, 0.0), Vector2(-2.15, -0.9),
+			Vector2(-1.9, -1.9), Vector2(-1.2, -2.5)]
+	var pts: Array = []
+	for p: Vector2 in outline:
+		pts.append(to.call(p))
+	_poly(_rough(pts, 0.03, 0.3), PAPER, INK, 0.16)
+	# Its east side in the dark, the dark reaching in under the cheekbone.
+	var dark := [Vector2(1.2, -2.5), Vector2(1.9, -1.9), Vector2(2.15, -0.9), Vector2(2.1, 0.0), Vector2(1.92, 0.55),
+			Vector2(2.02, 1.0), Vector2(1.6, 1.36), Vector2(1.25, 1.5), Vector2(1.16, 1.95), Vector2(0.75, 2.1),
+			Vector2(0.95, 1.6), Vector2(1.3, 1.1), Vector2(1.15, 0.75), Vector2(1.5, 0.2), Vector2(1.55, -0.6),
+			Vector2(1.35, -1.6), Vector2(0.9, -2.3)]
+	pts = []
+	for p: Vector2 in dark:
+		pts.append(to.call(p))
+	_cut(pts, INK, 0.04)
+	for f: Array in [[Vector2(1.45, -1.5), Vector2(1.75, -0.4), 0.12], [Vector2(1.6, 0.1), Vector2(1.7, 0.6), 0.08]]:
+		_sliver(to.call(f[0]), to.call(f[1]), float(f[2]))
+	# The sockets, their outer corners low, and the brow lit over each.
+	for side: float in [-1.0, 1.0]:
+		var c := Vector2(side * 0.86, 0.55)
+		var sock: Array = []
+		for i in 12:
+			var t := TAU * i / 12.0
+			var q := Vector2(cos(t) * 0.56, sin(t) * 0.46) * (1.0 + _j(0.08))
+			q.y += side * q.x * 0.18
+			sock.append(to.call(c + q))
+		_cut(sock, INK, 0.04)
+		if side < 0.0:
+			_brush([to.call(c + Vector2(-0.7, -0.62)), to.call(c + Vector2(0.0, -0.78)), to.call(c + Vector2(0.62, -0.58))], 0.2, INK)
+		_sliver(to.call(c + Vector2(-0.6 * side, -0.95)), to.call(c + Vector2(0.55 * side, -0.88)), 0.14, PAPER if side < 0.0 else INK)
+	# The nose.
+	var nose := [Vector2(0.0, 0.92), Vector2(0.32, 1.38), Vector2(0.06, 1.5), Vector2(0.0, 1.42), Vector2(-0.06, 1.5), Vector2(-0.32, 1.38)]
+	pts = []
+	for p: Vector2 in nose:
+		pts.append(to.call(p))
+	_cut(pts, INK, 0.02)
+	# The teeth along its jaw, their gaps black, a tooth gone.
+	_line([to.call(Vector2(-1.0, 2.25)), to.call(Vector2(0.0, 2.24)), to.call(Vector2(1.0, 2.26))], INK, 0.16)
+	_line([to.call(Vector2(-1.05, 1.84)), to.call(Vector2(0.0, 1.83)), to.call(Vector2(1.05, 1.85))], INK, 0.1)
+	for i in 9:
+		var x := -0.96 + i * 0.24
+		_line([to.call(Vector2(x, 1.82)), to.call(Vector2(x, 2.2))], INK, 0.06 if i != 3 else 0.22)
+	# Its sutures across the crown, and a crack.
+	var sut: Array = []
+	for i in 9:
+		var x := lerpf(-1.75, 1.6, i / 8.0)
+		sut.append(to.call(Vector2(x, -1.2 - sin(i / 8.0 * PI) * 0.55 + (0.08 if i % 2 == 0 else -0.08))))
+	_line(sut, INK, 0.07)
+	var mid: Array = []
+	for i in 5:
+		mid.append(to.call(Vector2((0.08 if i % 2 == 0 else -0.08), lerpf(-1.75, -2.6, i / 4.0))))
+	_line(mid, INK, 0.06)
+	_line([to.call(Vector2(-1.4, -0.6)), to.call(Vector2(-1.05, -0.35)), to.call(Vector2(-1.15, -0.05)), to.call(Vector2(-0.8, 0.12))], INK, 0.08)
+
+
+## A rat trap, sprung on nothing: its board black with its grain cut along it, the
+## spring coiled on it, the bar slammed down across the far end, the bait gone from
+## its plate but for crumbs.
+func _trap(b: Vector2) -> void:
+	_stand(b)
+	var a := 0.14
+	var size := Vector2(7.2, 3.0)
+	var foot := _corners(b, size, a)
+	_shade(foot, SUN * 0.55)
+	var bl: Array = _block(foot, 0.0, 0.55)
+	for s: Array in bl[0]:
+		_cut(s[0], INK, 0.01)
+	var head: Array = bl[1]
+	_poly(_rough(head, 0.02), PAPER, INK, 0.12)
+	# Its grain, in strokes along it, and its far end in shade.
+	for k in 7:
+		var p := b + Vector2(_rng.randf_range(-3.4, 0.8), _rng.randf_range(-0.4, 0.4) * size.y).rotated(a)
+		var q := p + Vector2(_rng.randf_range(1.0, 2.6), _j(0.04)).rotated(a)
+		_sliver(_hi(p, 0.55), _hi(q, 0.55), _rng.randf_range(0.05, 0.09), INK)
+	_cut([_hi(b + Vector2(3.0, -1.5).rotated(a), 0.55), _hi(b + Vector2(3.6, -1.5).rotated(a), 0.55),
+			_hi(b + Vector2(3.6, 1.5).rotated(a), 0.55), _hi(b + Vector2(3.2, 1.5).rotated(a), 0.55)], INK, 0.02)
+	# Iron: black, its upper edge lit.
+	var iron := func(pts: Array, w: float) -> void:
+		_line(pts, INK, w)
+		var lit: Array = []
+		for p: Vector2 in pts:
+			lit.append(p + Vector2(-0.04, -0.07))
+		_line(lit, PAPER, w * 0.34)
+	var at := func(x: float, z: float, h: float) -> Vector2:
+		return _hi(b + Vector2(x, z).rotated(a), h)
+	# The bait plate and its arm, the staple holding it.
+	_cut([at.call(-2.5, -0.6, 0.58), at.call(-1.3, -0.6, 0.58), at.call(-1.3, 0.6, 0.58), at.call(-2.5, 0.6, 0.58)], INK, 0.02)
+	_line([at.call(-2.4, -0.55, 0.6), at.call(-1.4, -0.55, 0.6)], PAPER, 0.07)
+	iron.call([at.call(-1.3, 0.0, 0.6), at.call(1.8, 0.0, 0.6)], 0.18)
+	# The spring at the middle: coils about the bar's axle across the board.
+	for z: float in [-0.95, -0.6, 0.6, 0.95]:
+		iron.call(_ell(b + Vector2(0.2, z).rotated(a), 0.16, 0.42, a + PI * 0.5, 0.55, 10), 0.12)
+	iron.call([at.call(0.2, -1.25, 0.6), at.call(0.2, 1.25, 0.6)], 0.14)
+	# The bar slammed down: a U from the axle to the far end, flat on the board.
+	iron.call([at.call(0.2, -1.12, 0.6), at.call(3.25, -1.12, 0.58), at.call(3.35, 0.0, 0.58), at.call(3.25, 1.12, 0.58), at.call(0.2, 1.12, 0.6)], 0.2)
+	# Crumbs where the bait was, and one bitten away.
+	for k in 6:
+		var p := b + Vector2(_rng.randf_range(-3.2, -0.8), _rng.randf_range(1.6, 2.6)).rotated(a)
+		_blob(p, _rng.randf_range(0.1, 0.2), PAPER if k % 2 == 0 else INK)
+
+
+## A reading glass laid on the desk: its black rim and turned handle, the light cut
+## along the rim's north-west and the handle's top, two curved glints on the glass,
+## the desk seen through it; the rim's shadow beside it.
+func _lens(b: Vector2) -> void:
+	_stand(b)
+	var r := 2.3
+	var hd := Vector2(-0.86, 0.5)
+	var shade_rim: Array = []
+	for p: Vector2 in _level(b, r, 0.0, 28):
+		shade_rim.append(p + SUN * 0.4)
+	_line(shade_rim, INK, 0.5)
+	_shade([b + hd * (r + 0.2) + hd.orthogonal() * 0.4, b + hd * (r + 5.6) + hd.orthogonal() * 0.5,
+			b + hd * (r + 5.6) - hd.orthogonal() * 0.5, b + hd * (r + 0.2) - hd.orthogonal() * 0.4], SUN * 0.6)
+	_line(_level(b, r, 0.36, 32), INK, 0.52)
+	_brush(_level(b, r - 0.05, 0.4, 14, 0.42, 0.9), 0.17, PAPER)
+	_line(_level(b, r + 0.06, 0.36, 5, 0.12, 0.3), PAPER, 0.06)
+	# The glints on the glass.
+	_brush(_level(b, r * 0.72, 0.36, 8, 0.56, 0.72), 0.22, PAPER)
+	_brush(_level(b, r * 0.52, 0.36, 5, 0.6, 0.68), 0.12, PAPER)
+	_brush(_level(b, r * 0.8, 0.36, 5, 0.16, 0.24), 0.1, PAPER)
+	# The handle: a ferrule, then the turned wood swelling and narrowing to a knob.
+	var n := hd.orthogonal()
+	if n.y > 0.0:
+		n = -n
+	var root := _hi(b + hd * (r + 0.15), 0.4)
+	var f0 := root + hd * 0.6
+	_cut([root + n * 0.32, f0 + n * 0.36, f0 - n * 0.36, root - n * 0.32], INK, 0.01)
+	_line([root + n * 0.2 + hd * 0.15, f0 + n * 0.24 - hd * 0.1], PAPER, 0.08)
+	var prof := [[0.0, 0.34], [0.8, 0.46], [2.4, 0.52], [3.6, 0.4], [4.2, 0.3], [4.5, 0.42], [4.9, 0.36], [5.1, 0.0]]
+	var side_a: Array = []
+	var side_b: Array = []
+	for p: Array in prof:
+		side_a.append(f0 + hd * float(p[0]) + n * float(p[1]))
+		side_b.append(f0 + hd * float(p[0]) - n * float(p[1]))
+	side_b.reverse()
+	_cut(side_a + side_b, INK, 0.02)
+	_sliver(f0 + hd * 0.4 + n * 0.22, f0 + hd * 3.3 + n * 0.2, 0.15)
+	_sliver(f0 + hd * 4.45 + n * 0.22, f0 + hd * 4.85 + n * 0.12, 0.08)
+
+
+## A slice of bread left out, and the rats have been at it: lying flat, its crumb pale
+## and full of holes in a rim of black crust, two bites out of its side with the
+## grooves of the teeth in them; crumbs about it, and droppings in a trail away over
+## the desk.
+func _crust(b: Vector2) -> void:
+	_stand(b)
+	var a := 0.45
+	var thick := 0.45
+	var outline := [Vector2(-1.7, 1.6), Vector2(-0.4, 1.68), Vector2(1.0, 1.62), Vector2(1.72, 1.55), Vector2(1.78, 0.7),
+			Vector2(1.42, 0.62), Vector2(1.08, 0.36), Vector2(1.02, -0.02), Vector2(1.3, -0.36), Vector2(1.62, -0.48),
+			Vector2(1.34, -0.72), Vector2(1.18, -1.06), Vector2(1.38, -1.42), Vector2(1.72, -1.5), Vector2(1.3, -1.9),
+			Vector2(0.0, -2.08), Vector2(-1.3, -1.92), Vector2(-2.02, -1.42), Vector2(-2.12, -0.7), Vector2(-1.76, 0.0)]
+	var bitten := [5, 6, 7, 8, 10, 11, 12]
+	var base: Array = []
+	var top: Array = []
+	var crumb: Array = []
+	for i in outline.size():
+		var p := (outline[i] as Vector2) * 1.15
+		base.append(b + p.rotated(a))
+		top.append(_hi(b + p.rotated(a), thick))
+		crumb.append(_hi(b + (p * (1.0 if i in bitten else 0.84)).rotated(a), thick))
+	_shade(base, SUN * thick)
+	_cut(base, INK, 0.03)
+	_cut(top, INK, 0.03)
+	_poly(_rough(crumb, 0.03, 0.25), PAPER)
+	# The holes in the crumb, and the crust's light along its north-west.
+	for k in 14:
+		var p := Vector2(_rng.randf_range(-1.6, 1.0), _rng.randf_range(-1.7, 1.3)) * 1.15
+		_blob(_hi(b + p.rotated(a), thick), _rng.randf_range(0.05, 0.12))
+	_brush([_hi(b + Vector2(-2.3, -0.4).rotated(a), thick), _hi(b + Vector2(-1.9, -1.75).rotated(a), thick),
+			_hi(b + Vector2(-0.6, -2.35).rotated(a), thick)], 0.16, PAPER)
+	# The grooves of the teeth in the bites.
+	for f: Array in [[Vector2(1.1, 0.4), 0.0], [Vector2(1.06, -0.05), 0.4], [Vector2(1.2, -0.85), 0.1], [Vector2(1.25, -1.2), -0.3]]:
+		var p: Vector2 = _hi(b + ((f[0] as Vector2) * 1.15).rotated(a), thick)
+		var d := Vector2(-0.4, 0.0).rotated(a + float(f[1]))
+		_line([p, p + d], INK, 0.06)
+		_line([p + d.orthogonal().normalized() * 0.14, p + d.orthogonal().normalized() * 0.14 + d * 0.8], INK, 0.06)
+	# Crumbs, and the droppings in a trail away over the desk.
+	for k in 9:
+		var p := b + Vector2(_rng.randf_range(0.8, 4.0), _rng.randf_range(-1.0, 2.6))
+		_blob(p, _rng.randf_range(0.1, 0.22), PAPER if k % 3 != 0 else INK)
+	for k in 6:
+		var p := b + Vector2(3.0 + k * 0.85 + _j(0.2), 2.4 + k * 0.32 + _j(0.25))
+		_cut(_rough(_ell(p, 0.22, 0.12, 0.3 + _j(0.4), 0.05, 8), 0.02, 0.2), INK, 0.01)
+		_line([p + Vector2(-0.1, -0.08), p + Vector2(0.06, -0.1)], PAPER, 0.05)
 
 
 # ---------------------------------------------------------------- what moves
@@ -686,8 +1163,10 @@ func _crow(k: int) -> void:
 	_poly([Vector2(-0.1, 0.1) * s, Vector2(0.0, 0.34) * s, Vector2(0.12, 0.1) * s], INK)
 
 
-## A candle's flame standing on the origin: red tongues in a black rim, a bone heart.
+## A candle's flame standing on the origin: red tongues in a black rim, a bone heart;
+## drawn as the camera sees it over the candle, its height shortened (_stand()).
 func _flame(k: int) -> void:
+	_stand(PROPS["candle"])
 	var h: float = [1.25, 1.45, 1.1, 1.35][k]
 	var lean: float = [0.05, -0.14, 0.16, -0.04][k]
 	var pts: Array = []
@@ -707,8 +1186,63 @@ func _flame(k: int) -> void:
 		pts.append(Vector2(0.48, -1.05))
 		pts.append(Vector2(0.36, -0.7))
 	pts.append(Vector2(0.32, -0.5))
-	_poly(_rough(pts, 0.02, 0.2), RED, INK, 0.12)
-	_poly([Vector2(-0.1, -0.14), Vector2(-0.12, -0.36), Vector2(lean * 0.3, -0.62), Vector2(0.11, -0.34), Vector2(0.09, -0.12)], PAPER)
+	_poly(_rough(_seen_up(pts), 0.02, 0.2), RED, INK, 0.12)
+	_poly(_seen_up([Vector2(-0.1, -0.14), Vector2(-0.12, -0.36), Vector2(lean * 0.3, -0.62), Vector2(0.11, -0.34), Vector2(0.09, -0.12)]), PAPER)
+
+
+## Points drawn standing up (y up toward the north) as the camera sees them over the
+## thing being drawn: a third larger, their heights laid along `_up`.
+func _seen_up(pts: Array) -> Array:
+	var out: Array = []
+	for p: Vector2 in pts:
+		out.append(Vector2(p.x * 1.3, 0.0) + _up * (-p.y * 1.45))
+	return out
+
+
+## A fire burning in a ruin, standing on the origin as the map draws it: tongues of
+## our red in a black rim, leaning east in the wind and licked up anew in each of its
+## six poses, the tallest with a bone heart; charred beams across its foot, coals
+## between them; sparks flying up off it.
+func _blaze(k: int) -> void:
+	var ph := k * TAU / 6.0
+	_brush([Vector2(-0.9, 0.08), Vector2(0.8, -0.14)], 0.26, INK)
+	_brush([Vector2(-0.65, -0.22), Vector2(0.95, 0.1)], 0.22, INK)
+	for c: Vector2 in [Vector2(-0.32, -0.04), Vector2(0.3, -0.06)]:
+		_poly(_oval(c, 0.15, 0.08, 8), RED, INK, 0.04)
+	var tongues := [[-0.46, 0.64, 1.0 + 0.3 * sin(ph + 2.0), false], [0.0, 0.9, 1.8 + 0.35 * sin(ph), true],
+			[0.44, 0.6, 1.15 + 0.32 * sin(ph + 4.1), false]]
+	for t: Array in tongues:
+		var x: float = t[0]
+		var w: float = t[1]
+		var h: float = t[2]
+		var lean := 0.3 + 0.16 * sin(ph + x * 3.0)
+		_poly(_rough(_tongue(Vector2(x, -0.1), w, h, lean, sin(ph * 2.0 + x * 5.0) * 0.12), 0.02, 0.25), RED, INK, 0.11)
+		if t[3]:
+			_poly(_tongue(Vector2(x - 0.03, -0.2), w * 0.42, h * 0.52, lean * 0.5, 0.0), PAPER)
+	# A lick torn off the top in half the poses.
+	if k % 2 == 1:
+		var at := Vector2(0.35 + 0.1 * sin(ph), -2.0 - 0.25 * cos(ph))
+		_poly(_rough(_tongue(at, 0.3, 0.55, 0.15, 0.0), 0.02, 0.2), RED, INK, 0.08)
+	# Sparks rising off it.
+	for i in 3:
+		var u := fposmod(k / 6.0 + i / 3.0, 1.0)
+		var p := Vector2(-0.25 + i * 0.28 + u * 0.7 + sin(u * 5.0 + i) * 0.15, -1.7 - u * 1.7)
+		var r := 0.08 * (1.0 - u * 0.5)
+		_poly(_oval(p, r, r, 6), RED if i != 1 else INK)
+
+
+## A tongue of flame standing on `base`, `w` across its foot and `h` high, its tip
+## leaning `lean` east and its belly curling `curl`.
+func _tongue(base: Vector2, w: float, h: float, lean: float, curl: float) -> Array:
+	var left: Array = []
+	var right: Array = []
+	for i in 7:
+		var u := i / 6.0
+		var off := lean * u * u + curl * sin(u * PI)
+		left.append(base + Vector2(-w * 0.5 * pow(1.0 - u, 0.7) + off, -h * u))
+		right.append(base + Vector2(w * 0.5 * pow(1.0 - u, 1.1) + off, -h * u))
+	right.reverse()
+	return left + right.slice(1)
 
 
 # ---------------------------------------------------------------- strokes
@@ -887,6 +1421,44 @@ func _river() -> void:
 		if not _apart:
 			_line(seg, GLINT, 0.18)
 		k += l + _rng.randi_range(2, 6)
+
+
+## Below a ravaged Area by the water the river runs red (Land.BLEEDS), on the whole
+## sheet alone and on its own dice: red from where it seeps up against the stream to
+## where it breaks, then red threads drawn out down the stream, fewer as they go,
+## clots black in the red. In the game it bleeds on the glints' ribbon instead
+## (shire_glints.gdshader), where it drifts.
+func _bleed() -> void:
+	if _apart:
+		return
+	var st := _rng.state
+	_rng.seed = 977
+	var pts := _smooth(Land.RIVER, 0.5, 0.0)
+	for id: String in Land.BLEEDS:
+		if not id in _burnt():
+			continue
+		var span: Vector3 = Land.BLEEDS[id]
+		var red: Array = []
+		for p: Vector2 in pts:
+			if p.y > span.x and p.y < span.y:
+				red.append(p)
+		_line(red, RED, 1.9)
+		for i in red.size() - 1:
+			if _rng.randf() < 0.3:
+				_line([red[i], red[i + 1]], INK, 0.22)
+		for k in 9:
+			var lane := _rng.randf_range(-0.6, 0.6)
+			var from := _rng.randf_range(span.y - 1.5, lerpf(span.y, span.z, 0.7))
+			var l := _rng.randf_range(1.2, 3.2) * (1.0 - (from - span.y) / (span.z - span.y) * 0.6)
+			var seg: Array = []
+			for p: Vector2 in pts:
+				if p.y > from and p.y < from + l:
+					seg.append(p)
+			if seg.size() >= 2:
+				var along := ((seg[seg.size() - 1] as Vector2) - (seg[0] as Vector2)).normalized()
+				var off := along.orthogonal() * lane
+				_sliver((seg[0] as Vector2) + off, (seg[seg.size() - 1] as Vector2) + off, 0.3, RED)
+	_rng.state = st
 
 
 ## A road: white, edged in black that runs on and breaks a little.
@@ -1765,9 +2337,12 @@ func _shell3(base: Vector2, w: float, h: float, roof: float, depth: float, side:
 		var a := corner + Vector2(0.0, -lo)
 		var z := corner + back + Vector2(0.0, -lo * _rng.randf_range(0.4, 0.8))
 		_cut([corner] + _broken(a, z, 0.55, 0.35) + [corner + back], INK, 0.03)
-		for i in 2:
-			var at := a.lerp(z, _rng.randf_range(0.2, 0.85))
-			_brush([at + Vector2(0.0, 0.2), at + Vector2(side * _rng.randf_range(0.25, 0.6), -_rng.randf_range(0.8, 1.5))], 0.2, INK, true)
+		if h >= 2.0:
+			_rafters(a, z, minf(h, 2.6) * 0.85, 4 if depth > 2.6 else 3, -side * 0.3)
+		else:
+			for i in 2:
+				var at := a.lerp(z, _rng.randf_range(0.2, 0.85))
+				_brush([at + Vector2(0.0, 0.2), at + Vector2(side * _rng.randf_range(0.25, 0.6), -_rng.randf_range(0.8, 1.5))], 0.2, INK, true)
 	if o.get("chimney", false):
 		var ch := Vector2(base.x + side * hw * 0.2, base.y) + back * 0.62
 		var tip := ch.y - h - roof * 0.75
@@ -1792,6 +2367,15 @@ func _shell3(base: Vector2, w: float, h: float, roof: float, depth: float, side:
 	var hole := INK if lit else PAPER
 	if lit:
 		_poly(_rough(face, 0.03), ROAD, INK, 0.2)
+		# Its broken top charred, the black run down from it in streaks.
+		var burnt_top: Array = face.slice(2, face.size() - 1) if high < 0.0 else face.slice(1, face.size() - 2)
+		var under: Array = []
+		for i in range(burnt_top.size() - 1, -1, -1):
+			under.append((burnt_top[i] as Vector2) + Vector2(0.0, _rng.randf_range(0.14, 0.46)))
+		_cut(burnt_top + under, INK, 0.03)
+		for i in 3:
+			var at: Vector2 = burnt_top[_rng.randi_range(0, burnt_top.size() - 1)]
+			_sliver(at + Vector2(0.0, 0.2), at + Vector2(_j(0.12), _rng.randf_range(0.5, 1.2)), 0.16, INK)
 	else:
 		_cut(face, INK, 0.03)
 		# The light on its broken edge and on a few stones of its face.
@@ -1821,17 +2405,96 @@ func _shell3(base: Vector2, w: float, h: float, roof: float, depth: float, side:
 		_cut(_box(cx - 0.22, top + h * 0.2, cx + 0.22, top + h * 0.2 + 0.52), hole, 0.02)
 		openings.append([Vector2(cx, top + h * 0.2 + 0.1), 0.44])
 	for op: Array in (openings if lit else []):
-		var at: Vector2 = op[0]
-		var ww: float = op[1]
-		var room := maxf(at.y - top, 0.35)
-		for k in 2:
-			var from := at + Vector2((k - 0.5) * ww * 0.45 + _j(0.05), 0.0)
-			_sliver(from, from + Vector2(_j(0.25), -minf(room, _rng.randf_range(0.6, 1.3))), ww * _rng.randf_range(0.4, 0.62), INK)
+		_soot(op[0], op[1], maxf((op[0] as Vector2).y - low_y - 0.2, 0.35))
 	# A crack down from the break, its foot in the ground, rubble at its corner.
 	var c0 := Vector2(base.x + _j(hw * 0.4), low_y + 0.15)
 	_brush(_rough([c0, c0 + Vector2(_j(0.3), h * 0.32)], 0.06, 0.25, false), 0.12, INK)
 	_brush(_rough([corner + back + Vector2(0.0, 0.08), corner + Vector2(0.0, 0.12), Vector2(base.x - side * (hw + 0.5), base.y + 0.12)], 0.02, 0.4, false), 0.3)
 	_rubble(Vector2(base.x + side * hw * 0.85, base.y + 0.15), hw * 0.6, 4)
+
+
+## Soot licked up a pale wall from an opening whose head is at `at`, `w` wide, at most
+## `room` high: black tongues spreading as they rise, their tips ragged.
+func _soot(at: Vector2, w: float, room: float) -> void:
+	var h := minf(room, _rng.randf_range(1.0, 1.9))
+	var lean := h * 0.22
+	var pts: Array = [at + Vector2(-w * 0.5, 0.05), at + Vector2(-w * 0.62, -h * 0.3)]
+	pts.append(at + Vector2(-w * 0.42 + lean * 0.5, -h * _rng.randf_range(0.5, 0.62)))
+	pts.append(at + Vector2(-w * 0.16 + lean * 0.4, -h * 0.4))
+	pts.append(at + Vector2(w * 0.02 + lean, -h))
+	pts.append(at + Vector2(w * 0.24 + lean * 0.5, -h * 0.5))
+	pts.append(at + Vector2(w * 0.44 + lean * 0.7, -h * _rng.randf_range(0.66, 0.78)))
+	pts.append(at + Vector2(w * 0.6, -h * 0.28))
+	pts.append(at + Vector2(w * 0.5, 0.05))
+	_cut(pts, INK, 0.04)
+
+
+## A charred beam from `a` to its burnt end `b`, `w` thick: a little thinner toward
+## its end, which is broken off ragged.
+func _beam(a: Vector2, b: Vector2, w: float) -> void:
+	var d := (b - a).normalized()
+	var n := d.orthogonal()
+	var jag := _rng.randf_range(-1.0, 1.0)
+	_cut([a + n * w * 0.5, b + n * w * 0.4 - d * w * (0.3 + 0.3 * jag), b + n * w * 0.05 + d * w * 0.2,
+			b - n * w * 0.4 - d * w * (0.3 - 0.3 * jag), a - n * w * 0.5], INK, 0.02)
+
+
+## A roof's charred rafters still standing along a wall's broken top from `a` to `b`:
+## black ribs leaning `lean` a metre toward where the ridge was, `h` at the most,
+## every third burnt short, a length of the ridge beam fallen across them, the light
+## down every other.
+func _rafters(a: Vector2, b: Vector2, h: float, n: int, lean := 0.3) -> void:
+	var tops: Array = []
+	for i in n:
+		var foot := a.lerp(b, (i + 0.5 + _j(0.12)) / n) + Vector2(0.0, 0.12)
+		var l := h * (_rng.randf_range(0.6, 1.0) if i % 3 != 1 else _rng.randf_range(0.28, 0.45))
+		var tip := foot + Vector2((lean + _j(0.16)) * l, -l)
+		_beam(foot, tip, 0.27)
+		if i % 2 == 0:
+			_sliver(foot + Vector2(-0.07, -0.15), foot.lerp(tip, 0.75) + Vector2(-0.07, 0.0), 0.08)
+		tops.append(tip)
+	if n >= 3:
+		var p: Vector2 = tops[0]
+		var q: Vector2 = tops[n - 1] if absf((tops[n - 1] as Vector2).y - p.y) < h * 0.5 else tops[n - 2]
+		_beam(p + Vector2(-0.15, 0.3), q + Vector2(0.35, -0.08), 0.24)
+
+
+## A barn burnt to its frame on `c`, `w` across and `h` high: two black trusses, the
+## far one leaning, their posts and rafters meeting, a tie beam across the near one,
+## a post burnt short; the ridge beam between them; the light down their west edges.
+func _barn_frame(c: Vector2, w: float, h: float) -> void:
+	var back := Vector2(-1.7, -1.15)
+	# The far truss, leaning, one post burnt short.
+	var o := c + back
+	var fl := o + Vector2(-w * 0.5, 0.0)
+	var fr := o + Vector2(w * 0.5, 0.0)
+	var fa := o + Vector2(0.55, -h)
+	_beam(fl, fl + Vector2(0.28, -h * 0.55), 0.38)
+	_beam(fr, fr + Vector2(0.18, -h * 0.28), 0.38)
+	_beam(fl + Vector2(0.28, -h * 0.5), fa, 0.34)
+	# The plank walls burnt down to a stub: the near end and the long side, the planks
+	# caught in the light.
+	var nl := c + Vector2(-w * 0.5, 0.0)
+	var nr := c + Vector2(w * 0.5, 0.0)
+	_cut([nr + back] + _broken(nr + back + Vector2(0.0, -0.6), nr + Vector2(0.0, -0.9), 0.45, 0.3) + [nr], INK, 0.03)
+	_cut([nl] + _broken(nl + Vector2(0.0, -1.3), nr + Vector2(0.0, -0.8), 0.55, 0.3) + [nr], INK, 0.03)
+	for i in 4:
+		var x := nl.x + 0.35 + i * (w - 0.7) / 3.0
+		_sliver(Vector2(x, c.y - 0.15), Vector2(x + _j(0.04), c.y - _rng.randf_range(0.45, 0.75)), 0.08)
+	# The near truss: its posts, its rafters (one burnt short), its tie beam; the
+	# ridge beam fallen from it to the far truss.
+	var el := nl + Vector2(0.0, -h * 0.55)
+	var er := nr + Vector2(0.0, -h * 0.55)
+	var top := c + Vector2(0.0, -h)
+	_beam(nl, el, 0.42)
+	_beam(nr, er, 0.42)
+	_beam(el, top, 0.38)
+	_beam(er, er.lerp(top, 0.5), 0.38)
+	_beam(el + Vector2(-0.15, 0.32), er + Vector2(0.2, 0.26), 0.32)
+	_beam(top + Vector2(0.0, 0.08), fa + Vector2(0.35, 0.7), 0.32)
+	_sliver(nl + Vector2(0.08, -1.4), el + Vector2(0.08, 0.3), 0.1)
+	_sliver(el + Vector2(0.1, 0.05), el.lerp(top, 0.75) + Vector2(0.08, 0.06), 0.09)
+	_rubble(c + Vector2(-0.4, 0.2), w * 0.55, 5)
 
 
 ## A tower broken off, where _tower3() stood: its front and shaded side standing to
@@ -2008,6 +2671,7 @@ func _plague_pit(c: Vector2, l: float) -> void:
 ## fence broken; the bare tree over it all.
 func _farmstead_ruin(b: Vector2) -> void:
 	_bare_tree(b + Vector2(-5.8, -3.2), 6.4)
+	_barn_frame(b + Vector2(5.6, -1.6), 3.2, 3.4)
 	_shell3(b + Vector2(-0.4, -1.4), 3.8, 2.4, 2.0, 3.2, -1.0, {"lit": true, "keep": 0.45, "high": 1.0, "chimney": true})
 	_rubble(b + Vector2(-4.6, 0.25), 1.5, 6)
 	_slab(b + Vector2(-4.4, -0.55), 3.2, 1.6, 0.28)
@@ -2016,8 +2680,9 @@ func _farmstead_ruin(b: Vector2) -> void:
 	for i in 4:
 		var at := s + Vector2(_rng.randf_range(-1.0, 0.7), -_rng.randf_range(0.1, 0.45))
 		_sliver(at, at + Vector2(_rng.randf_range(0.3, 0.6), _j(0.06)), 0.08)
-	_spot("flame", s + Vector2(-0.3, -0.45))
+	_spot("blaze", s + Vector2(-0.3, -0.3))
 	_spot("smoke", s + Vector2(0.4, -0.6))
+	_spot("blaze", b + Vector2(-4.4, 0.0))
 	_fence_ruin([b + Vector2(-8.2, -2.8), b + Vector2(-8.6, -1.2), b + Vector2(-7.6, 0.2), b + Vector2(-5.6, 0.75), b + Vector2(-3.2, 0.85)])
 
 
@@ -2029,6 +2694,8 @@ func _harbour_ruin(b: Vector2) -> void:
 	_shell3(b + Vector2(-6.8, -1.8), 3.0, 2.0, 1.8, 3.0, -1.0, {"keep": 0.55, "chimney": true})
 	_rubble(b + Vector2(-0.4, -3.4), 1.6, 6)
 	_slab(b + Vector2(-0.2, -4.0), 3.0, 1.5, 0.25)
+	_rubble(b + Vector2(2.8, -2.6), 1.4, 5)
+	_rafters(b + Vector2(1.6, -3.3), b + Vector2(4.0, -3.9), 2.2, 4, 0.35)
 	_shell3(b + Vector2(-4.4, 0.5), 2.6, 1.8, 1.4, 2.2, -1.0, {"keep": 0.25, "wins": [0.7]})
 	_shell3(b + Vector2(0.8, 0.0), 3.6, 2.6, 2.0, 3.0, 1.0, {"lit": true, "keep": 0.7, "door": 1.5, "door_h": 2.0, "wins": []})
 	_stall_ruin(b + Vector2(-8.0, 1.0))
@@ -2054,7 +2721,9 @@ func _harbour_ruin(b: Vector2) -> void:
 		_sliver(at, at + Vector2(_rng.randf_range(0.5, 0.9), _j(0.05)), 0.08, GLINT)
 	_spot("smoke", b + Vector2(-3.0, -7.4))
 	_spot("smoke", b + Vector2(1.2, -3.0))
-	_spot("flame", b + Vector2(-0.6, -3.3))
+	_spot("blaze", b + Vector2(-0.6, -3.2))
+	_spot("blaze", b + Vector2(-6.6, -1.2))
+	_spot("blaze", b + Vector2(6.3, -0.5))
 
 
 ## The Plague Pits laid waste: the church burnt out, its gable front still standing
@@ -2076,6 +2745,7 @@ func _church_ruin(b: Vector2) -> void:
 		var p := corner + back * f + Vector2(0.0, -0.75)
 		var tall := lerpf(2.5, 1.4, f)
 		_poly(_rough([p, p + along * 0.62, p + along * 0.62 + Vector2(0.0, -tall), p + along * 0.31 + Vector2(0.0, -tall - 0.45), p + Vector2(0.0, -tall)], 0.03), PAPER)
+	_rafters(corner + Vector2(0.0, -hh * 0.92), corner + back + Vector2(0.0, -hh * 0.55), 2.6, 6, 0.32)
 	_shell3(b, 4.4, 4.6, 3.0, 8.0, -1.0, {"lit": true, "no_side": true, "keep": 0.8, "high": -1.0, "bite": 0.3, "door": 1.3, "door_h": 2.5, "wins": []})
 	var c := b + Vector2(0.0, -4.6)
 	_cut(_box(c.x - 0.18, c.y - 1.2, c.x + 0.18, c.y + 1.4), RED, 0.03)
@@ -2096,7 +2766,8 @@ func _church_ruin(b: Vector2) -> void:
 	_fallen_cross(b + Vector2(9.2, 1.0), -0.3)
 	_spot("smoke", b + Vector2(-4.2, -4.4))
 	_spot("smoke", b + Vector2(3.6, -0.9))
-	_spot("flame", b + Vector2(4.2, 0.1))
+	_spot("blaze", b + Vector2(4.2, 0.2))
+	_spot("blaze", b + Vector2(-5.4, -1.3))
 
 
 ## The Town laid waste: the keep a black shell broken low, the sky through its
@@ -2142,8 +2813,9 @@ func _city_ruin(b: Vector2) -> void:
 	_rubble(b + Vector2(4.6, 0.55), 1.6, 5)
 	_spot("smoke", k + Vector2(-2.2, -3.4))
 	_spot("smoke", b + Vector2(3.4, -3.2))
-	_spot("flame", b + Vector2(-5.6, 0.3))
-	_spot("flame", b + Vector2(4.4, 0.25))
+	_spot("blaze", b + Vector2(-5.6, 0.4))
+	_spot("blaze", b + Vector2(4.4, 0.35))
+	_spot("blaze", k + Vector2(-2.9, -0.3))
 
 
 # ---------------------------------------------------------------- the gnawing

@@ -67,6 +67,9 @@ const ROADS := [
 const RIVER := [Vector2(3.0, -32.0), Vector2(5.0, -24.0), Vector2(0.0, -16.0), Vector2(-1.0, -7.0), Vector2(-6.0, 2.0),
 		Vector2(-2.0, 10.0), Vector2(-4.0, 17.0), Vector2(-8.0, 24.0), Vector2(-5.0, 32.0)]
 const BRIDGES := [Vector2(-1.0, -7.6), Vector2(-4.0, 17.3)]
+## Where the river bleeds below a ravaged Area on its banks (the user's ask of
+## 2026-12-10), down its course by z (metres): red from x to y, threads of it to z.
+const BLEEDS := {"harbour": Vector3(-14.0, -2.0, 10.5)}
 ## Ploughland [middle, size, lean], pine woods [middle, trees, spread], mountains
 ## [foot, size] and tufts of grass.
 const FIELDS := [[Vector2(-26.0, 2.0), Vector2(12.0, 6.0), 0.3], [Vector2(24.0, 3.0), Vector2(10.0, 5.0), -0.3],

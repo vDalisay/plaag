@@ -84,9 +84,14 @@ const GROW := [1.0, 1.05, 1.1, 1.145, 1.12]
 const SHRINK := [1.0, 1.03, 1.07, 1.12, 1.12]
 ## The boat's rocking, a pose every quarter second (radians).
 const ROCK := [0.0, 0.045, 0.0, -0.045]
-## The anims' drawings a second, and the candle's flame in its uneven order.
-const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0}
+## The anims' drawings a second, and the candle's flame and the ruins' fires in their
+## uneven orders.
+const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0, "blaze": 9.0}
 const FLAME_ORDER := [0, 1, 2, 1, 3, 0, 2, 3]
+const BLAZE_ORDER := [0, 2, 1, 3, 5, 4, 1, 0, 3, 2, 4, 5]
+const ORDERS := {"flame": FLAME_ORDER, "blaze": BLAZE_ORDER}
+## How far the candle's warmth reaches in the page's inks (metres; page.gdshader warm_at).
+const CANDLE_WARM := 17.0
 ## The crows over the Plague Pits: [middle offset from its base, radius x, radius z,
 ## radians a second, start].
 const CROWS := [[Vector2(0.5, -9.5), 6.0, 2.6, 0.32, 0.0], [Vector2(0.5, -9.5), 4.6, 2.0, 0.32, 2.4],
@@ -164,6 +169,7 @@ var _ticks := 0
 var _anims: Array = []        # {"mesh", "frames", "fps", "phase"}
 var _crows: Array = []        # {"node", "middle", "rx", "rz", "speed", "start"}
 var _boat: Node3D
+var _glints: ShaderMaterial
 
 @onready var _rat: Node3D = $LeadRat
 @onready var _colony: Node3D = $Colony
@@ -300,6 +306,9 @@ func _use_four_inks() -> void:
 	# The scroll's paper is cold, and it is not burnt round the picture's edge.
 	_page_mat.set_shader_parameter("pal_cream", PAPER)
 	_page_mat.set_shader_parameter("edge_burn", 0.0)
+	# The candle warms the inks round it and keeps lantern's night off them.
+	var candle := _candle_at()
+	_page_mat.set_shader_parameter("warm_at", Vector4(candle.x, candle.z, CANDLE_WARM, 1.0))
 	var env := ($WorldEnvironment as WorldEnvironment).environment.duplicate() as Environment
 	env.background_color = Color.BLACK
 	($WorldEnvironment as WorldEnvironment).environment = env
@@ -346,7 +355,14 @@ func _print_mat(tex: Texture2D) -> ShaderMaterial:
 	if tex != null:
 		mat.set_shader_parameter("print_tex", tex)
 	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
+	mat.set_shader_parameter("candle_at", _candle_at())
 	return mat
+
+
+## The candle on the desk: the foot of its flame and its height (shire_light.gdshaderinc).
+static func _candle_at() -> Vector3:
+	var c: Vector2 = Scroll.PROPS["candle"]
+	return Vector3(c.x, Scroll.CANDLE_H, c.y)
 
 
 ## A print laid flat over world `r` (metres) at height `y`, under `parent` (whose
@@ -365,15 +381,22 @@ func _quad(parent: Node3D, r: Rect2, tex: Texture2D, y: float) -> MeshInstance3D
 
 
 ## The river's glints: a ribbon along it, broken at the bridges, its slivers
-## running downstream.
+## running downstream; a little wider than the river, so that where it bleeds below
+## a ravaged Area (Land.BLEEDS) the blood can lap over its banks.
 func _lay_river() -> void:
 	var path: Array = _scroll.smooth(Land.RIVER, 0.5)
 	var mat := ShaderMaterial.new()
 	mat.shader = GLINTS
 	mat.set_shader_parameter("motion", 0.0 if _reduced else 1.0)
+	mat.set_shader_parameter("candle_at", _candle_at())
+	mat.set_shader_parameter("wide", 1.4)
+	_glints = mat
+	for id: String in Land.BLEEDS:
+		if Run.is_ravaged(id) and not id in ravages:
+			_bleed(id)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := 0.75
+	var half := 0.75 * 1.4
 	var along := 0.0
 	var last_l := Vector3.ZERO
 	var last_r := Vector3.ZERO
@@ -409,6 +432,24 @@ func _lay_river() -> void:
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+
+
+## The river bleeds below `id` (Land.BLEEDS).
+func _bleed(id: String) -> void:
+	if _glints == null:
+		return
+	var span: Vector3 = Land.BLEEDS[id]
+	_glints.set_shader_parameter("blood", Vector4(span.x, span.y, span.z, 1.0))
+
+
+## How far the water that bleeds below `id` lies from its landmark (metres).
+func _water_from(id: String) -> float:
+	var span: Vector3 = Land.BLEEDS[id]
+	var most := INF
+	for p: Vector2 in _scroll.smooth(Land.RIVER, 0.5):
+		if p.y > span.x and p.y < span.y:
+			most = minf(most, p.distance_to(Land.base(id)))
+	return most
 
 
 ## Each place: its landmark printed apart on a pivot at its foot (it grows from
@@ -563,7 +604,7 @@ func _add_anim(parent: Node3D, kind: String, frames: Array[Texture2D], phase: fl
 	parent.add_child(holder)
 	var m := _quad(holder, r, frames[0], y)
 	m.position = Vector3(r.get_center().x, y, r.get_center().y)
-	_anims.append({"mesh": m, "frames": frames, "fps": ANIM_FPS.get(kind, 6.0), "phase": phase, "flame": kind == "flame"})
+	_anims.append({"mesh": m, "frames": frames, "fps": ANIM_FPS.get(kind, 6.0), "phase": phase, "order": ORDERS.get(kind, [])})
 	return holder
 
 
@@ -712,7 +753,8 @@ func _tick() -> void:
 	for a: Dictionary in _anims:
 		var frames: Array[Texture2D] = a["frames"]
 		var k := int(floor(t * float(a["fps"]) + float(a["phase"]) * frames.size()))
-		var f: int = FLAME_ORDER[k % FLAME_ORDER.size()] if a["flame"] else k % frames.size()
+		var order: Array = a["order"]
+		var f: int = order[k % order.size()] if not order.is_empty() else k % frames.size()
 		((a["mesh"] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("print_tex", frames[f])
 	_step_crows()
 	if _boat != null:
@@ -884,6 +926,9 @@ func _set_burn(id: String, burn: float, step: float) -> void:
 	for a: Array in b["anims"]:
 		var passed := from.distance_to(a[1]) / reach <= burn
 		(a[0] as Node3D).visible = passed == bool(a[2])
+	# Once the fire is at the water, the river bleeds.
+	if Land.BLEEDS.has(id) and burn * reach >= _water_from(id):
+		_bleed(id)
 
 
 ## `id` burnt down: its ruin stands, its fire is out, the crows come, and it is saved.
