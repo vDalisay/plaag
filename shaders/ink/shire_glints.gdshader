@@ -4,12 +4,15 @@
 // UV.x is metres along the river, UV.y across the ribbon (0..1), which is a little
 // wider than the river so that its blood can stain the banks.
 //
-// Below a ravaged Area by the water the river bleeds (the user's ask of 2026-12-10):
-// `blood` (world z, metres down the river) seeps in off the west bank at .x, ragged
-// against the stream, and spreads east as it goes down until it fills the river, its
-// edge torn into tongues that the stream carries; at .y it breaks into red threads
-// that drift on down to .z, thinning as they go; clots drift black in the red. Off
-// while .w is 0.
+// Below a ravaged Area by the water the river bleeds (the user's ask of 2026-12-10,
+// and again later that day: it streams, it is not a red block on the water). The
+// blood in the water is a stain carried down by the stream: torn streaks of our red,
+// drawn out along the current and sheared as two of them drift at their own pace,
+// never more than about half the water. `blood` (metres along the ribbon): it comes
+// in off the west bank at .x, spreads east as it goes down, is thickest to .y and
+// thins to nothing at .z; off while .w is 0. `blood_run` is how far below .x it has
+// run yet (it runs down from the ruin when the river first bleeds). The tongues and
+// clots that the stream carries over it are particles (shire_blood_run.gdshader).
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
@@ -23,6 +26,10 @@ uniform float speed = 0.8;
 // The ribbon's half-width over the glints' own (their lanes keep to the middle).
 uniform float wide = 1.4;
 uniform vec4 blood = vec4(0.0);
+uniform float blood_run = 1.0e6;
+// The bridges, x-z: the ribbon stops short of them, and the blood comes out from
+// under them torn, not cut square.
+uniform vec2 bridges[2];
 
 varying vec3 world;
 
@@ -67,46 +74,32 @@ void fragment() {
 	vec3 col = glint.rgb * k;
 	float red = 0.0;
 	if (blood.w > 0.5) {
-		float z = world.z;
+		float a = UV.x;
+		float from = a - blood.x;
 		// Across, signed: +1 on the west bank, where the Harbour burns; the river's own
 		// edge lies at 0.9 of the ribbon, and the blood laps a little over it.
 		float s = (UV.y - 0.5) * 2.0;
 		float across = abs(s);
 		float bank = 0.93 + (ink_noise(world.xz * 1.4) - 0.5) * 0.16;
-		// Its edges are carried down with the stream, in the glints' poses.
-		float drift = t * speed * 0.45;
-		// It seeps in off the west bank, ragged against the stream, and spreads east as
-		// it goes down until it fills the river, its east edge torn into tongues.
-		float head = blood.x - 0.4 - 1.8 * ink_noise(vec2(UV.y * 7.0, 1.7));
-		float spread = clamp((z - head) / 5.0, 0.0, 1.0);
-		float front = 0.92 - 2.1 * spread + (ink_noise(vec2(z * 0.9 - drift, 3.3)) - 0.5) * 0.8;
-		// Pushing on down in slow pulses, its foot broken into tongues.
-		float pulse = (ink_noise(vec2(floor(TIME * 3.0) * motion * 0.37, 4.1)) - 0.5) * 1.6;
-		float tail = blood.y + pulse + (ink_noise(vec2(UV.y * 6.0, 2.9 + drift * 0.3)) - 0.5) * 4.0;
-		float solid = step(head, z) * step(z, tail) * step(front, s) * step(across, bank);
-		// The threads: long red slivers drifting down off its edge and its foot, fewer
-		// the farther they go.
-		float thin = clamp((z - blood.y) / max(blood.z - blood.y, 1.0), 0.0, 1.0);
-		float threads = 0.0;
-		if (z > head + 2.5 && z < blood.z) {
-			for (int lane = 0; lane < 5; lane++) {
-				float fl = float(lane);
-				float yl = (UV.y - 0.5) * 1.25 + 0.5;
-				threads = max(threads, run(UV.x - t * speed * (0.55 + 0.12 * fl) + fl * 3.1, yl, fl + 11.0, 3.4 + fl * 0.6,
-						0.09 * (1.0 - 0.6 * thin), 0.25 + 0.7 * thin));
+		// Where it has run to yet, its front torn.
+		float front = blood_run + (ink_noise(vec2(UV.y * 5.0, 6.1 + floor(TIME * 4.0) * motion)) - 0.5) * 1.4;
+		if (from > -0.8 && a < blood.z && from < front) {
+			// It has the west side first and spreads east as it goes down.
+			float west = (s + 1.0) * 0.5;
+			float spread = clamp(from / 7.0, 0.0, 1.0);
+			float reach = 0.45 + 0.65 * spread;
+			float side = smoothstep(1.0 - reach - 0.12, 1.0 - reach + 0.12, west);
+			// Thickest where it pours in, thinning to nothing at its end.
+			float thick = smoothstep(-0.8, 0.6, from) * (1.0 - smoothstep(blood.y - blood.x, blood.z - blood.x, from))
+					* (0.44 + 0.1 * (1.0 - spread));
+			for (int i = 0; i < 2; i++) {
+				thick *= smoothstep(2.3, 3.3, distance(world.xz, bridges[i]) + (ink_noise(vec2(UV.y * 6.0, 9.1)) - 0.5) * 0.9);
 			}
-			threads *= step(across, bank);
-		}
-		red = max(solid, threads);
-		// Clots drifting black in the red.
-		float clot = 0.0;
-		for (int lane = 0; lane < 2; lane++) {
-			float fl = float(lane);
-			clot = max(clot, run(UV.x - t * speed * 0.6 + fl * 2.2, y, fl + 21.0, 1.9 + fl * 0.8, 0.06, 0.45));
-		}
-		if (solid > 0.5) {
-			on = clot;
-			col = vec3(0.006, 0.005, 0.004);
+			// Torn streaks carried down by the stream, two at their own pace.
+			float drift = t * speed;
+			float n1 = ink_noise(vec2((a - drift * 0.6) * 0.42, UV.y * 6.5 + 1.3));
+			float n2 = ink_noise(vec2((a - drift * 0.95) * 0.85, UV.y * 7.5 + 8.7));
+			red = step(n1 * 0.6 + n2 * 0.4, side * thick) * step(across, bank);
 		}
 	}
 	if (red > 0.5 && on < 0.5) {

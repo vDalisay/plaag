@@ -30,7 +30,8 @@ extends RefCounted
 ## paper wears with every one (burns bitten into its edges, an ink spill, a cup's
 ## ring); fires burn on in the ruins, their smoke billowing over them (the "blaze",
 ## "blaze_s" and "plume" anims, after the user's concept of 2026-12-10), and below the Harbour the river
-## runs red (Land.BLEEDS; in the game, on the glints' ribbon). A ruin and its waste
+## runs red (Land.BLEEDS; in the game, a stain on the glints' ribbon and tongues of
+## blood carried down it as particles). A ruin and its waste
 ## are drawn from the dice the standing ones would have
 ## thrown, and the dice are put back after, so the rest of the sheet is the same
 ## drawing whatever has burnt. An Area whose ravage is to play (`ravaging`) is
@@ -1518,8 +1519,8 @@ func _river() -> void:
 ## Below a ravaged Area by the water the river runs red (Land.BLEEDS), on the whole
 ## sheet alone and on its own dice: red from where it seeps up against the stream to
 ## where it breaks, then red threads drawn out down the stream, fewer as they go,
-## clots black in the red. In the game it bleeds on the glints' ribbon instead
-## (shire_glints.gdshader), where it drifts.
+## clots black in the red. In the game it runs instead: a stain on the glints' ribbon
+## (shire_glints.gdshader) and tongues the stream carries (shire_blood_run.gdshader).
 func _bleed() -> void:
 	if _apart:
 		return

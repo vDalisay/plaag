@@ -160,6 +160,15 @@ func _check() -> void:
 		for id: String in to_burn:
 			_expect(id in Run.shire_ravaged, id + " should be saved as shown ravaged")
 	_expect(Run.pending_ravages().is_empty(), "no ravage should be left")
+	# Below a ravaged Area by the water the river bleeds: its blood's particles run
+	# (rendered only: headless, nothing is printed and there is no river).
+	var bled: Dictionary = shire.get("_bled")
+	for id: String in Land.BLEEDS if DisplayServer.get_name() != "headless" else []:
+		if Run.is_ravaged(id):
+			var parts: GPUParticles3D = bled.get(id)
+			_expect(parts != null and parts.emitting and parts.amount > 0, "the river should bleed below " + id)
+		else:
+			_expect(not bled.has(id), "the river should not bleed below " + id + " while it stands")
 	# The reveal, once.
 	if "--shire-reveal" in OS.get_cmdline_user_args():
 		_expect(String(shire.get("revealing")) == far or Run.pending_reveals() == [far], "the reveal of " + far + " should be playing")
@@ -406,6 +415,26 @@ func _film(names: PackedStringArray) -> void:
 					await _still("bite_%s_%02d" % [id, k])
 				Input.action_release("surge")
 				return
+			"blood":
+				# The river bleeding below the Harbour, close: where it pours in off the bank,
+				# and down to where it breaks into tongues.
+				var bled: Dictionary = shire.get("_bled")
+				print("  blood: ", bled)
+				for z: float in [-11.0, -3.0]:
+					var near := Vector2.ZERO
+					for p: Vector2 in Land.RIVER:
+						if absf(p.y - z) < absf(near.y - z) or near == Vector2.ZERO:
+							near = p
+					cam.set("least_view", 14.0)
+					cam.set("hold_at", Vector3(near.x, 0, z))
+					cam.set("hold", 1.0)
+					cam.call("snap")
+					await _wait(2.6)
+					for k in 4:
+						await _still("blood_%d_%d" % [int(-z), k])
+						await _wait(0.25)
+				cam.set("least_view", 28.0)
+				cam.set("hold", 0.0)
 			"conga":
 				# The line behind the Lead Rat on a winding walk: east, north, west, south.
 				var rat: Node3D = shire.get("_rat")
