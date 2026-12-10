@@ -22,7 +22,8 @@ const SHOWN := ["wide", "walk0", "throw", "walk2", "spent0", "ward0", "bow1", "l
 
 ## bend: waist, chest, shoulder, neck. hem: how wide the coat stands. wing: he
 ## holds it out by the hands. beak: degrees down; jaw: how far it is open; look:
-## degrees the head is turned to his right. staff: the way the staff runs up from
+## degrees the head is turned to his right. glare: the head thrown back and the
+## eye shown, for the blows. staff: the way the staff runs up from
 ## its foot. bare: the flask has left his hand.
 const POSES := {
 	"walk0": {"bend": [8, 18, 36, 58], "twist": -8, "hem": 1.24, "trail": -0.30, "right": Vector3(-0.72, 2.45, 0.85), "left": Vector3(0.95, 2.35, 0.95), "beak": 30, "staff": Vector3(0.10, 1.0, 0.34), "swing": 0.30},
@@ -31,20 +32,20 @@ const POSES := {
 	"walk3": {"bend": [10, 20, 38, 60], "twist": 3, "hem": 1.15, "trail": -0.45, "bob": 0.10, "right": Vector3(-0.70, 2.40, 0.85), "left": Vector3(0.95, 2.40, 0.80), "beak": 28, "staff": Vector3(0.12, 1.0, 0.16), "swing": -0.06, "look": -8},
 	# The curtain: shut to the beak, thrown open, and down he goes to the house.
 	"bud": {"bend": [-2, 2, 14, 34], "hem": 1.05, "bud": true, "right": Vector3(-0.35, 3.0, 1.0), "left": Vector3(0.40, 2.8, 1.05), "beak": 46, "staff": Vector3(-0.06, 1.0, 0.05), "swing": 0.0},
-	"wide": {"bend": [-8, -10, -2, 12], "hem": 0.78, "wing": true, "right": Vector3(-3.3, 4.55, 0.15), "left": Vector3(3.15, 3.65, 0.25), "beak": -4, "jaw": 34, "look": -20, "staff": Vector3(0.55, 1.0, 0.05), "swing": 0.5},
-	"wide1": {"bend": [-12, -14, -6, 8], "hem": 0.78, "wing": true, "right": Vector3(-3.5, 4.15, 0.0), "left": Vector3(3.0, 4.0, 0.1), "beak": -12, "jaw": 50, "look": -10, "staff": Vector3(0.62, 1.0, 0.0), "swing": 0.2},
+	"wide": {"glare": 1.0, "bend": [-8, -10, -2, 12], "hem": 0.78, "wing": true, "right": Vector3(-3.3, 4.55, 0.15), "left": Vector3(3.15, 3.65, 0.25), "beak": -4, "jaw": 34, "look": -20, "staff": Vector3(0.55, 1.0, 0.05), "swing": 0.5},
+	"wide1": {"glare": 1.0, "bend": [-12, -14, -6, 8], "hem": 0.78, "wing": true, "right": Vector3(-3.5, 4.15, 0.0), "left": Vector3(3.0, 4.0, 0.1), "beak": -12, "jaw": 50, "look": -10, "staff": Vector3(0.62, 1.0, 0.0), "swing": 0.2},
 	"bow0": {"bend": [26, 44, 62, 80], "hem": 0.95, "wing": true, "right": Vector3(-2.6, 2.6, -1.0), "left": Vector3(1.0, 1.6, 1.9), "beak": 60, "staff": Vector3(0.05, 1.0, 0.25), "swing": 0.0},
 	"bow1": {"bend": [52, 78, 94, 104], "hem": 1.0, "wing": true, "sink": 0.25, "right": Vector3(-3.0, 2.9, -1.1), "left": Vector3(1.3, 0.75, 2.35), "beak": 92, "staff": Vector3(0.1, 1.0, -0.3), "swing": 0.1},
 	"bow2": {"bend": [58, 86, 102, 112], "hem": 1.0, "wing": true, "sink": 0.35, "right": Vector3(-3.1, 2.6, -1.0), "left": Vector3(1.4, 0.6, 2.3), "beak": 98, "staff": Vector3(0.1, 1.0, -0.36), "swing": -0.1},
 	# The flask.
 	"pour": {"bend": [10, 24, 38, 54], "twist": -30, "hem": 1.15, "right": Vector3(-1.2, 1.7, 0.4), "left": Vector3(0.95, 2.6, 1.1), "beak": 44, "flask": true, "staff": Vector3(0.2, 1.0, 0.2), "swing": 0.15},
-	"aloft": {"bend": [-16, -22, -12, 6], "twist": -38, "hem": 1.05, "trail": -0.2, "right": Vector3(-1.75, 4.25, -0.45), "left": Vector3(1.75, 3.0, 1.35), "beak": 0, "jaw": 20, "flask": true, "look": -26, "staff": Vector3(0.45, 1.0, 0.35), "swing": 0.45},
+	"aloft": {"glare": 0.9, "bend": [-16, -22, -12, 6], "twist": -38, "hem": 1.05, "trail": -0.2, "right": Vector3(-1.75, 4.25, -0.45), "left": Vector3(1.75, 3.0, 1.35), "beak": 0, "jaw": 20, "flask": true, "look": -26, "staff": Vector3(0.45, 1.0, 0.35), "swing": 0.45},
 	"throw": {"bare": true, "bend": [24, 46, 66, 78], "twist": 42, "hem": 1.15, "trail": 0.3, "right": Vector3(0.35, 2.1, 2.75), "left": Vector3(1.9, 2.5, -1.2), "beak": 50, "jaw": 24, "staff": Vector3(0.3, 1.0, -0.5), "swing": -0.6},
 	"after": {"bare": true, "bend": [30, 54, 72, 84], "twist": 56, "hem": 1.15, "trail": 0.25, "right": Vector3(1.35, 1.35, 2.1), "left": Vector3(1.9, 2.9, -1.2), "beak": 56, "staff": Vector3(0.3, 1.0, -0.45), "swing": -0.2},
 	# The lancet, reaching further than an arm does.
 	"lancet": {"bend": [30, 52, 70, 78], "twist": 22, "hem": 1.1, "trail": 0.35, "right": Vector3(-0.35, 2.1, 3.0), "left": Vector3(1.9, 3.4, -0.6), "beak": 44, "jaw": 30, "blade": Vector3(0.05, -0.28, 1), "staff": Vector3(0.35, 1.0, -0.4), "swing": -0.5},
-	"lancet1": {"bend": [22, 40, 58, 70], "twist": 12, "hem": 1.1, "trail": 0.2, "right": Vector3(-0.55, 2.4, 2.55), "left": Vector3(1.8, 3.7, -0.5), "beak": 36, "jaw": 44, "blade": Vector3(0.10, 0.05, 1), "staff": Vector3(0.3, 1.0, -0.3), "swing": 0.3},
-	"draw": {"bend": [-8, -6, 8, 28], "twist": -26, "hem": 1.1, "right": Vector3(-1.0, 3.5, -0.4), "left": Vector3(0.95, 2.9, 1.3), "beak": 24, "blade": Vector3(-0.35, 0.9, 0.2), "look": -22, "staff": Vector3(0.05, 1.0, 0.25), "swing": 0.0},
+	"lancet1": {"glare": 0.7, "bend": [22, 40, 58, 70], "twist": 12, "hem": 1.1, "trail": 0.2, "right": Vector3(-0.55, 2.4, 2.55), "left": Vector3(1.8, 3.7, -0.5), "beak": 36, "jaw": 44, "blade": Vector3(0.10, 0.05, 1), "staff": Vector3(0.3, 1.0, -0.3), "swing": 0.3},
+	"draw": {"glare": 0.8, "bend": [-8, -6, 8, 28], "twist": -26, "hem": 1.1, "right": Vector3(-1.0, 3.5, -0.4), "left": Vector3(0.95, 2.9, 1.3), "beak": 24, "blade": Vector3(-0.35, 0.9, 0.2), "look": -22, "staff": Vector3(0.05, 1.0, 0.25), "swing": 0.0},
 	# Wards: shut up tight in his own weather.
 	"ward0": {"bend": [-2, 2, 12, 30], "hem": 1.15, "bud": true, "smoke": 0.0, "right": Vector3(-0.30, 3.1, 1.0), "left": Vector3(0.36, 2.9, 1.05), "beak": 34, "staff": Vector3(-0.04, 1.0, 0.04), "swing": 0.0},
 	"ward1": {"bend": [2, 6, 16, 34], "hem": 1.22, "bud": true, "smoke": 0.9, "right": Vector3(-0.34, 3.0, 1.0), "left": Vector3(0.36, 3.0, 1.05), "beak": 38, "staff": Vector3(-0.04, 1.0, 0.04), "swing": 0.12},
@@ -205,10 +206,15 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	var face := flat * cos(tip) - Vector3.UP * sin(tip)
 	var up := left.cross(face) * -1.0
 	# The cowl follows the beak down only by half.
-	var bow := flat * cos(tip * 0.5) - Vector3.UP * sin(tip * 0.5)
+	# glare: he throws his head back, the brim lifts off the eye and it shows.
+	var g := float(p.get("glare", 0.0))
+	var lift := tip * 0.5 - g * 0.22
+	var bow := flat * cos(lift) - Vector3.UP * sin(lift)
 	var mid := neck + Vector3.UP * 0.16 + flat * 0.10
 	var bup := left.cross(bow) * -1.0
-	_hat(k, mid, bow, bup, left, true)
+	_hat(k, mid, bow, bup, left, g <= 0.0)
+	if g > 0.0:
+		_glare(k, mid + bup * 0.30 + bow * 0.04, left.cross(bup).normalized(), bup, left, g)
 	_beak(k, mid + bow * 0.30 - up * 0.10, face, up, left, float(p.get("jaw", 0.0)), 1.25)
 
 
@@ -237,6 +243,22 @@ static func _hat(k: Knife, mid: Vector3, face: Vector3, up: Vector3, left: Vecto
 		var at := mid + face * 0.34 + up * 0.08 + left * 0.10
 		var out := (face + up * 0.5).normalized()
 		k.sliver(at - left * 0.16 - up * 0.03, at + left * 0.12 + up * 0.04, 0.075, out, TRIM)
+
+
+## The eye when he means it: a long slit of the enemy's ink slanting down to the
+## beak, a black lid over it, and a spark of bone struck off its outer corner.
+static func _glare(k: Knife, c: Vector3, fwd: Vector3, up: Vector3, left: Vector3, g: float) -> void:
+	# Just under the brim's front lip, beside the beak, where the light catches it.
+	var out := (fwd * 0.70 + up * 0.70).normalized()
+	var at := c + fwd * 1.00 - up * 0.18 + left * 0.36
+	var inner := at - left * 0.30 - up * 0.12
+	var outer := at + left * 0.30 + up * 0.08
+	k.sliver(inner - up * 0.04, outer - up * 0.02, 0.22 * g, out, INK)
+	k.sliver(inner + out * 0.01, outer + out * 0.01, 0.085 * g, out, TRIM, -up * 0.02)
+	# The glint: struck off the outer corner, out and down, with a short cross.
+	var spark := outer + out * 0.03 - up * 0.04
+	k.sliver(spark - left * 0.04, spark + left * 0.30 - up * 0.20 + fwd * 0.10, 0.075 * g, out, BONE)
+	k.sliver(spark + left * 0.02 - up * 0.20 + fwd * 0.08, spark + left * 0.16 - up * 0.02 + fwd * 0.04, 0.05 * g, out, BONE)
 
 
 static func _hood(k: Knife, mid: Vector3, face: Vector3, up: Vector3, left: Vector3, glass: bool) -> void:
