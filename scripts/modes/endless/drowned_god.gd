@@ -379,7 +379,7 @@ func _will(delta: float) -> void:
 	if limbs.size() < LIMBS[titan.stage] and _rise_left <= 0.0:
 		_rise_left = 0.16
 		_raise()
-	var heading: Vector3 = scene._colony.heading
+	var heading: Vector3 = scene._colony.surge_heading() if held else scene._colony.heading
 	for great in limbs:
 		if great.state == Great.HANG and great.limb.root.distance_to(lead.position) > 9.0 + great.reach() * 0.75:
 			great.sink()

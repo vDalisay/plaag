@@ -125,7 +125,7 @@ func _rear(by_surge: bool) -> void:
 	thrown = by_surge
 	gather = 0.42 if by_surge else GATHER
 	at = lead.position
-	heading = scene._colony.heading if by_surge else _thickest()
+	heading = scene._colony.surge_heading() if by_surge else _thickest()
 	_measure()
 	var sizes: Array = SIZES[CRESTS[titan.stage] - 1]
 	_share = SHARES[sizes.size() - 1]
@@ -141,7 +141,7 @@ func _throw() -> void:
 	thrown = true
 	var lead_crest := crests[0]
 	var front := at + heading * float(lead_crest.front)
-	heading = scene._colony.heading
+	heading = scene._colony.surge_heading()
 	if lead_crest.phase == "roll":
 		at = front - heading * float(lead_crest.front)
 	if lead_crest.phase == "gather":

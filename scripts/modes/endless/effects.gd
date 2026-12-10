@@ -290,7 +290,7 @@ func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
 ## The Champion's Sword: a greatsword cut dragged from the Lead Rat down the street
 ## it faces, stopped by a wall or hedge; returns the cut.
 func drag_sword() -> Dictionary:
-	var way := colony.heading
+	var way := colony.surge_heading()
 	way.y = 0.0
 	way = way.normalized() if way.length_squared() > 0.01 else Vector3.FORWARD
 	var from := lead.position + way * 0.8

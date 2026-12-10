@@ -91,7 +91,7 @@ var engaged := false
 static func aim_surge(colony: Colony) -> void:
 	var nearest: Node3D
 	var least := INF
-	var lead := colony.lead_position()
+	var lead := colony.surge_center()
 	for target: Node3D in colony.get_tree().get_nodes_in_group("raid_quarry"):
 		var hp := target.get_node_or_null("Infection") as InfectionComponent
 		if not hp or hp.is_dead() or is_inf(hp.ward_left) or hp.shared_meter and is_inf(hp.shared_meter.ward_left):

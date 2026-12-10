@@ -369,6 +369,14 @@ void ColonySim::set_surge(bool surging, const PackedVector3Array &targets) {
 	}
 }
 
+void ColonySim::set_surge_point(const Vector3 &at) {
+	core.surge_at = std::isfinite((float)at.x) && std::isfinite((float)at.z);
+	if (core.surge_at) {
+		core.surge_px = (float)at.x;
+		core.surge_pz = (float)at.z;
+	}
+}
+
 void ColonySim::refresh_surge_targets(const PackedInt64Array &slots) {
 	refresh_targets(core, slots.ptr(), (int)slots.size());
 }
@@ -942,6 +950,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_houses", "handles", "doors", "normals", "living"), &ColonySim::set_houses);
 	ClassDB::bind_method(D_METHOD("set_danger_zones", "zones"), &ColonySim::set_danger_zones);
 	ClassDB::bind_method(D_METHOD("set_surge", "surging", "targets"), &ColonySim::set_surge);
+	ClassDB::bind_method(D_METHOD("set_surge_point", "at"), &ColonySim::set_surge_point);
 	ClassDB::bind_method(D_METHOD("refresh_surge_targets", "slots"), &ColonySim::refresh_surge_targets);
 	ClassDB::bind_method(D_METHOD("clear_surge_targets"), &ColonySim::clear_surge_targets);
 
