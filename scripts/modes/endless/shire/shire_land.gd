@@ -23,12 +23,19 @@ const LAND := Rect2(-55.0, -25.0, 110.0, 50.0)
 ##   it, or on the ground just before the door (zone()), it stands on the landmark.
 ## - `patch`: for an Area, the land that lies under ink until a run reaches it (an
 ##   empty Rect2 for the Town, which is always reached).
+## - `waste`: for an Area, the land laid waste with it once a run has passed it
+##   (Run.is_ravaged()): its woods stand dead, its fields lie cracked, its ground is
+##   scorched. The four do not overlap.
 ## The Abbey has a patch and its ruins, but no door until its streets exist.
 const PLACES := {
-	"town": {"base": Vector2(38.0, 10.0), "door": Vector2(38.0, 10.2), "foot": Rect2(25.6, -1.0, 23.6, 11.0), "patch": Rect2()},
-	"harbour": {"base": Vector2(-7.0, -11.0), "door": Vector2(-6.2, -11.0), "foot": Rect2(-15.0, -17.5, 12.0, 6.5), "patch": Rect2(-16.0, -21.0, 18.0, 14.5)},
-	"pits": {"base": Vector2(22.0, -12.0), "door": Vector2(22.0, -12.0), "foot": Rect2(15.0, -21.0, 15.0, 9.0), "patch": Rect2(13.0, -25.0, 19.0, 17.0)},
-	"countryside": {"base": Vector2(-42.0, -9.0), "door": Vector2(-42.4, -10.4), "foot": Rect2(-49.0, -15.0, 13.0, 4.6), "patch": Rect2(-51.0, -18.0, 17.0, 12.5)},
+	"town": {"base": Vector2(38.0, 10.0), "door": Vector2(38.0, 10.2), "foot": Rect2(25.6, -1.0, 23.6, 11.0), "patch": Rect2(),
+		"waste": Rect2(10.0, -6.0, 46.0, 32.0)},
+	"harbour": {"base": Vector2(-7.0, -11.0), "door": Vector2(-6.2, -11.0), "foot": Rect2(-15.0, -17.5, 12.0, 6.5), "patch": Rect2(-16.0, -21.0, 18.0, 14.5),
+		"waste": Rect2(-32.0, -26.0, 38.0, 20.0)},
+	"pits": {"base": Vector2(22.0, -12.0), "door": Vector2(22.0, -12.0), "foot": Rect2(15.0, -21.0, 15.0, 9.0), "patch": Rect2(13.0, -25.0, 19.0, 17.0),
+		"waste": Rect2(6.0, -26.0, 50.0, 20.0)},
+	"countryside": {"base": Vector2(-42.0, -9.0), "door": Vector2(-42.4, -10.4), "foot": Rect2(-49.0, -15.0, 13.0, 4.6), "patch": Rect2(-51.0, -18.0, 17.0, 12.5),
+		"waste": Rect2(-56.0, -26.0, 24.0, 36.0)},
 	"abbey": {"base": Vector2(-24.0, 18.0), "foot": Rect2(-29.0, 12.0, 10.5, 6.5), "patch": Rect2(-31.0, 9.0, 15.0, 11.5)},
 	"nest": {"base": Vector2(-46.0, 17.0), "door": Vector2(-46.0, 17.0), "foot": Rect2(-51.0, 14.0, 10.0, 2.6)},
 	"starstone": {"base": Vector2(6.0, 15.0), "door": Vector2(6.0, 14.4), "foot": Rect2(2.0, 11.6, 8.0, 2.6)},
@@ -124,6 +131,11 @@ static func zone(id: String) -> Rect2:
 ## The patch an Area's land lies on (an empty Rect2 for the Town).
 static func patch(id: String) -> Rect2:
 	return (PLACES.get(id, {}) as Dictionary).get("patch", Rect2())
+
+
+## The land laid waste with the Area `id` (an empty Rect2 for anything else).
+static func waste(id: String) -> Rect2:
+	return (PLACES.get(id, {}) as Dictionary).get("waste", Rect2())
 
 
 ## Whether `id` is one of the Areas on the road (not the Nest or the Starstone).

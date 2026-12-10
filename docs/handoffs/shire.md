@@ -38,6 +38,18 @@ Built from docs/plan/shire.md (decision docs/adr/0011). Branch `claude/shire-30a
     - The boat rocks at the jetty (4 poses a second).
     - Three crows wheel over the Plague Pits' church, wings up and down (2 drawings).
     - The candle's flame burns: red tongues in a black rim with a bone heart, 4 drawings in an uneven order.
+- **Ravaged Areas** (the user's ask of 2026-12-10: when an Area is completed, a ruined variant takes its place on the map, and the map looks used and burnt; their concept is `docs/reference/woodcut/shire_ravaged_by_the_user.png`):
+  - **Which Areas lie ravaged.** `Run.is_ravaged(id)` is true for every Area before `furthest_area` on the road (a run has walked on from it). It is also true for the road's last Area once it is reached and an Archangel has been beaten (`mode_progress.archangels_beaten`). `Run.shire_ravaged` (`[run] shire_ravaged`) lists those whose ravage the Shire has shown, and `Run.pending_ravages()` those still to show.
+  - **The ruins** (`shire_scroll.gd`, "the landmarks in ruins"). Each ruin is drawn over the same base as the standing landmark, from the same parts:
+    - The Town: the keep a black shell with the sky through its windows; the high tower and the wall towers broken off; the west cone and the spire thrown down; the houses burnt out or fallen in under their roofs; the wall breached and one stretch toppled whole; the gate standing with its door (the door that is bitten).
+    - The Harbour: the tower stump; a burnt-out house still smoking; another fallen in; the hall gutted but standing with its great doors; the stalls thrown down; the jetty broken; the boat sunk with her mast down and a black rag of sail.
+    - The Plague Pits: the church's gable front still standing with our red cross running on it and its peak broken; the iron cross fallen in the grass; the nave roofless, its long wall black with lancets open to the sky; the annex fallen in; the chapel house a shell; the cypresses burnt to snags; the graves, and a plague pit dug behind.
+    - The Countryside: the farmhouse burnt out, its chimney standing and smoking; the cottage fallen in; the stook a smouldering heap; the fence broken; the bare tree.
+    - Burnt-out shells are charred black with the paper showing through their openings. The one wall left pale is the one with the door, edged black, with soot licked up it. Smoke and flames rise from them in the existing drawings.
+  - **The land laid waste.** Each ravaged Area's `Land.waste(id)` rect holds its land. The firs there become bare dead trees, snags and stumps, standing where the firs stood (the waste is drawn from the dice the standing land would have thrown, and the dice are put back after, so the rest of the sheet does not change). Fields are cracked across, their edges broken, with a dead sapling, a stump and a lump of ash. Tufts become burnt stubble. Rubble and short scorch strokes lie round the landmark, never on a road or the river.
+  - **The paper wears.** It wears with each ravaged Area, on its own dice. Two burns are bitten into its torn edges per Area (up to 9). From two Areas there is an ink spill from the inkwell, and from three a cup's ring.
+  - **The ravage plays once.** It plays the first time the Shire is shown after an Area falls, before any reveal. The camera turns to the landmark, then fire runs out from it over its land in 2.4 s, in drawings at 12 fps. The front is a ragged ring with a black rim, red tongues licked anew each drawing, a bone heart and black char behind. Behind it the standing prints are gone and the ruin's prints show (`shire_print.gdshader`, `burn_side` 1, 2, 3). Smoke and flames swap as the front passes them, and the landmark falls with a boss break, door dust and a shake. Then the camera holds 0.3 s and turns back, and the ruin is saved as shown. Any key, mouse or pad press burns every ravage left down at once, and the reveals follow. Under reduced motion it has burnt at once. For this the scroll prints a ravaging Area both ways (`<id>` and `<id>@ruin` on the pivot, `<id>@land` and `<id>@waste` on the ground), and the fire's front lies over them.
+  - **Crows** (2 each) wheel over every other ruin, as well as the Pits' three.
 - **The layout**, `shire_land.gd`: the paper (112 × 54 m), the walkable land (110 × 50 m), every place's picture foot (walked on since 2026-12-10), door, landing spot and ink patch, and the roads, river, bridges, fields, woods, mountains and tufts. Names, steps, Exterminators and order still come only from `areas.gd` ROAD. The Colony's ground is a NavField baked over the land, with the inked patches as blockers.
 - **The ink**, `shire_page.gd`: the same torn black chips, now flat on the paper (lift 0.06 m, no rim; the scroll has its own torn edge), over every unreached patch. The reveal cuts one patch away chip by chip as before. Unreached patches are walled.
 - **The plate**, `shire_plate.gd`: the picker's bone-window leaf. It shows the name, "Step N   Best m:ss" and the Exterminators' stamps in the window. The Nest shows Bones, the Starstone the Telling. Under it is the black band with "Hold [Click] to enter" (above). It rises in 4 drawings, sinks the same way and jolts with each bite.
@@ -49,11 +61,12 @@ Built from docs/plan/shire.md (decision docs/adr/0011). Branch `claude/shire-30a
   - ESC on the Shire goes to the title.
   - `story.gd` knows `"shire"`.
   - `menu_film.gd` follows the new title.
-- **Save** (`run.gd`): `[run] shire_revealed`, `[run] shire_at` and `[run] area_bests` (best seconds per Area, for every Area from the one a run started in to the one it reached). `Run.started_in` is kept in memory.
+- **Save** (`run.gd`): `[run] shire_revealed`, `[run] shire_ravaged`, `[run] shire_at` and `[run] area_bests` (best seconds per Area, for every Area from the one a run started in to the one it reached). `Run.started_in` is kept in memory.
 - **Flags**:
   - `--shire` opens it from the title.
   - `--shire-reached=<id>` makes that Area the furthest reached for the launch (the Areas before it count as already revealed).
   - `--shire-reveal` plays the furthest Area's reveal again.
+  - `--shire-reached=<id>` also counts the Areas before it as shown ravaged. `--shire-ravage[=<id>]` plays the last ravaged Area's ravage (or `<id>`'s) again, and `--shire-won` counts an Archangel beaten for the launch.
   - `--shire-check` and `--shire-film=<names>` are the check and the film.
   - `--rats=<n>` sets the swarm size.
   - Run-starting flags (`--area=`, `--endless-*`) still skip the title and the Shire.
@@ -71,7 +84,8 @@ Built from docs/plan/shire.md (decision docs/adr/0011). Branch `claude/shire-30a
 | Landmark grows | not in the plan | to 1.12, in 4 drawings at 12 fps, overshooting to 1.145 |
 | Gnaw | 1.5 s (owner) | 1.5 s; heals over 1 s; measured 1.53 s at 30 fps |
 | Reveal | about 2.5 s, skippable | 0.6 s camera turn + 1.6 s cut + 0.3 s hold + 0.6 s turn back, about 3.1 s. Any key, mouse or pad press finishes it |
-| Save keys | as named | `[run] shire_revealed`, `[run] shire_at`, `[run] area_bests` |
+| Ravage | not in the plan | 0.6 s camera turn + 2.4 s of fire + 0.3 s hold + 0.6 s turn back, about 3.9 s; skippable like the reveal |
+| Save keys | as named | `[run] shire_revealed`, `[run] shire_ravaged`, `[run] shire_at`, `[run] area_bests` |
 
 ## Verification
 
@@ -93,6 +107,14 @@ All runs used `tests/run_tests.ps1` with Godot 4.6.3 console, `-LockWaitSeconds 
   - `desk` holds the camera over each prop on the desk.
   - `alive` takes 5 stills 0.2 s apart over the Town, the Harbour and the Pits.
   - In `docs/work/shire/`: `prints.jpg` (the prints and drawings on grey, so their clear ground shows), `sheet_desk_1920.jpg` (whole scroll, the Pits stood on with its plate, the inkwell, the candle, the Harbour alive, the bite), `sheet_desk_3440.jpg`, `alive_harbour_frames.jpg`, and new `land_*` and `start_*` stills.
+- Ravaged Areas (2026-12-10): headless `--shire-check` PASS, 0 failures, gnaw 1.53 s, on a fresh save, `--shire-reached=pits --shire-reveal`, `--shire-reached=countryside`, `--shire-reached=countryside --shire-won` (the Countryside's ravage plays), `--shire-reached=pits --shire-ravage` (the Harbour's), `--shire-reached=harbour --shire-ravage --shire-reveal` (the Town's ravage, then the Harbour's reveal) and `--shire-reached=pits --shire-ravage --reduce-motion`. The check now covers:
+  - Every Area before the furthest lies ravaged, and the furthest does not, unless the road ends there and an Archangel was beaten.
+  - A pending ravage plays before any reveal, its fire is running a second after the turn, a key ends it, it is saved, and none is left over or plays on the next visit.
+  - The reveal block now waits for its reveal to begin.
+  - Quick suite and `-Check import` PASS.
+  - Films, rendered: `ravage,ruined,land --shire-reached=pits --shire-ravage=town` at 1920x1080, `ravage,land` at 3440x1440, `land,ruined --shire-reached=countryside --shire-won` (all four ruins) and `ravage --reduce-motion`: PASS, no errors.
+  - New film names: `ruins` (every ruin and its land both ways as PNG, headless, about 3 s), `ravage` (a still every 0.2 s through the fire; put it first) and `ruined` (the camera over each ruin). The other films now wait for a ravage to burn out.
+  - In `docs/work/shire/`: `ruins.jpg` (each landmark standing beside its ruin, at full size), `scroll_ruined.jpg` (the whole sheet with all four ravaged), `sheet_ravage_1920.jpg` and `sheet_ravage_3440.jpg` (the Town burning), `sheet_ruined_1920.jpg` (the camera over each ruin) and `land_ruined_1920x1080.jpg`.
 - `--shire-film=scroll` writes the printed sheet alone (`scroll.png` at 10 px/m, `scroll_close.png` at 40). It also works headless, in about 3 s, for working on the drawing.
 - Menu films `loop` and `title` (`-Check endless -Rendered --endless-probe --menu-film=<name> --seed=43`): `MENU_FILM ok=true`. `story` was not rerun; its path does not pass through the Shire's look.
 - A leak found on the way: once the Shire no longer loaded the field streets, the round's street scripts were first loaded on the loading screen's thread, and Godot leaked them at exit (the check failed on it). `shire.gd` now preloads `field_chunk.gd` on the main thread (`_STREETS`), with a comment saying why.
@@ -109,6 +131,11 @@ All runs used `tests/run_tests.ps1` with Godot 4.6.3 console, `-LockWaitSeconds 
   - The rolls read only in the whole view; at the close view the screen edge shows paper and roads.
   - The lantern look's vignette greys the paper toward the screen edges.
   - At the door, the swarm covers most of the gnawed hole; the Surge ring and the swarm carry the bite.
+- **The user's look at the ruins and the burn** (2026-12-10). The ruins were checked at full size against the user's concept and the standing landmarks, not against a loved sheet. The things to watch for:
+  - The fire's ring is a lot of red for a moment (the skill keeps red to 1-2 % of a figure). It lasts 2.4 s, and fire is our red by the skill's rule.
+  - The Town's ruin is busy at the close view, with many small broken pieces.
+  - The cracks in the burnt fields read at the close view but are faint across the whole scroll.
+  - The new burns at the paper's edge count every Area burnt, the one still burning included, so they show before its fire runs.
 - The **Abbey** stays under ink with no door until its streets exist (plan).
 - The **Countryside** landmark was only seen through its ink and in a headless check (`--shire-reached=countryside`), not filmed open.
 - The **Starstone → Telling → Shire** path was not filmed.

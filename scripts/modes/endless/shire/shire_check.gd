@@ -4,8 +4,10 @@ extends Node
 ## the real round behind the bite and the real way back. It lives on /root so it
 ## rides the scene changes. Run through tests/run_tests.ps1 -Check shire only.
 ##
-##   --shire-check   with --shire-reached=<id> (and --shire-reveal): what is shown
-##                   and covered; the reveal plays once and is saved; Surge on the
+##   --shire-check   with --shire-reached=<id> (and --shire-reveal, --shire-ravage,
+##                   --shire-won): what is shown, covered and ravaged; a ravage plays
+##                   once, is skipped by a key and is saved, before any reveal; the
+##                   reveal plays once and is saved; Surge on the
 ##                   furthest Area's threshold gnaws it through in GNAW_TIME and
 ##                   starts that Area at its step; the run's way back lands on the
 ##                   Shire in front of it; the Nest's burrow opens the Nest, and its
@@ -20,7 +22,10 @@ extends Node
 ##                   land (the whole scroll on its desk), start (where the Lead Rat
 ##                   stands), reveal (the cut, frame by frame), plate (each place's
 ##                   plate up), bite (the gnaw, frame by frame), back (the land after
-##                   a run).
+##                   a run), ruins (every ruin and its land both ways, as PNG;
+##                   headless too), ravage (the fire, a still a fifth of a second
+##                   apart; first in the list, with --shire-ravage), ruined (the
+##                   camera over each ruin).
 
 const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
@@ -121,10 +126,48 @@ func _check() -> void:
 	for id: String in Areas.ids():
 		if Land.patch(id).has_area() and not Run.is_reached(id):
 			_expect(bool(page.call("covers", id)), id + " should lie under the page")
+	# What lies ravaged: every Area the road has gone on from.
+	var ravaged: Array[String] = []
+	for id: String in Areas.ids():
+		if Run.is_ravaged(id):
+			ravaged.append(id)
+		if Areas.index_of(id) < Areas.index_of(far):
+			_expect(Run.is_ravaged(id), id + " lies before " + far + " and should lie ravaged")
+	_expect(not Run.is_ravaged(far) or (Areas.is_last(far) and int(Run.mode_progress.get("archangels_beaten", 0)) > 0),
+			far + " is the furthest reached and should not lie ravaged")
+	print("  ravaged: ", ravaged, "  shown: ", Run.shire_ravaged)
+	# The ravage, once, before any reveal.
+	var to_burn := Run.pending_ravages()
+	if not to_burn.is_empty() or String(shire.get("ravaging")) != "":
+		var left := 6.0
+		while String(shire.get("ravaging")) == "" and left > 0.0:
+			await get_tree().process_frame
+			left -= get_process_delta_time()
+		var first := String(shire.get("ravaging"))
+		_expect(first != "" and first in Run.pending_ravages() + [first], "a ravage should be playing, pending " + str(to_burn))
+		_expect(String(shire.get("revealing")) == "", "no reveal should play while a ravage does")
+		await _wait(1.6)
+		_expect(float(shire.get("_burn")) > 0.0, "the fire should be running a second after the turn, at %.2f" % float(shire.get("_burn")))
+		var burn := InputEventKey.new()
+		burn.keycode = KEY_SPACE
+		burn.pressed = true
+		Input.parse_input_event(burn)
+		left = 6.0
+		while String(shire.get("ravaging")) != "" and left > 0.0:
+			await get_tree().process_frame
+			left -= get_process_delta_time()
+		_expect(String(shire.get("ravaging")) == "", "the ravage should end once skipped")
+		for id: String in to_burn:
+			_expect(id in Run.shire_ravaged, id + " should be saved as shown ravaged")
+	_expect(Run.pending_ravages().is_empty(), "no ravage should be left")
 	# The reveal, once.
 	if "--shire-reveal" in OS.get_cmdline_user_args():
 		_expect(String(shire.get("revealing")) == far or Run.pending_reveals() == [far], "the reveal of " + far + " should be playing")
 		_expect(bool(page.call("covers", far)), far + " should be covered until its reveal")
+		var wait := 4.0
+		while String(shire.get("revealing")) == "" and wait > 0.0:
+			await get_tree().process_frame
+			wait -= get_process_delta_time()
 		await _wait(1.0)
 		var skip := InputEventKey.new()
 		skip.keycode = KEY_SPACE
@@ -191,6 +234,7 @@ func _check() -> void:
 	var at: Vector3 = (shire.get("_rat") as Node3D).global_position
 	_expect(Vector2(at.x, at.z).distance_to(Vector2(Land.stand(far).x, Land.stand(far).z)) < 1.0, "back on the Shire in front of %s, was at %s" % [far, at])
 	_expect(Run.pending_reveals().is_empty() and String(shire.get("revealing")) == "", "the reveal should not play twice")
+	_expect(Run.pending_ravages().is_empty() and String(shire.get("ravaging")) == "", "the ravage should not play twice")
 	# The Nest's burrow.
 	await _stand_at(shire, "nest")
 	Input.action_press("surge")
@@ -211,7 +255,13 @@ func _film(names: PackedStringArray) -> void:
 	var shire := await _shire()
 	if shire == null:
 		return
-	await _wait(1.2)
+	# The ravage is filmed from its first drawing; the rest wait for it to burn out.
+	if not "ravage" in names:
+		await _wait(1.2)
+		var burning := 12.0
+		while String(shire.get("ravaging")) != "" and burning > 0.0:
+			await get_tree().process_frame
+			burning -= get_process_delta_time()
 	var cam: Camera3D = shire.get("_camera")
 	for name: String in names:
 		match name:
@@ -242,6 +292,33 @@ func _film(names: PackedStringArray) -> void:
 						img.load_svg_from_string(frames[k], 80.0 / px)
 						img.save_png(_out.path_join("anim_%s_%d.png" % [what, k]))
 				print("  still: prints")
+			"ruins":
+				# Every Area laid waste, printed (headless too): the whole sheet at 10 px a
+				# metre (scroll_ruined.png), and at 40 each ruin (ruin_<id>.png) and each
+				# Area's land both ways as its ravage prints it (land_<id>.png, waste_<id>.png).
+				var all: Array[String] = ["town", "harbour", "pits", "countryside"]
+				var burnt: Object = preload("res://scripts/modes/endless/shire/shire_scroll.gd").new()
+				burnt.set("ravaged", all)
+				var whole: String = burnt.call("svg")
+				var img := Image.new()
+				img.load_svg_from_string(whole, 1.0)
+				img.save_png(_out.path_join("scroll_ruined.png"))
+				var both: Object = preload("res://scripts/modes/endless/shire/shire_scroll.gd").new()
+				both.set("ravaging", all)
+				both.call("svg", true)
+				var px: float = both.get_script().get_script_constant_map()["PRINT_PX"]
+				for what: String in both.get("prints"):
+					var tag := ""
+					if what.ends_with("@ruin"):
+						tag = "ruin_" + what.get_slice("@", 0)
+					elif what.ends_with("@land"):
+						tag = "land_" + what.get_slice("@", 0)
+					elif what.ends_with("@waste"):
+						tag = "waste_" + what.get_slice("@", 0)
+					if tag != "":
+						img.load_svg_from_string(both.get("prints")[what]["svg"], 40.0 / px)
+						img.save_png(_out.path_join(tag + ".png"))
+				print("  still: ruins")
 			"desk":
 				# The things on the desk, the camera held over each (the Lead Rat off every
 				# landmark, so no plate stands over them).
@@ -278,6 +355,31 @@ func _film(names: PackedStringArray) -> void:
 				await _wait(0.5)
 			"start":
 				await _still("start")
+			"ravage":
+				var left := 6.0
+				while String(shire.get("ravaging")) == "" and left > 0.0:
+					await get_tree().process_frame
+					left -= get_process_delta_time()
+				var k := 0
+				while String(shire.get("ravaging")) != "" and k < 30:
+					await _still("ravage_%02d" % k)
+					await _wait(0.2)
+					k += 1
+				await _wait(0.6)
+				await _still("ravaged")
+			"ruined":
+				# The camera over each ruin in turn.
+				(shire.get("_rat") as Node3D).global_position = Vector3(Land.START.x, 0, Land.START.y)
+				for id: String in Areas.ids():
+					if not Run.is_ravaged(id) or not Run.is_reached(id):
+						continue
+					var b := Land.base(id)
+					cam.set("hold_at", Vector3(b.x, 0, b.y - 4.0))
+					cam.set("hold", 1.0)
+					await _wait(1.4)
+					await _still("ruined_" + id)
+				cam.set("hold", 0.0)
+				await _wait(0.6)
 			"reveal":
 				var left := 3.0
 				while String(shire.get("revealing")) == "" and left > 0.0:

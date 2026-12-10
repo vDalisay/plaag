@@ -422,7 +422,7 @@ The rats' warren under the city, where Bones buy lasting boosts to the **Lead Ra
 _Avoid_: Shop, meta menu, hub, unlocks
 
 **Shire**:
-The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Each **Area** a run has reached stands on it as a small black vignette with a door (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead), joined by roads; the land of an Area not yet reached lies under ink until a run reaches it. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
+The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Each **Area** a run has reached stands on it as a small black vignette with a door (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead), joined by roads; the land of an Area not yet reached lies under ink until a run reaches it, and an Area a run has walked on from (or the road's last, once a run has won there) lies ravaged: its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
 _Avoid_: Overworld, map, world map, level select, hub
 
 ## Retired

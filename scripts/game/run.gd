@@ -11,7 +11,8 @@
 ##
 ## The Shire (docs/adr/0011, scenes/modes/endless/shire.tscn) is the land between
 ## runs. What it keeps: the Areas whose black page has been cut away
-## (shire_revealed, [run] shire_revealed), the threshold the last run left from
+## (shire_revealed, [run] shire_revealed), the Areas whose ruin it has shown
+## (shire_ravaged, [run] shire_ravaged; see is_ravaged()), the threshold the last run left from
 ## (shire_at, [run] shire_at) and a best time for each Area (area_bests, [run]
 ## area_bests: the most seconds survived in a run started in it or passed through
 ## it). start_in() starts a fresh run in any Area reached; started_in says where
@@ -86,6 +87,8 @@ var carry: Dictionary = {}
 const SHIRE_SCENE := "res://scenes/modes/endless/shire.tscn"
 ## The Areas the Shire has shown cut free of the black page, in road order.
 var shire_revealed: Array[String] = []
+## The Areas the Shire has shown laid waste (is_ravaged()), in the order it burnt them.
+var shire_ravaged: Array[String] = []
 ## The threshold the last run left from (an Area's id, "nest" or "starstone"):
 ## after a run the Lead Rat lands in front of it.
 var shire_at := ""
@@ -252,6 +255,34 @@ func pending_reveals() -> Array[String]:
 	return out
 
 
+## Whether the Area `area_id` lies ravaged on the Shire: a run has walked on from it
+## (it lies before furthest_area on the road), or it ends the road built so far and
+## a run has won there (the Archangel beaten past its end boss).
+func is_ravaged(area_id: String) -> bool:
+	var i := Areas.index_of(area_id)
+	if i < 0:
+		return false
+	if i < Areas.index_of(furthest_area):
+		return true
+	return Areas.is_last(area_id) and is_reached(area_id) and int(mode_progress.get("archangels_beaten", 0)) > 0
+
+
+## The ravaged Areas whose ruin the Shire has not yet shown burning, in road order.
+func pending_ravages() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Areas.ids():
+		if is_ravaged(id) and not id in shire_ravaged:
+			out.append(id)
+	return out
+
+
+## The Shire has burnt `area_id` down before the player: its ruin is shown from now on.
+func mark_ravaged(area_id: String) -> void:
+	if Areas.has_id(area_id) and not area_id in shire_ravaged:
+		shire_ravaged.append(area_id)
+		save_run()
+
+
 ## The Shire has cut the black page away from `area_id`: it is never cut again.
 func mark_revealed(area_id: String) -> void:
 	if Areas.has_id(area_id) and not area_id in shire_revealed:
@@ -386,6 +417,7 @@ func save_run() -> void:
 	cfg.set_value("run", "furthest_area", furthest_area)
 	cfg.set_value("run", "telling", telling)
 	cfg.set_value("run", "shire_revealed", shire_revealed)
+	cfg.set_value("run", "shire_ravaged", shire_ravaged)
 	cfg.set_value("run", "shire_at", shire_at)
 	cfg.set_value("run", "area_bests", area_bests)
 	cfg.set_value("mode", "progress", mode_progress)
@@ -430,6 +462,11 @@ func load_run() -> void:
 		for id: Variant in shown:
 			if Areas.has_id(str(id)) and not str(id) in shire_revealed:
 				shire_revealed.append(str(id))
+	var burnt: Variant = cfg.get_value("run", "shire_ravaged", [])
+	if burnt is Array:
+		for id: Variant in burnt:
+			if Areas.has_id(str(id)) and not str(id) in shire_ravaged:
+				shire_ravaged.append(str(id))
 	shire_at = str(cfg.get_value("run", "shire_at", ""))
 	var kept_bests: Variant = cfg.get_value("run", "area_bests", {})
 	if kept_bests is Dictionary:
@@ -456,6 +493,7 @@ func _set_defaults() -> void:
 	carry = {}
 	telling = []
 	shire_revealed = []
+	shire_ravaged = []
 	shire_at = ""
 	area_bests = {}
 	started_in = ""

@@ -30,11 +30,22 @@ extends Node3D
 ##     at its step (Run.start_in); through the Nest's burrow, the Nest; through the
 ##     Starstone, the Telling with every beat earned, and back here.
 ##   - After a run the Lead Rat stands in front of the threshold it left from.
+##   - The Areas a run has walked on from (or won at the road's end) lie ravaged
+##     (Run.is_ravaged()): their landmarks in ruins, their land laid waste, the
+##     paper burnt at its edges (shire_scroll.gd). The first time the Shire is shown
+##     after an Area fell, before any reveal, the camera turns to it and fire runs
+##     out from its landmark over its land in drawings twelve a second, the standing
+##     map burning into the ruined one behind it (shire_print.gdshader), and the
+##     ruin is saved as shown (Run.shire_ravaged). Any input burns the rest down at
+##     once. Crows wheel over every ruin.
 ##   - ESC goes back to the title.
 ##
 ## Flags (after `--`; the title opens the Shire for them): --shire opens it;
 ## --shire-reached=<id> makes that Area the furthest reached for this launch;
 ## --shire-reveal plays the reveal of the furthest reached Area again;
+## --shire-ravage[=<id>] plays the ravage of the last ravaged Area (or of <id>)
+## again; --shire-won counts an Archangel beaten for this launch (so the road's last
+## Area, reached, lies ravaged);
 ## --shire-film=<name>[,...] and --shire-check are the film and the check
 ## (shire_check.gd). --rats=<n> sets the swarm (default START_RATS).
 
@@ -59,7 +70,9 @@ const GLINTS := preload("res://shaders/ink/shire_glints.gdshader")
 ## The heights the prints lie at over the sheet (all under the black page's 0.06).
 const DESK_Y := -0.03
 const RIVER_Y := 0.005
+const REGION_Y := 0.008
 const MARK_Y := 0.012
+const FRONT_Y := 0.014
 const ANIM_Y := 0.016
 const BITES_Y := 0.022
 const CROW_Y := 0.03
@@ -78,6 +91,17 @@ const FLAME_ORDER := [0, 1, 2, 1, 3, 0, 2, 3]
 ## radians a second, start].
 const CROWS := [[Vector2(0.5, -9.5), 6.0, 2.6, 0.32, 0.0], [Vector2(0.5, -9.5), 4.6, 2.0, 0.32, 2.4],
 		[Vector2(-1.0, -8.0), 7.2, 3.0, -0.24, 4.1]]
+
+## The crows over each other ruin, as CROWS but their middle off the top of its
+## print, so they wheel over the sky and not over its black.
+const RUIN_CROWS := [[Vector2(0.0, -1.7), 5.2, 1.5, 0.3, 0.7], [Vector2(1.0, -0.9), 3.8, 0.9, -0.36, 3.0]]
+## A ravage: the fire's run from the landmark out over its land (seconds), how far
+## it runs (past 1 its front is past the farthest thing it burns), its depth in
+## metres, and how far out (metres) it must be before the landmark falls.
+const BURN_TIME := 2.4
+const BURN_END := 1.34
+const BURN_BAND := 1.8
+const BURN_STRIKE := 2.2
 
 ## The swarm at the Lead Rat's heel (the plan's default 30).
 const START_RATS := 30
@@ -114,6 +138,17 @@ var leaving := false
 var reveals: Array[String] = []
 var revealing := ""
 var _reveal_t := 0.0
+## Ravages still to play, the one playing, and its fire: id -> {"mats", "anims"
+## ([holder, where, of the ruin]), "front", "crows", "from", "reach"}.
+var ravages: Array[String] = []
+var ravaging := ""
+var _ravage_t := 0.0
+var _burn := -1.0
+var _burnt_down := false
+var _struck := false
+var _ravage_gen := 0
+var _back: Tween
+var _burning := {}
 var _bite_left := 0.0
 var _body: StaticBody3D
 var _walls := {}              # patch id -> CollisionShape3D
@@ -159,6 +194,7 @@ func _ready() -> void:
 	_body = StaticBody3D.new()
 	_body.name = "Bounds"
 	add_child(_body)
+	ravages = Run.pending_ravages()
 	_lay_land()
 	_lay_places()
 	_lay_bounds()
@@ -197,8 +233,8 @@ func _ready() -> void:
 		_print_crown()
 	set_process(true)
 	set_process_unhandled_input(true)
-	if not reveals.is_empty():
-		_begin_reveals.call_deferred()
+	if not reveals.is_empty() or not ravages.is_empty():
+		_begin_moments.call_deferred()
 	for arg in OS.get_cmdline_user_args():
 		if (arg.begins_with("--shire-film") or arg == "--shire-check") and not get_tree().root.has_node("ShireCheck"):
 			var check := preload("res://scripts/modes/endless/shire/shire_check.gd").new()
@@ -221,8 +257,22 @@ func _apply_flags() -> void:
 				for other: String in Areas.ids():
 					if Areas.index_of(other) > 0 and Areas.index_of(other) <= Areas.index_of(id) and not other in Run.shire_revealed:
 						Run.shire_revealed.append(other)
+				# And those before it burnt down long since.
+				for other: String in Areas.ids():
+					if Areas.index_of(other) < Areas.index_of(id) and not other in Run.shire_ravaged:
+						Run.shire_ravaged.append(other)
+	if "--shire-won" in OS.get_cmdline_user_args():
+		Run.mode_progress["archangels_beaten"] = maxi(1, int(Run.mode_progress.get("archangels_beaten", 0)))
 	if "--shire-reveal" in OS.get_cmdline_user_args():
 		Run.shire_revealed.erase(Run.furthest_area)
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--shire-ravage" or arg.begins_with("--shire-ravage="):
+			var which := arg.trim_prefix("--shire-ravage").trim_prefix("=")
+			if which == "":
+				for id: String in Areas.ids():
+					if Run.is_ravaged(id):
+						which = id
+			Run.shire_ravaged.erase(which)
 
 
 # ---------------------------------------------------------------- the look
@@ -262,6 +312,10 @@ func _use_four_inks() -> void:
 ## river's glints (none headless: nothing is printed there).
 func _lay_land() -> void:
 	_scroll = Scroll.new()
+	for id: String in Areas.ids():
+		if Run.is_ravaged(id) and not id in ravages:
+			_scroll.ravaged.append(id)
+	_scroll.ravaging = ravages.duplicate()
 	if DisplayServer.get_name() == "headless":
 		return
 	var whole := _scroll.svg(true)
@@ -359,7 +413,9 @@ func _lay_river() -> void:
 
 ## Each place: its landmark printed apart on a pivot at its foot (it grows from
 ## there), the bites printed over its door while it is gnawed, and the marker its
-## Surge goes for. Then the boat, the things on the desk, and what moves.
+## Surge goes for. Then the boat, the things on the desk, and what moves. An Area
+## whose ravage is to play is laid both ways, standing over its ruin, its land over
+## its waste, and its fire's front over both, unlit.
 func _lay_places() -> void:
 	var box := Scroll.GNAW_BOX
 	var shown := DisplayServer.get_name() != "headless"
@@ -391,12 +447,29 @@ func _lay_places() -> void:
 		holder.add_child(marker)
 		holder.visible = not Land.is_area(id) or Run.is_reached(id)
 		places[id] = {"holder": holder, "pivot": pivot, "pose": 0, "bites": bites, "marker": marker, "stage": 0, "prints": {}}
+	for id: String in ravages:
+		var b := Land.base(id)
+		_burning[id] = {"mats": [], "anims": [], "front": null, "crows": [], "from": b,
+				"rect": Land.waste(id).merge(Land.foot(id)).grow(3.0)}
+		if shown and places.has(id) and (places[id]["pivot"] as Node3D).has_node("Picture"):
+			_burns_in(id, (places[id]["pivot"] as Node3D).get_node("Picture"), 1)
 	if not shown:
+		for id: String in _burning:
+			_burning[id]["reach"] = _reach(id)
 		return
 	for what: String in _scroll.prints:
 		if places.has(what):
 			continue
 		var pr: Dictionary = _scroll.prints[what]
+		if "@" in what:
+			var of := what.get_slice("@", 0)
+			var kind := what.get_slice("@", 1)
+			var on: Node3D = places[of]["pivot"] if kind == "ruin" else self
+			var q := _quad(on, pr["rect"], Scroll.texture(pr["svg"]), MARK_Y if kind == "ruin" else REGION_Y)
+			q.name = kind.capitalize()
+			if _burning.has(of):
+				_burns_in(of, q, 1 if kind == "land" else 2)
+			continue
 		var inside: String = pr["in"]
 		var parent: Node3D = places[inside]["pivot"] if places.has(inside) else self
 		if what == "boat":
@@ -417,17 +490,68 @@ func _lay_places() -> void:
 	for k in _scroll.spots.size():
 		var s: Array = _scroll.spots[k]
 		var inside: String = s[1]
-		var parent: Node3D = places[inside]["pivot"] if places.has(inside) else self
+		var of := inside.get_slice("@", 0)
+		var parent: Node3D = places[of]["pivot"] if places.has(of) else self
 		var at: Vector2 = s[2]
 		var holder := _add_anim(parent, s[0], frames[s[0]], k * 0.37, ANIM_Y)
 		holder.global_position = Vector3(at.x, 0.0, at.y)
-	if places.has("pits"):
-		var pits: Node3D = places["pits"]["holder"]
-		for k in CROWS.size():
-			var c: Array = CROWS[k]
-			var crow := _add_anim(pits, "crow", frames["crow"], k * 0.5, CROW_Y)
-			_crows.append({"node": crow, "middle": Land.base("pits") + (c[0] as Vector2), "rx": c[1], "rz": c[2], "speed": c[3], "start": c[4]})
-		_step_crows()
+		if _burning.has(of):
+			var of_ruin := inside.ends_with("@ruin")
+			holder.visible = not of_ruin
+			(_burning[of]["anims"] as Array).append([holder, at, of_ruin])
+	for id: String in places:
+		if id != "pits" and not Run.is_ravaged(id):
+			continue
+		var over_it: Node3D = places[id]["holder"]
+		var list: Array = CROWS if id == "pits" else RUIN_CROWS
+		var middle := Land.base(id)
+		if id != "pits":
+			var key := id + "@ruin" if _scroll.prints.has(id + "@ruin") else id
+			if _scroll.prints.has(key):
+				middle.y = (_scroll.prints[key]["rect"] as Rect2).position.y
+		for k in list.size():
+			var c: Array = list[k]
+			var crow := _add_anim(over_it, "crow", frames["crow"], k * 0.5 + 0.2, CROW_Y)
+			_crows.append({"node": crow, "middle": middle + (c[0] as Vector2), "rx": c[1], "rz": c[2], "speed": c[3], "start": c[4]})
+			# Over a ruin still to burn, they come once it has.
+			if id != "pits" and _burning.has(id):
+				crow.visible = false
+				(_burning[id]["crows"] as Array).append(crow)
+	_step_crows()
+	for id: String in _burning:
+		var r: Rect2 = _burning[id]["rect"]
+		var front := _quad(self, r, null, FRONT_Y)
+		front.name = "Fire_" + id
+		front.visible = false
+		_burning[id]["front"] = front
+		_burns_in(id, front, 3)
+		_burning[id]["reach"] = _reach(id)
+		_set_burn(id, -1.0, 0.0)
+
+
+## A print `m` of `id`'s ravage burns as `side` (shire_print.gdshader); the fire's
+## front is laid over it too.
+func _burns_in(id: String, m: MeshInstance3D, side: int) -> void:
+	var b: Dictionary = _burning[id]
+	var mat := m.material_override as ShaderMaterial
+	mat.set_shader_parameter("burn_side", side)
+	mat.set_shader_parameter("burn_band", BURN_BAND)
+	(b["mats"] as Array).append(mat)
+	if side != 3:
+		var at := m.global_position if m.is_inside_tree() else m.position
+		var size := (m.mesh as PlaneMesh).size
+		b["rect"] = (b["rect"] as Rect2).merge(Rect2(Vector2(at.x, at.z) - size * 0.5, size).grow(1.6))
+
+
+## How far the fire of `id` must run (metres) to burn all it covers.
+func _reach(id: String) -> float:
+	var b: Dictionary = _burning[id]
+	var r: Rect2 = b["rect"]
+	var from: Vector2 = b["from"]
+	var most := 1.0
+	for c: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		most = maxf(most, from.distance_to(c))
+	return most * 0.82
 
 
 ## One of the drawings that play in turn, under `parent`, on a node of its own
@@ -508,6 +632,9 @@ func _process(delta: float) -> void:
 	while _clock >= 1.0 / FPS:
 		_clock -= 1.0 / FPS
 		_tick()
+	if ravaging != "":
+		_step_ravage(delta)
+		return
 	if revealing != "":
 		_step_reveal(delta)
 		return
@@ -543,11 +670,15 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if ravaging != "" and _is_press(event):
+		get_viewport().set_input_as_handled()
+		_skip_ravages()
+		return
 	if revealing != "" and _is_press(event):
 		get_viewport().set_input_as_handled()
 		page.finish()
 		return
-	if event.is_action_pressed("pause") and not leaving and revealing == "":
+	if event.is_action_pressed("pause") and not leaving and revealing == "" and ravaging == "":
 		get_viewport().set_input_as_handled()
 		leaving = true
 		Run.go(TITLE_SCENE, false)
@@ -566,7 +697,7 @@ func _tick() -> void:
 	_ticks += 1
 	for id: String in places:
 		var p: Dictionary = places[id]
-		var want := id == over and revealing == ""
+		var want := id == over and revealing == "" and ravaging == ""
 		var pose: int = p["pose"]
 		if _reduced:
 			pose = GROW.size() - 1 if want else 0
@@ -673,13 +804,113 @@ func _go_through(id: String) -> void:
 			Run.start_in(id)
 
 
-# ---------------------------------------------------------------- reveals
-func _begin_reveals() -> void:
-	# Wait for the swarm to run off the picture first.
+# ---------------------------------------------------------------- ravages
+## The ravages, then the reveals, once the swarm has run off the picture.
+func _begin_moments() -> void:
 	var t := get_node_or_null("/root/Transition")
 	while t != null and bool(t.call("is_running")):
 		await get_tree().process_frame
-	_next_reveal()
+	_next_ravage()
+
+
+func _next_ravage() -> void:
+	if ravages.is_empty():
+		ravaging = ""
+		_next_reveal()
+		return
+	ravaging = ravages.pop_front()
+	_ravage_t = 0.0
+	_burn = -1.0
+	_burnt_down = false
+	_struck = false
+	var b := Land.base(ravaging)
+	_camera.set("hold_at", Vector3(b.x, 0.0, b.y))
+	_rat.set_physics_process(false)
+	_rat.set("velocity", Vector3.ZERO)
+	if plate != null:
+		plate.want("")
+	if _burning.has(ravaging) and _burning[ravaging]["front"] != null:
+		(_burning[ravaging]["front"] as Node3D).visible = true
+
+
+## The camera turns to the landmark, then the fire runs out from it, a drawing at a
+## time; under reduced motion it has burnt at once.
+func _step_ravage(delta: float) -> void:
+	_ravage_t += delta
+	_camera.set("hold", 1.0 if _reduced else clampf(_ravage_t / TURN, 0.0, 1.0))
+	if _burnt_down or (_ravage_t < TURN and not _reduced):
+		return
+	var t := floorf((_ravage_t - TURN) * FPS) / FPS
+	var run := clampf(t / BURN_TIME, 0.0, 1.0)
+	var burn := BURN_END if _reduced or run >= 1.0 else lerpf(-0.02, BURN_END, run)
+	if burn == _burn:
+		return
+	_burn = burn
+	_set_burn(ravaging, burn, floorf(t * FPS))
+	var reach: float = _burning[ravaging]["reach"] if _burning.has(ravaging) else 20.0
+	if not _struck and burn * reach >= BURN_STRIKE:
+		_struck = true
+		var d := Land.door(ravaging)
+		Vfx.play(get_tree(), &"boss_break", d + Vector3(0, 1.4, 0.6), Vector3(0, 0.4, 1), 1.4)
+		Vfx.play(get_tree(), &"door_dust", d + Vector3(0, 0.8, 0.6), Vector3(0, 0.5, 1), 1.6)
+		GameFeel.shake_camera(get_tree(), 0.3)
+	if burn >= BURN_END:
+		_burnt_down = true
+		_finish_ravage(ravaging)
+		var gen := _ravage_gen
+		get_tree().create_timer(HOLD_AFTER).timeout.connect(func() -> void:
+			if gen != _ravage_gen:
+				return
+			_back = create_tween()
+			_back.tween_method(func(v: float) -> void: _camera.set("hold", v), 1.0, 0.0, TURN)
+			_back.finished.connect(func() -> void:
+				if gen == _ravage_gen:
+					_next_ravage()))
+
+
+## The fire of `id` run `burn` of its reach, its tongues licked as drawing `step`:
+## what it has passed is ruin, its smoke and flames with it.
+func _set_burn(id: String, burn: float, step: float) -> void:
+	if not _burning.has(id):
+		return
+	var b: Dictionary = _burning[id]
+	for mat: ShaderMaterial in b["mats"]:
+		mat.set_shader_parameter("burn", burn)
+		mat.set_shader_parameter("burn_step", step)
+		mat.set_shader_parameter("burn_from", b["from"])
+		mat.set_shader_parameter("burn_reach", b.get("reach", 20.0))
+	var from: Vector2 = b["from"]
+	var reach: float = b.get("reach", 20.0)
+	for a: Array in b["anims"]:
+		var passed := from.distance_to(a[1]) / reach <= burn
+		(a[0] as Node3D).visible = passed == bool(a[2])
+
+
+## `id` burnt down: its ruin stands, its fire is out, the crows come, and it is saved.
+func _finish_ravage(id: String) -> void:
+	_set_burn(id, BURN_END + 0.5, 0.0)
+	if _burning.has(id):
+		var front: Node3D = _burning[id]["front"]
+		if front != null:
+			front.visible = false
+		for crow: Node3D in _burning[id]["crows"]:
+			crow.visible = true
+	Run.mark_ravaged(id)
+
+
+## Any input: every ravage left burns down at once, and the reveals follow.
+func _skip_ravages() -> void:
+	_ravage_gen += 1
+	if _back != null and _back.is_valid():
+		_back.kill()
+	for id: String in [ravaging] + ravages:
+		_finish_ravage(id)
+	ravages.clear()
+	_camera.set("hold", 0.0)
+	_next_ravage()
+
+
+# ---------------------------------------------------------------- reveals
 
 
 func _next_reveal() -> void:

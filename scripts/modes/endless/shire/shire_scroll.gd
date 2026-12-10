@@ -21,6 +21,17 @@ extends RefCounted
 ## drawings that play in turn (`anims`): chimney smoke, flags, crows, a candle's
 ## flame. The river's glints run on a ribbon in the game instead
 ## (shaders/ink/shire_glints.gdshader).
+##
+## The Areas a run has passed lie ravaged (`ravaged`; Run.is_ravaged(), the user's
+## ask of 2026-12-10, their reference docs/reference/woodcut/shire_ravaged_by_the_user.png):
+## each landmark is drawn in ruins, its land laid waste (Land.waste(): dead trees and
+## snags for the firs, cracked fields, burnt stubble, the ground scorched), and the
+## paper wears with every one (burns bitten into its edges, an ink spill, a cup's
+## ring). A ruin and its waste are drawn from the dice the standing ones would have
+## thrown, and the dice are put back after, so the rest of the sheet is the same
+## drawing whatever has burnt. An Area whose ravage is to play (`ravaging`) is
+## printed apart both ways, "<id>" and "<id>@ruin", "<id>@land" and "<id>@waste",
+## for the game to burn the one into the other.
 
 const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 
@@ -52,8 +63,13 @@ var prints := {}
 ## Drawn about their own origin by svg(true): name -> {"rect": Rect2, "frames":
 ## [String]}: "smoke", "flag", "crow", "flame".
 var anims := {}
-## Where the anims stand: [name, the landmark they belong to or "", Vector2].
+## Where the anims stand: [name, the landmark they belong to or "", Vector2]. One
+## standing on a ruin printed apart belongs to "<id>@ruin".
 var spots: Array = []
+## The Areas drawn in ruins, and those printed both ways for their ravage to play
+## (svg(true) only; the whole sheet draws them in ruins). Set before svg().
+var ravaged: Array[String] = []
+var ravaging: Array[String] = []
 
 var _rng := RandomNumberGenerator.new()
 var _out := PackedStringArray()
@@ -61,6 +77,10 @@ var _apart := false
 var _owner := ""
 var _seen := Rect2()
 var _seen_any := false
+## Above 0 while a drawing is thrown away for its dice (_throw()).
+var _quiet := 0
+## The waste printed apart, gathered over the sheet: name -> [PackedStringArray, Rect2].
+var _regions := {}
 
 
 # ---------------------------------------------------------------- the sheet
@@ -73,13 +93,15 @@ func svg(apart := false) -> String:
 	prints.clear()
 	anims.clear()
 	spots.clear()
+	_regions.clear()
 	if apart:
 		_shadow()
 	else:
 		_add('<rect x="0" y="0" width="%d" height="%d" fill="%s"/>' % [int(SHEET.size.x * 10), int(SHEET.size.y * 10), INK])
 	_paper()
+	_wear()
 	for f: Array in Land.FIELDS:
-		_field(f[0], f[1], f[2])
+		_land(f[0], _field.bind(f[0], f[1], f[2]), _waste_field.bind(f[0], f[1], f[2]))
 	_river()
 	# Every road's black edge first, then every road's white, so where they meet
 	# they run into each other.
@@ -94,17 +116,17 @@ func svg(apart := false) -> String:
 		_bridge(b)
 	_grounds()
 	for p: Array in Land.PINES:
-		_pines(p[0], int(p[1]), float(p[2]))
+		_land(p[0], _pines.bind(p[0], int(p[1]), float(p[2])), _dead_wood.bind(p[0], int(p[1]), float(p[2])))
 	for m: Array in Land.MOUNTAINS:
 		_mountains(m[0], float(m[1]))
 	for t: Vector2 in Land.TUFTS:
-		_tuft(t)
-	for pair: Array in [["countryside", _farmstead], ["harbour", _harbour], ["pits", _church], ["town", _city],
-			["abbey", _ruins], ["nest", _burrow], ["starstone", _ring]]:
-		var id: String = pair[0]
-		var keep := _push(id if id in MARKS else "")
-		(pair[1] as Callable).call(Land.base(id))
-		_pop(keep, id, "", Land.base(id))
+		_land(t, _tuft.bind(t), _stubble.bind(t))
+	for id: String in _burnt():
+		_scorch(id)
+	for row: Array in [["countryside", _farmstead, _farmstead_ruin], ["harbour", _harbour, _harbour_ruin],
+			["pits", _church, _church_ruin], ["town", _city, _city_ruin], ["abbey", _ruins, null], ["nest", _burrow, null],
+			["starstone", _ring, null]]:
+		_landmark(row[0], row[1], row[2])
 	_rolls()
 	var whole := '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">%s</svg>' % [
 		int(SHEET.size.x * 10), int(SHEET.size.y * 10), int(SHEET.size.x * 10), int(SHEET.size.y * 10), "".join(_out)]
@@ -117,14 +139,108 @@ func svg(apart := false) -> String:
 		_anim("flag", 3, _flag)
 		_anim("crow", 2, _crow)
 		_anim("flame", 4, _flame)
+		for name: String in _regions:
+			var r: Rect2 = (_regions[name][1] as Rect2).grow(0.25)
+			prints[name] = {"rect": r, "svg": _wrap(_regions[name][0], r), "in": "", "pivot": r.get_center()}
 	_apart = false
 	return whole
+
+
+## A landmark: standing as `stand` draws it, or in ruins (`ruin`) where its Area lies
+## ravaged, or both, each printed apart, where its ravage is to play.
+func _landmark(id: String, stand: Callable, ruin: Variant) -> void:
+	var b := Land.base(id)
+	if ruin == null or not id in _burnt():
+		var keep := _push(id if id in MARKS else "")
+		stand.call(b)
+		_pop(keep, id, "", b)
+		return
+	var st := _rng.state
+	var keep2: Array
+	if _apart and id in ravaging:
+		keep2 = _push(id)
+		stand.call(b)
+		_pop(keep2, id, "", b)
+	else:
+		_throw(stand.bind(b))
+	var after := _rng.state
+	_rng.state = st
+	var name := id + "@ruin" if _apart and id in ravaging else id
+	keep2 = _push(name)
+	(ruin as Callable).call(b)
+	_pop(keep2, name, id if name != id else "", b)
+	_rng.state = after
+
+
+## A thing of the land standing at `at`: drawn by `stand`, or by `waste` where its
+## Area lies ravaged, or into both its Area's prints apart ("@land" and "@waste")
+## where the ravage is to play. The waste starts from the dice `stand` would have
+## thrown (so dead trees stand where the firs stood), and the dice are put back as
+## `stand` leaves them.
+func _land(at: Vector2, stand: Callable, waste: Callable) -> void:
+	var id := ""
+	for w: String in _burnt():
+		if Land.waste(w).has_point(at):
+			id = w
+	if id == "":
+		stand.call()
+		return
+	var both := _apart and id in ravaging
+	var st := _rng.state
+	if both:
+		var keep := _push(id + "@land")
+		stand.call()
+		_gather(keep, id + "@land")
+	else:
+		_throw(stand)
+	var after := _rng.state
+	_rng.state = st
+	var keep2 := _push(id + "@waste") if both else []
+	waste.call()
+	_gather(keep2, id + "@waste")
+	_rng.state = after
+
+
+## The Areas drawn ravaged on this sheet, in or out of their ravage.
+func _burnt() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in ravaged + ravaging:
+		if Land.waste(id).has_area() and not id in out:
+			out.append(id)
+	return out
+
+
+## Draws `draw` for its dice alone: nothing is kept, no print or spot is made.
+func _throw(draw: Callable) -> void:
+	var keep := [_out, _seen, _seen_any]
+	_out = PackedStringArray()
+	_quiet += 1
+	draw.call()
+	_quiet -= 1
+	_out = keep[0]
+	_seen = keep[1]
+	_seen_any = keep[2]
+
+
+## Ends what _push() began, adding what was drawn to the gathered print `name`.
+func _gather(keep: Array, name: String) -> void:
+	if keep.is_empty():
+		return
+	if _seen_any:
+		var parts: PackedStringArray = _regions[name][0] if _regions.has(name) else PackedStringArray()
+		var r: Rect2 = (_regions[name][1] as Rect2).merge(_seen) if _regions.has(name) else _seen
+		parts.append_array(_out)
+		_regions[name] = [parts, r]
+	_out = keep[0]
+	_seen = keep[1]
+	_seen_any = keep[2]
+	_owner = keep[3]
 
 
 ## Starts printing apart under `name` ("" prints on the sheet as before, or into
 ## the print being made); returns what to give back to _pop().
 func _push(name: String) -> Array:
-	if not _apart or name == "":
+	if not _apart or name == "" or _quiet > 0:
 		return []
 	var keep := [_out, _seen, _seen_any, _owner]
 	_out = PackedStringArray()
@@ -178,7 +294,7 @@ static func _wrap(parts: PackedStringArray, r: Rect2) -> String:
 
 ## Where an anim stands, in the landmark being printed.
 func _spot(name: String, at: Vector2) -> void:
-	if _apart:
+	if _apart and _quiet == 0:
 		spots.append([name, _owner, at])
 
 
@@ -1327,6 +1443,707 @@ func _red_stone(c: Vector2) -> void:
 	_cut([c + Vector2(0.15, -2.6) * 1.25, c + Vector2(0.8, -2.1) * 1.25, c + Vector2(1.15, -0.7) * 1.25, c + Vector2(1.0, 0.2) * 1.25, c + Vector2(0.35, 0.2) * 1.25, c + Vector2(0.5, -1.2) * 1.25], INK, 0.03)
 	_sliver(c + Vector2(-0.6, -2.1) * 1.25, c + Vector2(-0.95, -0.4) * 1.25, 0.14)
 	_sliver(c + Vector2(-0.2, -2.4) * 1.25, c + Vector2(-0.35, -1.5) * 1.25, 0.08)
+
+
+# ---------------------------------------------------------------- the waste
+## Burns bitten into the paper's torn edges, a pair more with each Area laid waste:
+## [x, -1 the head or 1 the foot, how deep].
+const BURNS := [[-14.0, -1.0, 2.6], [34.0, 1.0, 2.9], [-45.0, -1.0, 2.2], [6.0, 1.0, 2.1], [24.0, -1.0, 2.0],
+		[-32.0, 1.0, 2.8], [12.0, -1.0, 1.7], [44.0, 1.0, 3.4], [-50.0, 1.0, 3.2]]
+
+
+## The scroll worn by what the rats have done, on its own dice: burns bitten into its
+## edges, more with each Area laid waste; from two, ink spilt under the inkwell;
+## from three, a cup's ring.
+func _wear() -> void:
+	var n := _burnt().size()
+	if n == 0:
+		return
+	var st := _rng.state
+	_rng.seed = 4242
+	for k in (BURNS.size() if n >= 4 else n * 2):
+		var b: Array = BURNS[k]
+		_burn_hole(float(b[0]), float(b[1]), float(b[2]))
+	if n >= 2:
+		_spill(Vector2(26.0, -24.4))
+	if n >= 3:
+		_ring_stain(Vector2(-35.5, 13.5), 2.0)
+	_rng.state = st
+
+
+## A burn bitten into the paper from its torn edge at `x` (`edge` -1 its head, 1 its
+## foot), `r` deep: black, its rim ragged, a few curls of paper caught at its lip, the
+## scorch round it hatched in short strokes.
+func _burn_hole(x: float, edge: float, r: float) -> void:
+	var y := Land.PAPER.position.y if edge < 0.0 else Land.PAPER.end.y
+	var c := Vector2(x, y - edge * 0.2)
+	var pts: Array = []
+	for i in 17:
+		var a := PI * i / 16.0
+		var rr := r * _rng.randf_range(0.72, 1.08)
+		pts.append(c + Vector2(cos(a) * rr * 1.3, -edge * sin(a) * rr))
+	_poly(_rough(pts, 0.12, 0.3, false), INK)
+	for i in 24:
+		var a := PI * _rng.randf_range(0.04, 0.96)
+		var out := Vector2(cos(a) * 1.3, -edge * sin(a)).normalized()
+		var at := c + Vector2(cos(a) * r * 1.3, -edge * sin(a) * r) * _rng.randf_range(0.95, 1.2)
+		_sliver(at, at + out.rotated(_j(0.5)) * _rng.randf_range(0.3, 0.95), _rng.randf_range(0.1, 0.16), INK)
+	for i in 3:
+		var a := PI * _rng.randf_range(0.2, 0.8)
+		var at := c + Vector2(cos(a) * r * 1.3, -edge * sin(a) * r) * 0.8
+		_sliver(at, at + Vector2(-sin(a), -edge * cos(a)) * _rng.randf_range(0.4, 0.7), 0.09)
+
+
+## Ink spilt from the inkwell over the scroll's head: a black pool, the runs it
+## came down by, its splashes, the wet light cut along it.
+func _spill(c: Vector2) -> void:
+	var pts: Array = []
+	for i in 14:
+		var a := TAU * i / 14.0
+		pts.append(c + Vector2(cos(a) * 2.2, sin(a) * 1.4) * _rng.randf_range(0.7, 1.12))
+	_poly(_rough(pts, 0.06, 0.3), INK)
+	for i in 3:
+		var at := c + Vector2(_rng.randf_range(-1.3, 1.3), -0.6)
+		_brush([at, at + Vector2(_j(0.3), -_rng.randf_range(1.4, 2.6))], _rng.randf_range(0.35, 0.6), INK, true)
+	for i in 9:
+		var a := _rng.randf_range(0.0, TAU)
+		var d := _rng.randf_range(2.6, 4.0)
+		_blob(c + Vector2(cos(a), sin(a)) * d, _rng.randf_range(0.08, 0.22))
+	_sliver(c + Vector2(-1.4, -0.4), c + Vector2(0.6, -0.85), 0.16)
+
+
+## A cup's ring, set down wet: a broken black ring, half another inside it.
+func _ring_stain(c: Vector2, r: float) -> void:
+	var start := _rng.randf_range(0.0, TAU)
+	for arc: Vector2 in [Vector2(0.0, 2.3), Vector2(2.6, 4.1), Vector2(4.4, 5.95)]:
+		var path: Array = []
+		for i in 12:
+			var a := start + lerpf(arc.x, arc.y, i / 11.0)
+			path.append(c + Vector2(cos(a), sin(a)) * r * _rng.randf_range(0.98, 1.02))
+		_brush(path, 0.2, INK)
+	var inner: Array = []
+	for i in 10:
+		var a := start + 3.4 + 2.4 * i / 9.0
+		inner.append(c + Vector2(cos(a), sin(a)) * r * 0.86)
+	_brush(inner, 0.12, INK)
+
+
+## The ground about the ravaged landmark of `id` burnt, on its own dice: rubble
+## strewn along the foot of its rise, the scorch hatched round it in short strokes,
+## in families, thinning outward, heaps of ash; none on a road or the river.
+func _scorch(id: String) -> void:
+	var st := _rng.state
+	_rng.seed = 900 + absi(id.hash()) % 9000
+	var both := _apart and id in ravaging
+	var keep := _push(id + "@waste") if both else []
+	var f := Land.foot(id)
+	var b := Land.base(id)
+	var half := f.size.x * 0.5
+	for i in 18:
+		var t := _rng.randf()
+		var at := b + Vector2(lerpf(-half - 1.2, half + 1.2, t), 0.9 + sin(t * PI) * 0.5 + _rng.randf_range(-0.2, 0.7))
+		if absf(at.x - b.x) < 1.6 or _near_way(at, 1.3):
+			continue
+		var r := _rng.randf_range(0.2, 0.48)
+		_blob(at, r)
+		if _rng.randf() < 0.6:
+			_sliver(at + Vector2(-r * 0.7, -r * 0.3), at + Vector2(r * 0.5, -r * 0.7), r * 0.3)
+	var area := Rect2(f.position.x - 3.5, b.y - 0.6, f.size.x + 7.0, 6.6)
+	for i in 240:
+		var at := Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
+		var d := absf(at.x - b.x) / (area.size.x * 0.5) * 0.75 + (at.y - area.position.y) / area.size.y * 0.55
+		if _rng.randf() < d or _near_way(at, 1.45):
+			continue
+		var family := 0.62 if int(floor(at.x / 2.6) + floor(at.y / 2.2)) % 2 == 0 else 0.28
+		var a := -family + _j(0.1)
+		_sliver(at, at + Vector2(cos(a), sin(a)) * _rng.randf_range(0.35, 1.0) * (1.0 - d * 0.5), _rng.randf_range(0.1, 0.16), INK)
+	for i in 5:
+		var at := b + Vector2(_rng.randf_range(-1.0, 1.0) * (half + 2.5), _rng.randf_range(1.4, 3.8))
+		if _near_way(at, 1.7):
+			continue
+		var r := _rng.randf_range(0.3, 0.55)
+		_blob(at, r)
+		_sliver(at + Vector2(-r * 0.7, -r * 0.3), at + Vector2(r * 0.6, -r * 0.55), 0.1)
+	_gather(keep, id + "@waste")
+	_rng.state = st
+
+
+## Whether `at` lies within `d` of a road's middle, or within a metre more of the river's.
+static func _near_way(at: Vector2, d: float) -> bool:
+	for r: Array in Land.ROADS:
+		for k in r.size() - 1:
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, r[k], r[k + 1])) < d:
+				return true
+	for k in Land.RIVER.size() - 1:
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, Land.RIVER[k], Land.RIVER[k + 1])) < d + 1.0:
+			return true
+	return false
+
+
+## Woods burnt, where _pines() stood (from the same dice, so they stand where the
+## firs stood): bare dead trees, snags and stumps, in a thinner, broken black band.
+func _dead_wood(c: Vector2, n: int, spread: float) -> void:
+	var trees: Array = []
+	for k in n:
+		trees.append(Vector2(c.x + _rng.randf_range(-spread, spread), c.y + _rng.randf_range(-spread * 0.3, spread * 0.3)))
+	trees.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
+	for t: Vector2 in trees:
+		var mid := 1.0 - absf(t.x - c.x) / (spread + 0.01)
+		var h := _rng.randf_range(2.8, 3.6) + 2.0 * mid
+		var pick := _rng.randf()
+		if pick < 0.55 or mid > 0.6:
+			_bare_tree(t, h * 0.92)
+		elif pick < 0.82:
+			_snag(t, h * 0.75)
+		else:
+			_stump(t, _rng.randf_range(0.5, 0.7))
+	var foot := c.y + spread * 0.3
+	var top: Array = []
+	var bottom: Array = []
+	var x0 := c.x - spread - 1.0
+	var x1 := c.x + spread + 1.0
+	var x := x0
+	while x <= x1:
+		var thick := sin((x - x0) / (x1 - x0) * PI)
+		top.append(Vector2(x, foot - 0.15 * thick + _j(0.1)))
+		bottom.append(Vector2(x + _j(0.15), foot + thick * _rng.randf_range(0.12, 0.5)))
+		x += 0.45
+	bottom.reverse()
+	_poly(top + bottom, INK)
+
+
+## A tree burnt to a snag: a black trunk leaning a little, tapering to a broken point,
+## its limbs burnt to stubs pointing up.
+func _snag(base: Vector2, h: float) -> void:
+	var tip := base + Vector2(_j(0.3) * h * 0.3, -h)
+	_brush([base + Vector2(0.0, 0.15), base.lerp(tip, 0.5) + Vector2(_j(0.08), 0.0), tip], h * 0.09 + 0.2, INK, true)
+	for i in _rng.randi_range(3, 5):
+		var f := _rng.randf_range(0.25, 0.8)
+		var at := base.lerp(tip, f)
+		var s := 1.0 if i % 2 == 0 else -1.0
+		var l := h * _rng.randf_range(0.12, 0.22) * (1.0 - f * 0.5)
+		_brush([at, at + Vector2(s * l * 0.8, -l * 0.7)], 0.16, INK, true)
+	_blob(base + Vector2(0.0, 0.12), 0.3)
+
+
+## A stump, `w` across: black, its cut face lit.
+func _stump(base: Vector2, w: float) -> void:
+	var h := w * _rng.randf_range(0.7, 1.1)
+	_cut([base + Vector2(-w * 0.62, 0.12), base + Vector2(-w * 0.45, -h), base + Vector2(w * 0.45, -h + _j(0.1)), base + Vector2(w * 0.62, 0.12)], INK, 0.03)
+	_poly(_oval(base + Vector2(0.0, -h), w * 0.4, w * 0.15, 10), ROAD, INK, 0.08)
+
+
+## Ploughland laid waste, where _field() lay: its edges broken, the ground split
+## across in long forked cracks, its furrows burnt to a few black stubs, a dead
+## sapling or two, a stump, a lump of ash.
+func _waste_field(c: Vector2, size: Vector2, lean: float) -> void:
+	var hx := size.x * 0.5
+	var hy := size.y * 0.5
+	var skew := lean * size.y
+	var bl := c + Vector2(-hx + skew * 0.5, -hy)
+	var br := c + Vector2(hx + skew * 0.5, -hy)
+	var fl := c + Vector2(-hx - skew * 0.5, hy)
+	var fr := c + Vector2(hx - skew * 0.5, hy)
+	var split := 0.46 + _j(0.06)
+	var mb := bl.lerp(br, split)
+	var mf := fl.lerp(fr, split + 0.06)
+	for edge: Array in [[bl, br], [br, fr], [fr, fl], [fl, bl], [mb, mf]]:
+		var a: Vector2 = edge[0]
+		var b: Vector2 = edge[1]
+		var t := _rng.randf_range(0.0, 0.15)
+		while t < 1.0:
+			var t1 := minf(1.0, t + _rng.randf_range(0.12, 0.4))
+			_brush([a.lerp(b, t) + Vector2(0.0, _j(0.06)), a.lerp(b, t1) + Vector2(0.0, _j(0.06))], 0.15, INK)
+			t = t1 + _rng.randf_range(0.06, 0.2)
+	for i in int(size.x * size.y / 6.0) + 3:
+		var u := _rng.randf_range(0.1, 0.9)
+		var at := bl.lerp(br, u).lerp(fl.lerp(fr, u), _rng.randf_range(0.15, 0.85))
+		_crack(at, _rng.randf_range(2.0, 3.8), _rng.randf_range(-0.35, 0.35) + (PI if _rng.randf() < 0.5 else 0.0))
+	var rows := int(size.x / 1.6)
+	for i in rows:
+		var u := (i + 0.5) / rows
+		var at := bl.lerp(br, u).lerp(fl.lerp(fr, u), _rng.randf_range(0.2, 0.8))
+		_sliver(at, at + Vector2(-0.84, 0.55) * _rng.randf_range(0.4, 0.9), _rng.randf_range(0.16, 0.24), INK)
+	for i in _rng.randi_range(1, 2):
+		var u := _rng.randf_range(0.15, 0.85)
+		_bare_tree(bl.lerp(br, u).lerp(fl.lerp(fr, u), _rng.randf_range(0.3, 0.9)), _rng.randf_range(1.3, 2.0))
+	var u2 := _rng.randf_range(0.15, 0.85)
+	_stump(bl.lerp(br, u2).lerp(fl.lerp(fr, u2), _rng.randf_range(0.3, 0.9)), _rng.randf_range(0.4, 0.55))
+	var u3 := _rng.randf_range(0.15, 0.85)
+	_rubble(bl.lerp(br, u3).lerp(fl.lerp(fr, u3), _rng.randf_range(0.4, 0.9)), 0.5, 3)
+
+
+## A crack in burnt ground from `at`: a jagged black rent `l` long heading `a`, a fork
+## or two off it.
+func _crack(at: Vector2, l: float, a: float) -> void:
+	var path: Array = [at]
+	var p := at
+	for i in 5:
+		var d := a + (0.55 if i % 2 == 0 else -0.55) + _j(0.25)
+		p += Vector2(cos(d), sin(d) * 0.6) * l * 0.2 * _rng.randf_range(0.6, 1.4)
+		path.append(p)
+	_brush(path, 0.24, INK)
+	for i in _rng.randi_range(1, 2):
+		var from: Vector2 = path[_rng.randi_range(1, 3)]
+		var d := a + (0.8 if _rng.randf() < 0.5 else -0.8) + _j(0.3)
+		var d2 := d + _j(0.4)
+		_brush([from, from + Vector2(cos(d), sin(d) * 0.6) * l * 0.25, from + Vector2(cos(d2), sin(d2) * 0.6) * l * 0.45], 0.13, INK)
+
+
+## A tuft burnt: black stubs in a lump of ash.
+func _stubble(c: Vector2) -> void:
+	_blob(c + Vector2(0.0, 0.08), 0.3)
+	for k in 3:
+		var x := (k - 1) * 0.22 + _j(0.05)
+		_sliver(c + Vector2(x, 0.05), c + Vector2(x + _j(0.18), -_rng.randf_range(0.3, 0.55)), 0.15, INK)
+
+
+# ---------------------------------------------------------------- ruins
+## The line a wall broke along, from `a` to `b`, down to `bite` below it: it wanders
+## a little and falls away to one end, and now and then a chunk is gone from it.
+## Points about `step` apart, never evenly.
+func _broken(a: Vector2, b: Vector2, bite: float, step := 0.4) -> Array:
+	var out: Array = [a]
+	var l := maxf(a.distance_to(b), 0.01)
+	var tilt := _j(bite * 0.5)
+	var deep := _rng.randf_range(0.05, 0.35) * bite
+	var t := 0.0
+	while true:
+		t += step * _rng.randf_range(0.6, 1.7) / l
+		if t >= 1.0:
+			break
+		if _rng.randf() < 0.28:
+			deep = _rng.randf_range(0.55, 1.0) * bite
+		else:
+			deep = clampf(deep * 0.4 + _rng.randf_range(0.0, 0.35) * bite, 0.0, bite * 0.6)
+		out.append(a.lerp(b, t) + Vector2(_j(step * 0.2), deep + tilt * t))
+	out.append(b)
+	return out
+
+
+## Rubble heaped along `c`, `half` either side: a low black mound, lumps of ink on it
+## with the light on their tops, and a squared block or two.
+func _rubble(c: Vector2, half: float, n := 5) -> void:
+	var mound: Array = []
+	for i in 9:
+		var t := i / 8.0
+		mound.append(c + Vector2(lerpf(-half - 0.3, half + 0.3, t), 0.28 - sin(t * PI) * _rng.randf_range(0.3, 0.55) * minf(1.0, half * 0.8)))
+	_poly(mound, INK)
+	for i in n:
+		var at := c + Vector2(_rng.randf_range(-half, half), _rng.randf_range(-0.2, 0.25))
+		var r := _rng.randf_range(0.18, 0.46)
+		_blob(at, r)
+		if _rng.randf() < 0.5:
+			_sliver(at + Vector2(-r * 0.75, -r * 0.35), at + Vector2(r * 0.55, -r * 0.75), r * 0.32)
+	for i in maxi(1, int(n / 3.0)):
+		var at := c + Vector2(_rng.randf_range(-half, half), _rng.randf_range(-0.15, 0.2))
+		var a := _rng.randf_range(-0.7, 0.7)
+		var u := Vector2(cos(a), sin(a)) * _rng.randf_range(0.3, 0.55)
+		var v := Vector2(sin(a), -cos(a)) * 0.34
+		_cut([at - u, at + u, at + u + v, at - u + v], INK, 0.02)
+		_sliver(at - u * 0.8 + v * 0.8, at + u * 0.7 + v * 0.85, 0.09)
+
+
+## A house burnt out, where _house3() stood (the same `base`, `w`, `h`, `roof`, `depth`
+## and `side`): its gable end broken away above the eaves but for `keep` of one slope,
+## charred black, the sky through its door and windows, the light on its broken
+## edge; or, `lit` (the one with the door that is bitten), still pale and edged black,
+## black soot licking up the wall from its door and windows. Its long side a black
+## stump with charred rafters standing out of it; the roof gone. `o` as _house3()
+## (door, door_h, door_at, wins), and lit, keep (0..1), high (the slope left: -1 west,
+## 1 east), bite (how deep the break), no_side (its long side drawn by the caller),
+## chimney (its stack left standing, smoking).
+func _shell3(base: Vector2, w: float, h: float, roof: float, depth: float, side: float, o := {}) -> void:
+	var hw := w * 0.5
+	var top := base.y - h
+	var back := Vector2(side * depth * 0.6, -depth * 0.42)
+	var corner := Vector2(base.x + side * hw, base.y)
+	var x0 := base.x - hw
+	var x1 := base.x + hw
+	if not o.get("no_side", false):
+		var lo := h * _rng.randf_range(0.45, 0.72)
+		var a := corner + Vector2(0.0, -lo)
+		var z := corner + back + Vector2(0.0, -lo * _rng.randf_range(0.4, 0.8))
+		_cut([corner] + _broken(a, z, 0.55, 0.35) + [corner + back], INK, 0.03)
+		for i in 2:
+			var at := a.lerp(z, _rng.randf_range(0.2, 0.85))
+			_brush([at + Vector2(0.0, 0.2), at + Vector2(side * _rng.randf_range(0.25, 0.6), -_rng.randf_range(0.8, 1.5))], 0.2, INK, true)
+	if o.get("chimney", false):
+		var ch := Vector2(base.x + side * hw * 0.2, base.y) + back * 0.62
+		var tip := ch.y - h - roof * 0.75
+		_cut(_box(ch.x - 0.26, tip, ch.x + 0.26, ch.y - h * 0.4), INK, 0.03)
+		_sliver(Vector2(ch.x - 0.12, tip + 0.3), Vector2(ch.x - 0.12, tip + 1.3), 0.1)
+		_spot("smoke", Vector2(ch.x, tip))
+	# The gable end, broken off above its eaves but for one slope.
+	var keep: float = o.get("keep", 0.5)
+	var high: float = o.get("high", -side)
+	var bite: float = o.get("bite", 0.55)
+	var apex := Vector2(base.x, top - roof)
+	var low_y := top + _rng.randf_range(0.25, 0.7)
+	var face: Array
+	var hi: Vector2
+	if high < 0.0:
+		hi = Vector2(x0, top).lerp(apex, keep)
+		face = [Vector2(x0, base.y), Vector2(x0, top), hi] + _broken(hi, Vector2(x1, low_y), bite, 0.38).slice(1) + [Vector2(x1, base.y)]
+	else:
+		hi = Vector2(x1, top).lerp(apex, keep)
+		face = [Vector2(x0, base.y), Vector2(x0, low_y)] + _broken(Vector2(x0, low_y), hi, bite, 0.38).slice(1) + [Vector2(x1, top), Vector2(x1, base.y)]
+	var lit: bool = o.get("lit", false)
+	var hole := INK if lit else PAPER
+	if lit:
+		_poly(_rough(face, 0.03), ROAD, INK, 0.2)
+	else:
+		_cut(face, INK, 0.03)
+		# The light on its broken edge and on a few stones of its face.
+		var edge: Array = face.slice(2, face.size() - 1)
+		for i in range(0, edge.size() - 1, 2):
+			var p: Vector2 = edge[i]
+			var q: Vector2 = edge[i + 1]
+			if p.distance_to(q) > 0.3:
+				_sliver(p + Vector2(0.0, 0.16), q + Vector2(0.0, 0.18), 0.11)
+		for i in 2:
+			var at := Vector2(_rng.randf_range(x0 + 0.3, x1 - 0.6), _rng.randf_range(low_y + 0.4, base.y - 0.5))
+			_sliver(at, at + Vector2(_rng.randf_range(0.4, 0.8), _j(0.05)), 0.09)
+	var eave := Vector2(x0, top) if high < 0.0 else Vector2(x1, top)
+	_line([eave + Vector2(-0.34 if high < 0.0 else 0.34, 0.3), eave.lerp(hi, 0.92) + Vector2(0.0, -0.1)], INK, 0.38, "butt")
+	# Its door and windows (black on the pale wall, the sky through the charred one),
+	# and the soot licked up the pale wall from each.
+	var openings: Array = []
+	var dw: float = o.get("door", 0.66)
+	var dx := base.x + float(o.get("door_at", 0.0))
+	if dw > 0.0:
+		var dh := float(o.get("door_h", minf(h * 0.62, 1.45)))
+		_poly(_rough(_arch(dx, base.y, dw, dh), 0.02), hole)
+		openings.append([Vector2(dx, base.y - dh + 0.1), dw])
+	var wins: Array = o.get("wins", [-hw * 0.6, hw * 0.6] if w > 2.7 else [])
+	for wx: float in wins:
+		var cx := base.x + wx
+		_cut(_box(cx - 0.22, top + h * 0.2, cx + 0.22, top + h * 0.2 + 0.52), hole, 0.02)
+		openings.append([Vector2(cx, top + h * 0.2 + 0.1), 0.44])
+	for op: Array in (openings if lit else []):
+		var at: Vector2 = op[0]
+		var ww: float = op[1]
+		var room := maxf(at.y - top, 0.35)
+		for k in 2:
+			var from := at + Vector2((k - 0.5) * ww * 0.45 + _j(0.05), 0.0)
+			_sliver(from, from + Vector2(_j(0.25), -minf(room, _rng.randf_range(0.6, 1.3))), ww * _rng.randf_range(0.4, 0.62), INK)
+	# A crack down from the break, its foot in the ground, rubble at its corner.
+	var c0 := Vector2(base.x + _j(hw * 0.4), low_y + 0.15)
+	_brush(_rough([c0, c0 + Vector2(_j(0.3), h * 0.32)], 0.06, 0.25, false), 0.12, INK)
+	_brush(_rough([corner + back + Vector2(0.0, 0.08), corner + Vector2(0.0, 0.12), Vector2(base.x - side * (hw + 0.5), base.y + 0.12)], 0.02, 0.4, false), 0.3)
+	_rubble(Vector2(base.x + side * hw * 0.85, base.y + 0.15), hw * 0.6, 4)
+
+
+## A tower broken off, where _tower3() stood: its front and shaded side standing to
+## about `h`, their tops broken; the front pale with a black slit and soot over it,
+## or, not `lit`, charred black with the sky through the slit and the light down its
+## west edge; a crack down from the break.
+func _stump3(base: Vector2, w: float, h: float, side: float, slit := true, lit := true) -> void:
+	var hw := w * 0.5
+	var top := base.y - h
+	var back := Vector2(side * w * 0.42, -w * 0.3)
+	var corner := Vector2(base.x + side * hw, base.y)
+	var x0 := base.x - hw
+	var x1 := base.x + hw
+	var bite := minf(1.1, h * 0.28)
+	var lt := Vector2(x0, top + _rng.randf_range(0.0, bite))
+	var rt := Vector2(x1, top + _rng.randf_range(0.0, bite))
+	var front := _broken(lt, rt, bite, 0.34)
+	var ct: Vector2 = rt if side > 0.0 else lt
+	_cut([corner, ct] + _broken(ct, ct + back + Vector2(0.0, _rng.randf_range(0.1, 0.7)), bite * 0.6, 0.3).slice(1) + [corner + back], INK, 0.03)
+	if lit:
+		_poly(_rough([Vector2(x0, base.y)] + front + [Vector2(x1, base.y)], 0.03), ROAD, INK, 0.18)
+	else:
+		_cut([Vector2(x0, base.y)] + front + [Vector2(x1, base.y)], INK, 0.03)
+		_sliver(Vector2(x0 + 0.14, base.y - 0.3), Vector2(x0 + 0.14, lt.y + 0.35), 0.13)
+	if slit and h > 2.6:
+		var foot := base.y - h * 0.32
+		_poly(_arch(base.x, foot, 0.34 if w < 2.2 else 0.46, 0.95), INK if lit else PAPER)
+		if lit:
+			_sliver(Vector2(base.x, foot - 0.8), Vector2(base.x + _j(0.15), foot - 0.8 - minf(1.0, h * 0.28)), 0.32, INK)
+	var low: Vector2 = front[1]
+	for i in range(1, front.size() - 1):
+		if (front[i] as Vector2).y > low.y:
+			low = front[i]
+	_brush(_rough([low, low + Vector2(_j(0.2), minf(h * 0.3, 1.4))], 0.05, 0.25, false), 0.11, INK)
+
+
+## A roof fallen in: a black slab `w` long and `d` deep lying tilted `a` about `c`,
+## its far edge broken, its eave heavy, its boards caught in the light.
+func _slab(c: Vector2, w: float, d: float, a: float) -> void:
+	var u := Vector2(cos(a), sin(a)) * w * 0.5
+	var v := Vector2(-sin(a), cos(a)) * d * 0.5
+	_cut([c - u + v, c + u + v] + _broken(c + u - v, c - u - v, d * 0.3, 0.32), INK, 0.03)
+	_line([c - u + v, c + u + v], INK, 0.3, "butt")
+	var n := maxi(3, int(w / 0.55))
+	for i in n:
+		var x := c + u * (((i + 0.3 + _rng.randf() * 0.4) / n) * 2.0 - 1.0) * 0.92
+		_sliver(x - v * 0.55, x + v * _rng.randf_range(0.3, 0.8), _rng.randf_range(0.1, 0.16))
+
+
+## A spire or a tower's cone thrown down: lying from its broken foot `a` to its tip
+## `b`, `w` across at the foot, the light along its upper flank, its slates cut.
+func _fallen_cone(a: Vector2, b: Vector2, w: float) -> void:
+	var dir := (b - a).normalized()
+	var n := dir.orthogonal() * w * 0.5
+	if n.y > 0.0:
+		n = -n
+	var foot: Array = []
+	for i in 6:
+		foot.append((a - n).lerp(a + n, i / 5.0) + dir * (_rng.randf_range(0.1, w * 0.35) if i % 2 == 1 else 0.0))
+	_cut(foot + [b], INK, 0.03)
+	_sliver(a + n * 0.6 + dir * 0.2, b - dir * 0.3, w * 0.16)
+	var l := a.distance_to(b)
+	for i in 3:
+		var at := a.lerp(b, _rng.randf_range(0.2, 0.65))
+		_sliver(at - n * 0.2, at + n * 0.25 * (1.0 - a.distance_to(at) / l) - dir * 0.3, 0.08)
+	_line([b, b + dir * 0.7], INK, 0.12)
+	_rubble(a + Vector2(0.0, 0.3), w * 0.5, 3)
+
+
+## A stretch of wall thrown down whole: a black block `l` long and `h` high lying
+## tilted `a` about the middle of its foot `c`, its merlons along its top, its walk lit.
+func _toppled(c: Vector2, l: float, h: float, a: float) -> void:
+	var u := Vector2(cos(a), sin(a)) * l * 0.5
+	var up := Vector2(sin(a), -cos(a))
+	var p := c - u
+	var q := c + u
+	_cut([p, q, q + up * h, p + up * h], INK, 0.04)
+	_poly(_rough([p + up * h * 0.8, q + up * h * 0.8, q + up * h * 0.97, p + up * h * 0.97], 0.02), ROAD, INK, 0.12)
+	var n := int(l / 0.84)
+	for i in n:
+		var m0 := (p + up * h).lerp(q + up * h, (i + 0.15) / n)
+		var m1 := (p + up * h).lerp(q + up * h, (i + 0.6) / n)
+		_cut([m0, m1, m1 + up * 0.5, m0 + up * 0.5], INK, 0.01)
+	for i in 3:
+		var at := p.lerp(q, _rng.randf_range(0.15, 0.8)) + up * h * _rng.randf_range(0.25, 0.6)
+		_sliver(at, at + u.normalized() * _rng.randf_range(0.5, 1.0), 0.1)
+	_rubble(p + Vector2(0.0, 0.2), 0.8, 3)
+	_rubble(q + Vector2(0.0, 0.2), 0.8, 3)
+
+
+## A stretch of town wall from `p` to `q`, `h` high, broken: two pieces standing to
+## their own heights, their tops in teeth, rubble choking the breach between.
+func _wall_ruin(p: Vector2, q: Vector2, h: float) -> void:
+	var cut0 := _rng.randf_range(0.3, 0.45)
+	var cut1 := _rng.randf_range(0.58, 0.72)
+	for piece: Vector3 in [Vector3(0.0, cut0, _rng.randf_range(0.7, 1.0)), Vector3(cut1, 1.0, _rng.randf_range(0.35, 0.65))]:
+		var a := p.lerp(q, piece.x)
+		var b := p.lerp(q, piece.y)
+		var hh := h * piece.z
+		var top := _broken(a + Vector2(0.0, -hh * _rng.randf_range(0.55, 1.0)), b + Vector2(0.0, -hh * _rng.randf_range(0.55, 1.0)), minf(0.9, hh * 0.35), 0.36)
+		_cut([a] + top + [b], INK, 0.03)
+		for i in maxi(1, int(a.distance_to(b) / 1.1)):
+			var at := a.lerp(b, _rng.randf_range(0.1, 0.8)) + Vector2(0.0, -hh * _rng.randf_range(0.2, 0.5))
+			_sliver(at, at + (q - p).normalized() * _rng.randf_range(0.4, 0.9), 0.1)
+	_rubble(p.lerp(q, (cut0 + cut1) * 0.5), p.distance_to(q) * 0.16, 5)
+
+
+## A market stall thrown down: one post leaning, one snapped, its canopy fallen
+## across the counter, its goods spilt.
+func _stall_ruin(base: Vector2, w := 2.2) -> void:
+	var x0 := base.x - w * 0.5
+	var x1 := base.x + w * 0.5
+	_line([Vector2(x0 + 0.1, base.y), Vector2(x0 - 0.35, base.y - 1.35)], INK, 0.18)
+	_line([Vector2(x1 - 0.1, base.y), Vector2(x1 - 0.02, base.y - 0.6)], INK, 0.18)
+	var a := Vector2(x0 - 0.45, base.y - 1.25)
+	var b := Vector2(x1 + 0.3, base.y - 0.45)
+	var d := Vector2(0.6, -0.45)
+	_poly(_rough([a, b, b + d, a + d], 0.02), ROAD, INK, 0.2)
+	_cut([a, b, b + Vector2(0.0, 0.3), a + Vector2(0.0, 0.3)], INK, 0.02)
+	_rubble(base + Vector2(0.0, 0.2), w * 0.45, 3)
+
+
+## A fence broken: posts leaning or gone, rails down between them.
+func _fence_ruin(path: Array) -> void:
+	var pts := _smooth(path, 0.85, 0.04)
+	var stood: Array = []
+	for p: Vector2 in pts:
+		if _rng.randf() < 0.25:
+			stood.append(null)
+			continue
+		var lean := _j(0.45)
+		var top := p + Vector2(sin(lean), -cos(lean)) * _rng.randf_range(0.5, 1.0)
+		_line([p + Vector2(0.0, 0.1), top], INK, 0.2)
+		stood.append(top)
+	for i in stood.size() - 1:
+		if stood[i] == null or stood[i + 1] == null or _rng.randf() < 0.4:
+			continue
+		var a: Vector2 = stood[i]
+		var b: Vector2 = (pts[i + 1] as Vector2) + Vector2(0.0, -0.15) if _rng.randf() < 0.5 else stood[i + 1]
+		_line([a.lerp(pts[i], 0.3), b], INK, 0.13)
+
+
+## An iron cross thrown down, lying tilted `a` about `c`.
+func _fallen_cross(c: Vector2, a: float) -> void:
+	var u := Vector2(cos(a), sin(a))
+	var v := u.orthogonal()
+	_cut([c - u * 0.9 - v * 0.13, c + u * 0.9 - v * 0.13, c + u * 0.9 + v * 0.13, c - u * 0.9 + v * 0.13], INK, 0.01)
+	var arm := c + u * 0.45
+	_cut([arm - v * 0.58 - u * 0.12, arm + v * 0.58 - u * 0.12, arm + v * 0.58 + u * 0.12, arm - v * 0.58 + u * 0.12], INK, 0.01)
+	_sliver(c - u * 0.8 - v * 0.04, c + u * 0.7 - v * 0.04, 0.06)
+
+
+## The pit dug for the dead: a black trench `l` long, bones cut pale in it, its spoil
+## heaped behind and a spade standing in the heap.
+func _plague_pit(c: Vector2, l: float) -> void:
+	for i in 5:
+		_blob(c + Vector2(lerpf(-l * 0.45, l * 0.45, i / 4.0), -0.72 + _j(0.1)), _rng.randf_range(0.32, 0.5))
+	_cut([c + Vector2(-l * 0.5, -0.4), c + Vector2(l * 0.5, -0.5), c + Vector2(l * 0.55, 0.35), c + Vector2(-l * 0.5, 0.45)], INK, 0.06)
+	for i in 7:
+		var at := c + Vector2(_rng.randf_range(-l * 0.4, l * 0.4), _rng.randf_range(-0.15, 0.2))
+		var a := _rng.randf_range(-0.8, 0.8)
+		var half := Vector2(cos(a), sin(a)) * _rng.randf_range(0.2, 0.36)
+		_line([at - half, at + half], PAPER, 0.08)
+		_blob(at - half, 0.08, PAPER)
+		_blob(at + half, 0.08, PAPER)
+	var s := c + Vector2(l * 0.32, -0.9)
+	_line([s, s + Vector2(0.35, -1.3)], INK, 0.12)
+	_cut([s + Vector2(-0.18, 0.0), s + Vector2(0.18, 0.0), s + Vector2(0.14, 0.42), s + Vector2(-0.14, 0.42)], INK, 0.01)
+
+
+# ---------------------------------------------------------------- the landmarks in ruins
+## The Countryside laid waste: the farmhouse burnt out, its chimney stack standing;
+## the cottage fallen in under its roof; the stook burnt to a smouldering heap; the
+## fence broken; the bare tree over it all.
+func _farmstead_ruin(b: Vector2) -> void:
+	_bare_tree(b + Vector2(-5.8, -3.2), 6.4)
+	_shell3(b + Vector2(-0.4, -1.4), 3.8, 2.4, 2.0, 3.2, -1.0, {"lit": true, "keep": 0.45, "high": 1.0, "chimney": true})
+	_rubble(b + Vector2(-4.6, 0.25), 1.5, 6)
+	_slab(b + Vector2(-4.4, -0.55), 3.2, 1.6, 0.28)
+	var s := b + Vector2(3.6, 0.2)
+	_cut([s + Vector2(-1.4, 0.15), s + Vector2(-1.0, -0.5), s + Vector2(-0.3, -0.8), s + Vector2(0.5, -0.62), s + Vector2(1.2, -0.3), s + Vector2(1.5, 0.15)], INK, 0.08)
+	for i in 4:
+		var at := s + Vector2(_rng.randf_range(-1.0, 0.7), -_rng.randf_range(0.1, 0.45))
+		_sliver(at, at + Vector2(_rng.randf_range(0.3, 0.6), _j(0.06)), 0.08)
+	_spot("flame", s + Vector2(-0.3, -0.45))
+	_spot("smoke", s + Vector2(0.4, -0.6))
+	_fence_ruin([b + Vector2(-8.2, -2.8), b + Vector2(-8.6, -1.2), b + Vector2(-7.6, 0.2), b + Vector2(-5.6, 0.75), b + Vector2(-3.2, 0.85)])
+
+
+## The Harbour laid waste: its tower broken off, its houses burnt out or fallen in,
+## the hall gutted but standing (its great doors are bitten), the stalls thrown
+## down, the jetty broken and the boat sunk at it, her mast down.
+func _harbour_ruin(b: Vector2) -> void:
+	_stump3(b + Vector2(-3.4, -3.8), 1.8, 3.4, 1.0, true, false)
+	_shell3(b + Vector2(-6.8, -1.8), 3.0, 2.0, 1.8, 3.0, -1.0, {"keep": 0.55, "chimney": true})
+	_rubble(b + Vector2(-0.4, -3.4), 1.6, 6)
+	_slab(b + Vector2(-0.2, -4.0), 3.0, 1.5, 0.25)
+	_shell3(b + Vector2(-4.4, 0.5), 2.6, 1.8, 1.4, 2.2, -1.0, {"keep": 0.25, "wins": [0.7]})
+	_shell3(b + Vector2(0.8, 0.0), 3.6, 2.6, 2.0, 3.0, 1.0, {"lit": true, "keep": 0.7, "door": 1.5, "door_h": 2.0, "wins": []})
+	_stall_ruin(b + Vector2(-8.0, 1.0))
+	_stall_ruin(b + Vector2(-1.9, 1.4), 1.8)
+	for i in 7:
+		if i == 2 or i == 5:
+			continue
+		_line([b + Vector2(3.4 + i * 0.5, -0.1 - _rng.randf_range(0.0, 0.35)), b + Vector2(3.4 + i * 0.5, 0.7)], INK, 0.16)
+	_line([b + Vector2(3.2, -0.1), b + Vector2(4.55, -0.12)], INK, 0.2)
+	_line([b + Vector2(4.9, 0.0), b + Vector2(6.3, 0.55)], INK, 0.2)
+	var hull := b + Vector2(6.9, -0.3)
+	_cut([hull + Vector2(-1.9, -0.75), hull + Vector2(-1.2, -0.4), hull + Vector2(0.9, -0.12), hull + Vector2(1.5, 0.22), hull + Vector2(-1.5, 0.3)], INK, 0.03)
+	_sliver(hull + Vector2(-1.2, -0.25), hull + Vector2(0.9, 0.02), 0.1)
+	_line([hull + Vector2(-0.3, -0.3), hull + Vector2(-1.2, -2.7)], INK, 0.16)
+	var m := hull + Vector2(-1.07, -2.34)
+	var ya := m + Vector2(-0.5, 0.18)
+	var yb := m + Vector2(0.62, -0.16)
+	_line([ya + Vector2(-0.15, 0.05), yb + Vector2(0.15, -0.05)], INK, 0.12)
+	_cut([ya, yb, yb + Vector2(0.08, 0.95), yb.lerp(ya, 0.3) + Vector2(0.0, 0.55), yb.lerp(ya, 0.55) + Vector2(0.05, 1.05), yb.lerp(ya, 0.8) + Vector2(0.0, 0.5), ya + Vector2(0.0, 0.75)], INK, 0.03)
+	_sliver(yb.lerp(ya, 0.15) + Vector2(0.0, 0.2), yb.lerp(ya, 0.25) + Vector2(0.05, 0.8), 0.12)
+	for i in 3:
+		var at := hull + Vector2(_rng.randf_range(-1.6, 1.4), 0.5 + _rng.randf_range(0.0, 0.25))
+		_sliver(at, at + Vector2(_rng.randf_range(0.5, 0.9), _j(0.05)), 0.08, GLINT)
+	_spot("smoke", b + Vector2(-3.0, -7.4))
+	_spot("smoke", b + Vector2(1.2, -3.0))
+	_spot("flame", b + Vector2(-0.6, -3.3))
+
+
+## The Plague Pits laid waste: the church burnt out, its gable front still standing
+## with ours running on it, its peak broken away and its iron cross fallen in the
+## grass; the nave's roof gone, its long wall black with its tall windows open to
+## the sky; the annex fallen in, the chapel house a shell, the cypresses burnt to
+## snags; the graves, and the pit dug behind for the rest.
+func _church_ruin(b: Vector2) -> void:
+	for t: Array in [[Vector2(-8.4, 0.4), 3.4], [Vector2(-7.4, -0.5), 5.2], [Vector2(-6.4, 0.2), 4.0], [Vector2(6.0, 0.3), 4.4], [Vector2(7.2, 0.7), 3.2]]:
+		_snag(b + (t[0] as Vector2), float(t[1]) * 0.85)
+	_plague_pit(b + Vector2(6.4, -1.7), 3.4)
+	var corner := b + Vector2(-2.2, 0.0)
+	var back := Vector2(-8.0 * 0.6, -8.0 * 0.42)
+	var hh := 4.6
+	_cut([corner] + _broken(corner + Vector2(0.0, -hh * 0.92), corner + back + Vector2(0.0, -hh * 0.55), 1.1, 0.42) + [corner + back], INK, 0.04)
+	var along := back.normalized()
+	for i in 4:
+		var f := (i + 0.55) / 4.1
+		var p := corner + back * f + Vector2(0.0, -0.75)
+		var tall := lerpf(2.5, 1.4, f)
+		_poly(_rough([p, p + along * 0.62, p + along * 0.62 + Vector2(0.0, -tall), p + along * 0.31 + Vector2(0.0, -tall - 0.45), p + Vector2(0.0, -tall)], 0.03), PAPER)
+	_shell3(b, 4.4, 4.6, 3.0, 8.0, -1.0, {"lit": true, "no_side": true, "keep": 0.8, "high": -1.0, "bite": 0.3, "door": 1.3, "door_h": 2.5, "wins": []})
+	var c := b + Vector2(0.0, -4.6)
+	_cut(_box(c.x - 0.18, c.y - 1.2, c.x + 0.18, c.y + 1.4), RED, 0.03)
+	_cut(_box(c.x - 0.75, c.y - 0.6, c.x + 0.75, c.y - 0.3), RED, 0.03)
+	for d: Array in [[Vector2(-0.6, -0.3), 0.5], [Vector2(-0.35, -0.3), 0.8], [Vector2(0.5, -0.3), 0.6], [Vector2(-0.08, 1.4), 0.6], [Vector2(0.1, 1.4), 0.35]]:
+		var at := c + (d[0] as Vector2)
+		_sliver(at + Vector2(0.0, -0.05), at + Vector2(_j(0.03), float(d[1])), 0.12, RED)
+	_rubble(b + Vector2(3.8, 0.0), 1.3, 6)
+	_slab(b + Vector2(4.0, -0.8), 2.2, 1.0, -0.4)
+	_shell3(b + Vector2(-4.4, 0.9), 2.8, 2.0, 1.5, 2.4, -1.0, {"keep": 0.35})
+	for i in 6:
+		var g := b + Vector2(2.6 + i * 0.95 + _j(0.15), 1.6 + (i % 2) * 0.5 + _j(0.15))
+		if i % 2 == 0:
+			_cut(_box(g.x - 0.08, g.y - 1.0, g.x + 0.08, g.y + 0.05), INK, 0.01)
+			_cut(_box(g.x - 0.32, g.y - 0.75, g.x + 0.32, g.y - 0.6), INK, 0.01)
+		else:
+			_cut([Vector2(g.x - 0.32, g.y + 0.05), Vector2(g.x - 0.32, g.y - 0.5), Vector2(g.x, g.y - 0.78), Vector2(g.x + 0.32, g.y - 0.5), Vector2(g.x + 0.32, g.y + 0.05)], INK, 0.02)
+	_fallen_cross(b + Vector2(9.2, 1.0), -0.3)
+	_spot("smoke", b + Vector2(-4.2, -4.4))
+	_spot("smoke", b + Vector2(3.6, -0.9))
+	_spot("flame", b + Vector2(4.2, 0.1))
+
+
+## The Town laid waste: the keep a black shell broken low, the sky through its
+## windows; its high tower and the wall's towers broken off; the west tower's cone
+## and the spire thrown down; the houses burnt out or fallen in under their roofs;
+## the wall breached, a stretch of it thrown down whole; the gate standing, its head
+## broken (its door is bitten).
+func _city_ruin(b: Vector2) -> void:
+	var k := b + Vector2(-1.2, -4.4)
+	_cut([Vector2(k.x - 4.8, k.y + 0.6)] + _broken(Vector2(k.x - 4.8, k.y - 3.2), Vector2(k.x + 3.8, k.y - 4.4), 1.4, 0.5) + [Vector2(k.x + 3.8, k.y + 0.6)], INK, 0.05)
+	for x: float in [-3.7, -2.1]:
+		_poly(_rough(_arch(k.x + x, k.y - 1.1, 0.62, 1.4), 0.02), PAPER)
+	for i in 5:
+		var at := k + Vector2(_rng.randf_range(-4.4, -0.6), _rng.randf_range(-2.8, -0.2))
+		_sliver(at, at + Vector2(_rng.randf_range(0.6, 1.2), _j(0.08)), 0.12)
+	_stump3(k + Vector2(1.0, -2.4), 3.2, 3.9, -1.0)
+	_stump3(b + Vector2(-8.6, -2.2), 1.6, 2.6, -1.0, true, false)
+	_fallen_cone(b + Vector2(-9.8, -0.9), b + Vector2(-12.6, 0.3), 2.0)
+	_stump3(b + Vector2(6.8, -2.8), 1.8, 4.4, -1.0, true, false)
+	_shell3(b + Vector2(-1.8, -3.0), 2.8, 2.2, 1.8, 2.4, -1.0, {"keep": 0.6})
+	_rubble(b + Vector2(3.4, -2.3), 1.6, 5)
+	_slab(b + Vector2(3.6, -2.7), 3.0, 1.4, -0.32)
+	_shell3(b + Vector2(-5.4, -1.6), 3.0, 2.0, 1.7, 2.6, -1.0, {"keep": 0.3, "chimney": true})
+	_shell3(b + Vector2(0.8, -1.4), 2.8, 2.2, 1.7, 2.4, 1.0, {"keep": 0.7})
+	_slab(b + Vector2(5.4, -0.9), 2.4, 1.2, 0.3)
+	var l := b + Vector2(-10.8, -1.6)
+	var p1 := b + Vector2(-5.8, -0.4)
+	var gl := b + Vector2(-1.8, 0.1)
+	var gr := b + Vector2(1.8, 0.1)
+	var p2 := b + Vector2(6.0, -0.5)
+	var r := b + Vector2(10.4, -1.9)
+	for seg: Array in [[l, p1], [p1, gl], [gr, p2]]:
+		_wall_ruin(seg[0], seg[1], 3.0)
+	_toppled(b + Vector2(8.4, -0.6), 4.4, 2.4, 0.3)
+	_stump3(l, 2.0, 2.4, -1.0, true, false)
+	_stump3(p2, 1.5, 2.1, 1.0, true, false)
+	_stump3(r, 2.0, 3.4, 1.0, true, false)
+	_fallen_cone(b + Vector2(9.4, -1.4), b + Vector2(13.2, -3.6), 2.3)
+	_stump3(b + Vector2(0.0, 0.15), 3.6, 4.4, 1.0, false)
+	_poly(_rough(_arch(b.x, b.y + 0.15, 1.9, 2.9), 0.02), INK)
+	_brush(_rough([l + Vector2(-1.4, 0.2), p1 + Vector2(0.0, 0.3), b + Vector2(0.0, 0.45), p2 + Vector2(0.0, 0.3), r + Vector2(1.4, 0.2)], 0.06, 0.5, false), 0.55)
+	_rubble(b + Vector2(-6.2, 0.5), 2.0, 6)
+	_rubble(b + Vector2(4.6, 0.55), 1.6, 5)
+	_spot("smoke", k + Vector2(-2.2, -3.4))
+	_spot("smoke", b + Vector2(3.4, -3.2))
+	_spot("flame", b + Vector2(-5.6, 0.3))
+	_spot("flame", b + Vector2(4.4, 0.25))
 
 
 # ---------------------------------------------------------------- the gnawing
