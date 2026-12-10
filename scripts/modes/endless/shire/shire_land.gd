@@ -59,10 +59,10 @@ const BRIDGES := [Vector2(-1.0, -7.6), Vector2(-4.0, 17.3)]
 ## Ploughland [middle, size, lean], pine woods [middle, trees, spread], mountains
 ## [foot, size] and tufts of grass.
 const FIELDS := [[Vector2(-26.0, 2.0), Vector2(12.0, 6.0), 0.3], [Vector2(24.0, 3.0), Vector2(10.0, 5.0), -0.3],
-		[Vector2(46.0, -19.0), Vector2(8.0, 4.0), 0.2], [Vector2(-38.0, 6.0), Vector2(7.0, 4.0), -0.2]]
-const PINES := [[Vector2(-28.0, -19.0), 7, 4.0], [Vector2(14.0, 4.0), 8, 4.5], [Vector2(26.0, 24.0), 6, 4.0],
-		[Vector2(-14.0, 25.0), 6, 3.5], [Vector2(51.0, 22.0), 5, 3.0], [Vector2(-50.0, -20.0), 5, 3.0], [Vector2(34.0, -20.0), 4, 2.5]]
-const MOUNTAINS := [[Vector2(44.0, -21.0), 5.0], [Vector2(-10.0, -21.0), 3.4]]
+		[Vector2(39.0, 22.0), Vector2(8.0, 4.0), 0.2], [Vector2(-38.0, 6.0), Vector2(7.0, 4.0), -0.2]]
+const PINES := [[Vector2(-27.0, -19.0), 7, 4.0], [Vector2(14.0, 4.0), 8, 4.5], [Vector2(26.0, 24.0), 6, 4.0],
+		[Vector2(-14.0, 25.0), 6, 3.5], [Vector2(51.0, 22.0), 5, 3.0], [Vector2(-51.0, -20.0), 5, 3.0], [Vector2(32.0, -21.0), 3, 2.0]]
+const MOUNTAINS := [[Vector2(46.0, -20.5), 5.5], [Vector2(-39.0, -20.5), 3.6]]
 const TUFTS := [Vector2(-34.0, -2.0), Vector2(8.0, -1.0), Vector2(32.0, 5.0), Vector2(-14.0, 8.0), Vector2(50.0, 14.0),
 		Vector2(-40.0, 24.0), Vector2(16.0, 23.0), Vector2(-20.0, -12.0)]
 

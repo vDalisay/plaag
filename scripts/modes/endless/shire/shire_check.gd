@@ -12,6 +12,7 @@ extends Node
 ##                   way back lands in front of the burrow. Prints one SHIRE line and
 ##                   quits with the number of failures.
 ##   --shire-film=<name>[,...]  stills to PLAAG_TEST_ROOT/shire/ (rendered only):
+##                   scroll (the printed sheet alone, as PNG; headless too),
 ##                   land (the whole scroll), start (where the Lead Rat
 ##                   stands), reveal (the cut, frame by frame), plate (each place's
 ##                   plate up), bite (the gnaw, frame by frame), back (the land after
@@ -196,6 +197,15 @@ func _film(names: PackedStringArray) -> void:
 	var cam: Camera3D = shire.get("_camera")
 	for name: String in names:
 		match name:
+			"scroll":
+				# The printed sheet alone, as the SVG rasterizes it (headless works too):
+				# scroll.png whole at 10 px a metre, scroll_close.png at 40.
+				var whole: String = preload("res://scripts/modes/endless/shire/shire_scroll.gd").new().svg()
+				for pair: Array in [["scroll", 1.0], ["scroll_close", 4.0]]:
+					var img := Image.new()
+					img.load_svg_from_string(whole, pair[1])
+					img.save_png(_out.path_join("%s.png" % pair[0]))
+				print("  still: scroll")
 			"land":
 				cam.set("least_view", 66.0)
 				cam.set("hold_at", Vector3(0, 0, 0))

@@ -54,6 +54,7 @@ func svg() -> String:
 		_road(path)
 	for b: Vector2 in Land.BRIDGES:
 		_bridge(b)
+	_grounds()
 	for p: Array in Land.PINES:
 		_pines(p[0], int(p[1]), float(p[2]))
 	for m: Array in Land.MOUNTAINS:
@@ -114,10 +115,6 @@ func _line(pts: Array, stroke: String, width: float, cap := "round") -> void:
 		var q := _s(pts[k])
 		d.append("%s%.1f %.1f" % ["M" if k == 0 else "L", q.x, q.y])
 	_add('<path d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="%s" stroke-linejoin="round"/>' % [" ".join(d), stroke, width * 10.0, cap])
-
-
-func _rect(x0: float, z0: float, x1: float, z1: float, fill: String) -> void:
-	_poly([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)], fill)
 
 
 ## A path smoothed through `pts` (Catmull-Rom), every `step` metres, wobbled.
@@ -217,22 +214,159 @@ func _rolls() -> void:
 			_line(spiral, INK, 0.28)
 
 
+# ---------------------------------------------------------------- strokes
+## `pts` with every edge broken every `step` metres and nudged off its line by up
+## to `amp`: a knife's edge, not a ruler's.
+func _rough(pts: Array, amp := 0.05, step := 0.45, closed := true) -> Array:
+	var out: Array = []
+	var n := pts.size()
+	for k in (n if closed else n - 1):
+		var a: Vector2 = pts[k]
+		var b: Vector2 = pts[(k + 1) % n]
+		var m := maxi(1, int(a.distance_to(b) / step))
+		var nrm := (b - a).normalized().orthogonal()
+		out.append(a)
+		for i in range(1, m):
+			out.append(a.lerp(b, float(i) / m) + nrm * _j(amp))
+	if not closed:
+		out.append(pts[-1])
+	return out
+
+
+## A shape cut out: `pts` filled, its edges roughened.
+func _cut(pts: Array, fill: String, amp := 0.05) -> void:
+	_poly(_rough(pts, amp), fill)
+
+
+## A brush stroke along `path`: `w` wide at its belly, thinning to nothing at both
+## ends, or from full at its head to nothing at its tail when `blunt`.
+func _brush(path: Array, w: float, fill := INK, blunt := false) -> void:
+	var n := path.size()
+	if n < 2:
+		return
+	var l: Array = []
+	var r: Array = []
+	for i in n:
+		var a: Vector2 = path[maxi(i - 1, 0)]
+		var b: Vector2 = path[mini(i + 1, n - 1)]
+		var nrm := (b - a).normalized().orthogonal()
+		var t := float(i) / (n - 1)
+		var prof := sin(lerpf(0.5 if blunt else 0.0, 1.0, t) * PI)
+		var ww := w * 0.5 * pow(maxf(prof, 0.0), 0.5) * _rng.randf_range(0.8, 1.1)
+		l.append((path[i] as Vector2) + nrm * ww)
+		r.append((path[i] as Vector2) - nrm * ww)
+	r.reverse()
+	_poly(l + r, fill)
+
+
+## A sliver: a cut from `a` tapering to nothing at `b`, `w` at its widest.
+func _sliver(a: Vector2, b: Vector2, w: float, fill := PAPER) -> void:
+	var nrm := (b - a).normalized().orthogonal() * w * 0.5
+	var m := a.lerp(b, 0.28)
+	_poly([a, m + nrm, b, m - nrm], fill)
+
+
+## A round-headed opening, its foot on `foot`, `w` wide and `h` high.
+func _arch(cx: float, foot: float, w: float, h: float) -> Array:
+	var pts: Array = [Vector2(cx - w * 0.5, foot)]
+	for i in 9:
+		var a := PI - PI * i / 8.0
+		pts.append(Vector2(cx + cos(a) * w * 0.5, foot - h + w * 0.5 - sin(a) * w * 0.5))
+	pts.append(Vector2(cx + w * 0.5, foot))
+	return pts
+
+
+func _box(x0: float, z0: float, x1: float, z1: float) -> Array:
+	return [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)]
+
+
+## A lump of ink about `c`, `r` across: a bush, a stone.
+func _blob(c: Vector2, r: float, fill := INK) -> void:
+	var pts: Array = []
+	for i in 8:
+		var a := TAU * i / 8.0
+		pts.append(c + Vector2(cos(a), sin(a) * 0.8) * r * _rng.randf_range(0.75, 1.1))
+	_poly(pts, fill)
+
+
 # ---------------------------------------------------------------- land
-## A patch of ploughland: furrows across it, the field's edge black on its foot.
+## The pale rise a landmark stands on, its front brushed black on both sides of
+## where the road comes in.
+func _ground(b: Vector2, half: float, back: float, front: float) -> void:
+	var c := Vector2(b.x, b.y - back * 0.5 + front * 0.5)
+	var ry := (back + front) * 0.5
+	var pts: Array = []
+	for i in 30:
+		var a := TAU * i / 30.0
+		var squash := 1.0 if sin(a) > 0.0 else 0.85
+		pts.append(c + Vector2(cos(a) * half * _rng.randf_range(0.95, 1.03), sin(a) * ry * squash * _rng.randf_range(0.93, 1.03)))
+	_cut(pts, ROAD, 0.08)
+	for arc: Vector2 in [Vector2(0.6, 1.0), Vector2(0.0, 0.4)]:
+		var path: Array = []
+		for i in 14:
+			var a := PI * lerpf(arc.x, arc.y, i / 13.0)
+			path.append(c + Vector2(cos(a) * half, sin(a) * ry + 0.12))
+		_brush(path, 0.46)
+
+
+func _grounds() -> void:
+	_ground(Land.base("town"), 12.8, 5.0, 1.0)
+	_ground(Land.base("harbour") + Vector2(-2.6, 0.0), 6.6, 3.6, 1.0)
+	_ground(Land.base("pits"), 8.6, 3.6, 0.9)
+	_ground(Land.base("countryside") + Vector2(-1.6, 0.0), 7.6, 3.4, 0.7)
+	_ground(Land.base("abbey"), 6.8, 2.6, 1.0)
+	_ground(Land.base("nest"), 5.6, 2.0, 1.2)
+	_ground(Land.base("starstone"), 5.4, 2.4, 1.0)
+
+
+## A hedge from `a` to `b`: a ragged line of bushes.
+func _hedge(a: Vector2, b: Vector2, size := 1.0) -> void:
+	var n := maxi(2, int(a.distance_to(b) / 0.5))
+	var path: Array = []
+	for i in n + 1:
+		path.append(a.lerp(b, float(i) / n) + Vector2(0.0, _j(0.06)))
+	_brush(path, 0.32 * size)
+	for i in n:
+		if _rng.randf() < 0.75:
+			var at := a.lerp(b, (i + _rng.randf()) / n)
+			_blob(at + Vector2(0.0, -0.16 * size), _rng.randf_range(0.16, 0.34) * size)
+
+
+## A patch of ploughland seen across: two plots parted by a hedge, their back edges
+## hedged, their furrows thick strokes slanting over them.
 func _field(c: Vector2, size: Vector2, lean: float) -> void:
-	var n := int(size.y / 0.55)
-	for k in n:
-		var z := c.y - size.y * 0.5 + k * 0.55 + _j(0.05)
-		var x0 := c.x - size.x * 0.5 + _rng.randf_range(0.0, 1.0) + (z - c.y) * lean
-		var x1 := c.x + size.x * 0.5 - _rng.randf_range(0.0, 1.0) + (z - c.y) * lean
-		_line([Vector2(x0, z), Vector2(x1, z + _j(0.08))], INK, 0.13 + _rng.randf_range(0.0, 0.05))
-	var foot := c.y + size.y * 0.5 + 0.3
-	var edge: Array = []
-	var x := c.x - size.x * 0.55
-	while x < c.x + size.x * 0.55:
-		edge.append(Vector2(x + (foot - c.y) * lean, foot + _j(0.12)))
-		x += 0.6
-	_line(edge, INK, 0.3)
+	var hx := size.x * 0.5
+	var hy := size.y * 0.5
+	var skew := lean * size.y
+	var bl := c + Vector2(-hx + skew * 0.5, -hy)
+	var br := c + Vector2(hx + skew * 0.5, -hy)
+	var fl := c + Vector2(-hx - skew * 0.5, hy)
+	var fr := c + Vector2(hx - skew * 0.5, hy)
+	var split := 0.46 + _j(0.06)
+	var mb := bl.lerp(br, split)
+	var mf := fl.lerp(fr, split + 0.06)
+	var drop := Vector2(0.0, size.y * 0.16)
+	# Furrows: thick strokes, those of the first plot running with its sides, the
+	# second's slanting across, each its own length.
+	var front := fl.y
+	var wide := bl.distance_to(mb)
+	var n := int(fl.distance_to(mf) / 0.62)
+	for i in n:
+		var u := (i + 0.4) / n
+		var a := mb.lerp(mf, u * 0.92) + Vector2(-0.45, 0.0)
+		var l := minf(wide * _rng.randf_range(0.5, 0.85), (front - a.y) / 0.55)
+		if l > 0.8:
+			_sliver(a, a + Vector2(-0.84, 0.55) * l, _rng.randf_range(0.2, 0.28), INK)
+	n = int(mf.distance_to(mb + drop) / 0.7)
+	for i in n:
+		var u := (i + 0.5) / n
+		var a := (mb + drop).lerp(mf, u)
+		var e := (br + drop).lerp(fr, clampf(u + 0.4, 0.0, 1.0))
+		_sliver(a.lerp(e, _rng.randf_range(0.08, 0.2)), a.lerp(e, _rng.randf_range(0.55, 0.85)), _rng.randf_range(0.2, 0.28), INK)
+	_hedge(bl, mb)
+	_hedge(mb + drop, br + drop, 0.9)
+	_hedge(mb, mf + Vector2(0.0, -0.4), 0.8)
+	_hedge(fl + Vector2(0.4, 0.2), mf + Vector2(-0.6, 0.3), 0.9)
 
 
 func _river() -> void:
@@ -262,307 +396,476 @@ func _road(path: Array) -> void:
 			_poly([p + side * 0.95 - along * 0.25, p + side * 0.55, p + side * 0.95 + along * 0.25], INK)
 
 
+## A humped stone bridge seen from its side: the deck arching over the water, the
+## arch's black mouth under it, a post at each end.
 func _bridge(c: Vector2) -> void:
-	_rect(c.x - 2.2, c.y - 0.95, c.x + 2.2, c.y + 0.95, ROAD)
-	_line([Vector2(c.x - 2.2, c.y - 0.95), Vector2(c.x + 2.2, c.y - 0.95)], INK, 0.3)
-	# Its parapet arching over the water, and the posts at its ends.
-	var arch: Array = []
+	var half := 2.7
+	var rise := 1.0
+	var top: Array = []
+	var under: Array = []
+	for i in 13:
+		var t := float(i) / 12.0
+		var x := lerpf(c.x - half, c.x + half, t)
+		var y := c.y - 0.75 - sin(t * PI) * rise
+		top.append(Vector2(x, y))
+		under.append(Vector2(x, y + 1.15))
+	# The face below the deck, down to the water, and the arch black in it.
+	var face: Array = under.duplicate()
+	face.append(Vector2(c.x + half - 0.3, c.y + 1.3))
+	face.append(Vector2(c.x - half + 0.3, c.y + 1.3))
+	_cut(face, ROAD, 0.03)
+	var mouth: Array = [Vector2(c.x - 1.6, c.y + 1.35)]
 	for i in 9:
-		var t := float(i) / 8.0
-		arch.append(Vector2(lerpf(c.x - 2.2, c.x + 2.2, t), c.y + 0.95 - sin(t * PI) * 0.6))
-	_line(arch, INK, 0.34)
-	for x: float in [c.x - 2.3, c.x + 2.3]:
-		_rect(x - 0.3, c.y - 1.5, x + 0.3, c.y + 1.1, INK)
-		_rect(x - 0.12, c.y - 1.3, x + 0.12, c.y - 0.9, ROAD)
+		var a := PI - PI * i / 8.0
+		mouth.append(Vector2(c.x + cos(a) * 1.6, c.y + 1.35 - sin(a) * 1.25))
+	mouth.append(Vector2(c.x + 1.6, c.y + 1.35))
+	_cut(mouth, INK, 0.04)
+	var deck: Array = top.duplicate()
+	var low := under.duplicate()
+	low.reverse()
+	_poly(deck + low, ROAD, INK, 0.26)
+	# The parapet's stones, a few cut lines along it.
+	for i in 4:
+		var t := _rng.randf_range(0.15, 0.85)
+		var p: Vector2 = (top[int(t * 12)] as Vector2) + Vector2(0.0, 0.5)
+		_sliver(p, p + Vector2(_rng.randf_range(0.7, 1.2), _j(0.08)), 0.1, INK)
+	for x: float in [c.x - half - 0.2, c.x + half + 0.2]:
+		_cut(_box(x - 0.36, c.y - 2.3, x + 0.36, c.y + 1.2), INK, 0.03)
+		_cut(_box(x - 0.48, c.y - 2.5, x + 0.48, c.y - 2.1), INK, 0.02)
+		_sliver(Vector2(x - 0.12, c.y - 1.9), Vector2(x - 0.12, c.y - 0.6), 0.14)
 
 
+## A fir: tiers of drooping, ragged boughs to a point, black.
 func _pine(base: Vector2, h: float) -> void:
-	var w := h * 0.42
-	var tiers := 3
-	var pts: Array = [Vector2(base.x - 0.12, base.y), Vector2(base.x - 0.12, base.y - h * 0.12)]
+	var w := h * 0.34
+	var tiers := 5 if h < 3.8 else 6
+	var step := h * 0.84 / tiers
+	var left: Array = [Vector2(base.x - 0.2, base.y + 0.4)]
+	var right: Array = [Vector2(base.x + 0.2, base.y + 0.4)]
 	for t in tiers:
-		var y0 := base.y - h * (0.12 + 0.88 * t / tiers)
-		var ww := w * (1.0 - 0.22 * t)
-		pts.append(Vector2(base.x - ww + _j(0.08), y0))
-		pts.append(Vector2(base.x - ww * 0.35, y0 - h * 0.18))
-	pts.append(Vector2(base.x + _j(0.05), base.y - h))
-	for t in range(tiers - 1, -1, -1):
-		var y0 := base.y - h * (0.12 + 0.88 * t / tiers)
-		var ww := w * (1.0 - 0.22 * t)
-		pts.append(Vector2(base.x + ww * 0.35, y0 - h * 0.18))
-		pts.append(Vector2(base.x + ww + _j(0.08), y0))
-	pts.append(Vector2(base.x + 0.12, base.y - h * 0.12))
-	pts.append(Vector2(base.x + 0.12, base.y))
-	_poly(pts, INK)
+		var f := float(t) / tiers
+		var y := base.y - h * (0.04 + 0.84 * f)
+		for s: float in [-1.0, 1.0]:
+			var ww := w * (1.0 - 0.84 * f) * _rng.randf_range(0.85, 1.12)
+			var side: Array = left if s < 0.0 else right
+			side.append(Vector2(base.x + s * ww, y + step * 0.22 + _j(0.06)))
+			side.append(Vector2(base.x + s * ww * 0.58, y - step * 0.12))
+			side.append(Vector2(base.x + s * ww * 0.76, y - step * 0.02))
+			side.append(Vector2(base.x + s * ww * 0.3, y - step * 0.58))
+	right.reverse()
+	_poly(left + [Vector2(base.x + _j(0.04), base.y - h)] + right, INK)
 
 
+## A clump of firs, the tallest in its middle, standing in one ragged black band.
 func _pines(c: Vector2, n: int, spread: float) -> void:
 	var trees: Array = []
 	for k in n:
-		trees.append(Vector2(c.x + _rng.randf_range(-spread, spread), c.y + _rng.randf_range(-spread * 0.35, spread * 0.35)))
+		trees.append(Vector2(c.x + _rng.randf_range(-spread, spread), c.y + _rng.randf_range(-spread * 0.3, spread * 0.3)))
 	trees.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
 	for t: Vector2 in trees:
-		_pine(t, _rng.randf_range(2.6, 4.6))
-	# The ground under them, black, ragged.
-	var g: Array = []
-	var x := c.x - spread - 1.0
-	while x < c.x + spread + 1.0:
-		g.append(Vector2(x, c.y + spread * 0.35 + _j(0.25)))
-		x += 0.7
-	_line(g, INK, 0.35)
+		var mid := 1.0 - absf(t.x - c.x) / (spread + 0.01)
+		_pine(t, _rng.randf_range(2.8, 3.6) + 2.0 * mid)
+	var foot := c.y + spread * 0.3
+	var top: Array = []
+	var bottom: Array = []
+	var x := c.x - spread - 1.4
+	var x1 := c.x + spread + 1.4
+	while x <= x1:
+		var t := (x - (c.x - spread - 1.4)) / (x1 - (c.x - spread - 1.4))
+		var thick := sin(t * PI)
+		top.append(Vector2(x, foot - 0.3 * thick + _j(0.1)))
+		bottom.append(Vector2(x + _j(0.15), foot + thick * _rng.randf_range(0.3, 0.9)))
+		x += 0.45
+	bottom.reverse()
+	_poly(top + bottom, INK)
 
 
+## Mountains: three ranges, back to front, each black with its snow lying on its
+## west faces, the black running down into the snow in streaks.
 func _mountains(c: Vector2, size: float) -> void:
-	for k in 3:
-		var at := c + Vector2((k - 1) * size * 0.75 + _j(1.0), (1 if k == 1 else 0) * 0.8)
-		var h := size * _rng.randf_range(0.55, 0.85) * (1.2 if k == 1 else 1.0)
-		var w := size * 0.6
-		var peak := at + Vector2(_j(0.6), -h)
-		_poly([at + Vector2(-w, 0), peak, at + Vector2(w, 0)], INK)
-		# Snow and the light down its slopes, cut in paper.
-		_poly([peak, peak + Vector2(-w * 0.22, h * 0.3), peak + Vector2(-w * 0.05, h * 0.22), peak + Vector2(w * 0.08, h * 0.34), peak + Vector2(w * 0.16, h * 0.2)], PAPER)
-		for i in 4:
-			var t := 0.35 + i * 0.14
-			_line([peak + Vector2(-w * t * 0.5, h * t), peak + Vector2(-w * t * 0.5 - w * 0.12, h * (t + 0.12))], PAPER, 0.16)
+	for p: Array in [[Vector2(-0.95, 0.0), 0.75], [Vector2(0.25, -0.15), 1.0], [Vector2(1.25, 0.45), 0.62]]:
+		var at := c + (p[0] as Vector2) * size
+		var h := size * float(p[1]) * _rng.randf_range(0.9, 1.05)
+		var w := h * 1.15
+		var peak := at + Vector2(_j(0.3), -h)
+		var bl := at + Vector2(-w, 0.0)
+		var br := at + Vector2(w * 0.95, 0.0)
+		var left: Array = []
+		var right: Array = []
+		for i in range(1, 6):
+			var t := i / 6.0
+			left.append(bl.lerp(peak, t) + Vector2(_j(0.15), _rng.randf_range(-0.1, 0.35) * h * 0.12))
+			right.append(peak.lerp(br, t) + Vector2(_j(0.15), _rng.randf_range(-0.1, 0.35) * h * 0.12))
+		# Its foot ragged, the paper biting up into it.
+		var foot: Array = []
+		for i in range(1, 9):
+			var x := lerpf(br.x, bl.x, i / 9.0)
+			foot.append(Vector2(x + _j(0.2), at.y - (h * _rng.randf_range(0.1, 0.22) if i % 2 == 1 else _rng.randf_range(-0.1, 0.1))))
+		_poly([bl] + left + [peak] + right + [br] + foot, INK)
+		# The snow over the west face, its foot in teeth; the east face black.
+		var mid := Vector2(peak.x + w * 0.1, at.y - h * 0.3)
+		var snow: Array = [peak + Vector2(0.0, 0.18)]
+		for i in range(4, -1, -1):
+			snow.append((left[i] as Vector2) + Vector2(0.22, 0.16))
+		var from := bl.lerp(peak, 0.1) + Vector2(0.5, 0.0)
+		for i in range(1, 8):
+			var q := from.lerp(mid, i / 8.0)
+			snow.append(q + Vector2(0.0, (-h * 0.13) if i % 2 == 1 else h * 0.02))
+		snow.append(mid)
+		snow.append(peak.lerp(mid, 0.45) + Vector2(_j(0.15), 0.0))
+		snow.append(peak + Vector2(w * 0.04, h * 0.12))
+		_cut(snow, PAPER, 0.04)
+		# Black running down into the snow from the ridges.
+		for i in 3:
+			var at2 := peak.lerp(mid, _rng.randf_range(0.2, 0.7))
+			_sliver(at2, at2 + Vector2(-w * _rng.randf_range(0.2, 0.35), h * _rng.randf_range(0.15, 0.3)), h * 0.06, INK)
+		_sliver((left[2] as Vector2) + Vector2(0.1, 0.1), (left[2] as Vector2) + Vector2(w * 0.3, h * 0.12), h * 0.05, INK)
 
 
 func _tuft(c: Vector2) -> void:
 	for k in 5:
 		var a := -PI * 0.5 + (k - 2) * 0.32
-		_line([c + Vector2((k - 2) * 0.12, 0), c + Vector2(cos(a), sin(a)) * _rng.randf_range(0.5, 0.9)], INK, 0.12)
+		_sliver(c + Vector2((k - 2) * 0.12, 0.05), c + Vector2(cos(a), sin(a)) * _rng.randf_range(0.6, 1.0), 0.14, INK)
 
 
 # ---------------------------------------------------------------- buildings
-## A house standing on `base` (its middle at the foot): walls, a roof, windows and
-## a door. `pale` walls are paper with black edges, else black with paper windows.
-func _house(base: Vector2, w: float, h: float, roof: float, pale := false, chimney := true) -> void:
+## A house in three-quarter view standing on `base`, the middle of its gable end's
+## foot. The gable end faces the camera, lit: paper-white, edged black, its door and
+## windows black. The long side runs back toward `side` (-1 west, 1 east) in shade,
+## its windows cut pale, or lit with them black. The roof is black over both, the
+## light caught on it in slivers. `o` may set: lit (the long side lit), arched (its
+## windows tall), door (width, 0 for none), door_h, door_at (off the middle),
+## wins (front windows' offsets), chimney.
+func _house3(base: Vector2, w: float, h: float, roof: float, depth: float, side: float, o := {}) -> void:
+	var hw := w * 0.5
+	var top := base.y - h
+	var back := Vector2(side * depth * 0.6, -depth * 0.42)
+	var corner := Vector2(base.x + side * hw, base.y)
+	var eave := Vector2(corner.x, top)
+	var apex := Vector2(base.x, top - roof)
+	var lit: bool = o.get("lit", false)
+	# The long side and its windows.
+	var wall := [corner, eave, eave + back, corner + back]
+	if lit:
+		_poly(_rough(wall, 0.03), ROAD, INK, 0.16)
+	else:
+		_cut(wall, INK, 0.03)
+	var along := back.normalized()
+	var n := maxi(1, int(depth / 1.8))
+	var win := INK if lit else PAPER
+	for i in n:
+		var p := corner + back * ((i + 0.55) / (n + 0.1)) + Vector2(0.0, -h * 0.22)
+		if o.get("arched", false):
+			var tall := h * 0.5
+			_poly([p, p + along * 0.55, p + along * 0.55 + Vector2(0.0, -tall), p + along * 0.27 + Vector2(0.0, -tall - 0.4), p + Vector2(0.0, -tall)], win)
+		else:
+			_poly([p + Vector2(0.0, -h * 0.12), p + along * 0.42 + Vector2(0.0, -h * 0.12), p + along * 0.42 + Vector2(0.0, -h * 0.12 - 0.5), p + Vector2(0.0, -h * 0.12 - 0.5)], win)
+	# The roof over the long side, overhanging, and the light caught along it.
+	var e2 := eave + Vector2(side * 0.35, 0.22)
+	var a2 := apex + Vector2(0.0, -0.12)
+	_cut([a2, e2, e2 + back, a2 + back], INK, 0.05)
+	var slope := e2 - a2
+	var ns := clampi(int(depth / 0.8), 2, 4)
+	for i in ns:
+		var r0 := a2.lerp(a2 + back, (i + 0.3 + _rng.randf() * 0.4) / ns) + slope * 0.12
+		_sliver(r0, r0 + slope * _rng.randf_range(0.3, 0.6), _rng.randf_range(0.1, 0.17))
+	if o.get("chimney", false):
+		var ch := a2 + back * 0.68 + slope * 0.22
+		_cut(_box(ch.x - 0.24, ch.y - 0.95, ch.x + 0.24, ch.y + 0.3), INK, 0.02)
+	# The gable end, its eaves black and heavy.
+	var x0 := base.x - hw
+	var x1 := base.x + hw
+	_poly(_rough([Vector2(x0, base.y), Vector2(x0, top), apex, Vector2(x1, top), Vector2(x1, base.y)], 0.03), ROAD, INK, 0.2)
+	_line([Vector2(x0 - 0.34, top + 0.3), apex + Vector2(0.0, -0.1), Vector2(x1 + 0.34, top + 0.3)], INK, 0.38, "butt")
+	# Its door and windows.
+	var dw: float = o.get("door", 0.66)
+	var dx := base.x + float(o.get("door_at", 0.0))
+	if dw > 0.0:
+		_poly(_arch(dx, base.y, dw, float(o.get("door_h", minf(h * 0.62, 1.45)))), INK)
+	var wins: Array = o.get("wins", [-hw * 0.6, hw * 0.6] if w > 2.7 else [])
+	for wx: float in wins:
+		var cx := base.x + wx
+		_cut(_box(cx - 0.22, top + h * 0.2, cx + 0.22, top + h * 0.2 + 0.52), INK, 0.02)
+	if roof > 1.3:
+		var g := apex + Vector2(0.0, roof * 0.6)
+		_cut(_box(g.x - 0.16, g.y - 0.2, g.x + 0.16, g.y + 0.22), INK, 0.02)
+	# Its foot in the ground.
+	_brush(_rough([corner + back + Vector2(0.0, 0.08), corner + Vector2(0.0, 0.12), Vector2(base.x - side * (hw + 0.5), base.y + 0.12)], 0.02, 0.4, false), 0.3)
+
+
+## Merlons along `y` from x0 to x1, `h` high, black.
+func _merlons(x0: float, x1: float, y: float, h: float, w := 0.42) -> void:
+	var x := x0
+	while x < x1 - 0.1:
+		_cut(_box(x, y - h, minf(x + w, x1), y + 0.06), INK, 0.02)
+		x += w * 2.0
+
+
+## A square tower in three-quarter view on `base`: its front lit and edged black,
+## its side in shade running back toward `side`, and its head: "crenels", "roof"
+## (a pyramid `cap` high) or "spire" (`cap` high, pinnacles at its corners).
+func _tower3(base: Vector2, w: float, h: float, side: float, head := "crenels", cap := 0.0) -> void:
+	var hw := w * 0.5
+	var top := base.y - h
+	var back := Vector2(side * w * 0.42, -w * 0.3)
+	var corner := Vector2(base.x + side * hw, base.y)
+	var x0 := base.x - hw
+	var x1 := base.x + hw
+	_cut([corner, corner + Vector2(0.0, -h), corner + Vector2(0.0, -h) + back, corner + back], INK, 0.03)
+	_poly(_rough(_box(x0, top, x1, base.y), 0.03), ROAD, INK, 0.18)
+	# Its slits and windows.
+	var pair := w > 2.2
+	for row: float in [0.3, 0.62]:
+		if h * (1.0 - row) < 1.2:
+			continue
+		if pair:
+			for s: float in [-0.25, 0.25]:
+				_poly(_arch(base.x + s * w, top + h * row + 1.0, 0.38, 1.0), INK)
+		else:
+			_poly(_arch(base.x, top + h * row + 0.9, 0.32, 0.9), INK)
+	match head:
+		"crenels":
+			_merlons(x0 - 0.1, x1 + 0.1, top, 0.55)
+			var c2 := corner + Vector2(0.0, -h)
+			for i in 2:
+				var p := c2 + back * (0.3 + 0.45 * i)
+				_cut([p, p + back * 0.22, p + back * 0.22 + Vector2(0.0, -0.55), p + Vector2(0.0, -0.55)], INK, 0.01)
+		"roof", "spire":
+			var tip := Vector2(base.x + back.x * 0.5, top - cap + back.y * 0.5)
+			_cut([Vector2(x0 - 0.22, top + 0.12), tip, Vector2(x1 + 0.22, top + 0.12)], INK, 0.03)
+			_cut([Vector2(corner.x + side * 0.22, top + 0.12), tip, corner + Vector2(0.0, -h) + back + Vector2(side * 0.1, 0.0)], INK, 0.03)
+			_sliver(tip + (Vector2(x0, top) - tip) * 0.12, Vector2(x0 + w * 0.25, top - 0.1), 0.14)
+			if head == "spire":
+				for x: float in [x0, x1]:
+					_poly([Vector2(x - 0.17, top + 0.1), Vector2(x, top - 1.0), Vector2(x + 0.17, top + 0.1)], INK)
+				_line([tip, tip + Vector2(0.0, -0.7)], INK, 0.12)
+
+
+## A stretch of town wall from `p` to `q` on the ground, `h` high: its face black,
+## the walk along its top lit, merlons on its lip, a few stones caught in the light.
+func _wall3(p: Vector2, q: Vector2, h: float) -> void:
+	var up := Vector2(0.0, -h)
+	var walk := Vector2(0.0, -0.5)
+	_cut([p, q, q + up, p + up], INK, 0.04)
+	_poly(_rough([p + up, q + up, q + up + walk, p + up + walk], 0.02), ROAD, INK, 0.14)
+	var n := int(p.distance_to(q) / 0.8)
+	for i in n:
+		var a := p.lerp(q, (i + 0.15) / n) + up + walk
+		var b := p.lerp(q, (i + 0.6) / n) + up + walk
+		_cut([a + Vector2(0.0, 0.08), b + Vector2(0.0, 0.08), b + Vector2(0.0, -0.5), a + Vector2(0.0, -0.5)], INK, 0.01)
+	for i in int(n * 0.6):
+		var t := _rng.randf_range(0.1, 0.9)
+		var at := p.lerp(q, t) + up * _rng.randf_range(0.25, 0.8)
+		_sliver(at, at + (q - p).normalized() * _rng.randf_range(0.5, 1.1), 0.1)
+
+
+## A market stall: its canopy pale and edged black, seen from above it, on black
+## posts over its counter.
+func _stall(base: Vector2, w := 2.2) -> void:
+	var d := Vector2(0.8, -0.6)
+	var hgt := 1.5
 	var x0 := base.x - w * 0.5
 	var x1 := base.x + w * 0.5
-	var top := base.y - h
-	if pale:
-		_poly([Vector2(x0, base.y), Vector2(x0, top), Vector2(x1, top), Vector2(x1, base.y)], PAPER, INK, 0.28)
-	else:
-		_rect(x0, top, x1, base.y, INK)
-	# The roof, overhanging, black, its tiles cut in paper.
-	var ridge := top - roof
-	_poly([Vector2(x0 - 0.35, top + 0.1), Vector2(x0 + w * 0.18, ridge), Vector2(x1 - w * 0.18, ridge), Vector2(x1 + 0.35, top + 0.1)], INK)
-	for i in 3:
-		var t := 0.3 + i * 0.22
-		_line([Vector2(x0 + w * 0.1 + _j(0.1), lerpf(ridge, top, t)), Vector2(x1 - w * 0.1 + _j(0.1), lerpf(ridge, top, t) + _j(0.05))], PAPER, 0.1)
-	if chimney and w > 2.6:
-		_rect(x1 - w * 0.3, ridge - 0.6, x1 - w * 0.3 + 0.45, ridge + 0.4, INK)
-	var win := INK if pale else PAPER
-	var n := maxi(1, int(w / 1.3))
-	for i in n:
-		var cx := x0 + w * (i + 0.5) / n
-		if absf(cx - base.x) < 0.5 and n > 1:
-			continue
-		_rect(cx - 0.22, top + h * 0.22, cx + 0.22, top + h * 0.22 + 0.5, win)
-	_rect(base.x - 0.32, base.y - h * 0.5, base.x + 0.32, base.y, win)
+	for x: float in [x0 + 0.1, x1 - 0.1]:
+		_line([Vector2(x, base.y) + d, Vector2(x, base.y - hgt) + d], INK, 0.13)
+		_line([Vector2(x, base.y), Vector2(x, base.y - hgt)], INK, 0.18)
+	_cut(_box(x0 + 0.1, base.y - 0.85, x1 - 0.1, base.y - 0.55), INK, 0.02)
+	var t := base.y - hgt
+	_poly(_rough([Vector2(x0 - 0.25, t), Vector2(x1 + 0.25, t), Vector2(x1 + 0.25, t) + d + Vector2(0.0, -0.35), Vector2(x0 - 0.25, t) + d + Vector2(0.0, -0.35)], 0.02), ROAD, INK, 0.2)
+	_cut(_box(x0 - 0.25, t, x1 + 0.25, t + 0.32), INK, 0.02)
 
 
-func _tower(base: Vector2, w: float, h: float, crenels := true, spire := 0.0) -> void:
-	_rect(base.x - w * 0.5, base.y - h, base.x + w * 0.5, base.y, INK)
-	var top := base.y - h
-	if crenels:
-		var n := maxi(2, int(w / 0.7))
-		for i in n:
-			if i % 2 == 0:
-				var a := base.x - w * 0.5 + w * i / n
-				_rect(a, top - 0.55, a + w / n, top + 0.02, INK)
-	if spire > 0.0:
-		_poly([Vector2(base.x - w * 0.55, top + 0.05), Vector2(base.x, top - spire), Vector2(base.x + w * 0.55, top + 0.05)], INK)
-		_line([Vector2(base.x + 0.05, top - spire * 0.85), Vector2(base.x + w * 0.2, top - 0.2)], PAPER, 0.08)
-	# Arrow slits and a window.
-	_rect(base.x - 0.12, top + h * 0.25, base.x + 0.12, top + h * 0.25 + 0.7, PAPER)
-	_rect(base.x - 0.25, top + h * 0.55, base.x + 0.25, top + h * 0.55 + 0.55, PAPER)
-
-
-## A town wall from x0 to x1 on `z`, `h` high, crenellated, its stones cut in paper.
-func _wall(x0: float, x1: float, z: float, h: float) -> void:
-	_rect(x0, z - h, x1, z, INK)
-	var a := x0
-	var k := 0
-	while a < x1 - 0.3:
-		if k % 2 == 0:
-			_rect(a, z - h - 0.5, minf(a + 0.55, x1), z - h + 0.02, INK)
-		a += 0.55
-		k += 1
-	for i in 9:
-		var y := z - h * _rng.randf_range(0.15, 0.85)
-		var xx := _rng.randf_range(x0 + 0.3, x1 - 1.0)
-		_line([Vector2(xx, y), Vector2(xx + _rng.randf_range(0.4, 1.0), y)], PAPER, 0.08)
+func _cypress(base: Vector2, h: float) -> void:
+	var w := h * 0.17
+	_cut([base + Vector2(-w * 0.7, 0.15), base + Vector2(-w, -h * 0.32), base + Vector2(-w * 0.75, -h * 0.68), base + Vector2(0.0, -h),
+			base + Vector2(w * 0.7, -h * 0.7), base + Vector2(w, -h * 0.34), base + Vector2(w * 0.7, 0.15)], INK, 0.07)
 
 
 func _bare_tree(base: Vector2, h: float) -> void:
-	_poly([base + Vector2(-0.3, 0), base + Vector2(-0.12, -h * 0.55), base + Vector2(0.12, -h * 0.55), base + Vector2(0.3, 0)], INK)
-	for b in 6:
-		var a := -PI * 0.5 + _rng.randf_range(-0.9, 0.9)
-		var from := base + Vector2(_j(0.08), -h * _rng.randf_range(0.4, 0.6))
-		var to := from + Vector2(cos(a), sin(a)) * h * _rng.randf_range(0.3, 0.5)
-		_line([from, to], INK, 0.16)
-		for t in 2:
-			var a2 := a + _j(0.7)
-			var f2 := from.lerp(to, _rng.randf_range(0.5, 0.9))
-			_line([f2, f2 + Vector2(cos(a2), sin(a2)) * h * 0.18], INK, 0.08)
+	_cut([base + Vector2(-0.5, 0.15), base + Vector2(-0.22, -h * 0.42), base + Vector2(0.22, -h * 0.42), base + Vector2(0.5, 0.15)], INK, 0.04)
+	_branch(base + Vector2(0.0, -h * 0.4), -PI * 0.5 - 0.45, h * 0.36, 0.42, 3)
+	_branch(base + Vector2(0.0, -h * 0.4), -PI * 0.5 + 0.1, h * 0.4, 0.4, 3)
+	_branch(base + Vector2(0.0, -h * 0.36), -PI * 0.5 + 0.7, h * 0.3, 0.32, 2)
+
+
+## A branch from `from` at angle `a`, `l` long and `w` thick, forking `depth` times.
+func _branch(from: Vector2, a: float, l: float, w: float, depth: int) -> void:
+	var dir := Vector2(cos(a), sin(a))
+	var to := from + dir * l
+	var bend := dir.orthogonal() * _j(l * 0.12)
+	_brush([from, from.lerp(to, 0.35) + bend, from.lerp(to, 0.7) + bend * 0.5, to], w, INK, true)
+	if depth <= 0:
+		return
+	for k in (3 if depth > 1 else 2):
+		var at := from.lerp(to, _rng.randf_range(0.55, 0.9))
+		_branch(at, a + _rng.randf_range(-0.85, 0.85), l * _rng.randf_range(0.5, 0.7), w * 0.6, depth - 1)
+
+
+func _stook(base: Vector2, h: float) -> void:
+	var w := h * 0.62
+	_cut([base + Vector2(-w, 0.12), base + Vector2(-w * 0.72, -h * 0.45), base + Vector2(-w * 0.2, -h * 0.95), base + Vector2(0.1, -h),
+			base + Vector2(w * 0.4, -h * 0.72), base + Vector2(w * 0.85, -h * 0.28), base + Vector2(w, 0.12)], INK, 0.06)
+	for i in 5:
+		var x := lerpf(-w * 0.7, w * 0.05, i / 4.0)
+		_sliver(base + Vector2(x * 0.3 - 0.1, -h * 0.82), base + Vector2(x, -0.25), _rng.randf_range(0.1, 0.16))
+
+
+func _fence(path: Array) -> void:
+	var pts := _smooth(path, 0.85, 0.04)
+	for p: Vector2 in pts:
+		_line([p + Vector2(0.0, 0.1), p + Vector2(0.0, -1.0)], INK, 0.2)
+	for y: float in [-0.35, -0.78]:
+		var rail: Array = []
+		for p: Vector2 in pts:
+			rail.append(p + Vector2(0.0, y))
+		_line(rail, INK, 0.13)
 
 
 # ---------------------------------------------------------------- the landmarks
-## The Countryside: a farmstead, a bare tree, a stook and the fenced yard.
+## The Countryside: a farmstead, a bare tree over it, a stook and the fenced yard.
 func _farmstead(b: Vector2) -> void:
-	_bare_tree(b + Vector2(-5.4, -0.6), 5.0)
-	_house(b + Vector2(-0.4, -1.4), 4.2, 2.4, 1.9, true)
-	_house(b + Vector2(-3.2, 0.0), 3.4, 1.7, 1.3, false, false)
-	# The stook.
-	_poly([b + Vector2(2.6, 0.0), b + Vector2(3.6, -2.0), b + Vector2(4.6, 0.0)], INK)
-	for i in 3:
-		_line([b + Vector2(3.1 + i * 0.3, -0.2), b + Vector2(3.4 + i * 0.15, -1.4)], PAPER, 0.08)
-	# The fence round the yard, its gate on the road (the door).
-	var posts: Array = []
-	for i in 8:
-		posts.append(b + Vector2(-6.2 + i * 0.9, 0.9 + i * 0.12))
-	for p: Vector2 in posts:
-		_line([p, p + Vector2(0, -0.9)], INK, 0.16)
-	_line([posts[0] + Vector2(0, -0.3), posts[-1] + Vector2(0, -0.3)], INK, 0.12)
-	_line([posts[0] + Vector2(0, -0.7), posts[-1] + Vector2(0, -0.7)], INK, 0.12)
+	_bare_tree(b + Vector2(-5.8, -3.2), 6.4)
+	_house3(b + Vector2(-0.4, -1.4), 3.8, 2.4, 2.0, 3.2, -1.0, {"chimney": true})
+	_house3(b + Vector2(-4.6, 0.3), 3.0, 1.7, 1.4, 2.6, -1.0, {"door_at": 0.55, "wins": [-0.7]})
+	_stook(b + Vector2(3.6, 0.2), 2.4)
+	_fence([b + Vector2(-8.2, -2.8), b + Vector2(-8.6, -1.2), b + Vector2(-7.6, 0.2), b + Vector2(-5.6, 0.75), b + Vector2(-3.2, 0.85)])
 
 
-## The Harbour: a quay town on the river, a warehouse with its doors, boats moored
-## and a mast standing.
+## The Harbour: a village on the quay, its tower behind, its houses, the hall whose
+## great doors are bitten, the stalls before them and a boat at the jetty.
 func _harbour(b: Vector2) -> void:
-	_house(b + Vector2(-5.0, -1.0), 3.0, 2.0, 1.4, false)
-	_house(b + Vector2(-2.6, -1.8), 2.6, 2.6, 1.5, true)
-	# The warehouse: tall, black, its loft door and its big doors (the door).
-	_rect(b.x - 1.0, b.y - 3.6, b.x + 2.6, b.y, INK)
-	_poly([Vector2(b.x - 1.3, b.y - 3.5), Vector2(b.x + 0.8, b.y - 5.4), Vector2(b.x + 2.9, b.y - 3.5)], INK)
-	_rect(b.x + 0.5, b.y - 3.2, b.x + 1.1, b.y - 2.5, PAPER)
-	_rect(b.x - 0.3, b.y - 1.9, b.x + 1.9, b.y, PAPER)
-	for i in 4:
-		_line([Vector2(b.x - 0.3 + i * 0.55 + 0.27, b.y - 1.85), Vector2(b.x - 0.3 + i * 0.55 + 0.27, b.y)], INK, 0.1)
-	# The jetty into the water and a boat with her mast.
-	for i in 6:
-		_line([b + Vector2(3.2 + i * 0.5, -0.4), b + Vector2(3.2 + i * 0.5, 0.5)], INK, 0.14)
-	_line([b + Vector2(3.0, -0.4), b + Vector2(6.0, -0.4)], INK, 0.16)
-	var hull := b + Vector2(5.6, -0.9)
-	_poly([hull + Vector2(-1.8, -0.6), hull + Vector2(1.9, -0.7), hull + Vector2(1.2, 0.3), hull + Vector2(-1.2, 0.35)], INK)
-	_line([hull + Vector2(0.0, -0.6), hull + Vector2(0.1, -6.0)], INK, 0.16)
-	_line([hull + Vector2(-1.3, -4.9), hull + Vector2(1.5, -5.1)], INK, 0.14)
-	_poly([hull + Vector2(-1.2, -4.85), hull + Vector2(1.4, -5.05), hull + Vector2(1.2, -4.6), hull + Vector2(-1.0, -4.5)], INK)
-	_line([hull + Vector2(0.1, -6.0), hull + Vector2(-1.8, -0.6)], INK, 0.06)
-	_line([hull + Vector2(0.1, -6.0), hull + Vector2(1.9, -0.7)], INK, 0.06)
-	# Nets on poles.
-	for x: float in [-7.2, -6.0]:
-		_line([b + Vector2(x, 0.4), b + Vector2(x, -1.4)], INK, 0.12)
-	for i in 4:
-		_line([b + Vector2(-7.2, -1.3 + i * 0.4), b + Vector2(-6.0, -1.1 + i * 0.4)], INK, 0.06)
-
-
-## The Plague Pits: the church with our red cross on its front, its graveyard and
-## the pit's smoke.
-func _church(b: Vector2) -> void:
-	for t: Vector2 in [Vector2(-6.4, 0.3), Vector2(-5.6, -0.2), Vector2(6.2, 0.4), Vector2(7.0, 0.0)]:
-		# Cypresses.
-		var at := b + t
-		_poly([at + Vector2(-0.45, 0), at + Vector2(-0.3, -2.4), at + Vector2(0.0, -3.6), at + Vector2(0.3, -2.4), at + Vector2(0.45, 0)], INK)
-	_house(b + Vector2(-3.2, 0.0), 2.8, 1.8, 1.2, false, false)
-	# The nave: pale, its long windows black.
-	_poly([Vector2(b.x - 1.6, b.y), Vector2(b.x - 1.6, b.y - 3.4), Vector2(b.x + 4.2, b.y - 3.4), Vector2(b.x + 4.2, b.y)], PAPER, INK, 0.3)
-	_poly([Vector2(b.x - 2.0, b.y - 3.3), Vector2(b.x - 0.4, b.y - 5.2), Vector2(b.x + 4.0, b.y - 5.2), Vector2(b.x + 4.6, b.y - 3.3)], INK)
-	for i in 3:
-		var x := b.x + 1.1 + i * 1.05
-		_poly([Vector2(x - 0.25, b.y - 0.8), Vector2(x - 0.25, b.y - 2.5), Vector2(x, b.y - 2.8), Vector2(x + 0.25, b.y - 2.5), Vector2(x + 0.25, b.y - 0.8)], INK)
-	# The west front with the tower over it, the cross red on the gable, the door.
-	_poly([Vector2(b.x - 1.6, b.y), Vector2(b.x - 1.6, b.y - 4.0), Vector2(b.x, b.y - 5.8), Vector2(b.x + 1.6, b.y - 4.0), Vector2(b.x + 1.6, b.y)], PAPER, INK, 0.32)
-	_rect(b.x - 0.7, b.y - 7.4, b.x + 0.7, b.y - 5.2, INK)
-	_poly([Vector2(b.x - 0.8, b.y - 7.3), Vector2(b.x, b.y - 8.4), Vector2(b.x + 0.8, b.y - 7.3)], INK)
-	_rect(b.x - 0.06, b.y - 9.4, b.x + 0.06, b.y - 8.3, INK)
-	_rect(b.x - 0.35, b.y - 9.05, b.x + 0.35, b.y - 8.9, INK)
-	_rect(b.x - 0.16, b.y - 4.6, b.x + 0.16, b.y - 2.6, RED)
-	_rect(b.x - 0.6, b.y - 4.05, b.x + 0.6, b.y - 3.75, RED)
-	_poly([Vector2(b.x - 0.6, b.y), Vector2(b.x - 0.6, b.y - 1.5), Vector2(b.x, b.y - 2.0), Vector2(b.x + 0.6, b.y - 1.5), Vector2(b.x + 0.6, b.y)], INK)
-	# Graves before it.
+	_tower3(b + Vector2(-3.4, -3.8), 1.8, 5.4, 1.0, "roof", 2.2)
+	_house3(b + Vector2(-6.8, -1.8), 3.0, 2.0, 1.8, 3.0, -1.0, {"chimney": true})
+	_house3(b + Vector2(-0.4, -3.6), 2.8, 2.0, 1.7, 2.6, 1.0)
+	_house3(b + Vector2(-4.4, 0.5), 2.6, 1.8, 1.4, 2.2, -1.0, {"wins": [0.7]})
+	_house3(b + Vector2(0.8, 0.0), 3.6, 2.6, 2.0, 3.0, 1.0, {"door": 1.5, "door_h": 2.0, "wins": []})
+	_stall(b + Vector2(-8.0, 1.0))
+	_stall(b + Vector2(-1.9, 1.4), 1.8)
+	# The jetty out into the river and the boat at it.
 	for i in 7:
-		var g := b + Vector2(-5.4 + i * 1.6 + _j(0.2), 1.7 + _j(0.25))
-		if absf(g.x - b.x) < 1.4:
-			continue
+		_line([b + Vector2(3.4 + i * 0.5, -0.1), b + Vector2(3.4 + i * 0.5, 0.7)], INK, 0.16)
+	_line([b + Vector2(3.2, -0.1), b + Vector2(6.6, -0.1)], INK, 0.2)
+	var hull := b + Vector2(6.8, -0.7)
+	_cut([hull + Vector2(-2.0, -1.0), hull + Vector2(-1.3, -0.5), hull + Vector2(1.2, -0.5), hull + Vector2(2.1, -1.1),
+			hull + Vector2(1.5, 0.25), hull + Vector2(-1.4, 0.3)], INK, 0.03)
+	_sliver(hull + Vector2(-1.2, -0.3), hull + Vector2(1.3, -0.32), 0.12)
+	_line([hull + Vector2(0.0, -0.5), hull + Vector2(0.0, -4.6)], INK, 0.18)
+	_poly(_rough([hull + Vector2(0.15, -4.4), hull + Vector2(1.7, -1.0), hull + Vector2(0.15, -0.95)], 0.03), ROAD, INK, 0.16)
+	_poly([hull + Vector2(0.0, -4.6), hull + Vector2(-0.9, -4.35), hull + Vector2(0.0, -4.15)], INK)
+
+
+## The Plague Pits: the church with our cross bleeding on its front, its nave lit
+## with tall black windows, the chapel house and annex, cypresses, graves.
+func _church(b: Vector2) -> void:
+	for t: Array in [[Vector2(-8.4, 0.4), 3.4], [Vector2(-7.4, -0.5), 5.2], [Vector2(-6.4, 0.2), 4.0], [Vector2(6.0, 0.3), 4.4], [Vector2(7.2, 0.7), 3.2]]:
+		_cypress(b + (t[0] as Vector2), t[1])
+	_house3(b, 4.4, 4.6, 3.0, 8.0, -1.0, {"lit": true, "arched": true, "door": 1.3, "door_h": 2.5, "wins": []})
+	# The cross over the gable.
+	var apex := b + Vector2(0.0, -7.6)
+	_cut(_box(apex.x - 0.13, apex.y - 1.7, apex.x + 0.13, apex.y), INK, 0.01)
+	_cut(_box(apex.x - 0.55, apex.y - 1.3, apex.x + 0.55, apex.y - 1.05), INK, 0.01)
+	# Ours on its front, running.
+	var c := b + Vector2(0.0, -4.6)
+	_cut(_box(c.x - 0.18, c.y - 1.2, c.x + 0.18, c.y + 1.4), RED, 0.03)
+	_cut(_box(c.x - 0.75, c.y - 0.6, c.x + 0.75, c.y - 0.3), RED, 0.03)
+	for d: Array in [[Vector2(-0.6, -0.3), 0.5], [Vector2(-0.35, -0.3), 0.8], [Vector2(0.5, -0.3), 0.6], [Vector2(-0.08, 1.4), 0.6], [Vector2(0.1, 1.4), 0.35]]:
+		var at := c + (d[0] as Vector2)
+		_sliver(at + Vector2(0.0, -0.05), at + Vector2(_j(0.03), float(d[1])), 0.12, RED)
+	# The annex east, dark, and the chapel house before the nave to the west.
+	_house3(b + Vector2(3.8, 0.2), 2.2, 2.4, 1.1, 1.8, 1.0, {"door": 0.0, "wins": [0.0]})
+	_house3(b + Vector2(-4.4, 0.9), 2.8, 2.0, 1.5, 2.4, -1.0)
+	# Graves before it.
+	for i in 6:
+		var g := b + Vector2(2.6 + i * 0.95 + _j(0.15), 1.6 + (i % 2) * 0.5 + _j(0.15))
 		if i % 2 == 0:
-			_rect(g.x - 0.06, g.y - 0.9, g.x + 0.06, g.y, INK)
-			_rect(g.x - 0.3, g.y - 0.7, g.x + 0.3, g.y - 0.58, INK)
+			_cut(_box(g.x - 0.08, g.y - 1.0, g.x + 0.08, g.y + 0.05), INK, 0.01)
+			_cut(_box(g.x - 0.32, g.y - 0.75, g.x + 0.32, g.y - 0.6), INK, 0.01)
 		else:
-			_poly([Vector2(g.x - 0.3, g.y), Vector2(g.x - 0.3, g.y - 0.5), Vector2(g.x, g.y - 0.75), Vector2(g.x + 0.3, g.y - 0.5), Vector2(g.x + 0.3, g.y)], INK)
-	# The pit's smoke going up behind, in black curls.
-	var s := b + Vector2(5.6, -4.0)
-	for i in 4:
-		var c := s + Vector2(sin(i * 1.3) * 0.6, -i * 1.1)
-		var arc: Array = []
-		for k in 8:
-			var a := PI * (0.2 + k * 0.17)
-			arc.append(c + Vector2(cos(a), -sin(a)) * (0.7 + i * 0.12))
-		_line(arc, INK, 0.2)
+			_cut([Vector2(g.x - 0.32, g.y + 0.05), Vector2(g.x - 0.32, g.y - 0.5), Vector2(g.x, g.y - 0.78), Vector2(g.x + 0.32, g.y - 0.5), Vector2(g.x + 0.32, g.y + 0.05)], INK, 0.02)
 
 
-## The Town: a walled city on its hill, towers, roofs crowded, a spire, and the
-## gate in the wall (the door).
+## The Town: a walled city, the keep on its hill, roofs crowded behind the wall, a
+## spire, and the gate in the wall (the door).
 func _city(b: Vector2) -> void:
-	var g := b
-	# Roofs and towers crowded behind the wall.
-	_tower(g + Vector2(-6.6, -2.0), 1.8, 7.2)
-	_tower(g + Vector2(-1.2, -3.2), 2.4, 8.4)
-	_tower(g + Vector2(7.4, -2.4), 1.2, 7.0, false, 5.2)
-	for h: Array in [[Vector2(-4.2, -2.2), 2.6, 2.4], [Vector2(2.0, -2.4), 3.0, 2.8], [Vector2(4.8, -2.0), 2.4, 2.2], [Vector2(-8.6, -1.6), 2.2, 1.8], [Vector2(0.4, -1.4), 2.2, 2.0]]:
-		_house(g + (h[0] as Vector2), h[1], h[2], 1.6, _rng.randf() < 0.4, _rng.randf() < 0.5)
-	_wall(g.x - 10.8, g.x + 9.6, g.y, 3.0)
-	for x: float in [-10.8, -3.0, 3.0, 9.6]:
-		_tower(Vector2(g.x + x, g.y + 0.2), 1.6, 4.2)
-	# The gate: an arch, its portcullis in paper lines over the black.
-	_rect(g.x - 1.6, g.y - 5.0, g.x + 1.6, g.y + 0.2, INK)
-	var arch: Array = [Vector2(g.x - 1.0, g.y + 0.2)]
-	for i in 9:
-		var a := PI - PI * i / 8.0
-		arch.append(Vector2(g.x + cos(a) * 1.0, g.y - 2.2 - sin(a) * 1.0))
-	arch.append(Vector2(g.x + 1.0, g.y + 0.2))
-	_poly(arch, PAPER)
-	for i in 4:
-		_line([Vector2(g.x - 0.75 + i * 0.5, g.y - 2.9), Vector2(g.x - 0.75 + i * 0.5, g.y + 0.2)], INK, 0.12)
-	for i in 3:
-		_line([Vector2(g.x - 1.0, g.y - 2.1 + i * 0.75), Vector2(g.x + 1.0, g.y - 2.1 + i * 0.75)], INK, 0.1)
-	for i in 4:
-		if i % 2 == 0:
-			_rect(g.x - 1.6 + i * 0.8, g.y - 5.6, g.x - 0.8 + i * 0.8, g.y - 4.95, INK)
-	# The hill it stands on, black under the wall.
-	var hill: Array = []
-	var x := g.x - 12.4
-	while x < g.x + 11.2:
-		hill.append(Vector2(x, g.y + 0.35 + 0.6 * sin((x - g.x) * 0.35) * 0.3 + _j(0.12)))
-		x += 0.8
-	_line(hill, INK, 0.5)
+	# The keep: a black mass crenellated, its high tower lit.
+	var k := b + Vector2(-1.2, -4.4)
+	_cut(_box(k.x - 4.8, k.y - 5.4, k.x + 3.8, k.y + 0.6), INK, 0.05)
+	_merlons(k.x - 4.8, k.x + 3.8, k.y - 5.4, 0.6)
+	for i in 7:
+		var at := k + Vector2(_rng.randf_range(-4.4, -0.6), _rng.randf_range(-4.8, -0.2))
+		_sliver(at, at + Vector2(_rng.randf_range(0.6, 1.4), _j(0.08)), 0.12)
+	_tower3(k + Vector2(1.0, -2.4), 3.2, 6.4, -1.0, "crenels")
+	_tower3(b + Vector2(-8.6, -2.2), 1.6, 5.6, -1.0, "roof", 2.4)
+	_tower3(b + Vector2(6.8, -2.8), 1.8, 7.8, -1.0, "spire", 6.0)
+	# Roofs crowded behind the wall.
+	_house3(b + Vector2(-1.8, -3.0), 2.8, 2.2, 1.8, 2.4, -1.0)
+	_house3(b + Vector2(3.4, -2.6), 3.0, 2.4, 1.9, 3.0, 1.0, {"chimney": true})
+	_house3(b + Vector2(-5.4, -1.6), 3.0, 2.0, 1.7, 2.6, -1.0, {"chimney": true})
+	_house3(b + Vector2(0.8, -1.4), 2.8, 2.2, 1.7, 2.4, 1.0)
+	_house3(b + Vector2(5.4, -0.9), 2.2, 2.0, 1.4, 2.0, 1.0)
+	# The wall, curving round to its gate, and its towers.
+	var l := b + Vector2(-10.8, -1.6)
+	var p1 := b + Vector2(-5.8, -0.4)
+	var gl := b + Vector2(-1.8, 0.1)
+	var gr := b + Vector2(1.8, 0.1)
+	var p2 := b + Vector2(6.0, -0.5)
+	var r := b + Vector2(10.4, -1.9)
+	for seg: Array in [[l, p1], [p1, gl], [gr, p2], [p2, r]]:
+		_wall3(seg[0], seg[1], 3.0)
+	_tower3(l, 2.0, 4.6, -1.0, "crenels")
+	_tower3(p2, 1.5, 3.9, 1.0, "crenels")
+	_tower3(r, 2.0, 4.8, 1.0, "crenels")
+	# The gate: its tower lit, its arch black.
+	_tower3(b + Vector2(0.0, 0.15), 3.6, 5.4, 1.0, "crenels")
+	_poly(_rough(_arch(b.x, b.y + 0.15, 1.9, 2.9), 0.02), INK)
+	_brush(_rough([l + Vector2(-1.4, 0.2), p1 + Vector2(0.0, 0.3), b + Vector2(0.0, 0.45), p2 + Vector2(0.0, 0.3), r + Vector2(1.4, 0.2)], 0.06, 0.5, false), 0.55)
 
 
-## The Abbey: ruins, broken walls with their arches open, the stones about them.
+## The Abbey: ruins, a tower broken off with a window open high in it, walls
+## standing with their arches open, the stones about them.
 func _ruins(b: Vector2) -> void:
-	_poly([b + Vector2(-4.0, 0), b + Vector2(-4.0, -2.6), b + Vector2(-3.4, -3.2), b + Vector2(-2.9, -2.4), b + Vector2(-2.2, -2.6), b + Vector2(-2.0, 0)], INK)
-	_poly([b + Vector2(-1.2, 0), b + Vector2(-1.2, -5.6), b + Vector2(-0.6, -6.0), b + Vector2(0.4, -5.2), b + Vector2(0.9, -5.8), b + Vector2(1.2, -4.0), b + Vector2(1.2, 0)], INK)
-	_poly([b + Vector2(-0.5, 0), b + Vector2(-0.5, -2.2), b + Vector2(0.0, -2.9), b + Vector2(0.5, -2.2), b + Vector2(0.5, 0)], PAPER)
-	_rect(b.x - 0.3, b.y - 4.6, b.x + 0.3, b.y - 3.6, PAPER)
-	_poly([b + Vector2(1.8, 0), b + Vector2(1.8, -3.0), b + Vector2(2.6, -3.6), b + Vector2(3.4, -2.6), b + Vector2(4.4, -1.4), b + Vector2(4.6, 0)], INK)
-	_poly([b + Vector2(2.4, 0), b + Vector2(2.4, -1.6), b + Vector2(2.9, -2.2), b + Vector2(3.4, -1.6), b + Vector2(3.4, 0)], PAPER)
-	for i in 9:
-		var r := b + Vector2(_rng.randf_range(-5.0, 5.4), _rng.randf_range(0.2, 1.0))
-		_poly([r + Vector2(-0.3, 0.1), r + Vector2(-0.2, -0.3), r + Vector2(0.25, -0.25), r + Vector2(0.35, 0.1)], INK)
+	# The west wall, its face lit, an arch black in it.
+	_cut([b + Vector2(-5.0, 0.15), b + Vector2(-5.0, -2.6), b + Vector2(-4.6, -3.1), b + Vector2(-4.1, -2.6), b + Vector2(-3.4, -3.7),
+			b + Vector2(-2.7, -3.5), b + Vector2(-2.3, -2.3), b + Vector2(-1.5, -2.7), b + Vector2(-1.3, 0.15)], INK, 0.05)
+	_poly(_rough([b + Vector2(-4.6, 0.0), b + Vector2(-4.6, -2.5), b + Vector2(-4.1, -2.2), b + Vector2(-3.4, -3.2), b + Vector2(-2.9, -3.0), b + Vector2(-2.7, 0.0)], 0.04), ROAD, INK, 0.14)
+	_poly(_arch(b.x - 3.65, b.y, 0.9, 1.8), INK)
+	# The tower, broken off, its west face lit, the window open high in it.
+	_cut([b + Vector2(-1.0, 0.15), b + Vector2(-1.0, -6.3), b + Vector2(-0.6, -6.7), b + Vector2(-0.2, -6.2), b + Vector2(0.3, -6.9),
+			b + Vector2(0.8, -6.4), b + Vector2(1.3, -6.8), b + Vector2(1.4, -3.4), b + Vector2(1.6, 0.15)], INK, 0.05)
+	_poly(_rough([b + Vector2(-1.0, 0.0), b + Vector2(-1.0, -6.0), b + Vector2(-0.6, -6.3), b + Vector2(-0.35, 0.0)], 0.03), ROAD, INK, 0.12)
+	_poly(_arch(b.x + 0.45, b.y - 4.2, 0.7, 1.4), PAPER)
+	_poly(_arch(b.x + 0.45, b.y, 0.8, 1.7), PAPER)
+	for i in 4:
+		var at := b + Vector2(_rng.randf_range(0.0, 1.0), _rng.randf_range(-3.0, -1.8))
+		_sliver(at, at + Vector2(_rng.randf_range(0.3, 0.6), _j(0.05)), 0.1)
+	# The east arcade, broken.
+	_cut([b + Vector2(2.0, 0.15), b + Vector2(2.0, -3.3), b + Vector2(2.6, -3.9), b + Vector2(3.3, -3.2), b + Vector2(3.7, -3.5),
+			b + Vector2(4.3, -2.3), b + Vector2(4.9, -1.7), b + Vector2(5.1, 0.15)], INK, 0.05)
+	_poly(_arch(b.x + 3.2, b.y, 1.0, 2.2), PAPER)
+	# Stubs and stones.
+	_cut([b + Vector2(-6.4, 0.2), b + Vector2(-6.3, -0.9), b + Vector2(-5.8, -1.2), b + Vector2(-5.5, 0.2)], INK, 0.03)
+	_cut([b + Vector2(5.6, 0.3), b + Vector2(5.7, -1.0), b + Vector2(6.3, -0.7), b + Vector2(6.5, 0.3)], INK, 0.03)
+	for i in 11:
+		_blob(b + Vector2(_rng.randf_range(-5.6, 6.0), _rng.randf_range(0.3, 1.2)), _rng.randf_range(0.18, 0.42))
 
 
 ## The Nest: a bank with the burrow's black mouth in it, its lip cut in paper,
-## roots over it and the bones thrown out.
+## grass along its top, roots over the mouth and the bones thrown out.
 func _burrow(b: Vector2) -> void:
 	var bank: Array = []
 	for i in 21:
 		var t := float(i) / 20.0
 		bank.append(Vector2(b.x - 5.0 + t * 10.0, b.y - sin(t * PI) * 3.0 + _j(0.12)))
 	_poly(bank, INK)
+	for i in 9:
+		var t := _rng.randf_range(0.08, 0.92)
+		var at := Vector2(b.x - 5.0 + t * 10.0, b.y - sin(t * PI) * 3.0 + 0.1)
+		for k in 3:
+			_sliver(at + Vector2(k * 0.15, 0.0), at + Vector2(k * 0.15 + _j(0.3), -_rng.randf_range(0.5, 0.9)), 0.13, INK)
 	for i in 6:
 		var t := _rng.randf_range(0.1, 0.9)
 		var at := Vector2(b.x - 5.0 + t * 10.0, b.y - sin(t * PI) * 3.0 * _rng.randf_range(0.4, 0.85))
-		_line([at, at + Vector2(_rng.randf_range(0.6, 1.4), _j(0.1))], PAPER, 0.1)
+		_sliver(at, at + Vector2(_rng.randf_range(0.6, 1.4), _j(0.1)), 0.12)
 	# The mouth: its lip in paper, the black in it deeper.
 	var lip: Array = []
 	var hole: Array = []
@@ -570,36 +873,58 @@ func _burrow(b: Vector2) -> void:
 		var a := PI + PI * i / 16.0
 		lip.append(Vector2(b.x + cos(a) * 1.7, b.y + 0.05 + sin(a) * 1.6))
 		hole.append(Vector2(b.x + cos(a) * 1.3, b.y + 0.05 + sin(a) * 1.25))
-	_poly(lip, PAPER)
-	_poly(hole, INK)
+	_cut(lip, PAPER, 0.06)
+	_cut(hole, INK, 0.05)
 	for i in 4:
-		var x := b.x + _rng.randf_range(-1.1, 1.1)
-		_line([Vector2(x, b.y - 1.6), Vector2(x + _j(0.3), b.y - 0.9)], PAPER, 0.08)
+		var x := b.x + _rng.randf_range(-1.0, 1.0)
+		_sliver(Vector2(x, b.y - 1.5), Vector2(x + _j(0.3), b.y - 0.7), 0.1)
 	# Bones in the spoil before it.
 	for i in 3:
-		var c := b + Vector2(_rng.randf_range(-2.4, 2.4), _rng.randf_range(0.6, 1.4))
-		_line([c + Vector2(-0.35, -0.1), c + Vector2(0.35, 0.1)], INK, 0.22)
-		_line([c + Vector2(-0.35, -0.1), c + Vector2(0.35, 0.1)], PAPER, 0.08)
+		var c := b + Vector2(_rng.randf_range(-2.4, 2.4), _rng.randf_range(0.6, 1.3))
+		var a := _rng.randf_range(-0.5, 0.5)
+		var half := Vector2(cos(a), sin(a)) * 0.4
+		_line([c - half, c + half], INK, 0.16)
+		for end: Vector2 in [c - half, c + half]:
+			_blob(end, 0.14)
 
 
-## The Starstone: our red stone in a ring of black standing stones, one fallen.
+## The Starstone: our red stone standing in a ring of black stones, one fallen.
 func _ring(b: Vector2) -> void:
-	var c := b + Vector2(0.0, -1.0)
+	var c := b + Vector2(0.0, -1.2)
 	var stones: Array = []
 	for i in 7:
-		var a := PI * 0.5 + TAU * i / 7.0
-		stones.append(c + Vector2(cos(a) * 3.6, sin(a) * 1.7))
+		var a := PI * 0.5 + TAU * i / 7.0 + 0.2
+		stones.append(c + Vector2(cos(a) * 4.4, sin(a) * 1.7))
 	stones.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.y < q.y)
+	var red_done := false
 	for i in stones.size():
 		var s: Vector2 = stones[i]
-		if i == 2:
-			_poly([s + Vector2(-0.9, 0.0), s + Vector2(-0.8, -0.45), s + Vector2(0.9, -0.4), s + Vector2(0.95, 0.05)], INK)
+		if not red_done and s.y > c.y:
+			_red_stone(c)
+			red_done = true
+		if i == stones.size() - 1:
+			# The fallen one, lying in front, its top caught in the light.
+			_cut([s + Vector2(-1.1, 0.15), s + Vector2(-1.0, -0.45), s + Vector2(0.95, -0.55), s + Vector2(1.1, 0.15)], INK, 0.03)
+			_sliver(s + Vector2(-0.8, -0.32), s + Vector2(0.8, -0.42), 0.14)
 			continue
-		var h := _rng.randf_range(1.6, 2.3)
-		_poly([s + Vector2(-0.4, 0), s + Vector2(-0.35, -h * 0.8), s + Vector2(_j(0.1), -h), s + Vector2(0.38, -h * 0.75), s + Vector2(0.42, 0)], INK)
-		_line([s + Vector2(-0.2, -0.2), s + Vector2(-0.18, -h * 0.7)], PAPER, 0.08)
-	_poly([c + Vector2(-1.1, 0.4), c + Vector2(-1.0, -0.4), c + Vector2(-0.3, -0.95), c + Vector2(0.6, -0.85), c + Vector2(1.15, -0.2), c + Vector2(1.0, 0.45)], RED, INK, 0.22)
-	_line([c + Vector2(-0.5, -0.5), c + Vector2(-0.1, -0.65)], PAPER, 0.08)
+		var h := _rng.randf_range(1.7, 2.4)
+		var lean := _j(0.2)
+		_cut([s + Vector2(-0.45, 0.1), s + Vector2(-0.42 + lean, -h * 0.82), s + Vector2(-0.1 + lean, -h), s + Vector2(0.4 + lean, -h * 0.8), s + Vector2(0.45, 0.1)], INK, 0.04)
+		_sliver(s + Vector2(-0.25 + lean, -h * 0.85), s + Vector2(-0.3, -0.15), 0.12)
+		_brush([s + Vector2(-0.7, 0.15), s + Vector2(0.0, 0.2), s + Vector2(0.8, 0.15)], 0.22)
+	if not red_done:
+		_red_stone(c)
+
+
+## The red stone standing on `c`, its shape in metres a quarter larger than drawn.
+func _red_stone(c: Vector2) -> void:
+	_brush(_rough([c + Vector2(-1.6, 0.25) * 1.25, c + Vector2(1.7, 0.25) * 1.25], 0.05, 0.4, false), 0.4)
+	_poly(_rough([c + Vector2(-1.05, 0.2) * 1.25, c + Vector2(-1.2, -0.9) * 1.25, c + Vector2(-0.65, -2.3) * 1.25, c + Vector2(0.05, -2.8) * 1.25, c + Vector2(0.8, -2.1) * 1.25,
+			c + Vector2(1.15, -0.7) * 1.25, c + Vector2(1.0, 0.2) * 1.25], 0.03), RED, INK, 0.24)
+	# Its shade east, black, and the light cut down its west edge.
+	_cut([c + Vector2(0.15, -2.6) * 1.25, c + Vector2(0.8, -2.1) * 1.25, c + Vector2(1.15, -0.7) * 1.25, c + Vector2(1.0, 0.2) * 1.25, c + Vector2(0.35, 0.2) * 1.25, c + Vector2(0.5, -1.2) * 1.25], INK, 0.03)
+	_sliver(c + Vector2(-0.6, -2.1) * 1.25, c + Vector2(-0.95, -0.4) * 1.25, 0.14)
+	_sliver(c + Vector2(-0.2, -2.4) * 1.25, c + Vector2(-0.35, -1.5) * 1.25, 0.08)
 
 
 # ---------------------------------------------------------------- the gnawing

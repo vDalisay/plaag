@@ -229,6 +229,9 @@ func _lay_land() -> void:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_texture = t[1]
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		# Clamped, or the filter reaches round to the tile's far edge and a seam shows
+		# where two tiles meet.
+		mat.texture_repeat = false
 		tile.material_override = mat
 		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(tile)
