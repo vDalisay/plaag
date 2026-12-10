@@ -43,8 +43,8 @@ How the **Colony** moves when it is not **Surging**. While the **Lead Rat** move
 _Avoid_: Formation, flocking, swarming
 
 **Surge**:
-The **Colony** leaving its **Follow** to hunt and swarm the townsfolk around the **Lead Rat**, for as long as the player holds the Surge input. When it is released, the Colony flows back into its Follow.
-_Avoid_: Charge, attack mode, offensive stance
+The **Colony**'s **Adults** leaving their **Follow** for the spot the player points at, for as long as the player holds the Surge input: they stream there, Bite whoever they pass close by, and swarm whoever they find at it, while the **Lead Rat** moves on its own. When it is released, the Colony flows back into its Follow. Whatever acts on Surge aims at the pointed spot.
+_Avoid_: Charge, attack mode, offensive stance, command, rally
 
 **Rage**:
 A meter the **Colony** fills by killing and Biting. With enough of it the player enrages the Colony: until the meter burns out, every **Adult** Bites harder and runs faster. Unlike **Surge**, Rage is spent.
@@ -133,6 +133,18 @@ _Avoid_: Item, pickup, power-up, loot
 **Endless**:
 The game: the **Lead Rat** wanders a town that never ends, and the **Colony** grows a build from **Perks** until the Lead Rat dies or the **Archangel** is beaten. It is Plaag's only game.
 _Avoid_: Survivors mode, infinite mode, Wander, mode
+
+**First Night**:
+Plaag's tutorial: the night the **Lead Rat** ate the **Starstone**, walked once after the **Telling** on the first Play and again from its own vignette on the **Shire**. A fixed road from the **Hanged King**'s tree to the Town's gate, taught one lesson at a time, where the Lead Rat starts tiny, grows in jumps, gorges on the **Drunkard** for its first **Pups** and ends at the gate against the **Gatewarden**. Its **Perks** are always the same. It is not a **Run**: a Lead Rat that dies in it goes down to the **Nest** and comes back at the start of the lesson it died in.
+_Avoid_: Tutorial, prologue, training (in text the player reads), level
+
+**Drunkard**:
+The man asleep drunk on the road in the **First Night**, the first person the **Lead Rat** kills. He never wakes; gorging on him births the **Colony**'s first **Pups**.
+_Avoid_: Sleeper, drunk, victim
+
+**Gatewarden**:
+The keeper of the Town's gate, met at the end of the **First Night**: a man with a halberd and a lantern whose few slow blows are marked before they fall and hurt a great deal, and who stands spent after each round of them. His **Infection** must reach 100% to beat him, and beating him opens the Town.
+_Avoid_: Gatekeeper, tutorial boss, Guard (a townsperson), Exterminator
 
 **Run**:
 One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet, the **Nest** and the **Bests** last from one Run to the next.
@@ -422,7 +434,7 @@ The rats' warren under the city, where Bones buy lasting boosts to the **Lead Ra
 _Avoid_: Shop, meta menu, hub, unlocks
 
 **Shire**:
-The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Each **Area** a run has reached stands on it as a small black vignette with a door (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead), joined by roads; the land of an Area not yet reached lies under ink until a run reaches it, and an Area a run has walked on from (or the road's last, once a run has won there) lies ravaged: its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
+The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Each **Area** a run has reached stands on it as a small black vignette with a door (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead), joined by roads, and the **First Night** stands as a small bare tree on the road outside the Town's gate; the land of an Area not yet reached lies under ink until a run reaches it, and an Area a run has walked on from (or the road's last, once a run has won there) lies ravaged: its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
 _Avoid_: Overworld, map, world map, level select, hub
 
 ## Retired
