@@ -98,8 +98,15 @@ static func turn() -> bool:
 	_cut.erase(key)
 	_lock.unlock()
 	if k:
-		meshes[key] = k.commit(ink(key.get_slice("/", 0)))
+		meshes[key] = _keep(k, k.commit(ink(key.get_slice("/", 0))))
 	return not _cut.is_empty() or (_task >= 0 and not WorkerThreadPool.is_task_completed(_task))
+
+
+## What the cutting marked (an eye's place) goes with the drawing.
+static func _keep(k: Knife, mesh: ArrayMesh) -> ArrayMesh:
+	for m: StringName in k.get_meta_list():
+		mesh.set_meta(m, k.get_meta(m))
+	return mesh
 
 
 static func drawing(kind: String, pose: String) -> ArrayMesh:
@@ -116,7 +123,7 @@ static func now(kind: String, pose: String) -> ArrayMesh:
 		_cut.erase(key)
 		_lock.unlock()
 		if k:
-			meshes[key] = k.commit(ink(kind))
+			meshes[key] = _keep(k, k.commit(ink(kind)))
 	return meshes.get(key)
 
 

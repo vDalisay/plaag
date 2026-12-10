@@ -70,6 +70,12 @@ func _stand(kind: String, pose: String, at: Vector3, yaw := 0.0) -> Node3D:
 	f.block.mesh = Foundry.now(kind, pose)
 	f.global_position = at
 	f.block.transform.basis = (Basis(Vector3.RIGHT, -Figure.LEAN) * Basis(Vector3.UP, yaw)).scaled(Vector3.ONE * float(Figure.SIZE.get(kind, 1.0)))
+	# His eye's glint, at its largest drawing, where he has one.
+	f.drawn = kind
+	f.glint.mesh = Figure._star()
+	f.add_child(f.glint)
+	f._glint_from = 0
+	f._twinkle(pose, 1)
 	_props.append(f)
 	return f
 
