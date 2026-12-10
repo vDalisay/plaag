@@ -66,6 +66,21 @@ func offer() -> void:
 	game.picker.present(hand, {}, "Movement", 0, 0, {}, game.perks, 1,
 		{"must": true, "title": "Choose a move  ·  " + UiKit.prompt(ACTION)})
 
+## The First Night's hand (docs/adr/0013): always these moves, whatever the Nest has opened.
+func offer_fixed(ids: Array) -> void:
+	offered = true
+	var hand := []
+	for id: String in ids:
+		var card := PerkDef.new()
+		card.id = id
+		card.set_meta("existing_emblem", PRINT[id])
+		card.title = MOVES[id][0]
+		card.text = MOVES[id][1]
+		hand.append(card)
+	game.rites.asking = "movement"
+	game.picker.present(hand, {}, "Movement", 0, 0, {}, game.perks, 1,
+		{"must": true, "title": "Choose a move  ·  " + UiKit.prompt(ACTION)})
+
 func choose(id: String) -> void:
 	if held != "" or not MOVES.has(id):
 		return

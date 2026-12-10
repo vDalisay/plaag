@@ -859,7 +859,12 @@ func trigger_violent_bite(at: Vector3, pull_dir: Vector3, strength := 1.0) -> vo
 	violent_bite.emit(at, strength)
 
 
+## The First Night holds the first litters back until the Drunkard (docs/adr/0013).
+var no_litters := false
+
 func _breed(c: Colony) -> void:
+	if no_litters:
+		return
 	for _k in 1 + c.extra_pups_per_feed:
 		c.spawn_pup(global_position)
 
