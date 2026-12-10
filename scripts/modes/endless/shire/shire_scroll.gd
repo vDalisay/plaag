@@ -28,7 +28,8 @@ extends RefCounted
 ## each landmark is drawn in ruins, its land laid waste (Land.waste(): dead trees and
 ## snags for the firs, cracked fields, burnt stubble, the ground scorched), and the
 ## paper wears with every one (burns bitten into its edges, an ink spill, a cup's
-## ring); fires burn on in the ruins (the "blaze" anim), and below the Harbour the river
+## ring); fires burn on in the ruins, their smoke billowing over them (the "blaze",
+## "blaze_s" and "plume" anims, after the user's concept of 2026-12-10), and below the Harbour the river
 ## runs red (Land.BLEEDS; in the game, on the glints' ribbon). A ruin and its waste
 ## are drawn from the dice the standing ones would have
 ## thrown, and the dice are put back after, so the rest of the sheet is the same
@@ -74,7 +75,8 @@ const SUN := Vector2(0.5, 0.58)
 ## landmarks by their place's id, then "boat" and the PROPS.
 var prints := {}
 ## Drawn about their own origin by svg(true): name -> {"rect": Rect2, "frames":
-## [String]}: "smoke", "flag", "crow", "flame", "blaze".
+## [String]}: "smoke", "flag", "crow", "flame", "blaze" (a great fire), "blaze_s" (a
+## small one), "plume" (a great fire's smoke).
 var anims := {}
 ## Where the anims stand: [name, the landmark they belong to or "", Vector2]. One
 ## standing on a ruin printed apart belongs to "<id>@ruin".
@@ -156,7 +158,9 @@ func svg(apart := false) -> String:
 		_anim("flag", 3, _flag)
 		_anim("crow", 2, _crow)
 		_anim("flame", 4, _flame)
-		_anim("blaze", 6, _blaze)
+		_anim("blaze", 6, _blaze.bind(1.3))
+		_anim("blaze_s", 6, _blaze.bind(0.75))
+		_anim("plume", 6, _plume)
 		for name: String in _regions:
 			var r: Rect2 = (_regions[name][1] as Rect2).grow(0.25)
 			prints[name] = {"rect": r, "svg": _wrap(_regions[name][0], r), "in": "", "pivot": r.get_center()}
@@ -314,6 +318,14 @@ static func _wrap(parts: PackedStringArray, r: Rect2) -> String:
 func _spot(name: String, at: Vector2) -> void:
 	if _apart and _quiet == 0:
 		spots.append([name, _owner, at])
+
+
+## A fire burning in a ruin at `at`: a great one with its smoke billowing up off it,
+## or a small one.
+func _fire(at: Vector2, great := true) -> void:
+	_spot("blaze" if great else "blaze_s", at)
+	if great:
+		_spot("plume", at + Vector2(0.45, -3.4))
 
 
 ## An SVG printed, mipmapped, as a texture.
@@ -1199,50 +1211,130 @@ func _seen_up(pts: Array) -> Array:
 	return out
 
 
-## A fire burning in a ruin, standing on the origin as the map draws it: tongues of
-## our red in a black rim, leaning east in the wind and licked up anew in each of its
-## six poses, the tallest with a bone heart; charred beams across its foot, coals
-## between them; sparks flying up off it.
-func _blaze(k: int) -> void:
+## A fire burning in a ruin, standing on the origin as the map draws it, after the
+## user's concept of 2026-12-10: one tall body of flame of five tongues in our red
+## inside a single black rim, each tongue swelling above its foot, leaning east in the
+## wind and flicking its tip one way and the other; a bone heart low inside it with
+## tongues of its own; licks torn off the top rising away; charred beams and coals at
+## its foot, a few sparks. Each of its six poses licks it up anew. `size` 1 stands
+## about 3.6 m high (a great fire is 1.3, a small one 0.75).
+func _blaze(k: int, size: float) -> void:
 	var ph := k * TAU / 6.0
-	_brush([Vector2(-0.9, 0.08), Vector2(0.8, -0.14)], 0.26, INK)
-	_brush([Vector2(-0.65, -0.22), Vector2(0.95, 0.1)], 0.22, INK)
-	for c: Vector2 in [Vector2(-0.32, -0.04), Vector2(0.3, -0.06)]:
-		_poly(_oval(c, 0.15, 0.08, 8), RED, INK, 0.04)
-	var tongues := [[-0.46, 0.64, 1.0 + 0.3 * sin(ph + 2.0), false], [0.0, 0.9, 1.8 + 0.35 * sin(ph), true],
-			[0.44, 0.6, 1.15 + 0.32 * sin(ph + 4.1), false]]
+	var z := size
+	# The tongues: [across, width at the foot, height, its own phase].
+	var tongues := [[-1.02, 0.78, 1.5, 0.0], [-0.52, 0.92, 2.5, 1.7], [0.04, 1.08, 3.6, 3.1], [0.6, 0.9, 2.7, 4.4],
+			[1.08, 0.74, 1.6, 5.6]]
+	var bodies: Array = []
+	var hearts: Array = []
+	var tip := Vector2.ZERO
 	for t: Array in tongues:
-		var x: float = t[0]
-		var w: float = t[1]
-		var h: float = t[2]
-		var lean := 0.3 + 0.16 * sin(ph + x * 3.0)
-		_poly(_rough(_tongue(Vector2(x, -0.1), w, h, lean, sin(ph * 2.0 + x * 5.0) * 0.12), 0.02, 0.25), RED, INK, 0.11)
-		if t[3]:
-			_poly(_tongue(Vector2(x - 0.03, -0.2), w * 0.42, h * 0.52, lean * 0.5, 0.0), PAPER)
-	# A lick torn off the top in half the poses.
-	if k % 2 == 1:
-		var at := Vector2(0.35 + 0.1 * sin(ph), -2.0 - 0.25 * cos(ph))
-		_poly(_rough(_tongue(at, 0.3, 0.55, 0.15, 0.0), 0.02, 0.2), RED, INK, 0.08)
+		var q: float = t[3]
+		var h := float(t[2]) * (1.0 + 0.2 * sin(ph + q))
+		var lean := 0.36 + 0.24 * sin(ph + q * 0.7)
+		var flick := 0.5 * sin(ph * 2.0 + q)
+		var bend := 0.16 * sin(ph + q * 1.3)
+		var foot := Vector2(float(t[0]), 0.12)
+		var body := _lick(foot * z, float(t[1]) * z, h * z, lean * z, flick * z, bend * z)
+		bodies.append(_rough(body, 0.025 * z, 0.3 * z))
+		if h > 1.9:
+			hearts.append(_lick((foot + Vector2(0.03, -0.05)) * z, float(t[1]) * 0.56 * z, h * 0.58 * z, lean * 0.5 * z,
+					flick * 0.35 * z, bend * 0.6 * z))
+		if float(t[2]) > 3.0:
+			tip = (foot + Vector2(lean + flick, -h)) * z
+	# One rim round them all: every body fattened in black first, then the red over.
+	for b: Array in bodies:
+		_poly(b, INK, INK, 0.26 * z)
+	for b: Array in bodies:
+		_poly(b, RED)
+	for h: Array in hearts:
+		_poly(h, PAPER)
+	# A lick torn off the top in most poses, rising and shrinking away.
+	if k % 3 != 2:
+		var u := fposmod(k / 6.0, 1.0)
+		var at := tip + Vector2(0.25 + 0.4 * u, -0.45 - 0.9 * u) * z
+		var w := 0.36 * (1.0 - 0.5 * u) * z
+		var lick := _lick(at, w, w * 2.2, 0.1 * z, 0.14 * sin(ph * 2.0) * z, 0.0)
+		_poly(lick, INK, INK, 0.18 * z)
+		_poly(lick, RED)
+	# Its foot hidden behind what burns: charred beams across it, black lumps, coals.
+	_brush([Vector2(-1.5, 0.3) * z, Vector2(1.35, 0.02) * z], 0.36 * z, INK, true)
+	_brush([Vector2(-1.2, -0.02) * z, Vector2(1.5, 0.3) * z], 0.3 * z, INK, true)
+	for c: Array in [[Vector2(-1.35, 0.22), 0.3], [Vector2(-0.3, 0.3), 0.24], [Vector2(0.75, 0.28), 0.27], [Vector2(1.4, 0.18), 0.22]]:
+		_cut(_oval((c[0] as Vector2) * z, float(c[1]) * z, float(c[1]) * 0.7 * z, 9), INK, 0.03 * z)
+	for c: Vector2 in [Vector2(-0.75, 0.16), Vector2(0.2, 0.2), Vector2(1.05, 0.12)]:
+		_poly(_oval(c * z, 0.14 * z, 0.07 * z, 8), RED)
+	_sliver(Vector2(-1.35, 0.14) * z, Vector2(-0.2, -0.06) * z, 0.08 * z)
 	# Sparks rising off it.
-	for i in 3:
-		var u := fposmod(k / 6.0 + i / 3.0, 1.0)
-		var p := Vector2(-0.25 + i * 0.28 + u * 0.7 + sin(u * 5.0 + i) * 0.15, -1.7 - u * 1.7)
-		var r := 0.08 * (1.0 - u * 0.5)
-		_poly(_oval(p, r, r, 6), RED if i != 1 else INK)
+	for i in 4:
+		var u := fposmod(k / 6.0 + i / 4.0, 1.0)
+		var p := Vector2(-0.7 + i * 0.45 + u * 0.9 + sin(u * 5.0 + i) * 0.2, -2.0 - u * 2.2) * z
+		var r := 0.08 * (1.0 - u * 0.5) * maxf(z, 0.75)
+		_poly(_oval(p, r, r, 6), RED if i % 2 == 0 else INK)
 
 
-## A tongue of flame standing on `base`, `w` across its foot and `h` high, its tip
-## leaning `lean` east and its belly curling `curl`.
-func _tongue(base: Vector2, w: float, h: float, lean: float, curl: float) -> Array:
+## A tongue of flame standing on `base`, `w` across its foot and `h` high: it swells a
+## little above its foot, bends `bend` this way and that up its length, leans `lean`
+## east by its tip and flicks `flick` there (east if more than 0).
+func _lick(base: Vector2, w: float, h: float, lean: float, flick: float, bend := 0.0) -> Array:
 	var left: Array = []
 	var right: Array = []
-	for i in 7:
-		var u := i / 6.0
-		var off := lean * u * u + curl * sin(u * PI)
-		left.append(base + Vector2(-w * 0.5 * pow(1.0 - u, 0.7) + off, -h * u))
-		right.append(base + Vector2(w * 0.5 * pow(1.0 - u, 1.1) + off, -h * u))
+	var n := 11
+	for i in n:
+		var u := i / float(n - 1)
+		var mid := lean * u * u + flick * pow(u, 4.0) + bend * sin(u * TAU)
+		var half := w * 0.5 * pow(1.0 - u, 0.8) * (1.0 + 0.36 * sin(u * PI))
+		left.append(base + Vector2(mid - half, -h * u))
+		right.append(base + Vector2(mid + half, -h * u))
 	right.reverse()
 	return left + right.slice(1)
+
+
+## Smoke billowing up off a great fire, after the user's concept of 2026-12-10, from
+## the origin (in the fire's upper flames): a black column of billows that swells as
+## it climbs and bends east in the wind, its billows each a little to one side of the
+## last, its head breaking up; each of its six poses has them a sixth of a billow
+## further up. A curl of light is cut in its greatest billows, and the light lies
+## along its west side.
+func _plume(k: int) -> void:
+	var n := 7
+	var lobes: Array = []
+	for i in n:
+		var u := (i + k / 6.0) / n
+		var r := (0.55 + 1.1 * u) * clampf((1.0 - u) / 0.2, 0.0, 1.0)
+		var c := Vector2(3.0 * pow(u, 1.6) + 0.3 * sin(u * 6.5), -0.2 - u * 7.0)
+		c.x += 0.24 * r * (1.0 if i % 2 == 0 else -1.0)
+		lobes.append([c, r, u])
+	# Its spine, so the billows hang together.
+	var spine: Array = [Vector2(0.0, 0.1)]
+	for l: Array in lobes:
+		if float(l[2]) < 0.78:
+			spine.append(l[0])
+	_brush(spine, 1.05, INK, true)
+	for l: Array in lobes:
+		var c: Vector2 = l[0]
+		var r: float = l[1]
+		if r < 0.1:
+			continue
+		var pts: Array = []
+		var bump := _rng.randf_range(0.0, TAU)
+		for j in 14:
+			var a := TAU * j / 14.0
+			var rr := r * (1.0 + 0.13 * sin(a * 3.0 + bump)) * _rng.randf_range(0.93, 1.05)
+			pts.append(c + Vector2(cos(a), sin(a) * 0.86) * rr)
+		_poly(pts, INK)
+	for l: Array in lobes:
+		var c: Vector2 = l[0]
+		var r: float = l[1]
+		if r > 0.95 and r < 1.4:
+			# A curl cut in it, turning in from its west side.
+			var curl: Array = []
+			for j in 8:
+				var t := j / 7.0
+				var a := PI * 0.85 + t * PI * 1.35
+				curl.append(c + Vector2(cos(a), sin(a) * 0.86) * r * lerpf(0.72, 0.28, t))
+			_brush(curl, 0.16 * r, PAPER)
+		if r > 0.5:
+			_sliver(c + Vector2(-0.88, 0.15) * r, c + Vector2(-0.2, -0.78) * r, 0.14)
 
 
 # ---------------------------------------------------------------- strokes
@@ -2680,9 +2772,9 @@ func _farmstead_ruin(b: Vector2) -> void:
 	for i in 4:
 		var at := s + Vector2(_rng.randf_range(-1.0, 0.7), -_rng.randf_range(0.1, 0.45))
 		_sliver(at, at + Vector2(_rng.randf_range(0.3, 0.6), _j(0.06)), 0.08)
-	_spot("blaze", s + Vector2(-0.3, -0.3))
+	_fire(s + Vector2(-0.3, -0.3), false)
 	_spot("smoke", s + Vector2(0.4, -0.6))
-	_spot("blaze", b + Vector2(-4.4, 0.0))
+	_fire(b + Vector2(-4.4, 0.0))
 	_fence_ruin([b + Vector2(-8.2, -2.8), b + Vector2(-8.6, -1.2), b + Vector2(-7.6, 0.2), b + Vector2(-5.6, 0.75), b + Vector2(-3.2, 0.85)])
 
 
@@ -2720,10 +2812,9 @@ func _harbour_ruin(b: Vector2) -> void:
 		var at := hull + Vector2(_rng.randf_range(-1.6, 1.4), 0.5 + _rng.randf_range(0.0, 0.25))
 		_sliver(at, at + Vector2(_rng.randf_range(0.5, 0.9), _j(0.05)), 0.08, GLINT)
 	_spot("smoke", b + Vector2(-3.0, -7.4))
-	_spot("smoke", b + Vector2(1.2, -3.0))
-	_spot("blaze", b + Vector2(-0.6, -3.2))
-	_spot("blaze", b + Vector2(-6.6, -1.2))
-	_spot("blaze", b + Vector2(6.3, -0.5))
+	_fire(b + Vector2(-0.6, -3.2))
+	_fire(b + Vector2(-6.6, -1.2))
+	_fire(b + Vector2(6.3, -0.5), false)
 
 
 ## The Plague Pits laid waste: the church burnt out, its gable front still standing
@@ -2765,9 +2856,8 @@ func _church_ruin(b: Vector2) -> void:
 			_cut([Vector2(g.x - 0.32, g.y + 0.05), Vector2(g.x - 0.32, g.y - 0.5), Vector2(g.x, g.y - 0.78), Vector2(g.x + 0.32, g.y - 0.5), Vector2(g.x + 0.32, g.y + 0.05)], INK, 0.02)
 	_fallen_cross(b + Vector2(9.2, 1.0), -0.3)
 	_spot("smoke", b + Vector2(-4.2, -4.4))
-	_spot("smoke", b + Vector2(3.6, -0.9))
-	_spot("blaze", b + Vector2(4.2, 0.2))
-	_spot("blaze", b + Vector2(-5.4, -1.3))
+	_fire(b + Vector2(4.2, 0.2))
+	_fire(b + Vector2(-5.4, -1.3), false)
 
 
 ## The Town laid waste: the keep a black shell broken low, the sky through its
@@ -2812,10 +2902,9 @@ func _city_ruin(b: Vector2) -> void:
 	_rubble(b + Vector2(-6.2, 0.5), 2.0, 6)
 	_rubble(b + Vector2(4.6, 0.55), 1.6, 5)
 	_spot("smoke", k + Vector2(-2.2, -3.4))
-	_spot("smoke", b + Vector2(3.4, -3.2))
-	_spot("blaze", b + Vector2(-5.6, 0.4))
-	_spot("blaze", b + Vector2(4.4, 0.35))
-	_spot("blaze", k + Vector2(-2.9, -0.3))
+	_fire(b + Vector2(-5.6, 0.4))
+	_fire(b + Vector2(4.4, 0.35))
+	_fire(k + Vector2(-2.9, -0.3), false)
 
 
 # ---------------------------------------------------------------- the gnawing

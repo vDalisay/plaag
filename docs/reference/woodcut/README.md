@@ -12,5 +12,6 @@ Gathered by the user on 2026-12-09 for the style reset, which begins with the Pl
 | `plague_doctor_tophat_bust.webp` | A modern plague doctor bust, top hat and goggle (stock, watermarked) | The beak's stitched seams and rivets; the glass eye |
 | `shire_scroll_map_by_the_user.png` | The user's concept of the Shire as a printed scroll map (2026-12-09) | Landmarks in three-quarter view on cold paper, white roads edged black, one teal river, firs, snowy mountains |
 | `shire_ravaged_by_the_user.png` | The user's concept of the Shire laid waste (2026-12-10) | Each passed Area in ruins: roofless shells, fallen roofs as striped slabs, a toppled spire and wall, broken arches, a fallen cross; bare dead trees and stumps for the woods; fields cracked |
+| `shire_fires_by_the_user.png` | The user's concept of the burning Shire (2026-12-10, later) | Tall flames of many tongues, red outside with a pale heart, rising off every ruin; thick black smoke billowing and curling above each; a river running red below the burning Harbour |
 
 The house rule settled from these (docs/adr/0010-two-grounds.md): anything of the rat's side is a black figure on a bone window, like the Perk cards. Enemies are a black page with bone cuts, cut as densely as the cards.

@@ -85,13 +85,19 @@ const SHRINK := [1.0, 1.03, 1.07, 1.12, 1.12]
 ## The boat's rocking, a pose every quarter second (radians).
 const ROCK := [0.0, 0.045, 0.0, -0.045]
 ## The anims' drawings a second, and the candle's flame and the ruins' fires in their
-## uneven orders.
-const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0, "blaze": 9.0}
+## uneven orders (the fires' smoke rises in turn).
+const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0, "blaze": 9.0, "blaze_s": 9.0, "plume": 6.0}
 const FLAME_ORDER := [0, 1, 2, 1, 3, 0, 2, 3]
 const BLAZE_ORDER := [0, 2, 1, 3, 5, 4, 1, 0, 3, 2, 4, 5]
-const ORDERS := {"flame": FLAME_ORDER, "blaze": BLAZE_ORDER}
+const ORDERS := {"flame": FLAME_ORDER, "blaze": BLAZE_ORDER, "blaze_s": BLAZE_ORDER}
 ## How far the candle's warmth reaches in the page's inks (metres; page.gdshader warm_at).
 const CANDLE_WARM := 17.0
+## The Lead Rat's own light (the user's ask of 2026-12-10; page.gdshader glow_at): how
+## far it reaches (metres), and how much it swells and sinks as it flickers.
+const GLOW_REACH := 7.5
+const GLOW_FLICKER := 0.07
+## The flicker's poses a second.
+const FLICKER_FPS := 8.0
 ## The crows over the Plague Pits: [middle offset from its base, radius x, radius z,
 ## radians a second, start].
 const CROWS := [[Vector2(0.5, -9.5), 6.0, 2.6, 0.32, 0.0], [Vector2(0.5, -9.5), 4.6, 2.0, 0.32, 2.4],
@@ -170,6 +176,7 @@ var _anims: Array = []        # {"mesh", "frames", "fps", "phase"}
 var _crows: Array = []        # {"node", "middle", "rx", "rz", "speed", "start"}
 var _boat: Node3D
 var _glints: ShaderMaterial
+var _flicker := 0
 
 @onready var _rat: Node3D = $LeadRat
 @onready var _colony: Node3D = $Colony
@@ -534,7 +541,8 @@ func _lay_places() -> void:
 		var of := inside.get_slice("@", 0)
 		var parent: Node3D = places[of]["pivot"] if places.has(of) else self
 		var at: Vector2 = s[2]
-		var holder := _add_anim(parent, s[0], frames[s[0]], k * 0.37, ANIM_Y)
+		# A fire's smoke lies under its flames.
+		var holder := _add_anim(parent, s[0], frames[s[0]], k * 0.37, ANIM_Y - (0.001 if s[0] == "plume" else 0.0))
 		holder.global_position = Vector3(at.x, 0.0, at.y)
 		if _burning.has(of):
 			var of_ruin := inside.ends_with("@ruin")
@@ -673,6 +681,7 @@ func _process(delta: float) -> void:
 	while _clock >= 1.0 / FPS:
 		_clock -= 1.0 / FPS
 		_tick()
+	_light()
 	if ravaging != "":
 		_step_ravage(delta)
 		return
@@ -759,6 +768,24 @@ func _tick() -> void:
 	_step_crows()
 	if _boat != null:
 		_boat.rotation.y = ROCK[int(t * 4.0) % ROCK.size()]
+	_flicker = int(t * FLICKER_FPS)
+
+
+## The Lead Rat's light round it, on the page: where it is now and how far it reaches,
+## swelling and sinking in the flicker's poses (still under reduced motion, where
+## _flicker stays 0).
+func _light() -> void:
+	if _page_mat == null:
+		return
+	var at := _rat.global_position
+	_page_mat.set_shader_parameter("glow_at", Vector4(at.x, at.z, GLOW_REACH * (1.0 + GLOW_FLICKER * _flick(0)), 1.0))
+
+
+## The flicker of light `i` in this pose, -1..1.
+func _flick(i: int) -> float:
+	if _flicker == 0:
+		return 0.0
+	return fposmod(sin(_flicker * 12.9898 + i * 78.233) * 43758.5453, 1.0) * 2.0 - 1.0
 
 
 ## The crows where they are on their rounds, at this drawing's time.

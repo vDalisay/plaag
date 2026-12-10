@@ -77,6 +77,11 @@ uniform float pal_edge = 0.22;
 // and strength (0: none). Within it the paper and the fourth ink print warm, the
 // change hatched in like the tiers, and lantern's night does not fall there.
 uniform vec4 warm_at = vec4(0.0);
+// The Lead Rat's own light on the Shire (the user's ask of 2026-12-10), the same way:
+// its foot (x, z), reach and strength. It also lifts the shade round it a tier, and
+// its falloff is hatched in our red on the paper, as a flame's light goes warm at its
+// edge; the hatch thins to nothing at its reach.
+uniform vec4 glow_at = vec4(0.0);
 uniform vec4 warm_cream : source_color = vec4(0.957, 0.890, 0.741, 1.0);
 uniform vec4 warm_fourth : source_color = vec4(0.471, 0.373, 0.275, 1.0);
 
@@ -252,15 +257,26 @@ void fragment() {
 		// quarter pixel keeps samples off the stroke edge, so the dither holds its tone.
 		vec2 hp = (FRAGCOORD.xy + 0.25 + round(scroll * VIEWPORT_SIZE)) / res;
 		float hatch = fract((hp.x + hp.y) / 5.0);
-		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
-		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		float warm_lit = 0.0;
 		float warm_on = 0.0;
 		if (warm_at.w > 0.001 && !is_sky) {
 			float wd = length(world.xz - warm_at.xy) + (ink_noise(world.xz * 0.27) - 0.5) * 3.0 + (ink_noise(world.xz * 1.1) - 0.5) * 0.8;
 			warm_lit = warm_at.w * (1.0 - smoothstep(warm_at.z * 0.55, warm_at.z, wd));
+		}
+		float glow = 0.0;
+		if (glow_at.w > 0.001 && !is_sky) {
+			// Light that lifts what it falls on: shade a tier toward the paper, never the
+			// lines, which are darker than any shade.
+			float gd = length(world.xz - glow_at.xy) + (ink_noise(world.xz * 0.55) - 0.5) * 1.8 + (ink_noise(world.xz * 2.3) - 0.5) * 0.5;
+			glow = glow_at.w * (1.0 - smoothstep(glow_at.z * 0.35, glow_at.z, gd));
+			warm_lit = max(warm_lit, glow);
+			tone += glow * 0.32 * smoothstep(0.12, 0.3, tone);
+		}
+		if (warm_lit > 0.0) {
 			warm_on = step(hatch, (warm_lit - 0.5) / 0.3 + 0.5);
 		}
+		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
+		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		vec3 inked = mix(pal_black.rgb, mix(pal_fourth.rgb, warm_fourth.rgb, warm_on), to_fourth);
 		inked = mix(inked, mix(pal_cream.rgb, warm_cream.rgb, warm_on), to_cream);
 		// Gorging: the night closes on the meal from the page's edge, in the page's own
@@ -301,6 +317,10 @@ void fragment() {
 		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);
+		// The Lead Rat's light going warm at its edge: our red hatched on the paper,
+		// thickest partway out, none at the rat nor at its reach.
+		float fringe = 0.24 * sin(3.14159 * clamp((0.85 - glow) / 0.75, 0.0, 1.0)) * step(0.02, glow);
+		is_red = max(is_red, step(hatch, fringe) * to_cream * step(ink, 0.3));
 		inked = mix(inked, pal_red.rgb, is_red);
 		// The key has next to no red in it, which nothing else in the street has. Read from the
 		// street itself: paper and Decay would warm it. Contours still cut through.
