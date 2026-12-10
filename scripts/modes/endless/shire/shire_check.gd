@@ -406,6 +406,25 @@ func _film(names: PackedStringArray) -> void:
 					await _still("bite_%s_%02d" % [id, k])
 				Input.action_release("surge")
 				return
+			"conga":
+				# The line behind the Lead Rat on a winding walk: east, north, west, south.
+				var rat: Node3D = shire.get("_rat")
+				rat.global_position = Vector3(Land.START.x, 0, Land.START.y)
+				cam.set("hold", 0.0)
+				cam.call("snap")
+				await _wait(1.0)
+				var k := 0
+				for leg: Array in [["move_right", 1.6], ["move_up", 1.2], ["move_left", 1.8], ["move_down", 0.8], ["", 1.2]]:
+					if leg[0] != "":
+						Input.action_press(leg[0])
+					var left: float = leg[1]
+					while left > 0.0:
+						await _wait(0.3)
+						left -= 0.3
+						await _still("conga_%02d" % k)
+						k += 1
+					if leg[0] != "":
+						Input.action_release(leg[0])
 			"back":
 				var id2: String = Run.shire_at
 				await _still("back_" + (id2 if id2 != "" else "start"))

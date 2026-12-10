@@ -102,9 +102,12 @@ const FLICKER_FPS := 8.0
 ## the black, where it is cut along the edges facing it (metres; a small one's by its
 ## size), and on the paper, where it is hatched; the middle of its light from the
 ## fire's foot, in its flames; and how much it swells and sinks as it flickers.
-const FIRE_REACH := 8.5
-const FIRE_HATCH := 4.5
+const FIRE_REACH := 6.0
+const FIRE_HATCH := 5.0
 const FIRE_MIDDLE := Vector2(0.15, -1.8)
+## The light on the paper pools on the ground in front of the fire's foot, clear of
+## its flames, whose hearts stay bone.
+const FIRE_FOOT := Vector2(0.1, 0.7)
 const FIRE_FLICKER := 0.15
 ## The crows over the Plague Pits: [middle offset from its base, radius x, radius z,
 ## radians a second, start].
@@ -816,7 +819,8 @@ func _fire_light() -> void:
 		var flick := _flick(i + 1)
 		var at := Vector2(p.x, p.z) + FIRE_MIDDLE * z
 		on_black.append(Vector4(at.x, at.y, FIRE_REACH * z * (1.0 + 0.5 * FIRE_FLICKER * flick), 0.85 + FIRE_FLICKER * flick))
-		on_paper.append(Vector4(at.x, at.y, FIRE_HATCH * z * (1.0 + FIRE_FLICKER * flick), 1.0))
+		var foot := Vector2(p.x, p.z) + FIRE_FOOT * z
+		on_paper.append(Vector4(foot.x, foot.y, FIRE_HATCH * z * (1.0 + FIRE_FLICKER * flick), 1.0))
 	var n := on_black.size()
 	on_black.resize(12)
 	on_paper.resize(12)

@@ -4,15 +4,16 @@ extends "res://scripts/modes/endless/colony.gd"
 ## Its rats go in a conga line behind the Lead Rat (the user's ask of 2026-12-10),
 ## never more than LINE_MOST: each is lured (the sim's lure, as the Piper's dancers
 ## are) to its own place on the path the Lead Rat has walked, GAP metres behind the
-## one before it, so the line bends where the Lead Rat turned and bunches up when it
-## stops. While the Lead Rat gnaws a threshold the line breaks: the Surge has one
+## one before it, so the line bends where the Lead Rat turned and stands in line when
+## it stops. While the Lead Rat gnaws a threshold the line breaks: the Surge has one
 ## target, the thing being gnawed (`gnaw_at`, a marker at its foot), and the rats
 ## pack round it as they pack round a person; when it stops they run back into line.
 
 ## The most rats the line holds (shire.gd spawns no more).
 const LINE_MOST := 10
-## Metres between one rat and the next along the path.
-const GAP := 0.85
+## Metres between one rat and the next along the path: a rat and its tail, and a
+## little paper between them, so each reads on its own.
+const GAP := 1.5
 ## The path is kept as a point every TRAIL_STEP metres the Lead Rat walks.
 const TRAIL_STEP := 0.2
 ## A jump this far between two frames (the Lead Rat set down elsewhere) starts the

@@ -329,9 +329,12 @@ void fragment() {
 		if (!is_sky) {
 			for (int i = 0; i < min(fires_n, 12); i++) {
 				vec4 f = fires_at[i];
-				float fd = length(world.xz - f.xy) + (ink_noise(world.xz * 0.9 + f.xy) - 0.5) * 1.2;
+				// It pools on the ground in front of the fire, hardly up into its flames.
+				vec2 fo = world.xz - f.xy;
+				fo.y *= fo.y < 0.0 ? 5.0 : 1.0;
+				float fd = length(fo) + (ink_noise(world.xz * 0.9 + f.xy) - 0.5) * 1.2;
 				float fk = f.w * (1.0 - smoothstep(0.0, f.z, fd));
-				fringe = max(fringe, 0.3 * fk * fk);
+				fringe = max(fringe, 0.34 * fk);
 			}
 		}
 		is_red = max(is_red, step(hatch, fringe) * to_cream * step(ink, 0.3));

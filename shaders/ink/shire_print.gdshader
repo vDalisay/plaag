@@ -60,13 +60,18 @@ float fire_cut(vec2 uv, vec2 p) {
 		vec4 f = fires[i];
 		vec2 to = f.xy - p;
 		float d = length(to);
-		float k = f.w * (1.0 - smoothstep(f.z * 0.2, f.z, d));
-		if (k < 0.04 || d < 0.05) {
+		float k = f.w * (1.0 - smoothstep(0.5, f.z, d));
+		if (k < 0.08 || d < 0.05) {
 			continue;
 		}
 		// A metre toward the fire, in the print's UV (u east, v south).
 		vec2 toward = (to / d) / span;
-		float w = mix(0.05, 0.3, k);
+		// As wide as the light is strong, and broken as a knife leaves it: slivers
+		// along the edge, some wide, some gone.
+		float w = mix(0.04, 0.3, k) * (ink_noise(p * 2.1 + float(i) * 3.7) * 1.4 + 0.15);
+		if (w < 0.04) {
+			continue;
+		}
 		for (int s = 1; s <= 4; s++) {
 			vec4 q = textureLod(print_tex, uv + toward * (w * float(s) / 4.0), 0.0);
 			if (q.a < 0.5 || dot(q.rgb, LUM) > 0.45) {
