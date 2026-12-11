@@ -118,3 +118,38 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.web="gl_compatibility"
 anti_aliasing/quality/msaa_2d=2
 anti_aliasing/quality/msaa_3d=0
+
+[shader_globals]
+
+endless_gorge={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+endless_lead_at={
+"type": "vec3",
+"value": Vector3(1e+06, 1e+06, 1e+06)
+}
+endless_ring={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ink_look={
+"type": "float",
+"value": 0.0
+}
+wind_base={
+"type": "float",
+"value": 0.18
+}
+wind_direction={
+"type": "vec2",
+"value": Vector2(0.955149, 0.296096)
+}
+wind_motion={
+"type": "float",
+"value": 1.0
+}
+wind_time={
+"type": "float",
+"value": 0.0
+}

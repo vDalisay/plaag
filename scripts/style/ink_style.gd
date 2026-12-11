@@ -17,20 +17,30 @@ var _pending: Array[Node] = []
 var _flush_queued := false
 
 
+## The shaders' global values. Each is also declared in project.godot's
+## [shader_globals], so the editor can compile the shaders when it exports with no game
+## running; a game that already has it from there is only given the value.
+static func _global(name: StringName, type: RenderingServer.GlobalShaderParameterType, value: Variant) -> void:
+	if ProjectSettings.has_setting("shader_globals/" + name):
+		RenderingServer.global_shader_parameter_set(name, value)
+	else:
+		RenderingServer.global_shader_parameter_add(name, type, value)
+
+
 func _ready() -> void:
-	RenderingServer.global_shader_parameter_add("wind_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(1.0, 0.31).normalized())
-	RenderingServer.global_shader_parameter_add("wind_base", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.18)
-	RenderingServer.global_shader_parameter_add("wind_time", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
-	RenderingServer.global_shader_parameter_add("wind_motion", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
-	RenderingServer.global_shader_parameter_add("endless_lead_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
+	_global("wind_direction", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(1.0, 0.31).normalized())
+	_global("wind_base", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.18)
+	_global("wind_time", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	_global("wind_motion", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	_global("endless_lead_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
 	# The street's value ladder (look.gd, docs/adr/0008): 0 today, 1 lantern.
-	RenderingServer.global_shader_parameter_add("ink_look", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	_global("ink_look", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	# The Archangel's seal (church/archangel.gd): lantern's pool narrows to its ring.
 	# x, z the middle on the ground, then the radius, then how far it has closed, 0..1.
-	RenderingServer.global_shader_parameter_add("endless_ring", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+	_global("endless_ring", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 	# Gorging (gorge_mouth.gd): how far the night has closed on the meal, 0..1, and the
 	# drawing its torn edge is in.
-	RenderingServer.global_shader_parameter_add("endless_gorge", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
+	_global("endless_gorge", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
 	Look.from_args()
 	Settings.changed.connect(_wind_settings)
 	_wind_settings()
