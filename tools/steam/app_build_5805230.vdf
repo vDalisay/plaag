@@ -1,0 +1,19 @@
+// SteamPipe app build for Plaag (App 5805230, store name "Black Death: Rise of the Ratking").
+// tools/steam/release.ps1 writes a copy of this file for every run with Desc,
+// Preview, SetLive, ContentRoot and BuildOutput filled in; see
+// docs/guidance/steam-release.md. Run by hand, it previews whatever was last
+// exported to builds/steam/content and uploads nothing.
+"AppBuild"
+{
+	"AppID" "5805230"
+	"Desc" "Plaag, built by hand"
+	"Preview" "1"
+	"SetLive" ""
+	"ContentRoot" "..\..\builds\steam\content\"
+	"BuildOutput" "..\..\builds\steam\output\"
+	"Verbose" "0"
+	"Depots"
+	{
+		"5805231" "depot_build_5805231.vdf"
+	}
+}

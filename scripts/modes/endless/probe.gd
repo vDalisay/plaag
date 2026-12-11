@@ -183,6 +183,11 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
+	# Dev: --frames films every drawn frame in any mode below (frame_film.gd).
+	if Array(args).any(func(a): return a == "--frames" or a.begins_with("--frames=")) and DisplayServer.get_name() != "headless":
+		var frames: Node = preload("res://scripts/modes/endless/frame_film.gd").new()
+		frames.setup(game, args)
+		add_child(frames)
 	street_laps = args.has("--street-laps")
 	# --church-walk-on with a sealed end boss (--church=<id>_end): the bot walks on
 	# from the won end boss, and the round it reaches (not the Area the run began

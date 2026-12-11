@@ -12,6 +12,7 @@ Choose the subject relevant to the task, then search document titles or headings
 - Godot tooling guidance lives in the documentation's guidance area. Read it before any engine launch: it names the engine version and executable, the Godot MCP restrictions, asset import and launch isolation.
 - Gameplay verification policy lives in the same guidance area. Read it when planning implementation, changing gameplay or running checks.
 - The testing guide describes quick feedback, affected checks, isolated execution and final game acceptance, with the runner's exact commands.
+- Steam release guidance lives in the guidance area. Read it before exporting a Windows build or uploading to Steam: it covers the release script, the Steam branches, version numbers and the steps only a person takes.
 
 ## Evidence
 
