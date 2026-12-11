@@ -75,6 +75,8 @@ public:
 			const PackedVector3Array &normals, const PackedInt32Array &living);
 	void set_danger_zones(const PackedFloat32Array &zones);
 	void set_surge(bool surging, const PackedVector3Array &targets);
+	// The pointed spot of a Surge; a non-finite x puts it back round the Lead Rat.
+	void set_surge_point(const Vector3 &at);
 	void refresh_surge_targets(const PackedInt64Array &slots);
 	void clear_surge_targets();
 

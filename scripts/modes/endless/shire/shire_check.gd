@@ -260,6 +260,27 @@ func _check() -> void:
 		if shire != null:
 			var n: Vector3 = (shire.get("_rat") as Node3D).global_position
 			_expect(Vector2(n.x, n.z).distance_to(Vector2(Land.stand("nest").x, Land.stand("nest").z)) < 1.0, "back from the Nest in front of the burrow, was at %s" % n)
+	# The First Night's tree: bitten through, the night begins again.
+	shire = await _shire()
+	if shire == null:
+		return
+	await _stand_at(shire, "night")
+	_expect(String(shire.get("over")) == "night", "before the tree the Lead Rat should stand on it, stood on '%s'" % shire.get("over"))
+	Input.action_press("surge")
+	var night := await _await_scene(Run.config.round_scene, 90.0)
+	Input.action_release("surge")
+	_expect(Run.shire_at == "night", "shire_at should be night, was " + Run.shire_at)
+	_expect(night != null and night.get("first_night") != null, "the tree should start the First Night")
+	if night != null and night.get("first_night") != null:
+		print("  the tree began the First Night at lesson %d" % int((night.get("first_night") as Node).get("lesson")))
+		# Skip the night (the pause menu's): marked done, back on the Shire before the tree.
+		await _wait(1.0)
+		(night.get("first_night") as Node).call("skip")
+		shire = await _shire()
+		_expect(Run.first_night_done, "skipping should mark the night done")
+		if shire != null:
+			var t: Vector3 = (shire.get("_rat") as Node3D).global_position
+			_expect(Vector2(t.x, t.z).distance_to(Vector2(Land.stand("night").x, Land.stand("night").z)) < 1.0, "back from the night in front of its tree, was at %s" % t)
 
 
 # ---------------------------------------------------------------- the film

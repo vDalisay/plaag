@@ -429,6 +429,49 @@ func check_rage() -> void:
 ## Church clock: stretched hours over the 15-minute Area, Hue-and-Cry-style
 ## announcement ahead of 15:00, and the Archangel landing on the clock at 900 s
 ## in town-time (not pulled early by kills).
+## Surge goes where the pointer is (docs/adr/0012): the Adults go to the pointed
+## spot while the Lead Rat stands, and come back when it is let go.
+func check_surge_point() -> void:
+	var colony: Node = scene._colony
+	var lead: Node = scene._rat
+	var was_god: bool = lead.god_mode
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	for i in 12:
+		colony.spawn_adult_at(lead.position + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)))
+	await wait_seconds(0.5)
+	var sim: ColonySim = colony.sim
+	var spot: Vector3 = lead.position + Vector3(9.0, 0.0, 0.0)
+	var mean := func() -> Vector3:
+		var sum := Vector3.ZERO
+		var n := 0
+		for id in sim.rat_ids():
+			if not sim.rat_is_pup(id):
+				sum += sim.rat_position(id)
+				n += 1
+		return sum / maxf(1.0, float(n))
+	lead.aim_override = spot
+	Input.action_press("surge")
+	await wait_seconds(1.6)
+	var there: Vector3 = mean.call()
+	check(colony.surging and is_finite(lead.surge_point.x) and colony.surge_center().distance_to(spot) < 0.5, "Surge point: the pointed spot is the Surge's middle")
+	check(Vector2(there.x - spot.x, there.z - spot.z).length() < Vector2(there.x - lead.position.x, there.z - lead.position.z).length(),
+		"Surge point: the Adults went to the spot (%.1f m from it, %.1f from the Lead Rat)" % [Vector2(there.x - spot.x, there.z - spot.z).length(), Vector2(there.x - lead.position.x, there.z - lead.position.z).length()])
+	# On the Lead Rat itself it is the Surge round it.
+	lead.aim_override = lead.position + Vector3(1.0, 0.0, 0.0)
+	await wait_seconds(0.2)
+	check(not is_finite(lead.surge_point.x), "Surge point: pointing at the Lead Rat surges round it")
+	Input.action_release("surge")
+	lead.aim_override = Vector3.INF
+	await wait_seconds(2.5)
+	var back: Vector3 = mean.call()
+	check(Vector2(back.x - lead.position.x, back.z - lead.position.z).length() < 4.5, "Surge point: let go, they come back (%.1f m)" % Vector2(back.x - lead.position.x, back.z - lead.position.z).length())
+	lead.god_mode = was_god
+
+
 func check_clock() -> void:
 	var church: Node = scene.church
 	var d: RoundDirector = scene.director
@@ -4132,6 +4175,17 @@ func exercise() -> void:
 	if "--site-film" in OS.get_cmdline_user_args():
 		await preload("res://tests/rites_art_film.gd").new().exercise(self)
 		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--first-night-check")):
+		await preload("res://scripts/modes/endless/first_night/check_night.gd").exercise(self, scene)
+		print("FIRST_NIGHT_CHECK checks=", checks, " failed=", failures)
+		# The night's end goes down to the Nest or the Shire: this node may be off the tree.
+		(Engine.get_main_loop() as SceneTree).quit(int(failures > 0))
+		return
+	if "--surge-check" in OS.get_cmdline_user_args():
+		await check_surge_point()
+		print("SURGE_POINT checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
 		return
 	if "--foundations-check" in OS.get_cmdline_user_args():
 		await foundations()

@@ -20,6 +20,7 @@ const SCALE := {
 	"fumigator": 0.060, "gravedigger_captain": 0.058, "bone_burner": 0.050,
 	"quarantine_master": 0.060, "net_caster": 0.050,
 	"field_burner": 0.058, "mother_of_cats": 0.060, "rat_knotter": 0.050,
+	"gatewarden": 0.058,
 }
 ## The two that are small of build are drawn a little larger than they were cut.
 const SIZE := {
@@ -27,6 +28,7 @@ const SIZE := {
 	"fumigator": 1.0, "gravedigger_captain": 1.0, "bone_burner": 1.12,
 	"quarantine_master": 1.0, "net_caster": 1.12,
 	"field_burner": 1.0, "mother_of_cats": 1.0, "rat_knotter": 1.12,
+	"gatewarden": 1.0,
 }
 const LEAN := 0.46
 ## How far round he is ever seen. The blade is turned to the page in the cutting.
@@ -36,6 +38,7 @@ const FAR := {
 	"fumigator": 1.45, "gravedigger_captain": 1.0, "bone_burner": 1.5,
 	"quarantine_master": 1.45, "net_caster": 1.5,
 	"field_burner": 1.0, "mother_of_cats": 1.45, "rat_knotter": 1.5,
+	"gatewarden": 1.0,
 }
 const OVER_HOUSE := 11.0
 const OVER_RATS := 5.2

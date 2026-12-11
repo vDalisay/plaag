@@ -155,6 +155,9 @@ var _strikes: Array[Dictionary] = []
 var _gone: Array[Dictionary] = []
 var _tick := 0
 var _forget := FORGET
+## The First Night (docs/adr/0013) sets its creatures down itself (flock()): none come
+## of their own, the opening breakfast and the first small Bands included.
+var scripted := false
 
 
 func setup(owner_scene: Node) -> void:
@@ -172,7 +175,7 @@ func setup(owner_scene: Node) -> void:
 		add_child(meal)
 		_meals.append(meal)
 	# The street it wakes in is already full of breakfast.
-	for k in 6:
+	for k in (0 if scripted else 6):
 		_settle(["pigeon", "hen", "pigeon", "hen", "cat", "pigeon"][k], 8.0 + 2.6 * k, true)
 
 
@@ -274,6 +277,25 @@ func _settle(kind: String, away: float, opening: bool) -> void:
 		_put("rooster", at, 1.0)
 
 
+## A flock of `count` of `kind` set down round `at` by the First Night: hens with
+## `chicks` each. Returns them (chicks after their mothers).
+func flock(kind: String, at: Vector3, count: int, chicks := 0, spread := 1.4) -> Array[Creature]:
+	_flocks += 1
+	var out: Array[Creature] = []
+	for k in count:
+		var one := _put(kind, at, spread)
+		if one == null:
+			break
+		out.append(one)
+		for n in chicks:
+			var chick := _put("chick", one.position, 0.8)
+			if chick:
+				chick.mother = one
+				one.chicks += 1
+				out.append(chick)
+	return out
+
+
 ## One creature, set down round `at`.
 func _put(kind: String, at: Vector3, spread: float) -> Creature:
 	if creatures.size() >= CAP:
@@ -372,7 +394,8 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_tick += 1
 	if not scene.director.has_ended():
-		_population(delta)
+		if not scripted:
+			_population(delta)
 		_pounce = maxf(0.0, _pounce - delta)
 		_kick_gap = maxf(0.0, _kick_gap - delta)
 		if not bold() and _kick_gap <= 0.0:
@@ -838,7 +861,8 @@ func _fall(c: Creature) -> void:
 		joined += 1
 		colony.spawn_adult_at(Vector3(at.x, 0, at.z))
 		InkEffects.play(get_tree(), &"pup_mature", at)
-	else:
+	elif not (scripted and bool(lead.get("no_litters"))):
+		# The First Night's first litters wait for the Drunkard (docs/adr/0013).
 		_births += float(spec[2])
 		while _births >= 1.0 and elapsed() >= 45.0:
 			_births -= 1.0

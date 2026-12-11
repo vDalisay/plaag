@@ -222,7 +222,7 @@ func tick(delta: float, strike: bool) -> void:
 
 
 func _begin_dive(by_surge: bool, st: int) -> void:
-	var heading: Vector3 = scene._colony.heading
+	var heading: Vector3 = scene._colony.surge_heading() if by_surge else scene._colony.heading
 	heading.y = 0.0
 	if heading.length_squared() < 0.01:
 		heading = Vector3.RIGHT

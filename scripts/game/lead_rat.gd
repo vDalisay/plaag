@@ -181,6 +181,11 @@ func _ready() -> void:
 	_mask = collision_mask
 	# Make the District's Vfx node now rather than on the first Bite.
 	(func() -> void: Vfx.get_vfx(get_tree())).call_deferred()
+	# The pointer Surge is sent to (docs/adr/0012), for a player at the controls.
+	if not bot_mode and DisplayServer.get_name() != "headless":
+		var reticle := preload("res://scripts/ui/surge_reticle.gd").new()
+		reticle.name = "SurgeReticle"
+		add_child(reticle)
 
 
 func _process(delta: float) -> void:
@@ -332,6 +337,7 @@ func _physics_process(delta: float) -> void:
 		return
 	big_gorge_left = maxf(0.0, big_gorge_left - delta)
 	surging = _bot_wants_surge() if bot_mode else (Input.is_action_pressed("surge") and not _pointer_on_tuner())
+	_aim_surge()
 	if bot_mode and surging:
 		var bc := _get_colony()
 		if bc != null and bc.raid_candidate() != null:
@@ -451,13 +457,14 @@ func _update_surge_ring(delta: float) -> void:
 	if not show:
 		_surge_ring_t = 0.0
 		return
+	var at := surge_center()
 	if _surge_ring_t == 0.0:
-		Vfx.play(get_tree(), &"surge", global_position, Vector3.ZERO, c.surge_range())
+		Vfx.play(get_tree(), &"surge", at, Vector3.ZERO, c.surge_range())
 	_surge_ring_t += delta
 	var open := minf(1.0, floorf(_surge_ring_t * 12.0 + 1.0) / 12.0 / 0.17)
 	var v := Vfx.get_vfx(get_tree())
 	if v != null:
-		v.areas.hold(v.Areas.Kind.SURGE, global_position, c.surge_range() * (0.6 + 0.4 * open))
+		v.areas.hold(v.Areas.Kind.SURGE, at, c.surge_range() * (0.6 + 0.4 * open))
 
 
 ## The ground ring: one thin near-black torus, flattened, under the rat.
@@ -477,6 +484,58 @@ func _flash_ring() -> void:
 	_ring.scale = Vector3(RING_FLASH_SCALE, 1.0, RING_FLASH_SCALE)
 	_ring_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_ring_tween.tween_property(_ring, "scale", Vector3.ONE, RING_FLASH_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Surge led by the pointer (docs/adr/0012): the ground spot the Adults go to
+## while Surge is held. INF puts the Surge round the Lead Rat: the bot, a pad's
+## stick at rest, or the pointer on the Lead Rat itself.
+var surge_point := Vector3.INF
+## A spot a check or a film points at instead of the mouse (INF: none).
+var aim_override := Vector3.INF
+## The mouse has moved since the game started: until then (checks, films, a pad)
+## there is no pointer and Surge stays round the Lead Rat.
+static var pointer_moved := false
+
+func _input(event: InputEvent) -> void:
+	if not pointer_moved and event is InputEventMouseMotion and DisplayServer.get_name() != "headless":
+		pointer_moved = true
+
+## The pointer within this of the Lead Rat (m) is the Surge round it.
+const SURGE_SELF := 2.5
+## A pad's right stick at full tilt points this far ahead of the Lead Rat (m).
+const SURGE_PAD_REACH := 12.0
+
+func _aim_surge() -> void:
+	surge_point = Vector3.INF
+	if bot_mode or not surging:
+		return
+	var at := pointed_spot()
+	var off := Vector2(at.x - global_position.x, at.z - global_position.z)
+	if is_finite(at.x) and off.length() > SURGE_SELF:
+		surge_point = Vector3(at.x, 0.0, at.z)
+
+
+## Where the player points on the ground now: under the mouse, or on a pad the
+## right stick's spot ahead of the Lead Rat (INF with the stick at rest).
+func pointed_spot() -> Vector3:
+	if is_finite(aim_override.x):
+		return aim_override
+	if UiKit.is_gamepad():
+		var v := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+		if v.length() < 0.2:
+			return Vector3.INF
+		return global_position + Vector3(v.x, 0.0, v.y) * SURGE_PAD_REACH * minf(1.0, v.length())
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or not pointer_moved:
+		return Vector3.INF
+	var pixel := get_viewport().get_mouse_position()
+	var hit: Variant = Plane(Vector3.UP, global_position.y).intersects_ray(cam.project_ray_origin(pixel), cam.project_ray_normal(pixel))
+	return hit if hit is Vector3 else Vector3.INF
+
+
+## The middle of the Surge: the pointed spot, else the Lead Rat.
+func surge_center() -> Vector3:
+	return surge_point if is_finite(surge_point.x) else global_position
 
 
 func _input_direction() -> Vector3:
@@ -800,7 +859,12 @@ func trigger_violent_bite(at: Vector3, pull_dir: Vector3, strength := 1.0) -> vo
 	violent_bite.emit(at, strength)
 
 
+## The First Night holds the first litters back until the Drunkard (docs/adr/0013).
+var no_litters := false
+
 func _breed(c: Colony) -> void:
+	if no_litters:
+		return
 	for _k in 1 + c.extra_pups_per_feed:
 		c.spawn_pup(global_position)
 

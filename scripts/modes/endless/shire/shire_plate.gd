@@ -137,6 +137,8 @@ static func words(id: String, run: Node) -> Array:
 		return ["The Nest", "%d Bones" % int(run.get("bones")), ["move_burrow"]]
 	if id == "starstone":
 		return ["The Starstone", "the Telling", ["pestilence"]]
+	if id == "night":
+		return ["The First Night", "the road to the gate", ["hanged_tree"]]
 	var best: Variant = (run.get("area_bests") as Dictionary).get(id)
 	var best_text := "—" if best == null else "%d:%02d" % [int(best) / 60, int(best) % 60]
 	var step := Areas.step_of(id)

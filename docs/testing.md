@@ -15,6 +15,9 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 ./tests/run_tests.ps1 -Check endless -Arguments @('--endless-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 340 -Arguments @('--endless-probe', '--bot', '--build=carrion', '--seed=43', '--limit=315')
 ./tests/run_tests.ps1 -Check shire -Arguments @('--shire-check', '--shire-reached=pits', '--shire-reveal')
+./tests/run_tests.ps1 -Check endless -Arguments @('--endless-check', '--surge-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 240 -Arguments @('--endless-check', '--first-night=0', '--first-night-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -Rendered -TimeoutSeconds 240 -Arguments @('--endless-check', '--first-night=7', '--first-night-check', '--first-night-film', '--seed=43')
 ./tests/run_tests.ps1 -Check shire -Rendered -Resolution 3440x1440 -Arguments @('--shire-film=start,land,plate,bite', '--shire-reached=pits')
 ./tests/run_tests.ps1 -List
 ```
@@ -26,6 +29,10 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 | `-Rendered` | The same check in a window at `-Resolution` (default 1920x1080) | Presentation checks; takes the machine alone |
 
 The opt-in `shire` route opens the Shire (scenes/modes/endless/shire.tscn) and needs `--shire-check` or `--shire-film=<names>` (scripts/modes/endless/shire/shire_check.gd says what each does). `--shire-reached=<id>` makes that Area the furthest reached for the launch, and `--shire-reveal` plays its reveal again. The check bites through the furthest Area's threshold with the real Surge, follows the run it starts, comes back through the results' way home and bites into the Nest.
+
+`--surge-check` holds Surge with the pointer away from the Lead Rat in a real Town Round: the Adults go to the pointer and Bite on the way, the Lead Rat walks on, and letting go brings them back (`SURGE_POINT checks=`).
+
+`--first-night=<lesson>` starts the First Night (docs/adr/0013) at that lesson, 0 the hen to 7 the gate, with what a player would have had there. With `--first-night-check` the real night plays from that lesson to its end: each lesson's goal is met by moving the Lead Rat and Surging at the pointer, each hand is taken from the fixed cards, the Gatewarden is fought until the gate opens, and the night pays its Bones once (scripts/modes/endless/first_night/check_night.gd; `FIRST_NIGHT_CHECK checks=`). `--first-night-check=death` kills the Lead Rat in that lesson instead, sees the Nest teach on its first visit and comes back to the same lesson. `--first-night-film`, rendered only, saves stills of the gate's yard, the fight's moves and the Nest's lesson in the run's `first_night/` folder. The Shire's check also bites the First Night's tree, skips the night from it and comes back to the tree.
 
 The opt-in `endless` route runs the actual Endless Round. Its headless probes use fixed 30 FPS and take both runner slots.
 

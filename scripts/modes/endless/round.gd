@@ -3,6 +3,7 @@ extends "res://scripts/town/chunk_round.gd"
 signal awakened(kind: String, title: String, text: String)
 
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+const FirstNight := preload("res://scripts/modes/endless/first_night/first_night.gd")
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourChunk := preload("res://scripts/town/harbour_chunk.gd")
 const PitsChunk := preload("res://scripts/town/pits_chunk.gd")
@@ -85,6 +86,11 @@ var signet := preload("res://scripts/modes/endless/church/signet.gd").new()
 ## lea's four streets from `hanged_top` (Vector2i.MAX where there is none).
 var hanged: Node3D = null
 var hanged_top := Vector2i.MAX
+## The First Night (docs/adr/0013): its conductor when this Round is the tutorial
+## (first_night/first_night.gd), else null. The town then sends nobody of its own.
+var first_night: Node = null
+## What the night was started with: {"lesson", "snapshot"} (Run.start_first_night).
+var _night := {}
 var rat_burst := preload("res://scripts/modes/endless/rat_burst.gd").new()
 var chain := preload("res://scripts/modes/endless/chain.gd").new()
 var picker := preload("res://scripts/modes/endless/picker.gd").new()
@@ -188,6 +194,15 @@ func picks_per_hand() -> int:
 
 func configure_town() -> void:
 	_carry = Run.take_carry()
+	# Dev and checks: --first-night=N starts the night at lesson N (first_night.gd).
+	if _carry.is_empty():
+		for arg: String in OS.get_cmdline_user_args():
+			if arg.begins_with("--first-night="):
+				_carry = {"first_night": {"lesson": int(arg.trim_prefix("--first-night=")), "snapshot": {}}}
+	if _carry.has("first_night"):
+		_night = _carry["first_night"]
+		_carry = (_night.get("snapshot", {}) as Dictionary).duplicate(true)
+		_carry["area_id"] = FirstNight.AREA
 	var carried_area: String = str(_carry.get("area_id", "")) if not _carry.is_empty() else ""
 	var flag_area: String = Areas.from_args(OS.get_cmdline_user_args())
 	if carried_area != "" and Areas.has_id(carried_area):
@@ -200,7 +215,7 @@ func configure_town() -> void:
 	# a fresh run there, with nothing of a run to restore.
 	if bool(_carry.get("fresh", false)):
 		_carry = {}
-	if _carry.is_empty():
+	if _carry.is_empty() and _night.is_empty():
 		Run.started_in = area_id
 	area_def = Areas.of(area_id)
 	area_step = Areas.step_of(area_id)
@@ -244,7 +259,11 @@ func configure_town() -> void:
 				recipes[perk.partner] = PerkDef.recipes_in(recipes, perk.partner) + [perk]
 	lean.roll(perks, town_seed)
 	var area_streets: Array[String] = Areas.streets_of(area_id)
-	if field_ground:
+	if not _night.is_empty():
+		first_night = FirstNight.new()
+		first_night.name = "FirstNight"
+		first_night.plan(self, _night)
+	if field_ground and first_night == null:
 		# The Hanged King's lea, every Countryside run: its four streets are its own,
 		# so no rite, Square or green takes them.
 		hanged_top = FieldChunk.hanged_of(town_seed)
@@ -252,6 +271,8 @@ func configure_town() -> void:
 			for c: Vector2i in [hanged_top, hanged_top + Vector2i.RIGHT, hanged_top + Vector2i.DOWN, hanged_top + Vector2i.ONE]:
 				reservations[c] = FieldChunk.HANGED
 	streaming_build(town_seed, lean.streets(area_streets))
+	if first_night != null:
+		first_night.lay_bounds()
 
 
 func allows_exterminators() -> bool:
@@ -314,6 +335,7 @@ func _ready() -> void:
 	crowd.curse = 1.0 + Nest.boost("curse") if director.old_clocks else 1.0
 	var t_prey := Time.get_ticks_msec()
 	add_child(prey)
+	prey.scripted = first_night != null
 	prey.setup(self)
 	var prey_ms := Time.get_ticks_msec() - t_prey
 	LoadingScreen.pump()
@@ -362,7 +384,12 @@ func _ready() -> void:
 	picker.banished.connect(_banish)
 	picker.locked.connect(_lock)
 	_spawner.exterminator_arrived.connect(_hunt)
-	if not _carry.is_empty():
+	if first_night != null:
+		if _carry.size() > 1:
+			_restore_run(_carry)
+		_carry = {}
+		add_child(first_night)
+	elif not _carry.is_empty():
 		_restore_run(_carry)
 		_carry = {}
 	var total_ms := Time.get_ticks_msec() - t_total
@@ -447,11 +474,15 @@ func _warm_furnishings() -> void:
 
 func _schedule(cell: Vector2i) -> void:
 	super(cell)
+	if first_night != null:
+		pending = pending.filter(first_night.on_road)
 	if DisplayServer.get_name() != "headless":
 		squares.pave_ahead(self)
 
 
 func themes_at(at: Vector2i) -> Array:
+	if first_night != null:
+		return first_night.themes_at(at)
 	return [reservations[at]] if reservations.has(at) else themes
 
 
@@ -832,9 +863,9 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
-	if _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
+	if first_night == null and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
-	if director.elapsed >= escort_at and not get_tree().has_group("archangel"):
+	if director.elapsed >= escort_at and first_night == null and not get_tree().has_group("archangel"):
 		escort_at = INF
 		if hunters_out() < 2:
 			sending_escort = true
@@ -855,6 +886,8 @@ func _process(delta: float) -> void:
 	meter.level = level
 	meter.fill = blight / threshold()
 	if picker.visible or awakening.playing() or announce.playing() or rites.paying() or church.holds_page():
+		return
+	if first_night != null:
 		return
 	if director.elapsed < choice_after:
 		return
@@ -881,6 +914,10 @@ func add_blight(base_amount: float) -> void:
 	if base_amount <= 0.0:
 		return
 	blight += base_amount * blight_gain() * finds.blight_mult()
+	if first_night != null:
+		# The night's meter fills, but its levels come on the lessons' beats (first_night.gd).
+		blight = minf(blight, threshold() * 0.95)
+		return
 	while blight >= threshold():
 		blight -= threshold()
 		level_up()
@@ -909,7 +946,8 @@ func _ripen() -> void:
 		_rat.max_health += 1
 		_rat.health += 1
 	effects.apply({})
-	_rat.grow(level / float(RIPE))
+	if first_night == null:
+		_rat.grow(level / float(RIPE))
 
 ## What one Bite adds before any Perk.
 func bite_chunk() -> float:
@@ -1720,10 +1758,14 @@ func _add_reinforcement(chunk: Chunk) -> void:
 		reinforcement_us = Time.get_ticks_usec() - started
 
 func _add_wanderer() -> void:
+	if first_night != null:
+		return   # the First Night's people are its own (docs/adr/0013)
 	if not fallen.has(active.coordinate) and not effects.arms.titan.was_felled(active, active._houses[0].house):
 		super()
 
 func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_value: int, region := Rect2()) -> void:
+	if first_night != null:
+		return
 	if active and (fallen.has(active.coordinate) or effects.arms.titan.was_felled(active, house)):
 		return
 	super(scene, container, house, seed_value, region)

@@ -410,6 +410,11 @@ func _watch_lead_rat(n: Node) -> void:
 
 
 func _on_lead_rat_died() -> void:
+	# The First Night is not a Run (docs/adr/0013): its conductor sends the Lead Rat
+	# down to the Nest and back to its lesson instead.
+	var scene := get_tree().current_scene
+	if scene != null and scene.get("first_night") != null:
+		return
 	end_round("lead_rat_died")
 
 

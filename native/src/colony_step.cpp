@@ -178,6 +178,10 @@ void step_colony(SimCore &c, float delta) {
 	const float feed_lead_r2 = p.feed_lead_radius * p.feed_lead_radius;
 	const float t_now = c.time;
 
+	// Adults sent to the pointed spot with nobody to swarm pool round it in rings.
+	const bool to_point = surging && c.surge_at;
+	int point_slot = 0;
+
 	const int n = r.count;
 	for (int i = 0; i < n; i++) {
 		uint8_t st = r.state[i];
@@ -305,7 +309,7 @@ void step_colony(SimCore &c, float delta) {
 				}
 			}
 			const bool use_swarm = surging && r.is_pup[i] == 0 && k_t >= 0 && k_t < tn && c.tg_x[k_t] != INF;
-			if (use_swarm && st == FEED) {
+			if ((use_swarm || (to_point && r.is_pup[i] == 0)) && st == FEED) {
 				r.state[i] = FOLLOW;
 				st = FOLLOW;
 				r.corpse[i] = 0;
@@ -386,6 +390,12 @@ void step_colony(SimCore &c, float delta) {
 				if (use_swarm) {
 					gx = c.tg_x[k_t] + r.swarm_x[i];
 					gz = c.tg_z[k_t] + r.swarm_z[i];
+					hunting = true;
+				} else if (to_point && r.is_pup[i] == 0) {
+					float ox, oz;
+					ring_offset(p, point_slot++, ox, oz);
+					gx = c.surge_px + ox;
+					gz = c.surge_pz + oz;
 					hunting = true;
 				} else if (r.dart_t[i] > 0.0f && dart_reach > 0.0f) {
 					gx = r.goal_x[i];

@@ -107,6 +107,17 @@ const TOLL_CROWN := 100
 const TOLL_ROPE := 1000
 var telling := []
 var config: ModeConfig = preload("res://data/endless/config.tres")
+## The First Night (docs/adr/0013; scripts/modes/endless/first_night/): finished or
+## skipped once. Saved as [run] first_night_done.
+var first_night_done := false
+## The lessons whose Bones the wallet has had, so a lesson pays once ([run] night_paid).
+var night_paid: Array[int] = []
+## The Nest's own lesson has been shown ([run] nest_taught).
+var nest_taught := false
+## Where a Lead Rat that died in the First Night comes back after the Nest:
+## {"lesson": int, "snapshot": Dictionary}; empty when there is nowhere. Not saved:
+## quitting from the Nest leaves the night.
+var night_return := {}
 
 var pestilence := 0             # wallet
 var bones := 0                  # wallet: the Nest spends it
@@ -375,6 +386,36 @@ func start_round() -> void:
 	go(config.round_scene)
 
 
+## The First Night (docs/adr/0013) from lesson `lesson`, with the Lead Rat, Colony and
+## Perks of `snapshot` (Round.snapshot_run(); empty: as the night begins).
+func start_first_night(lesson := 0, snapshot := {}) -> void:
+	night_return = {}
+	carry = {"first_night": {"lesson": lesson, "snapshot": snapshot.duplicate(true)}}
+	go(config.round_scene, true)
+
+
+## The night is over, by the gate or skipped: it is marked done and the Nest's lesson
+## (when it has not been shown) comes before the Shire.
+func end_first_night() -> void:
+	first_night_done = true
+	night_return = {}
+	shire_at = "night"
+	save_run()
+	if not nest_taught:
+		open_nest()
+	else:
+		open_shire(true)
+
+
+## "Skip the night" (the pause menu in the First Night): marked done, to the Shire.
+func skip_first_night() -> void:
+	first_night_done = true
+	night_return = {}
+	shire_at = "night"
+	save_run()
+	open_shire(true)
+
+
 ## The Nest, between runs.
 func open_nest() -> void:
 	clear_carry()
@@ -420,6 +461,9 @@ func save_run() -> void:
 	cfg.set_value("run", "shire_ravaged", shire_ravaged)
 	cfg.set_value("run", "shire_at", shire_at)
 	cfg.set_value("run", "area_bests", area_bests)
+	cfg.set_value("run", "first_night_done", first_night_done)
+	cfg.set_value("run", "night_paid", night_paid)
+	cfg.set_value("run", "nest_taught", nest_taught)
 	cfg.set_value("mode", "progress", mode_progress)
 	var err := cfg.save(save_path)
 	if err != OK:
@@ -473,6 +517,13 @@ func load_run() -> void:
 		for id: Variant in kept_bests:
 			if Areas.has_id(str(id)):
 				area_bests[str(id)] = maxi(0, int(kept_bests[id]))
+	first_night_done = bool(cfg.get_value("run", "first_night_done", false))
+	var paid: Variant = cfg.get_value("run", "night_paid", [])
+	if paid is Array:
+		for k: Variant in paid:
+			if not int(k) in night_paid:
+				night_paid.append(int(k))
+	nest_taught = bool(cfg.get_value("run", "nest_taught", false))
 	_derive_telling()
 
 
@@ -497,3 +548,7 @@ func _set_defaults() -> void:
 	shire_at = ""
 	area_bests = {}
 	started_in = ""
+	first_night_done = false
+	night_paid = []
+	nest_taught = false
+	night_return = {}

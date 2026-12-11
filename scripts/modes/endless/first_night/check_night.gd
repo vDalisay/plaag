@@ -1,0 +1,317 @@
+extends RefCounted
+## The First Night's checks (docs/adr/0013), headless:
+##   ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 400 -Arguments @('--endless-check', '--first-night=0', '--first-night-check')
+## plays the night through from the tree to the gate with a scripted hand on the
+## Lead Rat (it is set beside what it must reach, and the picks are made), and checks
+## each lesson's line, hand, growth and pay. With --first-night-check=death it starts
+## at the Drunkard, lets the Lead Rat die and checks the way down to the Nest.
+## With --first-night-film (rendered, from --first-night=7) it also keeps stills of
+## the gate's yard and fight in PLAAG_TEST_ROOT/first_night/.
+
+const FirstNight := preload("res://scripts/modes/endless/first_night/first_night.gd")
+const Prey := preload("res://scripts/modes/endless/prey.gd")
+
+static func exercise(flow: Node, scene: Node) -> void:
+	var night: Node = scene.first_night
+	flow.check(night != null, "Night: the Round is the First Night")
+	if night == null:
+		return
+	flow.check(str(scene.area_id) == FirstNight.AREA, "Night: built of the Countryside (%s)" % scene.area_id)
+	flow.check(not bool(scene.vigil.on) and scene._spawner.process_mode == Node.PROCESS_MODE_DISABLED and bool(scene.rites.paused),
+		"Night: Vigilance, the Spawner and the rites are quiet")
+	var off_road := 0
+	for at: Vector2i in scene.chunks:
+		if not night.on_road(at):
+			off_road += 1
+	flow.check(off_road == 0 and scene.chunks.size() > 0, "Night: only the road's streets are built (%d built, %d off it)" % [scene.chunks.size(), off_road])
+	if "--first-night-check=death" in OS.get_cmdline_user_args():
+		await _death(flow, scene, night)
+		return
+	await _walk_through(flow, scene, night)
+
+
+## Until `done` holds or `most` seconds pass; true when it held.
+static func _until(flow: Node, done: Callable, most: float) -> bool:
+	var left := most
+	while not done.call():
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		left -= 1.0 / 30.0
+		if left <= 0.0:
+			return false
+	return true
+
+
+static func _put(scene: Node, at: Vector3) -> void:
+	var lead: Node3D = scene._rat
+	lead.global_position = Vector3(at.x, 0.0, at.z)
+	lead.velocity = Vector3.ZERO
+
+
+## Sets the Lead Rat on whatever of `kinds` is nearest, until `done` holds.
+static func _hunt(flow: Node, scene: Node, kinds: Array, done: Callable, most: float) -> bool:
+	var left := most
+	while not done.call():
+		var best: Node3D = null
+		for c: Node3D in scene.prey.creatures:
+			if c.kind in kinds and c.state != Prey.AWAY and (best == null or c.position.distance_to(scene._rat.position) < best.position.distance_to(scene._rat.position)):
+				best = c
+		if best != null:
+			_put(scene, best.position + Vector3(0.3, 0.0, 0.0))
+		await flow.wait_seconds(0.25)
+		left -= 0.25
+		if left <= 0.0:
+			return false
+	return true
+
+
+static func _hand(flow: Node, scene: Node, ids: Array, label: String) -> void:
+	var up: bool = await _until(flow, func() -> bool: return scene.picker.visible, 30.0)
+	flow.check(up, "%s: the hand is dealt" % label)
+	if not up:
+		return
+	var dealt: Array = []
+	for card: Variant in scene.picker.offers:
+		dealt.append(str(card.id))
+	flow.check(dealt == ids, "%s: the fixed cards %s (dealt %s)" % [label, str(ids), str(dealt)])
+	await flow.wait_seconds(0.6)
+	scene.picker.select(ids[0])
+	await _until(flow, func() -> bool: return not scene.picker.visible, 6.0)
+	flow.check(int(scene.stacks.get(ids[0], 0)) >= 1 or str(scene.rites.movement.held) == ids[0], "%s: %s taken" % [label, ids[0]])
+
+
+static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
+	var lead: Node3D = scene._rat
+	lead.god_mode = true
+	var wallet_before: int = Run.bones
+	if night.lesson == FirstNight.GATE:
+		# Started at the gate (--first-night=7): the fight alone, for tuning him.
+		await _gate(flow, scene, night)
+		return
+	# 1. Under the tree.
+	flow.check(night.lesson == FirstNight.TREE and absf(lead.drawn_size - 0.35) < 0.01, "Tree: the Lead Rat starts tiny under the tree")
+	await flow.wait_seconds(1.0)
+	flow.check(night.line.said() == "Walk", "Tree: the line says Walk (%s)" % night.line.said())
+	_put(scene, lead.global_position + Vector3(7.0, 0.0, 0.0))
+	await _until(flow, func() -> bool: return night.line.said().begins_with("Run into"), 5.0)
+	var eaten: int = scene.prey.eaten
+	flow.check(await _hunt(flow, scene, ["pigeon", "chick"], func() -> bool: return night.lesson > FirstNight.TREE, 60.0),
+		"Tree: three small ones pounced on (%d)" % (int(scene.prey.eaten) - eaten))
+	# 2. The hen, her Feed, the first hand, the first jump, the cat.
+	await _hunt(flow, scene, ["hen"], func() -> bool: return int(scene.prey.kinds_eaten.get("hen", 0)) > 0, 40.0)
+	flow.check(int(scene.prey.kinds_eaten.get("hen", 0)) > 0, "Hen: killed")
+	await _until(flow, func() -> bool: return night.line.said().begins_with("Stand still"), 5.0)
+	var meal: Node3D = night._meal_near(lead.global_position, "hen", 10.0)
+	if meal != null:
+		_put(scene, meal.global_position)
+	await _hand(flow, scene, FirstNight.HANDS[FirstNight.HEN], "Hen")
+	await _until(flow, func() -> bool: return absf(lead.drawn_size - 0.55) < 0.01, 5.0)
+	flow.check(absf(lead.drawn_size - 0.55) < 0.01, "Hen: the first growth jump (%.2f)" % lead.drawn_size)
+	flow.check(await _hunt(flow, scene, ["cat"], func() -> bool: return night.lesson > FirstNight.HEN, 60.0), "Hen: the cat killed")
+	# 3. Scraps.
+	var bones: int = scene.director.bones
+	await flow.wait_seconds(0.5)
+	for s: Node in scene.get_children():
+		if s is Scrap:
+			_put(scene, (s as Node3D).global_position)
+			await flow.wait_seconds(0.5)
+	flow.check(await _until(flow, func() -> bool: return night.lesson > FirstNight.SCRAPS, 20.0), "Scraps: all taken (Bones %d -> %d)" % [bones, int(scene.director.bones)])
+	# 4. The Drunkard.
+	await _until(flow, func() -> bool: return night.drunkard != null, 5.0)
+	var drunk: Node3D = night.drunkard
+	flow.check(drunk != null and not drunk.dead and bool(lead.no_litters), "Drunkard: asleep in the road, no litters yet")
+	# A Lead Rat recoils after each swipe: it is put back beside him, as a hand would hold it there.
+	for k in 40:
+		if drunk.dead:
+			break
+		_put(scene, drunk.global_position + Vector3(0.6, 0.0, 0.0))
+		await flow.wait_seconds(0.5)
+	flow.check(drunk.dead, "Drunkard: dies to the Lead Rat's swipes (%d)" % drunk._bites)
+	_put(scene, drunk.corpse.global_position if drunk.corpse else drunk.global_position)
+	flow.check(await _until(flow, func() -> bool: return drunk.meals_left() <= 0, 40.0), "Drunkard: gorged on")
+	flow.check(int(scene._colony.pup_count) + int(scene._colony.adult_count) >= 7, "Drunkard: a litter born (%d pups, %d adults)" % [int(scene._colony.pup_count), int(scene._colony.adult_count)])
+	flow.check(await _until(flow, func() -> bool: return int(scene._colony.pup_count) == 0 and int(scene._colony.adult_count) >= 7, 15.0), "Drunkard: the Pups Mature (%d adults)" % int(scene._colony.adult_count))
+	await _until(flow, func() -> bool: return night.line.said().begins_with("Walk"), 8.0)
+	for k in 8:
+		_put(scene, lead.global_position + Vector3(2.5, 0.0, 0.0))
+		await flow.wait_seconds(0.3)
+	flow.check(await _until(flow, func() -> bool: return night.lesson > FirstNight.DRUNKARD, 10.0), "Drunkard: Follow walked")
+	flow.check(absf(lead.drawn_size - 0.74) < 0.01, "Drunkard: the second growth jump (%.2f)" % lead.drawn_size)
+	# 5. Surge on the pig and the dog.
+	await _until(flow, func() -> bool: return night.line.said().begins_with("Hold"), 6.0)
+	flow.check(await _surge_at(flow, scene, "pig", func() -> bool: return int(scene.prey.kinds_eaten.get("pig", 0)) > 0, 60.0), "Surge: the pig killed by the Adults sent")
+	Input.action_release("surge")
+	lead.aim_override = Vector3.INF
+	flow.check(await _surge_at(flow, scene, "dog", func() -> bool: return night.line.said() == "" or scene.picker.visible, 70.0), "Surge: the stray dog killed")
+	Input.action_release("surge")
+	lead.aim_override = Vector3.INF
+	await _hand(flow, scene, FirstNight.HANDS[FirstNight.SURGE], "Surge")
+	# 6. The Movement hand and the charging dog.
+	await _hand(flow, scene, FirstNight.MOVES, "Move")
+	flow.check(await _until(flow, func() -> bool: return night.lesson > FirstNight.MOVE, 180.0), "Move: the dog's leaps dodged (%d)" % night.dodged)
+	# 7. The farmstead and Rage.
+	var fired: int = scene.rage.fired
+	_put(scene, Vector3(200.0, 0.0, FirstNight.ROAD_Z))
+	flow.check(await _until(flow, func() -> bool: return night.line.said().begins_with("Rage"), 30.0), "Farm: Rage comes up")
+	Input.action_press("rage")
+	await flow.wait_seconds(0.3)
+	Input.action_release("rage")
+	flow.check(int(scene.rage.fired) > fired, "Farm: Rage fired")
+	await _farm(flow, scene, night)
+	await _hand(flow, scene, FirstNight.HANDS[FirstNight.FARM], "Farm")
+	flow.check(await _until(flow, func() -> bool: return night.lesson == FirstNight.GATE and absf(lead.drawn_size - 1.0) < 0.01, 6.0), "Farm: full size")
+	# 8. The Gatewarden.
+	await _gate(flow, scene, night)
+	flow.check(Run.bones - wallet_before >= FirstNight.PURSE + FirstNight.WARDEN_PURSE, "Pay: the night's Bones went to the wallet (%d)" % (Run.bones - wallet_before))
+	flow.check(Run.night_paid.size() == FirstNight.LESSONS, "Pay: every lesson paid once (%s)" % str(Run.night_paid))
+
+
+static func _gate(flow: Node, scene: Node, night: Node) -> void:
+	await _shot(scene, "road")
+	if _filming():
+		_put(scene, Vector3(night.yard.gate_x() - 5.0, 0.0, night.yard.wall_z() + 4.0))
+		await flow.wait_seconds(7.0)
+		await _shot(scene, "wall")
+	_put(scene, Vector3(night.yard.yard_x() + 10.0, 0.0, FirstNight.ROAD_Z))
+	flow.check(await _until(flow, func() -> bool: return is_instance_valid(night.warden), 10.0), "Gate: the Gatewarden comes")
+	flow.check(night.yard.raining, "Gate: it rains in the yard")
+	await flow.wait_seconds(1.2)
+	await _shot(scene, "entrance")
+	var warden: Node3D = night.warden
+	if warden != null:
+		await _fight(flow, scene, warden)
+	flow.check(await _until(flow, func() -> bool: return bool(night.yard.gate_open), 10.0), "Gate: the gate opens")
+	flow.check(not night.yard.raining, "Gate: the rain stops")
+	if _filming():
+		_put(scene, Vector3(night.yard.gate_x() + 1.0, 0.0, night.yard.wall_z() + 4.0))
+		await flow.wait_seconds(7.0)
+		await _shot(scene, "open")
+	_put(scene, Vector3(night.yard.gate_x(), 0.0, night.yard.wall_z() - 3.0))
+	flow.check(await _until(flow, func() -> bool: return Run.first_night_done, 6.0), "Gate: through the gate, the night is done")
+	await _shot(scene, "through")
+
+
+static func _surge_at(flow: Node, scene: Node, kind: String, done: Callable, most: float) -> bool:
+	var lead: Node3D = scene._rat
+	var left := most
+	while not done.call():
+		var best: Node3D = null
+		for c: Node3D in scene.prey.creatures:
+			if c.kind == kind and c.state != Prey.AWAY:
+				best = c
+		if best != null:
+			_put(scene, best.position - Vector3(7.0, 0.0, 0.0))
+			lead.aim_override = best.position
+			Input.action_press("surge")
+		await flow.wait_seconds(0.5)
+		left -= 0.5
+		if left <= 0.0:
+			return false
+	return true
+
+
+## The farm's folk: the Lead Rat goes from one to the next until the lesson is done.
+static func _farm(flow: Node, scene: Node, night: Node) -> void:
+	var left := 90.0
+	while not scene.picker.visible and night.lesson == FirstNight.FARM and left > 0.0:
+		var best: Node3D = null
+		for p: Variant in scene.crowd.people:
+			var person := p as Node3D
+			if person != null and (best == null or person.position.distance_to(scene._rat.position) < best.position.distance_to(scene._rat.position)):
+				best = person
+		if best != null:
+			_put(scene, best.position + Vector3(0.6, 0.0, 0.0))
+			scene._rat.aim_override = best.position
+			Input.action_press("surge")
+		await flow.wait_seconds(0.5)
+		left -= 0.5
+	Input.action_release("surge")
+	scene._rat.aim_override = Vector3.INF
+	flow.check(scene.picker.visible or night.lesson > FirstNight.FARM, "Farm: the farm taken")
+
+
+## The Gatewarden fought by the book: each spent opening is Surged.
+static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
+	var lead: Node3D = scene._rat
+	var saw := {}
+	var saw_shot := {}
+	var left := 180.0
+	var told := 0.0
+	while is_instance_valid(warden) and not bool(warden.is_beaten) and left > 0.0:
+		saw[str(warden.action)] = true
+		if left <= told:
+			told = left - 5.0
+			print("CHECK gate %.0f s: %s weak=%s meter=%.1f adults=%d" % [180.0 - left, warden.action, warden.weak, float(warden.infection.value), int(scene._colony.adult_count)])
+		elif told == 0.0:
+			told = left - 5.0
+		if _filming() and str(warden.action) not in saw_shot and str(warden.action) in ["chop", "sweep", "spent", "lantern", "thrust", "roar", "delayed", "smashed"]:
+			saw_shot[str(warden.action)] = true
+			await flow.wait_seconds(0.35)
+			await _shot(scene, "fight_" + str(warden.action))
+		if bool(warden.weak):
+			_put(scene, warden.global_position + Vector3(0.9, 0.0, 0.6))
+			lead.aim_override = warden.global_position
+			Input.action_press("surge")
+		else:
+			Input.action_release("surge")
+			lead.aim_override = Vector3.INF
+			_put(scene, warden.global_position + Vector3(7.0, 0.0, 3.0))
+		await flow.wait_seconds(0.25)
+		left -= 0.25
+	Input.action_release("surge")
+	lead.aim_override = Vector3.INF
+	flow.check(is_instance_valid(warden) and bool(warden.is_beaten), "Gate: the Gatewarden beaten on his openings (%.0f s)" % (180.0 - left))
+	for move: String in ["chop", "sweep", "spent"]:
+		flow.check(saw.has(move), "Gate: he %s" % move)
+	flow.check(saw.has("lantern") or saw.has("delayed") or saw.has("thrust"), "Gate: his second phase (%s)" % str(saw.keys()))
+
+
+static func _filming() -> bool:
+	return "--first-night-film" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
+
+
+static func _shot(scene: Node, name: String) -> void:
+	if not _filming():
+		return
+	await RenderingServer.frame_post_draw
+	var folder := OS.get_environment("PLAAG_TEST_ROOT").path_join("first_night")
+	DirAccess.make_dir_recursive_absolute(folder)
+	scene.get_viewport().get_texture().get_image().save_png(folder.path_join(name + ".png"))
+
+
+## A Lead Rat dead in the night goes down to the Nest and comes back to its lesson.
+static func _death(flow: Node, scene: Node, night: Node) -> void:
+	var lesson: int = night.lesson
+	await flow.wait_seconds(1.0)
+	var menu: Variant = scene.get_node("HUD").get("_pause")
+	flow.check(menu is Node and str((menu as Node).call("_entry", 2)) == "Skip the night", "Night: the pause menu offers Skip the night")
+	scene._rat.god_mode = false
+	scene._rat.health = 0.5
+	scene._rat.hit(5.0, scene._rat.global_position + Vector3.RIGHT, "check")
+	flow.check(bool(scene._rat.is_dead), "Death: the Lead Rat dies")
+	flow.check(await _until(flow, func() -> bool: return not Run.night_return.is_empty(), 3.0) and int(Run.night_return.get("lesson", -1)) == lesson,
+		"Death: it will come back to lesson %d" % lesson)
+	flow.check(not scene.director.has_ended(), "Death: no Results in the night")
+	await flow.wait_seconds(4.0)
+	var now := flow.get_tree().current_scene
+	flow.check(now != null and str(now.scene_file_path).contains("nest"), "Death: down to the Nest (%s)" % (str(now.scene_file_path) if now else "none"))
+	if now != null:
+		var lesson_line: Node = now.get_node_or_null("Lesson")
+		flow.check(lesson_line != null, "Death: the Nest teaches on its first visit")
+		await flow.wait_seconds(1.5)
+		await _shot(now, "nest_lesson_0")
+		await flow.wait_seconds(3.0)
+		await _shot(now, "nest_lesson_1")
+		# Leaving the Nest: back up to the lesson the Lead Rat died in.
+		now.call("_play")
+		var back: Node = null
+		var left := 90.0
+		while left > 0.0:
+			await flow.wait_seconds(0.5)
+			left -= 0.5
+			back = flow.get_tree().current_scene
+			if back != null and back.get("first_night") != null and is_instance_valid(back.get("first_night")):
+				break
+		var again: Node = back.get("first_night") if back != null else null
+		flow.check(again != null and int(again.get("lesson")) == lesson, "Death: out of the Nest, back to lesson %d (%s)" % [lesson, str(again.get("lesson")) if again != null else "none"])
+		flow.check(Run.nest_taught, "Death: the Nest's lesson is kept as taught")
+		await flow.wait_seconds(2.0)

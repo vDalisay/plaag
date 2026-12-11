@@ -35,6 +35,12 @@ const KINDS_OF := ["stubble", "ploughed", "sheepfold", "farmstead", "orchard", "
 const GREEN := "green"
 const HANGED := "hanged"
 const RITE := "field_rite"
+## The First Night's gate's yard (first_night.gd): its streets, the Town's wall along
+## frame z YARD_WALL_Z behind the road, and the gap its gate keeps (metres).
+const YARD := "gate_yard"
+const YARD_GATE := "gate_yard_gate"
+const YARD_WALL_Z := -4.0
+const YARD_GAP := 5.2
 ## One green to so many blocks of four streets, along x and z.
 const GREEN_EVERY := Vector2i(3, 2)
 ## The Hanged King's lea lies this far from the start (its middle, metres).
@@ -400,7 +406,7 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			"corn": [], "tussocks": [], "stooks": [], "ricks": [], "carts": [], "ploughs": [], "scarecrows": [], "sheep": [],
 			"pens": [], "mounds": [], "sacks": [], "graves": [], "calvary": [], "milestone": Vector2.INF, "fingerpost": Vector2.INF,
 			"gibbet": Vector2.INF, "millstone": Vector2.INF, "ponds": [], "races": [], "fords": [], "bridges": [], "wheel": [],
-			"water": [], "tracks": [], "yards": [], "ruts": [], "trees": [], "kit": [], "green": false}
+			"water": [], "tracks": [], "yards": [], "ruts": [], "trees": [], "kit": [], "green": false, "blocks": []}
 	var whole := Rect2(-13.6, -12.3, 26.0, 21.5)
 	match street:
 		"stubble":
@@ -599,6 +605,19 @@ static func design(street: String, cam: float, variant: int) -> Dictionary:
 			d.fields = [["pasture", whole]]
 			d.tracks = [[Vector2(0.0, 11.0), Vector2(12.6 * u, -12.6), 1.3]]
 			d.tussocks = [[Rect2(-13.6, 0.0, 26.0, 8.0), 6], [Rect2(-13.6, -12.0, 8.0, 10.0), 3]]
+		YARD, YARD_GATE:
+			# The First Night's gate's yard (docs/adr/0013; first_night/gate_yard.gd draws
+			# the Town's wall and gate over it): trodden earth from the wall to the far
+			# edge, no hedge and no house, wide open for the Gatewarden. Behind the road
+			# the wall is solid; its gate's gap is in the street that keeps the gate.
+			d.yards = [Rect2(-14.6, -14.6, 29.2, 29.2)]
+			if cam > 0.0:
+				if street == YARD:
+					d.blocks = [[Vector2(0.0, YARD_WALL_Z), Vector2(28.0, 1.8), 0.0, 6.0]]
+				else:
+					var piece := 14.0 - YARD_GAP * 0.5
+					d.blocks = [[Vector2(-14.0 + piece * 0.5, YARD_WALL_Z), Vector2(piece, 1.8), 0.0, 6.0],
+							[Vector2(14.0 - piece * 0.5, YARD_WALL_Z), Vector2(piece, 1.8), 0.0, 6.0]]
 		_:
 			# A rite's yard: a quiet paddock, its middle left open for what will stand there.
 			d.houses = [["cottage", 8.6, -9.8, 0.0]]
@@ -672,6 +691,9 @@ static func _cut_of(street: String, cam: float, variant: int) -> Dictionary:
 				Kit.hurdles(land, a.y if along_z else a.x, b.y if along_z else b.x, a.x if along_z else a.y, along_z, cam, rng)
 				solid.append([mid, Vector2(length, 0.4), yaw, 1.1])
 		lines.append([a, b, r[0]])
+	# Solid ground that the street's own art does not draw (the gate's yard's wall).
+	for b: Array in d.blocks:
+		solid.append(b)
 	# The hollow lane's hedges, high on their banks.
 	for h: Array in d.inner:
 		var a: Vector2 = h[0]

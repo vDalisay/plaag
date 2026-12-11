@@ -708,6 +708,19 @@ func send(kind: String, size: int) -> bool:
 	return true
 
 
+## A Band of `size` set down at `at` by the First Night (docs/adr/0013): it comes out
+## there as a Band sent from out of the picture would, and keeps to it.
+func place_band(kind: String, at: Vector3, size: int, heading := Vector3.RIGHT) -> Band:
+	var band := new_band(kind)
+	band.waiting = size
+	band.anchor = at
+	band.home = at
+	band.heading = heading
+	bands.append(band)
+	heads += size
+	return band
+
+
 func _route(from: Vector2i, to: Vector2i) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var at := from
@@ -1070,7 +1083,9 @@ func _physics_process(delta: float) -> void:
 		_tick += 1
 		_clock += delta
 		_look(delta)
-		_direct(delta)
+		# The First Night (docs/adr/0013) sends its few people itself (place_band()).
+		if scene.first_night == null:
+			_direct(delta)
 		_fill(delta)
 		# Prepare one detached pair between recruitment waves. Registration and order belong to entry.
 		if _idle.is_empty() and _reserve.size() < 16:
@@ -1081,9 +1096,10 @@ func _physics_process(delta: float) -> void:
 		_strike_gap = maxf(0.0, _strike_gap - delta)
 		_touch_gap = maxf(0.0, _touch_gap - delta)
 		_step_strikes(delta)
-		volleys.step(delta)
-		siege.step(delta)
-		pressure.step(delta)
+		if scene.first_night == null:
+			volleys.step(delta)
+			siege.step(delta)
+			pressure.step(delta)
 		if harbour != null:
 			harbour.step(delta)
 		if pits != null:

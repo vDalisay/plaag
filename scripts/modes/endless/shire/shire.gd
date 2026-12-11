@@ -763,6 +763,9 @@ func _install_blockers() -> void:
 
 
 # ---------------------------------------------------------------- each frame
+## The pointer within this of a threshold's marker (m) points at it.
+const POINT_ON := 6.0
+
 func _process(delta: float) -> void:
 	if _crown_layer != null:
 		_crown_layer.queue_redraw()
@@ -785,6 +788,13 @@ func _process(delta: float) -> void:
 		plate.progress(gnawed if gnawing != "" and gnawing == over else 0.0)
 	var at := over
 	var surging := bool(_rat.get("surging"))
+	# Surge goes where the pointer is (docs/adr/0012): a threshold is gnawed when
+	# the pointer is on it, or on the Lead Rat standing at it.
+	var aimed: Vector3 = _rat.get("surge_point")
+	if at != "" and is_finite(aimed.x):
+		var door: Vector3 = (places[at]["marker"] as Node3D).global_position
+		if Vector2(aimed.x - door.x, aimed.z - door.z).length() > POINT_ON:
+			surging = false
 	if at != "" and surging and broke == "":
 		if at != gnawing:
 			gnawed = 0.0
@@ -993,6 +1003,10 @@ func _go_through(id: String) -> void:
 			Run.save_run()
 			get_tree().root.set_meta(&"story_after", "shire")
 			Run.go(STORY_SCENE, true)
+		"night":
+			Run.shire_at = "night"
+			Run.save_run()
+			Run.start_first_night()
 		_:
 			Run.start_in(id)
 

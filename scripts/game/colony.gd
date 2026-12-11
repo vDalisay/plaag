@@ -1169,6 +1169,8 @@ func _update_surge(delta: float) -> void:
 		if not surging:
 			surge_targets.clear()
 			sim.clear_surge_targets()
+	var point: Vector3 = lead.get("surge_point") if surging and lead.get("surge_point") is Vector3 else Vector3.INF
+	sim.set_surge_point(point)
 	if not surging:
 		return
 	surge_time += delta
@@ -1182,7 +1184,7 @@ func _update_surge(delta: float) -> void:
 ## Drops targets that died or fell out of reach, then fills free slots with
 ## the nearest townsfolk in reach (an Exterminator from SWARM_ENTER).
 func _refresh_surge_targets() -> void:
-	var p := lead_position()
+	var p := surge_center()
 	for k in surge_targets.size():
 		var t := surge_targets[k]
 		if t == null:
@@ -1210,6 +1212,23 @@ func _refresh_surge_targets() -> void:
 	for t in surge_targets:
 		slots.append(0 if t == null else t.get_instance_id())
 	sim.refresh_surge_targets(slots)
+
+
+## The middle of the Surge (docs/adr/0012): the spot the player points at, else
+## the Lead Rat. Targets are found round it.
+func surge_center() -> Vector3:
+	var point: Variant = lead.get("surge_point")
+	if surging and point is Vector3 and is_finite(point.x):
+		return _flat(point)
+	return lead_position()
+
+
+## Which way whatever acts on Surge aims: toward the pointed spot while it is
+## held, else the way the Colony is heading.
+func surge_heading() -> Vector3:
+	var to := surge_center() - lead_position()
+	to.y = 0.0
+	return to.normalized() if to.length() > 0.5 else heading
 
 
 func _surge_reach(t: Node3D) -> float:

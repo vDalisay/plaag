@@ -1,0 +1,430 @@
+extends Node3D
+## The gate's yard at the First Night's east end (docs/adr/0013): the Town's wall
+## along the yard's back (field_chunk.gd YARD_WALL_Z, solid there) and its gate,
+## shut until the Gatewarden falls. Rain falls in the yard while he is fought.
+##
+## Cut as the countryside's walls are (field_kit.gd): a black mass, the light lifted
+## off its top and the courses under it; the gate's leaves of tarred planks with grey
+## iron; the roofs of the Town black over the wall; rain in slant strokes of bone,
+## solid, that the page inks.
+
+const FieldChunk := preload("res://scripts/town/field_chunk.gd")
+const FirstNight := preload("res://scripts/modes/endless/first_night/first_night.gd")
+const HK := preload("res://scripts/town/harbour_kit.gd")
+const PK := preload("res://scripts/town/pits_kit.gd")
+const Kit := preload("res://scripts/town/field_kit.gd")
+## The curtain's height and depth, the towers' (metres).
+const HIGH := 6.0
+const DEEP := 1.8
+const TOWER := 9.4
+const TOWER_W := 4.2
+const LEAF_H := 4.3
+const STROKES := 520
+## Rain's box round the Lead Rat, its fall and its slant.
+const RAIN_BOX := Vector3(64.0, 16.0, 44.0)
+const FALL := 24.0
+const SLANT := Vector3(-0.22, -1.0, 0.0)
+
+var night: Node
+var raining := false
+var gate_open := false
+var _gate: StaticBody3D
+var _leaves: Array[Node3D] = []
+var _rain: MultiMeshInstance3D
+var _drops := PackedVector3Array()
+var _wet := 0.0
+
+
+func setup(owner_night: Node) -> void:
+	night = owner_night
+	name = "GateYard"
+	_gate = StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(FieldChunk.YARD_GAP, 4.0, 1.8)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = Vector3(gate_x(), 2.0, wall_z())
+	_gate.add_child(cs)
+	add_child(_gate)
+	if DisplayServer.get_name() != "headless":
+		_cut()
+		_cut_leaves()
+		_make_rain()
+
+
+## Where the yard begins (x).
+func yard_x() -> float:
+	return FirstNight.YARD * 28.0 - 14.0
+
+
+## The gate's middle (x), in the last street's middle.
+func gate_x() -> float:
+	return FirstNight.LAST * 28.0
+
+
+func wall_z() -> float:
+	return FieldChunk.YARD_WALL_Z
+
+
+func warden_spot() -> Vector3:
+	return Vector3(gate_x() - 8.0, 0.0, FirstNight.ROAD_Z - 4.0)
+
+
+## Where the Gatewarden keeps to: the yard, off its wall.
+func fight_rect() -> Rect2:
+	return Rect2(Vector2(yard_x() + 2.0, wall_z() + 1.5), Vector2(gate_x() + 12.0 - yard_x() - 2.0, 30.0))
+
+
+func rain(on: bool) -> void:
+	raining = on
+
+
+func open_gate() -> void:
+	gate_open = true
+	if is_instance_valid(_gate):
+		_gate.queue_free()
+	# The leaves swing in, into the Town, the west one a beat behind.
+	for i in _leaves.size():
+		var leaf := _leaves[i]
+		var tw := create_tween()
+		tw.tween_interval(0.25 * i)
+		tw.tween_property(leaf, "rotation:y", leaf.rotation.y + (1.0 if i == 0 else -1.0) * 1.5, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	GameFeel.shake_camera(get_tree(), 0.18)
+
+
+## Through the open gate, into the Town.
+func through(p: Vector3) -> bool:
+	return gate_open and p.z < wall_z() - 1.5 and absf(p.x - gate_x()) < FieldChunk.YARD_GAP
+
+
+# ------------------------------------------------------------------ the cut
+func _cut() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1213
+	var cut := HK.Cut.new()
+	var light := Kit.lit(1.0)
+	var z := wall_z()
+	var g0 := gate_x() - FieldChunk.YARD_GAP * 0.5
+	var g1 := gate_x() + FieldChunk.YARD_GAP * 0.5
+	var x0 := yard_x() - 0.6
+	var x1 := gate_x() + 14.6
+	_roofs(cut, x0, x1, z - DEEP * 0.5 - 0.4, rng, light)
+	_curtain(cut, x0, g0 - TOWER_W, z, rng, light)
+	_curtain(cut, g1 + TOWER_W, x1, z, rng, light)
+	_tower(cut, g0 - TOWER_W, g0, z, rng, light)
+	_tower(cut, g1, g1 + TOWER_W, z, rng, light)
+	_arch(cut, g0, g1, z, rng, light)
+	var mi := MeshInstance3D.new()
+	mi.name = "Wall"
+	mi.mesh = cut.commit()
+	mi.material_override = Kit.material()
+	add_child(mi)
+
+
+## The curtain: a black run of wall, its merlons' tops lit, a few courses of the
+## stones under them taking the light and fewer lower down, rain run down from
+## the gaps.
+func _curtain(cut: HK.Cut, x0: float, x1: float, z: float, rng: RandomNumberGenerator, light: Vector3) -> void:
+	if x1 - x0 < 0.5:
+		return
+	var front := z + DEEP * 0.5
+	cut.block(x0, x1, z - DEEP * 0.5, front, 0.0, HIGH, HK.TAR, HK.TAR)
+	var x := x0 + rng.randf_range(0.1, 0.5)
+	while x < x1 - 0.8:
+		var w := rng.randf_range(0.95, 1.25)
+		var broken := rng.randf() < 0.12
+		var h := rng.randf_range(0.35, 0.55) if broken else rng.randf_range(0.85, 1.0)
+		cut.block(x, minf(x + w, x1), front - 0.55, front, HIGH, HIGH + h, HK.BONE, HK.TAR, 0.03)
+		# Down from the gap after it, where the rain runs.
+		if rng.randf() < 0.45:
+			_drip(cut, x + w + rng.randf_range(0.2, 0.5), front + 0.02, HIGH - 0.1, rng.randf_range(1.0, 2.8), rng)
+		x += w + rng.randf_range(0.55, 0.85)
+	_courses(cut, x0, x1, front, HIGH, rng, light, [[5.35, 0.28, 0.6], [4.75, 0.26, 0.45], [4.15, 0.26, 0.3], [3.5, 0.24, 0.18], [2.8, 0.24, 0.1], [2.1, 0.22, 0.05]])
+	_foot(cut, x0, x1, front, rng)
+
+
+## A rain-run down a face: a thin bone line, thick under its lip, gone below.
+func _drip(cut: HK.Cut, x: float, z: float, top: float, length: float, rng: RandomNumberGenerator) -> void:
+	var w := rng.randf_range(0.035, 0.06)
+	var bottom := top - length
+	var lean := rng.randf_range(-0.08, 0.08)
+	cut.tri(Vector3(x - w, top, z), Vector3(x + w, top, z), Vector3(x + lean, bottom, z), Vector3.BACK, HK.BONE)
+
+
+## Courses of stones on a face at `front` (facing +z), each row [height, depth,
+## chance]: slivers of light, a lens each, longest and likeliest toward the light's
+## side (-x), so the face dies into black away from it and down it.
+func _courses(cut: HK.Cut, x0: float, x1: float, front: float, _top: float, rng: RandomNumberGenerator, light: Vector3, rows: Array) -> void:
+	var span := maxf(x1 - x0, 0.1)
+	for row: Array in rows:
+		var y0: float = row[0]
+		var hh: float = row[1]
+		var chance: float = row[2]
+		var x := x0 + rng.randf_range(0.0, 0.5)
+		while x < x1 - 0.5:
+			var near := 1.0 - clampf((x - x0) / span, 0.0, 1.0)
+			var l := rng.randf_range(0.5, 1.4) * (0.7 + 0.6 * near)
+			if rng.randf() < chance * (0.55 + 0.9 * near) and x + l < x1 - 0.05:
+				var h := hh * rng.randf_range(0.5, 0.85)
+				var mid := y0 + hh * 0.5 + rng.randf_range(-0.03, 0.03)
+				var at := front + 0.015
+				var fat := rng.randf_range(0.25, 0.45)
+				PK.lit_quad(cut, Vector3(x, mid + rng.randf_range(-0.02, 0.02), at), Vector3(x + l * fat, mid - h * 0.5, at),
+						Vector3(x + l, mid + rng.randf_range(-0.03, 0.03), at), Vector3(x + l * fat, mid + h * 0.5, at), Vector3.BACK, light, HK.BONE)
+			x += l + rng.randf_range(0.12, 0.6)
+
+
+## Quoins up a corner on the face at `front`: long and short stones by turns from
+## `top` down, the light on them failing toward the foot.
+func _quoins(cut: HK.Cut, edge: float, inward: float, front: float, top: float, rng: RandomNumberGenerator, light: Vector3) -> void:
+	var y := top - 0.15
+	var k := 0
+	while y > 1.2:
+		var h := rng.randf_range(0.36, 0.5)
+		var fail := clampf((top - y) / (top - 1.2), 0.0, 1.0)
+		if rng.randf() > fail * 0.85:
+			var l := (rng.randf_range(0.8, 1.05) if k % 2 == 0 else rng.randf_range(0.42, 0.58)) * (1.0 - fail * 0.35)
+			var a := edge + inward * 0.04
+			var b := edge + inward * l
+			var lo := minf(a, b)
+			var hi := maxf(a, b)
+			var j := rng.randf_range(-0.04, 0.04)
+			PK.lit_quad(cut, Vector3(lo, y - h + j, front + 0.02), Vector3(hi, y - h - j, front + 0.02), Vector3(hi - inward * 0.06 * rng.randf(), y - 0.06, front + 0.02),
+					Vector3(lo, y - 0.04, front + 0.02), Vector3.BACK, light, HK.BONE)
+		y -= h + rng.randf_range(0.06, 0.12)
+		k += 1
+
+
+## The foot of a face: fallen stones lit on top, clods, and grass come up against it.
+func _foot(cut: HK.Cut, x0: float, x1: float, front: float, rng: RandomNumberGenerator) -> void:
+	var x := x0 + rng.randf_range(0.2, 1.5)
+	while x < x1 - 0.3:
+		var r := rng.randf()
+		if r < 0.4:
+			var w := rng.randf_range(0.18, 0.42)
+			var d := rng.randf_range(0.14, 0.3)
+			var z := front + rng.randf_range(0.05, 0.6)
+			cut.block(x, x + w, z, z + d, 0.0, rng.randf_range(0.1, 0.24), HK.BONE, HK.TAR, 0.02)
+		elif r < 0.75:
+			Kit.tussock(cut, Vector2(x, front + rng.randf_range(0.1, 0.5)), 1.0, rng, rng.randf_range(0.8, 1.4))
+		x += rng.randf_range(0.6, 2.4)
+
+
+## A gate tower: taller and deeper than the curtain, a slit in it, its corners
+## standing up over its top.
+func _tower(cut: HK.Cut, x0: float, x1: float, z: float, rng: RandomNumberGenerator, light: Vector3) -> void:
+	var front := z + DEEP * 0.5 + 0.9
+	var back := z - DEEP * 0.5 - 0.6
+	cut.block(x0, x1, back, front, 0.0, TOWER, HK.TAR, HK.TAR)
+	for c: Array in [[x0, front - 1.0], [x1 - 1.0, front - 1.0], [x0, back], [x1 - 1.0, back]]:
+		cut.block(c[0], float(c[0]) + 1.0, c[1], float(c[1]) + 1.0, TOWER, TOWER + rng.randf_range(0.9, 1.2), HK.BONE, HK.TAR, 0.04)
+	for c: Array in [[x0 + 1.25, front - 0.45], [x0 + 1.25, back]]:
+		cut.block(c[0], x1 - 1.25, c[1], float(c[1]) + 0.45, TOWER, TOWER + 0.5, HK.BONE, HK.TAR, 0.03)
+	# The slit: the black left as it is, a lintel over it and a sill under it, and
+	# only its lit jamb cut, so it reads by the dark it leaves.
+	var mid := (x0 + x1) * 0.5 + rng.randf_range(-0.3, 0.3)
+	var at := front + 0.02
+	for c: Array in [[mid - 0.5, 6.42, mid + 0.36, 6.62], [mid - 0.42, 4.5, mid + 0.52, 4.66], [mid - 0.36, 5.55, mid - 0.15, 6.36], [mid - 0.3, 4.72, mid - 0.15, 5.46]]:
+		var j := rng.randf_range(-0.03, 0.03)
+		PK.lit_quad(cut, Vector3(c[0], c[1] + j, at), Vector3(c[2], c[1] - j, at), Vector3(c[2] - 0.03, c[3], at), Vector3(c[0] + 0.02, c[3] + j, at), Vector3.BACK, light, HK.BONE)
+	_quoins(cut, x0, 1.0, front, TOWER, rng, light)
+	_courses(cut, x0 + 1.0, x1 - 0.2, front, TOWER, rng, light, [[8.65, 0.3, 0.85], [8.05, 0.28, 0.7], [7.45, 0.26, 0.5], [6.85, 0.26, 0.3], [3.7, 0.24, 0.14], [2.9, 0.22, 0.08]])
+	_foot(cut, x0, x1, front, rng)
+	for k in 2:
+		_drip(cut, rng.randf_range(x0 + 0.4, x1 - 0.4), front + 0.025, TOWER - 0.2, rng.randf_range(2.0, 3.5), rng)
+
+
+## A polygon (x, y) standing at z, facing the camera (+z).
+func _face(cut: HK.Cut, poly: PackedVector2Array, z: float, colour: Color) -> void:
+	var tris := Geometry2D.triangulate_polygon(poly)
+	for k in range(0, tris.size() - 2, 3):
+		cut.tri(Vector3(poly[tris[k]].x, poly[tris[k]].y, z), Vector3(poly[tris[k + 1]].x, poly[tris[k + 1]].y, z),
+				Vector3(poly[tris[k + 2]].x, poly[tris[k + 2]].y, z), Vector3.BACK, colour)
+
+
+## A sliver of light along x lying on a roof's slope (`up` the slope's rise),
+## `half` long each way and `w` across at its fattest, tapering to points.
+func _slope_cut(cut: HK.Cut, at: Vector3, up: Vector3, half: float, w: float) -> void:
+	var rise := up.normalized()
+	var out := Vector3(0.0, -rise.z, rise.y)
+	var c := at + out * 0.04
+	var l := c - Vector3(half, 0.0, 0.0)
+	var r := c + Vector3(half * 0.8, 0.0, 0.0)
+	var t := c + rise * w * 0.5 + Vector3(-half * 0.2, 0.0, 0.0)
+	var b := c - rise * w * 0.5 + Vector3(-half * 0.2, 0.0, 0.0)
+	cut.tri(l, t, r, out, HK.BONE)
+	cut.tri(l, r, b, out, HK.BONE)
+
+
+## Over the gap: the arch's stones round the dark, the wall over them.
+func _arch(cut: HK.Cut, g0: float, g1: float, z: float, rng: RandomNumberGenerator, light: Vector3) -> void:
+	var front := z + DEEP * 0.5 + 0.35
+	var spring := LEAF_H - 0.5
+	var r := (g1 - g0) * 0.5
+	var mid := (g0 + g1) * 0.5
+	var top := HIGH + 1.4
+	cut.block(g0, g1, z - DEEP * 0.5 - 0.3, front, spring + r, top, HK.BONE, HK.TAR)
+	# The face over the gap, the arch's round cut out of it; behind the leaves, black.
+	var face := PackedVector2Array()
+	var bow := PackedVector2Array()
+	for i in 17:
+		var a := PI * i / 16.0
+		face.append(Vector2(mid - cos(a) * r, spring + sin(a) * r))
+		bow.append(Vector2(mid - cos(a) * r, spring + sin(a) * r))
+	face.append(Vector2(g1, top))
+	face.append(Vector2(g0, top))
+	_face(cut, face, front, HK.TAR)
+	_face(cut, bow, z - 0.25, HK.BLACK)
+	var n := 9
+	for i in n:
+		var a0 := PI * i / n
+		var a1 := PI * (i + 1) / n
+		var gap := rng.randf_range(0.03, 0.08)
+		var o0 := Vector3(mid - cos(a0 + gap) * r, spring + sin(a0 + gap) * r, front + 0.02)
+		var o1 := Vector3(mid - cos(a1 - gap) * r, spring + sin(a1 - gap) * r, front + 0.02)
+		var deep := rng.randf_range(0.5, 0.75)
+		var i0 := Vector3(mid - cos(a0 + gap) * (r + deep), spring + sin(a0 + gap) * (r + deep), front + 0.02)
+		var i1 := Vector3(mid - cos(a1 - gap) * (r + deep), spring + sin(a1 - gap) * (r + deep), front + 0.02)
+		PK.lit_quad(cut, o0, o1, i1, i0, Vector3.BACK, light, HK.BONE if i != 4 else HK.GREY)
+	# The black under it to the leaves: the arch's depth.
+	var under := PackedVector2Array()
+	for i in 13:
+		var a := PI * i / 12.0
+		under.append(Vector2(mid - cos(a) * r, spring + sin(a) * r))
+	for i in 12:
+		cut.quad(Vector3(under[i].x, under[i].y, front), Vector3(under[i + 1].x, under[i + 1].y, front), Vector3(under[i + 1].x, under[i + 1].y, z - 0.2),
+				Vector3(under[i].x, under[i].y, z - 0.2), Vector3.DOWN, HK.BLACK)
+
+
+## The Town over its wall: black roofs, their ridges lit, a gable here and there,
+## a spire. Not walked; a line of them to say where the road goes.
+func _roofs(cut: HK.Cut, x0: float, x1: float, z: float, rng: RandomNumberGenerator, _light: Vector3) -> void:
+	var x := x0 - 2.0
+	while x < x1:
+		var w := rng.randf_range(4.5, 7.0)
+		var d := rng.randf_range(4.0, 6.0)
+		var eave := rng.randf_range(6.4, 8.2)
+		var ridge := eave + rng.randf_range(2.4, 3.6)
+		var back := z - rng.randf_range(1.0, 4.5)
+		var front := back - d
+		cut.block(x, x + w, front, back, 0.0, eave, HK.TAR, HK.TAR)
+		var m := (back + front) * 0.5
+		# The two slopes, the ridge along x.
+		cut.quad(Vector3(x - 0.3, eave - 0.3, back + 0.4), Vector3(x + w + 0.3, eave - 0.3, back + 0.4), Vector3(x + w + 0.3, ridge, m), Vector3(x - 0.3, ridge, m), Vector3(0, 0.6, 1), HK.BLACK)
+		cut.quad(Vector3(x - 0.3, eave - 0.3, front - 0.4), Vector3(x + w + 0.3, eave - 0.3, front - 0.4), Vector3(x + w + 0.3, ridge, m), Vector3(x - 0.3, ridge, m), Vector3(0, 0.6, -1), HK.TAR)
+		cut.beam(Vector3(x - 0.2, ridge + 0.05, m), Vector3(x + w + 0.2, ridge + 0.05, m), 0.16, 0.12, HK.BONE)
+		var foot := Vector3(0.0, eave - 0.3, back + 0.4)
+		var head := Vector3(0.0, ridge, m)
+		for k in rng.randi_range(1, 3):
+			var at := x + rng.randf_range(0.6, w - 0.6)
+			_slope_cut(cut, foot.lerp(head, rng.randf_range(0.3, 0.8)) + Vector3(at, 0.0, 0.0), head - foot, rng.randf_range(0.5, 1.1), rng.randf_range(0.08, 0.13))
+		if rng.randf() < 0.3:
+			var cx := x + rng.randf_range(1.0, w - 1.0)
+			cut.block(cx - 0.35, cx + 0.35, m - 0.35, m + 0.35, ridge - 0.6, ridge + 1.2, HK.BONE, HK.TAR, 0.05)
+		x += w + rng.randf_range(0.2, 1.4)
+	# The church's spire, off the road's line, over all of it.
+	var sx := gate_x() - 17.0
+	var sz := z - 9.0
+	cut.block(sx - 1.6, sx + 1.6, sz - 1.6, sz + 1.6, 0.0, 13.0, HK.TAR, HK.TAR)
+	var tip := Vector3(sx, 21.0, sz)
+	for c: Array in [[Vector2(-1.8, 1.8), Vector2(1.8, 1.8), HK.BLACK], [Vector2(1.8, 1.8), Vector2(1.8, -1.8), HK.TAR], [Vector2(-1.8, -1.8), Vector2(-1.8, 1.8), HK.TAR]]:
+		var a: Vector2 = c[0]
+		var b: Vector2 = c[1]
+		cut.tri(Vector3(sx + a.x, 13.0, sz + a.y), Vector3(sx + b.x, 13.0, sz + b.y), tip, Vector3(a.x + b.x, 0.5, a.y + b.y), c[2])
+	cut.beam(Vector3(sx - 1.8, 13.0, sz + 1.85), tip + Vector3(0, -0.2, 0.05), 0.12, 0.08, HK.BONE)
+
+
+## The two leaves of the gate, each hung on its post so that it swings.
+func _cut_leaves() -> void:
+	var w := FieldChunk.YARD_GAP * 0.5
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var hinge := Vector3(gate_x() + side * FieldChunk.YARD_GAP * 0.5, 0.0, wall_z())
+		var pivot := Node3D.new()
+		pivot.name = "Leaf%d" % i
+		pivot.position = hinge
+		add_child(pivot)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77 + i
+		var cut := HK.Cut.new()
+		var light := Kit.lit(1.0)
+		# Its planks from the hinge toward the middle (-side), tarred, the light on their edges.
+		var from := 0.0
+		var to := -side * w
+		var x0 := minf(from, to)
+		var x1 := maxf(from, to)
+		cut.block(x0, x1, -0.14, 0.14, 0.0, LEAF_H - absf(x1 - x0) * 0.08, HK.TAR, HK.TAR)
+		var x := x0 + 0.05
+		while x < x1 - 0.2:
+			var pw := rng.randf_range(0.32, 0.46)
+			var top := LEAF_H - 0.1 - rng.randf_range(0.0, 0.25)
+			PK.lit_quad(cut, Vector3(x + pw - 0.06, top - rng.randf_range(0.8, 2.2), 0.155), Vector3(x + pw - 0.02, top - rng.randf_range(0.8, 2.2), 0.155),
+					Vector3(x + pw - 0.02, top, 0.155), Vector3(x + pw - 0.07, top, 0.155), Vector3.BACK, light, HK.BONE)
+			x += pw
+		# Its iron: three straps and their nails.
+		for y: float in [0.7, 2.1, 3.5]:
+			cut.block(x0 + 0.08, x1 - 0.08, 0.14, 0.2, y, y + 0.18, HK.GREY, HK.GREY)
+			for k in 4:
+				var nx := lerpf(x0 + 0.3, x1 - 0.3, k / 3.0)
+				cut.block(nx - 0.05, nx + 0.05, 0.2, 0.24, y + 0.04, y + 0.14, HK.BONE, HK.GREY)
+		# A ring to pull it by, on the leaf's free edge.
+		var ring := Vector3(to * 0.82, 1.9, 0.22)
+		cut.beam(ring + Vector3(-0.12, 0.0, 0.0), ring + Vector3(0.12, -0.18, 0.0), 0.05, 0.05, HK.GREY)
+		var mi := MeshInstance3D.new()
+		mi.mesh = cut.commit()
+		mi.material_override = Kit.material()
+		pivot.add_child(mi)
+		_leaves.append(pivot)
+
+
+# ------------------------------------------------------------------ the rain
+## Strokes of bone falling slant through a box round the Lead Rat, lit only where
+## a light is: in the lantern's dark the rain is seen round the rat and the
+## Gatewarden and nowhere else.
+func _make_rain() -> void:
+	var cut := HK.Cut.new()
+	cut.beam(Vector3(0.0, -0.75, 0.0), Vector3(0.0, 0.75, 0.0), 0.07, 0.07, HK.BONE)
+	var stroke := cut.commit()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = stroke
+	mm.instance_count = STROKES
+	mm.visible_instance_count = 0
+	_rain = MultiMeshInstance3D.new()
+	_rain.name = "Rain"
+	_rain.multimesh = mm
+	_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rain.material_override = Kit.material()
+	_rain.top_level = true
+	add_child(_rain)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	_drops.resize(STROKES)
+	for i in STROKES:
+		_drops[i] = Vector3(rng.randf(), rng.randf(), rng.randf())
+
+
+func _process(delta: float) -> void:
+	if _rain == null:
+		return
+	_wet = move_toward(_wet, 1.0 if raining else 0.0, delta / 1.6)
+	var mm := _rain.multimesh
+	mm.visible_instance_count = int(STROKES * _wet)
+	if mm.visible_instance_count == 0:
+		return
+	var rat: Node3D = night.game._rat if night != null and night.game != null else null
+	var c := rat.global_position if rat != null else Vector3(gate_x() - 14.0, 0.0, FirstNight.ROAD_Z)
+	var turn := Basis(Vector3.BACK, -atan2(-SLANT.x, -SLANT.y))
+	var drift := SLANT.x / -SLANT.y
+	var drop := FALL * delta / RAIN_BOX.y
+	var x0 := c.x - RAIN_BOX.x * 0.5
+	var z0 := c.z - RAIN_BOX.z * 0.5
+	# Each stroke keeps its place in the world, the box wrapping round the rat.
+	for i in mm.visible_instance_count:
+		var d := _drops[i]
+		d.y = fposmod(d.y - drop * (0.85 + 0.3 * fposmod(d.x * 7.0, 1.0)), 1.0)
+		_drops[i] = d
+		var h := d.y * RAIN_BOX.y
+		var x := x0 + fposmod(d.x * 997.0 + (RAIN_BOX.y - h) * drift - x0, RAIN_BOX.x)
+		var z := z0 + fposmod(d.z * 991.0 - z0, RAIN_BOX.z)
+		mm.set_instance_transform(i, Transform3D(turn, Vector3(x, h, z)))

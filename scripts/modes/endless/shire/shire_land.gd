@@ -16,7 +16,7 @@ const Areas := preload("res://scripts/modes/endless/areas.gd")
 const PAPER := Rect2(-56.0, -27.0, 112.0, 54.0)
 const LAND := Rect2(-55.0, -25.0, 110.0, 50.0)
 
-## The places, by id (an Area's id, "nest", "starstone"):
+## The places, by id (an Area's id, "nest", "starstone", "night"):
 ## - `base`: the foot of the landmark's picture.
 ## - `door`: the foot of the thing bitten.
 ## - `foot`: the ground the picture covers. The Lead Rat walks onto it: standing on
@@ -39,9 +39,12 @@ const PLACES := {
 	"abbey": {"base": Vector2(-24.0, 18.0), "foot": Rect2(-29.0, 12.0, 10.5, 6.5), "patch": Rect2(-31.0, 9.0, 15.0, 11.5)},
 	"nest": {"base": Vector2(-46.0, 17.0), "door": Vector2(-46.0, 17.0), "foot": Rect2(-51.0, 14.0, 10.0, 2.6)},
 	"starstone": {"base": Vector2(6.0, 15.0), "door": Vector2(6.0, 14.4), "foot": Rect2(2.0, 11.6, 8.0, 2.6)},
+	# The First Night's tree (docs/adr/0013): a small dead tree by the road out of
+	# the Town's gate; bitten, the night begins again.
+	"night": {"base": Vector2(35.0, 18.8), "door": Vector2(35.0, 18.4), "foot": Rect2(32.6, 15.6, 5.0, 3.2)},
 }
 ## The Area thresholds in road order, then the two places that are not Areas.
-const OTHERS: Array[String] = ["nest", "starstone"]
+const OTHERS: Array[String] = ["nest", "starstone", "night"]
 ## How far in front of its door the Lead Rat lands after a run.
 const STAND := 2.8
 ## Where the Lead Rat stands when it has left from nowhere yet: on the Town's road.
@@ -97,7 +100,8 @@ static func threshold_areas() -> Array[String]:
 	return out
 
 
-## Every place with a door: the Areas' in road order, then the Nest and the Starstone.
+## Every place with a door: the Areas' in road order, then the Nest, the Starstone
+## and the First Night's tree.
 static func places() -> Array[String]:
 	var out := threshold_areas()
 	out.append_array(OTHERS)

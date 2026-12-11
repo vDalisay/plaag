@@ -430,6 +430,10 @@ struct SimCore {
 	// Surge: target positions this frame (INF = empty slot) and rats per target.
 	bool surging = false;
 	std::vector<float> surge_in_x, surge_in_z;
+	// Surge led by the pointer (docs/adr/0012): the spot the Adults go to while
+	// surging, when they have no target. surge_at false: round the Lead Rat.
+	bool surge_at = false;
+	float surge_px = 0.0f, surge_pz = 0.0f;
 	std::vector<float> tg_x, tg_z;
 	std::vector<int32_t> tg_count;
 

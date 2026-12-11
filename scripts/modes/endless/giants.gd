@@ -327,6 +327,11 @@ func _king(delta: float, strike: bool) -> void:
 		# The crest starts in front of the Lead Rat. Its rear shoulder is
 		# clear even when the great wave spans the whole camera.
 		rest += tide.side() * (wheel() + tide.width * 0.18) - tide.heading * (wheel() + 2.0)
+	elif lead.surging:
+		# It charges with the Surge, toward the pointed spot (docs/adr/0012).
+		var toward: Vector3 = arms.scene._colony.surge_center() - lead.position
+		toward.y = 0.0
+		rest += toward.limit_length(hub() * 0.8)
 	king_at = king_at.lerp(rest, 1.0 - exp(-7.0 * delta))
 	if not tide_active and before.distance_to(rest) < hub():
 		king_at = rest + (king_at - rest).limit_length(hub() * 0.34)

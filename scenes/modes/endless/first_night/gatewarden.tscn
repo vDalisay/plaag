@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/first_night/gatewarden.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/components/infection_component.gd" id="2"]
+
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.72
+height = 2.6
+
+[node name="Gatewarden" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("1")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.3, 0)
+shape = SubResource("shape")
+
+[node name="Infection" type="Node" parent="."]
+script = ExtResource("2")
+bites_raise_rate = true
+chunk_multiplier = 0.7
+bonus_decay = 1.8

@@ -8,8 +8,9 @@
 ## through it to start a run. Plaag is one game (docs/adr/0007).
 ##
 ## The first Play ever shows the telling first (scenes/ui/story.tscn: eight plates,
-## how the Lead Rat came to be) and goes on from it into a run in the Town; every
-## later Play goes to the Shire. The Nest and the Starstone (the telling again) are
+## how the Lead Rat came to be) and goes on from it into the First Night, the
+## tutorial (docs/adr/0013), and from that to the Shire; every later Play goes to
+## the Shire, where the First Night stands as a tree to be walked again. The Nest and the Starstone (the telling again) are
 ## places on the Shire now, bitten into like the thresholds.
 ##
 ## Keys, pad and mouse: up / down or the mouse move the focus, accept or a click
@@ -234,7 +235,8 @@ func play() -> void:
 		return
 	page.scatter()
 	if not bool(Settings.get("story_seen")) and ResourceLoader.exists(STORY_SCENE):
-		get_tree().root.set_meta(&"story_after", "round")
+		# The Telling, then the First Night (docs/adr/0013), then the Shire.
+		get_tree().root.set_meta(&"story_after", "round" if Run.first_night_done else "night")
 		Run.go(STORY_SCENE, true)
 		return
 	Run.open_shire(true)

@@ -76,7 +76,16 @@ var _swiped := false
 
 ## How much of a Lead Rat it is yet, 0..1.
 func grow(share: float) -> void:
-	_model.root.scale = Vector3.ONE * (visual_scale / MODEL_SCALE) * lerpf(0.74, 1.0, share)
+	size_to(lerpf(0.74, 1.0, share))
+
+
+## How big it is drawn, of a grown Lead Rat: a Run starts at 0.74; the First Night
+## (docs/adr/0013) starts it smaller still.
+var drawn_size := 1.0
+
+func size_to(share: float) -> void:
+	drawn_size = share
+	_model.root.scale = Vector3.ONE * (visual_scale / MODEL_SCALE) * share
 
 func set_bulk(value: float) -> void:
 	var heavier := sqrt(value / bulk)

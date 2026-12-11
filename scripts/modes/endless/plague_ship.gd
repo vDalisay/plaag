@@ -84,7 +84,7 @@ func tick(delta: float, strike: bool) -> void:
 	_last = lead.position
 	speed = lerpf(speed, minf(14.0, moved.length() / maxf(delta, 0.0001)), 1.0 - exp(-6.0 * delta))
 	rowed += delta * (0.5 + speed * 0.16 + full * 0.8)
-	var want := _yaw_of(scene._colony.heading)
+	var want := _yaw_of(scene._colony.surge_heading())
 	if not titan.fells():
 		want += _veer
 	trim = move_toward(trim, _room, delta * 0.5)
@@ -168,7 +168,7 @@ func _fairway(s: float) -> void:
 	if titan.fells():
 		_veer = 0.0
 		return
-	var base := _yaw_of(scene._colony.heading)
+	var base := _yaw_of(scene._colony.surge_heading())
 	var need := 8.6 * s / trim
 	var best := -INF
 	var most := 0.0

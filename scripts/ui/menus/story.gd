@@ -24,7 +24,7 @@
 ## not skip two.
 ##
 ## Where it goes after: the root's meta "story_after" ("round", the default,
-## "title", or "shire": the Starstone bitten on the Shire tells it and the Lead Rat
+## "night" (the First Night, docs/adr/0013), "title", or "shire": the Starstone bitten on the Shire tells it and the Lead Rat
 ## comes back to the stones); the title and the Shire set it. Settings.story_seen is set when it starts.
 extends Control
 
@@ -306,6 +306,9 @@ func _finish() -> void:
 	var t := get_node_or_null("/root/Transition")
 	while t != null and bool(t.call("is_busy")):
 		await get_tree().process_frame
+	if after == "night":
+		run.call("start_first_night")
+		return
 	run.call("go", path, not to_title)
 
 
