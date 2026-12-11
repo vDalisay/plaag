@@ -143,8 +143,12 @@ The man asleep drunk on the road in the **First Night**, the first person the **
 _Avoid_: Sleeper, drunk, victim
 
 **Gatewarden**:
-The keeper of the Town's gate, met at the end of the **First Night**: a man with a halberd and a lantern whose few slow blows are marked before they fall and hurt a great deal, and who stands spent after each round of them. His **Infection** must reach 100% to beat him, and beating him opens the Town.
+The keeper of the Town's gate, met at the end of the **First Night**: a man with a halberd and a lantern whose few slow blows are marked before they fall and hurt a great deal, and who stands spent after each round of them. Once in the fight, and again whenever the **Colony** is down to two **Adults**, he leaps over the wall and sends cats and one **Guard** to fight in his place, each of whom dies into **Pups**. When they are dead he comes down on the **Lead Rat** and kneels open a moment. His **Infection** must reach 100% to beat him, and beating him opens the Town.
 _Avoid_: Gatekeeper, tutorial boss, Guard (a townsperson), Exterminator
+
+**Mauled**:
+The man lying torn open by a beast on the road below the Town's gate in the **First Night**, holding a page. The **Lead Rat** takes it by walking over it, and it deals a **Perk**: the night's lesson that the dead can hold one.
+_Avoid_: Corpse (any dead body), Find
 
 **Run**:
 One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet, the **Nest** and the **Bests** last from one Run to the next.

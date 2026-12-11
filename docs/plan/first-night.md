@@ -36,7 +36,7 @@ Native: `ColonySim` takes a Surge point (`set_surge_point(Vector3)`); a surging 
 
 ### The road
 
-- Night, the lantern look (warm, never blue: R ≥ G ≥ B), lit wide enough that telegraphs read.
+- Night, the lantern look in the game's own cool tones, like the rest of the game (the user, 2026-12-11: the warm cast was never meant as a filter over the night). Only the Gatewarden's lantern lights the page warm round it. Lit wide enough that telegraphs read.
 - Built of the Countryside's own streets (field_chunk.gd) laid in one row of columns, left to right, the road between two hedged rows; hedges, walls and trees in front and behind shut the lane in. The road's ends are shut. The last streets open into the gate's yard, wide enough for the boss.
 - Rain falls in the gate's yard from when the Gatewarden is met until he falls.
 - A first-timer takes **default** 8 to 10 minutes, boss retries aside.
@@ -71,6 +71,8 @@ A man with a halberd and a lantern who keeps the Town's gate. His Infection must
 - Phase 1: an overhead chop on a line marked on the ground before it falls (kills every rat on the line), and a wide sweep (an arc marked before it). After two or three blows he leans on the halberd, spent, for **default** 2.5 s: the opening to Surge him.
 - Phase 2, from half Infection: he dashes the lantern down, and a ring of the yard burns for a while (it hisses out in the rain, **default** 8 s); he adds a delayed chop that holds its windup and a lunging thrust that closes the distance.
 - Three landed blows kill the Lead Rat (each takes a third of its health whatever the Perks). He is fair with each of the three moves.
+- The Watch (the user, 2026-12-11): once, scripted, and again whenever the Swarm is down to 2 Adults or fewer, he leaps over the wall and is gone for a while. Cats and one aggressive guard of the Watch come in to fight; each one killed breeds Pups, so the Swarm grows back. When all are dead he drops on the Lead Rat, kneels open for a moment and fights on.
+- Just before him, a Watchman torn open by a beast lies on the road holding a page: walking over it deals a Perk, to teach that the dead can hold one (the user, 2026-12-11).
 - The lesson he teaches: Surge in on his openings, let go before his sweeps, dodge his chops.
 
 ## Art to draw (Opus only, woodcut-art skill first)
