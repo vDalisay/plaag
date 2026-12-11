@@ -40,6 +40,11 @@ const FAR := {
 	"field_burner": 1.0, "mother_of_cats": 1.45, "rat_knotter": 1.5,
 	"gatewarden": 1.0,
 }
+## His eye's glint: four drawings at twelve a second, how large in each, then gone.
+const TWINKLE := [0.45, 1.15, 0.8, 0.35]
+## Drawings between two glints while the blow goes on.
+const TWINKLE_AGAIN := 18
+const EnemyInkStyle := preload("res://scripts/style/enemy_ink.gd")
 const OVER_HOUSE := 11.0
 const OVER_RATS := 5.2
 
@@ -48,6 +53,8 @@ var kind: String
 var drawn: String
 var struck := -2.0
 var block := MeshInstance3D.new()
+var glint := MeshInstance3D.new()
+var _glint_from := -100
 var _frame := -1
 var _action := ""
 var _since := 0.0
@@ -72,6 +79,10 @@ func setup(id: String, journeyman := false) -> void:
 	top_level = true
 	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(block)
+	glint.mesh = _star()
+	glint.visible = false
+	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glint)
 	Foundry.now(drawn, "walk1")
 	Foundry.each(drawn, "lift", OVER_RATS)
 	Foundry.warm()
@@ -137,11 +148,58 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		turn = Basis(Vector3.BACK, 0.10 if tick % 2 else -0.07) * turn
 		size *= Vector3(1.05, 0.94, 1.05)
 	block.transform = Transform3D(turn.scaled(size), Vector3.UP * (0.0 if calm else rise))
+	_twinkle(key, tick)
 	if hurt != _flash:
 		_flash = hurt
 		Foundry.rim(drawn, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
 	if not _looked or tick % 4 == 0:
 		_look_out()
+
+
+## In the drawings his kind names (GLINT), a star struck off the eye where the
+## cutting marked it: once as the blow begins, again while it goes on.
+func _twinkle(key: String, tick: int) -> void:
+	var names: Array = (Foundry.KINDS[drawn] as Script).get_script_constant_map().get("GLINT", [])
+	var eye: Variant = block.mesh.get_meta("eye") if block.mesh and block.mesh.has_meta("eye") else null
+	var on := eye != null and key.get_slice("@", 0) in names
+	if on and tick - _glint_from >= TWINKLE_AGAIN:
+		_glint_from = tick
+	var f := tick - _glint_from
+	glint.visible = on and f < TWINKLE.size()
+	if glint.visible:
+		var size := float(TWINKLE[f]) * float(SIZE[kind]) * scale_by
+		glint.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), block.transform * (eye as Vector3))
+
+
+## A four-pointed star, not even: bone inside an ink line, the enemy's ink at its heart.
+## Faces the page whatever way he turns, over his brim.
+static func _star() -> ArrayMesh:
+	var long := [0.34, 0.20, 0.27, 0.17]
+	var tilt := 0.18
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer: Array in [[1.35, 0.10, Foundry.Figures.INK, 0.0], [1.0, 0.045, Foundry.Figures.BONE, 0.01], [0.0, 0.05, EnemyInkStyle.bright(), 0.02]]:
+		var grow: float = layer[0]
+		var waist: float = layer[1]
+		for i in 4:
+			var a := tilt + PI * 0.5 * i
+			var tip := Vector3(cos(a), sin(a), 0.0) * (float(long[i]) * grow + waist)
+			var l := Vector3(cos(a + PI * 0.25), sin(a + PI * 0.25), 0.0) * waist
+			var r := Vector3(cos(a - PI * 0.25), sin(a - PI * 0.25), 0.0) * waist
+			var z := Vector3(0, 0, float(layer[3]))
+			for v: Vector3 in [z, r + z, tip + z, z, tip + z, l + z]:
+				st.set_color(layer[2])
+				st.add_vertex(v)
+	var mesh := st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 20
+	mesh.surface_set_material(0, m)
+	return mesh
 
 
 ## Is there a house between him and the page?

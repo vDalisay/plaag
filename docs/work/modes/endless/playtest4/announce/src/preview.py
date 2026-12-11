@@ -137,6 +137,19 @@ class K:
             u = lerpf(from_, to, (i + .15 + .7 * K.roll(i, seed_value)) / n); at = K.along(line, u); d = K.way(line, u)
             off = (d.orthogonal() * signf(long) + d * lean).normalized(); l = abs(long) * lerpf(.35, 1, pow(K.roll(i + 50, seed_value), .8))
             s.cut(at - off * l * .06, at + off * l, wide * lerpf(.6, 1, K.roll(i + 90, seed_value)) * lerpf(.4, 1, l / abs(long)), ink, l * .04 * (K.roll(i + 7, seed_value) - .5))
+    def flow(s, a, b, n, wide, wide_b, dash, gap, seed_value, ink=1, from_=0.0, to=1.0):
+        for i in range(n):
+            v = (i + .5 + .5 * (K.roll(i, seed_value) - .5)) / n
+            line = K.through([a[j].lerp(b[j], v) for j in range(len(a))], 6); w = lerpf(wide, wide_b, v)
+            long = sum((line[j + 1] - line[j]).length() for j in range(len(line) - 1))
+            if long <= 0: continue
+            st = lerpf(from_, from_ + (to - from_) * .25, K.roll(i + 20, seed_value)); end = lerpf(from_ + (to - from_) * .6, to, K.roll(i + 40, seed_value)); q = 0
+            while st < end:
+                e = min(st + dash / long * lerpf(.5, 1.5, K.roll(q * 7 + i, seed_value + 3)), end)
+                bit = [K.along(line, lerpf(st, e, m / 4)) for m in range(5)]
+                ww = w * lerpf(.6, 1, K.roll(q * 3 + i, seed_value + 5))
+                s.band(bit, [0.0, ww, ww * .8, 0.0], ink)
+                st = e + gap / long * lerpf(.4, 1.6, K.roll(q * 5 + i, seed_value + 7)); q += 1
     def rays(s, c, inner, outer, n, seed_value, ink=1, from_=0.0, to=TAU, broad=1.0):
         for i in range(n):
             a = lerpf(from_, to, (i + .15 + .7 * K.roll(i, seed_value)) / n); d = V(cos(a), sin(a))

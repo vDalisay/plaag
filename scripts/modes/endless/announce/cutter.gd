@@ -222,6 +222,39 @@ func comb(line: Array, long: float, wide: float, n: int, seed_value: float, ink 
 		cut(at - off.normalized() * l * 0.06, at + off.normalized() * l, wide * lerpf(0.6, 1.0, roll(i + 90, seed_value)) * lerpf(0.4, 1.0, l / absf(long)), ink, l * 0.04 * (roll(i + 7, seed_value) - 0.5))
 
 
+## A family of strokes laid along a form, as the cards cut fur and folds: `n` lines
+## between the lines `a` and `b` (as many points each), each broken into tapering
+## cuts about `dash` long with about `gap` between, `wide` on a's side and `wide_b`
+## on b's. Every line starts and stops unevenly between `from` and `to` along it.
+func flow(a: Array, b: Array, n: int, wide: float, wide_b: float, dash: float, gap: float, seed_value: float, ink := WHITE, from := 0.0, to := 1.0) -> void:
+	for i in n:
+		var v := (i + 0.5 + 0.5 * (roll(i, seed_value) - 0.5)) / n
+		var guide := []
+		for j in a.size():
+			var p: Vector2 = a[j]
+			guide.append(p.lerp(b[j], v))
+		var line := through(guide, 6)
+		var w := lerpf(wide, wide_b, v)
+		var long := 0.0
+		for j in line.size() - 1:
+			var step: Vector2 = line[j + 1] - line[j]
+			long += step.length()
+		if long <= 0.0:
+			continue
+		var s := lerpf(from, from + (to - from) * 0.25, roll(i + 20, seed_value))
+		var end := lerpf(from + (to - from) * 0.6, to, roll(i + 40, seed_value))
+		var q := 0
+		while s < end:
+			var e := minf(s + dash / long * lerpf(0.5, 1.5, roll(q * 7 + i, seed_value + 3.0)), end)
+			var bit := []
+			for m in 5:
+				bit.append(along(line, lerpf(s, e, m / 4.0)))
+			var ww := w * lerpf(0.6, 1.0, roll(q * 3 + i, seed_value + 5.0))
+			band(bit, [0.0, ww, ww * 0.8, 0.0], ink)
+			s = e + gap / long * lerpf(0.4, 1.6, roll(q * 5 + i, seed_value + 7.0))
+			q += 1
+
+
 ## Rays from a place: uneven gaps, uneven lengths, a torn root.
 func rays(c: Vector2, inner: float, outer: float, n: int, seed_value: float, ink := WHITE, from := 0.0, to := TAU, broad := 1.0) -> void:
 	for i in n:
