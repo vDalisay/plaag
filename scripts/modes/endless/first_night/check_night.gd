@@ -5,6 +5,8 @@ extends RefCounted
 ## Lead Rat (it is set beside what it must reach, and the picks are made), and checks
 ## each lesson's line, hand, growth and pay. With --first-night-check=death it starts
 ## at the Drunkard, lets the Lead Rat die and checks the way down to the Nest.
+## With --first-night-film (rendered, from --first-night=7) it also keeps stills of
+## the gate's yard and fight in PLAAG_TEST_ROOT/first_night/.
 
 const FirstNight := preload("res://scripts/modes/endless/first_night/first_night.gd")
 const Prey := preload("res://scripts/modes/endless/prey.gd")
@@ -166,16 +168,28 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 
 
 static func _gate(flow: Node, scene: Node, night: Node) -> void:
+	await _shot(scene, "road")
+	if _filming():
+		_put(scene, Vector3(night.yard.gate_x() - 5.0, 0.0, night.yard.wall_z() + 4.0))
+		await flow.wait_seconds(7.0)
+		await _shot(scene, "wall")
 	_put(scene, Vector3(night.yard.yard_x() + 10.0, 0.0, FirstNight.ROAD_Z))
 	flow.check(await _until(flow, func() -> bool: return is_instance_valid(night.warden), 10.0), "Gate: the Gatewarden comes")
 	flow.check(night.yard.raining, "Gate: it rains in the yard")
+	await flow.wait_seconds(1.2)
+	await _shot(scene, "entrance")
 	var warden: Node3D = night.warden
 	if warden != null:
 		await _fight(flow, scene, warden)
 	flow.check(await _until(flow, func() -> bool: return bool(night.yard.gate_open), 10.0), "Gate: the gate opens")
 	flow.check(not night.yard.raining, "Gate: the rain stops")
+	if _filming():
+		_put(scene, Vector3(night.yard.gate_x() + 1.0, 0.0, night.yard.wall_z() + 4.0))
+		await flow.wait_seconds(7.0)
+		await _shot(scene, "open")
 	_put(scene, Vector3(night.yard.gate_x(), 0.0, night.yard.wall_z() - 3.0))
 	flow.check(await _until(flow, func() -> bool: return Run.first_night_done, 6.0), "Gate: through the gate, the night is done")
+	await _shot(scene, "through")
 
 
 static func _surge_at(flow: Node, scene: Node, kind: String, done: Callable, most: float) -> bool:
@@ -221,6 +235,7 @@ static func _farm(flow: Node, scene: Node, night: Node) -> void:
 static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 	var lead: Node3D = scene._rat
 	var saw := {}
+	var saw_shot := {}
 	var left := 180.0
 	var told := 0.0
 	while is_instance_valid(warden) and not bool(warden.is_beaten) and left > 0.0:
@@ -230,6 +245,10 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 			print("CHECK gate %.0f s: %s weak=%s meter=%.1f adults=%d" % [180.0 - left, warden.action, warden.weak, float(warden.infection.value), int(scene._colony.adult_count)])
 		elif told == 0.0:
 			told = left - 5.0
+		if _filming() and str(warden.action) not in saw_shot and str(warden.action) in ["chop", "sweep", "spent", "lantern", "thrust", "roar", "delayed", "smashed"]:
+			saw_shot[str(warden.action)] = true
+			await flow.wait_seconds(0.35)
+			await _shot(scene, "fight_" + str(warden.action))
 		if bool(warden.weak):
 			_put(scene, warden.global_position + Vector3(0.9, 0.0, 0.6))
 			lead.aim_override = warden.global_position
@@ -246,6 +265,21 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 	for move: String in ["chop", "sweep", "spent"]:
 		flow.check(saw.has(move), "Gate: he %s" % move)
 	flow.check(saw.has("lantern") or saw.has("delayed") or saw.has("thrust"), "Gate: his second phase (%s)" % str(saw.keys()))
+
+
+static func _filming() -> bool:
+	return "--first-night-film" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
+
+
+static func _shot(scene: Node, name: String) -> void:
+	if not _filming():
+		return
+	await RenderingServer.frame_post_draw
+	var cam := scene.get_viewport().get_camera_3d()
+	print("SHOT %s rat=%s cam=%s" % [name, scene._rat.global_position, cam.global_position if cam != null else Vector3.ZERO])
+	var folder := OS.get_environment("PLAAG_TEST_ROOT").path_join("first_night")
+	DirAccess.make_dir_recursive_absolute(folder)
+	scene.get_viewport().get_texture().get_image().save_png(folder.path_join(name + ".png"))
 
 
 ## A Lead Rat dead in the night goes down to the Nest and comes back to its lesson.

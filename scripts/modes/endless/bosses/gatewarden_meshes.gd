@@ -18,7 +18,7 @@ const INK_FAR := Knife.INK_FAR
 const RIM := 0.135
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {"lift": false, "hold": false, "chop": true, "gather": false, "swept": true, "draw": false, "lunge": true, "smash": true}
-const SHOWN := ["walk0", "guard", "lift", "chop", "gather", "swept", "spent0", "draw", "lunge", "hoist", "dash", "smash"]
+const SHOWN := ["walk0", "guard", "lift", "chop", "spent0", "draw", "hoist", "smash"]
 ## How far up the haft from his right hand the halberd's head sits.
 const HEAD := 2.35
 

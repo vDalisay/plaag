@@ -167,6 +167,11 @@ func _ready() -> void:
 
 ## Nothing of the town's own comes in the night.
 func _quiet() -> void:
+	game.round_title = "The First Night"
+	# One line teaches here: the HUD's own "Hold: Surge" stays quiet.
+	var hud := game.get_node_or_null("HUD")
+	if hud != null and "_hint_done" in hud:
+		hud.set("_hint_done", true)
 	game.vigil.on = false
 	for n: Node in [game.vigil, game.church, game.finds, game._spawner]:
 		n.process_mode = Node.PROCESS_MODE_DISABLED

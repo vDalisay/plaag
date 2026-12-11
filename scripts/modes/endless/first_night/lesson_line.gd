@@ -8,7 +8,8 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 ## 720-line units.
 const SIZE := 24
 const KEY_SIZE := 18
-const FOOT := 88.0
+## Above the HUD's ability mark at the foot of the screen (in 720ths of its height).
+const FOOT := 150.0
 const FADE := 0.55
 
 var _text := ""
