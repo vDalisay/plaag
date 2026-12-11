@@ -65,9 +65,7 @@ static func _hunt(flow: Node, scene: Node, kinds: Array, done: Callable, most: f
 
 
 static func _hand(flow: Node, scene: Node, ids: Array, label: String) -> void:
-	print("CHECK %s hand: waiting at %d ms (shown %s, lesson %d)" % [label, Time.get_ticks_msec(), scene.picker.visible, scene.first_night.lesson])
 	var up: bool = await _until(flow, func() -> bool: return scene.picker.visible, 30.0)
-	print("CHECK %s hand: %s at %d ms" % [label, up, Time.get_ticks_msec()])
 	flow.check(up, "%s: the hand is dealt" % label)
 	if not up:
 		return
@@ -284,6 +282,8 @@ static func _shot(scene: Node, name: String) -> void:
 static func _death(flow: Node, scene: Node, night: Node) -> void:
 	var lesson: int = night.lesson
 	await flow.wait_seconds(1.0)
+	var menu: Variant = scene.get_node("HUD").get("_pause")
+	flow.check(menu is Node and str((menu as Node).call("_entry", 2)) == "Skip the night", "Night: the pause menu offers Skip the night")
 	scene._rat.god_mode = false
 	scene._rat.health = 0.5
 	scene._rat.hit(5.0, scene._rat.global_position + Vector3.RIGHT, "check")
@@ -301,3 +301,17 @@ static func _death(flow: Node, scene: Node, night: Node) -> void:
 		await _shot(now, "nest_lesson_0")
 		await flow.wait_seconds(3.0)
 		await _shot(now, "nest_lesson_1")
+		# Leaving the Nest: back up to the lesson the Lead Rat died in.
+		now.call("_play")
+		var back: Node = null
+		var left := 90.0
+		while left > 0.0:
+			await flow.wait_seconds(0.5)
+			left -= 0.5
+			back = flow.get_tree().current_scene
+			if back != null and back.get("first_night") != null and is_instance_valid(back.get("first_night")):
+				break
+		var again: Node = back.get("first_night") if back != null else null
+		flow.check(again != null and int(again.get("lesson")) == lesson, "Death: out of the Nest, back to lesson %d (%s)" % [lesson, str(again.get("lesson")) if again != null else "none"])
+		flow.check(Run.nest_taught, "Death: the Nest's lesson is kept as taught")
+		await flow.wait_seconds(2.0)

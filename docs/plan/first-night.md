@@ -2,6 +2,8 @@
 
 The decisions are docs/adr/0012 (Surge goes where the pointer is) and docs/adr/0013 (the First Night), settled with the user in a grilling session on 2026-12-11; the words are in GLOSSARY.md (Surge, First Night, Drunkard, Gatewarden). This plan is the brief for the lanes that build them. Owner decisions are binding; values marked **default** are proposals the builder may tune and must report.
 
+**Status (2026-12-11): built.** All five lanes are done and merged into horde; what was built, the tuned values, the checks and the open points are in docs/handoffs/first-night.md.
+
 It supersedes docs/adr/0011's line that the first Play goes Telling then a Town run, and changes Surge everywhere.
 
 ## Pointer-led Surge (everywhere)

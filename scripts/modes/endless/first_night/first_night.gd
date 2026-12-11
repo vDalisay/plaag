@@ -468,9 +468,7 @@ func _level_hand(at: int, words: String) -> bool:
 	if words != "":
 		line.note(words)
 	game.picker.present(cards, game.stacks, game.current_offer, 0, 0, game.recipes, game.perks, 1, {"must": true})
-	print("FIRST_NIGHT hand at=%d level=%d shown=%s asking=%s ms=%d" % [at, int(game.level), game.picker.visible, str(game.rites.get("asking")), Time.get_ticks_msec()])
 	var ok := await _until(func() -> bool: return not game.picker.visible)
-	print("FIRST_NIGHT hand at=%d closed ok=%s perks=%s ms=%d" % [at, ok, str(game.stacks.keys()), Time.get_ticks_msec()])
 	line.note("")
 	return ok
 
