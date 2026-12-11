@@ -514,6 +514,13 @@ func _pad() -> void:
 	var panel: Node = title._settings_panel
 	await _wait(1.2)
 	var rows: Array = panel.get("_rows") if panel != null else []
+	var screen := Rect2(Vector2.ZERO, view.get_visible_rect().size)
+	var off: Array[String] = []
+	if panel != null:
+		for c: Control in panel.find_children("*", "Control", true, false):
+			if c.is_visible_in_tree() and c.focus_mode != Control.FOCUS_NONE and not screen.encloses(c.get_global_rect()):
+				off.append(str(c.name))
+	_say("every Settings control is on the screen %s %s" % [screen.size, ", ".join(off)], panel != null and off.is_empty())
 	var row := view.gui_get_focus_owner()
 	_say("Settings takes the pad's focus", row != null and rows.has(row))
 	await _pad_button(JOY_BUTTON_DPAD_DOWN)

@@ -56,6 +56,10 @@ const PAL_STRIP_GAP := 108.0
 const PAL_TOGGLE_X := 190.0
 const PAL_EXTRA_GAP := 22.0
 const PAL_CHANNELS: Array[String] = ["H", "S", "V"]
+## The page's least width (page units): the Palette's last strip ends 1216 in, and
+## a margin after it. A narrower screen (16:10 on a Steam Deck, 4:3) shrinks the
+## page to its width and holds it in the middle, top to bottom.
+const WIDE := 1264.0
 const PAL_ROWS := [
 	["Ink", "palette_ink"],
 	["Bone", "palette_bone"],
@@ -97,6 +101,8 @@ var _reset: Button
 var _closing := false
 var _page: Node2D
 var _half := 640.0
+var _k := 1.0                 # page units to pixels
+var _top := 0.0               # pixels of black over the page on a narrow screen
 var _focus := 0
 var _focus_ink := ""
 var _focus_ch := CH_NONE
@@ -430,8 +436,12 @@ func _palette_row(text: String, key: String, y: float) -> void:
 
 func _lay_out() -> void:
 	var k := size.y / 720.0 if size.y > 0.0 else 1.0
+	if size.x > 0.0 and size.x / k < WIDE:
+		k = size.x / WIDE
+	_k = k
+	_top = maxf(0.0, (size.y - 720.0 * k) * 0.5)
 	_page.scale = Vector2(k, k)
-	_page.position = Vector2(size.x * 0.5, 0.0)
+	_page.position = Vector2(size.x * 0.5, _top)
 	_half = size.x * 0.5 / k
 	var x0 := -_half + MARGIN
 	var xp := x0 + PAL_X
@@ -471,7 +481,7 @@ func _lay_out() -> void:
 
 
 func _place(c: Control, r: Rect2, k: float) -> void:
-	c.position = Vector2(r.position.x * k + size.x * 0.5, r.position.y * k)
+	c.position = Vector2(r.position.x * k + size.x * 0.5, r.position.y * k + _top)
 	c.size = r.size * k
 
 
@@ -719,7 +729,7 @@ func _close_picker(refocus := true) -> void:
 func _position_picker() -> void:
 	if _picker_key == "" or not _pal_swatches.has(_picker_key):
 		return
-	var k := size.y / 720.0 if size.y > 0.0 else 1.0
+	var k := _k
 	var pad := PICKER_PAD * k
 	var sv_sz := PICKER_SV * k
 	var gap := PICKER_GAP * k
@@ -969,7 +979,7 @@ func _source_swatch(key: String) -> Color:
 func _draw_page() -> void:
 	var p := _page
 	var font := UiKit.body_font()
-	p.draw_rect(Rect2(-_half - 20.0, -20.0, _half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
+	p.draw_rect(Rect2(-_half - 20.0, -_top / _k - 20.0, _half * 2.0 + 40.0, size.y / _k + 40.0), MenuArt.INK_COLOR)
 	var x0 := -_half + MARGIN
 	var xp := x0 + PAL_X
 	p.draw_string(font, Vector2(x0, NAME_Y), "Settings", HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, MenuArt.BONE_COLOR)
