@@ -4565,8 +4565,17 @@ func exercise() -> void:
 	await capture_frame("results")
 	panel._on_continue_pressed()
 	await wait_seconds(1.6)
-	var nest := get_tree().current_scene
-	check(nest.scene_file_path == "res://scenes/nest.tscn", "Continue to the Nest")
+	# The Results' way home is the Shire (docs/adr/0011); its Nest is bitten from there.
+	var home := get_tree().current_scene
+	check(home != null and home.scene_file_path.contains("shire"), "Continue to the Shire (%s)" % (home.scene_file_path if home else "none"))
+	Run.open_nest()
+	var nest: Node = null
+	for i in 40:
+		await wait_seconds(0.25)
+		nest = get_tree().current_scene
+		if nest != null and nest.scene_file_path == "res://scenes/nest.tscn":
+			break
+	check(nest != null and nest.scene_file_path == "res://scenes/nest.tscn", "Down from the Shire to the Nest")
 	await capture_frame("nest")
 	# An old save's Nest becomes boosts once: the same ids kept, the rest paid back.
 	var kept: Dictionary = Run.mode_progress.duplicate()
@@ -4587,7 +4596,16 @@ func exercise() -> void:
 	check(Run.bones == balance - price and Run.mode_progress.get("max_health") == 1, "Reload rank")
 	nest.choose("play")
 	await wait_seconds(1.6)
-	var next := get_tree().current_scene
+	var shire_up := get_tree().current_scene
+	check(shire_up != null and shire_up.scene_file_path.contains("shire"), "The Nest's Play goes up to the Shire (%s)" % (shire_up.scene_file_path if shire_up else "none"))
+	# A Run begins from the Shire's Town door.
+	Run.start_round()
+	var next: Node = null
+	for i in 80:
+		await wait_seconds(0.25)
+		next = get_tree().current_scene
+		if next != null and next.scene_file_path.ends_with("endless/round.tscn") and next.get("_rat") != null:
+			break
 	check(next.scene_file_path.ends_with("endless/round.tscn") and next._rat.max_health == next.START_HEALTH + 1.0 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
 	# Revival: the blow that would end the Run is shaken off once, at half the wounds.
 	next._rat.revivals = 1

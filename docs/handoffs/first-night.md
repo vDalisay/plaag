@@ -59,6 +59,7 @@ Growth is 35 % → 55 % (after the hen) → 74 % (after the Drunkard) → 100 % 
 | `--shire-film=start,plate` rendered | PASS |
 | `--boss-gallery=gatewarden` rendered | PASS |
 | `--surge-check` | PASS, 4 checks |
+| `--endless-check` (the whole Endless flow) | PASS, 295 checks, 35 s |
 | Quick suite | PASS |
 
 The Gatewarden's ink shares, counted the same way beside the loved Executioner in the same view: black 44 against 41, bone 1 against 1, grey 51 against 53, red 0.2 against 0.3, teal 3.9 against 4.4. The count is inflated by the hatching and is good only for the comparison.
@@ -69,6 +70,7 @@ Stills are in docs/work/first_night/: `gatewarden/` (engine and executioner at 1
 
 - **Not played by hand.** Every lesson was driven by the check through the real controls (the Lead Rat's movement, Surge at a point, the picker), not by a person's pad or mouse. Feel and difficulty, above all the Gatewarden's "simple but hard", wait on the user's playtest.
 - **The night prints cold, like every Round.** Its stills sample blue over red (paper about 209, 215, 219). This comes from the whole-screen palette pass (`scripts/style/palette.gd`), whose default since 2026-12-05 is the cold look, not from anything the night sets. The night was left as the rest of the game is. Warming it would be a change to the game's palette, through Settings or that default.
+- `--endless-check` had been failing on horde since the Shire was merged: it still expected the Results' Continue and the Nest's Play to open the Nest and a Run. It now expects the Shire after each, then goes down to the Nest and starts the Run from there.
 - The death check covers lesson 3. Other lessons go through the same checkpoint code.
 - Most runs count one warning, "ObjectDB instances leaked at exit". Endless runs of 2026-12-09, before this work, show the same; it was not investigated.
 
