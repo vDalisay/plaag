@@ -1,5 +1,5 @@
-## Opt-in film of the title and the Endless pause (--menu-film=title, esc, loop or story,
-## add ,reduced for reduced motion). Started by the Endless probe; it lives on /root
+## Opt-in film of the title and the Endless pause (--menu-film=title, esc, loop, story
+## or pad, add ,reduced for reduced motion). Started by the Endless probe; it lives on /root
 ## so it outlasts the scene changes. Pictures go to PLAAG_TEST_ROOT, numbers to the log.
 ## The ESC film poses a run (Perks granted, a Death Toll, a Chain, a time) so the
 ## half has something to show; nothing is saved.
@@ -42,6 +42,8 @@ func _ready() -> void:
 		await _loop()
 	elif what == "story":
 		await _story()
+	elif what == "pad":
+		await _pad()
 	else:
 		await _title()
 	print("MENU_FILM ok=", _ok)
@@ -468,6 +470,142 @@ func _loop() -> void:
 	_say("back at the title", await _until_scene(TITLE))
 	await _wait(1.5)
 	await _expose("loop_07_title_again")
+
+
+# ---------------------------------------------------------------------- the pad
+## A pad alone, with real joypad events as a Steam Deck sends them: the d-pad and
+## the stick move the title's focus, A chooses, B backs out of Settings. A tap on the
+## page's ground takes the focus first (the Deck's screen is a mouse), and A must still
+## work. Then the Shire (the stick walks, RT gnaws the threshold through) and the run
+## (the stick walks, Start pauses, B unpauses).
+func _pad() -> void:
+	Settings.set("story_seen", true)
+	Run.first_night_done = true
+	Run.shire_at = "town"
+	for a: String in ["ui_accept", "ui_cancel", "ui_up", "ui_down", "ui_left", "ui_right"]:
+		var on_pad: Array = InputMap.action_get_events(a).filter(func(e: InputEvent) -> bool:
+			return e is InputEventJoypadButton or e is InputEventJoypadMotion)
+		print("MENU pad %s: %s" % [a, ", ".join(on_pad.map(func(e: InputEvent) -> String: return e.as_text()))])
+		_say("%s has a pad binding" % a, not on_pad.is_empty())
+	await _wait(0.5)
+	get_tree().change_scene_to_file(TITLE)
+	_say("the title opens", await _until_scene(TITLE))
+	var title: Control = get_tree().current_scene
+	var began := Time.get_ticks_msec()
+	while not title.page.ready_art and Time.get_ticks_msec() - began < 8000:
+		await get_tree().process_frame
+	await _wait(1.0)
+	var view := get_viewport()
+	_say("Play has the focus at the start", view.gui_get_focus_owner() == title._buttons[0])
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_say("the d-pad moves the focus down", title.focus == 1)
+	await _pad_stick(JOY_AXIS_LEFT_Y, 1.0)
+	_say("the stick moves the focus down", title.focus == 2)
+	await _pad_button(JOY_BUTTON_DPAD_UP)
+	_say("the d-pad moves the focus up", title.focus == 1)
+	await _expose("pad_00_title_settings_lit")
+	# A tap on the black beside the words, as the Deck's screen sends it.
+	await _tap(view.get_visible_rect().size * Vector2(0.75, 0.85))
+	print("MENU pad: after a tap on the ground the focus is on ", view.gui_get_focus_owner())
+	view.gui_release_focus()
+	await _pad_button(JOY_BUTTON_A)
+	_say("with the focus gone, A still chooses the lit word", await _until(func() -> bool:
+		return title._settings_panel != null and is_instance_valid(title._settings_panel) and title._settings_panel.is_inside_tree(), 5000))
+	var panel: Node = title._settings_panel
+	await _wait(1.2)
+	var rows: Array = panel.get("_rows") if panel != null else []
+	var row := view.gui_get_focus_owner()
+	_say("Settings takes the pad's focus", row != null and rows.has(row))
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_say("the d-pad moves through Settings", view.gui_get_focus_owner() != row and view.gui_get_focus_owner() != null)
+	await _expose("pad_01_settings")
+	view.gui_release_focus()
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_say("a pad gives Settings its focus back", rows.has(view.gui_get_focus_owner()))
+	await _pad_button(JOY_BUTTON_B)
+	_say("B closes Settings", await _until(func() -> bool: return title._settings_panel == null, 5000))
+	await _wait(0.6)
+	_say("back on Settings", title.focus == 1 and view.gui_get_focus_owner() == title._buttons[1])
+	await _pad_button(JOY_BUTTON_DPAD_UP)
+	await _pad_button(JOY_BUTTON_A)
+	_say("A on Play leaves the title", title.leaving)
+	_say("Play opens the Shire", await _until_scene(Run.SHIRE_SCENE))
+	var shire: Node = get_tree().current_scene
+	await _until(func() -> bool: return shire.is_processing() and shire.revealing == "" and shire.ravaging == "", 15000)
+	await _wait(1.0)
+	var rat: Node3D = shire._rat
+	var from := rat.global_position
+	await _pad_stick(JOY_AXIS_LEFT_X, -1.0, 0.5)
+	var walked := rat.global_position.distance_to(from)
+	print("MENU pad: the stick walked the Lead Rat %.2f m on the Shire" % walked)
+	_say("the stick walks the Lead Rat on the Shire", walked > 0.5)
+	await _pad_stick(JOY_AXIS_LEFT_X, 1.0, 0.5)
+	await _wait(0.3)
+	print("MENU pad: on the Shire the Lead Rat stands at '%s'" % shire.over)
+	await _expose("pad_02_shire")
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	var broke: bool = await _until(func() -> bool: return shire.broke != "", 6000)
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_say("RT gnaws the threshold through", broke)
+	_say("the threshold opens a run", await _until_scene(Run.config.round_scene, 25000))
+	var round_: Node = get_tree().current_scene
+	round_._rat.god_mode = true
+	await _play_on(round_, 4.0)
+	from = round_._rat.global_position
+	await _pad_stick(JOY_AXIS_LEFT_X, 1.0, 0.8)
+	walked = round_._rat.global_position.distance_to(from)
+	print("MENU pad: the stick walked the Lead Rat %.2f m in the run" % walked)
+	_say("the stick walks the Lead Rat in the run", walked > 0.5)
+	await _expose("pad_03_run")
+	await _pad_button(JOY_BUTTON_START)
+	await _wait(1.2)
+	var hud: Node = round_.get_node("HUD")
+	var menu: Control = hud._pause
+	_say("Start pauses the run", get_tree().paused and menu != null and menu.visible)
+	var lit: int = menu.focus if menu != null else -1
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_say("the d-pad moves through the pause", menu != null and menu.focus != lit)
+	await _expose("pad_04_pause")
+	await _pad_button(JOY_BUTTON_B)
+	_say("B unpauses", await _until(func() -> bool: return not get_tree().paused, 5000))
+
+
+func _pad_button(button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		e.pressure = 1.0 if down else 0.0
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+
+func _pad_axis(axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	Input.parse_input_event(e)
+
+
+## Tilts a stick for `hold` seconds and lets it back.
+func _pad_stick(axis: JoyAxis, value: float, hold := 0.12) -> void:
+	_pad_axis(axis, value)
+	await _wait(hold)
+	_pad_axis(axis, 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _tap(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.global_position = at
+		e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame
 
 
 # ---------------------------------------------------------------------- the telling

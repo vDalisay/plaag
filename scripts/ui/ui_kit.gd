@@ -188,6 +188,20 @@ static func is_gamepad() -> bool:
 	return s != null and s.has_method("is_gamepad") and bool(s.call("is_gamepad"))
 
 
+## A press meant for a menu's focus: a direction or accept from the keys or a stick, or
+## any pad button. A menu whose focus was taken by a click or a touch on its ground (a
+## Steam Deck's screen does that) gives the focus back on one of these, or a pad is dead.
+static func wakes_focus(event: InputEvent) -> bool:
+	if not event.is_pressed() or event.is_echo():
+		return false
+	if event is InputEventJoypadButton:
+		return true
+	for a: String in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept"]:
+		if event.is_action_pressed(a):
+			return true
+	return false
+
+
 # ---------------------------------------------------------------- input prompts
 ## The glyph text for `action` on the device the player last used, from the
 ## InputMap (so rebinding shows up), e.g. "Enter" / "A", "Esc" / "Start".

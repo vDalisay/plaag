@@ -183,6 +183,11 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or (InputMap.has_action("pause") and event.is_action_pressed("pause")):
 		get_viewport().set_input_as_handled()
 		close()
+		return
+	# A click or a touch on the page's ground took the focus; give it back to the first row.
+	if focused == null and not _rows.is_empty() and UiKit.wakes_focus(event):
+		get_viewport().set_input_as_handled()
+		_rows[0].grab_focus()
 
 
 ## Emits `closed` and frees the page under the swarm (also what Back does).

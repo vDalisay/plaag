@@ -89,6 +89,25 @@ func _ready() -> void:
 	if cli_enemy:
 		palette_enemy = EnemyInk.bright()
 	_apply_window()
+	# The pads the game can see go in its log, so a pad that does nothing (Steam Input,
+	# Remote Play) can be told from one the game never got.
+	# (A method, not a lambda, and let go on exit: Input outlives the scripts, and a
+	# lambda left on its signal crashes the engine as it shuts down.)
+	var pads := Input.get_connected_joypads()
+	var names := PackedStringArray()
+	for d in pads:
+		names.append("%d '%s'" % [d, Input.get_joy_name(d)])
+	print("PADS %d %s" % [pads.size(), ", ".join(names)])
+	Input.joy_connection_changed.connect(_on_pad)
+
+
+func _exit_tree() -> void:
+	if Input.joy_connection_changed.is_connected(_on_pad):
+		Input.joy_connection_changed.disconnect(_on_pad)
+
+
+func _on_pad(device: int, connected: bool) -> void:
+	print("PAD %d '%s' %s" % [device, Input.get_joy_name(device), "connected" if connected else "gone"])
 
 
 func _input(event: InputEvent) -> void:
@@ -105,6 +124,7 @@ func _input(event: InputEvent) -> void:
 		dev = Device.KEYBOARD_MOUSE
 	if dev >= 0 and dev != last_device:
 		last_device = dev
+		print("INPUT %s" % ("pad %d" % event.device if dev == Device.GAMEPAD else "keys and mouse"))
 		device_changed.emit(dev)
 
 

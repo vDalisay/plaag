@@ -271,6 +271,14 @@ func _on_settings_closed() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _in_settings or leaving:
 		return
+	# A click or a touch off the words takes the focus from them; the next press from
+	# the keys or a pad gives it back to the word still lit, and accept chooses it.
+	if get_viewport().gui_get_focus_owner() == null and UiKit.wakes_focus(event):
+		get_viewport().set_input_as_handled()
+		_buttons[focus].grab_focus()
+		if event.is_action_pressed("ui_accept"):
+			_choose(focus)
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_buttons[QUIT].grab_focus()
