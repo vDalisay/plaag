@@ -25,6 +25,8 @@ const HangedTree := preload("res://scripts/modes/endless/church/hanged_tree.gd")
 const PerkDef := preload("res://scripts/modes/endless/perk_def.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Prey := preload("res://scripts/modes/endless/prey.gd")
+const Mauled := preload("res://scripts/modes/endless/first_night/mauled.gd")
+const RoadDead := preload("res://scripts/modes/endless/first_night/road_dead.gd")
 const GATEWARDEN := "res://scenes/modes/endless/first_night/gatewarden.tscn"
 
 enum { TREE, HEN, SCRAPS, DRUNKARD, SURGE, MOVE, FARM, GATE }
@@ -47,17 +49,16 @@ const STREETS := [
 	["sheepfold", "ploughed"], ["ploughed", "stubble"], ["shrine", "orchard"], ["farmstead", "ploughed"],
 	["crossroads", "stubble"],
 ]
-## The night's page inks (docs/plan/first-night.md: lantern, warm, never blue). The
-## final palette pass (scripts/style/palette.gd) prints the page's paper and greys in
-## colder inks; these are set against it, so that through the default palette the
-## paper prints about 229 219 203, the fourth 98 92 85, the shade 32 28 24 and the
-## black 11 8 5, each with red over green over blue, and through a colder palette
-## of the player's (bone 191 206 224) still never blue. Fitted by a model of that
-## pass; the night's films are measured against it (docs/handoffs/first-night.md).
-const PAPER := Color(0.976, 0.875, 0.667)
-const FOURTH := Color(0.443, 0.388, 0.282)
-const SHADE := Color(0.176, 0.137, 0.082)
-const BLACK := Color(0.098, 0.055, 0.016)
+## The night prints in the game's own cool inks, like every street; only the
+## Gatewarden's lantern warms the page round it (gatewarden.gd, page warm_at; the
+## user's call of 2026-12-11). The final palette pass (scripts/style/palette.gd)
+## prints the page's paper and greys in colder inks, so the lantern's warm paper and
+## fourth are set against it: through the default palette they print about
+## 229 219 203 and 98 92 85, red over green over blue, and through a colder palette
+## of the player's (bone 191 206 224) still never blue
+## (docs/work/first_night/palette_model.py).
+const LAMP_PAPER := Color(0.976, 0.875, 0.667)
+const LAMP_FOURTH := Color(0.443, 0.388, 0.282)
 ## Where the Lead Rat stands as each lesson begins (x along the road).
 const STARTS: Array[float] = [-9.0, 22.0, 50.0, 80.0, 110.0, 148.0, 178.0, 228.0]
 ## How big it is drawn as each lesson begins, of a grown Lead Rat.
@@ -70,6 +71,8 @@ const TREE_AT := Vector3(-5.0, 0.0, 11.0)
 ## What the Drunkard carries and what the Gatewarden keeps (Bones).
 const PURSE := 160
 const WARDEN_PURSE := 100
+## Where the Mauled lies on the road, below the gate's yard (x).
+const MAULED_X := 232.0
 ## The Drunkard's meals, and the Pups each of them births.
 const DRUNK_MEALS := 4
 const DRUNK_LITTER := 2
@@ -85,6 +88,7 @@ var line: LessonLine
 var checkpoint := {}
 var drunkard: Node3D
 var warden: Node3D
+var mauled: Node3D
 var yard: Node3D
 var tree: Node3D
 ## Every stop of the night (a death, the end) moves this on, and a lesson in flight stops.
@@ -170,6 +174,9 @@ func _ready() -> void:
 	yard = GateYard.new()
 	game.add_child(yard)
 	yard.setup(self)
+	var dead := RoadDead.new()
+	game.add_child(dead)
+	dead.setup(game, yard.gate_x(), yard.wall_z())
 	if _fresh and lesson > TREE:
 		catch_up(lesson)
 	print("FIRST_NIGHT begin lesson=%d (%s) fresh=%s" % [lesson, NAMES[lesson], str(_fresh)])
@@ -179,7 +186,7 @@ func _ready() -> void:
 ## Nothing of the town's own comes in the night.
 func _quiet() -> void:
 	game.round_title = "The First Night"
-	_warm_page()
+	_lamp_inks()
 	# One line teaches here: the HUD's own "Hold: Surge" stays quiet.
 	var hud := game.get_node_or_null("HUD")
 	if hud != null and "_hint_done" in hud:
@@ -192,15 +199,13 @@ func _quiet() -> void:
 	game.escort_at = INF
 
 
-## The night prints its page in its own warm inks (PAPER, FOURTH, SHADE, BLACK).
-func _warm_page() -> void:
+## The inks the Gatewarden's lantern warms the page in.
+func _lamp_inks() -> void:
 	var page: ShaderMaterial = game.get("_ink_page")
 	if page == null:
 		return
-	page.set_shader_parameter("pal_cream", PAPER)
-	page.set_shader_parameter("pal_fourth", FOURTH)
-	page.set_shader_parameter("pal_shade", SHADE)
-	page.set_shader_parameter("pal_black", BLACK)
+	page.set_shader_parameter("warm_cream", LAMP_PAPER)
+	page.set_shader_parameter("warm_fourth", LAMP_FOURTH)
 
 
 ## Started at a later lesson with nothing carried (the flag): what the lessons
@@ -439,6 +444,15 @@ func _farm_lesson() -> bool:
 
 func _gate_lesson() -> bool:
 	var rat: Node3D = game._rat
+	# Below the gate a man of the Watch lies torn open, a Perk's page in his hand.
+	mauled = Mauled.new()
+	game.add_child(mauled)
+	mauled.setup(game, Vector3(maxf(MAULED_X, rat.global_position.x + 7.0), 0.0, ROAD_Z - 0.9))
+	line.say("Something tore him open. He holds a page: walk over it", _move_key())
+	if not await _until(func() -> bool: return mauled.taken):
+		return false
+	if not await _deal([Mauled.PERK], "From the dead", "The dead can hold a Perk. Take it: it is yours for the whole Run."):
+		return false
 	line.say("The Town's gate", _move_key())
 	if not await _until(func() -> bool: return rat.global_position.x > yard.yard_x() + 6.0):
 		return false
@@ -446,7 +460,10 @@ func _gate_lesson() -> bool:
 	warden = scene.instantiate()
 	warden.position = yard.warden_spot()
 	warden.wander_bounds = yard.fight_rect()
+	warden.gate_at = Vector3(yard.gate_x(), 0.0, yard.wall_z() + 1.6)
 	game.add_child(warden)
+	warden.called_watch.connect(func() -> void: line.say("He calls the Watch. Each you kill breeds"))
+	warden.came_down.connect(func() -> void: line.say("He leans on his halberd after his blows. Then, Surge", "surge"))
 	yard.rain(true)
 	line.say("He leans on his halberd after his blows. Then, Surge", "surge")
 	if not await _until(func() -> bool: return not is_instance_valid(warden) or bool(warden.is_beaten)):
@@ -491,6 +508,22 @@ func _level_hand(at: int, words: String) -> bool:
 	if words != "":
 		line.note(words)
 	game.picker.present(cards, game.stacks, game.current_offer, 0, 0, game.recipes, game.perks, 1, {"must": true})
+	var ok := await _until(func() -> bool: return not game.picker.visible)
+	line.note("")
+	return ok
+
+
+## A hand of `ids` that is not a level's: dealt, a note under it, and taken.
+func _deal(ids: Array, offer: String, words: String) -> bool:
+	game.current_offer = offer
+	game.hand_picks = 1
+	game.picker.burns = 0
+	game.picker.can_lock = false
+	var cards := []
+	for id: String in ids:
+		cards.append(_perk(id))
+	line.note(words)
+	game.picker.present(cards, game.stacks, offer, 0, 0, game.recipes, game.perks, 1, {"must": true})
 	var ok := await _until(func() -> bool: return not game.picker.visible)
 	line.note("")
 	return ok

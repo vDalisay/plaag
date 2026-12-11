@@ -86,10 +86,13 @@ const SHRINK := [1.0, 1.03, 1.07, 1.12, 1.12]
 const ROCK := [0.0, 0.045, 0.0, -0.045]
 ## The anims' drawings a second, and the candle's flame and the ruins' fires in their
 ## uneven orders (the fires' smoke rises in turn).
-const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0, "blaze": 9.0, "blaze_s": 9.0, "plume": 6.0}
+const ANIM_FPS := {"smoke": 4.0, "flag": 6.0, "crow": 5.0, "flame": 8.0, "blaze": 9.0, "blaze_s": 9.0, "plume": 6.0,
+		"sheep": 1.5, "walker": 5.0, "walker_w": 5.0}
 const FLAME_ORDER := [0, 1, 2, 1, 3, 0, 2, 3]
 const BLAZE_ORDER := [0, 2, 1, 3, 5, 4, 1, 0, 3, 2, 4, 5]
-const ORDERS := {"flame": FLAME_ORDER, "blaze": BLAZE_ORDER, "blaze_s": BLAZE_ORDER}
+## A sheep keeps its head down in the grass, and lifts it now and then.
+const SHEEP_ORDER := [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+const ORDERS := {"flame": FLAME_ORDER, "blaze": BLAZE_ORDER, "blaze_s": BLAZE_ORDER, "sheep": SHEEP_ORDER}
 ## How far the candle's warmth reaches in the page's inks (metres; page.gdshader warm_at).
 const CANDLE_WARM := 17.0
 ## The Lead Rat's own light (the user's ask of 2026-12-10; page.gdshader glow_at): how
@@ -124,6 +127,16 @@ const CROWS := [[Vector2(0.5, -9.5), 6.0, 2.6, 0.32, 0.0], [Vector2(0.5, -9.5), 
 ## The crows over each other ruin, as CROWS but their middle off the top of its
 ## print, so they wheel over the sky and not over its black.
 const RUIN_CROWS := [[Vector2(0.0, -1.7), 5.2, 1.5, 0.3, 0.7], [Vector2(1.0, -0.9), 3.8, 0.9, -0.36, 3.0]]
+## Crows wheeling over the open land (the user's ask of 2026-12-11, the map more
+## alive), as CROWS but their middle on the map.
+const WILD_CROWS := [[Vector2(14.0, -1.5), 5.5, 2.2, 0.26, 0.5], [Vector2(13.0, -2.0), 3.8, 1.5, -0.31, 2.2],
+		[Vector2(-31.0, 9.5), 6.0, 2.4, 0.22, 1.3]]
+## Folk on the roads, going about: [the road (Land.ROADS), the stretch of it they
+## walk to and fro (from and to, as parts of its length), metres a second, and where
+## on their round they start (a part of it)].
+const WALKERS := [[5, 0.28, 0.9, 0.55, 0.1], [0, 0.04, 0.7, 0.5, 0.62], [2, 0.08, 0.92, 0.45, 0.35]]
+## How far south of the road's middle a walker's feet are.
+const WALK_OFF := 0.25
 ## A ravage: the fire's run from the landmark out over its land (seconds), how far
 ## it runs (past 1 its front is past the farthest thing it burns), its depth in
 ## metres, and how far out (metres) it must be before the landmark falls.
@@ -193,6 +206,7 @@ var _clock := 0.0
 var _ticks := 0
 var _anims: Array = []        # {"mesh", "frames", "fps", "phase"}
 var _crows: Array = []        # {"node", "middle", "rx", "rz", "speed", "start"}
+var _walkers: Array = []      # {"node", "anim", "path", "along", "from", "to", "speed", "start", "east", "west"}
 var _boat: Node3D
 var _water: ShaderMaterial    # the river's
 var _trickles: Array[ShaderMaterial] = []   # the blood's runs off the ruins into it
@@ -655,7 +669,19 @@ func _lay_places() -> void:
 			if id != "pits" and _burning.has(id):
 				crow.visible = false
 				(_burning[id]["crows"] as Array).append(crow)
+	for c: Array in WILD_CROWS:
+		var crow := _add_anim(self, "crow", frames["crow"], float(c[4]) * 0.3, CROW_Y)
+		_crows.append({"node": crow, "middle": c[0], "rx": c[1], "rz": c[2], "speed": c[3], "start": c[4]})
+	for w: Array in WALKERS:
+		var path: Array = _scroll.smooth(Land.ROADS[w[0]], 0.5)
+		var along := PackedFloat32Array([0.0])
+		for i in range(1, path.size()):
+			along.append(along[i - 1] + (path[i] as Vector2).distance_to(path[i - 1]))
+		var holder := _add_anim(self, "walker", frames["walker"], float(w[4]), ANIM_Y)
+		_walkers.append({"node": holder, "anim": _anims[-1], "path": path, "along": along, "from": float(w[1]) * along[-1],
+				"to": float(w[2]) * along[-1], "speed": w[3], "start": w[4], "east": frames["walker"], "west": frames["walker_w"]})
 	_step_crows()
+	_step_walkers()
 	for id: String in _burning:
 		var r: Rect2 = _burning[id]["rect"]
 		var front := _quad(self, r, null, FRONT_Y)
@@ -869,6 +895,7 @@ func _tick() -> void:
 		var f: int = order[k % order.size()] if not order.is_empty() else k % frames.size()
 		((a["mesh"] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("print_tex", frames[f])
 	_step_crows()
+	_step_walkers()
 	if _boat != null:
 		_boat.rotation.y = ROCK[int(t * 4.0) % ROCK.size()]
 	_flicker = int(t * FLICKER_FPS)
@@ -929,6 +956,24 @@ func _step_crows() -> void:
 		var a := float(c["start"]) + float(c["speed"]) * t
 		var m: Vector2 = c["middle"]
 		(c["node"] as Node3D).position = Vector3(m.x + cos(a) * float(c["rx"]), 0.0, m.y + sin(a) * float(c["rz"])) - (c["node"] as Node3D).get_parent().global_position
+
+
+## Folk on the roads walk their stretch to and fro, facing the way they go.
+func _step_walkers() -> void:
+	var t := _ticks / FPS
+	for w: Dictionary in _walkers:
+		var span: float = float(w["to"]) - float(w["from"])
+		var m := fposmod(float(w["start"]) * span * 2.0 + float(w["speed"]) * t, span * 2.0)
+		var on: float = float(w["from"]) + (m if m < span else span * 2.0 - m)
+		var path: Array = w["path"]
+		var along: PackedFloat32Array = w["along"]
+		var i := clampi(along.bsearch(on), 1, path.size() - 1)
+		var a: Vector2 = path[i - 1]
+		var b: Vector2 = path[i]
+		var p := a.lerp(b, clampf((on - along[i - 1]) / maxf(along[i] - along[i - 1], 0.001), 0.0, 1.0))
+		(w["anim"] as Dictionary)["frames"] = w["east"] if (b.x >= a.x) == (m < span) else w["west"]
+		var node := w["node"] as Node3D
+		node.position = Vector3(p.x, 0.0, p.y + WALK_OFF) - node.get_parent().global_position
 
 
 ## The open place whose landmark the Lead Rat stands on (Land.zone()), the nearest

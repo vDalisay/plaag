@@ -69,6 +69,15 @@ const CANDLE_H := 7.4
 ## The window's light: a thing's shadow lies this far south-east on the desk for each
 ## metre of its height.
 const SUN := Vector2(0.5, 0.58)
+## Each landmark's shadow on the paper, thrown east by the same light (the user's ask
+## of 2026-12-11): the west and east ends of its foot, the foot's line, and how far
+## east past its foot it reaches (metres).
+const CASTS := {"town": [27.0, 50.0, 10.3, 5.0], "harbour": [-14.5, -3.0, -11.0, 2.6], "pits": [15.0, 30.0, -12.0, 4.2],
+		"countryside": [-49.0, -36.0, -9.2, 3.6], "abbey": [-29.0, -18.5, 18.2, 3.2], "nest": [-50.5, -42.0, 17.2, 2.4],
+		"starstone": [2.0, 10.0, 15.0, 2.8], "night": [33.0, 37.2, 18.9, 2.4]}
+## Sheep at graze on the open land (each where the anim "sheep" stands).
+const SHEEP := [Vector2(-32.4, -1.4), Vector2(-35.8, -0.7), Vector2(-33.6, 0.4), Vector2(9.8, -0.3), Vector2(-12.4, 8.8),
+		Vector2(-15.4, 9.3), Vector2(30.2, 6.2)]
 
 ## Printed apart by svg(true): name -> {"rect": Rect2 (metres), "svg": String,
 ## "in": the landmark it belongs to or "", "pivot": Vector2 (metres)}. The
@@ -76,7 +85,8 @@ const SUN := Vector2(0.5, 0.58)
 var prints := {}
 ## Drawn about their own origin by svg(true): name -> {"rect": Rect2, "frames":
 ## [String]}: "smoke", "flag", "crow", "flame", "blaze" (a great fire), "blaze_s" (a
-## small one), "plume" (a great fire's smoke).
+## small one), "plume" (a great fire's smoke), "sheep" (grazing, its head down or
+## up), "walker" and "walker_w" (a man on the roads, striding east or west).
 var anims := {}
 ## Where the anims stand: [name, the landmark they belong to or "", Vector2]. One
 ## standing on a ruin printed apart belongs to "<id>@ruin".
@@ -140,12 +150,15 @@ func svg(apart := false) -> String:
 		_mountains(m[0], float(m[1]))
 	for t: Vector2 in Land.TUFTS:
 		_land(t, _tuft.bind(t), _stubble.bind(t))
+	for at: Vector2 in SHEEP:
+		if not _wasted(at):
+			_spot("sheep", at)
 	for id: String in _burnt():
 		_scorch(id)
 	for row: Array in [["countryside", _farmstead, _farmstead_ruin], ["harbour", _harbour, _harbour_ruin],
 			["pits", _church, _church_ruin], ["town", _city, _city_ruin], ["abbey", _ruins, null], ["nest", _burrow, null],
 			["starstone", _ring, null], ["night", _night_tree, null]]:
-		_landmark(row[0], row[1], row[2])
+		_landmark(row[0], _cast_under.bind(row[0], row[1]), _cast_under.bind(row[0], row[2]) if row[2] != null else null)
 	_rolls()
 	var whole := '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">%s</svg>' % [
 		int(SHEET.size.x * 10), int(SHEET.size.y * 10), int(SHEET.size.x * 10), int(SHEET.size.y * 10), "".join(_out)]
@@ -161,6 +174,9 @@ func svg(apart := false) -> String:
 		_anim("blaze", 6, _blaze.bind(1.3))
 		_anim("blaze_s", 6, _blaze.bind(0.75))
 		_anim("plume", 6, _plume)
+		_anim("sheep", 2, _sheep)
+		_anim("walker", 4, _walker.bind(1.0))
+		_anim("walker_w", 4, _walker.bind(-1.0))
 		for name: String in _regions:
 			var r: Rect2 = (_regions[name][1] as Rect2).grow(0.25)
 			prints[name] = {"rect": r, "svg": _wrap(_regions[name][0], r), "in": "", "pivot": r.get_center()}
@@ -221,6 +237,43 @@ func _land(at: Vector2, stand: Callable, waste: Callable) -> void:
 	waste.call()
 	_gather(keep2, id + "@waste")
 	_rng.state = after
+
+
+## Whether `at` lies in the waste of an Area drawn ravaged.
+func _wasted(at: Vector2) -> bool:
+	for id: String in _burnt():
+		if Land.waste(id).has_point(at):
+			return true
+	return false
+
+
+## A landmark drawn by `draw` at `b`, its shadow (CASTS) thrown on the paper first, in
+## its print, so that it comes and goes and grows with it.
+func _cast_under(b: Vector2, id: String, draw: Callable) -> void:
+	if CASTS.has(id):
+		var c: Array = CASTS[id]
+		_cast_hatch(c[0], c[1], c[2], c[3], 9 if c[1] - c[0] > 14.0 else 6, id.hash())
+	draw.call(b)
+
+
+## A shadow on the paper east of a thing whose foot runs from `x0` to `x1` along `foot`,
+## cut as a woodcut cuts one: a family of ink strokes from under the thing out east,
+## thick and close at its foot, thinner, shorter and further apart away from it, one
+## or two left out. Its dice are its own (`seed`), so the sheet's are not moved.
+func _cast_hatch(x0: float, x1: float, foot: float, reach: float, rows: int, seed: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed
+	var y := foot - 0.4
+	for i in rows:
+		var f := float(i) / maxf(rows - 1.0, 1.0)
+		var gap := lerpf(0.3, 0.5, f) * r.randf_range(0.8, 1.25)
+		if i > 0 and i < rows - 1 and r.randf() < 0.14:
+			y += gap
+			continue
+		var start := lerpf(x1 - (x1 - x0) * 0.2, x0 + (x1 - x0) * 0.55, f * 0.75) + r.randf_range(-0.5, 0.5)
+		var end := x1 + reach * (1.0 - 0.62 * f) * r.randf_range(0.55, 1.1)
+		_sliver(Vector2(start, y), Vector2(end, y + (end - start) * 0.06), lerpf(0.36, 0.16, f) * r.randf_range(0.85, 1.15), INK)
+		y += gap
 
 
 ## The Areas drawn ravaged on this sheet, in or out of their ravage.
@@ -1175,6 +1228,51 @@ func _crow(k: int) -> void:
 	_poly([Vector2(-0.1, 0.1) * s, Vector2(0.0, 0.34) * s, Vector2(0.12, 0.1) * s], INK)
 
 
+## A sheep at graze facing west, its feet on the origin: its head down in the grass
+## (0) or up (1). Pale wool in an ink rim, its curls cut in ink, its head black.
+func _sheep(k: int) -> void:
+	var c := Vector2(0.06, -0.46)
+	for leg: Vector2 in [Vector2(-0.3, 0.0), Vector2(-0.14, 0.04), Vector2(0.22, 0.0), Vector2(0.36, 0.03)]:
+		_brush([Vector2(leg.x + 0.01, -0.34), leg], 0.12, INK, true)
+	_poly(_rough(_oval(c, 0.56, 0.34, 14), 0.04), INK)
+	_poly(_rough(_oval(c + Vector2(0.04, -0.04), 0.43, 0.23, 12), 0.05), ROAD)
+	for curl: Array in [[Vector2(-0.22, -0.06), 0.24], [Vector2(0.04, -0.13), 0.15], [Vector2(0.27, -0.02), 0.3]]:
+		var at: Vector2 = c + (curl[0] as Vector2)
+		var l: float = curl[1]
+		_sliver(at + Vector2(-l * 0.5, l * 0.25), at + Vector2(l * 0.5, -l * 0.25), 0.075, INK)
+	# Its long black face, down in the grass or lifted, an ear laid back off it.
+	var head: Array = [Vector2(-0.36, -0.66), Vector2(-0.54, -0.58), Vector2(-0.74, -0.12), Vector2(-0.62, -0.04), Vector2(-0.4, -0.34)] if k == 0 \
+			else [Vector2(-0.36, -0.68), Vector2(-0.52, -0.86), Vector2(-0.84, -0.7), Vector2(-0.8, -0.58), Vector2(-0.42, -0.42)]
+	_poly(_rough(head, 0.02), INK)
+	var ear: Vector2 = (head[1] as Vector2).lerp(head[0], 0.3)
+	_sliver(ear, ear + (Vector2(0.24, 0.02) if k == 0 else Vector2(0.22, -0.12)), 0.1, INK)
+
+
+## A man on the roads, bent under the sack on his back, his staff out before him, in
+## four drawings of his stride (0 and 2 his feet apart, 1 and 3 passing), facing east
+## (`side` 1) or west (-1), his feet on the origin. The sack is the big thing; his
+## face stays in the hood's dark.
+func _walker(k: int, side: float) -> void:
+	var q := func(v: Vector2) -> Vector2: return Vector2(v.x * side, v.y)
+	var up := -0.05 if k % 2 == 1 else 0.0
+	var feet: Array = [[Vector2(-0.26, 0.0), Vector2(0.27, 0.0)], [Vector2(-0.04, 0.0), Vector2(0.1, -0.13)],
+			[Vector2(0.25, 0.0), Vector2(-0.24, 0.0)], [Vector2(0.07, -0.13), Vector2(-0.02, 0.0)]][k]
+	var hip := Vector2(0.0, -0.64 + up)
+	for f: Vector2 in feet:
+		_brush([q.call(hip), q.call(hip.lerp(f, 0.5) + Vector2(0.06, 0.0)), q.call(f)], 0.17, INK, true)
+	_poly(_rough([q.call(Vector2(-0.3, -0.5 + up)), q.call(Vector2(-0.4, -0.98 + up)), q.call(Vector2(-0.22, -1.3 + up)),
+			q.call(Vector2(0.06, -1.48 + up)), q.call(Vector2(0.29, -1.38 + up)), q.call(Vector2(0.31, -1.17 + up)),
+			q.call(Vector2(0.2, -0.96 + up)), q.call(Vector2(0.33, -0.54 + up)), q.call(Vector2(0.0, -0.44 + up))], 0.03), INK)
+	var sack := Vector2(-0.44, -1.14 + up)
+	_blob(q.call(sack), 0.36)
+	_sliver(q.call(sack + Vector2(-0.22, 0.22)), q.call(sack + Vector2(0.24, -0.26)), 0.08)
+	_sliver(q.call(Vector2(0.28, -1.35 + up)), q.call(Vector2(0.08, -1.49 + up)), 0.07)
+	_sliver(q.call(Vector2(0.27, -0.6 + up)), q.call(Vector2(0.2, -1.0 + up)), 0.065)
+	var hand := Vector2(0.36, -0.98 + up)
+	var tip := Vector2(0.66, 0.0) if k < 2 else Vector2(0.3, 0.0)
+	_brush([q.call(hand + (hand - tip).normalized() * 0.34), q.call(hand), q.call(tip)], 0.1, INK)
+
+
 ## A candle's flame standing on the origin: red tongues in a black rim, a bone heart;
 ## drawn as the camera sees it over the candle, its height shortened (_stand()).
 func _flame(k: int) -> void:
@@ -1631,6 +1729,7 @@ func _pine(base: Vector2, h: float) -> void:
 
 ## A clump of firs, the tallest in its middle, standing in one ragged black band.
 func _pines(c: Vector2, n: int, spread: float) -> void:
+	_cast_hatch(c.x - spread * 0.4, c.x + spread + 1.4, c.y + spread * 0.3 + 0.5, spread * 0.85, 4, int(c.x * 31.0 + c.y * 7.0))
 	var trees: Array = []
 	for k in n:
 		trees.append(Vector2(c.x + _rng.randf_range(-spread, spread), c.y + _rng.randf_range(-spread * 0.3, spread * 0.3)))

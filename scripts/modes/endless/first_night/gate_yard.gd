@@ -5,8 +5,8 @@ extends Node3D
 ##
 ## Cut as the countryside's walls are (field_kit.gd): a black mass, the light lifted
 ## off its top and the courses under it; the gate's leaves of tarred planks with grey
-## iron; the roofs of the Town black over the wall; rain in slant strokes of bone,
-## solid, that the page inks.
+## iron; the roofs of the Town black over the wall; rain in slant hairs of black
+## that splash in crowns on the stones.
 
 const FieldChunk := preload("res://scripts/town/field_chunk.gd")
 const FirstNight := preload("res://scripts/modes/endless/first_night/first_night.gd")
@@ -19,7 +19,7 @@ const DEEP := 1.8
 const TOWER := 9.4
 const TOWER_W := 4.2
 const LEAF_H := 4.3
-const STROKES := 520
+const STROKES := 230
 ## Rain's box round the Lead Rat, its fall and its slant.
 const RAIN_BOX := Vector3(64.0, 16.0, 44.0)
 const FALL := 24.0
@@ -29,16 +29,16 @@ const SLANT := Vector3(-0.22, -1.0, 0.0)
 ## three drawings at 12 a second (impact, crown, the crown broken into drops), in
 ## one of SPLASH_CUTS cuts, and then nothing.
 const SPLASHES := 72
-const SPLASH_EVERY := 3
+const SPLASH_EVERY := 2
 const SPLASH_NEAR := Vector2(24.0, 15.0)
 const SPLASH_CUTS := 3
-const DRAWINGS := 3
+const DRAWINGS := 4
 ## A splash is too low for the page to rim it: it is cut in black, as the strokes
 ## read by their black rim in the light.
 const SPLASH_INK := HK.BLACK
 ## The drawings are cut a metre across; the fight is seen from far enough up that
 ## they are drawn at twice that to read beside strokes 1.5 m long.
-const SPLASH_SIZE := 2.0
+const SPLASH_SIZE := 1.9
 
 var night: Node
 var raining := false
@@ -402,12 +402,20 @@ func _cut_leaves() -> void:
 
 
 # ------------------------------------------------------------------ the rain
-## Strokes of bone falling slant through a box round the Lead Rat, lit only where
-## a light is: in the lantern's dark the rain is seen round the rat and the
-## Gatewarden and nowhere else.
+## Hairs of black falling slant through a box round the Lead Rat, sparse: on the
+## lit paper they read as rain, in the dark beyond they are lost in it.
 func _make_rain() -> void:
+	# One hair of black, fattest a third of the way down and gone at both ends, flat
+	# to the camera: the page prints it as one line, not a bar with two edges.
 	var cut := HK.Cut.new()
-	cut.beam(Vector3(0.0, -0.75, 0.0), Vector3(0.0, 0.75, 0.0), 0.07, 0.07, HK.BONE)
+	var face := Vector3(0.0, 0.42, 0.91)
+	var light := Kit.lit(1.0)
+	var top := Vector3(0.0, 0.8, 0.0)
+	var belly := Vector3(0.0, 0.25, 0.0)
+	var foot := Vector3(0.0, -0.8, 0.0)
+	var w := Vector3(0.034, 0.0, 0.0)
+	PK.lit_tri(cut, top, belly - w, belly + w, face, light, SPLASH_INK)
+	PK.lit_tri(cut, belly - w, foot, belly + w, face, light, SPLASH_INK)
 	var stroke := cut.commit()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -429,41 +437,51 @@ func _make_rain() -> void:
 	_make_splashes()
 
 
-## The splashes' drawings: a crown seen from the camera, as a printmaker cuts rain
-## landing. The rain comes down slanting west, so each throws further west than
-## east, its longest blade on the west. Three cuts, their blades' count, lengths
-## and lean never even. Black (SPLASH_INK), standing on the stones, facing the camera.
+## The splashes' drawings: a crown as a printmaker cuts rain landing, seen from the
+## camera. Four drawings at 12 a second: the drop struck flat in a ring; the crown
+## up, its blades curling out with a bead at each tip; the beads let go; they fall
+## outside the ring as it spreads thin. The rain slants west, so each throws
+## further west. Three cuts, their blades never even. Black (SPLASH_INK), on the
+## stones, facing the camera.
 func _make_splashes() -> void:
 	var light := Kit.lit(1.0)
 	var face := Vector3(0.0, 0.9, 0.43)
 	for v in SPLASH_CUTS:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 731 + v * 97
+		var n := 5 + v % 2
+		var blades: Array = []
+		for i in n:
+			var a := deg_to_rad(lerpf(146.0, 30.0, (float(i) + rng.randf_range(-0.25, 0.25)) / (n - 1)))
+			var west := clampf(-cos(a) + 0.3, 0.0, 1.0)
+			blades.append([a, lerpf(0.16, 0.36, clampf(0.2 + 0.8 * west + rng.randf_range(-0.2, 0.2), 0.0, 1.0)), rng.randf_range(0.8, 1.2)])
 		for k in DRAWINGS:
 			var cut := HK.Cut.new()
 			match k:
 				0:
-					# The impact: a stub of a crown and the stones' ring tight round it.
-					_ring_dashes(cut, rng, 0.14, 0.10, 0.045, light)
-					_blades(cut, rng, 3, 0.05, 0.10, 0.18, 0.06, face, light)
+					# Struck: a tight ring, a dimple of black at its heart.
+					_ring(cut, rng, 0.12, 5, 0.03, 0.0, light)
+					_bead(cut, Vector3(0.0, 0.03, 0.0), Vector3.UP, 0.035, face, light)
 				1:
-					# The crown: blades fanned up and out, the ring wider.
-					_ring_dashes(cut, rng, 0.30, 0.16, 0.05, light)
-					_blades(cut, rng, 4 + v % 2, 0.09, 0.18, 0.46, 0.075, face, light)
+					# The crown: blades half up, each with its bead.
+					_ring(cut, rng, 0.2, 6, 0.028, 0.3, light)
+					for b: Array in blades:
+						_blade(cut, b[0], b[1] * 0.7, b[2], 0.09, 0.03, face, light, true)
 				2:
-					# Broken: the crown thrown off as drops, the ring's last scraps.
-					_ring_dashes(cut, rng, 0.46, 0.10, 0.035, light)
-					var n := 3 + (v + 1) % 2
-					for d in n:
-						var a := deg_to_rad(lerpf(158.0, 30.0, (float(d) + rng.randf_range(-0.25, 0.25)) / (n - 1)))
-						var r := rng.randf_range(0.42, 0.56) * (1.2 if cos(a) < 0.0 else 0.85)
-						var at := Vector3(cos(a) * r, 0.1 + sin(a) * r * 1.3, rng.randf_range(-0.04, 0.04))
-						var hw := rng.randf_range(0.03, 0.05)
-						# A drop pointed back along its flight, round where it leads.
-						var back := -Vector3(cos(a), sin(a) * 1.3, 0.0).normalized() * hw * rng.randf_range(2.0, 2.8)
-						var across := back.cross(face).normalized() * hw
-						PK.lit_tri(cut, at + back, at + across, at - across, face, light, SPLASH_INK)
-						PK.lit_tri(cut, at + across, at - back * 0.35, at - across, face, light, SPLASH_INK)
+					# Full height, the beads letting go of the tips.
+					_ring(cut, rng, 0.27, 6, 0.024, 0.5, light)
+					for b: Array in blades:
+						var tip := _blade(cut, b[0], b[1], b[2], 0.12, 0.026, face, light, false)
+						var out := Vector3(cos(b[0]), sin(b[0]) * 2.0, 0.0).normalized()
+						_bead(cut, tip + out * 0.06, out, 0.028, face, light)
+				3:
+					# Fallen: the beads outside a ring spread thin, the crown gone.
+					_ring(cut, rng, 0.36, 7, 0.018, 0.65, light)
+					for b: Array in blades:
+						var a: float = b[0]
+						var r: float = 0.3 + b[1] * 0.9
+						var at := Vector3(cos(a) * r, 0.05 + sin(a) * b[1] * 0.5, rng.randf_range(-0.03, 0.03))
+						_bead(cut, at, Vector3(cos(a), -0.6, 0.0).normalized(), 0.024 * b[2], face, light)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = cut.commit()
@@ -484,36 +502,44 @@ func _make_splashes() -> void:
 	_splash_size.resize(SPLASHES)
 
 
-## `n` blades standing from the foot, fanned in the camera's plane from the west
-## (longest) over the top to the east, tapering from `w` at the root to nothing.
-func _blades(cut: HK.Cut, rng: RandomNumberGenerator, n: int, r0: float, least: float, most: float, w: float, face: Vector3, light: Vector3) -> void:
+## One blade of the crown from the ring at angle `a` (in the camera's plane, from
+## the west over the top to the east): it rises, curls out at its tip and tapers to
+## nothing, `w` across at its belly. Returns its tip; `bead` puts a drop on it.
+func _blade(cut: HK.Cut, a: float, length: float, curl: float, r0: float, w: float, face: Vector3, light: Vector3, bead: bool) -> Vector3:
+	var out := Vector3(cos(a), 0.0, 0.0)
+	var root := Vector3(cos(a) * r0, 0.02, 0.0)
+	# Up is foreshortened from the camera's height: the blades are cut taller.
+	var rise := Vector3(cos(a) * 0.35, 2.0, 0.0).normalized()
+	var mid := root + rise * length * 0.55
+	var tip := mid + (rise + out * 0.9 * curl).normalized() * length * 0.45
+	var across := rise.cross(face).normalized()
+	PK.lit_tri(cut, root - across * w * 0.6, root + across * w * 0.6, mid + across * w, face, light, SPLASH_INK)
+	PK.lit_tri(cut, root - across * w * 0.6, mid + across * w, mid - across * w, face, light, SPLASH_INK)
+	PK.lit_tri(cut, mid - across * w, mid + across * w, tip, face, light, SPLASH_INK)
+	if bead:
+		_bead(cut, tip, (tip - mid).normalized(), w * 1.1, face, light)
+	return tip
+
+
+## A drop: round where it leads, pointed back along `way`.
+func _bead(cut: HK.Cut, at: Vector3, way: Vector3, r: float, face: Vector3, light: Vector3) -> void:
+	var back := -way.normalized() * r * 2.4
+	var across := way.cross(face).normalized() * r
+	PK.lit_tri(cut, at + back, at + across, at - across, face, light, SPLASH_INK)
+	PK.lit_tri(cut, at + across, at + way.normalized() * r, at - across, face, light, SPLASH_INK)
+
+
+## The ring on the stones, seen low: an ellipse broken in `n` dashes, thicker on the
+## near side, `w` across; `gap` of each dash's share left open, so it reads cut.
+func _ring(cut: HK.Cut, rng: RandomNumberGenerator, r: float, n: int, w: float, gap: float, light: Vector3) -> void:
+	var start := rng.randf_range(0.0, TAU)
 	for i in n:
-		var a := deg_to_rad(lerpf(134.0, 42.0, (float(i) + rng.randf_range(-0.3, 0.3)) / maxf(n - 1, 1)))
-		var west := clampf(-cos(a) + 0.35, 0.0, 1.0)
-		var length := lerpf(least, most, clampf(0.25 + 0.75 * west + rng.randf_range(-0.25, 0.15), 0.0, 1.0))
-		var root := Vector3(cos(a) * r0 * rng.randf_range(0.6, 1.0), 0.02, rng.randf_range(-0.03, 0.03))
-		# Up is foreshortened from the camera's height: the blades are cut taller.
-		var tip := root + Vector3(cos(a), sin(a) * 2.2, 0.0).normalized() * length
-		var side := (tip - root).normalized().cross(face).normalized() * w * rng.randf_range(0.3, 0.45)
-		PK.lit_tri(cut, root - side, root + side, tip, face, light, SPLASH_INK)
-
-
-## The ring on the stones, seen low: a short dash either side of the foot `out`
-## from it, `length` long, the west one longer and further, one of them sometimes
-## broken in two.
-func _ring_dashes(cut: HK.Cut, rng: RandomNumberGenerator, out: float, length: float, w: float, light: Vector3) -> void:
-	for side in [-1.0, 1.0]:
-		var reach: float = out * (1.15 if side < 0.0 else 0.85) * rng.randf_range(0.9, 1.1)
-		var l: float = length * (1.2 if side < 0.0 else 0.8) * rng.randf_range(0.8, 1.2)
-		var z := rng.randf_range(0.02, 0.08)
-		var x0: float = side * reach
-		var x1: float = side * (reach + l)
-		if rng.randf() < 0.4:
-			var mid := lerpf(x0, x1, rng.randf_range(0.4, 0.6))
-			Kit.sliver(cut, Vector2(x0, z), Vector2(mid - side * 0.02, z + 0.01), w, 0.015, SPLASH_INK, light, 0.35, 3)
-			Kit.sliver(cut, Vector2(mid + side * 0.03, z + 0.01), Vector2(x1, z + 0.03), w * 0.8, 0.015, SPLASH_INK, light, 0.35, 3)
-		else:
-			Kit.sliver(cut, Vector2(x0, z), Vector2(x1, z + 0.03), w, 0.015, SPLASH_INK, light, 0.35, 3)
+		var a0 := start + TAU * float(i) / n
+		var a1 := a0 + TAU / n * (1.0 - gap * rng.randf_range(0.7, 1.3) - 0.12)
+		var p0 := Vector2(cos(a0) * r * 1.15, sin(a0) * r * 0.5)
+		var p1 := Vector2(cos(a1) * r * 1.15, sin(a1) * r * 0.5)
+		var near := 1.0 + 0.6 * clampf(sin((a0 + a1) * 0.5), 0.0, 1.0)
+		Kit.sliver(cut, p0, p1, w * near * rng.randf_range(0.85, 1.15), 0.015, SPLASH_INK, light, 0.4, 3)
 
 
 func _process(delta: float) -> void:
@@ -549,7 +575,9 @@ func _process(delta: float) -> void:
 		var h := d.y * RAIN_BOX.y
 		var x := x0 + fposmod(d.x * 997.0 + (RAIN_BOX.y - h) * drift - x0, RAIN_BOX.x)
 		var z := z0 + fposmod(d.z * 991.0 - z0, RAIN_BOX.z)
-		mm.set_instance_transform(i, Transform3D(turn, Vector3(x, h, z)))
+		# Lengths differ by half again, so the strokes never stand in even rows.
+		var long := 0.65 + 0.7 * fposmod(d.z * 13.0, 1.0)
+		mm.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(1.0, long, 1.0)), Vector3(x, h, z)))
 	_draw_splashes()
 
 

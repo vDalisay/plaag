@@ -5,9 +5,19 @@ extends Exterminator
 ## after his blows he leans on his halberd. That is the opening, and the only
 ## time the Colony's bites go into him. Half-bitten he takes up his lantern,
 ## and his blows come late, long and burning.
+## Once, as he takes up his lantern, and again whenever the Colony is down to
+## LOW Adults, he goes up off the yard and over the wall and calls the Watch: cats
+## off the wall and one guard out of the gate, each of whom dies into a litter, so
+## the Colony grows again. When they are all dead he comes down on the Lead Rat
+## out of the dark, marked on the ground, and kneels a moment over his halberd.
 ## Drawn in gatewarden_meshes.gd and posed by figure.gd; no Ward, no Contact.
 
+signal called_watch
+signal came_down
+
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
+const Prey := preload("res://scripts/modes/endless/prey.gd")
+const Drawn := preload("res://scripts/modes/endless/bosses/gatewarden_meshes.gd")
 const KIND := "gatewarden"
 ## He strikes from here, and walks in from farther.
 const NEAR := 8.5
@@ -24,6 +34,27 @@ const SPENT := 2.5
 ## The most Adults one blow kills.
 const MOST := 2
 const SECOND := 50.0
+## His lantern's warm light on the page (page.gdshader warm_at): how far it
+## reaches (metres) and how far to his left it hangs.
+const LAMP_REACH := 6.5
+const LAMP_SIDE := 1.3
+## The Watch he calls: so many cats, then one guard after CALL_GUARD seconds.
+const LOW := 2
+const CALL_GAP := 30.0
+const CALL_CATS := 2
+const CALL_GUARD := 1.6
+## Each one called dies into this many pups, which grow up in QUICK seconds.
+const CALL_PUPS := 3
+const QUICK := 3.0
+## Gone at least this long, at most this long whatever the Watch does.
+const AWAY_LEAST := 3.0
+const AWAY_MOST := 45.0
+## His drop: the ring's radius, the seconds from its marking to the blow, how much
+## of that it follows the Lead Rat, and how long he kneels open after it.
+const DROP_RING := 3.0
+const DROP_TIME := 1.75
+const DROP_TRACK := 0.5
+const LANDED := 1.6
 ## Bites glance off him but on his openings.
 const GUARDED_CAP := 0.7
 const OPEN_CAP := 9.0
@@ -47,6 +78,20 @@ var _blow := 0
 var _from := Vector3.ZERO
 var _lunge := Vector3.ZERO
 var _light: FireLight
+var _page: ShaderMaterial
+var _lamp := 0.0
+## Where the Watch's guard comes out of the Town (the night sets it to the gate).
+var gate_at := Vector3.INF
+var calls := 0
+var _called_once := false
+var _down_at := -INF
+var _cats: Array = []
+var _hooks: Array = []
+var _guards: Array = []
+var _hidden := false
+var _layer := 0
+var _mask := 0
+var _mature := -1.0
 
 
 func _init() -> void:
@@ -94,7 +139,23 @@ func _physics_process(delta: float) -> void:
 		zone.danger_time_left = maxf(remaining, 0.01)
 	if figure:
 		var t := 1.0 - remaining / maxf(duration, 0.01)
+		figure.visible = action != "away" and not (action == "drop" and t < Drawn.DROP_SEEN)
 		figure.pose(global_position, heading, age, action, t, clampf(velocity.length() / 3.0, 0.0, 1.0))
+	_glow(delta)
+
+
+## The warm light round his lantern, the only warmth in the night: it comes up as
+## he arrives and goes out with him.
+func _glow(delta: float) -> void:
+	if _page == null:
+		var scene := get_tree().current_scene
+		_page = scene.get("_ink_page") as ShaderMaterial if scene != null else null
+		if _page == null:
+			return
+	var want := 0.0 if is_beaten or _hidden else 1.0
+	_lamp = move_toward(_lamp, want, delta / (1.6 if is_beaten else 0.8))
+	var at := global_position + Vector3.UP.cross(heading).normalized() * LAMP_SIDE
+	_page.set_shader_parameter("warm_at", Vector4(at.x, at.z, LAMP_REACH, _lamp))
 
 
 func _step(delta: float, lead: Node3D) -> void:
@@ -129,6 +190,19 @@ func _step(delta: float, lead: Node3D) -> void:
 		"lunged":
 			if duration - remaining < 0.2:
 				move_and_collide(_lunge * delta / 0.2)
+		"away":
+			velocity = Vector3.ZERO
+			if remaining <= 0.0 or (duration - remaining >= AWAY_LEAST and _watch_beaten()):
+				_fall_on(lead)
+			return
+		"drop":
+			# The ring follows the Lead Rat a while, then holds where he will land.
+			if duration - remaining < duration * DROP_TRACK:
+				focus = _inside(flat(lead.global_position))
+				global_position = Vector3(focus.x, global_position.y, focus.z)
+				if is_instance_valid(zone):
+					zone.global_position = focus
+					zone.set_circle(focus, DROP_RING, remaining)
 	velocity = Vector3.ZERO
 	if remaining <= 0.0:
 		_land(lead)
@@ -136,6 +210,9 @@ func _step(delta: float, lead: Node3D) -> void:
 
 ## The next blow of his round, or, the round done, the opening.
 func _strike(lead: Node3D) -> void:
+	if colony and int(colony.adult_count) <= LOW and age - _down_at > CALL_GAP:
+		_crouch()
+		return
 	var rounds: Array = ROUNDS if phase == 1 else ROUNDS_TWO
 	var list: Array = rounds[_round % rounds.size()]
 	if _blow >= list.size():
@@ -172,8 +249,27 @@ func _strike(lead: Node3D) -> void:
 
 func _land(_lead: Node3D) -> void:
 	match action:
-		"entrance", "roar":
+		"entrance":
 			enter("walk", 0.4)
+		"roar":
+			if _called_once:
+				enter("walk", 0.4)
+			else:
+				_crouch()
+		"crouch":
+			enter("leap", 0.5)
+			Vfx.play(get_tree(), &"giant_land", global_position, Vector3.ZERO, 1.1)
+			GameFeel.shake_camera(get_tree(), 0.25)
+		"leap":
+			_hide(true)
+			_call_watch()
+			enter("away", AWAY_MOST)
+		"drop":
+			_come_down()
+		"landed":
+			_close()
+			_grown()
+			enter("walk", 0.3)
 		"chop", "delayed":
 			_hit(CHOP)
 			enter("stuck", 0.6)
@@ -251,6 +347,159 @@ func _on_infection_changed(value: float) -> void:
 	Vfx.play(get_tree(), &"foe_ward", global_position, Vector3.ZERO, 3.6)
 
 
+# ------------------------------------------------------------------ the Watch
+## Down on his heels to go up over the wall.
+func _crouch() -> void:
+	_close()
+	enter("crouch", 0.55)
+	infection.ward_left = 0.6
+
+
+## Out of the picture he stops being there: nothing can bite him, nothing bumps
+## into him, his lantern goes out.
+func _hide(on: bool) -> void:
+	if on == _hidden:
+		return
+	_hidden = on
+	if on:
+		remove_from_group("townsfolk")
+		_layer = collision_layer
+		_mask = collision_mask
+		collision_layer = 0
+		collision_mask = 0
+	else:
+		add_to_group("townsfolk")
+		collision_layer = _layer
+		collision_mask = _mask
+	_shape.set_deferred("disabled", on)
+	if _light:
+		_light.visible = not on
+
+
+## The cats come down off the wall either side of the gate, and one of the Watch
+## out of it after them, after the Lead Rat. Each of them dies into a litter.
+func _call_watch() -> void:
+	_called_once = true
+	calls += 1
+	_cats.clear()
+	_guards.clear()
+	var scene := get_tree().current_scene
+	if colony:
+		_mature = colony.pup_maturity
+		colony.pup_maturity = QUICK
+	var b := wander_bounds.abs() if wander_bounds.has_area() else Rect2(global_position.x - 10.0, global_position.z - 8.0, 20.0, 16.0)
+	var gate := gate_at if gate_at.is_finite() else Vector3(b.get_center().x, 0.0, b.position.y + 1.0)
+	var prey: Node = scene.get("prey") if scene != null else null
+	if prey != null:
+		for i in CALL_CATS:
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var at := Vector3(gate.x + side * (5.0 + 2.5 * (i / 2)), 0.0, gate.z + 0.6)
+			for c: Node3D in prey.call("flock", "cat", at, 1):
+				_cats.append(c)
+				_hook(c.get("infection"), c)
+	called_watch.emit()
+	get_tree().create_timer(CALL_GUARD, false).timeout.connect(_call_guard.bind(gate, calls))
+
+
+func _call_guard(gate: Vector3, call: int) -> void:
+	if call != calls or not _hidden or not is_inside_tree():
+		return
+	var crowd: Node = get_tree().current_scene.get("crowd")
+	if crowd == null:
+		return
+	var lead := lead_rat()
+	var dir := flat((lead.global_position if lead else gate + Vector3.BACK) - gate).normalized()
+	var band: RefCounted = crowd.call("new_band", "guards")
+	band.hue_and_cry = true
+	band.roused = true
+	band.waiting = 1
+	band.anchor = gate
+	band.home = gate
+	band.heading = dir
+	crowd.get("bands").append(band)
+	var p: Node3D = crowd.call("recruit", band, gate, Vector2.ZERO)
+	# A grunt in a jack, not in plate: a Colony of two can have him.
+	var inf: InfectionComponent = p.get("infection") as InfectionComponent
+	if inf.has_meta("plated"):
+		inf.remove_meta("plated")
+		inf.gain_multiplier *= 5.0
+	_hook(inf, p)
+	_guards.append(band)
+	Vfx.play(get_tree(), &"door_dust", gate, dir, 1.2)
+
+
+## Its death breeds, while he is away: the people and animals are pooled, so the
+## hook comes off when he comes down.
+func _hook(inf: InfectionComponent, one: Node3D) -> void:
+	var cb := _litter.bind(one)
+	if not inf.died.is_connected(cb):
+		inf.died.connect(cb, CONNECT_ONE_SHOT)
+		_hooks.append([inf, cb])
+
+
+func _unhook() -> void:
+	for h: Array in _hooks:
+		var inf: InfectionComponent = h[0]
+		if is_instance_valid(inf) and inf.died.is_connected(h[1]):
+			inf.died.disconnect(h[1])
+	_hooks.clear()
+
+
+## One of the Watch dies into a litter where it lies.
+func _litter(one: Node3D) -> void:
+	if colony == null or not is_instance_valid(one):
+		return
+	var at := flat(one.global_position)
+	for i in CALL_PUPS:
+		colony.spawn_pup(at)
+	Vfx.play(get_tree(), &"endless_litter", at, Vector3.ZERO, 0.9)
+
+
+func _watch_beaten() -> bool:
+	for c: Variant in _cats:
+		if is_instance_valid(c) and int(c.get("state")) != Prey.AWAY:
+			return false
+	for band: Variant in _guards:
+		if int(band.get("waiting")) > 0 or int(band.get("living")) > 0:
+			return false
+	return true
+
+
+## The Watch beaten (or kept waiting long enough), he comes down on the Lead Rat.
+func _fall_on(lead: Node3D) -> void:
+	_unhook()
+	focus = _inside(flat(lead.global_position))
+	global_position = Vector3(focus.x, global_position.y, focus.z)
+	heading = flat(lead.global_position - global_position + Vector3.BACK * 0.1).normalized()
+	enter("drop", DROP_TIME)
+	circle(focus, DROP_RING)
+
+
+func _come_down() -> void:
+	clear_zone()
+	_hide(false)
+	if colony:
+		Impact.boom(colony, focus, DROP_RING, DROP_RING + 2.0, 7.0, _wound(), MOST, false)
+	var lead := lead_rat()
+	if lead and flat_dist(lead.global_position, focus) < DROP_RING + 1.5:
+		lead.call("knockback", focus, 3.5)
+	Vfx.play(get_tree(), &"giant_land", focus, Vector3.ZERO, 2.0)
+	Vfx.play(get_tree(), &"endless_crater", focus, Vector3.ZERO, 1.2)
+	GameFeel.shake_camera(get_tree(), 0.5)
+	_down_at = age
+	came_down.emit()
+	# Knelt over his halberd in the ground: an opening as long as a spent one.
+	enter("landed", LANDED, true)
+	infection.gain_cap = OPEN_CAP
+
+
+## The last litters up, his pups grow at the Colony's own pace again.
+func _grown() -> void:
+	if colony and _mature > 0.0:
+		colony.pup_maturity = _mature
+		_mature = -1.0
+
+
 func _close() -> void:
 	weak = false
 	infection.gain_cap = GUARDED_CAP
@@ -276,6 +525,8 @@ func _on_cleanse_broken() -> void:
 
 func _on_beaten() -> void:
 	clear_zone()
+	_hide(false)
+	_grown()
 	weak = false
 	enter("death", 1.6)
 	velocity = Vector3.ZERO
@@ -334,3 +585,6 @@ func _inside(p: Vector3) -> Vector3:
 
 func _exit_tree() -> void:
 	clear_zone()
+	_unhook()
+	if _page != null:
+		_page.set_shader_parameter("warm_at", Vector4.ZERO)

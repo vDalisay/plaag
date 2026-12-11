@@ -167,6 +167,17 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 
 static func _gate(flow: Node, scene: Node, night: Node) -> void:
 	await _shot(scene, "road")
+	# The Mauled first: his page taken, its Perk dealt.
+	flow.check(await _until(flow, func() -> bool: return is_instance_valid(night.mauled), 10.0), "Gate: the Mauled lies below the gate")
+	var dead: Node3D = night.mauled
+	if dead != null:
+		if _filming():
+			_put(scene, dead.global_position + Vector3(-3.5, 0.0, 2.2))
+			await flow.wait_seconds(2.5)
+			await _shot(scene, "mauled")
+		_put(scene, dead.call("page_at"))
+		flow.check(await _until(flow, func() -> bool: return bool(dead.taken), 6.0), "Gate: his page taken by walking over it")
+		await _hand(flow, scene, ["rend"], "Gate")
 	if _filming():
 		_put(scene, Vector3(night.yard.gate_x() - 5.0, 0.0, night.yard.wall_z() + 4.0))
 		await flow.wait_seconds(7.0)
@@ -179,12 +190,29 @@ static func _gate(flow: Node, scene: Node, night: Node) -> void:
 	var warden: Node3D = night.warden
 	if warden != null:
 		await _fight(flow, scene, warden)
-	flow.check(await _until(flow, func() -> bool: return bool(night.yard.gate_open), 10.0), "Gate: the gate opens")
+	# A page the game holds up meanwhile (an Abomination's waking) is passed as a
+	# player passes it: any key.
+	var opened := false
+	for i in 80:
+		if bool(night.yard.gate_open):
+			opened = true
+			break
+		var awake: Node = scene.get("awakening")
+		if awake != null and bool(awake.call("playing")):
+			print("CHECK gate: an awakening holds the page")
+			awake.call("_finish")
+		await flow.wait_seconds(0.25)
+	flow.check(opened, "Gate: the gate opens")
 	flow.check(not night.yard.raining, "Gate: the rain stops")
 	if _filming():
 		_put(scene, Vector3(night.yard.gate_x() + 1.0, 0.0, night.yard.wall_z() + 4.0))
 		await flow.wait_seconds(7.0)
 		await _shot(scene, "open")
+		# The road's dead, before going through: a still at each.
+		for x: float in [34.0, 64.0, 100.0, 126.0, 152.0, 188.0, 214.0]:
+			_put(scene, Vector3(x, 0.0, FirstNight.ROAD_Z))
+			await flow.wait_seconds(1.6)
+			await _shot(scene, "road_%d" % int(x))
 	_put(scene, Vector3(night.yard.gate_x(), 0.0, night.yard.wall_z() - 3.0))
 	flow.check(await _until(flow, func() -> bool: return Run.first_night_done, 6.0), "Gate: through the gate, the night is done")
 	await _shot(scene, "through")
@@ -243,11 +271,35 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 			print("CHECK gate %.0f s: %s weak=%s meter=%.1f adults=%d" % [180.0 - left, warden.action, warden.weak, float(warden.infection.value), int(scene._colony.adult_count)])
 		elif told == 0.0:
 			told = left - 5.0
-		if _filming() and str(warden.action) not in saw_shot and str(warden.action) in ["chop", "sweep", "spent", "lantern", "thrust", "roar", "delayed", "smashed"]:
+		if _filming() and str(warden.action) not in saw_shot and str(warden.action) in ["chop", "sweep", "spent", "lantern", "thrust", "roar", "delayed", "smashed", "crouch", "leap", "away", "drop", "landed"]:
 			saw_shot[str(warden.action)] = true
-			await flow.wait_seconds(0.35)
+			# The drop is filmed when he is seen falling, the Watch when it has come.
+			await flow.wait_seconds({"drop": 1.5, "leap": 0.18, "crouch": 0.3, "away": 2.4, "landed": 0.2}.get(str(warden.action), 0.35))
 			await _shot(scene, "fight_" + str(warden.action))
-		if bool(warden.weak):
+		if str(warden.action) == "away":
+			# The Watch he called: the Lead Rat goes for the nearest of them.
+			var near: Node3D = null
+			for c: Node3D in scene.prey.creatures:
+				if c.kind == "cat" and c.state != Prey.AWAY and (near == null or c.position.distance_to(lead.position) < near.position.distance_to(lead.position)):
+					near = c
+			for p: Variant in scene.crowd.people:
+				var person := p as Node3D
+				if person != null and (near == null or person.position.distance_to(lead.position) < near.position.distance_to(lead.position)):
+					near = person
+			if near != null:
+				_put(scene, near.position + Vector3(0.8, 0.0, 0.4))
+				lead.aim_override = near.position
+				Input.action_press("surge")
+			else:
+				Input.action_release("surge")
+				lead.aim_override = Vector3.INF
+		elif str(warden.action) == "drop":
+			# Out from under him.
+			Input.action_release("surge")
+			lead.aim_override = Vector3.INF
+			if lead.global_position.distance_to(warden.focus) < float(warden.DROP_RING) + 1.5:
+				_put(scene, warden.focus + Vector3(float(warden.DROP_RING) + 3.0, 0.0, 1.0))
+		elif bool(warden.weak):
 			_put(scene, warden.global_position + Vector3(0.9, 0.0, 0.6))
 			lead.aim_override = warden.global_position
 			Input.action_press("surge")
@@ -260,6 +312,8 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 	Input.action_release("surge")
 	lead.aim_override = Vector3.INF
 	flow.check(is_instance_valid(warden) and bool(warden.is_beaten), "Gate: the Gatewarden beaten on his openings (%.0f s)" % (180.0 - left))
+	flow.check(int(warden.calls) >= 1, "Gate: he went over the wall and called the Watch (%d times)" % int(warden.calls))
+	flow.check(saw.has("landed"), "Gate: he came down on the Lead Rat and knelt open")
 	for move: String in ["chop", "sweep", "spent"]:
 		flow.check(saw.has(move), "Gate: he %s" % move)
 	flow.check(saw.has("lantern") or saw.has("delayed") or saw.has("thrust"), "Gate: his second phase (%s)" % str(saw.keys()))
