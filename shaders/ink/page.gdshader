@@ -63,6 +63,8 @@ uniform vec4 pal_black : source_color = vec4(0.071, 0.055, 0.051, 1.0);
 uniform vec4 pal_cream : source_color = vec4(0.929, 0.875, 0.753, 1.0);
 uniform vec4 pal_red : source_color = vec4(0.561, 0.106, 0.082, 1.0);
 uniform vec4 pal_fourth : source_color = vec4(0.282, 0.251, 0.224, 1.0);
+// Lantern's middle step of night, between the black and the fourth ink, beyond the pool.
+uniform vec4 pal_shade : source_color = vec4(0.153, 0.133, 0.118, 1.0);
 // The enemy's ink. World meshes are cut in EnemyInk.KEY, whatever the player chose.
 uniform vec4 pal_enemy : source_color = vec4(0.09, 0.47, 0.39, 1.0);
 // Tone thresholds on a darkened value: black | fourth | cream, with hatched seams.
@@ -317,7 +319,7 @@ void fragment() {
 				lit = mix(lit, is_sky ? lit : ring_lit, endless_ring.w);
 			}
 			vec3 dark = look_tiers(tone * 0.55, hatch, pal_black.rgb,
-					ink_srgb_to_linear(vec3(0.153, 0.133, 0.118)), pal_fourth.rgb, 0.10, 0.42, 0.10);
+					pal_shade.rgb, pal_fourth.rgb, 0.10, 0.42, 0.10);
 			dark = mix(dark, pal_fourth.rgb, step(0.4, ink));
 			inked = mix(dark, inked, is_sky ? 1.0 : max(lit, warm_lit));
 		}

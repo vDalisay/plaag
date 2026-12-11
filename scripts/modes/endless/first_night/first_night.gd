@@ -47,6 +47,17 @@ const STREETS := [
 	["sheepfold", "ploughed"], ["ploughed", "stubble"], ["shrine", "orchard"], ["farmstead", "ploughed"],
 	["crossroads", "stubble"],
 ]
+## The night's page inks (docs/plan/first-night.md: lantern, warm, never blue). The
+## final palette pass (scripts/style/palette.gd) prints the page's paper and greys in
+## colder inks; these are set against it, so that through the default palette the
+## paper prints about 229 219 203, the fourth 98 92 85, the shade 32 28 24 and the
+## black 11 8 5, each with red over green over blue, and through a colder palette
+## of the player's (bone 191 206 224) still never blue. Fitted by a model of that
+## pass; the night's films are measured against it (docs/handoffs/first-night.md).
+const PAPER := Color(0.976, 0.875, 0.667)
+const FOURTH := Color(0.443, 0.388, 0.282)
+const SHADE := Color(0.176, 0.137, 0.082)
+const BLACK := Color(0.098, 0.055, 0.016)
 ## Where the Lead Rat stands as each lesson begins (x along the road).
 const STARTS: Array[float] = [-9.0, 22.0, 50.0, 80.0, 110.0, 148.0, 178.0, 228.0]
 ## How big it is drawn as each lesson begins, of a grown Lead Rat.
@@ -168,6 +179,7 @@ func _ready() -> void:
 ## Nothing of the town's own comes in the night.
 func _quiet() -> void:
 	game.round_title = "The First Night"
+	_warm_page()
 	# One line teaches here: the HUD's own "Hold: Surge" stays quiet.
 	var hud := game.get_node_or_null("HUD")
 	if hud != null and "_hint_done" in hud:
@@ -178,6 +190,17 @@ func _quiet() -> void:
 	game.rites.paused = true
 	game.next_hand = INF
 	game.escort_at = INF
+
+
+## The night prints its page in its own warm inks (PAPER, FOURTH, SHADE, BLACK).
+func _warm_page() -> void:
+	var page: ShaderMaterial = game.get("_ink_page")
+	if page == null:
+		return
+	page.set_shader_parameter("pal_cream", PAPER)
+	page.set_shader_parameter("pal_fourth", FOURTH)
+	page.set_shader_parameter("pal_shade", SHADE)
+	page.set_shader_parameter("pal_black", BLACK)
 
 
 ## Started at a later lesson with nothing carried (the flag): what the lessons
