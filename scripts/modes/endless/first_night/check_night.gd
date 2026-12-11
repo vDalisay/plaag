@@ -275,8 +275,6 @@ static func _shot(scene: Node, name: String) -> void:
 	if not _filming():
 		return
 	await RenderingServer.frame_post_draw
-	var cam := scene.get_viewport().get_camera_3d()
-	print("SHOT %s rat=%s cam=%s" % [name, scene._rat.global_position, cam.global_position if cam != null else Vector3.ZERO])
 	var folder := OS.get_environment("PLAAG_TEST_ROOT").path_join("first_night")
 	DirAccess.make_dir_recursive_absolute(folder)
 	scene.get_viewport().get_texture().get_image().save_png(folder.path_join(name + ".png"))
@@ -296,3 +294,10 @@ static func _death(flow: Node, scene: Node, night: Node) -> void:
 	await flow.wait_seconds(4.0)
 	var now := flow.get_tree().current_scene
 	flow.check(now != null and str(now.scene_file_path).contains("nest"), "Death: down to the Nest (%s)" % (str(now.scene_file_path) if now else "none"))
+	if now != null:
+		var lesson_line: Node = now.get_node_or_null("Lesson")
+		flow.check(lesson_line != null, "Death: the Nest teaches on its first visit")
+		await flow.wait_seconds(1.5)
+		await _shot(now, "nest_lesson_0")
+		await flow.wait_seconds(3.0)
+		await _shot(now, "nest_lesson_1")

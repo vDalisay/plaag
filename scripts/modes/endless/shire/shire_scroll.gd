@@ -56,7 +56,7 @@ const GLINT := "#7cc4b6"
 ## to, and drawn smaller while it stands.
 const PRINT_PX := 66.0
 ## The landmarks printed apart in the game, by the place they are the threshold of.
-const MARKS := ["countryside", "harbour", "pits", "town", "nest", "starstone"]
+const MARKS := ["countryside", "harbour", "pits", "town", "nest", "starstone", "night"]
 ## The things on the desk, by name: where each stands (metres on the ground). They are
 ## drawn as the camera sees them from over the desk (_stand()), not as the map's
 ## pictograms are; the candle burns in the room's dark north-east corner, where its
@@ -144,7 +144,7 @@ func svg(apart := false) -> String:
 		_scorch(id)
 	for row: Array in [["countryside", _farmstead, _farmstead_ruin], ["harbour", _harbour, _harbour_ruin],
 			["pits", _church, _church_ruin], ["town", _city, _city_ruin], ["abbey", _ruins, null], ["nest", _burrow, null],
-			["starstone", _ring, null]]:
+			["starstone", _ring, null], ["night", _night_tree, null]]:
 		_landmark(row[0], row[1], row[2])
 	_rolls()
 	var whole := '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">%s</svg>' % [
@@ -1440,6 +1440,7 @@ func _grounds() -> void:
 	_ground(Land.base("abbey"), 6.8, 2.6, 1.0)
 	_ground(Land.base("nest"), 5.6, 2.0, 1.2)
 	_ground(Land.base("starstone"), 5.4, 2.4, 1.0)
+	_ground(Land.base("night"), 3.4, 1.6, 0.8)
 
 
 ## A hedge from `a` to `b`: a ragged line of bushes.
@@ -2099,6 +2100,54 @@ func _ring(b: Vector2) -> void:
 		_brush([s + Vector2(-0.7, 0.15), s + Vector2(0.0, 0.2), s + Vector2(0.8, 0.15)], 0.22)
 	if not red_done:
 		_red_stone(c)
+
+
+## The First Night's tree: a small dead tree bent over the road out of the Town,
+## its great bough reaching east with an empty rope hung from it, crows on its
+## crown; the window's light (north-west) cut down its west side and along the
+## bough's top.
+func _night_tree(b: Vector2) -> void:
+	_brush(_rough([b + Vector2(-2.2, 0.2), b + Vector2(-0.4, 0.35), b + Vector2(1.6, 0.2)], 0.05, 0.4, false), 0.32)
+	# The trunk: wide at the roots, bending west then back, split at the crown.
+	var trunk := [b + Vector2(-0.75, 0.2), b + Vector2(-0.95, 0.35), b + Vector2(-0.42, -0.4), b + Vector2(-0.52, -1.6), b + Vector2(-0.72, -2.6),
+			b + Vector2(-0.55, -3.5), b + Vector2(-0.18, -3.7), b + Vector2(-0.12, -2.7), b + Vector2(0.12, -1.7), b + Vector2(0.3, -0.5),
+			b + Vector2(0.9, 0.3), b + Vector2(0.2, 0.15)]
+	_cut(trunk, INK, 0.04)
+	# The boughs: the great one east, three thin ones up and west, twigs off them.
+	var crown := b + Vector2(-0.4, -3.4)
+	var great := [b + Vector2(-0.1, -2.6), b + Vector2(0.9, -2.95), b + Vector2(1.9, -3.0), b + Vector2(2.7, -3.25), b + Vector2(3.1, -3.55)]
+	_brush(great, 0.34, INK)
+	for bough: Array in [[crown, crown + Vector2(-0.6, -1.3), crown + Vector2(-0.4, -2.1)], [crown, crown + Vector2(-1.3, -0.6), crown + Vector2(-2.3, -1.2)],
+			[crown + Vector2(0.1, 0.0), crown + Vector2(0.5, -1.0), crown + Vector2(1.2, -1.5)]]:
+		_brush(bough, 0.22, INK)
+		var tip: Vector2 = bough[2]
+		var mid: Vector2 = bough[1]
+		for k in 2:
+			var from := mid.lerp(tip, 0.35 + 0.4 * k)
+			_sliver(from, from + Vector2(_j(0.6), -_rng.randf_range(0.5, 0.9)), 0.1, INK)
+	for k in 3:
+		var from: Vector2 = (great[1] as Vector2).lerp(great[4], 0.2 + 0.3 * k)
+		_sliver(from, from + Vector2(_rng.randf_range(0.1, 0.5), -_rng.randf_range(0.5, 0.8)), 0.09, INK)
+	# The rope from the bough's end, its loop empty.
+	var hang := (great[3] as Vector2) + Vector2(0.05, 0.08)
+	_line([hang, hang + Vector2(0.06, 0.8), hang + Vector2(0.02, 1.3)], INK, 0.09)
+	var loop: Array = []
+	for i in 9:
+		var a := TAU * i / 8.0
+		loop.append(hang + Vector2(0.02, 1.62) + Vector2(cos(a) * 0.24, sin(a) * 0.32))
+	_line(loop, INK, 0.08)
+	# Three crows on the crown and the bough.
+	for at: Vector2 in [crown + Vector2(-0.45, -2.15), crown + Vector2(-2.25, -1.25), (great[2] as Vector2) + Vector2(0.0, -0.15)]:
+		_blob(at + Vector2(0.0, -0.18), 0.24)
+		_poly([at + Vector2(0.18, -0.3), at + Vector2(0.5, -0.24), at + Vector2(0.2, -0.16)], INK)
+		_sliver(at + Vector2(-0.12, -0.12), at + Vector2(-0.48, 0.12), 0.16, INK)
+	# The light: down the trunk's west side, and along the top of the great bough.
+	_sliver(b + Vector2(-0.6, -3.2), b + Vector2(-0.55, -1.0), 0.13)
+	_sliver(b + Vector2(-0.45, -1.4), b + Vector2(-0.6, 0.0), 0.1)
+	_sliver((great[0] as Vector2) + Vector2(0.3, -0.12), (great[3] as Vector2) + Vector2(-0.2, -0.12), 0.08)
+	# Grass at its foot.
+	for x: float in [-1.6, 1.2]:
+		_tuft(b + Vector2(x, 0.25))
 
 
 ## The red stone standing on `c`, its shape in metres a quarter larger than drawn.

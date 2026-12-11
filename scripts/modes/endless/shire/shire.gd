@@ -1003,6 +1003,10 @@ func _go_through(id: String) -> void:
 			Run.save_run()
 			get_tree().root.set_meta(&"story_after", "shire")
 			Run.go(STORY_SCENE, true)
+		"night":
+			Run.shire_at = "night"
+			Run.save_run()
+			Run.start_first_night()
 		_:
 			Run.start_in(id)
 
