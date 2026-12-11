@@ -621,11 +621,28 @@ func _choose(i: int) -> void:
 				_quit()
 
 
+## An entry's words: in the First Night "End the run" is "Skip the night".
+func _entry(i: int) -> String:
+	if i == 2 and _night() != null:
+		return "Skip the night"
+	return ENTRIES[i]
+
+
+func _night() -> Node:
+	var game := get_tree().current_scene if is_inside_tree() else null
+	var night: Variant = game.get("first_night") if game != null else null
+	return night as Node if night is Node and is_instance_valid(night) else null
+
+
 func _end_run() -> void:
 	visible = false
 	_state = ""
 	get_tree().paused = false
 	resumed.emit()
+	var night := _night()
+	if night != null:
+		night.call("skip")
+		return
 	var game := get_tree().current_scene
 	var rat: Variant = game.get("_rat") if game != null else null
 	if rat is Node and (rat as Node).has_method("_die") and not bool((rat as Node).get("is_dead")):
@@ -851,14 +868,14 @@ func _draw_words(edge_x: float) -> void:
 	var on_entry := _focused_token < 0
 	for i in ENTRIES.size():
 		var col := MenuArt.BONE_COLOR if (on_entry and i == focus) else MenuArt.GREY_COLOR
-		var text: String = ENTRIES[i]
+		var text: String = _entry(i)
 		if i == _armed:
 			col = MenuArt.RED_COLOR
 			text += "?"
 		draw_string(font, Vector2(MARGIN, FIRST_Y + LINE * i), text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)
 	if _armed >= 0:
 		var ay := FIRST_Y + LINE * _armed
-		var aw := font.get_string_size(String(ENTRIES[_armed]) + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+		var aw := font.get_string_size(_entry(_armed) + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 		MenuArt.gash(self, Vector2(MARGIN - 6.0, ay + 9.0), Vector2(MARGIN + aw + 14.0, ay + 5.0), 5.0)
 	if _state == "closing" or not on_entry:
 		return
@@ -895,8 +912,8 @@ func _keep(edge_x: float) -> Array:
 	if edge_x >= MARGIN + 200.0:
 		var font := UiKit.body_font()
 		var wide := 0.0
-		for e: String in ENTRIES:
-			wide = maxf(wide, font.get_string_size(e + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x)
+		for i in ENTRIES.size():
+			wide = maxf(wide, font.get_string_size(_entry(i) + "?", HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x)
 		out.append(Rect2(MARGIN - 44.0, FIRST_Y - 32.0, wide + 64.0, LINE * (ENTRIES.size() - 1) + 46.0))
 	if edge_x > FIGURES_X + 170.0:
 		var wide := 0.0

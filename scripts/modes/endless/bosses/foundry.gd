@@ -22,6 +22,8 @@ const KINDS := {
 	# The Harbour's own.
 	"quarantine_master": preload("res://scripts/modes/endless/bosses/quarantine_master_meshes.gd"),
 	"net_caster": preload("res://scripts/modes/endless/bosses/net_caster_meshes.gd"),
+	# The First Night's, at the Town's gate.
+	"gatewarden": preload("res://scripts/modes/endless/bosses/gatewarden_meshes.gd"),
 	# Their Journeymen, who come late in a Run (vigilance_director.gd).
 	"catcher_journeyman": preload("res://scripts/modes/endless/bosses/catcher_journeyman_meshes.gd"),
 	"doctor_journeyman": preload("res://scripts/modes/endless/bosses/doctor_journeyman_meshes.gd"),

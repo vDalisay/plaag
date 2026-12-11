@@ -265,7 +265,7 @@ func _hen_lesson() -> bool:
 func _scraps_lesson() -> bool:
 	var rat: Node3D = game._rat
 	var x0 := maxf(58.0, rat.global_position.x + 7.0)
-	var scraps: Array[Node3D] = []
+	var scraps := []
 	var kinds := [&"crumb", &"bone", &"crumb", &"bone", &"crumb", &"trinket"]
 	for i in kinds.size():
 		var s := Scrap.new()
@@ -275,7 +275,7 @@ func _scraps_lesson() -> bool:
 		game.add_child(s)
 		scraps.append(s)
 	line.say("Walk over Scraps: Pestilence and Bones", _move_key())
-	if not await _until(func() -> bool: return scraps.all(func(s: Node3D) -> bool: return not is_instance_valid(s)), 90.0):
+	if not await _until(func() -> bool: return scraps.all(func(s: Variant) -> bool: return not is_instance_valid(s)), 90.0):
 		return false
 	line.clear()
 	return await _wait(0.6)
@@ -417,6 +417,7 @@ func _gate_lesson() -> bool:
 	var scene := load(GATEWARDEN) as PackedScene
 	warden = scene.instantiate()
 	warden.position = yard.warden_spot()
+	warden.wander_bounds = yard.fight_rect()
 	game.add_child(warden)
 	yard.rain(true)
 	line.say("He leans on his halberd after his blows. Then, Surge", "surge")
@@ -462,7 +463,9 @@ func _level_hand(at: int, words: String) -> bool:
 	if words != "":
 		line.note(words)
 	game.picker.present(cards, game.stacks, game.current_offer, 0, 0, game.recipes, game.perks, 1, {"must": true})
+	print("FIRST_NIGHT hand at=%d level=%d shown=%s asking=%s ms=%d" % [at, int(game.level), game.picker.visible, str(game.rites.get("asking")), Time.get_ticks_msec()])
 	var ok := await _until(func() -> bool: return not game.picker.visible)
+	print("FIRST_NIGHT hand at=%d closed ok=%s perks=%s ms=%d" % [at, ok, str(game.stacks.keys()), Time.get_ticks_msec()])
 	line.note("")
 	return ok
 

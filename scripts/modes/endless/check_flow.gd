@@ -4176,6 +4176,12 @@ func exercise() -> void:
 		await preload("res://tests/rites_art_film.gd").new().exercise(self)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--first-night-check")):
+		await preload("res://scripts/modes/endless/first_night/check_night.gd").exercise(self, scene)
+		print("FIRST_NIGHT_CHECK checks=", checks, " failed=", failures)
+		# The night's end goes down to the Nest or the Shire: this node may be off the tree.
+		(Engine.get_main_loop() as SceneTree).quit(int(failures > 0))
+		return
 	if "--surge-check" in OS.get_cmdline_user_args():
 		await check_surge_point()
 		print("SURGE_POINT checks=", checks, " failed=", failures)

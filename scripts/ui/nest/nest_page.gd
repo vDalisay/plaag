@@ -421,6 +421,8 @@ func _bake() -> void:
 	var ps := Woodcut.pixel_scale(self) * _tree.scale.x
 	if ready_art and absf(ps - _baked_ps) < _baked_ps * 0.1:
 		return
+	if DisplayServer.get_name() == "headless":
+		return   # nothing sees it, and its SVG workers never finish there (quitting waits on them)
 	_baking = true
 	# The ground is the size of the warren: past GROUND_PX a unit it only costs memory.
 	var jobs: Array = [["ground", "ground", minf(ps, GROUND_PX), 0, true], ["hub", "hub", ps * 1.2, 0, true], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true]]

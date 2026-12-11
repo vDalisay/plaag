@@ -17,6 +17,7 @@ var _shown := 0.0
 var _want := 0.0
 var _note := ""
 var _said := 0
+var _now := ""
 
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func say(text: String, key := "") -> void:
 	if text == _text and key == _key and _want > 0.0:
 		return
 	_said += 1
+	_now = text
 	var mine := _said
 	if _shown > 0.0 and text != _text:
 		# The old line goes out first, then the new one comes in.
@@ -46,12 +48,13 @@ func say(text: String, key := "") -> void:
 ## The lesson is done: the line goes.
 func clear() -> void:
 	_said += 1
+	_now = ""
 	_want = 0.0
 
 
-## The line now being said ("" once cleared), for the checks.
+## The line now being said, or coming in ("" once cleared), for the checks.
 func said() -> String:
-	return _text if _want > 0.0 else ""
+	return _now
 
 
 ## A short note over a paused page (the first Perk hand), gone with the hand.

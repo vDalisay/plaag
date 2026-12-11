@@ -22,6 +22,7 @@ const Page := preload("res://scripts/ui/nest/nest_page.gd")
 const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
+const LessonLine := preload("res://scripts/modes/endless/first_night/lesson_line.gd")
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const MARGIN := 72.0
@@ -56,6 +57,8 @@ var _dragging := false
 var _hover_ready := false
 var _opening := false
 var _stick_event := Vector2.ZERO
+## The Nest's lesson, on its first visit (the First Night's, docs/plan/first-night.md).
+var _lesson: Control
 
 
 func _ready() -> void:
@@ -92,6 +95,8 @@ func _ready() -> void:
 	_opening = true
 	_first_focus().grab_focus()
 	_opening = false
+	if not Run.nest_taught:
+		_teach.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -334,6 +339,8 @@ func buy(id: String) -> bool:
 		return false
 	page.wallet = Run.bones
 	page.bought(id, Nest.rank(id) - 1, price)
+	if _lesson != null:
+		_lesson.say("Dug out: it keeps for every Run. Play goes on", "ui_accept")
 	if id == "lean":
 		_update_lean_label()
 		_lay_out()
@@ -342,16 +349,53 @@ func buy(id: String) -> bool:
 	return true
 
 
-## Play: forward onto the Shire behind the swarm, to bite a threshold.
+## Play: forward onto the Shire behind the swarm, to bite a threshold; or, come down
+## from the First Night, back up to the lesson the Lead Rat died in.
 func _play() -> void:
 	leaving = true
+	_taught()
+	if not Run.night_return.is_empty():
+		Run.start_first_night(int(Run.night_return.get("lesson", 0)), Run.night_return.get("snapshot", {}))
+		return
 	Run.open_shire(true)
 
 
-## Back: to the Shire, the swarm running right to left.
+## Back: to the Shire, the swarm running right to left (or up to the night).
 func _back() -> void:
 	leaving = true
+	_taught()
+	if not Run.night_return.is_empty():
+		Run.start_first_night(int(Run.night_return.get("lesson", 0)), Run.night_return.get("snapshot", {}))
+		return
 	Run.open_shire(false)
+
+
+## The first visit's lesson: what Bones buy here, pointed at the cheapest chamber
+## that is open; and, when they will not pay for it, where Bones come from.
+func _teach() -> void:
+	_lesson = LessonLine.new()
+	_lesson.name = "Lesson"
+	add_child(_lesson)
+	_lesson.say("The Nest: Bones dig its chambers, and they keep for every Run")
+	await get_tree().create_timer(2.8).timeout
+	if leaving or not is_inside_tree():
+		return
+	var best := ""
+	for id: String in Nest.UPGRADES:
+		if Nest.is_open(id) and Nest.cost(id) > 0 and (best == "" or Nest.cost(id) < Nest.cost(best)):
+			best = id
+	if best != "" and _buttons.has(best):
+		_buttons[best].grab_focus()
+	if best != "" and Nest.can_buy(best):
+		_lesson.say("Dig this one out", "ui_accept")
+	else:
+		_lesson.say("Not Bones enough yet: the folk and beasts you kill pay them")
+
+
+func _taught() -> void:
+	if _lesson != null and not Run.nest_taught:
+		Run.nest_taught = true
+		Run.save_run()
 
 
 func _gui_input(event: InputEvent) -> void:

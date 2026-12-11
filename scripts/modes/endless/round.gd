@@ -197,8 +197,8 @@ func configure_town() -> void:
 	# Dev and checks: --first-night=N starts the night at lesson N (first_night.gd).
 	if _carry.is_empty():
 		for arg: String in OS.get_cmdline_user_args():
-			if arg.begins_with("--first-night"):
-				_carry = {"first_night": {"lesson": int(arg.trim_prefix("--first-night").trim_prefix("=")), "snapshot": {}}}
+			if arg.begins_with("--first-night="):
+				_carry = {"first_night": {"lesson": int(arg.trim_prefix("--first-night=")), "snapshot": {}}}
 	if _carry.has("first_night"):
 		_night = _carry["first_night"]
 		_carry = (_night.get("snapshot", {}) as Dictionary).duplicate(true)
