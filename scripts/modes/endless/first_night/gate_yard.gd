@@ -24,6 +24,21 @@ const STROKES := 520
 const RAIN_BOX := Vector3(64.0, 16.0, 44.0)
 const FALL := 24.0
 const SLANT := Vector3(-0.22, -1.0, 0.0)
+## Splashes where the strokes meet the stones: at most this many at once, one stroke
+## in SPLASH_EVERY leaving one, within SPLASH_NEAR (x, z) of the Lead Rat. Each is
+## three drawings at 12 a second (impact, crown, the crown broken into drops), in
+## one of SPLASH_CUTS cuts, and then nothing.
+const SPLASHES := 72
+const SPLASH_EVERY := 3
+const SPLASH_NEAR := Vector2(24.0, 15.0)
+const SPLASH_CUTS := 3
+const DRAWINGS := 3
+## A splash is too low for the page to rim it: it is cut in black, as the strokes
+## read by their black rim in the light.
+const SPLASH_INK := HK.BLACK
+## The drawings are cut a metre across; the fight is seen from far enough up that
+## they are drawn at twice that to read beside strokes 1.5 m long.
+const SPLASH_SIZE := 2.0
 
 var night: Node
 var raining := false
@@ -33,6 +48,15 @@ var _leaves: Array[Node3D] = []
 var _rain: MultiMeshInstance3D
 var _drops := PackedVector3Array()
 var _wet := 0.0
+## The splashes: one MultiMesh per drawing of each cut ([cut * DRAWINGS + drawing]),
+## and a ring of the splashes alive (where, when, which cut, how big).
+var _splash_mm: Array[MultiMesh] = []
+var _splash_at := PackedVector3Array()
+var _splash_born := PackedFloat32Array()
+var _splash_cut := PackedInt32Array()
+var _splash_size := PackedFloat32Array()
+var _splash_next := 0
+var _clock := 0.0
 
 
 func setup(owner_night: Node) -> void:
@@ -402,15 +426,105 @@ func _make_rain() -> void:
 	_drops.resize(STROKES)
 	for i in STROKES:
 		_drops[i] = Vector3(rng.randf(), rng.randf(), rng.randf())
+	_make_splashes()
+
+
+## The splashes' drawings: a crown seen from the camera, as a printmaker cuts rain
+## landing. The rain comes down slanting west, so each throws further west than
+## east, its longest blade on the west. Three cuts, their blades' count, lengths
+## and lean never even. Black (SPLASH_INK), standing on the stones, facing the camera.
+func _make_splashes() -> void:
+	var light := Kit.lit(1.0)
+	var face := Vector3(0.0, 0.9, 0.43)
+	for v in SPLASH_CUTS:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 731 + v * 97
+		for k in DRAWINGS:
+			var cut := HK.Cut.new()
+			match k:
+				0:
+					# The impact: a stub of a crown and the stones' ring tight round it.
+					_ring_dashes(cut, rng, 0.14, 0.10, 0.045, light)
+					_blades(cut, rng, 3, 0.05, 0.10, 0.18, 0.06, face, light)
+				1:
+					# The crown: blades fanned up and out, the ring wider.
+					_ring_dashes(cut, rng, 0.30, 0.16, 0.05, light)
+					_blades(cut, rng, 4 + v % 2, 0.09, 0.18, 0.46, 0.075, face, light)
+				2:
+					# Broken: the crown thrown off as drops, the ring's last scraps.
+					_ring_dashes(cut, rng, 0.46, 0.10, 0.035, light)
+					var n := 3 + (v + 1) % 2
+					for d in n:
+						var a := deg_to_rad(lerpf(158.0, 30.0, (float(d) + rng.randf_range(-0.25, 0.25)) / (n - 1)))
+						var r := rng.randf_range(0.42, 0.56) * (1.2 if cos(a) < 0.0 else 0.85)
+						var at := Vector3(cos(a) * r, 0.1 + sin(a) * r * 1.3, rng.randf_range(-0.04, 0.04))
+						var hw := rng.randf_range(0.03, 0.05)
+						# A drop pointed back along its flight, round where it leads.
+						var back := -Vector3(cos(a), sin(a) * 1.3, 0.0).normalized() * hw * rng.randf_range(2.0, 2.8)
+						var across := back.cross(face).normalized() * hw
+						PK.lit_tri(cut, at + back, at + across, at - across, face, light, SPLASH_INK)
+						PK.lit_tri(cut, at + across, at - back * 0.35, at - across, face, light, SPLASH_INK)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = cut.commit()
+			mm.instance_count = SPLASHES
+			mm.visible_instance_count = 0
+			var inst := MultiMeshInstance3D.new()
+			inst.name = "Splash%d_%d" % [v, k]
+			inst.multimesh = mm
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			inst.material_override = Kit.material()
+			inst.top_level = true
+			add_child(inst)
+			_splash_mm.append(mm)
+	_splash_at.resize(SPLASHES)
+	_splash_born.resize(SPLASHES)
+	_splash_born.fill(-10.0)
+	_splash_cut.resize(SPLASHES)
+	_splash_size.resize(SPLASHES)
+
+
+## `n` blades standing from the foot, fanned in the camera's plane from the west
+## (longest) over the top to the east, tapering from `w` at the root to nothing.
+func _blades(cut: HK.Cut, rng: RandomNumberGenerator, n: int, r0: float, least: float, most: float, w: float, face: Vector3, light: Vector3) -> void:
+	for i in n:
+		var a := deg_to_rad(lerpf(134.0, 42.0, (float(i) + rng.randf_range(-0.3, 0.3)) / maxf(n - 1, 1)))
+		var west := clampf(-cos(a) + 0.35, 0.0, 1.0)
+		var length := lerpf(least, most, clampf(0.25 + 0.75 * west + rng.randf_range(-0.25, 0.15), 0.0, 1.0))
+		var root := Vector3(cos(a) * r0 * rng.randf_range(0.6, 1.0), 0.02, rng.randf_range(-0.03, 0.03))
+		# Up is foreshortened from the camera's height: the blades are cut taller.
+		var tip := root + Vector3(cos(a), sin(a) * 2.2, 0.0).normalized() * length
+		var side := (tip - root).normalized().cross(face).normalized() * w * rng.randf_range(0.3, 0.45)
+		PK.lit_tri(cut, root - side, root + side, tip, face, light, SPLASH_INK)
+
+
+## The ring on the stones, seen low: a short dash either side of the foot `out`
+## from it, `length` long, the west one longer and further, one of them sometimes
+## broken in two.
+func _ring_dashes(cut: HK.Cut, rng: RandomNumberGenerator, out: float, length: float, w: float, light: Vector3) -> void:
+	for side in [-1.0, 1.0]:
+		var reach: float = out * (1.15 if side < 0.0 else 0.85) * rng.randf_range(0.9, 1.1)
+		var l: float = length * (1.2 if side < 0.0 else 0.8) * rng.randf_range(0.8, 1.2)
+		var z := rng.randf_range(0.02, 0.08)
+		var x0: float = side * reach
+		var x1: float = side * (reach + l)
+		if rng.randf() < 0.4:
+			var mid := lerpf(x0, x1, rng.randf_range(0.4, 0.6))
+			Kit.sliver(cut, Vector2(x0, z), Vector2(mid - side * 0.02, z + 0.01), w, 0.015, SPLASH_INK, light, 0.35, 3)
+			Kit.sliver(cut, Vector2(mid + side * 0.03, z + 0.01), Vector2(x1, z + 0.03), w * 0.8, 0.015, SPLASH_INK, light, 0.35, 3)
+		else:
+			Kit.sliver(cut, Vector2(x0, z), Vector2(x1, z + 0.03), w, 0.015, SPLASH_INK, light, 0.35, 3)
 
 
 func _process(delta: float) -> void:
 	if _rain == null:
 		return
 	_wet = move_toward(_wet, 1.0 if raining else 0.0, delta / 1.6)
+	_clock += delta
 	var mm := _rain.multimesh
 	mm.visible_instance_count = int(STROKES * _wet)
 	if mm.visible_instance_count == 0:
+		_draw_splashes()
 		return
 	var rat: Node3D = night.game._rat if night != null and night.game != null else null
 	var c := rat.global_position if rat != null else Vector3(gate_x() - 14.0, 0.0, FirstNight.ROAD_Z)
@@ -420,11 +534,51 @@ func _process(delta: float) -> void:
 	var x0 := c.x - RAIN_BOX.x * 0.5
 	var z0 := c.z - RAIN_BOX.z * 0.5
 	# Each stroke keeps its place in the world, the box wrapping round the rat.
+	var front := wall_z() + DEEP
 	for i in mm.visible_instance_count:
 		var d := _drops[i]
+		var was := d.y
 		d.y = fposmod(d.y - drop * (0.85 + 0.3 * fposmod(d.x * 7.0, 1.0)), 1.0)
 		_drops[i] = d
+		if d.y > was and i % SPLASH_EVERY == 0:
+			# It came down to the stones (and starts again at the top).
+			var gx := x0 + fposmod(d.x * 997.0 + RAIN_BOX.y * drift - x0, RAIN_BOX.x)
+			var gz := z0 + fposmod(d.z * 991.0 - z0, RAIN_BOX.z)
+			if gz > front and absf(gx - c.x) < SPLASH_NEAR.x and absf(gz - c.z) < SPLASH_NEAR.y:
+				_splash(Vector3(gx, 0.0, gz), i)
 		var h := d.y * RAIN_BOX.y
 		var x := x0 + fposmod(d.x * 997.0 + (RAIN_BOX.y - h) * drift - x0, RAIN_BOX.x)
 		var z := z0 + fposmod(d.z * 991.0 - z0, RAIN_BOX.z)
 		mm.set_instance_transform(i, Transform3D(turn, Vector3(x, h, z)))
+	_draw_splashes()
+
+
+## A splash starts where a stroke met the stones, over the oldest.
+func _splash(at: Vector3, seed_i: int) -> void:
+	var k := _splash_next
+	_splash_next = (_splash_next + 1) % SPLASHES
+	_splash_at[k] = at
+	_splash_born[k] = _clock
+	_splash_cut[k] = int(float(seed_i) / SPLASH_EVERY) % SPLASH_CUTS
+	_splash_size[k] = SPLASH_SIZE * (0.8 + 0.45 * fposmod(float(seed_i) * 0.618, 1.0))
+
+
+## Each splash alive in the drawing its age has come to; gone after the last.
+func _draw_splashes() -> void:
+	if _splash_mm.is_empty():
+		return
+	var counts := PackedInt32Array()
+	counts.resize(_splash_mm.size())
+	for k in SPLASHES:
+		var age := _clock - _splash_born[k]
+		if age < 0.0:
+			continue
+		var drawing := int(age * 12.0)
+		if drawing >= DRAWINGS:
+			continue
+		var which := _splash_cut[k] * DRAWINGS + drawing
+		var mm := _splash_mm[which]
+		mm.set_instance_transform(counts[which], Transform3D(Basis.from_scale(Vector3.ONE * _splash_size[k]), _splash_at[k]))
+		counts[which] += 1
+	for j in _splash_mm.size():
+		_splash_mm[j].visible_instance_count = counts[j]

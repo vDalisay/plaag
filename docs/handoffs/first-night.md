@@ -42,7 +42,7 @@ Eight lessons. Each one is a checkpoint, and each has one line with its key cap 
   - Phase 1 rounds mix a chop (a 6.2 m line marked on the ground before it falls) and a sweep (a 4.9 m arc marked before it). After his round he is spent for 2.5 s; while guarded his Infection gains at most 0.7 a tick, and while spent up to 9.
   - From 50 % he adds the lantern dash (a 2.6 m ring that burns 8 s, hissing out in the rain), a delayed chop that holds its windup, and a lunging 9 m thrust.
   - Three landed blows kill the Lead Rat, whatever its Perks.
-- **The gate's yard** (`gate_yard.gd`): the Town's wall with merlons, quoins and lens-shaped courses, two towers with arrow slits, an arch with voussoirs, roofs and a spire behind the wall. The gate has two plank leaves that swing open when he dies. Rain falls in the yard from the moment he comes until the gate opens: slanted ink strokes around the Lead Rat.
+- **The gate's yard** (`gate_yard.gd`): the Town's wall with merlons, quoins and lens-shaped courses, two towers with arrow slits, an arch with voussoirs, roofs and a spire behind the wall. The gate has two plank leaves that swing open when he dies. Rain falls in the yard from the moment he comes until the gate opens: slanted ink strokes around the Lead Rat. Where one stroke in three meets the stones it splashes in three drawings at 12 a second: the impact, a crown of four or five tapering blades fanned up and out (longest on the west, the way the rain slants) with the ring on the stones as a dash either side, then the crown thrown off as drops, then nothing. The splashes are cut in black, at 2 m across: bone at their size got no rim from the page and vanished on the paper. Stills: `gate_yard/splashes.jpg`, `gate_yard/splash_close.jpg`.
 
 ## Tuned values (the plan's **defaults**)
 
@@ -69,11 +69,11 @@ Stills are in docs/work/first_night/: `gatewarden/` (engine and executioner at 1
 ## Limits and open points
 
 - **Not played by hand.** Every lesson was driven by the check through the real controls (the Lead Rat's movement, Surge at a point, the picker), not by a person's pad or mouse. Feel and difficulty, above all the Gatewarden's "simple but hard", wait on the user's playtest.
-- **The night prints cold, like every Round.** Its stills sample blue over red (paper about 209, 215, 219). This comes from the whole-screen palette pass (`scripts/style/palette.gd`), whose default since 2026-12-05 is the cold look, not from anything the night sets. The night was left as the rest of the game is. Warming it would be a change to the game's palette, through Settings or that default.
+- **The night's colour is the chosen lantern's.** Its lit paper samples 209, 215, 219. The lantern the user chose on 2026-12-06 (look 8, docs/adr/0008) samples 214, 219, 223 in its own approved street film (`docs/work/look/films/round4/look_lantern_street.jpg`, measured with `docs/work/look/page_rgb.py`), against 230, 223, 205 for the warmer lantern2 the user passed over. Both are printed through the whole-screen palette pass (`scripts/style/palette.gd`, the cold look of 2026-12-05), and the user's own saved palette is colder still (bone 191, 206, 224). The night sets nothing of its own here, so it prints exactly as the chosen lantern does. Making it warmer would mean changing that palette for the whole game, which is the user's call.
 - `--endless-check` had been failing on horde since the Shire was merged: it still expected the Results' Continue and the Nest's Play to open the Nest and a Run. It now expects the Shire after each, then goes down to the Nest and starts the Run from there.
 - The death check covers lesson 3. Other lessons go through the same checkpoint code.
 - Most runs count one warning, "ObjectDB instances leaked at exit". Endless runs of 2026-12-09, before this work, show the same; it was not investigated.
 
 ## Art needed
 
-None: everything the plan listed was drawn (reticle and ring, the Drunkard, the Gatewarden, the gate's yard and gate, the rain, the Shire's tree). The rain's splashes on the stones were left out; the strokes alone read as rain in the films.
+None: everything the plan listed was drawn (reticle and ring, the Drunkard, the Gatewarden, the gate's yard and gate, the rain and its splashes on the stones, the Shire's tree).
