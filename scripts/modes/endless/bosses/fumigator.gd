@@ -3,7 +3,9 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## Sets down smoking pots of sulphur and herbs. Smoke drifts downwind along a
 ## single wind direction that turns between Wards. Rats inside smoke lose health;
 ## rats that leave recover. Harder Wards set more pots at once and grow the cloud.
-## Stand-in art: Plague Doctor figure/portrait and bottle/fume tokens.
+## Drawn as himself (fumigator_meshes.gd, announce/fumigator.gd, after the redesign in
+## docs/reference/woodcut/fumigator_*.webp); the pots he sets are his own pot (token_meshes.gd "pot"),
+## and his smoke drifting down the lanes is green ("gas"), as all he lets out.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -247,10 +249,10 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 	var token: Node3D = null
 	var fume_nodes: Array[Node3D] = []
 	if figure != null:
-		token = Marks.token(self, "bottle", 0.095 if is_ward else 0.082)
+		token = Marks.token(self, "pot", 0.095 if is_ward else 0.082)
 		token.global_position = spot + Vector3.UP * 0.42
 		var fume_count: int = 2 if Settings.effects_level == 0 else 4
-		fume_nodes = Wind.spawn_wisps(self, spot, fume_count, 0.048)
+		fume_nodes = Wind.spawn_wisps(self, spot, fume_count, 0.048, "gas")
 	var target: Node3D = null
 	if is_ward:
 		target = Node3D.new()

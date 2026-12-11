@@ -12,16 +12,16 @@ const RED := Knife.RED
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.075
-const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "fume": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {},
+const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "pot": {}, "fume": {}, "gas": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {},
 	"flag": {}, "flag_limp": {}, "post": {}, "post_tip": {}, "post_down": {}, "link": {}, "link_edge": {}, "link_ward": {}, "link_ward_edge": {},
 	"brand": {}, "fire0": {}, "fire1": {}, "fire2": {}, "net_fly": {}, "net_open": {}, "net_full": {}, "drag": {}}
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
-const ASKED := {"trap": 0.062, "bottle": 0.085, "fume": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0}
+const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0}
 ## How far each leans back to the page. The links lean as the chain they hang in is turned.
-const LEANS := {"bottle": 0.9, "fume": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30}
+const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30}
 ## Fire on a deck, three drawings so it boils: its tongues (from x, so wide, so high,
 ## leaning, curling, so far ahead) and its bone heart, in metres.
 const FIRES := [
@@ -42,7 +42,11 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		"trap": _trap(k, 0.16)
 		"snapped": _trap(k, 1.30)
 		"bottle": bottle(k, Vector3(0, -0.45, 0), Vector3(0.18, 1, 0), 1.0)
+		# The Fumigator's pot, as he carries it, smoking from the lid.
+		"pot": preload("res://scripts/modes/endless/bosses/fumigator_meshes.gd").pot(k, Vector3(0, -0.45, 0), 0.7, 1)
 		"fume": _fume(k)
+		# The Fumigator's smoke drifting down his lanes: green, as all he lets out.
+		"gas": preload("res://scripts/modes/endless/bosses/fumigator_meshes.gd").gas(k, Basis(Vector3.RIGHT * 0.84, Vector3.UP * 0.84, Vector3.BACK * 0.84), Vector3.ZERO, Vector3.BACK * 0.12, 0.16, 0.42)
 		"note": _note(k)
 		"block": _block(k)
 		"axe": preload("res://scripts/modes/endless/bosses/executioner_meshes.gd").axe(k, Vector3(-1.3, 0, 0), Vector3.RIGHT, Vector3(0, 0, 1), 1.1, false)

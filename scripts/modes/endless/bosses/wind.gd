@@ -25,10 +25,10 @@ static func cross_dir(wind_dir: Vector3) -> Vector3:
 	return c.normalized() if c.length_squared() > 0.0001 else Vector3.FORWARD
 
 
-static func spawn_wisps(owner: Node3D, at: Vector3, count: int, token_size := 0.048) -> Array[Node3D]:
+static func spawn_wisps(owner: Node3D, at: Vector3, count: int, token_size := 0.048, kind := "fume") -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for _i in count:
-		var f: Node3D = Marks.token(owner, "fume", token_size)
+		var f: Node3D = Marks.token(owner, kind, token_size)
 		f.global_position = at + Vector3.UP * 0.5
 		out.append(f)
 	return out

@@ -7,7 +7,6 @@ extends Node3D
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
 ## Stand-in art mappings for Exterminators whose woodcut figures are not yet cut.
 const STAND_IN := {
-	"fumigator": "doctor",
 	"gravedigger_captain": "executioner",
 	"bone_burner": "catcher",
 	"field_burner": "executioner",
