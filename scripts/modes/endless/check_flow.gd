@@ -420,9 +420,9 @@ func check_rage() -> void:
 	colony._sync_params()
 	check(is_equal_approx(colony.synced_chunk, colony.bite_chunk) and is_equal_approx(colony.synced_cooldown, colony.bite_cooldown)
 		and absf(colony.synced_speed / maxf(0.001, colony.speed_factor * lead.street_pace()) - 1.0) < 0.03,
-		"Rage: the Colony's numbers come back (chunk %.3f/%.3f, cooldown %.3f/%.3f, speed %.3f/%.3f; quiet %.2f, burst %.2f, gorge %.2f)" % [colony.synced_chunk,
+		"Rage: the Colony's numbers come back (chunk %.3f/%.3f, cooldown %.3f/%.3f, speed %.3f/%.3f; quiet %.2f, burst %.2f, major meal %s)" % [colony.synced_chunk,
 		colony.bite_chunk, colony.synced_cooldown, colony.bite_cooldown, colony.synced_speed, colony.speed_factor * lead.street_pace(), lead.quiet_time,
-		lead.burst_left, lead.big_gorge_left])
+		lead.burst_left, str(lead.major_meal)])
 	lead.god_mode = was_god
 
 

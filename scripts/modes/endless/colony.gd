@@ -140,15 +140,13 @@ func gorge_near(at: Vector3, first: Node3D) -> int:
 	var big_at := Vector3.INF
 	for body: Node3D in get_tree().get_nodes_in_group("corpses"):
 		if body != first and at.distance_squared_to(body.global_position) <= 3.5 * 3.5:
-			var big := LeadRat.is_big_corpse(body)
+			var big := LeadRat.is_major_meal(body)
 			if take_meal(body):
 				eaten += 1
 				if big:
 					big_at = body.global_position
 	if big_at != Vector3.INF and is_instance_valid(lead):
-		if LeadRat.is_big_corpse(first):
-			lead.big_gorge_left = LeadRat.BIG_GORGE_DURATION
-		elif lead.has_method("trigger_violent_bite"):
+		if not LeadRat.is_major_meal(first) and lead.has_method("trigger_violent_bite"):
 			lead.call("trigger_violent_bite", big_at, big_at - at, 1.0)
 	return eaten
 

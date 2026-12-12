@@ -1680,6 +1680,7 @@ func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_val
 	var flat_at := Vector3(at.x, 0.0, at.z)
 	meal.generation += 1
 	meal.max_meals = 1
+	meal.max_gorge = false
 	meal.meals_left = 1
 	meal.eaten = false
 	meal.age = 0.0
@@ -1727,6 +1728,7 @@ func _fall(p: Person) -> void:
 		meals = 5 if p.band.company != null and bool(p.band.company.get("anointed")) else 4
 	meal.generation += 1
 	meal.max_meals = meals
+	meal.max_gorge = p.band.kind == "elite"
 	meal.meals_left = meals
 	meal.eaten = false
 	meal.age = 0.0

@@ -173,7 +173,7 @@ def title(out, Wpx=1920, Hpx=1080, turn=0, hiss=False, rats=900):
         if dest == 'lean':
             ART[part] = (box,f,False)
     lead = 'lean_%d%s' % (turn, 'h' if hiss else '')
-    feet = (peak[0], peak[1] + 4)
+    feet = (peak[0], max(ridge_y(peak[0]-41), ridge_y(peak[0]+55)) + C["SEAT"])
     LF = C['LEAD_FEET']
     # draw_texture_rect(Rect2(bb.position - LEAD_FEET, bb.size)): the piece's LEAD_FEET at feet
     pg.put('lean_tail0', feet, 0.0, -C['LEAD_S'], C['LEAD_S'], off=(LF[0], LF[1]))

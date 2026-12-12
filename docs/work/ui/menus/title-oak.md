@@ -8,6 +8,14 @@ description: Title page cuts, crow drawings and isolated menu film evidence on 1
 
 ## Current title
 
+[1080p](playtest1/church/perch.jpg) / [Six seconds on the ridge](playtest1/church/breath.gif)
+
+The forepaws and hind paws now sit against two points on the ridge. A broken shadow closes the gap as the swarm recedes. The cut beneath the jaw drops away enough to leave the teeth visible. The shoulders rise over a two-second breath. Every third breath adds a small lift of the nose and a flick of the ear. Reduced motion holds the resting pose.
+
+The seed 43 Windows title film `b0a3e73a` passed at 1920 by 1080. The loop uses 72 successive menu drawings at 12 per second from `7feeca28`, cropped around the King. Check the toes against the rock and the dark fur below as the tail flicks.
+
+## Earlier snarl and moon pass
+
 [1080p](playtest1/church/snarl.jpg) / [3440 by 1440 with reduced motion](playtest1/church/snarl-wide.jpg)
 
 The King bares his incisors under a slanted red eye. His brow, cheek and lower jaw move with the head through all four turns. The oak keeps the rope and three perches on fewer branches. Pale cuts follow the grain across the dark sky. Four small crater shadows on the moon’s edge leave the area behind the face and the crown clear.

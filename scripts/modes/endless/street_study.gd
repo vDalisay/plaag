@@ -265,7 +265,7 @@ func _street() -> void:
 	Input.action_release("surge")
 	await get_tree().create_timer(2.2, false).timeout
 	print("STREET_PACE quiet=", lead.street_pace())
-	if not is_equal_approx(lead.street_pace(), 1.35):
+	if not is_equal_approx(lead.street_pace(), 1.0):
 		errors += 1
 	for id in ["swift", "long_stride", "clear_street", "red_heels"]:
 		game._chosen(id)

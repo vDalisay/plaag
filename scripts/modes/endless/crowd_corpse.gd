@@ -2,6 +2,7 @@ extends Node3D
 ## A meal left by one of the Crowd. The body itself stays in the street.
 
 var max_meals := 1
+var max_gorge := false
 var pool_order: Array[int] = []
 var pool_slot := -1
 var meals_left := 0:

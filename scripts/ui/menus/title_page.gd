@@ -39,17 +39,17 @@ const BELL_TIE := Vector2(30.0, -3.0)
 const BELL_ROPE := 94.0 * CITY_S
 ## The Rat King, low and crouched on the peak, cut as a woodcut figure with its eye
 ## taken by the stone (lean_cuts.gd, docs/work/menus/telling/src/telling.py): his scale,
-## and the point of the figure set on the peak, under his belly (telling.py RAT_FEET).
+## and the point on the ground between its planted paws.
 const LEAD_S := 1.31
 const LEAD_FEET := Vector2(74, 116)
+const SEAT := 10.0
 ## His tail is a drawing of its own under him: lean_tail0 at rest; a flick
 ## (TAIL_FLICK, one drawing each) every TAIL_EVERY drawings, and lashing while he hisses.
 const TAIL_FLICK := [1, 2, 3, 2, 1]
 const TAIL_LASH := [2, 3, 1, 3]
 const TAIL_EVERY := 70
-## He breathes in for BREATH drawings and out for as many; every GLANCE_EVERY drawings
-## he looks up past the words for GLANCE drawings.
-const BREATH := 11
+## A slow breath. On every third rise the ear flicks and the nose tests the air.
+const BREATH := ["", "", "", "", "", "m", "m", "m", "m", "b", "b", "b", "b", "b", "b", "m", "m", "m", "m", "", "", "", "", ""]
 const GLANCE_EVERY := 132
 const GLANCE := 20
 ## The heap's drawings, in the atlas's order; each at the four dims.
@@ -235,7 +235,7 @@ func _bake() -> void:
 		["king", "king", ps * KING_S * 1.2, 0, true],
 	]
 	for k in LEAD_TURNS:
-		for sfx in ["", "b", "h"]:
+		for sfx in ["", "m", "b", "s", "h"]:
 			var n := "lean_%d%s" % [k, sfx]
 			jobs.append([n, n, ps * LEAD_S * 1.15, 0, true])
 	for k in 4:
@@ -327,7 +327,8 @@ func _make_heap(count: int) -> void:
 		tries += 1
 		var x := rng.randf_range(-half - 30.0, half + 30.0)
 		var top := ridge_y(x)
-		var y := rng.randf_range(top - 4.0, BOTTOM)
+		var under_jaw := 9.0 * (1.0 - smoothstep(18.0, 47.0, absf(x - (peak.x - 89.0))))
+		var y := rng.randf_range(top - 4.0 + under_jaw, BOTTOM)
 		var t := clampf((y - PEAK_Y) / (BOTTOM - PEAK_Y), 0.0, 1.0)
 		var s := 0.13 + 0.42 * pow(t, 1.5)
 		var g := Vector2i(floori(x / 20.0), floori(y / 10.0))
@@ -704,7 +705,9 @@ func _draw_creepers(tint: Color) -> void:
 		var from := cx - 200.0 if side < 0 else cx + 210.0
 		var to := peak.x - 44.0 if side < 0 else peak.x + 50.0
 		var x := lerpf(from, to, u)
-		var y := ridge_y(x) + 1.0 + _heave(x, 1.0)
+		# Dip beneath the King's chin before surfacing by his forepaws.
+		var dip := 14.0 * (1.0 - smoothstep(13.0, 52.0, absf(x - (peak.x - 89.0))))
+		var y := ridge_y(x) + 1.0 + dip + _heave(x, 1.0)
 		var slope := atan2(ridge_y(x + 8.0) - ridge_y(x - 8.0), 16.0)
 		var f := 0 if reduced else ((step / CREEP_HOLD) + int(c[3])) % 4
 		var s: float = c[2]
@@ -717,13 +720,17 @@ func _draw_creepers(tint: Color) -> void:
 func _draw_lead() -> void:
 	if not ready_art:
 		return
-	var feet := Vector2(peak.x, peak.y + 4.0 + _heave(peak.x, 1.0))
+	# The front and rear paws straddle the peak. Plant them on the higher
+	# screen Y of their two contacts, independent of the rippling swarm.
+	var feet := Vector2(peak.x, maxf(ridge_y(peak.x - 41.0), ridge_y(peak.x + 55.0)) + SEAT)
 	var sfx := ""
 	var hissing := step < _hiss_until
 	if hissing:
 		sfx = "h"
-	elif not reduced and (step / BREATH) % 2 == 1:
-		sfx = "b"
+	elif not reduced:
+		sfx = BREATH[step % BREATH.size()]
+		if step % (3 * BREATH.size()) in [35, 36, 37]:
+			sfx = "s"
 	var turn := _lead_turn
 	if not reduced and not hissing and step % GLANCE_EVERY < GLANCE and step > GLANCE_EVERY:
 		turn = mini(LEAD_TURNS - 1, _lead_turn + 2)
@@ -733,6 +740,13 @@ func _draw_lead() -> void:
 			tail = TAIL_LASH[step % TAIL_LASH.size()]
 		elif step % TAIL_EVERY < TAIL_FLICK.size():
 			tail = TAIL_FLICK[step % TAIL_EVERY]
+	# A broken contact shadow stays joined to the ridge when the swarm ebbs.
+	_lead.draw_set_transform(feet, 0.0)
+	_lead.draw_colored_polygon(PackedVector2Array([
+		Vector2(-84, 5), Vector2(-64, -2), Vector2(-21, -4), Vector2(-30, -1),
+		Vector2(39, -3), Vector2(68, -1), Vector2(90, 6), Vector2(54, 7),
+		Vector2(31, 5), Vector2(13, 9), Vector2(-40, 6)
+	]), MenuArt.INK_COLOR)
 	_lead.draw_set_transform(feet, 0.0, Vector2(-LEAD_S, LEAD_S))
 	for lead: String in ["lean_tail%d" % tail, "lean_%d%s" % [turn, sfx]]:
 		var bb := MenuArt.box(lead)

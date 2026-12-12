@@ -23,7 +23,7 @@ signal breed_grew(at: Vector3, meals: int)
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const BodyField := preload("res://scripts/vfx/body_field.gd")
-const GorgeVignette := preload("res://scripts/vfx/gorge_vignette.gd")
+const GorgeMouth := preload("res://scripts/modes/endless/gorge_mouth.gd")
 ## While the Lead Rat Feeds the followers round it go for every other body in
 ## reach (seen in every mode; only a Colony that has learnt to Feed breeds by it).
 const FEAST_SEEK := 7.0
@@ -201,7 +201,7 @@ var _sim_houses: Array[House] = []
 var _zones_sent := false
 ## Where the dead lie, for rats to climb over (null without a screen).
 var body_field: BodyField
-var _mouth: GorgeVignette
+var _mouth: GorgeMouth
 var _fell_left := 0.0
 var _gore_left := 0.0
 var _devour_left := 0.0
@@ -688,33 +688,25 @@ func _update_gorging(delta: float) -> void:
 	_devour_left -= delta
 	var lead_feed := is_feasting()
 	var feeders := sim.active_feeders() + (1 if lead_feed else 0)
-	var eaten := sim.max_corpse_eaten()
-	# A body marked max_gorge (a beaten boss, gatewarden.gd) is gorged at the full.
-	var full := false
-	if lead_feed:
-		var lc: Variant = lead.get("feeding_corpse")
-		if is_instance_valid(lc) and lc is Node3D:
-			var ml := Colony.meals_left(lc as Node3D)
-			var mm_v: Variant = (lc as Node3D).get("max_meals")
-			var mm := maxi(1, int(mm_v) if mm_v is int else 3)
-			eaten = maxf(eaten, clampf(1.0 - float(ml) / float(mm), 0.0, 1.0))
-			var mg: Variant = (lc as Node3D).get("max_gorge")
-			full = mg is bool and mg
-	# Followers at a body are a hum; the Lead Rat at one is a frenzy.
+	# Only the Lead's current meal decides whether jaws and camera zoom
+	# belong here. A crowd eating nearby cannot promote ordinary prey.
+	var major: bool = lead_feed and lead.get("major_meal") == true
 	var want := 0.0
-	if lead_feed:
-		want = 1.0 if full else clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
+	if major:
+		want = 1.0
+	elif lead_feed:
+		want = 0.18
 	elif feeders > 0:
-		want = minf(0.22, 0.08 + feeders * 0.008)
+		want = minf(0.16, 0.08 + feeders * 0.008)
 	var rate := 6.5 if want > gorge_intensity else 7.0
 	gorge_intensity = lerpf(gorge_intensity, want, 1.0 - exp(-rate * delta))
 	if gorge_intensity < 0.005:
 		gorge_intensity = 0.0
-	if feeders > 1 and lead_feed and _gore_left <= 0.0:
+	if feeders > 1 and major and _gore_left <= 0.0:
 		_gore_left = GORE_GAP
 		_spray_feeder()
 	if is_inside_tree() and DisplayServer.get_name() != "headless":
-		_show_mouth(delta)
+		_show_mouth(delta, lead_feed, major)
 
 
 ## Blood off one of the bodies being eaten near the Lead Rat.
@@ -731,7 +723,7 @@ func _spray_feeder() -> void:
 		Vfx.play(get_tree(), &"gore", body.global_position, Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU), 0.8)
 
 
-func _show_mouth(delta: float) -> void:
+func _show_mouth(delta: float, feeding: bool, major: bool) -> void:
 	if _mouth == null:
 		if gorge_intensity < 0.02 and not _lead_ok():
 			return
@@ -739,21 +731,24 @@ func _show_mouth(delta: float) -> void:
 		sheet.name = "GorgeMouth"
 		sheet.layer = 0
 		add_child(sheet)
-		_mouth = load("res://scripts/modes/endless/gorge_mouth.gd").new()
+		_mouth = GorgeMouth.new()
 		sheet.add_child(_mouth)
-	_mouth.follow(gorge_intensity, delta)
+	_mouth.feed(feeding, major, gorge_intensity, delta)
 
 
 ## One bite of the Lead Rat's meal: the mouth snaps, the view jolts, the body bleeds.
 func on_lead_tore(at: Vector3, pull: Vector3) -> void:
+	if _mouth != null:
+		_mouth.bite()
+	if not _lead_ok() or lead.get("major_meal") != true:
+		Vfx.play(get_tree(), &"bite", at, pull, 0.55)
+		return
 	Vfx.play(get_tree(), &"gore", at, pull, 1.5)
 	GameFeel.shake_camera(get_tree(), lerpf(0.10, 0.22, gorge_intensity))
 	GameFeel.punch_camera(get_tree(), pull, 0.20)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and cam.has_method("lunge"):
 		cam.call("lunge", 1.1)
-	if _mouth != null:
-		_mouth.bite()
 
 
 ## A mouthful in passing: blood, and nothing the view feels.
@@ -771,7 +766,7 @@ func on_lead_wounded() -> void:
 func on_corpse_consumed(pos: Vector3) -> void:
 	if not is_inside_tree():
 		return
-	if gorge_intensity > 0.3 and _devour_left <= 0.0 and _lead_ok() and pos.distance_squared_to(lead_position()) < 6.0:
+	if gorge_intensity > 0.3 and _devour_left <= 0.0 and is_feasting() and lead.get("major_meal") == true and pos.distance_squared_to(lead_position()) < 6.0:
 		_devour_left = 0.6
 		GameFeel.hitstop(get_tree(), 0.05, 0.10, 1)
 		GameFeel.shake_camera(get_tree(), 0.30)

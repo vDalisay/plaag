@@ -1,4 +1,5 @@
-## Gorging in Endless: the mouth closes round the page. Gums with their teeth are cut
+## An ordinary meal sends fine cracks in from the sides. Only a marked Elite
+## or boss brings the mouth round the page. Gums with their teeth are cut
 ## in gorge_cuts.gd and come in from the edges, rats push in at the sides behind them,
 ## blood hangs off the gums, stretches and tears, and every bite snaps it all inwards.
 ## Printed once for a Round, on a thread; moved on 12 fps poses. Behind it the page itself
@@ -43,6 +44,8 @@ var _since := 99                 # poses since the last bite
 var _bitten := false
 var _falling := {}  # socket -> [release pose, page position, scale]
 var _shut := 0.0
+var _small := false
+var _feeding := false
 var _shut_sent := Vector2(-1.0, -1.0)
 
 
@@ -92,6 +95,23 @@ func wound() -> void:
 	pass
 
 
+## Keep the last shape for its short withdrawal, but never let the jaws
+## linger on a new small meal. The art upload continues between meals.
+func feed(feeding: bool, major: bool, intensity: float, delta: float) -> void:
+	_feeding = feeding
+	if feeding and _small != (not major):
+		_small = not major
+		_strength = 0.0
+		_falling.clear()
+		_since = 99
+		_frame = -1
+		_clock = 0.0
+		if _small:
+			_shut = minf(_shut, 0.36)
+		queue_redraw()
+	follow(intensity, delta)
+
+
 func follow(intensity: float, delta: float) -> void:
 	if _task >= 0 and Run.task_done(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
@@ -102,10 +122,12 @@ func follow(intensity: float, delta: float) -> void:
 		var piece: String = _upload.pop_back()
 		_pieces[piece] = [_prints[piece][0], ImageTexture.create_from_image(_prints[piece][1]), _prints[piece][2]]
 		_prints.erase(piece)
-	var want := clampf((intensity - 0.24) / 0.66, 0.0, 1.0)
+	var want := 0.0
+	if _feeding:
+		want = 1.0 if _small else clampf((intensity - 0.24) / 0.66, 0.0, 1.0)
 	var real := delta / maxf(0.05, Engine.time_scale)
 	_strength = move_toward(_strength, want, real * (3.2 if want > _strength else 1.0 / GONE))
-	_close_night(intensity, real)
+	_close_night(_strength if _small else intensity, real)
 	if _strength <= 0.0:
 		if visible:
 			hide()
@@ -125,7 +147,61 @@ func follow(intensity: float, delta: float) -> void:
 		queue_redraw()
 
 
+# Separate fractures, in 720-high page units. They open at the outer edge,
+# then a second, smaller cut follows a branch inward on the next bite.
+const SPLITS := [
+	[false, 0.44, [Vector2(-2,0), Vector2(32,7), Vector2(43,3), Vector2(68,18), Vector2(91,16), Vector2(122,35)], Vector2(62,-15)],
+	[true, 0.64, [Vector2(-2,0), Vector2(27,-16), Vector2(51,-11), Vector2(56,-19), Vector2(95,-25), Vector2(109,-38)], Vector2(85,7)],
+	[true, 0.26, [Vector2(-2,0), Vector2(23,7), Vector2(35,21), Vector2(52,19), Vector2(77,32)], Vector2(58,48)],
+	[false, 0.74, [Vector2(-2,0), Vector2(17,-4), Vector2(34,-2), Vector2(52,-21), Vector2(73,-28)], Vector2(55,7)],
+]
+
+
+func _cracks() -> void:
+	var calm := UiKit.reduce_motion()
+	var k := minf(size.y / 720.0, size.x / 1040.0)
+	var beat := 0.0 if calm or _since >= SNAP.size() else float(SNAP[_since])
+	var few := calm or Settings.effects_level == 0
+	for i in (2 if few else SPLITS.size()):
+		var split: Array = SPLITS[i]
+		var side := -1.0 if split[0] else 1.0
+		var amount := smoothstep(0.06 * i, 0.92, _strength)
+		if amount < 0.02:
+			continue
+		var reach := (0.50 if calm else 0.84 + beat * (0.26 if i % 2 == _beat % 2 else 0.1))
+		var base := Vector2(size.x if split[0] else 0.0, size.y * float(split[1]))
+		draw_set_transform(base, 0.0, Vector2(side * k * amount * reach, k * amount))
+		var path: Array = split[2]
+		_split(path, 6.5 if i < 2 else 4.0, not few)
+		if not few and amount > 0.52:
+			var end: Vector2 = split[3]
+			var start: Vector2 = path[2]
+			var d := end - start
+			_split([start, start + Vector2(d.x * 0.56, d.y * 0.24), end], 3.4, false)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _split(path: Array, width: float, lit: bool) -> void:
+	for i in range(1, path.size()):
+		var a: Vector2 = path[i - 1]
+		var b: Vector2 = path[i]
+		var u := float(i - 1) / (path.size() - 1)
+		var v := float(i) / (path.size() - 1)
+		var p := Vector2.DOWN * width * (1.0 - u)
+		var q := Vector2.DOWN * width * (1.0 - v)
+		if i == path.size() - 1:
+			draw_colored_polygon(PackedVector2Array([a - p, b, a + p]), Woodcut.INK_COLOR)
+		else:
+			draw_colored_polygon(PackedVector2Array([a - p, b - q, b + q, a + p]), Woodcut.INK_COLOR)
+			draw_colored_polygon(PackedVector2Array([a - p * 0.45, b - q * 0.3, b + q * 0.5, a + p * 0.36]), Woodcut.RED_COLOR)
+		if lit and i in [1, 3]:
+			draw_colored_polygon(PackedVector2Array([a - p, b - q, a - p * 0.55]), Woodcut.BONE_COLOR)
+
+
 func _draw() -> void:
+	if _small:
+		_cracks()
+		return
 	if _pieces.is_empty():
 		return
 	var calm := UiKit.reduce_motion()
@@ -174,10 +250,12 @@ func _draw() -> void:
 func _close_night(intensity: float, real: float) -> void:
 	var calm := UiKit.reduce_motion()
 	var most := SHUT_CALM if calm else (SHUT_FEW if Settings.effects_level == 0 else SHUT)
+	if _small:
+		most = 0.32 if calm else 0.44
 	var want := smoothstep(0.20, 0.85, intensity) * most
 	_shut = move_toward(_shut, want, real * (2.4 if want > _shut else 1.0 / GONE))
 	var pull := 0.0 if calm or _since >= SNAP.size() else float(SNAP[_since]) * SHUT_BITE
-	var edge := 0.0 if calm else float(floori(_clock * SHUT_FPS) % 64)
+	var edge := -1.0 if _small else (0.0 if calm else float(floori(_clock * SHUT_FPS) % 64))
 	var sent := Vector2(_shut * (1.0 + pull), edge) if _shut > 0.002 else Vector2.ZERO
 	if sent != _shut_sent:
 		_shut_sent = sent

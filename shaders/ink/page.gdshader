@@ -302,9 +302,16 @@ void fragment() {
 		float gorge = clamp(endless_gorge.x, 0.0, 1.2);
 		float shut = 0.0;
 		if (gorge > 0.001) {
-			vec2 seed = vec2(endless_gorge.y * 3.71, endless_gorge.y * 1.37);
+			// Ordinary meals hold one grain and pull in only the margins.
+			float frame = max(0.0, endless_gorge.y);
+			vec2 seed = vec2(frame * 3.71, frame * 1.37);
 			float torn = (ink_fbm(auv * 2.2 + seed) - 0.5) * 0.34 + (ink_noise(auv * 11.0 + seed * 1.9) - 0.5) * 0.08;
 			float deep = smoothstep(1.48 - 0.78 * gorge, 1.80 - 0.72 * gorge, length((uv - 0.5) * 2.0) + torn);
+			if (endless_gorge.y < 0.0) {
+				float margin = min(uv.x, 1.0 - uv.x);
+				float width = gorge * (0.19 + torn * 0.34);
+				deep = max(deep, 0.68 * (1.0 - smoothstep(0.0, width, margin)));
+			}
 			shut = step(hatch + 0.001, deep * 1.06);
 		}
 		if (ink_look > 0.5) {

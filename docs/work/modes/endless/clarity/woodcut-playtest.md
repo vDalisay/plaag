@@ -8,6 +8,18 @@ description: Second December playtest list for Black Death and checks in the sep
 
 [Compare the game captures](woodcut/window.html) · [Menu art and flight drawings](../../../ui/menus/title-oak.md) · [Previous feedback](playtest.md) · [Earlier list](README.md#the-18-interrupted-requests)
 
+## Meal size and movement
+
+[Cat](woodcut/quick-meal.jpg) · [Knight](woodcut/elite-meal.jpg)
+
+Standing over ordinary prey darkens the edges of the page and pulls thin cracks in from the sides. The jaw, lunge and heavy hit belong to Elite or boss remains. A body can feed the Colony several times without being an Elite. The game still uses the original meal counts and breeding rules. Enemies that leave no edible body still leave none.
+
+In the 1280 by 720 Town run `9f921e17`, the Lead Rat ate from a cat, pigeon, pig, Knight and another pigeon. The last pigeon returned to the thin cracks. The camera intensity settled at 0.18 on ordinary prey and reached 0.977 on the Knight. The run also checked the Clear Street bonus and its reset.
+
+The fresh Lead Rat moved at 6.0 units per second under full directional input both immediately after combat and after two quiet seconds. Checks used seed 43 in the First Night (`53fdfa26`), Town (`9f921e17`), Harbour (`a9ce7ae0`), Pits (`ba61cac0`), Countryside (`47e78120`) and Abbey (`20aa8c5d`). A short probe that quit during the first lesson reported an open resource on exit. Repeating the movement check within the full First Night through the Gatewarden passed all 63 checks and exited cleanly.
+
+The automatic 35% quiet run and 20% large meal boost are gone. Clear Street still adds 12% per stack after two quiet seconds. The Nest, Perks and movement abilities can change the pace.
+
 ## What to check in play
 
 - Windowed mode. Look for the same spare cuts as the in-game plates along all four edges. Try the three caption controls and drag the window.

@@ -2118,11 +2118,13 @@ beat_bite()
 LEAN_TURNS = [-4.0, -9.0, -14.0, -19.0]
 
 
-def title_rat(turn, breath=0, jaw=0, hiss=False):
+def title_rat(turn, breath=0, jaw=0, hiss=False, sniff=False):
     """The Lead Rat in profile. The crown and snout turn as one over planted toes."""
     import lead
     reseed(917)
-    b = 2.5 * breath
+    b = 3.2 * breath
+    if sniff:
+        turn -= 3.5
     haunch = S((1,74),(7,51-b),(24,38-b),(47,35-b),(71,42-b),
                 (96,51-b),(108,63),(99,89),(80,96),(55,99),(22,97),(9,93))
     # Three raised locks break the same low arc as the Lead Rat's dorsal tufts.
@@ -2166,6 +2168,12 @@ def title_rat(turn, breath=0, jaw=0, hiss=False):
     ear = ear.difference(P_((61,36),(73,41),(62,43)))
     inner = S((85,56,'c'),(72,49),(68,36),(76,34),(85,38),(89,46),(87,52,'c'),
               (79,40),(74,39),(78,48))
+    if sniff:
+        # Pivot the ear at its root. The fine whiskers part a beat before
+        # the head comes back down. Neither movement shifts a paw.
+        ear,inner = [affinity.rotate(g,-13,origin=(85,56)) for g in (ear,inner)]
+        whiskers = G((137,73,154,53,1.7,-2.5),(134,74,163,65,1.9,-4),
+                     (134,76,161,84,1.55,-2),(140,77,151,94,1.2,-2))
     low = bite(S((101,80),(113,81),(123,86),(134,87),(135,91),(126,96),
                  (110,96),(102,92),(96,91,'c')))
     teeth = U(S((137,76,'c'),(145,76,'c'),(142,84),(137,89,'c'),(138,83)),
@@ -2203,7 +2211,8 @@ def title_tail(swing=0, wave=0, phase=0):
 
 
 for _k, _turn in enumerate(LEAN_TURNS):
-    for _sfx, _kw in [('', {}), ('b', dict(breath=.9)), ('h', dict(jaw=24, hiss=True, breath=.5))]:
+    for _sfx, _kw in [('', {}), ('m', dict(breath=.46,jaw=1.5)), ('b', dict(breath=.97,jaw=3)),
+                      ('s', dict(sniff=True,breath=1,jaw=-2)), ('h', dict(jaw=24, hiss=True, breath=.5))]:
         register('lean_%d%s' % (_k, _sfx), [-12, 0, 190, 128],
                  (lambda turn=_turn, kw=_kw: title_rat(turn, **kw)), 'lean')
 for _k, _kw in enumerate([dict(), dict(swing=6, wave=4, phase=.2), dict(swing=12, wave=7, phase=.45), dict(swing=5, wave=-5, phase=.7)]):

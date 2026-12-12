@@ -59,11 +59,6 @@ const RING_FLASH_TIME := 0.35
 const MIASMA_SWEEP := 0.4
 ## Baked Blender scale, also used by the procedural eye details on the Head bone.
 const MODEL_SCALE := 1.54
-## Gorging on a big body (3+ meals: dog, pig, Siege Cow, Elite, Exterminator remains).
-const BIG_CORPSE_MEALS := 3
-const BIG_GORGE_DURATION := 5.0
-const BIG_GORGE_SPEED_BONUS := 0.20
-
 @export var max_speed := 6.0
 ## Units/s^2 towards the stick direction, and when letting go.
 @export var acceleration := 70.0
@@ -100,8 +95,9 @@ var is_hidden := false
 var surging := false
 ## The steering direction this frame (stick or bot), unit or zero.
 var wish := Vector3.ZERO
-## Remaining seconds of the +20% speed boost from gorging on a big body.
-var big_gorge_left := 0.0
+## Remember the rank through the last mouthful, even if the body is
+## returned to a pool. A multi-meal animal is still ordinary prey.
+var major_meal := false
 ## Violent bites this Run (the probe counts them).
 var violent_bites := 0
 
@@ -335,7 +331,6 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		surging = false
 		return
-	big_gorge_left = maxf(0.0, big_gorge_left - delta)
 	_glide_pad_circle(delta)
 	surging = _bot_wants_surge() if bot_mode else ((Input.is_action_pressed("surge") or _pad_surges()) and not _pointer_on_tuner())
 	_aim_surge()
@@ -796,15 +791,8 @@ func _get_colony() -> Colony:
 	return _colony
 
 
-## True when `corpse` is a big target (3+ meals: dog, pig, Siege Cow, Elite, boss remains).
-static func is_big_corpse(corpse: Node3D) -> bool:
-	if corpse == null or not is_instance_valid(corpse):
-		return false
-	if "max_meals" in corpse:
-		return int(corpse.get("max_meals")) >= BIG_CORPSE_MEALS
-	if corpse.has_meta("max_meals"):
-		return int(corpse.get_meta("max_meals")) >= BIG_CORPSE_MEALS
-	return Colony.meals_left(corpse) >= BIG_CORPSE_MEALS
+static func is_major_meal(corpse: Node3D) -> bool:
+	return is_instance_valid(corpse) and corpse.get("max_gorge") == true
 
 
 ## Standing (nearly) still within 1 u of a corpse: after `feed_time` eat one
@@ -829,9 +817,8 @@ func _update_feeding(speed: float, delta: float) -> void:
 		return
 	is_feeding = true
 	feeding_corpse = corpse
-	var big := is_big_corpse(corpse)
-	if big:
-		big_gorge_left = BIG_GORGE_DURATION
+	major_meal = is_major_meal(corpse)
+	var big := major_meal
 	_nibble_time += delta
 	var mouth := corpse.global_position - global_position
 	if mouth.length_squared() > 0.01:
@@ -863,8 +850,6 @@ func _update_feeding(speed: float, delta: float) -> void:
 				c.on_lead_tore(corpse.global_position, -_visual.global_basis.z)
 			if big and (feed_on_touch or Colony.meals_left(corpse) <= 0):
 				trigger_violent_bite(corpse.global_position, -_visual.global_basis.z, 1.35)
-			elif big:
-				big_gorge_left = BIG_GORGE_DURATION
 			_breed(c)
 			for meal in c.call("gorge_near", global_position, corpse):
 				_breed(c)
@@ -873,7 +858,7 @@ func _update_feeding(speed: float, delta: float) -> void:
 ## A mouthful torn off in passing: a bite, a little blood, and the litter. Only
 ## a meal it stands still for is a feast.
 func _snatch(c: Colony, corpse: Node3D) -> void:
-	var big := is_big_corpse(corpse)
+	var big := is_major_meal(corpse)
 	if not Colony.take_meal(corpse):
 		return
 	_breed_left = c.breed_cooldown
@@ -886,10 +871,8 @@ func _snatch(c: Colony, corpse: Node3D) -> void:
 	_breed(c)
 
 
-## Violent bite on a big body: heavier hitstop/jolt (respecting Reduced motion
-## and Screen shake), refreshed 5 s +20% speed window, and signal for red glow art.
+## An Elite or boss meal gets the heavy impact and the red glow.
 func trigger_violent_bite(at: Vector3, pull_dir: Vector3, strength := 1.0) -> void:
-	big_gorge_left = BIG_GORGE_DURATION
 	violent_bites += 1
 	var power := clampf(strength, 0.8, 1.5)
 	var dir := pull_dir if pull_dir.length_squared() > 0.0001 else -_visual.global_basis.z
@@ -1033,7 +1016,7 @@ func _update_invulnerable(delta: float) -> void:
 ## pause holds the rest of the world.
 func _die() -> void:
 	is_dead = true
-	big_gorge_left = 0.0
+	major_meal = false
 	remove_from_group("rats")
 	if _ring:
 		_ring.visible = false

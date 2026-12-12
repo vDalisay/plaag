@@ -890,8 +890,7 @@ func _fall(c: Creature) -> void:
 	if large:
 		InkEffects.play(get_tree(), &"gore", at, away, 1.3)
 		InkEffects.play(get_tree(), &"gore", at, away.rotated(Vector3.UP, 2.2), 0.9)
-		GameFeel.punch_camera(get_tree(), away, 0.22)
-		GameFeel.shake_camera(get_tree(), 0.12)
+		GameFeel.punch_camera(get_tree(), away, 0.08)
 	var meal: Meal = null
 	if int(spec[6]) > 0:
 		meal = _take_meal_slot()
