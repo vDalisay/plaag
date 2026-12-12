@@ -137,6 +137,10 @@ static func _coat(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	for s: float in [-1.0, 1.0]:
 		# The shoulder blade: a long crescent that turns down the flank.
 		k.gouge(h, Vector2(3.45, s * 0.36), Vector2(2.85, s * 1.45), 0.021, BONE, s * 0.16, 0.012)
+		# Ragged tabby bands curl down from the backbone, broadest at the hip.
+		for band: Array in [[1.23, 0.29, 1.32, 0.036], [1.71, 0.16, 0.94, 0.023], [2.26, 0.32, 0.75, 0.031]]:
+			var u: float = band[0] + (0.11 if s < 0 else 0.0)
+			k.gouge(h, Vector2(u, s * float(band[1])), Vector2(u - 0.31, s * float(band[2])), band[3], BONE, s * 0.16, 0.016)
 		# Ribs, uneven and not all of them.
 		var ribs: Array = [[2.74, 0.95, 2.50, 2.10, 0.016], [2.48, 1.00, 2.28, 1.95, 0.014], [2.22, 1.10, 2.08, 1.75, 0.012]]
 		for r in ribs.size():
@@ -200,15 +204,15 @@ static func _legs(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 
 
 static func _paw(k: Knife, at: Vector3, ahead: Vector3, claws: bool) -> void:
-	k.dark.tube([at - ahead * 0.03, at + ahead * 0.03, at + ahead * 0.07], [0.045, 0.05, 0.03], INK, 5)
+	k.dark.tube([at - ahead * 0.03, at + ahead * 0.03, at + ahead * 0.07], [0.053, 0.067, 0.035], INK, 5)
 	if claws:
 		var side := ahead.cross(Vector3.UP).normalized()
-		var lengths := [0.10, 0.13, 0.12, 0.08]
+		var lengths := [0.144, 0.21, 0.186, 0.119]
 		for c in 4:
-			var spread := (c - 1.5) * 0.034
+			var spread := (c - 1.5) * 0.042
 			var from := at + ahead * 0.06 + side * spread
 			var to := from + (ahead + side * spread * 4.0).normalized() * float(lengths[c]) + Vector3.DOWN * 0.03
-			k.sliver(from, to, 0.016, Vector3.UP, BONE, Vector3(0, 0.025, 0))
+			k.sliver(from, to, 0.021, Vector3.UP, BONE, Vector3(0, 0.025, 0))
 
 
 static func _tail(k: Knife, root: Vector3, p: Dictionary) -> void:
@@ -216,7 +220,12 @@ static func _tail(k: Knife, root: Vector3, p: Dictionary) -> void:
 	for at: Vector3 in p.tail:
 		points.append(root + at)
 	var brush: bool = p.get("brush", false)
-	k.whip(k.dark, points, 0.10 if brush else 0.056, 0.05 if brush else 0.040, INK, 6)
+	k.whip(k.dark, points, 0.10 if brush else 0.061, 0.05 if brush else 0.042, INK, 6)
+	# A broken pale tip carries the wag of the tail through the dark.
+	if not brush:
+		var tip: Vector3 = points[-1]
+		var bend: Vector3 = points[-2]
+		k.marks.tube([bend.lerp(tip, 0.45), bend.lerp(tip, 0.84), tip], [0.054, 0.051, 0.042], BONE, 6)
 	if brush:
 		# Bottle-brushed: hair standing off it all round.
 		var path := Knife.curve(points, 2)
@@ -229,9 +238,9 @@ static func _tail(k: Knife, root: Vector3, p: Dictionary) -> void:
 
 
 ## The head is drawn larger than life, so that it reads from the roofs.
-const HEAD := 1.2
+const HEAD := 1.37
 ## And the ears larger still: from over the roofs they are what says cat.
-const EARS := 1.3
+const EARS := 1.22
 
 
 static func _head(k: Knife, withers: Vector3, p: Dictionary, dead: bool, back: Array) -> void:
@@ -291,8 +300,10 @@ static func _head(k: Knife, withers: Vector3, p: Dictionary, dead: bool, back: A
 		if dead:
 			k.gouge(hh, Vector2(1.7, s * 0.55), Vector2(1.45, s * 0.95), 0.008, BONE, 0.0, 0.01)
 		else:
-			k.gouge(hh, Vector2(1.76, s * 0.44), Vector2(1.40, s * 0.98), 0.016 * m, BONE, s * -0.10, 0.01)
+			k.gouge(hh, Vector2(1.76, s * 0.44), Vector2(1.40, s * 0.98), 0.024 * m, BONE, s * -0.10, 0.01)
+		# Pale angled cheek bars, reaching from the eyes to the neck.
+		k.gouge(hh, Vector2(1.90, s * 1.08), Vector2(0.82, s * 1.41), 0.021 * m, BONE, -s * 0.12, 0.014)
 		# Two whiskers.
 		for w in 2:
 			var from := hh.at(2.55, s * (1.15 + 0.2 * w), 0.0)
-			k.sliver(from, from + (left * s * (0.24 - 0.05 * w) + look * (0.05 - 0.08 * w) - top * 0.03 * w) * m, 0.010, top, BONE)
+			k.sliver(from, from + (left * s * (0.30 - 0.05 * w) + look * (0.05 - 0.08 * w) - top * 0.03 * w) * m, 0.010, top, BONE)

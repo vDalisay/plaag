@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black Death · Swarm spacing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100f10;color:#eee2c9;font:16px/1.5 Georgia,serif}
+main{width:min(1450px,96%);margin:2.5vh auto 4rem}header,nav,.controls{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(1.7rem,3vw,2.7rem);font-weight:400;line-height:1.15;letter-spacing:-.03em}h2{font-size:1.45rem;font-weight:400}
+a{color:#eed9ae} small,.tag,th,button,output,code{font:500 13px/1.4 system-ui,sans-serif}
+.tag{color:#d88b79;letter-spacing:.13em;text-transform:uppercase;font-size:11px;font-weight:650}header{margin-bottom:1.15rem;align-items:end}nav{justify-content:flex-start}
+button{color:#ebddc2;border:1px solid #55453c;cursor:pointer;background:#181719;padding:.55rem .85rem}
+button:hover,button[aria-pressed=true]{color:#fff3dd;background:#702b27;border-color:#c45c49}button:focus-visible,input:focus-visible{outline:2px solid #f3deaa;outline-offset:3px}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,31%);gap:clamp(1em,2vw,2em)}
+.stage{position:relative;overflow:hidden;aspect-ratio:1416/892;background:#080808;border:1px solid #55453c}
+video{position:absolute;width:100%;height:100%;top:0;left:0;object-fit:fill}
+.stage.focus video{width:201.14%;height:201.81%}
+.controls{margin:10px 0}.controls input{flex:1;min-width:45px;accent-color:#c65c47}.controls button{min-width:68px}
+aside{padding:.35rem 0}aside p{color:#d6cab7;margin:.65rem 0 1.15rem}
+table{width:100%;font-variant-numeric:tabular-nums; border-collapse:collapse;text-align:right}
+td,th{padding:.58rem .2rem;border-bottom:1px solid #443933}td:first-child,th:first-child{text-align:left}
+tr.active{background:#402322}th,small,footer,output{color:#c3b39e}th{font-size:12px}
+h2{border-top:1px solid #79584b;padding-top:.7rem;margin-top:1.1rem}footer{margin-top:1rem;font:13px/1.6 system-ui,sans-serif}
+code{font-family:Consolas,monospace;color:#f5dfb4;user-select:all;white-space:nowrap;display:block;padding:.45em .7em;background:#211c1c}
+@media(max-width:980px){section{display:block}main{max-width:780px}aside{margin-top:1rem}header{gap:1em}}
+@media(max-width:520px){button{padding:.45rem;font-size:12px}nav{gap:.27rem}.controls{gap:.2rem}header{margin-bottom:.55rem}}
+</style></head>
+<body><main>
+<header><div><div class="tag">Black Death &nbsp; / &nbsp; Rise of the Rat King</div><h1>How the swarm moves</h1></div>
+<nav id="views" aria-label="View a formation"><button aria-pressed="true">All four</button><button>Current</button><button>Trail</button><button>Fan</button><button>Elastic</button></nav>
+</header>
+<section><div>
+<div class="stage"><video muted playsinline loop preload="auto" poster="line.jpg" src="comparison.mp4" aria-label="Four in-game captures with matched movement. The Lead Rat runs right, turns down and stops."></video></div>
+<div class="controls"><button id="play">Play</button><input id="seek" aria-label="Timeline" type="range" min="0" max="8.53" step=".01" value="0"><output>0.0 s</output><button id="rate">1×</button></div>
+<nav id="jumps" aria-label="Inspect a moment"><button data-at="4.21">Straight</button><button data-at="5.01">Turn</button><button data-at="8.31">Stop</button></nav>
+</div>
+<aside>
+<div class="tag">96 followers &nbsp; / &nbsp; Town &nbsp; / &nbsp; seed 43</div>
+<p>Watch the tail of the line as the Lead Rat turns. Pick a formation to enlarge it, or pause at a landmark to compare all four.</p>
+<h2>Space between rats</h2>
+<table aria-label="Median distance to the nearest follower, in world units">
+<thead><tr><th>Formation</th><th>Straight</th><th>Turn</th><th>Stop</th></tr></thead>
+<tbody><tr><td>A &nbsp; Current</td><td>0.56</td><td>0.56</td><td>0.60</td></tr>
+<tr><td>B &nbsp; Trail</td><td>0.68</td><td>0.67</td><td>0.61</td></tr>
+<tr><td>C &nbsp; Fan</td><td>0.80</td><td>0.76</td><td>0.74</td></tr>
+<tr><td>D &nbsp; Elastic</td><td>0.66</td><td>0.65</td><td>0.73</td></tr></tbody></table>
+<small>Median distance to the nearest follower in world units. The count on screen includes the Lead Rat.</small>
+<h2 id="pick">Try Elastic first</h2><p id="note">It keeps a clear tail on the road and spreads around the Lead Rat at a stop. Fan leaves the biggest gaps but takes up most of the street.</p>
+<span class="tag">Steam beta &nbsp; / &nbsp; Launch options</span><code id="flag">-- --swarm=elastic</code>
+<small>Choose a formation above to see its launch option. Close and relaunch the game after changing it. Remove the option to restore Current.</small>
+</aside></section>
+<footer>Same route, camera and Adult count. Spawning and incidental attacks were suppressed to isolate ordinary following. The tip of Trail leaves the fixed frame briefly. Timing and coverage in combat can differ. <a href="comparison.mp4">Open film</a> &nbsp;·&nbsp; <a href="crowning.mp4">Rat King unlock</a></footer>
+</main>
+<script>
+const $=q=>document.querySelector(q),v=$("video"),stage=$(".stage"),slider=$("#seek");
+function show(i){
+ document.querySelectorAll("#views button").forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+ document.querySelectorAll("tbody tr").forEach((r,j)=>r.classList.toggle("active",j===i-1));
+ stage.classList.toggle("focus",i>0);
+ v.style.left=i>0&&i%2===0?"-101.14%":"0";
+ v.style.top=i>2?"-101.81%":"0";
+ $("#pick").textContent=["Try Elastic first","Current · a tight file","Trail · follow the leader","Fan · spread out","Elastic · turn and regroup"][i];
+ $("#note").textContent=["It keeps a clear tail on the road and spreads around the Lead Rat at a stop. Fan leaves the biggest gaps but takes up most of the street.","Two quiet seconds bring the rats into a narrow file. Its running footprint here was only 1.95 units wide.","More space between rats makes a long winding tail. Individual rats are easier to see, but the last ones can fall outside the fixed view.","Rats occupy the full street and leave the widest gaps. The same turn exposes more of the swarm on either side.","The line tightens as the Lead Rat runs straight and opens on a turn, at rest or during combat. This run used about twice the width of Current on the straight."][i];
+ $("#flag").textContent=i===1?"No option needed":"-- --swarm="+["elastic","","trail","fan","elastic"][i];
+}
+document.querySelectorAll("#views button").forEach((b,i)=>b.onclick=()=>show(i));
+document.querySelectorAll("#jumps button").forEach(b=>b.onclick=()=>{v.pause();v.currentTime=+b.dataset.at});
+$("#play").onclick=()=>v.paused?v.play():v.pause();
+$("#rate").onclick=()=>{v.playbackRate=v.playbackRate === 1 ? 0.5 : 1;$("#rate").textContent=v.playbackRate+"×"};
+v.onplay=()=>$("#play").textContent="Pause";v.onpause=()=>$("#play").textContent="Play";
+slider.oninput=()=>{v.pause();v.currentTime=+slider.value};
+v.ontimeupdate=()=>{slider.value=v.currentTime;$("output").value=v.currentTime.toFixed(1)+" s"};
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches)v.play().catch(()=>{});
+</script></body></html>

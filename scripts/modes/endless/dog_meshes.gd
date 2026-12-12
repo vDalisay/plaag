@@ -13,12 +13,14 @@ const RED := Knife.RED
 const RIM := 0.06
 
 ## The drawings in the order the Prey place them.
-const ORDER := ["stand", "bound0", "bound1", "crouch", "leap", "dead"]
+const ORDER := ["stand", "bound0", "bound1", "crouch", "leap", "dead", "snarl", "land"]
 const STAND := 0
 const BOUND := 1
 const CROUCH := 3
 const LEAP := 4
 const DEAD := 5
+const SNARL := 6
+const LAND := 7
 
 ## back: the middle of the body at the rump, the loin and the withers. head and
 ## look. fore and hind: [ahead, lift] of the left foot and the right. heel: where
@@ -38,6 +40,15 @@ const POSES := {
 		"fore": [[0.98, 0.22], [0.82, 0.10]], "hind": [[-1.12, 0.24], [-0.98, 0.12]], "heel": Vector3(0, 0.10, 0.16), "elbow": Vector3(0, -0.2, -1.0),
 		"ears": 0.45, "jaw": 0.3, "hackles": 0.3,
 		"tail": [Vector3(0, 0.0, -0.16), Vector3(0.02, -0.04, -0.32), Vector3(0.04, -0.10, -0.46), Vector3(0.02, -0.12, -0.58)]},
+	# The head goes high and the neck stiffens before it drops onto its elbows.
+	"snarl": {"back": [Vector3(0, 0.72, -0.62), Vector3(0, 0.87, -0.15), Vector3(0, 0.93, 0.26)], "head": Vector3(0.055, 1.18, 0.67), "look": Vector3(-0.15, 0.45, 1),
+		"fore": [[0.56, 0.0], [0.26, 0.0]], "hind": [[-0.60, 0.0], [-0.71, 0.0]], "ears": 0.32, "jaw": 1.0, "hackles": 1.28,
+		"tail": [Vector3(0, 0.06, -0.12), Vector3(0.08, 0.14, -0.32), Vector3(0.10, 0.18, -0.43), Vector3(0.16, 0.28, -0.52)]},
+	# Its feet brake and the jaws meet low on the street.
+	"land": {"back": [Vector3(0, 0.78, -0.60), Vector3(0, 0.66, -0.19), Vector3(0, 0.46, 0.32)], "head": Vector3(0.01, 0.30, 0.87), "look": Vector3(0, -0.20, 1),
+		"fore": [[0.74, 0.0], [0.65, 0.0]], "hind": [[-0.96, 0.0], [-0.76, 0.0]], "heel": Vector3(0, 0.08, 0.08), "elbow": Vector3(0, 0.8, -0.3),
+		"ears": 0.9, "jaw": 0.1, "hackles": 0.6, "low": 0.16,
+		"tail": [Vector3(0, 0.06, -0.16), Vector3(0.04, 0.16, -0.32), Vector3(0.07, 0.22, -0.43), Vector3(0.14, 0.31, -0.52)]},
 	# The tell: down on its elbows, the rump up, the lips off the teeth.
 	"crouch": {"back": [Vector3(0, 0.70, -0.48), Vector3(0, 0.60, -0.10), Vector3(0, 0.48, 0.28)], "head": Vector3(0, 0.42, 0.80), "look": Vector3(0, 0.0, 1),
 		"fore": [[0.62, 0.0], [0.52, 0.0]], "hind": [[-0.30, 0.0], [-0.40, 0.0]], "heel": Vector3(0, 0.08, -0.20), "elbow": Vector3(0, 1.0, -0.4),
@@ -57,7 +68,7 @@ const POSES := {
 
 ## The head is drawn larger than life, so that it reads from the roofs; the ears
 ## larger still.
-const HEAD := 1.25
+const HEAD := 1.42
 const EARS := 1.15
 
 
@@ -83,7 +94,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	var withers: Vector3 = back[2]
 	var tail_root: Vector3 = rump + (rump - back[1]).normalized() * 0.15 + Vector3(0, 0.02, 0)
 	var chest: Vector3 = withers + (withers - back[1]).normalized() * 0.16 + Vector3(0, -0.04, 0)
-	var h := Knife.Hide.new([tail_root, rump, back[1], withers, chest], [Vector2(0.06, 0.06), Vector2(0.14, 0.15), Vector2(0.10, 0.11), Vector2(0.15, 0.18), Vector2(0.11, 0.15)], 0.0, 3, _wave, Vector3.UP)
+	var h := Knife.Hide.new([tail_root, rump, back[1], withers, chest], [Vector2(0.06, 0.06), Vector2(0.14, 0.15), Vector2(0.10, 0.11), Vector2(0.186, 0.214), Vector2(0.141, 0.18)], 0.0, 3, _wave, Vector3.UP)
 	k.skin(k.dark, h, 12, INK)
 	_coat(k, h, p)
 	_legs(k, h, p)
@@ -160,7 +171,7 @@ static func _legs(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 
 
 static func _paw(k: Knife, at: Vector3, ahead: Vector3) -> void:
-	k.dark.tube([at - ahead * 0.04, at + ahead * 0.035, at + ahead * 0.075], [0.045, 0.05, 0.03], INK, 5)
+	k.dark.tube([at - ahead * 0.04, at + ahead * 0.035, at + ahead * 0.075], [0.056, 0.069, 0.045], INK, 5)
 
 
 ## Down and under, the end of it curling forward between the hocks; a few hairs
@@ -196,11 +207,22 @@ static func _head(k: Knife, withers: Vector3, p: Dictionary) -> void:
 	var neck := Knife.Hide.new([withers + Vector3(0, 0.04, -0.04), withers.lerp(nape, 0.5) + top * 0.03, nape], [Vector2(0.13, 0.16), Vector2(0.10, 0.11), Vector2(0.085, 0.085)], 0.0, 2, Callable(), Vector3.UP)
 	k.skin(k.dark, neck, 9, INK)
 	_hackles(k, neck, [[0.45, 0.10, 0.1], [1.0, 0.09, -0.14], [1.55, 0.07, 0.08]], float(p.get("hackles", 0.0)))
+	# A torn pale collar. A strap dangles from the side that lost its buckle.
+	var strap := withers.lerp(nape, 0.58) + top * 0.022
+	var axis := (nape - withers).normalized()
+	k.marks.tube([strap - axis * 0.058, strap, strap + axis * 0.052], [0.151, 0.162, 0.139], BONE, 10)
+	k.marks.tube([strap - axis * 0.040, strap - axis * 0.015], [0.164, 0.166], INK, 10)
+	var tag := strap + left * 0.13
+	k.strap(k.dark, [tag, tag + left * 0.09 - top * 0.067, tag + left * 0.11 - top * 0.20 - axis * 0.12], [0.055, 0.064, 0.013], 0.015, axis, INK)
 	# The skull: a wedge, wide between the ears, down a long muzzle that drops a
 	# little at the nose.
 	var hh := Knife.Hide.new([at - look * 0.11 * m, at + (look * 0.01 + top * 0.01) * m, at + (look * 0.13 - top * 0.008) * m, at + (look * 0.26 - top * 0.024) * m, at + (look * 0.38 - top * 0.034) * m],
-		[Vector2(0.075, 0.07) * m, Vector2(0.105, 0.088) * m, Vector2(0.066, 0.062) * m, Vector2(0.043, 0.044) * m, Vector2(0.026, 0.03) * m], 0.0, 2, Callable(), top)
+		[Vector2(0.075, 0.07) * m, Vector2(0.131, 0.11) * m, Vector2(0.08, 0.073) * m, Vector2(0.052, 0.050) * m, Vector2(0.033, 0.035) * m], 0.0, 2, Callable(), top)
 	k.skin(k.dark, hh, 10, INK)
+	var nose := at + (look * 0.38 - top * 0.029) * m
+	k.dark.tube([nose - look * 0.055, nose, nose + look * 0.041], [0.036, 0.074, 0.032], INK, 7)
+	k.sliver(nose - left * 0.047 + top * 0.054, nose + left * 0.022 + top * 0.071, 0.014, top)
+	k.gouge(hh, Vector2(0.45, 0.73), Vector2(1.48, 0.27), 0.022, BONE, -0.10, 0.011)
 	# The lower jaw, hung open as far as it means it, and red inside.
 	var jaw: float = p.get("jaw", 0.0)
 	var low := (look - top * (0.16 + 1.1 * jaw)).normalized()
@@ -245,7 +267,9 @@ static func _head(k: Knife, withers: Vector3, p: Dictionary) -> void:
 		var inner := root - x * 0.045 + z * 0.01
 		var rim := root + x * 0.07 + z * 0.01
 		var behind := root + x * 0.012 - z * 0.06
-		var tip := root + x * 0.02 + y * 0.20 - z * 0.015
+		var tip := root + x * 0.02 + y * 0.203 - z * 0.015
+		if s < 0.0:
+			tip = root + x * 0.158 + y * 0.075 - z * 0.072
 		var edge := [rim, tip]
 		if s > 0.0:
 			edge = [rim, rim.lerp(tip, 0.30), rim.lerp(tip, 0.42) - x * 0.04, rim.lerp(tip, 0.52), tip]
@@ -256,12 +280,12 @@ static func _head(k: Knife, withers: Vector3, p: Dictionary) -> void:
 		k.dark.tri(behind, tip, inner, INK, heart)
 		k.dark.tri(inner, rim, behind, INK, heart)
 		var front := (inner + rim) * 0.5 + z * 0.01
-		k.sliver(front + y * 0.03, front + y * 0.15 + x * 0.006, 0.018 * m * EARS, face, BONE)
+		k.sliver(front + y * 0.03, front.lerp(tip, 0.77) + z * 0.012, 0.018 * m * EARS, face, BONE)
 	# Eyes: two bone slits under the brow, shut when it is dead; a light down the
 	# bridge of the muzzle.
 	for s: float in [-1.0, 1.0]:
 		if dead:
 			k.gouge(hh, Vector2(1.85, s * 0.55), Vector2(1.55, s * 0.92), 0.008, BONE, 0.0, 0.01)
 		else:
-			k.gouge(hh, Vector2(1.92, s * 0.46), Vector2(1.50, s * 0.95), 0.017 * m, BONE, s * -0.10, 0.01)
+			k.gouge(hh, Vector2(1.92, s * 0.46), Vector2(1.50, s * 0.95), 0.022 * m, BONE, s * -0.10, 0.01)
 	k.gouge(hh, Vector2(2.1, 0.30), Vector2(3.85, 0.18), 0.015 * m, BONE, 0.0, 0.008)

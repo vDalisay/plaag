@@ -59,7 +59,12 @@ const KICK_RADIUS := 1.1
 const KICK_DAMAGE := 2.0
 const KICK_GAP := 1.2
 const LEAP_TIME := 0.90
-const LEAP_RADIUS := 0.90
+const DOG_SNAP := 1.85
+const DOG_HALF := 0.57
+const SPUR_REACH := 1.48
+const SPUR_HALF := 1.24
+const RIVAL_DRAW := 0.38
+const RIVAL_DART := 0.26
 const CAT_DAMAGE := 1.0
 const DOG_DAMAGE := 1.0
 const RIVAL_DAMAGE := 0.75
@@ -79,6 +84,7 @@ class Creature extends Node3D:
 	var wait := 0.0
 	var gap := 0.0              # until it can strike again
 	var spot := Vector3.ZERO
+	var landing := Vector3.ZERO   # Locked on the warning, independent of the flock’s home.
 	var size := 1.0
 	var turn := 0.0
 	var order := 0
@@ -447,12 +453,12 @@ func _step(c: Creature, delta: float) -> void:
 	match c.kind:
 		"pigeon": _pigeon(c, to, gap, delta)
 		"hen":
-			if c.chicks > 0 and colony.adult_count < COWED:
+			if c.state == SPRING or (c.chicks > 0 and colony.adult_count < COWED):
 				_guard(c, to, gap, delta)
 			else:
 				_hen(c, to, gap)
 		"rooster":
-			if colony.adult_count < COWED:
+			if c.state == SPRING or colony.adult_count < COWED:
 				_guard(c, to, gap, delta)
 			else:
 				_hen(c, to, gap)
@@ -491,7 +497,17 @@ func _rat_near(c: Creature, to: Vector3, gap: float, reach: float, delta: float)
 	return c.threat
 
 
-## A hen over her chicks, a rooster over the flock: puffs up, charges, pecks.
+## The feet land just short of the target. Only the marked fan in front
+## of them can hit. A short approach never throws the animal backwards.
+func _aim(c: Creature, at: Vector3, back: float) -> Vector3:
+	var d := Vector3(at.x - c.position.x, 0, at.z - c.position.z)
+	var facing := d.normalized() if d.length_squared() > 0.0001 else Vector3(sin(c.yaw), 0, cos(c.yaw))
+	c.landing = Vector3(at.x, 0, at.z) - facing * minf(back, d.length())
+	c.yaw = atan2(facing.x, facing.z)
+	return facing
+
+
+## A mother pecks straight down. A rooster rises and kicks with both spurs.
 func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 	var temper: Array = TEMPER[c.kind]
 	match c.state:
@@ -519,19 +535,21 @@ func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 					if at == lead.position:
 						at += (lead.velocity as Vector3) * 0.22
 					at = c.position + (at - c.position).limit_length(temper[2])
-					if not _telegraph(at, temper[4], temper[3], c, temper[5]):
+					var kick := c.kind == "rooster"
+					var facing := _aim(c, at, 0.92 if kick else 0.35)
+					var ready := _telegraph(c.landing, SPUR_REACH, temper[3], c, temper[5], facing, SPUR_HALF) if kick else _telegraph(at, temper[4], temper[3], c, temper[5])
+					if not ready:
 						c.gap = 0.45
 						c.state = GRAZE
 						return
 					c.state = SPRING
 					c.wait = temper[3]
-					var run := at - c.position
-					c.velocity = run * maxf(0.0, 1.0 - 0.35 / maxf(0.35, run.length())) / float(temper[3])
+					c.velocity = (c.landing - c.position) / float(temper[3])
 			elif c.wait <= 0.0:
 				c.state = GRAZE
 		SPRING:
 			if c.kind == "rooster":
-				c.position.y = sin(clampf(c.wait / float(temper[3]), 0.0, 1.0) * PI) * 0.5
+				c.position.y = sin(clampf(c.wait / float(temper[3]), 0.0, 1.0) * PI) * 0.90
 			if c.wait <= 0.0:
 				c.state = GRAZE
 				c.velocity = Vector3.ZERO
@@ -557,7 +575,7 @@ func _chick(c: Creature, to: Vector3, gap: float) -> void:
 ## Stalks the nearest rat and springs. Before a Colony it runs.
 func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 	var near := _rat_near(c, to, gap, 10.0, delta)
-	if c.state != SPRING and c.gap <= 0.0 and near.is_finite() and (bold() or int(colony.query_crowd(c.position, 5.0)["count"]) >= 8 and c.scan == 0.2):
+	if c.state not in [SPRING, FLEE] and c.gap <= 0.0 and near.is_finite() and (bold() or (c.scan == 0.2 and int(colony.query_crowd(c.position, 5.0)["count"]) >= 8)):
 		c.state = FLEE
 		c.wait = 1.5
 	match c.state:
@@ -582,17 +600,16 @@ func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 					return
 				c.state = STARTLE
 				c.wait = 0.48
-				c.spot = Vector3(at.x, 0, at.z)
-				c.yaw = atan2(at.x - c.position.x, at.z - c.position.z)
+				_aim(c, at, 0.0)
 				c.velocity = Vector3.ZERO
 		STARTLE:
 			c.velocity = Vector3.ZERO
 			if c.wait <= 0.0:
 				c.state = SPRING
 				c.wait = 0.18
-				c.velocity = (c.spot - c.position) / 0.18
+				c.velocity = (c.landing - c.position) / 0.18
 		SPRING:
-			c.position.y = sin(clampf(c.wait / 0.18, 0.0, 1.0) * PI) * 0.6
+			c.position.y = sin(clampf(c.wait / 0.18, 0.0, 1.0) * PI) * 0.94
 			if c.wait <= 0.0:
 				# It sits over what it caught, after a moment pinning it (drawn).
 				c.peck = 0.34
@@ -691,6 +708,9 @@ func _pigeon(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 
 
 func _hen(c: Creature, to: Vector3, gap: float) -> void:
+	# A mother losing the last chick during her wind-up can still flee.
+	if c.state == STARTLE:
+		c.state = GRAZE
 	match c.state:
 		GRAZE:
 			_wander(c, 1.0, 1.8)
@@ -738,7 +758,8 @@ func _pig(c: Creature, to: Vector3, gap: float) -> void:
 
 ## Rival rats square up. Half beaten they lose heart; beaten they follow.
 func _rival(c: Creature, to: Vector3, gap: float) -> void:
-	if bold() and gap < 6.0:
+	if bold() and gap < 6.0 and c.state != SPRING:
+		c.state = GRAZE
 		c.velocity = -to.normalized() * 4.4
 		return
 	match c.state:
@@ -757,27 +778,31 @@ func _rival(c: Creature, to: Vector3, gap: float) -> void:
 			var keep := clampf(gap - 2.3, -1.0, 1.0)
 			c.velocity = (ring * 2.2 + inward * keep * 2.6) * (0.6 if c.infection.value > 60.0 else 1.0)
 			if c.gap <= 0.0 and gap < 3.0:
+				# A rival coils, then darts along its last bearing. It cannot
+				# turn in the final instant to hit a rat which stepped aside.
+				_aim(c, c.position + to.limit_length(2.35), 0.0)
+				if _strikes.size() >= 3 or not _telegraph(c.landing, 0.75, RIVAL_DRAW + RIVAL_DART, c, RIVAL_DAMAGE):
+					c.gap = 0.45
+					return
 				c.state = STARTLE
-				c.wait = 0.38
+				c.wait = RIVAL_DRAW
 				c.velocity = Vector3.ZERO
-				c.yaw = atan2(inward.x, inward.z)
 		STARTLE:
 			if c.wait <= 0.0:
 				c.state = SPRING
-				c.wait = 0.26
-				c.velocity = to.normalized() * 8.5
+				c.wait = RIVAL_DART
+				c.velocity = (c.landing - c.position) / RIVAL_DART
 		SPRING:
-			if gap < 0.75 and c.gap <= 0.0:
-				c.gap = dice.randf_range(1.5, 2.4)
-				lead.hit(RIVAL_DAMAGE, c.position, c.kind)
 			if c.wait <= 0.0:
-				c.gap = maxf(c.gap, dice.randf_range(1.1, 1.8))
+				c.gap = dice.randf_range(1.5, 2.4)
+				c.velocity = Vector3.ZERO
 				c.state = STALK
 
 
 ## A stray dog springs at where the Lead Rat is going. Against a Colony it runs.
 func _dog(c: Creature, to: Vector3, gap: float) -> void:
-	if bold() and not c.has_meta("kennel"):
+	if bold() and not c.has_meta("kennel") and c.state != SPRING:
+		c.state = GRAZE
 		if gap < 9.0:
 			c.velocity = -to.normalized() * 5.2
 		else:
@@ -793,25 +818,28 @@ func _dog(c: Creature, to: Vector3, gap: float) -> void:
 				c.state = GRAZE
 				c.spot = c.position
 				return
+			if c.peck > 0.0:
+				c.velocity = Vector3.ZERO
+				return
 			c.velocity = to.normalized() * (2.9 if gap > 3.4 else 0.0)
 			c.yaw = atan2(to.x, to.z)
 			if c.gap <= 0.0 and gap < 5.2 and _strikes.size() < 2:
 				var at: Vector3 = lead.position + (lead.velocity as Vector3) * LEAP_TIME * dice.randf_range(0.2, 0.7)
 				at = c.position + (at - c.position).limit_length(5.5)
-				if not _telegraph(at, LEAP_RADIUS, LEAP_TIME, c, DOG_DAMAGE):
+				var facing := _aim(c, at, 1.04)
+				if not _telegraph(c.landing, DOG_SNAP, LEAP_TIME, c, DOG_DAMAGE, facing, DOG_HALF):
 					c.gap = 0.45
 					return
 				c.state = STARTLE
 				c.wait = LEAP_TIME - 0.22
-				c.spot = Vector3(at.x, 0, at.z)
 				c.velocity = Vector3.ZERO
 		STARTLE:
 			if c.wait <= 0.0:
 				c.state = SPRING
 				c.wait = 0.22
-				c.velocity = (c.spot - c.position) / 0.22
+				c.velocity = (c.landing - c.position) / 0.22
 		SPRING:
-			c.position.y = sin(clampf(c.wait / 0.22, 0.0, 1.0) * PI) * 0.8
+			c.position.y = sin(clampf(c.wait / 0.22, 0.0, 1.0) * PI) * 0.38
 			if c.wait <= 0.0:
 				c.state = STALK
 				c.velocity = Vector3.ZERO
@@ -1011,18 +1039,24 @@ func _kick() -> void:
 
 ## One readable attack per patch of street. Competing attackers recover before
 ## trying again, so a kick cannot conceal a shorter peck at the same feet.
-func _telegraph(at: Vector3, radius: float, time: float, who: Node3D, damage: float) -> bool:
+func _telegraph(at: Vector3, radius: float, time: float, who: Node3D, damage: float, facing := Vector3.ZERO, half := 0.0) -> bool:
 	for strike in _strikes:
 		var other: DangerZone = strike.zone
 		if DangerZone.circle_contains(at, radius + other.danger_radius, other.danger_center):
 			return false
-	var zone: DangerZone = scene.crowd.new_zone(radius)
-	zone.set_meta(&"enemy_rim", true)
+	# The page prints these DangerZones directly. An extra torus would
+	# incorrectly suggest that a dodge behind the animal is dangerous.
+	var zone := DangerZone.new()
+	add_child(zone)
 	at.y = 0.0
-	zone.set_circle(at, radius, time)
+	if half > 0.0:
+		zone.set_arc(at, facing, radius, half, 0.0, time)
+	else:
+		zone.set_meta(&"enemy_rim", true)
+		zone.set_circle(at, radius, time)
 	zone.position = at
 	zone.activate()
-	_strikes.append({"zone": zone, "left": time, "time": time, "who": who, "radius": radius, "damage": damage})
+	_strikes.append({"zone": zone, "left": time, "who": who, "damage": damage})
 
 	return true
 
@@ -1036,16 +1070,28 @@ func _step_strikes(delta: float) -> void:
 		var who: Variant = s.who
 		var able: bool = is_instance_valid(who) and not who.get_node("Infection").is_dead() and (not who is Creature or who.state in [STARTLE, SPRING])
 		if able and s.left > 0.0:
-			var t := 1.0 - float(s.left) / float(s.time)
-			zone.get_child(1).scale = Vector3(lerpf(0.08, 1.0, t * t), 1.0, lerpf(0.08, 1.0, t * t))
 			continue
 		if able:
-			colony.hit_rats_in_circle(zone.danger_center, s.radius, false, s.damage, who.global_position, who.kind if who is Creature else "kick")
+			var kind: String = who.kind if who is Creature else "kick"
+			if zone.arc_half > 0.0:
+				colony.hit_rats_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet, false, s.damage, kind)
+			elif kind == "rat":
+				if not lead.is_dead and not lead.is_hidden and zone.danger_contains(lead.damage_point(zone.danger_center)):
+					lead.hit(s.damage, who.global_position, kind)
+			else:
+				colony.hit_rats_in_circle(zone.danger_center, zone.danger_radius, false, s.damage, who.global_position, kind)
 			if not who is Creature and zone.danger_contains(lead.position):
 				lead.knockback(who.global_position, 2.2)
-			if who is Creature and TEMPER.has(who.kind):
-				who.peck = 0.25
-			InkEffects.play(get_tree(), &"stomp", zone.danger_center, Vector3.ZERO, clampf(float(s.radius), 0.6, 1.0))
+			if kind in ["rooster", "hen"] and figures:
+				figures.puff(zone.danger_center, 5 if kind == "rooster" else 2)
+			if kind == "dog":
+				who.peck = 0.31
+			var effect := &"stomp"
+			match kind:
+				"cat": effect = &"cat_pounce"
+				"dog", "rat", "hen": effect = &"bite"
+			var at := zone.danger_center + zone.arc_dir * (0.55 * zone.danger_radius if zone.arc_half > 0.0 else 0.0)
+			InkEffects.play(get_tree(), effect, at, zone.arc_dir, clampf(zone.danger_radius, 0.6, 1.0))
 		zone.retire()
 		_strikes.remove_at(i)
 
@@ -1144,17 +1190,22 @@ func _draw(delta: float) -> void:
 				else:
 					pose = Birds.CROUCH
 					squash = Vector3(1.08, 0.84, 1.08)
-			"hen", "rooster" when c.peck > 0.0:
-				pose = 1
-				tilt.x = 0.25
+			"rooster" when c.peck > 0.0:
+				pose = Birds.H_FOLD
+				squash.y = 0.78
+			"hen" when c.peck > 0.0:
+				pose = Birds.H_PECK
+				tilt.x = 0.18
 			"hen", "rooster" when c.state == STARTLE:
-				# Twice its size, and it means it.
-				pose = 4
-				squash = Vector3(1.34, 1.26, 1.34) if phase / 2 % 2 else Vector3(1.20, 1.16, 1.20)
-			"hen", "rooster" when c.state == SPRING:
-				pose = Birds.H_PUFFED if phase / 2 % 2 else Birds.H_UP
-				tilt.x = 0.22
-				pos.y += 0.16 * float(phase / 2 % 2)
+				# He lifts his wings high, she spreads hers across the brood.
+				pose = Birds.H_UP if c.kind == "rooster" and c.wait < 0.33 else Birds.H_PUFFED
+				squash = Vector3(1.16, 0.76 if c.wait < 0.14 else 1.16, 1.16)
+			"rooster" when c.state == SPRING:
+				pose = Birds.H_DOWN if c.wait > 0.32 else Birds.H_KICK
+				tilt.x = -0.21 if c.wait > 0.15 else 0.06
+			"hen" when c.state == SPRING:
+				pose = Birds.H_FOLD if c.wait > 0.14 else Birds.H_PECK
+				tilt.x = 0.16
 			"chick":
 				if c.velocity.length_squared() > 0.2 or c.state == FLEE:
 					pose = 1 + (phase / 2) % 2
@@ -1179,20 +1230,21 @@ func _draw(delta: float) -> void:
 				elif c.velocity != Vector3.ZERO:
 					pose = 1 + (phase / 4) % 2
 			"dog":
-				# Down on its elbows for the tell, stretched out in the air, and a
-				# bound of two drawings when it goes.
 				if c.state == STARTLE:
-					pose = Figures.Dogs.CROUCH
+					pose = Figures.Dogs.SNARL if c.wait > 0.42 else Figures.Dogs.CROUCH
 				elif c.state == SPRING:
-					pose = Figures.Dogs.LEAP
+					pose = Figures.Dogs.LEAP if c.wait > 0.06 else Figures.Dogs.LAND
+				elif c.peck > 0.0:
+					pose = Figures.Dogs.LAND
 				elif c.velocity != Vector3.ZERO:
 					pose = Figures.Dogs.BOUND + (phase / 2) % 2
 			"rat":
 				# A gallop, or gathered where it stands.
 				pose = phase & 3 if c.velocity != Vector3.ZERO else 0
 				if c.state == STARTLE:
-					tilt.x = 0.3
-					size *= 0.92
+					pose = Figures.Rats.RUN.size()
+				elif c.state == SPRING:
+					pose = Figures.Rats.RUN.size() + (1 if c.wait > 0.08 else 2)
 				elif c.infection.value > 60.0:
 					tilt.z = 0.25 * float(phase / 3 % 2 * 2 - 1)
 		# Across a whole ward the small flock shares its standing drawing;

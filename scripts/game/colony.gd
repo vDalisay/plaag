@@ -1019,13 +1019,13 @@ func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, dama
 	return hits
 
 
-func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false, damage := 1.0) -> int:
+func hit_rats_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius: float, pups_only := false, damage := 1.0, cause := "sweep") -> int:
 	var hits := sim.hit_arc(origin, dir, radius, half_angle, feet_radius, pups_only, damage) if sim else 0
 	if _apply_sim_events() or hits > 0:
 		_emit_counts_changed()
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, _lead_damage_point(origin)):
-			lead.call("hit", damage, origin, "sweep")
+			lead.call("hit", damage, origin, cause)
 			hits += 1
 	return hits
 

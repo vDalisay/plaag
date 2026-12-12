@@ -24,7 +24,7 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 ## kind -> slots for each of its poses
-const POSES := {"pigeon": 11, "hen": 8, "chick": 4, "rooster": 8, "pig": 4, "dog": 6, "cat": 23}
+const POSES := {"pigeon": 11, "hen": 8, "chick": 4, "rooster": 9, "pig": 4, "dog": 8, "cat": 23}
 const SLOTS := {"pigeon": 40, "hen": 20, "chick": 30, "rooster": 10, "pig": 6, "dog": 6, "cat": 6}
 ## The cat's drawings, by where they start in cat_meshes.gd's ORDER.
 const CAT_SIT := 0
@@ -46,6 +46,7 @@ const CAT_DEAD := 22
 const DEAD := {"cat": [CAT_DEAD, 0.16, PI * 0.5], "dog": [Dogs.DEAD, 0.17, PI * 0.5], "pig": [3, 0.58, 0.0], "chick": [3, 0.24, 0.0],
 	"pigeon": [10, 0.21, 0.0], "hen": [7, 0.29, 0.0], "rooster": [7, 0.29, 0.0]}
 const RATS := 24
+const RIVAL_POSES := Rats.RUN + Rats.LUNGE
 const FEATHERS := 90
 ## One struck is printed in paper inside an ink line for two drawings: the same
 ## block in one ink (ink_titan's `flash`).
@@ -93,9 +94,9 @@ func setup(ink: Node) -> void:
 					"pig": mesh = _pig(ink, pose)
 					"dog": mesh = _dog(ink, pose)
 				built_meshes[kind + str(pose)] = mesh
-		# The rivals are great rats too, pale ones.
-		for pose in Rats.RUN.size():
-			built_meshes["rat%d" % pose] = Rats.rat(ink, Rats.RUN[pose], Rats.COATS[2], false, true, 0.07)
+		# Pale rivals draw back, bite and recoil independently of their gallop.
+		for pose in RIVAL_POSES.size():
+			built_meshes["rat%d" % pose] = Rats.rat(ink, RIVAL_POSES[pose], Rats.COATS[2], false, true, 0.07)
 		var b := Shrouds.Block.new()
 		b.quad(Vector3(-0.05, 0, -0.16), Vector3(0.09, 0.02, 0), Vector3(0, 0, 0.22), Vector3(-0.10, 0.02, 0.02), BONE, Vector3(0, -1, 0))
 		var feather := ArrayMesh.new()
@@ -155,7 +156,7 @@ func setup(ink: Node) -> void:
 			var mesh: ArrayMesh = meshes[key] as ArrayMesh
 			_batch(key, mesh, SLOTS[kind])
 			_batch(key + "!", mesh, STRUCK, paper)
-	for pose in Rats.RUN.size():
+	for pose in RIVAL_POSES.size():
 		var key := "rat%d" % pose
 		var mesh: ArrayMesh = meshes[key] as ArrayMesh
 		_batch(key, mesh, RATS)
@@ -297,7 +298,7 @@ static func _finish(ink: Node, body: RefCounted, trim: RefCounted, width := 0.05
 	return mesh
 
 
-## Chicks: standing, two hops, and dead. Hardly more than a ball with a beak.
+## A speckled chick. The down lifts clear of its shoulders as it hops.
 static func _chick(ink: Node, pose: int) -> ArrayMesh:
 	if pose == DEAD["chick"][0]:
 		var dead := Carcasses.chick()
@@ -306,12 +307,18 @@ static func _chick(ink: Node, pose: int) -> ArrayMesh:
 	var trim := Shrouds.Block.new()
 	var up := 0.04 if pose == 1 else 0.0
 	b.tube([Vector3(0, 0.28 + up, -0.30), Vector3(0, 0.30 + up, -0.18), Vector3(0, 0.30 + up, 0.04), Vector3(0, 0.34 + up, 0.16)], [0.03, 0.20, 0.25, 0.14], BONE, 7)
-	var head := Vector3(0, 0.56 + up, 0.22)
-	b.tube([head + Vector3(0, -0.12, -0.10), head + Vector3(0, 0, -0.04), head + Vector3(0, 0.02, 0.10)], [0.10, 0.19, 0.10], BONE, 7)
+	var head := Vector3(0, 0.59 + up, 0.245)
+	b.tube([head + Vector3(0, -0.12, -0.10), head + Vector3(0, 0, -0.04), head + Vector3(0, 0.02, 0.10)], [0.10, 0.215, 0.10], LINEN, 8)
+	for j in 3:
+		var base := head + Vector3((j - 1) * 0.05, 0.15, -0.05)
+		b.tri(base - Vector3.RIGHT * 0.044, base + Vector3.RIGHT * 0.044, base + Vector3(0.04, 0.13 if j == 1 else 0.08, -0.10), FUR, head)
 	trim.tube([head + Vector3(0, -0.02, 0.14), head + Vector3(0, -0.05, 0.32)], [0.07, 0.01], RED, 4)
 	for s: float in [-1.0, 1.0]:
-		trim.gem(head + Vector3(s * 0.13, 0.07, 0.06), Vector3(s, 0.6, 0.2).normalized(), 0.055, INK)
-		trim.box(Vector3(s * 0.22, 0.34 + up + (0.08 if pose == 2 else 0.0), -0.04), Vector3(0.12, 0.06, 0.26), Basis(Vector3.BACK, s * (0.5 if pose == 2 else -0.4)), INK)
+		trim.gem(head + Vector3(s * 0.14, 0.085, 0.06), Vector3(s, 0.6, 0.2).normalized(), 0.069, INK)
+		var wing := Vector3(s * 0.21, 0.38 + up, 0.06)
+		var tip := wing + Vector3(s * (0.18 if pose == 2 else 0.06), 0.12 if pose == 2 else -0.07, -0.28)
+		trim.tube([wing, wing.lerp(tip, 0.32), tip], [0.038, 0.114, 0.007], FUR, 6)
+		trim.tri(wing + Vector3(0, 0.1, -0.05), wing + Vector3(s * 0.08, 0.10, -0.08), tip + Vector3.UP * 0.05, BONE, wing)
 		var stride: float = 0.0 if pose == 0 else (0.10 if (pose == 1) == (s > 0.0) else -0.10)
 		trim.tube([Vector3(s * 0.08, 0.16, 0.0), Vector3(s * 0.09, 0.02, 0.03 + stride)], [0.03, 0.03], FUR, 4)
 	return _finish(ink, b, trim, 0.05)
@@ -332,41 +339,68 @@ static func _cat(ink: Node, pose: int) -> ArrayMesh:
 	return k.commit([coat, teeth, cuts])
 
 
-static func _legs(b: RefCounted, spots: Array, height: float, width: float, pose: int, tone: Color, hoof: Color, trim: RefCounted) -> void:
-	for k in spots.size():
-		var at: Vector3 = spots[k]
-		var stride: float = 0.0 if pose == 0 else (0.30 if (k % 2 == 0) == (pose == 1) else -0.30)
-		b.tube([at + Vector3.UP * height, at + Vector3(0, height * 0.5, stride * 0.3), at + Vector3(0, 0.04, stride)], [width * 1.5, width, width * 0.8], tone, 5)
-		trim.box(at + Vector3(0, 0.05, stride + 0.04), Vector3(width * 2.0, 0.10, width * 2.4), Basis.IDENTITY, hoof)
-
-
-## Pigs: rooting, two strides, and dead.
+## A long-backed, piebald forest pig. The black saddle and the saw of
+## bristles describe its back from above, even with its head in the dirt.
 static func _pig(ink: Node, pose: int) -> ArrayMesh:
 	if pose == DEAD["pig"][0]:
 		var dead := Carcasses.pig()
 		return _finish(ink, dead[0], dead[1], 0.06)
 	var b := Shrouds.Block.new()
 	var trim := Shrouds.Block.new()
-	var dip := -0.34 if pose == 0 else 0.06
-	b.tube([Vector3(0, 0.92, -1.12), Vector3(0, 0.90, -0.95), Vector3(0, 0.88, -0.35), Vector3(0, 0.84, 0.35), Vector3(0, 0.86, 0.75), Vector3(0, 0.84, 0.86)], [0.16, 0.50, 0.62, 0.60, 0.46, 0.30], BONE, 10)
-	var head := Vector3(0, 0.92 + dip, 1.12)
-	b.tube([Vector3(0, 0.92, 0.70), head, head + Vector3(0, -0.14 + dip * 0.3, 0.42), head + Vector3(0, -0.16 + dip * 0.4, 0.60)], [0.44, 0.40, 0.23, 0.20], BONE, 8)
-	var nose := head + Vector3(0, -0.15 + dip * 0.4, 0.60)
-	trim.tube([nose, nose + Vector3(0, -0.01, 0.07)], [0.22, 0.20], LINEN, 8)
+	var root := pose == 0
+	var lift := 0.0 if root else (0.06 if pose == 1 else -0.035)
+	var hip := Vector3(0, 0.80 + lift, -0.62)
+	var chest := Vector3(0, 0.85 - lift, 0.45)
+	b.tube([hip + Vector3(0, 0.08, -0.54), hip + Vector3(0, 0.0, -0.36), hip, hip.lerp(chest, 0.41), chest, chest + Vector3(0, 0, 0.38)], [0.09, 0.41, 0.56, 0.61, 0.64, 0.39], LINEN, 11)
+	var head := chest + Vector3(-0.09 if root else 0.0, -0.25 if root else 0.10, 0.62)
+	var snout := head + Vector3(0, -0.31 if root else -0.09, 0.54)
+	b.tube([chest, head - Vector3.BACK * 0.13, head, head.lerp(snout, 0.55), snout], [0.48, 0.46, 0.41, 0.25, 0.18], BONE, 10)
+	# Tilted disc with two deep nostrils, and a lip below it.
+	var look := Vector3(0, 0.46 if root else 0.56, 0.89).normalized()
+	var tip := snout + look * 0.10
+	trim.tube([snout - look * 0.08, snout, tip, tip + look * 0.016], [0.14, 0.235, 0.205, 0.001], INK, 10)
+	trim.tube([tip, tip + look * 0.023], [0.168, 0.001], LINEN, 10)
 	for s: float in [-1.0, 1.0]:
-		trim.box(nose + Vector3(s * 0.08, 0.02, 0.07), Vector3(0.07, 0.10, 0.04), Basis.IDENTITY, INK)
-		trim.gem(head + Vector3(s * 0.28, 0.20, 0.22), Vector3(s * 0.6, 0.7, 0.3).normalized(), 0.07, INK)
-		var ear := head + Vector3(s * 0.30, 0.30, -0.02)
-		b.tri(ear + Vector3(-0.16, 0, 0), ear + Vector3(0.16, 0, 0), ear + Vector3(s * 0.16, 0.02, 0.34), INK, head)
-		b.tri(ear + Vector3(-0.16, 0.05, 0), ear + Vector3(0.16, 0.05, 0), ear + Vector3(s * 0.16, 0.16, 0.32), LINEN, head)
-	# Ragged blots, a bristled spine and a curl of tail.
+		trim.gem(tip + look * 0.025 + Vector3(s * 0.079, 0, 0), look, 0.063, INK)
+		var eye := head + Vector3(s * 0.28, 0.205, 0.16)
+		trim.gem(eye, Vector3(s * 0.64, 0.65, 0.4).normalized(), 0.065, INK)
+		trim.tri(eye + Vector3(-s * 0.11, 0.08, 0.05), eye + Vector3(-s * 0.08, 0.12, -0.12), eye + Vector3(s * 0.12, 0.02, -0.21), FUR, head)
+		# One ear bent across its own fold, the other flung outward.
+		var ear := head + Vector3(s * 0.19, 0.25, -0.14)
+		var ridge := ear + Vector3(s * 0.24, 0.29 + s * lift, 0.04)
+		var fold := ear + Vector3(s * 0.36, 0.24, -0.13)
+		var flap := ear + Vector3(s * (0.45 if s > 0 else 0.31), 0.04 - s * lift, 0.34)
+		b.tri(ear, fold, ridge, INK, head)
+		b.tri(ear, ridge, flap, INK, head)
+		b.tri(ridge, fold, flap, FUR, head)
+		trim.tri(ridge + Vector3.UP * 0.02, ridge.lerp(fold, 0.6) + Vector3.UP * 0.02, flap.lerp(fold, 0.11) + Vector3.UP * 0.02, LINEN, head)
+		var stride := s * (0.0 if root else (0.27 if pose == 1 else -0.27))
+		for pair in 2:
+			var joint := (hip if pair else chest) + Vector3(s * 0.34, -0.14, 0)
+			var step := stride * (-1.0 if pair else 1.0)
+			var toe := Vector3(s * 0.35, 0.065 + maxf(step, 0) * 0.29, joint.z + step)
+			var knee := joint.lerp(toe, 0.59) + Vector3(0, 0, -0.11 if pair else 0.08)
+			b.tube([joint, joint.lerp(knee, 0.55), knee, toe], [0.214, 0.163, 0.104, 0.079], LINEN, 7)
+			for side: float in [-1, 1]:
+				trim.tube([toe, toe + Vector3(side * 0.058, 0, 0.094), toe + Vector3(side * 0.081, -0.036, 0.154)], [0.07, 0.058, 0.01], INK, 5)
+	# A piebald shoulder at the withers, then little points of hair caught
+	# in the light. The cuts move with the slant of the back.
+	var crest := chest + Vector3.UP * 0.54
+	var rear := hip + Vector3.UP * 0.46
+	trim.tube([rear - Vector3.BACK * 0.18, rear.lerp(crest, 0.50), crest, head + Vector3(0, 0.32, 0.05)], [0.04, 0.18, 0.25, 0.012], FUR, 8)
+	for i in 8:
+		var along := float(i) * 0.145
+		var start := rear.lerp(crest, along) + Vector3.UP * (0.08 + 0.12 * along)
+		var high: float = [0.14, 0.18, 0.10, 0.23, 0.16, 0.25, 0.19, 0.11][i]
+		var point := start + Vector3(0.06 if i % 2 else -0.04, high, -0.24)
+		b.tri(start - Vector3(0.07, 0.04, 0.08), start + Vector3(0.065, -0.06, 0.10), point, INK, chest)
+		if i in [3, 5, 6]:
+			trim.tri(start - Vector3(0.05, 0, 0.04), start + Vector3(0.03, 0, 0.04), point + Vector3.UP * 0.015, BONE, chest)
 	for blot: Array in [[-0.55, 0.9, 0.26, 0.42, 0.0], [0.10, -0.85, 0.24, 0.40, 2.0], [0.45, 0.55, 0.14, 0.28, 5.0]]:
 		Carcasses._blot(trim, blot[0], blot[1], blot[2], blot[3], blot[4])
-	for k in 7:
-		trim.box(Vector3(0, 1.50 - 0.008 * k * k, -0.75 + k * 0.22), Vector3(0.06, 0.10, 0.13), Basis(Vector3.RIGHT, 0.4), FUR)
-	trim.tube([Vector3(0, 1.0, -1.10), Vector3(0.10, 1.14, -1.28), Vector3(0.18, 1.0, -1.36), Vector3(0.04, 0.94, -1.40), Vector3(0.0, 1.08, -1.50)], [0.06, 0.06, 0.05, 0.05, 0.02], LINEN, 4)
-	_legs(b, [Vector3(-0.30, 0, -0.62), Vector3(0.30, 0, -0.62), Vector3(0.30, 0, 0.50), Vector3(-0.30, 0, 0.50)], 0.50, 0.12, pose, BONE, INK, trim)
-	return _finish(ink, b, trim, 0.06)
+	var curl := hip + Vector3(0, 0.10, -0.45)
+	b.tube([curl, curl + Vector3(0, 0.13, -0.22), curl + Vector3(-0.14, 0.23, -0.34), curl + Vector3(-0.05, 0.37, -0.44), curl + Vector3(0.13, 0.36, -0.33), curl + Vector3(0.10, 0.23, -0.20), curl + Vector3(-0.04, 0.21, -0.29)], [0.058, 0.055, 0.051, 0.047, 0.041, 0.035, 0.006], INK, 6)
+	return _finish(ink, b, trim, 0.045)
 
 
 ## Stray dogs are cut like the cats (dog_meshes.gd): a lean black mass with a bone

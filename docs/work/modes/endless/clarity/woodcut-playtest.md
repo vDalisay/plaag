@@ -8,6 +8,23 @@ description: Second December playtest list for Black Death and checks in the sep
 
 [Compare the game captures](woodcut/window.html) · [Menu art and flight drawings](../../../ui/menus/title-oak.md) · [Previous feedback](playtest.md) · [Earlier list](README.md#the-18-interrupted-requests)
 
+## Swarm spacing and the Rat King
+
+[Interactive comparison](spacing/index.html) · [Matched film](spacing/comparison.mp4) · [Straight run](spacing/line.jpg) · [Unlock](spacing/crowning.mp4) · [Blood detail](spacing/blood.gif) · [Animal models and attacks](animals.md)
+
+Four runs of Town seed 43 used the same route, camera, 96 Adults and directional input. Spawning, incidental attacks and the Area clock were held for the comparison. The Lead Rat ran 24 units east, ran south for 1.8 seconds and stopped. Each clip uses every second frame of a fixed 30 fps run. The HUD includes the Lead Rat. The table gives the median of each follower’s distance to its nearest other follower at 4.2, 5 and 8.3 seconds in world units.
+
+| Follow behaviour | Straight | Turn | Stop | Steam launch option | Run |
+|---|---:|---:|---:|---|---|
+| Current | 0.56 | 0.56 | 0.60 | Empty | `6599d75d` |
+| Trail | 0.68 | 0.67 | 0.61 | `-- --swarm=trail` | `bbf8c7b7` |
+| Fan | 0.80 | 0.76 | 0.74 | `-- --swarm=fan` | `2ccdd85b` |
+| Elastic | 0.66 | 0.65 | 0.73 | `-- --swarm=elastic` | `09f9c8e4` |
+
+Current is the default. The other three change how the existing native solver spaces and steers followers. They do not change saved runs. Trail leaves a longer line and its tail briefly runs off the fixed view. Fan can occupy most of the street. Elastic tightens after a quiet straight stretch and widens on a turn, at a stop or in combat. Try it first. Spacing can change who gets caught in an attack. This comparison measures no combat advantage or late-game frame rate.
+
+For the Rat King, granting the giant growth threshold in Town triggered the real Awakening and returned control after the tear. The shared print now gathers blood in two corners, holds each run by a thin thread, then releases a bead and a smaller follower under gravity. Seed 43 at 1920 × 1080 (`0cdb26a3`) produced 46 captured drawings. At 1280 × 800 with reduced motion (`4b6db5f4`) the title stayed clear and the animated blood was absent. Both runs ended unpaused. Other Abominations use this same print.
+
 ## Branching veins at the edges
 
 [Two bites in motion](woodcut/feeding-pulse.gif) · [1080p](woodcut/feeding-veins.jpg) · [Reduced motion](woodcut/feeding-veins-reduced.jpg) · [401 rats](woodcut/feeding-swarm.jpg)

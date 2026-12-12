@@ -26,7 +26,49 @@ var dress_ms := 0.0
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 var _gnaws: Node3D
 
+## Opt-in Follow comparisons. Keep the saved F7 tuning and the normal quiet
+## file intact unless a launch option explicitly replaces the formation.
+const TRAIL := {
+	"follow_spacing": 0.70, "follow_stream_width": 5.2, "follow_stream_length": 34.0,
+	"follow_packing": 1.65, "follow_alignment": 0.64, "follow_ripple": 0.24,
+	"follow_cohesion": 3.8, "follow_pool_spacing": 1.10,
+}
+const FAN := {
+	"follow_spacing": 0.84, "follow_stream_width": 24.0, "follow_stream_length": 15.0,
+	"follow_packing": 1.25, "follow_alignment": 0.18, "follow_ripple": 0.3,
+	"follow_cohesion": 3.6, "follow_pool_spacing": 1.02, "follow_separation": 76.0,
+}
+var _formation := "current"
+var _open := 0.0
+
+
+func _follow(params: Dictionary) -> void:
+	match _formation:
+		"trail":
+			params.merge(TRAIL)
+		"fan":
+			params.merge(FAN)
+		"elastic":
+			# Narrow on straight runs. Open for a turn, a fight or a stop.
+			# A wall still shortens the lanes in the native trail planner.
+			params.follow_stream_width = lerpf(9.0, 20.0, _open)
+			params.follow_stream_length = lerpf(21.0, 13.0, _open)
+			params.follow_spacing = lerpf(0.675, 0.795, _open)
+			params.follow_alignment = lerpf(0.62, 0.24, _open)
+			params.follow_packing = lerpf(1.65, 1.22, _open)
+			params.follow_pool_spacing = 1.14
+			params.follow_cohesion = 3.6
+			params.follow_drain_speed = 10.0
+		_:
+			if is_instance_valid(lead) and lead.quiet_time >= 2.0:
+				params.follow_stream_width = 1.8
+				params.follow_stream_length = 22.0
+
+
 func _init() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg in ["--swarm=trail", "--swarm=fan", "--swarm=elastic"]:
+			_formation = arg.trim_prefix("--swarm=")
 	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
 
 ## The Colony's own rats cut as the title page draws them (colony_cut.gd), each
@@ -101,9 +143,7 @@ func _sync_params() -> void:
 	super()
 	var params := {"single_wounds": true, "pups_feed": false, "pups_feed_alone": pups_feed,
 		"colony_feed": colony_feed, "pup_feed_bonus": pup_feed_bonus, "feed_time": feed_time}
-	if is_instance_valid(lead) and lead.quiet_time >= 2.0:
-		params.follow_stream_width = 1.8
-		params.follow_stream_length = 22.0
+	_follow(params)
 	if is_instance_valid(lead):
 		synced_speed = speed_factor * rage_mult("speed") * lead.street_pace()
 		params.speed_factor = synced_speed
@@ -187,6 +227,13 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(lead):
 		var velocity: Vector3 = lead.velocity
 		velocity.y = 0
+		if _formation == "elastic":
+			# Integrate once per tick, never once per birth or stat change.
+			var bend := 1.0 - heading.dot(velocity.normalized())
+			var target := maxf(gather, smoothstep(0.04, 0.65, bend))
+			if lead.quiet_time < 2.0:
+				target = maxf(target, 0.7)
+			_open = move_toward(_open, target, delta * (3.4 if target > _open else 1.5))
 		if velocity.length_squared() > 0.36 and absf(heading.dot(velocity.normalized())) > 0.9999:
 			heading = velocity.normalized()
 	super(delta)

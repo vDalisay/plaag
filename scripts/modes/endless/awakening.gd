@@ -1,10 +1,11 @@
 extends Control
 ## The moment an Abomination wakes. The street stops behind one black block, the
-## emblem is struck on it, then the title, then the red. The print is held, red
-## drops crawl down from the top of it, the block is torn across and the street is
+## emblem is struck on it, then the title. Blood wells at both corners,
+## threads part, the block tears across the centre and the street is
 ## there again with the thing standing in it. Any key skips it.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+const Blood := preload("res://scripts/modes/endless/awakening_blood.gd")
 const FPS := 12.0
 const DROP := 0.17              # the block coming down
 const STRIKE := 0.30            # the emblem
@@ -44,6 +45,7 @@ var _t := -1.0
 var _title := ""
 var _task := -1
 var _cut := {}
+var _blood: Texture2D
 var _plate: Texture2D
 var _glory: Array[Texture2D] = []
 var _words: Texture2D
@@ -82,6 +84,7 @@ func play(key: String, title: String) -> void:
 	_t = 0.0
 	_struck = 0
 	_plate = null
+	_blood = null
 	_glory.clear()
 	_words = null
 	_halves[0].position = Vector2.ZERO
@@ -97,6 +100,7 @@ func play(key: String, title: String) -> void:
 func _cut_plate(items: Array, title: String, px: float) -> void:
 	_cut.plate = Emblems.image(Emblems.svg(BOX, Emblems.figure(items, Vector2(50, 50), 1.0)), px * 3.5)
 	_cut.words = Emblems.line(title, 64.0, px)
+	_cut.blood = Blood.cut(px)
 	_cut.glory = [_rays(0, px), _rays(1, px)]
 
 
@@ -142,6 +146,7 @@ func _collect() -> void:
 		return
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
+	_blood = ImageTexture.create_from_image(_cut.blood)
 	_plate = ImageTexture.create_from_image(_cut.plate)
 	for cut: Image in _cut.glory:
 		_glory.append(ImageTexture.create_from_image(cut))
@@ -208,8 +213,6 @@ func _draw_page(page: Control) -> void:
 		if _t >= STRIKE + 0.17 or UiKit.reduce_motion():
 			var at := Vector2(view.x * 0.5 - (_words_box.size.x - 12.0) * 0.5 * k, view.y * 0.5 + 292.0 * k)
 			page.draw_texture_rect(_words, Rect2(at + _words_box.position * k, _words_box.size * k), false)
-	if _t >= BEAT and not UiKit.reduce_motion():
-		_bleed(page, view, k)
 	# The torn edges of the block.
 	for edge: float in ([0.0, 0.5, 1.0] if _t > TEAR else [0.0, 1.0]):
 		for side: float in ([-1.0, 1.0] if edge == 0.5 else [1.0 - 2.0 * edge]):
@@ -218,24 +221,8 @@ func _draw_page(page: Control) -> void:
 				var x := view.x * i / 72.0
 				points.append(Vector2(x, view.y * edge + side * (4.0 + 13.0 * fposmod(sin(i * 12.9898 + edge * 7.0 + side) * 43758.5, 1.0)) * k))
 			page.draw_polyline(points, Woodcut.BONE_COLOR, 2.4 * k)
-
-
-## Red runs down from the upper edge in cut tongues, a pose at a time: long ones at
-## the sides, and over the glory no further than its rays.
-func _bleed(page: Control, view: Vector2, k: float) -> void:
-	var t := floorf((_t - BEAT) * FPS) / FPS
-	for i in 26:
-		var r1 := fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
-		var r2 := fposmod(sin(i * 78.233 + 2.0) * 24634.6345, 1.0)
-		var late := r2 * 0.5
-		var long := (36.0 + 230.0 * r1 * r1) * (1.0 - pow(1.0 - clampf((t - late) / 1.1, 0.0, 1.0), 2.0)) * k
-		var x := view.x * (i + 0.2 + 0.6 * r2) / 26.0
-		long *= clampf((absf(x - view.x * 0.5) / k - 300.0) / 260.0, 0.14, 1.0)
-		if long < 4.0:
-			continue
-		var w := (7.0 + 12.0 * r2) * k
-		page.draw_colored_polygon(PackedVector2Array([Vector2(x - w * 1.5, -40), Vector2(x + w * 1.5, -40), Vector2(x + w * 0.45, long * 0.55),
-			Vector2(x + w * 0.62, long * 0.86), Vector2(x, long + w * 0.4), Vector2(x - w * 0.6, long * 0.84), Vector2(x - w * 0.4, long * 0.5)]), Woodcut.RED_COLOR)
+	if _t >= RED and _blood != null and not UiKit.reduce_motion():
+		Blood.draw(page, _blood, view, floori((minf(_t, TEAR) - RED) * FPS))
 
 
 func _input(event: InputEvent) -> void:
