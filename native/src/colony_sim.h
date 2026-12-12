@@ -22,6 +22,8 @@
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
+#include <vector>
+
 #include "sim_core.h"
 
 using namespace godot;
@@ -52,6 +54,7 @@ private:
 
 	void set_batch(int b, const Ref<MultiMesh> &mm);
 	void upload();
+	PackedVector3Array kill_marked(const std::vector<int> &victims);
 	int index_of(int rat_id) const { return core.rats.index(rat_id); }
 
 protected:
@@ -137,6 +140,8 @@ public:
 	Dictionary rat_info(int rat_id) const;
 	bool damage_rat(int rat_id, float damage);
 	void kill_rat(int rat_id);
+	PackedVector3Array kill_in_lane(const Vector3 &start, const Vector3 &end, double half_width);
+	PackedVector3Array kill_in_marks(const PackedVector3Array &centres, double radius, const Vector3 &direction, double half, double feet);
 	PackedVector3Array rat_positions(bool pups) const;
 
 	// ---- Hide & Raid

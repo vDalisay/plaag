@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black Death: Rise of the Rat King · Windowed preview</title>
+<style>
+*{box-sizing:border-box}
+body{background:#100e10;color:#e3d6c1;font:16px Georgia,serif;margin:0;padding:16px 2vw}
+main{width:min(1296px,96vw,calc((100vh - 122px)*1.7075));margin:auto}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+button{color:#dfcfb3;background:#211918;font:inherit;border:1px solid #6c4a34;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true]{color:#fff1cf;background:#591222;border-color:#ac8053}
+figure{margin:0;position:relative}
+img{display:block;width:100%}
+#view{position:absolute;left:0.617284%;top:4.084321%;width:98.765432%;height:94.86166%}
+p{font-size:14px;color:#b29c88;line-height:1.35}
+@media(max-width:768px){main{width:96vw}button{font-size:14px}}
+</style>
+<main>
+<nav aria-label="Game captures">
+<button aria-pressed="true" data-view="loading_a_00_title_1280x720">Title</button>
+<button aria-pressed="false" data-view="seal">Loading</button>
+<button aria-pressed="false" data-view="hand_corpse">Seven choices</button>
+<button aria-pressed="false" data-view="quest_active">Granary</button>
+<button aria-pressed="false" data-view="royal_018">Rat King sweep</button>
+<button aria-pressed="false" data-view="royal_098">Between sweeps</button>
+</nav>
+<figure>
+<img src="frame.png" alt="The native Windows frame with chains and crowned skulls">
+<img id="view" src="loading_a_00_title_1280x720.jpg" alt="Title">
+</figure>
+<p>Windowed preview · The Windows border and game views were captured separately. The buttons above switch between stills.</p>
+</main>
+<script>
+const view=document.querySelector('#view')
+const buttons=document.querySelectorAll('button')
+for (const button of buttons) button.onclick=()=>{
+  view.src=button.dataset.view+'.jpg'
+  view.alt=button.textContent
+  for(const other of buttons) other.setAttribute('aria-pressed',String(other===button))
+}
+</script>
+</html>

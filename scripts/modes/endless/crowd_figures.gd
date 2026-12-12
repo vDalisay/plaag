@@ -498,6 +498,23 @@ func show_count(mm: MultiMesh, count: int) -> void:
 		_instances[mm].visible = count > 0
 
 
+## A breathing person owns a single instance of the living drawing. The
+## corpse renderer compacts and recolours its own visible slots every tick.
+func sleeper(role: String, seed_value: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = (_live[role] as MultiMesh).mesh
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	mm.set_instance_custom_data(0, Color(LYING, 0.0, seed_value, 0.0))
+	var man := MultiMeshInstance3D.new()
+	man.name = "Sleeper"
+	man.multimesh = mm
+	man.lod_bias = 3.0
+	return man
+
+
 ## Leaves a body in the street until BODIES more of the same trade have fallen.
 func lay(role: String, xf: Transform3D, seed_value: float) -> void:
 	var mm: MultiMesh = _bodies[role]

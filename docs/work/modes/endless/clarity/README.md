@@ -6,9 +6,9 @@ description: What changed in Plaag, where to see it, the two draft strategies, a
 
 # Reading the fight and hunting a build
 
-12 December 2026 · `codex/plaag-clarity` · based on `2d4aad08`
+12 December 2026 · [New boss attacks](volleys.md) · [Final title art](../../../ui/menus/title-oak.md) · [Woodcut and combat follow-up](woodcut-playtest.md) · [Window and fight captures](woodcut/window.html) · `codex/plaag-clarity` · based on `2d4aad08`
 
-[Late-game timing and HUD](performance.md) · [Nest and Perk cards](nest-cards.md) · [Review board](progress.md) · [Two Town routes](routes.md) · [Owner decisions](../../../../plan/03-clarity-and-discovery.md) · [Area detours](discoveries.md) · [Abbey](abbey.md) · [Boss gallery and art review](../announce_reset/roster/README.md) · [Reproduction commands](../../../../testing.md)
+[December playtest fixes and Windows preview](playtest.md) · [Earlier late-game timing and HUD](performance.md) · [Nest and Perk cards](nest-cards.md) · [Review board](progress.md) · [Two Town routes](routes.md) · [Owner decisions](../../../../plan/03-clarity-and-discovery.md) · [Area detours](discoveries.md) · [Abbey](abbey.md) · [Boss gallery and art review](../announce_reset/roster/README.md) · [Reproduction commands](../../../../testing.md)
 
 ## A decision to try in the Town
 
@@ -64,7 +64,7 @@ I compared the prior session's list with the main checkout and brought the parti
 | Items | Change and evidence |
 |---|---|
 | 1–2 | The Nest's prompt is a button centred over the right half. Hover focused the intended chamber, a click bought one rank and Play regained focus. |
-| 3 | The loading rats keep their drawings between frames. The frame film sampled 129 frames. The inspected transition showed no conspicuous blink. |
+| 3 | The earlier 129-frame sample missed the reported flicker and bypassed Play. [The follow-up](playtest.md) measures the still seal on the real Play route. |
 | 4–5, 12–13 | Right stick alone sends the Colony. RT also works. RB keeps Movement. A simulated pad walked 2.95 m in the Shire and 6.17 m in the Run. The circle glided 2.1 m in a quarter second, reached 5.6 m and came home on release. Maximum reach scales with 43% of the shorter visible ground dimension. |
 | 6, 14 | A darker outline marks the Lead Rat under cover. The Colony count uses a red rim. Compare the gate's `behind_wall.png` with the Piper frame. |
 | 7–8, 10 | The Gatewarden leapt after the wait outside his reach. On defeat, feeding reached full intensity and the lesson displayed Maximum Gorge. The blood trail continued through the open gate. See `gorge_warden.png` and `blood_path.png`. |

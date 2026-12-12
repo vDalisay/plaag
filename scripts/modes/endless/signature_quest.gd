@@ -89,7 +89,15 @@ func pin() -> Vector3:
 	return at
 
 
+var space := 1.22
+
+
+func hold_radius() -> float:
+	return (BANK if area == "pits" else 6.0) * space
+
+
 func challenge(delta: float, gap: float) -> void:
+	space = maxf(space, host.rites.yard_scale())
 	if state == "failed":
 		elapsed += delta
 		if elapsed >= 2.75:
@@ -103,17 +111,17 @@ func challenge(delta: float, gap: float) -> void:
 	if state == "waiting":
 		var near := gap < 12.0
 		if area == "countryside":
-			near = lead.position.distance_to(points[0]) <= SEMI
+			near = lead.position.distance_to(points[0]) <= SEMI * space
 		elif area == "pits":
-			near = gap <= BANK
+			near = gap <= hold_radius()
 		elif area == "abbey":
-			near = gap <= 6.0
+			near = gap <= hold_radius()
 		ready = minf(PREVIEW, ready + delta) if near else 0.0
 		if ready < PREVIEW:
 			return
 		if area == "town" and not _aiming():
 			return
-		if area == "harbour" and not points.any(func(v: Vector3) -> bool: return v.distance_to(lead.position) <= REACH):
+		if area == "harbour" and not points.any(func(v: Vector3) -> bool: return v.distance_to(lead.position) <= REACH * space):
 			return
 		state = "active"
 		elapsed = 0.0
@@ -143,9 +151,18 @@ func _break_in(delta: float) -> void:
 	if raid and not _aiming():
 		return
 	var touch: Vector3 = colony.surge_center() if raid else lead.position
+	# Adjacent enlarged circles can overlap. Aiming at the same spot
+	# should never clear both doors or ropes, even after the first gives.
+	var nearest := -1
+	var distance := REACH * space
+	for i in points.size():
+		var gap := touch.distance_to(points[i])
+		if gap <= distance:
+			distance = gap
+			nearest = i
 	var done := 0.0
 	for i in points.size():
-		if work[i] < 1.0 and touch.distance_to(points[i]) <= REACH:
+		if i == nearest and work[i] < 1.0:
 			work[i] = minf(1.0, work[i] + delta / (0.85 if raid else 0.45))
 			if work[i] == 1.0:
 				_finish_point(i)
@@ -175,10 +192,10 @@ func fire_x() -> float:
 
 func _run_fire() -> void:
 	var pos: Vector3 = (lead.position - at) * facing
-	if pos.x <= fire_x() or fire_x() > FIELD[next].x + SEMI or absf(pos.z) > 7.5:
+	if pos.x <= fire_x() or fire_x() > FIELD[next].x + SEMI * space or absf(pos.z) > 7.5:
 		_fail("Fire caught the trail")
 		return
-	if lead.position.distance_to(points[next]) <= SEMI:
+	if lead.position.distance_to(points[next]) <= SEMI * space:
 		_finish_point(next)
 		progress = (next - 1.0) / (points.size() - 1.0)
 		if next == points.size():
@@ -191,7 +208,7 @@ func _run_fire() -> void:
 func _defend(delta: float) -> void:
 	var tower := area == "abbey"
 	if not tower:
-		outside = 0.0 if at.distance_to(lead.position) <= BANK else outside + delta
+		outside = 0.0 if at.distance_to(lead.position) <= hold_radius() else outside + delta
 		if outside > 0.75:
 			_fail("Left the pyre")
 			return

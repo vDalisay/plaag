@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black Death · Woodcut playtest</title>
+<style>
+*{box-sizing:border-box}
+body{background:#12141a;color:#e4e9ef;font:16px Georgia,serif;margin:0;padding:16px 2vw}
+main{width:min(1296px,96vw);margin:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px}
+button{color:#c1c8cc;background:none;font:inherit;border:0;border-bottom:2px solid #494b51;padding:8px 12px;cursor:pointer}
+button[aria-pressed=true]{color:white;border-color:#cc2944}
+button:hover,button:focus-visible{background:#272934}
+figure{margin:0;position:relative;background:#0c0f13}
+img{display:block;width:100%}
+#view{position:absolute;left:0.617284%;top:4.084321%;width:98.765432%;height:94.86166%}
+p{line-height:1.45;margin:12px 0}
+footer{color:#abb2b9;font-size:14px}
+@media(max-width:768px){button{font-size:14px;padding:7px}}
+</style>
+<main>
+<nav aria-label="Game captures">
+<button aria-pressed="true" data-view="title" data-note="One church bell swings over the rose window. Look for the birds crossing the moon and the crown cut into the title bar.">Title</button>
+<button aria-pressed="false" data-view="cover" data-note="The trunk covers the body and both outlines. The crown and Colony count still mark the Lead Rat.">Under the tree</button>
+<button aria-pressed="false" data-view="shield" data-note="The shield flashes pale over the visible coat of the Lead Rat.">Shield</button>
+<button aria-pressed="false" data-view="cover-shield" data-note="The same shield effect stays behind the tree with the coat.">Shield behind tree</button>
+<button aria-pressed="false" data-view="hurt" data-note="The wound flash is visible at the same spot in the open.">Wound</button>
+<button aria-pressed="false" data-view="sleeper" data-note="The sleeping man lies between the cart and the jug. This is the tutorial before the first bite.">Drunkard</button>
+<button aria-pressed="false" data-view="meal" data-note="This staged view shows the end of the fourth bite, with the Lead Rat pulled back for a clear view of the meal.">After four bites</button>
+<button aria-pressed="false" data-view="warning" data-note="The outer circle marks the full reach of the Fumigator’s next attack. There are 1.65 seconds to get out. Yellow edges identify the loot on the left.">Warning</button>
+<button aria-pressed="false" data-view="fumigate" data-note="The cloud lasts 4.2 seconds. It gives the Lead Rat a short grace period. Exposed followers in the circle die on each pulse.">Smoke</button>
+<button aria-pressed="false" data-view="retreat" data-note="The ring stays where he opened the canister. Keep the swarm outside it.">Retreat</button>
+<button aria-pressed="false" data-view="recover" data-note="The ring and smoke are gone. The Fumigator is vulnerable for 2.25 seconds.">Return</button>
+</nav>
+<figure>
+<img src="frame.png" width="1296" height="759" style="height:auto" alt="The native Windows frame with a three-point crown">
+<img id="view" src="title.jpg" alt="Title">
+</figure>
+<p id="note" aria-live="polite"></p>
+<footer>These stills combine the native Windows border and separately captured game views. Use the tabs to compare them.</footer>
+</main>
+<script>
+const view=document.querySelector('#view')
+const note=document.querySelector('#note')
+const buttons=document.querySelectorAll('button')
+function show(button){
+  view.src=button.dataset.view+'.jpg'
+  view.alt=button.textContent
+  note.textContent=button.dataset.note
+  for(const other of buttons) other.setAttribute('aria-pressed',String(other===button))
+}
+for (const button of buttons) button.onclick=()=>show(button)
+show(buttons[0])
+</script>
+</html>

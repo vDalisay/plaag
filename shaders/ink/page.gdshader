@@ -141,7 +141,7 @@ vec3 ink_edges(vec2 uv, vec2 oc, vec2 on, mat4 inv_proj) {
 // The street's value ladder (look.gd, docs/adr/0008): 0 today, 1 lantern.
 global uniform float ink_look;
 // Where the Lead Rat is (ink_style.gd): the centre of lantern's pool of light.
-global uniform vec3 endless_lead_at;
+global uniform vec3 endless_lantern_at;
 // The Archangel's seal (church/archangel.gd): x, z of its middle, its radius, and how
 // far the pool has closed on it (0 not at all, 1 the pool is the ring).
 global uniform vec4 endless_ring;
@@ -276,7 +276,10 @@ void fragment() {
 		if (glow_at.w > 0.001 && !is_sky) {
 			// Light that lifts what it falls on: shade a tier toward the paper, never the
 			// lines, which are darker than any shade.
-			float gd = length(world.xz - glow_at.xy) + (ink_noise(world.xz * 0.55) - 0.5) * 1.8 + (ink_noise(world.xz * 2.3) - 0.5) * 0.5;
+			// Carry the irregular edge with the lamp. Moving over new paper
+			// must not generate a different shape at every step.
+			vec2 local = world.xz - glow_at.xy;
+			float gd = length(local) + (ink_noise(local * 0.55) - 0.5) * 0.85;
 			glow = glow_at.w * (1.0 - smoothstep(glow_at.z * 0.35, glow_at.z, gd));
 			warm_lit = max(warm_lit, glow);
 			tone += glow * 0.32 * smoothstep(0.12, 0.3, tone);
@@ -310,8 +313,8 @@ void fragment() {
 			// is measured on the screen, so it keeps its share at every zoom. Red and
 			// the enemy's ink are laid on after it and never dim.
 			vec2 lead_uv = vec2(0.5);
-			if (endless_lead_at.x < 1.0e5) {
-				vec4 lead = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(endless_lead_at, 1.0));
+			if (endless_lantern_at.x < 1.0e5) {
+				vec4 lead = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(endless_lantern_at, 1.0));
 				lead_uv = lead.w > 0.0 ? lead.xy / lead.w * 0.5 + 0.5 : vec2(0.5);
 			}
 			float lit = 1.0 - smoothstep(0.30 - 0.06 * gorge, 0.70 - 0.16 * gorge, length((uv - lead_uv) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0)));

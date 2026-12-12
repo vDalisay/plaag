@@ -687,18 +687,18 @@ void fragment() {
 			page.a *= step(fract((FRAGCOORD.x - FRAGCOORD.y) * 120.0 / VIEWPORT_SIZE.y), 0.21);
 		}
 	}
-	// Over a roof or a Giant the mark goes on as open hatching.
-	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;
-	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
-	float height = (INV_VIEW_MATRIX * vec4(view.xyz / view.w, 1.0)).y;
-	if (height > roof) {
-		page.a *= step(fract((FRAGCOORD.x + FRAGCOORD.y) * 1080.0 / VIEWPORT_SIZE.y / 7.0), 0.56);
-	}
-	// What is on the street lies under whatever is drawn over the roofs (the Maw
-	// King's own face). Only what is about to strike goes on over it, thinner.
-	if (height > 11.5) {
-		bool danger = k == 2 || k == 6 || k == 10 || k == 11 || k == 13 || k == 16;
-		page.a *= danger ? step(fract((FRAGCOORD.x + FRAGCOORD.y) * 1080.0 / VIEWPORT_SIZE.y / 14.0), 0.24) : 0.0;
+	// Hostile boundaries and charge lanes keep their full stroke even over
+	// a lifted hunter. Only lesser marks break into hatching on tall figures.
+	if (k != 6 && k != 13 && k != 16) {
+		float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;
+		vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
+		float height = (INV_VIEW_MATRIX * vec4(view.xyz / view.w, 1.0)).y;
+		if (height > roof) {
+			page.a *= step(fract((FRAGCOORD.x + FRAGCOORD.y) * 1080.0 / VIEWPORT_SIZE.y / 7.0), 0.56);
+		}
+		if (height > 11.5 && k != 2 && k != 10 && k != 11) {
+			page.a = 0.0;
+		}
 	}
 	if (page.a < 0.02) {
 		discard;

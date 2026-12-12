@@ -56,8 +56,8 @@ const CASCADE := 70.0           # how fast feathers drive in along a cross's arm
 ## What each phase does, in turn, over and over until its Ward closes.
 const PLANS := [
 	["sweep", "fan", "cross", "sweep", "rain", "fan"],
-	["wheel", "eyes", "fan", "judge", "eyeline", "cross"],
-	["field", "fan2", "star", "sweep2", "wheel_eyes", "eyeline"],
+	["wheel", "eyes", "fan", "judge", "rain", "eyeline", "cross"],
+	["field", "fan2", "star", "sweep2", "wheel_eyes", "eyeline", "tempest"],
 ]
 ## What each blow takes off a bare Lead Rat, as a share of his greatest health (he grows
 ## in the fight by eating its pilgrims, so a flat wound would come to nothing). A packed
@@ -477,6 +477,8 @@ func _next() -> void:
 			_cast_fan(2)
 		"rain":
 			_cast_rain(1 if phase == 0 else 2)
+		"tempest":
+			_cast_rain(3, PI / 3.0)
 		"cross":
 			_cast_cross(false)
 		"star":
@@ -646,7 +648,7 @@ func _cast_fan(volleys: int) -> void:
 
 ## Feathers drive into the street in lanes over the whole ring and past it: every
 ## other strip, then the strips between, a beat later. Then they are called back.
-func _cast_rain(waves: int) -> void:
+func _cast_rain(waves: int, turn := 0.0) -> void:
 	var w := 1.9 / haste()
 	var a := dice.randf() * PI
 	# Wide enough between two for a whole Colony to stand.
@@ -657,10 +659,10 @@ func _cast_rain(waves: int) -> void:
 		# They strike as they drive in; then they only stand there.
 		var b := _blow("lanes", "lanes", w + k * 0.95 / _hastes(), 0.2)
 		b.at = ring_at
-		b.angle = a
+		b.angle = a + k * turn
 		b.half = half
 		var shift := start + (period * 0.5 if k % 2 else 0.0)
-		var d := _dir(a)
+		var d := _dir(b.angle)
 		var n := Vector3(-d.z, 0, d.x)
 		for i in range(-6, 7):
 			var o := shift + i * period - period * 0.5

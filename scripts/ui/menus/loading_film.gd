@@ -33,7 +33,7 @@ func setup(g: Node, args: PackedStringArray) -> void:
 func _ready() -> void:
 	if reduced:
 		Settings.set("reduce_motion", true)
-	Settings.set("story_seen", true)   # Play goes straight into the run here
+	Settings.set("story_seen", true)   # Play goes into the Shire here
 	await _wait(0.5)
 	get_tree().node_added.connect(_added)
 	if twice:
@@ -104,7 +104,8 @@ func _play(run: String) -> void:
 	while page != null and not bool(page.get("ready_art")) and Time.get_ticks_msec() - began < 8000:
 		await get_tree().process_frame
 	await _wait(1.6)
-	var round_path := str(Run.config.round_scene)
+	var through_title := frames and run == "a"
+	var round_path := Run.SHIRE_SCENE if through_title else str(Run.config.round_scene)
 	var cached := ResourceLoader.has_cached(round_path)
 	print("LOADING %s: the street cached before Play=%s" % [run, cached])
 	await _expose("%s_00_title" % run)
@@ -114,7 +115,10 @@ func _play(run: String) -> void:
 	_street_node = null
 	# Play opens the Shire now (docs/adr/0011); a run is begun from there, through
 	# this screen, as Run.start_in does on a bitten threshold.
-	Run.start_in("town")
+	if through_title:
+		title.call("play")
+	else:
+		Run.start_in("town")
 	if frames and run == "a":
 		DirAccess.make_dir_recursive_absolute(OS.get_environment("PLAAG_TEST_ROOT").path_join("frames"))
 		RenderingServer.frame_post_draw.connect(_keep_frame)
@@ -159,7 +163,7 @@ func _play(run: String) -> void:
 		if Time.get_ticks_msec() - entered > 30000:
 			break
 	var arrived := Time.get_ticks_msec()
-	_say("%s: the loading screen reaches the street" % run, _scene_is(round_path))
+	_say("%s: the loading screen reaches its destination" % run, _scene_is(round_path))
 	await get_tree().process_frame
 	_say("%s: the loading screen is freed" % run, gone.get_ref() == null and get_tree().root.find_child("Loading", false, false) == null)
 	# the swarm running off the street
@@ -210,7 +214,7 @@ var _street_node: Node
 
 
 func _added(node: Node) -> void:
-	if node.scene_file_path == str(Run.config.round_scene) and node.get_parent() == get_tree().root:
+	if node.scene_file_path in [str(Run.config.round_scene), Run.SHIRE_SCENE] and node.get_parent() == get_tree().root:
 		_street_in = Time.get_ticks_msec()
 		_street_node = node
 		node.ready.connect(func() -> void: _street_ready = Time.get_ticks_msec(), CONNECT_ONE_SHOT)

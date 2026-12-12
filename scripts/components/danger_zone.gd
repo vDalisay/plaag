@@ -21,6 +21,8 @@ var danger_time_left := -1.0
 var arc_half := 0.0
 var arc_dir := Vector3.FORWARD
 var arc_feet := 0.0
+## Half width of a rectangular charge along arc_dir. Its half length is danger_radius.
+var lane_half_width := 0.0
 
 
 func set_circle(center: Vector3, radius: float, time_left: float) -> void:

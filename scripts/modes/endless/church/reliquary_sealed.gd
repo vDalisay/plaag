@@ -79,7 +79,7 @@ const CANDLE_FLARE_R := 3.8
 const CANDLE_FLARE_WARN := 1.85
 const CANDLE_FLARE_BURN := 0.50
 const CANDLE_FLARE_EVERY := 6.0
-const CANDLE_FLARE_COUNT := 1
+const CANDLE_FLARE_COUNT := 3
 
 ## Damage & Colony attrition (wounds are shares of Lead Rat max_health, shielded by church/shield.gd).
 const WOUND := {"arms3": 0.45, "arms5": 0.48, "ray": 0.40, "flare": 0.45}
@@ -573,7 +573,7 @@ func _cast_candle_flares() -> void:
 		return
 	var here: Vector3 = lead.global_position
 	lit.sort_custom(func(a: Soul, b: Soul) -> bool: return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
-	var n := mini(CANDLE_FLARE_COUNT, lit.size())
+	var n := mini(mini(1 + candles_snuffed, CANDLE_FLARE_COUNT), lit.size())
 	var w := CANDLE_FLARE_WARN / haste()
 	for k in n:
 		var c := lit[k]
@@ -584,7 +584,7 @@ func _cast_candle_flares() -> void:
 				break
 		if already:
 			continue
-		var b := _new_blow("flare", "flare", w, CANDLE_FLARE_BURN)
+		var b := _new_blow("flare", "flare", w + k * 0.65, CANDLE_FLARE_BURN)
 		b.at = c.global_position
 		b.radius = CANDLE_FLARE_R
 		b.owner_soul = c

@@ -289,15 +289,15 @@ func _marks(areas: RefCounted, s: Quest) -> void:
 		"town", "harbour":
 			for i in s.points.size():
 				if s.work[i] < 1.0:
-					areas.hold(yard, s.points[i], Quest.REACH, RED, -1.0 if failed else s.work[i], 3)
+					areas.hold(yard, s.points[i], Quest.REACH * s.space, RED, -1.0 if failed else s.work[i], 3)
 		"countryside":
 			if s.next < s.points.size():
 				var along := s.ready / Quest.PREVIEW if s.next == 0 else 1.0
-				areas.hold(yard, s.points[s.next], Quest.SEMI, RED, -1.0 if failed else along, 1)
+				areas.hold(yard, s.points[s.next], Quest.SEMI * s.space, RED, -1.0 if failed else along, 1)
 		"pits", "abbey":
 			if s.area == "pits" or s.state != "active":
 				var progress := s.progress if s.state == "active" else s.ready / Quest.PREVIEW
-				areas.hold(yard, s.at, Quest.BANK if s.area == "pits" else 6.0, RED, -1.0 if failed else progress, 2 if s.area == "pits" else 3)
+				areas.hold(yard, s.at, s.hold_radius(), RED, -1.0 if failed else progress, 2 if s.area == "pits" else 3)
 			for p: Node3D in s.workers:
 				if s._present(p):
 					var work: float = s.work[int(p.slot.x)]

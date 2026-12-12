@@ -123,7 +123,7 @@ var _drawn := false             # headless nothing is cut or drawn
 var _figures: CutFigures
 var _names: Array[String] = []
 var _pooled := 0                # drawings put into the pools so far
-var _inks := {}                 # lift -> [body, pale, marks]
+var _inks := {}                 # lift (negative for flashes) -> [body, pale, marks]
 var _task := -1
 var _flashes: Array[Flash] = []
 var _look := 0
@@ -518,15 +518,16 @@ func _fill() -> bool:
 	var flash := drawing.begins_with("flash")
 	var near: float = Layers.OVER_CROWD if flash else OVER_RATS
 	var slots := 4 if flash else CAP
-	_figures.pool(drawing, k.call("commit", _ink(near)), slots, not flash)
-	_figures.pool(drawing + "^", k.call("commit", _ink(OVER_HOUSE)), slots, false)
+	_figures.pool(drawing, k.call("commit", _ink(near, flash)), slots, not flash)
+	_figures.pool(drawing + "^", k.call("commit", _ink(OVER_HOUSE, flash)), slots, false)
 	_pooled += 1
 	return _pooled >= _names.size()
 
 
 ## The three inks of a drawing, brought `lift` metres towards the page.
-func _ink(lift: float) -> Array:
-	if not _inks.has(lift):
+func _ink(lift: float, flash: bool) -> Array:
+	var key := -lift if flash else lift
+	if not _inks.has(key):
 		var body := _figures.ink(Color.WHITE, CutFigures.BONE, FindMeshes.RIM)
 		var pale := _figures.ink(Color.WHITE, CutFigures.INK, FindMeshes.RIM * 0.5)
 		var marks := ShaderMaterial.new()
@@ -535,8 +536,11 @@ func _ink(lift: float) -> Array:
 		for m: ShaderMaterial in [body, body.next_pass, pale, pale.next_pass, marks]:
 			m.set_shader_parameter("lift", lift)
 			m.set_shader_parameter("window_radius", 0.0)
-		_inks[lift] = [body, pale, marks]
-	return _inks[lift]
+		if not flash:
+			body.next_pass = Scrap.yellow_edge(lift)
+			pale.next_pass = body.next_pass
+		_inks[key] = [body, pale, marks]
+	return _inks[key]
 
 
 ## Is there a house between a Find and the page? One Find a step, a new one first.

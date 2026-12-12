@@ -1,4 +1,5 @@
 extends "res://scripts/modes/endless/bosses/hunt.gd"
+const SWEEP_REACH := 4.55
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Hound := preload("res://scripts/modes/endless/bosses/hound.gd")
 const HOUND := preload("res://scenes/game/terrier.tscn")
@@ -49,7 +50,7 @@ func _lost_dog() -> void:
 	if lead:
 		aim(lead.global_position)
 	enter("rage", 1.3)
-	arc(3.9, 1.05)
+	arc(SWEEP_REACH, 1.05)
 
 
 func advance(lead: Node3D) -> void:
@@ -88,10 +89,10 @@ func advance(lead: Node3D) -> void:
 		"taunt":
 			aim(lead.global_position)
 			enter("rage", 1.05)
-			arc(3.9, 1.05)
+			arc(SWEEP_REACH, 1.05)
 		"rage":
 			if colony:
-				Impact.sweep(colony, global_position, 3.9, 5.1, 5.0 + lost, 1.0, heading, 1.05, true)
+				Impact.sweep(colony, global_position, SWEEP_REACH, 5.4, 5.0 + lost, 1.0, heading, 1.05, true)
 			enter("walk", 2.3)
 
 

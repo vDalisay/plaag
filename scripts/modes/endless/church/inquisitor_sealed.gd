@@ -410,7 +410,7 @@ func _step_fight(delta: float) -> void:
 		1:
 			_cross_t -= delta
 			if _cross_t <= 0.0:
-				_cross_volley(2)
+				_cross_volley(3 if progress == 2 and chains.is_empty() else 2)
 				_cross_t = CROSS_EVERY / haste() * (1.3 if not chains.is_empty() else 1.0)
 		2:
 			_trench_t -= delta
@@ -452,11 +452,14 @@ func _cross_volley(n: int) -> void:
 	var turn := dice.randf_range(0.0, PI * 0.5)
 	for k in n:
 		var at := ahead
-		if k > 0:
+		if n == 3:
+			# March three crosses across the Colony, one lit at a time.
+			at = mid.lerp(ahead, 0.5) + _dir(turn + PI * 0.25) * ((k - 1) * 5.0)
+		elif k > 0:
 			var across := _dir(turn + PI * 0.25)
 			at = mid.lerp(ahead, 0.3) + across * (5.0 if dice.randf() < 0.5 else -5.0)
 		at = _inside(at, 3.0)
-		_cast_cross(at, turn + PI * 0.25 * float(k), w + 0.3 * float(k))
+		_cast_cross(at, turn + PI * 0.25 * float(k), w + (CROSS_BURN + 0.12 if n == 3 else 0.3) * float(k))
 
 
 func _inside(at: Vector3, margin: float) -> Vector3:

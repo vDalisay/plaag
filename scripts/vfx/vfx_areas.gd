@@ -287,6 +287,8 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 
 ## Half the width of a charge or lunge lane (they warn as a bounding circle).
 func _lane_half(zone: DangerZone) -> float:
+	if zone.lane_half_width > 0.0:
+		return zone.lane_half_width
 	if not (str(zone.name).contains("Lane") or str(zone.name).contains("Lunge")):
 		return 0.0
 	var half := 0.0

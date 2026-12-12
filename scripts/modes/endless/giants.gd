@@ -1,8 +1,8 @@
 extends Node
 ## Births past the Colony's limit are not lost. They feed giants, one after the
 ## other and each greater than the last, that hunt the street round the Lead Rat.
-## Fed enough, they knot their tails into a Rat King: one slow, heavy wheel that
-## revolves round the Lead Rat and is hauled faster while it Surges.
+## Fed enough, they knot their tails into a Rat King: a fast, heavy sweep that
+## clears the rim, then parts for several seconds of open street.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 ## Births fed before giant k appears, and before they knot together.
@@ -18,13 +18,12 @@ const TOSSED := 6
 const PLACE := [0.00, 0.06, -0.07, 0.04, -0.03, 0.08, -0.05, 0.02]
 const BUILD := [1.00, 0.86, 0.96, 1.10, 0.92, 1.02, 0.88, 1.14]
 const TURNS := [0, 5, 2, 7, 4, 1, 6, 3]      # whose bite it is
-## The wheel: the clear ground in the middle, how fast it goes round, and under
-## Surge (radians a second), and how long it takes to get there.
+## A full turn in less than a second. Only the four tooth beats deal
+## damage. Their power carries the old contact ticks, including haste.
 const HUB := 2.3
-const ROLL := 0.50
-const ROLL_SURGE := 1.15
-const ROLL_EASE := 1.4
-const VIEW := 4.1               # the picture is never lower than this many of its spokes
+const SPIN := 0.72
+const PERIOD := 3.6
+const TEETH := 4
 
 var arms: Node
 var lead: Node3D
@@ -41,9 +40,8 @@ var _cuts := {}
 var _lock := Mutex.new()
 var _work := -1
 var _pull := Vector3.ZERO
-var _roll := 0.0
-var _turn_shown := 0.0
-var _drawing := -1
+var spin_age := 0.0
+var _tooth := -1
 var _bite_seen := -1
 
 
@@ -85,7 +83,7 @@ func hub() -> float:
 ## What the cutaway must keep in sight besides the Lead Rat.
 func in_view() -> Array[Vector3]:
 	var points: Array[Vector3] = []
-	if king:
+	if king and spin_age < SPIN:
 		for k in 4:
 			points.append(king_at + Vector3(cos(TAU * k / 4), 0.0, sin(TAU * k / 4)) * wheel() + Vector3.UP * 0.4)
 	return points
@@ -99,7 +97,7 @@ func tick(delta: float, strike: bool) -> void:
 			_cut_ahead()
 		_draw_tossed(delta)
 	if king:
-		_king(delta, strike)
+		_king(delta)
 		return
 	_hunt_left -= delta
 	var look := _hunt_left <= 0.0
@@ -313,11 +311,17 @@ func _roof(at: Vector3) -> float:
 
 
 # ------------------------------------------------------------------ the Rat King
-## Eight great rats bound by the tail round the Lead Rat. They haul the knot about
-## it, each in its own time, and bite in turn at whatever comes near the rim.
-func _king(delta: float, strike: bool) -> void:
+## Only the striking knot asks for cutaways. No periodic camera zoom.
+func _king(delta: float) -> void:
+	spin_age += delta * (1.2 if lead.surging else 1.0)
+	if spin_age >= PERIOD:
+		spin_age = fmod(spin_age, PERIOD)
+		_tooth = -1
+	if spin_age >= SPIN:
+		king_at = lead.position
+		_pull = Vector3.ZERO
+		return
 	var size := king_size()
-	arms.scene.get_node("Camera3D").least_view = minf(45.0, wheel() * VIEW)
 	var before := king_at
 	# It lies heavy and is dragged after the Lead Rat, but never over it.
 	var rest := lead.position
@@ -338,16 +342,19 @@ func _king(delta: float, strike: bool) -> void:
 	var moved := (king_at - before) / maxf(delta, 0.001)
 	moved.y = 0.0
 	_pull = _pull.lerp(moved, 1.0 - exp(-6.0 * delta))
-	# Round in heaves, all eight together.
-	_roll = move_toward(_roll, ROLL_SURGE if lead.surging else ROLL, delta * (ROLL_SURGE - ROLL) / ROLL_EASE)
-	king_turn += delta * _roll * (1.0 + 0.42 * sin(arms.clock * 5.2))
+	var phase := spin_age / SPIN
+	king_turn = TAU * (phase - sin(TAU * phase) * 0.07)
 	if arms.figures:
-		_draw_king(size)
-	if strike and not tide_active:
+		var open := smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.87, 1.0, phase))
+		_draw_king(size * lerpf(0.25, 1.0, open))
+	var tooth := floori(phase * TEETH - 0.38)
+	if tooth > _tooth and not tide_active:
+		_tooth = tooth
 		var struck := 0
 		var rat := size * 0.74
+		var power: float = (400.0 + mass) * PERIOD * 1.12 / (TEETH * maxf(0.09, 0.24 * arms.haste()))
 		for k in HEADS:
-			struck += arms._sweep(_rim(k), rat * 0.62 + 0.6, 400.0 + mass, "giant", 0, 10.0 + size)
+			struck += arms._sweep(_rim(k), rat * 0.62 + 0.6, power, "giant", 0, 14.0 + size)
 		if arms.figures and arms.thud_left <= 0.0:
 			arms.thud_left = 0.28
 			arms.InkEffects.mark(get_tree(), &"crack", _rim(floori(arms.clock * 3.6) % HEADS), king_turn, size * 0.22, 1.6)
@@ -364,10 +371,7 @@ func _rim(k: int) -> Vector3:
 func _draw_king(size: float) -> void:
 	var figures: Node = arms.figures
 	var drawing := floori(arms.clock * 12.0)
-	if drawing != _drawing:
-		_drawing = drawing
-		_turn_shown = king_turn
-	var turn := _turn_shown
+	var turn := king_turn
 	var speed := _pull.length()
 	var way := _pull.normalized() if speed > 0.4 else Vector3.ZERO
 	# Whose turn it is to bite, and how far into it: crouch, gape, gape, snap, snap, hold.
@@ -388,7 +392,7 @@ func _draw_king(size: float) -> void:
 		# The way the wheel goes round, and a little outward: hauling.
 		var round := Vector3(-out.z, 0, out.x)
 		var rat: float = size * 0.74 * BUILD[k]
-		var pose := posmod(drawing / (2 if _roll > ROLL * 1.3 or speed > 2.0 else 3) + k, 2)
+		var pose := posmod(drawing / 2 + k, 2)
 		var hop: float = 0.0
 		var beat := posmod(drawing + k * 5, 7 + k % 4)
 		if beat < 3:

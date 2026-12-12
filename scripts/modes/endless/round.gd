@@ -120,12 +120,9 @@ const START_HEALTH := 4.0
 const START_CHUNK := 5.0
 const RIPE_SECONDS := 130.0
 const RIPE := 10               # Blight levels until it is fully grown
-const PICKS := 3                # at most in one hand
 const CARDS := 5
 const HAND_GAP := 36.0
-const HAND_BEAT := 0.35          # short beat between back-to-back banked hands
 const CHOICE_GAP := 20.0
-var _banked_chain := false
 var current_offer := ""
 ## What the hand belongs to besides its reason: a family, or a worn Perk.
 var offer_about := ""
@@ -190,9 +187,9 @@ func _enter_tree() -> void:
 func rank_of(id: String) -> int:
 	return Nest.rank(id)
 
-## How many Perks one banked hand grants: 1 by default, up to PICKS (3) with Grasp.
+## Banked levels buy separate, paced decisions. Grasp widens Blight hands.
 func picks_per_hand() -> int:
-	return mini(PICKS, 1 + rank_of("grasp"))
+	return 1
 
 func configure_town() -> void:
 	_carry = Run.take_carry()
@@ -849,6 +846,25 @@ func is_open_water(p: Vector3) -> bool:
 	return chunk != null and chunk.has_method("in_open_water") and chunk.in_open_water(p)
 
 
+## Decide once when each street is discovered. Keep slot zero (the street's
+## defining building) and all authored encounters. Trim before building lots,
+## doors, navigation or yard props, so a missing house never leaves a blocker.
+var street_lots := {}
+
+
+func _begin_chunk(at: Vector2i) -> void:
+	super(at)
+	if not streaming or reservations.has(at) or active.house_count() < 2:
+		return
+	if not street_lots.has(at):
+		var count := maxi(_colony.sim.rat_count(), (_carry.get("rats", []) as Array).size())
+		var share := 0.56 * smoothstep(45.0, 620.0, float(count))
+		var fraction := float(hash([world_seed, at, "lots"]) & 65535) / 65536.0
+		var remove := floori(active.house_count() * share + fraction)
+		street_lots[at] = maxi(1, active.house_count() - remove)
+	active.frontage.resize(mini(active.house_count(), int(street_lots[at])))
+
+
 ## The yard of a rite is dressed before its walls are baked.
 func _advance_chunk() -> void:
 	if build_stage == active.house_count() + 2:
@@ -893,6 +909,7 @@ func _process(delta: float) -> void:
 		level_up()
 	meter.banked = banked
 	meter.level = level
+	meter.elapsed = director.elapsed
 	meter.fill = blight / threshold()
 	if picker.visible or awakening.playing() or announce.playing() or rites.paying() or church.holds_page():
 		return
@@ -913,8 +930,7 @@ func _process(delta: float) -> void:
 		current_offer = "Blight %d" % (level - banked)
 		offer_about = ""
 		hands += 1
-		_banked_chain = banked > 0
-		next_hand = director.elapsed + (HAND_BEAT if _banked_chain else HAND_GAP)
+		next_hand = director.elapsed + HAND_GAP
 		_offer()
 
 ## Credit collected Blight (scaled by the Nest's Growth and Curse, and Ink, doubled
@@ -1187,9 +1203,12 @@ func deal() -> Array:
 			together[id] = int(together.get(id, 0)) + 1
 	var seen := {}
 	var has_curse := false
+	var width := mini(CARDS, 3 + int(Nest.boost("wide_hand")) + (int(effects.amount("choice")) if not rare else 0))
+	if not rare:
+		width += rank_of("grasp")
 	for option in options:
 		var perk: PerkDef = option[1]
-		if hand.size() >= mini(CARDS, 3 + int(Nest.boost("wide_hand")) + (int(effects.amount("choice")) if not rare else 0) + hand_picks - 1):
+		if hand.size() >= width:
 			break
 		if hand.has(perk) or (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
 			continue
@@ -1221,7 +1240,7 @@ func deal() -> Array:
 
 
 func _offer() -> void:
-	choice_after = director.elapsed + (HAND_BEAT if _banked_chain and current_offer.begins_with("Blight") else CHOICE_GAP)
+	choice_after = director.elapsed + CHOICE_GAP
 	# Banish burns ordinary Perks only; a rite's own hand and the Movement hand keep theirs.
 	picker.burns = 0 if rites.owns(current_offer) else banishes
 	picker.can_lock = not rites.owns(current_offer) and rank_of("lock") > 0 and current_offer.begins_with("Blight")
@@ -1285,12 +1304,6 @@ func _chosen(id: String, from_hand := false) -> void:
 		if id == locked_perk:
 			locked_perk = ""
 		grant_perk(id)
-	if from_hand and _banked_chain and current_offer.begins_with("Blight"):
-		if banked > 0 and is_finite(next_hand):
-			next_hand = director.elapsed + HAND_BEAT
-			choice_after = director.elapsed + HAND_BEAT
-		else:
-			_banked_chain = false
 
 func grant_trophy(id: String, _from_boss := false) -> void:
 	if not perks.has(id) or not open_perk(perks[id]):
@@ -1559,7 +1572,7 @@ func _restore_run(data: Dictionary) -> void:
 	ink_drain = clampf(float(data.get("ink_drain", ink_drain)), 0.0, 1.0)
 	if _ink_page != null:
 		_ink_page.set_shader_parameter("palette_mix", ink_drain)
-	next_hand = director.elapsed + (HAND_BEAT if banked > 0 else HAND_GAP)
+	next_hand = director.elapsed + HAND_GAP
 	choice_after = director.elapsed + 2.0
 	quiet_until = director.elapsed + 2.0
 	rites._next = director.elapsed + rites.FIRST

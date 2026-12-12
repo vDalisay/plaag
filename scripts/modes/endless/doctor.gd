@@ -7,6 +7,8 @@ var bottle: Node3D
 var vein: MeshInstance3D
 var fumes: Array[Node3D] = []
 var plume_at := 0.0
+var _second_dose := false
+const PURGE_RADIUS := 5.0
 var bled := 0
 var interrupted := 0
 
@@ -45,19 +47,25 @@ func advance(lead: Node3D) -> void:
 			match beat_count % 4:
 				1, 3:
 					var runner := lead as CharacterBody3D
+					_second_dose = beat_count % 4 == 3
 					begin_flask(lead.global_position + runner.velocity * 0.38)
 				0:
 					enter("vapour", 2.0)
-					circle(global_position, 4.5)
+					circle(global_position, PURGE_RADIUS)
 				2:
 					begin_bleeding()
 		"flask":
 			_finish_flask()
-			enter("bow", 1.75, true)
+			if _second_dose:
+				# A second dose cuts off the escape path, with its own full tell.
+				_second_dose = false
+				begin_flask(lead.global_position + (lead as CharacterBody3D).velocity * 0.32)
+			else:
+				enter("bow", 1.75, true)
 		"vapour":
 			if colony:
-				Impact.boom(colony, global_position, 3.8, 5.3, 4.0, 1.0, -1, true)
-			Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, 4.5)
+				Impact.boom(colony, global_position, PURGE_RADIUS, 5.8, 4.0, 1.0, -1, true)
+			Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, PURGE_RADIUS)
 			enter("bow", 1.8, true)
 		"bleed":
 			if patient_ok():
@@ -161,6 +169,7 @@ func during(delta: float, _lead: Node3D) -> void:
 
 func raid_pose(warded: bool) -> void:
 	super(warded)
+	_second_dose = false
 	if bottle:
 		bottle.hide()
 		vein.hide()

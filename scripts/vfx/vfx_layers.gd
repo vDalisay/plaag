@@ -22,6 +22,9 @@ const OVER_CROWD := 4.2
 ## What an area throws up: over the houses too.
 const OVER_ROOFS := 15.0
 const LIFT_MOST := 16.0
+## Live hunters and elites clear even a flying flock or the Maw. Fallen blocks
+## drop their instance lift, while the Lead Rat's own cut and warnings stay above.
+const THREAT := 23.0
 
 # ---- printed marks: render priority (the page is 0)
 ## The sky's shadow over the page and what the Great Crow throws on the street

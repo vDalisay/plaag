@@ -506,9 +506,10 @@ const SURGE_SELF := 2.5
 ## A pad's circle (the user's call of 2026-12-11: the right stick alone, slower and
 ## placed, not a direction): the stick's tilt, eased so the middle of its throw is fine,
 ## covers the same share of the visible ground at every Colony size. The
-## stick tilted, or the circle not yet home, is a Surge without RT.
+## stick tilted is a Surge without RT. Neutral calls the target home immediately.
 const SURGE_PAD_REACH := 0.43
 const SURGE_PAD_GLIDE := 9.0
+const SURGE_PAD_SPEED := 1.30
 ## The circle's offset from the Lead Rat (flat).
 var pad_circle := Vector3.ZERO
 
@@ -537,15 +538,18 @@ func _glide_pad_circle(delta: float) -> void:
 		pad_circle = Vector3.ZERO
 		return
 	var s := pad_stick()
+	if s == Vector2.ZERO:
+		pad_circle = Vector3.ZERO
+		return
 	var reach := pad_reach()
 	var want := Vector3(s.x, 0.0, s.y) * reach
 	var d := pad_circle.distance_to(want)
-	pad_circle = pad_circle.move_toward(want, clampf(d * 4.5, 2.5, maxf(SURGE_PAD_GLIDE, reach * 0.85)) * delta)
+	pad_circle = pad_circle.move_toward(want, clampf(d * 4.5, 2.5, maxf(SURGE_PAD_GLIDE, reach * 0.85)) * SURGE_PAD_SPEED * delta)
 
 
-## The pad Surges by itself: the stick is tilted, or its circle is still out.
+## Neutral ends stick steering even before the next physics step.
 func _pad_surges() -> bool:
-	return UiKit.is_gamepad() and (pad_stick() != Vector2.ZERO or pad_circle.length() > SURGE_SELF)
+	return UiKit.is_gamepad() and pad_stick() != Vector2.ZERO
 
 func _aim_surge() -> void:
 	surge_point = Vector3.INF

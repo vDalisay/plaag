@@ -179,22 +179,14 @@ def locust():
 
 @motif
 def dancers():
-    """Three who cannot stop, hand in hand."""
+    """Three figures held in a chain, skirts and kicking heels staggered in depth."""
+    from things import dancer
     reseed(207)
-    def one(x, y, s, lean, kick):
-        head = ell(x + 6 * lean, y - 34 * s, 7.4 * s, 8.4 * s)
-        body = S((x - 8 * s, y - 24 * s), (x + 3 * s + 4 * lean, y - 27 * s), (x + 11 * s, y - 20 * s), (x + 10 * s, y - 2 * s), (x + 17 * s, y + 14 * s, 'c'), (x + 2 * s, y + 10 * s), (x - 15 * s, y + 15 * s, 'c'), (x - 10 * s, y - 4 * s))
-        legs = U(taper([(x - 5 * s, y + 8 * s), (x - 7 * s - 8 * kick, y + 22 * s), (x - 2 * s - 14 * kick, y + 36 * s)], 8 * s, 4 * s), taper([(x + 6 * s, y + 8 * s), (x + 16 * s + 6 * kick, y + 14 * s), (x + 10 * s + 18 * kick, y + 28 * s)], 8 * s, 4 * s))
-        return head, body, legs
-    parts = [one(18, 52, .92, -.9, .6), one(50, 48, 1.05, .3, -.7), one(83, 53, .9, .9, .5)]
-    arms = U(taper([(12, 32), (2, 22), (-6, 8)], 6, 3), taper([(24, 33), (32, 18), (38, 26)], 6, 4), taper([(42, 26), (36, 16), (32, 18)], 6, 4), taper([(58, 26), (66, 14), (70, 22)], 6, 4), taper([(76, 33), (70, 20), (67, 18)], 6, 4), taper([(90, 33), (100, 22), (106, 8)], 6, 3))
-    k = U(arms, *[g for p in parts for g in p])
-    cuts, sores = [], []
-    for (x, y, s) in [(18, 52, .92), (50, 48, 1.05), (83, 53, .9)]:
-        cuts.append(G((x - 6 * s, y - 20 * s, x - 10 * s, y + 10 * s, 2, 1), (x + 1, y - 18 * s, x, y + 8 * s, 2), (x + 7 * s, y - 16 * s, x + 11 * s, y + 10 * s, 2, -1)))
-    masks = [ell(13 + .5, 21, 4.6, 5.4), ell(52, 12.6, 5.4, 6.2), ell(88.4, 22.6, 4.6, 5.4)]
-    eyes = U(*[U(ell(x - 1.8, y - 1, 1), ell(x + 1.8, y - 1, 1), ell(x, y + 2.4, 1.5, 1.1)) for x, y in [(13.5, 21), (52, 12.6), (88.4, 22.6)]])
-    return [('k', k), ('b', U(*cuts, *masks)), ('k', eyes), ('r', U(ell(50, 44, 2.4), ell(17, 48, 2), ell(84, 50, 2)))]
+    layers = []
+    for dx, dy, sx, sy, angle in [(-32,4,.48,.69,-14),(34,1,-.44,.68,9),(0,-2,.54,.93,6)]:
+        figure = ML(dancer(), sx, sy, angle, dx, dy)
+        layers.extend([('b',rim(figure,1.1)),*figure])
+    return layers
 
 
 @motif

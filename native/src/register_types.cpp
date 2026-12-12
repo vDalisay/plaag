@@ -1,5 +1,6 @@
 // Entry point of the plaag_native GDExtension (see bin/plaag_native.gdextension).
 #include "register_types.h"
+#include "window_cut.h"
 
 #include <gdextension_interface.h>
 
@@ -21,6 +22,7 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	GDREGISTER_CLASS(WindowCut);
 	GDREGISTER_CLASS(ColonySim);
 	GDREGISTER_CLASS(AreaSheet);
 	GDREGISTER_CLASS(EffectSlots);
@@ -33,6 +35,7 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 }
 
 void uninitialize_plaag_native(ModuleInitializationLevel p_level) {
+	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) WindowCut::apply(0);
 }
 
 extern "C" {

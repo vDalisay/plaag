@@ -8,6 +8,7 @@ import os, re, sys, math, random
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 import menus
+from collections import namedtuple
 from menus import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +21,7 @@ _cache = {}
 def consts():
     """title_page.gd's constants, evaluated (Vector2 as tuples)."""
     src = open(PAGE_GD, encoding='utf-8').read().split('\n')
-    env = {'Vector2': lambda a, b: (float(a), float(b)), 'true': True, 'false': False}
+    env = {'Vector2': namedtuple('Vector2', 'x y'), 'true': True, 'false': False}
     out = {}
     i = 0
     while i < len(src):
@@ -103,7 +104,7 @@ def title(out, Wpx=1920, Hpx=1080, turn=0, hiss=False, rats=900):
     C = consts()
     pg = Page(Wpx, Hpx)
     half = pg.half
-    cx = 170 + (half - 640) * 0.55
+    cx = 184 + (half - 640) * (.55 if half >= 640 else -.5)
     peak = (cx + C['PEAK_DX'], C['PEAK_Y'])
     px_ = peak[0]
     ridge = [(-half - 60 + (px_ + half + 60) * u, y) for u, y in C['LEFT']] + [(px_ + (half + 60 - px_) * u, y) for u, y in C['RIGHT']]
@@ -116,10 +117,11 @@ def title(out, Wpx=1920, Hpx=1080, turn=0, hiss=False, rats=900):
                 return a[1] + (b[1] - a[1]) * (0.5 - 0.5 * math.cos(math.pi * t))
         return ridge[-1][1] if x > 0 else ridge[0][1]
     pg.put('moon', (cx - 200 * C['MOON_SCALE'], C['MOON_Y'] - 200 * C['MOON_SCALE']), sx=C['MOON_SCALE'], sy=C['MOON_SCALE'])
-    pg.put('city', (cx - C['CITY_CX'], C['CITY_Y']))
+    sx = C['CITY_S']
+    pg.put('city', (cx + C['STEEPLE'].x - (C['CITY_CX']-302)*sx, C['STEEPLE'].y), sx=sx, sy=sx, dim=1)
     # bells, at rest (no swing, no rope)
     for bx, by, ph, face in C['BELLS']:
-        pivot = (cx + bx - C['CITY_CX'], by)
+        pivot = (cx + bx, by)
         pg.put('bell', pivot, 0.0, C['BELL_S'] * face, C['BELL_S'])
     foot = (cx + C['TREE_DX'], ridge_y(cx + C['TREE_DX']) + 14)
     pg.put('tree', foot)
@@ -137,7 +139,7 @@ def title(out, Wpx=1920, Hpx=1080, turn=0, hiss=False, rats=900):
         a2 = math.tau * (2 + int(c[5] * 40)) / c[4]
         ah = (cx + c[0] + math.cos(a2) * c[2], c[1] + math.sin(a2) * c[3])
         heading = math.atan2(ah[1] - at[1], ah[0] - at[0])
-        pg.put('crow_fly0', at, heading + math.pi, c[6], c[6])
+        pg.put('raven0', at, 0, -c[6] if ah[0] > at[0] else c[6], c[6])
     # the hill
     pts = [(x, ridge_y(x) + 6) for x in np.arange(-half - 60, half + 64, 24)] + [(half + 64, 900), (-half - 60, 900)]
     pg.poly(pts, COL['k'])
@@ -165,18 +167,25 @@ def title(out, Wpx=1920, Hpx=1080, turn=0, hiss=False, rats=900):
         rot = slope * .8 + math.radians(rng.uniform(-14, 14) - (12 if right else -12))
         pg.put('climb%d' % rng.randrange(4), (x, y), rot, s if right else -s, s, off=(50, 50), dim=d)
     # the Lead Rat
-    lead = 'lead_%d%s' % (turn, 'h' if hiss else '')
+    sys.path.insert(0,os.path.join(HERE,'../../../../../menus/telling/src'))
+    import telling
+    for part, (box, f, dest) in telling.ART.items():
+        if dest == 'lean':
+            ART[part] = (box,f,False)
+    lead = 'lean_%d%s' % (turn, 'h' if hiss else '')
     feet = (peak[0], peak[1] + 4)
     LF = C['LEAD_FEET']
     # draw_texture_rect(Rect2(bb.position - LEAD_FEET, bb.size)): the piece's LEAD_FEET at feet
+    pg.put('lean_tail0', feet, 0.0, -C['LEAD_S'], C['LEAD_S'], off=(LF[0], LF[1]))
     pg.put(lead, feet, 0.0, -C['LEAD_S'], C['LEAD_S'], off=(LF[0], LF[1]))
     try:
         font = ImageFont.truetype('georgia.ttf', int(30 * pg.zoom))
         big = ImageFont.truetype('georgia.ttf', int(58 * pg.zoom))
         dr = ImageDraw.Draw(pg.im)
         x0 = -half + 84
-        dr.text(pg.P(x0, 236), 'Plaag', fill=COL['b'], font=big, anchor='ls')
-        for i, t in enumerate(['Play', 'The Nest', 'Settings', 'Quit']):
+        dr.text(pg.P(x0, 227), 'Black Death', fill=COL['b'], font=big, anchor='ls')
+        dr.text(pg.P(x0, 260), 'Rise of the Rat King', fill=COL['b'], font=font, anchor='ls')
+        for i, t in enumerate(['Play', 'Settings', 'Quit']):
             dr.text(pg.P(x0, 336 + i * 50), t, fill=COL['b'] if i == turn else COL['g'], font=font, anchor='ls')
     except Exception:
         pass

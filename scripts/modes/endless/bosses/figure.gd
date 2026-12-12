@@ -1,7 +1,7 @@
 extends Node3D
 ## An Exterminator as drawn: one block per drawing (*_meshes.gd, cut by the
 ## foundry), changed twelve times a second. Leaned back so that the page sees him,
-## brought over a roof only when one stands before him. His hunter calls setup()
+## kept above the swarm while he lives. His hunter calls setup()
 ## once and pose() every frame; an action nobody drew is his walk.
 
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
@@ -36,8 +36,7 @@ const TWINKLE := [0.45, 1.15, 0.8, 0.35]
 ## Drawings between two glints while the blow goes on.
 const TWINKLE_AGAIN := 18
 const EnemyInkStyle := preload("res://scripts/style/enemy_ink.gd")
-const OVER_HOUSE := 11.0
-const OVER_RATS := 5.2
+const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
 
 var kind: String
 ## Whose drawings he wears: his own kind's, or his Journeyman's ("catcher_journeyman").
@@ -51,13 +50,10 @@ var _action := ""
 var _since := 0.0
 var _yaw := NAN
 var _side := 1.0
-var _under := false
-var _looked := false
 var _flash := false
 ## Whose hits flash him white (his hunter's meter, set by hunt.gd).
 var infection: InfectionComponent
 var _white := false
-var lift_always := false
 ## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd).
 var scale_by := 1.0
 
@@ -75,6 +71,8 @@ func setup(id: String, journeyman := false) -> void:
 	add_child(glint)
 	Foundry.now(drawn, "walk1")
 	Foundry.each(drawn, "lift", OVER_RATS)
+	Foundry.each(drawn, "window_radius", 0.0)
+	Foundry.each(drawn, "print_from", 0.0)
 	Foundry.warm()
 
 
@@ -142,8 +140,6 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	if hurt != _flash:
 		_flash = hurt
 		Foundry.rim(drawn, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
-	if not _looked or tick % 4 == 0:
-		_look_out()
 
 
 ## In the drawings his kind names (GLINT), a star struck off the eye where the
@@ -190,20 +186,3 @@ static func _star() -> ArrayMesh:
 	m.render_priority = 20
 	mesh.surface_set_material(0, m)
 	return mesh
-
-
-## Is there a house between him and the page?
-func _look_out() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var under := lift_always
-	if not under:
-		for side: float in [-1.0, 1.0]:
-			var from := global_position + cam.global_basis.x * side * 1.2 + Vector3.UP * 0.6
-			var query := PhysicsRayQueryParameters3D.create(from, from + cam.global_basis.z * 13.0, 1)
-			under = under or not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-	if not _looked or under != _under:
-		_looked = true
-		_under = under
-		Foundry.each(drawn, "lift", OVER_HOUSE if under else OVER_RATS)

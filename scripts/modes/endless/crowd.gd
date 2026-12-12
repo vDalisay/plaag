@@ -1675,7 +1675,7 @@ func _next_meal() -> Corpse:
 ## Leaves a dropped corpse (e.g. from a fleeing Pits Corpse-bearer) in the
 ## existing _meals / "corpses" pool and Bodies batch so the Colony Feeds on it
 ## identically to a fallen townsperson.
-func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_value := 0.0) -> Corpse:
+func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_value := 0.0, anchor := Vector3.ZERO) -> Corpse:
 	var meal := _next_meal()
 	var flat_at := Vector3(at.x, 0.0, at.z)
 	meal.generation += 1
@@ -1688,7 +1688,7 @@ func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_val
 		meal.add_to_group("corpses")
 	if bodies != null:
 		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), flat_at)
-		bodies.lay(role, xf, seed_value, meal)
+		bodies.lay(role, xf.translated_local(-anchor), seed_value, meal)
 		InkEffects.play(get_tree(), &"topple", flat_at, Vector3.ZERO, 0.7)
 	return meal
 

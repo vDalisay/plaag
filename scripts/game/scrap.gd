@@ -8,6 +8,9 @@
 class_name Scrap
 extends Node3D
 
+const RIM := preload("res://shaders/ink/pickup_rim.gdshader")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
+static var _edge: ShaderMaterial
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
@@ -50,7 +53,7 @@ func _process(delta: float) -> void:
 	if _taken:
 		return
 	_t += delta
-	_body.position.y = 0.04 + 0.03 * sin(_t * 2.6)
+	_body.position.y = 0.16 + 0.025 * sin(_t * 2.6)
 	if kind == &"trinket":
 		_body.rotation.y += delta * 1.6
 	if _lead == null or not is_instance_valid(_lead):
@@ -86,6 +89,16 @@ func _take() -> void:
 
 
 # ---------------------------------------------------------------------- look
+static func yellow_edge(lift := 0.0, mote := false) -> ShaderMaterial:
+	var edge := ShaderMaterial.new()
+	edge.shader = RIM
+	edge.render_priority = Layers.SIGN
+	edge.set_shader_parameter("lift", lift)
+	edge.set_shader_parameter("mote", mote)
+	edge.set_shader_parameter("pixels", 1.75 if mote else 2.65)
+	return edge
+
+
 func _build() -> void:
 	match kind:
 		&"bone":
@@ -115,6 +128,10 @@ func _part(mesh: Mesh, color: Color, pos: Vector3, rot := Vector3.ZERO, scl := V
 		m.emission_enabled = true
 		m.emission = color
 		m.emission_energy_multiplier = 0.35
+	if _edge == null:
+		_edge = yellow_edge()
+		_edge.set_shader_parameter("pixels", 3.65)
+	mi.material_overlay = _edge
 	mi.material_override = m
 	mi.position = pos
 	mi.rotation = rot

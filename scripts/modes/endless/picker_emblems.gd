@@ -20,6 +20,15 @@ const RED := Woodcut.RED
 ## Rubric red lifted so thin lettering reads on ink.
 const RED_LIT := "#c4432f"
 
+## The rarity block is confined to the keyline and name tab. It carries ink
+## lettering even on a Cursed leaf, whose torn field keeps its own red block.
+const TIER_PAPER := {
+	PerkDef.Tier.COMMON: "#97b184",
+	PerkDef.Tier.UNCOMMON: "#bcbab2",
+	PerkDef.Tier.RARE: "#b29ece",
+	PerkDef.Tier.LEGENDARY: "#deb058",
+}
+
 ## id -> [motif, x, y, scale, rotation, flipped]... in the window's 100 units.
 const EMBLEMS := {
 	"move_scurry": [["move_scurry", 50, 50, 1.0]],
@@ -39,22 +48,22 @@ const EMBLEMS := {
 	"bell": [["bell", 50, 49, 0.84]],
 	"champions_sword": [["greatsword", 50, 50, 1.0]],
 	"bile": [["cloud", 50, 28, 0.8], ["drop", 50, 73, 0.44], ["drop", 27, 68, 0.22], ["drop", 73, 71, 0.27]],
-	"birth": [["pup", 50, 30, 0.7], ["pup", 30, 70, 0.54], ["pup", 70, 72, 0.54, 0, true]],
+	"birth": [["pup", 50, 29, 0.67, -10], ["pup", 33, 62, 0.56, 13, true], ["pup", 65, 73, 0.53, -8]],
 	"breaker": [["cross", 50, 50, 0.9], ["claw_marks", 50, 42, 0.62, 14]],
 	"breath": [["lungs", 50, 50, 0.94]],
 	"brood": [["burrow", 50, 43, 0.84], ["pup", 28, 80, 0.36], ["pup", 53, 72, 0.4], ["pup", 77, 82, 0.36, 0, true]],
 	"bubo": [["bubo", 50, 47, 0.98]],
-	"carrion": [["corpse", 50, 70, 0.98], ["pup", 44, 42, 0.56], ["pup", 76, 45, 0.3, 0, true]],
+	"carrion": [["corpse", 50, 68, 0.91, -7], ["pup", 51, 34, 0.76, 11, true]],
 	"chain": [["fork", 50, 50, 0.98]],
 	"choice": [["hand4", 50, 50, 0.86]],
 	"cloud": [["house", 50, 62, 0.74], ["cloud", 50, 24, 0.8]],
-	"contagion": [["person", 27, 56, 0.72], ["person", 74, 56, 0.72, 0, true], ["bubo", 50, 66, 0.34]],
+	"contagion": [["person", 65, 41, 0.67, 5], ["person", 37, 56, 0.71, -8], ["bubo", 51, 58, 0.26]],
 	"corpse": [["corpse", 48, 76, 0.86], ["rat_rear", 50, 41, 0.72]],
 	"crown": [["rat_face", 50, 61, 0.78], ["crown", 50, 20, 0.5]],
 	"death": [["scythe", 62, 48, 0.96], ["hood", 40, 60, 0.62]],
 	"fang": [["cross", 27, 57, 0.76], ["fang", 62, 50, 0.92]],
-	"feeding": [["corpse", 50, 56, 0.96], ["rat_top", 24, 30, 0.46, 165], ["rat_top", 52, 25, 0.46, 182], ["rat_top", 78, 33, 0.46, 200], ["rat_top", 40, 82, 0.44, 8], ["rat_top", 66, 82, 0.42, -14]],
-	"flung": [["corpse", 46, 60, 0.86, -38], ["speed", 24, 34, 0.5, -40], ["burst", 78, 80, 0.4]],
+	"feeding": [["rat_top", 32, 29, 0.52, 141], ["rat_top", 73, 25, 0.51, 210], ["corpse", 49, 50, 0.96, -4], ["rat_top", 43, 82, 0.48, 12], ["rat_top", 73, 78, 0.42, -31]],
+	"flung": [["speed", 25, 29, 0.51, -36], ["corpse", 49, 46, 1, -39], ["burst", 77, 77, 0.42]],
 	"fleas": [["flea", 48, 50, 0.96]],
 	"foul": [["wisp", 50, 34, 0.86], ["flea", 52, 72, 0.5]],
 	"frenzy": [["maw", 50, 50, 0.96]],
@@ -75,14 +84,14 @@ const EMBLEMS := {
 	"king": [["rat_top", 50, 24, 0.5, 0], ["rat_top", 75, 38, 0.5, 60], ["rat_top", 74, 66, 0.5, 120], ["rat_top", 50, 78, 0.5, 180], ["rat_top", 26, 66, 0.5, 240], ["rat_top", 25, 38, 0.5, 300], ["crown", 50, 51, 0.3]],
 	"knot": [["rat_top", 50, 22, 0.56, 0], ["rat_top", 74, 64, 0.56, 120], ["rat_top", 26, 64, 0.56, 240], ["crown", 50, 48, 0.26]],
 	"lash": [["flail", 46, 52, 0.98]],
-	"litters": [["rat_run", 50, 34, 0.86], ["pup", 27, 76, 0.4], ["pup", 52, 80, 0.4], ["pup", 76, 76, 0.4, 0, true]],
+	"litters": [["rat_run", 50, 36, 0.86, 5], ["pup", 29, 66, 0.4, -5], ["pup", 51, 79, 0.37], ["pup", 72, 66, 0.4, 9]],
 	"long_teeth": [["rat_face", 50, 46, 0.92]],
 	"magnet": [["lure", 48, 50, 0.96]],
 	"march": [["young", 50, 52, 0.92]],
-	"maturing": [["pup", 48, 40, 0.8], ["scrap", 54, 80, 0.42]],
-	"pup_table": [["milk_teeth", 50, 49, 0.88]],
+	"maturing": [["pup", 44, 44, 0.88, 16], ["scrap", 68, 71, 0.48, -12]],
+	"pup_table": [["milk_teeth", 50, 49, 0.86, -7]],
 	"miasma": [["cloud", 50, 58, 0.98], ["skull", 50, 40, 0.46]],
-	"milk": [["pup", 50, 34, 0.74], ["incisors", 50, 76, 0.42]],
+	"milk": [["pup", 50, 32, 0.73, -7], ["incisors", 50, 74, 0.43]],
 	"mortar": [["grave_young", 50, 52, 0.9]],
 	"pox": [["sores", 50, 50, 0.9]],
 	"lancet": [["lancet", 50, 50, 0.9]],
@@ -98,8 +107,8 @@ const EMBLEMS := {
 	"locusts": [["locust", 52, 56, 0.72, 12], ["locust", 20, 22, 0.34, -30], ["locust", 84, 24, 0.36, 40], ["locust", 18, 82, 0.3, -60], ["locust", 88, 84, 0.28, 100]],
 	"vitus": [["dancers", 50, 54, 0.94]],
 	"hunt": [["huntsman", 56, 42, 0.66], ["hound", 46, 80, 0.62]],
-	"piper": [["fiddle", 30, 44, 0.8], ["person", 62, 62, 0.46], ["person", 78, 70, 0.4], ["person", 92, 64, 0.36]],
-	"red": [["drop", 50, 31, 0.58], ["pup", 28, 73, 0.48], ["pup", 71, 75, 0.48, 0, true]],
+	"piper": [["fiddle", 34, 41, 0.78], ["person", 77, 42, 0.38, -7, true], ["person", 66, 68, 0.5, 5, true], ["person", 36, 72, 0.51, -7, true]],
+	"red": [["drop", 50, 31, 0.58], ["pup", 31, 69, 0.5, -15], ["pup", 69, 71, 0.5, 18, true]],
 	"regen": [["wisp", 50, 32, 0.88], ["heart", 52, 72, 0.48]],
 	"relic": [["pilgrim", 50, 50, 0.88]],
 	"press": [["speed", 22, 30, 0.5], ["rat_run", 46, 22, 0.5], ["rat_run", 58, 50, 0.62], ["rat_run", 46, 80, 0.5]],
@@ -136,8 +145,8 @@ const EMBLEMS := {
 	# The Breeds (breeds.gd): each its own rat, doing its one thing.
 	"bloaters": [["bubo", 56, 56, 0.9], ["rat_head", 20, 38, 0.48], ["burst", 84, 20, 0.32]],
 	"plague_bearers": [["cloud", 30, 34, 0.62], ["rat_run", 60, 62, 0.8]],
-	"sewer_brutes": [["rat_rear", 56, 46, 1.02], ["person", 18, 80, 0.36, -80]],
-	"runners": [["speed", 16, 30, 0.42], ["rat_run", 56, 36, 0.86, 10], ["person", 72, 82, 0.34, 84]],
+	"sewer_brutes": [["rat_rear", 60, 43, 0.77], ["person", 30, 71, 0.43, -53]],
+	"runners": [["speed", 16, 29, 0.42], ["rat_run", 48, 34, 0.76, 15], ["person", 66, 66, 0.46, 43]],
 }
 const BY_ARCHETYPE := {
 	"Glutton": [["sovereign", 50, 50, 1.0]],
@@ -444,6 +453,7 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	var perk: PerkDef = info.perk
 	var cursed := perk.cursed
 	var field := RED if cursed else INK
+	var paper: String = BONE if proof else TIER_PAPER[perk.tier]
 	var ground := INK if cursed else BONE
 	var ink := BONE if cursed else INK
 	var red := RED
@@ -456,7 +466,7 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	var block: String = PickerCuts.TORN if cursed else PickerCuts.BLOCKS[posmod(hash(perk.id), PickerCuts.BLOCKS.size())]
 	var frame: Array = PickerCuts.FRAMES.get(perk.archetype, PickerCuts.FRAMES["General"])
 	var s := PackedStringArray()
-	s.append('<path d="%s" fill="%s" stroke="%s" stroke-width="5.6" stroke-linejoin="round"/>' % [block, BONE, BONE])
+	s.append('<path d="%s" fill="%s" stroke="%s" stroke-width="5.6" stroke-linejoin="round"/>' % [block, paper, paper])
 	s.append('<path d="%s" fill="%s"/>' % [block, field])
 	s.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % [frame[1], BONE])
 	s.append('<clipPath id="w"><path d="%s"/></clipPath>' % frame[0])
@@ -471,7 +481,7 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	s.append("</g>")
 	if perk.rare and not cursed:
 		s.append('<path transform="translate(132 215) scale(0.957 0.965) translate(-132 -215)" d="%s" fill="none" stroke="%s" stroke-width="2.6"/>' % [block, red if not proof else field])
-	s.append(_tab(perk, proof))
+	s.append(_tab(perk, paper))
 	var words := _lettering(perk, info)
 	s.append(words[0])
 	var caption: String = info.get("caption", "")
@@ -496,7 +506,7 @@ static func rarity(perk: PerkDef) -> String:
 	return perk.rarity_name() + ("  ·  Cursed" if perk.cursed else "")
 
 
-static func _tab(perk: PerkDef, proof: bool) -> String:
+static func _tab(perk: PerkDef, paper: String) -> String:
 	var font := title_font()
 	var name := rarity(perk)
 	var size := 17.0
@@ -504,8 +514,7 @@ static func _tab(perk: PerkDef, proof: bool) -> String:
 	var half := width * 0.5 + 13.0
 	var band := "M%.1f 6 L129 3 %.1f 6 l-4 10 5 14 L135 31 %.1f 30 l5 -11 Z" % [132.0 - half, 132.0 + half, 132.0 - half]
 	var cut := text_path(font, name, Vector2(132.0 - width * 0.5, 23), size, 0.4)
-	var ink := RED if not proof and (perk.cursed or perk.tier == PerkDef.Tier.LEGENDARY) else INK
-	return '<path d="%s" fill="%s" stroke="%s" stroke-width="2.1"/><path d="%s" fill="%s"/>' % [band, ink, BONE, cut, BONE]
+	return '<path d="%s" fill="%s" stroke="%s" stroke-width="2.1"/><path d="%s" fill="%s"/>' % [band, paper, INK, cut, INK]
 
 
 static func leaf(info: Dictionary, px: float, proof := false) -> ImageTexture:

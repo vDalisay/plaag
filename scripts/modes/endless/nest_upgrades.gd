@@ -38,7 +38,7 @@ const UPGRADES := {
 	"skip": ["heap", "Skip", "Another hand can be passed by.", ["+1 skip", "+2 skips", "+3 skips"]],
 	"luck": ["heap", "Luck", "Rare Perks turn up more often.", ["+10% luck", "+20% luck", "+30% luck"]],
 	"wide_hand": ["heap", "Wide Hand", "Each hand offers another Perk.", ["+1 Perk per hand", "+2 Perks per hand"]],
-	"grasp": ["heap", "Grasp", "One hand takes more Perks.", ["2 Perks from one hand", "3 Perks from one hand"]],
+	"grasp": ["heap", "Grasp", "Choose one from a wider Blight hand.", ["+1 Blight option", "+2 Blight options"]],
 	"lock": ["heap", "Lock", "Hold one offered Perk for the next hand.", ["Lock 1 Perk"]],
 	"lean": ["heap", "Starting Lean", "Favour a chosen Archetype from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
 	"curse": ["ossuary", "Curse", "A thicker Crowd and a harder town, for more Bones and Blight.", ["+10% everything", "+20% everything", "+30% everything", "+40% everything", "+50% everything"]],

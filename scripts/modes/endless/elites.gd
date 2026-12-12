@@ -21,6 +21,7 @@ var marks: Array[DangerZone] = []
 var phase := "approach"
 var left := 0.6
 var pulse := 0.0
+var _second_turn := false
 var goal := Vector3.ZERO
 var origin := Vector3.ZERO
 var helpers: RefCounted
@@ -41,7 +42,7 @@ func walk(slow: float) -> void:
 		return
 	var to: Vector3 = rites.lead.position - person.position
 	var range_: float = KINDS[kind][4]
-	person.velocity = rites.crowd.minds._approach(person, rites.lead.position, to.length(), 3.6 * slow) if to.length() > range_ * 0.72 else Vector3.ZERO
+	person.velocity = rites.crowd.minds._approach(person, rites.lead.position, to.length(), 4.0 * slow) if to.length() > range_ * 0.72 else Vector3.ZERO
 	if left <= 0.0 and to.length() <= range_ and rites.colony.clear_line(person.position, rites.lead.position):
 		_warn(to)
 
@@ -71,25 +72,25 @@ func _warn(to: Vector3) -> void:
 					corpse = meal
 					goal = meal.position
 					nearest = distance
-			_circle(goal, 1.8)
+			_circle(goal, 2.25)
 		"Butcher", "Torchbearer":
 			goal = origin + dir * clampf(to.length(), 2.0, 7.0)
 			for i in 4:
-				_circle(origin.lerp(goal, (i + 1.0) / 4.0), 1.15)
+				_circle(origin.lerp(goal, (i + 1.0) / 4.0), 1.42 if kind == "Butcher" else 1.30)
 		"Knight":
 			var mark := DangerZone.new()
 			mark.set_meta(&"priority_telegraph", true)
 			rites.add_child(mark)
-			mark.set_arc(origin, dir, 4.3, 0.92, 0.65, left)
+			mark.set_arc(origin, dir, 4.8, 1.03, 0.65, left)
 			mark.activate()
 			marks.append(mark)
 		"Miller":
 			_circle(origin, 4.1)
 		"Leper":
-			_circle(goal, 2.6)
+			_circle(goal, 3.05)
 		_:
 			goal = rites.crowd.free_spot(origin + dir * 2.4)
-			_circle(goal, 2.1)
+			_circle(goal, 2.35)
 	person.warned = left
 	phase = "warning"
 
@@ -107,6 +108,12 @@ func tick(delta: float) -> void:
 	elif phase == "wall":
 		var zone := marks[0]
 		var at: Vector3 = rites.lead.position
+		# The shield wall holds the same arc it promised, even if the
+		# Colony floods back while the Knight is still braced.
+		pulse -= delta
+		if pulse <= 0.0:
+			pulse += 0.55
+			rites.colony.kill_followers_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet)
 		if zone.danger_contains(at):
 			var outer := origin + (at - origin).normalized() * zone.danger_radius
 			var pushed := at.move_toward(outer, 9.0 * delta)
@@ -126,7 +133,21 @@ func tick(delta: float) -> void:
 
 func _strike() -> void:
 	casts += 1
+	# The summoning mark is also the impact of the reinforcements arriving.
+	if kind in ["Sexton", "Midwife", "Houndmaster"]:
+		_hurt()
 	match kind:
+		"Miller":
+			_hurt()
+			if not _second_turn:
+				# The millstone turns twice, the second blow reaches further.
+				clear()
+				_second_turn = true
+				left = 1.10
+				person.warned = left
+				_circle(origin, 5.2)
+				return
+			_second_turn = false
 		"Butcher":
 			_hurt()
 			phase = "charge"
@@ -158,6 +179,7 @@ func _strike() -> void:
 			_hurt()
 			if kind == "Knight":
 				phase = "wall"
+				pulse = 0.55
 				left = 1.6
 				marks[0].danger_time_left = -1.0
 				return
@@ -216,7 +238,7 @@ func _recover() -> void:
 		var was := kind
 		kind = second
 		second = was
-	left = KINDS[kind][6]
+	left = float(KINDS[kind][6]) * 0.86
 
 func clear(_retire := false) -> void:
 	for mark in marks:

@@ -428,13 +428,14 @@ func open_nest() -> void:
 ## tree either way. The street (config.round_scene) is reached through the loading
 ## screen (scenes/ui/loading.tscn): the swarm covers and its black stays, the ring
 ## runs while the street loads, the swarm runs off the street.
-func go(path: String, forward := true) -> void:
+func go(path: String, forward := true, load_first := false) -> void:
 	if path != config.round_scene:
 		clear_carry()
 	var t := get_node_or_null("/root/Transition")
-	if path == config.round_scene and ResourceLoader.exists(LOADING_SCENE):
+	if (path == config.round_scene or load_first) and ResourceLoader.exists(LOADING_SCENE):
 		get_tree().root.set_meta(&"loading_to", path)
 		get_tree().root.set_meta(&"loading_forward", forward)
+		get_tree().root.set_meta(&"loading_menu", load_first)
 		if t != null and t.has_method("go"):
 			t.call("go", LOADING_SCENE, forward, true)
 		else:

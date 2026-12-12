@@ -96,9 +96,9 @@ const ORDERS := {"flame": FLAME_ORDER, "blaze": BLAZE_ORDER, "blaze_s": BLAZE_OR
 ## How far the candle's warmth reaches in the page's inks (metres; page.gdshader warm_at).
 const CANDLE_WARM := 17.0
 ## The Lead Rat's own light (the user's ask of 2026-12-10; page.gdshader glow_at): how
-## far it reaches (metres), and how much it swells and sinks as it flickers.
+## far it reaches (metres). Only the stationary fires flicker.
 const GLOW_REACH := 7.5
-const GLOW_FLICKER := 0.07
+var _light_at := Vector3.INF
 ## The flicker's poses a second.
 const FLICKER_FPS := 8.0
 ## The river is drawn whole on its ribbon, this many metres each side of its line
@@ -246,8 +246,11 @@ func _ready() -> void:
 	_body.name = "Bounds"
 	add_child(_body)
 	ravages = Run.pending_ravages()
+	LoadingScreen.pump()
 	_lay_land()
+	LoadingScreen.pump()
 	_lay_places()
+	LoadingScreen.pump()
 	_lay_bounds()
 	reveals = Run.pending_reveals()
 	page = Page.new()
@@ -810,7 +813,7 @@ func _process(delta: float) -> void:
 	while _clock >= 1.0 / FPS:
 		_clock -= 1.0 / FPS
 		_tick()
-	_light()
+	_light(delta)
 	if ravaging != "":
 		_step_ravage(delta)
 		return
@@ -914,14 +917,17 @@ func _tick() -> void:
 	_flicker = int(t * FLICKER_FPS)
 
 
-## The Lead Rat's light round it, on the page: where it is now and how far it reaches,
-## swelling and sinking in the flicker's poses (still under reduced motion, where
-## _flicker stays 0).
-func _light() -> void:
+## Follow the travelling figure between physics ticks. Re-centre at once
+## on a new sheet or a long jump so the old road is never lit.
+func _light(delta: float) -> void:
 	if _page_mat == null:
 		return
 	var at := _rat.global_position
-	_page_mat.set_shader_parameter("glow_at", Vector4(at.x, at.z, GLOW_REACH * (1.0 + GLOW_FLICKER * _flick(0)), 1.0))
+	if _light_at.distance_squared_to(at) > 9.0:
+		_light_at = at
+	else:
+		_light_at = _light_at.lerp(at, 1.0 - exp(-28.0 * delta))
+	_page_mat.set_shader_parameter("glow_at", Vector4(_light_at.x, _light_at.z, GLOW_REACH, 1.0))
 
 
 ## The fires' light in this pose (shire_print.gdshader `fires`, page.gdshader
@@ -1073,7 +1079,7 @@ func _go_through(id: String) -> void:
 ## The ravages, then the reveals, once the swarm has run off the picture.
 func _begin_moments() -> void:
 	var t := get_node_or_null("/root/Transition")
-	while t != null and bool(t.call("is_running")):
+	while not can_process() or (t != null and bool(t.call("is_running"))):
 		await get_tree().process_frame
 	_next_ravage()
 

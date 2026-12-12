@@ -56,6 +56,7 @@ var roster := preload("res://scripts/modes/endless/elite_roster.gd").new(self)
 const BONFIRE := [["skull", 50, 50, 0.84]]
 
 class Site extends RefCounted:
+	var space := 1.22
 	var kind := "landmark"       # altar, bonfire or gallows
 	var family := ""
 	var cell := Vector2i.ZERO
@@ -376,7 +377,19 @@ func _standing() -> int:
 	return n
 
 
+## Widen the drawn boundary and the actual test together. Once the Colony is
+## inside, deaths must never pull the boundary out from under a holding player.
+func yard_scale() -> float:
+	var count := float(colony.sim.rat_count())
+	return 1.22 + 0.43 * sqrt(clampf((count - 12.0) / 988.0, 0.0, 1.0))
+
+
+func radius(s: Site) -> float:
+	return float(RADIUS[s.kind]) * s.space
+
+
 func _step(s: Site, delta: float) -> void:
+	s.space = maxf(s.space, yard_scale())
 	var gap := s.at.distance_to(lead.position)
 	s.left -= delta
 	match s.state:
@@ -384,7 +397,7 @@ func _step(s: Site, delta: float) -> void:
 			if gap > FORGET:
 				_forget(s)
 				return
-			if s.away and gap > 8.0:
+			if s.away and gap > radius(s) + 1.0:
 				s.away = false
 			match s.kind:
 				"landmark": _keep(s, gap, delta)
@@ -393,7 +406,7 @@ func _step(s: Site, delta: float) -> void:
 		"failed":
 			if gap > FORGET:
 				_forget(s)
-			elif s.left <= 0.0 and gap > RADIUS[s.kind]:
+			elif s.left <= 0.0 and gap > radius(s):
 				s.state = "stands"
 				s.failure = ""
 		"reward":
@@ -418,7 +431,7 @@ func _step(s: Site, delta: float) -> void:
 # ------------------------------------------------------------------ Landmarks
 func _keep(s: Site, gap: float, delta: float) -> void:
 	if not s.sent:
-		if gap > RADIUS.landmark or not scene.chunks.has(s.cell):
+		if gap > radius(s) or not scene.chunks.has(s.cell):
 			s.progress = 0.0
 			return
 		s.progress = minf(1.0, s.progress + delta / 2.0)
@@ -429,7 +442,7 @@ func _keep(s: Site, gap: float, delta: float) -> void:
 		s.total = KEEPER_COUNT
 		s.band = _band("keepers", s, FAMILY_ROLES.get(s.family, ["carpenter"]), 0.62)
 		_recruit(s, s.total)
-	if gap > RADIUS.landmark * 3.0:
+	if gap > radius(s) * 3.0:
 		_fail(s, "Keepers scattered")
 		return
 	s.shown = mini(s.total, s.band.dead)
@@ -448,7 +461,7 @@ func _recruit(s: Site, count: int) -> void:
 		var point := _post_of(s, k % 24)
 		if s.kind != "landmark":
 			var radial := (point - s.at).normalized()
-			point = s.at + radial * (float(RADIUS[s.kind]) + 0.8)
+			point = s.at + radial * (radius(s) + 0.8)
 			if colony.nav.is_blocked_xy(point.x, point.z):
 				point = crowd.free_spot(point)
 		s.band.waiting += 1
@@ -549,7 +562,7 @@ func _can_collect() -> bool:
 
 
 func _hold(s: Site, gap: float, delta: float) -> void:
-	if gap > RADIUS.altar or s.away or not _can_collect() or not Input.is_action_pressed("door"):
+	if gap > radius(s) or s.away or not _can_collect() or not Input.is_action_pressed("door"):
 		s.progress = 0.0
 		return
 	s.progress = minf(1.0, s.progress + delta / HOLD)
@@ -571,7 +584,7 @@ func _offers(family: String) -> Array:
 
 # ------------------------------------------------------------------ the Bonfire
 func _trial(s: Site, gap: float, delta: float) -> void:
-	var inside := gap <= float(RADIUS[s.kind])
+	var inside := gap <= radius(s)
 	if not s.sent:
 		if not inside or not scene.chunks.has(s.cell):
 			return
@@ -580,7 +593,7 @@ func _trial(s: Site, gap: float, delta: float) -> void:
 		s.left = TRIAL
 		s.band = _band("keepers", s, ["carpenter", "pilgrim"], 0.8)
 	if s.kind == "gallows":
-		if gap > RADIUS.gallows * 2.0:
+		if gap > radius(s) * 2.0:
 			_fail(s, "Gallows abandoned")
 			return
 		s.progress = clampf(1.0 - s.left / TRIAL, 0.0, 1.0)
@@ -642,7 +655,7 @@ func _died(_kind: String, _n: int, pos: Vector3) -> void:
 		return
 	_last_dead = scene.director.dead_count
 	for s in sites:
-		if s.kind == "gallows" and s.sent and s.state == "stands" and s.at.distance_squared_to(pos) <= RADIUS.gallows * RADIUS.gallows:
+		if s.kind == "gallows" and s.sent and s.state == "stands" and s.at.distance_squared_to(pos) <= radius(s) * radius(s):
 			s.shown += 1
 		if s.kind == "bonfire" and s.sent and s.state == "stands" and s.landed < PYRE_BODIES and s.at.distance_squared_to(pos) < PYRE_REACH * PYRE_REACH:
 			s.thrown += 1
@@ -938,6 +951,7 @@ func _draw(delta: float) -> void:
 			continue
 		var tall := art.site(s, beat, calm)
 		if s.sign_ and s.sign_.visible:
+			s.sign_.prize = s.state == "reward"
 			s.sign_.fill = 0.0 if s.state in ["reward", "takes"] else s.progress
 			if s.state in ["reward", "takes"]:
 				# Pulled off the street, swinging, then two drawings of it held up.
@@ -995,7 +1009,7 @@ func _process(_delta: float) -> void:
 	if vfx == null:
 		return
 	for s in sites:
-		if s.state in ["stands", "failed"] and crowd.in_sight(s.at, RADIUS[s.kind] + 1.0):
+		if s.state in ["stands", "failed"] and crowd.in_sight(s.at, radius(s) + 1.0):
 			art.yards(vfx, s)
 
 
@@ -1070,6 +1084,7 @@ func _draw_trophy(t: Trophy, camera: Camera3D, zoom: float, beat: int, calm: boo
 	if not t.sign_.visible:
 		return
 	var swing := 0.0 if calm else 0.07 * float((beat / 2) % 3 - 1)
+	t.sign_.prize = t.state == "lies"
 	var shoulder := Vector3.ZERO if t.of_boss else camera.global_basis.x * 1.5 * zoom
 	if t.state == "taken":
 		var fold := 1.0 if calm else clampf(floorf((0.3 - t.left) * 12.0) / 3.0, 0.0, 1.0)

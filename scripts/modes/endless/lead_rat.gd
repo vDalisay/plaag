@@ -136,10 +136,14 @@ func _update_feeding(speed: float, delta: float) -> void:
 var wound_origin := Vector3.INF
 var wound_cause := ""
 
+## Dodging one beat does not spend a whole volley. Padding, on the other
+## hand, absorbs an actual blow and protects against the rest of that volley.
+func can_take_hit() -> bool:
+	return not (movement and movement.untouchable() or leap_left > 0.0 or god_mode or is_dead or is_hidden or _invulnerable_left > 0.0)
+
+
 func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
-	if movement and movement.untouchable():
-		return
-	if leap_left > 0.0 or god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
+	if not can_take_hit():
 		return
 	if glutton and glutton.padded():
 		_invulnerable_left = invulnerable_time

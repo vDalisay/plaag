@@ -366,67 +366,35 @@ def moon_skull():
 
 @piece([0, 0, 400, 400])
 def moon():
-    """A plain bone moon (NEST2: the skull left it). Knife lines across its face, fat
-    at the limb and thin in the middle; three seas where the lines thicken; a little
-    light lifted round the limb on the dark."""
+    """A rising moon. Its bitten edge and seas are lit from the upper left."""
     reseed(191)
-    C = (200, 200)
-    ring = []
-    n = 110
-    for i in range(n):
-        a = 2 * math.pi * (i + R.uniform(-.3, .3)) / n
-        r = MOON_R * (1 + R.uniform(-.006, .006))
-        ring.append((C[0] + r * math.cos(a), C[1] + r * math.sin(a)))
-    disc = poly(ring)
-    seas = [(150, 132, 52, 34, -18), (236, 176, 40, 58, 30), (176, 262, 62, 30, 10), (282, 268, 26, 22, 0)]
-
-    def sea(x, y):
-        k = 0.0
-        for sx, sy, rx, ry, rot in seas:
-            c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
-            dx, dy = x - sx, y - sy
-            u, v = (dx * c + dy * s) / rx, (-dx * s + dy * c) / ry
-            k = max(k, clip(1.25 - math.hypot(u, v)))
-        return k
-    lines = []
-    y = C[1] - MOON_R + 5
-    k = 0
-    while y < C[1] + MOON_R - 3:
-        yy = y + R.uniform(-.8, .8)
-        half_ = math.sqrt(max(0, MOON_R ** 2 - (yy - C[1]) ** 2))
-        x0, x1 = C[0] - half_ - 2, C[0] + half_ + 2
-        # each line broken once or twice, never ruled across
-        cuts = sorted(R.uniform(x0 + 20, x1 - 20) for _ in range(R.randint(0, 2))) if half_ > 60 else []
-        bounds = [x0] + [c for c in cuts for _ in (0, 1)] + [x1]
-        for j in range(0, len(bounds), 2):
-            a, b = bounds[j] + (R.uniform(3, 9) if j else 0), bounds[j + 1]
-            if b - a < 4:
-                continue
-            xs = np.linspace(a, b, max(6, int((b - a) / 4)))
-            top, bot = [], []
-            for x in xs:
-                d = math.hypot(x - C[0], yy - C[1]) / MOON_R
-                w = 0.45 + 3.2 * d ** 3.4 + 2.6 * sea(x, yy)
-                if (x - C[0]) < -0.25 * MOON_R:
-                    w += 0.8 * clip(((C[0] - x) / MOON_R - .25) * 2)
-                bow = math.sin(k * 1.7) * .4
-                top.append((x, yy - w / 2 + bow))
-                bot.append((x, yy + w / 2 + bow))
-            lines.append(poly(top + bot[::-1]))
-        y += 6.1 + R.uniform(-.6, .6)
-        k += 1
-    hatch_ = U(*lines).intersection(disc.buffer(-1.5))
-    # a crack of light along the lit limb, cut back into the dark lines
-    limb = G((330, 120, 368, 198, 3.0, -6), (372, 214, 362, 280, 2.4, -4), (300, 352, 250, 380, 2.2, -3))
-    hatch_ = hatch_.difference(limb.buffer(1.0))
-    reseed(195)
-    rays_ = []
-    for i in range(64):
-        a = 2 * math.pi * (i + R.uniform(-.35, .35)) / 64
-        r0 = MOON_R + 7 + R.uniform(0, 3)
-        r1 = r0 + R.uniform(8, 24) * (1 if i % 3 else 1.6)
-        rays_.append(gouge((C[0] + r0 * math.cos(a), C[1] + r0 * math.sin(a)), (C[0] + r1 * math.cos(a), C[1] + r1 * math.sin(a)), R.uniform(1.4, 2.6), R.uniform(-1, 1)))
-    return [('b', U(*rays_)), ('b', disc), ('k', hatch_)]
+    def arc(radius, start, end, width, x=200, y=200, stretch=1):
+        a = np.radians(np.linspace(start,end,24))
+        return title_cuts.sliver(np.stack([x + radius*np.cos(a),y + stretch*radius*np.sin(a)],axis=1),width)
+    disc = poly([(200 + math.cos(a)*r,200 + math.sin(a)*r) for a,r in
+                 [(i*math.tau/164,188+R.uniform(-1.3,1.3)) for i in range(164)]])
+    edge = U(*[arc(*it) for it in [(182,77,124,3),(184,133,170,5),(178,128,154,2.4),
+                 (184,183,226,2),(181,233,269,3),(183,269,327,1.8),(180,318,372,5),
+                 (172,-27,34,2),(184,19,64,7),(176,10,53,4)]])
+    seas = []
+    # Shadowed crater floors with a bright lip on the opposite side. The
+    # ellipses flatten and roll as the surface curves away from the viewer.
+    for x,y,r,t,rot in [(54,149,24,.56,-63),(68,111,8,.64,-52),(84,144,6,.79,-45),
+                        (124,60,21,.47,-23),(153,62,7,.55,-12),(161,50,5,.65,-10),
+                        (218,55,12,.62,8),(247,59,20,.61,21),(37,215,14,.48,92),
+                        (69,254,10,.68,66),(57,232,4,.6,77),(257,186,22,.86,84),
+                        (275,211,8,.82,67),(233,204,6,.78,56),(353,122,13,.44,64),
+                        (153,184,15,.9,-18),(166,202,5,.9,12),(147,207,3,.8,-5),
+                        (197,218,6,.83,-29),(208,211,3,.8,16)]:
+        floor = ell(x,y,r*.89,r*t*.88)
+        crescent = floor.difference(ell(x-r*.11,y+r*t*.27,r*.78,r*t*.76))
+        lips = U(arc(r*1.1,7,179,r*.12,x,y,t),arc(r*1.28,30,138,r*.09,x,y,t),
+                 arc(r,199,292,r*.105,x,y,t),arc(r*.65,219,315,r*.1,x,y,t))
+        seas.append(M(U(lips,crescent),rot=rot,o=(x,y)))
+    # A last strip of cloud hangs on the far limb.
+    upper = S((379,144,'c'),(352,142),(303,142,'c'),(331,137),(326,135,'c'),
+              (356,132),(370,134))
+    return [('b',disc),('k',U(edge,*seas,upper).intersection(disc))]
 
 
 # ------------------------------------------------------------------ the tree, the Hanged King, the crows
@@ -465,28 +433,42 @@ def tree():
 
 @piece([-60, -10, 120, 300], True)
 def king():
-    """The Hanged King: a man hanging from his rope, head fallen to one side, long
-    hair, his robe torn at the hem, bare feet. No crown: a rat has it. Rope top at (0, 0)."""
+    """Head fallen towards the left shoulder, empty sleeves and a split, ermine-lined mantle."""
     reseed(620)
-    rope = taper([(0, 0), (1, 34), (2, 66)], 3.4, 3.0, n=6)
-    knot = S((-3, 62), (7, 60), (10, 70), (2, 76), (-5, 72))
-    head = affinity.rotate(S((-14, 74), (-6, 66), (6, 68), (12, 80), (10, 94), (0, 102), (-12, 98), (-17, 86)), -24, origin=(0, 84))
-    hair = U(taper([(-12, 80), (-20, 96), (-22, 116)], 7, 1.6, n=5), taper([(-6, 96), (-10, 112), (-8, 126)], 6, 1.4, n=5),
-             taper([(-16, 74), (-26, 88), (-30, 104)], 5, 1.2, n=5))
-    hem = []
-    x = -30.0
-    while x < 30:
-        w = R.uniform(5, 9)
-        hem += [(x, 236 + R.uniform(-3, 4)), (x + w * .5, 252 + R.uniform(-4, 10)), (x + w, 238 + R.uniform(-3, 3))]
-        x += w
-    robe = poly([(-10, 102), (-22, 108), (-27, 124), (-26, 164), (-24, 204), (-31, 236)] + hem + [(31, 236), (25, 204), (24, 160), (22, 122), (16, 106), (6, 100)])
-    arms = U(taper([(-21, 112), (-27, 150), (-29, 190)], 10, 6, n=6), taper([(17, 112), (23, 150), (24, 188)], 10, 6, n=6),
-             S((-34, 186), (-25, 184), (-24, 198), (-29, 206), (-34, 200)), S((20, 184), (28, 183), (30, 197), (26, 204), (21, 198)))
-    feet = U(taper([(-7, 244), (-9, 262), (-8, 280)], 8, 2.0, n=5), taper([(6, 244), (8, 260), (10, 276)], 8, 2.0, n=5))
-    ink = U(rope, knot, head, hair, robe, arms, feet)
-    folds = G((-12, 130, -16, 226, 2.4, 2), (2, 126, 4, 232, 1.6, -1), (14, 140, 18, 220, 2.0, -2), (-20, 120, -10, 110, 1.6, 1))
-    face = G((4, 76, 9, 92, 1.6, -1.2))
-    return [('k', ink), ('b', U(folds, face).intersection(ink.buffer(-1.4)))]
+    line = taper([(0,-5),(.7,21),(-.8,53),(2,76)],3.8,3)
+    knot = S((-5,61),(3,56),(8,62),(5,74),(-1,82),(-8,77))
+    # A folded sack pulled over the whole head, gathered below the jaw.
+    sack = S((-40,50,'c'),(-29,55),(-12,51),(-3,53),(10,48,'c'),(5,68),
+             (8,78),(5,89,'c'),(14,101,'c'),(1,100,'c'),(-9,108,'c'),
+             (-20,103,'c'),(-34,105,'c'),(-26,91,'c'),(-39,83),(-39,68))
+    sack = affinity.rotate(sack,-17,origin=(-9,90))
+    band = S((-26,94),(-8,88),(5,83),(8,89),(-23,100))
+    cloak = S((-15,94),(-24,109),(-21,141),(-17,161),(-23,188),(-41,216,'c'),
+              (-30,212,'c'),(-50,233,'c'),(-29,226,'c'),(-33,245,'c'),(-17,224,'c'),
+              (-12,237,'c'),(-3,221,'c'),(7,228,'c'),(13,203,'c'),(19,241,'c'),
+              (25,229,'c'),(36,250,'c'),(30,214,'c'),(46,233,'c'),(35,202),
+              (22,166),(19,133),(27,108),(18,94),(5,86))
+    sleeve = S((16,96),(29,102),(33,123),(32,139,'c'),(40,162,'c'),(34,159,'c'),
+               (41,173,'c'),(27,169),(19,142))
+    far = S((-17,103),(-28,113),(-32,137),(-30,155),(-37,174,'c'),(-23,167),(-15,135))
+    hand = P_((30,164),(32,183),(29,193),(34,190),(36,202),(38,192),(41,199),
+              (40,189),(45,193),(38,183),(35,166))
+    legs = U(S((-17,205),(-6,199),(-6,226),(-14,252),(-9,266,'c'),(-10,272),
+               (-22,264),(-26,257),(-22,252),(-22,231)),
+             S((2,202),(13,206),(13,228),(6,257),(6,271),(1,280),(-4,274),(-4,260),(0,230)))
+    ink = U(line,knot,sack,band,cloak,sleeve,far,hand,flip(hand,x=2),legs)
+    light = G((-45,64,-15,54,3.8,-1),(-42,68,-31,88,4,2),(-35,70,-20,90,3.6,2),
+              (-24,62,-10,86,2.4,1),(-11,58,-4,82,3.6,-2),(-41,70,-33,66,2),(-38,75,-31,71,2),(-35,79,-28,75,2),(-31,83,-25,79,2),(-27,88,-22,83,1.8),
+              (-25,96,6,85,3.2,1.2),(-25,100,5,89,2.1,1.5),(-15,97,-15,105,2.3),
+              (-4,92,3,99,2.1),(1,61,6,60,2,1),(1,67,6,64,2,1),(1,71,5,69,1.8),
+              (-15,100,21,99,4,11),(-11,106,14,109,2,5),(21,102,31,135,3,-3),
+              (29,116,31,128,1.9),(23,132,34,162,3,3),(30,148,34,155,1.5),
+              (-25,119,-28,152,2.4,1),(-17,123,-13,162,3,-1),(10,114,10,153,4,5),
+              (-19,156,18,151,3,6),(-16,161,13,158,1.7,3),(-12,168,-29,213,5,-4),
+              (-5,169,-17,220,3.5,-2),(10,161,28,227,4,4),(18,167,35,209,2.6,2),
+              (4,170,3,211,2.7,-1),(-17,229,-20,256,2,1),(6,232,1,266,2,-1),
+              (30,175,35,187,1.7),(1,8,2,26,1.1))
+    return [('k',ink),('b',light.intersection(ink.buffer(-.8)))]
 
 
 @piece(title_cuts.CROW_BOX, True)
@@ -514,205 +496,80 @@ for _i in range(4):
     piece(title_cuts.FLY_BOX, True)(_mkc)
 
 
+# Separate from the transition's overhead flight prints.
+for _i in range(6):
+    def _mkflight(i=_i):
+        return title_cuts.title_flight(i)
+    _mkflight.__name__ = 'raven%d' % _i
+    piece(title_cuts.FLY_BOX, True)(_mkflight)
+
+
 # ------------------------------------------------------------------ the city
-CITY_W = 2400.0
-CITY_CX = 1300.0          # where the moon's middle stands in the strip
-CITY_Y = 200.0            # page y of the strip's top
-CITY_H = 380.0
-# belfries: middle x in the strip, width, page y of the body's top, of the belfry's top, of the spire's tip, lean,
-# the belfry's width (it stands out over the body). title_page.gd's BELLS hang in their openings.
-TOWERS = [(CITY_CX - 312, 54, 398, 250, 118, -1.5, 100), (CITY_CX + 312, 48, 414, 270, 148, 1.0, 94)]
-# The opening of a belfry: half its width against the belfry's, how far under the belfry's top its point
-# stands, and the pointed arch's height against its half width. The bell's headstock rests where the
-# arch springs (bell_pivots()).
-OPENING = (0.40, 12.0, 1.4)
+# A compact strip centred on the sole church. The page places it behind the tree.
+CITY_CX = 572
+CITY_Y = 28
+BELL_X = CITY_CX - 302
+BELL_Y = 246
 
 
-def opening(cx_, bt, bel, bw):
-    """The belfry's opening: [half width, page y of the point, of the springing, of the sill]."""
-    hw = bw * OPENING[0]
-    top = bel + OPENING[1]
-    return hw, top, top + hw * OPENING[2], bt - 4
-
-
-def bell_pivots():
-    """Where title_page.gd hangs each bell: x in the strip, page y."""
-    return [(t[0], opening(t[0], t[2], t[3], t[6])[2]) for t in TOWERS]
-
-
-def city_layers():
-    """Roofs, spires and two belfries under the moon, as one black edge with the moon behind it."""
-    reseed(97)
-    base = CITY_H + 20
-    shapes = []
-    x = 0.0
-    def pg(y):
-        return y - CITY_Y
-    # houses from left to right; lower at the far left, under the menu
-    while x < CITY_W:
-        w = R.uniform(34, 78)
-        if x < CITY_CX - 560 or abs(x + w * .5 - CITY_CX) < MOON_R * MOON_SCALE - 30:
-            x += w
-            continue
-        wall = pg(R.uniform(430, 470))
-        if x > CITY_CX + 250:
-            wall = pg(R.uniform(392, 440))
-        roof = R.uniform(18, 44)
-        hx = x + R.uniform(-6, 4)
-        kind = R.random()
-        if kind < .22:
-            # a stepped gable
-            pts = [(hx, base), (hx, wall)]
-            steps = 3
-            for i in range(steps):
-                f = i / steps
-                pts += [(hx + w * f * .5, wall - roof * f), (hx + w * (f * .5), wall - roof * (f + 1 / steps)), (hx + w * ((f + 1 / steps) * .5), wall - roof * (f + 1 / steps))]
-            pts += [(hx + w - w * (1 - 1 / steps) * .5, wall - roof), (hx + w - w * (1 - 1 / steps) * .5, wall - roof * (1 - 1 / steps)), (hx + w, wall), (hx + w, base)]
-            shapes.append(P_(*pts))
-        else:
-            pts = [(hx, base), (hx - 2, wall), (hx + w * R.uniform(.42, .58), wall - roof), (hx + w + 2, wall), (hx + w, base)]
-            shapes.append(P_(*pts))
-        if R.random() < .45:
-            cx_ = hx + w * R.uniform(.2, .8)
-            ch = R.uniform(8, 18)
-            shapes.append(P_((cx_ - 3.5, wall - roof * .3), (cx_ - 3, wall - roof * .5 - ch), (cx_ + 4, wall - roof * .5 - ch - 1), (cx_ + 4, wall - roof * .3)))
-        x += w * R.uniform(.62, .95)
-    def tower(cx_, w, body_top, bel, tip, lean, bw):
-        t = []
-        t.append(P_((cx_ - w / 2 - 1, base), (cx_ - w / 2, pg(body_top)), (cx_ + w / 2, pg(body_top) - 1), (cx_ + w / 2 + 1, base)))
-        # the belfry, out over the body on a corbelled ledge
-        t.append(P_((cx_ - w / 2 - 1, pg(body_top) + 14), (cx_ - bw / 2 - 2, pg(body_top) + 3), (cx_ - bw / 2 - 1, pg(bel)), (cx_ + bw / 2 + 1, pg(bel) - 1), (cx_ + bw / 2 + 2, pg(body_top) + 2), (cx_ + w / 2 + 1, pg(body_top) + 14)))
-        t.append(P_((cx_ - bw / 2 - 5, pg(body_top) + 4), (cx_ - bw / 2 - 6, pg(body_top) - 1), (cx_ + bw / 2 + 6, pg(body_top) - 2), (cx_ + bw / 2 + 5, pg(body_top) + 3)))
-        # the roof: broad eaves, then the spire
-        eave = bw / 2 + 9
-        t.append(P_((cx_ - eave, pg(bel) + 2), (cx_ - bw * .26, pg(bel) - 15), (cx_ + lean, pg(tip)), (cx_ + bw * .26, pg(bel) - 15), (cx_ + eave, pg(bel) + 1)))
-        t.append(taper([(cx_ + lean, pg(tip) + 4), (cx_ + lean, pg(tip) - 16)], 2.6, 2))
-        t.append(taper([(cx_ + lean - 7, pg(tip) - 9), (cx_ + lean + 7, pg(tip) - 9)], 2.4, 2.4))
-        return U(*t)
-    towers = TOWERS
-    for cx_, w, bt, bel, tip, lean, bw in towers:
-        shapes.append(tower(cx_, w, bt, bel, tip, lean, bw))
-    # the cathedral beyond, its spire against the dark
-    cc = CITY_CX - 380
-    shapes.append(P_((cc - 120, base), (cc - 118, pg(430)), (cc - 60, pg(388)), (cc + 40, pg(386)), (cc + 70, pg(420)), (cc + 72, base)))
-    shapes.append(P_((cc - 22, base), (cc - 20, pg(352)), (cc + 20, pg(352)), (cc + 22, base)))
-    shapes.append(P_((cc - 27, pg(356)), (cc + 1, pg(214)), (cc + 27, pg(356))))
-    shapes.append(taper([(cc + 1, pg(218)), (cc + 1, pg(196))], 2.4, 1.8))
-    shapes.append(taper([(cc - 7, pg(206)), (cc + 8, pg(206))], 2.2, 2.2))
-    city = U(*shapes)
-    # Openings of the belfries, pointed: the night's light seen through them, cut across in
-    # rows as the moon is, closer toward the sill. The bells hang in them (title_page.gd).
-    holes = []
-    hole_rows = []
-    reseed(96)
-    for cx_, w, bt, bel, tip, lean, bw in towers:
-        hw, top, spring, sill = opening(cx_, bt, bel, bw)
-        top, spring, sill = pg(top), pg(spring), pg(sill)
-        ha = spring - top
-        r = (hw * hw + ha * ha) / (2 * hw)
-        a1 = math.atan2(-ha, hw - r)
-        arc = [(cx_ - hw + r + r * math.cos(a), spring + r * math.sin(a)) for a in np.linspace(-math.pi, a1, 14)]
-        pts = [(cx_ - hw, sill)] + arc + [(2 * cx_ - x, y) for x, y in arc[::-1]] + [(cx_ + hw, sill)]
-        hole = poly(pts)
-        holes.append(hole)
-        # Rows across it as across the moon: hairlines at the point, heavier toward the sill.
-        y = top + 7
-        while y < sill - 1:
-            f = (y - top) / (sill - top)
-            line = gouge((cx_ - hw - 3, y), (cx_ + hw + 3, y + R.uniform(-.5, .5)), .5 + 2.6 * f ** 1.4, R.uniform(-.4, .4), 16)
-            for _ in range(R.choice([0, 1, 1, 2])):
-                gx = cx_ + R.uniform(-hw, hw)
-                line = line.difference(P_((gx, y - 4), (gx + R.uniform(4, 11), y - 4), (gx + R.uniform(4, 11), y + 4), (gx, y + 4)))
-            hole_rows.append(line)
-            y += 6.2 - 1.6 * f + R.uniform(-.5, .5)
-    holes = U(*holes)
-    hole_rows = U(*hole_rows).intersection(holes.buffer(-1.0))
-    # The moon catches each belfry's near side: a broken line of light down the spire, the
-    # eave, the belfry's corner and the ledge, so the tower stands out of the night.
-    edge = []
-    for cx_, w, bt, bel, tip, lean, bw in towers:
-        s = 1 if cx_ < CITY_CX else -1
-        eave = bw / 2 + 9
-        near = [((cx_ + lean, pg(tip) + 10), (cx_ + s * bw * .26, pg(bel) - 15)),
-                ((cx_ + s * bw * .26, pg(bel) - 15), (cx_ + s * eave, pg(bel) + 1)),
-                ((cx_ + s * (bw / 2 + 1), pg(bel) + 6), (cx_ + s * (bw / 2 + 2), pg(bt) - 2)),
-                ((cx_ + s * (bw / 2 + 5), pg(bt) + 3), (cx_ + s * (w / 2 + 1), pg(bt) + 14))]
-        for a, b in near:
-            a, b = np.array(a), np.array(b)
-            d = b - a
-            n = np.array([-d[1], d[0]]) / np.linalg.norm(d)
-            if n[0] * s < 0:
-                n = -n
-            t = 0.04
-            while t < .96:
-                l = R.uniform(.18, .42)
-                p, q = a + d * t - n * 2.0, a + d * min(.97, t + l) - n * 2.0
-                edge.append(gouge(tuple(p), tuple(q), R.uniform(1.4, 2.4), R.uniform(-.3, .3)))
-                t += l + R.uniform(.05, .14)
-    tower_light = U(*edge).intersection(city.buffer(-.6))
-    # The moon's light along the roofs.
-    rimcuts = []
-    ext = [c for g in polys(city) for c in list(g.exterior.coords)]
-    for i in range(len(ext) - 1):
-        p, q = np.array(ext[i]), np.array(ext[i + 1])
-        d = q - p
-        l = np.linalg.norm(d)
-        if l < 5 or p[1] > pg(400) or q[1] > pg(400):
-            continue
-        n = np.array([d[1], -d[0]]) / l
-        if city.contains(Point(*((p + q) / 2 + n * 2.5))):
-            n = -n
-        if n[1] > -0.25:
-            continue
-        if R.random() < .3:
-            continue
-        a = p + d * R.uniform(.02, .18) - n * 1.7
-        b = q - d * R.uniform(.02, .18) - n * 1.7
-        rimcuts.append(gouge(tuple(a), tuple(b), R.uniform(1.3, 2.4), R.uniform(-.4, .4)))
-    rims = U(*rimcuts).intersection(city)
-    windows = []
-    reseed(98)
-    for g in polys(city):
-        bx0, by0, bx1, by1 = g.bounds
-        for _ in range(3):
-            if R.random() < .5:
-                continue
-            wx = R.uniform(bx0 + 6, bx1 - 6)
-            wy = R.uniform(by0 + 30, min(by1, base) - 8)
-            if wy > pg(560) or not g.buffer(-4).contains(Point(wx, wy)):
-                continue
-            windows.append(P_((wx - 1.8, wy - 3), (wx + 2, wy - 3.2), (wx + 2.2, wy + 2.6), (wx - 2, wy + 3)))
-    windows = U(*windows) if windows else Polygon()
-    # Night drawn in: a few long cuts low in the sky, none behind the moon or the menu.
-    reseed(99)
-    # The low sky is cut in rows that close up toward the roofs, so the city stands black on them;
-    # none behind the moon, none on the menu's side.
-    moon = Point(CITY_CX, pg(MOON_Y)).buffer(MOON_R * MOON_SCALE + 18)
-    streaks = []
-    y = pg(300)
-    while y < pg(560):
-        f = clip((y - pg(300)) / (pg(520) - pg(300)))
-        x = CITY_CX - 640 + R.uniform(0, 60)
-        while x < CITY_W:
-            l = R.uniform(40, 220) * (0.6 + f)
-            if x > CITY_CX - 600 or y > pg(470):
-                streaks.append(gouge((x, y), (x + l, y + R.uniform(-1.2, 1.2)), .5 + 1.5 * f * R.uniform(.7, 1.1), R.uniform(-1, 1)))
-            x += l + R.uniform(6, 40) * (1.4 - f)
-        y += 15 - 10 * f + R.uniform(-1, 1)
-    streaks = U(*streaks).difference(moon).difference(city.buffer(1.2))
-    # a ragged start on the menu's side, not a ruler's edge
-    streaks = streaks.difference(P_((0, 0), (CITY_CX - 470, 0), (CITY_CX - 430, pg(380)), (CITY_CX - 470, pg(470)), (CITY_CX - 440, pg(560)), (CITY_CX - 470, pg(600)), (0, pg(600))))
-    # TITLE2: the belfries in stone and the frame head the bells hang from (their own
-    # seed, so the city above keeps its own).
-    frame, frame_light, stone = title_cuts.belfry_layers([(cx_,) + tuple(pg(v) if i else v for i, v in enumerate(opening(cx_, bt, bel, bw))) + (1 if cx_ < CITY_CX else -1,)
-                                                          for cx_, w, bt, bel, tip, lean, bw in towers])
-    stone = stone.intersection(city.buffer(-.6))
-    return [('g', streaks), ('k', city), ('b', holes), ('k', hole_rows), ('b', U(rims, tower_light)), ('b', windows), ('k', frame), ('b', frame_light.intersection(frame)), ('b', stone)]
-
-
-@piece([0, 0, CITY_W, CITY_H + 30])
+@piece([0,0,625,550])
 def city():
-    return city_layers()
+    """Stone belfry and nave silhouetted against the scalloped, moonlit edge of a bank."""
+    reseed(97)
+    def lancet(x,y,h,w):
+        return S((x,y,'c'),(x+w,y+1.55*w),(x+w,y+h,'c'),(x-w,y+h,'c'),(x-w,y+1.55*w))
+    def cross(x,y,s):
+        return P_((x-2*s,y),(x+2*s,y),(x+2*s,y+8*s),(x+8*s,y+8*s),
+                  (x+8*s,y+12*s),(x+2*s,y+12*s),(x+2*s,y+29*s),(x-2*s,y+29*s),
+                  (x-2*s,y+12*s),(x-8*s,y+12*s),(x-8*s,y+8*s),(x-2*s,y+8*s))
+    cloud = S((-150,446,'c'),(-128,396),(-139,386),(-120,363),(-119,325),(-92,299),
+              (-105,274),(-85,243),(-91,207),(-64,181),(-59,136),(-29,134),
+              (-4,118),(44,126),(71,152),(161,193),(213,308),(273,414),(231,526))
+    clouds = U(cloud,ell(-83,303,36,32),ell(-55,194,41,38),ell(-11,155,48,35),
+               ell(-99,374,34,28),ell(-56,282,50,53))
+    # Keep the cloud on the left of the moon and out of the hanging figure.
+    clouds = clouds.intersection(P_((-175,100),(115,100),(149,487),(-173,495)))
+    clouds = clouds.intersection(S((-168,106),(55,120),(91,172),(85,211),
+                       (107,232),(98,268),(118,318),(111,359),(144,395),
+                       (125,498),(-192,509)))
+    sky = G((-94,226,-14,214,3,-2),(-123,346,-36,337,5,-2),(-118,351,-81,347,2),
+            (-145,402,-57,390,5),(-92,291,-11,284,2),(-82,295,-23,291,1.8))
+    for x,y,r in [(-83,303,36),(-55,194,41),(-11,155,48),(-99,374,34)]:
+        sky=U(sky,*[G((x-r+w,y+9,x+4,y-r*.74+w,2.5,-r*.28)) for w in (5,12)])
+    tower = P_((-60,502),(-56,361),(-68,349),(-68,340),(-61,338),(-61,175),(-71,169),
+               (-72,163),(-56,157),(-51,133),(-40,154),(-6,66),(-2,56),(40,153),
+               (53,122),(57,157),(72,162),(69,172),(62,176),(62,338),(70,341),
+               (68,351),(57,363),(64,501))
+    nave = P_((-196,563),(-196,479),(-112,442),(-90,369),(-79,400),(-44,363),
+              (0,334),(42,367),(96,406),(119,351),(147,437),(254,498),(256,548))
+    belfry = U(tower,nave,cross(-3,35,1.3),cross(118,335,.9),cross(-91,352,.8))
+    opening = lancet(0,177,154,46)
+    beam = P_((-49,242),(47,241),(48,250),(-47,250))
+    tracery = U(lancet(0,194,32,8),lancet(-16,213,17,5),lancet(16,213,17,5))
+    # Six lancets below the sill, stone shafts and an eight-light rose.
+    glass = [ell(0,408,6)]
+    for i in range(8):
+        glass.append(M(lancet(0,383,15,4.4),rot=45*i,o=(0,408)))
+    for x in (-117,-97,-78,78,97,117):
+        glass.append(lancet(x,440+abs(x)*.12,51,5.5))
+    for x in (-37,-20,-6,8,24,39):
+        glass.append(lancet(x,461+abs(x)*.28,62,4.8))
+    glints = G((-6,67,-49,157,4,-3),(0,72,35,153,6,3),(3,98,22,157,3,-1),
+               (-8,110,-6,155,2),(-69,162,69,163,3,-1),(-63,169,61,170,2),
+               (-53,134,-52,154,3),(53,131,52,156,3),(-57,186,-56,308,3,1),
+               (56,179,56,335,4,-1),(51,217,52,332,2.4),(44,345,69,343,3),
+               (-67,345,-33,344,3),(-83,408,1,345,4,-2),(0,346,107,427,5,2),
+               (5,357,95,428,2),(58,404,58,514,4),(-56,409,-54,499,3),
+               (109,404,120,360,3),(122,367,143,437,4),(-146,464,-93,424,3),
+               (145,446,210,485,3),(150,461,190,486,2),(-14,144,-2,111,2))
+    stone = U(*[G((x,y,x+R.uniform(5,12),y+R.uniform(-1,1),R.uniform(1.6,2.8)))
+                for x,y in [(-56,192),(-57,202),(45,190),(49,200),(-49,391),(-40,405),
+                            (40,416),(35,423),(23,443),(-39,447),(-53,321),(47,325)]])
+    light = U(*glass,glints,stone,opening.difference(U(beam,tracery)))
+    ink = U(belfry,beam)
+    sky = sky.intersection(clouds).difference(ink)
+    layers = [('b',U(clouds,ink.buffer(1.8).intersection(P_((-143,24),(165,24),(164,449),(-152,458))))),('k',U(ink,sky.difference(Point(302,256).buffer(243)))),('b',ell(0,408,29).difference(ell(0,408,26))),('b',light.intersection(ink))]
+    return ML(layers,dx=BELL_X,dy=-CITY_Y)
 
 
 # TITLE2: the bells are bronze, hung by their headstocks from the frame head across the

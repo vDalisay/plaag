@@ -1,7 +1,7 @@
 extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const REACH := 5.3
-const HALF := 0.68
+const HALF := 0.78
 var score: MeshInstance3D
 var scored := PackedVector3Array()
 var scored_at := Vector3.INF

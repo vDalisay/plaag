@@ -22,6 +22,12 @@ var fill := 0.0:
 		if not is_equal_approx(v, fill) and (absf(v - fill) > 0.004 or v == 0.0 or v == 1.0):
 			fill = v
 			(material_override as ShaderMaterial).set_shader_parameter("fill", v)
+var prize := false:
+	set(value):
+		if prize == value:
+			return
+		prize = value
+		(material_override as ShaderMaterial).set_shader_parameter("prize", value)
 var texture: Texture2D
 var size := 2.5                 # metres wide at the usual height of the page
 var _shake_until := 0

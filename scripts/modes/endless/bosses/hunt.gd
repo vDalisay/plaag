@@ -1,6 +1,9 @@
 extends Exterminator
 ## Shared contract of the four Endless hunts. The Spawner owns arrival, Trophy
 ## listeners and retirement. Each hunter chooses its own tells and recoveries.
+const Barrage := preload("res://scripts/modes/endless/bosses/barrage.gd")
+var barrage: Barrage
+var turns_to_barrage := 1
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
@@ -101,6 +104,8 @@ func _physics_process(delta: float) -> void:
 			infection.ward_left = duration
 			presented.emit()
 		during(delta, lead)
+		if barrage:
+			barrage.step(self, lead, delta)
 		if action == "walk" or walks_in_action():
 			travel(delta, lead)
 		elif action == "entrance" and flat_dist(global_position, lead.global_position) > 10:
@@ -111,14 +116,50 @@ func _physics_process(delta: float) -> void:
 			move_and_collide(_apart() * delta)
 		if zone:
 			zone.danger_time_left = maxf(time_until_impact(), 0.01)
+	if barrage and not lead:
+		enter("walk", 1.0)
 	remaining = maxf(0.0, remaining - delta)
 	if not is_beaten and remaining <= 0.0 and lead:
 		if action == "entrance":
 			has_arrived = true
 			arrived.emit()
-		advance(lead)
+		if barrage:
+			enter("barrage_rest", 1.65, true)
+		elif action == "barrage_rest":
+			enter("walk", 0.8)
+		elif not _try_barrage(lead):
+			advance(lead)
 	if figure:
-		figure.pose(global_position, heading, age, pose_action(), 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
+		var pose := pose_action()
+		if barrage:
+			pose = Barrage.TURNS[kind][1]
+		elif action == "barrage_rest":
+			pose = Barrage.TURNS[kind][2]
+		figure.pose(global_position, heading, age, pose, 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
+
+
+## Count only attack opportunities, never out-of-reach walk retries. Leave
+## the hunter's normal combo counter intact so no regular move gets skipped.
+func _try_barrage(lead: Node3D) -> bool:
+	if not Barrage.TURNS.has(kind) or has_meta("journeyman"):
+		return false
+	if kind == "bone_burner":
+		if action != "draw_bone":
+			return false
+	elif action != "walk" and not (action == "entrance" and kind in ["piper", "catcher"]):
+		return false
+	if flat_dist(global_position, lead.global_position) > float(Barrage.TURNS[kind][0]):
+		return false
+	if turns_to_barrage > 0:
+		turns_to_barrage -= 1
+		return false
+	var next := Barrage.new()
+	if not next.prepare(self, lead):
+		return false
+	enter("barrage", next.length)
+	barrage = next
+	turns_to_barrage = 3
+	return true
 
 
 ## The Hourglass holds him where he stands, his blow and its mark with him. A
@@ -197,6 +238,9 @@ func arc(radius: float, half: float) -> void:
 
 
 func clear_zone() -> void:
+	if barrage:
+		barrage.clear()
+		barrage = null
 	if is_instance_valid(zone):
 		zone.retire()
 	zone = null

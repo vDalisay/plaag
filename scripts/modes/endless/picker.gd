@@ -426,10 +426,11 @@ func _layout() -> void:
 		return
 	var view := get_viewport_rect().size
 	var n := maxi(1, offers.size())
-	var u := minf(view.y / 720.0, (view.x - 40.0) / (n * 264.0 + (n - 1) * 40.0 + 50.0))
-	u = clampf(u, 0.5, 2.0)
+	var gap := 18.0 if n > 5 else (46.0 if n < 4 else 34.0)
+	var u := minf(view.y / 720.0, (view.x - 40.0) / (n * 264.0 + (n - 1) * gap + 50.0))
+	u = minf(u, 2.0)
 	var top := view.y - 246.0 * (view.y / 720.0)
-	var step := (264.0 + (46.0 if n < 4 else 34.0)) * u
+	var step := (264.0 + gap) * u
 	var spots := PackedFloat32Array()
 	for i in offers.size():
 		var x := view.x * 0.5 + (i - (n - 1) * 0.5) * step

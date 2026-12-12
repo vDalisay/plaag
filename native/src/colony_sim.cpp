@@ -334,7 +334,7 @@ void ColonySim::set_houses(const PackedInt64Array &handles, const PackedVector3A
 }
 
 void ColonySim::set_danger_zones(const PackedFloat32Array &zones) {
-	constexpr int W = 12;
+	constexpr int W = 13;
 	const int n = (int)(zones.size() / W);
 	core.zones.resize(n);
 	const float *z = zones.ptr();
@@ -353,6 +353,7 @@ void ColonySim::set_danger_zones(const PackedFloat32Array &zones) {
 		o.dir_y = q[9];
 		o.dir_z = q[10];
 		o.feet = q[11];
+		o.lane_half = q[12];
 	}
 }
 
@@ -800,6 +801,71 @@ void ColonySim::kill_rat(int rat_id) {
 	kill_at(core, i);
 }
 
+// One pass through exposed followers for an arc, circle or trail. Gather
+// stable ids first: kill_at swaps the last slot into the hole. Death events
+// and their positions must retain the old rat_ids() encounter order.
+PackedVector3Array ColonySim::kill_in_marks(const PackedVector3Array &centres, double radius,
+		const Vector3 &direction, double half, double feet) {
+	PackedVector3Array dead;
+	const Rats &r = core.rats;
+	if (centres.is_empty() || r.count == 0) return dead;
+	const Vector3 *marks = centres.ptr();
+	const int n = int(centres.size());
+	const double r2 = radius * radius;
+	std::vector<int> victims;
+	for (int i = 0; i < r.count; ++i) {
+		if (r.state[i] >= FUNNEL_IN) continue;
+		const float x = r.pos_x[i], z = r.pos_z[i];
+		for (int j = 0; j < n; ++j) {
+			const Vector3 &at = marks[j];
+			if (half >= 0.0) {
+				if (!arc_contains(at.x, at.z, direction.x, direction.y, direction.z,
+						float(radius), float(half), float(feet), x, z)) continue;
+			} else {
+				const double dx = double(x) - at.x, dz = double(z) - at.z;
+				if (dx * dx + dz * dz > r2) continue;
+			}
+			victims.push_back(r.id[i]);
+			break;
+		}
+	}
+	return kill_marked(victims);
+}
+
+// The Executioner sweeps only the strip travelled this tick. Project onto
+// the unnormalised segment so the first and last edges are square.
+PackedVector3Array ColonySim::kill_in_lane(const Vector3 &start, const Vector3 &end, double half_width) {
+	const double dx = end.x - start.x, dz = end.z - start.z;
+	const double length2 = dx * dx + dz * dz;
+	if (length2 == 0.0) return {};
+	const double side2 = half_width * half_width * length2;
+	const Rats &r = core.rats;
+	std::vector<int> victims;
+	for (int i = 0; i < r.count; ++i) {
+		if (r.state[i] >= FUNNEL_IN) continue;
+		const double x = r.pos_x[i] - start.x, z = r.pos_z[i] - start.z;
+		const double along = x * dx + z * dz;
+		const double across = x * dz - z * dx;
+		if (along >= 0.0 && along <= length2 && across * across <= side2)
+			victims.push_back(r.id[i]);
+	}
+	return kill_marked(victims);
+}
+
+PackedVector3Array ColonySim::kill_marked(const std::vector<int> &victims) {
+	const Rats &r = core.rats;
+	PackedVector3Array dead;
+	if (victims.empty()) return dead;
+	dead.resize(victims.size());
+	Vector3 *positions = dead.ptrw();
+	for (int id : victims) {
+		const int i = index_of(id);
+		*positions++ = Vector3(r.pos_x[i], 0.0f, r.pos_z[i]);
+		kill_at(core, i);
+	}
+	return dead;
+}
+
 PackedVector3Array ColonySim::rat_positions(bool pups) const {
 	PackedVector3Array out;
 	const Rats &r = core.rats;
@@ -1001,6 +1067,8 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("rat_info", "id"), &ColonySim::rat_info);
 	ClassDB::bind_method(D_METHOD("damage_rat", "id", "damage"), &ColonySim::damage_rat);
 	ClassDB::bind_method(D_METHOD("kill_rat", "id"), &ColonySim::kill_rat);
+	ClassDB::bind_method(D_METHOD("kill_in_lane", "start", "end", "half_width"), &ColonySim::kill_in_lane);
+	ClassDB::bind_method(D_METHOD("kill_in_marks", "centres", "radius", "direction", "half", "feet"), &ColonySim::kill_in_marks);
 	ClassDB::bind_method(D_METHOD("rat_positions", "pups"), &ColonySim::rat_positions);
 
 	ClassDB::bind_method(D_METHOD("hide_all_in", "house", "door", "normal"), &ColonySim::hide_all_in);

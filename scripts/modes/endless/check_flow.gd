@@ -1341,6 +1341,9 @@ func check_inquisitor_end() -> void:
 	var outrun_before: int = int(boss.rec["chains_outrun"])
 	chain = await _inquisitor_hooked(boss, true, 15.0)
 	if chain != null:
+		# Let him take in the slack before the sprint. With a wide starting
+		# separation some seals would otherwise end before the breaking point.
+		_inquisitor_put_lead(boss.ring_at + _inquisitor_away(boss) * 6.0)
 		while is_instance_valid(boss) and not chain.over and chain.hooked < InquisitorSealedScript.HELD_AT_LEAST + 0.15:
 			await get_tree().physics_frame
 		# Run for the free spot inside the seal farthest from his hand.
@@ -1449,6 +1452,16 @@ func check_inquisitor_end() -> void:
 	while is_instance_valid(boss) and not boss.over and Run.now_ms() - start < 12000:
 		_inquisitor_tend()
 		if not get_tree().paused:
+			# A competing attack can wipe the entire catch before the first
+			# pull. Stage fresh Adults for another throw within the same limit.
+			if knot != null and knot.over:
+				knot = null
+				knot_from = INF
+				boss.saw_two = false
+				for k in stock.size():
+					if not sim.has_rat(stock[k]):
+						stock[k] = sim.add_rat(false, knot_at)
+				boss._chain_t = 0.0
 			for c: InquisitorSealedScript.Chain in boss.chains:
 				if not c.on_lead and not c.over:
 					knot = c
@@ -3012,9 +3025,11 @@ func check_gnaws() -> void:
 	var was_calm: bool = Settings.reduce_motion
 	Settings.reduce_motion = true
 	var calm_jolts: int = g.jolts
-	var calm_rats: int = g.gnaw(at, Gnaws.LESSER, 0.5)
+	# Use the living Colony's current location after the Journeyman fight.
+	var calm_at := Vector3(lead.position.x, 0.0, lead.position.z)
+	var calm_rats: int = g.gnaw(calm_at, Gnaws.LESSER, 0.5)
 	await wait_seconds(0.3)
-	check(calm_rats >= 10 and g.jolts == calm_jolts and not _gnaw_near(g, at, Gnaws.LESSER).is_empty(),
+	check(calm_rats >= 10 and g.jolts == calm_jolts and not _gnaw_near(g, calm_at, Gnaws.LESSER).is_empty(),
 		"Gnaws: in Reduced motion the pile still shows and lands without a shake (%d rats, %d jolts)" % [calm_rats, g.jolts - calm_jolts])
 	Settings.reduce_motion = was_calm
 
@@ -3126,7 +3141,7 @@ func _clear_street(at: Vector3, keep: Array = []) -> void:
 
 
 ## Arsenal & Hands lane checks (Decisions 8 & 9): one pick per hand with Grasp 0,
-## two picks with Grasp 1, back-to-back banked hands, Wide Hand rank 2 showing
+## wider choices with Grasp 1, paced banked hands, Wide Hand rank 2 showing
 ## five cards, and the base-set Arsenal lock / unlock rules.
 func check_arsenal() -> void:
 	const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
@@ -3142,7 +3157,6 @@ func check_arsenal() -> void:
 	var was_next_hand: float = scene.next_hand
 	var was_choice_after: float = scene.choice_after
 	var was_picks: int = scene.hand_picks
-	var was_chain: bool = scene._banked_chain
 	var was_offer: String = scene.current_offer
 	var was_requests: Array[String] = scene.requests.duplicate()
 	var was_abom: String = scene.abomination
@@ -3163,67 +3177,45 @@ func check_arsenal() -> void:
 		await wait_seconds(0.15)
 	scene.effects.totals.erase("choice")
 
-	# 1. Grasp 0 grants 1 pick per hand, and two banked hands open back to back.
+	# 1. Grasp 0 grants 1 pick per hand, and the next banked hand waits.
 	Nest.forced = {}
 	Arsenal.all_open = true
 	check(scene.picks_per_hand() == 1, "Arsenal: Grasp 0 grants 1 pick per hand (%d)" % scene.picks_per_hand())
 	scene.banked = 2
-	scene._banked_chain = false
 	scene.choice_after = 0.0
 	scene.next_hand = scene.director.elapsed - 0.1
 	var t0 := Run.now_ms()
 	while not picker.visible and Run.now_ms() - t0 < 8000:
 		await get_tree().process_frame
-	var h1_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 1 and scene._banked_chain
+	var h1_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 1
 	if picker.visible and not picker.offers.is_empty():
 		var first_id: String = (picker.offers[0] as PerkDef).id
 		picker.select(first_id)
 	t0 = Run.now_ms()
 	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
-	# The second banked hand opens automatically after the short beat.
-	t0 = Run.now_ms()
-	while not picker.visible and Run.now_ms() - t0 < 8000:
-		await get_tree().process_frame
-	var h2_ok: bool = picker.visible and picker.picks == 1 and scene.hand_picks == 1 and picker.offers.size() == 3 and scene.banked == 0 and not scene._banked_chain
-	check(h1_ok and h2_ok, "Arsenal: two banked hands open back to back as 1-of-3 with Grasp 0 (h1=%s h2=%s)" % [h1_ok, h2_ok])
-	if picker.visible and not picker.offers.is_empty():
-		var second_id: String = (picker.offers[0] as PerkDef).id
-		picker.select(second_id)
-	t0 = Run.now_ms()
-	while picker.visible and Run.now_ms() - t0 < 1500:
-		await get_tree().process_frame
-	await wait_seconds(0.45)
-	check(not picker.visible and scene.next_hand > scene.director.elapsed + 10.0,
-		"Arsenal: after banked hands drain, the next hand waits HAND_GAP")
+	await wait_seconds(0.65)
+	check(h1_ok and not picker.visible and scene.banked == 1 and scene.next_hand > scene.director.elapsed + 30.0,
+		"Arsenal: the next banked level waits a full hand interval")
 
-	# 2. Grasp 1 grants 2 picks from one hand.
+	# 2. Grasp adds an option, never another pick.
 	Nest.forced = {"grasp": 1}
-	check(scene.picks_per_hand() == 2, "Arsenal: Grasp 1 grants 2 picks per hand (%d)" % scene.picks_per_hand())
 	scene.banked = 2
-	scene._banked_chain = false
 	scene.choice_after = 0.0
 	scene.next_hand = scene.director.elapsed - 0.1
 	t0 = Run.now_ms()
 	while not picker.visible and Run.now_ms() - t0 < 8000:
 		await get_tree().process_frame
-	var g1_ok: bool = picker.visible and picker.picks == 2 and scene.hand_picks == 2 and scene.banked == 0
-	check(g1_ok, "Arsenal: Grasp 1 opens a 2-pick hand from 2 banked levels")
-	if picker.visible and picker.offers.size() >= 2:
-		var pick_a: String = (picker.offers[0] as PerkDef).id
-		picker.select(pick_a)
-		if picker.visible and not picker.offers.is_empty():
-			var pick_b: String = (picker.offers[0] as PerkDef).id
-			picker.select(pick_b)
-	elif picker.visible:
-		picker.select("")
+	check(picker.visible and picker.picks == 1 and picker.offers.size() == 4 and scene.banked == 1,
+		"Arsenal: Grasp 1 offers one of four without consuming the next level")
+	if picker.visible:
+		picker.select(picker.offers[0].id)
 	t0 = Run.now_ms()
 	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
 
 	# 3. Wide Hand rank 2 shows five cards and never exceeds the five-card cap.
 	scene.next_hand = INF
-	scene._banked_chain = false
 	Nest.forced = {"wide_hand": 2}
 	scene.hand_picks = 1
 	scene.current_offer = "Blight 10"
@@ -3333,7 +3325,6 @@ func check_arsenal() -> void:
 	scene.next_hand = was_next_hand
 	scene.choice_after = was_choice_after
 	scene.hand_picks = was_picks
-	scene._banked_chain = was_chain
 	scene.current_offer = was_offer
 	scene.requests = was_requests
 	if had_choice:
@@ -4419,19 +4410,16 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	var grasp_forced: Dictionary = scene.Nest.forced.duplicate()
 	scene.Nest.forced["grasp"] = 2
+	scene.Nest.forced["wide_hand"] = 2
 	scene.hand_picks = scene.picks_per_hand()
 	scene.current_offer = "Blight 9"
 	scene._offer()
-	check(picker.offers.size() == 5 and picker.picks == 3, "A Grasp-2 banked hand grants three of five")
-	var before := {}
-	var took: Array[String] = []
-	for perk in picker.offers:
-		before[perk.id] = int(scene.stacks.get(perk.id, 0))
-	for i in 3:
-		took.append(picker.offers[0].id)
-		picker.select(took[-1])
+	check(picker.offers.size() == 7 and picker.picks == 1, "Grasp and Wide Hand together offer one of seven")
+	var selected_id: String = picker.offers[0].id
+	var before := int(scene.stacks.get(selected_id, 0))
+	picker.select(selected_id)
 	await wait_seconds(0.4)
-	check(not picker.visible and took.all(func(id): return int(scene.stacks[id]) == before[id] + 1), "Three Perks taken from one hand")
+	check(not picker.visible and int(scene.stacks[selected_id]) == before + 1, "One choice closes the Blight hand")
 	scene.Nest.forced = grasp_forced
 	scene.hand_picks = 1
 	var doctor: Node = scene.call_hunter("doctor")

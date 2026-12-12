@@ -1,4 +1,4 @@
-"""The title's gallows oak, its crows and the two great bells (TITLE2, after the user's
+"""The title's gallows oak, its crows and the bell (TITLE2, after the user's
 playtest: "the tree and crows look goofy. The bells also look bad").
 
 menus.py registers the pieces; this file only cuts them. Units are page units (720 to
@@ -203,13 +203,13 @@ def oak_parts():
     the rope; the crown clawing up into the moon; a crooked arm out to the right on the
     night; dead stubs. Corners ('c') are the oak's elbows."""
     B = {}
-    B['trunk'] = Bough([(4, 30), (0, -14), (-8, -60), (0, -112), (-12, -166), (-26, -210), (-34, -244)],
-                       [98, 76, 62, 58, 54, 50, 42], 701, knots=[(.3, -1, .16, .07), (.6, 1, .12, .06), (.86, -1, .14, .05)], gnarl=.08)
+    B['trunk'] = Bough([(4, 30), (-7, -14), (-23, -60), (1, -112), (-6, -166), (-38, -211), (-34, -244)],
+                       [126, 112, 80, 72, 61, 64, 51], 701, knots=[(.3, -1, .16, .07), (.6, 1, .12, .06), (.86, -1, .14, .05)], gnarl=.08)
     B['root_l'] = Bough([(-14, -62), (-40, -50), (-62, -36, 'c'), (-82, -24)], [32, 22, 13, 5], 702, gnarl=.1)
     B['root_r'] = Bough([(22, -48), (46, -32), (64, -16, 'c'), (86, -2)], [30, 19, 10, 4], 704, gnarl=.1)
     B['root_r2'] = Bough([(10, -24), (30, -10), (42, 6)], [24, 13, 4], 705, gnarl=.1)
-    B['gallows'] = Bough([(-22, -206), (-70, -258, 'c'), (-140, -282), (-200, -307, 'c'), (-250, -326), (-292, -339), (-344, -350, 'c'), (-392, -373), (-424, -396)],
-                         [52, 42, 35, 31, 27, 24, 19, 13, 8], 706, end='broken', knots=[(.2, 1, .2, .05), (.46, -1, .12, .04), (.72, 1, .1, .04)], gnarl=.07)
+    B['gallows'] = Bough([(-22, -206), (-72, -259), (-135, -270), (-200, -313), (-250, -307), (-292, -339), (-344, -350, 'c'), (-392, -373), (-424, -396)],
+                         [69, 54, 43, 35, 31, 26, 19, 13, 8], 706, end='broken', knots=[(.2, 1, .2, .05), (.46, -1, .12, .04), (.72, 1, .1, .04)], gnarl=.07)
     B['g_up'] = Bough([(-136, -284), (-150, -322, 'c'), (-136, -358), (-148, -388)], [18, 13, 9, 4], 713, gnarl=.08)
     B['leader'] = Bough([(-34, -236), (-46, -282, 'c'), (-30, -322), (-42, -362)], [44, 36, 30, 24], 707, knots=[(.55, 1, .16, .06)])
     B['crown_l'] = Bough([(-42, -352), (-76, -380, 'c'), (-92, -420), (-124, -440, 'c'), (-140, -468)], [25, 18, 13, 9, 4], 708, gnarl=.08)
@@ -255,6 +255,34 @@ def oak_claws():
 def tree_layers():
     B = oak_parts()
     claws = oak_claws()
+    # The right crown reaches over the black. Leave slits of sky between the
+    # smaller returning limbs, and open the fork of the trunk to a long hollow.
+    crooked = [
+        ([(10,-163),(62,-190),(117,-184),(150,-206),(183,-205),(225,-224)],23),
+        ([(109,-185),(148,-165),(183,-170),(216,-156)],11),
+        ([(153,-206),(168,-243),(188,-256),(195,-294)],10),
+        ([(168,-244),(158,-268),(165,-285)],5),
+        ([(6,-180),(11,-106),(55,-70),(91,-50),(87,-34)],25),
+        ([(34,-94),(62,-110),(92,-104),(123,-124)],10),
+        ([(57,-109),(70,-132),(92,-149)],5),
+        ([(-42,-301),(-20,-338),(21,-345),(46,-385),(95,-406)],23),
+        ([(17,-345),(37,-335),(88,-360),(108,-398),(134,-410)],11),
+        ([(44,-379),(38,-414),(51,-450)],8),
+        ([(86,-360),(145,-361),(181,-390)],6),
+        ([(-147,-318),(-184,-350),(-203,-390),(-247,-409),(-265,-446)],12),
+        ([(-200,-386),(-173,-408),(-177,-443)],6),
+        ([(-243,-408),(-282,-410),(-309,-397)],5),
+        ([(-321,-344),(-347,-374),(-341,-402),(-376,-431)],9),
+        ([(-352,-353),(-384,-350),(-401,-331),(-428,-345)],8),
+        ([(-282,-337),(-303,-365),(-331,-375)],6),
+        ([(-52,-239),(-117,-244),(-167,-267),(-200,-262)],14),
+        ([(-189,-302),(-240,-292),(-257,-271)],8)]
+    for j,(points,width) in enumerate(crooked):
+        claws.append(taper(points,width,.4,mid=width*.47))
+        if width >= 8:
+            x,y = points[-2]
+            dx,dy = np.subtract(points[-1],points[-2])
+            claws.append(twig_hand((x,y),math.atan2(dy,dx)+(.68 if j%2 else -.65),31,4,63+j,2))
     ink = U(*[b.shape for b in B.values()], *claws)
     moon = MOON_C
     cuts = []
@@ -288,7 +316,12 @@ def tree_layers():
     bark = bark.difference(knot)
     # The moon's light on the edges that stand on the night.
     rim_ = moon_rim(ink, 3.0, 61, .2, run=(16, 54), gap=(6, 18))
-    return [('k', ink), ('b', U(bark, rim_))]
+    # Fine tips need daylight on both sides over the dark field.
+    night = ink.buffer(1.65).difference(Point(*moon).buffer(MOON_RR-2))
+    grain = G((2,-171,-17,-56,6,-14),(-21,-98,-29,-32,4,9),(-14,-116,-35,-42,2.7,8),
+              (21,-163,68,-185,4,-4),(60,-185,131,-192,3,3),(-29,-317,21,-344,3,-3),
+              (-198,-312,-249,-314,3.5,-9),(-198,-319,-232,-317,2,-4))
+    return [('b',night),('k',ink),('b',U(bark,rim_,grain.intersection(ink.buffer(-1.5))))]
 
 
 def perch_on(name, x, B=None):
@@ -301,7 +334,7 @@ def perch_on(name, x, B=None):
 
 
 # The perched crows: bough, x, scale, drawing (0 hunched, 2 mantled), facing +x (1) or -x.
-PERCH_PLAN = [('gallows', -206, 1.0, 0, 0), ('gallows', -368, .92, 2, 1), ('gallows', -112, .86, 0, 1), ('arm_r', 84, .9, 0, 0), ('crown_l', -66, .8, 0, 1)]
+PERCH_PLAN = [('gallows', -223, .95, 0, 0), ('gallows', -101, .8, 0, 1), ('arm_r', 94, .94, 0, 0)]
 
 
 def perches():
@@ -518,6 +551,34 @@ def crow_fly_layers(k):
     tailcut = sliver(np.array([(18, 2), (30, 3), (41, 2)]), 1.8, .5)
     bone = U(c1, c2, keel, ridge, tailcut).intersection(ink.buffer(-.8))
     return [('k', ink), ('b', bone)]
+
+
+def title_flight(frame):
+    """Side-on raven, facing left. Open primaries on the drive, swept back on recovery."""
+    reseed(911+frame)
+    body = S((-56,-4,'c'),(-46,-10),(-37,-10),(-29,-15),(-17,-13),(-9,-7),
+             (17,-4),(30,1),(57,1,'c'),(52,6,'c'),(57,9,'c'),(48,11,'c'),(52,15,'c'),
+             (24,10),(5,13),(-10,14),(-25,10),(-33,4,'c'),(-34,7,'c'),(-40,-4,'c'))
+    # The wrist flexes ahead of the primaries. The far wing leads the near one.
+    def wing(pose):
+        rest = S((-17,4),(-20,-24),(-15,-46),(-4,-58),(13,-52),(25,-37),
+                 (18,-21),(11,1))
+        quills = []
+        for i,(x,y) in enumerate([(6,-76),(21,-73),(34,-64),(44,-52),(47,-40),(45,-29),(38,-20)]):
+            a=(-7+i*3,-41+i*3)
+            quills.append(taper([a,(.45*a[0]+x*.55,.66*y+.34*a[1]),(x,y)],14,.35,n=5,mid=8))
+        coverts = G((-15,-8,-11,-46,3.8,-3),(-7,-12,1,-41,3,-2),
+                    (-2,-10,11,-35,2.7,-2),(6,-12,18,-28,2.2,-1),
+                    (7,-47,19,-63,2.2,1),(13,-42,30,-54,2.1,1))
+        w=U(rest,*quills)
+        sy,angle,dx=[(.91,4,0),(.46,29,0),(-.32,-32,0),(-.78,-9,0),
+                     (-.46,-34,3),(.46,38,5)][pose]
+        return ML([('k',w),('b',coverts)],1,sy,angle,dx,0,o=(0,0))
+    near=wing(frame)
+    far=ML(wing((frame+1)%6),.83,.77,-17,-15,-4,o=(0,0))
+    neck=G((-34,-7,-24,-10,2,-1),(-51,-6,-37,-7,1.8),(-32,-2,-18,8,2.8,2),
+           (-23,4,-6,11,2.4,1),(16,6,47,10,2.6,-1),(25,4,46,5,1.7,-1))
+    return [*far,('k',body),('b',neck),*near]
 
 
 # ------------------------------------------------------------------ the bells

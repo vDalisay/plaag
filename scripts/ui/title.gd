@@ -237,9 +237,9 @@ func play() -> void:
 	if not bool(Settings.get("story_seen")) and ResourceLoader.exists(STORY_SCENE):
 		# The Telling, then the First Night (docs/adr/0013), then the Shire.
 		get_tree().root.set_meta(&"story_after", "round" if Run.first_night_done else "night")
-		Run.go(STORY_SCENE, true)
+		Run.go(STORY_SCENE, true, true)
 		return
-	Run.open_shire(true)
+	Run.go(Run.SHIRE_SCENE, true, true)
 
 
 func _open_settings() -> void:
@@ -290,9 +290,10 @@ func _draw_words() -> void:
 	var w: Node2D = page.words
 	var font := UiKit.body_font()
 	var x := -page.half + MARGIN
-	w.draw_string(font, Vector2(x, NAME_Y), "Plaag", HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, MenuArt.BONE_COLOR)
+	w.draw_string(font, Vector2(x, NAME_Y - 9), "Black Death", HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, MenuArt.BONE_COLOR)
+	w.draw_string(font, Vector2(x + 2, NAME_Y + 24), "Rise of the Rat King", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, MenuArt.BONE_COLOR)
 	for i in ENTRIES.size():
-		var col := MenuArt.BONE_COLOR if i == focus else MenuArt.GREY_COLOR
+		var col := MenuArt.BONE_COLOR if i == focus else Color(MenuArt.DIMS[1])
 		w.draw_string(font, Vector2(x, FIRST_Y + LINE * i), ENTRIES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, col)
 	# The claw at the chosen word: one cut, then three.
 	var cuts := 1 if page.step - _claw_at < 1 and not page.reduced else 3

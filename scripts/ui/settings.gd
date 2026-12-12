@@ -241,6 +241,7 @@ static func _load_color(cfg: ConfigFile, key: String, fallback: Color) -> Color:
 func _apply_window() -> void:
 	if DisplayServer.get_name() == "headless" or OS.has_feature("web"):
 		return
+	get_window().title = "Black Death: Rise of the Rat King"
 	# Launched with `-- --windowed` (tests, probes, screenshots): leave the
 	# window as the command line made it, whatever the saved setting.
 	if "--windowed" in OS.get_cmdline_user_args():
@@ -248,3 +249,8 @@ func _apply_window() -> void:
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want and (fullscreen or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 		DisplayServer.window_set_mode(want)
+	# Only decorate a standalone Windows frame. Probes and embedded play
+	# already own their borders, and fullscreen has no caption.
+	if DisplayServer.get_name() == "Windows" and not get_window().borderless:
+		var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
+		WindowCut.apply(0 if fullscreen else handle)

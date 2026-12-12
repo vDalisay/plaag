@@ -298,11 +298,12 @@ struct HouseEntry {
 };
 
 // A danger zone: the cached cull circle (refreshed at 10 Hz by the Colony) and
-// the live shape (circle, or arc of `arc_half` either side of `dir`).
+// the live shape (circle, arc, or charge lane along dir).
 struct Zone {
 	float cx = 0.0f, cz = 0.0f, r = 0.0f;
 	bool active = false;
 	float live_cx = 0.0f, live_cz = 0.0f, live_r = 0.0f;
+	float lane_half = 0.0f;
 	float arc_half = 0.0f;
 	float dir_x = 0.0f, dir_y = 0.0f, dir_z = -1.0f;
 	float feet = 0.0f;

@@ -119,6 +119,10 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 	await _until(flow, func() -> bool: return night.drunkard != null, 5.0)
 	var drunk: Node3D = night.drunkard
 	flow.check(drunk != null and not drunk.dead and bool(lead.no_litters), "Drunkard: asleep in the road, no litters yet")
+	if _filming():
+		_put(scene, drunk.global_position + Vector3(-3.9, 0.0, 1.3))
+		await flow.wait_seconds(1.0)
+		await _shot(scene, "asleep")
 	# A Lead Rat recoils after each swipe: it is put back beside him, as a hand would hold it there.
 	for k in 40:
 		if drunk.dead:

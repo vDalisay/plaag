@@ -214,4 +214,4 @@ func ruin(cell: Vector2i, what: Array) -> void:
 ## The fence round each that is still to be won, in the picture.
 func yards(vfx: Object, s: RefCounted) -> void:
 	var lost: bool = s.state == "failed"
-	vfx.areas.hold(vfx.Areas.Kind.YARD, s.at, float(rites.RADIUS[s.kind]), Knife.RED, -1.0 if lost else s.progress, STYLE[s.kind])
+	vfx.areas.hold(vfx.Areas.Kind.YARD, s.at, rites.radius(s), Knife.RED, -1.0 if lost else s.progress, STYLE[s.kind])

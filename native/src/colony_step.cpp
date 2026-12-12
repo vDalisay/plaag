@@ -43,7 +43,11 @@ int zone_at(const SimCore &c, float px, float pz) {
 		if (!z.active) {
 			continue;
 		}
-		if (z.arc_half <= 0.0f) {
+		if (z.lane_half > 0.0f) {
+			const float lx = px - z.live_cx, lz = pz - z.live_cz;
+			if (std::abs(lx * z.dir_x + lz * z.dir_z) <= z.live_r &&
+					std::abs(lx * z.dir_z - lz * z.dir_x) <= z.lane_half) return k;
+		} else if (z.arc_half <= 0.0f) {
 			const float lx = px - z.live_cx;
 			const float lz = pz - z.live_cz;
 			if (lx * lx + lz * lz <= z.live_r * z.live_r) {
@@ -431,6 +435,12 @@ void step_colony(SimCore &c, float delta) {
 					const Zone &z = c.zones[zi];
 					float ox = px - z.cx;
 					float oz = pz - z.cz;
+					if (z.lane_half > 0.0f) {
+						// Escape across the lane, never along the charge.
+						const float sign = ox * z.dir_z < oz * z.dir_x ? -1.0f : 1.0f;
+						ox = sign * z.dir_z;
+						oz = -sign * z.dir_x;
+					}
 					float ol = std::sqrt(ox * ox + oz * oz);
 					if (ol < 0.01f) {
 						ox = std::sin(r.phase[i]);

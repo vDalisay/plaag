@@ -2116,13 +2116,84 @@ beat_bite()
 # hissing ('h'); the tail cut apart (lean_tail0..3) so it flicks by itself, under the
 # body at the same origin. Lit from behind by the moon: the light comes from up-left.
 LEAN_TURNS = [-4.0, -9.0, -14.0, -19.0]
-LEAN_LIGHT = (-.6, -1.0)
+
+
+def title_rat(turn, breath=0, jaw=0, hiss=False):
+    """The Lead Rat in profile. The crown and snout turn as one over planted toes."""
+    import lead
+    reseed(917)
+    b = 2.5 * breath
+    haunch = S((1,74),(7,51-b),(24,38-b),(47,35-b),(71,42-b),
+                (96,51-b),(108,63),(99,89),(80,96),(55,99),(22,97),(9,93))
+    # Three raised locks break the same low arc as the Lead Rat's dorsal tufts.
+    pelt = P_((3,62),(0,43),(12,48),(9,34-b),(27,40-b),(24,28-b),(44,35-b),
+              (40,26-b),(62,37-b),(59,31-b),(87,46-b),(79,45-b),(97,53),
+              (94,73),(29,75))
+    rear = S((10,75),(24,61),(44,67),(48,83),(34,97,'c'),(44,108,'c'),
+             (49,112),(28,112),(20,105),(17,97),(10,91))
+    elbow = S((80,67),(96,70),(93,88),(85,99,'c'),(96,109,'c'),
+              (103,111),(99,115),(80,112),(71,100),(73,88))
+    def toes(x,y):
+        return U(*[taper([(x-4,y),(x+3,y+i*2),(x+8-abs(i),y+i*3+1)],3.3,.35,n=4)
+                   for i in (-1,0,1)])
+    body = U(haunch,pelt,rear,elbow,toes(47,114),toes(98,114),
+             M(elbow,dx=14,dy=-1),toes(113,111),M(rear,dx=-13,dy=2),toes(34,114))
+    grain = G((7,68,31,43-b,3,-7),(12,65,32,49-b,2.4,-5),(20,67,43,59,3.8,-7),
+              (32,60,45,75,3,-4),(43,77,32,95,3,-1),(27,86,33,96,2,1),
+              (22,98,36,109,2,1),(82,70,75,96,3,2),(96,78,87,101,3,2),
+              (77,100,92,111,2,1),(50,67,60,89,3.2,2),(59,62,69,85,2.4,2),
+              (18,44,12,37-b,1.8),(39,41,28,33-b,2.4),(58,41,45,31-b,2))
+    locks = []
+    for x,y,n in [(36,41,5),(48,49,4),(58,56,3)]:
+        for i in range(n):
+            u,v=x+i*10,y+i*3.1-b
+            locks.append(gouge((u+10,v+4),(u-4-i%3,v-2),3.7-i*.28,.95+i*.24))
+    # Paired round ears, a bulging cheek, a black nose button and chisel incisors.
+    neck=(92,67-b)
+    def turn_head(g):
+        return affinity.rotate(affinity.translate(g,0,-b),turn,origin=neck)
+    def bite(g):
+        return affinity.rotate(g,jaw,origin=(106,78))
+    skull = S((78,65),(85,52),(99,47),(113,51),(125,60),(139,69),(148,74),
+              (145,79),(129,82),(117,88),(100,90),(81,84))
+    ear = S((84,62),(72,56),(67,42),(70,32),(79,29),(89,34),(94,46),(91,58))
+    ear = ear.difference(P_((65,36),(74,41),(65,42)))
+    inner = S((85,59),(75,51),(72,38),(77,34),(85,37),(89,45),(86,53,'c'),
+              (81,41),(77,40),(80,49))
+    low = bite(S((104,81),(120,80),(139,81),(135,86),(122,91),(111,90)))
+    teeth = U(P_((138,79),(143,78),(141,86),(138,87)),bite(P_((131,85),(134,79),(136,79),(135,86))))
+    whisk = G((135,76,165,63,1.6,-2),(134,75,172,73,1.7,-3),
+              (131,77,172,85,1.7,-2),(134,79,159,95,1.3,-1))
+    skull = U(skull,ear,low,ell(147,75,4.3,4),teeth.buffer(1.15))
+    cuts = G((93,52,111,55,2.7,-3),(111,58,125,65,2.8,-.4),(122,64,140,73,2,1),
+             (99,63,83,70,3,.8),(103,68,89,76,3.3,1),(107,73,96,81,2.3,.8),
+             (110,76,125,79,2,1),(118,81,137,80,2,1),(143,74,148,73,1.5,-1))
+    cuts = U(cuts,inner,teeth,bite(G((111,86,133,85,2,1.8))))
+    light = U(grain,*locks).intersection(body.buffer(-.8)).difference(turn_head(skull))
+    cx,cy=turn_pt((105,51-b),turn,neck)
+    return [('b',body.buffer(1.1)),('k',U(body,turn_head(skull),turn_head(whisk))),('b',U(light,turn_head(cuts))),
+            ('r',turn_head(ell(116,65,4.2,3.6))),('b',turn_head(ell(117,64,1.2))),
+            *lead.crown_at(cx,cy,.83,9+turn)]
+
+
+def title_tail(swing=0, wave=0, phase=0):
+    """Thickening at the haunch. A loose hook lifts clear of the slope."""
+    y = swing*1.6
+    pts=[(14,79),(-8,83),(-28,102),(-51,113),(-77,115-wave),
+         (-105,111-y),(-126,95-y),(-139,92-y+wave),(-149,100-y+wave)]
+    tail = taper(pts,12,.45,mid=6)
+    cuts = [sl(pts[:5],2.2)]
+    for x in range(-48,0,7):
+        cuts.append(gouge((x-8,80),(x+7,120),1.6,.6))
+    return [('b',tail.buffer(1.25)),('k',tail),('b',U(*cuts).intersection(tail.buffer(-1)))]
+
+
 for _k, _turn in enumerate(LEAN_TURNS):
     for _sfx, _kw in [('', {}), ('b', dict(breath=.9)), ('h', dict(jaw=24, hiss=True, breath=.5))]:
         register('lean_%d%s' % (_k, _sfx), [-12, 0, 190, 128],
-                 (lambda turn=_turn, kw=_kw: rat(turn=turn, eye='red', crown=True, light=LEAN_LIGHT, with_tail=False, **kw)), 'lean')
+                 (lambda turn=_turn, kw=_kw: title_rat(turn, **kw)), 'lean')
 for _k, _kw in enumerate([dict(), dict(swing=6, wave=4, phase=.2), dict(swing=12, wave=7, phase=.45), dict(swing=5, wave=-5, phase=.7)]):
-    register('lean_tail%d' % _k, [-180, 34, 196, 128], (lambda kw=_kw: rat_tail(light=LEAN_LIGHT, **kw)), 'lean')
+    register('lean_tail%d' % _k, [-180, 34, 196, 128], (lambda kw=_kw: title_tail(**kw)), 'lean')
 
 
 # ================================================================== export

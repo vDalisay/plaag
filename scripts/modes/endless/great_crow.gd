@@ -41,7 +41,7 @@ const STAGE_PINIONS := [0, 0, 0, 2, 3, 4]
 const SPAN_MOST := 0.34
 const SPAN := 7.1
 ## Share of _dive_dur spent dropping from wheeling height to street level (ease-in).
-const DIVE_DROP_SHARE := 0.55
+const DIVE_DROP_SHARE := 0.26
 const STREET_LIFT := 1.6
 const GCROW_KEYS: PackedStringArray = ["gcrow0", "gcrow1", "gcrow2", "gcrow3", "gcrow4", "gcrow5"]
 const GCROW_SHADOW_KEYS: PackedStringArray = [
@@ -78,6 +78,8 @@ var _dive_half := 4.0
 var _dive_surge := false
 var _sweep_left := 0.0
 var _vfx_left := 0.0
+var _pull_from := Vector3.ZERO
+var _struck := false
 var _carried: Array[Person] = []
 
 # ---- drawing
@@ -161,13 +163,15 @@ func tick(delta: float, strike: bool) -> void:
 				dives += 1
 				if _dive_surge:
 					surge_dives += 1
-				if arms.figures:
-					GameFeel.shake_camera(arms.get_tree(), 0.18 + 0.04 * st)
+				_struck = false
 
 		DIVE:
 			_t += delta
 			var u := clampf(_t / maxf(0.1, _dive_dur), 0.0, 1.0)
-			var along := lerpf(0.0, _dive_len, u)
+			# First contact is the start of the promised corridor. Keep the
+			# attack's old time on the ground, including its sweep cadence.
+			var run := maxf(0.0, (u - DIVE_DROP_SHARE) / (1.0 - DIVE_DROP_SHARE))
+			var along := _dive_len * run if u >= DIVE_DROP_SHARE else -3.0 * (1.0 - pow(u / DIVE_DROP_SHARE, 2.0))
 			var head_xz := _dive_origin + _dive_dir * along
 			head_xz.y = 0.0
 			var drop_t := clampf(u / DIVE_DROP_SHARE, 0.0, 1.0)
@@ -182,24 +186,29 @@ func tick(delta: float, strike: bool) -> void:
 			pos = Vector3(head_xz.x, dive_y, head_xz.z)
 			yaw = atan2(_dive_dir.x, _dive_dir.z)
 
-			_carry_crowd(delta, head_xz, u)
+			if u >= DIVE_DROP_SHARE:
+				_carry_crowd(delta, head_xz, run)
 
 			_sweep_left -= delta
-			if _sweep_left <= 0.0:
+			if not _struck and u >= DIVE_DROP_SHARE:
+				_struck = true
+				if arms.figures:
+					InkEffects.mark(arms.get_tree(), &"crack", head_xz, yaw, _dive_half * 0.65, 1.1)
+					GameFeel.shake_camera(arms.get_tree(), 0.22 + 0.04 * st)
+			if _struck and _sweep_left <= 0.0:
 				_sweep_left = 0.06
 				var dive_power: float = (78.0 + 28.0 * st) * (1.25 if _dive_surge else 1.0) * arms.scale_damage() * (0.9 + 0.18 * girth)
-				var struck: int = arms._sweep(head_xz, _dive_half, dive_power, "great_crow", 0, 11.0)
+				arms._sweep(head_xz, _dive_half, dive_power, "great_crow", 0, 11.0)
 				_blind_corridor(head_xz, _dive_half * 1.1, 3.0 + 0.4 * st)
 				_batter_houses(head_xz, _dive_half + 1.4)
 				if arms.figures and _vfx_left <= 0.0:
 					_vfx_left = 0.09
 					InkEffects.play(arms.get_tree(), &"endless_wave", head_xz, _dive_dir, _dive_half * 0.55)
 					arms.murder.throw_feathers(pos, 3, 0.9 * arms.murder.view_scale(), _dive_dir * 9.0)
-					if struck > 0:
-						GameFeel.shake_camera(arms.get_tree(), minf(0.36, 0.12 + struck * 0.015))
 
 			if u >= 1.0:
 				state = PULLUP
+				_pull_from = pos
 				_t = 0.0
 				_start_alt = alt
 				_dive_cd = 2.0 if _dive_surge else 1.4
@@ -211,7 +220,7 @@ func tick(delta: float, strike: bool) -> void:
 			var climb := 1.0 - (1.0 - u) * (1.0 - u)
 			var orbit: float = STAGE_ORBIT[st] * arms.reach()
 			var want := lead.position + Vector3(cos(angle) * orbit, STAGE_HEIGHT[st], sin(angle) * orbit)
-			pos = pos.lerp(want, u)
+			pos = _pull_from.lerp(want, smoothstep(0.0, 1.0, u)) + _dive_dir * (16.0 * u * (1.0 - u))
 			alt = lerpf(_start_alt, 1.0, climb)
 			if u >= 1.0:
 				state = WHEEL
@@ -232,7 +241,7 @@ func _begin_dive(by_surge: bool, st: int) -> void:
 	_dive_half = (3.4 + 0.72 * st) * (1.18 if by_surge else 1.0) * arms.reach()
 	_dive_surge = by_surge
 	_telegraph_dur = 0.22 if by_surge else 0.32
-	_dive_dur = 0.72 + 0.08 * st
+	_dive_dur = (0.72 + 0.08 * st) / (1.0 - DIVE_DROP_SHARE)
 	_t = 0.0
 	state = TELEGRAPH
 	# No lane is printed: while it rears, its shadow is thrown down the corridor
@@ -245,7 +254,7 @@ func _carry_crowd(delta: float, head_xz: Vector3, progress: float) -> void:
 	var nav: NavField = scene._colony.nav
 	var carry_rad := _dive_half * 1.15
 	var carry_rad2 := carry_rad * carry_rad
-	var speed := (_dive_len / maxf(0.1, _dive_dur)) * 0.92
+	var speed := (_dive_len / maxf(0.1, _dive_dur * (1.0 - DIVE_DROP_SHARE))) * 0.92
 	var step := _dive_dir * speed * delta
 	var side := Vector3(-_dive_dir.z, 0.0, _dive_dir.x)
 	var pulled := 0
@@ -399,8 +408,8 @@ func _draw(st: int, girth: float) -> void:
 			tilt.x = -0.30
 		DIVE:
 			var u := clampf(_t / maxf(0.1, _dive_dur), 0.0, 1.0)
-			pose = Cut.FOLD if u < 0.70 else Cut.FLARE
-			tilt.x = 0.34 if u < 0.70 else -0.20
+			pose = Cut.FOLD if u < 0.21 else (Cut.FLARE if u < 0.40 else Cut.GLIDE)
+			tilt.x = 0.48 * sin(PI * minf(u / DIVE_DROP_SHARE, 1.0)) - 0.28 * smoothstep(0.78, 1.0, u)
 		PULLUP:
 			beat = drawing & 3
 			pose = Cut.BEAT[beat]

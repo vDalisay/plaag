@@ -595,7 +595,7 @@ func _begin_pattern() -> void:
 					_drags_left = 2 if again >= 2 else 1
 					_start_drag(DRAG_WARN)
 				1:
-					_cut(again > 0)
+					_cut(mini(1 + again, 3))
 				_:
 					_plant(again > 0)
 		2:
@@ -645,10 +645,10 @@ func _drag_done() -> void:
 
 
 ## He heaves the greatsword over and brings it down at the Lead Rat; raised again, a
-## second follows at where the Lead Rat went.
-func _cut(twice: bool) -> void:
+## second follows where the Lead Rat went. A third on the last repetitions.
+func _cut(count: int) -> void:
 	act = "cut"
-	_cuts_left = 2 if twice else 1
+	_cuts_left = count
 	var at := _flat(position)
 	_cut_lane(at, _lead_angle(at), CUT_WARN / haste(), 0)
 	rec["cuts"] = int(rec["cuts"]) + 1
@@ -1267,9 +1267,9 @@ func _on_blow_strike(b: Blow) -> void:
 		"drag":
 			shake(0.3)
 		"cut":
-			if b.count == 0 and _cuts_left > 1:
-				# The second comes down where the Lead Rat went.
-				_cut_lane(b.at, _lead_angle(b.at), CUT_AGAIN_WARN / haste(), 1)
+			if b.count + 1 < _cuts_left:
+				# Lock the next line only after its predecessor lands.
+				_cut_lane(b.at, _lead_angle(b.at), maxf(0.9, CUT_AGAIN_WARN / haste()), b.count + 1)
 			var tip: Vector3 = b.lanes[0][0] + b.lanes[0][1] * minf(9.0, float(b.lanes[0][2]))
 			InkEffects.mark(get_tree(), &"crack", tip, b.angle, 3.0, 12.0)
 			GameFeel.hitstop(get_tree(), 0.07, 0.12, 2)

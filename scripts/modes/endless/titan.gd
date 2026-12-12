@@ -33,6 +33,11 @@ var dial_angle := 0.0
 var toll_radius := 4.5
 var midnight_count := 0
 var loose := 0
+const WHEEL_PERIOD := 2.8
+const WHEEL_SPIN := 0.78
+const WHEEL_BEATS := 8
+var _wheel_age := 0.0
+var _wheel_beat := -1
 var _mother := Vector3.INF
 var ring_left := 6.0
 var ring_time := 0.0
@@ -58,6 +63,8 @@ func awaken(key: String) -> void:
 	stage = 0
 	since = 0.0
 	angle = arms.phase
+	_wheel_age = 0.0
+	_wheel_beat = -1
 	if key == "ship":
 		ship = preload("res://scripts/modes/endless/plague_ship.gd").new(self)
 	elif key == "hellmouth":
@@ -100,7 +107,7 @@ func tick(delta: float, strike: bool) -> void:
 	var want := minf(GIRTH_MAX, 1.15 + 0.095 * sqrt(float(kills)) + 0.12 * stage)
 	_girth = move_toward(_girth, want, delta * (0.4 + absf(want - _girth)))
 	match form:
-		"rat_wheel": _rat_wheel(delta, strike)
+		"rat_wheel": _rat_wheel(delta)
 		"hellmouth", "great_bubo": body.tick(delta, strike)
 		"danse": _danse(delta, strike)
 		"foundry": _foundry(delta, strike)
@@ -127,19 +134,34 @@ func _wheel_hub(i: int) -> Vector3:
 	return arms.hand(angle + TAU * i / _wheels(), (3.1 + size * 1.15) * arms.reach())
 
 
-func _rat_wheel(delta: float, strike: bool) -> void:
+## Give the street back between passes. A loose wheel still runs free.
+func _rat_wheel(delta: float) -> void:
+	_wheel_age += delta
+	if _wheel_age >= WHEEL_PERIOD:
+		_wheel_age = fmod(_wheel_age, WHEEL_PERIOD)
+		_wheel_beat = -1
+	if _wheel_age >= WHEEL_SPIN:
+		return
 	var size := _wheel_size()
 	var orbit: float = (3.1 + size * 1.15) * arms.reach()
-	var pace := 9.5 + size * 1.6
-	angle = fmod(angle + delta * pace / orbit, TAU)
-	roll += delta * pace / size
+	var phase := _wheel_age / WHEEL_SPIN
+	var travel := delta * TAU / WHEEL_SPIN
+	angle = fmod(angle + travel, TAU)
+	roll += travel * orbit / size
+	var beat := floori(phase * WHEEL_BEATS - 0.5)
+	var strike := beat > _wheel_beat
+	_wheel_beat = beat
+	var scale := smoothstep(0.0, 0.07, phase) * (1.0 - smoothstep(0.93, 1.0, phase))
+	var power := 0.0
+	if strike:
+		power = _wheel_power() * WHEEL_PERIOD * 1.10 / (WHEEL_BEATS * maxf(0.09, 0.24 * arms.haste()))
 	for i in _wheels():
 		var a := angle + TAU * i / _wheels()
 		var hub := _wheel_hub(i)
 		if arms.figures:
-			draw_wheel(hub, Vector3(-sin(a), 0, cos(a)), size, roll)
+			draw_wheel(hub, Vector3(-sin(a), 0, cos(a)), size * maxf(0.12, scale), roll)
 		if strike:
-			arms._sweep(hub, size + 0.7, _wheel_power(), "lash", 0, 7.0 + size)
+			arms._sweep(hub, size + 0.7, power, "lash", 0, 9.0 + size)
 
 
 ## A wheel of rats, rolling along `dir`, leaned back so its face shows.

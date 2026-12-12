@@ -2,10 +2,8 @@ extends Node3D
 ## The Lead Rat of Endless as drawn: cut as the great rats are (rat_meshes.gd),
 ## stepped through its poses at twelve drawings a second in place of the rigged
 ## model, which goes on underneath for whoever hangs something on it. It is drawn
-## over whatever crowds round it, and a hand-cut line in our red runs round it,
-## over roofs and people too, inside a thin bone edge; under a roof the red is
-## hatched with ink (lead_outline.gdshader). The crown on its head is
-## chain_marks.gd's.
+## over the other rats. Tall scenery covers the figure and both lines.
+## Only chain_marks.gd prints the crown above the scenery.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
@@ -45,10 +43,11 @@ var _step := 0.0
 var _still := 0.0
 var _clock := 0.0
 var _seen := Vector3.ZERO
+var _lantern_at := Vector3.INF
 var _wound_until := 0
 var _shield_until := 0
 var _flash_pose := -1
-var _wound_materials: Array[StandardMaterial3D] = []
+var _wound_materials: Array[ShaderMaterial] = []
 
 
 static func clear_cache() -> void:
@@ -102,12 +101,13 @@ func _cut(mesh: ArrayMesh) -> void:
 func _ready() -> void:
 	rotation.y = PI
 	for colour: Color in [Woodcut.BONE_COLOR, UiKit.RED, Woodcut.RED_COLOR]:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.no_depth_test = true
+		# Match the opaque body's lift with a small bias for the flash. Like
+		# the mask itself this colours only the portions outside cover.
+		var mat := ShaderMaterial.new()
+		mat.shader = MASK
+		mat.set_shader_parameter("lift", LIFT + 0.008)
+		mat.set_shader_parameter("tint", colour)
 		mat.render_priority = ORDER - 1
-		mat.albedo_color = colour
 		_wound_materials.append(mat)
 	lead.hurt.connect(func(_hp: float) -> void:
 		_wound_until = Run.now_ms() + 250
@@ -127,6 +127,7 @@ func _ready() -> void:
 func _chain() -> ShaderMaterial:
 	var mask := ShaderMaterial.new()
 	mask.shader = MASK
+	mask.set_shader_parameter("lift", LIFT)
 	mask.render_priority = ORDER
 	var last := mask
 	for ring in 2:
@@ -138,14 +139,26 @@ func _chain() -> ShaderMaterial:
 			m.set_shader_parameter("width", LINE_WIDTH + EDGE if ring == 0 else LINE_WIDTH)
 			m.set_shader_parameter("tail_width", TAIL_LINE + TAIL_EDGE if ring == 0 else TAIL_LINE)
 			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * k / 6.0))
-			m.set_shader_parameter("hatch_under", ring == 1)
-			m.set_shader_parameter("under_ink", Rats.INK)
+			m.set_shader_parameter("inner", ring == 1)
+			m.set_shader_parameter("lift", LIFT)
 			last.next_pass = m
 			last = m
 	return mask
 
 
+# Only the lantern is eased. Keep the actual Lead position for combat,
+# sight lines and silhouettes, even while the figure jumps or recoils.
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", Vector3.ONE * 1.0e6)
+
+
 func _process(delta: float) -> void:
+	var feet := lead.global_position
+	if _lantern_at.distance_squared_to(feet) > 9.0:
+		_lantern_at = feet
+	else:
+		_lantern_at = _lantern_at.lerp(feet, 1.0 - exp(-28.0 * delta))
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", _lantern_at)
 	_clock += delta
 	scale = lead._model.root.scale * SCALE
 	_pose(delta)

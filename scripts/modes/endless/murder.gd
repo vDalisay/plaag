@@ -103,6 +103,8 @@ class Bird extends RefCounted:
 	var order := 0
 	var hops := 0
 	var carrying_plague := false
+	var approach := Vector3.ZERO
+	var follow_through := Vector3.ZERO
 
 
 var arms: Node
@@ -565,6 +567,7 @@ func _pick_blinded(span: float) -> Node3D:
 
 func _start_dive(b: Bird, target: Node3D) -> void:
 	b.state = DIVE
+	b.approach = Vector3(b.vel.x, 0, b.vel.z).limit_length(11.0) * 0.22
 	b.target = target
 	b.start = b.pos
 	b.goal = target.global_position + Vector3.UP * 1.15
@@ -620,27 +623,31 @@ func _step_bird(b: Bird, delta: float) -> void:
 				if t_inf != null and not t_inf.is_dead():
 					b.goal = b.target.global_position + Vector3.UP * 1.15
 			b.t = minf(1.0, b.t + delta / maxf(0.08, b.dur))
-			var u_drop := b.t * b.t
-			var u_xz := b.t * (1.7 - 0.7 * b.t)
-			b.pos.x = lerpf(b.start.x, b.goal.x, u_xz)
-			b.pos.z = lerpf(b.start.z, b.goal.z, u_xz)
-			b.pos.y = lerpf(b.start.y, b.goal.y, u_drop)
-			b.alt = lerpf(b.start_alt, 0.0, u_drop)
+			# Carry the tangent of the orbit into the stoop. The bird gathers,
+			# folds, accelerates and reaches the target at full horizontal speed.
+			var u := b.t
+			var drop := u * u
+			var ahead := (b.goal - b.start).normalized()
+			b.pos = b.start.lerp(b.goal, u * (0.25 + 0.75 * u)) + b.approach * (u * (1.0 - u) * 3.0)
+			b.pos.y = lerpf(b.start.y, b.goal.y, drop) + 0.65 * sin(PI * u)
+			b.alt = lerpf(b.start_alt, 0.0, drop)
 			b.anchor = Vector3(b.pos.x, GROUND_Y, b.pos.z)
-			b.bank = 0.0
+			b.bank = clampf(b.approach.cross(ahead).y * 0.55, -0.75, 0.75) * (1.0 - u)
+			b.follow_through = Vector3(ahead.x, 0, ahead.z).normalized() * 4.5
 			if b.t >= 1.0:
 				_on_dive_hit(b)
 
 		RECOVER:
 			b.t = minf(1.0, b.t + delta / maxf(0.12, b.dur))
-			var u := 1.0 - (1.0 - b.t) * (1.0 - b.t)
+			var u := smoothstep(0.04, 1.0, b.t)
 			var orbit_pt := lead.position + Vector3(cos(b.orbit_a) * b.orbit_r, b.orbit_h, sin(b.orbit_a) * b.orbit_r)
-			b.pos = b.start.lerp(orbit_pt, u)
+			b.pos = b.start.lerp(orbit_pt, u) + b.follow_through * (b.t * (1.0 - b.t) * 3.0)
 			b.alt = lerpf(b.start_alt, 1.0, u)
 			b.anchor = Vector3(b.pos.x, lerpf(b.start_anchor.y, GROUND_Y, u), b.pos.z)
 			b.bank = 0.25 if b.orbit_w > 0.0 else -0.25
 			if b.t >= 1.0:
 				b.state = CIRCLE
+				b.follow_through = Vector3.ZERO
 				b.alt = 1.0
 				b.cd = randf_range(0.18, 0.55)
 
@@ -785,7 +792,9 @@ func _on_dive_hit(b: Bird) -> void:
 
 	if arms.figures and _puff_left <= 0.0:
 		_puff_left = 0.09
-		throw_feathers(impact + Vector3.UP * 1.0, 2, 0.55 * view_scale(), Vector3(sin(b.yaw), 0.0, cos(b.yaw)) * 3.0)
+		var direction := b.follow_through.normalized()
+		throw_feathers(impact + Vector3.UP, 4, 0.68 * view_scale(), direction * 5.0)
+		InkEffects.mark(arms.get_tree(), &"crack", impact, atan2(direction.x, direction.z), 0.54, 0.55)
 		InkEffects.play(arms.get_tree(), &"bitten", impact + Vector3.UP * 0.9, Vector3.ZERO, 0.75)
 
 	# If carrying Black Wings, chain directly from a dive onto a nearby roof.
@@ -802,7 +811,7 @@ func _on_dive_hit(b: Bird) -> void:
 	b.start_alt = b.alt
 	b.start_anchor = b.anchor
 	b.t = 0.0
-	b.dur = 0.42
+	b.dur = 0.64
 
 
 func _apply_blind(who: Node3D, duration: float) -> bool:
@@ -987,9 +996,13 @@ func _draw_bird(b: Bird, drawing: int, grow: float, back: Vector3) -> void:
 			base_lift = GROUND_LIFT
 			grounded = true
 		DIVE:
-			pose = Birds.FLARE if b.t > 0.78 else Birds.GLIDE
-			tilt.x = clampf(-b.vel.y * 0.04, -0.35, 0.45)
-			base_lift = STRIKE_LIFT
+			pose = Birds.UP if b.t < PULL else (Birds.GLIDE if b.t < 0.36 else (Birds.FOLD if b.t < 0.83 else Birds.FLARE))
+			tilt.x = 0.64 * smoothstep(0.12, 0.7, b.t) - 0.82 * smoothstep(0.82, 1.0, b.t)
+			tilt.z = b.bank
+		RECOVER:
+			pose = Birds.FLARE if b.t < 0.13 else (Birds.DOWN if b.t < 0.32 else FLAP[(drawing + b.order) & 3])
+			tilt.x = -0.42 * sin(PI * b.t)
+			tilt.z = b.bank * sin(PI * b.t)
 		FEAST_DIVE:
 			pose = Birds.FLARE if b.t > 0.78 else Birds.GLIDE
 			tilt.x = clampf(-b.vel.y * 0.04, -0.35, 0.45)

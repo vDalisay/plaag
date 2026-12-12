@@ -77,7 +77,7 @@ const ROAR_HALF := 0.46           # radians either side of its way
 const ROAR_HOLE := 1.4
 const ROAR_PUSH := 7.5            # metres a second it drives the swarm back
 const ROAR_NEXT := 0.45           # each roar follows the last by this
-const ROARS_MOST := 3              # two the first time, then three
+const ROARS_MOST := 4              # two, three, then four quick turns
 const RISE_TIME := 1.0
 const RISE_HEIGHT := 7.5
 const HUNT_TIME := 2.5
@@ -742,6 +742,14 @@ func _roar() -> void:
 	act = "roar"
 	var w := ROAR_WARN / haste()
 	var first := _lead_angle(position)
+	var count := mini(ROARS_MOST, 2 + _again("lion"))
+	if count == 4:
+		# Four compass points, shorter breaths. Diagonals stay open.
+		for i in 4:
+			var short := _cast_roar(first + i * PI * 0.5, w + i * 1.15)
+			short.burn = 0.85
+		rec["roars"] = int(rec["roars"]) + 1
+		return
 	_cast_roar(first, w)
 	# The second at the Colony's middle where it lies apart; else wheeled round.
 	var mid := _colony_middle(_flat(lead.global_position))
@@ -752,7 +760,7 @@ func _roar() -> void:
 	var step := ROAR_BURN + ROAR_NEXT / haste()
 	_cast_roar(second, w + step)
 	# Raised again, a third: back at the Lead Rat, from the other side of the first.
-	if mini(ROARS_MOST, 2 + _again("lion")) >= 3:
+	if count >= 3:
 		_cast_roar(first - angle_difference(first, second) * 0.5, w + step * 2.0)
 	rec["roars"] = int(rec["roars"]) + 1
 

@@ -114,14 +114,12 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 			next_altar = t + ALTAR[1]
 			_trade(dice, out, t)
 		elif banked > 0 and t >= next_hand:
-			while banked > 0 and out.woke == 0.0:
-				var picks: int = mini(banked, game.picks_per_hand())
-				banked -= picks
-				game.hand_picks = picks
-				game.current_offer = "Blight %d" % (level - banked)
-				game.offer_about = ""
-				game.hands += 1
-				_pick(picks, out, t)
+			banked -= 1
+			game.hand_picks = 1
+			game.current_offer = "Blight %d" % (level - banked)
+			game.offer_about = ""
+			game.hands += 1
+			_pick(1, out, t)
 			next_hand = t + game.HAND_GAP
 		if out.woke > 0.0:
 			break

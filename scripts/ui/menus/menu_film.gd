@@ -564,14 +564,14 @@ func _pad() -> void:
 	print("MENU pad: the stick walked the Lead Rat %.2f m in the run" % walked)
 	_say("the stick walks the Lead Rat in the run", walked > 0.5)
 	# The right stick alone sends the Adults: a circle that glides out to where it
-	# points, no faster than SURGE_PAD_GLIDE, and home again when let go.
+	# points at the zoom-relative rate. Releasing clears the target on the next step.
 	var lead: Node3D = round_._rat
 	_say("the swarm is home with the right stick at rest", not bool(lead.surging))
 	_pad_axis(JOY_AXIS_RIGHT_X, 1.0)
 	await _wait(0.25)
 	var early: float = (lead.pad_circle as Vector3).length()
 	_say("the right stick alone Surges", bool(lead.surging))
-	_say("the circle glides, not jumps (%.1f m in a quarter second)" % early, early > 0.5 and early <= maxf(float(lead.SURGE_PAD_GLIDE), lead.pad_reach() * 0.85) * 0.25 + 0.6)
+	_say("the circle glides, not jumps (%.1f m in a quarter second)" % early, early > 0.5 and early <= maxf(float(lead.SURGE_PAD_GLIDE), lead.pad_reach() * 0.85) * float(lead.SURGE_PAD_SPEED) * 0.25 + 0.6)
 	await _wait(2.2)
 	var reach: float = (lead.pad_circle as Vector3).length()
 	var point: Vector3 = lead.surge_point
@@ -582,7 +582,9 @@ func _pad() -> void:
 	var fine: float = (lead.pad_circle as Vector3).length()
 	_say("half a tilt sets it near, not at the edge (%.1f m)" % fine, fine > 1.0 and fine < float(lead.pad_reach()) * 0.45)
 	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
-	_say("let go, the circle comes home and the Adults with it", await _until(func() -> bool: return not bool(lead.surging), 4000))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_say("neutral clears the target on the next physics step", not lead.surging and lead.pad_circle == Vector3.ZERO and lead.surge_point == Vector3.INF)
 	var colony: Node = round_._colony
 	var bite: float = float(lead._bite.chunk)
 	print("MENU pad: the Lead Rat bites %.1f, an Adult %.1f; Ratters (gain 1.05) die in %.1f of its Bites" % [bite, float(colony.bite_chunk), 100.0 / (bite * 1.05)])

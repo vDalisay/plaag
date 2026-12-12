@@ -627,6 +627,11 @@ func _step_ward2_toll(delta: float) -> void:
 		if _inward_pending <= 0.0:
 			_inward_pending = -1.0
 			var in_warn := WARD2_IN_WARN / haste()
+			# After the second penitent the bell occasionally answers itself.
+			# A double outward toll leaves the same open lanes for both hits.
+			if penitents_bitten in [2, 4]:
+				_cast_toll("toll_echo", false, ring_at, _last_out_gaps, in_warn, WARD2_OUT_SPEED * haste())
+				return
 			var shift := WARD2_GAP_SHIFT + dice.randf_range(-0.14, 0.14)
 			var in_gaps: Array = []
 			for g: Vector4 in _last_out_gaps:

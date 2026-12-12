@@ -108,7 +108,9 @@ func _build_mesh() -> void:
 	_mmi = MultiMeshInstance3D.new()
 	_mmi.name = "BlightMotesMesh"
 	_mmi.multimesh = _mm
-	_mmi.material_override = Marks.ink(0.065)
+	var ink := Marks.ink(0.065)
+	ink.next_pass = Scrap.yellow_edge(0.0, true)
+	_mmi.material_override = ink
 	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mmi.custom_aabb = bounds
 	add_child(_mmi)

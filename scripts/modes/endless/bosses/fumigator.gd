@@ -12,6 +12,18 @@ const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Wind := preload("res://scripts/modes/endless/bosses/wind.gd")
 
+# Two pots between fumigations. He plants his feet and lets the pressure
+# out where he stood, leaving the edge and the way back in predictable.
+const CLOUD_RADIUS := 5.8
+const CLOUD_WARN := 1.65
+const CLOUD_LIFE := 4.2
+const CLOUD_PULSE := 0.65
+const SULPHUR := preload("res://shaders/ink/sulphur.gdshader")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
+var _cloud: DangerZone
+var _vapour: MeshInstance3D
+var _pulse := 0.0
+
 const POT_MARK_TIME := 1.15
 const POT_MARK_RADIUS := 1.55
 const POT_LIFE := 11.0
@@ -64,9 +76,9 @@ func runs_during_ward() -> bool:
 
 func pose_action() -> String:
 	match action:
-		"mark_pot":
+		"mark_pot", "prime":
 			return "flask"
-		"stokes":
+		"stokes", "fumigate":
 			return "vapour"
 		"recover":
 			return "bow"
@@ -111,11 +123,66 @@ func advance(lead: Node3D) -> void:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
+			if beat_count % 3 == 2:
+				aim(lead.global_position)
+				enter("prime", CLOUD_WARN)
+				circle(global_position, CLOUD_RADIUS)
+				return
 			var count: int = 2 if beat_count % 3 == 0 else 1
 			begin_pot_mark(lead.global_position, count)
+		"prime":
+			var at := zone.danger_center
+			enter("fumigate", CLOUD_LIFE)
+			_release(at)
+		"fumigate":
+			_clear_cloud()
+			enter("recover", 2.25, true)
 		"mark_pot":
 			_land_pending_marks(false)
 			enter("recover", 1.5, true)
+
+
+func _release(at: Vector3) -> void:
+	_cloud = world_zone("Sulphur", at)
+	_cloud.set_meta(&"priority_telegraph", true)
+	_cloud.set_circle(at, CLOUD_RADIUS, -1.0)
+	_pulse = 0.20
+	if figure == null:
+		return
+	var ground := PlaneMesh.new()
+	ground.size = Vector2.ONE * (2.0 * CLOUD_RADIUS)
+	var gas := ShaderMaterial.new()
+	gas.shader = SULPHUR
+	gas.render_priority = Layers.MARK
+	gas.set_shader_parameter("span", CLOUD_LIFE)
+	_vapour = MeshInstance3D.new()
+	_vapour.mesh = ground
+	_vapour.material_override = gas
+	_vapour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cloud.add_child(_vapour)
+	_vapour.position.y = 0.14
+	Vfx.play(get_tree(), &"herb", at, Vector3.ZERO, 2.1)
+
+
+func _clear_cloud() -> void:
+	if is_instance_valid(_cloud):
+		if is_instance_valid(_vapour):
+			_vapour.hide()
+		_cloud.retire()
+	_cloud = null
+	_vapour = null
+
+
+# The fight can relocate to the next square if the Lead retreats far enough.
+func raid_resume() -> void:
+	_clear_cloud()
+	_clear_pending_marks()
+	super()
+
+
+func raid_pose(warded: bool) -> void:
+	_clear_cloud()
+	super(warded)
 
 
 ## Marks one or more pot landing spots + downwind smoke lanes in enemy ink before placing pots.
@@ -343,8 +410,10 @@ func _clear_all_pots(ward_only := false) -> void:
 			_retire_pot(i)
 
 
-## True if world XZ position `pt` lies inside any active pot's downwind smoke plume.
+## True if world XZ position `pt` lies in a plume or the marked cloud.
 func is_in_smoke(pt: Vector3) -> bool:
+	if _cloud and _cloud.danger_contains(pt):
+		return true
 	for p: Dictionary in pots:
 		if _point_in_pot_smoke(pt, p):
 			return true
@@ -367,6 +436,14 @@ func _point_in_pot_smoke(pt: Vector3, p: Dictionary) -> bool:
 
 
 func during(delta: float, lead: Node3D) -> void:
+	if _cloud:
+		if _vapour:
+			(_vapour.material_override as ShaderMaterial).set_shader_parameter("age", CLOUD_LIFE - remaining)
+		_pulse -= delta
+		if _pulse <= 0.0:
+			_pulse += CLOUD_PULSE
+			if colony:
+				colony.kill_followers_in_circle(_cloud.danger_center, CLOUD_RADIUS)
 	_step_pending_marks(delta)
 	_step_pots(delta, lead)
 
@@ -478,6 +555,7 @@ func _step_smoke_health(delta: float, lead: Node3D) -> void:
 
 # ------------------------------------------------------------------ Ward hooks
 func ward_begin(phase_num: int) -> void:
+	_clear_cloud()
 	_clear_pending_marks()
 	_clear_all_pots(true)
 	_ward_phase_active = phase_num
@@ -552,6 +630,7 @@ func ward_end(_exiting: bool) -> void:
 
 
 func _on_beaten() -> void:
+	_clear_cloud()
 	_clear_pending_marks()
 	_clear_all_pots(false)
 	_smoke_hurt.clear()
@@ -559,6 +638,7 @@ func _on_beaten() -> void:
 
 
 func _exit_tree() -> void:
+	_clear_cloud()
 	_clear_pending_marks()
 	_clear_all_pots(false)
 	_smoke_hurt.clear()

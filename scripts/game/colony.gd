@@ -527,7 +527,7 @@ func _send_houses() -> void:
 	sim.set_houses(handles, doors, normals, living)
 
 
-## Danger zones: the 10 Hz cull cache plus each zone's live shape, 12 floats each.
+## Danger zones: the 10 Hz cull cache plus each zone's live shape, 13 floats each.
 func _send_zones() -> void:
 	if _zones.is_empty():
 		if _zones_sent:
@@ -545,6 +545,7 @@ func _send_zones() -> void:
 		var half := 0.0
 		var dir := Vector3.FORWARD
 		var feet := 0.0
+		var lane := 0.0
 		var dz := z as DangerZone if active else null
 		if dz != null:
 			live_c = dz.danger_center
@@ -552,7 +553,8 @@ func _send_zones() -> void:
 			half = dz.arc_half
 			dir = dz.arc_dir
 			feet = dz.arc_feet
-		data.append_array([c.x, c.z, r, 1.0 if active else 0.0, live_c.x, live_c.z, live_r, half, dir.x, dir.y, dir.z, feet])
+			lane = dz.lane_half_width
+		data.append_array([c.x, c.z, r, 1.0 if active else 0.0, live_c.x, live_c.z, live_r, half, dir.x, dir.y, dir.z, feet, lane])
 	sim.set_danger_zones(data)
 	_zones_sent = true
 
@@ -963,32 +965,30 @@ func kill_followers_where(inside: Callable, spared := PackedInt32Array()) -> Pac
 	return killed
 
 
+func _strike_marks(centres: PackedVector3Array, radius: float, dir := Vector3.ZERO, half := -1.0, feet := 0.0) -> PackedVector3Array:
+	if sim == null:
+		return PackedVector3Array()
+	var killed := sim.kill_in_marks(centres, radius, dir, half, feet)
+	if not killed.is_empty():
+		settle()
+	return killed
+
+
+func kill_followers_in_lane(start: Vector3, end: Vector3, half_width: float) -> void:
+	if sim and not sim.kill_in_lane(start, end, half_width).is_empty():
+		settle()
+
+
 func kill_followers_in_circle(center: Vector3, radius: float) -> PackedVector3Array:
-	var r2 := radius * radius
-	var cx := center.x
-	var cz := center.z
-	return kill_followers_where(func(p: Vector3) -> bool:
-		var dx := p.x - cx
-		var dz := p.z - cz
-		return dx * dx + dz * dz <= r2)
+	return _strike_marks(PackedVector3Array([center]), radius)
 
 
 func kill_followers_in_circles(centres: PackedVector3Array, radius: float) -> PackedVector3Array:
-	if centres.is_empty():
-		return PackedVector3Array()
-	var r2 := radius * radius
-	return kill_followers_where(func(p: Vector3) -> bool:
-		for c in centres:
-			var dx := p.x - c.x
-			var dz := p.z - c.z
-			if dx * dx + dz * dz <= r2:
-				return true
-		return false)
+	return _strike_marks(centres, radius)
 
 
 func kill_followers_in_arc(origin: Vector3, dir: Vector3, radius: float, half_angle: float, feet_radius := 0.5) -> PackedVector3Array:
-	return kill_followers_where(func(p: Vector3) -> bool:
-		return DangerZone.arc_contains(origin, dir, radius, half_angle, feet_radius, p))
+	return _strike_marks(PackedVector3Array([origin]), radius, dir, half_angle, feet_radius)
 
 
 func kill_one_follower_near(center: Vector3, radius: float) -> bool:
@@ -1114,7 +1114,10 @@ func _refresh_zones() -> void:
 		var t: Variant = z.get("danger_time_left")
 		_zones.append(z)
 		_zone_center.append(_flat(c) if c is Vector3 else _flat(z.global_position))
-		_zone_radius.append(float(r) if r != null else 1.0)
+		var radius := float(r) if r != null else 1.0
+		if z is DangerZone and z.lane_half_width > 0.0:
+			radius = Vector2(radius, z.lane_half_width).length()
+		_zone_radius.append(radius)
 		var left := float(t) if t != null else -1.0
 		_zone_time.append(left)
 		_has_persistent_zone = _has_persistent_zone or left < 0.0

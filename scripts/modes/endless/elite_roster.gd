@@ -118,7 +118,7 @@ func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCo
 	if found.infection.has_meta("plated"):
 		found.infection.remove_meta("plated")
 	# Even a full Colony must read one cast before a fresh wearer falls.
-	found.infection.renew(0.12 / (1.0 + 0.30 * rites.scene.director.town_minutes()), 26.0)
+	found.infection.renew(0.10 / (1.0 + 0.32 * rites.scene.director.town_minutes()), 22.0)
 	found.role = spec[1]
 	found.size = spec[3]
 	found.prop = spec[2]

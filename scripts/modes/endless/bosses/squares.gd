@@ -132,6 +132,9 @@ func cover_camera(game: Node, scheduled := false) -> void:
 			var cell := Vector2i(x, z)
 			if not game.chunks.has(cell):
 				_pave(game, cell)
+				# Leave paper past the edge of the tutorial, never a playable street.
+				if game.first_night != null and not game.first_night.on_road(cell):
+					continue
 				if not game.pending.has(cell) and (not game.active or game.active.coordinate != cell):
 					game.pending.append(cell)
 

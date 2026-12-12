@@ -155,6 +155,8 @@ func lay_bounds() -> void:
 		cs.shape = shape
 		cs.position = (w[0] as Vector3) + Vector3(0, h * 0.5, 0)
 		game._collision.add_child(cs)
+	# Keep just enough margin to see a rat against the wall.
+	game._camera.set("overshoot", 1.1)
 	game._camera.set("bounds", Rect2(r.position + Vector2(0.0, 3.0), r.size - Vector2(0.0, 9.0)))
 
 
@@ -325,7 +327,7 @@ func _drunkard_lesson() -> bool:
 	var colony: Node = game._colony
 	drunkard = Drunkard.new()
 	game.add_child(drunkard)
-	drunkard.setup(game, Vector3(maxf(96.0, rat.global_position.x + 12.0), 0.0, ROAD_Z - 2.7), DRUNK_MEALS)
+	drunkard.setup(game, Vector3(maxf(96.0, rat.global_position.x + 12.0), 0.0, ROAD_Z + 0.75), DRUNK_MEALS)
 	line.say("A drunkard, asleep. Bite him")
 	if not await _until(func() -> bool: return drunkard.dead):
 		return false

@@ -1,15 +1,19 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 
-// Reserve the Lead Rat for the outline. Under a wheel or roof, print the
-// hidden part in dark ink so the moving silhouette stays whole.
-uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+// Match the living figure's view-space lift. Opaque roofs and branches
+// reject the stencil and both outline passes at the same depth.
 stencil_mode write, 1;
+uniform float lift;
+uniform vec4 tint : source_color = vec4(0.098, 0.082, 0.071, 0.002);
+
+void vertex() {
+	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	at.z += lift;
+	POSITION = PROJECTION_MATRIX * at;
+}
 
 void fragment() {
-	float depth = texture(depth_texture, SCREEN_UV).r;
-	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float cover = smoothstep(0.5, 0.9, under.z / under.w - VERTEX.z);
-	ALBEDO = vec3(0.0069, 0.0052, 0.0044);
-	ALPHA = mix(0.002, 0.75, cover);
+	ALBEDO = tint.rgb;
+	ALPHA = tint.a;
 }

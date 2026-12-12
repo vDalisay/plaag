@@ -32,6 +32,7 @@ func _ready() -> void:
 	_global("wind_base", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.18)
 	_global("wind_time", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	_global("wind_motion", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	_global("endless_lantern_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
 	_global("endless_lead_at", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE * 1.0e6)
 	# The street's value ladder (look.gd, docs/adr/0008): 0 today, 1 lantern.
 	_global("ink_look", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)

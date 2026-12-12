@@ -13,8 +13,7 @@ const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const LEAN := 0.46
 const TURNED := 0.7
-const OVER_HOUSE := 11.0
-const OVER_RATS := 5.0
+const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
 const LIES := 90.0
 const SINK := 2.2
 const GNAW := 0.5
@@ -37,8 +36,6 @@ class Figure extends RefCounted:
 	var struck := -9.0
 	var flash := false
 	var white := false               # printed in paper: a hit has just landed
-	var under := false
-	var looked := false
 	var seen := 0.0
 	var blessed := false             # an Anointed: its glory on (anoint.gd)
 	var acting := ""                 # whose blow its last warning gave
@@ -153,6 +150,9 @@ func _of(fight: RefCounted) -> Figure:
 	add_child(f.block)
 	living.append(f)
 	Foundry.each(f.kind, "lift", OVER_RATS)
+	Foundry.each(f.kind, "window_radius", 0.0)
+	Foundry.each(f.kind, "print_from", 0.0)
+	Foundry.pigment(f.kind)
 	Foundry.warm(f.kind)
 	return f
 
@@ -281,8 +281,8 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 	if flash != f.flash:
 		f.flash = flash
 		Foundry.rim(f.kind, Foundry.Knife.RED if flash else Foundry.Figures.BONE)
-	if not f.looked or tick % 4 == 0:
-		_look_out(f, at)
+	if tick % 4 == 0:
+		Foundry.pigment(f.kind)
 
 
 ## Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
@@ -290,23 +290,6 @@ func _whiten(f: Figure, white: bool) -> void:
 	if white != f.white:
 		f.white = white
 		f.block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)
-
-
-## Is there a house between them and the page?
-func _look_out(f: Figure, at: Vector3) -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	Foundry.pigment(f.kind)
-	var under := false
-	for side: float in [-1.0, 1.0]:
-		var from := at + cam.global_basis.x * side * 1.0 + Vector3.UP * 0.6
-		var query := PhysicsRayQueryParameters3D.create(from, from + cam.global_basis.z * 13.0, 1)
-		under = under or not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-	if not f.looked or under != f.under:
-		f.looked = true
-		f.under = under
-		Foundry.each(f.kind, "lift", OVER_HOUSE if under else OVER_RATS)
 
 
 ## Down, and left for the Colony. Takes the place of a body of bodies.gd.

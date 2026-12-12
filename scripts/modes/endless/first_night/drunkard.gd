@@ -5,7 +5,7 @@ extends Node3D
 ## a big meal: each mouthful births a litter (first_night.gd).
 ##
 ## Asleep he is one of the Crowd's own drawings in its fallen pose (crowd_figures.gd
-## lay), left in the person's inks, and breathing: the body lifts with each breath
+## LYING), left in the person's inks, and breathing: the body lifts with each breath
 ## and settles, two drawings, as the woodcut moves. A swipe twitches him. His cart
 ## is the Countryside's haywain (field_kit.gd hay_cart), empty; his jug lies by his
 ## hand, cut as the field gear is.
@@ -14,16 +14,20 @@ const FieldKit := preload("res://scripts/town/field_kit.gd")
 const HK := preload("res://scripts/town/harbour_kit.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 ## Whose clothes he sleeps in (crowd_figures.gd ROLES).
-const ROLE := "sweeper"
+const ROLE := "baker"
 const SWIPES := 4
 ## Seconds a breath takes, in and out.
 const BREATH := 2.2
 ## Seconds a twitch is held.
 const TWITCH := 0.17
 ## Which way he lies, and where his cart and jug stand from him (his frame).
-const YAW := 1.9
-const CART := Vector3(-0.6, 0.0, -2.1)
-const JUG := Vector3(1.05, 0.0, 0.55)
+# The baked pose falls forward from its feet. Centre his chest on the
+# bite target, away from the hedge and in front of the cart shafts.
+const CHEST := Vector3(1.43, 0.0, 0.68)
+const SIZE := 1.15
+const YAW := -0.10
+const CART := Vector3(-1.65, 0.0, -2.55)
+const JUG := Vector3(1.16, 0.0, 0.82)
 const SEED := 0.37
 
 var game: Node
@@ -32,7 +36,7 @@ var corpse: Node3D
 var infection: InfectionComponent
 var _meals := 4
 var _bites := 0
-var _slot := -1
+var _sleeper: MultiMeshInstance3D
 var _clock := 0.0
 var _twitch := 0.0
 var _drawn := -1
@@ -53,7 +57,9 @@ func setup(round: Node, at: Vector3, meals: int) -> void:
 	if DisplayServer.get_name() != "headless":
 		_cart()
 		_jug()
-	_draw_him()
+		_sleeper = game.crowd.figures.sleeper(ROLE, SEED)
+		add_child(_sleeper)
+		_draw_him()
 
 
 ## How many mouthfuls are left of him (all of them while he lives).
@@ -76,8 +82,10 @@ func _on_died() -> void:
 		return
 	dead = true
 	remove_from_group("townsfolk")
-	_hide_sleeper()
-	corpse = game.crowd.drop_corpse(global_position, ROLE, YAW, 1.0, SEED)
+	if _sleeper:
+		_sleeper.hide()
+		_sleeper.queue_free()
+	corpse = game.crowd.drop_corpse(global_position, ROLE, YAW, SIZE, SEED, CHEST)
 	corpse.max_meals = _meals
 	corpse.meals_left = _meals
 	Vfx.play(get_tree(), &"gore", global_position, Vector3.RIGHT, 1.1)
@@ -96,33 +104,18 @@ func _process(delta: float) -> void:
 ## His drawing now: asleep or breathing in, or twitched. Changed only when it differs.
 func _draw_him() -> void:
 	var drawing := 2 if _twitch > 0.0 else int(fposmod(_clock / BREATH, 1.0) > 0.55)
-	if drawing == _drawn:
+	if not _sleeper or drawing == _drawn:
 		return
 	_drawn = drawing
-	var figures: Node = game.crowd.figures
-	if figures == null:
-		return
 	var basis := Basis(Vector3.UP, YAW)
-	var at := global_position
+	var at := Vector3.UP * 0.03
 	match drawing:
 		1:
 			basis = basis.scaled(Vector3(1.0, 1.07, 1.02))
 		2:
 			basis = Basis(Vector3.UP, YAW + 0.09)
 			at += Vector3(0.07, 0.0, -0.05)
-	var xf := Transform3D(basis, at)
-	if _slot < 0:
-		_slot = int(figures._next[ROLE])
-		figures.lay(ROLE, xf, SEED)
-	else:
-		(figures._bodies[ROLE] as MultiMesh).set_instance_transform(_slot, xf)
-
-
-func _hide_sleeper() -> void:
-	var figures: Node = game.crowd.figures
-	if figures == null or _slot < 0:
-		return
-	(figures._bodies[ROLE] as MultiMesh).set_instance_transform(_slot, Transform3D(Basis().scaled(Vector3.ONE * 0.0001), global_position - Vector3.UP * 4.0))
+	_sleeper.transform = Transform3D(basis.scaled(Vector3(SIZE, 0.63, SIZE)), at - basis * CHEST * SIZE)
 
 
 ## The haywain he sleeps against, empty, its shafts down.

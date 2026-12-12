@@ -1,8 +1,8 @@
 ## The title's picture (title.gd lays the words over it), all at 12 drawings a second:
-## a plain bone moon; against it a bare tree on the hill with the Hanged King in it
+## a cratered moon; against it a bare tree on the hill with the Hanged King in it
 ## (crownless, swaying on his rope, blood dropping from his feet), crows on its
-## branches and more circling slowly; the stone belfries at the moon's limbs, their
-## bronze bells swinging from the frame heads in the pointed openings, struck when Play
+## branches and more circling slowly; the church at the moon’s left limb, its
+## bronze bell swinging in the pointed opening, struck when Play
 ## is chosen; below, a hill of carved rats with red eyes opening in the
 ## dark, rats creeping up its ridge into the moonlight, and the crowned Lead Rat on
 ## the top.
@@ -20,27 +20,27 @@ const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 signal shown
 
 const STEP := 1.0 / 12.0
-const CITY_CX := 1300.0
-const CITY_Y := 200.0
+const CITY_CX := 572.0
+const CITY_Y := 28.0
+const CITY_S := 0.62
+const STEEPLE := Vector2(-282.0, 218.0)
 const MOON_Y := 256.0
 const MOON_SCALE := 1.3
 const PEAK_DX := 44.0
 const PEAK_Y := 420.0
 const BOTTOM := 770.0
-## Bells: x in the city strip, page y of the pivot (where the belfry's arch springs,
-## menus.py bell_pivots()), swing phase, which way the bell faces (the right one is
-## mirrored, so the knife's light is on its moon side too).
-const BELLS := [[CITY_CX - 312.0, 318.0, 0.0, 1.0], [CITY_CX + 312.0, 334.6, 2.1, -1.0]]
-const BELL_S := 0.9
+## Axle in the pointed window of the left church (menus.py city).
+const BELLS := [[STEEPLE.x, STEEPLE.y + (246.0 - CITY_Y) * CITY_S, 0.0, 1.0]]
+const BELL_S := 1.05 * CITY_S
 const BELL_SWING := 11.0
 ## The rope, tied at the end of the headstock's lever (title_cuts.py BELL_TIE), hangs
 ## out over the belfry's sill, in ink.
 const BELL_TIE := Vector2(30.0, -3.0)
-const BELL_ROPE := 104.0
-## The Rat King, lean and crouched on the peak, cut as a woodcut figure with its eye
+const BELL_ROPE := 94.0 * CITY_S
+## The Rat King, low and crouched on the peak, cut as a woodcut figure with its eye
 ## taken by the stone (lean_cuts.gd, docs/work/menus/telling/src/telling.py): his scale,
 ## and the point of the figure set on the peak, under his belly (telling.py RAT_FEET).
-const LEAD_S := 1.38
+const LEAD_S := 1.31
 const LEAD_FEET := Vector2(74, 116)
 ## His tail is a drawing of its own under him: lean_tail0 at rest; a flick
 ## (TAIL_FLICK, one drawing each) every TAIL_EVERY drawings, and lashing while he hisses.
@@ -77,11 +77,11 @@ const ROCK := [0.0, -3.0, 2.0, -1.0]
 ## (0 hunched, 2 mantled over the bough), 1 if it faces +x).
 const TREE_DX := 176.0
 const TREE_ROPE := Vector2(-292, -326)
-const PERCHES := [[-206.0, -323.1, 1.0, 0, 0], [-368.0, -368.3, 0.92, 2, 1], [-112.0, -290.3, 0.86, 0, 1], [84.0, -246.6, 0.9, 0, 0], [-66.0, -382.4, 0.8, 0, 1]]
+const PERCHES := [[-223, -327.2, 0.95, 0, 0], [-101, -291.4, 0.8, 0, 1], [94, -248.5, 0.94, 0, 0]]
 const CROW_S := 0.62
 ## A hunched crow caws for five drawings in every this many.
 const CAW_EVERY := 90
-const KING_S := 1.06
+const KING_S := 1.0
 ## The King's feet below his rope, in the piece's units.
 const KING_FEET := 280.0
 ## The King swaying on his rope, degrees by drawing (each held three).
@@ -90,8 +90,13 @@ const SWAY := [0.0, 0.5, 0.9, 1.1, 0.9, 0.5, 0.0, -0.5, -0.9, -1.1, -0.9, -0.5]
 const DROP := [2.0, 9.0, 22.0, 42.0, 70.0]
 const DROP_EVERY := 23
 ## Crows circling at rest: x from the moon's middle, y, radii, drawings a turn, phase, scale.
-const CIRCLING := [[-60.0, 64.0, 230.0, 44.0, 290, 0.0, 0.46], [150.0, 22.0, 180.0, 34.0, 330, 2.2, 0.38],
-	[-200.0, 128.0, 120.0, 30.0, 236, 4.0, 0.34], [300.0, 150.0, 150.0, 40.0, 370, 1.1, 0.42]]
+const CIRCLING := [[-110.0, 91.0, 231.0, 51.0, 197, 1.0, 0.48],
+	[267.0, 126.0, 152.0, 74.0, 173, 2.85, 0.61],
+	[-68.0, 57.0, 217.0, 35.0, 218, 1.45, 0.34],
+	[191.0, 194.0, 201.0, 59.0, 211, 0.82, 0.40]]
+# Two drives, a partial recovery and a glide. The wrist leads the outer feathers.
+const WING := [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 1, 1, 1, 1, 1]
+const LIFT := [1.0, 0.0, -1.5, -2.0, -0.5, 1.0]
 ## Rats creeping up the ridge into the moonlight: how many, drawings for the whole way.
 const CREEPERS := 7
 const CREEP_DRAWINGS := 1040
@@ -187,7 +192,8 @@ func _layer(n: String, painter: Callable) -> Node2D:
 ## Lays the picture out for a page `w` units wide and prints it.
 func layout(w: float) -> void:
 	half = w * 0.5
-	cx = 170.0 + (half - 640.0) * 0.55
+	# Keep the illuminated edge of the nave clear of the title at 16:10.
+	cx = 184.0 + (half - 640.0) * (0.55 if half >= 640.0 else -0.5)
 	peak = Vector2(cx + PEAK_DX, PEAK_Y)
 	_ridge = PackedVector2Array()
 	var px := cx + PEAK_DX
@@ -222,7 +228,7 @@ func _bake() -> void:
 	var ps := Woodcut.pixel_scale(self)
 	var jobs: Array = [
 		["moon", "moon", ps * MOON_SCALE, 0, false],
-		["city", "city", ps, 0, false],
+		["city", "city", ps * CITY_S, 1, false],
 		["bell", "bell", ps * BELL_S * 1.5, 0, true],
 		["bell_struck", "bell_struck", ps * BELL_S * 1.5, 0, true],
 		["tree", "tree", ps * 1.0, 0, true],
@@ -236,8 +242,8 @@ func _bake() -> void:
 		jobs.append(["lean_tail%d" % k, "lean_tail%d" % k, ps * LEAD_S * 1.15, 0, true])
 	for n in ["crow_perch0", "crow_perch1", "crow_perch2"]:
 		jobs.append([n, n, ps * CROW_S * 1.4, 0, true])
-	for k in 4:
-		jobs.append(["crow_fly%d" % k, "crow_fly%d" % k, ps * 0.62, 0, true])
+	for k in 6:
+		jobs.append(["raven%d" % k, "raven%d" % k, ps * 0.84, 0, true])
 	for k in 4:
 		jobs.append(["creep%d" % k, "climb%d" % k, ps * 0.8, 2, true])
 	for f: Array in FRONT:
@@ -524,7 +530,7 @@ func _draw_sky() -> void:
 	_sky.draw_texture_rect(m, Rect2(Vector2(cx, MOON_Y) - mb.size * 0.5 * MOON_SCALE, mb.size * MOON_SCALE), false)
 	var c: Texture2D = _tex["city"]
 	var cb := MenuArt.box("city")
-	_sky.draw_texture_rect(c, Rect2(Vector2(cx - CITY_CX, CITY_Y), cb.size), false)
+	_sky.draw_texture_rect(c, Rect2(Vector2(cx, 0) + STEEPLE - Vector2((CITY_CX - 302.0) * CITY_S, 0), cb.size * CITY_S), false)
 
 
 func _draw_bells() -> void:
@@ -537,7 +543,7 @@ func _draw_bells() -> void:
 	for bell: Array in BELLS:
 		var face: float = bell[3]
 		var swing := 0.0 if reduced else deg_to_rad(BELL_SWING) * sin(float(step) * TAU / 22.0 + float(bell[2]))
-		var pivot := Vector2(cx + float(bell[0]) - CITY_CX, bell[1])
+		var pivot := Vector2(cx + float(bell[0]), bell[1])
 		# the bell rope, in ink: tied at the lever's end, hanging out over the sill
 		var tie := pivot + Vector2(BELL_TIE.x * face, BELL_TIE.y).rotated(swing) * BELL_S
 		var sway := -swing * 26.0
@@ -546,7 +552,7 @@ func _draw_bells() -> void:
 		for i in 9:
 			var t2 := float(i) / 8.0
 			var p := tie + Vector2(sway * t2 * t2 + 1.6 * sin(t2 * 5.0), t2 * BELL_ROPE)
-			var wdt := lerpf(2.0, 1.4, t2)
+			var wdt := lerpf(2.0, 1.4, t2) * CITY_S
 			rope_pts.append(p + Vector2(wdt, 0.0))
 			back.append(p - Vector2(wdt, 0.0))
 		back.reverse()
@@ -579,7 +585,7 @@ func _draw_tree() -> void:
 				_tree.draw_colored_polygon(PackedVector2Array([d + Vector2(0.0, -l), d + Vector2(1.9, 0.0), d + Vector2(1.2, 2.2), d + Vector2(-1.2, 2.2), d + Vector2(-1.9, 0.0)]), MenuArt.RED_COLOR)
 	# the crows: perched and circling at rest, fleeing once Play is pressed
 	var pb := MenuArt.box("crow_perch0")
-	var fb := MenuArt.box("crow_fly0")
+	var fb := MenuArt.box("raven0")
 	if scatter_step < 0:
 		for i in PERCHES.size():
 			var p: Array = PERCHES[i]
@@ -595,12 +601,16 @@ func _draw_tree() -> void:
 		for c: Array in CIRCLING:
 			var at := _circle_at(c, 0 if reduced else step)
 			var ahead := _circle_at(c, (0 if reduced else step) + 2)
-			var heading := (ahead - at).angle()
-			var ph := (step + int(float(c[5]) * 10.0)) % 30
-			var pose: int = 0 if reduced or ph >= 8 else (ph / 2) % 4
+			var direction := ahead - at
+			var turn := clampf(direction.x / maxf(direction.length(), 0.01), -1.0, 1.0)
+			var ph := (step + int(float(c[5]) * 10.0)) % WING.size()
+			var pose: int = 0 if reduced else WING[ph]
 			var s: float = c[6]
-			_tree.draw_set_transform(at, heading + PI, Vector2(s, s))
-			_tree.draw_texture_rect(_tex["crow_fly%d" % pose], fb, false)
+			var facing := -1.0 if turn > 0.0 else 1.0
+			var pitch := clampf(-direction.normalized().y * facing, -0.46, 0.46)
+			at.y += LIFT[pose] * s
+			_tree.draw_set_transform(at, pitch, Vector2(facing * s * (0.36 + absf(turn) * 0.64), s))
+			_tree.draw_texture_rect(_tex["raven%d" % pose], fb, false)
 	else:
 		var j := float(step - scatter_step) if not reduced else 0.0
 		for f: Array in _flee:
@@ -608,8 +618,8 @@ func _draw_tree() -> void:
 			var at: Vector2 = f[0] + v * j + Vector2(2.0, -1.6) * j * j
 			var heading := (v + Vector2(4.0, -3.2) * j).angle()
 			var s: float = f[2]
-			_tree.draw_set_transform(at, heading + PI, Vector2(s, s))
-			_tree.draw_texture_rect(_tex["crow_fly%d" % ((int(f[3]) + int(j)) % 4)], fb, false)
+			_tree.draw_set_transform(at, heading, Vector2(-s, s))
+			_tree.draw_texture_rect(_tex["raven%d" % ((int(f[3]) + int(j)) % 6)], fb, false)
 	_tree.draw_set_transform(Vector2.ZERO)
 
 

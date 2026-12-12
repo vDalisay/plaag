@@ -18,7 +18,8 @@ const FPS := 12.0
 const MIDDLE: float = Loop.END.y
 const LEFT: float = Loop.END.x
 ## The number's right edge, from the page's right.
-const RIGHT := 18.0
+const RIGHT := 133.0
+var elapsed := -1.0
 ## Thickness where the run leaves the loop and where a full tail would end.
 ## Grows with Blight `level` from thin/light at level 0 up to LEVEL_CAP.
 const THICK: float = Loop.THICK
@@ -108,6 +109,8 @@ func calm() -> bool:
 # ------------------------------------------------------------------------ drawing
 func _draw() -> void:
 	_fit()
+	if elapsed >= 0.0:
+		_draw_clock()
 	var beat := floori(_leveled * FPS)
 	var red := beat < 2 if not calm() else _leveled < 0.25
 	var share := _shown
@@ -282,3 +285,34 @@ static func _raster(view: Rect2, layers: Array, px: float) -> ImageTexture:
 	img.fix_alpha_edges()
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+## The dial is total playing time. Each minute burns one taper to the socket.
+## Both stop with the director during choices, menus and other pauses.
+func _draw_clock() -> void:
+	var seconds := floori(elapsed)
+	var reading := "%02d:%02d" % [seconds / 60, seconds % 60]
+	var numeral := minf(0.72, 81.0 / Woodcut.number_width(reading, 1.0))
+	var width := Woodcut.number_width(reading, numeral)
+	var ink := Woodcut.INK_COLOR
+	var bone := Woodcut.BONE_COLOR
+	var red := Woodcut.RED_COLOR
+	var x := size.x - 24.0
+	var left := minf(-94.0, -width - 26.0)
+	draw_set_transform(Vector2(x, 0), 0.0)
+	# A black iron bracket struck through the top border.
+	draw_colored_polygon(PackedVector2Array([Vector2(left - 5, 6), Vector2(12, 4), Vector2(17, 40), Vector2(-7, 45), Vector2(-18, 38), Vector2(left, 39), Vector2(left - 7, 22)]), ink)
+	draw_line(Vector2(left, 8), Vector2(-13, 6), red, 2.0, true)
+	draw_line(Vector2(left, 36), Vector2(-15, 38), red, 1.5, true)
+	Woodcut.plain(self, reading, Vector2(-16 - width, 22.0 - 15.0 * numeral), numeral)
+	var top := 17.0 + floorf(fmod(elapsed, 60.0) * 0.26)
+	var sway := 0.0 if calm() else sin(elapsed * 5.1) * 1.5 + sin(elapsed * 11.1) * 0.5
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, top), Vector2(-1, top+1), Vector2(5, top-1), Vector2(6, 36), Vector2(-6, 36)]), bone)
+	draw_line(Vector2(2, top+2), Vector2(3, 35), Color("#735449"), 2, true)
+	draw_line(Vector2(-4, top+2), Vector2(-5, minf(top+8, 35)), Color("#b99877"), 1, true)
+	draw_line(Vector2(-6, top), Vector2(-7, minf(top+5, 34)), bone, 2, true)
+	draw_line(Vector2(0, top+2), Vector2(0, top-5), ink, 1.8, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(0,top-1), Vector2(-5,top-5), Vector2(-4,top-9), Vector2(2+sway,top-16), Vector2(2,top-11), Vector2(5,top-6), Vector2(4,top-3)]), red)
+	draw_colored_polygon(PackedVector2Array([Vector2(0,top-2), Vector2(-2,top-6), Vector2(sway,top-10), Vector2(2,top-5)]), bone)
+	draw_polyline(PackedVector2Array([Vector2(-11,34),Vector2(-8,38),Vector2(8,38),Vector2(11,34)]), bone, 1.6, true)
+	draw_line(Vector2(-4,41), Vector2(4,41), red, 2, true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
