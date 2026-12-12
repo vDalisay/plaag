@@ -42,7 +42,7 @@ class Cut extends RefCounted:
 	var back := 0.0
 	var nearer := 0.0
 	var window := -1.0
-	## Printed once more over the page from far off (cast.gd `cut`): the Forsworn's.
+	## Printed once more over the page from far off (cast.gd `cut`).
 	var printed := false
 
 	func _init(knife: RefCounted, shadow := true, line := RIM_KIT, line_back := 0.0, up := 0.0, opens := -1.0) -> void:
@@ -102,6 +102,12 @@ static func list() -> Dictionary:
 		var fire := Knife.new()
 		Meshes.flame(fire, f)
 		all["cherub_flame%d" % f] = Cut.new(fire, false)
+	# The page would hatch out the brows, bill and bones of the wings.
+	# Give the figure and sword the same distant pass as the Forsworn.
+	# Leave the numerous flames, furrows and shadow on the ground.
+	for key: String in all:
+		if not key.begins_with("cherub_flame"):
+			(all[key] as Cut).printed = true
 	var shade := Knife.new()
 	Meshes.shadow(shade)
 	all["cherub_shadow"] = Cut.new(shade, false)

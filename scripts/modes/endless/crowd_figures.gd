@@ -28,6 +28,7 @@ const PROPS := 64
 const SICK := 160               # people who show their buboes at once
 const BLOOD := Color(0.95, 0.05, 0.04)
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
+const AbbeyMeshes := preload("res://scripts/modes/endless/abbey_meshes.gd")
 
 ## Cached across Runs in one session: posed standing arrays, LOD index tables,
 ## pose textures, drawing texture, fallen-pose samples and custom AABB per role,
@@ -37,6 +38,7 @@ static var _role_cache := {}      # role -> Dictionary
 static var _prop_cache := {}      # prop name -> ArrayMesh
 
 var cache_hit := false
+var abbey := false
 var total_bodies := 0
 var _instances: Dictionary[MultiMesh, MultiMeshInstance3D] = {}
 var _live := {}                 # role -> MultiMesh
@@ -61,6 +63,12 @@ func _ready() -> void:
 		var spec: Array = ROBED[role]
 		if not _bake(role, spec[0] as String, spec[1] as Color):
 			all_cached = false
+	if abbey:
+		for role: String in AbbeyMeshes.ROLES:
+			if not _role_cache.has(role):
+				_cut_habit(role)
+				all_cached = false
+			_bind_role(role)
 	cache_hit = all_cached
 	for prop: Array in _props():
 		var key: String = prop[0]
@@ -80,6 +88,8 @@ func _props() -> Array:
 		["standard", func() -> ArrayMesh: return _pole(4.4, 1.5, 2.2)],
 		["stick", _stick], ["shout", _shout], ["buboes", _buboes],
 	]
+	if abbey:
+		specs.append(["chapel_bell", _chapel_bell])
 	for spec: Array in specs:
 		var key: String = spec[0]
 		if not _prop_cache.has(key):
@@ -178,11 +188,6 @@ func _bake(role: String, model: String, cloth: Color) -> bool:
 				LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
 		# All parts now occupy their places on the same standing figure. Simplify
 		# its indices only: the shader still finds every limb by its original vertex ID.
-		var fallen := PackedVector2Array()
-		var offset := LYING * rows * WIDTH
-		for id in range(0, vertices.size(), 7):
-			var point := at[offset + id]
-			fallen.append(Vector2(point.x, point.z))
 		flat[Mesh.ARRAY_VERTEX] = at.slice(0, vertices.size())
 		flat[Mesh.ARRAY_NORMAL] = facing.slice(0, vertices.size())
 		var drawing_mesh := ImporterMesh.new()
@@ -193,18 +198,59 @@ func _bake(role: String, model: String, cloth: Color) -> bool:
 			lods[drawing_mesh.get_surface_lod_size(0, level)] = drawing_mesh.get_surface_lod_indices(0, level)
 		var baked := drawing_mesh.get_mesh()
 		rig.free()
-		_role_cache[role] = {
-			"arrays": baked.surface_get_arrays(0),
-			"lods": lods,
-			"pose_points": _texture(at, rows),
-			"pose_normals": _texture(facing, rows),
-			"pose_rows": rows,
-			"drawing": drawing,
-			"lying_points": fallen,
-			"aabb": AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6)),
-		}
+		_cache_poses(role, baked.surface_get_arrays(0), rows, at, facing, lods, drawing)
 	else:
 		LoadingScreen.pump()
+	_bind_role(role)
+	return hit
+
+
+## Cut the Abbey's small figures directly into the same pose sheets. No
+## rig, texture overlay or reduction of their hand-cut folds is needed.
+func _cut_habit(role: String) -> void:
+	var flat := []
+	flat.resize(Mesh.ARRAY_MAX)
+	var at := PackedVector3Array()
+	var facing := PackedVector3Array()
+	var rows := 0
+	for pose in POSES:
+		var cut := AbbeyMeshes.cut(role, pose)
+		cut.prepare()
+		if pose == WALK:
+			var tones := cut.colors
+			for i in tones.size():
+				tones[i].a = 0.0
+			flat[Mesh.ARRAY_VERTEX] = cut.points
+			flat[Mesh.ARRAY_NORMAL] = cut._normals
+			flat[Mesh.ARRAY_COLOR] = tones
+			rows = ceili(cut.points.size() / float(WIDTH))
+		at.append_array(cut.points)
+		facing.append_array(cut._normals)
+		at.resize((pose + 1) * rows * WIDTH)
+		facing.resize((pose + 1) * rows * WIDTH)
+		LoadingScreen.pump()
+	_cache_poses(role, flat, rows, at, facing, {}, null)
+
+
+func _cache_poses(role: String, arrays: Array, rows: int, at: PackedVector3Array, facing: PackedVector3Array, lods: Dictionary, drawing: Texture2D) -> void:
+	var fallen := PackedVector2Array()
+	var offset := LYING * rows * WIDTH
+	for id in range(0, arrays[Mesh.ARRAY_VERTEX].size(), 7):
+		var point := at[offset + id]
+		fallen.append(Vector2(point.x, point.z))
+	_role_cache[role] = {
+		"arrays": arrays,
+		"lods": lods,
+		"pose_points": _texture(at, rows),
+		"pose_normals": _texture(facing, rows),
+		"pose_rows": rows,
+		"drawing": drawing,
+		"lying_points": fallen,
+		"aabb": AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6)),
+	}
+
+
+func _bind_role(role: String) -> void:
 	var entry: Dictionary = _role_cache[role]
 	lying_points[role] = entry["lying_points"] as PackedVector2Array
 	pose_lods[role] = entry["lods"] as Dictionary
@@ -215,7 +261,15 @@ func _bake(role: String, model: String, cloth: Color) -> bool:
 	_live[role] = _batch(mesh, LIVE, true, true)
 	_bodies[role] = _batch(mesh, BODIES, false, true)
 	_next[role] = 0
-	return hit
+
+
+func _chapel_bell() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tone := _flat(Color.WHITE)
+	tone.vertex_color_use_as_albedo = true
+	tone.vertex_color_is_srgb = true
+	AbbeyMeshes.bell().commit(mesh, tone)
+	return mesh
 
 
 func _material(entry: Dictionary) -> ShaderMaterial:

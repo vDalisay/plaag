@@ -1,76 +1,29 @@
 extends RefCounted
-## The Gravedigger Captain: he rises from behind a grave mound, its cross leaning in its
-## top, his face turned to his work. A morion in profile on his head: its brim a narrow
-## crescent turned up into a thin horn fore and aft, its comb one solid roped half-moon
-## growing out of a low skull; under it the hook of his nose, a handlebar moustache and a
-## spade beard grown from the whole jaw; a gorget hung at his throat over his buff coat. In
-## his far fist he holds his spade up like a halberd, its iron edge in the hunter's ink.
-## He heaves it up over his shoulder and drives it down into the page; the page splits
-## where it bites, a trench opens out of it to the edge, and the page caves in, the
-## trench first, the rest tipping into it after.
+## The Captain shrugs his spade off his shoulder. A few clods come free
+## before he splits the street down the middle.
 
+const Print := preload("res://scripts/modes/endless/announce/gravedigger_captain_print.gd")
 const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")
-## His head in portraits.gd: the card's, where announcements are off.
 const HEAD := "gravedigger_captain"
 const END := 3.2
 const TEAR := 2.84
 const STILL := 1.9
 const RISE := 0.42
-const CATCH := 0.92
 const DRAW := 2.17
 const HURL := 2.33
 const STRIKE := 2.5
-## Where the middle of his face is, and how big he is drawn about it.
-const AT := Vector2(-110, 352)
-const SIZE := 0.56
-## Black kept clear round him, in his own units: about 60 px at 3440 wide.
 const MARGIN := 48.0
-## The black kept round the name, out from the middle and down from this high.
-const NAME_TOP := 525.0
-## How wide the trench gapes at the edge of the page when it has opened.
+const HAFT := 460.0
 const GAPE := 70.0
 
-## His shoulders, broad and square in a buff coat.
-const SHOULDERS := "M-800 740 Q-790 430 -660 340 Q-540 286 -360 266 L-170 256 L210 256 L360 266 Q540 286 660 340 Q790 430 800 740Z"
-## The morion in profile, as his face is: the brim seen edge on, a narrow boat hugging
-## the skull and turned up sharp into a point before and behind him, the points nearly as
-## high as the skull; the skull a low dome barely above the brim.
-const MORION := "M-300 -396 Q-330 -200 -250 -156 Q0 -104 250 -148 Q382 -196 352 -390 Q330 -240 252 -178 Q236 -206 120 -212 Q0 -220 -120 -214 Q-232 -206 -246 -182 Q-290 -240 -300 -396Z"
-## The comb growing straight out of the skull, one solid half-moon of steel nearly the
-## skull's length and taller than it, its feet flared into the skull.
-const COMB := "M-244 -188 Q-200 -200 -198 -290 Q-196 -470 -90 -566 Q0 -612 90 -566 Q196 -470 198 -290 Q200 -200 244 -186 Q130 -206 0 -210 Q-130 -208 -244 -188Z"
-## Along the comb's outer edge from its back foot over to its front.
-const COMB_EDGE := [Vector2(-244, -188), Vector2(-225, -199), Vector2(-210, -220), Vector2(-202, -250), Vector2(-198, -290), Vector2(-190, -375), Vector2(-170, -449), Vector2(-136, -513), Vector2(-90, -566), Vector2(-45, -583), Vector2(0, -589), Vector2(45, -583), Vector2(90, -566), Vector2(136, -513), Vector2(170, -449), Vector2(190, -375), Vector2(198, -290), Vector2(202, -250), Vector2(210, -219), Vector2(225, -198), Vector2(244, -186)]
-## His face under the brim, turned to our right: the jut of the brow, the hook of the
-## nose, the jaw.
-const FACE := "M-214 -150 L232 -164 Q244 -112 240 -72 Q266 -30 300 16 Q310 42 280 52 L244 60 Q252 116 246 150 L254 270 Q200 250 150 230 Q40 240 -80 214 Q-180 180 -216 100Z"
-## The moustache, swept out from under his nose and up at both ends, the near end
-## across his cheek, the far end out past his face.
-const MOUSTACHE := "M40 20 Q50 80 130 94 Q200 110 262 110 Q320 104 346 80 Q362 62 366 40 Q346 72 310 78 Q282 72 262 58 Q220 48 170 64 Q110 76 74 56 Q56 38 40 20Z"
-## The spade beard in locks grown from the whole line of his jaw, ear to chin, the front
-## ones longest, down to its point: [root, bend, tip, how broad at the root].
-const LOCKS := [[Vector2(-150, -10), Vector2(-158, 80), Vector2(-120, 166), 28.0], [Vector2(-92, 56), Vector2(-40, 150), Vector2(40, 222), 32.0], [Vector2(-10, 90), Vector2(70, 170), Vector2(150, 252), 34.0], [Vector2(80, 104), Vector2(160, 172), Vector2(222, 272), 36.0], [Vector2(160, 106), Vector2(232, 170), Vector2(252, 288), 36.0], [Vector2(234, 112), Vector2(272, 160), Vector2(266, 236), 24.0]]
-## The gorget, a steel crescent hung at his throat, and the lame under it.
-const GORGET := "M-316 178 Q-180 250 0 258 Q170 250 304 170 Q256 282 0 306 Q-254 286 -316 178Z"
-const LAME := "M-254 262 Q-130 310 0 316 Q130 310 254 254 Q204 322 0 334 Q-204 324 -254 262Z"
-## The spade about the foot of its blade: the blade up, its edge across the top.
 const BLADE := "M-66 0 Q-72 -64 -68 -140 Q-66 -174 -42 -180 L42 -180 Q66 -174 68 -140 Q72 -64 66 0 Q32 16 0 18 Q-32 16 -66 0Z"
-## His fist, the fingers round the haft, their ends bumped down its side.
-const FIST := "M-58 -74 Q-62 -92 -36 -94 L52 -94 Q86 -94 92 -76 Q100 -62 86 -52 Q104 -40 88 -24 Q106 -10 88 4 Q102 18 86 30 Q80 56 46 60 L-40 60 Q-66 54 -68 26 L-70 -20 Q-70 -52 -58 -74Z"
-## The D of the spade's grip at the end of the haft, and the hole through it.
 const GRIP := "M-14 -30 L14 -30 L20 0 Q56 18 54 52 Q52 70 34 72 L-34 72 Q-52 70 -54 52 Q-56 18 -20 0Z"
 const GRIP_HOLE := "M-30 30 Q-26 16 -8 14 L8 14 Q26 16 30 30 Q32 44 22 46 L-22 46 Q-32 44 -30 30Z"
-## A clod of earth.
 const CLOD := "M-20 -8 Q-14 -22 2 -20 Q20 -18 22 -2 Q24 14 6 18 Q-14 20 -20 6Z"
-## The grave mound on the left, its ridge from the edge of the page over the top and down
-## its near flank: [in from the edge, down].
 const MOUND := [Vector2(-60, 330), Vector2(20, 272), Vector2(110, 244), Vector2(200, 256), Vector2(280, 300),
 	Vector2(340, 372), Vector2(380, 452), Vector2(400, 540), Vector2(410, 800)]
-## How many of its ridge points are lit, the rest lost in the dark under the name.
 const RIDGE := 7
-## Clods tumbling off its flank: [in from the edge, down, how big].
 const TUMBLE := [[326, 318, 1.7], [372, 392, 1.4], [424, 456, 1.15]]
-## Stones in its face: [in from the edge, down, turn].
 const STONES := [[90, 330, 0.4], [210, 380, 1.9], [60, 450, 2.6]]
 
 
@@ -91,14 +44,12 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 	_earth(k, k.pose(t, 0.25, [0.4, 0.75, 1.0]), b)
 	if t >= RISE:
 		up = k.pose(t, RISE, [520.0, 330.0, 150.0, 40.0, -16.0, 6.0, 0.0])
-		_him(k, AT + Vector2(0, up), t, b)
-	if t >= CATCH and t < STRIKE:
-		_spade_held(k, t, up, b)
+		_portrait(k, up, t, f)
 	if t >= STRIKE + 0.083:
 		_trench(k, t, b)
 	k.pop()
 	if t >= 1.5:
-		k.name_at(Vector2(0, 652) + jolt, k.pose(t, 1.5, [132.0, 100.0, 106.0]), 0.0)
+		k.name_at(Vector2(0, 114) + jolt * 0.28, k.pose(t, 1.5, [92.0, 79.0, 85.0]))
 
 
 # ------------------------------------------------------------------ earth
@@ -196,182 +147,29 @@ static func _name_half(half: float) -> float:
 ## Whether a thing at `c` this big would come within the black kept round the name.
 static func _in_name(half: float, c: Vector2, r: float) -> bool:
 	var w := _name_half(half)
-	var near := Vector2(clampf(c.x, -w, w), clampf(c.y, NAME_TOP, 760.0))
+	var near := Vector2(clampf(c.x, -w, w), clampf(c.y, 0.0, 150.0))
 	return c.distance_to(near) < r
 
 
-# ------------------------------------------------------------------ him
-static func _him(k: Cutter, at: Vector2, t: float, b: int) -> void:
-	k.push(at, 0.0, Vector2(SIZE, SIZE))
-	k.path(SHOULDERS, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(MORION, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(COMB, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(FACE, Cutter.INK, MARGIN, Cutter.INK)
-	_coat(k)
-	_face(k)
-	_morion(k)
-	if t >= CATCH:
-		_arm(k, t)
-	k.pop()
-
-
-## The buff coat: its shoulders lit in long knives, the high collar round his neck.
-static func _coat(k: Cutter) -> void:
-	k.path(SHOULDERS, Cutter.INK)
-	# Both shoulders lit along their tops, out from his neck and down until the name.
-	k.band(k.through([Vector2(-660, 344), Vector2(-580, 308), Vector2(-470, 282), Vector2(-370, 266)], 5), [0.0, 32.0, 40.0, 28.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(370, 266), Vector2(480, 280), Vector2(580, 308), Vector2(660, 344)], 5), [0.0, 28.0, 38.0, 32.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(-540, 332), Vector2(-420, 304), 9.0, Cutter.WHITE, 4.0)
-	# The gorget hung at his throat: a steel crescent rimmed in bone and lit along its
-	# lower edge, and the lame under it.
-	k.path(LAME, Cutter.INK, 6.0, Cutter.WHITE)
-	k.path(GORGET, Cutter.INK, 7.0, Cutter.WHITE)
-	k.band(k.through([Vector2(-286, 206), Vector2(-150, 270), Vector2(0, 290), Vector2(150, 268), Vector2(282, 196)], 6), [0.0, 14.0, 20.0, 14.0, 0.0], Cutter.WHITE)
-	for x: float in [-262.0, 250.0]:
-		k.round(Vector2(x, 198 + absf(x) * 0.02), 9.0, Cutter.WHITE, 0.0, Cutter.INK, x, 1.0, 8)
-
-
-## His face in the shade of the brim: the light down the line of his brow and nose, the
-## eye a glint under the brow, the cheek; the moustache and the beard, the hairs cut in
-## them.
-static func _face(k: Cutter) -> void:
-	k.path(FACE, Cutter.INK)
-	k.band(k.through([Vector2(234, -122), Vector2(242, -76), Vector2(272, -26), Vector2(300, 14), Vector2(284, 46)], 4), [0.0, 12.0, 18.0, 16.0, 0.0], Cutter.WHITE)
-	# The brow, heavy over the eye; the eye; the line under it.
-	k.band(k.through([Vector2(60, -92), Vector2(130, -84), Vector2(206, -62)], 3), [0.0, 16.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(130, -50), Vector2(190, -40), 13.0, Cutter.WHITE, 2.0)
-	k.cut(Vector2(124, -14), Vector2(176, 0), 6.0, Cutter.WHITE, -4.0)
-	# The cheek over the moustache, the jaw under it.
-	k.band(k.through([Vector2(-80, -14), Vector2(10, -34), Vector2(84, -18)], 3), [0.0, 14.0, 0.0], Cutter.WHITE)
-	# The beard, lock by lock from ear to chin, the grooves between them left black.
-	for q: Array in LOCKS:
-		var w: float = float(q[3]) * 1.45
-		k.band(k.through([q[0], q[1], q[2]], 5), [w * 0.8, w, w * 1.05, w * 0.7, 0.0], Cutter.WHITE)
-	# The moustache over it: its hairs cut along it, out to both ends.
-	k.path(MOUSTACHE, Cutter.WHITE, 6.0, Cutter.INK)
-	k.cut(Vector2(240, 84), Vector2(110, 82), 5.0, Cutter.INK, 6.0)
-	k.cut(Vector2(288, 104), Vector2(350, 70), 5.0, Cutter.INK, -6.0)
-
-
-## The morion in profile: the brim's rolled edge cut thick under him and up both points,
-## the top of each point caught so it reads as a plate seen edge on; the comb one solid fin
-## of steel in the light, roped along its outer edge, a shade cut down its back.
-static func _morion(k: Cutter) -> void:
-	k.path(MORION, Cutter.INK)
-	k.band(k.through([Vector2(-302, -384), Vector2(-312, -260), Vector2(-282, -180), Vector2(-200, -150), Vector2(0, -134), Vector2(200, -146), Vector2(300, -170), Vector2(356, -250), Vector2(352, -378)], 5), [0.0, 22.0, 34.0, 46.0, 52.0, 46.0, 34.0, 22.0, 0.0], Cutter.WHITE, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(350, -384), Vector2(334, -270), Vector2(270, -190)], 4), [0.0, 12.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(-298, -390), Vector2(-288, -272), Vector2(-254, -194)], 4), [0.0, 10.0, 0.0], Cutter.WHITE)
-	# The comb: solid, its rolled edge a rope cut slantwise all along it, a shade down its back.
-	k.path(COMB, Cutter.WHITE)
-	var inner := []
-	for i in 21:
-		var u := 0.13 + 0.037 * i
-		inner.append(Cutter.along(COMB_EDGE, u) - Cutter.way(COMB_EDGE, u).orthogonal() * 34.0)
-	k.band(inner, [0.0, 7.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 7.0, 0.0], Cutter.INK)
-	for i in 20:
-		var u := 0.14 + 0.0379 * i
-		var p := Cutter.along(COMB_EDGE, u)
-		var d := Cutter.way(COMB_EDGE, u)
-		var n := d.orthogonal()
-		k.cut(p + n * 8.0 + d * 8.0, p - n * 34.0 - d * 8.0, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(-158, -280), Vector2(-166, -380), Vector2(-142, -456), Vector2(-96, -505)], 4), [0.0, 12.0, 10.0, 0.0], Cutter.INK)
-
-## Where his fist is on the haft, by the clock.
-static func _fist(t: float) -> Vector2:
-	if t < CATCH + 0.25:
-		return Vector2(1120, -40 + float(Cutter.pose(t, CATCH, [460.0, 200.0, -30.0, 0.0])))
-	if t < DRAW:
-		return Vector2(1120, -40)
+static func _portrait(k: Cutter, up: float, t: float, f: int) -> void:
+	var breath := sin(5.2 * t)
+	k.bust(up, -96.0, breath)
+	k.impression(Print.BODY)
+	k.impression(Print.BEARD, Vector2(122, 122), breath * 0.031, Vector2(0, breath * 1.7))
 	if t < HURL:
-		return Cutter.pose(t, DRAW, [Vector2(1120, -150), Vector2(1140, -300)])
-	if t < STRIKE:
-		return Cutter.pose(t, HURL, [Vector2(1170, -300), Vector2(1150, -170)])
-	return Vector2(900, 170)
+		var turn: float = k.pose(t, DRAW, [0.0, 0.07, 0.20])
+		k.impression(Print.SPADE, Vector2(208, 112), turn + 0.022 * breath)
+		var u := fposmod(t * 1.14, 1.0)
+		k.impression(Print.CLAY, Vector2(260, 145), u * 0.57, Vector2(u * 35, u * u * 139), Vector2.ONE * (1.0 - u * 0.63))
+		if f % 5 < 3:
+			_clod(k, Vector2(248, 133 + 19 * (f % 5)), 0.26, f)
+	k.end_bust()
+	if t >= HURL and t < STRIKE:
+		var at: Vector2 = k.pose(t, HURL, [Vector2(190, 248), Vector2(339, 218)])
+		var turn: float = k.pose(t, HURL, [1.32, 2.74])
+		_spade(k, at, turn, 0.96 if t < HURL + 0.08 else 1.18, HAFT, f / 3)
 
 
-## His far arm out to the spade in its buff sleeve, the gauntlet's cuff flared; his fist
-## round the haft.
-static func _arm(k: Cutter, t: float) -> void:
-	var fist := _fist(t)
-	var elbow := Vector2(700, 300).lerp(fist, 0.25) + Vector2(40, 60)
-	var d := (fist - elbow).normalized()
-	var n := d.orthogonal()
-	var wrist := fist - d * 80.0
-	var arm := k.through([Vector2(420, 300), elbow, wrist], 8)
-	var widths := [200.0, 160.0, 130.0]
-	k.band(arm, widths, Cutter.INK, MARGIN, Cutter.INK)
-	k.push(fist)
-	k.path(FIST, Cutter.INK, MARGIN, Cutter.INK)
-	k.pop()
-	k.band(arm, widths, Cutter.INK)
-	k.band(k.through([Vector2(480, 222), elbow + n * 66.0, wrist + n * 52.0 - d * 40.0], 5), [0.0, 18.0, 16.0, 0.0], Cutter.WHITE)
-	k.cut(elbow + n * 40.0 - d * 20.0, elbow - n * 10.0 + d * 30.0, 8.0, Cutter.WHITE, -3.0)
-	# The underside of the sleeve, a thinner light.
-	k.band(k.through([Vector2(476, 356), elbow - n * 68.0, wrist - n * 54.0 - d * 30.0], 5), [0.0, 14.0, 12.0, 0.0], Cutter.WHITE)
-	# Folds across the forearm, lit on their upper lips.
-	for i in 2:
-		var c := elbow.lerp(wrist, 0.35 + 0.3 * i)
-		k.cut(c + n * 54.0, c - n * 30.0 + d * 26.0, 9.0, Cutter.WHITE, 6.0)
-	# The gauntlet's cuff, flared and turned back.
-	var cuff := [wrist - d * 20.0 + n * 80.0, wrist + d * 30.0 + n * 62.0, wrist + d * 30.0 - n * 62.0, wrist - d * 20.0 - n * 80.0]
-	k.mass(cuff, Cutter.INK, 6.0, Cutter.INK)
-	k.band([cuff[1], cuff[2]], [12.0, 12.0], Cutter.WHITE)
-	k.band([cuff[0], cuff[1]], [10.0, 6.0], Cutter.WHITE)
-	k.push(fist)
-	k.path(FIST, Cutter.INK, 6.0, Cutter.WHITE)
-	for y: float in [-52.0, -24.0, 4.0]:
-		k.cut(Vector2(94, y), Vector2(6, y + 5.0), 10.0, Cutter.WHITE, -3.0)
-	for y: float in [-74.0, -46.0, -18.0, 12.0]:
-		k.cut(Vector2(70, y - 6.0), Vector2(90, y + 2.0), 6.0, Cutter.WHITE, 2.0)
-	k.cut(Vector2(-58, -50), Vector2(-56, 40), 9.0, Cutter.WHITE, -6.0)
-	var thumb := k.through([Vector2(-70, -4), Vector2(-62, -56), Vector2(-30, -86), Vector2(20, -96), Vector2(50, -92)], 5)
-	k.band(thumb, [44.0, 40.0, 34.0, 26.0, 14.0], Cutter.INK, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(-92, -20), Vector2(-84, -66), Vector2(-46, -104), Vector2(6, -116)], 5), [0.0, 10.0, 11.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(26, -102), Vector2(52, -94), 9.0, Cutter.WHITE, 2.0)
-	k.pop()
-
-
-# ------------------------------------------------------------------ the spade
-## How the spade lies, by the clock: where the foot of its blade is, which way the blade
-## points, how big (it grows as he drives it at us).
-static func _grip(t: float, up: float) -> Array:
-	var fist := AT + Vector2(0, up) + _fist(t) * SIZE
-	if t < DRAW:
-		return [fist, -0.6, 1.0]
-	if t < HURL:
-		return [fist, Cutter.pose(t, DRAW, [-0.62, -0.5]), 1.0]
-	return [fist, Cutter.pose(t, HURL, [1.95, 2.45]), Cutter.pose(t, HURL, [1.1, 1.3])]
-
-
-## The spade in his fist: the haft through it, the blade up beyond it.
-static func _spade_held(k: Cutter, t: float, up: float, b: int) -> void:
-	var g := _grip(t, up)
-	var fist: Vector2 = g[0]
-	var turn: float = g[1]
-	var size: float = g[2]
-	var foot := fist + Vector2(0, -150.0 * size).rotated(turn)
-	_spade(k, foot, turn, size, HAFT, b)
-	# His fist over the haft again, so the haft goes through it.
-	k.push(AT + Vector2(0, up), 0.0, Vector2(SIZE, SIZE))
-	k.push(_fist(t))
-	k.path(FIST, Cutter.INK, 6.0, Cutter.WHITE)
-	for y: float in [-52.0, -24.0, 4.0]:
-		k.cut(Vector2(94, y), Vector2(6, y + 5.0), 10.0, Cutter.WHITE, -3.0)
-	k.cut(Vector2(-58, -50), Vector2(-56, 40), 9.0, Cutter.WHITE, -6.0)
-	var thumb := k.through([Vector2(-70, -4), Vector2(-62, -56), Vector2(-30, -86), Vector2(20, -96), Vector2(50, -92)], 5)
-	k.band(thumb, [44.0, 40.0, 34.0, 26.0, 14.0], Cutter.INK, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(-92, -20), Vector2(-84, -66), Vector2(-46, -104), Vector2(6, -116)], 5), [0.0, 10.0, 11.0, 0.0], Cutter.WHITE)
-	k.pop()
-	k.pop()
-
-
-## How long the haft is behind the blade, to the grip.
-const HAFT := 460.0
-
-
-## A spade, the foot of its blade at `foot`, the blade toward `turn`, `haft` of haft
-## behind it to the D of its grip: the blade rimmed thick, its iron edge in the hunter's
-## ink, a rib up it, the haft lit down one side.
 static func _spade(k: Cutter, foot: Vector2, turn: float, size: float, haft: float, _b: int) -> void:
 	k.push(foot, turn, Vector2(size, size))
 	k.band([Vector2(0, 10), Vector2(0, haft)], [30.0, 26.0], Cutter.INK, MARGIN * 0.6, Cutter.INK)

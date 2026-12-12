@@ -32,7 +32,7 @@ const LOW_GROW := 1.3
 const LENS := [0.85, 0.95, 0.75, 0.75]
 ## The upper wings, from the shoulders: wrist, tip and the way the feathers fall at
 ## the root (left side; the right is mirrored).
-const WING := [Vector3(1.75, 1.35, -0.75), Vector3(1.25, 3.35, -0.35), Vector3(0.85, -0.45, -0.25)]
+const WING := [Vector3(2.11, 1.24, -0.73), Vector3(1.78, 3.31, -0.29), Vector3(0.84, -0.53, 0.26)]
 ## The lower wings, in the frame of the body: they cross over its front.
 const CLOAK := [Vector3(1.25, -1.10, 0.55), Vector3(-0.20, -3.45, 0.85), Vector3(-0.25, -1.0, 0.30)]
 const BODY := ["stand0", "stand1", "plough0", "plough1", "bow", "roar", "rise0", "rise1", "stoop", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
@@ -49,10 +49,10 @@ const POSES := {
 	# A face set down on the stones to be bitten; the wings open, as if asking.
 	"bow": {"hip": 0.85, "kneel": true, "bend": [62, 92, 118, 152], "wing": [Vector3(1.95, 0.55, -0.45), Vector3(2.65, 1.85, 0.55), Vector3(0.75, -0.60, -0.10)], "cloak": [Vector3(1.55, -0.20, 0.45), Vector3(1.95, -1.70, 0.95), Vector3(0.45, -1.0, 0.20)], "right": Vector3(-1.25, 0.18, 2.35), "left": Vector3(1.25, 0.18, 2.40), "open": 0.9, "turn": -PI * 0.5, "low": "ox"},
 	# The Lion roars: it rears, the wings thrown wide.
-	"roar": {"hip": 2.15, "bend": [-6, -12, -16, -20], "step": 0.45, "wing": [Vector3(2.35, 0.95, -0.50), Vector3(3.35, 2.45, -0.20), Vector3(0.90, -0.20, -0.30)], "cloak": [Vector3(1.75, -0.50, 0.40), Vector3(2.15, -2.35, 0.55), Vector3(0.60, -1.0, 0.10)], "right": Vector3(-2.05, 3.30, 0.85), "left": Vector3(2.05, 3.30, 0.80), "open": 1.0, "turn": PI * 0.5, "roar": true},
+	"roar": {"hip": 2.15, "bend": [-6, -12, -16, -20], "step": 0.45, "wing": [Vector3(2.42, 1.38, -0.50), Vector3(3.61, 2.54, -0.20), Vector3(0.65, -0.79, 0.42)], "cloak": [Vector3(2.31, -0.43, 0.26), Vector3(3.07, -1.9, 0.41), Vector3(0.72, -0.9, 0.52)], "right": Vector3(-2.05, 3.30, 0.85), "left": Vector3(2.05, 3.30, 0.80), "open": 1.0, "turn": PI * 0.5, "roar": true},
 	# The Eagle lifts it: all four wings beat.
-	"rise0": {"hip": 2.05, "bend": [8, 10, 12, 18], "air": 1.0, "wing": [Vector3(2.55, 1.85, -0.35), Vector3(4.65, 2.75, 0.05), Vector3(0.35, -0.40, -0.85)], "cloak": [Vector3(2.15, -0.20, 0.05), Vector3(3.75, -0.85, -0.10), Vector3(0.30, -0.45, -0.85)], "right": Vector3(-1.05, 2.95, 0.65), "left": Vector3(1.05, 2.95, 0.60), "open": 0.3, "turn": -PI},
-	"rise1": {"hip": 2.05, "bend": [10, 12, 14, 20], "air": 1.0, "wing": [Vector3(2.75, 0.85, -0.15), Vector3(5.05, 0.45, 0.35), Vector3(0.25, -0.35, -0.90)], "cloak": [Vector3(2.05, -0.95, 0.25), Vector3(3.55, -2.15, 0.30), Vector3(0.25, -0.40, -0.88)], "right": Vector3(-1.10, 2.80, 0.70), "left": Vector3(1.10, 2.80, 0.70), "open": 0.3, "turn": -PI},
+	"rise0": {"hip": 2.05, "bend": [8, 10, 12, 18], "air": 1.0, "wing": [Vector3(2.55, 1.85, -0.35), Vector3(4.65, 2.75, 0.05), Vector3(0.27, -0.81, 0.42)], "cloak": [Vector3(2.15, -0.20, 0.05), Vector3(3.75, -0.85, -0.10), Vector3(0.45, -0.84, 0.12)], "right": Vector3(-1.05, 2.95, 0.65), "left": Vector3(1.05, 2.95, 0.60), "open": 0.3, "turn": -PI},
+	"rise1": {"hip": 2.05, "bend": [10, 12, 14, 20], "air": 1.0, "wing": [Vector3(2.75, 0.85, -0.15), Vector3(5.05, 0.45, 0.35), Vector3(0.28, -0.74, 0.66)], "cloak": [Vector3(2.05, -0.95, 0.25), Vector3(3.55, -2.15, 0.30), Vector3(0.16, -0.86, 0.41)], "right": Vector3(-1.10, 2.80, 0.70), "left": Vector3(1.10, 2.80, 0.70), "open": 0.3, "turn": -PI},
 	"stoop": {"hip": 2.05, "bend": [30, 45, 60, 80], "air": 1.0, "wing": [Vector3(1.50, 0.80, -1.40), Vector3(1.20, 1.40, -3.20), Vector3(0.40, -0.20, -1.0)], "cloak": [Vector3(1.20, -0.80, -0.60), Vector3(1.00, -2.60, -1.40), Vector3(0.30, -0.60, -1.0)], "right": Vector3(-0.75, 2.70, 2.10), "left": Vector3(0.75, 2.70, 2.10), "open": 0.15, "turn": -PI},
 	# The Man names the Lead Rat.
 	"name": {"hip": 2.05, "bend": [0, 4, 8, 10], "step": 0.3, "right": Vector3(-0.55, 4.55, 2.95), "left": Vector3(1.25, 3.60, 0.90), "open": 0.15},
@@ -215,11 +215,11 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		var cw: Vector3 = cloak[0]
 		var ct: Vector3 = cloak[1]
 		var ctr: Vector3 = cloak[2]
-		_wing(k, sh + tf * Vector3(s * 0.72, -0.28, 0.22), sh + tf * (cw * m), sh + tf * (ct * m + Vector3(0, 0, 0.07 * s)), (tf * (ctr * m)).normalized(), 1.55, 8, 0.4)
+		_wing(k, sh + tf * Vector3(s * 0.72, -0.28, 0.22), sh + tf * (cw * m), sh + tf * (ct * m + Vector3(0, 0, 0.07 * s)), (tf * (ctr * m)).normalized(), 1.73, 6, 0.4)
 		var w1: Vector3 = wing[0]
 		var w2: Vector3 = wing[1]
 		var wtr: Vector3 = wing[2]
-		_wing(k, sh + Vector3(s * 0.52, -0.05, -0.42), sh + w1 * m, sh + w2 * m, (wtr * m).normalized(), 2.0, 9, 1.0)
+		_wing(k, sh + Vector3(s * 0.52, -0.05, -0.42), sh + w1 * m, sh + w2 * m, (wtr * m).normalized(), 2.21, 7, 1.0)
 
 
 static func _legs(k: Knife, p: Dictionary, hip: Vector3) -> void:
@@ -291,7 +291,7 @@ static func _wing(k: Knife, root: Vector3, wrist: Vector3, tip: Vector3, trail: 
 	for i in 13:
 		var t := float(i) / 12.0
 		var at := _along(arm, t)
-		var way := trail.lerp(beyond, pow(t, 1.7)).normalized()
+		var way := trail.lerp(beyond, pow(t, 2.42)).normalized()
 		var reach := long * (0.48 + 0.52 * t) * 0.72 * (1.0 - 0.6 * smoothstep(0.86, 1.0, t))
 		var out_at := at + way * reach
 		if i > 0:
@@ -300,24 +300,24 @@ static func _wing(k: Knife, root: Vector3, wrist: Vector3, tip: Vector3, trail: 
 		last_a = at
 		last_b = out_at
 	for row in 2:
-		var count := n if row == 0 else n - 2
+		var count := n if row == 0 else 3
 		for i in count:
 			var t := (float(i) + 0.35 + 0.5 * float(row)) / float(count)
 			t = minf(t, 0.98)
 			var at := _along(arm, t)
-			var way := trail.lerp(beyond, pow(t, 1.7)).normalized()
+			var way := trail.lerp(beyond, pow(t, 2.42)).normalized()
 			var across := plane.cross(way)
 			if across.length_squared() < 0.01:
 				across = _along(arm, minf(1.0, t + 0.05)) - _along(arm, maxf(0.0, t - 0.05))
 			var length := long * (0.48 + 0.52 * t) * (1.0 - 0.12 * float((i * 5) % 3)) * (1.0 if row == 0 else 0.55)
-			var width := (0.40 if row == 0 else 0.36) * (0.8 + 0.4 * t)
-			var shine := (row == 0 and (i % 2 == 0 or t > 0.8) and lit > 0.5) or (row == 1 and i % 3 == 1)
+			var width := (0.49 if row == 0 else 0.43) * (0.8 + 0.4 * t)
+			var shine := (row == 0 and (i % 2 == 0 or t > 0.8) and lit > 0.5) or (row == 1 and i == 1)
 			_feather(k, at + plane * (0.05 * float(row)), way, across.normalized(), length, width, shine)
 	# The leading edge catches the light: a long cut of bone along the arm, broken at the
 	# wrist, fat where it turns and gone at the tip, so the wing holds its edge in the swarm.
 	var face := (plane * signf(plane.y + plane.z + 0.001) + Vector3(0, 0.6, 0.6)).normalized()
 	var top := Vector3(0, 0.10, 0.04)
-	k.sliver(_along(arm, 0.06) + top, _along(arm, 0.50) + top, 0.11 + 0.05 * lit, face)
+	k.sliver(_along(arm, 0.06) + top, _along(arm, 0.50) + top, 0.14 + 0.05 * lit, face)
 	k.sliver(_along(arm, 0.54) + top, _along(arm, 0.97) + top * 0.6, 0.08 + 0.05 * lit, face)
 
 

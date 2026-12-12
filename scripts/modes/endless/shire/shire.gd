@@ -261,7 +261,13 @@ func _ready() -> void:
 	# The Lead Rat in front of the threshold it left from.
 	var at := Land.stand(Run.shire_at)
 	_rat.position = at
-	_rat.rotation.y = PI
+	# Turned in its drawing, not as a whole: the Lead Rat turns its drawing to the way
+	# it goes in its own frame, so a turned rat walked backwards (the user's find of
+	# 2026-12-11).
+	_rat.rotation.y = 0.0
+	var drawing: Node3D = _rat.get("_visual") as Node3D
+	if drawing != null:
+		drawing.rotation.y = PI
 	_colony.lead = _rat
 	_colony.street_defaults()
 	# The view may go out past the rolls and the torn edge onto the desk.
@@ -314,6 +320,7 @@ func _apply_flags() -> void:
 						Run.shire_ravaged.append(other)
 	if "--shire-won" in OS.get_cmdline_user_args():
 		Run.mode_progress["archangels_beaten"] = maxi(1, int(Run.mode_progress.get("archangels_beaten", 0)))
+		Run.mode_progress["last_won_area"] = Areas.ids().back()
 	if "--shire-reveal" in OS.get_cmdline_user_args():
 		Run.shire_revealed.erase(Run.furthest_area)
 	for arg in OS.get_cmdline_user_args():
@@ -350,6 +357,7 @@ func _use_four_inks() -> void:
 	_page_mat.set_shader_parameter("pal_edge", 0.06)
 	# The scroll's paper is cold, and it is not burnt round the picture's edge.
 	_page_mat.set_shader_parameter("pal_cream", PAPER)
+	_page_mat.set_shader_parameter("scroll_edges", Vector2(Land.PAPER.end.x, Land.PAPER.end.y))
 	_page_mat.set_shader_parameter("edge_burn", 0.0)
 	# The candle warms the inks round it and keeps lantern's night off them.
 	var candle := _candle_at()
@@ -627,7 +635,10 @@ func _lay_places() -> void:
 			_boat.global_position = Vector3(pv.x, 0.0, pv.y)
 			_quad(_boat, pr["rect"], Scroll.texture(pr["svg"]), ANIM_Y)
 		else:
-			_quad(parent, pr["rect"], Scroll.texture(pr["svg"]), MARK_Y).name = what.capitalize()
+			var picture := _quad(parent, pr["rect"], Scroll.texture(pr["svg"]), MARK_Y)
+			picture.name = what.capitalize()
+			if Scroll.PROPS.has(what):
+				(picture.material_override as ShaderMaterial).set_shader_parameter("desk_prop", true)
 	var frames := {}
 	for what: String in _scroll.anims:
 		var list: Array[Texture2D] = []
@@ -817,7 +828,9 @@ func _process(delta: float) -> void:
 	# Surge goes where the pointer is (docs/adr/0012): a threshold is gnawed when
 	# the pointer is on it, or on the Lead Rat standing at it.
 	var aimed: Vector3 = _rat.get("surge_point")
-	if at != "" and is_finite(aimed.x):
+	# A pad's circle, wherever it is tilted, Surges onto the threshold the Lead Rat
+	# stands on: the plate says "Hold R stick", and RT does it too.
+	if at != "" and is_finite(aimed.x) and not UiKit.is_gamepad():
 		var door: Vector3 = (places[at]["marker"] as Node3D).global_position
 		if Vector2(aimed.x - door.x, aimed.z - door.z).length() > POINT_ON:
 			surging = false

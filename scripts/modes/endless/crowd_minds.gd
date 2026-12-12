@@ -42,6 +42,7 @@ var walk := StreetWalk.new()
 var _cells_left := 0.0
 var _look_left := 0.0
 var _alarms := 0
+var _incoming := PackedVector3Array()
 
 
 func setup(owner_crowd: Node) -> void:
@@ -53,6 +54,12 @@ func setup(owner_crowd: Node) -> void:
 
 func tick(delta: float) -> void:
 	_alarms = 0
+	# Volleys have already retired the spent patches for this tick. Everyone
+	# making a decision now sees the same approaching shafts.
+	_incoming.clear()
+	for patch: Dictionary in crowd.volleys._patches:
+		if patch.left <= 0.9:
+			_incoming.append(patch.zone.danger_center)
 	var lead := _lead
 	threat = lead.position + (lead.velocity as Vector3) * 0.7
 	paths.refresh(_colony.nav, lead.position, delta)
@@ -104,6 +111,11 @@ func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 			p.velocity = dir * maxf(1.2, base_speed * 0.42) * slow
 			p.yaw = atan2(dir.x, dir.z)
 			return
+	# A rout or a stumble sends these Nuns back towards the chapel. Regain
+	# their post before ordinary panic replaces the altar with a milling spot.
+	if p.state == Person.PANIC and crowd.abbey != null and p.band.host == crowd.abbey:
+		p.band.roused = true
+		crowd.abbey.enlist(p)
 	match p.state:
 		Person.MARCH:
 			_march(p, to_lead, gap, slow)
@@ -463,6 +475,8 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	var pace: float = (base_pace + 0.14 * late) * slow
 	if _clear_of_fire(p, pace):
 		return
+	if crowd.abbey != null and p.band.kind == "monks" and crowd.abbey.swing_censer(p):
+		return
 	if crowd.harbour != null and HarbourFolk.is_sailor(p):
 		if crowd.harbour.steer_sailor(p, to_lead, gap, pace):
 			return
@@ -477,11 +491,15 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 			if crowd.fields.steer_reaper(p, to_lead, gap, pace):
 				return
 	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
-	var rats: Dictionary = _colony.query_crowd(p.position, 5.0) if p.task != Person.LEAD or p.cooldown <= 0.0 else {"count": 0}
-	var nearest: Vector3 = rats.nearest if int(rats.count) > 0 else Vector3.INF
+	# A rank only needs a target when it can swing. Rat hunters also use
+	# this query for steering, even while their own blow is recovering.
+	var can_swing: bool = p.cooldown <= 0.0 and gap > 1.2 and crowd._blows >= 1.0
+	var nearest := Vector3.INF
+	if can_swing or (p.task == Person.RATS and gap > 2.0):
+		nearest = _colony.nearest_rat(p.position, 5.0)
 	var swing_d2: float = HarbourFolk.PIKE_SWING_REACH * HarbourFolk.PIKE_SWING_REACH if is_harbour_watch else 1.7
 	# Whatever they came for, rats round their own feet come first.
-	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < swing_d2 and gap > 1.2:
+	if can_swing and nearest.is_finite() and nearest.distance_squared_to(p.position) < swing_d2:
 		if crowd.begin_swing(p, nearest):
 			return
 	match p.task:
@@ -543,24 +561,20 @@ func _hold(p: Person, to_lead: Vector3, gap: float, pace: float) -> void:
 
 ## Out of a Volley's patch before it lands, and round whatever burns.
 func _clear_of_fire(p: Person, pace: float) -> bool:
-	for patch: Dictionary in crowd.volleys._patches:
-		var zone: DangerZone = patch.zone
-		if patch.left > 0.9 or zone.danger_center.distance_squared_to(p.position) > 2.9:
+	for center: Vector3 in _incoming:
+		if center.distance_squared_to(p.position) > 2.9:
 			continue
-		var out := p.position - zone.danger_center
+		var out := p.position - center
 		out.y = 0.0
 		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, p.order)
 		p.velocity = steer(p, p.position + out * 2.0, pace * 1.15)
 		return true
-	var colony: Colony = _colony
-	if colony.has_zones():
-		var ahead := p.position + p.velocity * 0.4
-		var i := colony.zone_at(ahead)
-		if i >= 0 and colony.zone_persistent(i):
-			var out := p.position - colony.zone_center(i)
-			out.y = 0.0
-			p.velocity = steer(p, p.position + (out.normalized() + out.normalized().cross(Vector3.UP) * p.side * 0.9) * 2.0, pace)
-			return true
+	var i := _colony.persistent_zone_at(p.position + p.velocity * 0.4)
+	if i >= 0:
+		var out := p.position - _colony.zone_center(i)
+		out.y = 0.0
+		p.velocity = steer(p, p.position + (out.normalized() + out.normalized().cross(Vector3.UP) * p.side * 0.9) * 2.0, pace)
+		return true
 	return false
 
 

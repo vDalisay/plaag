@@ -447,7 +447,7 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	var ground := INK if cursed else BONE
 	var ink := BONE if cursed else INK
 	var red := RED
-	var tick := RED_LIT
+	var tick := INK if cursed else RED_LIT
 	if proof:
 		red = ground
 		tick = BONE
@@ -471,10 +471,41 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	s.append("</g>")
 	if perk.rare and not cursed:
 		s.append('<path transform="translate(132 215) scale(0.957 0.965) translate(-132 -215)" d="%s" fill="none" stroke="%s" stroke-width="2.6"/>' % [block, red if not proof else field])
+	s.append(_tab(perk, proof))
 	var words := _lettering(perk, info)
 	s.append(words[0])
-	s.append(_marks(info, clampf(float(words[1]) + 30.0, 364.0, 376.0), field, tick))
+	var caption: String = info.get("caption", "")
+	var y := clampf(float(words[1]) + 31.0, 366.0, 376.0)
+	if not caption.is_empty():
+		# Print the quote on the leaf so it rises with focus and never sits on
+		# the lower border. Leave 40 units each side for the rats’ noses.
+		y = minf(y, 367.0)
+		var font := UiKit.body_font()
+		var size := minf(19.0, 19.0 * 184.0 / maxf(1.0, text_width(font, caption, 19.0)))
+		var x := 132.0 - text_width(font, caption, size) * 0.5
+		# Put the red behind the shortfall. Thin red lettering disappears on ink.
+		if info.get("shortfall", false):
+			s.append('<path d="M20 384 L75 385 131 383 219 385 244 382 240 397 245 412 172 410 108 412 49 410 18 412 24 399 Z" fill="%s"/>' % (INK if cursed else RED))
+		s.append('<path d="%s" fill="%s"/>' % [text_path(font, caption, Vector2(x, 405), size), BONE])
+	s.append(_marks(info, y, field, tick))
 	return svg(LEAF_BOX, "".join(s))
+
+
+## A torn tab over the upper jaw. The type rides its own leaf through the lift.
+static func rarity(perk: PerkDef) -> String:
+	return perk.rarity_name() + ("  ·  Cursed" if perk.cursed else "")
+
+
+static func _tab(perk: PerkDef, proof: bool) -> String:
+	var font := title_font()
+	var name := rarity(perk)
+	var size := 17.0
+	var width := text_width(font, name, size, 0.4)
+	var half := width * 0.5 + 13.0
+	var band := "M%.1f 6 L129 3 %.1f 6 l-4 10 5 14 L135 31 %.1f 30 l5 -11 Z" % [132.0 - half, 132.0 + half, 132.0 - half]
+	var cut := text_path(font, name, Vector2(132.0 - width * 0.5, 23), size, 0.4)
+	var ink := RED if not proof and (perk.cursed or perk.tier == PerkDef.Tier.LEGENDARY) else INK
+	return '<path d="%s" fill="%s" stroke="%s" stroke-width="2.1"/><path d="%s" fill="%s"/>' % [band, ink, BONE, cut, BONE]
 
 
 static func leaf(info: Dictionary, px: float, proof := false) -> ImageTexture:
@@ -497,7 +528,7 @@ static func item_leaf_svg(title: String, text: String, seed_value: int) -> Strin
 
 
 static func _lettering(perk: PerkDef, info: Dictionary) -> Array:
-	var words := _words(perk.title, short_text(perk), "#d9c9a6" if not perk.cursed else BONE)
+	var words := _words(perk.title, short_text(perk), "#d9c9a6" if not perk.cursed else BONE, info.get("caption", "") != "")
 	if info.awakens != "":
 		return [String(words[0]) + _banner(info.awakens), words[1]]
 	return words
@@ -505,7 +536,7 @@ static func _lettering(perk: PerkDef, info: Dictionary) -> Array:
 
 ## The name cut in the leaf's lettering and `text` under it in `pale`: [svg, the
 ## last line's top].
-static func _words(title: String, text: String, pale: String) -> Array:
+static func _words(title: String, text: String, pale: String, priced := false) -> Array:
 	var s := PackedStringArray()
 	var font := title_font()
 	var size := 29.0
@@ -517,13 +548,16 @@ static func _words(title: String, text: String, pale: String) -> Array:
 		for l in lines:
 			size = minf(size, 26.0 * 216.0 / maxf(1.0, text_width(font, l, 26.0)))
 	var y := 295.0 if lines.size() == 1 else 285.0
+	if priced:
+		y -= 5.0
+		size = minf(size, 24.0 if lines.size() > 1 else 28.0)
 	for l in lines:
 		var lw := text_width(font, l, size, 0.4)
 		s.append('<path d="%s" fill="%s"/>' % [text_path(font, l, Vector2(132 - lw * 0.5, y), size, 0.4, true), BONE])
-		y += 25.0
+		y += 21.0 if priced else 25.0
 	y += 2.0 if lines.size() > 1 else 4.0
 	var body := UiKit.body_font()
-	var small := 17.0
+	var small := 18.0
 	var rows := break_lines(body, text, small, 212.0, 2)
 	if lines.size() > 1 and rows.size() > 1:
 		small = 15.5
@@ -556,10 +590,11 @@ static func _marks(info: Dictionary, y: float, field: String, tick: String) -> S
 	var have: int = info.have
 	var inspecting: bool = bool(info.get("inspect", false))
 	var marks := PackedInt32Array()     # 2 held, 1 this pick, 0 open
-	var shown := mini(total if total > 0 else (have if inspecting else have + 1), 8)
+	var copies := 0 if inspecting else int(info.get("copies", 1))
+	var shown := mini(total if total > 0 else have + copies, 8)
 	if total != 1 or partner != null:
 		for i in shown:
-			marks.append(2 if i < have else (0 if inspecting else (1 if i == have else 0)))
+			marks.append(2 if i < have else int(i < have + copies))
 	var each := 13.0
 	var own := marks.size() * each
 	if partner == null:
@@ -567,9 +602,9 @@ static func _marks(info: Dictionary, y: float, field: String, tick: String) -> S
 		return "".join(s)
 	var partner_marks := PackedInt32Array()
 	for i in int(info.partner_need):
-		partner_marks.append(2 if i < int(info.partner_have) else 0)
+		partner_marks.append(2 if i < int(info.partner_have) else int(i < int(info.partner_have) + int(info.get("partner_copies", 0))))
 	var pw := partner_marks.size() * each
-	var disc := 25.0
+	var disc := 18.0 if info.get("caption", "") != "" else 24.0
 	var gap := 30.0
 	var width := own + gap + disc * 2 + 10.0 + pw
 	var x := 132 - width * 0.5
@@ -583,7 +618,7 @@ static func _marks(info: Dictionary, y: float, field: String, tick: String) -> S
 	var held: bool = int(info.partner_have) >= int(info.partner_need)
 	var ring := _ring(c, disc, hash(partner.id))
 	s.append('<path d="%s" fill="%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [ring, BONE if held else field, BONE])
-	s.append(figure(recipe(partner), c, 0.43, INK if held else BONE, BONE if held else field, RED if held else BONE))
+	s.append(figure(recipe(partner), c, disc * 0.017, INK if held else BONE, BONE if held else field, RED if held else BONE))
 	s.append(_tally(partner_marks, x + disc * 2 + 9.0, y, field, tick))
 	return "".join(s)
 

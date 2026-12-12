@@ -8,7 +8,6 @@ id = "press"
 title = "The Press"
 text = "Every 3.3 s a rank of your own rats rushes ahead, Bites for 26 Infection per stack and runs home. It is wider for every rat you have."
 archetype = "Brood"
-rare = false
 partner = "muster"
 evolution = "The Crush"
 evolved_text = "Three ranks, one on the heels of another. They shove the Crowd along and pile it against the walls."

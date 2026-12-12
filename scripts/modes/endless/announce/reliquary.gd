@@ -44,6 +44,17 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 	if t >= 1.32:
 		_fingers(k, 1.0, o * 0.94, t, 1.0)
 	_roof(k, o)
+	# The two fingers on the shrine rise first. They sink as the saint
+	# makes its grab through the doors.
+	if t < OPEN + 0.45:
+		var height: float = k.pose(t, 0.42, [114, 88, 52, 28, 16, 10])
+		if t > OPEN:
+			height += k.pose(t, OPEN, [0, 14, 38, 70, 99, 130])
+		k.push(Vector2(0, height), -0.06)
+		k.path("M-30 123L-28 97 -48 60 -34 55 -22 75 -24 14 -8 8 -4 68 10 0 25 4 17 70 36 58 45 74 28 102 26 124Z", Cutter.WHITE, 7, Cutter.INK)
+		k.path("M-30 66L-7 92 8 116 -18 98Z M4 76Q41 58 27 83L8 92Z M10 22L20 21 11 25Z", Cutter.INK)
+		k.path("M-32 103L28 100 24 117 8 114 2 129 -4 111 -29 122Z", Cutter.FOE)
+		k.pop()
 	if t >= OPEN + 0.3:
 		_hand(k, k.pose(t, OPEN + 0.3, [0.4, 0.8, 1.1, 1.0, 1.0, 1.0, 1.0, 1.02, 1.05, 1.08, 1.12]), b)
 	k.pop()

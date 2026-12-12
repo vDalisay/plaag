@@ -111,7 +111,7 @@ static func cut(name: String, quarter := 0) -> Knife:
 	var pts: Array = Knife.spine(hip, [0.78, 0.82, 0.66, 0.50], p.bend)
 	var twist := deg_to_rad(float(p.get("twist", 0.0)))
 	var hem := hip + Vector3(0, -minf(0.95, hip.y - 0.06), -0.10 if not kneel else -0.25)
-	var h := Knife.Hide.new([hem] + pts, [Vector2(1.16, 1.04) * (1.1 if kneel else 1.0), Vector2(0.90, 0.80), Vector2(1.10, 0.96), Vector2(1.52, 1.10), Vector2(1.30, 0.98), Vector2(0.56, 0.50)],
+	var h := Knife.Hide.new([hem] + pts, [Vector2(1.16, 1.04) * (1.1 if kneel else 1.0), Vector2(0.90, 0.80), Vector2(1.10, 0.96), Vector2(1.66, 1.48), Vector2(1.39, 1.26), Vector2(0.56, 0.50)],
 		twist, 3, func(u: float, a: float) -> float:
 			# Heavy folds low down, a split between the shoulders above.
 			var low := clampf(1.2 - u, 0.0, 1.0)
@@ -204,37 +204,21 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	up = (up - face * up.dot(face)).normalized()
 	var left := up.cross(face)
 	var mid := neck + face * 0.30 + up * 0.12
-	# The collar.
-	for c: Array in [[-2.5, 0.46, 0.20], [-1.95, 0.62, 0.22], [-1.35, 0.50, 0.20], [-0.75, 0.74, 0.21], [-0.2, 0.46, 0.18], [0.35, 0.60, 0.21], [0.95, 0.82, 0.22], [1.5, 0.48, 0.20], [2.1, 0.66, 0.22], [2.65, 0.40, 0.18]]:
-		var a: float = c[0]
-		var dir := (left * sin(a) + up * cos(a)).normalized()
-		var across := dir.cross(face).normalized() * float(c[2])
-		var root := mid - face * 0.20 + dir * 0.40
-		var tip := mid - face * 0.30 + dir * (0.55 + float(c[1]))
-		var heart := (root + tip) * 0.5 - face * 0.08
-		k.pale.tri(root - across, root + across, tip, LINEN, heart)
-		k.pale.tri(root - across, root - face * 0.14, tip, LINEN, heart)
-		k.pale.tri(root - face * 0.14, root + across, tip, LINEN, heart)
+	# A broken crescent catches the light under his hood.
+	var collar := []
+	for i in 12:
+		var a := lerpf(-1.57, 1.42, i / 11.0)
+		collar.append(mid + left * sin(a) * 0.86 - up * cos(a) * 0.75 + face * (0.08 + 0.09 * cos(a)))
+	k.strap(k.pale, collar, [0.02, 0.06, 0.09, 0.11, 0.13, 0.16, 0.15, 0.13, 0.10, 0.065, 0.04, 0.01], 0.08, face, BONE)
 	# The hood itself, its point thrown back and to one side.
 	var head := Knife.Hide.new([mid - face * 0.40, mid - face * 0.05, mid + face * 0.22 + up * 0.02, mid + face * 0.34 + up * 0.06], [0.50, 0.70, 0.54, 0.22], 0.0, 2, Callable(), up)
 	k.skin(k.dark, head, 12, INK)
-	k.dark.tube([mid + up * 0.18 + face * 0.10, mid + up * 0.66 + face * 0.02, mid + up * 1.08 - face * 0.10 + left * 0.12, mid + up * 1.34 - face * 0.30 + left * 0.38], [0.60, 0.40, 0.20, 0.03], INK, 9)
+	k.dark.tube([mid + up * 0.18 + face * 0.10, mid + up * 0.66 + face * 0.02, mid + up * 1.08 - face * 0.10 + left * 0.12, mid + up * 1.44 - face * 0.20 + left * 0.16], [0.60, 0.40, 0.20, 0.03], INK, 9)
 	# The hem of its mouth, a bone line broken in two places, and what looks out.
 	var hole := mid + face * 0.52 + up * 0.0
-	var rim := [[0.35, 1.25], [1.45, 2.75], [4.05, 5.05], [5.25, 6.05]] if not p.get("blind", false) else []
-	for c: Array in rim:
-		var n := 4
-		var last := Vector3.INF
-		for i in n + 1:
-			var a := lerpf(c[0], c[1], i / float(n))
-			var r := 0.43 if i % 2 else 0.47
-			var at := hole - face * 0.13 + left * sin(a) * r * 0.92 + up * cos(a) * r
-			if last != Vector3.INF:
-				k.marks.quad(last, at, at * 0.78 + (hole - face * 0.05) * 0.22, last * 0.78 + (hole - face * 0.05) * 0.22, BONE, hole - face)
-			last = at
 	k.dark.gem(hole - face * 0.20, face, 0.33, INK)
 	if not p.get("blind", false):
-		k.slits(hole + face * 0.10 + up * 0.06, (face + up * 0.3).normalized(), left, 0.09, 0.36)
+		k.slits(hole + face * 0.10 + up * 0.06, (face + up * 0.3).normalized(), left, 0.11, 0.23)
 	# One long cut on the crown, one stitch.
 	k.sliver(mid + up * 1.0 - face * 0.14 + left * 0.10, mid + up * 0.50 + face * 0.34 - left * 0.10, 0.085, (up + face * 0.4).normalized(), BONE, left * 0.08)
 
@@ -297,27 +281,24 @@ static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: flo
 	# Cord on the haft, wound by hand.
 	for i in 4:
 		var u: float = [0.42, 0.62, 0.86, 1.04][i]
-		k.pale.tube([grip + axis * u, grip + axis * (u + [0.09, 0.13, 0.08, 0.11][i])], [0.16, 0.16], TRIM if i % 2 else LINEN, 7)
-	var line: Array[Vector2] = [Vector2(0.06, 0.42), Vector2(0.34, 0.60), Vector2(0.62, 1.02), Vector2(0.72, 1.46), Vector2(1.06, 1.12), Vector2(1.30, 0.72), Vector2(1.40, 0.44), Vector2(1.24, 0.33), Vector2(1.43, 0.20),
-		Vector2(1.46, -0.18), Vector2(1.40, -0.48), Vector2(1.20, -0.50), Vector2(1.36, -0.66), Vector2(1.18, -1.06), Vector2(0.86, -1.50), Vector2(0.72, -1.12), Vector2(0.48, -0.72), Vector2(0.06, -0.46)]
-	k.plate(k.dark, line, at, 0.15, INK)
-	k.plate(k.dark, [Vector2(-0.06, 0.30), Vector2(-0.34, 0.34), Vector2(-0.74, 0.20), Vector2(-0.46, 0.02), Vector2(-0.50, -0.22), Vector2(-0.06, -0.28)], at, 0.15, INK)
-	# The ground edge is the enemy's ink, broken where the notches are; from far off
-	# the whole face of it is.
-	k.plate(k.marks, [Vector2(0.16, 0.36), Vector2(0.42, 0.56), Vector2(0.70, 1.00), Vector2(0.78, 1.18), Vector2(0.98, 0.98), Vector2(1.20, 0.62), Vector2(1.26, 0.48), Vector2(0.98, 0.31), Vector2(1.32, 0.16),
-		Vector2(1.35, -0.18), Vector2(1.29, -0.38), Vector2(0.96, -0.50), Vector2(1.24, -0.66), Vector2(1.10, -0.98), Vector2(0.88, -1.24), Vector2(0.78, -1.04), Vector2(0.56, -0.66), Vector2(0.16, -0.38)], at, 0.23, INK_FAR, INK_FAR)
-	for side: float in [1.0, -1.0]:
-		var z := 0.145 * side
+		k.pale.tube([grip + axis * u, grip + axis * (u + [0.09, 0.13, 0.08, 0.11][i])], [0.16, 0.16], LINEN, 7)
+	# Tall crescent, continuous outside edge. He turns the flat to the street.
+	var line := [Vector2(-0.19, 0.38), Vector2(0.21, 0.49), Vector2(0.51, 0.90), Vector2(0.65, 1.42),
+		Vector2(0.96, 1.11), Vector2(1.23, 0.64), Vector2(1.36, 0.23), Vector2(1.38, -0.25), Vector2(1.28, -0.71), Vector2(1.06, -1.10), Vector2(0.78, -1.45),
+		Vector2(0.65, -1.03), Vector2(0.43, -0.65), Vector2(0.09, -0.39), Vector2(-0.23, -0.30)]
+	k.plate(k.dark, line, at, 0.16, INK_FAR)
+	k.plate(k.dark, [Vector2(-0.08, 0.31), Vector2(-0.48, 0.35), Vector2(-0.59, 0.10), Vector2(-0.47, -0.24), Vector2(-0.08, -0.29)], at, 0.21, INK)
+	for side: float in [1, -1]:
+		var z := 0.098 * side
 		var face := at.basis.z.normalized() * side
-		for run: Array in [[3, 7, 0.30], [8, 11, 0.28], [12, 14, 0.32]]:
-			for i in range(run[0], run[1]):
-				var a: Vector2 = line[i]
-				var b: Vector2 = line[i + 1]
-				var ina := a - Vector2(1.0, a.y * 0.10).normalized() * (0.06 if i == run[0] else float(run[2]))
-				var inb := b - Vector2(1.0, b.y * 0.10).normalized() * (0.06 if i + 1 == run[1] else float(run[2]))
-				k.marks.quad(at * Vector3(a.x, a.y, z), at * Vector3(b.x, b.y, z), at * Vector3(inb.x, inb.y, z), at * Vector3(ina.x, ina.y, z), TRIM, at.origin - face * 9.0)
-		for c: Array in [[0.30, 0.30, 0.92, 0.62, 0.079], [0.22, 0.06, 1.02, 0.10, 0.055], [0.30, -0.22, 0.86, -0.72, 0.079], [-0.18, 0.12, -0.52, 0.17, 0.05]]:
-			k.sliver(at * Vector3(c[0], c[1], z), at * Vector3(c[2], c[3], z), c[4], face)
+		for i in range(3, 10):
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var wa := 0.19 * sin(PI * (i - 3) / 7.0)
+			var wb := 0.19 * sin(PI * (i - 2) / 7.0)
+			k.marks.quad(at * Vector3(a.x, a.y, z), at * Vector3(b.x, b.y, z), at * Vector3(b.x - wb, b.y, z), at * Vector3(a.x - wa, a.y, z), TRIM, at.origin - face * 9.0)
+		k.sliver(at * Vector3(0.04, 0.31, z), at * Vector3(0.65, 1.22, z), 0.048, face, BONE, -at.basis.x * 0.06)
+		k.sliver(at * Vector3(-0.38, 0.32, z), at * Vector3(0.11, 0.26, z), 0.061, face)
 	if lodged:
 		# The stone it went into.
 		var foot := at.origin

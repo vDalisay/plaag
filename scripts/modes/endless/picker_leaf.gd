@@ -34,7 +34,7 @@ func _init() -> void:
 
 ## Starts pulling the print. `proof`: also pull the black block alone.
 func pull(px: float, proof: bool) -> void:
-	Emblems.prime(info.perk.title + Emblems.short_text(info.perk) + info.awakens)
+	Emblems.prime(Emblems.rarity(info.perk) + info.perk.title + Emblems.short_text(info.perk) + info.awakens + info.get("caption", ""))
 	_task = WorkerThreadPool.add_task(_rasterise.bind(px * OVERSAMPLE, proof))
 
 

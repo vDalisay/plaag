@@ -95,6 +95,9 @@ func _setup_light() -> void:
 	_sun.rotation_degrees = Vector3(-50.0, -45.0, 0.0)
 	_sun.light_color = Color.WHITE
 	_sun.light_energy = 1.0
+	# A parallel projection has no near/far change of texel density.
+	# Render the hatched shadow once instead of four overlapping cascades.
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = 110.0
 	var fill := DirectionalLight3D.new()
 	fill.name = "Fill"
@@ -199,12 +202,16 @@ func _update_cutaway(step: float) -> void:
 				towers.append((node as Node3D).global_position + Vector3(side, 1.2, 0.6))
 	var kept := _kept_in_view()
 	points.append_array(kept)
+	var protected := towers + kept
+	var rat_xz := Vector2(r.x, r.z)
 	for h in _houses:
 		var middle: Vector2 = h["center"]
 		var by_tower := false
-		for t: Vector3 in towers + kept:
-			by_tower = by_tower or middle.distance_squared_to(Vector2(t.x, t.z)) < 196.0
-		if not h["cut"] and not by_tower and middle.distance_squared_to(Vector2(r.x, r.z)) > 900.0:
+		for t: Vector3 in protected:
+			if middle.distance_squared_to(Vector2(t.x, t.z)) < 196.0:
+				by_tower = true
+				break
+		if not h["cut"] and not by_tower and middle.distance_squared_to(rat_xz) > 900.0:
 			continue
 		var inv: Transform3D = h["inv"]
 		var a := inv * eye

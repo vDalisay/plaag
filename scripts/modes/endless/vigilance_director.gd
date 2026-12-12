@@ -156,7 +156,8 @@ func _physics_process(delta: float) -> void:
 	if not on or get_tree().paused or game.director.has_ended():
 		return
 	_pace()
-	if Hourglass.held():
+	# The Abbey keeps the same Year, but the Church supplies its own escorts.
+	if game.crowd.abbey != null or Hourglass.held():
 		return
 	var v: float = game.director.vigilance
 	var gain := rate(v) * _pressure_mult() * delta

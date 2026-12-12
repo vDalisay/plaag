@@ -8,6 +8,7 @@ const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourChunk := preload("res://scripts/town/harbour_chunk.gd")
 const PitsChunk := preload("res://scripts/town/pits_chunk.gd")
 const FieldChunk := preload("res://scripts/town/field_chunk.gd")
+const AbbeyChunk := preload("res://scripts/town/abbey_chunk.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 ## Current Area on the Road (areas.gd) and its per-Area difficulty multipliers.
 var area_id := "town"
@@ -26,6 +27,7 @@ var boat_fates := {}
 var pits_ground := false
 ## Built of the Countryside's own streets (field_chunk.gd): fields, hedges, the road.
 var field_ground := false
+var abbey_ground := false
 ## Exact acquisition order of Perks so Walk on replays Evolutions & Abominations cleanly.
 var perk_order: Array[String] = []
 var _carry: Dictionary = {}
@@ -228,6 +230,7 @@ func configure_town() -> void:
 	harbour = Areas.ground_kit_of(area_id) == "harbour"
 	pits_ground = Areas.ground_kit_of(area_id) == "pits"
 	field_ground = Areas.ground_kit_of(area_id) == "fields"
+	abbey_ground = Areas.ground_kit_of(area_id) == "abbey"
 	round_title = str(area_def["name"])
 	district_def = district_def.duplicate()
 	chunk_loaded.connect(_loaded)
@@ -431,7 +434,9 @@ func _warm_furnishings() -> void:
 	for chunk: Chunk in chunks.values():
 		present[chunk.kind] = true
 	var kinds: Array = STREETS + [YARD]
-	if harbour:
+	if abbey_ground:
+		kinds = Areas.streets_of(area_id) + [YARD]
+	elif harbour:
 		kinds = Areas.streets_of(area_id) + [YARD]
 		# Each street's stone and boats are cut once for either way a row faces.
 		for kind: String in kinds:
@@ -487,6 +492,8 @@ func themes_at(at: Vector2i) -> Array:
 
 
 func _new_chunk() -> Chunk:
+	if abbey_ground:
+		return AbbeyChunk.new()
 	if pits_ground:
 		return PitsChunk.new()
 	if field_ground:
@@ -530,6 +537,8 @@ func street_kind_at(cell: Vector2i) -> String:
 		return PitsChunk.pits_plan(cell, world_seed, themes_at(cell))[0]
 	if field_ground:
 		return FieldChunk.field_plan(cell, world_seed, themes_at(cell))[0]
+	if abbey_ground:
+		return AbbeyChunk.hall_at(cell, world_seed, themes_at(cell))
 	return Chunk.plan(cell, world_seed, themes_at(cell))[0]
 
 
@@ -863,7 +872,7 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
-	if first_night == null and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
+	if first_night == null and not abbey_ground and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
 	if director.elapsed >= escort_at and first_night == null and not get_tree().has_group("archangel"):
 		escort_at = INF
@@ -1018,7 +1027,7 @@ func _invested(road: String) -> int:
 func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	crossroads.clear()
 	var slots := []
-	if rare or abomination != "":
+	if rare:
 		return slots
 	if opening:
 		for option in options:
@@ -1029,10 +1038,20 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 					break
 		return slots
 	var late := director.elapsed >= 245.0
-	var interval := 1 if director.elapsed >= 315.0 else 2 if late else CROSSROADS
+	var interval := 2 if late else CROSSROADS
 	if director.elapsed < 110.0 or hands % interval:
 		return slots
 	# The first eligible leaf per weapon keeps the shuffled order and odds.
+	# Include invested Breed and feeding recipes, even on an unfavoured Run.
+	for option in options:
+		var candidate: PerkDef = option[1]
+		var started := _open_recipe(candidate.id)
+		if started and not started.awake(stacks) and (stacks.has(started.id) or stacks.has(started.partner)):
+			if candidate.id == started.id or not stacks.has(candidate.id):
+				slots.append(candidate)
+				break
+	if abomination != "":
+		return slots
 	var roads := {}
 	for option in options:
 		var card: PerkDef = option[1]
@@ -1050,7 +1069,8 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 			if not (stacks.has(road) if branches.is_empty() else branches.has(road)):
 				continue
 			var card: PerkDef = roads[road]
-			slots.append(card)
+			if not slots.has(card):
+				slots.append(card)
 			if branches.has(road):
 				crossroads[card.id] = road
 			break
@@ -1065,12 +1085,13 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 				if have > most:
 					most = have
 					closest = road
-			if closest != "":
+			if closest != "" and not slots.has(roads[closest]):
 				slots.append(roads[closest])
 		return slots
 	# Keep the chosen road open, with two other ways out if the player changes course.
 	if branches.has(pursuing) and roads.has(pursuing):
-		slots.append(roads[pursuing])
+		if not slots.has(roads[pursuing]):
+			slots.push_front(roads[pursuing])
 		crossroads[roads[pursuing].id] = pursuing
 	var alternatives := roads.keys()
 	if director.elapsed >= 350.0:
@@ -1080,10 +1101,11 @@ func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
 	for road: String in alternatives:
 		if road == pursuing or not branches.has(road):
 			continue
-		slots.append(roads[road])
+		if not slots.has(roads[road]):
+			if slots.size() >= 2:
+				continue
+			slots.append(roads[road])
 		crossroads[roads[road].id] = road
-		if slots.size() == 3:
-			break
 	return slots
 
 ## No Abomination is dealt before this second. The street has to matter first.
@@ -1100,16 +1122,24 @@ func _open_recipe(perk_id: String) -> PerkDef:
 	return PerkDef.recipe_in({perk_id: allowed}, perk_id, stacks)
 
 ## Whether a hand could hold it now, whatever its rarity.
-func open_perk(perk: PerkDef) -> bool:
-	if not Arsenal.open(perk.id):
+func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
+	if not Arsenal.open(perk.id) or burnt.has(perk.id):
 		return false
-	if burnt.has(perk.id) or perk.max_stacks > 0 and int(stacks.get(perk.id, 0)) >= perk.max_stacks:
+	if perk.max_stacks > 0 and int(held.get(perk.id, 0)) >= perk.max_stacks:
 		return false
-	if perk.prerequisite != "" and not stacks.has(perk.prerequisite):
+	# Porcelain Teeth fixes the Lead Rat at one health. A pure health
+	# reward would be wasted, particularly on a binding Chest replacement.
+	if held.has("glass") and perk.effects.size() == 1 and perk.effects.has("lead_health"):
 		return false
-	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return stacks.has(id)):
+	if perk.prerequisite != "" and not held.has(perk.prerequisite):
 		return false
-	return director.elapsed >= earliest or not _would_awaken(perk)
+	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return held.has(id)):
+		return false
+	if director.elapsed < earliest and abomination == "" and recipes.has(perk.id):
+		var next := held.duplicate()
+		next[perk.id] = int(next.get(perk.id, 0)) + 1
+		return not Abominations.wakes(perks, next)
+	return true
 
 
 ## `allowed` by the odds, best first. `favour` multiplies a family. A Perk only one
@@ -1135,6 +1165,10 @@ func deal() -> Array:
 		return perk.rare == rare and not (picker.visible and picker.taken.has(perk.id)) and not (opening and perk.partner == ""),
 		offer_about if rare else "", OWN)
 	var reserved := _recipe_slots(options, opening, rare)
+	# Leave a place for a surprise, including when a player has locked a card.
+	if not rare and not opening and locked_perk != "" and reserved.size() > 1:
+		if not reserved.has(perks.get(locked_perk)):
+			reserved.resize(1)
 	# Priority changes the order, never the rules for the hand as a whole.
 	for i in range(reserved.size() - 1, -1, -1):
 		options.push_front([1.0, reserved[i]])
@@ -1171,13 +1205,18 @@ func deal() -> Array:
 		hand.append(perk)
 	# The Nest's Luck: now and then a rare Perk takes a Blight hand's last free place.
 	var luck := Nest.boost("luck")
-	if luck > 0.0 and not rare and not opening and not early_bundle and hand.size() > 1 and draft_dice.randf() < luck:
+	var legendary := not rare and not opening and draft_dice.randf() < 0.01
+	if not rare and not opening and hand.size() > 1 and (legendary or (luck > 0.0 and draft_dice.randf() < luck)):
 		var rares := shuffled(func(perk: PerkDef) -> bool:
-			return perk.rare and not perk.cursed and not hand.has(perk) and not (picker.visible and picker.taken.has(perk.id)))
+			return perk.tier == (PerkDef.Tier.LEGENDARY if legendary else PerkDef.Tier.RARE) and not perk.cursed and (not early_bundle or not recipes.has(perk.id)) and not hand.has(perk) and not (picker.visible and picker.taken.has(perk.id)))
 		for i in range(hand.size() - 1, -1, -1):
 			if not rares.is_empty() and not reserved.has(hand[i]) and hand[i].id != locked_perk:
 				hand[i] = rares[0][1]
 				break
+	# A lock or a nearly exhausted pool can leave too few safe picks.
+	# Always make it possible to finish the hand without taking a curse.
+	if has_curse and hand.size() <= hand_picks:
+		hand = hand.filter(func(p: PerkDef) -> bool: return not p.cursed)
 	return hand
 
 
@@ -1190,8 +1229,16 @@ func _offer() -> void:
 	if rites.owns(current_offer):
 		rites.offer(current_offer, offer_about)
 		return
-	picker.present(deal(), stacks, current_offer, rerolls, skips, recipes, perks, hand_picks,
-		rites.reward_print(current_offer, offer_about))
+	var hand := deal()
+	if current_offer == "Landmark":
+		rites.prizes.earned("Landmark", offer_about, hand, rites.landmark_at)
+		return
+	var terms: Dictionary = rites.reward_print(current_offer, offer_about)
+	if effects.amount("rib") and rerolls > 0:
+		var price: int = rites.cost()
+		terms.reroll_cost = rites.prizes.reroll_quote(price)
+		terms.no_reroll = rites.prizes.available() < price
+	picker.present(hand, stacks, current_offer, rerolls, skips, recipes, perks, hand_picks, terms)
 
 ## Banish (the Nest's): the offered Perk burns for the Run, and the hand is dealt
 ## again without it, for no reroll.
@@ -1212,14 +1259,19 @@ func _lock(id: String) -> void:
 		locked_perk = id
 
 func _reroll() -> void:
+	if rites.prizes.active():
+		rites.prizes.action()
+		return
 	if rerolls > 0:
+		if effects.amount("rib") and not rites.prizes.pay(rites.cost(), _rat.global_position):
+			return
 		rerolls -= 1
-		if effects.amount("rib"):
-			_rat.max_health = maxf(1, _rat.max_health - 1)
-			_rat.health = minf(_rat.health, _rat.max_health)
 		_offer()
 
 func _chosen(id: String, from_hand := false) -> void:
+	if rites.prizes.active():
+		rites.prizes.commit(id)
+		return
 	if rites.asking != "" and rites.answer(id):
 		return
 	if id.is_empty():
@@ -1324,6 +1376,9 @@ func _play_arrival() -> void:
 	var transformed := arrival_large
 	arrival_pending = false
 	arrival_large = false
+	# Walk on can remove this Round before the deferred Evolution effects run.
+	if not is_inside_tree():
+		return
 	var now := Run.now_ms()
 	if now < next_feel and not transformed:
 		return
@@ -1724,7 +1779,7 @@ func _loaded(cell: Vector2i, chunk: Chunk) -> void:
 	explored[cell] = true
 	if fallen.has(cell):
 		_stain(chunk, false)
-	elif director:
+	elif director and not abbey_ground:
 		for i in mini(8 - reinforcement_queue.size(), mini(2, int(director.elapsed / 90))):
 			reinforcement_queue.append(cell)
 	if motes.magnet == 1.0 and effects.amount("scrap_radius") == 0:

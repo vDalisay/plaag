@@ -28,6 +28,7 @@ const POSES := {
 	"candle0": {"f": 0}, "candle1": {"f": 1}, "candle2": {"f": 2}, "candle_out": {"f": -1},
 	"fire0": {"f": 0}, "fire1": {"f": 1}, "fire2": {"f": 2}, "fire3": {"f": 3}, "fire4": {"f": 4},
 	"smoke0": {"f": 0}, "smoke1": {"f": 1}, "smoke2": {"f": 2}, "smoke3": {"f": 3},
+	"foot/town": {}, "foot/harbour": {}, "foot/pits": {}, "foot/countryside": {}, "foot/abbey": {},
 	"veil": {}, "bed0": {"f": 0}, "bed1": {"f": 1},
 }
 
@@ -36,7 +37,9 @@ static func cut(name: String) -> Knife:
 	var k := Knife.new()
 	var p: Dictionary = POSES[name]
 	var hurt: bool = p.get("hurt", false)
-	if name.ends_with("_fallen"):
+	if name.begins_with("foot/"):
+		_foot(k, name.get_slice("/", 1))
+	elif name.ends_with("_fallen"):
 		if name == "brood_fallen":
 			_brood_down(k)
 		elif name == "carrion_fallen":
@@ -103,6 +106,72 @@ static func _bed(k: Knife, f: int) -> void:
 
 
 # ------------------------------------------------------------------- small things
+static func _radii(n: int, r: float) -> Array:
+	var widths := []
+	widths.resize(n)
+	widths.fill(r)
+	return widths
+
+
+## A small part of the local street at the foot of every familiar activity.
+## Keep the front clear for the prize and the centre clear for its family.
+static func _foot(k: Knife, area: String) -> void:
+	for side: float in [-1, 1]:
+		var foot := Vector3(side * 2.45, 0, -0.5)
+		match area:
+			"town":
+				# Broken barrel staves, one remaining hoop.
+				for i in 6:
+					var v := Vector3(sin(i*TAU/6), 0, cos(i*TAU/6))
+					var h := 0.62 + 0.37 * sin(1.2*i + side)
+					var top := foot + v*0.49 + Vector3.UP*h
+					_timber(k, foot + v*0.36, top, 0.16, 0.19)
+					k.sliver(top - v*0.13, top + v*0.15, 0.10, Vector3.UP)
+				var hoop := []
+				for i in 9:
+					hoop.append(foot + Vector3(cos(i*PI/4)*0.58, 0.4+i*0.01, sin(i*PI/4)*0.58))
+				k.pale.tube(hoop, _radii(hoop.size(), 0.061), LINEN, 5)
+			"harbour":
+				# Tarred mooring posts wound in three turns of salt-white hawser.
+				var top := foot + Vector3(0.13*side, 1.49, 0.15)
+				_timber(k, foot, top, 0.29, 0.05, 7)
+				k.sliver(top + Vector3.LEFT*0.2, top + Vector3.RIGHT*0.2, 0.13, Vector3.UP)
+				var coils := []
+				for i in 26:
+					var a := i*TAU/8
+					coils.append(foot.lerp(top,0.44+i*0.012) + Vector3(cos(a),0,sin(a))*0.31)
+				coils.append(foot + Vector3(side*0.58,0.1,0.9))
+				coils.append(foot + Vector3(side*0.1,0.08,1.3))
+				k.pale.tube(coils, _radii(coils.size(), 0.071), BONE, 5)
+			"pits":
+				# A broken grave marker behind a half-buried skull.
+				var tilt := Basis(Vector3.BACK, -side*0.28)
+				var centre := foot + Vector3.UP * 0.68
+				k.dark.box(centre, Vector3(0.27,1.6,0.27), tilt, INK)
+				k.dark.box(centre + tilt*Vector3.UP*0.36,Vector3(1.06,0.19,0.28),tilt,INK)
+				k.sliver(centre + tilt*Vector3(-0.49,0.46,0.15),centre + tilt*Vector3(0.51,0.39,0.15),0.065,Vector3.BACK)
+				_skull(k,foot+Vector3(0,0.35,0.47),Vector3(-side*0.35,0.37,0.9),0.68)
+			"countryside":
+				# A tied sheaf with its ears fanning out.
+				var waist := foot + Vector3(0,0.61,0)
+				for i in 7:
+					var x := i / 6.0 - 0.5
+					var end := foot + Vector3(x*1.35,1.64-absf(x)*0.53,0.2*sin(i*1.7))
+					k.dark.tube([foot + Vector3(x*0.7,0,0), waist + Vector3.RIGHT*x*0.17, end],[0.12,0.052,0.05], INK, 4)
+					k.pale.tube([waist.lerp(end,0.7),end,end+(end-waist)*0.17],[0.052,0.15,0.006], LINEN, 5)
+				k.marks.box(waist,Vector3(0.43,0.19,0.26),Basis(Vector3.BACK,side*0.12),RED)
+			"abbey":
+				# Paired lancets, with the narrow bone reveal on the inner edge.
+				for i in 2:
+					var base := foot + Vector3(side*(i-0.5)*0.62,0,0)
+					var h := 1.62 - i * 0.38
+					k.dark.tube([base,base + Vector3.UP*h,base + Vector3.UP*(h+0.6)],[0.36,0.32,0.015], INK, 4)
+					var apex := base + Vector3(0,h+0.15,0.21)
+					for hand: float in [-1,1]:
+						var low := base + Vector3(hand*0.13,0.12,0.24)
+						k.pale.tube([low, low+Vector3.UP*(h-0.34), apex],[0.043,0.061,0.02], BONE, 4)
+
+
 ## Cobbles heaved up round a thing that was never part of the street.
 static func _cobbles(k: Knife, rx: float, rz: float, n: int, from_a := -2.0, to_a := 2.0) -> void:
 	for i in n:

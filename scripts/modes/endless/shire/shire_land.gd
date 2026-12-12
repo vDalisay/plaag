@@ -25,8 +25,7 @@ const LAND := Rect2(-55.0, -25.0, 110.0, 50.0)
 ##   empty Rect2 for the Town, which is always reached).
 ## - `waste`: for an Area, the land laid waste with it once a run has passed it
 ##   (Run.is_ravaged()): its woods stand dead, its fields lie cracked, its ground is
-##   scorched. The four do not overlap.
-## The Abbey has a patch and its ruins, but no door until its streets exist.
+##   scorched. The five do not overlap.
 const PLACES := {
 	"town": {"base": Vector2(38.0, 10.0), "door": Vector2(38.0, 10.2), "foot": Rect2(25.6, -1.0, 23.6, 11.0), "patch": Rect2(),
 		"waste": Rect2(10.0, -6.0, 46.0, 32.0)},
@@ -36,7 +35,8 @@ const PLACES := {
 		"waste": Rect2(6.0, -26.0, 50.0, 20.0)},
 	"countryside": {"base": Vector2(-42.0, -9.0), "door": Vector2(-42.4, -10.4), "foot": Rect2(-49.0, -15.0, 13.0, 4.6), "patch": Rect2(-51.0, -18.0, 17.0, 12.5),
 		"waste": Rect2(-56.0, -26.0, 24.0, 36.0)},
-	"abbey": {"base": Vector2(-24.0, 18.0), "foot": Rect2(-29.0, 12.0, 10.5, 6.5), "patch": Rect2(-31.0, 9.0, 15.0, 11.5)},
+	"abbey": {"base": Vector2(-24.0, 18.0), "door": Vector2(-24.0, 17.8), "foot": Rect2(-29.0, 12.0, 10.5, 6.5), "patch": Rect2(-31.0, 8.0, 15.0, 12.5),
+		"waste": Rect2(-32.0, -6.0, 24.0, 32.0)},
 	"nest": {"base": Vector2(-46.0, 17.0), "door": Vector2(-46.0, 17.0), "foot": Rect2(-51.0, 14.0, 10.0, 2.6)},
 	"starstone": {"base": Vector2(6.0, 15.0), "door": Vector2(6.0, 14.4), "foot": Rect2(2.0, 11.6, 8.0, 2.6)},
 	# The First Night's tree (docs/adr/0013): a small dead tree by the road out of
@@ -91,7 +91,7 @@ const TUFTS := [Vector2(-34.0, -2.0), Vector2(8.0, -1.0), Vector2(32.0, 5.0), Ve
 		Vector2(-40.0, 24.0), Vector2(16.0, 23.0), Vector2(-20.0, -12.0)]
 
 
-## The Areas the Shire shows a door for (the Abbey has none until its streets exist).
+## The Areas the Shire shows a door for.
 static func threshold_areas() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in Areas.ids():

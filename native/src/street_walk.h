@@ -2,11 +2,11 @@
 // movement fields are shared with GDScript, including direct writes by Rites.
 #pragma once
 
-#include <string>
 #include <unordered_map>
 #include <vector>
 
 #include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/callable.hpp>
@@ -76,7 +76,12 @@ class StreetWalk : public RefCounted {
 	Rect2 inner_bounds;
 	Vector2i size;
 	double wall_cell = 0.5;
-	std::unordered_map<std::string, Ref<StreetPoseBuffer>> batches;
+	// Look up the actor's native String directly. Avoid converting every role
+	// and prop to UTF-8 or allocating tag names per visible person.
+	HashMap<String, Ref<StreetPoseBuffer>> batches;
+	const String archer = "archer", elite = "elite", crew = "crew", flagellants = "flagellants";
+	const String sores = "buboes", shout_mark = "shout";
+	const StringName plated = "plated";
 	struct Calls {
 		Callable act, leave, unwall, resolve, stuck, give_way, make_room, draw, draw_held, plate;
 	};

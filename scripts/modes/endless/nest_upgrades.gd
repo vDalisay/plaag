@@ -55,10 +55,10 @@ const UPGRADES := {
 	"unlock_plague_bearers": ["larder", "Plague-bearers", "Adds Plague-bearers to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_sewer_brutes": ["brood", "Sewer Brutes", "Adds Sewer Brutes to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_runners": ["brood", "Runners", "Adds Runners to the Perk pool.", ["Unlocks Breed"]],
-	"unlock_tally": ["brood", "The Reckoning", "Adds The Reckoning to the rare Perk pool.", ["Unlocks rare Perk"]],
-	"unlock_knot": ["brood", "Knotted Tails", "Adds Knotted Tails to the rare Perk pool.", ["Unlocks rare Perk"]],
-	"unlock_rib": ["heap", "Rib Cage", "Adds Rib Cage to the rare Perk pool.", ["Unlocks Cursed Perk"]],
-	"unlock_glass": ["heap", "Porcelain Teeth", "Adds Porcelain Teeth to the rare Perk pool.", ["Unlocks Cursed Perk"]],
+	"unlock_tally": ["brood", "The Reckoning", "Adds The Reckoning to the Legendary Perk pool.", ["Unlocks Legendary Perk"]],
+	"unlock_knot": ["brood", "Knotted Tails", "Adds Knotted Tails to the Rare Perk pool.", ["Unlocks Rare Perk"]],
+	"unlock_rib": ["heap", "Rib Cage", "Adds Rib Cage to the Rare Perk pool.", ["Unlocks Cursed Perk"]],
+	"unlock_glass": ["heap", "Porcelain Teeth", "Adds Porcelain Teeth to the Legendary Perk pool.", ["Unlocks Cursed Perk"]],
 }
 ## What one rank adds (boost()). Recovery counts seconds instead (recovery_every()).
 const STEP := {

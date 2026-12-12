@@ -169,9 +169,16 @@ func step(delta: float) -> void:
 			_look(e)
 		if e.phase == DOWN and e.fell > FALL or e.lost > 3.0:
 			_take_away(e)
+			e.band = null
 			engines.remove_at(i)
 	_step_flights(delta)
 	_step_swarms(delta)
+
+
+func _exit_tree() -> void:
+	# A Band holds its company while any crew member is still in the street.
+	for engine in engines:
+		engine.band = null
 
 
 func muster() -> bool:
@@ -616,8 +623,8 @@ func post(p: Person, _delta: float, slow: float) -> void:
 	var goal: Vector3
 	if e.phase == ROLL:
 		# Three push behind, the others haul at the sides.
-		var back := Vector3(e.band.heading.x, 0, e.band.heading.z) * -3.4
-		var across := Vector3(-e.band.heading.z, 0, e.band.heading.x)
+		var back := Vector3(p.band.heading.x, 0, p.band.heading.z) * -3.4
+		var across := Vector3(-p.band.heading.z, 0, p.band.heading.x)
 		goal = e.at + back + across * (k - 1.0) * 1.2 if k < 3 else e.at + across * (2.5 if k % 2 else -2.5) + e.band.heading * (k - 4.5) * 1.3
 	else:
 		var place: Vector2 = [Vector2(-3.4, 2.2), Vector2(-2.2, 2.3), Vector2(-3.4, -2.2), Vector2(-2.2, -2.2), Vector2(0.9, 2.3), Vector2(2.0, 2.2), Vector2(3.4, 1.9)][k % CREW]

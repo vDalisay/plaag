@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "rib"
 title = "Rib Cage"
-text = "Double street weapon damage. Each reroll takes one maximum health, down to one."
+text = "Double street weapon damage. Hand rerolls also sacrifice Adults at the Common price. Chests charge only once."
+tier = 2
 archetype = "Carrion"
-rare = true
 cursed = true
 max_stacks = 1
 effects = {"rib":1}

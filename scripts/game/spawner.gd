@@ -102,6 +102,13 @@ func _ready() -> void:
 func configure_area(folk_set: String) -> void:
 	if folk_set == "" or folk_set == "town" or folk_set == townsfolk_set:
 		return
+	if folk_set == "abbey":
+		# No houses, gate arrivals or hunts. AbbeyFolk stocks the side rooms.
+		townsfolk_set = folk_set
+		_minute_defs.clear()
+		_next_hunt = INF
+		set_physics_process(false)
+		return
 	if folk_set == "harbour":
 		townsfolk_set = "harbour"
 		_minute_defs.clear()
@@ -261,6 +268,8 @@ func _check_exterminator(delta: float) -> void:
 ## Brings in the town's next Exterminator at a Square or a street end out of
 ## the picture. Returns it, or null with two about already or no scene.
 func spawn_exterminator() -> Node3D:
+	if townsfolk_set == "abbey":
+		return null
 	# A lesser one (an Endless Journeyman) gives way to the real one.
 	if get_tree().get_node_count_in_group("exterminator") >= 2 and district and district.has_method("make_room_for_exterminator"):
 		district.call("make_room_for_exterminator")
@@ -342,6 +351,8 @@ func farthest_gate() -> Vector3:
 # ---------------------------------------------------------------------- spawning
 ## Spawns one person (or cat) now if the cap allows. Returns it, or null.
 func spawn_one() -> Node3D:
+	if townsfolk_set == "abbey":
+		return null
 	var def := pick_def(vigilance())
 	if def and _is_cat(def):
 		_cats.assign(_cats.filter(func(c: Variant) -> bool: return is_instance_valid(c)))

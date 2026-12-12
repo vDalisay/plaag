@@ -207,6 +207,9 @@ static func wakes_focus(event: InputEvent) -> bool:
 ## InputMap (so rebinding shows up), e.g. "Enter" / "A", "Esc" / "Start".
 static func prompt(action: String) -> String:
 	var pad := is_gamepad()
+	# On a pad the right stick Surges by itself (lead_rat.gd pad_circle); RT still does.
+	if pad and action == "surge":
+		return "R stick"
 	if InputMap.has_action(action):
 		for e: InputEvent in InputMap.action_get_events(action):
 			if pad and e is InputEventJoypadButton:

@@ -8,7 +8,6 @@ id = "hardy"
 title = "Hardy Pelt"
 text = "Adults withstand another hit."
 archetype = "General"
-rare = false
 max_stacks = 5
 effects = {"rat_health": 1}
 prerequisite = ""

@@ -149,6 +149,7 @@ public:
 
 	// ---- queries and strikes (outdoor rats only)
 	Dictionary query_crowd(const Vector3 &center, float radius) const;
+	Vector3 nearest_follower(const Vector3 &center, float radius) const;
 	int hit_circle(const Vector3 &center, float radius, bool pups_only, float damage);
 	int hit_circles(const PackedVector3Array &centres, float radius, float damage);
 	int hit_arc(const Vector3 &origin, const Vector3 &dir, float radius, float half_angle, float feet_radius, bool pups_only, float damage);

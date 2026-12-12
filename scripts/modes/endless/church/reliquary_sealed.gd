@@ -829,7 +829,7 @@ func film_key() -> Array:
 	return ["idle", 1.0]
 
 
-# ------------------------------------------------------------------ drawn (existing art stand-ins)
+# ------------------------------------------------------------------ drawn
 func _draw_ring_kit() -> void:
 	if ring_kit.is_empty():
 		return
@@ -876,7 +876,7 @@ func _draw_shrine() -> void:
 		cast.place("shrine_exhausted", Transform3D(Basis(Vector3.RIGHT, -LEAN * (1.0 - down)) * Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -angle * _lie) * Basis.from_scale(Vector3.ONE * BIG), pos))
 		return
 	if state == WARD1_EXHAUSTED:
-		# Fallen on its side after the four bearers are bitten (stand-in: rotated shrine_exhausted).
+		# The blessing folds at the wrist as the last bearer falls.
 		var pos := position + Vector3(0.0, 0.95, 0.0)
 		cast.place("shrine_exhausted", Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, -1.62 * _lie) * Basis.from_scale(Vector3.ONE * BIG), pos), hit_flash)
 		return
@@ -885,9 +885,11 @@ func _draw_shrine() -> void:
 		cast.place("shrine_ward", Transform3D(turn * Basis.from_scale(Vector3.ONE * BIG), position + Vector3(0.0, 0.25, 0.0)))
 		return
 	if ward == 2:
-		# Ward II: set down on the stones, the saint's bones rise and burn (stand-in: shrine2 + rising spears).
+		# Ward II: the shrine is set down on the stones.
 		var rock := 0.025 * (1.0 if beat % 2 else -1.0) if not UiKit.reduce_motion() else 0.0
-		cast.place("shrine2", Transform3D(turn * Basis(Vector3.BACK, rock) * Basis.from_scale(Vector3.ONE * BARE_SCALE), position + Vector3(0.0, 0.18, 0.0)))
+		var door := "shrine2" if state == WARD2_BLAZE else "shrine0"
+		cast.place(door, Transform3D(turn * Basis(Vector3.BACK, rock) * Basis.from_scale(Vector3.ONE * BARE_SCALE), position + Vector3(0.0, 0.18, 0.0)))
+		_draw_relics(turn)
 		if state == WARD2_BLAZE and church.bits.all.size() < 60 and dice.randf() < 0.35:
 			church.bits.spear(position + Vector3(0.0, 3.0, -0.8), dice.randf() * TAU, dice.randf_range(2.2, 4.2), 0.22)
 		return
@@ -907,6 +909,24 @@ func _draw_shrine() -> void:
 	cast.place(key, Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG), position + Vector3(0.0, POLE + bob - sag, 0.0)))
 	if state == WARD1_BLAZING and church.bits.all.size() < 60 and dice.randf() < 0.3:
 		church.bits.spear(position + Vector3(0.0, 2.6, -1.0), dice.randf() * TAU, dice.randf_range(2.0, 3.6), 0.20)
+
+
+## Five separate relics, one to a lane. Follow the blow's actual bearing,
+## including its reversal. During warning the bones lift in three drawings.
+func _draw_relics(turn: Basis) -> void:
+	var arms := _active_arms
+	if arms == null or state != WARD2_BLAZE:
+		return
+	var rise := 1.0
+	if not arms.live() and not UiKit.reduce_motion():
+		rise = 0.38 if arms.t < arms.warn * 0.34 else 0.61 if arms.t < arms.warn * 0.66 else 0.86
+	var centre := position + turn.y * (2.24 * BARE_SCALE) + Vector3.UP * 0.18
+	var pose := "relic_lit" if arms.live() else "relic"
+	for i in arms.count:
+		var a := arms.angle + TAU * float(i) / float(arms.count)
+		var rot := Basis(Vector3.UP, PI * 0.5 - a)
+		var base := centre + _dir(a) * (1.83 + rise * 1.04) + Vector3.UP * (rise * 1.32 - 0.22)
+		cast.place(pose, Transform3D(rot.scaled(Vector3.ONE * 1.72), base))
 
 
 func _draw_souls() -> void:

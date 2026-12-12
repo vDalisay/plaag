@@ -2,7 +2,7 @@ extends RefCounted
 ## Areas checks (called from check_flow.gd on --endless-check, or standalone via
 ## --endless-check --areas-check):
 ##   1. The road's order, end bosses, Exterminators and difficulty step multipliers.
-##   2. Only an Area's own Exterminators walk in (Town, Harbour, Abbey).
+##   2. Only an Area's own Exterminators walk in. None walk into the Abbey.
 ##   3. The town's end boss at 900 s town-time is the sealed Reliquary.
 ##   4. Walk on carries Perks, Colony, Bones, Death Toll and run time into Harbour
 ##      through LoadingScreen and starts Harbour's own 15-minute clock.
@@ -17,6 +17,7 @@ const BellSealed := preload("res://scripts/modes/endless/church/bell_sealed.gd")
 const InquisitorSealed := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
 const CherubSealed := preload("res://scripts/modes/endless/church/cherub_sealed.gd")
 const FieldChunk := preload("res://scripts/town/field_chunk.gd")
+const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 
 
 static func exercise(flow: Node, town: Node) -> void:
@@ -24,16 +25,12 @@ static func exercise(flow: Node, town: Node) -> void:
 	var road_ids: Array[String] = Areas.ids()
 	var expected_road: Array[String] = ["town", "harbour", "pits", "countryside", "abbey"]
 	flow.check(road_ids == expected_road, "Areas: road order is town -> harbour -> pits -> countryside -> abbey (%s)" % str(road_ids))
-	# Walk on never skips ahead: the Countryside ends the road until the Abbey is built,
-	# and there Walk on past the Cherub brings the Archangel; nowhere else, and never twice.
-	var Sched := preload("res://scripts/modes/endless/church/schedule.gd")
+	# Walk on never skips ahead. The Archangel ends the Abbey.
 	flow.check(Areas.next_of("town") == "harbour" and Areas.next_of("harbour") == "pits" and Areas.next_of("pits") == "countryside"
-		and Areas.next_of("countryside") == "" and Areas.next_of("abbey") == ""
+		and Areas.next_of("countryside") == "abbey" and Areas.next_of("abbey") == ""
 		and not Areas.is_last("town") and not Areas.is_last("harbour") and not Areas.is_last("pits")
-		and Areas.is_last("countryside") and Areas.is_last("abbey")
-		and Sched.archangel_beyond("countryside", "cherub_end") and not Sched.archangel_beyond("countryside", "archangel")
-		and not Sched.archangel_beyond("pits", "inquisitor_end") and not Sched.archangel_beyond("abbey", "archangel"),
-		"Areas: the town walks on to the Harbour, the Harbour to the Pits, the Pits to the Countryside, and past the Countryside's Cherub Walk on brings the Archangel")
+		and not Areas.is_last("countryside") and Areas.is_last("abbey"),
+		"Areas: Town to Harbour, Pits, Countryside and Abbey, where the road ends")
 	flow.check(Areas.end_boss_of("town") == "reliquary_end" and Areas.end_boss_of("harbour") == "bell_end"
 		and Areas.end_boss_of("pits") == "inquisitor_end" and Areas.end_boss_of("countryside") == "cherub_end"
 		and Areas.end_boss_of("abbey") == "archangel",
@@ -63,6 +60,9 @@ static func exercise(flow: Node, town: Node) -> void:
 		# The Forsworn under the Hanged King's tree, the optional boss (FORSWORN.md).
 		await flow.check_forsworn()
 		await _check_field_streets(flow, town)
+		return
+	if str(town.get("area_id")) == "abbey":
+		await _check_abbey(flow, town, true)
 		return
 
 	# 2. Only an Area's own Exterminators walk in (Town, Pits, Countryside & Abbey checked here; Harbour checked after Walk on).
@@ -133,6 +133,12 @@ static func exercise(flow: Node, town: Node) -> void:
 	expected_rats = town._colony.sim.rat_count()
 	# The King's signet, once taken, rides with the run until the Hanged King's tree.
 	town.signet.carried = true
+	# Walk on must replay a complete recipe without restoring the Altar tribute.
+	town.grant_perk("swift")
+	town.rites.Forsaking.give_up(town, "swift")
+	town.grant_perk("miasma")
+	for i in 7:
+		town.grant_perk("plague_bearers")
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
 	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
@@ -148,6 +154,9 @@ static func exercise(flow: Node, town: Node) -> void:
 	await flow.get_tree().physics_frame
 	await flow.get_tree().physics_frame
 
+	flow.check(not harbour.stacks.has("swift") and harbour.effects.amount("black_fog") == 1
+			and harbour.rites.cost(PerkDef.Tier.RARE) == 8,
+		"Walk on keeps Black Fog, leaves the tribute behind and resets Rare prices")
 	var h_rats: int = harbour._colony.sim.rat_count()
 	var h_rend: int = int(harbour.stacks.get("rend", 0))
 	var h_gnaw: int = int(harbour.stacks.get("gnaw", 0))
@@ -606,8 +615,7 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 		square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z, ring_r, ring.size(),
 		CherubSealed.RING_FLAMES, in_hedge])
 
-	# The road ends here until the Abbey is built: the Cherub's won page offers Walk
-	# on, and Walk on brings the Archangel, heralded, onto the Countryside's own streets.
+	# Past the Cherub, Walk on takes this Colony through the Abbey gates.
 	var church: Node = fields.church
 	cherub.call("hush")
 	cherub.call("_drop_ring")
@@ -617,23 +625,96 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 	church.won("cherub_end")
 	var walk_btn: Button = church.page.choices.get_child(1) as Button
 	var offered: bool = bool(church.page.get("won")) and walk_btn.visible and bool(church.page.get("can_walk_on"))
-	church.page._choose(true)
-	var heralded := false
-	t0 = Run.now_ms()
-	while not church.active.has("archangel") and Run.now_ms() - t0 < 30000:
-		_clear_interrupts(fields)
-		heralded = heralded or bool(church.archangel_warning)
-		await flow.get_tree().physics_frame
+	var elapsed: float = fields.director.elapsed
+	var rats: int = fields._colony.sim.rat_count()
+	walk_btn.pressed.emit()
+	var abbey: Node = await _wait_for_new_round(flow, str(Run.config.round_scene), fields, 30000)
+	flow.check(offered and abbey != null and abbey.get("area_id") == "abbey",
+		"Field streets: past the Cherub, Walk on enters the Abbey")
+	if abbey == null or abbey.get("area_id") != "abbey":
+		return
+	flow.check(abbey.director.elapsed >= elapsed and abbey._colony.sim.rat_count() == rats
+			and abbey.director.area_elapsed() < 5.0 and abbey.church.next == 0,
+		"Abbey: the Colony and run time carry across, the Church starts fresh")
+	await _check_abbey(flow, abbey)
+
+
+static func _check_abbey(flow: Node, abbey: Node, fresh := false) -> void:
+	abbey._rat.god_mode = true
+	abbey.next_hand = INF
+	abbey.rites.paused = true
+	flow.check(abbey.rites.cost(PerkDef.Tier.RARE) == 8, "Abbey starts at the base Rare price")
+	await _settle_streets(flow, abbey)
+	var church: Node = abbey.church
+	var nav: NavField = abbey._colony.nav
+	var open := true
+	for z in range(-24, 25):
+		if nav.is_blocked_xy(0, z):
+			open = false
+	flow.check(abbey.street_kind_at(Vector2i.ZERO) == "nave" and open and nav.is_blocked_xy(6.55, 4.65),
+		"Abbey: stone piers leave the length of the nave open")
+	var nuns := 0
+	var nearest: Person
+	for p: Person in abbey.crowd.people:
+		if p.role == "abbey_nun" and p.band.host == abbey.crowd.abbey:
+			nuns += 1
+			if nearest == null or p.position.length_squared() < nearest.position.length_squared():
+				nearest = p
+	flow.check(nuns > 0 and not abbey.prey.creatures.is_empty() and not abbey.allows_exterminators(),
+		"Abbey: Nuns and Prey inhabit the side rooms, no Exterminators enter")
+	if fresh and nearest != null:
+		# The opening room is normally quiet. Give one Nun a handbell, walk
+		# close enough to startle her and rout the Band on its way to the altar.
+		var start := nearest.position
+		var altar := nearest.spot
+		nearest.prop = "chapel_bell"
+		abbey._rat.position = start + Vector3.BACK * 4.0
+		abbey._rat.velocity = Vector3.ZERO
+		var routed := false
+		var answered := false
+		for _frame in 10 * Engine.physics_ticks_per_second:
+			_clear_interrupts(abbey)
+			await flow.get_tree().physics_frame
+			if not routed and nearest.position.distance_to(start) > 2.0:
+				abbey.crowd.rout(12.0)
+				routed = true
+			if abbey.crowd.abbey.bells > 0:
+				for p: Person in abbey.crowd.people:
+					if p.role == "abbey_guard" and p.band.hue_and_cry:
+						answered = true
+						break
+			if answered:
+				break
+		flow.check(routed and answered and nearest.position.distance_to(altar) < 0.7,
+			"Abbey: a routed Nun reaches her chapel and the Guard answer her handbell")
+	# Cross each hour with the live schedule and allow its Bands through the
+	# arches. Skip the fights themselves, already exercised by --church-check.
+	for kind: String in ["reliquary", "inquisitor", "bell"]:
+		_set_town_seconds(abbey.director, church.due_seconds(church.next))
+		for _frame in 140:
+			_clear_interrupts(abbey)
+			await flow.get_tree().process_frame
+		var foe: Node3D = church.active.get(kind)
+		if not foe:
+			flow.check(false, "Abbey: the Church brings " + kind)
+			return
+		church.active.erase(kind)
+		foe.queue_free()
+	flow.check(abbey.crowd.abbey.processions == 3 and church.due_seconds(3) == 900.0,
+		"Abbey: three processions lead up to the Archangel at 15:00")
+	print("ABBEY_HOURS nuns=", nuns, " folk=", abbey.crowd.abbey.summary(), " arrived=", church.arrived)
+	await _bring_end_boss(flow, abbey, "archangel")
 	var angel: Node3D = church.active.get("archangel") as Node3D
-	flow.check(offered and heralded and angel != null and str(fields.get("area_id")) == "countryside"
-		and fields.get_tree().current_scene == fields,
-		"Field streets: past the Cherub, Walk on brings the Archangel, heralded, onto the Countryside's streets (offered=%s, heralded=%s, archangel=%s, area=%s)" % [
-			str(offered), str(heralded), str(angel != null), str(fields.get("area_id"))])
+	flow.check(angel != null and church.archangel_announcements > 0,
+		"Abbey: the Archangel comes heralded at the end of the road")
 	if angel != null:
 		angel.call("hush")
 		angel.call("_drop_ring")
 		church.active.erase("archangel")
 		angel.queue_free()
+		church.won("archangel")
+		flow.check(church.page.won and not church.page.can_walk_on,
+			"Abbey: beating the Archangel ends the road")
 
 
 ## The Gravedigger Captain beside a pit, the Lead Rat on the nearest plank: a

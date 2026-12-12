@@ -13,6 +13,7 @@ const Areas := preload("res://scripts/modes/endless/areas.gd")
 const HarbourFolk := preload("res://scripts/modes/endless/harbour_folk.gd")
 const PitsFolk := preload("res://scripts/modes/endless/pits_folk.gd")
 const FieldFolk := preload("res://scripts/modes/endless/field_folk.gd")
+const AbbeyFolk := preload("res://scripts/modes/endless/abbey_folk.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
@@ -50,6 +51,7 @@ const JAB_REACH := 1.45
 const JAB_AGAIN := 1.3
 const RANK := 0.95              # the Lead Rat cannot come nearer to one of the Watch
 const BODY := 0.55              # nor quite this near to anyone else who fights
+const ESCAPE_REACH := 4.5
 const BREAK_ADULTS := 8         # a Surge with so many round it goes through a rank
 const THROES := Vector2(0.14, 0.26)  # everyone who falls shows the plague first
 const ENTER_MIN := 22.0
@@ -181,6 +183,7 @@ var folk_set := "town"
 var harbour: HarbourFolk
 var pits: PitsFolk
 var fields: FieldFolk
+var abbey: AbbeyFolk
 var people: Array[Person] = []  # alive in the street
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
@@ -189,6 +192,7 @@ var thickness := 1.0            # Perks that call more of them
 var curse := 1.0
 var arrivals := 0
 var heads := 0                  # people asked for by every Band sent, for the probe
+var _waited_for_exit := false
 var _unpaid := ""               # the kind the Vigilance director could not pay for yet
 var left_count := 0             # people who walked out of the street alive
 var best_second := 0
@@ -221,6 +225,8 @@ var _half_before := 0
 var _next_feast := 210.0
 var _flung: Array[Dictionary] = []
 var _meals: Array[Corpse] = []
+var _meal_order: Array[int] = []
+var _meal_tick := 1
 var _strikes: Array[Dictionary] = []
 var _free_zones: Array[DangerZone] = []
 var _strike_gap := 0.0
@@ -269,6 +275,14 @@ func setup(owner_scene: Node) -> void:
 		fields = FieldFolk.new()
 		add_child(fields)
 		fields.setup(self)
+	elif folk_set == "abbey":
+		KINDS = {"nuns": [0.0, 1.0, 2, 2, 3.75, 1.0, ["abbey_nun"], ""]}
+		ARRIVALS = {}
+		FEASTS = {}
+		HOSTILE = []
+		abbey = AbbeyFolk.new()
+		add_child(abbey)
+		abbey.setup(self)
 	add_child(volleys)
 	volleys.setup(self)
 	add_child(siege)
@@ -279,6 +293,7 @@ func setup(owner_scene: Node) -> void:
 	scene._spawner.exterminator_arrived.connect(_guard)
 	if DisplayServer.get_name() != "headless":
 		figures = Figures.new()
+		figures.abbey = abbey != null
 		add_child(figures)
 		stains = Stains.new()
 		add_child(stains)
@@ -297,6 +312,9 @@ func setup(owner_scene: Node) -> void:
 		"give_way": minds.give_way, "draw_held": _draw_held, "plate": _draw_plate}
 	for i in MEALS:
 		var corpse := Corpse.new()
+		_meal_order.append(0)
+		corpse.pool_order = _meal_order
+		corpse.pool_slot = i
 		add_child(corpse)
 		_meals.append(corpse)
 
@@ -322,6 +340,8 @@ func is_countryside() -> bool:
 
 
 func default_passive_kind() -> String:
+	if abbey != null:
+		return "nuns"
 	if is_harbour():
 		return "dockers"
 	if is_pits():
@@ -332,6 +352,8 @@ func default_passive_kind() -> String:
 
 
 func default_hostile_kind() -> String:
+	if abbey != null:
+		return "monks"
 	if is_harbour():
 		return "sailors"
 	if is_pits():
@@ -342,6 +364,8 @@ func default_hostile_kind() -> String:
 
 
 func escort_band_kind(v: float) -> String:
+	if abbey != null:
+		return "lay_brothers"
 	if is_harbour():
 		return "fishwives" if v >= 2.2 else "dockers"
 	if is_pits():
@@ -505,6 +529,10 @@ func _direct(delta: float) -> void:
 		best_second = maxi(best_second, dead - _last_dead + _half_before)
 		_half_before = dead - _last_dead
 		_last_dead = dead
+	# Side rooms and the Church set the Abbey's population. No market days,
+	# feasts or endlessly replenished street Bands in its quiet stretches.
+	if abbey != null:
+		return
 	# The Archangel's seal (church/archangel.gd): nobody comes while its ring stands.
 	if get_tree().has_group("archangel_seal"):
 		_next_band = maxf(_next_band, 2.0)
@@ -540,7 +568,16 @@ func _direct(delta: float) -> void:
 			return
 		kind = asked[0]
 		size = asked[1]
-	if send(kind, size):
+	# Only ordinary hostile reinforcements yield. Reconsider one Band on the
+	# next tick, without paying a head loan or keeping a stale entry point.
+	var leave := _escape_lane() if kind in HOSTILE else Vector3.ZERO
+	if not leave.is_finite() and not _waited_for_exit:
+		_waited_for_exit = true
+		_unpaid = kind
+		_next_band = 0.6
+		return
+	_waited_for_exit = false
+	if send(kind, size, leave if leave.is_finite() else Vector3.ZERO):
 		_next_band = clampf(6.0 - minute * 0.9 - rate * 0.35, 0.6, 6.0)
 		if vigil and vigil.on:
 			vigil.rides(bands.back())
@@ -627,6 +664,10 @@ func new_band(kind: String) -> Band:
 		band.plated = bool(rung.get("plated", false))
 		band.ranked = bool(rung.get("ranked", false))
 		band.body_scale = float(rung.get("scale", 1.0))
+	elif kind == "nuns":
+		band.style = "market"
+		# Nuns never scale out of a lone Lead Rat's reach, even in the last Year.
+		band.gain = 4.0
 	elif kind == "dockers":
 		band.style = "market"
 		band.plated = false
@@ -660,8 +701,61 @@ func new_band(kind: String) -> Band:
 	return band
 
 
+## Sample the next few steps when a warning cuts across the street. Spare
+## a narrow exit, let a broad market fight play out, or wait once if boxed in.
+func _escape_lane() -> Vector3:
+	var origin := lead.position
+	var nearby := []
+	for zone in get_tree().get_nodes_in_group(DangerZone.GROUP):
+		if zone.danger_time_left <= 1.25 and origin.distance_to(zone.danger_center) <= zone.danger_radius + ESCAPE_REACH:
+			nearby.append(zone)
+	if nearby.is_empty() and not pressure.cordon_active():
+		return Vector3.ZERO
+	# Cordon members leave physical gaps between them. Measure each gap
+	# using the same clearance as the rank the Lead Rat runs into.
+	var blockers: Array[Person] = []
+	for p: Person in people:
+		if p.position.distance_squared_to(origin) > 36.0 or p.state in [Person.AWAY, Person.REEL, Person.STEP] or not p.hostile():
+			continue
+		blockers.append(p)
+	if nearby.is_empty() and blockers.is_empty():
+		return Vector3.ZERO
+	var exits := 0
+	var lane := Vector3.ZERO
+	for i in 12:
+		var step := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0)
+		var end := origin + step * ESCAPE_REACH
+		if colony.nav.is_blocked_xy(end.x, end.z) or not colony.clear_line(origin, end):
+			continue
+		var clear := true
+		for p: Person in blockers:
+			var offset := p.position - origin
+			offset.y = 0.0
+			var along := offset.dot(step)
+			if along > 0.0 and (offset - step * minf(along, ESCAPE_REACH)).length() < _body_space(p):
+				clear = false
+				break
+		if not clear:
+			continue
+		for distance in [1.5, 3.0, ESCAPE_REACH]:
+			var sample: Vector3 = origin + step * distance
+			for zone in nearby:
+				if zone.danger_contains(sample) and (distance == ESCAPE_REACH or not zone.danger_contains(origin)):
+					clear = false
+					break
+			if not clear:
+				break
+		if clear:
+			exits += 1
+			if exits >= 4:
+				return Vector3.ZERO
+			if exits == 1 or step.dot(colony.heading) > lane.dot(colony.heading):
+				lane = step
+	return lane if exits else Vector3.INF
+
+
 ## Brings a Band of `size` in from a street out of the picture.
-func send(kind: String, size: int) -> bool:
+func send(kind: String, size: int, leave := Vector3.ZERO) -> bool:
 	var p := lead.position
 	var ahead: Vector3 = p + colony.heading * 30.0
 	var best := Vector3.INF
@@ -674,6 +768,10 @@ func send(kind: String, size: int) -> bool:
 	for end in ends:
 		var flat := Vector2(end.x, end.z)
 		if end.distance_to(p) < ENTER_MIN or shown.has_point(flat) or not kept.has_point(flat):
+			continue
+		# If all entries face the last exit, retry through _direct before
+		# borrowing any heads. Timed arrivals do not pass an escape lane.
+		if leave != Vector3.ZERO and leave.dot(p.direction_to(end)) > 0.5:
 			continue
 		# Before the Lead Rat, so it runs into them, but never always the same way.
 		var score := end.distance_to(ahead) + dice.randf() * 12.0
@@ -697,7 +795,7 @@ func send(kind: String, size: int) -> bool:
 		if band.route.size():
 			band.heading = (band.route[0] - best).normalized()
 	bands.append(band)
-	if scene.vigil:
+	if scene.vigil and abbey == null:
 		scene.vigil.charge(band)
 	arrivals += 1
 	heads += size
@@ -801,6 +899,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		p.state = Person.CHARGE
 		p.task = Person.LEAD
 		match band.kind:
+			"abbey_guard":
+				pass  # the Guard carry their own gear
 			"ratters":
 				p.prop = "stick"
 			"mob":
@@ -827,6 +927,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.prop = "hunter" if band.rank % 5 == 0 else band.prop
 	else:
 		match band.style if band.style != "" else band.kind:
+			"monks":
+				p.task = Person.RATS
+			"lay_brothers", "abbey_guard":
+				p.task = Person.LINE
 			"pilgrims":
 				if band.rank % 7 == 0:
 					p.prop = "cross"
@@ -989,7 +1093,7 @@ func _wounded(value: float, p: Person) -> void:
 			p.bitten_at = _clock
 	else:
 		_bitten.erase(p)
-	if Armour.shed(value, p, p.infection):
+	if Armour.shed(value, p, p.infection) and p.role != "abbey_guard":
 		p.role = "unplated"
 
 
@@ -1010,6 +1114,8 @@ func _repay(band: RefCounted, n: int) -> void:
 
 
 func _send_off(p: Person) -> void:
+	if abbey != null:
+		abbey.on_remove(p)
 	if harbour != null:
 		harbour.on_remove(p)
 	if pits != null:
@@ -1097,8 +1203,11 @@ func _physics_process(delta: float) -> void:
 		_touch_gap = maxf(0.0, _touch_gap - delta)
 		_step_strikes(delta)
 		if scene.first_night == null:
-			volleys.step(delta)
-			siege.step(delta)
+			if abbey == null:
+				volleys.step(delta)
+				siege.step(delta)
+			else:
+				abbey.step(delta)
 			pressure.step(delta)
 		if harbour != null:
 			harbour.step(delta)
@@ -1143,6 +1252,7 @@ func _physics_process(delta: float) -> void:
 			if corpse.age > MEAL_TIME:
 				corpse.meals_left = 0
 				corpse.remove_from_group("corpses")
+	_meal_tick += 1
 	if redraw:
 		volleys.draw()
 		Armour.draw_resident_shields(self)
@@ -1327,6 +1437,12 @@ func touch(from: Vector3) -> void:
 	InkEffects.play(get_tree(), &"stomp", lead.position)
 
 
+func _body_space(p: Person) -> float:
+	if harbour != null and HarbourFolk.is_watch(p):
+		return HarbourFolk.PIKE_RANK
+	return RANK if p.band.ranked or p.band.kind in ["guards", "retinue"] else BODY
+
+
 ## The Lead Rat cannot walk through a rank; a Surge with its rats behind it can.
 func _stand_in_the_way(delta: float) -> void:
 	if lead.is_dead or lead.is_hidden or lead.movement.left > 0.0:
@@ -1336,15 +1452,13 @@ func _stand_in_the_way(delta: float) -> void:
 	for p in _near:
 		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile():
 			continue
-		var is_harbour_watch: bool = harbour != null and HarbourFolk.is_watch(p)
-		var ranked: bool = p.band.ranked or p.band.kind in ["guards", "retinue"]
-		var keep: float = HarbourFolk.PIKE_RANK if is_harbour_watch else (RANK if ranked else BODY)
+		var keep := _body_space(p)
 		var off := at - p.position
 		off.y = 0.0
 		var d := off.length()
 		if d >= keep:
 			continue
-		var breaks_now: bool = _pike_breaks if is_harbour_watch else _surge_breaks
+		var breaks_now: bool = _pike_breaks if harbour != null and HarbourFolk.is_watch(p) else _surge_breaks
 		if breaks_now:
 			p.state = Person.REEL
 			p.wait = 0.9
@@ -1548,17 +1662,21 @@ func knock_down(p: Person, way: Vector3, metres: float) -> bool:
 	return true
 
 
+## Keep the old scan's first unused slot, then the oldest meal, breaking
+## ties by slot number. Avoid reading 144 Nodes for each fall in a chain.
+func _next_meal() -> Corpse:
+	var i := _meal_order.find(0)
+	if i < 0:
+		i = _meal_order.find(_meal_order.min())
+	_meal_order[i] = _meal_tick
+	return _meals[i]
+
+
 ## Leaves a dropped corpse (e.g. from a fleeing Pits Corpse-bearer) in the
 ## existing _meals / "corpses" pool and Bodies batch so the Colony Feeds on it
 ## identically to a fallen townsperson.
 func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_value := 0.0) -> Corpse:
-	var meal: Corpse = _meals[0]
-	for corpse in _meals:
-		if corpse.meals_left == 0:
-			meal = corpse
-			break
-		if corpse.age > meal.age:
-			meal = corpse
+	var meal := _next_meal()
 	var flat_at := Vector3(at.x, 0.0, at.z)
 	meal.generation += 1
 	meal.max_meals = 1
@@ -1603,13 +1721,7 @@ func _fall(p: Person) -> void:
 		p.held = false
 		return
 	# Reuse a finished meal first. In a full street the freshest dead still feed.
-	var meal: Corpse = _meals[0]
-	for corpse in _meals:
-		if corpse.meals_left == 0:
-			meal = corpse
-			break
-		if corpse.age > meal.age:
-			meal = corpse
+	var meal := _next_meal()
 	var meals := 1
 	if p.band.kind == "elite":
 		meals = 5 if p.band.company != null and bool(p.band.company.get("anointed")) else 4

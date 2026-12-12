@@ -12,7 +12,6 @@ partner = "wisp"
 evolution = "Second Breath"
 evolved_text = "Every 2 s leave a 5 m cloud. It gives 28 Infection for 3 ticks. Its first hit heals 1."
 evolved_hook = "echo"
-rare = false
 max_stacks = 2
 custom_hook = "deepen_miasma"
 effects = {"miasma_unlocked": 1}

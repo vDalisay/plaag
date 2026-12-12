@@ -27,6 +27,42 @@ MoveFrame make_move_frame(const SimCore &c) {
 	return f;
 }
 
+// Resolve at the face we actually entered. Pushing by the baked cell
+// vector every frame threw a rat half a cell back into the crowd each time
+// it pressed against a wall. Only use that recovery for an embedded start.
+static void slide_step(const SimCore &c, const MoveFrame &f, float px, float pz,
+        float &x, float &z, float &vx, float &vz) {
+    auto blocked = [&](float a, float b) {
+        const auto &n = c.nav;
+        int col = clampi(int((a - f.nav_bx) * f.inv_wcell), 0, n.w_cols - 1);
+        int row = clampi(int((b - f.nav_bz) * f.inv_wcell), 0, n.w_rows - 1);
+        return n.solid[row * n.w_cols + col] != 0;
+    };
+    float dx = x - px, dz = z - pz;
+    int steps = 1 + int(std::max(std::abs(dx), std::abs(dz)) * f.inv_wcell * 2.0f);
+    if (steps == 1 && !blocked(x, z) && (!blocked(px, z) || !blocked(x, pz))) return;
+    if (blocked(px, pz)) {
+        wall_slide(c, f, x, z);
+        return;
+    }
+    dx /= steps;
+    dz /= steps;
+    x = px;
+    z = pz;
+    for (int j = 0; j < steps; ++j) {
+        if (blocked(x + dx, z)) {
+            dx = vx = 0;
+        } else {
+            x += dx;
+        }
+        if (blocked(x, z + dz)) {
+            dz = vz = 0;
+        } else {
+            z += dz;
+        }
+    }
+}
+
 void knock_slide(SimCore &c, const MoveFrame &f, int i, float step_dt) {
 	Rats &r = c.rats;
 	r.knock_t[i] = std::fmax(0.0f, r.knock_t[i] - step_dt);
@@ -42,7 +78,7 @@ void knock_slide(SimCore &c, const MoveFrame &f, int i, float step_dt) {
 	float x = clampf(r.pos_x[i] + r.knock_vx[i] * k * step_dt, f.nav_minx, f.nav_ex);
 	float z = clampf(r.pos_z[i] + r.knock_vz[i] * k * step_dt, f.nav_minz, f.nav_ez);
 	if (f.has_nav) {
-		wall_slide(c, f, x, z);
+		slide_step(c, f, r.pos_x[i], r.pos_z[i], x, z, r.knock_vx[i], r.knock_vz[i]);
 	}
 	r.pos_x[i] = x;
 	r.pos_z[i] = z;
@@ -204,7 +240,7 @@ void move_rat(SimCore &c, const MoveFrame &f, int i, float dvx, float dvz, float
 	nx = clampf(nx, f.nav_minx, f.nav_ex);
 	nz = clampf(nz, f.nav_minz, f.nav_ez);
 	if (f.has_nav) {
-		wall_slide(c, f, nx, nz);
+		slide_step(c, f, px, pz, nx, nz, vx, vz);
 	}
 	r.pos_x[i] = nx;
 	r.pos_z[i] = nz;

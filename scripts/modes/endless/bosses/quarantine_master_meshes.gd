@@ -251,13 +251,14 @@ static func _chain(k: Knife, h: Knife.Hide) -> void:
 			var th := TAU * j / 9.0
 			ring.append(link + along * cos(th) * long + (across if i % 2 == 0 else out) * sin(th) * wide)
 		k.pale.tube(ring, Knife.taper(0.072, 0.072, 10), BONE_FAR, 5)
-	var lock := h.at(2.05, -0.20, 0.24)
+	var lock := h.at(2.05, -0.20, 0.34)
 	var lock_out := h.out(2.05, -0.20)
 	var lock_up := (Vector3.UP - lock_out * lock_out.y).normalized()
 	var lock_across := lock_up.cross(lock_out).normalized()
 	k.pale.tube([lock + lock_up * 0.14 - lock_across * 0.14, lock + lock_up * 0.42 - lock_across * 0.12, lock + lock_up * 0.47 + lock_across * 0.06, lock + lock_up * 0.15 + lock_across * 0.14], [0.055, 0.06, 0.06, 0.055], BONE_FAR, 5)
-	k.plate(k.marks, [Vector2(-0.27, -0.24), Vector2(0.24, -0.26), Vector2(0.30, 0.01), Vector2(0.25, 0.20), Vector2(-0.23, 0.22), Vector2(-0.30, 0.04)], Transform3D(Basis(lock_across, lock_up, lock_out), lock), 0.14, TRIM)
-	k.sliver(lock + lock_out * 0.09 + lock_up * 0.06 - lock_across * 0.02, lock + lock_out * 0.09 - lock_up * 0.15, 0.05, lock_out, INK)
+	k.plate(k.marks, [Vector2(-0.38, -0.31), Vector2(0.34, -0.34), Vector2(0.37, 0.01), Vector2(0.31, 0.26), Vector2(-0.32, 0.28), Vector2(-0.35, 0.04)], Transform3D(Basis(lock_across, lock_up, lock_out), lock), 0.14, TRIM)
+	k.sliver(lock + lock_out * 0.09 + lock_up * 0.06 - lock_across * 0.02, lock + lock_out * 0.09 - lock_up * 0.21, 0.072, lock_out, INK)
+	k.marks.gem(lock + lock_out * 0.088 + lock_up * 0.07, lock_out, 0.115, INK)
 
 
 static func _chain_u(t: float) -> float:
@@ -289,48 +290,17 @@ static func _key_ring(k: Knife, hang: Vector3, out: Vector3, across: Vector3, sw
 		k.pale.box(end - way * 0.08 + across * 0.09, Vector3(0.18, 0.16, 0.06), Basis(across, way, out), BONE)
 
 
-## A patch of skin on a hide: from u0 to u1, round `a` to `half(u)` radians either side,
-## lifted by `grow`. Its edges are where its half-width says, so a face can be cut.
-static func _patch(b: Knife.Block, h: Knife.Hide, u0: float, u1: float, half: Callable, ink: Color, grow: float, rows := 8, cols := 8) -> void:
-	var last := []
-	for i in rows + 1:
-		var u := lerpf(u0, u1, i / float(rows))
-		var w: float = half.call(u)
-		var line := []
-		for j in cols + 1:
-			line.append(h.at(u, lerpf(-w, w, j / float(cols)), grow))
-		if i:
-			for j in cols:
-				b.quad(last[j], last[j + 1], line[j + 1], line[j], ink, h.middle(u))
-		last = line
-
-
-## A heavy head with no neck to speak of: a fat powdered face, the brows heavy and high,
-## the eyes two slits of contempt, the mouth turned down; when he shouts, a mouth.
+## One eye and a hard cut along the cheek, under the shadow of the hat.
 static func _skull(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vector3, jaw: float) -> void:
-	var head := Knife.Hide.new([c - up * 0.36 + face * 0.06, c - up * 0.16 + face * 0.05, c + up * 0.10, c + up * 0.27],
-		[Vector2(0.30, 0.28), Vector2(0.39, 0.36), Vector2(0.33, 0.31), Vector2(0.18, 0.16)], 0.0, 3,
-		func(u: float, a: float) -> float: return 1.0 + 0.12 * (1.0 - smoothstep(0.0, 1.6, u)) * maxf(0.0, cos(a)) - 0.06 * smoothstep(1.5, 3.0, u) * absf(sin(a)), face)
-	k.skin(k.dark, head, 14, INK)
-	# The powder: the whole front of the face, wide at the jowls, under the hat's brim.
-	_patch(k.marks, head, 0.10, 2.55, func(u: float) -> float: return 0.62 + 0.62 * sin(PI * clampf((u - 0.05) / 2.6, 0.0, 1.0)), BONE, 0.03, 9, 10)
-	var g := 0.05
-	for s: float in [-1.0, 1.0]:
-		# The brows, heavy, thick by the nose and lifted at their ends.
-		k.sliver(head.at(1.98, s * 0.10, g), head.at(2.18, s * 0.86, g), 0.042 if s > 0.0 else 0.038, (face + up * 0.5).normalized(), INK, up * 0.05)
-		# The eyes: slits under the lids.
-		k.sliver(head.at(1.72, s * 0.20, g), head.at(1.68, s * 0.60, g), 0.026, (face + up * 0.4).normalized(), INK)
-		# The jowls hang from the nose to the chin.
-		k.sliver(head.at(1.30, s * 0.40, g), head.at(0.45, s * 0.66, g), 0.022, face, INK)
-	# The nose's shadow on his right, and under it.
-	k.sliver(head.at(1.85, -0.12, g), head.at(1.12, -0.17, g), 0.026, face, INK)
-	k.sliver(head.at(1.08, -0.22, g), head.at(1.05, 0.14, g), 0.02, face, INK)
+	var head := Knife.Hide.new([c - up * 0.45 + face * 0.06, c - up * 0.18 + face * 0.05, c + up * 0.10, c + up * 0.27],
+		[Vector2(0.30, 0.28), Vector2(0.43, 0.36), Vector2(0.36, 0.31), Vector2(0.18, 0.16)], 0.0, 3, Callable(), face)
+	k.skin(k.dark, head, 12, INK)
+	k.gouge(head, Vector2(1.64, -0.15), Vector2(1.91, -0.80), 0.054)
+	k.gouge(head, Vector2(1.38, 0.59), Vector2(0.24, 0.82), 0.062, BONE, -0.05)
+	k.sliver(head.at(1.71, 0.06, 0.04), head.at(1.02, -0.24, 0.04), 0.042, face, BONE, face * 0.04)
 	if jaw > 0.05:
-		var m := head.at(0.72, 0.0, g + 0.01)
-		var tall := 0.07 + 0.13 * jaw
-		k.marks.quad(m - left * 0.13 + up * 0.03, m + left * 0.12 + up * 0.03, m + left * 0.07 - up * tall, m - left * 0.08 - up * tall * 0.9, RED, m - face)
-	else:
-		k.sliver(head.at(0.78, -0.32, g), head.at(0.80, 0.30, g), 0.03, face, INK, up * 0.05)
+		var at := head.at(0.68, 0.0, 0.06)
+		k.sliver(at - left * 0.14, at + left * 0.13, 0.025 + 0.049 * jaw, face, RED, -up * 0.045)
 
 
 static func _head(k: Knife, pts: Array, h: Knife.Hide, p: Dictionary) -> void:
@@ -352,12 +322,12 @@ static func _head(k: Knife, pts: Array, h: Knife.Hide, p: Dictionary) -> void:
 	# who is never told no. Turned away, that lifted brim and the big curls keep his face
 	# a pale mass beside the staff.
 	var body_up := h.turn(4.0).y
-	var hat_at: Vector3 = c + body_up * 0.46 - flat * 0.06 + p.get("hat", Vector3.ZERO)
+	var hat_at: Vector3 = c + body_up * 0.37 - flat * 0.01 + p.get("hat", Vector3.ZERO)
 	var hat_up := body_up.lerp(Vector3.UP, 0.5).normalized().rotated(left, 0.10).rotated(flat, deg_to_rad(float(p.get("tilt", 0.0)) - 10.0))
 	_hat(k, hat_at, hat_up, flat.rotated(Vector3.UP, 0.06))
 
 
-## A full-bottomed periwig, powdered: three great curls a side from under the brim to his
+## A full-bottomed periwig, powdered: four great curls a side from under the brim to his
 ## shoulders, standing off the face so the dark shows between; a mass behind.
 static func _wig(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vector3) -> void:
 	for s: float in [-1.0, 1.0]:
@@ -365,7 +335,7 @@ static func _wig(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vector3
 		for i in curls.size():
 			var r: Array = curls[i]
 			var at: Vector3 = c + up * float(r[0]) + left * s * float(r[1]) + face * float(r[2])
-			var big: float = r[3]
+			var big: float = float(r[3]) * (0.82 + 0.21 * sin(i * 2.71 + s))
 			var out := (left * s * 0.8 + face * 0.6).normalized()
 			k.pale.tube([at - face * 0.24 - left * s * 0.03, at - face * 0.12, at + face * 0.06 + left * s * 0.02, at + face * 0.16], [big * 0.55, big, big * 1.02, big * 0.62], BONE, 8)
 			# The curl's turn, cut in ink on its end.
@@ -376,9 +346,9 @@ static func _wig(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vector3
 
 ## Where the three-cornered hat's brim turns, on the plan of the hat (ahead, left): the
 ## point over his nose, the two behind; its sides fall in a little between them.
-const CORNERS := [Vector2(0.66, 0.0), Vector2(-0.50, 1.04), Vector2(-0.58, -1.00)]
+const CORNERS := [Vector2(0.89, -0.11), Vector2(-0.54, 1.43), Vector2(-0.65, -1.30)]
 ## How high each corner is cocked.
-const COCKED := [0.30, 0.06, 0.08]
+const COCKED := [0.20, 0.32, 0.15]
 
 
 ## The three-cornered hat: a low crown, the brim cocked up into three walls that meet in

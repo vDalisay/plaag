@@ -2,7 +2,7 @@
 ## motion). Started by the Endless probe; it lives on /root so it outlasts the scene
 ## changes. --nest-film poses the zoomed Nest empty, part bought, full, then films a
 ## purchase drawing by drawing, a refused one, the keys moving the focus, and Play
-## into the run. --nest-pan-film films the zoomed start, panning to the street/shaft
+## back to the Shire. --nest-pan-film films the zoomed start, panning to the street/shaft
 ## and each branch via drag/keys/wheel/stick/focus, a panned click purchase, cut-edge
 ## hit-test clipping, a purchase glide, and reopening on the last bought chamber.
 ## Pictures go to PLAAG_TEST_ROOT, numbers to the log. The probe's save slot takes
@@ -34,7 +34,7 @@ func setup(g: Node, args: PackedStringArray) -> void:
 			mode = "pan"
 			reduced = a.ends_with("reduced")
 		elif a.begins_with("--nest-film"):
-			mode = "nest"
+			mode = "lesson" if a.contains("lesson") else "nest"
 			reduced = a.ends_with("reduced")
 
 
@@ -44,6 +44,9 @@ func _ready() -> void:
 	if mode == "pan":
 		await _pan_film()
 		print("NEST_PAN_FILM ok=", _ok)
+	elif mode == "lesson":
+		await _lesson_film()
+		print("NEST_LESSON_FILM ok=", _ok)
 	else:
 		await _film()
 		print("NEST_FILM ok=", _ok)
@@ -98,6 +101,63 @@ func _open(ranks: Dictionary, bones: int, keep_last := false) -> Control:
 	return nest
 
 
+## The first visit's lesson (--nest-film=lesson): its line and its button centred on
+## the warren, the right half of the page; a click on the button digs the chamber it
+## offers; the button goes and Play takes the focus.
+func _lesson_film() -> void:
+	await _wait(0.5)
+	Run.nest_taught = false
+	var nest := await _open({}, 400)
+	if nest == null:
+		return
+	var began := Time.get_ticks_msec()
+	while nest.get("dig") == null and Time.get_ticks_msec() - began < 8000:
+		await get_tree().process_frame
+	var dig: Button = nest.get("dig")
+	_say("the lesson offers a button to dig", dig != null)
+	if dig == null:
+		return
+	await _wait(0.8)
+	await _expose("lesson_dig")
+	var k: float = nest.size.y / 720.0
+	var mid: float = float(nest.call("_room_left_px")) + float(nest.page.room_w) * k * 0.5
+	var r := dig.get_global_rect()
+	_say("the button is centred on the warren (%.0f against %.0f)" % [r.get_center().x, mid], absf(r.get_center().x - mid) < 2.0)
+	_say("the button is on the screen", nest.get_viewport_rect().encloses(r))
+	_say("the button stands right of the words", r.position.x > float(nest.call("_room_left_px")))
+	var id: String = nest.get("_dig_id")
+	var before := Nest.rank(id)
+	var at := r.get_center()
+	var mm := InputEventMouseMotion.new()
+	mm.position = at
+	mm.global_position = at
+	mm.relative = Vector2(3.0, 0.0)
+	get_viewport().push_input(mm, true)
+	await _wait(0.25)
+	_say("the pointer lights the button", dig.is_hovered())
+	_say("over the button, the chamber it digs keeps the focus (%s)" % str(nest.get("focus")), str(nest.get("focus")) == id)
+	await _expose("lesson_dig_hover")
+	if reduced:
+		# Another affordable chamber receives key focus without moving the mouse.
+		var keys: Dictionary = nest.get("_buttons")
+		var first := id
+		for other: String in Nest.UPGRADES:
+			if other != first and Nest.can_buy(other):
+				keys[other].grab_focus()
+				await _wait(0.1)
+				id = other
+				before = Nest.rank(id)
+				break
+		_say("stationary pointer follows the new keyboard preview " + id, first != id and nest.get("_dig_id") == id and nest.get("focus") == id)
+	await _click(at)
+	await _wait(0.3)
+	_say("a click on it digs %s (rank %d to %d)" % [id, before, Nest.rank(id)], Nest.rank(id) == before + 1)
+	await _wait(0.9)
+	_say("the button goes", not is_instance_valid(dig) or dig.disabled)
+	_say("Play takes the focus", str(nest.get("focus")) == "play")
+	await _expose("lesson_dug")
+
+
 func _full() -> Dictionary:
 	var out := {}
 	for id: String in Nest.UPGRADES:
@@ -106,6 +166,9 @@ func _full() -> Dictionary:
 
 
 func _film() -> void:
+	# The repeat-visit film keeps keyboard focus on the bought rank. The
+	# first-visit button and its hand-off to Play have their own lesson film.
+	Run.nest_taught = true
 	await _wait(0.5)
 	var firsts := PackedStringArray()
 	for id: String in Nest.UPGRADES:
@@ -174,7 +237,7 @@ func _film() -> void:
 	await _wait(0.3)
 	var before := Run.bones
 	nest.choose("revival")
-	_say("a rank too dear is refused", Run.bones == before and Nest.rank("revival") == 0)
+	_say("Revival is refused while locked or too dear", Run.bones == before and Nest.rank("revival") == 0)
 	await _next_drawing(nest.page)
 	await _expose("nest_31_refused")
 	# a first rank: the tunnel is dug, the chamber lights, the tunnel it opens is scratched
@@ -230,14 +293,14 @@ func _film() -> void:
 	# Play
 	nest.choose("play")
 	var t0 := Time.get_ticks_msec()
-	# through the loading screen to the street
-	while (get_tree().current_scene == null or get_tree().current_scene.scene_file_path != Run.config.round_scene) and Time.get_ticks_msec() - t0 < 20000:
+	# The Nest returns to the Shire before another Round.
+	while (get_tree().current_scene == null or get_tree().current_scene.scene_file_path != Run.SHIRE_SCENE) and Time.get_ticks_msec() - t0 < 20000:
 		await get_tree().process_frame
 	await _wait(2.0)
-	await _expose("nest_60_run")
+	await _expose("nest_60_shire")
 	await _wait(5.0)
-	await _expose("nest_61_run_later")
-	_say("Play opens the Endless round", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.config.round_scene)
+	await _expose("nest_61_shire_later")
+	_say("Play opens the Shire", get_tree().current_scene != null and get_tree().current_scene.scene_file_path == Run.SHIRE_SCENE)
 
 
 # ---------------------------------------------------------------------- the art

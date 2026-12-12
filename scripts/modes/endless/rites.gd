@@ -31,8 +31,9 @@ const RADIUS := {"landmark": 8.0, "altar": 5.0, "bonfire": 9.5, "gallows": 12.0}
 const KEEPER_COUNT := 18
 const CHARGE := 18.0
 const TRIAL := 30.0
-const RARE_COUNT := 8
-const CURSED_COUNT := 18
+const UNCOMMON_COUNT := 8
+const RARE_COUNT := 18
+const LEGENDARY_COUNT := 30
 const HOLD := 0.9               # seconds to hold the Altar trade
 const PYRE_REACH := 9.5
 const THROWN := 24
@@ -71,9 +72,8 @@ class Site extends RefCounted:
 	var enter := false
 	var failure := ""
 	var landed := 0
-	var price := 0
 	var thrown := 0
-	var state := "stands"        # stands, failed, pays, reward, takes, gone
+	var state := "stands"        # stands, failed, reward, takes, gone
 	var left := 0.0
 	var away := false            # the Lead Rat has to leave and come back
 	var sign_: MeshInstance3D
@@ -113,7 +113,6 @@ var asking := ""                 # the outstanding picker transaction
 var paused := false              # the checks place their own
 var taken := {"landmark": 0, "altar": 0, "bonfire": 0, "gallows": 0, "elite": 0, "boss": 0}
 var _asked: Site
-var _given: Array[Dictionary] = []  # live Adult, approach and vault onto the slab
 var _gone: Array[String] = []    # families of late
 var _thrown: Array[Dictionary] = []
 var _next := FIRST
@@ -130,8 +129,12 @@ var _drawn_at := 0.0
 var _last_pose := -1
 
 
+var discoveries := preload("res://scripts/modes/endless/discoveries.gd").new()
+
+
 func setup(owner_scene: Node) -> void:
 	scene = owner_scene
+	prizes.game = scene
 	crowd = scene.crowd
 	lead = scene._rat
 	colony = scene._colony
@@ -140,6 +143,8 @@ func setup(owner_scene: Node) -> void:
 	dice.seed = hash([scene.world_seed, "rites"])
 	marks.rites = self
 	scene.director.payout.connect(_died)
+	add_child(discoveries)
+	discoveries.setup(self)
 	# In the performance comparison the second run of each pair keeps the
 	# live sites and trades but draws none of their geometry.
 	var compare := "--perf-compare-rites" in OS.get_cmdline_user_args()
@@ -149,18 +154,17 @@ func setup(owner_scene: Node) -> void:
 	add_child(figures)
 	art.setup(self, figures)
 	figures.pool("pole", Meshes.pole(figures), 12)
-	for k in Rats.RUN.size() + Moves.PACK_POSES.size():
-		var leaps := k >= Rats.RUN.size()
-		var body := Rats.little(figures, Moves.PACK_POSES[k - Rats.RUN.size()] if leaps else Rats.RUN[k], 1.0)
+	for k in Moves.PACK_POSES.size():
+		var body := Rats.little(figures, Moves.PACK_POSES[k], 1.0)
 		for surface in body.get_surface_count():
 			var ink: ShaderMaterial = body.surface_get_material(surface)
 			while ink:
 				ink.set_shader_parameter("window_radius", 0.0)
-				ink.set_shader_parameter("lift", 7.0 if leaps else 1.6)
-				if leaps and ink.next_pass == null:
+				ink.set_shader_parameter("lift", 7.0)
+				if ink.next_pass == null:
 					ink.set_shader_parameter("rim_width", 0.11)
 				ink = ink.next_pass
-		figures.pool("leaper%d" % (k - Rats.RUN.size()) if leaps else "offering%d" % k, body, 16 if leaps else 40)
+		figures.pool("leaper%d" % k, body, 16)
 	for family: String in scene.lean.families:
 		for shape in ["landmark", "altar"]:
 			var print_ := Sign.print_of(shape, family, Sign.emblem_of(family))
@@ -297,6 +301,7 @@ func _next_kind() -> String:
 
 ## Its street is being furnished: a wall stands where the thing will.
 func dress(chunk: Node3D) -> void:
+	discoveries.dress(chunk)
 	for s in sites:
 		if s.cell == chunk.coordinate and s.state != "gone" and not ruins.has(s.cell):
 			s.at = chunk._spot(PLACE.x, PLACE.y)
@@ -356,7 +361,6 @@ func _physics_process(delta: float) -> void:
 		for i in range(sites.size() - 1, -1, -1):
 			_step(sites[i], delta)
 		_elites(delta)
-		_sacrifice(delta)
 	var pose := floori(_clock * 12.0)
 	if figures and pose != _last_pose:
 		_draw(_clock - _drawn_at)
@@ -403,6 +407,8 @@ func _step(s: Site, delta: float) -> void:
 				s.enter = false
 				if _can_collect():
 					_collect(s)
+				else:
+					s.enter = true
 		"gone":
 			if s.left <= 0.0:
 				scene.unvisited.erase(s.cell)
@@ -522,12 +528,19 @@ func _fall(s: Site) -> void:
 
 
 # ------------------------------------------------------------------ the Rat Altar
-func cost() -> int:
-	return clampi(ceili(0.12 * colony.adult_count), 6, 40)
+var prizes := preload("res://scripts/modes/endless/site_offers.gd").new()
+var landmark_at := Vector3.ZERO
+
+func cost(tier := PerkDef.Tier.COMMON) -> int:
+	return prizes.cost(tier)
 
 
 func paying() -> bool:
-	return _asked != null and _asked.state == "pays"
+	return prizes.active()
+
+
+func offer_discovery(kind: String, key: String, title: String, family: String, at: Vector3) -> bool:
+	return prizes.discovery(kind, key, title, family, at)
 
 
 func _can_collect() -> bool:
@@ -535,152 +548,25 @@ func _can_collect() -> bool:
 			and not scene.awakening.playing() and not scene.church.holds_page() and scene.director.elapsed >= scene.quiet_until
 
 
-func _can_trade(s: Site) -> bool:
-	return scene.perks.values().any(func(perk: PerkDef): return perk.archetype == s.family and not perk.cursed and scene.open_perk(perk))
-
-
 func _hold(s: Site, gap: float, delta: float) -> void:
-	if gap > RADIUS.altar or _asked != null:
-		s.progress = 0.0
-		return
-	if s.tribute == "" or not scene.stacks.has(s.tribute):
-		var givable := Forsaking.givable(scene)
-		if not givable.is_empty():
-			s.tribute = givable[0].id
-	if s.progress == 0.0:
-		s.price = cost()
-	if not Input.is_action_pressed("door"):
+	if gap > RADIUS.altar or s.away or not _can_collect() or not Input.is_action_pressed("door"):
 		s.progress = 0.0
 		return
 	s.progress = minf(1.0, s.progress + delta / HOLD)
 	if s.progress < 0.99999:
 		return
-	if not Forsaking.givable(scene).has(scene.perks.get(s.tribute)) or not _can_trade(s) or not _pay(s):
-		_fail(s, "Trade unpaid")
+	if Forsaking.givable(scene).is_empty():
+		_fail(s, "No Perk to trade")
 		return
+	s.state = "takes"
+	s.prize = s.at
 	_asked = s
-	Forsaking.give_up(scene, s.tribute)
-
-
-## Adults run in and die on the slab, one after another.
-func _sacrifice(delta: float) -> void:
-	if _asked == null or _asked.state != "pays":
-		return
-	var s := _asked
-	var sim: ColonySim = colony.sim
-	for i in range(_given.size() - 1, -1, -1):
-		var rat := _given[i]
-		rat.time += delta
-		if not sim.has_rat(rat.id):
-			_given.remove_at(i)
-			continue
-		if rat.time < 0:
-			continue
-		if not rat.has("from"):
-			rat.from = sim.rat_position(rat.id)
-			rat.walk = clampf(rat.from.distance_to(rat.lip) / 7.5, 0.38, 4.0)
-		var walk := clampf(rat.time / rat.walk, 0.0, 1.0)
-		if walk < 1.0:
-			sim.set_rat_position(rat.id, (rat.from as Vector3).lerp(rat.lip, walk))
-		else:
-			# The native Colony owns this Adult until it reaches the top. Its
-			# flat instance is inside the stone while the vault is drawn above it.
-			sim.set_rat_position(rat.id, s.at)
-			if rat.time - rat.walk >= 0.84:
-				sim.kill_rat(rat.id)
-				InkEffects.play(get_tree(), &"rat_splat", s.at + Vector3(0, 1.3, 0.6))
-				if s.sign_:
-					s.sign_.rattle()
-				_given.remove_at(i)
-	s.progress = 1.0 - _given.size() / float(maxi(1, s.price))
-	if _given.is_empty():
-		_asked = null
-		_rise(s)
-		InkEffects.play(get_tree(), &"gore", s.at + Vector3(0, 1.2, 0.4), Vector3.ZERO, 2.0)
-		GameFeel.shake_camera(get_tree(), 0.35)
-
-
-func _pay(s: Site) -> bool:
-	var sim: ColonySim = colony.sim
-	var order := []
-	for id in sim.rat_ids():
-		if not sim.rat_is_pup(id):
-			order.append([sim.rat_position(id).distance_squared_to(s.at), id])
-	if order.size() < s.price:
-		return false
-	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	_given.clear()
-	for k in s.price:
-		var side := 1.0 if k % 2 else -1.0
-		var lip := s.at + Vector3(side * (3.4 + 0.18 * (k % 3)), 0, 0.65)
-		_given.append({"id": order[k][1], "lip": lip, "time": -k * minf(0.24, 3.8 / s.price)})
-	s.state = "pays"
-	s.progress = 0
-	return true
-
-
-## A pair of processions up the two corners. Six poses: gather, rise, stamp.
-func _draw_offerings(s: Site, calm: bool) -> void:
-	for rat in _given:
-		if not rat.has("walk"):
-			continue
-		var side := signf(float(rat.lip.x) - s.at.x)
-		if rat.time < rat.walk:
-			var towards: Vector3 = (rat.lip - rat.from).slide(Vector3.UP)
-			var facing := Basis.looking_at(towards) if towards.length_squared() > 0.001 else Basis.IDENTITY
-			var carrier := Transform3D(facing.scaled(Vector3.ONE * 1.25), colony.sim.rat_position(rat.id) + Vector3.UP * 0.48)
-			figures.place("offering%d" % (floori(rat.time * 12.0) % 4), carrier)
-			_veil(carrier)
-			if not marks.offering_heads.has(side):
-				marks.offering_heads[side] = carrier.origin
-			continue
-		var u := clampf(floorf((rat.time - rat.walk) * 12.0) / 7.0, 0.0, 1.0)
-		var end := s.at + Vector3(side * 0.88, 1.27, 0.62)
-		var at: Vector3 = (rat.lip as Vector3).lerp(end, u)
-		at.y += (0.32 if calm else 1.02) * sin(u * PI)
-		var forward: Vector3 = (end - (rat.lip as Vector3)).slide(Vector3.UP).normalized()
-		var pose := Basis.looking_at(forward) * Basis(Vector3.RIGHT, lerpf(0.38, -0.22, u))
-		var lifted := Transform3D(pose.scaled(Vector3.ONE * 1.25), at)
-		figures.place("offering%d" % (int(u * 6.0) % 4), lifted)
-		_veil(lifted)
-		if not marks.offering_heads.has(side):
-			marks.offering_heads[side] = at
-
-
-func _veil(over: Transform3D) -> void:
-	if figures.holds("veil"):
-		figures.place("veil", over)
+	prizes.altar(s)
 
 
 ## Perks of a family an Altar could give now.
 func _offers(family: String) -> Array:
 	return scene.shuffled(func(perk: PerkDef) -> bool: return perk.archetype == family and not perk.cursed)
-
-
-## A paid family trade gives one place to its street weapon or a missing
-## partner. Prefer a recipe the player has begun. Other leaves keep their odds.
-func _altar_hand(family: String) -> Array:
-	var options := _offers(family)
-	var first: PerkDef
-	for option: Array in options:
-		var p: PerkDef = option[1]
-		var recipe := PerkDef.recipe_among(scene.recipes, p.id, scene.Abominations.WEAPONS)
-		if not recipe or recipe.awake(scene.stacks):
-			continue
-		if p.id == recipe.partner and scene.stacks.has(p.id):
-			continue
-		if scene.stacks.has(recipe.id) or scene.stacks.has(recipe.partner):
-			first = p
-			break
-		if first == null and p.id == recipe.id:
-			first = p
-	var hand := [first] if first else []
-	for option: Array in options:
-		if option[1] != first:
-			hand.append(option[1])
-		if hand.size() == 3:
-			break
-	return hand
 
 
 # ------------------------------------------------------------------ the Bonfire
@@ -736,7 +622,11 @@ func _rise(s: Site) -> void:
 
 
 func _collect(s: Site) -> void:
+	# The player deliberately stepped onto the prize. The Blight cooldown
+	# must not postpone this hand until the player has left the site.
+	scene.choice_after = scene.director.elapsed
 	if s.kind == "landmark":
+		landmark_at = s.at
 		scene.rerolls += 1
 		scene.lean.pull(s.family, scene.LANDMARK_PULL)
 		scene.requests.append("Landmark:" + s.family)
@@ -765,7 +655,7 @@ func _died(_kind: String, _n: int, pos: Vector3) -> void:
 
 # ------------------------------------------------------------------ the hands
 func owns(offer_: String) -> bool:
-	return offer_ in ["Movement", "Rat Altar", "Plague Bonfire", "Gallows"]
+	return offer_ in ["Movement", "Plague Bonfire", "Gallows"]
 
 
 func offer(reason: String, _about: String) -> void:
@@ -789,23 +679,17 @@ func offer(reason: String, _about: String) -> void:
 	elif reason == "Gallows":
 		asking = "gallows"
 		var tier := rarity(s)
-		for option: Array in scene.shuffled(func(p: PerkDef): return p.rarity_name() == tier):
-			hand.append(option[1])
-			if hand.size() == 3:
-				break
-		terms = {"title": "Gallows  ·  " + tier, "must": true}
+		hand = prizes.gallows(PerkDef.TIERS.find(tier))
+		var safe := hand.any(func(p: PerkDef) -> bool: return not p.cursed)
+		terms = {"title": "Gallows  ·  " + tier, "must": safe, "free": not safe, "leave_label": "Take 3 Bones"}
 	else:
-		asking = "take"
-		hand = _altar_hand(s.family)
-		terms = {"title": "Rat Altar", "mark": mark_of(s.family), "must": true}
+		return
 	if hand.is_empty():
 		scene.director.bones += 3
-		if asking == "burn":
-			asking = ""
-			_asked = null
-			_done(s)
-			return
-		answer("")
+		scene.get_node("HUD").show_bones_drop(3)
+		asking = ""
+		_asked = null
+		_done(s)
 		return
 	if s.sign_:
 		terms.board = s.sign_.texture
@@ -814,7 +698,7 @@ func offer(reason: String, _about: String) -> void:
 	scene.picker.present(hand, stacks, reason, scene.rerolls, scene.skips, scene.recipes, scene.perks, 1, terms)
 
 
-## True when the choice ends here; a Perk taken from an Altar is taken as any is.
+## True when this choice ends here without granting a Perk.
 func answer(id: String) -> bool:
 	var what := asking
 	var s := _asked
@@ -836,13 +720,9 @@ func answer(id: String) -> bool:
 			InkEffects.play(get_tree(), &"flame", s.at + Vector3.UP * 1.5, Vector3.ZERO, 2.5)
 			return true
 		"gallows":
+			if id.is_empty() and not scene.picker.offers.is_empty():
+				scene.director.bones += 3
 			_asked = null
-			_done(s)
-			return id == ""
-		"take":
-			_asked = null
-			_last_altar = scene.director.elapsed
-			scene.lean.pull(s.family, scene.RITE_PULL)
 			_done(s)
 			return id == ""
 	return false
@@ -1023,7 +903,7 @@ func _burst(t: Trophy) -> void:
 func beyond() -> Array:
 	var out := []
 	for s in sites:
-		if s.sign_ and s.state in ["stands", "reward", "pays", "failed"]:
+		if s.sign_ and s.state in ["stands", "reward", "failed"]:
 			out.append({"at": s.at + Vector3.UP * 3.0, "board": s.sign_, "texture": s.sign_.texture, "metres": s.at.distance_to(lead.position), "stirs": s.state == "reward"})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.metres < b.metres)
 	out.resize(mini(out.size(), 3))
@@ -1033,7 +913,7 @@ func beyond() -> Array:
 			best = t
 	if best:
 		out.append({"at": best.at + Vector3.UP, "board": best.sign_, "texture": best.sign_.texture, "metres": best.at.distance_to(lead.position), "stirs": best.state == "lies"})
-	return out
+	return discoveries.beyond() + out
 
 
 func _draw(delta: float) -> void:
@@ -1042,7 +922,6 @@ func _draw(delta: float) -> void:
 		return
 	figures.begin()
 	art.begin(camera)
-	marks.offering_heads.clear()
 	movement.show_travel(figures)
 	RenderingServer.global_shader_parameter_set(&"endless_lead_at", lead.position + Vector3.UP * lead._visual.position.y)
 	var beat := floori(_clock * 12.0)
@@ -1116,15 +995,18 @@ func _process(_delta: float) -> void:
 	if vfx == null:
 		return
 	for s in sites:
-		if s.state in ["stands", "failed", "pays"] and crowd.in_sight(s.at, RADIUS[s.kind] + 1.0):
+		if s.state in ["stands", "failed"] and crowd.in_sight(s.at, RADIUS[s.kind] + 1.0):
 			art.yards(vfx, s)
 
 
 func rarity(s: Site) -> String:
-	return "Cursed" if s.shown >= CURSED_COUNT else "Rare" if s.shown >= RARE_COUNT else "Common"
+	return "Legendary" if s.shown >= LEGENDARY_COUNT else "Rare" if s.shown >= RARE_COUNT else "Uncommon" if s.shown >= UNCOMMON_COUNT else "Common"
 
 
 func quest_line() -> String:
+	var task := discoveries.quest_line()
+	if not task.is_empty():
+		return task
 	var nearest_site: Site
 	var nearest_gap := 32.0
 	for s in sites:
@@ -1148,14 +1030,21 @@ func quest_line() -> String:
 				return "Kill the keepers   %d / %d" % [s.shown, KEEPER_COUNT]
 			return "Stand in the ring   %.1f / 2 s" % (2.0 * s.progress)
 		"altar":
-			if s.state == "pays":
-				return "Rat Altar   ·   Adults given   %d / %d" % [s.price - _given.size(), s.price]
-			var give: String = scene.perks[s.tribute].title if scene.perks.has(s.tribute) else "a held Perk"
-			return "Hold %s   ·   %s + %d Adults for %s   ·   %d%%" % [UiKit.prompt("door"), give, s.price if s.price else cost(), s.family, floori(100 * s.progress)]
+			return "Hold %s   ·   Preview %s trades   ·   %d%%" % [UiKit.prompt("door"), s.family, floori(100 * s.progress)]
 		"bonfire":
 			return "Hold the ring   %d%%" % floori(100 * s.progress)
 		"gallows":
-			return "Kill in the Gallows ring   ·   %d s   ·   %d kills   ·   1 Common / %d Rare / %d Cursed" % [maxi(0, ceili(s.left)) if s.sent else int(TRIAL), s.shown, RARE_COUNT, CURSED_COUNT]
+			var clock := maxi(0, ceili(s.left)) if s.sent else int(TRIAL)
+			if s.shown == 0:
+				return "Gallows   ·   %d s   ·   Kill one in the ring for Common" % clock
+			var line := "Gallows   ·   %d s   ·   %d kills   ·   %s" % [clock, s.shown, rarity(s)]
+			if s.shown < UNCOMMON_COUNT:
+				return line + "   ·   Uncommon at %d" % UNCOMMON_COUNT
+			if s.shown < RARE_COUNT:
+				return line + "   ·   Rare at %d" % RARE_COUNT
+			if s.shown < LEGENDARY_COUNT:
+				return line + "   ·   Legendary at %d" % LEGENDARY_COUNT
+			return line
 	return ""
 
 

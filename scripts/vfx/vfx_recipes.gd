@@ -89,6 +89,7 @@ var flames: Particles
 var areas: Areas
 var full := true
 var ground := -1.0             # the same everywhere, or below zero: ask the Vfx node
+var _fleck_scale := 1.0
 var _lift := Layers.OVER_BODIES
 
 
@@ -102,6 +103,12 @@ func _init(vfx: Node3D) -> void:
 
 func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: float) -> void:
 	_lift = float(LIFT.get(kind, Layers.OVER_BODIES))
+	_fleck_scale = 1.0
+	areas.friendly = kind in [&"endless_rupture", &"endless_litter", &"swollen_land", &"endless_wave", &"endless_crater",
+			&"endless_toll", &"endless_cow", &"giant_land", &"gore", &"rat_splat", &"gnawed",
+			&"endless_seep", &"endless_cloud", &"miasma_pulse", &"bubo_burst", &"house_miasma"]
+	if areas.friendly and areas.repeat_at(pos):
+		_fleck_scale = 0.27
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length_squared() > 0.0001 else _rand_flat()
 	match kind:
@@ -208,6 +215,8 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				_house_miasma(pos)
 		_:
 			push_warning("Vfx: unknown burst kind %s" % kind)
+	areas.friendly = false
+	_fleck_scale = 1.0
 
 
 ## Ground marks by kind name (decal()).
@@ -757,17 +766,17 @@ func _puff(pos: Vector3, vel: Vector3, size: float, life: float, color: Color, g
 ## sized" and the K factors make them read on screen.
 func _pe(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0,
 		axis := Vector3.ZERO, floor_y := -INF, pre := 0.0) -> void:
-	puffs.emit(pos, vel, shape * PUFF_K, life, curve, _lifted(color), grav, drag, axis, floor_y, pre)
+	puffs.emit(pos, vel, shape * PUFF_K * _fleck_scale, life * _fleck_scale, curve, _lifted(color), grav, drag, axis, floor_y, pre)
 
 
 func _se(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0,
 		axis := Vector3.ZERO, floor_y := -INF) -> void:
-	strokes.emit(pos, vel, Vector3(shape.x * STROKE_K, shape.y * STROKE_K, shape.z * STROKE_LEN_K), life, curve, _lifted(color),
+	strokes.emit(pos, vel, Vector3(shape.x * STROKE_K, shape.y * STROKE_K, shape.z * STROKE_LEN_K) * _fleck_scale, life * _fleck_scale, curve, _lifted(color),
 		grav, drag, axis, floor_y)
 
 
 func _fe(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0) -> void:
-	flames.emit(pos, vel, shape * FLAME_K, life, curve, _lifted(color), grav, drag)
+	flames.emit(pos, vel, shape * FLAME_K * _fleck_scale, life * _fleck_scale, curve, _lifted(color), grav, drag)
 
 
 ## The colour with its layer in the alpha (shaders/vfx_solid.gdshader).

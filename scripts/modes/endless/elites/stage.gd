@@ -73,7 +73,7 @@ var _clock := 0.0
 func setup(host: Node) -> void:
 	crowd = host
 	_pools = crowd.volleys.archers.figures
-	Street.pools(_pools)
+	Street.pools(_pools, crowd.abbey != null)
 
 
 ## The iron comes off: five pieces, thrown where he is not looking, then litter.

@@ -8,7 +8,6 @@ id = "long_stride"
 title = "Long Stride"
 text = "Move 8% faster."
 archetype = "General"
-rare = false
 max_stacks = 3
 effects = {"stride": 0.08}
 prerequisite = ""

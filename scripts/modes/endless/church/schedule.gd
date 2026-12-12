@@ -31,6 +31,9 @@ const TITLES := ["The Reliquary", "The Inquisitor", "The Bell of Saint Roch", "T
 ## Church hours in town-time (Vigilance * 60, or elapsed under --old-clocks):
 ## 7:30, 9:30, 11:30, 15:00 across the 15-minute Area.
 const HOURS := [450.0, 570.0, 690.0, 900.0]
+## The Abbey has no Exterminators between the Church's processions.
+## Space them over the whole Area and keep the last bell on the same clock.
+const ABBEY_HOURS := [180.0, 420.0, 660.0, 900.0]
 ## Legacy constants kept for static callers; the Archangel arrives on the clock at 15:00.
 const CALLED := 0.045
 const CALLED_MOST := 135.0
@@ -210,7 +213,7 @@ func town_seconds() -> float:
 
 ## Town-seconds from `began` when Church hour `index` is due.
 func due_seconds(index: int) -> float:
-	var due: float = HOURS[index]
+	var due: float = ABBEY_HOURS[index] if game != null and game.get("area_id") == "abbey" else HOURS[index]
 	if pilgrimages > 0:
 		due *= maxf(0.32, 0.7 - 0.08 * float(pilgrimages))
 	return due
@@ -445,6 +448,8 @@ func spawn(kind: String) -> void:
 	actor.setup(self, at)
 	var hunt := maxi(1, game.hunts + maxi(0, index) + 1)
 	actor.raid.setup(game, actor, kind, actor.raid_meter(), hunt)
+	if game.crowd.abbey != null and kind in ["reliquary", "inquisitor", "bell"]:
+		game.crowd.abbey.procession(index, at)
 	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else ("The Forsworn" if kind == "forsworn" else kind.capitalize())))))
 	var plate_kind := "reliquary" if kind == "reliquary_end" else ("bell" if kind == "bell_end" else ("inquisitor" if kind == "inquisitor_end" else ("cherub" if kind == "cherub_end" else kind)))
 	game.announce.arrive(kind, title, actor, page.arrival.bind(plate_kind, title))
@@ -488,6 +493,7 @@ func won(kind := "archangel") -> void:
 			run_name = "The Thousand Graves"
 		Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1
 		Run.mode_progress["last_won_run"] = run_name
+		Run.mode_progress["last_won_area"] = cur_area
 		Run.earn("crows")    # the Telling's crows
 		Run.save_run()
 		page.victory(run_name, false, true)
@@ -499,13 +505,7 @@ func won(kind := "archangel") -> void:
 	var page_title: String = Areas.name_of(cur_area)
 	if page_title == "":
 		page_title = boss_title
-	page.victory(page_title, next_area != "" or archangel_beyond(cur_area, kind), false)
-
-
-## The Archangel ends the road built so far: past the end boss of the last Area
-## built, until the Abbey is, Walk on brings it on that Area's own streets.
-static func archangel_beyond(area: String, beaten: String) -> bool:
-	return Areas.is_last(area) and Areas.end_boss_of(area) != "archangel" and beaten == Areas.end_boss_of(area)
+	page.victory(page_title, next_area != "", false)
 
 
 func _walk_on() -> void:
@@ -516,18 +516,6 @@ func _walk_on() -> void:
 	if next_area != "" and game != null and game.has_method("snapshot_run"):
 		var snap: Dictionary = game.call("snapshot_run") as Dictionary
 		Run.walk_on_to(next_area, snap)
-		return
-	if archangel_beyond(cur_area, end_boss_beaten):
-		# It is heralded at once, as at 15:00, and lands on a Square of these streets.
-		_archangel_at = game.director.elapsed + ARCHANGEL_WARN
-		next = 3
-		return
-	for actor: Node in active.values():
-		actor.queue_free()
-	active.clear()
-	began = town_seconds()
-	next = 0
-	pilgrimages += 1
 
 
 func _end_here() -> void:

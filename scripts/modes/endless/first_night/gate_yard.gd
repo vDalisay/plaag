@@ -99,6 +99,14 @@ func fight_rect() -> Rect2:
 	return Rect2(Vector2(yard_x() + 2.0, wall_z() + 1.5), Vector2(gate_x() + 12.0 - yard_x() - 2.0, 30.0))
 
 
+## Where he follows the Lead Rat: the yard, and the road back west of it to the
+## night's start, so a Lead Rat that runs out of the yard does not leave him held at
+## its edge with the Colony on him (the user's call of 2026-12-11).
+func chase_rect() -> Rect2:
+	var r := fight_rect()
+	return Rect2(Vector2(0.0, r.position.y), Vector2(r.end.x, r.size.y))
+
+
 func rain(on: bool) -> void:
 	raining = on
 

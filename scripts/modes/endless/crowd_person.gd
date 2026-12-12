@@ -4,7 +4,7 @@ extends StreetWalker
 
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
 ## Villager roles whose hands are full: they never fight and flee sooner, farther and faster.
-const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller"]
+const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "abbey_nun"]
 ## Band kinds that keep their own fight/march behaviour even when wearing stand-in villager roles.
 const NON_FLEEING_KINDS := ["elite", "keepers", "peasants", "pitchfork_levy", "flail_men", "shire_muster", "shepherds"]
 ## The fields of every tick are native (native/src/street_walk.h): velocity, order,

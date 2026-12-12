@@ -14,13 +14,18 @@ const GAPE := [52.0, 40.0, 27.0]
 
 var _worn := {}
 var _had := -1
+# A bead clings to the growing tooth. The next bite can knock it off early.
+const HANG := [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]
+var _bead := -1
+var _tip := Vector2.ZERO
+var _drop_size := 1.0
 
 
 func _init() -> void:
 	super()
 	cut = Parts.JAW
 	grow = 1.15
-	size_of = 0.70
+	size_of = 0.60
 	box = Vector2(246, 214)
 	origin = Vector2(-16, -18)
 	middle = Vector2(112, 98)
@@ -64,6 +69,26 @@ func _gape() -> float:
 	return GAPE[0 if share() > 0.66 else (1 if share() > 0.34 else 2)]
 
 
+func _process(delta: float) -> void:
+	var previous := _frame
+	super(delta)
+	if previous == _frame:
+		return
+	if calm() or Settings.effects_level < 1 or int(_worn.get("un", 0)) > 1:
+		_bead = -1
+		return
+	var gather := _frame % 53
+	var closes := _snap < 3.0 / FPS or _beat() < 3
+	if _bead >= 0 and (gather >= HANG.size() or closes):
+		# Emit from the last drawn tip once, even if the canvas redraws twice.
+		if _bead > 0 and _pieces.size() < 12:
+			_pieces.append({"what": "drop", "at": _tip, "born": _t, "size": _drop_size,
+					"turn": 0.0, "spin": 0.0, "vel": Vector2(26.0 if closes else 3.0, 20.0)})
+		_bead = -1
+	elif not closes and gather < HANG.size() and (gather <= 1 or _bead >= 0):
+		_bead = HANG[gather]
+
+
 func _pose() -> void:
 	var last := low()
 	var mood := 0 if share() > 0.66 else (1 if share() > 0.34 else 2)
@@ -73,7 +98,6 @@ func _pose() -> void:
 	var ear := "ear_low" if last or mood == 2 else "ear"
 	var whisk := "whisk0"
 	var nod := 0.0
-	var drip := ""
 	if not calm():
 		var beat := _beat()
 		var bite := floori(_snap * FPS)
@@ -113,14 +137,6 @@ func _pose() -> void:
 					eye = "eye_look"
 			if last and _frame % 14 > 6:
 				tongue = "tongue_loll1"
-		# A drop gathers on the great tooth and falls.
-		var gather := _frame % 53
-		if gather <= 11:
-			drip = "drip0" if gather < 4 else ("drip1" if gather < 8 else "drip2")
-		elif gather == 12 and int(_worn.get("un", 0)) < 2:
-			_pieces.append({"what": "drop", "at": Vector2(187, 168), "born": _t, "size": 0.6, "turn": 0.0, "spin": 0.0, "vel": Vector2.ZERO})
-		if int(_worn.get("un", 0)) > 1 or open < 20.0:
-			drip = ""
 	var skull := hinge(Vector2(60, 110), Vector2.ZERO, nod)
 	var fang: float = FANG[tier()]
 	# At the last it hangs out of its joint.
@@ -144,8 +160,12 @@ func _pose() -> void:
 	_on("gum_low", jaw)
 	put("cheek", HINGE, Vector2.ZERO, half, wide, skull)
 	_on("low", jaw)
-	if drip != "":
-		_on(drip, skull)
+	if _bead >= 0 and not calm() and open >= 20.0:
+		# Use the same hinge and growth as the upper incisor, including its nod.
+		var tooth := skull * hinge(ROOTS.un, Vector2.ZERO, 0.0, Vector2.ONE * fang)
+		_on("drip%d" % _bead, tooth)
+		_tip = tooth * Vector2(188, [155.0, 159.0, 166.0][_bead])
+		_drop_size = fang * (0.44 if _bead == 1 else 0.61)
 	_on("head", skull)
 	_on(ear, skull)
 	_on(eye, skull)

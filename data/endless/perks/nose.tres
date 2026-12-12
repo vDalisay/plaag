@@ -8,7 +8,6 @@ id = "nose"
 title = "Keen Nose"
 text = "Scraps drift from 1 m farther away."
 archetype = "General"
-rare = false
 max_stacks = 0
 effects = {"scrap_radius": 1}
 prerequisite = ""

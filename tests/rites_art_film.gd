@@ -119,9 +119,7 @@ func place(kind: String, family: String) -> void:
 	rites.set_physics_process(false)
 	for view in views:
 		look(view)
-		for state in ["untouched", "quest", "late", "failed", "pays", "reward", "gone", "ruin"]:
-			if state == "pays" and kind != "altar":
-				continue
+		for state in ["untouched", "quest", "late", "failed", "reward", "gone", "ruin"]:
 			await stage(s, state, view)
 	look(34.0)
 	rites._remove(s)
@@ -152,11 +150,6 @@ func stage(s: RefCounted, state: String, view: float) -> void:
 			s.sent = false
 			s.failure = "Left"
 			s.landed = 5
-		"pays":
-			s.state = "pays"
-			s.price = 12
-			s.progress = 0.5
-			offer(s)
 		"reward":
 			s.state = "reward"
 			s.progress = 1.0
@@ -177,9 +170,6 @@ func stage(s: RefCounted, state: String, view: float) -> void:
 		rites.sites.erase(s)
 		s.sign_.hide()
 	for k in 3:
-		if state == "pays":
-			rites._given.clear()
-			offer(s)
 		await draws(1)
 	var wide := 30.0 if view > 50.0 else 24.0
 	await shot("%s_%d_%s" % [name, int(view), state], s.at, wide, wide * 0.72)
@@ -190,18 +180,6 @@ func stage(s: RefCounted, state: String, view: float) -> void:
 		await shot("%s_page" % name, s.at, 0.0, 0.0)
 	if state == "ruin":
 		rites.sites.append(s)
-	rites._given.clear()
-
-func offer(s: RefCounted) -> void:
-	rites._given.clear()
-	var ids: Array = Array(game._colony.sim.rat_ids())
-	for k in mini(12, ids.size()):
-		var side := 1.0 if k % 2 else -1.0
-		var lip: Vector3 = s.at + Vector3(side * (3.4 + 0.18 * (k % 3)), 0, 0.65)
-		var from := lip + Vector3(side * 6.0, 0, 2.0)
-		var t := 0.75 - 0.28 * (k / 2) + 0.3
-		rites._given.append({"id": ids[k], "lip": lip, "from": from, "walk": 1.0, "time": maxf(0.02, t + 0.45) if k > 1 else 1.0 + 0.33})
-		game._colony.sim.set_rat_position(ids[k], from.lerp(lip, clampf(rites._given[-1].time, 0.0, 1.0)))
 
 func run_of_street(far: float) -> Array:
 	var dice := RandomNumberGenerator.new()

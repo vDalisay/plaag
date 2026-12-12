@@ -8,7 +8,6 @@ id = "choice"
 title = "Fourth Choice"
 text = "Blight offers one extra card."
 archetype = "General"
-rare = false
 max_stacks = 1
 effects = {"choice": 1}
 prerequisite = ""

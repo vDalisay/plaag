@@ -1029,7 +1029,7 @@ func film_key() -> Array:
 	return ["idle", 1.0]
 
 
-# ------------------------------------------------------------------ drawn (existing art stand-ins)
+# ------------------------------------------------------------------ drawn
 func _draw_ring_kit() -> void:
 	if ring_kit.is_empty():
 		return
@@ -1099,7 +1099,7 @@ func _draw_boss() -> void:
 	if (over or state == DIE) and not _split:
 		shown = sin(at12 * 30.0) * 0.6
 	if not _split:
-		var bell_pose := "bell_split" if cracked else "bell"
+		var bell_pose := "bell_split" if cracked else "bell_spent" if state == WARD1_EXHAUSTED else "bell"
 		cast.place(bell_pose, frame_xf * Transform3D(Basis(Vector3.RIGHT, shown), Works.BELL_AT), state == WARD1_EXHAUSTED and hit_flash)
 	else:
 		_draw_fallen()

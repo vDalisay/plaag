@@ -16,6 +16,7 @@ const LADDER_PATH := "res://data/endless/pressure_ladder.tres"
 const HARBOUR_LADDER_PATH := "res://data/endless/harbour_pressure_ladder.tres"
 const PITS_LADDER_PATH := "res://data/endless/pits_pressure_ladder.tres"
 const COUNTRYSIDE_LADDER_PATH := "res://data/endless/countryside_pressure_ladder.tres"
+const ABBEY_LADDER_PATH := "res://data/endless/abbey_pressure_ladder.tres"
 const CORDON_LOCK_RADIUS := 14.0
 const CORDON_MIN_RADIUS := 3.2
 const CORDON_BASE_CLOSE := 1.55
@@ -60,6 +61,14 @@ var _forced_cordon: Array[float] = []
 var _dice := RandomNumberGenerator.new()
 
 
+func _exit_tree() -> void:
+	# Walk on can end an Area before its last Cordon breaks. Its Band
+	# otherwise keeps the Cordon and all the formation slots alive.
+	if active_cordon:
+		active_cordon.band = null
+		active_cordon = null
+
+
 func setup(owner_crowd: Node) -> void:
 	crowd = owner_crowd
 	scene = crowd.scene
@@ -72,6 +81,8 @@ func setup(owner_crowd: Node) -> void:
 		ladder_path = PITS_LADDER_PATH
 	elif crowd.is_countryside():
 		ladder_path = COUNTRYSIDE_LADDER_PATH
+	elif crowd.abbey != null:
+		ladder_path = ABBEY_LADDER_PATH
 	ladder = load(ladder_path) as PressureLadder
 	if ladder == null:
 		ladder = PressureLadder.new()
@@ -128,10 +139,14 @@ func step(delta: float) -> void:
 			_forced_hue.pop_front()
 			_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5 / p_mult)
 	if not _forced_cordon.is_empty() and now >= _forced_cordon[0] and not cordon_active():
-		var forced_cordon_kind: String = _pick_cordon_kind(town_min) if (crowd.is_harbour() or crowd.is_pits() or crowd.is_countryside()) else ("guards" if town_min >= 4.0 else "mob")
+		var forced_cordon_kind: String = _pick_cordon_kind(town_min) if crowd.folk_set != "town" else ("guards" if town_min >= 4.0 else "mob")
 		if trigger_cordon(forced_cordon_kind, true):
 			_forced_cordon.pop_front()
 			_next_cordon = maxf(_next_cordon, now + ladder.cordon_interval(town_min) * 0.5 / p_mult)
+	# No Guard wave over a procession, its first warning, or a call already
+	# answered in a side chapel. Explicit film triggers can still ask for both.
+	if crowd.abbey != null and (not crowd.abbey.guard_may_come() or cordon_active()):
+		return
 	# New hostile ladder rungs arrive announced by a Hue and Cry of them.
 	for rung: Dictionary in ladder.rungs:
 		var id := str(rung.get("id", ""))
@@ -147,7 +162,8 @@ func step(delta: float) -> void:
 			else:
 				_retry_announce = 0.5
 	# Timed Hue and Cry: about every 90 s, scaled by Vigilance and Area pressure.
-	if now >= _next_hue and _pending_rungs.is_empty() and not get_tree().has_group("archangel"):
+	var cordon_due := crowd.abbey != null and now >= _next_cordon and cordon_allowed()
+	if not cordon_due and now >= _next_hue and _pending_rungs.is_empty() and not get_tree().has_group("archangel"):
 		var hue_kind := _pick_hue_kind()
 		if hue_kind != "" and trigger_hue_and_cry(hue_kind, false, false):
 			_next_hue = now + ladder.hue_interval(town_min) * _dice.randf_range(0.92, 1.08) / p_mult
@@ -219,6 +235,8 @@ func pick_hostile_kind(rng: RandomNumberGenerator) -> String:
 
 # ------------------------------------------------------------------ Hue and Cry
 func _pick_hue_kind() -> String:
+	if crowd.abbey != null:
+		return "abbey_guard"
 	var active := chosen_hostiles()
 	if active.is_empty():
 		return ""
@@ -294,6 +312,8 @@ func trigger_hue_and_cry(kind: String, forced := false, is_announcement := false
 	crowd.arrivals += 1
 	crowd.heads += size
 	hue_and_cries += 1
+	if crowd.abbey != null:
+		crowd.abbey.guard_answered()
 	var first_time: bool = is_announcement or not crowd.seen.has(kind)
 	announced[kind] = true
 	if first_time:
@@ -363,6 +383,8 @@ func cordon_allowed() -> bool:
 
 
 func _pick_cordon_kind(town_min: float) -> String:
+	if crowd.abbey != null:
+		return "abbey_guard"
 	if crowd.is_harbour():
 		for watch_kind: String in ["harbour_wardens", "harbour_pikemen", "harbour_watch"]:
 			if announced.has(watch_kind) and crowd.KINDS.has(watch_kind):
@@ -391,7 +413,7 @@ func trigger_cordon(kind := "", forced := false) -> bool:
 		return false
 	if not forced and not cordon_allowed():
 		return false
-	if crowd.is_harbour() or crowd.is_pits() or crowd.is_countryside():
+	if crowd.folk_set != "town":
 		if kind == "" or not crowd.KINDS.has(kind):
 			kind = _pick_cordon_kind(scene.director.town_minutes())
 	else:
@@ -470,6 +492,9 @@ func trigger_cordon(kind := "", forced := false) -> bool:
 		return false
 	active_cordon = cordon
 	cordons += 1
+	if crowd.abbey != null:
+		crowd.abbey.guard_answered()
+		_next_hue = maxf(_next_hue, scene.director.area_elapsed() + ladder.hue_interval(scene.director.town_minutes()) / _pressure_mult())
 	crowd.arrivals += 1
 	crowd.heads += cordon.spawned
 	if crowd.pits != null:
@@ -628,7 +653,7 @@ func _release_cordon(cordon: CordonState, broken: bool) -> void:
 func _return_to_crowd(p: Person) -> void:
 	if p.band == null:
 		return
-	if p.band.kind == "guards" or HarbourFolk.is_watch(p) or PitsFolk.is_watch(p) or FieldFolk.is_levy(p):
+	if p.band.kind in ["guards", "abbey_guard"] or HarbourFolk.is_watch(p) or PitsFolk.is_watch(p) or FieldFolk.is_levy(p):
 		var k := int(p.slot.x)
 		p.task = Person.LEAD if k % 9 == 3 else Person.FLANK if k % 5 == 0 else Person.LINE
 	else:

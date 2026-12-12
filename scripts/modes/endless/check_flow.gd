@@ -4328,8 +4328,18 @@ func exercise() -> void:
 		"Walk into the worn Trophy for its Perk and drop card")
 	scene.current_offer = "Landmark"
 	scene._offer()
-	check(picker.visible and picker.offers.all(func(p): return p.rare), "Landmark rare pool")
+	var free: Array = picker.offers.filter(func(p): return not scene.rites.prizes._prices.has(p.id))
+	check(picker.visible and not free.is_empty() and free.all(func(p): return p.rare), "Landmark free rare pool")
 	await capture_frame("picker_rare")
+	var gift: PerkDef = free.filter(func(p): return not p.cursed)[0]
+	var owned := int(scene.stacks.get(gift.id, 0))
+	picker.select(gift.id)
+	await wait_seconds(0.6)
+	check(int(scene.stacks.get(gift.id, 0)) == owned + 1 and not scene.rites.prizes.active(), "Take the free Landmark reward")
+	# Skip still belongs to ordinary hands. A Landmark is a single choice.
+	scene.current_offer = "Blight 3"
+	scene._offer()
+	await wait_seconds(0.35)
 	var bones := d.bones
 	# Read as the Skip lands: the street goes on and pays Bones of its own.
 	var paid := [-1]

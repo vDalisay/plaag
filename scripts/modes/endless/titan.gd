@@ -144,29 +144,7 @@ func _rat_wheel(delta: float, strike: bool) -> void:
 
 ## A wheel of rats, rolling along `dir`, leaned back so its face shows.
 func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
-	var north := Vector3.FORWARD - dir * Vector3.FORWARD.dot(dir)
-	if north.length_squared() < 0.2:
-		north = Vector3(-dir.z, 0, dir.x)
-	var up := (Vector3.UP * 0.8 + north.normalized() * 0.6).normalized()
-	var hub := at + up * size
-	var step := floorf(turned * 4.0) / 4.0
-	var rat := 1.35 + size * 0.26
-	# Each one's head over the rump of the next, like shingles.
-	var rim := clampi(roundi(TAU * size / (rat * 0.98)), 6, 16)
-	for k in rim:
-		var t := TAU * k / rim + step
-		var out := dir * cos(t) + up * sin(t)
-		var along := dir * sin(t) - up * cos(t)
-		arms.figures.place("rat", Transform3D((Basis(out.cross(along).normalized(), out, along) * Basis(Vector3.RIGHT, 0.42)).scaled(Vector3.ONE * rat), hub + out * size))
-	# Bone shows through the rats: the felloe and eight spokes.
-	for k in 4:
-		var t := step * 0.5 + PI * k / 4
-		var out := dir * cos(t) + up * sin(t)
-		arms.figures.draw_bar("bone_bar", hub - out * size * 0.8, hub + out * size * 0.8, 0.9 + size * 0.32)
-	for k in 14:
-		var t := step * 0.5 + TAU * k / 14
-		var u := t + TAU / 14
-		arms.figures.draw_bar("bone_bar", hub + (dir * cos(t) + up * sin(t)) * size * 0.8, hub + (dir * cos(u) + up * sin(u)) * size * 0.8, 0.8 + size * 0.3)
+	arms.figures.draw_wheel(at, dir, size, turned)
 
 
 # ------------------------------------------------------------------ The Black Mother

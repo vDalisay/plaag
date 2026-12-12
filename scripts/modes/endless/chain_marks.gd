@@ -22,8 +22,10 @@ const CROWN_GEMS := "M13 21 L15 19.6 17 21 15 22.6Z"
 const YELLOW := "#e0a92c"
 ## Wide as the head it sits on, never smaller than this on the page.
 const CROWN_LEAST := 21.0       # px of 720
-## The Colony's count over the crown: small woodcut figures, bone with an ink edge.
-const COUNT_SIZE := 0.44
+## The Colony's count over the crown: small woodcut figures, bone in a thick rim of
+## our red (the user's ask of 2026-12-11: it is to be seen over the street).
+const COUNT_SIZE := 0.5
+const COUNT_RIM := 5.5
 const COUNT_GAP := 4.0
 
 ## Every print this ever needs, cut once at load: key -> [texture, box].
@@ -182,13 +184,13 @@ func _draw_lead_count(crown_at: Vector2, crown_s: float, count: int) -> void:
 	var top := crown_at.y - 25.0 * crown_s - COUNT_GAP - 30.0 * COUNT_SIZE
 	var x := crown_at.x - total_w * 0.5
 	var baseline := top + 29.0 * COUNT_SIZE
-	var ink_col := Color(Woodcut.INK)
+	var rim_col := Color(Woodcut.RED)
 	var bone_col := Color(Woodcut.BONE)
 	for ch in text:
 		if Woodcut.GLYPHS.has(ch):
-			Woodcut.number(self, ch, Vector2(x, top), COUNT_SIZE, Color.WHITE, Woodcut.BONE, Woodcut.INK)
+			Woodcut.number(self, ch, Vector2(x, top), COUNT_SIZE, Color.WHITE, Woodcut.BONE, Woodcut.RED, COUNT_RIM)
 		else:
-			draw_string_outline(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, 4, ink_col)
+			draw_string_outline(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, 6, rim_col)
 			draw_string(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, bone_col)
 		x += _count_advance(ch, COUNT_SIZE, font, font_px) + track
 

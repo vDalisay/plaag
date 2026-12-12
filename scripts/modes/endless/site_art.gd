@@ -12,7 +12,7 @@ const FAMILIES := ["Brood", "Carrion", "Contagion", "Frenzy", "Glutton"]
 const STYLE := {"landmark": 0, "altar": 1, "bonfire": 2, "gallows": 3}
 const CANDLES := [Vector3(-1.55, 4.1, -0.7), Vector3(-0.95, 4.55, -0.45), Vector3(-0.3, 4.7, -0.1), Vector3(0.45, 4.2, 0.4)]
 ## Where a rope leaves a beam: the first hangs there from the start.
-const ROPES := [Vector3(-1.45, 4.5, 1.18), Vector3(-0.25, 4.45, 1.12), Vector3(1.78, 4.5, 1.02)]
+const ROPES := [Vector3(-1.45, 4.5, 1.18), Vector3(-0.25, 4.45, 1.12), Vector3(1.78, 4.5, 1.02), Vector3(0.78, 4.48, 1.06)]
 const PERCHES := [Vector3(-0.2, 4.85, 0.7), Vector3(1.75, 5.1, -0.2), Vector3(-1.75, 5.1, 0.1)]
 ## How high each stands, for its board.
 const TALL := {"landmark": 4.3, "altar": 4.2, "bonfire": 4.0, "gallows": 4.6}
@@ -62,6 +62,8 @@ func board(s: RefCounted) -> void:
 
 
 func site(s: RefCounted, beat: int, calm: bool) -> float:
+	if s.state in ["stands", "failed"]:
+		_put("foot/" + rites.scene.area_id, s.at)
 	match s.kind:
 		"landmark": _landmark(s, beat, calm)
 		"altar": _altar(s, beat, calm)
@@ -120,11 +122,8 @@ func _rock(beat: int, far: float) -> Basis:
 func _altar(s: RefCounted, beat: int, calm: bool) -> void:
 	if s.state == "gone":
 		return
-	if s.state == "pays":
-		rites._draw_offerings(s, calm)
-	# The Adults land on the slab as drawn, so this one never grows.
 	_put("altar", s.at, Vector3.ZERO, Basis.IDENTITY, 1.0)
-	var lit := 4 if s.state in ["pays", "reward", "takes"] else floori(s.progress * 4.99)
+	var lit := 4 if s.state in ["reward", "takes"] else floori(s.progress * 4.99)
 	for k in 4:
 		var key := "candle_out"
 		if s.state != "failed":
@@ -184,7 +183,7 @@ func _gallows(s: RefCounted, beat: int, calm: bool) -> void:
 	_put("gallows_cut" if won else "gallows", s.at)
 	var hung := 1
 	if s.sent or won:
-		hung += int(s.shown >= rites.RARE_COUNT) + int(s.shown >= rites.CURSED_COUNT)
+		hung += int(s.shown >= rites.UNCOMMON_COUNT) + int(s.shown >= rites.RARE_COUNT) + int(s.shown >= rites.LEGENDARY_COUNT)
 	for k in hung:
 		if won:
 			var lie := Basis(Vector3.UP, 0.9 + 2.1 * k) * Basis(Vector3.RIGHT, -1.42)

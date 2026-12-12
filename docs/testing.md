@@ -19,6 +19,10 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 240 -Arguments @('--endless-check', '--first-night=0', '--first-night-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -Rendered -TimeoutSeconds 400 -Arguments @('--endless-check', '--first-night=7', '--first-night-check', '--first-night-film', '--seed=43')
 ./tests/run_tests.ps1 -Check shire -Rendered -Resolution 3440x1440 -Arguments @('--shire-film=start,land,plate,bite', '--shire-reached=pits')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 200 -Arguments @('--endless-check', '--rites-check', '--quest-tour', '--seed=43')
+./tests/run_tests.ps1 -Check endless -Rendered -Resolution 1280x720 -TimeoutSeconds 180 -Arguments @('--endless-check', '--rites-check', '--trade-check', '--film-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -Rendered -FixedFps -TimeoutSeconds 240 -Arguments @('--endless-check', '--rites-check', '--discovery-tour', '--area=abbey', '--film-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 240 -Arguments @('--endless-check', '--areas-check', '--area=countryside', '--seed=43')
 ./tests/run_tests.ps1 -List
 ```
 
@@ -32,6 +36,8 @@ The opt-in `shire` route opens the Shire (scenes/modes/endless/shire.tscn) and n
 
 `--surge-check` holds Surge with the pointer away from the Lead Rat in a real Town Round: the Adults go to the pointer and Bite on the way, the Lead Rat walks on, and letting go brings them back (`SURGE_POINT checks=`).
 
+With `--rites-check`, choose one route. `--quest-tour` plays through the recurring sites and the Altar trade. `--trade-check` spends a Colony of Bloaters and tries a blind Chest redraw and a paid recipe. `--discovery-tour` visits a guardian and a signature quest in the chosen Area. Use seed 43 and one of `town`, `harbour`, `pits`, `countryside` or `abbey`. These routes shorten downtime and supply a Colony. Add `--film-check` to a rendered run for local stills. To check progression, `--areas-check` from the Countryside takes Walk on into the Abbey. Starting it in the Abbey checks the final Area and the end of the road.
+
 `--first-night=<lesson>` starts the First Night (docs/adr/0013) at that lesson, 0 the hen to 7 the gate, with what a player would have had there. With `--first-night-check` the real night plays from that lesson to its end: each lesson's goal is met by moving the Lead Rat and Surging at the pointer, each hand is taken from the fixed cards, the Gatewarden is fought until the gate opens, and the night pays its Bones once (scripts/modes/endless/first_night/check_night.gd; `FIRST_NIGHT_CHECK checks=`). `--first-night-check=death` kills the Lead Rat in that lesson instead, sees the Nest teach on its first visit and comes back to the same lesson. `--first-night-film`, rendered only, saves stills of the Mauled (`mauled`), the road's dead (`road_<x>`), the gate's yard, the fight's moves (the Watch and the drop among them) and the Nest's lesson in the run's `first_night/` folder. The gate's check also takes the Mauled's page and its Perk, and sees the Gatewarden go over the wall, call the Watch and come down on the Lead Rat. The Shire's check also bites the First Night's tree, skips the night from it and comes back to the tree.
 
 The opt-in `endless` route runs the actual Endless Round. Its headless probes use fixed 30 FPS and take both runner slots. `-FixedFps` gives a rendered `endless` run the same fixed 30 FPS, so the probe's `--frames=<n>` recorder (`scripts/modes/endless/frame_film.gd`, any probe mode, the raid driver too) saves every drawn frame however slowly it renders and quits after n. `--frames-zoom=<start>[:<end>]` draws the picture closer (a push-in) without the Round seeing the closer view, and `--frames-slow=<from>:<to>:<scale>` slows the Round's clock between those Round seconds. `tools/steam/trailer.ps1` films the Steam trailer that way. (Godot's Movie Maker is no use here: it fixes its size when the engine starts, and on the hidden desktop the window starts at 1280x720 until the probe resizes it.)
@@ -40,7 +46,24 @@ The opt-in `endless` route runs the actual Endless Round. Its headless probes us
 
 Each invocation writes logs and private user data beneath a unique `builds/test-runs/` directory (`-OutputRoot` changes it). The runner keeps a `.gdignore` in `builds/` and the output root so the editor never imports run output. It sets `APPDATA`, `LOCALAPPDATA` and the XDG folders before Godot starts, so a check cannot overwrite the player's settings or saves, and passes `--audio-driver Dummy` unless `-Audible` is given.
 
-At most two headless engine processes run concurrently through the runner; rendered runs are exclusive. The runner bounds lock waits and execution, returns nonzero on failure, and kills its child engines on timeout or exit. A script printing PASS before crashing is still a failed run: the runner scans the engine log and both output streams, and any `ERROR:`, `SCRIPT ERROR:` or parse error fails the check. Warnings are counted and shown.
+At most two headless engine processes run concurrently through the runner; rendered runs are exclusive. The runner bounds lock waits and execution, returns nonzero on failure, and kills its child engines on timeout or exit. A script printing PASS before crashing is still a failed run: the runner scans the engine log and both output streams, and any `ERROR:`, `SCRIPT ERROR:` or parse error fails the check. Warnings are counted and shown. Add `-Verbose` to include the engine’s shutdown diagnostics in `stdout.log`.
+
+## Measuring a crowded Round on Windows
+
+Install the Godot 4.6.3 Windows release templates and build both native targets. Use the same DLL and pack throughout a comparison. The runner exports the current checkout into a private directory and stages its template and native library there. Only that directory has the Round override. Choose the run directory printed by the pack step. The example uses its name in place of `<run>`.
+
+```powershell
+./native/build.ps1 -Target both
+./tests/run_tests.ps1 -Check release_pack -TimeoutSeconds 160
+$exe = (Resolve-Path 'builds/test-runs/<run>/release_pack/Plaag.exe').Path
+$lap = @('--endless-check','--rites-check','--street-laps','--late-build','--seed=43')
+./tests/run_tests.ps1 -Check endless -PackedEndless -Godot $exe -Rendered -Resolution 1920x1080 -TimeoutSeconds 160 -Arguments $lap
+./tests/run_tests.ps1 -Check endless -PackedEndless -Godot $exe -Rendered -Resolution 1920x1080 -TimeoutSeconds 160 -Arguments ($lap + '--live-stream')
+```
+
+The first route pins worker completion in the same way as other checks. The second uses the game's ordinary worker schedule during the laps. Removing `--late-build` gives the original populated street without the staged Rat Wheel kit. With the kit, the driver grants 20 Perks, seeds Bloaters and repeatedly aims and holds Surge. The camera, elapsed time, population replenishment and scripted movement make this a stress measurement. Each lap is ten wall-clock seconds. Never use `-FixedFps` to time it. Adding `--film-check` captures the action for visual inspection and invalidates timing comparisons.
+
+Read `RITES_STREET` for throughput and p95 frame time. In `LAP_COST` the first fraction is the share of frames slower than 8.33 ms. The times after p99 are median and p95 in milliseconds. Physics and idle classify complete frame intervals by whether any physics step occurred. The other columns sample subsystems and can overlap. A passing check establishes the setup and a clean run. It does not impose a speed threshold.
 
 ## Adding or changing a check
 

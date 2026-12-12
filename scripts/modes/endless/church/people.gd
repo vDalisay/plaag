@@ -278,7 +278,13 @@ static func _hook(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> voi
 	var nods: float = pose.get("droop", 1.0)
 	var path := [neck + Vector3(0, -0.10, 0.02), head + Vector3(0, -0.02, -0.01), head + Vector3(0, 0.26, -0.05), head + Vector3(0.0, 0.56, -0.10) + bend * 0.3, head + Vector3(0.05, 0.86, -0.14) + bend * 0.6,
 		head + Vector3(0.22, 1.05, -0.15) + bend * 0.8, head + Vector3(0.46, 1.02 - 0.10 * nods, -0.13) + bend * 0.95, head + Vector3(0.64, 0.88 - 0.26 * nods, -0.08) + bend, head + Vector3(0.68, 0.72 - 0.34 * nods, -0.04) + bend]
-	var widths := [0.40, 0.34, 0.30, 0.25, 0.21, 0.17, 0.12, 0.07, 0.015]
+	# When the cross comes up the crook pulls clear of it. When he
+	# crumples the tip falls across the shoulder and loses its colour.
+	var fallen := nods >= 1.4
+	for i in range(4, path.size()):
+		var along := (i - 3) / 5.0
+		path[i] += Vector3(0.35 if fallen else 0.22, -0.34 if fallen else 0.16, 0.18 if fallen else -0.03) * along
+	var widths := [0.40, 0.34, 0.30, 0.27, 0.23, 0.19, 0.13, 0.082, 0.015]
 	s.dark.tube(path, widths, INK, 12)
 	# The cut runs up its side and over the crook.
 	var ridge := []
@@ -294,7 +300,7 @@ static func _hook(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> voi
 	var brim := []
 	for i in ridge.size():
 		brim.append(ridge[i] + Vector3(-0.02, 0, 0.0))
-	Knife.sliver(s.trim, brim, outs, 0.36, FOE)
+	Knife.sliver(s.trim, brim, outs, 0.19 if fallen else 0.34, BONE if fallen else FOE)
 	Knife.nick(s.trim, head + Vector3(-0.24, 0.14, 0.14), head + Vector3(-0.17, 0.66, 0.06) + bend * 0.3, Vector3(-0.85, 0.1, 0.5).normalized(), 0.10, BONE)
 	Knife.nick(s.trim, head + Vector3(0.28, 0.10, 0.10), head + Vector3(0.23, 0.60, 0.04) + bend * 0.3, Vector3(0.9, 0.1, 0.4).normalized(), 0.07, BONE)
 	# Two slits, long and unequal.
@@ -419,8 +425,9 @@ static func _halberd(s: Set, grip: Vector3, up: Vector3) -> void:
 ## face that meets the light, the enemy's ink along the edge it strikes with.
 static func cross_staff(s: Set, low: Vector3, high: Vector3, size := 1.0) -> void:
 	var up := (high - low).normalized()
-	var side := Vector3.RIGHT
-	var turn := Basis(side, up, side.cross(up)).orthonormalized()
+	# Keep the cross perpendicular to the shaft when the pose dips it.
+	var side := up.cross(Vector3.BACK if absf(up.z) < 0.96 else Vector3.UP).normalized()
+	var turn := Basis(side, up, side.cross(up))
 	s.dark.tube([low, low.lerp(high, 0.5) + turn.x * 0.04, high - up * 0.7 * size], [0.075 * size, 0.07 * size, 0.085 * size], INK, 7)
 	Knife.nick(s.trim, low + up * 0.5 + turn.z * 0.07, low.lerp(high, 0.62) + turn.z * 0.08, turn.z, 0.06 * size, BONE)
 	var hub := high - up * 0.18 * size
@@ -509,7 +516,7 @@ static func _inquisitor(all: Dictionary) -> void:
 		all["inq_walk%d" % k] = _with(_with(HIM, WALK[k]), {"prop": "staff", "right": Vector3(-0.26, 0.04, 0.42), "aim": Vector3(-0.10, 1, 0.02 if k % 2 else 0.26), "left": Vector3(-0.10, -0.36, 0.34), "lean": 0.30 if k % 2 == 0 else 0.22, "bend": Vector3(0.0, 0.0, 0.10 if k % 2 == 0 else -0.04)})
 	all["inq_stand"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.30, 0.06, 0.40), "left": Vector3(0.10, -0.36, 0.28)})
 	all["inq_raise0"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.30, 0.46, 0.06), "aim": Vector3(-0.30, 1, -0.2), "left": Vector3(0.48, 0.18, 0.18), "lean": -0.14, "grip": 1.0, "bend": Vector3(0, 0, -0.2)})
-	all["inq_raise1"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.10, 0.72, -0.05), "aim": Vector3(-0.15, 1, -0.45), "left": Vector3(0.62, 0.46, 0.0), "lean": -0.36, "grip": 0.8, "bob": 0.10, "bend": Vector3(0, 0.05, -0.45), "droop": 0.3})
+	all["inq_raise1"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.29, 0.65, -0.03), "aim": Vector3(-0.36, 1, -0.21), "left": Vector3(0.62, 0.46, 0.0), "lean": -0.36, "grip": 0.8, "bob": 0.10, "bend": Vector3(0, 0.05, -0.45), "droop": 0.3})
 	all["inq_strike"] = _with(HIM, {"prop": "staff", "right": Vector3(0.05, -0.10, 0.60), "aim": Vector3(0.1, 0.55, 1.0), "left": Vector3(-0.28, 0.0, 0.56), "lean": 0.66, "step": 0.9, "grip": 0.9, "bend": Vector3(0, -0.12, 0.3)})
 	all["inq_cast0"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.42, -0.05, 0.1), "aim": Vector3(-0.45, 1, -0.2), "left": Vector3(0.40, 0.52, -0.45), "lean": -0.32, "side": 0.18, "step": -0.6, "bend": Vector3(0.1, 0, -0.3)})
 	all["inq_cast1"] = _with(HIM, {"prop": "staff", "right": Vector3(-0.46, -0.1, -0.16), "aim": Vector3(-0.5, 1, -0.5), "left": Vector3(-0.05, 0.16, 0.86), "lean": 0.58, "step": 0.9, "bend": Vector3(-0.1, -0.1, 0.25)})
@@ -524,4 +531,4 @@ static func _inquisitor(all: Dictionary) -> void:
 		# Warded: he has drawn himself up behind the planted cross, sleeves closed over it.
 		all["inq_ward%d" % k] = _with(HIM, {"prop": "staff", "right": Vector3(0.30, 0.16 + 0.06 * k, 0.46), "left": Vector3(-0.30, 0.02 + 0.06 * k, 0.50), "aim": Vector3(0.0, 1, 0.04), "grip": 1.45, "lean": 0.22 - 0.12 * k, "wide": 1.16, "bob": 0.05 * k, "bend": Vector3(0, 0.06 * k, -0.06 * k), "droop": 0.8})
 		# Spent: he hangs off it.
-		all["inq_exhausted%d" % k] = _with(HIM, {"prop": "staff", "right": Vector3(-0.22, 0.36, 0.34), "left": Vector3(0.10, -0.58, 0.40), "aim": Vector3(0.30, 1, -0.10), "grip": 1.02, "kneel": 0.9, "lean": 0.66 + 0.08 * k, "side": -0.20 - 0.05 * k, "bend": Vector3(-0.20, -0.34 - 0.04 * k, 0.10), "droop": 1.7})
+		all["inq_exhausted%d" % k] = _with(HIM, {"prop": "staff", "right": Vector3(-0.44, -0.09, 0.43), "left": Vector3(0.24, -0.58, 0.46), "aim": Vector3(-0.86, 0.16 + 0.06 * k, 0.54), "grip": 1.18, "kneel": 0.9, "lean": 0.66 + 0.08 * k, "side": -0.20 - 0.05 * k, "bend": Vector3(-0.20, -0.34 - 0.04 * k, 0.10), "droop": 1.7})

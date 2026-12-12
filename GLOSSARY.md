@@ -11,7 +11,7 @@ The single rat the player steers directly, the one that ate the **Starstone** an
 _Avoid_: Player rat, hero, avatar
 
 **Colony**:
-All of the player's rats, the Lead Rat included. Each **Run** it starts as a small pack and grows from kills.
+All of the player's rats, the **Lead Rat** included. The Lead Rat can start a **Run** alone and Feed to produce **Pups**.
 _Avoid_: Swarm, horde, pack
 
 **Adult**:
@@ -79,11 +79,11 @@ The one climbing measure of how hard the town fights during a **Run**, shown as 
 _Avoid_: Alarm, difficulty, threat
 
 **Year**:
-How far through history a **Run** has come, AD 476 at its start and later with each rise of **Vigilance**; the tenth toll reads 1347, the year of the Black Death. It shows beside the bell for a moment at each toll and is the only standing sign of Vigilance.
+How far through history the current **Area** has come. Each Area starts in AD 476. The bell shows a later Year with each rise of **Vigilance**. The tenth toll reads 1347, the year of the Black Death.
 _Avoid_: Era, age, level, date
 
 **Exterminator**:
-A boss who comes for the **Colony** during an **Area**, at a **Square**, and tries to wipe out the plague. Each Area has its own one or two. Its Infection must reach 100% to beat it.
+A boss who comes for the **Colony** during an **Area**, at a **Square**, and tries to wipe out the plague. Each Area has its own, except the Abbey, where only **The Church** hunts. Its Infection must reach 100% to beat it.
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
 
 **Journeyman**:
@@ -159,7 +159,7 @@ A place an **Endless** run passes through, with its own ground, buildings, towns
 _Avoid_: Level, map, biome, stage, District (retired)
 
 **End boss**:
-The last enemy of an **Area**: a foe of **The Church** who lands in a **Square**, seals it and fights in phases until it falls. The **Archangel** is the last of them. **Exterminators** come before it.
+The last enemy of an **Area**, a foe of **The Church** who lands in a **Square**, seals it and fights in phases until it falls. The **Archangel** is the last of them. In the Abbey the Reliquary, Inquisitor and Bell of Saint Roch come before it.
 _Avoid_: Final boss, area boss, stage boss, mid boss (for Exterminators)
 
 **Blight**:
@@ -167,8 +167,15 @@ The meter in **Endless** that fills from Blight the **Colony** picks up where pe
 _Avoid_: XP, experience, level bar
 
 **Perk**:
-A random upgrade chosen during an **Endless** run, usually one of three offered. Perks stack, and they last until the run ends.
+An upgrade to the **Lead Rat** or the **Colony** for the current **Run**, usually chosen from a hand. Repeated copies can stack, and a premium offer at a site may cost living **Adults**.
 _Avoid_: Mutation, power-up, card
+
+**Rarity**:
+The tier of a **Perk**, from Common through Uncommon and Rare to Legendary. A **Cursed Perk** can belong to any tier.
+
+**Chest**:
+An occasional discovery in an **Area**, guarded by a local foe. Defeating the guardian reveals a free prize, usually one **Perk**, sometimes a pair or a double stack. The player can spend **Adults** once to replace the prize at random.
+_Avoid_: Find, Trophy
 
 **Archetype**:
 A family of **Perks** in **Endless** that rewards a particular way of playing the **Colony**.
@@ -273,12 +280,15 @@ The **Giants** of an **Endless** run knotted together by their tails. It goes wh
 _Avoid_: Boss rat, final form
 
 **Cursed Perk**:
-An **Endless** **Perk** whose benefit comes with a lasting drawback during that run.
+A **Perk** of any **Rarity** whose benefit comes with a lasting drawback the player sees before choosing it.
 _Avoid_: Lunar item
 
 **Landmark**:
-A notable place in the **Endless** town that belongs to one **Archetype** and shows it from afar, such as a charnel pit or a pest house. Once the **Colony** has killed the people who keep it, the player chooses from rare and **Cursed Perks** that favour its Archetype and gets a reroll back, and the Landmark falls to the plague.
+A notable place in an **Area** that shows its **Archetype** from afar, such as a charnel pit or a pest house. Once the **Colony** defeats its keepers, the player can choose from a free hand or spend **Adults** on a stronger offer.
 _Avoid_: Checkpoint, shrine, waypoint
+
+**Signature quest**:
+An optional objective unique to one **Area**, such as freeing a trapped boat in the Harbour. Completing it earns a choice of **Perks**.
 
 **Death Toll**:
 Everyone killed since the start of an **Endless** run. It never falls.
@@ -293,7 +303,7 @@ What an **Endless** run secretly favours: two **Archetypes** come more often and
 _Avoid_: Seed, bias, strain
 
 **Rat Altar**:
-A place in an **Endless** street where the player gives up Adults and one held **Perk** for a Perk of the altar's **Archetype**.
+A place in an **Endless** street where the player can inspect a trade and give up **Adults** and one held **Perk** for a Perk of the altar's **Archetype**.
 _Avoid_: Trade shrine, printer, shop
 
 **Plague Bonfire**:
@@ -347,7 +357,7 @@ An angel of **The Church** with four faces on one neck (a man, a lion, an ox and
 _Avoid_: Cherubim (as the singular), putto, cupid
 
 **Archangel**:
-The last enemy of **The Church** and the goal of an **Endless** run: it ends the road, as the end boss of the Abbey, or after the last **Area** built so far. It is the bearer of the largest shard of the **Starstone**, and wears the **Hanged King**'s daughter's circlet. The player who beats it may end the run as won or walk on.
+The last enemy of **The Church** and the goal of an **Endless** run. It ends the road as the **End boss** of the Abbey. It bears the largest shard of the **Starstone** and wears the **Hanged King**'s daughter's circlet. Defeating it wins the run.
 _Avoid_: Final boss, angel
 
 **Starstone**:
@@ -438,7 +448,7 @@ The rats' warren under the city, where Bones buy lasting boosts to the **Lead Ra
 _Avoid_: Shop, meta menu, hub, unlocks
 
 **Shire**:
-The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Each **Area** a run has reached stands on it as a small black vignette with a door (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead), joined by roads, and the **First Night** stands as a small bare tree on the road outside the Town's gate; the land of an Area not yet reached lies under ink until a run reaches it, and an Area a run has walked on from (or the road's last, once a run has won there) lies ravaged: its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
+The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Roads join the doors of the **Areas** a run has reached, each a small black vignette (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead and the Abbey's three spires). The **First Night** stands as a small bare tree on the road outside the Town's gate. An Area lies under ink until a run reaches it. When a run walks on from an Area, or wins at the Abbey, that land lies ravaged, its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
 _Avoid_: Overworld, map, world map, level select, hub
 
 ## Retired

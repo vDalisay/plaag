@@ -8,7 +8,6 @@ id = "pup_table"
 title = "Milk Teeth"
 text = "Pups Feed on nearby Corpses to Mature sooner."
 archetype = "Brood"
-rare = false
 max_stacks = 1
 effects = {"pups_feed": 1}
 prerequisite = ""

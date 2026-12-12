@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = "heavy"
 title = "Cradle of Lead"
+tier = 2
 archetype = "Brood"
 text = "Birth 3 Pups every 2 s. The Lead Rat moves 1.2 m/s slower."
 effects = {"brood":3,"rat_speed":-1.2}
 max_stacks = 1
-rare = true
 cursed = true
 prerequisite = ""

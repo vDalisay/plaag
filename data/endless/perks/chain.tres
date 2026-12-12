@@ -8,7 +8,6 @@ id = "chain"
 title = "Forked Teeth"
 text = "Bites carry 35% of their Infection per stack to another person within 4 m."
 archetype = "Frenzy"
-rare = false
 max_stacks = 5
 effects = {"chain": 1}
 prerequisite = ""

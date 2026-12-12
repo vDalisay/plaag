@@ -8,7 +8,6 @@ id = "reach"
 title = "Surge Reach"
 text = "Surge finds prey 1.5 m farther away."
 archetype = "Frenzy"
-rare = false
 max_stacks = 5
 effects = {"surge_radius": 1.5}
 prerequisite = ""

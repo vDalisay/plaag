@@ -1,13 +1,14 @@
 extends Node
 ## Dev: --church-stage=<row>+<row>... prints the Church's drawings beside what the
-## user loves (the Reaper, a Hellmouth), in the street, at three heights of the
-## view. A row: people, escort, inq, reliquary, bell, angel, angel2, light, forsworn.
+## user loves (the Reaper, a Hellmouth), in the street, at four heights of the
+## view. A row: people, inq, reliquary, bell, angel, angel2, light, cherub, cherub2, forsworn.
 
 const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
 const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
+const Cherub := preload("res://scripts/modes/endless/bosses/cherub_meshes.gd")
 const Forsworn := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
 const INK := Color("191512")
 const BONE := Color("f4e6c3")
@@ -18,7 +19,9 @@ const ROWS := {
 	"inq": [["inq_walk0", -9.0, 1.0, 10, 2.35], ["inq_stand", -5.0, 1.0, -30, 2.35], ["inq_raise1", -0.6, 1.0, 0, 2.35], ["inq_strike", 4.0, 1.0, 30, 2.35], ["inq_cast1", 9.2, 1.0, 60, 2.35],
 		["inq_stagger1", -9.0, 7.2, 0, 2.35], ["inq_ward1", -5.0, 7.2, 0, 2.35], ["inq_exhausted0", -0.8, 7.2, 0, 2.35], ["inq_pray1", 3.4, 7.2, 150, 2.35], ["great", 6.6, 7.2, 0, 1.75], ["pike1", 8.4, 7.2, 0, 1.35], ["bear0", 10.0, 7.2, 0, 1.35]],
 	"reliquary": [["shrine0", -8.0, 2.0, 20, 1.72, 1.98], ["shrine2", -1.5, 2.0, -50, 1.72, 1.98], ["shrine_ward", 4.0, 2.0, 0, 1.72, 1.98], ["shrine_exhausted", 9.5, 2.0, 65, 1.72, 1.98], ["bear0", -9.5, 5.2, 20, 1.35], ["heave1", -6.4, 4.4, 20, 1.35], ["great", 0.6, 6.2, 0, 1.75], ["tired_bald", 9.0, 5.4, 0, 1.35]],
-	"bell": [["cart", -6.0, 3.0, 25, 1.0], ["cart", 4.5, 3.0, 100, 1.0], ["great", 10.5, 5.0, 0, 1.75], ["pull0", -3.4, 8.0, 25, 1.35], ["pull2", -5.4, 8.2, 25, 1.35]],
+	"bell": [["cart", -9.5, 4.0, 15, 1.48], ["cart", 0.0, 4.0, 25, 1.48], ["bell_split", 9.5, 4.0, -10, 1.48], ["great", 6.0, 9.0, 0, 1.75], ["pull0", -5.4, 9.0, 25, 1.35]],
+	"cherub": [["cherub_stand0", -6.0, 6.0, 8, 1.35], ["cherub_roar", 6.0, 6.0, -8, 1.35], ["great", -5.0, 11.0, 0, 1.75]],
+	"cherub2": [["cherub_bow", -6.0, 5.2, 15, 1.35], ["cherub_rise1", 6.0, 6.0, 30, 1.35], ["great", 0.5, 11.0, 0, 1.75]],
 	"angel": [["great", -9.0, 6.0, 0, 1.75]],
 	"angel2": [["great", -9.0, 6.0, 0, 1.75]],
 	"maw": [["maw", -6.0, 2.0, 0, 1.0], ["inq_stand", 0.0, 1.0, 0, 2.35], ["great", 4.0, 2.0, 0, 1.75], ["shrine0", 8.5, 2.0, 30, 1.72, 1.98]],
@@ -158,13 +161,38 @@ func _place(church: Node, cam: Camera3D) -> void:
 	for r: Array in ROWS.get(_row, []):
 		var at := _street + Vector3(r[1], r[5] if r.size() > 5 else 0.0, r[2])
 		var lean := 0.42
-		if r[0] == "cart":
-			var xf := Transform3D(Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, deg_to_rad(r[3])) * Basis.from_scale(Vector3.ONE * 1.15), at)
+		if r[0] == "cart" or r[0] == "bell_split":
+			var xf := Transform3D(Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, deg_to_rad(r[3])) * Basis.from_scale(Vector3.ONE * float(r[4])), at)
+			if r[0] == "bell_split":
+				# The split bell by itself, to see the fracture through the lip.
+				cast.place("bell_split", xf * Transform3D(Basis.IDENTITY, Works.BELL_AT))
+				continue
 			cast.place("cart", xf)
 			for k in 4:
 				cast.place("wheel", xf * Transform3D(Basis.IDENTITY, Works.WHEELS[k]))
-			cast.place("bell", xf * Transform3D(Basis(Vector3.RIGHT, 0.2 if r[1] < 0.0 else -0.5), Works.BELL_AT))
+			var pose := "bell" if r[1] < 0.0 else "bell_spent"
+			cast.place(pose, xf * Transform3D(Basis(Vector3.RIGHT, 0.2 if r[1] < 0.0 else 0.0), Works.BELL_AT))
 			cast.place("ring1", xf * Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(0, 1.3, -1.9)))
+			continue
+		if (r[0] as String).begins_with("cherub_"):
+			# As in cherub_sealed.gd the four faces are separate from the body.
+			var pose := (r[0] as String).trim_prefix("cherub_")
+			var body := Encounter.stand(at, deg_to_rad(r[3]), r[4], lean)
+			cast.place(r[0], body)
+			for kind: String in Cherub.FACES:
+				var front := "man" if pose == "stand0" else "eagle" if pose == "rise1" else "ox" if pose == "bow" else "lion"
+				var turn := float(Cherub.TURN[kind]) - float(Cherub.TURN[front])
+				var face := Cherub.face_at(body * Cherub.anchor(pose), turn, Cherub.TILT, 0.0)
+				var state := "up"
+				if pose == "bow":
+					face = Cherub.on_stones(kind, face, kind == front, Cherub.FACES.find(kind))
+					state = "low" if kind == front else "up"
+				elif pose == "roar" and kind == front:
+					state = "roar"
+				cast.place("cherub_%s_%s" % [kind, state], face)
+			var hand: Vector3 = Cherub.POSES[pose].get("right", Vector3(-1.3, 3.7, 1.0))
+			var held := Basis(Vector3.BACK, 0.65).scaled(Vector3.ONE * 0.82)
+			cast.place("cherub_sword%d" % (0 if pose == "stand0" else 1 if pose == "bow" else 2), body * Transform3D(held, hand))
 			continue
 		if (r[0] as String).begins_with("forsworn_"):
 			# As his fight draws him (forsworn_sealed.gd): the blade dragged out behind his
@@ -225,7 +253,7 @@ func _plates() -> void:
 	var sheet := Image.create_empty(1900, 420, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color("b9a98a"))
 	var x := 10
-	for key in ["reliquary", "inquisitor", "bell_roch", "archangel", "executioner", "forsworn", "hanged_tree", "signet"]:
+	for key in ["reliquary", "inquisitor", "bell_roch", "cherub", "archangel", "forsworn", "hanged_tree", "signet"]:
 		for px: float in [1.0, 4.5]:
 			var stamp: Image = Woodcut.raster(Woodcut.STAMPS[key][0], Woodcut.STAMPS[key][1], px).get_image()
 			stamp.convert(Image.FORMAT_RGBA8)
@@ -241,7 +269,9 @@ func _angel(church: Node, cam: Camera3D) -> void:
 	var plane: Node = church.seraph
 	var b := cam.global_basis
 	var size := clampf(cam.size / 56.0, 0.3, 1.5)
-	plane.global_transform = Transform3D(b.scaled_local(Vector3.ONE * size), _street + Vector3(0, 0, 4) + b.y * 2.0 + b.z * 0.6)
+	# Keep the mask clear of the hole the shader opens over the Lead Rat.
+	var lift := 2.0 if _view == 0 else 2.0 + cam.size * (0.25 if _row == "angel2" else 0.22)
+	plane.global_transform = Transform3D(b.scaled_local(Vector3.ONE * size), _street + Vector3(0, 0, 4) + b.y * lift + b.z * 0.6)
 	var long := cam.size / size * 0.40
 	var down := _row == "angel2"
 	var key := "kneel0" if down else "right"

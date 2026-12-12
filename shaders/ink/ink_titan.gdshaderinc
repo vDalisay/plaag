@@ -76,7 +76,13 @@ void fragment() {
 	float d = dot(v_local.xz, vec2(0.707)) + v_local.y * 0.62;
 	v_hatch = ink_lines(d, 0.16, length(vec2(dFdx(d), dFdy(d))) * VIEWPORT_SIZE.y / 1080.0);
 	vec3 eye = (VIEW_MATRIX * vec4(endless_lead_at, 1.0)).xyz;
-	if (VERTEX.z > eye.z + 0.35 && length(VERTEX.xy - eye.xy) < window_radius) {
+	float separation = length(VERTEX.xy - eye.xy);
+	if (VERTEX.z > eye.z + 0.35 && separation < window_radius) {
+		// The outer diagonal still identifies the passing wheel. The core
+		// leaves a continuous window over the Lead Rat's own cut.
+		if (separation < window_radius * 0.63) {
+			discard;
+		}
 		// The page's own diagonal, in whole pixels: a cut, not a fade.
 		if (mod(FRAGCOORD.x + FRAGCOORD.y, 9.0) > 1.6) {
 			discard;

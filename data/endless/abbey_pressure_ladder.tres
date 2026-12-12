@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/pressure_ladder.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hue_base_seconds = 245.0
+hue_min_seconds = 195.0
+cordon_base_seconds = 590.0
+cordon_min_seconds = 475.0
+cordon_from_seconds = 210.0
+rungs = [
+{"id": "monks", "arrive": 0.0, "weight": 1.0, "least": 4, "columns": 2, "speed": 2.6, "gain": 1.18, "roles": ["abbey_monk"], "style": "monks", "scale": 1.05, "toast": "The censers swing"},
+{"id": "lay_brothers", "arrive": 0.0, "weight": 0.7, "least": 3, "columns": 4, "speed": 2.9, "gain": 0.82, "roles": ["abbey_lay"], "style": "lay_brothers", "ranked": true, "scale": 1.1, "toast": "The lay brothers stand"},
+{"id": "abbey_guard", "arrive": 0.0, "weight": 0.4, "least": 6, "columns": 4, "speed": 3.55, "gain": 0.85, "roles": ["abbey_guard"], "style": "abbey_guard", "ranked": true, "plated": true, "scale": 1.11, "toast": "The Abbey Guard", "hue_min": 6, "hue_max": 15}
+]

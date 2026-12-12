@@ -4,7 +4,6 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## second and close pockets from either side, always leaving a runnable gap
 ## verified against NavField.would_seal_pocket(). Reuses shared wind (wind.gd)
 ## and WeaponComponent.FirePatch for burning.
-## Stand-in art: Executioner figure/portrait, fume wind wisps, block/lantern Ward stacks.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -63,17 +62,6 @@ func _ready() -> void:
 
 func runs_during_ward() -> bool:
 	return true
-
-
-func pose_action() -> String:
-	match action:
-		"mark_line":
-			return "arc"
-		"ignite":
-			return "block"
-		"recover":
-			return "stuck"
-	return action
 
 
 func ward_goal(phase_num: int) -> int:

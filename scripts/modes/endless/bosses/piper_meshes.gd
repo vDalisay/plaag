@@ -1,7 +1,6 @@
 extends RefCounted
-## The Piper: one long bent line from his toe to the bell of his pipe, half of him
-## black and half of him bone, with a feather that is longer than he is. He never
-## has two feet on the street. Right is -X. Vectors are metres from his feet.
+## The Piper travels on one toe. His feet plant for the note and only the
+## sickle of his feather keeps dancing. Right is -X, forward +Z, in metres.
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const BONE := Knife.BONE
@@ -10,11 +9,10 @@ const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
 const BONE_FAR := Knife.BONE_FAR
-const LINEN_FAR := Knife.LINEN_FAR
 const RIM := 0.10
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {"note1": true, "note2": true, "note3": true}
-const SHOWN := ["walk0", "note0", "note3", "walk2", "spent0", "ward0", "curtsy1", "arch"]
+const SHOWN := ["walk0", "note2", "note3", "walk2", "spent0", "ward0", "curtsy1", "arch"]
 
 ## bend and sway: loin, waist, chest, neck. rf, lf: his feet. pipe: where it runs
 ## from his mouth; carry: he holds it in this hand instead, along `pipe`.
@@ -28,10 +26,10 @@ const POSES := {
 	"spin0": {"hip": Vector3(0.05, 2.15, 0), "bend": [-6, -10, 4, 16], "sway": [14, -8, -18, -10], "twist": -60, "rf": Vector3(-0.05, 0.05, 0.0), "lf": Vector3(0.95, 1.25, -0.25), "pipe": Vector3(0.80, 0.30, 0.5), "fly": 1.0},
 	"spin1": {"hip": Vector3(-0.05, 2.15, 0), "bend": [-6, -10, 4, 16], "sway": [-14, 8, 18, 10], "twist": 60, "rf": Vector3(-0.95, 1.25, -0.25), "lf": Vector3(0.05, 0.05, 0.0), "pipe": Vector3(-0.80, 0.30, 0.5), "fly": 1.0},
 	# The note: the whole of him is swung round behind the bell of it.
-	"note0": {"hip": Vector3(0.15, 1.85, -0.25), "bend": [-30, -40, -24, 4], "sway": [-10, -14, -10, 0], "twist": -20, "rf": Vector3(-0.65, 0.06, 0.35), "lf": Vector3(0.55, 0.70, 0.75), "pipe": Vector3(-0.75, 0.62, 0.15), "fly": 0.7, "fat": 0.2},
-	"note1": {"hip": Vector3(-0.10, 1.65, 0.15), "bend": [12, 28, 50, 66], "sway": [16, 10, 4, 0], "twist": -38, "rf": Vector3(-0.75, 0.06, 0.65), "lf": Vector3(0.40, 0.06, -0.65), "pipe": Vector3(-0.82, -0.46, 0.45), "fly": 0.4, "fat": 0.45},
-	"note2": {"hip": Vector3(0.0, 1.60, 0.20), "bend": [16, 32, 54, 68], "sway": [0, 0, 0, 0], "twist": 0, "rf": Vector3(-0.60, 0.06, 0.70), "lf": Vector3(0.50, 0.06, -0.60), "pipe": Vector3(-0.05, -0.62, 0.78), "fly": 0.5, "fat": 0.45},
-	"note3": {"hip": Vector3(0.10, 1.65, 0.15), "bend": [12, 28, 50, 66], "sway": [-16, -10, -4, 0], "twist": 38, "rf": Vector3(-0.45, 0.06, 0.80), "lf": Vector3(0.65, 0.06, -0.45), "pipe": Vector3(0.82, -0.46, 0.45), "fly": 0.6, "fat": 0.45},
+	"note0": {"hip": Vector3(0.15, 1.85, -0.25), "bend": [-30, -40, -24, 4], "sway": [-10, -14, -10, 0], "twist": -20, "rf": Vector3(-0.65, 0.06, 0.35), "lf": Vector3(0.55, 0.70, 0.75), "pipe": Vector3(-0.92, 0.29, -0.10), "fly": 0.7, "fat": 0.2},
+	"note1": {"hip": Vector3(0, 1.80, 0), "bend": [4, 12, 31, 48], "sway": [0, 0, 0, 0], "rf": Vector3(-0.74, 0.06, 0.78), "lf": Vector3(0.54, 0.06, -0.73), "pipe": Vector3(0, -0.10, 1), "fly": 0.92, "fat": 0.24},
+	"note2": {"hip": Vector3(0, 1.52, 0.30), "bend": [16, 32, 54, 68], "sway": [0, 0, 0, 0], "rf": Vector3(-0.74, 0.06, 0.78), "lf": Vector3(0.54, 0.06, -0.73), "pipe": Vector3(0, -0.28, 1), "fly": 0.26, "fat": 0.55},
+	"note3": {"hip": Vector3(0, 1.61, 0.18), "bend": [12, 26, 46, 58], "sway": [0, 0, 0, 0], "rf": Vector3(-0.74, 0.06, 0.78), "lf": Vector3(0.54, 0.06, -0.73), "pipe": Vector3(0, -0.20, 1), "fly": 0.50, "fat": 0.40},
 	# The curtsy, which is where he can be had.
 	"curtsy0": {"hip": Vector3(0.0, 1.55, -0.10), "bend": [22, 34, 46, 60], "sway": [0, 4, 4, 0], "rf": Vector3(-0.35, 0.06, 0.55), "lf": Vector3(0.30, 0.10, -0.95), "pipe": Vector3(-0.75, -0.1, -0.45), "carry": "right", "right": Vector3(-1.9, 2.2, -0.2), "left": Vector3(1.7, 2.1, -0.4), "fly": 0.4},
 	"curtsy1": {"hip": Vector3(0.0, 1.10, -0.25), "bend": [46, 68, 88, 108], "sway": [0, 4, 6, 0], "rf": Vector3(-0.40, 0.06, 0.95), "lf": Vector3(0.40, 0.10, -1.10), "pipe": Vector3(-0.75, 0.35, -0.55), "carry": "right", "right": Vector3(-2.0, 2.0, -0.6), "left": Vector3(1.9, 2.0, -0.7), "fly": 0.5},
@@ -72,9 +70,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["spin%d" % posmod(beat / 2, 2), 0.2, 0.4]
 			return ["curtsy0" if t < 0.76 else "curtsy1", 0.0, 0.4]
 		"note":
-			if t < 0.34:
+			if t < 0.16:
 				return ["note0", 0.0, 1.0]
-			return ["note%d" % clampi(1 + floori((t - 0.34) / 0.66 * 3.0), 1, 3), 0.0, 1.0]
+			return ["note%d" % clampi(1 + floori((t - 0.16) / 0.84 * 3.0), 1, 3), 0.0, 1.0]
 		"curtsy":
 			return ["curtsy0" if t < 0.10 or t > 0.93 else "curtsy1" if beat % 8 < 4 else "curtsy2", 0.0, 0.8]
 		"taunt":
@@ -92,12 +90,12 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 
 static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
-	if quarter == 2:
+	if quarter == 2 and AIMED.has(name):
 		# Up the page he blows over his own head.
 		p = p.merged({"bend": [-8, -10, 6, 20], "pipe": (p.pipe as Vector3) * Vector3(1, 0, 1) + Vector3.UP * 0.34}, true)
 	var k := Knife.new()
 	var pts: Array = Knife.spine(p.hip, [0.48, 0.56, 0.50, 0.30], p.bend, p.sway)
-	var h := Knife.Hide.new(pts, [Vector2(0.44, 0.38), Vector2(0.35, 0.31), Vector2(0.50, 0.40), Vector2(0.40, 0.32), Vector2(0.17, 0.17)], deg_to_rad(float(p.get("twist", 0.0))), 4)
+	var h := Knife.Hide.new(pts, [Vector2(0.5, 0.40), Vector2(0.39, 0.34), Vector2(0.55, 0.44), Vector2(0.44, 0.36), Vector2(0.17, 0.17)], deg_to_rad(float(p.get("twist", 0.0))), 4)
 	k.skin(k.dark, h, 16, INK)
 	_pied(k, h)
 	_legs(k, h, p)
@@ -137,7 +135,7 @@ static func _legs(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var top: Vector3 = h.middle(0.0) + f.x * s * 0.24 - f.y * 0.05
 		var pale := s > 0.0
 		var b = k.pale if pale else k.dark
-		var ink := LINEN_FAR if pale else INK
+		var ink := LINEN if pale else INK
 		var ankle := to + Vector3(0, 0.20, 0)
 		var knee := Knife.joint(top, ankle, 1.0, 1.02, Vector3(s * 0.55, 0.15, 1.0))
 		var path := [top, top.lerp(knee, 0.4), knee, knee.lerp(ankle, 0.35), ankle]
@@ -199,11 +197,11 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> Vector3
 	var left := up.cross(face)
 	var mid := neck + up * 0.24
 	k.dark.tube([neck - up * 0.10, mid - up * 0.14, mid + up * 0.08, mid + up * 0.32], [0.16, 0.27, 0.31, 0.20], INK, 9)
-	# A long jaw, a nose like a thorn and a cut for a smile.
+	# A long jaw and a nose like a thorn under the brim.
 	k.pale.tube([mid - up * 0.02 + face * 0.18, mid - up * 0.20 + face * 0.30, mid - up * 0.36 + face * 0.34, mid - up * 0.44 + face * 0.44], [0.20, 0.19, 0.11, 0.03], BONE, 8)
 	k.pale.tube([mid + up * 0.08 + face * 0.22, mid + up * 0.02 + face * 0.46, mid - up * 0.06 + face * 0.62], [0.11, 0.07, 0.01], BONE, 6)
 	k.slits(mid + up * 0.12 + face * 0.315, face, left, 0.07, 0.17, BONE, 0.5)
-	k.sliver(mid - up * 0.20 + face * 0.50 - left * 0.16, mid - up * 0.14 + face * 0.46 + left * 0.20, 0.035, face, INK, -up * 0.07)
+	k.sliver(mid - up * 0.20 + face * 0.50 - left * 0.16, mid - up * 0.14 + face * 0.46 + left * 0.20, 0.035, face, INK, up * 0.035)
 	# The cap: brim like a blade, the point of it thrown over, and the feather.
 	var b := Basis(left, up, face) * Basis(Vector3.RIGHT, -0.52) * Basis(Vector3.BACK, 0.22)
 	var at := mid + up * 0.28 - face * 0.10
@@ -211,7 +209,7 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> Vector3
 	var rim: Array[Vector3] = []
 	for i in n:
 		var a := TAU * i / n
-		var r := 0.46 + 0.10 * cos(a) + 0.08 * cos(a * 2.0)
+		var r := 0.59 + 0.18 * cos(a) + 0.10 * cos(a * 2.0)
 		rim.append(at + b * Vector3(sin(a) * r * 0.9, 0.05 + 0.10 * cos(a * 2.0 + PI), cos(a) * r))
 	for i in n:
 		var m := (i + 1) % n
@@ -225,28 +223,25 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> Vector3
 	return mid - up * 0.18 + face * 0.42
 
 
-## Longer than he is: bone, with its barbs notched by the knife.
+## A broad sickle seen from overhead. The tip hooks back towards the shoulder.
 static func _feather(k: Knife, at: Vector3, b: Basis, fly: float) -> void:
-	var back := (b * Vector3(-0.32, 0, -1.0))
-	back = Vector3(back.x, back.y * 0.4, back.z).normalized()
+	var back := Vector3(-b.z.x, 0.0, -b.z.z).normalized()
+	var side := Vector3.UP.cross(back)
+	var face := (Vector3.UP + side * 0.22).normalized()
 	var pts := []
-	var long := 2.9
-	for i in 10:
-		var t := i / 9.0
-		var y := sin(t * PI * 0.72) * lerpf(0.75, 1.15, clampf(fly, 0.0, 1.0)) - t * t * lerpf(1.25, 0.25, clampf(fly, -0.6, 1.0))
-		var v: Vector3 = at + back * long * t * (1.0 - 0.12 * t) + Vector3.UP * y + back.cross(Vector3.UP) * 0.24 * sin(t * 4.0)
+	for c: Array in [[0, 0], [0.26, 0.11], [0.72, 0.55], [1.01, 1.06], [1.14, 1.44], [1.18, 1.63], [1.17, 1.74], [1.06, 2.12], [0.86, 2.36], [0.78, 2.45], [0.32, 2.68], [-0.40, 2.83]]:
+		var u := float(c[1]) / 2.83
+		var y := 0.63 * sin(u * PI) + u * u * (1.3 * fly - 0.72)
+		var v: Vector3 = at + back * float(c[0]) + side * float(c[1]) + Vector3.UP * y
 		v.y = maxf(v.y, 0.12)
 		pts.append(v)
-	var face := (Vector3.UP + back.cross(Vector3.UP) * 0.35).normalized()
-	var widths := [0.03, 0.09, 0.19, 0.26, 0.31, 0.32, 0.29, 0.24, 0.15, 0.02]
-	k.strap(k.pale, pts, widths, 0.07, face, BONE)
-	for i in range(0, 9):
-		k.sliver((pts[i] as Vector3) + face * 0.06, (pts[i + 1] as Vector3) + face * 0.06, 0.028, face, INK)
-	for c: Array in [[2, 1.0], [3, -1.0], [4, 1.0], [5, -1.0], [6, 1.0], [7, -1.0]]:
-		var i: int = c[0]
-		var along: Vector3 = (pts[i + 1] - pts[i]).normalized()
-		var across := along.cross(face).normalized() * float(c[1])
-		k.sliver((pts[i] as Vector3) + across * float(widths[i]) * 1.12 + face * 0.06 + along * 0.22, (pts[i] as Vector3) + across * 0.06 + face * 0.06, 0.055, face, TRIM if i in [3, 6] else INK)
+	k.strap(k.pale, pts, [0.04, 0.12, 0.36, 0.49, 0.52, 0.33, 0.51, 0.42, 0.20, 0.34, 0.21, 0.01], 0.11, face, BONE)
+	# The quill dies halfway round the sickle. A solid tip survives the
+	# long view while this cut ties the root back into the black cap.
+	var shaft := []
+	for i in 7:
+		shaft.append(pts[i] + face * 0.069)
+	k.strap(k.marks, shaft, [0.031, 0.067, 0.12, 0.101, 0.068, 0.031, 0.002], 0.022, face, INK)
 
 
 static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, mouth: Vector3) -> void:
@@ -307,20 +302,20 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, mouth: Vector3) -> voi
 
 ## Bone, as long as a man, with a bell at the end of it and the ink on its lip.
 static func _pipe(k: Knife, at: Vector3, way: Vector3, fat: float) -> void:
-	var long := 2.35
-	var ts := [0.0, 0.08, 0.5, 0.74, 0.88, 1.0]
-	var pts := ts.map(func(t): return at + way * long * t)
-	k.pale.tube(pts, [0.06, 0.085, 0.10, 0.14, 0.26 + fat * 0.2, 0.48 + fat * 0.4], BONE, 9)
-	# From far off the bell is the enemy's ink from the throat of it out.
-	k.pale.tube([pts[3], pts[4], pts[5]], [0.17, 0.30 + fat * 0.2, 0.52 + fat * 0.4], BONE_FAR, 9)
+	# The bore turns up at the end so we can see inside even when he plays low.
+	var long := 2.62
 	var up := Vector3.UP - way * way.y
 	up = up.normalized() if up.length_squared() > 0.02 else Vector3.BACK
-	for i in 5:
-		k.marks.gem(at + way * long * (0.28 + 0.09 * i + 0.02 * (i % 2)) + up * 0.095, up, 0.055, INK)
-	var lip := at + way * long
-	var r := 0.48 + fat * 0.4
-	k.pale.tube([lip - way * 0.15, lip + way * 0.05], [r * 1.06, r * 1.14], TRIM, 11)
-	k.marks.tube([lip + way * 0.06, lip + way * 0.065], [r * 0.90, r * 0.90], INK, 11)
+	var flare := (way + up * 0.36).normalized()
+	var root := at + way * (long - 0.74)
+	var lip := root + flare * 0.74
+	var r := 0.54 + fat * 0.38
+	k.pale.tube([at, at + way * 0.28, at + way * 1.34, root], [0.08, 0.12, 0.14, 0.21], BONE, 9)
+	k.pale.tube([root - way * 0.09, root + flare * 0.29, lip - flare * 0.12], [0.19, 0.32, r], BONE_FAR, 11)
+	for u: float in [0.29, 0.41, 0.49, 0.58]:
+		k.marks.gem(at + way * long * u + up * 0.13, up, 0.065, INK)
+	k.pale.tube([lip - flare * 0.17, lip + flare * 0.05], [r, r * 1.16], TRIM, 13)
+	k.marks.tube([lip + flare * 0.06, lip + flare * 0.07], [r * 0.94, r * 0.94], INK, 13)
 
 
 static func _shards(k: Knife, out: float) -> void:

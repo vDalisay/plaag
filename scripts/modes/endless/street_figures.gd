@@ -307,6 +307,10 @@ func drop_rag(at: Vector3, size: float, key := "caul_torn") -> void:
 	_lying[key] = n + 1
 	mm.visible_instance_count = mini(n + 1, POOLS[key])
 
+## Share the pose sequence with the other rats already drawn in this frame.
+func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
+	_runs = StreetPoseBuffer.wheel(pools, counts, _running, _runs, _drawing, at, dir, size, turned)
+
 ## A bar from one point to another.
 func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
 	var along := to - from

@@ -5,7 +5,6 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## longer reach and a wider swing, marked in enemy ink before each swing.
 ## Decision: beating him cuts the knot loose and frees the surviving knotted
 ## rats back into the Colony.
-## Stand-in art: Rat-catcher figure/portrait, Marks.band cord/trail, PreyFigures rat0 cluster.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -69,17 +68,6 @@ func runs_during_ward() -> bool:
 	return true
 
 
-func pose_action() -> String:
-	match action:
-		"mark_snatch":
-			return "bait"
-		"tie", "recover":
-			return "taunt"
-		"mark_swing":
-			return "rage"
-	return action
-
-
 func ward_goal(phase_num: int) -> int:
 	return 3 if phase_num >= 2 else 2
 
@@ -100,6 +88,10 @@ func travel(delta: float, lead: Node3D) -> void:
 	var dist: float = flat_dist(global_position, lead.global_position)
 	var want_speed: float = 5.1 if dist > 11.0 else walk_speed
 	approach(lead.global_position, want_speed, delta)
+
+
+func pose_action() -> String:
+	return "miss" if action == "recover" and duration < 1.2 else action
 
 
 func advance(lead: Node3D) -> void:
@@ -426,6 +418,10 @@ func _update_knot_visuals() -> void:
 	_knot_tick = tick
 	var lift: Vector3 = Marks.over_crowd(self)
 	var hand: Vector3 = flat(global_position) + Vector3.UP * 1.65
+	# stroke() moves the whole cord along the view axis. Use the actual grip
+	# in world space here, before that lift is applied to both ends.
+	if figure.block.mesh and figure.block.mesh.has_meta(&"knot_hand"):
+		hand = figure.block.to_global(figure.block.mesh.get_meta(&"knot_hand"))
 	var reach: float = swing_reach()
 	var k_dir: Vector3 = heading
 	var k_dist: float = clampf(1.5 + float(knot_size()) * 0.22, 1.5, reach * 0.72)

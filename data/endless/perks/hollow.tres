@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = "hollow"
 title = "Hollow Fangs"
+tier = 2
 archetype = "Frenzy"
 text = "Bites give +35 Infection. The Lead Rat takes 50% more damage."
 effects = {"bite_chunk":35,"fragile":0.5}
 max_stacks = 1
-rare = true
 cursed = true
 prerequisite = ""

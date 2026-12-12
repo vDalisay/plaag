@@ -30,8 +30,6 @@ const PULL_SPEED_START := 7.5
 const PULL_ACCEL := 28.0
 const PULL_SPEED_MAX := 25.0
 const SCATTER_DRAG := 7.5
-## Preferred merge distance when enforcing CAP.
-const MERGE_RADIUS := 3.5
 ## Drawn sizes of small / medium / large motes: the gnawed ring is about 0.9
 ## across at a size of one, its raw face 0.7.
 const SIZE_SMALL := 0.34
@@ -78,6 +76,9 @@ var expired_count := 0
 var merged_count := 0
 
 var _motes: Array[Mote] = []
+# One snapshot for all the deaths between movements of a full field.
+var _merge_points := PackedVector3Array()
+var _merge_dirty := true
 var _flights: Array[Flight] = []
 var _dice := RandomNumberGenerator.new()
 var _mmi: MultiMeshInstance3D
@@ -120,6 +121,7 @@ func active_count() -> int:
 
 ## Pull every active Blight mote toward the Lead Rat (Knell Find).
 func pull_all() -> void:
+	_merge_dirty = true
 	for m in _motes:
 		m.pulled = true
 
@@ -132,17 +134,28 @@ func drop(at: Vector3, amount: float) -> void:
 	var pieces := _split_pieces(amount)
 	var n := pieces.size()
 	var base_angle := _dice.randf() * TAU
+	var host: Mote
 	for i in n:
 		var angle := base_angle + TAU * float(i) / float(maxi(1, n)) + _dice.randf_range(-0.35, 0.35)
 		var speed := _dice.randf_range(1.6, 3.2) if n > 1 else _dice.randf_range(0.7, 1.7)
+		# Advance the private scatter stream even when the field is full.
+		var phase := _dice.randf() * TAU
+		dropped_count += 1
+		dropped_value += pieces[i]
+		if _motes.size() >= CAP:
+			if not host:
+				host = _merge_target(Vector3(origin.x, REST_Y, origin.z))
+			host.value += pieces[i]
+			host.age = 0.0
+			merged_count += 1
+			continue
 		var m := Mote.new()
 		m.pos = Vector3(origin.x, REST_Y, origin.z)
 		m.vel = Vector3(cos(angle) * speed, 0.0, sin(angle) * speed)
 		m.value = pieces[i]
-		m.phase = _dice.randf() * TAU
-		dropped_count += 1
-		dropped_value += m.value
-		_add_or_merge(m)
+		m.phase = phase
+		_motes.append(m)
+		_merge_dirty = true
 
 
 func _split_pieces(amount: float) -> Array[float]:
@@ -161,42 +174,16 @@ func _split_pieces(amount: float) -> Array[float]:
 	return out
 
 
-func _add_or_merge(incoming: Mote) -> void:
-	if _motes.size() < CAP:
-		_motes.append(incoming)
-		return
-	# Over the cap: merge into the nearest unpulled mote within MERGE_RADIUS,
-	# or into the closest unpulled mote anywhere so world count stays <= CAP.
-	var best := -1
-	var best_sq := MERGE_RADIUS * MERGE_RADIUS
-	for i in _motes.size():
-		var other := _motes[i]
-		if other.pulled:
-			continue
-		var dx := other.pos.x - incoming.pos.x
-		var dz := other.pos.z - incoming.pos.z
-		var dsq := dx * dx + dz * dz
-		if dsq < best_sq:
-			best_sq = dsq
-			best = i
-	if best < 0:
-		best_sq = INF
+func _merge_target(at: Vector3) -> Mote:
+	# All motes lie on REST_Y. The nearest unpulled mote also wins when
+	# none is close. Preserve the first slot as the all-pulled fallback.
+	if _merge_dirty:
+		_merge_points.resize(_motes.size())
 		for i in _motes.size():
-			var other := _motes[i]
-			if other.pulled:
-				continue
-			var dx := other.pos.x - incoming.pos.x
-			var dz := other.pos.z - incoming.pos.z
-			var dsq := dx * dx + dz * dz
-			if dsq < best_sq:
-				best_sq = dsq
-				best = i
-	if best < 0:
-		best = 0
-	var host := _motes[best]
-	host.value += incoming.value
-	host.age = minf(host.age, incoming.age)
-	merged_count += 1
+			var m := _motes[i]
+			_merge_points[i] = Vector3.INF if m.pulled else m.pos
+		_merge_dirty = false
+	return _motes[maxi(0, TownTargets.nearest_slot(_merge_points, at))]
 
 
 func _open_spot(at: Vector3) -> Vector3:
@@ -215,6 +202,7 @@ func _open_spot(at: Vector3) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_merge_dirty = true
 	if round_node == null or round_node.director == null or round_node.director.has_ended() or get_tree().paused:
 		return
 	_flicker_left = maxf(0.0, _flicker_left - delta)
@@ -290,9 +278,9 @@ func _physics_process(delta: float) -> void:
 				continue
 
 		if not m.pulled and has_colony:
-			var q: Dictionary = sim.query_crowd(m.pos, RAT_PICKUP_RADIUS * magnet)
-			if int(q.get("count", 0)) > 0:
-				_collect(i, false, q.get("nearest", m.pos))
+			var nearest: Vector3 = sim.nearest_follower(m.pos, RAT_PICKUP_RADIUS * magnet)
+			if nearest.is_finite():
+				_collect(i, false, nearest)
 				continue
 
 	if _mm != null:
@@ -341,6 +329,7 @@ func _drawn_size(value: float) -> float:
 
 
 func _remove_at(index: int) -> void:
+	_merge_dirty = true
 	var last := _motes.size() - 1
 	if index != last:
 		_motes[index] = _motes[last]

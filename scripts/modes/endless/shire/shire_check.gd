@@ -329,7 +329,7 @@ func _film(names: PackedStringArray) -> void:
 				# Every Area laid waste, printed (headless too): the whole sheet at 10 px a
 				# metre (scroll_ruined.png), and at 40 each ruin (ruin_<id>.png) and each
 				# Area's land both ways as its ravage prints it (land_<id>.png, waste_<id>.png).
-				var all: Array[String] = ["town", "harbour", "pits", "countryside"]
+				var all: Array[String] = Areas.ids()
 				var burnt: Object = preload("res://scripts/modes/endless/shire/shire_scroll.gd").new()
 				burnt.set("ravaged", all)
 				var whole: String = burnt.call("svg")

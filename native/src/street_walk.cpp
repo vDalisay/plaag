@@ -276,8 +276,8 @@ void StreetWalk::decide(StreetWalker *p, const Beat &beat, const Calls &calls) {
 }
 
 StreetPoseBuffer *StreetWalk::batch(const String &key) const {
-	const auto found = batches.find(std::string(key.utf8().get_data()));
-	return found == batches.end() ? nullptr : found->second.ptr();
+	const Ref<StreetPoseBuffer> *found = batches.getptr(key);
+	return found ? found->ptr() : nullptr;
 }
 
 void StreetWalk::set_batches(const Dictionary &buffers) {
@@ -285,7 +285,7 @@ void StreetWalk::set_batches(const Dictionary &buffers) {
 	const Array keys = buffers.keys();
 	for (int i = 0; i < keys.size(); ++i) {
 		const Ref<StreetPoseBuffer> buffer = buffers[keys[i]];
-		batches[std::string(String(keys[i]).utf8().get_data())] = buffer;
+		batches.insert(String(keys[i]), buffer);
 	}
 }
 
@@ -294,7 +294,7 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 	enum { WALK = 0, RUN = 6, ATTACK = 12, DEATH = 16, IDLE = 20 };
 	StreetPoseBuffer *body = batch(p->role);
 	const double sick = p->sick();
-	if (!body || p->role == String("archer") || p->kind == String("elite") || p->kind == String("crew") ||
+	if (!body || p->role == archer || p->kind == elite || p->kind == crew ||
 			(sick > 0.0 && p->bitten_at < 0.0)) {
 		calls.draw.call(p);
 		return;
@@ -354,7 +354,7 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 		p->yaw = Math::lerp_angle(p->yaw, std::atan2(double(p->velocity.x), double(p->velocity.z)), 0.2);
 	}
 	Basis basis(Vector3(0, 1, 0), p->yaw);
-	if (p->kind == String("flagellants")) {
+	if (p->kind == flagellants) {
 		lean += 0.12 + 0.26 * double((clock / 3 + p->order) % 3);
 	}
 	double plague = 0.0;
@@ -372,20 +372,20 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 	}
 	body->put(xf, Color(pose, plague, p->seed_value, 0.0));
 	if (sick > 0.0) {
-		if (StreetPoseBuffer *buboes = batch("buboes")) {
+		if (StreetPoseBuffer *buboes = batch(sores)) {
 			buboes->put(xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * std::ceil(sick / 34.0))), Color());
 		}
 	}
-	if (p->meter && p->meter->has_meta(StringName("plated"))) {
+	if (p->meter && p->meter->has_meta(plated)) {
 		calls.plate.call(int64_t(sick >= 25.0), xf);
 	}
-	if (p->prop != String()) {
+	if (!p->prop.is_empty()) {
 		if (StreetPoseBuffer *prop = batch(p->prop)) {
 			prop->put(xf, Color());
 		}
 	}
 	if (p->warned > 0.0) {
-		if (StreetPoseBuffer *shout = batch("shout")) {
+		if (StreetPoseBuffer *shout = batch(shout_mark)) {
 			shout->put(Transform3D(Basis::from_scale(Vector3(1, 1, 1) * (clock % 4 < 2 ? 1.25 : 1.0)), at), Color());
 		}
 	}

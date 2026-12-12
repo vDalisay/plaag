@@ -175,6 +175,9 @@ func setup(owner_scene: Node) -> void:
 		add_child(meal)
 		_meals.append(meal)
 	# The street it wakes in is already full of breakfast.
+	if scene.crowd.abbey != null:
+		scene.crowd.abbey.stock_rooms(true)
+		return
 	for k in (0 if scripted else 6):
 		_settle(["pigeon", "hen", "pigeon", "hen", "cat", "pigeon"][k], 8.0 + 2.6 * k, true)
 
@@ -201,6 +204,9 @@ func _population(delta: float) -> void:
 		_first_litter = false
 		if colony.sim.rat_count() == 0:
 			colony.spawn_pup(lead.position)
+	if scene.crowd.abbey != null:
+		scene.crowd.abbey.stock_rooms(false)
+		return
 	var want := FLOCKS
 	if now > LATE:
 		want = 1

@@ -51,6 +51,77 @@ var _held: Array[Array] = []
 var _view := Rect2()
 var _warning_scale := 1.0
 var _spent := 0.0
+# A corridor in front of the runner and the closest active warning footprints.
+# The same world coordinates are used for airborne flecks and printed hatching.
+var _inks: Array[ShaderMaterial] = []
+var _refuge := PackedVector3Array()
+var _recent := {}
+var friendly := false
+var _clock := 0.0
+var _focus := Vector2.ZERO
+var _ahead := Vector2.ZERO
+
+func _read_street(near: Vector3, tree: SceneTree, dt: float) -> void:
+	_clock += dt
+	_focus = Vector2(near.x, near.z)
+	var lead := tree.get_first_node_in_group("lead_rat") as CharacterBody3D
+	_ahead = Vector2(lead.velocity.x, lead.velocity.z).limit_length(10.0) * 0.8 if lead else Vector2.ZERO
+	for cell in _recent.keys():
+		if _clock - float(_recent[cell]) > 0.24:
+			_recent.erase(cell)
+	_refuge.clear()
+	var regions := PackedFloat32Array()
+	for node in tree.get_nodes_in_group(DangerZone.GROUP):
+		var zone := node as DangerZone
+		if not zone or zone.danger_radius <= 0.0:
+			continue
+		var point := Vector2(zone.danger_center.x, zone.danger_center.z)
+		var radius := zone.danger_radius + 1.15
+		if _view.has_area() and not _view.grow(radius).has_point(point):
+			continue
+		var rank := point.distance_to(_focus) - radius
+		var i := 0
+		while i < regions.size() and rank > regions[i]:
+			i += 1
+		if i >= 8:
+			continue
+		regions.insert(i, rank)
+		_refuge.insert(i, Vector3(point.x, point.y, radius))
+		if regions.size() > 8:
+			regions.resize(8)
+	var count := regions.size()
+	# Objectives can use a spare slot but never displace a hostile warning.
+	if count < 8:
+		var quest := tree.get_first_node_in_group(&"quest_focus")
+		if quest:
+			var pin: Vector3 = quest.focus_point()
+			if pin.is_finite():
+				_refuge.append(Vector3(pin.x, pin.z, 4.0))
+				count += 1
+	_refuge.resize(8)
+	for mat in _inks:
+		mat.set_shader_parameter("flight", Vector4(_focus.x, _focus.y, _ahead.x, _ahead.y))
+		mat.set_shader_parameter("warning_count", count)
+		mat.set_shader_parameter("warning_ground", _refuge)
+		mat.set_shader_parameter("protect", lead != null)
+	_refuge.resize(count)
+
+
+func repeat_at(pos: Vector3) -> bool:
+	var point := Vector2(pos.x, pos.z)
+	var cell := Vector2i((point / 3.5).floor())
+	var repeated := _recent.has(cell)
+	_recent[cell] = _clock
+	if not repeated:
+		return false
+	var offset := point - _focus
+	var k := clampf(offset.dot(_ahead) / maxf(0.01, _ahead.length_squared()), 0.0, 1.0)
+	if (offset - _ahead * k).length_squared() < 12.25:
+		return true
+	for area in _refuge:
+		if point.distance_squared_to(Vector2(area.x, area.y)) < area.z * area.z:
+			return true
+	return false
 
 
 func _init(parent: Node3D) -> void:
@@ -73,6 +144,8 @@ func _sheet(parent: Node3D, title: String, cap: int, priority: int) -> AreaSheet
 	s.setup(mm)
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	if title != "Telegraphs":
+		_inks.append(mat)
 	mat.render_priority = priority
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Areas_%s" % title
@@ -119,7 +192,7 @@ func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir :
 	_spent += solid * (0.2 if thin else 1.0)
 	# Half a pose in, so the first one already shows something.
 	s.print(kind, Vector3(pos.x, 0.12, pos.z), atan2(dir.x, dir.z) if dir.length_squared() > 1e-6 else 0.0, radius, half,
-			0.5 / FPS, life, randf(), ink, 2 if always else int(thin))
+			0.5 / FPS, life, randf() + (2.0 if friendly else 0.0), ink, 2 if always else int(thin))
 	return not thin
 
 
@@ -137,6 +210,7 @@ func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, sty
 
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
 	_look(tree)
+	_read_street(near, tree, dt)
 	for s: AreaSheet in [_marks, _cuts, _warnings]:
 		s.set_endless(true)
 	_spent = _marks.run(dt, _view, 0.0, MOST, EnemyInk.on, _held.size())

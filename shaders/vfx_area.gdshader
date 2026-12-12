@@ -19,19 +19,29 @@ uniform float roof = 3.6;
 // Half the quad over the radius.
 const float MARGIN = 1.4;
 
+uniform bool protect = false;
+uniform vec4 flight;
+uniform int warning_count = 0;
+uniform vec3 warning_ground[8];
+varying vec2 street;
 varying flat float kind;
 varying flat float along;
 varying flat float seed;
+varying flat float friendly;
 varying flat float radius;
 varying flat vec3 accent;
 varying flat float half_arc;
 varying flat float thin;
 
 void vertex() {
+	street = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	thin = step(99.5, INSTANCE_CUSTOM.x);
 	kind = INSTANCE_CUSTOM.x - 100.0 * thin;
 	along = INSTANCE_CUSTOM.y;
-	seed = INSTANCE_CUSTOM.z;
+	// Friendly prints carry the same 0..1 seed, shifted by two. Classification
+	// stays independent of the selected enemy ink and accessibility palette.
+	friendly = step(1.5, INSTANCE_CUSTOM.z);
+	seed = INSTANCE_CUSTOM.z - 2.0 * friendly;
 	radius = max(INSTANCE_CUSTOM.w, 0.05);
 	accent = ink_srgb_to_linear(COLOR.rgb);
 	half_arc = COLOR.a * PI;
@@ -661,6 +671,22 @@ void fragment() {
 	else if (k == 19) { yard(page, r, a, aa, along); }
 	else if (k == 20) { maul(page, p, a, aa, along); }
 	else { crosses(page, r, a, aa, along); }
+	// Keep the first impression, outer contour, swipes and enemy ink intact.
+	// Lift the inner ink by cutting away strokes only where a player must read.
+	if (protect && along > 0.18 && r < 0.87 && friendly > 0.5 &&
+			(k <= 5 || k == 8 || k == 11 || k == 14 || k == 15 || k == 17)) {
+		vec2 delta = street - flight.xy;
+		float u = clamp(dot(delta, flight.zw) / max(0.01, dot(flight.zw, flight.zw)), 0.0, 1.0);
+		vec2 from_route = delta - u * flight.zw;
+		bool clear = dot(from_route, from_route) < 10.24;
+		for (int i = 0; i < warning_count && !clear; ++i) {
+			vec2 off = street - warning_ground[i].xy;
+			clear = dot(off, off) < warning_ground[i].z * warning_ground[i].z;
+		}
+		if (clear) {
+			page.a *= step(fract((FRAGCOORD.x - FRAGCOORD.y) * 120.0 / VIEWPORT_SIZE.y), 0.21);
+		}
+	}
 	// Over a roof or a Giant the mark goes on as open hatching.
 	float raw = textureLod(depth_texture, SCREEN_UV, 0.0).x;
 	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);

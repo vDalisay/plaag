@@ -8,7 +8,6 @@ id = "magnet"
 title = "Bone Magnet"
 text = "Scraps drift from 4 m farther away."
 archetype = "General"
-rare = false
 max_stacks = 5
 effects = {"scrap_radius": 4}
 prerequisite = ""

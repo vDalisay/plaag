@@ -1,6 +1,6 @@
 ## World feedback drawn over the 3D view and under the HUD panels: the HUD adds
 ## it as its first child, full screen and unscaled, so world points map 1:1
-## through camera.unproject_position. Everything is drawn in one _draw:
+## through camera.unproject_position. The Crowd bars follow their pose sheet.
 ## * Infection bars: a 30x4 bar cut as a black block (cut_bar.gd) over the head
 ##   of every living, infected, outdoor, on-screen townsperson (group "townsfolk";
 ##   Exterminators and their pets excluded, they have the boss bar). It fades
@@ -73,6 +73,12 @@ var top_inset := 0.0
 
 var _time := 0.0
 var _last_drawing := -1
+var _crowd_paper: Node2D
+var _crowd_pose := -1
+var _crowd_zoom := -1.0
+var _crowd_origin := Vector2.ZERO
+var _crowd_size := Vector2.ZERO
+var _crowd_strips := preload("res://scripts/ui/crowd_strips.gd").new(CROWD_BAR, BAR_RIM, CROWD_BARS)
 var _bar_age := {}          # instance id -> time the bar appeared
 var _bites := {}            # instance id -> [sum: float, left: float, node: Node3D, resisted: bool]
 var _numbers: Array = []    # [world: Vector3, text: String, age: float, color: Color]
@@ -87,6 +93,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_font = UiKit.body_font()
+	_crowd_paper = Node2D.new()
+	_crowd_paper.show_behind_parent = true
+	_crowd_paper.draw.connect(_print_crowd)
+	add_child(_crowd_paper)
 
 
 func _process(delta: float) -> void:
@@ -124,6 +134,21 @@ func _process(delta: float) -> void:
 	if cam == null or cam.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
+	if cam:
+		# At street scale people hold each pose across several video frames.
+		# Slide the previous print with the parallel camera between poses.
+		# Reproject while zooming. Attack warnings stay on the main canvas.
+		var host := get_tree().get_first_node_in_group(&"crowd_host")
+		var pose := int(host.get("_last_drawing")) if host else -1
+		var origin := cam.unproject_position(Vector3.ZERO)
+		if cam.size < 36.0 or pose != _crowd_pose or cam.size != _crowd_zoom or size != _crowd_size:
+			_crowd_origin = origin
+			_crowd_pose = pose
+			_crowd_zoom = cam.size
+			_crowd_size = size
+			_crowd_paper.queue_redraw()
+		_crowd_paper.position = origin - _crowd_origin
+	_crowd_paper.visible = cam != null
 
 
 # ---------------------------------------------------------------------- API
@@ -242,9 +267,9 @@ func _target(kind: String) -> Vector2:
 func _draw() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
+		_draw_music(cam)
 		_draw_hide_prompt(cam)
 		_draw_bars(cam)
-		_draw_crowd(cam)
 		_draw_boss_emblem(cam)
 		_draw_numbers(cam)
 		_draw_boss_arrow(cam)
@@ -252,6 +277,27 @@ func _draw() -> void:
 	_draw_flights()
 	if _vignette > 0.0:
 		_draw_vignette(_vignette / VIGNETTE_TIME)
+
+
+## Keep the narrow edges of the Piper's pull above even a packed Colony.
+## The stave on the ground is animated, but the boundary never wanders.
+func _draw_music(cam: Camera3D) -> void:
+	for lane in get_tree().get_nodes_in_group(&"piper_lanes"):
+		if not lane.is_active():
+			continue
+		var forward: Vector3 = lane.from.direction_to(lane.end)
+		var side := forward.cross(Vector3.UP)
+		var path := PackedVector2Array()
+		for i in 2:
+			var end: Vector3 = lane.end if i == 0 else lane.from
+			for j in 9:
+				var a := PI * (i + j / 8.0)
+				var edge: Vector3 = end + (side * cos(a) + forward * sin(a)) * lane.half
+				path.append(cam.unproject_position(edge))
+		path.append(path[0])
+		var u := clampf(size.y / 720.0, 0.9, 2.0)
+		draw_polyline(path, UiKit.INK, 4.8 * u, true)
+		draw_polyline(path, EnemyInk.bright(), 2.5 * u, true)
 
 
 ## Diegetic world-space Cleanse Shield & Swarm Pressure ring over living Exterminators.
@@ -301,6 +347,29 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		else:
 			draw_colored_polygon(sh, EnemyInk.mark() if towering else Color(0.24, 0.48, 0.26, 0.92))
 		draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.2, true)
+		if b.has_method("dress_kind") and b.dress_kind() == "piper":
+			_draw_dancers(b, c, cam)
+
+
+## Keep the count on the side of the shield away from the Lead Rat's crown.
+func _draw_dancers(piper: Node3D, shield: Vector2, cam: Camera3D) -> void:
+	var held: int = piper.dancers.size()
+	var free := held == 0
+	if free and (piper.returned == 0 or piper.age - piper.returned_at > 0.85):
+		return
+	var lead: Node3D = piper.lead_rat()
+	var left := lead != null and cam.unproject_position(lead.global_position).x > shield.x
+	var at := shield + Vector2(-81.0 if left else 20.0, 0.0)
+	var text := "+%d" % piper.returned if free else str(held)
+	if free:
+		Woodcut.draw(self, "move_scurry", at + Vector2(0, -6), 0.63)
+		at.x += 26.0
+	else:
+		Woodcut.draw(self, "piper_note", at + Vector2(0, -10))
+		at.x += 18.0
+	at.y += 6.0
+	draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, UiKit.INK)
+	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiKit.PARCHMENT_LIGHT)
 
 
 ## Floating icon-driven "[E] [Door] • •" doorway prompt (Show, don't tell!).
@@ -390,7 +459,10 @@ func _draw_bars(cam: Camera3D) -> void:
 
 ## Everyone bitten near the Lead Rat carries a bar, also through the
 ## moment they seize up; the rest of a Band shares one over its middle.
-func _draw_crowd(cam: Camera3D) -> void:
+func _print_crowd() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
 	var host := get_tree().get_first_node_in_group("crowd_host")
 	if host == null:
 		return
@@ -398,28 +470,34 @@ func _draw_crowd(cam: Camera3D) -> void:
 	if lead == null or not is_instance_valid(lead):
 		return
 	var shown := Rect2(Vector2.ZERO, size).grow(-6.0)
-	var drawn := 0
+	var now := RunClock.now_ms()
+	_crowd_strips.begin()
+	# Keep the tiny ordinary bars away from the crown and silhouette.
+	# Elite bars, edge marks and all hostile warnings keep their full priority.
+	var focus := cam.unproject_position(lead.global_position + Vector3.UP * 0.75)
+	var crowded: bool = host.get("people").size() >= 64 or host.get("colony").adult_count >= 160
+	var clearance := clampf(size.y / cam.size * 2.2, 25.0, 78.0) if crowded else 0.0
 	var set_down := {}          # a bar may not cover the next one
 	for entry: Array in host.call("bitten_near", CROWD_NEAR, CROWD_BARS):
 		var head: Vector3 = entry[0] + Vector3.UP * 2.6
 		if cam.is_position_behind(head):
 			continue
 		var p := cam.unproject_position(head)
-		if not shown.has_point(p):
+		if not shown.has_point(p) or p.distance_squared_to(focus) < clearance * clearance:
 			continue
-		var slot := Vector2i(floori(p.x / 24.0), floori(p.y / 8.0))
+		var slot := Vector2i(floori(p.x / (40.0 if crowded else 24.0)), floori(p.y / (15.0 if crowded else 8.0)))
 		if set_down.has(slot):
 			continue
 		set_down[slot] = true
-		_cut_bar(p, CROWD_BAR, entry[1], minf(1.0, float(entry[2]) / 0.12), entry[3])
-		drawn += 1
+		_crowd_strips.add(p, entry[1], minf(1.0, float(entry[2]) / 0.12), entry[3] > now, EnemyInk.bright())
+	_crowd_strips.flush(_crowd_paper)
 	for bar: Array in host.get("scene").get("prey").call("bars"):
 		if not cam.is_position_behind(bar[0]):
-			_cut_bar(cam.unproject_position(bar[0]), bar[2], bar[1], 1.0, bar[3])
+			_strip_on(_crowd_paper, cam.unproject_position(bar[0]), bar[2], bar[1], 1.0, bar[3])
 	for bar: Array in host.get("siege").call("bars"):
 		if not cam.is_position_behind(bar[0]):
-			_cut_bar(cam.unproject_position(bar[0]), BAND_BAR, 1.0 - float(bar[1]), 1.0)
-	drawn = 0
+			_strip_on(_crowd_paper, cam.unproject_position(bar[0]), BAND_BAR, 1.0 - float(bar[1]), 1.0)
+	var drawn := 0
 	var taken: Array[Vector2] = []
 	for band: RefCounted in host.get("bands"):
 		if drawn >= BAND_BARS:
@@ -447,8 +525,8 @@ func _draw_crowd(cam: Camera3D) -> void:
 			continue
 		taken.append(p)
 		drawn += 1
-		_cut_bar(p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until, Color(0, 0, 0, 0), 5)
-		UiIcons.draw(self, "skull", p - Vector2(BAND_BAR.x * 0.5 + 15.0, 0.0), 15.0, EnemyInk.mark())
+		_strip_on(_crowd_paper, p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until, Color(0, 0, 0, 0), 5)
+		UiIcons.draw(_crowd_paper, "skull", p - Vector2(BAND_BAR.x * 0.5 + 15.0, 0.0), 15.0, EnemyInk.mark())
 	if host.has_method("elite_bars"):
 		for bar: Array in host.call("elite_bars"):
 			var head: Vector3 = bar[0]
@@ -458,7 +536,7 @@ func _draw_crowd(cam: Camera3D) -> void:
 			if not shown.has_point(p):
 				continue
 			var bsize := ANOINTED_BAR if bool(bar[4]) else ELITE_BAR
-			_cut_bar(p, bsize, float(bar[1]), float(bar[2]), int(bar[3]))
+			_strip_on(_crowd_paper, p, bsize, float(bar[1]), float(bar[2]), int(bar[3]))
 
 
 ## A bar over a head, cut as the boss's is (cut_bar.gd): the fill in the enemy's ink
@@ -466,21 +544,31 @@ func _draw_crowd(cam: Camera3D) -> void:
 ## drawings of the hit. Long bars carry a nick of bone; `marks` cuts it from above
 ## into that many parts (a Band's).
 func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
+	_strip_on(self, at, bar, share, alpha, struck_until, ink, marks)
+
+
+func _strip_on(sheet: CanvasItem, at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
 	var struck := struck_until > RunClock.now_ms()
 	if struck:
 		alpha = 1.0
 	var o := (at - bar * 0.5).round()
-	CutBar.strip(self, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright() if ink.a <= 0.0 else ink, alpha, struck)
+	CutBar.strip(sheet, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright() if ink.a <= 0.0 else ink, alpha, struck)
 	for k in range(1, marks):
 		# Black across the fill, bone across the empty black, so the parts show on both.
 		var x := bar.x * (k / float(marks) + (0.03 if k % 2 else -0.02))
-		CutBar.notch(self, o, x, bar.y, BAR_RIM, 0.78, 2.2, Color(UiKit.INK if struck or x < bar.x * share else Woodcut.BONE_COLOR, alpha))
+		CutBar.notch(sheet, o, x, bar.y, BAR_RIM, 0.78, 2.2, Color(UiKit.INK if struck or x < bar.x * share else Woodcut.BONE_COLOR, alpha))
 	if bar.x >= 40.0:
-		CutBar.nick(self, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Color(Woodcut.BONE_COLOR, alpha))
+		CutBar.nick(sheet, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Color(Woodcut.BONE_COLOR, alpha))
 
 
 func _draw_numbers(cam: Camera3D) -> void:
+	if _numbers.is_empty():
+		return
 	var fs := UiKit.SIZE_BODY
+	var host := get_tree().get_first_node_in_group(&"crowd_host")
+	var focus := Vector2.INF
+	if host and is_instance_valid(host.get("lead")):
+		focus = cam.unproject_position(host.get("lead").global_position + Vector3.UP)
 	for num: Array in _numbers:
 		var w: Vector3 = num[0]
 		if cam.is_position_behind(w):
@@ -490,6 +578,9 @@ func _draw_numbers(cam: Camera3D) -> void:
 		var text: String = num[1]
 		var col: Color = num[3] if num.size() > 3 else UiKit.SEPIA
 		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		# Lift the readout clear of the rat and its crown. The hit stays put.
+		if absf(p.x - focus.x) < tw * 0.5 + 27.0 and absf(p.y - focus.y) < 60.0:
+			p.y = focus.y - 65.0 - t * NUMBER_RISE
 		var at := p - Vector2(tw * 0.5, 0)
 		var a := 1.0 - t * t
 		draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(UiKit.OUTLINE, UiKit.OUTLINE.a * a))
@@ -541,7 +632,6 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	Woodcut.draw(self, "enemy_arrow" if EnemyInk.on else "arrow", Vector2(-13, -11) * 1.1, 1.1)
 	draw_set_transform(Vector2.ZERO)
 	var head: String = boss.dress_kind() if boss.has_method("dress_kind") else "catcher"
-	# An Exterminator not yet cut wears his stand-in's head (figure.gd STAND_IN).
 	if not Woodcut.STAMPS.has(head):
 		head = str(boss.call("art_kind")) if boss.has_method("art_kind") else "catcher"
 		if not Woodcut.STAMPS.has(head):

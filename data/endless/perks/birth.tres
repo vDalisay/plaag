@@ -12,7 +12,6 @@ partner = "maturing"
 evolution = "Firstborn"
 evolved_text = "Raise four Adults with each Blight and one with every fourth Pup born."
 evolved_hook = "firstborn"
-rare = false
 max_stacks = 2
 effects = {"pups_now": 4, "birth": 4}
 prerequisite = ""

@@ -1,7 +1,8 @@
 extends RefCounted
 ## The Rat-catcher: seen from inside his trap. The lanterns go out one after the
-## other, the last is in his hand, and the trap shuts. It is torn open again.
+## other. The last rat writhes in his fist before the trap shuts. It is torn open again.
 
+const Print := preload("res://scripts/modes/endless/announce/catcher_print.gd")
 const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")
 const END := 3.2
 const TEAR := 2.84
@@ -19,10 +20,10 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 		open = k.pose(t, SNAP - 0.17, [1.06, 1.12, 0.0, 0.05, 0.0])
 	if t >= 0.2:
 		k.sheet(Cutter.INK)
-		if t < 1.3:
+		if t < 1.08:
 			_lanterns(k, t, f)
 		elif t < SNAP:
-			_him(k, t, b)
+			_him(k, t, f)
 	var jolt := 0.0
 	if t >= SNAP:
 		jolt = k.pose(t, SNAP, [16.0, -10.0, 6.0, -2.0, 0.0])
@@ -54,7 +55,7 @@ static func _tip(k_half: float, i: int, upper: bool) -> Array:
 static func _jaw(k: Cutter, open: float, upper: bool, b: int) -> void:
 	var gum := lerpf(432.0, 590.0, open)
 	if upper:
-		gum = lerpf(296.0, 8.0, open)
+		gum = lerpf(296.0, -38.0, open)
 	var dir := 1.0 if upper else -1.0
 	var gap := (k.half * 2.0 + 60.0) / TEETH
 	var ring := [Vector2(-k.half - 80, 360 - 560 * dir), Vector2(-k.half - 80, gum)]
@@ -135,67 +136,27 @@ static func _lanterns(k: Cutter, t: float, f: int) -> void:
 				k.band(line, [0.0, 12.0, 8.0, 0.0], Cutter.WHITE)
 
 
-## He leans in over the edge of it with the last light.
-static func _him(k: Cutter, t: float, b: int) -> void:
-	var near: float = k.pose(t, 1.3, [0.86, 1.06, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.02, 1.04, 1.07])
-	k.rays(Vector2(-306, 250), 120.0, 1250.0, 62, 6.0 + b % 2 * 0.02, Cutter.WHITE, 0.0, TAU, 0.95)
-	k.push(Vector2(90, 392), 0.0, Vector2(near, near))
-	k.push(Vector2(-90, -360))
-	# The cage on his back, and what is in it.
-	k.path("M140 -10 L430 24 L470 420 L180 440Z", Cutter.INK)
-	k.path("M166 20 L408 48 L440 390 L204 410Z", Cutter.INK)
-	for i in 6:
-		k.band([Vector2(190 + i * 40, 18 + i * 5), Vector2(222 + i * 42, 412 - i * 4)], [9.0, 7.0, 10.0], Cutter.FOE, 3.0, Cutter.INK)
-	for e: Array in [[262, 120], [352, 96], [306, 214], [394, 190], [380, 300]]:
-		k.path("M%d %d l14 -5 -4 11Z M%d %d l14 -7 -3 12Z" % [e[0] - 18, e[1], e[0] + 8, e[1] - 1], Cutter.WHITE)
-	# Shoulders, coat, strap.
-	k.path("M-270 800 L-236 600 Q-210 480 -110 430 L230 420 Q350 460 390 600 L430 800Z", Cutter.INK)
-	k.comb(k.through([Vector2(-256, 720), Vector2(-236, 600), Vector2(-190, 486), Vector2(-110, 432)]), -130.0, 17.0, 11, 3.0, Cutter.WHITE, 0.5)
-	k.path("M-130 440 L-84 428 L190 800 L130 800Z", Cutter.WHITE)
-	for i in 6:
-		k.cut(Vector2(-92 + i * 42, 474 + i * 56), Vector2(-64 + i * 42, 452 + i * 56), 8.0, Cutter.INK)
-	k.comb(k.through([Vector2(230, 424), Vector2(330, 470), Vector2(380, 600)]), -80.0, 12.0, 8, 5.0, Cutter.WHITE, -0.4)
-	# Head: a black hole under the brim; the light has found a cheek, a hooked nose,
-	# one eye and what is left of his teeth.
-	k.path("M-92 210 Q-106 330 -60 420 Q20 500 120 426 Q178 340 170 200Z", Cutter.INK)
-	k.path("M-88 246 Q-60 250 -44 280 Q-62 300 -56 336 Q-50 378 -22 410 Q-92 372 -88 246Z", Cutter.WHITE)
-	for c: Array in [[-84, 268, -56, 286, 4.0], [-82, 300, -58, 312, 4.0], [-74, 340, -50, 346, 4.0], [-60, 372, -40, 376, 4.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK)
-	k.path("M8 236 L28 240 L20 290 Q-4 318 -30 338 Q-28 324 -8 300 Q4 270 8 236Z", Cutter.WHITE)
-	k.cut(Vector2(-52, 256), Vector2(6, 274), 15.0, Cutter.FOE, -9.0)
-	k.cut(Vector2(-26, 258), Vector2(-20, 276), 6.0, Cutter.INK)
-	k.cut(Vector2(112, 264), Vector2(52, 276), 8.0, Cutter.FOE, 6.0)
-	for i in 17:
-		var u := i / 16.0
-		k.cut(Vector2(lerpf(-34, 112, u), 412 + 26 * sin(u * PI) + 8.0 * k.roll(i, 3.0)), Vector2(lerpf(-40, 104, u), 440 + 30 * sin(u * PI) + 12.0 * k.roll(i, 5.0)), 4.6)
-	for c: Array in [[60, 300, 34, 350, 4.0], [84, 296, 56, 348, 5.0], [120, 300, 96, 380, 6.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
-	# The hat, and the tails he has taken, hung round it.
-	k.path("M-290 190 Q-190 110 -110 112 L-92 -20 Q-20 -62 60 -60 Q140 -56 176 -14 L190 112 Q280 120 372 200 Q260 262 150 244 Q40 214 -80 246 Q-200 254 -290 190Z", Cutter.INK, 4.0)
-	k.comb(k.through([Vector2(-272, 190), Vector2(-190, 130), Vector2(-110, 118)]), -40.0, 10.0, 8, 4.0, Cutter.WHITE, 1.0)
-	k.cut(Vector2(-278, 196), Vector2(-80, 226), 14.0, Cutter.WHITE, -18.0)
-	k.cut(Vector2(-84, -10), Vector2(-96, 106), 12.0, Cutter.WHITE, 4.0)
-	for c: Array in [[-60, 0, -70, 90, 6.0], [40, -50, 20, 40, 7.0], [120, -40, 110, 60, 8.0], [250, 160, 330, 196, 8.0], [160, 140, 270, 220, 7.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
-	for d: Array in [[-104, 96, -196, 150, -224, 262, -206, 356, 26.0], [-60, 92, -124, 200, -150, 286, -186, 330, 20.0], [150, 92, 230, 150, 262, 270, 236, 372, 24.0], [186, 96, 310, 140, 356, 240, 352, 330, 28.0], [110, 88, 170, 170, 184, 226, 214, 262, 18.0]]:
-		var tail := k.through([Vector2(d[0], d[1]), Vector2(d[2], d[3]), Vector2(d[4], d[5]), Vector2(d[6], d[7])])
-		k.band(tail, [d[8], d[8] * 0.8, d[8] * 0.45, 0.0], Cutter.WHITE, 4.0, Cutter.INK)
-		for i in 9:
-			var at := k.along(tail, 0.08 + i * 0.085)
-			var across: Vector2 = k.way(tail, 0.08 + i * 0.085).orthogonal() * d[8] * (0.5 - 0.036 * i)
-			k.cut(at - across, at + across, 3.4, Cutter.INK)
-	k.path("M-104 70 Q40 36 188 72 L190 112 Q40 76 -106 110Z", Cutter.WHITE, 4.0, Cutter.INK)
-	for i in 7:
-		k.cut(Vector2(-84 + i * 40, 98 - 12 * sin(i * 0.5)), Vector2(-66 + i * 40, 68 - 12 * sin(i * 0.5)), 6.0, Cutter.INK)
+## His cage rocks as he stoops. The last rat shows its teeth and the
+## catch-pole snaps sideways on the drawing before the trap closes.
+static func _him(k: Cutter, t: float, f: int) -> void:
+	var rise: float = k.pose(t, 1.08, [360.0, 183.0, 74.0, -9.0, 3.0, 0.0])
+	var heave := sin(t * 5.3)
+	var pull: float = k.pose(t, SNAP - 0.33, [0.0, -0.07, -0.12, 0.44])
+	for s: float in [-1, 1]:
+		var place := Vector2(s * minf(440.0, k.half * 0.76), 267.0 + s * 35.0)
+		_lantern(k, place, 0.83, t < 1.6 + s * 0.16, f, s * sin(t * 4.2) * 0.11)
+	k.push(Vector2(0, 606 + rise), 0.0, Vector2(1.97, 1.76 + 0.045 * heave))
+	k.push(Vector2(-150, -287))
+	k.impression(Print.BODY)
+	k.impression(Print.CAGE, Vector2(91, 107), heave * 0.053)
+	k.impression(Print.POLE, Vector2(219, 233), pull + 0.045 * heave)
+	var twist: float = [-0.08, 0.05, 0.12, -0.03, -0.12][f % 5]
+	k.impression(Print.RAT, Vector2(135, 231), twist, Vector2(0, twist * 24))
+	# A tail lashes across his sleeve.
+	var tail := k.through([Vector2(122, 224), Vector2(95, 209), Vector2(66, 227 + twist * 75), Vector2(33, 217 - twist * 118)], 6)
+	k.band(tail, [5.0, 3.0, 2.4, 0.0], Cutter.WHITE, 0.85, Cutter.INK)
 	k.pop()
 	k.pop()
-	# His fist, out of the sleeve, and the lantern in it.
-	k.band(k.through([Vector2(-190, 640), Vector2(-360, 470), Vector2(-320, 250), Vector2(-306, 152)]), [180.0, 130.0, 96.0, 70.0], Cutter.INK)
-	k.comb(k.through([Vector2(-300, 560), Vector2(-408, 450), Vector2(-368, 260)]), -70.0, 12.0, 9, 7.0, Cutter.WHITE, 0.6)
-	_lantern(k, Vector2(-306, 262), 1.25, true, floori(t * 12.0), 0.06 * sin(floorf(t * 6.0)))
-	for i in 4:
-		k.path("M%d 104 Q%d 92 %d 104 L%d 146 Q%d 158 %d 146Z" % [-352 + i * 24, -340 + i * 24, -330 + i * 24, -328 + i * 24, -340 + i * 24, -350 + i * 24], Cutter.INK, 3.0)
-		k.cut(Vector2(-346 + i * 24, 108), Vector2(-344 + i * 24, 140), 7.0)
 
 
 # ------------------------------------------------------------------ how it goes

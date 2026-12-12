@@ -2,53 +2,67 @@ extends RefCounted
 ## The Piper: his tune runs over the page in black and white staves, the rats get up
 ## and dance to it, and at the last note every head of them turns. The staves part.
 
+const Print := preload("res://scripts/modes/endless/announce/piper_print.gd")
 const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")
 const END := 3.2
 const TEAR := 2.84
 const STILL := 2.3
 const TURN := 2.16
 const STAVES := 5
-## Where each rat dances: [x, y, size, way it faces].
-const DANCERS := [[-560.0, 548.0, 0.92, 1.0], [-404.0, 566.0, 1.16, 1.0], [-236.0, 552.0, 0.98, 1.0], [-70.0, 570.0, 1.16, -1.0], [104.0, 560.0, 0.9, -1.0], [560.0, 566.0, 1.06, -1.0],
-	[-730.0, 560.0, 1.1, 1.0], [732.0, 552.0, 1.0, -1.0]]
+## The first note catches the feet, the last turns all the faces at once.
+const DANCERS := [[191.0, 0.92], [348.0, 1.12], [514.0, 0.96], [681.0, 1.05], [837.0, 0.88], [987.0, 1.14]]
+const BEAT := [-0.13, -0.07, 0.02, 0.065, 0.04, -0.02]
 
 
 static func draw(k: Cutter, t: float, f: int) -> void:
-	var b := f / 3
 	if t < 0.34:
 		_staves(k, t)
 		return
 	k.sheet(Cutter.INK)
-	# Beats of the tune: three drawings each, the second one lower.
 	var beat := f % 6
-	_tune(k, t, f)
-	_field(k, b)
-	_him(k, t, beat)
+	var up: float = k.pose(t, 0.42, [486.0, 276.0, 76.0, -31.0, -15.0, -19.0])
+	var across := -minf(292, k.half * 0.45)
+	var turn: float = BEAT[beat] - 0.105 if t < TURN else k.pose(t, TURN, [0.0, -0.35, -0.29, -0.31])
+	# The ribbons start at the actual bell, even on the last drawing.
+	var lip := Vector2(165, 157) + Vector2(86, 101).rotated(turn)
+	var bell := Vector2(across, 750 + up) + (lip - Vector2(150, 287)) * Vector2(2.16, 2)
+	if t >= 0.75:
+		_tune(k, bell, t, f)
+		_dance(k, t, beat)
+	k.bust(up, across)
+	k.impression(Print.BODY)
+	k.impression(Print.QUILL, Vector2(178, 69), BEAT[(beat + 4) % 6] * 0.52)
+	var hop: float = [0.0, -3.0, -8.0, -5.0, 0.0, 1.0][beat]
+	k.impression(Print.RAT, Vector2(66, 182), -turn, Vector2(0, hop))
+	k.impression(Print.PIPE, Vector2(165, 157), turn)
+	# Cheek tightens and the eye closes at the top of each phrase.
+	if beat == 0:
+		k.cut(Vector2(148, 129), Vector2(168, 126), 8.0, Cutter.INK)
+	k.cut(Vector2(145, 137), Vector2(151, 156 + hop), 1.5, Cutter.INK, 2.0)
+	k.end_bust()
+	if t >= 1.5:
+		k.name_at(Vector2(0, 84), k.pose(t, 1.5, [120.0, 98.0, 104.0]))
+
+
+static func _dance(k: Cutter, t: float, beat: int) -> void:
+	var floor_line := [Vector2(80, 760), Vector2(102, 591)]
+	for i in 19:
+		var x := lerpf(155, k.half + 60, i / 18.0)
+		floor_line.append(Vector2(x, 394.0 + 26.0 * sin(x * 0.008) - 22.0 * k.roll(i, 2.0)))
+	floor_line.append(Vector2(k.half + 60, 760))
+	k.mass(floor_line, Cutter.WHITE)
 	for i in DANCERS.size():
-		if absf(DANCERS[i][0]) > k.half + 60.0:
-			continue
-		var up: float = k.pose(t, 0.42 + 0.05 * k.roll(i, 2.0) * 10.0, [0.0, 0.45, 1.12, 1.0])
-		if t < 0.42:
-			up = 0.0
-		if up <= 0.0:
-			continue
 		var d: Array = DANCERS[i]
+		var start := 0.84 + i * 0.09
+		if d[0] > k.half + 36 or t < start:
+			continue
+		var up: float = k.pose(t, start, [0.0, 0.45, 1.12, 1.0])
 		var turned := 0
 		if t >= TURN:
 			turned = k.pose(t, TURN + 0.08 * (i % 3), [1, 2])
-		_dancer(k, Vector2(d[0], d[1] + (1.0 - up) * 160.0), d[2] * 1.12, d[3], (beat + i * 2) % 6 if turned == 0 else 0, turned, i)
-	k.mass(_ground(k.half), Cutter.INK, 4.0)
-	k.comb(k.through([Vector2(-k.half, 576), Vector2(-200, 584), Vector2(200, 578), Vector2(k.half, 586)], 12), -40.0, 8.0, 40, 5.0, Cutter.WHITE, 1.2)
-	if t >= 1.5:
-		k.name_at(Vector2(0, 652), k.pose(t, 1.5, [140.0, 106.0, 112.0]), 0.0)
-
-
-static func _ground(half: float) -> Array:
-	var ring := [Vector2(-half - 60, 780)]
-	for i in 25:
-		ring.append(Vector2(lerpf(-half - 60, half + 60, i / 24.0), 574 + 12.0 * Cutter.roll(i, 3.0)))
-	ring.append(Vector2(half + 60, 780))
-	return ring
+		var foot := Vector2(d[0], 632 + (1.0 - up) * 314.0)
+		_dancer(k, foot, d[1], -1, (beat + i * 2) % 6 if turned == 0 else 0, turned, i)
+		k.cut(foot + Vector2(-64, 18), foot + Vector2(84, 11), 9, Cutter.INK, 4.0)
 
 
 static func _edge(half: float, i: int, part := 0.0) -> Array:
@@ -83,98 +97,19 @@ static func _staves(k: Cutter, t: float) -> void:
 		k.pop()
 
 
-## What comes out of the horn: ribbons that swell, wave, and break into notes.
-static func _tune(k: Cutter, t: float, f: int) -> void:
-	var out: float = k.pose(t, 0.5, [0.15, 0.4, 0.7, 0.9, 1.0])
-	if t < 0.5:
-		return
-	var bell := Vector2(-110, 236)
-	for i in 9:
-		var spread := (i - 4.0) * 0.115
+## The tune rises above the dancing rats. Each wave starts narrow inside
+## the bell, opens as the note takes hold and breaks at the last beat.
+static func _tune(k: Cutter, bell: Vector2, t: float, f: int) -> void:
+	var out: float = k.pose(t, 0.75, [0.15, 0.42, 0.72, 0.92, 1.0])
+	for i in 6:
 		var line := []
-		for q in 15:
-			var u := q / 14.0 * out
-			var far := u * (k.half + 560.0)
-			var at := bell + Vector2(-far * cos(spread), far * sin(spread) + (16.0 + 60.0 * u) * sin(u * 8.0 + i * 0.5 - f * 0.9))
-			line.append(at)
-		k.band(line, [8.0, 20.0 + 14.0 * k.roll(i, 2.0), 34.0 + 18.0 * k.roll(i, 5.0), 0.0], Cutter.WHITE if i % 4 != 1 else Cutter.FOE, 0.0)
-	# The other way: the light round him.
-	k.rays(Vector2(300, 236), 150.0, 1250.0, 46, 8.0 + (f / 3) % 2 * 0.02, Cutter.WHITE, -2.5, 0.9, 1.0)
-
-
-## The bright field they dance on: everything on it is black.
-static func _field(k: Cutter, b: int) -> void:
-	var ring := [Vector2(-k.half - 60, 780)]
-	for i in 41:
-		var x := lerpf(-k.half - 60, k.half + 60, i / 40.0)
-		ring.append(Vector2(x, 400.0 + 22.0 * sin(x * 0.004 + 1.0) + (34.0 * k.roll(i, 2.0) if i % 2 else -10.0 * k.roll(i, 6.0))))
-	ring.append(Vector2(k.half + 60, 780))
-	k.mass(ring, Cutter.WHITE, 9.0, Cutter.INK)
-	for i in 44:
-		var x := lerpf(-k.half, k.half, k.roll(i, 3.0))
-		var y := 430.0 + 110.0 * k.roll(i, 5.0)
-		k.cut(Vector2(x, y), Vector2(x + 50.0 + 90.0 * k.roll(i, 7.0), y + 6.0), 3.0 + 3.0 * k.roll(i, 8.0), Cutter.INK, 3.0)
-
-
-## One long bent line from the toe to the horn; the feather is longer than he is.
-static func _him(k: Cutter, t: float, beat: int) -> void:
-	var low: float = [0.0, -6.0, 8.0, 14.0, 8.0, -6.0][beat]
-	if t >= TURN:
-		low = -14.0
-	k.push(Vector2(0, low))
-	var quill := k.through([Vector2(330, 60), Vector2(400, -20), Vector2(520, -10 + low), Vector2(612, 90), Vector2(640, 250 - low)])
-	k.band(quill, [0.0, 60.0, 96.0, 66.0, 0.0], Cutter.WHITE, 5.0, Cutter.INK)
-	k.band(quill, [9.0, 8.0, 5.0, 0.0], Cutter.INK)
-	k.comb(quill, 46.0, 7.0, 15, 3.0, Cutter.INK, 1.4, 0.2, 0.95)
-	k.comb(quill, -46.0, 7.0, 15, 5.0, Cutter.INK, 1.4, 0.2, 0.95)
-	# Legs: the one he stands on, the one he kicks, long shoes curling up.
-	k.band(k.through([Vector2(330, 400), Vector2(344, 490), Vector2(296, 560), Vector2(300, 640 - low)]), [96.0, 66.0, 42.0, 34.0], Cutter.INK)
-	k.path("M316 570 Q280 556 216 582 Q190 590 176 566 Q170 600 210 606 L324 600Z", Cutter.INK)
-	k.band(k.through([Vector2(360, 400), Vector2(470, 440), Vector2(510, 500 - low), Vector2(590, 470 - low * 2.0)]), [96.0, 78.0, 44.0, 30.0], Cutter.FOE, 5.0, Cutter.INK)
-	k.path("M574 492 Q630 488 652 424 Q668 420 664 448 Q656 506 590 516Z", Cutter.INK, 3.0)
-	for c: Array in [[390, 420, 476, 462, 11.0], [490, 452, 506, 500, 8.0], [420, 440, 460, 478, 6.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK, 6.0)
-	# Coat: one sweep from the neck, thrown out behind in four points.
-	k.path("M262 206 Q196 280 232 380 Q238 420 190 500 L276 452 L290 534 L330 460 L420 548 L408 452 L540 476 L448 384 Q440 300 392 230 Q330 160 262 206Z", Cutter.INK, 3.0)
-	for c: Array in [[246, 246, 250, 380, 15.0], [252, 400, 214, 474, 9.0], [290, 440, 292, 514, 9.0], [352, 440, 410, 526, 12.0], [420, 420, 520, 466, 11.0], [400, 260, 432, 372, 12.0], [372, 250, 400, 350, 6.0], [270, 300, 276, 400, 6.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.WHITE, 8.0)
-	for i in 3:
-		for j in 2:
-			k.path("M%d %d l16 -26 16 26 -16 28Z" % [296 + j * 42 + i * 5, 300 + i * 52 + j * 22], Cutter.WHITE)
-	# Head thrown back: a cheek full of wind, a long nose, a black hollow for the eye.
-	k.path("M222 226 Q196 150 236 94 Q300 60 360 110 Q396 180 350 250 Q280 280 222 226Z", Cutter.INK)
-	k.path("M214 138 Q206 160 176 182 Q170 196 196 196 L194 212 Q200 220 190 226 Q206 252 246 246 Q276 224 262 190 Q240 172 250 140Z", Cutter.WHITE)
-	k.path("M214 150 Q236 142 250 152 Q240 172 218 168Z", Cutter.INK)
-	k.cut(Vector2(220, 160), Vector2(238, 157), 5.0, Cutter.FOE)
-	for c: Array in [[258, 200, 236, 214, 5.0], [262, 216, 236, 230, 5.0], [248, 178, 224, 186, 4.0], [250, 234, 228, 240, 4.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.INK)
-	for c: Array in [[300, 150, 330, 210, 8.0], [280, 150, 296, 220, 7.0], [330, 130, 360, 190, 8.0]]:
-		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.WHITE, 8.0)
-	k.path("M160 132 Q240 96 250 60 Q320 10 400 44 Q430 90 500 104 Q430 150 330 138 Q240 120 160 132Z", Cutter.INK, 4.0)
-	k.cut(Vector2(186, 126), Vector2(330, 118), 9.0, Cutter.WHITE, 8.0)
-	k.cut(Vector2(268, 64), Vector2(300, 100), 9.0, Cutter.WHITE, 6.0)
-	k.cut(Vector2(340, 40), Vector2(390, 96), 8.0, Cutter.WHITE, -8.0)
-	k.path("M248 78 Q330 50 410 70 L420 92 Q330 72 246 100Z", Cutter.FOE, 3.0, Cutter.INK)
-	# The pipe, long as an arm, and the mouth of it.
-	var pipe := [Vector2(202, 214), Vector2(90, 216), Vector2(-16, 236)]
-	k.band(pipe, [17.0, 26.0, 46.0], Cutter.WHITE, 6.0, Cutter.INK)
-	for x: float in [60.0, 30.0, 4.0]:
-		k.round(Vector2(x, 222), 5.0, Cutter.INK, 0.0, Cutter.INK, x, 1.0, 9)
-	k.path("M14 204 Q-30 190 -84 120 L-108 356 Q-40 300 10 264Z", Cutter.INK, 5.0)
-	k.path("M-84 120 Q-116 236 -108 356 L-138 338 Q-152 236 -110 130Z", Cutter.FOE, 4.0, Cutter.INK)
-	k.comb(k.through([Vector2(-92, 150), Vector2(-104, 240), Vector2(-102, 330)]), 92.0, 11.0, 10, 4.0, Cutter.WHITE, 0.0)
-	# Two thin arms, elbows out; fingers going on the stops.
-	for h: Array in [[300, 270, 250, 356, 160, 330, 112, 244, 0.0, 128], [280, 250, 224, 300, 190, 286, 176, 236, 1.0, 190]]:
-		var arm := k.through([Vector2(h[0], h[1]), Vector2(h[2], h[3]), Vector2(h[4], h[5]), Vector2(h[6], h[7])])
-		k.band(arm, [80.0, 62.0, 42.0, 22.0], Cutter.INK, 4.0)
-		k.cut(Vector2(h[2] - 4, h[3] + 8), Vector2(h[6] + 12, h[7] + 24), 9.0, Cutter.WHITE, 12.0)
-		k.path("M%d 262 L%d 232 L%d 226 L%d 268Z" % [h[9] - 10, h[9] - 46, h[9] + 2, h[9] + 8], Cutter.INK, 3.0)
-		for i in 4:
-			var up := 0.0
-			if t < TURN and (beat + i * 2 + i) % 3 == 0:
-				up = 12.0
-			k.band([Vector2(h[9] - i * 14, 246), Vector2(h[9] - 4 - i * 14, 222 - up), Vector2(h[9] - 10 - i * 14, 206 - up)], [13.0, 11.0, 0.0], Cutter.INK, 2.4)
-	k.pop()
+		for q in 23:
+			var u := q / 22.0 * out
+			var far := u * (k.half + 360.0)
+			var wave := sin(13.0 * u - 0.75 * f + i * 0.49)
+			var rise := (395 + i * 41.0) * (1.0 - pow(1.0 - u, 4.0))
+			line.append(bell + Vector2(far, -rise + (6.0 + 38.0 * u) * wave))
+		k.band(line, [2.0, 7.0 + 9.0 * k.roll(i, 2.0), 9.0 + 16.0 * k.roll(i, 5.0), 0.0], Cutter.FOE if i == 2 or i == 5 else Cutter.WHITE)
 
 
 ## A rat on its hind legs, all black. `step` 0-5; `turned` 0 its side, 1 half round, 2 its face.

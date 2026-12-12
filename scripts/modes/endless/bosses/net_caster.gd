@@ -725,7 +725,7 @@ func _draw_net_bands(net: Dictionary) -> void:
 		if flat_dist(anchor, end_pt) < 0.25:
 			anchor = edge_at + Vector3.UP * 0.45
 		var mid: Vector3 = anchor.lerp(end_pt, 0.5) - Vector3.UP * 0.16
-		Marks.stroke(rope, PackedVector3Array([anchor, mid, end_pt]), 0.11, Color("191512"), lift)
+		Marks.stroke(rope, PackedVector3Array([anchor, mid, end_pt]), 0.15, Color("191512"), lift)
 
 
 ## Scratches on the stone behind a net he hauls, each lying where it was dragged a while.

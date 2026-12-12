@@ -336,7 +336,8 @@ func _physics_process(delta: float) -> void:
 		surging = false
 		return
 	big_gorge_left = maxf(0.0, big_gorge_left - delta)
-	surging = _bot_wants_surge() if bot_mode else (Input.is_action_pressed("surge") and not _pointer_on_tuner())
+	_glide_pad_circle(delta)
+	surging = _bot_wants_surge() if bot_mode else ((Input.is_action_pressed("surge") or _pad_surges()) and not _pointer_on_tuner())
 	_aim_surge()
 	if bot_mode and surging:
 		var bc := _get_colony()
@@ -502,8 +503,49 @@ func _input(event: InputEvent) -> void:
 
 ## The pointer within this of the Lead Rat (m) is the Surge round it.
 const SURGE_SELF := 2.5
-## A pad's right stick at full tilt points this far ahead of the Lead Rat (m).
-const SURGE_PAD_REACH := 12.0
+## A pad's circle (the user's call of 2026-12-11: the right stick alone, slower and
+## placed, not a direction): the stick's tilt, eased so the middle of its throw is fine,
+## covers the same share of the visible ground at every Colony size. The
+## stick tilted, or the circle not yet home, is a Surge without RT.
+const SURGE_PAD_REACH := 0.43
+const SURGE_PAD_GLIDE := 9.0
+## The circle's offset from the Lead Rat (flat).
+var pad_circle := Vector3.ZERO
+
+
+## The right stick past its dead middle (get_vector takes the aim actions' 0.2 off and
+## spreads the rest over 0..1), eased so the first half of the throw sets the circle
+## near the Lead Rat with room to place it.
+static func pad_stick() -> Vector2:
+	var v := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	var m := clampf(v.length(), 0.0, 1.0)
+	return v.normalized() * pow(m, 1.5) if m > 0.0 else Vector2.ZERO
+
+
+func pad_reach() -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return 13.0
+	var pane := get_viewport().get_visible_rect().size
+	var aspect := pane.x / maxf(1.0, pane.y)
+	var height := cam.size if cam.keep_aspect == Camera3D.KEEP_HEIGHT else cam.size / aspect
+	return height * minf(1.0, aspect) * SURGE_PAD_REACH
+
+
+func _glide_pad_circle(delta: float) -> void:
+	if not UiKit.is_gamepad() or bot_mode:
+		pad_circle = Vector3.ZERO
+		return
+	var s := pad_stick()
+	var reach := pad_reach()
+	var want := Vector3(s.x, 0.0, s.y) * reach
+	var d := pad_circle.distance_to(want)
+	pad_circle = pad_circle.move_toward(want, clampf(d * 4.5, 2.5, maxf(SURGE_PAD_GLIDE, reach * 0.85)) * delta)
+
+
+## The pad Surges by itself: the stick is tilted, or its circle is still out.
+func _pad_surges() -> bool:
+	return UiKit.is_gamepad() and (pad_stick() != Vector2.ZERO or pad_circle.length() > SURGE_SELF)
 
 func _aim_surge() -> void:
 	surge_point = Vector3.INF
@@ -516,15 +558,14 @@ func _aim_surge() -> void:
 
 
 ## Where the player points on the ground now: under the mouse, or on a pad the
-## right stick's spot ahead of the Lead Rat (INF with the stick at rest).
+## circle the right stick steers (INF while it is home on the Lead Rat).
 func pointed_spot() -> Vector3:
 	if is_finite(aim_override.x):
 		return aim_override
 	if UiKit.is_gamepad():
-		var v := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
-		if v.length() < 0.2:
+		if pad_circle.length() < 0.2:
 			return Vector3.INF
-		return global_position + Vector3(v.x, 0.0, v.y) * SURGE_PAD_REACH * minf(1.0, v.length())
+		return global_position + pad_circle
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null or not pointer_moved:
 		return Vector3.INF

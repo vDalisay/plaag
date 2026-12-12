@@ -2,13 +2,8 @@ extends RefCounted
 ## The Road of Areas (docs/plan/contrast-and-pressure.md, Decisions 9, 13, 14, 15;
 ## GLOSSARY.md: Area): one table of the built Areas and their difficulty step.
 ## The whole road runs the town, the Harbour, the Plague Pits, the Countryside and
-## the Abbey (step 0 to 4). Walk on never skips ahead (the user, 2026-12-08): an
-## Area's "next" is the next Area only once that one is built, and until then its
-## end boss offers only End here. Today the town walks on to the Harbour, the
-## Harbour to the Plague Pits and the Pits to the Countryside, and the Countryside
-## ends the road: there Walk on past the Cherub brings the Archangel on its own
-## streets (schedule.gd archangel_beyond; the user, 2026-12-08). The Abbey
-## (--area=abbey) is reached by flag until its streets exist.
+## the Abbey (step 0 to 4). Walk on leads into a fresh Area clock each time.
+## The Archangel falls at the end of the Abbey and offers only End here.
 ##   The Town        (reliquary_end; all four of today's Exterminators; step 0)
 ##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster; step 1)
 ##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
@@ -19,8 +14,8 @@ extends RefCounted
 ##
 ## The Harbour, the Plague Pits and the Countryside have their own streets and
 ## ground (harbour_chunk.gd, pits_chunk.gd, field_chunk.gd) and dress the town's
-## buildings until their own are cut. The Abbey uses the town's ground and building
-## kit as stand-ins until its art is cut. Changing an Area's
+## buildings until their own are cut. Abbey halls and side chapels are built
+## together (abbey_chunk.gd). Changing an Area's
 ## Exterminators, kit, townsfolk, end boss or next Area is a one-line edit in ROAD below.
 
 ## Per-Area difficulty step multipliers applied as pow(step_mult, area.step):
@@ -62,6 +57,10 @@ const PITS_STREETS: Array[String] = [
 ## stand among them where the lattice puts them.
 const COUNTRYSIDE_STREETS: Array[String] = [
 	"stubble", "ploughed", "sheepfold", "farmstead", "orchard", "mill", "shrine", "crossroads",
+]
+
+const ABBEY_STREETS: Array[String] = [
+	"nave", "cloister", "refectory", "scriptorium", "ossuary",
 ]
 
 const ROAD: Array[Dictionary] = [
@@ -120,15 +119,15 @@ const ROAD: Array[Dictionary] = [
 		"end_boss": "cherub_end",
 		"end_boss_title": "The Cherub",
 		"step": 3,
-		"next": "",                 # the Abbey, once built; until then Walk on brings the Archangel here
+		"next": "abbey",
 	},
 	{
 		"id": "abbey",
 		"name": "The Abbey",
-		"ground_kit": "town",       # stand-in; Abbey art needed
-		"building_kit": "town",     # stand-in; Abbey art needed
-		"streets": TOWN_STREETS,
-		"townsfolk": "town",        # stand-in; Abbey townsfolk art needed
+		"ground_kit": "abbey",
+		"building_kit": "abbey",
+		"streets": ABBEY_STREETS,
+		"townsfolk": "abbey",
 		"exterminators": [],
 		"end_boss": "archangel",
 		"end_boss_title": "The Archangel",
@@ -205,7 +204,7 @@ static func streets_of(id: String) -> Array[String]:
 	return out if not out.is_empty() else TOWN_STREETS.duplicate()
 
 
-## Whose streets and ground an Area is built of: "town" or "harbour".
+## Whose streets and ground an Area is built of.
 static func ground_kit_of(id: String) -> String:
 	return str(of(id).get("ground_kit", "town"))
 

@@ -67,6 +67,12 @@ func setup(owner_crowd: Node) -> void:
 		add_child(figures)
 
 
+func _exit_tree() -> void:
+	# Release the back reference when Walk on ends a street mid-encounter.
+	for company in companies:
+		company.band = null
+
+
 ## Companies wanted in the streets round the Lead Rat.
 static func wanted(minute: float) -> int:
 	return 0 if minute < 3.5 else 1 if minute < 5.5 else 2 if minute < 7.5 else 3 if minute < 9.5 else 4 if minute < 11.5 else 5
@@ -102,6 +108,7 @@ func step(delta: float) -> void:
 		_step(c, delta)
 		if look and _look(c):
 			_dismiss(c)
+			c.band = null
 			companies.remove_at(i)
 	for i in range(_shields.size() - 1, -1, -1):
 		var s := _shields[i]

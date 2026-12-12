@@ -41,7 +41,7 @@ const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 
 ## The sheet printed: its world rect (black past the paper's torn edge), pixels a
 ## metre, and tiles across and down.
-const SHEET := Rect2(-66.0, -31.0, 132.0, 62.0)
+const SHEET := Rect2(-66.0, -33.0, 132.0, 66.0)
 const PX := 56.0
 const TILES := Vector2i(4, 2)
 ## The paper and the inks, as the page pass reads them.
@@ -56,7 +56,7 @@ const GLINT := "#7cc4b6"
 ## to, and drawn smaller while it stands.
 const PRINT_PX := 66.0
 ## The landmarks printed apart in the game, by the place they are the threshold of.
-const MARKS := ["countryside", "harbour", "pits", "town", "nest", "starstone", "night"]
+const MARKS := ["countryside", "harbour", "pits", "town", "abbey", "nest", "starstone", "night"]
 ## The things on the desk, by name: where each stands (metres on the ground). They are
 ## drawn as the camera sees them from over the desk (_stand()), not as the map's
 ## pictograms are; the candle burns in the room's dark north-east corner, where its
@@ -156,7 +156,7 @@ func svg(apart := false) -> String:
 	for id: String in _burnt():
 		_scorch(id)
 	for row: Array in [["countryside", _farmstead, _farmstead_ruin], ["harbour", _harbour, _harbour_ruin],
-			["pits", _church, _church_ruin], ["town", _city, _city_ruin], ["abbey", _ruins, null], ["nest", _burrow, null],
+			["pits", _church, _church_ruin], ["town", _city, _city_ruin], ["abbey", _abbey, _ruins], ["nest", _burrow, null],
 			["starstone", _ring, null], ["night", _night_tree, null]]:
 		_landmark(row[0], _cast_under.bind(row[0], row[1]), _cast_under.bind(row[0], row[2]) if row[2] != null else null)
 	_rolls()
@@ -504,16 +504,17 @@ func _rolls() -> void:
 		var outer := inner + side * 5.6
 		var x0 := minf(inner, outer)
 		var x1 := maxf(inner, outer)
-		var z0 := r.position.y - 2.4
-		var z1 := r.end.y + 1.6
+		var z0 := r.position.y - 1.65
+		var z1 := r.end.y + 1.55
 		var body: Array = []
-		body.append(Vector2(x0 + 0.4, z0))
-		body.append(Vector2(x1 - 0.4, z0 - 0.3))
+		var middle := (x0 + x1) * 0.5
+		body.append(Vector2(x0, z0))
+		body.append(Vector2(x1, z0))
 		var z := z0
 		while z < z1:
 			z += _rng.randf_range(0.6, 1.4)
 			body.append(Vector2(x1 + _j(0.12), minf(z, z1)))
-		body.append(Vector2(x0 + 0.3, z1 + 0.4))
+		body.append(Vector2(x0, z1))
 		var back: Array = []
 		z = z1
 		while z > z0:
@@ -533,15 +534,24 @@ func _rolls() -> void:
 				zz += l + _rng.randf_range(0.4, 2.2)
 			xs -= side * _rng.randf_range(0.3, 0.45)
 			k += 1
-		# The curl at the foot and at the head: a spiral.
-		for end: float in [z0 + 1.2, z1 - 1.0]:
-			var c := Vector2((x0 + x1) * 0.5, end)
+		# Show the open cross section beyond the body. Curl one continuous
+		# strip under itself with a dark core and a narrow lifted lip.
+		for end: float in [z0, z1]:
+			var c := Vector2(middle, end)
+			var down := 1.0 if end == z1 else -1.0
+			_poly(_oval(c, 2.84, 1.53, 32), PAPER, INK, 0.33)
 			var spiral: Array = []
-			for i in 46:
-				var a := float(i) * 0.36 * (1.0 if side > 0 else -1.0)
-				var rr := 2.4 - float(i) * 0.048
-				spiral.append(c + Vector2(cos(a) * rr, sin(a) * rr * 0.7))
-			_line(spiral, INK, 0.28)
+			for i in 64:
+				var u := float(i) / 63.0
+				var a := -0.45 + u * TAU * 2.27
+				var rr := 2.65 - u * 2.38
+				spiral.append(c + Vector2(side * cos(a) * rr, down * sin(a) * rr * 0.51))
+			_line(spiral, INK, 0.31)
+			_poly(_oval(c, 0.63, 0.34), INK)
+			for cut_index in 4:
+				var foot := c + Vector2(side * (2.31 - 0.36 * cut_index), -down * (1.3 + cut_index * 0.15))
+				_poly([foot, foot + Vector2(-0.18 * side, -down * 0.33),
+						foot + Vector2(-side * 0.11, -down * (4.4 - cut_index * 0.84))], INK)
 
 
 # ---------------------------------------------------------------- the desk
@@ -554,7 +564,11 @@ func _shadow() -> void:
 	for side: float in [-1.0, 1.0]:
 		var inner := r.position.x if side < 0 else r.end.x
 		var x0 := minf(inner, inner + side * 5.6)
-		_poly(_box(x0 + off.x, r.position.y - 2.4 + off.y, x0 + 5.6 + off.x, r.end.y + 2.0 + off.y), INK)
+		var z0 := r.position.y - 1.65 + off.y
+		var z1 := r.end.y + 1.55 + off.y
+		_poly(_box(x0 + off.x, z0, x0 + 5.6 + off.x, z1), INK)
+		for edge in [z0, z1]:
+			_poly(_oval(Vector2(x0 + off.x + 2.8, edge), 2.8, 1.55), INK)
 
 
 ## An ellipse about `c`, `rx` by `rz`, as points (from east, turning south).
@@ -1877,7 +1891,7 @@ func _merlons(x0: float, x1: float, y: float, h: float, w := 0.42) -> void:
 ## A square tower in three-quarter view on `base`: its front lit and edged black,
 ## its side in shade running back toward `side`, and its head: "crenels", "roof"
 ## (a pyramid `cap` high) or "spire" (`cap` high, pinnacles at its corners).
-func _tower3(base: Vector2, w: float, h: float, side: float, head := "crenels", cap := 0.0) -> void:
+func _tower3(base: Vector2, w: float, h: float, side: float, head := "crenels", cap := 0.0, plain := false) -> void:
 	var hw := w * 0.5
 	var top := base.y - h
 	var back := Vector2(side * w * 0.42, -w * 0.3)
@@ -1889,7 +1903,7 @@ func _tower3(base: Vector2, w: float, h: float, side: float, head := "crenels", 
 	# Its slits and windows.
 	var pair := w > 2.2
 	for row: float in [0.3, 0.62]:
-		if h * (1.0 - row) < 1.2:
+		if plain or h * (1.0 - row) < 1.2:
 			continue
 		if pair:
 			for s: float in [-0.25, 0.25]:
@@ -2106,6 +2120,44 @@ func _city(b: Vector2) -> void:
 	_brush(_rough([l + Vector2(-1.4, 0.2), p1 + Vector2(0.0, 0.3), b + Vector2(0.0, 0.45), p2 + Vector2(0.0, 0.3), r + Vector2(1.4, 0.2)], 0.06, 0.5, false), 0.55)
 
 
+## The Abbey. The round window over the door and the two dim walks behind
+## it can still be found in the tower and the broken arches after the fire.
+func _abbey(b: Vector2) -> void:
+	_cypress(b + Vector2(-5.3, -0.5), 4.7)
+	_cypress(b + Vector2(5.1, -0.24), 3.2)
+	_tower3(b + Vector2(-3.3, -0.9), 1.65, 4.7, -1.0, "spire", 2.45, true)
+	_tower3(b + Vector2(3.2, -1.1), 1.8, 3.9, 1.0, "spire", 1.65, true)
+	for s: float in [-1.0, 1.0]:
+		var sill := b + (Vector2(-3.3, -3.72) if s < 0 else Vector2(3.2, -3.83))
+		for i: float in [-1.0, 1.0]:
+			_poly(_rough(_arch(sill.x + i * 0.24, sill.y, 0.31, 1.37 if s < 0 else 0.84), 0.02), INK)
+		_brush([sill + Vector2(-0.75, 0.11), sill + Vector2(0.65, 0.06)], 0.1)
+	# The cloister roof dips into the shadow of the great tower.
+	_cut([b + Vector2(-5.2, -1.9), b + Vector2(-4.3, -3.2), b + Vector2(3.9, -3.6),
+			b + Vector2(5.0, -2.0), b + Vector2(4.85, 0.1), b + Vector2(-5.0, 0.05)], INK, 0.04)
+	for x: float in [-4.42, -3.45, -2.52, 2.25, 3.18, 4.15]:
+		_poly(_rough(_arch(b.x + x, b.y, 0.65, 1.67 + _j(0.13)), 0.025), PAPER)
+		_sliver(b + Vector2(x - 0.38, -2.02), b + Vector2(x + 0.49, -2.1), 0.12)
+	_tower3(b + Vector2(0.0, -0.18), 2.85, 5.85, 1.0, "spire", 2.2, true)
+	for i: int in [-2, -1, 0, 1, 2]:
+		_poly(_arch(b.x + 0.41 * i, b.y - 4.96, 0.24, 0.72 - 0.06 * absi(i)), INK)
+	var rose := b + Vector2(0.0, -3.77)
+	_blob(rose, 1.0)
+	# Seven petals round the dark heart of the rose window.
+	for i in 7:
+		var ray := Vector2.UP.rotated(TAU * i / 7.0)
+		_sliver(rose + ray * 0.83, rose + ray * 0.13, 0.28)
+	for s: float in [-1.0, 1.0]:
+		var flank := b + Vector2(1.13 * s, -0.16)
+		_cut([flank, flank + Vector2(0.09 * s, -2.91), flank + Vector2(0.26 * s, -3.52),
+				flank + Vector2(0.53 * s, 0.0)], INK, 0.03)
+		_sliver(flank + Vector2(0.27 * s, -0.24), flank + Vector2(0.23 * s, -1.91), 0.11)
+	_poly(_rough(_arch(b.x, b.y - 0.14, 1.39, 2.17), 0.04), INK)
+	_sliver(b + Vector2(-0.49, -1.75), b + Vector2(-0.54, -0.52), 0.11)
+	_brush(_rough([b + Vector2(-5.5, 0.05), b + Vector2(-1.0, 0.22),
+			b + Vector2(4.8, 0.09)], 0.06, 0.4, false), 0.32)
+
+
 ## The Abbey: ruins, a tower broken off with a window open high in it, walls
 ## standing with their arches open, the stones about them.
 func _ruins(b: Vector2) -> void:
@@ -2132,6 +2184,8 @@ func _ruins(b: Vector2) -> void:
 	_cut([b + Vector2(5.6, 0.3), b + Vector2(5.7, -1.0), b + Vector2(6.3, -0.7), b + Vector2(6.5, 0.3)], INK, 0.03)
 	for i in 11:
 		_blob(b + Vector2(_rng.randf_range(-5.6, 6.0), _rng.randf_range(0.3, 1.2)), _rng.randf_range(0.18, 0.42))
+	_fire(b + Vector2(-2.2, -1.8))
+	_fire(b + Vector2(3.8, -1.0), false)
 
 
 ## The Nest: a bank with the burrow's black mouth in it, its lip cut in paper,

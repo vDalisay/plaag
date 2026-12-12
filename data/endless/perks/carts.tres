@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "carts"
 title = "Dead Carts"
 text = "A cart comes for the dead. Mourners run after it, and at fourteen bodies it tips over and bursts. Each stack adds a cart."
+tier = 1
 archetype = "Contagion"
 max_stacks = 3
 effects = {"carts": 1}

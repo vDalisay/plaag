@@ -78,39 +78,8 @@ const PACE := 3.4
 const GROUND_PX := 4.2
 const DIM_BONE := Color("#a8977a")
 const SCRATCH_GREY := Color("#6b6157")
-const FAINT := Color("#3a312a")
-const TALLY_OFF := Color("#4a3e33")
-## Stand-in art keys for new chambers until their own i_<id> pieces are cut.
-const STANDIN_ICONS := {
-	"wide_hand": "i_reroll",
-	"grasp": "i_amount",
-	"lock": "i_banish",
-	"lean": "i_luck",
-	"start_rats": "i_amount",
-	"first_hand": "i_cooldown",
-	"rage_start": "i_might",
-	"rage_fill": "i_move_speed",
-	"rage_burn": "i_duration",
-	"running_feed": "i_recovery",
-	"fetch": "i_magnet",
-	"rage_auto": "i_area",
-	"unlock_danse": "i_curse",
-	"unlock_hellmouth": "i_might",
-	"unlock_clock": "i_cooldown",
-	"unlock_ship": "i_area",
-	"unlock_great_crow": "i_revival",
-	"unlock_burrow": "i_armour",
-	"unlock_rooftop": "i_move_speed",
-	"unlock_swap": "i_skip",
-	"unlock_bloaters": "i_growth",
-	"unlock_plague_bearers": "i_area",
-	"unlock_sewer_brutes": "i_max_health",
-	"unlock_runners": "i_move_speed",
-	"unlock_tally": "i_cooldown",
-	"unlock_knot": "i_amount",
-	"unlock_rib": "i_reroll",
-	"unlock_glass": "i_banish",
-}
+const FAINT := Color("#57493b")
+const TALLY_OFF := Color("#796b57")
 
 var half := 640.0
 var fx0 := -240.0          # the tree's room starts here on the page
@@ -425,15 +394,11 @@ func _bake() -> void:
 		return   # nothing sees it, and its SVG workers never finish there (quitting waits on them)
 	_baking = true
 	# The ground is the size of the warren: past GROUND_PX a unit it only costs memory.
-	var jobs: Array = [["ground", "ground", minf(ps, GROUND_PX), 0, true], ["hub", "hub", ps * 1.2, 0, true], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true]]
-	var seen_icons := {}
+	var jobs: Array = [["proof_ground", "proof_ground", Woodcut.pixel_scale(self) * 1.15, 0, true], ["ground", "ground", minf(ps, GROUND_PX), 0, true], ["hub", "hub", ps * 1.2, 0, true], ["bonemark", "i_bonemark", Woodcut.pixel_scale(self) * 0.4, 0, true]]
 	for id: String in Cuts.NODES:
-		var icon := _icon(id)
-		if seen_icons.has(icon):
-			continue
-		seen_icons[icon] = true
+		var icon := "i_" + id
 		for d in 4:
-			jobs.append(["%s@%d" % [icon, d], icon, ps * ICON_S * 1.4, d, true])
+			jobs.append(["%s@%d" % [icon, d], icon, maxf(ps * ICON_S * 1.4, Woodcut.pixel_scale(self) * 1.20) if d == 0 else ps * ICON_S * 1.4, d, true])
 	# the tunnel rats: four drawings of the gallop, two of the dig
 	for k in 4:
 		jobs.append(["run%d" % k, "trun%d" % k, ps * RAT_S * 2.0, 0, true])
@@ -643,7 +608,7 @@ func _draw_tunnels() -> void:
 		var dug := _dug(id)
 		var from := 0.0
 		if dug > 0.0:
-			var w := 9.0 if on else 7.5
+			var w := 11.0 if on else 7.5
 			t.draw_colored_polygon(_channel(pts, dug, w, salt), MenuArt.BONE_COLOR)
 			if dug >= 1.0:
 				# chips in the floor
@@ -656,10 +621,10 @@ func _draw_tunnels() -> void:
 			from = dug
 		if Nest.is_open(id) or dug > 0.0:
 			# scratched out: knife marks along the way, waiting to be dug
-			_marks(pts, from, _scratched(id), 3, 2, MenuArt.BONE_COLOR if on else SCRATCH_GREY, 1.15 if on else 0.8)
+			_marks(pts, from, _scratched(id), 3, 2, MenuArt.BONE_COLOR if on else SCRATCH_GREY, 2.1 if on else 1.1)
 		else:
 			# locked: the line the rats will dig, barely there
-			_marks(pts, 0.0, 1.0, 3 if on else 4, 1, SCRATCH_GREY if on else FAINT, 0.9 if on else 0.6)
+			_marks(pts, 0.0, 1.0, 3 if on else 4, 1, DIM_BONE if on else FAINT, 1.7 if on else 0.9)
 
 
 ## Knife marks along `pts` from share `f0` to `f1`: each `span` points long, one every `every`.
@@ -892,12 +857,13 @@ func _draw_rooms() -> void:
 			_rim(c, R, 5.0 if hover and lit else 3.4, salt, col)
 			dim = 1 if lit else 2
 			if hover:
-				dim -= 1
+				dim = 0
 		elif hover:
-			# locked: where the hollow will be, a grey edge; the icon a tone up
-			_rim(c, R * 0.92, 1.8, salt + 5, SCRATCH_GREY)
-			dim = 2
-		var key := _icon(id)
+			# Revealed by focus, still undug. Keep the route and rim broken.
+			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.INK_COLOR)
+			_rim(c, R, 2.0, salt + 5, DIM_BONE)
+			dim = 1
+		var key := "i_" + id
 		var isz := ICON_S * s * (0.86 if dim == 3 else 1.0)
 		if o >= 2 and o < OPEN:
 			isz *= float(POP[o - 2])
@@ -927,6 +893,11 @@ func _draw_rooms() -> void:
 				rm.draw_colored_polygon(PackedVector2Array([Vector2(tx - 1.8, ty), Vector2(tx + 2.2, ty - 0.6), Vector2(tx + 1.0, ty + lh), Vector2(tx - 1.6, ty + lh - 0.6)]), col)
 		# the claw at the chamber in focus
 		if hover:
+			# Pale chips point inwards even on hatching or a red tally.
+			var tip := c + Vector2(R + 2.0, -2.0)
+			var arrow := PackedVector2Array([tip, tip + Vector2(15, -8), tip + Vector2(12, -2), tip + Vector2(18, 5)])
+			rm.draw_colored_polygon(arrow, MenuArt.BONE_COLOR)
+			rm.draw_colored_polygon(PackedVector2Array([tip + Vector2(4, 0), tip + Vector2(18, -8), tip + Vector2(13, -2)]), MenuArt.RED_COLOR)
 			var at := c + Vector2(-R - 22.0, -R - 2.0)
 			for q in 3:
 				var a := at + Vector2(q * 6.5, q * 1.4)
@@ -979,12 +950,24 @@ func _chunks(c: Vector2, R: float, salt: int, o: int) -> void:
 		_rooms.draw_colored_polygon(ink, MenuArt.INK_COLOR)
 
 
-## The icon a chamber shows (nest_cuts.gd's i_<id>, or a stand-in until cut).
-func _icon(id: String) -> String:
-	var own := "i_" + id
-	if Cuts.ART.has(own):
-		return own
-	return str(STANDIN_ICONS.get(id, "i_might"))
+## Focus in the margin borrows the print prepared for the tree.
+func draw_engraving(id: String, at: Vector2, height: float) -> void:
+	if not ready_art:
+		return
+	if id == "":
+		var hub := Art.box("hub")
+		words.draw_set_transform(at - Cuts.HUB * 1.36, 0.0, Vector2.ONE * 1.36)
+		words.draw_texture_rect(_tex["hub"], hub, false)
+		words.draw_set_transform(Vector2.ZERO)
+		return
+	words.draw_texture_rect(_tex["proof_ground"], Rect2(at - Vector2(102, 61), Vector2(202, 122)), false)
+	var key := "i_%s@0" % id
+	if not _tex.has(key):
+		return
+	var unit := height / 100.0
+	words.draw_set_transform(at - Vector2.ONE * (height * 0.5), 0.0, Vector2.ONE * unit)
+	words.draw_texture_rect(_tex[key], Art.box("i_might"), false)
+	words.draw_set_transform(Vector2.ZERO)
 
 
 ## The mark beside the Bones held (nest.gd's words).

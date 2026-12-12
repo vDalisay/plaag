@@ -3,7 +3,8 @@ extends Node3D
 ## stepped through its poses at twelve drawings a second in place of the rigged
 ## model, which goes on underneath for whoever hangs something on it. It is drawn
 ## over whatever crowds round it, and a hand-cut line in our red runs round it,
-## over roofs and people too, inside a thin bone edge. The crown on its head is
+## over roofs and people too, inside a thin bone edge; under a roof the red is
+## hatched with ink (lead_outline.gdshader). The crown on its head is
 ## chain_marks.gd's.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
@@ -137,6 +138,8 @@ func _chain() -> ShaderMaterial:
 			m.set_shader_parameter("width", LINE_WIDTH + EDGE if ring == 0 else LINE_WIDTH)
 			m.set_shader_parameter("tail_width", TAIL_LINE + TAIL_EDGE if ring == 0 else TAIL_LINE)
 			m.set_shader_parameter("way", Vector2.RIGHT.rotated(TAU * k / 6.0))
+			m.set_shader_parameter("hatch_under", ring == 1)
+			m.set_shader_parameter("under_ink", Rats.INK)
 			last.next_pass = m
 			last = m
 	return mask

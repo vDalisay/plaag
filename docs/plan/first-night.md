@@ -13,7 +13,7 @@ It supersedes docs/adr/0011's line that the first Play goes Telling then a Town 
 3. Let go: they flow back into their Follow.
 4. Pointing at the Lead Rat (within **default** 2.5 m of it) is the old Surge round it.
 5. Everything aimed "on Surge" (Plague Ship, Living Tide, Great Crow, Rat King, Drowned God, Champion's Sword, the Press if it reads Surge, the Shire's thresholds) aims at the pointed spot instead of the Lead Rat's facing.
-6. Pad: the right stick sets the spot ahead of the Lead Rat, **default** up to 12 m at full tilt; the right trigger surges as before. With the stick at rest the spot is the Lead Rat (old Surge).
+6. On a pad, teach the right stick alone to send and steer the Adults. RT also activates Surge and RB uses the Movement ability. Follow the [controller revision](../adr/0012-surge-goes-where-the-pointer-is.md) for zoom-relative reach.
 7. In play the system cursor is hidden and a small bone-white woodcut reticle drawn in the page's inks follows the mouse; while Surge is held a thin ink ring lies on the ground under it. Menus and the picker keep the ordinary cursor.
 
 Native: `ColonySim` takes a Surge point (`set_surge_point(Vector3)`); a surging Adult with no target goes to its ring slot round the point, and targets are found round the point (GDScript `_refresh_surge_targets`, Endless `ward.aim_surge`). Way-finding past walls toward a point not toward the Lead Rat slides along the wall (no second flow field in this pass).

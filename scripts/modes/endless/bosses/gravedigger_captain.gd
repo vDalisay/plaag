@@ -4,7 +4,6 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## (plus a matching physics barrier for the Lead Rat), never sealing the Lead Rat
 ## into a pocket. Marks each cave-in in enemy ink before collapsing the earth on
 ## rats caught inside, then closes trenches so the street opens again.
-## Stand-in art: Executioner figure/portrait and block tokens + ink seams.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -37,19 +36,6 @@ var _ward_next_dig_in := 0.0
 
 func runs_during_ward() -> bool:
 	return true
-
-
-func pose_action() -> String:
-	match action:
-		"mark_dig":
-			return "arc"
-		"cave_in":
-			return "block"
-		"recover":
-			return "stuck"
-		"rest":
-			return "land"
-	return action
 
 
 func ward_goal(phase_num: int) -> int:

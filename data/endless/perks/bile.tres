@@ -8,7 +8,6 @@ id = "bile"
 title = "Black Bile"
 text = "Miasma gives +5 Infection per pulse."
 archetype = "Contagion"
-rare = false
 max_stacks = 0
 effects = {"miasma_strength": 5}
 prerequisite = "miasma"

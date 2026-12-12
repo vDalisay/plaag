@@ -103,6 +103,7 @@ var _build_began := 0
 var _last_draw_us := 0
 var _drawn_3d := false
 var _settle_began := 0
+var _pumped := 0.0         # s already drawn by pump() inside the frame now ending
 
 
 ## Called by the street at its steps while it sets itself up: draws the ring when a
@@ -188,8 +189,10 @@ func _mark(key: String) -> void:
 		marks[key] = Time.get_ticks_msec() - _born
 
 
+## Printed at twice the screen's pixels and drawn down with their mipmaps: the thin
+## rims turn round the ring each drawing, and printed one to one they shimmer.
 func _bake() -> void:
-	var px := _px() * 1.04
+	var px := _px() * 2.0
 	var jobs: Array = []
 	for kin in 2:
 		for k in 4:
@@ -200,7 +203,7 @@ func _bake() -> void:
 		jobs.append([n, n, px, 0, true])
 	MenuArt.bake(self, jobs, func(out: Dictionary) -> void:
 		_tex = out
-		_baked_px = px / 1.04
+		_baked_px = px / 2.0
 		_mark("art")
 		_lift())
 
@@ -223,7 +226,9 @@ func _process(delta: float) -> void:
 	if not _lifted and _t > ART_WAIT:
 		_lift()
 	_read()
-	_advance(delta)
+	# The frame's time less what pump() already counted inside it, or the ring jumps.
+	_advance(maxf(0.0, delta - _pumped))
+	_pumped = 0.0
 	if state == "reading" and _packed != null and (_headless() or (_lifted and _t >= HOLD * 0.5 and shown >= READ_SHARE - 0.001)):
 		_build()
 		return
@@ -249,8 +254,10 @@ func _advance(delta: float) -> void:
 		var made := (Time.get_ticks_msec() - _build_began) / 1000.0
 		progress = lerpf(READ_SHARE, 1.0, minf(0.96, made / maxf(0.5, build_guess)))
 	_acc += delta
-	while _acc >= STEP:
-		_acc -= STEP
+	# One drawing at most a frame: a long frame slows the gallop, never skips a pose
+	# (skipped poses of thin rims read as a flicker).
+	if _acc >= STEP:
+		_acc = minf(_acc - STEP, STEP)
 		step += 1
 		# never ahead of the least time up, never in a leap
 		var want := minf(progress, 1.0 if _headless() else _t / HOLD)
@@ -348,6 +355,7 @@ func _pump() -> void:
 	worst_hold_ms = maxf(worst_hold_ms, gap / 1000.0)
 	_last_draw_us = now
 	_advance(minf(gap / 1000000.0, 0.25))
+	_pumped += gap / 1000000.0
 	_paint()
 	built_drawings += 1
 	RenderingServer.force_draw(true, gap / 1000000.0)

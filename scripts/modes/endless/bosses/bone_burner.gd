@@ -5,7 +5,6 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## erupts into a ring of fire built on WeaponComponent.FirePatch.
 ## Wards: breaking/scattering his blazing pyre (1 in Ward I, 2 in Ward II) breaks
 ## the Ward and leaves him exhausted.
-## Stand-in art: Rat-catcher figure/portrait, block/lantern pyre tokens, splinter bone token.
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -55,19 +54,6 @@ func runs_during_ward() -> bool:
 
 func walks_in_action() -> bool:
 	return action == "return_pyre"
-
-
-func pose_action() -> String:
-	match action:
-		"return_pyre":
-			return "walk"
-		"draw_bone":
-			return "bait"
-		"hurl_bone":
-			return "rage"
-		"recover":
-			return "taunt"
-	return action
 
 
 func ward_goal(phase_num: int) -> int:

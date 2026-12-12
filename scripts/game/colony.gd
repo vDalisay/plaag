@@ -166,6 +166,7 @@ var _zones: Array[Node3D] = []
 var _zone_center := PackedVector3Array()
 var _zone_radius := PackedFloat32Array()
 var _zone_time := PackedFloat32Array()
+var _has_persistent_zone := false
 var _scan_left := 0.0
 ## True while the Lead Rat holds Surge (and is out, alive).
 var surging := false
@@ -686,6 +687,8 @@ func _update_gorging(delta: float) -> void:
 	var lead_feed := is_feasting()
 	var feeders := sim.active_feeders() + (1 if lead_feed else 0)
 	var eaten := sim.max_corpse_eaten()
+	# A body marked max_gorge (a beaten boss, gatewarden.gd) is gorged at the full.
+	var full := false
 	if lead_feed:
 		var lc: Variant = lead.get("feeding_corpse")
 		if is_instance_valid(lc) and lc is Node3D:
@@ -693,10 +696,12 @@ func _update_gorging(delta: float) -> void:
 			var mm_v: Variant = (lc as Node3D).get("max_meals")
 			var mm := maxi(1, int(mm_v) if mm_v is int else 3)
 			eaten = maxf(eaten, clampf(1.0 - float(ml) / float(mm), 0.0, 1.0))
+			var mg: Variant = (lc as Node3D).get("max_gorge")
+			full = mg is bool and mg
 	# Followers at a body are a hum; the Lead Rat at one is a frenzy.
 	var want := 0.0
 	if lead_feed:
-		want = clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
+		want = 1.0 if full else clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
 	elif feeders > 0:
 		want = minf(0.22, 0.08 + feeders * 0.008)
 	var rate := 6.5 if want > gorge_intensity else 7.0
@@ -894,6 +899,17 @@ func lead_position() -> Vector3:
 func _lead_damage_point(_origin: Vector3) -> Vector3:
 	return lead.global_position
 
+## Same target as query_crowd, without packing a Dictionary per pursuer.
+func nearest_rat(center: Vector3, radius: float) -> Vector3:
+	var nearest := sim.nearest_follower(center, radius) if sim else Vector3.INF
+	if _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
+		var lp := _flat(_lead_damage_point(center))
+		var d2 := lp.distance_squared_to(_flat(center))
+		if d2 <= radius * radius and (not nearest.is_finite() or d2 < _flat(nearest).distance_squared_to(_flat(center))):
+			return lp
+	return nearest
+
+
 ## Crowd query combining Lead Rat + the sim's spatial hash (used by Fear, Cat, PlagueDoctor).
 func query_crowd(center: Vector3, radius: float) -> Dictionary:
 	var res := sim.query_crowd(center, radius) if sim else {"count": 0, "centre": center, "nearest": Vector3.INF, "nearest_d2": INF}
@@ -931,7 +947,7 @@ func settle() -> void:
 ## Kills every exposed follower matching `inside(pos: Vector3) -> bool` at once,
 ## bypassing single-wound clamping and rat health (for Elite, boss, Volley and
 ## Trebuchet hits). Never touches the Lead Rat.
-func kill_followers_where(inside: Callable) -> PackedVector3Array:
+func kill_followers_where(inside: Callable, spared := PackedInt32Array()) -> PackedVector3Array:
 	var killed := PackedVector3Array()
 	if sim == null or sim.rat_count() == 0:
 		return killed
@@ -939,7 +955,7 @@ func kill_followers_where(inside: Callable) -> PackedVector3Array:
 		if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
 			continue
 		var p: Vector3 = sim.rat_position(id)
-		if inside.call(p):
+		if inside.call(p) and not spared.has(id):
 			killed.append(p)
 			sim.kill_rat(id)
 	if not killed.is_empty():
@@ -1088,6 +1104,7 @@ func _refresh_zones() -> void:
 	_zone_center.clear()
 	_zone_radius.clear()
 	_zone_time.clear()
+	_has_persistent_zone = false
 	for n in get_tree().get_nodes_in_group("danger_zones"):
 		var z := n as Node3D
 		if z == null or z.is_queued_for_deletion() or not z.has_method("danger_contains"):
@@ -1098,11 +1115,19 @@ func _refresh_zones() -> void:
 		_zones.append(z)
 		_zone_center.append(_flat(c) if c is Vector3 else _flat(z.global_position))
 		_zone_radius.append(float(r) if r != null else 1.0)
-		_zone_time.append(float(t) if t != null else -1.0)
+		var left := float(t) if t != null else -1.0
+		_zone_time.append(left)
+		_has_persistent_zone = _has_persistent_zone or left < 0.0
 
 
 func has_zones() -> bool:
 	return not _zones.is_empty()
+
+
+## A passing attack warning must neither hide a fire nor make every person
+## search all the warnings when the street has no persistent hazards.
+func persistent_zone_at(p: Vector3) -> int:
+	return zone_at(p, -1.0) if _has_persistent_zone else -1
 
 
 func zone_at(p: Vector3, max_time := INF) -> int:

@@ -12,7 +12,6 @@ partner = "gnaw"
 evolution = "Drumbeat"
 evolved_text = "Surge waves reach 3 m farther and repeat every 1.5 s while held."
 evolved_hook = "drum"
-rare = false
 max_stacks = 2
 effects = {"wave": 1}
 prerequisite = ""

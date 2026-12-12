@@ -4,8 +4,7 @@ extends RefCounted
 ## big and pale: a bushy beard spilling over his chest, and the net, a great rope grid
 ## with lead on its hem, swinging from his fist as he goes, never on his back. Over it
 ## all a sou'wester with a flap that runs down his back like a tail. The haul rope is
-## coiled on his right arm, and the cork line hangs in its hoop from his left shoulder, a
-## ring of pale corks that is his shape when his beard is turned away. He throws the net over the swarm and hauls it in hand over
+## coiled on his right arm. Three floats cross the shoulder. He casts and hauls hand over
 ## hand, leaning back on the rope as on a mooring. Right is -X. Vectors are metres from
 ## his feet.
 
@@ -19,7 +18,6 @@ const FUR := Knife.FUR
 const RED := Knife.RED
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
-const BONE_FAR := Knife.BONE_FAR
 const RIM := 0.12
 ## His pale is printed flat, lit or not (foundry.gd): in lantern's dark a shaded bone
 ## sinks to black, and his beard and his net are what he is known by.
@@ -33,7 +31,6 @@ const SHOWN := ["walk0", "shake0", "measure0", "throw1", "haul0", "blown0", "war
 ## hem swung by `swing`; hang: from his right, swung back to cast; spread: held out before
 ## him by its top; pile: dropped in a heap by him. rope: where the haul rope runs to out
 ## of his right hand. chin: degrees down. hat: the sou'wester knocked off by so much.
-## corks: the cork line's coil moved by (out to his left, up, back); slant: its tilt.
 const POSES := {
 	# His roll: the weight thrown from one wide-set boot to the other, the net swinging.
 	"walk0": {"bend": [14, 18, 22, 4], "sway": [-9, -5, 0, 0], "rf": Vector3(-0.70, 0.0, 0.45), "lf": Vector3(0.72, 0.0, -0.38), "right": Vector3(-1.10, 1.80, 0.55), "left": Vector3(1.10, 2.35, 0.42), "carry": true, "swing": Vector3(0.18, 0.0, -0.30), "chin": -14},
@@ -53,9 +50,9 @@ const POSES := {
 	"payout": {"bend": [18, 24, 24, 6], "rf": Vector3(-0.80, 0.0, -0.20), "lf": Vector3(0.75, 0.0, 0.60), "right": Vector3(-0.60, 2.30, 1.65), "left": Vector3(0.85, 2.05, 0.25), "rope": Vector3(-0.3, 1.6, 5.0), "chin": -10},
 	"snap": {"bend": [-4, 0, 8, 2], "rf": Vector3(-0.70, 0.0, 0.55), "lf": Vector3(0.75, 0.0, -0.40), "right": Vector3(-0.40, 2.35, 1.40), "left": Vector3(0.30, 2.20, 0.95), "rope": Vector3(-0.2, 0.3, 4.5), "chin": -10},
 	# The haul: back on the rope as on a mooring, hand over hand.
-	"haul0": {"bend": [-18, -22, -14, -2], "sink": 0.25, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.20, 2.05, 1.60), "left": Vector3(0.28, 1.85, 0.45), "rope": Vector3(0.0, 0.25, 4.6), "corks": Vector3(1.15, -0.30, 0.25), "slant": -38, "chin": -10},
-	"haul1": {"bend": [-16, -20, -12, 0], "sink": 0.22, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.25, 1.85, 0.50), "left": Vector3(0.25, 2.10, 1.55), "rope": Vector3(0.0, 0.25, 4.6), "corks": Vector3(1.15, -0.30, 0.25), "slant": -38, "chin": -6},
-	"haul2": {"bend": [-22, -26, -18, -4], "sink": 0.30, "rf": Vector3(-0.62, 0.0, 1.05), "lf": Vector3(0.70, 0.0, -0.55), "right": Vector3(-0.22, 1.95, 1.10), "left": Vector3(0.22, 1.90, 0.70), "rope": Vector3(0.0, 0.25, 4.6), "corks": Vector3(1.15, -0.30, 0.25), "slant": -38, "chin": -14},
+	"haul0": {"bend": [-18, -22, -14, -2], "sink": 0.25, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.20, 2.05, 1.60), "left": Vector3(0.28, 1.85, 0.45), "rope": Vector3(0.0, 0.25, 4.6), "chin": -10},
+	"haul1": {"bend": [-16, -20, -12, 0], "sink": 0.22, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.25, 1.85, 0.50), "left": Vector3(0.25, 2.10, 1.55), "rope": Vector3(0.0, 0.25, 4.6), "chin": -6},
+	"haul2": {"bend": [-22, -26, -18, -4], "sink": 0.30, "rf": Vector3(-0.62, 0.0, 1.05), "lf": Vector3(0.70, 0.0, -0.55), "right": Vector3(-0.22, 1.95, 1.10), "left": Vector3(0.22, 1.90, 0.70), "rope": Vector3(0.0, 0.25, 4.6), "chin": -14},
 	# Blown: hands on his knees, the net dropped by his boot.
 	"blown0": {"bend": [34, 40, 30, 0], "sink": 0.35, "rf": Vector3(-0.78, 0.0, 0.30), "lf": Vector3(0.78, 0.0, -0.10), "right": Vector3(-0.74, 1.00, 0.62), "left": Vector3(0.76, 1.05, 0.40), "pile": true, "jaw": 0.8, "chin": -20},
 	"blown1": {"bend": [38, 44, 34, 4], "sink": 0.38, "rf": Vector3(-0.78, 0.0, 0.30), "lf": Vector3(0.78, 0.0, -0.10), "right": Vector3(-0.74, 0.98, 0.62), "left": Vector3(0.76, 1.02, 0.40), "pile": true, "jaw": 0.3, "chin": -14},
@@ -137,16 +134,9 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	if p.get("pile", false):
 		_pile(k, Vector3(1.65, 0.0, 0.60), 1.0)
 	_arms(k, h, p)
-	# The cork line hung in its coil from his left shoulder, beside the hat and clear of
-	# it, so the ring stands out of his black from before, from above and from behind.
-	var f := h.turn(3.6)
-	var rise := (f.y + Vector3.UP).normalized()
-	var back := (-f.z - rise * rise.dot(-f.z)).normalized()
-	var tilt := deg_to_rad(float(p.get("slant", -30.0)))
-	var across := f.x * cos(tilt) + rise * sin(tilt)
-	var upward := (rise * cos(tilt) - f.x * sin(tilt) + back * 0.35).normalized()
-	var slung: Vector3 = p.get("corks", Vector3(1.20, -0.30, 0.0))
-	_corks(k, h.at(3.6, PI, 0.42) + f.x * slung.x + rise * slung.y + back * slung.z, across, upward, Vector2(0.80, 0.80))
+	# Three floats sewn through the oilskin. The wide net is now the
+	# only ring he carries, and the hat breaks the skyline on its own.
+	_floats(k, h.at(4.02, -1.42, 0.23), h.at(3.66, -0.96, 0.27), h.at(2.91, -0.82, 0.26))
 	return k
 
 
@@ -215,7 +205,7 @@ static func _beard(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vecto
 	k.skin(k.pale, beard, 14, BONE)
 	# Its locks, hanging past it, none the same length.
 	k.rags(k.pale, beard, 3.3, [[-1.0, 0.30, 0.38], [-0.35, 0.28, 0.55], [0.30, 0.30, 0.44], [0.95, 0.28, 0.34]], BONE, 0.12)
-	for s2: Array in [[0.5, -0.55, 3.4, -0.70, 0.032], [0.7, 0.10, 3.6, 0.02, 0.03], [0.6, 0.62, 3.2, 0.78, 0.028], [1.4, -1.10, 3.0, -1.25, 0.024]]:
+	for s2: Array in [[0.5, -0.55, 3.4, -0.70, 0.086], [0.7, 0.10, 3.6, 0.02, 0.112], [0.6, 0.62, 3.2, 0.78, 0.081], [1.4, -1.10, 3.0, -1.25, 0.061]]:
 		k.gouge(beard, Vector2(s2[0], s2[1]), Vector2(s2[2], s2[3]), s2[4], INK, 0.12, 0.03, k.pale)
 	if jaw > 0.05:
 		var m := beard.at(0.55, 0.0, 0.04)
@@ -228,7 +218,7 @@ static func _beard(k: Knife, c: Vector3, face: Vector3, up: Vector3, left: Vecto
 static func _hat(k: Knife, at: Vector3, up: Vector3, ahead: Vector3, left: Vector3) -> void:
 	ahead = (ahead - up * ahead.dot(up)).normalized()
 	left = up.cross(ahead).normalized()
-	var crown := Knife.Hide.new([at, at + up * 0.22, at + up * 0.36, at + up * 0.42], [0.42, 0.40, 0.30, 0.11], 0.0, 2, Callable(), ahead)
+	var crown := Knife.Hide.new([at, at + up * 0.37, at + up * 0.68 - ahead * 0.06, at + up * 0.86 - ahead * 0.22], [0.54, 0.50, 0.32, 0.11], 0.0, 2, Callable(), ahead)
 	k.skin(k.dark, crown, 14, INK)
 	var n := 20
 	var rings := 3
@@ -292,7 +282,7 @@ static func _leads(k: Knife, h: Knife.Hide, u: float, sizes: Array) -> void:
 		var a := TAU * (i + 0.2 * sin(i * 1.7)) / sizes.size()
 		var at := h.at(u, a, 0.07)
 		var along := h.out(u, a).cross(h.turn(u).y).normalized()
-		k.marks.tube([at - along * float(sizes[i]), at, at + along * float(sizes[i])], [0.08, 0.11, 0.08], TRIM, 6)
+		k.marks.tube([at - along * float(sizes[i]), at, at + along * float(sizes[i])], [0.12, 0.17, 0.11], TRIM, 6)
 
 
 ## The net hanging from his fist: gathered at the horn, falling in a bell to the stone,
@@ -304,13 +294,15 @@ static func _carry(k: Knife, hand: Vector3, swing: Vector3, side: float) -> void
 	var bell := Knife.Hide.new(path, [Vector2(0.10, 0.10), Vector2(0.30, 0.26), Vector2(0.56, 0.46), Vector2(0.78, 0.62), Vector2(0.86, 0.68)], 0.2, 3,
 		func(u: float, a: float) -> float: return 1.0 + (0.11 * cos(a * 5.0 + u * 1.3) + 0.05 * cos(a * 9.0 + 0.4)) * smoothstep(0.5, 2.0, u), Vector3.BACK)
 	k.skin(k.dark, bell, 16, INK_FAR, false)
-	_netted(k, bell, 7, 2.1, 0.55, 4.0, 0.050)
+	_netted(k, bell, 5, 1.82, 0.55, 4.0, 0.060)
+	var snout := bell.at(2.84, -0.14, 0.075)
+	k.rat(k.dark, snout, (Vector3.LEFT + Vector3.UP * 0.44 + Vector3.BACK * 0.2).normalized(), 0.39)
 	# The hem's rope, thick, and its lead.
 	var hem := []
 	for j in 17:
 		hem.append(bell.at(4.0, TAU * j / 16.0, 0.05))
 	k.pale.tube(hem, Knife.taper(0.065, 0.065, 17), BONE, 5)
-	_leads(k, bell, 4.0, [0.13, 0.10, 0.14, 0.0, 0.12, 0.11, 0.14, 0.10, 0.12])
+	_leads(k, bell, 4.0, [0.19, 0.17, 0.21, 0.16, 0.18])
 	# The horn in his fist: the cords gathered and lashed.
 	k.pale.tube([hand + Vector3(0.0, 0.10, 0.0), hand + Vector3(0.02, -0.12, 0.0), hand.lerp(path[1], 0.6)], [0.11, 0.13, 0.15], BONE, 6)
 
@@ -320,7 +312,7 @@ static func _pile(k: Knife, at: Vector3, size: float) -> void:
 	var pile := Knife.Hide.new([at + Vector3(0, 0.04, 0), at + Vector3(0.05, 0.32 * size, 0.02), at + Vector3(0.08, 0.56 * size, 0.0)], [Vector2(1.00, 0.80) * size, Vector2(0.72, 0.58) * size, Vector2(0.22, 0.18) * size], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + 0.18 * cos(a * 4.0 + u * 2.0) + 0.10 * cos(a * 9.0 + 0.6), Vector3.BACK)
 	k.skin(k.dark, pile, 16, INK_FAR)
-	_netted(k, pile, 6, 1.4, 0.0, 2.0, 0.048)
+	_netted(k, pile, 5, 1.4, 0.0, 2.0, 0.045)
 	_leads(k, pile, 0.12, [0.12, 0.09, 0.13, 0.10, 0.0, 0.11, 0.12])
 
 
@@ -340,8 +332,8 @@ static func _spread(k: Knife, top: Array, low: Array, face: Vector3, wave: float
 		sheet.append(line)
 	# Diamonds: cords running down each way, some cut short by the edge.
 	for fam: float in [-1.0, 1.0]:
-		for i in 9:
-			var x0 := (i - 1.5 + 0.12 * sin(i * 2.1 + fam)) / 5.5
+		for i in 8:
+			var x0 := (i - 1.8 + 0.08 * sin(i * 2.1 + fam)) / 3.5
 			var path := []
 			for j in 9:
 				var y := j / 8.0
@@ -350,7 +342,7 @@ static func _spread(k: Knife, top: Array, low: Array, face: Vector3, wave: float
 					continue
 				path.append(_sheet_at(sheet, rows, cols, x, y) + face * 0.04)
 			if path.size() > 1:
-				k.pale.tube(path, Knife.taper(0.048, 0.052, path.size()), BONE, 4)
+				k.pale.tube(path, Knife.taper(0.058, 0.071, path.size()), BONE, 4)
 	var head := []
 	var foot := []
 	for j in 13:
@@ -365,7 +357,7 @@ static func _spread(k: Knife, top: Array, low: Array, face: Vector3, wave: float
 		var x := (i + 0.4 + 0.2 * sin(i * 2.3)) / leads.size()
 		var at := _sheet_at(sheet, rows, cols, x, 1.0) + face * 0.07
 		var along := (_sheet_at(sheet, rows, cols, minf(1.0, x + 0.05), 1.0) - _sheet_at(sheet, rows, cols, maxf(0.0, x - 0.05), 1.0)).normalized()
-		k.marks.tube([at - along * float(leads[i]), at, at + along * float(leads[i])], [0.08, 0.11, 0.08], TRIM, 6)
+		k.marks.tube([at - along * float(leads[i]), at, at + along * float(leads[i])], [0.12, 0.17, 0.11], TRIM, 6)
 
 
 static func _sheet_at(sheet: Array, rows: int, cols: int, x: float, y: float) -> Vector3:
@@ -414,38 +406,17 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		_spread(k, top, low, Vector3(0, 0.25, 1).normalized(), float(p.get("wave", 0.0)))
 
 
-## The cork line: a heavy rope coiled twice into a hoop round `c`, in the plane of `a0` and
-## `a1`, and threaded with fat pale corks, none the same and one gone. It is what nobody
-## else carries: a beaded ring, whole from behind, a knobbed arch over his hat from before.
-static func _corks(k: Knife, c: Vector3, a0: Vector3, a1: Vector3, r: Vector2) -> void:
-	var normal := a0.cross(a1).normalized()
-	var n := 24
-	for turn: int in 2:
-		var ring := []
-		for i in n + 1:
-			var t := TAU * i / float(n)
-			var sag := 1.0 - 0.08 * turn + 0.035 * sin(t * 3.0 + turn * 1.3)
-			ring.append(c + (a0 * cos(t) * r.x + a1 * sin(t) * r.y) * sag + normal * (0.06 * turn + 0.04 * sin(t * 2.0 + 0.7)))
-		k.dark.tube(ring, Knife.taper(0.08, 0.08, n + 1), INK, 6)
-	# [where round the hoop, length, girth]; rope shows between them, and low on his right
-	# one is lost.
-	for cork: Array in [[0.10, 0.50, 0.22], [1.02, 0.44, 0.20], [1.95, 0.52, 0.23], [2.90, 0.42, 0.19], [4.45, 0.48, 0.21], [5.40, 0.44, 0.20]]:
-		var t: float = cork[0]
-		var at := c + (a0 * cos(t) * r.x + a1 * sin(t) * r.y) * 1.02 + normal * 0.04
-		var along := (-a0 * sin(t) * r.x + a1 * cos(t) * r.y).normalized()
-		var half: float = cork[1] * 0.5
-		var girth: float = cork[2]
-		var body := Knife.Hide.new([at - along * half, at - along * half * 0.70, at + along * half * 0.70, at + along * half],
-			[girth * 0.80, girth, girth * 0.97, girth * 0.78], 0.0, 2, Callable(), normal)
-		k.skin(k.pale, body, 9, BONE)
-		# The rope's bite into it at each end, and a split down one in three.
-		for e: float in [-1.0, 1.0]:
-			k.pale.tube([at + along * e * half * 0.80, at + along * e * (half + 0.06)], [girth * 0.50, girth * 0.42], INK, 6)
-		if int(t * 10.0) % 3 == 0:
-			k.sliver(at - along * half * 0.55 + normal * girth * 0.98, at + along * half * 0.40 + normal * girth * 0.96, 0.035, normal, INK, Vector3.ZERO, k.pale)
+static func _floats(k: Knife, top: Vector3, mid: Vector3, low: Vector3) -> void:
+	var line := Knife.curve([top, mid, low], 4)
+	k.pale.tube(line, Knife.taper(0.052, 0.045, 9), BONE, 5)
+	for c: Array in [[1, 0.18], [4, 0.15], [7, 0.20]]:
+		var i: int = c[0]
+		var at: Vector3 = line[i]
+		var along: Vector3 = (line[i + 1] - line[i - 1]).normalized()
+		var r: float = c[1]
+		k.pale.tube([at - along * r, at, at + along * r], [r * 0.72, r, r * 0.66], BONE, 7)
 
 
-## The haul rope wound about his forearm, three fat turns, and a bight of it hanging.
 static func _coil(k: Knife, elbow: Vector3, wrist: Vector3, bight: bool) -> void:
 	var way := (wrist - elbow).normalized()
 	var side := way.cross(Vector3.UP).normalized()
@@ -502,8 +473,8 @@ static func _fallen(k: Knife, over: float) -> void:
 		k.sliver(xf * Vector3(c[0], c[1], -0.07), xf * Vector3(c[2], c[3], -0.07), 0.025, Vector3.UP, INK, Vector3.ZERO, k.pale)
 	k.slits(cheek + Vector3(0.0, 0.22, 0.26), Vector3(0, 0.8, 0.6).normalized(), Vector3.LEFT, 0.07, 0.10, BONE, 0.0)
 	_hat(k, Vector3(-2.75, 0.50, -0.45), Vector3(0.42, 0.86, 0.30).normalized(), Vector3(-0.8, 0.0, 0.6).normalized(), Vector3.ZERO)
-	# The cork line slid off his back, lying in its hoop on the stone by his right hip.
-	_corks(k, Vector3(0.50, 0.26, -1.50), Vector3(1.0, 0.12, 0.0).normalized(), Vector3(0.0, 0.30, -1.0).normalized(), Vector2(0.80, 0.80))
+	# Three floats fallen from his shoulder to the stones by his hip.
+	_floats(k, Vector3(0.42, 0.24, -1.25), Vector3(0.96, 0.18, -1.44), Vector3(1.46, 0.20, -1.36))
 	if over < 0.5:
 		_pile(k, Vector3(1.05, 0.0, 1.55), 0.85)
 		return
@@ -544,4 +515,4 @@ static func _fallen(k: Knife, over: float) -> void:
 		var x := 0.0 if i < 2 else 1.0 if i > 6 else (t - 0.2) / 0.6
 		var y := t / 0.22 if i < 2 else (1.0 - (t - 0.78) / 0.22) if i > 6 else (0.0 if i % 2 == 0 else 1.0)
 		var at := _sheet_at(sheet, rows, cols, x, clampf(y, 0.0, 1.0)) + Vector3(0, 0.05, 0)
-		k.marks.tube([at - Vector3(0.11, 0, 0.03), at, at + Vector3(0.11, 0, 0.03)], [0.08, 0.11, 0.08], TRIM, 6)
+		k.marks.tube([at - Vector3(0.11, 0, 0.03), at, at + Vector3(0.11, 0, 0.03)], [0.12, 0.17, 0.11], TRIM, 6)

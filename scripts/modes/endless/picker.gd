@@ -99,6 +99,14 @@ var _lines_cut := {}
 var _lines_task := -1
 
 
+## Keep both marks beside the focused leaf even with motion off.
+const GRIP := [Vector2(-14, -43), Vector2(-4, -27), Vector2(-6, -34), Vector2(11, -11), Vector2(19, -5), Vector2(3, 5), Vector2(9, 6), Vector2(-7, 18), Vector2(-13, 39), Vector2(-15, 13), Vector2(-19, 16), Vector2(-15, -4), Vector2(-20, -14), Vector2(-11, -11)]
+const GOUGE := [Vector2(-11, -22), Vector2(-4, -10), Vector2(10, -5), Vector2(-6, 6), Vector2(-10, 17), Vector2(-8, -1), Vector2(-14, -8), Vector2(-9, -6)]
+var _grip := PackedVector2Array(GRIP)
+var _outline := PackedVector2Array(GRIP + [GRIP[0]])
+var _gouge := PackedVector2Array(GOUGE)
+
+
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -217,9 +225,9 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 	buttons.clear()
 	_notes.clear()
 	var fixed: bool = terms.get("free", false) or terms.get("must", false)
-	reroll.visible = not fixed
-	reroll.disabled = remaining == 0 or fixed
-	reroll.accessibility_name = "Reroll, %d left" % remaining
+	reroll.visible = not fixed or terms.has("reroll_label")
+	reroll.disabled = ((remaining == 0 or fixed) and not terms.has("reroll_label")) or terms.get("no_reroll", false)
+	reroll.accessibility_name = terms.get("reroll_label", "Reroll, %d left" % remaining) + " " + str(terms.get("reroll_cost", ""))
 	arming = false
 	banish.visible = burns > 0 and not fixed and not pool.is_empty()
 	banish.disabled = not banish.visible
@@ -230,7 +238,7 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 	lock_btn.accessibility_name = "Lock, holding a Perk" if locked_id != "" else "Lock a Perk for the next hand"
 	skip.disabled = (skips == 0 or terms.get("must", false)) and not terms.get("free", false) and not pool.is_empty()
 	skip.visible = not terms.get("must", false) or pool.is_empty()
-	skip.accessibility_name = "Leave" if terms.get("free", false) else "Skip for 2 Bones, %d left" % skips if skips > 0 else "Continue"
+	skip.accessibility_name = terms.get("leave_label", "Leave") if terms.get("free", false) else "Skip for 2 Bones, %d left" % skips if skips > 0 else "Continue"
 	_retire(again)
 	_focused = -1
 	for i in pool.size():
@@ -242,6 +250,9 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 	closing = false
 	if not again:
 		_open()
+	# A quote is valid for this exact state, including the last follower.
+	if terms.has("prices") or terms.has("reroll_cost"):
+		_hold()
 	_layout()
 	if _art:
 		for leaf in _hand:
@@ -265,12 +276,17 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 		preload("res://scripts/modes/endless/king.gd").prepare()
 	var n := int(stacks.get(perk.id, 0))
 	var info := {"perk": perk, "have": n, "need": perk.max_stacks, "partner": null, "partner_have": 0, "partner_need": 0, "awakens": ""}
+	info.caption = _terms.get("prices", {}).get(perk.id, "")
+	info.shortfall = perk.id in _terms.get("unavailable", [])
+	info.inspect = _terms.has("preview")
+	var bundle: Array = _terms.get("bundles", {}).get(perk.id, [perk])
+	info.copies = bundle.count(perk)
 	var lines := [[perk.text, false]]
 	var spoken := "%s, %s, %s" % [perk.archetype, perk.rarity_name(), "stack %d" % (n + 1) if perk.max_stacks != 1 else "one stack"]
 	if perk.max_stacks > 1:
 		spoken += " of %d" % perk.max_stacks
 	var hint := ""
-	var recipe := _open_recipe(recipes, perk.id, stacks)
+	var recipe := _open_recipe(recipes, perk.id, stacks) if not _terms.has("preview") else null
 	if recipe and not recipe.awake(stacks):
 		var base := recipe.id == perk.id
 		var other: PerkDef = perks[recipe.partner if base else recipe.id]
@@ -280,7 +296,9 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 		info.partner_need = 1 if base else recipe.max_stacks
 		info.partner_have = mini(int(stacks.get(other.id, 0)), info.partner_need)
 		var next := stacks.duplicate()
-		next[perk.id] = n + 1
+		info.partner_copies = bundle.count(other)
+		for piece: PerkDef in bundle:
+			next[piece.id] = int(next.get(piece.id, 0)) + 1
 		if recipe.awake(next):
 			info.awakens = recipe.evolution
 			lines = [[perk.text, false], ["%s: %s" % [recipe.evolution, recipe.evolved_text], true]]
@@ -293,9 +311,22 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 		else:
 			lines.append(["With %s: %s" % [other.title, recipe.evolution], false])
 			hint = "%s needs %s %d/%d + %s %d/1." % [recipe.evolution, recipe.title, mini(recipe.max_stacks, int(next.get(recipe.id, 0))), recipe.max_stacks, perks[recipe.partner].title, mini(1, int(next.get(recipe.partner, 0)))]
-	_notes.append(lines)
+	var rows := []
+	for note: Array in lines:
+		for part in _broken(note[0], 18.0, 760.0) if _art else [note[0]]:
+			rows.append([part, note[1]])
+	_notes.append(rows)
 	var b := _plain_button(Vector2.ZERO)
+	if _terms.has("preview"):
+		spoken = "Offer one held stack for a trade."
+	if perk.cursed:
+		spoken += ", Cursed"
+	spoken += " " + str(_terms.get("prices", {}).get(perk.id, ""))
+	if _terms.has("balance"):
+		spoken += ". " + _terms.balance
 	b.accessibility_name = " ".join([perk.title + ".", spoken + ".", perk.text, hint]).strip_edges()
+	if info.shortfall:
+		b.accessibility_name += " Unavailable."
 	cards.add_child(b)
 	b.pressed.connect(select.bind(perk.id))
 	b.focus_entered.connect(func() -> void: _focus(buttons.find(b)))
@@ -457,6 +488,11 @@ func _ask_lock() -> void:
 
 func select(id: String) -> void:
 	if closing or not visible:
+		return
+	if id in _terms.get("unavailable", []):
+		return
+	if _terms.has("preview") and id != "":
+		_terms.preview.call(id)
 		return
 	if arming and id != "":
 		arming = false
@@ -891,7 +927,11 @@ func _draw_glory() -> void:
 		var f := int(_live * 4.0) % 2 if not UiKit.reduce_motion() else 0
 		var r: float = 305.0 * s * leaf.unit
 		var tex := Emblems.glory(f)
-		_glory.draw_texture_rect(tex, Rect2(leaf.position - Vector2(r, r * 1.12), Vector2(r, r * 1.12) * 2.0), false, Color(1, 1, 1, alpha))
+		# Leave the heading, rarity and controls clear until the choice is made.
+		var radius := Vector2(r, r * 1.12)
+		if leaf.how == "":
+			radius.y = minf(radius.y, 210.0 * leaf.unit)
+		_glory.draw_texture_rect(tex, Rect2(leaf.position - radius, radius * 2.0), false, Color(1, 1, 1, alpha))
 
 
 func _line(text: String, size_: float, fill := Woodcut.BONE, cut := true) -> Array:
@@ -922,8 +962,7 @@ func _cut_lines() -> void:
 		wanted.append_array([["Lock", 23.0 * k, Woodcut.BONE, true], ["Lock", 23.0 * k, NOTE_RED, true], ["L", 15.0 * k, "#a8977a", false]])
 	for notes: Array in _notes:
 		for note: Array in notes:
-			for part in _broken(note[0], 18.0, 760.0):
-				wanted.append([part, 18.0 * k, NOTE_RED if note[1] else Woodcut.BONE, false])
+			wanted.append([note[0], 18.0 * k, NOTE_RED if note[1] else Woodcut.BONE, false])
 	var jobs := {}
 	for w: Array in wanted:
 		var key := _line_key(w[0], w[1], w[2], w[3], px)
@@ -962,6 +1001,22 @@ func _letter(ci: CanvasItem, text: String, at: Vector2, size_: float, fill := Wo
 	return w
 
 
+func _draw_grip() -> void:
+	if _focused < 0 or _focused >= _hand.size() or _out >= 0.0:
+		return
+	var leaf: Node2D = _hand[_focused]
+	if not leaf.landed or not leaf.visible:
+		return
+	var plate := leaf.transform
+	for side: float in [-1, 1]:
+		var place := plate.translated_local(Vector2(side * 132, 43))
+		_words.draw_set_transform_matrix(place.scaled_local(Vector2(-side, 1.0)))
+		_words.draw_colored_polygon(_grip, Color(Woodcut.BONE))
+		_words.draw_polyline(_outline, Color(Woodcut.INK), 1.6, true)
+		_words.draw_colored_polygon(_gouge, Color(Woodcut.RED))
+	_words.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_words() -> void:
 	if _out >= 0.0 and not UiKit.reduce_motion():
 		return
@@ -985,24 +1040,26 @@ func _draw_words() -> void:
 				_words.draw_set_transform(Vector2.ZERO)
 	if _t > 0.2 or _live > 0.5:
 		if reroll.visible:
-			_draw_action(reroll, "Reroll", _remaining, false, k)
+			_draw_action(reroll, _terms.get("reroll_label", "Reroll"), _remaining, false, k)
 		if banish.visible:
 			_draw_action(banish, "Banish", burns, false, k)
 		if lock_btn.visible:
 			_draw_action(lock_btn, "Lock", 1 if locked_id != "" else 0, false, k)
 		if _terms.get("free", false):
-			_draw_action(skip, "Leave", 0, false, k)
+			_draw_action(skip, _terms.get("leave_label", "Leave"), 0, false, k)
 		elif skip.visible:
 			_draw_action(skip, "Skip" if _skips > 0 or not offers.is_empty() else "Continue", _skips, _skips > 0, k)
-	var y := view.y - 112.0 * k
+	if _t > 0.25:
+		_draw_grip()
+		if _terms.has("reroll_cost") or _terms.has("balance"):
+			var footer: String = _terms.get("balance", _terms.get("reroll_cost", ""))
+			_letter(_words, footer, Vector2(view.x * 0.5, view.y - 65.0 * k), 17.0 * k, Woodcut.BONE, false)
+	var y := view.y - (127.0 if _terms.has("reroll_cost") or _terms.has("balance") else 112.0) * k
 	if offers.is_empty():
 		_letter(_words, "No Perk remains.", Vector2(view.x * 0.5, y), 19.0 * k, Woodcut.BONE, false)
 	if _focused < 0 or _focused >= _notes.size() or _t < 0.2:
 		return
-	var rows: Array = []
-	for note: Array in _notes[_focused]:
-		for part in _broken(note[0], 18.0, 760.0):
-			rows.append([part, note[1]])
+	var rows: Array = _notes[_focused]
 	y -= (rows.size() - 2) * 12.0 * k
 	for row: Array in rows:
 		_letter(_words, row[0], Vector2(view.x * 0.5, y), 18.0 * k, NOTE_RED if row[1] else Woodcut.BONE, false)
@@ -1078,8 +1135,11 @@ func _draw_fx() -> void:
 		var k := clampf(_posed(_out - r.at) / 0.18, 0.0, 1.0)
 		if k < 1.0:
 			_blit(_fx, "ring", lead, 0.5 + 1.1 * k, k, px)
+	var view_height := get_viewport_rect().size.y
 	for c: Dictionary in _chips:
 		var q: Vector2 = c.p
+		if _out < 0.0 and (q.y < view_height * 0.1 or q.y > view_height * 0.76):
+			continue
 		var n := Vector2.from_angle(c.r) * float(c.s)
 		var o := n.orthogonal() * 0.6
 		_fx.draw_colored_polygon(PackedVector2Array([q - n, q + o, q + n * 0.8, q - o]), c.c)

@@ -40,7 +40,7 @@ func dress_kind() -> String:
 
 
 func art_kind() -> String:
-	return str(Figure.STAND_IN.get(kind, kind))
+	return kind
 
 
 func pose_action() -> String:
@@ -110,7 +110,7 @@ func _physics_process(delta: float) -> void:
 		if action == "walk" and get_tree().get_node_count_in_group("exterminator") > 1:
 			move_and_collide(_apart() * delta)
 		if zone:
-			zone.danger_time_left = maxf(remaining, 0.01)
+			zone.danger_time_left = maxf(time_until_impact(), 0.01)
 	remaining = maxf(0.0, remaining - delta)
 	if not is_beaten and remaining <= 0.0 and lead:
 		if action == "entrance":
@@ -179,6 +179,11 @@ func aim(at: Vector3) -> void:
 		heading = d.normalized()
 
 
+## Most attacks hit at the end of their pose.
+func time_until_impact() -> float:
+	return remaining
+
+
 func circle(at: Vector3, radius: float) -> void:
 	zone = world_zone("Warning", at)
 	zone.set_meta(&"priority_telegraph", true)
@@ -235,7 +240,13 @@ func _on_died() -> void:
 		Gnaws.pile(get_tree(), global_position, Gnaws.LESSER, 0.55, 0.2)
 	else:
 		GameFeel.shake_camera(get_tree(), 0.34)
-	await get_tree().create_timer(duration, false).timeout
+	# An Area can end during the fall. A bound signal disconnects on exit.
+	get_tree().create_timer(duration, false).timeout.connect(_finish_fall, CONNECT_ONE_SHOT)
+
+
+func _finish_fall() -> void:
+	if not is_inside_tree():
+		return
 	Vfx.play(get_tree(), &"ext_beaten", global_position)
 	beaten.emit()
 

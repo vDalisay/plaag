@@ -12,7 +12,6 @@ partner = "rend"
 evolution = "Jawbreaker"
 evolved_text = "Each Adult raised by Tide of Teeth strikes everything within 7 m for 80 Infection."
 evolved_hook = "jaw"
-rare = false
 max_stacks = 2
 effects = {"tide": 1}
 prerequisite = ""

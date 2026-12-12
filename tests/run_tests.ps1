@@ -17,6 +17,7 @@ param(
     [ValidateRange(1, 600)][int]$LockWaitSeconds = 120,
     [ValidatePattern('^\d+x\d+$')][string]$Resolution = '1920x1080',
     [switch]$Rendered,
+    [switch]$PackedEndless,
     [switch]$Audible,
     [switch]$Visible,
     # Rendered endless runs too step at a fixed 30 FPS, however slowly frames render: --film-every=0.0333 then films every frame (tools/steam/trailer.ps1).
@@ -29,7 +30,7 @@ $suites = @{
     quick = @('run_checks')
 }
 # Deliberately explicit opt-in checks; this is not filesystem discovery.
-$extra = @('endless', 'shire', 'import')
+$extra = @('endless', 'shire', 'import', 'release_pack')
 $allowed = @($suites.quick + $extra | Select-Object -Unique)
 if ($List) {
     foreach ($name in $suites.Keys) { Write-Host "$name`: $($suites[$name] -join ', ')" }
@@ -50,6 +51,11 @@ if ($Godot.EndsWith('_console.exe', [StringComparison]::OrdinalIgnoreCase)) {
     $engine = $Godot.Substring(0, $Godot.Length - '_console.exe'.Length) + '.exe'
     if (-not (Test-Path -LiteralPath $engine)) { throw "Console launcher requires its sibling engine: $engine" }
     $Godot = $engine
+}
+if ($PackedEndless -and ($selected.Count -ne 1 -or $selected -ne 'endless' -or
+    $Godot -notmatch '[\\/]release_pack[\\/]Plaag\.exe$' -or
+    -not [IO.File]::Exists([IO.Path]::ChangeExtension($Godot, '.pck')))) {
+    throw 'Use -PackedEndless with -Check endless and -Godot <run>/release_pack/Plaag.exe.'
 }
 if (-not $OutputRoot) { $OutputRoot = Join-Path $repo 'builds/test-runs' }
 # Keep run output out of the editor's resource scan.
@@ -153,7 +159,7 @@ foreach ($name in $selected) {
     $rendered = [bool]$Rendered
     if ($Audible -and -not $rendered) { throw '-Audible requires -Rendered.' }
     # Rendered runs take both slots, so they never share the machine.
-    $slots = if ($rendered -or $name -in @('endless', 'shire', 'import')) { 2 } else { 1 }
+    $slots = if ($rendered -or $name -in @('endless', 'shire', 'import', 'release_pack')) { 2 } else { 1 }
     $held = @(); $job = $null; $process = $null
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $reason = ''; $stdout = $null; $stderr = $null; $outText = ''; $errText = ''
@@ -172,15 +178,20 @@ foreach ($name in $selected) {
         $start.Environment['XDG_CONFIG_HOME'] = Join-Path $folder 'xdg-config'
         $start.Environment['XDG_CACHE_HOME'] = Join-Path $folder 'xdg-cache'
         $start.Environment['PLAAG_TEST_ROOT'] = $folder
-        $engineArgs = @('--log-file', (Join-Path $folder 'godot.log'), '--path', $repo)
-        if ($name -eq 'import') {
+        $engineArgs = @('--log-file', (Join-Path $folder 'godot.log'))
+        if ($PackedEndless) { $start.WorkingDirectory = Split-Path $Godot -Parent }
+        else { $engineArgs += @('--path', $repo) }
+        if ($name -eq 'release_pack') {
+            if ($rendered) { throw 'Pack the benchmark headlessly.' }
+            $engineArgs += @('--export-pack', 'Windows Desktop', (Join-Path $folder 'Plaag.pck'))
+        } elseif ($name -eq 'import') {
             if ($rendered) { throw 'Import requires headless execution.' }
             $engineArgs += @('--editor', '--import')
         } elseif ($name -eq 'endless') {
             if ('--endless-check' -notin $Arguments -and '--endless-probe' -notin $Arguments) {
                 throw 'Endless requires --endless-check or --endless-probe.'
             }
-            $engineArgs += 'res://scenes/modes/endless/round.tscn'
+            if (-not $PackedEndless) { $engineArgs += 'res://scenes/modes/endless/round.tscn' }
             if (-not $rendered) { $engineArgs += @('--fixed-fps', '30') }
             elseif ($FixedFps) { $engineArgs += @('--fixed-fps', '30') }
         } elseif ($name -eq 'shire') {
@@ -218,6 +229,13 @@ foreach ($name in $selected) {
             if ($execution.Elapsed.TotalSeconds -ge $TimeoutSeconds) { throw "Execution timed out after $TimeoutSeconds seconds." }
         }
         if ($process.ExitCode -ne 0) { $reason = "exit $($process.ExitCode)" }
+        elseif ($name -eq 'release_pack') {
+            # Run the real release template in this private directory, without changing the shipped main scene.
+            $template = Join-Path $env:APPDATA 'Godot/export_templates/4.6.3.stable/windows_release_x86_64.exe'
+            Copy-Item -LiteralPath $template -Destination (Join-Path $folder 'Plaag.exe')
+            Copy-Item -LiteralPath (Join-Path $repo 'bin/plaag_native.windows.template_release.x86_64.dll') -Destination $folder
+            Set-Content -LiteralPath (Join-Path $folder 'override.cfg') -Value @('[application]', 'run/main_scene="res://scenes/modes/endless/round.tscn"')
+        }
     } catch { $reason = $_.Exception.Message }
     finally {
         try {

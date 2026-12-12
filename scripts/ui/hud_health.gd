@@ -315,7 +315,7 @@ func _draw_pieces(page: Transform2D) -> void:
 			continue
 		var t := floorf((_t - float(p["born"])) * FPS + 1.0) / FPS
 		var at: Vector2 = p["at"] + p["vel"] * t + Vector2(0.0, 1150.0) * t * t
-		var turn: float = p["turn"] + p["spin"] * t if p["what"] != "drop" else (p["vel"] as Vector2 + Vector2(0.0, 2300.0) * t).angle() + PI * 0.5
+		var turn: float = p["turn"] + p["spin"] * t if p["what"] != "drop" else (p["vel"] as Vector2 + Vector2(0.0, 2300.0) * t).angle() - PI * 0.5
 		draw_set_transform_matrix(page * Transform2D(turn, Vector2.ONE * float(p["size"]), 0.0, at))
 		var sheet: Array = _prints[p["what"]]
 		if sheet[1] != null:

@@ -4,7 +4,13 @@ extends Resource
 @export var id := ""
 @export var title := ""
 @export var text := ""
-@export var rare := false
+enum Tier { COMMON, UNCOMMON, RARE, LEGENDARY }
+const TIERS := ["Common", "Uncommon", "Rare", "Legendary"]
+@export var tier: Tier = Tier.COMMON
+# Existing encounters and the two-block print distinguish the upper two tiers.
+var rare: bool:
+	get: return tier >= Tier.RARE
+	set(value): tier = Tier.RARE if value else Tier.COMMON
 @export var archetype := "General"
 @export var cursed := false
 ## An Evolution belongs to its capped ingredient. Either ingredient can finish it.
@@ -71,4 +77,4 @@ static func recipe_among(recipes: Dictionary, perk_id: String, bases: Array) -> 
 	return null
 
 func rarity_name() -> String:
-	return "Cursed" if cursed else ("Rare" if rare else "Common")
+	return TIERS[tier]

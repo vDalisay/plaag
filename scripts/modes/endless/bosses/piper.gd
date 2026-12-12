@@ -1,6 +1,18 @@
 extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const MOST := 18
+const CAPTURE := 0.60
+
+class Melody extends DangerZone:
+	var from := Vector3.ZERO
+	var end := Vector3.ZERO
+	var half := 1.0
+
+	func danger_contains(p: Vector3) -> bool:
+		var ground := Vector3(p.x, 0.0, p.z)
+		return Geometry3D.get_closest_point_to_segment(ground, from, end).distance_squared_to(ground) <= half * half
+
+
 var dancers := PackedInt32Array()
 var notes: Array[Node3D] = []
 var stave: MeshInstance3D
@@ -15,6 +27,8 @@ var turn := 1.0
 var peak_held := 0
 var strongest := 0
 var freed := 0
+var returned := 0
+var returned_at := -1.0
 var homeward := PackedInt32Array()
 
 
@@ -41,8 +55,18 @@ func travel(delta: float, lead: Node3D) -> void:
 	approach(global_position + dir, pace, delta)
 
 
+func runs_during_ward() -> bool:
+	# Continue to move and mark the dancers while the silent lanes are up.
+	return raid.active
+
+
 func walks_in_action() -> bool:
-	return action in ["entrance", "note"]
+	return action == "entrance"
+
+
+## Adults can be taken from this beat through the end of the note.
+func time_until_impact() -> float:
+	return remaining - duration * (1.0 - CAPTURE)
 
 
 func advance(lead: Node3D) -> void:
@@ -58,6 +82,16 @@ func advance(lead: Node3D) -> void:
 			tune_length = 13.0 + dancers.size() * 0.24
 			strongest = maxi(strongest, dancers.size())
 			enter("note", 1.65)
+			var lane := Melody.new()
+			lane.from = music_from
+			lane.end = music_from + tune_dir * tune_length
+			lane.half = width
+			lane.set_meta(&"own_mark", true)
+			lane.set_circle((lane.from + lane.end) * 0.5, tune_length * 0.5 + width, time_until_impact())
+			add_child(lane)
+			lane.activate()
+			lane.add_to_group(&"piper_lanes")
+			zone = lane
 			sound(false, dancers.size() > 3)
 			count_in = 0.0
 		"note":
@@ -84,10 +118,11 @@ func during(delta: float, _lead: Node3D) -> void:
 			trail.resize(MOST * 2)
 	if action == "note":
 		var t := 1.0 - remaining / duration
-		music_from = here
+		# The warning, the music and the pull share the original aim.
 		music_to = music_from + tune_dir * tune_length
 		var end := music_from.lerp(music_to, minf(1.0, t * 1.9))
-		if t > 0.30 and colony and dancers.size() < MOST:
+		# Let the fixed aim pose and the full lane read before the first capture.
+		if t >= CAPTURE and colony and dancers.size() < MOST:
 			dancers.append_array(colony.sim.lure_adults(music_from, end, width, mini(2, MOST - dancers.size())))
 			peak_held = maxi(dancers.size(), peak_held)
 		if stave:
@@ -141,10 +176,16 @@ func stop_music() -> void:
 
 
 func release() -> void:
+	var count := 0
 	if is_instance_valid(colony) and colony.sim:
 		for id in dancers:
-			colony.sim.release_lure(id)
-	freed += dancers.size()
+			if colony.sim.has_rat(id):
+				colony.sim.release_lure(id)
+				count += 1
+	if count > 0:
+		freed += count
+		returned = count
+		returned_at = age
 	dancers.clear()
 
 
@@ -168,8 +209,7 @@ func _on_beaten() -> void:
 			colony.sim.lure_goal(id, flat(lead.global_position))
 	stop_music()
 	super()
-	await get_tree().create_timer(0.65, false).timeout
-	release_homeward()
+	get_tree().create_timer(0.65, false).timeout.connect(release_homeward, CONNECT_ONE_SHOT)
 
 
 func release_homeward() -> void:

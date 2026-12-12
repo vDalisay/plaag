@@ -146,7 +146,10 @@ func _trade(dice: RandomNumberGenerator, out: Dictionary, t: int) -> void:
 	game.stacks[give] -= 1
 	if game.stacks[give] == 0:
 		game.stacks.erase(give)
-	var family_hand: Array = game.rites._altar_hand(family)
+	var family_hand: Array = game.rites.prizes.trade_options(family, give, game.stacks, dice.randi())
+	if family_hand.is_empty():
+		game.stacks[give] = int(game.stacks.get(give, 0)) + 1
+		return
 	family_hand.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return bot._pick_score(a) > bot._pick_score(b))
 	if family_hand.size():
 		_take(family_hand[0], out, t)

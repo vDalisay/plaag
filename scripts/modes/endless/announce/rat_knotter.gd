@@ -1,14 +1,9 @@
 extends RefCounted
-## The Rat-Knotter: the dark swings across the page like a flail. He rises out of it,
-## a hunched knacker in a peaked cap pulled down to his long nose, his coat collar up,
-## one arm flung up over his head on a cord; on the cord his living knot, our rats
-## tied by their tails, whirls in the curved strokes of its own swing. The cord is in
-## the hunter's ink, the rats' eyes are ours. He brings it down on us; it sweeps the
-## page and tears a curved strip out of it; the strip drops out and the page parts
-## along it.
+## The rats swing from his hand. As the knot tightens, the cord goes
+## straight and the knot sweeps a strip out of the page.
 
+const Print := preload("res://scripts/modes/endless/announce/rat_knotter_print.gd")
 const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")
-## His head in portraits.gd: the card's, where announcements are off.
 const HEAD := "rat_knotter"
 const END := 3.2
 const TEAR := 2.84
@@ -18,30 +13,13 @@ const CATCH := 0.92
 const DRAW := 2.17
 const HURL := 2.33
 const STRIKE := 2.5
-## Where he stands and how big he is drawn.
-const AT := Vector2(-230, 330)
-const SIZE := 0.62
-## Black kept clear round him, in his own units: about 60 px at 3440 wide.
-const MARGIN := 50.0
-## The swing: the middle it turns about (above the page, off to the right), the inner
-## and outer edges of the strip it tears, and the turn it covers.
 const SWING := Vector2(700, -380)
 const INNER := 760.0
 const OUTER := 830.0
 const FROM := 0.70
 const TO := 3.05
-## Where the knot whirls, by the clock.
-const KNOT_AT := Vector2(360, 300)
+const KNOT_AT := Vector2(72, 526)
 
-## His shoulders, hunched up round his ears under the coat, the collar turned up.
-const BODY := "M-700 760 Q-690 470 -560 330 Q-460 230 -330 190 L-250 80 L-150 160 L150 150 L250 60 L330 170 Q470 220 560 320 Q690 460 700 760Z"
-## His head, thrust forward: the cap's crown slumped to the back, its peak out over
-## his face to a point; under it the face, the long nose out past it, the jaw.
-const CAP := "M-250 -60 Q-300 -120 -270 -170 Q-230 -230 -120 -268 Q10 -310 140 -296 Q240 -282 262 -220 Q276 -170 246 -124 L190 -110 L-60 -100 L-220 -90 L-360 -76 Q-404 -66 -410 -40 Q-350 -50 -250 -60Z"
-const FACE := "M-210 -86 L170 -110 Q200 -40 190 40 Q172 120 110 160 Q40 190 -60 172 Q-130 156 -160 120 L-196 96 Q-210 84 -200 70 L-230 40 Q-252 26 -244 6 L-262 -16 Q-270 -40 -244 -50Z"
-## His near fist, shut on the cord, the knuckles up.
-const FIST := "M-60 -50 Q-64 -78 -30 -84 L44 -84 Q78 -82 84 -58 Q96 -44 80 -30 Q98 -16 80 0 Q94 14 78 26 Q70 52 40 56 L-40 56 Q-64 50 -68 20 Q-70 -16 -60 -50Z"
-## A rat, its head to the right: a long body, the snout to a point, the ear.
 const RAT := "M-82 12 Q-88 -30 -44 -48 Q6 -60 44 -38 L54 -54 Q70 -58 74 -40 Q98 -22 124 0 Q104 12 74 16 Q44 32 0 34 Q-52 36 -82 12Z"
 
 
@@ -63,14 +41,14 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 		_whirl(k, knot, t, b)
 	if t >= RISE:
 		var up: float = k.pose(t, RISE, [520.0, 330.0, 150.0, 40.0, -16.0, 6.0, 0.0])
-		_him(k, AT + Vector2(0, up), t, b, knot)
+		_portrait(k, up, t, f)
 	if t >= STRIKE + 0.083:
 		_sweep(k, t, b)
 	k.pop()
 	if t >= HURL and t < STRIKE:
 		_coming(k, t, f)
 	if t >= 1.5:
-		k.name_at(Vector2(0, 652) + jolt, k.pose(t, 1.5, [132.0, 100.0, 106.0]), 0.0)
+		k.name_at(Vector2(0, 114) + jolt * 0.28, k.pose(t, 1.5, [120.0, 98.0, 104.0]))
 
 
 # ------------------------------------------------------------------ the swing
@@ -111,7 +89,7 @@ static func _whirl(k: Cutter, at: Vector2, t: float, b: int) -> void:
 		var ws := [0.0, w * 0.5, w, w, w * 0.8, w * 0.6, w * 0.4, w * 0.2, 0.0]
 		# A stroke stops short of the name.
 		var keep := 0
-		while keep < pts.size() and (pts[keep] as Vector2).y < 590.0:
+		while keep < pts.size() and (pts[keep] as Vector2).y > 161.0:
 			keep += 1
 		if keep < 3:
 			continue
@@ -181,122 +159,32 @@ static func _knot(k: Cutter, at: Vector2, size: float, turn: float, b: int) -> v
 	k.pop()
 
 
-# ------------------------------------------------------------------ him
-static func _him(k: Cutter, at: Vector2, t: float, b: int, knot: Vector2) -> void:
-	var fist := _fist(t)
-	k.push(at, 0.0, Vector2(SIZE, SIZE))
-	# The dark kept clear round him first.
-	k.path(BODY, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(CAP, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(FACE, Cutter.INK, MARGIN, Cutter.INK)
-	var shoulder := Vector2(300, 200)
-	var elbow := shoulder.lerp(fist, 0.5) + Vector2(140, 40)
-	if t >= CATCH:
-		k.band([shoulder, elbow, fist + Vector2(0, 60)], [190.0, 150.0, 120.0], Cutter.INK, MARGIN, Cutter.INK)
-		k.push(fist)
-		k.path(FIST, Cutter.INK, MARGIN, Cutter.INK)
-		k.pop()
-	_coat(k)
-	_head(k)
-	if t >= CATCH:
-		_arm(k, shoulder, elbow, fist)
-	k.pop()
-	if t >= CATCH and t < HURL:
-		# The cord from his fist up to the knot, swinging; then the knot.
-		var hand: Vector2 = at + fist * SIZE + Vector2(0, -30.0 * SIZE)
-		var mid := hand.lerp(knot, 0.5) + Vector2(-30, -20)
-		k.band(k.through([hand, mid, knot], 5), [12.0, 10.0, 9.0], Cutter.FOE, 4.0, Cutter.INK)
-		_knot(k, knot, 0.86, t * 6.0 + b * 0.4, b)
-
-
-## His near fist, up over his head with the cord.
-static func _fist(t: float) -> Vector2:
-	var at := Vector2(560, -300)
-	if t < CATCH + 0.25:
-		return at + Vector2(0, Cutter.pose(t, CATCH, [480.0, 220.0, -20.0, 0.0]))
-	if t < DRAW:
-		return at
+static func _portrait(k: Cutter, up: float, t: float, f: int) -> void:
+	var pull: float = k.pose(t, DRAW, [0.0, 0.36, 0.94, -0.55, -0.64])
+	var swing := sin(t * 6.75)
+	k.bust(up, -172.0, sin(t * 5.28))
+	k.impression(Print.BODY)
+	k.impression(Print.CAP, Vector2(127, 79), 0.041 * swing + 0.093 * pull)
+	var grip := Vector2(221, 110)
+	var shift := Vector2(4 * swing + 28 * pull, -36 * pull)
+	k.impression(Print.FIST, grip, pull * 0.16, shift)
 	if t < HURL:
-		return at + Cutter.pose(t, DRAW, [Vector2(-60, -30), Vector2(-120, -40)])
-	return Vector2(760, -120)
+		k.impression(Print.KNOT, grip, 0.49 * swing - pull * 0.81, shift)
+		# A tail slips out of the knot as it comes round.
+		var loose := grip + shift
+		var curl := k.through([loose, loose + Vector2(21, 33), loose + Vector2(36, 39 + 11 * swing), loose + Vector2(59, 29 + 23 * swing)], 4)
+		k.band(curl, [2.4, 2.7, 1.5, 0.0], Cutter.WHITE)
+	if f % 12 == 6:
+		k.cut(Vector2(98, 91), Vector2(121, 84), 10.0, Cutter.INK)
+	k.end_bust()
 
 
-## The coat: shoulders hunched up, lit along their tops; the collar turned up behind
-## his head; a seam or two.
-static func _coat(k: Cutter) -> void:
-	k.path(BODY, Cutter.INK)
-	k.band(k.through([Vector2(-696, 660), Vector2(-660, 450), Vector2(-560, 320), Vector2(-420, 222), Vector2(-320, 180)], 5), [0.0, 30.0, 36.0, 24.0, 0.0], Cutter.WHITE)
-	# The collar's near wing, turned up, lit along its edge.
-	k.band(k.through([Vector2(-330, 186), Vector2(-280, 110), Vector2(-250, 76)], 3), [0.0, 18.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(250, 62), Vector2(290, 120), Vector2(330, 166)], 3), [0.0, 12.0, 0.0], Cutter.WHITE)
-	# Twine bound round his middle, one turn, knotted, the ends hanging.
-	k.band(k.through([Vector2(-600, 420), Vector2(-300, 372), Vector2(40, 380), Vector2(380, 430)], 5), [0.0, 12.0, 14.0, 10.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(-180, 378), Vector2(-200, 440), 9.0, Cutter.WHITE, 6.0)
-	k.cut(Vector2(-160, 378), Vector2(-140, 432), 7.0, Cutter.WHITE, -4.0)
-	k.cut(Vector2(-600, 720), Vector2(-560, 480), 10.0, Cutter.WHITE, 14.0)
-
-
-## His head thrust forward under the cap: the cap's crown lit over the top, its peak
-## lit along its edge to a point; under it the face lit on its near side: the long nose
-## out past it, the hollow cheek, the jaw stubbled; the eye a black hole under the peak.
-static func _head(k: Cutter) -> void:
-	k.path(FACE, Cutter.INK)
-	k.path("M-200 -84 L-20 -96 Q-40 -60 -60 -20 Q-90 30 -96 90 Q-60 120 -20 120 Q-30 150 -60 168 Q-130 156 -160 120 L-196 96 Q-210 84 -200 70 L-230 40 Q-252 26 -244 6 L-262 -16 Q-270 -40 -244 -50Z", Cutter.WHITE)
-	# The eye in the peak's shadow; the hollow under the cheekbone; the nostril; the
-	# mouth, thin, turned down; the stubble along the jaw.
-	k.path("M-170 -84 L-70 -92 Q-90 -60 -130 -56 Q-160 -60 -170 -84Z", Cutter.INK)
-	k.cut(Vector2(-140, -70), Vector2(-110, -72), 6.0, Cutter.WHITE)
-	k.band(k.through([Vector2(-60, -10), Vector2(-80, 40), Vector2(-90, 80)], 3), [0.0, 16.0, 0.0], Cutter.INK)
-	k.path("M-236 20 Q-220 10 -206 20 Q-218 28 -236 20Z", Cutter.INK)
-	k.band(k.through([Vector2(-206, 84), Vector2(-170, 76), Vector2(-130, 90)], 3), [9.0, 8.0, 0.0], Cutter.INK)
-	# The far side of his face: the cheekbone's edge, the ear.
-	k.band(k.through([Vector2(60, -60), Vector2(80, 10), Vector2(60, 90)], 3), [0.0, 8.0, 0.0], Cutter.WHITE)
-	k.path("M130 -50 Q160 -54 162 -20 Q162 14 136 24 Q130 0 134 -24Z", Cutter.WHITE)
-	k.path(CAP, Cutter.INK)
-	# The crown slumped forward over the peak, lit along its front and over the top,
-	# the seam down it; less light down the back.
-	k.band(k.through([Vector2(-262, -90), Vector2(-286, -150), Vector2(-240, -214), Vector2(-120, -266), Vector2(20, -298), Vector2(130, -294)], 6), [0.0, 18.0, 24.0, 22.0, 14.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(200, -270), Vector2(252, -220), Vector2(256, -150)], 3), [0.0, 9.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(-60, -280), Vector2(-150, -160), 9.0, Cutter.WHITE, -6.0)
-	# The peak: jutting out over his nose, its edge lit to the point.
-	k.band(k.through([Vector2(150, -112), Vector2(-60, -100), Vector2(-230, -88), Vector2(-360, -74), Vector2(-406, -46)], 5), [0.0, 10.0, 16.0, 16.0, 6.0], Cutter.WHITE)
-
-
-## His near arm up over his head in its sleeve, lit along its outside; the cuff; the
-## fist shut on the cord, its knuckles notched in bone, the thumb over it.
-static func _arm(k: Cutter, shoulder: Vector2, elbow: Vector2, fist: Vector2) -> void:
-	var wrist := fist + Vector2(0, 60)
-	k.band([shoulder, elbow, wrist], [190.0, 150.0, 120.0], Cutter.INK)
-	var d := (wrist - elbow).normalized()
-	var n := d.orthogonal()
-	var du := (elbow - shoulder).normalized()
-	var nu := du.orthogonal()
-	k.band(k.through([shoulder + nu * 80.0 + du * 60.0, elbow + nu * 64.0, elbow + (nu + du).normalized() * 70.0], 4), [0.0, 16.0, 12.0, 0.0], Cutter.WHITE)
-	k.cut(wrist + n * 50.0 - d * 140.0, wrist + n * 56.0 - d * 30.0, 10.0, Cutter.WHITE, 3.0)
-	# The cuff, ragged.
-	k.band(k.through([wrist + n * 66.0, wrist + n * 4.0 + d * 6.0, wrist - n * 62.0], 3), [28.0, 34.0, 24.0], Cutter.WHITE, 5.0, Cutter.INK)
-	k.cut(wrist + n * 30.0 - d * 18.0, wrist + n * 34.0 + d * 10.0, 8.0, Cutter.INK)
-	k.push(fist)
-	k.path(FIST, Cutter.INK, 6.0, Cutter.INK)
-	for y: float in [-56.0, -28.0, 0.0]:
-		k.cut(Vector2(84, y), Vector2(4, y + 4.0), 9.0, Cutter.WHITE, -3.0)
-	for y: float in [-74.0, -44.0, -16.0, 14.0]:
-		k.cut(Vector2(70, y - 6.0), Vector2(88, y + 2.0), 6.0, Cutter.WHITE, 2.0)
-	k.cut(Vector2(-60, -44), Vector2(-58, 36), 9.0, Cutter.WHITE, -6.0)
-	var thumb := k.through([Vector2(-70, -4), Vector2(-62, -50), Vector2(-30, -80), Vector2(20, -90)], 4)
-	k.band(thumb, [42.0, 38.0, 30.0, 16.0], Cutter.INK, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(-92, -20), Vector2(-84, -62), Vector2(-46, -98), Vector2(6, -108)], 4), [0.0, 10.0, 10.0, 0.0], Cutter.WHITE)
-	k.pop()
-
-
-# ------------------------------------------------------------------ the blow and the tear
-## The knot brought down at us, growing, the cord behind it.
 static func _coming(k: Cutter, t: float, f: int) -> void:
 	var hit := _hit(k.half)
-	var from := _knot_at(HURL - 0.01, k.half)
+	var from := Vector2(212, 431)
 	var at: Vector2 = k.pose(t, HURL, [from.lerp(hit, 0.4), from.lerp(hit, 0.82)])
 	var size: float = k.pose(t, HURL, [1.1, 1.7])
-	var hand := AT + Vector2(760, -120) * SIZE
+	var hand := Vector2(-53, 441)
 	k.band(k.through([hand, hand.lerp(at, 0.5) + Vector2(30, -40), at], 5), [12.0, 12.0, 14.0], Cutter.FOE, 4.0, Cutter.INK)
 	_knot(k, at, size, t * 9.0, f / 3)
 

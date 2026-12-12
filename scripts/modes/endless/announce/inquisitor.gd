@@ -180,6 +180,17 @@ static func _him(k: Cutter, t: float, b: int) -> void:
 	k.path("M-150 440 Q-128 380 -122 300 Q-70 120 18 -24 Q44 -60 104 -62 Q66 -20 72 60 Q88 190 136 300 Q146 380 176 436 L140 428 L128 470 L96 446 L70 500 L36 462 L8 520 L-20 466 L-52 496 L-78 448 L-112 472 L-120 432Z", Cutter.INK, 5.0, Cutter.INK)
 	for c: Array in [[-128, 420, -56, 130, 26.0], [-54, 110, 34, -26, 14.0], [-90, 430, -56, 250, 9.0], [-40, 190, 10, 60, 7.0], [146, 410, 108, 270, 16.0], [92, 240, 64, 90, 10.0], [104, 430, 96, 340, 6.0], [40, 130, 46, 40, 6.0], [-52, 490, -66, 400, 8.0], [8, 512, 0, 420, 8.0], [70, 494, 64, 420, 7.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], Cutter.WHITE, 10.0)
+	# Four chain teeth meet at the throat as the hood rises.
+	for side: float in [-1, 1]:
+		k.push(Vector2(0, 476), 0, Vector2(side, 1))
+		for link in 5:
+			var point := Vector2(28 + link*35, -6 - link*14)
+			k.push(point, -0.4)
+			k.path("M-22 -8L10 -12 21 -3 18 9 -14 12 -23 4Z", Cutter.INK, 3)
+			k.cut(Vector2(-12,1), Vector2(16,-2), 5, Cutter.FOE if t > 2.0 + 0.08*link else Cutter.WHITE)
+			k.pop()
+		k.pop()
+	k.path("M-9 440L9 440 8 458 28 458 24 472 7 471 2 512 -9 490 -10 471 -28 471 -28 459 -11 459Z", Cutter.FOE, 4)
 	# The slits. What is behind them does not blink.
 	var wide: float = 1.0 if t >= STAND + 0.5 else 0.35
 	if t >= STAND + 0.25:

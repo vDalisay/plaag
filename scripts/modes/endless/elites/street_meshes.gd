@@ -24,15 +24,17 @@ static func clear_cache() -> void:
 	_mesh_cache.clear()
 
 
-static func pools(into: Figures) -> void:
-	if _mesh_cache.is_empty():
+static func pools(into: Figures, abbey := false) -> void:
+	var prefix := "abbey_plate" if abbey else "plate"
+	if not _mesh_cache.has(prefix + "0"):
 		var rim := 0.085
 		var flat_mat := ShaderMaterial.new()
 		flat_mat.shader = FLAT
 		flat_mat.set_shader_parameter("tint", Color.WHITE)
 		var mats: Array = [into.ink(Color.WHITE, Figures.BONE, rim), into.ink(Color.WHITE, Figures.INK, rim * 0.5), flat_mat]
 		for state in 2:
-			_mesh_cache["plate%d" % state] = plate(state).commit(mats)
+			var plate_ := _abbey_shield(state) if abbey else plate(state)
+			_mesh_cache[prefix + str(state)] = plate_.commit(mats)
 		for n in SHARDS:
 			_mesh_cache["shard%d" % n] = shard(n).commit(mats)
 		for beat in 3:
@@ -40,7 +42,7 @@ static func pools(into: Figures) -> void:
 			_mesh_cache["breath%d" % beat] = breath(beat).commit(mats)
 	for state in 2:
 		var key := "plate%d" % state
-		into.pool(key, _mesh_cache[key] as ArrayMesh, 48, true)
+		into.pool(key, _mesh_cache[prefix + str(state)] as ArrayMesh, 48, true)
 	for n in SHARDS:
 		var key := "shard%d" % n
 		into.pool(key, _mesh_cache[key] as ArrayMesh, 24)
@@ -78,6 +80,27 @@ static func plate(state: int) -> Knife:
 		k.gouge(h, Vector2(2.9, -0.35), Vector2(1.2, 0.05), 0.12, BONE, 0.1, 0.04)
 	var xf := _shield_at()
 	_shield(k, WHOLE if not torn else BITTEN, xf, torn)
+	return k
+
+
+## The Abbey Guard's plumed helm and gorget move with the figure. The
+## shield alone breaks, taking one arm of its cross and then the rest.
+static func _abbey_shield(state: int) -> Knife:
+	var k := Knife.new()
+	var xf := Transform3D(Basis(Vector3.UP, 0.19) * Basis(Vector3.RIGHT, -0.56), Vector3(0.39, 1.17, 0.65))
+	var out := xf.basis.z
+	k.plate(k.dark, WHOLE if state == 0 else BITTEN, xf, 0.09, INK)
+	var flat := func(x: float, y: float) -> Vector3: return xf * Vector3(x, y, 0.10)
+	k.marks.quad(flat.call(-0.09, 0.53), flat.call(0.07, 0.42), flat.call(0.05, -0.56),
+			flat.call(-0.10, -0.40), TRIM, xf.origin - out)
+	var end := 0.35 if state == 0 else 0.13
+	k.marks.quad(flat.call(-0.34, 0.24), flat.call(end, 0.20), flat.call(end, 0.03),
+			flat.call(-0.32, 0.07), TRIM, xf.origin - out)
+	k.sliver(flat.call(-0.39, 0.52), flat.call(-0.34, -0.16), 0.074, out)
+	k.sliver(flat.call(0.34, -0.02), flat.call(0.08, -0.56), 0.058, out)
+	if state != 0:
+		k.sliver(flat.call(0.24, 0.21), flat.call(-0.14, -0.08), 0.086, out)
+		k.sliver(flat.call(-0.14, -0.08), flat.call(-0.01, -0.24), 0.060, out)
 	return k
 
 

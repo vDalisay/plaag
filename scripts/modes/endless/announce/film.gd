@@ -85,7 +85,6 @@ func _expose(id: String) -> void:
 func _raise(kind: String) -> void:
 	game.requests.clear()
 	if TITLES.has(kind):
-		# The card's head is the one his figure wears (figure.gd STAND_IN).
 		var head: String = str(announce.PLATES[kind].get("HEAD")) if announce.PLATES.has(kind) and announce.PLATES[kind].get("HEAD") != null else kind
 		announce.arrive(kind, TITLES[kind], game._rat, game.plates.exterminator.bind(head, TITLES[kind]))
 	else:

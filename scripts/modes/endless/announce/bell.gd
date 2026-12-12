@@ -122,6 +122,12 @@ static func _bell(k: Cutter, clap: float, _flash: bool) -> void:
 	k.band(k.through([Vector2(-134, 232), Vector2(0, 217), Vector2(132, 228)]), [0.0, 5.0, 0.0], Cutter.WHITE)
 	for c: Array in [[-34, 100, -36, 180, 6.0], [-20, 246, -24, 292, 6.0], [44, 246, 50, 284, 5.0], [-30, 336, -44, 400, 8.0], [66, 330, 92, 390, 6.0]]:
 		k.cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
+	# The crown cross survives the first toll. The second peels a sliver
+	# of bronze off the lip along the same fracture as the street figure.
+	k.path("M-12 104L10 100 9 136 48 133 50 151 8 157 2 202 -8 181 -12 157 -51 154 -54 136 -12 139Z", Cutter.WHITE)
+	k.path("M2 102L6 152 -1 191 -6 151Z", Cutter.FOE)
+	if _flash:
+		k.path("M100 462L78 407 104 374 86 319 120 375 94 412 121 470Z", Cutter.FOE)
 	# The crack it was rung with.
 	k.path("M92 472 L84 430 L98 396 L86 360 L96 340 L94 366 L108 396 L96 430 L106 470Z", Cutter.WHITE)
 

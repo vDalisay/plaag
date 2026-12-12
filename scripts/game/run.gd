@@ -72,7 +72,7 @@ const DEV_UNLOCKS := ["unlock_hide", "unlock_raid", "unlock_fleas", "unlock_cont
 	"unlock_feed_touch", "unlock_colony_feed", "unlock_miasma"]
 
 ## Lasting progress between runs: the Nest's ranks by upgrade id, and the
-## Church's tally (archangels_beaten, last_won_run). Saved as [mode] progress.
+## Church's tally (archangels_beaten, last_won_run, last_won_area). Saved as [mode] progress.
 var mode_progress := {}
 ## The Results' bests, across runs: time (whole seconds survived), toll (the Death
 ## Toll), colony (the most the Colony held) and bones (banked). A key
@@ -266,16 +266,17 @@ func pending_reveals() -> Array[String]:
 	return out
 
 
-## Whether the Area `area_id` lies ravaged on the Shire: a run has walked on from it
-## (it lies before furthest_area on the road), or it ends the road built so far and
-## a run has won there (the Archangel beaten past its end boss).
+## Walking on ravages the Area left behind. The Archangel used to come
+## directly after the Cherub. Keep a ruin already shown on an old scroll,
+## but that victory cannot burn the Abbey the first time its gate opens.
 func is_ravaged(area_id: String) -> bool:
 	var i := Areas.index_of(area_id)
 	if i < 0:
 		return false
 	if i < Areas.index_of(furthest_area):
 		return true
-	return Areas.is_last(area_id) and is_reached(area_id) and int(mode_progress.get("archangels_beaten", 0)) > 0
+	return is_reached(area_id) and (area_id in shire_ravaged or
+			(Areas.is_last(area_id) and mode_progress.get("last_won_area", "") == area_id))
 
 
 ## The ravaged Areas whose ruin the Shire has not yet shown burning, in road order.

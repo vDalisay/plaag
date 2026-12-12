@@ -28,6 +28,9 @@ static func givable(scene: Node) -> Array:
 
 static func give_up(scene: Node, id: String) -> void:
 	var perk: PerkDef = scene.perks[id]
+	var index: int = scene.perk_order.rfind(id)
+	if index >= 0:
+		scene.perk_order.remove_at(index)
 	var left := int(scene.stacks[id]) - 1
 	if left > 0:
 		scene.stacks[id] = left
@@ -40,7 +43,8 @@ static func give_up(scene: Node, id: String) -> void:
 			"pups_now", "adults_now":
 				continue
 			"lead_health":
-				scene._rat.health = maxf(1.0 + n, scene._rat.health)
+				if not scene.effects.amount("glass"):
+					scene._rat.health = maxf(1.0 + n, scene._rat.health)
 				back[key] = -n
 			"rat_health", "pup_health":
 				_soften(scene._colony, key, n)

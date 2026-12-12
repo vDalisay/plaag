@@ -5,7 +5,6 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## and carry caught Followers back to her. Each rat brought to her is lost and
 ## makes her larger and harder to infect. The swarm can kill her cats, and her
 ## harder Wards pour out more cats at once.
-## Stand-in art: Plague Doctor figure/portrait, existing cat.tscn + cat_meshes.gd.
 
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const FeralCat := preload("res://scripts/modes/endless/bosses/feral_cat.gd")
@@ -50,17 +49,6 @@ func runs_during_ward() -> bool:
 	return true
 
 
-func pose_action() -> String:
-	match action:
-		"mark_pour":
-			return "vapour"
-		"pour":
-			return "flask"
-		"recover":
-			return "bow"
-	return action
-
-
 func ward_goal(phase_num: int) -> int:
 	return 6 if phase_num >= 2 else 4
 
@@ -78,6 +66,10 @@ func travel(delta: float, lead: Node3D) -> void:
 		var side: Vector3 = heading.cross(Vector3.UP).normalized()
 		var strafe: Vector3 = side * (1.0 if int(age * 0.4) % 2 == 0 else -1.0)
 		approach(lead.global_position + strafe * 5.2, walk_speed, delta)
+
+
+func pose_action() -> String:
+	return "rest" if action == "recover" and duration < 1.42 else action
 
 
 func advance(lead: Node3D) -> void:

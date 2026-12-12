@@ -15,8 +15,6 @@ const PLATES := {
 	"doctor": preload("res://scripts/modes/endless/announce/doctor.gd"),
 	"executioner": preload("res://scripts/modes/endless/announce/executioner.gd"),
 	"piper": preload("res://scripts/modes/endless/announce/piper.gd"),
-	# The other Areas' Exterminators: the Harbour's and the Pits' have their own pages; the
-	# Countryside's three are stand-ins until theirs are cut (stand_in.gd).
 	"quarantine_master": preload("res://scripts/modes/endless/announce/quarantine_master.gd"),
 	"net_caster": preload("res://scripts/modes/endless/announce/net_caster.gd"),
 	"fumigator": preload("res://scripts/modes/endless/announce/fumigator.gd"),
@@ -28,6 +26,7 @@ const PLATES := {
 	"reliquary": preload("res://scripts/modes/endless/announce/reliquary.gd"),
 	"inquisitor": preload("res://scripts/modes/endless/announce/inquisitor.gd"),
 	"bell": preload("res://scripts/modes/endless/announce/bell.gd"),
+	"cherub": preload("res://scripts/modes/endless/announce/cherub.gd"),
 	"archangel": preload("res://scripts/modes/endless/announce/archangel.gd"),
 }
 const FPS := 12.0
@@ -94,10 +93,13 @@ static func wanted() -> bool:
 
 ## `boss` is here; `card` is what is shown instead where announcements are off.
 func arrive(kind: String, title: String, boss: Node3D, card: Callable) -> void:
-	if not wanted() or not PLATES.has(kind) or get_tree().get_first_node_in_group("endless_flow_check"):
+	# A sealed End boss shares its Church print. Keep its actual key in the
+	# queue so the check for a defeated or departed actor uses the live fight.
+	var plate := kind.trim_suffix("_end")
+	if not wanted() or not PLATES.has(plate) or get_tree().get_first_node_in_group("endless_flow_check"):
 		card.call()
 		return
-	_due.append({"kind": kind, "title": title, "boss": weakref(boss), "card": card, "waited": 0.0})
+	_due.append({"kind": kind, "plate": plate, "title": title, "boss": weakref(boss), "card": card, "waited": 0.0})
 	if not playing() and _due.size() == 1:
 		_begin_cutting(_due[0])
 
@@ -141,7 +143,7 @@ func _begin_cutting(what: Dictionary) -> void:
 	calm = UiKit.reduce_motion()
 	_px = Woodcut.pixel_scale(self)
 	_half = 360.0 * size.x / maxf(size.y, 1.0)
-	_art = PLATES[what.kind]
+	_art = PLATES[what.plate]
 	_drawings.clear()
 	_word = {}
 	_quit = false

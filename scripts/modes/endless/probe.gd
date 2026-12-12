@@ -767,7 +767,7 @@ func _close_to(p: Vector3, at: Vector3) -> bool:
 	return p.distance_to(at) < 14.0
 
 func _waits_at(p: Vector3) -> bool:
-	return near_site != null and near_site.state in ["stands", "asks", "pays", "takes"] and near_site.kind != "landmark" and near_site.at.distance_to(p) < 3.3
+	return near_site != null and near_site.state in ["stands", "takes"] and near_site.kind != "landmark" and near_site.at.distance_to(p) < 3.3
 
 ## An Altar takes what does least; a Bonfire burns what would only be in the way.
 func _rite_pick(hand: Array, action: String) -> String:
@@ -930,13 +930,14 @@ func _process(delta: float) -> void:
 					captures.erase("hand_pending")
 					game.picker.select(game.picker.offers[0].id)
 			return
-		if tableau and (game.rites.asking != "" or game.current_offer == "Exterminator") and choice_wait >= 0.75 and not game.picker.closing:
-			var moment: String = "hand_" + (game.rites.asking if game.rites.asking != "" else game.current_offer)
+		var action: String = game.rites.prizes.source if game.rites.prizes.active() else game.rites.asking
+		if tableau and (action != "" or game.current_offer == "Exterminator") and choice_wait >= 0.75 and not game.picker.closing:
+			var moment: String = "hand_" + (action if action != "" else game.current_offer)
 			if not captures.has(moment):
 				captures[moment] = true
 				_expose(moment)
-		if tableau and game.picker.closing and game.picker._out > 0.15 and game.rites.asking in ["give", "burn"]:
-			var moment: String = "commit_" + game.rites.asking
+		if tableau and game.picker.closing and game.picker._out > 0.15 and action in ["give", "burn"]:
+			var moment: String = "commit_" + action
 			if not captures.has(moment):
 				captures[moment] = true
 				_expose(moment)
@@ -949,18 +950,20 @@ func _process(delta: float) -> void:
 		var pick := ""
 		var best := -2147483648
 		for card in hand:
+			if card.id in game.picker._terms.get("unavailable", []):
+				continue
 			var score := _pick_score(card)
 			if score > best:
 				best = score
 				pick = card.id
-		if game.rites.asking in ["give", "burn"]:
-			game.picker.select(_rite_pick(hand, game.rites.asking))
+		if action in ["give", "burn"]:
+			game.picker.select(_rite_pick(hand, action))
 			return
 		var threshold := 5 if PRIORITIES.has(build) else redraw_below()
 		var wants_redraw := threshold > 0 and best < threshold
 		if build == "scattered":
 			wants_redraw = not hand.is_empty() and hand.all(func(card): return game.stacks.has(card.id))
-		if wants_redraw and game.rerolls > 0 and not game.picker.reroll.disabled:
+		if wants_redraw and not game.rites.prizes.active() and game.rerolls > 0 and not game.picker.reroll.disabled:
 			game._reroll()
 			spent_rerolls += 1
 			choice_wait = 0.0
@@ -1304,21 +1307,6 @@ func _tableau(t: float) -> void:
 			game._colony.sim.set_rat_position(id, place + off)
 			i += 1
 		get_viewport().get_camera_3d().snap()
-	if kind == "altar" and rite_site.state == "pays":
-		for rat: Dictionary in game.rites._given:
-			if not rat.has("walk"):
-				continue
-			if not captures.has("approach") and rat.time > 0.15 and rat.time < rat.walk * 0.8:
-				captures.approach = true
-				_expose("altar_approach")
-			if not captures.has("vault") and rat.time - rat.walk > 0.2 and rat.time - rat.walk < 0.5:
-				captures.vault = true
-				_expose("altar_vault")
-	if kind == "altar" and rite_site.state == "pays" and rite_site.progress > 0.0:
-		var stage := "altar_payment_%d" % floori(rite_site.progress * 3.0)
-		if not captures.has(stage):
-			captures[stage] = true
-			_expose(stage)
 	if kind == "bonfire" and not captures.has("carried"):
 		for body: Dictionary in game.rites._thrown:
 			if body.site == rite_site and body.t > 0.22 and body.t < 0.48:
@@ -1350,7 +1338,9 @@ func _fill_street(floor_count := 0) -> void:
 	if missing <= 0 or crowd.bands.is_empty():
 		return
 	var band = crowd.bands[crowd.dice.randi() % crowd.bands.size()]
-	if band.kind in ["retinue", "elite"]:
+	# Cordon slots, site keepers and other posts belong to their host.
+	# A stress replacement there would outlive the formation that releases it.
+	if band.host != null or band.kind in ["retinue", "elite"]:
 		return
 	if crowd_gates:
 		if not crowd.in_sight(band.home, crowd.KEEP_AHEAD):
@@ -1624,6 +1614,7 @@ func finish() -> void:
 		"harbour_folk": game.crowd.harbour.summary() if game.crowd.harbour != null else {},
 		"pits_folk": game.crowd.pits.summary() if game.crowd.pits != null else {},
 		"field_folk": game.crowd.fields.summary() if game.crowd.fields != null else {},
+		"abbey_folk": game.crowd.abbey.summary() if game.crowd.abbey != null else {},
 		"rat_bursts": game.rat_burst.total_bursts,
 		"page_fault": page_fault,
 		"perks": game.stacks,

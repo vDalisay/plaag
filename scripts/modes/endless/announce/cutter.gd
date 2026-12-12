@@ -134,6 +134,28 @@ func path(d: String, ink: int, rim := 0.0, rim_ink := WHITE) -> void:
 		mass(ring, ink)
 
 
+## A set of black, bone and danger cuts about the joint marked on the print.
+func impression(layers: Array, pivot := Vector2.ZERO, turn := 0.0, shift := Vector2.ZERO, size := Vector2.ONE) -> void:
+	push(pivot + shift, turn, size)
+	push(-pivot)
+	for row: Array in layers:
+		path(row[1], row[0])
+	pop()
+	pop()
+
+
+## 300-unit bust. Run the coat past the bottom edge even at the crest of
+## the entrance bounce. The lettering sits above the tallest part of it.
+func bust(up: float, across := 0.0, breath := 0.0) -> void:
+	push(Vector2(across, 750.0 + up), 0.0, Vector2(2.16 + breath * 0.02, 2.0 + breath * 0.032))
+	push(Vector2(-150, -287))
+
+
+func end_bust() -> void:
+	pop()
+	pop()
+
+
 ## A cut: nothing at both ends, fattest a third of the way, bowed by `bend`.
 func cut(a: Vector2, b: Vector2, width: float, ink := WHITE, bend := 0.0) -> void:
 	if (b - a).length() < 0.01:

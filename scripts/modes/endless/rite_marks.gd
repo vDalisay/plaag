@@ -9,7 +9,6 @@ const APART := 74.0
 const TOP := 18.0
 
 var rites: Node3D
-var offering_heads := {}  # Leading live Adult on each side of the slab, at this drawing.
 
 
 func _ready() -> void:
@@ -25,12 +24,13 @@ func _draw() -> void:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var taken: Array[Vector2] = []
 	var u := size.y / 720.0
-	for side: float in offering_heads:
-		var foot := local * cam.unproject_position(offering_heads[side])
-		var scale_ := 0.56 * u
-		var box := Woodcut.size("offering") * scale_
-		var at := foot + Vector2(-box.x if side < 0.0 else 0.0, -box.y - 7.0 * u)
-		Woodcut.draw(self, "offering", at, scale_)
+	var quest = rites.discoveries.quest
+	if quest and quest.area == "town" and quest.state == "active":
+		# The yard ring stays on the stone. Its two lintels must still be
+		# readable when rats and bursts stand between the camera and barn.
+		for i in quest.points.size():
+			if quest.work[i] < 1.0 and not cam.is_position_behind(quest.points[i]):
+				_lintel(local * cam.unproject_position(quest.points[i]), quest.work[i], u)
 	var words: String = rites.quest_line()
 	if words != "":
 		var font := UiKit.display_font()
@@ -41,11 +41,27 @@ func _draw() -> void:
 			var boss_box: Rect2 = hud_marks.call("boss_bar_bounds") as Rect2
 			if boss_box.has_area():
 				quest_y = maxf(quest_y, boss_box.end.y + 24.0 * u)
-		var at := Vector2(0, quest_y)
-		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, maxi(6, roundi(9.0 * u)), Woodcut.BONE_COLOR)
-		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Woodcut.INK_COLOR)
+		# Keep letter counters open against both pale streets and dark roof hatching.
+		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var room := maxf(size.x * 0.6, size.x - 510.0 * u)
+		if width > room:
+			px = maxi(13, floori(px * room / width))
+			width = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var half := width * 0.5 + 13.0 * u
+		draw_set_transform(Vector2(size.x * 0.5, quest_y))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-half - 6*u, -26*u), Vector2(-half*0.56, -25*u), Vector2(half*0.18, -27*u),
+			Vector2(half + 6*u, -25*u), Vector2(half, -15*u), Vector2(half + 9*u, -19*u),
+			Vector2(half - 2*u, -6*u), Vector2(half + 3*u, 7*u), Vector2(half*0.22, 6*u),
+			Vector2(-half*0.37, 8*u), Vector2(-half - 8*u, 6*u), Vector2(-half, -7*u),
+			Vector2(-half - 9*u, -4*u), Vector2(-half + 2*u, -14*u)
+		]), Woodcut.INK_COLOR)
+		draw_string(font, Vector2(-width * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Woodcut.BONE_COLOR)
+		draw_set_transform(Vector2.ZERO)
 	var beat := floorf(Run.now_ms() * 0.012)
 	for mark: Dictionary in rites.beyond():
+		if taken.size() >= 4:
+			break
 		var p := local * cam.unproject_position(mark.at)
 		var board: MeshInstance3D = mark.board
 		if board.visible:
@@ -122,3 +138,23 @@ func _clear(tip: Vector2, taken: Array[Vector2], u: float) -> Vector2:
 			least = distance
 			best = at
 	return best
+
+
+## A pair of broken jambs. Each cleat splits away as the door gives.
+func _lintel(at: Vector2, progress: float, u: float) -> void:
+	draw_set_transform(at.round(), 0.0, Vector2.ONE * u)
+	draw_colored_polygon(PackedVector2Array([Vector2(-16, 2), Vector2(-16, -14), Vector2(-1, -22),
+			Vector2(15, -15), Vector2(16, 1), Vector2(4, 0), Vector2(0, 5), Vector2(-4, 1)]), Woodcut.INK_COLOR)
+	for face in [-1, 1]:
+		var edge := PackedVector2Array([Vector2(12, -1), Vector2(12, -12), Vector2(5, -17)])
+		for j in edge.size():
+			edge[j].x *= face
+		draw_polyline(edge, Woodcut.INK_COLOR, 6.0)
+		draw_polyline(edge, Woodcut.BONE_COLOR, 3.0)
+	for i in 3:
+		if progress * 3.0 >= i + 1:
+			continue
+		var y := -10.0 + 4.0 * i
+		draw_line(Vector2(-7, y), Vector2(7, y - 1), Woodcut.INK_COLOR, 4)
+		draw_line(Vector2(-6, y), Vector2(6, y - 1), Woodcut.BONE_COLOR, 2.0)
+	draw_set_transform(Vector2.ZERO)

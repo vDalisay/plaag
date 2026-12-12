@@ -363,11 +363,11 @@ static func _net(k: Knife, dome: float, droop: float, crumple: float) -> void:
 				var a := _net_at(q0.x, q0.y, dome, droop, crumple)
 				var b := _net_at(q1.x, q1.y, dome, droop, crumple)
 				var m := _net_at((q0.x + q1.x) * 0.5, (q0.y + q1.y) * 0.5, dome, droop, crumple)
-				k.sliver(a, b, 0.036 + 0.006 * sin(i * 1.7 + fam), Vector3.UP, BONE, Vector3.UP * (m.y - (a.y + b.y) * 0.5))
+				k.sliver(a, b, 0.052 + 0.008 * sin(i * 1.7 + fam), Vector3.UP, BONE, Vector3.UP * (m.y - (a.y + b.y) * 0.5))
 	var rim := []
 	for s in spokes + 1:
 		rim.append(_on_net(TAU * s / spokes, 0.97, dome, droop, crumple) + Vector3.UP * 0.05)
-	k.pale.tube(rim, Knife.taper(0.05, 0.05, spokes + 1), BONE, 5)
+	k.pale.tube(rim, Knife.taper(0.065, 0.065, spokes + 1), BONE, 5)
 	var leads := [0.12, 0.09, 0.13, 0.08, 0.11, 0.10, 0.0, 0.13, 0.10]
 	for i in leads.size():
 		if float(leads[i]) <= 0.0:

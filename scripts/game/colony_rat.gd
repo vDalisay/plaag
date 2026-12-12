@@ -167,7 +167,7 @@ func _physics_process(delta: float) -> void:
 
 	var goal := here
 	var eating := false
-	var swarm := colony.swarm_world(self) if not is_pup else Vector3.INF
+	var swarm: Vector3 = colony.swarm_world(self) if not is_pup else Vector3.INF
 	if swarm != Vector3.INF and _state == State.FEED:
 		_state = State.FOLLOW
 	if _state == State.FEED:
@@ -299,7 +299,7 @@ func _follow_goal(here: Vector3, lead_pos: Vector3, check: bool) -> Vector3:
 					and colony.clear_line(here, colony.crumb(_crumb + 1)):
 				_crumb += 1
 				steps += 1
-		var c := colony.crumb(_crumb)
+		var c: Vector3 = colony.crumb(_crumb)
 		if here.distance_to(c) < 0.45 and _crumb < colony.newest_crumb():
 			_crumb += 1
 			c = colony.crumb(_crumb)
@@ -321,7 +321,7 @@ func _follow_goal(here: Vector3, lead_pos: Vector3, check: bool) -> Vector3:
 ## the other followers come from the Colony's grid.
 func _separation(here: Vector3, lead_pos: Vector3) -> Vector3:
 	var mine := _radius()
-	var push := colony.separation(self, here, mine)
+	var push: Vector3 = colony.separation(self, here, mine)
 	var dl := here - lead_pos
 	var rl := mine + 0.55
 	if dl.length_squared() < rl * rl and dl.length_squared() > 0.000001:

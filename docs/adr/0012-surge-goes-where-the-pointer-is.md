@@ -12,7 +12,7 @@ Until 2026-12-11 Surge sent the Adults to hunt whoever was within a few metres o
 - Letting go returns them to their Follow. The Lead Rat moves freely the whole time.
 - Pointing at the Lead Rat itself is the old Surge: the Adults swarm round it.
 - Everything that acts on Surge aims at the pointed spot instead of the Lead Rat's facing, the Abominations included.
-- On a pad the right stick sets the spot ahead of the Lead Rat (farther the more it is pushed) and the right trigger surges, as before.
+- Controller revision, 2026-12-12. Tilting the right stick alone sends the Adults and steers the spot. RT also activates Surge. RB keeps the Movement ability. At full tilt the target reaches the same fraction of the visible field as the camera zooms out, so the player can still direct a large Colony across the screen.
 - In play the system cursor becomes a small woodcut reticle, and while Surge is held a thin ink ring lies on the ground under it.
 
 ## Considered options

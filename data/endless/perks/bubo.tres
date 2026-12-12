@@ -12,7 +12,6 @@ partner = "contagion"
 evolution = "Black Orchard"
 evolved_text = "Death bursts linger for three ticks and spread another metre per tick."
 evolved_hook = "orchard"
-rare = false
 max_stacks = 2
 effects = {"burst": 1, "burst_power": 18}
 prerequisite = ""

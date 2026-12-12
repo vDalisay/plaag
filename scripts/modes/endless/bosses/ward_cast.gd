@@ -4,6 +4,8 @@ extends RefCounted
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const REACH := 28.0
 const WIDTH := 1.35
+const PIPE_LENGTH := 26.0
+var piper: Node3D
 var game: Node
 var kind: String
 var origin: Vector3
@@ -86,10 +88,11 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 					centres.append(at)
 					marks.append(light.open(Light.CROSS, at, axis, Vector2(12, WIDTH), 3))
 		"piper":
+			piper = boss
 			for i: int in [-2, -1, 1, 2]:
-				var at := safe + side * (i * 3.7) - axis * 13.0
+				var at := safe + side * (i * 3.7) - axis * (PIPE_LENGTH * 0.5)
 				centres.append(at)
-				marks.append(light.open(Light.LANE, at, axis, Vector2(26, WIDTH), 3))
+				marks.append(light.open(Light.LANE, at, axis, Vector2(PIPE_LENGTH, WIDTH), 3))
 		"judgement":
 			var page := light.open(Light.JUDGE, origin, axis, Vector2(REACH, 0), 3)
 			page.gaps(1, [Vector4(safe.x, safe.z, 3.5, 2.7)])
@@ -113,7 +116,7 @@ func contains(p: Vector3) -> bool:
 		var w := absf(v.dot(side))
 		if kind == "inquisitor" and minf(absf(u), w) <= WIDTH and maxf(absf(u), w) <= 12.0:
 			return true
-		if kind == "piper" and u >= 0.0 and u <= 26.0 and w <= WIDTH:
+		if kind == "piper" and u >= 0.0 and u <= PIPE_LENGTH and w <= WIDTH:
 			return true
 	return false
 
@@ -172,9 +175,28 @@ func _strike() -> void:
 	if not struck_lead and _swept(game._rat.position):
 		struck_lead = true
 		game._rat.hit(1.5)
-	quota = maxi(0, quota - colony.kill_followers_where(_swept).size())
+	var spared := PackedInt32Array()
+	if piper:
+		# A stationary cast strikes once. Preserve the dancers across missed beats.
+		_take_dancers(colony.sim)
+		spared = piper.dancers
+	quota = maxi(0, quota - colony.kill_followers_where(_swept, spared).size())
 	if kind in ["executioner", "bell", "wheel"]:
 		game.squares.fell(game, _swept)
+
+
+func _take_dancers(sim: ColonySim) -> void:
+	var room := mini(4, piper.MOST - piper.dancers.size())
+	for at in centres:
+		if room <= 0:
+			break
+		# The lure has round caps. Keep them inside the printed rectangle.
+		var first := at + axis * WIDTH
+		var last := at + axis * (PIPE_LENGTH - WIDTH)
+		var taken := sim.lure_adults(first, last, WIDTH, room)
+		piper.dancers.append_array(taken)
+		room -= taken.size()
+	piper.peak_held = maxi(piper.peak_held, piper.dancers.size())
 
 
 func close() -> void:

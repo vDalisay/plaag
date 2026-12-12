@@ -839,6 +839,13 @@ int ColonySim::raiders_inside() const {
 
 // ---------------------------------------------------------------------- queries and strikes
 
+// Pickups and steering need just the closest point. Use the same hash,
+// tie order and inclusion test without building a Dictionary for each query.
+Vector3 ColonySim::nearest_follower(const Vector3 &center, float radius) const {
+	const CrowdResult q = plaag::query_crowd(core, (float)center.x, (float)center.z, radius);
+	return q.count > 0 ? Vector3(q.nearest_x, 0.0f, q.nearest_z) : Vector3(INF, INF, INF);
+}
+
 Dictionary ColonySim::query_crowd(const Vector3 &center, float radius) const {
 	const CrowdResult q = plaag::query_crowd(core, (float)center.x, (float)center.z, radius);
 	Dictionary d;
@@ -1003,6 +1010,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("raid_house_handles"), &ColonySim::raid_house_handles);
 	ClassDB::bind_method(D_METHOD("raiders_inside"), &ColonySim::raiders_inside);
 
+	ClassDB::bind_method(D_METHOD("nearest_follower", "center", "radius"), &ColonySim::nearest_follower);
 	ClassDB::bind_method(D_METHOD("query_crowd", "center", "radius"), &ColonySim::query_crowd);
 	ClassDB::bind_method(D_METHOD("hit_circles", "centres", "radius", "damage"), &ColonySim::hit_circles);
 	ClassDB::bind_method(D_METHOD("hit_circle", "center", "radius", "pups_only", "damage"), &ColonySim::hit_circle, DEFVAL(false), DEFVAL(1.0));

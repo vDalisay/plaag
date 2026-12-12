@@ -7,6 +7,47 @@ extends RefCounted
 
 const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
+const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
+
+## A chamber that opens a Perk carries the same engraving as its first hand.
+const LEAVES := {
+	"i_unlock_burrow": "move_burrow", "i_unlock_rooftop": "move_rooftop",
+	"i_unlock_swap": "move_swap", "i_unlock_bloaters": "bloaters",
+	"i_unlock_plague_bearers": "plague_bearers", "i_unlock_sewer_brutes": "sewer_brutes",
+	"i_unlock_runners": "runners", "i_unlock_tally": "tally",
+	"i_unlock_knot": "knot", "i_unlock_rib": "rib", "i_unlock_glass": "glass",
+}
+
+## The other chambers share the same plates and 100-unit working area.
+const CHAMBERS := {
+	"i_wide_hand": [["nest_fan", 50, 50, 1.0]],
+	"i_grasp": [["nest_fan", 58, 34, 0.72, 12], ["pawhand", 42, 64, 0.78, -23]],
+	"i_lock": [["nest_lock", 50, 50, 1.0]],
+	"i_lean": [["nest_lean", 50, 50, 1.0]],
+	"i_start_rats": [["rat_rear", 67, 45, 0.92], ["pup", 29, 68, 0.62, 0, true]],
+	"i_first_hand": [["speed", 24, 58, 0.58], ["nest_fan", 59, 43, 0.82, 18]],
+	"i_rage_start": [["dancefire", 46, 44, 0.92], ["rat_head", 55, 62, 0.76, 8]],
+	"i_rage_fill": [["drop", 47, 42, 0.92], ["incisors", 57, 68, 0.58, -8]],
+	"i_rage_burn": [["candle", 52, 50, 1.0, 9]],
+	"i_running_feed": [["corpse", 48, 77, 0.78, -4], ["rat_run", 53, 38, 0.9, 18]],
+	"i_fetch": [["speed", 30, 55, 0.66], ["bone", 65, 50, 0.93, -23]],
+	"i_rage_auto": [["burst", 50, 49, 1.0], ["rat_face", 50, 54, 0.64]],
+	"i_unlock_danse": [["mother", 50, 48, 0.97], ["pup", 70, 80, 0.38, 0, true]],
+	"i_unlock_hellmouth": [["hellmouth", 50, 50, 1.0]],
+	"i_unlock_clock": [["nest_clock", 50, 50, 1.0]],
+	"i_unlock_ship": [["ship", 50, 50, 1.0, -6]],
+	"i_unlock_great_crow": [["great_crow", 50, 50, 1.0]],
+}
+
+
+
+## The black of the chamber stamp lands on a torn piece of bone in the margin.
+## The two long cuts run under the foot of the stamp.
+static func _proof_ground() -> String:
+	var face := "M5 46 L16 43 12 40 27 33 32 19 54 14 53 10 69 11 97 5 88 11 120 9 141 17 158 18 153 22 169 26 162 29 188 38 181 43 200 44 185 50 190 58 200 60 196 72 176 77 179 82 164 83 180 89 163 94 160 105 145 104 146 112 107 116 113 120 78 117 67 119 48 109 53 107 26 102 37 96 14 90 18 85 1 77 28 75 13 68 19 63 10 61 19 51Z"
+	var cuts := "M2 57 L37 48 23 54Z M20 39 L45 31 33 37Z M1 78 L53 73 38 79Z M15 85 L44 86 55 91Z M156 26 L174 30 134 25Z M149 48 L188 40 177 46Z M144 76 L196 63 175 72Z M151 78 L202 73 173 79Z M87 110 L165 98 142 105Z M39 101 L86 108 73 109Z"
+	var crumbs := "M0 37 L11 35 6 39Z M21 29 L43 20 34 27Z M124 8 L146 11 140 13Z M174 93 L200 83 188 90Z M135 119 L156 112 149 117Z"
+	return Emblems.svg(Rect2(0, 0, 202, 122), '<path d="%s %s" fill="%s"/><path d="%s" fill="%s"/>' % [face, crumbs, MenuArt.BONE, cuts, MenuArt.INK])
 
 
 ## The piece's box in its own units.
@@ -17,11 +58,12 @@ static func box(piece: String) -> Rect2:
 
 ## The tones of the dims: full bone, a bought thing at rest, a waiting thing in the
 ## light (the grey of the fourth ink), a waiting thing in the dark.
-const DIMS := ["#fff1cf", "#a8977a", "#6b6157", "#2b241f"]
+const DIMS := ["#fff1cf", "#d9c69c", "#8d7e6a", "#51463b"]
 
 
 static func svg(piece: String, dim := 0) -> String:
-	var a: Array = Cuts.ART[piece]
+	if piece == "proof_ground":
+		return _proof_ground()
 	var tone: String = DIMS[clampi(dim, 0, 3)]
 	var fill := {"k": MenuArt.INK, "b": MenuArt.BONE, "h": MenuArt.BONE, "g": MenuArt.GREY, "r": MenuArt.RED, "y": MenuArt.CROWN, "d": MenuArt.DARK}
 	if dim > 0:
@@ -31,6 +73,11 @@ static func svg(piece: String, dim := 0) -> String:
 	if dim >= 2:
 		fill["r"] = MenuArt.INK
 		fill["y"] = tone
+	if LEAVES.has(piece) or CHAMBERS.has(piece):
+		var marks: Array = Emblems.EMBLEMS[LEAVES[piece]] if LEAVES.has(piece) else CHAMBERS[piece]
+		var print_ := Emblems.figure(marks, Vector2(50, 50), 1.0, fill.k, fill.b, fill.r)
+		return Emblems.svg(Rect2(-10, -10, 120, 120), print_)
+	var a: Array = Cuts.ART[piece]
 	var s := PackedStringArray()
 	s.append('<svg xmlns="http://www.w3.org/2000/svg" width="%.2f" height="%.2f" viewBox="%.2f %.2f %.2f %.2f">' % [
 		a[2], a[3], a[0], a[1], a[2], a[3]])

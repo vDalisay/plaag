@@ -1,15 +1,9 @@
 extends RefCounted
-## The Field-Burner: a line of fire runs across the street on the wind, and the fields
-## burn low along the dark behind it. He rises out of it under a great straw hat seen
-## from a little above, its brim wide and drooping, plaited round and round, frayed and
-## burnt at the edge; of his face only the gaunt jaw shows under it, a straw in his
-## mouth, lit from the side by the fire-cage he holds up on its pole, the pitch in it
-## burning in the hunter's ink. He hurls it at us; where it lands the page catches in a
-## line, as his stubble does, a gap left in it, and the fire creeps along it downwind.
-## The burnt line drops out and the page parts along it.
+## The wind catches the fire over his straw brim. The torch turns, flies
+## out across the fields and draws a broken line of fire over the page.
 
+const Print := preload("res://scripts/modes/endless/announce/field_burner_print.gd")
 const Cutter := preload("res://scripts/modes/endless/announce/cutter.gd")
-## His head in portraits.gd: the card's, where announcements are off.
 const HEAD := "field_burner"
 const END := 3.2
 const TEAR := 2.84
@@ -19,32 +13,13 @@ const CATCH := 0.92
 const DRAW := 2.17
 const HURL := 2.33
 const STRIKE := 2.5
-## Where the middle of his face is, and how big he is drawn about it.
-const AT := Vector2(-110, 330)
 const SIZE := 0.6
-## Black kept clear round him, in his own units: about 60 px at 3440 wide.
-const MARGIN := 50.0
-## The way the wind blows.
 const WIND := Vector2(0.97, -0.24)
-## The line of fire on the page: how far it leans for every unit down, where its gap
-## is (from, to, down the page), and how wide it has burnt when the page goes.
 const LEAN := 0.25
 const GAP := Vector2(128.0, 206.0)
 const BURNT := 60.0
 
-## His shoulders, narrow and sloping, in a harvest smock.
-const SHOULDERS := "M-720 760 Q-710 470 -580 340 Q-440 236 -262 226 L-130 210 L170 210 L320 226 Q470 250 580 330 Q712 460 730 760Z"
-## Under the hat: the face, gaunt, turned a little to our left, the long nose out past
-## the cheek; the ear; the neck.
-const HEAD_MASS := "M-184 20 Q-200 130 -186 200 Q-170 270 -120 304 Q-60 322 -10 320 Q100 306 158 236 Q178 200 196 194 Q246 180 244 136 Q240 96 204 100 L204 20Z M-120 250 L-130 370 L196 370 L172 200Z"
-## The hat: the brim wide and drooping at both ends, its far edge going behind the low
-## crown; the near edge sags over his face down to the nose.
-const HAT := "M-628 -36 Q-630 -150 -540 -222 L-560 -256 L-508 -246 Q-390 -304 -232 -312 Q-250 -430 -170 -494 Q-80 -548 40 -536 L96 -530 L120 -500 L150 -514 L176 -482 L206 -500 Q276 -450 290 -380 Q300 -340 302 -308 Q440 -300 548 -244 L588 -262 L578 -222 Q672 -150 664 -28 Q658 30 610 54 Q440 104 210 120 Q0 126 -210 108 Q-420 84 -566 34 Q-624 12 -628 -36Z"
-## His fist, the fingers stacked round the pole, their ends bumped down its side.
-const FIST := "M-58 -74 Q-62 -92 -36 -94 L52 -94 Q86 -94 92 -76 Q100 -62 86 -52 Q104 -40 88 -24 Q106 -10 88 4 Q102 18 86 30 Q80 56 46 60 L-40 60 Q-66 54 -68 26 L-70 -20 Q-70 -52 -58 -74Z"
-## The fire-cage about its middle: a basket of iron bars between two hoops.
 const BASKET := "M-112 -92 L112 -92 Q104 6 44 92 L-44 92 Q-104 6 -112 -92Z"
-## A drop of the burning pitch.
 const DROP := "M0 -22 Q12 0 8 12 Q0 20 -8 12 Q-12 0 0 -22Z"
 
 
@@ -64,14 +39,14 @@ static func draw(k: Cutter, t: float, f: int) -> void:
 	_fields(k, k.pose(t, 0.25, [0.0, 0.5, 0.8, 1.04, 1.0]), b)
 	if t >= RISE:
 		var up: float = k.pose(t, RISE, [520.0, 330.0, 150.0, 40.0, -16.0, 6.0, 0.0])
-		_him(k, AT + Vector2(0, up), t, b)
+		_portrait(k, up, t, f)
 	if t >= STRIKE + 0.083:
 		_line(k, t, b)
 	k.pop()
 	if t >= HURL and t < STRIKE:
 		_flying(k, t, f)
 	if t >= 1.5:
-		k.name_at(Vector2(0, 652) + jolt, k.pose(t, 1.5, [132.0, 100.0, 106.0]), 0.0)
+		k.name_at(Vector2(0, 114) + jolt * 0.28, k.pose(t, 1.5, [120.0, 98.0, 104.0]))
 
 
 # ------------------------------------------------------------------ fire
@@ -165,207 +140,32 @@ static func _sweeps(k: Cutter, came: float, f: int) -> void:
 		var tall := 90.0 + 170.0 * k.roll(i, 4.0 + f)
 		_tongue(k, roots[i], tall, tall * 0.9, 40.0 + 22.0 * k.roll(i, 6.0), 16.0 * (k.roll(i, 8.0 + f) - 0.5), Cutter.WHITE)
 
-# ------------------------------------------------------------------ him
-static func _him(k: Cutter, at: Vector2, t: float, b: int) -> void:
-	k.push(at, 0.0, Vector2(SIZE, SIZE))
-	# The dark kept clear round him first, so the hat, jaw and shoulders stand off the
-	# fire as one shape.
-	k.path(SHOULDERS, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(HEAD_MASS, Cutter.INK, MARGIN, Cutter.INK)
-	k.path(HAT, Cutter.INK, MARGIN, Cutter.INK)
-	# The dark under the brim, down into his shoulders: no fire shows between them.
-	k.mass([Vector2(-560, 0), Vector2(600, 0), Vector2(700, 320), Vector2(-680, 320)], Cutter.INK, MARGIN, Cutter.INK)
-	_smock(k)
-	_face(k, t)
-	_hat(k, b)
-	if t >= CATCH:
-		_arm(k, t, b)
-	k.pop()
-
-
-## The smock over his shoulders, their tops lit in long rims by the fields behind; its
-## collar open at his throat, a fold or two.
-static func _smock(k: Cutter) -> void:
-	k.path(SHOULDERS, Cutter.INK)
-	k.band(k.through([Vector2(-714, 640), Vector2(-670, 450), Vector2(-570, 336), Vector2(-420, 254), Vector2(-270, 232), Vector2(-170, 220)], 6), [0.0, 22.0, 28.0, 24.0, 14.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(220, 222), Vector2(330, 234), Vector2(440, 262)], 4), [0.0, 14.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(-660, 720), Vector2(-610, 540), 11.0, Cutter.WHITE, 14.0)
-	# The collar: turned back from the throat, its far edge lit by the cage.
-	k.band(k.through([Vector2(204, 318), Vector2(176, 366), Vector2(120, 396)], 4), [0.0, 22.0, 14.0, 0.0], Cutter.WHITE)
-
-
-## His face, gaunt, lit from his near side by the cage under the brim's shadow: the lit
-## side from the nose's ridge round to the ear and down to the chin, the far cheek only
-## a sliver past the nose; the eyes deep in black sockets, the hollow of the cheek and
-## the fold to the mouth cut into it, the mouth a gash; the ear.
-static func _face(k: Cutter, t: float) -> void:
-	k.path(HEAD_MASS, Cutter.INK)
-	var w := 0.6 if t < CATCH + 0.17 else 1.0
-	if w < 1.0:
-		# Before the cage burns, only the edges of him catch the fields behind.
-		k.band(k.through([Vector2(-58, 160), Vector2(-100, 206), Vector2(-128, 238)], 4), [4.0, 10.0, 6.0], Cutter.WHITE)
-		k.band(k.through([Vector2(198, 196), Vector2(150, 270), Vector2(40, 312), Vector2(-40, 310)], 4), [0.0, 14.0, 10.0, 0.0], Cutter.WHITE)
-	else:
-		# The lit side: from the brow down the nose's ridge, under its tip, down past the
-		# mouth to the chin, along the jaw and up to the ear.
-		k.path("M-56 140 L196 132 L200 196 Q190 226 174 244 Q130 294 40 312 Q-10 318 -54 306 Q-74 290 -80 270 Q-110 264 -112 252 Q-134 252 -136 236 Q-106 196 -82 160 Q-70 146 -56 140Z", Cutter.WHITE)
-		# The brim's shadow over the brow, and the brow knit down to the nose.
-		k.band(k.through([Vector2(-80, 140), Vector2(-20, 150), Vector2(40, 144), Vector2(100, 152), Vector2(160, 140), Vector2(204, 138)], 6), [18.0, 26.0, 18.0, 24.0, 16.0, 18.0], Cutter.INK)
-		k.band(k.through([Vector2(120, 146), Vector2(50, 156), Vector2(-20, 168), Vector2(-60, 178)], 4), [10.0, 18.0, 16.0, 8.0], Cutter.INK)
-		# The eyes deep in their sockets, a slit of light in the near one.
-		k.push(Vector2(44, 178), -0.18, Vector2(1.0, 1.0))
-		k.path("M-48 0 Q-10 -20 46 -10 L44 6 Q0 18 -48 0Z", Cutter.INK)
-		k.path("M-20 0 Q0 -6 22 -2 Q0 5 -20 0Z", Cutter.WHITE)
-		k.pop()
-		k.cut(Vector2(96, 186), Vector2(120, 200), 6.0, Cutter.INK)
-		k.cut(Vector2(94, 198), Vector2(116, 216), 5.0, Cutter.INK)
-		k.push(Vector2(-76, 180), 0.3, Vector2(0.6, 0.9))
-		k.path("M-48 0 Q-10 -20 46 -10 L44 6 Q0 18 -48 0Z", Cutter.INK)
-		k.pop()
-		# The hollow under the cheekbone: a black wedge from the ear in toward the mouth,
-		# the jaw lit below it.
-		k.path("M198 212 Q120 214 30 246 Q110 238 186 262 Z", Cutter.INK)
-		# The nostril, the fold from it down past the mouth.
-		k.band(k.through([Vector2(-110, 244), Vector2(-92, 252), Vector2(-74, 250)], 3), [10.0, 8.0, 0.0], Cutter.INK)
-		k.band(k.through([Vector2(-64, 246), Vector2(-46, 262), Vector2(-40, 276)], 3), [0.0, 10.0, 0.0], Cutter.INK)
-		# The stubble shading the jaw, short slivers along its edge.
-		for i in 5:
-			var at := Vector2(160 - i * 34, 268 + i * 9 + i * i * 0.6)
-			k.band([at + Vector2(-8, 18), at + Vector2(2, 2)], [6.0, 0.0], Cutter.INK)
-		# The mouth, a gash turned down at its ends; the shadow under the lip.
-		k.band(k.through([Vector2(-90, 292), Vector2(-62, 282), Vector2(-26, 282), Vector2(-6, 294)], 4), [12.0, 11.0, 9.0, 0.0], Cutter.INK)
-		k.band(k.through([Vector2(-58, 302), Vector2(-38, 304), Vector2(-18, 302)], 3), [0.0, 6.0, 0.0], Cutter.INK)	# The ear: its rim lit, the hole dark.
-	k.path("M200 110 Q240 104 248 138 Q252 176 220 196 Q200 196 200 176Z", Cutter.WHITE, 4.0, Cutter.INK)
-	k.path("M216 134 Q230 144 228 160 Q224 168 218 168Z", Cutter.INK)
-	# The straw from the corner of his mouth, out to its ear of grain.
-	var stalk := k.through([Vector2(-84, 290), Vector2(-170, 306), Vector2(-260, 320), Vector2(-320, 324)], 4)
-	k.band(stalk, [14.0, 13.0, 11.0, 10.0], Cutter.WHITE, 5.0, Cutter.INK)
-	var ear := k.along(stalk, 1.0)
-	for i in 6:
-		var s := 1.0 if i % 2 else -1.0
-		k.push(ear + Vector2(-18.0 * i - 12.0, -2.0 * i), PI + s * 0.5, Vector2(1.2, 1.2))
-		k.path("M0 0 Q14 -12 34 -3 Q16 9 0 0Z", Cutter.WHITE, 4.0, Cutter.INK)
-		k.pop()
-	for a: Vector2 in [Vector2(-180, -30), Vector2(-176, 14), Vector2(-140, -40)]:
-		k.band([ear + Vector2(-100, -10), ear + a], [5.0, 0.0], Cutter.WHITE)
-
-## The hat: its far edge frayed against the fire behind, lit in a few long straws; the
-## crown pinched in at the top, each lobe lit over from behind; its foot lit where it
-## rises off the brim; one run of the plait catching the cage on his far side; the near
-## edge one thick lip, fullest where it sags over his face, burnt through at one place,
-## a straw or two hanging off its drooping ends.
-static func _hat(k: Cutter, _b: int) -> void:
-	k.path(HAT, Cutter.INK)
-	# The far edge of the brim, lit from behind, broken where the straws stand off it.
-	k.band(k.through([Vector2(-600, -90), Vector2(-570, -190), Vector2(-470, -262), Vector2(-330, -300)], 5), [0.0, 14.0, 12.0, 8.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(310, -296), Vector2(440, -284), Vector2(540, -230)], 4), [0.0, 10.0, 7.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(592, -196), Vector2(640, -120), Vector2(654, -40)], 4), [0.0, 12.0, 9.0, 0.0], Cutter.WHITE)
-	# The crown, lit over its back from the fields behind, dying before the burnt bite;
-	# the bite's own ragged edge lit by the cage, and a line down its far side.
-	k.band(k.through([Vector2(-244, -350), Vector2(-240, -440), Vector2(-170, -510), Vector2(-60, -548), Vector2(56, -540)], 5), [0.0, 18.0, 24.0, 18.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(112, -500), Vector2(150, -498), Vector2(180, -470), Vector2(214, -484)], 4), [0.0, 9.0, 8.0, 0.0], Cutter.WHITE)
-	k.band(k.through([Vector2(254, -436), Vector2(286, -380), Vector2(292, -322)], 4), [0.0, 12.0, 0.0], Cutter.WHITE)
-	# Its foot, where it rises off the brim, lit on the cage's side.
-	k.band(k.through([Vector2(-120, -230), Vector2(20, -210), Vector2(160, -216), Vector2(286, -254)], 5), [0.0, 8.0, 16.0, 18.0, 0.0], Cutter.WHITE)
-	# The near edge: one thick lip, fullest where it sags over his face; burnt through
-	# on his far side, the char curling back up onto the brim.
-	var lip := k.through([Vector2(-568, -10), Vector2(-500, 34), Vector2(-360, 70), Vector2(-180, 92), Vector2(0, 98), Vector2(200, 94), Vector2(380, 74), Vector2(520, 40), Vector2(590, -14)], 6)
-	for r: Array in [[0.03, 0.64, 44.0], [0.75, 0.97, 30.0]]:
-		var run := []
-		for q in 14:
-			run.append(k.along(lip, lerpf(r[0], r[1], q / 13.0)) + Vector2(0, -14))
-		var full: float = r[2]
-		k.band(run, [0.0, full * 0.4, full * 0.7, full * 0.9, full, full, full * 0.96, full * 0.9, full, full * 0.92, full * 0.8, full * 0.6, full * 0.36, 0.0], Cutter.WHITE)
-	# The char at the burnt place, curling up off the lip.
-	var hole := k.along(lip, 0.7) + Vector2(0, -10)
-	k.band(k.through([hole + Vector2(-30, 6), hole + Vector2(-20, -24), hole + Vector2(4, -36), hole + Vector2(20, -20)], 4), [8.0, 10.0, 7.0, 0.0], Cutter.WHITE)
-	# A straw hanging off each drooping end, one long, one short.
-	for g: Array in [[0.02, Vector2(-30, 96), Vector2(-14, 46)], [0.985, Vector2(26, 70), Vector2(8, 40)]]:
-		var root := k.along(lip, g[0]) + Vector2(0, -12)
-		var tip: Vector2 = root + g[1]
-		k.band(k.through([root, root + g[2], tip], 4), [11.0, 9.0, 6.0, 0.0], Cutter.WHITE, 5.0, Cutter.INK)
-
-
-## Where his far fist is, how the pole leans in it (0 upright) and whether the cage is
-## on it, by the clock.
-static func _grip(t: float) -> Array:
-	if t < CATCH + 0.25:
-		var up: float = Cutter.pose(t, CATCH, [480.0, 200.0, -30.0, 0.0])
-		return [Vector2(850, 40 + up), 0.1, true]
-	if t < DRAW:
-		return [Vector2(850, 40), 0.08, true]
+static func _portrait(k: Cutter, up: float, t: float, f: int) -> void:
+	var gust := sin(f * 0.69)
+	k.bust(up, -65.0, sin(t * 5.3))
+	k.impression(Print.BODY)
+	k.impression(Print.HAT, Vector2(159, 107), gust * 0.019)
 	if t < HURL:
-		var back: Array = Cutter.pose(t, DRAW, [[Vector2(880, -10), 0.32], [Vector2(900, -60), 0.56]])
-		return [back[0], back[1], true]
-	return [Vector2(760, 170), 0.0, false]
+		var turn: float = k.pose(t, DRAW, [0.0, -0.14, -0.21])
+		var lift: float = k.pose(t, CATCH, [59.0, 23.0, -4.0, 0.0])
+		k.push(Vector2(232, 183 + lift), turn)
+		k.push(Vector2(-232, -183))
+		k.impression(Print.TORCH)
+		k.impression(Print.FIRE, Vector2(255, 88), gust * 0.045, Vector2.ZERO, Vector2(1.0 + 0.055 * gust, 1.0 - 0.06 * gust))
+		# Tongues peel off the leading edge and tear west across the page.
+		for i in 4:
+			var age := fposmod(1.4 * t + 0.29 * i, 1.0)
+			var tip := Vector2(138.0 - 176 * age, 31.0 + 14.0 * sin(7.0 * age + 2.0 * i))
+			k.cut(tip, tip + Vector2(-72.0, gust * 12.0), 6.0 * (1.0 - age), Cutter.FOE, -7.0 + i * 4.0)
+		k.pop()
+		k.pop()
+	else:
+		k.path("M210 258L211 208 226 172 240 167 250 177 239 186 267 154 278 159 255 194 268 189 267 203 246 223 244 264Z", Cutter.INK, 2.0)
+		k.cut(Vector2(225, 209), Vector2(246, 194), 5, Cutter.WHITE, -3.0)
+	k.impression(Print.LINE, Vector2(146, 286), 0.0, Vector2.ZERO, Vector2(1.0, 1.0 + 0.26 * gust))
+	k.end_bust()
 
 
-## His far arm raised in its smock sleeve, the elbow out, the cuff ragged, the fist
-## round the pole; the fire-cage up on it.
-static func _arm(k: Cutter, t: float, b: int) -> void:
-	var g := _grip(t)
-	var fist: Vector2 = g[0]
-	var lean: float = g[1]
-	var holding: bool = g[2]
-	var shoulder := Vector2(400, 300)
-	var elbow := Vector2(800, 290) if holding else Vector2(600, 360)
-	var wrist := fist + Vector2(0, 76)
-	var lit := 2
-	if t < CATCH + 0.25:
-		lit = k.pose(t, CATCH, [0, 1, 2])
-	var up := Vector2(0, -1).rotated(lean)
-	var cage := fist + up * 250.0
-	for m: float in [MARGIN, 0.0]:
-		k.band([shoulder, elbow], [190.0, 150.0], Cutter.INK, m, Cutter.INK)
-		k.round(elbow, 75.0, Cutter.INK, m, Cutter.INK, 1.0, 1.0, 12)
-		k.band([elbow, wrist], [150.0, 120.0], Cutter.INK, m, Cutter.INK)
-		if m > 0.0:
-			k.push(fist)
-			k.path(FIST, Cutter.INK, MARGIN, Cutter.INK)
-			k.pop()
-			if holding:
-				k.band([fist - up * 130.0, cage], [44.0, 40.0], Cutter.INK, MARGIN, Cutter.INK)
-				k.push(cage, lean, Vector2.ONE)
-				k.path(BASKET, Cutter.INK, MARGIN, Cutter.INK)
-				k.pop()
-		elif holding:
-			# The pole, lit down the side away from him.
-			k.band([fist - up * 130.0, cage + up * 92.0], [40.0, 36.0], Cutter.INK, 5.0, Cutter.WHITE)
-			k.cut(cage + up * 70.0 + up.orthogonal() * -9.0, fist - up * 120.0 + up.orthogonal() * -9.0, 9.0, Cutter.WHITE, 3.0)
-			_brand(k, cage, lean, 1.0, lit, b)
-			k.band([elbow, wrist], [150.0, 120.0], Cutter.INK)
-	var du := (elbow - shoulder).normalized()
-	var nu := du.orthogonal()
-	var d := (wrist - elbow).normalized()
-	var n := d.orthogonal()
-	# The sleeve: the fields behind light the top of the upper arm in a short knife that
-	# dies before the elbow; the cage above lights the forearm down both its sides, the
-	# outer fuller, the inner a sliver; a crease in the crook.
-	k.band(k.through([shoulder + nu * 80.0 + du * 120.0, shoulder.lerp(elbow, 0.6) + nu * 82.0, elbow + nu * 70.0 - du * 70.0], 4), [0.0, 14.0, 10.0, 0.0], Cutter.WHITE)
-	k.band(k.through([elbow + (du - nu * 0.4).normalized() * 74.0, elbow - n * 66.0 + d * 30.0, wrist - n * 60.0 - d * 40.0], 4), [0.0, 18.0, 16.0, 0.0], Cutter.WHITE)
-	k.band(k.through([elbow + n * 60.0 + d * 90.0, wrist + n * 56.0 - d * 50.0], 3), [0.0, 8.0, 0.0], Cutter.WHITE)
-	k.cut(elbow + n * 30.0 + d * 10.0, elbow + n * 4.0 - du * 40.0, 8.0, Cutter.WHITE, 3.0)
-	# The cuff, rolled back and ragged where the sleeve meets the fist, two tears in it.
-	k.band(k.through([wrist + n * 74.0 + d * 6.0, wrist + n * 10.0 - d * 6.0, wrist - n * 70.0 + d * 4.0], 4), [26.0, 38.0, 34.0, 22.0], Cutter.WHITE, 5.0, Cutter.INK)
-	k.cut(wrist + n * 40.0 - d * 20.0, wrist + n * 44.0 + d * 8.0, 9.0, Cutter.INK)
-	k.cut(wrist - n * 30.0 - d * 22.0, wrist - n * 24.0 + d * 2.0, 7.0, Cutter.INK)
-	k.push(fist)
-	k.path(FIST, Cutter.INK, 6.0, Cutter.WHITE)
-	for y: float in [-52.0, -24.0, 4.0]:
-		k.cut(Vector2(94, y), Vector2(6, y + 5.0), 10.0, Cutter.WHITE, -3.0)
-	for y: float in [-74.0, -46.0, -18.0, 12.0]:
-		k.cut(Vector2(70, y - 6.0), Vector2(90, y + 2.0), 6.0, Cutter.WHITE, 2.0)
-	k.cut(Vector2(-58, -50), Vector2(-56, 40), 9.0, Cutter.WHITE, -6.0)
-	var thumb := k.through([Vector2(-70, -4), Vector2(-62, -56), Vector2(-30, -86), Vector2(20, -96), Vector2(50, -92)], 5)
-	k.band(thumb, [44.0, 40.0, 34.0, 26.0, 14.0], Cutter.INK, 6.0, Cutter.INK)
-	k.band(k.through([Vector2(-92, -20), Vector2(-84, -66), Vector2(-46, -104), Vector2(6, -116)], 5), [0.0, 10.0, 11.0, 0.0], Cutter.WHITE)
-	k.cut(Vector2(26, -102), Vector2(52, -94), 9.0, Cutter.WHITE, 2.0)
-	k.pop()
-
-
-## The fire-cage at `at`, turned `turn`, `size` big: a basket of iron bars bowed out
-## from its socket to an open hoop, the coals of pitch in it; the fire pours up out of
-## it and leans off on the wind. `lit` 0 is cold, 1 catching, 2 burning.
 static func _brand(k: Cutter, at: Vector2, turn: float, size: float, lit: int, b: int) -> void:
 	k.push(at, turn, Vector2(size, size))
 	if lit >= 1:
@@ -400,7 +200,7 @@ static func _brand(k: Cutter, at: Vector2, turn: float, size: float, lit: int, b
 # ------------------------------------------------------------------ the brand and the line
 ## The brand thrown, turning over, coming at us, its fire streaming back off it.
 static func _flying(k: Cutter, t: float, f: int) -> void:
-	var from := AT + Vector2(860, -220) * SIZE
+	var from := Vector2(118, 335)
 	var hit := _hit(k.half)
 	var at: Vector2 = k.pose(t, HURL, [from.lerp(hit, 0.42), from.lerp(hit, 0.82)])
 	var size: float = k.pose(t, HURL, [0.74, 1.1])

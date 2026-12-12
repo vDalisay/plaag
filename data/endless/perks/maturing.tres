@@ -8,7 +8,6 @@ id = "maturing"
 title = "Hungry Pups"
 text = "Pups Mature 2 s sooner."
 archetype = "Brood"
-rare = false
 max_stacks = 5
 effects = {"pup_maturity": -2}
 prerequisite = ""

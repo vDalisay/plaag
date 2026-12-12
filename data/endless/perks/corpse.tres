@@ -12,7 +12,6 @@ partner = "touch"
 evolution = "Marrow Nest"
 evolved_text = "Finishing a Corpse heals the Lead Rat by 2 and births four Pups at the burst."
 evolved_hook = "marrow"
-rare = false
 max_stacks = 2
 effects = {"adults_now": 2, "corpse": 1}
 prerequisite = ""

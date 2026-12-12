@@ -1,5 +1,5 @@
 extends RefCounted
-## The Rat-catcher: a man lost under a heap of tails, stooped beneath a cage that
+## The Rat-catcher: a man bowed under a crooked hood, stooped beneath a cage that
 ## is fuller than he is, who walks with his nose to the ground as his dogs do.
 ## Right is -X. Vectors are metres from his feet, +Z ahead.
 
@@ -9,7 +9,6 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
 const TRIM := Knife.TRIM
-const BONE_FAR := Knife.BONE_FAR
 const RIM := 0.12
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {"bait": false, "bait1": false, "slam": false, "slam1": false}
@@ -17,12 +16,12 @@ const SHOWN := ["taunt0", "walk0", "slam", "walk2", "spent0", "ward0", "whistle0
 
 ## bend: loin, chest, neck. right and left: his hands. pole: where it runs from
 ## the right hand (out to the jaws); off: the left hand holds it too. hat: how far
-## it is thrown back. flare: how far the tails on it fly.
+## it is thrown back. flare: how far its ragged ties fly.
 const POSES := {
-	"walk0": {"bend": [34, 62, 96], "step": 0.50, "bob": 0.0, "right": Vector3(-1.25, 1.35, 0.85), "pole": Vector3(0.10, -0.55, 0.85), "left": Vector3(1.05, 0.75, 0.7), "twist": -8},
-	"walk1": {"bend": [28, 54, 90], "step": 0.10, "bob": 0.12, "right": Vector3(-1.30, 1.50, 0.75), "pole": Vector3(0.08, -0.45, 0.9), "left": Vector3(1.10, 0.85, 0.4), "twist": -2, "flare": 0.25},
-	"walk2": {"bend": [36, 66, 98], "step": -0.50, "bob": 0.0, "right": Vector3(-1.20, 1.30, 0.95), "pole": Vector3(0.10, -0.55, 0.85), "left": Vector3(1.10, 0.85, 0.0), "twist": 8},
-	"walk3": {"bend": [28, 54, 90], "step": -0.10, "bob": 0.12, "right": Vector3(-1.30, 1.50, 0.75), "pole": Vector3(0.08, -0.45, 0.9), "left": Vector3(1.10, 0.85, 0.4), "twist": 2, "flare": 0.25},
+	"walk0": {"bend": [34, 62, 96], "step": 0.50, "bob": 0.0, "right": Vector3(-1.25, 1.35, 0.85), "pole": Vector3(-0.37, 0.86, 0.20), "left": Vector3(1.05, 0.75, 0.7), "twist": -8},
+	"walk1": {"bend": [28, 54, 90], "step": 0.10, "bob": 0.12, "right": Vector3(-1.30, 1.50, 0.75), "pole": Vector3(-0.45, 0.87, 0.04), "left": Vector3(1.10, 0.85, 0.4), "twist": -2, "flare": 0.25},
+	"walk2": {"bend": [36, 66, 98], "step": -0.50, "bob": 0.0, "right": Vector3(-1.20, 1.30, 0.95), "pole": Vector3(-0.37, 0.86, 0.20), "left": Vector3(1.10, 0.85, 0.0), "twist": 8},
+	"walk3": {"bend": [28, 54, 90], "step": -0.10, "bob": 0.12, "right": Vector3(-1.30, 1.50, 0.75), "pole": Vector3(-0.45, 0.87, 0.04), "left": Vector3(1.10, 0.85, 0.4), "twist": 2, "flare": 0.25},
 	# The hat goes up, and there is somebody under it.
 	"lift0": {"bend": [40, 72, 104], "step": 0.15, "right": Vector3(-1.2, 1.5, 0.8), "pole": Vector3(0.05, 1, 0.1), "left": Vector3(0.75, 2.05, 1.35), "hat": -0.25},
 	"lift1": {"bend": [4, 10, 24], "step": 0.2, "wide": 0.15, "right": Vector3(-1.75, 2.1, 0.5), "pole": Vector3(-0.35, 1, 0.1), "left": Vector3(0.95, 3.2, 0.75), "hat": 0.55, "flare": 0.7, "jaw": true},
@@ -149,13 +148,13 @@ static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool) -> void:
 ## still yours.
 static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	var f := h.turn(2.4)
-	var mid := h.at(2.5, PI, 0.0) - f.z * 0.42 + f.y * 0.28
-	var b := Basis(f.x, f.y, f.z) * Basis(Vector3.BACK, 0.13) * Basis(Vector3.RIGHT, -0.10)
+	var mid := h.at(2.5, PI, 0.0) - f.z * 0.49 + f.y * 0.52 - f.x * 0.29
+	var b := Basis(f.x, f.y, f.z) * Basis(Vector3.BACK, -0.31) * Basis(Vector3.RIGHT, -0.10)
 	if p.get("burst", false):
 		# Laid open under him.
 		mid = Vector3(0.1, 0.45, -1.55)
 		b = Basis(Vector3.UP, 0.2) * Basis(Vector3.RIGHT, -1.45)
-	var half := Vector3(1.10, 0.86, 0.66)
+	var half := Vector3(1.00, 1.09, 0.70)
 	k.dark.box(mid, half * 1.86, b, INK)
 	# Posts and rails, not one of them square.
 	var corner := func(x: float, y: float, z: float) -> Vector3: return mid + b * (Vector3(x, y, z) * half + Vector3(0.05 * y, 0.04 * z, 0.05 * x))
@@ -167,7 +166,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	for z: float in [-1.0, 1.0]:
 		for y: float in [-1.0, 1.0]:
 			k.dark.tube([corner.call(-1.08, y, z), corner.call(1.08, y, z)], [0.11, 0.10], INK, 5)
-	# The bars: four a side, one bent, one gone, one painted; all of them are, from far off.
+	# The bars: four a side, one bent, one gone. Only the trap carries the enemy ink.
 	var rows := [-0.64, -0.20, 0.22, 0.66]
 	for face: Array in [[Vector3(0, 1.04, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 0, -1.04), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(1.04, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)], [Vector3(-1.04, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)], [Vector3(0, 0, 1.04), Vector3(1, 0, 0), Vector3(0, 1, 0)]]:
 		for i in 4:
@@ -176,7 +175,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			var o: Vector3 = face[0] + face[1] * rows[i]
 			var up: Vector3 = face[2]
 			var wob: Vector3 = face[1] * [0.0, 0.05, -0.04, 0.09][i] + face[0] * 0.06
-			k.pale.tube([mid + b * ((o - up * 0.94) * half), mid + b * ((o + wob) * half), mid + b * ((o + up * 0.94) * half)], [0.115, 0.125, 0.11], TRIM if i == 1 else BONE_FAR, 5)
+			k.pale.tube([mid + b * ((o - up * 0.94) * half), mid + b * ((o + wob) * half), mid + b * ((o + up * 0.94) * half)], [0.115, 0.125, 0.11], BONE, 5)
 	# Eyes between them, where you would look in.
 	for e: Array in [[-0.50, 1.02, 0.35], [0.18, 1.02, -0.28], [0.52, 1.02, 0.42], [-0.16, -0.2, -1.02]]:
 		var at := mid + b * (Vector3(e[0], e[1], e[2]) * half)
@@ -192,7 +191,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var hinge := mid + b * (Vector3(0, 1.0, -1.0) * half)
 		var lid := b * Basis(Vector3.RIGHT, gape)
 		for i in 4:
-			k.pale.tube([hinge + lid * Vector3(rows[i] * half.x, 0, 0), hinge + lid * Vector3(rows[i] * half.x, 0, half.z * 2.0)], [0.11, 0.10], TRIM if i == 1 else BONE_FAR, 5)
+			k.pale.tube([hinge + lid * Vector3(rows[i] * half.x, 0, 0), hinge + lid * Vector3(rows[i] * half.x, 0, half.z * 2.0)], [0.11, 0.10], BONE, 5)
 		for z: float in [0.0, 1.0]:
 			k.dark.tube([hinge + lid * Vector3(-half.x, 0, z * half.z * 2.0), hinge + lid * Vector3(half.x, 0, z * half.z * 2.0)], [0.09, 0.09], INK, 5)
 	# The straps that bend him.
@@ -209,7 +208,7 @@ static func _cage(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			k.tail(k.pale, at - out * 0.4, -out, 0.6, 0.4, LINEN, 0.05, 0.2)
 
 
-## The hat: a roof of felt with a heap of tails on it; under it two cuts for
+## A slouched hat pulled into a hood, its hem hanging over his eyes. Two cuts for
 ## eyes, or a skull when it is gone.
 static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	var f := h.turn(4.0)
@@ -254,55 +253,24 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 
 
 static func _hat(k: Knife, at: Vector3, b: Basis, flare: float) -> void:
-	# A brim with a bite out of it, sagging before and behind.
-	var n := 20
-	var rim: Array[Vector3] = []
-	var low: Array[Vector3] = []
-	for i in n:
-		var a := TAU * i / n
-		var r: float = 1.36 + 0.09 * sin(a * 3.0 + 0.5) + 0.05 * sin(a * 7.0)
-		if i == 4:
-			r = 1.02
-		var y := 0.10 * cos(a * 2.0 + 0.3) - 0.10
-		rim.append(at + b * Vector3(sin(a) * r, y, cos(a) * r * 1.04))
-		low.append(at + b * Vector3(sin(a) * r * 0.96, y - 0.10, cos(a) * r))
-	var top := at + b * Vector3(0, 0.12, 0)
-	var under := at + b * Vector3(0, -0.04, 0)
-	var heart := at + b * Vector3(0, -0.02, 0)
-	for i in n:
-		var m := (i + 1) % n
-		k.dark.tri(top, rim[i], rim[m], INK, heart - b.y * 0.4)
-		k.dark.tri(under, low[i], low[m], INK, heart + b.y * 0.4)
-		k.dark.quad(rim[i], rim[m], low[m], low[i], INK, heart)
-	# The crown, knocked in.
-	var crown := Knife.Hide.new([at + b * Vector3(0, 0.02, 0), at + b * Vector3(0, 0.24, 0), at + b * Vector3(0.05, 0.52, -0.05), at + b * Vector3(0.12, 0.60, -0.08)], [0.66, 0.62, 0.56, 0.18], 0.0, 2, Callable(), b.z)
-	k.skin(k.dark, crown, 12, INK)
-	# The tails, heaped on the crown and hung off one side of the brim more than
-	# the other: [round, reach, drop, sway, thick].
-	var heap := [[0.95, 1.50, 1.15, 0.30, 0.20], [1.55, 1.65, 1.60, -0.20, 0.23], [2.5, 1.60, 1.3, 0.25, 0.20], [3.6, 1.55, 1.1, -0.3, 0.20], [4.75, 1.66, 1.45, 0.2, 0.23]]
-	for i in heap.size():
-		var c: Array = heap[i]
-		var out := b * Vector3(sin(c[0]), 0.0, cos(c[0]))
-		var side := out.cross(b.y)
-		var root := at + out * 0.16 + b.y * (0.62 + 0.06 * (i % 3))
-		var edge := at + out * float(c[1]) * 0.80 + side * float(c[3]) * 0.6 + b.y * (0.16 + 0.35 * flare)
-		var fall := at + out * float(c[1]) + side * float(c[3]) + b.y * (0.02 + 0.5 * flare) + Vector3.DOWN * float(c[2]) * lerpf(0.45, 0.05, minf(1.0, flare))
-		var end := at + out * (float(c[1]) + 0.12 + 0.5 * flare) + side * float(c[3]) * 0.4 + Vector3.DOWN * float(c[2]) * lerpf(1.0, -0.35, minf(1.0, flare))
-		if at.y < 0.6:
-			fall.y = maxf(fall.y, 0.10)
-			end.y = maxf(end.y, 0.06)
-		k.whip(k.pale, [root, root.lerp(edge, 0.5) + b.y * 0.16, edge, fall, end], float(c[4]) * 1.3, 0.04, BONE, 6)
-		for j in 1:
-			var u := edge.lerp(fall, 0.05 + 0.42 * j)
-			var r: float = float(c[4]) * [0.90, 0.74, 0.56][j]
-			k.pale.tube([u - (fall - edge) * 0.06, u + (fall - edge) * 0.06], [r, r], INK, 6)
-	# One of them still has its rat on.
-	k.rat(k.dark, at + b * Vector3(-0.26, 0.72, 0.20), (b * Vector3(-0.4, 0.25, 0.9)).normalized(), 0.30)
-	# The badge of his guild, on the brim.
-	k.marks.gem(at + b * Vector3(0.34, 0.30, 0.48), (b * Vector3(0.4, 0.6, 0.8)).normalized(), 0.26, TRIM)
-	for c: Array in [[0.35, 0.80, 1.28, 0.12], [5.6, 0.80, 1.28, 0.13]]:
-		var dir := Vector3(sin(c[0]), 0, cos(c[0]))
-		k.sliver(at + b * (dir * float(c[1]) + Vector3(0, 0.10, 0)), at + b * (dir.rotated(Vector3.UP, 0.22) * float(c[2]) + Vector3(0, 0.02, 0)), c[3], b.y)
+	# Ruined hood of felt. A projecting, uneven brow and the point folded
+	# back against the cage. A few hanging ties whip up when his head turns.
+	var hood := Knife.Hide.new([at - b.y * 0.18, at + b.y * 0.04, at + b * Vector3(-0.02, 0.38, -0.07),
+		at + b * Vector3(0.13, 0.75, -0.27), at + b * Vector3(0.29, 0.67, -0.74)],
+		[Vector2(0.91, 0.80), Vector2(0.85, 0.81), Vector2(0.69, 0.58), Vector2(0.39, 0.31), Vector2(0.06, 0.09)], 0.16, 3, Callable(), b.z)
+	k.skin(k.dark, hood, 12, INK)
+	k.gouge(hood, Vector2(0.09, -1.74), Vector2(0.82, 0.60), 0.083, BONE, -0.09)
+	k.gouge(hood, Vector2(1.37, -1.58), Vector2(3.13, -0.16), 0.095, BONE, 0.30)
+	k.gouge(hood, Vector2(1.56, -1.67), Vector2(2.40, -1.25), 0.034)
+	k.gouge(hood, Vector2(2.81, 0.17), Vector2(1.06, 1.31), 0.055)
+	for c: Array in [[-2.02, 1.35, 0.19], [-1.25, 0.82, -0.25], [1.01, 1.56, 0.12], [1.33, 1.07, -0.16], [1.87, 0.87, 0.24]]:
+		var root := hood.at(0.51, c[0])
+		var out := hood.out(0.51, c[0])
+		var edge := root + out * 0.16 - b.y * 0.36
+		var point := root + out * (0.25 + flare) + b.z * float(c[2]) - Vector3.UP * float(c[1]) * (1.0 - flare * 0.57)
+		point.y = maxf(0.09, point.y)
+		k.dark.tube([root, edge, point], [0.19, 0.14, 0.012], INK, 6)
+		k.sliver(edge + out * 0.15, point, 0.049, out)
 
 
 static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
@@ -373,17 +341,17 @@ static func _pole(k: Knife, at: Vector3, way: Vector3, p: Dictionary) -> void:
 		k.pale.tube([lamp + Vector3.DOWN * 0.30, lamp + Vector3.DOWN * 0.10, lamp + Vector3.UP * 0.14, lamp + Vector3(0.05, 0.42, 0)], [0.10, 0.26, 0.17, 0.01], RED, 6)
 		k.sliver(lamp + Vector3(0, -0.24, 0.28), lamp + Vector3(0.02, 0.18, 0.22), 0.11, Vector3.BACK)
 		return
-	var side := way.cross(Vector3.UP).normalized()
+	var side := way.cross(Vector3(0.0, 0.8, 0.65)).normalized()
 	if side.length_squared() < 0.1:
 		side = Vector3.RIGHT
-	var gape := 0.12 if p.get("shut", false) else 0.75
+	var gape := 0.04 if p.get("shut", false) else 0.98
 	for s: float in [-1.0, 1.0]:
 		var path := []
 		for i in 6:
 			var u := i / 5.0
-			path.append(tip + way * (0.10 + 0.95 * u) + side * s * (sin(u * PI * 0.8) * 0.36 + gape * u * 0.55))
-		k.dark.tube(path, [0.11, 0.12, 0.11, 0.10, 0.08, 0.03], INK, 6)
+			path.append(tip + way * (0.10 + 0.95 * u) + side * s * (sin(u * PI * 0.84) * 0.39 + gape * u * 0.55))
+		k.dark.tube(path, [0.13, 0.14, 0.135, 0.12, 0.11, 0.05], TRIM, 6)
 		for i in 4:
 			var root: Vector3 = path[i + 1]
-			k.pale.tube([root - side * s * 0.04, root - side * s * [0.42, 0.28, 0.48, 0.34][i] + way * 0.08], [0.15, 0.015], TRIM, 4)
+			k.pale.tube([root - side * s * 0.04, root - side * s * [0.24, 0.14, 0.33, 0.24][i] + way * 0.08], [0.15, 0.015], TRIM, 4)
 	k.dark.tube([tip - way * 0.05, tip + way * 0.16], [0.16, 0.18], INK, 7)

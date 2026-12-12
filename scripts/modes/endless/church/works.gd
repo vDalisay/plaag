@@ -197,10 +197,9 @@ static func _door(s: Cut, side: int, open: float, spent: bool) -> void:
 ## The saint's arm: a black sleeve out of the roof, and the hand, two fingers up.
 static func _arm(s: Cut, root: Vector3, spent: bool, size := 1.0) -> void:
 	var marks := [s.dark.points.size(), s.trim.points.size(), s.pale.points.size()]
-	var tilt := Vector3(-0.10, 1.0, 0.10) if not spent else Vector3(0.45, 0.9, 0.35)
+	var tilt := Vector3(-0.21, 1.0, 0.04) if not spent else Vector3(0.72, 0.69, 0.26)
 	var up := tilt.normalized()
-	var x := up.cross(Vector3.BACK).normalized() * -1.0
-	x = (Vector3.RIGHT - up * up.x).normalized()
+	var x := (Vector3.RIGHT - up * up.x).normalized()
 	var z := x.cross(up)
 	s.dark.tube([root - up * 0.1, root + up * 0.35, root + up * 0.80, root + up * 0.95], [0.52, 0.42, 0.36, 0.42], INK, 10)
 	for c: Array in [[0.7, 0.10, 0.80, 0.11], [2.3, 0.35, 0.82, 0.07], [4.4, 0.05, 0.75, 0.12], [5.6, 0.3, 0.8, 0.07]]:
@@ -218,7 +217,7 @@ static func _arm(s: Cut, root: Vector3, spent: bool, size := 1.0) -> void:
 	var wrist := root + up * 0.92
 	var palm := wrist + up * 0.46
 	if spent:
-		up = (up * 0.3 + x * 0.9 - Vector3(0, 0.45, 0) + z * 0.2).normalized()
+		up = (up * 0.15 + x * 0.88 - Vector3(0, 0.72, 0) + z * 0.29).normalized()
 		palm = wrist + up * 0.45 + Vector3(0, 0.12, 0)
 		z = x.cross(up).normalized()
 		x = up.cross(z).normalized()
@@ -227,9 +226,16 @@ static func _arm(s: Cut, root: Vector3, spent: bool, size := 1.0) -> void:
 		var f := -0.21 + 0.14 * k
 		var knuckle := palm + up * 0.13 + x * f
 		if k < 2:
-			var long: float = [0.62, 0.78][k] * (0.75 if spent else 1.0)
-			s.pale.tube([knuckle, knuckle + up * long * 0.5 - x * 0.02, knuckle + up * long - x * 0.03 * (1 - k)], [0.085, 0.08, 0.045], LINEN, 6)
-			s.trim.tube(Knife.ring(knuckle + up * long * 0.45, 0.08, 5), Knife.same(0.018, 6), INK, 3)
+			var long: float = [0.72, 0.91][k] * (0.77 if spent else 1.0)
+			# Two fingers clear of one another even in the far print. When the
+			# bearers fail the joints give and the blessing curls up.
+			var apart := x * (-0.22 if k == 0 else 0.13)
+			var hinge := knuckle + up * long * 0.52 + apart * 0.62
+			var tip := knuckle + up * long + apart
+			if spent:
+				tip = hinge + up * 0.08 + z * 0.33 + apart * 0.21
+			s.pale.tube([knuckle, hinge, tip - up * 0.09, tip], [0.10, 0.098, 0.072, 0.042], LINEN, 7)
+			s.trim.tube([hinge.lerp(knuckle, 0.32), hinge.lerp(knuckle, 0.16)], [0.107, 0.105], INK, 6)
 		else:
 			s.pale.tube([knuckle, knuckle + up * 0.14 + z * 0.12, knuckle - up * 0.06 + z * 0.22], [0.085, 0.085, 0.05], LINEN, 6)
 	s.pale.tube([palm - up * 0.14 + x * 0.22, palm + up * 0.06 + x * 0.36 + z * 0.06, palm + up * 0.14 + x * 0.22 + z * 0.22], [0.10, 0.09, 0.05], LINEN, 6)
@@ -241,6 +247,27 @@ static func _arm(s: Cut, root: Vector3, spent: bool, size := 1.0) -> void:
 		var b: Variant = [s.dark, s.trim, s.pale][k]
 		for i in range(marks[k], b.points.size()):
 			b.points[i] = root + (b.points[i] - root) * size
+
+
+## The saint's bones in the second Ward. One for each turning arm of
+## light. The bone comes first, its black binding catches fire when the light strikes.
+static func relic(lit: bool) -> Cut:
+	var s := Cut.new()
+	var root := Vector3(0, -0.46, 0.0)
+	var end := Vector3(0, 0.73, 1.02)
+	_bone(s, root, end, 0.22)
+	var axis := (end - root).normalized()
+	var wrap := root.lerp(end, 0.44)
+	s.dark.tube([wrap - axis * 0.17, wrap + axis * 0.08], [0.19, 0.22], INK, 7)
+	s.trim.tube([wrap, wrap + axis * 0.16], [0.22, 0.19], FOE, 7)
+	if lit:
+		for i in 3:
+			var side := float(i - 1)
+			var base := wrap + Vector3(side * 0.17, 0, -0.1)
+			var lip := base + Vector3(side * 0.21, 0.48, 0.13)
+			var tip := end + Vector3(side * 0.51, 0.96 - 0.24 * absf(side) + 0.11 * side, 0.13)
+			s.trim.tube([base, lip, lip.lerp(tip, 0.61) - Vector3(0.11, 0, 0.03), tip], [0.10, 0.19, 0.11, 0.007], FOE, 5)
+	return s
 
 
 static func _chain(s: Cut, from: Vector3, to: Vector3, sag: Vector3) -> void:
@@ -264,7 +291,7 @@ static func _warp(s: Cut, how: Callable) -> void:
 ## The bell of Saint Roch: a black weight with a tongue in it. One long cut down
 ## its turn, a crude cross in its side, the Church's ink on the lip it strikes with.
 ## Hung from its crown at the origin.
-static func bell(split := false) -> Cut:
+static func bell(split := false, spent := false) -> Cut:
 	var s := Cut.new()
 	var profile := [[-0.16, 0.20], [-0.28, 0.56], [-0.52, 0.86], [-0.95, 1.02], [-1.45, 1.10], [-1.85, 1.24], [-2.06, 1.42], [-2.34, 1.78], [-2.56, 1.84], [-2.60, 1.62]]
 	var sides := 22
@@ -276,11 +303,20 @@ static func bell(split := false) -> Cut:
 			var dent := 1.0 - 0.05 * maxf(0.0, cos(a - 2.2)) * smoothstep(-0.4, -2.0, row[0])
 			ring.append(Vector3(cos(a) * row[1] * dent, row[0] - (0.05 if k % 7 == 3 and row[0] < -2.3 else 0.0), sin(a) * row[1] * dent))
 		rings.append(ring)
+	if split:
+		# Two pieces of the mouth shear down. The missing bite through the
+		# band is visible from behind, where the long crack is hidden.
+		for index in [5, 16]:
+			for row in range(6, 10):
+				rings[row][index] += Vector3(0.06, -0.13, 0.02) * (row - 5)
+				rings[row][index + 1] += Vector3(-0.02, 0.06, 0) * (row - 5)
 	for i in rings.size() - 1:
 		for k in sides:
 			var n := (k + 1) % sides
 			# The struck lip: a band that is bitten through twice.
-			var struck: bool = i in [6, 7, 8] and not k in [[3, 4, 10, 11, 17], [3, 17], [9, 16]][i - 6]
+			var struck: bool = not spent and i in [6, 7, 8] and not k in [[3, 4, 10, 11, 17], [3, 17], [9, 16]][i - 6]
+			if split and k in [5, 16] and i >= 7:
+				continue
 			s.dark.quad(rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n], FOE if struck else INK, Vector3(0, profile[i][0] + (0.3 if i == 8 else 0.0), 0))
 	for k in sides:
 		s.dark.tri(Vector3(0, -1.9, 0), rings[9][k], rings[9][(k + 1) % sides], INK, Vector3(0, 0, 0))
@@ -298,30 +334,58 @@ static func bell(split := false) -> Cut:
 			path.reverse()
 			outs.reverse()
 			Knife.sliver(s.trim, path, outs, c[3], BONE, 0.03)
-		# The cross: four wedges driven in, none the same.
+		# Each face bears the same sign.
 		var mid := base + 1.15
 		var at := func(a: float, h: float) -> Vector3:
 			return Vector3(cos(mid + a), 0, sin(mid + a)) * (_at(profile, -h) + 0.03) + Vector3(0, -h, 0)
 		var out := Vector3(cos(mid), 0.2, sin(mid)).normalized()
-		Knife.nick(s.trim, at.call(0.0, 1.80), at.call(0.02, 1.16), out, 0.36, BONE)
-		Knife.nick(s.trim, at.call(0.0, 0.50), at.call(0.0, 1.14), out, 0.32, BONE)
-		Knife.nick(s.trim, at.call(0.48, 1.12), at.call(0.03, 1.06), out, 0.28, BONE)
-		Knife.nick(s.trim, at.call(-0.50, 1.02), at.call(-0.03, 1.08), out, 0.31, BONE)
+		# A crooked cross cut deep through the black. Lay each stave flush
+		# against the turning wall so the edges survive a side view.
+		var stave := [[0.48, 0.20], [0.64, 0.13], [0.99, 0.12], [1.32, 0.095], [1.87, 0.16], [1.97, 0.035]]
+		for j in stave.size() - 1:
+			var a: Array = stave[j]
+			var b: Array = stave[j + 1]
+			var shift := 0.04 * (j - 2)
+			s.trim.quad(at.call(shift - a[1], a[0]), at.call(shift + a[1], a[0]), at.call(shift + 0.04 + b[1], b[0]), at.call(shift + 0.04 - b[1], b[0]), BONE, Vector3.ZERO)
+		for f: float in [-1, 1]:
+			var h := 1.0 - 0.05 * f
+			s.trim.quad(at.call(0.04 * f, 0.90), at.call(f * 0.28, h - 0.09), at.call(f * 0.28, h + 0.12), at.call(0.04 * f, 1.12), BONE, Vector3.ZERO)
+			s.trim.quad(at.call(f * 0.28, h - 0.09), at.call(f * 0.57, h - 0.16), at.call(f * 0.55, h + 0.19), at.call(f * 0.28, h + 0.12), BONE, Vector3.ZERO)
+		if spent:
+			Knife.nick(s.trim, at.call(-0.22, 1.85), at.call(0.23, 1.36), out, 0.17, INK)
+		elif split and q != 0:
+			# The cart turns during the toll. The fracture continues round
+			# both rear quarters, with a shorter fork on the dark side.
+			var crack := [[0.38, 0.79], [0.26, 1.32], [0.44, 1.59], [0.08, 1.91], [0.29, 2.14], [0.13, 2.56]]
+			var first := 0 if q == 1 else 2
+			var way := -1.0 if q == 1 else 1.0
+			for i in range(first, crack.size() - 1):
+				var point: Array = crack[i]
+				var other: Array = crack[i + 1]
+				var width := 0.041 + 0.017 * i
+				var x0: float = point[0] * way
+				var x1: float = other[0] * way
+				s.trim.quad(at.call(x0 - width, point[1]), at.call(x0 + width, point[1]), at.call(x1 + width + 0.017, other[1]), at.call(x1 - width - 0.017, other[1]), BONE, Vector3.ZERO)
 	# What it hangs by.
 	for f: float in [-1.0, 1.0]:
 		s.dark.tube([Vector3(f * 0.10, 0.16, 0), Vector3(f * 0.34, 0.02, 0), Vector3(f * 0.32, -0.3, 0)], [0.10, 0.11, 0.12], INK, 6)
 	s.dark.tube([Vector3(0, 0.16, 0), Vector3(0, -0.3, 0)], [0.18, 0.26], INK, 7)
 	if split:
-		var last := Vector3(0.1, -0.45, 0.90)
+		var last := Vector3(-0.17, -0.45, 0.90)
 		for k in 6:
 			var t := (k + 1) / 6.0
 			var h := 0.45 + 2.05 * t
-			var x := 0.1 + (0.28 if k % 2 else -0.16) * (0.5 + t)
+			var x := -0.12 + (0.19 if k % 2 else -0.13) * (0.5 + t)
 			var r := _at(profile, -h) + 0.04
 			var next := Vector3(x, -h, sqrt(maxf(0.1, r * r - x * x)))
-			var w := 0.06 + 0.16 * t
+			var w := 0.067 + 0.24 * t
 			s.trim.quad(last - Vector3(w * 0.6, 0, 0), last + Vector3(w * 0.6, 0, 0), next + Vector3(w, 0, 0), next - Vector3(w, 0, 0), BONE, Vector3(0, -1.5, 0))
 			last = next
+	elif spent:
+		# The tongue has swung out on a slack strap. No enemy band on
+		# the rim until the ringers return.
+		s.dark.tube([Vector3(0, -2.0, 0), Vector3(-0.26, -2.86, 1.25), Vector3(-0.27, -3.06, 2.26)], [0.18, 0.15, 0.23], INK, 7)
+		s.pale.tube([Vector3(-0.27, -3.01, 2.22), Vector3(-0.32, -3.14, 2.64), Vector3(-0.29, -3.48, 2.78), Vector3(-0.41, -3.73, 2.82)], [0.32, 0.58, 0.48, 0.17], BONE, 8)
 	else:
 		# The tongue hangs out.
 		s.pale.tube([Vector3(0, -1.6, 0), Vector3(0.05, -2.55, 0), Vector3(0.06, -2.80, 0), Vector3(0.07, -3.05, 0), Vector3(0.07, -3.40, 0)], [0.14, 0.24, 0.52, 0.60, 0.16], BONE, 9)
@@ -518,8 +582,8 @@ static func quill() -> Cut:
 
 
 static func list() -> Dictionary:
-	var sets := {"shrine0": shrine(0.0), "shrine1": shrine(0.5), "shrine2": shrine(1.0), "shrine_ward": shrine(0.0, true), "shrine_exhausted": shrine(0.8, false, true), "bell": bell(), "bell_split": bell(true), "cart": cart(), "wheel": wheel(),
-		"link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(8), "quill": quill()}
+	var sets := {"shrine0": shrine(0.0), "shrine1": shrine(0.5), "shrine2": shrine(1.0), "shrine_ward": shrine(0.0, true), "shrine_exhausted": shrine(0.8, false, true), "bell": bell(), "bell_spent": bell(false, true), "bell_split": bell(true), "cart": cart(), "wheel": wheel(),
+		"relic": relic(false), "relic_lit": relic(true), "link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(8), "quill": quill()}
 	for k in 4:
 		sets["puff%d" % k] = puff(k)
 	var staff := Cut.new()
@@ -528,4 +592,4 @@ static func list() -> Dictionary:
 	return sets
 
 
-const SLOTS := {"link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 48, "staff": 80, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_split": 2, "cart": 2}
+const SLOTS := {"relic": 5, "relic_lit": 5, "link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 48, "staff": 80, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_spent": 2, "bell_split": 2, "cart": 2}

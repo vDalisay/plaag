@@ -24,6 +24,7 @@ render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 #include "res://shaders/ink/shire_light.gdshaderinc"
 
 uniform sampler2D print_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool desk_prop = false;
 uniform bool desk = false;
 // 0 under reduced motion: the clouds stand still.
 uniform float motion = 1.0;
@@ -160,6 +161,10 @@ void fragment() {
 			c = texture(print_tex, UV);
 		}
 		float k = shire_light(world.xz, TIME, motion, fps);
+		// Reserve a cut of light on a prop even in the outer desk shadow.
+		if (desk_prop) {
+			k = max(k, 0.86);
+		}
 		ALBEDO = c.rgb * mix(k, 1.0, shire_is_key(c.rgb));
 		ALPHA = c.a;
 		if (fire_lit && !desk && fires_n > 0 && c.a > 0.5 && dot(c.rgb, LUM) < 0.12) {

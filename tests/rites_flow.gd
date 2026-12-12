@@ -16,6 +16,9 @@ func exercise(host: Node) -> void:
 	game.next_hand = INF
 	game._spawner.set_physics_process(false)
 	game._spawner.set_process(false)
+	if "--trade-check" in OS.get_cmdline_user_args():
+		await payment()
+		return
 	if "--street-laps" in OS.get_cmdline_user_args():
 		await street_laps()
 		return
@@ -23,6 +26,10 @@ func exercise(host: Node) -> void:
 	cam.least_view = 70.0
 	cam.snap()
 	lead.god_mode = true
+	if "--discovery-tour" in OS.get_cmdline_user_args():
+		move.offered = true
+		await discovery_tour()
+		return
 	if "--quest-tour" in OS.get_cmdline_user_args():
 		move.offered = true
 		await quest_tour()
@@ -65,6 +72,9 @@ func street_laps() -> void:
 	test.check(DisplayServer.get_name() != "headless", "Street timing requires the rendered Round")
 	if DisplayServer.get_name() == "headless":
 		return
+	var pinned := Run.pinned
+	if "--live-stream" in OS.get_cmdline_user_args():
+		Run.pinned = false
 	var window := game.get_window()
 	window.borderless = true
 	window.content_scale_size = Vector2i(1920, 1080)
@@ -108,8 +118,28 @@ func street_laps() -> void:
 	var pixels := game.get_viewport().get_texture().get_size()
 	test.check(pixels == Vector2(1920, 1080), "Reference render target %s" % pixels)
 	test.check(absf(camera.size - 45.0) < 0.1, "Reference camera %.2f m" % camera.size)
+	var filming := "--film-check" in OS.get_cmdline_user_args()
+	if filming:
+		print("Street film includes synchronous captures. Discard its timings.")
+	var loaded := "--late-build" in OS.get_cmdline_user_args()
+	if loaded:
+		for id in ["gnaw", "wave", "wave", "miasma", "miasma", "wisp", "bile", "bile", "wake", "bell", "lash", "lash", "lash", "sinew", "runner", "runner", "runner", "fuse", "bloaters", "plague_bearers"]:
+			game.grant_perk(id)
+		for id in game._colony.sim.rat_ids():
+			if id % 4 == 0:
+				game._colony.sim.set_rat_breed(id, game.effects.breeds.BLOATER)
+		test.check(game.abomination == "rat_wheel", "Late build formed the Rat Wheel")
+		print("LAP_BUILD ", game.evolved, " form=", game.abomination, " pinned=", Run.pinned)
+		await frames(120)
+	var view := game.get_viewport().get_viewport_rid()
+	game.profile_frames = true
+	game._colony._timed = true
+	RenderingServer.viewport_set_measure_render_time(view, true)
 	var directions := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
 	for lap in 2:
+		var costs := {"render": [], "gpu": [], "crowd": [], "sim": [], "arms": [], "stream": [], "physics": [], "idle": []}
+		var last_tick := Engine.get_physics_frames()
+		var late := 0
 		var origin_metres: float = game.distance
 		var times: Array[float] = []
 		var start := Time.get_ticks_usec()
@@ -124,6 +154,14 @@ func street_laps() -> void:
 			if step != heading:
 				steer(directions[heading])
 				step = heading
+			if loaded:
+				lead.aim_override = lead.position + directions[heading] * 13.0
+				if (previous - start) % 1700000 < 1100000:
+					Input.action_press("surge")
+				else:
+					Input.action_release("surge")
+			if filming and times.size() in [14, 100]:
+				await test.capture_frame("stress_%d_%03d" % [lap, times.size()])
 			if previous >= next_topup:
 				stock_street(stock)
 				for person: Node3D in game.crowd.people:
@@ -133,12 +171,36 @@ func street_laps() -> void:
 			await RenderingServer.frame_post_draw
 			var now := Time.get_ticks_usec()
 			times.append((now - previous) / 1000.0)
+			var physics := Engine.get_physics_frames() != last_tick
+			last_tick = Engine.get_physics_frames()
+			if now - previous > 8333:
+				late += 1
+			costs.render.append(RenderingServer.viewport_get_measured_render_time_cpu(view))
+			costs.gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+			if physics:
+				costs.crowd.append(game.crowd.last_us * 0.001)
+				costs.sim.append(game._colony.step_us * 0.001)
+				costs.arms.append(game.effects.arms.last_us * 0.001)
+				costs.stream.append(game.stream_us * 0.001)
+			costs["physics" if physics else "idle"].append(times.back())
 			previous = now
 		times.sort()
+		var report := ""
+		for key in costs:
+			var rows: Array = costs[key]
+			if rows.is_empty():
+				continue
+			rows.sort()
+			report += " %s=%.2f/%.2f" % [key, rows[(rows.size()-1)/2], rows[floori((rows.size()-1)*0.95)]]
+		print("LAP_COST late_build=%s over8.33ms=%.1f%% p99=%.2fms median/p95%s" % [loaded, 100.0 * late / times.size(), times[floori((times.size()-1)*0.99)], report])
 		print("RITES_STREET rites=%s lap=%d frames=%d wall_ms=%.2f fps=%.2f p95_ms=%.2f followers=%d crowd=%d visible_mean=%.1f metres=%.1f sites=%d primitives=%d draws=%d" % [sites_on, lap + 1, times.size(), (previous - start) / 1000.0, times.size() * 1000000.0 / (previous - start), times[floori((times.size() - 1) * 0.95)], game._colony.sim.rat_count(), game.crowd.count(), float(shown) / samples, game.distance - origin_metres, game.rites.sites.size(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	steer(Vector3.ZERO)
+	if loaded:
+		Input.action_release("surge")
+		lead.aim_override = Vector3.INF
 	RenderingServer.frame_pre_draw.disconnect(keep_view)
 	stock.free()
+	Run.pinned = pinned
 
 func stock_street(stock: Node) -> void:
 	stock_followers(stock)
@@ -280,6 +342,137 @@ func steer(direction: Vector3) -> void:
 		else:
 			Input.action_release(pair[0])
 
+## --discovery-tour --area=<id>. Shorten the wait, travel and Bite build,
+## never a keeper's meter, quest counter or reward.
+func discovery_tour() -> void:
+	var discoveries: Node = game.rites.discoveries
+	var camera := game.get_viewport().get_camera_3d()
+	camera.least_view = 34.0
+	camera.snap()
+	var route: Array = [discoveries.quest]
+	if not discoveries.chests.is_empty():
+		route.push_front(discoveries.chests[0])
+	for s: RefCounted in route:
+		s.due = 0.0
+		game.rites.paused = false
+		await frames(2)
+		game.rites.paused = true
+		test.check(s.cell != Vector2i.MAX, "Discovery reservation")
+		if s.cell == Vector2i.MAX:
+			return
+		var chest: bool = s.kind == "chest"
+		test.check(not chest or not s.spotted, "Distant Chest stays hidden")
+		lead._bite.enabled = not chest
+		if chest:
+			lead.position = s.at + Vector3.RIGHT * 45.0
+			camera.snap()
+			await frames(132)
+			await test.capture_frame("chest_clue")
+		lead.position = s.at + Vector3.RIGHT * 6.0
+		for i in 420:
+			if game.chunks.has(s.cell):
+				break
+			await frames(1)
+		await frames(35)
+		test.check(game.chunks.has(s.cell), "Loaded " + s.title)
+		if not game.chunks.has(s.cell):
+			return
+		await test.capture_frame(s.kind + "_approach")
+		if chest:
+			var outside := Vector3.RIGHT * (1.6 if s.home.x > s.at.x else -1.6)
+			street(s, s.home - s.at + outside)
+			for i in 120:
+				if s.warning:
+					break
+				await frames(1)
+			test.check(s.spotted and s.guard != null and s.warning != null, "Keeper gives warning")
+			if not s.guard:
+				return
+			await frames(9)
+			await test.capture_frame("guardian")
+			var body: Node = s.guard
+			lead.position = s.at + Vector3.RIGHT * 135.0
+			await frames(16)
+			test.check(s.warning == null and s.asleep, "Retreat clears the warning")
+			lead.position = s.home + outside
+			for i in 420:
+				if not s.asleep:
+					break
+				await frames(1)
+			test.check(s.guard == body and not s.asleep, "Return to the same guard")
+			lead._bite.enabled = true
+		else:
+			match game.area_id:
+				"town": street(s, Vector3.BACK * 6.0)
+				"harbour": lead.position = s.points[0]
+				"countryside":
+					# Let the fire catch us, then run the same trail again.
+					lead.position = s.points[0]
+					await frames(155)
+					test.check(s.state == "failed" and not game.picker.visible, "Caught by the fire")
+					await test.capture_frame("quest_failed")
+					await frames(170)
+				"pits", "abbey": street(s, Vector3.RIGHT * 3.4)
+		for i in 12:
+			game._colony.spawn_adult_at(lead.position)
+		game.effects.apply({"bite_chunk": 240, "bite_cooldown": -0.95, "bite_range": 2.4})
+		Input.action_press("surge")
+		for tick in 1150:
+			if s.state in ["failed", "reward", "taken"]:
+				break
+			if chest:
+				lead.aim_override = s.guard.position
+			else:
+				match game.area_id:
+					"town":
+						lead.aim_override = s.points[s.next]
+						steer(Vector3.LEFT if tick % 40 < 20 else Vector3.RIGHT)
+					"harbour", "countryside":
+						var diff: Vector3 = s.points[s.next] - lead.position
+						steer(diff.normalized() if diff.length() > 0.55 else Vector3.ZERO)
+					"pits", "abbey":
+						if not s.workers.is_empty():
+							lead.aim_override = s.workers[0].position
+			if tick == 122:
+				await test.capture_frame(s.kind + "_active")
+			await frames(1)
+		Input.action_release("surge")
+		steer(Vector3.ZERO)
+		lead.aim_override = Vector3.INF
+		game.effects.apply({"bite_chunk": -240, "bite_cooldown": 0.95, "bite_range": -2.4})
+		test.check(s.state == "reward", "%s earned a prize (%s, %s)" % [s.title, s.state, s.instruction()])
+		if s.state != "reward":
+			return
+		if chest:
+			lead.position = s.at + Vector3.RIGHT * 135.0
+			await frames(88)
+			await test.capture_frame("chest_return")
+			lead.position = s.at + Vector3.RIGHT * 5.0
+			for i in 420:
+				if game.chunks.has(s.cell):
+					break
+				await frames(1)
+			test.check(s.guard == null and s.state == "reward", "Return to an unguarded prize")
+		street(s, Vector3.RIGHT * 5.0)
+		await frames(44)
+		await test.capture_frame(s.kind + "_reward")
+		test.check(not game.picker.visible and s.state == "reward", "Leave the revealed prize")
+		lead.position = s.prize
+		await frames(15)
+		test.check(game.picker.visible and s.state == "taken", "Return to collect " + s.title)
+		if not game.picker.visible:
+			return
+		var id: String = game.picker.offers[0].id
+		var had := int(game.stacks.get(id, 0))
+		await test.wait_seconds(0.65)
+		await test.capture_frame(s.kind + "_offer")
+		game.picker.select(id)
+		await test.wait_seconds(1.0)
+		test.check(int(game.stacks.get(id, 0)) > had and not game.picker.visible, "Commit free prize")
+		test.check(not game.rites.offer_discovery(s.kind, s.key, s.title, s.family, s.prize), "Never pay twice")
+		print("DISCOVERY ", game.area_id, " ", s.title, " reward=", id, " chests=", discoveries.chests.size())
+
+
 func quest_tour() -> void:
 	var rites: Node = game.rites
 	game._chosen("swift")
@@ -366,7 +559,16 @@ func quest_tour() -> void:
 				Input.action_press("door")
 				await frames(60)
 				Input.action_release("door")
-		test.check(s.state == "failed", kind + " failed attempt: " + s.state)
+				test.check(game.picker.visible and rites.prizes.source == "give", "Altar previews when broke")
+				if not game.picker.visible:
+					return
+				game.picker.select(game.picker.offers[0].id)
+				test.check(game.picker._terms.unavailable.size() == game.picker.offers.size(), "No follower to pay")
+				game.picker.select("")
+				await test.wait_seconds(1.0)
+				test.check(s.state == "stands" and game.stacks.has("swift"), "Decline keeps the held Perk")
+		if kind != "altar":
+			test.check(s.state == "failed", kind + " failed attempt: " + s.state)
 		print("QUEST ", kind, " leave_without_hand=", not game.picker.visible, " failed=", s.failure)
 		await test.capture_frame(kind + "_failed")
 		street(s, Vector3.BACK * 18)
@@ -377,7 +579,6 @@ func quest_tour() -> void:
 			await frames(20)
 		street(s, Vector3.BACK * 3.2)
 		var started: float = rites._clock
-		var paid_ids := []
 		# A staged Bite build lets the bot fight without advancing quest counters.
 		game.effects.apply({"bite_chunk": 240, "bite_cooldown": -0.95, "bite_range": 2.4})
 		Input.action_press("surge")
@@ -400,16 +601,31 @@ func quest_tour() -> void:
 			"altar":
 				await frames(66)
 				test.check(s.state == "stands" and s.progress == 0, "Standing at a payable Altar costs nothing")
-				var adults: int = game._colony.adult_count
 				Input.action_press("door")
 				await frames(58)
 				Input.action_release("door")
-				for rat: Dictionary in rites._given:
-					paid_ids.append(rat.id)
-				print("OFFERING adults=", adults, " price=", s.price, " enrolled=", paid_ids.size())
-				for i in 5:
-					await frames(28)
-					await test.capture_frame("altar_sacrifice_" + str(i))
+				Input.action_release("surge")
+				if not game.picker.visible:
+					test.check(false, "Altar opened")
+					return
+				var tribute: String = game.picker.offers[0].id
+				var count: int = game.stacks[tribute]
+				var adults: int = rites.prizes.available()
+				game.picker.select(tribute)
+				await test.wait_seconds(0.9)
+				await test.capture_frame("altar_trade")
+				var gain: PerkDef = game.picker.offers[0]
+				var price: int = rites.cost(gain.tier)
+				test.check(rites.prizes.available() == adults and game.stacks[tribute] == count, "Preview removes nothing")
+				var losses: int = game._colony.losses
+				game.picker.select(gain.id)
+				while game.picker.visible:
+					await frames(1)
+				test.check(game._colony.losses - losses == price, "Exact advertised Adult cost")
+				test.check(int(game.stacks.get(tribute, 0)) == count - 1 and game.stacks.has(gain.id), "Traded the chosen stack")
+				test.check(game.perk_order.count(tribute) == count - 1 and rites.taken.altar == before + 1, "Walk on retains only owned stacks")
+				game.effects.apply({"bite_chunk": -240, "bite_cooldown": 0.95, "bite_range": -2.4})
+				continue
 		for tick in 600:
 			if s.state == "reward":
 				break
@@ -421,10 +637,8 @@ func quest_tour() -> void:
 		if s.state != "reward":
 			print("QUEST_TRACE ", kind, " gap=", lead.position.distance_to(s.at), " progress=", s.progress, " sent=", s.sent, " elapsed=", elapsed, " picker=", game.picker.visible, " why=", s.failure)
 			return
-		if kind == "altar":
-			test.check(paid_ids.size() == s.price and paid_ids.all(func(id): return not game._colony.sim.has_rat(id)), "Every named Adult sacrificed")
 		if kind == "gallows":
-			test.check(s.shown >= rites.CURSED_COUNT, "Reached the marked Gallows thresholds")
+			test.check(s.shown >= rites.RARE_COUNT, "Reached the marked Gallows thresholds")
 		for i in 16:
 			var side := Vector3.BACK.rotated(Vector3.UP, i * TAU / 16.0)
 			if move.clear_at(s.prize + side * 3.0) and move.clear_at(s.prize + side * 2.0):
@@ -440,7 +654,7 @@ func quest_tour() -> void:
 			steer(lead.position.direction_to(s.prize))
 			await frames(1)
 		steer(Vector3.ZERO)
-		test.check(game.picker.visible, kind + " reward collected on foot")
+		test.check(game.picker.visible, "%s reward collected on foot (state %s, gap %.2f, requests %s, time %.1f, quiet %.1f)" % [kind, s.state, lead.position.distance_to(s.prize), game.requests, game.director.elapsed, game.quiet_until])
 		if not game.picker.visible:
 			return
 		var picked: PerkDef = game.picker.offers[0]
@@ -450,3 +664,81 @@ func quest_tour() -> void:
 		await test.wait_seconds(1.0)
 		test.check(rites.taken[kind] == before + 1 and (game.burnt.has(picked.id) if kind == "bonfire" else game.stacks.has(picked.id)), kind + " pays exactly once")
 		print("QUEST ", kind, " completed=", rites.taken[kind], " observed_s=", snappedf(elapsed, 0.1), " counted=", s.shown, " reward=", picked.title)
+
+## A real debit above the ordinary burst queue, then a paid blind reroll.
+func payment() -> void:
+	var prizes: RefCounted = game.rites.prizes
+	var breeds: Node = game.effects.breeds
+	var sim: ColonySim = game._colony.sim
+	lead.god_mode = true
+	move.offered = true
+	for id in sim.rat_ids():
+		sim.kill_rat(id)
+	game._colony.settle()
+	game.director.step = 10
+	var price: int = prizes.cost(PerkDef.Tier.LEGENDARY)
+	test.check(price == 66 and prizes.cost(PerkDef.Tier.RARE) == 38, "Tenth bell prices")
+	for i in price:
+		var id: int = game._colony.spawn_adult_at(lead.position + Vector3.RIGHT * i * 0.06)
+		sim.set_rat_breed(id, breeds.BLOATER)
+	var before: int = breeds.bursts
+	test.check(not prizes.pay(price + 1, lead.position) and sim.adult_count() == price, "No partial charge")
+	test.check(prizes.pay(price, lead.position) and sim.adult_count() == 0 and not lead.is_dead, "Last Adult is spendable")
+	await frames(120)
+	test.check(breeds.bursts == before + price, "Every sacrificed Bloater bursts")
+	game.grant_perk("rib")
+	var far: int = game._colony.spawn_adult_at(lead.position + Vector3.RIGHT * 9.0)
+	for i in 98:
+		game._colony.spawn_adult_at(lead.position + Vector3.RIGHT * 2.0)
+	var near: int = game._colony.spawn_adult_at(lead.position)
+	game.quiet_until = 0.0
+	var hp: float = lead.max_health
+	var remaining: int = game.rerolls
+	var seen: int = game.perk_order.size()
+	var opened: bool = game.rites.offer_discovery("chest", "probe", "Guarded Chest", "", lead.position)
+	test.check(opened, "Chest offer opens")
+	if not opened:
+		return
+	var fee: int = prizes._fee
+	var count: int = sim.adult_count()
+	var first: String = game.picker.offers[0].id
+	await test.wait_seconds(0.9)
+	await test.capture_frame("chest_free")
+	game.picker._ask_reroll()
+	game.picker._ask_reroll()
+	test.check(fee > 0 and sim.adult_count() == count - fee and game.rerolls == remaining and lead.max_health == hp, "One Adult price, no Rib Cage surcharge")
+	test.check(sim.has_rat(far) and not sim.has_rat(near), "The nearest Adults pay at the Chest")
+	test.check(first != game.picker.offers[0].id and game.picker.offers.all(func(p): return not p.cursed), "Blind replacement")
+	var quantity: int = prizes._chest.size()
+	game.picker.select(game.picker.offers[0].id)
+	await test.wait_seconds(1.0)
+	test.check(game.perk_order.size() == seen + quantity and not prizes.active(), "Grant the whole prize once")
+	print("TRADE price=", price, " bursts=", breeds.bursts - before, " chest_fee=", fee, " pieces=", quantity)
+	# A deliberately chosen partner makes the paid recipe stack valuable.
+	game.grant_perk("gnaw")
+	var losses: int = game._colony.losses
+	game.rites.prizes.earned("Landmark", "Frenzy", [game.perks.swift], lead.position)
+	var premium: PerkDef = game.picker.offers.back()
+	await test.wait_seconds(0.9)
+	await test.capture_frame("landmark_premium")
+	test.check(prizes._prices.has(premium.id), "One optional paid leaf")
+	game.picker.select(premium.id)
+	await test.wait_seconds(1.0)
+	test.check(game._colony.losses - losses == prizes.cost(premium.tier), "Only the displayed premium is debited")
+	test.check(game.effects.amount("drum") > 0 and int(game.stacks.get("wave", 0)) == 2, "Two offered stacks finish Drumbeat immediately")
+	hp = lead.max_health  # The Chest may itself have granted health.
+	game.current_offer = "Blight 2"
+	game.rerolls = 1
+	game._offer()
+	losses = game._colony.losses
+	await test.wait_seconds(0.9)
+	await test.capture_frame("rib_reroll")
+	game.picker._ask_reroll()
+	print("RIB payment=", game._colony.losses - losses, " price=", prizes.cost(PerkDef.Tier.COMMON), " remaining=", game.rerolls, " hp=", hp, " to ", lead.max_health, " held=", game.stacks)
+	test.check(game._colony.losses - losses == prizes.cost(PerkDef.Tier.COMMON) and game.rerolls == 0 and lead.max_health == hp, "Rib Cage spends a reroll and the Common price")
+	game.picker.select(game.picker.offers[0].id)
+	await test.wait_seconds(1.0)
+	game.grant_perk("heart")
+	game.grant_perk("glass")
+	game.rites.Forsaking.give_up(game, "heart")
+	test.check(lead.health <= 1 and not game.open_perk(game.perks.heart), "Trading health respects Porcelain Teeth")

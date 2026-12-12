@@ -9,7 +9,8 @@ const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
 const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
 ## Pool -> how many of it there may be; everything else has three.
 const SLOTS := {
-	"hanged": 9, "dead": 56, "dead1": 56, "crow": 12, "crow1": 12, "stake": 15, "stake1": 15, "stake_down": 15,
+	"foot/town": 9, "foot/harbour": 9, "foot/pits": 9, "foot/countryside": 9, "foot/abbey": 9,
+	"hanged": 12, "dead": 56, "dead1": 56, "crow": 12, "crow1": 12, "stake": 15, "stake1": 15, "stake_down": 15,
 	"candle0": 12, "candle1": 12, "candle2": 12, "candle_out": 12, "veil": 40,
 	"move/after0": 4, "move/after1": 4, "move/after2": 4, "move/rake0": 8, "move/rake1": 8, "move/rake2": 8,
 	"move/hole0": 2, "move/hole1": 2, "move/hole2": 2, "move/heave0": 2, "move/heave1": 3, "move/heave2": 6, "move/heave3": 10,

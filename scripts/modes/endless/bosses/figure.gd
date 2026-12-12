@@ -5,14 +5,6 @@ extends Node3D
 ## once and pose() every frame; an action nobody drew is his walk.
 
 const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
-## Stand-in art mappings for Exterminators whose woodcut figures are not yet cut.
-const STAND_IN := {
-	"gravedigger_captain": "executioner",
-	"bone_burner": "catcher",
-	"field_burner": "executioner",
-	"mother_of_cats": "doctor",
-	"rat_knotter": "catcher",
-}
 ## Height over 83, which is how his hunter reckons it.
 const SCALE := {
 	"catcher": 0.050, "doctor": 0.060, "executioner": 0.058, "piper": 0.052,
@@ -73,8 +65,7 @@ var scale_by := 1.0
 ## A Journeyman wears his own drawings (*_journeyman_meshes.gd) on his master's beats.
 func setup(id: String, journeyman := false) -> void:
 	kind = id
-	var base_id: String = str(STAND_IN.get(id, id))
-	drawn = base_id + "_journeyman" if journeyman and Foundry.KINDS.has(base_id + "_journeyman") else base_id
+	drawn = id + "_journeyman" if journeyman and Foundry.KINDS.has(id + "_journeyman") else id
 	top_level = true
 	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(block)

@@ -8,7 +8,6 @@ id = "contagion"
 title = "Contagion"
 text = "Each second, infected townsfolk have +18% chance to spread plague within 2.5 m."
 archetype = "Contagion"
-rare = false
 max_stacks = 5
 effects = {"contagion": 1}
 prerequisite = ""

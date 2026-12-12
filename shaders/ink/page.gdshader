@@ -78,6 +78,7 @@ uniform float pal_edge = 0.22;
 // A warm light in the world (the Shire's candle): its foot (x, z), its reach (metres)
 // and strength (0: none). Within it the paper and the fourth ink print warm, the
 // change hatched in like the tiers, and lantern's night does not fall there.
+uniform vec2 scroll_edges = vec2(0.0);
 uniform vec4 warm_at = vec4(0.0);
 // The Lead Rat's own light on the Shire (the user's ask of 2026-12-10), the same way:
 // its foot (x, z), reach and strength. It also lifts the shade round it a tier, and
@@ -282,6 +283,11 @@ void fragment() {
 		}
 		if (warm_lit > 0.0) {
 			warm_on = step(hatch, (warm_lit - 0.5) / 0.3 + 0.5);
+		}
+		// The Shire map stays cold. Print the wooden table and its objects in
+		// the same bone and dark umber as the game, outside the playable sheet.
+		if (scroll_edges.x > 0.0 && !is_sky && any(greaterThan(abs(world.xz), scroll_edges))) {
+			warm_on = 1.0;
 		}
 		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);

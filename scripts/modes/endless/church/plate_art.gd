@@ -91,6 +91,13 @@ static func _reliquary() -> String:
 	out += _p("M102 120L106 74C92 70 90 56 96 50C100 46 106 52 108 60L110 22C110 12 121 12 121 23L122 52L126 12C127 2 138 4 138 14L134 54C142 46 152 48 150 58C150 66 148 70 142 78L140 120Z", BONE, INK, 4.0)
 	out += _p("M128 60C136 54 146 56 142 66C138 70 132 70 128 66Z", INK)
 	out += _cut(Vector2(116, 58), Vector2(124, 88), 4.6, INK) + _cut(Vector2(111, 40), Vector2(120, 42), 1.2, INK) + _cut(Vector2(127, 32), Vector2(136, 34), 1.2, INK) + _cut(Vector2(138, 84), Vector2(130, 112), 3.0, INK)
+	# A split in the sun, and the nail marks on the two blessing fingers.
+	for i in 12:
+		var angle := lerpf(3.21, 6.21, float(i) / 11)
+		var d := Vector2.from_angle(angle)
+		if absf(d.x) > 0.39:
+			out += _cut(Vector2(122,74) + d*37, Vector2(122,74) + d*54, 3.4, foe, 1.0)
+	out += _p("M112 30L113 18 118 18 117 28Z M129 22L131 9 135 10 134 19Z M115 63L122 58 124 72Z", INK)
 	# The house: black, crooked, its ridge a backbone.
 	out += _p("M88 124C100 112 144 110 154 122L206 168L196 176L190 170L188 236L58 240L50 178L44 184L36 176Z", INK, BONE, 3.2)
 	out += _p("M100 104L98 128L146 126L142 102Z", INK, BONE, 2.4)
@@ -101,6 +108,11 @@ static func _reliquary() -> String:
 	for c: Array in [[90, 200, 66, 186, 4.0], [94, 188, 78, 170, 2.4], [152, 198, 178, 184, 5.0], [150, 214, 182, 214, 2.6], [90, 216, 64, 218, 3.0]]:
 		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
 	out += _skull(Vector2(121, 208), 25, -4)
+	for side: float in [-1,1]:
+		for i in 4:
+			var start := Vector2(121 + side * (11.0 + i*6), 137 + i*3)
+			out += _wedge(start, start + Vector2(side*9, 18 - i*2), 3.2, BONE)
+	out += _p("M107 202L116 205 113 210Z M125 205L133 202 131 210Z", foe)
 	for x: Array in [[64.0, 182.0, 60.0, 238.0], [180.0, 180.0, 184.0, 236.0]]:
 		# Thigh bones for corner posts.
 		out += _p("M%.0f %.0fq-7 -8 -2 -10q4 0 4 4q4 -5 7 -1q2 6 -4 9L%.0f %.0fq6 6 2 9q-5 0 -5 -4q-5 4 -8 0q-1 -6 5 -8Z" % [x[0], x[1], x[2] + 2, x[3] - 8], OLD, INK, 2.0)
@@ -128,6 +140,11 @@ static func _inquisitor() -> String:
 		out += _cut(Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4])
 	# Two slits.
 	out += _cut(Vector2(84, 152), Vector2(110, 164), 6.0, BONE, 2.0) + _cut(Vector2(148, 154), Vector2(122, 164), 5.0, BONE, -2.0)
+	out += _p("M87 153L107 162 95 164Z M124 163L144 155 139 164Z", foe)
+	for i in 7:
+		var h := Vector2(112 + 2.4*i, 144 - 13.0*i)
+		out += _cut(h, h + Vector2(-4, 7), 2.0, BONE)
+	out += _p("M107 169L112 190 116 171 122 199 128 176 129 193 142 184 130 207 103 208 97 195Z", INK)
 	# The collar, and a band down the front.
 	out += _p("M62 196C84 214 136 216 162 190L172 200C150 226 78 228 52 206Z", BONE, INK, 2.4) + _cut(Vector2(70, 204), Vector2(110, 216), 2.0, INK) + _cut(Vector2(160, 200), Vector2(130, 214), 2.4, INK)
 	out += _p("M106 222L126 221L128 264L118 252L110 264Z", foe)
@@ -156,6 +173,9 @@ static func _bell() -> String:
 	out += _p("M92 60C82 54 88 46 100 46L142 46C154 46 158 54 150 60C172 64 180 84 186 106C192 128 208 142 226 158L14 160C32 144 48 128 54 106C60 84 70 64 92 60Z", INK, BONE, 3.4)
 	out += _cut(Vector2(38, 142), Vector2(98, 62), 15.0, BONE, 9.0) + _cut(Vector2(70, 122), Vector2(104, 70), 4.6, BONE, 3.0)
 	out += _cut(Vector2(204, 142), Vector2(160, 72), 5.4, BONE, -8.0) + _cut(Vector2(172, 116), Vector2(152, 72), 2.8, BONE, -2.0) + _cut(Vector2(86, 58), Vector2(154, 58), 3.4, BONE, 2.0)
+	# The cross and the split are visible before the clapper turns out.
+	out += _p("M116 64L124 63 123 75 139 72 137 80 123 81 121 106 116 97 116 82 100 83 99 76 116 76Z", BONE)
+	out += _p("M119 68L123 79 120 96Z M146 65L165 90 158 95 179 126 168 126 153 94 160 89Z", foe)
 	# Its lip: a ring of bone, the Church's ink on it, broken where it cracked.
 	out += _p("M8 168C6 128 58 108 120 108C184 108 234 130 232 168C232 210 182 236 120 236C56 236 10 210 8 168Z", BONE, INK, 4.0)
 	out += _p("M14 168C14 134 62 114 120 114C178 114 226 134 226 168C226 204 178 229 120 229C62 229 14 204 14 168ZM24 169C25 198 66 219 120 219C174 219 215 198 216 169C215 142 174 123 120 123C66 123 25 142 24 169Z", foe)
@@ -341,6 +361,10 @@ static func _cherub_wing_up(s: float) -> String:
 		pts.append(tip.lerp(back, t - 0.5 / 8.0) + Vector2(s * (4.0 + 2.0 * _roll(k, 41)), 15.0 + 6.0 * _roll(k, 43)))
 		pts.append(tip.lerp(back, t))
 	var out := _poly(pts, INK, BONE, 2.6)
+	# Tongues of fire point the way the raised wings sweep.
+	for i in 5:
+		var joint := root.lerp(tip, 0.52 + i * 0.09)
+		out += _poly([joint, joint + Vector2(9*s,-11), joint + Vector2(14*s, -7), joint + Vector2(24*s,-14), joint + Vector2(10*s, -2)], foe)
 	# The quills, cut from the arm of the wing out to each feather's point.
 	for k in range(1, 8):
 		var t := float(k) / 8.0
@@ -586,6 +610,11 @@ static func _mask(c: Vector2, scale_by: float, open: int) -> String:
 	for h: Array in [[19.4, -6, 14, -3, 0.9], [18.4, 1, 11, 4, 1.2], [16.6, 8, 10, 11, 0.9], [13.6, 15, 9, 17, 1.0], [10, 22, 5, 23.4, 0.7]]:
 		out += _cut(Vector2(h[0], h[1]), Vector2(h[2], h[3]), h[4], INK)
 	out += _cut(Vector2(-8, -32), Vector2(-13, -16), 1.1, INK, 1.0)
+	if open == 2:
+		out += _p("M0 -34L-3 -17 1 -11 -4 1 0 7 -8 17 -2 25 0 31 5 18 1 10 4 2 -1 -4 4 -14Z", INK)
+		out += _p("M-12 14L-5 17 1 13 6 16 13 12 4 26 -2 27Z", INK)
+		out += _p("M-9 16L-5 18 -5 22Z M7 16L10 15 6 21Z M-1 26L2 20 3 25Z", BONE)
+		out += _p("M-2 17L2 15 0 21Z", foe)
 	return out + ("</g></g>" if open == 2 else "</g>")
 
 

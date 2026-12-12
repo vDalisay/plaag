@@ -191,6 +191,9 @@ var _leaps: Array[Dictionary] = []
 var _bolt_bites: Array[Dictionary] = []
 var _bolt_view: Node
 var _bursts: Array[Dictionary] = []
+# Only the synchronous settled deaths of a paid transaction can overflow.
+var sacrificing := false
+var _paid_pending := 0
 var _clouds: Array[Dictionary] = []
 var _cloud_cells := {}
 var _drawn_left := 0.0
@@ -333,18 +336,22 @@ func evolve(spec: String, game: Node) -> void:
 func _died(breed: int, at: Vector3) -> void:
 	if breed != BLOATER or absf(at.x) > 50000.0 or absf(at.z) > 50000.0:
 		return
-	if _bursts.size() >= BURST_CAP:
+	if not sacrificing and _bursts.size() - _paid_pending >= BURST_CAP:
 		dropped += 1
 		return
 	# Queued, as every death burst is (docs/adr/0004): a burst's own dead cannot
 	# set off another inside it.
-	_bursts.append({"pos": at, "due": _clock + randf_range(0.05, 0.25), "gen": 0})
+	var delay := randf_range(0.05, 0.25)
+	if sacrificing:
+		delay += minf(0.48, _paid_pending * 0.006)
+		_paid_pending += 1
+	_bursts.append({"pos": at, "due": _clock + delay, "gen": 0, "paid": sacrificing})
 
 
 func _tick_bursts() -> void:
 	while not _swell_sites.is_empty() and float(_swell_sites[0].until) < _clock:
 		_swell_sites.pop_front()
-	var budget := BURST_STEP
+	var budget := BURST_STEP + mini(9, _paid_pending / 12)
 	var swollen := awake.has("swollen")
 	var arms: Node = effects.arms
 	var i := 0
@@ -354,6 +361,8 @@ func _tick_bursts() -> void:
 			i += 1
 			continue
 		_bursts.remove_at(i)
+		if burst.get("paid", false):
+			_paid_pending -= 1
 		budget -= 1
 		bursts += 1
 		var pos: Vector3 = burst.pos

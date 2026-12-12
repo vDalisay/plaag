@@ -17,6 +17,7 @@ protected:
 	static void _bind_methods();
 
 public:
+	static int nearest_slot(const PackedVector3Array &points, const Vector3 &at);
 	void send(const Ref<ColonySim> &sim, const Array &people, const Callable &find_infection);
 	bool matches(const PackedInt64Array &ids, const PackedVector3Array &at) const {
 		return handles == ids && positions == at;

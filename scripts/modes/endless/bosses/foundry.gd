@@ -1,5 +1,5 @@
 extends RefCounted
-## Every drawing of the four Exterminators and their Journeymen, cut on a worker thread and inked one
+## Every drawing of the Exterminators and their Journeymen, cut on a worker thread and inked one
 ## a frame, long before the first of them is called (plates.gd turns the wheel).
 ## One set of inks per hunter, shared by all his drawings.
 
@@ -24,6 +24,12 @@ const KINDS := {
 	"net_caster": preload("res://scripts/modes/endless/bosses/net_caster_meshes.gd"),
 	# The Plague Pits' own.
 	"fumigator": preload("res://scripts/modes/endless/bosses/fumigator_meshes.gd"),
+	"gravedigger_captain": preload("res://scripts/modes/endless/bosses/gravedigger_captain_meshes.gd"),
+	"bone_burner": preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd"),
+	# The Countryside.
+	"field_burner": preload("res://scripts/modes/endless/bosses/field_burner_meshes.gd"),
+	"mother_of_cats": preload("res://scripts/modes/endless/bosses/mother_of_cats_meshes.gd"),
+	"rat_knotter": preload("res://scripts/modes/endless/bosses/rat_knotter_meshes.gd"),
 	# The First Night's, at the Town's gate.
 	"gatewarden": preload("res://scripts/modes/endless/bosses/gatewarden_meshes.gd"),
 	# Their Journeymen, who come late in a Run (vigilance_director.gd).
