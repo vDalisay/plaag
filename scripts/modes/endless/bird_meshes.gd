@@ -4,6 +4,7 @@ extends RefCounted
 ## fingers; the hand turns at the wrist and its tips bend away from where the stroke is
 ## going, so no drawing of it is a cross. +Z is forward.
 
+const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const BONE := Shrouds.BONE
 const LINEN := Shrouds.LINEN
@@ -116,9 +117,6 @@ static func _folded(b: RefCounted, trim: RefCounted, body: Vector3, turn: Basis,
 	for k in 2:
 		var at := body + turn * Vector3(side * fat * (1.10 - 0.10 * k), 0.12, -0.06 - 0.16 * k) + out * 0.045
 		trim.quad(at + turn * Vector3(-side * 0.09, 0.07, 0.05), at + turn * Vector3(-side * 0.08, 0.06, -0.02), at + turn * Vector3(side * 0.05, -0.10, -0.06), at + turn * Vector3(side * 0.04, -0.10, -0.02), bar, at - out)
-	if coat == GREY:
-		# A pigeon's shoulder is the palest of it: one wedge along the blade.
-		trim.quad(body + turn * Vector3(side * fat * 0.78, 0.20, 0.22), body + turn * Vector3(side * fat * 1.16, 0.13, 0.06), body + turn * Vector3(side * fat * 1.10, 0.12, -0.12), body + turn * Vector3(side * fat * 0.86, 0.20, -0.02), LINEN, body)
 	trim.tri(body + turn * Vector3(side * fat * 0.72, 0.15, -0.34), body + turn * Vector3(side * fat * 0.60, 0.02, -0.36), body + turn * Vector3(side * 0.03, 0.14, -0.44 - long), tip, body)
 
 
@@ -140,35 +138,60 @@ static func _tail(b: RefCounted, body: Vector3, turn: Basis, from: float, long: 
 ## A pigeon or a crow. A crow of the Murder has a heavier beak and one red
 ## speck of the Starstone on its crown in place of its two eyes.
 static func small(pose: int, crow: bool, murder := false) -> Array:
-	var b := Shrouds.Block.new()
-	var trim := Shrouds.Block.new()
-	var coat := INK if crow else GREY
-	var neck_ink := INK
+	var knife: Knife = null if crow else Knife.new()
+	var b := Shrouds.Block.new() if crow else knife.dark
+	var trim := Shrouds.Block.new() if crow else knife.marks
+	var coat := INK if crow else FUR
 	var flying := pose >= UP
 	var pitch: float = [-0.15, 0.50, -0.24, 0.06, -0.22, -0.04, 0.10, -0.10, 0.0, -0.85][pose]
 	var turn := Basis(Vector3.RIGHT, pitch)
 	var h: float = [0.40, 0.38, 0.41, 0.26, 0.36, 0.36, 0.36, 0.36, 0.36, 0.42][pose]
-	var fat := 0.21 if crow else 0.255
+	var fat := 0.21
 	var body := Vector3(0, h, 0)
 	var spine := []
 	for p: Vector3 in [Vector3(0, 0.05, -0.52), Vector3(0, 0.04, -0.32), Vector3(0, 0.0, -0.04), Vector3(0, 0.01, 0.20), Vector3(0, 0.06, 0.34)]:
 		spine.append(body + turn * p)
-	b.tube(spine, [0.06, 0.15, fat, fat * 0.92, 0.11], coat, 7)
+	if crow:
+		b.tube(spine, [0.06, 0.15, fat, fat * 0.92, 0.11], coat, 7)
+	else:
+		# On the ground the wings and breast share one outline. Cut the
+		# two flights out of the round back, tapering into the tail.
+		var folded := pose < CROUCH
+		var keel := Knife.Hide.new(spine, [0.085, Vector2(0.21, 0.15),
+			Vector2(0.34 if folded else 0.25, 0.245), Vector2(0.29, 0.255), 0.14], 0, 2, Callable(), turn * Vector3.UP)
+		knife.skin(b, keel, 12, INK)
+		if folded:
+			for side: float in [-1, 1]:
+				knife.gouge(keel, Vector2(2.94, side * 0.63), Vector2(0.32, side * 0.78), 0.066, GREY, side * 0.15, 0.012, trim)
+				knife.gouge(keel, Vector2(2.83, side * 0.39), Vector2(1.17, side * 0.37), 0.045, BONE, -side * 0.13, 0.015, trim)
 	# The neck goes its own way: up, down to the street, or stretched out in flight.
 	var head: Vector3 = [Vector3(0, 0.74, 0.40), Vector3(0, 0.13, 0.62), Vector3(-0.12, 0.80, 0.36), Vector3(0, 0.44, 0.52), Vector3(0, 0.52, 0.56), Vector3(0, 0.45, 0.62), Vector3(0, 0.40, 0.62), Vector3(0, 0.46, 0.60), Vector3(0, 0.40, 0.60), Vector3(0, 0.94, 0.30)][pose]
 	var breast := body + turn * Vector3(0, 0.02, 0.22)
-	b.tube([breast, breast.lerp(head, 0.55) + turn * Vector3(0, 0, 0.05), head], [fat * 0.80, 0.135, 0.11], neck_ink, 6)
+	if crow:
+		b.tube([breast, breast.lerp(head, 0.55) + turn * Vector3(0, 0, 0.05), head], [fat * 0.80, 0.135, 0.11], INK, 6)
+	else:
+		# A wood pigeon's pale collar is part of the neck, never a second rim.
+		var neck := Knife.Hide.new([breast, breast.lerp(head, 0.42) + turn * Vector3(0, 0, 0.06), head],
+			[0.239, 0.185, 0.122], 0, 3, Callable(), Vector3.RIGHT)
+		knife.skin(b, neck, 10, func(u: float, a: float) -> Color: return BONE if u > 1.0 and u < 1.34 and absf(sin(a)) < 0.95 else INK)
 	var look := Basis(Vector3.UP, -0.8 if pose == LOOK else 0.0) * Basis(Vector3.RIGHT, 0.95 if pose == PECK else (0.35 if pose == FLARE else 0.12))
-	b.tube([head + look * Vector3(0, 0.01, -0.13), head + look * Vector3(0, 0.02, 0.0), head + look * Vector3(0, -0.01, 0.13)], [0.05, 0.15 if crow else 0.185, 0.07], INK, 7)
+	if crow:
+		b.tube([head + look * Vector3(0, 0.01, -0.13), head + look * Vector3(0, 0.02, 0.0), head + look * Vector3(0, -0.01, 0.13)], [0.05, 0.15, 0.07], INK, 7)
+	else:
+		b.tube([head - look.z * 0.17, head - look.z * 0.084, head + look.y * 0.018, head + look.z * 0.115, head + look.z * 0.168],
+			[0.035, 0.14, 0.182, 0.13, 0.045], INK, 10)
 	if murder:
 		trim.tube([head + look * Vector3(0, 0.0, 0.08), head + look * Vector3(0, -0.01, 0.22), head + look * Vector3(0, -0.06, 0.38), head + look * Vector3(0, -0.13, 0.43)], [0.095, 0.075, 0.035, 0.006], INK, 5)
 		trim.quad(head + look * Vector3(-0.025, 0.085, 0.10), head + look * Vector3(0.025, 0.085, 0.10), head + look * Vector3(0.012, 0.045, 0.34), head + look * Vector3(-0.004, 0.04, 0.36), GREY, head)
 		trim.gem(head + look * Vector3(0.06, 0.12, 0.02), (look * Vector3(0.35, 1.0, 0.15)).normalized(), 0.062, RED)
+	elif crow:
+		trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.32)], [0.07, 0.055, 0.01], GREY, 4)
+		for s: float in [-1.0, 1.0]:
+			trim.gem(head + look * Vector3(s * 0.105, 0.05, 0.05), (look * Vector3(s, 0.6, 0.1)).normalized(), 0.042, RED)
 	else:
-		trim.tube([head + look * Vector3(0, -0.01, 0.10), head + look * Vector3(0, -0.02, 0.20), head + look * Vector3(0, -0.08, 0.32)], [0.07, 0.055, 0.01], GREY if crow else BONE, 4)
-		if crow:
-			for s: float in [-1.0, 1.0]:
-				trim.gem(head + look * Vector3(s * 0.105, 0.05, 0.05), (look * Vector3(s, 0.6, 0.1)).normalized(), 0.042, RED)
+		var bill := head + look.z * 0.205
+		trim.tube([head + look.z * 0.10, bill, head + look * Vector3(0, -0.053, 0.335)], [0.066, 0.065, 0.009], INK, 6)
+		trim.tri(bill - look.x * 0.045 + look.y * 0.058, bill + look.x * 0.045 + look.y * 0.058, bill + look.z * 0.119, BONE, head)
 	if crow:
 		# The light on its back: one cut, and one on the neck.
 		for line: Array in [[-0.05, 0.20, 0.10, -0.13, 0.14, -0.30, 0.030], [0.06, 0.16, 0.16, 0.10, 0.17, -0.06, 0.022]]:
@@ -176,32 +199,17 @@ static func small(pose: int, crow: bool, murder := false) -> Array:
 			var to := body + turn * Vector3(line[3], float(line[4]) + 0.02, line[5])
 			trim.tri(from + Vector3(float(line[6]), 0, 0), from - Vector3(float(line[6]), 0, 0), to, BONE, body)
 	else:
-		# A pale half-collar and a short waxy cere over the bill.
-		var throat := head.lerp(breast, 0.34)
-		trim.tube([throat.lerp(breast, 0.16), throat, throat.lerp(head, 0.38)], [0.145, 0.165, 0.116], LINEN, 8)
-		trim.gem(head + look * Vector3(0, 0.048, 0.153), look * Vector3.BACK, 0.073, BONE)
 		for s: float in [-1, 1]:
-			var eye := head + look * Vector3(s * 0.122, 0.101, 0.035)
+			var eye := head + look * Vector3(s * 0.124, 0.114, 0.042)
 			trim.gem(eye, look * Vector3(s * 0.75, 0.58, 0.32).normalized(), 0.047, BONE)
-		# The rump, the bright place on the back.
-		trim.quad(body + turn * Vector3(-0.10, 0.185, -0.26), body + turn * Vector3(0.11, 0.185, -0.22), body + turn * Vector3(0.06, 0.13, -0.50), body + turn * Vector3(-0.07, 0.13, -0.47), BONE, body)
-		var ring := breast.lerp(head, 0.45) + turn * Vector3(0, 0, 0.10)
-		trim.quad(ring + Vector3(-0.15, 0.0, -0.02), ring + Vector3(-0.02, 0.0, 0.10), ring + Vector3(0.13, 0.03, 0.0), ring + Vector3(0.0, -0.07, 0.09), BONE, breast - turn * Vector3(0, 0, 0.2))
 	var fan: float = {GLIDE: 0.62, FLARE: 1.15, DOWN: 0.5, LEVEL: 0.42, UP: 0.34}.get(pose, 0.22)
 	_tail(b, body, turn, -0.44, 0.44 if not crow else 0.50, fan, coat, INK, 0.45 if pose == FLARE else 0.05)
 	for s: float in [-1.0, 1.0]:
 		if pose == CROUCH or flying:
 			var shoulder := body + turn * Vector3(s * 0.14, 0.11, 0.12)
-			_wing(b, trim, shoulder, turn, s, MURDER_WINGS.get(pose, WINGS[pose]) if murder else WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else INK, INK if crow else LINEN)
-			if not crow:
-				# The same pale wedge, on the open arm.
-				var out := turn * _way(s, WINGS[pose][0], WINGS[pose][1])
-				var back := turn * Vector3(s * 0.10, -0.06, -1.0)
-				var lie := out.cross(back) * s
-				lie = lie.normalized() * (0.045 if lie.dot(turn * Vector3.UP) >= 0.0 else -0.045)
-				trim.quad(shoulder + out * 0.05 + lie, shoulder + out * 0.40 + lie, shoulder + out * 0.33 + back * 0.25 + lie, shoulder + out * 0.06 + back * 0.17 + lie, LINEN, shoulder - lie)
-		else:
-			_folded(b, trim, body, turn, s, fat, 0.30 if not crow else 0.36, coat, INK, BONE if crow else INK)
+			_wing(b, trim, shoulder, turn, s, MURDER_WINGS.get(pose, WINGS[pose]) if murder else WINGS[pose], 0.42, 0.74 if crow else 0.68, 0.44, coat, INK, GREY if crow else BONE, INK)
+		elif crow:
+			_folded(b, trim, body, turn, s, fat, 0.36, coat, INK, BONE)
 	# Legs: straight under it, bent to spring, or reaching for the street.
 	var limb := INK if crow else RED
 	for s: float in [-1.0, 1.0]:

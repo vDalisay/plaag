@@ -26,8 +26,8 @@ var dress_ms := 0.0
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 var _gnaws: Node3D
 
-## Opt-in Follow comparisons. Keep the saved F7 tuning and the normal quiet
-## file intact unless a launch option explicitly replaces the formation.
+## Elastic is the default. The older quiet file and two alternate shapes
+## are still available as launch options for comparisons.
 const TRAIL := {
 	"follow_spacing": 0.70, "follow_stream_width": 5.2, "follow_stream_length": 34.0,
 	"follow_packing": 1.65, "follow_alignment": 0.64, "follow_ripple": 0.24,
@@ -38,7 +38,7 @@ const FAN := {
 	"follow_packing": 1.25, "follow_alignment": 0.18, "follow_ripple": 0.3,
 	"follow_cohesion": 3.6, "follow_pool_spacing": 1.02, "follow_separation": 76.0,
 }
-var _formation := "current"
+var _formation := "elastic"
 var _open := 0.0
 
 
@@ -67,7 +67,7 @@ func _follow(params: Dictionary) -> void:
 
 func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["--swarm=trail", "--swarm=fan", "--swarm=elastic"]:
+		if arg in ["--swarm=current", "--swarm=trail", "--swarm=fan", "--swarm=elastic"]:
 			_formation = arg.trim_prefix("--swarm=")
 	_timed = "--street-study=lap" in OS.get_cmdline_user_args()
 

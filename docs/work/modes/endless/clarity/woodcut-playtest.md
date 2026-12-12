@@ -16,12 +16,12 @@ Four runs of Town seed 43 used the same route, camera, 96 Adults and directional
 
 | Follow behaviour | Straight | Turn | Stop | Steam launch option | Run |
 |---|---:|---:|---:|---|---|
-| Current | 0.56 | 0.56 | 0.60 | Empty | `6599d75d` |
+| Current in the film | 0.56 | 0.56 | 0.60 | `-- --swarm=current` | `6599d75d` |
 | Trail | 0.68 | 0.67 | 0.61 | `-- --swarm=trail` | `bbf8c7b7` |
 | Fan | 0.80 | 0.76 | 0.74 | `-- --swarm=fan` | `2ccdd85b` |
-| Elastic | 0.66 | 0.65 | 0.73 | `-- --swarm=elastic` | `09f9c8e4` |
+| Elastic | 0.66 | 0.65 | 0.73 | Empty | `09f9c8e4` |
 
-Current is the default. The other three change how the existing native solver spaces and steers followers. They do not change saved runs. Trail leaves a longer line and its tail briefly runs off the fixed view. Fan can occupy most of the street. Elastic tightens after a quiet straight stretch and widens on a turn, at a stop or in combat. Try it first. Spacing can change who gets caught in an attack. This comparison measures no combat advantage or late-game frame rate.
+The owner selected Elastic after viewing this comparison. It is now the default. Current in the recording means the earlier quiet file. The three alternatives to that file change how the existing native solver spaces and steers followers. They do not change saved runs. Trail leaves a longer line and its tail briefly runs off the fixed view. Fan can occupy most of the street. Elastic tightens after a quiet straight stretch and widens on a turn, at a stop or in combat. Try it first. Spacing can change who gets caught in an attack. This comparison measures no combat advantage or late-game frame rate.
 
 For the Rat King, granting the giant growth threshold in Town triggered the real Awakening and returned control after the tear. The shared print now gathers blood in two corners, holds each run by a thin thread, then releases a bead and a smaller follower under gravity. Seed 43 at 1920 × 1080 (`0cdb26a3`) produced 46 captured drawings. At 1280 × 800 with reduced motion (`4b6db5f4`) the title stayed clear and the animated blood was absent. Both runs ended unpaused. Other Abominations use this same print.
 

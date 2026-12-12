@@ -29,7 +29,7 @@ const KINDS := {
 	"rooster": [2.5, 1.80, 0.40, 1, 1, 0.98, 2],
 	"rat": [2.6, 1.2, 0.0, 1, 1, 0.94, 0],
 	"cat": [2.2, 2.20, 0.40, 2, 2, 0.92, 2],
-	"pig": [0.85, 4.50, 1.0, 1, 1, 0.88, 4],
+	"pig": [0.50, 7.50, 2.0, 1, 1, 0.96, 7],
 	"dog": [0.95, 3.50, 0.80, 3, 3, 0.92, 3],
 }
 ## Who stands its ground: [sees, puffs up for, charges, for how long, hits round, for].
@@ -68,13 +68,82 @@ const RIVAL_DART := 0.26
 const CAT_DAMAGE := 1.0
 const DOG_DAMAGE := 1.0
 const RIVAL_DAMAGE := 0.75
-const PIG_FLEE_SPEED := 4.3
+const PIG_RUN := 9.6
+const PIG_HALF := 0.94
+const PIG_SPEED := 14.5
+const PIG_WINDUP := 0.95
+const PIG_REST := 2.45
 const BOLD := 10                # Adults from which a dog runs and nobody kicks
 const CARCASSES := 18
-enum { AWAY, GRAZE, STARTLE, FLEE, FLY, STALK, SPRING }
+enum { AWAY, GRAZE, STARTLE, FLEE, FLY, STALK, SPRING, REST }
+
+
+## A warning with a moving front. The Lead Rat and every outdoor follower
+## can be struck only once. The part the boar has passed is safe again.
+class Stampede extends DangerZone:
+	var finish: Vector3
+	var previous_lead: Vector3
+	var struck_lead := false
+	var trampled := {}
+	var nearby := {}
+
+	func mark(at: Vector3, left: float) -> void:
+		position = (at + finish) * 0.5
+		set_circle(position, maxf(0.01, at.distance_to(finish) * 0.5), maxf(0.01, left))
+
+	func danger_contains(p: Vector3) -> bool:
+		var offset := p - danger_center
+		return absf(offset.dot(arc_dir)) <= danger_radius and absf(offset.x * arc_dir.z - offset.z * arc_dir.x) <= lane_half_width
+
+	func leading_edge(lead: Node3D, at: Vector3) -> Vector3:
+		var foot := at + arc_dir * clampf((lead.position - at).dot(arc_dir), 0.0, at.distance_to(finish))
+		return lead.damage_point(foot)
+
+	# Intersect two moving tracks. A follower running against the charge
+	# can be ahead of the snout one tick and behind it the next.
+	func _crossed(old: Vector3, now: Vector3, a: Vector3, b: Vector3) -> bool:
+		var before := (old - a).dot(arc_dir)
+		var after := (now - b).dot(arc_dir)
+		if before < 0.0 or after > 0.0:
+			return false
+		var contact := old.lerp(now, before / maxf(0.000001, before - after))
+		return danger_contains(contact)
+
+	func cross_strip(colony: Colony, lead: Node3D, a: Vector3, b: Vector3, hit: float) -> void:
+		var here := leading_edge(lead, a)
+		if not struck_lead and _crossed(previous_lead, here, a, b):
+			struck_lead = true
+			if lead.can_take_hit():
+				lead.hit(hit, a, "pig")
+		previous_lead = here
+		pass_followers(colony, a, b)
+
+	func pass_followers(colony: Colony, a: Vector3, b: Vector3, brace := false) -> void:
+		var sim := colony.sim
+		# Keep one tick of positions only around the snout. Elsewhere the
+		# native spatial query skips the Colony walk altogether.
+		var reach := lane_half_width + a.distance_to(b) + 0.85
+		if nearby.is_empty() and (sim.rat_count() == 0 or int(sim.query_crowd(a, reach)["count"]) == 0):
+			return
+		var dealt := false
+		var last := nearby
+		nearby = {}
+		for id in sim.rat_ids():
+			if trampled.has(id) or sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
+				continue
+			var p := sim.rat_position(id)
+			if not brace and _crossed(last.get(id, p), p, a, b):
+				trampled[id] = true
+				sim.damage_rat(id, 1.0)
+				dealt = true
+			elif p.distance_squared_to(b) <= reach * reach:
+				nearby[id] = p
+		if dealt:
+			colony.settle()
 
 
 class Creature extends Node3D:
+	var lane: Stampede
 	var infection := CrowdInfection.new()
 	var kind := ""
 	var flock := 0
@@ -358,6 +427,8 @@ func _new() -> Creature:
 
 
 func _leave(c: Creature) -> void:
+	if c.lane != null:
+		_end_stampede(c)
 	c.state = AWAY
 	if c.mother:
 		c.mother.chicks -= 1
@@ -464,7 +535,10 @@ func _step(c: Creature, delta: float) -> void:
 				_hen(c, to, gap)
 		"chick": _chick(c, to, gap)
 		"cat": _cat(c, to, gap, delta)
-		"pig": _pig(c, to, gap)
+		"pig":
+			_pig(c, to, gap, delta)
+			if c.lane != null:
+				return
 		"rat": _rival(c, to, gap)
 		"dog": _dog(c, to, gap)
 	if c.state == AWAY:
@@ -737,23 +811,111 @@ func _hen(c: Creature, to: Vector3, gap: float) -> void:
 					c.velocity *= 0.25
 
 
-func _pig(c: Creature, to: Vector3, gap: float) -> void:
+## Run the strip that was shown, even if the player sidesteps. A stop
+## against a wall or in open ground gives the Colony time to pile on.
+func _pig(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 	match c.state:
 		GRAZE:
 			_wander(c, 0.7, 2.0)
-			if gap < _alarm(2.4) or c.infection.value > 2.0 and gap < 6.0:
-				c.state = FLEE
-				c.gap = dice.randf_range(1.4, 2.2)
-				c.wait = 0.0
-		FLEE:
+			if gap > PIG_RUN or c.gap > 0.0 or lead.is_dead or lead.is_hidden:
+				return
+			c.gap = 0.4
+			var facing := to / gap if gap > 0.01 else Vector3(sin(c.yaw), 0, cos(c.yaw))
+			var reach := _pig_reach(c.position, facing)
+			if reach < maxf(2.4, gap - 0.1) or _strikes.size() >= 3:
+				return
+			var end := c.position + facing * reach
+			for strike in _strikes:
+				var other: DangerZone = strike.zone
+				var close := Geometry3D.get_closest_point_to_segment(other.danger_center, c.position, end)
+				if close.distance_to(other.danger_center) < PIG_HALF + other.danger_radius:
+					return
+			c.state = STARTLE
+			c.wait = 1.25 if scripted else PIG_WINDUP
+			c.yaw = atan2(facing.x, facing.z)
+			c.velocity = Vector3.ZERO
+			c.knock = Vector3.ZERO
+			var lane := Stampede.new()
+			add_child(lane)
+			c.lane = lane
+			lane.finish = end
+			lane.arc_dir = facing
+			lane.rotation.y = c.yaw
+			lane.lane_half_width = PIG_HALF
+			lane.mark(c.position, c.wait)
+			lane.activate()
+			_strikes.append({"zone": lane, "who": c})
+		STARTLE:
+			c.lane.danger_time_left = maxf(0.01, c.wait)
 			if c.wait <= 0.0:
-				c.wait = 0.5
-				c.velocity = (-to.normalized()).rotated(Vector3.UP, dice.randf_range(-0.6, 0.6)) * PIG_FLEE_SPEED * (1.0 - 0.45 * c.infection.value * 0.01)
-			if c.gap <= 0.0:
+				c.state = SPRING
+				c.wait = 0.0
+				c.lane.previous_lead = c.lane.leading_edge(lead, c.position)
+				c.lane.pass_followers(colony, c.position, c.position, true)
+		SPRING:
+			var lane := c.lane
+			var next := c.position.move_toward(lane.finish, delta * PIG_SPEED)
+			if not _pig_clear(c.position, next):
+				_rest_pig(c)
+				return
+			lane.cross_strip(colony, lead, c.position, next, 0.75 if scripted else 1.25)
+			if c.state == AWAY:
+				return
+			c.position = next
+			if c.wait <= 0.0:
+				InkEffects.play(get_tree(), &"stomp", next, lane.arc_dir, 0.55)
+				c.wait = 0.14
+			if next.is_equal_approx(lane.finish):
+				_rest_pig(c)
+			else:
+				lane.mark(next, 0.01)
+		REST:
+			if c.wait <= 0.0:
 				c.state = GRAZE
 				c.spot = c.position
-				c.velocity = Vector3.ZERO
-				c.wait = dice.randf_range(1.2, 1.9)
+				c.wait = 0.8
+
+
+# clear_line samples the interior only. Test the endpoint as well, even
+# for a one-tick segment or a new barrier dropped after the wind-up.
+func _pig_clear(origin: Vector3, end: Vector3) -> bool:
+	return not colony.nav.is_blocked_xy(end.x, end.z) and colony.clear_line(origin, end)
+
+
+func _pig_reach(at: Vector3, facing: Vector3) -> float:
+	var across := facing.cross(Vector3.UP) * 0.57
+	var reach := PIG_RUN
+	for offset: Vector3 in [Vector3.ZERO, across, -across]:
+		var origin := at + offset
+		if _pig_clear(origin, origin + facing * reach):
+			continue
+		var lo := 0.0
+		for i in 7:
+			var mid := 0.5 * (lo + reach)
+			if _pig_clear(origin, origin + facing * mid):
+				lo = mid
+			else:
+				reach = mid
+		reach = maxf(0.0, lo - 0.35)
+	return reach
+
+
+func _rest_pig(c: Creature) -> void:
+	_end_stampede(c)
+	c.state = REST
+	c.wait = 3.2 if scripted else PIG_REST
+	c.velocity = Vector3.ZERO
+	c.knock = Vector3.ZERO
+	InkEffects.play(get_tree(), &"stomp", c.position, Vector3.ZERO, 0.83)
+
+
+func _end_stampede(c: Creature) -> void:
+	for i in range(_strikes.size() - 1, -1, -1):
+		if _strikes[i].zone == c.lane:
+			_strikes.remove_at(i)
+			break
+	c.lane.retire()
+	c.lane = null
 
 
 ## Rival rats square up. Half beaten they lose heart; beaten they follow.
@@ -1065,6 +1227,8 @@ func _step_strikes(delta: float) -> void:
 	for i in range(_strikes.size() - 1, -1, -1):
 		var s := _strikes[i]
 		var zone: DangerZone = s.zone
+		if zone is Stampede:
+			continue
 		s.left -= delta
 		zone.danger_time_left = s.left
 		var who: Variant = s.who
@@ -1224,11 +1388,24 @@ func _draw(delta: float) -> void:
 				else:
 					pose = 1 if phase % 13 < 5 and c.velocity == Vector3.ZERO else 0
 			"pig":
-				if c.state == FLEE:
-					pose = 1 + (phase / 2) % 2
-					pos.y += 0.12 * float(phase / 2 % 2)
-				elif c.velocity != Vector3.ZERO:
-					pose = 1 + (phase / 4) % 2
+				match c.state:
+					STARTLE:
+						# Head down, forefeet braced. The snout never re-aims.
+						pose = 0
+						var lean := 1.0 - clampf(c.wait / PIG_WINDUP, 0.0, 1.0)
+						squash = Vector3(1.09, 1.0 - lean * 0.22, 1.0 - lean * 0.09)
+						tilt.x = lean * 0.12
+					SPRING:
+						pose = 1 + phase % 2
+						squash = Vector3(1.0, 0.92, 1.07)
+						if not UiKit.reduce_motion():
+							pos.y += [0.0, 0.13, 0.04, 0.09][phase % 4]
+					REST:
+						pose = 0
+						squash.y = 0.74 if UiKit.reduce_motion() else [0.72, 0.76, 0.83, 0.78][(phase / 2) % 4]
+					_:
+						if c.velocity != Vector3.ZERO:
+							pose = 1 + (phase / 4) % 2
 			"dog":
 				if c.state == STARTLE:
 					pose = Figures.Dogs.SNARL if c.wait > 0.42 else Figures.Dogs.CROUCH

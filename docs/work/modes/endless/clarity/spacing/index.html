@@ -43,9 +43,9 @@ code{font-family:Consolas,monospace;color:#f5dfb4;user-select:all;white-space:no
 <tr><td>C &nbsp; Fan</td><td>0.80</td><td>0.76</td><td>0.74</td></tr>
 <tr><td>D &nbsp; Elastic</td><td>0.66</td><td>0.65</td><td>0.73</td></tr></tbody></table>
 <small>Median distance to the nearest follower in world units. The count on screen includes the Lead Rat.</small>
-<h2 id="pick">Try Elastic first</h2><p id="note">It keeps a clear tail on the road and spreads around the Lead Rat at a stop. Fan leaves the biggest gaps but takes up most of the street.</p>
-<span class="tag">Steam beta &nbsp; / &nbsp; Launch options</span><code id="flag">-- --swarm=elastic</code>
-<small>Choose a formation above to see its launch option. Close and relaunch the game after changing it. Remove the option to restore Current.</small>
+<h2 id="pick">Elastic is the default</h2><p id="note">It keeps a clear tail on the road and spreads around the Lead Rat at a stop. Fan leaves the biggest gaps but takes up most of the street.</p>
+<span class="tag">Steam beta &nbsp; / &nbsp; Launch options</span><code id="flag">No option needed</code>
+<small>Choose a formation above to see its launch option. Relaunch after changing it. Remove the option for Elastic. “Current” is the old quiet file from the comparison build.</small>
 </aside></section>
 <footer>Same route, camera and Adult count. Spawning and incidental attacks were suppressed to isolate ordinary following. The tip of Trail leaves the fixed frame briefly. Timing and coverage in combat can differ. <a href="comparison.mp4">Open film</a> &nbsp;·&nbsp; <a href="crowning.mp4">Rat King unlock</a></footer>
 </main>
@@ -57,9 +57,9 @@ function show(i){
  stage.classList.toggle("focus",i>0);
  v.style.left=i>0&&i%2===0?"-101.14%":"0";
  v.style.top=i>2?"-101.81%":"0";
- $("#pick").textContent=["Try Elastic first","Current · a tight file","Trail · follow the leader","Fan · spread out","Elastic · turn and regroup"][i];
+ $("#pick").textContent=["Elastic is the default","Current · a tight file","Trail · follow the leader","Fan · spread out","Elastic · turn and regroup"][i];
  $("#note").textContent=["It keeps a clear tail on the road and spreads around the Lead Rat at a stop. Fan leaves the biggest gaps but takes up most of the street.","Two quiet seconds bring the rats into a narrow file. Its running footprint here was only 1.95 units wide.","More space between rats makes a long winding tail. Individual rats are easier to see, but the last ones can fall outside the fixed view.","Rats occupy the full street and leave the widest gaps. The same turn exposes more of the swarm on either side.","The line tightens as the Lead Rat runs straight and opens on a turn, at rest or during combat. This run used about twice the width of Current on the straight."][i];
- $("#flag").textContent=i===1?"No option needed":"-- --swarm="+["elastic","","trail","fan","elastic"][i];
+ $("#flag").textContent=i===0||i===4?"No option needed":"-- --swarm="+["","current","trail","fan"][i];
 }
 document.querySelectorAll("#views button").forEach((b,i)=>b.onclick=()=>show(i));
 document.querySelectorAll("#jumps button").forEach(b=>b.onclick=()=>{v.pause();v.currentTime=+b.dataset.at});

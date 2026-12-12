@@ -86,7 +86,7 @@ func setup(ink: Node) -> void:
 			for pose: int in POSES[kind]:
 				var mesh: ArrayMesh
 				match kind:
-					"pigeon": mesh = Birds.mesh(ink, Carcasses.pigeon() if pose == DEAD["pigeon"][0] else Birds.small(pose, false), 0.045)
+					"pigeon": mesh = _small_beast(ink, Carcasses.pigeon() if pose == DEAD["pigeon"][0] else Birds.small(pose, false), BONE, 0.032)
 					"chick": mesh = _chick(ink, pose)
 					"rooster": mesh = Birds.mesh(ink, Carcasses.hen(true) if pose == DEAD["rooster"][0] else Birds.hen(pose, true), 0.045)
 					"cat": mesh = _cat(ink, pose)
@@ -96,7 +96,7 @@ func setup(ink: Node) -> void:
 				built_meshes[kind + str(pose)] = mesh
 		# Pale rivals draw back, bite and recoil independently of their gallop.
 		for pose in RIVAL_POSES.size():
-			built_meshes["rat%d" % pose] = Rats.rat(ink, RIVAL_POSES[pose], Rats.COATS[2], false, true, 0.07)
+			built_meshes["rat%d" % pose] = _rival(ink, RIVAL_POSES[pose])
 		var b := Shrouds.Block.new()
 		b.quad(Vector3(-0.05, 0, -0.16), Vector3(0.09, 0.02, 0), Vector3(0, 0, 0.22), Vector3(-0.10, 0.02, 0.02), BONE, Vector3(0, -1, 0))
 		var feather := ArrayMesh.new()
@@ -322,6 +322,101 @@ static func _chick(ink: Node, pose: int) -> ArrayMesh:
 		var stride: float = 0.0 if pose == 0 else (0.10 if (pose == 1) == (s > 0.0) else -0.10)
 		trim.tube([Vector3(s * 0.08, 0.16, 0.0), Vector3(s * 0.09, 0.02, 0.03 + stride)], [0.03, 0.03], FUR, 4)
 	return _finish(ink, b, trim, 0.05)
+
+
+## The white rival shares the Giants' running and biting spine, but is small
+## enough that outlining its feet and every joint in the tail fills them in.
+## Carry one ink line from rump to muzzle. The ears cup back over the neck.
+static func _rival(ink: Node, pose: Dictionary) -> ArrayMesh:
+	var sp := Rats.Spine.new(pose, Rats.COATS[2])
+	var hide := Shrouds.Block.new()
+	var marks := Shrouds.Block.new()
+	var last: Array[Vector3] = []
+	for i in sp.at.size():
+		if i >= 7 and i <= 10:
+			sp.size[i] *= 1.16
+		var ring: Array[Vector3] = []
+		for j in 10:
+			ring.append(sp.hide(i, TAU * j / 10.0))
+		for j in 10:
+			var n := (j + 1) % 10
+			if i:
+				hide.quad(last[j], last[n], ring[n], ring[j], BONE, sp.middle(i - 0.5))
+			else:
+				hide.tri(sp.at[0], ring[j], ring[n], BONE, sp.at[1])
+		last = ring
+	for j in 10:
+		hide.tri(sp.at[-1], last[j], last[(j + 1) % 10], INK, sp.at[-2])
+	var head := sp.frame[9]
+	marks.gem(sp.at[-1] - head.z * 0.016, (-head.z + head.y * 0.4).normalized(), 0.070, INK)
+	for side: float in [-1.0, 1.0]:
+		var a := PI * 0.5 - side * 0.78
+		_rival_ear(marks, sp, side, a)
+		marks.gem(sp.hide(9.55, a, 0.008), sp.out(9.55, a), 0.058, RED)
+		# A broken pair of cuts curling back over the hip.
+		Rats.gouge(marks, sp, 4.7, a, 1.95, 0.043, side * 0.29, INK)
+		Rats.gouge(marks, sp, 4.05, a - side * 0.39, 1.15, 0.024, side * 0.23, INK)
+		var index := 0 if side < 0 else 1
+		for fore in [true, false]:
+			var step: Array = (pose.fore if fore else pose.hind)[index]
+			var joint := sp.middle(5.35 if fore else 2.45) + Vector3.RIGHT * side * 0.127
+			var foot := Vector3(side * (0.315 if fore else 0.355), 0.048 + float(step[1]), joint.z + float(step[0]))
+			var knee := joint.lerp(foot, 0.52) + Vector3(0, 0.025, 0.090 if fore else -0.114)
+			var reach := Vector3(side * 0.06, 0, -0.143)
+			marks.tube([joint, knee, foot.lerp(knee, 0.22), foot, foot + reach * 0.72, foot + reach],
+				[0.093, 0.065, 0.040, 0.042, 0.052, 0.010], INK, 6)
+	var gape := deg_to_rad(float(pose.get("jaw", 8)))
+	var hinge := sp.middle(8.7) - head.y * 0.072
+	var chin := hinge - (head.z * cos(gape * 0.62) + head.y * sin(gape * 0.62)) * 0.34
+	marks.tube([hinge, hinge.lerp(chin, 0.75), chin], [0.083, 0.059, 0.02], INK, 6)
+	if gape > 0.5:
+		for side: float in [-1.0, 1.0]:
+			marks.tri(hinge + head.x * side * 0.094, sp.at[-1], chin, RED, hinge)
+	var path := []
+	var widths := []
+	for i in 10:
+		var t := i / 9.0
+		var sway := sin(4.5 * t) * (0.5 + t) * float(pose.tail[0])
+		var height := lerpf(sp.at[0].y, 0.042, smoothstep(0, 0.60, t)) + sin(PI * t) * float(pose.tail[1])
+		path.append(Vector3(sway, height, sp.at[0].z + 1.08 * t))
+		widths.append(lerpf(0.072, 0.012, t))
+	marks.tube(path, widths, INK, 6)
+	return _small_beast(ink, [hide, marks], INK, 0.033)
+
+
+## A scooped ear against the pale head. Its inner crescent sits on the cup,
+## with no second hull in the gap between the ear and the shoulder.
+static func _rival_ear(marks: Shrouds.Block, sp: Rats.Spine, side: float, angle: float) -> void:
+	var head := sp.frame[8]
+	var root := sp.hide(7.85, angle, -0.025)
+	var out := (head.x * side + head.z * 0.64 + Vector3.UP * 0.60).normalized()
+	var across := out.cross(Vector3.UP).normalized()
+	var front := across.cross(out)
+	var cup := root + out * 0.15
+	var rim: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	for i in 12:
+		var t := TAU * i / 12.0
+		var point := out * (cos(t) * 0.17) + across * (sin(t) * (0.136 + cos(t) * 0.022))
+		rim.append(cup + point + front * 0.034)
+		inner.append(cup + point * 0.68 + front * 0.017)
+	for i in 12:
+		var next := (i + 1) % 12
+		marks.tri(cup - front * 0.062, rim[i], rim[next], INK, cup)
+		marks.quad(rim[i], rim[next], inner[next], inner[i], INK, cup - front)
+		var pale := (i + (3 if side > 0 else 2)) % 12 < 5
+		marks.tri(cup - out * 0.032, inner[i], inner[next], LINEN if pale else INK, cup - front)
+
+
+## Flat inks keep the page from hatching the shaded side of each small part.
+## Only the main silhouette gets a rim.
+static func _small_beast(ink: Node, blocks: Array, rim: Color, width: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in 2:
+		var mat: ShaderMaterial = ink.ink(Color.WHITE, rim, width if i == 0 else 0.0)
+		mat.set_shader_parameter("flat_tones", true)
+		blocks[i].commit(out, mat)
+	return out
 
 
 ## Cats are cut with the Exterminators' knife (cat_meshes.gd): a black mass with

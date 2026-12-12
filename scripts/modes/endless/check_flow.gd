@@ -717,6 +717,10 @@ func check_conveniences() -> void:
 	# Gather: Bones and Finds stay put 5 m away at rank 0, fly to the Lead Rat at rank 1.
 	Nest.forced = {}
 	scene.finds.grace = 0.0
+	# Keep the measured 5 m gap. Live shoves can carry the Lead Rat beyond
+	# the 8 m pull before rank 1 is applied, even with god mode enabled.
+	var moving := lead.is_physics_processing()
+	lead.set_physics_process(false)
 	lead.velocity = Vector3.ZERO
 	var spot := lead.global_position + Vector3(5.0, 0.0, 0.0)
 	for i in 8:
@@ -744,6 +748,7 @@ func check_conveniences() -> void:
 		test_bone.queue_free()
 	if test_find != null and scene.finds.all().has(test_find):
 		scene.finds.all().erase(test_find)
+	lead.set_physics_process(moving)
 	check(idle_r0 and fetched_r1, "Nest Gather: Bones and Finds stay put at rank 0, fly to the Lead Rat at rank 1")
 	# Restore live scene state cleanly for the checks that follow.
 	Nest.forced = was_forced
