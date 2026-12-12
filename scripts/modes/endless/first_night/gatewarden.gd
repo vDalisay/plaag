@@ -10,6 +10,10 @@ extends Exterminator
 ## off the wall and one guard out of the gate, each of whom dies into a litter, so
 ## the Colony grows again. When they are all dead he comes down on the Lead Rat
 ## out of the dark, marked on the ground, and kneels a moment over his halberd.
+## Kept out of his reach for POUNCE_AFTER seconds, he leaps on the Lead Rat as he comes
+## down after the Watch, so a Lead Rat that runs and leaves the Colony on him cannot
+## keep him off (the user's call of 2026-12-11). Beaten, he is a great body: the Lead
+## Rat that stands on him gorges at the full (max_gorge, colony.gd).
 ## Drawn in gatewarden_meshes.gd and posed by figure.gd; no Ward, no Contact.
 
 signal called_watch
@@ -55,6 +59,10 @@ const DROP_RING := 3.0
 const DROP_TIME := 1.75
 const DROP_TRACK := 0.5
 const LANDED := 1.6
+## Out of his reach (NEAR) this long while he walks, he leaps on the Lead Rat.
+const POUNCE_AFTER := 5.0
+## The meals in him, beaten.
+const MEALS := 8
 ## Bites glance off him but on his openings.
 const GUARDED_CAP := 0.7
 const OPEN_CAP := 9.0
@@ -92,6 +100,14 @@ var _hidden := false
 var _layer := 0
 var _mask := 0
 var _mature := -1.0
+var _far_for := 0.0
+var _pouncing := false
+## His leaps at a Lead Rat that kept away (for the checks).
+var pounces := 0
+## Beaten, a body to eat (colony.gd reads these as it reads any body's).
+var meals_left := 0
+var max_meals := 0
+var max_gorge := false
 
 
 func _init() -> void:
@@ -176,6 +192,10 @@ func _step(delta: float, lead: Node3D) -> void:
 			arrived.emit()
 			return
 		"walk":
+			_far_for = _far_for + delta if d > NEAR else 0.0
+			if _far_for > POUNCE_AFTER:
+				_pounce()
+				return
 			if d > NEAR - 1.5:
 				approach(lead.global_position, walk_speed, delta)
 			else:
@@ -262,8 +282,11 @@ func _land(_lead: Node3D) -> void:
 			GameFeel.shake_camera(get_tree(), 0.25)
 		"leap":
 			_hide(true)
-			_call_watch()
-			enter("away", AWAY_MOST)
+			if _pouncing:
+				_drop_on(lead_rat() if lead_rat() != null else self)
+			else:
+				_call_watch()
+				enter("away", AWAY_MOST)
 		"drop":
 			_come_down()
 		"landed":
@@ -349,6 +372,14 @@ func _on_infection_changed(value: float) -> void:
 
 # ------------------------------------------------------------------ the Watch
 ## Down on his heels to go up over the wall.
+## Kept away from too long: up, and down on the Lead Rat as after the Watch.
+func _pounce() -> void:
+	_far_for = 0.0
+	_pouncing = true
+	pounces += 1
+	_crouch()
+
+
 func _crouch() -> void:
 	_close()
 	enter("crouch", 0.55)
@@ -468,6 +499,11 @@ func _watch_beaten() -> bool:
 ## The Watch beaten (or kept waiting long enough), he comes down on the Lead Rat.
 func _fall_on(lead: Node3D) -> void:
 	_unhook()
+	_drop_on(lead)
+
+
+## The marked ring over the Lead Rat that follows it a while, then his fall into it.
+func _drop_on(lead: Node3D) -> void:
 	focus = _inside(flat(lead.global_position))
 	global_position = Vector3(focus.x, global_position.y, focus.z)
 	heading = flat(lead.global_position - global_position + Vector3.BACK * 0.1).normalized()
@@ -486,8 +522,13 @@ func _come_down() -> void:
 	Vfx.play(get_tree(), &"giant_land", focus, Vector3.ZERO, 2.0)
 	Vfx.play(get_tree(), &"endless_crater", focus, Vector3.ZERO, 1.2)
 	GameFeel.shake_camera(get_tree(), 0.5)
-	_down_at = age
-	came_down.emit()
+	# A leap at a Lead Rat that kept away is not a coming back from the Watch: the
+	# Watch's clock and its line are left alone.
+	if not _pouncing:
+		_down_at = age
+		came_down.emit()
+	_pouncing = false
+	_far_for = 0.0
 	# Knelt over his halberd in the ground: an opening as long as a spent one.
 	enter("landed", LANDED, true)
 	infection.gain_cap = OPEN_CAP
@@ -528,10 +569,25 @@ func _on_beaten() -> void:
 	_hide(false)
 	_grown()
 	weak = false
+	_pouncing = false
+	max_meals = MEALS
+	meals_left = MEALS
+	max_gorge = true
+	add_to_group("corpses")
 	enter("death", 1.6)
 	velocity = Vector3.ZERO
 	if _light:
 		create_tween().tween_property(_light, "base_energy", 0.0, 1.6)
+
+
+## A meal off him, beaten (Colony.take_meal); the last leaves the bones.
+func take_meal() -> bool:
+	if meals_left <= 0:
+		return false
+	meals_left -= 1
+	if meals_left <= 0:
+		remove_from_group("corpses")
+	return true
 
 
 func enter(pose: String, seconds: float, exposed := false) -> void:

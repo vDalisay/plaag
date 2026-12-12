@@ -208,11 +208,16 @@ func gnaws() -> Node3D:
 		_gnaws.setup(self)
 	return _gnaws
 
+## The Lead Rat's Bite over the Adults' (the user's call of 2026-12-11): about five of
+## its Bites kill the first armed folk of a Run (Ratters at a minute in, Infection
+## gain 1.05), where sixteen did; the Adults' Bites are left as they were.
+const LEAD_EXTRA := 15.0
+
 func configure_bite(bite: BiteComponent) -> void:
 	super(bite)
 	if bite.is_lead:
 		bite.bite_range += (lead.bulk - 1.0) * 0.62
-		bite.chunk += 2.8 * sqrt(lead.swallowed) + 4.0 * (lead.bulk - 1.0)
+		bite.chunk += LEAD_EXTRA + 2.8 * sqrt(lead.swallowed) + 4.0 * (lead.bulk - 1.0)
 		bite.cleave_targets = 2 + floori(1.5 * (lead.bulk - 1.0))
 
 func _refresh_surge_targets() -> void:

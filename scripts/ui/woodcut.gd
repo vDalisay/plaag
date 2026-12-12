@@ -385,15 +385,15 @@ static func size(name: String) -> Vector2:
 
 
 ## Draws `text` (digits and +) with its cap top at `at`; returns the width drawn.
-static func number(ci: CanvasItem, text: String, at: Vector2, s := 1.0, modulate := Color.WHITE, fill := INK, rim := BONE) -> float:
+static func number(ci: CanvasItem, text: String, at: Vector2, s := 1.0, modulate := Color.WHITE, fill := INK, rim := BONE, rim_w := 2.3) -> float:
 	var x := 0.0
-	var tag := "" if rim == BONE else ":" + rim
+	var tag := ("" if rim == BONE else ":" + rim) + ("" if rim_w == 2.3 else "/%.1f" % rim_w)
 	for ch in text:
 		if not GLYPHS.has(ch):
 			x += 10.0 * s
 			continue
 		var g: Array = GLYPHS[ch]
-		_blit(ci, "#%s%s%s" % [ch, fill, tag], Vector2(g[0], 30), [[g[1], fill, 2.3, rim]], at + Vector2(x, 0), s, modulate)
+		_blit(ci, "#%s%s%s" % [ch, fill, tag], Vector2(g[0], 30), [[g[1], fill, rim_w, rim]], at + Vector2(x, 0), s, modulate)
 		x += (g[0] + TRACKING) * s
 	return maxf(0.0, x - TRACKING * s)
 

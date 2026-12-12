@@ -42,7 +42,15 @@ void knock_slide(SimCore &c, const MoveFrame &f, int i, float step_dt) {
 	float x = clampf(r.pos_x[i] + r.knock_vx[i] * k * step_dt, f.nav_minx, f.nav_ex);
 	float z = clampf(r.pos_z[i] + r.knock_vz[i] * k * step_dt, f.nav_minz, f.nav_ez);
 	if (f.has_nav) {
-		wall_slide(c, f, x, z);
+		bool hit_x, hit_z;
+		wall_step(c, f, r.pos_x[i], r.pos_z[i], x, z, hit_x, hit_z);
+		// Shoved into a wall, it stops against it rather than bouncing off.
+		if (hit_x) {
+			r.knock_vx[i] = 0.0f;
+		}
+		if (hit_z) {
+			r.knock_vz[i] = 0.0f;
+		}
 	}
 	r.pos_x[i] = x;
 	r.pos_z[i] = z;
@@ -204,7 +212,15 @@ void move_rat(SimCore &c, const MoveFrame &f, int i, float dvx, float dvz, float
 	nx = clampf(nx, f.nav_minx, f.nav_ex);
 	nz = clampf(nz, f.nav_minz, f.nav_ez);
 	if (f.has_nav) {
-		wall_slide(c, f, nx, nz);
+		bool hit_x, hit_z;
+		wall_step(c, f, px, pz, nx, nz, hit_x, hit_z);
+		// The part of its run into the wall is spent: it runs on along it.
+		if (hit_x) {
+			vx = 0.0f;
+		}
+		if (hit_z) {
+			vz = 0.0f;
+		}
 	}
 	r.pos_x[i] = nx;
 	r.pos_z[i] = nz;

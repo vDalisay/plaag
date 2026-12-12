@@ -23,6 +23,7 @@ const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 const LessonLine := preload("res://scripts/modes/endless/first_night/lesson_line.gd")
+const DigButton := preload("res://scripts/ui/nest/dig_button.gd")
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const MARGIN := 72.0
@@ -59,6 +60,11 @@ var _opening := false
 var _stick_event := Vector2.ZERO
 ## The Nest's lesson, on its first visit (the First Night's, docs/plan/first-night.md).
 var _lesson: Control
+## Its offer, "Dig this one out", a button under the warren (dig_button.gd), and the
+## chamber it digs.
+var dig: Button
+var _dig_id := ""
+var _dug := false
 
 
 func _ready() -> void:
@@ -195,6 +201,18 @@ func _lay_out() -> void:
 		centres[id] = page.fit_slot_center(id)
 	_sync_buttons()
 	_neighbours(centres)
+	_place_lesson()
+
+
+## The lesson's line and its button, centred on the warren (the right half) at the
+## line's height.
+func _place_lesson() -> void:
+	var k := _page_scale()
+	var mid := _room_left_px() + page.room_w * k * 0.5
+	if _lesson != null:
+		_lesson.set("centre_x", mid)
+	if dig != null and is_instance_valid(dig):
+		dig.place(mid, size.y - LessonLine.FOOT * k, k)
 
 
 func _on_panned() -> void:
@@ -294,6 +312,11 @@ func _focus_hovered(pos: Vector2) -> void:
 			return
 	if pos.x < _room_left_px():
 		return
+	# Over the lesson's button: the chamber it digs, not the one under it.
+	if dig != null and is_instance_valid(dig) and not dig.disabled and dig.get_global_rect().has_point(pos):
+		if _dig_id != "" and focus != _dig_id:
+			_buttons[_dig_id].grab_focus()
+		return
 	for id: String in Nest.UPGRADES:
 		var b: Button = _buttons[id]
 		if b.mouse_filter != Control.MOUSE_FILTER_IGNORE and b.get_global_rect().has_point(pos):
@@ -339,8 +362,15 @@ func buy(id: String) -> bool:
 		return false
 	page.wallet = Run.bones
 	page.bought(id, Nest.rank(id) - 1, price)
-	if _lesson != null:
+	if _lesson != null and not _dug:
+		_dug = true
+		_dig_id = ""
+		if dig != null and is_instance_valid(dig):
+			dig.go()
+		dig = null
 		_lesson.say("Dug out: it keeps for every Run. Play goes on", "ui_accept")
+		# The line asks for the key to go on: it is Play's now, not another rank's.
+		_buttons["play"].grab_focus()
 	if id == "lean":
 		_update_lean_label()
 		_lay_out()
@@ -376,9 +406,10 @@ func _teach() -> void:
 	_lesson = LessonLine.new()
 	_lesson.name = "Lesson"
 	add_child(_lesson)
+	_place_lesson()
 	_lesson.say("The Nest: Bones dig its chambers, and they keep for every Run")
 	await get_tree().create_timer(2.8).timeout
-	if leaving or not is_inside_tree():
+	if leaving or not is_inside_tree() or _dug:
 		return
 	var best := ""
 	for id: String in Nest.UPGRADES:
@@ -387,7 +418,15 @@ func _teach() -> void:
 	if best != "" and _buttons.has(best):
 		_buttons[best].grab_focus()
 	if best != "" and Nest.can_buy(best):
-		_lesson.say("Dig this one out", "ui_accept")
+		_lesson.clear()
+		_dig_id = best
+		dig = DigButton.new()
+		dig.name = "Dig"
+		dig.pressed.connect(func() -> void:
+			if _dig_id != "" and not leaving:
+				choose(_dig_id))
+		add_child(dig)
+		_place_lesson()
 	else:
 		_lesson.say("Not Bones enough yet: the folk and beasts you kill pay them")
 

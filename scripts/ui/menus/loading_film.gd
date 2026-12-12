@@ -1,7 +1,8 @@
 ## Opt-in film of the loading screen (--loading-film, --loading-film=reduced, or
 ## --loading-film=twice). Started by the Endless probe; it lives on /root so it
-## outlasts the scene changes. Default: from the title it presses Play three times
-## (a, b, c). With --loading-film=twice: skips screenshots, clears the street caches
+## outlasts the scene changes. Default: from the title it starts a run in the Town
+## three times (a, b, c), as a threshold bitten on the Shire does. With --loading-film=frames it keeps every frame drawn from Play to the
+## street (half size, frames/ in PLAAG_TEST_ROOT), to see what flickers. With --loading-film=twice: skips screenshots, clears the street caches
 ## once at the title so "first" measures an uncached Play and "second" measures the
 ## cached Play right after returning to the title, printing LOADING_TIMES,
 ## STREET_BUILD step lines, and a LOADING_TWICE comparison line.
@@ -14,6 +15,8 @@ const RoundScript := preload("res://scripts/modes/endless/round.gd")
 var game: Node
 var reduced := false
 var twice := false
+var frames := false
+var _frame_no := 0
 var _ok := true
 
 
@@ -24,6 +27,7 @@ func setup(g: Node, args: PackedStringArray) -> void:
 		if a.begins_with("--loading-film"):
 			reduced = a.contains("reduced")
 			twice = a.contains("twice")
+			frames = a.contains("frames")
 
 
 func _ready() -> void:
@@ -108,7 +112,12 @@ func _play(run: String) -> void:
 	_street_in = 0
 	_street_ready = 0
 	_street_node = null
-	title.call("choose", 0)
+	# Play opens the Shire now (docs/adr/0011); a run is begun from there, through
+	# this screen, as Run.start_in does on a bitten threshold.
+	Run.start_in("town")
+	if frames and run == "a":
+		DirAccess.make_dir_recursive_absolute(OS.get_environment("PLAAG_TEST_ROOT").path_join("frames"))
+		RenderingServer.frame_post_draw.connect(_keep_frame)
 	# the swarm covering the title
 	var tr: Node = get_node_or_null("/root/Transition")
 	var k := 0
@@ -167,6 +176,8 @@ func _play(run: String) -> void:
 			await get_tree().process_frame
 	var settled := Time.get_ticks_msec()
 	await _wait(0.8)
+	if RenderingServer.frame_post_draw.is_connected(_keep_frame):
+		RenderingServer.frame_post_draw.disconnect(_keep_frame)
 	await _expose("%s_30_street" % run)
 	var m: Dictionary = _marks.get(run, {})
 	var ready_ms := _street_ready - _street_in
@@ -178,6 +189,14 @@ func _play(run: String) -> void:
 	print("LOADING_TIMES run=%s reduced=%s cached_before=%s play_to_loading_ms=%d loading_to_street_ms=%d play_to_street_ms=%d play_to_swarm_off_ms=%d marks=%s worst=%s street_in_after_play_ms=%d street_ready_ms=%d" % [
 		run, reduced, cached, entered - pressed, arrived - entered, arrived - pressed, settled - pressed, m, _worst.get(run, ""),
 		_street_in - pressed, ready_ms])
+
+
+## One drawn frame, half size, named by its order and its ms since start.
+func _keep_frame() -> void:
+	var picture := get_viewport().get_texture().get_image()
+	picture.resize(picture.get_width() / 2, picture.get_height() / 2)
+	_frame_no += 1
+	picture.save_jpg(OS.get_environment("PLAAG_TEST_ROOT").path_join("frames/%04d_%06d.jpg" % [_frame_no, Time.get_ticks_msec()]), 0.8)
 
 
 var _marks := {}

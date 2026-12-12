@@ -686,6 +686,8 @@ func _update_gorging(delta: float) -> void:
 	var lead_feed := is_feasting()
 	var feeders := sim.active_feeders() + (1 if lead_feed else 0)
 	var eaten := sim.max_corpse_eaten()
+	# A body marked max_gorge (a beaten boss, gatewarden.gd) is gorged at the full.
+	var full := false
 	if lead_feed:
 		var lc: Variant = lead.get("feeding_corpse")
 		if is_instance_valid(lc) and lc is Node3D:
@@ -693,10 +695,12 @@ func _update_gorging(delta: float) -> void:
 			var mm_v: Variant = (lc as Node3D).get("max_meals")
 			var mm := maxi(1, int(mm_v) if mm_v is int else 3)
 			eaten = maxf(eaten, clampf(1.0 - float(ml) / float(mm), 0.0, 1.0))
+			var mg: Variant = (lc as Node3D).get("max_gorge")
+			full = mg is bool and mg
 	# Followers at a body are a hum; the Lead Rat at one is a frenzy.
 	var want := 0.0
 	if lead_feed:
-		want = clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
+		want = 1.0 if full else clampf(0.66 + eaten * 0.22 + minf(float(feeders) * 0.03, 0.30), 0.0, 1.0)
 	elif feeders > 0:
 		want = minf(0.22, 0.08 + feeders * 0.008)
 	var rate := 6.5 if want > gorge_intensity else 7.0

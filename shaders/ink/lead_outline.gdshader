@@ -12,6 +12,13 @@ uniform float width = 3.6;
 // before the tip, so the tail keeps an edge of its own instead of lying boxed
 // in the body's.
 uniform float tail_width = 1.6;
+// Under cover (a roof, an arch, a tall foe nearer the eye than the Lead Rat by more
+// than `cover` m), the red line is hatched with ink, so it prints darker where the
+// rat has gone under something (the user's call of 2026-12-11). The bone edge stays.
+uniform bool hatch_under = false;
+uniform vec4 under_ink : source_color = vec4(0.098, 0.082, 0.071, 1.0);
+uniform float cover = 0.9;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 global uniform float wind_motion;
 
 void vertex() {
@@ -26,5 +33,15 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = tint.rgb;
+	if (hatch_under) {
+		float d = texture(depth_texture, SCREEN_UV).r;
+		vec4 at = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+		float nearer = at.z / at.w - VERTEX.z;
+		// Diagonal cuts about 5.7 px apart at 1080 lines, three fifths of them ink.
+		float px = (FRAGCOORD.x + FRAGCOORD.y) / max(VIEWPORT_SIZE.y / 1080.0, 0.01);
+		if (nearer > cover && fract(px / 8.0) < 0.6) {
+			ALBEDO = under_ink.rgb;
+		}
+	}
 	ALPHA = 1.0;
 }

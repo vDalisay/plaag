@@ -550,6 +550,12 @@ func _pad() -> void:
 	await _wait(0.3)
 	print("MENU pad: on the Shire the Lead Rat stands at '%s'" % shire.over)
 	await _expose("pad_02_shire")
+	# The plate says "Hold R stick to enter": the right stick, tilted any way, gnaws.
+	_pad_axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await _wait(0.6)
+	var bitten: float = float(shire.gnawed)
+	_pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	_say("the right stick gnaws the threshold too (%.0f%% in 0.6 s)" % (bitten * 100.0), bitten > 0.1)
 	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	var broke: bool = await _until(func() -> bool: return shire.broke != "", 6000)
 	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
@@ -563,6 +569,44 @@ func _pad() -> void:
 	walked = round_._rat.global_position.distance_to(from)
 	print("MENU pad: the stick walked the Lead Rat %.2f m in the run" % walked)
 	_say("the stick walks the Lead Rat in the run", walked > 0.5)
+	# The right stick alone sends the Adults: a circle that glides out to where it
+	# points, no faster than SURGE_PAD_GLIDE, and home again when let go.
+	var lead: Node3D = round_._rat
+	_say("the swarm is home with the right stick at rest", not bool(lead.surging))
+	_pad_axis(JOY_AXIS_RIGHT_X, 1.0)
+	await _wait(0.25)
+	var early: float = (lead.pad_circle as Vector3).length()
+	_say("the right stick alone Surges", bool(lead.surging))
+	var k: float = lead.pad_scale()
+	_say("the circle glides, not jumps (%.1f m in a quarter second)" % early, early > 0.5 and early <= float(lead.SURGE_PAD_GLIDE) * k * 0.25 + 0.6)
+	await _wait(2.2)
+	var reach: float = (lead.pad_circle as Vector3).length()
+	var point: Vector3 = lead.surge_point
+	_say("held, the circle stands at the stick's reach (%.1f m of %.1f)" % [reach, float(lead.SURGE_PAD_REACH) * k], absf(reach - float(lead.SURGE_PAD_REACH) * lead.pad_scale()) < 0.6 and is_finite(point.x))
+	# Drawn back as over a great Colony, the stick reaches as far across the screen.
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	cam.set_process(false)
+	var was := cam.size
+	cam.size = 39.0
+	await _wait(2.6)
+	var far: float = (lead.pad_circle as Vector3).length()
+	var share_near := reach / was
+	var share_far := far / cam.size
+	_say("drawn back to a 39 m view, the circle reaches as far across it (%.2f of the view against %.2f)" % [share_far, share_near], absf(share_far - share_near) < 0.05)
+	cam.size = was
+	cam.set_process(true)
+	await _wait(2.6)
+	await _expose("pad_03_run_circle")
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.6)
+	await _wait(1.6)
+	var fine: float = (lead.pad_circle as Vector3).length()
+	_say("half a tilt sets it near, not at the edge (%.1f m)" % fine, fine > 1.0 and fine < float(lead.SURGE_PAD_REACH) * lead.pad_scale() * 0.45)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	_say("let go, the circle comes home and the Adults with it", await _until(func() -> bool: return not bool(lead.surging), 4000))
+	var colony: Node = round_._colony
+	var bite: float = float(lead._bite.chunk)
+	print("MENU pad: the Lead Rat bites %.1f, an Adult %.1f; Ratters (gain 1.05) die in %.1f of its Bites" % [bite, float(colony.bite_chunk), 100.0 / (bite * 1.05)])
+	_say("the Lead Rat bites well over the Adults", bite >= float(colony.bite_chunk) + 14.0)
 	await _expose("pad_03_run")
 	await _pad_button(JOY_BUTTON_START)
 	await _wait(1.2)

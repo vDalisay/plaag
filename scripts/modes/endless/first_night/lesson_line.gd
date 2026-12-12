@@ -19,6 +19,9 @@ var _want := 0.0
 var _note := ""
 var _said := 0
 var _now := ""
+## Where the line is centred across (pixels); below 0, the middle of the view. The
+## Nest centres it on its warren, on the right half (the user's call of 2026-12-11).
+var centre_x := -1.0
 
 
 func _ready() -> void:
@@ -104,7 +107,8 @@ func _draw() -> void:
 	if glyph != "":
 		key_w = font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, key_size).x + pad * 2.0
 	var gap := 12.0 * unit if glyph != "" else 0.0
-	var left := (view.x - (key_w + gap + text_w)) * 0.5
+	var mid := centre_x if centre_x >= 0.0 else view.x * 0.5
+	var left := mid - (key_w + gap + text_w) * 0.5
 	var base := view.y - FOOT * unit
 	if glyph != "":
 		# The key: a bone block cut by hand, its corners off true.

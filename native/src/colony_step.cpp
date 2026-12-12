@@ -10,8 +10,35 @@
 #include "movement.h"
 #include "render_pack.h"
 #include "surge.h"
+#include "trail.h"
 
 namespace plaag {
+
+namespace {
+
+// A Surge goal that lies in a wall, put out of it: mirrored over the wall's face, so
+// the places of the rings behind the face become places in front of it, each its
+// own; or on the face where the mirror lands in a wall or off the District.
+inline void out_of_walls(const NavGrid &n, float &x, float &z) {
+	if (!is_blocked(n, x, z)) {
+		return;
+	}
+	float fx = x;
+	float fz = z;
+	n.resolve(fx, fz);
+	const float mx = 2.0f * fx - x;
+	const float mz = 2.0f * fz - z;
+	const bool inside = mx >= n.bx + 0.35f && mx <= n.end_x() - 0.35f && mz >= n.bz + 0.35f && mz <= n.end_z() - 0.35f;
+	if (inside && !is_blocked(n, mx, mz)) {
+		x = mx;
+		z = mz;
+	} else {
+		x = fx;
+		z = fz;
+	}
+}
+
+} // namespace
 
 void rebuild_spatial_hash(SimCore &c) {
 	SpatialHash &h = c.hash;
@@ -181,6 +208,16 @@ void step_colony(SimCore &c, float delta) {
 	// Adults sent to the pointed spot with nobody to swarm pool round it in rings.
 	const bool to_point = surging && c.surge_at;
 	int point_slot = 0;
+	// A spot pointed inside a wall is the wall's face nearest it, and a place in the
+	// rings (or round a target) that falls in a wall is the face nearest that: an
+	// Adult sent into a wall pressed on it, was turned off it by its look ahead and
+	// ran in again, and the pile juddered there (the user's report of 2026-12-11).
+	const bool walls = c.nav.has_walls();
+	float point_x = c.surge_px;
+	float point_z = c.surge_pz;
+	if (to_point && walls) {
+		c.nav.resolve(point_x, point_z);
+	}
 
 	const int n = r.count;
 	for (int i = 0; i < n; i++) {
@@ -390,12 +427,18 @@ void step_colony(SimCore &c, float delta) {
 				if (use_swarm) {
 					gx = c.tg_x[k_t] + r.swarm_x[i];
 					gz = c.tg_z[k_t] + r.swarm_z[i];
+					if (walls) {
+						out_of_walls(c.nav, gx, gz);
+					}
 					hunting = true;
 				} else if (to_point && r.is_pup[i] == 0) {
 					float ox, oz;
 					ring_offset(p, point_slot++, ox, oz);
-					gx = c.surge_px + ox;
-					gz = c.surge_pz + oz;
+					gx = point_x + ox;
+					gz = point_z + oz;
+					if (walls) {
+						out_of_walls(c.nav, gx, gz);
+					}
 					hunting = true;
 				} else if (r.dart_t[i] > 0.0f && dart_reach > 0.0f) {
 					gx = r.goal_x[i];

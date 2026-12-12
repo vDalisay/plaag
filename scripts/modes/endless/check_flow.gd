@@ -472,6 +472,181 @@ func check_surge_point() -> void:
 	lead.god_mode = was_god
 
 
+## The swarm pressed on a wall (the user's report of 2026-12-11: the swarm glitched
+## round walls): the Adults Surge at a spot inside the nearest wall and stand against
+## it. None may be thrown off it (a jump of a long way in one step), and they may
+## jostle there no more than a pile of them does in the open: a wall cell's push threw
+## them half a metre back off it and their run took them straight in again.
+func check_wall_judder() -> void:
+	var colony: Node = scene._colony
+	var lead: Node = scene._rat
+	lead.god_mode = true
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	var nav: NavField = colony.nav
+	var from: Vector3 = lead.position
+	var spot := Vector3.INF
+	for ring in range(4, 60):
+		var r := ring * 0.5
+		for k in 48:
+			var a := TAU * k / 48.0
+			var p := from + Vector3(cos(a), 0.0, sin(a)) * r
+			if nav.is_blocked_xy(p.x, p.z):
+				spot = p
+				break
+		if is_finite(spot.x):
+			break
+	check(is_finite(spot.x), "Wall: a wall within 30 m of the Lead Rat")
+	if not is_finite(spot.x):
+		return
+	var away := (spot - from).normalized()
+	# Into the wall by a metre, so the target lies past its face.
+	spot += away * 1.0
+	# The same pile in the open: as far the other way, where the way is clear.
+	var open := Vector3.INF
+	for k in 48:
+		var dir := (-away).rotated(Vector3.UP, (k / 2) * 0.13 * (1.0 if k % 2 == 0 else -1.0))
+		var q := from + dir * 6.0
+		var clear := nav.bounds.grow(-3.0).has_point(Vector2(q.x, q.z))
+		for t in 24:
+			var c := from.lerp(from + dir * 10.0, t / 23.0)
+			if nav.is_blocked_xy(c.x, c.z):
+				clear = false
+				break
+		if clear:
+			open = q
+			break
+	for i in 40:
+		colony.spawn_adult_at(lead.position + Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5)))
+	await wait_seconds(0.6)
+	var wall: Array = await _pile_at(spot)
+	var free: Array = await _pile_at(open) if is_finite(open.x) else [0, 1.0, 0, 0]
+	print("WALL_JUDDER at the wall: %d of %d Adults there, %.2f%% of rat-steps turn back, %d jumps over 0.3 m; in the open: %d there, %.2f%%, %d jumps" % [
+			wall[2], wall[3], wall[1], wall[0], free[2], free[1], free[0]])
+	check(int(wall[2]) >= int(wall[3]) / 3, "Wall: the Adults went to the wall (%d of %d within 4 m)" % [wall[2], wall[3]])
+	check(int(wall[0]) == 0, "Wall: no Adult is thrown off it (%d jumps over 0.3 m in a step)" % wall[0])
+	check(float(wall[1]) <= float(free[1]) * 1.5 + 0.5, "Wall: they jostle at it no more than in the open (%.2f%% of rat-steps turn back, %.2f%% in the open)" % [wall[1], free[1]])
+	# Following: the Lead Rat stands with its back to the wall, then in the open.
+	var face := from
+	for t in 60:
+		var q := from + away * (t * 0.1)
+		if nav.is_blocked_xy(q.x, q.z):
+			break
+		face = q
+	var by_wall: Array = await _pool_at(face - away * 0.4)
+	var by_open: Array = await _pool_at(open) if is_finite(open.x) else [0, 1.0]
+	print("WALL_JUDDER following by the wall: %.2f%% of rat-steps turn back, %d jumps; in the open: %.2f%%, %d jumps" % [by_wall[1], by_wall[0], by_open[1], by_open[0]])
+	check(int(by_wall[0]) == 0, "Wall: following by it, no Adult is thrown off it (%d jumps)" % by_wall[0])
+	check(float(by_wall[1]) <= float(by_open[1]) * 1.5 + 0.5, "Wall: following by it, they jostle no more than in the open (%.2f%% against %.2f%%)" % [by_wall[1], by_open[1]])
+
+
+## The Lead Rat stood at `at` with the Colony following round it: after two seconds,
+## for three, [jumps over 0.3 m in a step, the share of rat-steps that turn back].
+func _pool_at(at: Vector3) -> Array:
+	var colony: Node = scene._colony
+	var lead: Node3D = scene._rat
+	var sim: ColonySim = colony.sim
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	lead.global_position = Vector3(at.x, lead.global_position.y, at.z)
+	await wait_seconds(2.5)
+	var last := {}
+	var step := {}
+	var steps := 0
+	var backs := 0
+	var jumps := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3000:
+		await get_tree().physics_frame
+		if get_tree().paused:
+			last.clear()
+			step.clear()
+			if scene.picker.visible:
+				scene.picker.select("")
+			continue
+		for id in sim.rat_ids():
+			if sim.rat_is_pup(id):
+				continue
+			var p: Vector3 = sim.rat_position(id)
+			if last.has(id):
+				var d: Vector3 = p - last[id]
+				d.y = 0.0
+				steps += 1
+				if d.length() > 0.3:
+					jumps += 1
+				if step.has(id):
+					var e: Vector3 = step[id]
+					if d.length() > 0.04 and e.length() > 0.04 and d.dot(e) < -0.3 * d.length() * e.length():
+						backs += 1
+				step[id] = d
+			last[id] = p
+	return [jumps, 100.0 * backs / maxf(1.0, float(steps))]
+
+
+## Surges the Adults at `spot` for two seconds, then for three counts: [jumps over 0.3
+## m in one physics step, the share of rat-steps that turn back on the one before
+## (percent), how many end within 4 m of it, how many Adults]; then lets them come back.
+func _pile_at(spot: Vector3) -> Array:
+	var colony: Node = scene._colony
+	var lead: Node = scene._rat
+	var sim: ColonySim = colony.sim
+	# The Adults spawned for it may grow the Colony a level: no picker over the pile.
+	while scene.picker.visible or get_tree().paused:
+		if scene.picker.visible:
+			scene.picker.select("")
+		await wait_seconds(0.4)
+	lead.aim_override = spot
+	Input.action_press("surge")
+	await wait_seconds(2.0)
+	var ids: Array = []
+	for id in sim.rat_ids():
+		if not sim.rat_is_pup(id):
+			ids.append(id)
+	var last := {}
+	var step := {}
+	var steps := 0
+	var backs := 0
+	var jumps := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3000:
+		await get_tree().physics_frame
+		if get_tree().paused:
+			last.clear()
+			step.clear()
+			if scene.picker.visible:
+				scene.picker.select("")
+			continue
+		for id in ids:
+			if not sim.has_rat(id):
+				continue
+			var p: Vector3 = sim.rat_position(id)
+			if last.has(id):
+				var d: Vector3 = p - last[id]
+				d.y = 0.0
+				steps += 1
+				if d.length() > 0.3:
+					jumps += 1
+				if step.has(id):
+					var e: Vector3 = step[id]
+					if d.length() > 0.04 and e.length() > 0.04 and d.dot(e) < -0.3 * d.length() * e.length():
+						backs += 1
+				step[id] = d
+			last[id] = p
+	var near := 0
+	for id in last:
+		var p: Vector3 = last[id]
+		if Vector2(p.x - spot.x, p.z - spot.z).length() < 4.0:
+			near += 1
+	Input.action_release("surge")
+	lead.aim_override = Vector3.INF
+	await wait_seconds(2.5)
+	return [jumps, 100.0 * backs / maxf(1.0, float(steps)), near, ids.size()]
+
+
 func check_clock() -> void:
 	var church: Node = scene.church
 	var d: RoundDirector = scene.director
@@ -4181,6 +4356,11 @@ func exercise() -> void:
 		print("FIRST_NIGHT_CHECK checks=", checks, " failed=", failures)
 		# The night's end goes down to the Nest or the Shire: this node may be off the tree.
 		(Engine.get_main_loop() as SceneTree).quit(int(failures > 0))
+		return
+	if "--wall-check" in OS.get_cmdline_user_args():
+		await check_wall_judder()
+		print("WALL_JUDDER checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
 		return
 	if "--surge-check" in OS.get_cmdline_user_args():
 		await check_surge_point()

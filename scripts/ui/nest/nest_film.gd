@@ -34,7 +34,7 @@ func setup(g: Node, args: PackedStringArray) -> void:
 			mode = "pan"
 			reduced = a.ends_with("reduced")
 		elif a.begins_with("--nest-film"):
-			mode = "nest"
+			mode = "lesson" if a.contains("lesson") else "nest"
 			reduced = a.ends_with("reduced")
 
 
@@ -44,6 +44,9 @@ func _ready() -> void:
 	if mode == "pan":
 		await _pan_film()
 		print("NEST_PAN_FILM ok=", _ok)
+	elif mode == "lesson":
+		await _lesson_film()
+		print("NEST_LESSON_FILM ok=", _ok)
 	else:
 		await _film()
 		print("NEST_FILM ok=", _ok)
@@ -96,6 +99,51 @@ func _open(ranks: Dictionary, bones: int, keep_last := false) -> Control:
 	_say("the Nest's art is printed", nest.page.ready_art)
 	await _wait(1.4)
 	return nest
+
+
+## The first visit's lesson (--nest-film=lesson): its line and its button centred on
+## the warren, the right half of the page; a click on the button digs the chamber it
+## offers; the button goes and Play takes the focus.
+func _lesson_film() -> void:
+	await _wait(0.5)
+	Run.nest_taught = false
+	var nest := await _open({}, 400)
+	if nest == null:
+		return
+	var began := Time.get_ticks_msec()
+	while nest.get("dig") == null and Time.get_ticks_msec() - began < 8000:
+		await get_tree().process_frame
+	var dig: Button = nest.get("dig")
+	_say("the lesson offers a button to dig", dig != null)
+	if dig == null:
+		return
+	await _wait(0.8)
+	await _expose("lesson_dig")
+	var k: float = nest.size.y / 720.0
+	var mid: float = float(nest.call("_room_left_px")) + float(nest.page.room_w) * k * 0.5
+	var r := dig.get_global_rect()
+	_say("the button is centred on the warren (%.0f against %.0f)" % [r.get_center().x, mid], absf(r.get_center().x - mid) < 2.0)
+	_say("the button is on the screen", nest.get_viewport_rect().encloses(r))
+	_say("the button stands right of the words", r.position.x > float(nest.call("_room_left_px")))
+	var id: String = nest.get("_dig_id")
+	var before := Nest.rank(id)
+	var at := r.get_center()
+	var mm := InputEventMouseMotion.new()
+	mm.position = at
+	mm.global_position = at
+	mm.relative = Vector2(3.0, 0.0)
+	get_viewport().push_input(mm, true)
+	await _wait(0.25)
+	_say("the pointer lights the button", dig.is_hovered())
+	_say("over the button, the chamber it digs keeps the focus (%s)" % str(nest.get("focus")), str(nest.get("focus")) == id)
+	await _expose("lesson_dig_hover")
+	await _click(at)
+	await _wait(0.3)
+	_say("a click on it digs %s (rank %d to %d)" % [id, before, Nest.rank(id)], Nest.rank(id) == before + 1)
+	await _wait(0.9)
+	_say("the button goes", not is_instance_valid(dig) or dig.disabled)
+	_say("Play takes the focus", str(nest.get("focus")) == "play")
+	await _expose("lesson_dug")
 
 
 func _full() -> Dictionary:

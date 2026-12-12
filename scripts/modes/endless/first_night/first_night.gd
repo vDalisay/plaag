@@ -27,6 +27,7 @@ const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Prey := preload("res://scripts/modes/endless/prey.gd")
 const Mauled := preload("res://scripts/modes/endless/first_night/mauled.gd")
 const RoadDead := preload("res://scripts/modes/endless/first_night/road_dead.gd")
+const BloodPath := preload("res://scripts/modes/endless/first_night/blood_path.gd")
 const GATEWARDEN := "res://scenes/modes/endless/first_night/gatewarden.tscn"
 
 enum { TREE, HEN, SCRAPS, DRUNKARD, SURGE, MOVE, FARM, GATE }
@@ -75,6 +76,9 @@ const WARDEN_PURSE := 100
 const MAULED_X := 232.0
 ## The Drunkard's meals, and the Pups each of them births.
 const DRUNK_MEALS := 4
+## The Lead Rat's Bites that kill one of the farm's folk, and one of its pitchforks.
+const FOLK_SWIPES := 3.0
+const FORK_SWIPES := 5.0
 const DRUNK_LITTER := 2
 ## Seconds a Pup takes to Mature while the Drunkard is eaten (the Colony's own is 15).
 const QUICK_MATURE := 4.0
@@ -89,6 +93,8 @@ var checkpoint := {}
 var drunkard: Node3D
 var warden: Node3D
 var mauled: Node3D
+## The blood fog from the beaten Gatewarden to the open gate.
+var blood_path: Node3D
 var yard: Node3D
 var tree: Node3D
 ## Every stop of the night (a death, the end) moves this on, and a lesson in flight stops.
@@ -420,6 +426,11 @@ func _farm_lesson() -> bool:
 	var at := Vector3(maxf(198.0, rat.global_position.x + 16.0), 0.0, ROAD_Z)
 	var folk: RefCounted = crowd.place_band("peasants", at + Vector3(2.0, 0.0, -1.0), 7, Vector3.LEFT)
 	var forks: RefCounted = crowd.place_band("pitchfork_levy", at + Vector3(6.0, 0.0, 1.0), 2, Vector3.LEFT)
+	# The night's folk are weaker than a Run's: so many of the Lead Rat's Bites each.
+	var chunk: float = maxf(1.0, float(rat._bite.chunk)) if rat.get("_bite") != null else 20.0
+	folk.set("gain", 100.0 / (FOLK_SWIPES * chunk))
+	forks.set("gain", 100.0 / (FORK_SWIPES * chunk))
+	print("FIRST_NIGHT farm bite=%.1f folk_gain=%.2f fork_gain=%.2f" % [chunk, float(folk.get("gain")), float(forks.get("gain"))])
 	line.say("Folk flee a swarm, and stand against a few rats")
 	var fired: int = game.rage.fired
 	if not await _until(func() -> bool: return _flat(rat.global_position - at).length() < 12.0 or _band_hurt(folk) or _band_hurt(forks), 40.0):
@@ -459,7 +470,7 @@ func _gate_lesson() -> bool:
 	var scene := load(GATEWARDEN) as PackedScene
 	warden = scene.instantiate()
 	warden.position = yard.warden_spot()
-	warden.wander_bounds = yard.fight_rect()
+	warden.wander_bounds = yard.chase_rect()
 	warden.gate_at = Vector3(yard.gate_x(), 0.0, yard.wall_z() + 1.6)
 	game.add_child(warden)
 	warden.called_watch.connect(func() -> void: line.say("He calls the Watch. Each you kill breeds"))
@@ -471,14 +482,41 @@ func _gate_lesson() -> bool:
 	yard.rain(false)
 	game.director.bones += WARDEN_PURSE
 	game.get_node("HUD").call("show_bones_drop", WARDEN_PURSE)
+	var body := warden
+	line.say("Stand on him: Gorge")
 	if not await _wait(2.0):
 		return false
 	yard.open_gate()
+	_bleed_the_way(body)
+	# "Into the Town" once he is eaten, or the Lead Rat has left him, or a while on.
+	var since := 0.0
+	while is_instance_valid(body) and int(body.get("meals_left")) > 0 and _flat(body.global_position - rat.global_position).length() < 7.0 and since < 10.0 \
+			and not yard.through(rat.global_position):
+		if not await _wait(0.25):
+			return false
+		since += 0.25
 	line.say("Into the Town", _move_key())
 	if not await _until(func() -> bool: return yard.through(rat.global_position)):
 		return false
 	line.clear()
+	if is_instance_valid(blood_path):
+		blood_path.queue_free()
 	return true
+
+
+## The blood fog from where he fell to the open gate, and a few metres through it.
+func _bleed_the_way(body: Node3D) -> void:
+	var from: Vector3 = body.global_position if is_instance_valid(body) else game._rat.global_position
+	var gate := Vector3(yard.gate_x(), 0.0, yard.wall_z() + 2.5)
+	var way := PackedVector3Array([Vector3(from.x, 0.0, from.z)])
+	# Along the yard to in front of the gate, then through it.
+	if absf(from.x - gate.x) > 4.0:
+		way.append(Vector3(gate.x, 0.0, lerpf(from.z, gate.z, 0.5) + 2.0))
+	way.append(gate)
+	way.append(Vector3(gate.x, 0.0, yard.wall_z() - 6.0))
+	blood_path = BloodPath.new()
+	blood_path.setup(way)
+	game.add_child(blood_path)
 
 
 # ------------------------------------------------------------------ the beats

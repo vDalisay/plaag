@@ -10,9 +10,10 @@ extends Control
 ## "Hold [Click] to enter" (the Surge binding, as the device last used shows it).
 ## While the Colony gnaws, our red runs along the band's foot as far as it is through.
 ##
-## It rises from under the screen's foot, in the middle under the Lead Rat, in a
-## few drawings (twelve a second) and sinks the same way; while the Colony gnaws it
-## jolts with each bite. Reduced motion puts it up and takes it down in one
+## It slides in from the screen's left edge to stand at the left, its middle a little
+## under the screen's (the user's ask of 2026-12-11: bigger, and from the left), in
+## a few drawings (twelve a second) and goes out the same way; while the Colony gnaws
+## it jolts with each bite. Reduced motion puts it up and takes it down in one
 ## drawing, and it does not jolt.
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
@@ -20,9 +21,9 @@ const Areas := preload("res://scripts/modes/endless/areas.gd")
 const MenuArt := preload("res://scripts/ui/menus/menu_art.gd")
 const Land := preload("res://scripts/modes/endless/shire/shire_land.gd")
 
-## The card's height against the screen's, and its margin from the foot.
-const HEIGHT := 0.32
-const MARGIN := 0.03
+## The card's height against the screen's, and its margin from the left edge.
+const HEIGHT := 0.46
+const MARGIN := 0.045
 const FPS := 12.0
 const RISE := 4               # drawings to rise or sink
 const VERB := ["Hold", "to enter"]
@@ -76,7 +77,7 @@ func _process(delta: float) -> void:
 	while _clock >= step:
 		_clock -= step
 		_tick()
-	_card.position = _home() + Vector2(0.0, _drop())
+	_card.position = _home() - Vector2(_drop(), 0.0)
 	if _jolt > 0:
 		_card.position += Vector2(3.0 if _jolt % 2 == 0 else -2.0, 4.0) * (size.y / 1080.0)
 
@@ -109,16 +110,28 @@ func _card_size() -> Vector2:
 
 func _home() -> Vector2:
 	var cs := _card_size()
-	# In the middle, room under it for the band.
-	return Vector2((size.x - cs.x) * 0.5, size.y - cs.y - size.y * MARGIN - _band_h())
+	# At the left, card and band together a little under the middle.
+	var whole := cs.y + _band_h()
+	return Vector2(size.y * MARGIN + (_band_w(cs) - cs.x) * 0.5, maxf(size.y * 0.02, (size.y - whole) * 0.56))
 
 
-## How far under its home the card stands, for the drawing it is on.
+## How far left of its home the card stands, for the drawing it is on.
 func _drop() -> float:
 	var full := 1.0 if _reduced else float(RISE)
 	var k := clampf(_up / full, 0.0, 1.0)
 	var eased := 1.0 - pow(1.0 - k, 2.0)
-	return (1.0 - eased) * (_card_size().y + size.y * MARGIN * 2.0)
+	var cs := _card_size()
+	return (1.0 - eased) * (_home().x + (cs.x + _band_w(cs)) * 0.5 + size.y * MARGIN)
+
+
+## The band's width under a card of `cs`.
+func _band_w(cs: Vector2) -> float:
+	var font := UiKit.body_font()
+	var fs := _verb_px()
+	var key := UiKit.prompt("surge")
+	var line := font.get_string_size(VERB[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + font.get_string_size(VERB[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x \
+			+ font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + fs * 0.42 * 2.0 + fs * 0.45 * 2.0
+	return maxf(cs.x * 0.92, line + fs * 2.4)
 
 
 func _verb_px() -> int:

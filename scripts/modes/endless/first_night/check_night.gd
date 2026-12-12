@@ -189,7 +189,10 @@ static func _gate(flow: Node, scene: Node, night: Node) -> void:
 	await _shot(scene, "entrance")
 	var warden: Node3D = night.warden
 	if warden != null:
+		await _pounce(flow, scene, warden)
 		await _fight(flow, scene, warden)
+	if warden != null and is_instance_valid(warden) and bool(warden.is_beaten):
+		await _gorge(flow, scene, night, warden)
 	# A page the game holds up meanwhile (an Abomination's waking) is passed as a
 	# player passes it: any key.
 	var opened := false
@@ -208,6 +211,14 @@ static func _gate(flow: Node, scene: Node, night: Node) -> void:
 		_put(scene, Vector3(night.yard.gate_x() + 1.0, 0.0, night.yard.wall_z() + 4.0))
 		await flow.wait_seconds(7.0)
 		await _shot(scene, "open")
+		# Under the gate's arch, short of through it: its red line hatched with ink.
+		_put(scene, Vector3(night.yard.gate_x(), 0.0, night.yard.wall_z() - 1.0))
+		await flow.wait_seconds(1.2)
+		await _shot(scene, "under_arch")
+		# Behind the yard's wall, off the gate: hidden but for its line, hatched dark.
+		_put(scene, Vector3(night.yard.gate_x() + 9.0, 0.0, night.yard.wall_z() - 2.0))
+		await flow.wait_seconds(0.4)
+		await _shot(scene, "behind_wall")
 		# The road's dead, before going through: a still at each.
 		for x: float in [34.0, 64.0, 100.0, 126.0, 152.0, 188.0, 214.0]:
 			_put(scene, Vector3(x, 0.0, FirstNight.ROAD_Z))
@@ -317,6 +328,60 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 	for move: String in ["chop", "sweep", "spent"]:
 		flow.check(saw.has(move), "Gate: he %s" % move)
 	flow.check(saw.has("lantern") or saw.has("delayed") or saw.has("thrust"), "Gate: his second phase (%s)" % str(saw.keys()))
+
+
+## Kept out of his reach, he leaps on the Lead Rat (gatewarden.gd POUNCE_AFTER): the
+## Lead Rat stands 24 m off him, in the yard, until he comes down.
+static func _pounce(flow: Node, scene: Node, warden: Node3D) -> void:
+	var lead: Node3D = scene._rat
+	await _until(flow, func() -> bool: return not is_instance_valid(warden) or str(warden.action) == "walk", 10.0)
+	if not is_instance_valid(warden):
+		return
+	var before := int(warden.pounces)
+	var spot := Vector3(warden.global_position.x - 24.0, 0.0, FirstNight.ROAD_Z)
+	var began := Time.get_ticks_msec()
+	var off := INF
+	var landed := false
+	var left := 14.0
+	while left > 0.0 and is_instance_valid(warden) and not bool(warden.is_beaten):
+		var now := str(warden.action)
+		if now == "drop":
+			off = Vector2(warden.focus.x - lead.global_position.x, warden.focus.z - lead.global_position.z).length()
+		elif now == "landed":
+			landed = true
+			break
+		else:
+			_put(scene, spot)
+		await flow.wait_seconds(0.25)
+		left -= 0.25
+	var took := (Time.get_ticks_msec() - began) / 1000.0
+	flow.check(int(warden.pounces) > before, "Gate: kept out of his reach, he leaps at the Lead Rat (%d leaps, landed after %.1f s)" % [int(warden.pounces) - before, took])
+	flow.check(landed and off < float(warden.DROP_RING), "Gate: his leap comes down on the Lead Rat (%.1f m off)" % off)
+	await _shot(scene, "fight_pounce")
+	await flow.wait_seconds(1.8)
+
+
+## Beaten, he is a body: the Lead Rat on him gorges at the full, and a blood fog runs
+## from him to the gate.
+static func _gorge(flow: Node, scene: Node, night: Node, warden: Node3D) -> void:
+	flow.check(warden.is_in_group("corpses") and int(warden.meals_left) > 0, "Gate: beaten, he is a body to eat (%d meals)" % int(warden.meals_left))
+	_put(scene, warden.global_position + Vector3(0.6, 0.0, 0.4))
+	var colony: Node = scene._colony
+	var top := 0.0
+	var left := 8.0
+	while left > 0.0 and top < 0.97:
+		top = maxf(top, float(colony.gorge_intensity))
+		await flow.wait_seconds(0.1)
+		left -= 0.1
+	flow.check(top >= 0.97, "Gate: the Lead Rat on him gorges at the full (%.2f, %d meals left)" % [top, int(warden.meals_left)])
+	await _shot(scene, "gorge_warden")
+	flow.check(await _until(flow, func() -> bool: return is_instance_valid(night.blood_path) and int(night.blood_path.call("patches")) > 0, 8.0),
+		"Gate: a blood fog runs from him to the gate (%d patches)" % (int(night.blood_path.call("patches")) if is_instance_valid(night.blood_path) else 0))
+	if _filming():
+		var mid: Vector3 = warden.global_position.lerp(Vector3(night.yard.gate_x(), 0.0, night.yard.wall_z()), 0.5)
+		_put(scene, mid + Vector3(-6.0, 0.0, 6.0))
+		await flow.wait_seconds(2.0)
+		await _shot(scene, "blood_path")
 
 
 static func _filming() -> bool:

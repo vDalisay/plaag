@@ -92,6 +92,11 @@ uniform vec4 fires_at[12];
 uniform int fires_n = 0;
 uniform vec4 warm_cream : source_color = vec4(0.957, 0.890, 0.741, 1.0);
 uniform vec4 warm_fourth : source_color = vec4(0.471, 0.373, 0.275, 1.0);
+// The Shire's desk things (shire_scroll.gd BONE_KEY, the user's ask of 2026-12-11):
+// their light is printed in a key nothing else has, strongly warm, and prints in the
+// warm inks (bone and warm grey, the cards' inks) beside the map's cold paper, and
+// lantern's night keeps off them as off the candle's light. 0 off (other pages).
+uniform float bone_key = 0.0;
 
 group_uniforms Frenzy;
 // Camera travel along its right/up axes in view heights, summed frame by frame by
@@ -283,6 +288,12 @@ void fragment() {
 		if (warm_lit > 0.0) {
 			warm_on = step(hatch, (warm_lit - 0.5) / 0.3 + 0.5);
 		}
+		float is_bone = 0.0;
+		if (bone_key > 0.5) {
+			float warmth = (min(scene.r, scene.g) - scene.b) / max(max(scene.r, scene.g), 0.02);
+			is_bone = step(0.38, warmth) * step(0.03, scene.r) * step(ink, 0.5);
+			warm_on = max(warm_on, is_bone);
+		}
 		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		vec3 inked = mix(pal_black.rgb, mix(pal_fourth.rgb, warm_fourth.rgb, warm_on), to_fourth);
@@ -321,7 +332,7 @@ void fragment() {
 			vec3 dark = look_tiers(tone * 0.55, hatch, pal_black.rgb,
 					pal_shade.rgb, pal_fourth.rgb, 0.10, 0.42, 0.10);
 			dark = mix(dark, pal_fourth.rgb, step(0.4, ink));
-			inked = mix(dark, inked, is_sky ? 1.0 : max(lit, warm_lit));
+			inked = mix(dark, inked, is_sky ? 1.0 : max(max(lit, warm_lit), is_bone));
 		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);
@@ -355,7 +366,7 @@ void fragment() {
 		}
 		// Lantern prints every pixel in its inks from the first second; today's page drains
 		// into its inks over the run.
-		color = mix(color, inked, max(ink_look > 0.5 ? 1.0 : palette_mix, max(is_red, is_enemy) * pal_keys));
+		color = mix(color, inked, max(ink_look > 0.5 ? 1.0 : palette_mix, max(max(is_red, is_enemy), is_bone) * pal_keys));
 		// The keys print over the closing night as over lantern's.
 		color = mix(color, pal_black.rgb, shut * (1.0 - max(is_red, is_enemy)));
 	}

@@ -261,7 +261,13 @@ func _ready() -> void:
 	# The Lead Rat in front of the threshold it left from.
 	var at := Land.stand(Run.shire_at)
 	_rat.position = at
-	_rat.rotation.y = PI
+	# Turned in its drawing, not as a whole: the Lead Rat turns its drawing to the way
+	# it goes in its own frame, so a turned rat walked backwards (the user's find of
+	# 2026-12-11).
+	_rat.rotation.y = 0.0
+	var drawing: Node3D = _rat.get("_visual") as Node3D
+	if drawing != null:
+		drawing.rotation.y = PI
 	_colony.lead = _rat
 	_colony.street_defaults()
 	# The view may go out past the rolls and the torn edge onto the desk.
@@ -354,6 +360,10 @@ func _use_four_inks() -> void:
 	# The candle warms the inks round it and keeps lantern's night off them.
 	var candle := _candle_at()
 	_page_mat.set_shader_parameter("warm_at", Vector4(candle.x, candle.z, CANDLE_WARM, 1.0))
+	# The things on the desk print bone and warm grey (shire_scroll.gd BONE_KEY).
+	_page_mat.set_shader_parameter("bone_key", 1.0)
+	# Lantern's pool in the middle of the screen, wherever the last run's Lead Rat was.
+	RenderingServer.global_shader_parameter_set("endless_lead_at", Vector3.ONE * 1.0e6)
 	var env := ($WorldEnvironment as WorldEnvironment).environment.duplicate() as Environment
 	env.background_color = Color.BLACK
 	($WorldEnvironment as WorldEnvironment).environment = env
@@ -817,7 +827,9 @@ func _process(delta: float) -> void:
 	# Surge goes where the pointer is (docs/adr/0012): a threshold is gnawed when
 	# the pointer is on it, or on the Lead Rat standing at it.
 	var aimed: Vector3 = _rat.get("surge_point")
-	if at != "" and is_finite(aimed.x):
+	# A pad's circle, wherever it is tilted, Surges onto the threshold the Lead Rat
+	# stands on: the plate says "Hold R stick", and RT does it too.
+	if at != "" and is_finite(aimed.x) and not UiKit.is_gamepad():
 		var door: Vector3 = (places[at]["marker"] as Node3D).global_position
 		if Vector2(aimed.x - door.x, aimed.z - door.z).length() > POINT_ON:
 			surging = false

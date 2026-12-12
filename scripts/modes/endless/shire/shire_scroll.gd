@@ -51,6 +51,11 @@ const INK := "#0d0c0b"
 const RED := "#b3170f"
 const TEAL := "#0d7a66"
 const GLINT := "#7cc4b6"
+## The light of the things on the desk, swapped in for the paper when they are printed
+## apart: a key the page pass prints bone and warm grey (page.gdshader bone_key), so
+## they stand in the cards' inks beside the map's cold paper (the user's ask of
+## 2026-12-11). Strongly warm, which nothing else on the desk is.
+const BONE_KEY := "#fff0a0"
 
 ## Pixels a metre of the prints apart: a landmark is printed at the size it grows
 ## to, and drawn smaller while it stands.
@@ -167,6 +172,8 @@ func svg(apart := false) -> String:
 			var keep := _push(name)
 			call("_" + name, PROPS[name])
 			_pop(keep, name, "", PROPS[name])
+			if prints.has(name):
+				prints[name]["svg"] = (prints[name]["svg"] as String).replace(PAPER, BONE_KEY).replace(ROAD, BONE_KEY)
 		_anim("smoke", 3, _smoke)
 		_anim("flag", 3, _flag)
 		_anim("crow", 2, _crow)
@@ -495,53 +502,117 @@ func _paper() -> void:
 		_poly([at + Vector2(-0.12, 0), at + Vector2(_j(0.3), into * l), at + Vector2(0.12, 0)], INK)
 
 
-## The rolled ends: the paper rolled on itself, its curl at the foot, shaded in
-## strokes toward the outer side.
+## The rolled ends, as on the user's map (docs/reference/woodcut/
+## shire_scroll_map_by_the_user.png; their ask of 2026-12-11: rolls, not boxes): each
+## stands a little past the sheet's top and foot, its head a dome with the rolled lip
+## curling in it, its foot the roll seen end on, a spiral wider than the roll that
+## bulges out past it. Shaded in strokes toward the outer side. Thrown with dice of
+## their own, so nothing drawn after them changes with them.
+const ROLL_W := 5.6
+const ROLL_HEAD := 1.7
+
+## Where a roll's parts lie, in its own measure: u across it from the paper's edge
+## (0) outward (ROLL_W), z on the ground.
+func _roll_shape() -> Dictionary:
+	var top := Land.PAPER.position.y - 1.0
+	var foot := Vector2(ROLL_W * 0.5 + 0.9, Land.PAPER.end.y + 0.8)
+	var frx := ROLL_W * 0.5 + 0.9
+	var frz := 1.8
+	var meet := acos(clampf((ROLL_W - foot.x) / frx, -1.0, 1.0))
+	return {"top": top, "foot": foot, "frx": frx, "frz": frz, "meet": meet}
+
+
+## A point of the roll on `side` (-1 west, 1 east) from its own measure.
+func _roll_at(side: float, u: float, z: float) -> Vector2:
+	var inner := Land.PAPER.position.x if side < 0 else Land.PAPER.end.x
+	return Vector2(inner + side * u, z)
+
+
+## The roll's outline on `side`: over the dome from the paper's edge, down its outer
+## side, round its foot and up the paper's edge.
+func _roll_outline(side: float) -> Array:
+	var r := _roll_shape()
+	var top: float = r["top"]
+	var foot: Vector2 = r["foot"]
+	var pts: Array = []
+	for i in 15:
+		var a := PI * i / 14.0
+		var u := ROLL_W * 0.5 - cos(a) * ROLL_W * 0.5 + 0.4 * sin(a) * sin(a)
+		pts.append(_roll_at(side, u, top - sin(a) * ROLL_HEAD))
+	var meet_z := foot.y - sin(float(r["meet"])) * float(r["frz"])
+	var z := top + 1.2
+	while z < meet_z:
+		pts.append(_roll_at(side, ROLL_W, z))
+		z += 1.2
+	for i in 25:
+		var a := lerpf(-float(r["meet"]), PI, float(i) / 24.0)
+		pts.append(_roll_at(side, foot.x + cos(a) * float(r["frx"]), foot.y + sin(a) * float(r["frz"])))
+	z = foot.y - 1.2
+	while z > top + 0.6:
+		pts.append(_roll_at(side, 0.0, z))
+		z -= 1.2
+	return pts
+
+
 func _rolls() -> void:
-	var r := Land.PAPER
+	var keep := _rng
+	var shape := _roll_shape()
+	var top: float = shape["top"]
+	var foot: Vector2 = shape["foot"]
+	var frx: float = shape["frx"]
+	var frz: float = shape["frz"]
+	var meet_z := foot.y - sin(float(shape["meet"])) * frz
 	for side: float in [-1.0, 1.0]:
-		var inner := r.position.x if side < 0 else r.end.x
-		var outer := inner + side * 5.6
-		var x0 := minf(inner, outer)
-		var x1 := maxf(inner, outer)
-		var z0 := r.position.y - 2.4
-		var z1 := r.end.y + 1.6
-		var body: Array = []
-		body.append(Vector2(x0 + 0.4, z0))
-		body.append(Vector2(x1 - 0.4, z0 - 0.3))
-		var z := z0
-		while z < z1:
-			z += _rng.randf_range(0.6, 1.4)
-			body.append(Vector2(x1 + _j(0.12), minf(z, z1)))
-		body.append(Vector2(x0 + 0.3, z1 + 0.4))
-		var back: Array = []
-		z = z1
-		while z > z0:
-			z -= _rng.randf_range(0.6, 1.4)
-			back.append(Vector2(x0 + _j(0.12), maxf(z, z0)))
-		_poly(body + back, PAPER, INK, 0.42)
+		_rng = RandomNumberGenerator.new()
+		_rng.seed = 2611 if side < 0 else 2617
+		var at := func(u: float, z: float) -> Vector2: return _roll_at(side, u, z)
+		_poly(_rough(_roll_outline(side), 0.1, 0.9), PAPER, INK, 0.42)
 		# The roll's shade, strokes thickening toward its outer edge.
-		var k := 0
-		var xs := outer - side * 0.5
-		while k < 9:
+		var u := ROLL_W - 0.5
+		for k in 9:
 			var w := 0.16 - k * 0.012
-			var zz := z0 + 1.0
-			while zz < z1 - 1.0:
+			var zz := top + 0.5
+			while zz < meet_z - 0.4:
 				var l := _rng.randf_range(1.5, 6.0)
 				if _rng.randf() < 0.8 - k * 0.06:
-					_line([Vector2(xs + _j(0.05), zz), Vector2(xs + _j(0.05), minf(zz + l, z1 - 1.0))], INK, w)
+					_line([at.call(u + _j(0.05), zz), at.call(u + _j(0.05), minf(zz + l, meet_z - 0.4))], INK, w)
 				zz += l + _rng.randf_range(0.4, 2.2)
-			xs -= side * _rng.randf_range(0.3, 0.45)
-			k += 1
-		# The curl at the foot and at the head: a spiral.
-		for end: float in [z0 + 1.2, z1 - 1.0]:
-			var c := Vector2((x0 + x1) * 0.5, end)
-			var spiral: Array = []
-			for i in 46:
-				var a := float(i) * 0.36 * (1.0 if side > 0 else -1.0)
-				var rr := 2.4 - float(i) * 0.048
-				spiral.append(c + Vector2(cos(a) * rr, sin(a) * rr * 0.7))
-			_line(spiral, INK, 0.28)
+			u -= _rng.randf_range(0.3, 0.45)
+		# The head: the rolled lip curling over in the dome, hooking down on the outer
+		# side, and the black under it.
+		var lip: Array = []
+		for i in 22:
+			var a := lerpf(0.3, PI + 0.75, float(i) / 21.0)
+			lip.append(at.call(ROLL_W * 0.5 + 0.55 - cos(a) * (ROLL_W * 0.5 - 0.8), top + 0.3 - sin(a) * 1.05))
+		_brush(lip, 0.36)
+		var under: Array = []
+		for i in 9:
+			var a := lerpf(PI * 0.55, PI + 0.7, float(i) / 8.0)
+			under.append(at.call(ROLL_W * 0.5 + 0.55 - cos(a) * (ROLL_W * 0.5 - 0.6), top + 0.55 - sin(a) * 0.75))
+		_brush(under, 0.3, INK, true)
+		# The foot: its outer and under side in black, the curl wound in it.
+		# A crescent, thinning to nothing at both its horns.
+		var rim: Array = []
+		var inside: Array = []
+		for i in 17:
+			var t := float(i) / 16.0
+			var a := lerpf(-0.55, PI * 0.82, t)
+			var o := Vector2(foot.x + cos(a) * frx, foot.y + sin(a) * frz)
+			var n := Vector2(foot.x - 0.45 + cos(a) * frx * 0.8, foot.y - 0.3 + sin(a) * frz * 0.7)
+			var q := o.lerp(n, pow(sin(t * PI), 0.7))
+			rim.append(at.call(o.x, o.y))
+			inside.append(at.call(q.x, q.y))
+		inside.reverse()
+		_cut(rim + inside, INK, 0.06)
+		var curl: Array = []
+		var turns := 2.3
+		for i in 60:
+			var t := float(i) / 59.0
+			var a := -PI * 0.5 + t * TAU * turns
+			var k := lerpf(0.66, 0.1, t)
+			curl.append(at.call(foot.x - 0.3 + cos(a) * frx * k, foot.y - 0.2 + sin(a) * frz * k))
+		_brush(curl, 0.34)
+	_rng = keep
 
 
 # ---------------------------------------------------------------- the desk
@@ -552,9 +623,10 @@ func _shadow() -> void:
 	var off := Vector2(0.8, 1.1)
 	_poly(_box(r.position.x + off.x, r.position.y + 0.8 + off.y, r.end.x + off.x, r.end.y + off.y), INK)
 	for side: float in [-1.0, 1.0]:
-		var inner := r.position.x if side < 0 else r.end.x
-		var x0 := minf(inner, inner + side * 5.6)
-		_poly(_box(x0 + off.x, r.position.y - 2.4 + off.y, x0 + 5.6 + off.x, r.end.y + 2.0 + off.y), INK)
+		var pts: Array = []
+		for p: Vector2 in _roll_outline(side):
+			pts.append(p + off)
+		_poly(pts, INK)
 
 
 ## An ellipse about `c`, `rx` by `rz`, as points (from east, turning south).
@@ -709,14 +781,15 @@ func _inkwell(b: Vector2) -> void:
 	_sliver(_round_at(b, 2.7, 0.47, 0.15), _round_at(b, 2.78, 0.5, 0.9), 0.34)
 	_sliver(_round_at(b, 2.6, 0.41, 0.2), _round_at(b, 2.7, 0.44, 0.8), 0.16)
 	_line(_level(b, 2.66, 0.22, 8, 0.03, 0.24), PAPER, 0.08)
-	# Its lip, and the ink in its mouth with the window in it.
+	# Its lip, and the ink in its mouth with the window in it: our red, the map's
+	# cross and the Starstone written in it.
 	_line(_level(b, 1.22, 2.64, 14, 0.42, 1.02), PAPER, 0.22)
 	_line(_level(b, 1.24, 2.64, 6, 0.1, 0.3), PAPER, 0.08)
-	_cut(_level(b, 0.96, 2.6, 16), INK, 0.02)
+	_cut(_level(b, 0.96, 2.6, 16), RED, 0.02)
 	_sliver(_round_at(b, 0.62, 0.6, 2.6), _round_at(b, 0.5, 0.78, 2.6), 0.16)
 	# The quill laid on the desk: its shaft from the wet nib, its vane swelling along
 	# it and curling up a little toward its tip.
-	_brush([nib + Vector2(0.35, -0.1), nib], 0.3, INK, true)
+	_brush([nib + Vector2(0.35, -0.1), nib], 0.3, RED, true)
 	var dir := (tip - nib).normalized()
 	var nrm := dir.orthogonal()
 	if nrm.y > 0.0:
@@ -866,6 +939,14 @@ func _books(b: Vector2) -> void:
 	_shade(_corners(b, Vector2(7.8, 5.4), -0.16), SUN * 3.3)
 	_book(b, Vector2(7.8, 5.4), -0.16, 0.0, 1.8, -1.0)
 	_book(b + Vector2(0.7, -0.45), Vector2(6.6, 4.6), 0.12, 1.8, 3.3, 1.0)
+	# Its marker, our red, out of the upper book's pages and down over the lower's
+	# cover, its two tails cut in a fork.
+	var top := b + Vector2(0.7, -0.45)
+	var mark: Array = [_hi(top + Vector2(-1.3, 2.2).rotated(0.12), 2.5), _hi(top + Vector2(-1.25, 2.45).rotated(0.12), 1.86),
+			_hi(b + Vector2(-0.75, 2.3).rotated(-0.16), 1.82), _hi(b + Vector2(-0.6, 2.75).rotated(-0.16), 1.5)]
+	_line(mark, RED, 0.38, "butt")
+	var end: Vector2 = mark[-1]
+	_cut([end + Vector2(-0.24, -0.1), end + Vector2(0.2, -0.12), end + Vector2(0.26, 0.42), end + Vector2(0.02, 0.18), end + Vector2(-0.18, 0.44)], RED, 0.01)
 
 
 ## One book of _books(): about `c`, `size`, turned `a`, from `h0` to `h1`, its spine
@@ -1030,9 +1111,9 @@ func _skull(b: Vector2) -> void:
 	_line([to.call(Vector2(-1.4, -0.6)), to.call(Vector2(-1.05, -0.35)), to.call(Vector2(-1.15, -0.05)), to.call(Vector2(-0.8, 0.12))], INK, 0.08)
 
 
-## A rat trap, sprung on nothing: its board black with its grain cut along it, the
-## spring coiled on it, the bar slammed down across the far end, the bait gone from
-## its plate but for crumbs.
+## A rat trap, sprung: its board black with its grain cut along it, the spring coiled
+## on it, the bar slammed down across the far end, our red run out from under it, the
+## bait gone from its plate but for crumbs.
 func _trap(b: Vector2) -> void:
 	_stand(b)
 	var a := 0.14
@@ -1068,6 +1149,10 @@ func _trap(b: Vector2) -> void:
 	for z: float in [-0.95, -0.6, 0.6, 0.95]:
 		iron.call(_ell(b + Vector2(0.2, z).rotated(a), 0.16, 0.42, a + PI * 0.5, 0.55, 10), 0.12)
 	iron.call([at.call(0.2, -1.25, 0.6), at.call(0.2, 1.25, 0.6)], 0.14)
+	# Our red run out from under where the bar came down, and a drop flung off.
+	_cut(_rough([at.call(2.7, -0.7, 0.56), at.call(3.2, -0.9, 0.56), at.call(3.5, -0.2, 0.56), at.call(3.3, 0.6, 0.56),
+			at.call(2.9, 0.9, 0.56), at.call(2.55, 0.3, 0.56)], 0.06, 0.2), RED, 0.03)
+	_blob(at.call(2.2, 0.75, 0.56), 0.16, RED)
 	# The bar slammed down: a U from the axle to the far end, flat on the board.
 	iron.call([at.call(0.2, -1.12, 0.6), at.call(3.25, -1.12, 0.58), at.call(3.35, 0.0, 0.58), at.call(3.25, 1.12, 0.58), at.call(0.2, 1.12, 0.6)], 0.2)
 	# Crumbs where the bait was, and one bitten away.

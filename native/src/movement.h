@@ -43,6 +43,52 @@ inline void wall_slide(const SimCore &c, const MoveFrame &f, float &x, float &z)
 	}
 }
 
+// True where (x, z) lies in a wall cell.
+inline bool wall_at(const SimCore &c, const MoveFrame &f, float x, float z) {
+	const NavGrid &n = c.nav;
+	const int wc = clampi((int)((x - f.nav_bx) * f.inv_wcell), 0, n.w_cols - 1);
+	const int wr = clampi((int)((z - f.nav_bz) * f.inv_wcell), 0, n.w_rows - 1);
+	return n.solid[wr * n.w_cols + wc] != 0;
+}
+
+// Moves a rat from (px, pz) toward (x, z) without stepping into a wall: whole where
+// it is clear, else along the wall on whichever axis is clear (the one it runs
+// most along first), else it stays. A wall cell's push, worked out from the cell's
+// middle, threw a rat pressing on a wall up to half a metre back out of it, and its
+// run took it straight back in: the swarm juddered along every wall (the user's
+// report of 2026-12-11). A rat already in a wall (a wall stamped over it) is still
+// pushed out. `hit_x` and `hit_z` say which axes a wall stopped, for the caller to
+// drop that part of the run.
+inline void wall_step(const SimCore &c, const MoveFrame &f, float px, float pz, float &x, float &z, bool &hit_x, bool &hit_z) {
+	hit_x = false;
+	hit_z = false;
+	if (!wall_at(c, f, x, z)) {
+		return;
+	}
+	if (wall_at(c, f, px, pz)) {
+		wall_slide(c, f, x, z);
+		return;
+	}
+	const bool x_first = std::fabs(x - px) >= std::fabs(z - pz);
+	for (int k = 0; k < 2; k++) {
+		if ((k == 0) == x_first) {
+			if (!wall_at(c, f, x, pz)) {
+				z = pz;
+				hit_z = true;
+				return;
+			}
+		} else if (!wall_at(c, f, px, z)) {
+			x = px;
+			hit_x = true;
+			return;
+		}
+	}
+	x = px;
+	z = pz;
+	hit_x = true;
+	hit_z = true;
+}
+
 // A knocked-back rat sliding out its shove.
 void knock_slide(SimCore &c, const MoveFrame &f, int i, float step_dt);
 
