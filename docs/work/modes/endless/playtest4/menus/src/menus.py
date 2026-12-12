@@ -373,31 +373,22 @@ def moon():
         return title_cuts.sliver(np.stack([x + radius*np.cos(a),y + stretch*radius*np.sin(a)],axis=1),width)
     disc = poly([(200 + math.cos(a)*r,200 + math.sin(a)*r) for a,r in
                  [(i*math.tau/164,188+R.uniform(-1.3,1.3)) for i in range(164)]])
-    edge = U(*[arc(*it) for it in [(182,77,124,3),(184,133,170,5),(178,128,154,2.4),
-                 (184,183,226,2),(181,233,269,3),(183,269,327,1.8),(180,318,372,5),
-                 (172,-27,34,2),(184,19,64,7),(176,10,53,4)]])
-    seas = []
-    # Shadowed crater floors with a bright lip on the opposite side. The
-    # ellipses flatten and roll as the surface curves away from the viewer.
-    for x,y,r,t,rot in [(54,149,24,.56,-63),(68,111,8,.64,-52),(84,144,6,.79,-45),
-                        (124,60,21,.47,-23),(153,62,7,.55,-12),(161,50,5,.65,-10),
-                        (218,55,12,.62,8),(247,59,20,.61,21),(37,215,14,.48,92),
-                        (69,254,10,.68,66),(57,232,4,.6,77),(257,186,22,.86,84),
-                        (275,211,8,.82,67),(233,204,6,.78,56),(353,122,13,.44,64),
-                        (153,184,15,.9,-18),(166,202,5,.9,12),(147,207,3,.8,-5),
-                        (197,218,6,.83,-29),(208,211,3,.8,16)]:
-        floor = ell(x,y,r*.89,r*t*.88)
-        crescent = floor.difference(ell(x-r*.11,y+r*t*.27,r*.78,r*t*.76))
-        lips = U(arc(r*1.1,7,179,r*.12,x,y,t),arc(r*1.28,30,138,r*.09,x,y,t),
-                 arc(r,199,292,r*.105,x,y,t),arc(r*.65,219,315,r*.1,x,y,t))
-        seas.append(M(U(lips,crescent),rot=rot,o=(x,y)))
-    # A last strip of cloud hangs on the far limb.
-    upper = S((379,144,'c'),(352,142),(303,142,'c'),(331,137),(326,135,'c'),
-              (356,132),(370,134))
-    return [('b',disc),('k',U(edge,*seas,upper).intersection(disc))]
+    # A single broad white field. Only a few broken rim cuts and three
+    # chipped crescents on the limb, away from the head and the rope.
+    edge = U(arc(183,125,166,3.6),arc(178,136,157,1.65),
+             arc(184,187,214,2.1),arc(181,232,260,3.0),
+             arc(181,-24,36,5.6),arc(174,-8,24,2.6))
+    hollows=[]
+    for x,y,r,t,rot in [(54,143,20,.54,-62),(76,116,7,.55,-48),
+                        (124,59,17,.47,-23),(47,231,12,.56,71)]:
+        floor = ell(x,y,r,r*t).difference(ell(x-r*.14,y+r*t*.48,r*.96,r*t))
+        lip = arc(r*1.17,33,138,r*.09,x,y,t)
+        hollows.append(M(U(floor,lip),rot=rot,o=(x,y)))
+    chips=G((40,170,45,165,1.8,.65),(66,116,71,109,2.3,-1),
+            (140,47,146,46,2.7,.3),(50,248,53,254,1.8,.2))
+    return [('b',disc),('k',U(edge,*hollows,chips).intersection(disc))]
 
 
-# ------------------------------------------------------------------ the tree, the Hanged King, the crows
 # TITLE2: the gallows oak and its ravens are cut in title_cuts.py. The tree's foot is its
 # origin, in page units (the title draws it at 1:1); title_page.gd's TREE_ROPE and
 # PERCHES come from title_cuts.TREE_ROPE and title_cuts.perches().

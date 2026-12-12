@@ -8,7 +8,15 @@ description: Title page cuts, crow drawings and isolated menu film evidence on 1
 
 ## Current title
 
-[Final menu at 1080p](playtest1/church/rat-king.jpg) / [Rest and the two focus changes at native size](playtest1/church/rat-poses.jpg) / [Lead Rat side reference](../../models/lead_rat/side.png)
+[1080p](playtest1/church/snarl.jpg) / [3440 by 1440 with reduced motion](playtest1/church/snarl-wide.jpg)
+
+The King bares his incisors under a slanted red eye. His brow, cheek and lower jaw move with the head through all four turns. The oak keeps the rope and three perches on fewer branches. Pale cuts follow the grain across the dark sky. Four small crater shadows on the moon’s edge leave the area behind the face and the crown clear.
+
+The Windows title film on seed 43 reached all three menu choices, entered and left Settings, and opened the Shire through Play. The 1080p film `3018700e` recorded a single 5.92 second idle frame. Neither the ultrawide reduced-motion film `4598ca33` nor the 1080p repeat `8c8f814d` reproduced it. Their slowest sampled idle frames were 21.50 and 64.00 ms respectively. The cause of the outlier remains unknown. Whisker tips can brush the robe as the head rises.
+
+## Earlier crater and sack pass
+
+[Earlier menu at 1080p](playtest1/church/rat-king.jpg) / [Rest and the two focus changes at native size](playtest1/church/rat-poses.jpg) / [Lead Rat side reference](../../models/lead_rat/side.png)
 
 The rat now has the low belly, rounded haunch, short legs and pointed snout of the in-game Lead Rat. The title’s separate prints keep its gold crown and add a cupped ear, incisors and a hooked ringed tail. The church and swinging bell stand farther down the hill at 62% scale on dim paper. The moon has crater shadows in place of rays. A stitched sack covers the hanging King’s whole head.
 

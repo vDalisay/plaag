@@ -138,58 +138,6 @@ def claw(base, ang, length, w0, curl, seed=0, n=7):
     return taper(pts, w0, .5, n=4)
 
 
-def moon_rim(shape, w, seed, min_dot=.25, run=(18, 60), gap=(5, 16), step=2.0, centre=None, radius=None, outside=True):
-    """Bone slivers inside `shape` along the edges that face the moon's middle, broken
-    into runs that taper at both ends; only where the shape stands on the night (outside
-    the disc), since on the moon itself the black needs no light."""
-    centre = np.array(centre if centre is not None else MOON_C, float)
-    radius = radius if radius is not None else MOON_RR
-    r = random.Random(seed)
-    out = []
-    for p in polys(shape):
-        ring = p.exterior
-        ln = ring.length
-        n = max(12, int(ln / step))
-        pts = np.array([ring.interpolate(ln * i / n).coords[0] for i in range(n + 1)])
-        ok, nrms = [], []
-        for i in range(n):
-            a, b = pts[i], pts[i + 1]
-            dd = b - a
-            l = np.linalg.norm(dd)
-            if l < 1e-6:
-                ok.append(False)
-                nrms.append(np.zeros(2))
-                continue
-            nr = np.array([dd[1], -dd[0]]) / l
-            mid = (a + b) / 2
-            if p.contains(Point(*(mid + nr * 0.7))):
-                nr = -nr
-            nrms.append(nr)
-            L = centre - mid
-            dist = np.linalg.norm(L)
-            L /= max(1e-6, dist)
-            off = dist > radius + 3 if outside else True
-            ok.append(float(nr @ L) > min_dot and off)
-        i = 0
-        while i < n:
-            if not ok[i]:
-                i += 1
-                continue
-            j = i
-            while j < n and ok[j]:
-                j += 1
-            k = i
-            while k < j:
-                e = min(j, k + max(3, int(r.uniform(*run) / step)))
-                if e - k >= 3:
-                    line = np.array([pts[q] - nrms[min(q, n - 1)] * w * .6 for q in range(k, e + 1)])
-                    out.append(sliver(line, w * r.uniform(.8, 1.15), r.uniform(.6, 1.0)))
-                k = e + max(1, int(r.uniform(*gap) / step))
-            i = j
-    g = U(*out) if out else Polygon()
-    return g.intersection(shape.buffer(-.4))
-
-
 # ------------------------------------------------------------------ the gallows oak
 # Where title_page.gd ties the King's rope (TREE_ROPE) and seats the perched crows
 # (PERCHES: x, y, scale, drawing), from the tree's foot.
@@ -223,105 +171,46 @@ def oak_parts():
     return B
 
 
-def twig_hand(base, ang, length, w0, seed, n=3):
-    """Crooked twigs out of a bough's end like the fingers of a hand: each bent once at a
-    knuckle, uneven in length, tapering to a point."""
-    r = random.Random(seed)
-    out = []
-    for k in range(n):
-        a = ang + (k - (n - 1) / 2) * .5 + r.uniform(-.12, .12)
-        l = length * r.uniform(.7, 1.1) * (1.0 if k != 1 else 1.15)
-        knuckle = (base[0] + math.cos(a) * l * .45, base[1] + math.sin(a) * l * .45)
-        a2 = a + r.choice([-1, 1]) * r.uniform(.3, .55)
-        tip = (knuckle[0] + math.cos(a2) * l * .55, knuckle[1] + math.sin(a2) * l * .55)
-        out.append(taper([base, knuckle + ('c',), tip], w0 * r.uniform(.85, 1.05), .5, n=4))
-    return U(*out)
-
-
-def oak_claws():
-    """The boughs' ends: hands of crooked twigs, and a few bent twigs off the limbs."""
-    return [
-        twig_hand((-398, -377), -2.0, 44, 7, 1),
-        twig_hand((-148, -386), -1.8, 40, 6, 2),
-        twig_hand((-139, -466), -2.0, 34, 5, 3),
-        twig_hand((-79, -472), -1.6, 30, 4.4, 4, 2),
-        twig_hand((-15, -462), -1.2, 34, 5, 5),
-        twig_hand((67, -330), -1.4, 34, 5, 6),
-        twig_hand((-246, -326), -1.9, 34, 6, 7, 2),
-        twig_hand((126, -280), -.7, 30, 6, 8, 2),
-        twig_hand((-60, -122), 2.6, 22, 6, 9, 1),
-    ]
-
 def tree_layers():
+    """One crooked silhouette. The old gallows and arm keep all three perches."""
     B = oak_parts()
-    claws = oak_claws()
-    # The right crown reaches over the black. Leave slits of sky between the
-    # smaller returning limbs, and open the fork of the trunk to a long hollow.
-    crooked = [
-        ([(10,-163),(62,-190),(117,-184),(150,-206),(183,-205),(225,-224)],23),
-        ([(109,-185),(148,-165),(183,-170),(216,-156)],11),
-        ([(153,-206),(168,-243),(188,-256),(195,-294)],10),
-        ([(168,-244),(158,-268),(165,-285)],5),
-        ([(6,-180),(11,-106),(55,-70),(91,-50),(87,-34)],25),
-        ([(34,-94),(62,-110),(92,-104),(123,-124)],10),
-        ([(57,-109),(70,-132),(92,-149)],5),
-        ([(-42,-301),(-20,-338),(21,-345),(46,-385),(95,-406)],23),
-        ([(17,-345),(37,-335),(88,-360),(108,-398),(134,-410)],11),
-        ([(44,-379),(38,-414),(51,-450)],8),
-        ([(86,-360),(145,-361),(181,-390)],6),
-        ([(-147,-318),(-184,-350),(-203,-390),(-247,-409),(-265,-446)],12),
-        ([(-200,-386),(-173,-408),(-177,-443)],6),
-        ([(-243,-408),(-282,-410),(-309,-397)],5),
-        ([(-321,-344),(-347,-374),(-341,-402),(-376,-431)],9),
-        ([(-352,-353),(-384,-350),(-401,-331),(-428,-345)],8),
-        ([(-282,-337),(-303,-365),(-331,-375)],6),
-        ([(-52,-239),(-117,-244),(-167,-267),(-200,-262)],14),
-        ([(-189,-302),(-240,-292),(-257,-271)],8)]
-    for j,(points,width) in enumerate(crooked):
-        claws.append(taper(points,width,.4,mid=width*.47))
-        if width >= 8:
-            x,y = points[-2]
-            dx,dy = np.subtract(points[-1],points[-2])
-            claws.append(twig_hand((x,y),math.atan2(dy,dx)+(.68 if j%2 else -.65),31,4,63+j,2))
-    ink = U(*[b.shape for b in B.values()], *claws)
-    moon = MOON_C
-    cuts = []
-    # The trunk's bark: long ridges up its moon side, fissured by the grain, dying toward
-    # the right; a second, sparser family on the right flank where the night is.
+    # Broad forks leave sky between the birds and the two broken tips.
+    limbs = [
+        Bough([(-378,-365),(-397,-398,'c'),(-393,-420),(-414,-449)], [12,8,5,.3], 743),
+        Bough([(-292,-338),(-325,-372,'c'),(-361,-381)], [11,5,.3], 744),
+        Bough([(-146,-318),(-184,-347,'c'),(-198,-389),(-240,-416)], [16,11,6,.4], 745),
+        Bough([(-195,-383),(-184,-405),(-187,-438)], [6,4,.4], 746),
+        Bough([(-30,-315),(23,-343,'c'),(47,-388),(89,-409)], [23,15,7,.4], 747),
+        Bough([(19,-341),(60,-343,'c'),(91,-373)], [10,6,.4], 748),
+        Bough([(126,-278),(166,-282,'c'),(201,-311)], [13,7,.4], 749),
+        Bough([(10,-154),(63,-179),(117,-172,'c'),(160,-202),(214,-208)],
+              [30,21,15,8,.35], 750),
+        Bough([(148,-196),(159,-231),(191,-252)], [9,6,.35], 751),
+    ]
+    ink = U(*[b.shape for b in B.values()], *[b.shape for b in limbs])
+    # Each moonlit edge ends in black. No outline round the twigs on the night.
+    def ridge(limb, width, offset, start=0, end=1):
+        return sliver(limb.run(start,end,offset),width,.65)
+    night = U(ridge(B['arm_r'],6.2,-.54),ridge(B['arm_up'],4.8,-.52),
+              ridge(B['gallows'],4.8,.58,.68),ridge(limbs[0],3.7,-.43),
+              ridge(limbs[4],5.2,-.4),ridge(limbs[5],3.8,-.23),
+              ridge(limbs[6],4.7,-.35),ridge(limbs[7],5.8,-.54),
+              ridge(limbs[8],4,-.23),ridge(B['trunk'],5.5,.69,.07,.63),
+              ridge(B['root_r'],4.5,-.4))
+    rim = night.difference(Point(*MOON_C).buffer(MOON_RR+2))
     tr = B['trunk']
-    side = tr.lit_side(moon)
-    cuts.append(tr.bark(26, side, 3.0, 4.6, 26, 70, .06, .97, .2, 31))
-    cuts.append(tr.bark(9, -side, 2.2, 3.2, 14, 34, .1, .9, -.5, 32))
-    # The boughs: a run or two along the top, the light catching their lit side.
-    for name, (cnt, w0, w1, l0, l1) in {'gallows': (16, 2.6, 4.0, 20, 58), 'leader': (9, 2.6, 3.8, 18, 44), 'crown_l': (6, 2.2, 3.2, 16, 36),
-                                         'crown_r': (5, 2.2, 3.0, 14, 30), 'arm_r': (8, 2.4, 3.4, 16, 40), 'stub_l': (4, 2.2, 3.2, 12, 26),
-                                         'root_l': (4, 2.4, 3.4, 12, 26), 'root_r': (4, 2.2, 3.2, 12, 26), 'g_up': (3, 2.0, 2.8, 12, 24),
-                                         'arm_up': (3, 2.0, 2.6, 12, 22)}.items():
-        b = B[name]
-        cuts.append(b.bark(cnt, b.lit_side(moon), w0, w1, l0, l1, .05, .95, .1, 40 + len(name) * 7))
-    # A knot on the trunk: a split lens of black, its lips caught by the light, the grain
-    # parting round it.
-    kc = (-14, -146)
-    knot = S((kc[0] - 3, kc[1] - 14, 'c'), (kc[0] + 2.4, kc[1] - 4), (kc[0] + 2.6, kc[1] + 6), (kc[0] - 1, kc[1] + 15, 'c'), (kc[0] - 5.4, kc[1] + 5), (kc[0] - 6, kc[1] - 5))
-    ring = U(sliver(np.array([(kc[0] - 6, kc[1] - 18), (kc[0] - 10, kc[1] - 6), (kc[0] - 10, kc[1] + 6), (kc[0] - 5, kc[1] + 19)]), 3.4, .6),
-             sliver(np.array([(kc[0] + 4, kc[1] - 9), (kc[0] + 6.4, kc[1]), (kc[0] + 5, kc[1] + 9)]), 2.2, .7))
-    # The torn ends' raw wood: splinters of light in the break.
-    torn = G((-432, -396, -424, -382, 2.6, .6), (148, -326, 140, -314, 2.2, -.4), (-86, -132, -80, -121, 2.4, .5), (57, -90, 54, -82, 1.8, .3))
-    # The rope round the gallows limb: three turns cut across it, the knot under.
-    rope = G((-300, -350, -292, -327, 2.6, -1.2), (-293, -351, -285, -328, 2.4, -1.0), (-286, -350, -279, -330, 2.2, -.8))
-    # A split down the trunk where it forks: a black slit between two lips of light.
-    split = U(G((-28, -232, -14, -176, 2.8, 2.0)), G((-21, -236, -6, -180, 2.0, 2.2)))
-    bark = U(*cuts).difference(knot.buffer(5.4)).difference(rope.buffer(2.0))
-    bark = U(bark, ring, torn, rope, split).intersection(ink.buffer(-1.6))
-    bark = bark.difference(knot)
-    # The moon's light on the edges that stand on the night.
-    rim_ = moon_rim(ink, 3.0, 61, .2, run=(16, 54), gap=(6, 18))
-    # Fine tips need daylight on both sides over the dark field.
-    night = ink.buffer(1.65).difference(Point(*moon).buffer(MOON_RR-2))
-    grain = G((2,-171,-17,-56,6,-14),(-21,-98,-29,-32,4,9),(-14,-116,-35,-42,2.7,8),
-              (21,-163,68,-185,4,-4),(60,-185,131,-192,3,3),(-29,-317,21,-344,3,-3),
-              (-198,-312,-249,-314,3.5,-9),(-198,-319,-232,-317,2,-4))
-    return [('b',night),('k',ink),('b',U(bark,rim_,grain.intersection(ink.buffer(-1.5))))]
+    grain = U(tr.bark(8, tr.lit_side(MOON_C), 2.8, 5.0, 42, 84, .09, .84, .3, 31),
+              B['gallows'].bark(5, -1, 2.0, 3.6, 32, 59, .08, .9, .3, 36))
+    # Lift the grain as the trunk bends. A few chips mark a broken stump.
+    split = G((2,-171,-17,-56,6.6,-14),(-21,-98,-29,-32,4,9),
+              (-29,-232,-14,-178,3.8,3),(-21,-232,-9,-188,1.8,2),
+              (19,-157,48,-187,4.6,-5),(52,-207,88,-239,2.4,-3),
+              (27,-152,74,-171,3.5,-4),(68,-172,118,-175,2.0,4),
+              (-25,-316,15,-342,3,-4),(-198,-312,-249,-314,3.5,-9),
+              (-49,-128,-62,-123,2.8,.4),(-71,-124,-58,-120,1.6,.5))
+    rope = G((-300,-350,-292,-327,2.6,-1.2),(-293,-351,-285,-328,2.4,-1.0),
+             (-286,-350,-279,-330,2.2,-.8))
+    return [('k',ink),('b',U(rim,U(grain,split,rope).intersection(ink.buffer(-1.3))))]
 
 
 def perch_on(name, x, B=None):
