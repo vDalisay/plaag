@@ -47,7 +47,6 @@ const UPGRADES := {
 	"unlock_hellmouth": ["ossuary", "The Hellmouth", "The street's jaw may wake in a Run.", ["Unlocks Abomination"]],
 	"unlock_clock": ["ossuary", "The Ossuary Clock", "The bone dial may wake in a Run.", ["Unlocks Abomination"]],
 	"unlock_ship": ["ossuary", "The Plague Ship", "The galley may wake in a Run.", ["Unlocks Abomination"]],
-	"unlock_great_crow": ["ossuary", "The Great Crow", "The great bird may wake in a Run.", ["Unlocks Abomination"]],
 	"unlock_burrow": ["throne", "Burrow", "Tunnel beneath the street, untouchable.", ["Unlocks move"]],
 	"unlock_rooftop": ["throne", "Rooftop Run", "Race over roofs beyond every blow.", ["Unlocks move"]],
 	"unlock_swap": ["throne", "Swap", "Trade places with your farthest follower.", ["Unlocks move"]],
@@ -70,7 +69,7 @@ const STEP := {
 	"start_rats": 2.0, "first_hand": 10.0,
 	"running_feed": 1.0, "fetch": 8.0, "rage_auto": 1.0,
 	"wide_hand": 1.0, "grasp": 1.0, "lock": 1.0, "lean": 0.25,
-	"unlock_danse": 1.0, "unlock_hellmouth": 1.0, "unlock_clock": 1.0, "unlock_ship": 1.0, "unlock_great_crow": 1.0,
+	"unlock_danse": 1.0, "unlock_hellmouth": 1.0, "unlock_clock": 1.0, "unlock_ship": 1.0,
 	"unlock_burrow": 1.0, "unlock_rooftop": 1.0, "unlock_swap": 1.0,
 	"unlock_bloaters": 1.0, "unlock_plague_bearers": 1.0, "unlock_sewer_brutes": 1.0, "unlock_runners": 1.0,
 	"unlock_tally": 1.0, "unlock_knot": 1.0, "unlock_rib": 1.0, "unlock_glass": 1.0,
@@ -89,7 +88,7 @@ const PRICE := {
 	"reroll": [400, 25.0], "banish": [5000, 20.0], "skip": [3000, 20.0], "luck": [8000, 20.0],
 	"wide_hand": [600, 6.0], "grasp": [1500, 6.0], "lock": [800, 1.0], "lean": [500, 18.0],
 	"curse": [1600, 8.0], "revival": [5000000, 1.0],
-	"unlock_danse": [400, 1.0], "unlock_hellmouth": [800, 1.0], "unlock_clock": [1500, 1.0], "unlock_ship": [2500, 1.0], "unlock_great_crow": [4000, 1.0],
+	"unlock_danse": [400, 1.0], "unlock_hellmouth": [800, 1.0], "unlock_clock": [1500, 1.0], "unlock_ship": [2500, 1.0],
 	"unlock_burrow": [250, 1.0], "unlock_rooftop": [350, 1.0], "unlock_swap": [450, 1.0],
 	"unlock_bloaters": [250, 1.0], "unlock_plague_bearers": [350, 1.0], "unlock_sewer_brutes": [300, 1.0], "unlock_runners": [300, 1.0],
 	"unlock_tally": [600, 1.0], "unlock_knot": [1200, 1.0], "unlock_rib": [500, 1.0], "unlock_glass": [700, 1.0],
@@ -111,7 +110,7 @@ const PARENTS := {
 	"unlock_rib": "banish", "skip": "unlock_rib",
 	"wide_hand": "reroll", "grasp": "wide_hand", "unlock_glass": "wide_hand", "lock": "unlock_glass", "lean": "lock",
 	"unlock_danse": "", "curse": "unlock_danse", "unlock_hellmouth": "unlock_danse", "unlock_clock": "unlock_hellmouth",
-	"unlock_ship": "unlock_clock", "unlock_great_crow": "unlock_ship", "revival": "unlock_great_crow",
+	"unlock_ship": "unlock_clock", "revival": "unlock_ship",
 }
 
 ## The old Nest, for the one refund migrate() pays: each old id's price per rank.

@@ -513,6 +513,8 @@ func _set_stick(dir: Vector2) -> void:
 
 func _pan_film() -> void:
 	await _wait(0.5)
+	# A returning player. The first-visit lesson focuses a purchase of its own.
+	Run.nest_taught = true
 	var nest := await _open(PART, 20000)
 	if nest == null:
 		return

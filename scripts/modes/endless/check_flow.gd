@@ -3245,18 +3245,18 @@ func check_arsenal() -> void:
 		forms_ok = forms_ok and base_forms.has(f)
 	for f: String in Arsenal.LOCKED_ABOMINATIONS:
 		forms_ok = forms_ok and not base_forms.has(f)
-	check(forms_ok, "Arsenal: base set leaves only the six starting Abominations in rows()")
+	check(forms_ok, "Arsenal: base set leaves only the seven starting Abominations in rows()")
 
-	# Live Awakening test: Great Crow (crow_call + crow_peck) is locked, so its pair
+	# Live Awakening test: The Black Mother (march + runner) is locked, so its pair
 	# wakes both Evolutions on their own without waking the Abomination.
 	scene.abomination = ""
-	for weapon_id: String in ["crow_call", "crow_peck"]:
+	for weapon_id: String in ["march", "runner"]:
 		var wp: PerkDef = scene.perks[weapon_id]
 		while int(scene.stacks.get(weapon_id, 0)) < wp.max_stacks:
 			scene.grant_perk(weapon_id)
 		if not scene.stacks.has(wp.partner):
 			scene.grant_perk(wp.partner)
-	check(scene.evolved.has("crow_call") and scene.evolved.has("crow_peck") and scene.abomination == "",
+	check(scene.evolved.has("march") and scene.evolved.has("runner") and scene.abomination == "",
 		"Arsenal: locked Abomination does not wake from its pair while both Evolutions work on their own")
 
 	var march_def: PerkDef = scene.perks["march"]

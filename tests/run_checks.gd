@@ -460,9 +460,9 @@ func check_nest() -> void:
 		"rage_start": 320, "rage_fill": 400, "rage_burn": 500,
 		"running_feed": 400, "fetch": 350, "rage_auto": 600,
 	}
-	check(NEST_SCRIPT.UPGRADES.size() == 46, "Nest holds 46 upgrades (29 existing + Grasp + 16 Arsenal unlocks)")
-	check(NEST_SCRIPT.ranks_total() == 96, "Nest holds 96 ranks total (%d)" % NEST_SCRIPT.ranks_total())
-	check(NEST_SCRIPT.cost_total() == 57827800, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
+	check(NEST_SCRIPT.UPGRADES.size() == 45, "Nest holds 45 upgrades (29 existing + Grasp + 15 Arsenal unlocks)")
+	check(NEST_SCRIPT.ranks_total() == 95, "Nest holds 95 ranks total (%d)" % NEST_SCRIPT.ranks_total())
+	check(NEST_SCRIPT.cost_total() == 57823800, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
 	check(NEST_CUTS.NODES.size() == NEST_SCRIPT.UPGRADES.size() and NEST_CUTS.PATHS.size() == NEST_SCRIPT.UPGRADES.size(),
 		"Nest cuts define a node and tunnel for every upgrade")
 	var tree_ok := true
@@ -539,14 +539,14 @@ func check_arsenal() -> void:
 	for item_id: String in ARSENAL_SCRIPT.LOCKS:
 		var nid: String = String(ARSENAL_SCRIPT.LOCKS[item_id])
 		trunk_ok = trunk_ok and NEST_SCRIPT.UPGRADES.has(nid) and NEST_SCRIPT.top(nid) == 1 and int(children_of.get(nid, 0)) >= 1
-	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 16,
-		"All 16 Arsenal unlocks exist in the Nest with 1 rank and sit on the trunk with a child")
-	# The Black Mother is the first Abomination unlock in the Ossuary, ahead of the other four.
+	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 15,
+		"All 15 Arsenal unlocks exist in the Nest with 1 rank and sit on the trunk with a child")
+	# The Black Mother is the first Abomination unlock in the Ossuary, ahead of the other three.
 	check(NEST_SCRIPT.parent("unlock_danse") == "" and NEST_SCRIPT.parent("curse") == "unlock_danse" and NEST_SCRIPT.parent("unlock_hellmouth") == "unlock_danse"
 		and NEST_SCRIPT.parent("unlock_clock") == "unlock_hellmouth" and NEST_SCRIPT.parent("unlock_ship") == "unlock_clock"
-		and NEST_SCRIPT.parent("unlock_great_crow") == "unlock_ship" and NEST_SCRIPT.parent("revival") == "unlock_great_crow",
-		"The Black Mother is the Ossuary root, ahead of the other four Abominations, Revival and the optional Curse")
-	# Open/closed table on an empty save: 6 base Abominations and 3 base moves open; 16 locked items closed.
+		and NEST_SCRIPT.parent("revival") == "unlock_ship" and ARSENAL_SCRIPT.open("great_crow"),
+		"The Black Mother is the Ossuary root, ahead of the other three Abominations, Revival and the optional Curse")
+	# Open/closed table on an empty save: 7 base Abominations and 3 base moves open; 15 locked items closed.
 	var base_ok := true
 	for id: String in ARSENAL_SCRIPT.BASE_ABOMINATIONS + ARSENAL_SCRIPT.BASE_MOVES:
 		base_ok = base_ok and ARSENAL_SCRIPT.open(id)
@@ -554,7 +554,7 @@ func check_arsenal() -> void:
 	for id: String in ARSENAL_SCRIPT.LOCKS:
 		locked_ok = locked_ok and not ARSENAL_SCRIPT.open(id)
 	check(base_ok and locked_ok and ARSENAL_SCRIPT.open_count() == 0,
-		"Base-set Arsenal opens starting Abominations/moves and locks all 16 unlockables")
+		"Base-set Arsenal opens starting Abominations/moves and locks all 15 unlockables")
 	# Buying/forcing each unlock opens its item and leaves the rest closed.
 	var single_ok := true
 	for id: String in ARSENAL_SCRIPT.LOCKS:

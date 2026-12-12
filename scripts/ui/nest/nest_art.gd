@@ -36,7 +36,6 @@ const CHAMBERS := {
 	"i_unlock_hellmouth": [["hellmouth", 50, 50, 1.0]],
 	"i_unlock_clock": [["nest_clock", 50, 50, 1.0]],
 	"i_unlock_ship": [["ship", 50, 50, 1.0, -6]],
-	"i_unlock_great_crow": [["great_crow", 50, 50, 1.0]],
 }
 
 

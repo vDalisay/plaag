@@ -43,3 +43,9 @@ In Town on seed 43, isolated film `28b0fa11` recorded 1.25 damage for standing s
 A second street run, `a7b05f22`, put a moving follower just ahead of the snout and moved it behind the front within a single tick. It lost exactly one health. The stationary hit, sidestep, wall, interruption and meal checks still passed.
 
 In the first full flow check the Gather fixture moved from 5 m to 8.4 m away before the 8 m pull could take effect. Holding the Lead Rat still for this measurement leaves the normal movement and both pickup radii intact in play. The final quick pass `474c905e`, Endless flow `3f88e40a` and First Night `8f14e72b` passed 138, 295 and 61 checks respectively. This pass did not benchmark a late-game Colony.
+
+## Great Crow availability in the same build
+
+Great Crow is one of seven starting forms. Revival now follows Plague Ship. No refund was requested for the removed node. The initial reward rules still apply. In the isolated Town scene `b3ccede7` with the base Arsenal and zero purchased ranks, granting the two Crow abilities and their partners triggered Great Crow. Plague Ship was still locked. This exercise checked eligibility and transformation, not how long it takes to acquire a pair through random hands.
+
+The quick checks `7d9e4258` and complete Endless flow `045c1c1f` passed again. Nest film `cd59a93e` opened a first-visit lesson that moved focus to a suggested purchase. The camera test now represents a returning player. The repeat `e7f2edf8` passed, including focus on Revival, buying while panned, and reopening at the last purchase.
