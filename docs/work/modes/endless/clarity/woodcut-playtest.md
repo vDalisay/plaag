@@ -8,7 +8,15 @@ description: Second December playtest list for Black Death and checks in the sep
 
 [Compare the game captures](woodcut/window.html) · [Menu art and flight drawings](../../../ui/menus/title-oak.md) · [Previous feedback](playtest.md) · [Earlier list](README.md#the-18-interrupted-requests)
 
-## Meal size and movement
+## Branching veins at the edges
+
+[Two bites in motion](woodcut/feeding-pulse.gif) · [1080p](woodcut/feeding-veins.jpg) · [Reduced motion](woodcut/feeding-veins-reduced.jpg) · [401 rats](woodcut/feeding-swarm.jpg)
+
+Ordinary meals now show curved, branching vessels in the dark margins. One side fills a drawing before the other, alternating with each bite. The pressure moves from the root to the tips over four drawings. Reduced motion keeps the two main vessels small and omits the pressure wave. The effect stays within the outer 12.4% on each side, even at maximum stretch. The hot path draws at most four cached shapes and two partial red overlays.
+
+In the first 720p cut the top branch met the claw icon. Lowering its starting point left a gap. In the revised 1080p Town run `237b16e1` on seed 43, a cat, pigeon and pig showed the veins, a Knight brought the jaws, then another pigeon returned to veins. The final cat used reduced motion. All 21 checks passed. The one-second crop shows 30 consecutive frames with the art stepped at 12 drawings per second. The 720p Town run `e7362e0c` added 400 rats before the Lead Rat fed on a pig. The sides and crown remained distinct. This was a visual check with a staged swarm. It does not measure late-game performance.
+
+## Earlier meal size and movement pass
 
 [Cat](woodcut/quick-meal.jpg) · [Knight](woodcut/elite-meal.jpg)
 

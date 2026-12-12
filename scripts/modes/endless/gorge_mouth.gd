@@ -1,4 +1,4 @@
-## An ordinary meal sends fine cracks in from the sides. Only a marked Elite
+## An ordinary meal sends branching veins in from the sides. Only a marked Elite
 ## or boss brings the mouth round the page. Gums with their teeth are cut
 ## in gorge_cuts.gd and come in from the edges, rats push in at the sides behind them,
 ## blood hangs off the gums, stretches and tears, and every bite snaps it all inwards.
@@ -7,6 +7,7 @@
 ## middle. Reduced motion holds a thin one still; FX Reduced leaves out rats and ropes.
 extends "res://scripts/vfx/gorge_vignette.gd"
 
+const Veins := preload("res://scripts/vfx/gorge_veins.gd")
 const CUTS := "res://scripts/vfx/gorge_cuts.gd"
 const FILL := {"k": Woodcut.INK, "b": Woodcut.BONE, "r": Woodcut.RED}
 const CORNER := 0.84
@@ -72,6 +73,8 @@ func _print_all() -> void:
 	for r in rats.size():
 		for g in 2:
 			all["rat_%d_%d" % [r, g]] = rats[r][g]
+	# Upload the small meals first. The upload queue pops from the end.
+	all.merge(Veins.CUTS)
 	for piece: String in all:
 		var box: Rect2 = all[piece][0]
 		var svg := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%.1f" height="%.1f" viewBox="%.1f %.1f %.1f %.1f">' % [box.size.x, box.size.y, box.position.x, box.position.y, box.size.x, box.size.y]])
@@ -147,60 +150,51 @@ func follow(intensity: float, delta: float) -> void:
 		queue_redraw()
 
 
-# Separate fractures, in 720-high page units. They open at the outer edge,
-# then a second, smaller cut follows a branch inward on the next bite.
-const SPLITS := [
-	[false, 0.44, [Vector2(-2,0), Vector2(32,7), Vector2(43,3), Vector2(68,18), Vector2(91,16), Vector2(122,35)], Vector2(62,-15)],
-	[true, 0.64, [Vector2(-2,0), Vector2(27,-16), Vector2(51,-11), Vector2(56,-19), Vector2(95,-25), Vector2(109,-38)], Vector2(85,7)],
-	[true, 0.26, [Vector2(-2,0), Vector2(23,7), Vector2(35,21), Vector2(52,19), Vector2(77,32)], Vector2(58,48)],
-	[false, 0.74, [Vector2(-2,0), Vector2(17,-4), Vector2(34,-2), Vector2(52,-21), Vector2(73,-28)], Vector2(55,7)],
+# Cut, pressure overlay, side, height, size, vertical reflection, delay.
+# Keep the long branches between HUD clusters and away from the Lead Rat.
+const VESSELS := [
+	["vein_a", "pulse_a", 1.0, 0.515, 1.0, 1.0, 0.00],
+	["vein_b", "pulse_b", -1.0, 0.62, 0.96, 1.0, 0.06],
+	["vein_c", "", -1.0, 0.29, 0.82, 1.0, 0.16],
+	["vein_c", "", 1.0, 0.76, 0.69, -1.0, 0.23],
 ]
+# A bite fills the root first, the forks afterwards. The red then drains
+# towards the tips while the ink underneath stays put.
+const PRESSURE := [Vector2(0, 0.32), Vector2(0, 0.71), Vector2(0.27, 1.0), Vector2(0.62, 1.0)]
 
 
-func _cracks() -> void:
+func _veins() -> void:
 	var calm := UiKit.reduce_motion()
-	var k := minf(size.y / 720.0, size.x / 1040.0)
-	var beat := 0.0 if calm or _since >= SNAP.size() else float(SNAP[_since])
 	var few := calm or Settings.effects_level == 0
-	for i in (2 if few else SPLITS.size()):
-		var split: Array = SPLITS[i]
-		var side := -1.0 if split[0] else 1.0
-		var amount := smoothstep(0.06 * i, 0.92, _strength)
-		if amount < 0.02:
+	var k := minf(size.y / 720.0, size.x / 1220.0)
+	for i in (2 if few else VESSELS.size()):
+		var vein: Array = VESSELS[i]
+		var piece: String = vein[0]
+		var side: float = vein[2]
+		var amount := smoothstep(float(vein[6]), 0.94, _strength)
+		if amount < 0.02 or not _pieces.has(piece):
 			continue
-		var reach := (0.50 if calm else 0.84 + beat * (0.26 if i % 2 == _beat % 2 else 0.1))
-		var base := Vector2(size.x if split[0] else 0.0, size.y * float(split[1]))
-		draw_set_transform(base, 0.0, Vector2(side * k * amount * reach, k * amount))
-		var path: Array = split[2]
-		_split(path, 6.5 if i < 2 else 4.0, not few)
-		if not few and amount > 0.52:
-			var end: Vector2 = split[3]
-			var start: Vector2 = path[2]
-			var d := end - start
-			_split([start, start + Vector2(d.x * 0.56, d.y * 0.24), end], 3.4, false)
+		var age := _since - (i + _beat) % 2
+		var pulse := 0.0 if calm or age < 0 or age >= SNAP.size() else float(SNAP[age])
+		var scale := k * float(vein[4]) * (0.66 if calm else 1.0)
+		var root := Vector2(size.x if side < 0.0 else 0.0, size.y * float(vein[3]))
+		var stretch := Vector2(side * amount * (1.0 + pulse * 0.045), float(vein[5]) * sqrt(amount))
+		draw_set_transform(root, 0.0, stretch * scale)
+		draw_texture_rect(_pieces[piece][1], _pieces[piece][0], false)
+		var flow: String = vein[1]
+		if not few and age >= 0 and age < PRESSURE.size() and _pieces.has(flow):
+			var window: Vector2 = PRESSURE[age]
+			var box: Rect2 = _pieces[flow][0]
+			var strip := Rect2(window.x, 0, window.y - window.x, 1)
+			var tex: Texture2D = _pieces[flow][1]
+			var dest := Rect2(box.position + strip.position * box.size, strip.size * box.size)
+			draw_texture_rect_region(tex, dest, Rect2(strip.position * tex.get_size(), strip.size * tex.get_size()))
 	draw_set_transform(Vector2.ZERO)
-
-
-func _split(path: Array, width: float, lit: bool) -> void:
-	for i in range(1, path.size()):
-		var a: Vector2 = path[i - 1]
-		var b: Vector2 = path[i]
-		var u := float(i - 1) / (path.size() - 1)
-		var v := float(i) / (path.size() - 1)
-		var p := Vector2.DOWN * width * (1.0 - u)
-		var q := Vector2.DOWN * width * (1.0 - v)
-		if i == path.size() - 1:
-			draw_colored_polygon(PackedVector2Array([a - p, b, a + p]), Woodcut.INK_COLOR)
-		else:
-			draw_colored_polygon(PackedVector2Array([a - p, b - q, b + q, a + p]), Woodcut.INK_COLOR)
-			draw_colored_polygon(PackedVector2Array([a - p * 0.45, b - q * 0.3, b + q * 0.5, a + p * 0.36]), Woodcut.RED_COLOR)
-		if lit and i in [1, 3]:
-			draw_colored_polygon(PackedVector2Array([a - p, b - q, a - p * 0.55]), Woodcut.BONE_COLOR)
 
 
 func _draw() -> void:
 	if _small:
-		_cracks()
+		_veins()
 		return
 	if _pieces.is_empty():
 		return
