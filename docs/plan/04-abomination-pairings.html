@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black Death · Abomination pairings</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#100f10;color:#eee4ce;font:17px/1.53 Georgia,serif}
+main{width:min(1010px,93%);margin:2.5rem auto 4rem}small,label,.meta,button,select{font:500 14px/1.4 system-ui,sans-serif}
+small,label{display:block;color:#db9b83;font-size:12px;font-weight:650;letter-spacing:.11em;text-transform:uppercase}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,4.6vw,3.8rem);font-weight:400;line-height:1.15;letter-spacing:-.03em;margin:.4rem 0}
+h2{font-size:1.8rem;font-weight:normal;line-height:1.2;margin:.4rem 0}h3{font-size:1.35rem;font-weight:normal;color:#ffdfaa}
+header p,.meta{color:#c6bbac;max-width:76ch}section,.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem}
+.pick{margin:1.5rem 0 1rem}select,button{width:100%;text-align:left;color:#f6ead3;border:1px solid #6c5746;background:#221c1b;border-radius:3px;padding:.7rem;cursor:pointer}
+select{font-size:16px;margin-top:.4rem}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #ffdb9c;outline-offset:3px}
+#pair{border-left:4px solid #c8735f;background:#291c1a;padding:clamp(1rem,3vw,1.65rem);margin-bottom:1.5rem}
+#pair p{max-width:78ch;font-size:1.16rem}#pair .meta{margin-top:.75rem}
+article{padding:.75rem 0 1rem;border-top:1px solid #584438}article p{margin:.5rem 0}
+ul{padding:0;margin:.6rem 0 0;list-style:none}li{padding:.22rem 0;border-bottom:1px dotted #423934}li span{color:#daac72}
+details{margin-top:1rem}summary{cursor:pointer;color:#ecd1a3}nav{display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin:.75rem 0}
+button:hover,button[aria-pressed=true]{background:#682b27;border-color:#c8735f}button b{display:block;color:#ffe1a9}
+footer{padding-top:1.2rem;margin-top:1.5rem;border-top:1px solid #594736}
+@media(max-width:620px){main{margin-top:1.25rem}section{display:block}.pick{gap:.55rem}select{font-size:15px;padding:.6rem .25rem}article{padding-bottom:1.5rem}}
+</style></head>
+<body><main>
+<header><small>Black Death · Rise of the Rat King &nbsp; / &nbsp; Design draft</small>
+<h1>What happens when they meet?</h1>
+<p>Choose two Sources to look up their shared Rare Perk. You can mix any number in a Run. The first to reach four active stacks across two different Perks transforms the Colony.</p></header>
+<div class="pick"><label>First Source<select id="a"></select></label><label>Second Source<select id="b"></select></label></div>
+<div id="pair" aria-live="polite"></div><section id="forms"></section>
+<h3 id="other"></h3><nav id="matches" aria-label="Other pairings"></nav>
+<details><summary>21 shared Colony Perks</summary><p class="meta">Shared Perks contribute no transformation progress.</p><ul id="universal"></ul></details>
+<footer class="meta">11 Sources · 55 Rare combinations · 109 existing Perks · 22 upgrades<br>Arrows show proposed higher-tier upgrades. A missing base puts its upgrade to sleep. All names, effects and assignments are for review.</footer>
+</main><script>
+const data={
+ "sources": [
+  {
+   "name": "Rat Wheel",
+   "action": "Circle a pack to keep it on the rim. Holding Surge extends the outer reach, leaving the inside exposed.",
+   "signature": "Tail Flail",
+   "bonus": "Adds a counter-rotating outer tooth.",
+   "perks": [
+    [
+     "Tail Flail",
+     "Millwheel"
+    ],
+    [
+     "Drawn Sinew",
+     ""
+    ],
+    [
+     "Gnaw",
+     ""
+    ],
+    [
+     "Long Teeth",
+     ""
+    ],
+    [
+     "Overbite",
+     ""
+    ],
+    [
+     "Rat King's Crown",
+     ""
+    ],
+    [
+     "Rat King",
+     ""
+    ],
+    [
+     "Tide of Teeth",
+     "Jawbreaker"
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Great Crow",
+   "action": "Pick a line through a pack, then dive past it. Corpses and rooftops set up the next pass.",
+   "signature": "Carrion Call",
+   "bonus": "A wingman peels off to cut across the first dive.",
+   "perks": [
+    [
+     "Carrion Call",
+     "The Murder Dives"
+    ],
+    [
+     "Carrion Feast",
+     ""
+    ],
+    [
+     "Eye-Pecker",
+     "The Star's Eyes"
+    ],
+    [
+     "Black Wings",
+     ""
+    ],
+    [
+     "Carrion Tide",
+     ""
+    ],
+    [
+     "The Wild Hunt",
+     ""
+    ],
+    [
+     "Pied Piper",
+     ""
+    ],
+    [
+     "Red Heels",
+     ""
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Great Bubo",
+   "action": "Curve back across infected ground. Let a sore ripen, then rupture it ahead of pursuers.",
+   "signature": "Weeping Sores",
+   "bonus": "The first ripe sore buds a second one farther along the trail.",
+   "perks": [
+    [
+     "Weeping Sores",
+     "Confluent Pox"
+    ],
+    [
+     "Dirty Lancet",
+     ""
+    ],
+    [
+     "Bubo Rupture",
+     "Black Orchard"
+    ],
+    [
+     "Contagion",
+     ""
+    ],
+    [
+     "Plague-bearers",
+     "Black Fog"
+    ],
+    [
+     "Fleas",
+     ""
+    ],
+    [
+     "Foul Air",
+     ""
+    ],
+    [
+     "Flea Swarm",
+     ""
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Maw King",
+   "action": "Trade part of the Colony for bulk. Leap into a group, swallow, then turn to expel the meal.",
+   "signature": "Pounce",
+   "bonus": "The landing sends a short shock ahead. The transformation alone never opts a player into Cannibal.",
+   "perks": [
+    [
+     "Cannibal",
+     "Bottomless Gullet"
+    ],
+    [
+     "Second Stomach",
+     ""
+    ],
+    [
+     "Lard",
+     ""
+    ],
+    [
+     "Royal Belch",
+     ""
+    ],
+    [
+     "Ham Hocks",
+     ""
+    ],
+    [
+     "Pounce",
+     "Kingfall"
+    ],
+    [
+     "Bad Supper",
+     ""
+    ],
+    [
+     "Royal Table",
+     ""
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Living Tide",
+   "action": "Gather a broad front, Surge to carry enemies, then recall before the rear is stranded.",
+   "signature": "The Press",
+   "bonus": "A smaller second rank follows the crest.",
+   "perks": [
+    [
+     "The Press",
+     "The Crush"
+    ],
+    [
+     "Muster",
+     ""
+    ],
+    [
+     "Surge Reach",
+     ""
+    ],
+    [
+     "Strength in Numbers",
+     ""
+    ],
+    [
+     "Shoulder to Shoulder",
+     ""
+    ],
+    [
+     "Sheltered Brood",
+     ""
+    ],
+    [
+     "Surge Shockwave",
+     "Drumbeat"
+    ],
+    [
+     "Runners",
+     "Black Lightning"
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Drowned God",
+   "action": "Bait a group toward a wet patch, then lead a limb strike across its retreat.",
+   "signature": "What Is in the Well",
+   "bonus": "The limb sweeps back toward its pool.",
+   "perks": [
+    [
+     "What Is in the Well",
+     "The Open Well"
+    ],
+    [
+     "Miasma",
+     "Second Breath"
+    ],
+    [
+     "Wisp Breath",
+     ""
+    ],
+    [
+     "Choking Vapour",
+     ""
+    ],
+    [
+     "Black Bile",
+     ""
+    ],
+    [
+     "Ceaseless Breath",
+     ""
+    ],
+    [
+     "Quarantine",
+     ""
+    ],
+    [
+     "Locusts",
+     ""
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Bell Foundry",
+   "action": "Choose where the next grave will open by bunching enemies. Move on the toll to draw a new pack in.",
+   "signature": "Open Grave",
+   "bonus": "A grave under the clapper stays open for one extra toll.",
+   "perks": [
+    [
+     "Open Grave",
+     "Potter's Field"
+    ],
+    [
+     "Funeral Bell",
+     ""
+    ],
+    [
+     "Splinter Tooth",
+     ""
+    ],
+    [
+     "Grave Teeth",
+     ""
+    ],
+    [
+     "Dead Carts",
+     ""
+    ],
+    [
+     "Black Death",
+     ""
+    ],
+    [
+     "Forked Teeth",
+     ""
+    ],
+    [
+     "Bone Tithe",
+     ""
+    ]
+   ],
+   "gate": "Available from the start"
+  },
+  {
+   "name": "Black Mother",
+   "action": "Protect a vulnerable litter through the first clash. Rejoin it to send grown young forward.",
+   "signature": "Dark Young",
+   "bonus": "One young guardian stays with the smallest Pup.",
+   "perks": [
+    [
+     "Dark Young",
+     "The Thousand Young"
+    ],
+    [
+     "Blight Litter",
+     "Firstborn"
+    ],
+    [
+     "Milk Teeth (Pup Bites)",
+     ""
+    ],
+    [
+     "Milk Teeth (Pup feeding)",
+     ""
+    ],
+    [
+     "Cradle of Lead",
+     ""
+    ],
+    [
+     "Rotten Milk",
+     ""
+    ],
+    [
+     "Red Litter",
+     ""
+    ],
+    [
+     "Plague Litters",
+     "Burrow Feast"
+    ]
+   ],
+   "gate": "Unlock in the Nest"
+  },
+  {
+   "name": "Hellmouth",
+   "action": "Kite foes over the waiting jaw, then point the next rush of Pups down a clear street.",
+   "signature": "Powder Pups",
+   "bonus": "One escaping Pup turns back across the jaw.",
+   "perks": [
+    [
+     "Powder Pups",
+     "Split Litter"
+    ],
+    [
+     "Short Fuse",
+     ""
+    ],
+    [
+     "Bloaters",
+     "The Swollen Dead"
+    ],
+    [
+     "Rain of Bodies",
+     ""
+    ],
+    [
+     "Ravenous Frenzy",
+     ""
+    ],
+    [
+     "Hollow Fangs",
+     ""
+    ],
+    [
+     "Last Meal",
+     "Marrow Nest"
+    ],
+    [
+     "Last of the Litter",
+     ""
+    ]
+   ],
+   "gate": "Unlock in the Nest"
+  },
+  {
+   "name": "Ossuary Clock",
+   "action": "Count the beats. Time a short Surge so the next heavy stroke sweeps a high-value target.",
+   "signature": "The Reckoning",
+   "bonus": "Store one missed heavy beat for the next Surge.",
+   "perks": [
+    [
+     "The Reckoning",
+     ""
+    ],
+    [
+     "Saint Anthony's Fire",
+     ""
+    ],
+    [
+     "Saint Vitus' Dance",
+     ""
+    ],
+    [
+     "Rosary of Teeth",
+     ""
+    ],
+    [
+     "The Blazing Star",
+     ""
+    ],
+    [
+     "Porcelain Teeth",
+     ""
+    ],
+    [
+     "Rib Cage",
+     ""
+    ],
+    [
+     "Pilgrim Teeth",
+     ""
+    ]
+   ],
+   "gate": "Unlock in the Nest"
+  },
+  {
+   "name": "Plague Ship",
+   "action": "Commit to a straight ram, then release Surge to drop anchor. Turn while stopped to set the next line.",
+   "signature": "Plague Tide",
+   "bonus": "The return wake pulls stragglers toward the prow.",
+   "perks": [
+    [
+     "Plague Tide",
+     ""
+    ],
+    [
+     "Plague Trail",
+     ""
+    ],
+    [
+     "Gnawed Foundations",
+     ""
+    ],
+    [
+     "The Siege Cow",
+     ""
+    ],
+    [
+     "The Champion's Sword",
+     ""
+    ],
+    [
+     "House Clouds",
+     ""
+    ],
+    [
+     "Sewer Brutes",
+     "Sewer Kings"
+    ],
+    [
+     "Knotted Tails",
+     ""
+    ]
+   ],
+   "gate": "Unlock in the Nest"
+  }
+ ],
+ "pairs": [
+  [
+   [
+    "Carrion Spokes",
+    "Clip a target with a flail, then Surge to send a crow through it. A close-range Bite can mark the target if no flail is active."
+   ],
+   [
+    "Lancing Wheel",
+    "Circle a sore to hook it, then Surge to roll it through a pack. A complete turn seeds one sore if the ground is bare."
+   ],
+   [
+    "Gristle Ring",
+    "After a meal, the next tight turn throws one ring of bone chips out from the Lead Rat. Feed on the edge before turning in."
+   ],
+   [
+    "Undertow",
+    "Recall a Surge to sweep the two outermost rats back in opposite arcs. Stand to one side to turn the sweep across your pursuers."
+   ],
+   [
+    "Millrace",
+    "Run a loop to fill it with shallow water. The next Surge sends a limb around the rim, following the direction of the turn."
+   ],
+   [
+    "Broken Clapper",
+    "Skim three different enemies without repeating one. A swinging bell knocks the last back through the first two."
+   ],
+   [
+    "Cradle Wheel",
+    "Pass close to a Pup to gather it inside a spinning shelter. Recall to release it beside the most exposed follower."
+   ],
+   [
+    "Wheel of Teeth",
+    "Double back across your path to snap a jaw at the crossing. A flail strike there prolongs the bite once."
+   ],
+   [
+    "Escapement",
+    "Each change in orbit direction winds a tooth. On the third change, release a short sweep in the old direction while you leave."
+   ],
+   [
+    "Capstan",
+    "Hold Surge through a turn to wind a cable. Release to pull enemies on the inside of the bend behind your rear rank."
+   ]
+  ],
+  [
+   [
+    "Pestilent Flight",
+    "Aim a dive across an infected enemy to plant a sore at the far end. Surge calls a single diving bird if none is circling."
+   ],
+   [
+    "Table Scraps",
+    "Finish a meal to mark the farthest visible straggler. Surge sends a bird to drag it a short distance back toward the table."
+   ],
+   [
+    "Beating Wings",
+    "Sweep Surge sideways across a group. A low flock pushes its front rank toward the middle of your advancing rats."
+   ],
+   [
+    "Fishing Bird",
+    "Lead a target across your last Surge line. A bird plucks it up and drops it into a brief pool at the crossing."
+   ],
+   [
+    "Passing Bell",
+    "When a marked enemy dies, a crow tolls over its body. The next Surge directs a narrow echo out of the corpse."
+   ],
+   [
+    "Foster Wings",
+    "A bird carries a newly born Pup out of danger. Release Surge beside the brood to return the Pup and blind nearby enemies."
+   ],
+   [
+    "Black Gullet",
+    "Send a bird ahead with Surge. When it turns home, a jaw snaps shut at its turning point. Judge the range by when you let go."
+   ],
+   [
+    "The Thirteenth Bird",
+    "Every twelfth Bite puts a bird on the nearest roof or street edge. Your next move points its dive back across the road."
+   ],
+   [
+    "Crow’s Nest",
+    "A straight Surge sends a scout beyond the front. Recall to drop a single line of feathers on enemies the scout crossed."
+   ]
+  ],
+  [
+   [
+    "Abscess",
+    "Finish a meal beside infected ground to store one sore. The next Bite against a fresh enemy plants it behind that target."
+   ],
+   [
+    "Red Surf",
+    "Push through an infected enemy during Surge to carry a red crest. Release before reaching a second pack to burst it forward."
+   ],
+   [
+    "Fever Well",
+    "Stand beside a sore or infected corpse to deepen one pool. Lead pursuers across its middle for a single upward strike."
+   ],
+   [
+    "Bronze Blister",
+    "The third infected death leaves a hollow bell. Cross its shadow to lance nearby sores or burst the bell itself."
+   ],
+   [
+    "Fever Brood",
+    "A newborn carries one sealed blister. Lead it through enemies and recall to rupture the blister harmlessly for the Pup."
+   ],
+   [
+    "Festering Teeth",
+    "When a ripe sore bursts, a jaw catches the first enemy leaving it. A death from Infection can seed the first sore."
+   ],
+   [
+    "Incubation",
+    "An infected target pulses three times. Bite on the last beat for a larger burst, or take an early smaller burst by moving away."
+   ],
+   [
+    "Bilge",
+    "A straight Surge distils infected ground into one cargo. Change heading sharply to spill it sideways across the chase."
+   ]
+  ],
+  [
+   [
+    "Open Wide",
+    "Surge past a corpse and recall. The returning front brings one meal toward the Lead Rat, cutting the time spent standing still."
+   ],
+   [
+    "Bottom Feeder",
+    "Feed beside a pack to summon a limb from behind it. The limb pushes the nearest straggler back toward your Bite."
+   ],
+   [
+    "Dinner Bell",
+    "Start a meal to attract nearby lesser enemies. Finish to toll a short stun around the corpse, buying an exit."
+   ],
+   [
+    "Wet Nurse",
+    "Finishing a meal stores one helping. Brush past the youngest Pup to feed it a burst of maturity and send it forward."
+   ],
+   [
+    "Second Mouth",
+    "Leave a jaw at the last feeding spot. Your next Bite makes it snap once, letting you fight on two sides of a pack."
+   ],
+   [
+    "Fasting Hour",
+    "Wait through three visible beats between meals to prime a heavy landing on the next corpse. Early feeding trades the landing for immediate recovery."
+   ],
+   [
+    "Ballast",
+    "Eating loads the next ram. End Surge early to drop the weight as a short stagger behind you instead of carrying it the full distance."
+   ]
+  ],
+  [
+   [
+    "Rip Current",
+    "Release Surge after crossing a pack. A short current draws the trailing enemies into the gap your front rank just made."
+   ],
+   [
+    "Breakwater",
+    "Run the crest into a dense group. The first fallen enemy plants a bell that pushes back the next rank, buying a route out."
+   ],
+   [
+    "Nursery Shoal",
+    "Send a Surge in front of your youngest rats. Crossing its wake briefly shelters Pups and hastens the oldest Pup’s maturity."
+   ],
+   [
+    "Riptide Maw",
+    "Split a Surge by steering around a corner. A jaw closes on the empty wedge between the two lines."
+   ],
+   [
+    "High Water",
+    "Each third Surge makes a wider front. Recall just before contact to send an empty crest ahead while keeping your rats at home."
+   ],
+   [
+    "Boarding Party",
+    "A long straight Surge sends a small boarding party beyond the front. Recall before the ram lands to bring them back through a second lane."
+   ]
+  ],
+  [
+   [
+    "Drowned Bell",
+    "A kill on wet ground sends one toll across the pool. Without a pool, the first kill on a Surge line leaves one for the next."
+   ],
+   [
+    "Reed Cradle",
+    "When a new Pup would first be struck, a limb lifts it clear and puts it down behind you. Turn to choose the landing side."
+   ],
+   [
+    "Sinkhole",
+    "Hold a Surge point briefly to open a sucking pit. Release to bite its rim, catching enemies that tried to skirt it."
+   ],
+   [
+    "Sounding Line",
+    "Every fourth Bite drops a weight. Step across its line before it sinks to pull the weight sideways through a pack."
+   ],
+   [
+    "Keelhaul",
+    "Run straight, then turn back along your wake. A limb drags one heavy enemy toward the start of the line."
+   ]
+  ],
+  [
+   [
+    "Christening",
+    "Every fifth birth prepares a small bell. Finish a meal beside the litter to toll a protective stagger around the young."
+   ],
+   [
+    "Funeral Rites",
+    "A grave opens under your most recent kill. Lead a second enemy over it and the clapper becomes a jaw."
+   ],
+   [
+    "Midnight Mass",
+    "Leave three kills in different spots. The next Surge rings them in order, sending a travelling shock along the route."
+   ],
+   [
+    "Ship’s Bell",
+    "After a straight Surge, release to anchor a bell. Start your next run beside it for a forward wave that parts the crowd."
+   ]
+  ],
+  [
+   [
+    "Foster Teeth",
+    "A Pup returning from Surge leaves a small jaw at its turning point. Send the next wave on a different angle to catch the pursuit."
+   ],
+   [
+    "Growing Pains",
+    "Each third birth starts a short count. Keep the litter close until it ends, then the oldest young charge once together."
+   ],
+   [
+    "Cradle Barge",
+    "Collect Pups in the wake of a straight Surge and drop them as a sheltered group when you turn. Each safe landing repairs one Adult’s wound."
+   ]
+  ],
+  [
+   [
+    "Chattering Teeth",
+    "Bite three enemies in sequence. Pause briefly before the next Bite to let a second row of teeth close behind the third victim."
+   ],
+   [
+    "Figurehead",
+    "A straight charge gathers lesser enemies at the prow. Cut sideways to fling them through a jaw at the corner."
+   ]
+  ],
+  [
+   [
+    "Dead Reckoning",
+    "Each heavy beat marks the point ahead of your Surge. Reach it on the next beat to send a spectral ram through the line without moving yourself."
+   ]
+  ]
+ ],
+ "shared": [
+  [
+   "Endless Brood",
+   ""
+  ],
+  [
+   "Colony Feeding",
+   ""
+  ],
+  [
+   "Hungry Pups",
+   ""
+  ],
+  [
+   "Second Wind",
+   ""
+  ],
+  [
+   "Deep Blight",
+   ""
+  ],
+  [
+   "Lead Rat Heart",
+   ""
+  ],
+  [
+   "Hardy Pelt",
+   ""
+  ],
+  [
+   "Iron Pelt",
+   ""
+  ],
+  [
+   "Bone Magnet",
+   ""
+  ],
+  [
+   "Long Stride",
+   ""
+  ],
+  [
+   "Keen Nose",
+   ""
+  ],
+  [
+   "Swift Paws",
+   ""
+  ],
+  [
+   "Heel Bones",
+   ""
+  ],
+  [
+   "Gorge",
+   ""
+  ],
+  [
+   "Fourth Choice",
+   ""
+  ],
+  [
+   "Clear Street",
+   ""
+  ],
+  [
+   "Thick Hide",
+   ""
+  ],
+  [
+   "Feed on Touch",
+   ""
+  ],
+  [
+   "Second Helping",
+   ""
+  ],
+  [
+   "Rend",
+   ""
+  ],
+  [
+   "Cleanse Breaker",
+   ""
+  ]
+ ]
+};
+const $=id=>document.getElementById(id);
+const a=$('a'), b=$('b'), sources=data.sources;
+const opt=(s,i)=>'<option value="'+i+'">'+s.name+'</option>';
+const rows=items=>items.map(([name,upgrade])=>'<li>'+name+(upgrade?' <span>→ '+upgrade+'</span>':'')+'</li>').join('');
+const lookup=(i,j)=>data.pairs[Math.min(i,j)][Math.abs(i-j)-1];
+function show(i,j){
+ if(i===j)j=(i+1)%sources.length;
+ a.value=i;
+ b.innerHTML=sources.map((s,k)=>k===i?'':opt(s,k)).join('');b.value=j;
+ const [name,effect]=lookup(i,j);
+ $('pair').innerHTML='<small>Rare · '+sources[i].name+' × '+sources[j].name+'</small><h2>'+name+'</h2><p>'+effect+'</p><div class="meta">One active Perk from each parent unlocks a chance to find this. It adds no stacks and sleeps if either parent is lost.</div>';
+ $('forms').innerHTML=[i,j].map(k=>{
+ const s=sources[k];
+ return '<article><small>'+s.gate+'</small><h2>'+s.name+'</h2><p>'+s.action+'</p><p class="meta"><b>With '+s.signature+'</b> · '+s.bonus+'</p><ul>'+rows(s.perks)+'</ul></article>';
+ }).join('');
+ $('other').textContent='Every pairing with '+sources[i].name;
+ $('matches').innerHTML=sources.map((s,k)=>k===i?'':'<button data-index="'+k+'" aria-pressed="'+(k===j)+'">'+s.name+'<b>'+lookup(i,k)[0]+'</b></button>').join('');
+}
+a.onchange=()=>show(+a.value,+b.value);b.onchange=()=>show(+a.value,+b.value);
+$('matches').onclick=ev=>{const target=ev.target.closest('button');if(target){show(+a.value,+target.dataset.index);$('a').focus();$('a').scrollIntoView({block:'center'})}};
+a.innerHTML=sources.map(opt).join('');
+$('universal').innerHTML=rows(data.shared);
+show(0,1);
+</script></body></html>

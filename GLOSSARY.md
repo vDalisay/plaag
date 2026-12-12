@@ -451,6 +451,26 @@ _Avoid_: Shop, meta menu, hub, unlocks
 The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Roads join the doors of the **Areas** a run has reached, each a small black vignette (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead and the Abbey's three spires). The **First Night** stands as a small bare tree on the road outside the Town's gate. An Area lies under ink until a run reaches it. When a run walks on from an Area, or wins at the Abbey, that land lies ravaged, its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
 _Avoid_: Overworld, map, world map, level select, hub
 
+## Abomination reward prototype
+
+**Source**:
+The one **Abomination** a particular **Perk** belongs to. A **Colony Perk** is shared and has no single Source.
+
+**Colony Perk**:
+A shared **Perk** that any build can use for health, movement, basic Colony growth or utility. It contributes to no **Abomination**.
+
+**Favoured Source**:
+One of the three unlocked **Sources** a **Run** offers more often. Other unlocked Sources can still appear.
+
+**Combination Perk**:
+A Rare **Perk** that brings two different **Sources** together in one ability. It sleeps while either parent is missing and contributes no **Transformation** progress.
+
+**Dormant Perk**:
+A held **Perk** whose base ability or parent **Source** is missing. Its power and progress return when the missing requirement is met again.
+
+**Transformation**:
+The first **Abomination** with four held stacks across two or more of its own **Perks** takes over for the rest of the **Run**. Perks from other Sources can still join the build.
+
 ## Retired
 
 Words of the games Plaag no longer has. They stay here so older notes can be read; none of them names anything in **Endless**.
