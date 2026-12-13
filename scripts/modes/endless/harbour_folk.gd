@@ -350,13 +350,13 @@ func steer_sailor(p: Person, _to_lead: Vector3, gap: float, pace: float) -> bool
 	var rats: Dictionary = crowd.colony.query_crowd(p.position, BOATHOOK_HOOK_REACH)
 	var rat_count: int = int(rats["count"])
 	var nearest: Vector3 = rats["nearest"] as Vector3 if rat_count > 0 else Vector3.INF
-	# Close-in swing at rats round their boots.
-	if nearest.is_finite() and p.cooldown <= 0.0 and nearest.distance_squared_to(p.position) < 2.25 and gap > 1.2:
-		if crowd.begin_swing(p, nearest):
+	# A rat at his boots mustn't hide an Adult in hook range. Try the hook
+	# before committing the Band's blow to a close swing.
+	if nearest.is_finite() and p.cooldown <= 0.0:
+		if _try_boathook(p, knot_active):
 			return true
-	# Boathook yank: reaches further than a club and hooks a Follower out of the swarm.
-	if nearest.is_finite() and p.cooldown <= 0.0 and _try_boathook(p, nearest, knot_active):
-		return true
+		if nearest.distance_squared_to(p.position) < 2.25 and gap > 1.2 and crowd.begin_swing(p, nearest):
+			return true
 	# Gather and stand together in the knot.
 	if k != null and k.members.size() >= KNOT_MIN:
 		var slot_idx: int = maxi(0, k.members.find(p))
@@ -392,17 +392,24 @@ func steer_sailor(p: Person, _to_lead: Vector3, gap: float, pace: float) -> bool
 	return true
 
 
-func _try_boathook(p: Person, near_rat: Vector3, knot_active: bool) -> bool:
+func _try_boathook(p: Person, knot_active: bool) -> bool:
 	var pid: int = p.get_instance_id()
 	if _hook_cd.has(pid) or p.band.blows < 1.0:
 		return false
-	var dist: float = Vector2(near_rat.x - p.position.x, near_rat.z - p.position.z).length()
-	if dist < BOATHOOK_HOOK_MIN or dist > BOATHOOK_HOOK_REACH:
-		return false
 	var sim: ColonySim = crowd.colony.sim
-	if sim == null or sim.rat_count() <= 0:
+	if sim == null or sim.adult_count() == 0:
 		return false
-	var picked: PackedInt32Array = sim.lure_adults(near_rat, near_rat, 1.4, 1)
+	var origin := p.position
+	origin.y = 0.0
+	var picked := PackedInt32Array()
+	for at: Vector3 in sim.rat_positions(false):
+		var d2 := origin.distance_squared_to(at)
+		if d2 < BOATHOOK_HOOK_MIN * BOATHOOK_HOOK_MIN or d2 > BOATHOOK_HOOK_REACH * BOATHOOK_HOOK_REACH:
+			continue
+		# A point lure claims only the Adult in reach, skipping other lures and raiders.
+		picked = sim.lure_adults(at, at, 0.0, 1)
+		if not picked.is_empty():
+			break
 	if picked.is_empty():
 		return false
 	var rat_id: int = picked[0]
