@@ -2,6 +2,8 @@ extends Exterminator
 ## Shared contract of the four Endless hunts. The Spawner owns arrival, Trophy
 ## listeners and retirement. Each hunter chooses its own tells and recoveries.
 const Barrage := preload("res://scripts/modes/endless/bosses/barrage.gd")
+const Defence := preload("res://scripts/modes/endless/defence.gd")
+var defence := Defence.new()
 var barrage: Barrage
 var turns_to_barrage := 1
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
@@ -103,11 +105,18 @@ func _physics_process(delta: float) -> void:
 			aim(lead.global_position)
 			infection.ward_left = duration
 			presented.emit()
+		defence.step(delta, colony, global_position, lead.global_position, attack_reach())
 		during(delta, lead)
 		if barrage:
 			barrage.step(self, lead, delta)
 		if action == "walk" or walks_in_action():
-			travel(delta, lead)
+			if defence.knot.is_finite() and action == "walk":
+				if flat_dist(global_position, defence.knot) > 1.4:
+					approach(defence.knot, walk_speed, delta)
+				else:
+					velocity = Vector3.ZERO
+			else:
+				travel(delta, lead)
 		elif action == "entrance" and flat_dist(global_position, lead.global_position) > 10:
 			approach(lead.global_position, 5.6, delta)
 		else:
@@ -138,6 +147,15 @@ func _physics_process(delta: float) -> void:
 		figure.pose(global_position, heading, age, pose, 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
 
 
+func attack_reach() -> float:
+	# The range at which this hunter commits. Wrath has no barrage.
+	if Barrage.TURNS.has(kind):
+		return Barrage.TURNS[kind][0]
+	if kind == "fumigator":
+		return 15.0
+	return 3.6 if kind == "great_bubo" else 9.0
+
+
 ## Count only attack opportunities, never out-of-reach walk retries. Leave
 ## the hunter's normal combo counter intact so no regular move gets skipped.
 func _try_barrage(lead: Node3D) -> bool:
@@ -148,7 +166,7 @@ func _try_barrage(lead: Node3D) -> bool:
 			return false
 	elif action != "walk" and not (action == "entrance" and kind in ["piper", "catcher"]):
 		return false
-	if flat_dist(global_position, lead.global_position) > float(Barrage.TURNS[kind][0]):
+	if flat_dist(global_position, defence.target(lead.global_position)) > float(Barrage.TURNS[kind][0]):
 		return false
 	if turns_to_barrage > 0:
 		turns_to_barrage -= 1
@@ -215,7 +233,7 @@ func approach(at: Vector3, speed: float, delta: float) -> void:
 
 
 func aim(at: Vector3) -> void:
-	focus = flat(at)
+	focus = flat(defence.target(at) if action == "walk" else at)
 	var d := flat(focus - global_position)
 	if d.length_squared() > 0.01:
 		heading = d.normalized()

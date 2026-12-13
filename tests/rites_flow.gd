@@ -99,6 +99,7 @@ func wrath() -> void:
 			test.check(game.patrons == [patron, gods[2]], "The next blue Perk swore a new oath after the Rat Altar")
 		var effect: String = game.perks[kit[0]].effects.keys()[0]
 		var took: float = game.director.elapsed
+		var due := maxf(took + 20.0, game.arrivals.last + 60.0)
 		var chance: float = game.sources.wrath_chance(game.perks[bait])
 		for attempt in 1024:
 			game.draft_dice.state = dice.state
@@ -107,14 +108,14 @@ func wrath() -> void:
 		game.grant_perk(bait)
 		test.check(game.wrath == [patron] and form in game.forms and game.effects.amount(effect) > 0, patron + " in Wrath, still fighting for the Colony")
 		if i or "--film-check" in OS.get_cmdline_user_args():
-			game.director.elapsed += 19.5
+			game.director.elapsed = due - 0.5
 		for tick in 1320:
 			if game.wrath_boss:
 				break
 			await frames(1)
 		var boss: Node = game.wrath_boss
 		var wait: float = game.director.elapsed - took
-		test.check(boss != null and boss.kind == form and wait >= 20.0 and wait < 20.2 and form not in game.forms and game.effects.amount(effect) == 0, patron + " turns, Perks sleep")
+		test.check(boss != null and boss.kind == form and wait >= 20.0 and absf(game.director.elapsed - due) < 0.2 and form not in game.forms and game.effects.amount(effect) == 0, patron + " turns, Perks sleep")
 		if not boss:
 			return
 		var tell := 1.06 if form in ["great_crow", "great_bubo"] else 0.42
@@ -147,7 +148,7 @@ func wrath() -> void:
 			return
 		var held := int(game.stacks.get(t.perk, 0))
 		lead.position = t.at
-		await frames(10)
+		await frames(65)
 		test.check(int(game.stacks.get(t.perk, 0)) == held + 1, "Took " + t.perk)
 		print("WRATH ", form, " bait=", bait, " delay=", snappedf(wait, 0.01), " Trophy=", t.perk)
 		if i == 0:

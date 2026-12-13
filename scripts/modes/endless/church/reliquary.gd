@@ -100,6 +100,10 @@ func carried() -> int:
 	return n
 
 
+func attack_reach() -> float:
+	return REACH - 4.0
+
+
 func step(delta: float) -> void:
 	if over:
 		_come_down(delta)
@@ -121,7 +125,7 @@ func step(delta: float) -> void:
 				poles[k] = best
 	if over:
 		return
-	var off := to_lead()
+	var off := attack_point() - position
 	match state:
 		WALK:
 			left -= delta
@@ -143,7 +147,7 @@ func step(delta: float) -> void:
 				left = WARN / haste()
 				spin = 1.0 if dice.randf() < 0.5 else -1.0
 				# The Lead Rat stands in a dark between two arms when it opens.
-				at_angle = atan2(off.z, off.x) + PI / ARMS
+				at_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
 				_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF))
 				_patch.gaps(ARMS, [])
 				shake(0.15)
@@ -205,9 +209,9 @@ func _begin_great() -> void:
 	if great == null or not great.begin_charge(position, GREAT_BURN):
 		return
 	state = GREAT
-	var off := to_lead()
+	var off := attack_point() - position
 	_great_spin = 1.0 if dice.randf() < 0.5 else -1.0
-	_great_angle = atan2(off.z, off.x) + PI / ARMS
+	_great_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
 	_great_patch = light.open(Light.CONE, position, _great_dir(), Vector2(great.reach, GREAT_HALF), 4)
 	_great_patch.hole(GREAT_HOLE)
 	_great_patch.gaps(ARMS, [])

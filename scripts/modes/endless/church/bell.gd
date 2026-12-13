@@ -117,6 +117,10 @@ func _out(p: Vector3) -> Vector3:
 	return position + Basis(Vector3.UP, _yaw()) * p * BIG
 
 
+func attack_reach() -> float:
+	return NEAR
+
+
 func step(delta: float) -> void:
 	_step_rings(delta)
 	if over:
@@ -124,7 +128,7 @@ func step(delta: float) -> void:
 		return
 	keep_up()
 	left -= delta
-	var off := to_lead()
+	var off := attack_point() - position
 	var team := living("pull").size()
 	match state:
 		ROLL:
@@ -201,7 +205,7 @@ func _wind() -> void:
 	state = WINDING
 	left = WIND / haste()
 	tolls += 1
-	var off := to_lead()
+	var off := attack_point() - position
 	var mine := atan2(off.z, off.x)
 	var half := 0.42 / (1.0 + 0.08 * pilgrimage)
 	gaps = []
@@ -246,7 +250,7 @@ func _begin_great() -> void:
 		return
 	state = GREAT
 	_great_at = Vector3(position.x, 0.0, position.z)
-	var off := to_lead()
+	var off := attack_point() - position
 	var mine := atan2(off.z, off.x)
 	var half := GREAT_GAP_HALF / (1.0 + 0.06 * pilgrimage)
 	var turn := dice.randf_range(0.55, 0.85) * (1.0 if dice.randf() < 0.5 else -1.0)

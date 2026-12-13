@@ -152,6 +152,7 @@ static func exercise(flow: Node, town: Node) -> void:
 	var angered: Array = town.wrath.duplicate()
 	var manifested: Array = town.forms
 	var sworn: Array = town.patrons.duplicate()
+	var last_boss: float = town.arrivals.last
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
 	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
@@ -160,6 +161,7 @@ static func exercise(flow: Node, town: Node) -> void:
 		return
 	flow.check(bool(harbour.signet.carried) and not bool(harbour.signet.beaten),
 		"Areas: the King's signet rides through Walk on (carried=%s)" % str(harbour.signet.carried))
+	flow.check(harbour.arrivals.last == last_boss and not harbour.announce.first_arrival("reliquary"), "Walk on keeps the arrival time and the Reliquary intro")
 	harbour.signet.carried = false
 	harbour._rat.god_mode = true
 	harbour.next_hand = INF
@@ -705,6 +707,7 @@ static func _check_abbey(flow: Node, abbey: Node, fresh := false) -> void:
 	# Cross each hour with the live schedule and allow its Bands through the
 	# arches. Skip the fights themselves, already exercised by --church-check.
 	for kind: String in ["reliquary", "inquisitor", "bell"]:
+		abbey.director.elapsed = maxf(abbey.director.elapsed, abbey.arrivals.last + abbey.arrivals.GAP)
 		_set_town_seconds(abbey.director, church.due_seconds(church.next))
 		for _frame in 140:
 			_clear_interrupts(abbey)
@@ -980,6 +983,8 @@ static func _bring_end_boss(flow: Node, scene_node: Node, kind: String) -> void:
 	_clear_interrupts(scene_node)
 	if church.page.visible:
 		church.page._dismiss()
+	# The fast-forward also has to cross the previous arrival in Run time.
+	scene_node.director.elapsed = maxf(scene_node.director.elapsed, scene_node.arrivals.last + scene_node.arrivals.GAP)
 	_set_town_seconds(scene_node.director, 900.0 - float(church.ARCHANGEL_WARN) + 0.5)
 	church.began = 0.0
 	church.next = 3

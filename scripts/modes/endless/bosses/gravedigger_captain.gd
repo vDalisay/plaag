@@ -48,15 +48,21 @@ func travel(delta: float, lead: Node3D) -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover", "rest":
 			enter("walk", 1.35)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 13.0:
+			if flat_dist(global_position, target_at) > 13.0:
 				enter("walk", 0.45)
 				return
 			beat_count += 1
-			if not begin_dig_trench(lead.global_position, _lead_heading(lead), false):
+			var trench := {}
+			if defence.knot.is_finite():
+				var axis := heading.cross(Vector3.UP).normalized()
+				if can_place_trench(target_at, axis, TRENCH_LENGTH, lead.global_position):
+					trench = {"origin": target_at, "axis": axis, "length": TRENCH_LENGTH}
+			if not begin_dig_trench(target_at, _lead_heading(lead), false, trench):
 				enter("walk", 0.75)
 		"mark_dig":
 			_finish_pending_dig()

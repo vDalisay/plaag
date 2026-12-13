@@ -848,7 +848,7 @@ func _sweep(warn: float) -> Blow:
 func _name() -> void:
 	act = "name"
 	var b := _new_blow("mark", "mark", (MARK_FOLLOW + MARK_LOCK) / haste(), MARK_BURN)
-	var here := _flat(lead.global_position)
+	var here := _flat(attack_point())
 	var back := _flat(position - here)
 	b.at = _inside(here + (back.normalized() * 3.0 if back.length() > 0.5 else Vector3.ZERO), 1.5)
 	b.radius = MARK_R
@@ -867,7 +867,7 @@ func _steer_blows(delta: float) -> void:
 			"stoop":
 				var lock_at := (LOCK_TIME + STOOP_TIME) / haste()
 				if b.until() > lock_at:
-					var to := _flat(lead.global_position)
+					var to := _flat(attack_point())
 					b.at = _inside(b.at.move_toward(to, SHADOW_CHASE * float(lead.max_speed) * delta), 1.5)
 				elif not b.reversed:
 					b.reversed = true
@@ -884,7 +884,7 @@ func _steer_blows(delta: float) -> void:
 					p.put(b.at, Vector3.RIGHT, Vector2(STOOP_R, 0.0))
 			"mark":
 				if b.until() > MARK_LOCK / haste():
-					var to := _flat(lead.global_position)
+					var to := _flat(attack_point())
 					var chase := MARK_CHASE + MARK_CHASE_MORE * float(_again("man"))
 					b.at = _inside(b.at.move_toward(to, chase * float(lead.max_speed) * delta), 1.5)
 				elif not b.reversed:

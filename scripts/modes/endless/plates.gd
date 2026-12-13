@@ -123,10 +123,10 @@ func arriving() -> bool:
 
 
 func exterminator(head: String, title: String) -> void:
+	_boss_head = head
 	if DisplayServer.get_name() == "headless":
 		return
 	_boss_t = 0.0
-	_boss_head = head
 	if _ink != EnemyInk.current:
 		# The player chose another since the heads were cut.
 		_ink = EnemyInk.current

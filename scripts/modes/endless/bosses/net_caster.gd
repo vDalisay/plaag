@@ -14,7 +14,7 @@ const Light := preload("res://scripts/modes/endless/church/light.gd")
 
 const NET_MARK_TIME := 1.15
 const NET_WARD_MARK_TIME := 1.00
-const NET_RADIUS := 2.6
+const NET_RADIUS := Defence.KNOT_RADIUS
 const NET_HOLD_RADIUS := 1.45
 const NET_MAX_RATS := 16
 const NET_MAX_PUPS := 4
@@ -82,15 +82,16 @@ func travel(delta: float, lead: Node3D) -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover":
 			enter("walk", 1.45)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 16.5:
+			if flat_dist(global_position, target_at) > 16.5:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
-			var patch_pos: Vector3 = _pick_net_patch(lead.global_position)
+			var patch_pos: Vector3 = target_at if defence.knot.is_finite() else _pick_net_patch(target_at)
 			begin_cast_net(patch_pos, false)
 		"cast_mark":
 			_land_pending_casts(false)
@@ -124,23 +125,10 @@ func _resolve_open(p: Vector3) -> Vector3:
 
 
 func _pick_net_patch(lead_pos: Vector3) -> Vector3:
-	# Aim over the densest nearby cluster of outdoor followers, else near the Lead Rat.
-	if colony != null and colony.sim != null and colony.sim.adult_count() >= 3:
-		var samples: PackedVector3Array = colony.sim.sample_adult_positions(24)
-		var best_pos := Vector3.INF
-		var best_hits := 0
-		for s: Vector3 in samples:
-			if flat_dist(s, lead_pos) > 14.0:
-				continue
-			var hits := 0
-			for other: Vector3 in samples:
-				if flat_dist(s, other) <= NET_RADIUS:
-					hits += 1
-			if hits > best_hits:
-				best_hits = hits
-				best_pos = s
-		if best_pos.is_finite():
-			return _resolve_open(best_pos)
+	if colony and colony.sim and colony.sim.adult_count() >= 3:
+		var knot := Defence.densest(colony, lead_pos, 14.0)
+		if knot.is_finite():
+			return _resolve_open(knot)
 	return _resolve_open(lead_pos)
 
 
@@ -307,7 +295,7 @@ func _land_net(c: Dictionary) -> Dictionary:
 	if water.is_empty():
 		water = find_water_target(at)
 
-	# Lead Rat caught under the falling weighted net takes a hit (remains free to rescue Colony).
+	# Lead Rat caught under the falling weighted net takes a hit and is held briefly.
 	var lead := lead_rat()
 	if lead != null and is_instance_valid(lead) and not bool(lead.get("is_dead")) and not bool(lead.get("is_hidden")):
 		if flat_dist(lead.global_position, at) <= NET_RADIUS:

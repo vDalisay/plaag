@@ -52,6 +52,7 @@ const FAMILY_ROLES := {
 	"Frenzy": ["carpenter", "market_seller"], "Glutton": ["baker", "water_carrier"],
 }
 const Elite := preload("res://scripts/modes/endless/elites.gd")
+const GNAW_TIME := 0.8
 var roster := preload("res://scripts/modes/endless/elite_roster.gd").new(self)
 const BONFIRE := [["skull", 50, 50, 0.84]]
 
@@ -90,7 +91,7 @@ class Trophy extends RefCounted:
 	var of_boss := false
 	var at := Vector3.ZERO
 	var named := false
-	var state := "worn"          # then falls, lies, taken
+	var state := "worn"          # then falls, lies, gnaw, taken
 	var left := 0.0
 	var drop := 0.0
 	var tall := 3.0
@@ -549,7 +550,7 @@ func cost(tier := PerkDef.Tier.COMMON) -> int:
 
 
 func paying() -> bool:
-	return prizes.active()
+	return lead.gnawing or prizes.active()
 
 
 func offer_discovery(kind: String, key: String, title: String, family: String, at: Vector3) -> bool:
@@ -557,7 +558,7 @@ func offer_discovery(kind: String, key: String, title: String, family: String, a
 
 
 func _can_collect() -> bool:
-	return not lead.is_dead and _asked == null and scene.requests.is_empty() and not scene.picker.visible \
+	return not lead.is_dead and not lead.gnawing and _asked == null and scene.requests.is_empty() and not scene.picker.visible \
 			and not scene.awakening.playing() and not scene.church.holds_page() and scene.director.elapsed >= scene.quiet_until
 
 
@@ -829,9 +830,13 @@ func _elites(delta: float) -> void:
 		return
 	if now - _last_elite_at < gap or now < _elite_retry_at:
 		return
+	if not scene.arrivals.ready("elite"):
+		return
 	if roster.promote():
+		scene.arrivals.arrived("elite")
 		_elites_due -= 1
 	else:
+		scene.arrivals.waiting.erase("elite")
 		_elite_retry_at = now + 2.0
 
 
@@ -891,21 +896,26 @@ func _wear(t: Trophy, delta: float) -> void:
 				InkEffects.play(get_tree(), &"stomp", t.at)
 		"lies":
 			var gap := t.at.distance_to(lead.position)
-			if gap < TAKE and not lead.is_dead and not scene.picker.visible and _asked == null:
-				_take(t)
+			if gap < TAKE and not lead.is_dead and not scene.picker.visible and _asked == null and not paying() and movement.left <= 0.0:
+				t.state = "gnaw"
+				t.left = GNAW_TIME
+				lead.begin_gnaw(t.at)
 			elif t.left <= 0.0 and gap > 20.0 or gap > 90.0:
 				_unwear(t)
+		"gnaw":
+			if t.left <= 0.0 and not lead.is_dead:
+				lead.gnawing = false
+				lead.is_feeding = false
+				_take(t)
 		"taken":
 			if t.left <= 0.0:
-					_unwear(t)
+				_unwear(t)
 
 
 func _take(t: Trophy) -> void:
 	t.state = "taken"
 	t.left = 0.30
 	scene.grant_trophy(t.perk, t.of_boss)
-	InkEffects.play(get_tree(), &"endless_litter", t.at)
-	GameFeel.hitstop(get_tree(), 0.06, 0.2, 1)
 
 
 func _unwear(t: Trophy) -> void:

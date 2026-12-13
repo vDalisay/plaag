@@ -47,8 +47,8 @@ static func boom(colony: Node, at: Vector3, core: float, ring: float, strength :
 
 
 ## The same for a sweep: only within `half` radians of `ahead`.
-static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float, lethal := false) -> int:
-	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half, lethal)
+static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float, lethal := false, cause := "impact") -> int:
+	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half, lethal, cause)
 
 
 ## An arrow, a trap, a single claw: the nearest follower within `reach` dies at
@@ -64,7 +64,7 @@ static func pin(colony: Node, at: Vector3, reach: float, _keep: float) -> bool:
 	return true
 
 
-static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, most: int, ahead: Vector3, half: float, lethal: bool) -> int:
+static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, most: int, ahead: Vector3, half: float, lethal: bool, cause := "impact") -> int:
 	at = Vector3(at.x, 0.0, at.z)
 	var tree := colony.get_tree()
 	var lead: Node3D = colony.get("lead")
@@ -92,9 +92,9 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 	# core can take the controls away from the Lead Rat.
 	if within and away <= core and lead_damage > 0.0 and not lead.is_dead and not lead.is_hidden:
 		var health: float = lead.health
-		lead.call("hit", lead_damage, at, "impact")
+		lead.call("hit", lead_damage, at, cause)
 		if lead.health < health and not lead.is_dead:
-			lead.call("knockback", at, minf(strength * 0.25, LEAD_THROW))
+			lead.call("knockback", at, 3.0 if cause == "rage_sweep" else minf(strength * 0.25, LEAD_THROW))
 	if core <= 0.0 or away > SEEN + ring or DisplayServer.get_name() == "headless":
 		return dead.size()
 	# How heavy it was, from a swing (0) to an engine's stone (1).

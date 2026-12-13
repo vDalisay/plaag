@@ -105,6 +105,7 @@ var journeymen_killed := 0
 var dismissed := 0              # Journeymen who gave way to a real Exterminator
 var _curse := 1.0
 var _dice := RandomNumberGenerator.new()
+var _reserved := ""  # Paid rider waiting for the next legal Band.
 var _last_elite := -INF
 var _last_journeyman := -INF
 var _since_band := 0.0
@@ -160,7 +161,7 @@ func _physics_process(delta: float) -> void:
 	if game.crowd.abbey != null or Hourglass.held():
 		return
 	var v: float = game.director.vigilance
-	var gain := rate(v) * _pressure_mult() * delta
+	var gain := 0.0 if game.boss_fight_on() else rate(v) * _pressure_mult() * delta
 	earned += gain
 	if v >= CHEST_FROM:
 		var saved := minf(gain * CHEST_SHARE, CHEST_MOST - chest)
@@ -277,6 +278,8 @@ func _book(card: String, credits: float) -> void:
 func _due(v: float) -> String:
 	if game.rites.paused or game.boss_fight_on():
 		return ""
+	if _reserved != "":
+		return _reserved if game.arrivals.ready(_reserved) else ""
 	if target != "" and chest >= cost(target) and _may(target, v):
 		return target
 	return "elite" if _may("elite", v) else ""
@@ -304,7 +307,7 @@ func elite_floor(v: float) -> float:
 
 ## Whether the purse (or for a big card, the chest) holds `card`.
 func _paid(card: String) -> bool:
-	return chest >= cost(card) if card == target else bank >= cost(card)
+	return card == _reserved or (chest >= cost(card) if card == target else bank >= cost(card))
 
 
 static func elite_cap(v: float) -> int:
@@ -362,11 +365,29 @@ func rides(band: RefCounted) -> void:
 	var card := _due(game.director.vigilance)
 	if card == "" or not _paid(card):
 		return
-	match card:
-		"journeyman":
-			bring_journeyman(band.home)
-		_:
-			bring_elite(band.home, card == "anointed")
+	if _reserved == "":
+		# Reserve the fare once so ordinary Bands cannot spend it while
+		# another clock has the street. Use a fresh Band when the wait ends.
+		_pay(card)
+		_reserved = card
+	if not game.arrivals.ready(card):
+		return
+	if card == "journeyman":
+		if not bring_journeyman(band.home):
+			return
+	elif not bring_elite(band.home, card == "anointed"):
+		# A full street can clear. An exhausted Perk pool cannot hold up
+		# every other clock until the end of the Area.
+		if game.crowd.count() < game.crowd.CAP:
+			game.arrivals.waiting.erase(card)
+			_reserved = ""
+			if card == "anointed":
+				chest = minf(CHEST_MOST, chest + cost(card))
+			else:
+				bank = minf(BANK_MOST, bank + cost(card))
+		return
+	game.arrivals.arrived(card)
+	_reserved = ""
 
 
 ## An Elite (an Anointed with `anoint`) from `at`; paid for unless `free`.
@@ -376,7 +397,7 @@ func bring_elite(at: Vector3, anoint: bool, free := false) -> RefCounted:
 	if t == null:
 		return null
 	var card := "anointed" if anoint else "elite"
-	if not free:
+	if not free and card != _reserved:
 		_pay(card)
 	_book(card, 0.0 if free else cost(card))
 	_last_elite = game.director.elapsed
@@ -415,7 +436,7 @@ func _companies(v: float) -> void:
 	var price: float = COMPANY * float(k + 1)
 	# An Elite that is due out of the purse is bought first.
 	var due := _due(v)
-	if bank < price + (cost(due) if due != "" and due != target else 0.0):
+	if bank < price + (cost(due) if due != "" and due != target and due != _reserved else 0.0):
 		return
 	if archers.call_company():
 		bank -= price
@@ -480,7 +501,7 @@ func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
 	j.set("crown", float(j.get("crown")) * JOURNEYMAN_SCALE)
 	game.rites.dress_journeyman(j)
 	j.connect("beaten", _journeyman_beaten.bind(j), CONNECT_ONE_SHOT)
-	if not free:
+	if not free and _reserved != "journeyman":
 		_pay("journeyman")
 	_book("journeyman", 0.0 if free else JOURNEYMAN)
 	journeymen += 1

@@ -134,30 +134,31 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	if not pyre_ready:
 		establish_pyre(global_position)
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance":
 			establish_pyre(global_position)
 			enter("draw_bone", 0.85, true)
 		"walk":
-			if flat_dist(pyre_pos, lead.global_position) > PYRE_REKINDLE_DIST:
+			if flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
 				establish_pyre(global_position)
 			enter("return_pyre", 3.5)
 		"return_pyre":
-			if flat_dist(pyre_pos, lead.global_position) > PYRE_REKINDLE_DIST:
+			if flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
 				establish_pyre(global_position)
 			pyre_returns += 1
-			aim(lead.global_position)
+			aim(target_at)
 			enter("draw_bone", 0.78, true)
 		"draw_bone":
 			beat_count += 1
-			aim(lead.global_position)
+			aim(target_at)
 			enter("hurl_bone", 0.65)
 			var count: int = 2 if beat_count % 3 == 0 else 1
-			hurl_bones(lead.global_position, count)
+			hurl_bones(target_at, count)
 		"hurl_bone":
 			enter("recover", 1.25, true)
 		"recover":
-			if flat_dist(pyre_pos, lead.global_position) > PYRE_REKINDLE_DIST:
+			if flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
 				enter("walk", 1.4)
 			else:
 				enter("return_pyre", 3.8)
@@ -179,7 +180,7 @@ func _pick_landing_spots(lead_pos: Vector3, count: int) -> Array[Vector3]:
 		var v: Variant = lead.get("velocity")
 		if v is Vector3:
 			vel = Vector3((v as Vector3).x, 0.0, (v as Vector3).z)
-	var base := flat(lead_pos) + vel * 0.30
+	var base := defence.target(flat(lead_pos) + vel * 0.30)
 	var side := heading.cross(Vector3.UP).normalized()
 	if side.length_squared() < 0.01:
 		side = Vector3.FORWARD

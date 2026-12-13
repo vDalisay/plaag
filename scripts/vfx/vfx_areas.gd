@@ -243,9 +243,11 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 	var now := {}
 	var priority: Array[DangerZone] = []
 	var ordinary: Array[DangerZone] = []
-	for z in tree.get_nodes_in_group(DangerZone.GROUP):
+	var zones := tree.get_nodes_in_group(DangerZone.GROUP)
+	zones.append_array(tree.get_nodes_in_group(DangerZone.PRINT_ONLY))
+	for z in zones:
 		var zone := z as DangerZone
-		if zone == null or zone.has_meta(&"own_mark"):
+		if zone == null or zone.get_meta(&"own_mark", false):
 			continue
 		if zone.has_meta(&"priority_telegraph"):
 			priority.append(zone)
@@ -259,7 +261,11 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 		var id := zone.get_instance_id()
 		var left := zone.danger_time_left
 		var t := -1.0
-		if left < 0.0:
+		var lane_half := zone.lane_half_width
+		if zone.is_in_group(DangerZone.PRINT_ONLY):
+			# The owner already has an exact wind-up fraction, even for a moving pyre.
+			t = 1.0 - left
+		elif left < 0.0:
 			if not zone.has_meta(&"priority_telegraph") and Vector2(zone.danger_center.x - near.x, zone.danger_center.z - near.z).length() > LASTING_REACH:
 				continue
 		else:
@@ -271,11 +277,12 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 			t = clampf(floorf((whole - left) * FPS) / FPS / whole, 0.0, 1.0)
 			# The printed one stands for the ring built on the ground.
 			zone.visible = false
-			if float(had[1]) > 0.0:
-				var ahead := zone.global_basis.z
-				_warnings.put(Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
-						zone.danger_radius, float(had[1]) / zone.danger_radius, t, 0.4, ink, zone.danger_radius / _warning_scale)
-				continue
+			lane_half = float(had[1])
+		if lane_half > 0.0:
+			var ahead := zone.global_basis.z
+			_warnings.put(Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
+					zone.danger_radius, lane_half / zone.danger_radius, t, 0.4, ink, zone.danger_radius / _warning_scale)
+			continue
 		var yaw := atan2(zone.arc_dir.x, zone.arc_dir.z) if zone.arc_half > 0.0 else 0.0
 		var kind := Kind.ENEMY_RIM if EnemyInk.on and zone.has_meta(&"enemy_rim") else Kind.TELEGRAPH
 		_warnings.put(kind, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), yaw,

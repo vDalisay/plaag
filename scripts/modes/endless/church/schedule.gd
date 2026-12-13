@@ -312,6 +312,7 @@ func _land_archangel() -> void:
 	_clear_archangel_announce()
 	_archangel_at = -1.0
 	next = HOURS.size()
+	game.arrivals.arrived("church")
 	if was_forced:
 		print("ARCHANGEL_LAND t=%.1f town_s=%.1f" % [game.director.elapsed, town_seconds()])
 	archangel_heralded = land_kind == "archangel"
@@ -330,9 +331,9 @@ func _process(delta: float) -> void:
 			if elapsed >= maxf(0.0, _archangel_at - 10.0):
 				game.squares.prepare(game)
 			var warn_from := maxf(0.5, _archangel_at - ARCHANGEL_WARN)
-			if not archangel_warning and elapsed >= warn_from:
+			if not archangel_warning and elapsed >= warn_from and game.arrivals.ready("church", INF, ARCHANGEL_WARN):
 				_begin_archangel_announce(true, maxf(_archangel_at, elapsed + ARCHANGEL_WARN))
-			elif archangel_warning and elapsed >= _archangel_due:
+			elif archangel_warning and elapsed >= _archangel_due and game.arrivals.ready("church"):
 				_land_archangel()
 		else:
 			var due := due_seconds(next)
@@ -340,12 +341,13 @@ func _process(delta: float) -> void:
 			if since >= due - 10.0:
 				game.squares.prepare(game)
 			if next == 3:
-				if not archangel_warning and since >= due - ARCHANGEL_WARN:
+				if not archangel_warning and since >= due - ARCHANGEL_WARN and game.arrivals.ready("church", INF, ARCHANGEL_WARN / game.director.pace):
 					var land_at := due if since < due else since + ARCHANGEL_WARN
 					_begin_archangel_announce(false, land_at)
-				elif archangel_warning and since >= _archangel_due:
+				elif archangel_warning and since >= _archangel_due and game.arrivals.ready("church"):
 					_land_archangel()
-			elif since >= due:
+			elif since >= due and game.arrivals.ready("church"):
+				game.arrivals.arrived("church")
 				var kind: String = ORDER[next]
 				next += 1
 				spawn(kind)
@@ -452,7 +454,11 @@ func spawn(kind: String) -> void:
 		game.crowd.abbey.procession(index, at)
 	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else ("The Forsworn" if kind == "forsworn" else kind.capitalize())))))
 	var plate_kind := "reliquary" if kind == "reliquary_end" else ("bell" if kind == "bell_end" else ("inquisitor" if kind == "inquisitor_end" else ("cherub" if kind == "cherub_end" else kind)))
-	game.announce.arrive(kind, title, actor, page.arrival.bind(plate_kind, title))
+	# The Archangel's old fallback is itself a full page.
+	var card := page.arrival.bind(plate_kind, title)
+	if kind == "archangel":
+		card = game.plates.exterminator.bind("skull", title)
+	game.announce.arrive(kind, title, actor, card)
 
 
 func _fallen(kind: String) -> void:

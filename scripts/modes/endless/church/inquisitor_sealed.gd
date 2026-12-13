@@ -22,6 +22,7 @@ extends "res://scripts/modes/endless/church/sealed_fight.gd"
 
 # ------------------------------------------------------------------ tuning
 ## Him, his pyre and his stakes.
+const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd")
 const BIG := 2.35
 const STAND_R := 3.6              # he keeps his pyre between him and the Lead Rat
 const WALK := 2.8
@@ -447,7 +448,7 @@ func _cross_volley(n: int) -> void:
 	var w := CROSS_WARN / haste()
 	var here := _flat(lead.global_position)
 	var vel: Vector3 = lead.velocity
-	var ahead := here + _flat(vel).limit_length(6.0) * 0.45
+	var ahead := defence.target(here + _flat(vel).limit_length(6.0) * 0.45)
 	var mid := _colony_middle(here)
 	var turn := dice.randf_range(0.0, PI * 0.5)
 	for k in n:
@@ -480,7 +481,7 @@ func _cast_cross(at: Vector3, angle: float, warn: float) -> Blow:
 		var d := _dir(angle + PI * 0.5 * float(k))
 		var reach := _to_ring_edge(at, d, ring_r)
 		b.lanes.append([at, d, reach])
-		b.patches.append(light.open(Light.LANE, at, d, Vector2(reach, CROSS_HALF), 3))
+		b.patches.append(PrintedMark.new(self, Light.LANE, at, d, Vector2(reach, CROSS_HALF)))
 	return b
 
 
@@ -717,7 +718,7 @@ func _steer_blows() -> void:
 		if b.kind == "lattice" and b.patches.is_empty() and b.t >= LATTICE_GAP_SHOW / haste():
 			var u := _dir(b.angle)
 			for node: Variant in b.lanes:
-				b.patches.append(light.open(Light.CROSS, node as Vector3, u, Vector2(b.reach, b.half), 3))
+				b.patches.append(PrintedMark.new(self, Light.CROSS, node as Vector3, u, Vector2(b.reach, b.half)))
 
 
 # ------------------------------------------------------------------ the chain
@@ -738,10 +739,10 @@ func _throw_chains() -> void:
 func _cast_chain(on_lead: bool, warn: float, aim: Vector3) -> Chain:
 	var c := Chain.new()
 	c.on_lead = on_lead
-	c.aim = aim if not on_lead else _flat(lead.global_position)
+	c.aim = aim if not on_lead else _flat(attack_point())
 	var b := _new_blow("chain_lane", "chain_lane", warn, 0.15)
 	b.half = LANE_HALF
-	b.patches.append(light.open(Light.LANE, _flat(_hand()), Vector3.RIGHT, Vector2(1.0, LANE_HALF), 3))
+	b.patches.append(PrintedMark.new(self, Light.LANE, _flat(_hand()), Vector3.RIGHT, Vector2(1.0, LANE_HALF)))
 	c.blow = b
 	_aim_lane(c, b)
 	chains.append(c)
@@ -750,7 +751,7 @@ func _cast_chain(on_lead: bool, warn: float, aim: Vector3) -> Chain:
 
 func _aim_lane(c: Chain, b: Blow) -> void:
 	var from := _flat(_hand())
-	var target := _flat(lead.global_position) if c.on_lead else c.aim
+	var target := _flat(attack_point()) if c.on_lead else c.aim
 	var off := target - from
 	var far := off.length()
 	var dir := off / far if far > 0.1 else _dir(heart.yaw)
@@ -1026,7 +1027,7 @@ func _light_pyre() -> void:
 	var b := _new_blow("pyre", "pyre", 0.05, PYRE_BURN)
 	b.at = _flat(ring_at)
 	b.radius = PYRE_R
-	b.patches.append(light.open(Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R, 0.0), 3))
+	b.patches.append(PrintedMark.new(self, Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R, 0.0)))
 	# The flare throws the swarm off the faggots; what walks back in burns by dwell.
 	# (The Lead Rat is thrown by its haul, after the flare has had it.)
 	if colony.sim != null:
@@ -1043,7 +1044,7 @@ func _mark_pyre() -> void:
 			near = minf(near, c.end.distance_to(_flat(ring_at)))
 	if near < INF:
 		if _pyre_mark == null:
-			_pyre_mark = light.open(Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R, 0.0), 3)
+			_pyre_mark = PrintedMark.new(self, Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R, 0.0))
 		_pyre_mark.put(ring_at, Vector3.RIGHT, Vector2(PYRE_R, 0.0))
 		_pyre_mark.warn(clampf(1.0 - (near - PYRE_REACH) / 9.0, 0.1, 1.0))
 		danger(ring_at, PYRE_R, 0.6)

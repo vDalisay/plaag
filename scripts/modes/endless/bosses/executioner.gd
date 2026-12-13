@@ -20,6 +20,10 @@ func _build() -> void:
 		block_mark.hide()
 
 
+func attack_reach() -> float:
+	return REACH
+
+
 func travel(delta: float, lead: Node3D) -> void:
 	var distance := flat_dist(global_position, lead.global_position)
 	approach(lead.global_position, 5.0 if distance > 12 else walk_speed, delta)
@@ -33,15 +37,16 @@ func travel(delta: float, lead: Node3D) -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "land":
 			beat_count = 0
 			enter("walk", 1.3)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 8.5:
+			if flat_dist(global_position, target_at) > 8.5:
 				enter("walk", 0.4)
 				return
-			aim(lead.global_position)
+			aim(target_at)
 			if beat_count < 3:
 				beat_count += 1
 				enter("arc", 1.1 if beat_count == 1 else 0.86)
@@ -59,7 +64,7 @@ func advance(lead: Node3D) -> void:
 		"arc":
 			get_parent().squares.fell(get_parent(), func(p: Vector3): return flat_dist(p, position) < REACH + 2.0 and heading.dot(flat(p - position).normalized()) > cos(HALF))
 			if colony:
-				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF, true)
+				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF, true, "executioner_arc")
 			enter("stuck", 1.6 if beat_count == 3 else 0.95, true)
 		"stuck":
 			enter("walk", 1.45 if beat_count == 3 else 0.6)

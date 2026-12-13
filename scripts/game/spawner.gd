@@ -252,17 +252,24 @@ func district_infection() -> float:
 
 
 func _check_exterminator(delta: float) -> void:
-	if get_tree().has_group("archangel"):
-		_next_hunt = maxf(_next_hunt, _elapsed + _run.config.exterminator_period * 0.5)
+	var forced := _force_exterminator >= 0.0
+	if forced:
+		_force_exterminator = maxf(0.0, _force_exterminator - delta)
+		if _force_exterminator > 0.0:
+			return
+	elif _elapsed < _next_hunt:
 		return
-	if _force_exterminator >= 0.0:
-		_force_exterminator -= delta
-		if _force_exterminator < 0.0:
-			spawn_exterminator()
+	var arrivals: RefCounted = district.get("arrivals") if district else null
+	if arrivals and not arrivals.ready("hunt"):
 		return
-	if _elapsed >= _next_hunt:
+	if not spawn_exterminator():
+		return
+	if arrivals:
+		arrivals.arrived("hunt")
+	if forced:
+		_force_exterminator = -1.0
+	else:
 		_next_hunt += _run.config.exterminator_period
-		spawn_exterminator()
 
 
 ## Brings in the town's next Exterminator at a Square or a street end out of

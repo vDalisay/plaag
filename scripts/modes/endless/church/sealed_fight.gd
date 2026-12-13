@@ -132,7 +132,7 @@ func _dir(a: float) -> Vector3:
 
 func _lead_angle(from := Vector3.INF) -> float:
 	var origin := position if from == Vector3.INF else from
-	var off: Vector3 = lead.global_position - origin
+	var off := attack_point() - origin
 	return atan2(off.z, off.x)
 
 

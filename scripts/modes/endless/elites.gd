@@ -16,6 +16,7 @@ const KINDS := {
 	"Torchbearer": ["Contagion", "lantern_watchman", "torch", 1.65, 7.0, 1.0, 4.6],
 }
 
+var defence := preload("res://scripts/modes/endless/defence.gd").new()
 var rites: Node
 var person: Person
 var kind: String
@@ -43,10 +44,11 @@ func walk(slow: float) -> void:
 	if phase != "approach":
 		person.velocity = Vector3.ZERO
 		return
-	var to: Vector3 = rites.lead.position - person.position
+	var target := defence.target(rites.lead.position)
+	var to := target - person.position
 	var range_: float = KINDS[kind][4]
-	person.velocity = rites.crowd.minds._approach(person, rites.lead.position, to.length(), 4.0 * slow) if to.length() > range_ * 0.72 else Vector3.ZERO
-	if left <= 0.0 and to.length() <= range_ and rites.colony.clear_line(person.position, rites.lead.position):
+	person.velocity = rites.crowd.minds._approach(person, target, to.length(), 4.0 * slow) if to.length() > range_ * 0.72 else Vector3.ZERO
+	if left <= 0.0 and to.length() <= range_ and rites.colony.clear_line(person.position, target):
 		_warn(to)
 
 func _circle(at: Vector3, radius: float) -> void:
@@ -59,16 +61,16 @@ func _circle(at: Vector3, radius: float) -> void:
 
 func _warn(to: Vector3) -> void:
 	origin = person.position
-	goal = rites.lead.position
+	goal = origin + to
 	var dir := to.normalized() if to.length_squared() > 0.01 else Vector3.FORWARD
 	person.yaw = atan2(dir.x, dir.z)
 	person.velocity = Vector3.ZERO
 	left = KINDS[kind][5]
 	match kind:
 		"Sexton":
-			goal = rites.crowd.free_spot(origin + dir * 1.8)
+			goal = defence.target(rites.crowd.free_spot(origin + dir * 1.8))
 			corpse = null
-			var nearest := 64.0
+			var nearest := 0.0 if defence.knot.is_finite() else 64.0
 			for meal: Node3D in rites.crowd._meals:
 				var distance := origin.distance_squared_to(meal.position)
 				if meal.meals_left > 0 and distance < nearest:
@@ -92,12 +94,13 @@ func _warn(to: Vector3) -> void:
 		"Leper":
 			_circle(goal, 3.05)
 		_:
-			goal = rites.crowd.free_spot(origin + dir * 2.4)
+			goal = defence.target(rites.crowd.free_spot(origin + dir * 2.4))
 			_circle(goal, 2.35)
 	person.warned = left
 	phase = "warning"
 
 func tick(delta: float) -> void:
+	defence.step(delta, rites.colony, person.position, rites.lead.position, KINDS[kind][4])
 	left -= delta
 	if phase == "warning":
 		for mark in marks:
@@ -118,7 +121,7 @@ func tick(delta: float) -> void:
 		if pulse <= 0.0:
 			pulse += 0.55
 			rites.colony.kill_followers_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet)
-		if zone.danger_contains(at):
+		if zone.danger_contains(at) and not rites.lead.movement.untouchable():
 			var outer := origin + (at - origin).normalized() * zone.danger_radius
 			var pushed := at.move_toward(outer, 9.0 * delta)
 			var street: Vector2 = rites.colony.nav.resolve_xy(Vector2(pushed.x, pushed.z))
@@ -204,7 +207,7 @@ func _hurt(opening := true) -> void:
 		else:
 			colony.kill_followers_in_circle(zone.danger_center, zone.danger_radius)
 		if lead_live and zone.danger_contains(lead.damage_point(zone.danger_center)):
-			lead.hit(1.0, zone.danger_center, "elite")
+			lead.hit(1.0, zone.danger_center, "knight_arc" if kind == "Knight" else "elite")
 		if kind == "Knight":
 			Impact.land(lead, origin + zone.arc_dir * 3.2, 0.32, zone.arc_dir)
 			Vfx.play(rites.get_tree(), &"broom", origin, zone.arc_dir, zone.danger_radius, rad_to_deg(2.0 * zone.arc_half))
@@ -224,7 +227,7 @@ func _hurt(opening := true) -> void:
 	if lead_live:
 		for mark in marks:
 			if mark.danger_contains(lead.damage_point(mark.danger_center)):
-				lead.hit(1.0, mark.danger_center, "elite")
+				lead.hit(1.0, mark.danger_center, "butcher_charge" if kind == "Butcher" else "elite")
 				break
 	if kind == "Torchbearer":
 		if opening:

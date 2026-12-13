@@ -13,6 +13,8 @@ class_name DangerZone
 extends Node3D
 
 const GROUP := &"danger_zones"
+## Printed geometry for hazards that already supply separate steering samples.
+const PRINT_ONLY := &"printed_danger_zones"
 
 var danger_center := Vector3.ZERO
 var danger_radius := 1.0
