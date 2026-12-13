@@ -27,6 +27,8 @@ const HOLD := 0.4
 var pounce_left := 0.0
 var pounce_max := 0.0
 var _pressed_for := -1.0
+var _feeding := false
+var _next_feed := 0.0
 var game: Node
 var lead: CharacterBody3D
 var sim: ColonySim
@@ -50,6 +52,7 @@ var art := Art.new()
 
 func setup(scene: Node) -> void:
 	game = scene
+	scene.picker.visibility_changed.connect(cancel_press)
 	lead = scene._rat
 	sim = scene._colony.sim
 	_collider = lead.get_node("CollisionShape3D")
@@ -143,30 +146,43 @@ func paired() -> bool:
 	return has_pounce() and sworn() and game.effects.amount("wyrm") > 0.0
 
 
+func cancel_press() -> void:
+	_pressed_for = -1.0
+	_feeding = false
+
+
 func _read_action(delta: float) -> void:
-	if game.picker.visible:
-		_pressed_for = -1.0
+	if game.picker.visible or lead.gnawing or lead.stun_left > 0.0:
+		cancel_press()
 		return
-	if not paired():
-		_pressed_for = -1.0
+	if not sworn() or not game.effects.amount("wyrm"):
+		cancel_press()
 		if Input.is_action_just_pressed(ACTION):
 			activate(lead._input_direction())
 		return
-	# Commit once, even if the chosen action is cooling. Never turn a
-	# refused hold into a leap when the button comes up.
 	if Input.is_action_just_pressed(ACTION):
 		_pressed_for = 0.0
+		_feeding = not paired()
+		_next_feed = 0.0
 	if _pressed_for < 0.0:
 		return
 	if not Input.is_action_pressed(ACTION):
-		_pressed_for = -1.0
-		activate(lead._input_direction())
+		if not _feeding and paired() or _feeding and _pressed_for == 0.0 and Input.is_action_just_pressed(ACTION):
+			activate(lead._input_direction())
+		cancel_press()
 		return
 	_pressed_for += delta
-	if _pressed_for >= HOLD or is_equal_approx(_pressed_for, HOLD):
-		_pressed_for = -1.0
-		if left <= 0.0:
-			game.effects.arms.wyrm.sacrifice()
+	if not _feeding:
+		if _pressed_for + 0.00001 < HOLD:
+			return
+		_feeding = true
+		_pressed_for = 0.0
+	_next_feed -= delta
+	if _next_feed <= 0.0:
+		if left > 0.0 or not game.effects.arms.wyrm.sacrifice():
+			cancel_press()
+			return
+		_next_feed += 1.0 / minf(10.0, 2.0 + 2.0 * _pressed_for)
 
 
 func step(delta: float) -> bool:
@@ -354,11 +370,10 @@ func show_travel(figures: Node3D) -> void:
 
 
 func sacrifice_state() -> Dictionary:
-	var wyrm = game.effects.arms.wyrm
 	return {
 		"held": "sacrifice", "stamp": "move_sacrifice", "action": ACTION,
 		"title": "Hold · Sacrifice" if paired() else "Sacrifice" if game.effects.amount("wyrm") else "Asleep",
-		"cooldown": wyrm.sacrifice_left, "cooldown_max": wyrm.SACRIFICE,
+		"cooldown": 0.0, "cooldown_max": 0.0,
 		"active": false,
 	}
 

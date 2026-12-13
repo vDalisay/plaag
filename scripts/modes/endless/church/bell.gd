@@ -550,7 +550,7 @@ func _come_down(delta: float) -> void:
 				if p.position.distance_squared_to(_down) < 4.0 and p.infection.value < 100.0:
 					game.effects.arms.blast_at = _down
 					game.effects.arms.blast_force = 7.0
-					p.infection.bite(4000.0, 0.0)
+					p.infection.bite(4000.0, 0.0, &"town")
 					game.effects.arms.blast_force = 0.0
 			if fmod(_rolling, 0.25) < delta and crowd.in_sight(_down, 0.0):
 				InkEffects.mark(get_tree(), &"crack", _down, _rolling * 3.0, 2.2, 14.0)

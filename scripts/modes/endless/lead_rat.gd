@@ -150,7 +150,7 @@ func stun(seconds: float) -> void:
 	if movement and movement.left > 0.0:
 		movement._finish()
 	if movement:
-		movement._pressed_for = -1.0    # a held Pounce or Sacrifice is let go, not fired on waking
+		movement.cancel_press()    # a held Pounce or Sacrifice is let go, not fired on waking
 	stun_left = clampf(seconds, 0.0, MAX_STUN)
 	_stop_controls()
 
@@ -188,7 +188,7 @@ func _physics_process(delta: float) -> void:
 		if movement:
 			movement.cooldown = maxf(0.0, movement.cooldown - delta)
 			movement.pounce_left = maxf(0.0, movement.pounce_left - delta)
-			movement._pressed_for = -1.0
+			movement.cancel_press()
 		_update_invulnerable(delta)
 		_update_surge_ring(delta)
 		_flinch(delta)

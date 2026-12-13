@@ -4651,7 +4651,10 @@ func exercise() -> void:
 		for id: String in next.sources.sample(form):
 			check(next.open_perk(next.perks[id], inventory), "Reachable " + id)
 			next.sources.put(inventory, next.perks[id])
+			if id == "wyrm":
+				next.sources.egg(500) # Preview the remaining Rings after hatch.
 		check(inventory.has("manifest_" + form), "Reachable " + form)
+	next.sources.egg()
 	await preload("res://scripts/modes/endless/check_areas.gd").exercise(self, next)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)

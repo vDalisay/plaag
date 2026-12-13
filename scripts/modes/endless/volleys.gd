@@ -208,8 +208,12 @@ func _draw_standing(patch: Dictionary) -> void:
 			var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
 			var stray := Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.18
 			var lean := (Vector3(way.x, 0, way.z).normalized() * -0.62 + Vector3.UP + stray).normalized()
-			var shaft := lean * (1.9 + 0.3 * sin(a * 7.0))
-			arrows.append(CutFigures.bar_pose(foot + shaft * 0.9, foot - shaft * 0.1, 1.0))
+			# Near the view axis the upright shaft collapses to a dot. Keep
+			# the flight size and cant the exposed tail across the page.
+			if absf(lean.x) < 0.42:
+				lean.x = 0.55 if lean.x >= 0 else -0.55
+			var shaft := lean.normalized() * 2.3
+			arrows.append(CutFigures.bar_pose(foot + shaft * 0.9, foot - shaft * 0.1, 1.25))
 		patch.standing = arrows
 	for xf: Transform3D in patch.standing:
 		archers.figures.place("arrow", xf)

@@ -1024,7 +1024,7 @@ func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
 		return false
 	if held.has("glass") and perk.effects.size() == 1 and perk.effects.has("lead_health"):
 		return false
-	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return held.has(id)):
+	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return held.has(id) and (id != "wyrm" or sources.hatched)):
 		return false
 	return true
 
@@ -1217,6 +1217,8 @@ func grant_perk(id: String) -> void:
 	if not p or int(stacks.get(id, 0)) >= p.max_stacks or (id == sources.FORK and crow_branch == ""):
 		return
 	if not _restoring:
+		if p.source == "Bone Wyrm" and not open_perk(p):
+			return
 		if p.ring == 4 and not sources.can_manifest(p, stacks):
 			return
 		if sources.temptation(p, patrons):
@@ -1238,6 +1240,8 @@ func grant_perk(id: String) -> void:
 func _apply_level(p: PerkDef) -> void:
 	stacks[p.id] = int(stacks.get(p.id, 0)) + 1
 	perk_order.append(p.id)
+	if p.id == "wyrm" and not sources.hatched:
+		sources.egg(sources.egg_kills)
 	if p.source == sources.sleeping:
 		return
 	# A litter on the card can use the places that very level opens.
@@ -1289,6 +1293,15 @@ func _wrath_beaten(patron: String) -> void:
 	wrath_boss = null
 	wrath.erase(patron)
 	wrath_due.erase(patron)
+	if patron == "Bone Wyrm":
+		# Lose the levels while effects are still withdrawn. Keep the oath
+		# and the other cards, but leave the manifested body away until hatch.
+		if stacks.wyrm > 1:
+			rites.Forsaking.give_up(self, "wyrm", stacks.wyrm - 1)
+		sources.egg()
+		sources.wake()
+		rites.drop_wrath(boss, null)
+		return
 	sources.wake()
 	if stacks.has("manifest_" + boss.kind) and not effects.arms.absent.has(boss.kind):
 		_manifest(boss.kind) # First taken while the Patron was away.
@@ -1462,6 +1475,7 @@ func snapshot_run() -> Dictionary:
 		"temptations": temptations.duplicate(), "missed_legendary": missed_legendary.duplicate(),
 		"forms": effects.arms.growth(),
 		"awakened_at": awakened_at,
+		"egg_kills": sources.egg_kills,
 		"wyrm": effects.arms.wyrm.snapshot(),
 		"rider": effects.arms.rider.snapshot(),
 		"pounce_left": rites.movement.pounce_left,
@@ -1601,6 +1615,7 @@ func _restore_run(data: Dictionary) -> void:
 		wrath_due.get_or_add(patron, director.elapsed + WRATH_DELAY)
 	sources.sleeping = str(data.get("sleeping", ""))
 	effects.arms.absent = data.get("absent_form", {}).duplicate(true)
+	sources.egg(int(data.get("egg_kills", 0)))
 	var order_var: Variant = data.get("perk_order", [])
 	if order_var is Array:
 		for raw_id: Variant in order_var as Array:

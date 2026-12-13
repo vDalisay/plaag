@@ -73,14 +73,15 @@ func batter(house: Node3D) -> void:
 
 
 ## For good, and for anybody: the enemy's stones come here too.
-func fell(house: Node3D) -> void:
+func fell(house: Node3D, source := &"colony") -> void:
 	if house.has_meta("broken"):
 		return
+	house.set_meta("fell_by", source)
 	house.set_meta("broken", true)
 	house.set_meta("rammed", true)
 	felled += 1
 	for person in house.living_occupants():
-		person.get_node("Infection").bite(1000.0, 0.0)
+		person.get_node("Infection").bite(1000.0, 0.0, source)
 	_remember(house)
 	if arms.figures and house.visual != null and house.visual.visible and _houses.size() < FALLING:
 		_houses.append(house)

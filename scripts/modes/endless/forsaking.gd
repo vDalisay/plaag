@@ -44,6 +44,8 @@ static func give_up(scene: Node, id: String, levels := 1) -> void:
 		withdraw(scene, perk, levels)
 		if left <= 0 and id in ["wyrm", "rider"]:
 			scene.effects.arms.withdraw(id)
+	if id == "wyrm" and left == 0:
+		scene.sources.egg()
 	scene.sources.refresh()
 
 

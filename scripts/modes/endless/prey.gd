@@ -157,6 +157,8 @@ class Creature extends Node3D:
 	var size := 1.0
 	var turn := 0.0
 	var order := 0
+	var hens := 0
+	var enraged := false
 	var mother: Creature        # a chick's
 	var chicks := 0             # a hen's, still alive
 	var scan := 0.0
@@ -395,6 +397,12 @@ func _put(kind: String, at: Vector3, spread: float) -> Creature:
 	c.gap = dice.randf_range(0.6, 2.0)
 	c.size = float(spec[5]) * dice.randf_range(0.92, 1.1)
 	c.mother = null
+	c.hens = 0
+	c.enraged = false
+	if kind == "rooster":
+		for bird in creatures:
+			if bird.flock == c.flock and bird.kind == "hen":
+				c.hens += 1
 	c.chicks = 0
 	c.scan = 0.0
 	c.threat = Vector3.INF
@@ -529,7 +537,7 @@ func _step(c: Creature, delta: float) -> void:
 			else:
 				_hen(c, to, gap)
 		"rooster":
-			if c.state == SPRING or colony.adult_count < COWED:
+			if c.enraged or c.state == SPRING or colony.adult_count < COWED:
 				_guard(c, to, gap, delta)
 			else:
 				_hen(c, to, gap)
@@ -543,7 +551,7 @@ func _step(c: Creature, delta: float) -> void:
 		"dog": _dog(c, to, gap)
 	if c.state == AWAY:
 		return
-	c.position += (c.velocity + c.knock) * delta
+	c.position += (c.velocity * (2.0 if c.enraged and c.state != SPRING else 1.0) + c.knock) * delta
 	c.knock *= exp(-9.0 * delta)
 	if c.state != FLY:
 		c.position.y = maxf(0.0, c.position.y - 6.0 * delta) if c.position.y > 0.0 else 0.0
@@ -584,6 +592,7 @@ func _aim(c: Creature, at: Vector3, back: float) -> Vector3:
 ## A mother pecks straight down. A rooster rises and kicks with both spurs.
 func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 	var temper: Array = TEMPER[c.kind]
+	var spring: float = temper[3] * (0.5 if c.enraged else 1.0)
 	match c.state:
 		FLEE, FLY, STALK:
 			c.state = GRAZE
@@ -611,19 +620,19 @@ func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 					at = c.position + (at - c.position).limit_length(temper[2])
 					var kick := c.kind == "rooster"
 					var facing := _aim(c, at, 0.92 if kick else 0.35)
-					var ready := _telegraph(c.landing, SPUR_REACH, temper[3], c, temper[5], facing, SPUR_HALF) if kick else _telegraph(at, temper[4], temper[3], c, temper[5])
+					var ready := _telegraph(c.landing, SPUR_REACH, spring, c, temper[5], facing, SPUR_HALF) if kick else _telegraph(at, temper[4], spring, c, temper[5])
 					if not ready:
 						c.gap = 0.45
 						c.state = GRAZE
 						return
 					c.state = SPRING
-					c.wait = temper[3]
-					c.velocity = (c.landing - c.position) / float(temper[3])
+					c.wait = spring
+					c.velocity = (c.landing - c.position) / spring
 			elif c.wait <= 0.0:
 				c.state = GRAZE
 		SPRING:
 			if c.kind == "rooster":
-				c.position.y = sin(clampf(c.wait / float(temper[3]), 0.0, 1.0) * PI) * 0.90
+				c.position.y = sin(clampf(c.wait / spring, 0.0, 1.0) * PI) * 0.90
 			if c.wait <= 0.0:
 				c.state = GRAZE
 				c.velocity = Vector3.ZERO
@@ -1046,6 +1055,15 @@ func _bitten(chunk: float, c: Creature) -> void:
 
 # ------------------------------------------------------------------ what they leave
 func _fall(c: Creature) -> void:
+	if c.kind == "hen":
+		for bird in creatures:
+			if bird.kind == "rooster" and bird.flock == c.flock:
+				bird.hens -= 1
+				if bird.hens == 0:
+					bird.enraged = true
+					# Infection is a percentage. Keep the fraction already lost.
+					bird.infection.gain_multiplier *= 0.5
+					bird.infection.slow_rate *= 0.5
 	var spec: Array = KINDS[c.kind]
 	var at := c.position
 	var arms: Node = effects.arms
@@ -1238,7 +1256,7 @@ func _step_strikes(delta: float) -> void:
 		if able:
 			var kind: String = who.kind if who is Creature else "kick"
 			if zone.arc_half > 0.0:
-				colony.hit_rats_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet, false, s.damage, kind)
+				colony.hit_rats_in_arc(zone.danger_center, zone.arc_dir, zone.danger_radius, zone.arc_half, zone.arc_feet, false, s.damage * (2.0 if kind == "rooster" and who.enraged else 1.0), kind)
 			elif kind == "rat":
 				if not lead.is_dead and not lead.is_hidden and zone.danger_contains(lead.damage_point(zone.danger_center)):
 					lead.hit(s.damage, who.global_position, kind)

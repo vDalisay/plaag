@@ -85,6 +85,9 @@ var slow_rate := 0.0                 # %/s of Contagion's slow plague, once caug
 
 var _was_infected := false
 var _dead := false
+## One verdict per life, before died listeners can retire or reuse the host.
+var killed_by := &""
+var _pending_source := &"colony"
 var _was_overwhelmed := false
 
 
@@ -125,13 +128,13 @@ func _step_capped(delta: float) -> void:
 		ward_left = ward_time
 		warded.emit(_phase)
 		return
-	_set_value(value + step * delta)
+	_set_value(value + step * delta, _pending_source)
 
 
 ## Adds a Bite: an instant chunk of Infection (and, for Exterminators, a rate bonus).
-func bite(chunk: float, rate_bonus: float) -> void:
+func bite(chunk: float, rate_bonus: float, source := &"colony") -> void:
 	if shared_meter:
-		shared_meter.bite(chunk, rate_bonus)
+		shared_meter.bite(chunk, rate_bonus, source)
 		return
 	if _dead or is_inf(ward_left):
 		return
@@ -146,9 +149,10 @@ func bite(chunk: float, rate_bonus: float) -> void:
 	var gained := chunk * gain_multiplier * chunk_multiplier
 	_mark_hit(gained)
 	if gain_cap > 0.0:
+		_pending_source = source
 		_pending += gained
 	else:
-		_set_value(value + gained)
+		_set_value(value + gained, source)
 	if cleanse_rate > 0.0 and not was_over and is_overwhelmed() and not _was_overwhelmed:
 		_was_overwhelmed = true
 		cleanse_broken.emit()
@@ -157,18 +161,19 @@ func bite(chunk: float, rate_bonus: float) -> void:
 
 ## Catches Contagion's slow plague: from now on the meter climbs by at least
 ## `rate` %/s on its own. `chunk` is the instant Infection that marks the catch.
-func catch_plague(rate: float, chunk := 1.0) -> void:
+func catch_plague(rate: float, chunk := 1.0, source := &"colony") -> void:
 	if shared_meter:
-		shared_meter.catch_plague(rate, chunk)
+		shared_meter.catch_plague(rate, chunk, source)
 		return
 	if _dead or is_inf(ward_left):
 		return
 	_mark_hit(chunk * gain_multiplier)
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
 	if gain_cap > 0.0:
+		_pending_source = source
 		_pending += chunk * gain_multiplier
 		return
-	_set_value(value + chunk * gain_multiplier)
+	_set_value(value + chunk * gain_multiplier, source)
 
 
 ## Net Infection change per second right now (positive = climbing, negative = Cleansing).
@@ -237,7 +242,7 @@ func is_dead() -> bool:
 	return _dead
 
 
-func _set_value(v: float) -> void:
+func _set_value(v: float, source := &"colony") -> void:
 	var nv := clampf(v, 0.0, 100.0)
 	if nv == value:
 		return
@@ -252,6 +257,11 @@ func _set_value(v: float) -> void:
 		infected.emit()
 	if value >= 100.0 and not _dead:
 		_dead = true
+		killed_by = source
+		if is_inside_tree() and source != &"town":
+			var victim := get_parent()
+			if victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry"):
+				get_tree().call_group("street_arms", "colony_kill", victim, killed_by)
 		if is_inside_tree() and get_parent().is_in_group("bitten_townsfolk"):
 			var host := get_parent()
 			var remaining := struck_until - RunClock.now_ms()

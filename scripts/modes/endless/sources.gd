@@ -19,6 +19,40 @@ var count := {}
 var rings := {}
 ## The inventory still opens Rings while one Patron's effects sleep.
 var sleeping := ""
+const HATCH := 500
+var egg_kills := 0
+var hatched: bool:
+	get: return egg_kills == HATCH
+
+
+## One inventory slot throughout. Only the Round's own copy changes.
+func egg(count := 0) -> void:
+	egg_kills = count
+	var card: PerkDef = game.perks.wyrm
+	if hatched:
+		card.title = "The Bone Wyrm"
+		card.text = "Breathes hellfire every 4 s. Each level adds 1 m of reach and cuts the wait by 0.4 s."
+		card.max_stacks = 5
+		card.effects = {"wyrm": 1}
+	else:
+		var original := preload("res://data/endless/perks/wyrm.tres")
+		card.title = original.title + (" · %d/500" % count if game.stacks.has("wyrm") or count else "")
+		card.text = original.text
+		card.max_stacks = 1
+		card.effects = {}
+
+
+func colony_kill() -> void:
+	if hatched or not active("wyrm"):
+		return
+	egg_kills += 1
+	if hatched:
+		egg(HATCH)
+		game.effects.apply(game.perks.wyrm.effects)
+		game.effects.arms.resume("wyrm")
+		game.get_node("HUD").toast("The Bone Wyrm hatches")
+	else:
+		game.perks.wyrm.title = "The Wyrm's Egg · %d/500" % egg_kills
 
 
 static func mark(source: String) -> String:
@@ -27,6 +61,7 @@ static func mark(source: String) -> String:
 
 func setup(round_node: Node) -> void:
 	game = round_node
+	game.perks.wyrm = game.perks.wyrm.duplicate()
 	for p: PerkDef in game.perks.values():
 		if p.parked or p.ring == 0:
 			continue
@@ -51,6 +86,7 @@ func active(id: String) -> bool:
 ## Suspend the contributions to effects.amount(), including the derived stats
 ## applied to the Lead Rat and native Colony. Never replay a litter on waking.
 func sleep(patron: String) -> void:
+	game.rites.movement.cancel_press()
 	sleeping = patron
 	for id: String in game.stacks:
 		var p: PerkDef = game.perks[id]
@@ -121,13 +157,18 @@ func can_manifest(p: PerkDef, held: Dictionary) -> bool:
 
 
 func accepts(p: PerkDef, held: Dictionary) -> bool:
+	if p.source == "Bone Wyrm":
+		if game.burnt.has("wyrm") or sleeping == p.source:
+			return false
+		if not held.has("wyrm") or not hatched:
+			return p.id == "wyrm" and not held.has("wyrm") and _available(p)
 	if not _available(p):
 		return false
 	if p.id == FORK and game.crow_branch != "":
 		return false
 	if p.ring == 4 and not can_manifest(p, held):
 		return false
-	if p.prerequisite != "" and not stands_in(p.prerequisite, held):
+	if p.prerequisite != "" and not held.has(p.prerequisite):
 		if game.perks[p.prerequisite].source != p.source:
 			return false
 		for base: PerkDef in brings(p, held):
@@ -142,25 +183,9 @@ func accepts(p: PerkDef, held: Dictionary) -> bool:
 	return true
 
 
-## A prerequisite is held, or stood in for by a held Perk of its god that gives
-## all it gives (Saint Anthony's Fire is a level of the Wyrm's Skull, ADR 0016:
-## the Wyrm's first Perk brings it; no Ring is a dead end with the Skull burnt).
-func stands_in(id: String, held: Dictionary) -> bool:
-	if held.has(id):
-		return true
-	var base: PerkDef = game.perks[id]
-	if base.effects.is_empty():
-		return false
-	for other: String in held:
-		var q: PerkDef = game.perks.get(other)
-		if q and q.id != id and q.source == base.source and base.effects.keys().all(func(k: String) -> bool: return q.effects.has(k)):
-			return true
-	return false
-
-
 func brings(p: PerkDef, held: Dictionary) -> Array[PerkDef]:
 	var added: Array[PerkDef] = []
-	while p.prerequisite != "" and not stands_in(p.prerequisite, held):
+	while p.prerequisite != "" and not held.has(p.prerequisite):
 		var base: PerkDef = game.perks[p.prerequisite]
 		if base.source != p.source:
 			break
@@ -204,7 +229,7 @@ func describe(p: PerkDef, held: Dictionary, taking := true) -> String:
 	if taking:
 		if p.source == "Bone Wyrm" and oath(p, game.patrons):
 			var input := "Tap to Pounce. Hold 0.4 s to Sacrifice." if held.has("pounce") else "Sacrifice replaces Movement."
-			lines.append(input + " Give the Wyrm every Adult within 6 m every 5 s.")
+			lines.append(input + " Give the nearest Adult within 6 m. Hold for more.")
 		elif p.id == "pounce" and game.patrons.has("Bone Wyrm"):
 			lines.append("Tap to Pounce. Hold 0.4 s to Sacrifice.")
 		for base in brings(p, held):

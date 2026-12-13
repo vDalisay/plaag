@@ -112,7 +112,7 @@ func setup(owner_crowd: Node) -> void:
 		["arm_long", func() -> ArrayMesh: return Meshes.arm(figures, true), 4, true],
 		["arm_short", func() -> ArrayMesh: return Meshes.arm(figures, false), 4, true],
 		["weight", func() -> ArrayMesh: return Meshes.weight(figures), 4, true],
-		["boulder", func() -> ArrayMesh: return Meshes.boulder(figures), 8, true],
+		["boulder", func() -> ArrayMesh: return Meshes.boulder(figures), 32, true],
 		["barrel", func() -> ArrayMesh: return Meshes.barrel(figures), 8, true],
 		["hive", func() -> ArrayMesh: return Meshes.hive(figures), 8, true],
 		["bee", func() -> ArrayMesh: return Meshes.bee(figures), 120, false],
@@ -150,6 +150,88 @@ func alive() -> int:
 
 
 # ------------------------------------------------------------------ arrival
+const STONE_HALF := 0.85
+const STONE_TIME := 10.0
+var stones: Array[Dictionary] = []
+var _dirty := false
+
+
+func _stone(at: Vector3, yaw: float) -> void:
+	var turn := Basis.from_euler(Vector3(1.2, yaw, 0.4)).scaled(Vector3.ONE * 1.7)
+	var stone := {"at": at, "left": STONE_TIME, "turn": turn}
+	stones.append(stone)
+	if figures:
+		InkEffects.mark(get_tree(), &"crack", at, yaw, SHOTS.boulder[0], STONE_TIME)
+	_dirty = true
+
+
+func _safe(at: Vector3, blockers: Array[Dictionary]) -> bool:
+	var lead: Vector3 = crowd.lead.position
+	if at.distance_squared_to(lead) < 2.2 * 2.2:
+		return false
+	# Keep a walkable collar even on the coarse flow grid, including other
+	# stones in the same landing batch. A pocket check alone misses bridges.
+	var nav: NavField = crowd.colony.nav
+	for b in blockers:
+		if at.distance_squared_to(b.xf.origin) < 4.0 * 4.0:
+			return false
+	for x in range(-5, 6):
+		for z in range(-5, 6):
+			if nav.is_blocked_xy(at.x + x * NavField.WALL_CELL, at.z + z * NavField.WALL_CELL):
+				return false
+	return true
+
+
+func _step_stones(delta: float) -> void:
+	for i in range(stones.size() - 1, -1, -1):
+		var stone := stones[i]
+		stone.left -= delta
+		if stone.left <= 0.00001:
+			if stone.has("wall"):
+				stone.wall.queue_free()
+				_dirty = true
+			stones.remove_at(i)
+	if not _dirty:
+		return
+	_dirty = false
+	var blockers: Array[Dictionary] = []
+	var incoming: Array[Dictionary] = []
+	for stone in stones:
+		if stone.has("wall"):
+			blockers.append(stone.blocker)
+		elif not stone.has("tested"):
+			stone.tested = true
+			# A direct hit can be right under the Lead Rat. Let it settle
+			# elsewhere inside the crater if the centre is unsafe.
+			var centre: Vector3 = stone.at
+			for i in 12:
+				if _safe(stone.at, blockers):
+					break
+				stone.at = centre + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 12.0) * 2.4
+			if _safe(stone.at, blockers):
+				stone.blocker = {"xf": Transform3D(Basis.IDENTITY, stone.at), "half": Vector2.ONE * STONE_HALF}
+				blockers.append(stone.blocker)
+				incoming.append(stone)
+			else:
+				stone.at = centre
+	var lead: Vector3 = crowd.lead.position
+	if not incoming.is_empty() and crowd.colony.nav.would_seal_pocket(Vector2(lead.x, lead.z), blockers):
+		blockers.resize(blockers.size() - incoming.size())
+		incoming.clear()
+	for stone in incoming:
+		var wall := StaticBody3D.new()
+		wall.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(STONE_HALF * 2.0, 2.2, STONE_HALF * 2.0)
+		shape.shape = box
+		wall.add_child(shape)
+		add_child(wall)
+		wall.global_position = stone.at + Vector3.UP
+		stone.wall = wall
+	crowd.colony.set_dynamic_blockers(get_instance_id(), blockers)
+
+
 func step(delta: float) -> void:
 	_clock += delta
 	_next -= delta
@@ -172,6 +254,7 @@ func step(delta: float) -> void:
 			e.band = null
 			engines.remove_at(i)
 	_step_flights(delta)
+	_step_stones(delta)
 	_step_swarms(delta)
 
 
@@ -439,7 +522,7 @@ func _land(f: Dictionary) -> void:
 			InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, radius * 0.8, ring)
 	match f.shot:
 		"boulder":
-			_wrecks.append({"key": "boulder", "at": at + Vector3(0, 0.4, 0), "t": 0.0, "keep": 9.0, "turn": Basis.from_euler(Vector3(1.2, f.yaw, 0.4)).scaled(Vector3.ONE * 1.7)})
+			_stone(at, f.yaw)
 		"barrel":
 			for k in 3:
 				var out := Vector3.RIGHT.rotated(Vector3.UP, float(f.yaw) + k * TAU / 3.0) * (1.25 if k else 0.2)
@@ -467,7 +550,7 @@ func _crush(at: Vector3, radius: float, force: float) -> void:
 	for p: Person in crowd.people.duplicate():
 		if p.state != Person.AWAY and p.position.distance_squared_to(at) < radius * radius:
 			own += 1
-			p.infection.bite(4000.0, 0.0)
+			p.infection.bite(4000.0, 0.0, &"town")
 	arms.blast_force = 0.0
 
 
@@ -498,7 +581,7 @@ func _try_batter(house: House, at: Vector3, radius: float) -> bool:
 	if absf(local.x) > house._roof_length * 0.5 + radius * 0.5 or absf(local.z) > house._roof_depth * 0.5 + radius * 0.5:
 		return false
 	houses += 1
-	crowd.effects.arms.houses.fell(house)
+	crowd.effects.arms.houses.fell(house, &"town")
 	return true
 
 
@@ -657,6 +740,8 @@ func at_work(p: Person, beat: int) -> int:
 
 # ------------------------------------------------------------------ what is seen
 func draw() -> void:
+	for stone in stones:
+		figures.place("boulder", Transform3D(stone.turn, stone.at + Vector3.UP * 0.4))
 	for e in engines:
 		if crowd.in_sight(e.at, 9.0):
 			_draw_engine(e)

@@ -48,20 +48,24 @@ var _open := 0.0
 
 ## Sacrifice takes living Adults out of the sim. Settle previous events first,
 ## then discard only the removals, so they pay no losses, bursts or Pyre.
-func sacrifice(at: Vector3, radius: float) -> PackedVector3Array:
+func sacrifice(at: Vector3, radius: float) -> Vector3:
 	settle()
-	var taken := PackedVector3Array()
-	for id in sim.rat_ids():
-		if sim.rat_is_pup(id):
+	# Ask the sim for at most one candidate per Breed, never marshal the flock.
+	var nearest := -1
+	var best := Vector3.INF
+	for breed in ColonyCut.BREEDS.size():
+		var ids := sim.nearest_of_breed(breed, at, radius, 1)
+		if ids.is_empty():
 			continue
-		var p := sim.rat_position(id)
-		if p.distance_squared_to(at) <= radius * radius:
-			taken.append(p)
-			sim.kill_rat(id)
-	if not taken.is_empty():
+		var candidate := sim.rat_position(ids[0])
+		if candidate.distance_squared_to(at) < best.distance_squared_to(at):
+			best = candidate
+			nearest = ids[0]
+	if nearest >= 0:
+		sim.kill_rat(nearest)
 		sim.flush_events()
 		_emit_counts_changed()
-	return taken
+	return best
 
 
 func _follow(params: Dictionary) -> void:

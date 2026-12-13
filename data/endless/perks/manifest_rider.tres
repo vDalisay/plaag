@@ -8,6 +8,6 @@ id = "manifest_rider"
 source = "Pale Rider"
 ring = 4
 title = "The Pale Rider"
-text = "Death rides on every Surge, twice as fast. The Hellmouth at his heels swallows his whole line."
+text = "Death fills his scythe and rides twice as fast. The Hellmouth swallows his whole line."
 archetype = "Carrion"
 prerequisite = "rider"
