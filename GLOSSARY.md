@@ -48,7 +48,7 @@ _Avoid_: Charge, attack mode, offensive stance, command, rally
 
 **Rage**:
 A meter the **Colony** fills by killing and Biting. With enough of it the player enrages the Colony: until the meter burns out, every **Adult** Bites harder and runs faster. Unlike **Surge**, Rage is spent.
-_Avoid_: Frenzy (a former Perk family), fury, berserk
+_Avoid_: Frenzy, fury, berserk
 
 **Miasma**:
 The **Lead Rat**'s own attack, unlocked as an upgrade: a ring of **Infection** that pulses outward from the Lead Rat and hits everyone it reaches.
@@ -167,34 +167,67 @@ The meter in **Endless** that fills from Blight the **Colony** picks up where pe
 _Avoid_: XP, experience, level bar
 
 **Perk**:
-An upgrade to the **Lead Rat** or the **Colony** for the current **Run**, usually chosen from a hand. Repeated copies can stack, and a premium offer at a site may cost living **Adults**.
+An upgrade to the **Lead Rat** or the **Colony** for the current **Run**, usually one of three offered in a hand. Each belongs to one **Abomination** or is a **Colony Perk**, and its colour is its **Ring**. Taking a Perk again raises its level, and a premium offer at a site may cost living **Adults**.
 _Avoid_: Mutation, power-up, card
-
-**Rarity**:
-The tier of a **Perk**, from Common through Uncommon and Rare to Legendary. A **Cursed Perk** can belong to any tier.
 
 **Chest**:
 An occasional discovery in an **Area**, guarded by a local foe. Defeating the guardian reveals a free prize, usually one **Perk**, sometimes a pair or a double stack. The player can spend **Adults** once to replace the prize at random.
 _Avoid_: Find, Trophy
 
-**Source**:
-The **Abomination** that owns a **Perk**. Shared **Colony** Perks are available to every build.
-
-**Upgrade**:
-A distinct higher-tier **Perk** that depends on a base ability. Trading away the base suspends the upgrade and its progress until the base returns.
-
-**Combination Perk**:
-A Rare **Perk** available after taking an active Perk from each of its two **Sources**. It counts toward neither transformation and sleeps while either parent is missing.
-
 **Abomination**:
-The first **Source** with four active stacks across two or more different **Perks** transforms the **Colony** immediately. One form wins for the entire **Run**, including later **Areas** and Altar trades. Its power grows with kills. Other Sources can still contribute Perks.
+A god of **Endless**, worshipped through the **Perks** that belong to it. Its legendary Perk makes it **Manifest** in the street for the rest of the **Run**.
+_Avoid_: Source, Archetype
+
+**Colony Perk**:
+A **Perk** that belongs to no **Abomination**: health, speed and basic growth. The Colony Perks are the grey **Ring**.
+_Avoid_: General Perk, shared Perk
+
+**Ring**:
+One step of **Perks** towards an **Abomination**. The grey Ring is the **Colony Perks**; each Abomination then has a green, a blue and a purple Ring of two Perks each, and its legendary Perk. Holding either Perk of a Ring opens the next.
+_Avoid_: Tier, rarity, branch
+
+**Patron**:
+One of the two **Abominations** a player has sworn to in a **Run**.
+_Avoid_: Main god, favourite, Source
+
+**Swear**:
+To make an **Abomination** a **Patron** by taking its first blue **Perk** while fewer than two are sworn.
+_Avoid_: Pledge, commit, worship
+
+**Manifest**:
+An **Abomination** taking form in the street for the rest of a **Run**, by its legendary **Perk**. Each **Patron** can manifest, and so can a third Abomination climbed through **Temptations**.
+_Avoid_: Awaken, transform, evolve
+
+**Temptation**:
+A **Perk** of an **Abomination** that is not one of the player's **Patrons**, once two are sworn. It shows each Patron's chance of **Wrath**.
+_Avoid_: Heresy, off-path Perk
+
+**Wrath**:
+A **Patron** turned against the player by a **Temptation**. It comes for the **Lead Rat** as its own **Abomination**, and its **Perks** sleep until it is killed.
+_Avoid_: Anger, jealousy, betrayal
+
+**Renounce**:
+To give up a **Patron** at a **Rat Altar**: its **Perks** burn and its place is free.
+_Avoid_: Abandon, unswear
+
+**Bone Wyrm**:
+The **Abomination** that is a dragon of bare bones. It crawls beside the **Colony** as a skull and a spine, grows with every **Adult** given to it by **Sacrifice**, and in the end flies and sweeps hellfire where **Surge** points.
+_Avoid_: Dragon, skeleton, Charnel Wyrm
+
+**Sacrifice**:
+Giving the **Bone Wyrm** every **Adult** near it, which a **Lead Rat** sworn to it does in place of its **Movement ability**.
+_Avoid_: Feed (rats Feed on corpses), tithe, offering
+
+**Pale Rider**:
+The **Abomination** that is Death on a starved pale horse. On **Surge** he rides through the lines of **Bands** and cuts them down, and the **Hellmouth** follows him and brings whoever he cut down back up as **Pups**.
+_Avoid_: Death, horseman, reaper
 
 **Plague Ship**:
-A galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, its crow's nest hurls rats and the Black Mother's **Cauls**, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
+A parked **Abomination**: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, its crow's nest hurls rats and the Black Mother's **Cauls**, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
 _Avoid_: Boat, ghost ship, pirate ship
 
 **The Black Mother**:
-A hill of black rope on goat legs, all mouths and lashing ropes, who walks beside the way the **Lead Rat** came while her young follow him in a herd. Every few seconds the herd closes into a ring and stamps the street flat. Whoever falls to her young is born among them, each kill they make births two **Pups**, and her black birth lies wet along the way she walked. Her herd grows with the dead. Her young also stand round the Ossuary Clock, climb out of open graves and lead the Dead Carts, and the **Plague Ship** hurls her **Cauls**.
+The **Abomination** of birth: a hill of black rope on goat legs, all mouths and lashing ropes, who walks beside the way the **Lead Rat** came while her young follow him in a herd. Every few seconds the herd closes into a ring and stamps the street flat. Whoever falls to her young is born among them, each kill they make births two **Pups**, and her black birth lies wet along the way she walked. Her herd grows with the dead. Her young also stand round the Ossuary Clock, climb out of open graves and lead the Dead Carts, and the **Plague Ship** hurls her **Cauls**.
 _Avoid_: Danse Macabre, Death, goat god, Shub-Niggurath
 
 **Dark Young**:
@@ -206,7 +239,7 @@ One of the **Black Mother**'s birth sacs: black, long, swollen with her young, h
 _Avoid_: Shroud, bundle, egg, sack
 
 **Hellmouth**:
-The beast's jaw of a painted doom, which opens in the street and heaves itself after the **Lead Rat**. Tongues of rats drag the **Crowd** into it, it chews houses down and it brings what it has swallowed up again as Pups. Smaller maws open round it, and in the end the street itself is a jaw that bites on a beat.
+The beast's jaw of a painted doom that follows the **Pale Rider**, swallows whoever he cuts down and brings them back up as **Pups**. As a parked **Abomination** of its own it opens in the street and heaves itself after the **Lead Rat**, tongues of rats drag the **Crowd** into it, and in the end the street itself is a jaw that bites on a beat.
 _Avoid_: Monster, mouth, portal
 
 **Sore**:
@@ -214,11 +247,11 @@ A swelling that comes up out of an **Endless** street where the infected walk an
 _Avoid_: Mine, pustule, trap
 
 **Great Bubo**:
-A mother **Sore** beats under the cobbles, every beat runs out through the veins and splits whatever is ripe, and each burst seeds two more. Boils grow on houses until they split, and the sick swell and burst over the next.
+The **Abomination** of the plague itself. A mother **Sore** beats under the cobbles, every beat runs out through the veins and splits whatever is ripe, and each burst seeds two more. Boils grow on houses until they split, and the sick swell and burst over the next.
 _Avoid_: Plague heart, tumour
 
 **The Drowned God**:
-The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
+The **Abomination** of what is in the well. The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
 _Avoid_: Kraken, Cthulhu, sea monster
 
 **Limb**:
@@ -246,8 +279,20 @@ The town coming out in numbers during an **Endless** run: more people as **Vigil
 _Avoid_: Wave, spawn, mob (a Torch Mob is one kind of Band)
 
 **Band**:
-People of the **Crowd** who come together: a Market Day stands in a street and runs when the **Colony** reaches it, a Procession of pilgrims or flagellants walks straight through, and a Torch Mob or the Watch hunts the **Lead Rat** and strikes at it. About once a minute three Bands of one kind come at once.
+People of the **Crowd** who come together: a Market Day stands in a street and runs when the **Colony** reaches it, a Procession of pilgrims or flagellants walks straight through, and a Torch Mob or the Watch hunts the **Lead Rat** and strikes at it. About once a minute three Bands of one kind come at once. A hostile Band has a **Tier** and carries a **Standard**.
 _Avoid_: Squad, pack, group
+
+**Tier**:
+How hard a hostile **Band** is, from ratters to men-at-arms. The clock sets the lowest Tier that comes, and the **Colony**'s **Adults** call the next one early.
+_Avoid_: Level, rank
+
+**Standard**:
+The banner a hostile **Band** carries in the enemy's ink, notched for its **Tier** and shown cracked when the **Colony**'s **Adults** are enough to break its line.
+_Avoid_: Banner, flag, health bar
+
+**Rout**:
+**Adults** scattering from a **Band** that outweighs them. Those not called back from the **Surge** in time are lost.
+_Avoid_: Retreat, panic, morale
 
 **Hue and Cry**:
 A **Band** raised against the **Lead Rat**: it comes from out of sight and chases the Lead Rat until it is beaten. Each new kind of Band is first announced by a Hue and Cry of it.
@@ -274,18 +319,22 @@ An engine a crew wheels into an **Endless** street to throw stones, burning barr
 _Avoid_: Catapult, siege engine, mortar
 
 **Giant**:
-A great rat in **Endless** fed by births once the **Colony** holds 320 followers. There can be six of growing size.
+A great rat in **Endless** fed by births once the **Colony** holds 320 followers, while the player holds a **Perk** of the **Rat King**. There can be six of growing size.
 
 **Rat King**:
-The **Giants** of an **Endless** run knotted together by their tails. It goes where the **Lead Rat** is heading and charges with the **Surge**.
+The **Abomination** of the **Giants**, who knot together by their tails when it **Manifests**. It goes where the **Lead Rat** is heading and charges with the **Surge**.
 _Avoid_: Boss rat, final form
+
+**Rat Wheel**:
+The **Abomination** of flails: rats knotted by their tails into wheels that roll round the **Lead Rat**, heavier for every **Adult**.
+_Avoid_: Flail wheel, Rat King
 
 **Cursed Perk**:
 A **Perk** of any **Rarity** whose benefit comes with a lasting drawback the player sees before choosing it.
 _Avoid_: Lunar item
 
 **Landmark**:
-A notable place in an **Area** that shows its **Source** from afar, such as a charnel pit or a pest house. Once the **Colony** defeats its keepers, the player can choose from a free hand or spend **Adults** on a stronger offer.
+A notable place in an **Area** that belongs to one **Abomination** and shows it from afar, such as a charnel pit or a pest house. Once the **Colony** defeats its keepers, the player chooses from a free hand that leans to its Abomination, or spends **Adults** on a stronger offer.
 _Avoid_: Checkpoint, shrine, waypoint
 
 **Signature quest**:
@@ -300,11 +349,11 @@ The most any **Run** has come to in time, **Death Toll**, **Colony** at its heig
 _Avoid_: High score, record
 
 **Lean**:
-Three unlocked **Sources** appear more often during a **Run**. Starting Lean lets the player choose one favourite in the Nest. The set persists across **Areas**.
+What an **Endless** run favours. Hands lean towards the **Abominations** the player has taken **Perks** from, and from the start towards the one chosen in the **Nest**. The streets and **Bands** lean too, differently each run, unseen.
 _Avoid_: Seed, bias, strain
 
 **Rat Altar**:
-A place in an **Endless** street where the player can inspect a trade and give up **Adults** and one held **Perk** for a Perk of the altar's **Source**.
+A place in an **Endless** street where the player can inspect a trade and give up **Adults** and one held **Perk** for a Perk of the altar's **Abomination**, or **Renounce** a **Patron**.
 _Avoid_: Trade shrine, printer, shop
 
 **Plague Bonfire**:
@@ -316,7 +365,7 @@ Burning one **Perk** offered in a hand, so that it is not offered again during t
 _Avoid_: Ban, remove, Plague Bonfire
 
 **Trophy**:
-A **Perk** worn by an **Elite** or an **Exterminator** in an **Endless** run and dropped when it dies.
+A **Perk** worn by an **Elite**, an **Exterminator** or a **Patron** in **Wrath** in an **Endless** run and dropped when it dies.
 _Avoid_: Drop, loot
 
 **The Press**:
@@ -324,15 +373,15 @@ A street ability in **Endless**: a rank of the **Colony**'s own Adults rushes ah
 _Avoid_: Wave, charge
 
 **The Living Tide**:
-The whole **Colony** rears into one breaking wave of rats as wide as the street, which carries the **Crowd** along. How large it is comes from how many rats there are, and **Surge** throws it.
+The **Abomination** of the **Colony** itself. The whole **Colony** rears into one breaking wave of rats as wide as the street, which carries the **Crowd** along. How large it is comes from how many rats there are, and **Surge** throws it.
 _Avoid_: Tsunami, rat wave
 
 **Glutton**:
-A **Maw King** build with Cannibal feeds the **Colony** to the **Lead Rat**. With this choice, he devours Pups and then Adults and grows, and the Colony shrinks.
+A **Maw King** build that feeds the **Colony** to the **Lead Rat**: he devours Pups and then Adults and grows, and the Colony shrinks.
 _Avoid_: Solo build, king build
 
 **The Maw King**:
-The **Lead Rat** as one monstrous rat who fights for himself.
+The **Abomination** of gluttony: the **Lead Rat** as one monstrous rat who fights for himself.
 _Avoid_: Giant (those are the fed great rats), Rat King
 
 **Gnawed Foundations**:
@@ -386,7 +435,7 @@ The crows that serve the **Colony** in an **Endless** run: they dive on people, 
 _Avoid_: Flock, birds, crow swarm
 
 **Great Crow**:
-The **Murder** gathered into one great crow wheeling over the **Lead Rat**, growing from a flock to a great crow to a sky that blacks out the page. **Surge** sends it diving down the street the Lead Rat faces. Dive-bombers end this flight with one blast. Sky Swarm follows with a delayed pass.
+The **Abomination** of carrion: the **Murder** gathered into one great crow wheeling over the **Lead Rat**, growing from a flock to a great crow to a sky that blacks out the page. **Surge** sends it diving down the street the Lead Rat faces. Dive-bombers end this flight with one blast. Sky Swarm follows with a delayed pass.
 _Avoid_: Raven, bird boss
 
 **Executioner**:
@@ -441,7 +490,7 @@ A place in an **Endless** street where the player has half a minute to kill as m
 _Avoid_: Challenge, kill rush
 
 **Movement ability**:
-The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap.
+The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap. A Lead Rat sworn to the **Bone Wyrm** gives it up for **Sacrifice**.
 _Avoid_: Dash, skill, active
 
 **Nest**:
@@ -452,29 +501,9 @@ _Avoid_: Shop, meta menu, hub, unlocks
 The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Roads join the doors of the **Areas** a run has reached, each a small black vignette (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead and the Abbey's three spires). The **First Night** stands as a small bare tree on the road outside the Town's gate. An Area lies under ink until a run reaches it. When a run walks on from an Area, or wins at the Abbey, that land lies ravaged, its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
 _Avoid_: Overworld, map, world map, level select, hub
 
-## Abomination reward prototype
-
-**Source**:
-The one **Abomination** a particular **Perk** belongs to. A **Colony Perk** is shared and has no single Source.
-
-**Colony Perk**:
-A shared **Perk** that any build can use for health, movement, basic Colony growth or utility. It contributes to no **Abomination**.
-
-**Favoured Source**:
-One of the three unlocked **Sources** a **Run** offers more often. Other unlocked Sources can still appear.
-
-**Combination Perk**:
-A Rare **Perk** that brings two different **Sources** together in one ability. It sleeps while either parent is missing and contributes no **Transformation** progress.
-
-**Dormant Perk**:
-A held **Perk** whose base ability or parent **Source** is missing. Its power and progress return when the missing requirement is met again.
-
-**Transformation**:
-The first **Abomination** with four held stacks across two or more of its own **Perks** takes over for the rest of the **Run**. Perks from other Sources can still join the build.
-
 ## Retired
 
-Words of the games Plaag no longer has. They stay here so older notes can be read; none of them names anything in **Endless**.
+Words of the games Plaag no longer has, and of Endless's older builds. They stay here so older notes can be read; none of them names anything in **Endless** now.
 
 - **Candle**: the removed timed game, and the timer of its Rounds.
 - **Round**: one stretch of play in a District of the Candle game; in Endless say **Run**.
@@ -486,3 +515,8 @@ Words of the games Plaag no longer has. They stay here so older notes can be rea
 - **Carry-over**: the share of the last Round's Colony the next Round started with.
 - **Hygiene**: a District trait that made people harder to infect.
 - **Prospect**: the removed game of very short Rounds and a large upgrade tree.
+- **Archetype**: a family of Endless Perks for one way of playing; Perks belong to an **Abomination** now.
+- **Evolution**: an Endless ability woken by fully stacking one Perk and holding its partner; Abominations no longer come from recipes.
+- **Source**, **Favoured Source**, **Transformation**: the Abomination reward prototype's words for an Abomination, a favoured one and the first to four stacks; say **Abomination**, **Lean** and **Manifest**.
+- **Upgrade**, **Combination Perk**, **Dormant Perk**: the prototype's Perks that needed a base or two parents; a **Ring** opens Perks now, and there are no pairings.
+- **Rarity**: the prototype's Common to Legendary; a Perk's colour is its **Ring**.

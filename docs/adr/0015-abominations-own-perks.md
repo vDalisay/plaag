@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR 0016
 ---
 
 # Choose Perks freely and let one Abomination win
