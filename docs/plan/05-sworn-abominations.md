@@ -60,9 +60,9 @@ The legendary Perks are new resources (`manifest_<form>`), one each.
 - **Tiers.** A hostile Band's Tier is its rung on its Area's pressure ladder: in the Town, ratters 1, the torch mob 2, the Watch 3, pikemen 4, the Fire Watch 5, men-at-arms 6, with the same order in the other Areas.
 - **Strength.** The Colony's weight is its Adults by Breed (**default**: plain and Runners 1, Plague-bearers and Bloaters 1.5, Sewer Brutes 3, Giants 10, Pups 0).
 - **The staircase.** The clock sets the lowest Tier that comes. When the Colony's weight reaches 1.5× the break line of the highest Tier now coming, the next Tier arrives now. That is never more than one Tier ahead of the clock. The kill rate still sets how many people come.
-- **Break lines** (**default**): ratters 6, mob 8, the Watch 12, pikemen 40, the Fire Watch 55, men-at-arms 80 Adults round a Surge to break through a ranked line.
-- **Losses by Band.** The shared budget of blows (`BLOWS`) goes. Each hostile Band lands blows on followers by its Tier and by how many rats are on it (**default** per-Tier rates 0.8, 1.2, 2, 4, 4, 6 a second, scaled by the rats on it ÷ 10, clamped 0.3–3).
-- **Rout.** Adults on a Band whose break line is more than twice the Adults on it scatter after 1.5 s of contact. Those not called back by letting go of Surge within 2 s are lost.
+- **Break lines.** A Surge breaks a line by the weight round the Lead Rat. The Town's **default** lines are ratters 6, mob 8, the Watch 12, pikemen 40, the Fire Watch 55 and men-at-arms 80. The five-rung Areas use 6, 10, 30, 55 and 80. The Abbey uses 8, 20 and 60. Bulk of at least 2.1 breaks only Tiers 1 to 3 on its own.
+- **Losses by Band.** Each hostile Band earns blows against followers at its Tier's rate. The **default** rates are 0.8, 1.2, 2, 4, 4 and 6 a second in the Town, the first five of those in the five-rung Areas, and 1, 2 and 4 in the Abbey. Multiply by followers in contact divided by 10, clamping that multiplier to 0.3–3.
+- **Rout.** During a Surge, Adults on a ranked Band of Tier 3 or higher scatter after 1.5 s of contact if its break line exceeds twice their weight. Letting go of Surge within 2 s calls them back. Those left out are lost.
 - **Standards.** Every hostile Band carries a Standard over its middle: notches for its Tier, drawn cracked when the Colony's weight reaches its break line. Opus draws it.
 
 ## Lanes

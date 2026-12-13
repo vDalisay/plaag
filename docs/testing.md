@@ -16,6 +16,8 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 340 -Arguments @('--endless-probe', '--bot', '--build=carrion', '--seed=43', '--limit=315')
 ./tests/run_tests.ps1 -Check shire -Arguments @('--shire-check', '--shire-reached=pits', '--shire-reveal')
 ./tests/run_tests.ps1 -Check endless -Arguments @('--endless-check', '--surge-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -Arguments @('--endless-check', '--town-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -Rendered -FixedFps -TimeoutSeconds 240 -Arguments @('--endless-check', '--town-check', '--film-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 240 -Arguments @('--endless-check', '--first-night=0', '--first-night-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -Rendered -TimeoutSeconds 400 -Arguments @('--endless-check', '--first-night=7', '--first-night-check', '--first-night-film', '--seed=43')
 ./tests/run_tests.ps1 -Check shire -Rendered -Resolution 3440x1440 -Arguments @('--shire-film=start,land,plate,bite', '--shire-reached=pits')
@@ -35,6 +37,8 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 The opt-in `shire` route opens the Shire (scenes/modes/endless/shire.tscn) and needs `--shire-check` or `--shire-film=<names>` (scripts/modes/endless/shire/shire_check.gd says what each does). `--shire-reached=<id>` makes that Area the furthest reached for the launch, and `--shire-reveal` plays its reveal again. The check bites through the furthest Area's threshold with the real Surge, follows the run it starts, comes back through the results' way home and bites into the Nest.
 
 `--surge-check` holds Surge with the pointer away from the Lead Rat in a real Town Round: the Adults go to the pointer and Bite on the way, the Lead Rat walks on, and letting go brings them back (`SURGE_POINT checks=`).
+
+`--town-check` advances Vigilance and grants Adults in the starting street. It watches the Hue and Cry of each new Tier, holds and releases Surge against men-at-arms, breaks their line and Feeds on ratters and the mob. The log reports `TOWN_FLOW checks=`. With `--film-check` on a rendered run, look for `town_rout.jpg` and `town_broken.jpg` in the run's `endless` folder.
 
 With `--rites-check`, choose one route. `--quest-tour` plays through the recurring sites and the Altar trade. `--trade-check` spends a Colony of Bloaters and tries a blind Chest redraw and a paid recipe. `--discovery-tour` visits a guardian and a signature quest in the chosen Area. Use seed 43 and one of `town`, `harbour`, `pits`, `countryside` or `abbey`. These routes shorten downtime and supply a Colony. Add `--film-check` to a rendered run for local stills. To check progression, `--areas-check` from the Countryside takes Walk on into the Abbey. Starting it in the Abbey checks the final Area and the end of the road.
 

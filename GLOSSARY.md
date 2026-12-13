@@ -283,7 +283,7 @@ People of the **Crowd** who come together: a Market Day stands in a street and r
 _Avoid_: Squad, pack, group
 
 **Tier**:
-How hard a hostile **Band** is, from ratters to men-at-arms. The clock sets the lowest Tier that comes, and the **Colony**'s **Adults** call the next one early.
+A hostile **Band**'s place on its **Area**'s ladder, from ratters to men-at-arms in the Town. The clock brings each Tier in turn. The **Colony** can call one Tier early by the weight of its **Adults** by **Breed** and its Giants. **Pups** weigh nothing. Bands outside the ladder have Tier 0.
 _Avoid_: Level, rank
 
 **Standard**:
@@ -291,7 +291,7 @@ The banner a hostile **Band** carries in the enemy's ink, notched for its **Tier
 _Avoid_: Banner, flag, health bar
 
 **Rout**:
-**Adults** scattering from a **Band** that outweighs them. Those not called back from the **Surge** in time are lost.
+**Adults** scattering during a **Surge** after 1.5 seconds against a ranked **Band** of **Tier** 3 or higher whose line needs more than twice their weight to break. Letting go of Surge within two seconds calls them back. Those left out are lost.
 _Avoid_: Retreat, panic, morale
 
 **Hue and Cry**:

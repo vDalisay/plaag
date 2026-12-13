@@ -493,7 +493,7 @@ func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
 	var is_harbour_watch: bool = crowd.harbour != null and HarbourFolk.is_watch(p)
 	# A rank only needs a target when it can swing. Rat hunters also use
 	# this query for steering, even while their own blow is recovering.
-	var can_swing: bool = p.cooldown <= 0.0 and gap > 1.2 and crowd._blows >= 1.0
+	var can_swing: bool = p.cooldown <= 0.0 and gap > 1.2 and p.band.blows >= 1.0
 	var nearest := Vector3.INF
 	if can_swing or (p.task == Person.RATS and gap > 2.0):
 		nearest = _colony.nearest_rat(p.position, 5.0)

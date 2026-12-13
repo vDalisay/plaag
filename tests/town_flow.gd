@@ -1,0 +1,153 @@
+extends RefCounted
+## --town-check in the real Round. Advance Vigilance, clear the arriving Bands
+## between samples and place the fights in the starting street.
+
+var flow: Node
+var game: Node
+var crowd: Node
+var colony: Colony
+var lead: Node3D
+
+
+func exercise(host: Node) -> void:
+	flow = host
+	game = host.scene
+	crowd = game.crowd
+	colony = game._colony
+	lead = game._rat
+	lead.god_mode = true
+	game.next_hand = INF
+	game.church.next = 3
+	game._spawner.set_physics_process(false)
+	game._spawner.set_process(false)
+	crowd._next_band = INF
+	crowd._next_feast = INF
+	game.director.start_area_clock(3.0)
+	await _arrival(2, "mob")
+	_grant(26)  # enough even for the next step, which must wait for the clock
+	await _arrival(3, "guards")
+	game.director.start_area_clock(4.5)
+	await _arrival(4, "pikemen")
+	game.director.start_area_clock(10.0)
+	await _arrival(5, "firewatch")
+	for recall in [false, true]:
+		_grant(26)
+		await _thin(recall)
+	_grant(200)
+	await _arrival(6, "men_at_arms")
+	var line := _band("men_at_arms", 3.0, 15)
+	var broken: int = crowd.broken_ranks
+	lead.aim_override = lead.position
+	Input.action_press("surge")
+	Input.action_press("move_right")
+	for i in 150:
+		await flow.get_tree().physics_frame
+		lead.aim_override = lead.position
+		if crowd.broken_ranks > broken:
+			break
+	Input.action_release("move_right")
+	flow.check(line.breakable and crowd.broken_ranks > broken, "Full Surge broke the men-at-arms")
+	print("TOWN_BREAK weight=", crowd.colony_weight, " local=", crowd.surge_weight,
+		" line=", line.break_line, " broken=", crowd.broken_ranks - broken, " losses=", line.swing_losses + line.strike_losses)
+	await flow.wait_seconds(0.16)
+	await flow.capture_frame("town_broken")
+	_clear()
+	var ratters := _band("ratters", 3.0, 10)
+	var mob := _band("mob", -3.0, 10)
+	var births := colony.births
+	var feeding: float = crowd._clock
+	for food in [ratters, mob]:
+		lead.aim_override = food.home
+		await flow.wait_seconds(6.0)
+	Input.action_release("surge")
+	await flow.wait_seconds(3.0)
+	print("TOWN_FEED seconds=", crowd._clock - feeding, " ratters=", ratters.dead, " mob=", mob.dead,
+		" swings=", ratters.swing_losses, "/", mob.swing_losses, " strikes=", ratters.strike_losses,
+		"/", mob.strike_losses, " births=", colony.births - births)
+	flow.check(ratters.dead > 0 and mob.dead > 0 and colony.births > births, "The Colony still Feeds on low Tiers")
+	var breeds: Node = game.effects.breeds
+	var prior: float = breeds.colony_weight()
+	for b in [breeds.RUNNER, breeds.BEARER, breeds.BLOATER, breeds.BRUTE]:
+		colony.sim.add_rat(false, lead.position, b)
+	colony.sim.add_rat(true, lead.position, breeds.BRUTE)
+	game.effects.arms.giants.feed(1)
+	flow.check(breeds.colony_weight() == prior + 17.0, "Four Breed Adults and a Giant count, a Brute Pup does not")
+
+
+func _arrival(tier: int, kind: String) -> void:
+	await flow.wait_seconds(0.45)
+	var pressure: Node = crowd.pressure
+	print("TOWN_STEP minute=%.2f weight=%.1f clock=%d coming=%d active=%s" % [game.director.town_minutes(),
+		crowd.colony_weight, pressure.clock_tier, pressure.coming_tier, pressure.chosen_hostiles()])
+	flow.check(pressure.coming_tier == tier and tier <= pressure.clock_tier + 1 and pressure.selection_factor(kind) > 0.0
+		and crowd.bands.any(func(b): return b.hue_and_cry and b.kind == kind and b.tier == tier), "Hue and Cry of " + kind)
+	_clear()
+
+
+func _grant(adults: int) -> void:
+	for i in adults - colony.sim.adult_count():
+		colony.spawn_adult_at(lead.position)
+
+
+func _clear() -> void:
+	for b in crowd.bands:
+		b.waiting = 0
+	for p in crowd.people.duplicate():
+		crowd.leave(p)
+
+
+func _band(kind: String, x: float, count: int) -> RefCounted:
+	var at := lead.position + Vector3.RIGHT * x
+	var band: RefCounted = crowd.place_band(kind, at, count, Vector3.LEFT * signf(x))
+	band.roused = true
+	for i in count:
+		var slot := Vector2(i % 5 - 2, i / 5)
+		crowd.recruit(band, at + Vector3(slot.y * signf(x), 0, slot.x), slot)
+	return band
+
+
+func _thin(recall: bool) -> void:
+	var line := _band("men_at_arms", 6.0, 15)
+	var start: float = crowd._clock
+	var before: int = crowd.rout_losses
+	var losses := colony.losses
+	lead.aim_override = line.home
+	Input.action_press("surge")
+	while crowd.scattered.is_empty() and crowd._clock - start < 6.0:
+		await flow.get_tree().physics_frame
+		if line.middle != Vector3.ZERO:
+			lead.aim_override = line.middle
+	var ids: Array = crowd.scattered.keys()
+	var middle: Vector3 = line.middle
+	var distance := func(from: Vector3) -> float:
+		var sum := 0.0
+		var living := 0
+		for id in ids:
+			if colony.sim.has_rat(id):
+				sum += colony.sim.rat_position(id).distance_to(from)
+				living += 1
+		return sum / maxi(1, living)
+	var initial: float = distance.call(middle)
+	var elapsed: float = crowd._clock - start
+	print("TOWN_ROUT recall=", recall, " weight=", crowd.colony_weight, " on=", line.weight_on,
+		" scattered=", ids.size(), " after_s=", elapsed, " swing_losses=", line.swing_losses)
+	flow.check(not ids.is_empty() and not line.breakable, "Thin Surge routed")
+	await flow.wait_seconds(0.55)
+	var away: float = distance.call(middle)
+	var far: float = distance.call(lead.position)
+	print("TOWN_SCATTER distance=%.2f to %.2f" % [initial, away])
+	flow.check(away > initial, "Scattered Adults ran from the Band")
+	if not recall:
+		await flow.capture_frame("town_rout")
+	else:
+		Input.action_release("surge")
+	await flow.wait_seconds(1.65)
+	var alive := ids.filter(func(id): return colony.sim.has_rat(id)).size()
+	var lost: int = crowd.rout_losses - before
+	var back: float = distance.call(lead.position)
+	print("TOWN_RECALL alive=", alive, " lost=", lost, " swings=", line.swing_losses, " strikes=", line.strike_losses,
+		" all_losses=", colony.losses - losses, " seconds=", crowd._clock - start, " lead_m=%.2f to %.2f" % [far, back])
+	flow.check((lost == 0 and alive > 0 and back < far) if recall else (lost > 0 and alive == 0), "Rout follows release of Surge")
+	Input.action_release("surge")
+	_clear()
+	await flow.wait_seconds(0.45)

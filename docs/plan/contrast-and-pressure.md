@@ -28,7 +28,7 @@ The decisions below were settled with the user in one grilling session. The word
      - **Its patterns are its eyes and feathers** (2026-12-07). Closed eyes are cut into the street and open after a delay to burn what stands on them, scattered round the Lead Rat, opening in lines, or a field with one closed lane. Feathers fly in fans off the screen, are driven in a cross whose arms run off every edge, and are called back, cutting on the way. The sword, wheel, judgement and halo are made of the same where they can be.
 
 ### Pressure
-7. **Turnover: a new baseline, the old one out.** Each new hostile kind is announced by a **Hue and Cry** of it charging the Lead Rat, with its toast. Over the next minute or so, the weakest older kind thins out, so only about three kinds walk the street at once.
+7. **Turnover (updated by ADR 0017).** Each new hostile kind is announced by a **Hue and Cry** of it charging the Lead Rat, with its toast. The Colony's weight can call one Tier early. Older kinds still thin out over a minute on their original schedule, so an early Tier can overlap the usual three. The kill rate still sets the size of the Crowd. Each Band spends its own blows according to its Tier and the followers in contact with it.
 8. **Timed events.**
    - A **Hue and Cry** comes about every 90 s, often of the newest kind.
    - A **Cordon** comes about every 3 min: the Watch or a torch mob rings the Lead Rat and closes in, its line in the enemy ink, until the Colony bites through.
