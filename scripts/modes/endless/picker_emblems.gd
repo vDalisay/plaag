@@ -29,6 +29,11 @@ const TIER_PAPER := {
 	PerkDef.Tier.LEGENDARY: "#deb058",
 }
 
+## A Perk's colour is its Ring (ADR 0016): grey for the Colony, then green, blue,
+## purple and the legendary gold of an Abomination. The same muted paper values
+## as the rarity block, so a Ring reads by hue and never by brightness.
+const RING_PAPER := ["#bcbab2", "#97b184", "#92aac4", "#b29ece", "#deb058"]
+
 ## id -> [motif, x, y, scale, rotation, flipped]... in the window's 100 units.
 const EMBLEMS := {
 	"move_scurry": [["move_scurry", 50, 50, 1.0]],
