@@ -2,7 +2,8 @@ extends Node
 ## Dev: --church-stage=<row>+<row>... prints the Church's drawings beside what the
 ## user loves (the Reaper, a Hellmouth), in the street, at four heights of the
 ## view. A row: people, inq, reliquary, bell, angel, angel2, light, cherub, cherub2, forsworn,
-## wyrm (the Bone Wyrm's four stages crawling), wyrm2 (his breath, his hellfire and his flight).
+## wyrm (the Bone Wyrm's four stages crawling), wyrm2 (his breath, his hellfire and his flight),
+## rider (the Pale Rider walking, at the gallop and rearing, the Hellmouth behind).
 
 const Reaper := preload("res://scripts/modes/endless/reaper_meshes.gd")
 const Maws := preload("res://scripts/modes/endless/maw_meshes.gd")
@@ -12,6 +13,7 @@ const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cherub := preload("res://scripts/modes/endless/bosses/cherub_meshes.gd")
 const Forsworn := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
 const Wyrm := preload("res://scripts/modes/endless/wyrm_meshes.gd")
+const Rider := preload("res://scripts/modes/endless/rider_meshes.gd")
 const INK := Color("191512")
 const BONE := Color("f4e6c3")
 ## key, x, z, turn in degrees, size
@@ -32,13 +34,15 @@ const ROWS := {
 	# shown, and split open in Ward III; the Cherub beside him, a great rat for scale.
 	# Townsfolk and the Reaper beside the Bone Wyrm (WYRMS).
 	"wyrm": [["pike1", 0.6, 3.5, 0, 1.35], ["tired_bald", -0.6, 6.0, 30, 1.35], ["bear0", 0.8, 11.5, 0, 1.35], ["great", 12.5, 4.8, 0, 1.75]],
+	"rider": [["pike1", -1.0, 3.0, 0, 1.35], ["tired_bald", 0.6, 4.6, 20, 1.35], ["great", 11.5, 4.0, 0, 1.75], ["maw", -13.0, 5.0, 0, 1.0]],
 	"wyrm2": [["kneel", 1.5, 3.0, 180, 1.35], ["pike_up", 2.8, 2.6, 300, 1.35], ["fall_bald", 2.0, 5.0, 0, 1.35], ["great", 13.5, 4.0, 0, 1.75]],
 	"forsworn": [["forsworn_stand0", -14.0, 7.0, 0, 1.45], ["forsworn_walk0", -4.5, 7.0, 57, 1.45], ["forsworn_split", 5.0, 7.0, -20, 1.45], ["cherub_stand0", 13.5, 7.0, 0, 1.35], ["great", 0.5, 11.0, 0, 1.75]],
 }
-## The Bone Wyrm is the Colony's, so the street's own figures cut him: key, x, z,
-## turn in degrees, height off the street.
+## The Bone Wyrm and the Pale Rider are the Colony's, so the street's own figures
+## cut them: key, x, z, turn in degrees, height off the street.
 const WYRMS := {
 	"wyrm": [["wyrm0_crawl1", -3.5, 1.0, 90], ["wyrm1_crawl2", 8.5, 1.0, 90], ["wyrm2_crawl0", -3.5, 8.5, 90], ["wyrm3_crawl3", 8.5, 8.5, 90]],
+	"rider": [["rider_walk0", -6.0, 1.0, 90], ["rider_ride1", 4.5, 1.0, 90], ["rider_ride3", -6.0, 8.0, -60], ["rider_rear", 5.0, 8.0, 30]],
 	"wyrm2": [["wyrm2_gather", -3.5, 1.0, 90], ["wyrm3_gape", 8.5, 1.0, 90], ["gout1", 9.9, 1.0, 90], ["wyrm3_fly1", -2.0, 9.0, 90, 4.0], ["wyrm3_roar", 9.5, 9.0, 120], ["gout3", 10.7, 8.3, 120]],
 }
 const VIEWS := [13.0, 34.0, 55.0, 70.0]
@@ -124,7 +128,9 @@ func _process(delta: float) -> void:
 				var key: String = w[0]
 				if figures.pools.has(key):
 					continue
-				if key.begins_with("gout"):
+				if key.begins_with("rider_"):
+					figures.pool(key, Rider.rider(figures, Rider.POSES[key.substr(6)]), 2, false)
+				elif key.begins_with("gout"):
 					figures.pool(key, Wyrm.gout(figures, int(key.substr(4))), 2, false)
 				else:
 					figures.pool(key, Wyrm.wyrm(figures, int(key[4]), Wyrm.POSES[key.substr(6)]), 2, false)
@@ -241,7 +247,9 @@ func _place(church: Node, cam: Camera3D) -> void:
 		# After the street's own drawing of its figures this frame.
 		var figures: Node = game.effects.arms.figures
 		for w: Array in WYRMS[_row]:
-			figures.place(w[0], Encounter.stand(_street + Vector3(w[1], w[4] if w.size() > 4 else 0.0, w[2]), deg_to_rad(w[3]), 1.0, 0.0))
+			# The Rider stands up and leans back to the page; the Wyrm lies on the street.
+			var upright := (w[0] as String).begins_with("rider_")
+			figures.place(w[0], Encounter.stand(_street + Vector3(w[1], w[4] if w.size() > 4 else 0.0, w[2]), deg_to_rad(w[3]), 1.3 if upright else 1.0, 0.42 if upright else 0.0))
 		figures.finish()
 	church.seraph.start()
 	if _row.begins_with("angel"):
