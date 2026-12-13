@@ -9,6 +9,5 @@ extends Resource
 ## joins each minute.
 @export var minute_types := PackedStringArray()
 ## Seconds between Exterminators (the unseen wait; the announcement tells of one).
-@export var exterminator_period := 240.0
 @export_file("*.tscn") var round_scene := "res://scenes/modes/endless/round.tscn"
 @export_file("*.tscn") var nest_scene := "res://scenes/nest.tscn"

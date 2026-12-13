@@ -28,15 +28,10 @@ const KINDS := {
 }
 const ORDER := ["reliquary", "inquisitor", "bell", "archangel"]
 const TITLES := ["The Reliquary", "The Inquisitor", "The Bell of Saint Roch", "The Archangel"]
-## Church hours in town-time (Vigilance * 60, or elapsed under --old-clocks):
-## 7:30, 9:30, 11:30, 15:00 across the 15-minute Area.
-const HOURS := [450.0, 570.0, 690.0, 900.0]
-## The Abbey has no Exterminators between the Church's processions.
-## Space them over the whole Area and keep the last bell on the same clock.
-const ABBEY_HOURS := [180.0, 420.0, 660.0, 900.0]
-## Legacy constants kept for static callers; the Archangel arrives on the clock at 15:00.
-const CALLED := 0.045
-const CALLED_MOST := 135.0
+const Clock := preload("res://scripts/modes/endless/area_clock.gd")
+var HOURS: Array:
+	get:
+		return Clock.ABBEY if game != null and game.get("area_id") == "abbey" else Clock.CHURCH
 ## Hue-and-Cry-style build-up immediately before the Archangel lands.
 const ARCHANGEL_WARN := 6.0
 const ARCHANGEL_TOAST := "The Archangel"
@@ -98,7 +93,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--archangel-at="):
 			_archangel_at = maxf(0.5, float(arg.trim_prefix("--archangel-at=")))
-			next = 3
+			next = HOURS.size() - 1
 	if DisplayServer.get_name() != "headless":
 		_task = WorkerThreadPool.add_task(_cut)
 
@@ -204,19 +199,13 @@ func _quiet() -> bool:
 	return game.director.has_ended() or game.picker.visible or game.awakening.playing() or game.announce.playing() or page.visible
 
 
-## Seconds of town-time: Vigilance * 60 (or elapsed seconds under --old-clocks).
+## Seconds since this Area opened. Pilgrimage only affects the Year.
 func town_seconds() -> float:
-	if game == null or game.director == null:
-		return 0.0
-	return game.director.town_minutes() * 60.0
+	return game.director.area_elapsed() if game != null and game.director != null else 0.0
 
 
-## Town-seconds from `began` when Church hour `index` is due.
 func due_seconds(index: int) -> float:
-	var due: float = ABBEY_HOURS[index] if game != null and game.get("area_id") == "abbey" else HOURS[index]
-	if pilgrimages > 0:
-		due *= maxf(0.32, 0.7 - 0.08 * float(pilgrimages))
-	return due
+	return HOURS[index]
 
 
 ## Current Area's end boss id and display title from the road table (areas.gd).
@@ -312,11 +301,12 @@ func _land_archangel() -> void:
 	_clear_archangel_announce()
 	_archangel_at = -1.0
 	next = HOURS.size()
-	game.arrivals.arrived("church")
 	if was_forced:
 		print("ARCHANGEL_LAND t=%.1f town_s=%.1f" % [game.director.elapsed, town_seconds()])
 	archangel_heralded = land_kind == "archangel"
 	spawn(land_kind)
+	if active.has(land_kind):
+		game.arrivals.arrived("end")
 	archangel_heralded = false
 
 
@@ -326,31 +316,34 @@ func _process(delta: float) -> void:
 	var final_kind: String = "archangel" if _archangel_at >= 0.0 else end_boss_kind()
 	# The Church's hours wait while the Forsworn is fought under his tree.
 	if next < HOURS.size() and not _quiet() and not active.has(final_kind) and not active.has("forsworn"):
-		if _archangel_at >= 0.0 and next == 3:
+		if _archangel_at >= 0.0 and next == HOURS.size() - 1:
 			var elapsed: float = game.director.elapsed
 			if elapsed >= maxf(0.0, _archangel_at - 10.0):
 				game.squares.prepare(game)
 			var warn_from := maxf(0.5, _archangel_at - ARCHANGEL_WARN)
-			if not archangel_warning and elapsed >= warn_from and game.arrivals.ready("church", INF, ARCHANGEL_WARN):
+			if not archangel_warning and elapsed >= warn_from and game.arrivals.ready("end", INF, ARCHANGEL_WARN):
 				_begin_archangel_announce(true, maxf(_archangel_at, elapsed + ARCHANGEL_WARN))
-			elif archangel_warning and elapsed >= _archangel_due and game.arrivals.ready("church"):
+			elif archangel_warning and elapsed >= _archangel_due and game.arrivals.ready("end"):
 				_land_archangel()
 		else:
-			var due := due_seconds(next)
 			var since := town_seconds() - began
+			var final := HOURS.size() - 1
+			if since >= Clock.END - Clock.GAP:
+				next = final
+			var due := due_seconds(next)
 			if since >= due - 10.0:
 				game.squares.prepare(game)
-			if next == 3:
-				if not archangel_warning and since >= due - ARCHANGEL_WARN and game.arrivals.ready("church", INF, ARCHANGEL_WARN / game.director.pace):
-					var land_at := due if since < due else since + ARCHANGEL_WARN
-					_begin_archangel_announce(false, land_at)
-				elif archangel_warning and since >= _archangel_due and game.arrivals.ready("church"):
+			if next == final:
+				if not archangel_warning and since >= due - ARCHANGEL_WARN:
+					_begin_archangel_announce(false, due)
+				if archangel_warning and since >= _archangel_due and game.arrivals.ready("end"):
 					_land_archangel()
 			elif since >= due and game.arrivals.ready("church"):
-				game.arrivals.arrived("church")
-				var kind: String = ORDER[next]
-				next += 1
+				var kind: String = ORDER[next % 3]
 				spawn(kind)
+				if active.has(kind):
+					next += 1
+					game.arrivals.arrived("church")
 	if DisplayServer.get_name() == "headless":
 		return
 	var objectives := get_tree().get_nodes_in_group("raid_people")

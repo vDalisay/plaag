@@ -85,7 +85,7 @@ func challenge(delta: float, gap: float) -> void:
 	progress = clampf(guard.infection.value * 0.01, 0.0, 1.0)
 	if Hourglass.held():
 		return
-	if guard.held or guard.state == Person.REEL or guard.blind_left > 0.0:
+	if not guard.may_fight or guard.held or guard.state == Person.REEL or guard.blind_left > 0.0:
 		_cancel()
 		return
 	if warning:
@@ -147,9 +147,9 @@ func _cancel() -> void:
 func _strike() -> void:
 	var z := warning
 	if z.arc_half > 0.0:
-		Impact.sweep(colony, z.danger_center, z.danger_radius, z.danger_radius, 4.2, 1.0, z.arc_dir, z.arc_half)
+		Impact.sweep(colony, z.danger_center, z.danger_radius, z.danger_radius, 4.2, 1.0, z.arc_dir, z.arc_half, false, "guardian", watch[0])
 	else:
-		Impact.boom(colony, z.danger_center, z.danger_radius, z.danger_radius, 3.5, 1.0, 4)
+		Impact.boom(colony, z.danger_center, z.danger_radius, z.danger_radius, 3.5, 1.0, 4, false, "guardian", watch[0])
 	_cancel()
 	cooldown = 2.5
 

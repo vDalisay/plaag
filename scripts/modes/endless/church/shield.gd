@@ -94,7 +94,7 @@ static func strike_lead(encounter: Node, damage: float, origin: Vector3, cause :
 	if shielded:
 		_show_shield(encounter, at, blocked)
 	if wound > 0.0:
-		lead.call("hit", wound, origin, cause)
+		lead.call("hit", wound, origin, cause, encounter)
 	result["hit"] = true
 	result["near"] = near
 	result["spent"] = spent

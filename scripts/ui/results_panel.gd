@@ -7,23 +7,20 @@
 ##   bones     the Nest's bone (nest_cuts.gd i_bonemark)    the Bones banked
 ## The rows stand on the right; on the left lies the aftermath, cut large: the Lead
 ## Rat picked to his bones (death_cuts.gd death_bones) in the dirt with his crown
-## fallen by him (death_crown.gd), two of the horde still at him, feeding at twelve
-## drawings a second. The numbers count up one after another (COUNT_TIME s each, quick,
+## fallen by him. The numbers count up one after another (COUNT_TIME s each, quick,
 ## slowing into the last), and each lands like a bite: the row jolts and a spatter of
 ## red is cut behind its number. The Run keeps a best for each (Run.record_bests(),
 ## across runs); a row that beats its best is clawed across in red as it settles,
 ## with the one word.
-## A win puts the run's name (from the Church) over the rows; a death puts nothing.
-## Continue (accept, a click) first skips the tally, then hands the result to
-## Run.finish_round() and goes back to the Shire behind the swarm, where the Lead
-## Rat stands before the threshold the run left from (docs/adr/0011). The time
+## A win returns to the Shire. On death both buttons share the same tally
+## skip and one settlement, then go down to the Nest or retry the first Area.
+## The time
 ## is kept as the best of every Area the run started in or passed through
 ## (Run.record_area_bests), for the thresholds' plates.
 ##
 ## open(result, info, wiped): wiped, the page comes in whole under the death's scurry
 ## and waits for release() (the scurry has run off it) to count; else it fades up and
-## counts at once. Reduced motion: the numbers still count, with no jolt; the feeders
-## hold still and the claw is cut whole.
+## counts at once. Reduced motion keeps the tally without the jolt.
 class_name ResultsPanel
 extends Control
 
@@ -60,10 +57,6 @@ const BONES_W := 1.05
 const BONES_MAX := 900.0
 const BONES_GROUND := 600.0
 const BONES_LEFT := 0.97
-## The feeders' unit against the skeleton's; [kin set, feet x, feet y (skeleton units),
-## flipped, phase, in front].
-const FEED_K := 0.62
-const FEED := [[1, 132.0, -10.0, true, 2, false], [0, -54.0, 8.0, false, 0, true]]
 ## The crown fallen in the dirt (skeleton units), printed so many page units a unit;
 ## the dirt so many a unit, under his middle and under the crown.
 const CROWN_AT := Vector2(-74.0, 20.0)
@@ -82,6 +75,10 @@ var _held := false
 var _done := false
 var _continued := false
 var _continue: Button
+var _retry: Button
+var _first_area := ""
+var _slayer := {}
+var _portrait: Texture2D
 var _page: Node2D
 var _half := 640.0
 var _tex := {}
@@ -91,7 +88,6 @@ var _baked_s := 0.0
 var _s := 1.0                   # page units a skeleton unit
 var _knock: AudioStreamPlayer
 var _knocked := -1
-var _feed_frame := -1
 ## The four values shown, by row key, and the rows that beat the Run's best.
 var values := {}
 var beaten: Array = []
@@ -124,6 +120,15 @@ func _ready() -> void:
 	_continue.pressed.connect(_on_continue_pressed)
 	_continue.focus_entered.connect(func() -> void: _claw_at = Run.now_ms())
 	add_child(_continue)
+	_retry = _continue.duplicate(0) as Button
+	_retry.name = "TryAgain"
+	add_child(_retry)
+	_retry.hide()
+	_retry.pressed.connect(_on_continue_pressed.bind(true))
+	_retry.focus_entered.connect(func() -> void: _claw_at = Run.now_ms())
+	for button: Button in [_continue, _retry]:
+		button.mouse_entered.connect(button.grab_focus)
+		button.focus_entered.connect(_page.queue_redraw)
 	_knock = AudioStreamPlayer.new()
 	_knock.volume_db = -16.0
 	_knock.stream = _knock_sound()
@@ -141,11 +146,6 @@ func _process(delta: float) -> void:
 		_apply()
 	elif _running or Run.now_ms() - _claw_at < 200:
 		_page.queue_redraw()
-	# The feeders, at twelve drawings a second.
-	var frame := _feeding()
-	if frame != _feed_frame:
-		_feed_frame = frame
-		_page.queue_redraw()
 
 
 ## Fills and shows the page. info: {title: String (shown only for a win, when the
@@ -154,6 +154,16 @@ func _process(delta: float) -> void:
 func open(result: Dictionary, info: Dictionary, wiped := false) -> void:
 	_result = result
 	_info = info
+	_retry.visible = result.get("reason") == "lead_rat_died" and Run.night_return.is_empty()
+	var stats: Dictionary = result.get("stats", {})
+	_first_area = stats.get("first_area", Run.started_in)
+	if _first_area == "":
+		_first_area = Areas.first_id()
+	_slayer = stats.get("slain_by", {})
+	if _retry.visible and not _slayer.is_empty() and DisplayServer.get_name() != "headless":
+		var scene := get_tree().current_scene
+		if scene.get("plates") != null:
+			_portrait = scene.plates.killer_head(_slayer.id)
 	_build()
 	visible = true
 	_lay_out()
@@ -221,14 +231,7 @@ func _k(i: int) -> float:
 	return 1.0 - pow(1.0 - s, 3.0)
 
 
-## The feeders' drawing: one of four, twelve a second; still when motion is reduced.
-func _feeding() -> int:
-	if UiKit.reduce_motion():
-		return 0
-	return int(Run.now_ms() * 0.012) % 4
-
-
-func _on_continue_pressed() -> void:
+func _on_continue_pressed(retry := false) -> void:
 	if not _done:
 		skip()
 		return
@@ -243,7 +246,12 @@ func _on_continue_pressed() -> void:
 		get_tree().reload_current_scene()
 		return
 	run.call("finish_round", _result)
-	run.call("open_shire")
+	if not _retry.visible:
+		run.call("open_shire")
+	elif retry:
+		run.call("start_in", _first_area)
+	else:
+		run.call("open_nest", _first_area)
 
 
 # ---------------------------------------------------------------------- building
@@ -288,10 +296,6 @@ func _bake() -> void:
 	for k in 3:
 		jobs.append(["death_spat%d" % k, "death_spat%d" % k, ps * SPAT / MenuArt.box("death_spat%d" % k).size.x, 0, true])
 	jobs.append(["death_bones", "death_bones", ps * _s, 0, false])
-	for f: Array in FEED:
-		for k in 4:
-			var piece := "death_feed%d_%d" % [int(f[0]), k]
-			jobs.append([piece, piece, ps * _s * FEED_K, 0, false])
 	_tex["i_bonemark"] = ImageTexture.create_from_image(NestArt.image("i_bonemark", ps * float(ICONS.bones[1]) / 120.0))
 	MenuArt.bake(self, jobs, func(out: Dictionary) -> void:
 		_tex.merge(out, true)
@@ -332,10 +336,10 @@ func _lay_out() -> void:
 	_page.position = Vector2(size.x * 0.5, 0.0)
 	_half = size.x * 0.5 / k
 	_s = minf(BONES_W * _half, BONES_MAX) / MenuArt.box("death_bones").size.x
-	var w := 220.0
-	var cx := _block_left() + (ICON_W + GAP) * 0.5 + 60.0
-	_continue.position = Vector2((cx - w * 0.5 - 30.0) * k + size.x * 0.5, (CONTINUE_Y - 36.0) * k)
-	_continue.size = Vector2(w + 60.0, 52.0) * k
+	for button: Button in [_continue, _retry]:
+		var cx := _button_x(button)
+		button.position = Vector2((cx - 120.0) * k + size.x * 0.5, (CONTINUE_Y - 36.0) * k)
+		button.size = Vector2(240.0, 52.0) * k
 	_page.queue_redraw()
 	if size.y > 0.0 and is_inside_tree():
 		_bake.call_deferred()
@@ -357,6 +361,21 @@ func _draw_page() -> void:
 	var font := UiKit.body_font()
 	p.draw_rect(Rect2(-_half - 20.0, -20.0, _half * 2.0 + 40.0, 760.0), MenuArt.INK_COLOR)
 	_aftermath()
+	if _retry.visible and not _slayer.is_empty():
+		var label := "Slain by " + str(_slayer.name)
+		var px := mini(30, int(30.0 * (_half - 90.0) / maxf(1.0, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x)))
+		var x := -_half * 0.5 + 32.0 - font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5
+		var key := str(_slayer.id).trim_suffix("_end")
+		if key == "bell":
+			key = "bell_roch"
+		elif key == "archer":
+			key = "archers"
+		var pos := Vector2(x - 64.0, 228.0)
+		if _portrait:
+			p.draw_texture_rect(_portrait, Rect2(pos, Vector2(54, 54)), false)
+		elif Woodcut.STAMPS.has(key):
+			Woodcut.draw(p, key, pos, 54.0 / Woodcut.size(key).x, MenuArt.BONE_COLOR)
+		p.draw_string(font, Vector2(x, pos.y + 37.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, MenuArt.BONE_COLOR)
 	var title := str(_info.get("title", ""))
 	var reason_str: String = str(_result.get("reason", ""))
 	if (reason_str == "archangel_beaten" or reason_str == "area_beaten") and title != "":
@@ -386,21 +405,27 @@ func _draw_page() -> void:
 		Woodcut.plain(p, _text(key, k), Vector2(x, y - 15.0 * DIGITS) + jolt, DIGITS)
 		if since >= 0.0 and beaten.has(key):
 			_best(Vector2(x, y) + jolt, full, since, font)
-	# Continue, with the claw
-	var focused := _continue.has_focus()
-	var cw := font.get_string_size("Continue", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	var cx := left + (ICON_W + GAP) * 0.5 + 60.0 - cw * 0.5
-	p.draw_string(font, Vector2(cx, CONTINUE_Y), "Continue", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, MenuArt.BONE_COLOR if focused and _done else MenuArt.GREY_COLOR)
-	if focused and _done:
-		var cuts := 1 if Run.now_ms() - _claw_at < 90 and not calm else 3
-		MenuArt.claw(p, Vector2(cx - 40.0, CONTINUE_Y - 26.0), cuts)
+	for button: Button in [_continue, _retry]:
+		if not button.visible:
+			continue
+		var focused := button.has_focus()
+		var label := "Continue" if not _retry.visible else ("Try again" if button == _retry else "Go to the Nest")
+		var cw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		var cx := _button_x(button) - cw * 0.5
+		p.draw_string(font, Vector2(cx, CONTINUE_Y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, MenuArt.BONE_COLOR if focused and _done else MenuArt.GREY_COLOR)
+		if focused and _done:
+			var cuts := 1 if Run.now_ms() - _claw_at < 90 and not calm else 3
+			MenuArt.claw(p, Vector2(cx - 36.0, CONTINUE_Y - 26.0), cuts)
 	var run := get_node_or_null("/root/Run")
 	if run != null and bool(run.get("dev_mode")):
 		p.draw_string(font, Vector2(-_half, CONTINUE_Y + 36.0), "dev: R restarts the Run", HORIZONTAL_ALIGNMENT_CENTER, _half * 2.0, 14, MenuArt.GREY_COLOR)
 
 
-## What the horde left, on the left of the page: the dirt, his bones, his crown, and
-## the two still feeding (the one behind him first, the one before him last).
+func _button_x(button: Button) -> float:
+	return _half * 0.5 + ((125.0 if button == _retry else -125.0) if _retry.visible else 0.0)
+
+
+
 func _aftermath() -> void:
 	var box := MenuArt.box("death_bones")
 	var o := Vector2(-_half * BONES_LEFT - box.position.x * _s, BONES_GROUND)
@@ -410,10 +435,6 @@ func _aftermath() -> void:
 		var dorigin: Vector2 = _crown_info.dirt_origin
 		for spot: Vector2 in [o + Vector2(60.0 * _s, 4.0), o + Vector2(CROWN_AT.x * _s, CROWN_AT.y * _s + 2.0)]:
 			_page.draw_texture_rect(dirt, Rect2(spot - dorigin * DIRT_UNIT, dsize * DIRT_UNIT), false)
-	var frame := _feeding()
-	for f: Array in FEED:
-		if not bool(f[5]):
-			_feeder(o, f, frame)
 	_put("death_bones", o, _s)
 	var crown: Texture2D = _tex.get("crown")
 	if crown != null:
@@ -421,16 +442,6 @@ func _aftermath() -> void:
 		var csize: Vector2 = _crown_info.size
 		var centre := o + CROWN_AT * _s - Vector2(0.0, float(_crown_info.bottom) * CROWN_UNIT)
 		_page.draw_texture_rect(crown, Rect2(centre - corigin * CROWN_UNIT, csize * CROWN_UNIT), false)
-	for f: Array in FEED:
-		if bool(f[5]):
-			_feeder(o, f, frame)
-
-
-func _feeder(o: Vector2, f: Array, frame: int) -> void:
-	var u := _s * FEED_K
-	var feet := o + Vector2(float(f[1]), float(f[2])) * _s
-	# death.py GROUND less MID: its feet are that far below its box's middle.
-	_put("death_feed%d_%d" % [int(f[0]), (frame + int(f[4])) % 4], feet - Vector2(0.0, 32.0 * u), u, bool(f[3]))
 
 
 func _put(key: String, at: Vector2, u: float, flip := false, turn := 0.0) -> void:

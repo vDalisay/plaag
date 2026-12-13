@@ -40,6 +40,9 @@ func cancel() -> void:
 
 ## True on the frame the wind-up begins.
 func step(delta: float, may_strike: bool) -> bool:
+	if host.get("may_fight") == false:
+		cancel()
+		return false
 	var lead := host.get_tree().get_first_node_in_group("lead_rat") as CharacterBody3D
 	var move: RefCounted = lead.get("movement") if lead else null
 	if lead == null or lead.get("is_dead") or lead.get("is_hidden") or (move and move.untouchable()):

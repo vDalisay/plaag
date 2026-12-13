@@ -708,7 +708,7 @@ static func _check_abbey(flow: Node, abbey: Node, fresh := false) -> void:
 			"Abbey: a routed Nun reaches her chapel and the Guard answer her handbell")
 	# Cross each hour with the live schedule and allow its Bands through the
 	# arches. Skip the fights themselves, already exercised by --church-check.
-	for kind: String in ["reliquary", "inquisitor", "bell"]:
+	for kind: String in ["reliquary", "inquisitor", "bell", "reliquary", "inquisitor", "bell"]:
 		abbey.director.elapsed = maxf(abbey.director.elapsed, abbey.arrivals.last + abbey.arrivals.GAP)
 		_set_town_seconds(abbey.director, church.due_seconds(church.next))
 		for _frame in 140:
@@ -720,8 +720,8 @@ static func _check_abbey(flow: Node, abbey: Node, fresh := false) -> void:
 			return
 		church.active.erase(kind)
 		foe.queue_free()
-	flow.check(abbey.crowd.abbey.processions == 3 and church.due_seconds(3) == 900.0,
-		"Abbey: three processions lead up to the Archangel at 15:00")
+	flow.check(abbey.crowd.abbey.processions == 6 and church.due_seconds(6) == 900.0,
+		"Abbey: six processions lead up to the Archangel at 15:00")
 	print("ABBEY_HOURS nuns=", nuns, " folk=", abbey.crowd.abbey.summary(), " arrived=", church.arrived)
 	await _bring_end_boss(flow, abbey, "archangel")
 	var angel: Node3D = church.active.get("archangel") as Node3D
@@ -989,7 +989,7 @@ static func _bring_end_boss(flow: Node, scene_node: Node, kind: String) -> void:
 	scene_node.director.elapsed = maxf(scene_node.director.elapsed, scene_node.arrivals.last + scene_node.arrivals.GAP)
 	_set_town_seconds(scene_node.director, 900.0 - float(church.ARCHANGEL_WARN) + 0.5)
 	church.began = 0.0
-	church.next = 3
+	church.next = church.HOURS.size() - 1
 	church._clear_archangel_announce()
 	for _f in 30:
 		_clear_interrupts(scene_node)
@@ -1004,6 +1004,7 @@ static func _bring_end_boss(flow: Node, scene_node: Node, kind: String) -> void:
 
 
 static func _set_town_seconds(d: RoundDirector, target_s: float) -> void:
+	d.area_started_at = d.elapsed - target_s
 	var target_v: float = target_s / 60.0
 	d._t_from = d.elapsed
 	d._v_from = target_v

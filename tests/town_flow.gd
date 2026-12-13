@@ -1,5 +1,5 @@
 extends RefCounted
-## --town-check in the real Round. Advance Vigilance, clear the arriving Bands
+## --town-check in the real Round. Advance Area time, clear the arriving Bands
 ## between samples and place the fights in the starting street.
 
 var flow: Node
@@ -22,13 +22,24 @@ func exercise(host: Node) -> void:
 	game._spawner.set_process(false)
 	crowd._next_band = INF
 	crowd._next_feast = INF
-	game.director.start_area_clock(3.0)
-	await _arrival(2, "mob")
-	_grant(26)  # enough even for the next step, which must wait for the clock
+	game.vigil.on = false
+	game.rites.movement.offered = true
+	crowd.pressure._next_cordon = INF
+	crowd.pressure._next_hue = INF
+	flow.check(crowd.bands.any(func(b): return b.kind == "ratters") and crowd.bands.any(func(b): return b.kind == "mob"), "Opening Bands from the first second")
+	_clear()
+	_test_roles()
+	_clear()
+	game.director.start_area_clock(12.0)
+	_grant(26)
+	await flow.wait_seconds(0.45)
+	flow.check(crowd.pressure.coming_tier == 2 and not crowd.pressure.announced.has("guards"), "Neither strength nor Year calls the Watch")
+	_clear()
+	game.director.area_started_at -= 200.0
 	await _arrival(3, "guards")
-	game.director.start_area_clock(4.5)
+	game.director.area_started_at -= 60.0
 	await _arrival(4, "pikemen")
-	game.director.start_area_clock(10.0)
+	game.director.area_started_at -= 180.0
 	await _arrival(5, "firewatch")
 	for recall in [false, true]:
 		_grant(26)
@@ -38,6 +49,8 @@ func exercise(host: Node) -> void:
 	game.grant_perk("milk")
 	_grant(200)
 	flow.check(colony.sim.adult_count() == 200, "Full line staged with 200 Adults")
+	flow.check(crowd.pressure.coming_tier == 5, "200 Adults cannot call the last Tier")
+	game.director.area_started_at -= 240.0
 	await _arrival(6, "men_at_arms")
 	# Rally the Adults around the Lead Rat before advancing on the line.
 	lead.aim_override = lead.position
@@ -58,13 +71,20 @@ func exercise(host: Node) -> void:
 	await flow.wait_seconds(0.16)
 	await flow.capture_frame("town_broken")
 	_clear()
-	var ratters := _band("ratters", 3.0, 10)
-	var mob := _band("mob", -3.0, 10)
 	var births := colony.births
 	var feeding: float = crowd._clock
+	# Pursue the fleeing people, not the street corner they left.
+	var ratters := _band("ratters", 0.6, 10)
+	var mob := _band("mob", -0.6, 10)
 	for food in [ratters, mob]:
-		lead.aim_override = food.home
-		await flow.wait_seconds(6.0)
+		for i in 360:
+			if food.dead > 0:
+				break
+			for p in crowd.people:
+				if p.band == food:
+					lead.aim_override = p.position
+					break
+			await flow.get_tree().physics_frame
 	Input.action_release("surge")
 	await flow.wait_seconds(3.0)
 	print("TOWN_FEED seconds=", crowd._clock - feeding, " ratters=", ratters.dead, " mob=", mob.dead,
@@ -86,12 +106,53 @@ func exercise(host: Node) -> void:
 	giants.king = false
 
 
+func _test_roles() -> void:
+	var residents: Array = flow.get_tree().get_nodes_in_group("townsfolk").filter(func(n): return n is Townsperson)
+	flow.check(not residents.is_empty() and residents.all(func(n): return not n.may_fight and not n._weapon.enabled and n._contact == null), "Residents have neither weapon nor contact")
+	var hp: float = lead.health
+	var at := lead.position + Vector3.RIGHT
+	var follower := colony.sim.add_rat(false, at)
+	at = colony.sim.rat_position(follower)
+	var follower_hp := colony.sim.rat_hp(follower)
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	if not residents.is_empty():
+		var resident: Townsperson = residents.front()
+		resident._weapon._begin(at)
+		resident._weapon._strike()
+		flow.check(not resident._weapon.is_winding_up() and colony.sim.rat_hp(follower) == follower_hp and lead.health == hp, "Resident cannot wind up or land a weapon")
+	for kind in ["mob", "ratters"]:
+		_band(kind, 0.2, 1)
+		var p = crowd.people.back()
+		crowd.minds.arm(p)
+		crowd.begin_strike(p)
+		crowd.touch(p)
+		flow.check(not p.hostile() and not crowd.begin_swing(p, lead.position) and crowd._strikes.is_empty() and lead.health == hp, kind + " cannot strike either target")
+		# A stale wind-up must also be harmless after a walker changes role.
+		p.state = p.SWING
+		p.wait = 0.0
+		p.aim = at
+		crowd._resolve(p)
+		flow.check(colony.sim.rat_hp(follower) == follower_hp, kind + " cannot land a follower blow")
+	var patrol = crowd.place_band("guards", lead.position, 1)
+	patrol.patrol = true
+	var guard = crowd.recruit(patrol, lead.position + Vector3.RIGHT, Vector2.ZERO)
+	crowd.touch(guard)
+	flow.check(lead.health < hp and lead.last_hit.id == "patrol", "Lone guard can jab")
+	crowd.begin_swing(guard, at)
+	guard.wait = 0.0
+	crowd._resolve(guard)
+	flow.check(colony.sim.rat_hp(follower) == follower_hp - 1.0, "Lone guard wounds the follower once")
+	lead.health = hp
+	lead.god_mode = true
+
+
 func _arrival(tier: int, kind: String) -> void:
 	await flow.wait_seconds(0.45)
 	var pressure: Node = crowd.pressure
 	print("TOWN_STEP minute=%.2f weight=%.1f clock=%d coming=%d active=%s" % [game.director.town_minutes(),
 		crowd.colony_weight, pressure.clock_tier, pressure.coming_tier, pressure.chosen_hostiles()])
-	flow.check(pressure.coming_tier == tier and tier <= pressure.clock_tier + 1 and pressure.selection_factor(kind) > 0.0
+	flow.check(pressure.coming_tier == tier and tier == pressure.clock_tier and pressure.selection_factor(kind) > 0.0
 		and crowd.bands.any(func(b): return b.hue_and_cry and b.kind == kind and b.tier == tier), "Hue and Cry of " + kind)
 	_clear()
 
@@ -126,7 +187,11 @@ func _thin(recall: bool) -> void:
 	lead.aim_override = line.home
 	Input.action_press("surge")
 	var warned := recall
-	while crowd.scattered.is_empty() and crowd._clock - start < 6.0:
+	var frames := 0
+	while crowd.scattered.is_empty() and crowd._clock - start < 6.0 and frames < 480:
+		frames += 1
+		if game.picker.visible:
+			game.picker.select("")
 		await flow.get_tree().physics_frame
 		if line.middle != Vector3.ZERO:
 			lead.aim_override = line.middle

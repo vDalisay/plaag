@@ -1,6 +1,6 @@
 extends Resource
 ## Hostile baseline turnover ladder over an Endless Area (data/endless/pressure_ladder.tres).
-## Each rung arrives with a Hue and Cry, up to one Tier ahead of Vigilance.
+## Each rung arrives with a Hue and Cry, at its Area minute.
 ## Once the clock passes `max_active` rungs, the weakest fades over `retire_seconds`
 ## and stops being chosen for both Crowd Bands and Spawner single townsfolk.
 ## Passive Bands (market, pilgrims, flagellants), Prey, Elites and bosses never count here.
@@ -12,10 +12,15 @@ extends Resource
 @export var hue_min_seconds := 48.0
 @export var cordon_base_seconds := 180.0
 @export var cordon_min_seconds := 110.0
-@export var cordon_from_seconds := 120.0
+const Clock := preload("res://scripts/modes/endless/area_clock.gd")
+const cordon_from_seconds := Clock.WATCH
 ## Blows a second against ten followers, starting at Tier 1. The Abbey has its own.
-@export var blow_rates := [0.8, 1.2, 2.0, 4.0, 4.0, 6.0]
-@export var rungs: Array = []
+@export var blow_rates := [0.4, 0.6, 1.0, 2.0, 2.0, 3.0]
+@export var rungs: Array = []:
+	set(value):
+		rungs = value
+		for rung: Dictionary in rungs:
+			rung.arrive = Clock.BANDS[rung.id] / 60.0
 
 
 func rung_count() -> int:
@@ -40,11 +45,10 @@ func rung_of(kind: String) -> Dictionary:
 
 ## 0.0 before arrival or once retired, (0..1) while fading out over `retire_seconds`
 ## (or ramping in just after arrival), 1.0 while steadily active.
-func weight_factor(index: int, town_min: float, early_at := INF) -> float:
+func weight_factor(index: int, town_min: float) -> float:
 	if index < 0 or index >= rungs.size():
 		return 0.0
-	# Strength can start the ramp early. Older Tiers still retire by the clock.
-	var arrive := minf(early_at, float(rungs[index].get("arrive", 0.0)))
+	var arrive: float = rungs[index].arrive
 	if town_min < arrive:
 		return 0.0
 	var fade_min := maxf(0.05, retire_seconds / 60.0)
@@ -59,8 +63,8 @@ func weight_factor(index: int, town_min: float, early_at := INF) -> float:
 	return lerpf(0.45, 1.0, ramp)
 
 
-func kind_factor(kind: String, town_min: float, early_at := INF) -> float:
-	return weight_factor(rung_index(kind), town_min, early_at)
+func kind_factor(kind: String, town_min: float) -> float:
+	return weight_factor(rung_index(kind), town_min)
 
 
 func is_retired(kind: String, town_min: float) -> bool:
@@ -111,11 +115,11 @@ func head_cost(kind: String, fallback := 1.0) -> float:
 	return float(rungs[idx].get("head_cost", fallback))
 
 
-## Seconds between timed Hue and Cries, tightening as Vigilance climbs.
+## Seconds between timed Hue and Cries, tightening with the minute.
 func hue_interval(vigilance: float) -> float:
 	return clampf(hue_base_seconds / (1.0 + 0.06 * maxf(0.0, vigilance)), hue_min_seconds, hue_base_seconds)
 
 
-## Seconds between Cordons, tightening as Vigilance climbs.
+## Seconds between Cordons, tightening with the minute.
 func cordon_interval(vigilance: float) -> float:
 	return clampf(cordon_base_seconds / (1.0 + 0.05 * maxf(0.0, vigilance)), cordon_min_seconds, cordon_base_seconds)

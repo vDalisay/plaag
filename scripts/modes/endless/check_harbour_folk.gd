@@ -48,6 +48,7 @@ static func exercise(flow: Node, harbour: Node) -> void:
 	var was_god: bool = lead.god_mode
 	var was_next_hand: float = harbour.next_hand
 	var was_rites_paused: bool = harbour.rites.paused
+	var area_start := float(d.area_started_at)
 	var was_elapsed: float = d.elapsed
 	var was_vigil: float = d.vigilance
 	var was_v_from: float = d._v_from
@@ -79,7 +80,7 @@ static func exercise(flow: Node, harbour: Node) -> void:
 		rung_ids.append(str(r.get("id", "")))
 	flow.check(kinds_only_harbour and rung_ids == HARBOUR_HOSTILES,
 		"Harbour folk: Crowd and pressure ladder hold only Harbour kinds (rungs=%s)" % str(rung_ids))
-	flow.check(ladder.active_kinds(0.5).is_empty()
+	flow.check(ladder.active_kinds(0.5) == ["sailors"]
 		and ",".join(ladder.active_kinds(6.0)) == "sailors,harbour_watch,press_gang"
 		and ",".join(ladder.active_kinds(10.5)) == "harbour_watch,press_gang,harbour_pikemen"
 		and ladder.is_retired("sailors", 10.5),
@@ -94,7 +95,7 @@ static func exercise(flow: Node, harbour: Node) -> void:
 			picked_seen[picked] = true
 			if not HARBOUR_KINDS.has(picked) or TOWN_KINDS.has(picked):
 				pick_only_harbour = false
-	_restore_clock(d, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
+	_restore_clock(d, area_start, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
 	var spawner_only_harbour := true
 	var test_rng := RandomNumberGenerator.new()
 	test_rng.seed = 43
@@ -225,6 +226,8 @@ static func exercise(flow: Node, harbour: Node) -> void:
 	sailor_band.waiting = 6
 	crowd.bands.append(sailor_band)
 	staged_bands.append(sailor_band)
+	# Stage the fighters in the Watch minute, before recruitment.
+	_set_town_minutes(d, 3.5)
 	var sailors: Array[Person] = []
 	for i in 6:
 		var a: float = TAU * float(i) / 6.0
@@ -284,7 +287,6 @@ static func exercise(flow: Node, harbour: Node) -> void:
 		and HarbourFolk.PIKE_JAB_REACH > crowd.JAB_REACH
 		and HarbourFolk.PIKE_RANK > crowd.RANK,
 		"Harbour folk: Harbour Watch pikes reach further and hold firmer ranks than the town's Watch")
-	_set_town_minutes(d, 3.5)
 	# At 3.5 minutes the Watch is due; the staged clock skips its announcement.
 	pressure.announced["harbour_watch"] = true
 	var hue_kind: String = pressure._pick_hue_kind()
@@ -367,7 +369,7 @@ static func exercise(flow: Node, harbour: Node) -> void:
 					crowd.leave(p)
 	for sb: RefCounted in staged_bands:
 		sb.waiting = 0
-	_restore_clock(d, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
+	_restore_clock(d, area_start, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
 	harbour.next_hand = was_next_hand
 	harbour.rites.paused = was_rites_paused
 	lead.god_mode = was_god
@@ -422,12 +424,14 @@ static func _mean_rat_dist(sim: ColonySim, ids: Array[int], target: Vector3) -> 
 static func _set_town_minutes(d: RoundDirector, target_min: float) -> void:
 	d._t_from = d.elapsed
 	d._v_from = target_min
+	d.area_started_at = d.elapsed - target_min * 60.0
 	d.vigilance = target_min
 	d.step = floori(target_min)
 
 
-static func _restore_clock(d: RoundDirector, elapsed: float, vigil: float, v_from: float, t_from: float, step_val: int) -> void:
+static func _restore_clock(d: RoundDirector, area_start: float, elapsed: float, vigil: float, v_from: float, t_from: float, step_val: int) -> void:
 	d.elapsed = elapsed
+	d.area_started_at = area_start
 	d.vigilance = vigil
 	d._v_from = v_from
 	d._t_from = t_from

@@ -25,6 +25,7 @@ enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, S
 ## What someone hostile is after.
 enum { NOTHING, RATS, LEAD, LINE, FLANK }
 
+var may_fight := false # assigned on every recruitment, including reuse
 var infection := CrowdInfection.new()
 var band: RefCounted:
 	set(value):
@@ -51,8 +52,8 @@ func _init() -> void:
 
 
 func fleeing_role() -> bool:
-	return role in FLEEING_ROLES and (band == null or band.kind not in NON_FLEEING_KINDS)
+	return not may_fight
 
 
 func hostile() -> bool:
-	return task != NOTHING and not fleeing_role()
+	return may_fight and task != NOTHING

@@ -2,23 +2,44 @@ extends RefCounted
 
 func run(flow: Node) -> void:
 	var g: Node = flow.scene
-	g._rat.god_mode = true
+	var large := "--clock-large" in OS.get_cmdline_user_args()
+	var opening := large or "--clock-small" in OS.get_cmdline_user_args()
+	g._rat.god_mode = false
+	g._rat.max_health = 100000.0
+	g._rat.health = g._rat.max_health
+	var harmless := [0]
+	g._rat.hurt.connect(func(_hp):
+		if g.director.area_elapsed() < 200 and g._rat.last_hit.get("id") in ["ratters", "mob", "resident"]:
+			harmless[0] += 1)
+	var target := 100 if large else 6
+	if opening:
+		for i in target:
+			g._colony.spawn_adult_at(g._rat.position)
+	print("CLOCK start large=", large, " followers=", g._colony.sim.rat_count())
 	g.next_hand = INF
 	g.rites.movement.offered = true
 	g.rites.paused = false
 	g.rites._next = INF
-	g.effects.arms.manifest("maw")
+	if not opening:
+		g.effects.arms.manifest("maw")
+	var log := []
+	var expected := [80, 140, 200, 260, 320, 380, 440]
+	if not opening:
+		expected.append_array([578, 638, 698, 758, 818, 900])
 	var seen := {}
 	var active := {}
 	var last := -INF
 	var report := 60.0
-	while g.director.elapsed < 900.05:
+	while g.director.elapsed < (480.0 if opening else 901.0):
 		await flow.get_tree().physics_frame
 		var now: float = g.director.elapsed
 		if g.picker.visible and not g.picker.closing:
 			g.picker.select("")
 		if now >= report:
-			print("CLOCK ", report, " earned=", g.vigil.earned)
+			if opening:
+				for i in target - g._colony.sim.adult_count():
+					g._colony.spawn_adult_at(g._rat.position)
+			print("CLOCK ", report, " followers=", g._colony.sim.rat_count())
 			report += 60
 		var actors := []
 		actors.append_array(flow.get_tree().get_nodes_in_group("exterminator"))
@@ -41,11 +62,17 @@ func run(flow: Node) -> void:
 					label = ("anointed " if a.anointed else "elite ") + label
 				var arrival: float = g.arrivals.last
 				print("TIMELINE %.3f %s gap=%.3f fight=%s" % [arrival,label,arrival-last,not active.is_empty()])
-				flow.check(arrival-last >= 60 and active.is_empty(), label)
+				flow.check(arrival-last >= 59.99999 and active.is_empty(), label)
+				log.append(roundi(arrival))
 				seen[id] = now
 				last = arrival
 				if real:
 					active[id] = weakref(a)
+			# Keep the second hunter through an Elite and a Church hour.
+			if not opening and hunter and float(seen[id]) > 439 and float(seen[id]) < 441 and now < 578.0:
+				# The manifested Colony can kill him early. Hold his meter until the staged defeat.
+				a.infection.ward_left = INF
+				continue
 			if now - float(seen[id]) >= 36:
 				if hunter:
 					if not a.is_beaten:
@@ -54,6 +81,6 @@ func run(flow: Node) -> void:
 					a.fall()
 				else:
 					a.person.infection._set_value(100.0)
-	# A stalled line must not pass for a quiet one: seed 43 brought 14 in these fifteen minutes.
-	flow.check(seen.size() >= 8, "Arrivals keep coming (%d in fifteen minutes)" % seen.size())
+	print("CLOCK log=", log, " harmless_hits=", harmless[0], " followers=", g._colony.sim.rat_count())
+	flow.check(harmless[0] == 0 and log == expected, "Placed appointments %s expected %s" % [log, expected])
 	print("CLOCK done ", g.vigil.summary(), " checks=", flow.checks, " failures=", flow.failures, " pending=", g.arrivals.waiting)

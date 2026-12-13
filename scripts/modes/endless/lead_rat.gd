@@ -106,6 +106,10 @@ const BLEED_TICKS := 6
 
 var stun_left := 0.0
 var stun_rest := 0.0
+const Slayer := preload("res://scripts/modes/endless/slayer.gd")
+var last_hit := {}
+var bleed_owner := {}
+var slain_by := {}
 var bleed_ticks := 0
 var bleed_next := 0.0
 var bleed_damage := 0.0
@@ -114,7 +118,7 @@ var bleed_tick := false
 
 
 func wounds() -> Dictionary:
-	return {"stun": stun_left, "rest": stun_rest, "ticks": bleed_ticks, "next": bleed_next, "damage": bleed_damage}
+	return {"stun": stun_left, "rest": stun_rest, "ticks": bleed_ticks, "next": bleed_next, "damage": bleed_damage, "owner": bleed_owner.duplicate()}
 
 
 func restore_wounds(data: Dictionary) -> void:
@@ -123,6 +127,7 @@ func restore_wounds(data: Dictionary) -> void:
 	bleed_ticks = data.get("ticks", 0)
 	bleed_next = data.get("next", 0.0)
 	bleed_damage = data.get("damage", 0.0)
+	bleed_owner = data.get("owner", {}).duplicate()
 
 
 func begin_gnaw(at: Vector3) -> void:
@@ -165,6 +170,8 @@ func _bleed(delta: float) -> void:
 		# The original wound already paid for armour and the Area multiplier.
 		if god_mode or is_hidden or (movement and movement.untouchable()) or leap_left > 0.0:
 			continue
+		last_hit = bleed_owner.duplicate()
+		last_hit["bleed"] = true
 		health = maxf(0.0, health - bleed_damage)
 		bleed_tick = true    # the HUD counts it, without a blow's cut, stop and shake
 		hurt.emit(health)
@@ -237,7 +244,7 @@ func can_take_hit() -> bool:
 	return not (movement and movement.untouchable() or leap_left > 0.0 or god_mode or is_dead or is_hidden or _invulnerable_left > 0.0)
 
 
-func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
+func hit(damage := 1.0, origin := Vector3.INF, cause := "", source: Variant = null) -> void:
 	if not can_take_hit():
 		return
 	if glutton and glutton.padded():
@@ -256,12 +263,16 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 	wound_cause = cause
 	combat()
 	var wound := damage * (1.0 + 0.65 * pressure) * incoming_damage_scale * area_damage * (1.0 - armour)
+	if wound <= 0.0:
+		return
+	last_hit = Slayer.record(cause, source)
 	var survived := health > wound
 	super(wound)
 	if not survived:
 		return
 	match cause:
 		"executioner_arc", "butcher_charge":
+			bleed_owner = last_hit.duplicate()
 			bleed_ticks = BLEED_TICKS
 			bleed_next = BLEED_TIME / BLEED_TICKS
 			bleed_damage = wound * BLEED_SHARE / BLEED_TICKS
@@ -294,6 +305,7 @@ func _die() -> void:
 	if revivals > 0:
 		_rise()
 		return
+	slain_by = last_hit.duplicate()
 	super()
 
 

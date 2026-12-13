@@ -18,6 +18,7 @@
 ## the next is made.
 extends Control
 
+const Areas := preload("res://scripts/modes/endless/areas.gd")
 const Page := preload("res://scripts/ui/nest/nest_page.gd")
 const Cuts := preload("res://scripts/ui/nest/nest_cuts.gd")
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
@@ -129,10 +130,14 @@ func _process(delta: float) -> void:
 			page.words.queue_redraw()
 
 
-## Where the focus starts: the cheapest rank the Bones will buy (ties broken by
-## closeness to the opening camera centre so the focused chamber starts in view),
-## else Play.
+func _retrying() -> bool:
+	return Run.night_return.is_empty() and Run.retry_area != ""
+
+
+## After death focus Try again. Otherwise focus the cheapest available rank or Play.
 func _first_focus() -> Button:
+	if _retrying():
+		return _buttons["play"]
 	var best := ""
 	var best_cost := 1 << 30
 	var best_dist := INF
@@ -201,6 +206,8 @@ func _lay_out() -> void:
 		centres["lean_pick"] = lr.get_center()
 	for key: String in ["play", "back"]:
 		var r := Rect2(Vector2(page.wx - 40.0, (Y_PLAY if key == "play" else Y_BACK) - 36.0), Vector2(260.0, 50.0))
+		if _retrying():
+			r = Rect2(page.wx + (150.0 if key == "back" else -28.0), Y_PLAY - 36.0, 166.0, 68.0)
 		var b: Button = _buttons[key]
 		b.position = Vector2(r.position.x * k + page.position.x, r.position.y * k)
 		b.size = r.size * k
@@ -398,13 +405,15 @@ func buy(id: String) -> bool:
 	return true
 
 
-## Play: forward onto the Shire behind the swarm, to bite a threshold; or, come down
-## from the First Night, back up to the lesson the Lead Rat died in.
+## Return to a lesson first, then retry a lost Run, otherwise open the Shire.
 func _play() -> void:
 	leaving = true
 	_taught()
 	if not Run.night_return.is_empty():
 		Run.start_first_night(int(Run.night_return.get("lesson", 0)), Run.night_return.get("snapshot", {}))
+		return
+	if _retrying():
+		Run.start_in(Run.retry_area)
 		return
 	Run.open_shire(true)
 
@@ -639,12 +648,21 @@ func _draw_play_back(w: Node2D, font: Font, x: float) -> void:
 		var pick := Nest.chosen_lean()
 		var label := "Lean: " + (pick if pick != "" else "—")
 		w.draw_string(font, Vector2(x, Y_LEAN), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuArt.BONE_COLOR if focus == "lean_pick" else LINEN)
+	if _retrying():
+		w.draw_string(font, Vector2(x, Y_PLAY + 28.0), Areas.name_of(Run.retry_area), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, LINEN)
 	for key in ["play", "back"]:
+		if _retrying():
+			var dx := 178.0 if key == "back" else 0.0
+			w.draw_string(font, Vector2(x + dx, Y_PLAY), "The Shire" if key == "back" else "Try again", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, MenuArt.BONE_COLOR if focus == key else LINEN)
+			continue
 		var yy := Y_PLAY if key == "play" else Y_BACK
 		w.draw_string(font, Vector2(x, yy), key.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, MenuArt.BONE_COLOR if focus == key else LINEN)
 	if focus == "lean_pick" or focus == "play" or focus == "back":
 		var cuts := 1 if page.step - _claw_at < 1 and not page.reduced else 3
 		var cy := Y_LEAN if focus == "lean_pick" else (Y_PLAY if focus == "play" else Y_BACK)
+		if _retrying() and focus == "back":
+			x += 178.0
+			cy = Y_PLAY
 		for j in cuts:
 			var a := Vector2(x - 40.0 + j * 7.0, cy - (21.0 if focus == "lean_pick" else 25.0) + j * 1.5)
 			var b := a + Vector2(14.0, 19.0)

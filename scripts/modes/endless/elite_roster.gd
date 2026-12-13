@@ -4,6 +4,7 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Elite := preload("res://scripts/modes/endless/elites.gd")
 var rites: Node
 var elite_order: Array = []
+var deck := RandomNumberGenerator.new()
 var promoted := 0               # Elites made this Run, for the probe
 
 func _init(owner: Node) -> void:
@@ -44,15 +45,23 @@ func promote() -> bool:
 	return true
 
 
-## The Vigilance director's Elite: it walks in from `at` (a Band's street end).
+## A scheduled Elite walks in from `at` (a Band's street end).
 ## `anointed`: it carries a second kind's attack too and takes three times the
-## Infection. Returns its Trophy, or null when no Perk fits or the street is full.
+## Infection. Returns its Trophy, or null during a boss fight or if no space can be freed.
 func bring(at: Vector3, anointed := false) -> RefCounted:
 	if rites.scene.boss_fight_on():
 		return null
 	var options: Array = rites.scene.shuffled(wearable)
-	if options.is_empty() or rites.crowd.count() >= rites.crowd.CAP:
-		return null
+	if options.is_empty():
+		# A complete build still meets its Elite. A spent Trophy pays Bones.
+		options.append([0.0, rites.scene.perks["reach"]])
+	if rites.crowd.count() >= rites.crowd.CAP:
+		for p: Person in rites.crowd.people:
+			if p.band.host == null and not rites.crowd.in_sight(p.position) and not p.held:
+				rites.crowd.leave(p)
+				break
+		if rites.crowd.count() >= rites.crowd.CAP:
+			return null
 	var kind := _next_kind()
 	var t: RefCounted = wear(null, _perk_for(options, kind), kind, at)
 	if anointed:
@@ -70,9 +79,11 @@ func bring(at: Vector3, anointed := false) -> RefCounted:
 ## The next of the shuffled deck of eight kinds.
 func _next_kind() -> String:
 	if elite_order.is_empty():
+		if promoted == 0:
+			deck.seed = hash([rites.scene.world_seed, "elite"])
 		elite_order = Elite.KINDS.keys()
 		for i in range(elite_order.size() - 1, 0, -1):
-			var j: int = rites.dice.randi_range(0, i)
+			var j: int = deck.randi_range(0, i)
 			var swap: String = elite_order[i]
 			elite_order[i] = elite_order[j]
 			elite_order[j] = swap
@@ -90,7 +101,6 @@ func _perk_for(options: Array, kind: String) -> PerkDef:
 
 
 func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCounted:
-	rites._last_elite_at = rites.scene.director.elapsed
 	promoted += 1
 	var t: RefCounted = rites.Trophy.new()
 	t.perk = perk.id
@@ -119,6 +129,7 @@ func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCo
 		found.infection.remove_meta("plated")
 	# Even a full Colony must read one cast before a fresh wearer falls.
 	found.infection.renew(0.10 / (1.0 + 0.32 * rites.scene.director.town_minutes()), 22.0)
+	found.may_fight = true
 	found.role = spec[1]
 	found.size = spec[3]
 	found.prop = spec[2]

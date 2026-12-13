@@ -17,7 +17,6 @@ const HARBOUR_LADDER_PATH := "res://data/endless/harbour_pressure_ladder.tres"
 const PITS_LADDER_PATH := "res://data/endless/pits_pressure_ladder.tres"
 const COUNTRYSIDE_LADDER_PATH := "res://data/endless/countryside_pressure_ladder.tres"
 const ABBEY_LADDER_PATH := "res://data/endless/abbey_pressure_ladder.tres"
-const EARLY_MULT := 1.5
 const CORDON_LOCK_RADIUS := 14.0
 const CORDON_MIN_RADIUS := 3.2
 const CORDON_BASE_CLOSE := 1.55
@@ -54,9 +53,7 @@ var active_cordon: CordonState
 var announced := {}                # rung id -> true once announced (or silently skipped at start)
 var clock_tier := 0
 var coming_tier := 0               # highest Tier that has actually turned out
-var _early_at := {}                # first Hue and Cry, in town minutes, local to this Area
 
-var _called_tier := 0              # a Hue and Cry can wait for room in the street
 var _next_hue := 90.0
 var _next_cordon := 180.0
 var _retry_announce := 0.0
@@ -99,7 +96,6 @@ func setup(owner_crowd: Node) -> void:
 			crowd.seen[id] = 0.0
 			clock_tier = rung.tier
 	coming_tier = clock_tier
-	_called_tier = clock_tier
 	var p_mult: float = _pressure_mult()
 	_next_hue = ladder.hue_interval(start_min) / p_mult
 	_next_cordon = ladder.cordon_interval(start_min) / p_mult
@@ -136,12 +132,10 @@ func step(delta: float) -> void:
 	var now: float = scene.director.area_elapsed()
 	var town_min: float = scene.director.town_minutes()
 	var p_mult: float = _pressure_mult()
-	# Staged clock checks and Area resets can wind Vigilance back.
+	# Staged clock checks and Area resets can wind time back.
 	while clock_tier > 0 and town_min < float(ladder.rungs[clock_tier - 1].arrive):
 		clock_tier -= 1
 		coming_tier = mini(coming_tier, clock_tier)
-		_called_tier = clock_tier
-		_early_at.clear()
 	while clock_tier < ladder.rung_count() and town_min >= float(ladder.rungs[clock_tier].arrive):
 		clock_tier += 1
 	_step_cordon(delta, town_min)
@@ -154,7 +148,7 @@ func step(delta: float) -> void:
 			_forced_hue.pop_front()
 			_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5 / p_mult)
 	if not _forced_cordon.is_empty() and now >= _forced_cordon[0] and not cordon_active():
-		var forced_cordon_kind: String = _pick_cordon_kind() if crowd.folk_set != "town" else ("guards" if town_min >= 4.0 else "mob")
+		var forced_cordon_kind := _pick_cordon_kind()
 		if trigger_cordon(forced_cordon_kind, true):
 			_forced_cordon.pop_front()
 			_next_cordon = maxf(_next_cordon, now + ladder.cordon_interval(town_min) * 0.5 / p_mult)
@@ -162,13 +156,7 @@ func step(delta: float) -> void:
 	# answered in a side chapel. Explicit film triggers can still ask for both.
 	if crowd.abbey != null and (not crowd.abbey.guard_may_come() or cordon_active()):
 		return
-	# Ratters wait for the first bell. Once a Tier comes early it stays,
-	# even after a Rout, and the clock must catch up before the next call.
-	_called_tier = maxi(_called_tier, clock_tier)
-	if coming_tier == clock_tier and clock_tier > 0 and clock_tier < ladder.rung_count():
-		if crowd.colony_weight >= EARLY_MULT * float(ladder.rungs[clock_tier - 1].break_line):
-			_called_tier = clock_tier + 1
-	if coming_tier < _called_tier:
+	if coming_tier < clock_tier:
 		_retry_announce -= delta
 		# A forced Hue and Cry may already have introduced this Tier.
 		var next_id := str(ladder.rungs[coming_tier].id)
@@ -177,19 +165,17 @@ func step(delta: float) -> void:
 				_next_hue = maxf(_next_hue, now + ladder.hue_interval(town_min) * 0.5 / p_mult)
 			else:
 				_retry_announce = 0.5
-		while coming_tier < _called_tier and announced.has(ladder.rungs[coming_tier].id):
+		while coming_tier < clock_tier and announced.has(ladder.rungs[coming_tier].id):
 			coming_tier += 1
-			if coming_tier > clock_tier:
-				_early_at[ladder.rungs[coming_tier - 1].id] = town_min
-	# Timed Hue and Cry: about every 90 s, scaled by Vigilance and Area pressure.
+	# Timed Hue and Cry: about every 90 s, scaled by time and Area pressure.
 	var cordon_due := crowd.abbey != null and now >= _next_cordon and cordon_allowed()
-	if not cordon_due and now >= _next_hue and coming_tier == _called_tier and not get_tree().has_group("archangel"):
+	if not cordon_due and now >= _next_hue and coming_tier == clock_tier and not get_tree().has_group("archangel"):
 		var hue_kind := _pick_hue_kind()
 		if hue_kind != "" and trigger_hue_and_cry(hue_kind, false, false):
 			_next_hue = now + ladder.hue_interval(town_min) * _dice.randf_range(0.92, 1.08) / p_mult
 		else:
 			_next_hue = now + 2.0
-	# Timed Cordon: about every 3 minutes, scaled by Vigilance and Area pressure.
+	# Timed Cordon: about every 3 minutes, scaled by time and Area pressure.
 	if now >= _next_cordon:
 		if cordon_allowed():
 			var cordon_kind := _pick_cordon_kind()
@@ -210,7 +196,7 @@ func selection_factor(kind: String) -> float:
 		return 1.0
 	if not announced.has(kind):
 		return 0.0
-	return ladder.kind_factor(kind, scene.director.town_minutes(), _early_at.get(kind, INF))
+	return ladder.kind_factor(kind, scene.director.town_minutes())
 
 
 func is_retired(kind: String) -> bool:
@@ -229,28 +215,6 @@ func chosen_hostiles() -> Array[String]:
 
 func head_cost(kind: String, fallback := 1.0) -> float:
 	return ladder.head_cost(kind, fallback)
-
-
-## Picks a currently eligible hostile baseline kind for the Vigilance director's
-## buy-up hook, including an early Tier alongside the clock's usual three.
-func pick_hostile_kind(rng: RandomNumberGenerator) -> String:
-	var total := 0.0
-	var options: Array = []
-	for rung: Dictionary in ladder.rungs:
-		var id := str(rung.get("id", ""))
-		var factor := selection_factor(id)
-		if factor <= 0.0:
-			continue
-		var w := float(rung.get("weight", 1.0)) * factor
-		total += w
-		options.append([id, total])
-	if total <= 0.0:
-		return ""
-	var roll := rng.randf() * total
-	for opt: Array in options:
-		if roll <= float(opt[1]):
-			return str(opt[0])
-	return str(options[-1][0])
 
 
 # ------------------------------------------------------------------ Hue and Cry
@@ -297,6 +261,8 @@ func _pick_hue_kind() -> String:
 ## the LEAD task until beaten. Sits on top of the normal Crowd within hostile_cap.
 func trigger_hue_and_cry(kind: String, forced := false, is_announcement := false) -> bool:
 	if not crowd.KINDS.has(kind):
+		return false
+	if not forced and ladder.has_rung(kind) and scene.director.town_minutes() < ladder.rung_of(kind).arrive:
 		return false
 	var waiting_total := 0
 	var waiting_hostiles := 0
@@ -386,11 +352,11 @@ func cordon_active() -> bool:
 	return active_cordon != null and active_cordon.active
 
 
-## A Cordon never comes during a boss fight, an Archangel, or the first 2 minutes.
+## The Watch closes a Cordon only after the first hunter (procession in the Abbey).
 func cordon_allowed() -> bool:
 	if cordon_active():
 		return false
-	if scene.director.area_elapsed() < ladder.cordon_from_seconds:
+	if not scene.arrivals.watch_arrived or scene.director.area_elapsed() < ladder.cordon_from_seconds:
 		return false
 	if get_tree().has_group("archangel"):
 		return false
@@ -420,14 +386,10 @@ func _pick_cordon_kind() -> String:
 			if announced.has(levy_kind) and crowd.KINDS.has(levy_kind):
 				return levy_kind
 		return "pitchfork_levy"
-	if coming_tier < 3 or not announced.has("guards"):
-		return "mob"
-	return "guards" if _dice.randf() < 0.6 else "mob"
+	return "guards"
 
 
-## Forms a Cordon ring of the Watch ("guards") or a torch mob ("mob") — or the
-## Harbour Watch in the Harbour, or the Pit Watch in the Plague Pits — just off
-## screen round the Lead Rat and closes in.
+## Forms a ring of the local Watch just off screen and closes in.
 func trigger_cordon(kind := "", forced := false) -> bool:
 	if cordon_active():
 		return false
@@ -437,7 +399,7 @@ func trigger_cordon(kind := "", forced := false) -> bool:
 		if kind == "" or not crowd.KINDS.has(kind):
 			kind = _pick_cordon_kind()
 	else:
-		if kind != "guards" and kind != "mob":
+		if kind != "guards":
 			kind = _pick_cordon_kind()
 	var v: float = scene.director.town_minutes()
 	var want := clampi(roundi(18.0 + 1.2 * v), 18, 32)

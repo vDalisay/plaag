@@ -8,10 +8,9 @@ hue_base_seconds = 245.0
 hue_min_seconds = 195.0
 cordon_base_seconds = 590.0
 cordon_min_seconds = 475.0
-cordon_from_seconds = 210.0
-blow_rates = [1.0, 2.0, 4.0]
+blow_rates = [0.5, 1.0, 2.0]
 rungs = [
-{"id": "monks", "tier": 1, "break_line": 8, "arrive": 0.0, "weight": 1.0, "least": 4, "columns": 2, "speed": 2.6, "gain": 1.18, "roles": ["abbey_monk"], "style": "monks", "scale": 1.05, "toast": "The censers swing"},
-{"id": "lay_brothers", "tier": 2, "break_line": 20, "arrive": 0.0, "weight": 0.7, "least": 3, "columns": 4, "speed": 2.9, "gain": 0.82, "roles": ["abbey_lay"], "style": "lay_brothers", "ranked": true, "scale": 1.1, "toast": "The lay brothers stand"},
-{"id": "abbey_guard", "tier": 3, "break_line": 60, "arrive": 0.0, "weight": 0.4, "least": 6, "columns": 4, "speed": 3.55, "gain": 0.85, "roles": ["abbey_guard"], "style": "abbey_guard", "ranked": true, "plated": true, "scale": 1.11, "toast": "The Abbey Guard", "hue_min": 6, "hue_max": 15}
+{"id": "monks", "tier": 1, "break_line": 8, "weight": 1.0, "least": 4, "columns": 2, "speed": 2.6, "gain": 1.18, "roles": ["abbey_monk"], "style": "monks", "scale": 1.05, "toast": "The censers swing"},
+{"id": "lay_brothers", "tier": 2, "break_line": 20, "weight": 0.7, "least": 3, "columns": 4, "speed": 2.9, "gain": 0.82, "roles": ["abbey_lay"], "style": "lay_brothers", "ranked": true, "scale": 1.1, "toast": "The lay brothers stand"},
+{"id": "abbey_guard", "tier": 3, "break_line": 60, "weight": 0.4, "least": 6, "columns": 4, "speed": 3.55, "gain": 0.85, "roles": ["abbey_guard"], "style": "abbey_guard", "ranked": true, "plated": true, "scale": 1.11, "toast": "The Abbey Guard", "hue_min": 6, "hue_max": 15}
 ]

@@ -189,7 +189,7 @@ func procession(index: int, square: Vector3) -> void:
 func step(delta: float) -> void:
 	for p: Person in _smoke.keys():
 		var zone: DangerZone = _smoke[p]
-		if p.state != Person.STRIKE or p.held or p.blind_left > 0.0:
+		if not p.may_fight or p.state != Person.STRIKE or p.held or p.blind_left > 0.0:
 			on_remove(p)
 			continue
 		zone.danger_time_left -= delta
@@ -201,7 +201,7 @@ func step(delta: float) -> void:
 
 
 func swing_censer(p: Person) -> bool:
-	if p.cooldown > 0.0 or _smoke.size() >= 2 or p.band.host != null:
+	if not p.may_fight or p.cooldown > 0.0 or _smoke.size() >= 2 or p.band.host != null:
 		return false
 	if int(crowd.colony.sim.query_crowd(p.position, SMOKE_RADIUS).count) == 0:
 		return false

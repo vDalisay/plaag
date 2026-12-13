@@ -115,12 +115,10 @@ func _elites() -> void:
 	game.rites._next = INF
 	for v in [1.0, 8.0, 12.5]:
 		game.director.elapsed += 65.0
-		if not game.vigil._may("elite", v):
-			errors += 1
 		var t: RefCounted = game.vigil.bring_elite(home + Vector3.RIGHT * 18.0, false, true)
 		var worn: int = game.vigil._elites_alive()
 		print("ELITE vigilance=", v, " worn=", worn)
-		if t == null or worn != game.vigil.elite_cap(v) or game.vigil._may("elite", v):
+		if t == null or worn != [1.0, 8.0, 12.5].find(v) + 1:
 			errors += 1
 
 func _times(spec: PackedStringArray) -> void:

@@ -6,6 +6,7 @@ const Impact := preload("res://scripts/game/impact.gd")
 const REACH := 28.0
 const WIDTH := 1.35
 const PIPE_LENGTH := 26.0
+var caster: Node3D
 var piper: Node3D
 var game: Node
 var kind: String
@@ -60,6 +61,7 @@ static func reachable(game: Node, from: Vector3, angle: float, length: float) ->
 
 func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 	game = scene
+	caster = boss
 	kind = rule
 	origin = boss.global_position
 	origin.y = 0.0
@@ -176,7 +178,7 @@ func _strike() -> void:
 	var colony: Colony = game._colony
 	if not struck_lead and _swept(game._rat.position):
 		struck_lead = true
-		game._rat.hit(1.5)
+		game._rat.hit(1.5, origin, kind, caster)
 	var spared := PackedInt32Array()
 	if piper:
 		# A stationary cast strikes once. Preserve the dancers across missed beats.

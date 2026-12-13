@@ -27,7 +27,7 @@ var next_input := 0.0
 var sample_colony := []
 var sample_kills := []
 ## Each minute: [Crowd mean, hostile mean, heads sent, Elites, Archer companies,
-## people who left, Vigilance, credits earned, purse, chest, Finds laid so far].
+## people who left, Vigilance, credits earned, purse, reserved (formerly chest), Finds laid so far].
 var town_by_minute := []
 ## Each minute: the living rats of each Breed, plain first (breeds.gd).
 var breed_by_minute := []
@@ -1037,7 +1037,7 @@ func _process(delta: float) -> void:
 		town_by_minute.append([roundi(_town_sum.x / maxf(1.0, _town_sum.z)), roundi(_town_sum.y / maxf(1.0, _town_sum.z)),
 			game.crowd.heads, game.rites.roster.promoted, game.crowd.volleys.archers.mustered, game.crowd.left_count,
 			snappedf(d.vigilance, 0.01), roundi(game.vigil.earned) if game.vigil else 0,
-			roundi(game.vigil.bank) if game.vigil else 0, roundi(game.vigil.chest) if game.vigil else 0,
+			roundi(game.vigil.bank) if game.vigil else 0, 0,
 			int(game.finds.summary()["dropped"]) if game.finds else 0])
 		_town_sum = Vector3.ZERO
 		breed_by_minute.append(Array(game.effects.breeds.counts()))

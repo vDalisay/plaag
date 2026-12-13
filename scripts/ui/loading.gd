@@ -1,6 +1,6 @@
 ## Between Play and the Shire or Telling, and on every street entry. Present the
 ## full engraving before scheduling scene IO or building the world. The rats form
-## one unchanging seal. Only the gemstone and progress groove move.
+## a running circle on the same clock that pumps construction frames.
 ## The page owns its canvas item so setup can refresh it from pump() even when
 ## scene setup blocks the main loop. Headless checks skip presentation entirely.
 class_name LoadingScreen
@@ -31,7 +31,7 @@ const ART_WAIT := 2.0
 const SETTLE_MAX := 2.5
 
 ## The ring, in page units (720 to the screen's height, x = 0 at its middle): seven
-## runners, each held in one drawing of the gallop, of two kin.
+## runners, cycling through the drawings of the gallop, of two kin.
 const N := 7
 const PHASES := [0, 2, 1, 3, 0, 3, 2]
 const KINS := [0, 1, 0, 0, 1, 0, 1]
@@ -168,9 +168,9 @@ func _mark(key: String) -> void:
 func _bake() -> void:
 	var px := _px() * 2.0
 	var jobs: Array = []
-	for i in N:
-		var n := "loading_run%d_%d" % [KINS[i], PHASES[i]]
-		if not jobs.has([n, n, px, 0, true]):
+	for kin in 2:
+		for pose in 4:
+			var n := "loading_run%d_%d" % [kin, pose]
 			jobs.append([n, n, px, 0, true])
 	jobs.append(["loading_stone0", "loading_stone0", px, 0, true])
 	MenuArt.bake(self, jobs, func(out: Dictionary) -> void:
@@ -371,15 +371,19 @@ func _paint() -> void:
 	var mid := Vector2(s.x * 0.5, RING_Y * z)
 	var reduced := _reduced()
 	if not _tex.is_empty():
+		var stretch := _page.get_screen_transform().get_scale()
+		var aspect := Transform2D.IDENTITY.scaled(Vector2(stretch.y / maxf(stretch.x, 0.001), 1.0))
+		aspect.origin = mid
+		var turn := 0.0 if reduced else _t * 0.72
 		for i in N:
-			var k: int = PHASES[i]
+			var k: int = PHASES[i] if reduced else (PHASES[i] + step) % 4
 			var key := "loading_run%d_%d" % [KINS[i], k]
 			var sc: float = z * float(SIZES[i])
-			rs.canvas_item_add_set_transform(_ci, Transform2D(deg_to_rad(360.0 / float(N) * float(i)), Vector2(sc, sc), 0.0, mid))
+			rs.canvas_item_add_set_transform(_ci, aspect * Transform2D(turn + TAU * i / N, Vector2(sc, sc), 0.0, Vector2.ZERO))
 			rs.canvas_item_add_texture_rect(_ci, _box(key), (_tex[key] as Texture2D).get_rid())
 		var stone := "loading_stone0"
 		var pulse := 1.0 if reduced else 0.90 + 0.10 * cos(_t * 3.2)
-		rs.canvas_item_add_set_transform(_ci, Transform2D(0.0, Vector2(z, z), 0.0, mid))
+		rs.canvas_item_add_set_transform(_ci, aspect.scaled_local(Vector2(z, z)))
 		rs.canvas_item_add_texture_rect(_ci, _box(stone), (_tex[stone] as Texture2D).get_rid(), false, Color(pulse, pulse, pulse))
 		rs.canvas_item_add_set_transform(_ci, Transform2D.IDENTITY)
 	_groove(Vector2(s.x * 0.5, GROOVE_Y * z), z)

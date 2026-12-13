@@ -39,13 +39,6 @@ const PYRE_REACH := 9.5
 const THROWN := 24
 const PYRE_BODIES := 14
 const BURNS := 26.0
-const ELITE_FIRST := 62.0
-const ELITE_MIN_GAP_EARLY := 45.0
-const ELITE_MIN_GAP_LATE := 25.0
-const ELITE_GAP_SHRINK_BY := 780.0
-const ELITE_TWO_AFTER := 540.0
-const ELITE_EXTRA_GAP := 12.0
-const ELITES := 2
 const TAKE := 1.7
 const FAMILY_ROLES := {
 	"Brood": ["washerwoman", "baker"], "Carrion": ["sweeper", "carpenter"], "Contagion": ["pilgrim", "flagellant"],
@@ -118,10 +111,6 @@ var _asked: Site
 var _gone: Array[String] = []    # families of late
 var _thrown: Array[Dictionary] = []
 var _next := FIRST
-var _next_elite := ELITE_FIRST
-var _elites_due := 0
-var _last_elite_at := -INF
-var _elite_retry_at := 0.0
 var _last_altar := 0.0
 var _last_gallows := -60.0
 var _last_fire := 0.0
@@ -804,40 +793,9 @@ func _board(t: Trophy, wide: float) -> void:
 	Sign.attach(t.sign_, "trophy", t.perk, Emblems.EMBLEMS.get(t.perk, Sign.emblem_of(t.family)))
 
 
-func elite_min_gap(now: float) -> float:
-	return lerpf(ELITE_MIN_GAP_EARLY, ELITE_MIN_GAP_LATE, clampf(now / ELITE_GAP_SHRINK_BY, 0.0, 1.0))
-
-
-func elite_cap(now: float) -> int:
-	return 1 if now < ELITE_TWO_AFTER else ELITES
-
-
 func _elites(delta: float) -> void:
-	var now: float = scene.director.elapsed
-	var living := 0
 	for i in range(trophies.size() - 1, -1, -1):
-		var t := trophies[i]
-		living += int(not t.of_boss and t.state == "worn")
-		_wear(t, delta)
-	# The Vigilance director buys Elites; this gap timer is the old clock's.
-	if paused or not scene.director.old_clocks:
-		return
-	var gap := elite_min_gap(now)
-	if now >= _next_elite:
-		_elites_due += 1
-		_next_elite = maxf(_next_elite, now) + dice.randf_range(gap, gap + ELITE_EXTRA_GAP)
-	if _elites_due <= 0 or living >= elite_cap(now):
-		return
-	if now - _last_elite_at < gap or now < _elite_retry_at:
-		return
-	if not scene.arrivals.ready("elite"):
-		return
-	if roster.promote():
-		scene.arrivals.arrived("elite")
-		_elites_due -= 1
-	else:
-		scene.arrivals.waiting.erase("elite")
-		_elite_retry_at = now + 2.0
+		_wear(trophies[i], delta)
 
 
 ## One of those already in the street, out of the picture, wears something.

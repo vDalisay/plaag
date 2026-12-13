@@ -211,7 +211,7 @@ func _strike() -> void:
 					if got_through > 0.0 and rec_dict.has("wounds_through"):
 						rec_dict["wounds_through"] = snappedf(float(rec_dict["wounds_through"]) + got_through, 0.01)
 		else:
-			lead.call("hit", wound, at, "boss_shrug")
+			lead.call("hit", wound, at, "boss_shrug", foe)
 	if colony != null and is_instance_valid(colony):
 		var most := maxi(0, max_seared(before) - shield_spent)
 		if most > 0 and colony.get("sim") != null and colony.has_method("sear_followers"):

@@ -9,10 +9,10 @@ const KINDS := {
 	"Butcher": ["Frenzy", "carpenter", "hunter", 1.65, 7.0, 0.9, 3.2],
 	"Leper": ["Contagion", "flagellant", "cross", 1.55, 7.0, 1.2, 4.5],
 	"Sexton": ["Carrion", "sweeper", "fork", 1.60, 10.0, 1.4, 5.0],
-	"Midwife": ["Brood", "washerwoman", "standard", 1.55, 10.0, 1.3, 6.0],
+	"Midwife": ["Brood", "washerwoman", "standard", 1.55, 5.0, 0.72, 2.4],
 	"Miller": ["Glutton", "baker", "", 1.80, 4.0, 1.15, 3.0],
-	"Knight": ["Frenzy", "town_guard", "standard", 1.70, 5.0, 1.15, 4.5],
-	"Houndmaster": ["Brood", "lantern_watchman", "hunter", 1.60, 11.0, 1.1, 6.0],
+	"Knight": ["Frenzy", "town_guard", "standard", 1.70, 4.8, 0.7, 2.2],
+	"Houndmaster": ["Brood", "lantern_watchman", "hunter", 1.60, 11.0, 1.1, 3.2],
 	"Torchbearer": ["Contagion", "lantern_watchman", "torch", 1.65, 7.0, 1.0, 4.6],
 }
 
@@ -29,6 +29,11 @@ var goal := Vector3.ZERO
 var origin := Vector3.ZERO
 var helpers: RefCounted
 var corpse: Node3D
+const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+var shots: Array[Node3D] = []
+var muzzles: Array[Vector3] = []
+var hound_move := ""
+var hound_turn := 0
 var casts := 0
 var trail: Charge.Trail
 ## An Anointed carries a second kind's attack: after each blow the two change
@@ -44,12 +49,12 @@ func walk(slow: float) -> void:
 	if phase != "approach":
 		person.velocity = Vector3.ZERO
 		return
-	var target := defence.target(rites.lead.position)
+	var target: Vector3 = rites.lead.position
 	var to := target - person.position
 	var range_: float = KINDS[kind][4]
-	person.velocity = rites.crowd.minds._approach(person, target, to.length(), 4.0 * slow) if to.length() > range_ * 0.72 else Vector3.ZERO
+	person.velocity = rites.crowd.minds._approach(person, target, to.length(), rites.lead.max_speed * slow) if to.length() > range_ * 0.96 else Vector3.ZERO
 	if left <= 0.0 and to.length() <= range_ and rites.colony.clear_line(person.position, target):
-		_warn(to)
+		_warn(to if kind == "Houndmaster" else defence.target(target) - person.position)
 
 func _circle(at: Vector3, radius: float) -> void:
 	var mark := DangerZone.new()
@@ -82,6 +87,29 @@ func _warn(to: Vector3) -> void:
 			goal = origin + dir * clampf(to.length(), 2.0, 7.0)
 			for i in 4:
 				_circle(origin.lerp(goal, (i + 1.0) / 4.0), 1.42 if kind == "Butcher" else 1.30)
+		"Midwife":
+			_circle(goal, 2.35)
+		"Houndmaster":
+			hound_turn += 1
+			if hound_turn % 3 == 0:
+				hound_move = "dogs"
+				goal = rites.crowd.free_spot(origin + dir * 2.4)
+				_circle(goal, 2.35)
+			elif to.length() <= 4.0:
+				hound_move = "bite"
+				left = 0.72
+				for head in range(-1, 2):
+					_circle(origin + dir.rotated(Vector3.UP, head * 0.84) * 2.1, 1.93)
+			else:
+				hound_move = "fire"
+				var side := dir.cross(Vector3.UP)
+				for head in range(-1, 2):
+					muzzles.append(origin + Vector3.UP * 1.6 + side * head * 0.72)
+					_circle(goal + side * head * (1.4 + to.length() * 0.18), 1.48)
+					if DisplayServer.get_name() != "headless":
+						var shot := Marks.token(person, "brand", 1.0)
+						shot.global_position = muzzles.back()
+						shots.append(shot)
 		"Knight":
 			var mark := DangerZone.new()
 			mark.set_meta(&"priority_telegraph", true)
@@ -103,6 +131,10 @@ func tick(delta: float) -> void:
 	defence.step(delta, rites.colony, person.position, rites.lead.position, KINDS[kind][4])
 	left -= delta
 	if phase == "warning":
+		if not shots.is_empty():
+			var u := clampf(1.0 - left / 0.78, 0.0, 1.0)
+			for i in shots.size():
+				shots[i].global_position = muzzles[i].lerp(marks[i].danger_center, u) + Vector3.UP * (4.0 * u * (1.0 - u))
 		for mark in marks:
 			mark.danger_time_left = maxf(0.0, left)
 		if left <= 0.0:
@@ -178,6 +210,9 @@ func _strike() -> void:
 		"Midwife":
 			_call_people(2, "carpenter")
 		"Houndmaster":
+			if hound_move != "dogs":
+				_recover()
+				return
 			for i in 2:
 				if rites.scene.prey.creatures.filter(func(c): return c.has_meta("kennel")).size() >= 6:
 					break
@@ -200,6 +235,11 @@ func _hurt(opening := true) -> void:
 	var colony: Colony = rites.colony
 	var lead: Node3D = rites.lead
 	var lead_live: bool = is_instance_valid(lead) and not lead.get("is_dead") and not lead.get("is_hidden")
+	var attack := kind.to_snake_case()
+	match kind:
+		"Knight": attack = "knight_arc"
+		"Butcher": attack = "butcher_charge"
+		"Houndmaster": attack = "hound_" + hound_move
 	if marks.size() == 1:
 		var zone := marks[0]
 		if zone.arc_half > 0.0:
@@ -207,7 +247,7 @@ func _hurt(opening := true) -> void:
 		else:
 			colony.kill_followers_in_circle(zone.danger_center, zone.danger_radius)
 		if lead_live and zone.danger_contains(lead.damage_point(zone.danger_center)):
-			lead.hit(1.0, zone.danger_center, "knight_arc" if kind == "Knight" else "elite")
+			lead.hit(1.0, zone.danger_center, attack, person)
 		if kind == "Knight":
 			Impact.land(lead, origin + zone.arc_dir * 3.2, 0.32, zone.arc_dir)
 			Vfx.play(rites.get_tree(), &"broom", origin, zone.arc_dir, zone.danger_radius, rad_to_deg(2.0 * zone.arc_half))
@@ -227,7 +267,7 @@ func _hurt(opening := true) -> void:
 	if lead_live:
 		for mark in marks:
 			if mark.danger_contains(lead.damage_point(mark.danger_center)):
-				lead.hit(1.0, mark.danger_center, "butcher_charge" if kind == "Butcher" else "elite")
+				lead.hit(1.0, mark.danger_center, attack, person)
 				break
 	if kind == "Torchbearer":
 		if opening:
@@ -251,8 +291,9 @@ func _call_people(count: int, role: String) -> void:
 			break
 		helpers.waiting += 1
 		var p: Person = crowd.recruit(helpers, crowd.free_spot(goal + Vector3.RIGHT * i), Vector2.ZERO)
-		p.state = Person.CHARGE
-		p.task = Person.RATS
+		if p.may_fight:
+			p.state = Person.CHARGE
+			p.task = Person.RATS
 
 func _recover() -> void:
 	clear()
@@ -265,6 +306,10 @@ func _recover() -> void:
 
 func clear(_retire := false) -> void:
 	trail = null
+	for shot in shots:
+		shot.queue_free()
+	shots.clear()
+	muzzles.clear()
 	for mark in marks:
 		mark.retire()
 	marks.clear()

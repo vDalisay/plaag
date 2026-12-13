@@ -178,7 +178,7 @@ static func _show_lead_count() -> bool:
 
 
 func _draw_lead_count(crown_at: Vector2, crown_s: float, count: int) -> void:
-	var text := "%s / %s" % [Woodcut.abbreviate_count(count), Woodcut.abbreviate_count(chain.scene._colony.follower_cap)]
+	var text := Woodcut.abbreviate_count(count)
 	var font := UiKit.display_font()
 	var font_px := maxi(10, roundi(32.0 * COUNT_SIZE))
 	var track := Woodcut.TRACKING * COUNT_SIZE

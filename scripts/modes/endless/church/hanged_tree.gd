@@ -138,6 +138,7 @@ func _physics_process(_delta: float) -> void:
 	if game == null or game.director == null or game.director.has_ended():
 		return
 	if not game.signet.carried:
+		game.arrivals.waiting.erase("forsworn")
 		return
 	var off: Vector3 = game._rat.global_position - middle
 	off.y = 0.0
@@ -146,8 +147,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if not game.arrivals.ready("forsworn") or game.church.page.visible:
 		return
-	game.arrivals.arrived("forsworn")
 	call_him()
+	if game.church.active.has("forsworn"):
+		game.arrivals.arrived("forsworn")
 
 
 ## The signet held under the tree: the Forsworn comes, and the signet is gone.

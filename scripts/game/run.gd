@@ -97,6 +97,7 @@ var shire_at := ""
 var area_bests := {}
 ## Where the run under way began (round.gd sets it on a fresh start).
 var started_in := ""
+var retry_area := "" # only while visiting the Nest from a death
 ## The Telling's earned beats (story.gd), each met once in some run and kept: the
 ## stone set in the crown (a Death Toll of TOLL_CROWN in one run), the kings kneeling
 ## (an Exterminator beaten), the daughter who would not (a Church foe beaten), the
@@ -328,6 +329,7 @@ func record_area_bests(from: String, to: String, seconds: int) -> Array:
 func start_in(area_id: String) -> void:
 	if not is_reached(area_id):
 		return
+	retry_area = ""
 	shire_at = area_id
 	save_run()
 	carry = {"area_id": area_id, "fresh": true}
@@ -336,6 +338,7 @@ func start_in(area_id: String) -> void:
 
 ## The Shire, between runs (`forward`: the swarm runs left to right).
 func open_shire(forward := true) -> void:
+	retry_area = ""
 	clear_carry()
 	go(SHIRE_SCENE, forward)
 
@@ -418,7 +421,8 @@ func skip_first_night() -> void:
 
 
 ## The Nest, between runs.
-func open_nest() -> void:
+func open_nest(after_death := "") -> void:
+	retry_area = after_death
 	clear_carry()
 	go(config.nest_scene)
 
@@ -531,6 +535,7 @@ func load_run() -> void:
 
 ## Wipes the save and starts a new Run (--fresh).
 func reset() -> void:
+	retry_area = ""
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	_set_defaults()

@@ -184,7 +184,7 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 	for z in wave.zones:
 		if not hit and lead.can_take_hit() and z.danger_contains(lead.damage_point(z.danger_center)):
 			hit = true
-			lead.hit(1.0, z.danger_center, boss.kind)
+			lead.hit(1.0, z.danger_center, boss.kind, boss)
 		Vfx.play(boss.get_tree(), wave.effect, z.danger_center, wave.dir, 1.2)
 		if lead.global_position.distance_squared_to(z.danger_center) < lead.global_position.distance_squared_to(nearest):
 			nearest = z.danger_center

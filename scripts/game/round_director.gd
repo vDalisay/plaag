@@ -8,16 +8,13 @@
 ## Exterminators (group "exterminator") and the terrier (group "terrier") are
 ## never counted in population, Pestilence or Bones. When an Exterminator
 ## emits `beaten`, the director pays EXTERMINATOR_BONES.
-## Vigilance: the one climbing measure of how hard the town fights, a float that
-## rises one a minute times `pace` (Endless sets it to the Nest's Curse times 1.15
-## for each pilgrimage) and that the Vigilance director, the Spawner, the Crowd,
-## Volleys, Trebuchets and the Lead Rat's wounds read. Each whole unit is a step:
+## Vigilance scales wounds and the displayed Year. Curse and Pilgrimage
+## can raise it without moving any appointment. Each whole unit is a step:
 ## `vigilance_step(step, year)` fires as it is reached, and the HUD tolls the bell
 ## and shows the year (year_of()). It still reads as four named tiers
 ## (VIGILANCE_TIERS: Calm, Wary, Alarmed, Hunting); `vigilance_tier_changed`
-## fires when the tier changes. --old-clocks keeps the old Vigilance (one whole
-## step a minute, no pace) and the old clocks that read the Run's minutes
-## (town_minutes()); --vigilance=N starts the Run at Vigilance N.
+## fires when the tier changes. --old-clocks freezes pace at one step per
+## minute. --vigilance=N changes the initial Year only.
 ## `payout(kind, amount, world_pos)` for every currency paid ("pestilence" on a
 ## first infection, "bones" on a death, the Exterminator bounty as one big
 ## "bones" payout at the boss) so the HUD can fly icons to the wallet;
@@ -69,7 +66,7 @@ var elapsed := 0.0      # s of the run played
 var area_started_at := 0.0
 var vigilance_tier := 0 # index into VIGILANCE_TIERS
 var step := 0           # whole steps of Vigilance reached (tolled)
-## --old-clocks: the old Vigilance and the old clocks, for comparison.
+## --old-clocks holds Vigilance pace at one. Appointments still use Area time.
 var old_clocks := false
 ## How much faster than RATE Vigilance climbs (Endless: Curse x pilgrimages).
 var pace := 1.0
@@ -166,10 +163,9 @@ func set_pace(p: float) -> void:
 	pace = maxf(0.01, p)
 
 
-## The town's minute: what every clock of the town reads. Vigilance, or under
-## --old-clocks the current Area's own minutes, as they were.
+## Appointments use Area time. The Year can still change pace independently.
 func town_minutes() -> float:
-	return area_elapsed() / 60.0 if old_clocks else vigilance
+	return area_elapsed() / 60.0
 
 
 ## The year step `k` of Vigilance stands for.
